@@ -48,6 +48,7 @@
 set -u
 set +x
 LC_ALL=C; export LC_ALL
+GIT_TRACE_REDACT=1; export GIT_TRACE_REDACT   # git redacts credentials in any trace an operator turned on
 
 TAG="" SHA="" REMOTES="" TITLE="" MESSAGE="" PRERELEASE=0 DRY=0 BADGE_CHECK=1
 RELEASES=()
@@ -95,14 +96,27 @@ fail() { FAILS=$((FAILS + 1)); printf 'FAIL %s\n' "$*"; }
 gap()  { GAPS=$((GAPS + 1));  printf 'GAP %s\n' "$*"; }
 abort() { printf 'ABORT %s\n' "$*"; printf 'RESULT: FAIL fails=1 gaps=0 (aborted before any write)\n'; exit 1; }
 
-# Every external command's stderr that is not captured and printed explicitly below is collected in
-# EXTERR and printed once at exit through the helper (redacted, then cut at 2000 bytes); this
-# script's own diagnostics are on stdout or on fd 3 (the original stderr). Round 3 G1 class closure.
-NOTES=""
-EXTERR="$(mktemp "${TMPDIR:-/tmp}/tar_exterr.XXXXXX")" || { printf 'tag_and_release: cannot create a temp file\n' >&2; exit 2; }
+# Temp files (round 4, CON-234 class closed by construction): ONE private run directory (mode 0700)
+# holds the only two files this script writes, EXTERR and NOTES; it is removed at exit, on SIGHUP,
+# SIGINT and SIGTERM too (the signal traps end the run through the EXIT trap). The stderr of the
+# commands whose message is printed (fetch, push, the gitea publisher) is captured into a variable,
+# never into a file. Every other external command's stderr is collected in EXTERR and printed once at
+# exit through the helper (redacted, then cut at 2000 bytes, with a truncation line); this script's own
+# diagnostics are on stdout or on fd 3 (the original stderr). Only SIGKILL leaves the directory behind.
+RUNDIR="$(mktemp -d "${TMPDIR:-/tmp}/tar_run.XXXXXX")" || { printf 'tag_and_release: cannot create a temp directory\n' >&2; exit 2; }
+: "${RUNDIR:?}"; chmod 700 "$RUNDIR"
+EXTERR="$RUNDIR/exterr" NOTES="$RUNDIR/notes"
 exec 3>&2 2>"$EXTERR"
-finish() { rc_redact_cut 2000 <"$EXTERR" >&3; rm -f -- "$EXTERR"; [ -n "$NOTES" ] && rm -f -- "$NOTES"; return 0; }
+finish() {
+  [ -f "$EXTERR" ] && rc_redact_cut 2000 mark <"$EXTERR" >&3
+  rm -f -- "$EXTERR" "$NOTES"
+  rmdir -- "$RUNDIR" 2>/dev/null || printf 'tag_and_release: WARNING the temp directory %s is not empty and was kept\n' "$RUNDIR" >&3
+  return 0
+}
 trap finish EXIT
+trap 'exit 129' HUP; trap 'exit 130' INT; trap 'exit 143' TERM
+# oneline TEXT N: the redacted, cut text of a captured stderr variable on one line
+oneline() { printf '%s' "$1" | tr '\n' ' ' | rc_redact_cut "$2"; }
 printf '== %s start tag=%s sha=%s dry_run=%s\n' "$(date -Is)" "$TAG" "$SHA" "$DRY"
 
 # ---------- preflight (no writes) ----------
@@ -116,13 +130,12 @@ declare -A RMAIN
 for r in $REMOTES; do
   git remote get-url "$r" >/dev/null 2>&1 || abort "remote $r is not configured"
   # No destination refspec and no "+": the fetched tip lands in FETCH_HEAD only.
-  ferr="$(mktemp "${TMPDIR:-/tmp}/tar_fetch.XXXXXX")" || abort "cannot create a temp file"
-  if ! git fetch -q --no-tags "$r" refs/heads/main 2>"$ferr"; then
-    # userinfo of any URL in git's message is redacted, THEN the message is cut (review n-4, round 2 F1, round 3 G1/G2)
-    printf '%s\n' "$(rc_redact_cut 400 <"$ferr")"; rm -f -- "$ferr"
-    abort "fetch of $r main failed"
+  ferr="$(git fetch -q --no-tags "$r" refs/heads/main 2>&1 >/dev/null)"; frc=$?
+  if [ "$frc" -ne 0 ]; then
+    # git's message is redacted (every rule of redact_cut.sh), THEN cut (review n-4, rounds 2-4)
+    printf '%s\n' "$(printf '%s' "$ferr" | rc_redact_cut 400)"
+    abort "fetch of $r main failed (git exit $frc)"
   fi
-  rm -f -- "$ferr"
   t="$(git rev-parse FETCH_HEAD)"
   RMAIN[$r]="$t"
   git merge-base --is-ancestor "$t" "$SHA" || abort "$r main $t is not an ancestor of $SHA (main moved; merge the new main into the release commit and re-review)"
@@ -133,8 +146,6 @@ case "$FIRST" in
   "$TAG"|"$TAG "*) ;;
   *) abort "the first '## ' heading of CHANGELOG.md at $SHA is not '$TAG ...' (got: ${FIRST:-<none>})" ;;
 esac
-NOTES="$(mktemp "${TMPDIR:-/tmp}/tar_notes.XXXXXX")" || abort "cannot create a temp file"
-: "${NOTES:?}"
 git show "$SHA:CHANGELOG.md" | TAG="$TAG" awk 'BEGIN{t=ENVIRON["TAG"];on=0} /^## /{if(on)exit; h=substr($0,4); if(h==t||index(h,t" ")==1)on=1} on{print}' > "$NOTES"
 [ -s "$NOTES" ] || abort "no release notes for $TAG at $SHA"
 
@@ -191,20 +202,22 @@ is_ok() { local s; s="$(remote_state "$1")"; [ "$s" = "$SHA $TAGOBJ $SHA" ]; }
 declare -A OK
 for r in $REMOTES; do
   if is_ok "$r"; then OK[$r]=1; printf 'PUSH %s already OK (skipped)\n' "$r"; continue; fi
-  errf="$(mktemp "${TMPDIR:-/tmp}/tar_push.XXXXXX")"
-  if git push --atomic "$r" "$SHA:refs/heads/main" "refs/tags/$TAG:refs/tags/$TAG" 2>"$errf"; then
+  perr="$(git push --atomic "$r" "$SHA:refs/heads/main" "refs/tags/$TAG:refs/tags/$TAG" 2>&1 >/dev/null)"; prc=$?
+  if [ "$prc" -eq 0 ]; then
     printf 'PUSH %s atomic ok\n' "$r"
-  elif grep -q 'does not support --atomic' "$errf"; then
+  elif case "$perr" in *'does not support --atomic'*) true ;; *) false ;; esac; then
     printf 'PUSH %s: server has no atomic push; main first, tag only after main reads back\n' "$r"
-    if git push "$r" "$SHA:refs/heads/main" 2>>"$errf" && [ "$(remote_state "$r" | cut -d' ' -f1)" = "$SHA" ]; then
-      git push "$r" "refs/tags/$TAG:refs/tags/$TAG" 2>>"$errf" || printf 'PUSH %s tag push failed\n' "$r"
+    merr="$(git push "$r" "$SHA:refs/heads/main" 2>&1 >/dev/null)"; mrc=$?
+    if [ "$mrc" -eq 0 ] && [ "$(remote_state "$r" | cut -d' ' -f1)" = "$SHA" ]; then
+      terr="$(git push "$r" "refs/tags/$TAG:refs/tags/$TAG" 2>&1 >/dev/null)" || printf 'PUSH %s tag push failed: %s\n' "$r" "$(oneline "$terr" 300)"
+    elif [ "$mrc" -ne 0 ]; then
+      printf 'PUSH %s main push failed; tag NOT pushed (git exit %s): %s\n' "$r" "$mrc" "$(oneline "$merr" 300)"
     else
-      printf 'PUSH %s main push failed; tag NOT pushed\n' "$r"
+      printf 'PUSH %s main push failed; tag NOT pushed (main does not read back as %s)\n' "$r" "$SHA"
     fi
   else
-    printf 'PUSH %s failed: %s\n' "$r" "$(tr '\n' ' ' <"$errf" | rc_redact_cut 300)"
+    printf 'PUSH %s failed (git exit %s): %s\n' "$r" "$prc" "$(oneline "$perr" 300)"
   fi
-  rm -f -- "$errf"
 done
 
 printf '== ls-remote verify\n'
@@ -243,17 +256,15 @@ for spec in "${RELEASES[@]+"${RELEASES[@]}"}"; do
       base="${target%:*}"; repo="${target##*:}"
       args=(--tag "$TAG" --notes-file "$NOTES" --title "$PRE_TITLE" --base-url "$base" --repo "$repo")
       [ "$PRERELEASE" -eq 1 ] && args+=(--prerelease)
-      gerr="$(mktemp "${TMPDIR:-/tmp}/tar_gitea.XXXXXX")" || { fail "RELEASE $spec cannot create a temp file"; continue; }
-      bash scripts/release_publish_gitea.sh "${args[@]}" >/dev/null 2>"$gerr"; rc=$?
+      gerr="$(bash scripts/release_publish_gitea.sh "${args[@]}" 2>&1 >/dev/null)"; rc=$?
       # rc 3 is a GAP only when the publisher says SKIPPED-NO-TOKEN (no credential); every other rc 3
       # (bad token charset, jq/curl missing, tag absent, no notes) is a configuration failure (review m-9)
       case "$rc" in
         0) printf 'RELEASE %s CREATED-OR-UPDATED\n' "$spec" ;;
-        3) if grep -q '^SKIPPED-NO-TOKEN:' "$gerr"; then gap "RELEASE $spec SKIPPED-NO-TOKEN (gitea token variable not set)"
-           else fail "RELEASE $spec REFUSED rc=3 (configuration or precondition: $(grep -v '^SKIPPED-NO-TOKEN:' "$gerr" | head -n 1 | rc_redact_cut 200))"; fi ;;
-        *) fail "RELEASE $spec failed rc=$rc" ;;
-      esac
-      rm -f -- "$gerr" ;;
+        3) if printf '%s\n' "$gerr" | grep -q '^SKIPPED-NO-TOKEN:'; then gap "RELEASE $spec SKIPPED-NO-TOKEN (gitea token variable not set)"
+           else fail "RELEASE $spec REFUSED rc=3 (configuration or precondition: $(printf '%s\n' "$gerr" | grep -v '^SKIPPED-NO-TOKEN:' | head -n 1 | rc_redact_cut 200))"; fi ;;
+        *) fail "RELEASE $spec failed rc=$rc: $(oneline "$gerr" 200)" ;;
+      esac ;;
   esac
 done
 for r in $REMOTES; do

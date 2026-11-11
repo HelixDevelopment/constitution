@@ -29,6 +29,7 @@
 set -u
 set +x
 LC_ALL=C; export LC_ALL
+GIT_TRACE_REDACT=1; export GIT_TRACE_REDACT
 
 TAG="" NOTES_FILE="" TITLE="" BASE_URL="https://git.m3w.org" REPO="Helix/constitution"
 PRERELEASE=false DRAFT=false DRY=0 TOKEN_VAR="M3W_GITEA_TOKEN" GENERIC=0
@@ -60,7 +61,7 @@ done
 [ -n "$TAG" ] || die "--tag is required" 2
 printf '%s' "$TAG" | grep -Eq '^[A-Za-z0-9][A-Za-z0-9._-]*$' || die "tag has unsafe characters: refusing" 2
 printf '%s' "$REPO" | grep -Eq '^[A-Za-z0-9][A-Za-z0-9._-]*/[A-Za-z0-9][A-Za-z0-9._-]*$' || die "repo must be OWNER/REPO" 2
-case "$REPO" in *..*|./*|*/.|*/..) die "repo has dot segments: refusing" 2 ;; esac
+case "$REPO" in *..*|./*|*/.) die "repo has dot segments: refusing" 2 ;; esac
 printf '%s' "$TOKEN_VAR" | grep -Eq '^[A-Z_][A-Z0-9_]*$' || die "--token-var must be an env var NAME" 2
 # https always; plain http only for an exact loopback host:port with nothing after it.
 SCHEME_OK=0
@@ -87,9 +88,11 @@ fi
 
 W="$(mktemp -d "${TMPDIR:-/tmp}/rpg.XXXXXX")" || die "cannot create a temp dir" 3
 : "${W:?}"
-cleanup() { [ -n "${W:-}" ] && [ -d "$W" ] && { [ -f "$W/ext.err" ] && rc_redact_cut 2000 <"$W/ext.err" >&3; rm -f -- "$W/body.txt" "$W/payload.json" "$W/curl.cfg" "$W/resp.out" "$W/err.out" "$W/ext.err"; rmdir -- "$W" 2>/dev/null; }; }
+cleanup() { [ -n "${W:-}" ] && [ -d "$W" ] && { [ -f "$W/ext.err" ] && rc_redact_cut 2000 mark <"$W/ext.err" >&3; rm -f -- "$W/body.txt" "$W/payload.json" "$W/curl.cfg" "$W/resp.out" "$W/err.out" "$W/ext.err"; rmdir -- "$W" 2>/dev/null; }; }
+# every file of the run lives in the 0700 directory W; the signal traps end the run through the EXIT trap,
+# so W is removed on SIGHUP, SIGINT and SIGTERM as well (round 4, H2); only SIGKILL leaves it behind
 trap cleanup EXIT
-trap 'cleanup; exit 130' INT TERM
+trap 'exit 129' HUP; trap 'exit 130' INT; trap 'exit 143' TERM
 chmod 700 "$W"
 # stderr of every external command (git, jq, awk) that is not captured explicitly is collected and printed at
 # exit through the helper (redacted, then cut); this script's own messages use fd 3 (round 3, G1 class)
@@ -157,7 +160,10 @@ case "$API_CODE" in
   404)
     api POST "/releases" "$W/payload.json" || exit 4
     case "$API_CODE" in
-      201) printf 'CREATED release %s (id %s) on %s/%s\n' "$TAG" "$(printf '%s' "$API_BODY" | jq -r '.id // "?"' 2>/dev/null)" "$BASE_URL" "$REPO" ;;
+      201) NEWID="$(printf '%s' "$API_BODY" | jq -r '.id // empty' 2>/dev/null)"
+           # a server-returned value is printed only when it is the number it must be (round 4, I-4)
+           printf '%s' "$NEWID" | grep -Eq '^[0-9]+$' || die "release created but the API returned no numeric id; check it on $BASE_URL/$REPO" 4
+           printf 'CREATED release %s (id %s) on %s/%s\n' "$TAG" "$NEWID" "$BASE_URL" "$REPO" ;;
       409) # created concurrently or not visible to the tag lookup: re-read once and update
         api GET "/releases/tags/$TAG" || exit 4
         [ "$API_CODE" = "200" ] || die "release exists (409) but cannot be read back: HTTP $API_CODE" 4

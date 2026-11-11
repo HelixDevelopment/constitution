@@ -115,7 +115,7 @@ chmod +x "$SH2/curl"
 out=$(PATH="$SH2:$PATH" M3W_GITEA_TOKEN=$T timeout 30 bash "$S" --tag rel-1 --base-url "$URL" </dev/null 2>&1); rc=$?
 [ $rc -eq 4 ] && echo "$out" | grep -q 'network/request failure' && ok "curl failure reported (control, rc 4)" || bad "curl failure rc=$rc $out"
 echo "$out" | grep -q 'ZZCURLSECRET\|ZZRAWAT\|ZZCURLTWO' && bad "curl stderr: no secret printed" || ok "curl stderr: no secret printed"
-[ "$(echo "$out" | grep -o '<redacted>@' | wc -l)" = 2 ] && ok "curl stderr: both URLs redacted (positive needle x2)" || bad "curl stderr: both URLs redacted"
+echo "$out" | grep -q '<redacted>@h2/y' && ok "curl stderr: redacted to the last '@' of the line (positive needle)" || bad "curl stderr: redacted to the last '@' of the line"
 # 12 (round 3 G1 class) stderr of other external commands the publisher runs (git here) is redacted when flushed at exit
 SH3="$W/shim3"; mkdir -p "$SH3"; REALGIT="$(command -v git)"
 printf '#!/bin/sh\nfor a in "$@"; do [ "$a" = rev-list ] && { echo "warning: https://u:ZZGITSECRET@ZZRAWAT@h.invalid/x" >&2; break; }; done\nexec "%s" "$@"\n' "$REALGIT" >"$SH3/git"; chmod +x "$SH3/git"
@@ -123,4 +123,55 @@ out=$(PATH="$SH3:$PATH" M3W_GITEA_TOKEN=$T timeout 30 bash "$S" --tag rel-1 --ba
 [ $rc -eq 0 ] && echo "$out" | grep -q '^DRY-RUN' && ok "git warning does not fail the run (control)" || bad "git warning run rc=$rc $out"
 echo "$out" | grep -q 'https://<redacted>@h.invalid' && ok "git stderr flushed redacted (positive needle)" || bad "git stderr flushed redacted"
 echo "$out" | grep -q 'ZZGITSECRET\|ZZRAWAT' && bad "git stderr: no secret printed" || ok "git stderr: no secret printed"
+# 13 (round 4, H2/H3, Q10) the private run directory is removed after a success, a curl failure and a refusal;
+# control needle: a curl double records what TMPDIR holds while the publisher runs
+PT="$W/ptmp"; mkdir -p "$PT"; SH4="$W/shim4"; mkdir -p "$SH4"; REALCURL="$(command -v curl)"
+cat > "$SH4/curl" <<SHIM
+#!/usr/bin/env bash
+ls -A "\$TMPDIR" >> "\$SEEN"
+exec "$REALCURL" "\$@"
+SHIM
+chmod +x "$SH4/curl"; SEEN="$W/seen"; : > "$SEEN"
+printf '## rel-1 — y\nz\n' > CHANGELOG.md
+pleft() { find "$PT" -mindepth 1 | wc -l | tr -d ' '; }
+TMPDIR="$PT" SEEN="$SEEN" PATH="$SH4:$PATH" M3W_GITEA_TOKEN=$T timeout 30 bash "$S" --tag rel-1 --base-url "$URL" </dev/null >/dev/null 2>&1; rc=$?
+[ $rc -eq 0 ] && ok "run dir census: success run (control rc 0)" || bad "run dir census: success rc=$rc"
+grep -q '^rpg\.' "$SEEN" && ok "run dir is created under TMPDIR (control needle)" || bad "run dir not seen under TMPDIR (census blind)"
+[ "$(pleft)" = 0 ] && ok "nothing left in TMPDIR after a success" || bad "left in TMPDIR after a success: $(pleft)"
+TMPDIR="$PT" PATH="$SH2:$PATH" M3W_GITEA_TOKEN=$T timeout 30 bash "$S" --tag rel-1 --base-url "$URL" </dev/null >/dev/null 2>&1
+[ "$(pleft)" = 0 ] && ok "nothing left in TMPDIR after a curl failure (err.out removed)" || bad "left in TMPDIR after a curl failure: $(pleft)"
+TMPDIR="$PT" M3W_GITEA_TOKEN='bad token!' timeout 30 bash "$S" --tag rel-1 --base-url "$URL" </dev/null >/dev/null 2>&1
+[ "$(pleft)" = 0 ] && ok "nothing left in TMPDIR after a refusal" || bad "left in TMPDIR after a refusal: $(pleft)"
+# 14 (round 4, H2, Q12) SIGTERM and SIGHUP while curl writes a credential to stderr: nothing left, nothing leaked
+SH5="$W/shim5"; mkdir -p "$SH5"; cat > "$SH5/curl" <<'SHIM'
+#!/usr/bin/env bash
+echo "curl: (7) 'https://u:ZZSIGCURL@h/x'" >&2; sleep 3; exit 7
+SHIM
+chmod +x "$SH5/curl"
+for sg in TERM HUP; do
+  ( TMPDIR="$PT" PATH="$SH5:$PATH" M3W_GITEA_TOKEN=$T exec bash "$S" --tag rel-1 --base-url "$URL" </dev/null ) >"$W/sig.out" 2>&1 &
+  sp=$!; sleep 1; kill -s "$sg" "$sp"; wait "$sp"; src=$?
+  [ "$src" -ne 0 ] && ok "$sg: the publisher ends non-zero (rc $src)" || bad "$sg: the publisher rc $src"
+  [ "$(pleft)" = 0 ] && ok "$sg: nothing left in TMPDIR" || bad "$sg: left in TMPDIR: $(pleft)"
+  grep -q ZZSIGCURL "$W/sig.out" && bad "$sg: secret printed" || ok "$sg: no secret printed"
+done
+# 15 (round 4, I-4) a non-numeric release id returned by the server is refused, never printed
+SH6="$W/shim6"; mkdir -p "$SH6"; cat > "$SH6/curl" <<'SHIM'
+#!/usr/bin/env bash
+o=""; m=GET; p=""; for a in "$@"; do [ "$p" = -o ] && o="$a"; [ "$p" = -X ] && m="$a"; p="$a"; done
+if [ "$m" = POST ]; then printf '{"id":"ZZEVILID\u001b[2J"}' >"$o"; printf 201; else printf '{}' >"$o"; printf 404; fi
+SHIM
+chmod +x "$SH6/curl"
+out=$(PATH="$SH6:$PATH" M3W_GITEA_TOKEN=$T timeout 30 bash "$S" --tag rel-1 --base-url "$URL" </dev/null 2>&1); rc=$?
+[ $rc -eq 4 ] && ok "non-numeric created id refused (rc 4)" || bad "non-numeric created id rc=$rc $out"
+echo "$out" | grep -q ZZEVILID && bad "server-controlled id printed" || ok "server-controlled id not printed"
+# 16 (round 4, I-2) an Authorization header line in curl's stderr is redacted
+SH7="$W/shim7"; mkdir -p "$SH7"; cat > "$SH7/curl" <<'SHIM'
+#!/usr/bin/env bash
+echo "> Authorization: token ZZHDRSECRET" >&2; exit 7
+SHIM
+chmod +x "$SH7/curl"
+out=$(PATH="$SH7:$PATH" M3W_GITEA_TOKEN=$T timeout 30 bash "$S" --tag rel-1 --base-url "$URL" </dev/null 2>&1)
+echo "$out" | grep -q ZZHDRSECRET && bad "Authorization header value printed" || ok "Authorization header value not printed"
+echo "$out" | grep -q 'Authorization: <redacted>' && ok "Authorization header line seen, redacted (positive needle)" || bad "Authorization header line not seen: $out"
 echo "RESULT pass=$pass fail=$fail"; [ $fail -eq 0 ]

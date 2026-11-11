@@ -25,8 +25,21 @@ remote's URL (`github:r1:other/repo` is accepted; review n-3): GitHub legs are d
 repository id because one repository can have several names, so an owner/name match would refuse
 legitimate aliases. The guards are `--verify-tag` (GitHub) and `--ref SHA` (GitLab), so a release can
 only be made for the tag that the read-back proved; check the spec list by eye in the `--dry-run` plan.
-On a failed fetch up to 400 bytes of git's message are printed (redacted first, then cut) with any `scheme://userinfo@` redacted
-by the script itself (review n-4), whatever git's own redaction does.
+Every external-command message the release scripts print (git fetch and push failures, the gitea
+publisher's refusal, curl failures, and the stderr of every other command, flushed once at exit) goes
+through ONE helper, `scripts/release/redact_cut.sh`, which redacts first and cuts second, whatever git's or
+curl's own redaction does (review n-4, rounds 1-4). It redacts, line by line: URL userinfo of any scheme
+from the first `://` to the LAST `@` of the line (so a password holding a raw `/`, `@`, `?`, `#`, quote,
+space or an invalid byte is covered; a later path `@` or a second URL's host is over-redacted, by
+design); a scheme-less `user:password@host`; the value of every query, fragment or form parameter whose
+name ends in token, secret, password, key, sig, auth, credential, session, jwt (and similar, any case);
+the rest of a header line such as `Authorization:`, `PRIVATE-TOKEN:`, `X-...-Token:`, `Cookie:`; a bare
+`Bearer` token; and the `ghp_`/`github_pat_`/`glpat-` token shapes. Its documented limits (in the
+helper's header) are: a parameter value holding a raw blank or `&`, `#`, `;`, quote, `<`, `>` prints the
+tail after that character; a credential split over two lines; a secret printed in none of these shapes.
+The scripts write their temp files only inside one private (0700) run directory, removed at exit and on
+SIGHUP, SIGINT and SIGTERM; only SIGKILL leaves it behind. Threat model and census:
+`docs/qa/con227_234_2026_11_11/round4/threat_model.md`.
 
 ## Manual keys of the v73.4 template
 

@@ -24,7 +24,9 @@
 # Verified count boundary: an item closed ON the previous tag's date is not counted (the tag date
 # has day granularity, so a same-day closure cannot be shown to postdate the tag).
 set -u
+set +x
 LC_ALL=C; export LC_ALL
+GIT_TRACE_REDACT=1; export GIT_TRACE_REDACT
 BASE="" PREV="" REMOTES="" TODAY="$(date +%F)"
 DIE_FD=2
 die() { printf 'derive_release_facts: %s\n' "$1" >&"$DIE_FD"; exit "$2"; }
@@ -52,8 +54,9 @@ DB="${DBDIR:?}/items.db"
 # stderr of every external command (sqlite3, git) goes to EXTERR and is printed once at exit through the
 # helper (redacted, then cut at 2000 bytes); the script's own messages use fd 3 (the original stderr).
 EXTERR="$DBDIR/exterr"; exec 3>&2 2>"$EXTERR"; DIE_FD=3
-cleanup() { [ -f "$EXTERR" ] && rc_redact_cut 2000 <"$EXTERR" >&3; for _f in "$DB" "$DB-shm" "$DB-wal" "$DB-journal" "$DBDIR/out" "$DBDIR/qfail" "$EXTERR"; do [ -f "$_f" ] && unlink "$_f"; done; [ -d "$DBDIR" ] && rmdir "$DBDIR"; }
+cleanup() { [ -f "$EXTERR" ] && rc_redact_cut 2000 mark <"$EXTERR" >&3; for _f in "$DB" "$DB-shm" "$DB-wal" "$DB-journal" "$DBDIR/out" "$DBDIR/qfail" "$EXTERR"; do [ -f "$_f" ] && unlink "$_f"; done; [ -d "$DBDIR" ] && rmdir "$DBDIR"; }
 trap cleanup EXIT
+trap 'exit 129' HUP; trap 'exit 130' INT; trap 'exit 143' TERM   # signals end the run through cleanup (round 4)
 git show "$B:docs/workable_items.db" >"$DB" 2>/dev/null && [ -s "$DB" ] || die "no docs/workable_items.db at $B" 3
 # Every query records a failure in a flag file (a query inside $(...) or a pipeline cannot stop the
 # script itself); the flag is checked before any fact is released (review m-2, CON-228).
