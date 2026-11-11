@@ -41,7 +41,9 @@
 #   1 FAIL     any MISMATCH, push failure, release failure, or a preflight abort
 #   2 USAGE    bad arguments
 #   5 GAPS     no failure, but at least one leg was SKIPPED (no credential, no
-#              access); a gap is never reported as released
+#              access); a gap is never reported as released. A gitea publisher
+#              exit 3 is a gap only with its SKIPPED-NO-TOKEN line; any other
+#              exit 3 (configuration or precondition) is a FAIL
 # A --dry-run that passes preflight prints the plan and exits 0 without writing.
 set -u
 set +x
@@ -49,7 +51,7 @@ LC_ALL=C; export LC_ALL
 
 TAG="" SHA="" REMOTES="" TITLE="" MESSAGE="" PRERELEASE=0 DRY=0 BADGE_CHECK=1
 RELEASES=()
-usage() { sed -n '2,46p' "$0"; }
+usage() { awk 'NR>1 && /^#/{print; next} NR>1{exit}' "$0"; }
 die_usage() { printf 'tag_and_release: %s\n' "$1" >&2; printf 'RESULT: USAGE\n'; exit 2; }
 need() { [ "$1" -ge 2 ] || die_usage "option $2 needs a value"; }
 while [ $# -gt 0 ]; do
@@ -104,7 +106,8 @@ for r in $REMOTES; do
   git remote get-url "$r" >/dev/null 2>&1 || abort "remote $r is not configured"
   # No destination refspec and no "+": the fetched tip lands in FETCH_HEAD only.
   if ! git fetch -q --no-tags "$r" refs/heads/main 2>"${TMPDIR:-/tmp}/tar_fetch.$$"; then
-    printf '%s\n' "$(head -c 400 "${TMPDIR:-/tmp}/tar_fetch.$$")"; rm -f -- "${TMPDIR:-/tmp}/tar_fetch.$$"
+    # userinfo of any URL in git's message is redacted here, whatever git itself does (review n-4)
+    printf '%s\n' "$(head -c 400 "${TMPDIR:-/tmp}/tar_fetch.$$" | sed -E 's#(://)[^/@[:space:]]*@#\1<redacted>@#g')"; rm -f -- "${TMPDIR:-/tmp}/tar_fetch.$$"
     abort "fetch of $r main failed"
   fi
   rm -f -- "${TMPDIR:-/tmp}/tar_fetch.$$"
@@ -229,12 +232,17 @@ for spec in "${RELEASES[@]+"${RELEASES[@]}"}"; do
       base="${target%:*}"; repo="${target##*:}"
       args=(--tag "$TAG" --notes-file "$NOTES" --title "$PRE_TITLE" --base-url "$base" --repo "$repo")
       [ "$PRERELEASE" -eq 1 ] && args+=(--prerelease)
-      bash scripts/release_publish_gitea.sh "${args[@]}" >/dev/null 2>&1; rc=$?
+      gerr="$(mktemp "${TMPDIR:-/tmp}/tar_gitea.XXXXXX")" || { fail "RELEASE $spec cannot create a temp file"; continue; }
+      bash scripts/release_publish_gitea.sh "${args[@]}" >/dev/null 2>"$gerr"; rc=$?
+      # rc 3 is a GAP only when the publisher says SKIPPED-NO-TOKEN (no credential); every other rc 3
+      # (bad token charset, jq/curl missing, tag absent, no notes) is a configuration failure (review m-9)
       case "$rc" in
         0) printf 'RELEASE %s CREATED-OR-UPDATED\n' "$spec" ;;
-        3) gap "RELEASE $spec SKIPPED-OR-REFUSED rc=3 (token absent or precondition)" ;;
+        3) if grep -q '^SKIPPED-NO-TOKEN:' "$gerr"; then gap "RELEASE $spec SKIPPED-NO-TOKEN (gitea token variable not set)"
+           else fail "RELEASE $spec REFUSED rc=3 (configuration or precondition: $(grep -v '^SKIPPED-NO-TOKEN:' "$gerr" | head -n 1 | head -c 200))"; fi ;;
         *) fail "RELEASE $spec failed rc=$rc" ;;
-      esac ;;
+      esac
+      rm -f -- "$gerr" ;;
   esac
 done
 for r in $REMOTES; do

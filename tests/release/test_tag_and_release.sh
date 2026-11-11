@@ -146,6 +146,89 @@ chk "C10 r1 untouched" "$(rmain r1)" "$BASE"
 # C11 usage: the remote list is required (never guessed)
 OUT="$(bash "$S" --tag "$TAG" --sha deadbeef 2>&1)"; RC=$?; chk "C11 missing --remotes is usage error" "$RC" 2
 
+# ---- CON-227: cases a-f of the review harness (rev_rel734c/h2.sh), one per surviving mutant ----
+ltag() { git -C "$D/w" rev-parse -q --verify "refs/tags/$TAG" >/dev/null && echo yes || echo no; }
+# C13 (mutant T4) a dirty working tree aborts before any write
+mk c13; echo x >"$D/w/dirty"; run
+chk "C13 dirty tree exit 1" "$RC" 1
+printf '%s\n' "$OUT" | grep -q '^ABORT working tree is not clean' && ok "C13 dirty-tree abort" || bad "C13 dirty-tree abort"
+chk "C13 no local tag" "$(ltag)" no; chk "C13 r1 untouched" "$(rmain r1)" "$BASE"
+# C14 (mutant T6) HEAD is a later commit than SHA (clean tree): abort, nothing tagged or pushed
+mk c14; ( cd "$D/w" && "${G[@]}" commit -q --allow-empty -m after ); run
+chk "C14 HEAD!=SHA exit 1" "$RC" 1
+printf '%s\n' "$OUT" | grep -q '^ABORT HEAD .* != ' && ok "C14 HEAD!=SHA abort" || bad "C14 HEAD!=SHA abort"
+chk "C14 no local tag" "$(ltag)" no; chk "C14 r1 untouched" "$(rmain r1)" "$BASE"
+# C15 (mutant T3) a correct local tag while a remote holds another object of the same name: abort
+# before any write, the impostor kept, the other remote untouched
+mk c15; ( cd "$D/w" && "${G[@]}" tag -a "$TAG" -m impostor HEAD~1 && "${G[@]}" push -q r2 "refs/tags/$TAG" \
+          && "${G[@]}" tag -d "$TAG" >/dev/null && "${G[@]}" tag -a "$TAG" -m real HEAD )
+imp="$(git --git-dir="$D/r2.git" rev-parse "refs/tags/$TAG")"; run
+chk "C15 exit 1" "$RC" 1
+printf '%s\n' "$OUT" | grep -q '^ABORT r2 has a different' && ok "C15 different-object abort" || bad "C15 different-object abort"
+chk "C15 impostor kept" "$(git --git-dir="$D/r2.git" rev-parse "refs/tags/$TAG")" "$imp"
+chk "C15 r1 untouched" "$(rmain r1)" "$BASE"
+# C16 (mutant T2) a remote whose main is already SHA but which has no tag is NOT skipped as OK
+mk c16; git -C "$D/w" push -q r2 "$REL:refs/heads/main"; run
+chk "C16 exit 0" "$RC" 0; chk "C16 r2 tag pushed" "$(rtag r2)" "$REL"
+printf '%s\n' "$OUT" | grep -q 'PUSH r2 already OK' && bad "C16 r2 not skipped" || ok "C16 r2 not skipped"
+# C17-C20 (mutant T5 and CON-233) the gitea leg, through a committed UNIT-CLASS publisher double that
+# records its arguments and answers per GITEA_MODE
+mkg() { mk "$1"; mkdir -p "$D/w/scripts"
+  cat >"$D/w/scripts/release_publish_gitea.sh" <<'SH'
+#!/bin/sh
+echo "gitea $*" >>"$STUB_LOG"
+case "${GITEA_MODE:-ok}" in
+  ok) exit 0 ;;
+  notoken) echo "SKIPPED-NO-TOKEN: env var M3W_GITEA_TOKEN is not set; nothing was published" >&2; exit 3 ;;
+  config) echo "release_publish_gitea: jq is required" >&2; exit 3 ;;
+  api) echo "release_publish_gitea: API failure" >&2; exit 4 ;;
+esac
+exit 9
+SH
+  ( cd "$D/w" && "${G[@]}" add scripts && "${G[@]}" commit -q --amend --no-edit ); REL="$(git -C "$D/w" rev-parse HEAD)"; }
+GSPEC=gitea:r1:https://g.example:o/r
+mkg c17; GITEA_MODE=ok run --release "$GSPEC"
+chk "C17 gitea ok exit 0" "$RC" 0
+printf '%s\n' "$OUT" | grep -q "^RELEASE $GSPEC CREATED-OR-UPDATED" && ok "C17 gitea created" || bad "C17 gitea created"
+grep -q -- "--base-url https://g.example --repo o/r" "$D/stub.log" && ok "C17 base URL and repo passed" || bad "C17 base URL and repo passed"
+mkg c18; GITEA_MODE=notoken run --release "$GSPEC"
+chk "C18 gitea missing token is a GAP (exit 5)" "$RC" 5
+printf '%s\n' "$OUT" | grep -q "^GAP RELEASE $GSPEC SKIPPED-NO-TOKEN" && ok "C18 SKIPPED-NO-TOKEN gap" || bad "C18 SKIPPED-NO-TOKEN gap"
+mkg c19; GITEA_MODE=config run --release "$GSPEC"
+chk "C19 gitea rc 3 without SKIPPED-NO-TOKEN is a FAIL (exit 1)" "$RC" 1
+printf '%s\n' "$OUT" | grep -q "^FAIL RELEASE $GSPEC REFUSED rc=3" && ok "C19 refusal named" || bad "C19 refusal named"
+mkg c20; GITEA_MODE=api run --release "$GSPEC"
+chk "C20 gitea rc 4 exit 1" "$RC" 1
+# C22-C23 (CON-233) the REAL publisher (scripts/release_publish_gitea.sh of this repository, committed into
+# the fixture): no token is a GAP; a token outside the charset is a configuration refusal, a FAIL. Both
+# stop before any network call (the token check precedes curl). The token value is a fixture string,
+# not a credential.
+if command -v jq >/dev/null 2>&1 && command -v curl >/dev/null 2>&1; then
+  mkr() { mk "$1"; mkdir -p "$D/w/scripts"; cp -- "$ROOT/scripts/release_publish_gitea.sh" "$D/w/scripts/release_publish_gitea.sh"
+    ( cd "$D/w" && "${G[@]}" add scripts && "${G[@]}" commit -q --amend --no-edit ); REL="$(git -C "$D/w" rev-parse HEAD)"; }
+  mkr c22; M3W_GITEA_TOKEN="" run --release "$GSPEC"
+  chk "C22 real publisher, no token: GAP exit 5" "$RC" 5
+  printf '%s\n' "$OUT" | grep -q "^GAP RELEASE $GSPEC SKIPPED-NO-TOKEN" && ok "C22 SKIPPED-NO-TOKEN gap" || bad "C22 SKIPPED-NO-TOKEN gap"
+  mkr c23; M3W_GITEA_TOKEN="bad token!" run --release "$GSPEC"
+  chk "C23 real publisher, bad token charset: FAIL exit 1" "$RC" 1
+  printf '%s\n' "$OUT" | grep -q "^FAIL RELEASE $GSPEC REFUSED rc=3 (configuration or precondition: release_publish_gitea: token has characters" \
+    && ok "C23 refusal names the publisher's reason" || bad "C23 refusal names the publisher's reason"
+  printf '%s\n' "$OUT" | grep -q 'bad token!' && bad "C23 token value not printed" || ok "C23 token value not printed"
+else
+  echo "SKIP C22-C23 real gitea publisher: jq or curl is not installed (the publisher refuses before its token check)"
+fi
+# C21 (n-4) a failed fetch prints git's stderr with any URL userinfo redacted. git 2.53 already
+# redacts its own "unable to access" message, so a UNIT-CLASS git double answers the fetch with an
+# unredacted URL (the case of a git version or message that does not redact); every other git call
+# goes to the real git.
+REALGIT="$(command -v git)"; mkdir -p "$W/gitbin"
+printf '#!/bin/sh\nfor a in "$@"; do [ "$a" = fetch ] && { echo "fatal: unable to access '"'"'http://user:s3cr3tvalue@127.0.0.1:9/none.git/'"'"'" >&2; exit 128; }; done\nexec "%s" "$@"\n' "$REALGIT" >"$W/gitbin/git"
+chmod +x "$W/gitbin/git"
+mk c21; OUT="$(cd "$D/w" && PATH="$W/gitbin:$PATH" bash "$S" --tag "$TAG" --sha "$REL" --remotes "r1 r2" --no-badge-check 2>&1)"; RC=$?
+chk "C21 exit 1" "$RC" 1
+printf '%s\n' "$OUT" | grep -q 's3cr3tvalue' && bad "C21 userinfo not printed" || ok "C21 userinfo not printed"
+printf '%s\n' "$OUT" | grep -q '^ABORT fetch of r1' && ok "C21 fetch abort (control)" || bad "C21 fetch abort (control)"
+
 # C12 the script never forces (static check of the source)
 if grep -vE '^[[:space:]]*#' "$S" | grep -nE -- '--force|\+refs/|git push[^#]*[[:space:]]\+[A-Za-z0-9]|tag -d|push --delete|push[^#]* :refs' >/dev/null; then bad "C12 no force/delete in script"; else ok "C12 no force/delete in script"; fi
 
