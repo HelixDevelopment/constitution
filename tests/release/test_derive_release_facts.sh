@@ -10,6 +10,7 @@ ok(){ pass=$((pass+1)); echo "PASS $*"; }; bad(){ fail=$((fail+1)); echo "FAIL $
 W="$(mktemp -d "${TMPDIR:-/tmp}/drf_test.XXXXXX")"; : "${W:?}"
 cleanup(){ [ -n "${W:-}" ] && [ -d "$W" ] && . "$ROOT/scripts/lib/safe_rm.sh" 2>/dev/null && safe_rm_rf "$W" 2>/dev/null; }
 trap cleanup EXIT INT TERM
+mkdir -p "$W/tmp"; export TMPDIR="$W/tmp"   # every temp file of the script under test lands here, so leftovers are countable
 G=(git -c user.email=t@t -c user.name=t -c init.defaultBranch=main)
 R="$W/repo"; "${G[@]}" init -q "$R"; mkdir -p "$R/docs"
 DB="$R/docs/workable_items.db"
@@ -97,9 +98,18 @@ for col in reproduction_state closure_date body_md; do
   [ -z "$MOUT" ] && ok "CON-228 [$col]: no partial facts on stdout" || bad "CON-228 [$col]: no partial facts on stdout (got $(printf '%s\n' "$MOUT" | wc -l) lines)"
   grep -q 'query failed' "$W/merr" && ok "CON-228 [$col]: the refusal is named on stderr" || bad "CON-228 [$col]: the refusal is named on stderr"
 done
+# F6: a base without CHANGELOG.md fails closed (exit 3, empty stdout, named)
+N="$W/nochg"; "${G[@]}" init -q "$N"; mkdir -p "$N/docs"; cp -- "$DB" "$N/docs/workable_items.db"
+( cd "$N" && "${G[@]}" add -A && "${G[@]}" commit -qm a && "${G[@]}" tag -a prev-v1 -m prev )
+NOUT="$(cd "$N" && bash "$S" --base HEAD --prev-tag prev-v1 --today 2026-06-01 2>"$W/nerr")"; NRC=$?
+[ "$NRC" = 3 ] && ok "F6: no CHANGELOG.md at the base exits 3" || bad "F6: no CHANGELOG.md at the base exits 3 (got $NRC)"
+[ -z "$NOUT" ] && ok "F6: no partial facts on stdout" || bad "F6: no partial facts on stdout"
+grep -q 'CHANGELOG.md' "$W/nerr" && ok "F6: the refusal names CHANGELOG.md" || bad "F6: the refusal names CHANGELOG.md"
 ( cd "$R" && "${G[@]}" rm -q docs/workable_items.db && "${G[@]}" commit -qm rmdb )
 ( cd "$R" && bash "$S" --base HEAD --prev-tag prev-v1 >/dev/null 2>&1 ); [ $? = 3 ] && ok "no tracker exits 3" || bad "no tracker exits 3"
-left="$(find "${TMPDIR:-/tmp}" -maxdepth 1 -name 'rf_db.*' -newer "$DB" 2>/dev/null | wc -l)"
+left="$(find "$W/tmp" -maxdepth 1 -name 'rf_db.*' | wc -l)"
 [ "$left" = 0 ] && ok "temp files removed" || bad "temp files removed ($left left)"
+# positive control: the counter sees a leftover directory of that name (R5: a cleanup that drops the buffered output file leaves one)
+mkdir "$W/tmp/rf_db.control"; [ "$(find "$W/tmp" -maxdepth 1 -name 'rf_db.*' | wc -l)" = 1 ] && ok "temp-file counter sees a leftover (control)" || bad "temp-file counter sees a leftover (control)"
 echo "RESULT: pass=$pass fail=$fail"
 [ "$fail" -eq 0 ]

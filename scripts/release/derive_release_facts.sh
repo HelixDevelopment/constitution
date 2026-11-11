@@ -66,6 +66,7 @@ PREV_DATE="$(git log -1 --format=%cs "$P")"; kv prev_tag_date "$PREV_DATE"
 kv commits_since_prev "$(git rev-list --count "$P..$B")"
 kv shortstat_since_prev "$(git diff --shortstat "$P" "$B" | sed 's/^ *//')"
 kv merges_since_prev "$(git rev-list --merges --count "$P..$B")"
+git cat-file -e "$B:CHANGELOG.md" 2>/dev/null || { : >"$QFAIL"; echo "derive_release_facts: CHANGELOG.md is missing at the base $B (round 2 F6)" >&2; }
 kv changelog_first_heading "$(git show "$B:CHANGELOG.md" | awk '/^## /{print substr($0,4); exit}' | cut -c1-120)"
 kv db_sha256 "$(sha256sum "$DB" | cut -d' ' -f1)"
 

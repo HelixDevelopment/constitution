@@ -9,7 +9,7 @@
 #
 # Mutants: T2-T4, T6, D1, D5 are the reviewer's mutants of docs/qa/review_rel734c_2026_11_11.md,
 # adopted verbatim (the same replaced line, CON-227); T5 is the reviewer's mutant "gitea rc 3 reported
-# as OK" re-applied to the rc 3 branch rewritten by CON-233; O1-O7 are the fixer's own.
+# as OK" re-applied to the rc 3 branch rewritten by CON-233; O1-O7 are the fixer's own; round 2 adds F1, F6 and the adopted reviewer mutants R2, R5, R6.
 #
 # Usage: bash tests/release/test_release_tooling_mutations.sh [--only NAME]
 # Exit 0 when the control passes and every mutant is killed; last line "RESULT: killed=N survived=M ...".
@@ -72,13 +72,20 @@ m T5 "$TAR" '        3) if grep -q '"'"'^SKIPPED-NO-TOKEN:'"'"' "$gerr"; then ga
 m D1 "$DRF" "coalesce(closure_date,'') > '\$PREV_DATE'" "coalesce(closure_date,'') >= '\$PREV_DATE'"
 m D5 "$DRF" "(reproduction_state!='UNSET' or investigation_state!='UNSET')" "(reproduction_state!='UNSET' )"
 # --- own mutants ---
-m O1 "$TAR" " | sed -E 's#(://)[^/@[:space:]]*@#\\1<redacted>@#g')\"" ')"'
+m O1 "$TAR" "printf '%s\\n' \"\$(sed -E 's#(://)[^/@[:space:]]*@#\\1<redacted>@#g' \"\${TMPDIR:-/tmp}/tar_fetch.\$\$\" | head -c 400)\";" "printf '%s\\n' \"\$(head -c 400 \"\${TMPDIR:-/tmp}/tar_fetch.\$\$\")\";"
 m O2 "$TAR" "        3) if grep -q '^SKIPPED-NO-TOKEN:' \"\$gerr\"; then" '        3) if true; then'
 m O3 "$DRF" '[ -e "$QFAIL" ] && die "a tracker query failed (see the sqlite3 error above); no facts printed" 3' 'true'
 m O4 "$DRF" 'q() { sqlite3 -readonly -batch -noheader "$DB" "$1" || { : >"$QFAIL"; return 1; }; }' 'q() { sqlite3 -readonly -batch -noheader "$DB" "$1"; }'
 m O7 "$DRF" 'qa() { sqlite3 -readonly -batch -noheader -ascii "$DB" "$1" || { : >"$QFAIL"; return 1; }; }' 'qa() { sqlite3 -readonly -batch -noheader -ascii "$DB" "$1"; }'
 m O5 "$DRF" 'exec 4>&1 >"$DBDIR/out"' 'exec 4>&1'
 m O6 "$RRE" '    if unrendered:' '    if False:'
+
+# --- round 2: F1 (cut before redacting) and the adopted reviewer mutants R2, R5, R6, F6 ---
+m F1 "$TAR" "printf '%s\\n' \"\$(sed -E 's#(://)[^/@[:space:]]*@#\\1<redacted>@#g' \"\${TMPDIR:-/tmp}/tar_fetch.\$\$\" | head -c 400)\";" "printf '%s\\n' \"\$(head -c 400 \"\${TMPDIR:-/tmp}/tar_fetch.\$\$\" | sed -E 's#(://)[^/@[:space:]]*@#\\1<redacted>@#g')\";"
+m R2 "$TAR" "if grep -q '^SKIPPED-NO-TOKEN:' \"\$gerr\"; then gap" "if grep -q 'SKIPPED-NO-TOKEN' \"\$gerr\"; then gap"
+m R5 "$DRF" '"$DBDIR/out" "$DBDIR/qfail"; do' '"$DBDIR/qfail"; do'
+m R6 "$TAR" '      rm -f -- "$gerr" ;;' '      true ;;'
+m F6 "$DRF" 'git cat-file -e "$B:CHANGELOG.md" 2>/dev/null || { : >"$QFAIL";' 'git cat-file -e "$B:CHANGELOG.md" 2>/dev/null || { :;'
 
 echo "RESULT: killed=$killed survived=$survived stale=$stale control_failures=$ctrl_bad"
 [ "$survived" -eq 0 ] && [ "$stale" -eq 0 ] && [ "$ctrl_bad" -eq 0 ]

@@ -25,7 +25,7 @@ remote's URL (`github:r1:other/repo` is accepted; review n-3): GitHub legs are d
 repository id because one repository can have several names, so an owner/name match would refuse
 legitimate aliases. The guards are `--verify-tag` (GitHub) and `--ref SHA` (GitLab), so a release can
 only be made for the tag that the read-back proved; check the spec list by eye in the `--dry-run` plan.
-On a failed fetch up to 400 bytes of git's message are printed with any `scheme://userinfo@` redacted
+On a failed fetch up to 400 bytes of git's message are printed (redacted first, then cut) with any `scheme://userinfo@` redacted
 by the script itself (review n-4), whatever git's own redaction does.
 
 ## Manual keys of the v73.4 template

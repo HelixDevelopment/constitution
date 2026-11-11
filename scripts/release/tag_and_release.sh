@@ -106,8 +106,8 @@ for r in $REMOTES; do
   git remote get-url "$r" >/dev/null 2>&1 || abort "remote $r is not configured"
   # No destination refspec and no "+": the fetched tip lands in FETCH_HEAD only.
   if ! git fetch -q --no-tags "$r" refs/heads/main 2>"${TMPDIR:-/tmp}/tar_fetch.$$"; then
-    # userinfo of any URL in git's message is redacted here, whatever git itself does (review n-4)
-    printf '%s\n' "$(head -c 400 "${TMPDIR:-/tmp}/tar_fetch.$$" | sed -E 's#(://)[^/@[:space:]]*@#\1<redacted>@#g')"; rm -f -- "${TMPDIR:-/tmp}/tar_fetch.$$"
+    # userinfo of any URL in git's message is redacted here, whatever git itself does, BEFORE the 400-byte cut (review n-4, round 2 F1)
+    printf '%s\n' "$(sed -E 's#(://)[^/@[:space:]]*@#\1<redacted>@#g' "${TMPDIR:-/tmp}/tar_fetch.$$" | head -c 400)"; rm -f -- "${TMPDIR:-/tmp}/tar_fetch.$$"
     abort "fetch of $r main failed"
   fi
   rm -f -- "${TMPDIR:-/tmp}/tar_fetch.$$"

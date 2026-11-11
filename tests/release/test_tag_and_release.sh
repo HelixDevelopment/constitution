@@ -182,6 +182,7 @@ case "${GITEA_MODE:-ok}" in
   notoken) echo "SKIPPED-NO-TOKEN: env var M3W_GITEA_TOKEN is not set; nothing was published" >&2; exit 3 ;;
   config) echo "release_publish_gitea: jq is required" >&2; exit 3 ;;
   api) echo "release_publish_gitea: API failure" >&2; exit 4 ;;
+  midline) echo "release_publish_gitea: notes file x/SKIPPED-NO-TOKEN: y is not readable" >&2; exit 3 ;;
 esac
 exit 9
 SH
@@ -199,6 +200,16 @@ chk "C19 gitea rc 3 without SKIPPED-NO-TOKEN is a FAIL (exit 1)" "$RC" 1
 printf '%s\n' "$OUT" | grep -q "^FAIL RELEASE $GSPEC REFUSED rc=3" && ok "C19 refusal named" || bad "C19 refusal named"
 mkg c20; GITEA_MODE=api run --release "$GSPEC"
 chk "C20 gitea rc 4 exit 1" "$RC" 1
+# C20b (R2) the SKIPPED-NO-TOKEN token in the middle of a line is NOT the no-credential signal: FAIL, not GAP
+mkg c20b; GITEA_MODE=midline run --release "$GSPEC"
+chk "C20b gitea rc 3 with the token mid-line is a FAIL (exit 1)" "$RC" 1
+printf '%s\n' "$OUT" | grep -q "^GAP RELEASE $GSPEC" && bad "C20b mid-line token is not a GAP" || ok "C20b mid-line token is not a GAP"
+# C20c (R6) the gitea stderr temp file is removed on every rc: run with a private TMPDIR and count leftovers
+mkg c20c; mkdir -p "$D/gtmp"
+for m in ok notoken config api; do TMPDIR="$D/gtmp" GITEA_MODE=$m run --release "$GSPEC"; done
+left="$(find "$D/gtmp" -maxdepth 1 -name 'tar_gitea.*' | wc -l)"
+[ -d "$D/gtmp" ] && ok "C20c private TMPDIR exists (control)" || bad "C20c private TMPDIR exists (control)"
+[ "$left" = 0 ] && ok "C20c gitea stderr temp file removed (all rcs)" || bad "C20c gitea stderr temp file removed ($left left)"
 # C22-C23 (CON-233) the REAL publisher (scripts/release_publish_gitea.sh of this repository, committed into
 # the fixture): no token is a GAP; a token outside the charset is a configuration refusal, a FAIL. Both
 # stop before any network call (the token check precedes curl). The token value is a fixture string,
@@ -228,6 +239,14 @@ mk c21; OUT="$(cd "$D/w" && PATH="$W/gitbin:$PATH" bash "$S" --tag "$TAG" --sha 
 chk "C21 exit 1" "$RC" 1
 printf '%s\n' "$OUT" | grep -q 's3cr3tvalue' && bad "C21 userinfo not printed" || ok "C21 userinfo not printed"
 printf '%s\n' "$OUT" | grep -q '^ABORT fetch of r1' && ok "C21 fetch abort (control)" || bad "C21 fetch abort (control)"
+printf '%s\n' "$OUT" | grep -q '<redacted>@' && ok "C21 redaction marker is printed (positive needle)" || bad "C21 redaction marker is printed (positive needle)"
+# C21b a long message: the userinfo starts before byte 400 but its '@' falls past it (redact first, then cut)
+PAD="$(printf 'x%.0s' $(seq 1 370))"
+printf '#!/bin/sh\nfor a in "$@"; do [ "$a" = fetch ] && { echo "fatal: %s '"'"'https://user:SECRETTOKENVALUE1234567890@host.invalid/r.git'"'"'" >&2; exit 128; }; done\nexec "%s" "$@"\n' "$PAD" "$REALGIT" >"$W/gitbin/git"
+mk c21b; OUT="$(cd "$D/w" && PATH="$W/gitbin:$PATH" bash "$S" --tag "$TAG" --sha "$REL" --remotes "r1 r2" --no-badge-check 2>&1)"; RC=$?
+chk "C21b exit 1" "$RC" 1
+printf '%s\n' "$OUT" | grep -q 'SECRETTO' && bad "C21b long message: secret prefix not printed" || ok "C21b long message: secret prefix not printed"
+printf '%s\n' "$OUT" | grep -q '^ABORT fetch of r1' && ok "C21b fetch abort (control)" || bad "C21b fetch abort (control)"
 
 # C12 the script never forces (static check of the source)
 if grep -vE '^[[:space:]]*#' "$S" | grep -nE -- '--force|\+refs/|git push[^#]*[[:space:]]\+[A-Za-z0-9]|tag -d|push --delete|push[^#]* :refs' >/dev/null; then bad "C12 no force/delete in script"; else ok "C12 no force/delete in script"; fi
