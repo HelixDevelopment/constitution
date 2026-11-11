@@ -886,6 +886,7 @@ tests/prompts/test_setup_prompt_round7.sh	sh	member	default	-	tests/prompts/run_
 tests/prompts/test_setup_prompt_round7_mutants.sh	sh	member	heavy	-	tests/prompts/run_all.sh	auto: run by tests/prompts/run_all.sh
 tests/release/test_derive_release_facts.sh	sh	entry	default	bash	-	auto
 tests/release/test_publish_gitea.sh	sh	entry	default	bash	-	auto
+tests/release/test_release_tooling_mutations.sh	sh	entry	heavy	bash	-	auto
 tests/release/test_render_release_entry.sh	sh	entry	default	bash	-	auto
 tests/release/test_tag_and_release.sh	sh	entry	default	bash	-	auto
 tests/test_cli_agent_plugins.sh	sh	entry	default	bash	-	auto
