@@ -21,9 +21,18 @@
 # the fixer adds S1-S14. A helper mutant is run against tests/release/test_redact_cut.sh first and, when
 # that suite passes, against the tag suite (end to end through the real tag script).
 #
+# Round 5 (structural, CON-234 class, docs/qa/con227_234_2026_11_11/round5/threat_model.md): network-command
+# stderr is classified (rc_err_class) and never printed, caller and server values are validated, the publisher's
+# token goes to curl on stdin. Mutants whose replaced text is gone are re-applied to the line that now does the
+# same job (named in the comment beside it); the reviewer's surviving round-4 mutants V3, V4, V5, V8, V11, V12
+# and V13 are adopted (V13 also on the publisher and the derive script), and the fixer adds U1-U17. Round 4
+# recorded Q12 and S11 as EQUIVALENT ("no observable difference"); that was wrong: the exit status differs
+# (143/129 through the trap, killed by the signal without it), shown by
+# docs/qa/con227_234_2026_11_11/round5/probe_trap_exit_status.py, so they are ordinary m lines now.
+#
 # Usage: bash tests/release/test_release_tooling_mutations.sh [--only NAME]
 # Exit 0 when the control passes and every mutant is killed or (meq lines only) recorded equivalent with its probe;
-# last line "RESULT: killed=N survived=M equivalent=E ...". Equivalent mutants: Q12, S11 (round4/equivalence_probe_q12_s11.txt).
+# last line "RESULT: killed=N survived=M equivalent=E ...". Equivalent mutants: none (round 5).
 set -u
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"; ROOT="$(cd "$HERE/../.." && pwd)"
 ONLY=""; [ "${1:-}" = "--only" ] && ONLY="${2:-}"
@@ -92,7 +101,7 @@ m() { # m NAME SRC OLD NEW
   else killed=$((killed+1)); echo "PASS $1 killed ($(grep -m1 '^FAIL' "$W/last.out" | cut -c1-120))"; fi
 }
 
-meq() { # meq NAME SRC OLD NEW EVIDENCE: a mutant recorded as EQUIVALENT (no observable difference) with the
+meq() { # meq NAME SRC OLD NEW EVIDENCE: a mutant recorded as EQUIVALENT (no difference any suite can observe) with the
   # probe that shows why; it must still apply exactly once, and it is re-run every time so a later change
   # that makes it killable is reported (then turn it into an m line with a killing test)
   [ -n "$ONLY" ] && [ "$ONLY" != "$1" ] && return 0
@@ -108,40 +117,41 @@ m T3 "$TAR" '    [ "$ro" = "$(git rev-parse "refs/tags/$TAG")" ] || abort "$r ha
             '    true'
 m T4 "$TAR" '[ -z "$(git status --porcelain --untracked-files=normal 2>/dev/null)" ] || abort "working tree is not clean"' 'true'
 m T6 "$TAR" '[ "$(git rev-parse HEAD)" = "$SHA" ] || abort "HEAD $(git rev-parse HEAD) != $SHA"' 'true'
-GT='        3) if printf '"'"'%s\n'"'"' "$gerr" | grep -q '"'"'^SKIPPED-NO-TOKEN:'"'"'; then gap'
+GT='        3) if printf '"'"'%s\n'"'"' "$x_gitea" | grep -q '"'"'^SKIPPED-NO-TOKEN:'"'"'; then gap'
 m T5 "$TAR" "$GT" '        3) if true; then printf "OK RELEASE $spec SKIPPED-OR-REFUSED rc=3 (token absent or precondition)"; gap'
 m D1 "$DRF" "coalesce(closure_date,'') > '\$PREV_DATE'" "coalesce(closure_date,'') >= '\$PREV_DATE'"
 m D5 "$DRF" "(reproduction_state!='UNSET' or investigation_state!='UNSET')" "(reproduction_state!='UNSET' )"
-# --- fixer's earlier mutants; O1, O2 re-applied to the round-4 lines (captured stderr in a variable) ---
-FP='    printf '"'"'%s\n'"'"' "$(printf '"'"'%s'"'"' "$ferr" | rc_redact_cut 400)"'
-m O1 "$TAR" "$FP" '    printf '"'"'%s\n'"'"' "$ferr"'
+# --- fixer's earlier mutants; O1 and the other fetch-print mutants re-applied to the round-5 fetch line, where
+# git's message is classified and never printed (FP); each mutant prints it again in its own way ---
+FP='  [ "$frc" -eq 0 ] || abort "fetch of $r main failed $(withheld git "$frc" "$(xcls "$x_fetch" "$frc")")"'
+m O1 "$TAR" "$FP" '  [ "$frc" -eq 0 ] || { printf '"'"'%s\n'"'"' "$x_fetch"; abort "fetch of $r main failed"; }'                      # raw message
 m O2 "$TAR" "$GT" '        3) if true; then gap'
 m O3 "$DRF" 'if [ -e "$QFAIL" ]; then' 'if false; then'
 m O4 "$DRF" 'q() { sqlite3 -readonly -batch -noheader "$DB" "$1" || { echo query >>"$QFAIL"; return 1; }; }' 'q() { sqlite3 -readonly -batch -noheader "$DB" "$1"; }'
 m O7 "$DRF" 'qa() { sqlite3 -readonly -batch -noheader -ascii "$DB" "$1" || { echo query >>"$QFAIL"; return 1; }; }' 'qa() { sqlite3 -readonly -batch -noheader -ascii "$DB" "$1"; }'
 m O5 "$DRF" 'exec 4>&1 >"$DBDIR/out"' 'exec 4>&1'
 m O6 "$RRE" '    if unrendered:' '    if False:'
-# --- round 2: F1 (cut before redacting), R2, R5, F6; R6 (gitea temp file kept) re-applied as "the captured
-# gitea stderr is persisted in the run directory and never removed" ---
-m F1 "$TAR" "$FP" '    printf '"'"'%s\n'"'"' "$(printf '"'"'%s'"'"' "$ferr" | head -c 400 | rc_redact_cut 400)"'
+# --- round 2: F1, R2, R5, F6, R6 (re-applied to the round-5 lines) ---
+m F1 "$TAR" "$FP" '  [ "$frc" -eq 0 ] || { printf '"'"'%s\n'"'"' "$x_fetch" | rc_redact_cut 400; abort "fetch of $r main failed"; }'   # the round-4 design: redacted message printed
 m R2 "$TAR" "grep -q '^SKIPPED-NO-TOKEN:'; then gap" "grep -q 'SKIPPED-NO-TOKEN'; then gap"
 m R5 "$DRF" '"$DBDIR/out" "$DBDIR/qfail" "$EXTERR"; do' '"$DBDIR/qfail" "$EXTERR"; do'
-m R6 "$TAR" '      gerr="$(bash scripts/release_publish_gitea.sh "${args[@]}" 2>&1 >/dev/null)"; rc=$?' \
-            '      gerr="$(bash scripts/release_publish_gitea.sh "${args[@]}" 2>&1 >/dev/null)"; rc=$?; printf "%s" "$gerr" >"$RUNDIR/gitea.err"'
+m R6 "$TAR" '      x_gitea="$(nt bash scripts/release_publish_gitea.sh "${args[@]}" 2>&1 >/dev/null)"; rc=$?' \
+            '      x_gitea="$(nt bash scripts/release_publish_gitea.sh "${args[@]}" 2>&1 >/dev/null)"; rc=$?; printf "%s" "$x_gitea" >"$RUNDIR/gitea.err"'
 m F6 "$DRF" 'git cat-file -e "$B:CHANGELOG.md" 2>/dev/null || echo changelog >>"$QFAIL"' 'git cat-file -e "$B:CHANGELOG.md" 2>/dev/null || :'
-# --- round 3: N1, N2, N4, P1-P10, re-applied to the round-4 helper and lines where the old text is gone ---
+# --- round 3: N1, N2, N4, P1-P10, re-applied to the round-5 helper and lines where the old text is gone ---
 m N1 "$LIB" 'k = index(w, "="); S = S + k; L = L - k; put("<redacted>"); pos = S + 10; continue }' \
             'k = index(w, "="); S = S + k; L = L - k; put("<redacted>"); break }'          # one parameter per line only
 m N2 "$LIB" 'awk -v max="$n"' 'awk -v max=40000'                                            # byte cap removed
 m N4 "$DRF" "grep -q '^changelog\$' \"\$QFAIL\" && printf 'derive_release_facts: CHANGELOG.md is missing at the base %s; no facts printed\\n' \"\$B\" >&3" "grep -q '^changelog\$' \"\$QFAIL\" && printf 'derive_release_facts: no facts printed\\n' >&3"
-m P1 "$TAR" 'oneline() { printf '"'"'%s'"'"' "$1" | tr '"'"'\n'"'"' '"'"' '"'"' | rc_redact_cut "$2"; }' \
-            'oneline() { printf '"'"'%s'"'"' "$1" | tr '"'"'\n'"'"' '"'"' '"'"' | head -c "$2"; }'
-m P2 "$LIB" '      line = $0; low = tolower(line)' '      line = substr($0, 1, max); low = tolower(line)'   # cut before redacting
+m P1 "$TAR" '| grep -m 1 '"'"'^release_publish_gitea: '"'"' | rc_redact_cut "$2"; }' '| grep -m 1 '"'"'^release_publish_gitea: '"'"' | head -c "$2"; }'   # own line not redacted (oneline is gone)
+m P2 "$LIB" '      line = $0
+      if (length(line) > lmax) {' '      line = substr($0, 1, max)
+      if (length(line) > lmax) {'                                                                   # cut before redacting
 m P3 "$LIB" 'match(substr(low, i + 3), /@[^@]*$/)' 'match(substr(low, i + 3), /@/)'                   # stop at the first "@"
-m P4 "$PUB" "\$(tr -d '\\r' < \"\$W/err.out\" | rc_redact_cut 300)" "\$(tr -d '\\r' < \"\$W/err.out\" | head -c 300)"
+m P4 "$PUB" '"$crc" "$cls" >&3' '"$crc" "$x_curl" >&3'                                              # curl's message printed (err.out is gone)
 m P5 "$TAR" '  [ -f "$EXTERR" ] && rc_redact_cut 2000 mark <"$EXTERR" >&3' '  [ -f "$EXTERR" ] && cat "$EXTERR" >&3'
-m P6 "$TAR" "grep -v '^SKIPPED-NO-TOKEN:' | head -n 1 | rc_redact_cut 200))" "grep -v '^SKIPPED-NO-TOKEN:' | head -n 1 | head -c 200))"
-m P7 "$TAR" "$FP" '    printf '"'"'%s\n'"'"' "$(printf '"'"'%s'"'"' "$ferr" | head -c 400)"'
+m P6 "$TAR" '(configuration or precondition: $gmsg)"; fi ;;' '(configuration or precondition: $(printf '"'"'%s\n'"'"' "$x_gitea" | head -n 1))"; fi ;;'   # rc 3: first raw line
+m P7 "$TAR" "$FP" '  [ "$frc" -eq 0 ] || { printf '"'"'%s'"'"' "$x_fetch" | head -c 400; abort "fetch of $r main failed"; }'
 m P8 "$TAR" 'if [ -n "${OK[$r]:-}" ]; then printf '"'"'INFO %s: tag pushed only' 'if true; then printf '"'"'INFO %s: tag pushed only'
 m P9 "$DRF" '[ -f "$EXTERR" ] && rc_redact_cut 2000 mark <"$EXTERR" >&3;' '[ -f "$EXTERR" ] && cat "$EXTERR" >&3;'
 m P10 "$PUB" '[ -f "$W/ext.err" ] && rc_redact_cut 2000 mark <"$W/ext.err" >&3;' '[ -f "$W/ext.err" ] && cat "$W/ext.err" >&3;'
@@ -154,34 +164,68 @@ m Q3 "$TAR" '  rm -f -- "$EXTERR" "$NOTES"' '  rm -f -- "$NOTES"'
 m Q4 "$TAR" 'exec 3>&2 2>"$EXTERR"' 'exec 3>&2'
 m Q5 "$PUB" 'exec 3>&2 2>"$W/ext.err"; DIE_FD=3' 'exec 3>&2; DIE_FD=3'
 m Q6 "$DRF" 'EXTERR="$DBDIR/exterr"; exec 3>&2 2>"$EXTERR"; DIE_FD=3' 'EXTERR="$DBDIR/exterr"; exec 3>&2; DIE_FD=3'
-FC='  ferr="$(git fetch -q --no-tags "$r" refs/heads/main 2>&1 >/dev/null)"; frc=$?'
-m Q7 "$TAR" "$FC" "$FC"'; printf "%s" "$ferr" >"$RUNDIR/fetch.err"'                               # raw fetch stderr kept after a success
-m Q8 "$TAR" "$FP" '    printf "%s" "$ferr" >"$RUNDIR/fetch.err"
-'"$FP"                                                                                            # ... after a failed fetch
-PC='  perr="$(git push --atomic "$r" "$SHA:refs/heads/main" "refs/tags/$TAG:refs/tags/$TAG" 2>&1 >/dev/null)"; prc=$?'
-m Q9 "$TAR" "$PC" "$PC"'; printf "%s" "$perr" >"$RUNDIR/push.err"'                                # raw push stderr kept
-m Q10 "$PUB" '"$W/resp.out" "$W/err.out" "$W/ext.err"; rmdir' '"$W/resp.out" "$W/ext.err"; rmdir'
+FC='  x_fetch="$(net fetch -q --no-tags "$r" refs/heads/main 2>&1 >/dev/null)"; frc=$?'
+m Q7 "$TAR" "$FC" "$FC"'; printf "%s" "$x_fetch" >"$RUNDIR/fetch.err"'                           # raw fetch stderr kept after a success
+m Q8 "$TAR" "$FP" '  [ "$frc" -eq 0 ] || { printf "%s" "$x_fetch" >"$RUNDIR/fetch.err"; abort "fetch of $r main failed"; }'   # ... after a failed fetch
+PC='  x_push="$(net push --atomic "$r" "$SHA:refs/heads/main" "refs/tags/$TAG:refs/tags/$TAG" 2>&1 >/dev/null)"; prc=$?'
+m Q9 "$TAR" "$PC" "$PC"'; printf "%s" "$x_push" >"$RUNDIR/push.err"'                              # raw push stderr kept
+m Q10 "$PUB" '"$W/resp.out" "$W/code.out" "$W/ext.err"; rmdir' '"$W/resp.out" "$W/ext.err"; rmdir'   # (err.out is gone; code.out is its successor)
 m Q11 "$LIB" "$R3L" '      if ((i = index(low, "://")) > 0 && substr(low, i - 4, 4) ~ /^(http|ttps)$/ && match(substr(low, i + 3), /@[^@]*$/)) {'   # https?:// only
 SIGT="trap 'exit 129' HUP; trap 'exit 130' INT; trap 'exit 143' TERM"
-meq Q12 "$PUB" "$SIGT" ':' 'docs/qa/con227_234_2026_11_11/round4/equivalence_probe_q12_s11.txt'   # bash 5.3 runs the EXIT trap on an untrapped TERM/HUP too: no leftover either way
+# round 5 (J6): Q12 and S11 were recorded EQUIVALENT in round 4 ("no observable difference"); the exit status
+# DOES differ (143/129 through the trap, killed-by-signal without it; probe:
+# docs/qa/con227_234_2026_11_11/round5/probe_trap_exit_status.py), and the suites now read it exactly (C39, case 14)
+m Q12 "$PUB" "$SIGT" ':'
+m S11 "$TAR" "$SIGT" ':'
 
-# --- round 4: the fixer's own mutants on the new design ---
+# --- round 4: the fixer's own mutants on the round-4 design (re-applied where the text moved) ---
 m S1 "$LIB" '      if (match(low, /(^|[^a-z0-9_-])' '      if (0 && match(low, /(^|[^a-z0-9_-])'                     # header rule R1 off
 m S2 "$LIB" '      each("bearer[' '      if (0) each("bearer['                                                    # bearer rule R2 off
 m S3 "$LIB" '      each("[^ \t' '      if (0) each("[^ \t'                                                      # scheme-less rule R4 off
 m S4 "$LIB" '(token|secret|password|passwd|pwd|pass|key|sig|signature|auth|credential|session|jwt)=' '(secret|password|passwd|pwd|pass|key|sig|signature|auth|credential|session|jwt)='   # "token" names dropped
 m S5 "$LIB" '        rest = substr(low, pos, lim - pos + 1)' '        rest = substr(line, pos, lim - pos + 1)'   # case-sensitive names
 m S6 "$LIB" '      each("(gh[pousr]_' '      if (0) each("(gh[pousr]_'                                                 # token shapes R6 off
-m S7 "$LIB" "LC_ALL=C tr -d '\\000' | LC_ALL=C awk" "tr -d '\\000' | awk"                                     # caller locale used
-m S8 "$LIB" "LC_ALL=C tr -d '\\000' | LC_ALL=C awk" "LC_ALL=C awk"                                             # NUL bytes kept
+m S7 "$LIB" "LC_ALL=C tr -d '\\000' | LC_ALL=C awk -v max" "tr -d '\\000' | awk -v max"                       # caller locale used
+m S8 "$LIB" "LC_ALL=C tr -d '\\000' | LC_ALL=C awk -v max" "LC_ALL=C awk -v max"                               # NUL bytes kept
 m S9 "$LIB" '    END { if (dropped > 0 && mark != "")' '    END { if (0)'                                         # no truncation line
 m S10 "$TAR" '  rmdir -- "$RUNDIR" 2>/dev/null ||' '  false ||'                                                 # run directory kept
-meq S11 "$TAR" "$SIGT" ':' 'docs/qa/con227_234_2026_11_11/round4/equivalence_probe_q12_s11.txt'   # bash 5.3 runs the EXIT trap on an untrapped TERM/HUP too: no leftover either way
-m S12 "$TAR" '"$(oneline "$merr" 300)"' '""'                                                                  # fallback reason dropped (I-1)
-m S13 "$TAR" 'GIT_TRACE_REDACT=1; export GIT_TRACE_REDACT' ':'                                                 # caller's GIT_TRACE_REDACT=0 kept
+m S12 "$TAR" '"$(withheld git "$mrc" "$(xcls "$x_main" "$mrc")")"' '""'                                       # fallback reason dropped (I-1)
+m S13 "$LIB" 'export GIT_TRACE_REDACT=1 GIT_TERMINAL_PROMPT=0' 'export GIT_TERMINAL_PROMPT=0'                # caller's GIT_TRACE_REDACT=0 kept
 m S14 "$PUB" "printf '%s' \"\$NEWID\" | grep -Eq '^[0-9]+\$' || die" 'true || die'                                  # server id printed unvalidated (I-4)
-m S15 "$LIB" '      lim += length(r) - L' '      :'                                                       # stale scan window (found by the two-parameter case)
+m S15 "$LIB" '      lim += length(r) - L' '      :'                                                       # stale scan end (found by the two-parameter case)
 m S16 "$LIB" 'while (pos <= lim) {' 'while (pos <= lim && pos < 2) {'                                         # only the first match of each rule
+
+# --- round 5: the reviewer's round-4 mutants that survived (V3, V4, V5, V8, V11, V12, V13), adopted ---
+m V3 "$LIB" 'api-key|apikey|api_key|cookie|credential)[ \t]*:' 'api-key|apikey|api_key|credential)[ \t]*:'     # Cookie: header not redacted
+m V4 "$LIB" '        lim = length(line)   # R2, R5 and R6 scan the whole line' '        lim = (length(line) < max ? length(line) : max)   # scan window capped at N'
+m V5 "$LIB" 'each("bearer[ \t]+' 'each("bearer[ ]+'                                                            # Bearer + TAB missed
+m V8 "$TAR" '        *) fail "RELEASE $spec failed rc=$rc: $gmsg" ;;' '        *) fail "RELEASE $spec failed rc=$rc: $x_gitea" ;;'   # raw publisher stderr on the failure branch
+m V11 "$LIB" '    { t = t " " tolower($0) }' '    NR == 1 { t = tolower($0) }'                                  # classifier reads the first line only (the round-4 V11 was "no line join"; oneline is gone)
+m V12 "$PUB" 'rc_git_env   # no git trace anywhere' ':   # no git trace anywhere'                           # publisher keeps the caller's git trace settings
+m V13 "$TAR" ': "${RUNDIR:?}"; chmod 700 "$RUNDIR"' ': "${RUNDIR:?}"; chmod 755 "$RUNDIR"'                  # run directory readable by others
+m V13b "$PUB" 'chmod 700 "$W"' 'chmod 755 "$W"'
+m V13c "$DRF" 'DB="${DBDIR:?}/items.db"; chmod 700 "$DBDIR"' 'DB="${DBDIR:?}/items.db"; chmod 755 "$DBDIR"'
+
+# --- round 5: the fixer's own mutants on the structural redesign ---
+m U1 "$LIB" '      print "unknown"' '      print t'                                                         # the classifier echoes its input
+m U2 "$LIB" 'export GIT_TRACE_REDACT=1 GIT_TERMINAL_PROMPT=0' 'export GIT_TRACE_REDACT=1'                       # git may prompt
+m U3 "$LIB" 'GIT_TRACE*|GIT_CURL_VERBOSE) unset "$v"' 'GIT_NO_SUCH_VARIABLE_) unset "$v"'                       # caller trace switches kept
+m U4 "$TAR" '[[ $spec =~ $RE_GH || $spec =~ $RE_GL || $spec =~ $RE_GT ]] || die_usage' 'true || die_usage'   # any --release spec accepted
+m U5 "$TAR" 'else die_usage "unknown argument (not shown: it is not shaped like an option)"; fi ;;' 'else die_usage "unknown argument: $1"; fi ;;'
+m U6 "$TAR" 'timeout --foreground -k 10 "$NET_TIMEOUT" "$@"' '"$@"'                                           # network commands unbounded
+m U7 "$PUB" 'x_curl="$(printf '"'"'header = "Authorization: token %s"\n'"'"' "$_rpg_tok" | curl "${args[@]}"' \
+            'printf '"'"'header = "Authorization: token %s"\n'"'"' "$_rpg_tok" >"$W/k.cfg"; x_curl="$(curl -K "$W/k.cfg" "${args[@]}"'   # token in a file
+m U8 "$TAR" "elif [ -z \"\${1:-}\" ]; then printf -- '-'; else printf 'NOT-AN-OBJECT-ID'; fi; }" "else printf '%s' \"\${1:--}\"; fi; }"   # server ids printed unvalidated
+m U9 "$TAR" '      [[ $id =~ ^[0-9]{1,20}$ ]] || id=""' '      :'                                              # GitHub id printed unvalidated
+m U10 "$LIB" "  else printf '<url not shown>'; fi" "  else printf '%s' \"\$1\"; fi"                         # rc_safe_url passes an unsafe URL through
+m U11 "$LIB" '      if (length(line) > lmax) {' '      if (0) {'                                               # very long lines printed
+m U12 "$LIB" '        # R3 URL userinfo, whole line' '        if (match(low, /(^|[^a-z0-9_-])[a-z0-9_-]*(authorization|token|secret|password|passwd|api-key|apikey|api_key|cookie|credential)[ \t]*:/)) { line = substr(line, 1, RSTART + RLENGTH - 1) " <redacted>"; low = tolower(line) }
+        # R3 URL userinfo, whole line'                                                              # J1: the header rule runs before R3 again
+m U13 "$PUB" '_rpg_tok="${!TOKEN_VAR:-}"' 'export _rpg_tok="${!TOKEN_VAR:-}"'                                  # the token is exported to children
+m U14 "$TAR" "then printf 'timeout'" "then printf 'unknown'"                                                   # a timeout is not named
+m U15 "$TAR" '  [ "$(oid "$ro")" != NOT-AN-OBJECT-ID ] || abort' '  true || abort'                            # a non-object-id tag answer is used
+m U16 "$PUB" '[[ $API_CODE =~ ^[0-9]{3}$ ]] ||' 'true ||'                                                      # a non-numeric HTTP status is printed
+m U17 "$DRF" '[[ $BASE =~ ^[A-Za-z0-9][A-Za-z0-9._/~^-]{0,199}$ ]] || die' 'true || die'                     # --base echoed unvalidated
 
 echo "RESULT: killed=$killed survived=$survived equivalent=$equivalent stale=$stale control_failures=$ctrl_bad"
 [ "$survived" -eq 0 ] && [ "$stale" -eq 0 ] && [ "$ctrl_bad" -eq 0 ]

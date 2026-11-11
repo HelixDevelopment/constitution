@@ -121,5 +121,75 @@ else echo "SKIP C11 no C.UTF-8 locale on this host"; fi
 n="$(printf 'a\000b https://u:p\000q@h/r\n' | rc_redact_cut 400 | tr -dc '\000' | wc -c | tr -d ' ')"
 chk "C12 NUL bytes are dropped from the output" "$n" 0
 
+# ---- round 5 (structural, CON-234 class): J1 rule order, J2 scan window, adopted reviewer mutants V3 V4 V5 ----
+# J1: a password holding a credential word and ":" must not let the header rule (R1) eat the "@" the URL
+# rule (R3) needs; the URL rules run first now. Both shapes reproduced by the round-4 review with real git.
+gone "J1a password with 'token:' inside the userinfo (R1 must not run before R3)" "fatal: unable to access 'https://user:SECab/cdtoken:LEAKPARTRET@127.0.0.1:1/r.git/': URL rejected: Port number was not a decimal number" SECab LEAKPART cdtoken
+gone "J1b password with 'secret: ' inside the userinfo" "fatal: unable to access 'https://user:SECx/y secret: zRET@127.0.0.1:1/r.git/': URL rejected: Malformed input" SECx zRET
+chk "J1c the host after the userinfo is kept (positive needle)" "$(rc x "x https://user:SECab/cdtoken:LEAK@127.0.0.1:1/r y")" "x https://<redacted>@127.0.0.1:1/r y"
+gone "J1d scheme-less user:password@host with 'token:' in the password (R4 before R1)" "fatal: 'user:SECab/cdtoken:LEAKSL@host:path'" SECab LEAKSL
+# J2: a long redacted value must not pull unscanned bytes into the printed region (no scan window now:
+# every rule scans the whole line; a line longer than 16384 bytes is not printed at all)
+J2V="$(printf 'a%.0s' $(seq 1 4500))"
+out="$(printf 'fatal: https://h/r?id_token=%s&access_token=LEAKSHRINK1 x\n' "$J2V" | rc_redact_cut 400)"
+case "$out" in *LEAKSHRINK1*) bad "J2a a 4500-byte credential value does not let the next parameter through (leaked)" ;;
+  *'access_token=<redacted>'*) ok "J2a a 4500-byte credential value does not let the next parameter through" ;; *) bad "J2a no marker ($out)" ;; esac
+J2W="$(printf 'b%.0s' $(seq 1 12000))"
+out="$(printf 'x https://h/r?token=%s&secret=LEAKSHRINK2 ghp_LEAKSHRINK3aaaaaaaaaaaaaaaaaaaaa\n' "$J2W" | rc_redact_cut 400)"
+case "$out" in *LEAKSHRINK2*|*LEAKSHRINK3*) bad "J2b 12000-byte value, second parameter and token shape (leaked)" ;; *'secret=<redacted>'*) ok "J2b 12000-byte value, second parameter and token shape" ;; *) bad "J2b no marker ($out)" ;; esac
+LMX="$(printf 'c%.0s' $(seq 1 16400))"
+chk "J2c a line longer than 16384 bytes is not printed, only its length" "$(printf '%s ZZJ2C\n' "$LMX" | rc_redact_cut 400)" "(a line of 16406 bytes is not shown: longer than 16384 bytes)"
+LM16="$(printf 'd%.0s' $(seq 1 16378))"
+n="$(printf '%s ZZJ2D\n' "$LM16" | rc_redact_cut 20000 | wc -c | tr -d ' ')"
+chk "J2d a line of exactly 16384 bytes is still printed (boundary)" "$n" 16385
+gone "V3 Cookie header with a non-credential cookie name" "> Cookie: sid=ZZV3COOKIE; theme=dark" ZZV3COOKIE
+chk "V4 a token shape straddling the cut prints no prefix of it" "$(printf '%s ghp_ZZSTRADDLEaaaaaaaaaaaaaaaaaaaaaaaa\n' "$(printf 'x%.0s' $(seq 1 30))" | rc_redact_cut 40)" "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxx <redacted"
+gone "V5 Bearer followed by a TAB" "$(printf 'server said: Bearer\tZZV5TAB now')" ZZV5TAB
+
+# ---- round 5: the primary control. rc_err_class turns a network command's stderr into ONE word of a
+# closed set; no byte of the input can reach its output (its awk program prints literals only) ----
+CLS='^(no-message|timeout|url-invalid|tls-error|auth-failed|ref-error|repository-not-found|rejected-non-fast-forward|remote-rejected|rejected|network-unreachable|unknown)$'
+ec() { printf '%s' "$1" | rc_err_class; }
+chk "E1 real git: raw '/' in the password" "$(ec "fatal: unable to access 'https://u:ab/ZZE1@host.invalid/r/': URL rejected: Port number was not a decimal number between 0 and 65535")" url-invalid
+chk "E2 real git: unknown host" "$(ec "fatal: unable to access 'https://host.invalid/r?access_token=ZZE2&x=1/': Could not resolve host: host.invalid")" network-unreachable
+chk "E3 real git: missing local repository" "$(ec "$(printf "fatal: '/x/missing.git' does not appear to be a git repository\nfatal: Could not read from remote repository.\n")")" repository-not-found
+chk "E4 real git: connection refused" "$(ec "fatal: unable to access 'http://127.0.0.1:1/r.git/': Failed to connect to 127.0.0.1 port 1 after 0 ms: Could not connect to server")" network-unreachable
+chk "E5 HTTP 403" "$(ec "fatal: unable to access 'https://h/r/': The requested URL returned error: 403")" auth-failed
+chk "E6 authentication failed" "$(ec "remote: Invalid username or password.
+fatal: Authentication failed for 'https://h/r/'")" auth-failed
+chk "E7 hook declined, the deciding phrase on the LAST line (multi-line input, V11 class)" "$(ec "$(printf 'remote: rejected by test hook\nTo /x/r2.git\n ! [remote rejected] main -> main (hook declined)\nerror: failed to push some refs\n')")" remote-rejected
+chk "E8 non-fast-forward" "$(ec ' ! [rejected]        main -> main (non-fast-forward)')" rejected-non-fast-forward
+chk "E9 empty input" "$(ec '')" no-message
+chk "E10 text with no known phrase" "$(ec 'fatal: something ZZE10 odd')" unknown
+chk "E11 TLS" "$(ec "fatal: unable to access 'https://h/': SSL certificate problem: unable to get local issuer certificate")" tls-error
+chk "E12 remote ref" "$(ec "fatal: couldn't find remote ref refs/heads/main")" ref-error
+LONGE="$(printf 'y%.0s' $(seq 1 5000))"
+chk "E13 the deciding phrase after 5000 bytes is still seen" "$(ec "$LONGE Could not resolve host: h")" network-unreachable
+chk "E14 upper case phrase" "$(ec 'FATAL: COULD NOT RESOLVE HOST: H')" network-unreachable
+# E15: whatever the input, the output is exactly one word of the closed set and holds no input byte
+fz=0
+for z in "https://u:ZZFZ1@h/x" "$(printf 'ZZFZ2\nZZFZ2b')" "Authorization: Bearer ZZFZ3" "ZZFZ4 port number" "$(printf '\001\002ZZFZ5\377')" "ZZFZ6 $(printf 'q%.0s' $(seq 1 20000))" "remote rejected ZZFZ7"; do
+  o="$(ec "$z")"; printf '%s\n' "$o" | grep -Eq "$CLS" || { fz=1; echo "  E15 out of set: $o"; }
+  case "$o" in *ZZFZ*) fz=1; echo "  E15 input byte in the output: $o" ;; esac
+  [ "$(printf '%s\n' "$o" | wc -l | tr -d ' ')" = 1 ] || { fz=1; echo "  E15 not one line: $o"; }
+done
+[ "$fz" = 0 ] && ok "E15 seven hostile inputs: one closed-set word each, no input byte" || bad "E15 seven hostile inputs: one closed-set word each, no input byte"
+# E16 a NUL byte and a UTF-8 caller locale do not change the class
+chk "E16 NUL bytes and a UTF-8 caller locale" "$(printf 'could not re\000solve host' | LC_ALL=C.UTF-8 rc_err_class)" network-unreachable
+
+# ---- round 5: rc_safe_url prints scheme://host[:port] only, never userinfo, a path or a query ----
+chk "W1 https with path and query" "$(rc_safe_url 'https://git.example.org:3000/o/r?token=ZZW1')" 'https://git.example.org:3000'
+chk "W2 userinfo is never printed" "$(rc_safe_url 'https://u:ZZW2@h/r')" '<url not shown>'
+chk "W3 user only" "$(rc_safe_url 'https://ZZW3@h/r')" '<url not shown>'
+chk "W4 plain host" "$(rc_safe_url 'http://127.0.0.1:8080')" 'http://127.0.0.1:8080'
+chk "W5 IPv6 literal" "$(rc_safe_url 'http://[::1]:3000/x')" 'http://[::1]:3000'
+chk "W6 not a URL" "$(rc_safe_url 'u:ZZW6@host:path')" '<url not shown>'
+chk "W7 a raw '/' password (git verbatim shape)" "$(rc_safe_url 'https://u:ab/ZZW7@host.invalid/r')" '<url not shown>'
+chk "W8 empty" "$(rc_safe_url '')" '<url not shown>'
+
+# ---- round 5: rc_git_env removes every caller trace switch and forces redaction and no prompt ----
+out="$(env GIT_TRACE=1 GIT_TRACE_CURL=/x GIT_CURL_VERBOSE=1 GIT_TRACE_PACKET=1 GIT_TRACE_REDACT=0 GIT_TRACE2_EVENT=/y GIT_TERMINAL_PROMPT=1 bash -c '. "$1"; rc_git_env; env | grep -E "^GIT_(TRACE|CURL_VERBOSE|TERMINAL_PROMPT)" | sort | tr "\n" " "' _ "$L")"
+chk "G1 trace switches removed, redaction forced, prompts off, trace2 disabled" "$out" "GIT_TERMINAL_PROMPT=0 GIT_TRACE2=0 GIT_TRACE2_EVENT=0 GIT_TRACE2_PERF=0 GIT_TRACE_REDACT=1 "
+
 echo "RESULT: pass=$pass fail=$fail"
 [ "$fail" -eq 0 ]

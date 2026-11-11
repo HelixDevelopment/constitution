@@ -19,8 +19,11 @@
 # publishes an [Unreleased]/[vNEXT] section under a tag.
 # The token is read from the environment ONLY (never argv, never printed),
 # validated against a strict charset, kept out of child environments and sent
-# via a 0600 curl config file; curl runs with -q (no ~/.curlrc), no redirects,
-# and a protocol allow-list.
+# to curl on its standard input (-K -): it is never written to a file (round 5,
+# J4); curl runs with -q (no ~/.curlrc), no redirects, a protocol allow-list, a
+# connect timeout and a total timeout. curl's own stderr is never printed (it can
+# carry a credential): a failure prints curl's exit status and one word of a
+# closed set (scripts/release/redact_cut.sh rc_err_class, or "timeout").
 #
 # Exit codes: 0 published/updated, 2 usage, 3 precondition missing or refused
 # (token variable unset = SKIPPED-NO-TOKEN, bad token charset, tag not in local
@@ -29,7 +32,6 @@
 set -u
 set +x
 LC_ALL=C; export LC_ALL
-GIT_TRACE_REDACT=1; export GIT_TRACE_REDACT
 
 TAG="" NOTES_FILE="" TITLE="" BASE_URL="https://git.m3w.org" REPO="Helix/constitution"
 PRERELEASE=false DRAFT=false DRY=0 TOKEN_VAR="M3W_GITEA_TOKEN" GENERIC=0
@@ -39,6 +41,7 @@ die() { local rc="$2"; printf 'release_publish_gitea: %s\n' "$1" >&"$DIE_FD"; ex
 # the one redact-then-cut helper for external-command output (round 3, CON-234 n-4 class)
 # shellcheck source=scripts/release/redact_cut.sh
 . "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/release/redact_cut.sh" || die "cannot load release/redact_cut.sh" 3
+rc_git_env   # no git trace anywhere, no terminal prompt, GIT_TRACE_REDACT=1
 
 need_val() { [ "$1" -ge 2 ] || die "option $2 needs a value" 2; }
 while [ $# -gt 0 ]; do
@@ -54,7 +57,8 @@ while [ $# -gt 0 ]; do
     --draft) DRAFT=true; shift ;;
     --dry-run) DRY=1; shift ;;
     -h|--help) sed -n '2,29p' "$0"; exit 0 ;;
-    *) die "unknown argument: $1" 2 ;;
+    *) if [[ $1 =~ ^--?[A-Za-z][A-Za-z0-9-]{0,40}$ ]]; then die "unknown argument: $1" 2
+       else die "unknown argument (not shown: it is not shaped like an option)" 2; fi ;;
   esac
 done
 
@@ -73,14 +77,17 @@ command -v jq >/dev/null 2>&1 || die "jq is required" 3
 command -v curl >/dev/null 2>&1 || die "curl is required" 3
 git rev-parse -q --verify "refs/tags/$TAG" >/dev/null 2>&1 || die "tag $TAG does not exist in this repository" 3
 
-# Read the token once, drop it from the environment so no child inherits it.
-TOKEN="${!TOKEN_VAR:-}"
+# Read the token once, drop it from the environment so no child inherits it. The holding variable is unset
+# first, so it is never exported (a caller's exported variable of the same name would otherwise keep its
+# export attribute and hand the token to every child).
+unset -v _rpg_tok
+_rpg_tok="${!TOKEN_VAR:-}"
 unset "$TOKEN_VAR" 2>/dev/null || true
-if [ -z "$TOKEN" ] && [ "$DRY" -eq 0 ]; then
+if [ -z "$_rpg_tok" ] && [ "$DRY" -eq 0 ]; then
   printf 'SKIPPED-NO-TOKEN: env var %s is not set; nothing was published\n' "$TOKEN_VAR" >&2
   exit 3
 fi
-if [ -n "$TOKEN" ] && ! printf '%s' "$TOKEN" | grep -Eq '^[A-Za-z0-9._~+/=-]{8,200}$'; then
+if [ -n "$_rpg_tok" ] && ! [[ $_rpg_tok =~ ^[A-Za-z0-9._~+/=-]{8,200}$ ]]; then
   die "token has characters outside [A-Za-z0-9._~+/=-] or a bad length: refusing" 3
 fi
 
@@ -88,7 +95,7 @@ fi
 
 W="$(mktemp -d "${TMPDIR:-/tmp}/rpg.XXXXXX")" || die "cannot create a temp dir" 3
 : "${W:?}"
-cleanup() { [ -n "${W:-}" ] && [ -d "$W" ] && { [ -f "$W/ext.err" ] && rc_redact_cut 2000 mark <"$W/ext.err" >&3; rm -f -- "$W/body.txt" "$W/payload.json" "$W/curl.cfg" "$W/resp.out" "$W/err.out" "$W/ext.err"; rmdir -- "$W" 2>/dev/null; }; }
+cleanup() { [ -n "${W:-}" ] && [ -d "$W" ] && { [ -f "$W/ext.err" ] && rc_redact_cut 2000 mark <"$W/ext.err" >&3; rm -f -- "$W/body.txt" "$W/payload.json" "$W/resp.out" "$W/code.out" "$W/ext.err"; rmdir -- "$W" 2>/dev/null; }; }
 # every file of the run lives in the 0700 directory W; the signal traps end the run through the EXIT trap,
 # so W is removed on SIGHUP, SIGINT and SIGTERM as well (round 4, H2); only SIGKILL leaves it behind
 trap cleanup EXIT
@@ -100,7 +107,7 @@ exec 3>&2 2>"$W/ext.err"; DIE_FD=3
 
 # Notes -> file (never through argv).
 if [ -n "$NOTES_FILE" ]; then
-  [ -r "$NOTES_FILE" ] || die "notes file not readable: $NOTES_FILE" 3
+  [ -r "$NOTES_FILE" ] || die "notes file is not readable (the path is not shown)" 3
   cp -- "$NOTES_FILE" "$W/body.txt"
 elif [ "$GENERIC" -eq 1 ]; then
   printf 'Release %s\n' "$TAG" > "$W/body.txt"
@@ -129,20 +136,24 @@ if [ "$DRY" -eq 1 ]; then
   exit 0
 fi
 
-# Token goes into a 0600 curl config file (never argv); the charset check above
-# rules out quotes, backslashes and newlines, so the line cannot be broken out of.
-( umask 077; printf 'header = "Authorization: token %s"\n' "$TOKEN" > "$W/curl.cfg" )
-TOKEN=""
-
+# The token reaches curl as a config line on curl's standard input (-K -): printf is a shell builtin, so the
+# token is in no argv and in no file; the charset check above rules out quotes, backslashes and newlines, so
+# the line cannot be broken out of. curl's stderr is captured into a variable and only classified.
 API_CODE="" API_BODY=""
 api() { # method path [payload-file]
-  local m="$1" p="$2" f="${3:-}"
-  local args=(-q -sS -m 60 --max-redirs 0 --proto "$PROTO" -K "$W/curl.cfg" -X "$m" -o "$W/resp.out" -w '%{http_code}')
+  local m="$1" p="$2" f="${3:-}" x_curl crc cls
+  local args=(-q -sS -m 60 --connect-timeout 20 --max-redirs 0 --proto "$PROTO" -K - -X "$m" -o "$W/resp.out" -w '%{http_code}')
   [ -n "$f" ] && args+=(-H 'Content-Type: application/json' --data-binary "@$f")
-  API_CODE="$(curl "${args[@]}" "$BASE_URL/api/v1/repos/$REPO$p" 2>"$W/err.out")" || {
-    printf 'release_publish_gitea: network/request failure: %s\n' "$(tr -d '\r' < "$W/err.out" | rc_redact_cut 300)" >&3
+  : >"$W/code.out"
+  x_curl="$(printf 'header = "Authorization: token %s"\n' "$_rpg_tok" | curl "${args[@]}" "$BASE_URL/api/v1/repos/$REPO$p" 2>&1 >"$W/code.out")"; crc=$?
+  if [ "$crc" -ne 0 ]; then
+    if [ "$crc" -eq 28 ]; then cls=timeout; else cls="$(printf '%s' "$x_curl" | rc_err_class)"; fi
+    printf 'release_publish_gitea: network/request failure (curl exit %s, reason class: %s; curl'"'"'s own message is withheld (it can carry a credential))\n' "$crc" "$cls" >&3
     return 1
-  }
+  fi
+  API_CODE="$(cat "$W/code.out" 2>/dev/null)"
+  # the HTTP status is printed in messages below, so it must be the three digits it claims to be
+  [[ $API_CODE =~ ^[0-9]{3}$ ]] || { printf 'release_publish_gitea: the HTTP status curl reported is not a number (not shown)\n' >&3; return 1; }
   API_BODY="$(cat "$W/resp.out" 2>/dev/null)"
 }
 

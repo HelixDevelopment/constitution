@@ -104,8 +104,8 @@ grep -q '/api/v1/repos/' "$ARGV_LOG" && ok "argv instrument sees the request (co
 grep -q "$T" "$ARGV_LOG" && bad "token in curl argv" || ok "token absent from curl argv"
 grep -q -- '^-q ' "$ARGV_LOG" && ok "curl runs with -q (no curlrc)" || bad "curl without -q"
 grep -q -- '--max-redirs 0' "$ARGV_LOG" && grep -q -- '--proto =http' "$ARGV_LOG" && ok "no redirects, protocol allow-list" || bad "redirect/proto flags missing"
-# 11 (round 3, CON-234 class) curl's stderr is printed through the redact-then-cut helper: a curl double that fails
-# with an unredacted URL (raw @ in the password) and a second one; the output holds neither secret
+# 11 (round 5, CON-234 class) curl's stderr is never printed: a curl double that fails with an unredacted URL
+# (raw @ in the password) and a second one; the output holds neither secret nor any other byte of curl's message
 SH2="$W/shim2"; mkdir -p "$SH2"; cat > "$SH2/curl" <<'SHIM'
 #!/usr/bin/env bash
 echo "curl: (7) Failed to connect to 'http://u:ZZCURLSECRET@ZZRAWAT@127.0.0.1:1/x' and 'https://v:ZZCURLTWO@h2/y'" >&2
@@ -115,7 +115,8 @@ chmod +x "$SH2/curl"
 out=$(PATH="$SH2:$PATH" M3W_GITEA_TOKEN=$T timeout 30 bash "$S" --tag rel-1 --base-url "$URL" </dev/null 2>&1); rc=$?
 [ $rc -eq 4 ] && echo "$out" | grep -q 'network/request failure' && ok "curl failure reported (control, rc 4)" || bad "curl failure rc=$rc $out"
 echo "$out" | grep -q 'ZZCURLSECRET\|ZZRAWAT\|ZZCURLTWO' && bad "curl stderr: no secret printed" || ok "curl stderr: no secret printed"
-echo "$out" | grep -q '<redacted>@h2/y' && ok "curl stderr: redacted to the last '@' of the line (positive needle)" || bad "curl stderr: redacted to the last '@' of the line"
+echo "$out" | grep -q "network/request failure (curl exit 7, reason class: network-unreachable; curl's own message is withheld" && ok "curl failure: exit status and reason class printed (positive needle)" || bad "curl failure: exit status and class: $out"
+echo "$out" | grep -q 'Failed to connect\|h2/y' && bad "curl stderr: no byte of curl's message printed" || ok "curl stderr: no byte of curl's message printed"
 # 12 (round 3 G1 class) stderr of other external commands the publisher runs (git here) is redacted when flushed at exit
 SH3="$W/shim3"; mkdir -p "$SH3"; REALGIT="$(command -v git)"
 printf '#!/bin/sh\nfor a in "$@"; do [ "$a" = rev-list ] && { echo "warning: https://u:ZZGITSECRET@ZZRAWAT@h.invalid/x" >&2; break; }; done\nexec "%s" "$@"\n' "$REALGIT" >"$SH3/git"; chmod +x "$SH3/git"
@@ -142,18 +143,32 @@ TMPDIR="$PT" PATH="$SH2:$PATH" M3W_GITEA_TOKEN=$T timeout 30 bash "$S" --tag rel
 [ "$(pleft)" = 0 ] && ok "nothing left in TMPDIR after a curl failure (err.out removed)" || bad "left in TMPDIR after a curl failure: $(pleft)"
 TMPDIR="$PT" M3W_GITEA_TOKEN='bad token!' timeout 30 bash "$S" --tag rel-1 --base-url "$URL" </dev/null >/dev/null 2>&1
 [ "$(pleft)" = 0 ] && ok "nothing left in TMPDIR after a refusal" || bad "left in TMPDIR after a refusal: $(pleft)"
-# 14 (round 4, H2, Q12) SIGTERM and SIGHUP while curl writes a credential to stderr: nothing left, nothing leaked
+# 14 (round 4, H2, Q12; round 5 J6) SIGTERM and SIGHUP while curl writes a credential to stderr: nothing left,
+# nothing leaked, and the run ends through the script's own trap with exit status 143 / 129 (python reads the
+# exact status; without the trap bash is killed by the signal, which bash's own wait reports the same way)
 SH5="$W/shim5"; mkdir -p "$SH5"; cat > "$SH5/curl" <<'SHIM'
 #!/usr/bin/env bash
-echo "curl: (7) 'https://u:ZZSIGCURL@h/x'" >&2; sleep 3; exit 7
+cat >/dev/null; echo "curl: (7) 'https://u:ZZSIGCURL@h/x'" >&2; : >"${READY:-/dev/null}"; sleep 3; exit 7
 SHIM
 chmod +x "$SH5/curl"
-for sg in TERM HUP; do
-  ( TMPDIR="$PT" PATH="$SH5:$PATH" M3W_GITEA_TOKEN=$T exec bash "$S" --tag rel-1 --base-url "$URL" </dev/null ) >"$W/sig.out" 2>&1 &
-  sp=$!; sleep 1; kill -s "$sg" "$sp"; wait "$sp"; src=$?
-  [ "$src" -ne 0 ] && ok "$sg: the publisher ends non-zero (rc $src)" || bad "$sg: the publisher rc $src"
-  [ "$(pleft)" = 0 ] && ok "$sg: nothing left in TMPDIR" || bad "$sg: left in TMPDIR: $(pleft)"
-  grep -q ZZSIGCURL "$W/sig.out" && bad "$sg: secret printed" || ok "$sg: no secret printed"
+for sg in TERM:143 HUP:129; do
+  rm -f -- "$W/ready"
+  src="$(python3 -I - "${sg%%:*}" "$S" "$SH5" "$PT" "$W/ready" "$URL" "$T" "$W/sig.out" <<'PYS'
+import os, signal, subprocess, sys, time
+sig, s, sh, pt, ready, url, tok, outf = sys.argv[1:9]
+env = dict(os.environ, PATH=sh + ":" + os.environ["PATH"], TMPDIR=pt, READY=ready, M3W_GITEA_TOKEN=tok)
+with open(outf, "wb") as o:
+    p = subprocess.Popen(["bash", s, "--tag", "rel-1", "--base-url", url], env=env, stdin=subprocess.DEVNULL, stdout=o, stderr=o)
+    for _ in range(200):
+        if os.path.exists(ready): break
+        time.sleep(0.1)
+    p.send_signal(getattr(signal, "SIG" + sig))
+    print(p.wait(timeout=60))
+PYS
+)"
+  [ "$src" = "${sg#*:}" ] && ok "${sg%%:*}: the publisher ends through its trap (rc $src)" || bad "${sg%%:*}: the publisher rc $src, want ${sg#*:}"
+  [ "$(pleft)" = 0 ] && ok "${sg%%:*}: nothing left in TMPDIR" || bad "${sg%%:*}: left in TMPDIR: $(pleft)"
+  grep -q ZZSIGCURL "$W/sig.out" && bad "${sg%%:*}: secret printed" || ok "${sg%%:*}: no secret printed"
 done
 # 15 (round 4, I-4) a non-numeric release id returned by the server is refused, never printed
 SH6="$W/shim6"; mkdir -p "$SH6"; cat > "$SH6/curl" <<'SHIM'
@@ -173,5 +188,80 @@ SHIM
 chmod +x "$SH7/curl"
 out=$(PATH="$SH7:$PATH" M3W_GITEA_TOKEN=$T timeout 30 bash "$S" --tag rel-1 --base-url "$URL" </dev/null 2>&1)
 echo "$out" | grep -q ZZHDRSECRET && bad "Authorization header value printed" || ok "Authorization header value not printed"
-echo "$out" | grep -q 'Authorization: <redacted>' && ok "Authorization header line seen, redacted (positive needle)" || bad "Authorization header line not seen: $out"
+echo "$out" | grep -q 'network/request failure (curl exit 7, reason class: ' && ok "the failure is reported by exit status and class (positive needle)" || bad "curl failure not reported: $out"
+echo "$out" | grep -q 'Authorization' && bad "no byte of the header line is printed" || ok "no byte of the header line is printed"
+
+# ---- round 5 (structural, CON-234 class) ----
+# 17 (J4) the token reaches curl on its standard input (-K -), never in a file: the curl double records its argv and
+# its stdin, and lists every file under TMPDIR while it runs. Control needles: the token IS in the recorded stdin.
+SH8="$W/shim8"; mkdir -p "$SH8"; PT8="$W/ptmp8"; mkdir -p "$PT8"; REC="$W/rec8"; mkdir -p "$REC"
+cat > "$SH8/curl" <<'SHIM'
+#!/usr/bin/env bash
+printf '%s\n' "$*" >>"$REC/argv"; cat >>"$REC/stdin"; find "$TMPDIR" -type f -exec cat {} + >>"$REC/tmpfiles" 2>/dev/null
+for d in "$TMPDIR"/rpg.*; do [ -d "$d" ] && stat -c %a "$d" >>"$REC/mode"; done
+env >>"$REC/env"
+o=""; p=""; for a in "$@"; do [ "$p" = -o ] && o="$a"; p="$a"; done; printf '{}' >"$o"; printf 404
+SHIM
+chmod +x "$SH8/curl"; : >"$REC/tmpfiles"
+printf '## rel-1 — y\nz\n' > CHANGELOG.md
+REC="$REC" TMPDIR="$PT8" PATH="$SH8:$PATH" TOKEN=unrelated-caller-value M3W_GITEA_TOKEN=$T timeout 30 bash "$S" --tag rel-1 --base-url "$URL" </dev/null >/dev/null 2>&1
+grep -q -- ' -K - ' "$REC/argv" && ok "curl reads its config from stdin (-K -)" || bad "curl does not read -K -: $(head -1 "$REC/argv")"
+grep -q "Authorization: token $T" "$REC/stdin" && ok "the token reaches curl on stdin (control needle)" || bad "the token is not on curl's stdin (instrument blind)"
+[ -s "$REC/tmpfiles" ] && ok "the TMPDIR census read files during the run (control needle)" || bad "the TMPDIR census is blind"
+grep -q "$T" "$REC/tmpfiles" && bad "the token is in a file under TMPDIR while curl runs" || ok "no file under TMPDIR holds the token while curl runs"
+grep -q '^PATH=' "$REC/env" && ok "the environment census of curl works (control needle)" || bad "the environment census is blind"
+grep -q "$T" "$REC/env" && bad "the token is in curl's environment (a caller's exported TOKEN must not carry it)" || ok "the token is not in curl's environment, even with a caller TOKEN exported"
+[ -s "$REC/mode" ] && ok "the run directory mode is read during the run (control needle)" || bad "the run directory mode census is blind"
+grep -vqx 700 "$REC/mode" && bad "the run directory is mode 700 (V13): $(sort -u "$REC/mode" | tr '\n' ' ')" || ok "the run directory is mode 700 (V13)"
+grep -q -- '--connect-timeout ' "$REC/argv" && grep -q -- ' -m 60 ' "$REC/argv" && ok "curl runs with a connect timeout and a total timeout (J5)" || bad "curl timeouts missing"
+# 18 (J4) SIGKILL of the publisher while curl runs leaves no file that holds the token
+SH9="$W/shim9"; mkdir -p "$SH9"; PT9="$W/ptmp9"; mkdir -p "$PT9"
+cat > "$SH9/curl" <<'SHIM'
+#!/usr/bin/env bash
+cat >/dev/null; printf '%s' "$$" >"$PIDF"; : >"$READY"; exec sleep 20   # the recorded pid is the sleep itself
+SHIM
+chmod +x "$SH9/curl"; rm -f -- "$W/ready9" "$W/pid9"
+( READY="$W/ready9" PIDF="$W/pid9" TMPDIR="$PT9" PATH="$SH9:$PATH" M3W_GITEA_TOKEN=$T exec bash "$S" --tag rel-1 --base-url "$URL" </dev/null ) >/dev/null 2>&1 &
+kp=$!; i=0; while [ ! -e "$W/ready9" ] && [ $i -lt 200 ]; do sleep 0.1; i=$((i+1)); done
+[ "$kp" -gt 1 ] && kill -s KILL "$kp"; wait "$kp" 2>/dev/null
+cp9="$(cat "$W/pid9" 2>/dev/null)"; case "$cp9" in ''|*[!0-9]*) cp9=0 ;; esac
+[ "$cp9" -gt 1 ] && kill "$cp9" 2>/dev/null   # the curl double this test started (its own recorded pid)
+[ -n "$(find "$PT9" -mindepth 1 -maxdepth 1 -name 'rpg.*')" ] && ok "SIGKILL leaves the run directory behind (control needle)" || bad "SIGKILL: no run directory seen (census blind)"
+grep -rq "$T" "$PT9" && bad "SIGKILL: a file under TMPDIR holds the token" || ok "SIGKILL: no file under TMPDIR holds the token"
+# 19 (V12) the publisher's git runs with GIT_TRACE_REDACT=1 and GIT_TERMINAL_PROMPT=0 whatever the caller set, and
+# with no GIT_TRACE* variable of the caller
+SH10="$W/shim10"; mkdir -p "$SH10"
+printf '#!/bin/sh\nfor a in "$@"; do [ "$a" = rev-list ] && { echo "redact=$GIT_TRACE_REDACT prompt=$GIT_TERMINAL_PROMPT trace=${GIT_TRACE:-unset}" >>"$GSEEN"; env >>"$GENV"; break; }; done\nexec "%s" "$@"\n' "$REALGIT" >"$SH10/git"; chmod +x "$SH10/git"
+GSEEN="$W/gseen"; : >"$GSEEN"; GENV="$W/genv"; : >"$GENV"
+GSEEN="$GSEEN" GENV="$GENV" TOKEN=unrelated-caller-value GIT_TRACE_REDACT=0 GIT_TERMINAL_PROMPT=1 GIT_TRACE=1 PATH="$SH10:$PATH" M3W_GITEA_TOKEN=$T timeout 30 bash "$S" --tag rel-1 --base-url "$URL" --dry-run </dev/null >/dev/null 2>&1
+grep -q '^PATH=' "$GENV" && ok "the environment census of git works (control needle)" || bad "the git environment census is blind"
+grep -q "$T" "$GENV" && bad "the token is in git's environment (a caller's exported TOKEN must not carry it)" || ok "the token is not in git's environment, even with a caller TOKEN exported"
+grep -q '^redact=' "$GSEEN" && ok "the git environment census saw rev-list (control needle)" || bad "the git environment census is blind"
+grep -qx 'redact=1 prompt=0 trace=unset' "$GSEEN" && ok "git runs with GIT_TRACE_REDACT=1, GIT_TERMINAL_PROMPT=0 and no GIT_TRACE" || bad "git environment: $(cat "$GSEEN")"
+# 20 caller values that can hold a credential are not echoed
+out=$(run --tag rel-1 '--https://u:ZZPARG@h/x'); rc=$?
+[ $rc -eq 2 ] && ok "credential-shaped unknown argument: usage (rc 2)" || bad "unknown argument rc=$rc"
+echo "$out" | grep -q ZZPARG && bad "the unknown argument is echoed" || ok "the unknown argument is not echoed"
+out=$(run --tag rel-1 --frobnicate); echo "$out" | grep -q 'unknown argument: --frobnicate' && ok "an option-shaped unknown argument is named (control)" || bad "option-shaped argument not named: $out"
+out=$(run --tag rel-1 --base-url "$URL" --notes-file '/nonexistent/https://u:ZZPNOTE@h'); rc=$?
+[ $rc -eq 3 ] && echo "$out" | grep -q 'notes file is not readable' && ok "unreadable notes file refused (control, rc 3)" || bad "notes file rc=$rc $out"
+echo "$out" | grep -q ZZPNOTE && bad "the notes path is echoed" || ok "the notes path is not echoed"
+out=$(run --tag rel-1 --base-url 'https://u:ZZPURL@h'); rc=$?
+[ $rc -eq 2 ] && ok "a base URL with userinfo is refused (rc 2)" || bad "userinfo base URL rc=$rc"
+echo "$out" | grep -q ZZPURL && bad "the bad base URL is echoed" || ok "the bad base URL is not echoed"
+# 21 (J5) a curl timeout is reported as the class "timeout"
+SH11="$W/shim11"; mkdir -p "$SH11"; printf '#!/bin/sh\ncat >/dev/null; echo "curl: (28) Operation timed out https://u:ZZTO@h" >&2; exit 28\n' >"$SH11/curl"; chmod +x "$SH11/curl"
+out=$(PATH="$SH11:$PATH" M3W_GITEA_TOKEN=$T timeout 30 bash "$S" --tag rel-1 --base-url "$URL" </dev/null 2>&1); rc=$?
+[ $rc -eq 4 ] && echo "$out" | grep -q 'curl exit 28, reason class: timeout' && ok "curl timeout reported with the class timeout (rc 4)" || bad "curl timeout: rc=$rc $out"
+echo "$out" | grep -q ZZTO && bad "curl timeout: message printed" || ok "curl timeout: message not printed"
+# 22 a non-numeric HTTP status from curl's -w is refused, never printed
+# (the double writes the response body file, so the run reaches the status check and not an earlier failure)
+SH12="$W/shim12"; mkdir -p "$SH12"; cat > "$SH12/curl" <<'SHIM'
+#!/usr/bin/env bash
+cat >/dev/null; o=""; p=""; for a in "$@"; do [ "$p" = -o ] && o="$a"; p="$a"; done; printf '{}' >"$o"; printf 'ZZCODE'
+SHIM
+chmod +x "$SH12/curl"
+out=$(PATH="$SH12:$PATH" M3W_GITEA_TOKEN=$T timeout 30 bash "$S" --tag rel-1 --base-url "$URL" </dev/null 2>&1); rc=$?
+[ $rc -eq 4 ] && ok "a non-numeric HTTP status is a failure (rc 4)" || bad "non-numeric status rc=$rc $out"
+echo "$out" | grep -q ZZCODE && bad "the non-numeric status is printed" || ok "the non-numeric status is not printed"
 echo "RESULT pass=$pass fail=$fail"; [ $fail -eq 0 ]

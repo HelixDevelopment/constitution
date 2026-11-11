@@ -26,13 +26,13 @@
 set -u
 set +x
 LC_ALL=C; export LC_ALL
-GIT_TRACE_REDACT=1; export GIT_TRACE_REDACT
 BASE="" PREV="" REMOTES="" TODAY="$(date +%F)"
 DIE_FD=2
 die() { printf 'derive_release_facts: %s\n' "$1" >&"$DIE_FD"; exit "$2"; }
 # the one redact-then-cut helper for external-command output (round 3, CON-234 n-4 class)
 # shellcheck source=scripts/release/redact_cut.sh
 . "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/redact_cut.sh" || die "cannot load redact_cut.sh" 3
+rc_git_env   # no git trace anywhere, no terminal prompt, GIT_TRACE_REDACT=1
 while [ $# -gt 0 ]; do
   case "$1" in
     --base) [ $# -ge 2 ] || die "--base needs a value" 2; BASE="$2"; shift 2 ;;
@@ -40,16 +40,25 @@ while [ $# -gt 0 ]; do
     --remotes) [ $# -ge 2 ] || die "--remotes needs a value" 2; REMOTES="$2"; shift 2 ;;
     --today) [ $# -ge 2 ] || die "--today needs a value" 2; TODAY="$2"; shift 2 ;;
     -h|--help) awk 'NR>1 && /^#/{print; next} NR>1{exit}' "$0"; exit 0 ;;
-    *) die "unknown argument: $1" 2 ;;
+    *) if [[ $1 =~ ^--?[A-Za-z][A-Za-z0-9-]{0,40}$ ]]; then die "unknown argument: $1" 2
+       else die "unknown argument (not shown: it is not shaped like an option)" 2; fi ;;
   esac
 done
 [ -n "$BASE" ] && [ -n "$PREV" ] || die "--base and --prev-tag are required" 2
+# caller values are printed in messages and facts, so they are checked first and never echoed when invalid
+# (round 5, CON-234 class): a revision name has no ":" (so it cannot be a URL), a tag and a remote are names
+[[ $BASE =~ ^[A-Za-z0-9][A-Za-z0-9._/~^-]{0,199}$ ]] || die "--base is not a revision name of [A-Za-z0-9._/~^-] (the value is not shown)" 2
+[[ $PREV =~ ^[A-Za-z0-9][A-Za-z0-9._-]{0,199}$ ]] || die "--prev-tag has unsafe characters (the value is not shown)" 2
+_n=0
+for _r in $REMOTES; do
+  _n=$((_n + 1)); [[ $_r =~ ^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$ ]] || die "remote name number $_n in --remotes has unsafe characters (not shown)" 2
+done
 printf '%s' "$TODAY" | grep -Eq '^[0-9]{4}-[0-9]{2}-[0-9]{2}$' || die "--today must be YYYY-MM-DD" 2
 command -v sqlite3 >/dev/null 2>&1 || die "sqlite3 is required" 3
 B="$(git rev-parse -q --verify "$BASE^{commit}")" || die "base $BASE is not a commit" 3
 P="$(git rev-parse -q --verify "refs/tags/$PREV^{commit}")" || die "tag $PREV not found" 3
 DBDIR="$(mktemp -d "${TMPDIR:-/tmp}/rf_db.XXXXXX")" || die "cannot create a temp dir" 3
-DB="${DBDIR:?}/items.db"
+DB="${DBDIR:?}/items.db"; chmod 700 "$DBDIR"
 # a WAL-mode database leaves -shm/-wal side files even when opened read-only; remove exactly those
 # stderr of every external command (sqlite3, git) goes to EXTERR and is printed once at exit through the
 # helper (redacted, then cut at 2000 bytes); the script's own messages use fd 3 (the original stderr).

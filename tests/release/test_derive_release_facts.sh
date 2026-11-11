@@ -115,6 +115,23 @@ GOUT="$(cd "$R" && PATH="$W/gitbin:$PATH" bash "$S" --base HEAD --prev-tag prev-
 [ "$GRC" = 0 ] && [ -n "$GOUT" ] && ok "G1-class: a git warning does not fail the run and facts are printed (control)" || bad "G1-class: a git warning does not fail the run (got $GRC)"
 grep -q 'https://<redacted>@h.invalid' "$W/gerr" && ok "G1-class: the warning is printed, redacted (positive needle)" || bad "G1-class: the warning is printed, redacted (positive needle)"
 grep -q 'ZZDRFSECRET\|ZZRAWAT' "$W/gerr" && bad "G1-class: no secret on stderr" || ok "G1-class: no secret on stderr"
+# round 5 (CON-234 class): caller values that can hold a credential are validated and never echoed when invalid
+vn=0
+for a in "--base https://u:ZZDBASE@h/x --prev-tag prev-v1" "--base HEAD --prev-tag https://u:ZZDPREV@h" "--base HEAD --prev-tag prev-v1 --remotes https://ZZDREM@h/x" "--https://u:ZZDARG@h/x"; do
+  vn=$((vn + 1))
+  # shellcheck disable=SC2086
+  VOUT="$(cd "$R" && bash "$S" $a 2>&1)"; VRC=$?
+  [ "$VRC" = 2 ] && ok "V$vn: an invalid caller value is a usage error" || bad "V$vn: an invalid caller value is a usage error (got $VRC)"
+  printf '%s\n' "$VOUT" | grep -q 'ZZD' && bad "V$vn: the invalid value is not echoed" || ok "V$vn: the invalid value is not echoed"
+done
+VOUT="$(cd "$R" && bash "$S" --frobnicate 2>&1)"; printf '%s\n' "$VOUT" | grep -q 'unknown argument: --frobnicate' && ok "V: an option-shaped unknown argument is named (control)" || bad "V: an option-shaped unknown argument is named (control)"
+VOUT="$(cd "$R" && bash "$S" --base HEAD~0 --prev-tag prev-v1 --remotes "origin up.stream" 2>&1)"; VRC=$?
+[ "$VRC" = 0 ] && ok "V: safe base, tag and remote names are accepted (control)" || bad "V: safe names are accepted (got $VRC)"
+# V13 class: the private directory is mode 700 while the script runs (a git double reads it on rev-list)
+printf '#!/bin/sh\nfor a in "$@"; do [ "$a" = rev-list ] && { for d in "$TMPDIR"/rf_db.*; do [ -d "$d" ] && stat -c %%a "$d" >>"$MSEEN"; done; break; }; done\nexec "%s" "$@"\n' "$REALGIT" >"$W/gitbin/git"; chmod +x "$W/gitbin/git"
+MSEEN="$W/mseen"; : >"$MSEEN"; ( cd "$R" && MSEEN="$MSEEN" PATH="$W/gitbin:$PATH" bash "$S" --base HEAD --prev-tag prev-v1 >/dev/null 2>&1 )
+[ -s "$MSEEN" ] && ok "V13: the directory mode is read during the run (control needle)" || bad "V13: the directory mode census is blind"
+grep -vqx 700 "$MSEEN" && bad "V13: the private directory is mode 700 ($(sort -u "$MSEEN" | tr '\n' ' '))" || ok "V13: the private directory is mode 700"
 ( cd "$R" && "${G[@]}" rm -q docs/workable_items.db && "${G[@]}" commit -qm rmdb )
 ( cd "$R" && bash "$S" --base HEAD --prev-tag prev-v1 >/dev/null 2>&1 ); [ $? = 3 ] && ok "no tracker exits 3" || bad "no tracker exits 3"
 left="$(find "$W/tmp" -maxdepth 1 -name 'rf_db.*' | wc -l)"

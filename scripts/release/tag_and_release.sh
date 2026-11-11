@@ -45,16 +45,27 @@
 #              exit 3 is a gap only with its SKIPPED-NO-TOKEN line; any other
 #              exit 3 (configuration or precondition) is a FAIL
 # A --dry-run that passes preflight prints the plan and exits 0 without writing.
+#
+# Output of external commands (round 5, CON-234 class, threat model
+# docs/qa/con227_234_2026_11_11/round5/threat_model.md): the stderr of every NETWORK command (git fetch,
+# git push, gh, glab, the gitea publisher) is never printed. A failure prints the exit status and one word
+# of a closed set chosen by rc_err_class (or "timeout"); the gitea publisher's own "release_publish_gitea: "
+# lines are the one exception (they are this repository's own text, passed through rc_redact_cut). Values
+# read back from a server (object ids, repository ids) are validated before they are printed, and caller
+# values that can hold a credential (--release specs, remote names, --sha, unknown arguments) are
+# validated and never echoed when they are invalid.
+# Network commands are bounded by RELEASE_NET_TIMEOUT seconds (default 600) through timeout(1), plus a
+# low-speed limit for git's HTTP transport; a timeout is reported with the reason class "timeout".
 set -u
 set +x
 LC_ALL=C; export LC_ALL
-GIT_TRACE_REDACT=1; export GIT_TRACE_REDACT   # git redacts credentials in any trace an operator turned on
 
 TAG="" SHA="" REMOTES="" TITLE="" MESSAGE="" PRERELEASE=0 DRY=0 BADGE_CHECK=1
 RELEASES=()
 # The one redact-then-cut helper (round 3); every external-command output printed below goes through it.
 # shellcheck source=scripts/release/redact_cut.sh
 . "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/redact_cut.sh" || { printf 'tag_and_release: cannot load redact_cut.sh\n' >&2; exit 2; }
+rc_git_env   # no git trace anywhere, no terminal prompt, GIT_TRACE_REDACT=1
 usage() { awk 'NR>1 && /^#/{print; next} NR>1{exit}' "$0"; }
 die_usage() { printf 'tag_and_release: %s\n' "$1" >&2; printf 'RESULT: USAGE\n'; exit 2; }
 need() { [ "$1" -ge 2 ] || die_usage "option $2 needs a value"; }
@@ -70,24 +81,31 @@ while [ $# -gt 0 ]; do
     --no-badge-check) BADGE_CHECK=0; shift ;;
     --dry-run) DRY=1; shift ;;
     -h|--help) usage; exit 0 ;;
-    *) die_usage "unknown argument: $1" ;;
+    *) if [[ $1 =~ ^--?[A-Za-z][A-Za-z0-9-]{0,40}$ ]]; then die_usage "unknown argument: $1"
+       else die_usage "unknown argument (not shown: it is not shaped like an option)"; fi ;;
   esac
 done
 [ -n "$TAG" ] || die_usage "--tag is required"
 [ -n "$SHA" ] || die_usage "--sha is required"
 [ -n "$REMOTES" ] || die_usage "--remotes is required (the upstream list is DATA, never guessed)"
-printf '%s' "$TAG" | grep -Eq '^[A-Za-z0-9][A-Za-z0-9._-]*$' || die_usage "tag has unsafe characters"
+SEG='[A-Za-z0-9][A-Za-z0-9._-]*'
+[[ $TAG =~ ^$SEG$ ]] || die_usage "tag has unsafe characters (not shown)"
+[[ $SHA =~ ^[0-9A-Fa-f]{7,64}$ ]] || die_usage "--sha must be a hexadecimal commit id of 7 to 64 digits (the value is not shown)"
+n=0
 for r in $REMOTES; do
-  printf '%s' "$r" | grep -Eq '^[A-Za-z0-9][A-Za-z0-9._-]*$' || die_usage "remote name has unsafe characters: $r"
+  n=$((n + 1)); [[ $r =~ ^$SEG$ ]] || die_usage "remote name number $n in --remotes has unsafe characters (not shown)"
 done
+RE_GH="^github:$SEG:$SEG/$SEG\$" RE_GL="^gitlab:$SEG:$SEG(/$SEG)+\$"
+RE_GT="^gitea:$SEG:(https://[A-Za-z0-9.-]+(:[0-9]{1,5})?|http://(127\\.0\\.0\\.1|localhost|\\[::1\\]):[0-9]{1,5}):$SEG/$SEG\$"
+n=0
 for spec in "${RELEASES[@]+"${RELEASES[@]}"}"; do
-  case "$spec" in
-    github:*:*/*|gitlab:*:*/*|gitea:*:https://*:*/*|gitea:*:http://*:*/*) ;;
-    *) die_usage "bad --release spec: $spec" ;;
-  esac
+  n=$((n + 1))
+  [[ $spec =~ $RE_GH || $spec =~ $RE_GL || $spec =~ $RE_GT ]] || die_usage "bad --release spec number $n (expected github:REMOTE:OWNER/REPO, gitlab:REMOTE:GROUP/.../REPO or gitea:REMOTE:https://HOST[:PORT]:OWNER/REPO; the spec is not shown)"
   rr="${spec#*:}"; rr="${rr%%:*}"
-  case " $REMOTES " in *" $rr "*) ;; *) die_usage "--release names remote '$rr' that is not in --remotes" ;; esac
+  case " $REMOTES " in *" $rr "*) ;; *) die_usage "--release spec number $n names remote '$rr' that is not in --remotes" ;; esac
 done
+NET_TIMEOUT="${RELEASE_NET_TIMEOUT:-600}"
+[[ $NET_TIMEOUT =~ ^[1-9][0-9]{0,5}$ ]] || die_usage "RELEASE_NET_TIMEOUT must be a positive whole number of seconds (the value is not shown)"
 [ -n "$TITLE" ] || TITLE="$TAG"
 [ -n "$MESSAGE" ] || MESSAGE="$TAG"
 
@@ -96,13 +114,13 @@ fail() { FAILS=$((FAILS + 1)); printf 'FAIL %s\n' "$*"; }
 gap()  { GAPS=$((GAPS + 1));  printf 'GAP %s\n' "$*"; }
 abort() { printf 'ABORT %s\n' "$*"; printf 'RESULT: FAIL fails=1 gaps=0 (aborted before any write)\n'; exit 1; }
 
-# Temp files (round 4, CON-234 class closed by construction): ONE private run directory (mode 0700)
-# holds the only two files this script writes, EXTERR and NOTES; it is removed at exit, on SIGHUP,
-# SIGINT and SIGTERM too (the signal traps end the run through the EXIT trap). The stderr of the
-# commands whose message is printed (fetch, push, the gitea publisher) is captured into a variable,
-# never into a file. Every other external command's stderr is collected in EXTERR and printed once at
-# exit through the helper (redacted, then cut at 2000 bytes, with a truncation line); this script's own
-# diagnostics are on stdout or on fd 3 (the original stderr). Only SIGKILL leaves the directory behind.
+# Temp files: ONE private run directory (mode 0700) holds the only two files this script writes, EXTERR
+# and NOTES; it is removed at exit, on SIGHUP, SIGINT and SIGTERM too (the signal traps end the run
+# through the EXIT trap). The stderr of the network commands is captured into a variable (x_*), never into
+# a file, and is only classified (rc_err_class) or matched, never printed. Every LOCAL command's stderr is
+# collected in EXTERR and printed once at exit through the helper (redacted, then cut at 2000 bytes, with a
+# truncation line); this script's own diagnostics are on stdout or on fd 3 (the original stderr). Only
+# SIGKILL leaves the directory behind.
 RUNDIR="$(mktemp -d "${TMPDIR:-/tmp}/tar_run.XXXXXX")" || { printf 'tag_and_release: cannot create a temp directory\n' >&2; exit 2; }
 : "${RUNDIR:?}"; chmod 700 "$RUNDIR"
 EXTERR="$RUNDIR/exterr" NOTES="$RUNDIR/notes"
@@ -115,8 +133,24 @@ finish() {
 }
 trap finish EXIT
 trap 'exit 129' HUP; trap 'exit 130' INT; trap 'exit 143' TERM
-# oneline TEXT N: the redacted, cut text of a captured stderr variable on one line
-oneline() { printf '%s' "$1" | tr '\n' ' ' | rc_redact_cut "$2"; }
+# Network commands. nt CMD...: CMD bounded by RELEASE_NET_TIMEOUT (--foreground keeps the terminal and the
+# signal traps of this script; -k 10 kills a command that ignores TERM). net ARGS...: git with a low-speed
+# limit for the HTTP transport, bounded the same way.
+if command -v timeout >/dev/null 2>&1; then HAVE_TIMEOUT=1
+else HAVE_TIMEOUT=0; printf 'tag_and_release: WARNING timeout(1) not found; network commands are not time-bounded\n' >&3; fi
+nt() { if [ "$HAVE_TIMEOUT" -eq 1 ]; then timeout --foreground -k 10 "$NET_TIMEOUT" "$@"; else "$@"; fi; }
+net() { nt git -c http.lowSpeedLimit=1000 -c http.lowSpeedTime=60 "$@"; }
+# xcls OUTPUT RC: the reason class of a failed network command (never any byte of OUTPUT)
+xcls() {
+  if [ "$HAVE_TIMEOUT" -eq 1 ] && { [ "$2" -eq 124 ] || [ "$2" -eq 137 ]; }; then printf 'timeout'
+  else printf '%s' "$1" | rc_err_class; fi
+}
+# withheld TOOL RC CLASS: the fixed text printed in place of a network command's own message
+withheld() { printf '(%s exit %s, reason class: %s; %s'"'"'s own message is withheld (it can carry a credential); run the same command by hand to read it)' "$1" "$2" "$3" "$1"; }
+# own1 OUTPUT N: the first line of OUTPUT that is the gitea publisher's own message, redacted and cut
+own1() { printf '%s\n' "$1" | grep -m 1 '^release_publish_gitea: ' | rc_redact_cut "$2"; }
+# oid TEXT: TEXT when it is an object id (40 or 64 hexadecimal digits), else NOT-AN-OBJECT-ID
+oid() { if [[ ${1:-} =~ ^([0-9a-f]{40}|[0-9a-f]{64})$ ]]; then printf '%s' "$1"; elif [ -z "${1:-}" ]; then printf -- '-'; else printf 'NOT-AN-OBJECT-ID'; fi; }
 printf '== %s start tag=%s sha=%s dry_run=%s\n' "$(date -Is)" "$TAG" "$SHA" "$DRY"
 
 # ---------- preflight (no writes) ----------
@@ -130,12 +164,8 @@ declare -A RMAIN
 for r in $REMOTES; do
   git remote get-url "$r" >/dev/null 2>&1 || abort "remote $r is not configured"
   # No destination refspec and no "+": the fetched tip lands in FETCH_HEAD only.
-  ferr="$(git fetch -q --no-tags "$r" refs/heads/main 2>&1 >/dev/null)"; frc=$?
-  if [ "$frc" -ne 0 ]; then
-    # git's message is redacted (every rule of redact_cut.sh), THEN cut (review n-4, rounds 2-4)
-    printf '%s\n' "$(printf '%s' "$ferr" | rc_redact_cut 400)"
-    abort "fetch of $r main failed (git exit $frc)"
-  fi
+  x_fetch="$(net fetch -q --no-tags "$r" refs/heads/main 2>&1 >/dev/null)"; frc=$?
+  [ "$frc" -eq 0 ] || abort "fetch of $r main failed $(withheld git "$frc" "$(xcls "$x_fetch" "$frc")")"
   t="$(git rev-parse FETCH_HEAD)"
   RMAIN[$r]="$t"
   git merge-base --is-ancestor "$t" "$SHA" || abort "$r main $t is not an ancestor of $SHA (main moved; merge the new main into the release commit and re-review)"
@@ -165,7 +195,8 @@ fi
 # Remote tags of the same name must be absent or the very same object.
 declare -A RTAG
 for r in $REMOTES; do
-  ro="$(git ls-remote "$r" "refs/tags/$TAG" 2>/dev/null | awk '$2=="refs/tags/'"$TAG"'"{print $1}')" || true
+  ro="$(net ls-remote "$r" "refs/tags/$TAG" 2>/dev/null | awk -F '\t' -v t="refs/tags/$TAG" '$2==t{print $1; exit}')" || true
+  [ "$(oid "$ro")" != NOT-AN-OBJECT-ID ] || abort "$r answered a tag object id that is not an object id (the answer is not shown)"
   RTAG[$r]="$ro"
   if [ -n "$ro" ]; then
     [ "$LOCAL_TAG_EXISTS" -eq 1 ] || abort "$r already has $TAG ($ro) but no local tag exists; fetch that tag and check it, never re-create it"
@@ -191,32 +222,35 @@ TAGOBJ="$(git rev-parse "refs/tags/$TAG")"
 # ---------- push ----------
 remote_state() { # remote -> "MAIN TAGOBJ TAGPEELED"
   local out m o p
-  out="$(git ls-remote "$1" refs/heads/main "refs/tags/$TAG" "refs/tags/$TAG^{}" 2>/dev/null)" || { printf 'ERR ERR ERR'; return 1; }
-  m="$(printf '%s\n' "$out" | awk '$2=="refs/heads/main"{print $1}')"
-  o="$(printf '%s\n' "$out" | awk -v t="refs/tags/$TAG" '$2==t{print $1}')"
-  p="$(printf '%s\n' "$out" | awk -v t="refs/tags/$TAG^{}" '$2==t{print $1}')"
-  printf '%s %s %s' "${m:--}" "${o:--}" "${p:--}"
+  out="$(net ls-remote "$1" refs/heads/main "refs/tags/$TAG" "refs/tags/$TAG^{}" 2>/dev/null)" || { printf 'ERR ERR ERR'; return 1; }
+  m="$(printf '%s\n' "$out" | awk -F '\t' '$2=="refs/heads/main"{print $1; exit}')"
+  o="$(printf '%s\n' "$out" | awk -F '\t' -v t="refs/tags/$TAG" '$2==t{print $1; exit}')"
+  p="$(printf '%s\n' "$out" | awk -F '\t' -v t="refs/tags/$TAG^{}" '$2==t{print $1; exit}')"
+  printf '%s %s %s' "$(oid "$m")" "$(oid "$o")" "$(oid "$p")"
 }
 is_ok() { local s; s="$(remote_state "$1")"; [ "$s" = "$SHA $TAGOBJ $SHA" ]; }
 
 declare -A OK
 for r in $REMOTES; do
   if is_ok "$r"; then OK[$r]=1; printf 'PUSH %s already OK (skipped)\n' "$r"; continue; fi
-  perr="$(git push --atomic "$r" "$SHA:refs/heads/main" "refs/tags/$TAG:refs/tags/$TAG" 2>&1 >/dev/null)"; prc=$?
+  x_push="$(net push --atomic "$r" "$SHA:refs/heads/main" "refs/tags/$TAG:refs/tags/$TAG" 2>&1 >/dev/null)"; prc=$?
+  atomic_unsupported=0
+  case "$x_push" in *'does not support --atomic'*) atomic_unsupported=1 ;; esac
   if [ "$prc" -eq 0 ]; then
     printf 'PUSH %s atomic ok\n' "$r"
-  elif case "$perr" in *'does not support --atomic'*) true ;; *) false ;; esac; then
+  elif [ "$atomic_unsupported" -eq 1 ]; then
     printf 'PUSH %s: server has no atomic push; main first, tag only after main reads back\n' "$r"
-    merr="$(git push "$r" "$SHA:refs/heads/main" 2>&1 >/dev/null)"; mrc=$?
+    x_main="$(net push "$r" "$SHA:refs/heads/main" 2>&1 >/dev/null)"; mrc=$?
     if [ "$mrc" -eq 0 ] && [ "$(remote_state "$r" | cut -d' ' -f1)" = "$SHA" ]; then
-      terr="$(git push "$r" "refs/tags/$TAG:refs/tags/$TAG" 2>&1 >/dev/null)" || printf 'PUSH %s tag push failed: %s\n' "$r" "$(oneline "$terr" 300)"
+      x_tagpush="$(net push "$r" "refs/tags/$TAG:refs/tags/$TAG" 2>&1 >/dev/null)"; trc=$?
+      [ "$trc" -eq 0 ] || printf 'PUSH %s tag push failed %s\n' "$r" "$(withheld git "$trc" "$(xcls "$x_tagpush" "$trc")")"
     elif [ "$mrc" -ne 0 ]; then
-      printf 'PUSH %s main push failed; tag NOT pushed (git exit %s): %s\n' "$r" "$mrc" "$(oneline "$merr" 300)"
+      printf 'PUSH %s main push failed; tag NOT pushed %s\n' "$r" "$(withheld git "$mrc" "$(xcls "$x_main" "$mrc")")"
     else
       printf 'PUSH %s main push failed; tag NOT pushed (main does not read back as %s)\n' "$r" "$SHA"
     fi
   else
-    printf 'PUSH %s failed (git exit %s): %s\n' "$r" "$prc" "$(oneline "$perr" 300)"
+    printf 'PUSH %s failed %s\n' "$r" "$(withheld git "$prc" "$(xcls "$x_push" "$prc")")"
   fi
 done
 
@@ -236,34 +270,38 @@ for spec in "${RELEASES[@]+"${RELEASES[@]}"}"; do
   if [ -z "${OK[$r]:-}" ]; then fail "RELEASE $spec not attempted: remote $r is not OK"; continue; fi
   case "$kind" in
     github)
-      if ! command -v gh >/dev/null 2>&1 || ! gh auth status >/dev/null 2>&1; then gap "RELEASE $spec SKIPPED-NO-TOKEN (gh not authenticated)"; continue; fi
-      id="$(gh api "repos/$target" --jq .id 2>/dev/null)" || id=""
+      if ! command -v gh >/dev/null 2>&1 || ! nt gh auth status >/dev/null 2>&1; then gap "RELEASE $spec SKIPPED-NO-TOKEN (gh not authenticated)"; continue; fi
+      id="$(nt gh api "repos/$target" --jq .id 2>/dev/null)" || id=""
+      [[ $id =~ ^[0-9]{1,20}$ ]] || id=""   # a repository id is a number; anything else is not printed
       if [ -z "$id" ]; then gap "RELEASE $spec NOT-ACCESSIBLE (gh api repos/$target failed; not released there)"; continue; fi
       if [ -n "${GH_SEEN[$id]:-}" ]; then printf 'RELEASE %s same repository id %s as %s (deduplicated)\n' "$spec" "$id" "${GH_SEEN[$id]}"; continue; fi
       GH_SEEN[$id]="$target"
-      if gh release view "$TAG" -R "$target" >/dev/null 2>&1; then printf 'RELEASE %s already exists (kept)\n' "$spec"; continue; fi
-      if gh release create "$TAG" -R "$target" "${PRE_GH[@]+"${PRE_GH[@]}"}" --verify-tag --title "$PRE_TITLE" --notes-file "$NOTES" >/dev/null 2>&1 \
-         && gh release view "$TAG" -R "$target" >/dev/null 2>&1; then printf 'RELEASE %s CREATED\n' "$spec"
+      if nt gh release view "$TAG" -R "$target" >/dev/null 2>&1; then printf 'RELEASE %s already exists (kept)\n' "$spec"; continue; fi
+      if nt gh release create "$TAG" -R "$target" "${PRE_GH[@]+"${PRE_GH[@]}"}" --verify-tag --title "$PRE_TITLE" --notes-file "$NOTES" >/dev/null 2>&1 \
+         && nt gh release view "$TAG" -R "$target" >/dev/null 2>&1; then printf 'RELEASE %s CREATED\n' "$spec"
       else fail "RELEASE $spec create failed"; fi ;;
     gitlab)
-      if ! command -v glab >/dev/null 2>&1 || ! glab auth status >/dev/null 2>&1; then gap "RELEASE $spec SKIPPED-NO-TOKEN (glab not authenticated)"; continue; fi
-      if glab release view "$TAG" -R "$target" >/dev/null 2>&1; then printf 'RELEASE %s already exists (kept)\n' "$spec"; continue; fi
+      if ! command -v glab >/dev/null 2>&1 || ! nt glab auth status >/dev/null 2>&1; then gap "RELEASE $spec SKIPPED-NO-TOKEN (glab not authenticated)"; continue; fi
+      if nt glab release view "$TAG" -R "$target" >/dev/null 2>&1; then printf 'RELEASE %s already exists (kept)\n' "$spec"; continue; fi
       # --ref SHA: if the tag were somehow absent, glab would otherwise tag the default branch.
-      if glab release create "$TAG" -R "$target" --ref "$SHA" --name "$PRE_TITLE" --notes-file "$NOTES" >/dev/null 2>&1 \
-         && glab release view "$TAG" -R "$target" >/dev/null 2>&1; then printf 'RELEASE %s CREATED\n' "$spec"
+      if nt glab release create "$TAG" -R "$target" --ref "$SHA" --name "$PRE_TITLE" --notes-file "$NOTES" >/dev/null 2>&1 \
+         && nt glab release view "$TAG" -R "$target" >/dev/null 2>&1; then printf 'RELEASE %s CREATED\n' "$spec"
       else fail "RELEASE $spec create failed"; fi ;;
     gitea)
       base="${target%:*}"; repo="${target##*:}"
       args=(--tag "$TAG" --notes-file "$NOTES" --title "$PRE_TITLE" --base-url "$base" --repo "$repo")
       [ "$PRERELEASE" -eq 1 ] && args+=(--prerelease)
-      gerr="$(bash scripts/release_publish_gitea.sh "${args[@]}" 2>&1 >/dev/null)"; rc=$?
+      # The publisher has its own network timeouts; nt is the outer bound. Only its own
+      # "release_publish_gitea: " lines are printed (any other line could come from curl or git).
+      x_gitea="$(nt bash scripts/release_publish_gitea.sh "${args[@]}" 2>&1 >/dev/null)"; rc=$?
+      gmsg="$(own1 "$x_gitea" 200)"; [ -n "$gmsg" ] || gmsg="(no message of the publisher's own)"
       # rc 3 is a GAP only when the publisher says SKIPPED-NO-TOKEN (no credential); every other rc 3
       # (bad token charset, jq/curl missing, tag absent, no notes) is a configuration failure (review m-9)
       case "$rc" in
         0) printf 'RELEASE %s CREATED-OR-UPDATED\n' "$spec" ;;
-        3) if printf '%s\n' "$gerr" | grep -q '^SKIPPED-NO-TOKEN:'; then gap "RELEASE $spec SKIPPED-NO-TOKEN (gitea token variable not set)"
-           else fail "RELEASE $spec REFUSED rc=3 (configuration or precondition: $(printf '%s\n' "$gerr" | grep -v '^SKIPPED-NO-TOKEN:' | head -n 1 | rc_redact_cut 200))"; fi ;;
-        *) fail "RELEASE $spec failed rc=$rc: $(oneline "$gerr" 200)" ;;
+        3) if printf '%s\n' "$x_gitea" | grep -q '^SKIPPED-NO-TOKEN:'; then gap "RELEASE $spec SKIPPED-NO-TOKEN (gitea token variable not set)"
+           else fail "RELEASE $spec REFUSED rc=3 (configuration or precondition: $gmsg)"; fi ;;
+        *) fail "RELEASE $spec failed rc=$rc: $gmsg" ;;
       esac ;;
   esac
 done

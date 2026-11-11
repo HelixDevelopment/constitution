@@ -1,49 +1,90 @@
 #!/usr/bin/env bash
-# scripts/release/redact_cut.sh — the ONE place where output of an external command (git stderr,
-# curl stderr, a publisher's stderr, sqlite3 stderr) is made printable by the release scripts
-# (CON-234 n-4 class, §11.4.10, §11.4.276(E)(3) round 4: closed by construction, not by pattern tweaks).
+# scripts/release/redact_cut.sh — the output controls of the release scripts for text that comes from an
+# external command or from the caller (CON-234 class, §11.4.10; round 5 structural redesign, threat model:
+# docs/qa/con227_234_2026_11_11/round5/threat_model.md).
 #
-# Sourced, never executed: `. "$(dirname ...)/redact_cut.sh"`.
-#   rc_redact_cut N [mark]   stdin -> stdout. Every line is redacted (rules below), THEN at most N bytes
-#                            of the redacted text are printed. With "mark", a cut output ends with the
-#                            line "(truncated: K more bytes not shown)". N must be a decimal number.
+# Sourced, never executed: `. "$(dirname ...)/redact_cut.sh"`. Four functions:
 #
-# Threat model (docs/qa/con227_234_2026_11_11/round4/threat_model.md): a credential can reach the output
-# of git or curl as (1) URL userinfo of ANY scheme (https, http, ssh, git, ftp, svn+ssh, ...), with ANY
-# byte in the password (raw "/", "@", "?", "#", quote, space, percent-encodings, invalid UTF-8);
-# (2) a scheme-less "user:password@host" form; (3) the value of a query, fragment or form parameter whose
-# name is a credential name (access_token, token, private_token, key, password, secret, sig, auth, ...);
-# (4) an HTTP header line (Authorization, Proxy-Authorization, PRIVATE-TOKEN, X-*-Token, X-Api-Key,
-# Cookie) as printed by GIT_TRACE_CURL or curl -v, or a bare "Bearer <token>"; (5) a well-known token
-# shape (ghp_, gho_, ghu_, ghs_, ghr_, github_pat_, glpat-).
+#   rc_err_class            stdin -> stdout. The PRIMARY control for network commands (git fetch, git push,
+#                           curl): their stderr is never printed; this function turns it into ONE word of a
+#                           closed set (no-message, url-invalid, tls-error, auth-failed, ref-error,
+#                           repository-not-found, rejected-non-fast-forward, remote-rejected, rejected,
+#                           network-unreachable, unknown). The awk program prints string literals only, so
+#                           no byte of the input can reach the output, whatever the input holds. The word is
+#                           a hint chosen by fixed phrases; a password that happens to hold such a phrase
+#                           can make it wrong, never make it leak. ("timeout" is the eleventh word; the
+#                           callers derive it from the exit status of timeout(1), not from text.)
+#   rc_safe_url URL         prints "scheme://host[:port]" when URL starts with exactly that shape
+#                           (scheme http, https, ssh or git; host of [A-Za-z0-9.-] or an IPv6 literal; no
+#                           userinfo), else the literal "<url not shown>". Never prints a path or a query.
+#   rc_git_env              unsets every GIT_TRACE* variable and GIT_CURL_VERBOSE of the caller, then
+#                           exports GIT_TRACE_REDACT=1, GIT_TERMINAL_PROMPT=0 and GIT_TRACE2=0,
+#                           GIT_TRACE2_EVENT=0, GIT_TRACE2_PERF=0 (git writes no trace anywhere, never
+#                           prompts on a terminal, and redacts if a trace is turned on by a config file).
+#   rc_redact_cut N [mark]  stdin -> stdout. DEFENCE IN DEPTH for text that is printed: the stderr of LOCAL
+#                           commands flushed at exit (git show, sqlite3, jq), and the publisher's own
+#                           message lines. Every line is redacted (rules below), THEN at most N bytes of the
+#                           redacted text are printed. With "mark", a cut output ends with the line
+#                           "(truncated: K more bytes not shown)". N must be a decimal number.
 #
-# Rules, applied to each line in this order (the whole line is the unit, so no delimiter inside a
-# password can end a match early):
-#   R1 header: a field name ending in authorization, token, secret, password, passwd, api-key, apikey,
-#      api_key, cookie or credential, followed by ":" -> everything after the ":" is <redacted>;
-#   R2 "Bearer <word>" -> "Bearer <redacted>";
+# rc_redact_cut rules, applied to each line in this order; every rule scans the WHOLE line (round 5, J2:
+# there is no scan window, so a replacement can never move unscanned bytes into the printed region). A line
+# longer than 16384 bytes is not printed at all: it is replaced by "(a line of K bytes is not shown: longer
+# than 16384 bytes)". The URL rules run before the header rule (round 5, J1: the header rule drops the rest of
+# the line, and it must never remove the "@" that the URL rules use to find the end of a userinfo):
 #   R3 URL userinfo: from the FIRST "://" of the line to the LAST "@" of the line -> "://<redacted>@"
-#      (over-redaction of a later path "@" or of a second URL's host is accepted: an error line loses
-#      detail, never a secret);
+#      (over-redaction of a later path "@" or of a second URL's host is accepted: detail lost, never a secret);
 #   R4 scheme-less userinfo: a word (no "://", delimited by blanks, quotes, <, >, parentheses) that holds a
 #      ":" before its last "@" -> "<redacted>@host...";
+#   R1 header: a field name ending in authorization, token, secret, password, passwd, api-key, apikey,
+#      api_key, cookie or credential, followed by ":" -> everything after the ":" is <redacted>;
+#   R2 "Bearer" + blanks or TABs + a word -> "Bearer <redacted>";
 #   R5 parameters: NAME=VALUE where NAME ends in token, secret, password, passwd, pwd, pass, key, sig,
 #      signature, auth, credential, session or jwt (any case) -> NAME=<redacted>; VALUE ends at & # ;
 #      blank, quote, < or >;
 #   R6 token shapes: gh[pousr]_..., github_pat_..., glpat-... (20+ characters) -> <redacted>.
-# The helper sets LC_ALL=C itself (bytes, whatever the caller's locale) and drops NUL bytes. R2, R4, R5
-# and R6 look at the first N+4096 bytes of a line (enough for any printed byte: nothing beyond N is
-# printed); R1 and R3 look at the whole line. Honest limits: a parameter VALUE holding a raw blank or one
-# of the end characters above prints its tail after that character; a scheme-less userinfo longer than
-# 4096 bytes is not seen by R4; a credential split over two lines (a raw newline inside it) is not seen;
-# a secret printed with none of the shapes above (for example a bare word) is not recognised.
+# The helper sets LC_ALL=C itself (bytes, whatever the caller's locale) and drops NUL bytes. Honest limits of
+# rc_redact_cut (they matter only for the defence-in-depth paths): a parameter VALUE holding a raw blank or
+# one of the end characters above prints its tail after that character; a scheme-less userinfo holding a raw
+# blank is split into words; a credential split over two lines is not seen; a secret printed in none of the
+# shapes above (a bare word) is not recognised.
+rc_err_class() {
+  LC_ALL=C tr -d '\000' | LC_ALL=C awk '
+    { t = t " " tolower($0) }
+    END {
+      if (t ~ /^[ \t\r]*$/) { print "no-message"; exit }
+      if (t ~ /url rejected|malformed|port number|unsupported protocol|bad\/illegal format|url using bad/) { print "url-invalid"; exit }
+      if (t ~ /ssl|certificate|tls/) { print "tls-error"; exit }
+      if (t ~ /authentication failed|could not read username|could not read password|permission denied|invalid username or password|access denied|returned error: 40[13]|terminal prompts disabled|unauthorized|forbidden/) { print "auth-failed"; exit }
+      if (t ~ /find remote ref|invalid refspec|src refspec|does not match any|unknown revision/) { print "ref-error"; exit }
+      if (t ~ /repository not found|does not appear to be a git repository|returned error: 404|not found|no such file or directory/) { print "repository-not-found"; exit }
+      if (t ~ /non-fast-forward|fetch first|stale info/) { print "rejected-non-fast-forward"; exit }
+      if (t ~ /remote rejected|hook declined|pre-receive|protected branch|denied/) { print "remote-rejected"; exit }
+      if (t ~ /rejected/) { print "rejected"; exit }
+      if (t ~ /resolve|connection refused|failed to connect|could not connect|timed out|unreachable|no route to host|connection reset|empty reply|transfer closed|recv failure|send failure|too slow|early eof|hung up/) { print "network-unreachable"; exit }
+      print "unknown"
+    }'
+}
+
+rc_safe_url() {
+  local LC_ALL=C re='^(https?|ssh|git)://([A-Za-z0-9.-]+|\[[0-9A-Fa-f:.]+\])(:[0-9]{1,5})?(/|$)'
+  if [[ ${1:-} =~ $re ]]; then printf '%s://%s%s' "${BASH_REMATCH[1]}" "${BASH_REMATCH[2]}" "${BASH_REMATCH[3]}"
+  else printf '<url not shown>'; fi
+}
+
+rc_git_env() {
+  local v
+  for v in $(compgen -e); do case "$v" in GIT_TRACE*|GIT_CURL_VERBOSE) unset "$v" ;; esac; done
+  export GIT_TRACE_REDACT=1 GIT_TERMINAL_PROMPT=0 GIT_TRACE2=0 GIT_TRACE2_EVENT=0 GIT_TRACE2_PERF=0
+}
+
 rc_redact_cut() {
   local n="${1:?rc_redact_cut needs a byte count}" mark="${2:-}"
   case "$n" in ''|*[!0-9]*) printf 'rc_redact_cut: byte count must be a number\n' >&2; return 2 ;; esac
-  LC_ALL=C tr -d '\000' | LC_ALL=C awk -v max="$n" -v mark="$mark" '
+  LC_ALL=C tr -d '\000' | LC_ALL=C awk -v max="$n" -v mark="$mark" -v lmax=16384 '
     function put(r) {             # replace line[S..S+L-1] by r in both the text and its lower-case copy
       line = substr(line, 1, S - 1) r substr(line, S + L); low = substr(low, 1, S - 1) tolower(r) substr(low, S + L)
-      lim += length(r) - L          # the scanned window moves with the text
+      lim += length(r) - L          # the scanned end moves with the text (lim is the whole line)
     }
     function each(re, kind,   pos, rest, a, b, pre, w, k, c) {   # apply rule kind at every match of re
       pos = 1
@@ -64,21 +105,27 @@ rc_redact_cut() {
       }
     }
     {
-      line = $0; low = tolower(line)
-      # R1 header lines: the rest of the line after the field name is dropped
-      if (match(low, /(^|[^a-z0-9_-])[a-z0-9_-]*(authorization|token|secret|password|passwd|api-key|apikey|api_key|cookie|credential)[ \t]*:/)) {
-        line = substr(line, 1, RSTART + RLENGTH - 1) " <redacted>"; low = tolower(line)
+      line = $0
+      if (length(line) > lmax) {
+        out = "(a line of " length(line) " bytes is not shown: longer than " lmax " bytes)\n"
+      } else {
+        low = tolower(line)
+        # R3 URL userinfo, whole line: first "://" to last "@" (before any rule that can drop text)
+        if ((i = index(low, "://")) > 0 && match(substr(low, i + 3), /@[^@]*$/)) {
+          line = substr(line, 1, i + 2) "<redacted>" substr(line, i + 2 + RSTART); low = tolower(line)
+        }
+        lim = length(line)   # R4 scans the whole line
+        each("[^ \t\"'\''<>()]+", "word")
+        # R1 header lines: the rest of the line after the field name is dropped
+        if (match(low, /(^|[^a-z0-9_-])[a-z0-9_-]*(authorization|token|secret|password|passwd|api-key|apikey|api_key|cookie|credential)[ \t]*:/)) {
+          line = substr(line, 1, RSTART + RLENGTH - 1) " <redacted>"; low = tolower(line)
+        }
+        lim = length(line)   # R2, R5 and R6 scan the whole line
+        each("bearer[ \t]+[^ \t\"'\''<>]+", "bearer")
+        each("[a-z0-9_.-]*(token|secret|password|passwd|pwd|pass|key|sig|signature|auth|credential|session|jwt)=[^&#; \t\"'\''<>]*", "param")
+        each("(gh[pousr]_[a-z0-9]{20,}|github_pat_[a-z0-9_]{20,}|glpat-[a-z0-9_-]{20,})", "shape")
+        out = line "\n"
       }
-      # R3 URL userinfo, whole line: first "://" to last "@"
-      if ((i = index(low, "://")) > 0 && match(substr(low, i + 3), /@[^@]*$/)) {
-        line = substr(line, 1, i + 2) "<redacted>" substr(line, i + 2 + RSTART); low = tolower(line)
-      }
-      lim = length(line); if (lim > max + 4096) lim = max + 4096
-      each("bearer[ \t]+[^ \t\"'\''<>]+", "bearer")
-      each("[^ \t\"'\''<>()]+", "word")
-      each("[a-z0-9_.-]*(token|secret|password|passwd|pwd|pass|key|sig|signature|auth|credential|session|jwt)=[^&#; \t\"'\''<>]*", "param")
-      each("(gh[pousr]_[a-z0-9]{20,}|github_pat_[a-z0-9_]{20,}|glpat-[a-z0-9_-]{20,})", "shape")
-      out = line "\n"
       if (used >= max) { dropped += length(out); next }
       if (used + length(out) <= max) { printf "%s", out; used += length(out); next }
       printf "%s", substr(out, 1, max - used); dropped += length(out) - (max - used); used = max
