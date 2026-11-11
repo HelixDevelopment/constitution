@@ -3115,13 +3115,13 @@ Done here: tests C13 (dirty tree, T4), C14 (HEAD later than SHA, T6), C15 (corre
 **Type:** Task
 **Severity:** Low
 **Created-By:** Claude Opus 5.5 (lander subagent)
-**Reproduction:** reproduced-host-fixture — REPRODUCED — surface host-only — evidence `docs/qa/con227_234_2026_11_11/red_all.txt` — red-command `DRF_SCRIPT=<git show 24bdca78:scripts/release/derive_release_facts.sh> bash tests/release/test_derive_release_facts.sh` — green-command `DRF_SCRIPT=<fixed script> bash tests/release/test_derive_release_facts.sh` — env `host, bash, git, sqlite3; fixtures built by the test` — signature `CON-228 [<column>]: missing column exits 3 (got 0)` — updated 2026-11-11T16:14:31Z — by `Claude Sonnet 5.5 (fixer subagent, vehicle/fix227 round 2)`
-**Investigation:** root-cause-found-with-evidence — root-cause `q and qa ran sqlite3 with no status check, so a failed query left a fact empty and the script exited 0; mutants O3, O4, O7 restore it` — evidence `docs/qa/con227_234_2026_11_11/round2.txt` — updated 2026-11-11T16:14:31Z — by `Claude Sonnet 5.5 (fixer subagent, vehicle/fix227 round 2)`
+**Reproduction:** reproduced-host-fixture — REPRODUCED — surface host-only — evidence `docs/qa/con227_234_2026_11_11/red_all.txt` — red-command `DRF_SCRIPT=<git show 24bdca78:scripts/release/derive_release_facts.sh> bash tests/release/test_derive_release_facts.sh` — green-command `DRF_SCRIPT=<fixed script> bash tests/release/test_derive_release_facts.sh` — env `host, bash, git, sqlite3; fixtures built by the test` — signature `CON-228 [<column>]: missing column exits 3 (got 0)` — updated 2026-11-11T19:30:00Z — by `Claude Opus 5.5 (round-5 structural fixer subagent, vehicle/fix227)`
+**Investigation:** root-cause-found-with-evidence — root-cause `q and qa ran sqlite3 with no status check, so a failed query left a fact empty and the script exited 0; mutants O3, O4, O7 restore it` — evidence `docs/qa/con227_234_2026_11_11/round2.txt` — updated 2026-11-11T19:30:00Z — by `Claude Opus 5.5 (round-5 structural fixer subagent, vehicle/fix227)`
 
 Follow-up of CON-226 (review docs/qa/review_rel734c_2026_11_11.md, verdict GO-with-follow-ups, section 11.4.276(G.2), minor class). Review m-2. No pipefail and no check of sqlite exit codes: measured on a tracker without reproduction_state it prints 'Error: in prepare, no such column' twice, leaves open_items_with_any_state empty and omits every open_states line, and exits 0, against its own header (exit 3, never a partial set of facts). The renderer refuses the missing keys downstream, so no wrong entry is rendered, but the script must fail closed: check each query's status and exit 3, with a RED test first.
 Done here: the script buffers stdout and flags any failed query in both wrappers q and qa; exit 3 with stdout empty. Three fixtures, each missing one column (reproduction_state, closure_date read only through q, body_md read only through qa); own mutants O3, O4, O5, O7 killed. Fix on vehicle/fix227 (based on 24bdca78), not yet independently reviewed: the item is In progress, neither PROVISIONAL-DONE nor VERIFIED-DONE (section 11.4.290). Evidence: docs/qa/con227_234_2026_11_11/red_all.txt (RED on the unfixed scripts of 24bdca78 and on the reviewer mutants), docs/qa/con227_234_2026_11_11/green_all.txt (GREEN and tests/release/test_release_tooling_mutations.sh killed=14 survived=0).
  Round 2 (review docs/qa/review_fix227.md, NO-GO on F1 only): the script now also fails closed (exit 3, empty stdout, CHANGELOG.md named) when the base has no CHANGELOG.md (F6; test F6, mutant F6); the temp-file check is made real with a private TMPDIR and a positive control (F2; adopted reviewer mutant R5 killed). Evidence: docs/qa/con227_234_2026_11_11/round2.txt.
- Round 3 (G5): the refusal for a missing CHANGELOG.md is one script-owned line (derive_release_facts: CHANGELOG.md is missing at the base ...) and no longer says a tracker query failed; the test asserts that line, not git's own text; the stderr of sqlite3 and git is flushed at exit through the redact-then-cut helper. Round 4: derive_release_facts.sh gained set +x, GIT_TRACE_REDACT=1 and HUP/INT/TERM traps ending through its EXIT cleanup; its exit-time flush goes through the rewritten helper with a truncation marker (docs/qa/con227_234_2026_11_11/round4/green_derive_release_facts.txt). The CON-228 behaviour itself is unchanged.
+ Round 3 (G5): the refusal for a missing CHANGELOG.md is one script-owned line (derive_release_facts: CHANGELOG.md is missing at the base ...) and no longer says a tracker query failed; the test asserts that line, not git's own text; the stderr of sqlite3 and git is flushed at exit through the redact-then-cut helper. Round 4: derive_release_facts.sh gained set +x, GIT_TRACE_REDACT=1 and HUP/INT/TERM traps ending through its EXIT cleanup; its exit-time flush goes through the rewritten helper with a truncation marker (docs/qa/con227_234_2026_11_11/round4/green_derive_release_facts.txt). The CON-228 behaviour itself is unchanged. Round 5: derive_release_facts.sh validates --base and --prev-tag and remote names before use and never echoes them (cases V1-V4), clears the caller's git trace switches, keeps its tracker copy in a 0700 directory (V13). Evidence docs/qa/con227_234_2026_11_11/round5/red_derive_release_facts.txt and green_derive_release_facts.txt.
 
 ## CON-229 — CON-226 follow-up: the v73.4 entry template's waiver wording 'recorded operator override' overclaims a decision that may only be relayed
 
@@ -3151,8 +3151,8 @@ Done here: FINAL precondition 2 asks for a recorded section 11.4.185 confirmatio
 **Type:** Task
 **Severity:** Low
 **Created-By:** Claude Opus 5.5 (lander subagent)
-**Reproduction:** reproduced-host-fixture — REPRODUCED — surface host-only — evidence `docs/qa/con227_234_2026_11_11/red_all.txt` — red-command `RRE_SCRIPT=<git show 24bdca78:scripts/release/render_release_entry.py> bash tests/release/test_render_release_entry.sh` — green-command `RRE_SCRIPT=<fixed script> bash tests/release/test_render_release_entry.sh` — env `host, bash, git, sqlite3; fixtures built by the test` — signature `CON-231 a status/severity value the template does not render is refused (0: )` — updated 2026-11-11T16:14:31Z — by `Claude Sonnet 5.5 (fixer subagent, vehicle/fix227 round 2)`
-**Investigation:** root-cause-found-with-evidence — root-cause `the renderer refused missing template keys but not extra open_status/open_severity facts; mutant O6 restores it` — evidence `docs/qa/con227_234_2026_11_11/green_all.txt` — updated 2026-11-11T16:14:31Z — by `Claude Sonnet 5.5 (fixer subagent, vehicle/fix227 round 2)`
+**Reproduction:** reproduced-host-fixture — REPRODUCED — surface host-only — evidence `docs/qa/con227_234_2026_11_11/red_all.txt` — red-command `RRE_SCRIPT=<git show 24bdca78:scripts/release/render_release_entry.py> bash tests/release/test_render_release_entry.sh` — green-command `RRE_SCRIPT=<fixed script> bash tests/release/test_render_release_entry.sh` — env `host, bash, git, sqlite3; fixtures built by the test` — signature `CON-231 a status/severity value the template does not render is refused (0: )` — updated 2026-11-11T19:30:00Z — by `Claude Opus 5.5 (round-5 structural fixer subagent, vehicle/fix227)`
+**Investigation:** root-cause-found-with-evidence — root-cause `the renderer refused missing template keys but not extra open_status/open_severity facts; mutant O6 restores it` — evidence `docs/qa/con227_234_2026_11_11/green_all.txt` — updated 2026-11-11T19:30:00Z — by `Claude Opus 5.5 (round-5 structural fixer subagent, vehicle/fix227)`
 
 Follow-up of CON-226 (review docs/qa/review_rel734c_2026_11_11.md, verdict GO-with-follow-ups, section 11.4.276(G.2), minor class). Review m-5. The template names Queued, Ready for testing, In progress, Operator-blocked and high, medium, low. A value new at cut time (In testing, Reopened, critical, none) would be dropped without notice: the renderer refuses missing keys but not extra fact keys. Make the renderer refuse an open_status[...]/open_severity[...] key the template does not use, or render those lines from the facts as states_block is.
 Done here: scripts/release/render_release_entry.py refuses (exit 3, stdout empty) an open_status[...] or open_severity[...] fact the template does not render; own mutant O6 killed; the shipped template renders from the facts of 24bdca78. Fix on vehicle/fix227 (based on 24bdca78), not yet independently reviewed: the item is In progress, neither PROVISIONAL-DONE nor VERIFIED-DONE (section 11.4.290). Evidence: docs/qa/con227_234_2026_11_11/red_all.txt (RED on the unfixed scripts of 24bdca78 and on the reviewer mutants), docs/qa/con227_234_2026_11_11/green_all.txt (GREEN and tests/release/test_release_tooling_mutations.sh killed=14 survived=0).
@@ -3175,13 +3175,13 @@ Done here: the smoke case always runs over the shipped template with synthetic f
 **Type:** Task
 **Severity:** Low
 **Created-By:** Claude Opus 5.5 (lander subagent)
-**Reproduction:** reproduced-host-fixture — REPRODUCED — surface host-only — evidence `docs/qa/con227_234_2026_11_11/red_all.txt` — red-command `TAR_SCRIPT=<git show 24bdca78:scripts/release/tag_and_release.sh> bash tests/release/test_tag_and_release.sh` — green-command `TAR_SCRIPT=<fixed script> bash tests/release/test_tag_and_release.sh` — env `host, bash, git, sqlite3; fixtures built by the test` — signature `C19 gitea rc 3 without SKIPPED-NO-TOKEN is a FAIL (got 5, want 1)` — updated 2026-11-11T16:14:31Z — by `Claude Sonnet 5.5 (fixer subagent, vehicle/fix227 round 2)`
-**Investigation:** root-cause-found-with-evidence — root-cause `rc 3 of the gitea publisher was counted as a gap whatever its reason; mutants T5, R2 restore it` — evidence `docs/qa/con227_234_2026_11_11/round2.txt` — updated 2026-11-11T16:14:31Z — by `Claude Sonnet 5.5 (fixer subagent, vehicle/fix227 round 2)`
+**Reproduction:** reproduced-host-fixture — REPRODUCED — surface host-only — evidence `docs/qa/con227_234_2026_11_11/red_all.txt` — red-command `TAR_SCRIPT=<git show 24bdca78:scripts/release/tag_and_release.sh> bash tests/release/test_tag_and_release.sh` — green-command `TAR_SCRIPT=<fixed script> bash tests/release/test_tag_and_release.sh` — env `host, bash, git, sqlite3; fixtures built by the test` — signature `C19 gitea rc 3 without SKIPPED-NO-TOKEN is a FAIL (got 5, want 1)` — updated 2026-11-11T19:30:00Z — by `Claude Opus 5.5 (round-5 structural fixer subagent, vehicle/fix227)`
+**Investigation:** root-cause-found-with-evidence — root-cause `rc 3 of the gitea publisher was counted as a gap whatever its reason; mutants T5, R2 restore it` — evidence `docs/qa/con227_234_2026_11_11/round2.txt` — updated 2026-11-11T19:30:00Z — by `Claude Opus 5.5 (round-5 structural fixer subagent, vehicle/fix227)`
 
 Follow-up of CON-226 (review docs/qa/review_rel734c_2026_11_11.md, verdict GO-with-follow-ups, section 11.4.276(G.2), minor class). Review m-9. The publisher's rc 3 covers a missing token and also a bad token charset and a missing jq/curl, which are configuration failures, so exit 5 then reads as 'only gaps'. Make the publisher return a distinct code for a missing token, or report rc 3 as SKIPPED-OR-REFUSED and count it a failure unless its stderr says SKIPPED-NO-TOKEN.
 Done here: tag_and_release.sh reads the publisher's stderr; exit 3 is a GAP only with the SKIPPED-NO-TOKEN line, any other exit 3 is a FAIL naming the publisher's message; the publisher is unchanged. C18, C19 (double) and C22, C23 (real publisher) cover it; own mutant O2 killed. Fix on vehicle/fix227 (based on 24bdca78), not yet independently reviewed: the item is In progress, neither PROVISIONAL-DONE nor VERIFIED-DONE (section 11.4.290). Evidence: docs/qa/con227_234_2026_11_11/red_all.txt (RED on the unfixed scripts of 24bdca78 and on the reviewer mutants), docs/qa/con227_234_2026_11_11/green_all.txt (GREEN and tests/release/test_release_tooling_mutations.sh killed=14 survived=0).
  Round 2 (review docs/qa/review_fix227.md, NO-GO on F1 only): adopted reviewer mutants R2 (unanchored SKIPPED-NO-TOKEN, case C20b) and R6 (gitea temp file not removed, case C20c) are killed. Evidence: docs/qa/con227_234_2026_11_11/round2.txt.
- Round 3 note: the publisher scripts/release_publish_gitea.sh is no longer unchanged: its curl failure message and its other stderr go through the redact-then-cut helper (CON-234). Round 4: the publisher's stderr is captured into a variable (no temp file); rc 3 is still told apart by its SKIPPED-NO-TOKEN: line (C19-C23 unchanged and GREEN, docs/qa/con227_234_2026_11_11/round4/green_tag_and_release.txt); the publisher now refuses a non-numeric release id from the server (publisher case 15).
+ Round 3 note: the publisher scripts/release_publish_gitea.sh is no longer unchanged: its curl failure message and its other stderr go through the redact-then-cut helper (CON-234). Round 4: the publisher's stderr is captured into a variable (no temp file); rc 3 is still told apart by its SKIPPED-NO-TOKEN: line (C19-C23 unchanged and GREEN, docs/qa/con227_234_2026_11_11/round4/green_tag_and_release.txt); the publisher now refuses a non-numeric release id from the server (publisher case 15). Round 5: the gitea publisher's stderr is never printed raw; tag_and_release.sh prints only the publisher's own release_publish_gitea: line, redacted and cut (own1), cases C32, C32b, C32c; the publisher's own curl failure prints the curl exit status and a class word. Evidence docs/qa/con227_234_2026_11_11/round5/.
 
 ## CON-234 — CON-226 follow-up: review nits n-1 to n-5 (changelog marker count, shellcheck level, --release URL check, fetch stderr, gate text-match false positive)
 
@@ -3189,13 +3189,13 @@ Done here: tag_and_release.sh reads the publisher's stderr; exit 3 is a GAP only
 **Type:** Task
 **Severity:** Low
 **Created-By:** Claude Opus 5.5 (lander subagent)
-**Reproduction:** reproduced-host-fixture — REPRODUCED — surface host-only — evidence `docs/qa/con227_234_2026_11_11/round4/red_tag_and_release.txt` — red-command `bash tests/release/test_redact_cut.sh; bash tests/release/test_tag_and_release.sh; bash tests/release/test_publish_gitea.sh (on 34bbeb4e: RC_LIB/TAR_SCRIPT point at the round-3 scripts)` — green-command `the same three commands on the round-4 scripts` — env `host, bash 5.3, git 2.53, gawk 5.3.2 and mawk, sqlite3; fixtures built by the tests` — signature `a ZZ needle (password with raw /, credential query value, header value) appears in output, or a run directory or temp file remains under TMPDIR after exit or a signal` — updated 2026-11-11T17:19:56Z — by `Claude Opus 5.5 (fresh-instance structural fixer subagent, vehicle/fix227 round 4)`
-**Investigation:** root-cause-found-with-evidence — root-cause `redaction was a sequence of single-pattern regexes keyed on delimiters that can occur inside a password (/, @, ?), applied to some print paths only, and raw stderr went through temp files not removed on every exit path; replaced by whole-line rules in one helper, stderr in variables, one trapped 0700 run directory` — evidence `docs/qa/con227_234_2026_11_11/round4/threat_model.md` — updated 2026-11-11T17:19:56Z — by `Claude Opus 5.5 (fresh-instance structural fixer subagent, vehicle/fix227 round 4)`
+**Reproduction:** reproduced-host-fixture — REPRODUCED — surface host-only — evidence `docs/qa/con227_234_2026_11_11/round5/red_tag_and_release.txt` — red-command `bash tests/release/test_redact_cut.sh; bash tests/release/test_tag_and_release.sh; bash tests/release/test_publish_gitea.sh; bash tests/release/test_derive_release_facts.sh (round-5 tests, the round-4 scripts of 1089054b pinned with RC_LIB/TAR_SCRIPT/PUBLISH_SCRIPT/DRF_SCRIPT)` — green-command `the same four commands on the round-5 scripts` — env `host, bash 5.3, git 2.53, gawk 5.3.2 and mawk, sqlite3; fixtures built by the tests` — signature `a ZZ needle (password with raw / and @ after a header field, a credential past a shrinking replacement, the token in a child environment or a file under TMPDIR) appears in output or in a file, or a network command runs unbounded` — updated 2026-11-11T19:30:00Z — by `Claude Opus 5.5 (round-5 structural fixer subagent, vehicle/fix227)`
+**Investigation:** root-cause-found-with-evidence — root-cause `the scripts printed the stderr of network commands, whose content they do not control, and tried to make it safe with redaction rules that kept missing shapes; replaced by never printing that stderr (closed-set class word), validating every printed value, the token on curl stdin, timeouts on every network command` — evidence `docs/qa/con227_234_2026_11_11/round5/threat_model.md` — updated 2026-11-11T19:30:00Z — by `Claude Opus 5.5 (round-5 structural fixer subagent, vehicle/fix227)`
 
 Follow-up of CON-226 (review docs/qa/review_rel734c_2026_11_11.md, verdict GO-with-follow-ups, section 11.4.276(G.2), minor class). Nits grouped in one item. n-1: the CHANGELOG says '13 allowed by marker'; the vehicle gate run prints 14 ALLOWED lines (12 on the base), recount (main added one more marked site at landing). n-2: 'shellcheck clean' holds at warning level only; info-level notes remain (SC2015 in the tests, SC2086 in sv()), state the level. n-3: a --release spec is not checked against the remote's URL (github:r1:other/repo is accepted); consider a URL/owner cross-check. n-4: on a failed fetch up to 400 bytes of git stderr are printed; with an HTTPS URL carrying a token this depends on git's URL redaction. n-5: the run_full_suite.py change rewords an error message only so the killpg gate stops reading it as a call, a false positive of the gate's text matching; consider a gate fix.
 Done here: n-1 recount on 24bdca78: PASS, 30 sites guarded, 14 allowed by marker (docs/qa/con227_234_2026_11_11/n1_killpg_recount.txt; noted in the new CHANGELOG entry, the older entry is not rewritten); n-2 the new entry states shellcheck clean at warning level only; n-3 not implemented by decision (GitHub legs are de-duplicated by repository id, a name match would refuse aliases), stated in docs/release/README.md; n-4 fetch stderr redacted by the script, tested with a git double (C21, own mutant O1 killed); n-5 not done (a gate change, separate work). Fix on vehicle/fix227 (based on 24bdca78), not yet independently reviewed: the item is In progress, neither PROVISIONAL-DONE nor VERIFIED-DONE (section 11.4.290). Evidence: docs/qa/con227_234_2026_11_11/red_all.txt (RED on the unfixed scripts of 24bdca78 and on the reviewer mutants), docs/qa/con227_234_2026_11_11/green_all.txt (GREEN and tests/release/test_release_tooling_mutations.sh killed=14 survived=0).
  Round 2 (review docs/qa/review_fix227.md, NO-GO on F1 only): F1 (blocking, fixed): the fetch message is now redacted before the 400-byte cut, so a secret whose @ falls past byte 400 is no longer printed; cases C21 (positive needle for the redaction marker) and C21b (long message, RED on 5b630578, GREEN after), mutant F1 killed. Evidence: docs/qa/con227_234_2026_11_11/round2.txt.
- Round 3 (review docs/qa/review_fix227_r2.md, NO-GO on G1, G2, G3; class closed per section 11.4.276(C)): every external-command output the release scripts print now goes through ONE helper, scripts/release/redact_cut.sh (redact userinfo, then cut). G1: the git push failure message was printed unredacted (reproduced); now redacted, case C21c. G2: the pattern stopped at the first @, so a raw @ in the password leaked its tail; now (://)[^/[:space:]]*@ (greedy to the last @ before the path), cases C21c and H1-H4. G3: two URLs in one message (C21c), kills the g-flag mutant N1. G4: the 400-byte cap is asserted (C21e), kills N2. G5: the derive refusal is one script-owned line naming CHANGELOG.md and no longer blames a tracker query; the test asserts the script's own line, not git's. G8: the INFO line no longer says the tag was pushed when the push failed. Also routed through the helper: the fetch message, the gitea publisher refusal line, the exit-time flush of every other external command's stderr in tag_and_release.sh, derive_release_facts.sh and release_publish_gitea.sh (whose curl message was a print site; the publisher is therefore no longer unchanged). Census of the print sites with control needles: docs/qa/con227_234_2026_11_11/round3.txt. Mutants N1, N2, N4 adopted, own P1-P10 added; the full mutation run killed=32 survived=0 stale=0. G6 (other git commands in the buffered section of derive, a shallow clone gives a silently truncated count) stays minor-class, decided: no corrupt-repository fix; the shallow-clone risk is tracked as a follow-up item. G7: the guide census was regenerated with --sync-guide and --verify-manifest passes at the merge of main b20736f8. Not independently re-reviewed after round 3; still In progress. Round 4 (review docs/qa/review_fix227_r3.md, NO-GO on H1, H2, H3; the same class recurred in rounds 1-3 as F1, G2, H1, so this is the section 11.4.276(E)(3) structural round by a fresh fixer instance). The design was re-derived from a written threat model (docs/qa/con227_234_2026_11_11/round4/threat_model.md) instead of patching the pattern again: scripts/release/redact_cut.sh is now an awk filter applied per whole line (header lines, Bearer, URL userinfo from the first :// to the last @ of the line for every scheme, scheme-less user:password@host, credential-named query/fragment/form parameters in any case, known token shapes), redaction before the byte cut, LC_ALL=C inside, NUL dropped, an optional truncation marker (I-3). H1 (raw / in the password, printed verbatim by git 2.53): cases U2 and C25 with the real git binary. H2 (credential query parameters): Q-* cases and C25b. H3 (temp files left after a signal or an error path): one 0700 mktemp -d run directory per script, removed in the EXIT trap, HUP/INT/TERM traps end through it; fetch, push, fallback-push and publisher stderr are captured into variables, not files (C26 leftover census with a control, C27 TERM/HUP, publisher 13/14). I-1 fallback push reason printed redacted (C28); I-2 header lines (A1-A9, publisher 16); I-4 the publisher refuses a non-numeric server release id (publisher 15); I-5 SC2221/SC2222 fixed; GIT_TRACE_REDACT=1 exported and set +x in all three scripts (C26, C30). RED on 34bbeb4e and GREEN with the same commands: docs/qa/con227_234_2026_11_11/round4/red_*.txt and docs/qa/con227_234_2026_11_11/round4/green_*.txt. Reviewer mutants Q1-Q12 adopted plus own S1-S16; mutation run result in docs/qa/con227_234_2026_11_11/round4/mutations.txt. The round-3 claim that a raw / never reaches a message is corrected in threat_model.md (round3.txt kept as the record). Honest limits are listed in the helper header and in the threat model. Not independently re-reviewed after round 4; still In progress.
+ Round 3 (review docs/qa/review_fix227_r2.md, NO-GO on G1, G2, G3; class closed per section 11.4.276(C)): every external-command output the release scripts print now goes through ONE helper, scripts/release/redact_cut.sh (redact userinfo, then cut). G1: the git push failure message was printed unredacted (reproduced); now redacted, case C21c. G2: the pattern stopped at the first @, so a raw @ in the password leaked its tail; now (://)[^/[:space:]]*@ (greedy to the last @ before the path), cases C21c and H1-H4. G3: two URLs in one message (C21c), kills the g-flag mutant N1. G4: the 400-byte cap is asserted (C21e), kills N2. G5: the derive refusal is one script-owned line naming CHANGELOG.md and no longer blames a tracker query; the test asserts the script's own line, not git's. G8: the INFO line no longer says the tag was pushed when the push failed. Also routed through the helper: the fetch message, the gitea publisher refusal line, the exit-time flush of every other external command's stderr in tag_and_release.sh, derive_release_facts.sh and release_publish_gitea.sh (whose curl message was a print site; the publisher is therefore no longer unchanged). Census of the print sites with control needles: docs/qa/con227_234_2026_11_11/round3.txt. Mutants N1, N2, N4 adopted, own P1-P10 added; the full mutation run killed=32 survived=0 stale=0. G6 (other git commands in the buffered section of derive, a shallow clone gives a silently truncated count) stays minor-class, decided: no corrupt-repository fix; the shallow-clone risk is tracked as a follow-up item. G7: the guide census was regenerated with --sync-guide and --verify-manifest passes at the merge of main b20736f8. Not independently re-reviewed after round 3; still In progress. Round 4 (review docs/qa/review_fix227_r3.md, NO-GO on H1, H2, H3; the same class recurred in rounds 1-3 as F1, G2, H1, so this is the section 11.4.276(E)(3) structural round by a fresh fixer instance). The design was re-derived from a written threat model (docs/qa/con227_234_2026_11_11/round4/threat_model.md) instead of patching the pattern again: scripts/release/redact_cut.sh is now an awk filter applied per whole line (header lines, Bearer, URL userinfo from the first :// to the last @ of the line for every scheme, scheme-less user:password@host, credential-named query/fragment/form parameters in any case, known token shapes), redaction before the byte cut, LC_ALL=C inside, NUL dropped, an optional truncation marker (I-3). H1 (raw / in the password, printed verbatim by git 2.53): cases U2 and C25 with the real git binary. H2 (credential query parameters): Q-* cases and C25b. H3 (temp files left after a signal or an error path): one 0700 mktemp -d run directory per script, removed in the EXIT trap, HUP/INT/TERM traps end through it; fetch, push, fallback-push and publisher stderr are captured into variables, not files (C26 leftover census with a control, C27 TERM/HUP, publisher 13/14). I-1 fallback push reason printed redacted (C28); I-2 header lines (A1-A9, publisher 16); I-4 the publisher refuses a non-numeric server release id (publisher 15); I-5 SC2221/SC2222 fixed; GIT_TRACE_REDACT=1 exported and set +x in all three scripts (C26, C30). RED on 34bbeb4e and GREEN with the same commands: docs/qa/con227_234_2026_11_11/round4/red_*.txt and docs/qa/con227_234_2026_11_11/round4/green_*.txt. Reviewer mutants Q1-Q12 adopted plus own S1-S16; mutation run result in docs/qa/con227_234_2026_11_11/round4/mutations.txt. The round-3 claim that a raw / never reaches a message is corrected in threat_model.md (round3.txt kept as the record). Honest limits are listed in the helper header and in the threat model. Not independently re-reviewed after round 4; still In progress. Round 5 (review docs/qa/review_fix227_r4.md, NO-GO on J1..J7 and surviving mutants V3, V4, V5, V8, V11, V12, V13; structural round under section 11.4.276(E)(3), fresh fixer instance). Rules on printed text kept missing (J1: the header rule removed the @ the URL rule needs; J2: a shrinking replacement moved unscanned bytes into the printed window), which is the heuristic tower of section 11.4.250; the primitive defect is that the scripts printed a message whose content they do not control. Fix: the stderr of every network command (git fetch, push, ls-remote, curl) is never printed on any path; a failure prints its exit status and one word of a closed set (rc_err_class, an awk program that prints string literals only) or timeout. rc_redact_cut stays as defence in depth for local stderr and the publisher's own lines, with J1 (rule order R3, R4, R1, R2, R5, R6) and J2 (no scan window, whole-line rules, lines over 16384 bytes not shown) fixed. Every caller and server value that is printed is validated first and never echoed when invalid (tag, SHA, remote names, --release specs, unknown arguments, --base, --prev-tag, notes path, base URL; ls-remote ids through oid(), the GitHub id, the HTTP status). J4: the publisher token goes to curl -K - on stdin, never a file, never argv, never exported (the round-4 TOKEN= kept the export attribute of a caller's TOKEN, so a child process received it: publisher case 19 was RED on the round-4 code). J5: every network command runs under timeout --foreground -k 10 RELEASE_NET_TIMEOUT (default 600 s) plus git http.lowSpeedLimit, curl -m 60 --connect-timeout 20. J6: the trap probe is a committed script (probe_trap_exit_status.py); round 4's no-observable-difference claim for mutants Q12 and S11 was wrong (exit 143/129 with the trap, killed by the signal without it), they are ordinary mutants now. J7: incident_j7.md (unscoped pkill of the round-4 session, severity UNKNOWN). Class census with control needles: census_print_sites.py, census_red_head.txt (178 sites), census_green.txt (195 sites); static case C40 fails if any captured network output variable is printed. RED/GREEN and the threat model: docs/qa/con227_234_2026_11_11/round5/. Mutation run: docs/qa/con227_234_2026_11_11/round5/mutations.txt. Not independently re-reviewed after round 5; still In progress.
 
 ## CON-235 — Full-suite runner: --accept-excluded-change replaces a symlinked excluded-set lock instead of refusing it
 
@@ -3329,36 +3329,291 @@ Parent: CON-235 (Roadmap: CON-190 excluded-set lock chain). Review docs/qa/revie
 
 Parent: CON-235 (Roadmap: CON-190 excluded-set lock chain). Review docs/qa/review_fix235_2026_11_11.md finding N-1 (nit, process-doc). The guide says the symlink is left untouched; that holds for the non-racing case. Add one sentence stating the honest limit: a race between the islink check and os.replace ends in the pre-fix behaviour (link replaced by a regular file, nothing written through it), visible in git. Status Queued: no fix is claimed (section 11.4.290).
 
-## CON-249 — CON-234 follow-up: derive_release_facts.sh in a shallow clone prints a silently truncated commit count (G6 of review fix227 round 2)
+## CON-265 — CON-033 round 4 (structural): path-resolution and store-tier class fixed against a kernel oracle; the R4-CAP legs run on this host
+
+**Status:** Ready for testing
+**Type:** Task
+**Severity:** Medium
+**Created-By:** Conductor
+
+Parent: CON-033 (vehicle/con033). Review round 3 (docs/qa/con033_review/review_con033_r3.md) found R3-F1 (G-T-DOT#1 listed equivalent but refuted) and R3-F2 (RVR3b survives) in the recurring class of path-resolution and tier mutants. Round 4: _resolution_chain follows the kernel; test_review_record_resolution_ground_truth.sh compares it with os.stat and an openat O_PATH walk over a 12348-path grid; store-tier suite gains L4/E5; RVR1, RVR3b and 12 RF-chain mutants are adopted into the mutation runner; R3-F3 (DSM-H), R3-F4, R3-F5, R3-F7 (r6 harness) folded in; the r4 capability legs now find /tmp as a writable all-root-owned base (the old walk stopped at the root-owned but non-writable /home), so they run (26 ok, rc 0). Verification of the sweep and the full mutation runner is recorded in the landing commit message. Id history (section 11.4.214): minted in vehicle/con033 as CON-132 (round 4), re-minted at the merge of main 2e8cfb90 as CON-162 (main owns up to CON-145); old to new map: CON-132 -> CON-162. Re-minted again at the merge of main 27dcf518 as CON-179 (main owns up to CON-162); old to new map: CON-162 -> CON-179. Re-minted again at the merge of main fc57ad0c as CON-210 (main owns up to CON-193); old to new map: CON-179 -> CON-210. Re-minted again at the merge of main b20736f8 as CON-265 (main owns up to CON-248); old to new map: CON-210 -> CON-265.
+
+## CON-249 — CON-033 M5: owed anchors seam (regenerate_if_stale + index_commit_seam + post_update index freshness)
+
+**Status:** Queued
+**Type:** Task
+**Severity:** Low
+**Created-By:** Claude
+
+Parent: CON-033 (vehicle/con033). Id history (section 11.4.214): minted in vehicle/con033 as CON-092, re-minted at the merge of main bdc3ac43 as CON-108 (main owned CON-092..CON-107), re-minted again at the merge of main 90efceb8 as CON-116 (main owns up to CON-115); old to new map: CON-092 -> CON-108 -> CON-116. Re-minted again at the merge of main 2e8cfb90 as CON-146 (main owns up to CON-145); old to new map: CON-116 -> CON-146. Re-minted again at the merge of main 27dcf518 as CON-163 (main owns up to CON-162); old to new map: CON-146 -> CON-163. Re-minted again at the merge of main fc57ad0c as CON-194 (main owns up to CON-193); old to new map: CON-163 -> CON-194. Re-minted again at the merge of main b20736f8 as CON-249 (main owns up to CON-248); old to new map: CON-194 -> CON-249.
+
+**Reported-Via:** §11.4.202 reporting directive `task` on 2026-11-05T19:37:40Z
+**Reported-By:** Conductor (CON-033 fix round 3 subagent, Opus 5.5)
+
+**What (the report, verbatim):**
+Review of CON-033 (finding M5): the HELD snapshot 4b13814 on wip/review-pending-20261014/atm1220_r9 carries scripts/anchors/{regenerate_if_stale,index_commit_seam}.sh, 3 tests and a post_update_hook index-freshness change. They were not brought over (main removed regenerate_if_stale.sh in cf710b2 as untested, with no caller). After the ref is retired the owed seam exists only on the backup tag. Measured in round 1: test_regenerate_if_stale and test_index_commit_seam rc=0, test_post_update_index_freshness rc=1 (depends on the snapshot's superseded post_update_hook). Id history: vehicle/con033 at dd8bd9c registered this as CON-070 (that id stays reserved for the CON-030 vehicle). Parent: CON-033 (Roadmap-Item of the CON-033 landing; parent_atm_id stays NULL because the engine sets it only for CON-033-NNN child ids, the same convention as CON-058).
+
+**Affected scope / file-scope manifest:**
+scripts/anchors/regenerate_if_stale.sh, scripts/anchors/index_commit_seam.sh, their 3 tests, scripts/post_update_hook.sh index-freshness step
+
+**Reproduction / context:**
+UNKNOWN: no reproduction yet; the round-1 measurement is in the report text.
+
+**Acceptance criteria:**
+The seam is implemented test-first on current main, or closed with an evidence-backed reason (section 11.4.197); the three tests pass on main; post_update_hook runs the freshness step.
+
+## CON-250 — CON-033 RM1: land the review-round budget boundary suite
+
+**Status:** Queued
+**Type:** Task
+**Severity:** Low
+**Created-By:** Claude
+
+Parent: CON-033 (vehicle/con033). Id history (section 11.4.214): minted in vehicle/con033 as CON-093, re-minted at the merge of main bdc3ac43 as CON-109 (main owned CON-092..CON-107), re-minted again at the merge of main 90efceb8 as CON-117 (main owns up to CON-115); old to new map: CON-093 -> CON-109 -> CON-117. Re-minted again at the merge of main 2e8cfb90 as CON-147 (main owns up to CON-145); old to new map: CON-117 -> CON-147. Re-minted again at the merge of main 27dcf518 as CON-164 (main owns up to CON-162); old to new map: CON-147 -> CON-164. Re-minted again at the merge of main fc57ad0c as CON-195 (main owns up to CON-193); old to new map: CON-164 -> CON-195. Re-minted again at the merge of main b20736f8 as CON-250 (main owns up to CON-248); old to new map: CON-195 -> CON-250.
+
+**Reported-Via:** §11.4.202 reporting directive `task` on 2026-11-05T19:37:41Z
+**Reported-By:** Conductor (CON-033 fix round 3 subagent, Opus 5.5)
+
+**What (the report, verbatim):**
+Reviewer mutant RM1 (rec[round] > round_budget changed to >=, refusing the last legal round of section 11.4.276) survived every suite on main and on the vehicle. The CON-033 vehicle adds test_review_record_round_budget_boundary_regression.sh (real tool 6/0; the mutant fails B1b and B2b) and adopts RM1 into the mutation runner. In round 3 the suite is also in the sub-clause sweep's SUITES (review R2-F5). This item tracks that it lands; it closes when CON-033 lands on main. Id history: vehicle/con033 at dd8bd9c registered this as CON-071. Parent: CON-033 (Roadmap-Item of the CON-033 landing; parent_atm_id stays NULL because the engine sets it only for CON-033-NNN child ids, the same convention as CON-058).
+
+**Affected scope / file-scope manifest:**
+scripts/fastcycle/review/review_record.py (G-Q-ROUND-BUDGET, G-R-ROUND-BUDGET), scripts/fastcycle/tests/test_review_record_round_budget_boundary_regression.sh
+
+**Reproduction / context:**
+Reviewer mutant RM1 (rec[round] > round_budget changed to >=) survived every suite on main.
+
+**Acceptance criteria:**
+The boundary suite is on main and the mutation runner lists RM1 (gate and record side) as KILLED. Closes when CON-033 lands on main.
+
+## CON-251 — CON-033: regenerate the review_record sub-clause kill ledger under the new sweep name, and schedule the sweep
+
+**Status:** Queued
+**Type:** Task
+**Severity:** Low
+**Created-By:** Claude
+
+Parent: CON-033 (vehicle/con033). Id history (section 11.4.214): minted in vehicle/con033 as CON-094, re-minted at the merge of main bdc3ac43 as CON-110 (main owned CON-092..CON-107), re-minted again at the merge of main 90efceb8 as CON-118 (main owns up to CON-115); old to new map: CON-094 -> CON-110 -> CON-118. Re-minted again at the merge of main 2e8cfb90 as CON-148 (main owns up to CON-145); old to new map: CON-118 -> CON-148. Re-minted again at the merge of main 27dcf518 as CON-165 (main owns up to CON-162); old to new map: CON-148 -> CON-165. Re-minted again at the merge of main fc57ad0c as CON-196 (main owns up to CON-193); old to new map: CON-165 -> CON-196. Re-minted again at the merge of main b20736f8 as CON-251 (main owns up to CON-248); old to new map: CON-196 -> CON-251.
+
+**Reported-Via:** §11.4.202 reporting directive `task` on 2026-11-05T19:37:41Z
+**Reported-By:** Conductor (CON-033 fix round 3 subagent, Opus 5.5)
+
+**What (the report, verbatim):**
+Round 2 of CON-033 renamed the sweep generator to sweep_review_record_subclauses.sh (a ~70-minute generator, not a run_all test). In round 3 the old name was replaced in the hashed files (test_review_record_subclause_cases.sh, lib/review_record_guard_analyzer.py) and in the ledger header, and the ledger was regenerated. NOT done: nothing runs the sweep on a schedule; a stale ledger is still only caught when guard_table runs. Id history: vehicle/con033 at dd8bd9c registered this as CON-072. Parent: CON-033 (Roadmap-Item of the CON-033 landing; parent_atm_id stays NULL because the engine sets it only for CON-033-NNN child ids, the same convention as CON-058).
+
+**Affected scope / file-scope manifest:**
+scripts/fastcycle/tests/fixtures/review_record_subclause_kills.tsv, the hashed files (review_record.py, lib/review_record_guard_analyzer.py, lib/review_record_genuine.sh, the swept suites), scripts/fastcycle/tests/sweep_review_record_subclauses.sh
+
+**Reproduction / context:**
+A stale ledger is caught only when guard_table runs (M4).
+
+**Acceptance criteria:**
+The hashed files name sweep_review_record_subclauses.sh; the ledger is regenerated and test_review_record_guard_table.sh passes; the sweep runs on a declared cadence (a timer or a heavy-tier entry) so the ledger cannot go stale silently.
+
+## CON-252 — SPECKIT004 diagrams: mmd-08 and mmd-09 images missing on main
+
+**Status:** Queued
+**Type:** Bug
+**Severity:** Medium
+**Created-By:** Claude
+
+Parent: CON-033 (vehicle/con033). Id history (section 11.4.214): minted in vehicle/con033 as CON-095, re-minted at the merge of main bdc3ac43 as CON-111 (main owned CON-092..CON-107), re-minted again at the merge of main 90efceb8 as CON-119 (main owns up to CON-115); old to new map: CON-095 -> CON-111 -> CON-119. Re-minted again at the merge of main 2e8cfb90 as CON-149 (main owns up to CON-145); old to new map: CON-119 -> CON-149. Re-minted again at the merge of main 27dcf518 as CON-166 (main owns up to CON-162); old to new map: CON-149 -> CON-166. Re-minted again at the merge of main fc57ad0c as CON-197 (main owns up to CON-193); old to new map: CON-166 -> CON-197. Re-minted again at the merge of main b20736f8 as CON-252 (main owns up to CON-248); old to new map: CON-197 -> CON-252.
+
+Review of CON-033 (finding M4): main's SPECKIT004 document has 9 mermaid blocks but only mmd-01..07 images. The HELD snapshot carries an added mmd-09.png and three re-rendered action_prefix DIAGRAMS.mmd-01..03.png, which CON-033 did not bring over. The missing images must be regenerated from main's sources. Typed Bug (a defect: a shipped document lacks its images; review R2-F7). Id history: vehicle/con033 at dd8bd9c registered this as CON-073 (typed Task there). Parent: CON-033 (Roadmap-Item of the CON-033 landing; parent_atm_id stays NULL because the engine sets it only for CON-033-NNN child ids, the same convention as CON-058).
+
+**Affected scope / file-scope manifest:**
+the SPECKIT004 document with 9 mermaid blocks and its DIAGRAMS images (main has mmd-01..07 only)
+
+## CON-253 — kedge gitlink removal: operator ratification (section 11.4.122)
+
+**Status:** Queued
+**Type:** Task
+**Severity:** Low
+**Created-By:** Claude
+
+Parent: CON-033 (vehicle/con033). Id history (section 11.4.214): minted in vehicle/con033 as CON-096, re-minted at the merge of main bdc3ac43 as CON-112 (main owned CON-092..CON-107), re-minted again at the merge of main 90efceb8 as CON-120 (main owns up to CON-115); old to new map: CON-096 -> CON-112 -> CON-120. Re-minted again at the merge of main 2e8cfb90 as CON-150 (main owns up to CON-145); old to new map: CON-120 -> CON-150. Re-minted again at the merge of main 27dcf518 as CON-167 (main owns up to CON-162); old to new map: CON-150 -> CON-167. Re-minted again at the merge of main fc57ad0c as CON-198 (main owns up to CON-193); old to new map: CON-167 -> CON-198. Re-minted again at the merge of main b20736f8 as CON-253 (main owns up to CON-248); old to new map: CON-198 -> CON-253.
+
+**Reported-Via:** §11.4.202 reporting directive `task` on 2026-11-05T19:37:42Z
+**Reported-By:** Conductor (CON-033 fix round 3 subagent, Opus 5.5)
+
+**What (the report, verbatim):**
+fa3a9cb (REHEARSAL: remove kedge submodule, 2026-10-12) deleted the gitlink submodules/kedge. docs/label-sync/REVIEW-FIXES.md:88 records that the deletion had no recorded operator decision; the operator decided on 2026-10-14 to keep the untracked submodules/kedge directory untouched. The HELD snapshot also deletes the gitlink. Whether a ratification exists elsewhere is UNCONFIRMED. Raised by the CON-033 review. Id history: vehicle/con033 at dd8bd9c registered this as CON-074. Parent: CON-033 (Roadmap-Item of the CON-033 landing; parent_atm_id stays NULL because the engine sets it only for CON-033-NNN child ids, the same convention as CON-058).
+
+**Affected scope / file-scope manifest:**
+the removed gitlink submodules/kedge (fa3a9cb, 2026-10-12) and docs/label-sync/REVIEW-FIXES.md:88
+
+**Reproduction / context:**
+UNKNOWN: whether a ratification exists elsewhere.
+
+**Acceptance criteria:**
+A recorded operator decision keep-removed or restore exists; if restore, the gitlink is restored on main.
+
+## CON-254 — select_sample: stale mutation anchor SS_N3_negative_gap_retroactive
+
+**Status:** Queued
+**Type:** Bug
+**Severity:** Medium
+**Created-By:** Claude
+
+Parent: CON-033 (vehicle/con033). Id history (section 11.4.214): minted in vehicle/con033 as CON-097, re-minted at the merge of main bdc3ac43 as CON-113 (main owned CON-092..CON-107), re-minted again at the merge of main 90efceb8 as CON-121 (main owns up to CON-115); old to new map: CON-097 -> CON-113 -> CON-121. Re-minted again at the merge of main 2e8cfb90 as CON-151 (main owns up to CON-145); old to new map: CON-121 -> CON-151. Re-minted again at the merge of main 27dcf518 as CON-168 (main owns up to CON-162); old to new map: CON-151 -> CON-168. Re-minted again at the merge of main fc57ad0c as CON-199 (main owns up to CON-193); old to new map: CON-168 -> CON-199. Re-minted again at the merge of main b20736f8 as CON-254 (main owns up to CON-248); old to new map: CON-199 -> CON-254.
+
+Review of CON-033: in a consumer layout (900 s cap) test_select_sample_r5_regression.sh reports mutation SS_N3_negative_gap_retroactive 'could not be applied (anchor drifted)' on both main and the vehicle, so it is a pre-existing stale anchor. The remaining NOT ok lines (S3/S5/S6/S13) need a live tracker DB or snapshot. Typed Bug (a defect: a mutation that cannot apply guards nothing; review R2-F7). Id history: vehicle/con033 at dd8bd9c registered this as CON-075 (typed Task there). Parent: CON-033 (Roadmap-Item of the CON-033 landing; parent_atm_id stays NULL because the engine sets it only for CON-033-NNN child ids, the same convention as CON-058).
+
+**Affected scope / file-scope manifest:**
+scripts/fastcycle/tests/test_select_sample_r5_regression.sh (mutation SS_N3_negative_gap_retroactive) and scripts/fastcycle/cycle/select_sample*
+
+## CON-261 — test_review_record_backfill_evidence_r2_regression.sh exits 2 when run as sh (its shebang), on main 9eea893 too
+
+**Status:** Queued
+**Type:** Bug
+**Severity:** Medium
+**Created-By:** Claude
+
+Parent: CON-033 (vehicle/con033). Id history (section 11.4.214): minted in vehicle/con033 as CON-104, re-minted at the merge of main bdc3ac43 as CON-120 (main owned CON-092..CON-107), re-minted again at the merge of main 90efceb8 as CON-128 (main owns up to CON-115); old to new map: CON-104 -> CON-120 -> CON-128. Re-minted again at the merge of main 2e8cfb90 as CON-158 (main owns up to CON-145); old to new map: CON-128 -> CON-158. Re-minted again at the merge of main 27dcf518 as CON-175 (main owns up to CON-162); old to new map: CON-158 -> CON-175. Re-minted again at the merge of main fc57ad0c as CON-206 (main owns up to CON-193); old to new map: CON-175 -> CON-206. Re-minted again at the merge of main b20736f8 as CON-261 (main owns up to CON-248); old to new map: CON-206 -> CON-261.
+
+Found in CON-033 fix round 3. Measured 2026-11-05 on main 9eea893 (wt_main), the merge b3cecf7 and the round-3 tree: sh -> rc 2, bash -> rc 0. run_all.sh picks sh for a file whose first line has no 'bash'; the full suite uses the shebang. The mutation runner and the sub-clause sweep run it with bash, so it is green there. Outside the CON-033 scope (section 11.4.293); not fixed. Parent: CON-033 (Roadmap-Item of the CON-033 landing; parent_atm_id stays NULL because the engine sets it only for CON-033-NNN child ids, the same convention as CON-058).
+
+**Affected scope / file-scope manifest:**
+scripts/fastcycle/tests/test_review_record_backfill_evidence_r2_regression.sh (#!/bin/sh), scripts/fastcycle/tests/lib/review_record_genuine.sh (bash-only)
+
+## CON-262 — Wider SKIP class: suites and runners that print SKIP but exit 0, and run_all.sh labels exit 77 FAIL
+
+**Status:** Queued
+**Type:** Task
+**Severity:** Low
+**Created-By:** Claude
+
+Parent: CON-033 (vehicle/con033). Id history (section 11.4.214): minted in vehicle/con033 as CON-105, re-minted at the merge of main bdc3ac43 as CON-121 (main owned CON-092..CON-107), re-minted again at the merge of main 90efceb8 as CON-129 (main owns up to CON-115); old to new map: CON-105 -> CON-121 -> CON-129. Re-minted again at the merge of main 2e8cfb90 as CON-159 (main owns up to CON-145); old to new map: CON-129 -> CON-159. Re-minted again at the merge of main 27dcf518 as CON-176 (main owns up to CON-162); old to new map: CON-159 -> CON-176. Re-minted again at the merge of main fc57ad0c as CON-207 (main owns up to CON-193); old to new map: CON-176 -> CON-207. Re-minted again at the merge of main b20736f8 as CON-262 (main owns up to CON-248); old to new map: CON-207 -> CON-262.
+
+**Reported-Via:** §11.4.202 reporting directive `task` on 2026-11-05T19:37:46Z
+**Reported-By:** Conductor (CON-033 fix round 3 subagent, Opus 5.5)
+
+**What (the report, verbatim):**
+CON-033 round 3 fixed the review_record suites only (R2-F3). Measured: run_all.sh prints FAIL for a member that exits 77 (still not-PASS; in default mode the full suite runs members alone and its judge maps 77 to SKIP); test_dispatch_stamp_class.sh prints '  SKIP  consumer policy file not present' and exits 0. The rest of the class is not measured: UNCONFIRMED. Parent: CON-033 (Roadmap-Item of the CON-033 landing; parent_atm_id stays NULL because the engine sets it only for CON-033-NNN child ids, the same convention as CON-058).
+
+**Affected scope / file-scope manifest:**
+scripts/fastcycle/tests/run_all.sh; scripts/fastcycle/tokens/test_dispatch_stamp_class.sh (consumer policy file SKIP, exit 0); other suites UNCONFIRMED (dispatch r6, fc_timer selftest named by the conductor)
+
+**Reproduction / context:**
+grep -n 'SKIP' in each suite and compare its exit status with its skip lines.
+
+**Acceptance criteria:**
+Every suite that skips a proof leg exits 77 with the leg named; run_all.sh reports a 77 as SKIP and exits 77 when nothing failed; a census lists the remaining suites.
+
+**Census (CON-033 review round 3, finding R3-F7, reviewer probe skipexit0.py over 1193 tracked .sh files on main b939266a; an `echo SKIP` line not carrying `exit 77`, followed within 3 lines by `exit 0`):** 11 sites in 8 files. CON-033 round 4 fixed one of them in the vehicle (scripts/fastcycle/tokens/test_dispatch_stamp_r6_mutations.sh:137, now `SKIP reason=topology_unsupported` and exit 77, measured rc 77). The other 10, pre-existing on main and NOT fixed here: test_io_trace_fork_cwd_and_faccessat_r2_regression.sh, test_precheck_shellcheck_red.sh, test_guard_branch_consistency.sh, test_guard_work_track_binding.sh (2 sites), test_multitrack_redpin_mutations.sh, test_multitrack_work_binding_submodule_db.sh (2 sites), tests/action_prefix/test_subsystem_shortcuts.sh (2 sites). Acceptance per site: the skip exits 77 with a section 11.4.69 reason, and a red test proves a skipped run is never counted as PASS.
+
+## CON-263 — CON-033 round 4: accept two excluded-lock rows (review_record_guard_analyzer.py, sweep_review_record_subclauses.sh)
+
+**Status:** Operator-blocked
+**Type:** Task
+**Operator-Block-Details:** WHAT: accepting the two excluded manifest rows needs run_full_suite.sh --accept-excluded-change WHY: the excluded set was locked on the operator's order (CON-031); changing it is the operator's decision UNBLOCK: [A] operator accepts both rows via --accept-excluded-change · [B] operator rejects them and names another treatment (for example a non-manifest location) · [C] operator accepts one row and names a treatment for the other WHO: Operator
+**Severity:** Low
+**Created-By:** Claude
+
+Parent: CON-033 (vehicle/con033). Found in CON-033 fix round 4 at the merge of main bdc3ac43: scripts/run_full_suite.sh --verify-manifest reports one problem, the excluded lock. The vehicle adds scripts/fastcycle/tests/lib/review_record_guard_analyzer.py and scripts/fastcycle/tests/sweep_review_record_subclauses.sh as excluded manifest rows (a helper library and a ~70-minute generator, neither a test entry), and main bdc3ac43 locked the excluded set at 52 rows on the operator's order (CON-031). Changing the lock needs the operator's --accept-excluded-change; the round-4 fixer did not run it. Acceptance: the operator decides (accept both rows, or name another treatment); after the decision --verify-manifest reports 0 problems.
+
+## CON-264 — CON-033: run the review_record R4-CAP proof legs on a schedule (they SKIP when TMPDIR is under a home directory)
+
+**Status:** Queued
+**Type:** Task
+**Severity:** Low
+**Created-By:** Claude
+
+Parent: CON-033 (vehicle/con033). The R4-CAP legs of test_review_record_gate_authority_r4_regression.sh need podman unshare, a subordinate-uid range and a writable directory whose whole chain is root-owned. With TMPDIR under a home directory they SKIP (exit 77). CON-033 round 4 ran them once with TMPDIR=/tmp: 26 PASS, 0 FAIL, 0 SKIP, R4-CAP-needle..R4-CAP7 all PASS (log sha256 221ab05de2da4f64075658b7682d8a00840d6e50f4b5bf56a56729285118e525, cited in the round-4 report). Nothing runs them regularly, so a regression in the capability tier would be seen only on a host and TMPDIR where they run. Acceptance: a scheduled or pre-landing run with TMPDIR=/tmp (or another root-owned-chain directory) whose result is recorded; a SKIP of these legs is reported, never read as PASS.
+
+## CON-266 — CON-033 R7-M1: extend mutate_tier_legs.py to the module constants the tier reads and to cmd_gate's consumption of the tier result, and cross-check the call-site census against an independent token count
+
+**Status:** Queued
+**Type:** Task
+**Created-By:** Claude
+
+Round 7 review finding R7-M1 (test-instrumentation, minor, follow-up): the mechanical enumerator covers tier function bodies and tier function call sites only; module constants (_FOREIGN_WRITE, _SUBID_FILES, HIGH_BLAST_SEAMS) and the gate-side consumption of the tier result are covered by hand-written mutants (all killed). Extend the enumerator and add a token-count cross-check of the census. Review: docs/qa/con033_review/review_con033_r7.md
+
+## CON-267 — CON-033 R7-M2: self-test RED for mutate_tier_legs.py (a planted survivor must make it exit 1; a generator that drops mutation kinds must be noticed)
+
+**Status:** Queued
+**Type:** Task
+**Created-By:** Claude
+
+Round 7 review finding R7-M2 (test-instrumentation, minor, follow-up, carried from round 6): mutate_tier_legs.py has no self-test RED. Add a small RED suite that plants a survivor and a dropped-kind generator. Review: docs/qa/con033_review/review_con033_r7.md
+
+## CON-268 — CON-033 R7-N1: mutate_tier_legs.py --keys must compute equivalence-key staleness against the full enumeration, not the filtered list
+
+**Status:** Queued
+**Type:** Task
+**Created-By:** Claude
+
+Round 7 review nit R7-N1 (test-instrumentation, nit): with --keys every equivalence key outside the selected subset is printed STALE and the run exits 1; only a full run gives a meaningful stale check (the same happens with --only). Compute staleness against the full enumeration. Review: docs/qa/con033_review/review_con033_r7.md
+
+## CON-269 — CON-234 follow-up: derive_release_facts.sh in a shallow clone prints a silently truncated commit count (G6 of review fix227 round 2)
 
 **Status:** Queued
 **Type:** Task
 **Severity:** Low
 **Created-By:** Claude Sonnet 5.5 (fixer subagent, vehicle/fix227 round 3)
 
-Review docs/qa/review_fix227_r2.md finding G6 (minor class, decided: no corrupt-repository fix in CON-234). Other git commands in the buffered section of scripts/release/derive_release_facts.sh (rev-list --count, diff --shortstat, log) are not flagged when they fail; the previous tag and the base are verified commits before the buffer, so a failure needs a corrupt repository. A shallow clone is different: it can give a silently truncated commits_since_prev or shortstat_since_prev without any error. To do: detect a shallow repository (git rev-parse --is-shallow-repository) and refuse with exit 3 naming it, or print the shallow state as a fact; add a test with a shallow clone fixture and a paired mutant.
+Review docs/qa/review_fix227_r2.md finding G6 (minor class, decided: no corrupt-repository fix in CON-234). Other git commands in the buffered section of scripts/release/derive_release_facts.sh (rev-list --count, diff --shortstat, log) are not flagged when they fail; the previous tag and the base are verified commits before the buffer, so a failure needs a corrupt repository. A shallow clone is different: it can give a silently truncated commits_since_prev or shortstat_since_prev without any error. To do: detect a shallow repository (git rev-parse --is-shallow-repository) and refuse with exit 3 naming it, or print the shallow state as a fact; add a test with a shallow clone fixture and a paired mutant. Re-minted CON-269 at the merge of main 581a2939 into vehicle/fix227: this item was CON-249 on the vehicle (main already used CON-249 for another item). Vehicle history of CON-249: Opened by User at 2026-11-11 16:26:51 UTC.
 
-## CON-250 — CON-234 follow-up: tag_and_release.sh prints the GitHub repository id returned by gh api without checking that it is a number
-
-**Status:** Queued
-**Type:** Task
-**Created-By:** Claude Opus 5.5 (fresh-instance structural fixer subagent, vehicle/fix227 round 4)
-
-tag_and_release.sh reads the repository id with gh api to de-duplicate GitHub legs and prints it in messages without checking it is numeric (server-controlled text, not a credential). The publisher already validates its server release id (round 4, I-4); do the same here. Found during the round-4 census (docs/qa/con227_234_2026_11_11/round4/threat_model.md section 3).
-
-## CON-251 — CON-234 follow-up: known limits of the redact-then-cut helper (parameter value with a raw blank or & # ; quote < >, a credential split over two lines, a bare-word secret)
+## CON-270 — CON-234 follow-up: tag_and_release.sh prints the GitHub repository id returned by gh api without checking that it is a number
 
 **Status:** Queued
 **Type:** Task
+**Severity:** Low
 **Created-By:** Claude Opus 5.5 (fresh-instance structural fixer subagent, vehicle/fix227 round 4)
 
-scripts/release/redact_cut.sh redacts five shapes per whole line (docs/qa/con227_234_2026_11_11/round4/threat_model.md). Left open by design and documented in the helper header: a credential-named parameter VALUE holding a raw blank or one of & # ; quote < > prints its tail after that character; a credential split by a raw newline is not seen; a secret in none of the shapes (a bare word) is not recognised; R4 scans the first N+4096 bytes. Decide whether any of these needs a rule (for example redact to end of line after a credential-named parameter).
+tag_and_release.sh reads the repository id with gh api to de-duplicate GitHub legs and prints it in messages without checking it is numeric (server-controlled text, not a credential). The publisher already validates its server release id (round 4, I-4); do the same here. Found during the round-4 census (docs/qa/con227_234_2026_11_11/round4/threat_model.md section 3). Round 5: tag_and_release.sh now checks the id with ^[0-9]{1,20}$ before use and prints nothing else (case C38); left Queued until the independent review of round 5 confirms it. Re-minted CON-270 at the merge of main 581a2939 into vehicle/fix227: this item was CON-250 on the vehicle (main already used CON-250 for another item). Vehicle history of CON-250: Opened by User at 2026-11-11 17:20:42 UTC; Updated by AI at 2026-11-11 17:20:48 UTC.
 
-## CON-252 — CON-234 follow-up: the SIGINT trap of the release scripts is not exercised by a test
+## CON-271 — CON-234 follow-up: known limits of the redact-then-cut helper (parameter value with a raw blank or & # ; quote < >, a credential split over two lines, a bare-word secret)
 
 **Status:** Queued
 **Type:** Task
+**Severity:** Low
 **Created-By:** Claude Opus 5.5 (fresh-instance structural fixer subagent, vehicle/fix227 round 4)
 
-The round-4 tests drive SIGTERM and SIGHUP into tag_and_release.sh and release_publish_gitea.sh and check that the run directory is removed (C27, publisher 14). SIGINT is not driven because a background job of a non-interactive shell starts with SIGINT ignored; the INT trap uses the same exit path. Add a test that runs the script in its own process group (setsid) so SIGINT is delivered, or record why it cannot be.
+scripts/release/redact_cut.sh redacts five shapes per whole line (docs/qa/con227_234_2026_11_11/round4/threat_model.md). Left open by design and documented in the helper header: a credential-named parameter VALUE holding a raw blank or one of & # ; quote < > prints its tail after that character; a credential split by a raw newline is not seen; a secret in none of the shapes (a bare word) is not recognised; R4 scans the first N+4096 bytes. Decide whether any of these needs a rule (for example redact to end of line after a credential-named parameter). Round 5: the scan window limit (R4 scanned the first N+4096 bytes) is gone, every rule scans the whole line; the helper now matters only for local stderr and the publisher's own lines, because network stderr is never printed (threat_model.md section 5). The other limits remain. Re-minted CON-271 at the merge of main 581a2939 into vehicle/fix227: this item was CON-251 on the vehicle (main already used CON-251 for another item). Vehicle history of CON-251: Opened by User at 2026-11-11 17:20:42 UTC; Updated by AI at 2026-11-11 17:20:48 UTC.
+
+## CON-272 — CON-234 follow-up: the SIGINT trap of the release scripts is not exercised by a test
+
+**Status:** Queued
+**Type:** Task
+**Severity:** Low
+**Created-By:** Claude Opus 5.5 (fresh-instance structural fixer subagent, vehicle/fix227 round 4)
+
+The round-4 tests drive SIGTERM and SIGHUP into tag_and_release.sh and release_publish_gitea.sh and check that the run directory is removed (C27, publisher 14). SIGINT is not driven because a background job of a non-interactive shell starts with SIGINT ignored; the INT trap uses the same exit path. Add a test that runs the script in its own process group (setsid) so SIGINT is delivered, or record why it cannot be. Re-minted CON-272 at the merge of main 581a2939 into vehicle/fix227: this item was CON-252 on the vehicle (main already used CON-252 for another item). Vehicle history of CON-252: Opened by User at 2026-11-11 17:20:42 UTC; Updated by AI at 2026-11-11 17:20:48 UTC.
+
+## CON-273 — CON-234 follow-up (J7): a guard that refuses pkill / killall / pgrep -f driven signals in agent sessions
+
+**Status:** Queued
+**Type:** Task
+**Severity:** Medium
+**Created-By:** Claude Opus 5.5 (round-5 structural fixer subagent, vehicle/fix227)
+
+Review docs/qa/review_fix227_r4.md finding J7: the round-4 fixer ran pkill -f "sleep 30" -P 1, which signals every process of the uid whose parent is PID 1 and whose command line holds sleep 30, not only its own (record: docs/qa/con227_234_2026_11_11/round5/incident_j7.md, severity UNKNOWN, no record of the signalled PIDs). Add a PreToolUse guard (or extend scripts/hooks/guard-destructive-paths.py / the killpg gate) that refuses pkill, killall and a pgrep -f pipe into kill, with golden-true and golden-false fixtures and a paired mutant; section 11.4.174, 11.4.263, 11.4.201.
+
+## CON-274 — Incident (J7): unscoped pkill -f "sleep 30" -P 1 run by the round-4 release-tooling fixer; effect UNKNOWN
+
+**Status:** Queued
+**Type:** Bug
+**Severity:** Low
+**Created-By:** Claude Opus 5.5 (round-5 structural fixer subagent, vehicle/fix227)
+
+Recorded by the round-5 fixer from the review (docs/qa/review_fix227_r4.md, J7); the round-5 fixer did not run or observe it. Known: the command was run. Not known: which PIDs matched, whose they were, whether any watchdog of another session fired early. Severity UNKNOWN (section 11.4.6). Record: docs/qa/con227_234_2026_11_11/round5/incident_j7.md. Close as not-reproducible with that evidence, or with a better record if one appears; prevention is CON-273.
+
+## CON-275 — CON-234 follow-up: release scripts run network commands unbounded when timeout(1) is absent
+
+**Status:** Queued
+**Type:** Task
+**Severity:** Low
+**Created-By:** Claude Opus 5.5 (round-5 structural fixer subagent, vehicle/fix227)
+
+Round 5 bounds every network command with timeout(1) (RELEASE_NET_TIMEOUT). When timeout(1) is not on PATH the tag script prints a warning and runs them unbounded; git http.lowSpeedLimit and curl -m still apply. Decide: refuse to run, or keep the warning (threat_model.md section 5).
+
+## CON-276 — CON-234 follow-up: after SIGKILL the release scripts leave their 0700 run directory (release notes, local stderr)
+
+**Status:** Queued
+**Type:** Task
+**Severity:** Low
+**Created-By:** Claude Opus 5.5 (round-5 structural fixer subagent, vehicle/fix227)
+
+No trap runs on SIGKILL, so the mktemp -d run directory stays under TMPDIR. After round 5 it never holds the token (publisher case 18); it can hold the release notes and local stderr. Decide whether a stale-run-directory sweep at start (own prefix, proven-dead owner, guarded delete) is worth adding.
 

@@ -42,5 +42,6 @@ match; never a negative PID or a process group the agent did not create.
 * The hanging test doubles `exec sleep`, so `timeout(1)` in the script under test ends exactly that
   process, and no orphaned `sleep` is left for anyone to clean up.
 
-A follow-up tracked item asks for a guard (or gate) that refuses `pkill` / `killall` / `pgrep -f`
-driven signals in agent sessions; it is a follow-up, not claimed done here.
+Tracked item CON-273 asks for a guard (or gate) that refuses `pkill` / `killall` / `pgrep -f`
+driven signals in agent sessions; it is a follow-up, not claimed done here. The
+incident itself is recorded as CON-274 (severity UNKNOWN).

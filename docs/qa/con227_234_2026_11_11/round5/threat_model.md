@@ -78,10 +78,10 @@ every expansion that occurs on a print site of the round-5 tree:
 * The publisher's own lines are trusted text: if a future edit of the publisher prints a value it
   read from the network inside a `release_publish_gitea: ` line, only `rc_redact_cut` stands between
   it and the output. Its limits are listed in the helper header (a bare-word secret, a secret split
-  over two lines, a parameter value with a raw blank).
-* `timeout(1)` absent: the tag script warns and runs the network commands unbounded.
+  over two lines, a parameter value with a raw blank), tracked as CON-271.
+* `timeout(1)` absent: the tag script warns and runs the network commands unbounded (CON-275).
 * SIGKILL of the tag script or the publisher leaves the run directory behind (no trap can run). After
-  round 5 it holds no token (publisher case 18); it can hold the release notes and local stderr.
+  round 5 it holds no token (publisher case 18); it can hold the release notes and local stderr (CON-276).
 * The threat model covers what the scripts print and write. It does not cover the token in the
   memory of the bash process, nor a caller who runs the scripts under `strace` or `bash -x` of their
   own (`set +x` at the top stops an inherited `-x` of the script itself).
@@ -102,4 +102,7 @@ every expansion that occurs on a print site of the round-5 tree:
 
 ## 7. Mutation run
 
-See `mutations.txt` (the full harness, run once at the end with a private TMPDIR).
+`mutations.txt` (the full harness, run once at the end with a private TMPDIR): killed=86 survived=0 equivalent=0
+stale=0 control_failures=0. The 86 are the re-pointed earlier mutants, the reviewer's V3, V4, V5, V8, V11, V12, V13 (with V13b,
+V13c), Q12 and S11 as ordinary mutants (J6), and the fixer's own U1..U17. A killed mutant shows only that a test notices
+that edit; it does not prove the class closed (section 5).
