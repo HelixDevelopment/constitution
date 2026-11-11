@@ -32,7 +32,11 @@
 #
 # Usage: bash tests/release/test_release_tooling_mutations.sh [--only NAME]
 # Exit 0 when the control passes and every mutant is killed or (meq lines only) recorded equivalent with its probe;
-# last line "RESULT: killed=N survived=M equivalent=E ...". Equivalent mutants: none (round 5).
+# last line "RESULT: killed=N survived=M equivalent=E ...". Equivalent mutants (round 6): X12 only, with its
+# evidence on its meq line (rc_env_lockdown un-exports _rpg_tok; X12b removes the lockdown too and is killed).
+# Round 6 adds mp lines: a mutant counts as killed only when a FAIL line of the suite matches the extended regex
+# of the property it targets (a kill by an unrelated FAIL is reported as a failure). STALE_ONLY=1 applies every
+# mutant and runs nothing (it checks that each replaced text is still found exactly once).
 set -u
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"; ROOT="$(cd "$HERE/../.." && pwd)"
 ONLY=""; [ "${1:-}" = "--only" ] && ONLY="${2:-}"
@@ -55,17 +59,23 @@ setup_dir() { # setup_dir D SRC -> prints the path of SRC's copy
   esac
 }
 
-# mutate NAME SRC OLD NEW -> prints the path of the mutated copy, or nothing when OLD is not found once
+# mutate NAME SRC OLD NEW [OLD2 NEW2 ...] -> prints the path of the mutated copy, or nothing when any OLD is not
+# found exactly once (round 6: a mutant may make several replacements, each checked)
 mutate() {
-  local d="$W/$1" out
-  out="$(setup_dir "$d" "$2")"
-  python3 -I - "$2" "$out" "$3" "$4" <<'PY' || return 1
+  local d="$W/$1" src="$2" out; shift 2
+  out="$(setup_dir "$d" "$src")"
+  python3 -I - "$src" "$out" "$@" <<'PY' || return 1
 import sys
-src, out, old, new = sys.argv[1:5]  # out is the copy placed by setup_dir; it is rewritten with the replacement
-s = open(src, encoding="utf-8").read()
-if s.count(old) != 1:
+src, out = sys.argv[1:3]  # out is the copy placed by setup_dir; it is rewritten with the replacements
+pairs = sys.argv[3:]
+if not pairs or len(pairs) % 2:
     sys.exit(1)
-open(out, "w", encoding="utf-8").write(s.replace(old, new))
+s = open(src, encoding="utf-8").read()
+for old, new in zip(pairs[0::2], pairs[1::2]):
+    if s.count(old) != 1:
+        sys.exit(1)
+    s = s.replace(old, new)
+open(out, "w", encoding="utf-8").write(s)
 PY
   printf '%s' "$out"
 }
@@ -94,9 +104,10 @@ for f in "$TAR" "$DRF" "$RRE" "$PUB" "$LIB"; do
   else ctrl_bad=$((ctrl_bad+1)); echo "FAIL control $(basename "$f") does not pass its suite: $(tail -n 1 "$W/last.out")"; fi
 done
 
-m() { # m NAME SRC OLD NEW
+m() { # m NAME SRC OLD NEW [OLD2 NEW2 ...]
   [ -n "$ONLY" ] && [ "$ONLY" != "$1" ] && return 0
-  local p; p="$(mutate "$1" "$2" "$3" "$4")" || { stale=$((stale+1)); echo "FAIL $1 STALE: the replaced text is not found exactly once in $(basename "$2")"; return 0; }
+  local p; p="$(mutate "$@")" || { stale=$((stale+1)); echo "FAIL $1 STALE: the replaced text is not found exactly once in $(basename "$2")"; return 0; }
+  if [ -n "${STALE_ONLY:-}" ]; then echo "PASS $1 applies"; return 0; fi
   if runs "$p" "$2"; then survived=$((survived+1)); echo "FAIL $1 SURVIVED ($(tail -n 1 "$W/last.out"))"
   else killed=$((killed+1)); echo "PASS $1 killed ($(grep -m1 '^FAIL' "$W/last.out" | cut -c1-120))"; fi
 }
@@ -106,8 +117,20 @@ meq() { # meq NAME SRC OLD NEW EVIDENCE: a mutant recorded as EQUIVALENT (no dif
   # that makes it killable is reported (then turn it into an m line with a killing test)
   [ -n "$ONLY" ] && [ "$ONLY" != "$1" ] && return 0
   local p; p="$(mutate "$1" "$2" "$3" "$4")" || { stale=$((stale+1)); echo "FAIL $1 STALE: the replaced text is not found exactly once in $(basename "$2")"; return 0; }
+  if [ -n "${STALE_ONLY:-}" ]; then echo "PASS $1 applies"; return 0; fi
   if runs "$p" "$2"; then equivalent=$((equivalent+1)); echo "PASS $1 equivalent, survives as recorded (evidence: $5)"
   else killed=$((killed+1)); echo "PASS $1 killed although recorded equivalent: review the record ($(grep -m1 '^FAIL' "$W/last.out" | cut -c1-120))"; fi
+}
+
+mp() { # mp NAME PATTERN SRC OLD NEW [OLD2 NEW2 ...]: killed only when the suite fails AND one of its FAIL lines
+  # matches the extended regex PATTERN, so the mutant is shown killed by the property it targets (round 6)
+  [ -n "$ONLY" ] && [ "$ONLY" != "$1" ] && return 0
+  local n="$1" pat="$2" p; shift 2
+  p="$(mutate "$n" "$@")" || { stale=$((stale+1)); echo "FAIL $n STALE: the replaced text is not found exactly once in $(basename "$1")"; return 0; }
+  if [ -n "${STALE_ONLY:-}" ]; then echo "PASS $n applies"; return 0; fi
+  if runs "$p" "$1"; then survived=$((survived+1)); echo "FAIL $n SURVIVED ($(tail -n 1 "$W/last.out"))"
+  elif grep '^FAIL' "$W/last.out" | grep -Eq -- "$pat"; then killed=$((killed+1)); echo "PASS $n killed by its property ($(grep '^FAIL' "$W/last.out" | grep -Em1 -- "$pat" | cut -c1-120))"
+  else survived=$((survived+1)); echo "FAIL $n killed, but not by its property /$pat/ ($(grep -m1 '^FAIL' "$W/last.out" | cut -c1-120))"; fi
 }
 
 # --- reviewer mutants of the v73.4 review, verbatim (T2-T6, D1, D5); T5 re-applied to the CON-233 rc 3 line ---
@@ -135,8 +158,8 @@ m O6 "$RRE" '    if unrendered:' '    if False:'
 m F1 "$TAR" "$FP" '  [ "$frc" -eq 0 ] || { printf '"'"'%s\n'"'"' "$x_fetch" | rc_redact_cut 400; abort "fetch of $r main failed"; }'   # the round-4 design: redacted message printed
 m R2 "$TAR" "grep -q '^SKIPPED-NO-TOKEN:'; then gap" "grep -q 'SKIPPED-NO-TOKEN'; then gap"
 m R5 "$DRF" '"$DBDIR/out" "$DBDIR/qfail" "$EXTERR"; do' '"$DBDIR/qfail" "$EXTERR"; do'
-m R6 "$TAR" '      x_gitea="$(nt bash scripts/release_publish_gitea.sh "${args[@]}" 2>&1 >/dev/null)"; rc=$?' \
-            '      x_gitea="$(nt bash scripts/release_publish_gitea.sh "${args[@]}" 2>&1 >/dev/null)"; rc=$?; printf "%s" "$x_gitea" >"$RUNDIR/gitea.err"'
+m R6 "$TAR" '      x_gitea="$(pub "${args[@]}" 2>&1 >/dev/null)"; rc=$?' \
+            '      x_gitea="$(pub "${args[@]}" 2>&1 >/dev/null)"; rc=$?; printf "%s" "$x_gitea" >"$RUNDIR/gitea.err"'   # round 6: re-applied, the publisher runs through pub
 m F6 "$DRF" 'git cat-file -e "$B:CHANGELOG.md" 2>/dev/null || echo changelog >>"$QFAIL"' 'git cat-file -e "$B:CHANGELOG.md" 2>/dev/null || :'
 # --- round 3: N1, N2, N4, P1-P10, re-applied to the round-5 helper and lines where the old text is gone ---
 m N1 "$LIB" 'k = index(w, "="); S = S + k; L = L - k; put("<redacted>"); pos = S + 10; continue }' \
@@ -182,7 +205,7 @@ m S11 "$TAR" "$SIGT" ':'
 m S1 "$LIB" '      if (match(low, /(^|[^a-z0-9_-])' '      if (0 && match(low, /(^|[^a-z0-9_-])'                     # header rule R1 off
 m S2 "$LIB" '      each("bearer[' '      if (0) each("bearer['                                                    # bearer rule R2 off
 m S3 "$LIB" '      each("[^ \t' '      if (0) each("[^ \t'                                                      # scheme-less rule R4 off
-m S4 "$LIB" '(token|secret|password|passwd|pwd|pass|key|sig|signature|auth|credential|session|jwt)=' '(secret|password|passwd|pwd|pass|key|sig|signature|auth|credential|session|jwt)='   # "token" names dropped
+m S4 "$LIB" '(token|secret|password|passwd|pwd|pass|key|sig|signature|auth|credential|session|jwt)[ \t]*=' '(secret|password|passwd|pwd|pass|key|sig|signature|auth|credential|session|jwt)[ \t]*='   # round 6: re-applied, the rule allows blanks around =   # "token" names dropped
 m S5 "$LIB" '        rest = substr(low, pos, lim - pos + 1)' '        rest = substr(line, pos, lim - pos + 1)'   # case-sensitive names
 m S6 "$LIB" '      each("(gh[pousr]_' '      if (0) each("(gh[pousr]_'                                                 # token shapes R6 off
 m S7 "$LIB" "LC_ALL=C tr -d '\\000' | LC_ALL=C awk -v max" "tr -d '\\000' | awk -v max"                       # caller locale used
@@ -191,7 +214,7 @@ m S9 "$LIB" '    END { if (dropped > 0 && mark != "")' '    END { if (0)'       
 m S10 "$TAR" '  rmdir -- "$RUNDIR" 2>/dev/null ||' '  false ||'                                                 # run directory kept
 m S12 "$TAR" '"$(withheld git "$mrc" "$(xcls "$x_main" "$mrc")")"' '""'                                       # fallback reason dropped (I-1)
 m S13 "$LIB" 'export GIT_TRACE_REDACT=1 GIT_TERMINAL_PROMPT=0' 'export GIT_TERMINAL_PROMPT=0'                # caller's GIT_TRACE_REDACT=0 kept
-m S14 "$PUB" "printf '%s' \"\$NEWID\" | grep -Eq '^[0-9]+\$' || die" 'true || die'                                  # server id printed unvalidated (I-4)
+m S14 "$PUB" '[[ $NEWID =~ ^[0-9]{1,20}$ ]] || die' 'true || die'   # round 6: re-applied to the regex check;                                  # server id printed unvalidated (I-4)
 m S15 "$LIB" '      lim += length(r) - L' '      :'                                                       # stale scan end (found by the two-parameter case)
 m S16 "$LIB" 'while (pos <= lim) {' 'while (pos <= lim && pos < 2) {'                                         # only the first match of each rule
 
@@ -212,7 +235,7 @@ m U2 "$LIB" 'export GIT_TRACE_REDACT=1 GIT_TERMINAL_PROMPT=0' 'export GIT_TRACE_
 m U3 "$LIB" 'GIT_TRACE*|GIT_CURL_VERBOSE) unset "$v"' 'GIT_NO_SUCH_VARIABLE_) unset "$v"'                       # caller trace switches kept
 m U4 "$TAR" '[[ $spec =~ $RE_GH || $spec =~ $RE_GL || $spec =~ $RE_GT ]] || die_usage' 'true || die_usage'   # any --release spec accepted
 m U5 "$TAR" 'else die_usage "unknown argument (not shown: it is not shaped like an option)"; fi ;;' 'else die_usage "unknown argument: $1"; fi ;;'
-m U6 "$TAR" 'timeout --foreground -k 10 "$NET_TIMEOUT" "$@"' '"$@"'                                           # network commands unbounded
+m U6 "$TAR" 'timeout -k 10 "$NET_TIMEOUT" "$@"' '"$@"'   # round 6: re-applied, --foreground is gone;                                           # network commands unbounded
 m U7 "$PUB" 'x_curl="$(printf '"'"'header = "Authorization: token %s"\n'"'"' "$_rpg_tok" | curl "${args[@]}"' \
             'printf '"'"'header = "Authorization: token %s"\n'"'"' "$_rpg_tok" >"$W/k.cfg"; x_curl="$(curl -K "$W/k.cfg" "${args[@]}"'   # token in a file
 m U8 "$TAR" "elif [ -z \"\${1:-}\" ]; then printf -- '-'; else printf 'NOT-AN-OBJECT-ID'; fi; }" "else printf '%s' \"\${1:--}\"; fi; }"   # server ids printed unvalidated
@@ -227,5 +250,71 @@ m U15 "$TAR" '  [ "$(oid "$ro")" != NOT-AN-OBJECT-ID ] || abort' '  true || abor
 m U16 "$PUB" '[[ $API_CODE =~ ^[0-9]{3}$ ]] ||' 'true ||'                                                      # a non-numeric HTTP status is printed
 m U17 "$DRF" '[[ $BASE =~ ^[A-Za-z0-9][A-Za-z0-9._/~^-]{0,199}$ ]] || die' 'true || die'                     # --base echoed unvalidated
 
+# ---- round 6 (structural, docs/qa/con227_234_2026_11_11/round6/threat_model.md) ----
+# The reviewer's round-6 mutants that survived round 5 (X6, X7, X10, X12, X13, X14, X15, X17) and X9 reordered (X9b) are
+# adopted as mp lines: each is killed only by a FAIL line that names the property it targets. X12 is equivalent under
+# rc_env_lockdown (recorded with its reason); X12b removes the lockdown too and is killed. Y1-Y18 are the fixer's own.
+mp X6 'X6 ' "$PUB" '[[ $id =~ ^[0-9]{1,20}$ ]] || die "unexpected release id' 'true || die "unexpected release id'   # re-applied: the round-6 check is a bash regex on one line of digits
+mp X7 C47 "$TAR" 'net() { nt git -c http.lowSpeedLimit=1000 -c http.lowSpeedTime=60 "$@"; }' 'net() { nt git "$@"; }'   # verbatim
+mp X9b 'token is in a file under TMPDIR|does not read -K' "$PUB" '-K - -X "$m"' '-K "$W/c.cfg" -X "$m"' '"$_rpg_tok" | curl "${args[@]}"' '"$_rpg_tok" >"$W/c.cfg"; curl "${args[@]}" </dev/null'   # X9 reordered so curl keeps -q first: the token in a file, killed by the TMPDIR census of case 17
+mp X10 X10 "$DRF" 'trap '"'"'exit 129'"'"' HUP; trap '"'"'exit 130'"'"' INT; trap '"'"'exit 143'"'"' TERM' :   # verbatim
+meq X12 "$PUB" 'unset -v _rpg_tok' : 'rc_env_lockdown un-exports _rpg_tok (not on the allow-list, and RELEASE_ENV_KEEP refuses a name with TOK: redact case K3 _rpg_tok, mutant Y21), so a caller export reaches no child; X12b removes both and is killed by case 25'   # verbatim; equivalent under the lockdown
+mp X12b K3 "$PUB" 'unset -v _rpg_tok' : 'rc_env_lockdown   # children get an allow-listed environment (round 6, K3); this shell keeps the values' :   # X12 with the lockdown removed too
+mp X13 X13 "$PUB" 'W="$(mktemp -d "${TMPDIR:-/tmp}/rpg.XXXXXX")"' 'W="${TMPDIR:-/tmp}/rpg.fixed"; mkdir -p "$W"'   # verbatim
+mp X14 xtrace "$PUB" 'set +x   # first: an inherited xtrace (bash -x, SHELLOPTS=xtrace) traces this one line only
+set -u' 'set -u'   # re-applied: set +x is now the first line
+mp X15 C45 "$TAR" 'set +x   # first: an inherited xtrace (bash -x, SHELLOPTS=xtrace) traces this one line only
+set -u' 'set -u'   # re-applied: set +x is now the first line
+mp X17 C46 "$TAR" 'own1() { printf '"'"'%s\n'"'"' "$1" | grep -m 1 '"'"'^release_publish_gitea: '"'"'' 'own1() { printf '"'"'%s\n'"'"' "$1" | grep -m 1 '"'"'release_publish_gitea: '"'"''   # verbatim
+# the reviewer's round-6 mutants killed already on round 5 are adopted verbatim (rev_mutants.sh lines 115-138)
+m X1 "$TAR" '"$(withheld git "$trc" "$(xcls "$x_tagpush" "$trc")")"' '"$x_tagpush"'                         # tag-push failure prints git's stderr
+m X2 "$TAR" '"$(withheld git "$prc" "$(xcls "$x_push" "$prc")")"' '"$x_push"'                                # atomic push failure prints git's stderr
+m X3 "$TAR" "  else printf '%s' \"\$1\" | rc_err_class; fi" "  else printf '%s' \"\$1\" | head -c 60; fi"     # class word bypassed (first bytes of stderr)
+m X4 "$PUB" 'cls="$(printf '"'"'%s'"'"' "$x_curl" | rc_err_class)"' 'cls="$(printf '"'"'%s'"'"' "$x_curl" | tr -d '"'"'\n'"'"')"'   # publisher class word bypassed
+m X5 "$TAR" "  printf '%s %s %s' \"\$(oid \"\$m\")\" \"\$(oid \"\$o\")\" \"\$(oid \"\$p\")\"" "  printf '%s %s %s' \"\$m\" \"\$o\" \"\$p\""   # ls-remote answer printed unvalidated
+m X8 "$PUB" '"$_rpg_tok" | curl "${args[@]}"' '"$_rpg_tok" >/dev/null; curl -H "Authorization: token $_rpg_tok" "${args[@]}" </dev/null'   # token back to curl argv
+mp X11 'X11' "$PUB" 'unset "$TOKEN_VAR" 2>/dev/null || true' ': "$TOKEN_VAR"'   # round 6: killed by case 28 (an allow-listed --token-var)                                          # caller token variable passed to children
+m X16 "$DRF" 'die "--base is not a revision name of [A-Za-z0-9._/~^-] (the value is not shown)" 2' 'die "--base is not a revision name: $BASE" 2'   # invalid value echoed
+m X18 "$TAR" 'rc_git_env   # no git trace anywhere, no terminal prompt, GIT_TRACE_REDACT=1' ':'               # tag script keeps caller git trace settings
+m X19 "$LIB" '  LC_ALL=C tr -d '"'"'\000'"'"' | LC_ALL=C awk '"'"'
+    { t = t' '  LC_ALL=C tr -d '"'"'\000'"'"' | LC_ALL=C awk '"'"'
+    { print; t = t'                                                                                              # classifier also echoes its input
+m X20 "$TAR" '      gmsg="$(own1 "$x_gitea" 200)"' '      gmsg="$(printf '"'"'%s\n'"'"' "$x_gitea" | grep -m1 '"'"'^release_publish_gitea: '"'"' | head -c 200)"'   # own line not redacted
+mp Y1 C41 "$TAR" 'timeout -k 10 "$NET_TIMEOUT" "$@"' 'timeout --foreground -k 10 "$NET_TIMEOUT" "$@"'   # K2: --foreground back
+mp Y2 'C4[34]' "$TAR" 'rc_env_lockdown   # children get an allow-listed environment: no caller token variable reaches any child (K3)' :   # K3: tag lockdown removed
+mp Y3 K3 "$PUB" 'rc_env_lockdown   # children get an allow-listed environment (round 6, K3); this shell keeps the values' :   # K3: publisher lockdown removed
+mp Y4 K3 "$DRF" 'rc_env_lockdown   # children get an allow-listed environment (round 6, K3)' :   # K3: derive lockdown removed
+mp Y5 'K1|C42' "$LIB" 'rc_url_has_userinfo() {' 'rc_url_has_userinfo() { return 1;'   # K1: userinfo check always allows
+mp Y6 'push URL' "$TAR" '; git remote get-url --push --all "$r" 2>/dev/null)' ')'   # K1: push URLs not checked
+mp Y7 C44 "$TAR" 'rc_env_lockdown   # children get an allow-listed environment: no caller token variable reaches any child (K3)' 'rc_env_lockdown; [ -n "${M3W_GITEA_TOKEN+x}" ] && export M3W_GITEA_TOKEN'   # K3: token exported to every child
+mp Y8 C44 "$TAR" 'x_gitea="$(pub "${args[@]}" 2>&1 >/dev/null)"' 'x_gitea="$(export M3W_GITEA_TOKEN; nt bash scripts/release_publish_gitea.sh "${args[@]}" 2>&1 >/dev/null)"'   # K3: publisher run under timeout(1), which then holds the token
+mp Y9 K3 "$LIB" '    [[ ${v^^} =~ TOK|SECRET|PASS|PWD|KEY|CRED|AUTH|COOKIE|SESSION|JWT|PROXY ]] && continue' '    :'   # K3: RELEASE_ENV_KEEP may name a credential
+mp Y10 'N1c|N1d' "$LIB" '        each("\"[a-z0-9_.-]*(token|secret|password|passwd|pwd|pass|key|sig|signature|auth|credential|session|jwt)\"[ \t]*:[ \t]*\"[^\"]*\"", "json")' '        :'   # N1: JSON rule removed
+mp Y11 N1a "$LIB" '        each("[a-z0-9_.-]*(token|secret|password|passwd|pwd|pass|key|sig|signature|auth|credential|session|jwt)%3d[^&#; \t\"'"'"'\'"'"''"'"'<>]*", "param3d")' '        :'   # N1: percent-encoded rule removed
+mp Y12 N1b "$LIB" 'jwt)[ \t]*=[ \t]*[^&#' 'jwt)=[^&#'   # N1: spaced = not matched
+mp Y13 'base URL accepted|userinfo base URL' "$PUB" 'if [ "$(rc_safe_url "$BASE_URL")" = "${BASE_URL%/}" ]; then' 'if true; then'   # K4: rc_safe_url base check removed
+mp Y14 27: "$PUB" '[[ $NEWID =~ ^[0-9]{1,20}$ ]] || die' 'printf '"'"'%s'"'"' "$NEWID" | grep -Eq '"'"'^[0-9]+$'"'"' || die'   # X6 class on the created id: grep accepts a line of digits among others
+mp Y15 'exported function' "$LIB" '  for v in $(compgen -A function); do export -n -f "$v" 2>/dev/null; done   # no exported function either' '  :'   # K3: exported functions reach children
+mp Y16 'URL is not shown' "$TAR" 'abort "remote $r has a URL with a user name or password in it;' 'abort "remote $r URL $u has a user name or password in it;'   # K1: the refused URL echoed
+mp Y17 scp-userpass "$LIB" '  case "$auth" in *@*) ui="${auth%@*}"; case "$ui" in *:*|*%3[Aa]*) return 0 ;; esac ;; esac' '  :'   # K1: scp-like user:password not refused
+mp Y18 'base URL accepted' "$PUB" 'http://127.0.0.1:[0-9]*|' 'http://*|'   # plain http allowed to any host
+
+mp Y19 '28 X11' "$PUB" '    -h|--help) HELP=1; shift ;;' '    -h|--help) sed -n '"'"'2,29p'"'"' "$0"; exit 0 ;;'   # X11 class: an external command (the help sed) before the token is dropped
+mp Y20 '28 X11' "$PUB" 'unset -v _rpg_tok
+_rpg_tok="${!TOKEN_VAR:-}"
+unset "$TOKEN_VAR" 2>/dev/null || true
+' '' 'case "$REPO" in *..*|./*|*/.) die "repo has dot segments: refusing" 2 ;; esac
+' 'case "$REPO" in *..*|./*|*/.) die "repo has dot segments: refusing" 2 ;; esac
+unset -v _rpg_tok
+_rpg_tok="${!TOKEN_VAR:-}"
+unset "$TOKEN_VAR" 2>/dev/null || true
+'   # X11 class: the token is read and dropped only after the first grep
+mp Y21 'K3 _rpg_tok' "$LIB" '=~ TOK|SECRET' '=~ TOKEN|SECRET'   # X12 class: RELEASE_ENV_KEEP may keep the publisher's holding variable _rpg_tok exported
+# K5 class (round 6): an external command before rc_env_lockdown gets the caller's whole environment; killed by the L1 case
+# of the script's own suite (census lint on the copy) and, for the publisher, by the runtime recorders of test_channel_census.sh
+mp Y22 'L1 external command before rc_env_lockdown' "$PUB" '. "$(cd "$_rc_d" && pwd)/release/redact_cut.sh"' '. "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/release/redact_cut.sh"'
+mp Y23 'L1 external command before rc_env_lockdown' "$TAR" '. "$(cd "$_rc_d" && pwd)/redact_cut.sh"' '. "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/redact_cut.sh"'
+mp Y24 'L1 external command before rc_env_lockdown' "$DRF" '. "$(cd "$_rc_d" && pwd)/redact_cut.sh"' '. "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/redact_cut.sh"'
+mp Y25 'L1 external command before rc_env_lockdown' "$DRF" 'rc_env_lockdown   # children get an allow-listed' $'TODAY="${TODAY:-$(date +%F)}"\nrc_env_lockdown   # children get an allow-listed'   # the round-6 K5 date fix undone
 echo "RESULT: killed=$killed survived=$survived equivalent=$equivalent stale=$stale control_failures=$ctrl_bad"
 [ "$survived" -eq 0 ] && [ "$stale" -eq 0 ] && [ "$ctrl_bad" -eq 0 ]

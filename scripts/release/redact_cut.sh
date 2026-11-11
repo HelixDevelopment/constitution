@@ -3,7 +3,10 @@
 # external command or from the caller (CON-234 class, §11.4.10; round 5 structural redesign, threat model:
 # docs/qa/con227_234_2026_11_11/round5/threat_model.md).
 #
-# Sourced, never executed: `. "$(dirname ...)/redact_cut.sh"`. Four functions:
+# Sourced, never executed (round 6: `. "$(cd "$_rc_d" && pwd)/redact_cut.sh"`, the directory taken with a
+# parameter expansion so no external command runs before rc_env_lockdown). Six functions, the four below and
+# rc_env_lockdown and rc_url_has_userinfo (round 6, K3 and K1; their own comments are above each function).
+# Round-6 channel census: docs/qa/con227_234_2026_11_11/round6/threat_model.md and tests/release/channels.tsv.
 #
 #   rc_err_class            stdin -> stdout. The PRIMARY control for network commands (git fetch, git push,
 #                           curl): their stderr is never printed; this function turns it into ONE word of a
@@ -42,6 +45,9 @@
 #   R5 parameters: NAME=VALUE where NAME ends in token, secret, password, passwd, pwd, pass, key, sig,
 #      signature, auth, credential, session or jwt (any case) -> NAME=<redacted>; VALUE ends at & # ;
 #      blank, quote, < or >;
+#      round 6 (N1): blanks around "=" ("PASSWORD = x"), the percent-encoded "NAME%3Dvalue", and the JSON pair
+#      "NAME" : "value" are covered too. These shapes are reachable only through the defence-in-depth paths:
+#      the stderr of network commands is never printed at all (rc_err_class), so it never reaches this helper;
 #   R6 token shapes: gh[pousr]_..., github_pat_..., glpat-... (20+ characters) -> <redacted>.
 # The helper sets LC_ALL=C itself (bytes, whatever the caller's locale) and drops NUL bytes. Honest limits of
 # rc_redact_cut (they matter only for the defence-in-depth paths): a parameter VALUE holding a raw blank or
@@ -78,6 +84,58 @@ rc_git_env() {
   export GIT_TRACE_REDACT=1 GIT_TERMINAL_PROMPT=0 GIT_TRACE2=0 GIT_TRACE2_EVENT=0 GIT_TRACE2_PERF=0
 }
 
+# rc_env_lockdown (round 6, K3): the environment every child process of the calling script receives is an
+# allow-list. Every exported variable whose name is not on the list below is un-exported (export -n): the
+# calling shell keeps its value (the publisher still reads the token variable it is told to read), but no
+# child (timeout, git, git-remote-https, curl, gh, glab, jq, sqlite3, coreutils) receives it. A caller's
+# M3W_GITEA_TOKEN, GH_TOKEN, GITLAB_TOKEN, any *_TOKEN, a proxy URL with a password, GIT_CONFIG_COUNT /
+# GIT_CONFIG_KEY_n / GIT_CONFIG_VALUE_n / GIT_CONFIG_PARAMETERS (they can carry http.extraHeader), BASH_ENV
+# and SHELLOPTS are therefore never passed on. The list holds names of paths, sockets and locale settings
+# only. RELEASE_ENV_KEEP="NAME ..." adds names (used by the tests for the state files of their doubles); a
+# name that looks like a credential (TOK (also TOKEN, and the publisher's _rpg_tok), SECRET, PASS, PWD, KEY, CRED, AUTH, COOKIE, SESSION, JWT, PROXY,
+# any case) or is not a plain identifier is refused there and stays un-exported. gh and glab therefore use
+# their own stored login (gh auth login, glab auth login), never a token variable of the caller.
+rc_env_lockdown() {
+  local v keep=" PATH HOME USER LOGNAME SHELL PWD LANG LANGUAGE LC_ALL TZ TMPDIR TERM XDG_CONFIG_HOME XDG_CACHE_HOME XDG_DATA_HOME XDG_STATE_HOME XDG_RUNTIME_DIR DBUS_SESSION_BUS_ADDRESS SSH_AUTH_SOCK GIT_SSH GIT_SSH_COMMAND GIT_SSH_VARIANT GIT_ASKPASS SSH_ASKPASS GIT_CONFIG_GLOBAL GIT_CONFIG_SYSTEM GIT_CONFIG_NOSYSTEM GNUPGHOME GH_CONFIG_DIR GH_HOST GLAB_CONFIG_DIR GITLAB_HOST " extra=""
+  for v in ${RELEASE_ENV_KEEP:-}; do
+    [[ $v =~ ^[A-Za-z_][A-Za-z0-9_]{0,63}$ ]] || continue
+    [[ ${v^^} =~ TOK|SECRET|PASS|PWD|KEY|CRED|AUTH|COOKIE|SESSION|JWT|PROXY ]] && continue
+    extra="$extra $v"
+  done
+  keep="$keep$extra "
+  for v in $(compgen -e); do
+    case "$v" in LC_*) continue ;; esac
+    # shellcheck disable=SC2163   # indirect on purpose: the variable NAMED by $v is un-exported
+    case "$keep" in *" $v "*) ;; *) export -n "$v" 2>/dev/null ;; esac
+  done
+  # shellcheck disable=SC2163   # indirect on purpose, as above
+  for v in $(compgen -A function); do export -n -f "$v" 2>/dev/null; done   # no exported function either
+  return 0
+}
+
+# rc_url_has_userinfo URL (round 6, K1): status 0 when URL carries a user name or a password that git would
+# place in the argv of its transport helper (git remote-https, git-remote-https: /proc/PID/cmdline is
+# readable by every local user), else 1. Refused: any userinfo in an http, https, ftp or ftps URL (a user
+# name there is often a token); a userinfo with a ":" (a password) in any other scheme ("ssh://u:p@h"); an
+# scp-like "u:p@host:path". Allowed: "ssh://git@host/r" and "git@host:r" (a user name without a password),
+# local paths. Nothing is printed.
+rc_url_has_userinfo() {
+  local LC_ALL=C u="${1:-}" auth scheme ui
+  if [[ $u =~ ^([A-Za-z][A-Za-z0-9+.-]*)://([^/?#]*) ]]; then
+    scheme="${BASH_REMATCH[1],,}"; auth="${BASH_REMATCH[2]}"
+    case "$auth" in *@*) ;; *) return 1 ;; esac
+    ui="${auth%@*}"
+    case "$scheme" in http|https|ftp|ftps) return 0 ;; esac
+    case "$ui" in *:*|*%3[Aa]*) return 0 ;; esac
+    return 1
+  fi
+  case "$u" in /*|./*|../*) return 1 ;; esac
+  # scp-like or anything else: a "@" before the first "/" with a ":" (or an encoded one) before that "@"
+  auth="${u%%/*}"
+  case "$auth" in *@*) ui="${auth%@*}"; case "$ui" in *:*|*%3[Aa]*) return 0 ;; esac ;; esac
+  return 1
+}
+
 rc_redact_cut() {
   local n="${1:?rc_redact_cut needs a byte count}" mark="${2:-}"
   case "$n" in ''|*[!0-9]*) printf 'rc_redact_cut: byte count must be a number\n' >&2; return 2 ;; esac
@@ -94,6 +152,9 @@ rc_redact_cut() {
         S = pos + RSTART - 1; L = RLENGTH; w = substr(line, S, L)
         if (kind == "bearer") { put(substr(w, 1, 6) " <redacted>"); pos = S + 17; continue }
         if (kind == "param") { k = index(w, "="); S = S + k; L = L - k; put("<redacted>"); pos = S + 10; continue }
+        if (kind == "param3d") { k = index(tolower(w), "%3d"); S = S + k + 2; L = L - k - 2; put("<redacted>"); pos = S + 10; continue }
+        if (kind == "json") { k = index(substr(w, 2), "\""); c = substr(w, k + 2); k = k + 1 + index(c, "\"")
+                              S = S + k; L = L - k - 1; put("<redacted>"); pos = S + 11; continue }
         if (kind == "shape") { put("<redacted>"); pos = S + 10; continue }
         if (kind == "word") {
           if (index(w, "://") == 0 && match(w, /@[^@]*$/)) {
@@ -122,7 +183,9 @@ rc_redact_cut() {
         }
         lim = length(line)   # R2, R5 and R6 scan the whole line
         each("bearer[ \t]+[^ \t\"'\''<>]+", "bearer")
-        each("[a-z0-9_.-]*(token|secret|password|passwd|pwd|pass|key|sig|signature|auth|credential|session|jwt)=[^&#; \t\"'\''<>]*", "param")
+        each("[a-z0-9_.-]*(token|secret|password|passwd|pwd|pass|key|sig|signature|auth|credential|session|jwt)[ \t]*=[ \t]*[^&#; \t\"'\''<>]*", "param")
+        each("[a-z0-9_.-]*(token|secret|password|passwd|pwd|pass|key|sig|signature|auth|credential|session|jwt)%3d[^&#; \t\"'\''<>]*", "param3d")
+        each("\"[a-z0-9_.-]*(token|secret|password|passwd|pwd|pass|key|sig|signature|auth|credential|session|jwt)\"[ \t]*:[ \t]*\"[^\"]*\"", "json")
         each("(gh[pousr]_[a-z0-9]{20,}|github_pat_[a-z0-9_]{20,}|glpat-[a-z0-9_-]{20,})", "shape")
         out = line "\n"
       }

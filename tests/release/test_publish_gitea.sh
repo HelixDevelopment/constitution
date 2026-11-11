@@ -2,6 +2,9 @@
 # UNIT-CLASS test (test doubles: a local Gitea-API stub server and a curl PATH shim, labelled per
 # §11.4.289(C)). It proves the script's logic; it is NOT live proof against m3w.org.
 set -u
+# round 6 (K3): the release scripts pass an allow-listed environment to their children; the state-file
+# variables of the test doubles are added to that list here (rc_env_lockdown refuses credential-like names)
+export RELEASE_ENV_KEEP="ARGV_LOG SEEN READY PIDF REC GSEEN GENV ID23"
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"; ROOT="$(cd "$HERE/../.." && pwd)"
 S="${PUBLISH_SCRIPT:-$ROOT/scripts/release_publish_gitea.sh}"
 pass=0; fail=0
@@ -264,4 +267,93 @@ chmod +x "$SH12/curl"
 out=$(PATH="$SH12:$PATH" M3W_GITEA_TOKEN=$T timeout 30 bash "$S" --tag rel-1 --base-url "$URL" </dev/null 2>&1); rc=$?
 [ $rc -eq 4 ] && ok "a non-numeric HTTP status is a failure (rc 4)" || bad "non-numeric status rc=$rc $out"
 echo "$out" | grep -q ZZCODE && bad "the non-numeric status is printed" || ok "the non-numeric status is not printed"
+# ---- round 6 (structural; reviewer mutants X6, X12, X13, X14 and K3) ----
+# 23 (X6) a release id read back by GET that is not one line of digits is refused before the PATCH; it is never
+# printed. The curl double records the method of every request (control needle: the GET is recorded).
+SH13="$W/shim13"; mkdir -p "$SH13"; cat > "$SH13/curl" <<'SHIM'
+#!/bin/sh
+cat >/dev/null; o=""; m=GET; p=""; for a in "$@"; do [ "$p" = -o ] && o="$a"; [ "$p" = -X ] && m="$a"; p="$a"; done
+echo "$m" >>"$SEEN"
+if [ "$m" = GET ]; then printf '%s' "$ID23" >"$o"; printf 200; else printf '{}' >"$o"; printf 200; fi
+SHIM
+chmod +x "$SH13/curl"
+for id in '{"id":"7\nZZEVILID23"}' '{"id":"ZZEVILID23"}' '{"id":7.5}'; do
+  SEEN="$W/seen13"; : >"$SEEN"
+  out=$(ID23="$id" SEEN="$SEEN" PATH="$SH13:$PATH" M3W_GITEA_TOKEN=$T timeout 30 bash "$S" --tag rel-1 --base-url "$URL" </dev/null 2>&1); rc=$?
+  grep -qx GET "$SEEN" && ok "X6 $id: the GET is recorded (control needle)" || bad "X6 $id: census blind"
+  [ $rc -eq 4 ] && ok "X6 $id: a bad release id is refused (rc 4)" || bad "X6 $id: rc=$rc $out"
+  grep -qx PATCH "$SEEN" && bad "X6 $id: a PATCH was sent with a bad id" || ok "X6 $id: no PATCH is sent"
+  echo "$out" | grep -q ZZEVILID23 && bad "X6 $id: the id is printed" || ok "X6 $id: the id is not printed"
+done
+# 24 (X14) an inherited xtrace (bash -x, SHELLOPTS=xtrace) traces at most the first line and never the token
+printf '## rel-1 — y\nz\n' > CHANGELOG.md
+for how in bashx shellopts; do
+  if [ "$how" = bashx ]; then out=$(M3W_GITEA_TOKEN=$T timeout 30 bash -x "$S" --tag rel-1 --base-url "$URL" --dry-run </dev/null 2>&1)
+  else out=$(SHELLOPTS=xtrace M3W_GITEA_TOKEN=$T timeout 30 bash "$S" --tag rel-1 --base-url "$URL" --dry-run </dev/null 2>&1); fi
+  echo "$out" | grep -q '^DRY-RUN' && ok "xtrace $how: the run completes (control)" || bad "xtrace $how: $out"
+  n=$(printf '%s\n' "$out" | grep -c '^+')
+  [ "$n" -le 1 ] && ok "xtrace $how: at most one trace line ($n)" || bad "xtrace $how: $n trace lines"
+  echo "$out" | grep -q "$T" && bad "xtrace $how: the token is printed" || ok "xtrace $how: the token is not printed"
+done
+# 25 (K3, X12) a caller's exported _rpg_tok, *TOKEN*, BASH_ENV and the token itself reach no child the publisher
+# runs (curl, git, jq): the doubles are sh scripts that record their environment (control needle: PATH recorded)
+SH14="$W/shim14"; mkdir -p "$SH14"; E14="$W/env14"; : >"$E14"
+for c in curl git jq; do
+  real="$(command -v "$c")"
+  printf '#!/bin/sh\n{ echo "== %s"; env; } >>"%s"\nexec "%s" "$@"\n' "$c" "$E14" "$real" >"$SH14/$c"; chmod +x "$SH14/$c"
+done
+printf 'echo ZZBASHENV25 >/dev/null\n' >"$W/bashenv25"
+_rpg_tok=ZZCALLERRPG25 XYZ_TOKEN=ZZXYZ25 GH_TOKEN=ZZGH25 BASH_ENV="$W/bashenv25" PATH="$SH14:$PATH" M3W_GITEA_TOKEN=$T \
+  timeout 30 bash "$S" --tag rel-1 --base-url "$URL" </dev/null >/dev/null 2>&1
+for c in curl git jq; do grep -qx "== $c" "$E14" && ok "K3: $c environment recorded (control needle)" || bad "K3: $c environment census blind"; done
+grep -q '^PATH=' "$E14" && ok "K3: the environment census reads PATH (control needle)" || bad "K3: env census blind"
+for v in "$T" ZZCALLERRPG25 ZZXYZ25 ZZGH25 '^BASH_ENV=' '^_rpg_tok=' '^M3W_GITEA_TOKEN='; do
+  grep -q -- "$v" "$E14" && bad "K3: a child holds $v in its environment" || ok "K3: no child holds $v in its environment"
+done
+# 26 (X13) the run directory has a fresh random name per run: two runs, two different names of the form rpg.XXXXXX
+SH15="$W/shim15"; mkdir -p "$SH15"; PT15="$W/ptmp15"; mkdir -p "$PT15"; N15="$W/names15"; : >"$N15"
+printf '#!/bin/sh\nls -A "$TMPDIR" >>"%s"\nexec "%s" "$@"\n' "$N15" "$REALCURL" >"$SH15/curl"; chmod +x "$SH15/curl"
+for _ in 1 2; do TMPDIR="$PT15" PATH="$SH15:$PATH" M3W_GITEA_TOKEN=$T timeout 30 bash "$S" --tag rel-1 --base-url "$URL" </dev/null >/dev/null 2>&1; done
+nn=$(sort -u "$N15" | grep -c .)
+[ "$nn" -ge 1 ] && ok "X13: run directory names recorded (control needle, $nn)" || bad "X13: name census blind"
+[ "$nn" -eq 2 ] && ok "X13: two runs use two different run directory names" || bad "X13: names: $(sort -u "$N15" | tr '\n' ' ')"
+grep -vqE '^rpg\.[A-Za-z0-9]{6}$' "$N15" && bad "X13: a run directory name is not rpg.XXXXXX: $(sort -u "$N15" | tr '\n' ' ')" || ok "X13: every run directory name is rpg.XXXXXX"
+# 27 (round 6) a created id that is not one line of digits (a newline inside) is refused and never printed
+SH16="$W/shim16"; mkdir -p "$SH16"; cat > "$SH16/curl" <<'SHIM'
+#!/bin/sh
+cat >/dev/null; o=""; m=GET; p=""; for a in "$@"; do [ "$p" = -o ] && o="$a"; [ "$p" = -X ] && m="$a"; p="$a"; done
+if [ "$m" = POST ]; then printf '{"id":"7\\nZZEVILNEW27"}' >"$o"; printf 201; else printf '{}' >"$o"; printf 404; fi
+SHIM
+chmod +x "$SH16/curl"
+out=$(PATH="$SH16:$PATH" M3W_GITEA_TOKEN=$T timeout 30 bash "$S" --tag rel-1 --base-url "$URL" </dev/null 2>&1); rc=$?
+[ $rc -eq 4 ] && ok "27: a multi-line created id is refused (rc 4)" || bad "27: multi-line created id rc=$rc $out"
+echo "$out" | grep -q ZZEVILNEW27 && bad "27: the created id is printed" || ok "27: the created id is not printed"
+# 28 (round 6, X11) --token-var may name a variable that is on the rc_env_lockdown allow-list (GH_HOST here), which
+# the lockdown leaves exported; the publisher reads and unsets it before its first external command, so no child
+# gets the token through that name. Every command of the channel table gets a recorder (class-exhaustive), and
+# the run is repeated with --help (the help text is printed by sed after the unset).
+SH28="$W/shim28"; mkdir -p "$SH28"; E28="$W/env28"; : >"$E28"; ENVB="$(command -v env)"
+TOB="$(command -v timeout)"; BASHB="$(command -v bash)"   # the test's own timeout and bash are not recorded (they get the caller env)
+while IFS= read -r c; do
+  real="$(command -v "$c" 2>/dev/null)" || continue
+  printf '#!/bin/sh
+{ echo "== %s"; "%s"; } >>"%s"
+exec "%s" "$@"
+' "$c" "$ENVB" "$E28" "$real" >"$SH28/$c"; chmod +x "$SH28/$c"
+done < <(python3 -I "$HERE/channel_census.py" commands "$HERE/channels.tsv")
+GH_HOST=$T PATH="$SH28:$PATH" "$TOB" 30 "$BASHB" "$S" --tag rel-1 --base-url "$URL" --token-var GH_HOST </dev/null >/dev/null 2>&1
+GH_HOST=$T PATH="$SH28:$PATH" "$TOB" 30 "$BASHB" "$S" --token-var GH_HOST --help </dev/null >/dev/null 2>&1
+for c in curl grep sed; do grep -qx "== $c" "$E28" && ok "28: the $c environment is recorded (control needle)" || bad "28: $c env census blind"; done
+grep -q -- "$T" "$E28" && bad "28 X11: a child holds the token of an allow-listed --token-var ($(awk -v t="$T" '/^== /{c=$0} index($0,t){print c; exit}' "$E28"))" || ok "28 X11: no child holds the token of an allow-listed --token-var"
+# L1 (round 6, K5 class): no external command runs before rc_env_lockdown in the script under test. The census lint
+# runs on this copy; only its order findings count here (the table rows are checked by test_channel_census.sh).
+l1t="$(mktemp -d "${TMPDIR:-/tmp}/l1.XXXXXX")"; : "${l1t:?}"
+l1o="$(python3 -I "$HERE/channel_census.py" lint "$HERE/channels.tsv" "$S" 2>&1)"
+case "$l1o" in *BLIND*|*"CENSUS invocations=0 "*|"") bad "L1 the lint is blind on $(basename "$S")" ;; *) ok "L1 the lint sees $(basename "$S") (control)" ;; esac
+l1b="$(printf '%s\n' "$l1o" | grep -E 'before rc_env_lockdown|never calls rc_env_lockdown')"
+[ -z "$l1b" ] && ok "L1 no external command before rc_env_lockdown" || bad "L1 external command before rc_env_lockdown: ${l1b:0:160}"
+sed '2i date >/dev/null' "$S" >"$l1t/needle.sh"
+python3 -I "$HERE/channel_census.py" lint "$HERE/channels.tsv" "$l1t/needle.sh" 2>&1 | grep -q 'before rc_env_lockdown: needle.sh:2 date' \
+  && ok "L1 needle: a date inserted at line 2 is found" || bad "L1 needle: a date inserted at line 2 is not found"
+rm -rf -- "${l1t:?}"
 echo "RESULT pass=$pass fail=$fail"; [ $fail -eq 0 ]

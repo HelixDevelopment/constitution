@@ -191,5 +191,47 @@ chk "W8 empty" "$(rc_safe_url '')" '<url not shown>'
 out="$(env GIT_TRACE=1 GIT_TRACE_CURL=/x GIT_CURL_VERBOSE=1 GIT_TRACE_PACKET=1 GIT_TRACE_REDACT=0 GIT_TRACE2_EVENT=/y GIT_TERMINAL_PROMPT=1 bash -c '. "$1"; rc_git_env; env | grep -E "^GIT_(TRACE|CURL_VERBOSE|TERMINAL_PROMPT)" | sort | tr "\n" " "' _ "$L")"
 chk "G1 trace switches removed, redaction forced, prompts off, trace2 disabled" "$out" "GIT_TERMINAL_PROMPT=0 GIT_TRACE2=0 GIT_TRACE2_EVENT=0 GIT_TRACE2_PERF=0 GIT_TRACE_REDACT=1 "
 
+# ---- round 6 ----
+# N1 (backup layer only; no script routes these shapes through it, so these cases test the backup, not a reached path)
+gone "N1a percent-encoded =" 'GET /x?access_token%3DZZN1A&b=1' ZZN1A
+gone "N1b spaced PASSWORD = X" 'PASSWORD = ZZN1B rest' ZZN1B
+gone "N1c JSON token" '{"token":"ZZN1C","a":1}' ZZN1C
+gone "N1d JSON password, spaced colon" '{"password" : "ZZN1D"}' ZZN1D
+chk "N1e JSON control (no credential key)" "$(rc x '{"name":"plain","a":1}')" '{"name":"plain","a":1}'
+chk "N1f spaced control (no credential key)" "$(rc x 'COLOR = blue')" 'COLOR = blue'
+# K1: rc_url_has_userinfo — refuse every URL that carries a user name or password (0 = has userinfo)
+ui(){ if rc_url_has_userinfo "$2"; then r=refuse; else r=allow; fi; chk "K1 $1: $2" "$r" "$3"; }
+ui https-userpass 'https://u:ZZK1@h.invalid/r' refuse
+ui https-user-only 'https://ghp_ZZK1TOKEN@h.invalid/r' refuse
+ui http-userpass 'http://u:ZZK1@h.invalid/r' refuse
+ui upper-scheme 'HTTPS://u:ZZK1@h.invalid/r' refuse
+ui ftp 'ftp://u@h.invalid/r' refuse
+ui ssh-userpass 'ssh://u:ZZK1@h.invalid/r' refuse
+ui ssh-pct3a 'ssh://u%3AZZK1@h.invalid/r' refuse
+ui scp-userpass 'u:ZZK1@h.invalid:r.git' refuse
+ui ssh-user-only 'ssh://git@h.invalid/r' allow
+ui scp-user-only 'git@h.invalid:r.git' allow
+ui https-plain 'https://h.invalid/r' allow
+ui at-in-path 'https://h.invalid/a@b' allow
+ui local-abs '/srv/repo.git' allow
+ui local-rel './repo@x' allow
+ui file-url 'file:///srv/r.git' allow
+# K3: rc_env_lockdown keeps only the allow-list (plus RELEASE_ENV_KEEP) in the environment of children, keeps the
+# values in this shell, un-exports functions and refuses credential-like names in RELEASE_ENV_KEEP
+out="$(env -i PATH="$PATH" HOME=/h ZZK3_TOKEN=a XYZ=b GH_TOKEN=c KEEPME=d RELEASE_ENV_KEEP="KEEPME GH_TOKEN bad-name" bash -c '
+  f(){ :; }; export -f f; . "$1"; rc_env_lockdown
+  printf "child:"; env | cut -d= -f1 | grep -v "^_$" | sort | tr "\n" " "
+  printf "shell:%s %s fn:" "$XYZ" "$ZZK3_TOKEN"; bash -c "type f >/dev/null 2>&1 && echo f || echo none"' _ "$L")"
+case "$out" in *"child:"*) ok "K3 lockdown census ran (control needle)" ;; *) bad "K3 lockdown census: $out" ;; esac
+case "$out" in *" HOME "*|*":HOME "*) ok "K3 allow-listed HOME kept" ;; *) bad "K3 HOME dropped: $out" ;; esac
+case "$out" in *"KEEPME"*) ok "K3 RELEASE_ENV_KEEP name kept" ;; *) bad "K3 KEEPME dropped: $out" ;; esac
+case "$out" in *"child:"*ZZK3_TOKEN*"shell:"*|*"child:"*GH_TOKEN*"shell:"*|*"child:"*" XYZ "*"shell:"*) bad "K3 a non-listed or credential-like name reaches children: $out" ;; *) ok "K3 non-listed and credential-like names do not reach children (GH_TOKEN refused even when in RELEASE_ENV_KEEP)" ;; esac
+case "$out" in *"shell:b a"*) ok "K3 the shell keeps the values" ;; *) bad "K3 values lost in the shell: $out" ;; esac
+case "$out" in *"fn:none"*) ok "K3 exported functions are un-exported" ;; *) bad "K3 exported function reaches children: $out" ;; esac
+# round 6 (X12 class): the publisher's holding variable _rpg_tok (and any *TOK* name) cannot be kept exported
+out="$(env -i PATH="$PATH" HOME=/h _rpg_tok=ZZRPG MYTOK=ZZMT KEEPME=d RELEASE_ENV_KEEP="_rpg_tok MYTOK KEEPME" bash -c '. "$1"; rc_env_lockdown; env' _ "$L")"
+case "$out" in *KEEPME=d*) ok "K3 _rpg_tok: the census sees a kept name (control needle)" ;; *) bad "K3 _rpg_tok: census blind: $out" ;; esac
+case "$out" in *ZZRPG*|*ZZMT*) bad "K3 _rpg_tok: RELEASE_ENV_KEEP keeps a *TOK* name exported" ;; *) ok "K3 _rpg_tok: RELEASE_ENV_KEEP refuses _rpg_tok and MYTOK" ;; esac
+
 echo "RESULT: pass=$pass fail=$fail"
 [ "$fail" -eq 0 ]

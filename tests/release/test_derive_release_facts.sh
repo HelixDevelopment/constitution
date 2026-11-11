@@ -3,6 +3,9 @@
 # Real git and real sqlite3; the oracle is a fixture tracker whose expected facts are written by hand
 # below (never computed by the script under test). Exit 0 when every case passes; "RESULT: pass=N fail=M".
 set -u
+# round 6 (K3): the release scripts pass an allow-listed environment to their children; the state-file
+# variables of the test doubles are added to that list here (rc_env_lockdown refuses credential-like names)
+export RELEASE_ENV_KEEP="MSEEN READY"
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"; ROOT="$(cd "$HERE/../.." && pwd)"
 S="${DRF_SCRIPT:-$ROOT/scripts/release/derive_release_facts.sh}"
 pass=0; fail=0
@@ -132,11 +135,55 @@ printf '#!/bin/sh\nfor a in "$@"; do [ "$a" = rev-list ] && { for d in "$TMPDIR"
 MSEEN="$W/mseen"; : >"$MSEEN"; ( cd "$R" && MSEEN="$MSEEN" PATH="$W/gitbin:$PATH" bash "$S" --base HEAD --prev-tag prev-v1 >/dev/null 2>&1 )
 [ -s "$MSEEN" ] && ok "V13: the directory mode is read during the run (control needle)" || bad "V13: the directory mode census is blind"
 grep -vqx 700 "$MSEEN" && bad "V13: the private directory is mode 700 ($(sort -u "$MSEEN" | tr '\n' ' '))" || ok "V13: the private directory is mode 700"
+# round 6 (X10) SIGTERM and SIGHUP while sqlite3 runs: the run ends through the script's own trap (exit 143 / 129,
+# read by python), nothing is left under TMPDIR, the buffered stderr is flushed redacted
+mkdir -p "$W/sqbin"; REALSQ="$(command -v sqlite3)"
+printf '#!/bin/sh\necho "Error: https://u:ZZSQSECRET@h.invalid/x ZZSQMARK" >&2\n: >"$READY"\nsleep 3\nexec "%s" "$@"\n' "$REALSQ" >"$W/sqbin/sqlite3"; chmod +x "$W/sqbin/sqlite3"
+for sg in TERM:143 HUP:129; do
+  rm -f -- "$W/ready10"
+  src="$(cd "$R" && python3 -I - "${sg%%:*}" "$S" "$W/sqbin" "$W/ready10" "$W/sig10.out" <<'PYS'
+import os, signal, subprocess, sys, time
+sig, s, sh, ready, outf = sys.argv[1:6]
+env = dict(os.environ, PATH=sh + ":" + os.environ["PATH"], READY=ready)
+with open(outf, "wb") as o:
+    p = subprocess.Popen(["bash", s, "--base", "HEAD", "--prev-tag", "prev-v1"], env=env, stdin=subprocess.DEVNULL, stdout=o, stderr=o)
+    for _ in range(200):
+        if os.path.exists(ready): break
+        time.sleep(0.1)
+    print("ready" if os.path.exists(ready) else "notready", end=" ")
+    p.send_signal(getattr(signal, "SIG" + sig))
+    print(p.wait(timeout=60))
+PYS
+)"
+  [ "${src%% *}" = ready ] && ok "X10 ${sg%%:*}: the sqlite3 double ran (control needle)" || bad "X10 ${sg%%:*}: the sqlite3 double never ran"
+  [ "${src#* }" = "${sg#*:}" ] && ok "X10 ${sg%%:*}: the run ends through its trap (rc ${src#* })" || bad "X10 ${sg%%:*}: rc ${src#* }, want ${sg#*:}"
+  [ "$(find "$W/tmp" -maxdepth 1 -name 'rf_db.*' | wc -l)" = 0 ] && ok "X10 ${sg%%:*}: nothing left under TMPDIR" || bad "X10 ${sg%%:*}: rf_db.* left under TMPDIR"
+  grep -q ZZSQMARK "$W/sig10.out" && ok "X10 ${sg%%:*}: the buffered stderr is flushed (positive needle)" || bad "X10 ${sg%%:*}: buffered stderr not flushed"
+  grep -q ZZSQSECRET "$W/sig10.out" && bad "X10 ${sg%%:*}: the secret is printed" || ok "X10 ${sg%%:*}: the secret is not printed"
+done
+# round 6 (K3) a caller's exported *TOKEN* variable reaches no child (git, sqlite3, date): sh doubles record their
+# environment (control needle: PATH recorded)
+mkdir -p "$W/envbin"; E3="$W/env3"; : >"$E3"
+for c in git sqlite3 date; do printf '#!/bin/sh\n{ echo "== %s"; env; } >>"%s"\nexec "%s" "$@"\n' "$c" "$E3" "$(command -v "$c")" >"$W/envbin/$c"; chmod +x "$W/envbin/$c"; done
+( cd "$R" && ZZDRF_TOKEN=ZZDRFTOK3 PATH="$W/envbin:$PATH" bash "$S" --base HEAD --prev-tag prev-v1 >/dev/null 2>&1 )
+for c in git sqlite3 date; do grep -qx "== $c" "$E3" && ok "K3: $c environment recorded (control needle)" || bad "K3: $c environment census blind"; done
+grep -q ZZDRFTOK3 "$E3" && bad "K3: a caller *TOKEN* variable reaches a child of the derive script" || ok "K3: no caller *TOKEN* variable reaches a child of the derive script"
 ( cd "$R" && "${G[@]}" rm -q docs/workable_items.db && "${G[@]}" commit -qm rmdb )
 ( cd "$R" && bash "$S" --base HEAD --prev-tag prev-v1 >/dev/null 2>&1 ); [ $? = 3 ] && ok "no tracker exits 3" || bad "no tracker exits 3"
 left="$(find "$W/tmp" -maxdepth 1 -name 'rf_db.*' | wc -l)"
 [ "$left" = 0 ] && ok "temp files removed" || bad "temp files removed ($left left)"
 # positive control: the counter sees a leftover directory of that name (R5: a cleanup that drops the buffered output file leaves one)
 mkdir "$W/tmp/rf_db.control"; [ "$(find "$W/tmp" -maxdepth 1 -name 'rf_db.*' | wc -l)" = 1 ] && ok "temp-file counter sees a leftover (control)" || bad "temp-file counter sees a leftover (control)"
+# L1 (round 6, K5 class): no external command runs before rc_env_lockdown in the script under test. The census lint
+# runs on this copy; only its order findings count here (the table rows are checked by test_channel_census.sh).
+l1t="$(mktemp -d "${TMPDIR:-/tmp}/l1.XXXXXX")"; : "${l1t:?}"
+l1o="$(python3 -I "$HERE/channel_census.py" lint "$HERE/channels.tsv" "$S" 2>&1)"
+case "$l1o" in *BLIND*|*"CENSUS invocations=0 "*|"") bad "L1 the lint is blind on $(basename "$S")" ;; *) ok "L1 the lint sees $(basename "$S") (control)" ;; esac
+l1b="$(printf '%s\n' "$l1o" | grep -E 'before rc_env_lockdown|never calls rc_env_lockdown')"
+[ -z "$l1b" ] && ok "L1 no external command before rc_env_lockdown" || bad "L1 external command before rc_env_lockdown: ${l1b:0:160}"
+sed '2i date >/dev/null' "$S" >"$l1t/needle.sh"
+python3 -I "$HERE/channel_census.py" lint "$HERE/channels.tsv" "$l1t/needle.sh" 2>&1 | grep -q 'before rc_env_lockdown: needle.sh:2 date' \
+  && ok "L1 needle: a date inserted at line 2 is found" || bad "L1 needle: a date inserted at line 2 is not found"
+rm -rf -- "${l1t:?}"
 echo "RESULT: pass=$pass fail=$fail"
 [ "$fail" -eq 0 ]

@@ -29,8 +29,8 @@
 # (token variable unset = SKIPPED-NO-TOKEN, bad token charset, tag not in local
 # git, jq/curl missing, no matching changelog section), 4 API/network failure.
 # A missing token is reported as SKIPPED-NO-TOKEN, never as success (§11.4.201).
+set +x   # first: an inherited xtrace (bash -x, SHELLOPTS=xtrace) traces this one line only
 set -u
-set +x
 LC_ALL=C; export LC_ALL
 
 TAG="" NOTES_FILE="" TITLE="" BASE_URL="https://git.m3w.org" REPO="Helix/constitution"
@@ -40,7 +40,9 @@ DIE_FD=2
 die() { local rc="$2"; printf 'release_publish_gitea: %s\n' "$1" >&"$DIE_FD"; exit "${rc:-2}"; }
 # the one redact-then-cut helper for external-command output (round 3, CON-234 n-4 class)
 # shellcheck source=scripts/release/redact_cut.sh
-. "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/release/redact_cut.sh" || die "cannot load release/redact_cut.sh" 3
+_rc_d="${BASH_SOURCE[0]}"; case "$_rc_d" in */*) _rc_d="${_rc_d%/*}" ;; *) _rc_d=. ;; esac   # no external command before the lockdown (round 6)
+. "$(cd "$_rc_d" && pwd)/release/redact_cut.sh" || die "cannot load release/redact_cut.sh" 3
+rc_env_lockdown   # children get an allow-listed environment (round 6, K3); this shell keeps the values
 rc_git_env   # no git trace anywhere, no terminal prompt, GIT_TRACE_REDACT=1
 
 need_val() { [ "$1" -ge 2 ] || die "option $2 needs a value" 2; }
@@ -56,33 +58,41 @@ while [ $# -gt 0 ]; do
     --prerelease) PRERELEASE=true; shift ;;
     --draft) DRAFT=true; shift ;;
     --dry-run) DRY=1; shift ;;
-    -h|--help) sed -n '2,29p' "$0"; exit 0 ;;
+    -h|--help) HELP=1; shift ;;   # printed after the token is dropped (round 6: no external command before)
     *) if [[ $1 =~ ^--?[A-Za-z][A-Za-z0-9-]{0,40}$ ]]; then die "unknown argument: $1" 2
        else die "unknown argument (not shown: it is not shaped like an option)" 2; fi ;;
   esac
 done
 
+[[ $TOKEN_VAR =~ ^[A-Z_][A-Z0-9_]*$ ]] || die "--token-var must be an env var NAME" 2
+# Read the token once, drop it from the environment so no child inherits it. The holding variable is unset
+# first, so it is never exported (a caller's exported variable of the same name would otherwise keep its
+# export attribute and hand the token to every child). Round 6 (X11): this runs right after the argument loop,
+# before the first external command, because --token-var may name a variable on the rc_env_lockdown
+# allow-list (GH_HOST, say), which the lockdown leaves exported.
+unset -v _rpg_tok
+_rpg_tok="${!TOKEN_VAR:-}"
+unset "$TOKEN_VAR" 2>/dev/null || true
+if [ "${HELP:-0}" -eq 1 ]; then sed -n '2,29p' "$0"; exit 0; fi
 [ -n "$TAG" ] || die "--tag is required" 2
 printf '%s' "$TAG" | grep -Eq '^[A-Za-z0-9][A-Za-z0-9._-]*$' || die "tag has unsafe characters: refusing" 2
 printf '%s' "$REPO" | grep -Eq '^[A-Za-z0-9][A-Za-z0-9._-]*/[A-Za-z0-9][A-Za-z0-9._-]*$' || die "repo must be OWNER/REPO" 2
 case "$REPO" in *..*|./*|*/.) die "repo has dot segments: refusing" 2 ;; esac
-printf '%s' "$TOKEN_VAR" | grep -Eq '^[A-Z_][A-Z0-9_]*$' || die "--token-var must be an env var NAME" 2
-# https always; plain http only for an exact loopback host:port with nothing after it.
+# The URL must be exactly scheme://host[:port] (rc_safe_url: no userinfo, no path, no query; round 6, K4 wires
+# the helper here), https always, plain http only for a loopback host with a port.
 SCHEME_OK=0
-if printf '%s' "$BASE_URL" | grep -Eq '^https://[A-Za-z0-9.-]+(:[0-9]{1,5})?/?$'; then SCHEME_OK=1; PROTO='=https'
-elif printf '%s' "$BASE_URL" | grep -Eq '^http://(127\.0\.0\.1|localhost|\[::1\]):[0-9]{1,5}/?$'; then SCHEME_OK=1; PROTO='=http'; fi
+if [ "$(rc_safe_url "$BASE_URL")" = "${BASE_URL%/}" ]; then
+  case "$BASE_URL" in
+    https://*) SCHEME_OK=1; PROTO='=https' ;;
+    http://127.0.0.1:[0-9]*|http://localhost:[0-9]*|http://\[::1\]:[0-9]*) SCHEME_OK=1; PROTO='=http' ;;
+  esac
+fi
 [ "$SCHEME_OK" -eq 1 ] || die "base URL must be https://host[:port] (or http://127.0.0.1|localhost|[::1]:port for tests), no userinfo, no path" 2
 BASE_URL="${BASE_URL%/}"
 command -v jq >/dev/null 2>&1 || die "jq is required" 3
 command -v curl >/dev/null 2>&1 || die "curl is required" 3
 git rev-parse -q --verify "refs/tags/$TAG" >/dev/null 2>&1 || die "tag $TAG does not exist in this repository" 3
 
-# Read the token once, drop it from the environment so no child inherits it. The holding variable is unset
-# first, so it is never exported (a caller's exported variable of the same name would otherwise keep its
-# export attribute and hand the token to every child).
-unset -v _rpg_tok
-_rpg_tok="${!TOKEN_VAR:-}"
-unset "$TOKEN_VAR" 2>/dev/null || true
 if [ -z "$_rpg_tok" ] && [ "$DRY" -eq 0 ]; then
   printf 'SKIPPED-NO-TOKEN: env var %s is not set; nothing was published\n' "$TOKEN_VAR" >&2
   exit 3
@@ -159,7 +169,7 @@ api() { # method path [payload-file]
 
 update_release() { # id
   local id="$1"
-  printf '%s' "$id" | grep -Eq '^[0-9]+$' || die "unexpected release id in API response" 4
+  [[ $id =~ ^[0-9]{1,20}$ ]] || die "unexpected release id in API response (not shown)" 4   # one line of digits (X6)
   api PATCH "/releases/$id" "$W/payload.json" || exit 4
   [ "$API_CODE" = "200" ] || die "update failed: HTTP $API_CODE" 4
   printf 'UPDATED release %s (id %s) on %s/%s\n' "$TAG" "$id" "$BASE_URL" "$REPO"
@@ -173,7 +183,7 @@ case "$API_CODE" in
     case "$API_CODE" in
       201) NEWID="$(printf '%s' "$API_BODY" | jq -r '.id // empty' 2>/dev/null)"
            # a server-returned value is printed only when it is the number it must be (round 4, I-4)
-           printf '%s' "$NEWID" | grep -Eq '^[0-9]+$' || die "release created but the API returned no numeric id; check it on $BASE_URL/$REPO" 4
+           [[ $NEWID =~ ^[0-9]{1,20}$ ]] || die "release created but the API returned no numeric id; check it on $BASE_URL/$REPO" 4
            printf 'CREATED release %s (id %s) on %s/%s\n' "$TAG" "$NEWID" "$BASE_URL" "$REPO" ;;
       409) # created concurrently or not visible to the tag lookup: re-read once and update
         api GET "/releases/tags/$TAG" || exit 4

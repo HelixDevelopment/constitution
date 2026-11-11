@@ -56,15 +56,28 @@
 # validated and never echoed when they are invalid.
 # Network commands are bounded by RELEASE_NET_TIMEOUT seconds (default 600) through timeout(1), plus a
 # low-speed limit for git's HTTP transport; a timeout is reported with the reason class "timeout".
+# timeout(1) runs WITHOUT --foreground (round 6, K2): it puts the command in its own process group and, at the
+# deadline, signals that whole group, so git's transport helpers (git remote-https, git-remote-https) die with
+# git instead of keeping the captured stderr pipe open. A signal sent to this script is acted on when the
+# running network command ends, at the latest RELEASE_NET_TIMEOUT + 10 seconds later. An interactive ssh
+# passphrase prompt cannot be answered from that group (use an ssh agent).
+# Credentials (round 6, K1, K3): a remote URL that holds a user name or password ("https://u:p@h/r",
+# "https://TOKEN@h/r", "ssh://u:p@h/r") is refused before any network command, because git passes the URL,
+# userinfo included, in the argv of its transport helper, which every local user can read in /proc. Use a git
+# credential helper, an ssh key (ssh agent) or GIT_ASKPASS. The environment of every child is an allow-list
+# (rc_env_lockdown): a caller's M3W_GITEA_TOKEN reaches the gitea publisher only, GH_TOKEN and GITLAB_TOKEN reach
+# nothing (gh and glab use their own stored login: gh auth login, glab auth login).
+set +x   # first: an inherited xtrace (bash -x, SHELLOPTS=xtrace) traces this one line only
 set -u
-set +x
 LC_ALL=C; export LC_ALL
 
 TAG="" SHA="" REMOTES="" TITLE="" MESSAGE="" PRERELEASE=0 DRY=0 BADGE_CHECK=1
 RELEASES=()
 # The one redact-then-cut helper (round 3); every external-command output printed below goes through it.
 # shellcheck source=scripts/release/redact_cut.sh
-. "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/redact_cut.sh" || { printf 'tag_and_release: cannot load redact_cut.sh\n' >&2; exit 2; }
+_rc_d="${BASH_SOURCE[0]}"; case "$_rc_d" in */*) _rc_d="${_rc_d%/*}" ;; *) _rc_d=. ;; esac   # no external command before the lockdown (round 6)
+. "$(cd "$_rc_d" && pwd)/redact_cut.sh" || { printf 'tag_and_release: cannot load redact_cut.sh\n' >&2; exit 2; }
+rc_env_lockdown   # children get an allow-listed environment: no caller token variable reaches any child (K3)
 rc_git_env   # no git trace anywhere, no terminal prompt, GIT_TRACE_REDACT=1
 usage() { awk 'NR>1 && /^#/{print; next} NR>1{exit}' "$0"; }
 die_usage() { printf 'tag_and_release: %s\n' "$1" >&2; printf 'RESULT: USAGE\n'; exit 2; }
@@ -133,13 +146,18 @@ finish() {
 }
 trap finish EXIT
 trap 'exit 129' HUP; trap 'exit 130' INT; trap 'exit 143' TERM
-# Network commands. nt CMD...: CMD bounded by RELEASE_NET_TIMEOUT (--foreground keeps the terminal and the
-# signal traps of this script; -k 10 kills a command that ignores TERM). net ARGS...: git with a low-speed
-# limit for the HTTP transport, bounded the same way.
+# Network commands. nt CMD...: CMD bounded by RELEASE_NET_TIMEOUT; timeout(1) runs without --foreground, so the
+# command and every process it starts are in timeout's own process group and all of them get the signal at the
+# deadline (round 6, K2: with --foreground only the direct child was signalled and git's transport helpers kept
+# running); -k 10 sends KILL to the group when TERM was not enough. net ARGS...: git with a low-speed limit for
+# the HTTP transport, bounded the same way. pub ARGS...: the gitea publisher, the one child that receives the
+# caller's M3W_GITEA_TOKEN (exported in this command-substitution subshell only); it is not run under timeout(1),
+# so the token is in no other process's environment; its own curl calls are bounded (-m 60 --connect-timeout 20).
 if command -v timeout >/dev/null 2>&1; then HAVE_TIMEOUT=1
 else HAVE_TIMEOUT=0; printf 'tag_and_release: WARNING timeout(1) not found; network commands are not time-bounded\n' >&3; fi
-nt() { if [ "$HAVE_TIMEOUT" -eq 1 ]; then timeout --foreground -k 10 "$NET_TIMEOUT" "$@"; else "$@"; fi; }
+nt() { if [ "$HAVE_TIMEOUT" -eq 1 ]; then timeout -k 10 "$NET_TIMEOUT" "$@"; else "$@"; fi; }
 net() { nt git -c http.lowSpeedLimit=1000 -c http.lowSpeedTime=60 "$@"; }
+pub() { if [ -n "${M3W_GITEA_TOKEN+x}" ]; then export M3W_GITEA_TOKEN; fi; bash scripts/release_publish_gitea.sh "$@"; }
 # xcls OUTPUT RC: the reason class of a failed network command (never any byte of OUTPUT)
 xcls() {
   if [ "$HAVE_TIMEOUT" -eq 1 ] && { [ "$2" -eq 124 ] || [ "$2" -eq 137 ]; }; then printf 'timeout'
@@ -163,6 +181,10 @@ SHA="$FULL"
 declare -A RMAIN
 for r in $REMOTES; do
   git remote get-url "$r" >/dev/null 2>&1 || abort "remote $r is not configured"
+  # K1: every fetch and push URL of the remote (after insteadOf) must be free of a user name or password
+  while IFS= read -r u; do
+    if rc_url_has_userinfo "$u"; then abort "remote $r has a URL with a user name or password in it; git would put it in the argv of its transport helper, which every local user can read (the URL is not shown); use a credential helper, an ssh key or GIT_ASKPASS instead"; fi
+  done < <(git remote get-url --all "$r" 2>/dev/null; git remote get-url --push --all "$r" 2>/dev/null)
   # No destination refspec and no "+": the fetched tip lands in FETCH_HEAD only.
   x_fetch="$(net fetch -q --no-tags "$r" refs/heads/main 2>&1 >/dev/null)"; frc=$?
   [ "$frc" -eq 0 ] || abort "fetch of $r main failed $(withheld git "$frc" "$(xcls "$x_fetch" "$frc")")"
@@ -291,9 +313,9 @@ for spec in "${RELEASES[@]+"${RELEASES[@]}"}"; do
       base="${target%:*}"; repo="${target##*:}"
       args=(--tag "$TAG" --notes-file "$NOTES" --title "$PRE_TITLE" --base-url "$base" --repo "$repo")
       [ "$PRERELEASE" -eq 1 ] && args+=(--prerelease)
-      # The publisher has its own network timeouts; nt is the outer bound. Only its own
+      # The publisher has its own network timeouts (pub, above). Only its own
       # "release_publish_gitea: " lines are printed (any other line could come from curl or git).
-      x_gitea="$(nt bash scripts/release_publish_gitea.sh "${args[@]}" 2>&1 >/dev/null)"; rc=$?
+      x_gitea="$(pub "${args[@]}" 2>&1 >/dev/null)"; rc=$?
       gmsg="$(own1 "$x_gitea" 200)"; [ -n "$gmsg" ] || gmsg="(no message of the publisher's own)"
       # rc 3 is a GAP only when the publisher says SKIPPED-NO-TOKEN (no credential); every other rc 3
       # (bad token charset, jq/curl missing, tag absent, no notes) is a configuration failure (review m-9)

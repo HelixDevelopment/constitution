@@ -10,6 +10,9 @@
 # Usage: bash tests/release/test_tag_and_release.sh        (TAR_SCRIPT=<path> tests another copy)
 # Exit 0 when every case passes, 1 otherwise. Prints "RESULT: pass=N fail=M".
 set -u
+# round 6 (K3): the release scripts pass an allow-listed environment to their children; the state-file
+# variables of the test doubles are added to that list here (rc_env_lockdown refuses credential-like names)
+export RELEASE_ENV_KEEP="STUB_LOG STUB_STATE GITEA_MODE READY SEEN"
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"; ROOT="$(cd "$HERE/../.." && pwd)"
 S="${TAR_SCRIPT:-$ROOT/scripts/release/tag_and_release.sh}"
 pass=0; fail=0
@@ -452,9 +455,125 @@ xl="$(grep -vE '^[[:space:]]*#' "$S" | grep -E '\$\{?x_')"
 badl="$(printf '%s\n' "$xl" | grep -vE '^[[:space:]]*x_[a-z]+="\$\((net|nt) ' | grep -vE 'xcls "\$x_[a-z]+" "\$[a-z]+"' | grep -vE 'case "\$x_[a-z]+" in' | grep -vE 'own1 "\$x_[a-z]+" [0-9]+' | grep -vE "printf '%s\\\\n' \"\\\$x_[a-z]+\" \\| grep -q '\\^SKIPPED-NO-TOKEN:'")"
 [ -z "$badl" ] && ok "C40 every use of a captured output is a classification, a decision or the own-line filter" || bad "C40 a captured output is used another way: $badl"
 
+# ---- round 6 (structural: secrets through channels other than printed output, K1-K3, X7, X15, X17) ----
+NP="$HERE/net_probe.py"
+# jq-free reader of the probe's JSON: npq FILE EXPR (a python expression over d)
+npq() { python3 -I -c 'import json,sys; d=json.load(open(sys.argv[1])); print(eval(sys.argv[2]))' "$1" "$2"; }
+# C41 (K2) REAL git against a local listener that accepts and never answers, http and https: the run ends at
+# the deadline (RELEASE_NET_TIMEOUT=3) with the class "timeout", and no git process of this run is left behind.
+# Control needles: the probe saw a git transport helper (git-remote-http/https or "git remote-http") while
+# the run was hanging. RED on the round-5 script: about 60 s (http) and 300 s (https), helpers left running.
+for sch in http https; do
+  mk "c41$sch"; MK41="zzhang41$sch$$"
+  git -C "$D/w" remote set-url r1 "$sch://127.0.0.1:@PORT@/$MK41.git"
+  # the remote URL holds the port only at run time; the probe replaces @PORT@ in the argv, so a wrapper sets it
+  printf '#!/bin/sh\ngit -C "$1" remote set-url r1 "%s://127.0.0.1:$PROBE_PORT/%s.git" && cd "$1" && exec bash "$2" --tag "$3" --sha "$4" --remotes "r1 r2" --no-badge-check --dry-run\n' "$sch" "$MK41" >"$D/run41.sh"
+  RELEASE_NET_TIMEOUT=3 python3 -I "$NP" drive hang "$MK41" "$D/p41.json" -- sh "$D/run41.sh" "$D/w" "$S" "$TAG" "$REL" >/dev/null 2>&1
+  r41="$(npq "$D/p41.json" 'd["rc"]')"; e41="$(npq "$D/p41.json" 'int(d["elapsed"])')"
+  h41="$(npq "$D/p41.json" 'sum(1 for s in d["samples"] if any("remote-http" in a or a in ("remote-https","remote-http") for a in s["argv"][:3]))')"
+  chk "C41 $sch: a hung fetch through real git: exit 1" "$r41" 1
+  [ "$h41" -ge 1 ] && ok "C41 $sch: a git transport helper was running during the hang (control needle)" || bad "C41 $sch: a git transport helper was running during the hang (control needle)"
+  [ "$e41" -lt 10 ] && ok "C41 $sch: the run ends within the deadline + 7 s (${e41}s)" || bad "C41 $sch: the run ends within the deadline + 7 s (${e41}s)"
+  npq "$D/p41.json" 'd["output"]' | grep -q '^ABORT fetch of r1 main failed (git exit 124, reason class: timeout' && ok "C41 $sch: the abort says timeout (positive needle)" || bad "C41 $sch: the abort says timeout (positive needle)"
+  chk "C41 $sch: no git process of the run is left (the whole process group got the signal)" "$(npq "$D/p41.json" 'len(d["leftover"])')" 0
+done
+# C42 (K1) a remote URL with a user name or password is refused before any network command; the URL is not shown
+mk c42; mkdir -p "$W/netbin"; printf '#!/bin/sh\nfor a in "$@"; do case "$a" in fetch|push|ls-remote) echo net >>"$NETLOG";; esac; done\nexec "%s" "$@"\n' "$REALGIT" >"$W/netbin/git"
+chmod +x "$W/netbin/git"; NETLOG="$D/net.log"
+for u in 'https://u:ZZK1a@h.invalid/r.git' 'https://ZZK1b@h.invalid/r.git' 'http://u:ZZK1c@127.0.0.1:1/r.git' 'ssh://u:ZZK1d@h.invalid/r.git' 'u:ZZK1e@h.invalid:r.git' 'HTTPS://ZZK1f@h.invalid/r' 'ssh://u%3AZZK1g@h.invalid/r'; do
+  git -C "$D/w" remote set-url r1 "$u"; : >"$NETLOG"
+  OUT="$(cd "$D/w" && NETLOG="$NETLOG" RELEASE_ENV_KEEP="NETLOG" PATH="$W/netbin:$PATH" bash "$S" --tag "$TAG" --sha "$REL" --remotes "r1 r2" --no-badge-check --dry-run 2>&1)"; RC=$?
+  chk "C42 userinfo URL refused: exit 1 (${u%%:*})" "$RC" 1
+  printf '%s\n' "$OUT" | grep -q '^ABORT remote r1 has a URL with a user name or password in it' && ok "C42 the refusal names the remote (positive needle, ${u%%:*})" || bad "C42 the refusal names the remote (positive needle, ${u%%:*}): $OUT"
+  printf '%s\n' "$OUT" | grep -q 'ZZK1' && bad "C42 the URL is not shown (${u%%:*})" || ok "C42 the URL is not shown (${u%%:*})"
+  [ -s "$NETLOG" ] && bad "C42 no network command ran (${u%%:*})" || ok "C42 no network command ran (${u%%:*})"
+done
+git -C "$D/w" remote set-url r1 "$D/r1.git"; git -C "$D/w" remote set-url --push r1 'https://u:ZZK1h@h.invalid/r.git'
+run --dry-run; chk "C42 a push URL with userinfo is refused too" "$RC" 1
+printf '%s\n' "$OUT" | grep -q 'ZZK1h' && bad "C42 the push URL is not shown" || ok "C42 the push URL is not shown"
+git -C "$D/w" remote set-url --delete --push r1 'https://u:ZZK1h@h.invalid/r.git'; git -C "$D/w" config "url.https://u:ZZK1i@h.invalid/.insteadOf" "zzalias:"
+git -C "$D/w" remote set-url r1 zzalias:r.git; run --dry-run; chk "C42 an insteadOf rewrite that adds userinfo is refused" "$RC" 1
+printf '%s\n' "$OUT" | grep -q 'ZZK1i' && bad "C42 the rewritten URL is not shown" || ok "C42 the rewritten URL is not shown"
+git -C "$D/w" config --unset "url.https://u:ZZK1i@h.invalid/.insteadOf"
+for u in 'ssh://git@h.invalid/r.git' 'git@h.invalid:r.git'; do
+  git -C "$D/w" remote set-url r1 "$u"; RELEASE_NET_TIMEOUT=20 run --dry-run
+  printf '%s\n' "$OUT" | grep -q '^ABORT fetch of r1 main failed' && ok "C42 control: a user name without a password is accepted ($u reaches the fetch)" || bad "C42 control: $u should reach the fetch: $OUT"
+done
+# C43 (K1, K3) REAL git with a credential helper against a listener that asks for Basic auth and then hangs: no
+# descendant process holds the password in its argv, and no descendant holds a caller token in its environment.
+# Control needles: the listener received the Basic header built from the helper's password (the route works),
+# and a transport helper was among the samples.
+mk c43; MK43="zzauth43$$"; HELPER="$D/cred_helper.sh"
+printf '#!/bin/sh\n[ "$1" = get ] || exit 0\ncat "%s"\n' "$D/cred.txt" >"$HELPER"; chmod +x "$HELPER"; printf 'username=u43\npassword=ZZCREDPW43\n' >"$D/cred.txt"
+git -C "$D/w" config credential.helper "$HELPER"
+printf '#!/bin/sh\ngit -C "$1" remote set-url r1 "http://127.0.0.1:$PROBE_PORT/%s.git" && cd "$1" && exec bash "$2" --tag "$3" --sha "$4" --remotes "r1 r2" --no-badge-check --dry-run\n' "$MK43" >"$D/run43.sh"
+M3W_GITEA_TOKEN=ZZM3W43ENV XYZ_TOKEN=ZZXYZ43ENV GH_TOKEN=ZZGH43ENV GITLAB_TOKEN=ZZGL43ENV _rpg_tok=ZZRPG43ENV GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=http.extraHeader GIT_CONFIG_VALUE_0='X-Zz: ZZXH43ENV' \
+  RELEASE_NET_TIMEOUT=4 python3 -I "$NP" drive auth "$MK43" "$D/p43.json" -- sh "$D/run43.sh" "$D/w" "$S" "$TAG" "$REL" >/dev/null 2>&1
+chk "C43 the listener got the Basic header of the credential helper (control needle)" "$(npq "$D/p43.json" 'd["auth_header"]')" "$(python3 -I "$NP" basic u43 ZZCREDPW43)"
+[ "$(npq "$D/p43.json" 'sum(1 for s in d["samples"] if any("remote-http" in a for a in s["argv"][:3]))')" -ge 1 ] && ok "C43 a transport helper was sampled (control needle)" || bad "C43 a transport helper was sampled (control needle)"
+[ "$(npq "$D/p43.json" 'sum(1 for s in d["samples"] if s["env"] is not None)')" -ge 3 ] && ok "C43 the environments of the descendants were read (control needle)" || bad "C43 the environments of the descendants were read (control needle)"
+chk "C43 no descendant argv holds the password" "$(npq "$D/p43.json" 'sum(1 for s in d["samples"] if "ZZCREDPW43" in " ".join(s["argv"]))')" 0
+# /proc/PID/environ is the environment a process was STARTED with: the wrapper sh, the tag script and its forked
+# subshells (same argv as the script) were started by the caller with these values, so they are not children the
+# script gave a token to; every other descendant (timeout, git, git-remote-http, ...) is checked
+chk "C43 no child the script started holds a caller token or header value in its environment" "$(npq "$D/p43.json" 'sum(1 for s in d["samples"] if not ("run43.sh" in " ".join(s["argv"]) or any(a.endswith("tag_and_release.sh") for a in s["argv"][:2])) for e in (s["env"] or []) if any(z in e for z in ("ZZM3W43","ZZXYZ43","ZZGH43","ZZGL43","ZZRPG43","ZZXH43","ZZCREDPW43")))')" 0
+[ "$(npq "$D/p43.json" 'sum(1 for s in d["samples"] if not ("run43.sh" in " ".join(s["argv"]) or any(a.endswith("tag_and_release.sh") for a in s["argv"][:2])) and s["env"] is not None)')" -ge 2 ] && ok "C43 children of the script were checked (control needle)" || bad "C43 children of the script were checked (control needle)"
+[ "$(npq "$D/p43.json" 'sum(1 for s in d["samples"] if any(a.endswith("tag_and_release.sh") for a in s["argv"][:2]) and any("ZZM3W43ENV" in e for e in (s["env"] or [])))')" -ge 1 ] && ok "C43 the instrument sees a token in an environment (positive needle: the script's own start environment)" || bad "C43 the instrument sees a token in an environment (positive needle)"
+chk "C43 the hung authenticated fetch ends at the deadline: exit 1" "$(npq "$D/p43.json" 'd["rc"]')" 1
+chk "C43 no git process of the run is left" "$(npq "$D/p43.json" 'len(d["leftover"])')" 0
+git -C "$D/w" config --unset credential.helper
+# C44 (K3) the environment of timeout, git, gh, glab and the gitea publisher: a caller's M3W_GITEA_TOKEN reaches
+# the publisher only; GH_TOKEN, GITLAB_TOKEN, any other *_TOKEN and _rpg_tok reach nothing. Recorders on PATH write
+# each child's environment and then exec the real command (or the unit-class gh/glab/publisher doubles).
+mkg c44; mkdir -p "$W/envbin"
+for c in git timeout; do printf '#!/bin/sh\nenv >>"$ENVLOG.%s"\nexec "%s" "$@"\n' "$c" "$(command -v "$c")" >"$W/envbin/$c"; done
+for c in gh glab; do printf '#!/bin/sh\nenv >>"$ENVLOG.%s"\nexec "%s" "$@"\n' "$c" "$W/bin/$c" >"$W/envbin/$c"; done
+chmod +x "$W/envbin/"*
+sed -i '2i env >>"$ENVLOG.pub"' "$D/w/scripts/release_publish_gitea.sh"; ( cd "$D/w" && "${G[@]}" commit -q -am envrec ); REL="$(git -C "$D/w" rev-parse HEAD)"
+OUT="$(cd "$D/w" && ENVLOG="$D/env" STUB_LOG="$D/stub.log" STUB_STATE="$D/stub.state" RELEASE_ENV_KEEP="ENVLOG STUB_LOG STUB_STATE" PATH="$W/envbin:$PATH" \
+  M3W_GITEA_TOKEN=ZZM3W44ENV GH_TOKEN=ZZGH44ENV GITLAB_TOKEN=ZZGL44ENV XYZ_TOKEN=ZZXYZ44ENV _rpg_tok=ZZRPG44ENV \
+  bash "$S" --tag "$TAG" --sha "$REL" --remotes "r1 r2" --no-badge-check --release github:r1:acc/one --release gitlab:r2:grp/two --release "$GSPEC" 2>&1)"; RC=$?
+chk "C44 run with every kind of release: exit 0" "$RC" 0
+for c in git timeout gh glab pub; do [ -s "$D/env.$c" ] && ok "C44 the environment of $c was recorded (control needle)" || bad "C44 the environment of $c was recorded (control needle)"; done
+grep -q '^M3W_GITEA_TOKEN=ZZM3W44ENV$' "$D/env.pub" && ok "C44 the publisher receives M3W_GITEA_TOKEN (the intended child)" || bad "C44 the publisher receives M3W_GITEA_TOKEN (the intended child)"
+for c in git timeout gh glab; do grep -q 'ZZM3W44\|ZZGH44\|ZZGL44\|ZZXYZ44\|ZZRPG44' "$D/env.$c" && bad "C44 no caller token in the environment of $c" || ok "C44 no caller token in the environment of $c"; done
+grep -q 'ZZGH44\|ZZGL44\|ZZXYZ44\|ZZRPG44' "$D/env.pub" && bad "C44 the publisher receives no other caller token" || ok "C44 the publisher receives no other caller token"
+# C45 (X15) the tag script switches an inherited xtrace off at once: under bash -x, and with SHELLOPTS=xtrace
+# exported, at most the one "+ set +x" trace line appears. Control: bash -x of a two-line script does trace.
+printf 'true\ntrue\n' >"$D/two.sh"; [ "$(bash -x "$D/two.sh" 2>&1 | grep -c '^+')" -ge 2 ] && ok "C45 control: bash -x traces (instrument sees trace lines)" || bad "C45 control: bash -x traces"
+mk c45; OUT="$(cd "$D/w" && bash -x "$S" --tag "$TAG" --sha "$REL" --remotes "r1 r2" --no-badge-check --dry-run 2>&1)"; RC=$?
+chk "C45 bash -x dry run: exit 0" "$RC" 0
+[ "$(printf '%s\n' "$OUT" | grep -c '^+')" -le 1 ] && ok "C45 bash -x: at most one trace line" || bad "C45 bash -x: $(printf '%s\n' "$OUT" | grep -c '^+') trace lines"
+OUT="$(cd "$D/w" && env SHELLOPTS=xtrace bash "$S" --tag "$TAG" --sha "$REL" --remotes "r1 r2" --no-badge-check --dry-run 2>&1)"
+[ "$(printf '%s\n' "$OUT" | grep -c '^+')" -le 1 ] && ok "C45 SHELLOPTS=xtrace: at most one trace line" || bad "C45 SHELLOPTS=xtrace: $(printf '%s\n' "$OUT" | grep -c '^+') trace lines"
+# C46 (X17) only a line that STARTS with "release_publish_gitea: " is the publisher's own; the same text inside
+# another line (curl, git) is not printed
+mkg c46; sed -i 's/^  owncred) /  notown) echo "curl: ZZNOTOWN46 release_publish_gitea: ZZPAYLOAD46" >\&2; echo "release_publish_gitea: API failure" >\&2; exit 4 ;;\n  owncred) /' "$D/w/scripts/release_publish_gitea.sh"
+( cd "$D/w" && "${G[@]}" commit -q -am notown ); REL="$(git -C "$D/w" rev-parse HEAD)"
+GITEA_MODE=notown run --release "$GSPEC"
+printf '%s\n' "$OUT" | grep -q "^FAIL RELEASE $GSPEC failed rc=4: release_publish_gitea: API failure" && ok "C46 the own line is printed (positive needle)" || bad "C46 the own line is printed (positive needle): $OUT"
+printf '%s\n' "$OUT" | grep -q 'ZZPAYLOAD46\|ZZNOTOWN46' && bad "C46 a line that only contains the prefix is not printed" || ok "C46 a line that only contains the prefix is not printed"
+# C47 (X7) every network git command carries the low-speed bound (http.lowSpeedLimit=1000, http.lowSpeedTime=60)
+mk c47; printf '#!/bin/sh\nfor a in "$@"; do case "$a" in fetch|push|ls-remote) printf "%%s\\n" "$*" >>"$NETLOG"; break;; esac; done\nexec "%s" "$@"\n' "$REALGIT" >"$W/netbin/git"; chmod +x "$W/netbin/git"
+: >"$D/net47.log"; OUT="$(cd "$D/w" && NETLOG="$D/net47.log" RELEASE_ENV_KEEP=NETLOG PATH="$W/netbin:$PATH" bash "$S" --tag "$TAG" --sha "$REL" --remotes "r1 r2" --no-badge-check 2>&1)"; RC=$?
+chk "C47 run: exit 0" "$RC" 0
+[ "$(grep -c . "$D/net47.log")" -ge 6 ] && ok "C47 network git commands were recorded (control needle)" || bad "C47 network git commands were recorded (control needle)"
+chk "C47 every network git command has both low-speed settings" "$(grep -vc -- '-c http.lowSpeedLimit=1000 -c http.lowSpeedTime=60 ' "$D/net47.log")" 0
+
 
 # C12 the script never forces (static check of the source)
 if grep -vE '^[[:space:]]*#' "$S" | grep -nE -- '--force|\+refs/|git push[^#]*[[:space:]]\+[A-Za-z0-9]|tag -d|push --delete|push[^#]* :refs' >/dev/null; then bad "C12 no force/delete in script"; else ok "C12 no force/delete in script"; fi
 
+# L1 (round 6, K5 class): no external command runs before rc_env_lockdown in the script under test. The census lint
+# runs on this copy; only its order findings count here (the table rows are checked by test_channel_census.sh).
+l1t="$(mktemp -d "${TMPDIR:-/tmp}/l1.XXXXXX")"; : "${l1t:?}"
+l1o="$(python3 -I "$HERE/channel_census.py" lint "$HERE/channels.tsv" "$S" 2>&1)"
+case "$l1o" in *BLIND*|*"CENSUS invocations=0 "*|"") bad "L1 the lint is blind on $(basename "$S")" ;; *) ok "L1 the lint sees $(basename "$S") (control)" ;; esac
+l1b="$(printf '%s\n' "$l1o" | grep -E 'before rc_env_lockdown|never calls rc_env_lockdown')"
+[ -z "$l1b" ] && ok "L1 no external command before rc_env_lockdown" || bad "L1 external command before rc_env_lockdown: ${l1b:0:160}"
+sed '2i date >/dev/null' "$S" >"$l1t/needle.sh"
+python3 -I "$HERE/channel_census.py" lint "$HERE/channels.tsv" "$l1t/needle.sh" 2>&1 | grep -q 'before rc_env_lockdown: needle.sh:2 date' \
+  && ok "L1 needle: a date inserted at line 2 is found" || bad "L1 needle: a date inserted at line 2 is not found"
+rm -rf -- "${l1t:?}"
 echo "RESULT: pass=$pass fail=$fail"
 [ "$fail" -eq 0 ]

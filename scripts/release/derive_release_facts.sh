@@ -23,15 +23,17 @@
 # facts are buffered and printed only when every query succeeded; on exit 3 stdout stays empty.
 # Verified count boundary: an item closed ON the previous tag's date is not counted (the tag date
 # has day granularity, so a same-day closure cannot be shown to postdate the tag).
+set +x   # first: an inherited xtrace (bash -x, SHELLOPTS=xtrace) traces this one line only
 set -u
-set +x
 LC_ALL=C; export LC_ALL
-BASE="" PREV="" REMOTES="" TODAY="$(date +%F)"
+BASE="" PREV="" REMOTES="" TODAY=""
 DIE_FD=2
 die() { printf 'derive_release_facts: %s\n' "$1" >&"$DIE_FD"; exit "$2"; }
 # the one redact-then-cut helper for external-command output (round 3, CON-234 n-4 class)
 # shellcheck source=scripts/release/redact_cut.sh
-. "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/redact_cut.sh" || die "cannot load redact_cut.sh" 3
+_rc_d="${BASH_SOURCE[0]}"; case "$_rc_d" in */*) _rc_d="${_rc_d%/*}" ;; *) _rc_d=. ;; esac   # no external command before the lockdown (round 6)
+. "$(cd "$_rc_d" && pwd)/redact_cut.sh" || die "cannot load redact_cut.sh" 3
+rc_env_lockdown   # children get an allow-listed environment (round 6, K3)
 rc_git_env   # no git trace anywhere, no terminal prompt, GIT_TRACE_REDACT=1
 while [ $# -gt 0 ]; do
   case "$1" in
@@ -53,6 +55,7 @@ _n=0
 for _r in $REMOTES; do
   _n=$((_n + 1)); [[ $_r =~ ^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$ ]] || die "remote name number $_n in --remotes has unsafe characters (not shown)" 2
 done
+[ -n "$TODAY" ] || TODAY="$(date +%F)"   # after the lockdown: date gets the allow-listed environment
 printf '%s' "$TODAY" | grep -Eq '^[0-9]{4}-[0-9]{2}-[0-9]{2}$' || die "--today must be YYYY-MM-DD" 2
 command -v sqlite3 >/dev/null 2>&1 || die "sqlite3 is required" 3
 B="$(git rev-parse -q --verify "$BASE^{commit}")" || die "base $BASE is not a commit" 3
