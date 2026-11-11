@@ -36,13 +36,33 @@ printf '@@date\nd\n@@block\nx\n@@typo\ny\n' >"$W/m4.txt"; run "$W/t.md" "$W/f.tx
 grep -v '^base=' "$W/f.txt" >"$W/f2.txt"; run "$W/t.md" "$W/f2.txt" "$W/m.txt"
 [ "$RC" = 3 ] && grep -q '\bbase\b' "$W/err" && ok "missing fact refused" || bad "missing fact refused ($RC)"
 run "$W/t.md" "$W/f.txt"; [ "$RC" = 2 ] && ok "usage exit 2" || bad "usage exit 2 ($RC)"
-# the real template renders from real facts when every manual key is given (smoke over the shipped files)
+# CON-231 (review m-5): a status or severity value new at cut time must not drop silently; a FACTS
+# count key open_status[...] / open_severity[...] the template does not render is refused
+printf '## v -- {{MANUAL:date}}\nQueued {{open_status[Queued]}}, high {{open_severity[high]}}\n{{MANUAL:block}}\n' >"$W/t5.md"
+printf 'open_status[Queued]=3\nopen_severity[high]=1\nopen_severity_ids[high]=X-1\n' >"$W/f5.txt"
+run "$W/t5.md" "$W/f5.txt" "$W/m.txt"
+[ "$RC" = 0 ] && ok "CON-231 every status/severity key rendered: exit 0" || bad "CON-231 every status/severity key rendered: exit 0 ($RC: $(cat "$W/err"))"
+printf 'open_status[In testing]=2\nopen_severity[critical]=1\n' >>"$W/f5.txt"; run "$W/t5.md" "$W/f5.txt" "$W/m.txt"
+[ "$RC" = 3 ] && [ -z "$OUT" ] && grep -qF 'open_status[In testing]' "$W/err" && grep -qF 'open_severity[critical]' "$W/err" \
+  && ok "CON-231 a status/severity value the template does not render is refused" || bad "CON-231 a status/severity value the template does not render is refused ($RC: $(cat "$W/err"))"
+# the shipped template renders when every key is given (smoke over the shipped file). CON-232 (review
+# m-6): the synthetic case always runs (one value per key named by the template itself); the real-facts
+# case runs when RRE_FACTS names a facts file and otherwise prints an explicit SKIP line (§11.4.3).
 T="$ROOT/docs/release/helixconstitution-v73.4_entry.template.md"
+: >"$W/mall.txt"
+for k in $(sed '1,/-->/d' "$T" | grep -o '{{MANUAL:[^}]*}}' | sed 's/{{MANUAL:\(.*\)}}/\1/' | sort -u); do printf '@@%s\nvalue-%s\n' "$k" "$k" >>"$W/mall.txt"; done
+sed '1,/-->/d' "$T" | grep -o '{{[^}]*}}' | sed 's/^{{\(.*\)}}$/\1/' | grep -v '^MANUAL:' | grep -vx 'states_block\|unmerged_refs_block' | sort -u \
+  | while IFS= read -r k; do printf '%s=value-%s\n' "$k" "$k"; done >"$W/fall.txt"
+nk="$(wc -l <"$W/fall.txt" | tr -d ' ')"
+[ "$nk" -gt 10 ] && ok "shipped template: $nk fact keys named (control: more than 10)" || bad "shipped template: fact keys named ($nk)"
+run "$T" "$W/fall.txt" "$W/mall.txt"
+[ "$RC" = 0 ] && ! printf '%s' "$OUT" | grep -q '{{' && printf '%s\n' "$OUT" | grep -q 'value-count_line' \
+  && ok "shipped template renders from synthetic facts" || bad "shipped template renders from synthetic facts ($RC: $(cat "$W/err"))"
 if [ -n "${RRE_FACTS:-}" ] && [ -f "$RRE_FACTS" ]; then
-  : >"$W/mall.txt"
-  for k in $(sed '1,/-->/d' "$T" | grep -o '{{MANUAL:[^}]*}}' | sed 's/{{MANUAL:\(.*\)}}/\1/' | sort -u); do printf '@@%s\nvalue-%s\n' "$k" "$k" >>"$W/mall.txt"; done
   run "$T" "$RRE_FACTS" "$W/mall.txt"
   [ "$RC" = 0 ] && ! printf '%s' "$OUT" | grep -q '{{' && ok "shipped template renders from real facts" || bad "shipped template renders ($RC: $(cat "$W/err"))"
+else
+  echo "SKIP shipped template renders from real facts: RRE_FACTS is not set to a facts file (run derive_release_facts.sh and set RRE_FACTS=<file> to run it)"
 fi
 echo "RESULT: pass=$pass fail=$fail"
 [ "$fail" -eq 0 ]
