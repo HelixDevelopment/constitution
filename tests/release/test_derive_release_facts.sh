@@ -65,6 +65,38 @@ has "quote state ids exact" "open_states_ids[UN'SET/not-started]=T-011"
 has "other severity unchanged" "open_severity_ids[medium]=T-002 T-003 T-010"
 has "quote: open count" "items_open=6"
 printf '%s\n' "$OUT" | grep -qi 'error\|parse' && bad "no sqlite error printed" || ok "no sqlite error printed"
+# CON-227 (review mutants D1, D5). D5: an item with UNSET reproduction and a SET investigation state
+# counts as an item with a state. D1: an item closed ON the previous tag's date (2026-01-02) is NOT
+# verified since that tag: the tag date has day granularity only, so a same-day closure cannot be
+# shown to postdate the tag and is left out (the rule of the script's header: "after the previous
+# tag's date"; whether that day should count is UNCONFIRMED as an operator decision, the test pins
+# the stated rule).
+sqlite3 -bail "$DB" "INSERT INTO items VALUES ('T-012','Queued','Low','Issues','plain','UNSET','in-progress',NULL);
+INSERT INTO items VALUES ('T-013','Fixed (→ Fixed.md)','Low','Fixed','f','UNSET','UNSET','2026-01-02');" \
+  || { echo "FAIL boundary fixture could not be built"; exit 1; }
+( cd "$R" && "${G[@]}" add -A && "${G[@]}" commit -qm boundary )
+OUT="$(cd "$R" && bash "$S" --base HEAD --prev-tag prev-v1 --today 2026-06-01 2>&1)"; RC=$?
+[ "$RC" = 0 ] && ok "boundary: exit 0" || bad "boundary: exit 0 (got $RC)"
+has "boundary: tag date is the fixture's" "prev_tag_date=2026-01-02"
+has "D5: UNSET reproduction with a set investigation state counts" "open_items_with_any_state=5"
+has "D1: closed on the tag date is not verified since it" "verified_since_prev_ids=T-006"
+has "D1: count line" "count_line=1 verified + 3 provisional (2 overdue)"
+# CON-228: a tracker missing a column the queries need fails closed: exit 3 and NO facts on stdout.
+# One fixture per missing column, so each query wrapper is covered alone: closure_date is read only
+# through q(), body_md only through qa(), reproduction_state through both.
+nm=0
+for col in reproduction_state closure_date body_md; do
+  nm=$((nm+1)); M="$W/mrepo$nm"; "${G[@]}" init -q "$M"; mkdir -p "$M/docs"
+  cols="atm_id TEXT, status TEXT, severity TEXT, current_location TEXT, body_md TEXT, reproduction_state TEXT, investigation_state TEXT, closure_date TEXT"
+  cols="$(printf '%s' "$cols" | sed "s/, $col TEXT//")"
+  sqlite3 -bail "$M/docs/workable_items.db" "CREATE TABLE items ($cols); INSERT INTO items (atm_id,status,severity,current_location) VALUES ('T-001','Queued','Low','Issues');" \
+    || { echo "FAIL missing-column fixture ($col) could not be built"; exit 1; }
+  ( cd "$M" && printf '## Unreleased\n' >CHANGELOG.md && "${G[@]}" add -A && "${G[@]}" commit -qm a && "${G[@]}" tag -a prev-v1 -m prev )
+  MOUT="$(cd "$M" && bash "$S" --base HEAD --prev-tag prev-v1 --today 2026-06-01 2>"$W/merr")"; MRC=$?
+  [ "$MRC" = 3 ] && ok "CON-228 [$col]: missing column exits 3" || bad "CON-228 [$col]: missing column exits 3 (got $MRC)"
+  [ -z "$MOUT" ] && ok "CON-228 [$col]: no partial facts on stdout" || bad "CON-228 [$col]: no partial facts on stdout (got $(printf '%s\n' "$MOUT" | wc -l) lines)"
+  grep -q 'query failed' "$W/merr" && ok "CON-228 [$col]: the refusal is named on stderr" || bad "CON-228 [$col]: the refusal is named on stderr"
+done
 ( cd "$R" && "${G[@]}" rm -q docs/workable_items.db && "${G[@]}" commit -qm rmdb )
 ( cd "$R" && bash "$S" --base HEAD --prev-tag prev-v1 >/dev/null 2>&1 ); [ $? = 3 ] && ok "no tracker exits 3" || bad "no tracker exits 3"
 left="$(find "${TMPDIR:-/tmp}" -maxdepth 1 -name 'rf_db.*' -newer "$DB" 2>/dev/null | wc -l)"

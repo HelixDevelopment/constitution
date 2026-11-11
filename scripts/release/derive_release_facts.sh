@@ -19,7 +19,10 @@
 #   V (verified)    = items in the Fixed tracker whose closure_date is after the previous tag's date.
 #
 # Exit status: 0 facts printed; 2 usage; 3 data missing (no tracker at COMMIT, unknown tag, sqlite3
-# absent) — never a partial set of facts reported as complete.
+# absent, or any tracker query failed, e.g. a missing column) — never a partial set of facts: the
+# facts are buffered and printed only when every query succeeded; on exit 3 stdout stays empty.
+# Verified count boundary: an item closed ON the previous tag's date is not counted (the tag date
+# has day granularity, so a same-day closure cannot be shown to postdate the tag).
 set -u
 LC_ALL=C; export LC_ALL
 BASE="" PREV="" REMOTES="" TODAY="$(date +%F)"
@@ -30,7 +33,7 @@ while [ $# -gt 0 ]; do
     --prev-tag) [ $# -ge 2 ] || die "--prev-tag needs a value" 2; PREV="$2"; shift 2 ;;
     --remotes) [ $# -ge 2 ] || die "--remotes needs a value" 2; REMOTES="$2"; shift 2 ;;
     --today) [ $# -ge 2 ] || die "--today needs a value" 2; TODAY="$2"; shift 2 ;;
-    -h|--help) sed -n '2,24p' "$0"; exit 0 ;;
+    -h|--help) awk 'NR>1 && /^#/{print; next} NR>1{exit}' "$0"; exit 0 ;;
     *) die "unknown argument: $1" 2 ;;
   esac
 done
@@ -42,16 +45,21 @@ P="$(git rev-parse -q --verify "refs/tags/$PREV^{commit}")" || die "tag $PREV no
 DBDIR="$(mktemp -d "${TMPDIR:-/tmp}/rf_db.XXXXXX")" || die "cannot create a temp dir" 3
 DB="${DBDIR:?}/items.db"
 # a WAL-mode database leaves -shm/-wal side files even when opened read-only; remove exactly those
-cleanup() { for _f in "$DB" "$DB-shm" "$DB-wal" "$DB-journal"; do [ -f "$_f" ] && unlink "$_f"; done; [ -d "$DBDIR" ] && rmdir "$DBDIR"; }
+cleanup() { for _f in "$DB" "$DB-shm" "$DB-wal" "$DB-journal" "$DBDIR/out" "$DBDIR/qfail"; do [ -f "$_f" ] && unlink "$_f"; done; [ -d "$DBDIR" ] && rmdir "$DBDIR"; }
 trap cleanup EXIT
 git show "$B:docs/workable_items.db" >"$DB" 2>/dev/null && [ -s "$DB" ] || die "no docs/workable_items.db at $B" 3
-q() { sqlite3 -readonly -batch -noheader "$DB" "$1"; }
+# Every query records a failure in a flag file (a query inside $(...) or a pipeline cannot stop the
+# script itself); the flag is checked before any fact is released (review m-2, CON-228).
+QFAIL="$DBDIR/qfail"
+q() { sqlite3 -readonly -batch -noheader "$DB" "$1" || { : >"$QFAIL"; return 1; }; }
 # ascii mode: columns end with US (0x1f), rows with RS (0x1e), values raw (the default mode escapes
 # control characters, so a separator built with char(31) would come back as the two characters ^_)
-qa() { sqlite3 -readonly -batch -noheader -ascii "$DB" "$1"; }
+qa() { sqlite3 -readonly -batch -noheader -ascii "$DB" "$1" || { : >"$QFAIL"; return 1; }; }
 ids() { q "$1" | sort -V | tr '\n' ' ' | sed 's/ $//'; }
 kv() { printf '%s=%s\n' "$1" "$2"; }
 
+# stdout is buffered: nothing reaches the caller until every query has succeeded
+exec 4>&1 >"$DBDIR/out"
 kv base "$B"
 kv prev_tag "$PREV"; kv prev_tag_object "$(git rev-parse "refs/tags/$PREV")"; kv prev_tag_commit "$P"
 PREV_DATE="$(git log -1 --format=%cs "$P")"; kv prev_tag_date "$PREV_DATE"
@@ -118,4 +126,7 @@ for r in $REMOTES; do
   done < <(git for-each-ref --format='%(refname)' "refs/remotes/$r/")
   kv "unmerged_refs_count[$r]" "$n"; kv "unmerged_refs[$r]" "${list# }"
 done
+exec 1>&4 4>&-
+[ -e "$QFAIL" ] && die "a tracker query failed (see the sqlite3 error above); no facts printed" 3
+cat -- "$DBDIR/out"
 exit 0
