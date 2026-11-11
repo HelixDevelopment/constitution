@@ -104,4 +104,23 @@ grep -q '/api/v1/repos/' "$ARGV_LOG" && ok "argv instrument sees the request (co
 grep -q "$T" "$ARGV_LOG" && bad "token in curl argv" || ok "token absent from curl argv"
 grep -q -- '^-q ' "$ARGV_LOG" && ok "curl runs with -q (no curlrc)" || bad "curl without -q"
 grep -q -- '--max-redirs 0' "$ARGV_LOG" && grep -q -- '--proto =http' "$ARGV_LOG" && ok "no redirects, protocol allow-list" || bad "redirect/proto flags missing"
+# 11 (round 3, CON-234 class) curl's stderr is printed through the redact-then-cut helper: a curl double that fails
+# with an unredacted URL (raw @ in the password) and a second one; the output holds neither secret
+SH2="$W/shim2"; mkdir -p "$SH2"; cat > "$SH2/curl" <<'SHIM'
+#!/usr/bin/env bash
+echo "curl: (7) Failed to connect to 'http://u:ZZCURLSECRET@ZZRAWAT@127.0.0.1:1/x' and 'https://v:ZZCURLTWO@h2/y'" >&2
+exit 7
+SHIM
+chmod +x "$SH2/curl"
+out=$(PATH="$SH2:$PATH" M3W_GITEA_TOKEN=$T timeout 30 bash "$S" --tag rel-1 --base-url "$URL" </dev/null 2>&1); rc=$?
+[ $rc -eq 4 ] && echo "$out" | grep -q 'network/request failure' && ok "curl failure reported (control, rc 4)" || bad "curl failure rc=$rc $out"
+echo "$out" | grep -q 'ZZCURLSECRET\|ZZRAWAT\|ZZCURLTWO' && bad "curl stderr: no secret printed" || ok "curl stderr: no secret printed"
+[ "$(echo "$out" | grep -o '<redacted>@' | wc -l)" = 2 ] && ok "curl stderr: both URLs redacted (positive needle x2)" || bad "curl stderr: both URLs redacted"
+# 12 (round 3 G1 class) stderr of other external commands the publisher runs (git here) is redacted when flushed at exit
+SH3="$W/shim3"; mkdir -p "$SH3"; REALGIT="$(command -v git)"
+printf '#!/bin/sh\nfor a in "$@"; do [ "$a" = rev-list ] && { echo "warning: https://u:ZZGITSECRET@ZZRAWAT@h.invalid/x" >&2; break; }; done\nexec "%s" "$@"\n' "$REALGIT" >"$SH3/git"; chmod +x "$SH3/git"
+out=$(PATH="$SH3:$PATH" M3W_GITEA_TOKEN=$T timeout 30 bash "$S" --tag rel-1 --base-url "$URL" --dry-run </dev/null 2>&1); rc=$?
+[ $rc -eq 0 ] && echo "$out" | grep -q '^DRY-RUN' && ok "git warning does not fail the run (control)" || bad "git warning run rc=$rc $out"
+echo "$out" | grep -q 'https://<redacted>@h.invalid' && ok "git stderr flushed redacted (positive needle)" || bad "git stderr flushed redacted"
+echo "$out" | grep -q 'ZZGITSECRET\|ZZRAWAT' && bad "git stderr: no secret printed" || ok "git stderr: no secret printed"
 echo "RESULT pass=$pass fail=$fail"; [ $fail -eq 0 ]

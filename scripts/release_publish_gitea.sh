@@ -33,7 +33,11 @@ LC_ALL=C; export LC_ALL
 TAG="" NOTES_FILE="" TITLE="" BASE_URL="https://git.m3w.org" REPO="Helix/constitution"
 PRERELEASE=false DRAFT=false DRY=0 TOKEN_VAR="M3W_GITEA_TOKEN" GENERIC=0
 
-die() { local rc="$2"; printf 'release_publish_gitea: %s\n' "$1" >&2; exit "${rc:-2}"; }
+DIE_FD=2
+die() { local rc="$2"; printf 'release_publish_gitea: %s\n' "$1" >&"$DIE_FD"; exit "${rc:-2}"; }
+# the one redact-then-cut helper for external-command output (round 3, CON-234 n-4 class)
+# shellcheck source=scripts/release/redact_cut.sh
+. "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/release/redact_cut.sh" || die "cannot load release/redact_cut.sh" 3
 
 need_val() { [ "$1" -ge 2 ] || die "option $2 needs a value" 2; }
 while [ $# -gt 0 ]; do
@@ -83,10 +87,13 @@ fi
 
 W="$(mktemp -d "${TMPDIR:-/tmp}/rpg.XXXXXX")" || die "cannot create a temp dir" 3
 : "${W:?}"
-cleanup() { [ -n "${W:-}" ] && [ -d "$W" ] && { rm -f -- "$W/body.txt" "$W/payload.json" "$W/curl.cfg" "$W/resp.out" "$W/err.out"; rmdir -- "$W" 2>/dev/null; }; }
+cleanup() { [ -n "${W:-}" ] && [ -d "$W" ] && { [ -f "$W/ext.err" ] && rc_redact_cut 2000 <"$W/ext.err" >&3; rm -f -- "$W/body.txt" "$W/payload.json" "$W/curl.cfg" "$W/resp.out" "$W/err.out" "$W/ext.err"; rmdir -- "$W" 2>/dev/null; }; }
 trap cleanup EXIT
 trap 'cleanup; exit 130' INT TERM
 chmod 700 "$W"
+# stderr of every external command (git, jq, awk) that is not captured explicitly is collected and printed at
+# exit through the helper (redacted, then cut); this script's own messages use fd 3 (round 3, G1 class)
+exec 3>&2 2>"$W/ext.err"; DIE_FD=3
 
 # Notes -> file (never through argv).
 if [ -n "$NOTES_FILE" ]; then
@@ -130,7 +137,7 @@ api() { # method path [payload-file]
   local args=(-q -sS -m 60 --max-redirs 0 --proto "$PROTO" -K "$W/curl.cfg" -X "$m" -o "$W/resp.out" -w '%{http_code}')
   [ -n "$f" ] && args+=(-H 'Content-Type: application/json' --data-binary "@$f")
   API_CODE="$(curl "${args[@]}" "$BASE_URL/api/v1/repos/$REPO$p" 2>"$W/err.out")" || {
-    printf 'release_publish_gitea: network/request failure: %s\n' "$(tr -d '\r' < "$W/err.out" | head -c 300)" >&2
+    printf 'release_publish_gitea: network/request failure: %s\n' "$(tr -d '\r' < "$W/err.out" | rc_redact_cut 300)" >&3
     return 1
   }
   API_BODY="$(cat "$W/resp.out" 2>/dev/null)"

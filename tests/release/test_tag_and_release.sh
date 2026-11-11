@@ -215,7 +215,7 @@ left="$(find "$D/gtmp" -maxdepth 1 -name 'tar_gitea.*' | wc -l)"
 # stop before any network call (the token check precedes curl). The token value is a fixture string,
 # not a credential.
 if command -v jq >/dev/null 2>&1 && command -v curl >/dev/null 2>&1; then
-  mkr() { mk "$1"; mkdir -p "$D/w/scripts"; cp -- "$ROOT/scripts/release_publish_gitea.sh" "$D/w/scripts/release_publish_gitea.sh"
+  mkr() { mk "$1"; mkdir -p "$D/w/scripts/release"; cp -- "$ROOT/scripts/release_publish_gitea.sh" "$D/w/scripts/release_publish_gitea.sh"; cp -- "$ROOT/scripts/release/redact_cut.sh" "$D/w/scripts/release/redact_cut.sh"
     ( cd "$D/w" && "${G[@]}" add scripts && "${G[@]}" commit -q --amend --no-edit ); REL="$(git -C "$D/w" rev-parse HEAD)"; }
   mkr c22; M3W_GITEA_TOKEN="" run --release "$GSPEC"
   chk "C22 real publisher, no token: GAP exit 5" "$RC" 5
@@ -247,6 +247,42 @@ mk c21b; OUT="$(cd "$D/w" && PATH="$W/gitbin:$PATH" bash "$S" --tag "$TAG" --sha
 chk "C21b exit 1" "$RC" 1
 printf '%s\n' "$OUT" | grep -q 'SECRETTO' && bad "C21b long message: secret prefix not printed" || ok "C21b long message: secret prefix not printed"
 printf '%s\n' "$OUT" | grep -q '^ABORT fetch of r1' && ok "C21b fetch abort (control)" || bad "C21b fetch abort (control)"
+
+# C21c (G1) a failed PUSH prints git's stderr redacted too: the git double answers push with an unredacted
+# URL whose password holds a raw "@" (G2); a second URL on the same line (G3, kills the g-flag mutant)
+printf '#!/bin/sh\nfor a in "$@"; do [ "$a" = push ] && { echo "fatal: unable to access '"'"'https://user:ZZPUSHSECRET@ZZRAWAT@h1.invalid/r.git/'"'"' and '"'"'http://v:ZZTWOSECRET@h2.invalid/q'"'"'" >&2; exit 128; }; done\nexec "%s" "$@"\n' "$REALGIT" >"$W/gitbin/git"
+mk c21c; OUT="$(cd "$D/w" && PATH="$W/gitbin:$PATH" bash "$S" --tag "$TAG" --sha "$REL" --remotes "r1 r2" --no-badge-check 2>&1)"; RC=$?
+chk "C21c exit 1" "$RC" 1
+printf '%s\n' "$OUT" | grep -q '^PUSH r1 failed:' && ok "C21c push failure printed (control)" || bad "C21c push failure printed (control)"
+printf '%s\n' "$OUT" | grep -q 'ZZPUSHSECRET\|ZZRAWAT\|ZZTWOSECRET' && bad "C21c push stderr: no secret printed (raw @ and second URL included)" || ok "C21c push stderr: no secret printed (raw @ and second URL included)"
+[ "$(printf '%s\n' "$OUT" | grep '^PUSH r1 failed:' | grep -o '<redacted>@' | wc -l)" = 2 ] && ok "C21c both URLs redacted (positive needle x2)" || bad "C21c both URLs redacted (positive needle x2)"
+printf '%s\n' "$OUT" | grep -q '^INFO r1: tag pushed only' && bad "C21c (G8) no 'tag pushed only' after a failed push" || ok "C21c (G8) no 'tag pushed only' after a failed push"
+printf '%s\n' "$OUT" | grep -q '^INFO r1: .*NOT OK' && ok "C21c (G8) the INFO line says the push is NOT OK" || bad "C21c (G8) the INFO line says the push is NOT OK"
+# C21d (G1 class) uncaptured stderr of other git commands (here a fetch that prints a second line after exit-0 is not
+# an abort; the exit-time flush path) is redacted: the double prints an unredacted URL from "git merge-base"
+printf '#!/bin/sh\nfor a in "$@"; do [ "$a" = merge-base ] && { echo "warning: https://u:ZZEXTSECRET@h.invalid/x" >&2; break; }; done\nexec "%s" "$@"\n' "$REALGIT" >"$W/gitbin/git"
+mk c21d; OUT="$(cd "$D/w" && PATH="$W/gitbin:$PATH" bash "$S" --tag "$TAG" --sha "$REL" --remotes "r1 r2" --no-badge-check --dry-run 2>&1)"; RC=$?
+chk "C21d dry-run still exit 0" "$RC" 0
+printf '%s\n' "$OUT" | grep -q 'ZZEXTSECRET' && bad "C21d exit-time stderr flush: no secret" || ok "C21d exit-time stderr flush: no secret"
+printf '%s\n' "$OUT" | grep -q 'https://<redacted>@h.invalid' && ok "C21d exit-time flush prints the redacted line (positive needle)" || bad "C21d exit-time flush prints the redacted line (positive needle)"
+# C21e (G4) the 400-byte cap: a 5000-byte unredactable message prints as exactly 400 bytes (control: it is printed)
+BIG="$(printf 'y%.0s' $(seq 1 5000))"
+printf '#!/bin/sh\nfor a in "$@"; do [ "$a" = fetch ] && { echo "%s" >&2; exit 128; }; done\nexec "%s" "$@"\n' "$BIG" "$REALGIT" >"$W/gitbin/git"
+mk c21e; OUT="$(cd "$D/w" && PATH="$W/gitbin:$PATH" bash "$S" --tag "$TAG" --sha "$REL" --remotes "r1 r2" --no-badge-check 2>&1)"; RC=$?
+mx="$(printf '%s\n' "$OUT" | awk '{ if (length($0) > m) m = length($0) } END { print m + 0 }')"
+chk "C21e the longest printed line is exactly the 400-byte cap" "$mx" 400
+# H1-H5 the helper itself (sourced): text without "://" is untouched, ssh userinfo and a raw "@" in the password are redacted
+. "$ROOT/scripts/release/redact_cut.sh"
+chk "H1 user@host without :// is untouched" "$(printf 'mail user@host now' | rc_redact_cut 100)" "mail user@host now"
+chk "H2 raw @ in the password is redacted in full" "$(printf "fatal: 'https://u:pa@ZZRAWAT@h1/r'" | rc_redact_cut 100)" "fatal: 'https://<redacted>@h1/r'"
+chk "H3 two URLs on one line" "$(printf 'a https://x:1@h1/r b https://y:2@h2/r' | rc_redact_cut 100)" "a https://<redacted>@h1/r b https://<redacted>@h2/r"
+chk "H4 a URL without userinfo is untouched" "$(printf 'see https://host/p@q and u@h' | rc_redact_cut 100)" "see https://host/p@q and u@h"
+chk "H5 redact first, then cut" "$(printf 'https://SECRETUSER:SECRETPW@h/r' | rc_redact_cut 12)" "https://<red"
+# C24 (class census, static) no external-command output is cut outside the helper: every `head -c` in the
+# release scripts is the helper's own line
+cnt="$(grep -vE '^[[:space:]]*#' "$S" "$ROOT/scripts/release/derive_release_facts.sh" "$ROOT/scripts/release_publish_gitea.sh" | grep -c 'head -c')"
+chk "C24 no head -c in the three scripts (only rc_redact_cut cuts)" "$cnt" 0
+grep -c 'head -c "\${1:?' "$ROOT/scripts/release/redact_cut.sh" | grep -q '^1$' && ok "C24 the helper holds the only head -c (control needle)" || bad "C24 the helper holds the only head -c (control needle)"
 
 # C12 the script never forces (static check of the source)
 if grep -vE '^[[:space:]]*#' "$S" | grep -nE -- '--force|\+refs/|git push[^#]*[[:space:]]\+[A-Za-z0-9]|tag -d|push --delete|push[^#]* :refs' >/dev/null; then bad "C12 no force/delete in script"; else ok "C12 no force/delete in script"; fi

@@ -104,7 +104,17 @@ N="$W/nochg"; "${G[@]}" init -q "$N"; mkdir -p "$N/docs"; cp -- "$DB" "$N/docs/w
 NOUT="$(cd "$N" && bash "$S" --base HEAD --prev-tag prev-v1 --today 2026-06-01 2>"$W/nerr")"; NRC=$?
 [ "$NRC" = 3 ] && ok "F6: no CHANGELOG.md at the base exits 3" || bad "F6: no CHANGELOG.md at the base exits 3 (got $NRC)"
 [ -z "$NOUT" ] && ok "F6: no partial facts on stdout" || bad "F6: no partial facts on stdout"
-grep -q 'CHANGELOG.md' "$W/nerr" && ok "F6: the refusal names CHANGELOG.md" || bad "F6: the refusal names CHANGELOG.md"
+# G5: the script's OWN message (git's own "path 'CHANGELOG.md' does not exist" must not satisfy this) and not the tracker-query text
+grep -q '^derive_release_facts: CHANGELOG.md is missing at the base ' "$W/nerr" && ok "F6: the refusal is the script's own line naming CHANGELOG.md" || bad "F6: the refusal is the script's own line naming CHANGELOG.md"
+grep -q 'tracker query failed' "$W/nerr" && bad "F6: the refusal does not blame a tracker query" || ok "F6: the refusal does not blame a tracker query"
+# G1-class (round 3): stderr of an external command that is not an error is still redacted when it is printed
+# (exit-time flush): a git double warns with an unredacted URL (raw @ in the password) on rev-list and runs the real git
+mkdir -p "$W/gitbin"; REALGIT="$(command -v git)"
+printf '#!/bin/sh\nfor a in "$@"; do [ "$a" = rev-list ] && { echo "warning: https://u:ZZDRFSECRET@ZZRAWAT@h.invalid/x" >&2; break; }; done\nexec "%s" "$@"\n' "$REALGIT" >"$W/gitbin/git"; chmod +x "$W/gitbin/git"
+GOUT="$(cd "$R" && PATH="$W/gitbin:$PATH" bash "$S" --base HEAD --prev-tag prev-v1 2>"$W/gerr")"; GRC=$?
+[ "$GRC" = 0 ] && [ -n "$GOUT" ] && ok "G1-class: a git warning does not fail the run and facts are printed (control)" || bad "G1-class: a git warning does not fail the run (got $GRC)"
+grep -q 'https://<redacted>@h.invalid' "$W/gerr" && ok "G1-class: the warning is printed, redacted (positive needle)" || bad "G1-class: the warning is printed, redacted (positive needle)"
+grep -q 'ZZDRFSECRET\|ZZRAWAT' "$W/gerr" && bad "G1-class: no secret on stderr" || ok "G1-class: no secret on stderr"
 ( cd "$R" && "${G[@]}" rm -q docs/workable_items.db && "${G[@]}" commit -qm rmdb )
 ( cd "$R" && bash "$S" --base HEAD --prev-tag prev-v1 >/dev/null 2>&1 ); [ $? = 3 ] && ok "no tracker exits 3" || bad "no tracker exits 3"
 left="$(find "$W/tmp" -maxdepth 1 -name 'rf_db.*' | wc -l)"

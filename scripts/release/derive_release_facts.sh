@@ -26,7 +26,11 @@
 set -u
 LC_ALL=C; export LC_ALL
 BASE="" PREV="" REMOTES="" TODAY="$(date +%F)"
-die() { printf 'derive_release_facts: %s\n' "$1" >&2; exit "$2"; }
+DIE_FD=2
+die() { printf 'derive_release_facts: %s\n' "$1" >&"$DIE_FD"; exit "$2"; }
+# the one redact-then-cut helper for external-command output (round 3, CON-234 n-4 class)
+# shellcheck source=scripts/release/redact_cut.sh
+. "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/redact_cut.sh" || die "cannot load redact_cut.sh" 3
 while [ $# -gt 0 ]; do
   case "$1" in
     --base) [ $# -ge 2 ] || die "--base needs a value" 2; BASE="$2"; shift 2 ;;
@@ -45,16 +49,19 @@ P="$(git rev-parse -q --verify "refs/tags/$PREV^{commit}")" || die "tag $PREV no
 DBDIR="$(mktemp -d "${TMPDIR:-/tmp}/rf_db.XXXXXX")" || die "cannot create a temp dir" 3
 DB="${DBDIR:?}/items.db"
 # a WAL-mode database leaves -shm/-wal side files even when opened read-only; remove exactly those
-cleanup() { for _f in "$DB" "$DB-shm" "$DB-wal" "$DB-journal" "$DBDIR/out" "$DBDIR/qfail"; do [ -f "$_f" ] && unlink "$_f"; done; [ -d "$DBDIR" ] && rmdir "$DBDIR"; }
+# stderr of every external command (sqlite3, git) goes to EXTERR and is printed once at exit through the
+# helper (redacted, then cut at 2000 bytes); the script's own messages use fd 3 (the original stderr).
+EXTERR="$DBDIR/exterr"; exec 3>&2 2>"$EXTERR"; DIE_FD=3
+cleanup() { [ -f "$EXTERR" ] && rc_redact_cut 2000 <"$EXTERR" >&3; for _f in "$DB" "$DB-shm" "$DB-wal" "$DB-journal" "$DBDIR/out" "$DBDIR/qfail" "$EXTERR"; do [ -f "$_f" ] && unlink "$_f"; done; [ -d "$DBDIR" ] && rmdir "$DBDIR"; }
 trap cleanup EXIT
 git show "$B:docs/workable_items.db" >"$DB" 2>/dev/null && [ -s "$DB" ] || die "no docs/workable_items.db at $B" 3
 # Every query records a failure in a flag file (a query inside $(...) or a pipeline cannot stop the
 # script itself); the flag is checked before any fact is released (review m-2, CON-228).
 QFAIL="$DBDIR/qfail"
-q() { sqlite3 -readonly -batch -noheader "$DB" "$1" || { : >"$QFAIL"; return 1; }; }
+q() { sqlite3 -readonly -batch -noheader "$DB" "$1" || { echo query >>"$QFAIL"; return 1; }; }
 # ascii mode: columns end with US (0x1f), rows with RS (0x1e), values raw (the default mode escapes
 # control characters, so a separator built with char(31) would come back as the two characters ^_)
-qa() { sqlite3 -readonly -batch -noheader -ascii "$DB" "$1" || { : >"$QFAIL"; return 1; }; }
+qa() { sqlite3 -readonly -batch -noheader -ascii "$DB" "$1" || { echo query >>"$QFAIL"; return 1; }; }
 ids() { q "$1" | sort -V | tr '\n' ' ' | sed 's/ $//'; }
 kv() { printf '%s=%s\n' "$1" "$2"; }
 
@@ -66,7 +73,7 @@ PREV_DATE="$(git log -1 --format=%cs "$P")"; kv prev_tag_date "$PREV_DATE"
 kv commits_since_prev "$(git rev-list --count "$P..$B")"
 kv shortstat_since_prev "$(git diff --shortstat "$P" "$B" | sed 's/^ *//')"
 kv merges_since_prev "$(git rev-list --merges --count "$P..$B")"
-git cat-file -e "$B:CHANGELOG.md" 2>/dev/null || { : >"$QFAIL"; echo "derive_release_facts: CHANGELOG.md is missing at the base $B (round 2 F6)" >&2; }
+git cat-file -e "$B:CHANGELOG.md" 2>/dev/null || echo changelog >>"$QFAIL"
 kv changelog_first_heading "$(git show "$B:CHANGELOG.md" | awk '/^## /{print substr($0,4); exit}' | cut -c1-120)"
 kv db_sha256 "$(sha256sum "$DB" | cut -d' ' -f1)"
 
@@ -128,6 +135,10 @@ for r in $REMOTES; do
   kv "unmerged_refs_count[$r]" "$n"; kv "unmerged_refs[$r]" "${list# }"
 done
 exec 1>&4 4>&-
-[ -e "$QFAIL" ] && die "a tracker query failed (see the sqlite3 error above); no facts printed" 3
+if [ -e "$QFAIL" ]; then
+  grep -q '^changelog$' "$QFAIL" && printf 'derive_release_facts: CHANGELOG.md is missing at the base %s; no facts printed\n' "$B" >&3
+  grep -q '^query$' "$QFAIL" && printf 'derive_release_facts: a tracker query failed (the sqlite3 error is printed after this line); no facts printed\n' >&3
+  exit 3
+fi
 cat -- "$DBDIR/out"
 exit 0

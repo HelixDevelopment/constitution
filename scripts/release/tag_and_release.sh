@@ -51,6 +51,9 @@ LC_ALL=C; export LC_ALL
 
 TAG="" SHA="" REMOTES="" TITLE="" MESSAGE="" PRERELEASE=0 DRY=0 BADGE_CHECK=1
 RELEASES=()
+# The one redact-then-cut helper (round 3); every external-command output printed below goes through it.
+# shellcheck source=scripts/release/redact_cut.sh
+. "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/redact_cut.sh" || { printf 'tag_and_release: cannot load redact_cut.sh\n' >&2; exit 2; }
 usage() { awk 'NR>1 && /^#/{print; next} NR>1{exit}' "$0"; }
 die_usage() { printf 'tag_and_release: %s\n' "$1" >&2; printf 'RESULT: USAGE\n'; exit 2; }
 need() { [ "$1" -ge 2 ] || die_usage "option $2 needs a value"; }
@@ -92,6 +95,14 @@ fail() { FAILS=$((FAILS + 1)); printf 'FAIL %s\n' "$*"; }
 gap()  { GAPS=$((GAPS + 1));  printf 'GAP %s\n' "$*"; }
 abort() { printf 'ABORT %s\n' "$*"; printf 'RESULT: FAIL fails=1 gaps=0 (aborted before any write)\n'; exit 1; }
 
+# Every external command's stderr that is not captured and printed explicitly below is collected in
+# EXTERR and printed once at exit through the helper (redacted, then cut at 2000 bytes); this
+# script's own diagnostics are on stdout or on fd 3 (the original stderr). Round 3 G1 class closure.
+NOTES=""
+EXTERR="$(mktemp "${TMPDIR:-/tmp}/tar_exterr.XXXXXX")" || { printf 'tag_and_release: cannot create a temp file\n' >&2; exit 2; }
+exec 3>&2 2>"$EXTERR"
+finish() { rc_redact_cut 2000 <"$EXTERR" >&3; rm -f -- "$EXTERR"; [ -n "$NOTES" ] && rm -f -- "$NOTES"; return 0; }
+trap finish EXIT
 printf '== %s start tag=%s sha=%s dry_run=%s\n' "$(date -Is)" "$TAG" "$SHA" "$DRY"
 
 # ---------- preflight (no writes) ----------
@@ -105,12 +116,13 @@ declare -A RMAIN
 for r in $REMOTES; do
   git remote get-url "$r" >/dev/null 2>&1 || abort "remote $r is not configured"
   # No destination refspec and no "+": the fetched tip lands in FETCH_HEAD only.
-  if ! git fetch -q --no-tags "$r" refs/heads/main 2>"${TMPDIR:-/tmp}/tar_fetch.$$"; then
-    # userinfo of any URL in git's message is redacted here, whatever git itself does, BEFORE the 400-byte cut (review n-4, round 2 F1)
-    printf '%s\n' "$(sed -E 's#(://)[^/@[:space:]]*@#\1<redacted>@#g' "${TMPDIR:-/tmp}/tar_fetch.$$" | head -c 400)"; rm -f -- "${TMPDIR:-/tmp}/tar_fetch.$$"
+  ferr="$(mktemp "${TMPDIR:-/tmp}/tar_fetch.XXXXXX")" || abort "cannot create a temp file"
+  if ! git fetch -q --no-tags "$r" refs/heads/main 2>"$ferr"; then
+    # userinfo of any URL in git's message is redacted, THEN the message is cut (review n-4, round 2 F1, round 3 G1/G2)
+    printf '%s\n' "$(rc_redact_cut 400 <"$ferr")"; rm -f -- "$ferr"
     abort "fetch of $r main failed"
   fi
-  rm -f -- "${TMPDIR:-/tmp}/tar_fetch.$$"
+  rm -f -- "$ferr"
   t="$(git rev-parse FETCH_HEAD)"
   RMAIN[$r]="$t"
   git merge-base --is-ancestor "$t" "$SHA" || abort "$r main $t is not an ancestor of $SHA (main moved; merge the new main into the release commit and re-review)"
@@ -123,7 +135,6 @@ case "$FIRST" in
 esac
 NOTES="$(mktemp "${TMPDIR:-/tmp}/tar_notes.XXXXXX")" || abort "cannot create a temp file"
 : "${NOTES:?}"
-trap 'rm -f -- "$NOTES"' EXIT
 git show "$SHA:CHANGELOG.md" | TAG="$TAG" awk 'BEGIN{t=ENVIRON["TAG"];on=0} /^## /{if(on)exit; h=substr($0,4); if(h==t||index(h,t" ")==1)on=1} on{print}' > "$NOTES"
 [ -s "$NOTES" ] || abort "no release notes for $TAG at $SHA"
 
@@ -191,7 +202,7 @@ for r in $REMOTES; do
       printf 'PUSH %s main push failed; tag NOT pushed\n' "$r"
     fi
   else
-    printf 'PUSH %s failed: %s\n' "$r" "$(tr '\n' ' ' <"$errf" | head -c 300)"
+    printf 'PUSH %s failed: %s\n' "$r" "$(tr '\n' ' ' <"$errf" | rc_redact_cut 300)"
   fi
   rm -f -- "$errf"
 done
@@ -239,7 +250,7 @@ for spec in "${RELEASES[@]+"${RELEASES[@]}"}"; do
       case "$rc" in
         0) printf 'RELEASE %s CREATED-OR-UPDATED\n' "$spec" ;;
         3) if grep -q '^SKIPPED-NO-TOKEN:' "$gerr"; then gap "RELEASE $spec SKIPPED-NO-TOKEN (gitea token variable not set)"
-           else fail "RELEASE $spec REFUSED rc=3 (configuration or precondition: $(grep -v '^SKIPPED-NO-TOKEN:' "$gerr" | head -n 1 | head -c 200))"; fi ;;
+           else fail "RELEASE $spec REFUSED rc=3 (configuration or precondition: $(grep -v '^SKIPPED-NO-TOKEN:' "$gerr" | head -n 1 | rc_redact_cut 200))"; fi ;;
         *) fail "RELEASE $spec failed rc=$rc" ;;
       esac
       rm -f -- "$gerr" ;;
@@ -248,7 +259,10 @@ done
 for r in $REMOTES; do
   covered=0
   for spec in "${RELEASES[@]+"${RELEASES[@]}"}"; do rr="${spec#*:}"; [ "${rr%%:*}" = "$r" ] && covered=1; done
-  [ "$covered" -eq 0 ] && printf 'INFO %s: tag pushed only (no platform release requested)\n' "$r"
+  if [ "$covered" -eq 0 ]; then
+    if [ -n "${OK[$r]:-}" ]; then printf 'INFO %s: tag pushed only (no platform release requested)\n' "$r"
+    else printf 'INFO %s: no platform release requested; the push to this remote is NOT OK (see the lines above)\n' "$r"; fi
+  fi
 done
 
 printf '== %s end\n' "$(date -Is)"
