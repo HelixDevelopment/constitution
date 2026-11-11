@@ -106,3 +106,5 @@ every expansion that occurs on a print site of the round-5 tree:
 stale=0 control_failures=0. The 86 are the re-pointed earlier mutants, the reviewer's V3, V4, V5, V8, V11, V12, V13 (with V13b,
 V13c), Q12 and S11 as ordinary mutants (J6), and the fixer's own U1..U17. A killed mutant shows only that a test notices
 that edit; it does not prove the class closed (section 5).
+
+Re-mint note (round 6, 2026-11-12): at the merge of main `66ad6efe` into vehicle/fix227 the vehicle ids CON-269 to CON-276 used in this file were re-minted as CON-300 to CON-307 in the same order (section 11.4.214; main uses CON-269 to CON-272 for other items). Map: `../round6/remint_map.txt`. The text above is kept as written.

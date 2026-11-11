@@ -7,3 +7,4 @@ new CON-273	CON-234 follow-up (J7): a guard that refuses pkill / killall / pgrep
 new CON-274	Incident (J7): unscoped pkill -f "sleep 30" -P 1 run by the round-4 release-tooling fixer; effect UNKNOWN
 new CON-275	CON-234 follow-up: release scripts run network commands unbounded when timeout(1) is absent
 new CON-276	CON-234 follow-up: after SIGKILL the release scripts leave their 0700 run directory (release notes, local stderr)
+Re-mint note (round 6, 2026-11-12): these ids were re-minted again at the merge of main 66ad6efe: CON-269..CON-276 -> CON-300..CON-307 in order; see ../round6/remint_map.txt.

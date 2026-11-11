@@ -45,3 +45,5 @@ match; never a negative PID or a process group the agent did not create.
 Tracked item CON-273 asks for a guard (or gate) that refuses `pkill` / `killall` / `pgrep -f`
 driven signals in agent sessions; it is a follow-up, not claimed done here. The
 incident itself is recorded as CON-274 (severity UNKNOWN).
+
+Re-mint note (round 6, 2026-11-12): at the merge of main `66ad6efe` into vehicle/fix227 the vehicle ids CON-269 to CON-276 used in this file were re-minted as CON-300 to CON-307 in the same order (section 11.4.214; main uses CON-269 to CON-272 for other items). Map: `../round6/remint_map.txt`. The text above is kept as written.
