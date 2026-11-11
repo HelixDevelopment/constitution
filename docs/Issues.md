@@ -3053,75 +3053,87 @@ Landing (2026-11-11): independent review GO-with-follow-ups (reviewer Claude Opu
 
 ## CON-227 — CON-226 follow-up: tests that kill the 7 surviving reviewer mutants T2-T6 (tag_and_release.sh) and D1, D5 (derive_release_facts.sh)
 
-**Status:** Queued
+**Status:** In progress
 **Type:** Task
 **Severity:** Low
 **Created-By:** Claude Opus 5.5 (lander subagent)
 
 Follow-up of CON-226 (review docs/qa/review_rel734c_2026_11_11.md, verdict GO-with-follow-ups, section 11.4.276(G.2), minor class). Review m-1 and m-7. Surviving mutants, each checked correct in behaviour by the reviewer, so these are test gaps: T2 is_ok compares main only (resume skip must require the tag too); T3 drop the check that the remote tag equals the local tag object; T4 drop the clean-tree check; T5 gitea rc 3 reported as OK instead of GAP (no case runs the gitea leg); T6 drop the HEAD == SHA check; D1 verified count uses >= the previous tag date (needs a fixture closed exactly on that date and a decision whether that day is in or out); D5 the any-state count ignores investigation_state (needs an item with UNSET reproduction and a set investigation state). Add cases (reviewer harness cases a-f) to tests/release/test_tag_and_release.sh and tests/release/test_derive_release_facts.sh; each mutant must make its suite fail.
+Done here: tests C13 (dirty tree, T4), C14 (HEAD later than SHA, T6), C15 (correct local tag and a remote impostor, T3), C16 (remote main already SHA without the tag, T2), C17-C20 (gitea leg through a publisher double, T5) in tests/release/test_tag_and_release.sh; the D1 (closed on the previous tag date: NOT counted, the stated rule; whether that day counts is not an operator decision on record) and D5 (UNSET reproduction with a set investigation state) fixture in tests/release/test_derive_release_facts.sh; new tests/release/test_release_tooling_mutations.sh applies T2, T3, T4, T6, D1, D5 verbatim and T5 re-applied to the rewritten rc 3 branch; all killed. Fix on vehicle/fix227 (based on 24bdca78), not yet independently reviewed: the item is In progress, neither PROVISIONAL-DONE nor VERIFIED-DONE (section 11.4.290). Evidence: docs/qa/con227_234_2026_11_11/red_all.txt (RED on the unfixed scripts of 24bdca78 and on the reviewer mutants), docs/qa/con227_234_2026_11_11/green_all.txt (GREEN and tests/release/test_release_tooling_mutations.sh killed=14 survived=0).
 
 ## CON-228 — CON-226 follow-up: derive_release_facts.sh exits 0 with a partial set of facts when a tracker column is missing
 
-**Status:** Queued
+**Status:** In progress
 **Type:** Task
 **Severity:** Low
 **Created-By:** Claude Opus 5.5 (lander subagent)
+**Reproduction:** reproduced-host-fixture — REPRODUCED — surface host-only — evidence `docs/qa/con227_234_2026_11_11/red_all.txt` — red-command `DRF_SCRIPT=<git show 24bdca78:scripts/release/derive_release_facts.sh> bash tests/release/test_derive_release_facts.sh` — green-command `bash tests/release/test_derive_release_facts.sh` — env `host, sqlite3 3.50.6, fixture trackers built by the test` — signature `CON-228 [<column>]: missing column exits 3 (got 0)` — updated 2026-11-11T15:06:53Z — by `Claude Opus 5.5 (fixer subagent, vehicle/fix227)`
+**Investigation:** root-cause-found-with-evidence — root-cause `q and qa ran sqlite3 inside command substitutions and pipelines with no status check and no pipefail, so a failed query left a fact empty or absent and the script still reached exit 0; toggling the flag check (mutant O3) or either wrapper's flag (O4, O7) restores the defect` — evidence `docs/qa/con227_234_2026_11_11/green_all.txt` — updated 2026-11-11T15:06:53Z — by `Claude Opus 5.5 (fixer subagent, vehicle/fix227)`
 
 Follow-up of CON-226 (review docs/qa/review_rel734c_2026_11_11.md, verdict GO-with-follow-ups, section 11.4.276(G.2), minor class). Review m-2. No pipefail and no check of sqlite exit codes: measured on a tracker without reproduction_state it prints 'Error: in prepare, no such column' twice, leaves open_items_with_any_state empty and omits every open_states line, and exits 0, against its own header (exit 3, never a partial set of facts). The renderer refuses the missing keys downstream, so no wrong entry is rendered, but the script must fail closed: check each query's status and exit 3, with a RED test first.
+Done here: the script buffers stdout and flags any failed query in both wrappers q and qa; exit 3 with stdout empty. Three fixtures, each missing one column (reproduction_state, closure_date read only through q, body_md read only through qa); own mutants O3, O4, O5, O7 killed. Fix on vehicle/fix227 (based on 24bdca78), not yet independently reviewed: the item is In progress, neither PROVISIONAL-DONE nor VERIFIED-DONE (section 11.4.290). Evidence: docs/qa/con227_234_2026_11_11/red_all.txt (RED on the unfixed scripts of 24bdca78 and on the reviewer mutants), docs/qa/con227_234_2026_11_11/green_all.txt (GREEN and tests/release/test_release_tooling_mutations.sh killed=14 survived=0).
 
 ## CON-229 — CON-226 follow-up: the v73.4 entry template's waiver wording 'recorded operator override' overclaims a decision that may only be relayed
 
-**Status:** Queued
+**Status:** In progress
 **Type:** Task
 **Severity:** Low
 **Created-By:** Claude Opus 5.5 (lander subagent)
 
 Follow-up of CON-226 (review docs/qa/review_rel734c_2026_11_11.md, verdict GO-with-follow-ups, section 11.4.276(G.2), minor class). Review m-3. The template asserts the override is recorded while the same paragraph allows the decision to be 'relayed, not verbatim'. Say 'recorded' only when a tracked record is cited, otherwise 'a relayed operator decision' (section 11.4.6).
+Done here: docs/release/helixconstitution-v73.4_entry.template.md says the decision is called recorded only where its field cites a tracked record, otherwise a relayed operator decision. Fix on vehicle/fix227 (based on 24bdca78), not yet independently reviewed: the item is In progress, neither PROVISIONAL-DONE nor VERIFIED-DONE (section 11.4.290). Evidence: docs/qa/con227_234_2026_11_11/red_all.txt (RED on the unfixed scripts of 24bdca78 and on the reviewer mutants), docs/qa/con227_234_2026_11_11/green_all.txt (GREEN and tests/release/test_release_tooling_mutations.sh killed=14 survived=0).
 
 ## CON-230 — CON-226 follow-up: FINAL precondition 2 in the v73.4 template must not accept a section 11.4.271 waiver in place of the section 11.4.185 QA confirmation
 
-**Status:** Queued
+**Status:** In progress
 **Type:** Task
 **Severity:** Low
 **Created-By:** Claude Opus 5.5 (lander subagent)
 
 Follow-up of CON-226 (review docs/qa/review_rel734c_2026_11_11.md, verdict GO-with-follow-ups, section 11.4.276(G.2), minor class). Review m-4. A production-class (FINAL) release needs every scope production-ready (section 11.4.230(F.3)(2)), which needs a valid qa-confirmation record (section 11.4.230(E.3)(a), Q). Remove the waiver alternative for FINAL, or state that a waived FINAL is another provisional-class release.
+Done here: FINAL precondition 2 asks for a recorded section 11.4.185 confirmation; a section 11.4.271 waiver may stand in only as a tracked record naming the rostered non-producer authoriser, an unelapsed expiry and the tracked item owing the human QA, and the FINAL entry then says the confirmation is waived and that section 11.4.230(F.3)(2) is not passed. docs/release/README.md records the operator decision relayed 2026-11-11 (agent-roster QA under such a waiver, 30 days) as relayed, not as a record. Fix on vehicle/fix227 (based on 24bdca78), not yet independently reviewed: the item is In progress, neither PROVISIONAL-DONE nor VERIFIED-DONE (section 11.4.290). Evidence: docs/qa/con227_234_2026_11_11/red_all.txt (RED on the unfixed scripts of 24bdca78 and on the reviewer mutants), docs/qa/con227_234_2026_11_11/green_all.txt (GREEN and tests/release/test_release_tooling_mutations.sh killed=14 survived=0).
 
 ## CON-231 — CON-226 follow-up: template fixed status/severity keys let a new value at cut time drop silently from the release entry
 
-**Status:** Queued
+**Status:** In progress
 **Type:** Task
 **Severity:** Low
 **Created-By:** Claude Opus 5.5 (lander subagent)
 
 Follow-up of CON-226 (review docs/qa/review_rel734c_2026_11_11.md, verdict GO-with-follow-ups, section 11.4.276(G.2), minor class). Review m-5. The template names Queued, Ready for testing, In progress, Operator-blocked and high, medium, low. A value new at cut time (In testing, Reopened, critical, none) would be dropped without notice: the renderer refuses missing keys but not extra fact keys. Make the renderer refuse an open_status[...]/open_severity[...] key the template does not use, or render those lines from the facts as states_block is.
+Done here: scripts/release/render_release_entry.py refuses (exit 3, stdout empty) an open_status[...] or open_severity[...] fact the template does not render; own mutant O6 killed; the shipped template renders from the facts of 24bdca78. Fix on vehicle/fix227 (based on 24bdca78), not yet independently reviewed: the item is In progress, neither PROVISIONAL-DONE nor VERIFIED-DONE (section 11.4.290). Evidence: docs/qa/con227_234_2026_11_11/red_all.txt (RED on the unfixed scripts of 24bdca78 and on the reviewer mutants), docs/qa/con227_234_2026_11_11/green_all.txt (GREEN and tests/release/test_release_tooling_mutations.sh killed=14 survived=0).
 
 ## CON-232 — CON-226 follow-up: the shipped-template smoke case in test_render_release_entry.sh is skipped silently unless RRE_FACTS is set
 
-**Status:** Queued
+**Status:** In progress
 **Type:** Task
 **Severity:** Low
 **Created-By:** Claude Opus 5.5 (lander subagent)
 
 Follow-up of CON-226 (review docs/qa/review_rel734c_2026_11_11.md, verdict GO-with-follow-ups, section 11.4.276(G.2), minor class). Review m-6. Without RRE_FACTS the suite prints 15 checks instead of 16 and no SKIP line (section 11.4.3). Print a SKIP with a reason, or ship a small facts fixture so the case always runs.
+Done here: the smoke case always runs over the shipped template with synthetic facts named by the template; the real-facts case prints an explicit SKIP line when RRE_FACTS is not set (old file: 15 checks, no SKIP line, docs/qa/con227_234_2026_11_11/red_render.txt). Fix on vehicle/fix227 (based on 24bdca78), not yet independently reviewed: the item is In progress, neither PROVISIONAL-DONE nor VERIFIED-DONE (section 11.4.290). Evidence: docs/qa/con227_234_2026_11_11/red_all.txt (RED on the unfixed scripts of 24bdca78 and on the reviewer mutants), docs/qa/con227_234_2026_11_11/green_all.txt (GREEN and tests/release/test_release_tooling_mutations.sh killed=14 survived=0).
 
 ## CON-233 — CON-226 follow-up: tag_and_release.sh counts gitea publisher exit code 3 as a gap, but rc 3 also covers configuration failures
 
-**Status:** Queued
+**Status:** In progress
 **Type:** Task
 **Severity:** Low
 **Created-By:** Claude Opus 5.5 (lander subagent)
+**Reproduction:** reproduced-host-fixture — REPRODUCED — surface host-only — evidence `docs/qa/con227_234_2026_11_11/red_all.txt` — red-command `TAR_SCRIPT=<git show 24bdca78:scripts/release/tag_and_release.sh> bash tests/release/test_tag_and_release.sh (case C23, real scripts/release_publish_gitea.sh, token outside its charset)` — green-command `bash tests/release/test_tag_and_release.sh` — env `host, git 2.53.0, local bare remotes, real publisher stopping before any network call` — signature `C23 real publisher, bad token charset: FAIL exit 1 (got '5', want '1')` — updated 2026-11-11T15:06:54Z — by `Claude Opus 5.5 (fixer subagent, vehicle/fix227)`
+**Investigation:** root-cause-found-with-evidence — root-cause `the gitea leg mapped every publisher exit 3 to a GAP, while the publisher uses exit 3 for a missing token and for configuration refusals alike; making rc 3 a GAP again without the SKIPPED-NO-TOKEN check (mutant O2) restores the defect` — evidence `docs/qa/con227_234_2026_11_11/green_all.txt` — updated 2026-11-11T15:06:54Z — by `Claude Opus 5.5 (fixer subagent, vehicle/fix227)`
 
 Follow-up of CON-226 (review docs/qa/review_rel734c_2026_11_11.md, verdict GO-with-follow-ups, section 11.4.276(G.2), minor class). Review m-9. The publisher's rc 3 covers a missing token and also a bad token charset and a missing jq/curl, which are configuration failures, so exit 5 then reads as 'only gaps'. Make the publisher return a distinct code for a missing token, or report rc 3 as SKIPPED-OR-REFUSED and count it a failure unless its stderr says SKIPPED-NO-TOKEN.
+Done here: tag_and_release.sh reads the publisher's stderr; exit 3 is a GAP only with the SKIPPED-NO-TOKEN line, any other exit 3 is a FAIL naming the publisher's message; the publisher is unchanged. C18, C19 (double) and C22, C23 (real publisher) cover it; own mutant O2 killed. Fix on vehicle/fix227 (based on 24bdca78), not yet independently reviewed: the item is In progress, neither PROVISIONAL-DONE nor VERIFIED-DONE (section 11.4.290). Evidence: docs/qa/con227_234_2026_11_11/red_all.txt (RED on the unfixed scripts of 24bdca78 and on the reviewer mutants), docs/qa/con227_234_2026_11_11/green_all.txt (GREEN and tests/release/test_release_tooling_mutations.sh killed=14 survived=0).
 
 ## CON-234 — CON-226 follow-up: review nits n-1 to n-5 (changelog marker count, shellcheck level, --release URL check, fetch stderr, gate text-match false positive)
 
-**Status:** Queued
+**Status:** In progress
 **Type:** Task
 **Severity:** Low
 **Created-By:** Claude Opus 5.5 (lander subagent)
 
 Follow-up of CON-226 (review docs/qa/review_rel734c_2026_11_11.md, verdict GO-with-follow-ups, section 11.4.276(G.2), minor class). Nits grouped in one item. n-1: the CHANGELOG says '13 allowed by marker'; the vehicle gate run prints 14 ALLOWED lines (12 on the base), recount (main added one more marked site at landing). n-2: 'shellcheck clean' holds at warning level only; info-level notes remain (SC2015 in the tests, SC2086 in sv()), state the level. n-3: a --release spec is not checked against the remote's URL (github:r1:other/repo is accepted); consider a URL/owner cross-check. n-4: on a failed fetch up to 400 bytes of git stderr are printed; with an HTTPS URL carrying a token this depends on git's URL redaction. n-5: the run_full_suite.py change rewords an error message only so the killpg gate stops reading it as a call, a false positive of the gate's text matching; consider a gate fix.
+Done here: n-1 recount on 24bdca78: PASS, 30 sites guarded, 14 allowed by marker (docs/qa/con227_234_2026_11_11/n1_killpg_recount.txt; noted in the new CHANGELOG entry, the older entry is not rewritten); n-2 the new entry states shellcheck clean at warning level only; n-3 not implemented by decision (GitHub legs are de-duplicated by repository id, a name match would refuse aliases), stated in docs/release/README.md; n-4 fetch stderr redacted by the script, tested with a git double (C21, own mutant O1 killed); n-5 not done (a gate change, separate work). Fix on vehicle/fix227 (based on 24bdca78), not yet independently reviewed: the item is In progress, neither PROVISIONAL-DONE nor VERIFIED-DONE (section 11.4.290). Evidence: docs/qa/con227_234_2026_11_11/red_all.txt (RED on the unfixed scripts of 24bdca78 and on the reviewer mutants), docs/qa/con227_234_2026_11_11/green_all.txt (GREEN and tests/release/test_release_tooling_mutations.sh killed=14 survived=0).
 
 ## CON-235 — Full-suite runner: --accept-excluded-change replaces a symlinked excluded-set lock instead of refusing it
 
