@@ -93,22 +93,63 @@ rc_git_env() {
 # M3W_GITEA_TOKEN, GH_TOKEN, GITLAB_TOKEN, any *_TOKEN, a proxy URL with a password, GIT_CONFIG_COUNT /
 # GIT_CONFIG_KEY_n / GIT_CONFIG_VALUE_n / GIT_CONFIG_PARAMETERS (they can carry http.extraHeader), BASH_ENV
 # and SHELLOPTS are therefore never passed on. The list holds names of paths, sockets and locale settings
-# only. RELEASE_ENV_KEEP="NAME ..." adds names (used by the tests for the state files of their doubles); a
+# only, each named exactly (round 8, N1: the thirteen locale categories one by one, never the prefix LC_*: a
+# prefix passed any caller variable named LC_<anything>, and ssh sends LC_* to the remote server), and each
+# value must have the shape its name is meant to hold (_rc_env_shape_ok below); an allow-listed variable whose
+# value does not is un-exported like any other. RELEASE_ENV_KEEP="NAME ..." adds names (used by the tests for the state files of their doubles); a
 # name that looks like a credential (TOK (also TOKEN, and the publisher's _rpg_tok), SECRET, PASS, PWD, KEY, CRED, AUTH, COOKIE, SESSION, JWT, PROXY,
 # any case) or is not a plain identifier is refused there and stays un-exported. gh and glab therefore use
 # their own stored login (gh auth login, glab auth login), never a token variable of the caller.
+# _rc_env_shape_ok NAME VALUE (round 8, N1): status 0 when VALUE has the shape the allow-listed NAME is meant to
+# hold, else 1 (rc_env_lockdown then un-exports it). Every value: at most 4096 bytes, no control character (a
+# newline included), no URL user information ("://" and a later "@"), no token shape (gh?_, github_pat_, glpat-).
+# Then by class: locale (LANG and the thirteen LC_ names; ssh sends LANG and LC_* off-host) letters, digits and
+# "_.@-", up to 64; LANGUAGE the same with ":" up to 256; TZ, TERM, USER, LOGNAME, GIT_SSH_VARIANT,
+# GIT_CONFIG_NOSYSTEM their own small character sets; GH_HOST and GITLAB_HOST a host name with an optional
+# http(s):// and port and no user information; DBUS_SESSION_BUS_ADDRESS the D-Bus address characters;
+# SSH_AUTH_SOCK an absolute path to an existing socket; the directory and file names an absolute path or empty;
+# GIT_SSH, GIT_ASKPASS, SSH_ASKPASS an absolute path or a plain program name. PATH and GIT_SSH_COMMAND get the
+# common checks only (a command line the caller chose; honest limit: a password written in it by the caller is not
+# recognised). A bare word that is a secret cannot be told from a locale or path value: the protection against it
+# is the exact list of names (no caller credential variable has one of these names). Builtins only.
+_rc_env_shape_ok() {
+  local LC_ALL=C n="$1" x="$2" re
+  [ "${#x}" -le 4096 ] || return 1
+  case "$x" in *[[:cntrl:]]*) return 1 ;; *://*@*) return 1 ;; esac
+  [[ ${x,,} =~ gh[pousr]_[a-z0-9]{20}|github_pat_[a-z0-9_]{20}|glpat-[a-z0-9_-]{20} ]] && return 1
+  case "$n" in
+    LANG|LC_ALL|LC_CTYPE|LC_COLLATE|LC_MESSAGES|LC_MONETARY|LC_NUMERIC|LC_TIME|LC_PAPER|LC_NAME|LC_ADDRESS|LC_TELEPHONE|LC_MEASUREMENT|LC_IDENTIFICATION)
+      [[ $x =~ ^[A-Za-z0-9_.@-]{0,64}$ ]] ;;
+    LANGUAGE) [[ $x =~ ^[A-Za-z0-9_.@:-]{0,256}$ ]] ;;
+    TZ) re='^:?[A-Za-z0-9/_.,:+<>-]{0,128}$'; [[ $x =~ $re ]] ;;
+    TERM) [[ $x =~ ^[A-Za-z0-9._+-]{0,64}$ ]] ;;
+    USER|LOGNAME) [[ $x =~ ^[A-Za-z0-9._@-]{0,64}$ ]] ;;
+    GIT_SSH_VARIANT) [[ $x =~ ^(|auto|ssh|plink|putty|tortoiseplink|simple)$ ]] ;;
+    GIT_CONFIG_NOSYSTEM) [[ $x =~ ^[A-Za-z0-9]{0,8}$ ]] ;;
+    GH_HOST|GITLAB_HOST) [[ $x =~ ^((https?://)?[A-Za-z0-9.-]{1,253}(:[0-9]{1,5})?/?)?$ ]] ;;
+    DBUS_SESSION_BUS_ADDRESS) re='^[A-Za-z0-9/_.,=:;%-]{0,512}$'; [[ $x =~ $re ]] ;;
+    SSH_AUTH_SOCK) [ -z "$x" ] || { [[ $x == /* ]] && [ -S "$x" ]; } ;;
+    HOME|PWD|SHELL|TMPDIR|XDG_CONFIG_HOME|XDG_CACHE_HOME|XDG_DATA_HOME|XDG_STATE_HOME|XDG_RUNTIME_DIR|GNUPGHOME|GH_CONFIG_DIR|GLAB_CONFIG_DIR|GIT_CONFIG_GLOBAL|GIT_CONFIG_SYSTEM)
+      [ -z "$x" ] || [[ $x == /* ]] ;;
+    GIT_SSH|GIT_ASKPASS|SSH_ASKPASS) [ -z "$x" ] || [[ $x == /* ]] || [[ $x =~ ^[A-Za-z0-9._+-]{1,64}$ ]] ;;
+    PATH|GIT_SSH_COMMAND) return 0 ;;
+    *) return 1 ;;   # a name of the list without a class here: never passed on (fail closed)
+  esac
+}
 rc_env_lockdown() {
-  local v keep=" PATH HOME USER LOGNAME SHELL PWD LANG LANGUAGE LC_ALL TZ TMPDIR TERM XDG_CONFIG_HOME XDG_CACHE_HOME XDG_DATA_HOME XDG_STATE_HOME XDG_RUNTIME_DIR DBUS_SESSION_BUS_ADDRESS SSH_AUTH_SOCK GIT_SSH GIT_SSH_COMMAND GIT_SSH_VARIANT GIT_ASKPASS SSH_ASKPASS GIT_CONFIG_GLOBAL GIT_CONFIG_SYSTEM GIT_CONFIG_NOSYSTEM GNUPGHOME GH_CONFIG_DIR GH_HOST GLAB_CONFIG_DIR GITLAB_HOST " extra=""
+  local v keep=" PATH HOME USER LOGNAME SHELL PWD LANG LANGUAGE LC_ALL LC_CTYPE LC_COLLATE LC_MESSAGES LC_MONETARY LC_NUMERIC LC_TIME LC_PAPER LC_NAME LC_ADDRESS LC_TELEPHONE LC_MEASUREMENT LC_IDENTIFICATION TZ TMPDIR TERM XDG_CONFIG_HOME XDG_CACHE_HOME XDG_DATA_HOME XDG_STATE_HOME XDG_RUNTIME_DIR DBUS_SESSION_BUS_ADDRESS SSH_AUTH_SOCK GIT_SSH GIT_SSH_COMMAND GIT_SSH_VARIANT GIT_ASKPASS SSH_ASKPASS GIT_CONFIG_GLOBAL GIT_CONFIG_SYSTEM GIT_CONFIG_NOSYSTEM GNUPGHOME GH_CONFIG_DIR GH_HOST GLAB_CONFIG_DIR GITLAB_HOST " extra=""
   for v in ${RELEASE_ENV_KEEP:-}; do
     [[ $v =~ ^[A-Za-z_][A-Za-z0-9_]{0,63}$ ]] || continue
     [[ ${v^^} =~ TOK|SECRET|PASS|PWD|KEY|CRED|AUTH|COOKIE|SESSION|JWT|PROXY ]] && continue
     extra="$extra $v"
   done
-  keep="$keep$extra "
+  # RELEASE_ENV_KEEP names (tests only) are kept by name: they are not in the base list, so no value check applies
   for v in $(compgen -e); do
-    case "$v" in LC_*) continue ;; esac
     # shellcheck disable=SC2163   # indirect on purpose: the variable NAMED by $v is un-exported
-    case "$keep" in *" $v "*) ;; *) export -n "$v" 2>/dev/null ;; esac
+    case "$keep" in
+      *" $v "*) _rc_env_shape_ok "$v" "${!v}" || export -n "$v" 2>/dev/null ;;   # allow-listed: the value is checked too
+      *) case "$extra " in *" $v "*) ;; *) export -n "$v" 2>/dev/null ;; esac ;;
+    esac
   done
   # shellcheck disable=SC2163   # indirect on purpose, as above
   for v in $(compgen -A function); do export -n -f "$v" 2>/dev/null; done   # no exported function either
@@ -129,10 +170,18 @@ rc_env_lockdown() {
 # "npm_config_//host/:_authToken=..."; bash keeps those for its children and cannot un-export them), not
 # SHELLOPTS or BASHOPTS (an inherited allexport or xtrace), not BASH_ENV, not an exported function; and every shell
 # option of the re-executed bash is at its default (allexport and xtrace off), because no option crosses the exec.
+# Round 8: in the re-executed process every inherited file descriptor above 2 except fd 9 is closed first (N3: the
+# process-substitution pipe of the exec, fd 63, and any descriptor of the caller would otherwise reach every
+# child); a process that already carries the marker never re-executes again (N2: a state other than "clean"
+# there means the check is broken, so the function refuses, status 4, instead of looping); and a script that was
+# SOURCED by another script refuses (N4: $0 is then the sourcing script, which must never be re-executed).
 # Status 2: a READS name is not a plain identifier or bash gives it a meaning of its own; 3: /proc/$$/cmdline or
 # /proc/$$/environ cannot be read (Linux /proc is required: without it the state cannot be checked, so the script
-# refuses rather than run with the caller's environment); 4: the script path is not a readable file or the exec
-# failed. The caller prints its own message and exits.
+# refuses rather than run with the caller's environment); 4: the script path is not a readable file, the script
+# was sourced, the process already carries the marker but is not clean, or the exec failed. The caller prints its
+# own message and exits. Honest limit (N7): `bash -x` together with a caller PS4 that names a variable prints
+# that variable on the trace lines the FIRST process writes before the exec (caller-controlled, the same class as
+# BASH_ENV: the caller chose to trace with its own prompt); the re-executed process has xtrace off and no PS4.
 _RC_ENV_MARK=rc-clean-env
 _rc_env_reserved() { # NAME: status 0 when bash gives NAME a meaning of its own (never carried over)
   case "$1" in BASH*|SHELLOPTS|ENV|IFS|PS[0-4]|POSIXLY_CORRECT|CDPATH|GLOBIGNORE|EXECIGNORE|FUNCNEST|TMOUT|HISTFILE|PROMPT_COMMAND|_RC_*|_rc_*) return 0 ;; esac
@@ -154,6 +203,22 @@ _rc_env_dump() {
   printf 's\0RELEASE_ENV_KEEP\0%s\0' "${RELEASE_ENV_KEEP-}"
   for v in $(compgen -e); do printf 'e\0%s\0%s\0' "$v" "${!v}"; done
   for v in $1; do [ -n "${!v+x}" ] && printf 's\0%s\0%s\0' "$v" "${!v}"; done
+}
+# _rc_env_closefds (round 8, N3): close every descriptor above 2, except fd 9, that this process inherited (one
+# without the close-on-exec flag, read from /proc/$$/fdinfo); bash's own descriptors (the script on 255, saved
+# copies) carry the flag and stay. Builtins only.
+_rc_env_closefds() {
+  local f n fl k v
+  for f in /proc/$$/fdinfo/*; do
+    n="${f##*/}"
+    [[ $n =~ ^[0-9]{1,4}$ ]] || continue
+    { [ "$n" -gt 2 ] && [ "$n" -ne 9 ]; } || continue
+    fl=""
+    { while read -r k v; do [ "$k" = flags: ] && fl="$v"; done <"$f"; } 2>/dev/null
+    [[ $fl =~ ^[0-7]{1,11}$ ]] || continue
+    (( (8#$fl) & 8#2000000 )) && continue
+    eval "exec $n<&-"
+  done
 }
 # _rc_env_restore READS: read the records from fd 9 in the re-executed process, then decide again with
 # rc_env_lockdown
@@ -180,9 +245,15 @@ rc_env_clean() {
   done
   _rc_env_state "/proc/$$"
   case "$_RC_ENV_STATE" in
-    clean) _rc_env_restore "$reads"; return 0 ;;
+    clean) _rc_env_closefds; _rc_env_restore "$reads"; return 0 ;;
     blind) return 3 ;;
   esac
+  # loop guard (N2): argv[0] read again here, independently of _rc_env_state
+  local a0=""
+  { IFS= read -r -d '' a0 <"/proc/$$/cmdline"; } 2>/dev/null
+  [ "$a0" = "$_RC_ENV_MARK" ] && return 4
+  # sourced (N4): the caller of this function must be the script bash runs ($0), at the top of the source stack
+  { [ "${#BASH_SOURCE[@]}" -ge 2 ] && [ "${BASH_SOURCE[1]}" = "$0" ] && [ "${BASH_SOURCE[-1]}" = "$0" ]; } || return 4
   { [ -n "${BASH:-}" ] && [ -f "$0" ] && [ -r "$0" ]; } || return 4
   rc_env_lockdown
   shopt -s execfail

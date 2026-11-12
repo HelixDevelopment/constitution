@@ -39,12 +39,19 @@
 # then exit 128 + the signal number. A suite that SKIPs a HUP case (SIGHUP ignored when it started, L4) cannot
 # kill a HUP mutant: such a survivor is INCONCLUSIVE, never killed.
 #
-# Usage: bash tests/release/test_release_tooling_mutations.sh [--only NAME]
+# Round 8 (structural, CON-234 class, docs/qa/con227_234_2026_11_11/round8/threat_model.md): the lockdown keeps the 13
+# locale names exactly and checks the value of every allow-listed name, the re-executed process closes inherited
+# descriptors, never re-executes again and refuses when sourced. Z2 and Z11 (their LC_* line is gone) are re-applied
+# to the lockdown loop; the reviewer's round-7 mutants A1-A14 are adopted (A4 and A5 re-applied, A5b is the round-7
+# shape itself, A10 and A14 recorded equivalent on their meq lines), and the fixer adds B1-B12.
+#
+# Usage: bash tests/release/test_release_tooling_mutations.sh [--only NAME]   (round 8, N5: a NAME that is no mutant
+# and not "control" exits 2; the suites run with RELEASE_TESTS_ALLOW_SKIP=1, N6)
 # Exit 0 when the control passes and every mutant is killed or (meq lines only) recorded equivalent with its probe;
 # exit 1 on a survivor, a stale mutant or a failed control; exit 3 when SIGHUP is ignored or a result is
 # INCONCLUSIVE. Last line "RESULT: killed=N survived=M equivalent=E ... inconclusive=I". Equivalent mutants:
-# X12 (round 6; rc_env_lockdown un-exports _rpg_tok; X12b removes the lockdown too and is killed) and Z6 (round 7),
-# each with its evidence on its meq line.
+# X12 (round 6; rc_env_lockdown un-exports _rpg_tok; X12b removes the lockdown too and is killed), Z6 (round 7), A10 and
+# A14 (round 8), each with its evidence on its meq line.
 # Round 6 adds mp lines: a mutant counts as killed only when a FAIL line of the suite matches the extended regex
 # of the property it targets (a kill by an unrelated FAIL is reported as a failure). STALE_ONLY=1 applies every
 # mutant and runs nothing, not even the controls (it checks that each replaced text is still found exactly once).
@@ -67,7 +74,7 @@ onsig() { local i=0
   exit "$1"; }
 trap cleanup EXIT; trap 'onsig 129' HUP; trap 'onsig 130' INT; trap 'onsig 143' TERM
 runbg() { "$@" & RUNPID=$!; wait "$RUNPID"; local r=$?; RUNPID=""; return "$r"; }
-killed=0 survived=0 stale=0 ctrl_bad=0 equivalent=0 inconclusive=0
+killed=0 survived=0 stale=0 ctrl_bad=0 equivalent=0 inconclusive=0 matched=0   # matched: mutants --only selected (round 8, N5)
 # round 7 (L4): under an ignored SIGHUP (nohup) the suites SKIP their SIGHUP cases (bash cannot trap a signal that
 # was ignored when it started); a mutant that survives while its suite skipped such a case is INCONCLUSIVE, never
 # killed and never "survived", and the harness exits 3. The controls still run.
@@ -120,9 +127,11 @@ runs() { # runs SCRIPTCOPY ORIGINAL -> rc of the matching suite against the copy
   tmp="$(mktemp -d "$W/tmp.XXXXXX")"; : "${tmp:?}"
   # a helper mutant: its own unit suite first, then the tag suite against the tag script beside it
   case "$2" in *redact_cut.sh)
-    runbg env TMPDIR="$tmp" RC_LIB="$1" bash "$HERE/test_redact_cut.sh" >"$W/last.out" 2>&1 || return 1
+    runbg env TMPDIR="$tmp" RELEASE_TESTS_ALLOW_SKIP=1 RC_LIB="$1" bash "$HERE/test_redact_cut.sh" >"$W/last.out" 2>&1 || return 1
     c="$(dirname "$1")/tag_and_release.sh" ;; esac
-  runbg env TMPDIR="$tmp" "$v=$c" bash "$t" >"$W/last.out" 2>&1
+  # RELEASE_TESTS_ALLOW_SKIP=1 (round 8, N6): a suite exits 77 on a SKIPPED case; the harness judges skipped cases
+  # itself (hupskip), so it asks for the plain pass/fail status
+  runbg env TMPDIR="$tmp" RELEASE_TESTS_ALLOW_SKIP=1 "$v=$c" bash "$t" >"$W/last.out" 2>&1
 }
 # hupskip: the last suite run skipped a SIGHUP case (round 7, L4)
 hupskip() { grep -q '^SKIP .*HUP' "$W/last.out"; }
@@ -138,6 +147,7 @@ done
 
 m() { # m NAME SRC OLD NEW [OLD2 NEW2 ...]
   [ -n "$ONLY" ] && [ "$ONLY" != "$1" ] && return 0
+  matched=$((matched+1))
   local p; p="$(mutate "$@")" || { stale=$((stale+1)); echo "FAIL $1 STALE: the replaced text is not found exactly once in $(basename "$2")"; return 0; }
   if [ -n "${STALE_ONLY:-}" ]; then echo "PASS $1 applies"; return 0; fi
   if runs "$p" "$2"; then if hupskip; then inconclusive=$((inconclusive+1)); echo "SKIP $1 INCONCLUSIVE: survived while its suite skipped a SIGHUP case"; else survived=$((survived+1)); echo "FAIL $1 SURVIVED ($(tail -n 1 "$W/last.out"))"; fi
@@ -148,6 +158,7 @@ meq() { # meq NAME SRC OLD NEW EVIDENCE: a mutant recorded as EQUIVALENT (no dif
   # probe that shows why; it must still apply exactly once, and it is re-run every time so a later change
   # that makes it killable is reported (then turn it into an m line with a killing test)
   [ -n "$ONLY" ] && [ "$ONLY" != "$1" ] && return 0
+  matched=$((matched+1))
   local p; p="$(mutate "$1" "$2" "$3" "$4")" || { stale=$((stale+1)); echo "FAIL $1 STALE: the replaced text is not found exactly once in $(basename "$2")"; return 0; }
   if [ -n "${STALE_ONLY:-}" ]; then echo "PASS $1 applies"; return 0; fi
   if runs "$p" "$2"; then equivalent=$((equivalent+1)); echo "PASS $1 equivalent, survives as recorded (evidence: $5)"
@@ -157,6 +168,7 @@ meq() { # meq NAME SRC OLD NEW EVIDENCE: a mutant recorded as EQUIVALENT (no dif
 mp() { # mp NAME PATTERN SRC OLD NEW [OLD2 NEW2 ...]: killed only when the suite fails AND one of its FAIL lines
   # matches the extended regex PATTERN, so the mutant is shown killed by the property it targets (round 6)
   [ -n "$ONLY" ] && [ "$ONLY" != "$1" ] && return 0
+  matched=$((matched+1))
   local n="$1" pat="$2" p; shift 2
   p="$(mutate "$n" "$@")" || { stale=$((stale+1)); echo "FAIL $n STALE: the replaced text is not found exactly once in $(basename "$1")"; return 0; }
   if [ -n "${STALE_ONLY:-}" ]; then echo "PASS $n applies"; return 0; fi
@@ -352,17 +364,17 @@ mp Y25 'L1 external command before rc_env_clean' "$DRF" 'rc_env_clean "" "$@"; _
 # --- round 7 (structural, L1-L5 of the round-6 review): the reviewer's Z1-Z14 adopted verbatim (Z14: "set -a after
 # the lockdown" re-applied after the rc_env_clean block, the lockdown line it named runs inside rc_env_clean now) ---
 m Z1 "$LIB" 'GLAB_CONFIG_DIR GITLAB_HOST "' 'GLAB_CONFIG_DIR GITLAB_HOST M3W_GITEA_TOKEN "'
-m Z2 "$LIB" '    case "$v" in LC_*) continue ;; esac' '    case "$v" in LC_*|*_TOKEN) continue ;; esac'
+m Z2 "$LIB" $'  for v in $(compgen -e); do\n    # shellcheck disable=SC2163   # indirect on purpose: the variable NAMED by $v is un-exported' $'  for v in $(compgen -e); do\n    # shellcheck disable=SC2163   # indirect on purpose: the variable NAMED by $v is un-exported\n    case "$v" in LC_*|*_TOKEN) continue ;; esac'   # round 8: re-applied (the LC_* line is gone): a name pattern kept by the lockdown
 m Z3 "$LIB" '    case "$scheme" in http|https|ftp|ftps) return 0 ;; esac' '    case "$scheme" in ftp|ftps) return 0 ;; esac'
 m Z4 "$LIB" '    case "$ui" in *:*|*%3[Aa]*) return 0 ;; esac
     return 1' '    case "$ui" in *:*) return 0 ;; esac
     return 1'
 m Z5 "$LIB" 'scheme="${BASH_REMATCH[1],,}"' 'scheme="${BASH_REMATCH[1]}"'
-meq Z6 "$TAR" '< <(git remote get-url --all "$r" 2>/dev/null;' '< <(git remote get-url "$r" 2>/dev/null;' 'git fetch and ls-remote use only the first URL, and every URL a push uses is in get-url --push --all (round-6 review, measured on a remote with two URLs, with and without pushurl)'
+meq Z6 "$TAR" 'urls="$(git remote get-url --all "$r" 2>/dev/null;' 'urls="$(git remote get-url "$r" 2>/dev/null;' 'git fetch and ls-remote use only the first URL, and every URL a push uses is in get-url --push --all (round-6 review, measured on a remote with two URLs, with and without pushurl)'
 m Z7 "$PUB" 'unset "$TOKEN_VAR" 2>/dev/null || true' 'true'
 mp Z8 C49 "$TAR" 'timeout -k 10 "$NET_TIMEOUT" "$@"' 'timeout "$NET_TIMEOUT" "$@"'
 mp Z9 C49 "$TAR" '[ "$2" -eq 124 ] || [ "$2" -eq 137 ]' '[ "$2" -eq 124 ]'
-m Z11 "$LIB" '    case "$v" in LC_*) continue ;; esac' '    case "$v" in LC_*|GIT_*) continue ;; esac'
+m Z11 "$LIB" $'  for v in $(compgen -e); do\n    # shellcheck disable=SC2163   # indirect on purpose: the variable NAMED by $v is un-exported' $'  for v in $(compgen -e); do\n    # shellcheck disable=SC2163   # indirect on purpose: the variable NAMED by $v is un-exported\n    case "$v" in LC_*|GIT_*) continue ;; esac'   # round 8: re-applied, as Z2
 m Z12 "$LIB" '    [[ ${v^^} =~ TOK|SECRET' '    [[ ${v} =~ TOK|SECRET'
 m Z13 "$LIB" 'each("bearer[ \t]+' 'each("bearer[ ]+'
 m Z14 "$PUB" 'unset -v _rpg_tv _rpg_a _rpg_i' 'unset -v _rpg_tv _rpg_a _rpg_i; set -a'
@@ -386,6 +398,40 @@ mp W11 'fd 9|descriptor 9' "$LIB" '    exec 9<&-
   fi' '  fi'   # the state pipe stays open in every child
 mp W12 'K6|29|C4[48]|L2' "$LIB" 'printf '"'"'e\0%s\0%s\0'"'"' "$v" "${!v}"' 'printf '"'"'e\0%s\0%s\0'"'"' "$v" ""'   # the dump carries no values
 mp W13 '31 --token-var' "$PUB" '[ "$_rc" -ne 2 ] || die "--token-var names a variable that bash gives a meaning of its own: refusing" 2' 'true'   # status 2 not reported as a usage error
+# --- round 8: the reviewer's round-7 mutants A1-A14 (scratchpad rv7 mbatch.py; there is no A3, see the review) ---
+m A1 "$LIB" 'if [ "$a0" = "$_RC_ENV_MARK" ] && [ "$n" -eq 0 ]; then' 'if [ "$a0" = "$_RC_ENV_MARK" ]; then'
+m A2 "$LIB" $'    exec 9<&-\n' $'\n'
+m A4 "$LIB" 'clean) _rc_env_closefds; _rc_env_restore "$reads"; return 0 ;;' 'clean) _rc_env_closefds; rc_env_lockdown; return 0 ;;'   # re-applied: the clean branch now closes descriptors first
+mp A5 'LC_ZZTOKEN|LC_|N1' "$LIB" $'  for v in $(compgen -e); do\n    # shellcheck disable=SC2163   # indirect on purpose: the variable NAMED by $v is un-exported' $'  for v in $(compgen -e); do\n    # shellcheck disable=SC2163   # indirect on purpose: the variable NAMED by $v is un-exported\n    case "$v" in LC*) continue ;; esac'   # re-applied: the round-7 LC_* prefix skip, widened to LC* (N1)
+mp A5b 'LC_ZZTOKEN|LC_|N1' "$LIB" $'  for v in $(compgen -e); do\n    # shellcheck disable=SC2163   # indirect on purpose: the variable NAMED by $v is un-exported' $'  for v in $(compgen -e); do\n    # shellcheck disable=SC2163   # indirect on purpose: the variable NAMED by $v is un-exported\n    case "$v" in LC_*) continue ;; esac'   # the round-7 shape itself (an LC_* prefix)
+m A6 "$LIB" 'e) printf -v "$n" '"'"'%s'"'"' "$val" 2>/dev/null && export "${n?}" ;;' 'e) printf -v "$n" '"'"'%s'"'"' "$val" 2>/dev/null ;;'
+mp A7 'K6 blind|N2' "$LIB" $'    blind) return 3 ;;\n' $'    blind) ;;\n'   # round 7 killed this only by a 900 s hang; the loop guard turns it into a FAIL
+m A8 "$TAR" 'rc_env_clean "RELEASE_NET_TIMEOUT M3W_GITEA_TOKEN" "$@"' 'rc_env_clean "M3W_GITEA_TOKEN" "$@"'
+m A9 "$LIB" $'    _rc_env_reserved "$v" && return 2\n' $'\n'
+meq A10 "$LIB" $'  rc_env_lockdown\n  shopt -s execfail' '  shopt -s execfail' 'the dump then carries every exported caller variable through fd 9, but the re-executed process runs rc_env_lockdown after the restore (A11 removes that one and is killed), which un-exports every name off the list and every badly shaped value, so no child receives them; the first lockdown is defence in depth only (review_fix227_r7.md A10, re-checked round 8: the restored names stay plain shell variables, never exported)'
+m A11 "$LIB" $'    exec 9<&-\n  fi\n  rc_env_lockdown\n' $'    exec 9<&-\n  fi\n'
+m A12 "$LIB" '  printf '"'"'s\0RELEASE_ENV_KEEP\0%s\0'"'"' "${RELEASE_ENV_KEEP-}"' '  :'
+m A13 "$PUB" $'[ "$_rc" -ne 2 ] || die "--token-var names a variable that bash gives a meaning of its own: refusing" 2\n' $'\n'
+meq A14 "$LIB" '  for v in $1; do [ -n "${!v+x}" ] && printf' '  for v in $1; do [ -n "${!v:-}" ] && printf' 'an empty READS variable is then not carried; the only READS values are the token variable and RELEASE_NET_TIMEOUT, and an empty token takes the same SKIPPED-NO-TOKEN path as an unset one, an empty RELEASE_NET_TIMEOUT the same default as an unset one (review_fix227_r7.md A14)'
+# --- round 8: the fixer's own mutants B1-B12 (N1-N4) ---
+mp B1 'N3|descriptor' "$LIB" 'clean) _rc_env_closefds; _rc_env_restore' 'clean) _rc_env_restore'   # N3: inherited descriptors reach every child
+mp B2 'N2' "$LIB" $'  [ "$a0" = "$_RC_ENV_MARK" ] && return 4\n' $'\n'   # N2: no loop guard
+mp B3 'N4' "$LIB" $'  { [ "${#BASH_SOURCE[@]}" -ge 2 ] && [ "${BASH_SOURCE[1]}" = "$0" ] && [ "${BASH_SOURCE[-1]}" = "$0" ]; } || return 4\n' $'\n'   # N4: a sourced script re-executes its caller
+mp B4 'N1' "$LIB" '  local LC_ALL=C n="$1" x="$2" re' '  local LC_ALL=C n="$1" x="$2" re; return 0'   # N1: no value check at all
+mp B5 'N1' "$LIB" '[[ $x =~ ^[A-Za-z0-9_.@-]{0,64}$ ]] ;;' '[[ $x =~ ^[A-Za-z0-9_.@\ -]{0,64}$ ]] ;;'   # N1: a locale value with a blank (a word after the locale)
+mp B6 'class table' "$LIB" '  case "$x" in *[[:cntrl:]]*) return 1 ;; *://*@*) return 1 ;; esac' '  :'   # N1: no control-character or URL user-information check
+mp B7 'class table' "$LIB" '  [[ ${x,,} =~ gh[pousr]_[a-z0-9]{20}|github_pat_[a-z0-9_]{20}|glpat-[a-z0-9_-]{20} ]] && return 1' '  :'   # N1: no token-shape check
+mp B8 'SSH_AUTH_SOCK|class table' "$LIB" '[[ $x == /* ]] && [ -S "$x" ]; } ;;' '[[ $x == /* ]]; } ;;'   # N1: SSH_AUTH_SOCK need not be a socket
+mp B9 'class table' "$LIB" $'      [ -z "$x" ] || [[ $x == /* ]] ;;\n' $'      return 0 ;;\n'   # N1: a path name may hold any value
+mp B10 'class table' "$LIB" '    *) return 1 ;;   # a name of the list' '    *) return 0 ;;   # a name of the list'   # N1: not fail closed
+m B11 "$LIB" '(( (8#$fl) & 8#2000000 )) && continue' '(( (8#$fl) & 8#2000000 )) || continue'   # N3: closes bash's own descriptors and keeps the inherited ones
+m B12 "$LIB" '{ [ "$n" -gt 2 ] && [ "$n" -ne 9 ]; } || continue' '{ [ "$n" -gt 2 ] && [ "$n" -ne 99 ]; } || continue'   # N3: the state pipe closed before it is read
+# round 8 (N5): --only NAME that names no mutant ran nothing; that is a usage error (exit 2), never a vacuous pass
+if [ -n "$ONLY" ] && [ "$ONLY" != control ] && [ "$matched" -eq 0 ]; then
+  echo "FAIL --only $ONLY: no mutant has that name, nothing was run"
+  echo "RESULT: killed=$killed survived=$survived equivalent=$equivalent stale=$stale control_failures=$ctrl_bad inconclusive=$inconclusive"
+  exit 2
+fi
 echo "RESULT: killed=$killed survived=$survived equivalent=$equivalent stale=$stale control_failures=$ctrl_bad inconclusive=$inconclusive"
 { [ "$survived" -eq 0 ] && [ "$stale" -eq 0 ] && [ "$ctrl_bad" -eq 0 ]; } || exit 1
 # round 7 (L4): INCONCLUSIVE (exit 3) when SIGHUP is ignored or a mutant's verdict rested on a skipped case

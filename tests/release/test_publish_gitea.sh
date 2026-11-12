@@ -366,18 +366,20 @@ SH29="$W/shim29"; mkdir -p "$SH29"; E29="$W/env29"; : >"$E29"
 # shellcheck disable=SC2046   # one argument per command name, split on purpose
 python3 -I "$HERE/env_census.py" mk "$SH29" "$E29" $(python3 -I "$HERE/channel_census.py" commands "$HERE/channels.tsv") >/dev/null
 TOB="$(command -v timeout)"; BASHB="$(command -v bash)"   # absolute: the suite's own timeout and bash are not recorded
-env -i "${ENV_DIRTY[@]}" PATH="$SH29:$PATH" "$BASHB" -c 'jq --version >/dev/null; :' </dev/null >/dev/null 2>&1
-o29="$(python3 -I "$HERE/env_census.py" check "$E29" --allow $ENV_ALLOW $RELEASE_ENV_KEEP --allow-prefix LC_ --parent bash)"
+env -i "${ENV_DIRTY[@]}" PATH="$SH29:$PATH" "$BASHB" -c 'jq --version >/dev/null; :' </dev/null >/dev/null 2>&1 7</dev/null
+o29="$(python3 -I "$HERE/env_census.py" check "$E29" --allow $ENV_ALLOW $RELEASE_ENV_KEEP --parent bash)"
+printf '%s\n' "$o29" | grep -q "^FINDING jq: 'LC_ZZTOKEN' is not on the allow-list" && ok "29 (N1): LC_ZZTOKEN is a finding, no name prefix (control needle)" || bad "29 (N1): LC_ZZTOKEN not seen: $o29"
+printf '%s\n' "$o29" | grep -q "^FINDING jq: file descriptor 7 is inherited" && ok "29 (N3): an inherited descriptor is a finding (control needle)" || bad "29 (N3): the descriptor census is blind"
 { printf '%s\n' "$o29" | grep -q "^FINDING jq: 'BAD-NAME' is not on the allow-list" && printf '%s\n' "$o29" | grep -q "^FINDING jq: 'npm_config_//h.invalid/:_authToken' is not on the allow-list"; } \
   && ok "29: the recorder sees non-identifier names (control needle)" || bad "29: the recorder is blind to non-identifier names: $o29"
 : >"$E29"
 for how in shellopts bash-a; do
-  if [ "$how" = shellopts ]; then env "${ENV_DIRTY[@]}" SHELLOPTS=allexport PATH="$SH29:$PATH" M3W_GITEA_TOKEN=$T "$TOB" 30 "$BASHB" "$S" --tag rel-1 --base-url "$URL" </dev/null >/dev/null 2>&1; r29=$?
-  else env "${ENV_DIRTY[@]}" PATH="$SH29:$PATH" M3W_GITEA_TOKEN=$T "$TOB" 30 "$BASHB" -a "$S" --tag rel-1 --base-url "$URL" </dev/null >/dev/null 2>&1; r29=$?; fi
+  if [ "$how" = shellopts ]; then env "${ENV_DIRTY[@]}" SHELLOPTS=allexport PATH="$SH29:$PATH" M3W_GITEA_TOKEN=$T "$TOB" 30 "$BASHB" "$S" --tag rel-1 --base-url "$URL" </dev/null >/dev/null 2>&1 7</dev/null; r29=$?
+  else env "${ENV_DIRTY[@]}" PATH="$SH29:$PATH" M3W_GITEA_TOKEN=$T "$TOB" 30 "$BASHB" -a "$S" --tag rel-1 --base-url "$URL" </dev/null >/dev/null 2>&1 7</dev/null; r29=$?; fi
   [ "$r29" -eq 0 ] && ok "29 $how: the publisher run completes (control, rc 0)" || bad "29 $how: the publisher rc $r29"
 done
 for c in curl git jq; do grep -qx "== $c" "$E29" && ok "29: the $c environment is recorded (control needle)" || bad "29: $c env census blind"; done
-o29="$(python3 -I "$HERE/env_census.py" check "$E29" --allow $ENV_ALLOW $RELEASE_ENV_KEEP --allow-prefix LC_ --marker "$T" $ENV_MARKERS --min 6)"; r29=$?
+o29="$(python3 -I "$HERE/env_census.py" check "$E29" --allow $ENV_ALLOW $RELEASE_ENV_KEEP --allow-fd 3 --marker "$T" $ENV_MARKERS --min 6)"; r29=$?
 [ "$r29" -eq 0 ] && ok "29 L1 L2: no child has a name outside the allow-list or a marker ($(printf '%s\n' "$o29" | tail -n 1))" || bad "29 L1 L2: $(printf '%s\n' "$o29" | head -n 4 | tr '\n' ' ')"
 # 30 (round 7, L1 L2) --token-var names a caller variable that is NOT on the allow-list: the first rc_env_clean
 # carries its value across the re-execution as a plain shell variable (the argument prescan names it in READS),
@@ -404,4 +406,4 @@ python3 -I "$HERE/channel_census.py" lint "$HERE/channels.tsv" "$l1t/needle.sh" 
   && ok "L1 needle: a date inserted at line 2 is found" || bad "L1 needle: a date inserted at line 2 is not found"
 rm -rf -- "${l1t:?}"
 [ "$skipped" -eq 0 ] || echo "SKIPPED: $skipped case(s) did not run (see the SKIP lines); the result does not cover them"
-echo "RESULT pass=$pass fail=$fail"; [ $fail -eq 0 ]
+echo "RESULT pass=$pass fail=$fail"; suite_exit "$fail" "$skipped"   # round 8 (N6): 77 when a case was SKIPPED

@@ -53,7 +53,7 @@ derive_release_facts.sh	grep	67264daf	validated-data	allowlist	pipe-local	none	l
 derive_release_facts.sh	wc	1b5de5e4	fixed	allowlist	pipe-local	none	local	
 derive_release_facts.sh	tr	1b5de5e4	fixed	allowlist	pipe-local	none	local	
 derive_release_facts.sh	git	5474b701	validated-data	allowlist	none	none	local	
-derive_release_facts.sh	git	9fd24b5c	validated-data	allowlist	none	none	local	
+derive_release_facts.sh	git	ffc7f57a	validated-data	allowlist	none	none	local	
 derive_release_facts.sh	grep	beb7f7d9	validated-data	allowlist	none	none	local	
 derive_release_facts.sh	grep	f6b7fd9d	validated-data	allowlist	none	none	local	
 derive_release_facts.sh	cat	6d6ad1d6	validated-data	allowlist	none	none	local	
@@ -77,7 +77,7 @@ tag_and_release.sh	git	c37a3bc0	validated-data	allowlist	none	none	local
 tag_and_release.sh	git	002f11ff	validated-data	allowlist	none	none	local	
 tag_and_release.sh	git	3756fd0d	fixed	allowlist	none	none	local	
 tag_and_release.sh	git	031ebfb5	validated-data	allowlist	none	none	local	
-tag_and_release.sh	git	4828d28a	validated-data	allowlist	none	none	local	
+tag_and_release.sh	git	8d09d385	validated-data	allowlist	none	none	local	
 tag_and_release.sh	git	735ba31d	validated-data	allowlist	none	repo-refs	nt-timeout	
 tag_and_release.sh	git	3100a8d0	fixed	allowlist	none	none	local	
 tag_and_release.sh	git	fb6f3a3e	validated-data	allowlist	none	none	local	

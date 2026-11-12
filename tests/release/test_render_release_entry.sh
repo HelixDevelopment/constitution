@@ -62,6 +62,9 @@ if [ -n "${RRE_FACTS:-}" ] && [ -f "$RRE_FACTS" ]; then
   run "$T" "$RRE_FACTS" "$W/mall.txt"
   [ "$RC" = 0 ] && ! printf '%s' "$OUT" | grep -q '{{' && ok "shipped template renders from real facts" || bad "shipped template renders ($RC: $(cat "$W/err"))"
 else
+  # round 8 (N6): this is the one EXPECTED skip of the release suites (the real-facts case needs a facts file the
+  # hermetic run does not make); it is printed, it is not counted as a pass, and the suite's status is the pass/fail
+  # status of the hermetic cases. Every other release suite exits 77 on a skipped case (tests/release/env_allow.sh)
   echo "SKIP shipped template renders from real facts: RRE_FACTS is not set to a facts file (run derive_release_facts.sh and set RRE_FACTS=<file> to run it)"
 fi
 echo "RESULT: pass=$pass fail=$fail"

@@ -46,18 +46,22 @@ SQL
 SH2="$W/shimL2"; mkdir -p "$SH2"; E2="$W/envL2"
 python3 -I "$HERE/env_census.py" mk "$SH2" "$E2" git sqlite3 date mktemp awk sed grep tr cat sort rm chmod >/dev/null
 TOB="$(command -v timeout)"; BASHB="$(command -v bash)"   # absolute: the suite's own timeout and bash are not recorded
-: >"$E2"; env -i "${ENV_DIRTY[@]}" PATH="$SH2:$PATH" "$BASHB" -c 'git --version >/dev/null; :' </dev/null >/dev/null 2>&1
-case "$(python3 -I "$HERE/env_census.py" check "$E2" --parent bash --allow PATH PWD SHLVL _ --marker $ENV_MARKERS)" in
+: >"$E2"; env -i "${ENV_DIRTY[@]}" PATH="$SH2:$PATH" "$BASHB" -c 'git --version >/dev/null; :' </dev/null >/dev/null 2>&1 7</dev/null
+o2="$(python3 -I "$HERE/env_census.py" check "$E2" --parent bash --allow PATH PWD SHLVL _ --marker $ENV_MARKERS)"
+case "$o2" in
   *"'BAD-NAME'"*"'npm_config_"*) ok "L2 control: the census sees names that are not identifiers" ;; *) bad "L2 control: the census is blind" ;; esac
+# round 8 control needles: an LC_ name that is no locale category and an inherited descriptor are findings
+case "$o2" in *"'LC_ZZTOKEN' is not on the allow-list"*) ok "L2 control (N1): LC_ZZTOKEN is a finding (no name prefix)" ;; *) bad "L2 control (N1): LC_ZZTOKEN not seen" ;; esac
+case "$o2" in *"file descriptor 7 is inherited"*) ok "L2 control (N3): an inherited descriptor is a finding" ;; *) bad "L2 control (N3): the descriptor census is blind" ;; esac
 for how in shellopts dasha; do
   : >"$E2"
   if [ "$how" = shellopts ]; then set -- env "${ENV_DIRTY[@]}" SHELLOPTS=allexport "$TOB" 60 "$BASHB" "$S"; else set -- env "${ENV_DIRTY[@]}" "$TOB" 60 "$BASHB" -a "$S"; fi
-  OUT="$(cd "$R" && PATH="$SH2:$PATH" XYZ_TOKEN=ZZXYZL2 M3W_GITEA_TOKEN=ZZM3WL2 "$@" --base HEAD --prev-tag prev-v1 --today 2026-06-01 </dev/null 2>&1)"; RC=$?
+  OUT="$(cd "$R" && PATH="$SH2:$PATH" XYZ_TOKEN=ZZXYZL2 M3W_GITEA_TOKEN=ZZM3WL2 "$@" --base HEAD --prev-tag prev-v1 --today 2026-06-01 </dev/null 2>&1 7</dev/null)"; RC=$?
   set --
   [ "$RC" -eq 0 ] && ok "L2 $how: the run completes (rc 0)" || bad "L2 $how: rc $RC: $(printf '%s\n' "$OUT" | tail -n 2 | tr '\n' ' ')"
   for c in git sqlite3; do grep -qx "== $c" "$E2" && ok "L2 $how: $c was recorded (control needle)" || bad "L2 $how: $c was recorded (control needle)"; done
-  o2="$(python3 -I "$HERE/env_census.py" check "$E2" --allow $ENV_ALLOW $RELEASE_ENV_KEEP --allow-prefix LC_ --marker ZZXYZL2 ZZM3WL2 $ENV_MARKERS --min 3)"; r2=$?
-  [ "$r2" -eq 0 ] && ok "L2 $how: no child has a name outside the allow-list, a marker or fd 9 ($(printf '%s\n' "$o2" | tail -n 1))" || bad "L2 $how: $(printf '%s\n' "$o2" | head -n 4 | tr '\n' ' ')"
+  o2="$(python3 -I "$HERE/env_census.py" check "$E2" --allow $ENV_ALLOW $RELEASE_ENV_KEEP --allow-fd 3 4 --marker ZZXYZL2 ZZM3WL2 $ENV_MARKERS --min 3)"; r2=$?
+  [ "$r2" -eq 0 ] && ok "L2 $how: no child has a name outside the allow-list, a marker, fd 9 or another inherited descriptor ($(printf '%s\n' "$o2" | tail -n 1))" || bad "L2 $how: $(printf '%s\n' "$o2" | head -n 4 | tr '\n' ' ')"
 done
 OUT="$(cd "$R" && bash "$S" --base HEAD --prev-tag prev-v1 --today 2026-06-01 2>&1)"; RC=$?
 has(){ if printf '%s\n' "$OUT" | grep -qxF -- "$2"; then ok "$1"; else bad "$1 (missing line: $2)"; fi; }
@@ -214,4 +218,4 @@ python3 -I "$HERE/channel_census.py" lint "$HERE/channels.tsv" "$l1t/needle.sh" 
 rm -rf -- "${l1t:?}"
 [ "$skipped" -eq 0 ] || echo "SKIPPED: $skipped case(s) did not run (see the SKIP lines); the result does not cover them"
 echo "RESULT: pass=$pass fail=$fail"
-[ "$fail" -eq 0 ]
+suite_exit "$fail" "$skipped"   # round 8 (N6): 77 when a case was SKIPPED

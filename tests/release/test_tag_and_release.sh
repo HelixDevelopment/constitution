@@ -579,18 +579,20 @@ chk "C47 every network git command has both low-speed settings" "$(grep -vc -- '
 mkg c48; R48="$W/rec48"; mkdir -p "$R48"; E48="$D/env48"
 PATH="$W/bin:$PATH" python3 -I "$HERE/env_census.py" mk "$R48" "$E48" git timeout gh glab bash sed awk grep date mktemp cat tr sort head rm >/dev/null
 TOB="$(command -v timeout)"; BASHB="$(command -v bash)"   # absolute: the suite's own timeout and bash are not recorded
-: >"$E48"; env -i "${ENV_DIRTY[@]}" PATH="$R48:$PATH" "$BASHB" -c 'git --version >/dev/null; :' </dev/null >/dev/null 2>&1
+: >"$E48"; env -i "${ENV_DIRTY[@]}" PATH="$R48:$PATH" "$BASHB" -c 'git --version >/dev/null; :' </dev/null >/dev/null 2>&1 7</dev/null
 o48="$(python3 -I "$HERE/env_census.py" check "$E48" --parent bash --allow PATH PWD SHLVL _ --marker $ENV_MARKERS)"
 case "$o48" in *"'BAD-NAME'"*"'npm_config_"*) ok "C48 control: the census sees names that are not identifiers" ;; *) bad "C48 control: census blind: $o48" ;; esac
+case "$o48" in *"'LC_ZZTOKEN' is not on the allow-list"*) ok "C48 control (N1): LC_ZZTOKEN is a finding (no name prefix)" ;; *) bad "C48 control (N1): LC_ZZTOKEN not seen" ;; esac
+case "$o48" in *"file descriptor 7 is inherited"*) ok "C48 control (N3): an inherited descriptor is a finding" ;; *) bad "C48 control (N3): the descriptor census is blind" ;; esac
 for how in shellopts dasha; do
   : >"$E48"; rm -f "$D/stub.state"
   if [ "$how" = shellopts ]; then set -- env "${ENV_DIRTY[@]}" SHELLOPTS=allexport "$TOB" 60 "$BASHB" "$S"; else set -- env "${ENV_DIRTY[@]}" "$TOB" 60 "$BASHB" -a "$S"; fi
   OUT="$(cd "$D/w" && PATH="$R48:$PATH" STUB_LOG="$D/stub.log" STUB_STATE="$D/stub.state" M3W_GITEA_TOKEN=ZZM3W48ENV XYZ_TOKEN=ZZXYZ48ENV _rpg_tok=ZZRPG48ENV \
-    "$@" --tag "$TAG" --sha "$REL" --remotes "r1 r2" --no-badge-check --release github:r1:acc/one --release gitlab:r2:grp/two --release "$GSPEC" </dev/null 2>&1)"; RC=$?
+    "$@" --tag "$TAG" --sha "$REL" --remotes "r1 r2" --no-badge-check --release github:r1:acc/one --release gitlab:r2:grp/two --release "$GSPEC" </dev/null 2>&1 7</dev/null)"; RC=$?
   set --
   chk "C48 $how: run with every kind of release: exit 0" "$RC" 0
   for c in git timeout gh glab bash; do grep -qx "== $c" "$E48" && ok "C48 $how: $c was recorded (control needle)" || bad "C48 $how: $c was recorded (control needle)"; done
-  o48="$(python3 -I "$HERE/env_census.py" check "$E48" --allow $ENV_ALLOW $RELEASE_ENV_KEEP --allow-prefix LC_ --extra bash=M3W_GITEA_TOKEN --marker ZZM3W48 ZZXYZ48 ZZRPG48 $ENV_MARKERS --min 8)"; r48=$?
+  o48="$(python3 -I "$HERE/env_census.py" check "$E48" --allow $ENV_ALLOW $RELEASE_ENV_KEEP --allow-fd 3 --extra bash=M3W_GITEA_TOKEN --marker ZZM3W48 ZZXYZ48 ZZRPG48 $ENV_MARKERS --min 8)"; r48=$?
   [ "$r48" -eq 0 ] && ok "C48 $how: no child has a name outside the allow-list or a marker ($(printf '%s\n' "$o48" | tail -n 1))" || bad "C48 $how: $(printf '%s\n' "$o48" | head -n 4 | tr '\n' ' ')"
 done
 
@@ -635,4 +637,4 @@ python3 -I "$HERE/channel_census.py" lint "$HERE/channels.tsv" "$l1t/needle.sh" 
 rm -rf -- "${l1t:?}"
 [ "$skipped" -eq 0 ] || echo "SKIPPED: $skipped case(s) did not run (see the SKIP lines); the result does not cover them"
 echo "RESULT: pass=$pass fail=$fail"
-[ "$fail" -eq 0 ]
+suite_exit "$fail" "$skipped"   # round 8 (N6): 77 when a case was SKIPPED

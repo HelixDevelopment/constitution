@@ -183,9 +183,11 @@ declare -A RMAIN
 for r in $REMOTES; do
   git remote get-url "$r" >/dev/null 2>&1 || abort "remote $r is not configured"
   # K1: every fetch and push URL of the remote (after insteadOf) must be free of a user name or password
+  urls="$(git remote get-url --all "$r" 2>/dev/null; git remote get-url --push --all "$r" 2>/dev/null)"   # a here-string below, not a process substitution: its pipe would stay open in the EXIT trap's commands (N3 class)
   while IFS= read -r u; do
+    [ -n "$u" ] || continue
     if rc_url_has_userinfo "$u"; then abort "remote $r has a URL with a user name or password in it; git would put it in the argv of its transport helper, which every local user can read (the URL is not shown); use a credential helper, an ssh key or GIT_ASKPASS instead"; fi
-  done < <(git remote get-url --all "$r" 2>/dev/null; git remote get-url --push --all "$r" 2>/dev/null)
+  done <<<"$urls"
   # No destination refspec and no "+": the fetched tip lands in FETCH_HEAD only.
   x_fetch="$(net fetch -q --no-tags "$r" refs/heads/main 2>&1 >/dev/null)"; frc=$?
   [ "$frc" -eq 0 ] || abort "fetch of $r main failed $(withheld git "$frc" "$(xcls "$x_fetch" "$frc")")"

@@ -241,31 +241,32 @@ K6="$(mktemp -d "${TMPDIR:-/tmp}/k6.XXXXXX")"; : "${K6:?}"
 mkprobe() { # mkprobe FILE READS [EXTRA-LINE]
   printf '#!/usr/bin/env bash\n. %q\n%s\nrc_env_clean %q "$@"; r=$?\nprintf "rc=%%s\\n" "$r"\nprintf "a0=%%s\\n" "$(tr "\\0" "\\n" </proc/$$/cmdline | head -n 1)"\nprintf "envn=%%s\\n" "$(tr "\\0" "\\n" </proc/$$/environ | grep -c .)"\nprintf "child:%%s\\n" "$(env | cut -d= -f1 | sort | tr "\\n" " ")"\nprintf "zzread=%%s zzs=%%s\\n" "${ZZREAD-unset}" "${ZZS-unset}"\n[ -e /proc/$$/fd/9 ] && echo fd9=open || echo fd9=closed\n' "$L" "${3:-}" "$2" >"$1"; }
 mkprobe "$K6/p.sh" ZZREAD
-o6="$(env -i PATH="$PATH" HOME=/h ZZREAD=ZZR6 ZZPLAIN=ZZP6 'BAD-NAME=ZZB6' 'npm_config_//h/:_authToken=ZZN6' bash "$K6/p.sh" 2>&1)"
+o6="$(env -i PATH="$PATH" HOME=/h ZZREAD=ZZR6 ZZPLAIN=ZZP6 'BAD-NAME=ZZB6' 'npm_config_//h/:_authToken=ZZN6' timeout 30 bash "$K6/p.sh" 2>&1)"
 case "$o6" in *"rc=0"*"a0=rc-clean-env"*"envn=0"*) ok "K6 the script re-executes itself with an empty environment (argv[0] rc-clean-env, environ empty)" ;; *) bad "K6 re-execution: $o6" ;; esac
 case "$o6" in *"child:"*" HOME "*|*"child:HOME "*) ok "K6 an allow-listed name reaches a child (control needle)" ;; *) bad "K6 HOME does not reach a child: $o6" ;; esac
 case "$(printf '%s\n' "$o6" | grep '^child:')" in *ZZREAD*|*ZZPLAIN*|*BAD-NAME*|*npm_config*) bad "K6 a name outside the allow-list reaches a child: $o6" ;; *) ok "K6 no READS name, plain variable or non-identifier entry reaches a child" ;; esac
 case "$o6" in *"zzread=ZZR6 zzs=unset"*) ok "K6 the READS value is kept in the shell" ;; *) bad "K6 READS value lost: $o6" ;; esac
 case "$o6" in *fd9=closed*) ok "K6 the state pipe (fd 9) is closed before any child runs" ;; *) bad "K6 fd 9 left open: $o6" ;; esac
-o6="$(env -i PATH="$PATH" HOME=/h ZZREAD=ZZR6 ZZPLAIN=ZZP6 SHELLOPTS=allexport bash "$K6/p.sh" 2>&1)"
+o6="$(env -i PATH="$PATH" HOME=/h ZZREAD=ZZR6 ZZPLAIN=ZZP6 SHELLOPTS=allexport timeout 30 bash "$K6/p.sh" 2>&1)"
 c6="$(printf '%s\n' "$o6" | grep '^child:')"
 case "$c6" in child:*HOME*) case "$c6" in *ZZ*) bad "K6 allexport: a caller value reaches a child: $o6" ;; *) ok "K6 an inherited allexport (SHELLOPTS) does not cross the re-execution" ;; esac ;; *) bad "K6 allexport: census blind: $o6" ;; esac
-# a marker argv[0] with a non-empty environment is not "clean": the script still re-executes (W3)
-o6="$(env -i PATH="$PATH" HOME=/h ZZPLAIN=ZZP6 bash -c 'exec -a rc-clean-env bash "$1"' _ "$K6/p.sh" 2>&1)"
-case "$o6" in *"envn=0"*) case "$(printf '%s\n' "$o6" | grep '^child:')" in *ZZPLAIN*) bad "K6 marker with a dirty environment: ZZPLAIN reaches a child" ;; *) ok "K6 argv[0] rc-clean-env with a non-empty environment still re-executes" ;; esac ;; *) bad "K6 marker with a dirty environment was taken as clean: $o6" ;; esac
+# a marker argv[0] with a non-empty environment is not "clean" (W3), and a process that already carries the marker
+# never re-executes again (round 8, N2 loop guard): status 4, the caller exits
+o6="$(env -i PATH="$PATH" HOME=/h ZZPLAIN=ZZP6 timeout 30 bash -c 'exec -a rc-clean-env bash "$1"' _ "$K6/p.sh" 2>&1)"
+case "$o6" in *"rc=4"*) ok "K6 marker with a dirty environment: refused with status 4 (never taken as clean, never re-executed again)" ;; *) bad "K6 marker with a dirty environment was taken as clean or re-executed: $o6" ;; esac
 # records on fd 9 are decided again: an "e" record outside the allow-list is not exported (W5), an "s" record whose
 # name is not in READS is not set (W4), an "s" READS record is set and not exported
 printf 'e\0PATH\0%s\0e\0ZZINJ\0ZZI6\0s\0ZZS\0ZZS6\0s\0ZZREAD\0ZZR6B\0s\0RELEASE_ENV_KEEP\0\0' "$PATH" >"$K6/recs"
-o6="$(env -i bash -c 'exec -c -a rc-clean-env bash "$1" 9<"$2"' _ "$K6/p.sh" "$K6/recs" 2>&1)"
+o6="$(env -i timeout 30 bash -c 'exec -c -a rc-clean-env bash "$1" 9<"$2"' _ "$K6/p.sh" "$K6/recs" 2>&1)"
 case "$o6" in *"rc=0"*"child:"*PATH*) ok "K6 injected records: the PATH record is restored (control needle)" ;; *) bad "K6 injected records: $o6" ;; esac
 case "$(printf '%s\n' "$o6" | grep '^child:')" in *ZZINJ*) bad "K6 an injected e record outside the allow-list is exported" ;; *) ok "K6 an injected e record outside the allow-list is not exported (rc_env_lockdown decides again)" ;; esac
 case "$o6" in *"zzread=ZZR6B zzs=unset"*) ok "K6 an s record is set only for a READS name" ;; *) bad "K6 s records: $o6" ;; esac
 # statuses: 2 for a READS name bash gives a meaning of its own or that is not an identifier, 3 blind, 4 no script file
-mkprobe "$K6/p2.sh" BASH_ENV; o6="$(env -i PATH="$PATH" bash "$K6/p2.sh" 2>&1)"
+mkprobe "$K6/p2.sh" BASH_ENV; o6="$(env -i PATH="$PATH" timeout 30 bash "$K6/p2.sh" 2>&1)"
 case "$o6" in *"rc=2"*) ok "K6 READS BASH_ENV: status 2" ;; *) bad "K6 READS BASH_ENV: $o6" ;; esac
-mkprobe "$K6/p3.sh" 'A-B'; o6="$(env -i PATH="$PATH" bash "$K6/p3.sh" 2>&1)"
+mkprobe "$K6/p3.sh" 'A-B'; o6="$(env -i PATH="$PATH" timeout 30 bash "$K6/p3.sh" 2>&1)"
 case "$o6" in *"rc=2"*) ok "K6 READS not an identifier: status 2" ;; *) bad "K6 READS not an identifier: $o6" ;; esac
-mkprobe "$K6/p4.sh" ZZREAD '_rc_env_state() { _RC_ENV_STATE=blind; }'; o6="$(env -i PATH="$PATH" bash "$K6/p4.sh" 2>&1)"
+mkprobe "$K6/p4.sh" ZZREAD '_rc_env_state() { _RC_ENV_STATE=blind; }'; o6="$(env -i PATH="$PATH" timeout 30 bash "$K6/p4.sh" 2>&1)"
 case "$o6" in *"rc=3"*) ok "K6 /proc unreadable (blind): status 3, no re-execution" ;; *) bad "K6 blind: $o6" ;; esac
 o6="$(env -i PATH="$PATH" bash -c '. "$1"; rc_env_clean ""; echo "rc=$?"' "$K6/no-such-script" "$L" 2>&1)"
 case "$o6" in *"rc=4"*) ok "K6 the script path is not a file: status 4" ;; *) bad "K6 no script file: $o6" ;; esac
@@ -274,6 +275,46 @@ mkdir -p "$K6/s1" "$K6/s2" "$K6/s3"; printf 'rc-clean-env\0x\0' >"$K6/s1/cmdline
 printf 'rc-clean-env\0' >"$K6/s2/cmdline"; printf 'A=1\0' >"$K6/s2/environ"; printf 'bash\0' >"$K6/s3/cmdline"
 _rc_env_state "$K6/s1"; a="$_RC_ENV_STATE"; _rc_env_state "$K6/s2"; b="$_RC_ENV_STATE"; _rc_env_state "$K6/s3"; c="$_RC_ENV_STATE"
 chk "K6 _rc_env_state: clean / dirty / blind" "$a $b $c" "clean dirty blind"
+# ---- round 8 (N1-N4 of the round-7 review) ----
+# N3: every descriptor above 2 that the re-executed process inherited (the process-substitution pipe of the exec,
+# fd 63, and any descriptor of the caller) is closed before a child runs. fds.py lists the inheritable descriptors
+# above 2 of the process that runs it; control needle: it lists a descriptor a plain caller passes.
+printf 'import os\nfds = []\nfor x in os.listdir("/proc/self/fd"):\n    f = int(x)\n    try:\n        if f > 2 and os.get_inheritable(f):\n            fds.append(f)\n    except OSError:\n        pass\nprint(" ".join(str(f) for f in sorted(fds)))\n' >"$K6/fds.py"
+chk "K8 fds.py sees a passed descriptor (control needle)" "$(python3 -I "$K6/fds.py" 7</dev/null)" 7
+printf 'printf "childfds=%%s\\n" "$(python3 -I %q)"\n' "$K6/fds.py" >>"$K6/p.sh"
+o8="$(env -i PATH="$PATH" HOME=/h timeout 30 bash "$K6/p.sh" 7</dev/null 2>&1)"
+case "$o8" in *"rc=0"*"childfds="*) ok "K8 N3 probe ran (control needle)" ;; *) bad "K8 N3 probe: $o8" ;; esac
+case "$(printf '%s\n' "$o8" | grep '^childfds=')" in "childfds=") ok "K8 N3 no descriptor above 2 reaches a child (fd 63 of the exec and the caller's fd 7 are closed)" ;; *) bad "K8 N3 inherited descriptors reach a child: $(printf '%s\n' "$o8" | grep '^childfds=')" ;; esac
+# N2: the loop guard. A state check that never reads "clean" (a broken check) must end with status 4 on the
+# second pass, never re-execute without end; the probe runs under timeout 30 (status 124 = an endless loop)
+mkprobe "$K6/p5.sh" ZZREAD '_rc_env_state() { _RC_ENV_STATE=dirty; }'
+o8="$(env -i PATH="$PATH" HOME=/h timeout 30 bash "$K6/p5.sh" 2>&1)"; r8=$?
+case "$r8:$o8" in 0:*"rc=4"*"a0=rc-clean-env"*) ok "K8 N2 a marked process that is not clean refuses (status 4) instead of re-executing again" ;; *) bad "K8 N2 loop guard: rc $r8 ($(printf '%s\n' "$o8" | head -n 2 | tr '\n' ' '))" ;; esac
+# N4: a release script sourced by another script refuses (status 4): $0 is then the sourcing script, which must
+# never be re-executed; the wrapper prints its marker once
+printf '#!/usr/bin/env bash\necho WRAPPER-RAN\n. %q\n' "$K6/p.sh" >"$K6/w.sh"
+o8="$(env -i PATH="$PATH" HOME=/h timeout 30 bash "$K6/w.sh" 2>&1)"
+chk "K8 N4 sourced: the wrapper runs once" "$(printf '%s\n' "$o8" | grep -c '^WRAPPER-RAN$')" 1
+case "$o8" in *"rc=4"*) ok "K8 N4 sourced: rc_env_clean refuses with status 4" ;; *) bad "K8 N4 sourced: $o8" ;; esac
+o8="$(env -i PATH="$PATH" HOME=/h timeout 30 bash "$K6/p.sh" 2>&1)"
+case "$o8" in *"rc=0"*) ok "K8 N4 the same probe run directly is accepted (control)" ;; *) bad "K8 N4 control: $o8" ;; esac
+# N1: the allow-list holds the thirteen locale category names, never a prefix, and every allow-listed value must
+# have the shape its name is meant to hold. LC_ZZTOKEN (no locale category) and LC_MESSAGES holding a URL with a
+# user name and password are dropped; LC_TIME and LANG with locale values are kept (control needles).
+out="$(env -i PATH="$PATH" HOME=/h LC_ZZTOKEN=ZZLCT8 LC_GITLAB_TOKEN=ZZLCG8 LC_TIME=C LANG=C.UTF-8 'LC_MESSAGES=https://u:ZZLCV8@h.invalid/' \
+  TZ=Europe/Belgrade GH_HOST='u:ZZGH8@github.example.com' GITLAB_HOST=gitlab.example.com SSH_AUTH_SOCK=/nonexistent.sock 'LC_PAPER=a4 ZZLCP8' \
+  GIT_SSH_VARIANT='ssh;ZZVAR8' TERM=$'xterm\nZZTERM8' bash -c '. "$1"; rc_env_lockdown; env' _ "$L")"
+for n in 'LC_TIME=C' 'LANG=C.UTF-8' 'TZ=Europe/Belgrade' 'GITLAB_HOST=gitlab.example.com'; do
+  case "$out" in *"$n"*) ok "K8 N1 kept: $n (control needle)" ;; *) bad "K8 N1 dropped although well-shaped: $n" ;; esac; done
+for m in ZZLCT8 ZZLCG8 ZZLCV8 ZZLCP8 ZZGH8 SSH_AUTH_SOCK ZZVAR8 ZZTERM8; do
+  case "$out" in *"$m"*) bad "K8 N1 not dropped: $m" ;; *) ok "K8 N1 dropped: $m" ;; esac; done
+# the same through the re-execution: a child of the clean process
+o8="$(env -i PATH="$PATH" HOME=/h LC_ZZTOKEN=ZZLCT8 LC_TIME=C 'LC_MESSAGES=https://u:ZZLCV8@h.invalid/' timeout 30 bash "$K6/p.sh" 2>&1)"
+case "$(printf '%s\n' "$o8" | grep '^child:')" in *LC_TIME*) case "$o8" in *LC_ZZTOKEN*|*LC_MESSAGES*) bad "K8 N1 re-execution: a non-category LC_ name or a badly shaped locale value reaches a child: $o8" ;; *) ok "K8 N1 re-execution: LC_TIME reaches a child, LC_ZZTOKEN and the badly shaped LC_MESSAGES do not" ;; esac ;; *) bad "K8 N1 re-execution: census blind: $o8" ;; esac
+# the class table of every allow-listed name (env_census.py classes): every credential-shaped value is dropped, every
+# good value kept, no name prefix, every name classified by the test's own copy of the classes
+o8="$(python3 -I "$HERE/env_census.py" classes "$L" 2>&1)"; r8=$?
+case "$r8:$o8" in 0:*"CLASSES names="*" findings=0"*) ok "K8 N1 class table: every allow-listed name drops URL user information, token shapes and control characters ($(printf '%s\n' "$o8" | tail -n 1))" ;; *) bad "K8 N1 class table: rc $r8 $(printf '%s\n' "$o8" | grep -v '^CLASS .* ok$' | head -n 4 | tr '\n' ' ')" ;; esac
 . "$ROOT/scripts/lib/safe_rm.sh" 2>/dev/null && safe_rm_rf "${K6:?}" 2>/dev/null
 
 echo "RESULT: pass=$pass fail=$fail"

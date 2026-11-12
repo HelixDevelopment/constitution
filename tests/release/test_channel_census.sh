@@ -151,5 +151,18 @@ chk(){ if [ "$2" = "$3" ]; then ok "$1"; else bad "$1 (got '$2', want '$3')"; fi
 chk "L5 the harness ends on SIGTERM through its handler: exit 143 (${h4el:-?} s after the signal)" "${h4rc:-none}" 143
 chk "L5 no process of the harness run is left" "${h4left:-none}" 0
 chk "L5 the harness removed its work directory" "${h4dirs:-none}" 0
+# ---- round 8 (N5, N6) ----
+# N5: --only with a name that is no mutant exits 2 (it ran nothing); control needle: --only with a real name under
+# STALE_ONLY=1 (applies the mutant, runs no suite) exits 0 and reports it applies
+o5="$(bash "$HERE/test_release_tooling_mutations.sh" --only ZZNOSUCH8 2>&1)"; r5=$?
+chk "N5 --only an unknown name: exit 2" "$r5" 2
+case "$o5" in *"FAIL --only ZZNOSUCH8: no mutant"*) ok "N5 --only an unknown name: says so" ;; *) bad "N5 --only an unknown name: $o5" ;; esac
+o5="$(STALE_ONLY=1 bash "$HERE/test_release_tooling_mutations.sh" --only Z1 2>&1)"; r5=$?
+case "$r5:$o5" in 0:*"PASS Z1 applies"*) ok "N5 --only a real name: exit 0 (control needle)" ;; *) bad "N5 --only Z1: rc $r5 $(printf '%s\n' "$o5" | tail -n 2 | tr '\n' ' ')" ;; esac
+# N6: suite_exit (tests/release/env_allow.sh): a SKIPPED case is not a PASS unless the caller expects skips
+. "$HERE/env_allow.sh"
+for c in "0 0 0" "1 0 1" "0 1 77" "1 1 1"; do set -- $c; suite_exit "$1" "$2"; chk "N6 suite_exit fail=$1 skipped=$2" "$?" "$3"; done
+RELEASE_TESTS_ALLOW_SKIP=1 suite_exit 0 1; chk "N6 suite_exit with RELEASE_TESTS_ALLOW_SKIP=1: a skip is not a failure" "$?" 0
+set --
 echo "RESULT: pass=$pass fail=$fail"
 [ "$fail" -eq 0 ]

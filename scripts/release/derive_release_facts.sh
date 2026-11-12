@@ -121,6 +121,9 @@ kv reopened_ids "$(ids "select atm_id from items where status='Reopened'")"
 # §11.4.290(4): V verified + P provisional (O overdue). Bodies come out with newlines replaced by RS
 # (ascii mode, one RS-terminated row per item); the id is never interpolated back into SQL.
 PROV="" OVER=""
+# round 8 (N3 class): the rows are read from a here-string, never from a process substitution, whose pipe bash
+# leaves open (without close-on-exec) in every command the loop body runs
+rows="$(qa "select atm_id, body_md from items where $O and body_md like '%**Verification:** provisional%'")"
 while IFS=$'\x1f' read -r -d $'\x1e' id body; do
   PROV="$PROV $id"
   due="$(printf '%s\n' "$body" | grep -m1 -F '**Verification:** provisional' | sed -n 's/.*due:[[:space:]]*\([^[:space:]]*\).*/\1/p')"
@@ -129,7 +132,7 @@ while IFS=$'\x1f' read -r -d $'\x1e' id body; do
   else
     OVER="$OVER $id"     # no date: UNSCHEDULED, treated as OVERDUE
   fi
-done < <(qa "select atm_id, body_md from items where $O and body_md like '%**Verification:** provisional%'")
+done <<<"$rows"
 sv() { printf '%s\n' $1 | sed '/^$/d' | sort -V | tr '\n' ' ' | sed 's/ $//'; }
 PROV="$(sv "$PROV")"; OVER="$(sv "$OVER")"
 kv provisional_ids "$PROV"; kv overdue_ids "$OVER"
@@ -143,11 +146,12 @@ kv count_line "$(words "$VER") verified + $(words "$PROV") provisional ($(words 
 # §11.4.288 debt: remote refs other than main/HEAD with commits not on the base, per remote counted
 for r in $REMOTES; do
   n=0 list=""
+  refs="$(git for-each-ref --format='%(refname)' "refs/remotes/$r/")"   # a here-string below, not a process substitution (N3 class)
   while IFS= read -r ref; do
-    case "$ref" in "refs/remotes/$r/main"|"refs/remotes/$r/HEAD") continue ;; esac
+    case "$ref" in ""|"refs/remotes/$r/main"|"refs/remotes/$r/HEAD") continue ;; esac
     c="$(git rev-list --count "$B..$ref")"
     [ "$c" -gt 0 ] && { n=$((n+1)); list="$list ${ref#refs/remotes/"$r"/}:$c"; }
-  done < <(git for-each-ref --format='%(refname)' "refs/remotes/$r/")
+  done <<<"$refs"
   kv "unmerged_refs_count[$r]" "$n"; kv "unmerged_refs[$r]" "${list# }"
 done
 exec 1>&4 4>&-
