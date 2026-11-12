@@ -18,6 +18,7 @@ How invocations are found (a static instrument; its limits are stated in the thr
     is an invocation; shell keywords, builtins, functions of the script and words followed by '=' are not;
   * a wrapper function (nt, net) is followed into its argument: "nt gh api" is the command gh, "net ls-remote"
     is git. The wrappers themselves are rows too (timeout inside nt, git inside net).
+  * an exec with a command word ("exec -c -a NAME "$BASH" ...", round 7) is an invocation of that command;
   * the key is the script name, the command and the first 8 hex digits of sha256 of the whitespace-
     normalised line, so a row goes stale when its line changes.
 
@@ -42,15 +43,21 @@ POS = re.compile(r'(?:^|[;&|(]|\$\(|\bthen\s|\bdo\s|\belse\s|\{\s|!\s|\|\||&&)\s
 SECRET = re.compile(r'_rpg_tok|TOKEN_VAR|M3W_GITEA_TOKEN')
 COLS = ["script", "command", "key", "argv", "env", "stdin", "files", "bound", "note"]
 VOCAB = {
-    "argv": {"fixed", "validated-data", "url-validated", "caller-path"},
-    "env": {"lockdown", "lockdown+token"},
-    "stdin": {"none", "pipe-local", "pipe-network-text", "token-config", "file-local"},
+    "argv": {"fixed", "validated-data", "url-validated", "caller-path", "own-argv"},
+    "env": {"allowlist", "allowlist+token", "empty"},
+    "stdin": {"none", "pipe-local", "pipe-network-text", "token-config", "file-local", "state-pipe"},
     "files": {"none", "rundir", "repo-refs", "repo-tags", "temp-create", "temp-remove"},
     "bound": {"local", "nt-timeout", "curl-m60", "publisher"},
 }
 # the only two rows allowed to carry the token, and the channel each may use
+# (round 7: the re-execution of rc_env_clean carries the token variable on its fd 9 state pipe, never in an argv or
+# in its environment, which is empty)
 ALLOWED_SECRET = {("release_publish_gitea.sh", "curl"): ("stdin", "token-config"),
-                  ("tag_and_release.sh", "bash"): ("env", "lockdown+token")}
+                  ("tag_and_release.sh", "bash"): ("env", "allowlist+token"),
+                  ("redact_cut.sh", "bash"): ("stdin", "state-pipe")}
+# exec [-c] [-l] [-a NAME] CMD: an exec with a command word is an invocation of CMD ("$BASH" is bash); an exec
+# with redirections only is not (round 7)
+EXEC = re.compile(r'(?:^|[;&|]|\bthen\s|\bdo\s|\belse\s|\{\s)\s*exec\s+((?:-[cl]+\s+|-a\s+\S+\s+)*)(\S+)')
 
 
 def blank_quotes(text):
@@ -157,6 +164,16 @@ def invocations(path):
     name = path.rsplit("/", 1)[-1]
     seen = []
     for i, l in enumerate(code, 1):
+        raw_l = blank_comments(rawlines[i - 1])
+        for m in EXEC.finditer(raw_l):
+            w = m.group(2)
+            if re.match(r'^[0-9]*[<>]', w):
+                continue   # exec with redirections only
+            w = "bash" if w in ('"$BASH"', "$BASH", '"${BASH}"') else w.strip('"')
+            if shutil.which(w) is None and w not in MAYBE_ABSENT:
+                continue
+            norm = " ".join(rawlines[i - 1].split())
+            seen.append((name, i, w, hashlib.sha256(norm.encode()).hexdigest()[:8], norm))
         for w, eq, nxt, after, insub in cmd_words(l):
             if eq or after[:1] == "(" or (not insub and (after[:1] == ")" or (after[:1] == "|" and after[:2] != "||"))):
                 continue   # an assignment, a function definition, or a case pattern (word followed by ')' or '|')
@@ -230,18 +247,19 @@ def lint(table, scripts):
             if r[col] not in vals:
                 findings.append("table line %d: %s=%r is not in the vocabulary" % (r["_line"], col, r[col]))
         allowed = ALLOWED_SECRET.get((r["script"], r["command"]))
-        for col, sv in (("stdin", "token-config"), ("env", "lockdown+token")):
+        for col, sv in (("stdin", "token-config"), ("env", "allowlist+token"), ("stdin", "state-pipe")):
             if r[col] == sv and allowed != (col, sv):
                 findings.append("table line %d: secret channel %s=%s on a row that may not carry the token" % (r["_line"], col, sv))
     for s in scripts:
         lines = open(s).read().split("\n")
-        lock = next((i for i, l in enumerate(lines, 1) if re.match(r"rc_env_lockdown\s*(#|;|$)", l)), None)
+        # round 7: the first command after loading the helper is rc_env_clean (the positive environment)
+        lock = next((i for i, l in enumerate(lines, 1) if re.match(r"rc_env_clean\s", l)), None)
         if lock is None and any(l.strip().startswith(". ") and "redact_cut.sh" in l for l in lines):
-            findings.append("%s loads redact_cut.sh but never calls rc_env_lockdown" % s.rsplit("/", 1)[-1])
+            findings.append("%s loads redact_cut.sh but never calls rc_env_clean" % s.rsplit("/", 1)[-1])
         if lock is not None:
             for a, i, c, k, norm in invocations(s):
                 if i < lock:
-                    findings.append("external command before rc_env_lockdown: %s:%d %s (it gets the caller's whole environment)" % (a, i, c))
+                    findings.append("external command before rc_env_clean: %s:%d %s (it gets the caller's whole environment)" % (a, i, c))
     secret_refs = {(r["script"], r["key"]) for r in rows if r["command"] == "-"}
     secret_rows = {(r["script"], r["key"]) for r in rows
                    if (r["script"], r["command"]) in ALLOWED_SECRET and

@@ -233,5 +233,48 @@ out="$(env -i PATH="$PATH" HOME=/h _rpg_tok=ZZRPG MYTOK=ZZMT KEEPME=d RELEASE_EN
 case "$out" in *KEEPME=d*) ok "K3 _rpg_tok: the census sees a kept name (control needle)" ;; *) bad "K3 _rpg_tok: census blind: $out" ;; esac
 case "$out" in *ZZRPG*|*ZZMT*) bad "K3 _rpg_tok: RELEASE_ENV_KEEP keeps a *TOK* name exported" ;; *) ok "K3 _rpg_tok: RELEASE_ENV_KEEP refuses _rpg_tok and MYTOK" ;; esac
 
+# ---- round 7 (L1 L2): rc_env_clean builds the environment of every child positively ----
+# A probe script sources the helper, runs rc_env_clean READS, and reports its status, its argv[0], the number of
+# entries in its own start environment (/proc/$$/environ), the names a child (env) receives, the READS values in
+# the shell, and whether fd 9 (the state pipe) is still open. Every value is a ZZ marker.
+K6="$(mktemp -d "${TMPDIR:-/tmp}/k6.XXXXXX")"; : "${K6:?}"
+mkprobe() { # mkprobe FILE READS [EXTRA-LINE]
+  printf '#!/usr/bin/env bash\n. %q\n%s\nrc_env_clean %q "$@"; r=$?\nprintf "rc=%%s\\n" "$r"\nprintf "a0=%%s\\n" "$(tr "\\0" "\\n" </proc/$$/cmdline | head -n 1)"\nprintf "envn=%%s\\n" "$(tr "\\0" "\\n" </proc/$$/environ | grep -c .)"\nprintf "child:%%s\\n" "$(env | cut -d= -f1 | sort | tr "\\n" " ")"\nprintf "zzread=%%s zzs=%%s\\n" "${ZZREAD-unset}" "${ZZS-unset}"\n[ -e /proc/$$/fd/9 ] && echo fd9=open || echo fd9=closed\n' "$L" "${3:-}" "$2" >"$1"; }
+mkprobe "$K6/p.sh" ZZREAD
+o6="$(env -i PATH="$PATH" HOME=/h ZZREAD=ZZR6 ZZPLAIN=ZZP6 'BAD-NAME=ZZB6' 'npm_config_//h/:_authToken=ZZN6' bash "$K6/p.sh" 2>&1)"
+case "$o6" in *"rc=0"*"a0=rc-clean-env"*"envn=0"*) ok "K6 the script re-executes itself with an empty environment (argv[0] rc-clean-env, environ empty)" ;; *) bad "K6 re-execution: $o6" ;; esac
+case "$o6" in *"child:"*" HOME "*|*"child:HOME "*) ok "K6 an allow-listed name reaches a child (control needle)" ;; *) bad "K6 HOME does not reach a child: $o6" ;; esac
+case "$(printf '%s\n' "$o6" | grep '^child:')" in *ZZREAD*|*ZZPLAIN*|*BAD-NAME*|*npm_config*) bad "K6 a name outside the allow-list reaches a child: $o6" ;; *) ok "K6 no READS name, plain variable or non-identifier entry reaches a child" ;; esac
+case "$o6" in *"zzread=ZZR6 zzs=unset"*) ok "K6 the READS value is kept in the shell" ;; *) bad "K6 READS value lost: $o6" ;; esac
+case "$o6" in *fd9=closed*) ok "K6 the state pipe (fd 9) is closed before any child runs" ;; *) bad "K6 fd 9 left open: $o6" ;; esac
+o6="$(env -i PATH="$PATH" HOME=/h ZZREAD=ZZR6 ZZPLAIN=ZZP6 SHELLOPTS=allexport bash "$K6/p.sh" 2>&1)"
+c6="$(printf '%s\n' "$o6" | grep '^child:')"
+case "$c6" in child:*HOME*) case "$c6" in *ZZ*) bad "K6 allexport: a caller value reaches a child: $o6" ;; *) ok "K6 an inherited allexport (SHELLOPTS) does not cross the re-execution" ;; esac ;; *) bad "K6 allexport: census blind: $o6" ;; esac
+# a marker argv[0] with a non-empty environment is not "clean": the script still re-executes (W3)
+o6="$(env -i PATH="$PATH" HOME=/h ZZPLAIN=ZZP6 bash -c 'exec -a rc-clean-env bash "$1"' _ "$K6/p.sh" 2>&1)"
+case "$o6" in *"envn=0"*) case "$(printf '%s\n' "$o6" | grep '^child:')" in *ZZPLAIN*) bad "K6 marker with a dirty environment: ZZPLAIN reaches a child" ;; *) ok "K6 argv[0] rc-clean-env with a non-empty environment still re-executes" ;; esac ;; *) bad "K6 marker with a dirty environment was taken as clean: $o6" ;; esac
+# records on fd 9 are decided again: an "e" record outside the allow-list is not exported (W5), an "s" record whose
+# name is not in READS is not set (W4), an "s" READS record is set and not exported
+printf 'e\0PATH\0%s\0e\0ZZINJ\0ZZI6\0s\0ZZS\0ZZS6\0s\0ZZREAD\0ZZR6B\0s\0RELEASE_ENV_KEEP\0\0' "$PATH" >"$K6/recs"
+o6="$(env -i bash -c 'exec -c -a rc-clean-env bash "$1" 9<"$2"' _ "$K6/p.sh" "$K6/recs" 2>&1)"
+case "$o6" in *"rc=0"*"child:"*PATH*) ok "K6 injected records: the PATH record is restored (control needle)" ;; *) bad "K6 injected records: $o6" ;; esac
+case "$(printf '%s\n' "$o6" | grep '^child:')" in *ZZINJ*) bad "K6 an injected e record outside the allow-list is exported" ;; *) ok "K6 an injected e record outside the allow-list is not exported (rc_env_lockdown decides again)" ;; esac
+case "$o6" in *"zzread=ZZR6B zzs=unset"*) ok "K6 an s record is set only for a READS name" ;; *) bad "K6 s records: $o6" ;; esac
+# statuses: 2 for a READS name bash gives a meaning of its own or that is not an identifier, 3 blind, 4 no script file
+mkprobe "$K6/p2.sh" BASH_ENV; o6="$(env -i PATH="$PATH" bash "$K6/p2.sh" 2>&1)"
+case "$o6" in *"rc=2"*) ok "K6 READS BASH_ENV: status 2" ;; *) bad "K6 READS BASH_ENV: $o6" ;; esac
+mkprobe "$K6/p3.sh" 'A-B'; o6="$(env -i PATH="$PATH" bash "$K6/p3.sh" 2>&1)"
+case "$o6" in *"rc=2"*) ok "K6 READS not an identifier: status 2" ;; *) bad "K6 READS not an identifier: $o6" ;; esac
+mkprobe "$K6/p4.sh" ZZREAD '_rc_env_state() { _RC_ENV_STATE=blind; }'; o6="$(env -i PATH="$PATH" bash "$K6/p4.sh" 2>&1)"
+case "$o6" in *"rc=3"*) ok "K6 /proc unreadable (blind): status 3, no re-execution" ;; *) bad "K6 blind: $o6" ;; esac
+o6="$(env -i PATH="$PATH" bash -c '. "$1"; rc_env_clean ""; echo "rc=$?"' "$K6/no-such-script" "$L" 2>&1)"
+case "$o6" in *"rc=4"*) ok "K6 the script path is not a file: status 4" ;; *) bad "K6 no script file: $o6" ;; esac
+# _rc_env_state on prepared directories (clean, dirty, blind)
+mkdir -p "$K6/s1" "$K6/s2" "$K6/s3"; printf 'rc-clean-env\0x\0' >"$K6/s1/cmdline"; : >"$K6/s1/environ"
+printf 'rc-clean-env\0' >"$K6/s2/cmdline"; printf 'A=1\0' >"$K6/s2/environ"; printf 'bash\0' >"$K6/s3/cmdline"
+_rc_env_state "$K6/s1"; a="$_RC_ENV_STATE"; _rc_env_state "$K6/s2"; b="$_RC_ENV_STATE"; _rc_env_state "$K6/s3"; c="$_RC_ENV_STATE"
+chk "K6 _rc_env_state: clean / dirty / blind" "$a $b $c" "clean dirty blind"
+. "$ROOT/scripts/lib/safe_rm.sh" 2>/dev/null && safe_rm_rf "${K6:?}" 2>/dev/null
+
 echo "RESULT: pass=$pass fail=$fail"
 [ "$fail" -eq 0 ]

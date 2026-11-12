@@ -7,6 +7,7 @@
 # accepted 2026-11-10T23:30:46Z accepted_by=i@mvasic.ru set=877c00c222394fd9 rows=55 chain=c7b6cb5288e723f0
 # accepted 2026-11-11T18:17:06Z accepted_by=i@mvasic.ru set=05ea64783939c219 rows=58 chain=d4189f35bbacd529
 # accepted 2026-11-11T23:08:43Z accepted_by=i@mvasic.ru set=956c4ed524d3ce76 rows=60 chain=f92bd6abe001eaca
+# accepted 2026-11-12T12:14:55Z accepted_by=i@mvasic.ru set=f28a0b6dbcf0f657 rows=62 chain=3a6e7a6e667b744c
 scripts/amendment_log/tests/independent_lossless_rebuild.py	1ff98c08ece1bf81
 scripts/anchors/tests/_paths.py	c1eceac5bf69b0ff
 scripts/catalog-engine/lib/parse_mutation.py	e82605554384010c
@@ -66,4 +67,6 @@ tests/prompts/allowlist_bypass_forms.py	a01d4b794621f1d4
 tests/prompts/git_allowlist.py	5964f70d9910b7ed
 tests/prompts/lib.sh	f53c11ae05c83f20
 tests/release/channel_census.py	2858a5704c1b304d
+tests/release/env_allow.sh	ab229010c3e1ce41
+tests/release/env_census.py	968cf36c778c35b7
 tests/release/net_probe.py	8ec600d3bbcbca9a

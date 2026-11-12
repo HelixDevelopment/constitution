@@ -9,7 +9,7 @@ pass=0; fail=0
 ok(){ pass=$((pass+1)); echo "PASS $*"; }; bad(){ fail=$((fail+1)); echo "FAIL $*"; }
 W="$(mktemp -d "${TMPDIR:-/tmp}/rre_test.XXXXXX")"; : "${W:?}"
 cleanup(){ [ -n "${W:-}" ] && [ -d "$W" ] && . "$ROOT/scripts/lib/safe_rm.sh" 2>/dev/null && safe_rm_rf "$W" 2>/dev/null; }
-trap cleanup EXIT INT TERM
+trap cleanup EXIT; trap 'exit 129' HUP; trap 'exit 130' INT; trap 'exit 143' TERM   # round 7 (L5): a signal ends the suite (the EXIT trap cleans up); a handler that returns would let the suite run on
 printf '<!--\ninstructions {{not_a_key}}\n-->\n## v1 -- {{MANUAL:date}}\nbase {{base}}\nreopened: {{reopened_ids}}\n{{states_block}}\n{{unmerged_refs_block}}\n{{MANUAL:block}}\n' >"$W/t.md"
 printf 'base=abc\nreopened_ids=\nopen_states[A/b]=2\nopen_states_ids[A/b]=X-1 X-2\nopen_states[UNSET/UNSET]=9\nunmerged_refs_count[origin]=1\nunmerged_refs[origin]=feat/x:3\n' >"$W/f.txt"
 printf '@@date\n2026-11-11\n@@block\nline one\nline two\n' >"$W/m.txt"

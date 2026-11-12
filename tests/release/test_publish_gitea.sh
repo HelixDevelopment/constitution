@@ -9,9 +9,15 @@ HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"; ROOT="$(cd "$HERE/../.." &
 S="${PUBLISH_SCRIPT:-$ROOT/scripts/release_publish_gitea.sh}"
 pass=0; fail=0
 ok(){ pass=$((pass+1)); echo "PASS $*"; }; bad(){ fail=$((fail+1)); echo "FAIL $*"; }
+. "$HERE/env_allow.sh"   # round 7: the allow-list, the dirty environment and the SIGHUP detector of the L1 L2 L4 cases
+skipped=0; skp(){ skipped=$((skipped+1)); echo "SKIP $*"; }
+HUPWHY="SIGHUP is ignored in this process (nohup or an ignoring parent): bash cannot trap a signal that was ignored when it started, so the case would test the caller's signal state, not the script (round 7, L4)"
+case "$(hup_control)" in ok) ok "L4 the SIGHUP detector sees an ignored and a not ignored SIGHUP (control needles)" ;;
+  ok-positive-only) ok "L4 the SIGHUP detector sees an ignored SIGHUP (control needle; the negative needle cannot run: SIGHUP is ignored here)" ;;
+  *) bad "L4 the SIGHUP detector is blind: $(hup_control)" ;; esac
 W="$(mktemp -d)"; : "${W:?}"; SRV=""
 cleanup(){ [ -n "$SRV" ] && kill "$SRV" 2>/dev/null; [ -n "${W:-}" ] && [ -d "$W" ] && { . "$ROOT/scripts/lib/safe_rm.sh" 2>/dev/null && safe_rm_rf "$W" 2>/dev/null; }; }
-trap cleanup EXIT INT TERM
+trap cleanup EXIT; trap 'exit 129' HUP; trap 'exit 130' INT; trap 'exit 143' TERM   # round 7 (L5): a signal ends the suite (the EXIT trap cleans up); a handler that returns would let the suite run on
 T="SECRET1234567"
 cd "$W" && git init -q repo && cd repo && git -c user.email=t@t -c user.name=t commit -q --allow-empty -m c && git tag rel-1 && git tag rel-2
 { printf '# Changelog\n\n## [vNEXT] — unreleased\nUNRELEASED-MARKER\n\n## rel-2 — x\nNOTES-FOR-REL-2\n\n## rel-1 — y\nNOTES-FOR-REL-1\n'; } > CHANGELOG.md
@@ -155,6 +161,7 @@ cat >/dev/null; echo "curl: (7) 'https://u:ZZSIGCURL@h/x'" >&2; : >"${READY:-/de
 SHIM
 chmod +x "$SH5/curl"
 for sg in TERM:143 HUP:129; do
+  if [ "${sg%:*}" = HUP ] && hup_ignored; then skp "14 HUP: $HUPWHY"; continue; fi
   rm -f -- "$W/ready"
   src="$(python3 -I - "${sg%%:*}" "$S" "$SH5" "$PT" "$W/ready" "$URL" "$T" "$W/sig.out" <<'PYS'
 import os, signal, subprocess, sys, time
@@ -287,9 +294,13 @@ for id in '{"id":"7\nZZEVILID23"}' '{"id":"ZZEVILID23"}' '{"id":7.5}'; do
 done
 # 24 (X14) an inherited xtrace (bash -x, SHELLOPTS=xtrace) traces at most the first line and never the token
 printf '## rel-1 — y\nz\n' > CHANGELOG.md
+# round 7: the SHELLOPTS run goes through env(1): a prefix assignment "SHELLOPTS=xtrace cmd" fails (SHELLOPTS is
+# read-only in bash) and the command then runs WITHOUT xtrace, so that form tested nothing (found in round 7).
+# Control: env SHELLOPTS=xtrace does trace a two-command bash.
+[ "$(env SHELLOPTS=xtrace bash -c 'true; true' 2>&1 | grep -c '^+')" -ge 2 ] && ok "xtrace control: env SHELLOPTS=xtrace traces (instrument sees trace lines)" || bad "xtrace control: env SHELLOPTS=xtrace does not trace"
 for how in bashx shellopts; do
   if [ "$how" = bashx ]; then out=$(M3W_GITEA_TOKEN=$T timeout 30 bash -x "$S" --tag rel-1 --base-url "$URL" --dry-run </dev/null 2>&1)
-  else out=$(SHELLOPTS=xtrace M3W_GITEA_TOKEN=$T timeout 30 bash "$S" --tag rel-1 --base-url "$URL" --dry-run </dev/null 2>&1); fi
+  else out=$(env SHELLOPTS=xtrace M3W_GITEA_TOKEN=$T timeout 30 bash "$S" --tag rel-1 --base-url "$URL" --dry-run </dev/null 2>&1); fi
   echo "$out" | grep -q '^DRY-RUN' && ok "xtrace $how: the run completes (control)" || bad "xtrace $how: $out"
   n=$(printf '%s\n' "$out" | grep -c '^+')
   [ "$n" -le 1 ] && ok "xtrace $how: at most one trace line ($n)" || bad "xtrace $how: $n trace lines"
@@ -345,15 +356,52 @@ GH_HOST=$T PATH="$SH28:$PATH" "$TOB" 30 "$BASHB" "$S" --tag rel-1 --base-url "$U
 GH_HOST=$T PATH="$SH28:$PATH" "$TOB" 30 "$BASHB" "$S" --token-var GH_HOST --help </dev/null >/dev/null 2>&1
 for c in curl grep sed; do grep -qx "== $c" "$E28" && ok "28: the $c environment is recorded (control needle)" || bad "28: $c env census blind"; done
 grep -q -- "$T" "$E28" && bad "28 X11: a child holds the token of an allow-listed --token-var ($(awk -v t="$T" '/^== /{c=$0} index($0,t){print c; exit}' "$E28"))" || ok "28 X11: no child holds the token of an allow-listed --token-var"
-# L1 (round 6, K5 class): no external command runs before rc_env_lockdown in the script under test. The census lint
+# 29 (round 7, L1 L2) the child environment is built POSITIVELY: nothing outside the allow-list reaches any child,
+# also entries whose names are not shell identifiers (BAD-NAME=, A.TOKEN=, npm_config_//host/:_authToken=), and also
+# under an inherited allexport (SHELLOPTS=allexport, bash -a), which would export the token holder _rpg_tok. Every
+# command of the channel table gets a recorder that reads its OWN /proc/$$/environ (env would not list the
+# non-identifier names). Control needles: the recorder sees a non-identifier name when one is passed to it; the
+# census checks the curl, git and jq records.
+SH29="$W/shim29"; mkdir -p "$SH29"; E29="$W/env29"; : >"$E29"
+# shellcheck disable=SC2046   # one argument per command name, split on purpose
+python3 -I "$HERE/env_census.py" mk "$SH29" "$E29" $(python3 -I "$HERE/channel_census.py" commands "$HERE/channels.tsv") >/dev/null
+TOB="$(command -v timeout)"; BASHB="$(command -v bash)"   # absolute: the suite's own timeout and bash are not recorded
+env -i "${ENV_DIRTY[@]}" PATH="$SH29:$PATH" "$BASHB" -c 'jq --version >/dev/null; :' </dev/null >/dev/null 2>&1
+o29="$(python3 -I "$HERE/env_census.py" check "$E29" --allow $ENV_ALLOW $RELEASE_ENV_KEEP --allow-prefix LC_ --parent bash)"
+{ printf '%s\n' "$o29" | grep -q "^FINDING jq: 'BAD-NAME' is not on the allow-list" && printf '%s\n' "$o29" | grep -q "^FINDING jq: 'npm_config_//h.invalid/:_authToken' is not on the allow-list"; } \
+  && ok "29: the recorder sees non-identifier names (control needle)" || bad "29: the recorder is blind to non-identifier names: $o29"
+: >"$E29"
+for how in shellopts bash-a; do
+  if [ "$how" = shellopts ]; then env "${ENV_DIRTY[@]}" SHELLOPTS=allexport PATH="$SH29:$PATH" M3W_GITEA_TOKEN=$T "$TOB" 30 "$BASHB" "$S" --tag rel-1 --base-url "$URL" </dev/null >/dev/null 2>&1; r29=$?
+  else env "${ENV_DIRTY[@]}" PATH="$SH29:$PATH" M3W_GITEA_TOKEN=$T "$TOB" 30 "$BASHB" -a "$S" --tag rel-1 --base-url "$URL" </dev/null >/dev/null 2>&1; r29=$?; fi
+  [ "$r29" -eq 0 ] && ok "29 $how: the publisher run completes (control, rc 0)" || bad "29 $how: the publisher rc $r29"
+done
+for c in curl git jq; do grep -qx "== $c" "$E29" && ok "29: the $c environment is recorded (control needle)" || bad "29: $c env census blind"; done
+o29="$(python3 -I "$HERE/env_census.py" check "$E29" --allow $ENV_ALLOW $RELEASE_ENV_KEEP --allow-prefix LC_ --marker "$T" $ENV_MARKERS --min 6)"; r29=$?
+[ "$r29" -eq 0 ] && ok "29 L1 L2: no child has a name outside the allow-list or a marker ($(printf '%s\n' "$o29" | tail -n 1))" || bad "29 L1 L2: $(printf '%s\n' "$o29" | head -n 4 | tr '\n' ' ')"
+# 30 (round 7, L1 L2) --token-var names a caller variable that is NOT on the allow-list: the first rc_env_clean
+# carries its value across the re-execution as a plain shell variable (the argument prescan names it in READS),
+# so the token is found and the publish goes ahead (rc 0); without the prescan the re-executed publisher would
+# report SKIPPED-NO-TOKEN.
+out=$(env -u M3W_GITEA_TOKEN MY_GITEA_TOK=$T timeout 30 bash "$S" --tag rel-1 --base-url "$URL" --token-var MY_GITEA_TOK </dev/null 2>&1); rc=$?
+{ [ $rc -eq 0 ] && ! printf '%s\n' "$out" | grep -q SKIPPED-NO-TOKEN; } && ok "30 --token-var MY_GITEA_TOK: the token crosses the re-execution (rc 0)" || bad "30 --token-var MY_GITEA_TOK: rc $rc $(printf '%s\n' "$out" | tail -n 1)"
+printf '%s\n' "$out" | grep -q "$T" && bad "30 the token is printed" || ok "30 the token is not printed"
+# 31 (round 7) --token-var naming a variable bash gives a meaning of its own (BASH_ENV, SHELLOPTS, IFS) is refused
+# with exit 2 before anything runs
+for tv in BASH_ENV SHELLOPTS IFS; do
+  out=$(M3W_GITEA_TOKEN=$T timeout 30 bash "$S" --tag rel-1 --base-url "$URL" --token-var "$tv" </dev/null 2>&1); rc=$?
+  { [ $rc -eq 2 ] && printf '%s\n' "$out" | grep -q 'bash gives a meaning of its own'; } && ok "31 --token-var $tv: refused, exit 2" || bad "31 --token-var $tv: rc $rc $(printf '%s\n' "$out" | tail -n 1)"
+done
+# L1 (round 6, K5 class; round 7: rc_env_clean): no external command runs before rc_env_clean in the script under test. The census lint
 # runs on this copy; only its order findings count here (the table rows are checked by test_channel_census.sh).
 l1t="$(mktemp -d "${TMPDIR:-/tmp}/l1.XXXXXX")"; : "${l1t:?}"
 l1o="$(python3 -I "$HERE/channel_census.py" lint "$HERE/channels.tsv" "$S" 2>&1)"
 case "$l1o" in *BLIND*|*"CENSUS invocations=0 "*|"") bad "L1 the lint is blind on $(basename "$S")" ;; *) ok "L1 the lint sees $(basename "$S") (control)" ;; esac
-l1b="$(printf '%s\n' "$l1o" | grep -E 'before rc_env_lockdown|never calls rc_env_lockdown')"
-[ -z "$l1b" ] && ok "L1 no external command before rc_env_lockdown" || bad "L1 external command before rc_env_lockdown: ${l1b:0:160}"
+l1b="$(printf '%s\n' "$l1o" | grep -E 'before rc_env_clean|never calls rc_env_clean')"
+[ -z "$l1b" ] && ok "L1 no external command before rc_env_clean" || bad "L1 external command before rc_env_clean: ${l1b:0:160}"
 sed '2i date >/dev/null' "$S" >"$l1t/needle.sh"
-python3 -I "$HERE/channel_census.py" lint "$HERE/channels.tsv" "$l1t/needle.sh" 2>&1 | grep -q 'before rc_env_lockdown: needle.sh:2 date' \
+python3 -I "$HERE/channel_census.py" lint "$HERE/channels.tsv" "$l1t/needle.sh" 2>&1 | grep -q 'before rc_env_clean: needle.sh:2 date' \
   && ok "L1 needle: a date inserted at line 2 is found" || bad "L1 needle: a date inserted at line 2 is not found"
 rm -rf -- "${l1t:?}"
+[ "$skipped" -eq 0 ] || echo "SKIPPED: $skipped case(s) did not run (see the SKIP lines); the result does not cover them"
 echo "RESULT pass=$pass fail=$fail"; [ $fail -eq 0 ]

@@ -42,7 +42,22 @@ die() { local rc="$2"; printf 'release_publish_gitea: %s\n' "$1" >&"$DIE_FD"; ex
 # shellcheck source=scripts/release/redact_cut.sh
 _rc_d="${BASH_SOURCE[0]}"; case "$_rc_d" in */*) _rc_d="${_rc_d%/*}" ;; *) _rc_d=. ;; esac   # no external command before the lockdown (round 6)
 . "$(cd "$_rc_d" && pwd)/release/redact_cut.sh" || die "cannot load release/redact_cut.sh" 3
-rc_env_lockdown   # children get an allow-listed environment (round 6, K3); this shell keeps the values
+# The token variable may be named by --token-var; it is looked up in the arguments the same way the argument loop
+# below reads them (an option with a value takes the next word), so rc_env_clean carries that variable over (as a
+# shell variable no child receives). An invalid name is carried as nothing and refused by the check after the loop.
+_rpg_tv=M3W_GITEA_TOKEN; _rpg_a=("$@"); _rpg_i=0
+while [ "$_rpg_i" -lt "${#_rpg_a[@]}" ]; do
+  case "${_rpg_a[_rpg_i]}" in
+    --token-var) _rpg_tv="${_rpg_a[_rpg_i+1]:-}"; _rpg_i=$((_rpg_i + 2)) ;;
+    --tag|--notes-file|--title|--base-url|--repo) _rpg_i=$((_rpg_i + 2)) ;;
+    *) _rpg_i=$((_rpg_i + 1)) ;;
+  esac
+done
+[[ $_rpg_tv =~ ^[A-Z_][A-Z0-9_]*$ ]] || _rpg_tv=""
+rc_env_clean "$_rpg_tv" "$@"; _rc=$?   # children get an environment built from the allow-list only (round 7, L1 L2; K3); this shell keeps the values
+[ "$_rc" -ne 2 ] || die "--token-var names a variable that bash gives a meaning of its own: refusing" 2
+[ "$_rc" -eq 0 ] || die "cannot build a clean environment for the child processes (rc_env_clean status $_rc; Linux /proc is required)" 3
+unset -v _rpg_tv _rpg_a _rpg_i
 rc_git_env   # no git trace anywhere, no terminal prompt, GIT_TRACE_REDACT=1
 
 need_val() { [ "$1" -ge 2 ] || die "option $2 needs a value" 2; }

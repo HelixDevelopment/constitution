@@ -33,7 +33,8 @@ die() { printf 'derive_release_facts: %s\n' "$1" >&"$DIE_FD"; exit "$2"; }
 # shellcheck source=scripts/release/redact_cut.sh
 _rc_d="${BASH_SOURCE[0]}"; case "$_rc_d" in */*) _rc_d="${_rc_d%/*}" ;; *) _rc_d=. ;; esac   # no external command before the lockdown (round 6)
 . "$(cd "$_rc_d" && pwd)/redact_cut.sh" || die "cannot load redact_cut.sh" 3
-rc_env_lockdown   # children get an allow-listed environment (round 6, K3)
+rc_env_clean "" "$@"; _rc=$?   # children get an environment built from the allow-list only (round 7, L1 L2; K3)
+[ "$_rc" -eq 0 ] || die "cannot build a clean environment for the child processes (rc_env_clean status $_rc; Linux /proc is required)" 3
 rc_git_env   # no git trace anywhere, no terminal prompt, GIT_TRACE_REDACT=1
 while [ $# -gt 0 ]; do
   case "$1" in

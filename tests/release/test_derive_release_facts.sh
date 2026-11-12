@@ -10,9 +10,15 @@ HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"; ROOT="$(cd "$HERE/../.." &
 S="${DRF_SCRIPT:-$ROOT/scripts/release/derive_release_facts.sh}"
 pass=0; fail=0
 ok(){ pass=$((pass+1)); echo "PASS $*"; }; bad(){ fail=$((fail+1)); echo "FAIL $*"; }
+. "$HERE/env_allow.sh"   # round 7: the allow-list, the dirty environment and the SIGHUP detector of the L1 L2 L4 cases
+skipped=0; skp(){ skipped=$((skipped+1)); echo "SKIP $*"; }
+HUPWHY="SIGHUP is ignored in this process (nohup or an ignoring parent): bash cannot trap a signal that was ignored when it started, so the case would test the caller's signal state, not the script (round 7, L4)"
+case "$(hup_control)" in ok) ok "L4 the SIGHUP detector sees an ignored and a not ignored SIGHUP (control needles)" ;;
+  ok-positive-only) ok "L4 the SIGHUP detector sees an ignored SIGHUP (control needle; the negative needle cannot run: SIGHUP is ignored here)" ;;
+  *) bad "L4 the SIGHUP detector is blind: $(hup_control)" ;; esac
 W="$(mktemp -d "${TMPDIR:-/tmp}/drf_test.XXXXXX")"; : "${W:?}"
 cleanup(){ [ -n "${W:-}" ] && [ -d "$W" ] && . "$ROOT/scripts/lib/safe_rm.sh" 2>/dev/null && safe_rm_rf "$W" 2>/dev/null; }
-trap cleanup EXIT INT TERM
+trap cleanup EXIT; trap 'exit 129' HUP; trap 'exit 130' INT; trap 'exit 143' TERM   # round 7 (L5): a signal ends the suite (the EXIT trap cleans up); a handler that returns would let the suite run on
 mkdir -p "$W/tmp"; export TMPDIR="$W/tmp"   # every temp file of the script under test lands here, so leftovers are countable
 G=(git -c user.email=t@t -c user.name=t -c init.defaultBranch=main)
 R="$W/repo"; "${G[@]}" init -q "$R"; mkdir -p "$R/docs"
@@ -33,6 +39,26 @@ INSERT INTO items VALUES ('T-006','Fixed (→ Fixed.md)','Low','Fixed','f','UNSE
 SQL
 ( cd "$R" && printf '## Unreleased\n' >CHANGELOG.md && "${G[@]}" add -A && GIT_COMMITTER_DATE=2026-01-02T00:00:00 "${G[@]}" commit -qm a \
   && "${G[@]}" tag -a prev-v1 -m prev && printf 'b\n' >b && "${G[@]}" add b && "${G[@]}" commit -qm b )
+# L2 (round 7) the environment of every child is built from the allow-list: entries whose names are not shell
+# identifiers, an inherited allexport (SHELLOPTS=allexport, bash -a) and caller token variables reach no child.
+# Recorders (env_census.py) read each child's /proc/$$/environ and its open fd 9; control needle: a plain bash
+# child of an env -i shell with the dirty entries is a finding for each of them.
+SH2="$W/shimL2"; mkdir -p "$SH2"; E2="$W/envL2"
+python3 -I "$HERE/env_census.py" mk "$SH2" "$E2" git sqlite3 date mktemp awk sed grep tr cat sort rm chmod >/dev/null
+TOB="$(command -v timeout)"; BASHB="$(command -v bash)"   # absolute: the suite's own timeout and bash are not recorded
+: >"$E2"; env -i "${ENV_DIRTY[@]}" PATH="$SH2:$PATH" "$BASHB" -c 'git --version >/dev/null; :' </dev/null >/dev/null 2>&1
+case "$(python3 -I "$HERE/env_census.py" check "$E2" --parent bash --allow PATH PWD SHLVL _ --marker $ENV_MARKERS)" in
+  *"'BAD-NAME'"*"'npm_config_"*) ok "L2 control: the census sees names that are not identifiers" ;; *) bad "L2 control: the census is blind" ;; esac
+for how in shellopts dasha; do
+  : >"$E2"
+  if [ "$how" = shellopts ]; then set -- env "${ENV_DIRTY[@]}" SHELLOPTS=allexport "$TOB" 60 "$BASHB" "$S"; else set -- env "${ENV_DIRTY[@]}" "$TOB" 60 "$BASHB" -a "$S"; fi
+  OUT="$(cd "$R" && PATH="$SH2:$PATH" XYZ_TOKEN=ZZXYZL2 M3W_GITEA_TOKEN=ZZM3WL2 "$@" --base HEAD --prev-tag prev-v1 --today 2026-06-01 </dev/null 2>&1)"; RC=$?
+  set --
+  [ "$RC" -eq 0 ] && ok "L2 $how: the run completes (rc 0)" || bad "L2 $how: rc $RC: $(printf '%s\n' "$OUT" | tail -n 2 | tr '\n' ' ')"
+  for c in git sqlite3; do grep -qx "== $c" "$E2" && ok "L2 $how: $c was recorded (control needle)" || bad "L2 $how: $c was recorded (control needle)"; done
+  o2="$(python3 -I "$HERE/env_census.py" check "$E2" --allow $ENV_ALLOW $RELEASE_ENV_KEEP --allow-prefix LC_ --marker ZZXYZL2 ZZM3WL2 $ENV_MARKERS --min 3)"; r2=$?
+  [ "$r2" -eq 0 ] && ok "L2 $how: no child has a name outside the allow-list, a marker or fd 9 ($(printf '%s\n' "$o2" | tail -n 1))" || bad "L2 $how: $(printf '%s\n' "$o2" | head -n 4 | tr '\n' ' ')"
+done
 OUT="$(cd "$R" && bash "$S" --base HEAD --prev-tag prev-v1 --today 2026-06-01 2>&1)"; RC=$?
 has(){ if printf '%s\n' "$OUT" | grep -qxF -- "$2"; then ok "$1"; else bad "$1 (missing line: $2)"; fi; }
 [ "$RC" = 0 ] && ok "exit 0" || bad "exit 0 (got $RC)"
@@ -140,6 +166,7 @@ grep -vqx 700 "$MSEEN" && bad "V13: the private directory is mode 700 ($(sort -u
 mkdir -p "$W/sqbin"; REALSQ="$(command -v sqlite3)"
 printf '#!/bin/sh\necho "Error: https://u:ZZSQSECRET@h.invalid/x ZZSQMARK" >&2\n: >"$READY"\nsleep 3\nexec "%s" "$@"\n' "$REALSQ" >"$W/sqbin/sqlite3"; chmod +x "$W/sqbin/sqlite3"
 for sg in TERM:143 HUP:129; do
+  if [ "${sg%:*}" = HUP ] && hup_ignored; then skp "X10 HUP: $HUPWHY"; continue; fi
   rm -f -- "$W/ready10"
   src="$(cd "$R" && python3 -I - "${sg%%:*}" "$S" "$W/sqbin" "$W/ready10" "$W/sig10.out" <<'PYS'
 import os, signal, subprocess, sys, time
@@ -174,16 +201,17 @@ left="$(find "$W/tmp" -maxdepth 1 -name 'rf_db.*' | wc -l)"
 [ "$left" = 0 ] && ok "temp files removed" || bad "temp files removed ($left left)"
 # positive control: the counter sees a leftover directory of that name (R5: a cleanup that drops the buffered output file leaves one)
 mkdir "$W/tmp/rf_db.control"; [ "$(find "$W/tmp" -maxdepth 1 -name 'rf_db.*' | wc -l)" = 1 ] && ok "temp-file counter sees a leftover (control)" || bad "temp-file counter sees a leftover (control)"
-# L1 (round 6, K5 class): no external command runs before rc_env_lockdown in the script under test. The census lint
+# L1 (round 6, K5 class; round 7: rc_env_clean): no external command runs before rc_env_clean in the script under test. The census lint
 # runs on this copy; only its order findings count here (the table rows are checked by test_channel_census.sh).
 l1t="$(mktemp -d "${TMPDIR:-/tmp}/l1.XXXXXX")"; : "${l1t:?}"
 l1o="$(python3 -I "$HERE/channel_census.py" lint "$HERE/channels.tsv" "$S" 2>&1)"
 case "$l1o" in *BLIND*|*"CENSUS invocations=0 "*|"") bad "L1 the lint is blind on $(basename "$S")" ;; *) ok "L1 the lint sees $(basename "$S") (control)" ;; esac
-l1b="$(printf '%s\n' "$l1o" | grep -E 'before rc_env_lockdown|never calls rc_env_lockdown')"
-[ -z "$l1b" ] && ok "L1 no external command before rc_env_lockdown" || bad "L1 external command before rc_env_lockdown: ${l1b:0:160}"
+l1b="$(printf '%s\n' "$l1o" | grep -E 'before rc_env_clean|never calls rc_env_clean')"
+[ -z "$l1b" ] && ok "L1 no external command before rc_env_clean" || bad "L1 external command before rc_env_clean: ${l1b:0:160}"
 sed '2i date >/dev/null' "$S" >"$l1t/needle.sh"
-python3 -I "$HERE/channel_census.py" lint "$HERE/channels.tsv" "$l1t/needle.sh" 2>&1 | grep -q 'before rc_env_lockdown: needle.sh:2 date' \
+python3 -I "$HERE/channel_census.py" lint "$HERE/channels.tsv" "$l1t/needle.sh" 2>&1 | grep -q 'before rc_env_clean: needle.sh:2 date' \
   && ok "L1 needle: a date inserted at line 2 is found" || bad "L1 needle: a date inserted at line 2 is not found"
 rm -rf -- "${l1t:?}"
+[ "$skipped" -eq 0 ] || echo "SKIPPED: $skipped case(s) did not run (see the SKIP lines); the result does not cover them"
 echo "RESULT: pass=$pass fail=$fail"
 [ "$fail" -eq 0 ]

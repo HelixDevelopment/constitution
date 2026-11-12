@@ -17,7 +17,7 @@ pass=0; fail=0
 ok(){ pass=$((pass+1)); echo "PASS $*"; }; bad(){ fail=$((fail+1)); echo "FAIL $*"; }
 W="$(mktemp -d "${TMPDIR:-/tmp}/cen_test.XXXXXX")"; : "${W:?}"; SRV=""
 cleanup(){ [ -n "$SRV" ] && [ "$SRV" -gt 1 ] && kill "$SRV" 2>/dev/null; [ -n "${W:-}" ] && [ -d "$W" ] && . "$ROOT/scripts/lib/safe_rm.sh" 2>/dev/null && safe_rm_rf "$W" 2>/dev/null; }
-trap cleanup EXIT INT TERM
+trap cleanup EXIT; trap 'exit 129' HUP; trap 'exit 130' INT; trap 'exit 143' TERM   # round 7 (L5): a signal ends the suite (the EXIT trap cleans up); a handler that returns would let the suite run on
 
 # ---- part 1: the instrument on a fixture (every line is a control needle) ----
 cat >"$W/fix.sh" <<'FIX'
@@ -39,10 +39,13 @@ jq'
 case "$k" in curl|jq) : ;; esac
 u="$(uname)"; v="$(date|tr a b)"
 case "$1" in -h|--help) sed -n 1p "$0" ;; *) id -u ;; esac
+exec -c -a mark "$BASH" "$0" "$@" 9< <(printf x)
+exec 9<&-
+{ exec 3>/dev/null; } 2>/dev/null
 FIX
 got="$(python3 "$CEN" list "$W/fix.sh" | cut -f2,3 | tr '\t' ':' | sort -t: -k1,1n | tr '\n' ' ')"
-want="2:timeout 3:git 4:curl 5:gh 6:sqlite3 7:awk 8:git 9:git 10:grep 17:date 17:tr 17:uname 18:id 18:sed "
-[ "$got" = "$want" ] && ok "instrument: the fixture invocations are found exactly (quotes, comments, case patterns, wrappers)" || bad "instrument: got '$got' want '$want'"
+want="2:timeout 3:git 4:curl 5:gh 6:sqlite3 7:awk 8:git 9:git 10:grep 17:date 17:tr 17:uname 18:id 18:sed 19:bash "
+[ "$got" = "$want" ] && ok "instrument: the fixture invocations are found exactly (quotes, comments, case patterns, wrappers, exec of \"$BASH\" and exec with redirections only)" || bad "instrument: got '$got' want '$want'"
 printf 'echo "%s"\n' '$_rpg_tok' >"$W/sec.sh"
 python3 "$CEN" list "$W/sec.sh" | grep -qP '\t-\t' && ok "instrument: a line naming a secret variable is listed (control needle)" || bad "instrument: secret reference not listed"
 
@@ -60,9 +63,10 @@ mut "a new command with no row" '$a curl -q http://h.invalid/x' 'no row: release
 mut "a changed line (stale row and no row)" 's/^W="$(mktemp -d /W="$(mktemp -d -q /' 'stale row'
 mut "a new reference to the token" '$a echo "$_rpg_tok" >/dev/null' 'secret reference with no secret-ref'
 mut "a new command fed the token by a pipe" '$a printf %s "$_rpg_tok" | sha256sum' 'no row: release_publish_gitea.sh:.* sha256sum'
-mut "an external command before the lockdown" '/^rc_env_lockdown/i : "$(uname)"' 'external command before rc_env_lockdown'
-awk -F '\t' 'BEGIN{OFS="\t"} $1=="tag_and_release.sh" && $2=="git" && !d {$5="lockdown+token"; d=1} {print}' "$TAB" >"$W/t1.tsv"
-mut "a secret channel on a row that may not carry it" 's/^$//' 'secret channel env=lockdown+token' "$W/t1.tsv"
+mut "an external command before rc_env_clean" '/^rc_env_clean/i : "$(uname)"' 'external command before rc_env_clean'
+mut "rc_env_clean removed from the publisher" 's/^rc_env_clean /: rc_env_clean /' 'never calls rc_env_clean'
+awk -F '\t' 'BEGIN{OFS="\t"} $1=="tag_and_release.sh" && $2=="git" && !d {$5="allowlist+token"; d=1} {print}' "$TAB" >"$W/t1.tsv"
+mut "a secret channel on a row that may not carry it" 's/^$//' 'secret channel env=allowlist+token' "$W/t1.tsv"
 awk -F '\t' 'BEGIN{OFS="\t"} $1=="release_publish_gitea.sh" && $2=="jq" && !d {$6="argv-token"; d=1} {print}' "$TAB" >"$W/t2.tsv"
 mut "a value outside the vocabulary" 's/^$//' 'is not in the vocabulary' "$W/t2.tsv"
 grep -v -P '^release_publish_gitea\.sh\tcurl\t' "$TAB" >"$W/t3.tsv"
@@ -110,5 +114,42 @@ unk=""; while IFS= read -r c; do printf '%s\n' "${TCMDS[@]}" | grep -qx -- "$c" 
 grep -q -- "$T" "$CEN_LOG" && { awk -v t="$T" '/^== /{c=$0} index($0,t){print c": "$0}' "$CEN_LOG" | head -5; bad "runtime: the token is in the argv or environment of a child"; } || ok "runtime: no argv and no environment of any child holds the token"
 grep -q 'ZZCENXYZ' "$CEN_LOG" && bad "runtime: a caller *TOKEN* variable reaches a child" || ok "runtime: no caller *TOKEN* variable reaches a child"
 grep -q '^E PATH=' "$CEN_LOG" && ok "runtime: the environment census reads PATH (control needle)" || bad "runtime: env census blind"
+# ---- part 4 (round 7, L5): a SIGTERM ends the mutation harness and the suite it is running ----
+# The harness runs with --only control (it starts the control suites); TERM is sent 4 s later. It must exit with
+# status 143 through its own handler (python reads the exact status: a process killed by the signal reads -15)
+# within 30 s, leave no work directory in its TMPDIR and no suite process behind. RED on the round-6 harness: its
+# trap handler returned and bash runs a trap only after the FOREGROUND suite ends, so the run went on for minutes.
+H4="$W/h4"; mkdir -p "$H4"
+r4="$(python3 -I - "$HERE/test_release_tooling_mutations.sh" "$H4" <<'PYS'
+import os, signal, subprocess, sys, time
+h, tmp = sys.argv[1:3]
+p = subprocess.Popen(["bash", h, "--only", "control"], env=dict(os.environ, TMPDIR=tmp), stdin=subprocess.DEVNULL,
+                     stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+time.sleep(4)
+t0 = time.time(); p.send_signal(signal.SIGTERM)
+try:
+    rc = p.wait(timeout=30)
+except subprocess.TimeoutExpired:
+    rc = "timeout"
+el = int(time.time() - t0)
+time.sleep(1)
+left = 0
+for q in os.listdir("/proc"):
+    if q.isdigit() and int(q) > 1:
+        try:
+            if tmp.encode() in open("/proc/%s/environ" % q, "rb").read():
+                left += 1
+        except Exception:
+            pass
+if rc == "timeout" and p.pid > 1:
+    os.killpg(p.pid, signal.SIGKILL)   # own session leader started above (pgid == its pid > 1)
+print(rc, el, left, len([d for d in os.listdir(tmp) if d.startswith("rtm_test.")]))
+PYS
+)"
+read -r h4rc h4el h4left h4dirs <<<"$r4"
+chk(){ if [ "$2" = "$3" ]; then ok "$1"; else bad "$1 (got '$2', want '$3')"; fi; }
+chk "L5 the harness ends on SIGTERM through its handler: exit 143 (${h4el:-?} s after the signal)" "${h4rc:-none}" 143
+chk "L5 no process of the harness run is left" "${h4left:-none}" 0
+chk "L5 the harness removed its work directory" "${h4dirs:-none}" 0
 echo "RESULT: pass=$pass fail=$fail"
 [ "$fail" -eq 0 ]

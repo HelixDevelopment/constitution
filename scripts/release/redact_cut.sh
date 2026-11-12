@@ -4,9 +4,11 @@
 # docs/qa/con227_234_2026_11_11/round5/threat_model.md).
 #
 # Sourced, never executed (round 6: `. "$(cd "$_rc_d" && pwd)/redact_cut.sh"`, the directory taken with a
-# parameter expansion so no external command runs before rc_env_lockdown). Six functions, the four below and
-# rc_env_lockdown and rc_url_has_userinfo (round 6, K3 and K1; their own comments are above each function).
-# Round-6 channel census: docs/qa/con227_234_2026_11_11/round6/threat_model.md and tests/release/channels.tsv.
+# parameter expansion so no external command runs before rc_env_lockdown). Seven public functions, the four
+# below, rc_env_lockdown and rc_url_has_userinfo (round 6, K3 and K1) and rc_env_clean (round 7, L1 and L2:
+# the script re-executes itself with an empty environment and rebuilds it from an allow-list, so every child
+# gets an environment built positively); each has its own comment above it. Channel census:
+# docs/qa/con227_234_2026_11_11/round6/threat_model.md, round7/threat_model.md and tests/release/channels.tsv.
 #
 #   rc_err_class            stdin -> stdout. The PRIMARY control for network commands (git fetch, git push,
 #                           curl): their stderr is never printed; this function turns it into ONE word of a
@@ -111,6 +113,81 @@ rc_env_lockdown() {
   # shellcheck disable=SC2163   # indirect on purpose, as above
   for v in $(compgen -A function); do export -n -f "$v" 2>/dev/null; done   # no exported function either
   return 0
+}
+
+# rc_env_clean READS "$@" (round 7, L1 and L2 of the round-6 review): the environment of every child process is
+# built POSITIVELY. Each release script runs `rc_env_clean READS "$@"` as its first command after loading this file
+# (no external command before it; tests/release/channel_census.py lint checks that). In the caller's process it runs
+# rc_env_lockdown and then re-executes the script ONCE with an EMPTY environment (bash `exec -c`, argv[0]
+# "rc-clean-env", the same script path and arguments). The values travel on file descriptor 9, a pipe written by
+# shell builtins in a forked subshell (never in an argv, never in a file): every variable that is still exported
+# after rc_env_lockdown (the allow-list) as an exported variable, and each name in READS and RELEASE_ENV_KEEP as a
+# plain shell variable that no child receives (the publisher's token variable, RELEASE_NET_TIMEOUT). In the
+# re-executed process (argv[0] "rc-clean-env" and an empty /proc/$$/environ) it reads the records, runs
+# rc_env_lockdown again (the same allow-list decides a second time), closes fd 9 and returns 0. Nothing else can
+# reach a child: not an environment entry whose name is not a shell identifier ("A-B=...",
+# "npm_config_//host/:_authToken=..."; bash keeps those for its children and cannot un-export them), not
+# SHELLOPTS or BASHOPTS (an inherited allexport or xtrace), not BASH_ENV, not an exported function; and every shell
+# option of the re-executed bash is at its default (allexport and xtrace off), because no option crosses the exec.
+# Status 2: a READS name is not a plain identifier or bash gives it a meaning of its own; 3: /proc/$$/cmdline or
+# /proc/$$/environ cannot be read (Linux /proc is required: without it the state cannot be checked, so the script
+# refuses rather than run with the caller's environment); 4: the script path is not a readable file or the exec
+# failed. The caller prints its own message and exits.
+_RC_ENV_MARK=rc-clean-env
+_rc_env_reserved() { # NAME: status 0 when bash gives NAME a meaning of its own (never carried over)
+  case "$1" in BASH*|SHELLOPTS|ENV|IFS|PS[0-4]|POSIXLY_CORRECT|CDPATH|GLOBIGNORE|EXECIGNORE|FUNCNEST|TMOUT|HISTFILE|PROMPT_COMMAND|_RC_*|_rc_*) return 0 ;; esac
+  return 1
+}
+# _rc_env_state DIR: sets _RC_ENV_STATE to "clean" (argv[0] is the marker and the start environment is empty),
+# "dirty", or "blind" (DIR/cmdline or DIR/environ cannot be read); rc_env_clean passes /proc/$$
+_rc_env_state() {
+  local a0="" e n=0
+  _RC_ENV_STATE=blind
+  { [ -r "$1/cmdline" ] && [ -r "$1/environ" ]; } || return 0
+  { IFS= read -r -d '' a0 <"$1/cmdline"; } 2>/dev/null || [ -n "$a0" ] || return 0
+  while IFS= read -r -d '' e || [ -n "$e" ]; do n=$((n + 1)); e=""; done <"$1/environ" 2>/dev/null || return 0
+  if [ "$a0" = "$_RC_ENV_MARK" ] && [ "$n" -eq 0 ]; then _RC_ENV_STATE=clean; else _RC_ENV_STATE=dirty; fi
+}
+# _rc_env_dump READS: the records "e|s NUL NAME NUL VALUE NUL" (builtins only; it runs in a forked subshell)
+_rc_env_dump() {
+  local v
+  printf 's\0RELEASE_ENV_KEEP\0%s\0' "${RELEASE_ENV_KEEP-}"
+  for v in $(compgen -e); do printf 'e\0%s\0%s\0' "$v" "${!v}"; done
+  for v in $1; do [ -n "${!v+x}" ] && printf 's\0%s\0%s\0' "$v" "${!v}"; done
+}
+# _rc_env_restore READS: read the records from fd 9 in the re-executed process, then decide again with
+# rc_env_lockdown
+_rc_env_restore() {
+  local k n val
+  if { : <&9; } 2>/dev/null; then
+    while IFS= read -r -d '' k <&9 && IFS= read -r -d '' n <&9 && IFS= read -r -d '' val <&9; do
+      [[ $n =~ ^[A-Za-z_][A-Za-z0-9_]{0,63}$ ]] || continue
+      _rc_env_reserved "$n" && continue
+      case "$k" in
+        e) printf -v "$n" '%s' "$val" 2>/dev/null && export "${n?}" ;;
+        s) case " $1 RELEASE_ENV_KEEP " in *" $n "*) printf -v "$n" '%s' "$val" 2>/dev/null ;; esac ;;
+      esac
+    done
+    exec 9<&-
+  fi
+  rc_env_lockdown
+}
+rc_env_clean() {
+  local reads="$1" v; shift
+  for v in $reads; do
+    [[ $v =~ ^[A-Za-z_][A-Za-z0-9_]{0,63}$ ]] || return 2
+    _rc_env_reserved "$v" && return 2
+  done
+  _rc_env_state "/proc/$$"
+  case "$_RC_ENV_STATE" in
+    clean) _rc_env_restore "$reads"; return 0 ;;
+    blind) return 3 ;;
+  esac
+  { [ -n "${BASH:-}" ] && [ -f "$0" ] && [ -r "$0" ]; } || return 4
+  rc_env_lockdown
+  shopt -s execfail
+  exec -c -a "$_RC_ENV_MARK" "$BASH" "$0" "$@" 9< <(_rc_env_dump "$reads")
+  return 4
 }
 
 # rc_url_has_userinfo URL (round 6, K1): status 0 when URL carries a user name or a password that git would

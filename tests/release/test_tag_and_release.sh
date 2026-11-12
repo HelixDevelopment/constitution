@@ -17,10 +17,16 @@ HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"; ROOT="$(cd "$HERE/../.." &
 S="${TAR_SCRIPT:-$ROOT/scripts/release/tag_and_release.sh}"
 pass=0; fail=0
 ok(){ pass=$((pass+1)); echo "PASS $*"; }; bad(){ fail=$((fail+1)); echo "FAIL $*"; }
+. "$HERE/env_allow.sh"   # round 7: the allow-list, the dirty environment and the SIGHUP detector of the L1 L2 L4 cases
+skipped=0; skp(){ skipped=$((skipped+1)); echo "SKIP $*"; }
+HUPWHY="SIGHUP is ignored in this process (nohup or an ignoring parent): bash cannot trap a signal that was ignored when it started, so the case would test the caller's signal state, not the script (round 7, L4)"
+case "$(hup_control)" in ok) ok "L4 the SIGHUP detector sees an ignored and a not ignored SIGHUP (control needles)" ;;
+  ok-positive-only) ok "L4 the SIGHUP detector sees an ignored SIGHUP (control needle; the negative needle cannot run: SIGHUP is ignored here)" ;;
+  *) bad "L4 the SIGHUP detector is blind: $(hup_control)" ;; esac
 chk(){ if [ "$2" = "$3" ]; then ok "$1"; else bad "$1 (got '$2', want '$3')"; fi; }
 W="$(mktemp -d "${TMPDIR:-/tmp}/tar_test.XXXXXX")"; : "${W:?}"
 cleanup(){ [ -n "${W:-}" ] && [ -d "$W" ] && . "$ROOT/scripts/lib/safe_rm.sh" 2>/dev/null && safe_rm_rf "$W" 2>/dev/null; }
-trap cleanup EXIT INT TERM
+trap cleanup EXIT; trap 'exit 129' HUP; trap 'exit 130' INT; trap 'exit 143' TERM   # round 7 (L5): a signal ends the suite (the EXIT trap cleans up); a handler that returns would let the suite run on
 TAG=fixture-v9.1
 G=(git -c user.email=t@t -c user.name=t -c init.defaultBranch=main -c advice.detachedHead=false)
 
@@ -329,6 +335,7 @@ chk "C26 gitea legs (all rcs): nothing left in TMPDIR" "$(left)" 0
 printf '#!/bin/sh\nfor a in "$@"; do [ "$a" = fetch ] && { echo "fatal: '"'"'https://u:ZZSIGSECRET@h.invalid/r'"'"'" >&2; : >"${READY:-/dev/null}"; sleep 3; exit 128; }; done\nexec "%s" "$@"\n' "$REALGIT" >"$W/gitbin/git"
 waitf() { local i=0; while [ ! -e "$1" ] && [ "$i" -lt 200 ]; do sleep 0.1; i=$((i+1)); done; }
 for sg in TERM HUP; do
+  if [ "${sg%:*}" = HUP ] && hup_ignored; then skp "C27 HUP: $HUPWHY"; continue; fi
   mk "c27$sg"; mkdir -p "$D/tmp"
   ( cd "$D/w" && READY="$D/ready" TMPDIR="$D/tmp" PATH="$W/gitbin:$PATH" exec bash "$S" --tag "$TAG" --sha "$REL" --remotes "r1 r2" --no-badge-check ) >"$D/sig.out" 2>&1 &
   sp=$!; waitf "$D/ready"; kill -s "$sg" "$sp"; wait "$sp"; src=$?
@@ -409,6 +416,7 @@ print(p.wait(timeout=60))
 PYS
 }
 for sg in TERM:143 HUP:129; do
+  if [ "${sg%:*}" = HUP ] && hup_ignored; then skp "C39 HUP: $HUPWHY"; continue; fi
   mk "c39${sg%%:*}"; mkdir -p "$D/tmp"; rm -f -- "$D/ready"
   chk "C39 ${sg%%:*} during a hung fetch: the script exits ${sg#*:} through its trap" "$(sigrc "${sg%%:*}" "$D")" "${sg#*:}"
   chk "C39 ${sg%%:*}: nothing left in TMPDIR" "$(left)" 0
@@ -506,7 +514,7 @@ done
 mk c43; MK43="zzauth43$$"; HELPER="$D/cred_helper.sh"
 printf '#!/bin/sh\n[ "$1" = get ] || exit 0\ncat "%s"\n' "$D/cred.txt" >"$HELPER"; chmod +x "$HELPER"; printf 'username=u43\npassword=ZZCREDPW43\n' >"$D/cred.txt"
 git -C "$D/w" config credential.helper "$HELPER"
-printf '#!/bin/sh\ngit -C "$1" remote set-url r1 "http://127.0.0.1:$PROBE_PORT/%s.git" && cd "$1" && exec bash "$2" --tag "$3" --sha "$4" --remotes "r1 r2" --no-badge-check --dry-run\n' "$MK43" >"$D/run43.sh"
+printf '#!/bin/sh\nsleep 1.43; git -C "$1" remote set-url r1 "http://127.0.0.1:$PROBE_PORT/%s.git" && cd "$1" && exec bash "$2" --tag "$3" --sha "$4" --remotes "r1 r2" --no-badge-check --dry-run\n' "$MK43" >"$D/run43.sh"   # round 7: "sleep 1.43" is a child of the wrapper with the caller environment (the positive needle; the tag script re-executes itself with an empty environment)
 M3W_GITEA_TOKEN=ZZM3W43ENV XYZ_TOKEN=ZZXYZ43ENV GH_TOKEN=ZZGH43ENV GITLAB_TOKEN=ZZGL43ENV _rpg_tok=ZZRPG43ENV GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=http.extraHeader GIT_CONFIG_VALUE_0='X-Zz: ZZXH43ENV' \
   RELEASE_NET_TIMEOUT=4 python3 -I "$NP" drive auth "$MK43" "$D/p43.json" -- sh "$D/run43.sh" "$D/w" "$S" "$TAG" "$REL" >/dev/null 2>&1
 chk "C43 the listener got the Basic header of the credential helper (control needle)" "$(npq "$D/p43.json" 'd["auth_header"]')" "$(python3 -I "$NP" basic u43 ZZCREDPW43)"
@@ -516,9 +524,12 @@ chk "C43 no descendant argv holds the password" "$(npq "$D/p43.json" 'sum(1 for 
 # /proc/PID/environ is the environment a process was STARTED with: the wrapper sh, the tag script and its forked
 # subshells (same argv as the script) were started by the caller with these values, so they are not children the
 # script gave a token to; every other descendant (timeout, git, git-remote-http, ...) is checked
-chk "C43 no child the script started holds a caller token or header value in its environment" "$(npq "$D/p43.json" 'sum(1 for s in d["samples"] if not ("run43.sh" in " ".join(s["argv"]) or any(a.endswith("tag_and_release.sh") for a in s["argv"][:2])) for e in (s["env"] or []) if any(z in e for z in ("ZZM3W43","ZZXYZ43","ZZGH43","ZZGL43","ZZRPG43","ZZXH43","ZZCREDPW43")))')" 0
-[ "$(npq "$D/p43.json" 'sum(1 for s in d["samples"] if not ("run43.sh" in " ".join(s["argv"]) or any(a.endswith("tag_and_release.sh") for a in s["argv"][:2])) and s["env"] is not None)')" -ge 2 ] && ok "C43 children of the script were checked (control needle)" || bad "C43 children of the script were checked (control needle)"
-[ "$(npq "$D/p43.json" 'sum(1 for s in d["samples"] if any(a.endswith("tag_and_release.sh") for a in s["argv"][:2]) and any("ZZM3W43ENV" in e for e in (s["env"] or [])))')" -ge 1 ] && ok "C43 the instrument sees a token in an environment (positive needle: the script's own start environment)" || bad "C43 the instrument sees a token in an environment (positive needle)"
+chk "C43 no child the script started holds a caller token or header value in its environment" "$(npq "$D/p43.json" 'sum(1 for s in d["samples"] if not ("run43.sh" in " ".join(s["argv"]) or s["argv"] == ["sleep", "1.43"] or any(a.endswith("tag_and_release.sh") for a in s["argv"][:2])) for e in (s["env"] or []) if any(z in e for z in ("ZZM3W43","ZZXYZ43","ZZGH43","ZZGL43","ZZRPG43","ZZXH43","ZZCREDPW43")))')" 0
+[ "$(npq "$D/p43.json" 'sum(1 for s in d["samples"] if not ("run43.sh" in " ".join(s["argv"]) or s["argv"] == ["sleep", "1.43"] or any(a.endswith("tag_and_release.sh") for a in s["argv"][:2])) and s["env"] is not None)')" -ge 2 ] && ok "C43 children of the script were checked (control needle)" || bad "C43 children of the script were checked (control needle)"
+[ "$(npq "$D/p43.json" 'sum(1 for s in d["samples"] if s["argv"] == ["sleep", "1.43"] and any("ZZM3W43ENV" in e for e in (s["env"] or [])))')" -ge 1 ] && ok "C43 the instrument sees a token in an environment (positive needle: the "sleep 1.43" child of the wrapper)" || bad "C43 the instrument sees a token in an environment (positive needle)"
+# round 7 (L1 L2): the tag script re-executes itself with an empty environment (argv[0] rc-clean-env)
+[ "$(npq "$D/p43.json" 'sum(1 for s in d["samples"] if s["argv"][:1] == ["rc-clean-env"] and s["env"] is not None)')" -ge 1 ] && ok "C43 the re-executed tag script was sampled (control needle)" || bad "C43 the re-executed tag script was sampled (control needle)"
+chk "C43 the re-executed tag script has an empty environment" "$(npq "$D/p43.json" 'sum(len(s["env"]) for s in d["samples"] if s["argv"][:1] == ["rc-clean-env"] and s["env"] is not None)')" 0
 chk "C43 the hung authenticated fetch ends at the deadline: exit 1" "$(npq "$D/p43.json" 'd["rc"]')" 1
 chk "C43 no git process of the run is left" "$(npq "$D/p43.json" 'len(d["leftover"])')" 0
 git -C "$D/w" config --unset credential.helper
@@ -559,21 +570,69 @@ mk c47; printf '#!/bin/sh\nfor a in "$@"; do case "$a" in fetch|push|ls-remote) 
 chk "C47 run: exit 0" "$RC" 0
 [ "$(grep -c . "$D/net47.log")" -ge 6 ] && ok "C47 network git commands were recorded (control needle)" || bad "C47 network git commands were recorded (control needle)"
 chk "C47 every network git command has both low-speed settings" "$(grep -vc -- '-c http.lowSpeedLimit=1000 -c http.lowSpeedTime=60 ' "$D/net47.log")" 0
+# C48 (round 7, L1 L2) the environment of EVERY child is built from the allow-list, whatever the caller exports:
+# entries whose names are not shell identifiers (bash cannot un-export them), an inherited allexport
+# (SHELLOPTS=allexport, bash -a) and caller token variables. Recorders (tests/release/env_census.py) read each
+# child's /proc/$$/environ, which lists every entry, and the parent's command line. A child of the tag script, of
+# its re-execution "rc-clean-env" and of timeout is checked; the publisher call (bash) may have M3W_GITEA_TOKEN.
+# Control needle: a plain bash child of an env -i shell with the dirty entries is a finding for each of them.
+mkg c48; R48="$W/rec48"; mkdir -p "$R48"; E48="$D/env48"
+PATH="$W/bin:$PATH" python3 -I "$HERE/env_census.py" mk "$R48" "$E48" git timeout gh glab bash sed awk grep date mktemp cat tr sort head rm >/dev/null
+TOB="$(command -v timeout)"; BASHB="$(command -v bash)"   # absolute: the suite's own timeout and bash are not recorded
+: >"$E48"; env -i "${ENV_DIRTY[@]}" PATH="$R48:$PATH" "$BASHB" -c 'git --version >/dev/null; :' </dev/null >/dev/null 2>&1
+o48="$(python3 -I "$HERE/env_census.py" check "$E48" --parent bash --allow PATH PWD SHLVL _ --marker $ENV_MARKERS)"
+case "$o48" in *"'BAD-NAME'"*"'npm_config_"*) ok "C48 control: the census sees names that are not identifiers" ;; *) bad "C48 control: census blind: $o48" ;; esac
+for how in shellopts dasha; do
+  : >"$E48"; rm -f "$D/stub.state"
+  if [ "$how" = shellopts ]; then set -- env "${ENV_DIRTY[@]}" SHELLOPTS=allexport "$TOB" 60 "$BASHB" "$S"; else set -- env "${ENV_DIRTY[@]}" "$TOB" 60 "$BASHB" -a "$S"; fi
+  OUT="$(cd "$D/w" && PATH="$R48:$PATH" STUB_LOG="$D/stub.log" STUB_STATE="$D/stub.state" M3W_GITEA_TOKEN=ZZM3W48ENV XYZ_TOKEN=ZZXYZ48ENV _rpg_tok=ZZRPG48ENV \
+    "$@" --tag "$TAG" --sha "$REL" --remotes "r1 r2" --no-badge-check --release github:r1:acc/one --release gitlab:r2:grp/two --release "$GSPEC" </dev/null 2>&1)"; RC=$?
+  set --
+  chk "C48 $how: run with every kind of release: exit 0" "$RC" 0
+  for c in git timeout gh glab bash; do grep -qx "== $c" "$E48" && ok "C48 $how: $c was recorded (control needle)" || bad "C48 $how: $c was recorded (control needle)"; done
+  o48="$(python3 -I "$HERE/env_census.py" check "$E48" --allow $ENV_ALLOW $RELEASE_ENV_KEEP --allow-prefix LC_ --extra bash=M3W_GITEA_TOKEN --marker ZZM3W48 ZZXYZ48 ZZRPG48 $ENV_MARKERS --min 8)"; r48=$?
+  [ "$r48" -eq 0 ] && ok "C48 $how: no child has a name outside the allow-list or a marker ($(printf '%s\n' "$o48" | tail -n 1))" || bad "C48 $how: $(printf '%s\n' "$o48" | head -n 4 | tr '\n' ' ')"
+done
 
+
+# C49 (round 7, L3) a network git that IGNORES SIGTERM (a unit-class double: the sh loop and its sleep inherit
+# the ignored disposition) still ends: timeout(1) sends TERM at RELEASE_NET_TIMEOUT=2 and KILL 10 s later (-k 10),
+# the abort carries git exit 137 with the reason class "timeout", and no process of the double is left. RED with
+# "-k 10" removed (the run hangs until the test's outer bound of 45 s) and with 137 not classed as timeout.
+# The output goes to a FILE, not to $(...): a surviving double would hold the write end of a command
+# substitution's pipe and block the suite until it ends (§11.4.201(12), the fifth footgun); with a file the
+# suite goes on, measures the time and kills the leftovers below.
+mk c49; H49="$D/hang49"; mkdir -p "$H49"
+printf '#!/bin/sh
+for a in "$@"; do case "$a" in fetch|ls-remote|push) trap "" TERM; while :; do sleep 1; done ;; esac; done
+exec "%s" "$@"
+' "$REALGIT" >"$H49/git"; chmod +x "$H49/git"
+t49=$SECONDS
+(cd "$D/w" && RELEASE_NET_TIMEOUT=2 PATH="$H49:$PATH" timeout -k 5 45 bash "$S" --tag "$TAG" --sha "$REL" --remotes "r1 r2" --no-badge-check --dry-run) >"$D/o49" 2>&1 </dev/null; RC=$?
+OUT="$(cat "$D/o49")"
+e49=$((SECONDS - t49))
+l49=""; for q in /proc/[0-9]*; do q="${q#/proc/}"; [ "$q" -gt 1 ] 2>/dev/null || continue; tr '\0' ' ' <"/proc/$q/cmdline" 2>/dev/null | grep -qF -- "$H49/git" && l49="$l49 $q"; done
+chk "C49 a TERM-ignoring network git: exit 1" "$RC" 1
+[ "$e49" -lt 30 ] && ok "C49 the run ends within the deadline + the kill delay + 16 s (${e49}s)" || bad "C49 the run ends within the deadline + the kill delay + 16 s (${e49}s)"
+[ "$e49" -ge 10 ] && ok "C49 the double outlived the TERM (control: ${e49}s >= 10 s)" || bad "C49 the double outlived the TERM (control: ${e49}s)"
+printf '%s\n' "$OUT" | grep -q '^ABORT .*(git exit 137, reason class: timeout' && ok "C49 the abort says git exit 137, reason class timeout" || bad "C49 the abort says git exit 137, reason class timeout: $(printf '%s\n' "$OUT" | grep '^ABORT' | head -c 200)"
+chk "C49 no process of the double is left" "${l49:-none}" none
+for q in $l49; do [ "$q" -gt 1 ] && kill -KILL "$q" 2>/dev/null; done   # own leftovers only (pids whose argv holds this case's double)
 
 # C12 the script never forces (static check of the source)
 if grep -vE '^[[:space:]]*#' "$S" | grep -nE -- '--force|\+refs/|git push[^#]*[[:space:]]\+[A-Za-z0-9]|tag -d|push --delete|push[^#]* :refs' >/dev/null; then bad "C12 no force/delete in script"; else ok "C12 no force/delete in script"; fi
 
-# L1 (round 6, K5 class): no external command runs before rc_env_lockdown in the script under test. The census lint
+# L1 (round 6, K5 class; round 7: rc_env_clean): no external command runs before rc_env_clean in the script under test. The census lint
 # runs on this copy; only its order findings count here (the table rows are checked by test_channel_census.sh).
 l1t="$(mktemp -d "${TMPDIR:-/tmp}/l1.XXXXXX")"; : "${l1t:?}"
 l1o="$(python3 -I "$HERE/channel_census.py" lint "$HERE/channels.tsv" "$S" 2>&1)"
 case "$l1o" in *BLIND*|*"CENSUS invocations=0 "*|"") bad "L1 the lint is blind on $(basename "$S")" ;; *) ok "L1 the lint sees $(basename "$S") (control)" ;; esac
-l1b="$(printf '%s\n' "$l1o" | grep -E 'before rc_env_lockdown|never calls rc_env_lockdown')"
-[ -z "$l1b" ] && ok "L1 no external command before rc_env_lockdown" || bad "L1 external command before rc_env_lockdown: ${l1b:0:160}"
+l1b="$(printf '%s\n' "$l1o" | grep -E 'before rc_env_clean|never calls rc_env_clean')"
+[ -z "$l1b" ] && ok "L1 no external command before rc_env_clean" || bad "L1 external command before rc_env_clean: ${l1b:0:160}"
 sed '2i date >/dev/null' "$S" >"$l1t/needle.sh"
-python3 -I "$HERE/channel_census.py" lint "$HERE/channels.tsv" "$l1t/needle.sh" 2>&1 | grep -q 'before rc_env_lockdown: needle.sh:2 date' \
+python3 -I "$HERE/channel_census.py" lint "$HERE/channels.tsv" "$l1t/needle.sh" 2>&1 | grep -q 'before rc_env_clean: needle.sh:2 date' \
   && ok "L1 needle: a date inserted at line 2 is found" || bad "L1 needle: a date inserted at line 2 is not found"
 rm -rf -- "${l1t:?}"
+[ "$skipped" -eq 0 ] || echo "SKIPPED: $skipped case(s) did not run (see the SKIP lines); the result does not cover them"
 echo "RESULT: pass=$pass fail=$fail"
 [ "$fail" -eq 0 ]

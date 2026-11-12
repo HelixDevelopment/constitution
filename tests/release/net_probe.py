@@ -15,7 +15,8 @@ Usage:
       Starts the listener on 127.0.0.1, exports PROBE_PORT, runs CMD (its argv may hold the literal
       string @PORT@, replaced by the port), and while CMD runs samples every descendant process of CMD
       (pid, ppid, pgid, argv, environment). It writes OUTJSON with: rc, elapsed, samples (every
-      descendant seen, one record per pid, first sample), auth_header (mode auth), and leftover (pids of
+      descendant seen, one record per pid and command line: a process that re-executes itself, such as
+      the release scripts' "rc-clean-env" re-execution of round 7, gets a second record), auth_header (mode auth), and leftover (pids of
       descendants still alive 3 s after CMD ended whose argv holds MARKER). Leftover processes are
       reported, then signalled with SIGKILL by pid (only pids that this probe saw as descendants of the
       CMD it started, pid > 1).
@@ -129,9 +130,9 @@ def main():
         t = procs()
         for d in descendants(p.pid, t):
             alltree.add(d)
-            if d not in samples and d in t:
+            if d in t and (d, tuple(t[d][2])) not in samples:
                 ppid, pgid, argv, envl = t[d]
-                samples[d] = {"ppid": ppid, "pgid": pgid,
+                samples[(d, tuple(argv))] = {"ppid": ppid, "pgid": pgid,
                               "argv": [x.decode("utf-8", "replace") for x in argv if x],
                               "env": None if envl is None else [x.decode("utf-8", "replace") for x in envl if x]}
         time.sleep(0.05)

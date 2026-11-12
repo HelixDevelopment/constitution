@@ -77,7 +77,8 @@ RELEASES=()
 # shellcheck source=scripts/release/redact_cut.sh
 _rc_d="${BASH_SOURCE[0]}"; case "$_rc_d" in */*) _rc_d="${_rc_d%/*}" ;; *) _rc_d=. ;; esac   # no external command before the lockdown (round 6)
 . "$(cd "$_rc_d" && pwd)/redact_cut.sh" || { printf 'tag_and_release: cannot load redact_cut.sh\n' >&2; exit 2; }
-rc_env_lockdown   # children get an allow-listed environment: no caller token variable reaches any child (K3)
+rc_env_clean "RELEASE_NET_TIMEOUT M3W_GITEA_TOKEN" "$@"; _rc=$?   # children get an environment built from the allow-list only: no caller token variable reaches any child (round 7, L1 L2; K3)
+[ "$_rc" -eq 0 ] || { printf 'tag_and_release: cannot build a clean environment for the child processes (rc_env_clean status %s; Linux /proc is required)\n' "$_rc" >&2; printf 'RESULT: USAGE\n'; exit 2; }
 rc_git_env   # no git trace anywhere, no terminal prompt, GIT_TRACE_REDACT=1
 usage() { awk 'NR>1 && /^#/{print; next} NR>1{exit}' "$0"; }
 die_usage() { printf 'tag_and_release: %s\n' "$1" >&2; printf 'RESULT: USAGE\n'; exit 2; }
