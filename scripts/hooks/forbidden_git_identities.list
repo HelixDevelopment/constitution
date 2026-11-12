@@ -2,25 +2,108 @@
 # One rule per line:  <kind> <case-insensitive glob>
 #   deny-email  glob matched against the whole email address
 #   deny-name   glob matched against the whole author or committer name
-#   allow-email glob that overrides every deny rule and the structural rules
-# Structural rules, in code and not overridable by a deny list: empty name; an
-# email with no @, with whitespace, or whose domain has no dot.
+#   allow-email glob that overrides the EMAIL rules (the structural email rules
+#               and every deny-email); it never overrides a name rule, so
+#               "x <noreply@anthropic.com>" is still refused for its name
+# Any other kind, or a kind with no glob, makes the whole list invalid: the
+# guard then fails closed (exit 4 in the check modes, a refused git
+# commit-class command in PreToolUse mode).
+# Structural rules, in code and not overridable by a deny list:
+#   name: empty, shorter than 2 characters, or containing < or >
+#   email: no @, whitespace or < >, an empty local part, a domain without a dot,
+#          an empty domain label (x@x., x@.x, a..b), a label that is not a host
+#          name (host.(none), git's own fallback), a top-level domain that is not
+#          at least two letters (numeric, x@x.y)
 # Forensic anchor: scratch clones committed as "x <x@x>"; the hosting platform
 # linked x@x to an unrelated account (24 commits mis-attributed).
+#
+# --- placeholders seen in the field
 deny-email x@x
 deny-email a@b
 deny-email t@t
 deny-email test@example.com
+deny-email spec006@local
+deny-email ai-agent@helixdevelopment.local
+deny-email catalogizer-dev@*
+# --- reserved and special-use names (RFC 2606, RFC 6761, RFC 6762, RFC 8375, ICANN .internal)
 deny-email *@invalid
 deny-email *.invalid
 deny-email *@local
 deny-email *.local
 deny-email *@localhost
 deny-email *.localhost
-deny-email spec006@local
-deny-email ai-agent@helixdevelopment.local
-deny-email catalogizer-dev@*
+deny-email *.localdomain
+deny-email *.test
+deny-email *.example
+deny-email *@example.com
+deny-email *@*.example.com
+deny-email *@example.net
+deny-email *@*.example.net
+deny-email *@example.org
+deny-email *@*.example.org
+deny-email *.internal
+deny-email *.home.arpa
+# --- private-network suffixes that no public registry delegates
+deny-email *.lan
+deny-email *.home
+deny-email *.corp
+deny-email *.intranet
+deny-email *.private
+# --- documentation templates (the guard's own old hint was one of these)
+deny-email *.tld
+deny-email *@your-domain.*
+deny-email *@yourdomain.*
+deny-email *@your-company.*
+deny-email *@yourcompany.*
+deny-email you@*
+deny-email your.name@*
+deny-email yourname@*
+deny-email your-name@*
+deny-email your_name@*
+deny-email your.email@*
+deny-email youremail@*
+deny-email email@*
+deny-email name@*
+deny-email username@*
+deny-email changeme@*
+deny-email placeholder@*
+deny-email nobody@*
+deny-email someone@*
+deny-email somebody@*
+deny-email foo@*
+# --- placeholder names
 deny-name x
+deny-name your name
+deny-name yourname
+deny-name your-name
+deny-name your_name
+deny-name your real name
+deny-name name
+deny-name user
+deny-name username
+deny-name test
+deny-name tester
+deny-name test user
+deny-name unknown
+deny-name nobody
+deny-name none
+deny-name (none)
+deny-name anonymous
+deny-name placeholder
+deny-name changeme
+deny-name todo
+deny-name tbd
+deny-name fixme
+deny-name foo
+deny-name bar
+deny-name foo bar
+deny-name john doe
+deny-name jane doe
+deny-name first last
+deny-name firstname lastname
+deny-name root
+deny-name admin
+# --- addresses that are real and meant for commits
 allow-email noreply@anthropic.com
 allow-email *@users.noreply.github.com
 allow-email noreply@github.com
