@@ -1,0 +1,26 @@
+# forbidden_git_identities.list - data file of guard-git-identity.sh.
+# One rule per line:  <kind> <case-insensitive glob>
+#   deny-email  glob matched against the whole email address
+#   deny-name   glob matched against the whole author or committer name
+#   allow-email glob that overrides every deny rule and the structural rules
+# Structural rules, in code and not overridable by a deny list: empty name; an
+# email with no @, with whitespace, or whose domain has no dot.
+# Forensic anchor: scratch clones committed as "x <x@x>"; the hosting platform
+# linked x@x to an unrelated account (24 commits mis-attributed).
+deny-email x@x
+deny-email a@b
+deny-email t@t
+deny-email test@example.com
+deny-email *@invalid
+deny-email *.invalid
+deny-email *@local
+deny-email *.local
+deny-email *@localhost
+deny-email *.localhost
+deny-email spec006@local
+deny-email ai-agent@helixdevelopment.local
+deny-email catalogizer-dev@*
+deny-name x
+allow-email noreply@anthropic.com
+allow-email *@users.noreply.github.com
+allow-email noreply@github.com
