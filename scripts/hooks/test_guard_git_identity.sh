@@ -127,6 +127,42 @@ expect "pre bad GIT_CONFIG_GLOBAL no local" 2 run_pre "GIT_CONFIG_GLOBAL=$SB/bad
 expect "pre bad include.path" 2 run_pre "git -c include.path=$SB/bad.cfg commit -m hi" "$NOEM"
 expect "pre bad EMAIL var" 2 run_pre "EMAIL=$BADMAIL git commit -m hi" "$NOEM"
 expect "pre good EMAIL var" 0 run_pre "EMAIL=$GOODMAIL git commit -m hi" "$NOEM"
+# round-3: the identity is resolved by the guard itself, the way git does (ident.c, config.c)
+expect "N6 config --unset then EMAIL bad" 2 run_pre "git config --unset user.email && EMAIL=$BADMAIL git commit -m hi"
+expect "N6 config --unset then EMAIL good" 0 run_pre "git config --unset user.email && EMAIL=$GOODMAIL git commit -m hi"
+expect "N6 config unset subcommand" 2 run_pre "git config unset user.email && EMAIL=$BADMAIL git commit -m hi"
+expect "N6 config --global unset keeps local" 0 run_pre "git config --global --unset user.email && EMAIL=$BADMAIL git commit -m hi"
+expect "resolve EMAIL ignored when config gives one" 0 run_pre "EMAIL=$BADMAIL git commit -m hi"
+expect "resolve author.email beats user.email" 2 run_pre "git -c author.email=$BADMAIL commit -m hi"
+expect "resolve committer.email good, user bad" 2 run_pre "git -c user.email=$BADMAIL -c committer.email=$GOODMAIL commit -m hi"
+expect "resolve author+committer email good" 0 run_pre "git -c user.email=$BADMAIL -c author.email=$GOODMAIL -c committer.email=$GOODMAIL commit -m hi"
+expect "resolve empty user.email given" 2 run_pre "git -c user.email= commit -m hi"
+expect "resolve useConfigOnly, no email" 0 run_pre "git -c user.useConfigOnly=true commit -m hi" "$NOEM"
+expect "resolve useConfigOnly beats EMAIL" 0 run_pre "EMAIL=$BADMAIL git -c user.useConfigOnly=true commit -m hi" "$NOEM"
+expect "resolve env beats -c" 0 run_pre "GIT_AUTHOR_EMAIL=$GOODMAIL GIT_COMMITTER_EMAIL=$GOODMAIL git -c user.email=$BADMAIL commit -m hi"
+expect "resolve -c after config file" 2 run_pre "GIT_CONFIG_PARAMETERS=\"'user.email'='$BADMAIL'\" git commit -m hi"
+expect "R7 -c beats GIT_CONFIG_PARAMETERS (bad -c)" 2 run_pre "GIT_CONFIG_PARAMETERS=\"'user.email'='$GOODMAIL'\" git -c user.email=$BADMAIL commit -m hi"
+expect "R7 -c beats GIT_CONFIG_PARAMETERS (good -c)" 0 run_pre "GIT_CONFIG_PARAMETERS=\"'user.email'='$BADMAIL'\" git -c user.email=$GOODMAIL commit -m hi"
+expect "O35 assigned variable resolves cd" 0 run_pre "D=$REPO; cd \"\$D\" && git commit -m m" "$BADR"
+expect "O35 assigned variable resolves cd (bad)" 2 run_pre "D=$BADR; cd \"\$D\" && git commit -m m" "$REPO"
+expect "N7 printf | bash text analysed" 2 run_pre "printf 'cd $BADR && git commit -m m\\n' | bash"
+WTR="$SB/wtr"; mkrepo "$WTR" "$GOODNAME" "$GOODMAIL"; git -C "$WTR" config extensions.worktreeConfig true
+git -C "$WTR" config --worktree user.email "$BADMAIL"
+expect "resolve worktree config" 2 run_pre "git commit -m hi" "$WTR"
+INC="$SB/inc"; mkrepo "$INC" "$GOODNAME" "$GOODMAIL"
+git -C "$INC" config "includeIf.gitdir:$INC/.git.path" "$SB/bad.cfg"
+expect "resolve local includeIf gitdir" 2 run_pre "git commit -m hi" "$INC"
+expect "resolve -c include relative refused by git" 0 run_pre "git -c include.path=bad.cfg commit -m hi" "$SB/repo"
+SYSC="$SB/sys.cfg"; cp "$SB/bad.cfg" "$SYSC"
+expect "resolve GIT_CONFIG_SYSTEM honoured" 2 run_pre "GIT_CONFIG_NOSYSTEM=0 GIT_CONFIG_SYSTEM=$SYSC git commit -m hi" "$NOEM"
+expect "resolve GIT_CONFIG_NOSYSTEM skips system" 0 run_pre "GIT_CONFIG_SYSTEM=$SYSC EMAIL=$GOODMAIL git commit -m hi" "$NOEM"
+expect "resolve no repo, -c bad" 2 run_pre "git init -q $SB/fresh && cd $SB/fresh && git config user.email $BADMAIL && git commit -m m"
+BRK="$SB/brokenwt"; mkdir -p "$BRK"; printf 'gitdir: %s/gone/.git/worktrees/w\n' "$SB" >"$BRK/.git"
+expect "resolve broken worktree, nothing stated" 0 run_pre "git commit -m m" "$BRK"
+expect "resolve broken worktree, stated bad" 2 run_pre "GIT_AUTHOR_EMAIL=$BADMAIL git commit -m m" "$BRK"
+expect "resolve includeIf gitdir in a -C repo" 2 run_pre "git -C $INC commit -m hi" "$REPO"
+expect "resolve includeIf gitdir via GIT_DIR" 2 run_pre "GIT_DIR=$INC/.git git commit -m hi" "$REPO"
+expect "resolve GIT_COMMON_DIR fail closed" 2 run_pre "GIT_COMMON_DIR=$SB/x git commit -m hi"
 mkdir -p "$SB/fh"; cp "$SB/bad.cfg" "$SB/fh/.gitconfig"; mkdir -p "$SB/fx/git"; cp "$SB/bad.cfg" "$SB/fx/git/config"
 expect "pre bad HOME" 2 env -u GIT_CONFIG_GLOBAL bash -c 'pre() { python3 -I -c "import json,sys;print(json.dumps({\"tool_name\":\"Bash\",\"cwd\":sys.argv[2],\"tool_input\":{\"command\":sys.argv[1]}}))" "$1" "$2"; }; pre "HOME=$1 git commit -m hi" "$2" | "$3"' _ "$SB/fh" "$NOEM" "$GUARD"
 expect "pre bad XDG_CONFIG_HOME" 2 env -u GIT_CONFIG_GLOBAL bash -c 'pre() { python3 -I -c "import json,sys;print(json.dumps({\"tool_name\":\"Bash\",\"cwd\":sys.argv[2],\"tool_input\":{\"command\":sys.argv[1]}}))" "$1" "$2"; }; pre "HOME=$1/nohome XDG_CONFIG_HOME=$1 git commit -m hi" "$2" | "$3"' _ "$SB/fx" "$NOEM" "$GUARD"
@@ -187,26 +223,66 @@ expect "shape alias repo config" 2 run_pre "git ci -m m" "$BADR"
 expect "shape alias shell"   2 run_pre "git sh" "$BADR"
 expect "shape unknown sub, no alias" 0 run_pre "git frobnicate" "$BADR"
 expect "shape redirection"   2 run_pre "git commit -m m >/dev/null 2>&1" "$BADR"
-# B12 / M3: git cannot resolve, the identity the command states is still checked
+# B12 / M3 / round-3 I8: a directory that does not exist has no repository (git fails before
+# committing), but an identity the command states is still checked; a working directory, repository
+# or identity value the guard cannot resolve is refused (fail closed, section 11.4.201)
 expect "unresolved -C, stated bad" 2 run_pre "GIT_AUTHOR_EMAIL=$BADMAIL git -C $SB/nope commit -m m"
-expect_err "unresolved -C warns" "WARNING"
+expect_err "unresolved -C stated bad reason" "author identity .* refused"
 expect "unresolved -C, nothing stated" 0 run_pre "git -C $SB/nope commit -m m"
-expect_err "unresolved -C nothing stated warns" "WARNING"
 expect "lost cwd, stated bad" 2 run_pre "cd \"\$X\" && GIT_AUTHOR_EMAIL=$BADMAIL git commit -m m"
-expect "lost cwd, nothing stated" 0 run_pre "cd \"\$X\" && git commit -m m" "$BADR"
-expect_err "lost cwd warns" "WARNING"
-expect "unresolvable env value" 0 run_pre "GIT_AUTHOR_EMAIL=\$(cat f) git commit -m m"
-expect_err "unresolvable env value warns" "cannot resolve"
+expect_err "lost cwd, stated bad names it" "email from GIT_AUTHOR_EMAIL refused"
+expect "lost cwd, nothing stated" 2 run_pre "cd \"\$X\" && git commit -m m" "$BADR"
+expect_err "lost cwd reason" "could not be resolved.*fail closed"
+expect "lost cwd, nothing stated, good repo" 2 run_pre "cd \"\$X\" && git commit -m m"
+expect "lost cwd, every identity stated good" 0 run_pre "cd \"\$X\" && GIT_AUTHOR_NAME='$GOODNAME' GIT_AUTHOR_EMAIL=$GOODMAIL GIT_COMMITTER_NAME='$GOODNAME' GIT_COMMITTER_EMAIL=$GOODMAIL git commit -m m"
+expect "lost cwd, every identity stated, one bad" 2 run_pre "cd \"\$X\" && GIT_AUTHOR_NAME='$GOODNAME' GIT_AUTHOR_EMAIL=$GOODMAIL GIT_COMMITTER_NAME='$GOODNAME' GIT_COMMITTER_EMAIL=$BADMAIL git commit -m m"
+expect "lost cwd, git status" 0 run_pre "cd \"\$X\" && git status"
+expect "unresolvable env value" 2 run_pre "GIT_AUTHOR_EMAIL=\$(cat f) git commit -m m"
+expect_err "unresolvable env value reason" "cannot resolve"
+expect "unresolvable env value, no commit" 0 run_pre "GIT_AUTHOR_EMAIL=\$(cat f) git status"
+expect "unresolvable HOME" 2 run_pre "HOME=\$(mktemp -d) git commit -m m"
+expect "unresolvable --git-dir" 2 run_pre "git --git-dir=\"\$GD\" commit -m m"
+# round-3 I8: shapes that hide the directory or the git word
+expect "I8 printf | sh -s"      2 run_pre "printf 'git commit -m m\\n' | sh -s" "$BADR"
+expect "I8 echo | bash -s --"   2 run_pre "echo git commit -m m | bash -s --" "$BADR"
+expect "I8 unknown producer naming git commit | sh" 2 run_pre "cat git-commit.txt | sh -s" "$BADR"
+expect "I8 unknown producer, no git word (honest limit)" 0 run_pre "cat script.txt | sh -s" "$BADR"
+expect "I8 sh -s, good repo"    0 run_pre "printf 'git commit -m m\\n' | sh -s"
+expect "I8 here-string to sh"   2 run_pre "sh <<< 'git commit -m m'" "$BADR"
+expect "I8 here-string to bash -s" 2 run_pre "bash -s <<< \"git commit -m m\"" "$BADR"
+expect "I8 here-string to cat"  0 run_pre "cat <<< 'git commit -m m'" "$BADR"
+expect "I8 alias g=git"         2 run_pre "alias g=git; g commit -m m" "$BADR"
+expect "I8 alias with -c"       2 run_pre "alias gc='git -c user.email=$BADMAIL commit'; gc -m m"
+expect "I8 alias, good repo"    0 run_pre "alias g=git; g commit -m m"
+expect "I8 unalias"             0 run_pre "alias g=echo; g commit -m m" "$BADR"
+mkdir -p "$BADR/sub"
+expect "I8 cd \$(git rev-parse --show-toplevel)" 2 run_pre "cd \"\$(git rev-parse --show-toplevel)\" && git commit -m m" "$BADR/sub"
+expect "I8 cd \$(git rev-parse) good" 0 run_pre "cd \"\$(git rev-parse --show-toplevel)\" && git commit -m m" "$REPO"
+expect "I8 cd \$(pwd)/.."     2 run_pre "cd \"\$(pwd)/..\" && git commit -m m" "$BADR/sub"
+expect "I8 cd \$(other) lost" 2 run_pre "cd \"\$(dirname x)\" && git commit -m m"
+expect "I8 git -C \$PWD"       2 run_pre "git -C \"\$PWD\" commit -m m" "$BADR"
+expect "I8 git -C \$PWD good"  0 run_pre "git -C \"\$PWD\" commit -m m" "$REPO"
+expect "I8 \$PWD after cd"     2 run_pre "cd $BADR && git -C \"\$PWD\" commit -m m" "$REPO"
+expect "I8 \$PWD/sub"          2 run_pre "git -C \"\$PWD/badr\" commit -m m" "$SB"
+expect "I8 cd - (OLDPWD)"       2 run_pre "cd $REPO && cd - && git commit -m m" "$BADR"
+expect "I8 cd - unknown OLDPWD" 2 run_pre "cd - && git commit -m m"
+expect "I8 pushd/popd"          2 run_pre "pushd $REPO && popd && git commit -m m" "$BADR"
+expect "I8 pushd/popd good"     0 run_pre "pushd $BADR && popd && git commit -m m"
+# round-2 mutant kills (N9, N15): a variable of the hook's own environment; a tilde path
+expect "N9 hook-env variable cd" 0 env GIG_T_DIR="$REPO" bash -c 'printf "%s" "$1" | "$2"' _ "$(pre "cd \"\$GIG_T_DIR\" && git commit -m m" "$BADR")" "$GUARD"
+expect "N9 hook-env variable cd bad" 2 env GIG_T_DIR="$BADR" bash -c 'printf "%s" "$1" | "$2"' _ "$(pre "cd \"\$GIG_T_DIR\" && git commit -m m" "$REPO")" "$GUARD"
+expect "N15 tilde -C good"      0 run_pre "HOME=$SB; git -C ~/repo commit -m m" "$BADR"
+expect "N15 tilde -C bad"       2 run_pre "HOME=$SB; git -C ~/badr commit -m m" "$REPO"
 expect "unparseable, bad repo"  2 run_pre "git commit -m \"oops" "$BADR"
 expect "unparseable, good repo" 0 run_pre "git commit -m \"oops"
 # commit-class subcommands (review I2/R6) and recovery commands (M1)
 for s in "merge --no-ff side" "cherry-pick HEAD" "revert HEAD" "am p.mbox" "rebase main" "pull" "stash" \
          "tag -a v1 -m m" "tag -am m v1" "notes add -m n" "commit-tree HEAD^{tree} -m m" "rebase --continue" \
-         "am --skip"; do
+         "am --skip" "tag -m msg v1" "tag --message=msg v1" "stash push -m x" "stash save x"; do
   expect "commit-class: git $s" 2 run_pre "git $s" "$BADR"
 done
 for s in "rebase --abort" "merge --abort" "cherry-pick --quit" "am --abort" "commit --dry-run" \
-         "merge --ff-only side" "pull --ff-only" "tag v1" "tag -d v1" "stash list" "notes list" \
+         "merge --ff-only side" "pull --ff-only" "tag v1" "tag -d v1" "tag -d -m x v1" "stash list" "notes list" \
          "log --author=$BADMAIL" "revert --abort" "cherry-pick -n HEAD"; do
   expect "no commit: git $s" 0 run_pre "git $s" "$BADR"
 done
@@ -267,6 +343,11 @@ if command -v gcc >/dev/null 2>&1; then
     nomarker "safety LD_PRELOAD" "$SB/M_preload"
   else bad "gcc could not build the preload probe"; fi
 else printf 'SKIP: LD_PRELOAD probe (no gcc)\n' >&2; fi
+# ======================================================================= guard-time code execution (round-2 review C2, round 3)
+if python3 -I "$HERE/test_guard_git_identity_probes.py" "$GUARD" >"$SB/probes.out" 2>"$SB/probes.err"; then ok
+else bad "guard-time probes: $(cat "$SB/probes.err" "$SB/probes.out" | head -c 600)"; fi
+PC="$(sed -n 's/^probes passed \([0-9]*\) failed.*/\1/p' "$SB/probes.out")"
+if [ "${PC:-0}" -ge 40 ]; then ok; else bad "guard-time probes ran fewer cases than expected (${PC:-0})"; fi
 # ======================================================================= rules file (review I4, N4)
 expect "rules missing, ls"         0 bash -c 'printf "%s" "$1" | GIT_IDENTITY_RULES="$2" "$3"' _ "$(pre "ls")" "$SB/none" "$GUARD"
 expect "rules missing, git status" 0 bash -c 'printf "%s" "$1" | GIT_IDENTITY_RULES="$2" "$3"' _ "$(pre "git status")" "$SB/none" "$GUARD"
@@ -299,6 +380,8 @@ echo b >>"$REPO/f"; git -C "$REPO" add f
 expect "hook bad config"   1 env GIT_AUTHOR_EMAIL="$BADMAIL" git -C "$REPO" commit -q -m no
 expect "hook bad --author" 1 git -C "$REPO" commit -q --author="x <$BADMAIL>" -m no
 expect "hook good retry"   0 git -C "$REPO" commit -q -m ok2
+expect "N10 --git-hook, git var fails" 3 env GIT_CONFIG_PARAMETERS="'user.useconfigonly'='true'" bash -c 'cd "$1" && "$2" --git-hook' _ "$NOEM" "$GUARD"
+expect_err "N10 reason" "git var .* failed"
 # ======================================================================= real git hook: reference-transaction (review I2)
 RT="$SB/rt"; mkrepo "$RT" "$GOODNAME" "$GOODMAIL"
 printf '#!/bin/sh\nexec "%s" --reference-transaction "$@"\n' "$GUARD" >"$RT/.git/hooks/reference-transaction"
@@ -346,7 +429,45 @@ expect "rt checkout it" 0 git -C "$RT" checkout -q frombad
 expect "rt good commit on top of bad history" 0 git -C "$RT" commit -q --allow-empty -m good-on-top
 git -C "$RT" checkout -q main
 expect "rt non-prepared state" 0 bash -c 'printf "0 1 refs/heads/x\n" | "$1" --reference-transaction committed' _ "$GUARD"
-expect "rt rules missing, prepared" 4 bash -c 'printf "%s %s refs/heads/x\n" 0000000000000000000000000000000000000000 "$2" | GIT_IDENTITY_RULES="$3" "$1" --reference-transaction prepared' _ "$GUARD" "$B" "$SB/none"
+expect "rt rules missing, existing commit" 0 bash -c 'cd "$4" && printf "%s %s refs/heads/x\n" 0000000000000000000000000000000000000000 "$2" | GIT_IDENTITY_RULES="$3" "$1" --reference-transaction prepared' _ "$GUARD" "$B" "$SB/none" "$RT"
+NEWC="$(git -C "$RT" commit-tree "HEAD^{tree}" -p HEAD -m dangling)"
+expect "rt rules missing, new commit" 4 bash -c 'cd "$4" && printf "%s %s refs/heads/x\n" 0000000000000000000000000000000000000000 "$2" | GIT_IDENTITY_RULES="$3" "$1" --reference-transaction prepared' _ "$GUARD" "$NEWC" "$SB/none" "$RT"
+expect_err "rt rules missing reason" "unreadable or invalid"
+# round-3 I6: ref updates that add no new commit never read the rules and never need python3
+RT2="$SB/rt2"; mkrepo "$RT2" "$GOODNAME" "$GOODMAIL"; git -C "$RT2" commit -q --allow-empty -m base
+git -C "$RT2" branch -q gone; git -C "$RT2" branch -q gone2
+printf '#!/bin/sh\nGIT_IDENTITY_RULES=%s exec "%s" --reference-transaction "$@"\n' "$SB/none" "$GUARD" >"$RT2/.git/hooks/reference-transaction"
+chmod +x "$RT2/.git/hooks/reference-transaction"
+expect "I6 rules missing: branch -D" 0 git -C "$RT2" branch -q -D gone
+expect "I6 rules missing: lightweight tag" 0 git -C "$RT2" tag lt1
+expect "I6 rules missing: tag -d" 0 git -C "$RT2" tag -d lt1
+expect "I6 rules missing: branch at existing commit" 0 git -C "$RT2" branch -q b3
+expect "I6 rules missing: fetch" 0 git -C "$RT2" fetch -q "$BH" main:refs/remotes/bh/main
+expect "I6 rules missing: update-ref refs/remotes" 0 git -C "$RT2" update-ref refs/remotes/x/y HEAD
+expect "I6 rules missing: new commit refused" 128 git -C "$RT2" commit -q --allow-empty -m new
+# python3 missing: only git, sh, cat, dirname on PATH
+NOPY="$SB/nopy"; mkdir -p "$NOPY"
+for t in git sh bash cat dirname; do ln -s "$(command -v "$t")" "$NOPY/$t"; done
+printf '#!/bin/sh\nPATH=%s exec "%s" --reference-transaction "$@"\n' "$NOPY" "$GUARD" >"$RT2/.git/hooks/reference-transaction"
+expect "I6 no python3: branch -D" 0 git -C "$RT2" branch -q -D gone2
+expect "I6 no python3: tag" 0 git -C "$RT2" tag lt2
+expect "I6 no python3: branch at existing commit" 0 git -C "$RT2" branch -q b4
+expect "I6 no python3: new commit refused" 128 git -C "$RT2" commit -q --allow-empty -m new
+expect_err "I6 no python3 reason" "python3 not found"
+# the shipped install snippet: guard moved -> warn on prepared, never block (documented fail open)
+python3 -I -c 'import re,sys;t=sys.stdin.read();m=re.search(r"printf (\x27#!/bin/sh\\ng=%s.*?\x27) \"\$G\" > \.git/hooks/reference-transaction",t);sys.exit(1) if not m else None;f=m.group(1)[1:-1];open(sys.argv[1],"w").write(f.replace("\\n","\n").replace("%s",sys.argv[2]))' "$RT2/.git/hooks/reference-transaction" "$SB/moved/guard.sh" < <("$GUARD" --install-global-hint)
+if [ -s "$RT2/.git/hooks/reference-transaction" ]; then ok; else bad "install snippet not found in the hint"; fi
+expect "snippet guard moved: commit allowed" 0 git -C "$RT2" commit -q --allow-empty -m unchecked
+expect_err "snippet guard moved warns" "NOT checked"
+python3 -I -c 'import re,sys;t=sys.stdin.read();m=re.search(r"printf (\x27#!/bin/sh\\ng=%s.*?\x27) \"\$G\" > \.git/hooks/reference-transaction",t);f=m.group(1)[1:-1];open(sys.argv[1],"w").write(f.replace("\\n","\n").replace("%s",sys.argv[2]))' "$RT2/.git/hooks/reference-transaction" "$GUARD" < <("$GUARD" --install-global-hint)
+expect "snippet guard present: bad commit refused" 128 env GIT_COMMITTER_EMAIL="$BADMAIL" git -C "$RT2" commit -q --allow-empty -m no
+# N12: a commit record the guard cannot read refuses the ref update
+MAL_BODY="$(printf 'tree %s\nauthor Real\037Person <%s> 1700000000 +0000\ncommitter Real Person <%s> 1700000000 +0000\n\nm\n' "$(git -C "$RT" rev-parse 'HEAD^{tree}')" "$GOODMAIL" "$GOODMAIL")"
+MALC="$(printf '%s\n' "$MAL_BODY" | git -C "$RT" hash-object -t commit -w --stdin --literally 2>/dev/null)"
+if [ -n "$MALC" ] && [ "$(git -C "$RT" cat-file commit "$MALC" | od -An -c | grep -c 037)" -ge 1 ]; then
+  expect "N12 rt malformed record refused" 128 git -C "$RT" update-ref refs/heads/malrec "$MALC"
+  expect_err "N12 rt malformed reason" "could not be read"
+else bad "N12 could not build a commit with a control character in the author name"; fi
 expect "rt rules missing, aborted" 0 bash -c 'printf "x y refs/heads/x\n" | GIT_IDENTITY_RULES="$2" "$1" --reference-transaction aborted' _ "$GUARD" "$SB/none"
 # ======================================================================= --check-range (review R8, M5)
 BR="$SB/br"; mkrepo "$BR" "$PX" "$BADMAIL"
