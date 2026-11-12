@@ -66,7 +66,6 @@ MUTANTS = [
     ("C", "C2a lazy fetch allowed by env", GUARD, [('"GIT_NO_LAZY_FETCH": "1", "GIT_TERMINAL_PROMPT": "0", "GIT_PAGER"', '"GIT_TERMINAL_PROMPT": "0", "GIT_PAGER"', None)]),
     ("C", "C2b protocol.allow dropped", GUARD, [('"-c", "protocol.allow=never",\n', '\n', None)]),
     ("C", "C2c log.showSignature dropped", GUARD, [('"-c", "log.showSignature=false", ', '', None)]),
-    ("C", "C4 GIT_DIR in the environment", GUARD, [('    if gitdir:\n        cmd += ["--git-dir=" + gitdir]\n', '    if gitdir:\n        env = dict(env or safe_env(), GIT_DIR=gitdir)\n', None)]),
     ("C", "C5 HOME of the hook for object reads", GUARD, [('"HOME": home or NOHOME,', '"HOME": home or os.environ.get("HOME", NOHOME),', None)]),
     # --- O: own mutants (round 2, re-expressed, and round 3)
     ("O", "O1 host-label rule off", GUARD, [('elif any(not LABEL.fullmatch(l) or l[0] == "-" or l[-1] == "-" for l in labels):', 'elif False:', None)]),
@@ -80,14 +79,13 @@ MUTANTS = [
     ("O", "O19 rules loaded for every Bash call", GUARD, [('    if not isinstance(cmd, str) or not PREFILTER.search(cmd):\n        return 0\n', '    if rules() is None:\n        return 2\n    if not isinstance(cmd, str) or not PREFILTER.search(cmd):\n        return 0\n', None)]),
     ("O", "O20 range malformed records silent", GUARD, [('    return 3 if malformed else 0', '    return 0', None)]),
     ("O", "O27 shell -c not analysed", GUARD, [('                    self.analyse(ww[k + 1], st.copy(), depth + 1)\n', '                    pass\n', None)]),
-    ("O", "O33 --git-dir not passed to git", GUARD, [('        cmd += ["--git-dir=" + gitdir]', '        pass', None)]),
     ("O", "O35 bare variables not resolved", GUARD, [('    if name in st.vars:\n        return st.vars[name]', '    if False:\n        return st.vars[name]', None)]),
     ("O", "O36 prefilter only lowercase git", GUARD, [('if not isinstance(cmd, str) or not PREFILTER.search(cmd):', 'if not isinstance(cmd, str) or "git" not in cmd:', None)]),
     ("O", "O38 pipe into sh -s not analysed", GUARD, [('if sep.strip() in ("|", "|&") and prev_words and stdin_shell(core):', 'if False:', None)]),
     ("O", "O39 shell aliases not expanded", GUARD, [('        while w and w[0] in st.aliases and w[0] not in seen:', '        while False:', None)]),
     ("O", "O51 reftx shell: existing commits not skipped", GUARD, [('     && [ -z "$RT_NEW" ]; then', '     && [ -z "$RT_NEW" ] && false; then', None)]),
     # --- N: the round-2 reviewer's mutants N1-N18, re-expressed against round 3
-    ("N", "N1 safety options never passed", GUARD, [('cmd += list(pre) + SAFE_TAIL + list(args)', 'cmd += list(pre) + list(args)', None)]),
+    ("N", "N1 safety options never passed", GUARD, [('cmd += SAFE_TAIL + list(args)', 'cmd += list(args)', None)]),
     ("N", "N2 reftx deletion skip removed", GUARD, [
         ('if new.startswith("ref:") or ZERO.match(new) or new == old:', 'if new.startswith("ref:") or new == old:', None),
         ('    case "$rt_new" in *[!0]*) ;; *) continue ;; esac\n', '', None)]),
@@ -104,7 +102,6 @@ MUTANTS = [
     ("N", "N12 reftx malformed passes", GUARD, [('        return 3\n    return 0\n\ndef check_range', '        return 0\n    return 0\n\ndef check_range', None)]),
     ("N", "N14 tag -d not excluded", GUARD, [('if any(x in ("-d", "--delete", "-l", "--list", "-v", "--verify") for x in rest):', 'if any(x in ("-l", "--list", "-v", "--verify") for x in rest):', None)]),
     ("N", "N16 redirection and heredoc targets kept as words", GUARD, [('            skip = t  # the next word is a target, a heredoc delimiter or a here-string', '            pass', None)]),
-    ("N", "N18 safety options before the other options", GUARD, [('cmd += list(pre) + SAFE_TAIL + list(args)', 'cmd += SAFE_TAIL + list(pre) + list(args)', None)]),
     # --- L: data mutants of the list
     ("L", "L1 *.test dropped", LIST, [('deny-email *.test\n', '', None)]),
     ("L", "L2 'your name' dropped", LIST, [('deny-name your name\n', '', None)]),

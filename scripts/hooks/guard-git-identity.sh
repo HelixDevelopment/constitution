@@ -9,30 +9,41 @@
 #
 # Modes (first argument):
 #   (none)                  Claude Code PreToolUse Bash guard: JSON on stdin,
-#                           exit 0 allow, exit 2 block (reason on stderr). The
-#                           command is split into statements by the splitter of
-#                           guard-destructive-paths.py (newlines, keywords,
-#                           wrappers, bash -c, eval, $(...), heredocs, here-strings
-#                           and pipes into a shell, shell aliases); only a
-#                           commit-class git command at command position is
-#                           checked. Identity text inside a quoted message, echo
-#                           or comment is a carrier and never triggers. When the
-#                           working directory, the repository or an identity value
-#                           of a commit-class command cannot be resolved, the
-#                           command is refused (fail closed).
+#                           exit 0 allow, exit 2 block (reason on stderr).
+#                           Stated-identity model (round 4): a commit-class git
+#                           command is allowed only when the command itself states
+#                           the author and committer it will use (`-c user.*`,
+#                           `-c author.*` / `-c committer.*`, GIT_AUTHOR_* /
+#                           GIT_COMMITTER_* assignments, `--author`), every stated
+#                           value passes the rules, and the directory it runs in is
+#                           a literal existing path (or the unchanged cwd). The
+#                           guard never infers an identity from the user's config:
+#                           it only reads the config files to make sure no file
+#                           author.* / committer.* overrides a stated -c user.*.
+#                           Whatever it cannot resolve (an expanded command word,
+#                           CDPATH, a directory that does not exist yet, a config
+#                           write earlier in the text, an alias, a sourced file, a
+#                           wrapper that changes the identity, GIT_* repository
+#                           variables...) is refused with the reason. Statements
+#                           come from the splitter of guard-destructive-paths.py;
+#                           when it cannot be loaded, a commit-class text is
+#                           refused. Identity text in a quoted message, echo or
+#                           comment is a carrier and never triggers.
 #   --git-hook              git pre-commit / pre-merge-commit / commit-msg hook:
 #                           checks the identity git would use now (git var).
 #   --reference-transaction STATE
 #                           git reference-transaction hook (git >= 2.28): in the
 #                           "prepared" state, checks the author and committer of
-#                           every commit that a HEAD or refs/heads/* update makes
-#                           reachable and no existing ref reached before; covers
-#                           commit, merge, cherry-pick, revert, am, rebase,
-#                           commit-tree + update-ref. Every other state, and every
-#                           update that adds no new commit (branch delete, tag,
-#                           refs/remotes, fetch, branch at an existing commit), is
-#                           decided in shell without reading the rules or starting
-#                           python3.
+#                           every commit that an update of HEAD, refs/heads/*,
+#                           refs/stash or refs/notes/* makes reachable and that no
+#                           branch, remote-tracking ref, old value of an updated
+#                           ref or the current HEAD reached before. A commit that
+#                           first entered the repository under a tag is therefore
+#                           checked when it reaches a branch; refs/remotes/* is
+#                           exempt (fetched history, documented limit). If the
+#                           commit list cannot be computed the update is refused
+#                           (exit 3). Updates that add no new commit are decided
+#                           in shell without starting python3.
 #   --check NAME EMAIL      check one identity.
 #   --check-range REVRANGE  scan history (author and committer of each commit).
 #   --install-global-hint   print how to set a proper identity and wire the hooks.
@@ -42,28 +53,19 @@
 # file is unreadable or invalid (fail closed), 64 usage.
 # Rules live in forbidden_git_identities.list (override: GIT_IDENTITY_RULES).
 # Escape hatch: none.
-# Hook-time safety (PreToolUse): the guard does not run `git var`, `git log` or
-# any command the text names. It resolves the identity itself, in Python, the
-# way git does (environment, -c, the config files of each scope), and uses git
-# only for these calls: `git rev-parse` (find the repository), `git config -z
-# --file <one file> --includes --get-regexp` (read one config file),
-# `git cat-file commit` (the author --amend keeps), `git rev-list` and
-# `git check-mailmap` (--author search form) and `git var` with no config at all
-# (git's own fallback identity). Every one runs the git found on the hook's own
-# PATH, with an environment built from scratch (no variable of the command or of
-# the hook process except a fixed allow-list), GIT_CONFIG_GLOBAL and
-# GIT_CONFIG_SYSTEM set to /dev/null, GIT_NO_LAZY_FETCH=1, and the options
-# -c core.fsmonitor=false -c log.showSignature=false -c protocol.allow=never
-# -c safe.directory=* -c core.hooksPath=/dev/null placed after every other
-# option. No -c, --config-env or GIT_CONFIG_* value of the command is ever passed
-# to git; GIT_DIR from the command is never put in git's environment (the guard
-# passes the repository it resolved as --git-dir). The one value of the command
-# that reaches a git call as such is HOME, given to the config-file reads only,
-# because `~` in an include path is expanded from it.
-# Honest limits: a text scan; it cannot see an identity set by a script run
-# later, a sourced file, a command built at run time, or a commit made through
-# a library or another tool. It is a tripwire, not a security boundary. A
-# payload that is not JSON is allowed with a warning.
+# Hook-time safety (PreToolUse): the guard runs no command the text names. Its
+# only git calls are `git --list-cmds=builtins`, `git --exec-path` and one
+# `git config -z --includes --get-regexp` per directory (alias.*, author.*,
+# committer.*), all with the git on the hook's own PATH, an environment built
+# from scratch, and -c core.fsmonitor=false -c log.showSignature=false
+# -c protocol.allow=never -c safe.directory=* -c core.hooksPath=/dev/null after
+# every other option. The config read uses the hook's own HOME, XDG_CONFIG_HOME
+# and GIT_CONFIG_*; a command that changes any of them is refused before the
+# read. An unreadable or invalid config is refused, never read as empty.
+# Honest limits: a text scan, a tripwire and not a security boundary. It cannot
+# see a commit made by a script run later, a library or another tool. If
+# python3 is missing the hook exits 127, which Claude Code does not treat as a
+# block (measured). A payload that is not JSON is allowed with a warning.
 # Classification: universal
 set -uo pipefail
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -77,8 +79,10 @@ if [ "${1:-}" = "--reference-transaction" ] && [ "$#" -eq 2 ]; then
   fi
   RT_INPUT="$(cat)"
   RT_CANDS=""
+  RT_OLDS=""
   while read -r rt_old rt_new rt_ref; do
-    case "${rt_ref:-}" in HEAD|refs/heads/*) ;; *) continue ;; esac
+    case "${rt_ref:-}" in HEAD|refs/heads/*|refs/stash|refs/notes/*) ;; *) continue ;; esac
+    case "${rt_old:-}" in ""|ref:*) ;; *[!0]*) RT_OLDS="$RT_OLDS $rt_old" ;; esac
     case "${rt_new:-}" in ""|ref:*) continue ;; esac
     case "$rt_new" in *[!0]*) ;; *) continue ;; esac
     [ "$rt_new" = "${rt_old:-}" ] && continue
@@ -89,8 +93,14 @@ EOF
   if [ -z "$RT_CANDS" ]; then
     exit 0
   fi
-  # shellcheck disable=SC2086  # RT_CANDS is a list of object names
-  if RT_NEW="$(GIT_NO_LAZY_FETCH=1 git -c log.showSignature=false rev-list -n 1 $RT_CANDS --not --all 2>/dev/null)" \
+  # A commit is new when no local branch, no remote-tracking ref, HEAD or the
+  # old value of an updated ref reaches it (tags, stash and notes do not count,
+  # so a commit parked there is checked when it reaches a branch). A failing
+  # rev-list falls through to python3, which refuses (exit 3): fail closed.
+  RT_HEAD=""
+  if git rev-parse -q --verify HEAD >/dev/null 2>&1; then RT_HEAD="HEAD"; fi
+  # shellcheck disable=SC2086  # RT_CANDS, RT_OLDS and RT_HEAD are lists of object names
+  if RT_NEW="$(GIT_NO_LAZY_FETCH=1 git -c log.showSignature=false rev-list -n 1 $RT_CANDS --not --branches --remotes $RT_OLDS $RT_HEAD 2>/dev/null)" \
      && [ -z "$RT_NEW" ]; then
     exit 0
   fi
@@ -211,18 +221,10 @@ def find_git():
     return None
 
 GITBIN = find_git()
-ID_VARS = ("GIT_AUTHOR_NAME", "GIT_AUTHOR_EMAIL", "GIT_COMMITTER_NAME", "GIT_COMMITTER_EMAIL", "EMAIL")
-# variables that decide which config files and which repository git reads
-LOC_VARS = ("HOME", "XDG_CONFIG_HOME", "GIT_CONFIG_GLOBAL", "GIT_CONFIG_SYSTEM", "GIT_CONFIG_NOSYSTEM",
-            "GIT_DIR", "GIT_COMMON_DIR")
-CFG_VARS = ("GIT_CONFIG_COUNT", "GIT_CONFIG_PARAMETERS")
-FORWARD = ID_VARS + LOC_VARS
-ID_KEYS = ("user.name", "user.email", "author.name", "author.email", "committer.name", "committer.email")
 # appended after every other option of every guard-time git call, so nothing can override them
 SAFE_TAIL = ["-c", "core.fsmonitor=false", "-c", "log.showSignature=false", "-c", "protocol.allow=never",
              "-c", "safe.directory=*", "-c", "core.hooksPath=/dev/null"]
 NOHOME = "/nonexistent"
-READ_RX = r"^(user\.(name|email|useconfigonly)|author\.(name|email)|committer\.(name|email)|alias\..*|extensions\.worktreeconfig)$"
 
 def safe_env(home=None, system=None):
     """The whole environment of a guard-time git call: nothing is inherited.
@@ -253,16 +255,14 @@ def trace(cmd, env):
         except OSError:
             pass
 
-def git_safe(args, cwd=None, gitdir=None, env=None, pre=(), timeout=10):
+def git_safe(args, cwd=None, env=None, timeout=10):
     """(rc, stdout, stderr); rc None when git could not be run."""
     if not GITBIN:
         return None, "", "no git executable on the hook PATH"
     cmd = [GITBIN]
     if cwd:
         cmd += ["-C", cwd]
-    if gitdir:
-        cmd += ["--git-dir=" + gitdir]
-    cmd += list(pre) + SAFE_TAIL + list(args)
+    cmd += SAFE_TAIL + list(args)
     env = env if env is not None else safe_env()
     trace(cmd, env)
     try:
@@ -298,330 +298,190 @@ def run_hook_git(args, scrub_config=False, timeout=120):
         return None, "", str(exc)
     return r.returncode, r.stdout, r.stderr
 
-# ---------------------------------------------------------------- identity resolution, in Python
+# ---------------------------------------------------------------- PreToolUse: the stated-identity model
+# A commit-class command is accepted only when the identity it commits with is
+# STATED in the command itself and the directory it runs in is a plain literal
+# path that exists. Nothing the command could change at run time is inferred.
 LOST = object()
-UNKNOWN = object()   # a value the command sets from an expansion the guard cannot resolve
-CLEARED = "\0cleared\0"   # a variable removed by env -i / unset
+UNKNOWN = None         # a value the command sets from an expansion the guard cannot resolve
+CLEARED = "\0cleared\0"   # a variable removed by env -i / unset / export -n
 
 class Unresolvable(Exception):
     pass
 
-def eff(overlay, k):
-    """Effective value of an environment variable for the git command: the
-    command's setting, else the hook's own environment. None = unset."""
-    if k in overlay:
-        v = overlay[k]
-        if v is None:
-            return UNKNOWN
-        if v == CLEARED:
-            return None
-        return v
-    return os.environ.get(k)
+ROLES = ("author", "committer")
+PARTS = ("name", "email")
+# variables that decide which repository git uses: always refused when set
+REPO_VARS = ("GIT_DIR", "GIT_WORK_TREE", "GIT_COMMON_DIR", "GIT_INDEX_FILE", "GIT_NAMESPACE")
+# variables that decide which config files git reads: refused when a file config read is needed
+CFGLOC_VARS = ("HOME", "XDG_CONFIG_HOME", "GIT_CONFIG_GLOBAL", "GIT_CONFIG_SYSTEM", "GIT_CONFIG_NOSYSTEM",
+               "GIT_CEILING_DIRECTORIES", "GIT_DISCOVERY_ACROSS_FILESYSTEM")
+EXEC_VARS = ("PATH", "GIT_EXEC_PATH")
+CFG_RX = r"^(alias\..*|author\.(name|email)|committer\.(name|email))$"
 
-def parse_kv(kv):
-    k, sep, v = kv.partition("=")
-    return k.strip().lower(), (v if sep else None)
+def cfgenv_var(k):
+    return k in ("GIT_CONFIG_COUNT", "GIT_CONFIG_PARAMETERS") or k.startswith(("GIT_CONFIG_KEY_",
+                                                                                "GIT_CONFIG_VALUE_"))
 
-def read_cfg_file(path, rundir, home, rgd=None):
-    """Entries (key, value) of one config file with its includes, in order."""
-    rc, out, err = git_safe(["config", "-z", "--file", path, "--includes", "--get-regexp", READ_RX],
-                            cwd=rundir, gitdir=rgd, env=safe_env(home=home))
+def read_file_config(d):
+    """{key: last value} of alias.*, author.* and committer.* in every config
+    file git reads in directory d, with the hook's own HOME/XDG/GIT_CONFIG_*
+    (the command is refused before this call when it changes any of them).
+    Raises Unresolvable when the config cannot be read: an unreadable or invalid
+    config is never read as empty."""
+    env = safe_env(home=os.environ.get("HOME") or NOHOME, system="")
+    env.pop("GIT_CONFIG_GLOBAL", None)
+    for k in ("XDG_CONFIG_HOME", "GIT_CONFIG_GLOBAL", "GIT_CONFIG_SYSTEM", "GIT_CONFIG_NOSYSTEM"):
+        if k in os.environ:
+            env[k] = os.environ[k]
+    rc, out, err = git_safe(["config", "-z", "--includes", "--get-regexp", CFG_RX], cwd=d, env=env)
     if rc == 1 and not out:
-        return []
+        return {}
     if rc != 0:
-        raise Unresolvable("config file %s could not be read (%s)" % (path, (err or "").strip()[:200]))
-    out_entries = []
+        raise Unresolvable("the git config of %s could not be read (%s)" % (d, (err or "git not run").strip()))
+    res = {}
     for rec in out.split("\0"):
         if not rec:
             continue
-        k, nl, v = rec.partition("\n")
-        out_entries.append((k.lower(), v if nl else None))
-    return out_entries
-
-def read_system(rundir, home, sys_path, rgd=None):
-    rc, out, err = git_safe(["config", "-z", "--system", "--includes", "--get-regexp", READ_RX],
-                            cwd=rundir, gitdir=rgd, env=safe_env(home=home, system=sys_path or ""))
-    if rc == 1 and not out:
-        return []
-    if rc != 0:
-        raise Unresolvable("the system config could not be read (%s)" % (err or "").strip()[:200])
-    res = []
-    for rec in out.split("\0"):
-        if rec:
-            k, nl, v = rec.partition("\n")
-            res.append((k.lower(), v if nl else None))
+        k, _, v = rec.partition("\n")
+        res[k.lower()] = v
     return res
 
-def gitbool(v):
-    if v is None:
-        return True
-    return v.strip().lower() in ("true", "yes", "on", "1")
+_BUILTINS = []
+EMBEDDED_BUILTINS = set((
+    "add am annotate apply archive backfill bisect blame branch bugreport bundle cat-file check-attr "
+    "check-ignore check-mailmap check-ref-format checkout checkout--worker checkout-index cherry cherry-pick "
+    "clean clone column commit commit-graph commit-tree config count-objects credential credential-cache "
+    "credential-cache--daemon credential-store describe diagnose diff diff-files diff-index diff-pairs "
+    "diff-tree difftool fast-export fast-import fetch fetch-pack fmt-merge-msg for-each-ref for-each-repo "
+    "format-patch fsck fsck-objects fsmonitor--daemon gc get-tar-commit-id grep hash-object help hook "
+    "index-pack init init-db interpret-trailers last-modified log ls-files ls-remote ls-tree mailinfo "
+    "mailsplit maintenance merge merge-base merge-file merge-index merge-ours merge-recursive "
+    "merge-recursive-ours merge-recursive-theirs merge-subtree merge-tree mktag mktree multi-pack-index mv "
+    "name-rev notes pack-objects pack-redundant pack-refs patch-id pickaxe prune prune-packed pull push "
+    "range-diff read-tree rebase receive-pack reflog refs remote remote-ext remote-fd repack replace replay "
+    "repo rerere reset restore rev-list rev-parse revert rm send-pack shortlog show show-branch show-index "
+    "show-ref sparse-checkout stage stash status stripspace submodule--helper switch symbolic-ref tag "
+    "unpack-file unpack-objects update-index update-ref update-server-info upload-archive "
+    "upload-archive--writer upload-pack var verify-commit verify-pack verify-tag version whatchanged "
+    "worktree write-tree").split())
 
-_REPO = {}
-def repo_of(cwd, gitdir):
-    """(gitdir, commondir) of the repository a git command run there uses, or
-    None when there is none (git itself would fail before committing)."""
-    key = (cwd, gitdir)
-    if key not in _REPO:
-        if cwd is not None and not os.path.isdir(cwd):
-            _REPO[key] = None
-        else:
-            rc, out, err = git_safe(["rev-parse", "--path-format=absolute", "--git-dir", "--git-common-dir"],
-                                    cwd=cwd, gitdir=gitdir)
-            parts = out.split("\n") if rc == 0 else []
-            _REPO[key] = (parts[0], parts[1]) if len(parts) >= 2 and parts[0] and parts[1] else None
-    return _REPO[key]
+def builtins():
+    """Builtin subcommands of the hook's git (an alias can never shadow one)."""
+    if not _BUILTINS:
+        rc, out, err = git_safe(["--list-cmds=builtins"])
+        names = set(out.split()) if rc == 0 else set()
+        _BUILTINS.append(names if "commit" in names else EMBEDDED_BUILTINS)
+    return _BUILTINS[0]
 
-def apply_ops(entries, ops, scope):
-    out = list(entries)
-    for op in ops:
-        if op[1] != scope:
-            continue
-        if op[0] == "unset":
-            out = [e for e in out if e[0] != op[2]]
-        elif op[0] == "add":
-            out.append((op[2], op[3]))
-        else:
-            out = [e for e in out if e[0] != op[2]] + [(op[2], op[3])]
-    return out
+_EXECPATH = []
+def external_exists(sub):
+    """True when git would run an external git-<sub> (hook PATH or git's exec-path)."""
+    if not _EXECPATH:
+        rc, out, err = git_safe(["--exec-path"])
+        _EXECPATH.append(out.strip() if rc == 0 else "")
+    dirs = [d for d in os.environ.get("PATH", "").split(os.pathsep) if os.path.isabs(d)]
+    if _EXECPATH[0]:
+        dirs.insert(0, _EXECPATH[0])
+    for d in dirs:
+        p = os.path.join(d, "git-" + sub)
+        if os.path.isfile(p) and os.access(p, os.X_OK):
+            return True
+    return False
 
-def config_layers(ctx):
-    """Every identity-relevant config entry the git command would see, in
-    git's order (system, global, local, worktree, command line)."""
-    ov = ctx["overlay"]
-    cwd, gitdir = ctx["cwd"], ctx["gitdir"]
-    home = eff(ov, "HOME")
-    for k in ("HOME", "XDG_CONFIG_HOME", "GIT_CONFIG_GLOBAL", "GIT_CONFIG_SYSTEM", "GIT_CONFIG_NOSYSTEM", "GIT_DIR",
-              "GIT_COMMON_DIR") + CFG_VARS:
-        if eff(ov, k) is UNKNOWN:
-            raise Unresolvable("%s is set from an expansion the guard cannot resolve" % k)
-    if eff(ov, "GIT_COMMON_DIR") is not None:
-        raise Unresolvable("GIT_COMMON_DIR is not modelled")
-    repo = repo_of(cwd, gitdir)
-    # config files are read from inside the repository (so includeIf gitdir: and onbranch: see it),
-    # with that repository named by --git-dir; with no usable repository, from / (a broken or
-    # half-removed worktree makes every git call run inside it fail)
-    rundir, rgd = (cwd if isinstance(cwd, str) and os.path.isdir(cwd) else "/", repo[0]) if repo else ("/", None)
-    ops = ctx.get("ops", [])
-    entries = []
-    # system
-    nosys = eff(ov, "GIT_CONFIG_NOSYSTEM")
-    if nosys is None or not gitbool(nosys):
-        entries += read_system(rundir, home, eff(ov, "GIT_CONFIG_SYSTEM"), rgd)
-    entries = apply_ops(entries, ops, "system")
-    # global
-    gg = eff(ov, "GIT_CONFIG_GLOBAL")
-    if gg is not None:
-        files = [gg] if gg not in ("", "/dev/null") else []
+AUTHOR_FORM = re.compile(r"^(.*?)\s*<([^<>]*)>\s*$", re.S)
+
+def pfix(who):
+    if who == ("committer",):
+        a = ('git -c committer.name="<your real name>" -c committer.email="<your real address>" <command>, or '
+             'GIT_COMMITTER_NAME="<your real name>" GIT_COMMITTER_EMAIL="<your real address>" git <command>')
     else:
-        xdg = eff(ov, "XDG_CONFIG_HOME")
-        files = []
-        if xdg:
-            files.append(os.path.join(xdg, "git", "config"))
-        elif home:
-            files.append(os.path.join(home, ".config", "git", "config"))
-        if home:
-            files.append(os.path.join(home, ".gitconfig"))
-    for f in files:
-        if os.path.isfile(f):
-            entries += read_cfg_file(f, rundir, home, rgd)
-    entries = apply_ops(entries, ops, "global")
-    # local and worktree
-    if repo is not None:
-        local = os.path.join(repo[1], "config")
-        le = read_cfg_file(local, rundir, home, rgd) if os.path.isfile(local) else []
-        le = apply_ops(le, ops, "local")
-        entries += le
-        if any(k == "extensions.worktreeconfig" and gitbool(v) for k, v in le):
-            wt = os.path.join(repo[0], "config.worktree")
-            we = read_cfg_file(wt, rundir, home, rgd) if os.path.isfile(wt) else []
-            entries += apply_ops(we, ops, "worktree")
-    else:
-        entries = apply_ops(entries, ops, "local")
-    # command line: GIT_CONFIG_COUNT, GIT_CONFIG_PARAMETERS, then -c / --config-env
-    for kv in ctx["cfg"]:
-        k, v = parse_kv(kv)
-        if k == "include.path" or (k.startswith("includeif.") and k.endswith(".path")):
-            if v is None or v == "":
-                continue
-            if v.startswith("~/") and home:
-                p = home + v[1:]
-            elif v.startswith("~"):
-                raise Unresolvable("include path %s from the command line cannot be resolved" % v)
+        a = ('git -c user.name="<your real name>" -c user.email="<your real address>" <command>, or '
+             'GIT_AUTHOR_NAME="<your real name>" GIT_AUTHOR_EMAIL="<your real address>" '
+             'GIT_COMMITTER_NAME="<your real name>" GIT_COMMITTER_EMAIL="<your real address>" git <command>')
+    return ("Fix: state the identity in the command itself, with literal values, and run it in a literal "
+            "existing directory (cd /abs/path, or git -C /abs/path): %s. Never commit as a placeholder." % a)
+
+def check_invocation(inv, who, rl):
+    """Refusal messages for one commit-class git invocation (empty: accepted)."""
+    if inv["refuse"]:
+        return ["git identity guard: %s; refused (fail closed)." % r for r in inv["refuse"]]
+    msgs = []
+    cmdcfg = {}
+    for k, v in inv["cfg"]:
+        cmdcfg[k] = v
+    filecfg = []
+    for role in who:
+        for part in PARTS:
+            var = "GIT_%s_%s" % (role.upper(), part.upper())
+            val = src = None
+            if role == "author" and inv["author"] is not None:
+                val = inv["author"][0 if part == "name" else 1]
+                src = "--author"
             else:
-                p = v
-            if not os.path.isabs(p):
-                continue   # git refuses a relative include from the command line
-            if os.path.isfile(p):
-                entries += read_cfg_file(p, rundir, home, rgd)
-            continue
-        entries.append((k, v))
-    return entries, repo
-
-def last(entries, key):
-    v, given = None, False
-    for k, val in entries:
-        if k == key:
-            v, given = val, True
-    return v, given
-
-_GUESS = {}
-def guessed(part):
-    """git's own fallback name or email (no config, no EMAIL), or None when git
-    cannot guess one and would refuse to commit."""
-    if part not in _GUESS:
-        pre = ["-c", "user.name=Guard Probe"] if part == "email" else ["-c", "user.email=probe@guard.example"]
-        rc, out, err = git_safe(["var", "GIT_COMMITTER_IDENT"], cwd="/", pre=pre)
-        ident = parse_ident(out) if rc == 0 else None
-        _GUESS[part] = None if ident is None else (ident[1] if part == "email" else ident[0])
-    return _GUESS[part]
-
-def resolve_ident(who, ctx, entries):
-    """(name, email) git would use, or None when git would refuse to commit."""
-    ov = ctx["overlay"]
-    W = who.upper()
-    for k in ("GIT_%s_NAME" % W, "GIT_%s_EMAIL" % W, "EMAIL"):
-        if eff(ov, k) is UNKNOWN:
-            raise Unresolvable("%s is set from an expansion the guard cannot resolve" % k)
-    useonly_v, useonly_g = last(entries, "user.useconfigonly")
-    useonly = useonly_g and gitbool(useonly_v)
-    mail_given = any(last(entries, k)[1] for k in ("user.email", "author.email", "committer.email"))
-    name_given = any(last(entries, k)[1] for k in ("user.name", "author.name", "committer.name"))
-    email = eff(ov, "GIT_%s_EMAIL" % W)
-    if email is None:
-        v = last(entries, "%s.email" % who)[0]
-        if v:
-            email = v
-    if email is None:
-        if mail_given:
-            email = last(entries, "user.email")[0] or ""
-        elif useonly:
-            return None
-        else:
-            e = eff(ov, "EMAIL")
-            email = e if e else guessed("email")
-            if email is None:
-                return None
-    name = eff(ov, "GIT_%s_NAME" % W)
-    if name is None:
-        v = last(entries, "%s.name" % who)[0]
-        if v:
-            name = v
-    if name is None:
-        if not name_given and useonly:
-            return None
-        name = last(entries, "user.name")[0] or guessed("name")
-        if name is None:
-            return None
-    return name, email
-
-def read_commit_author(cwd, gitdir, rev):
-    rc, out, err = git_safe(["cat-file", "commit", rev], cwd=cwd, gitdir=gitdir)
-    if rc != 0:
-        return None
-    for line in out.split("\n"):
-        if not line:
-            break
-        if line.startswith("author "):
-            return parse_ident(line[len("author "):])
-    return None
-
-def search_author(cwd, gitdir, pattern):
-    """git's --author=<search>: the first matching existing author, after .mailmap."""
-    rc, out, err = git_safe(["rev-list", "--all", "-1", "-i", "--author=" + pattern], cwd=cwd, gitdir=gitdir)
-    sha = out.strip() if rc == 0 else ""
-    if not sha:
-        return None
-    a = read_commit_author(cwd, gitdir, sha)
-    if a is None:
-        return None
-    rc, out, err = git_safe(["check-mailmap", "%s <%s>" % a], cwd=cwd, gitdir=gitdir)
-    m = parse_ident(out.strip() + " 0") if rc == 0 else None
-    return m or a
-
-def stated_parts(overlay, cfg, author):
-    """Identity values written in the command itself."""
-    parts = []
-    for k in ID_VARS:
-        v = overlay.get(k)
-        if v is not None and v != CLEARED:
-            parts.append(("email" if k.endswith("EMAIL") else "name", k, v))
-    for kv in cfg:
-        k, v = parse_kv(kv)
-        if k in ID_KEYS and v is not None:
-            parts.append(("email" if k.endswith("email") else "name", "-c " + k, v))
-    if author:
-        a = parse_ident(author + " 0 +0000")
-        if a:
-            parts.append(("name", "--author", a[0]))
-            parts.append(("email", "--author", a[1]))
-    return parts
-
-def refuse_unresolved(why, ctx, rl, author):
-    msgs = ["git identity guard: %s; the identity this commit would use cannot be checked, so it is refused "
-            "(fail closed). Use a literal path (cd /abs/path, git -C /abs/path) and literal identity values, or "
-            "split the command." % why]
-    for kind, src, v in stated_parts(ctx["overlay"], ctx["cfg"], author):
-        p = email_problems(v, rl) if kind == "email" else name_problems(v, rl)
-        if p:
-            msgs.append("git identity guard: %s from %s refused: %s" % (kind, src, "; ".join(p)))
+                kind, v = env_source(inv, var)
+                if kind == "unknown":
+                    msgs.append("git identity guard: %s %s: %s is set from an expansion the guard cannot resolve; "
+                                "refused." % (role, part, var))
+                    continue
+                if kind == "hook":
+                    msgs.append("git identity guard: %s %s: %s is set in the hook environment, not stated in the "
+                                "command, and overrides every -c value; refused. State %s=... in the command."
+                                % (role, part, var, var))
+                    continue
+                if kind == "stated":
+                    val, src = v, var
+                elif "%s.%s" % (role, part) in cmdcfg:
+                    val, src = cmdcfg["%s.%s" % (role, part)], "-c %s.%s" % (role, part)
+                elif "user.%s" % part in cmdcfg:
+                    try:
+                        if not filecfg:
+                            filecfg.append(file_config(inv))
+                    except Unresolvable as exc:
+                        msgs.append("git identity guard: %s %s: -c user.%s gives way to a %s.%s value in the "
+                                    "config files, which cannot be checked: %s; refused. State -c %s.%s=... or "
+                                    "%s=... instead." % (role, part, part, role, part, exc, role, part, var))
+                        continue
+                    if "%s.%s" % (role, part) in filecfg[0]:
+                        msgs.append("git identity guard: %s %s: a config file sets %s.%s, which overrides -c "
+                                    "user.%s; refused. State -c %s.%s=... or %s=... in the command."
+                                    % (role, part, role, part, part, role, part, var))
+                        continue
+                    val, src = cmdcfg["user.%s" % part], "-c user.%s" % part
+                else:
+                    msgs.append("git identity guard: the %s %s of this commit is not stated in the command; "
+                                "refused." % (role, part))
+                    continue
+            if val is None:
+                msgs.append("git identity guard: %s %s from %s cannot be resolved; refused." % (role, part, src))
+                continue
+            p = name_problems(val, rl) if part == "name" else email_problems(val, rl)
+            if p:
+                msgs.append("git identity guard: %s %s '%s' (from %s) refused: %s" % (role, part, val, src,
+                                                                                       "; ".join(p)))
+    if msgs:
+        msgs.append(pfix(who))
     return msgs
 
-def all_env_stated(ctx, who_list):
-    ov = ctx["overlay"]
-    for who in who_list:
-        for part in ("NAME", "EMAIL"):
-            v = eff(ov, "GIT_%s_%s" % (who.upper(), part))
-            if v is None or v is UNKNOWN:
-                return False
-    return True
+def env_source(inv, var):
+    env = inv["env"]
+    if var in env:
+        v = env[var]
+        if v is UNKNOWN:
+            return "unknown", None
+        if v == CLEARED:
+            return "unset", None
+        return "stated", v
+    if inv["cleared"]:
+        return "unset", None
+    if var in os.environ:
+        return "hook", os.environ[var]
+    return "unset", None
 
-def check_command(ctx, rl, author, amend, who_list):
-    """Messages for one commit-class command. ctx: dict cwd/gitdir/overlay/cfg/ops."""
-    if ctx["cwd"] is LOST or ctx["gitdir"] is LOST:
-        if all_env_stated(ctx, who_list) and not amend and not (author and parse_ident(author + " 0 +0000") is None):
-            msgs = []
-            for who in who_list:
-                ov = ctx["overlay"]
-                n, e = eff(ov, "GIT_%s_NAME" % who.upper()), eff(ov, "GIT_%s_EMAIL" % who.upper())
-                if who == "author" and author:
-                    n, e = parse_ident(author + " 0 +0000")
-                p = problems(n, e, rl)
-                if p:
-                    msgs.append(report(who, n, e, p))
-            return msgs
-        return refuse_unresolved("the working directory or repository of a git command could not be resolved",
-                                 ctx, rl, author)
-    try:
-        entries, repo = config_layers(ctx)
-        msgs = []
-        for who in who_list:
-            ident = None
-            if who == "author" and author:
-                ident = parse_ident(author + " 0 +0000")
-                if ident is None:
-                    if repo is None:
-                        continue
-                    ident = search_author(ctx["cwd"], ctx["gitdir"], author)
-                    if ident is None:
-                        warn("--author=%s matches no existing author; git will refuse the commit" % author)
-                        continue
-            elif who == "author" and amend:
-                if repo is None:
-                    continue
-                ident = read_commit_author(ctx["cwd"], ctx["gitdir"], "HEAD")
-                if ident is None:
-                    raise Unresolvable("the author of HEAD, which --amend keeps, could not be read")
-            else:
-                ident = resolve_ident(who, ctx, entries)
-                if ident is None:
-                    continue
-            p = problems(ident[0], ident[1], rl)
-            if p:
-                msgs.append(report(who, ident[0], ident[1], p))
-        return msgs
-    except Unresolvable as exc:
-        return refuse_unresolved(str(exc), ctx, rl, author)
+def file_config(inv):
+    if inv["cfgblock"]:
+        raise Unresolvable(inv["cfgblock"][0])
+    return read_file_config(inv["dir"])
 
 # ---------------------------------------------------------------- the splitter (shared with §11.4.287)
 _SPLIT = []
@@ -659,25 +519,24 @@ def tokens(s, herestrings=None):
     return out
 
 PH = re.compile("\0E([0-9]+)\0")
-VARREF = re.compile(r"^\$(?:\{([A-Za-z_]\w*)\}|([A-Za-z_]\w*))$")
 VARPART = re.compile(r"\$(?:\{([A-Za-z_]\w*)\}|([A-Za-z_]\w*))")
 ASSIGN = re.compile(r"^([A-Za-z_]\w*)\+?=(.*)$", re.S)
 DECLARERS = {"export", "declare", "typeset", "local", "readonly"}
-GIT_OPT_ARG = {"-C", "-c", "--git-dir", "--work-tree", "--namespace", "--config-env", "--super-prefix",
-               "--attr-source", "--list-cmds"}
 COMMIT_SUBS = {"commit", "merge", "cherry-pick", "revert", "am", "rebase", "pull", "commit-tree", "tag",
-               "stash", "notes"}
-KNOWN_SUBS = COMMIT_SUBS | {
-    "add", "status", "log", "diff", "push", "fetch", "show", "branch", "checkout", "switch", "restore", "reset",
-    "config", "init", "clone", "remote", "rev-parse", "ls-files", "grep", "blame", "submodule", "worktree",
-    "bundle", "var", "describe", "shortlog", "cat-file", "ls-remote", "gc", "fsck", "reflog", "mv", "rm", "clean",
-    "apply", "format-patch", "help", "version", "bisect", "archive", "sparse-checkout", "maintenance",
-    "update-ref", "symbolic-ref", "for-each-ref", "rev-list", "hash-object", "mktree", "read-tree", "write-tree",
-    "update-index", "diff-tree", "diff-index", "diff-files", "name-rev", "range-diff", "whatchanged", "credential",
-    "send-email", "request-pull", "show-ref", "ls-tree", "merge-base", "count-objects", "verify-commit",
-    "verify-tag", "check-ignore", "check-attr", "mailinfo", "mailsplit", "repack", "prune", "pack-refs",
-    "replace", "filter-branch", "instaweb", "difftool", "mergetool", "rerere", "cherry", "show-branch",
-    "interpret-trailers", "column", "fast-export", "fast-import", "lfs"}
+               "stash", "notes", "replay", "fast-import"}
+# builtins that change neither the config git reads nor HEAD's branch (anything else taints, see below)
+SAFE_GIT = {"add", "status", "log", "diff", "show", "rev-parse", "ls-files", "grep", "blame", "describe",
+            "shortlog", "cat-file", "ls-tree", "rev-list", "show-ref", "for-each-ref", "merge-base", "version",
+            "help", "var", "reflog", "diff-tree", "diff-index", "diff-files", "name-rev", "check-ignore",
+            "check-attr", "check-mailmap", "count-objects", "push", "fetch", "rm", "mv", "restore", "reset",
+            "ls-remote", "range-diff", "whatchanged", "format-patch", "apply", "update-index", "hash-object",
+            "write-tree", "mktree", "stripspace", "interpret-trailers", "verify-commit", "verify-tag", "fsck",
+            "gc", "prune", "repack", "pack-refs", "update-ref", "symbolic-ref", "branch", "bundle", "archive",
+            "show-branch", "cherry", "patch-id", "column", "fast-export", "clean", "sparse-checkout",
+            "commit-graph", "multi-pack-index", "maintenance", "rerere", "credential", "bugreport",
+            "diagnose", "last-modified", "pickaxe", "annotate", "stage", "mailinfo", "mailsplit",
+            "fmt-merge-msg", "merge-file", "merge-tree", "get-tar-commit-id", "show-index", "unpack-file",
+            "verify-pack", "notes"} | COMMIT_SUBS
 NO_COMMIT_FLAGS = {
     "commit": {"--dry-run", "-h", "--help"},
     "merge": {"--abort", "--quit", "--ff-only", "--squash", "--no-commit", "-h", "--help"},
@@ -690,61 +549,79 @@ NO_COMMIT_FLAGS = {
 SHELLS = {"bash", "sh", "zsh", "dash", "ksh", "ash", "mksh", "rbash", "su", "sg", "script", "fish"}
 STDIN_SHELLS = {"bash", "sh", "zsh", "dash", "ksh", "ash", "mksh"}
 DASHED = re.compile(r"^git-([a-z][a-z-]*)$")
-# a command is skipped only when it names neither git (any case, $GIT included) nor a commit-class word
+# wrappers that run the command as another user, in another root or another namespace
+IDWRAP = {"sudo", "doas", "run0", "pkexec", "runuser", "gosu", "su-exec", "setpriv", "chroot", "systemd-run",
+          "unshare", "nsenter", "su", "sg", "flatpak-spawn", "machinectl"}
+# commands that cannot change the git config or the environment (anything else taints the config)
+SAFE_CMDS = {"echo", "printf", "cat", "ls", "pwd", "true", "false", "test", "[", "[[", "grep", "egrep",
+             "fgrep", "rg", "head", "tail", "wc", "sort", "uniq", "diff", "cmp", "cut", "tr", "date", "sleep",
+             "which", "type", "basename", "dirname", "realpath", "readlink", "stat", "file", "jq", "column",
+             "less", "more", "nl", "od", "xxd", "hexdump", "sha256sum", "sha1sum", "md5sum", "du", "df",
+             "printenv", "id", "whoami", "hostname", "uname", "exit", "return", "break", "continue", ":",
+             "wait", "shellcheck", "comm", "fold", "fmt", "rev", "seq", "yes", "tac", "expand", "paste",
+             "awk", "gawk", "mawk", "tee", "touch", "mkdir", "cp", "mv", "rm", "ln", "chmod", "find"}
+# file writers among SAFE_CMDS: safe only when no argument names a config-like or unresolved path
+WRITERS = {"tee", "touch", "mkdir", "cp", "mv", "rm", "ln", "chmod", "awk", "gawk", "mawk"}
+FIND_ACTIONS = {"-exec", "-execdir", "-ok", "-okdir", "-delete", "-fprint", "-fprintf", "-fprint0", "-fls"}
 PREFILTER = re.compile(r"git|\b(?:commit|merge|cherry-pick|revert|am|rebase|pull|commit-tree|tag|stash|notes)\b", re.I)
-COMMITISH = re.compile(r"\bgit\b.*\b(?:commit|merge|cherry-pick|revert|am|rebase|pull|commit-tree|tag|stash|notes)\b", re.S)
-TOPLEVEL = re.compile(r"^\s*git\s+rev-parse\s+--show-toplevel\s*$")
-PWDCMD = re.compile(r"^\s*(?:builtin\s+)?pwd(?:\s+-[LP])?\s*$")
+COMMITISH = re.compile(r"\bgit\b.*\b(?:commit|merge|cherry-pick|revert|am|rebase|pull|commit-tree|tag|stash|notes"
+                       r"|replay|fast-import)\b", re.S)
+GITFUNC = re.compile(r"(?:^|[\s;&|(){}])(?:function\s+git(?:-[\w-]+)?\b|git(?:-[\w-]+)?\s*\(\s*\))")
+COMPOUND = re.compile(r"(?:^|[\s;&|])(?:if|then|elif|else|fi|for|while|until|do|done|case|esac|select|function|"
+                      r"coproc)(?=$|[\s;&|)])|[(){}]")
+LOOPS = re.compile(r"(?:^|[\s;&|])(?:for|while|until|select)(?=\s)")
+REDIR = re.compile(r"(?:^|[^<>&\d])\d*(?:&>>?|>>?\|?)\s*([^\s;&|<>]+)")
+CONFIGLIKE = re.compile(r"(?:^|/)\.git(?:/|$)|config|\.gitconfig|\.gitmodules|\.git$|^~|\$|`|\0", re.I)
+
+def literal(v):
+    """A word with no expansion at all (a leading ~ or ~/ is allowed), or None."""
+    if v is None or "$" in v or "`" in v or PH.search(v):
+        return None
+    if v.startswith("~") and v != "~" and not v.startswith("~/"):
+        return None
+    return v
+
+def strip_noise(m, text):
+    """Text with quoted strings and $(...) / ${...} removed, for shape tests."""
+    try:
+        s = m.strip_quoted(text)
+    except Exception:
+        s = text
+    prev = None
+    while prev != s:
+        prev = s
+        s = re.sub(r"\$\((?:[^()]|\([^()]*\))*\)|\$\{[^{}]*\}|`[^`]*`", " ", s)
+    return s
 
 class State:
     def __init__(self, cwd):
         self.cwd = cwd
-        self.oldpwd = None   # $OLDPWD of the command's shell: unknown at the start
-        self.stack = []      # pushd stack
-        self.vars = {}       # every simple assignment seen, for $VAR resolution
-        self.overlay = {}    # FORWARD variables set by the command (None = unresolved)
-        self.ops = []        # config writes earlier in the command: (op, scope, key, value)
+        self.vars = {}       # shell variables set earlier in the command (None = unresolved)
+        self.env = {}        # exported variables set or removed earlier in the command
+        self.cleared = False # env cleared for the rest of the shell (exec env -i is not modelled: refused)
+        self.allexport = False
         self.aliases = {}    # shell aliases defined earlier in the command
+        self.sourced = False # a file was sourced: the environment is unknown
     def copy(self):
         s = State(self.cwd)
-        s.oldpwd = self.oldpwd; s.stack = list(self.stack)
-        s.vars = dict(self.vars); s.overlay = dict(self.overlay); s.ops = list(self.ops)
-        s.aliases = dict(self.aliases)
+        s.vars = dict(self.vars); s.env = dict(self.env); s.cleared = self.cleared
+        s.allexport = self.allexport; s.aliases = dict(self.aliases); s.sourced = self.sourced
         return s
-
-def toplevel_of(cwd):
-    if cwd is None or cwd is LOST or not os.path.isdir(cwd):
-        return None
-    rc, out, err = git_safe(["rev-parse", "--show-toplevel"], cwd=cwd)
-    out = out.strip()
-    return out if rc == 0 and out else None
 
 def var_value(name, st):
     if name in st.vars:
         return st.vars[name]
-    if name == "PWD":
-        return st.cwd if isinstance(st.cwd, str) else None
-    if name == "OLDPWD":
-        return st.oldpwd if isinstance(st.oldpwd, str) else None
+    if name in st.env:
+        v = st.env[name]
+        return None if v == CLEARED else v
     if name in os.environ:
         return os.environ[name]
     return None
 
 def resolve_value(v, st):
-    """Value of a word, or None when it holds an expansion the guard cannot resolve."""
-    m = PH.fullmatch(v)
-    if m:
-        sp = splitter()
-        try:
-            body = sp._SUBST[int(m.group(1))]
-        except (AttributeError, IndexError, ValueError):
-            return None
-        if TOPLEVEL.match(body):
-            return toplevel_of(st.cwd)
-        if PWDCMD.match(body):
-            return st.cwd if isinstance(st.cwd, str) else None
-        return None
-    if PH.search(v) or "`" in v:
+    """Value of a word: literal text, or $VAR of a literal assignment; None for
+    anything else ($(...), `...`, an unknown variable)."""
+    if v is None or PH.search(v) or "`" in v:
         return None
     if "$" not in v:
         return v
@@ -764,70 +641,27 @@ def resolve_value(v, st):
         return None
     return "".join(out) + tail
 
-def assign(st, word, target):
-    m = ASSIGN.match(word)
-    if not m:
-        return
-    k, v = m.group(1), resolve_value(m.group(2), st)
-    target[k] = v
-    if v is not None:
-        st.vars[k] = v
-    else:
-        st.vars.pop(k, None)
+def home_of(st):
+    h = st.env.get("HOME") if "HOME" in st.env else (None if st.cleared else os.environ.get("HOME"))
+    return None if h in (None, CLEARED) else h
 
-def config_env_kvs(get):
-    """Config injected through GIT_CONFIG_COUNT/KEY/VALUE or GIT_CONFIG_PARAMETERS, in git's order."""
-    out = []
-    try:
-        n = int(get("GIT_CONFIG_COUNT") or 0)
-    except ValueError:
-        n = 0
-    for i in range(min(n, 1000)):
-        k = get("GIT_CONFIG_KEY_%d" % i)
-        if k is not None:
-            out.append("%s=%s" % (k, get("GIT_CONFIG_VALUE_%d" % i) or ""))
-    p = get("GIT_CONFIG_PARAMETERS")
-    if p:
-        for m in re.finditer(r"'((?:[^'\\]|\\.)*)'(?:='((?:[^'\\]|\\.)*)')?", p):
-            k, v = m.group(1), m.group(2)
-            out.append(k if v is None and "=" in k else "%s=%s" % (k, v or ""))
-    return out
-
-def merged(st, local):
-    """(overlay, cfg) in effect for one git command: persistent state plus the
-    statement's own assignments."""
-    ov = dict(st.overlay)
-    for k, v in local.items():
-        if k in FORWARD or k in CFG_VARS or k.startswith(("GIT_CONFIG_KEY_", "GIT_CONFIG_VALUE_")):
-            ov[k] = v
-    unresolved = [k for k in CFG_VARS if k in local and local[k] is None]
-    def get(k):
-        if k in local:
-            v = local[k]
-            return None if v == CLEARED else v
-        if k in st.vars:
-            return st.vars[k]
-        if st.overlay.get(k) == CLEARED:
-            return None
-        return os.environ.get(k)
-    for k in unresolved:
-        ov[k] = None
-    cfg = config_env_kvs(get)
-    return ov, cfg
-
-def join_cwd(base, d, st):
-    if d is None:
+def literal_dir(base, d, st):
+    """An existing directory named by a plain literal path (absolute, ~, or
+    relative to a known base), else LOST."""
+    d = literal(d)
+    if d is None or d == "":
         return LOST
-    if d.startswith("~"):
-        home = st.overlay.get("HOME") if st.overlay.get("HOME") not in (None, CLEARED) else os.environ.get("HOME")
-        if not home or (d != "~" and not d.startswith("~/")):
+    if d == "~" or d.startswith("~/"):
+        h = home_of(st)
+        if not h:
             return LOST
-        d = home + d[1:]
-    if os.path.isabs(d):
-        return os.path.normpath(d)
-    if base is None or base is LOST:
-        return LOST
-    return os.path.normpath(os.path.join(base, d))
+        d = h + d[1:]
+    if not os.path.isabs(d):
+        if base is LOST or base is None:
+            return LOST
+        d = os.path.join(base, d)
+    d = os.path.normpath(d)
+    return d if os.path.isdir(d) else LOST
 
 def stdin_shell(words):
     """True when words run a shell that reads its commands from stdin (no -c, no script file)."""
@@ -841,11 +675,14 @@ def stdin_shell(words):
     return True
 
 class Analyzer:
-    def __init__(self, rl_getter):
+    def __init__(self, rl_getter, taint=None, loop_env=()):
         self.msgs = []
-        self.commit_seen = False
         self.rl_getter = rl_getter
         self.rules_failed = False
+        self.taint = taint          # None, or why the config git reads may have been changed earlier
+        self.exported = set()       # variables the command exports (for the loop pass)
+        self.loop_env = set(loop_env)
+        self.flat = [True]
 
     def rl(self):
         r = self.rl_getter()
@@ -853,80 +690,88 @@ class Analyzer:
             self.rules_failed = True
         return r
 
-    def run_check(self, ctx, author, amend, who):
-        self.commit_seen = True
-        r = self.rl()
-        if r is None:
-            return
-        self.msgs += check_command(ctx, r, author, amend, who)
+    def refuse(self, why):
+        self.msgs.append("git identity guard: %s; refused (fail closed)." % why)
 
-    def conservative(self, text, st):
-        """Text the splitter cannot read: if it looks like a commit, check the
-        identity of the current directory, so a bad identity is still refused."""
+    def set_taint(self, why):
+        if self.taint is None:
+            self.taint = why
+
+    def conservative(self, text, why):
         if COMMITISH.search(text):
-            warn("command not fully parseable; checked the identity of the working directory")
-            ov, cfg = merged(st, {})
-            self.run_check({"cwd": st.cwd, "gitdir": None, "overlay": ov, "cfg": cfg, "ops": list(st.ops)},
-                           None, False, ("author", "committer"))
+            self.refuse("%s, and it looks like a commit-class git command" % why)
 
     def analyse(self, text, st, depth=0):
         if depth > 6:
-            self.conservative(text, st)
+            self.conservative(text, "the command nests too deep for the guard to read")
             return
         m = splitter()
         if m is None:
-            self.conservative(text, st)
+            self.conservative(text, "the statement splitter could not be loaded")
             return
         try:
             segs, heredocs, comments, problems_ = m.segment(text.replace("\\\n", ""))
         except Exception:
-            self.conservative(text, st)
+            self.conservative(text, "the command cannot be parsed")
             return
         if problems_:
-            self.conservative(text, st)
+            self.conservative(text, "the command cannot be parsed (%s)" % "; ".join(map(str, problems_)))
             return
-        prev_words = None
-        for seg_text, sep in segs:
-            here = []
-            try:
-                body = m.subst_placeholders(m.clean_segment(seg_text))
-                words = tokens(body, here)
-            except Exception:
-                self.conservative(seg_text, st)
-                prev_words = None
-                continue
-            for k in PH.findall(body):
+        if GITFUNC.search(strip_noise(m, text)):
+            if COMMITISH.search(text):
+                self.refuse("the command defines a shell function named git or git-<command>")
+        self.flat.append(not COMPOUND.search(strip_noise(m, text)))
+        try:
+            prev_words = None
+            for i, (seg_text, sep) in enumerate(segs):
+                nxt = segs[i + 1][1].strip() if i + 1 < len(segs) else ""
+                here = []
                 try:
-                    self.analyse(m._SUBST[int(k)], st.copy(), depth + 1)
-                except IndexError:
-                    pass
-            try:
-                core = m.strip_wrappers(words, [])
-            except Exception:
-                core = words
-            core = self.unalias(core, st)
-            # `printf 'git commit' | sh -s`: literal text piped into a shell that reads stdin
-            if sep.strip() in ("|", "|&") and prev_words and stdin_shell(core):
-                if os.path.basename(prev_words[0]) in ("echo", "printf"):
-                    self.analyse(" ".join(prev_words[1:]).replace("\\n", "\n"), st, depth + 1)
-                else:
-                    self.conservative(" ".join(prev_words), st)
-            # `sh <<< 'git commit'`: a here-string fed to a shell
-            if here and stdin_shell(core):
-                for h in here:
-                    self.analyse(h, st.copy(), depth + 1)
-            self.statement(words, st, depth)
-            prev_words = core
-        for otext, hbody, quoted, stages in heredocs:
-            heads = [otext] + list(stages)
-            for h in heads:
-                try:
-                    hw = m.strip_wrappers(tokens(m.subst_placeholders(m.clean_segment(h))), [])
+                    body = m.subst_placeholders(m.clean_segment(seg_text))
+                    words = tokens(body, here)
                 except Exception:
+                    self.conservative(seg_text, "a statement cannot be parsed")
+                    prev_words = None
                     continue
-                if stdin_shell(self.unalias(hw, st)):
-                    self.analyse(hbody, st.copy(), depth + 1)
-                    break
+                for tgt in REDIR.findall(body):
+                    if tgt.startswith("&") or tgt in ("/dev/null", "/dev/stdout", "/dev/stderr", "/dev/tty"):
+                        continue
+                    if CONFIGLIKE.search(tgt):
+                        self.set_taint("a redirection writes %s" % tgt)
+                for k in PH.findall(body):
+                    try:
+                        self.analyse(m._SUBST[int(k)], st.copy(), depth + 1)
+                    except IndexError:
+                        pass
+                try:
+                    core = m.strip_wrappers(words, [])
+                except Exception:
+                    core = words
+                core = self.unalias(core, st)
+                if sep.strip() in ("|", "|&") and prev_words and stdin_shell(core):
+                    if os.path.basename(prev_words[0]) in ("echo", "printf"):
+                        self.analyse(" ".join(prev_words[1:]).replace("\\n", "\n"), st.copy(), depth + 1)
+                    else:
+                        self.conservative(" ".join(prev_words) + " | " + " ".join(core),
+                                          "a pipe feeds unknown text into a shell")
+                        self.conservative("git commit", "a pipe feeds unknown text into a shell")
+                if here and stdin_shell(core):
+                    for h in here:
+                        self.analyse(h, st.copy(), depth + 1)
+                piped = sep.strip() in ("|", "|&") or nxt in ("|", "|&", "&")
+                self.statement(words, st, depth, piped)
+                prev_words = core
+            for otext, hbody, quoted, stages in heredocs:
+                for h in [otext] + list(stages):
+                    try:
+                        hw = m.strip_wrappers(tokens(m.subst_placeholders(m.clean_segment(h))), [])
+                    except Exception:
+                        continue
+                    if stdin_shell(self.unalias(hw, st)):
+                        self.analyse(hbody, st.copy(), depth + 1)
+                        break
+        finally:
+            self.flat.pop()
 
     def unalias(self, w, st):
         """A shell alias at command position, expanded (bash expands one level per word)."""
@@ -940,199 +785,296 @@ class Analyzer:
             w = aw + list(w[1:])
         return w
 
-    def set_cwd(self, st, new):
-        if new is not st.cwd:
-            st.oldpwd = st.cwd
-        st.cwd = new
+    def export(self, st, k, v):
+        st.env[k] = v
+        self.exported.add(k)
 
-    def statement(self, words, st, depth):
+    def statement(self, words, st, depth, piped):
         m = splitter()
         if not words:
             return
         collect, cwd_eff = [], []
         try:
-            w = m.strip_wrappers(words, collect, cwd_eff)
+            core = m.strip_wrappers(words, collect, cwd_eff)
         except Exception:
-            w = words
-        w = self.unalias(w, st)
-        local = {}
+            core = words
+        prefix = list(words[:len(words) - len(core)]) if core == words[len(words) - len(core):] else list(words)
+        core = self.unalias(core, st)
+        flags = []
+        for k, x in enumerate(prefix):
+            b = os.path.basename(x)
+            if b in IDWRAP:
+                flags.append("the command runs under %s (another user, root or namespace)" % b)
+            if b == "env":
+                for y in prefix[k + 1:]:
+                    if ASSIGN.match(y) or not y.startswith("-"):
+                        break
+                    if y not in ("-i", "--ignore-environment", "-", "-C", "--chdir") and \
+                       not y.startswith(("--chdir=",)):
+                        flags.append("env %s changes the environment in a way the guard does not model" % y)
+        local, cleared = {}, False
         for a in collect:
             if a == "-i":
-                local = {k: CLEARED for k in FORWARD + CFG_VARS}
-            else:
-                assign(st, a, local)
+                cleared = True
+                continue
+            mm = ASSIGN.match(a)
+            if mm:
+                local[mm.group(1)] = resolve_value(mm.group(2), st)
         cwd = st.cwd
         for ce in cwd_eff:
-            if ce[0] == "set":
-                cwd = join_cwd(cwd, resolve_value(ce[1], st), st)
-            elif ce[0] == "lost":
-                cwd = LOST
-        if not w:
-            # a statement of bare assignments persists in the shell
+            cwd = literal_dir(cwd, ce[1], st) if ce[0] == "set" else LOST
+        if not core:
+            # bare assignments: shell variables, exported when already exported
             for k, v in local.items():
-                if k in FORWARD or k in CFG_VARS:
-                    st.overlay[k] = v
-                if v is not None and v != CLEARED:
-                    st.vars[k] = v
+                st.vars[k] = v
+                if st.allexport or k in st.env or k in os.environ:
+                    self.export(st, k, v)
             return
-        head = w[0]
+        head = core[0]
         rv = resolve_value(head, st)
-        base = os.path.basename(rv) if rv is not None else None
+        if rv is None:
+            if any(os.path.basename(x) == "git" or DASHED.match(os.path.basename(x)) or x in COMMIT_SUBS
+                   for x in core) or "git" in head.lower():
+                self.refuse("the command word '%s' cannot be resolved" % PH.sub("$(...)", head))
+            self.set_taint("an unresolved command runs")
+            return
+        base = os.path.basename(rv)
+        if base in ("for", "select", "case", "in"):
+            return
         if base == "alias":
-            for x in w[1:]:
+            for x in core[1:]:
                 mm = re.match(r"^([A-Za-z_][\w.:+-]*)=(.*)$", x, re.S)
                 if mm:
                     st.aliases[mm.group(1)] = mm.group(2)
             return
         if base == "unalias":
-            for x in w[1:]:
+            for x in core[1:]:
                 st.aliases.pop(x, None)
             return
         if base in DECLARERS:
-            for x in w[1:]:
-                if ASSIGN.match(x):
-                    k = ASSIGN.match(x).group(1)
-                    tgt = {}
-                    assign(st, x, tgt)
-                    if k in FORWARD or k in CFG_VARS:
-                        st.overlay[k] = tgt[k]
+            opts = "".join(x[1:] for x in core[1:] if x.startswith("-") and not ASSIGN.match(x))
+            exported = base == "export" or "x" in opts
+            for x in core[1:]:
+                mm = ASSIGN.match(x)
+                if mm:
+                    v = resolve_value(mm.group(2), st)
+                    st.vars[mm.group(1)] = v
+                    if exported or st.allexport or mm.group(1) in st.env or mm.group(1) in os.environ:
+                        self.export(st, mm.group(1), CLEARED if "n" in opts and base == "export" else v)
+                elif not x.startswith("-") and base == "export":
+                    if "n" in opts:
+                        self.export(st, x, CLEARED)
+                    elif x in st.vars:
+                        self.export(st, x, st.vars[x])
             return
         if base == "unset":
-            for x in w[1:]:
-                if x in FORWARD or x in CFG_VARS:
-                    st.overlay[x] = CLEARED
-                st.vars.pop(x, None)
+            for x in core[1:]:
+                if not x.startswith("-"):
+                    st.vars.pop(x, None)
+                    self.export(st, x, CLEARED)
             return
-        if base in ("cd", "pushd"):
-            args = [x for x in w[1:] if x not in ("-L", "-P", "-e", "-@", "--")]
-            if base == "pushd":
-                if not args:
-                    if st.stack:
-                        top = st.stack.pop()
-                        st.stack.append(st.cwd)
-                        self.set_cwd(st, top)
-                    return
-                st.stack.append(st.cwd)
-            if not args:
-                self.set_cwd(st, join_cwd(st.cwd, "~", st))
-            elif args[0] == "-" and base == "cd":
-                self.set_cwd(st, st.oldpwd if st.oldpwd is not None else LOST)
-            elif args[0].startswith(("+", "-")) and base == "pushd":
-                self.set_cwd(st, LOST)
-            else:
-                self.set_cwd(st, join_cwd(st.cwd, resolve_value(args[0], st), st))
+        if base == "set":
+            for k, x in enumerate(core[1:]):
+                if x.startswith("-") and "a" in x[1:] or x == "-o" and core[k + 2:k + 3] == ["allexport"]:
+                    st.allexport = True
+                if x.startswith("+") and "a" in x[1:] or x == "+o" and core[k + 2:k + 3] == ["allexport"]:
+                    st.allexport = False
             return
-        if base == "popd":
-            args = [x for x in w[1:] if x != "-n"]
-            if args or not st.stack:
-                self.set_cwd(st, LOST)
-            elif "-n" in w[1:]:
-                st.stack.pop()
-            else:
-                self.set_cwd(st, st.stack.pop())
+        if base in ("source", "."):
+            st.sourced = True
+            self.set_taint("a file is sourced")
+            return
+        if base == "cd":
+            self.cd(core, st, piped)
+            return
+        if base in ("pushd", "popd"):
+            st.cwd = LOST
             return
         if base == "eval":
-            self.analyse(" ".join(w[1:]), st, depth + 1)
+            self.analyse(" ".join(core[1:]), st, depth + 1)
+            return
+        if base == "trap":
+            if len(core) > 2:
+                self.analyse(core[1], st.copy(), depth + 1)
             return
         if base in SHELLS:
-            ww = m.shnorm(w) if hasattr(m, "shnorm") else w
+            ww = m.shnorm(core) if hasattr(m, "shnorm") else core
             for k, x in enumerate(ww):
                 if x == "-c" and k + 1 < len(ww):
                     self.analyse(ww[k + 1], st.copy(), depth + 1)
-                    break
+                    return
+            if not stdin_shell(core):
+                self.set_taint("a shell script runs")
             return
-        if base in ("xargs", "find", "parallel", "watch"):
-            for k in range(1, len(w)):
-                b = os.path.basename(w[k])
-                if b == "git" or DASHED.match(b):
-                    sub_cwd = LOST if (base == "find" and "-execdir" in w[:k]) else cwd
-                    self.git(w[k:], st, local, sub_cwd, from_list=(base == "xargs"))
-                    break
+        if base in ("xargs", "find", "parallel", "watch", "nohup", "flock", "time"):
+            for k in range(1, len(core)):
+                b = os.path.basename(core[k])
+                if (b == "git" or DASHED.match(b)) and any(x in COMMIT_SUBS for x in core[k:]):
+                    self.refuse("%s runs a commit-class git command the guard cannot check" % base)
+                    return
+            if base == "find" and not FIND_ACTIONS.intersection(core):
+                return
+            self.set_taint("%s runs other commands" % base)
             return
         if base == "git":
-            self.git(w, st, local, cwd)
+            self.git(core, st, local, cleared, cwd, flags, 0)
             return
-        if base and DASHED.match(base):
-            self.git(["git", DASHED.match(base).group(1)] + w[1:], st, local, cwd)
+        mm = DASHED.match(base)
+        if mm:
+            if mm.group(1) in builtins():
+                self.git(["git", mm.group(1)] + core[1:], st, local, cleared, cwd, flags, 0)
+            else:
+                self.set_taint("git-%s runs" % mm.group(1))
             return
-        if rv is None and any(x in COMMIT_SUBS for x in w[1:]):
-            # command word the guard cannot resolve ($GIT commit): check as a possible git commit
-            k = next(i for i, x in enumerate(w) if x in COMMIT_SUBS)
-            self.git(["git"] + w[k:], st, local, cwd)
+        if base in SAFE_CMDS:
+            if base in WRITERS and any(CONFIGLIKE.search(x) or resolve_value(x, st) is None
+                                       for x in core[1:] if not x.startswith("-")):
+                self.set_taint("%s writes a path that may be git config" % base)
+            if base == "find" and FIND_ACTIONS.intersection(core):
+                self.set_taint("find runs actions")
+            return
+        self.set_taint("'%s' runs" % base)
 
-    def git(self, w, st, local, cwd, from_list=False):
-        j, gcwd, gcfg, gitdir = 1, cwd, [], None
+    def cd(self, core, st, piped):
+        args = [x for x in core[1:] if x not in ("-L", "--")]
+        if piped or not self.flat[-1]:
+            st.cwd = LOST
+            return
+        if not args:
+            h = home_of(st)
+            st.cwd = literal_dir(None, h, st) if h else LOST
+            return
+        if len(args) > 1 or args[0].startswith("-"):
+            st.cwd = LOST
+            return
+        d = args[0]
+        if not d.startswith(("/", "./", "../", "~")) and d not in (".", "..") and \
+           ("CDPATH" in os.environ or "CDPATH" in st.vars or "CDPATH" in st.env):
+            st.cwd = LOST
+            return
+        st.cwd = literal_dir(st.cwd, d, st)
+
+    def git(self, w, st, local, cleared, cwd, flags, depth):
+        refuse = list(flags)
+        cfgblock = []
+        gdir, cfg, opts, j = cwd, [], [], 1
+        exec_changed = False
         while j < len(w) and w[j].startswith("-"):
             o = w[j]
-            if o in GIT_OPT_ARG and j + 1 < len(w):
+            if o in ("-C", "-c", "--git-dir", "--work-tree", "--namespace", "--config-env", "--super-prefix",
+                     "--attr-source", "--exec-path") and "=" not in o and j + 1 < len(w) and o != "--exec-path":
                 a = w[j + 1]
+                opts += [o, a]
                 if o == "-C":
-                    gcwd = join_cwd(gcwd, resolve_value(a, st), st)
+                    gdir = literal_dir(gdir, a, st) if gdir is not LOST else LOST
                 elif o == "-c":
-                    gcfg.append(a)
-                elif o == "--git-dir":
-                    gitdir = resolve_value(a, st)
-                    if gitdir is None:
-                        gitdir = LOST
+                    cfg.append(self.kv(resolve_value(a, st)))
                 elif o == "--config-env":
-                    gcfg += self.config_env(a, st, local)
+                    cfg.append(self.config_env(a, st, local))
+                elif o in ("--git-dir", "--work-tree"):
+                    refuse.append("%s changes the repository" % o)
                 j += 2
                 continue
-            if o.startswith("--git-dir="):
-                gitdir = resolve_value(o.split("=", 1)[1], st)
-                if gitdir is None:
-                    gitdir = LOST
+            opts.append(o)
+            if o.startswith(("--git-dir=", "--work-tree=")) or o == "--bare":
+                refuse.append("%s changes the repository" % o.split("=", 1)[0])
             elif o.startswith("--config-env="):
-                gcfg += self.config_env(o.split("=", 1)[1], st, local)
-            elif o in ("--version", "--help", "-h", "--exec-path", "--html-path", "--man-path", "--info-path"):
+                cfg.append(self.config_env(o.split("=", 1)[1], st, local))
+            elif o.startswith("--exec-path="):
+                exec_changed = True
+            elif o in ("--version", "--help", "-h", "--exec-path", "--html-path", "--man-path",
+                       "--info-path") or o.startswith("--list-cmds"):
                 return
             j += 1
-        ov, cfg = merged(st, local)
-        if gitdir is None:
-            gd = eff(ov, "GIT_DIR")
-            if gd is UNKNOWN:
-                gitdir = LOST
-            elif gd:
-                gitdir = gd
-        if isinstance(gitdir, str) and not os.path.isabs(gitdir):
-            gitdir = LOST if not isinstance(gcwd, str) else os.path.normpath(os.path.join(gcwd, gitdir))
-        bad_cfg = [kv for kv in gcfg if kv is None]
-        gcfg = [kv for kv in gcfg if kv is not None]
-        ctx = {"cwd": gcwd, "gitdir": gitdir, "overlay": ov, "cfg": cfg + gcfg, "ops": list(st.ops)}
-        if bad_cfg:
-            ctx["cwd"] = LOST
+        env = dict(st.env)
+        env.update(local)
+        clr = cleared or st.cleared
+        if gdir is LOST:
+            refuse.append("the directory of this git command is not a plain literal path that exists "
+                          "(use cd /abs/path or git -C /abs/path; no variables, $(...), cd -, pushd, CDPATH, "
+                          "or a cd inside a subshell, loop, condition, pipe or background job)")
+        for k in REPO_VARS:
+            if (k in env and env[k] != CLEARED) or (k not in env and not clr and k in os.environ):
+                refuse.append("%s is set, which changes the repository" % k)
+        for k in set(env) | (set() if clr else set(os.environ)):
+            if cfgenv_var(k) and env.get(k, os.environ.get(k)) != CLEARED:
+                refuse.append("%s is set, which injects config the guard does not read" % k)
+        bad = [kv for kv in cfg if kv is None]
+        if bad:
+            refuse.append("a -c or --config-env value cannot be resolved")
+        cfg = [kv for kv in cfg if kv is not None]
+        for k, v in cfg:
+            if k.startswith(("include.", "includeif.")):
+                refuse.append("-c %s includes a config file" % k)
+        if st.sourced:
+            refuse.append("a file sourced earlier may set the identity")
+        for k in CFGLOC_VARS:
+            if k in env:
+                cfgblock.append("the command sets %s, which changes the config files git reads" % k)
+        if clr:
+            cfgblock.append("env -i changes the config files git reads")
+        if self.taint:
+            cfgblock.append("the git config may have been changed earlier in the command (%s)" % self.taint)
+        inv = {"refuse": sorted(set(refuse), key=refuse.index), "cfgblock": cfgblock, "cfg": cfg, "env": env,
+               "cleared": clr, "dir": gdir, "author": None}
         if j >= len(w):
-            if from_list:
-                self.run_check(ctx, None, False, ("author", "committer"))
             return
-        sub, rest = resolve_value(w[j], st), w[j + 1:]
+        sub = resolve_value(w[j], st)
+        rest = w[j + 1:]
         if sub is None:
-            # subcommand from an expansion ($cmd, "$@"): it may be a commit
-            self.run_check(ctx, None, False, ("author", "committer"))
+            self.refuse("the git subcommand '%s' comes from an expansion" % PH.sub("$(...)", w[j]))
             return
         if sub == "config":
             self.config(rest, st)
             return
-        if sub not in KNOWN_SUBS:
-            alias = self.alias(sub, ctx)
-            if alias is None:
+        if sub in builtins():
+            self.builtin(sub, rest, st, inv, depth)
+            return
+        # not a builtin: a -c alias, then an external git-<sub>, then a config alias
+        body = None
+        for k, v in cfg:
+            if k == "alias." + sub.lower():
+                body = v
+        if body is None and not any(k == "alias." + sub.lower() for k, v in cfg):
+            if external_exists(sub):
+                if exec_changed or any(k in env for k in EXEC_VARS):
+                    self.refuse("git-%s may come from a PATH or exec-path the command changed" % sub)
+                else:
+                    self.set_taint("git-%s runs" % sub)
                 return
-            if alias is LOST or alias.startswith("!"):
-                self.run_check(ctx, None, False, ("author", "committer"))
+            if inv["refuse"]:
+                self.msgs += check_invocation(inv, ROLES, [])
                 return
             try:
-                aw = shlex.split(alias)
-            except ValueError:
-                aw = alias.split()
-            if not aw:
+                body = file_config(inv).get("alias." + sub.lower())
+            except Unresolvable as exc:
+                self.refuse("git %s may be an alias, and %s" % (sub, exc))
                 return
-            sub, rest = aw[0], aw[1:] + rest
+            if body is None:
+                return
+        body = (body or "").strip()
+        if body.startswith("!"):
+            self.refuse("git %s is a shell alias ('%s'), which the guard does not read" % (sub, body))
+            return
+        if depth > 4:
+            self.refuse("git %s expands through too many aliases" % sub)
+            return
+        try:
+            aw = shlex.split(body)
+        except ValueError:
+            self.refuse("the alias git %s cannot be parsed" % sub)
+            return
+        if aw:
+            self.git(["git"] + opts + aw + rest, st, local, cleared, cwd, flags, depth + 1)
+
+    def builtin(self, sub, rest, st, inv, depth):
+        if sub not in SAFE_GIT or (sub == "branch" and set(rest) & {"-m", "-M", "--move", "-c", "-C", "--copy"}):
+            self.set_taint("git %s runs" % sub)
         if sub not in COMMIT_SUBS:
             return
-        flags = set(rest)
-        if flags & NO_COMMIT_FLAGS.get(sub, set()):
+        if set(rest) & NO_COMMIT_FLAGS.get(sub, set()):
             return
-        who = ("author", "committer")
+        who = ROLES
         if sub == "tag":
             if any(x in ("-d", "--delete", "-l", "--list", "-v", "--verify") for x in rest):
                 return
@@ -1144,99 +1086,73 @@ class Analyzer:
             who = ("committer",)
         if sub == "stash" and rest and rest[0] in ("list", "show", "drop", "pop", "apply", "clear", "branch"):
             return
-        if sub == "notes" and (not rest or rest[0] in ("list", "show", "get-ref")):
+        if sub == "notes" and (not rest or rest[0] in ("list", "show", "get-ref", "prune")):
             return
-        author, amend = None, False
+        if sub == "fast-import":
+            self.refuse("git fast-import takes its identities from its input, which the guard does not read")
+            return
+        if sub in ("cherry-pick", "rebase", "am", "replay") or (sub == "pull" and any(
+                x in ("-r", "--rebase") or x.startswith("--rebase=") for x in rest)):
+            who = ("committer",)
+        if sub == "rebase":
+            for k, x in enumerate(rest):
+                if x in ("-x", "--exec") and k + 1 < len(rest):
+                    self.analyse(rest[k + 1], State(inv["dir"]), depth + 1)
+                elif x.startswith("--exec="):
+                    self.analyse(x[len("--exec="):], State(inv["dir"]), depth + 1)
         if sub == "commit":
+            author, carried = None, False
             for k, x in enumerate(rest):
                 if x.startswith("--author="):
                     author = x[len("--author="):]
                 elif x == "--author" and k + 1 < len(rest):
                     author = rest[k + 1]
-                elif x == "--amend":
-                    amend = True
+                elif x in ("--amend", "-C", "-c", "--reuse-message", "--reedit-message") or \
+                        x.startswith(("--reuse-message=", "--reedit-message=")):
+                    carried = True
             if "--reset-author" in rest:
-                amend = False
-        self.run_check(ctx, author, amend, who)
+                carried = False
+            if author is not None:
+                av = resolve_value(author, st)
+                mm = AUTHOR_FORM.match(av) if av is not None else None
+                if mm is None:
+                    self.refuse("--author '%s' is not a literal 'Name <email>' (the search form is not accepted)"
+                                % author)
+                    return
+                inv["author"] = (mm.group(1), mm.group(2))
+            elif carried:
+                who = ("committer",)
+        r = self.rl()
+        if r is None:
+            return
+        self.msgs += check_invocation(inv, who, r)
+
+    def kv(self, a):
+        if a is None:
+            return None
+        k, eq, v = a.partition("=")
+        return (k.strip().lower(), v if eq else "")
 
     def config_env(self, spec, st, local):
         k, _, var = spec.partition("=")
-        if var in local:
-            val = local[var]
-        elif var in st.vars:
-            val = st.vars[var]
-        else:
-            val = os.environ.get(var)
-        if val is None:
-            # an unresolvable value of an identity key or an include makes the command unresolvable
-            kk = k.strip().lower()
-            if kk in ID_KEYS or kk == "include.path" or kk.startswith("includeif."):
-                return [None]
-            return []
-        if val == CLEARED:
-            return []
-        return ["%s=%s" % (k, val)]
+        val = local[var] if var in local else st.vars.get(var)
+        if val is None or val == CLEARED:
+            return None
+        return (k.strip().lower(), val)
 
     def config(self, rest, st):
-        pos, skip_next, has_file, write, scope = [], False, False, "set", "local"
-        args = list(rest)
-        if args and args[0] in ("set",):
-            args = args[1:]
-        elif args and args[0] == "unset":
-            args = args[1:]
-            write = "unset"
-        elif args and args[0] in ("get", "list", "edit", "rename-section", "remove-section"):
+        """git config: any write taints the config the rest of the command sees."""
+        reads = {"--get", "--get-all", "--get-regexp", "-l", "--list", "--get-urlmatch", "--get-color",
+                 "--get-colorbool", "--show-origin", "--show-scope", "--name-only"}
+        if rest and rest[0] in ("get", "list"):
             return
-        for x in args:
-            if skip_next:
-                skip_next = False
-                continue
-            if x in ("-f", "--file", "--blob"):
-                has_file = True; skip_next = True; continue
-            if x.startswith(("--file=", "--blob=")):
-                has_file = True; continue
-            if x in ("--global", "--system", "--local", "--worktree"):
-                scope = x[2:]; continue
-            if x in ("--type", "--default", "--comment", "--value"):
-                skip_next = True; continue
-            if x in ("--add", "--append"):
-                write = "add"; continue
-            if x in ("--get", "--get-all", "--get-regexp", "-l", "--list", "-e", "--edit", "--get-urlmatch",
-                     "--show-origin", "--show-scope", "--name-only", "--all"):
-                write = None
-                continue
-            if x in ("--unset", "--unset-all"):
-                write = "unset"
-                continue
-            if x.startswith("-"):
-                continue
-            pos.append(x)
-        if has_file or not pos or write is None:
+        if set(rest) & reads:
             return
-        key = pos[0].lower()
-        if key not in ID_KEYS and key != "user.useconfigonly" and not key.startswith("alias."):
-            return
-        if write == "unset":
-            st.ops.append(("unset", scope, key, None))
-        elif len(pos) >= 2:
-            v = resolve_value(pos[1], st)
-            if v is None:
-                warn("git config %s is set from an expansion the guard cannot resolve" % key)
-                st.ops.append(("set", scope, key, "\0unresolved\0"))
-                return
-            st.ops.append((write, scope, key, v))
-
-    def alias(self, sub, ctx):
-        """Value of alias.<sub> the git command would see, LOST when it cannot be
-        resolved, None when there is no such alias."""
-        if ctx["cwd"] is LOST or ctx["gitdir"] is LOST:
-            return LOST
-        try:
-            entries, repo = config_layers(ctx)
-        except Unresolvable:
-            return LOST
-        v, given = last(entries, "alias." + sub.lower())
-        return v.strip() if given and v and v.strip() else None
+        pos = [x for x in rest if not x.startswith("-")]
+        if rest and rest[0] in ("set", "unset", "rename-section", "remove-section", "edit") or len(pos) >= 2 \
+           or set(rest) & {"--unset", "--unset-all", "--add", "--replace-all", "--remove-section",
+                           "--rename-section", "-e", "--edit"}:
+            self.set_taint("git config writes")
 
 def pretool():
     try:
@@ -1250,14 +1166,27 @@ def pretool():
     if not isinstance(cmd, str) or not PREFILTER.search(cmd):
         return 0
     cwd = payload.get("cwd") if isinstance(payload.get("cwd"), str) and os.path.isabs(payload.get("cwd")) else None
+    start = os.path.normpath(cwd) if cwd and os.path.isdir(cwd) else LOST
     an = Analyzer(rules)
-    an.analyse(cmd, State(cwd if cwd is not None else LOST))
+    an.analyse(cmd, State(start))
+    m = splitter()
+    # a loop runs its body again: a later config write or export reaches an earlier commit
+    if m is not None and LOOPS.search(strip_noise(m, cmd)) and (an.taint or an.exported):
+        an = Analyzer(rules, taint=an.taint, loop_env=an.exported)
+        st = State(start)
+        for k in an.loop_env:
+            st.env[k] = UNKNOWN
+        an.analyse(cmd, st)
     if an.rules_failed:
         sys.stderr.write("git identity guard: rules file %s unreadable or invalid; a git commit-class command is "
                          "refused (fail closed)\n" % os.environ["GIT_IDENTITY_RULES"])
         return 2
     if an.msgs:
-        sys.stderr.write("\n".join(an.msgs) + "\n" + FIX + "\n")
+        out = []
+        for x in an.msgs:
+            if x not in out:
+                out.append(x)
+        sys.stderr.write("\n".join(out) + "\n")
         return 2
     return 0
 
@@ -1302,20 +1231,30 @@ def scan_commits(revs_args, rl):
                 bad.append("%s %s" % (f[0], report(who, n, e, p)))
     return bad, malformed, None
 
+def checked_ref(ref):
+    return ref in ("HEAD", "refs/stash") or ref.startswith(("refs/heads/", "refs/notes/"))
+
 def reftx_candidates(text):
-    news = []
+    """(new values to check, the exclusion arguments for rev-list)."""
+    news, olds = [], []
     for line in text.splitlines():
         parts = line.split()
         if len(parts) != 3:
             continue
         old, new, ref = parts
-        if ref != "HEAD" and not ref.startswith("refs/heads/"):
+        if not checked_ref(ref):
             continue
+        if not old.startswith("ref:") and not ZERO.match(old) and old not in olds:
+            olds.append(old)
         if new.startswith("ref:") or ZERO.match(new) or new == old:
             continue
         if new not in news:
             news.append(new)
-    return news
+    excl = ["--not", "--branches", "--remotes"] + olds
+    rc, out, err = run_hook_git(["rev-parse", "-q", "--verify", "HEAD"], scrub_config=True)
+    if rc == 0 and out.strip():
+        excl.append("HEAD")
+    return news, excl
 
 def reftx(state):
     """Rules are read only when the update adds a commit no ref reaches yet."""
@@ -1324,18 +1263,22 @@ def reftx(state):
         text = sys.stdin.read()
     if state != "prepared":
         return 0
-    news = reftx_candidates(text)
+    news, excl = reftx_candidates(text)
     if not news:
         return 0
-    rc, out, err = run_hook_git(["rev-list", "-n", "1"] + news + ["--not", "--all"], scrub_config=True)
-    if rc == 0 and not out.strip():
+    rc, out, err = run_hook_git(["rev-list", "-n", "1"] + news + excl, scrub_config=True)
+    if rc != 0:
+        sys.stderr.write("git identity guard: could not list the new commits (%s); ref update refused "
+                         "(fail closed)\n" % ((err or "").strip() or "git could not be run"))
+        return 3
+    if not out.strip():
         return 0
     rl = rules()
     if rl is None:
         sys.stderr.write("git identity guard: rules file %s unreadable or invalid; a ref update that adds new "
                          "commits is refused (fail closed)\n" % os.environ["GIT_IDENTITY_RULES"])
         return 4
-    bad, malformed, err = scan_commits(news + ["--not", "--all"], rl)
+    bad, malformed, err = scan_commits(news + excl, rl)
     if err is not None:
         sys.stderr.write("git identity guard: could not list the new commits (%s); ref update refused (fail closed)\n" % err)
         return 3
