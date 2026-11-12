@@ -79,6 +79,7 @@ It returns 2 and deletes nothing on any refusal, and it validates every argument
 3. A test that deletes anything runs inside a sandbox whose root it created.
 4. A brief for a subagent that may write scratch scripts states rules 1 to 3.
 5. A block by the guard is a defect in the script. Fix the script; do not look for a way around the guard.
+6. A brief for a subagent that may commit (scratch clones and worktrees included) states that it must set a proper git identity (`git config user.name` and `user.email` with a real name and an address whose domain has a dot) before its first commit; placeholders such as `x <x@x>` are refused by `scripts/hooks/guard-git-identity.sh` (see [git identity guard](git_identity_guard.md)).
 
 ## 6. Test it
 
