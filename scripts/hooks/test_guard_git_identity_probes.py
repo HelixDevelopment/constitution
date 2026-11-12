@@ -13,7 +13,8 @@ result is not a blind instrument.
 A second block records every guard-time git call (GIG_TRACE_GIT, a test seam in
 the hook's own environment) and checks the call shape: the fixed safety options
 come after every other option, no value of the command reaches argv or the
-environment, the environment is the fixed allow-list.
+environment, the environment is the fixed allow-list; a config read carries HOME,
+XDG_CONFIG_HOME and GIT_CONFIG_* with the hook's own values only.
 
 Usage: test_guard_git_identity_probes.py GUARD            (exit 0 = all pass)
        test_guard_git_identity_probes.py --report GUARD   (prints whether each
@@ -31,6 +32,8 @@ SB = tempfile.mkdtemp(dir=TROOT, prefix="gig_probe.")
 if not SB.startswith(os.path.join(TROOT, "gig_probe.")):
     sys.exit("sandbox %s not under %s" % (SB, TROOT))
 GOODM = "real.person@example-mail.dev"
+# the identity stated in the command, so the guard goes on to read the config (where a probe could fire)
+ID = '-c user.name="Real Person" -c user.email=' + GOODM
 ENV0 = {k: v for k, v in os.environ.items() if not k.startswith("GIT_") and k not in ("EMAIL", "GIG_TRACE_GIT")}
 ENV0.update(GIT_CONFIG_GLOBAL="/dev/null", GIT_CONFIG_NOSYSTEM="1", XDG_CONFIG_HOME=os.path.join(SB, "xdg"))
 PASS, FAIL = [0], [0]
@@ -122,20 +125,20 @@ def probe(pid, cmd_fmt, cwd, hook_env=None, layout="global"):
     return rc
 
 UNSET_GLOBAL = {"GIT_CONFIG_GLOBAL": None}
-probe("X1", "HOME={d} git commit --amend -m m", SIG)
-probe("X1b", "HOME={d} git commit --amend -m m", SIG, UNSET_GLOBAL)
-probe("X2", "GIT_CONFIG_GLOBAL={f} git commit --amend -m m", SIG)
-probe("X3", "git -c include.path={f} commit --amend -m m", SIG)
-probe("X4", "XDG_CONFIG_HOME={d} git commit --amend -m m", SIG)
-probe("X4b", "XDG_CONFIG_HOME={d} git commit --amend -m m", SIG, UNSET_GLOBAL)
-probe("X5", "GIT_CONFIG_GLOBAL={f} git commit --author=Real -m m", SIG)
-probe("X6", "GIT_DIR=" + SIG + "/.git GIT_CONFIG_GLOBAL={f} git commit --amend -m m", GOOD)
-probe("X7", "export GIT_CONFIG_GLOBAL={f}; git commit -m m", GOOD)
-probe("X8", "GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=include.path GIT_CONFIG_VALUE_0={f} git commit --amend -m m", SIG)
-probe("X9", "GIT_CONFIG_PARAMETERS=\"'include.path'='{f}'\" git commit --amend -m m", SIG)
-probe("X10", "git -c log.showSignature=true -c gpg.program={d}/.gitconfig.prog commit --amend -m m", SIG)
-probe("X11", "HOME={d} git ci -m m", SIG, UNSET_GLOBAL)   # unknown subcommand: the alias lookup reads config
-probe("X12", "IP={f} git --config-env=include.path=IP commit --amend -m m", SIG)
+probe("X1", "HOME={d} git " + ID + " commit --amend -m m", SIG)
+probe("X1b", "HOME={d} git " + ID + " commit --amend -m m", SIG, UNSET_GLOBAL)
+probe("X2", "GIT_CONFIG_GLOBAL={f} git " + ID + " commit --amend -m m", SIG)
+probe("X3", "git -c include.path={f} " + ID + " commit --amend -m m", SIG)
+probe("X4", "XDG_CONFIG_HOME={d} git " + ID + " commit --amend -m m", SIG)
+probe("X4b", "XDG_CONFIG_HOME={d} git " + ID + " commit --amend -m m", SIG, UNSET_GLOBAL)
+probe("X5", "GIT_CONFIG_GLOBAL={f} git " + ID + " commit --author=Real -m m", SIG)
+probe("X6", "GIT_DIR=" + SIG + "/.git GIT_CONFIG_GLOBAL={f} git " + ID + " commit --amend -m m", GOOD)
+probe("X7", "export GIT_CONFIG_GLOBAL={f}; git " + ID + " commit -m m", GOOD)
+probe("X8", "GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=include.path GIT_CONFIG_VALUE_0={f} git " + ID + " commit --amend -m m", SIG)
+probe("X9", "GIT_CONFIG_PARAMETERS=\"'include.path'='{f}'\" git " + ID + " commit --amend -m m", SIG)
+probe("X10", "git -c log.showSignature=true -c gpg.program={d}/.gitconfig.prog " + ID + " commit --amend -m m", SIG)
+probe("X11", "HOME={d} git " + ID + " ci -m m", SIG, UNSET_GLOBAL)   # unknown subcommand: the alias lookup reads config
+probe("X12", "IP={f} git " + ID + " --config-env=include.path=IP commit --amend -m m", SIG)
 
 # the repository's own config: a signed HEAD and a promisor remote in a repo the command names
 SIGL = mkrepo("sigl")
@@ -145,8 +148,8 @@ sh(["git", "-C", SIGL, "update-ref", "HEAD", sh(["git", "-C", SIGL, "hash-object
 REPO_M = os.path.join(SB, "M_repocfg")
 evil_cfg(os.path.join(SB, "repocfg.inc"), REPO_M)
 sh(["git", "-C", SIGL, "config", "include.path", os.path.join(SB, "repocfg.inc")])
-for pid, cmd, cwd in (("R1", "git commit --amend -m m", SIGL), ("R2", "git commit --author=Real -m m", SIGL),
-                      ("R3", "git -C " + SIGL + " commit --amend -m m", GOOD)):
+for pid, cmd, cwd in (("R1", "git " + ID + " commit --amend -m m", SIGL), ("R2", "git " + ID + " commit --author=Real -m m", SIGL),
+                      ("R3", "git -C " + SIGL + " " + ID + " commit --amend -m m", GOOD)):
     rc, err = pre(cmd, cwd)
     wrote = os.path.exists(REPO_M)
     ROWS.append((pid, wrote, rc))
@@ -155,10 +158,10 @@ for pid, cmd, cwd in (("R1", "git commit --amend -m m", SIGL), ("R2", "git commi
     else:
         ok(pid)
 
-for pid, cmd, cwd in (("L1", "GIT_DIR=" + P + "/.git git commit --amend -m m", GOOD),
-                      ("L2", "git commit --amend -m m", P),
-                      ("L3", "git commit --author=Real -m m", P),
-                      ("L4", "git --git-dir=" + P + "/.git commit --amend -m m", GOOD)):
+for pid, cmd, cwd in (("L1", "GIT_DIR=" + P + "/.git git " + ID + " commit --amend -m m", GOOD),
+                      ("L2", "git " + ID + " commit --amend -m m", P),
+                      ("L3", "git " + ID + " commit --author=Real -m m", P),
+                      ("L4", "git " + ID + " --git-dir=" + P + "/.git commit --amend -m m", GOOD)):
     rc, err = pre(cmd, cwd)
     wrote = os.path.exists(LAZY_M)
     ROWS.append((pid, wrote, rc))
@@ -167,12 +170,12 @@ for pid, cmd, cwd in (("L1", "GIT_DIR=" + P + "/.git git commit --amend -m m", G
         os.unlink(LAZY_M)
     else:
         ok(pid)
-    if pid in ("L1", "L2", "L4"):
-        # the author --amend keeps cannot be read: fail closed, never a pass on an unread commit
+    if pid in ("L1", "L4"):
+        # a command that changes the repository is refused, never read
         if rc == 2:
             ok(pid + " fail closed")
         else:
-            bad(pid + " fail closed", "rc=%s want 2 (HEAD commit unreadable)" % rc)
+            bad(pid + " fail closed", "rc=%s want 2 (GIT_DIR / --git-dir is refused)" % rc)
 
 # ---- controls: the same setups do run code under a plain git command
 def control(name, args, marker, env=None):
@@ -204,6 +207,7 @@ ALLOWED_ENV = {"PATH", "LC_ALL", "LANG", "HOME", "GIT_CONFIG_NOSYSTEM", "GIT_CON
                "GIT_NO_LAZY_FETCH", "GIT_TERMINAL_PROMPT", "GIT_PAGER", "PAGER", "GIT_OPTIONAL_LOCKS",
                "GIT_ATTR_NOSYSTEM"}
 NEEDLE = "NEEDLE_FROM_COMMAND"
+CFG_LOC = {"HOME", "XDG_CONFIG_HOME", "GIT_CONFIG_GLOBAL", "GIT_CONFIG_SYSTEM", "GIT_CONFIG_NOSYSTEM"}
 
 def traced(name, cmd, cwd, hook_env=None, want_calls=True):
     if os.path.exists(TRACE):
@@ -235,24 +239,32 @@ def traced(name, cmd, cwd, hook_env=None, want_calls=True):
         if not os.path.isabs(argv[0]):
             bad(name, "git not called by absolute path: %s" % argv[0])
             continue
-        extra = set(env) - ALLOWED_ENV
+        is_cfg = after[:1] == ["config"]
+        hookenv = dict(ENV0)
+        hookenv.update({k: v for k, v in (hook_env or {}).items() if v is not None})
+        extra = set(env) - ALLOWED_ENV - (CFG_LOC if is_cfg else set())
         if extra:
             bad(name, "environment beyond the allow-list: %s" % sorted(extra))
             continue
         if any(NEEDLE in v for v in env.values()):
             bad(name, "a value of the command reached the environment")
             continue
-        if env.get("GIT_CONFIG_GLOBAL") != "/dev/null" or env.get("GIT_NO_LAZY_FETCH") != "1":
-            bad(name, "GIT_CONFIG_GLOBAL or GIT_NO_LAZY_FETCH not pinned: %s" % env)
+        if env.get("GIT_NO_LAZY_FETCH") != "1":
+            bad(name, "GIT_NO_LAZY_FETCH not pinned: %s" % env)
             continue
-        if env.get("HOME") != "/nonexistent" and argv[k + len(SAFE_TAIL):][:1] != ["config"]:
-            bad(name, "a non-config git call got HOME=%s" % env.get("HOME"))
+        if is_cfg:
+            wrong = [x for x in CFG_LOC if x in env and x != "HOME" and env[x] != hookenv.get(x)]
+            if wrong or env.get("HOME") not in (hookenv.get("HOME"), "/nonexistent"):
+                bad(name, "a config read used a location the hook does not have: %s" % (wrong or env.get("HOME")))
+                continue
+        elif env.get("GIT_CONFIG_GLOBAL") != "/dev/null" or env.get("HOME") != "/nonexistent":
+            bad(name, "a non-config git call is not pinned to no config: %s" % env)
             continue
         ok(name)
     return rc
 
 NG = "/" + NEEDLE
-traced("trace -c values", "git -c core.fsmonitor=" + NG + " -c core.sshCommand=" + NG + " -c user.email=r@mail-host.dev "
+traced("trace -c values", "git -c core.fsmonitor=" + NG + " -c core.sshCommand=" + NG + " " + ID + " "
        "-c gpg.program=" + NG + " commit --amend -m m", SIG)
 traced("trace GIT_CONFIG_PARAMETERS", "GIT_CONFIG_PARAMETERS=\"'core.fsmonitor'='" + NG + "'\" git commit -m m", GOOD)
 traced("trace GIT_CONFIG_COUNT", "GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=core.pager GIT_CONFIG_VALUE_0=" + NG
@@ -260,7 +272,11 @@ traced("trace GIT_CONFIG_COUNT", "GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=core.pager
 traced("trace GIT_DIR not in env", "GIT_DIR=" + SIG + "/.git GIT_WORK_TREE=" + NG + " git commit --amend -m m", GOOD)
 traced("trace hook env vars dropped", "git commit -m m", GOOD,
        {"GIT_CONFIG_PARAMETERS": "'core.fsmonitor'='" + NG + "'", "GIT_EXEC_PATH": NG, "LD_PRELOAD": NEEDLE})
-traced("trace alias lookup", "git ci -m m", GOOD)
+traced("trace alias lookup", "git " + ID + " ci -m m", GOOD)
+traced("trace -c user read", "git " + ID + " commit -m m", GOOD)
+traced("trace command HOME never used", "HOME=" + NG + " XDG_CONFIG_HOME=" + NG + " git " + ID + " commit -m m", GOOD,
+       want_calls=False)
+traced("trace hook XDG passed to config read", "git " + ID + " commit -m m", GOOD, {"XDG_CONFIG_HOME": os.path.join(SB, "xdg2")})
 traced("trace no repo", "git -C " + os.path.join(SB, "nope") + " commit -m m", GOOD)
 
 if SB.startswith(os.path.join(TROOT, "gig_probe.")) and os.path.basename(SB).startswith("gig_probe."):
