@@ -47,7 +47,14 @@ git -C "$BADR" commit -q --allow-empty -m base
 pre() { # json for Bash command $1 in cwd $2
   python3 -I -c 'import json,sys;print(json.dumps({"tool_name":"Bash","cwd":sys.argv[2],"tool_input":{"command":sys.argv[1]}}))' "$1" "${2:-$REPO}"
 }
-run_pre() { pre "$1" "${2:-$REPO}" | "$GUARD"; }
+# every PreToolUse payload of the suite and the guard's answer go to a corpus, so the
+# python3-missing fallback can be checked against all of them (round 6, F3)
+CORPUS="$SB/corpus.tsv"
+run_pre() {
+  local j rc; j="$(pre "$1" "${2:-$REPO}")"
+  printf '%s\n' "$j" | "$GUARD"; rc=$?
+  printf '%s\t%s\n' "$rc" "$j" >>"$CORPUS"; return "$rc"
+}
 
 # ======================================================================= --check
 expect "check good"        0 "$GUARD" --check "$GOODNAME" "$GOODMAIL"
@@ -96,7 +103,9 @@ EV="GIT_AUTHOR_NAME=\"$GOODNAME\" GIT_AUTHOR_EMAIL=$GOODMAIL GIT_COMMITTER_NAME=
 RC="-c author.name=\"$GOODNAME\" -c author.email=$GOODMAIL -c committer.name=\"$GOODNAME\" -c committer.email=$GOODMAIL"
 CID="-c committer.name=\"$GOODNAME\" -c committer.email=$GOODMAIL"
 run_pre_env() { # VAR=value command [cwd]
-  local v="$1"; shift; pre "$1" "${2:-$REPO}" | env "$v" "$GUARD"
+  local v="$1" j rc; shift; j="$(pre "$1" "${2:-$REPO}")"
+  printf '%s\n' "$j" | env "$v" "$GUARD"; rc=$?
+  printf '%s\t%s\n' "$rc" "$j" >>"$CORPUS"; return "$rc"
 }
 NOEM="$SB/noem"; git init -q "$NOEM"; git -C "$NOEM" config user.name "$GOODNAME"
 AUT="$SB/aut"; mkrepo "$AUT" "$GOODNAME" "$GOODMAIL"; git -C "$AUT" config author.email "$BADMAIL"
@@ -410,6 +419,134 @@ expect_err "F4 no python3 reason"       "python3 not found"
 expect "F4 no python3: ls allowed"      0 env PATH="$NOPYP" "$GUARD" <"$SB/p_ls.json"
 expect "F4 no python3: git status"      0 env PATH="$NOPYP" "$GUARD" <"$SB/p_status.json"
 expect "F4 no python3: escaped commit"  2 env PATH="$NOPYP" "$GUARD" <"$SB/p_esc.json"
+# F3/F13 round 6: the fallback decodes JSON escapes before it reads the words
+printf '{"tool_name":"Bash","cwd":"/","tool_input":{"command":"git\\tcommit -m hi"}}' >"$SB/p_tab.json"
+printf '{"tool_name":"Bash","cwd":"/","tool_input":{"command":"git status\\n\\tcommit -m hi"}}' >"$SB/p_nl.json"
+printf '{"tool_name":"Bash","cwd":"/","tool_input":{"command":"git\\tstatus"}}' >"$SB/p_tabst.json"
+printf '{"tool_name":"Bash","cwd":"/","tool_input":{"command":"G=git; $G\\tci -m hi"}}' >"$SB/p_alias.json"
+expect "R6 F3 no python3: tab before commit"     2 env PATH="$NOPYP" "$GUARD" <"$SB/p_tab.json"
+expect "R6 F3 no python3: newline before commit" 2 env PATH="$NOPYP" "$GUARD" <"$SB/p_nl.json"
+expect "R6 F3 no python3: tab before status"     0 env PATH="$NOPYP" "$GUARD" <"$SB/p_tabst.json"
+expect "R6 F3 no python3: unknown git command"   2 env PATH="$NOPYP" "$GUARD" <"$SB/p_alias.json"
+for w in "notes add -m x" "notes prune" "stash" "rebase main" "am x.patch" "merge x" "pull" "cherry-pick x" \
+         "revert x" "tag -a -m m v" "commit-tree t" "replay --onto a b" "fast-import" "hash-object -w -t commit f" \
+         "mktag" "replace --edit x" "ci -m x" "-c user.name=x commit"; do
+  pre "git $w" >"$SB/p_w.json"
+  expect "R6 F13 no python3: git $w" 2 env PATH="$NOPYP" "$GUARD" <"$SB/p_w.json"
+done
+for w in "status" "log -1" "diff" "show HEAD" "rev-parse HEAD" "ls-files" "branch -a" "fetch" "push"; do
+  pre "git $w" >"$SB/p_w.json"
+  expect "R6 F13 no python3: git $w allowed" 0 env PATH="$NOPYP" "$GUARD" <"$SB/p_w.json"
+done
+# ======================================================================= round 6: the commit-capability model
+# A git command is commit-class unless the generated capability table (ground truth:
+# real git in sandbox repositories, docs/qa/git_identity_guard/round6/) shows that
+# its mode writes no commit and no tag object.
+CAPEV="$HERE/../../docs/qa/git_identity_guard/round6/ground_truth.jsonl"
+expect "R6 capability table matches the evidence" 0 python3 -I "$HERE/git_capability_table.py" --check "$GUARD" "$CAPEV"
+expect "R6 ground truth agrees with the guard" 0 python3 -I "$HERE/test_guard_git_identity_gt.py" "$GUARD" "$CAPEV"
+expect "R6 explain-git answers" 0 bash -c 'printf "%s\n" "{\"argv\": [\"notes\", \"prune\", \"-n\"], \"filecfg\": {}}" | "$1" --explain-git' _ "$GUARD"
+if grep -q '"mode": "prune-dry"' "$SB/out"; then ok; else bad "R6 explain-git mode of notes prune -n: $(cat "$SB/out")"; fi
+# F1 notes prune writes a notes commit (dry runs do not)
+expect "R6 F1 notes prune"                 2 run_pre "git notes prune"
+expect "R6 F1 notes prune -v"              2 run_pre "git notes prune -v"
+expect "R6 F1 notes prune -n --no-dry-run" 2 run_pre "git notes prune -n --no-dry-run"
+expect "R6 F1 notes --ref prune"           2 run_pre "git notes --ref commits prune"
+expect "R6 F1 notes prune -n"              0 run_pre "git notes prune -n"
+expect "R6 F1 notes prune --dry-run"       0 run_pre "git notes prune --dry-run"
+expect "R6 F1 notes prune -nv"             0 run_pre "git notes prune -nv"
+expect "R6 F1 notes prune stated"          0 run_pre "git $ID notes prune"
+expect "R6 F1 notes list"                  0 run_pre "git notes list"
+expect "R6 F1 notes expansion word"        2 run_pre "git notes \"\$SUBCMD\""
+# F2 a program git runs (editor, pager, filter...) that may run a commit
+EDR="$SB/edr"; mkrepo "$EDR" "$GOODNAME" "$GOODMAIL"; git -C "$EDR" config core.editor "sh ./ed.sh"
+expect "R6 F2 sequence editor runs git commit"   2 run_pre "GIT_SEQUENCE_EDITOR=\"sed -i '1i exec git commit --allow-empty -m x'\" git $CID rebase -i main"
+expect_err "R6 F2 reason"                         "runs a commit-class git command"
+expect "R6 F2 -c sequence.editor runs git commit" 2 run_pre "git $CID -c sequence.editor=\"sed -i '1i exec git commit -m x'\" rebase -i main"
+expect "R6 F2 -c core.editor script, committer only" 2 run_pre "git $CID -c core.editor=\"sh ./ed.sh\" commit --amend"
+expect "R6 F2 -c core.editor script, both stated" 0 run_pre "git $ID -c core.editor=\"sh ./ed.sh\" commit --amend"
+expect "R6 F2 inert editor, committer only"     0 run_pre "GIT_EDITOR=vim git $CID commit --amend"
+expect "R6 F2 pager runs git commit"            2 run_pre "git -c core.pager=\"git commit -m x\" log"
+expect "R6 F2 GIT_PAGER runs git commit"        2 run_pre "GIT_PAGER='git commit -m x' git log"
+expect "R6 F2 editor from an expansion"         2 run_pre "GIT_EDITOR=\"\$X\" git $CID commit --amend"
+expect "R6 F2 file core.editor script, committer only" 2 run_pre "git $CID commit --amend" "$EDR"
+expect "R6 F2 file core.editor script, both stated"    0 run_pre "git $ID commit --amend" "$EDR"
+expect "R6 F2 rebase --exec program, committer only"   2 run_pre "git $CID rebase --exec 'make test' main"
+expect "R6 F2 rebase --exec program, both stated"      0 run_pre "git $ID rebase --exec 'make test' main"
+expect "R6 F2 bisect run git commit"            2 run_pre "git bisect run sh -c 'git commit -m x'"
+expect "R6 F2 bisect run plain"                 0 run_pre "git bisect run make test"
+expect "R6 F2 submodule foreach git commit"     2 run_pre "git submodule foreach 'git commit -m x'"
+expect "R6 F2 submodule foreach plain"          0 run_pre "git submodule foreach 'make test'"
+expect "R6 F2 filter process, both stated"      0 run_pre "git $ID -c filter.f.process=fp merge --no-edit topic"
+expect "R6 F2 filter process runs commit"       2 run_pre "git $ID -c filter.f.clean='git commit -m x' add a"
+# F4 autostash writes a stash commit; rebase --root writes a squash-onto commit
+ASR="$SB/asr"; mkrepo "$ASR" "$GOODNAME" "$GOODMAIL"; git -C "$ASR" config merge.autostash true
+expect "R6 F4 merge --ff-only --autostash"      2 run_pre "git merge --ff-only --autostash ffable"
+expect "R6 F4 -c merge.autostash ff-only"       2 run_pre "git -c merge.autostash=true merge --ff-only ffable"
+expect "R6 F4 file merge.autostash ff-only"     2 run_pre "git merge --ff-only ffable" "$ASR"
+expect "R6 F4 --no-autostash ff-only"           0 run_pre "git merge --ff-only --no-autostash ffable" "$ASR"
+expect "R6 F4 ff-only"                          0 run_pre "git merge --ff-only ffable"
+expect "R6 F4 pull --ff-only --autostash"       2 run_pre "git pull --ff-only --autostash . ffable"
+expect "R6 F4 rebase --autostash, committer"    2 run_pre "git $CID rebase --autostash main"
+expect "R6 F4 rebase --autostash, both"         0 run_pre "git $ID rebase --autostash main"
+expect "R6 F4 rebase --root, committer"         2 run_pre "git $CID rebase --root"
+expect "R6 F4 rebase --root --onto, committer"  0 run_pre "git $CID rebase --root --onto main"
+# F6 objects whose identity comes from the input
+expect "R6 F6 hash-object -w -t commit"         2 run_pre "git hash-object -w -t commit obj"
+expect "R6 F6 hash-object -w -t commit stated"  2 run_pre "git $ID hash-object -w -t commit obj"
+expect_err "R6 F6 hash-object reason"           "from its input"
+expect "R6 F6 hash-object -t tag -w"            2 run_pre "git hash-object -t tag -w --stdin"
+expect "R6 F6 hash-object -w blob"              0 run_pre "git hash-object -w a"
+expect "R6 F6 hash-object read"                 0 run_pre "git hash-object -t commit obj"
+expect "R6 F6 hash-object unknown option"       2 run_pre "git hash-object -wt commit obj"
+expect "R6 F6 mktag"                            2 run_pre "git mktag < obj"
+expect "R6 F6 mktag stated"                     2 run_pre "git $ID mktag < obj"
+expect "R6 F6 replace --edit"                   2 run_pre "git $ID replace --edit HEAD"
+expect "R6 F6 replace --graft"                  0 run_pre "git replace --graft HEAD"
+# F7 pull: --squash / --no-commit only with --no-rebase; config is not read
+expect "R6 F7 pull --no-rebase --squash"        0 run_pre "git pull --no-rebase --squash . topic"
+expect "R6 F7 pull --no-rebase --no-commit"     0 run_pre "git pull --no-rebase --no-commit . topic"
+expect "R6 F7 pull --squash (may rebase)"       2 run_pre "git pull --squash . topic"
+expect "R6 F7 -c pull.rebase is not trusted"    2 run_pre "git $CID -c pull.rebase=true pull . topic"
+expect "R6 F7 pull --rebase, committer"         0 run_pre "git $CID pull --rebase . topic"
+# F9 merge.ff from -c is not read (conservative); stash export writes only git's own identity
+expect "R6 F9 -c merge.ff=only"                 2 run_pre "git -c merge.ff=only merge ffable"
+expect "R6 F9 stash export --print"             0 run_pre "git stash export --print"
+expect "R6 F9 stash import"                     0 run_pre "git stash import refs/exp"
+# F10 the tables are compared with the hook's git version at run time
+FG="$SB/fakegit"; mkdir -p "$FG"
+printf '#!/bin/sh\nfor a in "$@"; do [ "$a" = version ] && { echo "git version 9.9.9"; exit 0; }; done\nexec %s "$@"\n' "$(command -v git)" >"$FG/git"
+chmod +x "$FG/git"
+expect "R6 F10 other git: amend needs both roles" 2 run_pre_env PATH="$FG:$PATH" "git $CID commit --amend --no-edit"
+expect_err "R6 F10 warning"                       "generated from git version"
+expect "R6 F10 other git: ff-only checked"        2 run_pre_env PATH="$FG:$PATH" "git merge --ff-only ffable"
+expect "R6 F10 other git: status still free"      0 run_pre_env PATH="$FG:$PATH" "git status"
+expect "R6 F10 other git: both stated"            0 run_pre_env PATH="$FG:$PATH" "git $ID commit --amend --no-edit"
+# F11 sequencer continuations commit
+expect "R6 F11 rebase --continue"               2 run_pre "git rebase --continue"
+expect "R6 F11 rebase --continue committer"     0 run_pre "git $CID rebase --continue"
+expect "R6 F11 rebase --skip"                   2 run_pre "git rebase --skip"
+expect "R6 F11 am --continue"                   2 run_pre "git am --continue"
+expect "R6 F11 am --skip"                       2 run_pre "git am --skip"
+expect "R6 F11 am --resolved"                   2 run_pre "git am --resolved"
+expect "R6 F11 cherry-pick --skip"              2 run_pre "git cherry-pick --skip"
+expect "R6 F11 revert --continue"               2 run_pre "git revert --continue"
+expect "R6 F11 rebase --abort"                  0 run_pre "git rebase --abort"
+expect "R6 F11 am --abort"                      0 run_pre "git am --abort"
+# F12 a signed tag is annotated
+expect "R6 F12 tag -s"                          2 run_pre "git tag -s -m m v1"
+expect "R6 F12 tag --sign"                      2 run_pre "git tag --sign -m m v1"
+expect "R6 F12 tag -u"                          2 run_pre "git tag -u KEY -m m v1"
+expect "R6 F12 tag -s, committer"               0 run_pre "git $CID tag -s -m m v1"
+# commands with no ground truth are commit-class (fail closed)
+expect "R6 no ground truth: git credential"      2 run_pre "git credential fill"
+expect_err "R6 no ground truth reason"           "no ground truth"
+expect "R6 no ground truth: stated"              0 run_pre "git $ID credential fill"
+expect "R6 read-only: checkout -b"               0 run_pre "git checkout -b nb"
+expect "R6 read-only: worktree add"              0 run_pre "git worktree add ../wt main"
+expect "R6 read-only: submodule status"          0 run_pre "git submodule status"
+expect "R6 submodule update (config may merge)"  2 run_pre "git submodule update --init"
+expect "R6 submodule update --checkout"          0 run_pre "git submodule update --init --checkout"
 # ======================================================================= round 5: refusal and hint texts (F6)
 expect "F6 refusal" 2 run_pre "git commit -m hi" "$BADR"
 expect_err "F6 refusal says how to read the real identity" "git config user.name"
@@ -622,5 +759,14 @@ if [ "$(git -C "$MF" log -1 --format=%an | od -An -c | grep -c 037)" -ge 1 ]; th
   expect "range malformed record not silent" 3 bash -c "cd '$MF' && '$GUARD' --check-range HEAD"
   if grep -q "1 unreadable record" "$SB/out"; then ok; else bad "range malformed count missing: $(cat "$SB/out")"; fi
 else printf 'SKIP: git stripped the control character, malformed-record case not reachable\n' >&2; fi
+# F3 round 6: wherever the python guard refused, the python3-missing fallback refuses too
+n_fb=0; n_bad=0
+while IFS=$'\t' read -r rc j; do
+  [ "$rc" = 2 ] || continue
+  n_fb=$((n_fb+1))
+  printf '%s\n' "$j" | env PATH="$NOPYP" "$GUARD" >/dev/null 2>&1; frc=$?
+  if [ "$frc" != 2 ]; then n_bad=$((n_bad+1)); bad "R6 F3 fallback allows a payload the guard refused: $j"; fi
+done <"$CORPUS"
+if [ "$n_fb" -ge 150 ] && [ "$n_bad" -eq 0 ]; then ok; else bad "R6 F3 fallback corpus: $n_fb refused payloads checked, $n_bad allowed by the fallback"; fi
 printf 'passed %d failed %d\n' "$PASS" "$FAIL"
 [ "$FAIL" -eq 0 ]

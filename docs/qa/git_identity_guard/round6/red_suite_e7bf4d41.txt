@@ -1,0 +1,72 @@
+FAIL: R6 F3 no python3: tab before commit (rc=0 want=2) 
+FAIL: R6 F3 no python3: newline before commit (rc=0 want=2) 
+FAIL: R6 F3 no python3: unknown git command (rc=0 want=2) 
+FAIL: R6 F13 no python3: git mktag (rc=0 want=2) 
+FAIL: R6 F13 no python3: git replace --edit x (rc=0 want=2) 
+FAIL: R6 F13 no python3: git ci -m x (rc=0 want=2) 
+FAIL: R6 capability table matches the evidence (rc=2 want=0) git_capability_table: guard --explain-git exited 64: usage: guard-git-identity.sh [--git-hook | --reference-transaction STATE | --check NAME EMAIL | --check-range REV | --install-global-hint]
+FAIL: R6 ground truth agrees with the guard (rc=1 want=0) Traceback (most recent call last):
+  File "$W/constitution/scripts/hooks/test_guard_git_identity_gt.py", line 114, in <module>
+    sys.exit(main())
+           
+FAIL: R6 explain-git answers (rc=64 want=0) usage: guard-git-identity.sh [--git-hook | --reference-transaction STATE | --check NAME EMAIL | --check-range REV | --install-global-hint]
+FAIL: R6 explain-git mode of notes prune -n: 
+FAIL: R6 F1 notes prune (rc=0 want=2) 
+FAIL: R6 F1 notes prune -v (rc=0 want=2) 
+FAIL: R6 F1 notes prune -n --no-dry-run (rc=0 want=2) 
+FAIL: R6 F2 sequence editor runs git commit (rc=0 want=2) 
+FAIL: R6 F2 reason: stderr lacks /runs a commit-class git command/: 
+FAIL: R6 F2 -c sequence.editor runs git commit (rc=0 want=2) 
+FAIL: R6 F2 -c core.editor script, committer only (rc=0 want=2) 
+FAIL: R6 F2 pager runs git commit (rc=0 want=2) 
+FAIL: R6 F2 GIT_PAGER runs git commit (rc=0 want=2) 
+FAIL: R6 F2 editor from an expansion (rc=0 want=2) 
+FAIL: R6 F2 file core.editor script, committer only (rc=0 want=2) 
+FAIL: R6 F2 rebase --exec program, committer only (rc=0 want=2) 
+FAIL: R6 F2 bisect run git commit (rc=0 want=2) 
+FAIL: R6 F2 submodule foreach git commit (rc=0 want=2) 
+FAIL: R6 F2 filter process runs commit (rc=0 want=2) 
+FAIL: R6 F4 merge --ff-only --autostash (rc=0 want=2) 
+FAIL: R6 F4 -c merge.autostash ff-only (rc=0 want=2) 
+FAIL: R6 F4 file merge.autostash ff-only (rc=0 want=2) 
+FAIL: R6 F4 pull --ff-only --autostash (rc=0 want=2) 
+FAIL: R6 F4 rebase --autostash, committer (rc=0 want=2) 
+FAIL: R6 F4 rebase --root, committer (rc=0 want=2) 
+FAIL: R6 F6 hash-object -w -t commit (rc=0 want=2) 
+FAIL: R6 F6 hash-object -w -t commit stated (rc=0 want=2) 
+FAIL: R6 F6 hash-object reason: stderr lacks /from its input/: 
+FAIL: R6 F6 hash-object -t tag -w (rc=0 want=2) 
+FAIL: R6 F6 hash-object unknown option (rc=0 want=2) 
+FAIL: R6 F6 mktag (rc=0 want=2) 
+FAIL: R6 F6 mktag stated (rc=0 want=2) 
+FAIL: R6 F6 replace --edit (rc=0 want=2) 
+FAIL: R6 F7 pull --no-rebase --squash (rc=2 want=0) git identity guard: the author name of this commit is not stated in the command; refused.
+git identity guard: the author email of this commit is not stated in the command; refused.
+git identity guard: the committer name of this commit is not stated in the command; refused.
+git identity guard: the co
+FAIL: R6 F7 pull --no-rebase --no-commit (rc=2 want=0) git identity guard: the author name of this commit is not stated in the command; refused.
+git identity guard: the author email of this commit is not stated in the command; refused.
+git identity guard: the committer name of this commit is not stated in the command; refused.
+git identity guard: the co
+FAIL: R6 F9 stash export --print (rc=2 want=0) git identity guard: the author name of this commit is not stated in the command; refused.
+git identity guard: the author email of this commit is not stated in the command; refused.
+git identity guard: the committer name of this commit is not stated in the command; refused.
+git identity guard: the co
+FAIL: R6 F9 stash import (rc=2 want=0) git identity guard: the author name of this commit is not stated in the command; refused.
+git identity guard: the author email of this commit is not stated in the command; refused.
+git identity guard: the committer name of this commit is not stated in the command; refused.
+git identity guard: the co
+FAIL: R6 F10 other git: amend needs both roles (rc=0 want=2) 
+FAIL: R6 F10 warning: stderr lacks /generated from git version/: 
+FAIL: R6 F10 other git: ff-only checked (rc=0 want=2) 
+FAIL: R6 no ground truth: git credential (rc=0 want=2) 
+FAIL: R6 no ground truth reason: stderr lacks /no ground truth/: 
+FAIL: R6 submodule update (config may merge) (rc=0 want=2) 
+FAIL: R6 F3 fallback allows a payload the guard refused: {"tool_name": "Bash", "cwd": "$W/tmp/gig_test.vHyaRE/repo", "tool_input": {"command": "git-commit -m hi"}}
+FAIL: R6 F3 fallback allows a payload the guard refused: {"tool_name": "Bash", "cwd": "$W/tmp/gig_test.vHyaRE/repo", "tool_input": {"command": "git -c user.name=\"Real Person\" -c user.email=real.person@example-mail.dev $SUB -m hi"}}
+FAIL: R6 F3 fallback allows a payload the guard refused: {"tool_name": "Bash", "cwd": "$W/tmp/gig_test.vHyaRE/repo", "tool_input": {"command": "PATH=/usr/bin:/bin git zzz"}}
+FAIL: R6 F3 fallback allows a payload the guard refused: {"tool_name": "Bash", "cwd": "$W/tmp/gig_test.vHyaRE/repo", "tool_input": {"command": "git -c user.name=\"Real Person\" -c user.email=real.person@example-mail.dev cish -m hi"}}
+FAIL: R6 F3 fallback allows a payload the guard refused: {"tool_name": "Bash", "cwd": "$W/tmp/gig_test.vHyaRE/repo", "tool_input": {"command": "git -c user.name=\"Real Person\" -c user.email=real.person@example-mail.dev cib -m hi"}}
+FAIL: R6 F3 fallback allows a payload the guard refused: {"tool_name": "Bash", "cwd": "$W/tmp/gig_test.vHyaRE/repo", "tool_input": {"command": "make && git -c user.name=\"Real Person\" -c user.email=real.person@example-mail.dev cig -m hi"}}
+FAIL: R6 F3 fallback corpus: 177 refused payloads checked, 6 allowed by the fallback
+passed 521 failed 56
