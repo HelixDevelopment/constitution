@@ -1,0 +1,17 @@
+M1 widen to every single |                    KILLED     case-alternation tests: pass=39 fail=46 :: FAIL [real pipe inside an arm body/Bash] rc=0 want=2 
+M2 drop the single-word condition             KILLED     case-alternation tests: pass=83 fail=2 :: FAIL [protected delete piped after a pattern list/Bash] rc=0 want=2 
+M3 drop the case-context condition            KILLED     case-alternation tests: pass=65 fail=20 :: FAIL [word|sh outside any case/Bash] rc=0 want=2 
+M4 allow esac as a pattern word               KILLED     case-alternation tests: pass=81 fail=4 :: FAIL [esac piped into a shell (one line)/Bash] rc=0 want=2 
+M5 quotes and $ as pattern chars              KILLED     case-alternation tests: pass=81 fail=4 :: FAIL [quoted pattern word stays a pipe (fail closed)/Bash] rc=0 want=2 
+M6 drop the newline lookahead                 KILLED     case-alternation tests: pass=83 fail=2 :: FAIL [bar at end of line stays a pipe (fail closed)/Bash] rc=0 want=2 
+M7 drop the ;; terminator context             KILLED     case-alternation tests: pass=77 fail=8 :: FAIL [after ;; on the same line/Bash] rc=2 want=0 guardrails: BLOCKED — §11.4.287 class U: code is piped into a shell from a source the guard cannot r
+M8 drop the case-header context               KILLED     case-alternation tests: pass=70 fail=15 :: FAIL [multi-line header, 3 alternatives/Bash] rc=2 want=0 guardrails: BLOCKED — §11.4.287 class U: code is piped into a shell from a source the guard 
+M9 drop the alternation-chain context         KILLED     case-alternation tests: pass=76 fail=9 :: FAIL [real media-validator.sh:143 shape/Bash] rc=2 want=0 guardrails: BLOCKED — §11.4.287 class U: code is piped into a shell from a source the guard 
+M10 plain ; accepted as a terminator          KILLED     case-alternation tests: pass=81 fail=4 :: FAIL [plain ; is not a case terminator/Bash] rc=0 want=2 
+M11 header found anywhere (unanchored)        KILLED     case-alternation tests: pass=77 fail=8 :: FAIL [real pipe inside an arm body/Bash] rc=0 want=2 
+M12 || treated like |                         KILLED     case-alternation tests: pass=83 fail=2 :: FAIL [|| between words is not an alternation/Bash] rc=0 want=2 
+M13 alternation separator is a pipe           KILLED     case-alternation tests: pass=54 fail=31 :: FAIL [multi-line header, 3 alternatives/Bash] rc=2 want=0 guardrails: BLOCKED — §11.4.287 class U: code is piped into a shell from a source the guard 
+M14 one-line header takes any text            KILLED     case-alternation tests: pass=79 fail=6 :: FAIL [real pipe inside an arm body/Bash] rc=0 want=2 
+M15 any separator may sit between clauses     KILLED     case-alternation tests: pass=83 fail=2 :: FAIL [stray ; between clauses (a syntax error) keeps the pipe reading/Bash] rc=0 want=2 
+M17 esac allowed as the first pattern word    KILLED     case-alternation tests: pass=83 fail=2 :: FAIL [empty case piped into a shell (one line)/Bash] rc=0 want=2 
+M16 header with any text after in             KILLED     case-alternation tests: pass=83 fail=2 :: FAIL [empty case, then a real pipeline on the next line/Bash] rc=0 want=2 

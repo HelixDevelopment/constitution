@@ -505,6 +505,59 @@ def matching_paren(text, start, heredocs=True):
     return k if depth == 0 else -1
 
 
+# Case-pattern alternation (2026-11-13, operator decision "Fix it, keep fail-closed"). In
+# `case "$e" in txt|sh|bash) ...` the bars separate alternative PATTERNS, not pipeline stages; the
+# segmenter used to read the bare middle word `sh` as a shell fed by a pipe (a false class U). A
+# `|` is reclassified ONLY when bash grammar makes it an alternation, and everything this cannot
+# prove keeps the pipe reading (fail closed):
+#   - the separator run is exactly `|` (never `||` or `|&`);
+#   - the text before it is ONE plain pattern word (letters, digits and `_ . * ? [ ] + - / : = @ % , ^ ~ !`;
+#     no quote, `$`, backtick, backslash, paren, brace, redirection or `#`), and that word is not `esac`
+#     (`case x in esac | sh` is an empty case piped into a shell);
+#   - that word starts a pattern list: it shares its statement with a `case WORD in` header, or the
+#     statement before it (blank and comment-only lines skipped) is a whole `case WORD in` header or ended
+#     with `;;`, `;&` or `;;&` (each is a syntax error outside a case), or it directly follows another
+#     alternation bar of the same list (no newline between);
+#   - after the bar (spaces and tabs skipped) comes another plain pattern-word character (a newline after
+#     the bar is a syntax error in a pattern list, so it stays a pipe).
+# A case header that does not start its statement (`{ case`, `then case`, a one-line nested case) and a
+# leading `(` before the first pattern are not recognised: those lists keep today's verdict.
+CASE_ALT_SEP = "case-alt"  # plain letters: never equal to a real separator run, never a pipe
+_CASE_PAT_CHARS = r"A-Za-z0-9_.*?\[\]+\-/:=@%,^~!"
+_CASE_PAT_WORD = r"[" + _CASE_PAT_CHARS + r"]+"
+_CASE_WORD_RE = re.compile(_CASE_PAT_WORD)
+_CASE_NEXT_RE = re.compile(r"[ \t]*[" + _CASE_PAT_CHARS + r"]")
+_CASE_HDR = r"[ \t]*case[ \t]+(?:\"(?:[^\"\\`]|\\.)*\"|'[^']*'|[^\s'\"`\\;&|<>()])+[ \t]+in"
+_CASE_HDR_RE = re.compile(_CASE_HDR + r"[ \t]*")
+_CASE_HDR_FIRST_RE = re.compile(_CASE_HDR + r"[ \t]+" + _CASE_PAT_WORD + r"[ \t]*")
+_CASE_TERMINATORS = (";;", ";&", ";;&")
+
+
+def _case_alternation(segs, cur_text, prev_sep, text, j):
+    """True when the `|` ending `cur_text` (the next character is text[j]) separates case patterns."""
+    if not _CASE_NEXT_RE.match(text, j):
+        return False
+    if _CASE_HDR_FIRST_RE.fullmatch(cur_text):
+        # `case WORD in first|`; `case WORD in esac | sh` is an empty case piped into a shell
+        return cur_text.split()[-1] != "esac"
+    word = cur_text.strip(" \t")
+    if not _CASE_WORD_RE.fullmatch(word) or word == "esac":
+        return False
+    if prev_sep == CASE_ALT_SEP:
+        return True  # `...|word|`: an earlier bar of the same pattern list
+    seps, k = [prev_sep], len(segs) - 1
+    while k >= 0 and not segs[k][0].strip():
+        seps.append(segs[k][1])
+        k -= 1
+    # the separators between the previous real statement and this word: newlines, plus the clause
+    # terminator when it stands on a line of its own (`echo a\n  ;;\n  dash|sh)`)
+    if any(s != "\n" and s not in _CASE_TERMINATORS for s in seps):
+        return False
+    if any(s in _CASE_TERMINATORS for s in seps):
+        return True  # first pattern of the next clause
+    return k >= 0 and bool(_CASE_HDR_RE.fullmatch(segs[k][0]))
+
+
 def segment(text):
     segs, heredocs, comments, problems = [], [], [], []
     i, n = 0, len(text)
@@ -669,12 +722,17 @@ def segment(text):
                 cur.append(c)
                 i += 1
                 continue
-            segs.append(("".join(cur), prev_sep))
-            cur = []
             j = i
             while j < n and text[j] in ";&|":
                 j += 1
-            prev_sep = text[i:j]
+            run_sep = text[i:j]
+            # a `|` that bash grammar makes a case-pattern alternation (`dash|sh|bash)`) is not a pipe:
+            # the statements are split and analysed exactly as before, only the separator type differs
+            if run_sep == "|" and _case_alternation(segs, "".join(cur), prev_sep, text, j):
+                run_sep = CASE_ALT_SEP
+            segs.append(("".join(cur), prev_sep))
+            cur = []
+            prev_sep = run_sep
             i = j
             continue
         cur.append(c)

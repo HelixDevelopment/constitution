@@ -1,0 +1,16 @@
+ok bash block [rm -rf /ho\u0000me]
+ok write block [rm -rf /ho\u0000me]
+ok bash block [rm -rf /home\u0000/]
+ok write block [rm -rf /home\u0000/]
+ok bash block [rm -rf \u0000/home]
+ok write block [rm -rf \u0000/home]
+ok bash block [rm -rf /h\u0000o\u0000me]
+ok write block [rm -rf /h\u0000o\u0000me]
+ok benign NUL text allowed
+ok benign NUL in tmp delete allowed
+ok baseline rm -rf /home still blocked
+ok determinism x3
+ok unexpected realpath exception fails closed (rc 2)
+ok mutation: strip line removed -> NUL attack allowed (mutant killed by this suite)
+ok mutation: broad except restored -> injected fault silently allowed
+ALL OK

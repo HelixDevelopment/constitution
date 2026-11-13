@@ -158,6 +158,8 @@ fi
 
 # ---- review-round bypass suite (python, no shell payloads) ----
 python3 -I "$(dirname "$0")/test_guard_bypasses.py" || FAIL=$((FAIL+1))
+# ---- case-pattern alternation is not a pipe (2026-11-13; python, no shell payloads) ----
+python3 -I "$(dirname "$0")/test_guard_case_alternation.py" || FAIL=$((FAIL+1))
 
 echo "guard-destructive-paths tests: pass=$PASS fail=$FAIL"
 [ "$FAIL" -eq 0 ]

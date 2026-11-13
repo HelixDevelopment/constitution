@@ -1,0 +1,5 @@
+test_guard_destructive_paths.sh rc=1
+test_guard_nul_regression.sh rc=0
+cm_guard_class_p_not_overridable.sh rc=0
+cm_guard_class_p_not_overridable_mutation_test.sh rc=0
+spelling rc=0

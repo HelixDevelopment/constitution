@@ -1,0 +1,5 @@
+CM-GUARD-CLASS-P-NOT-OVERRIDABLE ok: class P with allow marker still blocks (rc=2)
+CM-GUARD-CLASS-P-NOT-OVERRIDABLE ok: class P without marker blocks (control) (rc=2)
+CM-GUARD-CLASS-P-NOT-OVERRIDABLE ok: class H with allow marker is allowed (rc=0)
+CM-GUARD-CLASS-P-NOT-OVERRIDABLE ok: harmless command is allowed (rc=0)
+CM-GUARD-CLASS-P-NOT-OVERRIDABLE: PASS

@@ -641,6 +641,7 @@ scripts/hooks/test_credential_scan_lib_subsuite_mutation_test.sh	sh	entry	heavy	
 scripts/hooks/test_guard_agent_type_label.sh	sh	entry	default	bash	-	auto
 scripts/hooks/test_guard_branch_consistency.sh	sh	entry	default	bash	-	auto
 scripts/hooks/test_guard_bypasses.py	py	member	default	-	scripts/hooks/test_guard_destructive_paths.sh	auto: run by scripts/hooks/test_guard_destructive_paths.sh
+scripts/hooks/test_guard_case_alternation.py	py	member	default	-	scripts/hooks/test_guard_destructive_paths.sh	auto: run by scripts/hooks/test_guard_destructive_paths.sh
 scripts/hooks/test_guard_destructive_paths.sh	sh	entry	default	bash	-	auto
 scripts/hooks/test_guard_evidence_store_write.sh	sh	entry	default	bash	-	auto
 scripts/hooks/test_guard_forbidden_commands.sh	sh	entry	default	bash	-	auto
