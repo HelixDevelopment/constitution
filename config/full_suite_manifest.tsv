@@ -647,6 +647,7 @@ scripts/hooks/test_guard_forbidden_commands.sh	sh	entry	default	bash	-	auto
 scripts/hooks/test_guard_git_identity.sh	sh	entry	default	bash	-	auto
 scripts/hooks/test_guard_git_identity_mutation.py	py	member	heavy	-	scripts/hooks/test_guard_git_identity_mutation.sh	auto: invoked by scripts/hooks/test_guard_git_identity_mutation.sh
 scripts/hooks/test_guard_git_identity_mutation.sh	sh	entry	heavy	bash	-	auto
+scripts/hooks/test_guard_git_identity_gt.py	py	member	default	-	scripts/hooks/test_guard_git_identity.sh	auto: invoked by scripts/hooks/test_guard_git_identity.sh
 scripts/hooks/test_guard_git_identity_probes.py	py	member	default	-	scripts/hooks/test_guard_git_identity.sh	auto: invoked by scripts/hooks/test_guard_git_identity.sh
 scripts/hooks/test_guard_nul_regression.sh	sh	entry	default	bash	-	auto
 scripts/hooks/test_guard_track_branch_label.sh	sh	entry	default	bash	-	auto

@@ -375,6 +375,12 @@ READONLY = [
     ("interpret-trailers", "", "interpret-trailers", (0,), ".git/c.patch"),
     ("column", "", "column", (0,), ".git/c.patch"), ("verify-pack", "git repack -q -a -d; cp .git/objects/pack/*.idx ../p.idx; cp .git/objects/pack/*.pack ../p.pack",
      "verify-pack -v ../p.idx"),
+    ("mktree", "git ls-tree HEAD > .git/lt", "mktree", (0,), ".git/lt"),
+    ("merge-file", "cp a ../a1; cp a ../a2", "merge-file -p a ../a1 ../a2"),
+    ("mailinfo", "", "mailinfo ../msg ../patch", (0,), ".git/c.patch"),
+    ("show-index", "git repack -q -a -d; cp .git/objects/pack/*.idx .git/p.idx", "show-index", (0,), ".git/p.idx"),
+    ("whatchanged", "", "whatchanged --i-still-use-this -1"),
+    ("fmt-merge-msg", "git fetch -q . topic", "fmt-merge-msg", (0,), ".git/FETCH_HEAD"),
 ]
 for k, row in enumerate(READONLY):
     sub, setup, cmd = row[:3]

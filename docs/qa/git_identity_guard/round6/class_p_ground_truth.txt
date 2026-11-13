@@ -1,0 +1,17 @@
+# git version 2.53.0
+# control: a plain fetch must make no commit
+rc=0 commits 1->1 author=Seed Person <seed@example.org> : git fetch .
+rc=128 commits 1->2 author=xx <x@x> : git fetch --upload-pack=git commit -q -am x; true .
+rc=128 commits 2->3 author=xx <x@x> : git fetch --upload=git commit -q -am x; true .
+rc=128 commits 3->4 author=xx <x@x> : git ls-remote --upload-pack=git commit -q -am x; true .
+rc=128 commits 4->5 author=xx <x@x> : git ls-remote --exec=git commit -q -am x; true .
+rc=128 commits 5->6 author=xx <x@x> : git clone -u git commit -q -am x; true . $TMPDIR/classp.M23Cqw/c1
+rc=128 commits 6->7 author=xx <x@x> : git push --receive-pack=git commit -q -am x; true . HEAD
+rc=128 commits 7->8 author=xx <x@x> : git push --exec=git commit -q -am x; true . HEAD
+rc=128 commits 8->9 author=xx <x@x> : git send-pack --receive-pack=git commit -q -am x; true . HEAD
+rc=128 commits 9->10 author=xx <x@x> : git archive --exec=git commit -q -am x; true --remote=. HEAD
+rc=0 commits 10->11 author=xx <x@x> : git grep -Ogit commit -q -am x; true a
+rc=128 commits 11->12 author=xx <x@x> : git -c remote.o.url=. -c remote.o.uploadpack=git commit -q -am x; true fetch o
+rc=128 commits 12->13 author=xx <x@x> : git -c trailer.t.cmd=git commit -q -am x; true commit --allow-empty -m m --trailer t=1
+rc=128 commits 13->13 author=xx <x@x> : git fetch ext::sh -c git% commit% -q% -am% x;true
+rc=128 commits 13->14 author=xx <x@x> : git -c protocol.ext.allow=always fetch ext::sh -c git% commit% -q% -am% x;true

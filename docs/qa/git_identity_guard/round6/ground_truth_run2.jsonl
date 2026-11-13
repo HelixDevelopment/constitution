@@ -1,4 +1,4 @@
-{"cases": 267, "generator": "scripts/hooks/git_capability_table.py", "git": "git version 2.53.0"}
+{"cases": 273, "generator": "scripts/hooks/git_capability_table.py", "git": "git version 2.53.0"}
 {"argv": ["commit", "-h"], "env": {}, "filecfg": {}, "id": "commit-help", "objects": [], "ok": true, "ok_rc": [129], "rc": 129, "setup": "", "sub": "commit"}
 {"argv": ["commit", "-q", "-m", "m"], "env": {}, "filecfg": {}, "id": "commit-create", "objects": [{"idents": [["author", "author"], ["committer", "committer"]], "type": "commit"}], "ok": true, "ok_rc": [0], "rc": 0, "setup": "echo n > n; git add n", "sub": "commit"}
 {"argv": ["commit", "-q", "--allow-empty", "-m", "m"], "env": {}, "filecfg": {}, "id": "commit-allow-empty", "objects": [{"idents": [["author", "author"], ["committer", "committer"]], "type": "commit"}], "ok": true, "ok_rc": [0], "rc": 0, "setup": "", "sub": "commit"}
@@ -266,3 +266,9 @@
 {"argv": ["interpret-trailers"], "env": {}, "filecfg": {}, "id": "ro-interpret-trailers-96", "objects": [], "ok": true, "ok_rc": [0], "rc": 0, "setup": "", "sub": "interpret-trailers"}
 {"argv": ["column"], "env": {}, "filecfg": {}, "id": "ro-column-97", "objects": [], "ok": true, "ok_rc": [0], "rc": 0, "setup": "", "sub": "column"}
 {"argv": ["verify-pack", "-v", "../p.idx"], "env": {}, "filecfg": {}, "id": "ro-verify-pack-98", "objects": [], "ok": true, "ok_rc": [0], "rc": 0, "setup": "git repack -q -a -d; cp .git/objects/pack/*.idx ../p.idx; cp .git/objects/pack/*.pack ../p.pack", "sub": "verify-pack"}
+{"argv": ["mktree"], "env": {}, "filecfg": {}, "id": "ro-mktree-99", "objects": [], "ok": true, "ok_rc": [0], "rc": 0, "setup": "git ls-tree HEAD > .git/lt", "sub": "mktree"}
+{"argv": ["merge-file", "-p", "a", "../a1", "../a2"], "env": {}, "filecfg": {}, "id": "ro-merge-file-100", "objects": [], "ok": true, "ok_rc": [0], "rc": 0, "setup": "cp a ../a1; cp a ../a2", "sub": "merge-file"}
+{"argv": ["mailinfo", "../msg", "../patch"], "env": {}, "filecfg": {}, "id": "ro-mailinfo-101", "objects": [], "ok": true, "ok_rc": [0], "rc": 0, "setup": "", "sub": "mailinfo"}
+{"argv": ["show-index"], "env": {}, "filecfg": {}, "id": "ro-show-index-102", "objects": [], "ok": true, "ok_rc": [0], "rc": 0, "setup": "git repack -q -a -d; cp .git/objects/pack/*.idx .git/p.idx", "sub": "show-index"}
+{"argv": ["whatchanged", "--i-still-use-this", "-1"], "env": {}, "filecfg": {}, "id": "ro-whatchanged-103", "objects": [], "ok": true, "ok_rc": [0], "rc": 0, "setup": "", "sub": "whatchanged"}
+{"argv": ["fmt-merge-msg"], "env": {}, "filecfg": {}, "id": "ro-fmt-merge-msg-104", "objects": [], "ok": true, "ok_rc": [0], "rc": 0, "setup": "git fetch -q . topic", "sub": "fmt-merge-msg"}

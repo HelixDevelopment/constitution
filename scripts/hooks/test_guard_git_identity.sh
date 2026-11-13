@@ -226,7 +226,10 @@ expect "pre cd missing dir, env stated" 2 run_pre "cd $SB/not-there && $EV git c
 expect "pre --author search form, env stated" 2 run_pre "$EV git commit --author=Someone -m hi"
 expect "pre env -i clears hook GIT_*"   0 run_pre_env GIT_AUTHOR_EMAIL="$BADMAIL" "env -i git $RC commit -m hi"
 XB="$SB/xbin"; mkdir -p "$XB"; printf '#!/bin/sh\nexit 0\n' > "$XB/git-zzz"; chmod +x "$XB/git-zzz"
-expect "pre external git-<sub> on hook PATH" 0 run_pre_env PATH="$XB:$PATH" "git zzz"
+# round 6: an external git-<sub> has no ground truth, so it is commit-class (it was allowed before)
+expect "pre external git-<sub> on hook PATH" 2 run_pre_env PATH="$XB:$PATH" "git zzz"
+expect_err "pre external git-<sub> reason" "no ground truth"
+expect "pre external git-<sub>, identity stated" 0 run_pre_env PATH="$XB:$PATH" "git $ID zzz"
 expect "pre external git-<sub>, command changed PATH" 2 run_pre_env PATH="$XB:$PATH" "PATH=/usr/bin:/bin git zzz"
 # kept round-3 paths, each with an unstated identity (or a value from the hook environment)
 expect "pre commit inside \$(...), not stated" 2 run_pre "echo \"\$(git commit -m hi)\""
@@ -434,9 +437,31 @@ for w in "notes add -m x" "notes prune" "stash" "rebase main" "am x.patch" "merg
   pre "git $w" >"$SB/p_w.json"
   expect "R6 F13 no python3: git $w" 2 env PATH="$NOPYP" "$GUARD" <"$SB/p_w.json"
 done
-for w in "status" "log -1" "diff" "show HEAD" "rev-parse HEAD" "ls-files" "branch -a" "fetch" "push"; do
+for w in "status" "log -1" "diff" "show HEAD" "rev-parse HEAD" "ls-files" "branch -a"; do
   pre "git $w" >"$SB/p_w.json"
   expect "R6 F13 no python3: git $w allowed" 0 env PATH="$NOPYP" "$GUARD" <"$SB/p_w.json"
+done
+# each commit-class word on its own: the only git word is a safe form, the commit word follows a
+# quoted git (gi''t) that no word scan sees (RV16)
+for w in commit merge cherry-pick revert am rebase pull commit-tree tag stash notes replay fast-import \
+         hash-object mktag replace; do
+  pre "git status; gi''t $w x" >"$SB/p_w.json"
+  expect "R6 F13 no python3: quoted git $w" 2 env PATH="$NOPYP" "$GUARD" <"$SB/p_w.json"
+done
+printf '{"tool_name":"Bash","cwd":"/","tool_input":{"command":"git status\\ncommit -m hi"}}' >"$SB/p_nl2.json"
+expect "R6 F3 no python3: bare newline before commit" 2 env PATH="$NOPYP" "$GUARD" <"$SB/p_nl2.json"
+printf '{"tool_name":"Bash","cwd":"/srv/git/repo","tool_input":{"command":"ls -la"}}' >"$SB/p_cwd.json"
+expect "R6 F3 no python3: git in cwd only" 0 env PATH="$NOPYP" "$GUARD" <"$SB/p_cwd.json"
+for c in '"$G" mktag' '${G} commit -m x' "\$G replay --onto a b"; do
+  pre "$c" >"$SB/p_e.json"
+  expect "R6 F3 no python3: expansion then commit word: $c" 2 env PATH="$NOPYP" "$GUARD" <"$SB/p_e.json"
+done
+pre "echo merge done" >"$SB/p_e.json"
+expect "R6 F3 no python3: commit word, no git, no expansion" 0 env PATH="$NOPYP" "$GUARD" <"$SB/p_e.json"
+# fetch, push, clone and grep take an option that names a program (class P): refused without python3
+for w in "fetch" "push" "clone x y" "grep x" "remote add o ext::sh"; do
+  pre "git $w" >"$SB/p_w.json"
+  expect "R6 F13 no python3: git $w refused" 2 env PATH="$NOPYP" "$GUARD" <"$SB/p_w.json"
 done
 # ======================================================================= round 6: the commit-capability model
 # A git command is commit-class unless the generated capability table (ground truth:
@@ -444,7 +469,10 @@ done
 # its mode writes no commit and no tag object.
 CAPEV="$HERE/../../docs/qa/git_identity_guard/round6/ground_truth.jsonl"
 expect "R6 capability table matches the evidence" 0 python3 -I "$HERE/git_capability_table.py" --check "$GUARD" "$CAPEV"
-expect "R6 ground truth agrees with the guard" 0 python3 -I "$HERE/test_guard_git_identity_gt.py" "$GUARD" "$CAPEV"
+if python3 -I "$HERE/test_guard_git_identity_gt.py" "$GUARD" "$CAPEV" >"$SB/gt.out" 2>&1; then ok
+else bad "R6 ground truth disagrees with the guard: $(tail -n 5 "$SB/gt.out" | head -c 600)"; fi
+GTC="$(sed -n 's/^gt cases \([0-9]*\) .*/\1/p' "$SB/gt.out")"
+if [ "${GTC:-0}" -ge 273 ]; then ok; else bad "R6 ground truth replayed fewer cases than expected (${GTC:-0})"; fi
 expect "R6 explain-git answers" 0 bash -c 'printf "%s\n" "{\"argv\": [\"notes\", \"prune\", \"-n\"], \"filecfg\": {}}" | "$1" --explain-git' _ "$GUARD"
 if grep -q '"mode": "prune-dry"' "$SB/out"; then ok; else bad "R6 explain-git mode of notes prune -n: $(cat "$SB/out")"; fi
 # F1 notes prune writes a notes commit (dry runs do not)
@@ -477,6 +505,71 @@ expect "R6 F2 bisect run git commit"            2 run_pre "git bisect run sh -c 
 expect "R6 F2 bisect run plain"                 0 run_pre "git bisect run make test"
 expect "R6 F2 submodule foreach git commit"     2 run_pre "git submodule foreach 'git commit -m x'"
 expect "R6 F2 submodule foreach plain"          0 run_pre "git submodule foreach 'make test'"
+# round 6 (class inventory, docs/qa/git_identity_guard/round6/README.md): options and config keys that
+# name a program, on commands that do not commit themselves; ground truth: each one ran a placeholder commit
+expect "R6 P1 fetch --upload-pack runs git commit"     2 run_pre "git fetch --upload-pack 'git commit -qam x; true' ."
+expect_err "R6 P1 reason"                               "runs a commit-class git command"
+expect "R6 P2 fetch --upload-pack= form"               2 run_pre "git fetch --upload-pack='git commit -qam x; true' ."
+expect "R6 P3 fetch abbreviated --upload"              2 run_pre "git fetch --upload='git commit -qam x; true' ."
+expect "R6 P4 ls-remote --upload-pack"                 2 run_pre "git ls-remote --upload-pack 'git commit -qam x; true' ."
+expect "R6 P5 ls-remote --exec"                        2 run_pre "git ls-remote --exec='git commit -qam x; true' ."
+expect "R6 P6 clone -u"                                2 run_pre "git clone -u 'git commit -qam x; true' . ../y"
+expect "R6 P7 clone --upload-pack"                     2 run_pre "git clone --upload-pack='git commit -qam x; true' . ../y"
+expect "R6 P8 push --receive-pack"                     2 run_pre "git push --receive-pack='git commit -qam x; true' . HEAD"
+expect "R6 P9 push --exec"                             2 run_pre "git push --exec='git commit -qam x; true' . HEAD"
+expect "R6 P10 send-pack --receive-pack"               2 run_pre "git send-pack --receive-pack='git commit -qam x; true' . HEAD"
+expect "R6 P11 archive --exec"                         2 run_pre "git archive --exec='git commit -qam x; true' --remote=. HEAD"
+expect "R6 P12 grep -O<pager>"                         2 run_pre "git grep -O'git commit -qam x; true' a"
+expect "R6 P13 grep --open-files-in-pager="            2 run_pre "git grep --open-files-in-pager='git commit -qam x; true' a"
+expect "R6 P14 difftool -x"                            2 run_pre "git $ID difftool -x 'git commit -qam x; true'"
+expect "R6 P15 pull --upload-pack, both stated"        2 run_pre "git $ID pull --upload-pack='git commit -qam x; true' ."
+expect "R6 P16 program option from an expansion"       2 run_pre "git fetch --upload-pack=\"\$P\" ."
+expect_err "R6 P16 reason"                              "comes from an expansion"
+expect "R6 P17 upload-pack program that is not git"   0 run_pre "git fetch --upload-pack=/srv/bin/upload ."
+expect "R6 P18 --no-upload-pack allowed"               0 run_pre "git fetch --no-upload-pack ."
+expect "R6 P19 after -- a word is not an option"       0 run_pre "git grep -e x -- '--open-files-in-pager=git commit'"
+expect "R6 P20 grep -O without a value allowed"        0 run_pre "git grep -O a"
+expect "R6 P21 grep -i -O bundled"                     2 run_pre "git grep -iO'git commit -qam x; true' a"
+expect "R6 P22 -c remote.*.uploadpack"                 2 run_pre "git -c remote.o.url=. -c remote.o.uploadpack='git commit -qam x; true' fetch o"
+expect "R6 P23 -c trailer.*.cmd"                       2 run_pre "git $ID -c trailer.t.cmd='git commit -qam x; true' commit --allow-empty -m m --trailer t=1"
+expect "R6 P24 -c core.alternateRefsCommand"           2 run_pre "git -c core.alternateRefsCommand='git commit -qam x; true' fetch ."
+expect "R6 P25 -c submodule.*.update !command"         2 run_pre "git $ID -c submodule.s.update='!git commit -qam x' submodule update"
+expect "R6 P26 -c submodule.*.update=rebase allowed"   0 run_pre "git $ID -c submodule.s.update=rebase submodule update"
+expect "R6 P27 ext:: transport"                        2 run_pre "git -c protocol.ext.allow=always fetch 'ext::sh -c git% commit% -qam% x'"
+expect_err "R6 P27 reason"                              "ext::"
+expect "R6 P28 ext:: transport, protocol default"      2 run_pre "git fetch 'ext::sh -c git% commit% -qam% x'"
+expect "R6 P29 -c protocol.ext.allow=always"           2 run_pre "git -c protocol.ext.allow=always fetch origin"
+expect "R6 P30 GIT_ALLOW_PROTOCOL with ext"            2 run_pre "GIT_ALLOW_PROTOCOL=ext:file git fetch origin"
+expect "R6 P31 -c protocol.ext.allow=never allowed"    0 run_pre "git -c protocol.ext.allow=never fetch origin"
+expect "R6 P32 plain fetch allowed"                    0 run_pre "git fetch origin"
+expect "R6 P33 -c web.browser"                         2 run_pre "git -c web.browser='git commit -qam x' help -w log"
+# round 6 discriminating tests: each pins one mechanism that another layer would otherwise mask
+# (found by the targeted mutation run; README section 6)
+expect "R6 D1 rebase --exec builtin without a row" 2 run_pre "git $RC rebase --exec 'git credential fill' main"
+expect "R6 D2 rebase --exec stated commit refused" 2 run_pre "git $RC rebase --exec 'git $RC commit --allow-empty -m x' main"
+expect_err "R6 D2 reason"                          "runs a commit-class git command"
+expect "R6 D2 rebase --exec make allowed"          0 run_pre "git $RC rebase --exec 'make test' main"
+expect "R6 D3 hook-env sequence editor commits"    2 run_pre_env GIT_SEQUENCE_EDITOR="sed -i '1i exec git commit --allow-empty -m injected'" "git $RC rebase -i main"
+expect "R6 D3 hook-env sequence editor true"       0 run_pre_env GIT_SEQUENCE_EDITOR=true "git $RC rebase -i main"
+expect "R6 D4 unreadable config, committer only"   2 run_pre "git $CID cherry-pick HEAD" "$UNR"
+expect_err "R6 D4 reason"                          "cannot be read"
+expect "R6 D4 unreadable config, both roles"       0 run_pre "git $RC cherry-pick HEAD" "$UNR"
+expect "R6 D5 unreadable config, ff-only"          2 run_pre "git merge --ff-only topic" "$UNR"
+expect "R6 D5 ff-only, autostash off by -c"        0 run_pre "git -c merge.autostash=false merge --ff-only topic" "$UNR"
+expect "R6 D6 hash-object unknown type stated"     2 run_pre "git $ID hash-object -w --literally -t mytype f"
+expect "R6 D7 unresolved word, hash-object"        2 run_pre "\"\$G\" hash-object -w -t commit f"
+expect "R6 D7 unresolved word, bare mktag"         2 run_pre "\"\$G\" mktag"
+expect "R6 D7 xargs git mktag"                     2 run_pre "printf x | xargs git mktag"
+for w in replay fast-import hash-object mktag replace; do
+  expect "R6 D7 unresolved word, $w"               2 run_pre "\"\$G\" $w x"
+done
+expect "R6 D7 echo mktag allowed"                  0 run_pre "echo mktag"
+expect "R6 D8 tag -s, no message"                  2 run_pre "git tag -s v1"
+expect "R6 D8 tag --sign, no message"              2 run_pre "git tag --sign v1"
+expect "R6 D8 tag -u, no message"                  2 run_pre "git tag -u KEY v1"
+expect "R6 D8 lightweight tag"                     0 run_pre "git tag v1"
+expect "R6 D9 submodule update checkout, not a program" 0 run_pre "git $CID -c submodule.s.update=checkout cherry-pick HEAD"
+expect "R6 D9 submodule update !command commits"   2 run_pre "git $CID -c submodule.s.update='!git commit -qam x' cherry-pick HEAD"
 expect "R6 F2 filter process, both stated"      0 run_pre "git $ID -c filter.f.process=fp merge --no-edit topic"
 expect "R6 F2 filter process runs commit"       2 run_pre "git $ID -c filter.f.clean='git commit -m x' add a"
 # F4 autostash writes a stash commit; rebase --root writes a squash-onto commit
