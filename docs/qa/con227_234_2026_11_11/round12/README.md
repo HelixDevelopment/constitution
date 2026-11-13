@@ -8,6 +8,8 @@
 | Status | PROVISIONAL (§11.4.290): the independent round-12 review is owed; the standing mutation run is PENDING (section 5) |
 | Rounds | past `R_max`, under the standing operator decision of 2026-11-11 (continue until GO); fresh fixer instance |
 
+*Correction (2026-11-13, round 13, F3 of the round-12 review):* the round-12 gate was not default-deny. Its parser read constructs it did not model without an error (here-document line joining, here-documents across `$(`, process substitution inside `[[ ]]`), and its rules for builtins, local programs and state were deny-lists: 32 reviewer fixtures in K2, K3, K4, K6 and K7 started a network program and passed it, and 8 of the reviewer's 11 narrowing mutants survived every suite (the round-12 review, F1 and F2). The message `unclassified command (default deny)` meant only that a command name outside the closed name lists is a finding. Round 13 replaces the gate with a byte pin of the reviewed scripts and a positive-shape analyser (`../round13/README.md`); this file is kept as it was, with this note. In particular, section 1 ("Every command in every context is classified", "a construct the parser does not model is a parse error") and the title are not true of the round-12 gate.
+
 This round answers the round-11 review, a NO-GO. Its blocking finding F1: `channel_census.py netgate` was called
 default-deny, but it kept only the command words `shutil.which()` found on the checking host and found command
 positions with a regular expression. A quoted, escaped, path or redirection-prefixed command word, a trap string,
@@ -82,6 +84,10 @@ gate (no `netgate` in it). Case C53 runs the gate in the tag, derive and publish
   `sqlite3 -safe ... '.shell git fetch'` (sqlite refuses it: checked live, "cannot run .shell in safe mode"), and
   `export -f` of a function: the function's body is classified where it is defined, so what it runs in another
   process is what the gate already checked.
+  *Correction (2026-11-13, round 13, F3 of the round-12 review):* "a function named `git`" was refused only
+  when it was defined at the top level before its use; the same name defined after its use, in a subshell or in
+  a dead branch (the reviewer's R03 to R05) passed the round-12 gate. In round 13 a function must be defined
+  once, at the top level, before every call that can reach it (`../round13/class_inventory.md`, K10).
 
 ## 4. The six suites, twice
 

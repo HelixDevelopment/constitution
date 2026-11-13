@@ -447,20 +447,26 @@ python3 -I "$HERE/channel_census.py" lint "$HERE/channels.tsv" "$l1t/needle.sh" 
 rm -rf -- "${l1t:?}"
 # C53 (round 12, F1 of the round-11 review): the network-spawn gate (tests/release/channel_census.py netgate) over
 # this copy of the script and the helper library it loads: every network child goes through rc_net and every command
-# is classified by its syntax alone, default deny, with an empty PATH (no lookup on the host). A git started any
+# is classified by its syntax alone (an unclassified command word is a finding; round 13: not a proof of default
+# deny over bash, see test_channel_census.sh part 2c), with an empty PATH (no lookup on the host). A git started any
 # other way (command -p git, "git", a redirection before git, /usr/bin/git, an absent program) is a finding here,
 # also where the runtime recorders cannot see it (command -p and a path bypass the recorders on PATH). The number of
 # network calls through rc_net is a positive needle, and a copy with "command -p git status" appended is a control
 # needle that must be a finding.
+# Round 13: the gate runs in analyser mode (--pin TABLE --analyser-only; the name list and the awk and sed
+# programs of the pin still apply): this suite tests mutated copies, and the byte pin of the real scripts is
+# checked by test_channel_census.sh part 2d. The library is copied next to the copy, so the appended line is
+# the only finding.
 c53py="$(command -v python3)"; c53d="$(mktemp -d "${TMPDIR:-/tmp}/c53.XXXXXX")"; : "${c53d:?}"
-o53="$(env -i PATH=/nonexistent LANG=C.UTF-8 "$c53py" -I "$HERE/channel_census.py" netgate "$S" "$(dirname "$S")/release/redact_cut.sh" 2>&1)"; r53=$?
+o53="$(env -i PATH=/nonexistent LANG=C.UTF-8 "$c53py" -I "$HERE/channel_census.py" netgate --pin "$HERE/netgate_pin.tsv" --analyser-only "$S" "$(dirname "$S")/release/redact_cut.sh" 2>&1)"; r53=$?
 n53="$(printf '%s\n' "$o53" | sed -n 's/^NETGATE .*network_through_rc_net=\([0-9]*\).*/\1/p')"
 [ "$r53" -eq 0 ] && ok "C53 netgate: $(basename "$S") and its library start every network child through rc_net, every command classified ($(printf '%s\n' "$o53" | tail -n 1))" \
   || bad "C53 netgate rc=$r53: $(printf '%s\n' "$o53" | grep -E '^FINDING|BLIND' | head -n 3 | tr '\n' ' ')"
 [ "${n53:-0}" -ge 3 ] && ok "C53 netgate: ${n53} network calls are seen through rc_net (positive needle)" || bad "C53 netgate: network count ${n53:-none} (blind?)"
-cp -- "$S" "$c53d/$(basename "$S")"; printf '%s\n' 'command -p git status' >>"$c53d/$(basename "$S")"
-o53c="$(env -i PATH=/nonexistent LANG=C.UTF-8 "$c53py" -I "$HERE/channel_census.py" netgate "$c53d/$(basename "$S")" "$(dirname "$S")/release/redact_cut.sh" 2>&1)"; r53c=$?
-[ "$r53c" -eq 1 ] && printf '%s\n' "$o53c" | grep -q 'network command outside rc_net: .* git' && ok "C53 netgate control needle: a command -p git appended to a copy is a finding" \
+mkdir -p -- "$(dirname "$c53d/release/redact_cut.sh")"; cp -- "$(dirname "$S")/release/redact_cut.sh" "$c53d/release/redact_cut.sh"; cp -- "$S" "$c53d/$(basename "$S")"; printf '%s\n' 'command -p git status' >>"$c53d/$(basename "$S")"
+o53c="$(env -i PATH=/nonexistent LANG=C.UTF-8 "$c53py" -I "$HERE/channel_census.py" netgate --pin "$HERE/netgate_pin.tsv" --analyser-only "$c53d/$(basename "$S")" "$c53d/release/redact_cut.sh" 2>&1)"; r53c=$?
+[ "$r53c" -eq 1 ] && printf '%s\n' "$o53c" | grep -q "^FINDING builtin command other than command -v NAME: $(basename "$S"):[0-9]* | key=483e5249\$" \
+  && printf '%s\n' "$o53c" | grep -q '^NETGATE .* findings=1$' && ok "C53 netgate control needle: a command -p git appended to a copy is the only finding" \
   || bad "C53 netgate control needle: an appended command -p git is not a finding (rc $r53c)"
 rm -rf -- "${c53d:?}"
 [ "$skipped" -eq 0 ] || echo "SKIPPED: $skipped case(s) did not run (see the SKIP lines); the result does not cover them"

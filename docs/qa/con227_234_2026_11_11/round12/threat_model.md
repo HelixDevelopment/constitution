@@ -8,6 +8,8 @@
 | Status | PROVISIONAL (§11.4.290): the independent round-12 review is owed |
 | Evidence class | gate logic and UNIT/fixture (§11.4.289), plus the LIVE loopback sshd probe of round 11, re-run |
 
+*Correction (2026-11-13, round 13, F3 of the round-12 review):* the round-12 gate was not default-deny. Its parser read constructs it did not model without an error (here-document line joining, here-documents across `$(`, process substitution inside `[[ ]]`), and its rules for builtins, local programs and state were deny-lists: 32 reviewer fixtures in K2, K3, K4, K6 and K7 started a network program and passed it, and 8 of the reviewer's 11 narrowing mutants survived every suite (the round-12 review, F1 and F2). The message `unclassified command (default deny)` meant only that a command name outside the closed name lists is a finding. Round 13 replaces the gate with a byte pin of the reviewed scripts and a positive-shape analyser (`../round13/README.md`); this file is kept as it was, with this note. The title, section 2 ("A construct it does not model is a parse error", rule 5, "a finding in every form", "in any arithmetic context") and the limit "A construct outside it is a parse error" in section 4 are not true of the round-12 gate.
+
 ## 1. What the round-11 review found, and the round-12 answer
 
 | Id | Finding | Answer | Evidence |
