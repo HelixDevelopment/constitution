@@ -63,6 +63,17 @@
 # prefixes), K1-K15 (the SendEnv refusal), L1-L3 (the locale grammar), NG1 (glob) and CW1-CW10 (every other credential
 # word). A mutant name used twice is now counted stale (dupname).
 #
+# Round 11 (structural, R10-1 and R10-2 of the round-10 review, docs/qa/con227_234_2026_11_11/round11/mutants.md):
+# every network child is started through rc_net (a fixed, value-checked network allow-list), and the round-10
+# SendEnv reader is removed. T3, T4, T6, U7, X8, X9b, Y6, Z6 (their line now says rc_net) are re-applied to the same
+# line; Z1 is re-applied to the lockdown list (the network list has its own mutant NN2); B5 and RR10 are re-applied
+# to the codeset check of the locale grammar; K7-K15 are retired with the reader they mutated (each is mapped in
+# mutants.md to the rc_net mutant that kills the same property). The reviewer's round-10 mutants R01-R22 are adopted
+# as RT01-RT22 where their code still exists (RT12 and RT20 recorded equivalent with their probes; R01-R11, R14-R16
+# and R22 mutated the removed reader: N/A, mapped in mutants.md); the fixer adds NN1-NN16 (rc_net, its call sites and
+# the locale grammar) and GN1-GN6 (the network-spawn gate, channel_census.py netgate, run against
+# tests/release/test_channel_census.sh with CEN_PY).
+#
 # Usage: bash tests/release/test_release_tooling_mutations.sh [--only NAME]   (round 8, N5: a NAME that is no mutant
 # and not "control" exits 2; the suites run with RELEASE_TESTS_ALLOW_SKIP=1, N6)
 # Exit 0 when the control passes and every mutant is killed or (meq lines only) recorded equivalent with its probe;
@@ -102,6 +113,8 @@ HUPIGN=0; if hup_ignored; then HUPIGN=1; echo "SKIP: SIGHUP is ignored in this p
 TAR="$ROOT/scripts/release/tag_and_release.sh"; DRF="$ROOT/scripts/release/derive_release_facts.sh"
 RRE="$ROOT/scripts/release/render_release_entry.py"
 LIB="$ROOT/scripts/release/redact_cut.sh"; PUB="$ROOT/scripts/release_publish_gitea.sh"
+CENPY="$HERE/channel_census.py"   # round 11: the network-spawn gate, mutated in a copy and passed as CEN_PY
+ECPY="$HERE/env_census.py"   # round 11: the runtime recorder, mutated in a copy and passed as ENV_CENSUS_PY (race check)
 EAL="$HERE/env_allow.sh"   # round 9: the suites' helper (suite_exit, E1), mutated in a copy and passed as ENV_ALLOW_LIB
 # place SRC (a script, or the helper) into its own directory D with the helper where the scripts look for
 # it (beside the release scripts, and under release/ for the publisher); the helper copy is the mutated one
@@ -139,7 +152,9 @@ suite_for() { case "$1" in *tag_and_release.sh) echo "TAR_SCRIPT $HERE/test_tag_
   *release_publish_gitea.sh) echo "PUBLISH_SCRIPT $HERE/test_publish_gitea.sh" ;;
   *derive_release_facts.sh) echo "DRF_SCRIPT $HERE/test_derive_release_facts.sh" ;;
   *render_release_entry.py) echo "RRE_SCRIPT $HERE/test_render_release_entry.sh" ;;
-  *env_allow.sh) echo "ENV_ALLOW_LIB $HERE/test_channel_census.sh" ;; esac; }
+  *env_allow.sh) echo "ENV_ALLOW_LIB $HERE/test_channel_census.sh" ;;
+  *channel_census.py) echo "CEN_PY $HERE/test_channel_census.sh" ;;
+  *env_census.py) echo "ENV_CENSUS_PY $HERE/test_redact_cut.sh" ;; esac; }
 runs() { # runs SCRIPTCOPY ORIGINAL -> rc of the matching suite against the copy
   local v t c="$1" tmp; read -r v t <<<"$(suite_for "$2")"
   # every suite run gets its own TMPDIR inside $W, so files a mutant leaves behind (a kept run directory,
@@ -157,12 +172,12 @@ runs() { # runs SCRIPTCOPY ORIGINAL -> rc of the matching suite against the copy
 hupskip() { grep -q '^SKIP .*HUP' "$W/last.out"; }
 
 # control: unmodified copies pass their suites
-for f in "$TAR" "$DRF" "$RRE" "$PUB" "$LIB" "$EAL"; do
+for f in "$TAR" "$DRF" "$RRE" "$PUB" "$LIB" "$EAL" "$CENPY" "$ECPY"; do
   [ -n "$ONLY" ] && [ "$ONLY" != control ] && continue
   [ -n "${STALE_ONLY:-}" ] && continue   # round 7: STALE_ONLY checks the replaced texts only (no suite runs)
   cpy="$(setup_dir "$W/ctrl_$(basename "$f")" "$f")"
   if runs "$cpy" "$f"; then echo "PASS control $(basename "$f") passes its suite"
-  else ctrl_bad=$((ctrl_bad+1)); echo "FAIL control $(basename "$f") does not pass its suite: $(tail -n 1 "$W/last.out")"; fi
+  else ctrl_bad=$((ctrl_bad+1)); echo "FAIL control $(basename "$f") does not pass its suite: $(tail -n 1 "$W/last.out") [failing checks: $(grep -a '^FAIL' "$W/last.out" | cut -c1-200 | tr '\n' '|')]"; fi
 done
 
 # round 10: a mutant name used twice is an error (the round-9 review's Q1, Q4, Q5 and Q11 collided with the round-4
@@ -208,10 +223,10 @@ mp() { # mp NAME PATTERN SRC OLD NEW [OLD2 NEW2 ...]: killed only when the suite
 # --- reviewer mutants of the v73.4 review, verbatim (T2-T6, D1, D5); T5 re-applied to the CON-233 rc 3 line ---
 m T2 "$TAR" 'is_ok() { local s; s="$(remote_state "$1")"; [ "$s" = "$SHA $TAGOBJ $SHA" ]; }' \
             'is_ok() { local s; s="$(remote_state "$1")"; [ "${s%% *}" = "$SHA" ]; }'
-m T3 "$TAR" '    [ "$ro" = "$(git rev-parse "refs/tags/$TAG")" ] || abort "$r has a different $TAG object ($ro); never replaced (§11.4.113)"' \
+m T3 "$TAR" '    [ "$ro" = "$(rc_net git rev-parse "refs/tags/$TAG")" ] || abort "$r has a different $TAG object ($ro); never replaced (§11.4.113)"' \
             '    true'
-m T4 "$TAR" '[ -z "$(git status --porcelain --untracked-files=normal 2>/dev/null)" ] || abort "working tree is not clean"' 'true'
-m T6 "$TAR" '[ "$(git rev-parse HEAD)" = "$SHA" ] || abort "HEAD $(git rev-parse HEAD) != $SHA"' 'true'
+m T4 "$TAR" '[ -z "$(rc_net git status --porcelain --untracked-files=normal 2>/dev/null)" ] || abort "working tree is not clean"' 'true'
+m T6 "$TAR" '[ "$(rc_net git rev-parse HEAD)" = "$SHA" ] || abort "HEAD $(rc_net git rev-parse HEAD) != $SHA"' 'true'
 GT='        3) if printf '"'"'%s\n'"'"' "$x_gitea" | grep -q '"'"'^SKIPPED-NO-TOKEN:'"'"'; then gap'
 m T5 "$TAR" "$GT" '        3) if true; then printf "OK RELEASE $spec SKIPPED-OR-REFUSED rc=3 (token absent or precondition)"; gap'
 m D1 "$DRF" "coalesce(closure_date,'') > '\$PREV_DATE'" "coalesce(closure_date,'') >= '\$PREV_DATE'"
@@ -296,7 +311,7 @@ m V4 "$LIB" '        lim = length(line)   # R2, R5 and R6 scan the whole line' '
 m V5 "$LIB" 'each("bearer[ \t]+' 'each("bearer[ ]+'                                                            # Bearer + TAB missed
 m V8 "$TAR" '        *) fail "RELEASE $spec failed rc=$rc: $gmsg" ;;' '        *) fail "RELEASE $spec failed rc=$rc: $x_gitea" ;;'   # raw publisher stderr on the failure branch
 m V11 "$LIB" '    { t = t " " tolower($0) }' '    NR == 1 { t = tolower($0) }'                                  # classifier reads the first line only (the round-4 V11 was "no line join"; oneline is gone)
-m V12 "$PUB" 'rc_git_env   # no git trace anywhere' ':   # no git trace anywhere'                           # publisher keeps the caller's git trace settings
+meq V12 "$PUB" 'rc_git_env   # no git trace anywhere' ':   # no git trace anywhere' 'round 11: rc_env_clean runs before rc_git_env and its lockdown list holds no GIT_TRACE* or GIT_CURL_VERBOSE name (RELEASE_ENV_KEEP refuses every GIT_* name), so no child inherits a caller trace name; every git call goes through rc_net (netgate: 128 sites, 0 findings), and rc_net exports GIT_TRACE_REDACT=1 GIT_TERMINAL_PROMPT=0 GIT_TRACE2*=0 itself; the suites set a caller GIT_TRACE=1 GIT_TRACE_REDACT=0 GIT_TERMINAL_PROMPT=1 (publish 19, tag C26 C34) and git still sees redact=1 prompt=0 trace=unset; rc_git_env is kept as defence in depth (11.4.124); docs/qa/con227_234_2026_11_11/round11/race/v12_x18_equivalence.txt'
 m V13 "$TAR" ': "${RUNDIR:?}"; chmod 700 "$RUNDIR"' ': "${RUNDIR:?}"; chmod 755 "$RUNDIR"'                  # run directory readable by others
 m V13b "$PUB" 'chmod 700 "$W"' 'chmod 755 "$W"'
 m V13c "$DRF" 'DB="${DBDIR:?}/items.db"; chmod 700 "$DBDIR"' 'DB="${DBDIR:?}/items.db"; chmod 755 "$DBDIR"'
@@ -308,8 +323,8 @@ m U3 "$LIB" 'GIT_TRACE*|GIT_CURL_VERBOSE) unset "$v"' 'GIT_NO_SUCH_VARIABLE_) un
 m U4 "$TAR" '[[ $spec =~ $RE_GH || $spec =~ $RE_GL || $spec =~ $RE_GT ]] || die_usage' 'true || die_usage'   # any --release spec accepted
 m U5 "$TAR" 'else die_usage "unknown argument (not shown: it is not shaped like an option)"; fi ;;' 'else die_usage "unknown argument: $1"; fi ;;'
 m U6 "$TAR" 'timeout -k 10 "$NET_TIMEOUT" "$@"' '"$@"'   # round 6: re-applied, --foreground is gone;                                           # network commands unbounded
-m U7 "$PUB" 'x_curl="$(printf '"'"'header = "Authorization: token %s"\n'"'"' "$_rpg_tok" | curl "${args[@]}"' \
-            'printf '"'"'header = "Authorization: token %s"\n'"'"' "$_rpg_tok" >"$W/k.cfg"; x_curl="$(curl -K "$W/k.cfg" "${args[@]}"'   # token in a file
+m U7 "$PUB" 'x_curl="$(printf '"'"'header = "Authorization: token %s"\n'"'"' "$_rpg_tok" | rc_net curl "${args[@]}"' \
+            'printf '"'"'header = "Authorization: token %s"\n'"'"' "$_rpg_tok" >"$W/k.cfg"; x_curl="$(rc_net curl -K "$W/k.cfg" "${args[@]}"'   # token in a file
 m U8 "$TAR" "elif [ -z \"\${1:-}\" ]; then printf -- '-'; else printf 'NOT-AN-OBJECT-ID'; fi; }" "else printf '%s' \"\${1:--}\"; fi; }"   # server ids printed unvalidated
 m U9 "$TAR" '      [[ $id =~ ^[0-9]{1,20}$ ]] || id=""' '      :'                                              # GitHub id printed unvalidated
 m U10 "$LIB" "  else printf '<url not shown>'; fi" "  else printf '%s' \"\$1\"; fi"                         # rc_safe_url passes an unsafe URL through
@@ -328,7 +343,7 @@ m U17 "$DRF" '[[ $BASE =~ ^[A-Za-z0-9][A-Za-z0-9._/~^-]{0,199}$ ]] || die' 'true
 # rc_env_lockdown (recorded with its reason); X12b removes the lockdown too and is killed. Y1-Y18 are the fixer's own.
 mp X6 'X6 ' "$PUB" '[[ $id =~ ^[0-9]{1,20}$ ]] || die "unexpected release id' 'true || die "unexpected release id'   # re-applied: the round-6 check is a bash regex on one line of digits
 mp X7 C47 "$TAR" 'net() { nt git -c http.lowSpeedLimit=1000 -c http.lowSpeedTime=60 "$@"; }' 'net() { nt git "$@"; }'   # verbatim
-mp X9b 'token is in a file under TMPDIR|does not read -K' "$PUB" '-K - -X "$m"' '-K "$W/c.cfg" -X "$m"' '"$_rpg_tok" | curl "${args[@]}"' '"$_rpg_tok" >"$W/c.cfg"; curl "${args[@]}" </dev/null'   # X9 reordered so curl keeps -q first: the token in a file, killed by the TMPDIR census of case 17
+mp X9b 'token is in a file under TMPDIR|does not read -K' "$PUB" '-K - -X "$m"' '-K "$W/c.cfg" -X "$m"' '"$_rpg_tok" | rc_net curl "${args[@]}"' '"$_rpg_tok" >"$W/c.cfg"; rc_net curl "${args[@]}" </dev/null'   # X9 reordered so curl keeps -q first: the token in a file, killed by the TMPDIR census of case 17
 mp X10 X10 "$DRF" 'trap '"'"'exit 129'"'"' HUP; trap '"'"'exit 130'"'"' INT; trap '"'"'exit 143'"'"' TERM' :   # verbatim
 meq X12 "$PUB" 'unset -v _rpg_tok' : 'round 7: no caller _rpg_tok crosses the re-execution of rc_env_clean (it is not on the allow-list, so it is no "e" record) and the re-executed shell never exports it; round 6: rc_env_lockdown un-exports _rpg_tok (not on the allow-list, and RELEASE_ENV_KEEP refuses a name with TOK: redact case K3 _rpg_tok, mutant Y21), so a caller export reaches no child; X12b removes both and is killed by case 25'   # verbatim; equivalent under the lockdown
 mp X12b 'K3|29' "$PUB" 'unset -v _rpg_tok' : 'rc_env_clean "$_rpg_tv" "$@"; _rc=$?' '_rc=0'   # X12 with the clean environment (and its lockdown) removed too; round 7: re-applied to the rc_env_clean line
@@ -344,10 +359,10 @@ m X2 "$TAR" '"$(withheld git "$prc" "$(xcls "$x_push" "$prc")")"' '"$x_push"'   
 m X3 "$TAR" "  else printf '%s' \"\$1\" | rc_err_class; fi" "  else printf '%s' \"\$1\" | head -c 60; fi"     # class word bypassed (first bytes of stderr)
 m X4 "$PUB" 'cls="$(printf '"'"'%s'"'"' "$x_curl" | rc_err_class)"' 'cls="$(printf '"'"'%s'"'"' "$x_curl" | tr -d '"'"'\n'"'"')"'   # publisher class word bypassed
 m X5 "$TAR" "  printf '%s %s %s' \"\$(oid \"\$m\")\" \"\$(oid \"\$o\")\" \"\$(oid \"\$p\")\"" "  printf '%s %s %s' \"\$m\" \"\$o\" \"\$p\""   # ls-remote answer printed unvalidated
-m X8 "$PUB" '"$_rpg_tok" | curl "${args[@]}"' '"$_rpg_tok" >/dev/null; curl -H "Authorization: token $_rpg_tok" "${args[@]}" </dev/null'   # token back to curl argv
+m X8 "$PUB" '"$_rpg_tok" | rc_net curl "${args[@]}"' '"$_rpg_tok" >/dev/null; rc_net curl -H "Authorization: token $_rpg_tok" "${args[@]}" </dev/null'   # token back to curl argv
 mp X11 'X11' "$PUB" 'unset "$TOKEN_VAR" 2>/dev/null || true' ': "$TOKEN_VAR"'   # round 6: killed by case 28 (an allow-listed --token-var)                                          # caller token variable passed to children
 m X16 "$DRF" 'die "--base is not a revision name of [A-Za-z0-9._/~^-] (the value is not shown)" 2' 'die "--base is not a revision name: $BASE" 2'   # invalid value echoed
-m X18 "$TAR" 'rc_git_env   # no git trace anywhere, no terminal prompt, GIT_TRACE_REDACT=1' ':'               # tag script keeps caller git trace settings
+meq X18 "$TAR" 'rc_git_env   # no git trace anywhere, no terminal prompt, GIT_TRACE_REDACT=1' ':' 'round 11: rc_env_clean runs before rc_git_env and its lockdown list holds no GIT_TRACE* or GIT_CURL_VERBOSE name (RELEASE_ENV_KEEP refuses every GIT_* name), so no child inherits a caller trace name; every git call goes through rc_net (netgate: 128 sites, 0 findings), and rc_net exports GIT_TRACE_REDACT=1 GIT_TERMINAL_PROMPT=0 GIT_TRACE2*=0 itself; the suites set a caller GIT_TRACE=1 GIT_TRACE_REDACT=0 GIT_TERMINAL_PROMPT=1 (publish 19, tag C26 C34) and git still sees redact=1 prompt=0 trace=unset; rc_git_env is kept as defence in depth (11.4.124); docs/qa/con227_234_2026_11_11/round11/race/v12_x18_equivalence.txt'
 m X19 "$LIB" '  LC_ALL=C tr -d '"'"'\000'"'"' | LC_ALL=C awk '"'"'
     { t = t' '  LC_ALL=C tr -d '"'"'\000'"'"' | LC_ALL=C awk '"'"'
     { print; t = t'                                                                                              # classifier also echoes its input
@@ -357,7 +372,7 @@ mp Y2 'C4[348]' "$TAR" 'rc_env_clean "RELEASE_NET_TIMEOUT M3W_GITEA_TOKEN" "$@";
 mp Y3 'K3|29' "$PUB" 'rc_env_clean "$_rpg_tv" "$@"; _rc=$?' '_rc=0'   # K3: publisher lockdown removed (round 7: re-applied to the rc_env_clean line)
 mp Y4 'K3|L2' "$DRF" 'rc_env_clean "" "$@"; _rc=$?' '_rc=0'   # K3: derive lockdown removed (round 7: re-applied to the rc_env_clean line)
 mp Y5 'K1|C42' "$LIB" 'rc_url_has_userinfo() {' 'rc_url_has_userinfo() { return 1;'   # K1: userinfo check always allows
-mp Y6 'push URL' "$TAR" '; git remote get-url --push --all "$r" 2>/dev/null)' ')'   # K1: push URLs not checked
+mp Y6 'push URL' "$TAR" '; rc_net git remote get-url --push --all "$r" 2>/dev/null)' ')'   # K1: push URLs not checked
 mp Y7 'C4[48]' "$TAR" 'rc_env_clean "RELEASE_NET_TIMEOUT M3W_GITEA_TOKEN" "$@"; _rc=$?' 'rc_env_clean "RELEASE_NET_TIMEOUT M3W_GITEA_TOKEN" "$@"; _rc=$?; [ -n "${M3W_GITEA_TOKEN+x}" ] && export M3W_GITEA_TOKEN'   # K3: token exported to every child (round 7: re-applied after rc_env_clean)
 mp Y8 C44 "$TAR" 'x_gitea="$(pub "${args[@]}" 2>&1 >/dev/null)"' 'x_gitea="$(export M3W_GITEA_TOKEN; nt bash scripts/release_publish_gitea.sh "${args[@]}" 2>&1 >/dev/null)"'   # K3: publisher run under timeout(1), which then holds the token
 mp Y9 K3 "$LIB" '    [[ ${v^^} =~ TOK|SECRET|PASS|PWD|KEY|CRED|AUTH|COOKIE|SESSION|JWT|PROXY ]] && continue' '    :'   # K3: RELEASE_ENV_KEEP may name a credential
@@ -390,14 +405,14 @@ mp Y24 'L1 external command before rc_env_clean' "$DRF" '. "$(cd "$_rc_d" && pwd
 mp Y25 'L1 external command before rc_env_clean' "$DRF" 'rc_env_clean "" "$@"; _rc=$?' $'TODAY="${TODAY:-$(date +%F)}"\nrc_env_clean "" "$@"; _rc=$?'   # the round-6 K5 date fix undone (round 7: before rc_env_clean)
 # --- round 7 (structural, L1-L5 of the round-6 review): the reviewer's Z1-Z14 adopted verbatim (Z14: "set -a after
 # the lockdown" re-applied after the rc_env_clean block, the lockdown line it named runs inside rc_env_clean now) ---
-m Z1 "$LIB" 'GLAB_CONFIG_DIR GITLAB_HOST "' 'GLAB_CONFIG_DIR GITLAB_HOST M3W_GITEA_TOKEN "'
+m Z1 "$LIB" 'GLAB_CONFIG_DIR GITLAB_HOST " extra=""' 'GLAB_CONFIG_DIR GITLAB_HOST M3W_GITEA_TOKEN " extra=""'   # round 11: re-applied to the lockdown list (the network list: NN2)
 m Z2 "$LIB" $'  for v in $(compgen -e); do\n    # shellcheck disable=SC2163   # indirect on purpose: the variable NAMED by $v is un-exported' $'  for v in $(compgen -e); do\n    # shellcheck disable=SC2163   # indirect on purpose: the variable NAMED by $v is un-exported\n    case "$v" in LC_*|*_TOKEN) continue ;; esac'   # round 8: re-applied (the LC_* line is gone): a name pattern kept by the lockdown
 m Z3 "$LIB" '    case "$scheme" in http|https|ftp|ftps) return 0 ;; esac' '    case "$scheme" in ftp|ftps) return 0 ;; esac'
 m Z4 "$LIB" '    case "$ui" in *:*|*%3[Aa]*) return 0 ;; esac
     return 1' '    case "$ui" in *:*) return 0 ;; esac
     return 1'
 m Z5 "$LIB" 'scheme="${BASH_REMATCH[1],,}"' 'scheme="${BASH_REMATCH[1]}"'
-meq Z6 "$TAR" 'urls="$(git remote get-url --all "$r" 2>/dev/null;' 'urls="$(git remote get-url "$r" 2>/dev/null;' 'git fetch and ls-remote use only the first URL, and every URL a push uses is in get-url --push --all (round-6 review, measured on a remote with two URLs, with and without pushurl)'
+meq Z6 "$TAR" 'urls="$(rc_net git remote get-url --all "$r" 2>/dev/null;' 'urls="$(rc_net git remote get-url "$r" 2>/dev/null;' 'git fetch and ls-remote use only the first URL, and every URL a push uses is in get-url --push --all (round-6 review, measured on a remote with two URLs, with and without pushurl)'
 m Z7 "$PUB" 'unset "$TOKEN_VAR" 2>/dev/null || true' 'true'
 mp Z8 C49 "$TAR" 'timeout -k 10 "$NET_TIMEOUT" "$@"' 'timeout "$NET_TIMEOUT" "$@"'
 mp Z9 C49 "$TAR" '[ "$2" -eq 124 ] || [ "$2" -eq 137 ]' '[ "$2" -eq 124 ]'
@@ -445,7 +460,7 @@ mp B1 'N3|descriptor' "$LIB" 'clean) _rc_env_closefds "/proc/$$" || return 3; _r
 mp B2 'N2' "$LIB" $'  [ "$a0" = "$_RC_ENV_MARK" ] && return 4\n' $'\n'   # N2: no loop guard
 mp B3 'N4' "$LIB" $'  { [ "${#BASH_SOURCE[@]}" -ge 2 ] && [ "${BASH_SOURCE[1]}" = "$0" ] && [ "${BASH_SOURCE[-1]}" = "$0" ]; } || return 4\n' $'\n'   # N4: a sourced script re-executes its caller
 mp B4 'N1' "$LIB" '  local LC_ALL=C n="$1" x="$2" re' '  local LC_ALL=C n="$1" x="$2" re; return 0'   # N1: no value check at all
-mp B5 'N1' "$LIB" "(@[a-z0-9]{1,32})?)?\$'" "(@[a-z0-9]{1,32})?)?\$|^[A-Za-z0-9_.@\\ -]{0,64}\$'"   # re-applied (round 10: the locale grammar); N1: a locale value with a blank (a word after the locale)
+mp B5 'N1|R11' "$LIB" '[[ ${cs,,} =~ ^($_RC_LOCALE_CODESET)$ ]]' '[[ ${cs,,} =~ ^($_RC_LOCALE_CODESET)( .*)?$ ]]'   # re-applied (round 11: the closed codeset list); N1: a locale value with a blank (a word after the locale)
 mp B6 'class table' "$LIB" '  case "$x" in *[[:cntrl:]]*) return 1 ;; *://*@*) return 1 ;; esac' '  :'   # N1: no control-character or URL user-information check
 mp B7 'class table' "$LIB" '  [[ ${x,,} =~ gh[pousr]_[a-z0-9]{20}|github_pat_[a-z0-9_]{20}|glpat-[a-z0-9_-]{20} ]] && return 1' '  :'   # N1: no token-shape check
 mp B8 'SSH_AUTH_SOCK|class table' "$LIB" '[[ $x == /* ]] && [ -S "$x" ]; } ;;' '[[ $x == /* ]]; } ;;'   # N1: SSH_AUTH_SOCK need not be a socket
@@ -460,7 +475,7 @@ m RR5 "$LIB" '|glpat-[a-z0-9_-]{20} ]] && return 1' ' ]] && return 1'   # R5: no
 m RR6 "$LIB" '=~ gh[pousr]_[a-z0-9]{20}|' '=~ gh[p]_[a-z0-9]{20}|'   # R6: only ghp_
 m RR8 "$LIB" '[[ $x == /* ]] && [ -S "$x" ]; } ;;' '[[ $x == /* ]] && [ -e "$x" ]; } ;;'   # R8: SSH_AUTH_SOCK any existing path
 m RR9 "$LIB" $'  [ "${#x}" -le 4096 ] || return 1\n' $'\n'   # R9: no 4096-byte cap
-m RR10 "$LIB" "(@[a-z0-9]{1,32})?)?\$'" "(@[a-z0-9]{1,32})?)?\$|^[A-Za-z0-9_.@:/-]{0,64}\$'"   # re-applied (round 10: the locale grammar); R10: a locale value may hold : and /
+mp RR10 'R11 not a locale' "$LIB" '[[ ${cs,,} =~ ^($_RC_LOCALE_CODESET)$ ]]' '[[ ${cs,,} =~ ^($_RC_LOCALE_CODESET)([:/].*)?$ ]]'   # re-applied (round 11: the closed codeset list); R10: a locale value may hold : and /
 m RD1 "$DRF" 'case "$ref" in ""|"refs/remotes/$r/main"' 'case "$ref" in "refs/remotes/$r/main"'   # D1: an empty ref line counted
 m RE1 "$EAL" '[ "${RELEASE_TESTS_ALLOW_SKIP:-}" = 1 ]' '[ -n "${RELEASE_TESTS_ALLOW_SKIP:-}" ]'   # E1: any non-empty value allows skips
 # --- round 9: the fixer's own mutants on the descriptor close (F1, G1-G10) and RELEASE_ENV_KEEP (F7, H1-H4) ---
@@ -496,15 +511,9 @@ mp K3 'K10 R9-1' "$LIB" 'in LANG*|LC_*|COLORTERM|NO_COLOR) continue' 'in LANG*|L
 mp K4 'K10 R9-1' "$LIB" 'in LANG*|LC_*|COLORTERM|NO_COLOR) continue' 'in LANG*|LC_*|COLORTERM) continue'   # NO_COLOR not refused
 mp K5 'K10 R9-1|K10 census' "$LIB" '    case "${v^^}" in LANG*|LC_*|COLORTERM|NO_COLOR) continue ;; esac' '    :'   # the static SendEnv class removed (the run-time patterns of this host's ssh_config still refuse some)
 mp K6 'K10 R9-1' "$LIB" '    case "${v^^}" in LANG*|LC_*|COLORTERM|NO_COLOR) continue ;; esac' '    case "$v" in LANG*|LC_*|COLORTERM|NO_COLOR) continue ;; esac'   # case-sensitive: lc_zz10 kept
-mp K7 'K10 R9-1' "$LIB" '    [ "$ok" = 1 ] || continue' '    :'   # the run-time SendEnv patterns not applied
-mp K8 'K10 R9-1' "$LIB" '    [ "$_RC_SENDENV_BLIND" = 0 ] || continue' '    :'   # an unreadable configuration not refused (fail open)
-mp K9 'K10 R9-1' "$LIB" '        include)' '        include_off)'   # Include lines not followed
-mp K10 'K10 R9-1' "$LIB" '    case "$1" in -F)' '    case "$1" in -Foff)'   # the -F file of GIT_SSH_COMMAND not read
-mp K11 'K10 R9-1' "$LIB" '  case "$low" in *sendenv*) _RC_SENDENV_BLIND=1 ;; esac' '  :'   # SendEnv on the GIT_SSH_COMMAND line not refused
-mp K12 'K10 R9-1' "$LIB" 'case "$w" in *sendenv*) _RC_SENDENV_BLIND=1 ;; esac' ':'   # SendEnv in a git configuration file not refused
-mp K13 'K10 R9-1' "$LIB" '_RC_SENDENV_PATS $a"; else _RC_SENDENV_BLIND=1; fi' '_RC_SENDENV_PATS $a"; fi'   # an unreadable SendEnv pattern dropped silently
-mp K14 'K10 R9-1' "$LIB" '  [ -n "$ph" ] && [ "$ph" != "${HOME:-}" ] && files+=("U:$ph/.ssh/config")' '  :'   # the passwd home's ssh config not read
-mp K15 'K10 census|K10 R9-1' "$LIB" '  files=("S:/etc/ssh/ssh_config")' '  files=()'   # /etc/ssh/ssh_config not read
+# K7-K15 (round 10) are retired in round 11: they mutated the SendEnv reader (_rc_env_sendenv, _rc_env_sendenv_read,
+# _rc_env_pwhome), which is removed. The property they guarded, that no caller name reaches an ssh child, is held by
+# rc_net; mutants.md maps each of them to the NN mutant that kills the same property.
 mp L1 'F8' "$LIB" '      [ "${#x}" -le 64 ] && _rc_env_locale_ok "$x" ;;' '      [[ $x =~ ^[A-Za-z0-9_.@-]{0,64}$ ]] ;;'   # the round-9 locale class (a bare token kept)
 mp L2 'F8' "$LIB" '_rc_env_locale_ok "$e" || return 1' ':'   # LANGUAGE elements not checked
 mp L3 'F8' "$LIB" '        case "$rest" in *:*) rest="${rest#*:}" ;; *) rest="" ;; esac; done ;;' '        rest=""; done ;;'   # only the first LANGUAGE element checked
@@ -519,6 +528,48 @@ mp CW7 'K10 R9-4' "$LIB" '|AUTH|COOKIE|' '|AUTH|'   # COOKIE
 mp CW8 'K10 R9-4' "$LIB" '|COOKIE|SESSION|' '|COOKIE|'   # SESSION
 mp CW9 'K10 R9-4' "$LIB" '|SESSION|JWT|' '|SESSION|'   # JWT
 mp CW10 'K10 R9-4' "$LIB" '|JWT|PROXY ]]' '|JWT ]]'   # PROXY (the first form also removed JWT and was killed by ZW_JWT, not ZW_PROXY)
+# --- round 11: the reviewer's round-10 mutants R01-R22 adopted as RT* (see the header); R01-R11, R14-R16, R22: N/A ---
+meq RT12 "$PUB" 'HELP=0   # round 10 (R9-2): -h sets it; it is never taken from the caller' '# HELP=0 removed by reviewer mutant' 'rc_env_clean drops a caller HELP (the re-executed script starts from an empty environment and HELP is not in its READS), so HELP is unset and reads as 0 in the test [ "${HELP:-0}" ]; round-10 review probe: with HELP=1 in the caller the mutant prints "--tag is required", not the help'
+mp RT13 'R11' "$LIB" "_RC_LOCALE_CODESET='utf-?8|" "_RC_LOCALE_CODESET='[a-z]+:[a-z]+|utf-?8|"   # R13 re-applied to the closed codeset list: a codeset holding ":" (en_US.ab:cd) kept
+mp RT17 'descriptor' "$LIB" 'case "$n" in 0|1|2|9) continue ;; esac' 'case "$n" in 0|1|2|9|1[0-9]) continue ;; esac'   # R17 verbatim: descriptors 10-19 not closed
+mp RT18 'K10 R9-4' "$LIB" 'COOKIE|SESSION|JWT|PROXY ]]' 'COOKIE|SESSION|JWT ]]'   # R18 verbatim
+mp RT19 'F8|N1' "$LIB" '        case "$rest" in *:*) rest="${rest#*:}" ;; *) rest="" ;; esac; done ;;' '        rest=""; done ;;'   # R19 verbatim (the same replacement as L3)
+meq RT20 "$LIB" '      [ "${#x}" -le 64 ] && _rc_env_locale_ok "$x" ;;' '      [ "${#x}" -le 4096 ] && _rc_env_locale_ok "$x" ;;' 'round 11: the closed grammar of _rc_env_locale_ok accepts at most 3+1+3 language and territory bytes, a 14-byte codeset (ansi_x3.4-1968) and a 14-byte modifier (ijekavianlatin) with their separators: 37 bytes, so a value longer than 64 bytes is refused by the grammar whatever the cap; K11 R11 shows the reviewer value (69 bytes) refused and the longest kept value (lv11, under 64 bytes) kept'
+mp RT21 'K10 R9-1' "$LIB" 'case "${v^^}" in LANG*|LC_*|COLORTERM|NO_COLOR) continue ;; esac' 'case "${v^^}" in LANG*|LC_*) continue ;; esac'   # R21 verbatim
+# --- round 11: the fixer's own mutants NN1-NN16 (rc_net, its call sites, the locale grammar) ---
+mp NN1 'K11' "$LIB" $'rc_net() {\n  [ "$#" -ge 1 ] || return 125' $'rc_net() {\n  "$@"; return\n  [ "$#" -ge 1 ] || return 125'   # rc_net runs the command with the caller's environment
+mp NN2 'K11' "$LIB" '_RC_NET_KEEP=" PATH HOME TMPDIR' '_RC_NET_KEEP=" LANG USER TERM KEEPME PATH HOME TMPDIR'   # the network allow-list widened
+mp NN3 'K11 shape' "$LIB" '*" $_rc_v "*) _rc_env_shape_ok "$_rc_v" "${!_rc_v}" && continue ;; esac' '*" $_rc_v "*) continue ;; esac'   # no value check on the network list
+mp NN4 'K11 export disabled' "$LIB" "builtin printf 'rc_net: refused: a variable outside the network allow-list is still exported\n' >&2; builtin exit 125 ;;" ': ;;'   # the second census no longer refuses
+mp NN5 'K11 (not rebuilt|precondition)' "$LIB" '  [ "$_RC_ENV_STATE" = clean ] || { printf' '  [ "$_RC_ENV_STATE" = clean ] || true || { printf'   # the rc_env_clean precondition dropped
+mp NN6 'K11 IFS' "$LIB" "IFS=\$' \\t\\n'; set -f" 'set -f'   # the caller's IFS splits the name lists
+mp NN7 'K11 shadow' "$LIB" '      builtin export -n "$_rc_v" 2>/dev/null' '      export -n "$_rc_v" 2>/dev/null'   # a function named export replaces the builtin
+mp NN8 'C48 .*net' "$TAR" '  rc_net git tag -a "$TAG"' '  git tag -a "$TAG"'   # a call site outside rc_net (tag)
+mp NN9 'C48 .*net' "$TAR" 'then rc_net timeout -k 10 "$NET_TIMEOUT" "$@"; else rc_net "$@"; fi; }' 'then timeout -k 10 "$NET_TIMEOUT" "$@"; else "$@"; fi; }'   # nt without rc_net
+mp NN10 '29c' "$PUB" '"$_rpg_tok" | rc_net curl "${args[@]}"' '"$_rpg_tok" | curl "${args[@]}"'   # the publisher's curl outside rc_net
+mp NN11 'C52' "$TAR" '  rc_net bash scripts/badges/compute_badges.sh' '  bash scripts/badges/compute_badges.sh'   # the badge computer (it runs git) outside rc_net
+mp NN12 'R11|N-1' "$LIB" "_RC_LOCALE_CODESET='utf-?8|" "_RC_LOCALE_CODESET='[0-9a-f]{40}|utf-?8|"   # the closed codeset list widened (N-1: a 40-hex value)
+mp NN13 'L2 .*net' "$DRF" 'rc_net git show "$B:docs/workable_items.db"' 'git show "$B:docs/workable_items.db"'   # a derive git outside rc_net
+mp NN14 '29c' "$PUB" 'TARGET="$(rc_net git rev-list' 'TARGET="$(git rev-list'   # the publisher's git outside rc_net
+mp NN15 'K11 an exported function' "$LIB" '    for _rc_v in $(builtin compgen -A function); do builtin export -n -f "$_rc_v" 2>/dev/null; done' '    :'   # exported functions reach the network child
+mp NN16 'K11 .*LC_ALL' "$LIB" '    builtin export LC_ALL=C GIT_TRACE_REDACT=1' '    builtin export GIT_TRACE_REDACT=1'   # the LC_ALL=C constant dropped
+# --- round 11: the network-spawn gate (channel_census.py netgate), against tests/release/test_channel_census.sh ---
+mp GN1 'netgate' "$CENPY" '            if c == "`":
+                i = bq(i)
+                continue
+            if inner and c == "(":' '            if inner and c == "(":'   # backticks not read as code (a command in `...` is not seen)
+mp GN2 'netgate' "$CENPY" 'NETCMDS = {"git", "ssh",' 'NETCMDS = {"ssh",'   # git not a network command
+mp GN3 'netgate' "$CENPY" '        trusted = {"rc_net"}' '        trusted = {"rc_net", "nt", "net"}'   # nt and net trusted without reading their definitions
+mp GN4 'netgate' "$CENPY" '            if DYN.search(l) and' '            if False and DYN.search(l) and'   # a command in a variable not reported
+mp GN5 'netgate' "$CENPY" '            elif c not in LOCAL_OK:' '            elif False:'   # default deny dropped
+mp GN6 'netgate' "$CENPY" '            elif c in EXECWRAP:
+                if not any(' '            elif c in EXECWRAP:
+                if True or not any('   # every interpreter and exec wrapper allowed
+# round 11 (the recorder race found by the second suite run): EC1 restores the round-10 recorder (the block appended
+# to the shared log in several writes), EC2 writes the header line outside the private file; both must be caught by
+# the R11 RACE check of the redact suite (200 concurrent pairs, 0 misattributed records)
+mp EC1 'R11 RACE' "$ECPY" $'  done; } >"$t"\n[ -s "$t" ] || { printf \'env_census recorder: cannot write %%s\\\\n\' "$t" >&2; exit 125; }\n\'%(flock)s\' \'%(log)s\' \'%(cat)s\' "$t" >>\'%(log)s\' || { printf \'env_census recorder: append to the log failed\\\\n\' >&2; exit 125; }\n\'%(rm)s\' -f "$t"\n' $'  done; } >>\'%(log)s\'\n'
+mp EC2 'R11 RACE' "$ECPY" $'t=\'%(log)s.rec.\'$$\n{ printf \'== %%s\\\\n\' \'%(cmd)s\';' $'t=\'%(log)s.rec.\'$$\nprintf \'== %%s\\\\n\' \'%(cmd)s\' >>\'%(log)s\'\n{ :;'
 # round 8 (N5): --only NAME that names no mutant ran nothing; that is a usage error (exit 2), never a vacuous pass
 if [ -n "$ONLY" ] && [ "$ONLY" != control ] && [ "$matched" -eq 0 ]; then
   echo "FAIL --only $ONLY: no mutant has that name, nothing was run"

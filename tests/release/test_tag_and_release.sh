@@ -12,7 +12,11 @@
 # tests/release/env_allow.sh; RELEASE_TESTS_ALLOW_SKIP=1 makes a skip exit 0). Prints "RESULT: pass=N fail=M".
 set -u
 # round 6 (K3): the release scripts pass an allow-listed environment to their children; the state-file
-# variables of the test doubles are added to that list here (rc_env_lockdown refuses credential-like names)
+# variables of the test doubles are added to that list here (rc_env_lockdown refuses credential-like names).
+# Round 11: RELEASE_ENV_KEEP reaches LOCAL children only (the gitea publisher double here); git, gh, glab and
+# timeout run through rc_net, whose environment is the fixed network allow-list. Their doubles therefore read
+# their state from the file $W/.stubenv (written by mk for each scenario, a default per name that an exported
+# value of a local child overrides), never only from their environment.
 export RELEASE_ENV_KEEP="STUB_LOG STUB_STATE GITEA_MODE READY SEEN"
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"; ROOT="$(cd "$HERE/../.." && pwd)"
 S="${TAR_SCRIPT:-$ROOT/scripts/release/tag_and_release.sh}"
@@ -35,6 +39,7 @@ G=(git -c user.email=t@t -c user.name=t -c init.defaultBranch=main -c advice.det
 mkdir -p "$W/bin"
 cat >"$W/bin/gh" <<'SH'
 #!/bin/sh
+[ -r "${0%/*}/../.stubenv" ] && . "${0%/*}/../.stubenv"
 echo "gh $*" >>"$STUB_LOG"
 case "$1 $2" in
   "auth status") exit 0 ;;
@@ -50,6 +55,7 @@ exit 0
 SH
 cat >"$W/bin/glab" <<'SH'
 #!/bin/sh
+[ -r "${0%/*}/../.stubenv" ] && . "${0%/*}/../.stubenv"
 echo "glab $*" >>"$STUB_LOG"
 case "$1 $2" in
   "auth status") exit 0 ;;
@@ -64,8 +70,14 @@ chmod +x "$W/bin/gh" "$W/bin/glab"
 # mk <name> : fresh scenario with bare remotes r1 r2 and a work repo whose HEAD is the release commit
 mk() {
   D="$W/$1"; mkdir -p "$D"; : >"$D/stub.log"; : >"$D/stub.state"
+  # round 11: the state of the network doubles (they run through rc_net and do not get RELEASE_ENV_KEEP)
+  for v in STUB_LOG=stub.log STUB_STATE=stub.state SEEN=seen READY=ready NETLOG=net.log ENVLOG=env; do
+    printf ': "${%s:=%s}"\n' "${v%%=*}" "$D/${v#*=}"; done >"$W/.stubenv"
   "${G[@]}" init -q --bare "$D/r1.git"; "${G[@]}" init -q --bare "$D/r2.git"
   "${G[@]}" init -q "$D/w"
+  # round 11 (N-3 of the round-10 review): the work repository has its own fake identity, so the annotated tag the
+  # script makes needs no identity of the caller (no ~/.gitconfig: the suite runs with an empty HOME too)
+  git -C "$D/w" config user.email zz-tag-test@example.invalid; git -C "$D/w" config user.name zz-tag-test
   ( cd "$D/w" && printf '# Changelog\n\n## Unreleased — base\n' >CHANGELOG.md && "${G[@]}" add CHANGELOG.md && "${G[@]}" commit -q -m base \
     && "${G[@]}" remote add r1 "$D/r1.git" && "${G[@]}" remote add r2 "$D/r2.git" \
     && "${G[@]}" push -q r1 HEAD:refs/heads/main && "${G[@]}" push -q r2 HEAD:refs/heads/main \
@@ -247,7 +259,7 @@ fi
 # unredacted URL (the case of a git version or message that does not redact); every other git call
 # goes to the real git.
 REALGIT="$(command -v git)"; mkdir -p "$W/gitbin"
-printf '#!/bin/sh\nfor a in "$@"; do [ "$a" = fetch ] && { echo "fatal: unable to access '"'"'http://user:s3cr3tvalue@127.0.0.1:9/none.git/'"'"'" >&2; exit 128; }; done\nexec "%s" "$@"\n' "$REALGIT" >"$W/gitbin/git"
+printf '#!/bin/sh\n[ -r "${0%%/*}/../.stubenv" ] && . "${0%%/*}/../.stubenv"\nfor a in "$@"; do [ "$a" = fetch ] && { echo "fatal: unable to access '"'"'http://user:s3cr3tvalue@127.0.0.1:9/none.git/'"'"'" >&2; exit 128; }; done\nexec "%s" "$@"\n' "$REALGIT" >"$W/gitbin/git"
 chmod +x "$W/gitbin/git"
 mk c21; OUT="$(cd "$D/w" && PATH="$W/gitbin:$PATH" bash "$S" --tag "$TAG" --sha "$REL" --remotes "r1 r2" --no-badge-check 2>&1)"; RC=$?
 chk "C21 exit 1" "$RC" 1
@@ -257,7 +269,7 @@ printf '%s\n' "$OUT" | grep -q '^ABORT fetch of r1 main failed (git exit 128, re
 printf '%s\n' "$OUT" | grep -q 'unable to access\|127.0.0.1:9' && bad "C21 no byte of git's message is printed" || ok "C21 no byte of git's message is printed"
 # C21b a long message: the userinfo starts before byte 400 but its '@' falls past it (redact first, then cut)
 PAD="$(printf 'x%.0s' $(seq 1 370))"
-printf '#!/bin/sh\nfor a in "$@"; do [ "$a" = fetch ] && { echo "fatal: %s '"'"'https://user:SECRETTOKENVALUE1234567890@host.invalid/r.git'"'"'" >&2; exit 128; }; done\nexec "%s" "$@"\n' "$PAD" "$REALGIT" >"$W/gitbin/git"
+printf '#!/bin/sh\n[ -r "${0%%/*}/../.stubenv" ] && . "${0%%/*}/../.stubenv"\nfor a in "$@"; do [ "$a" = fetch ] && { echo "fatal: %s '"'"'https://user:SECRETTOKENVALUE1234567890@host.invalid/r.git'"'"'" >&2; exit 128; }; done\nexec "%s" "$@"\n' "$PAD" "$REALGIT" >"$W/gitbin/git"
 mk c21b; OUT="$(cd "$D/w" && PATH="$W/gitbin:$PATH" bash "$S" --tag "$TAG" --sha "$REL" --remotes "r1 r2" --no-badge-check 2>&1)"; RC=$?
 chk "C21b exit 1" "$RC" 1
 printf '%s\n' "$OUT" | grep -q 'SECRETTO' && bad "C21b long message: secret prefix not printed" || ok "C21b long message: secret prefix not printed"
@@ -265,7 +277,7 @@ printf '%s\n' "$OUT" | grep -q '^ABORT fetch of r1' && ok "C21b fetch abort (con
 
 # C21c (G1) a failed PUSH prints git's stderr redacted too: the git double answers push with an unredacted
 # URL whose password holds a raw "@" (G2); a second URL on the same line (G3, kills the g-flag mutant)
-printf '#!/bin/sh\nfor a in "$@"; do [ "$a" = push ] && { echo "fatal: unable to access '"'"'https://user:ZZPUSHSECRET@ZZRAWAT@h1.invalid/r.git/'"'"' and '"'"'http://v:ZZTWOSECRET@h2.invalid/q'"'"'" >&2; exit 128; }; done\nexec "%s" "$@"\n' "$REALGIT" >"$W/gitbin/git"
+printf '#!/bin/sh\n[ -r "${0%%/*}/../.stubenv" ] && . "${0%%/*}/../.stubenv"\nfor a in "$@"; do [ "$a" = push ] && { echo "fatal: unable to access '"'"'https://user:ZZPUSHSECRET@ZZRAWAT@h1.invalid/r.git/'"'"' and '"'"'http://v:ZZTWOSECRET@h2.invalid/q'"'"'" >&2; exit 128; }; done\nexec "%s" "$@"\n' "$REALGIT" >"$W/gitbin/git"
 mk c21c; OUT="$(cd "$D/w" && PATH="$W/gitbin:$PATH" bash "$S" --tag "$TAG" --sha "$REL" --remotes "r1 r2" --no-badge-check 2>&1)"; RC=$?
 chk "C21c exit 1" "$RC" 1
 printf '%s\n' "$OUT" | grep -q '^PUSH r1 failed (git exit 128, reason class: unknown; git.s own message is withheld' && ok "C21c push failure printed with its class (control)" || bad "C21c push failure printed with its class (control)"
@@ -275,14 +287,14 @@ printf '%s\n' "$OUT" | grep -q '^INFO r1: tag pushed only' && bad "C21c (G8) no 
 printf '%s\n' "$OUT" | grep -q '^INFO r1: .*NOT OK' && ok "C21c (G8) the INFO line says the push is NOT OK" || bad "C21c (G8) the INFO line says the push is NOT OK"
 # C21d (G1 class) uncaptured stderr of other git commands (here a fetch that prints a second line after exit-0 is not
 # an abort; the exit-time flush path) is redacted: the double prints an unredacted URL from "git merge-base"
-printf '#!/bin/sh\nfor a in "$@"; do [ "$a" = merge-base ] && { echo "warning: https://u:ZZEXTSECRET@h.invalid/x" >&2; break; }; done\nexec "%s" "$@"\n' "$REALGIT" >"$W/gitbin/git"
+printf '#!/bin/sh\n[ -r "${0%%/*}/../.stubenv" ] && . "${0%%/*}/../.stubenv"\nfor a in "$@"; do [ "$a" = merge-base ] && { echo "warning: https://u:ZZEXTSECRET@h.invalid/x" >&2; break; }; done\nexec "%s" "$@"\n' "$REALGIT" >"$W/gitbin/git"
 mk c21d; OUT="$(cd "$D/w" && PATH="$W/gitbin:$PATH" bash "$S" --tag "$TAG" --sha "$REL" --remotes "r1 r2" --no-badge-check --dry-run 2>&1)"; RC=$?
 chk "C21d dry-run still exit 0" "$RC" 0
 printf '%s\n' "$OUT" | grep -q 'ZZEXTSECRET' && bad "C21d exit-time stderr flush: no secret" || ok "C21d exit-time stderr flush: no secret"
 printf '%s\n' "$OUT" | grep -q 'https://<redacted>@h.invalid' && ok "C21d exit-time flush prints the redacted line (positive needle)" || bad "C21d exit-time flush prints the redacted line (positive needle)"
 # C21e (G4) the 400-byte cap: a 5000-byte unredactable message prints as exactly 400 bytes (control: it is printed)
 BIG="$(printf 'y%.0s' $(seq 1 5000))"
-printf '#!/bin/sh\nfor a in "$@"; do [ "$a" = fetch ] && { echo "%s" >&2; exit 128; }; done\nexec "%s" "$@"\n' "$BIG" "$REALGIT" >"$W/gitbin/git"
+printf '#!/bin/sh\n[ -r "${0%%/*}/../.stubenv" ] && . "${0%%/*}/../.stubenv"\nfor a in "$@"; do [ "$a" = fetch ] && { echo "%s" >&2; exit 128; }; done\nexec "%s" "$@"\n' "$BIG" "$REALGIT" >"$W/gitbin/git"
 mk c21e; OUT="$(cd "$D/w" && PATH="$W/gitbin:$PATH" bash "$S" --tag "$TAG" --sha "$REL" --remotes "r1 r2" --no-badge-check 2>&1)"; RC=$?
 printf '%s\n' "$OUT" | grep -q 'yyyyyyyyyy' && bad "C21e a 5000-byte git message: nothing of it printed" || ok "C21e a 5000-byte git message: nothing of it printed"
 printf '%s\n' "$OUT" | grep -q '^ABORT fetch of r1 main failed (git exit 128, reason class: unknown' && ok "C21e the abort names the class (control)" || bad "C21e the abort names the class (control)"
@@ -312,7 +324,7 @@ printf '%s\n' "$OUT" | grep -q 'access_token' && bad "C25b the parameter name is
 # C26 (H2/H3, Q3 Q7 Q8 Q9) nothing is left in TMPDIR after a success, a fetch failure, a push failure,
 # a failed fallback push and every gitea rc. Control needle: a git double records what TMPDIR holds while
 # the script runs (the run directory must be seen there, else the census would be blind).
-printf '#!/bin/sh\nfor a in "$@"; do [ "$a" = fetch ] && { ls -A "$TMPDIR" >>"$SEEN"; echo "redact=$GIT_TRACE_REDACT" >>"$SEEN"; echo "prompt=$GIT_TERMINAL_PROMPT" >>"$SEEN"; for d in "$TMPDIR"/tar_run.*; do [ -d "$d" ] && echo "mode=$(stat -c %%a "$d")" >>"$SEEN"; done; }; done\nexec "%s" "$@"\n' "$REALGIT" >"$W/gitbin/git"
+printf '#!/bin/sh\n[ -r "${0%%/*}/../.stubenv" ] && . "${0%%/*}/../.stubenv"\nfor a in "$@"; do [ "$a" = fetch ] && { ls -A "$TMPDIR" >>"$SEEN"; echo "redact=$GIT_TRACE_REDACT" >>"$SEEN"; echo "prompt=$GIT_TERMINAL_PROMPT" >>"$SEEN"; for d in "$TMPDIR"/tar_run.*; do [ -d "$d" ] && echo "mode=$(stat -c %%a "$d")" >>"$SEEN"; done; }; done\nexec "%s" "$@"\n' "$REALGIT" >"$W/gitbin/git"
 lrun() { TMPDIR="$D/tmp" SEEN="$D/seen" GIT_TRACE_REDACT=0 PATH="$W/gitbin:$PATH" run; }
 left() { find "$D/tmp" -mindepth 1 | wc -l | tr -d ' '; }
 mk c26; mkdir -p "$D/tmp"; : >"$D/seen"; lrun
@@ -333,7 +345,7 @@ for m in ok notoken config api; do TMPDIR="$D/tmp" GITEA_MODE=$m run --release "
 chk "C26 gitea legs (all rcs): nothing left in TMPDIR" "$(left)" 0
 # C27 (H2) a SIGTERM or SIGHUP while git is writing a credential to stderr leaves nothing behind and
 # prints nothing unredacted. The git double writes the secret, then sleeps; the signal goes to the script.
-printf '#!/bin/sh\nfor a in "$@"; do [ "$a" = fetch ] && { echo "fatal: '"'"'https://u:ZZSIGSECRET@h.invalid/r'"'"'" >&2; : >"${READY:-/dev/null}"; sleep 3; exit 128; }; done\nexec "%s" "$@"\n' "$REALGIT" >"$W/gitbin/git"
+printf '#!/bin/sh\n[ -r "${0%%/*}/../.stubenv" ] && . "${0%%/*}/../.stubenv"\nfor a in "$@"; do [ "$a" = fetch ] && { echo "fatal: '"'"'https://u:ZZSIGSECRET@h.invalid/r'"'"'" >&2; : >"${READY:-/dev/null}"; sleep 3; exit 128; }; done\nexec "%s" "$@"\n' "$REALGIT" >"$W/gitbin/git"
 waitf() { local i=0; while [ ! -e "$1" ] && [ "$i" -lt 200 ]; do sleep 0.1; i=$((i+1)); done; }
 for sg in TERM HUP; do
   if [ "${sg%:*}" = HUP ] && hup_ignored; then skp "C27 HUP: $HUPWHY"; continue; fi
@@ -353,7 +365,7 @@ printf '%s\n' "$OUT" | grep -q '^PUSH r2 main push failed; tag NOT pushed (git e
 printf '%s\n' "$OUT" | grep -q 'rejected by test hook' && bad "C28 no byte of the hook's message is printed" || ok "C28 no byte of the hook's message is printed"
 printf '%s\n' "$OUT" | grep -q 'ZZHOOKSECRET' && bad "C28 the reason is redacted" || ok "C28 the reason is redacted"
 # C29 (I-3) the exit-time flush says when it was cut
-printf '#!/bin/sh\nfor a in "$@"; do [ "$a" = merge-base ] && { printf "w%%.0s" $(seq 1 3000) >&2; echo >&2; break; }; done\nexec "%s" "$@"\n' "$REALGIT" >"$W/gitbin/git"
+printf '#!/bin/sh\n[ -r "${0%%/*}/../.stubenv" ] && . "${0%%/*}/../.stubenv"\nfor a in "$@"; do [ "$a" = merge-base ] && { printf "w%%.0s" $(seq 1 3000) >&2; echo >&2; break; }; done\nexec "%s" "$@"\n' "$REALGIT" >"$W/gitbin/git"
 mk c29; OUT="$(cd "$D/w" && PATH="$W/gitbin:$PATH" bash "$S" --tag "$TAG" --sha "$REL" --remotes "r1 r2" --no-badge-check --dry-run 2>&1)"; RC=$?
 chk "C29 dry-run exit 0" "$RC" 0
 printf '%s\n' "$OUT" | grep -q '^(truncated: [0-9]* more bytes not shown)$' && ok "C29 the cut flush ends with a truncation marker" || bad "C29 the cut flush ends with a truncation marker"
@@ -392,7 +404,7 @@ chk "C34 exit 1 (host does not resolve)" "$RC" 1
 printf '%s\n' "$OUT" | grep -q 'trace: \|packet: \|run_command' && bad "C34 no git trace line on the output" || ok "C34 no git trace line on the output"
 # C35 (J5) a network git call that hangs is bounded by RELEASE_NET_TIMEOUT; a TERM during the hang is acted on
 # within that bound (the git double replaces itself with sleep, so timeout(1) ends exactly that process)
-printf '#!/bin/sh\nfor a in "$@"; do [ "$a" = fetch ] && { : >"${READY:-/dev/null}"; exec sleep 30; }; done\nexec "%s" "$@"\n' "$REALGIT" >"$W/gitbin/git"
+printf '#!/bin/sh\n[ -r "${0%%/*}/../.stubenv" ] && . "${0%%/*}/../.stubenv"\nfor a in "$@"; do [ "$a" = fetch ] && { : >"${READY:-/dev/null}"; exec sleep 30; }; done\nexec "%s" "$@"\n' "$REALGIT" >"$W/gitbin/git"
 mk c35; t0="$(date +%s)"
 OUT="$(cd "$D/w" && RELEASE_NET_TIMEOUT=2 PATH="$W/gitbin:$PATH" bash "$S" --tag "$TAG" --sha "$REL" --remotes "r1 r2" --no-badge-check 2>&1)"; RC=$?; dt=$(( $(date +%s) - t0 ))
 chk "C35 a hung fetch: exit 1" "$RC" 1
@@ -487,7 +499,7 @@ for sch in http https; do
   chk "C41 $sch: no git process of the run is left (the whole process group got the signal)" "$(npq "$D/p41.json" 'len(d["leftover"])')" 0
 done
 # C42 (K1) a remote URL with a user name or password is refused before any network command; the URL is not shown
-mk c42; mkdir -p "$W/netbin"; printf '#!/bin/sh\nfor a in "$@"; do case "$a" in fetch|push|ls-remote) echo net >>"$NETLOG";; esac; done\nexec "%s" "$@"\n' "$REALGIT" >"$W/netbin/git"
+mk c42; mkdir -p "$W/netbin"; printf '#!/bin/sh\n[ -r "${0%%/*}/../.stubenv" ] && . "${0%%/*}/../.stubenv"\nfor a in "$@"; do case "$a" in fetch|push|ls-remote) echo net >>"$NETLOG";; esac; done\nexec "%s" "$@"\n' "$REALGIT" >"$W/netbin/git"
 chmod +x "$W/netbin/git"; NETLOG="$D/net.log"
 for u in 'https://u:ZZK1a@h.invalid/r.git' 'https://ZZK1b@h.invalid/r.git' 'http://u:ZZK1c@127.0.0.1:1/r.git' 'ssh://u:ZZK1d@h.invalid/r.git' 'u:ZZK1e@h.invalid:r.git' 'HTTPS://ZZK1f@h.invalid/r' 'ssh://u%3AZZK1g@h.invalid/r'; do
   git -C "$D/w" remote set-url r1 "$u"; : >"$NETLOG"
@@ -538,8 +550,8 @@ git -C "$D/w" config --unset credential.helper
 # the publisher only; GH_TOKEN, GITLAB_TOKEN, any other *_TOKEN and _rpg_tok reach nothing. Recorders on PATH write
 # each child's environment and then exec the real command (or the unit-class gh/glab/publisher doubles).
 mkg c44; mkdir -p "$W/envbin"
-for c in git timeout; do printf '#!/bin/sh\nenv >>"$ENVLOG.%s"\nexec "%s" "$@"\n' "$c" "$(command -v "$c")" >"$W/envbin/$c"; done
-for c in gh glab; do printf '#!/bin/sh\nenv >>"$ENVLOG.%s"\nexec "%s" "$@"\n' "$c" "$W/bin/$c" >"$W/envbin/$c"; done
+for c in git timeout; do printf '#!/bin/sh\n[ -r "${0%%/*}/../.stubenv" ] && . "${0%%/*}/../.stubenv"\nenv >>"$ENVLOG.%s"\nexec "%s" "$@"\n' "$c" "$(command -v "$c")" >"$W/envbin/$c"; done
+for c in gh glab; do printf '#!/bin/sh\n[ -r "${0%%/*}/../.stubenv" ] && . "${0%%/*}/../.stubenv"\nenv >>"$ENVLOG.%s"\nexec "%s" "$@"\n' "$c" "$W/bin/$c" >"$W/envbin/$c"; done
 chmod +x "$W/envbin/"*
 sed -i '2i env >>"$ENVLOG.pub"' "$D/w/scripts/release_publish_gitea.sh"; ( cd "$D/w" && "${G[@]}" commit -q -am envrec ); REL="$(git -C "$D/w" rev-parse HEAD)"
 OUT="$(cd "$D/w" && ENVLOG="$D/env" STUB_LOG="$D/stub.log" STUB_STATE="$D/stub.state" RELEASE_ENV_KEEP="ENVLOG STUB_LOG STUB_STATE" PATH="$W/envbin:$PATH" \
@@ -566,11 +578,11 @@ GITEA_MODE=notown run --release "$GSPEC"
 printf '%s\n' "$OUT" | grep -q "^FAIL RELEASE $GSPEC failed rc=4: release_publish_gitea: API failure" && ok "C46 the own line is printed (positive needle)" || bad "C46 the own line is printed (positive needle): $OUT"
 printf '%s\n' "$OUT" | grep -q 'ZZPAYLOAD46\|ZZNOTOWN46' && bad "C46 a line that only contains the prefix is not printed" || ok "C46 a line that only contains the prefix is not printed"
 # C47 (X7) every network git command carries the low-speed bound (http.lowSpeedLimit=1000, http.lowSpeedTime=60)
-mk c47; printf '#!/bin/sh\nfor a in "$@"; do case "$a" in fetch|push|ls-remote) printf "%%s\\n" "$*" >>"$NETLOG"; break;; esac; done\nexec "%s" "$@"\n' "$REALGIT" >"$W/netbin/git"; chmod +x "$W/netbin/git"
-: >"$D/net47.log"; OUT="$(cd "$D/w" && NETLOG="$D/net47.log" RELEASE_ENV_KEEP=NETLOG PATH="$W/netbin:$PATH" bash "$S" --tag "$TAG" --sha "$REL" --remotes "r1 r2" --no-badge-check 2>&1)"; RC=$?
+mk c47; printf '#!/bin/sh\n[ -r "${0%%/*}/../.stubenv" ] && . "${0%%/*}/../.stubenv"\nfor a in "$@"; do case "$a" in fetch|push|ls-remote) printf "%%s\\n" "$*" >>"$NETLOG"; break;; esac; done\nexec "%s" "$@"\n' "$REALGIT" >"$W/netbin/git"; chmod +x "$W/netbin/git"
+: >"$D/net.log"; OUT="$(cd "$D/w" && RELEASE_ENV_KEEP=NETLOG PATH="$W/netbin:$PATH" bash "$S" --tag "$TAG" --sha "$REL" --remotes "r1 r2" --no-badge-check 2>&1)"; RC=$?
 chk "C47 run: exit 0" "$RC" 0
-[ "$(grep -c . "$D/net47.log")" -ge 6 ] && ok "C47 network git commands were recorded (control needle)" || bad "C47 network git commands were recorded (control needle)"
-chk "C47 every network git command has both low-speed settings" "$(grep -vc -- '-c http.lowSpeedLimit=1000 -c http.lowSpeedTime=60 ' "$D/net47.log")" 0
+[ "$(grep -c . "$D/net.log")" -ge 6 ] && ok "C47 network git commands were recorded (control needle)" || bad "C47 network git commands were recorded (control needle)"
+chk "C47 every network git command has both low-speed settings" "$(grep -vc -- '-c http.lowSpeedLimit=1000 -c http.lowSpeedTime=60 ' "$D/net.log")" 0
 # C48 (round 7, L1 L2) the environment of EVERY child is built from the allow-list, whatever the caller exports:
 # entries whose names are not shell identifiers (bash cannot un-export them), an inherited allexport
 # (SHELLOPTS=allexport, bash -a) and caller token variables. Recorders (tests/release/env_census.py) read each
@@ -595,7 +607,28 @@ for how in shellopts dasha; do
   for c in git timeout gh glab bash; do grep -qx "== $c" "$E48" && ok "C48 $how: $c was recorded (control needle)" || bad "C48 $how: $c was recorded (control needle)"; done
   o48="$(python3 -I "$HERE/env_census.py" check "$E48" --allow $ENV_ALLOW $RELEASE_ENV_KEEP --allow-fd 3 --extra bash=M3W_GITEA_TOKEN --marker ZZM3W48 ZZXYZ48 ZZRPG48 $ENV_MARKERS --min 8)"; r48=$?
   [ "$r48" -eq 0 ] && ok "C48 $how: no child has a name outside the allow-list or a marker ($(printf '%s\n' "$o48" | tail -n 1))" || bad "C48 $how: $(printf '%s\n' "$o48" | head -n 4 | tr '\n' ' ')"
+  # round 11 (rc_net): the network children (git, timeout, gh, glab) have only the names of the network allow-list
+  # (NET_ALLOW, the test's own copy): no RELEASE_ENV_KEEP name (STUB_LOG, STUB_STATE), no locale, USER or TERM
+  o48="$(python3 -I "$HERE/env_census.py" check "$E48" --cmd git timeout gh glab --allow $NET_ALLOW --allow-fd 3 --marker ZZM3W48 ZZXYZ48 ZZRPG48 $ENV_MARKERS --min 4)"; r48=$?
+  [ "$r48" -eq 0 ] && ok "C48 $how: every network child has only the network allow-list ($(printf '%s\n' "$o48" | tail -n 1))" || bad "C48 $how net: $(printf '%s\n' "$o48" | head -n 4 | tr '\n' ' ')"
 done
+# C52 (round 11): the badge computer runs git, so the tag script starts it through rc_net too. A badge-computer
+# double committed at the release commit records its start environment (/proc/$$/environ: every entry, nothing the
+# double's own shell adds) into a file named in the double itself (it gets no RELEASE_ENV_KEEP name). Control
+# needle: the double ran (the record exists) and it has LC_ALL=C (the rc_net constant).
+mk c52; mkdir -p "$D/w/scripts/badges"
+printf '#!/usr/bin/env bash
+tr "\\0" "\\n" </proc/$$/environ >"%s"
+exit 0
+' "$D/badge.env" >"$D/w/scripts/badges/compute_badges.sh"
+( cd "$D/w" && "${G[@]}" add scripts/badges && "${G[@]}" commit -q -m badges ); REL="$(git -C "$D/w" rev-parse HEAD)"
+OUT="$(cd "$D/w" && LANG=C.UTF-8 USER=zzc52 TERM=xterm KEEPME=ZZFAKE-keep52 RELEASE_ENV_KEEP="STUB_LOG STUB_STATE KEEPME" bash "$S" --tag "$TAG" --sha "$REL" --remotes "r1 r2" --dry-run 2>&1)"; RC=$?
+chk "C52 dry run with the badge check: exit 0" "$RC" 0
+[ -s "$D/badge.env" ] && ok "C52 the badge computer ran (control needle)" || bad "C52 the badge computer ran (control needle): $(printf '%s\n' "$OUT" | tail -n 2 | tr '\n' ' ')"
+grep -qx 'LC_ALL=C' "$D/badge.env" && ok "C52 the badge computer has LC_ALL=C (rc_net)" || bad "C52 the badge computer has no LC_ALL=C"
+x52=""; for n in $(cut -d= -f1 "$D/badge.env" 2>/dev/null); do case " $NET_ALLOW " in *" $n "*) ;; *) x52="$x52 $n" ;; esac; done
+chk "C52 every name of the badge computer is on NET_ALLOW" "${x52:-none}" none
+grep -q 'ZZFAKE-keep52\|zzc52' "$D/badge.env" && bad "C52 a caller value reaches the badge computer" || ok "C52 no caller value reaches the badge computer"
 # C50 (round 9, F1 F2 of the round-8 review): inherited descriptors of 3, 5 and 6 digits (300, 12345, 100000) reach
 # no child of the tag script (round 8 closed only numbers of at most four digits). Control needle: the census lists
 # all of them for a plain bash child.

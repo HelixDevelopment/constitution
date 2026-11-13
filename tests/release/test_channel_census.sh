@@ -11,7 +11,7 @@
 set -u
 export RELEASE_ENV_KEEP="CEN_LOG"
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"; ROOT="$(cd "$HERE/../.." && pwd)"
-CEN="$HERE/channel_census.py"; TAB="${CHANNELS_TSV:-$HERE/channels.tsv}"
+CEN="${CEN_PY:-$HERE/channel_census.py}"; TAB="${CHANNELS_TSV:-$HERE/channels.tsv}"
 SCRIPTS=("$ROOT/scripts/release/derive_release_facts.sh" "$ROOT/scripts/release/redact_cut.sh" "$ROOT/scripts/release/tag_and_release.sh" "$ROOT/scripts/release_publish_gitea.sh")
 pass=0; fail=0
 ok(){ pass=$((pass+1)); echo "PASS $*"; }; bad(){ fail=$((fail+1)); echo "FAIL $*"; }
@@ -72,20 +72,74 @@ mut "a value outside the vocabulary" 's/^$//' 'is not in the vocabulary' "$W/t2.
 grep -v -P '^release_publish_gitea\.sh\tcurl\t' "$TAB" >"$W/t3.tsv"
 mut "the curl row removed (no row, and its token line is unlisted)" 's/^$//' 'no row: release_publish_gitea.sh:.* curl' "$W/t3.tsv"
 : >"$W/empty.tsv"; o="$(python3 "$CEN" lint "$W/empty.tsv" "${SCRIPTS[@]}")"; [ $? -eq 2 ] && ok "lint: an empty table is BLIND (rc 2), never clean" || bad "lint: empty table: $o"
+# round 11: env 'net-allowlist' exactly on the rows reached through rc_net: a network row marked 'allowlist' is a finding
+awk -F '\t' 'BEGIN{OFS="\t"} $1=="tag_and_release.sh" && $2=="git" && $5=="net-allowlist" && !d {$5="allowlist"; d=1} {print}' "$TAB" >"$W/t4.tsv"
+mut "a network row not marked net-allowlist" 's/^$//' 'env=allowlist but the command is reached via' "$W/t4.tsv"
+
+# ---- part 2b (round 11, R10-1 of the round-10 review): the network-spawn gate (channel_census.py netgate) ----
+# Every network child of the release scripts is started through rc_net. The gate is default-deny over the scripts'
+# command positions; each fixture below is a control needle that must be a finding, the clean fixture and the
+# real scripts must pass, and the number of network calls the gate sees through rc_net is a positive needle.
+o="$(python3 "$CEN" netgate "${SCRIPTS[@]}")"; r=$?
+[ $r -eq 0 ] && ok "netgate: the release scripts start every network child through rc_net (rc 0)" || bad "netgate rc=$r: $(printf '%s\n' "$o" | head -4 | tr '\n' ' ')"
+n="$(printf '%s\n' "$o" | sed -n 's/^NETGATE .*network_through_rc_net=\([0-9]*\).*/\1/p')"
+[ "${n:-0}" -ge 40 ] && ok "netgate: $n network calls are seen through rc_net (positive needle)" || bad "netgate: network count ${n:-none}"
+ng(){ # ng NAME LINE PATTERN: a fixture holding LINE must be a netgate finding matching PATTERN
+  printf '#!/usr/bin/env bash\n%s\n' "$2" >"$W/ng.sh"
+  o="$(python3 "$CEN" netgate "$W/ng.sh")"; r=$?
+  if [ $r -eq 1 ] && printf '%s\n' "$o" | grep -q -- "$3"; then ok "netgate finds: $1"; else bad "netgate misses $1 (rc $r): $(printf '%s\n' "$o" | head -2 | tr '\n' ' ')"; fi; }
+ng "a bare git" 'git fetch -q origin' 'network command outside rc_net: ng.sh:2 git'
+ng "a bare curl" 'x="$(curl -q http://h.invalid/a)"' 'network command outside rc_net: ng.sh:2 curl'
+ng "a bare ssh" 'ssh h.invalid true' 'network command outside rc_net: ng.sh:2 ssh'
+ng "git in backticks" 'x=`git rev-parse HEAD`' 'network command outside rc_net: ng.sh:2 git'
+ng "git under env" 'env git status' 'interpreter or exec wrapper not on the allow-list: ng.sh:2 env'
+ng "git under nice" 'nice git status' 'interpreter or exec wrapper not on the allow-list: ng.sh:2 nice'
+ng "bash -c with a quoted git" "bash -c 'git fetch'" 'interpreter or exec wrapper not on the allow-list: ng.sh:2 bash'
+ng "a command in a variable" 'G=git; $G fetch' 'expansion in command position'
+ng "eval" 'eval "git fetch"' 'eval: ng.sh:2'
+ng "an unknown command (default deny)" 'uname -a' 'unclassified command (default deny): ng.sh:2 uname'
+ng "awk running a command" "awk 'BEGIN{system(\"id\")}' /dev/null" 'awk program that can run a command'
+ng "nt defined without rc_net" $'nt() { timeout -k 1 3 "$@"; }\nnt git fetch' 'network command outside rc_net: ng.sh:2 timeout'
+ng "git through an untrusted nt" $'nt() { timeout -k 1 3 "$@"; }\nnt git fetch' 'network command outside rc_net: ng.sh:3 git (via nt)'
+printf '#!/usr/bin/env bash\n%s\n' 'nt() { if [ "$H" -eq 1 ]; then rc_net timeout -k 1 3 "$@"; else rc_net "$@"; fi; }' \
+  'net() { nt git -c http.lowSpeedLimit=1000 "$@"; }' 'rc_net git status' 'net fetch -q origin' 'x="$(rc_net curl -q u | sed s/a/b/)"' >"$W/ngc.sh"
+o="$(python3 "$CEN" netgate "$W/ngc.sh")"; r=$?
+case "$r:$o" in 0:*"network_through_rc_net=5 findings=0"*) ok "netgate: the clean fixture passes, 5 network calls through rc_net, nt and net (control)" ;; *) bad "netgate clean fixture: rc $r $(printf '%s\n' "$o" | head -3 | tr '\n' ' ')" ;; esac
+printf '' >"$W/ngempty.sh"; o="$(python3 "$CEN" netgate "$W/ngempty.sh")"; [ $? -eq 2 ] && ok "netgate: a script with no command is BLIND (rc 2)" || bad "netgate: empty: $o"
 
 # ---- part 3: runtime recorders generated from the table and from the instrument ----
+# NET_ALLOW: the test's own copy of the network allow-list of rc_net (round 11)
+# shellcheck source=tests/release/env_allow.sh
+. "$HERE/env_allow.sh"
 REC="$W/rec"; mkdir -p "$REC"; CEN_LOG="$W/cen.log"; : >"$CEN_LOG"; export CEN_LOG
 mapfile -t TCMDS < <(python3 "$CEN" commands "$TAB")
 # round 6 (K5 class): a command with no row is recorded too, so the runtime half does not depend on the table being
 # complete: the recorders cover every table command and every command the instrument finds in the scripts
 mapfile -t CMDS < <({ printf '%s\n' "${TCMDS[@]}"; python3 "$CEN" list "${SCRIPTS[@]}" | awk -F '\t' '$3 != "-" {print $3}'; } | sort -u)
 [ "${#TCMDS[@]}" -ge 10 ] && [ "${#CMDS[@]}" -ge "${#TCMDS[@]}" ] && ok "runtime: ${#CMDS[@]} commands (${#TCMDS[@]} from the table) get a recorder (control needle)" || bad "runtime: commands: ${#CMDS[@]} table: ${#TCMDS[@]}"
-# the recorders call only absolute paths (a recorder that ran "sed" through PATH would call itself)
-ENVB="$(command -v env)"; AWKB="$(command -v awk)"
+# the recorders call only absolute paths (a recorder that ran "sed" through PATH would call itself).
+# Round 11: the log path is written into each recorder, not read from CEN_LOG: a network child runs through rc_net
+# and gets the network allow-list only (CEN_LOG is a RELEASE_ENV_KEEP name, which reaches local children only).
+# Round 11 (the race found by the second suite run, see env_census.py): the block is written to a private file and
+# appended to the log in one step under flock(1), so two recorders running at the same time never interleave lines.
+ENVB="$(command -v env)"; AWKB="$(command -v awk)"; FLOCKB="$(command -v flock)"; CATB="$(command -v cat)"; RMB="$(command -v rm)"
+[ -n "$FLOCKB" ] && [ -n "$CATB" ] && [ -n "$RMB" ] && ok "runtime: flock, cat and rm found for the recorders (control needle)" || bad "runtime: flock, cat or rm not found (the recorders would race)"
 for c in "${CMDS[@]}"; do
   real="$(command -v "$c" 2>/dev/null)" || continue
-  printf '#!/bin/sh\n{ printf "== %%s\\n" "%s"; for a in "$@"; do printf "A %%s\\n" "$a"; done; "%s" | "%s" "{print \\"E \\" \\$0}"; } >>"$CEN_LOG"\nexec "%s" "$@"\n' "$c" "$ENVB" "$AWKB" "$real" >"$REC/$c"; chmod +x "$REC/$c"
+  printf '#!/bin/sh\nt="%s.rec.$$"\n{ printf "== %%s\\n" "%s"; for a in "$@"; do printf "A %%s\\n" "$a"; done; "%s" | "%s" "{print \\"E \\" \\$0}"; } >"$t"\n[ -s "$t" ] && "%s" "%s" "%s" "$t" >>"%s" || exit 125\n"%s" -f "$t"\nexec "%s" "$@"\n' "$CEN_LOG" "$c" "$ENVB" "$AWKB" "$FLOCKB" "$CEN_LOG" "$CATB" "$CEN_LOG" "$RMB" "$real" >"$REC/$c"; chmod +x "$REC/$c"
 done
+# Round 11 RACE: 100 pairs of the git and the sed recorder started together; every record keeps its own marker and
+# both are counted 100 times (control needles); then the log is emptied for the real run below.
+if [ -x "$REC/git" ] && [ -x "$REC/sed" ]; then
+  for _ in $(seq 1 100); do
+    env -i PATH="$REC:$PATH" ZZCRACEG=1 git --version >/dev/null 2>&1 &
+    env -i PATH="$REC:$PATH" ZZCRACES=1 sed --version >/dev/null 2>&1 &
+    wait
+  done
+  rr="$(awk '/^== /{c=$2; next} /^E ZZCRACEG=/{g++; if (c!="git") x++} /^E ZZCRACES=/{s++; if (c!="sed") x++} END {printf "%d %d %d", g, s, x+0}' "$CEN_LOG")"
+  [ "$rr" = "100 100 0" ] && ok "runtime: concurrent recorders never interleave (git sed misattributed: $rr)" || bad "runtime: concurrent recorders interleave or are lost (git sed misattributed: $rr)"
+  : >"$CEN_LOG"
+else bad "runtime: no git or sed recorder for the race check"; fi
 # an unknown command the scripts must not run is caught: every recorded name is in the table
 T="CENSUSTOKEN123456"
 P="$W/pub"; mkdir -p "$P"; ( cd "$P" && git init -q . && git -c user.email=t@t -c user.name=t commit -q --allow-empty -m c && git tag rel-1 )
@@ -114,6 +168,17 @@ unk=""; while IFS= read -r c; do printf '%s\n' "${TCMDS[@]}" | grep -qx -- "$c" 
 grep -q -- "$T" "$CEN_LOG" && { awk -v t="$T" '/^== /{c=$0} index($0,t){print c": "$0}' "$CEN_LOG" | head -5; bad "runtime: the token is in the argv or environment of a child"; } || ok "runtime: no argv and no environment of any child holds the token"
 grep -q 'ZZCENXYZ' "$CEN_LOG" && bad "runtime: a caller *TOKEN* variable reaches a child" || ok "runtime: no caller *TOKEN* variable reaches a child"
 grep -q '^E PATH=' "$CEN_LOG" && ok "runtime: the environment census reads PATH (control needle)" || bad "runtime: env census blind"
+# round 11 (rc_net at run time): the curl child's environment is the network allow-list: it has LC_ALL=C (positive
+# needle) and no CEN_LOG, which a local child of the same run has (control needle: a RELEASE_ENV_KEEP name)
+blk(){ awk -v c="== $1" '/^== /{on=($0==c)} on' "$CEN_LOG"; }
+blk curl | grep -qx 'E LC_ALL=C' && ok "runtime: the curl child has LC_ALL=C (rc_net)" || bad "runtime: the curl child has no LC_ALL=C"
+blk curl | grep -q '^E CEN_LOG=' && bad "runtime: a RELEASE_ENV_KEEP name reaches the curl child" || ok "runtime: no RELEASE_ENV_KEEP name reaches the curl child"
+blk jq | grep -q '^E CEN_LOG=' && ok "runtime: a local child (jq) has the RELEASE_ENV_KEEP name (control)" || bad "runtime: control: jq has no CEN_LOG"
+# the recorder is a /bin/sh script, and that shell exports names of its own (dash exports PWD): measured here with
+# an empty environment, never assumed, and not counted against rc_net
+own="$(env -i /bin/sh -c "\"$ENVB\"" | sed -n 's/^\([A-Za-z_][A-Za-z0-9_]*\)=.*/\1/p' | tr '\n' ' ')"
+x=""; for n in $(blk curl | sed -n 's/^E \([A-Za-z_][A-Za-z0-9_]*\)=.*/\1/p' | sort -u); do case " $NET_ALLOW $own " in *" $n "*) ;; *) x="$x $n" ;; esac; done
+[ -z "$x" ] && ok "runtime: every name of the curl child is on NET_ALLOW (the recorder shell adds: ${own:-none})" || bad "runtime: curl child names outside NET_ALLOW:$x"
 # ---- part 4 (round 7, L5): a SIGTERM ends the mutation harness and the suite it is running ----
 # The harness runs with --only control (it starts the control suites); TERM is sent 4 s later. It must exit with
 # status 143 through its own handler (python reads the exact status: a process killed by the signal reads -15)

@@ -3,7 +3,10 @@
 # §11.4.289(C)). It proves the script's logic; it is NOT live proof against m3w.org.
 set -u
 # round 6 (K3): the release scripts pass an allow-listed environment to their children; the state-file
-# variables of the test doubles are added to that list here (rc_env_lockdown refuses credential-like names)
+# variables of the test doubles are added to that list here (rc_env_lockdown refuses credential-like names).
+# Round 11: RELEASE_ENV_KEEP reaches LOCAL children only (jq, sed, ...); the network children (curl, git) run
+# through rc_net, whose environment is the fixed network allow-list. A network double therefore reads its state
+# from the file .stubenv next to itself (written by stubenv below), never from its environment.
 export RELEASE_ENV_KEEP="ARGV_LOG SEEN READY PIDF REC GSEEN GENV ID23"
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"; ROOT="$(cd "$HERE/../.." && pwd)"
 S="${PUBLISH_SCRIPT:-$ROOT/scripts/release_publish_gitea.sh}"
@@ -11,6 +14,8 @@ pass=0; fail=0
 ok(){ pass=$((pass+1)); echo "PASS $*"; }; bad(){ fail=$((fail+1)); echo "FAIL $*"; }
 . "$HERE/env_allow.sh"   # round 7: the allow-list, the dirty environment and the SIGHUP detector of the L1 L2 L4 cases
 skipped=0; skp(){ skipped=$((skipped+1)); echo "SKIP $*"; }
+# stubenv DIR NAME=VALUE...: the state file of the doubles in DIR (round 11), one single-quoted assignment per line
+stubenv(){ local d="$1" a v q="'"; shift; : >"$d/.stubenv"; for a; do v="${a#*=}"; printf "%s='%s'\n" "${a%%=*}" "${v//$q/$q\\$q$q}" >>"$d/.stubenv"; done; }
 HUPWHY="SIGHUP is ignored in this process (nohup or an ignoring parent): bash cannot trap a signal that was ignored when it started, so the case would test the caller's signal state, not the script (round 7, L4)"
 case "$(hup_control)" in ok) ok "L4 the SIGHUP detector sees an ignored and a not ignored SIGHUP (control needles)" ;;
   ok-positive-only) ok "L4 the SIGHUP detector sees an ignored SIGHUP (control needle; the negative needle cannot run: SIGHUP is ignored here)" ;;
@@ -103,12 +108,13 @@ out=$(M3W_GITEA_TOKEN=$T bash "$S" --tag rel-2 --base-url "$URL" --dry-run </dev
 # 10 argv leak + redirect hardening (curl shim = unit-class double; control needle: URL must be recorded)
 SH="$W/shim"; mkdir -p "$SH"; cat > "$SH/curl" <<'SHIM'
 #!/usr/bin/env bash
+. "${0%/*}/.stubenv"
 printf '%s\n' "$*" >> "$ARGV_LOG"
 printf '404'
 SHIM
 chmod +x "$SH/curl"; ARGV_LOG="$W/argv.log"; : > "$ARGV_LOG"
 printf '## rel-1 — y\nz\n' > CHANGELOG.md
-ARGV_LOG="$ARGV_LOG" PATH="$SH:$PATH" M3W_GITEA_TOKEN=$T timeout 30 bash "$S" --tag rel-1 --base-url "$URL" </dev/null >/dev/null 2>&1
+stubenv "$SH" ARGV_LOG="$ARGV_LOG"; PATH="$SH:$PATH" M3W_GITEA_TOKEN=$T timeout 30 bash "$S" --tag rel-1 --base-url "$URL" </dev/null >/dev/null 2>&1
 grep -q '/api/v1/repos/' "$ARGV_LOG" && ok "argv instrument sees the request (control needle found)" || bad "argv instrument blind"
 grep -q "$T" "$ARGV_LOG" && bad "token in curl argv" || ok "token absent from curl argv"
 grep -q -- '^-q ' "$ARGV_LOG" && ok "curl runs with -q (no curlrc)" || bad "curl without -q"
@@ -138,13 +144,14 @@ echo "$out" | grep -q 'ZZGITSECRET\|ZZRAWAT' && bad "git stderr: no secret print
 PT="$W/ptmp"; mkdir -p "$PT"; SH4="$W/shim4"; mkdir -p "$SH4"; REALCURL="$(command -v curl)"
 cat > "$SH4/curl" <<SHIM
 #!/usr/bin/env bash
+. "\${0%/*}/.stubenv"
 ls -A "\$TMPDIR" >> "\$SEEN"
 exec "$REALCURL" "\$@"
 SHIM
 chmod +x "$SH4/curl"; SEEN="$W/seen"; : > "$SEEN"
 printf '## rel-1 — y\nz\n' > CHANGELOG.md
 pleft() { find "$PT" -mindepth 1 | wc -l | tr -d ' '; }
-TMPDIR="$PT" SEEN="$SEEN" PATH="$SH4:$PATH" M3W_GITEA_TOKEN=$T timeout 30 bash "$S" --tag rel-1 --base-url "$URL" </dev/null >/dev/null 2>&1; rc=$?
+stubenv "$SH4" SEEN="$SEEN"; TMPDIR="$PT" PATH="$SH4:$PATH" M3W_GITEA_TOKEN=$T timeout 30 bash "$S" --tag rel-1 --base-url "$URL" </dev/null >/dev/null 2>&1; rc=$?
 [ $rc -eq 0 ] && ok "run dir census: success run (control rc 0)" || bad "run dir census: success rc=$rc"
 grep -q '^rpg\.' "$SEEN" && ok "run dir is created under TMPDIR (control needle)" || bad "run dir not seen under TMPDIR (census blind)"
 [ "$(pleft)" = 0 ] && ok "nothing left in TMPDIR after a success" || bad "left in TMPDIR after a success: $(pleft)"
@@ -157,12 +164,13 @@ TMPDIR="$PT" M3W_GITEA_TOKEN='bad token!' timeout 30 bash "$S" --tag rel-1 --bas
 # exact status; without the trap bash is killed by the signal, which bash's own wait reports the same way)
 SH5="$W/shim5"; mkdir -p "$SH5"; cat > "$SH5/curl" <<'SHIM'
 #!/usr/bin/env bash
+. "${0%/*}/.stubenv"
 cat >/dev/null; echo "curl: (7) 'https://u:ZZSIGCURL@h/x'" >&2; : >"${READY:-/dev/null}"; sleep 3; exit 7
 SHIM
 chmod +x "$SH5/curl"
 for sg in TERM:143 HUP:129; do
   if [ "${sg%:*}" = HUP ] && hup_ignored; then skp "14 HUP: $HUPWHY"; continue; fi
-  rm -f -- "$W/ready"
+  rm -f -- "$W/ready"; stubenv "$SH5" READY="$W/ready"
   src="$(python3 -I - "${sg%%:*}" "$S" "$SH5" "$PT" "$W/ready" "$URL" "$T" "$W/sig.out" <<'PYS'
 import os, signal, subprocess, sys, time
 sig, s, sh, pt, ready, url, tok, outf = sys.argv[1:9]
@@ -207,6 +215,7 @@ echo "$out" | grep -q 'Authorization' && bad "no byte of the header line is prin
 SH8="$W/shim8"; mkdir -p "$SH8"; PT8="$W/ptmp8"; mkdir -p "$PT8"; REC="$W/rec8"; mkdir -p "$REC"
 cat > "$SH8/curl" <<'SHIM'
 #!/usr/bin/env bash
+. "${0%/*}/.stubenv"
 printf '%s\n' "$*" >>"$REC/argv"; cat >>"$REC/stdin"; find "$TMPDIR" -type f -exec cat {} + >>"$REC/tmpfiles" 2>/dev/null
 for d in "$TMPDIR"/rpg.*; do [ -d "$d" ] && stat -c %a "$d" >>"$REC/mode"; done
 env >>"$REC/env"
@@ -214,7 +223,7 @@ o=""; p=""; for a in "$@"; do [ "$p" = -o ] && o="$a"; p="$a"; done; printf '{}'
 SHIM
 chmod +x "$SH8/curl"; : >"$REC/tmpfiles"
 printf '## rel-1 — y\nz\n' > CHANGELOG.md
-REC="$REC" TMPDIR="$PT8" PATH="$SH8:$PATH" TOKEN=unrelated-caller-value M3W_GITEA_TOKEN=$T timeout 30 bash "$S" --tag rel-1 --base-url "$URL" </dev/null >/dev/null 2>&1
+stubenv "$SH8" REC="$REC"; TMPDIR="$PT8" PATH="$SH8:$PATH" TOKEN=unrelated-caller-value M3W_GITEA_TOKEN=$T timeout 30 bash "$S" --tag rel-1 --base-url "$URL" </dev/null >/dev/null 2>&1
 grep -q -- ' -K - ' "$REC/argv" && ok "curl reads its config from stdin (-K -)" || bad "curl does not read -K -: $(head -1 "$REC/argv")"
 grep -q "Authorization: token $T" "$REC/stdin" && ok "the token reaches curl on stdin (control needle)" || bad "the token is not on curl's stdin (instrument blind)"
 [ -s "$REC/tmpfiles" ] && ok "the TMPDIR census read files during the run (control needle)" || bad "the TMPDIR census is blind"
@@ -228,10 +237,12 @@ grep -q -- '--connect-timeout ' "$REC/argv" && grep -q -- ' -m 60 ' "$REC/argv" 
 SH9="$W/shim9"; mkdir -p "$SH9"; PT9="$W/ptmp9"; mkdir -p "$PT9"
 cat > "$SH9/curl" <<'SHIM'
 #!/usr/bin/env bash
+. "${0%/*}/.stubenv"
 cat >/dev/null; printf '%s' "$$" >"$PIDF"; : >"$READY"; exec sleep 20   # the recorded pid is the sleep itself
 SHIM
 chmod +x "$SH9/curl"; rm -f -- "$W/ready9" "$W/pid9"
-( READY="$W/ready9" PIDF="$W/pid9" TMPDIR="$PT9" PATH="$SH9:$PATH" M3W_GITEA_TOKEN=$T exec bash "$S" --tag rel-1 --base-url "$URL" </dev/null ) >/dev/null 2>&1 &
+stubenv "$SH9" READY="$W/ready9" PIDF="$W/pid9"
+( TMPDIR="$PT9" PATH="$SH9:$PATH" M3W_GITEA_TOKEN=$T exec bash "$S" --tag rel-1 --base-url "$URL" </dev/null ) >/dev/null 2>&1 &
 kp=$!; i=0; while [ ! -e "$W/ready9" ] && [ $i -lt 200 ]; do sleep 0.1; i=$((i+1)); done
 [ "$kp" -gt 1 ] && kill -s KILL "$kp"; wait "$kp" 2>/dev/null
 cp9="$(cat "$W/pid9" 2>/dev/null)"; case "$cp9" in ''|*[!0-9]*) cp9=0 ;; esac
@@ -241,9 +252,9 @@ grep -rq "$T" "$PT9" && bad "SIGKILL: a file under TMPDIR holds the token" || ok
 # 19 (V12) the publisher's git runs with GIT_TRACE_REDACT=1 and GIT_TERMINAL_PROMPT=0 whatever the caller set, and
 # with no GIT_TRACE* variable of the caller
 SH10="$W/shim10"; mkdir -p "$SH10"
-printf '#!/bin/sh\nfor a in "$@"; do [ "$a" = rev-list ] && { echo "redact=$GIT_TRACE_REDACT prompt=$GIT_TERMINAL_PROMPT trace=${GIT_TRACE:-unset}" >>"$GSEEN"; env >>"$GENV"; break; }; done\nexec "%s" "$@"\n' "$REALGIT" >"$SH10/git"; chmod +x "$SH10/git"
+printf '#!/bin/sh\n. "${0%%/*}/.stubenv"\nfor a in "$@"; do [ "$a" = rev-list ] && { echo "redact=$GIT_TRACE_REDACT prompt=$GIT_TERMINAL_PROMPT trace=${GIT_TRACE:-unset}" >>"$GSEEN"; env >>"$GENV"; break; }; done\nexec "%s" "$@"\n' "$REALGIT" >"$SH10/git"; chmod +x "$SH10/git"
 GSEEN="$W/gseen"; : >"$GSEEN"; GENV="$W/genv"; : >"$GENV"
-GSEEN="$GSEEN" GENV="$GENV" TOKEN=unrelated-caller-value GIT_TRACE_REDACT=0 GIT_TERMINAL_PROMPT=1 GIT_TRACE=1 PATH="$SH10:$PATH" M3W_GITEA_TOKEN=$T timeout 30 bash "$S" --tag rel-1 --base-url "$URL" --dry-run </dev/null >/dev/null 2>&1
+stubenv "$SH10" GSEEN="$GSEEN" GENV="$GENV"; TOKEN=unrelated-caller-value GIT_TRACE_REDACT=0 GIT_TERMINAL_PROMPT=1 GIT_TRACE=1 PATH="$SH10:$PATH" M3W_GITEA_TOKEN=$T timeout 30 bash "$S" --tag rel-1 --base-url "$URL" --dry-run </dev/null >/dev/null 2>&1
 grep -q '^PATH=' "$GENV" && ok "the environment census of git works (control needle)" || bad "the git environment census is blind"
 grep -q "$T" "$GENV" && bad "the token is in git's environment (a caller's exported TOKEN must not carry it)" || ok "the token is not in git's environment, even with a caller TOKEN exported"
 grep -q '^redact=' "$GSEEN" && ok "the git environment census saw rev-list (control needle)" || bad "the git environment census is blind"
@@ -279,6 +290,7 @@ echo "$out" | grep -q ZZCODE && bad "the non-numeric status is printed" || ok "t
 # printed. The curl double records the method of every request (control needle: the GET is recorded).
 SH13="$W/shim13"; mkdir -p "$SH13"; cat > "$SH13/curl" <<'SHIM'
 #!/bin/sh
+. "${0%/*}/.stubenv"
 cat >/dev/null; o=""; m=GET; p=""; for a in "$@"; do [ "$p" = -o ] && o="$a"; [ "$p" = -X ] && m="$a"; p="$a"; done
 echo "$m" >>"$SEEN"
 if [ "$m" = GET ]; then printf '%s' "$ID23" >"$o"; printf 200; else printf '{}' >"$o"; printf 200; fi
@@ -286,7 +298,7 @@ SHIM
 chmod +x "$SH13/curl"
 for id in '{"id":"7\nZZEVILID23"}' '{"id":"ZZEVILID23"}' '{"id":7.5}'; do
   SEEN="$W/seen13"; : >"$SEEN"
-  out=$(ID23="$id" SEEN="$SEEN" PATH="$SH13:$PATH" M3W_GITEA_TOKEN=$T timeout 30 bash "$S" --tag rel-1 --base-url "$URL" </dev/null 2>&1); rc=$?
+  stubenv "$SH13" ID23="$id" SEEN="$SEEN"; out=$(PATH="$SH13:$PATH" M3W_GITEA_TOKEN=$T timeout 30 bash "$S" --tag rel-1 --base-url "$URL" </dev/null 2>&1); rc=$?
   grep -qx GET "$SEEN" && ok "X6 $id: the GET is recorded (control needle)" || bad "X6 $id: census blind"
   [ $rc -eq 4 ] && ok "X6 $id: a bad release id is refused (rc 4)" || bad "X6 $id: rc=$rc $out"
   grep -qx PATCH "$SEEN" && bad "X6 $id: a PATCH was sent with a bad id" || ok "X6 $id: no PATCH is sent"
@@ -381,6 +393,22 @@ done
 for c in curl git jq; do grep -qx "== $c" "$E29" && ok "29: the $c environment is recorded (control needle)" || bad "29: $c env census blind"; done
 o29="$(python3 -I "$HERE/env_census.py" check "$E29" --allow $ENV_ALLOW $RELEASE_ENV_KEEP --allow-fd 3 --marker "$T" $ENV_MARKERS --min 6)"; r29=$?
 [ "$r29" -eq 0 ] && ok "29 L1 L2: no child has a name outside the allow-list or a marker ($(printf '%s\n' "$o29" | tail -n 1))" || bad "29 L1 L2: $(printf '%s\n' "$o29" | head -n 4 | tr '\n' ' ')"
+# 29c (round 11, R10-1 and R10-4 of the round-10 review): the network children (curl, git) get the network allow-list
+# only: no RELEASE_ENV_KEEP name (also the credential-shaped names the round-10 word filter kept: GITEA_PAT, NPM_PAT,
+# DATABASE_DSN, SLACK_WEBHOOK, X_PRIVATE, CLIENT_CERT, SIGNING_SALT, HMAC, OTP), no locale, account or terminal name
+# of the caller. Control needles: a LOCAL child (jq) still gets the RELEASE_ENV_KEEP name SEEN and LANG.
+K29="SEEN GITEA_PAT NPM_PAT DATABASE_DSN SLACK_WEBHOOK X_PRIVATE CLIENT_CERT SIGNING_SALT HMAC OTP"
+: >"$E29"
+# shellcheck disable=SC2046   # one NAME=VALUE argument per name, split on purpose
+env "${ENV_DIRTY[@]}" $(for n in $K29; do printf '%s=ZZFAKE-%s-11 ' "$n" "$n"; done) LANG=C.UTF-8 USER=zzk11 TERM=xterm \
+  RELEASE_ENV_KEEP="$RELEASE_ENV_KEEP $K29" PATH="$SH29:$PATH" M3W_GITEA_TOKEN=$T "$TOB" 30 "$BASHB" "$S" --tag rel-1 --base-url "$URL" </dev/null >/dev/null 2>&1 7</dev/null; r29=$?
+[ "$r29" -eq 0 ] && ok "29c the publisher run completes (control, rc 0)" || bad "29c the publisher rc $r29"
+o29="$(python3 -I "$HERE/env_census.py" check "$E29" --cmd curl git --allow $NET_ALLOW --allow-fd 3 --marker "$T" ZZFAKE- zzk11 $ENV_MARKERS --min 2)"; r29=$?
+[ "$r29" -eq 0 ] && ok "29c no network child has a name outside the network allow-list ($(printf '%s\n' "$o29" | tail -n 1))" || bad "29c network child: $(printf '%s\n' "$o29" | grep FINDING | sort -u | head -n 6 | tr '\n' ' ')"
+for n in $K29 LANG USER TERM; do grep -q "^E $n=" <(awk '/^== /{c=$2} c=="curl"||c=="git"' "$E29") && bad "29c a network child holds $n" || ok "29c no network child holds $n"; done
+awk '/^== /{c=$2} c=="jq"' "$E29" | grep -q '^E SEEN=ZZFAKE-SEEN-11$' && ok "29c a local child (jq) keeps the RELEASE_ENV_KEEP name SEEN (control needle)" || bad "29c the local-child census is blind (SEEN)"
+awk '/^== /{c=$2} c=="jq"' "$E29" | grep -q '^E LANG=C.UTF-8$' && ok "29c a local child (jq) keeps LANG (control needle)" || bad "29c the local-child census is blind (LANG)"
+awk '/^== /{c=$2} c=="curl"' "$E29" | grep -q '^E LC_ALL=C$' && ok "29c the network child curl has LC_ALL=C (control needle)" || bad "29c the network-child census is blind (LC_ALL)"
 # 29b (round 9, F1 F2 of the round-8 review): inherited descriptors of 3, 5 and 6 digits (300, 12345, 100000) reach
 # no child of the publisher. Control needle: the census lists all of them for a plain bash child.
 if nofile_room; then

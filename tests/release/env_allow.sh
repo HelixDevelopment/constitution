@@ -7,6 +7,12 @@
 # GIT_TERMINAL_PROMPT, GIT_TRACE2*, TAG for awk), and the three names bash adds to every child it starts (PWD, SHLVL,
 # _; OLDPWD after a cd). A suite adds the names of its own RELEASE_ENV_KEEP.
 ENV_ALLOW="PATH HOME USER LOGNAME SHELL PWD LANG LANGUAGE LC_ALL LC_CTYPE LC_COLLATE LC_MESSAGES LC_MONETARY LC_NUMERIC LC_TIME LC_PAPER LC_NAME LC_ADDRESS LC_TELEPHONE LC_MEASUREMENT LC_IDENTIFICATION TZ TMPDIR TERM XDG_CONFIG_HOME XDG_CACHE_HOME XDG_DATA_HOME XDG_STATE_HOME XDG_RUNTIME_DIR DBUS_SESSION_BUS_ADDRESS SSH_AUTH_SOCK GIT_SSH GIT_SSH_COMMAND GIT_SSH_VARIANT GIT_ASKPASS SSH_ASKPASS GIT_CONFIG_GLOBAL GIT_CONFIG_SYSTEM GIT_CONFIG_NOSYSTEM GNUPGHOME GH_CONFIG_DIR GH_HOST GLAB_CONFIG_DIR GITLAB_HOST GIT_TRACE_REDACT GIT_TERMINAL_PROMPT GIT_TRACE2 GIT_TRACE2_EVENT GIT_TRACE2_PERF TAG SHLVL _ OLDPWD"
+# NET_ALLOW (round 11): the test's own copy of the environment of a NETWORK child (git, ssh, curl, gh, glab and the
+# badge computer, started through rc_net): the paths and sockets of the network allow-list, the constants rc_net
+# sets, and nothing of the caller's locale, account, terminal or RELEASE_ENV_KEEP (ssh sends LANG, LC_* and every
+# SendEnv name it finds; a network child that has none of them cannot send them). bash adds no _ to the child of
+# rc_net (measured, see the K11 cases of test_redact_cut.sh); PWD, SHLVL and OLDPWD are un-exported by rc_net.
+NET_ALLOW="PATH HOME TMPDIR SSH_AUTH_SOCK GIT_SSH GIT_SSH_COMMAND GIT_SSH_VARIANT GIT_ASKPASS SSH_ASKPASS GIT_CONFIG_GLOBAL GIT_CONFIG_SYSTEM GIT_CONFIG_NOSYSTEM GNUPGHOME XDG_CONFIG_HOME XDG_CACHE_HOME XDG_DATA_HOME XDG_STATE_HOME XDG_RUNTIME_DIR DBUS_SESSION_BUS_ADDRESS GH_CONFIG_DIR GH_HOST GLAB_CONFIG_DIR GITLAB_HOST LC_ALL GIT_TRACE_REDACT GIT_TERMINAL_PROMPT GIT_TRACE2 GIT_TRACE2_EVENT GIT_TRACE2_PERF"
 # the dirty caller environment of the L1/L2 cases: entries whose names are not shell identifiers (bash cannot
 # un-export them), a plain variable, and an inherited allexport; the values are markers. Round 8 (N1): a name with
 # the LC_ prefix that is no locale category (LC_ZZTOKEN: a prefix allow-list passes it, and ssh sends LC_* to the

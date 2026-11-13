@@ -107,7 +107,7 @@ fi
 BASE_URL="${BASE_URL%/}"
 command -v jq >/dev/null 2>&1 || die "jq is required" 3
 command -v curl >/dev/null 2>&1 || die "curl is required" 3
-git rev-parse -q --verify "refs/tags/$TAG" >/dev/null 2>&1 || die "tag $TAG does not exist in this repository" 3
+rc_net git rev-parse -q --verify "refs/tags/$TAG" >/dev/null 2>&1 || die "tag $TAG does not exist in this repository" 3
 
 if [ -z "$_rpg_tok" ] && [ "$DRY" -eq 0 ]; then
   printf 'SKIPPED-NO-TOKEN: env var %s is not set; nothing was published\n' "$TOKEN_VAR" >&2
@@ -151,7 +151,7 @@ else
   [ -s "$W/body.txt" ] || die "no CHANGELOG.md section headed '## $TAG' or '## [$TAG]'; use --notes-file or --generic-notes" 3
 fi
 
-TARGET="$(git rev-list -n1 "refs/tags/$TAG")"
+TARGET="$(rc_net git rev-list -n1 "refs/tags/$TAG")"
 jq -n --arg t "$TAG" --arg n "$TITLE" --rawfile b "$W/body.txt" --arg c "$TARGET" \
   --argjson d "$DRAFT" --argjson p "$PRERELEASE" \
   '{tag_name:$t,name:$n,body:$b,target_commitish:$c,draft:$d,prerelease:$p}' > "$W/payload.json" \
@@ -171,7 +171,7 @@ api() { # method path [payload-file]
   local args=(-q -sS -m 60 --connect-timeout 20 --max-redirs 0 --proto "$PROTO" -K - -X "$m" -o "$W/resp.out" -w '%{http_code}')
   [ -n "$f" ] && args+=(-H 'Content-Type: application/json' --data-binary "@$f")
   : >"$W/code.out"
-  x_curl="$(printf 'header = "Authorization: token %s"\n' "$_rpg_tok" | curl "${args[@]}" "$BASE_URL/api/v1/repos/$REPO$p" 2>&1 >"$W/code.out")"; crc=$?
+  x_curl="$(printf 'header = "Authorization: token %s"\n' "$_rpg_tok" | rc_net curl "${args[@]}" "$BASE_URL/api/v1/repos/$REPO$p" 2>&1 >"$W/code.out")"; crc=$?
   if [ "$crc" -ne 0 ]; then
     if [ "$crc" -eq 28 ]; then cls=timeout; else cls="$(printf '%s' "$x_curl" | rc_err_class)"; fi
     printf 'release_publish_gitea: network/request failure (curl exit %s, reason class: %s; curl'"'"'s own message is withheld (it can carry a credential))\n' "$crc" "$cls" >&3

@@ -5,6 +5,8 @@
 set -u
 # round 6 (K3): the release scripts pass an allow-listed environment to their children; the state-file
 # variables of the test doubles are added to that list here (rc_env_lockdown refuses credential-like names)
+# round 11: RELEASE_ENV_KEEP reaches LOCAL children only (sqlite3 here); git runs through rc_net with the fixed
+# network allow-list, so the git double reads MSEEN from the file .stubenv next to itself
 export RELEASE_ENV_KEEP="MSEEN READY"
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"; ROOT="$(cd "$HERE/../.." && pwd)"
 S="${DRF_SCRIPT:-$ROOT/scripts/release/derive_release_facts.sh}"
@@ -62,6 +64,9 @@ for how in shellopts dasha; do
   for c in git sqlite3; do grep -qx "== $c" "$E2" && ok "L2 $how: $c was recorded (control needle)" || bad "L2 $how: $c was recorded (control needle)"; done
   o2="$(python3 -I "$HERE/env_census.py" check "$E2" --allow $ENV_ALLOW $RELEASE_ENV_KEEP --allow-fd 3 4 --marker ZZXYZL2 ZZM3WL2 $ENV_MARKERS --min 3)"; r2=$?
   [ "$r2" -eq 0 ] && ok "L2 $how: no child has a name outside the allow-list, a marker, fd 9 or another inherited descriptor ($(printf '%s\n' "$o2" | tail -n 1))" || bad "L2 $how: $(printf '%s\n' "$o2" | head -n 4 | tr '\n' ' ')"
+  # round 11 (rc_net): every git child has only the names of the network allow-list (NET_ALLOW, the test's copy)
+  o2="$(python3 -I "$HERE/env_census.py" check "$E2" --cmd git --allow $NET_ALLOW --allow-fd 3 4 --marker ZZXYZL2 ZZM3WL2 $ENV_MARKERS --min 3)"; r2=$?
+  [ "$r2" -eq 0 ] && ok "L2 $how: every git child has only the network allow-list ($(printf '%s\n' "$o2" | tail -n 1))" || bad "L2 $how net: $(printf '%s\n' "$o2" | head -n 4 | tr '\n' ' ')"
 done
 # round 9 (F1 F2 of the round-8 review): inherited descriptors of 3, 5 and 6 digits (300, 12345, 100000) reach no
 # child either; round 8 closed only numbers of at most four digits. Control needle: the census lists all of them for
@@ -186,8 +191,8 @@ VOUT="$(cd "$R" && bash "$S" --frobnicate 2>&1)"; printf '%s\n' "$VOUT" | grep -
 VOUT="$(cd "$R" && bash "$S" --base HEAD~0 --prev-tag prev-v1 --remotes "origin up.stream" 2>&1)"; VRC=$?
 [ "$VRC" = 0 ] && ok "V: safe base, tag and remote names are accepted (control)" || bad "V: safe names are accepted (got $VRC)"
 # V13 class: the private directory is mode 700 while the script runs (a git double reads it on rev-list)
-printf '#!/bin/sh\nfor a in "$@"; do [ "$a" = rev-list ] && { for d in "$TMPDIR"/rf_db.*; do [ -d "$d" ] && stat -c %%a "$d" >>"$MSEEN"; done; break; }; done\nexec "%s" "$@"\n' "$REALGIT" >"$W/gitbin/git"; chmod +x "$W/gitbin/git"
-MSEEN="$W/mseen"; : >"$MSEEN"; ( cd "$R" && MSEEN="$MSEEN" PATH="$W/gitbin:$PATH" bash "$S" --base HEAD --prev-tag prev-v1 >/dev/null 2>&1 )
+printf '#!/bin/sh\n. "${0%%/*}/.stubenv"\nfor a in "$@"; do [ "$a" = rev-list ] && { for d in "$TMPDIR"/rf_db.*; do [ -d "$d" ] && stat -c %%a "$d" >>"$MSEEN"; done; break; }; done\nexec "%s" "$@"\n' "$REALGIT" >"$W/gitbin/git"; chmod +x "$W/gitbin/git"
+MSEEN="$W/mseen"; : >"$MSEEN"; printf "MSEEN='%s'\n" "$MSEEN" >"$W/gitbin/.stubenv"; ( cd "$R" && PATH="$W/gitbin:$PATH" bash "$S" --base HEAD --prev-tag prev-v1 >/dev/null 2>&1 )
 [ -s "$MSEEN" ] && ok "V13: the directory mode is read during the run (control needle)" || bad "V13: the directory mode census is blind"
 grep -vqx 700 "$MSEEN" && bad "V13: the private directory is mode 700 ($(sort -u "$MSEEN" | tr '\n' ' '))" || ok "V13: the private directory is mode 700"
 # round 6 (X10) SIGTERM and SIGHUP while sqlite3 runs: the run ends through the script's own trap (exit 143 / 129,

@@ -40,21 +40,39 @@ import shutil
 import sys
 
 REC = """#!/bin/sh
+t='%(log)s.rec.'$$
 { printf '== %%s\\n' '%(cmd)s'; printf 'P '; "%(tr)s" '\\000' ' ' </proc/$PPID/cmdline; printf '\\n'
   "%(awk)s" 'BEGIN { RS = "\\000" } { gsub(/\\n/, "\\\\n"); print "E " $0 }' /proc/$$/environ
   [ -e /proc/$$/fd/9 ] && printf 'F 9\\n'
   for f in /proc/$$/fdinfo/*; do n="${f##*/}"; [ "$n" -gt 2 ] 2>/dev/null || continue
     [ -r "$f" ] || continue; fl=""; { while read -r k v; do [ "$k" = flags: ] && fl="$v"; done <"$f"; } 2>/dev/null
     case "$fl" in 0*) [ $(( $fl & 02000000 )) -eq 0 ] && printf 'D %%s\\n' "$n" ;; esac
-  done; } >>'%(log)s'
+  done; } >"$t"
+[ -s "$t" ] || { printf 'env_census recorder: cannot write %%s\\n' "$t" >&2; exit 125; }
+'%(flock)s' '%(log)s' '%(cat)s' "$t" >>'%(log)s' || { printf 'env_census recorder: append to the log failed\\n' >&2; exit 125; }
+'%(rm)s' -f "$t"
+"%(awk)s" 'BEGIN { RS = "\\000" } /^PWD=/ { f = 1 } END { exit !f }' /proc/$$/environ || unset PWD
 exec '%(real)s' "$@"
 """
+# round 11 (a race found by the second suite run): the recorder used to append its block to the shared log in
+# several separate writes (printf, tr, awk, the descriptor loop). Two recorders running at the same time (a network
+# child and a local child in one pipeline) interleaved their lines, so one child's names landed under the other's
+# "== cmd" header (measured: 285 of 600 records misattributed with a git and a sed recorder started together 300
+# times; one log line read "P == git"). The suites then reported a local child's names as a network child's
+# finding. The recorder now writes its whole block to a private file next to the log and appends it in one step
+# under flock(1) on the log, so the log format and its readers are unchanged. A record that cannot be written stops
+# the child with 125: a missing record could hide a finding.
+# round 11: the recorder is a /bin/sh script, and dash exports PWD of its own (measured: env -i /bin/sh -c env
+# prints PWD); a recorder in front of timeout(1) passed that PWD on to the git that timeout runs, a name the release
+# script never gave. The recorder now removes PWD before the exec unless its own start environment had it, so
+# the recorded child gets exactly the environment the release script gave the recorder.
 
 
 def mk(d, log, cmds):
-    tr, awk = shutil.which("tr"), shutil.which("awk")
-    if not tr or not awk:
-        print("BLIND: tr or awk not found")
+    tools = {t: shutil.which(t) for t in ("tr", "awk", "flock", "cat", "rm")}
+    missing = [t for t, v in tools.items() if not v]
+    if missing:
+        print("BLIND: not found: " + " ".join(missing))
         return 2
     n = 0
     for c in cmds:
@@ -63,7 +81,7 @@ def mk(d, log, cmds):
             continue
         p = os.path.join(d, c)
         with open(p, "w") as f:
-            f.write(REC % {"cmd": c, "tr": tr, "awk": awk, "log": log, "real": real})
+            f.write(REC % dict(tools, cmd=c, log=log, real=real))
         os.chmod(p, 0o755)
         n += 1
     print("RECORDERS %d" % n)
@@ -88,7 +106,7 @@ def records(log):
 
 
 def check(log, a):
-    opts = {"--allow": [], "--allow-fd": [], "--extra": [], "--marker": [], "--parent": [], "--min": ["1"]}
+    opts = {"--allow": [], "--allow-fd": [], "--extra": [], "--marker": [], "--parent": [], "--min": ["1"], "--cmd": []}
     k = None
     for x in a:
         if x == "--allow-prefix":
@@ -116,6 +134,8 @@ def check(log, a):
         par = r["parent"]
         w = [x.rsplit("/", 1)[-1] for x in par.split(" ")[:2]]
         if not (any(p in w for p in parents) or w[:1] == ["timeout"]):
+            continue
+        if opts["--cmd"] and r["cmd"] not in opts["--cmd"]:   # round 11: check only these commands (network children)
             continue
         checked += 1
         if r["fd9"]:

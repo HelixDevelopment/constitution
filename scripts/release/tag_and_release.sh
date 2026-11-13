@@ -156,7 +156,7 @@ trap 'exit 129' HUP; trap 'exit 130' INT; trap 'exit 143' TERM
 # so the token is in no other process's environment; its own curl calls are bounded (-m 60 --connect-timeout 20).
 if command -v timeout >/dev/null 2>&1; then HAVE_TIMEOUT=1
 else HAVE_TIMEOUT=0; printf 'tag_and_release: WARNING timeout(1) not found; network commands are not time-bounded\n' >&3; fi
-nt() { if [ "$HAVE_TIMEOUT" -eq 1 ]; then timeout -k 10 "$NET_TIMEOUT" "$@"; else "$@"; fi; }
+nt() { if [ "$HAVE_TIMEOUT" -eq 1 ]; then rc_net timeout -k 10 "$NET_TIMEOUT" "$@"; else rc_net "$@"; fi; }   # round 11: every network child through rc_net
 net() { nt git -c http.lowSpeedLimit=1000 -c http.lowSpeedTime=60 "$@"; }
 pub() { if [ -n "${M3W_GITEA_TOKEN+x}" ]; then export M3W_GITEA_TOKEN; fi; bash scripts/release_publish_gitea.sh "$@"; }
 # xcls OUTPUT RC: the reason class of a failed network command (never any byte of OUTPUT)
@@ -173,17 +173,17 @@ oid() { if [[ ${1:-} =~ ^([0-9a-f]{40}|[0-9a-f]{64})$ ]]; then printf '%s' "$1";
 printf '== %s start tag=%s sha=%s dry_run=%s\n' "$(date -Is)" "$TAG" "$SHA" "$DRY"
 
 # ---------- preflight (no writes) ----------
-git rev-parse --git-dir >/dev/null 2>&1 || abort "not inside a git repository"
-FULL="$(git rev-parse -q --verify "$SHA^{commit}" 2>/dev/null)" || abort "SHA $SHA is not a commit here"
+rc_net git rev-parse --git-dir >/dev/null 2>&1 || abort "not inside a git repository"
+FULL="$(rc_net git rev-parse -q --verify "$SHA^{commit}" 2>/dev/null)" || abort "SHA $SHA is not a commit here"
 SHA="$FULL"
-[ "$(git rev-parse HEAD)" = "$SHA" ] || abort "HEAD $(git rev-parse HEAD) != $SHA"
-[ -z "$(git status --porcelain --untracked-files=normal 2>/dev/null)" ] || abort "working tree is not clean"
+[ "$(rc_net git rev-parse HEAD)" = "$SHA" ] || abort "HEAD $(rc_net git rev-parse HEAD) != $SHA"
+[ -z "$(rc_net git status --porcelain --untracked-files=normal 2>/dev/null)" ] || abort "working tree is not clean"
 
 declare -A RMAIN
 for r in $REMOTES; do
-  git remote get-url "$r" >/dev/null 2>&1 || abort "remote $r is not configured"
+  rc_net git remote get-url "$r" >/dev/null 2>&1 || abort "remote $r is not configured"
   # K1: every fetch and push URL of the remote (after insteadOf) must be free of a user name or password
-  urls="$(git remote get-url --all "$r" 2>/dev/null; git remote get-url --push --all "$r" 2>/dev/null)"   # a here-string below, not a process substitution: its pipe would stay open in the EXIT trap's commands (N3 class)
+  urls="$(rc_net git remote get-url --all "$r" 2>/dev/null; rc_net git remote get-url --push --all "$r" 2>/dev/null)"   # a here-string below, not a process substitution: its pipe would stay open in the EXIT trap's commands (N3 class)
   while IFS= read -r u; do
     [ -n "$u" ] || continue
     if rc_url_has_userinfo "$u"; then abort "remote $r has a URL with a user name or password in it; git would put it in the argv of its transport helper, which every local user can read (the URL is not shown); use a credential helper, an ssh key or GIT_ASKPASS instead"; fi
@@ -191,29 +191,29 @@ for r in $REMOTES; do
   # No destination refspec and no "+": the fetched tip lands in FETCH_HEAD only.
   x_fetch="$(net fetch -q --no-tags "$r" refs/heads/main 2>&1 >/dev/null)"; frc=$?
   [ "$frc" -eq 0 ] || abort "fetch of $r main failed $(withheld git "$frc" "$(xcls "$x_fetch" "$frc")")"
-  t="$(git rev-parse FETCH_HEAD)"
+  t="$(rc_net git rev-parse FETCH_HEAD)"
   RMAIN[$r]="$t"
-  git merge-base --is-ancestor "$t" "$SHA" || abort "$r main $t is not an ancestor of $SHA (main moved; merge the new main into the release commit and re-review)"
+  rc_net git merge-base --is-ancestor "$t" "$SHA" || abort "$r main $t is not an ancestor of $SHA (main moved; merge the new main into the release commit and re-review)"
 done
 
-FIRST="$(git show "$SHA:CHANGELOG.md" 2>/dev/null | awk '/^## /{print substr($0,4); exit}')"
+FIRST="$(rc_net git show "$SHA:CHANGELOG.md" 2>/dev/null | awk '/^## /{print substr($0,4); exit}')"
 case "$FIRST" in
   "$TAG"|"$TAG "*) ;;
   *) abort "the first '## ' heading of CHANGELOG.md at $SHA is not '$TAG ...' (got: ${FIRST:-<none>})" ;;
 esac
-git show "$SHA:CHANGELOG.md" | TAG="$TAG" awk 'BEGIN{t=ENVIRON["TAG"];on=0} /^## /{if(on)exit; h=substr($0,4); if(h==t||index(h,t" ")==1)on=1} on{print}' > "$NOTES"
+rc_net git show "$SHA:CHANGELOG.md" | TAG="$TAG" awk 'BEGIN{t=ENVIRON["TAG"];on=0} /^## /{if(on)exit; h=substr($0,4); if(h==t||index(h,t" ")==1)on=1} on{print}' > "$NOTES"
 [ -s "$NOTES" ] || abort "no release notes for $TAG at $SHA"
 
 if [ "$BADGE_CHECK" -eq 1 ]; then
   [ -f scripts/badges/compute_badges.sh ] || abort "scripts/badges/compute_badges.sh absent (use --no-badge-check only where the repository has no badge computer)"
-  bash scripts/badges/compute_badges.sh --check >/dev/null 2>&1 || abort "compute_badges.sh --check fails at $SHA"
+  rc_net bash scripts/badges/compute_badges.sh --check >/dev/null 2>&1 || abort "compute_badges.sh --check fails at $SHA"
 fi
 
 # Local tag: reuse when it peels to SHA (resume), stop when it points elsewhere.
 LOCAL_TAG_EXISTS=0
-if git rev-parse -q --verify "refs/tags/$TAG" >/dev/null; then
-  [ "$(git cat-file -t "refs/tags/$TAG")" = tag ] || abort "local $TAG is a lightweight tag; refusing to reuse it"
-  [ "$(git rev-parse "refs/tags/$TAG^{commit}")" = "$SHA" ] || abort "local $TAG points at $(git rev-parse "refs/tags/$TAG^{commit}"), not $SHA"
+if rc_net git rev-parse -q --verify "refs/tags/$TAG" >/dev/null; then
+  [ "$(rc_net git cat-file -t "refs/tags/$TAG")" = tag ] || abort "local $TAG is a lightweight tag; refusing to reuse it"
+  [ "$(rc_net git rev-parse "refs/tags/$TAG^{commit}")" = "$SHA" ] || abort "local $TAG points at $(rc_net git rev-parse "refs/tags/$TAG^{commit}"), not $SHA"
   LOCAL_TAG_EXISTS=1
 fi
 
@@ -225,7 +225,7 @@ for r in $REMOTES; do
   RTAG[$r]="$ro"
   if [ -n "$ro" ]; then
     [ "$LOCAL_TAG_EXISTS" -eq 1 ] || abort "$r already has $TAG ($ro) but no local tag exists; fetch that tag and check it, never re-create it"
-    [ "$ro" = "$(git rev-parse "refs/tags/$TAG")" ] || abort "$r has a different $TAG object ($ro); never replaced (§11.4.113)"
+    [ "$ro" = "$(rc_net git rev-parse "refs/tags/$TAG")" ] || abort "$r has a different $TAG object ($ro); never replaced (§11.4.113)"
   fi
 done
 
@@ -237,12 +237,12 @@ if [ "$DRY" -eq 1 ]; then
 fi
 
 if [ "$LOCAL_TAG_EXISTS" -eq 0 ]; then
-  git tag -a "$TAG" -m "$MESSAGE" "$SHA" || abort "git tag failed"
+  rc_net git tag -a "$TAG" -m "$MESSAGE" "$SHA" || abort "git tag failed"
   printf 'TAG created %s -> %s\n' "$TAG" "$SHA"
 else
   printf 'TAG reused %s -> %s (resume)\n' "$TAG" "$SHA"
 fi
-TAGOBJ="$(git rev-parse "refs/tags/$TAG")"
+TAGOBJ="$(rc_net git rev-parse "refs/tags/$TAG")"
 
 # ---------- push ----------
 remote_state() { # remote -> "MAIN TAGOBJ TAGPEELED"

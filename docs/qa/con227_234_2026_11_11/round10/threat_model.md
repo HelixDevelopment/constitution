@@ -36,6 +36,16 @@ pattern, reads `/etc/ssh/ssh_config` and `~/.ssh/config` even when `-F` makes ss
 given, in upper case and in lower case. Every uncertainty it can detect turns into a refusal of every
 `RELEASE_ENV_KEEP` name (fail closed); the base list is not affected, so the release scripts still run.
 
+> **Correction (round 11, R10-3 of the round-10 review).** The sentence "Every uncertainty it can detect turns into a
+> refusal" was false as a claim about the leak class: the reader skipped a file it could not open on the premise that
+> ssh, as the same user, could not open it either, and that premise is false whenever the shell expands the path
+> (`~`, `$HOME`), the flag is clustered (`-qF`), the path is quoted, or `./.git` is a file (a linked worktree or a
+> submodule checkout). The same holds for the claim below that a `-F` file named inside `core.sshCommand` fails
+> closed: it does not in a linked worktree or submodule (C4w), from a subdirectory (C4s) or through `include.path`
+> (C10). The round-10 review measured 13 such configurations sending an opted-in value to a real sshd. Round 11
+> removes the reader; see `../round11/threat_model.md`, sections 2 and 4. This file is kept as the
+> record of round 10 and is not otherwise rewritten.
+
 Honest limits (§11.4.6): the reader does not see a SendEnv given by a `GIT_SSH` wrapper program, a `-F` file named
 inside `core.sshCommand` (it does see the word `sendenv` there and fails closed), a git `include.path` file, a
 `Match exec` that changes which file applies, or an Include path holding a blank. ssh sends `TERM` when it allocates
@@ -58,7 +68,7 @@ the census cases call `_rc_env_sendenv`, which the round-9 library does not have
 | `sendenv_sshd_probe.txt` | LIVE | a real sshd of this user on 127.0.0.1 (own host key, own authorized key, free port), the real system ssh client, the real `tag_and_release.sh --dry-run` of the round-10 working tree and of `9d2171e4`; the sshd log is the sink; control needle: `LANG=C.UTF-8` arrives |
 | `K10 census` (redact suite) | LIVE | the real `ssh -G` on this host's configuration |
 | `K10 R9-2`, `K10 R9-4` descriptors (redact suite) | LIVE | the real `rc_env_clean`, the real re-exec, a child reading its own `/proc/self/fd` and environment |
-| `K10 R9-1`, `R9-3`, `R9-4` words, `N2`, `F8` (redact suite) | LIVE on the library | the real `rc_env_lockdown` in a clean bash; the ssh configuration files of the run-time cases are prepared files (fixture inputs fed to the real code, §11.4.289(C)(3)) |
+| `K10 R9-1`, `R9-3`, `R9-4` words, `N2`, `F8` (redact suite) | LIVE on the library (corrected in round 11, N-4: UNIT/fixture; the library runs in a clean bash with fixture files, no network child and no server) | the real `rc_env_lockdown` in a clean bash; the ssh configuration files of the run-time cases are prepared files (fixture inputs fed to the real code, §11.4.289(C)(3)) |
 | `K10 R9-1 static class (no run-time pattern)` | UNIT | `_rc_env_sendenv` is replaced by a stub that finds no pattern (§11.4.289(C)(1)); it isolates the static floor, which this host's own ssh_config otherwise hides (section 4) |
 | `_rc_env_pwhome` on a prepared passwd file | UNIT (fixture input) | the parser alone |
 | mutation harness | gate-logic | proves the tests decide; it is not evidence that a release works |

@@ -412,75 +412,84 @@ o10="$(kenv HOME=/h KEEPME=/srv/x LC_ZZ10=user:ZZLCPW10@host LC_X10=0123456789ab
 keptname "K10 R9-1 RELEASE_ENV_KEEP" "$o10" KEEPME
 # shellcheck disable=SC2086
 gonename "K10 R9-1 RELEASE_ENV_KEEP (SendEnv class)" "$o10" $S10
-# the static class alone (a unit case, §11.4.289(C)(1)): _rc_env_sendenv is replaced by a stub that finds no SendEnv
-# pattern, as on a host whose ssh_config has no SendEnv line. On this host /etc/ssh/ssh_config sends LANG LC_*
-# COLORTERM NO_COLOR, so the run-time patterns alone hid a gap in the static class (mutants K2 and K3 survived the
-# first targeted run without this case)
-kenv0() { env -i PATH="$PATH" "$@" bash -c '. "$1"; _rc_env_sendenv() { _RC_SENDENV_PATS="" _RC_SENDENV_BLIND=0 _RC_SENDENV_FILES=""; }; rc_env_lockdown; env | cut -d= -f1' _ "$L"; }
-o10="$(kenv0 HOME=/h KEEPME=/srv/x LC_ZZ10=user:ZZLCPW10@host LC_X10=0123456789abcdef0123456789abcdef01234567 lc_zz10=/srv/l \
-  LANGX10=/srv/x LANG_ZZ10=/srv/y COLORTERM=ZZCT10 NO_COLOR=ZZNC10 RELEASE_ENV_KEEP="KEEPME $S10")"
-keptname "K10 R9-1 static class (no run-time pattern)" "$o10" KEEPME
+# ---- round 11 (R10-1, R10-4 of the round-10 review): rc_net, the one way a release script starts a network child ----
+# The round-10 SendEnv reader (_rc_env_sendenv, _rc_env_sendenv_read, _rc_env_pwhome) is removed: its K10 cases
+# (run-time SendEnv patterns, fail closed on an unparsable pattern, the ssh -G census, the passwd home, the
+# /etc/ssh/ssh_config file) tested a parser that failed open (13 live leaks in the round-10 review). rc_net replaces
+# it: the network child gets the network allow-list only, whatever an ssh or git configuration asks ssh to send; the
+# live sshd probe docs/qa/con227_234_2026_11_11/round11/probe_sendenv_leak_sshd.sh is the LIVE evidence, the
+# cases below are unit cases (§11.4.289(C)(1)).
+# k11.sh: a script that calls rc_env_clean at its top level (the precondition of rc_net), then one K11 mode.
+printf '#!/usr/bin/env bash\n. %q\nrc_env_clean "" "$@" || { echo "clean-rc=$?"; exit 1; }\n' "$L" >"$K6/k11.sh"
+cat >>"$K6/k11.sh" <<'K11'
+case "${1:-}" in
+  net) rc_net env; echo "rc=$?" ;;
+  local) env; echo "rc=$?" ;;
+  badshape) GH_HOST='https://u:ZZPW11@h.invalid'; XDG_CACHE_HOME=rel11; TMPDIR=/srv/ok11; export GH_HOST XDG_CACHE_HOME TMPDIR
+            rc_net env; echo "rc=$?" ;;
+  late) ZZLATE11=ZZFAKE-late; export ZZLATE11; rc_net env; echo "rc=$?" ;;
+  ifs) IFS=_; rc_net env; echo "rc=$?" ;;
+  noexport) enable -n export; rc_net "$2" "$3"; echo "rc=$?" ;;
+  shadow) export() { :; }; compgen() { :; }; exec() { :; }; rc_net env; echo "rc=$?" ;;
+  noarg) rc_net; echo "rc=$?" ;;
+  fn) zzfn11() { :; }; export -f zzfn11; rc_net env; echo "rc=$?" ;;
+esac
+K11
+# the caller's dirty environment: a RELEASE_ENV_KEEP name, the credential-shaped names the round-10 word filter kept
+# (R10-4), a name with "_" (for the IFS case), the locale, account and terminal names ssh would send, ZZ canaries
+K11N="KEEPME ZZ_KEEP11 GITEA_PAT NPM_PAT DATABASE_DSN SLACK_WEBHOOK X_PRIVATE CLIENT_CERT SIGNING_SALT HMAC OTP"
+k11() { # k11 MODE [ARG...]: the k11.sh output for MODE under the dirty environment
+  # shellcheck disable=SC2046   # one NAME=VALUE argument per name, split on purpose
+  env -i PATH="$PATH" HOME=/h TMPDIR=/tmp $(for n in $K11N; do printf '%s=ZZFAKE-%s-11 ' "$n" "$n"; done) \
+    LANG=C.UTF-8 LANGUAGE=en LC_TIME=C USER=zzk11 LOGNAME=zzk11 TERM=xterm COLORTERM=truecolor NO_COLOR=1 TZ=UTC \
+    RELEASE_ENV_KEEP="$K11N" timeout 30 bash "$K6/k11.sh" "$@" 2>&1; }
+names11() { printf '%s\n' "$1" | grep -v '^rc=' | cut -d= -f1; }
+o11="$(k11 local)"
+keptname "K11 control: a LOCAL child" "$(names11 "$o11")" KEEPME ZZ_KEEP11 GITEA_PAT LANG USER TERM
+o11="$(k11 net)"; n11="$(names11 "$o11")"
+chk "K11 rc_net runs the command (status 0)" "$(printf '%s\n' "$o11" | grep '^rc=')" "rc=0"
+keptname "K11 the network child" "$n11" PATH HOME TMPDIR LC_ALL GIT_TRACE_REDACT GIT_TERMINAL_PROMPT
+printf '%s\n' "$o11" | grep -qx 'LC_ALL=C' && ok "K11 the network child has LC_ALL=C" || bad "K11 LC_ALL: $(printf '%s\n' "$o11" | grep '^LC_ALL=')"
+printf '%s\n' "$o11" | grep -qx 'GIT_TRACE_REDACT=1' && printf '%s\n' "$o11" | grep -qx 'GIT_TERMINAL_PROMPT=0' \
+  && ok "K11 the network child has GIT_TRACE_REDACT=1 and GIT_TERMINAL_PROMPT=0" || bad "K11 git constants missing"
 # shellcheck disable=SC2086
-gonename "K10 R9-1 static class (no run-time pattern)" "$o10" $S10
-# R9-1, the effective SendEnv patterns read at run time (builtins only): the user's ~/.ssh/config (HOME), a file it
-# Includes (relative to ~/.ssh), and a -F file named in GIT_SSH_COMMAND; a name matching one is refused, a name
-# matching none is kept (control needle)
-mkdir -p "$K6/h10/.ssh"
-printf 'Host *\n  SendEnv ZZSENDA10_* ZZSENDB10 # a trailing comment\n  Include extra10.conf\n' >"$K6/h10/.ssh/config"
-printf 'SendEnv=ZZSENDC1?\n' >"$K6/h10/.ssh/extra10.conf"
-printf 'Host x\n\tsendenv  ZZSENDE10\n' >"$K6/f10.cfg"
-o10="$(kenv HOME="$K6/h10" KEEPME=/srv/x ZZSENDA10_X=/srv/a ZZSENDB10=/srv/b ZZSENDC10=/srv/c ZZSENDD10=/srv/d ZZSENDE10=/srv/e \
-  GIT_SSH_COMMAND="ssh -F $K6/f10.cfg -o BatchMode=yes" RELEASE_ENV_KEEP="KEEPME ZZSENDA10_X ZZSENDB10 ZZSENDC10 ZZSENDD10 ZZSENDE10")"
-keptname "K10 R9-1 runtime SendEnv" "$o10" KEEPME ZZSENDD10
-gonename "K10 R9-1 runtime SendEnv (~/.ssh/config, its Include, the -F file of GIT_SSH_COMMAND)" "$o10" ZZSENDA10_X ZZSENDB10 ZZSENDC10 ZZSENDE10
-# fail closed: a SendEnv that cannot be read as a plain pattern, a SendEnv on the GIT_SSH_COMMAND line, or the word
-# sendenv in a git configuration file (core.sshCommand) refuses EVERY RELEASE_ENV_KEEP name; the base list still passes
-printf 'SendEnv ZZ[x]10\n' >"$K6/f10b.cfg"
-printf '[core]\n\tsshCommand = ssh -o SendEnv=ZZSENDG10\n' >"$K6/g10.cfg"
-for c in "GIT_SSH_COMMAND=ssh -F $K6/f10b.cfg" "GIT_SSH_COMMAND=ssh -o SendEnv=ZZSENDF10" "GIT_CONFIG_GLOBAL=$K6/g10.cfg"; do
-  o10="$(kenv HOME=/h KEEPME=/srv/x "$c" RELEASE_ENV_KEEP="KEEPME")"
-  keptname "K10 R9-1 fail closed (${c%%=*} ${c#*=})" "$o10" HOME
-  gonename "K10 R9-1 fail closed (${c%%=*} ${c#*=})" "$o10" KEEPME
-done
-# census check (the round-9 review's GO criterion 1): every SendEnv pattern ssh -G prints for this user and host is
-# among the patterns rc_env_lockdown reads, and a name made from each pattern is refused. Control needles: ssh -G
-# shows a pattern given with -o, and the library reads a pattern of its own test file
-if command -v ssh >/dev/null 2>&1; then
-  sg="$(ssh -G -o SendEnv=ZZNEEDLE10 release-census.invalid 2>/dev/null | awk 'tolower($1)=="sendenv"{print $2}')"
-  case $'\n'"$sg"$'\n' in *$'\nZZNEEDLE10\n'*) ok "K10 census: ssh -G shows a SendEnv pattern (control needle)" ;; *) bad "K10 census: ssh -G blind: $sg" ;; esac
-  lp="$(env -i PATH="$PATH" HOME="${HOME:-/h}" bash -c '. "$1"; set -f; _rc_env_sendenv; printf "%s\n" "$_RC_SENDENV_BLIND" $_RC_SENDENV_PATS' _ "$L" 2>&1)"
-  lp2="$(env -i PATH="$PATH" HOME="$K6/h10" bash -c '. "$1"; set -f; _rc_env_sendenv; printf "%s\n" $_RC_SENDENV_PATS' _ "$L" 2>&1)"
-  case $'\n'"$lp2"$'\n' in *$'\nZZSENDB10\n'*) ok "K10 census: the library reads a pattern of a user config (control needle)" ;; *) bad "K10 census: the library is blind: $lp2" ;; esac
-  case "$lp" in 0$'\n'*) ok "K10 census: the host's ssh configuration reads as plain patterns" ;; *) bad "K10 census: blind or unreadable: $(printf '%s' "$lp" | head -n 3 | tr '\n' ' ')" ;; esac
-  n10=0; names10=""; set -f   # the patterns hold * and ?: never glob-expanded here
-  for p in $sg; do [ "$p" = ZZNEEDLE10 ] && continue; n10=$((n10+1))
-    case $'\n'"$lp"$'\n' in *$'\n'"$p"$'\n'*) ok "K10 census: ssh -G pattern $p is read by the library" ;; *) bad "K10 census: ssh -G pattern $p is not read by the library" ;; esac
-    q="${p//\*/ZZ10}"; q="${q//\?/Z}"; [[ $q =~ ^[A-Za-z_][A-Za-z0-9_]*$ ]] && names10="$names10 $q"
-  done; set +f
-  [ "$n10" -gt 0 ] || ok "K10 census: ssh -G prints no SendEnv pattern of its own here (nothing more to compare)"
-  if [ -n "$names10" ]; then
-    # shellcheck disable=SC2086,SC2046   # word splitting of the generated NAME=value list on purpose
-    o10="$(env -i PATH="$PATH" HOME="${HOME:-/h}" KEEPME=/srv/x $(for q in $names10; do printf '%s=/srv/zz10 ' "$q"; done) RELEASE_ENV_KEEP="KEEPME $names10" bash -c '. "$1"; rc_env_lockdown; env | cut -d= -f1' _ "$L")"
-    keptname "K10 census" "$o10" KEEPME
-    # LANG is on the base list (shape-checked there, not an extra name), so it is left out of this comparison
-    # shellcheck disable=SC2086,SC2046
-    gonename "K10 census: a name matching an ssh -G SendEnv pattern" "$o10" $(for q in $names10; do [ "$q" = LANG ] || printf '%s ' "$q"; done)
-  fi
-else skp "K10 census: ssh is not installed here"; fi
-# the passwd home: ssh reads ~/.ssh/config of the passwd entry, not of $HOME. _rc_env_pwhome on a prepared file finds
-# the line of this $UID (a line of another uid first); with HOME pointing elsewhere, the passwd home's ssh config is
-# among the files read (independent oracle: getent passwd)
-printf 'zzother:x:%s:0::/zzwrong10:/bin/sh\nzz10:x:%s:0::/zzhome10:/bin/sh\n' "$((UID + 1))" "$UID" >"$K6/passwd10"
-_rc_env_pwhome "$K6/passwd10"; chk "K10 R9-1 _rc_env_pwhome reads the home of this uid" "${_RC_PWHOME:-}" /zzhome10
-gh10="$(getent passwd "$UID" 2>/dev/null | cut -d: -f6)"
-if [ -n "$gh10" ] && [ -f "$gh10/.ssh/config" ] && [ -r "$gh10/.ssh/config" ] && [ "$gh10" != /h ]; then
-  lf="$(env -i PATH="$PATH" HOME=/h bash -c '. "$1"; _rc_env_sendenv; printf "%s" "$_RC_SENDENV_FILES"' _ "$L" 2>&1)"
-  case " $lf " in *" $gh10/.ssh/config "*) ok "K10 R9-1 the passwd home's ssh config is read when HOME points elsewhere" ;; *) bad "K10 R9-1 passwd home's ssh config not read (files: $lf)" ;; esac
-else skp "K10 R9-1 passwd home ssh config: the passwd home of this uid has no readable .ssh/config here"; fi
-if [ -r /etc/ssh/ssh_config ]; then
-  case " $(env -i PATH="$PATH" HOME=/h bash -c '. "$1"; _rc_env_sendenv; printf "%s" "$_RC_SENDENV_FILES"' _ "$L" 2>&1) " in
-    *" /etc/ssh/ssh_config "*) ok "K10 R9-1 /etc/ssh/ssh_config is read" ;; *) bad "K10 R9-1 /etc/ssh/ssh_config is not read" ;; esac
-else skp "K10 R9-1 /etc/ssh/ssh_config: not readable here"; fi
+gonename "K11 rc_net" "$n11" $K11N LANG LANGUAGE LC_TIME USER LOGNAME TERM COLORTERM NO_COLOR TZ SHLVL PWD OLDPWD _ RELEASE_ENV_KEEP
+x11=""; for n in $n11; do case " $NET_ALLOW " in *" $n "*) ;; *) x11="$x11 $n" ;; esac; done
+chk "K11 every name of the network child is on the test's own copy of the network allow-list (NET_ALLOW)" "${x11:-none}" none
+printf '%s\n' "$o11" | grep -q 'ZZFAKE-\|zzk11' && bad "K11 a caller value reaches the network child" || ok "K11 no caller value of the dirty names reaches the network child"
+# an allow-listed name whose value does not have the shape of its name is dropped; one that has it is kept
+o11="$(k11 badshape)"; n11="$(names11 "$o11")"
+keptname "K11 shape" "$n11" TMPDIR
+gonename "K11 shape (a URL with a password in GH_HOST, a relative XDG_CACHE_HOME)" "$n11" GH_HOST XDG_CACHE_HOME
+printf '%s\n' "$o11" | grep -q 'ZZPW11' && bad "K11 shape: the password reaches the network child" || ok "K11 shape: the password does not reach the network child"
+# a variable exported by the script itself after rc_env_clean does not reach the network child either
+o11="$(k11 late)"; gonename "K11 exported after rc_env_clean" "$(names11 "$o11")" ZZLATE11
+# the caller's IFS does not change the census (an IFS of "_" would split ZZ_KEEP11 and GIT_SSH into parts)
+o11="$(k11 ifs)"; n11="$(names11 "$o11")"
+chk "K11 IFS=_: rc_net runs the command (status 0)" "$(printf '%s\n' "$o11" | grep '^rc=')" "rc=0"
+gonename "K11 IFS=_" "$n11" ZZ_KEEP11 KEEPME LANG
+# functions named export, compgen and exec do not replace the builtins rc_net uses
+o11="$(k11 shadow)"; n11="$(names11 "$o11")"
+keptname "K11 shadowing functions" "$n11" PATH LC_ALL
+gonename "K11 shadowing functions" "$n11" ZZ_KEEP11 KEEPME LANG USER
+# the second census is load-bearing: with the export builtin disabled no un-export takes effect, and rc_net refuses
+# (status 125) without running the command. Control: the command runs when it is reached (the net case above).
+o11="$(k11 noexport touch "$K6/k11.ran")"
+chk "K11 export disabled: rc_net refuses with status 125" "$(printf '%s\n' "$o11" | grep '^rc=')" "rc=125"
+printf '%s\n' "$o11" | grep -q 'rc_net: refused: a variable outside the network allow-list is still exported' && ok "K11 export disabled: the refusal is named" || bad "K11 export disabled: $o11"
+[ -e "$K6/k11.ran" ] && bad "K11 export disabled: the command ran" || ok "K11 export disabled: the command did not run"
+o11="$(k11 noarg)"; chk "K11 rc_net with no command: status 125" "$(printf '%s\n' "$o11" | grep '^rc=')" "rc=125"
+# an exported function does not reach the network child (bash passes it as an environment entry BASH_FUNC_name%%).
+# Control: a local child of the same shape has it.
+o11="$(k11 fn)"; chk "K11 exported function: rc_net runs the command (status 0)" "$(printf '%s\n' "$o11" | grep '^rc=')" "rc=0"
+printf '%s\n' "$o11" | grep -q 'zzfn11' && bad "K11 an exported function reaches the network child" || ok "K11 an exported function does not reach the network child"
+o11="$(env -i PATH="$PATH" bash -c 'zzfn11() { :; }; export -f zzfn11; env' 2>&1)"
+printf '%s\n' "$o11" | grep -q 'zzfn11' && ok "K11 control: an exported function is an environment entry of a plain child" || bad "K11 control: the exported function is not visible ($o11)"
+# the precondition: a shell that was not re-executed by rc_env_clean gets status 125 and the command does not run
+o11="$(env -i PATH="$PATH" HOME=/h KEEPME=x bash -c '. "$1"; rc_net touch "$2"; echo "rc=$?"' _ "$L" "$K6/k11.pre" 2>&1)"
+chk "K11 not rebuilt by rc_env_clean: status 125" "$(printf '%s\n' "$o11" | grep '^rc=')" "rc=125"
+printf '%s\n' "$o11" | grep -q 'rc_net: refused: the environment was not rebuilt by rc_env_clean' && ok "K11 precondition: the refusal is named" || bad "K11 precondition: $o11"
+[ -e "$K6/k11.pre" ] && bad "K11 precondition: the command ran" || ok "K11 precondition: the command did not run"
 # R9-4 (Q11): every credential word of the name filter, one RELEASE_ENV_KEEP name each (upper and lower case); the
 # value passes the common checks, so only the word decides
 W10="ZW_TOK ZW_SECRET ZW_PASS ZW_PWD ZW_KEY ZW_CRED ZW_AUTH ZW_COOKIE ZW_SESSION ZW_JWT ZW_PROXY zw_passwd"
@@ -515,6 +524,45 @@ for v in "0123456789abcdef0123456789abcdef01234567" "ZZTOKEN10ZZ" "japanese" "en
 for v in "sr_RS@latin:en_US:en" "en" "" "de:en"; do sh9 "F8 LANGUAGE kept (control needle) '$v'" LANGUAGE "$v" keep; done
 for v in "user:ZZPW10@host" "0123456789abcdef0123456789abcdef01234567" "en:ZZTOKEN10" "en:japanese"; do
   sh9 "F8 LANGUAGE dropped '$v'" LANGUAGE "$v" drop; done
+# round 11 (N-1, R13 and R20 of the round-10 review): the codeset and the modifier are CLOSED lists (the glibc
+# codesets and modifiers of the locales a system ships), so a token cannot hide in either: a 40-hex codeset (N-1), a
+# codeset holding ":" (R13), a long free-form codeset and modifier (R20, the reviewer's 69-byte value), and a
+# modifier that is not on the list are dropped; the codesets and modifiers of real locales are kept
+for v in "en_US.utf8" "en_US.UTF-8" "de_DE.iso88591" "de_DE.ISO-8859-15@euro" "ja_JP.eucJP" "ja_JP.SJIS" "zh_CN.GB18030" \
+  "zh_TW.Big5" "ru_RU.KOI8-R" "be_BY.UTF-8@latin" "sr_RS@latin" "uz_UZ.UTF-8@cyrillic" "C.utf8" "tt_RU@iqtelif" "en_US.ANSI_X3.4-1968"; do
+  sh9 "R11 locale kept (control needle) '$v'" LANG "$v" keep; done
+for v in "en_US.0123456789abcdef0123456789abcdef01234567" "C.0123456789abcdef0123456789abcdef01234567" "en_US.ab:cd" \
+  "en_US.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa@bbbbbbbbbbbbbbbbbbbbbbbbbbbbbb" "en_US.UTF-8@ZZTOKEN11" "en_US@0123456789abcdef0123456789abcdef01234567" \
+  "en_US.UTF-9" "en_US.utf-8x" "en_US." "en_US@" "en_US.UTF-8@euro@latin" \
+  "en_US.UTF-8 ZZTOKEN11" "en_US.UTF-8:ZZTOKEN11" "en_US.UTF-8/ZZTOKEN11"; do   # a word, a ":" or a "/" after a known codeset (mutants B5, RR10)
+  sh9 "R11 not a locale: '$v'" LC_TIME "$v" drop; done
+sh9 "R11 LANGUAGE element with a 40-hex codeset dropped" LANGUAGE "en:de_DE.0123456789abcdef0123456789abcdef01234567" drop
+# R20 is equivalent under the closed lists: the longest value the grammar admits (a 3-letter language, a 3-digit
+# territory, the longest codeset and the longest modifier) is far below the 64-byte cap, so the cap decides nothing.
+# Control needle: that value is kept (the instrument computes a value the grammar really admits).
+lv11="ast_419.ansi_x3.4-1968@ijekavianlatin"
+sh9 "R11 the longest admitted locale (control needle, ${#lv11} bytes)" LANG "$lv11" keep
+[ "${#lv11}" -lt 64 ] && ok "R11 R20: the longest admitted locale (${#lv11} bytes) is below the 64-byte cap" || bad "R11 R20: ${#lv11} bytes"
+# R11 RACE (found by the second suite run of round 11): two env_census recorders running at the same time (a network
+# child and a local child of one pipeline) used to interleave their lines in the shared log, so one child's names
+# were counted under the other's "== cmd" header (measured: 285 of 600 records misattributed). 200 pairs of a git and
+# a sed recorder are started together; every record must keep its own marker, and both markers must be counted 200
+# times (the control needles: the instrument sees both children).
+# (ENV_CENSUS_PY: the mutation harness passes a mutated copy of env_census.py; the default is the file beside this suite)
+RC1="$K6/race"; mkdir -p "$RC1/sh"
+if python3 -I "${ENV_CENSUS_PY:-$HERE/env_census.py}" mk "$RC1/sh" "$RC1/log" git sed >/dev/null; then
+  for _ in $(seq 1 200); do
+    env -i PATH="$RC1/sh:$PATH" ZZRACEGIT=1 git --version >/dev/null 2>&1 &
+    env -i PATH="$RC1/sh:$PATH" ZZRACESED=1 sed --version >/dev/null 2>&1 &
+    wait
+  done
+  rr="$(awk '/^== /{c=$2; n[c]++; next} /^E ZZRACEGIT=/{g++; if (c!="git") x++} /^E ZZRACESED=/{s++; if (c!="sed") x++}
+    END {printf "%d %d %d %d %d", n["git"], n["sed"], g, s, x+0}' "$RC1/log")"
+  read -r rg rs mg ms mx <<<"$rr"
+  [ "$rg" = 200 ] && [ "$rs" = 200 ] && [ "$mg" = 200 ] && [ "$ms" = 200 ] && ok "R11 RACE: both recorders seen 200 times (control needles: $rr)" || bad "R11 RACE: instrument blind or records lost ($rr)"
+  [ "$mx" = 0 ] && ok "R11 RACE: no record of concurrent recorders is misattributed" || bad "R11 RACE: $mx records misattributed (interleaved log)"
+  rl=("$RC1"/log.rec.*); [ -e "${rl[0]-}" ] && bad "R11 RACE: a recorder's private file was left next to the log (${rl[0]-})" || ok "R11 RACE: no private record file left"
+else bad "R11 RACE: env_census.py mk failed (flock, cat or rm missing?)"; fi
 . "$ROOT/scripts/lib/safe_rm.sh" 2>/dev/null && safe_rm_rf "${K6:?}" 2>/dev/null
 
 [ "$skipped" -eq 0 ] || echo "SKIPPED: $skipped case(s) did not run (see the SKIP lines); the result does not cover them"
