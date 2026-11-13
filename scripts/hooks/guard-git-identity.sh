@@ -56,7 +56,7 @@
 # Hook-time safety (PreToolUse): the guard runs no command the text names. Its
 # only git calls are `git --list-cmds=builtins`, `git --exec-path` and one
 # `git config -z --includes --get-regexp` per directory (alias.*, author.*,
-# committer.*), all with the git on the hook's own PATH, an environment built
+# committer.*, tag.gpgSign), all with the git on the hook's own PATH, an environment built
 # from scratch, and -c core.fsmonitor=false -c log.showSignature=false
 # -c protocol.allow=never -c safe.directory=* -c core.hooksPath=/dev/null after
 # every other option. The config read uses the hook's own HOME, XDG_CONFIG_HOME
@@ -64,8 +64,10 @@
 # read. An unreadable or invalid config is refused, never read as empty.
 # Honest limits: a text scan, a tripwire and not a security boundary. It cannot
 # see a commit made by a script run later, a library or another tool. If
-# python3 is missing the hook exits 127, which Claude Code does not treat as a
-# block (measured). A payload that is not JSON is allowed with a warning.
+# python3 is missing, the PreToolUse mode decides in shell: a payload that names
+# git and a commit-class word (or hides ASCII behind a JSON \u escape) exits 2,
+# anything else 0 (exit 127 would not block). A payload that is not JSON is
+# allowed with a warning.
 # Classification: universal
 set -uo pipefail
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -317,7 +319,7 @@ REPO_VARS = ("GIT_DIR", "GIT_WORK_TREE", "GIT_COMMON_DIR", "GIT_INDEX_FILE", "GI
 CFGLOC_VARS = ("HOME", "XDG_CONFIG_HOME", "GIT_CONFIG_GLOBAL", "GIT_CONFIG_SYSTEM", "GIT_CONFIG_NOSYSTEM",
                "GIT_CEILING_DIRECTORIES", "GIT_DISCOVERY_ACROSS_FILESYSTEM")
 EXEC_VARS = ("PATH", "GIT_EXEC_PATH")
-CFG_RX = r"^(alias\..*|author\.(name|email)|committer\.(name|email))$"
+CFG_RX = r"^(alias\..*|author\.(name|email)|committer\.(name|email)|tag\.gpgsign)$"
 
 def cfgenv_var(k):
     return k in ("GIT_CONFIG_COUNT", "GIT_CONFIG_PARAMETERS") or k.startswith(("GIT_CONFIG_KEY_",
@@ -400,7 +402,10 @@ def pfix(who):
              'GIT_AUTHOR_NAME="<your real name>" GIT_AUTHOR_EMAIL="<your real address>" '
              'GIT_COMMITTER_NAME="<your real name>" GIT_COMMITTER_EMAIL="<your real address>" git <command>')
     return ("Fix: state the identity in the command itself, with literal values, and run it in a literal "
-            "existing directory (cd /abs/path, or git -C /abs/path): %s. Never commit as a placeholder." % a)
+            "existing directory (cd /abs/path, or git -C /abs/path): %s. Use the real name and address of the "
+            "person the commit belongs to: read them with `git config user.name` and `git config user.email` "
+            "(or ask the operator); never invent an identity and never commit as a placeholder. For git tag "
+            "the tagger is the committer identity." % a)
 
 def check_invocation(inv, who, rl):
     """Refusal messages for one commit-class git invocation (empty: accepted)."""
@@ -411,7 +416,9 @@ def check_invocation(inv, who, rl):
     for k, v in inv["cfg"]:
         cmdcfg[k] = v
     filecfg = []
+    noun = "tag" if inv.get("tag") else "commit"
     for role in who:
+        label = "tagger (committer)" if inv.get("tag") and role == "committer" else role
         for part in PARTS:
             var = "GIT_%s_%s" % (role.upper(), part.upper())
             val = src = None
@@ -422,12 +429,12 @@ def check_invocation(inv, who, rl):
                 kind, v = env_source(inv, var)
                 if kind == "unknown":
                     msgs.append("git identity guard: %s %s: %s is set from an expansion the guard cannot resolve; "
-                                "refused." % (role, part, var))
+                                "refused." % (label, part, var))
                     continue
                 if kind == "hook":
                     msgs.append("git identity guard: %s %s: %s is set in the hook environment, not stated in the "
                                 "command, and overrides every -c value; refused. State %s=... in the command."
-                                % (role, part, var, var))
+                                % (label, part, var, var))
                     continue
                 if kind == "stated":
                     val, src = v, var
@@ -449,17 +456,20 @@ def check_invocation(inv, who, rl):
                         continue
                     val, src = cmdcfg["user.%s" % part], "-c user.%s" % part
                 else:
-                    msgs.append("git identity guard: the %s %s of this commit is not stated in the command; "
-                                "refused." % (role, part))
+                    msgs.append("git identity guard: the %s %s of this %s is not stated in the command; "
+                                "refused." % (label, part, noun))
                     continue
             if val is None:
-                msgs.append("git identity guard: %s %s from %s cannot be resolved; refused." % (role, part, src))
+                msgs.append("git identity guard: %s %s from %s cannot be resolved; refused." % (label, part, src))
                 continue
             p = name_problems(val, rl) if part == "name" else email_problems(val, rl)
             if p:
-                msgs.append("git identity guard: %s %s '%s' (from %s) refused: %s" % (role, part, val, src,
+                msgs.append("git identity guard: %s %s '%s' (from %s) refused: %s" % (label, part, val, src,
                                                                                        "; ".join(p)))
     if msgs:
+        if inv.get("why"):
+            msgs.append("git identity guard: the guard reads this git %s as one that commits because %s; "
+                        "put --end-of-options before such a word" % (inv.get("sub", "command"), inv["why"]))
         msgs.append(pfix(who))
     return msgs
 
@@ -518,6 +528,47 @@ def tokens(s, herestrings=None):
         out.append(t)
     return out
 
+SPLITMARK = "\x06"
+
+def mark_split(s):
+    """s with SPLITMARK before every unquoted $, command-substitution placeholder,
+    glob or brace character (a word that may become several words or an option)."""
+    out, i, n, sq, dq = [], 0, len(s), False, False
+    while i < n:
+        c = s[i]
+        if c == "\\" and not sq and i + 1 < n:
+            out.append(s[i:i + 2])
+            i += 2
+            continue
+        if sq:
+            if c == "'":
+                sq = False
+        elif dq:
+            if c == '"':
+                dq = False
+        elif c == "'":
+            sq = True
+        elif c == '"':
+            dq = True
+        elif c in "$*?[{`" or c == "\0":
+            out.append(SPLITMARK)
+        out.append(c)
+        i += 1
+    return "".join(out)
+
+def split_flags(body, words):
+    """For each word of tokens(body): True when bash may split it, glob it or turn
+    it into an option (an unquoted expansion, or an unquoted glob or brace at its
+    start). All True when the marked text does not split the same way."""
+    try:
+        mw = tokens(mark_split(body))
+    except ValueError:
+        return [True] * len(words)
+    if len(mw) != len(words):
+        return [True] * len(words)
+    return [x.startswith(SPLITMARK) or (SPLITMARK + "$") in x or (SPLITMARK + "\0") in x
+            or (SPLITMARK + "`") in x for x in mw]
+
 PH = re.compile("\0E([0-9]+)\0")
 VARPART = re.compile(r"\$(?:\{([A-Za-z_]\w*)\}|([A-Za-z_]\w*))")
 ASSIGN = re.compile(r"^([A-Za-z_]\w*)\+?=(.*)$", re.S)
@@ -537,15 +588,283 @@ SAFE_GIT = {"add", "status", "log", "diff", "show", "rev-parse", "ls-files", "gr
             "diagnose", "last-modified", "pickaxe", "annotate", "stage", "mailinfo", "mailsplit",
             "fmt-merge-msg", "merge-file", "merge-tree", "get-tar-commit-id", "show-index", "unpack-file",
             "verify-pack", "notes"} | COMMIT_SUBS
-NO_COMMIT_FLAGS = {
-    "commit": {"--dry-run", "-h", "--help"},
-    "merge": {"--abort", "--quit", "--ff-only", "--squash", "--no-commit", "-h", "--help"},
-    "cherry-pick": {"--abort", "--quit", "-n", "--no-commit", "-h", "--help"},
-    "revert": {"--abort", "--quit", "-n", "--no-commit", "-h", "--help"},
-    "rebase": {"--abort", "--quit", "--edit-todo", "--show-current-patch", "-h", "--help"},
-    "am": {"--abort", "--quit", "--show-current-patch", "-h", "--help"},
-    "pull": {"--ff-only", "-h", "--help"},
+# BEGIN GIT OPTION TABLE
+# generated by scripts/hooks/git_option_table.py --write from: git version 2.53.0
+# n = no value, r = a required value (the next word when not written --x=v / -xv),
+# o = an optional value written in the same word only, l = the next word when there is one
+GIT_OPT_VERSION = 'git version 2.53.0'
+GIT_OPTS = {
+    'commit': {
+        "long": {'ahead-behind': 'n', 'all': 'n', 'allow-empty': 'n', 'allow-empty-message': 'n', 'amend': 'n', 'author': 'r', 'branch': 'n', 'cleanup': 'r', 'date': 'r', 'dry-run': 'n', 'edit': 'n', 'file': 'r', 'fixup': 'r', 'gpg-sign': 'o', 'include': 'n', 'inter-hunk-context': 'r', 'interactive': 'n', 'long': 'n', 'message': 'r', 'no-ahead-behind': 'n', 'no-all': 'n', 'no-allow-empty': 'n', 'no-allow-empty-message': 'n', 'no-amend': 'n', 'no-author': 'n', 'no-branch': 'n', 'no-cleanup': 'n', 'no-date': 'n', 'no-dry-run': 'n', 'no-edit': 'n', 'no-file': 'n', 'no-fixup': 'n', 'no-gpg-sign': 'n', 'no-include': 'n', 'no-interactive': 'n', 'no-long': 'n', 'no-message': 'n', 'no-null': 'n', 'no-only': 'n', 'no-patch': 'n', 'no-pathspec-file-nul': 'n', 'no-pathspec-from-file': 'n', 'no-porcelain': 'n', 'no-post-rewrite': 'n', 'no-quiet': 'n', 'no-reedit-message': 'n', 'no-reset-author': 'n', 'no-reuse-message': 'n', 'no-short': 'n', 'no-signoff': 'n', 'no-squash': 'n', 'no-status': 'n', 'no-template': 'n', 'no-untracked-files': 'n', 'no-verbose': 'n', 'no-verify': 'n', 'null': 'n', 'only': 'n', 'patch': 'n', 'pathspec-file-nul': 'n', 'pathspec-from-file': 'r', 'porcelain': 'n', 'post-rewrite': 'n', 'quiet': 'n', 'reedit-message': 'r', 'reset-author': 'n', 'reuse-message': 'r', 'short': 'n', 'signoff': 'n', 'squash': 'r', 'status': 'n', 'template': 'r', 'trailer': 'r', 'unified': 'r', 'untracked-files': 'o', 'verbose': 'n', 'verify': 'n'},
+        "short": {'C': ('r', 'reuse-message'), 'F': ('r', 'file'), 'S': ('o', 'gpg-sign'), 'U': ('r', 'unified'), 'a': ('n', 'all'), 'c': ('r', 'reedit-message'), 'e': ('n', 'edit'), 'i': ('n', 'include'), 'm': ('r', 'message'), 'n': ('n', 'no-verify'), 'o': ('n', 'only'), 'p': ('n', 'patch'), 'q': ('n', 'quiet'), 's': ('n', 'signoff'), 't': ('r', 'template'), 'u': ('o', 'untracked-files'), 'v': ('n', 'verbose'), 'z': ('n', 'null')}},
+    'merge': {
+        "long": {'abort': 'n', 'allow-unrelated-histories': 'n', 'autostash': 'n', 'cleanup': 'r', 'commit': 'n', 'compact-summary': 'n', 'continue': 'n', 'edit': 'n', 'ff': 'n', 'ff-only': 'n', 'file': 'r', 'gpg-sign': 'o', 'into-name': 'r', 'log': 'o', 'message': 'r', 'no-abort': 'n', 'no-allow-unrelated-histories': 'n', 'no-autostash': 'n', 'no-cleanup': 'n', 'no-commit': 'n', 'no-compact-summary': 'n', 'no-continue': 'n', 'no-edit': 'n', 'no-ff': 'n', 'no-gpg-sign': 'n', 'no-into-name': 'n', 'no-log': 'n', 'no-message': 'n', 'no-overwrite-ignore': 'n', 'no-progress': 'n', 'no-quiet': 'n', 'no-quit': 'n', 'no-rerere-autoupdate': 'n', 'no-signoff': 'n', 'no-squash': 'n', 'no-stat': 'n', 'no-strategy': 'n', 'no-strategy-option': 'n', 'no-summary': 'n', 'no-verbose': 'n', 'no-verify': 'n', 'no-verify-signatures': 'n', 'overwrite-ignore': 'n', 'progress': 'n', 'quiet': 'n', 'quit': 'n', 'rerere-autoupdate': 'n', 'signoff': 'n', 'squash': 'n', 'stat': 'n', 'strategy': 'r', 'strategy-option': 'r', 'summary': 'n', 'verbose': 'n', 'verify': 'n', 'verify-signatures': 'n'},
+        "short": {'F': ('r', 'file'), 'S': ('o', 'gpg-sign'), 'X': ('r', 'strategy-option'), 'e': ('n', 'edit'), 'm': ('r', 'message'), 'n': ('n', '-n'), 'q': ('n', 'quiet'), 's': ('r', 'strategy'), 'v': ('n', 'verbose')}},
+    'cherry-pick': {
+        "long": {'abort': 'n', 'allow-empty': 'n', 'allow-empty-message': 'n', 'cleanup': 'r', 'commit': 'n', 'continue': 'n', 'edit': 'n', 'empty': 'r', 'ff': 'n', 'gpg-sign': 'o', 'keep-redundant-commits': 'n', 'mainline': 'r', 'no-allow-empty': 'n', 'no-allow-empty-message': 'n', 'no-cleanup': 'n', 'no-commit': 'n', 'no-edit': 'n', 'no-ff': 'n', 'no-gpg-sign': 'n', 'no-keep-redundant-commits': 'n', 'no-mainline': 'n', 'no-rerere-autoupdate': 'n', 'no-signoff': 'n', 'no-strategy': 'n', 'no-strategy-option': 'n', 'quit': 'n', 'rerere-autoupdate': 'n', 'signoff': 'n', 'skip': 'n', 'strategy': 'r', 'strategy-option': 'r'},
+        "short": {'S': ('o', 'gpg-sign'), 'X': ('r', 'strategy-option'), 'e': ('n', 'edit'), 'm': ('r', 'mainline'), 'n': ('n', 'no-commit'), 's': ('n', 'signoff'), 'x': ('n', '-x')}},
+    'revert': {
+        "long": {'abort': 'n', 'cleanup': 'r', 'commit': 'n', 'continue': 'n', 'edit': 'n', 'gpg-sign': 'o', 'mainline': 'r', 'no-cleanup': 'n', 'no-commit': 'n', 'no-edit': 'n', 'no-gpg-sign': 'n', 'no-mainline': 'n', 'no-reference': 'n', 'no-rerere-autoupdate': 'n', 'no-signoff': 'n', 'no-strategy': 'n', 'no-strategy-option': 'n', 'quit': 'n', 'reference': 'n', 'rerere-autoupdate': 'n', 'signoff': 'n', 'skip': 'n', 'strategy': 'r', 'strategy-option': 'r'},
+        "short": {'S': ('o', 'gpg-sign'), 'X': ('r', 'strategy-option'), 'e': ('n', 'edit'), 'm': ('r', 'mainline'), 'n': ('n', 'no-commit'), 's': ('n', 'signoff')}},
+    'rebase': {
+        "long": {'abort': 'n', 'allow-empty-message': 'n', 'apply': 'n', 'autosquash': 'n', 'autostash': 'n', 'committer-date-is-author-date': 'n', 'continue': 'n', 'edit-todo': 'n', 'empty': 'r', 'exec': 'r', 'ff': 'n', 'force-rebase': 'n', 'fork-point': 'n', 'gpg-sign': 'o', 'ignore-date': 'n', 'ignore-whitespace': 'n', 'interactive': 'n', 'keep-base': 'n', 'keep-empty': 'n', 'merge': 'n', 'no-allow-empty-message': 'n', 'no-autosquash': 'n', 'no-autostash': 'n', 'no-committer-date-is-author-date': 'n', 'no-exec': 'n', 'no-ff': 'n', 'no-force-rebase': 'n', 'no-fork-point': 'n', 'no-gpg-sign': 'n', 'no-ignore-date': 'n', 'no-ignore-whitespace': 'n', 'no-keep-base': 'n', 'no-keep-empty': 'n', 'no-onto': 'n', 'no-preserve-merges': 'n', 'no-quiet': 'n', 'no-reapply-cherry-picks': 'n', 'no-rebase-merges': 'n', 'no-rerere-autoupdate': 'n', 'no-reschedule-failed-exec': 'n', 'no-reset-author-date': 'n', 'no-root': 'n', 'no-signoff': 'n', 'no-stat': 'n', 'no-strategy': 'n', 'no-strategy-option': 'n', 'no-update-refs': 'n', 'no-verbose': 'n', 'no-verify': 'n', 'no-whitespace': 'n', 'onto': 'r', 'preserve-merges': 'n', 'quiet': 'n', 'quit': 'n', 'reapply-cherry-picks': 'n', 'rebase-merges': 'o', 'rerere-autoupdate': 'n', 'reschedule-failed-exec': 'n', 'reset-author-date': 'n', 'root': 'n', 'show-current-patch': 'n', 'signoff': 'n', 'skip': 'n', 'stat': 'n', 'strategy': 'r', 'strategy-option': 'r', 'update-refs': 'n', 'verbose': 'n', 'verify': 'n', 'whitespace': 'r'},
+        "short": {'C': ('r', '-C'), 'S': ('o', 'gpg-sign'), 'X': ('r', 'strategy-option'), 'f': ('n', 'force-rebase'), 'i': ('n', 'interactive'), 'm': ('n', 'merge'), 'n': ('n', 'no-stat'), 'q': ('n', 'quiet'), 'r': ('o', 'rebase-merges'), 's': ('r', 'strategy'), 'v': ('n', 'verbose'), 'x': ('r', 'exec')}},
+    'am': {
+        "long": {'3way': 'n', 'abort': 'n', 'allow-empty': 'n', 'binary': 'n', 'committer-date-is-author-date': 'n', 'continue': 'n', 'directory': 'r', 'empty': 'r', 'exclude': 'r', 'gpg-sign': 'o', 'ignore-date': 'n', 'ignore-space-change': 'n', 'ignore-whitespace': 'n', 'include': 'r', 'interactive': 'n', 'keep': 'n', 'keep-cr': 'n', 'keep-non-patch': 'n', 'message-id': 'n', 'no-3way': 'n', 'no-binary': 'n', 'no-committer-date-is-author-date': 'n', 'no-directory': 'n', 'no-exclude': 'n', 'no-gpg-sign': 'n', 'no-ignore-date': 'n', 'no-ignore-space-change': 'n', 'no-ignore-whitespace': 'n', 'no-include': 'n', 'no-interactive': 'n', 'no-keep': 'n', 'no-keep-cr': 'n', 'no-keep-non-patch': 'n', 'no-message-id': 'n', 'no-patch-format': 'n', 'no-quiet': 'n', 'no-rebasing': 'n', 'no-reject': 'n', 'no-rerere-autoupdate': 'n', 'no-resolvemsg': 'n', 'no-scissors': 'n', 'no-signoff': 'n', 'no-utf8': 'n', 'no-verify': 'n', 'no-whitespace': 'n', 'patch-format': 'r', 'quiet': 'n', 'quit': 'n', 'quoted-cr': 'r', 'rebasing': 'n', 'reject': 'n', 'rerere-autoupdate': 'n', 'resolved': 'n', 'resolvemsg': 'r', 'retry': 'n', 'scissors': 'n', 'show-current-patch': 'o', 'signoff': 'n', 'skip': 'n', 'utf8': 'n', 'verify': 'n', 'whitespace': 'r'},
+        "short": {'3': ('n', '3way'), 'C': ('r', '-C'), 'S': ('o', 'gpg-sign'), 'c': ('n', 'scissors'), 'i': ('n', 'interactive'), 'k': ('n', 'keep'), 'm': ('n', 'message-id'), 'n': ('n', 'no-verify'), 'p': ('r', '-p'), 'q': ('n', 'quiet'), 'r': ('n', 'resolved'), 's': ('n', 'signoff'), 'u': ('n', 'utf8')}},
+    'pull': {
+        "long": {'all': 'n', 'allow-unrelated-histories': 'n', 'append': 'n', 'autostash': 'n', 'cleanup': 'r', 'commit': 'n', 'compact-summary': 'n', 'deepen': 'r', 'depth': 'r', 'dry-run': 'n', 'edit': 'n', 'ff': 'n', 'ff-only': 'n', 'force': 'n', 'gpg-sign': 'o', 'ipv4': 'n', 'ipv6': 'n', 'jobs': 'o', 'keep': 'n', 'log': 'o', 'negotiation-tip': 'r', 'no-all': 'n', 'no-allow-unrelated-histories': 'n', 'no-append': 'n', 'no-autostash': 'n', 'no-cleanup': 'n', 'no-commit': 'n', 'no-compact-summary': 'n', 'no-deepen': 'n', 'no-depth': 'n', 'no-dry-run': 'n', 'no-edit': 'n', 'no-ff': 'n', 'no-force': 'n', 'no-gpg-sign': 'n', 'no-ipv4': 'n', 'no-ipv6': 'n', 'no-jobs': 'n', 'no-keep': 'n', 'no-log': 'n', 'no-negotiation-tip': 'n', 'no-progress': 'n', 'no-prune': 'n', 'no-quiet': 'n', 'no-rebase': 'n', 'no-recurse-submodules': 'n', 'no-server-option': 'n', 'no-set-upstream': 'n', 'no-shallow-exclude': 'n', 'no-shallow-since': 'n', 'no-show-forced-updates': 'n', 'no-signoff': 'n', 'no-squash': 'n', 'no-stat': 'n', 'no-strategy': 'n', 'no-strategy-option': 'n', 'no-summary': 'n', 'no-tags': 'n', 'no-update-shallow': 'n', 'no-upload-pack': 'n', 'no-verbose': 'n', 'no-verify': 'n', 'no-verify-signatures': 'n', 'progress': 'n', 'prune': 'n', 'quiet': 'n', 'rebase': 'o', 'recurse-submodules': 'o', 'refmap': 'r', 'server-option': 'r', 'set-upstream': 'n', 'shallow-exclude': 'r', 'shallow-since': 'r', 'show-forced-updates': 'n', 'signoff': 'o', 'squash': 'n', 'stat': 'n', 'strategy': 'r', 'strategy-option': 'r', 'summary': 'n', 'tags': 'n', 'unshallow': 'n', 'update-shallow': 'n', 'upload-pack': 'r', 'verbose': 'n', 'verify': 'n', 'verify-signatures': 'n'},
+        "short": {'4': ('n', 'ipv4'), '6': ('n', 'ipv6'), 'S': ('o', 'gpg-sign'), 'X': ('r', 'strategy-option'), 'a': ('n', 'append'), 'f': ('n', 'force'), 'j': ('o', 'jobs'), 'k': ('n', 'keep'), 'n': ('n', '-n'), 'o': ('r', 'server-option'), 'p': ('n', 'prune'), 'q': ('n', 'quiet'), 'r': ('o', 'rebase'), 's': ('r', 'strategy'), 't': ('n', 'tags'), 'v': ('n', 'verbose')}},
+    'tag': {
+        "long": {'annotate': 'n', 'cleanup': 'r', 'color': 'o', 'column': 'o', 'contains': 'l', 'create-reflog': 'n', 'delete': 'n', 'edit': 'n', 'file': 'r', 'force': 'n', 'format': 'r', 'ignore-case': 'n', 'list': 'n', 'local-user': 'r', 'merged': 'l', 'message': 'r', 'no-annotate': 'n', 'no-cleanup': 'n', 'no-color': 'n', 'no-column': 'n', 'no-contains': 'l', 'no-create-reflog': 'n', 'no-edit': 'n', 'no-file': 'n', 'no-force': 'n', 'no-format': 'n', 'no-ignore-case': 'n', 'no-local-user': 'n', 'no-merged': 'l', 'no-omit-empty': 'n', 'no-points-at': 'n', 'no-sign': 'n', 'no-sort': 'n', 'omit-empty': 'n', 'points-at': 'r', 'sign': 'n', 'sort': 'r', 'trailer': 'r', 'verify': 'n', 'with': 'n', 'without': 'n'},
+        "short": {'F': ('r', 'file'), 'a': ('n', 'annotate'), 'd': ('n', 'delete'), 'e': ('n', 'edit'), 'f': ('n', 'force'), 'i': ('n', 'ignore-case'), 'l': ('n', 'list'), 'm': ('r', 'message'), 'n': ('o', '-n'), 's': ('n', 'sign'), 'u': ('r', 'local-user'), 'v': ('n', 'verify')}},
 }
+# END GIT OPTION TABLE
+
+class Undecidable(Exception):
+    """The guard cannot tell what git will do with the options (refused)."""
+
+NOVAL = "\0noval\0"    # an option written without a value (an optional value left out)
+UNKV = "\0unknown\0"   # a value that comes from an expansion the guard cannot resolve
+SPLITCH = re.compile(r"[\s*?\[\]{}]")
+
+def show(x):
+    return PH.sub("$(...)", x) if x is not None else "?"
+
+def literal_prefix(x):
+    """The text of a word before its first expansion."""
+    k = len(x)
+    for ch in ("$", "`", "\0"):
+        if ch in x:
+            k = min(k, x.index(ch))
+    return x[:k]
+
+def git_parse(sub, rest, splits, st):
+    """Read the options of `git <sub> <rest...>` the way git's parse-options does:
+    the order is kept (the last of two conflicting options wins), a required value
+    is the rest of the word or the next word even when it starts with "-", bundled
+    short options are split, -h / --help anywhere is help, `--` and
+    `--end-of-options` end the options. Returns (events, positionals, taint):
+    events is a list of (option name, value); taint names a word that may be
+    something else than the guard reads (an expansion in an option position, or an
+    unquoted expansion or glob that may become several words). Raises Undecidable
+    for an option git does not list exactly (abbreviated or unknown), a value
+    missing or given where git takes none."""
+    L, S = GIT_OPTS[sub]["long"], GIT_OPTS[sub]["short"]
+    events, pos, taint = [], [], None
+    n = len(rest)
+
+    def word(i):
+        x = rest[i]
+        v = resolve_value(x, st)
+        sp = splits[i] if i < len(splits) else True
+        return v, bool(sp and (v is None or SPLITCH.search(v)))
+
+    def value(i):
+        v, sp = word(i)
+        return (UNKV if v is None else v), sp
+
+    i, endopts = 0, False
+    while i < n:
+        x = rest[i]
+        v, sp = word(i)
+        if endopts:
+            pos.append(v)
+            i += 1
+            continue
+        if sp and taint is None:
+            taint = "the word '%s' is an unquoted expansion or glob that may become several words" % show(x)
+        if v is None:
+            pre = literal_prefix(x)
+            if pre.startswith("--") and "=" in pre:
+                name = pre[2:pre.index("=")]
+                if L.get(name) not in ("r", "o", "l"):
+                    raise Undecidable("--%s is not an option git %s lists with a value" % (name, sub))
+                events.append((name, UNKV))
+            elif pre.startswith("-") and pre != "-":
+                if taint is None:
+                    taint = "the option word '%s' comes from an expansion" % show(x)
+            else:
+                if pre == "" and taint is None:
+                    taint = "the word '%s' comes from an expansion and may be an option" % show(x)
+                pos.append(None)
+            i += 1
+            continue
+        if v in ("--", "--end-of-options"):
+            endopts = True
+            i += 1
+            continue
+        if v in ("-h", "--help"):
+            events.append(("help", NOVAL))
+            i += 1
+            continue
+        if v.startswith("--"):
+            name, eq, val = v[2:].partition("=")
+            typ = L.get(name)
+            if typ is None:
+                raise Undecidable("--%s is not an option git %s lists (abbreviated or unknown)" % (name, sub))
+            if typ == "n":
+                if eq:
+                    raise Undecidable("--%s takes no value" % name)
+                events.append((name, NOVAL))
+            elif typ == "o":
+                events.append((name, val if eq else NOVAL))
+            elif eq:
+                events.append((name, val))
+            elif i + 1 < n:
+                i += 1
+                vv, sp2 = value(i)
+                if sp2 and taint is None:
+                    taint = "the value '%s' is an unquoted expansion that may become several words" % show(rest[i])
+                events.append((name, vv))
+            elif typ == "l":
+                events.append((name, NOVAL))
+            else:
+                raise Undecidable("--%s needs a value" % name)
+            i += 1
+            continue
+        if v.startswith("-") and len(v) > 1:
+            k = 1
+            while k < len(v):
+                c = v[k]
+                if c not in S:
+                    if c == "h":
+                        events.append(("help", NOVAL))
+                        break
+                    raise Undecidable("-%s is not an option git %s lists" % (c, sub))
+                typ, name = S[c]
+                tail = v[k + 1:]
+                if typ == "n":
+                    events.append((name, NOVAL))
+                    k += 1
+                    continue
+                if typ == "o":
+                    events.append((name, tail if tail else NOVAL))
+                elif tail:
+                    events.append((name, tail))
+                elif i + 1 < n:
+                    i += 1
+                    vv, sp2 = value(i)
+                    if sp2 and taint is None:
+                        taint = "the value '%s' is an unquoted expansion that may become several words" % show(rest[i])
+                    events.append((name, vv))
+                elif typ == "l":
+                    events.append((name, NOVAL))
+                else:
+                    raise Undecidable("-%s needs a value" % c)
+                break
+            i += 1
+            continue
+        pos.append(v)
+        i += 1
+    return events, pos, taint
+
+def last_flag(events, on, off, default=False):
+    """The value of a boolean option pair after the last of its events."""
+    r = default
+    for name, _ in events:
+        if name in on:
+            r = True
+        elif name in off:
+            r = False
+    return r
+
+def last_value(events, names, clear=()):
+    """The value of the last of the named options (NOVAL when written without
+    one), None when absent or cleared by a later option in clear."""
+    r = None
+    for name, val in events:
+        if name in names:
+            r = val
+        elif name in clear:
+            r = None
+    return r
+
+FALSY = {"false", "no", "off", "0"}
+TRUTHY = {"true", "yes", "on", "1"}
+REBASE_ON = TRUTHY | {"merges", "m", "interactive", "i"}
+
+def commit_decision(sub, ev, pos, cfg, inv):
+    """What `git <sub>` does with these options: ("none", None) when it creates no
+    commit and no tag object, ("check", roles) otherwise. Only positively decided
+    shapes skip the check; everything else is checked for both roles."""
+    if any(n == "help" for n, _ in ev):
+        return "none", None
+    if sub == "commit":
+        if last_flag(ev, {"dry-run"}, {"no-dry-run"}):
+            return "none", None
+        return "check", ROLES
+    if sub == "merge":
+        if last_flag(ev, {"abort"}, {"no-abort"}) or last_flag(ev, {"quit"}, {"no-quit"}):
+            return "none", None
+        if last_flag(ev, {"squash"}, {"no-squash"}) or not last_flag(ev, {"commit"}, {"no-commit"}, True):
+            return "none", None
+        ff = None
+        for name, _ in ev:
+            ff = {"ff": "yes", "no-ff": "no", "ff-only": "only"}.get(name, ff)
+        if ff == "only":
+            return "none", None
+        return "check", ROLES
+    if sub in ("cherry-pick", "revert"):
+        if last_flag(ev, {"abort"}, {"no-abort"}) or last_flag(ev, {"quit"}, {"no-quit"}):
+            return "none", None
+        if last_flag(ev, {"no-commit"}, {"commit"}):
+            return "none", None
+        return "check", ("committer",) if sub == "cherry-pick" else ROLES
+    if sub in ("rebase", "am"):
+        if any(n in ("abort", "quit", "show-current-patch", "edit-todo") for n, _ in ev):
+            return "none", None
+        return "check", ("committer",)
+    if sub == "pull":
+        ff = None
+        for name, _ in ev:
+            ff = {"ff": "yes", "no-ff": "no", "ff-only": "only"}.get(name, ff)
+        if ff == "only":
+            return "none", None
+        rb = None
+        for name, val in ev:
+            if name == "rebase":
+                if val == NOVAL:
+                    rb = True
+                elif val.lower() in REBASE_ON:
+                    rb = True
+                elif val.lower() in FALSY:
+                    rb = False
+                else:
+                    rb = None
+            elif name == "no-rebase":
+                rb = False
+        return "check", ("committer",) if rb else ROLES
+    if sub == "tag":
+        if any(n in ("list", "delete", "verify") for n, _ in ev) or not pos:
+            # no tag name: git lists the tags
+            return "none", None
+        ann = last_flag(ev, {"annotate"}, {"no-annotate"}) or any(
+            n in ("message", "file", "trailer", "edit", "local-user") for n, _ in ev)
+        sign = None
+        for name, _ in ev:
+            if name in ("sign", "local-user"):
+                sign = True
+            elif name == "no-sign":
+                sign = False
+        if sign:
+            ann = True
+        if not ann and sign is None:
+            gs = None
+            for k, v in cfg:
+                if k == "tag.gpgsign":
+                    gs = v
+            if gs is None:
+                try:
+                    gs = file_config(inv).get("tag.gpgsign")
+                except Unresolvable as exc:
+                    raise Undecidable("git tag may sign (tag.gpgSign), and %s" % exc)
+            if gs is not None and gs.strip().lower() not in FALSY:
+                ann = True
+        if not ann:
+            return "none", None
+        return "check", ("committer",)
+    return "check", ROLES
 SHELLS = {"bash", "sh", "zsh", "dash", "ksh", "ash", "mksh", "rbash", "su", "sg", "script", "fish"}
 STDIN_SHELLS = {"bash", "sh", "zsh", "dash", "ksh", "ash", "mksh"}
 DASHED = re.compile(r"^git-([a-z][a-z-]*)$")
@@ -602,8 +921,10 @@ class State:
         self.allexport = False
         self.aliases = {}    # shell aliases defined earlier in the command
         self.sourced = False # a file was sourced: the environment is unknown
+        self.lostwhy = None if cwd is not LOST else "the hook payload names no existing working directory"
     def copy(self):
         s = State(self.cwd)
+        s.lostwhy = self.lostwhy
         s.vars = dict(self.vars); s.env = dict(self.env); s.cleared = self.cleared
         s.allexport = self.allexport; s.aliases = dict(self.aliases); s.sourced = self.sourced
         return s
@@ -701,7 +1022,15 @@ class Analyzer:
         if COMMITISH.search(text):
             self.refuse("%s, and it looks like a commit-class git command" % why)
 
-    def analyse(self, text, st, depth=0):
+    def analyse(self, text, st, depth=0, fresh=False):
+        """fresh: the text runs in a new process (bash -c, $(...), a heredoc fed to a
+        shell), so compound commands of the outer text do not affect its cd."""
+        if fresh:
+            saved, self.flat = self.flat, [True]
+            try:
+                return self.analyse(text, st, depth)
+            finally:
+                self.flat = saved
         if depth > 6:
             self.conservative(text, "the command nests too deep for the guard to read")
             return
@@ -720,15 +1049,20 @@ class Analyzer:
         if GITFUNC.search(strip_noise(m, text)):
             if COMMITISH.search(text):
                 self.refuse("the command defines a shell function named git or git-<command>")
-        self.flat.append(not COMPOUND.search(strip_noise(m, text)))
+        self.flat.append(True)
         try:
             prev_words = None
             for i, (seg_text, sep) in enumerate(segs):
+                # a compound command (if, a loop, case, braces, a subshell, a function) up to and
+                # including this statement makes a cd here unreliable; one after it does not
+                if self.flat[-1] and COMPOUND.search(strip_noise(m, seg_text)):
+                    self.flat[-1] = False
                 nxt = segs[i + 1][1].strip() if i + 1 < len(segs) else ""
                 here = []
                 try:
                     body = m.subst_placeholders(m.clean_segment(seg_text))
                     words = tokens(body, here)
+                    wsp = split_flags(body, words)
                 except Exception:
                     self.conservative(seg_text, "a statement cannot be parsed")
                     prev_words = None
@@ -740,7 +1074,7 @@ class Analyzer:
                         self.set_taint("a redirection writes %s" % tgt)
                 for k in PH.findall(body):
                     try:
-                        self.analyse(m._SUBST[int(k)], st.copy(), depth + 1)
+                        self.analyse(m._SUBST[int(k)], st.copy(), depth + 1, fresh=True)
                     except IndexError:
                         pass
                 try:
@@ -750,16 +1084,16 @@ class Analyzer:
                 core = self.unalias(core, st)
                 if sep.strip() in ("|", "|&") and prev_words and stdin_shell(core):
                     if os.path.basename(prev_words[0]) in ("echo", "printf"):
-                        self.analyse(" ".join(prev_words[1:]).replace("\\n", "\n"), st.copy(), depth + 1)
+                        self.analyse(" ".join(prev_words[1:]).replace("\\n", "\n"), st.copy(), depth + 1, fresh=True)
                     else:
                         self.conservative(" ".join(prev_words) + " | " + " ".join(core),
                                           "a pipe feeds unknown text into a shell")
                         self.conservative("git commit", "a pipe feeds unknown text into a shell")
                 if here and stdin_shell(core):
                     for h in here:
-                        self.analyse(h, st.copy(), depth + 1)
+                        self.analyse(h, st.copy(), depth + 1, fresh=True)
                 piped = sep.strip() in ("|", "|&") or nxt in ("|", "|&", "&")
-                self.statement(words, st, depth, piped)
+                self.statement(words, st, depth, piped, wsp)
                 prev_words = core
             for otext, hbody, quoted, stages in heredocs:
                 for h in [otext] + list(stages):
@@ -768,7 +1102,7 @@ class Analyzer:
                     except Exception:
                         continue
                     if stdin_shell(self.unalias(hw, st)):
-                        self.analyse(hbody, st.copy(), depth + 1)
+                        self.analyse(hbody, st.copy(), depth + 1, fresh=True)
                         break
         finally:
             self.flat.pop()
@@ -789,7 +1123,7 @@ class Analyzer:
         st.env[k] = v
         self.exported.add(k)
 
-    def statement(self, words, st, depth, piped):
+    def statement(self, words, st, depth, piped, wsp=None):
         m = splitter()
         if not words:
             return
@@ -798,8 +1132,17 @@ class Analyzer:
             core = m.strip_wrappers(words, collect, cwd_eff)
         except Exception:
             core = words
-        prefix = list(words[:len(words) - len(core)]) if core == words[len(words) - len(core):] else list(words)
+        suffix = core == words[len(words) - len(core):]
+        prefix = list(words[:len(words) - len(core)]) if suffix else list(words)
+        if wsp is not None and suffix and len(wsp) == len(words):
+            csp = list(wsp[len(words) - len(core):])
+        else:
+            csp = [True] * len(core)
+        core0 = core
         core = self.unalias(core, st)
+        if core is not core0:
+            aw = core[:len(core) - len(core0) + 1]
+            csp = [("$" in x or "`" in x) for x in aw] + csp[1:]
         flags = []
         for k, x in enumerate(prefix):
             b = os.path.basename(x)
@@ -821,8 +1164,11 @@ class Analyzer:
             if mm:
                 local[mm.group(1)] = resolve_value(mm.group(2), st)
         cwd = st.cwd
+        self.cwdwhy = st.lostwhy
         for ce in cwd_eff:
             cwd = literal_dir(cwd, ce[1], st) if ce[0] == "set" else LOST
+            if cwd is LOST:
+                self.cwdwhy = "a wrapper sets a directory that is not a plain literal existing path"
         if not core:
             # bare assignments: shell variables, exported when already exported
             for k, v in local.items():
@@ -889,19 +1235,20 @@ class Analyzer:
             return
         if base in ("pushd", "popd"):
             st.cwd = LOST
+            st.lostwhy = "%s is not modelled" % base
             return
         if base == "eval":
             self.analyse(" ".join(core[1:]), st, depth + 1)
             return
         if base == "trap":
             if len(core) > 2:
-                self.analyse(core[1], st.copy(), depth + 1)
+                self.analyse(core[1], st.copy(), depth + 1, fresh=True)
             return
         if base in SHELLS:
             ww = m.shnorm(core) if hasattr(m, "shnorm") else core
             for k, x in enumerate(ww):
                 if x == "-c" and k + 1 < len(ww):
-                    self.analyse(ww[k + 1], st.copy(), depth + 1)
+                    self.analyse(ww[k + 1], st.copy(), depth + 1, fresh=True)
                     return
             if not stdin_shell(core):
                 self.set_taint("a shell script runs")
@@ -917,12 +1264,12 @@ class Analyzer:
             self.set_taint("%s runs other commands" % base)
             return
         if base == "git":
-            self.git(core, st, local, cleared, cwd, flags, 0)
+            self.git(core, st, local, cleared, cwd, flags, 0, csp)
             return
         mm = DASHED.match(base)
         if mm:
             if mm.group(1) in builtins():
-                self.git(["git", mm.group(1)] + core[1:], st, local, cleared, cwd, flags, 0)
+                self.git(["git", mm.group(1)] + core[1:], st, local, cleared, cwd, flags, 0, [False] + csp)
             else:
                 self.set_taint("git-%s runs" % mm.group(1))
             return
@@ -937,24 +1284,34 @@ class Analyzer:
 
     def cd(self, core, st, piped):
         args = [x for x in core[1:] if x not in ("-L", "--")]
-        if piped or not self.flat[-1]:
+
+        def lost(why):
             st.cwd = LOST
-            return
+            st.lostwhy = why
+        if piped:
+            return lost("a cd runs in a pipeline or a background job, so it does not change the directory "
+                        "of the git command")
+        if not all(self.flat):
+            return lost("a cd runs inside or after a compound command (if, a loop, case, braces, a subshell "
+                        "or a function) earlier in the text")
         if not args:
             h = home_of(st)
             st.cwd = literal_dir(None, h, st) if h else LOST
+            st.lostwhy = None if st.cwd is not LOST else "cd with no argument, and HOME is unknown"
             return
         if len(args) > 1 or args[0].startswith("-"):
-            st.cwd = LOST
-            return
+            return lost("cd %s (an option, cd - or several arguments) is not modelled" % " ".join(map(show, args)))
         d = args[0]
         if not d.startswith(("/", "./", "../", "~")) and d not in (".", "..") and \
            ("CDPATH" in os.environ or "CDPATH" in st.vars or "CDPATH" in st.env):
-            st.cwd = LOST
-            return
+            return lost("CDPATH is set, so cd %s may go elsewhere" % show(d))
         st.cwd = literal_dir(st.cwd, d, st)
+        st.lostwhy = None if st.cwd is not LOST else \
+            "cd %s is not a plain literal path of an existing directory (no variables or $(...))" % show(d)
 
-    def git(self, w, st, local, cleared, cwd, flags, depth):
+    def git(self, w, st, local, cleared, cwd, flags, depth, wsp=None):
+        if wsp is None or len(wsp) != len(w):
+            wsp = [True] * len(w)
         refuse = list(flags)
         cfgblock = []
         gdir, cfg, opts, j = cwd, [], [], 1
@@ -966,7 +1323,10 @@ class Analyzer:
                 a = w[j + 1]
                 opts += [o, a]
                 if o == "-C":
-                    gdir = literal_dir(gdir, a, st) if gdir is not LOST else LOST
+                    if gdir is not LOST:
+                        gdir = literal_dir(gdir, a, st)
+                        if gdir is LOST:
+                            self.cwdwhy = "git -C %s is not a plain literal path of an existing directory" % show(a)
                 elif o == "-c":
                     cfg.append(self.kv(resolve_value(a, st)))
                 elif o == "--config-env":
@@ -990,9 +1350,9 @@ class Analyzer:
         env.update(local)
         clr = cleared or st.cleared
         if gdir is LOST:
-            refuse.append("the directory of this git command is not a plain literal path that exists "
-                          "(use cd /abs/path or git -C /abs/path; no variables, $(...), cd -, pushd, CDPATH, "
-                          "or a cd inside a subshell, loop, condition, pipe or background job)")
+            refuse.append("the directory of this git command is unknown: %s. Run cd /abs/path && git ... as "
+                          "its own flat command, or use git -C /abs/path"
+                          % (getattr(self, "cwdwhy", None) or "it is not a plain literal path that exists"))
         for k in REPO_VARS:
             if (k in env and env[k] != CLEARED) or (k not in env and not clr and k in os.environ):
                 refuse.append("%s is set, which changes the repository" % k)
@@ -1028,7 +1388,7 @@ class Analyzer:
             self.config(rest, st)
             return
         if sub in builtins():
-            self.builtin(sub, rest, st, inv, depth)
+            self.builtin(sub, rest, st, inv, depth, wsp[j + 1:])
             return
         # not a builtin: a -c alias, then an external git-<sub>, then a config alias
         body = None
@@ -1065,62 +1425,72 @@ class Analyzer:
             self.refuse("the alias git %s cannot be parsed" % sub)
             return
         if aw:
-            self.git(["git"] + opts + aw + rest, st, local, cleared, cwd, flags, depth + 1)
+            self.git(["git"] + opts + aw + rest, st, local, cleared, cwd, flags, depth + 1,
+                     [False] * (1 + len(opts)) + [("$" in x or "`" in x) for x in aw] + wsp[j + 1:])
 
-    def builtin(self, sub, rest, st, inv, depth):
+    def builtin(self, sub, rest, st, inv, depth, splits=None):
+        if splits is None:
+            splits = [True] * len(rest)
         if sub not in SAFE_GIT or (sub == "branch" and set(rest) & {"-m", "-M", "--move", "-c", "-C", "--copy"}):
             self.set_taint("git %s runs" % sub)
         if sub not in COMMIT_SUBS:
             return
-        if set(rest) & NO_COMMIT_FLAGS.get(sub, set()):
-            return
         who = ROLES
-        if sub == "tag":
-            if any(x in ("-d", "--delete", "-l", "--list", "-v", "--verify") for x in rest):
+        inv["sub"] = sub
+        if sub in GIT_OPTS:
+            try:
+                ev, pos, taint = git_parse(sub, rest, splits, st)
+                if taint is not None and sub in ("commit", "rebase"):
+                    # an unread option could be --author, --reset-author, --dry-run or --exec
+                    raise Undecidable(taint)
+                if taint is not None:
+                    kind, who = "check", ROLES
+                    inv["why"] = taint
+                else:
+                    kind, who = commit_decision(sub, ev, pos, inv["cfg"], inv)
+            except Undecidable as exc:
+                self.refuse("git %s: %s; the guard cannot tell what git will do; spell every option in full, "
+                            "as `git %s -h` lists it, quote every expansion and put --end-of-options before "
+                            "the words that come from one" % (sub, exc, sub))
                 return
-            ann = any(x in ("-a", "--annotate", "-s", "--sign", "-u", "--local-user", "-m", "--message",
-                            "-F", "--file") or x.startswith(("--message=", "--file=", "--local-user="))
-                      or (re.match(r"^-[a-zA-Z]+$", x) and set(x[1:]) & set("asumF")) for x in rest)
-            if not ann:
+            if kind == "none":
                 return
-            who = ("committer",)
-        if sub == "stash" and rest and rest[0] in ("list", "show", "drop", "pop", "apply", "clear", "branch"):
-            return
-        if sub == "notes" and (not rest or rest[0] in ("list", "show", "get-ref", "prune")):
-            return
-        if sub == "fast-import":
-            self.refuse("git fast-import takes its identities from its input, which the guard does not read")
-            return
-        if sub in ("cherry-pick", "rebase", "am", "replay") or (sub == "pull" and any(
-                x in ("-r", "--rebase") or x.startswith("--rebase=") for x in rest)):
-            who = ("committer",)
-        if sub == "rebase":
-            for k, x in enumerate(rest):
-                if x in ("-x", "--exec") and k + 1 < len(rest):
-                    self.analyse(rest[k + 1], State(inv["dir"]), depth + 1)
-                elif x.startswith("--exec="):
-                    self.analyse(x[len("--exec="):], State(inv["dir"]), depth + 1)
-        if sub == "commit":
-            author, carried = None, False
-            for k, x in enumerate(rest):
-                if x.startswith("--author="):
-                    author = x[len("--author="):]
-                elif x == "--author" and k + 1 < len(rest):
-                    author = rest[k + 1]
-                elif x in ("--amend", "-C", "-c", "--reuse-message", "--reedit-message") or \
-                        x.startswith(("--reuse-message=", "--reedit-message=")):
-                    carried = True
-            if "--reset-author" in rest:
-                carried = False
-            if author is not None:
-                av = resolve_value(author, st)
-                mm = AUTHOR_FORM.match(av) if av is not None else None
-                if mm is None:
-                    self.refuse("--author '%s' is not a literal 'Name <email>' (the search form is not accepted)"
-                                % author)
-                    return
-                inv["author"] = (mm.group(1), mm.group(2))
-            elif carried:
+            if sub == "rebase":
+                for name, val in ev:
+                    if name == "exec":
+                        if val in (UNKV, NOVAL):
+                            self.refuse("git rebase --exec runs a command that comes from an expansion")
+                            return
+                        self.analyse(val, State(inv["dir"]), depth + 1, fresh=True)
+            if sub == "commit":
+                author = last_value(ev, {"author"}, {"no-author"})
+                amend = last_flag(ev, {"amend"}, {"no-amend"})
+                reuse = last_value(ev, {"reuse-message", "reedit-message"},
+                                   {"no-reuse-message", "no-reedit-message"}) is not None
+                reset = last_flag(ev, {"reset-author"}, {"no-reset-author"})
+                carried = (amend or reuse) and not reset
+                if author is not None:
+                    av = None if author in (UNKV, NOVAL) else author
+                    mm = AUTHOR_FORM.match(av) if av is not None else None
+                    if mm is None:
+                        self.refuse("--author '%s' is not a literal 'Name <email>' (the search form is not accepted)"
+                                    % show(av if av is not None else "$..."))
+                        return
+                    inv["author"] = (mm.group(1), mm.group(2))
+                elif carried:
+                    who = ("committer",)
+            if sub == "tag":
+                inv["tag"] = True
+        else:
+            first = resolve_value(rest[0], st) if rest else ""
+            if sub == "stash" and first in ("list", "show", "drop", "pop", "apply", "clear", "branch"):
+                return
+            if sub == "notes" and first in ("", "list", "show", "get-ref", "prune"):
+                return
+            if sub == "fast-import":
+                self.refuse("git fast-import takes its identities from its input, which the guard does not read")
+                return
+            if sub == "replay":
                 who = ("committer",)
         r = self.rl()
         if r is None:
@@ -1302,12 +1672,17 @@ def check_range(rev, rl):
         return 1
     return 3 if malformed else 0
 
-HINT = """Set a real identity once, globally, and keep scratch clones honest:
-  git config --global user.name  "<your real name>"
-  git config --global user.email "<your real address>"
-(replace both; the guard refuses these templates as they stand.)
-In every scratch clone or worktree an agent creates, set both explicitly
-(git config user.name ...; git config user.email ...) before the first commit.
+HINT = """The Claude Code PreToolUse guard accepts a commit-class git command only when you
+state the identity in the command itself, with literal values, in a literal directory:
+  git -C /abs/path -c user.name="<your real name>" -c user.email="<your real address>" commit ...
+Use the real name and address of the person the commit belongs to; read them with
+`git config user.name` and `git config user.email` (or ask the operator). Never invent
+an identity: the guard refuses these templates as they stand. For git tag the tagger is
+the committer identity, and tag.gpgSign=true turns every tag into a signed annotated one.
+The git hooks below check the identity git takes from the config, so every clone or
+worktree an agent creates also needs it set there before the first commit:
+  git config user.name  "<your real name>"
+  git config user.email "<your real address>"
 Wire the guard as git hooks (git >= 2.28 for reference-transaction):
   G=<constitution>/scripts/hooks/guard-git-identity.sh
   printf '#!/bin/sh\\ng=%s\\nif [ -x "$g" ]; then exec "$g" --reference-transaction "$@"; fi\\n[ "$1" = prepared ] && echo "git identity guard: $g not found; this ref update was NOT checked" >&2\\ncat >/dev/null; exit 0\\n' "$G" > .git/hooks/reference-transaction
@@ -1349,5 +1724,18 @@ sys.exit(main())
 PY
 if [ -n "${RT_STDIN+x}" ]; then
   GIG_RT_STDIN="$RT_STDIN" exec python3 -I -c "$PYCODE" "$HERE" "$@" </dev/null
+fi
+if [ "$#" -eq 0 ] && ! command -v python3 >/dev/null 2>&1; then
+  # PreToolUse without python3: Claude Code does not treat exit 127 as a block,
+  # so decide here, conservatively: a payload that names git and a commit-class
+  # word, or hides ASCII behind a JSON \u escape, is refused; anything else passes.
+  GIG_IN=""
+  IFS= read -r -d '' GIG_IN || true
+  GIG_W='(^|[^A-Za-z0-9_-])(commit|merge|cherry-pick|revert|am|rebase|pull|commit-tree|tag|stash|notes|replay|fast-import)([^A-Za-z0-9_-]|$)'
+  if [[ $GIG_IN =~ \\u00[0-7][0-9A-Fa-f] ]] || { [[ $GIG_IN =~ [Gg][Ii][Tt] ]] && [[ $GIG_IN =~ $GIG_W ]]; }; then
+    echo "git identity guard: python3 not found; a command that may be a commit-class git command is refused (fail closed)" >&2
+    exit 2
+  fi
+  exit 0
 fi
 exec python3 -I -c "$PYCODE" "$HERE" "$@"
