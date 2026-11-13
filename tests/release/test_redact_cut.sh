@@ -10,13 +10,16 @@
 # pass) and the control cases check that text without a credential is printed unchanged.
 #
 # Usage: bash tests/release/test_redact_cut.sh     (RC_LIB=<path> tests another copy of the helper)
-# Exit 0 when every case passes, 1 otherwise. Prints "RESULT: pass=N fail=M".
+# Exit 0 when every case passes, 1 when a case failed, 77 when a case was SKIPPED (round 9, F5: suite_exit of
+# tests/release/env_allow.sh; RELEASE_TESTS_ALLOW_SKIP=1 makes a skip exit 0). Prints "RESULT: pass=N fail=M".
 set -u
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"; ROOT="$(cd "$HERE/../.." && pwd)"
 L="${RC_LIB:-$ROOT/scripts/release/redact_cut.sh}"
 pass=0; fail=0
 ok(){ pass=$((pass+1)); echo "PASS $*"; }; bad(){ fail=$((fail+1)); echo "FAIL $*"; }
 chk(){ if [ "$2" = "$3" ]; then ok "$1"; else bad "$1 (got '$2', want '$3')"; fi; }
+. "$HERE/env_allow.sh"   # round 9 (F5): suite_exit and nofile_room
+skipped=0; skp(){ skipped=$((skipped+1)); echo "SKIP $*"; }
 # shellcheck source=scripts/release/redact_cut.sh
 . "$L" || { echo "FAIL cannot source $L"; echo "RESULT: pass=0 fail=1"; exit 1; }
 rc() { printf '%s' "$2" | rc_redact_cut "${3:-4000}"; }
@@ -116,7 +119,7 @@ printf 'abc' | rc_redact_cut 1x >/dev/null 2>&1; [ $? -ne 0 ] && ok "C10 a non-n
 if locale -a 2>/dev/null | grep -qiE '^c\.utf-?8$'; then
   n="$(printf '\303\251%.0s' $(seq 1 500) | LC_ALL=C.UTF-8 rc_redact_cut 400 | wc -c | tr -d ' ')"
   chk "C11 the byte budget holds under a UTF-8 caller locale" "$n" 400
-else echo "SKIP C11 no C.UTF-8 locale on this host"; fi
+else skp "C11 no C.UTF-8 locale on this host"; fi   # round 9 (F5): counted, so the suite exits 77
 # C12: no NUL byte reaches the output (kills a helper that keeps NUL bytes)
 n="$(printf 'a\000b https://u:p\000q@h/r\n' | rc_redact_cut 400 | tr -dc '\000' | wc -c | tr -d ' ')"
 chk "C12 NUL bytes are dropped from the output" "$n" 0
@@ -315,7 +318,74 @@ case "$(printf '%s\n' "$o8" | grep '^child:')" in *LC_TIME*) case "$o8" in *LC_Z
 # good value kept, no name prefix, every name classified by the test's own copy of the classes
 o8="$(python3 -I "$HERE/env_census.py" classes "$L" 2>&1)"; r8=$?
 case "$r8:$o8" in 0:*"CLASSES names="*" findings=0"*) ok "K8 N1 class table: every allow-listed name drops URL user information, token shapes and control characters ($(printf '%s\n' "$o8" | tail -n 1))" ;; *) bad "K8 N1 class table: rc $r8 $(printf '%s\n' "$o8" | grep -v '^CLASS .* ok$' | head -n 4 | tr '\n' ' ')" ;; esac
+# ---- round 9 (F1 F2 of the round-8 review): EVERY inherited descriptor above 2 except fd 9 is closed, whatever the
+# number of digits (round 8 skipped numbers of five or more digits, so fd 10000 reached every child). Descriptors of
+# 1, 3, 5 and 6 digits are passed; control needle: fds.py lists all four when they are passed to it directly.
+if nofile_room; then
+  chk "K9 F2 fds.py sees descriptors of 1, 3, 5 and 6 digits (control needle)" "$(python3 -I "$K6/fds.py" 7</dev/null 300</dev/null 12345</dev/null 100000</dev/null)" "7 300 12345 100000"
+  o9="$(env -i PATH="$PATH" HOME=/h timeout 30 bash "$K6/p.sh" 7</dev/null 300</dev/null 12345</dev/null 100000</dev/null 2>&1)"
+  case "$o9" in *"rc=0"*"childfds="*) ok "K9 F1 probe ran (control needle)" ;; *) bad "K9 F1 probe: $o9" ;; esac
+  case "$(printf '%s\n' "$o9" | grep '^childfds=')" in "childfds=") ok "K9 F1 no descriptor of 1, 3, 5 or 6 digits reaches a child (7, 300, 12345, 100000 closed)" ;; *) bad "K9 F1 inherited descriptors reach a child: $(printf '%s\n' "$o9" | grep '^childfds=')" ;; esac
+else skp "K9 F1 F2 descriptors of 5 and 6 digits: $NOFILE_WHY"; fi
+# the decision of _rc_env_closefds on a prepared directory (round 9: it takes the /proc/PID directory as its argument):
+# a descriptor whose flags cannot be read is closed (fail closed), one with close-on-exec is kept, one without is
+# closed, fd 9 is kept; a directory that cannot be listed is status 1 (rc_env_clean then refuses with status 3)
+mkdir -p "$K6/pfd/fd" "$K6/pfd/fdinfo"
+for f in 9 71 72 73; do : >"$K6/pfd/fd/$f"; done
+printf 'pos:\t0\nflags:\t02100000\n' >"$K6/pfd/fdinfo/72"; printf 'pos:\t0\nflags:\t0100000\n' >"$K6/pfd/fdinfo/73"
+printf 'pos:\t0\nflags:\t0100000\n' >"$K6/pfd/fdinfo/9"
+o9="$( exec 9</dev/null 71</dev/null 72</dev/null 73</dev/null; _rc_env_closefds "$K6/pfd"; r=$?
+  for f in 9 71 72 73; do [ -e "/proc/$BASHPID/fd/$f" ] && printf '%s=open ' "$f" || printf '%s=closed ' "$f"; done; printf 'rc=%s' "$r" )"
+chk "K9 F1 _rc_env_closefds decisions: fd 9 kept, flags unreadable closed, close-on-exec kept, inheritable closed" "$o9" "9=open 71=closed 72=open 73=closed rc=0"
+_rc_env_closefds "$K6/no-such-proc-dir"; chk "K9 F1 _rc_env_closefds on a directory that cannot be listed: status 1" "$?" 1
+mkprobe "$K6/p6.sh" ZZREAD '_rc_env_closefds() { return 1; }'; o9="$(env -i PATH="$PATH" HOME=/h timeout 30 bash "$K6/p6.sh" 2>&1)"
+case "$o9" in *"rc=3"*) ok "K9 F1 descriptors that cannot be listed: rc_env_clean refuses with status 3" ;; *) bad "K9 F1 descriptors that cannot be listed: $o9" ;; esac
+
+# ---- round 9 (F3 F4 of the round-8 review): each token shape, each control character, the 4096-byte cap, a socket
+# against a regular file, and ":" and "/" in a locale value, pinned one by one on _rc_env_shape_ok (keep = passed on)
+sh9() { if _rc_env_shape_ok "$2" "$3"; then r=keep; else r=drop; fi; chk "K9 $1: $2" "$r" "$4"; }
+Z20=ZZZZZZZZZZZZZZZZZZZZ
+for t in ghp_ gho_ ghu_ ghs_ ghr_ github_pat_ glpat- GHS_ GLPAT-; do
+  sh9 "F3 token shape $t in a locale value" LC_TIME "$t$Z20$Z20" drop
+  sh9 "F3 token shape $t in PATH" PATH "/usr/bin:/x/$t$Z20$Z20" drop
+  sh9 "F3 token shape $t in USER" USER "$t$Z20" drop
+done
+sh9 "F3 control: a locale word with gh_ but no token shape is kept" LC_TIME "gh_x.UTF-8" keep
+for c in 01 07 09 0d 1b 7f; do
+  x="$(printf "\\x$c")"
+  sh9 "F4 control character 0x$c in PATH" PATH "/usr/bin${x}/x" drop
+  sh9 "F4 control character 0x$c in GIT_SSH_COMMAND" GIT_SSH_COMMAND "ssh -o BatchMode=yes${x}" drop
+done
+P4096="/$(printf 'a%.0s' $(seq 1 4095))"; P4097="/$(printf 'a%.0s' $(seq 1 4096))"
+sh9 "F4 a PATH of exactly 4096 bytes is kept (boundary)" PATH "$P4096" keep
+sh9 "F4 a PATH of 4097 bytes is dropped" PATH "$P4097" drop
+sh9 "F4 a GIT_SSH_COMMAND of 4097 bytes is dropped" GIT_SSH_COMMAND "$P4097" drop
+( cd "$K6" && python3 -I -c 'import socket; socket.socket(socket.AF_UNIX).bind("s9.sock")' ) 2>/dev/null
+if [ -S "$K6/s9.sock" ]; then sh9 "F4 SSH_AUTH_SOCK naming a socket is kept (control needle)" SSH_AUTH_SOCK "$K6/s9.sock" keep
+else bad "K9 F4 the control socket could not be made"; fi
+: >"$K6/regular9"; sh9 "F4 SSH_AUTH_SOCK naming a regular file is dropped" SSH_AUTH_SOCK "$K6/regular9" drop
+sh9 "F4 SSH_AUTH_SOCK naming a directory is dropped" SSH_AUTH_SOCK "$K6" drop
+for n in LANG LC_ALL LC_TIME LC_MESSAGES; do
+  sh9 "F4 user information with no scheme in a locale value" "$n" "u:ZZPW9@host" drop
+  sh9 "F4 a ':' in a locale value" "$n" "C:UTF-8" drop
+  sh9 "F4 a '/' in a locale value" "$n" "en_US/x" drop
+  sh9 "F4 a locale value is kept (control needle)" "$n" "sr_RS.UTF-8@latin" keep
+done
+
+# ---- round 9 (F7 of the round-8 review): RELEASE_ENV_KEEP never passes on a git configuration channel or a name
+# bash gives a meaning of its own, and the values of its names get the common checks (no URL user information, no
+# token shape, no control character, at most 4096 bytes); a *_URL or *_URI name is refused by name even with a
+# value that passes the common checks; control needle: a plain name with a path value is kept
+out="$(env -i PATH="$PATH" HOME=/h KEEPME=/srv/x GIT_CONFIG_PARAMETERS="'http.extraheader'='Authorization: Bearer ZZGCP9'" \
+  GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=http.extraheader GIT_CONFIG_VALUE_0=ZZGCV9 DATABASE_URL=postgres://u:ZZDBU9@h/db \
+  MYVAL=ghp_ZZTOK9ZZZZZZZZZZZZZZZZZZZZ MYNL=$'a\nZZNL9' PS4=+ZZPS49 CDPATH=/zzcd9 API_URL=https://zzurl9.example/x API_URI=zzuri9:x \
+  RELEASE_ENV_KEEP="KEEPME GIT_CONFIG_PARAMETERS GIT_CONFIG_COUNT GIT_CONFIG_KEY_0 GIT_CONFIG_VALUE_0 DATABASE_URL MYVAL MYNL PS4 CDPATH API_URL API_URI" \
+  bash -c '. "$1"; rc_env_lockdown; env' _ "$L")"
+case "$out" in *KEEPME=/srv/x*) ok "K9 F7 a RELEASE_ENV_KEEP name with a plain value is kept (control needle)" ;; *) bad "K9 F7 census blind: $out" ;; esac
+for m in GIT_CONFIG_PARAMETERS ZZGCP9 GIT_CONFIG_COUNT GIT_CONFIG_KEY_0 ZZGCV9 ZZDBU9 ZZTOK9 ZZNL9 ZZPS49 zzcd9 zzurl9 zzuri9; do
+  case "$out" in *"$m"*) bad "K9 F7 RELEASE_ENV_KEEP passes on: $m" ;; *) ok "K9 F7 RELEASE_ENV_KEEP does not pass on: $m" ;; esac; done
 . "$ROOT/scripts/lib/safe_rm.sh" 2>/dev/null && safe_rm_rf "${K6:?}" 2>/dev/null
 
+[ "$skipped" -eq 0 ] || echo "SKIPPED: $skipped case(s) did not run (see the SKIP lines); the result does not cover them"
 echo "RESULT: pass=$pass fail=$fail"
-[ "$fail" -eq 0 ]
+suite_exit "$fail" "$skipped"   # round 9 (F5): 77 when a case was SKIPPED

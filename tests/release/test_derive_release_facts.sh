@@ -63,6 +63,20 @@ for how in shellopts dasha; do
   o2="$(python3 -I "$HERE/env_census.py" check "$E2" --allow $ENV_ALLOW $RELEASE_ENV_KEEP --allow-fd 3 4 --marker ZZXYZL2 ZZM3WL2 $ENV_MARKERS --min 3)"; r2=$?
   [ "$r2" -eq 0 ] && ok "L2 $how: no child has a name outside the allow-list, a marker, fd 9 or another inherited descriptor ($(printf '%s\n' "$o2" | tail -n 1))" || bad "L2 $how: $(printf '%s\n' "$o2" | head -n 4 | tr '\n' ' ')"
 done
+# round 9 (F1 F2 of the round-8 review): inherited descriptors of 3, 5 and 6 digits (300, 12345, 100000) reach no
+# child either; round 8 closed only numbers of at most four digits. Control needle: the census lists all of them for
+# a plain bash child.
+if nofile_room; then
+  : >"$E2"; env -i PATH="$SH2:$PATH" "$BASHB" -c 'git --version >/dev/null; :' </dev/null >/dev/null 2>&1 7</dev/null 300</dev/null 12345</dev/null 100000</dev/null
+  o2="$(python3 -I "$HERE/env_census.py" check "$E2" --parent bash --allow PATH PWD SHLVL _)"
+  for d in 7 300 12345 100000; do case "$o2" in *"file descriptor $d is inherited"*) ok "F2 control: descriptor $d is a finding for a plain child" ;; *) bad "F2 control: descriptor $d not seen by the census" ;; esac; done
+  : >"$E2"
+  OUT="$(cd "$R" && PATH="$SH2:$PATH" "$TOB" 60 "$BASHB" "$S" --base HEAD --prev-tag prev-v1 --today 2026-06-01 </dev/null 2>&1 7</dev/null 300</dev/null 12345</dev/null 100000</dev/null)"; RC=$?
+  [ "$RC" -eq 0 ] && ok "F1: the run with descriptors 7 300 12345 100000 completes (rc 0)" || bad "F1: rc $RC: $(printf '%s\n' "$OUT" | tail -n 2 | tr '\n' ' ')"
+  grep -qx "== git" "$E2" && ok "F1: git was recorded (control needle)" || bad "F1: git was recorded (control needle)"
+  o2="$(python3 -I "$HERE/env_census.py" check "$E2" --allow $ENV_ALLOW $RELEASE_ENV_KEEP --allow-fd 3 4 --min 3)"; r2=$?
+  [ "$r2" -eq 0 ] && ok "F1: no child of the derive script inherits a descriptor of 1, 3, 5 or 6 digits ($(printf '%s\n' "$o2" | tail -n 1))" || bad "F1: $(printf '%s\n' "$o2" | grep FINDING | sort -u | head -n 4 | tr '\n' ' ')"
+else skp "F1 F2 descriptors of 5 and 6 digits: $NOFILE_WHY"; fi
 OUT="$(cd "$R" && bash "$S" --base HEAD --prev-tag prev-v1 --today 2026-06-01 2>&1)"; RC=$?
 has(){ if printf '%s\n' "$OUT" | grep -qxF -- "$2"; then ok "$1"; else bad "$1 (missing line: $2)"; fi; }
 [ "$RC" = 0 ] && ok "exit 0" || bad "exit 0 (got $RC)"
@@ -115,6 +129,17 @@ has "boundary: tag date is the fixture's" "prev_tag_date=2026-01-02"
 has "D5: UNSET reproduction with a set investigation state counts" "open_items_with_any_state=5"
 has "D1: closed on the tag date is not verified since it" "verified_since_prev_ids=T-006"
 has "D1: count line" "count_line=1 verified + 3 provisional (2 overdue)"
+# round 9 (F6 of the round-8 review): a remote with no refs gives the ref loop one empty line; it must be skipped,
+# never counted as "B..HEAD" (with the base behind HEAD that count is not 0). Control needle: a real ref of another
+# remote at HEAD is counted.
+( cd "$R" && "${G[@]}" update-ref refs/remotes/rv9/feat HEAD )
+OUT="$(cd "$R" && bash "$S" --base HEAD~1 --prev-tag prev-v1 --today 2026-06-01 --remotes "rnone9 rv9" 2>&1)"; RC=$?
+[ "$RC" = 0 ] && ok "F6: exit 0" || bad "F6: exit 0 (got $RC: $(printf '%s\n' "$OUT" | tail -n 1))"
+has "F6: a remote with no refs has no unmerged ref" "unmerged_refs_count[rnone9]=0"
+has "F6: a remote with no refs lists nothing" "unmerged_refs[rnone9]="
+has "F6: a real unmerged ref is counted (control needle)" "unmerged_refs_count[rv9]=1"
+has "F6: a real unmerged ref is listed with its count (control needle)" "unmerged_refs[rv9]=feat:1"
+( cd "$R" && "${G[@]}" update-ref -d refs/remotes/rv9/feat )
 # CON-228: a tracker missing a column the queries need fails closed: exit 3 and NO facts on stdout.
 # One fixture per missing column, so each query wrapper is covered alone: closure_date is read only
 # through q(), body_md only through qa(), reproduction_state through both.

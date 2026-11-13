@@ -160,9 +160,13 @@ case "$o5" in *"FAIL --only ZZNOSUCH8: no mutant"*) ok "N5 --only an unknown nam
 o5="$(STALE_ONLY=1 bash "$HERE/test_release_tooling_mutations.sh" --only Z1 2>&1)"; r5=$?
 case "$r5:$o5" in 0:*"PASS Z1 applies"*) ok "N5 --only a real name: exit 0 (control needle)" ;; *) bad "N5 --only Z1: rc $r5 $(printf '%s\n' "$o5" | tail -n 2 | tr '\n' ' ')" ;; esac
 # N6: suite_exit (tests/release/env_allow.sh): a SKIPPED case is not a PASS unless the caller expects skips
-. "$HERE/env_allow.sh"
-for c in "0 0 0" "1 0 1" "0 1 77" "1 1 1"; do set -- $c; suite_exit "$1" "$2"; chk "N6 suite_exit fail=$1 skipped=$2" "$?" "$3"; done
+# shellcheck source=tests/release/env_allow.sh
+. "${ENV_ALLOW_LIB:-$HERE/env_allow.sh}"   # round 9: ENV_ALLOW_LIB lets the mutation harness test a mutated copy
+for c in "0 0 0" "1 0 1" "0 1 77" "1 1 1"; do set -- $c; RELEASE_TESTS_ALLOW_SKIP="" suite_exit "$1" "$2"; chk "N6 suite_exit fail=$1 skipped=$2" "$?" "$3"; done
 RELEASE_TESTS_ALLOW_SKIP=1 suite_exit 0 1; chk "N6 suite_exit with RELEASE_TESTS_ALLOW_SKIP=1: a skip is not a failure" "$?" 0
+# round 9 (F9, the reviewer's E1): only the exact value 1 allows skips; 0, an empty value and any other word do not
+for v in 0 "" yes true 11; do RELEASE_TESTS_ALLOW_SKIP="$v" suite_exit 0 1; chk "N6 suite_exit with RELEASE_TESTS_ALLOW_SKIP='$v': a skip exits 77" "$?" 77; done
+RELEASE_TESTS_ALLOW_SKIP=1 suite_exit 1 1; chk "N6 suite_exit with RELEASE_TESTS_ALLOW_SKIP=1: a failure still exits 1" "$?" 1
 set --
 echo "RESULT: pass=$pass fail=$fail"
 [ "$fail" -eq 0 ]

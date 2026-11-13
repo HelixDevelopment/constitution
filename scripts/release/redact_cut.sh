@@ -96,13 +96,20 @@ rc_git_env() {
 # only, each named exactly (round 8, N1: the thirteen locale categories one by one, never the prefix LC_*: a
 # prefix passed any caller variable named LC_<anything>, and ssh sends LC_* to the remote server), and each
 # value must have the shape its name is meant to hold (_rc_env_shape_ok below); an allow-listed variable whose
-# value does not is un-exported like any other. RELEASE_ENV_KEEP="NAME ..." adds names (used by the tests for the state files of their doubles); a
-# name that looks like a credential (TOK (also TOKEN, and the publisher's _rpg_tok), SECRET, PASS, PWD, KEY, CRED, AUTH, COOKIE, SESSION, JWT, PROXY,
-# any case) or is not a plain identifier is refused there and stays un-exported. gh and glab therefore use
-# their own stored login (gh auth login, glab auth login), never a token variable of the caller.
+# value does not is un-exported like any other. RELEASE_ENV_KEEP="NAME ..." adds names (meant for the tests, for the
+# state files of their doubles; nothing can tell a test from a caller, so it is bounded instead, round 9, F7): a name
+# that looks like a credential (TOK (also TOKEN, and the publisher's _rpg_tok), SECRET, PASS, PWD, KEY, CRED, AUTH,
+# COOKIE, SESSION, JWT, PROXY, any case), a name of a channel git, ssh, curl, gh or glab reads (GIT_*, which holds
+# GIT_CONFIG_PARAMETERS and GIT_CONFIG_COUNT/KEY_n/VALUE_n; SSH_*, CURL_*, GH_*, GLAB_*, GITLAB_*, LD_*, *_URL, *_URI),
+# a name bash gives a meaning of its own (_rc_env_reserved), or a name that is not a plain identifier is refused there
+# and stays un-exported; the value of a name it adds gets the common checks of _rc_env_common_ok (no URL user
+# information, no token shape, no control character, at most 4096 bytes), else it is un-exported too. So
+# GIT_CONFIG_PARAMETERS is never passed on, also not through RELEASE_ENV_KEEP. gh and glab therefore use their own
+# stored login (gh auth login, glab auth login), never a token variable of the caller.
 # _rc_env_shape_ok NAME VALUE (round 8, N1): status 0 when VALUE has the shape the allow-listed NAME is meant to
-# hold, else 1 (rc_env_lockdown then un-exports it). Every value: at most 4096 bytes, no control character (a
-# newline included), no URL user information ("://" and a later "@"), no token shape (gh?_, github_pat_, glpat-).
+# hold, else 1 (rc_env_lockdown then un-exports it). Every value (_rc_env_common_ok, round 9: also the values of the
+# RELEASE_ENV_KEEP names): at most 4096 bytes, no control character (a newline included), no URL user information
+# ("://" and a later "@"), no token shape (gh?_ with ? one of p o u s r, github_pat_, glpat-).
 # Then by class: locale (LANG and the thirteen LC_ names; ssh sends LANG and LC_* off-host) letters, digits and
 # "_.@-", up to 64; LANGUAGE the same with ":" up to 256; TZ, TERM, USER, LOGNAME, GIT_SSH_VARIANT,
 # GIT_CONFIG_NOSYSTEM their own small character sets; GH_HOST and GITLAB_HOST a host name with an optional
@@ -112,11 +119,16 @@ rc_git_env() {
 # common checks only (a command line the caller chose; honest limit: a password written in it by the caller is not
 # recognised). A bare word that is a secret cannot be told from a locale or path value: the protection against it
 # is the exact list of names (no caller credential variable has one of these names). Builtins only.
-_rc_env_shape_ok() {
-  local LC_ALL=C n="$1" x="$2" re
+_rc_env_common_ok() { # VALUE: status 0 when VALUE passes the checks every passed-on value gets (see above)
+  local LC_ALL=C x="$1"
   [ "${#x}" -le 4096 ] || return 1
   case "$x" in *[[:cntrl:]]*) return 1 ;; *://*@*) return 1 ;; esac
   [[ ${x,,} =~ gh[pousr]_[a-z0-9]{20}|github_pat_[a-z0-9_]{20}|glpat-[a-z0-9_-]{20} ]] && return 1
+  return 0
+}
+_rc_env_shape_ok() {
+  local LC_ALL=C n="$1" x="$2" re
+  _rc_env_common_ok "$x" || return 1
   case "$n" in
     LANG|LC_ALL|LC_CTYPE|LC_COLLATE|LC_MESSAGES|LC_MONETARY|LC_NUMERIC|LC_TIME|LC_PAPER|LC_NAME|LC_ADDRESS|LC_TELEPHONE|LC_MEASUREMENT|LC_IDENTIFICATION)
       [[ $x =~ ^[A-Za-z0-9_.@-]{0,64}$ ]] ;;
@@ -141,14 +153,16 @@ rc_env_lockdown() {
   for v in ${RELEASE_ENV_KEEP:-}; do
     [[ $v =~ ^[A-Za-z_][A-Za-z0-9_]{0,63}$ ]] || continue
     [[ ${v^^} =~ TOK|SECRET|PASS|PWD|KEY|CRED|AUTH|COOKIE|SESSION|JWT|PROXY ]] && continue
+    case "${v^^}" in GIT_*|SSH_*|CURL_*|GH_*|GLAB_*|GITLAB_*|LD_*|*_URL|*_URI) continue ;; esac   # round 9 (F7): a channel of git, ssh, curl, gh, glab or the loader
+    _rc_env_reserved "$v" && continue
     extra="$extra $v"
   done
-  # RELEASE_ENV_KEEP names (tests only) are kept by name: they are not in the base list, so no value check applies
+  # RELEASE_ENV_KEEP names (meant for the tests) are not in the base list; their values get the common checks (round 9, F7)
   for v in $(compgen -e); do
     # shellcheck disable=SC2163   # indirect on purpose: the variable NAMED by $v is un-exported
     case "$keep" in
       *" $v "*) _rc_env_shape_ok "$v" "${!v}" || export -n "$v" 2>/dev/null ;;   # allow-listed: the value is checked too
-      *) case "$extra " in *" $v "*) ;; *) export -n "$v" 2>/dev/null ;; esac ;;
+      *) case "$extra " in *" $v "*) _rc_env_common_ok "${!v}" || export -n "$v" 2>/dev/null ;; *) export -n "$v" 2>/dev/null ;; esac ;;
     esac
   done
   # shellcheck disable=SC2163   # indirect on purpose, as above
@@ -172,11 +186,12 @@ rc_env_lockdown() {
 # option of the re-executed bash is at its default (allexport and xtrace off), because no option crosses the exec.
 # Round 8: in the re-executed process every inherited file descriptor above 2 except fd 9 is closed first (N3: the
 # process-substitution pipe of the exec, fd 63, and any descriptor of the caller would otherwise reach every
-# child); a process that already carries the marker never re-executes again (N2: a state other than "clean"
+# child; round 9, F1: whatever the number of digits, and when the descriptors cannot be listed the function refuses,
+# status 3); a process that already carries the marker never re-executes again (N2: a state other than "clean"
 # there means the check is broken, so the function refuses, status 4, instead of looping); and a script that was
 # SOURCED by another script refuses (N4: $0 is then the sourcing script, which must never be re-executed).
-# Status 2: a READS name is not a plain identifier or bash gives it a meaning of its own; 3: /proc/$$/cmdline or
-# /proc/$$/environ cannot be read (Linux /proc is required: without it the state cannot be checked, so the script
+# Status 2: a READS name is not a plain identifier or bash gives it a meaning of its own; 3: /proc/$$/cmdline,
+# /proc/$$/environ or (round 9) the descriptor list /proc/$$/fd cannot be read (Linux /proc is required: without it the state cannot be checked, so the script
 # refuses rather than run with the caller's environment); 4: the script path is not a readable file, the script
 # was sourced, the process already carries the marker but is not clean, or the exec failed. The caller prints its
 # own message and exits. Honest limit (N7): `bash -x` together with a caller PS4 that names a variable prints
@@ -204,21 +219,25 @@ _rc_env_dump() {
   for v in $(compgen -e); do printf 'e\0%s\0%s\0' "$v" "${!v}"; done
   for v in $1; do [ -n "${!v+x}" ] && printf 's\0%s\0%s\0' "$v" "${!v}"; done
 }
-# _rc_env_closefds (round 8, N3): close every descriptor above 2, except fd 9, that this process inherited (one
-# without the close-on-exec flag, read from /proc/$$/fdinfo); bash's own descriptors (the script on 255, saved
-# copies) carry the flag and stay. Builtins only.
+# _rc_env_closefds DIR (round 8, N3; round 9, F1 of the round-8 review): close every descriptor this process can pass
+# on to a child: each entry of DIR/fd (rc_env_clean passes /proc/$$), whatever its number of digits (round 8 skipped
+# numbers of five or more digits, so fd 10000 reached every child), other than 0, 1, 2 and 9, unless DIR/fdinfo shows
+# its close-on-exec flag. A descriptor whose flags cannot be read is closed (fail closed). bash's own descriptors (the
+# script on 255, saved copies) carry the flag and stay. Status 1 when DIR/fd lists no descriptor at all (it cannot be
+# read: rc_env_clean then refuses with status 3), else 0. Builtins only.
 _rc_env_closefds() {
-  local f n fl k v
-  for f in /proc/$$/fdinfo/*; do
+  local f n fl k v seen=0
+  for f in "$1"/fd/*; do
     n="${f##*/}"
-    [[ $n =~ ^[0-9]{1,4}$ ]] || continue
-    { [ "$n" -gt 2 ] && [ "$n" -ne 9 ]; } || continue
+    [[ $n =~ ^[0-9]+$ ]] || continue
+    seen=1
+    case "$n" in 0|1|2|9) continue ;; esac
     fl=""
-    { while read -r k v; do [ "$k" = flags: ] && fl="$v"; done <"$f"; } 2>/dev/null
-    [[ $fl =~ ^[0-7]{1,11}$ ]] || continue
-    (( (8#$fl) & 8#2000000 )) && continue
+    { while read -r k v; do [ "$k" = flags: ] && fl="$v"; done <"$1/fdinfo/$n"; } 2>/dev/null
+    if [[ $fl =~ ^[0-7]{1,11}$ ]] && (( (8#$fl) & 8#2000000 )); then continue; fi
     eval "exec $n<&-"
   done
+  [ "$seen" -eq 1 ]
 }
 # _rc_env_restore READS: read the records from fd 9 in the re-executed process, then decide again with
 # rc_env_lockdown
@@ -245,7 +264,7 @@ rc_env_clean() {
   done
   _rc_env_state "/proc/$$"
   case "$_RC_ENV_STATE" in
-    clean) _rc_env_closefds; _rc_env_restore "$reads"; return 0 ;;
+    clean) _rc_env_closefds "/proc/$$" || return 3; _rc_env_restore "$reads"; return 0 ;;
     blind) return 3 ;;
   esac
   # loop guard (N2): argv[0] read again here, independently of _rc_env_state

@@ -381,6 +381,18 @@ done
 for c in curl git jq; do grep -qx "== $c" "$E29" && ok "29: the $c environment is recorded (control needle)" || bad "29: $c env census blind"; done
 o29="$(python3 -I "$HERE/env_census.py" check "$E29" --allow $ENV_ALLOW $RELEASE_ENV_KEEP --allow-fd 3 --marker "$T" $ENV_MARKERS --min 6)"; r29=$?
 [ "$r29" -eq 0 ] && ok "29 L1 L2: no child has a name outside the allow-list or a marker ($(printf '%s\n' "$o29" | tail -n 1))" || bad "29 L1 L2: $(printf '%s\n' "$o29" | head -n 4 | tr '\n' ' ')"
+# 29b (round 9, F1 F2 of the round-8 review): inherited descriptors of 3, 5 and 6 digits (300, 12345, 100000) reach
+# no child of the publisher. Control needle: the census lists all of them for a plain bash child.
+if nofile_room; then
+  : >"$E29"; env -i PATH="$SH29:$PATH" "$BASHB" -c 'jq --version >/dev/null; :' </dev/null >/dev/null 2>&1 7</dev/null 300</dev/null 12345</dev/null 100000</dev/null
+  o29="$(python3 -I "$HERE/env_census.py" check "$E29" --parent bash --allow PATH PWD SHLVL _)"
+  for d in 7 300 12345 100000; do case "$o29" in *"file descriptor $d is inherited"*) ok "29b control: descriptor $d is a finding for a plain child" ;; *) bad "29b control: descriptor $d not seen by the census" ;; esac; done
+  : >"$E29"; env PATH="$SH29:$PATH" M3W_GITEA_TOKEN=$T "$TOB" 30 "$BASHB" "$S" --tag rel-1 --base-url "$URL" </dev/null >/dev/null 2>&1 7</dev/null 300</dev/null 12345</dev/null 100000</dev/null; r29=$?
+  [ "$r29" -eq 0 ] && ok "29b the publisher run with descriptors 7 300 12345 100000 completes (rc 0)" || bad "29b the publisher rc $r29"
+  for c in curl jq; do grep -qx "== $c" "$E29" && ok "29b the $c record is made (control needle)" || bad "29b $c census blind"; done
+  o29="$(python3 -I "$HERE/env_census.py" check "$E29" --allow $ENV_ALLOW $RELEASE_ENV_KEEP --allow-fd 3 --marker "$T" --min 3)"; r29=$?
+  [ "$r29" -eq 0 ] && ok "29b no child of the publisher inherits a descriptor of 1, 3, 5 or 6 digits ($(printf '%s\n' "$o29" | tail -n 1))" || bad "29b F1: $(printf '%s\n' "$o29" | grep FINDING | sort -u | head -n 4 | tr '\n' ' ')"
+else skp "29b descriptors of 5 and 6 digits: $NOFILE_WHY"; fi
 # 30 (round 7, L1 L2) --token-var names a caller variable that is NOT on the allow-list: the first rc_env_clean
 # carries its value across the re-execution as a plain shell variable (the argument prescan names it in READS),
 # so the token is found and the publish goes ahead (rc 0); without the prescan the re-executed publisher would

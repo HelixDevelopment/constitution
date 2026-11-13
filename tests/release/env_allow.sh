@@ -39,3 +39,14 @@ suite_exit() {
   [ "$2" -eq 0 ] || [ "${RELEASE_TESTS_ALLOW_SKIP:-}" = 1 ] || return 77
   return 0
 }
+# nofile_room (round 9, F1 and F2 of the round-8 review): raise this shell's soft open-files limit to the hard limit
+# and return 0 when descriptor 100000 can be opened, so a suite can pass descriptors of 3, 5 and 6 digits (300,
+# 12345, 100000) to a release script; 1 otherwise (the suite then SKIPs those cases with this reason, never passes
+# them). Call it in the suite's own shell (not in $(...)): the raised limit must hold for the redirections.
+NOFILE_WHY="the open-files limit (ulimit -Hn) is below 100001: descriptors of 5 and 6 digits cannot be opened here"
+nofile_room() {
+  local s
+  ulimit -n "$(ulimit -Hn)" 2>/dev/null
+  s="$(ulimit -n)"
+  [ "$s" = unlimited ] || [ "$s" -gt 100000 ] 2>/dev/null
+}

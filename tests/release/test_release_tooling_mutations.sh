@@ -45,6 +45,15 @@
 # to the lockdown loop; the reviewer's round-7 mutants A1-A14 are adopted (A4 and A5 re-applied, A5b is the round-7
 # shape itself, A10 and A14 recorded equivalent on their meq lines), and the fixer adds B1-B12.
 #
+# Round 9 (CON-234 class, docs/qa/con227_234_2026_11_11/round9/threat_model.md): _rc_env_closefds lists DIR/fd with
+# any number of digits and fails closed, the common value checks are split out (_rc_env_common_ok) and also applied to
+# RELEASE_ENV_KEEP names, which may no longer name a GIT_*, SSH_*, CURL_*, GH_*, GLAB_*, GITLAB_*, LD_*, *_URL or *_URI
+# variable or a reserved name. A4, B1, B11 and B12 (their line changed) are re-applied to the line that now does the
+# same job; the reviewer's round-8 mutants R1, R4, R5, R6, R8, R9, R10, D1 and E1 are adopted as RR1, RR4, RR5, RR6,
+# RR8, RR9, RR10, RD1 and RE1 (the names R5, R6 and D1 were taken); E1 mutates tests/release/env_allow.sh and is run
+# against tests/release/test_channel_census.sh (ENV_ALLOW_LIB); the fixer adds G1-G10 (descriptors, F1) and H1-H4
+# (RELEASE_ENV_KEEP, F7).
+#
 # Usage: bash tests/release/test_release_tooling_mutations.sh [--only NAME]   (round 8, N5: a NAME that is no mutant
 # and not "control" exits 2; the suites run with RELEASE_TESTS_ALLOW_SKIP=1, N6)
 # Exit 0 when the control passes and every mutant is killed or (meq lines only) recorded equivalent with its probe;
@@ -84,6 +93,7 @@ HUPIGN=0; if hup_ignored; then HUPIGN=1; echo "SKIP: SIGHUP is ignored in this p
 TAR="$ROOT/scripts/release/tag_and_release.sh"; DRF="$ROOT/scripts/release/derive_release_facts.sh"
 RRE="$ROOT/scripts/release/render_release_entry.py"
 LIB="$ROOT/scripts/release/redact_cut.sh"; PUB="$ROOT/scripts/release_publish_gitea.sh"
+EAL="$HERE/env_allow.sh"   # round 9: the suites' helper (suite_exit, E1), mutated in a copy and passed as ENV_ALLOW_LIB
 # place SRC (a script, or the helper) into its own directory D with the helper where the scripts look for
 # it (beside the release scripts, and under release/ for the publisher); the helper copy is the mutated one
 # when SRC is the helper
@@ -119,7 +129,8 @@ suite_for() { case "$1" in *tag_and_release.sh) echo "TAR_SCRIPT $HERE/test_tag_
   *redact_cut.sh) echo "TAR_SCRIPT $HERE/test_tag_and_release.sh" ;;
   *release_publish_gitea.sh) echo "PUBLISH_SCRIPT $HERE/test_publish_gitea.sh" ;;
   *derive_release_facts.sh) echo "DRF_SCRIPT $HERE/test_derive_release_facts.sh" ;;
-  *render_release_entry.py) echo "RRE_SCRIPT $HERE/test_render_release_entry.sh" ;; esac; }
+  *render_release_entry.py) echo "RRE_SCRIPT $HERE/test_render_release_entry.sh" ;;
+  *env_allow.sh) echo "ENV_ALLOW_LIB $HERE/test_channel_census.sh" ;; esac; }
 runs() { # runs SCRIPTCOPY ORIGINAL -> rc of the matching suite against the copy
   local v t c="$1" tmp; read -r v t <<<"$(suite_for "$2")"
   # every suite run gets its own TMPDIR inside $W, so files a mutant leaves behind (a kept run directory,
@@ -137,7 +148,7 @@ runs() { # runs SCRIPTCOPY ORIGINAL -> rc of the matching suite against the copy
 hupskip() { grep -q '^SKIP .*HUP' "$W/last.out"; }
 
 # control: unmodified copies pass their suites
-for f in "$TAR" "$DRF" "$RRE" "$PUB" "$LIB"; do
+for f in "$TAR" "$DRF" "$RRE" "$PUB" "$LIB" "$EAL"; do
   [ -n "$ONLY" ] && [ "$ONLY" != control ] && continue
   [ -n "${STALE_ONLY:-}" ] && continue   # round 7: STALE_ONLY checks the replaced texts only (no suite runs)
   cpy="$(setup_dir "$W/ctrl_$(basename "$f")" "$f")"
@@ -401,7 +412,7 @@ mp W13 '31 --token-var' "$PUB" '[ "$_rc" -ne 2 ] || die "--token-var names a var
 # --- round 8: the reviewer's round-7 mutants A1-A14 (scratchpad rv7 mbatch.py; there is no A3, see the review) ---
 m A1 "$LIB" 'if [ "$a0" = "$_RC_ENV_MARK" ] && [ "$n" -eq 0 ]; then' 'if [ "$a0" = "$_RC_ENV_MARK" ]; then'
 m A2 "$LIB" $'    exec 9<&-\n' $'\n'
-m A4 "$LIB" 'clean) _rc_env_closefds; _rc_env_restore "$reads"; return 0 ;;' 'clean) _rc_env_closefds; rc_env_lockdown; return 0 ;;'   # re-applied: the clean branch now closes descriptors first
+m A4 "$LIB" 'clean) _rc_env_closefds "/proc/$$" || return 3; _rc_env_restore "$reads"; return 0 ;;' 'clean) _rc_env_closefds "/proc/$$" || return 3; rc_env_lockdown; return 0 ;;'   # re-applied (round 9: the clean branch's closefds line changed)
 mp A5 'LC_ZZTOKEN|LC_|N1' "$LIB" $'  for v in $(compgen -e); do\n    # shellcheck disable=SC2163   # indirect on purpose: the variable NAMED by $v is un-exported' $'  for v in $(compgen -e); do\n    # shellcheck disable=SC2163   # indirect on purpose: the variable NAMED by $v is un-exported\n    case "$v" in LC*) continue ;; esac'   # re-applied: the round-7 LC_* prefix skip, widened to LC* (N1)
 mp A5b 'LC_ZZTOKEN|LC_|N1' "$LIB" $'  for v in $(compgen -e); do\n    # shellcheck disable=SC2163   # indirect on purpose: the variable NAMED by $v is un-exported' $'  for v in $(compgen -e); do\n    # shellcheck disable=SC2163   # indirect on purpose: the variable NAMED by $v is un-exported\n    case "$v" in LC_*) continue ;; esac'   # the round-7 shape itself (an LC_* prefix)
 m A6 "$LIB" 'e) printf -v "$n" '"'"'%s'"'"' "$val" 2>/dev/null && export "${n?}" ;;' 'e) printf -v "$n" '"'"'%s'"'"' "$val" 2>/dev/null ;;'
@@ -414,7 +425,7 @@ m A12 "$LIB" '  printf '"'"'s\0RELEASE_ENV_KEEP\0%s\0'"'"' "${RELEASE_ENV_KEEP-}
 m A13 "$PUB" $'[ "$_rc" -ne 2 ] || die "--token-var names a variable that bash gives a meaning of its own: refusing" 2\n' $'\n'
 meq A14 "$LIB" '  for v in $1; do [ -n "${!v+x}" ] && printf' '  for v in $1; do [ -n "${!v:-}" ] && printf' 'an empty READS variable is then not carried; the only READS values are the token variable and RELEASE_NET_TIMEOUT, and an empty token takes the same SKIPPED-NO-TOKEN path as an unset one, an empty RELEASE_NET_TIMEOUT the same default as an unset one (review_fix227_r7.md A14)'
 # --- round 8: the fixer's own mutants B1-B12 (N1-N4) ---
-mp B1 'N3|descriptor' "$LIB" 'clean) _rc_env_closefds; _rc_env_restore' 'clean) _rc_env_restore'   # N3: inherited descriptors reach every child
+mp B1 'N3|descriptor' "$LIB" 'clean) _rc_env_closefds "/proc/$$" || return 3; _rc_env_restore' 'clean) _rc_env_restore'   # re-applied (round 9); N3: inherited descriptors reach every child
 mp B2 'N2' "$LIB" $'  [ "$a0" = "$_RC_ENV_MARK" ] && return 4\n' $'\n'   # N2: no loop guard
 mp B3 'N4' "$LIB" $'  { [ "${#BASH_SOURCE[@]}" -ge 2 ] && [ "${BASH_SOURCE[1]}" = "$0" ] && [ "${BASH_SOURCE[-1]}" = "$0" ]; } || return 4\n' $'\n'   # N4: a sourced script re-executes its caller
 mp B4 'N1' "$LIB" '  local LC_ALL=C n="$1" x="$2" re' '  local LC_ALL=C n="$1" x="$2" re; return 0'   # N1: no value check at all
@@ -424,8 +435,33 @@ mp B7 'class table' "$LIB" '  [[ ${x,,} =~ gh[pousr]_[a-z0-9]{20}|github_pat_[a-
 mp B8 'SSH_AUTH_SOCK|class table' "$LIB" '[[ $x == /* ]] && [ -S "$x" ]; } ;;' '[[ $x == /* ]]; } ;;'   # N1: SSH_AUTH_SOCK need not be a socket
 mp B9 'class table' "$LIB" $'      [ -z "$x" ] || [[ $x == /* ]] ;;\n' $'      return 0 ;;\n'   # N1: a path name may hold any value
 mp B10 'class table' "$LIB" '    *) return 1 ;;   # a name of the list' '    *) return 0 ;;   # a name of the list'   # N1: not fail closed
-m B11 "$LIB" '(( (8#$fl) & 8#2000000 )) && continue' '(( (8#$fl) & 8#2000000 )) || continue'   # N3: closes bash's own descriptors and keeps the inherited ones
-m B12 "$LIB" '{ [ "$n" -gt 2 ] && [ "$n" -ne 9 ]; } || continue' '{ [ "$n" -gt 2 ] && [ "$n" -ne 99 ]; } || continue'   # N3: the state pipe closed before it is read
+m B11 "$LIB" '&& (( (8#$fl) & 8#2000000 )); then continue; fi' '&& ! (( (8#$fl) & 8#2000000 )); then continue; fi'   # re-applied (round 9); N3: closes bash's own descriptors and keeps the inherited ones
+m B12 "$LIB" '    case "$n" in 0|1|2|9) continue ;; esac' '    case "$n" in 0|1|2|99) continue ;; esac'   # re-applied (round 9); N3: the state pipe closed before it is read
+# --- round 9: the reviewer's round-8 mutants, adopted (review_fix227_r8.md: R1, R4, R5, R6, R8, R9, R10, D1, E1) ---
+m RR1 "$LIB" '    [[ $n =~ ^[0-9]+$ ]] || continue' '    [[ $n =~ ^[0-9]{1,2}$ ]] || continue'   # R1 (re-applied to the round-9 regex): fds of 100 and above stay open
+m RR4 "$LIB" '  case "$x" in *[[:cntrl:]]*) return 1 ;;' '  case "$x" in *$'"'"'\n'"'"'*) return 1 ;;'   # R4: only a newline counts as a control character
+m RR5 "$LIB" '|glpat-[a-z0-9_-]{20} ]] && return 1' ' ]] && return 1'   # R5: no glpat- shape
+m RR6 "$LIB" '=~ gh[pousr]_[a-z0-9]{20}|' '=~ gh[p]_[a-z0-9]{20}|'   # R6: only ghp_
+m RR8 "$LIB" '[[ $x == /* ]] && [ -S "$x" ]; } ;;' '[[ $x == /* ]] && [ -e "$x" ]; } ;;'   # R8: SSH_AUTH_SOCK any existing path
+m RR9 "$LIB" $'  [ "${#x}" -le 4096 ] || return 1\n' $'\n'   # R9: no 4096-byte cap
+m RR10 "$LIB" '[[ $x =~ ^[A-Za-z0-9_.@-]{0,64}$ ]] ;;' '[[ $x =~ ^[A-Za-z0-9_.@:/-]{0,64}$ ]] ;;'   # R10: a locale value may hold : and /
+m RD1 "$DRF" 'case "$ref" in ""|"refs/remotes/$r/main"' 'case "$ref" in "refs/remotes/$r/main"'   # D1: an empty ref line counted
+m RE1 "$EAL" '[ "${RELEASE_TESTS_ALLOW_SKIP:-}" = 1 ]' '[ -n "${RELEASE_TESTS_ALLOW_SKIP:-}" ]'   # E1: any non-empty value allows skips
+# --- round 9: the fixer's own mutants on the descriptor close (F1, G1-G10) and RELEASE_ENV_KEEP (F7, H1-H4) ---
+m G1 "$LIB" '    [[ $n =~ ^[0-9]+$ ]] || continue' '    [[ $n =~ ^[0-9]{1,4}$ ]] || continue'   # the round-8 shape: 5-digit fds stay open
+m G2 "$LIB" '    [[ $n =~ ^[0-9]+$ ]] || continue' '    [[ $n =~ ^[0-9]{1,5}$ ]] || continue'   # 6-digit fds stay open (100000)
+m G3 "$LIB" '    case "$n" in 0|1|2|9) continue ;; esac' '    case "$n" in 0|1|2|9|1*) continue ;; esac'   # fds whose number starts with 1 stay open
+m G4 "$LIB" '    case "$n" in 0|1|2|9) continue ;; esac' '    case "$n" in 0|1|2|9|300) continue ;; esac'   # one 3-digit fd kept (an instance hole)
+m G5 "$LIB" '  for f in "$1"/fd/*; do' '  for f in "$1"/fd/?; do'   # only one-digit entries listed
+m G6 "$LIB" 'clean) _rc_env_closefds "/proc/$$" || return 3;' 'clean) _rc_env_closefds "/proc/$$";'   # an unlistable descriptor directory not refused
+m G7 "$LIB" $'  [ "$seen" -eq 1 ]\n}' $'  return 0\n}'   # status 0 when nothing was listed
+m G8 "$LIB" 'if [[ $fl =~ ^[0-7]{1,11}$ ]] && ((' 'if ! [[ $fl =~ ^[0-7]{1,11}$ ]] || (('   # a descriptor whose flags cannot be read is kept (fail open)
+m G9 "$LIB" $'    eval "exec $n<&-"\n  done' $'    [ "$n" -lt 1000 ] && eval "exec $n<&-"\n  done'   # fds of 1000 and above stay open
+m G10 "$LIB" '<"$1/fdinfo/$n"; } 2>/dev/null' '<"/proc/$$/fdinfo/$n"; } 2>/dev/null'   # the flags are read from another directory than the list
+m H1 "$LIB" 'in GIT_*|SSH_*|CURL_*|' 'in SSH_*|CURL_*|'   # F7: RELEASE_ENV_KEEP may name GIT_CONFIG_PARAMETERS
+m H2 "$LIB" '*" $v "*) _rc_env_common_ok "${!v}" || export -n "$v" 2>/dev/null ;;' '*" $v "*) ;;'   # F7: no value check on a RELEASE_ENV_KEEP name
+m H3 "$LIB" $'    _rc_env_reserved "$v" && continue\n    extra=' $'    extra='   # F7: RELEASE_ENV_KEEP may name PS4 or CDPATH
+m H4 "$LIB" '|LD_*|*_URL|*_URI) continue' '|LD_*) continue'   # F7: RELEASE_ENV_KEEP may name a *_URL variable
 # round 8 (N5): --only NAME that names no mutant ran nothing; that is a usage error (exit 2), never a vacuous pass
 if [ -n "$ONLY" ] && [ "$ONLY" != control ] && [ "$matched" -eq 0 ]; then
   echo "FAIL --only $ONLY: no mutant has that name, nothing was run"

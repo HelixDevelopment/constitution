@@ -8,7 +8,8 @@
 # platform.
 #
 # Usage: bash tests/release/test_tag_and_release.sh        (TAR_SCRIPT=<path> tests another copy)
-# Exit 0 when every case passes, 1 otherwise. Prints "RESULT: pass=N fail=M".
+# Exit 0 when every case passes, 1 when a case failed, 77 when a case was SKIPPED (suite_exit of
+# tests/release/env_allow.sh; RELEASE_TESTS_ALLOW_SKIP=1 makes a skip exit 0). Prints "RESULT: pass=N fail=M".
 set -u
 # round 6 (K3): the release scripts pass an allow-listed environment to their children; the state-file
 # variables of the test doubles are added to that list here (rc_env_lockdown refuses credential-like names)
@@ -239,7 +240,7 @@ if command -v jq >/dev/null 2>&1 && command -v curl >/dev/null 2>&1; then
     && ok "C23 refusal names the publisher's reason" || bad "C23 refusal names the publisher's reason"
   printf '%s\n' "$OUT" | grep -q 'bad token!' && bad "C23 token value not printed" || ok "C23 token value not printed"
 else
-  echo "SKIP C22-C23 real gitea publisher: jq or curl is not installed (the publisher refuses before its token check)"
+  skp "C22-C23 real gitea publisher: jq or curl is not installed (the publisher refuses before its token check)"   # round 9 (F5): counted, so the suite exits 77
 fi
 # C21 (n-4) a failed fetch prints git's stderr with any URL userinfo redacted. git 2.53 already
 # redacts its own "unable to access" message, so a UNIT-CLASS git double answers the fetch with an
@@ -595,6 +596,21 @@ for how in shellopts dasha; do
   o48="$(python3 -I "$HERE/env_census.py" check "$E48" --allow $ENV_ALLOW $RELEASE_ENV_KEEP --allow-fd 3 --extra bash=M3W_GITEA_TOKEN --marker ZZM3W48 ZZXYZ48 ZZRPG48 $ENV_MARKERS --min 8)"; r48=$?
   [ "$r48" -eq 0 ] && ok "C48 $how: no child has a name outside the allow-list or a marker ($(printf '%s\n' "$o48" | tail -n 1))" || bad "C48 $how: $(printf '%s\n' "$o48" | head -n 4 | tr '\n' ' ')"
 done
+# C50 (round 9, F1 F2 of the round-8 review): inherited descriptors of 3, 5 and 6 digits (300, 12345, 100000) reach
+# no child of the tag script (round 8 closed only numbers of at most four digits). Control needle: the census lists
+# all of them for a plain bash child.
+if nofile_room; then
+  : >"$E48"; env -i PATH="$R48:$PATH" "$BASHB" -c 'git --version >/dev/null; :' </dev/null >/dev/null 2>&1 7</dev/null 300</dev/null 12345</dev/null 100000</dev/null
+  o48="$(python3 -I "$HERE/env_census.py" check "$E48" --parent bash --allow PATH PWD SHLVL _)"
+  for d in 7 300 12345 100000; do case "$o48" in *"file descriptor $d is inherited"*) ok "C50 control: descriptor $d is a finding for a plain child" ;; *) bad "C50 control: descriptor $d not seen by the census" ;; esac; done
+  mkg c50; : >"$E48"; rm -f "$D/stub.state"
+  OUT="$(cd "$D/w" && PATH="$R48:$PATH" STUB_LOG="$D/stub.log" STUB_STATE="$D/stub.state" M3W_GITEA_TOKEN=ZZM3W50ENV "$TOB" 60 "$BASHB" "$S" --tag "$TAG" --sha "$REL" --remotes "r1 r2" --no-badge-check \
+    --release github:r1:acc/one --release gitlab:r2:grp/two --release "$GSPEC" </dev/null 2>&1 7</dev/null 300</dev/null 12345</dev/null 100000</dev/null)"; RC=$?
+  chk "C50 run with descriptors 7 300 12345 100000: exit 0" "$RC" 0
+  for c in git gh glab; do grep -qx "== $c" "$E48" && ok "C50 $c was recorded (control needle)" || bad "C50 $c was recorded (control needle)"; done
+  o48="$(python3 -I "$HERE/env_census.py" check "$E48" --allow $ENV_ALLOW $RELEASE_ENV_KEEP --allow-fd 3 --extra bash=M3W_GITEA_TOKEN --min 8)"; r48=$?
+  [ "$r48" -eq 0 ] && ok "C50 no child of the tag script inherits a descriptor of 1, 3, 5 or 6 digits ($(printf '%s\n' "$o48" | tail -n 1))" || bad "C50 F1: $(printf '%s\n' "$o48" | grep FINDING | sort -u | head -n 4 | tr '\n' ' ')"
+else skp "C50 descriptors of 5 and 6 digits: $NOFILE_WHY"; fi
 
 
 # C49 (round 7, L3) a network git that IGNORES SIGTERM (a unit-class double: the sh loop and its sleep inherit

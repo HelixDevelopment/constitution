@@ -31,7 +31,8 @@ locale categories are listed one by one); "--allow-prefix" is refused (exit 2), 
   env_census.py classes LIB                the allow-list class table of rc_env_lockdown (round 8, N1): for every
                                            allow-listed name of LIB, whether ssh would send it to the remote server
                                            (SendEnv patterns of `ssh -G`, with control needles), and the value check
-                                           of LIB run on a good value and on three credential-shaped values; exit 0
+                                           of LIB run on a good value, on fourteen credential-shaped values and on
+                                           the class's own badly shaped values (round 9); exit 0
                                            when every credential-shaped value is dropped, 1 otherwise, 2 blind
 """
 import os
@@ -164,13 +165,23 @@ GOOD = {
 for _c in ("ALL", "CTYPE", "COLLATE", "MESSAGES", "MONETARY", "NUMERIC", "TIME", "PAPER", "NAME", "ADDRESS",
            "TELEPHONE", "MEASUREMENT", "IDENTIFICATION"):
     GOOD["LC_" + _c] = ("locale", "C.UTF-8")
-# credential-shaped values every allow-listed name must drop (fabricated markers, never real credentials)
-BAD = (("url-userinfo", "https://u:ZZPW8@h.invalid/r"), ("token-shape", "ghp_" + "Z" * 36), ("newline", "a\nb"))
-# per class: a value that passes the common checks but not the class's own shape (it must be dropped too); None for
-# the classes that have no shape beyond the common checks (path-list, command: a documented honest limit)
-SHAPE_BAD = {"path": "rel/ZZSH8", "program": "a b ZZSH8", "command": None, "path-list": None, "socket": "/nonexistent.sock",
-             "account": "a b", "locale": "a4 ZZSH8", "locale-list": "a b", "tz": "a b", "term": "a b", "dbus": "a b",
-             "enum": "zzsh8", "flag": "a b", "host": "a b"}
+# credential-shaped values every allow-listed name must drop (fabricated markers, never real credentials). Round 9
+# (F3 F4 of the round-8 review): every token shape the library claims (gh?_ with each of p o u s r, github_pat_,
+# glpat-), control characters other than a newline, and a value one byte over the 4096-byte cap, each shaped so that
+# the class check of the path and locale names alone would keep it (only the common check can drop it)
+_Z = "Z" * 36
+BAD = (("url-userinfo", "https://u:ZZPW8@h.invalid/r"), ("ghp", "ghp_" + _Z), ("gho", "gho_" + _Z), ("ghu", "ghu_" + _Z),
+       ("ghs", "ghs_" + _Z), ("ghr", "ghr_" + _Z), ("github_pat", "github_pat_" + _Z), ("glpat", "glpat-" + _Z),
+       ("newline", "a\nb"), ("tab", "/a\tb"), ("esc", "/a\x1bb"), ("del", "/a\x7fb"), ("cr", "/a\rb"),
+       ("over-4096", "/" + "a" * 4096))
+# per class: values that pass the common checks but not the class's own shape (each must be dropped too); an empty
+# list for the classes that have no shape beyond the common checks (path-list, command: a documented honest limit).
+# Round 9 (F4): a locale value with user information and no scheme, a ":" or a "/"; a socket name that is a regular
+# file or a directory ("@REGULAR@" and "@DIR@" are replaced by real paths at run time)
+SHAPE_BAD = {"path": ["rel/ZZSH8"], "program": ["a b ZZSH8"], "command": [], "path-list": [],
+             "socket": ["/nonexistent.sock", "@REGULAR@", "@DIR@"], "account": ["a b"],
+             "locale": ["a4 ZZSH8", "u:ZZPW8@host", "C:UTF-8", "en_US/x"], "locale-list": ["a b", "a/b"], "tz": ["a b"],
+             "term": ["a b"], "dbus": ["a b"], "enum": ["zzsh8"], "flag": ["a b"], "host": ["a b"]}
 
 
 def classes(lib):
@@ -209,37 +220,57 @@ def classes(lib):
             return 2
     except (OSError, subprocess.SubprocessError):
         sshs = "absent"
-    sock = os.environ.get("SSH_AUTH_SOCK", "")
-    args = []
+    # round 9 (F4): the instrument makes its own socket (the good socket value is always tested), a regular file and a
+    # directory, in a fresh temp directory; the socket is bound by a relative name (no 108-byte path limit)
+    import socket
+    import tempfile
+    tdir = tempfile.mkdtemp(prefix="envcls.")
+    here = os.getcwd()
+    try:
+        os.chdir(tdir)
+        socket.socket(socket.AF_UNIX).bind("s.sock")
+    finally:
+        os.chdir(here)
+    sock, regular = os.path.join(tdir, "s.sock"), os.path.join(tdir, "regular")
+    open(regular, "w").close()
+    sub = {"@REGULAR@": regular, "@DIR@": tdir}
+    args, rows = [], []
     for n in names:
-        good = GOOD[n][1] if GOOD[n][1] is not None else (sock if sock else "/nonexistent.sock")
+        good = GOOD[n][1] if GOOD[n][1] is not None else sock
+        shp = [sub.get(v, v) for v in SHAPE_BAD[GOOD[n][0]]]
+        rows.append(len(shp))
         args += [n, good]
         for _, v in BAD:
             args += [n, v]
-        shp = SHAPE_BAD[GOOD[n][0]]
-        args += [n, shp if shp is not None else GOOD[n][1] or "/nonexistent.sock"]
+        for v in shp:
+            args += [n, v]
     # negative control: a name that is not on the list has no class and is never passed on (fail closed)
     args += ["ZZUNLISTED8", "x"]
     r = subprocess.run(["bash", "-c", '. "$1" || exit 3; type _rc_env_shape_ok >/dev/null 2>&1 || exit 3; shift\n'
                         'while [ $# -gt 0 ]; do if _rc_env_shape_ok "$1" "$2"; then echo K; else echo D; fi; shift 2; done',
                         "_", lib] + args, capture_output=True, text=True, timeout=60)
+    shutil.rmtree(tdir, ignore_errors=True)
     res = r.stdout.split()
     if r.returncode != 0 or len(res) != len(args) // 2:
         print("BLIND: the value check _rc_env_shape_ok of %s did not run (rc %d)" % (lib, r.returncode))
         return 2
-    bad, i, w = 0, 0, 2 + len(BAD)
+    bad, i = 0, 0
     print("CLASSES ssh=%s sendenv=%s" % (sshs, " ".join(send) if send else "-"))
-    for n in names:
+    for n, k in zip(names, rows):
+        w = 1 + len(BAD) + k
         row = res[i:i + w]
         i += w
         sent = "yes" if any(fnmatch.fnmatchcase(n, p) for p in send) else "no"
-        good_ok = row[0] == "K" or (GOOD[n][1] is None and not sock)
-        drops = all(x == "D" for x in row[1:-1])
-        shape = "n/a" if SHAPE_BAD[GOOD[n][0]] is None else row[-1]
-        verdict = "ok" if (good_ok and drops and shape != "K") else "FINDING"
+        good_ok = row[0] == "K"
+        common = row[1:1 + len(BAD)]
+        shape = row[1 + len(BAD):]
+        drops = all(x == "D" for x in common)
+        shape_ok = all(x == "D" for x in shape)
+        verdict = "ok" if (good_ok and drops and shape_ok) else "FINDING"
         bad += verdict != "ok"
         print("CLASS %-25s class=%-11s ssh_sendenv=%-3s good=%s %s shape=%s %s" % (
-            n, GOOD[n][0], sent, row[0], " ".join("%s=%s" % (b[0], x) for b, x in zip(BAD, row[1:-1])), shape, verdict))
+            n, GOOD[n][0], sent, row[0], " ".join("%s=%s" % (b[0], x) for b, x in zip(BAD, common)),
+            ",".join(shape) if shape else "n/a", verdict))
     if res[-1] != "D":
         print("FINDING: a name that is not on the list is passed on by _rc_env_shape_ok (not fail closed)")
         bad += 1
