@@ -1,0 +1,123 @@
+FAIL [T23 nested: alternation inside a heredoc fed to bash keeps the pipe reading/Bash] rc=0 want=2 
+FAIL [T23 nested: alternation inside a heredoc fed to bash keeps the pipe reading/Write] rc=0 want=2 
+FAIL [T24 nested: alternation inside $( ) keeps the pipe reading/Bash] rc=0 want=2 
+FAIL [T24 nested: alternation inside $( ) keeps the pipe reading/Write] rc=0 want=2 
+FAIL [R01 terminator spoof: ;; inside ${x:-$(:)...} then #}/Bash] rc=0 want=2 
+FAIL [R01 terminator spoof: ;; inside ${x:-$(:)...} then #}/Write] rc=0 want=2 
+FAIL [R02 header spoof: 'case x in #}' inside ${x:-$(:)...}/Bash] rc=0 want=2 
+FAIL [R02 header spoof: 'case x in #}' inside ${x:-$(:)...}/Write] rc=0 want=2 
+FAIL [R03 terminator spoof: ;; inside a bare (( ))/Bash] rc=0 want=2 
+FAIL [R03 terminator spoof: ;; inside a bare (( ))/Write] rc=0 want=2 
+FAIL [R04 header spoof: 'case x in' inside a bare (( )) over lines/Bash] rc=0 want=2 
+FAIL [R04 header spoof: 'case x in' inside a bare (( )) over lines/Write] rc=0 want=2 
+FAIL [R05 terminator spoof: ;; inside ${x:-`:`...}/Bash] rc=0 want=2 
+FAIL [R05 terminator spoof: ;; inside ${x:-`:`...}/Write] rc=0 want=2 
+FAIL [R06 terminator spoof: ;& inside ${x:-$(:)...}/Bash] rc=0 want=2 
+FAIL [R06 terminator spoof: ;& inside ${x:-$(:)...}/Write] rc=0 want=2 
+FAIL [R07 terminator spoof, then f|cat|sh/Bash] rc=0 want=2 
+FAIL [R07 terminator spoof, then f|cat|sh/Write] rc=0 want=2 
+FAIL [R08 terminator spoof: ;; inside ${x:-<(:)...}/Bash] rc=0 want=2 
+FAIL [R08 terminator spoof: ;; inside ${x:-<(:)...}/Write] rc=0 want=2 
+FAIL [R09 pattern word cd (same statement); real cwd /, delete 'home'/Bash] rc=0 want=2 
+FAIL [R09w R09 as a Write script that starts with cd //Write] rc=0 want=2 
+FAIL [R10 pattern word cd after ;; on its own line; real cwd /home/Bash] rc=0 want=2 
+FAIL [R10w R10 as a Write script that starts with cd /home/Write] rc=0 want=2 
+FAIL [R11 pattern word popd + allow marker: class P stays non-overridable/Bash] rc=0 want=2 guardrails: WARNING (allowed by '# guardrails:allow casealt-probe') — §11.4.287 class V: rm -r deletes home: the working directory is not known here (a cd, popd, CDPATH lookup or wrapper moved it somewhere the guard cann
+FAIL [R11w R11 as a Write script/Write] rc=0 want=2 guardrails: WARNING (allowed by '# guardrails:allow casealt-probe') — §11.4.287 class V: rm -r deletes home: the working directory is not known here (a cd, popd, CDPATH lookup or wrapper moved it somewhere the guard cann
+FAIL [R12 pattern word pushd + allow marker/Bash] rc=0 want=2 guardrails: WARNING (allowed by '# guardrails:allow casealt-probe') — §11.4.287 class V: rm -r deletes home: the working directory is not known here (a cd, popd, CDPATH lookup or wrapper moved it somewhere the guard cann
+FAIL [R12w R12 as a Write script/Write] rc=0 want=2 guardrails: WARNING (allowed by '# guardrails:allow casealt-probe') — §11.4.287 class V: rm -r deletes home: the working directory is not known here (a cd, popd, CDPATH lookup or wrapper moved it somewhere the guard cann
+FAIL [R21 esac; case y in (bash: syntax error), then f|sh/Bash] rc=0 want=2 
+FAIL [R21 esac; case y in (bash: syntax error), then f|sh/Write] rc=0 want=2 
+FAIL [R23 terminator spoof inside an eval string/Bash] rc=0 want=2 
+FAIL [R23 terminator spoof inside an eval string/Write] rc=0 want=2 
+FAIL [R33 Write script: cd /, a cd pattern word, then delete 'home'/Write] rc=0 want=2 
+FAIL [R35 same-statement header spoof: 'case } in f|sh'/Bash] rc=0 want=2 
+FAIL [R35 same-statement header spoof: 'case } in f|sh'/Write] rc=0 want=2 
+FAIL [R37 terminator spoof inside $[ ]/Bash] rc=0 want=2 
+FAIL [R37 terminator spoof inside $[ ]/Write] rc=0 want=2 
+FAIL [O01 comment spoof: ( : )#;; (bash: comment; segmenter: no comment)/Bash] rc=0 want=2 
+FAIL [O01 comment spoof: ( : )#;; (bash: comment; segmenter: no comment)/Write] rc=0 want=2 
+FAIL [O02 array spoof: a=( x;;# )/Bash] rc=0 want=2 
+FAIL [O02 array spoof: a=( x;;# )/Write] rc=0 want=2 
+FAIL [O06 unquoted ${x:-$(:)} then #;;/Bash] rc=0 want=2 
+FAIL [O06 unquoted ${x:-$(:)} then #;;/Write] rc=0 want=2 
+FAIL [O13 function called from an eval string keeps the pipe reading/Bash] rc=0 want=2 
+FAIL [O13 function called from an eval string keeps the pipe reading/Write] rc=0 want=2 
+FAIL [O14 function defined after a state risk/Bash] rc=0 want=2 
+FAIL [O14 function defined after a state risk/Write] rc=0 want=2 
+FAIL [O15 alias anywhere disables the labels/Bash] rc=0 want=2 
+FAIL [O15 alias anywhere disables the labels/Write] rc=0 want=2 
+FAIL [O16 eval before the case is a state risk/Bash] rc=0 want=2 
+FAIL [O16 eval before the case is a state risk/Write] rc=0 want=2 
+FAIL [O17 trap on DEBUG before the case is a state risk/Bash] rc=0 want=2 
+FAIL [O17 trap on DEBUG before the case is a state risk/Write] rc=0 want=2 
+FAIL [O18 set -o posix disables the labels/Bash] rc=0 want=2 
+FAIL [O18 set -o posix disables the labels/Write] rc=0 want=2 
+FAIL [O19 declare -n before the case is a state risk/Bash] rc=0 want=2 
+FAIL [O19 declare -n before the case is a state risk/Write] rc=0 want=2 
+FAIL [O20 BASH_ENV in the text disables the labels/Bash] rc=0 want=2 
+FAIL [O20 BASH_ENV in the text disables the labels/Write] rc=0 want=2 
+FAIL [O21 ${PS4:=x} before the case is a state risk/Bash] rc=0 want=2 
+FAIL [O21 ${PS4:=x} before the case is a state risk/Write] rc=0 want=2 
+FAIL [O22 source before the case is a state risk/Bash] rc=0 want=2 
+FAIL [O22 source before the case is a state risk/Write] rc=0 want=2 
+FAIL [O24 CR inside a pattern word (fail closed)/Bash] rc=0 want=2 
+FAIL [O24 CR inside a pattern word (fail closed)/Write] rc=0 want=2 
+FAIL [O26 heredoc before the case (the strict reader stops)/Bash] rc=0 want=2 
+FAIL [O26 heredoc before the case (the strict reader stops)/Write] rc=0 want=2 
+FAIL [O30 subshell around a multi-line case (the strict reader stops)/Bash] rc=0 want=2 
+FAIL [O30 subshell around a multi-line case (the strict reader stops)/Write] rc=0 want=2 
+FAIL [O31 a computed command word before the case is a state risk/Bash] rc=0 want=2 
+FAIL [O31 a computed command word before the case is a state risk/Write] rc=0 want=2 
+FAIL [O32 function body called twice, second definition after a risk/Bash] rc=0 want=2 
+FAIL [O32 function body called twice, second definition after a risk/Write] rc=0 want=2 
+FAIL [O36 arm-body cd away after an alternation; real cwd /home, delete the home/Bash] rc=0 want=2 
+FAIL [O36w O36 as a Write script that starts with cd /home/Write] rc=0 want=2 
+FAIL [O37 arm-body cd away, multi-line case, later clause, 3 alternatives/Bash] rc=0 want=2 
+FAIL [O38 arm-body pushd away + allow marker: class P stays non-overridable/Bash] rc=0 want=2 
+FAIL [O39 arm-body cd away inside a called function/Bash] rc=0 want=2 
+FAIL [invariant cd@1 cwd=/ Bash] with case rc=0 , without rc=2 P
+FAIL [invariant cd@1 cd / Write] with case rc=0 , without rc=2 P
+FAIL [invariant cd@3 cwd=/ Bash] with case rc=0 , without rc=2 P
+FAIL [invariant cd@3 cd / Write] with case rc=0 , without rc=2 P
+FAIL [invariant cd@4 cwd=/ Bash] with case rc=0 , without rc=2 P
+FAIL [invariant cd@4 cd / Write] with case rc=0 , without rc=2 P
+FAIL [invariant pushd@1 cwd=/ Bash] with case rc=2 V, without rc=2 P
+FAIL [invariant pushd@1 cd / Write] with case rc=2 V, without rc=2 P
+FAIL [invariant pushd@1 cwd=/tmp Bash] with case rc=2 V, without rc=0 
+FAIL [invariant pushd@1 cd /tmp Write] with case rc=2 V, without rc=0 
+FAIL [invariant pushd@3 cwd=/ Bash] with case rc=2 V, without rc=2 P
+FAIL [invariant pushd@3 cd / Write] with case rc=2 V, without rc=2 P
+FAIL [invariant pushd@3 cwd=/tmp Bash] with case rc=2 V, without rc=0 
+FAIL [invariant pushd@3 cd /tmp Write] with case rc=2 V, without rc=0 
+FAIL [invariant pushd@4 cwd=/ Bash] with case rc=2 V, without rc=2 P
+FAIL [invariant pushd@4 cd / Write] with case rc=2 V, without rc=2 P
+FAIL [invariant pushd@4 cwd=/tmp Bash] with case rc=2 V, without rc=0 
+FAIL [invariant pushd@4 cd /tmp Write] with case rc=2 V, without rc=0 
+FAIL [invariant popd@1 cwd=/ Bash] with case rc=2 V, without rc=2 P
+FAIL [invariant popd@1 cd / Write] with case rc=2 V, without rc=2 P
+FAIL [invariant popd@1 cwd=/tmp Bash] with case rc=2 V, without rc=0 
+FAIL [invariant popd@1 cd /tmp Write] with case rc=2 V, without rc=0 
+FAIL [invariant popd@3 cwd=/ Bash] with case rc=2 V, without rc=2 P
+FAIL [invariant popd@3 cd / Write] with case rc=2 V, without rc=2 P
+FAIL [invariant popd@3 cwd=/tmp Bash] with case rc=2 V, without rc=0 
+FAIL [invariant popd@3 cd /tmp Write] with case rc=2 V, without rc=0 
+FAIL [invariant popd@4 cwd=/ Bash] with case rc=2 V, without rc=2 P
+FAIL [invariant popd@4 cd / Write] with case rc=2 V, without rc=2 P
+FAIL [invariant popd@4 cwd=/tmp Bash] with case rc=2 V, without rc=0 
+FAIL [invariant popd@4 cd /tmp Write] with case rc=2 V, without rc=0 
+INFO [R13 INFO pre-existing: Write script, pattern word cd, then delete '..' from an unknown cwd/Write] rc=2 P
+INFO [R34 INFO pre-existing PE-1: a function whose body is cd /tmp used as a pattern word/Bash] rc=0 -
+INFO [I01 INFO pre-existing PE-4: ;;# inside ${x:-$(:)...} hides '; <delete ~>' on the same line/Bash] rc=0 -
+INFO [I01 INFO pre-existing PE-4: ;;# inside ${x:-$(:)...} hides '; <delete ~>' on the same line/Write] rc=0 -
+INFO [I02 INFO pre-existing PE-4: ;;# inside (( )) hides '; f|sh' on the same line/Bash] rc=0 -
+INFO [I02 INFO pre-existing PE-4: ;;# inside (( )) hides '; f|sh' on the same line/Write] rc=0 -
+INFO [I03 INFO pre-existing PE-2: a comment ending in a backslash hides the next line/Bash] rc=0 -
+INFO [I03 INFO pre-existing PE-2: a comment ending in a backslash hides the next line/Write] rc=0 -
+INFO [I04 INFO pre-existing PE-3: an escaped backslash at the end of a line hides the next line/Bash] rc=0 -
+INFO [I04 INFO pre-existing PE-3: an escaped backslash at the end of a line hides the next line/Write] rc=0 -
+INFO [I05 INFO pre-existing PE-5: a cd in a single-pattern arm is read as always run/Bash] rc=0 -
+INFO [I06 INFO pre-existing PE-5: a cd after && is read as always run/Bash] rc=0 -
+INFO [I07 INFO pre-existing PE-5: two alternation arms, one cd each (neither reading covers the mix)/Bash] rc=0 -
+case-alternation tests: pass=214 fail=108
+rc=1

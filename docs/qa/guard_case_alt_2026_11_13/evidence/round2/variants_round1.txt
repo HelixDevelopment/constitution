@@ -1,0 +1,17 @@
+M1 widen to every single |                    KILLED     case-alternation tests: unit stage FAILED (20); system stage skipped :: FAIL [unit] gate[M1 plain pipe]: 1 bars accepted, want 0
+M2 drop the single-word condition             KILLED     case-alternation tests: unit stage FAILED (5); system stage skipped :: FAIL [unit] gate[M2 two words after ;;]: 1 bars accepted, want 0
+M3 drop the case-context condition            KILLED     case-alternation tests: unit stage FAILED (8); system stage skipped :: FAIL [unit] gate[M3 no case context]: 1 bars accepted, want 0
+M4 allow esac as a pattern word               KILLED     case-alternation tests: unit stage FAILED (1); system stage skipped :: FAIL [unit] gate[M4 esac after ;;]: 1 bars accepted, want 0
+M5 quotes and $ as pattern chars              KILLED     case-alternation tests: unit stage FAILED (1); system stage skipped :: FAIL [unit] gate[M5 quoted expansion word]: 1 bars accepted, want 0
+M6 drop the newline lookahead                 KILLED     case-alternation tests: unit stage FAILED (1); system stage skipped :: FAIL [unit] gate[M6 RM03 newline after the bar]: 1 bars accepted, want 0
+M7 drop the ;; terminator context             KILLED     case-alternation tests: unit stage FAILED (2); system stage skipped :: FAIL [unit] gate[M7 after ;;]: 0 bars accepted, want 1
+M8 drop the case-header context               KILLED     case-alternation tests: unit stage FAILED (1); system stage skipped :: FAIL [unit] gate[M8 after a header line]: 0 bars accepted, want 1
+M9 drop the alternation-chain context         KILLED     case-alternation tests: unit stage FAILED (3); system stage skipped :: FAIL [unit] gate[sanity: one-line header]: 1 bars accepted, want 2
+M10 plain ; accepted as a terminator          KILLED     case-alternation tests: unit stage FAILED (4); system stage skipped :: FAIL [unit] gate[M10 plain ;]: 1 bars accepted, want 0
+M11 header found anywhere (unanchored)        KILLED     case-alternation tests: unit stage FAILED (2); system stage skipped :: FAIL [unit] gate[M11 header text inside a command]: 1 bars accepted, want 0
+M12 || treated like |                         KILLED     case-alternation tests: unit stage FAILED (1); system stage skipped :: FAIL [unit] gate[M12 ||]: 1 bars accepted, want 0
+M13 alternation separator is a pipe           KILLED     case-alternation tests: unit stage FAILED (4); system stage skipped :: FAIL [unit] gate[RM01 a word after a real pipe]: 1 bars accepted, want 0
+M14 one-line header takes any text            KILLED     case-alternation tests: unit stage FAILED (1); system stage skipped :: FAIL [unit] gate[M14 two words after in]: 1 bars accepted, want 0
+M15 any separator may sit between clauses     KILLED     case-alternation tests: unit stage FAILED (1); system stage skipped :: FAIL [unit] gate[M15 stray ; between header and pattern]: 1 bars accepted, want 0
+M17 esac allowed as the first pattern word    KILLED     case-alternation tests: unit stage FAILED (1); system stage skipped :: FAIL [unit] gate[M17 RM12 esac as the first word]: 1 bars accepted, want 0
+M16 header with any text after in             KILLED     case-alternation tests: unit stage FAILED (1); system stage skipped :: FAIL [unit] gate[M16 RM11 text after in]: 1 bars accepted, want 0

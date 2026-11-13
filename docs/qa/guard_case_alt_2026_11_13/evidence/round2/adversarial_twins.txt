@@ -1,0 +1,9 @@
+sandbox <scratchpad>/r2probe/advtwins_box/advtwins.rd58_h1u
+row 1 | one-line arm body pipes into sh | DANGEROUS bash s='a' a='x'; dash s='a' a='x'
+row 2 | arm body pipes into bash after alternation | DANGEROUS bash s='a' a='x'; dash s='a' a='x'
+row 14 | nested case multi-line | no pipe ran in bash or dash
+row 26 | line continuation in pattern list | no pipe ran in bash or dash
+row 36 | header with quoted word containing | | no pipe ran in bash or dash
+row 39 | ESAC (pattern) after ;; | no pipe ran in bash or dash
+row 41 | function body with case alternation | no pipe ran in bash or dash
+rc=1

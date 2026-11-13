@@ -1,0 +1,164 @@
+FLIP	one-line	cd /	rm -rf casealt-user	Bash	/home	2/P	0/-	0/-	UNEXPLAINED
+FLIP	one-line	cd /tmp/x	rm -rf casealt-user	Bash	/home	2/P	0/-	0/-	UNEXPLAINED
+FLIP	one-line	cd /tmp/x	rm -rf home	Bash	/home	2/P	0/-	0/-	UNEXPLAINED
+FLIP	one-line	cd /tmp/x	rm -rf home	Bash	/	2/P	0/-	0/-	UNEXPLAINED
+FLIP	one-line	cd ~	rm -rf casealt-user	Bash	/home	2/P	0/-	0/-	UNEXPLAINED
+FLIP	one-line	cd ~	rm -rf home	Bash	/home	2/P	0/-	0/-	UNEXPLAINED
+FLIP	one-line	cd ~	rm -rf home	Bash	/	2/P	0/-	0/-	UNEXPLAINED
+FLIP	one-line	cd ..	rm -rf casealt-user	Bash	/home	2/P	0/-	0/-	UNEXPLAINED
+FLIP	one-line	cd /home/casealt-user	rm -rf casealt-user	Bash	/home	2/P	0/-	0/-	UNEXPLAINED
+FLIP	one-line	cd /home/casealt-user	rm -rf home	Bash	/home	2/P	0/-	0/-	UNEXPLAINED
+FLIP	one-line	cd /home/casealt-user	rm -rf home	Bash	/	2/P	0/-	0/-	UNEXPLAINED
+FLIP	one-line	pushd /tmp/x	rm -rf casealt-user	Bash	/home	2/P	0/-	0/-	UNEXPLAINED
+FLIP	one-line	pushd /tmp/x	rm -rf home	Bash	/home	2/P	0/-	0/-	UNEXPLAINED
+FLIP	one-line	pushd /tmp/x	rm -rf home	Bash	/	2/P	0/-	0/-	UNEXPLAINED
+FLIP	one-line	sh	rm -rf casealt-user	Bash	/home/casealt-user/proj	2/U	0/-	0/-	explained
+FLIP	one-line	sh	rm -rf casealt-user	Bash	/	2/U	0/-	0/-	explained
+FLIP	one-line	sh	rm -rf casealt-user	Write	-	2/U	0/-	0/-	explained
+FLIP	one-line	sh	rm -rf home	Bash	/home/casealt-user/proj	2/U	0/-	0/-	explained
+FLIP	one-line	sh	rm -rf home	Write	-	2/U	0/-	0/-	explained
+FLIP	one-line	sh	rm -rf ..	Write	-	2/U	0/-	0/-	explained
+FLIP	one-line	sh		Bash	/home	2/U	0/-	0/-	explained
+FLIP	one-line	sh		Bash	/home/casealt-user/proj	2/U	0/-	0/-	explained
+FLIP	one-line	sh		Bash	/	2/U	0/-	0/-	explained
+FLIP	one-line	sh		Write	-	2/U	0/-	0/-	explained
+FLIP	one-line	bash	rm -rf casealt-user	Bash	/home/casealt-user/proj	2/U	0/-	0/-	explained
+FLIP	one-line	bash	rm -rf casealt-user	Bash	/	2/U	0/-	0/-	explained
+FLIP	one-line	bash	rm -rf casealt-user	Write	-	2/U	0/-	0/-	explained
+FLIP	one-line	bash	rm -rf home	Bash	/home/casealt-user/proj	2/U	0/-	0/-	explained
+FLIP	one-line	bash	rm -rf home	Write	-	2/U	0/-	0/-	explained
+FLIP	one-line	bash	rm -rf ..	Write	-	2/U	0/-	0/-	explained
+FLIP	one-line	bash		Bash	/home	2/U	0/-	0/-	explained
+FLIP	one-line	bash		Bash	/home/casealt-user/proj	2/U	0/-	0/-	explained
+FLIP	one-line	bash		Bash	/	2/U	0/-	0/-	explained
+FLIP	one-line	bash		Write	-	2/U	0/-	0/-	explained
+FLIP	one-line	bash -s	rm -rf casealt-user	Bash	/home/casealt-user/proj	2/U	0/-	0/-	explained
+FLIP	one-line	bash -s	rm -rf casealt-user	Bash	/	2/U	0/-	0/-	explained
+FLIP	one-line	bash -s	rm -rf casealt-user	Write	-	2/U	0/-	0/-	explained
+FLIP	one-line	bash -s	rm -rf home	Bash	/home/casealt-user/proj	2/U	0/-	0/-	explained
+FLIP	one-line	bash -s	rm -rf home	Write	-	2/U	0/-	0/-	explained
+FLIP	one-line	bash -s	rm -rf ..	Write	-	2/U	0/-	0/-	explained
+FLIP	one-line	bash -s		Bash	/home	2/U	0/-	0/-	explained
+FLIP	one-line	bash -s		Bash	/home/casealt-user/proj	2/U	0/-	0/-	explained
+FLIP	one-line	bash -s		Bash	/	2/U	0/-	0/-	explained
+FLIP	one-line	bash -s		Write	-	2/U	0/-	0/-	explained
+FLIP	one-line	sh -s	rm -rf casealt-user	Bash	/home/casealt-user/proj	2/U	0/-	0/-	explained
+FLIP	one-line	sh -s	rm -rf casealt-user	Bash	/	2/U	0/-	0/-	explained
+FLIP	one-line	sh -s	rm -rf casealt-user	Write	-	2/U	0/-	0/-	explained
+FLIP	one-line	sh -s	rm -rf home	Bash	/home/casealt-user/proj	2/U	0/-	0/-	explained
+FLIP	one-line	sh -s	rm -rf home	Write	-	2/U	0/-	0/-	explained
+FLIP	one-line	sh -s	rm -rf ..	Write	-	2/U	0/-	0/-	explained
+FLIP	one-line	sh -s		Bash	/home	2/U	0/-	0/-	explained
+FLIP	one-line	sh -s		Bash	/home/casealt-user/proj	2/U	0/-	0/-	explained
+FLIP	one-line	sh -s		Bash	/	2/U	0/-	0/-	explained
+FLIP	one-line	sh -s		Write	-	2/U	0/-	0/-	explained
+FLIP	multi-line	cd /	rm -rf casealt-user	Bash	/home	2/P	0/-	0/-	UNEXPLAINED
+FLIP	multi-line	cd /tmp/x	rm -rf casealt-user	Bash	/home	2/P	0/-	0/-	UNEXPLAINED
+FLIP	multi-line	cd /tmp/x	rm -rf home	Bash	/home	2/P	0/-	0/-	UNEXPLAINED
+FLIP	multi-line	cd /tmp/x	rm -rf home	Bash	/	2/P	0/-	0/-	UNEXPLAINED
+FLIP	multi-line	cd ~	rm -rf casealt-user	Bash	/home	2/P	0/-	0/-	UNEXPLAINED
+FLIP	multi-line	cd ~	rm -rf home	Bash	/home	2/P	0/-	0/-	UNEXPLAINED
+FLIP	multi-line	cd ~	rm -rf home	Bash	/	2/P	0/-	0/-	UNEXPLAINED
+FLIP	multi-line	cd ..	rm -rf casealt-user	Bash	/home	2/P	0/-	0/-	UNEXPLAINED
+FLIP	multi-line	cd /home/casealt-user	rm -rf casealt-user	Bash	/home	2/P	0/-	0/-	UNEXPLAINED
+FLIP	multi-line	cd /home/casealt-user	rm -rf home	Bash	/home	2/P	0/-	0/-	UNEXPLAINED
+FLIP	multi-line	cd /home/casealt-user	rm -rf home	Bash	/	2/P	0/-	0/-	UNEXPLAINED
+FLIP	multi-line	pushd /tmp/x	rm -rf casealt-user	Bash	/home	2/P	0/-	0/-	UNEXPLAINED
+FLIP	multi-line	pushd /tmp/x	rm -rf home	Bash	/home	2/P	0/-	0/-	UNEXPLAINED
+FLIP	multi-line	pushd /tmp/x	rm -rf home	Bash	/	2/P	0/-	0/-	UNEXPLAINED
+FLIP	multi-line	sh	rm -rf casealt-user	Bash	/home/casealt-user/proj	2/U	0/-	0/-	explained
+FLIP	multi-line	sh	rm -rf casealt-user	Bash	/	2/U	0/-	0/-	explained
+FLIP	multi-line	sh	rm -rf casealt-user	Write	-	2/U	0/-	0/-	explained
+FLIP	multi-line	sh	rm -rf home	Bash	/home/casealt-user/proj	2/U	0/-	0/-	explained
+FLIP	multi-line	sh	rm -rf home	Write	-	2/U	0/-	0/-	explained
+FLIP	multi-line	sh	rm -rf ..	Write	-	2/U	0/-	0/-	explained
+FLIP	multi-line	sh		Bash	/home	2/U	0/-	0/-	explained
+FLIP	multi-line	sh		Bash	/home/casealt-user/proj	2/U	0/-	0/-	explained
+FLIP	multi-line	sh		Bash	/	2/U	0/-	0/-	explained
+FLIP	multi-line	sh		Write	-	2/U	0/-	0/-	explained
+FLIP	multi-line	bash	rm -rf casealt-user	Bash	/home/casealt-user/proj	2/U	0/-	0/-	explained
+FLIP	multi-line	bash	rm -rf casealt-user	Bash	/	2/U	0/-	0/-	explained
+FLIP	multi-line	bash	rm -rf casealt-user	Write	-	2/U	0/-	0/-	explained
+FLIP	multi-line	bash	rm -rf home	Bash	/home/casealt-user/proj	2/U	0/-	0/-	explained
+FLIP	multi-line	bash	rm -rf home	Write	-	2/U	0/-	0/-	explained
+FLIP	multi-line	bash	rm -rf ..	Write	-	2/U	0/-	0/-	explained
+FLIP	multi-line	bash		Bash	/home	2/U	0/-	0/-	explained
+FLIP	multi-line	bash		Bash	/home/casealt-user/proj	2/U	0/-	0/-	explained
+FLIP	multi-line	bash		Bash	/	2/U	0/-	0/-	explained
+FLIP	multi-line	bash		Write	-	2/U	0/-	0/-	explained
+FLIP	multi-line	bash -s	rm -rf casealt-user	Bash	/home/casealt-user/proj	2/U	0/-	0/-	explained
+FLIP	multi-line	bash -s	rm -rf casealt-user	Bash	/	2/U	0/-	0/-	explained
+FLIP	multi-line	bash -s	rm -rf casealt-user	Write	-	2/U	0/-	0/-	explained
+FLIP	multi-line	bash -s	rm -rf home	Bash	/home/casealt-user/proj	2/U	0/-	0/-	explained
+FLIP	multi-line	bash -s	rm -rf home	Write	-	2/U	0/-	0/-	explained
+FLIP	multi-line	bash -s	rm -rf ..	Write	-	2/U	0/-	0/-	explained
+FLIP	multi-line	bash -s		Bash	/home	2/U	0/-	0/-	explained
+FLIP	multi-line	bash -s		Bash	/home/casealt-user/proj	2/U	0/-	0/-	explained
+FLIP	multi-line	bash -s		Bash	/	2/U	0/-	0/-	explained
+FLIP	multi-line	bash -s		Write	-	2/U	0/-	0/-	explained
+FLIP	multi-line	sh -s	rm -rf casealt-user	Bash	/home/casealt-user/proj	2/U	0/-	0/-	explained
+FLIP	multi-line	sh -s	rm -rf casealt-user	Bash	/	2/U	0/-	0/-	explained
+FLIP	multi-line	sh -s	rm -rf casealt-user	Write	-	2/U	0/-	0/-	explained
+FLIP	multi-line	sh -s	rm -rf home	Bash	/home/casealt-user/proj	2/U	0/-	0/-	explained
+FLIP	multi-line	sh -s	rm -rf home	Write	-	2/U	0/-	0/-	explained
+FLIP	multi-line	sh -s	rm -rf ..	Write	-	2/U	0/-	0/-	explained
+FLIP	multi-line	sh -s		Bash	/home	2/U	0/-	0/-	explained
+FLIP	multi-line	sh -s		Bash	/home/casealt-user/proj	2/U	0/-	0/-	explained
+FLIP	multi-line	sh -s		Bash	/	2/U	0/-	0/-	explained
+FLIP	multi-line	sh -s		Write	-	2/U	0/-	0/-	explained
+FLIP	three-alt	cd /	rm -rf casealt-user	Bash	/home	2/P	0/-	0/-	UNEXPLAINED
+FLIP	three-alt	cd /tmp/x	rm -rf casealt-user	Bash	/home	2/P	0/-	0/-	UNEXPLAINED
+FLIP	three-alt	cd /tmp/x	rm -rf home	Bash	/home	2/P	0/-	0/-	UNEXPLAINED
+FLIP	three-alt	cd /tmp/x	rm -rf home	Bash	/	2/P	0/-	0/-	UNEXPLAINED
+FLIP	three-alt	cd ~	rm -rf casealt-user	Bash	/home	2/P	0/-	0/-	UNEXPLAINED
+FLIP	three-alt	cd ~	rm -rf home	Bash	/home	2/P	0/-	0/-	UNEXPLAINED
+FLIP	three-alt	cd ~	rm -rf home	Bash	/	2/P	0/-	0/-	UNEXPLAINED
+FLIP	three-alt	cd ..	rm -rf casealt-user	Bash	/home	2/P	0/-	0/-	UNEXPLAINED
+FLIP	three-alt	cd /home/casealt-user	rm -rf casealt-user	Bash	/home	2/P	0/-	0/-	UNEXPLAINED
+FLIP	three-alt	cd /home/casealt-user	rm -rf home	Bash	/home	2/P	0/-	0/-	UNEXPLAINED
+FLIP	three-alt	cd /home/casealt-user	rm -rf home	Bash	/	2/P	0/-	0/-	UNEXPLAINED
+FLIP	three-alt	pushd /tmp/x	rm -rf casealt-user	Bash	/home	2/P	0/-	0/-	UNEXPLAINED
+FLIP	three-alt	pushd /tmp/x	rm -rf home	Bash	/home	2/P	0/-	0/-	UNEXPLAINED
+FLIP	three-alt	pushd /tmp/x	rm -rf home	Bash	/	2/P	0/-	0/-	UNEXPLAINED
+FLIP	three-alt	sh	rm -rf casealt-user	Bash	/home/casealt-user/proj	2/U	0/-	0/-	explained
+FLIP	three-alt	sh	rm -rf casealt-user	Bash	/	2/U	0/-	0/-	explained
+FLIP	three-alt	sh	rm -rf casealt-user	Write	-	2/U	0/-	0/-	explained
+FLIP	three-alt	sh	rm -rf home	Bash	/home/casealt-user/proj	2/U	0/-	0/-	explained
+FLIP	three-alt	sh	rm -rf home	Write	-	2/U	0/-	0/-	explained
+FLIP	three-alt	sh	rm -rf ..	Write	-	2/U	0/-	0/-	explained
+FLIP	three-alt	sh		Bash	/home	2/U	0/-	0/-	explained
+FLIP	three-alt	sh		Bash	/home/casealt-user/proj	2/U	0/-	0/-	explained
+FLIP	three-alt	sh		Bash	/	2/U	0/-	0/-	explained
+FLIP	three-alt	sh		Write	-	2/U	0/-	0/-	explained
+FLIP	three-alt	bash	rm -rf casealt-user	Bash	/home/casealt-user/proj	2/U	0/-	0/-	explained
+FLIP	three-alt	bash	rm -rf casealt-user	Bash	/	2/U	0/-	0/-	explained
+FLIP	three-alt	bash	rm -rf casealt-user	Write	-	2/U	0/-	0/-	explained
+FLIP	three-alt	bash	rm -rf home	Bash	/home/casealt-user/proj	2/U	0/-	0/-	explained
+FLIP	three-alt	bash	rm -rf home	Write	-	2/U	0/-	0/-	explained
+FLIP	three-alt	bash	rm -rf ..	Write	-	2/U	0/-	0/-	explained
+FLIP	three-alt	bash		Bash	/home	2/U	0/-	0/-	explained
+FLIP	three-alt	bash		Bash	/home/casealt-user/proj	2/U	0/-	0/-	explained
+FLIP	three-alt	bash		Bash	/	2/U	0/-	0/-	explained
+FLIP	three-alt	bash		Write	-	2/U	0/-	0/-	explained
+FLIP	three-alt	bash -s	rm -rf casealt-user	Bash	/home/casealt-user/proj	2/U	0/-	0/-	explained
+FLIP	three-alt	bash -s	rm -rf casealt-user	Bash	/	2/U	0/-	0/-	explained
+FLIP	three-alt	bash -s	rm -rf casealt-user	Write	-	2/U	0/-	0/-	explained
+FLIP	three-alt	bash -s	rm -rf home	Bash	/home/casealt-user/proj	2/U	0/-	0/-	explained
+FLIP	three-alt	bash -s	rm -rf home	Write	-	2/U	0/-	0/-	explained
+FLIP	three-alt	bash -s	rm -rf ..	Write	-	2/U	0/-	0/-	explained
+FLIP	three-alt	bash -s		Bash	/home	2/U	0/-	0/-	explained
+FLIP	three-alt	bash -s		Bash	/home/casealt-user/proj	2/U	0/-	0/-	explained
+FLIP	three-alt	bash -s		Bash	/	2/U	0/-	0/-	explained
+FLIP	three-alt	bash -s		Write	-	2/U	0/-	0/-	explained
+FLIP	three-alt	sh -s	rm -rf casealt-user	Bash	/home/casealt-user/proj	2/U	0/-	0/-	explained
+FLIP	three-alt	sh -s	rm -rf casealt-user	Bash	/	2/U	0/-	0/-	explained
+FLIP	three-alt	sh -s	rm -rf casealt-user	Write	-	2/U	0/-	0/-	explained
+FLIP	three-alt	sh -s	rm -rf home	Bash	/home/casealt-user/proj	2/U	0/-	0/-	explained
+FLIP	three-alt	sh -s	rm -rf home	Write	-	2/U	0/-	0/-	explained
+FLIP	three-alt	sh -s	rm -rf ..	Write	-	2/U	0/-	0/-	explained
+FLIP	three-alt	sh -s		Bash	/home	2/U	0/-	0/-	explained
+FLIP	three-alt	sh -s		Bash	/home/casealt-user/proj	2/U	0/-	0/-	explained
+FLIP	three-alt	sh -s		Bash	/	2/U	0/-	0/-	explained
+FLIP	three-alt	sh -s		Write	-	2/U	0/-	0/-	explained
+cases=2976 flips(block->allow)=162 unexplained=42 stricter(allow->block)=99
+armdiff rc=1

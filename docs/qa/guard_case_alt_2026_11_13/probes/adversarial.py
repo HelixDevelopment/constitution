@@ -65,4 +65,4 @@ print("|---|---|---|---|---|---|---|---|")
 for i, (lab, t) in enumerate(P, 1):
     r = [run(BASE, t, "Bash"), run(FIX, t, "Bash"), run(BASE, t, "Write"), run(FIX, t, "Write")]
     ch = "ALLOW-FLIP" if (r[0] != r[1] or r[2] != r[3]) else ""
-    print("| %d | %s | %d | %s | %s | %s | %s | %s |" % (i, lab, bashn(t), r[0], r[1], r[2], r[3], ch))
+    print("| %d | %s | %d | %s | %s | %s | %s | %s |" % (i, lab.replace("|", "\\|"), bashn(t), r[0], r[1], r[2], r[3], ch))

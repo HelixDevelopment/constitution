@@ -1,0 +1,20 @@
+RM01	KILLED	earlier-bar chain also accepts a real pipe as the previous separator	case-alternation tests: unit stage FAILED (1); system stage skipped	FAIL [unit] gate[RM01 a word after a real pipe]: 1 bars accepted, want 0
+RM02	KILLED	case-alt also applied to a `|&` run	case-alternation tests: unit stage FAILED (1); system stage skipped	FAIL [unit] gate[RM02 |&]: 1 bars accepted, want 0
+RM03	KILLED	next-character check also accepts a newline after the bar	case-alternation tests: unit stage FAILED (1); system stage skipped	FAIL [unit] gate[M6 RM03 newline after the bar]: 1 bars accepted, want 0
+RM04	KILLED	header regex no longer requires the word `in`	case-alternation tests: unit stage FAILED (1); system stage skipped	FAIL [unit] gate[RM04 header without in]: 1 bars accepted, want 0
+RM05	KILLED	the separator walk-back does not stop at the previous non-empty statement	case-alternation tests: unit stage FAILED (2); system stage skipped	FAIL [unit] gate[RM05 statement after ;; on the same line]: 1 bars accepted, want 0
+RM06	KILLED	terminator set gains the zsh `;|`	case-alternation tests: unit stage FAILED (1); system stage skipped	FAIL [unit] gate[RM06 ;|]: 1 bars accepted, want 0
+RM07	KILLED	CASE_ALT_SEP equals the plain separator `;`	case-alternation tests: unit stage FAILED (3); system stage skipped	FAIL [unit] gate[M10 plain ;]: 1 bars accepted, want 0
+RM08	KILLED	pattern-word characters gain `)`	case-alternation tests: unit stage FAILED (1); system stage skipped	FAIL [unit] gate[RM08 ) inside the word (arm body f|sh)]: 1 bars accepted, want 0
+RM09	KILLED	pattern-word characters gain `{` and `}`	case-alternation tests: unit stage FAILED (1); system stage skipped	FAIL [unit] gate[RM09 braces]: 1 bars accepted, want 0
+RM10	KILLED	word stripped of all white space (spaces inside a word ignored)	case-alternation tests: unit stage FAILED (2); system stage skipped	FAIL [unit] gate[M2 two words after ;;]: 1 bars accepted, want 0
+RM11	KILLED	previous-line header matched with .match (prefix) instead of fullmatch	case-alternation tests: unit stage FAILED (1); system stage skipped	FAIL [unit] gate[M16 RM11 text after in]: 1 bars accepted, want 0
+RM12	KILLED	esac exclusion on the header path compares case-insensitively wrong way (always passes)	case-alternation tests: unit stage FAILED (1); system stage skipped	FAIL [unit] gate[M17 RM12 esac as the first word]: 1 bars accepted, want 0
+FI1	raise at the top of _case_alternation	Bash	genuine-alternation	rc=2	guardrails: BLOCKED — §11.4.287 class X: internal failure in the guard (RuntimeError: reviewer-injected fault) — the command was not fully inspected; blocked (fail closed) | Use scripts/lib/safe_rm.sh
+FI1	raise at the top of _case_alternation	Bash	no-bar	rc=0	
+FI1	raise at the top of _case_alternation	Write	genuine-alternation	rc=2	guardrails: BLOCKED — §11.4.287 class X: internal failure in the guard (RuntimeError: reviewer-injected fault) — the command was not fully inspected; blocked (fail closed) | Use scripts/lib/safe_rm.sh
+FI1	raise at the top of _case_alternation	Write	no-bar	rc=0	
+FI2	raise in segment() right where the separator type is chosen	Bash	genuine-alternation	rc=2	guardrails: BLOCKED — §11.4.287 class X: internal failure in the guard (RuntimeError: reviewer-injected fault in segment) — the command was not fully inspected; blocked (fail closed) | Use scripts/lib
+FI2	raise in segment() right where the separator type is chosen	Bash	no-bar	rc=0	
+FI2	raise in segment() right where the separator type is chosen	Write	genuine-alternation	rc=2	guardrails: BLOCKED — §11.4.287 class X: internal failure in the guard (RuntimeError: reviewer-injected fault in segment) — the command was not fully inspected; blocked (fail closed) | Use scripts/lib
+FI2	raise in segment() right where the separator type is chosen	Write	no-bar	rc=0	

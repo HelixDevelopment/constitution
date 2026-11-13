@@ -1,0 +1,3 @@
+FAIL [unit] unit stage raised TypeError: segment() takes 1 positional argument but 2 were given
+case-alternation tests: unit stage FAILED (1); system stage skipped
+rc=1

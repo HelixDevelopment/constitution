@@ -1,0 +1,63 @@
+# lint, round 2 (pyright pyright 1.1.414, shellcheck version: 0.11.0)
+## pyright, bd0036bd guard
+base/scripts/hooks/guard-destructive-paths.py
+  base/scripts/hooks/guard-destructive-paths.py:1155:23 - error: "group" is not a known attribute of "None" (reportOptionalMemberAccess)
+  base/scripts/hooks/guard-destructive-paths.py:1155:41 - error: "group" is not a known attribute of "None" (reportOptionalMemberAccess)
+  base/scripts/hooks/guard-destructive-paths.py:2462:32 - error: "Never" is not iterable (reportGeneralTypeIssues)
+  base/scripts/hooks/guard-destructive-paths.py:2472:35 - error: "None" is not iterable
+    "__iter__" method not defined (reportGeneralTypeIssues)
+  base/scripts/hooks/guard-destructive-paths.py:3254:30 - error: Object of type "None" is not subscriptable (reportOptionalSubscript)
+  base/scripts/hooks/guard-destructive-paths.py:3255:22 - error: Object of type "None" is not subscriptable (reportOptionalSubscript)
+  base/scripts/hooks/guard-destructive-paths.py:3255:47 - error: Argument of type "Unknown | None" cannot be assigned to parameter "obj" of type "Sized" in function "len"
+    Type "Unknown | None" is not assignable to type "Sized"
+      "None" is incompatible with protocol "Sized"
+        "__len__" is not present (reportArgumentType)
+  base/scripts/hooks/guard-destructive-paths.py:3255:61 - error: Object of type "None" is not subscriptable (reportOptionalSubscript)
+  base/scripts/hooks/guard-destructive-paths.py:3256:34 - error: Object of type "None" is not subscriptable (reportOptionalSubscript)
+  base/scripts/hooks/guard-destructive-paths.py:3295:31 - error: "group" is not a known attribute of "None" (reportOptionalMemberAccess)
+  base/scripts/hooks/guard-destructive-paths.py:3295:43 - error: "group" is not a known attribute of "None" (reportOptionalMemberAccess)
+  base/scripts/hooks/guard-destructive-paths.py:3295:60 - error: "group" is not a known attribute of "None" (reportOptionalMemberAccess)
+12 errors, 0 warnings, 0 informations
+## pyright, this fix: guard + test + probes
+repo/scripts/hooks/guard-destructive-paths.py
+  repo/scripts/hooks/guard-destructive-paths.py:1868:23 - error: "group" is not a known attribute of "None" (reportOptionalMemberAccess)
+  repo/scripts/hooks/guard-destructive-paths.py:1868:41 - error: "group" is not a known attribute of "None" (reportOptionalMemberAccess)
+  repo/scripts/hooks/guard-destructive-paths.py:3176:32 - error: "Never" is not iterable (reportGeneralTypeIssues)
+  repo/scripts/hooks/guard-destructive-paths.py:3186:35 - error: "None" is not iterable
+    "__iter__" method not defined (reportGeneralTypeIssues)
+  repo/scripts/hooks/guard-destructive-paths.py:3971:30 - error: Object of type "None" is not subscriptable (reportOptionalSubscript)
+  repo/scripts/hooks/guard-destructive-paths.py:3972:22 - error: Object of type "None" is not subscriptable (reportOptionalSubscript)
+  repo/scripts/hooks/guard-destructive-paths.py:3972:47 - error: Argument of type "Unknown | None" cannot be assigned to parameter "obj" of type "Sized" in function "len"
+    Type "Unknown | None" is not assignable to type "Sized"
+      "None" is incompatible with protocol "Sized"
+        "__len__" is not present (reportArgumentType)
+  repo/scripts/hooks/guard-destructive-paths.py:3972:61 - error: Object of type "None" is not subscriptable (reportOptionalSubscript)
+  repo/scripts/hooks/guard-destructive-paths.py:3973:34 - error: Object of type "None" is not subscriptable (reportOptionalSubscript)
+  repo/scripts/hooks/guard-destructive-paths.py:4012:31 - error: "group" is not a known attribute of "None" (reportOptionalMemberAccess)
+  repo/scripts/hooks/guard-destructive-paths.py:4012:43 - error: "group" is not a known attribute of "None" (reportOptionalMemberAccess)
+  repo/scripts/hooks/guard-destructive-paths.py:4012:60 - error: "group" is not a known attribute of "None" (reportOptionalMemberAccess)
+12 errors, 0 warnings, 0 informations
+## shellcheck, test_guard_destructive_paths.sh, bd0036bd
+scripts/hooks/test_guard_destructive_paths.sh:12:24: warning: RR appears unused. Verify use (or export if used externally). [SC2034]
+scripts/hooks/test_guard_destructive_paths.sh:12:50: note: Expressions don't expand in single quotes, use double quotes for that. [SC2016]
+scripts/hooks/test_guard_destructive_paths.sh:64:10: note: Expressions don't expand in single quotes, use double quotes for that. [SC2016]
+scripts/hooks/test_guard_destructive_paths.sh:75:23: note: Expressions don't expand in single quotes, use double quotes for that. [SC2016]
+scripts/hooks/test_guard_destructive_paths.sh:77:24: note: Expressions don't expand in single quotes, use double quotes for that. [SC2016]
+scripts/hooks/test_guard_destructive_paths.sh:95:27: note: Expressions don't expand in single quotes, use double quotes for that. [SC2016]
+scripts/hooks/test_guard_destructive_paths.sh:97:27: note: Expressions don't expand in single quotes, use double quotes for that. [SC2016]
+scripts/hooks/test_guard_destructive_paths.sh:102:27: note: Expressions don't expand in single quotes, use double quotes for that. [SC2016]
+scripts/hooks/test_guard_destructive_paths.sh:113:30: note: Expressions don't expand in single quotes, use double quotes for that. [SC2016]
+scripts/hooks/test_guard_destructive_paths.sh:123:6: note: Check exit code directly with e.g. 'if mycmd;', not indirectly with $?. [SC2181]
+## shellcheck, test_guard_destructive_paths.sh, this fix
+scripts/hooks/test_guard_destructive_paths.sh:12:24: warning: RR appears unused. Verify use (or export if used externally). [SC2034]
+scripts/hooks/test_guard_destructive_paths.sh:12:50: note: Expressions don't expand in single quotes, use double quotes for that. [SC2016]
+scripts/hooks/test_guard_destructive_paths.sh:64:10: note: Expressions don't expand in single quotes, use double quotes for that. [SC2016]
+scripts/hooks/test_guard_destructive_paths.sh:75:23: note: Expressions don't expand in single quotes, use double quotes for that. [SC2016]
+scripts/hooks/test_guard_destructive_paths.sh:77:24: note: Expressions don't expand in single quotes, use double quotes for that. [SC2016]
+scripts/hooks/test_guard_destructive_paths.sh:95:27: note: Expressions don't expand in single quotes, use double quotes for that. [SC2016]
+scripts/hooks/test_guard_destructive_paths.sh:97:27: note: Expressions don't expand in single quotes, use double quotes for that. [SC2016]
+scripts/hooks/test_guard_destructive_paths.sh:102:27: note: Expressions don't expand in single quotes, use double quotes for that. [SC2016]
+scripts/hooks/test_guard_destructive_paths.sh:113:30: note: Expressions don't expand in single quotes, use double quotes for that. [SC2016]
+scripts/hooks/test_guard_destructive_paths.sh:123:6: note: Check exit code directly with e.g. 'if mycmd;', not indirectly with $?. [SC2181]
+## shellcheck, probes/suites.sh
+(no output)

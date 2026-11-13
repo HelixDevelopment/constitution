@@ -1,0 +1,4 @@
+T12 | bash -n rc=2 /bin/bash: -c: line 3: syntax error near unexpected token `)' /bin/bash: -c: line 3: `  b|sh|bash) echo y ;;' ; dash -n rc=2 /bin/dash: 3: Syntax error: ")" unexpected (expecting ";;") | bars [29, 32] | reader proven bars [] cap 37 risk None
+T18 | bash -n rc=0  ; dash -n rc=0  | bars [16, 19] | reader proven bars [16, 19] cap 44 risk None
+T19 | bash -n rc=0  ; dash -n rc=0  | bars [30, 33] | reader proven bars [30, 33] cap 63 risk None
+O28 | bash -n rc=2 /bin/bash: -c: line 1: syntax error near unexpected token `|' /bin/bash: -c: line 1: `for x in a|sh; do :; done' ; dash -n rc=2 /bin/dash: 1: Syntax error: "|" unexpected | bars [10] | reader proven bars [] cap 10 risk None

@@ -1,0 +1,2 @@
+cases=672 flips(block->allow)=0 unexplained=0 stricter(allow->block)=51
+armdiff rc=0

@@ -1,0 +1,30 @@
+mutant	system stage	first failure
+mut_RM01.py	system kills (4)	FAIL [T18 { case on one line stays a pipe (fail closed)/Bash] rc=0 want=2 
+mut_RM02.py	system does not kill	case-alternation tests: pass=322 fail=0
+mut_RM03.py	system does not kill	case-alternation tests: pass=322 fail=0
+mut_RM04.py	system does not kill	case-alternation tests: pass=322 fail=0
+mut_RM05.py	system does not kill	case-alternation tests: pass=322 fail=0
+mut_RM06.py	system does not kill	case-alternation tests: pass=322 fail=0
+mut_RM07.py	system kills (2)	FAIL [O28 for x in a|sh (not a case)/Bash] rc=0 want=2 
+mut_RM08.py	system does not kill	case-alternation tests: pass=322 fail=0
+mut_RM09.py	system does not kill	case-alternation tests: pass=322 fail=0
+mut_RM10.py	system does not kill	case-alternation tests: pass=322 fail=0
+mut_RM11.py	system does not kill	case-alternation tests: pass=322 fail=0
+mut_RM12.py	system does not kill	case-alternation tests: pass=322 fail=0
+M10.py	system kills (3)	FAIL [G15 genuine: inside if/then (scanner models if frames)/Bash] rc=2 want=0 guardrails: BLOCKED — §11.4.287 class U: code is piped into a shell from a source
+M11.py	system kills (4)	FAIL [T18 { case on one line stays a pipe (fail closed)/Bash] rc=0 want=2 
+M12.py	system does not kill	case-alternation tests: pass=322 fail=0
+M13.py	system kills (60)	FAIL [T12 arm without ;; : next line is not a pattern/Bash] rc=0 want=2 
+M14.py	system kills (2)	FAIL [T19 nested one-line case stays a pipe (fail closed)/Bash] rc=0 want=2 
+M15.py	system does not kill	case-alternation tests: pass=322 fail=0
+M16.py	system does not kill	case-alternation tests: pass=322 fail=0
+M17.py	system does not kill	case-alternation tests: pass=322 fail=0
+M1.py	system kills (4)	FAIL [T18 { case on one line stays a pipe (fail closed)/Bash] rc=0 want=2 
+M2.py	system does not kill	case-alternation tests: pass=322 fail=0
+M3.py	system kills (4)	FAIL [T18 { case on one line stays a pipe (fail closed)/Bash] rc=0 want=2 
+M4.py	system does not kill	case-alternation tests: pass=322 fail=0
+M5.py	system does not kill	case-alternation tests: pass=322 fail=0
+M6.py	system does not kill	case-alternation tests: pass=322 fail=0
+M7.py	system kills (12)	FAIL [G05 after ;; on the same line/Bash] rc=2 want=0 guardrails: BLOCKED — §11.4.287 class U: code is piped into a shell from a source the guard cannot read — 
+M8.py	system kills (19)	FAIL [G01 multi-line header, 3 alternatives/Bash] rc=2 want=0 guardrails: BLOCKED — §11.4.287 class U: code is piped into a shell from a source the guard cannot
+M9.py	system kills (45)	FAIL [G01 multi-line header, 3 alternatives/Bash] rc=2 want=0 guardrails: BLOCKED — §11.4.287 class U: code is piped into a shell from a source the guard cannot

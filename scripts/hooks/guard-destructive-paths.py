@@ -97,6 +97,7 @@ DECISIONS (round 7): `rm -rf /tmp/*` is class P and no marker allows it (use
 review round 1 (finding 11): the anchor has no escape hatch, so the class-V unknown-target rule
 has no environment switch; the paired mutation test turns it off by editing a copy of this file.
 """
+import bisect
 import fnmatch
 import functools
 import json
@@ -558,7 +559,652 @@ def _case_alternation(segs, cur_text, prev_sep, text, j):
     return k >= 0 and bool(_CASE_HDR_RE.fullmatch(segs[k][0]))
 
 
-def segment(text):
+# Round 2 (2026-11-13, review NO-GO F1/F2): _case_alternation() above is a narrow syntactic gate; it
+# reads only the statement before the bar, so text the segmenter misreads could fake its context
+# (`${x:-$(:);;#}`, `(( 1;;#))`, `$[0;;#]`, a backtick or `<(` inside `${...}` all made the segmenter
+# report a `;;` that bash never sees). A bar is now labelled only when ALSO an independent, strict
+# reading of the whole text up to it (_AltScan) proves bash grammar makes it a case alternation, and
+# the segmenter's own split events (separators, newlines, comments) up to that bar match that reading
+# one for one (_AltTrack). The reader accepts a deliberately small subset of shell; everything it does
+# not model exactly STOPS it, and no bar at or after a stop is labelled. It stops on, among others:
+# backticks, $' and $", $(( and $[, bare (( and every `(` that is not `name()` or `NAME=(` with plain
+# words, a `${...}` holding a quote, backslash, newline or `<(`, or (outside double quotes) a `$(`;
+# heredocs and here-strings, `>|`, `<>`, a newline, comment, paren or `case` inside `$(`, a comment the
+# segmenter would read differently (`)#`, `\;#`), a line continuation the segmenter's join removes but
+# bash keeps (inside single quotes or a comment, after `\\`), and any separator bash rejects. It also
+# marks a STATE RISK at the first command that could change how LATER text is parsed (eval, source,
+# `.`, enable, builtin, fc, a command word that is not a plain literal, a declaration, read or
+# assignment of a BASH*/SHELLOPTS/... name, a nameref, `${NAME:=v}` of such a name, `set` with a
+# computed or history/posix option, a trap on anything but EXIT); bars after it are not labelled.
+# Text naming alias, shopt, BASH_ENV, BASH_COMPAT, SHELLOPTS, BASHOPTS or posix anywhere disables the
+# labels altogether. Bash parses a whole top-level command (a function definition included) before it
+# runs any of it, so a risk only affects text after it; a function body may therefore be labelled when
+# the function is CALLED from the top-level text (not from inside eval, sh -c or a heredoc fed to a
+# shell) if its definition starts before the first risk and was read completely. Only
+# the top-level text and such function bodies are labelled: eval, sh -c, heredocs fed to a shell and
+# command substitutions keep the pipe reading. Any internal error in this reader means "no label".
+class _AltStop(Exception):
+    def __init__(self, pos, why):
+        Exception.__init__(self, why)
+        self.pos, self.why = pos, why
+
+
+_ALT_RUNS = (";", ";;", ";&", ";;&", "|", "||", "|&", "&", "&&")
+_ALT_PAT_RE = re.compile(_CASE_PAT_WORD)                       # a plain case-pattern word
+_ALT_CMD_RE = re.compile(r"\[|[A-Za-z0-9_./:+@%,-]+")          # a plain command word: no glob, quote or expansion
+_ALT_NAME_RE = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
+_ALT_FUNC_RE = re.compile(r"[A-Za-z_][\w:.-]*")
+_ALT_ASSIGN_RE = re.compile(r"([A-Za-z_][A-Za-z0-9_]*)(\[[^\]\"'`$\\]*\])?\+?=")
+_ALT_DENY = frozenset(("alias", "unalias", "eval", "source", ".", "shopt", "enable", "builtin", "fc"))
+_ALT_DECL = frozenset(("declare", "typeset", "local", "export", "readonly"))
+_ALT_NAMEARGS = frozenset(("read", "mapfile", "readarray", "unset", "getopts", "let"))
+_ALT_RISK_TEXT = ("alias", "shopt", "bash_env", "bash_compat", "shellopts", "bashopts", "posix")
+_ALT_OPEN_STATES = ("case_word", "case_in", "pat", "pat_bar", "for_name", "dbrack")
+
+
+def _alt_risky_name(name):
+    return name.startswith("BASH") or name in ("SHELLOPTS", "POSIXLY_CORRECT", "ENV", "PS0", "PS1", "PS2", "PS3",
+                                                  "PS4", "PROMPT_COMMAND")
+
+
+def _alt_risky_text(raw):
+    return any(_alt_risky_name(x) for x in _ALT_NAME_RE.findall(raw))
+
+
+class _AltScan:
+    """Strict reading of shell text; see the comment above. After run(): `bars` (joined positions of
+    proven alternation bars), `events` (the separator, newline and comment events segment() must report,
+    in order), `cap` (joined position from which nothing is proven), `risk` (joined position of the
+    first state risk, or None) and `defs` ((start, body start, body end) of each fully read function
+    definition). Joined positions index the text segment() reads: the input with every
+    backslash-newline removed."""
+
+    def __init__(self, text):
+        self.t, self.n = text, len(text)
+        self.conts = [m.start() for m in re.finditer(r"\\\n", text)]
+        self.j = text.replace("\\\n", "")
+        self.genuine = set()
+        self.bars_o, self.events_o, self.defs_o, self.frames = [], [], [], []
+        self.risk_o = None
+        self.cmd, self.args = None, []
+        self.why = ""
+
+    def J(self, p):
+        return p - 2 * bisect.bisect_left(self.conts, p)
+
+    def stop(self, p, why):
+        raise _AltStop(p, why)
+
+    def mark_risk(self, p, why):
+        if self.risk_o is None:
+            self.risk_o = (p, why)
+
+    def emit(self, *ev):
+        self.events_o.append(ev)
+
+    def run(self):
+        try:
+            self.code()
+            stop = self.frames[0][1] if self.frames else self.n  # an unclosed compound proves nothing
+            self.why = "a compound command is not closed" if self.frames else ""
+        except _AltStop as e:
+            stop, self.why = e.pos, e.why
+        bad = next((c for c in self.conts if c < stop and c not in self.genuine), None)
+        if bad is not None:
+            stop, self.why = bad, "a line continuation bash keeps (quote, comment or escaped backslash)"
+        self.cap = self.J(stop)
+        self.bars = frozenset(self.J(b) for b in self.bars_o if b < stop)
+        self.events = [(e[0], self.J(e[1])) + tuple(e[2:]) for e in self.events_o if e[1] < stop]
+        self.risk = self.J(self.risk_o[0]) if self.risk_o is not None and self.risk_o[0] < stop else None
+        self.defs = [(self.J(s), self.J(b), self.J(e)) for s, b, e in self.defs_o if e < stop]
+        return self
+
+    # ---- characters ----
+    def blank(self, p):
+        """Skip spaces, tabs and line continuations (bash removes an unquoted backslash-newline)."""
+        t, n = self.t, self.n
+        while p < n:
+            if t[p] in " \t":
+                p += 1
+            elif t[p] == "\\" and t.startswith("\\\n", p):
+                self.genuine.add(p)
+                p += 2
+            else:
+                break
+        return p
+
+    def prev_joined(self, p):
+        q = self.J(p)
+        return self.j[q - 1] if q > 0 else "\n"
+
+    # ---- words ----
+    def word(self, p, depth):
+        """End of the word starting at p, its raw text (continuations removed) and whether it is plain
+        (no quote, escape or expansion)."""
+        t, n, start, plain = self.t, self.n, p, True
+        while p < n:
+            c = t[p]
+            if c in " \t\n;&|()<>":
+                break
+            if c < " " or c == "\x7f":
+                self.stop(p, "control character")
+            if c == "\\":
+                if p + 1 >= n:
+                    self.stop(p, "backslash at the end")
+                if t[p + 1] == "\n":
+                    self.genuine.add(p)
+                else:
+                    plain = False
+                p += 2
+                continue
+            if c == "'":
+                q = t.find("'", p + 1)
+                if q < 0:
+                    self.stop(p, "unterminated single quote")
+                plain, p = False, q + 1
+                continue
+            if c == '"':
+                plain, p = False, self.dquote(p + 1, depth)
+                continue
+            if c == "`":
+                self.stop(p, "backtick")
+            if c == "$":
+                plain, p = False, self.dollar(p, depth)
+                continue
+            if c == "#" and p > start and self.prev_joined(p) in " \t\n;&|(":
+                self.stop(p, "a # the segmenter would read as a comment")
+            p += 1
+        return p, t[start:p].replace("\\\n", ""), plain
+
+    def dquote(self, p, depth):
+        t, n = self.t, self.n
+        while p < n:
+            c = t[p]
+            if c == '"':
+                return p + 1
+            if c == "\\":
+                if p + 1 >= n:
+                    self.stop(p, "backslash at the end")
+                if t[p + 1] == "\n":
+                    self.genuine.add(p)
+                p += 2
+                continue
+            if c == "`":
+                self.stop(p, "backtick in double quotes")
+            if c == "$":
+                if t.startswith("$((", p) or t.startswith("$[", p):
+                    self.stop(p, "arithmetic expansion")
+                if t.startswith("$(", p):
+                    p = self.cmdsub(p + 2, depth + 1, quoted=True)
+                    continue
+                if t.startswith("${", p):
+                    p = self.param(p, True, depth)
+                    continue
+            elif (c < " " and c not in "\t\n") or c == "\x7f":
+                self.stop(p, "control character")
+            p += 1
+        self.stop(p, "unterminated double quote")
+
+    def dollar(self, p, depth):
+        t = self.t
+        if t.startswith("$'", p) or t.startswith('$"', p):
+            self.stop(p, "$' or $\" quoting")
+        if t.startswith("$((", p) or t.startswith("$[", p):
+            self.stop(p, "arithmetic expansion")
+        if t.startswith("$(", p):
+            return self.cmdsub(p + 2, depth + 1, quoted=False)
+        if t.startswith("${", p):
+            return self.param(p, False, depth)
+        return p + 1
+
+    def param(self, p, quoted, depth):
+        """End of the ${...} at p. Its body may hold $name, a nested ${...} and (in double quotes only)
+        a $(...); anything that could give bash and the segmenter different ends stops the reader."""
+        t, n, q, has_sub = self.t, self.n, p + 2, False
+        if depth > 8:
+            self.stop(p, "nesting too deep")
+        while True:
+            if q >= n:
+                self.stop(p, "unterminated ${")
+            c = t[q]
+            if c == "}":
+                break
+            if c in "\"'\\`\n" or c < " " or c == "\x7f":
+                self.stop(q, "quote, backslash, backtick or newline inside ${...}")
+            if t.startswith("$(", q):
+                if not quoted or t.startswith("$((", q):
+                    self.stop(q, "$( inside an unquoted ${...}")
+                q = self.cmdsub(q + 2, depth + 1, quoted=True)
+                has_sub = True
+                continue
+            if t.startswith("${", q):
+                q = self.param(q, quoted, depth + 1)
+                continue
+            if t.startswith("<(", q) or t.startswith(">(", q) or t.startswith("$[", q):
+                self.stop(q, "process substitution or $[ inside ${...}")
+            q += 1
+        end = q + 1
+        if not has_sub and plain_param_span(self.j, self.J(p)) != self.J(end):
+            self.stop(p, "the segmenter reads this ${...} differently")
+        body = t[p + 2:q]
+        if "=" in body and (body.startswith("!") or _alt_risky_text(body)):
+            self.mark_risk(p, "${...} assigns a name that changes parsing")
+        return end
+
+    def cmdsub(self, p, depth, quoted):
+        """End of the $(...) whose content starts at p (just past `$(`). Its commands run in a subshell,
+        so they are not state risks for the text around it."""
+        t, n, start = self.t, self.n, p
+        if depth > 8:
+            self.stop(p, "nesting too deep")
+        while True:
+            p = self.blank(p)
+            if p >= n:
+                self.stop(p, "unterminated $(")
+            c = t[p]
+            if c == ")":
+                p += 1
+                break
+            if c in "\n#(":
+                self.stop(p, "newline, comment or paren inside $(...)")
+            if c in ";&|":
+                if c == "&" and t.startswith("&>", p):
+                    p = self.redirect(p, depth)
+                    continue
+                q = p
+                while q < n and t[q] in ";&|":
+                    q += 1
+                if t[p:q] not in _ALT_RUNS or t[p:q] in _CASE_TERMINATORS:
+                    self.stop(p, "separator run inside $(...)")
+                p = q
+                continue
+            if c in "<>":
+                p = self.redirect(p, depth)
+                continue
+            e, raw, _plain = self.word(p, depth)
+            if e == p:
+                self.stop(p, "unexpected character")
+            if raw in ("case", "esac"):
+                self.stop(p, "case inside $(...)")
+            if raw.isdigit() and e < n and t[e] in "<>":
+                p = self.redirect(e, depth)
+                continue
+            p = e
+        if quoted and matching_paren(self.j, self.J(start)) != self.J(p):
+            self.stop(start, "the segmenter reads this $(...) differently")
+        return p
+
+    def redirect(self, p, depth):
+        t, n = self.t, self.n
+        for bad in ("<<", ">|", "<>", "<(", ">("):
+            if t.startswith(bad, p):
+                self.stop(p, "heredoc, here-string, >|, <> or process substitution")
+        for op in ("&>>", "&>", ">>", ">&", "<&", ">", "<"):
+            if t.startswith(op, p):
+                p += len(op)
+                break
+        p = self.blank(p)
+        if p >= n or t[p] in " \t\n;&|()<>#":
+            self.stop(p, "redirection without a plain target")
+        e, _raw, _plain = self.word(p, depth)
+        if e == p:
+            self.stop(p, "redirection without a target")
+        return e
+
+    def array(self, p, depth):
+        """End of the compound assignment whose words start at p (just past `NAME=(`)."""
+        t, n = self.t, self.n
+        while True:
+            p = self.blank(p)
+            if p >= n:
+                self.stop(p, "unterminated array")
+            c = t[p]
+            if c == ")":
+                return p + 1
+            if c in "\n#;&|<>(":
+                self.stop(p, "newline, comment or operator inside an array")
+            e, raw, _plain = self.word(p, depth)
+            if e == p or "#" in raw:
+                self.stop(p, "unexpected array word")
+            p = e
+
+    # ---- commands ----
+    def end_cmd(self):
+        """Mark a state risk for the command just read (its words are in self.cmd / self.args)."""
+        cmd, args = self.cmd, self.args
+        self.cmd, self.args = None, []
+        if cmd is None:
+            return
+        if cmd == "trap":
+            rest = [a for a in args if not (a[1] and a[0] in ("-p", "-l", "--"))]
+            for raw, plain, pos in rest[1:]:
+                if not plain or raw.upper() not in ("EXIT", "0", "SIGEXIT"):
+                    self.mark_risk(pos, "trap on a signal that can fire while later text is parsed")
+            return
+        for k, (raw, plain, pos) in enumerate(args):
+            if cmd in _ALT_DECL:
+                if plain and raw[:1] in "-+":
+                    if "n" in raw[1:]:
+                        self.mark_risk(pos, "nameref")
+                    continue
+                m = _ALT_ASSIGN_RE.match(raw)
+                if not (m or (plain and _ALT_NAME_RE.fullmatch(raw))) or _alt_risky_text(raw.split("=", 1)[0]):
+                    self.mark_risk(pos, "declaration of a computed name or of a name that changes parsing")
+            elif cmd in _ALT_NAMEARGS:
+                if not plain or (cmd in ("mapfile", "readarray") and raw.startswith("-C")) or _alt_risky_text(raw):
+                    self.mark_risk(pos, "%s with a computed name, a callback or a name that changes parsing" % cmd)
+            elif cmd == "printf":
+                if raw.startswith("-v") and (not plain or len(raw) > 2 and _alt_risky_text(raw) or len(raw) == 2 and (
+                        k + 1 >= len(args) or not args[k + 1][1] or _alt_risky_text(args[k + 1][0]))):
+                    self.mark_risk(pos, "printf -v of a computed name or of a name that changes parsing")
+            elif cmd == "set":
+                if not plain or raw in ("history", "histexpand", "posix") or (raw[:1] in "-+" and "H" in raw):
+                    self.mark_risk(pos, "set with a computed argument or a history/posix option")
+            elif cmd == "command":
+                if not plain or raw in _ALT_DENY or raw in _ALT_DECL or raw in _ALT_NAMEARGS or raw in (
+                        "printf", "set", "trap", "command"):
+                    self.mark_risk(pos, "command with a computed or state-changing argument")
+
+    def code(self):
+        t, n = self.t, self.n
+        p, st, reserved_ok, cont = 0, "start", True, False
+        while True:
+            p = self.blank(p)
+            if p >= n:
+                self.end_cmd()
+                if cont or st in _ALT_OPEN_STATES:
+                    self.stop(p, "text ends inside a statement")
+                return
+            c = t[p]
+            if (c < " " and c not in "\t\n") or c == "\x7f":
+                self.stop(p, "control character")
+            if c == "\n":
+                if st in _ALT_OPEN_STATES:
+                    self.stop(p, "newline inside a statement")
+                self.emit("nl", p, False)
+                p += 1
+                if cont:  # `a |`, `a &&` at the end of a line: the statement goes on
+                    continue
+                self.end_cmd()
+                if st != "pat_start":
+                    st, reserved_ok = "start", True
+                continue
+            if c == "#":
+                if self.prev_joined(p) not in " \t\n;&|(":
+                    self.stop(p, "a comment the segmenter would not see")
+                if st in _ALT_OPEN_STATES:
+                    self.stop(p, "comment inside a statement")
+                self.emit("com", p, False)
+                q = t.find("\n", p)
+                p = n if q < 0 else q
+                continue
+            if c in ";&|":
+                if c == "&" and t.startswith("&>", p):
+                    if st not in ("start", "args", "after"):
+                        self.stop(p, "redirection inside a statement")
+                    p = self.redirect(p, 0)
+                    reserved_ok = reserved_ok and st != "start"
+                    cont = False
+                    continue
+                q = p
+                while q < n and t[q] in ";&|":
+                    q += 1
+                run = t[p:q]
+                if run not in _ALT_RUNS:
+                    self.stop(p, "separator run bash rejects")
+                if st == "pat":
+                    nx = self.blank(q)
+                    if run != "|" or nx >= n or not _ALT_PAT_RE.match(t, nx):
+                        self.stop(p, "not a pattern alternation")
+                    self.frames[-1][2].append(p)
+                    self.emit("sep", p, run)
+                    st, p = "pat_bar", q
+                    continue
+                if st == "for_list" and run == ";":
+                    self.emit("sep", p, run)
+                    st, reserved_ok, p = "start", True, q
+                    continue
+                if st not in ("start", "args", "after") or (st == "start" and run not in _CASE_TERMINATORS):
+                    self.stop(p, "separator without a command")
+                self.end_cmd()
+                self.emit("sep", p, run)
+                if run in _CASE_TERMINATORS:
+                    if not self.frames or self.frames[-1][0] != "case" or self.frames[-1][3] != "body":
+                        self.stop(p, "case terminator outside a case arm")
+                    self.frames[-1][3] = "pat"
+                    st = "pat_start"
+                else:
+                    st, reserved_ok, cont = "start", True, run in ("|", "||", "&&", "|&")
+                p = q
+                continue
+            if c == ")" and st == "pat":
+                fr = self.frames[-1]
+                self.bars_o.extend(fr[2])
+                del fr[2][:]
+                fr[3] = "body"
+                st, reserved_ok, p = "start", True, p + 1
+                continue
+            if c in "()":
+                self.stop(p, "parenthesis")
+            if c in "<>":
+                if st not in ("start", "args", "after"):
+                    self.stop(p, "redirection inside a statement")
+                p = self.redirect(p, 0)
+                reserved_ok = reserved_ok and st != "start"
+                cont = False
+                continue
+            e, raw, plain = self.word(p, 0)
+            if e == p:
+                self.stop(p, "unexpected character")
+            cont = False
+            if raw.isdigit() and e < n and t[e] in "<>":
+                if st not in ("start", "args", "after"):
+                    self.stop(p, "redirection inside a statement")
+                p = self.redirect(e, 0)
+                reserved_ok = reserved_ok and st != "start"
+                continue
+            if raw.startswith("{") and e < n and t[e] in "<>":
+                self.stop(p, "{fd} redirection")
+            if st == "case_word":
+                st, p = "case_in", e
+            elif st == "case_in":
+                if not (plain and raw == "in"):
+                    self.stop(p, "case header without in")
+                st, p = "pat_start", e
+            elif st in ("pat_start", "pat_bar"):
+                if st == "pat_start" and plain and raw == "esac":
+                    self.frames.pop()
+                    st, p = "after", e
+                elif plain and raw != "esac" and _ALT_PAT_RE.fullmatch(raw):
+                    st, p = "pat", e
+                else:
+                    self.stop(p, "a pattern word that is not plain")
+            elif st == "for_name":
+                if not (plain and _ALT_NAME_RE.fullmatch(raw)):
+                    self.stop(p, "for without a plain name")
+                st, p = "for_list", e
+            elif st in ("for_list", "dbrack"):
+                if st == "dbrack" and plain and raw == "]]":
+                    st = "after"
+                p = e
+            elif st in ("pat", "after"):
+                self.stop(p, "word where bash expects an operator")
+            elif st == "args":
+                self.args.append((raw, plain, p))
+                if self.cmd in _ALT_DECL and e < n and t[e] == "(" and _ALT_ASSIGN_RE.fullmatch(raw):
+                    e = self.array(e + 1, 0)
+                p = e
+            else:
+                st, reserved_ok, p = self.command_start(p, e, raw, plain, reserved_ok)
+
+    def command_start(self, p, e, raw, plain, reserved_ok):
+        """A word at the start of a command: assignment, reserved word, function definition or command
+        name. Returns the new (state, reserved_ok, position)."""
+        t, n = self.t, self.n
+        m = _ALT_ASSIGN_RE.match(raw)
+        if m:
+            if _alt_risky_name(m.group(1)) or (m.group(2) and ("=" in m.group(2) or _alt_risky_text(m.group(2)))):
+                self.mark_risk(p, "assignment that can change how later text is parsed")
+            if e < n and t[e] == "(" and m.end() == len(raw):
+                e = self.array(e + 1, 0)
+            return "start", False, e
+        if plain and reserved_ok:
+            fr = self.frames[-1][0] if self.frames else None
+            if raw == "case":
+                self.frames.append(["case", p, [], "head"])
+                return "case_word", False, e
+            if raw == "esac":
+                if fr != "case" or self.frames[-1][3] != "body":
+                    self.stop(p, "esac outside a case arm")
+                self.frames.pop()
+                return "after", False, e
+            if raw == "{":
+                if e < n and t[e] not in " \t\n":
+                    self.stop(p, "{ not followed by a blank")
+                self.frames.append(["brace", p, None, None])
+                return "start", True, e
+            if raw == "}":
+                if fr != "brace":
+                    self.stop(p, "} without its {")
+                b = self.frames.pop()
+                if b[2] is not None:
+                    self.defs_o.append((b[2], b[3], p))
+                return "after", False, e
+            if raw in ("if", "while", "until"):
+                self.frames.append(["if" if raw == "if" else "loop", p, None, None])
+                return "start", True, e
+            if raw in ("then", "elif", "else", "do"):
+                if fr != ("loop" if raw == "do" else "if"):
+                    self.stop(p, "%s outside its compound command" % raw)
+                return "start", True, e
+            if raw in ("fi", "done"):
+                if fr != ("if" if raw == "fi" else "loop"):
+                    self.stop(p, "%s outside its compound command" % raw)
+                self.frames.pop()
+                return "after", False, e
+            if raw == "!":
+                return "start", True, e
+            if raw == "for":
+                self.frames.append(["loop", p, None, None])
+                return "for_name", False, e
+            if raw == "[[":
+                return "dbrack", False, e
+            if raw in ("in", "function", "select", "coproc", "time"):
+                self.stop(p, "a reserved word this reader does not model")
+            q = self.blank(e)
+            if _ALT_FUNC_RE.fullmatch(raw) and q < n and t[q] == "(":
+                q2 = self.blank(q + 1)
+                q3 = self.blank(q2 + 1) if q2 < n and t[q2] == ")" else n
+                if q3 + 1 < n and t[q3] == "{" and t[q3 + 1] in " \t\n":
+                    self.frames.append(["brace", p, p, q3 + 1])
+                    return "start", True, q3 + 1
+                self.stop(p, "a function definition this reader does not model")
+        if not plain or not _ALT_CMD_RE.fullmatch(raw):
+            self.mark_risk(p, "a command word that is not a plain literal")
+        elif raw in _ALT_DENY:
+            self.mark_risk(p, "%s can change how later text is parsed" % raw)
+        self.cmd, self.args = (raw if plain else None), []
+        return "args", False, e
+
+
+@functools.lru_cache(maxsize=256)
+def _alt_scan(text):
+    """_AltScan(text).run(), or None when the reader itself fails (then no bar is labelled)."""
+    try:
+        return _AltScan(text).run()
+    except Exception:
+        return None
+
+
+class _AltTrack:
+    """Follows segment()'s split events against an _AltScan reading: segment() labels a bar only while
+    every event so far matched, the bar is a proven alternation and it lies before `cap`."""
+
+    def __init__(self, scan, cap):
+        self.bars, self.events, self.cap = scan.bars, scan.events, cap
+        self.k, self.agree = 0, True
+
+    def note(self, *ev):
+        if self.agree:
+            if self.k < len(self.events) and self.events[self.k] == ev:
+                self.k += 1
+            else:
+                self.agree = False
+
+    def ok(self, pos):
+        return (self.agree and pos < self.cap and pos in self.bars and self.k > 0
+                and self.events[self.k - 1] == ("sep", pos, "|"))
+
+
+_ALTCTX = {"off": True, "good": frozenset(), "bad": frozenset()}
+# Bash runs a case arm's body only when one of its patterns matches. Before this fix the body after the
+# last alternation bar was read as a pipeline element, so a `cd` there was put back; a labelled body keeps
+# its effect. Each reading alone misses one direction: `a|b) cd / ;;` then a relative delete of `home`
+# (the body may run), and `a|b) cd /tmp/x ;;` run from /home then a delete of the home (the body may NOT
+# run, which the old reading caught). So when a labelled arm body moves the working directory, run()
+# analyses the text a second time with every such body's cwd put back, and the findings of both readings
+# count. "restore" selects the second reading; "moved" records that one is needed.
+_ALT_ARM = {"restore": False, "moved": False}
+
+
+def _alt_root(text, raw):
+    """Set up the labelling context for one top-level text (raw: before the join) and return its
+    tracker, or None. Records which function bodies may be labelled when they are called."""
+    _ALTCTX.update(off=True, good=frozenset(), bad=frozenset())
+    low = raw.lower()
+    if any(w in low for w in _ALT_RISK_TEXT):
+        return None
+    sc = _alt_scan(raw)
+    if sc is None:
+        return None
+    lim = sc.cap if sc.risk is None else min(sc.cap, sc.risk)
+    good, bad = set(), set()
+    for start, b, e in sc.defs:
+        (good if start < lim else bad).add(text[b:e])
+    _ALTCTX.update(off=False, good=frozenset(good), bad=frozenset(bad))
+    return _AltTrack(sc, lim)
+
+
+def _alt_body(body):
+    """Tracker for a called function's body, or None: the body must be the text of a definition the
+    top-level reading proved, started before any state risk, and with no unproven twin."""
+    if _ALTCTX["off"] or body not in _ALTCTX["good"] or body in _ALTCTX["bad"]:
+        return None
+    sc = _alt_scan(body)
+    return None if sc is None else _AltTrack(sc, sc.cap)
+
+
+_ALT_LAST_RE = re.compile(r"[ \t]*" + _CASE_PAT_WORD + r"[ \t]*\)(.*)", re.S)
+_ALT_FIRST_RE = re.compile(r"(.*?)" + _CASE_PAT_WORD + r"[ \t]*", re.S)
+
+
+def _alt_statement(segs, k):
+    """(text, separator, pipe) to analyse for statement k of segment()'s output. A case-pattern word
+    next to an alternation bar is matched, never run, so it is not analysed (text None): a pattern word
+    `cd` must not move the guard's working directory (round-2 review F1). After the last pattern's `)`
+    the arm body starts, and that is analysed. A shape that does not fit falls back to the pipe
+    reading, the verdict before the case-alternation fix (pipe True)."""
+    seg_text, sep = segs[k]
+    nxt = k + 1 < len(segs) and segs[k + 1][1] == CASE_ALT_SEP
+    if sep == CASE_ALT_SEP:
+        if nxt:
+            if _CASE_WORD_RE.fullmatch(seg_text.strip(" \t")):
+                return None, sep, False
+            return seg_text, "|", True
+        m = _ALT_LAST_RE.fullmatch(seg_text)
+        if not m:
+            return seg_text, "|", True
+        return (m.group(1) if m.group(1).strip() else None), sep, False
+    if nxt:
+        m = _ALT_FIRST_RE.fullmatch(seg_text)
+        head = m.group(1) if m else None
+        if head is not None and (not head or head[-1] in " \t\n") and (not head.strip() or head.split()[-1] == "in"):
+            return (head if head.strip() else None), sep, False
+        return seg_text, sep, True
+    return seg_text, sep, False
+
+
+def segment(text, alt=None):
     segs, heredocs, comments, problems = [], [], [], []
     i, n = 0, len(text)
     cur, quote, pending, prev_sep = [], None, [], "\n"
@@ -661,6 +1307,8 @@ def segment(text):
         elif sub and c == ")":
             sub -= 1
         if c == "#" and (not cur or cur[-1] in " \t\n;&|("):
+            if alt is not None:
+                alt.note("com", i, bool(sub or bt))
             j = text.find("\n", i)
             end = n if j == -1 else j
             comments.append((text[i:end], bool(sub or bt)))
@@ -682,6 +1330,8 @@ def segment(text):
                 i += len(m.group(0))
                 continue
         if c == "\n":
+            if alt is not None:
+                alt.note("nl", i, bool(sub or bt))
             seg_text = "".join(cur)
             i += 1
             body_start = i
@@ -726,9 +1376,14 @@ def segment(text):
             while j < n and text[j] in ";&|":
                 j += 1
             run_sep = text[i:j]
+            if alt is not None:
+                alt.note("sep", i, run_sep)
             # a `|` that bash grammar makes a case-pattern alternation (`dash|sh|bash)`) is not a pipe:
-            # the statements are split and analysed exactly as before, only the separator type differs
-            if run_sep == "|" and _case_alternation(segs, "".join(cur), prev_sep, text, j):
+            # the statements are split as before, only the separator type differs (and _alt_statement()
+            # keeps the pattern words themselves out of the analysis). Both the narrow gate and the strict
+            # whole-text reading (alt, root text and proven function bodies only) must agree.
+            if run_sep == "|" and _case_alternation(segs, "".join(cur), prev_sep, text, j) \
+                    and alt is not None and alt.ok(i):
                 run_sep = CASE_ALT_SEP
             segs.append(("".join(cur), prev_sep))
             cur = []
@@ -2510,6 +3165,7 @@ class State:
         self.active = active if active is not None else set()
         self._guards = None
         self._gsrc = None  # (parent State, text): guards = parent's guards plus those in text
+        self.alt_body = False  # analysing the body of a called function (case-alternation labels, _alt_body)
 
     @property
     def guards(self):
@@ -3167,6 +3823,7 @@ def analyse(text, st, depth=0):
 
 
 def _analyse(text, st, depth, root):
+    raw = text
     text = text.replace("\\\n", "")
     _budget["chars"] += len(text)
     if _over_budget():
@@ -3175,7 +3832,9 @@ def _analyse(text, st, depth, root):
         fallback_scan(text, st, "nesting deeper than %d levels cannot be fully analysed"
                       % (MAX_DEPTH if depth > MAX_DEPTH else MAX_FRAMES))
         return
-    segs, heredocs, comments, problems = segment(text)
+    # case-pattern alternations are labelled only in the top-level text and in proven function bodies
+    alt = _alt_root(text, raw) if root else (_alt_body(text) if st.alt_body else None)
+    segs, heredocs, comments, problems = segment(text, alt)
     if problems and destructive_text(text):
         st.add("X", "the command cannot be parsed reliably (%s) and it contains a destructive command" % "; ".join(sorted(set(problems))))
     if root:
@@ -3454,7 +4113,12 @@ def _analyse(text, st, depth, root):
             st.active.add(base)
             try:
                 pos = [expand(x, env, st) for x in w[1:]]
-                analyse(body, st.child(body, positional=pos), depth)
+                ch = st.child(body, positional=pos)
+                # case-alternation labels only for a call in the top-level text (depth 0): a body
+                # defined or called inside a re-parsed string (eval, sh -c, a heredoc fed to a shell)
+                # keeps the pipe reading, even when its text equals a proven top-level definition
+                ch.alt_body = depth == 0
+                analyse(body, ch, depth)
             finally:
                 st.active.discard(base)
             return None
@@ -3542,9 +4206,14 @@ def _analyse(text, st, depth, root):
             scope.append((st.cwd, dict(st.env)))
         # every element of a pipeline runs in a SUBSHELL: a `cd` there does not move the shell that follows it
         # (fix round 5, M-1). The cwd the element started with is put back.
-        in_pipe = sep in ("|", "|&") or (seg_i + 1 < len(segs) and segs[seg_i + 1][1] in ("|", "|&"))
+        h_text, h_sep, h_pipe = _alt_statement(segs, seg_i)
+        arm = h_sep == CASE_ALT_SEP and h_text is not None and not h_pipe  # the body after the last pattern
+        in_pipe = (h_pipe or (arm and _ALT_ARM["restore"]) or sep in ("|", "|&")
+                   or (seg_i + 1 < len(segs) and segs[seg_i + 1][1] in ("|", "|&")))
         cwd_before = st.cwd
-        prev = handle(seg_text, sep, prev)
+        prev = None if h_text is None else handle(h_text, h_sep, prev)
+        if arm and st.cwd != cwd_before:
+            _ALT_ARM["moved"] = True  # see _ALT_ARM: run() also analyses the text with this cwd put back
         if in_pipe:
             st.cwd = cwd_before
         body = stripped.lstrip("(")
@@ -3745,8 +4414,16 @@ def run(payload):
     _SCRIPT_TEXT[0] = "\n".join(texts)
     for t in texts:
         st = State(t, findings=findings, markers=markers, cwd=start_cwd)
+        _ALT_ARM.update(restore=False, moved=False)
         try:
             analyse(t, st)
+            if _ALT_ARM["moved"]:
+                # a labelled case-arm body moved the cwd: also read the text with those bodies' cwd put back
+                # (see _ALT_ARM). Only findings the first reading did not report are added.
+                _ALT_ARM["restore"] = True
+                extra = []
+                analyse(t, State(t, findings=extra, markers=[], cwd=start_cwd))
+                findings.extend(f for f in dict.fromkeys(extra) if f not in findings)
         except _BudgetExhausted:
             _budget["hit"] = True
             fallback_scan(t, State(t, findings=findings, markers=[]),
@@ -3754,6 +4431,7 @@ def run(payload):
         except Exception as exc:  # an analysis bug must never allow an uninspected command
             findings.append(("X", "internal failure in the guard (%s: %s) — the command was not fully inspected; blocked (fail closed)" % (type(exc).__name__, exc)))
             fallback_scan(t, State(t, findings=findings, markers=[]), "the full analysis failed")
+        _ALT_ARM["restore"] = False
     if not findings:
         return 0
     if _budget["hit"]:

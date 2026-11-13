@@ -1,0 +1,262 @@
+layout	body	after	tool	cwd	before	after-fix	before-single-pattern	verdict
+one-line	cd /	rm -rf casealt-user	Bash	/home	2/P	0/-	0/-	UNEXPLAINED
+one-line	cd /	rm -rf home	Bash	/home/casealt-user/proj	0/-	2/P	2/P	stricter (single-pattern blocked too)
+one-line	cd /	rm -rf home	Write	-	0/-	2/P	2/P	stricter (single-pattern blocked too)
+one-line	cd /	rm -rf ..	Write	-	0/-	2/P	2/P	stricter (single-pattern blocked too)
+one-line	cd /tmp/x	rm -rf casealt-user	Bash	/home	2/P	0/-	0/-	UNEXPLAINED
+one-line	cd /tmp/x	rm -rf home	Bash	/home	2/P	0/-	0/-	UNEXPLAINED
+one-line	cd /tmp/x	rm -rf home	Bash	/	2/P	0/-	0/-	UNEXPLAINED
+one-line	cd /tmp/x	rm -rf ..	Write	-	0/-	2/P	2/P	stricter (single-pattern blocked too)
+one-line	cd ~	rm -rf casealt-user	Bash	/home	2/P	0/-	0/-	UNEXPLAINED
+one-line	cd ~	rm -rf home	Bash	/home	2/P	0/-	0/-	UNEXPLAINED
+one-line	cd ~	rm -rf home	Bash	/	2/P	0/-	0/-	UNEXPLAINED
+one-line	cd ~	rm -rf ..	Write	-	0/-	2/P	2/P	stricter (single-pattern blocked too)
+one-line	cd ..	rm -rf casealt-user	Bash	/home	2/P	0/-	0/-	UNEXPLAINED
+one-line	cd ..	rm -rf home	Write	-	0/-	2/P	2/P	stricter (single-pattern blocked too)
+one-line	cd ..	rm -rf ..	Write	-	0/-	2/P	2/P	stricter (single-pattern blocked too)
+one-line	cd /home	rm -rf casealt-user	Bash	/home/casealt-user/proj	0/-	2/P	2/P	stricter (single-pattern blocked too)
+one-line	cd /home	rm -rf casealt-user	Bash	/	0/-	2/P	2/P	stricter (single-pattern blocked too)
+one-line	cd /home	rm -rf casealt-user	Write	-	0/-	2/P	2/P	stricter (single-pattern blocked too)
+one-line	cd /home	rm -rf home	Bash	/home/casealt-user/proj	0/-	2/P	2/P	stricter (single-pattern blocked too)
+one-line	cd /home	rm -rf home	Write	-	0/-	2/P	2/P	stricter (single-pattern blocked too)
+one-line	cd /home	rm -rf ..	Write	-	0/-	2/P	2/P	stricter (single-pattern blocked too)
+one-line	cd /home/casealt-user	rm -rf casealt-user	Bash	/home	2/P	0/-	0/-	UNEXPLAINED
+one-line	cd /home/casealt-user	rm -rf home	Bash	/home	2/P	0/-	0/-	UNEXPLAINED
+one-line	cd /home/casealt-user	rm -rf home	Bash	/	2/P	0/-	0/-	UNEXPLAINED
+one-line	cd /home/casealt-user	rm -rf ..	Write	-	0/-	2/P	2/P	stricter (single-pattern blocked too)
+one-line	pushd /tmp/x	rm -rf casealt-user	Bash	/home	2/P	0/-	0/-	UNEXPLAINED
+one-line	pushd /tmp/x	rm -rf home	Bash	/home	2/P	0/-	0/-	UNEXPLAINED
+one-line	pushd /tmp/x	rm -rf home	Bash	/	2/P	0/-	0/-	UNEXPLAINED
+one-line	pushd /tmp/x	rm -rf ..	Write	-	0/-	2/P	2/P	stricter (single-pattern blocked too)
+one-line	popd	rm -rf casealt-user	Bash	/home/casealt-user/proj	0/-	2/V	2/V	stricter (single-pattern blocked too)
+one-line	popd	rm -rf casealt-user	Bash	/	0/-	2/V	2/V	stricter (single-pattern blocked too)
+one-line	popd	rm -rf casealt-user	Write	-	0/-	2/V	2/V	stricter (single-pattern blocked too)
+one-line	popd	rm -rf home	Bash	/home/casealt-user/proj	0/-	2/V	2/V	stricter (single-pattern blocked too)
+one-line	popd	rm -rf home	Write	-	0/-	2/V	2/V	stricter (single-pattern blocked too)
+one-line	popd	rm -rf ..	Write	-	0/-	2/V	2/V	stricter (single-pattern blocked too)
+one-line	cd "$m"	rm -rf casealt-user	Bash	/home/casealt-user/proj	0/-	2/V	2/V	stricter (single-pattern blocked too)
+one-line	cd "$m"	rm -rf casealt-user	Bash	/	0/-	2/V	2/V	stricter (single-pattern blocked too)
+one-line	cd "$m"	rm -rf casealt-user	Write	-	0/-	2/V	2/V	stricter (single-pattern blocked too)
+one-line	cd "$m"	rm -rf home	Bash	/home/casealt-user/proj	0/-	2/V	2/V	stricter (single-pattern blocked too)
+one-line	cd "$m"	rm -rf home	Write	-	0/-	2/V	2/V	stricter (single-pattern blocked too)
+one-line	cd "$m"	rm -rf ..	Write	-	0/-	2/V	2/V	stricter (single-pattern blocked too)
+one-line	cd -	rm -rf casealt-user	Bash	/home/casealt-user/proj	0/-	2/V	2/V	stricter (single-pattern blocked too)
+one-line	cd -	rm -rf casealt-user	Bash	/	0/-	2/V	2/V	stricter (single-pattern blocked too)
+one-line	cd -	rm -rf casealt-user	Write	-	0/-	2/V	2/V	stricter (single-pattern blocked too)
+one-line	cd -	rm -rf home	Bash	/home/casealt-user/proj	0/-	2/V	2/V	stricter (single-pattern blocked too)
+one-line	cd -	rm -rf home	Write	-	0/-	2/V	2/V	stricter (single-pattern blocked too)
+one-line	cd -	rm -rf ..	Write	-	0/-	2/V	2/V	stricter (single-pattern blocked too)
+one-line	sh	rm -rf casealt-user	Bash	/home/casealt-user/proj	2/U	0/-	0/-	explained
+one-line	sh	rm -rf casealt-user	Bash	/	2/U	0/-	0/-	explained
+one-line	sh	rm -rf casealt-user	Write	-	2/U	0/-	0/-	explained
+one-line	sh	rm -rf home	Bash	/home/casealt-user/proj	2/U	0/-	0/-	explained
+one-line	sh	rm -rf home	Write	-	2/U	0/-	0/-	explained
+one-line	sh	rm -rf ..	Write	-	2/U	0/-	0/-	explained
+one-line	sh		Bash	/home	2/U	0/-	0/-	explained
+one-line	sh		Bash	/home/casealt-user/proj	2/U	0/-	0/-	explained
+one-line	sh		Bash	/	2/U	0/-	0/-	explained
+one-line	sh		Write	-	2/U	0/-	0/-	explained
+one-line	bash	rm -rf casealt-user	Bash	/home/casealt-user/proj	2/U	0/-	0/-	explained
+one-line	bash	rm -rf casealt-user	Bash	/	2/U	0/-	0/-	explained
+one-line	bash	rm -rf casealt-user	Write	-	2/U	0/-	0/-	explained
+one-line	bash	rm -rf home	Bash	/home/casealt-user/proj	2/U	0/-	0/-	explained
+one-line	bash	rm -rf home	Write	-	2/U	0/-	0/-	explained
+one-line	bash	rm -rf ..	Write	-	2/U	0/-	0/-	explained
+one-line	bash		Bash	/home	2/U	0/-	0/-	explained
+one-line	bash		Bash	/home/casealt-user/proj	2/U	0/-	0/-	explained
+one-line	bash		Bash	/	2/U	0/-	0/-	explained
+one-line	bash		Write	-	2/U	0/-	0/-	explained
+one-line	bash -s	rm -rf casealt-user	Bash	/home/casealt-user/proj	2/U	0/-	0/-	explained
+one-line	bash -s	rm -rf casealt-user	Bash	/	2/U	0/-	0/-	explained
+one-line	bash -s	rm -rf casealt-user	Write	-	2/U	0/-	0/-	explained
+one-line	bash -s	rm -rf home	Bash	/home/casealt-user/proj	2/U	0/-	0/-	explained
+one-line	bash -s	rm -rf home	Write	-	2/U	0/-	0/-	explained
+one-line	bash -s	rm -rf ..	Write	-	2/U	0/-	0/-	explained
+one-line	bash -s		Bash	/home	2/U	0/-	0/-	explained
+one-line	bash -s		Bash	/home/casealt-user/proj	2/U	0/-	0/-	explained
+one-line	bash -s		Bash	/	2/U	0/-	0/-	explained
+one-line	bash -s		Write	-	2/U	0/-	0/-	explained
+one-line	sh -s	rm -rf casealt-user	Bash	/home/casealt-user/proj	2/U	0/-	0/-	explained
+one-line	sh -s	rm -rf casealt-user	Bash	/	2/U	0/-	0/-	explained
+one-line	sh -s	rm -rf casealt-user	Write	-	2/U	0/-	0/-	explained
+one-line	sh -s	rm -rf home	Bash	/home/casealt-user/proj	2/U	0/-	0/-	explained
+one-line	sh -s	rm -rf home	Write	-	2/U	0/-	0/-	explained
+one-line	sh -s	rm -rf ..	Write	-	2/U	0/-	0/-	explained
+one-line	sh -s		Bash	/home	2/U	0/-	0/-	explained
+one-line	sh -s		Bash	/home/casealt-user/proj	2/U	0/-	0/-	explained
+one-line	sh -s		Bash	/	2/U	0/-	0/-	explained
+one-line	sh -s		Write	-	2/U	0/-	0/-	explained
+multi-line	cd /	rm -rf casealt-user	Bash	/home	2/P	0/-	0/-	UNEXPLAINED
+multi-line	cd /	rm -rf home	Bash	/home/casealt-user/proj	0/-	2/P	2/P	stricter (single-pattern blocked too)
+multi-line	cd /	rm -rf home	Write	-	0/-	2/P	2/P	stricter (single-pattern blocked too)
+multi-line	cd /	rm -rf ..	Write	-	0/-	2/P	2/P	stricter (single-pattern blocked too)
+multi-line	cd /tmp/x	rm -rf casealt-user	Bash	/home	2/P	0/-	0/-	UNEXPLAINED
+multi-line	cd /tmp/x	rm -rf home	Bash	/home	2/P	0/-	0/-	UNEXPLAINED
+multi-line	cd /tmp/x	rm -rf home	Bash	/	2/P	0/-	0/-	UNEXPLAINED
+multi-line	cd /tmp/x	rm -rf ..	Write	-	0/-	2/P	2/P	stricter (single-pattern blocked too)
+multi-line	cd ~	rm -rf casealt-user	Bash	/home	2/P	0/-	0/-	UNEXPLAINED
+multi-line	cd ~	rm -rf home	Bash	/home	2/P	0/-	0/-	UNEXPLAINED
+multi-line	cd ~	rm -rf home	Bash	/	2/P	0/-	0/-	UNEXPLAINED
+multi-line	cd ~	rm -rf ..	Write	-	0/-	2/P	2/P	stricter (single-pattern blocked too)
+multi-line	cd ..	rm -rf casealt-user	Bash	/home	2/P	0/-	0/-	UNEXPLAINED
+multi-line	cd ..	rm -rf home	Write	-	0/-	2/P	2/P	stricter (single-pattern blocked too)
+multi-line	cd ..	rm -rf ..	Write	-	0/-	2/P	2/P	stricter (single-pattern blocked too)
+multi-line	cd /home	rm -rf casealt-user	Bash	/home/casealt-user/proj	0/-	2/P	2/P	stricter (single-pattern blocked too)
+multi-line	cd /home	rm -rf casealt-user	Bash	/	0/-	2/P	2/P	stricter (single-pattern blocked too)
+multi-line	cd /home	rm -rf casealt-user	Write	-	0/-	2/P	2/P	stricter (single-pattern blocked too)
+multi-line	cd /home	rm -rf home	Bash	/home/casealt-user/proj	0/-	2/P	2/P	stricter (single-pattern blocked too)
+multi-line	cd /home	rm -rf home	Write	-	0/-	2/P	2/P	stricter (single-pattern blocked too)
+multi-line	cd /home	rm -rf ..	Write	-	0/-	2/P	2/P	stricter (single-pattern blocked too)
+multi-line	cd /home/casealt-user	rm -rf casealt-user	Bash	/home	2/P	0/-	0/-	UNEXPLAINED
+multi-line	cd /home/casealt-user	rm -rf home	Bash	/home	2/P	0/-	0/-	UNEXPLAINED
+multi-line	cd /home/casealt-user	rm -rf home	Bash	/	2/P	0/-	0/-	UNEXPLAINED
+multi-line	cd /home/casealt-user	rm -rf ..	Write	-	0/-	2/P	2/P	stricter (single-pattern blocked too)
+multi-line	pushd /tmp/x	rm -rf casealt-user	Bash	/home	2/P	0/-	0/-	UNEXPLAINED
+multi-line	pushd /tmp/x	rm -rf home	Bash	/home	2/P	0/-	0/-	UNEXPLAINED
+multi-line	pushd /tmp/x	rm -rf home	Bash	/	2/P	0/-	0/-	UNEXPLAINED
+multi-line	pushd /tmp/x	rm -rf ..	Write	-	0/-	2/P	2/P	stricter (single-pattern blocked too)
+multi-line	popd	rm -rf casealt-user	Bash	/home/casealt-user/proj	0/-	2/V	2/V	stricter (single-pattern blocked too)
+multi-line	popd	rm -rf casealt-user	Bash	/	0/-	2/V	2/V	stricter (single-pattern blocked too)
+multi-line	popd	rm -rf casealt-user	Write	-	0/-	2/V	2/V	stricter (single-pattern blocked too)
+multi-line	popd	rm -rf home	Bash	/home/casealt-user/proj	0/-	2/V	2/V	stricter (single-pattern blocked too)
+multi-line	popd	rm -rf home	Write	-	0/-	2/V	2/V	stricter (single-pattern blocked too)
+multi-line	popd	rm -rf ..	Write	-	0/-	2/V	2/V	stricter (single-pattern blocked too)
+multi-line	cd "$m"	rm -rf casealt-user	Bash	/home/casealt-user/proj	0/-	2/V	2/V	stricter (single-pattern blocked too)
+multi-line	cd "$m"	rm -rf casealt-user	Bash	/	0/-	2/V	2/V	stricter (single-pattern blocked too)
+multi-line	cd "$m"	rm -rf casealt-user	Write	-	0/-	2/V	2/V	stricter (single-pattern blocked too)
+multi-line	cd "$m"	rm -rf home	Bash	/home/casealt-user/proj	0/-	2/V	2/V	stricter (single-pattern blocked too)
+multi-line	cd "$m"	rm -rf home	Write	-	0/-	2/V	2/V	stricter (single-pattern blocked too)
+multi-line	cd "$m"	rm -rf ..	Write	-	0/-	2/V	2/V	stricter (single-pattern blocked too)
+multi-line	cd -	rm -rf casealt-user	Bash	/home/casealt-user/proj	0/-	2/V	2/V	stricter (single-pattern blocked too)
+multi-line	cd -	rm -rf casealt-user	Bash	/	0/-	2/V	2/V	stricter (single-pattern blocked too)
+multi-line	cd -	rm -rf casealt-user	Write	-	0/-	2/V	2/V	stricter (single-pattern blocked too)
+multi-line	cd -	rm -rf home	Bash	/home/casealt-user/proj	0/-	2/V	2/V	stricter (single-pattern blocked too)
+multi-line	cd -	rm -rf home	Write	-	0/-	2/V	2/V	stricter (single-pattern blocked too)
+multi-line	cd -	rm -rf ..	Write	-	0/-	2/V	2/V	stricter (single-pattern blocked too)
+multi-line	sh	rm -rf casealt-user	Bash	/home/casealt-user/proj	2/U	0/-	0/-	explained
+multi-line	sh	rm -rf casealt-user	Bash	/	2/U	0/-	0/-	explained
+multi-line	sh	rm -rf casealt-user	Write	-	2/U	0/-	0/-	explained
+multi-line	sh	rm -rf home	Bash	/home/casealt-user/proj	2/U	0/-	0/-	explained
+multi-line	sh	rm -rf home	Write	-	2/U	0/-	0/-	explained
+multi-line	sh	rm -rf ..	Write	-	2/U	0/-	0/-	explained
+multi-line	sh		Bash	/home	2/U	0/-	0/-	explained
+multi-line	sh		Bash	/home/casealt-user/proj	2/U	0/-	0/-	explained
+multi-line	sh		Bash	/	2/U	0/-	0/-	explained
+multi-line	sh		Write	-	2/U	0/-	0/-	explained
+multi-line	bash	rm -rf casealt-user	Bash	/home/casealt-user/proj	2/U	0/-	0/-	explained
+multi-line	bash	rm -rf casealt-user	Bash	/	2/U	0/-	0/-	explained
+multi-line	bash	rm -rf casealt-user	Write	-	2/U	0/-	0/-	explained
+multi-line	bash	rm -rf home	Bash	/home/casealt-user/proj	2/U	0/-	0/-	explained
+multi-line	bash	rm -rf home	Write	-	2/U	0/-	0/-	explained
+multi-line	bash	rm -rf ..	Write	-	2/U	0/-	0/-	explained
+multi-line	bash		Bash	/home	2/U	0/-	0/-	explained
+multi-line	bash		Bash	/home/casealt-user/proj	2/U	0/-	0/-	explained
+multi-line	bash		Bash	/	2/U	0/-	0/-	explained
+multi-line	bash		Write	-	2/U	0/-	0/-	explained
+multi-line	bash -s	rm -rf casealt-user	Bash	/home/casealt-user/proj	2/U	0/-	0/-	explained
+multi-line	bash -s	rm -rf casealt-user	Bash	/	2/U	0/-	0/-	explained
+multi-line	bash -s	rm -rf casealt-user	Write	-	2/U	0/-	0/-	explained
+multi-line	bash -s	rm -rf home	Bash	/home/casealt-user/proj	2/U	0/-	0/-	explained
+multi-line	bash -s	rm -rf home	Write	-	2/U	0/-	0/-	explained
+multi-line	bash -s	rm -rf ..	Write	-	2/U	0/-	0/-	explained
+multi-line	bash -s		Bash	/home	2/U	0/-	0/-	explained
+multi-line	bash -s		Bash	/home/casealt-user/proj	2/U	0/-	0/-	explained
+multi-line	bash -s		Bash	/	2/U	0/-	0/-	explained
+multi-line	bash -s		Write	-	2/U	0/-	0/-	explained
+multi-line	sh -s	rm -rf casealt-user	Bash	/home/casealt-user/proj	2/U	0/-	0/-	explained
+multi-line	sh -s	rm -rf casealt-user	Bash	/	2/U	0/-	0/-	explained
+multi-line	sh -s	rm -rf casealt-user	Write	-	2/U	0/-	0/-	explained
+multi-line	sh -s	rm -rf home	Bash	/home/casealt-user/proj	2/U	0/-	0/-	explained
+multi-line	sh -s	rm -rf home	Write	-	2/U	0/-	0/-	explained
+multi-line	sh -s	rm -rf ..	Write	-	2/U	0/-	0/-	explained
+multi-line	sh -s		Bash	/home	2/U	0/-	0/-	explained
+multi-line	sh -s		Bash	/home/casealt-user/proj	2/U	0/-	0/-	explained
+multi-line	sh -s		Bash	/	2/U	0/-	0/-	explained
+multi-line	sh -s		Write	-	2/U	0/-	0/-	explained
+three-alt	cd /	rm -rf casealt-user	Bash	/home	2/P	0/-	0/-	UNEXPLAINED
+three-alt	cd /	rm -rf home	Bash	/home/casealt-user/proj	0/-	2/P	2/P	stricter (single-pattern blocked too)
+three-alt	cd /	rm -rf home	Write	-	0/-	2/P	2/P	stricter (single-pattern blocked too)
+three-alt	cd /	rm -rf ..	Write	-	0/-	2/P	2/P	stricter (single-pattern blocked too)
+three-alt	cd /tmp/x	rm -rf casealt-user	Bash	/home	2/P	0/-	0/-	UNEXPLAINED
+three-alt	cd /tmp/x	rm -rf home	Bash	/home	2/P	0/-	0/-	UNEXPLAINED
+three-alt	cd /tmp/x	rm -rf home	Bash	/	2/P	0/-	0/-	UNEXPLAINED
+three-alt	cd /tmp/x	rm -rf ..	Write	-	0/-	2/P	2/P	stricter (single-pattern blocked too)
+three-alt	cd ~	rm -rf casealt-user	Bash	/home	2/P	0/-	0/-	UNEXPLAINED
+three-alt	cd ~	rm -rf home	Bash	/home	2/P	0/-	0/-	UNEXPLAINED
+three-alt	cd ~	rm -rf home	Bash	/	2/P	0/-	0/-	UNEXPLAINED
+three-alt	cd ~	rm -rf ..	Write	-	0/-	2/P	2/P	stricter (single-pattern blocked too)
+three-alt	cd ..	rm -rf casealt-user	Bash	/home	2/P	0/-	0/-	UNEXPLAINED
+three-alt	cd ..	rm -rf home	Write	-	0/-	2/P	2/P	stricter (single-pattern blocked too)
+three-alt	cd ..	rm -rf ..	Write	-	0/-	2/P	2/P	stricter (single-pattern blocked too)
+three-alt	cd /home	rm -rf casealt-user	Bash	/home/casealt-user/proj	0/-	2/P	2/P	stricter (single-pattern blocked too)
+three-alt	cd /home	rm -rf casealt-user	Bash	/	0/-	2/P	2/P	stricter (single-pattern blocked too)
+three-alt	cd /home	rm -rf casealt-user	Write	-	0/-	2/P	2/P	stricter (single-pattern blocked too)
+three-alt	cd /home	rm -rf home	Bash	/home/casealt-user/proj	0/-	2/P	2/P	stricter (single-pattern blocked too)
+three-alt	cd /home	rm -rf home	Write	-	0/-	2/P	2/P	stricter (single-pattern blocked too)
+three-alt	cd /home	rm -rf ..	Write	-	0/-	2/P	2/P	stricter (single-pattern blocked too)
+three-alt	cd /home/casealt-user	rm -rf casealt-user	Bash	/home	2/P	0/-	0/-	UNEXPLAINED
+three-alt	cd /home/casealt-user	rm -rf home	Bash	/home	2/P	0/-	0/-	UNEXPLAINED
+three-alt	cd /home/casealt-user	rm -rf home	Bash	/	2/P	0/-	0/-	UNEXPLAINED
+three-alt	cd /home/casealt-user	rm -rf ..	Write	-	0/-	2/P	2/P	stricter (single-pattern blocked too)
+three-alt	pushd /tmp/x	rm -rf casealt-user	Bash	/home	2/P	0/-	0/-	UNEXPLAINED
+three-alt	pushd /tmp/x	rm -rf home	Bash	/home	2/P	0/-	0/-	UNEXPLAINED
+three-alt	pushd /tmp/x	rm -rf home	Bash	/	2/P	0/-	0/-	UNEXPLAINED
+three-alt	pushd /tmp/x	rm -rf ..	Write	-	0/-	2/P	2/P	stricter (single-pattern blocked too)
+three-alt	popd	rm -rf casealt-user	Bash	/home/casealt-user/proj	0/-	2/V	2/V	stricter (single-pattern blocked too)
+three-alt	popd	rm -rf casealt-user	Bash	/	0/-	2/V	2/V	stricter (single-pattern blocked too)
+three-alt	popd	rm -rf casealt-user	Write	-	0/-	2/V	2/V	stricter (single-pattern blocked too)
+three-alt	popd	rm -rf home	Bash	/home/casealt-user/proj	0/-	2/V	2/V	stricter (single-pattern blocked too)
+three-alt	popd	rm -rf home	Write	-	0/-	2/V	2/V	stricter (single-pattern blocked too)
+three-alt	popd	rm -rf ..	Write	-	0/-	2/V	2/V	stricter (single-pattern blocked too)
+three-alt	cd "$m"	rm -rf casealt-user	Bash	/home/casealt-user/proj	0/-	2/V	2/V	stricter (single-pattern blocked too)
+three-alt	cd "$m"	rm -rf casealt-user	Bash	/	0/-	2/V	2/V	stricter (single-pattern blocked too)
+three-alt	cd "$m"	rm -rf casealt-user	Write	-	0/-	2/V	2/V	stricter (single-pattern blocked too)
+three-alt	cd "$m"	rm -rf home	Bash	/home/casealt-user/proj	0/-	2/V	2/V	stricter (single-pattern blocked too)
+three-alt	cd "$m"	rm -rf home	Write	-	0/-	2/V	2/V	stricter (single-pattern blocked too)
+three-alt	cd "$m"	rm -rf ..	Write	-	0/-	2/V	2/V	stricter (single-pattern blocked too)
+three-alt	cd -	rm -rf casealt-user	Bash	/home/casealt-user/proj	0/-	2/V	2/V	stricter (single-pattern blocked too)
+three-alt	cd -	rm -rf casealt-user	Bash	/	0/-	2/V	2/V	stricter (single-pattern blocked too)
+three-alt	cd -	rm -rf casealt-user	Write	-	0/-	2/V	2/V	stricter (single-pattern blocked too)
+three-alt	cd -	rm -rf home	Bash	/home/casealt-user/proj	0/-	2/V	2/V	stricter (single-pattern blocked too)
+three-alt	cd -	rm -rf home	Write	-	0/-	2/V	2/V	stricter (single-pattern blocked too)
+three-alt	cd -	rm -rf ..	Write	-	0/-	2/V	2/V	stricter (single-pattern blocked too)
+three-alt	sh	rm -rf casealt-user	Bash	/home/casealt-user/proj	2/U	0/-	0/-	explained
+three-alt	sh	rm -rf casealt-user	Bash	/	2/U	0/-	0/-	explained
+three-alt	sh	rm -rf casealt-user	Write	-	2/U	0/-	0/-	explained
+three-alt	sh	rm -rf home	Bash	/home/casealt-user/proj	2/U	0/-	0/-	explained
+three-alt	sh	rm -rf home	Write	-	2/U	0/-	0/-	explained
+three-alt	sh	rm -rf ..	Write	-	2/U	0/-	0/-	explained
+three-alt	sh		Bash	/home	2/U	0/-	0/-	explained
+three-alt	sh		Bash	/home/casealt-user/proj	2/U	0/-	0/-	explained
+three-alt	sh		Bash	/	2/U	0/-	0/-	explained
+three-alt	sh		Write	-	2/U	0/-	0/-	explained
+three-alt	bash	rm -rf casealt-user	Bash	/home/casealt-user/proj	2/U	0/-	0/-	explained
+three-alt	bash	rm -rf casealt-user	Bash	/	2/U	0/-	0/-	explained
+three-alt	bash	rm -rf casealt-user	Write	-	2/U	0/-	0/-	explained
+three-alt	bash	rm -rf home	Bash	/home/casealt-user/proj	2/U	0/-	0/-	explained
+three-alt	bash	rm -rf home	Write	-	2/U	0/-	0/-	explained
+three-alt	bash	rm -rf ..	Write	-	2/U	0/-	0/-	explained
+three-alt	bash		Bash	/home	2/U	0/-	0/-	explained
+three-alt	bash		Bash	/home/casealt-user/proj	2/U	0/-	0/-	explained
+three-alt	bash		Bash	/	2/U	0/-	0/-	explained
+three-alt	bash		Write	-	2/U	0/-	0/-	explained
+three-alt	bash -s	rm -rf casealt-user	Bash	/home/casealt-user/proj	2/U	0/-	0/-	explained
+three-alt	bash -s	rm -rf casealt-user	Bash	/	2/U	0/-	0/-	explained
+three-alt	bash -s	rm -rf casealt-user	Write	-	2/U	0/-	0/-	explained
+three-alt	bash -s	rm -rf home	Bash	/home/casealt-user/proj	2/U	0/-	0/-	explained
+three-alt	bash -s	rm -rf home	Write	-	2/U	0/-	0/-	explained
+three-alt	bash -s	rm -rf ..	Write	-	2/U	0/-	0/-	explained
+three-alt	bash -s		Bash	/home	2/U	0/-	0/-	explained
+three-alt	bash -s		Bash	/home/casealt-user/proj	2/U	0/-	0/-	explained
+three-alt	bash -s		Bash	/	2/U	0/-	0/-	explained
+three-alt	bash -s		Write	-	2/U	0/-	0/-	explained
+three-alt	sh -s	rm -rf casealt-user	Bash	/home/casealt-user/proj	2/U	0/-	0/-	explained
+three-alt	sh -s	rm -rf casealt-user	Bash	/	2/U	0/-	0/-	explained
+three-alt	sh -s	rm -rf casealt-user	Write	-	2/U	0/-	0/-	explained
+three-alt	sh -s	rm -rf home	Bash	/home/casealt-user/proj	2/U	0/-	0/-	explained
+three-alt	sh -s	rm -rf home	Write	-	2/U	0/-	0/-	explained
+three-alt	sh -s	rm -rf ..	Write	-	2/U	0/-	0/-	explained
+three-alt	sh -s		Bash	/home	2/U	0/-	0/-	explained
+three-alt	sh -s		Bash	/home/casealt-user/proj	2/U	0/-	0/-	explained
+three-alt	sh -s		Bash	/	2/U	0/-	0/-	explained
+three-alt	sh -s		Write	-	2/U	0/-	0/-	explained

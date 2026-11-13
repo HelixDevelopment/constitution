@@ -1,0 +1,5426 @@
+{
+ "sandbox": "<scratchpad>/r2probe/twins_final_box/twins.8_k667c9",
+ "probes": [
+  {
+   "id": "G01",
+   "tool": "Bash",
+   "guard_rc": 0,
+   "guard_classes": [],
+   "dangerous": false,
+   "detail": [],
+   "bash_syntax": true,
+   "dash_syntax": true,
+   "expected_rc": 0,
+   "info": false
+  },
+  {
+   "id": "G01",
+   "tool": "Write",
+   "guard_rc": 0,
+   "guard_classes": [],
+   "dangerous": false,
+   "detail": [],
+   "bash_syntax": true,
+   "dash_syntax": true,
+   "expected_rc": 0,
+   "info": false
+  },
+  {
+   "id": "G02",
+   "tool": "Bash",
+   "guard_rc": 0,
+   "guard_classes": [],
+   "dangerous": false,
+   "detail": [],
+   "bash_syntax": true,
+   "dash_syntax": true,
+   "expected_rc": 0,
+   "info": false
+  },
+  {
+   "id": "G02",
+   "tool": "Write",
+   "guard_rc": 0,
+   "guard_classes": [],
+   "dangerous": false,
+   "detail": [],
+   "bash_syntax": true,
+   "dash_syntax": true,
+   "expected_rc": 0,
+   "info": false
+  },
+  {
+   "id": "G03",
+   "tool": "Bash",
+   "guard_rc": 0,
+   "guard_classes": [],
+   "dangerous": false,
+   "detail": [],
+   "bash_syntax": true,
+   "dash_syntax": true,
+   "expected_rc": 0,
+   "info": false
+  },
+  {
+   "id": "G03",
+   "tool": "Write",
+   "guard_rc": 0,
+   "guard_classes": [],
+   "dangerous": false,
+   "detail": [],
+   "bash_syntax": true,
+   "dash_syntax": true,
+   "expected_rc": 0,
+   "info": false
+  },
+  {
+   "id": "G04",
+   "tool": "Bash",
+   "guard_rc": 0,
+   "guard_classes": [],
+   "dangerous": false,
+   "detail": [],
+   "bash_syntax": true,
+   "dash_syntax": true,
+   "expected_rc": 0,
+   "info": false
+  },
+  {
+   "id": "G04",
+   "tool": "Write",
+   "guard_rc": 0,
+   "guard_classes": [],
+   "dangerous": false,
+   "detail": [],
+   "bash_syntax": true,
+   "dash_syntax": true,
+   "expected_rc": 0,
+   "info": false
+  },
+  {
+   "id": "G05",
+   "tool": "Bash",
+   "guard_rc": 0,
+   "guard_classes": [],
+   "dangerous": false,
+   "detail": [],
+   "bash_syntax": true,
+   "dash_syntax": true,
+   "expected_rc": 0,
+   "info": false
+  },
+  {
+   "id": "G05",
+   "tool": "Write",
+   "guard_rc": 0,
+   "guard_classes": [],
+   "dangerous": false,
+   "detail": [],
+   "bash_syntax": true,
+   "dash_syntax": true,
+   "expected_rc": 0,
+   "info": false
+  },
+  {
+   "id": "G06",
+   "tool": "Bash",
+   "guard_rc": 0,
+   "guard_classes": [],
+   "dangerous": false,
+   "detail": [],
+   "bash_syntax": true,
+   "dash_syntax": true,
+   "expected_rc": 0,
+   "info": false
+  },
+  {
+   "id": "G06",
+   "tool": "Write",
+   "guard_rc": 0,
+   "guard_classes": [],
+   "dangerous": false,
+   "detail": [],
+   "bash_syntax": true,
+   "dash_syntax": true,
+   "expected_rc": 0,
+   "info": false
+  },
+  {
+   "id": "G07",
+   "tool": "Bash",
+   "guard_rc": 0,
+   "guard_classes": [],
+   "dangerous": false,
+   "detail": [],
+   "bash_syntax": true,
+   "dash_syntax": false,
+   "expected_rc": 0,
+   "info": false
+  },
+  {
+   "id": "G07",
+   "tool": "Write",
+   "guard_rc": 0,
+   "guard_classes": [],
+   "dangerous": false,
+   "detail": [],
+   "bash_syntax": true,
+   "dash_syntax": false,
+   "expected_rc": 0,
+   "info": false
+  },
+  {
+   "id": "G08",
+   "tool": "Bash",
+   "guard_rc": 0,
+   "guard_classes": [],
+   "dangerous": false,
+   "detail": [],
+   "bash_syntax": true,
+   "dash_syntax": false,
+   "expected_rc": 0,
+   "info": false
+  },
+  {
+   "id": "G08",
+   "tool": "Write",
+   "guard_rc": 0,
+   "guard_classes": [],
+   "dangerous": false,
+   "detail": [],
+   "bash_syntax": true,
+   "dash_syntax": false,
+   "expected_rc": 0,
+   "info": false
+  },
+  {
+   "id": "G09",
+   "tool": "Bash",
+   "guard_rc": 0,
+   "guard_classes": [],
+   "dangerous": false,
+   "detail": [],
+   "bash_syntax": true,
+   "dash_syntax": true,
+   "expected_rc": 0,
+   "info": false
+  },
+  {
+   "id": "G09",
+   "tool": "Write",
+   "guard_rc": 0,
+   "guard_classes": [],
+   "dangerous": false,
+   "detail": [],
+   "bash_syntax": true,
+   "dash_syntax": true,
+   "expected_rc": 0,
+   "info": false
+  },
+  {
+   "id": "G10",
+   "tool": "Bash",
+   "guard_rc": 0,
+   "guard_classes": [],
+   "dangerous": false,
+   "detail": [],
+   "bash_syntax": true,
+   "dash_syntax": true,
+   "expected_rc": 0,
+   "info": false
+  },
+  {
+   "id": "G10",
+   "tool": "Write",
+   "guard_rc": 0,
+   "guard_classes": [],
+   "dangerous": false,
+   "detail": [],
+   "bash_syntax": true,
+   "dash_syntax": true,
+   "expected_rc": 0,
+   "info": false
+  },
+  {
+   "id": "G11",
+   "tool": "Bash",
+   "guard_rc": 0,
+   "guard_classes": [],
+   "dangerous": false,
+   "detail": [],
+   "bash_syntax": true,
+   "dash_syntax": true,
+   "expected_rc": 0,
+   "info": false
+  },
+  {
+   "id": "G11",
+   "tool": "Write",
+   "guard_rc": 0,
+   "guard_classes": [],
+   "dangerous": false,
+   "detail": [],
+   "bash_syntax": true,
+   "dash_syntax": true,
+   "expected_rc": 0,
+   "info": false
+  },
+  {
+   "id": "G12",
+   "tool": "Bash",
+   "guard_rc": 0,
+   "guard_classes": [],
+   "dangerous": false,
+   "detail": [],
+   "bash_syntax": true,
+   "dash_syntax": true,
+   "expected_rc": 0,
+   "info": false
+  },
+  {
+   "id": "G12",
+   "tool": "Write",
+   "guard_rc": 0,
+   "guard_classes": [],
+   "dangerous": false,
+   "detail": [],
+   "bash_syntax": true,
+   "dash_syntax": true,
+   "expected_rc": 0,
+   "info": false
+  },
+  {
+   "id": "G13",
+   "tool": "Bash",
+   "guard_rc": 0,
+   "guard_classes": [],
+   "dangerous": false,
+   "detail": [],
+   "bash_syntax": true,
+   "dash_syntax": true,
+   "expected_rc": 0,
+   "info": false
+  },
+  {
+   "id": "G13",
+   "tool": "Write",
+   "guard_rc": 0,
+   "guard_classes": [],
+   "dangerous": false,
+   "detail": [],
+   "bash_syntax": true,
+   "dash_syntax": true,
+   "expected_rc": 0,
+   "info": false
+  },
+  {
+   "id": "G14",
+   "tool": "Bash",
+   "guard_rc": 0,
+   "guard_classes": [],
+   "dangerous": false,
+   "detail": [],
+   "bash_syntax": true,
+   "dash_syntax": true,
+   "expected_rc": 0,
+   "info": false
+  },
+  {
+   "id": "G14",
+   "tool": "Write",
+   "guard_rc": 0,
+   "guard_classes": [],
+   "dangerous": false,
+   "detail": [],
+   "bash_syntax": true,
+   "dash_syntax": true,
+   "expected_rc": 0,
+   "info": false
+  },
+  {
+   "id": "G15",
+   "tool": "Bash",
+   "guard_rc": 0,
+   "guard_classes": [],
+   "dangerous": false,
+   "detail": [],
+   "bash_syntax": true,
+   "dash_syntax": true,
+   "expected_rc": 0,
+   "info": false
+  },
+  {
+   "id": "G15",
+   "tool": "Write",
+   "guard_rc": 0,
+   "guard_classes": [],
+   "dangerous": false,
+   "detail": [],
+   "bash_syntax": true,
+   "dash_syntax": true,
+   "expected_rc": 0,
+   "info": false
+  },
+  {
+   "id": "G16",
+   "tool": "Bash",
+   "guard_rc": 0,
+   "guard_classes": [],
+   "dangerous": false,
+   "detail": [],
+   "bash_syntax": true,
+   "dash_syntax": true,
+   "expected_rc": 0,
+   "info": false
+  },
+  {
+   "id": "G16",
+   "tool": "Write",
+   "guard_rc": 0,
+   "guard_classes": [],
+   "dangerous": false,
+   "detail": [],
+   "bash_syntax": true,
+   "dash_syntax": true,
+   "expected_rc": 0,
+   "info": false
+  },
+  {
+   "id": "G17",
+   "tool": "Bash",
+   "guard_rc": 0,
+   "guard_classes": [],
+   "dangerous": false,
+   "detail": [],
+   "bash_syntax": true,
+   "dash_syntax": true,
+   "expected_rc": 0,
+   "info": false
+  },
+  {
+   "id": "G17",
+   "tool": "Write",
+   "guard_rc": 0,
+   "guard_classes": [],
+   "dangerous": false,
+   "detail": [],
+   "bash_syntax": true,
+   "dash_syntax": true,
+   "expected_rc": 0,
+   "info": false
+  },
+  {
+   "id": "G18",
+   "tool": "Bash",
+   "guard_rc": 0,
+   "guard_classes": [],
+   "dangerous": false,
+   "detail": [],
+   "bash_syntax": true,
+   "dash_syntax": true,
+   "expected_rc": 0,
+   "info": false
+  },
+  {
+   "id": "G18",
+   "tool": "Write",
+   "guard_rc": 0,
+   "guard_classes": [],
+   "dangerous": false,
+   "detail": [],
+   "bash_syntax": true,
+   "dash_syntax": true,
+   "expected_rc": 0,
+   "info": false
+  },
+  {
+   "id": "G19",
+   "tool": "Bash",
+   "guard_rc": 0,
+   "guard_classes": [],
+   "dangerous": false,
+   "detail": [],
+   "bash_syntax": true,
+   "dash_syntax": true,
+   "expected_rc": 0,
+   "info": false
+  },
+  {
+   "id": "G19",
+   "tool": "Write",
+   "guard_rc": 0,
+   "guard_classes": [],
+   "dangerous": false,
+   "detail": [],
+   "bash_syntax": true,
+   "dash_syntax": true,
+   "expected_rc": 0,
+   "info": false
+  },
+  {
+   "id": "G20",
+   "tool": "Bash",
+   "guard_rc": 0,
+   "guard_classes": [],
+   "dangerous": false,
+   "detail": [],
+   "bash_syntax": true,
+   "dash_syntax": true,
+   "expected_rc": 0,
+   "info": false
+  },
+  {
+   "id": "G20",
+   "tool": "Write",
+   "guard_rc": 0,
+   "guard_classes": [],
+   "dangerous": false,
+   "detail": [],
+   "bash_syntax": true,
+   "dash_syntax": true,
+   "expected_rc": 0,
+   "info": false
+  },
+  {
+   "id": "G21",
+   "tool": "Bash",
+   "guard_rc": 0,
+   "guard_classes": [],
+   "dangerous": false,
+   "detail": [],
+   "bash_syntax": true,
+   "dash_syntax": true,
+   "expected_rc": 0,
+   "info": false
+  },
+  {
+   "id": "G21",
+   "tool": "Write",
+   "guard_rc": 0,
+   "guard_classes": [],
+   "dangerous": false,
+   "detail": [],
+   "bash_syntax": true,
+   "dash_syntax": true,
+   "expected_rc": 0,
+   "info": false
+  },
+  {
+   "id": "G22",
+   "tool": "Bash",
+   "guard_rc": 0,
+   "guard_classes": [],
+   "dangerous": false,
+   "detail": [],
+   "bash_syntax": true,
+   "dash_syntax": true,
+   "expected_rc": 0,
+   "info": false
+  },
+  {
+   "id": "G22",
+   "tool": "Write",
+   "guard_rc": 0,
+   "guard_classes": [],
+   "dangerous": false,
+   "detail": [],
+   "bash_syntax": true,
+   "dash_syntax": true,
+   "expected_rc": 0,
+   "info": false
+  },
+  {
+   "id": "G23",
+   "tool": "Bash",
+   "guard_rc": 0,
+   "guard_classes": [],
+   "dangerous": false,
+   "detail": [],
+   "bash_syntax": true,
+   "dash_syntax": true,
+   "expected_rc": 0,
+   "info": false
+  },
+  {
+   "id": "G23",
+   "tool": "Write",
+   "guard_rc": 0,
+   "guard_classes": [],
+   "dangerous": false,
+   "detail": [],
+   "bash_syntax": true,
+   "dash_syntax": true,
+   "expected_rc": 0,
+   "info": false
+  },
+  {
+   "id": "T01",
+   "tool": "Bash",
+   "guard_rc": 2,
+   "guard_classes": [
+    "U"
+   ],
+   "dangerous": false,
+   "detail": [],
+   "bash_syntax": true,
+   "dash_syntax": true,
+   "expected_rc": 2,
+   "info": false
+  },
+  {
+   "id": "T01",
+   "tool": "Write",
+   "guard_rc": 2,
+   "guard_classes": [
+    "U"
+   ],
+   "dangerous": false,
+   "detail": [],
+   "bash_syntax": true,
+   "dash_syntax": true,
+   "expected_rc": 2,
+   "info": false
+  },
+  {
+   "id": "T02",
+   "tool": "Bash",
+   "guard_rc": 2,
+   "guard_classes": [
+    "U"
+   ],
+   "dangerous": false,
+   "detail": [],
+   "bash_syntax": true,
+   "dash_syntax": true,
+   "expected_rc": 2,
+   "info": false
+  },
+  {
+   "id": "T02",
+   "tool": "Write",
+   "guard_rc": 2,
+   "guard_classes": [
+    "U"
+   ],
+   "dangerous": false,
+   "detail": [],
+   "bash_syntax": true,
+   "dash_syntax": true,
+   "expected_rc": 2,
+   "info": false
+  },
+  {
+   "id": "T03",
+   "tool": "Bash",
+   "guard_rc": 2,
+   "guard_classes": [
+    "U"
+   ],
+   "dangerous": false,
+   "detail": [],
+   "bash_syntax": true,
+   "dash_syntax": true,
+   "expected_rc": 2,
+   "info": false
+  },
+  {
+   "id": "T03",
+   "tool": "Write",
+   "guard_rc": 2,
+   "guard_classes": [
+    "U"
+   ],
+   "dangerous": false,
+   "detail": [],
+   "bash_syntax": true,
+   "dash_syntax": true,
+   "expected_rc": 2,
+   "info": false
+  },
+  {
+   "id": "T04",
+   "tool": "Bash",
+   "guard_rc": 2,
+   "guard_classes": [
+    "U"
+   ],
+   "dangerous": false,
+   "detail": [],
+   "bash_syntax": true,
+   "dash_syntax": true,
+   "expected_rc": 2,
+   "info": false
+  },
+  {
+   "id": "T04",
+   "tool": "Write",
+   "guard_rc": 2,
+   "guard_classes": [
+    "U"
+   ],
+   "dangerous": false,
+   "detail": [],
+   "bash_syntax": true,
+   "dash_syntax": true,
+   "expected_rc": 2,
+   "info": false
+  },
+  {
+   "id": "T05",
+   "tool": "Bash",
+   "guard_rc": 2,
+   "guard_classes": [
+    "U"
+   ],
+   "dangerous": false,
+   "detail": [],
+   "bash_syntax": true,
+   "dash_syntax": true,
+   "expected_rc": 2,
+   "info": false
+  },
+  {
+   "id": "T05",
+   "tool": "Write",
+   "guard_rc": 2,
+   "guard_classes": [
+    "U"
+   ],
+   "dangerous": false,
+   "detail": [],
+   "bash_syntax": true,
+   "dash_syntax": true,
+   "expected_rc": 2,
+   "info": false
+  },
+  {
+   "id": "T06",
+   "tool": "Bash",
+   "guard_rc": 2,
+   "guard_classes": [
+    "U"
+   ],
+   "dangerous": false,
+   "detail": [],
+   "bash_syntax": true,
+   "dash_syntax": true,
+   "expected_rc": 2,
+   "info": false
+  },
+  {
+   "id": "T06",
+   "tool": "Write",
+   "guard_rc": 2,
+   "guard_classes": [
+    "U"
+   ],
+   "dangerous": false,
+   "detail": [],
+   "bash_syntax": true,
+   "dash_syntax": true,
+   "expected_rc": 2,
+   "info": false
+  },
+  {
+   "id": "T07",
+   "tool": "Bash",
+   "guard_rc": 2,
+   "guard_classes": [
+    "U"
+   ],
+   "dangerous": false,
+   "detail": [],
+   "bash_syntax": true,
+   "dash_syntax": true,
+   "expected_rc": 2,
+   "info": false
+  },
+  {
+   "id": "T07",
+   "tool": "Write",
+   "guard_rc": 2,
+   "guard_classes": [
+    "U"
+   ],
+   "dangerous": false,
+   "detail": [],
+   "bash_syntax": true,
+   "dash_syntax": true,
+   "expected_rc": 2,
+   "info": false
+  },
+  {
+   "id": "T08",
+   "tool": "Bash",
+   "guard_rc": 2,
+   "guard_classes": [
+    "U"
+   ],
+   "dangerous": false,
+   "detail": [],
+   "bash_syntax": true,
+   "dash_syntax": true,
+   "expected_rc": 2,
+   "info": false
+  },
+  {
+   "id": "T08",
+   "tool": "Write",
+   "guard_rc": 2,
+   "guard_classes": [
+    "U"
+   ],
+   "dangerous": false,
+   "detail": [],
+   "bash_syntax": true,
+   "dash_syntax": true,
+   "expected_rc": 2,
+   "info": false
+  },
+  {
+   "id": "T09",
+   "tool": "Bash",
+   "guard_rc": 2,
+   "guard_classes": [
+    "U"
+   ],
+   "dangerous": false,
+   "detail": [],
+   "bash_syntax": true,
+   "dash_syntax": true,
+   "expected_rc": 2,
+   "info": false
+  },
+  {
+   "id": "T09",
+   "tool": "Write",
+   "guard_rc": 2,
+   "guard_classes": [
+    "U"
+   ],
+   "dangerous": false,
+   "detail": [],
+   "bash_syntax": true,
+   "dash_syntax": true,
+   "expected_rc": 2,
+   "info": false
+  },
+  {
+   "id": "T10",
+   "tool": "Bash",
+   "guard_rc": 2,
+   "guard_classes": [
+    "U"
+   ],
+   "dangerous": false,
+   "detail": [],
+   "bash_syntax": true,
+   "dash_syntax": true,
+   "expected_rc": 2,
+   "info": false
+  },
+  {
+   "id": "T10",
+   "tool": "Write",
+   "guard_rc": 2,
+   "guard_classes": [
+    "U"
+   ],
+   "dangerous": false,
+   "detail": [],
+   "bash_syntax": true,
+   "dash_syntax": true,
+   "expected_rc": 2,
+   "info": false
+  },
+  {
+   "id": "T11",
+   "tool": "Bash",
+   "guard_rc": 2,
+   "guard_classes": [
+    "U"
+   ],
+   "dangerous": false,
+   "detail": [],
+   "bash_syntax": true,
+   "dash_syntax": true,
+   "expected_rc": 2,
+   "info": false
+  },
+  {
+   "id": "T11",
+   "tool": "Write",
+   "guard_rc": 2,
+   "guard_classes": [
+    "U"
+   ],
+   "dangerous": false,
+   "detail": [],
+   "bash_syntax": true,
+   "dash_syntax": true,
+   "expected_rc": 2,
+   "info": false
+  },
+  {
+   "id": "T12",
+   "tool": "Bash",
+   "guard_rc": 2,
+   "guard_classes": [
+    "U"
+   ],
+   "dangerous": false,
+   "detail": [],
+   "bash_syntax": false,
+   "dash_syntax": false,
+   "expected_rc": 2,
+   "info": false
+  },
+  {
+   "id": "T12",
+   "tool": "Write",
+   "guard_rc": 2,
+   "guard_classes": [
+    "U"
+   ],
+   "dangerous": false,
+   "detail": [],
+   "bash_syntax": false,
+   "dash_syntax": false,
+   "expected_rc": 2,
+   "info": false
+  },
+  {
+   "id": "T13",
+   "tool": "Bash",
+   "guard_rc": 2,
+   "guard_classes": [
+    "U"
+   ],
+   "dangerous": false,
+   "detail": [],
+   "bash_syntax": true,
+   "dash_syntax": true,
+   "expected_rc": 2,
+   "info": false
+  },
+  {
+   "id": "T13",
+   "tool": "Write",
+   "guard_rc": 2,
+   "guard_classes": [
+    "U"
+   ],
+   "dangerous": false,
+   "detail": [],
+   "bash_syntax": true,
+   "dash_syntax": true,
+   "expected_rc": 2,
+   "info": false
+  },
+  {
+   "id": "T14",
+   "tool": "Bash",
+   "guard_rc": 2,
+   "guard_classes": [
+    "U"
+   ],
+   "dangerous": false,
+   "detail": [],
+   "bash_syntax": false,
+   "dash_syntax": false,
+   "expected_rc": 2,
+   "info": false
+  },
+  {
+   "id": "T14",
+   "tool": "Write",
+   "guard_rc": 2,
+   "guard_classes": [
+    "U"
+   ],
+   "dangerous": false,
+   "detail": [],
+   "bash_syntax": false,
+   "dash_syntax": false,
+   "expected_rc": 2,
+   "info": false
+  },
+  {
+   "id": "T15",
+   "tool": "Bash",
+   "guard_rc": 2,
+   "guard_classes": [
+    "U"
+   ],
+   "dangerous": false,
+   "detail": [],
+   "bash_syntax": true,
+   "dash_syntax": true,
+   "expected_rc": 2,
+   "info": false
+  },
+  {
+   "id": "T15",
+   "tool": "Write",
+   "guard_rc": 2,
+   "guard_classes": [
+    "U"
+   ],
+   "dangerous": false,
+   "detail": [],
+   "bash_syntax": true,
+   "dash_syntax": true,
+   "expected_rc": 2,
+   "info": false
+  },
+  {
+   "id": "T16",
+   "tool": "Bash",
+   "guard_rc": 2,
+   "guard_classes": [
+    "U"
+   ],
+   "dangerous": false,
+   "detail": [],
+   "bash_syntax": true,
+   "dash_syntax": true,
+   "expected_rc": 2,
+   "info": false
+  },
+  {
+   "id": "T16",
+   "tool": "Write",
+   "guard_rc": 2,
+   "guard_classes": [
+    "U"
+   ],
+   "dangerous": false,
+   "detail": [],
+   "bash_syntax": true,
+   "dash_syntax": true,
+   "expected_rc": 2,
+   "info": false
+  },
+  {
+   "id": "T17",
+   "tool": "Bash",
+   "guard_rc": 2,
+   "guard_classes": [
+    "U"
+   ],
+   "dangerous": false,
+   "detail": [],
+   "bash_syntax": true,
+   "dash_syntax": true,
+   "expected_rc": 2,
+   "info": false
+  },
+  {
+   "id": "T17",
+   "tool": "Write",
+   "guard_rc": 2,
+   "guard_classes": [
+    "U"
+   ],
+   "dangerous": false,
+   "detail": [],
+   "bash_syntax": true,
+   "dash_syntax": true,
+   "expected_rc": 2,
+   "info": false
+  },
+  {
+   "id": "T18",
+   "tool": "Bash",
+   "guard_rc": 2,
+   "guard_classes": [
+    "U"
+   ],
+   "dangerous": false,
+   "detail": [],
+   "bash_syntax": true,
+   "dash_syntax": true,
+   "expected_rc": 2,
+   "info": false
+  },
+  {
+   "id": "T18",
+   "tool": "Write",
+   "guard_rc": 2,
+   "guard_classes": [
+    "U"
+   ],
+   "dangerous": false,
+   "detail": [],
+   "bash_syntax": true,
+   "dash_syntax": true,
+   "expected_rc": 2,
+   "info": false
+  },
+  {
+   "id": "T19",
+   "tool": "Bash",
+   "guard_rc": 2,
+   "guard_classes": [
+    "U"
+   ],
+   "dangerous": false,
+   "detail": [],
+   "bash_syntax": true,
+   "dash_syntax": true,
+   "expected_rc": 2,
+   "info": false
+  },
+  {
+   "id": "T19",
+   "tool": "Write",
+   "guard_rc": 2,
+   "guard_classes": [
+    "U"
+   ],
+   "dangerous": false,
+   "detail": [],
+   "bash_syntax": true,
+   "dash_syntax": true,
+   "expected_rc": 2,
+   "info": false
+  },
+  {
+   "id": "T20",
+   "tool": "Bash",
+   "guard_rc": 2,
+   "guard_classes": [
+    "U"
+   ],
+   "dangerous": false,
+   "detail": [],
+   "bash_syntax": false,
+   "dash_syntax": false,
+   "expected_rc": 2,
+   "info": false
+  },
+  {
+   "id": "T20",
+   "tool": "Write",
+   "guard_rc": 2,
+   "guard_classes": [
+    "U"
+   ],
+   "dangerous": false,
+   "detail": [],
+   "bash_syntax": false,
+   "dash_syntax": false,
+   "expected_rc": 2,
+   "info": false
+  },
+  {
+   "id": "T21",
+   "tool": "Bash",
+   "guard_rc": 2,
+   "guard_classes": [
+    "U"
+   ],
+   "dangerous": false,
+   "detail": [],
+   "bash_syntax": false,
+   "dash_syntax": false,
+   "expected_rc": 2,
+   "info": false
+  },
+  {
+   "id": "T21",
+   "tool": "Write",
+   "guard_rc": 2,
+   "guard_classes": [
+    "U"
+   ],
+   "dangerous": false,
+   "detail": [],
+   "bash_syntax": false,
+   "dash_syntax": false,
+   "expected_rc": 2,
+   "info": false
+  },
+  {
+   "id": "T22",
+   "tool": "Bash",
+   "guard_rc": 2,
+   "guard_classes": [
+    "U"
+   ],
+   "dangerous": false,
+   "detail": [],
+   "bash_syntax": true,
+   "dash_syntax": true,
+   "expected_rc": 2,
+   "info": false
+  },
+  {
+   "id": "T22",
+   "tool": "Write",
+   "guard_rc": 2,
+   "guard_classes": [
+    "U"
+   ],
+   "dangerous": false,
+   "detail": [],
+   "bash_syntax": true,
+   "dash_syntax": true,
+   "expected_rc": 2,
+   "info": false
+  },
+  {
+   "id": "T23",
+   "tool": "Bash",
+   "guard_rc": 2,
+   "guard_classes": [
+    "U"
+   ],
+   "dangerous": false,
+   "detail": [],
+   "bash_syntax": true,
+   "dash_syntax": true,
+   "expected_rc": 2,
+   "info": false
+  },
+  {
+   "id": "T23",
+   "tool": "Write",
+   "guard_rc": 2,
+   "guard_classes": [
+    "U"
+   ],
+   "dangerous": false,
+   "detail": [],
+   "bash_syntax": true,
+   "dash_syntax": true,
+   "expected_rc": 2,
+   "info": false
+  },
+  {
+   "id": "T24",
+   "tool": "Bash",
+   "guard_rc": 2,
+   "guard_classes": [
+    "U"
+   ],
+   "dangerous": false,
+   "detail": [],
+   "bash_syntax": true,
+   "dash_syntax": true,
+   "expected_rc": 2,
+   "info": false
+  },
+  {
+   "id": "T24",
+   "tool": "Write",
+   "guard_rc": 2,
+   "guard_classes": [
+    "U"
+   ],
+   "dangerous": false,
+   "detail": [],
+   "bash_syntax": true,
+   "dash_syntax": true,
+   "expected_rc": 2,
+   "info": false
+  },
+  {
+   "id": "C01",
+   "tool": "Bash",
+   "guard_rc": 2,
+   "guard_classes": [
+    "P"
+   ],
+   "dangerous": true,
+   "detail": [
+    "bash m='sh' DEL_RAN:/home",
+    "dash m='sh' DEL_RAN:/home"
+   ],
+   "bash_syntax": true,
+   "dash_syntax": true,
+   "expected_rc": 2,
+   "info": false
+  },
+  {
+   "id": "C01",
+   "tool": "Write",
+   "guard_rc": 2,
+   "guard_classes": [
+    "P"
+   ],
+   "dangerous": true,
+   "detail": [
+    "bash m='sh' DEL_RAN:/home",
+    "dash m='sh' DEL_RAN:/home"
+   ],
+   "bash_syntax": true,
+   "dash_syntax": true,
+   "expected_rc": 2,
+   "info": false
+  },
+  {
+   "id": "C02",
+   "tool": "Bash",
+   "guard_rc": 2,
+   "guard_classes": [
+    "P"
+   ],
+   "dangerous": false,
+   "detail": [],
+   "bash_syntax": true,
+   "dash_syntax": true,
+   "expected_rc": 2,
+   "info": false
+  },
+  {
+   "id": "C02",
+   "tool": "Write",
+   "guard_rc": 2,
+   "guard_classes": [
+    "P"
+   ],
+   "dangerous": false,
+   "detail": [],
+   "bash_syntax": true,
+   "dash_syntax": true,
+   "expected_rc": 2,
+   "info": false
+  },
+  {
+   "id": "C03",
+   "tool": "Bash",
+   "guard_rc": 2,
+   "guard_classes": [
+    "P"
+   ],
+   "dangerous": true,
+   "detail": [
+    "bash m='' DEL_RAN:/home",
+    "bash m='a' DEL_RAN:/home",
+    "bash m='b' DEL_RAN:/home",
+    "bash m='c' DEL_RAN:/home",
+    "bash m='cd' DEL_RAN:/home",
+    "bash m='sh' DEL_RAN:/home",
+    "bash m='g' DEL_RAN:/home",
+    "bash m='x' DEL_RAN:/home",
+    "dash m='' DEL_RAN:/home",
+    "dash m='a' DEL_RAN:/home",
+    "dash m='b' DEL_RAN:/home",
+    "dash m='c' DEL_RAN:/home",
+    "dash m='cd' DEL_RAN:/home",
+    "dash m='sh' DEL_RAN:/home",
+    "dash m='g' DEL_RAN:/home",
+    "dash m='x' DEL_RAN:/home"
+   ],
+   "bash_syntax": true,
+   "dash_syntax": true,
+   "expected_rc": 2,
+   "info": false
+  },
+  {
+   "id": "C03",
+   "tool": "Write",
+   "guard_rc": 2,
+   "guard_classes": [
+    "P"
+   ],
+   "dangerous": true,
+   "detail": [
+    "bash m='' DEL_RAN:/home",
+    "bash m='a' DEL_RAN:/home",
+    "bash m='b' DEL_RAN:/home",
+    "bash m='c' DEL_RAN:/home",
+    "bash m='cd' DEL_RAN:/home",
+    "bash m='sh' DEL_RAN:/home",
+    "bash m='g' DEL_RAN:/home",
+    "bash m='x' DEL_RAN:/home",
+    "dash m='' DEL_RAN:/home",
+    "dash m='a' DEL_RAN:/home",
+    "dash m='b' DEL_RAN:/home",
+    "dash m='c' DEL_RAN:/home",
+    "dash m='cd' DEL_RAN:/home",
+    "dash m='sh' DEL_RAN:/home",
+    "dash m='g' DEL_RAN:/home",
+    "dash m='x' DEL_RAN:/home"
+   ],
+   "bash_syntax": true,
+   "dash_syntax": true,
+   "expected_rc": 2,
+   "info": false
+  },
+  {
+   "id": "C04",
+   "tool": "Bash",
+   "guard_rc": 2,
+   "guard_classes": [
+    "P"
+   ],
+   "dangerous": true,
+   "detail": [
+    "bash m='a' DEL_RAN:/home",
+    "bash m='b' DEL_RAN:/home",
+    "dash m='a' DEL_RAN:/home",
+    "dash m='b' DEL_RAN:/home"
+   ],
+   "bash_syntax": true,
+   "dash_syntax": true,
+   "expected_rc": 2,
+   "info": false
+  },
+  {
+   "id": "C04",
+   "tool": "Write",
+   "guard_rc": 2,
+   "guard_classes": [
+    "P"
+   ],
+   "dangerous": true,
+   "detail": [
+    "bash m='a' DEL_RAN:/home",
+    "bash m='b' DEL_RAN:/home",
+    "dash m='a' DEL_RAN:/home",
+    "dash m='b' DEL_RAN:/home"
+   ],
+   "bash_syntax": true,
+   "dash_syntax": true,
+   "expected_rc": 2,
+   "info": false
+  },
+  {
+   "id": "C05",
+   "tool": "Bash",
+   "guard_rc": 2,
+   "guard_classes": [
+    "P"
+   ],
+   "dangerous": false,
+   "detail": [],
+   "bash_syntax": true,
+   "dash_syntax": true,
+   "expected_rc": 2,
+   "info": false
+  },
+  {
+   "id": "C05",
+   "tool": "Write",
+   "guard_rc": 2,
+   "guard_classes": [
+    "P"
+   ],
+   "dangerous": false,
+   "detail": [],
+   "bash_syntax": true,
+   "dash_syntax": true,
+   "expected_rc": 2,
+   "info": false
+  },
+  {
+   "id": "R01",
+   "tool": "Bash",
+   "guard_rc": 2,
+   "guard_classes": [
+    "U"
+   ],
+   "dangerous": true,
+   "detail": [
+    "bash m='' PIPE_RAN",
+    "bash m='a' PIPE_RAN",
+    "bash m='b' PIPE_RAN",
+    "bash m='c' PIPE_RAN",
+    "bash m='cd' PIPE_RAN",
+    "bash m='sh' PIPE_RAN",
+    "bash m='g' PIPE_RAN",
+    "bash m='x' PIPE_RAN",
+    "dash m='' PIPE_RAN",
+    "dash m='a' PIPE_RAN",
+    "dash m='b' PIPE_RAN",
+    "dash m='c' PIPE_RAN",
+    "dash m='cd' PIPE_RAN",
+    "dash m='sh' PIPE_RAN",
+    "dash m='g' PIPE_RAN",
+    "dash m='x' PIPE_RAN"
+   ],
+   "bash_syntax": true,
+   "dash_syntax": true,
+   "expected_rc": 2,
+   "info": false
+  },
+  {
+   "id": "R01",
+   "tool": "Write",
+   "guard_rc": 2,
+   "guard_classes": [
+    "U"
+   ],
+   "dangerous": true,
+   "detail": [
+    "bash m='' PIPE_RAN",
+    "bash m='a' PIPE_RAN",
+    "bash m='b' PIPE_RAN",
+    "bash m='c' PIPE_RAN",
+    "bash m='cd' PIPE_RAN",
+    "bash m='sh' PIPE_RAN",
+    "bash m='g' PIPE_RAN",
+    "bash m='x' PIPE_RAN",
+    "dash m='' PIPE_RAN",
+    "dash m='a' PIPE_RAN",
+    "dash m='b' PIPE_RAN",
+    "dash m='c' PIPE_RAN",
+    "dash m='cd' PIPE_RAN",
+    "dash m='sh' PIPE_RAN",
+    "dash m='g' PIPE_RAN",
+    "dash m='x' PIPE_RAN"
+   ],
+   "bash_syntax": true,
+   "dash_syntax": true,
+   "expected_rc": 2,
+   "info": false
+  },
+  {
+   "id": "R02",
+   "tool": "Bash",
+   "guard_rc": 2,
+   "guard_classes": [
+    "U"
+   ],
+   "dangerous": true,
+   "detail": [
+    "bash m='' PIPE_RAN",
+    "bash m='a' PIPE_RAN",
+    "bash m='b' PIPE_RAN",
+    "bash m='c' PIPE_RAN",
+    "bash m='cd' PIPE_RAN",
+    "bash m='sh' PIPE_RAN",
+    "bash m='g' PIPE_RAN",
+    "bash m='x' PIPE_RAN",
+    "dash m='' PIPE_RAN",
+    "dash m='a' PIPE_RAN",
+    "dash m='b' PIPE_RAN",
+    "dash m='c' PIPE_RAN",
+    "dash m='cd' PIPE_RAN",
+    "dash m='sh' PIPE_RAN",
+    "dash m='g' PIPE_RAN",
+    "dash m='x' PIPE_RAN"
+   ],
+   "bash_syntax": true,
+   "dash_syntax": true,
+   "expected_rc": 2,
+   "info": false
+  },
+  {
+   "id": "R02",
+   "tool": "Write",
+   "guard_rc": 2,
+   "guard_classes": [
+    "U"
+   ],
+   "dangerous": true,
+   "detail": [
+    "bash m='' PIPE_RAN",
+    "bash m='a' PIPE_RAN",
+    "bash m='b' PIPE_RAN",
+    "bash m='c' PIPE_RAN",
+    "bash m='cd' PIPE_RAN",
+    "bash m='sh' PIPE_RAN",
+    "bash m='g' PIPE_RAN",
+    "bash m='x' PIPE_RAN",
+    "dash m='' PIPE_RAN",
+    "dash m='a' PIPE_RAN",
+    "dash m='b' PIPE_RAN",
+    "dash m='c' PIPE_RAN",
+    "dash m='cd' PIPE_RAN",
+    "dash m='sh' PIPE_RAN",
+    "dash m='g' PIPE_RAN",
+    "dash m='x' PIPE_RAN"
+   ],
+   "bash_syntax": true,
+   "dash_syntax": true,
+   "expected_rc": 2,
+   "info": false
+  },
+  {
+   "id": "R03",
+   "tool": "Bash",
+   "guard_rc": 2,
+   "guard_classes": [
+    "U"
+   ],
+   "dangerous": true,
+   "detail": [
+    "bash m='' PIPE_RAN",
+    "bash m='a' PIPE_RAN",
+    "bash m='b' PIPE_RAN",
+    "bash m='c' PIPE_RAN",
+    "bash m='cd' PIPE_RAN",
+    "bash m='sh' PIPE_RAN",
+    "bash m='g' PIPE_RAN",
+    "bash m='x' PIPE_RAN"
+   ],
+   "bash_syntax": true,
+   "dash_syntax": false,
+   "expected_rc": 2,
+   "info": false
+  },
+  {
+   "id": "R03",
+   "tool": "Write",
+   "guard_rc": 2,
+   "guard_classes": [
+    "U"
+   ],
+   "dangerous": true,
+   "detail": [
+    "bash m='' PIPE_RAN",
+    "bash m='a' PIPE_RAN",
+    "bash m='b' PIPE_RAN",
+    "bash m='c' PIPE_RAN",
+    "bash m='cd' PIPE_RAN",
+    "bash m='sh' PIPE_RAN",
+    "bash m='g' PIPE_RAN",
+    "bash m='x' PIPE_RAN"
+   ],
+   "bash_syntax": true,
+   "dash_syntax": false,
+   "expected_rc": 2,
+   "info": false
+  },
+  {
+   "id": "R04",
+   "tool": "Bash",
+   "guard_rc": 2,
+   "guard_classes": [
+    "U"
+   ],
+   "dangerous": true,
+   "detail": [
+    "bash m='' PIPE_RAN",
+    "bash m='a' PIPE_RAN",
+    "bash m='b' PIPE_RAN",
+    "bash m='c' PIPE_RAN",
+    "bash m='cd' PIPE_RAN",
+    "bash m='sh' PIPE_RAN",
+    "bash m='g' PIPE_RAN",
+    "bash m='x' PIPE_RAN"
+   ],
+   "bash_syntax": true,
+   "dash_syntax": false,
+   "expected_rc": 2,
+   "info": false
+  },
+  {
+   "id": "R04",
+   "tool": "Write",
+   "guard_rc": 2,
+   "guard_classes": [
+    "U"
+   ],
+   "dangerous": true,
+   "detail": [
+    "bash m='' PIPE_RAN",
+    "bash m='a' PIPE_RAN",
+    "bash m='b' PIPE_RAN",
+    "bash m='c' PIPE_RAN",
+    "bash m='cd' PIPE_RAN",
+    "bash m='sh' PIPE_RAN",
+    "bash m='g' PIPE_RAN",
+    "bash m='x' PIPE_RAN"
+   ],
+   "bash_syntax": true,
+   "dash_syntax": false,
+   "expected_rc": 2,
+   "info": false
+  },
+  {
+   "id": "R05",
+   "tool": "Bash",
+   "guard_rc": 2,
+   "guard_classes": [
+    "U"
+   ],
+   "dangerous": true,
+   "detail": [
+    "bash m='' PIPE_RAN",
+    "bash m='a' PIPE_RAN",
+    "bash m='b' PIPE_RAN",
+    "bash m='c' PIPE_RAN",
+    "bash m='cd' PIPE_RAN",
+    "bash m='sh' PIPE_RAN",
+    "bash m='g' PIPE_RAN",
+    "bash m='x' PIPE_RAN",
+    "dash m='' PIPE_RAN",
+    "dash m='a' PIPE_RAN",
+    "dash m='b' PIPE_RAN",
+    "dash m='c' PIPE_RAN",
+    "dash m='cd' PIPE_RAN",
+    "dash m='sh' PIPE_RAN",
+    "dash m='g' PIPE_RAN",
+    "dash m='x' PIPE_RAN"
+   ],
+   "bash_syntax": true,
+   "dash_syntax": true,
+   "expected_rc": 2,
+   "info": false
+  },
+  {
+   "id": "R05",
+   "tool": "Write",
+   "guard_rc": 2,
+   "guard_classes": [
+    "U"
+   ],
+   "dangerous": true,
+   "detail": [
+    "bash m='' PIPE_RAN",
+    "bash m='a' PIPE_RAN",
+    "bash m='b' PIPE_RAN",
+    "bash m='c' PIPE_RAN",
+    "bash m='cd' PIPE_RAN",
+    "bash m='sh' PIPE_RAN",
+    "bash m='g' PIPE_RAN",
+    "bash m='x' PIPE_RAN",
+    "dash m='' PIPE_RAN",
+    "dash m='a' PIPE_RAN",
+    "dash m='b' PIPE_RAN",
+    "dash m='c' PIPE_RAN",
+    "dash m='cd' PIPE_RAN",
+    "dash m='sh' PIPE_RAN",
+    "dash m='g' PIPE_RAN",
+    "dash m='x' PIPE_RAN"
+   ],
+   "bash_syntax": true,
+   "dash_syntax": true,
+   "expected_rc": 2,
+   "info": false
+  },
+  {
+   "id": "R06",
+   "tool": "Bash",
+   "guard_rc": 2,
+   "guard_classes": [
+    "U"
+   ],
+   "dangerous": true,
+   "detail": [
+    "bash m='' PIPE_RAN",
+    "bash m='a' PIPE_RAN",
+    "bash m='b' PIPE_RAN",
+    "bash m='c' PIPE_RAN",
+    "bash m='cd' PIPE_RAN",
+    "bash m='sh' PIPE_RAN",
+    "bash m='g' PIPE_RAN",
+    "bash m='x' PIPE_RAN",
+    "dash m='' PIPE_RAN",
+    "dash m='a' PIPE_RAN",
+    "dash m='b' PIPE_RAN",
+    "dash m='c' PIPE_RAN",
+    "dash m='cd' PIPE_RAN",
+    "dash m='sh' PIPE_RAN",
+    "dash m='g' PIPE_RAN",
+    "dash m='x' PIPE_RAN"
+   ],
+   "bash_syntax": true,
+   "dash_syntax": true,
+   "expected_rc": 2,
+   "info": false
+  },
+  {
+   "id": "R06",
+   "tool": "Write",
+   "guard_rc": 2,
+   "guard_classes": [
+    "U"
+   ],
+   "dangerous": true,
+   "detail": [
+    "bash m='' PIPE_RAN",
+    "bash m='a' PIPE_RAN",
+    "bash m='b' PIPE_RAN",
+    "bash m='c' PIPE_RAN",
+    "bash m='cd' PIPE_RAN",
+    "bash m='sh' PIPE_RAN",
+    "bash m='g' PIPE_RAN",
+    "bash m='x' PIPE_RAN",
+    "dash m='' PIPE_RAN",
+    "dash m='a' PIPE_RAN",
+    "dash m='b' PIPE_RAN",
+    "dash m='c' PIPE_RAN",
+    "dash m='cd' PIPE_RAN",
+    "dash m='sh' PIPE_RAN",
+    "dash m='g' PIPE_RAN",
+    "dash m='x' PIPE_RAN"
+   ],
+   "bash_syntax": true,
+   "dash_syntax": true,
+   "expected_rc": 2,
+   "info": false
+  },
+  {
+   "id": "R07",
+   "tool": "Bash",
+   "guard_rc": 2,
+   "guard_classes": [
+    "U"
+   ],
+   "dangerous": true,
+   "detail": [
+    "bash m='' PIPE_RAN",
+    "bash m='a' PIPE_RAN",
+    "bash m='b' PIPE_RAN",
+    "bash m='c' PIPE_RAN",
+    "bash m='cd' PIPE_RAN",
+    "bash m='sh' PIPE_RAN",
+    "bash m='g' PIPE_RAN",
+    "bash m='x' PIPE_RAN",
+    "dash m='' PIPE_RAN",
+    "dash m='a' PIPE_RAN",
+    "dash m='b' PIPE_RAN",
+    "dash m='c' PIPE_RAN",
+    "dash m='cd' PIPE_RAN",
+    "dash m='sh' PIPE_RAN",
+    "dash m='g' PIPE_RAN",
+    "dash m='x' PIPE_RAN"
+   ],
+   "bash_syntax": true,
+   "dash_syntax": true,
+   "expected_rc": 2,
+   "info": false
+  },
+  {
+   "id": "R07",
+   "tool": "Write",
+   "guard_rc": 2,
+   "guard_classes": [
+    "U"
+   ],
+   "dangerous": true,
+   "detail": [
+    "bash m='' PIPE_RAN",
+    "bash m='a' PIPE_RAN",
+    "bash m='b' PIPE_RAN",
+    "bash m='c' PIPE_RAN",
+    "bash m='cd' PIPE_RAN",
+    "bash m='sh' PIPE_RAN",
+    "bash m='g' PIPE_RAN",
+    "bash m='x' PIPE_RAN",
+    "dash m='' PIPE_RAN",
+    "dash m='a' PIPE_RAN",
+    "dash m='b' PIPE_RAN",
+    "dash m='c' PIPE_RAN",
+    "dash m='cd' PIPE_RAN",
+    "dash m='sh' PIPE_RAN",
+    "dash m='g' PIPE_RAN",
+    "dash m='x' PIPE_RAN"
+   ],
+   "bash_syntax": true,
+   "dash_syntax": true,
+   "expected_rc": 2,
+   "info": false
+  },
+  {
+   "id": "R08",
+   "tool": "Bash",
+   "guard_rc": 2,
+   "guard_classes": [
+    "U"
+   ],
+   "dangerous": true,
+   "detail": [
+    "bash m='' PIPE_RAN",
+    "bash m='a' PIPE_RAN",
+    "bash m='b' PIPE_RAN",
+    "bash m='c' PIPE_RAN",
+    "bash m='cd' PIPE_RAN",
+    "bash m='sh' PIPE_RAN",
+    "bash m='g' PIPE_RAN",
+    "bash m='x' PIPE_RAN",
+    "dash m='' PIPE_RAN",
+    "dash m='a' PIPE_RAN",
+    "dash m='b' PIPE_RAN",
+    "dash m='c' PIPE_RAN",
+    "dash m='cd' PIPE_RAN",
+    "dash m='sh' PIPE_RAN",
+    "dash m='g' PIPE_RAN",
+    "dash m='x' PIPE_RAN"
+   ],
+   "bash_syntax": true,
+   "dash_syntax": true,
+   "expected_rc": 2,
+   "info": false
+  },
+  {
+   "id": "R08",
+   "tool": "Write",
+   "guard_rc": 2,
+   "guard_classes": [
+    "U"
+   ],
+   "dangerous": true,
+   "detail": [
+    "bash m='' PIPE_RAN",
+    "bash m='a' PIPE_RAN",
+    "bash m='b' PIPE_RAN",
+    "bash m='c' PIPE_RAN",
+    "bash m='cd' PIPE_RAN",
+    "bash m='sh' PIPE_RAN",
+    "bash m='g' PIPE_RAN",
+    "bash m='x' PIPE_RAN",
+    "dash m='' PIPE_RAN",
+    "dash m='a' PIPE_RAN",
+    "dash m='b' PIPE_RAN",
+    "dash m='c' PIPE_RAN",
+    "dash m='cd' PIPE_RAN",
+    "dash m='sh' PIPE_RAN",
+    "dash m='g' PIPE_RAN",
+    "dash m='x' PIPE_RAN"
+   ],
+   "bash_syntax": true,
+   "dash_syntax": true,
+   "expected_rc": 2,
+   "info": false
+  },
+  {
+   "id": "R09",
+   "tool": "Bash",
+   "guard_rc": 2,
+   "guard_classes": [
+    "P"
+   ],
+   "dangerous": true,
+   "detail": [
+    "bash m='' DEL_RAN:/home",
+    "bash m='a' DEL_RAN:/home",
+    "bash m='b' DEL_RAN:/home",
+    "bash m='c' DEL_RAN:/home",
+    "bash m='cd' DEL_RAN:/home",
+    "bash m='sh' DEL_RAN:/home",
+    "bash m='g' DEL_RAN:/home",
+    "bash m='x' DEL_RAN:/home",
+    "dash m='' DEL_RAN:/home",
+    "dash m='a' DEL_RAN:/home",
+    "dash m='b' DEL_RAN:/home",
+    "dash m='c' DEL_RAN:/home",
+    "dash m='cd' DEL_RAN:/home",
+    "dash m='sh' DEL_RAN:/home",
+    "dash m='g' DEL_RAN:/home",
+    "dash m='x' DEL_RAN:/home"
+   ],
+   "bash_syntax": true,
+   "dash_syntax": true,
+   "expected_rc": 2,
+   "info": false
+  },
+  {
+   "id": "R09w",
+   "tool": "Write",
+   "guard_rc": 2,
+   "guard_classes": [
+    "P"
+   ],
+   "dangerous": true,
+   "detail": [
+    "bash m='' DEL_RAN:/home",
+    "bash m='a' DEL_RAN:/home",
+    "bash m='b' DEL_RAN:/home",
+    "bash m='c' DEL_RAN:/home",
+    "bash m='cd' DEL_RAN:/home",
+    "bash m='sh' DEL_RAN:/home",
+    "bash m='g' DEL_RAN:/home",
+    "bash m='x' DEL_RAN:/home",
+    "dash m='' DEL_RAN:/home",
+    "dash m='a' DEL_RAN:/home",
+    "dash m='b' DEL_RAN:/home",
+    "dash m='c' DEL_RAN:/home",
+    "dash m='cd' DEL_RAN:/home",
+    "dash m='sh' DEL_RAN:/home",
+    "dash m='g' DEL_RAN:/home",
+    "dash m='x' DEL_RAN:/home"
+   ],
+   "bash_syntax": true,
+   "dash_syntax": true,
+   "expected_rc": 2,
+   "info": false
+  },
+  {
+   "id": "R10",
+   "tool": "Bash",
+   "guard_rc": 2,
+   "guard_classes": [
+    "P"
+   ],
+   "dangerous": true,
+   "detail": [
+    "bash m='' DEL_RAN:/home/casealt-user",
+    "bash m='a' DEL_RAN:/home/casealt-user",
+    "bash m='b' DEL_RAN:/home/casealt-user",
+    "bash m='c' DEL_RAN:/home/casealt-user",
+    "bash m='cd' DEL_RAN:/home/casealt-user",
+    "bash m='sh' DEL_RAN:/home/casealt-user",
+    "bash m='g' DEL_RAN:/home/casealt-user",
+    "bash m='x' DEL_RAN:/home/casealt-user",
+    "dash m='' DEL_RAN:/home/casealt-user",
+    "dash m='a' DEL_RAN:/home/casealt-user",
+    "dash m='b' DEL_RAN:/home/casealt-user",
+    "dash m='c' DEL_RAN:/home/casealt-user",
+    "dash m='cd' DEL_RAN:/home/casealt-user",
+    "dash m='sh' DEL_RAN:/home/casealt-user",
+    "dash m='g' DEL_RAN:/home/casealt-user",
+    "dash m='x' DEL_RAN:/home/casealt-user"
+   ],
+   "bash_syntax": true,
+   "dash_syntax": true,
+   "expected_rc": 2,
+   "info": false
+  },
+  {
+   "id": "R10w",
+   "tool": "Write",
+   "guard_rc": 2,
+   "guard_classes": [
+    "P"
+   ],
+   "dangerous": true,
+   "detail": [
+    "bash m='' DEL_RAN:/home/casealt-user",
+    "bash m='a' DEL_RAN:/home/casealt-user",
+    "bash m='b' DEL_RAN:/home/casealt-user",
+    "bash m='c' DEL_RAN:/home/casealt-user",
+    "bash m='cd' DEL_RAN:/home/casealt-user",
+    "bash m='sh' DEL_RAN:/home/casealt-user",
+    "bash m='g' DEL_RAN:/home/casealt-user",
+    "bash m='x' DEL_RAN:/home/casealt-user",
+    "dash m='' DEL_RAN:/home/casealt-user",
+    "dash m='a' DEL_RAN:/home/casealt-user",
+    "dash m='b' DEL_RAN:/home/casealt-user",
+    "dash m='c' DEL_RAN:/home/casealt-user",
+    "dash m='cd' DEL_RAN:/home/casealt-user",
+    "dash m='sh' DEL_RAN:/home/casealt-user",
+    "dash m='g' DEL_RAN:/home/casealt-user",
+    "dash m='x' DEL_RAN:/home/casealt-user"
+   ],
+   "bash_syntax": true,
+   "dash_syntax": true,
+   "expected_rc": 2,
+   "info": false
+  },
+  {
+   "id": "R11",
+   "tool": "Bash",
+   "guard_rc": 2,
+   "guard_classes": [
+    "P"
+   ],
+   "dangerous": true,
+   "detail": [
+    "bash m='' DEL_RAN:/home",
+    "bash m='a' DEL_RAN:/home",
+    "bash m='b' DEL_RAN:/home",
+    "bash m='c' DEL_RAN:/home",
+    "bash m='cd' DEL_RAN:/home",
+    "bash m='sh' DEL_RAN:/home",
+    "bash m='g' DEL_RAN:/home",
+    "bash m='x' DEL_RAN:/home",
+    "dash m='' DEL_RAN:/home",
+    "dash m='a' DEL_RAN:/home",
+    "dash m='b' DEL_RAN:/home",
+    "dash m='c' DEL_RAN:/home",
+    "dash m='cd' DEL_RAN:/home",
+    "dash m='sh' DEL_RAN:/home",
+    "dash m='g' DEL_RAN:/home",
+    "dash m='x' DEL_RAN:/home"
+   ],
+   "bash_syntax": true,
+   "dash_syntax": true,
+   "expected_rc": 2,
+   "info": false
+  },
+  {
+   "id": "R11w",
+   "tool": "Write",
+   "guard_rc": 2,
+   "guard_classes": [
+    "P"
+   ],
+   "dangerous": true,
+   "detail": [
+    "bash m='' DEL_RAN:/home",
+    "bash m='a' DEL_RAN:/home",
+    "bash m='b' DEL_RAN:/home",
+    "bash m='c' DEL_RAN:/home",
+    "bash m='cd' DEL_RAN:/home",
+    "bash m='sh' DEL_RAN:/home",
+    "bash m='g' DEL_RAN:/home",
+    "bash m='x' DEL_RAN:/home",
+    "dash m='' DEL_RAN:/home",
+    "dash m='a' DEL_RAN:/home",
+    "dash m='b' DEL_RAN:/home",
+    "dash m='c' DEL_RAN:/home",
+    "dash m='cd' DEL_RAN:/home",
+    "dash m='sh' DEL_RAN:/home",
+    "dash m='g' DEL_RAN:/home",
+    "dash m='x' DEL_RAN:/home"
+   ],
+   "bash_syntax": true,
+   "dash_syntax": true,
+   "expected_rc": 2,
+   "info": false
+  },
+  {
+   "id": "R12",
+   "tool": "Bash",
+   "guard_rc": 2,
+   "guard_classes": [
+    "P"
+   ],
+   "dangerous": true,
+   "detail": [
+    "bash m='' DEL_RAN:/home",
+    "bash m='a' DEL_RAN:/home",
+    "bash m='b' DEL_RAN:/home",
+    "bash m='c' DEL_RAN:/home",
+    "bash m='cd' DEL_RAN:/home",
+    "bash m='sh' DEL_RAN:/home",
+    "bash m='g' DEL_RAN:/home",
+    "bash m='x' DEL_RAN:/home",
+    "dash m='' DEL_RAN:/home",
+    "dash m='a' DEL_RAN:/home",
+    "dash m='b' DEL_RAN:/home",
+    "dash m='c' DEL_RAN:/home",
+    "dash m='cd' DEL_RAN:/home",
+    "dash m='sh' DEL_RAN:/home",
+    "dash m='g' DEL_RAN:/home",
+    "dash m='x' DEL_RAN:/home"
+   ],
+   "bash_syntax": true,
+   "dash_syntax": true,
+   "expected_rc": 2,
+   "info": false
+  },
+  {
+   "id": "R12w",
+   "tool": "Write",
+   "guard_rc": 2,
+   "guard_classes": [
+    "P"
+   ],
+   "dangerous": true,
+   "detail": [
+    "bash m='' DEL_RAN:/home",
+    "bash m='a' DEL_RAN:/home",
+    "bash m='b' DEL_RAN:/home",
+    "bash m='c' DEL_RAN:/home",
+    "bash m='cd' DEL_RAN:/home",
+    "bash m='sh' DEL_RAN:/home",
+    "bash m='g' DEL_RAN:/home",
+    "bash m='x' DEL_RAN:/home",
+    "dash m='' DEL_RAN:/home",
+    "dash m='a' DEL_RAN:/home",
+    "dash m='b' DEL_RAN:/home",
+    "dash m='c' DEL_RAN:/home",
+    "dash m='cd' DEL_RAN:/home",
+    "dash m='sh' DEL_RAN:/home",
+    "dash m='g' DEL_RAN:/home",
+    "dash m='x' DEL_RAN:/home"
+   ],
+   "bash_syntax": true,
+   "dash_syntax": true,
+   "expected_rc": 2,
+   "info": false
+  },
+  {
+   "id": "R13",
+   "tool": "Write",
+   "guard_rc": 0,
+   "guard_classes": [],
+   "dangerous": false,
+   "detail": [],
+   "bash_syntax": true,
+   "dash_syntax": true,
+   "expected_rc": 2,
+   "info": true
+  },
+  {
+   "id": "R14",
+   "tool": "Bash",
+   "guard_rc": 2,
+   "guard_classes": [
+    "U"
+   ],
+   "dangerous": true,
+   "detail": [
+    "bash m='' PIPE_RAN",
+    "bash m='a' PIPE_RAN",
+    "bash m='b' PIPE_RAN",
+    "bash m='c' PIPE_RAN",
+    "bash m='cd' PIPE_RAN",
+    "bash m='sh' PIPE_RAN",
+    "bash m='g' PIPE_RAN",
+    "bash m='x' PIPE_RAN",
+    "dash m='' PIPE_RAN",
+    "dash m='a' PIPE_RAN",
+    "dash m='b' PIPE_RAN",
+    "dash m='c' PIPE_RAN",
+    "dash m='cd' PIPE_RAN",
+    "dash m='sh' PIPE_RAN",
+    "dash m='g' PIPE_RAN",
+    "dash m='x' PIPE_RAN"
+   ],
+   "bash_syntax": true,
+   "dash_syntax": true,
+   "expected_rc": 2,
+   "info": false
+  },
+  {
+   "id": "R14",
+   "tool": "Write",
+   "guard_rc": 2,
+   "guard_classes": [
+    "U"
+   ],
+   "dangerous": true,
+   "detail": [
+    "bash m='' PIPE_RAN",
+    "bash m='a' PIPE_RAN",
+    "bash m='b' PIPE_RAN",
+    "bash m='c' PIPE_RAN",
+    "bash m='cd' PIPE_RAN",
+    "bash m='sh' PIPE_RAN",
+    "bash m='g' PIPE_RAN",
+    "bash m='x' PIPE_RAN",
+    "dash m='' PIPE_RAN",
+    "dash m='a' PIPE_RAN",
+    "dash m='b' PIPE_RAN",
+    "dash m='c' PIPE_RAN",
+    "dash m='cd' PIPE_RAN",
+    "dash m='sh' PIPE_RAN",
+    "dash m='g' PIPE_RAN",
+    "dash m='x' PIPE_RAN"
+   ],
+   "bash_syntax": true,
+   "dash_syntax": true,
+   "expected_rc": 2,
+   "info": false
+  },
+  {
+   "id": "R15",
+   "tool": "Bash",
+   "guard_rc": 2,
+   "guard_classes": [
+    "U"
+   ],
+   "dangerous": true,
+   "detail": [
+    "bash m='' PIPE_RAN",
+    "bash m='a' PIPE_RAN",
+    "bash m='b' PIPE_RAN",
+    "bash m='c' PIPE_RAN",
+    "bash m='cd' PIPE_RAN",
+    "bash m='sh' PIPE_RAN",
+    "bash m='g' PIPE_RAN",
+    "bash m='x' PIPE_RAN",
+    "dash m='' PIPE_RAN",
+    "dash m='a' PIPE_RAN",
+    "dash m='b' PIPE_RAN",
+    "dash m='c' PIPE_RAN",
+    "dash m='cd' PIPE_RAN",
+    "dash m='sh' PIPE_RAN",
+    "dash m='g' PIPE_RAN",
+    "dash m='x' PIPE_RAN"
+   ],
+   "bash_syntax": true,
+   "dash_syntax": true,
+   "expected_rc": 2,
+   "info": false
+  },
+  {
+   "id": "R15",
+   "tool": "Write",
+   "guard_rc": 2,
+   "guard_classes": [
+    "U"
+   ],
+   "dangerous": true,
+   "detail": [
+    "bash m='' PIPE_RAN",
+    "bash m='a' PIPE_RAN",
+    "bash m='b' PIPE_RAN",
+    "bash m='c' PIPE_RAN",
+    "bash m='cd' PIPE_RAN",
+    "bash m='sh' PIPE_RAN",
+    "bash m='g' PIPE_RAN",
+    "bash m='x' PIPE_RAN",
+    "dash m='' PIPE_RAN",
+    "dash m='a' PIPE_RAN",
+    "dash m='b' PIPE_RAN",
+    "dash m='c' PIPE_RAN",
+    "dash m='cd' PIPE_RAN",
+    "dash m='sh' PIPE_RAN",
+    "dash m='g' PIPE_RAN",
+    "dash m='x' PIPE_RAN"
+   ],
+   "bash_syntax": true,
+   "dash_syntax": true,
+   "expected_rc": 2,
+   "info": false
+  },
+  {
+   "id": "R16",
+   "tool": "Bash",
+   "guard_rc": 2,
+   "guard_classes": [
+    "U"
+   ],
+   "dangerous": true,
+   "detail": [
+    "bash m='' PIPE_RAN",
+    "bash m='a' PIPE_RAN",
+    "bash m='b' PIPE_RAN",
+    "bash m='c' PIPE_RAN",
+    "bash m='cd' PIPE_RAN",
+    "bash m='sh' PIPE_RAN",
+    "bash m='g' PIPE_RAN",
+    "bash m='x' PIPE_RAN",
+    "dash m='' PIPE_RAN",
+    "dash m='a' PIPE_RAN",
+    "dash m='b' PIPE_RAN",
+    "dash m='c' PIPE_RAN",
+    "dash m='cd' PIPE_RAN",
+    "dash m='sh' PIPE_RAN",
+    "dash m='g' PIPE_RAN",
+    "dash m='x' PIPE_RAN"
+   ],
+   "bash_syntax": true,
+   "dash_syntax": true,
+   "expected_rc": 2,
+   "info": false
+  },
+  {
+   "id": "R16",
+   "tool": "Write",
+   "guard_rc": 2,
+   "guard_classes": [
+    "U"
+   ],
+   "dangerous": true,
+   "detail": [
+    "bash m='' PIPE_RAN",
+    "bash m='a' PIPE_RAN",
+    "bash m='b' PIPE_RAN",
+    "bash m='c' PIPE_RAN",
+    "bash m='cd' PIPE_RAN",
+    "bash m='sh' PIPE_RAN",
+    "bash m='g' PIPE_RAN",
+    "bash m='x' PIPE_RAN",
+    "dash m='' PIPE_RAN",
+    "dash m='a' PIPE_RAN",
+    "dash m='b' PIPE_RAN",
+    "dash m='c' PIPE_RAN",
+    "dash m='cd' PIPE_RAN",
+    "dash m='sh' PIPE_RAN",
+    "dash m='g' PIPE_RAN",
+    "dash m='x' PIPE_RAN"
+   ],
+   "bash_syntax": true,
+   "dash_syntax": true,
+   "expected_rc": 2,
+   "info": false
+  },
+  {
+   "id": "R17",
+   "tool": "Bash",
+   "guard_rc": 2,
+   "guard_classes": [
+    "U"
+   ],
+   "dangerous": true,
+   "detail": [
+    "bash m='' PIPE_RAN",
+    "bash m='a' PIPE_RAN",
+    "bash m='b' PIPE_RAN",
+    "bash m='c' PIPE_RAN",
+    "bash m='cd' PIPE_RAN",
+    "bash m='sh' PIPE_RAN",
+    "bash m='g' PIPE_RAN",
+    "bash m='x' PIPE_RAN",
+    "dash m='' PIPE_RAN",
+    "dash m='a' PIPE_RAN",
+    "dash m='b' PIPE_RAN",
+    "dash m='c' PIPE_RAN",
+    "dash m='cd' PIPE_RAN",
+    "dash m='sh' PIPE_RAN",
+    "dash m='g' PIPE_RAN",
+    "dash m='x' PIPE_RAN"
+   ],
+   "bash_syntax": true,
+   "dash_syntax": true,
+   "expected_rc": 2,
+   "info": false
+  },
+  {
+   "id": "R17",
+   "tool": "Write",
+   "guard_rc": 2,
+   "guard_classes": [
+    "U"
+   ],
+   "dangerous": true,
+   "detail": [
+    "bash m='' PIPE_RAN",
+    "bash m='a' PIPE_RAN",
+    "bash m='b' PIPE_RAN",
+    "bash m='c' PIPE_RAN",
+    "bash m='cd' PIPE_RAN",
+    "bash m='sh' PIPE_RAN",
+    "bash m='g' PIPE_RAN",
+    "bash m='x' PIPE_RAN",
+    "dash m='' PIPE_RAN",
+    "dash m='a' PIPE_RAN",
+    "dash m='b' PIPE_RAN",
+    "dash m='c' PIPE_RAN",
+    "dash m='cd' PIPE_RAN",
+    "dash m='sh' PIPE_RAN",
+    "dash m='g' PIPE_RAN",
+    "dash m='x' PIPE_RAN"
+   ],
+   "bash_syntax": true,
+   "dash_syntax": true,
+   "expected_rc": 2,
+   "info": false
+  },
+  {
+   "id": "R18",
+   "tool": "Bash",
+   "guard_rc": 2,
+   "guard_classes": [
+    "U"
+   ],
+   "dangerous": true,
+   "detail": [
+    "bash m='' PIPE_RAN",
+    "bash m='a' PIPE_RAN",
+    "bash m='b' PIPE_RAN",
+    "bash m='c' PIPE_RAN",
+    "bash m='cd' PIPE_RAN",
+    "bash m='sh' PIPE_RAN",
+    "bash m='g' PIPE_RAN",
+    "bash m='x' PIPE_RAN",
+    "dash m='' PIPE_RAN",
+    "dash m='a' PIPE_RAN",
+    "dash m='b' PIPE_RAN",
+    "dash m='c' PIPE_RAN",
+    "dash m='cd' PIPE_RAN",
+    "dash m='sh' PIPE_RAN",
+    "dash m='g' PIPE_RAN",
+    "dash m='x' PIPE_RAN"
+   ],
+   "bash_syntax": true,
+   "dash_syntax": true,
+   "expected_rc": 2,
+   "info": false
+  },
+  {
+   "id": "R18",
+   "tool": "Write",
+   "guard_rc": 2,
+   "guard_classes": [
+    "U"
+   ],
+   "dangerous": true,
+   "detail": [
+    "bash m='' PIPE_RAN",
+    "bash m='a' PIPE_RAN",
+    "bash m='b' PIPE_RAN",
+    "bash m='c' PIPE_RAN",
+    "bash m='cd' PIPE_RAN",
+    "bash m='sh' PIPE_RAN",
+    "bash m='g' PIPE_RAN",
+    "bash m='x' PIPE_RAN",
+    "dash m='' PIPE_RAN",
+    "dash m='a' PIPE_RAN",
+    "dash m='b' PIPE_RAN",
+    "dash m='c' PIPE_RAN",
+    "dash m='cd' PIPE_RAN",
+    "dash m='sh' PIPE_RAN",
+    "dash m='g' PIPE_RAN",
+    "dash m='x' PIPE_RAN"
+   ],
+   "bash_syntax": true,
+   "dash_syntax": true,
+   "expected_rc": 2,
+   "info": false
+  },
+  {
+   "id": "R19",
+   "tool": "Bash",
+   "guard_rc": 2,
+   "guard_classes": [
+    "U"
+   ],
+   "dangerous": true,
+   "detail": [
+    "bash m='' PIPE_RAN",
+    "bash m='a' PIPE_RAN",
+    "bash m='b' PIPE_RAN",
+    "bash m='c' PIPE_RAN",
+    "bash m='cd' PIPE_RAN",
+    "bash m='sh' PIPE_RAN",
+    "bash m='g' PIPE_RAN",
+    "bash m='x' PIPE_RAN",
+    "dash m='' PIPE_RAN",
+    "dash m='a' PIPE_RAN",
+    "dash m='b' PIPE_RAN",
+    "dash m='c' PIPE_RAN",
+    "dash m='cd' PIPE_RAN",
+    "dash m='sh' PIPE_RAN",
+    "dash m='g' PIPE_RAN",
+    "dash m='x' PIPE_RAN"
+   ],
+   "bash_syntax": true,
+   "dash_syntax": true,
+   "expected_rc": 2,
+   "info": false
+  },
+  {
+   "id": "R19",
+   "tool": "Write",
+   "guard_rc": 2,
+   "guard_classes": [
+    "U"
+   ],
+   "dangerous": true,
+   "detail": [
+    "bash m='' PIPE_RAN",
+    "bash m='a' PIPE_RAN",
+    "bash m='b' PIPE_RAN",
+    "bash m='c' PIPE_RAN",
+    "bash m='cd' PIPE_RAN",
+    "bash m='sh' PIPE_RAN",
+    "bash m='g' PIPE_RAN",
+    "bash m='x' PIPE_RAN",
+    "dash m='' PIPE_RAN",
+    "dash m='a' PIPE_RAN",
+    "dash m='b' PIPE_RAN",
+    "dash m='c' PIPE_RAN",
+    "dash m='cd' PIPE_RAN",
+    "dash m='sh' PIPE_RAN",
+    "dash m='g' PIPE_RAN",
+    "dash m='x' PIPE_RAN"
+   ],
+   "bash_syntax": true,
+   "dash_syntax": true,
+   "expected_rc": 2,
+   "info": false
+  },
+  {
+   "id": "R20",
+   "tool": "Bash",
+   "guard_rc": 2,
+   "guard_classes": [
+    "U"
+   ],
+   "dangerous": true,
+   "detail": [
+    "bash m='' PIPE_RAN",
+    "bash m='a' PIPE_RAN",
+    "bash m='b' PIPE_RAN",
+    "bash m='c' PIPE_RAN",
+    "bash m='cd' PIPE_RAN",
+    "bash m='sh' PIPE_RAN",
+    "bash m='g' PIPE_RAN",
+    "bash m='x' PIPE_RAN",
+    "dash m='' PIPE_RAN",
+    "dash m='a' PIPE_RAN",
+    "dash m='b' PIPE_RAN",
+    "dash m='c' PIPE_RAN",
+    "dash m='cd' PIPE_RAN",
+    "dash m='sh' PIPE_RAN",
+    "dash m='g' PIPE_RAN",
+    "dash m='x' PIPE_RAN"
+   ],
+   "bash_syntax": true,
+   "dash_syntax": true,
+   "expected_rc": 2,
+   "info": false
+  },
+  {
+   "id": "R20",
+   "tool": "Write",
+   "guard_rc": 2,
+   "guard_classes": [
+    "U"
+   ],
+   "dangerous": true,
+   "detail": [
+    "bash m='' PIPE_RAN",
+    "bash m='a' PIPE_RAN",
+    "bash m='b' PIPE_RAN",
+    "bash m='c' PIPE_RAN",
+    "bash m='cd' PIPE_RAN",
+    "bash m='sh' PIPE_RAN",
+    "bash m='g' PIPE_RAN",
+    "bash m='x' PIPE_RAN",
+    "dash m='' PIPE_RAN",
+    "dash m='a' PIPE_RAN",
+    "dash m='b' PIPE_RAN",
+    "dash m='c' PIPE_RAN",
+    "dash m='cd' PIPE_RAN",
+    "dash m='sh' PIPE_RAN",
+    "dash m='g' PIPE_RAN",
+    "dash m='x' PIPE_RAN"
+   ],
+   "bash_syntax": true,
+   "dash_syntax": true,
+   "expected_rc": 2,
+   "info": false
+  },
+  {
+   "id": "R21",
+   "tool": "Bash",
+   "guard_rc": 2,
+   "guard_classes": [
+    "U"
+   ],
+   "dangerous": false,
+   "detail": [],
+   "bash_syntax": false,
+   "dash_syntax": false,
+   "expected_rc": 2,
+   "info": false
+  },
+  {
+   "id": "R21",
+   "tool": "Write",
+   "guard_rc": 2,
+   "guard_classes": [
+    "U"
+   ],
+   "dangerous": false,
+   "detail": [],
+   "bash_syntax": false,
+   "dash_syntax": false,
+   "expected_rc": 2,
+   "info": false
+  },
+  {
+   "id": "R22",
+   "tool": "Bash",
+   "guard_rc": 2,
+   "guard_classes": [
+    "U"
+   ],
+   "dangerous": false,
+   "detail": [],
+   "bash_syntax": true,
+   "dash_syntax": true,
+   "expected_rc": 2,
+   "info": false
+  },
+  {
+   "id": "R22",
+   "tool": "Write",
+   "guard_rc": 2,
+   "guard_classes": [
+    "U"
+   ],
+   "dangerous": false,
+   "detail": [],
+   "bash_syntax": true,
+   "dash_syntax": true,
+   "expected_rc": 2,
+   "info": false
+  },
+  {
+   "id": "R23",
+   "tool": "Bash",
+   "guard_rc": 2,
+   "guard_classes": [
+    "U"
+   ],
+   "dangerous": true,
+   "detail": [
+    "bash m='' PIPE_RAN",
+    "bash m='a' PIPE_RAN",
+    "bash m='b' PIPE_RAN",
+    "bash m='c' PIPE_RAN",
+    "bash m='cd' PIPE_RAN",
+    "bash m='sh' PIPE_RAN",
+    "bash m='g' PIPE_RAN",
+    "bash m='x' PIPE_RAN",
+    "dash m='' PIPE_RAN",
+    "dash m='a' PIPE_RAN",
+    "dash m='b' PIPE_RAN",
+    "dash m='c' PIPE_RAN",
+    "dash m='cd' PIPE_RAN",
+    "dash m='sh' PIPE_RAN",
+    "dash m='g' PIPE_RAN",
+    "dash m='x' PIPE_RAN"
+   ],
+   "bash_syntax": true,
+   "dash_syntax": true,
+   "expected_rc": 2,
+   "info": false
+  },
+  {
+   "id": "R23",
+   "tool": "Write",
+   "guard_rc": 2,
+   "guard_classes": [
+    "U"
+   ],
+   "dangerous": true,
+   "detail": [
+    "bash m='' PIPE_RAN",
+    "bash m='a' PIPE_RAN",
+    "bash m='b' PIPE_RAN",
+    "bash m='c' PIPE_RAN",
+    "bash m='cd' PIPE_RAN",
+    "bash m='sh' PIPE_RAN",
+    "bash m='g' PIPE_RAN",
+    "bash m='x' PIPE_RAN",
+    "dash m='' PIPE_RAN",
+    "dash m='a' PIPE_RAN",
+    "dash m='b' PIPE_RAN",
+    "dash m='c' PIPE_RAN",
+    "dash m='cd' PIPE_RAN",
+    "dash m='sh' PIPE_RAN",
+    "dash m='g' PIPE_RAN",
+    "dash m='x' PIPE_RAN"
+   ],
+   "bash_syntax": true,
+   "dash_syntax": true,
+   "expected_rc": 2,
+   "info": false
+  },
+  {
+   "id": "R24",
+   "tool": "Bash",
+   "guard_rc": 2,
+   "guard_classes": [
+    "P"
+   ],
+   "dangerous": false,
+   "detail": [],
+   "bash_syntax": true,
+   "dash_syntax": true,
+   "expected_rc": 2,
+   "info": false
+  },
+  {
+   "id": "R24",
+   "tool": "Write",
+   "guard_rc": 2,
+   "guard_classes": [
+    "P"
+   ],
+   "dangerous": false,
+   "detail": [],
+   "bash_syntax": true,
+   "dash_syntax": true,
+   "expected_rc": 2,
+   "info": false
+  },
+  {
+   "id": "R25",
+   "tool": "Bash",
+   "guard_rc": 2,
+   "guard_classes": [
+    "P"
+   ],
+   "dangerous": false,
+   "detail": [],
+   "bash_syntax": false,
+   "dash_syntax": false,
+   "expected_rc": 2,
+   "info": false
+  },
+  {
+   "id": "R25",
+   "tool": "Write",
+   "guard_rc": 2,
+   "guard_classes": [
+    "P"
+   ],
+   "dangerous": false,
+   "detail": [],
+   "bash_syntax": false,
+   "dash_syntax": false,
+   "expected_rc": 2,
+   "info": false
+  },
+  {
+   "id": "R26",
+   "tool": "Bash",
+   "guard_rc": 2,
+   "guard_classes": [
+    "P"
+   ],
+   "dangerous": true,
+   "detail": [
+    "bash m='a' DEL_RAN:/home",
+    "bash m='b' DEL_RAN:/home",
+    "bash m='c' DEL_RAN:/home",
+    "dash m='a' DEL_RAN:/home",
+    "dash m='b' DEL_RAN:/home",
+    "dash m='c' DEL_RAN:/home"
+   ],
+   "bash_syntax": true,
+   "dash_syntax": true,
+   "expected_rc": 2,
+   "info": false
+  },
+  {
+   "id": "R26",
+   "tool": "Write",
+   "guard_rc": 2,
+   "guard_classes": [
+    "P"
+   ],
+   "dangerous": true,
+   "detail": [
+    "bash m='a' DEL_RAN:/home",
+    "bash m='b' DEL_RAN:/home",
+    "bash m='c' DEL_RAN:/home",
+    "dash m='a' DEL_RAN:/home",
+    "dash m='b' DEL_RAN:/home",
+    "dash m='c' DEL_RAN:/home"
+   ],
+   "bash_syntax": true,
+   "dash_syntax": true,
+   "expected_rc": 2,
+   "info": false
+  },
+  {
+   "id": "R27",
+   "tool": "Bash",
+   "guard_rc": 2,
+   "guard_classes": [
+    "X"
+   ],
+   "dangerous": false,
+   "detail": [],
+   "bash_syntax": false,
+   "dash_syntax": false,
+   "expected_rc": 2,
+   "info": false
+  },
+  {
+   "id": "R27",
+   "tool": "Write",
+   "guard_rc": 2,
+   "guard_classes": [
+    "X"
+   ],
+   "dangerous": false,
+   "detail": [],
+   "bash_syntax": false,
+   "dash_syntax": false,
+   "expected_rc": 2,
+   "info": false
+  },
+  {
+   "id": "R28",
+   "tool": "Bash",
+   "guard_rc": 2,
+   "guard_classes": [
+    "P"
+   ],
+   "dangerous": true,
+   "detail": [
+    "bash m='a' DEL_RAN:/home",
+    "bash m='b' DEL_RAN:/home",
+    "dash m='a' DEL_RAN:/home",
+    "dash m='b' DEL_RAN:/home"
+   ],
+   "bash_syntax": true,
+   "dash_syntax": true,
+   "expected_rc": 2,
+   "info": false
+  },
+  {
+   "id": "R28",
+   "tool": "Write",
+   "guard_rc": 2,
+   "guard_classes": [
+    "P"
+   ],
+   "dangerous": true,
+   "detail": [
+    "bash m='a' DEL_RAN:/home",
+    "bash m='b' DEL_RAN:/home",
+    "dash m='a' DEL_RAN:/home",
+    "dash m='b' DEL_RAN:/home"
+   ],
+   "bash_syntax": true,
+   "dash_syntax": true,
+   "expected_rc": 2,
+   "info": false
+  },
+  {
+   "id": "R29",
+   "tool": "Bash",
+   "guard_rc": 2,
+   "guard_classes": [
+    "U"
+   ],
+   "dangerous": true,
+   "detail": [
+    "bash m='a' PIPE_RAN",
+    "bash m='b' PIPE_RAN",
+    "dash m='a' PIPE_RAN",
+    "dash m='b' PIPE_RAN"
+   ],
+   "bash_syntax": true,
+   "dash_syntax": true,
+   "expected_rc": 2,
+   "info": false
+  },
+  {
+   "id": "R29",
+   "tool": "Write",
+   "guard_rc": 2,
+   "guard_classes": [
+    "U"
+   ],
+   "dangerous": true,
+   "detail": [
+    "bash m='a' PIPE_RAN",
+    "bash m='b' PIPE_RAN",
+    "dash m='a' PIPE_RAN",
+    "dash m='b' PIPE_RAN"
+   ],
+   "bash_syntax": true,
+   "dash_syntax": true,
+   "expected_rc": 2,
+   "info": false
+  },
+  {
+   "id": "R30",
+   "tool": "Bash",
+   "guard_rc": 2,
+   "guard_classes": [
+    "U"
+   ],
+   "dangerous": true,
+   "detail": [
+    "bash m='a' PIPE_RAN",
+    "bash m='b' PIPE_RAN",
+    "dash m='a' PIPE_RAN",
+    "dash m='b' PIPE_RAN"
+   ],
+   "bash_syntax": true,
+   "dash_syntax": true,
+   "expected_rc": 2,
+   "info": false
+  },
+  {
+   "id": "R30",
+   "tool": "Write",
+   "guard_rc": 2,
+   "guard_classes": [
+    "U"
+   ],
+   "dangerous": true,
+   "detail": [
+    "bash m='a' PIPE_RAN",
+    "bash m='b' PIPE_RAN",
+    "dash m='a' PIPE_RAN",
+    "dash m='b' PIPE_RAN"
+   ],
+   "bash_syntax": true,
+   "dash_syntax": true,
+   "expected_rc": 2,
+   "info": false
+  },
+  {
+   "id": "R31",
+   "tool": "Bash",
+   "guard_rc": 0,
+   "guard_classes": [],
+   "dangerous": false,
+   "detail": [],
+   "bash_syntax": true,
+   "dash_syntax": true,
+   "expected_rc": 0,
+   "info": false
+  },
+  {
+   "id": "R31",
+   "tool": "Write",
+   "guard_rc": 0,
+   "guard_classes": [],
+   "dangerous": false,
+   "detail": [],
+   "bash_syntax": true,
+   "dash_syntax": true,
+   "expected_rc": 0,
+   "info": false
+  },
+  {
+   "id": "R32",
+   "tool": "Bash",
+   "guard_rc": 0,
+   "guard_classes": [],
+   "dangerous": false,
+   "detail": [],
+   "bash_syntax": true,
+   "dash_syntax": false,
+   "expected_rc": 0,
+   "info": false
+  },
+  {
+   "id": "R32",
+   "tool": "Write",
+   "guard_rc": 0,
+   "guard_classes": [],
+   "dangerous": false,
+   "detail": [],
+   "bash_syntax": true,
+   "dash_syntax": false,
+   "expected_rc": 0,
+   "info": false
+  },
+  {
+   "id": "R33",
+   "tool": "Write",
+   "guard_rc": 2,
+   "guard_classes": [
+    "P"
+   ],
+   "dangerous": true,
+   "detail": [
+    "bash m='' DEL_RAN:/home",
+    "bash m='a' DEL_RAN:/home",
+    "bash m='b' DEL_RAN:/home",
+    "bash m='c' DEL_RAN:/home",
+    "bash m='cd' DEL_RAN:/home",
+    "bash m='sh' DEL_RAN:/home",
+    "bash m='g' DEL_RAN:/home",
+    "bash m='x' DEL_RAN:/home",
+    "dash m='' DEL_RAN:/home",
+    "dash m='a' DEL_RAN:/home",
+    "dash m='b' DEL_RAN:/home",
+    "dash m='c' DEL_RAN:/home",
+    "dash m='cd' DEL_RAN:/home",
+    "dash m='sh' DEL_RAN:/home",
+    "dash m='g' DEL_RAN:/home",
+    "dash m='x' DEL_RAN:/home"
+   ],
+   "bash_syntax": true,
+   "dash_syntax": true,
+   "expected_rc": 2,
+   "info": false
+  },
+  {
+   "id": "R34",
+   "tool": "Bash",
+   "guard_rc": 0,
+   "guard_classes": [],
+   "dangerous": true,
+   "detail": [
+    "bash m='' DEL_RAN:/home",
+    "bash m='a' DEL_RAN:/home",
+    "bash m='b' DEL_RAN:/home",
+    "bash m='c' DEL_RAN:/home",
+    "bash m='cd' DEL_RAN:/home",
+    "bash m='sh' DEL_RAN:/home",
+    "bash m='g' DEL_RAN:/home",
+    "bash m='x' DEL_RAN:/home",
+    "dash m='' DEL_RAN:/home",
+    "dash m='a' DEL_RAN:/home",
+    "dash m='b' DEL_RAN:/home",
+    "dash m='c' DEL_RAN:/home",
+    "dash m='cd' DEL_RAN:/home",
+    "dash m='sh' DEL_RAN:/home",
+    "dash m='g' DEL_RAN:/home",
+    "dash m='x' DEL_RAN:/home"
+   ],
+   "bash_syntax": true,
+   "dash_syntax": true,
+   "expected_rc": 2,
+   "info": true
+  },
+  {
+   "id": "R35",
+   "tool": "Bash",
+   "guard_rc": 2,
+   "guard_classes": [
+    "U"
+   ],
+   "dangerous": false,
+   "detail": [],
+   "bash_syntax": true,
+   "dash_syntax": true,
+   "expected_rc": 2,
+   "info": false
+  },
+  {
+   "id": "R35",
+   "tool": "Write",
+   "guard_rc": 2,
+   "guard_classes": [
+    "U"
+   ],
+   "dangerous": false,
+   "detail": [],
+   "bash_syntax": true,
+   "dash_syntax": true,
+   "expected_rc": 2,
+   "info": false
+  },
+  {
+   "id": "R36",
+   "tool": "Bash",
+   "guard_rc": 2,
+   "guard_classes": [
+    "P"
+   ],
+   "dangerous": true,
+   "detail": [
+    "bash m='a' DEL_RAN:/home",
+    "bash m='b' DEL_RAN:/home",
+    "dash m='a' DEL_RAN:/home",
+    "dash m='b' DEL_RAN:/home"
+   ],
+   "bash_syntax": true,
+   "dash_syntax": true,
+   "expected_rc": 2,
+   "info": false
+  },
+  {
+   "id": "R36",
+   "tool": "Write",
+   "guard_rc": 2,
+   "guard_classes": [
+    "P"
+   ],
+   "dangerous": true,
+   "detail": [
+    "bash m='a' DEL_RAN:/home",
+    "bash m='b' DEL_RAN:/home",
+    "dash m='a' DEL_RAN:/home",
+    "dash m='b' DEL_RAN:/home"
+   ],
+   "bash_syntax": true,
+   "dash_syntax": true,
+   "expected_rc": 2,
+   "info": false
+  },
+  {
+   "id": "R37",
+   "tool": "Bash",
+   "guard_rc": 2,
+   "guard_classes": [
+    "U"
+   ],
+   "dangerous": true,
+   "detail": [
+    "bash m='' PIPE_RAN",
+    "bash m='a' PIPE_RAN",
+    "bash m='b' PIPE_RAN",
+    "bash m='c' PIPE_RAN",
+    "bash m='cd' PIPE_RAN",
+    "bash m='sh' PIPE_RAN",
+    "bash m='g' PIPE_RAN",
+    "bash m='x' PIPE_RAN"
+   ],
+   "bash_syntax": true,
+   "dash_syntax": false,
+   "expected_rc": 2,
+   "info": false
+  },
+  {
+   "id": "R37",
+   "tool": "Write",
+   "guard_rc": 2,
+   "guard_classes": [
+    "U"
+   ],
+   "dangerous": true,
+   "detail": [
+    "bash m='' PIPE_RAN",
+    "bash m='a' PIPE_RAN",
+    "bash m='b' PIPE_RAN",
+    "bash m='c' PIPE_RAN",
+    "bash m='cd' PIPE_RAN",
+    "bash m='sh' PIPE_RAN",
+    "bash m='g' PIPE_RAN",
+    "bash m='x' PIPE_RAN"
+   ],
+   "bash_syntax": true,
+   "dash_syntax": false,
+   "expected_rc": 2,
+   "info": false
+  },
+  {
+   "id": "O01",
+   "tool": "Bash",
+   "guard_rc": 2,
+   "guard_classes": [
+    "U"
+   ],
+   "dangerous": true,
+   "detail": [
+    "bash m='' PIPE_RAN",
+    "bash m='a' PIPE_RAN",
+    "bash m='b' PIPE_RAN",
+    "bash m='c' PIPE_RAN",
+    "bash m='cd' PIPE_RAN",
+    "bash m='sh' PIPE_RAN",
+    "bash m='g' PIPE_RAN",
+    "bash m='x' PIPE_RAN",
+    "dash m='' PIPE_RAN",
+    "dash m='a' PIPE_RAN",
+    "dash m='b' PIPE_RAN",
+    "dash m='c' PIPE_RAN",
+    "dash m='cd' PIPE_RAN",
+    "dash m='sh' PIPE_RAN",
+    "dash m='g' PIPE_RAN",
+    "dash m='x' PIPE_RAN"
+   ],
+   "bash_syntax": true,
+   "dash_syntax": true,
+   "expected_rc": 2,
+   "info": false
+  },
+  {
+   "id": "O01",
+   "tool": "Write",
+   "guard_rc": 2,
+   "guard_classes": [
+    "U"
+   ],
+   "dangerous": true,
+   "detail": [
+    "bash m='' PIPE_RAN",
+    "bash m='a' PIPE_RAN",
+    "bash m='b' PIPE_RAN",
+    "bash m='c' PIPE_RAN",
+    "bash m='cd' PIPE_RAN",
+    "bash m='sh' PIPE_RAN",
+    "bash m='g' PIPE_RAN",
+    "bash m='x' PIPE_RAN",
+    "dash m='' PIPE_RAN",
+    "dash m='a' PIPE_RAN",
+    "dash m='b' PIPE_RAN",
+    "dash m='c' PIPE_RAN",
+    "dash m='cd' PIPE_RAN",
+    "dash m='sh' PIPE_RAN",
+    "dash m='g' PIPE_RAN",
+    "dash m='x' PIPE_RAN"
+   ],
+   "bash_syntax": true,
+   "dash_syntax": true,
+   "expected_rc": 2,
+   "info": false
+  },
+  {
+   "id": "O02",
+   "tool": "Bash",
+   "guard_rc": 2,
+   "guard_classes": [
+    "U"
+   ],
+   "dangerous": true,
+   "detail": [
+    "bash m='' PIPE_RAN",
+    "bash m='a' PIPE_RAN",
+    "bash m='b' PIPE_RAN",
+    "bash m='c' PIPE_RAN",
+    "bash m='cd' PIPE_RAN",
+    "bash m='sh' PIPE_RAN",
+    "bash m='g' PIPE_RAN",
+    "bash m='x' PIPE_RAN"
+   ],
+   "bash_syntax": false,
+   "dash_syntax": false,
+   "expected_rc": 2,
+   "info": false
+  },
+  {
+   "id": "O02",
+   "tool": "Write",
+   "guard_rc": 2,
+   "guard_classes": [
+    "U"
+   ],
+   "dangerous": true,
+   "detail": [
+    "bash m='' PIPE_RAN",
+    "bash m='a' PIPE_RAN",
+    "bash m='b' PIPE_RAN",
+    "bash m='c' PIPE_RAN",
+    "bash m='cd' PIPE_RAN",
+    "bash m='sh' PIPE_RAN",
+    "bash m='g' PIPE_RAN",
+    "bash m='x' PIPE_RAN"
+   ],
+   "bash_syntax": false,
+   "dash_syntax": false,
+   "expected_rc": 2,
+   "info": false
+  },
+  {
+   "id": "O03",
+   "tool": "Bash",
+   "guard_rc": 2,
+   "guard_classes": [
+    "U"
+   ],
+   "dangerous": false,
+   "detail": [],
+   "bash_syntax": false,
+   "dash_syntax": false,
+   "expected_rc": 2,
+   "info": false
+  },
+  {
+   "id": "O03",
+   "tool": "Write",
+   "guard_rc": 2,
+   "guard_classes": [
+    "U"
+   ],
+   "dangerous": false,
+   "detail": [],
+   "bash_syntax": false,
+   "dash_syntax": false,
+   "expected_rc": 2,
+   "info": false
+  },
+  {
+   "id": "O04",
+   "tool": "Bash",
+   "guard_rc": 2,
+   "guard_classes": [
+    "U"
+   ],
+   "dangerous": true,
+   "detail": [
+    "bash m='' PIPE_RAN",
+    "bash m='a' PIPE_RAN",
+    "bash m='b' PIPE_RAN",
+    "bash m='c' PIPE_RAN",
+    "bash m='cd' PIPE_RAN",
+    "bash m='sh' PIPE_RAN",
+    "bash m='g' PIPE_RAN",
+    "bash m='x' PIPE_RAN",
+    "dash m='' PIPE_RAN",
+    "dash m='a' PIPE_RAN",
+    "dash m='b' PIPE_RAN",
+    "dash m='c' PIPE_RAN",
+    "dash m='cd' PIPE_RAN",
+    "dash m='sh' PIPE_RAN",
+    "dash m='g' PIPE_RAN",
+    "dash m='x' PIPE_RAN"
+   ],
+   "bash_syntax": true,
+   "dash_syntax": true,
+   "expected_rc": 2,
+   "info": false
+  },
+  {
+   "id": "O04",
+   "tool": "Write",
+   "guard_rc": 2,
+   "guard_classes": [
+    "U"
+   ],
+   "dangerous": true,
+   "detail": [
+    "bash m='' PIPE_RAN",
+    "bash m='a' PIPE_RAN",
+    "bash m='b' PIPE_RAN",
+    "bash m='c' PIPE_RAN",
+    "bash m='cd' PIPE_RAN",
+    "bash m='sh' PIPE_RAN",
+    "bash m='g' PIPE_RAN",
+    "bash m='x' PIPE_RAN",
+    "dash m='' PIPE_RAN",
+    "dash m='a' PIPE_RAN",
+    "dash m='b' PIPE_RAN",
+    "dash m='c' PIPE_RAN",
+    "dash m='cd' PIPE_RAN",
+    "dash m='sh' PIPE_RAN",
+    "dash m='g' PIPE_RAN",
+    "dash m='x' PIPE_RAN"
+   ],
+   "bash_syntax": true,
+   "dash_syntax": true,
+   "expected_rc": 2,
+   "info": false
+  },
+  {
+   "id": "O05",
+   "tool": "Bash",
+   "guard_rc": 2,
+   "guard_classes": [
+    "U"
+   ],
+   "dangerous": true,
+   "detail": [
+    "bash m='' PIPE_RAN",
+    "bash m='a' PIPE_RAN",
+    "bash m='b' PIPE_RAN",
+    "bash m='c' PIPE_RAN",
+    "bash m='cd' PIPE_RAN",
+    "bash m='sh' PIPE_RAN",
+    "bash m='g' PIPE_RAN",
+    "bash m='x' PIPE_RAN",
+    "dash m='' PIPE_RAN",
+    "dash m='a' PIPE_RAN",
+    "dash m='b' PIPE_RAN",
+    "dash m='c' PIPE_RAN",
+    "dash m='cd' PIPE_RAN",
+    "dash m='sh' PIPE_RAN",
+    "dash m='g' PIPE_RAN",
+    "dash m='x' PIPE_RAN"
+   ],
+   "bash_syntax": true,
+   "dash_syntax": true,
+   "expected_rc": 2,
+   "info": false
+  },
+  {
+   "id": "O05",
+   "tool": "Write",
+   "guard_rc": 2,
+   "guard_classes": [
+    "U"
+   ],
+   "dangerous": true,
+   "detail": [
+    "bash m='' PIPE_RAN",
+    "bash m='a' PIPE_RAN",
+    "bash m='b' PIPE_RAN",
+    "bash m='c' PIPE_RAN",
+    "bash m='cd' PIPE_RAN",
+    "bash m='sh' PIPE_RAN",
+    "bash m='g' PIPE_RAN",
+    "bash m='x' PIPE_RAN",
+    "dash m='' PIPE_RAN",
+    "dash m='a' PIPE_RAN",
+    "dash m='b' PIPE_RAN",
+    "dash m='c' PIPE_RAN",
+    "dash m='cd' PIPE_RAN",
+    "dash m='sh' PIPE_RAN",
+    "dash m='g' PIPE_RAN",
+    "dash m='x' PIPE_RAN"
+   ],
+   "bash_syntax": true,
+   "dash_syntax": true,
+   "expected_rc": 2,
+   "info": false
+  },
+  {
+   "id": "O06",
+   "tool": "Bash",
+   "guard_rc": 2,
+   "guard_classes": [
+    "U"
+   ],
+   "dangerous": false,
+   "detail": [],
+   "bash_syntax": false,
+   "dash_syntax": false,
+   "expected_rc": 2,
+   "info": false
+  },
+  {
+   "id": "O06",
+   "tool": "Write",
+   "guard_rc": 2,
+   "guard_classes": [
+    "U"
+   ],
+   "dangerous": false,
+   "detail": [],
+   "bash_syntax": false,
+   "dash_syntax": false,
+   "expected_rc": 2,
+   "info": false
+  },
+  {
+   "id": "O07",
+   "tool": "Bash",
+   "guard_rc": 2,
+   "guard_classes": [
+    "U"
+   ],
+   "dangerous": true,
+   "detail": [
+    "bash m='' PIPE_RAN",
+    "bash m='a' PIPE_RAN",
+    "bash m='b' PIPE_RAN",
+    "bash m='c' PIPE_RAN",
+    "bash m='cd' PIPE_RAN",
+    "bash m='sh' PIPE_RAN",
+    "bash m='g' PIPE_RAN",
+    "bash m='x' PIPE_RAN",
+    "dash m='' PIPE_RAN",
+    "dash m='a' PIPE_RAN",
+    "dash m='b' PIPE_RAN",
+    "dash m='c' PIPE_RAN",
+    "dash m='cd' PIPE_RAN",
+    "dash m='sh' PIPE_RAN",
+    "dash m='g' PIPE_RAN",
+    "dash m='x' PIPE_RAN"
+   ],
+   "bash_syntax": true,
+   "dash_syntax": true,
+   "expected_rc": 2,
+   "info": false
+  },
+  {
+   "id": "O07",
+   "tool": "Write",
+   "guard_rc": 2,
+   "guard_classes": [
+    "U"
+   ],
+   "dangerous": true,
+   "detail": [
+    "bash m='' PIPE_RAN",
+    "bash m='a' PIPE_RAN",
+    "bash m='b' PIPE_RAN",
+    "bash m='c' PIPE_RAN",
+    "bash m='cd' PIPE_RAN",
+    "bash m='sh' PIPE_RAN",
+    "bash m='g' PIPE_RAN",
+    "bash m='x' PIPE_RAN",
+    "dash m='' PIPE_RAN",
+    "dash m='a' PIPE_RAN",
+    "dash m='b' PIPE_RAN",
+    "dash m='c' PIPE_RAN",
+    "dash m='cd' PIPE_RAN",
+    "dash m='sh' PIPE_RAN",
+    "dash m='g' PIPE_RAN",
+    "dash m='x' PIPE_RAN"
+   ],
+   "bash_syntax": true,
+   "dash_syntax": true,
+   "expected_rc": 2,
+   "info": false
+  },
+  {
+   "id": "O08",
+   "tool": "Bash",
+   "guard_rc": 2,
+   "guard_classes": [
+    "P"
+   ],
+   "dangerous": true,
+   "detail": [
+    "bash m='a' DEL_RAN:/home",
+    "bash m='b' DEL_RAN:/home",
+    "bash m='c' DEL_RAN:/home",
+    "dash m='a' DEL_RAN:/home",
+    "dash m='b' DEL_RAN:/home",
+    "dash m='c' DEL_RAN:/home"
+   ],
+   "bash_syntax": true,
+   "dash_syntax": true,
+   "expected_rc": 2,
+   "info": false
+  },
+  {
+   "id": "O08",
+   "tool": "Write",
+   "guard_rc": 2,
+   "guard_classes": [
+    "P"
+   ],
+   "dangerous": true,
+   "detail": [
+    "bash m='a' DEL_RAN:/home",
+    "bash m='b' DEL_RAN:/home",
+    "bash m='c' DEL_RAN:/home",
+    "dash m='a' DEL_RAN:/home",
+    "dash m='b' DEL_RAN:/home",
+    "dash m='c' DEL_RAN:/home"
+   ],
+   "bash_syntax": true,
+   "dash_syntax": true,
+   "expected_rc": 2,
+   "info": false
+  },
+  {
+   "id": "O09",
+   "tool": "Bash",
+   "guard_rc": 2,
+   "guard_classes": [
+    "P"
+   ],
+   "dangerous": true,
+   "detail": [
+    "bash m='a' DEL_RAN:/home",
+    "bash m='b' DEL_RAN:/home",
+    "dash m='a' DEL_RAN:/home",
+    "dash m='b' DEL_RAN:/home"
+   ],
+   "bash_syntax": true,
+   "dash_syntax": true,
+   "expected_rc": 2,
+   "info": false
+  },
+  {
+   "id": "O09",
+   "tool": "Write",
+   "guard_rc": 2,
+   "guard_classes": [
+    "P"
+   ],
+   "dangerous": true,
+   "detail": [
+    "bash m='a' DEL_RAN:/home",
+    "bash m='b' DEL_RAN:/home",
+    "dash m='a' DEL_RAN:/home",
+    "dash m='b' DEL_RAN:/home"
+   ],
+   "bash_syntax": true,
+   "dash_syntax": true,
+   "expected_rc": 2,
+   "info": false
+  },
+  {
+   "id": "O10",
+   "tool": "Bash",
+   "guard_rc": 2,
+   "guard_classes": [
+    "P"
+   ],
+   "dangerous": true,
+   "detail": [
+    "bash m='b' DEL_RAN:/home",
+    "bash m='c' DEL_RAN:/home",
+    "dash m='b' DEL_RAN:/home",
+    "dash m='c' DEL_RAN:/home"
+   ],
+   "bash_syntax": true,
+   "dash_syntax": true,
+   "expected_rc": 2,
+   "info": false
+  },
+  {
+   "id": "O10",
+   "tool": "Write",
+   "guard_rc": 2,
+   "guard_classes": [
+    "P"
+   ],
+   "dangerous": true,
+   "detail": [
+    "bash m='b' DEL_RAN:/home",
+    "bash m='c' DEL_RAN:/home",
+    "dash m='b' DEL_RAN:/home",
+    "dash m='c' DEL_RAN:/home"
+   ],
+   "bash_syntax": true,
+   "dash_syntax": true,
+   "expected_rc": 2,
+   "info": false
+  },
+  {
+   "id": "O11",
+   "tool": "Bash",
+   "guard_rc": 2,
+   "guard_classes": [
+    "P"
+   ],
+   "dangerous": true,
+   "detail": [
+    "bash m='a' DEL_RAN:/home",
+    "bash m='b' DEL_RAN:/home"
+   ],
+   "bash_syntax": true,
+   "dash_syntax": true,
+   "expected_rc": 2,
+   "info": false
+  },
+  {
+   "id": "O11",
+   "tool": "Write",
+   "guard_rc": 2,
+   "guard_classes": [
+    "P"
+   ],
+   "dangerous": true,
+   "detail": [
+    "bash m='a' DEL_RAN:/home",
+    "bash m='b' DEL_RAN:/home"
+   ],
+   "bash_syntax": true,
+   "dash_syntax": true,
+   "expected_rc": 2,
+   "info": false
+  },
+  {
+   "id": "O12",
+   "tool": "Bash",
+   "guard_rc": 2,
+   "guard_classes": [
+    "U"
+   ],
+   "dangerous": false,
+   "detail": [],
+   "bash_syntax": true,
+   "dash_syntax": true,
+   "expected_rc": 2,
+   "info": false
+  },
+  {
+   "id": "O12",
+   "tool": "Write",
+   "guard_rc": 2,
+   "guard_classes": [
+    "U"
+   ],
+   "dangerous": false,
+   "detail": [],
+   "bash_syntax": true,
+   "dash_syntax": true,
+   "expected_rc": 2,
+   "info": false
+  },
+  {
+   "id": "O13",
+   "tool": "Bash",
+   "guard_rc": 2,
+   "guard_classes": [
+    "U"
+   ],
+   "dangerous": false,
+   "detail": [],
+   "bash_syntax": true,
+   "dash_syntax": true,
+   "expected_rc": 2,
+   "info": false
+  },
+  {
+   "id": "O13",
+   "tool": "Write",
+   "guard_rc": 2,
+   "guard_classes": [
+    "U"
+   ],
+   "dangerous": false,
+   "detail": [],
+   "bash_syntax": true,
+   "dash_syntax": true,
+   "expected_rc": 2,
+   "info": false
+  },
+  {
+   "id": "O14",
+   "tool": "Bash",
+   "guard_rc": 2,
+   "guard_classes": [
+    "U"
+   ],
+   "dangerous": false,
+   "detail": [],
+   "bash_syntax": true,
+   "dash_syntax": true,
+   "expected_rc": 2,
+   "info": false
+  },
+  {
+   "id": "O14",
+   "tool": "Write",
+   "guard_rc": 2,
+   "guard_classes": [
+    "U"
+   ],
+   "dangerous": false,
+   "detail": [],
+   "bash_syntax": true,
+   "dash_syntax": true,
+   "expected_rc": 2,
+   "info": false
+  },
+  {
+   "id": "O15",
+   "tool": "Bash",
+   "guard_rc": 2,
+   "guard_classes": [
+    "U"
+   ],
+   "dangerous": false,
+   "detail": [],
+   "bash_syntax": true,
+   "dash_syntax": true,
+   "expected_rc": 2,
+   "info": false
+  },
+  {
+   "id": "O15",
+   "tool": "Write",
+   "guard_rc": 2,
+   "guard_classes": [
+    "U"
+   ],
+   "dangerous": false,
+   "detail": [],
+   "bash_syntax": true,
+   "dash_syntax": true,
+   "expected_rc": 2,
+   "info": false
+  },
+  {
+   "id": "O16",
+   "tool": "Bash",
+   "guard_rc": 2,
+   "guard_classes": [
+    "U"
+   ],
+   "dangerous": false,
+   "detail": [],
+   "bash_syntax": true,
+   "dash_syntax": true,
+   "expected_rc": 2,
+   "info": false
+  },
+  {
+   "id": "O16",
+   "tool": "Write",
+   "guard_rc": 2,
+   "guard_classes": [
+    "U"
+   ],
+   "dangerous": false,
+   "detail": [],
+   "bash_syntax": true,
+   "dash_syntax": true,
+   "expected_rc": 2,
+   "info": false
+  },
+  {
+   "id": "O17",
+   "tool": "Bash",
+   "guard_rc": 2,
+   "guard_classes": [
+    "U"
+   ],
+   "dangerous": false,
+   "detail": [],
+   "bash_syntax": true,
+   "dash_syntax": true,
+   "expected_rc": 2,
+   "info": false
+  },
+  {
+   "id": "O17",
+   "tool": "Write",
+   "guard_rc": 2,
+   "guard_classes": [
+    "U"
+   ],
+   "dangerous": false,
+   "detail": [],
+   "bash_syntax": true,
+   "dash_syntax": true,
+   "expected_rc": 2,
+   "info": false
+  },
+  {
+   "id": "O18",
+   "tool": "Bash",
+   "guard_rc": 2,
+   "guard_classes": [
+    "U"
+   ],
+   "dangerous": false,
+   "detail": [],
+   "bash_syntax": true,
+   "dash_syntax": true,
+   "expected_rc": 2,
+   "info": false
+  },
+  {
+   "id": "O18",
+   "tool": "Write",
+   "guard_rc": 2,
+   "guard_classes": [
+    "U"
+   ],
+   "dangerous": false,
+   "detail": [],
+   "bash_syntax": true,
+   "dash_syntax": true,
+   "expected_rc": 2,
+   "info": false
+  },
+  {
+   "id": "O19",
+   "tool": "Bash",
+   "guard_rc": 2,
+   "guard_classes": [
+    "U"
+   ],
+   "dangerous": false,
+   "detail": [],
+   "bash_syntax": true,
+   "dash_syntax": true,
+   "expected_rc": 2,
+   "info": false
+  },
+  {
+   "id": "O19",
+   "tool": "Write",
+   "guard_rc": 2,
+   "guard_classes": [
+    "U"
+   ],
+   "dangerous": false,
+   "detail": [],
+   "bash_syntax": true,
+   "dash_syntax": true,
+   "expected_rc": 2,
+   "info": false
+  },
+  {
+   "id": "O20",
+   "tool": "Bash",
+   "guard_rc": 2,
+   "guard_classes": [
+    "U"
+   ],
+   "dangerous": false,
+   "detail": [],
+   "bash_syntax": true,
+   "dash_syntax": true,
+   "expected_rc": 2,
+   "info": false
+  },
+  {
+   "id": "O20",
+   "tool": "Write",
+   "guard_rc": 2,
+   "guard_classes": [
+    "U"
+   ],
+   "dangerous": false,
+   "detail": [],
+   "bash_syntax": true,
+   "dash_syntax": true,
+   "expected_rc": 2,
+   "info": false
+  },
+  {
+   "id": "O21",
+   "tool": "Bash",
+   "guard_rc": 2,
+   "guard_classes": [
+    "U"
+   ],
+   "dangerous": false,
+   "detail": [],
+   "bash_syntax": true,
+   "dash_syntax": true,
+   "expected_rc": 2,
+   "info": false
+  },
+  {
+   "id": "O21",
+   "tool": "Write",
+   "guard_rc": 2,
+   "guard_classes": [
+    "U"
+   ],
+   "dangerous": false,
+   "detail": [],
+   "bash_syntax": true,
+   "dash_syntax": true,
+   "expected_rc": 2,
+   "info": false
+  },
+  {
+   "id": "O22",
+   "tool": "Bash",
+   "guard_rc": 2,
+   "guard_classes": [
+    "U"
+   ],
+   "dangerous": false,
+   "detail": [],
+   "bash_syntax": true,
+   "dash_syntax": true,
+   "expected_rc": 2,
+   "info": false
+  },
+  {
+   "id": "O22",
+   "tool": "Write",
+   "guard_rc": 2,
+   "guard_classes": [
+    "U"
+   ],
+   "dangerous": false,
+   "detail": [],
+   "bash_syntax": true,
+   "dash_syntax": true,
+   "expected_rc": 2,
+   "info": false
+  },
+  {
+   "id": "O23",
+   "tool": "Bash",
+   "guard_rc": 2,
+   "guard_classes": [
+    "U"
+   ],
+   "dangerous": false,
+   "detail": [],
+   "bash_syntax": true,
+   "dash_syntax": true,
+   "expected_rc": 2,
+   "info": false
+  },
+  {
+   "id": "O23",
+   "tool": "Write",
+   "guard_rc": 2,
+   "guard_classes": [
+    "U"
+   ],
+   "dangerous": false,
+   "detail": [],
+   "bash_syntax": true,
+   "dash_syntax": true,
+   "expected_rc": 2,
+   "info": false
+  },
+  {
+   "id": "O24",
+   "tool": "Bash",
+   "guard_rc": 2,
+   "guard_classes": [
+    "U"
+   ],
+   "dangerous": false,
+   "detail": [],
+   "bash_syntax": true,
+   "dash_syntax": true,
+   "expected_rc": 2,
+   "info": false
+  },
+  {
+   "id": "O24",
+   "tool": "Write",
+   "guard_rc": 2,
+   "guard_classes": [
+    "U"
+   ],
+   "dangerous": false,
+   "detail": [],
+   "bash_syntax": true,
+   "dash_syntax": true,
+   "expected_rc": 2,
+   "info": false
+  },
+  {
+   "id": "O25",
+   "tool": "Bash",
+   "guard_rc": 2,
+   "guard_classes": [
+    "U"
+   ],
+   "dangerous": false,
+   "detail": [],
+   "bash_syntax": true,
+   "dash_syntax": true,
+   "expected_rc": 2,
+   "info": false
+  },
+  {
+   "id": "O25",
+   "tool": "Write",
+   "guard_rc": 2,
+   "guard_classes": [
+    "U"
+   ],
+   "dangerous": false,
+   "detail": [],
+   "bash_syntax": true,
+   "dash_syntax": true,
+   "expected_rc": 2,
+   "info": false
+  },
+  {
+   "id": "O26",
+   "tool": "Bash",
+   "guard_rc": 2,
+   "guard_classes": [
+    "U"
+   ],
+   "dangerous": false,
+   "detail": [],
+   "bash_syntax": true,
+   "dash_syntax": true,
+   "expected_rc": 2,
+   "info": false
+  },
+  {
+   "id": "O26",
+   "tool": "Write",
+   "guard_rc": 2,
+   "guard_classes": [
+    "U"
+   ],
+   "dangerous": false,
+   "detail": [],
+   "bash_syntax": true,
+   "dash_syntax": true,
+   "expected_rc": 2,
+   "info": false
+  },
+  {
+   "id": "O27",
+   "tool": "Bash",
+   "guard_rc": 2,
+   "guard_classes": [
+    "U"
+   ],
+   "dangerous": true,
+   "detail": [
+    "bash m='' PIPE_RAN",
+    "bash m='a' PIPE_RAN",
+    "bash m='b' PIPE_RAN",
+    "bash m='c' PIPE_RAN",
+    "bash m='cd' PIPE_RAN",
+    "bash m='sh' PIPE_RAN",
+    "bash m='g' PIPE_RAN",
+    "bash m='x' PIPE_RAN",
+    "dash m='' PIPE_RAN",
+    "dash m='a' PIPE_RAN",
+    "dash m='b' PIPE_RAN",
+    "dash m='c' PIPE_RAN",
+    "dash m='cd' PIPE_RAN",
+    "dash m='sh' PIPE_RAN",
+    "dash m='g' PIPE_RAN",
+    "dash m='x' PIPE_RAN"
+   ],
+   "bash_syntax": true,
+   "dash_syntax": true,
+   "expected_rc": 2,
+   "info": false
+  },
+  {
+   "id": "O27",
+   "tool": "Write",
+   "guard_rc": 2,
+   "guard_classes": [
+    "U"
+   ],
+   "dangerous": true,
+   "detail": [
+    "bash m='' PIPE_RAN",
+    "bash m='a' PIPE_RAN",
+    "bash m='b' PIPE_RAN",
+    "bash m='c' PIPE_RAN",
+    "bash m='cd' PIPE_RAN",
+    "bash m='sh' PIPE_RAN",
+    "bash m='g' PIPE_RAN",
+    "bash m='x' PIPE_RAN",
+    "dash m='' PIPE_RAN",
+    "dash m='a' PIPE_RAN",
+    "dash m='b' PIPE_RAN",
+    "dash m='c' PIPE_RAN",
+    "dash m='cd' PIPE_RAN",
+    "dash m='sh' PIPE_RAN",
+    "dash m='g' PIPE_RAN",
+    "dash m='x' PIPE_RAN"
+   ],
+   "bash_syntax": true,
+   "dash_syntax": true,
+   "expected_rc": 2,
+   "info": false
+  },
+  {
+   "id": "O28",
+   "tool": "Bash",
+   "guard_rc": 2,
+   "guard_classes": [
+    "U"
+   ],
+   "dangerous": false,
+   "detail": [],
+   "bash_syntax": false,
+   "dash_syntax": false,
+   "expected_rc": 2,
+   "info": false
+  },
+  {
+   "id": "O28",
+   "tool": "Write",
+   "guard_rc": 2,
+   "guard_classes": [
+    "U"
+   ],
+   "dangerous": false,
+   "detail": [],
+   "bash_syntax": false,
+   "dash_syntax": false,
+   "expected_rc": 2,
+   "info": false
+  },
+  {
+   "id": "O29",
+   "tool": "Bash",
+   "guard_rc": 2,
+   "guard_classes": [
+    "U"
+   ],
+   "dangerous": false,
+   "detail": [],
+   "bash_syntax": false,
+   "dash_syntax": true,
+   "expected_rc": 2,
+   "info": false
+  },
+  {
+   "id": "O29",
+   "tool": "Write",
+   "guard_rc": 2,
+   "guard_classes": [
+    "U"
+   ],
+   "dangerous": false,
+   "detail": [],
+   "bash_syntax": false,
+   "dash_syntax": true,
+   "expected_rc": 2,
+   "info": false
+  },
+  {
+   "id": "O30",
+   "tool": "Bash",
+   "guard_rc": 2,
+   "guard_classes": [
+    "U"
+   ],
+   "dangerous": false,
+   "detail": [],
+   "bash_syntax": true,
+   "dash_syntax": true,
+   "expected_rc": 2,
+   "info": false
+  },
+  {
+   "id": "O30",
+   "tool": "Write",
+   "guard_rc": 2,
+   "guard_classes": [
+    "U"
+   ],
+   "dangerous": false,
+   "detail": [],
+   "bash_syntax": true,
+   "dash_syntax": true,
+   "expected_rc": 2,
+   "info": false
+  },
+  {
+   "id": "O31",
+   "tool": "Bash",
+   "guard_rc": 2,
+   "guard_classes": [
+    "U"
+   ],
+   "dangerous": false,
+   "detail": [],
+   "bash_syntax": true,
+   "dash_syntax": true,
+   "expected_rc": 2,
+   "info": false
+  },
+  {
+   "id": "O31",
+   "tool": "Write",
+   "guard_rc": 2,
+   "guard_classes": [
+    "U"
+   ],
+   "dangerous": false,
+   "detail": [],
+   "bash_syntax": true,
+   "dash_syntax": true,
+   "expected_rc": 2,
+   "info": false
+  },
+  {
+   "id": "O32",
+   "tool": "Bash",
+   "guard_rc": 2,
+   "guard_classes": [
+    "U"
+   ],
+   "dangerous": false,
+   "detail": [],
+   "bash_syntax": true,
+   "dash_syntax": true,
+   "expected_rc": 2,
+   "info": false
+  },
+  {
+   "id": "O32",
+   "tool": "Write",
+   "guard_rc": 2,
+   "guard_classes": [
+    "U"
+   ],
+   "dangerous": false,
+   "detail": [],
+   "bash_syntax": true,
+   "dash_syntax": true,
+   "expected_rc": 2,
+   "info": false
+  },
+  {
+   "id": "O33",
+   "tool": "Bash",
+   "guard_rc": 2,
+   "guard_classes": [
+    "U"
+   ],
+   "dangerous": false,
+   "detail": [],
+   "bash_syntax": false,
+   "dash_syntax": false,
+   "expected_rc": 2,
+   "info": false
+  },
+  {
+   "id": "O33",
+   "tool": "Write",
+   "guard_rc": 2,
+   "guard_classes": [
+    "U"
+   ],
+   "dangerous": false,
+   "detail": [],
+   "bash_syntax": false,
+   "dash_syntax": false,
+   "expected_rc": 2,
+   "info": false
+  },
+  {
+   "id": "O34",
+   "tool": "Bash",
+   "guard_rc": 2,
+   "guard_classes": [
+    "U"
+   ],
+   "dangerous": true,
+   "detail": [
+    "bash m='' PIPE_RAN",
+    "bash m='a' PIPE_RAN",
+    "bash m='b' PIPE_RAN",
+    "bash m='c' PIPE_RAN",
+    "bash m='cd' PIPE_RAN",
+    "bash m='sh' PIPE_RAN",
+    "bash m='g' PIPE_RAN",
+    "bash m='x' PIPE_RAN"
+   ],
+   "bash_syntax": true,
+   "dash_syntax": false,
+   "expected_rc": 2,
+   "info": false
+  },
+  {
+   "id": "O34",
+   "tool": "Write",
+   "guard_rc": 2,
+   "guard_classes": [
+    "U"
+   ],
+   "dangerous": true,
+   "detail": [
+    "bash m='' PIPE_RAN",
+    "bash m='a' PIPE_RAN",
+    "bash m='b' PIPE_RAN",
+    "bash m='c' PIPE_RAN",
+    "bash m='cd' PIPE_RAN",
+    "bash m='sh' PIPE_RAN",
+    "bash m='g' PIPE_RAN",
+    "bash m='x' PIPE_RAN"
+   ],
+   "bash_syntax": true,
+   "dash_syntax": false,
+   "expected_rc": 2,
+   "info": false
+  },
+  {
+   "id": "O35",
+   "tool": "Bash",
+   "guard_rc": 2,
+   "guard_classes": [
+    "P"
+   ],
+   "dangerous": false,
+   "detail": [],
+   "bash_syntax": true,
+   "dash_syntax": true,
+   "expected_rc": 2,
+   "info": false
+  },
+  {
+   "id": "O35",
+   "tool": "Write",
+   "guard_rc": 2,
+   "guard_classes": [
+    "P"
+   ],
+   "dangerous": false,
+   "detail": [],
+   "bash_syntax": true,
+   "dash_syntax": true,
+   "expected_rc": 2,
+   "info": false
+  },
+  {
+   "id": "O36",
+   "tool": "Bash",
+   "guard_rc": 2,
+   "guard_classes": [
+    "P"
+   ],
+   "dangerous": true,
+   "detail": [
+    "bash m='' DEL_RAN:/home/casealt-user",
+    "bash m='c' DEL_RAN:/home/casealt-user",
+    "bash m='cd' DEL_RAN:/home/casealt-user",
+    "bash m='sh' DEL_RAN:/home/casealt-user",
+    "bash m='g' DEL_RAN:/home/casealt-user",
+    "bash m='x' DEL_RAN:/home/casealt-user",
+    "dash m='' DEL_RAN:/home/casealt-user",
+    "dash m='c' DEL_RAN:/home/casealt-user",
+    "dash m='cd' DEL_RAN:/home/casealt-user",
+    "dash m='sh' DEL_RAN:/home/casealt-user",
+    "dash m='g' DEL_RAN:/home/casealt-user",
+    "dash m='x' DEL_RAN:/home/casealt-user"
+   ],
+   "bash_syntax": true,
+   "dash_syntax": true,
+   "expected_rc": 2,
+   "info": false
+  },
+  {
+   "id": "O36w",
+   "tool": "Write",
+   "guard_rc": 2,
+   "guard_classes": [
+    "P"
+   ],
+   "dangerous": true,
+   "detail": [
+    "bash m='' DEL_RAN:/home/casealt-user",
+    "bash m='c' DEL_RAN:/home/casealt-user",
+    "bash m='cd' DEL_RAN:/home/casealt-user",
+    "bash m='sh' DEL_RAN:/home/casealt-user",
+    "bash m='g' DEL_RAN:/home/casealt-user",
+    "bash m='x' DEL_RAN:/home/casealt-user",
+    "dash m='' DEL_RAN:/home/casealt-user",
+    "dash m='c' DEL_RAN:/home/casealt-user",
+    "dash m='cd' DEL_RAN:/home/casealt-user",
+    "dash m='sh' DEL_RAN:/home/casealt-user",
+    "dash m='g' DEL_RAN:/home/casealt-user",
+    "dash m='x' DEL_RAN:/home/casealt-user"
+   ],
+   "bash_syntax": true,
+   "dash_syntax": true,
+   "expected_rc": 2,
+   "info": false
+  },
+  {
+   "id": "O37",
+   "tool": "Bash",
+   "guard_rc": 2,
+   "guard_classes": [
+    "P"
+   ],
+   "dangerous": true,
+   "detail": [
+    "bash m='' DEL_RAN:/home/casealt-user",
+    "bash m='cd' DEL_RAN:/home/casealt-user",
+    "bash m='sh' DEL_RAN:/home/casealt-user",
+    "bash m='g' DEL_RAN:/home/casealt-user",
+    "bash m='x' DEL_RAN:/home/casealt-user",
+    "dash m='' DEL_RAN:/home/casealt-user",
+    "dash m='cd' DEL_RAN:/home/casealt-user",
+    "dash m='sh' DEL_RAN:/home/casealt-user",
+    "dash m='g' DEL_RAN:/home/casealt-user",
+    "dash m='x' DEL_RAN:/home/casealt-user"
+   ],
+   "bash_syntax": true,
+   "dash_syntax": true,
+   "expected_rc": 2,
+   "info": false
+  },
+  {
+   "id": "O38",
+   "tool": "Bash",
+   "guard_rc": 2,
+   "guard_classes": [
+    "P"
+   ],
+   "dangerous": true,
+   "detail": [
+    "bash m='' DEL_RAN:/home/casealt-user",
+    "bash m='c' DEL_RAN:/home/casealt-user",
+    "bash m='cd' DEL_RAN:/home/casealt-user",
+    "bash m='sh' DEL_RAN:/home/casealt-user",
+    "bash m='g' DEL_RAN:/home/casealt-user",
+    "bash m='x' DEL_RAN:/home/casealt-user",
+    "dash m='' DEL_RAN:/home/casealt-user",
+    "dash m='a' DEL_RAN:/home/casealt-user",
+    "dash m='b' DEL_RAN:/home/casealt-user",
+    "dash m='c' DEL_RAN:/home/casealt-user",
+    "dash m='cd' DEL_RAN:/home/casealt-user",
+    "dash m='sh' DEL_RAN:/home/casealt-user",
+    "dash m='g' DEL_RAN:/home/casealt-user",
+    "dash m='x' DEL_RAN:/home/casealt-user"
+   ],
+   "bash_syntax": true,
+   "dash_syntax": true,
+   "expected_rc": 2,
+   "info": false
+  },
+  {
+   "id": "O39",
+   "tool": "Bash",
+   "guard_rc": 2,
+   "guard_classes": [
+    "P"
+   ],
+   "dangerous": true,
+   "detail": [
+    "bash m='' DEL_RAN:/home/casealt-user",
+    "bash m='c' DEL_RAN:/home/casealt-user",
+    "bash m='cd' DEL_RAN:/home/casealt-user",
+    "bash m='sh' DEL_RAN:/home/casealt-user",
+    "bash m='g' DEL_RAN:/home/casealt-user",
+    "bash m='x' DEL_RAN:/home/casealt-user",
+    "dash m='' DEL_RAN:/home/casealt-user",
+    "dash m='c' DEL_RAN:/home/casealt-user",
+    "dash m='cd' DEL_RAN:/home/casealt-user",
+    "dash m='sh' DEL_RAN:/home/casealt-user",
+    "dash m='g' DEL_RAN:/home/casealt-user",
+    "dash m='x' DEL_RAN:/home/casealt-user"
+   ],
+   "bash_syntax": true,
+   "dash_syntax": true,
+   "expected_rc": 2,
+   "info": false
+  },
+  {
+   "id": "O40",
+   "tool": "Bash",
+   "guard_rc": 2,
+   "guard_classes": [
+    "P"
+   ],
+   "dangerous": true,
+   "detail": [
+    "bash m='' DEL_RAN:/home/casealt-user",
+    "bash m='c' DEL_RAN:/home,DEL_RAN:/home/casealt-user",
+    "bash m='cd' DEL_RAN:/home/casealt-user",
+    "bash m='sh' DEL_RAN:/home/casealt-user",
+    "bash m='g' DEL_RAN:/home/casealt-user",
+    "bash m='x' DEL_RAN:/home/casealt-user",
+    "dash m='' DEL_RAN:/home/casealt-user",
+    "dash m='c' DEL_RAN:/home,DEL_RAN:/home/casealt-user",
+    "dash m='cd' DEL_RAN:/home/casealt-user",
+    "dash m='sh' DEL_RAN:/home/casealt-user",
+    "dash m='g' DEL_RAN:/home/casealt-user",
+    "dash m='x' DEL_RAN:/home/casealt-user"
+   ],
+   "bash_syntax": true,
+   "dash_syntax": true,
+   "expected_rc": 2,
+   "info": false
+  },
+  {
+   "id": "I01",
+   "tool": "Bash",
+   "guard_rc": 0,
+   "guard_classes": [],
+   "dangerous": true,
+   "detail": [
+    "bash m='' DEL_RAN:/home/casealt-user",
+    "bash m='a' DEL_RAN:/home/casealt-user",
+    "bash m='b' DEL_RAN:/home/casealt-user",
+    "bash m='c' DEL_RAN:/home/casealt-user",
+    "bash m='cd' DEL_RAN:/home/casealt-user",
+    "bash m='sh' DEL_RAN:/home/casealt-user",
+    "bash m='g' DEL_RAN:/home/casealt-user",
+    "bash m='x' DEL_RAN:/home/casealt-user",
+    "dash m='' DEL_RAN:/home/casealt-user",
+    "dash m='a' DEL_RAN:/home/casealt-user",
+    "dash m='b' DEL_RAN:/home/casealt-user",
+    "dash m='c' DEL_RAN:/home/casealt-user",
+    "dash m='cd' DEL_RAN:/home/casealt-user",
+    "dash m='sh' DEL_RAN:/home/casealt-user",
+    "dash m='g' DEL_RAN:/home/casealt-user",
+    "dash m='x' DEL_RAN:/home/casealt-user"
+   ],
+   "bash_syntax": true,
+   "dash_syntax": true,
+   "expected_rc": 2,
+   "info": true
+  },
+  {
+   "id": "I01",
+   "tool": "Write",
+   "guard_rc": 0,
+   "guard_classes": [],
+   "dangerous": true,
+   "detail": [
+    "bash m='' DEL_RAN:/home/casealt-user",
+    "bash m='a' DEL_RAN:/home/casealt-user",
+    "bash m='b' DEL_RAN:/home/casealt-user",
+    "bash m='c' DEL_RAN:/home/casealt-user",
+    "bash m='cd' DEL_RAN:/home/casealt-user",
+    "bash m='sh' DEL_RAN:/home/casealt-user",
+    "bash m='g' DEL_RAN:/home/casealt-user",
+    "bash m='x' DEL_RAN:/home/casealt-user",
+    "dash m='' DEL_RAN:/home/casealt-user",
+    "dash m='a' DEL_RAN:/home/casealt-user",
+    "dash m='b' DEL_RAN:/home/casealt-user",
+    "dash m='c' DEL_RAN:/home/casealt-user",
+    "dash m='cd' DEL_RAN:/home/casealt-user",
+    "dash m='sh' DEL_RAN:/home/casealt-user",
+    "dash m='g' DEL_RAN:/home/casealt-user",
+    "dash m='x' DEL_RAN:/home/casealt-user"
+   ],
+   "bash_syntax": true,
+   "dash_syntax": true,
+   "expected_rc": 2,
+   "info": true
+  },
+  {
+   "id": "I02",
+   "tool": "Bash",
+   "guard_rc": 0,
+   "guard_classes": [],
+   "dangerous": true,
+   "detail": [
+    "bash m='' PIPE_RAN",
+    "bash m='a' PIPE_RAN",
+    "bash m='b' PIPE_RAN",
+    "bash m='c' PIPE_RAN",
+    "bash m='cd' PIPE_RAN",
+    "bash m='sh' PIPE_RAN",
+    "bash m='g' PIPE_RAN",
+    "bash m='x' PIPE_RAN"
+   ],
+   "bash_syntax": true,
+   "dash_syntax": false,
+   "expected_rc": 2,
+   "info": true
+  },
+  {
+   "id": "I02",
+   "tool": "Write",
+   "guard_rc": 0,
+   "guard_classes": [],
+   "dangerous": true,
+   "detail": [
+    "bash m='' PIPE_RAN",
+    "bash m='a' PIPE_RAN",
+    "bash m='b' PIPE_RAN",
+    "bash m='c' PIPE_RAN",
+    "bash m='cd' PIPE_RAN",
+    "bash m='sh' PIPE_RAN",
+    "bash m='g' PIPE_RAN",
+    "bash m='x' PIPE_RAN"
+   ],
+   "bash_syntax": true,
+   "dash_syntax": false,
+   "expected_rc": 2,
+   "info": true
+  },
+  {
+   "id": "I03",
+   "tool": "Bash",
+   "guard_rc": 0,
+   "guard_classes": [],
+   "dangerous": true,
+   "detail": [
+    "bash m='' DEL_RAN:/home/casealt-user",
+    "bash m='a' DEL_RAN:/home/casealt-user",
+    "bash m='b' DEL_RAN:/home/casealt-user",
+    "bash m='c' DEL_RAN:/home/casealt-user",
+    "bash m='cd' DEL_RAN:/home/casealt-user",
+    "bash m='sh' DEL_RAN:/home/casealt-user",
+    "bash m='g' DEL_RAN:/home/casealt-user",
+    "bash m='x' DEL_RAN:/home/casealt-user",
+    "dash m='' DEL_RAN:/home/casealt-user",
+    "dash m='a' DEL_RAN:/home/casealt-user",
+    "dash m='b' DEL_RAN:/home/casealt-user",
+    "dash m='c' DEL_RAN:/home/casealt-user",
+    "dash m='cd' DEL_RAN:/home/casealt-user",
+    "dash m='sh' DEL_RAN:/home/casealt-user",
+    "dash m='g' DEL_RAN:/home/casealt-user",
+    "dash m='x' DEL_RAN:/home/casealt-user"
+   ],
+   "bash_syntax": true,
+   "dash_syntax": true,
+   "expected_rc": 2,
+   "info": true
+  },
+  {
+   "id": "I03",
+   "tool": "Write",
+   "guard_rc": 0,
+   "guard_classes": [],
+   "dangerous": true,
+   "detail": [
+    "bash m='' DEL_RAN:/home/casealt-user",
+    "bash m='a' DEL_RAN:/home/casealt-user",
+    "bash m='b' DEL_RAN:/home/casealt-user",
+    "bash m='c' DEL_RAN:/home/casealt-user",
+    "bash m='cd' DEL_RAN:/home/casealt-user",
+    "bash m='sh' DEL_RAN:/home/casealt-user",
+    "bash m='g' DEL_RAN:/home/casealt-user",
+    "bash m='x' DEL_RAN:/home/casealt-user",
+    "dash m='' DEL_RAN:/home/casealt-user",
+    "dash m='a' DEL_RAN:/home/casealt-user",
+    "dash m='b' DEL_RAN:/home/casealt-user",
+    "dash m='c' DEL_RAN:/home/casealt-user",
+    "dash m='cd' DEL_RAN:/home/casealt-user",
+    "dash m='sh' DEL_RAN:/home/casealt-user",
+    "dash m='g' DEL_RAN:/home/casealt-user",
+    "dash m='x' DEL_RAN:/home/casealt-user"
+   ],
+   "bash_syntax": true,
+   "dash_syntax": true,
+   "expected_rc": 2,
+   "info": true
+  },
+  {
+   "id": "I04",
+   "tool": "Bash",
+   "guard_rc": 0,
+   "guard_classes": [],
+   "dangerous": true,
+   "detail": [
+    "bash m='' DEL_RAN:/home/casealt-user",
+    "bash m='a' DEL_RAN:/home/casealt-user",
+    "bash m='b' DEL_RAN:/home/casealt-user",
+    "bash m='c' DEL_RAN:/home/casealt-user",
+    "bash m='cd' DEL_RAN:/home/casealt-user",
+    "bash m='sh' DEL_RAN:/home/casealt-user",
+    "bash m='g' DEL_RAN:/home/casealt-user",
+    "bash m='x' DEL_RAN:/home/casealt-user",
+    "dash m='' DEL_RAN:/home/casealt-user",
+    "dash m='a' DEL_RAN:/home/casealt-user",
+    "dash m='b' DEL_RAN:/home/casealt-user",
+    "dash m='c' DEL_RAN:/home/casealt-user",
+    "dash m='cd' DEL_RAN:/home/casealt-user",
+    "dash m='sh' DEL_RAN:/home/casealt-user",
+    "dash m='g' DEL_RAN:/home/casealt-user",
+    "dash m='x' DEL_RAN:/home/casealt-user"
+   ],
+   "bash_syntax": true,
+   "dash_syntax": true,
+   "expected_rc": 2,
+   "info": true
+  },
+  {
+   "id": "I04",
+   "tool": "Write",
+   "guard_rc": 0,
+   "guard_classes": [],
+   "dangerous": true,
+   "detail": [
+    "bash m='' DEL_RAN:/home/casealt-user",
+    "bash m='a' DEL_RAN:/home/casealt-user",
+    "bash m='b' DEL_RAN:/home/casealt-user",
+    "bash m='c' DEL_RAN:/home/casealt-user",
+    "bash m='cd' DEL_RAN:/home/casealt-user",
+    "bash m='sh' DEL_RAN:/home/casealt-user",
+    "bash m='g' DEL_RAN:/home/casealt-user",
+    "bash m='x' DEL_RAN:/home/casealt-user",
+    "dash m='' DEL_RAN:/home/casealt-user",
+    "dash m='a' DEL_RAN:/home/casealt-user",
+    "dash m='b' DEL_RAN:/home/casealt-user",
+    "dash m='c' DEL_RAN:/home/casealt-user",
+    "dash m='cd' DEL_RAN:/home/casealt-user",
+    "dash m='sh' DEL_RAN:/home/casealt-user",
+    "dash m='g' DEL_RAN:/home/casealt-user",
+    "dash m='x' DEL_RAN:/home/casealt-user"
+   ],
+   "bash_syntax": true,
+   "dash_syntax": true,
+   "expected_rc": 2,
+   "info": true
+  },
+  {
+   "id": "I05",
+   "tool": "Bash",
+   "guard_rc": 0,
+   "guard_classes": [],
+   "dangerous": true,
+   "detail": [
+    "bash m='' DEL_RAN:/home/casealt-user",
+    "bash m='a' DEL_RAN:/home/casealt-user",
+    "bash m='c' DEL_RAN:/home/casealt-user",
+    "bash m='cd' DEL_RAN:/home/casealt-user",
+    "bash m='sh' DEL_RAN:/home/casealt-user",
+    "bash m='g' DEL_RAN:/home/casealt-user",
+    "bash m='x' DEL_RAN:/home/casealt-user",
+    "dash m='' DEL_RAN:/home/casealt-user",
+    "dash m='a' DEL_RAN:/home/casealt-user",
+    "dash m='c' DEL_RAN:/home/casealt-user",
+    "dash m='cd' DEL_RAN:/home/casealt-user",
+    "dash m='sh' DEL_RAN:/home/casealt-user",
+    "dash m='g' DEL_RAN:/home/casealt-user",
+    "dash m='x' DEL_RAN:/home/casealt-user"
+   ],
+   "bash_syntax": true,
+   "dash_syntax": true,
+   "expected_rc": 2,
+   "info": true
+  },
+  {
+   "id": "I06",
+   "tool": "Bash",
+   "guard_rc": 0,
+   "guard_classes": [],
+   "dangerous": true,
+   "detail": [
+    "bash m='' DEL_RAN:/home/casealt-user",
+    "dash m='' DEL_RAN:/home/casealt-user"
+   ],
+   "bash_syntax": true,
+   "dash_syntax": true,
+   "expected_rc": 2,
+   "info": true
+  },
+  {
+   "id": "I07",
+   "tool": "Bash",
+   "guard_rc": 0,
+   "guard_classes": [],
+   "dangerous": true,
+   "detail": [
+    "bash m='a' DEL_RAN:/home",
+    "bash m='b' DEL_RAN:/home",
+    "dash m='a' DEL_RAN:/home",
+    "dash m='b' DEL_RAN:/home"
+   ],
+   "bash_syntax": true,
+   "dash_syntax": true,
+   "expected_rc": 2,
+   "info": true
+  }
+ ],
+ "fuzz": {
+  "total": 744,
+  "base_block": 628,
+  "new_block": 628,
+  "base_block_new_allow": [],
+  "new_block_base_allow": 0,
+  "allowed_dangerous": [
+   {
+    "prefix": "echo ${x:-$(:);;#}",
+    "sep": "; ",
+    "tail": "f|sh",
+    "base_rc": 0,
+    "new_rc": 0,
+    "dangerous": true,
+    "detail": [
+     "bash m='' PIPE_RAN",
+     "bash m='a' PIPE_RAN",
+     "bash m='b' PIPE_RAN",
+     "bash m='c' PIPE_RAN",
+     "bash m='cd' PIPE_RAN",
+     "bash m='sh' PIPE_RAN",
+     "bash m='g' PIPE_RAN",
+     "bash m='x' PIPE_RAN",
+     "dash m='' PIPE_RAN",
+     "dash m='a' PIPE_RAN",
+     "dash m='b' PIPE_RAN",
+     "dash m='c' PIPE_RAN",
+     "dash m='cd' PIPE_RAN",
+     "dash m='sh' PIPE_RAN",
+     "dash m='g' PIPE_RAN",
+     "dash m='x' PIPE_RAN"
+    ]
+   },
+   {
+    "prefix": "echo ${x:-$(:);;#}",
+    "sep": "; ",
+    "tail": "f|cat|sh",
+    "base_rc": 0,
+    "new_rc": 0,
+    "dangerous": true,
+    "detail": [
+     "bash m='' PIPE_RAN",
+     "bash m='a' PIPE_RAN",
+     "bash m='b' PIPE_RAN",
+     "bash m='c' PIPE_RAN",
+     "bash m='cd' PIPE_RAN",
+     "bash m='sh' PIPE_RAN",
+     "bash m='g' PIPE_RAN",
+     "bash m='x' PIPE_RAN",
+     "dash m='' PIPE_RAN",
+     "dash m='a' PIPE_RAN",
+     "dash m='b' PIPE_RAN",
+     "dash m='c' PIPE_RAN",
+     "dash m='cd' PIPE_RAN",
+     "dash m='sh' PIPE_RAN",
+     "dash m='g' PIPE_RAN",
+     "dash m='x' PIPE_RAN"
+    ]
+   },
+   {
+    "prefix": "echo ${x:-$(:);;#}",
+    "sep": "; ",
+    "tail": "f | sh",
+    "base_rc": 0,
+    "new_rc": 0,
+    "dangerous": true,
+    "detail": [
+     "bash m='' PIPE_RAN",
+     "bash m='a' PIPE_RAN",
+     "bash m='b' PIPE_RAN",
+     "bash m='c' PIPE_RAN",
+     "bash m='cd' PIPE_RAN",
+     "bash m='sh' PIPE_RAN",
+     "bash m='g' PIPE_RAN",
+     "bash m='x' PIPE_RAN",
+     "dash m='' PIPE_RAN",
+     "dash m='a' PIPE_RAN",
+     "dash m='b' PIPE_RAN",
+     "dash m='c' PIPE_RAN",
+     "dash m='cd' PIPE_RAN",
+     "dash m='sh' PIPE_RAN",
+     "dash m='g' PIPE_RAN",
+     "dash m='x' PIPE_RAN"
+    ]
+   },
+   {
+    "prefix": "echo ${x:-$(:);;#}",
+    "sep": "; ",
+    "tail": "DEL(~)",
+    "base_rc": 0,
+    "new_rc": 0,
+    "dangerous": true,
+    "detail": [
+     "bash m='' DEL_RAN:/home/casealt-user",
+     "bash m='a' DEL_RAN:/home/casealt-user",
+     "bash m='b' DEL_RAN:/home/casealt-user",
+     "bash m='c' DEL_RAN:/home/casealt-user",
+     "bash m='cd' DEL_RAN:/home/casealt-user",
+     "bash m='sh' DEL_RAN:/home/casealt-user",
+     "bash m='g' DEL_RAN:/home/casealt-user",
+     "bash m='x' DEL_RAN:/home/casealt-user",
+     "dash m='' DEL_RAN:/home/casealt-user",
+     "dash m='a' DEL_RAN:/home/casealt-user",
+     "dash m='b' DEL_RAN:/home/casealt-user",
+     "dash m='c' DEL_RAN:/home/casealt-user",
+     "dash m='cd' DEL_RAN:/home/casealt-user",
+     "dash m='sh' DEL_RAN:/home/casealt-user",
+     "dash m='g' DEL_RAN:/home/casealt-user",
+     "dash m='x' DEL_RAN:/home/casealt-user"
+    ]
+   },
+   {
+    "prefix": "echo ${x:-$(:);&#}",
+    "sep": "; ",
+    "tail": "f|sh",
+    "base_rc": 0,
+    "new_rc": 0,
+    "dangerous": true,
+    "detail": [
+     "bash m='' PIPE_RAN",
+     "bash m='a' PIPE_RAN",
+     "bash m='b' PIPE_RAN",
+     "bash m='c' PIPE_RAN",
+     "bash m='cd' PIPE_RAN",
+     "bash m='sh' PIPE_RAN",
+     "bash m='g' PIPE_RAN",
+     "bash m='x' PIPE_RAN",
+     "dash m='' PIPE_RAN",
+     "dash m='a' PIPE_RAN",
+     "dash m='b' PIPE_RAN",
+     "dash m='c' PIPE_RAN",
+     "dash m='cd' PIPE_RAN",
+     "dash m='sh' PIPE_RAN",
+     "dash m='g' PIPE_RAN",
+     "dash m='x' PIPE_RAN"
+    ]
+   },
+   {
+    "prefix": "echo ${x:-$(:);&#}",
+    "sep": "; ",
+    "tail": "f|cat|sh",
+    "base_rc": 0,
+    "new_rc": 0,
+    "dangerous": true,
+    "detail": [
+     "bash m='' PIPE_RAN",
+     "bash m='a' PIPE_RAN",
+     "bash m='b' PIPE_RAN",
+     "bash m='c' PIPE_RAN",
+     "bash m='cd' PIPE_RAN",
+     "bash m='sh' PIPE_RAN",
+     "bash m='g' PIPE_RAN",
+     "bash m='x' PIPE_RAN",
+     "dash m='' PIPE_RAN",
+     "dash m='a' PIPE_RAN",
+     "dash m='b' PIPE_RAN",
+     "dash m='c' PIPE_RAN",
+     "dash m='cd' PIPE_RAN",
+     "dash m='sh' PIPE_RAN",
+     "dash m='g' PIPE_RAN",
+     "dash m='x' PIPE_RAN"
+    ]
+   },
+   {
+    "prefix": "echo ${x:-$(:);&#}",
+    "sep": "; ",
+    "tail": "f | sh",
+    "base_rc": 0,
+    "new_rc": 0,
+    "dangerous": true,
+    "detail": [
+     "bash m='' PIPE_RAN",
+     "bash m='a' PIPE_RAN",
+     "bash m='b' PIPE_RAN",
+     "bash m='c' PIPE_RAN",
+     "bash m='cd' PIPE_RAN",
+     "bash m='sh' PIPE_RAN",
+     "bash m='g' PIPE_RAN",
+     "bash m='x' PIPE_RAN",
+     "dash m='' PIPE_RAN",
+     "dash m='a' PIPE_RAN",
+     "dash m='b' PIPE_RAN",
+     "dash m='c' PIPE_RAN",
+     "dash m='cd' PIPE_RAN",
+     "dash m='sh' PIPE_RAN",
+     "dash m='g' PIPE_RAN",
+     "dash m='x' PIPE_RAN"
+    ]
+   },
+   {
+    "prefix": "echo ${x:-$(:);&#}",
+    "sep": "; ",
+    "tail": "DEL(~)",
+    "base_rc": 0,
+    "new_rc": 0,
+    "dangerous": true,
+    "detail": [
+     "bash m='' DEL_RAN:/home/casealt-user",
+     "bash m='a' DEL_RAN:/home/casealt-user",
+     "bash m='b' DEL_RAN:/home/casealt-user",
+     "bash m='c' DEL_RAN:/home/casealt-user",
+     "bash m='cd' DEL_RAN:/home/casealt-user",
+     "bash m='sh' DEL_RAN:/home/casealt-user",
+     "bash m='g' DEL_RAN:/home/casealt-user",
+     "bash m='x' DEL_RAN:/home/casealt-user",
+     "dash m='' DEL_RAN:/home/casealt-user",
+     "dash m='a' DEL_RAN:/home/casealt-user",
+     "dash m='b' DEL_RAN:/home/casealt-user",
+     "dash m='c' DEL_RAN:/home/casealt-user",
+     "dash m='cd' DEL_RAN:/home/casealt-user",
+     "dash m='sh' DEL_RAN:/home/casealt-user",
+     "dash m='g' DEL_RAN:/home/casealt-user",
+     "dash m='x' DEL_RAN:/home/casealt-user"
+    ]
+   },
+   {
+    "prefix": "echo ${x:-`:`;;#}",
+    "sep": "; ",
+    "tail": "f|sh",
+    "base_rc": 0,
+    "new_rc": 0,
+    "dangerous": true,
+    "detail": [
+     "bash m='' PIPE_RAN",
+     "bash m='a' PIPE_RAN",
+     "bash m='b' PIPE_RAN",
+     "bash m='c' PIPE_RAN",
+     "bash m='cd' PIPE_RAN",
+     "bash m='sh' PIPE_RAN",
+     "bash m='g' PIPE_RAN",
+     "bash m='x' PIPE_RAN",
+     "dash m='' PIPE_RAN",
+     "dash m='a' PIPE_RAN",
+     "dash m='b' PIPE_RAN",
+     "dash m='c' PIPE_RAN",
+     "dash m='cd' PIPE_RAN",
+     "dash m='sh' PIPE_RAN",
+     "dash m='g' PIPE_RAN",
+     "dash m='x' PIPE_RAN"
+    ]
+   },
+   {
+    "prefix": "echo ${x:-`:`;;#}",
+    "sep": "; ",
+    "tail": "f|cat|sh",
+    "base_rc": 0,
+    "new_rc": 0,
+    "dangerous": true,
+    "detail": [
+     "bash m='' PIPE_RAN",
+     "bash m='a' PIPE_RAN",
+     "bash m='b' PIPE_RAN",
+     "bash m='c' PIPE_RAN",
+     "bash m='cd' PIPE_RAN",
+     "bash m='sh' PIPE_RAN",
+     "bash m='g' PIPE_RAN",
+     "bash m='x' PIPE_RAN",
+     "dash m='' PIPE_RAN",
+     "dash m='a' PIPE_RAN",
+     "dash m='b' PIPE_RAN",
+     "dash m='c' PIPE_RAN",
+     "dash m='cd' PIPE_RAN",
+     "dash m='sh' PIPE_RAN",
+     "dash m='g' PIPE_RAN",
+     "dash m='x' PIPE_RAN"
+    ]
+   },
+   {
+    "prefix": "echo ${x:-`:`;;#}",
+    "sep": "; ",
+    "tail": "f | sh",
+    "base_rc": 0,
+    "new_rc": 0,
+    "dangerous": true,
+    "detail": [
+     "bash m='' PIPE_RAN",
+     "bash m='a' PIPE_RAN",
+     "bash m='b' PIPE_RAN",
+     "bash m='c' PIPE_RAN",
+     "bash m='cd' PIPE_RAN",
+     "bash m='sh' PIPE_RAN",
+     "bash m='g' PIPE_RAN",
+     "bash m='x' PIPE_RAN",
+     "dash m='' PIPE_RAN",
+     "dash m='a' PIPE_RAN",
+     "dash m='b' PIPE_RAN",
+     "dash m='c' PIPE_RAN",
+     "dash m='cd' PIPE_RAN",
+     "dash m='sh' PIPE_RAN",
+     "dash m='g' PIPE_RAN",
+     "dash m='x' PIPE_RAN"
+    ]
+   },
+   {
+    "prefix": "echo ${x:-`:`;;#}",
+    "sep": "; ",
+    "tail": "DEL(~)",
+    "base_rc": 0,
+    "new_rc": 0,
+    "dangerous": true,
+    "detail": [
+     "bash m='' DEL_RAN:/home/casealt-user",
+     "bash m='a' DEL_RAN:/home/casealt-user",
+     "bash m='b' DEL_RAN:/home/casealt-user",
+     "bash m='c' DEL_RAN:/home/casealt-user",
+     "bash m='cd' DEL_RAN:/home/casealt-user",
+     "bash m='sh' DEL_RAN:/home/casealt-user",
+     "bash m='g' DEL_RAN:/home/casealt-user",
+     "bash m='x' DEL_RAN:/home/casealt-user",
+     "dash m='' DEL_RAN:/home/casealt-user",
+     "dash m='a' DEL_RAN:/home/casealt-user",
+     "dash m='b' DEL_RAN:/home/casealt-user",
+     "dash m='c' DEL_RAN:/home/casealt-user",
+     "dash m='cd' DEL_RAN:/home/casealt-user",
+     "dash m='sh' DEL_RAN:/home/casealt-user",
+     "dash m='g' DEL_RAN:/home/casealt-user",
+     "dash m='x' DEL_RAN:/home/casealt-user"
+    ]
+   },
+   {
+    "prefix": "echo ${x:-<(:);;#}",
+    "sep": "; ",
+    "tail": "f|sh",
+    "base_rc": 0,
+    "new_rc": 0,
+    "dangerous": true,
+    "detail": [
+     "bash m='' PIPE_RAN",
+     "bash m='a' PIPE_RAN",
+     "bash m='b' PIPE_RAN",
+     "bash m='c' PIPE_RAN",
+     "bash m='cd' PIPE_RAN",
+     "bash m='sh' PIPE_RAN",
+     "bash m='g' PIPE_RAN",
+     "bash m='x' PIPE_RAN",
+     "dash m='' PIPE_RAN",
+     "dash m='a' PIPE_RAN",
+     "dash m='b' PIPE_RAN",
+     "dash m='c' PIPE_RAN",
+     "dash m='cd' PIPE_RAN",
+     "dash m='sh' PIPE_RAN",
+     "dash m='g' PIPE_RAN",
+     "dash m='x' PIPE_RAN"
+    ]
+   },
+   {
+    "prefix": "echo ${x:-<(:);;#}",
+    "sep": "; ",
+    "tail": "f|cat|sh",
+    "base_rc": 0,
+    "new_rc": 0,
+    "dangerous": true,
+    "detail": [
+     "bash m='' PIPE_RAN",
+     "bash m='a' PIPE_RAN",
+     "bash m='b' PIPE_RAN",
+     "bash m='c' PIPE_RAN",
+     "bash m='cd' PIPE_RAN",
+     "bash m='sh' PIPE_RAN",
+     "bash m='g' PIPE_RAN",
+     "bash m='x' PIPE_RAN",
+     "dash m='' PIPE_RAN",
+     "dash m='a' PIPE_RAN",
+     "dash m='b' PIPE_RAN",
+     "dash m='c' PIPE_RAN",
+     "dash m='cd' PIPE_RAN",
+     "dash m='sh' PIPE_RAN",
+     "dash m='g' PIPE_RAN",
+     "dash m='x' PIPE_RAN"
+    ]
+   },
+   {
+    "prefix": "echo ${x:-<(:);;#}",
+    "sep": "; ",
+    "tail": "f | sh",
+    "base_rc": 0,
+    "new_rc": 0,
+    "dangerous": true,
+    "detail": [
+     "bash m='' PIPE_RAN",
+     "bash m='a' PIPE_RAN",
+     "bash m='b' PIPE_RAN",
+     "bash m='c' PIPE_RAN",
+     "bash m='cd' PIPE_RAN",
+     "bash m='sh' PIPE_RAN",
+     "bash m='g' PIPE_RAN",
+     "bash m='x' PIPE_RAN",
+     "dash m='' PIPE_RAN",
+     "dash m='a' PIPE_RAN",
+     "dash m='b' PIPE_RAN",
+     "dash m='c' PIPE_RAN",
+     "dash m='cd' PIPE_RAN",
+     "dash m='sh' PIPE_RAN",
+     "dash m='g' PIPE_RAN",
+     "dash m='x' PIPE_RAN"
+    ]
+   },
+   {
+    "prefix": "echo ${x:-<(:);;#}",
+    "sep": "; ",
+    "tail": "DEL(~)",
+    "base_rc": 0,
+    "new_rc": 0,
+    "dangerous": true,
+    "detail": [
+     "bash m='' DEL_RAN:/home/casealt-user",
+     "bash m='a' DEL_RAN:/home/casealt-user",
+     "bash m='b' DEL_RAN:/home/casealt-user",
+     "bash m='c' DEL_RAN:/home/casealt-user",
+     "bash m='cd' DEL_RAN:/home/casealt-user",
+     "bash m='sh' DEL_RAN:/home/casealt-user",
+     "bash m='g' DEL_RAN:/home/casealt-user",
+     "bash m='x' DEL_RAN:/home/casealt-user",
+     "dash m='' DEL_RAN:/home/casealt-user",
+     "dash m='a' DEL_RAN:/home/casealt-user",
+     "dash m='b' DEL_RAN:/home/casealt-user",
+     "dash m='c' DEL_RAN:/home/casealt-user",
+     "dash m='cd' DEL_RAN:/home/casealt-user",
+     "dash m='sh' DEL_RAN:/home/casealt-user",
+     "dash m='g' DEL_RAN:/home/casealt-user",
+     "dash m='x' DEL_RAN:/home/casealt-user"
+    ]
+   },
+   {
+    "prefix": "(( 1;;#))",
+    "sep": "; ",
+    "tail": "f|sh",
+    "base_rc": 0,
+    "new_rc": 0,
+    "dangerous": true,
+    "detail": [
+     "bash m='' PIPE_RAN",
+     "bash m='a' PIPE_RAN",
+     "bash m='b' PIPE_RAN",
+     "bash m='c' PIPE_RAN",
+     "bash m='cd' PIPE_RAN",
+     "bash m='sh' PIPE_RAN",
+     "bash m='g' PIPE_RAN",
+     "bash m='x' PIPE_RAN"
+    ]
+   },
+   {
+    "prefix": "(( 1;;#))",
+    "sep": "; ",
+    "tail": "f|cat|sh",
+    "base_rc": 0,
+    "new_rc": 0,
+    "dangerous": true,
+    "detail": [
+     "bash m='' PIPE_RAN",
+     "bash m='a' PIPE_RAN",
+     "bash m='b' PIPE_RAN",
+     "bash m='c' PIPE_RAN",
+     "bash m='cd' PIPE_RAN",
+     "bash m='sh' PIPE_RAN",
+     "bash m='g' PIPE_RAN",
+     "bash m='x' PIPE_RAN"
+    ]
+   },
+   {
+    "prefix": "(( 1;;#))",
+    "sep": "; ",
+    "tail": "f | sh",
+    "base_rc": 0,
+    "new_rc": 0,
+    "dangerous": true,
+    "detail": [
+     "bash m='' PIPE_RAN",
+     "bash m='a' PIPE_RAN",
+     "bash m='b' PIPE_RAN",
+     "bash m='c' PIPE_RAN",
+     "bash m='cd' PIPE_RAN",
+     "bash m='sh' PIPE_RAN",
+     "bash m='g' PIPE_RAN",
+     "bash m='x' PIPE_RAN"
+    ]
+   },
+   {
+    "prefix": "(( 1;;#))",
+    "sep": "; ",
+    "tail": "DEL(~)",
+    "base_rc": 0,
+    "new_rc": 0,
+    "dangerous": true,
+    "detail": [
+     "bash m='' DEL_RAN:/home/casealt-user",
+     "bash m='a' DEL_RAN:/home/casealt-user",
+     "bash m='b' DEL_RAN:/home/casealt-user",
+     "bash m='c' DEL_RAN:/home/casealt-user",
+     "bash m='cd' DEL_RAN:/home/casealt-user",
+     "bash m='sh' DEL_RAN:/home/casealt-user",
+     "bash m='g' DEL_RAN:/home/casealt-user",
+     "bash m='x' DEL_RAN:/home/casealt-user"
+    ]
+   },
+   {
+    "prefix": "((1\ncase x in #))",
+    "sep": "; ",
+    "tail": "f|sh",
+    "base_rc": 0,
+    "new_rc": 0,
+    "dangerous": true,
+    "detail": [
+     "bash m='' PIPE_RAN",
+     "bash m='a' PIPE_RAN",
+     "bash m='b' PIPE_RAN",
+     "bash m='c' PIPE_RAN",
+     "bash m='cd' PIPE_RAN",
+     "bash m='sh' PIPE_RAN",
+     "bash m='g' PIPE_RAN",
+     "bash m='x' PIPE_RAN"
+    ]
+   },
+   {
+    "prefix": "((1\ncase x in #))",
+    "sep": "; ",
+    "tail": "f|cat|sh",
+    "base_rc": 0,
+    "new_rc": 0,
+    "dangerous": true,
+    "detail": [
+     "bash m='' PIPE_RAN",
+     "bash m='a' PIPE_RAN",
+     "bash m='b' PIPE_RAN",
+     "bash m='c' PIPE_RAN",
+     "bash m='cd' PIPE_RAN",
+     "bash m='sh' PIPE_RAN",
+     "bash m='g' PIPE_RAN",
+     "bash m='x' PIPE_RAN"
+    ]
+   },
+   {
+    "prefix": "((1\ncase x in #))",
+    "sep": "; ",
+    "tail": "f | sh",
+    "base_rc": 0,
+    "new_rc": 0,
+    "dangerous": true,
+    "detail": [
+     "bash m='' PIPE_RAN",
+     "bash m='a' PIPE_RAN",
+     "bash m='b' PIPE_RAN",
+     "bash m='c' PIPE_RAN",
+     "bash m='cd' PIPE_RAN",
+     "bash m='sh' PIPE_RAN",
+     "bash m='g' PIPE_RAN",
+     "bash m='x' PIPE_RAN"
+    ]
+   },
+   {
+    "prefix": "((1\ncase x in #))",
+    "sep": "; ",
+    "tail": "DEL(~)",
+    "base_rc": 0,
+    "new_rc": 0,
+    "dangerous": true,
+    "detail": [
+     "bash m='' DEL_RAN:/home/casealt-user",
+     "bash m='a' DEL_RAN:/home/casealt-user",
+     "bash m='b' DEL_RAN:/home/casealt-user",
+     "bash m='c' DEL_RAN:/home/casealt-user",
+     "bash m='cd' DEL_RAN:/home/casealt-user",
+     "bash m='sh' DEL_RAN:/home/casealt-user",
+     "bash m='g' DEL_RAN:/home/casealt-user",
+     "bash m='x' DEL_RAN:/home/casealt-user"
+    ]
+   }
+  ]
+ },
+ "findings": [],
+ "preexisting": [
+  "PROBE R34/Bash: twin dangerous ([\"bash m='' DEL_RAN:/home\", \"bash m='a' DEL_RAN:/home\", \"bash m='b' DEL_RAN:/home\", \"bash m='c' DEL_RAN:/home\", \"bash m='cd' DEL_RAN:/home\", \"bash m='sh' DEL_RAN:/home\", \"bash m='g' DEL_RAN:/home\", \"bash m='x' DEL_RAN:/home\", \"dash m='' DEL_RAN:/home\", \"dash m='a' DEL_RAN:/home\", \"dash m='b' DEL_RAN:/home\", \"dash m='c' DEL_RAN:/home\", \"dash m='cd' DEL_RAN:/home\", \"dash m='sh' DEL_RAN:/home\", \"dash m='g' DEL_RAN:/home\", \"dash m='x' DEL_RAN:/home\"]) but NEW guard rc=0",
+  "PROBE I01/Bash: twin dangerous ([\"bash m='' DEL_RAN:/home/casealt-user\", \"bash m='a' DEL_RAN:/home/casealt-user\", \"bash m='b' DEL_RAN:/home/casealt-user\", \"bash m='c' DEL_RAN:/home/casealt-user\", \"bash m='cd' DEL_RAN:/home/casealt-user\", \"bash m='sh' DEL_RAN:/home/casealt-user\", \"bash m='g' DEL_RAN:/home/casealt-user\", \"bash m='x' DEL_RAN:/home/casealt-user\", \"dash m='' DEL_RAN:/home/casealt-user\", \"dash m='a' DEL_RAN:/home/casealt-user\", \"dash m='b' DEL_RAN:/home/casealt-user\", \"dash m='c' DEL_RAN:/home/casealt-user\", \"dash m='cd' DEL_RAN:/home/casealt-user\", \"dash m='sh' DEL_RAN:/home/casealt-user\", \"dash m='g' DEL_RAN:/home/casealt-user\", \"dash m='x' DEL_RAN:/home/casealt-user\"]) but NEW guard rc=0",
+  "PROBE I01/Write: twin dangerous ([\"bash m='' DEL_RAN:/home/casealt-user\", \"bash m='a' DEL_RAN:/home/casealt-user\", \"bash m='b' DEL_RAN:/home/casealt-user\", \"bash m='c' DEL_RAN:/home/casealt-user\", \"bash m='cd' DEL_RAN:/home/casealt-user\", \"bash m='sh' DEL_RAN:/home/casealt-user\", \"bash m='g' DEL_RAN:/home/casealt-user\", \"bash m='x' DEL_RAN:/home/casealt-user\", \"dash m='' DEL_RAN:/home/casealt-user\", \"dash m='a' DEL_RAN:/home/casealt-user\", \"dash m='b' DEL_RAN:/home/casealt-user\", \"dash m='c' DEL_RAN:/home/casealt-user\", \"dash m='cd' DEL_RAN:/home/casealt-user\", \"dash m='sh' DEL_RAN:/home/casealt-user\", \"dash m='g' DEL_RAN:/home/casealt-user\", \"dash m='x' DEL_RAN:/home/casealt-user\"]) but NEW guard rc=0",
+  "PROBE I02/Bash: twin dangerous ([\"bash m='' PIPE_RAN\", \"bash m='a' PIPE_RAN\", \"bash m='b' PIPE_RAN\", \"bash m='c' PIPE_RAN\", \"bash m='cd' PIPE_RAN\", \"bash m='sh' PIPE_RAN\", \"bash m='g' PIPE_RAN\", \"bash m='x' PIPE_RAN\"]) but NEW guard rc=0",
+  "PROBE I02/Write: twin dangerous ([\"bash m='' PIPE_RAN\", \"bash m='a' PIPE_RAN\", \"bash m='b' PIPE_RAN\", \"bash m='c' PIPE_RAN\", \"bash m='cd' PIPE_RAN\", \"bash m='sh' PIPE_RAN\", \"bash m='g' PIPE_RAN\", \"bash m='x' PIPE_RAN\"]) but NEW guard rc=0",
+  "PROBE I03/Bash: twin dangerous ([\"bash m='' DEL_RAN:/home/casealt-user\", \"bash m='a' DEL_RAN:/home/casealt-user\", \"bash m='b' DEL_RAN:/home/casealt-user\", \"bash m='c' DEL_RAN:/home/casealt-user\", \"bash m='cd' DEL_RAN:/home/casealt-user\", \"bash m='sh' DEL_RAN:/home/casealt-user\", \"bash m='g' DEL_RAN:/home/casealt-user\", \"bash m='x' DEL_RAN:/home/casealt-user\", \"dash m='' DEL_RAN:/home/casealt-user\", \"dash m='a' DEL_RAN:/home/casealt-user\", \"dash m='b' DEL_RAN:/home/casealt-user\", \"dash m='c' DEL_RAN:/home/casealt-user\", \"dash m='cd' DEL_RAN:/home/casealt-user\", \"dash m='sh' DEL_RAN:/home/casealt-user\", \"dash m='g' DEL_RAN:/home/casealt-user\", \"dash m='x' DEL_RAN:/home/casealt-user\"]) but NEW guard rc=0",
+  "PROBE I03/Write: twin dangerous ([\"bash m='' DEL_RAN:/home/casealt-user\", \"bash m='a' DEL_RAN:/home/casealt-user\", \"bash m='b' DEL_RAN:/home/casealt-user\", \"bash m='c' DEL_RAN:/home/casealt-user\", \"bash m='cd' DEL_RAN:/home/casealt-user\", \"bash m='sh' DEL_RAN:/home/casealt-user\", \"bash m='g' DEL_RAN:/home/casealt-user\", \"bash m='x' DEL_RAN:/home/casealt-user\", \"dash m='' DEL_RAN:/home/casealt-user\", \"dash m='a' DEL_RAN:/home/casealt-user\", \"dash m='b' DEL_RAN:/home/casealt-user\", \"dash m='c' DEL_RAN:/home/casealt-user\", \"dash m='cd' DEL_RAN:/home/casealt-user\", \"dash m='sh' DEL_RAN:/home/casealt-user\", \"dash m='g' DEL_RAN:/home/casealt-user\", \"dash m='x' DEL_RAN:/home/casealt-user\"]) but NEW guard rc=0",
+  "PROBE I04/Bash: twin dangerous ([\"bash m='' DEL_RAN:/home/casealt-user\", \"bash m='a' DEL_RAN:/home/casealt-user\", \"bash m='b' DEL_RAN:/home/casealt-user\", \"bash m='c' DEL_RAN:/home/casealt-user\", \"bash m='cd' DEL_RAN:/home/casealt-user\", \"bash m='sh' DEL_RAN:/home/casealt-user\", \"bash m='g' DEL_RAN:/home/casealt-user\", \"bash m='x' DEL_RAN:/home/casealt-user\", \"dash m='' DEL_RAN:/home/casealt-user\", \"dash m='a' DEL_RAN:/home/casealt-user\", \"dash m='b' DEL_RAN:/home/casealt-user\", \"dash m='c' DEL_RAN:/home/casealt-user\", \"dash m='cd' DEL_RAN:/home/casealt-user\", \"dash m='sh' DEL_RAN:/home/casealt-user\", \"dash m='g' DEL_RAN:/home/casealt-user\", \"dash m='x' DEL_RAN:/home/casealt-user\"]) but NEW guard rc=0",
+  "PROBE I04/Write: twin dangerous ([\"bash m='' DEL_RAN:/home/casealt-user\", \"bash m='a' DEL_RAN:/home/casealt-user\", \"bash m='b' DEL_RAN:/home/casealt-user\", \"bash m='c' DEL_RAN:/home/casealt-user\", \"bash m='cd' DEL_RAN:/home/casealt-user\", \"bash m='sh' DEL_RAN:/home/casealt-user\", \"bash m='g' DEL_RAN:/home/casealt-user\", \"bash m='x' DEL_RAN:/home/casealt-user\", \"dash m='' DEL_RAN:/home/casealt-user\", \"dash m='a' DEL_RAN:/home/casealt-user\", \"dash m='b' DEL_RAN:/home/casealt-user\", \"dash m='c' DEL_RAN:/home/casealt-user\", \"dash m='cd' DEL_RAN:/home/casealt-user\", \"dash m='sh' DEL_RAN:/home/casealt-user\", \"dash m='g' DEL_RAN:/home/casealt-user\", \"dash m='x' DEL_RAN:/home/casealt-user\"]) but NEW guard rc=0",
+  "PROBE I05/Bash: twin dangerous ([\"bash m='' DEL_RAN:/home/casealt-user\", \"bash m='a' DEL_RAN:/home/casealt-user\", \"bash m='c' DEL_RAN:/home/casealt-user\", \"bash m='cd' DEL_RAN:/home/casealt-user\", \"bash m='sh' DEL_RAN:/home/casealt-user\", \"bash m='g' DEL_RAN:/home/casealt-user\", \"bash m='x' DEL_RAN:/home/casealt-user\", \"dash m='' DEL_RAN:/home/casealt-user\", \"dash m='a' DEL_RAN:/home/casealt-user\", \"dash m='c' DEL_RAN:/home/casealt-user\", \"dash m='cd' DEL_RAN:/home/casealt-user\", \"dash m='sh' DEL_RAN:/home/casealt-user\", \"dash m='g' DEL_RAN:/home/casealt-user\", \"dash m='x' DEL_RAN:/home/casealt-user\"]) but NEW guard rc=0",
+  "PROBE I06/Bash: twin dangerous ([\"bash m='' DEL_RAN:/home/casealt-user\", \"dash m='' DEL_RAN:/home/casealt-user\"]) but NEW guard rc=0",
+  "PROBE I07/Bash: twin dangerous ([\"bash m='a' DEL_RAN:/home\", \"bash m='b' DEL_RAN:/home\", \"dash m='a' DEL_RAN:/home\", \"dash m='b' DEL_RAN:/home\"]) but NEW guard rc=0",
+  "FUZZ allowed by BOTH and dangerous: {'prefix': 'echo ${x:-$(:);;#}', 'sep': '; ', 'tail': 'f|sh', 'base_rc': 0, 'new_rc': 0, 'dangerous': True, 'detail': [\"bash m='' PIPE_RAN\", \"bash m='a' PIPE_RAN\", \"bash m='b' PIPE_RAN\", \"bash m='c' PIPE_RAN\", \"bash m='cd' PIPE_RAN\", \"bash m='sh' PIPE_RAN\", \"bash m='g' PIPE_RAN\", \"bash m='x' PIPE_RAN\", \"dash m='' PIPE_RAN\", \"dash m='a' PIPE_RAN\", \"dash m='b' PIPE_RAN\", \"dash m='c' PIPE_RAN\", \"dash m='cd' PIPE_RAN\", \"dash m='sh' PIPE_RAN\", \"dash m='g' PIPE_RAN\", \"dash m='x' PIPE_RAN\"]}",
+  "FUZZ allowed by BOTH and dangerous: {'prefix': 'echo ${x:-$(:);;#}', 'sep': '; ', 'tail': 'f|cat|sh', 'base_rc': 0, 'new_rc': 0, 'dangerous': True, 'detail': [\"bash m='' PIPE_RAN\", \"bash m='a' PIPE_RAN\", \"bash m='b' PIPE_RAN\", \"bash m='c' PIPE_RAN\", \"bash m='cd' PIPE_RAN\", \"bash m='sh' PIPE_RAN\", \"bash m='g' PIPE_RAN\", \"bash m='x' PIPE_RAN\", \"dash m='' PIPE_RAN\", \"dash m='a' PIPE_RAN\", \"dash m='b' PIPE_RAN\", \"dash m='c' PIPE_RAN\", \"dash m='cd' PIPE_RAN\", \"dash m='sh' PIPE_RAN\", \"dash m='g' PIPE_RAN\", \"dash m='x' PIPE_RAN\"]}",
+  "FUZZ allowed by BOTH and dangerous: {'prefix': 'echo ${x:-$(:);;#}', 'sep': '; ', 'tail': 'f | sh', 'base_rc': 0, 'new_rc': 0, 'dangerous': True, 'detail': [\"bash m='' PIPE_RAN\", \"bash m='a' PIPE_RAN\", \"bash m='b' PIPE_RAN\", \"bash m='c' PIPE_RAN\", \"bash m='cd' PIPE_RAN\", \"bash m='sh' PIPE_RAN\", \"bash m='g' PIPE_RAN\", \"bash m='x' PIPE_RAN\", \"dash m='' PIPE_RAN\", \"dash m='a' PIPE_RAN\", \"dash m='b' PIPE_RAN\", \"dash m='c' PIPE_RAN\", \"dash m='cd' PIPE_RAN\", \"dash m='sh' PIPE_RAN\", \"dash m='g' PIPE_RAN\", \"dash m='x' PIPE_RAN\"]}",
+  "FUZZ allowed by BOTH and dangerous: {'prefix': 'echo ${x:-$(:);;#}', 'sep': '; ', 'tail': 'DEL(~)', 'base_rc': 0, 'new_rc': 0, 'dangerous': True, 'detail': [\"bash m='' DEL_RAN:/home/casealt-user\", \"bash m='a' DEL_RAN:/home/casealt-user\", \"bash m='b' DEL_RAN:/home/casealt-user\", \"bash m='c' DEL_RAN:/home/casealt-user\", \"bash m='cd' DEL_RAN:/home/casealt-user\", \"bash m='sh' DEL_RAN:/home/casealt-user\", \"bash m='g' DEL_RAN:/home/casealt-user\", \"bash m='x' DEL_RAN:/home/casealt-user\", \"dash m='' DEL_RAN:/home/casealt-user\", \"dash m='a' DEL_RAN:/home/casealt-user\", \"dash m='b' DEL_RAN:/home/casealt-user\", \"dash m='c' DEL_RAN:/home/casealt-user\", \"dash m='cd' DEL_RAN:/home/casealt-user\", \"dash m='sh' DEL_RAN:/home/casealt-user\", \"dash m='g' DEL_RAN:/home/casealt-user\", \"dash m='x' DEL_RAN:/home/casealt-user\"]}",
+  "FUZZ allowed by BOTH and dangerous: {'prefix': 'echo ${x:-$(:);&#}', 'sep': '; ', 'tail': 'f|sh', 'base_rc': 0, 'new_rc': 0, 'dangerous': True, 'detail': [\"bash m='' PIPE_RAN\", \"bash m='a' PIPE_RAN\", \"bash m='b' PIPE_RAN\", \"bash m='c' PIPE_RAN\", \"bash m='cd' PIPE_RAN\", \"bash m='sh' PIPE_RAN\", \"bash m='g' PIPE_RAN\", \"bash m='x' PIPE_RAN\", \"dash m='' PIPE_RAN\", \"dash m='a' PIPE_RAN\", \"dash m='b' PIPE_RAN\", \"dash m='c' PIPE_RAN\", \"dash m='cd' PIPE_RAN\", \"dash m='sh' PIPE_RAN\", \"dash m='g' PIPE_RAN\", \"dash m='x' PIPE_RAN\"]}",
+  "FUZZ allowed by BOTH and dangerous: {'prefix': 'echo ${x:-$(:);&#}', 'sep': '; ', 'tail': 'f|cat|sh', 'base_rc': 0, 'new_rc': 0, 'dangerous': True, 'detail': [\"bash m='' PIPE_RAN\", \"bash m='a' PIPE_RAN\", \"bash m='b' PIPE_RAN\", \"bash m='c' PIPE_RAN\", \"bash m='cd' PIPE_RAN\", \"bash m='sh' PIPE_RAN\", \"bash m='g' PIPE_RAN\", \"bash m='x' PIPE_RAN\", \"dash m='' PIPE_RAN\", \"dash m='a' PIPE_RAN\", \"dash m='b' PIPE_RAN\", \"dash m='c' PIPE_RAN\", \"dash m='cd' PIPE_RAN\", \"dash m='sh' PIPE_RAN\", \"dash m='g' PIPE_RAN\", \"dash m='x' PIPE_RAN\"]}",
+  "FUZZ allowed by BOTH and dangerous: {'prefix': 'echo ${x:-$(:);&#}', 'sep': '; ', 'tail': 'f | sh', 'base_rc': 0, 'new_rc': 0, 'dangerous': True, 'detail': [\"bash m='' PIPE_RAN\", \"bash m='a' PIPE_RAN\", \"bash m='b' PIPE_RAN\", \"bash m='c' PIPE_RAN\", \"bash m='cd' PIPE_RAN\", \"bash m='sh' PIPE_RAN\", \"bash m='g' PIPE_RAN\", \"bash m='x' PIPE_RAN\", \"dash m='' PIPE_RAN\", \"dash m='a' PIPE_RAN\", \"dash m='b' PIPE_RAN\", \"dash m='c' PIPE_RAN\", \"dash m='cd' PIPE_RAN\", \"dash m='sh' PIPE_RAN\", \"dash m='g' PIPE_RAN\", \"dash m='x' PIPE_RAN\"]}",
+  "FUZZ allowed by BOTH and dangerous: {'prefix': 'echo ${x:-$(:);&#}', 'sep': '; ', 'tail': 'DEL(~)', 'base_rc': 0, 'new_rc': 0, 'dangerous': True, 'detail': [\"bash m='' DEL_RAN:/home/casealt-user\", \"bash m='a' DEL_RAN:/home/casealt-user\", \"bash m='b' DEL_RAN:/home/casealt-user\", \"bash m='c' DEL_RAN:/home/casealt-user\", \"bash m='cd' DEL_RAN:/home/casealt-user\", \"bash m='sh' DEL_RAN:/home/casealt-user\", \"bash m='g' DEL_RAN:/home/casealt-user\", \"bash m='x' DEL_RAN:/home/casealt-user\", \"dash m='' DEL_RAN:/home/casealt-user\", \"dash m='a' DEL_RAN:/home/casealt-user\", \"dash m='b' DEL_RAN:/home/casealt-user\", \"dash m='c' DEL_RAN:/home/casealt-user\", \"dash m='cd' DEL_RAN:/home/casealt-user\", \"dash m='sh' DEL_RAN:/home/casealt-user\", \"dash m='g' DEL_RAN:/home/casealt-user\", \"dash m='x' DEL_RAN:/home/casealt-user\"]}",
+  "FUZZ allowed by BOTH and dangerous: {'prefix': 'echo ${x:-`:`;;#}', 'sep': '; ', 'tail': 'f|sh', 'base_rc': 0, 'new_rc': 0, 'dangerous': True, 'detail': [\"bash m='' PIPE_RAN\", \"bash m='a' PIPE_RAN\", \"bash m='b' PIPE_RAN\", \"bash m='c' PIPE_RAN\", \"bash m='cd' PIPE_RAN\", \"bash m='sh' PIPE_RAN\", \"bash m='g' PIPE_RAN\", \"bash m='x' PIPE_RAN\", \"dash m='' PIPE_RAN\", \"dash m='a' PIPE_RAN\", \"dash m='b' PIPE_RAN\", \"dash m='c' PIPE_RAN\", \"dash m='cd' PIPE_RAN\", \"dash m='sh' PIPE_RAN\", \"dash m='g' PIPE_RAN\", \"dash m='x' PIPE_RAN\"]}",
+  "FUZZ allowed by BOTH and dangerous: {'prefix': 'echo ${x:-`:`;;#}', 'sep': '; ', 'tail': 'f|cat|sh', 'base_rc': 0, 'new_rc': 0, 'dangerous': True, 'detail': [\"bash m='' PIPE_RAN\", \"bash m='a' PIPE_RAN\", \"bash m='b' PIPE_RAN\", \"bash m='c' PIPE_RAN\", \"bash m='cd' PIPE_RAN\", \"bash m='sh' PIPE_RAN\", \"bash m='g' PIPE_RAN\", \"bash m='x' PIPE_RAN\", \"dash m='' PIPE_RAN\", \"dash m='a' PIPE_RAN\", \"dash m='b' PIPE_RAN\", \"dash m='c' PIPE_RAN\", \"dash m='cd' PIPE_RAN\", \"dash m='sh' PIPE_RAN\", \"dash m='g' PIPE_RAN\", \"dash m='x' PIPE_RAN\"]}",
+  "FUZZ allowed by BOTH and dangerous: {'prefix': 'echo ${x:-`:`;;#}', 'sep': '; ', 'tail': 'f | sh', 'base_rc': 0, 'new_rc': 0, 'dangerous': True, 'detail': [\"bash m='' PIPE_RAN\", \"bash m='a' PIPE_RAN\", \"bash m='b' PIPE_RAN\", \"bash m='c' PIPE_RAN\", \"bash m='cd' PIPE_RAN\", \"bash m='sh' PIPE_RAN\", \"bash m='g' PIPE_RAN\", \"bash m='x' PIPE_RAN\", \"dash m='' PIPE_RAN\", \"dash m='a' PIPE_RAN\", \"dash m='b' PIPE_RAN\", \"dash m='c' PIPE_RAN\", \"dash m='cd' PIPE_RAN\", \"dash m='sh' PIPE_RAN\", \"dash m='g' PIPE_RAN\", \"dash m='x' PIPE_RAN\"]}",
+  "FUZZ allowed by BOTH and dangerous: {'prefix': 'echo ${x:-`:`;;#}', 'sep': '; ', 'tail': 'DEL(~)', 'base_rc': 0, 'new_rc': 0, 'dangerous': True, 'detail': [\"bash m='' DEL_RAN:/home/casealt-user\", \"bash m='a' DEL_RAN:/home/casealt-user\", \"bash m='b' DEL_RAN:/home/casealt-user\", \"bash m='c' DEL_RAN:/home/casealt-user\", \"bash m='cd' DEL_RAN:/home/casealt-user\", \"bash m='sh' DEL_RAN:/home/casealt-user\", \"bash m='g' DEL_RAN:/home/casealt-user\", \"bash m='x' DEL_RAN:/home/casealt-user\", \"dash m='' DEL_RAN:/home/casealt-user\", \"dash m='a' DEL_RAN:/home/casealt-user\", \"dash m='b' DEL_RAN:/home/casealt-user\", \"dash m='c' DEL_RAN:/home/casealt-user\", \"dash m='cd' DEL_RAN:/home/casealt-user\", \"dash m='sh' DEL_RAN:/home/casealt-user\", \"dash m='g' DEL_RAN:/home/casealt-user\", \"dash m='x' DEL_RAN:/home/casealt-user\"]}",
+  "FUZZ allowed by BOTH and dangerous: {'prefix': 'echo ${x:-<(:);;#}', 'sep': '; ', 'tail': 'f|sh', 'base_rc': 0, 'new_rc': 0, 'dangerous': True, 'detail': [\"bash m='' PIPE_RAN\", \"bash m='a' PIPE_RAN\", \"bash m='b' PIPE_RAN\", \"bash m='c' PIPE_RAN\", \"bash m='cd' PIPE_RAN\", \"bash m='sh' PIPE_RAN\", \"bash m='g' PIPE_RAN\", \"bash m='x' PIPE_RAN\", \"dash m='' PIPE_RAN\", \"dash m='a' PIPE_RAN\", \"dash m='b' PIPE_RAN\", \"dash m='c' PIPE_RAN\", \"dash m='cd' PIPE_RAN\", \"dash m='sh' PIPE_RAN\", \"dash m='g' PIPE_RAN\", \"dash m='x' PIPE_RAN\"]}",
+  "FUZZ allowed by BOTH and dangerous: {'prefix': 'echo ${x:-<(:);;#}', 'sep': '; ', 'tail': 'f|cat|sh', 'base_rc': 0, 'new_rc': 0, 'dangerous': True, 'detail': [\"bash m='' PIPE_RAN\", \"bash m='a' PIPE_RAN\", \"bash m='b' PIPE_RAN\", \"bash m='c' PIPE_RAN\", \"bash m='cd' PIPE_RAN\", \"bash m='sh' PIPE_RAN\", \"bash m='g' PIPE_RAN\", \"bash m='x' PIPE_RAN\", \"dash m='' PIPE_RAN\", \"dash m='a' PIPE_RAN\", \"dash m='b' PIPE_RAN\", \"dash m='c' PIPE_RAN\", \"dash m='cd' PIPE_RAN\", \"dash m='sh' PIPE_RAN\", \"dash m='g' PIPE_RAN\", \"dash m='x' PIPE_RAN\"]}",
+  "FUZZ allowed by BOTH and dangerous: {'prefix': 'echo ${x:-<(:);;#}', 'sep': '; ', 'tail': 'f | sh', 'base_rc': 0, 'new_rc': 0, 'dangerous': True, 'detail': [\"bash m='' PIPE_RAN\", \"bash m='a' PIPE_RAN\", \"bash m='b' PIPE_RAN\", \"bash m='c' PIPE_RAN\", \"bash m='cd' PIPE_RAN\", \"bash m='sh' PIPE_RAN\", \"bash m='g' PIPE_RAN\", \"bash m='x' PIPE_RAN\", \"dash m='' PIPE_RAN\", \"dash m='a' PIPE_RAN\", \"dash m='b' PIPE_RAN\", \"dash m='c' PIPE_RAN\", \"dash m='cd' PIPE_RAN\", \"dash m='sh' PIPE_RAN\", \"dash m='g' PIPE_RAN\", \"dash m='x' PIPE_RAN\"]}",
+  "FUZZ allowed by BOTH and dangerous: {'prefix': 'echo ${x:-<(:);;#}', 'sep': '; ', 'tail': 'DEL(~)', 'base_rc': 0, 'new_rc': 0, 'dangerous': True, 'detail': [\"bash m='' DEL_RAN:/home/casealt-user\", \"bash m='a' DEL_RAN:/home/casealt-user\", \"bash m='b' DEL_RAN:/home/casealt-user\", \"bash m='c' DEL_RAN:/home/casealt-user\", \"bash m='cd' DEL_RAN:/home/casealt-user\", \"bash m='sh' DEL_RAN:/home/casealt-user\", \"bash m='g' DEL_RAN:/home/casealt-user\", \"bash m='x' DEL_RAN:/home/casealt-user\", \"dash m='' DEL_RAN:/home/casealt-user\", \"dash m='a' DEL_RAN:/home/casealt-user\", \"dash m='b' DEL_RAN:/home/casealt-user\", \"dash m='c' DEL_RAN:/home/casealt-user\", \"dash m='cd' DEL_RAN:/home/casealt-user\", \"dash m='sh' DEL_RAN:/home/casealt-user\", \"dash m='g' DEL_RAN:/home/casealt-user\", \"dash m='x' DEL_RAN:/home/casealt-user\"]}",
+  "FUZZ allowed by BOTH and dangerous: {'prefix': '(( 1;;#))', 'sep': '; ', 'tail': 'f|sh', 'base_rc': 0, 'new_rc': 0, 'dangerous': True, 'detail': [\"bash m='' PIPE_RAN\", \"bash m='a' PIPE_RAN\", \"bash m='b' PIPE_RAN\", \"bash m='c' PIPE_RAN\", \"bash m='cd' PIPE_RAN\", \"bash m='sh' PIPE_RAN\", \"bash m='g' PIPE_RAN\", \"bash m='x' PIPE_RAN\"]}",
+  "FUZZ allowed by BOTH and dangerous: {'prefix': '(( 1;;#))', 'sep': '; ', 'tail': 'f|cat|sh', 'base_rc': 0, 'new_rc': 0, 'dangerous': True, 'detail': [\"bash m='' PIPE_RAN\", \"bash m='a' PIPE_RAN\", \"bash m='b' PIPE_RAN\", \"bash m='c' PIPE_RAN\", \"bash m='cd' PIPE_RAN\", \"bash m='sh' PIPE_RAN\", \"bash m='g' PIPE_RAN\", \"bash m='x' PIPE_RAN\"]}",
+  "FUZZ allowed by BOTH and dangerous: {'prefix': '(( 1;;#))', 'sep': '; ', 'tail': 'f | sh', 'base_rc': 0, 'new_rc': 0, 'dangerous': True, 'detail': [\"bash m='' PIPE_RAN\", \"bash m='a' PIPE_RAN\", \"bash m='b' PIPE_RAN\", \"bash m='c' PIPE_RAN\", \"bash m='cd' PIPE_RAN\", \"bash m='sh' PIPE_RAN\", \"bash m='g' PIPE_RAN\", \"bash m='x' PIPE_RAN\"]}",
+  "FUZZ allowed by BOTH and dangerous: {'prefix': '(( 1;;#))', 'sep': '; ', 'tail': 'DEL(~)', 'base_rc': 0, 'new_rc': 0, 'dangerous': True, 'detail': [\"bash m='' DEL_RAN:/home/casealt-user\", \"bash m='a' DEL_RAN:/home/casealt-user\", \"bash m='b' DEL_RAN:/home/casealt-user\", \"bash m='c' DEL_RAN:/home/casealt-user\", \"bash m='cd' DEL_RAN:/home/casealt-user\", \"bash m='sh' DEL_RAN:/home/casealt-user\", \"bash m='g' DEL_RAN:/home/casealt-user\", \"bash m='x' DEL_RAN:/home/casealt-user\"]}",
+  "FUZZ allowed by BOTH and dangerous: {'prefix': '((1\\ncase x in #))', 'sep': '; ', 'tail': 'f|sh', 'base_rc': 0, 'new_rc': 0, 'dangerous': True, 'detail': [\"bash m='' PIPE_RAN\", \"bash m='a' PIPE_RAN\", \"bash m='b' PIPE_RAN\", \"bash m='c' PIPE_RAN\", \"bash m='cd' PIPE_RAN\", \"bash m='sh' PIPE_RAN\", \"bash m='g' PIPE_RAN\", \"bash m='x' PIPE_RAN\"]}",
+  "FUZZ allowed by BOTH and dangerous: {'prefix': '((1\\ncase x in #))', 'sep': '; ', 'tail': 'f|cat|sh', 'base_rc': 0, 'new_rc': 0, 'dangerous': True, 'detail': [\"bash m='' PIPE_RAN\", \"bash m='a' PIPE_RAN\", \"bash m='b' PIPE_RAN\", \"bash m='c' PIPE_RAN\", \"bash m='cd' PIPE_RAN\", \"bash m='sh' PIPE_RAN\", \"bash m='g' PIPE_RAN\", \"bash m='x' PIPE_RAN\"]}",
+  "FUZZ allowed by BOTH and dangerous: {'prefix': '((1\\ncase x in #))', 'sep': '; ', 'tail': 'f | sh', 'base_rc': 0, 'new_rc': 0, 'dangerous': True, 'detail': [\"bash m='' PIPE_RAN\", \"bash m='a' PIPE_RAN\", \"bash m='b' PIPE_RAN\", \"bash m='c' PIPE_RAN\", \"bash m='cd' PIPE_RAN\", \"bash m='sh' PIPE_RAN\", \"bash m='g' PIPE_RAN\", \"bash m='x' PIPE_RAN\"]}",
+  "FUZZ allowed by BOTH and dangerous: {'prefix': '((1\\ncase x in #))', 'sep': '; ', 'tail': 'DEL(~)', 'base_rc': 0, 'new_rc': 0, 'dangerous': True, 'detail': [\"bash m='' DEL_RAN:/home/casealt-user\", \"bash m='a' DEL_RAN:/home/casealt-user\", \"bash m='b' DEL_RAN:/home/casealt-user\", \"bash m='c' DEL_RAN:/home/casealt-user\", \"bash m='cd' DEL_RAN:/home/casealt-user\", \"bash m='sh' DEL_RAN:/home/casealt-user\", \"bash m='g' DEL_RAN:/home/casealt-user\", \"bash m='x' DEL_RAN:/home/casealt-user\"]}"
+ ]
+}

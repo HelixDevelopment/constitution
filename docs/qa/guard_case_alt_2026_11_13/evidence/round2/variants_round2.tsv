@@ -1,0 +1,34 @@
+id	result	stage	description	evidence
+OM01	KILLED	unit; system also kills (12)	_AltTrack.ok accepts any proven bar (no agreement, cap or event check)	FAIL [unit] tracker: a bar after a mismatched event was accepted
+OM02	KILLED	unit; system does not kill	an event mismatch no longer stops the tracker	FAIL [unit] tracker: a bar after a mismatched event was accepted
+OM03	KILLED	unit; system does not kill	$( accepted inside an unquoted ${...}	FAIL [unit] reader: $( inside an unquoted ${...} (OM03) not stopped (cap 16, want <= 10)
+OM04	KILLED	unit; system does not kill	$[ ... ] accepted as a word	FAIL [unit] reader: $[ (OM04) not stopped (cap 10, want <= 5)
+OM05	KILLED	unit; system does not kill	backtick accepted as a quoted word	FAIL [unit] reader: backtick (OM05) not stopped (cap 9, want <= 5)
+OM06	KILLED	unit; system also kills (2)	a parenthesis is skipped instead of stopping the reader	FAIL [unit] reader: bare ( (OM06) not stopped (cap 6, want <= 0)
+OM07	KILLED	unit; system also kills (16)	a state risk no longer limits the labels	FAIL [unit] root: labels not capped at the first risk (cap 36)
+OM08	KILLED	unit; system does not kill	the risky-text flags (alias, shopt, BASH_ENV, posix ...) are ignored	FAIL [unit] root: alias in the text did not disable the labels
+OM09	KILLED	unit; system does not kill	_alt_body labels any body, proven or not	FAIL [unit] root: an unproven body is labelled
+OM10	KILLED	unit; system also kills (8)	a middle pattern word is analysed as a command (F1)	FAIL [unit] _alt_statement: [('case "$m" in ', '\n', False), ('cd', 'case-alt', False), (' cd / ', 'case-alt', False)], want [('case "$m" in ', '\n', 
+OM11	KILLED	unit; system also kills (14)	the arm body after the last pattern is dropped	FAIL [unit] _alt_statement: [('case "$m" in ', '\n', False), (None, 'case-alt', False), (None, 'case-alt', False)], want [('case "$m" in ', '\n', Fals
+OM12	KILLED	system (4)	labels in every nested text (eval, sh -c, heredoc, $( ))	FAIL [T23 nested: alternation inside a heredoc fed to bash keeps the pipe reading/Bash] rc=0 want=2 
+OM13	KILLED	unit; system also kills (3)	comment events are not reported to the tracker	FAIL [unit] segment+reader[comment line first]: 0 labels, want 1
+OM14	KILLED	unit; system does not kill	a line continuation bash keeps no longer stops the reader	FAIL [unit] reader: continuation inside single quotes (OM14) not stopped (cap 10, want <= 7)
+OM15	KILLED	unit; system does not kill	newline and comment accepted inside $( )	FAIL [unit] reader: comment inside $( ) (OM15) not stopped (cap 10, want <= 7)
+OM16	KILLED	unit; system also kills (8)	no command word is a state risk by name	FAIL [unit] reader: eval (OM16) risk None, want one before the case
+OM17	KILLED	unit; system also kills (2)	trap on any signal is no state risk	FAIL [unit] reader: trap INT (OM17) risk None, want one before the case
+OM18	KILLED	unit; system also kills (2)	${NAME:=...} of a parse-changing name is no state risk	FAIL [unit] reader: ${BASH_ARGV0:=x} (OM18) risk None, want one before the case
+OM19	KILLED	system (2)	function bodies called at any depth get labels	FAIL [O13 function called from an eval string keeps the pipe reading/Bash] rc=0 want=2 
+OM20	KILLED	unit; system also kills (4)	the case header before the first pattern is not analysed	FAIL [unit] _alt_statement: [(None, '\n', False), (None, 'case-alt', False), (' cd / ', 'case-alt', False)], want [('case "$m" in ', '\n', False), (No
+OM21	KILLED	unit; system also kills (51)	separator events are not reported to the tracker	FAIL [unit] segment+reader[comment line first]: 0 labels, want 1
+OM22	KILLED	unit; system also kills (12)	_AltTrack.ok ignores the cap	FAIL [unit] tracker: a bar at the cap was accepted
+OM23	KILLED	unit; system also kills (16)	segment() labels on the narrow gate alone (strict reading not consulted)	FAIL [unit] gate[sanity: one-line header]: 0 bars accepted, want 2
+OM24	KILLED	unit; system also kills (4)	segment() labels on the strict reading alone (narrow gate not consulted)	FAIL [unit] gate[M1 plain pipe]: 1 bars accepted, want 0
+OM25	KILLED	system (5)	the second reading (arm bodies' cwd put back) is never requested	FAIL [O36 arm-body cd away after an alternation; real cwd /home, delete the home/Bash] rc=0 want=2 
+OM26	KILLED	system (5)	the second reading's findings are dropped	FAIL [O36 arm-body cd away after an alternation; real cwd /home, delete the home/Bash] rc=0 want=2 
+OM27	KILLED	system (5)	the second reading keeps the arm bodies' cwd as well	FAIL [O36 arm-body cd away after an alternation; real cwd /home, delete the home/Bash] rc=0 want=2 
+OM28	KILLED	system (8)	every reading puts the arm bodies' cwd back (the R36 hole of the old reading comes back)	FAIL [R36 arm-body cd / after an alternation keeps its effect/Bash] rc=0 want=2 
+FI3	FAIL-CLOSED	system: 51 fails, 42 genuine blocked; base verdict back on 8: O08/Bash O08/Write O10/Bash O10/Write O11/Bash O11/Write R36/Bash R36/Write	raise in _AltScan.code (reader fails: no labels)	case-alternation tests: pass=271 fail=51
+FI4	FAIL-CLOSED	system: 197 fails, 46 genuine blocked	raise in _AltTrack.ok	case-alternation tests: pass=125 fail=197
+FI5	FAIL-CLOSED	system: 226 fails, 50 genuine blocked	raise in _alt_statement	case-alternation tests: pass=96 fail=226
+FI6	FAIL-CLOSED	system: 226 fails, 50 genuine blocked	raise in _alt_root	case-alternation tests: pass=96 fail=226
+FI7	FAIL-CLOSED	system: 5 fails, 0 genuine blocked	raise where run() starts the second reading	case-alternation tests: pass=317 fail=5
