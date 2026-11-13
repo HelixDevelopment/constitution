@@ -365,6 +365,16 @@ expect "F1 merge --ff-only --end-of-options word" 0 run_pre "git merge --ff-only
 expect "F1 merge --ff-only --end-of-options unquoted" 0 run_pre "git merge --ff-only --end-of-options \$GIG_UNSET_VAR"
 expect "F1 merge --ff-only, word reason"          2 run_pre "git merge --ff-only \"\$GIG_UNSET_VAR\""
 expect_err "F1 expansion reason names end-of-options" "end-of-options"
+# mutation-run follow-ups (W16, F11, F28, F31)
+expect "F1 rebase taint refused, committer stated" 2 run_pre "GIT_COMMITTER_NAME=\"$GOODNAME\" GIT_COMMITTER_EMAIL=$GOODMAIL git rebase \$GIG_UNSET_VAR"
+expect_err "F1 rebase taint reason" "cannot tell what git will do"
+expect "F1 glob at word start may be an option" 2 run_pre "git merge --ff-only *t"
+expect_err "F1 glob reason" "unquoted expansion or glob"
+expect "F1 glob not at word start is no option" 0 run_pre "git merge --ff-only t*"
+expect "F6 annotated tag unstated"          2 run_pre "git tag -a -m x v9"
+expect_err "F6 tagger named" "tagger \\(committer\\)"
+HD="$SB/hd"; mkrepo "$HD" "$GOODNAME" "$GOODMAIL"; git -C "$HD" commit -q --allow-empty -m base
+HDC="$(git -C "$HD" commit-tree "HEAD^{tree}" -p HEAD -m detached)"; git -C "$HD" update-ref --no-deref HEAD "$HDC"
 expect "F1 option table matches git" 0 bash -c 'python3 -I "$1" --check "$2"; rc=$?; [ "$rc" = 3 ] && exit 0; exit "$rc"' _ "$HERE/git_option_table.py" "$GUARD"
 # ======================================================================= round 5: reviewer mutants R3-R8, R10, R14 (F2)
 expect "R3 unset name is not stated"   2 run_pre "export $EV && unset GIT_AUTHOR_NAME && git commit -m hi" "$BADR"
@@ -580,6 +590,7 @@ expect "I6 no python3: tag" 0 git -C "$RT2" tag lt2
 expect "I6 no python3: branch at existing commit" 0 git -C "$RT2" branch -q b4
 expect "I6 no python3: new commit refused" 128 git -C "$RT2" commit -q --allow-empty -m new
 expect_err "I6 no python3 reason" "python3 not found"
+expect "rt commit reached by detached HEAD only is known, no python3 needed" 0 bash -c 'cd "$1" && printf "%s %s refs/heads/y\n" 0000000000000000000000000000000000000000 "$2" | PATH="$5" GIT_IDENTITY_RULES="$3" "$4" --reference-transaction prepared' _ "$HD" "$HDC" "$SB/none" "$GUARD" "$NOPY"
 # the shipped install snippet: guard moved -> warn on prepared, never block (documented fail open)
 python3 -I -c 'import re,sys;t=sys.stdin.read();m=re.search(r"printf (\x27#!/bin/sh\\ng=%s.*?\x27) \"\$G\" > \.git/hooks/reference-transaction",t);sys.exit(1) if not m else None;f=m.group(1)[1:-1];open(sys.argv[1],"w").write(f.replace("\\n","\n").replace("%s",sys.argv[2]))' "$RT2/.git/hooks/reference-transaction" "$SB/moved/guard.sh" < <("$GUARD" --install-global-hint)
 if [ -s "$RT2/.git/hooks/reference-transaction" ]; then ok; else bad "install snippet not found in the hint"; fi

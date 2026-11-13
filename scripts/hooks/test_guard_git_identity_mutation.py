@@ -99,7 +99,7 @@ MUTANTS = [
     ("N", "N10 githook git var failure passes", GUARD, [('            return 3\n        p = problems(ident[0], ident[1], rl)', '            return 0\n        p = problems(ident[0], ident[1], rl)', None)]),
     ("N", "N11 reftx bad commit returns 0", GUARD, [('        sys.stderr.write("\\n".join(bad) + "\\n" + FIX + "\\n")\n        return 1\n    if malformed:\n        sys.stderr.write("git identity guard: %d commit record', '        sys.stderr.write("\\n".join(bad) + "\\n" + FIX + "\\n")\n        return 0\n    if malformed:\n        sys.stderr.write("git identity guard: %d commit record', None)]),
     ("N", "N12 reftx malformed passes", GUARD, [('        return 3\n    return 0\n\ndef check_range', '        return 0\n    return 0\n\ndef check_range', None)]),
-    ("N", "N14 tag -d not excluded", GUARD, [('if any(n in ("list", "delete", "verify") for n, _ in ev):', 'if any(n in ("list", "verify") for n, _ in ev):', None)]),
+    ("N", "N14 tag -d not excluded", GUARD, [('if any(n in ("list", "delete", "verify") for n, _ in ev) or not pos:', 'if any(n in ("list", "verify") for n, _ in ev) or not pos:', None)]),
     ("N", "N16 redirection and heredoc targets kept as words", GUARD, [('            skip = t  # the next word is a target, a heredoc delimiter or a here-string', '            pass', None)]),
     # --- L: data mutants of the list
     ("L", "L1 *.test dropped", LIST, [('deny-email *.test\n', '', None)]),
@@ -200,7 +200,7 @@ MUTANTS = [
     ("F", "F21 no python3: commit allowed", GUARD, [('is refused (fail closed)" >&2\n    exit 2\n  fi\n  exit 0\nfi', 'is refused (fail closed)" >&2\n    exit 0\n  fi\n  exit 0\nfi', None)]),
     ("F", "F22 no python3: JSON escape check off", GUARD, [('[[ $GIG_IN =~ \\\\u00[0-7][0-9A-Fa-f] ]] || ', '', None)]),
     ("F", "F23 cherry-pick -n: any occurrence wins", GUARD, [('if last_flag(ev, {"no-commit"}, {"commit"}):', 'if any(n == "no-commit" for n, _ in ev):', None)]),
-    ("F", "F24 tag command modes ignored", GUARD, [('if any(n in ("list", "delete", "verify") for n, _ in ev):', 'if False:', None)]),
+    ("F", "F24 tag command modes ignored", GUARD, [('if any(n in ("list", "delete", "verify") for n, _ in ev) or not pos:', 'if not pos:', None)]),
     ("F", "F25 tag --trailer not annotating", GUARD, [('n in ("message", "file", "trailer", "edit", "local-user")', 'n in ("message", "file", "edit", "local-user")', None)]),
     ("F", "F26 tag -e not annotating", GUARD, [('n in ("message", "file", "trailer", "edit", "local-user")', 'n in ("message", "file", "trailer", "local-user")', None)]),
     ("F", "F27 pull --rebase=false read as rebase", GUARD, [('                elif val.lower() in FALSY:\n                    rb = False', '                elif val.lower() in FALSY:\n                    rb = True', None)]),

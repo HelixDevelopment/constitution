@@ -108,7 +108,7 @@ Round 4 looked for a no-commit flag anywhere in the words, so `git merge --ff-on
 - a value option takes the next word even when it starts with `-`; short options are split when bundled (`-nm x`); `--` and `--end-of-options` end the options, so later words are never options;
 - of two conflicting options the last one wins (`--ff-only` / `--no-ff` / `--ff`, `--squash` / `--no-squash`, `--commit` / `--no-commit`, `--dry-run` / `--no-dry-run`, `--amend` / `--no-amend`, `--reset-author` / `--no-reset-author`, `--author` / `--no-author`, `-a` / `--no-annotate`, `--sign` / `--no-sign`, `--rebase` / `--no-rebase`);
 - `-h` or `--help` anywhere stops the command (git prints the usage and exits 129), so nothing is committed;
-- an abbreviated long option (`--dry` for `--dry-run`), an unknown option, an option written as an expansion, or an unquoted word that may split into several words (`$X`, a glob, a brace) makes the guard refuse a `commit` or `rebase` ("the guard cannot tell what git will do"). For the other subcommands such a word only switches off the no-commit shortcut: the command is then checked as one that commits, and the message says which word did it. Writing `--end-of-options` before words that come from an expansion (`git merge --ff-only --end-of-options "$REF"`) makes them positional and lifts this.
+- an abbreviated long option (`--dry` for `--dry-run`), an unknown option, an option written as an expansion, or an unquoted word that may split into several words or become an option (`$X`, or a glob or brace at the start of the word; `t*` can only match names that start with `t` and is not counted) makes the guard refuse a `commit` or `rebase` ("the guard cannot tell what git will do"). For the other subcommands such a word only switches off the no-commit shortcut: the command is then checked as one that commits, and the message says which word did it. Writing `--end-of-options` before words that come from an expansion (`git merge --ff-only --end-of-options "$REF"`) makes them positional and lifts this.
 
 Class model. The "does not commit" column lists what the guard reads as no-commit; each entry was measured against git 2.53.0 in a scratch repository (a ground-truth script kept with the round-5 review evidence, not in the repository): for each shape the table says whether git made a commit or tag object and which identity it carries.
 
@@ -150,7 +150,7 @@ The angle-bracket text is a template the guard itself refuses: replace it with l
 ## 7. Test it
 
 ```bash
-bash scripts/hooks/test_guard_git_identity.sh            # 442 checks, including the probe script and the option-table drift check
+bash scripts/hooks/test_guard_git_identity.sh            # 450 checks, including the probe script and the option-table drift check
 python3 scripts/hooks/test_guard_git_identity_probes.py scripts/hooks/guard-git-identity.sh   # 42 probe and trace checks
 bash scripts/hooks/test_guard_git_identity_mutation.sh   # control plus 166 mutants (A 11, R 6, C 7, O 16, N 12, S 48, V 8, W 15, F 40, L 3), all must be killed; --only <regex> runs a subset
 ```
