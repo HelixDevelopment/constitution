@@ -54,13 +54,22 @@
 # against tests/release/test_channel_census.sh (ENV_ALLOW_LIB); the fixer adds G1-G10 (descriptors, F1) and H1-H4
 # (RELEASE_ENV_KEEP, F7).
 #
+# Round 10 (CON-234 class, docs/qa/con227_234_2026_11_11/round10/threat_model.md): RELEASE_ENV_KEEP also refuses the
+# names ssh sends (a static LANG* LC_* COLORTERM NO_COLOR class and the SendEnv patterns _rc_env_sendenv reads at run
+# time, failing closed), its words are never glob-expanded, and the locale names follow a locale grammar
+# (_rc_env_locale_ok). B5 and RR10 are re-applied to the grammar; A10 is no longer recorded equivalent (the round-9
+# review showed it is not) and is a property mutant killed by K10 R9-2; the reviewer's round-9 mutants Q1, Q4, Q5 and
+# Q11 are adopted verbatim as QQ1, QQ4, QQ5 and QQ11 (Q1-Q12 were taken); the fixer adds J1-J5 (the other refused
+# prefixes), K1-K15 (the SendEnv refusal), L1-L3 (the locale grammar), NG1 (glob) and CW1-CW10 (every other credential
+# word). A mutant name used twice is now counted stale (dupname).
+#
 # Usage: bash tests/release/test_release_tooling_mutations.sh [--only NAME]   (round 8, N5: a NAME that is no mutant
 # and not "control" exits 2; the suites run with RELEASE_TESTS_ALLOW_SKIP=1, N6)
 # Exit 0 when the control passes and every mutant is killed or (meq lines only) recorded equivalent with its probe;
 # exit 1 on a survivor, a stale mutant or a failed control; exit 3 when SIGHUP is ignored or a result is
 # INCONCLUSIVE. Last line "RESULT: killed=N survived=M equivalent=E ... inconclusive=I". Equivalent mutants:
-# X12 (round 6; rc_env_lockdown un-exports _rpg_tok; X12b removes the lockdown too and is killed), Z6 (round 7), A10 and
-# A14 (round 8), each with its evidence on its meq line.
+# X12 (round 6; rc_env_lockdown un-exports _rpg_tok; X12b removes the lockdown too and is killed), Z6 (round 7) and
+# A14 (round 8), each with its evidence on its meq line (A10 was recorded equivalent until round 10; it is not).
 # Round 6 adds mp lines: a mutant counts as killed only when a FAIL line of the suite matches the extended regex
 # of the property it targets (a kill by an unrelated FAIL is reported as a failure). STALE_ONLY=1 applies every
 # mutant and runs nothing, not even the controls (it checks that each replaced text is still found exactly once).
@@ -156,7 +165,12 @@ for f in "$TAR" "$DRF" "$RRE" "$PUB" "$LIB" "$EAL"; do
   else ctrl_bad=$((ctrl_bad+1)); echo "FAIL control $(basename "$f") does not pass its suite: $(tail -n 1 "$W/last.out")"; fi
 done
 
+# round 10: a mutant name used twice is an error (the round-9 review's Q1, Q4, Q5 and Q11 collided with the round-4
+# names Q1-Q12, so --only Q1 ran two different mutants); every m, mp and meq line registers its name here first
+NAMES=" "
+dupname() { case "$NAMES" in *" $1 "*) stale=$((stale+1)); echo "FAIL $1 DUPLICATE: two mutants have this name"; return 0 ;; esac; NAMES="$NAMES$1 "; return 1; }
 m() { # m NAME SRC OLD NEW [OLD2 NEW2 ...]
+  dupname "$1" && return 0
   [ -n "$ONLY" ] && [ "$ONLY" != "$1" ] && return 0
   matched=$((matched+1))
   local p; p="$(mutate "$@")" || { stale=$((stale+1)); echo "FAIL $1 STALE: the replaced text is not found exactly once in $(basename "$2")"; return 0; }
@@ -168,6 +182,7 @@ m() { # m NAME SRC OLD NEW [OLD2 NEW2 ...]
 meq() { # meq NAME SRC OLD NEW EVIDENCE: a mutant recorded as EQUIVALENT (no difference any suite can observe) with the
   # probe that shows why; it must still apply exactly once, and it is re-run every time so a later change
   # that makes it killable is reported (then turn it into an m line with a killing test)
+  dupname "$1" && return 0
   [ -n "$ONLY" ] && [ "$ONLY" != "$1" ] && return 0
   matched=$((matched+1))
   local p; p="$(mutate "$1" "$2" "$3" "$4")" || { stale=$((stale+1)); echo "FAIL $1 STALE: the replaced text is not found exactly once in $(basename "$2")"; return 0; }
@@ -178,6 +193,7 @@ meq() { # meq NAME SRC OLD NEW EVIDENCE: a mutant recorded as EQUIVALENT (no dif
 
 mp() { # mp NAME PATTERN SRC OLD NEW [OLD2 NEW2 ...]: killed only when the suite fails AND one of its FAIL lines
   # matches the extended regex PATTERN, so the mutant is shown killed by the property it targets (round 6)
+  dupname "$1" && return 0
   [ -n "$ONLY" ] && [ "$ONLY" != "$1" ] && return 0
   matched=$((matched+1))
   local n="$1" pat="$2" p; shift 2
@@ -419,7 +435,7 @@ m A6 "$LIB" 'e) printf -v "$n" '"'"'%s'"'"' "$val" 2>/dev/null && export "${n?}"
 mp A7 'K6 blind|N2' "$LIB" $'    blind) return 3 ;;\n' $'    blind) ;;\n'   # round 7 killed this only by a 900 s hang; the loop guard turns it into a FAIL
 m A8 "$TAR" 'rc_env_clean "RELEASE_NET_TIMEOUT M3W_GITEA_TOKEN" "$@"' 'rc_env_clean "M3W_GITEA_TOKEN" "$@"'
 m A9 "$LIB" $'    _rc_env_reserved "$v" && return 2\n' $'\n'
-meq A10 "$LIB" $'  rc_env_lockdown\n  shopt -s execfail' '  shopt -s execfail' 'the dump then carries every exported caller variable through fd 9, but the re-executed process runs rc_env_lockdown after the restore (A11 removes that one and is killed), which un-exports every name off the list and every badly shaped value, so no child receives them; the first lockdown is defence in depth only (review_fix227_r7.md A10, re-checked round 8: the restored names stay plain shell variables, never exported)'
+mp A10 'K10 R9-2' "$LIB" $'  rc_env_lockdown\n  shopt -s execfail' '  shopt -s execfail'   # round 10 (R9-2): NOT equivalent (the round-8 record was wrong): every caller variable became a shell variable of the re-executed script (HELP=1 printed the publisher's help and exited 0); K10 R9-2 now kills it
 m A11 "$LIB" $'    exec 9<&-\n  fi\n  rc_env_lockdown\n' $'    exec 9<&-\n  fi\n'
 m A12 "$LIB" '  printf '"'"'s\0RELEASE_ENV_KEEP\0%s\0'"'"' "${RELEASE_ENV_KEEP-}"' '  :'
 m A13 "$PUB" $'[ "$_rc" -ne 2 ] || die "--token-var names a variable that bash gives a meaning of its own: refusing" 2\n' $'\n'
@@ -429,7 +445,7 @@ mp B1 'N3|descriptor' "$LIB" 'clean) _rc_env_closefds "/proc/$$" || return 3; _r
 mp B2 'N2' "$LIB" $'  [ "$a0" = "$_RC_ENV_MARK" ] && return 4\n' $'\n'   # N2: no loop guard
 mp B3 'N4' "$LIB" $'  { [ "${#BASH_SOURCE[@]}" -ge 2 ] && [ "${BASH_SOURCE[1]}" = "$0" ] && [ "${BASH_SOURCE[-1]}" = "$0" ]; } || return 4\n' $'\n'   # N4: a sourced script re-executes its caller
 mp B4 'N1' "$LIB" '  local LC_ALL=C n="$1" x="$2" re' '  local LC_ALL=C n="$1" x="$2" re; return 0'   # N1: no value check at all
-mp B5 'N1' "$LIB" '[[ $x =~ ^[A-Za-z0-9_.@-]{0,64}$ ]] ;;' '[[ $x =~ ^[A-Za-z0-9_.@\ -]{0,64}$ ]] ;;'   # N1: a locale value with a blank (a word after the locale)
+mp B5 'N1' "$LIB" "(@[a-z0-9]{1,32})?)?\$'" "(@[a-z0-9]{1,32})?)?\$|^[A-Za-z0-9_.@\\ -]{0,64}\$'"   # re-applied (round 10: the locale grammar); N1: a locale value with a blank (a word after the locale)
 mp B6 'class table' "$LIB" '  case "$x" in *[[:cntrl:]]*) return 1 ;; *://*@*) return 1 ;; esac' '  :'   # N1: no control-character or URL user-information check
 mp B7 'class table' "$LIB" '  [[ ${x,,} =~ gh[pousr]_[a-z0-9]{20}|github_pat_[a-z0-9_]{20}|glpat-[a-z0-9_-]{20} ]] && return 1' '  :'   # N1: no token-shape check
 mp B8 'SSH_AUTH_SOCK|class table' "$LIB" '[[ $x == /* ]] && [ -S "$x" ]; } ;;' '[[ $x == /* ]]; } ;;'   # N1: SSH_AUTH_SOCK need not be a socket
@@ -444,7 +460,7 @@ m RR5 "$LIB" '|glpat-[a-z0-9_-]{20} ]] && return 1' ' ]] && return 1'   # R5: no
 m RR6 "$LIB" '=~ gh[pousr]_[a-z0-9]{20}|' '=~ gh[p]_[a-z0-9]{20}|'   # R6: only ghp_
 m RR8 "$LIB" '[[ $x == /* ]] && [ -S "$x" ]; } ;;' '[[ $x == /* ]] && [ -e "$x" ]; } ;;'   # R8: SSH_AUTH_SOCK any existing path
 m RR9 "$LIB" $'  [ "${#x}" -le 4096 ] || return 1\n' $'\n'   # R9: no 4096-byte cap
-m RR10 "$LIB" '[[ $x =~ ^[A-Za-z0-9_.@-]{0,64}$ ]] ;;' '[[ $x =~ ^[A-Za-z0-9_.@:/-]{0,64}$ ]] ;;'   # R10: a locale value may hold : and /
+m RR10 "$LIB" "(@[a-z0-9]{1,32})?)?\$'" "(@[a-z0-9]{1,32})?)?\$|^[A-Za-z0-9_.@:/-]{0,64}\$'"   # re-applied (round 10: the locale grammar); R10: a locale value may hold : and /
 m RD1 "$DRF" 'case "$ref" in ""|"refs/remotes/$r/main"' 'case "$ref" in "refs/remotes/$r/main"'   # D1: an empty ref line counted
 m RE1 "$EAL" '[ "${RELEASE_TESTS_ALLOW_SKIP:-}" = 1 ]' '[ -n "${RELEASE_TESTS_ALLOW_SKIP:-}" ]'   # E1: any non-empty value allows skips
 # --- round 9: the fixer's own mutants on the descriptor close (F1, G1-G10) and RELEASE_ENV_KEEP (F7, H1-H4) ---
@@ -462,6 +478,47 @@ m H1 "$LIB" 'in GIT_*|SSH_*|CURL_*|' 'in SSH_*|CURL_*|'   # F7: RELEASE_ENV_KEEP
 m H2 "$LIB" '*" $v "*) _rc_env_common_ok "${!v}" || export -n "$v" 2>/dev/null ;;' '*" $v "*) ;;'   # F7: no value check on a RELEASE_ENV_KEEP name
 m H3 "$LIB" $'    _rc_env_reserved "$v" && continue\n    extra=' $'    extra='   # F7: RELEASE_ENV_KEEP may name PS4 or CDPATH
 m H4 "$LIB" '|LD_*|*_URL|*_URI) continue' '|LD_*) continue'   # F7: RELEASE_ENV_KEEP may name a *_URL variable
+# --- round 10: the reviewer's round-9 mutants Q1, Q4, Q5, Q11 (review_fix227_r9.md section 4), adopted verbatim as QQ1, QQ4, QQ5, QQ11 (the names Q1-Q12 were taken by round 4) ---
+mp QQ1 'K10 R9-4' "$LIB" '    case "$n" in 0|1|2|9) continue ;; esac' '    case "$n" in 0|1|2|5|9) continue ;; esac'   # fd 5 kept: a caller's open credential file reaches every child
+mp QQ4 'K10 R9-3' "$LIB" 'GIT_*|SSH_*|CURL_*|' 'GIT_*|CURL_*|'   # SSH_* not refused in RELEASE_ENV_KEEP
+mp QQ5 'K10 R9-3' "$LIB" '|GITLAB_*|LD_*|' '|GITLAB_*|'   # LD_* not refused
+mp QQ11 'K10 R9-4' "$LIB" 'SECRET|PASS|PWD' 'SECRET|PWD'   # PASS not a credential word (DB_PASSWORD kept)
+# --- round 10: the fixer's own mutants J1-J5 (each other refused prefix), K1-K15 (R9-1: the SendEnv class and the
+# run-time SendEnv patterns), L1-L3 (F8: the locale grammar), NG1 (N2: glob), CW1-CW10 (every other credential word) ---
+mp J1 'K10 R9-3' "$LIB" '|CURL_*|GH_*|' '|GH_*|'   # CURL_* not refused
+mp J2 'K10 R9-3' "$LIB" '|GH_*|GLAB_*|' '|GLAB_*|'   # GH_* not refused
+mp J3 'K10 R9-3' "$LIB" '|GLAB_*|GITLAB_*|' '|GITLAB_*|'   # GLAB_* not refused
+mp J4 'K10 R9-3' "$LIB" '|GITLAB_*|LD_*|' '|LD_*|'   # GITLAB_* not refused
+mp J5 'K10 R9-3' "$LIB" '|*_URL|*_URI) continue' '|*_URL) continue'   # *_URI not refused (H4 drops both)
+mp K1 'K10 R9-1' "$LIB" 'in LANG*|LC_*|COLORTERM|NO_COLOR) continue' 'in LC_*|COLORTERM|NO_COLOR) continue'   # LANG* not refused
+mp K2 'K10 R9-1' "$LIB" 'in LANG*|LC_*|COLORTERM|NO_COLOR) continue' 'in LANG*|COLORTERM|NO_COLOR) continue'   # LC_* not refused
+mp K3 'K10 R9-1' "$LIB" 'in LANG*|LC_*|COLORTERM|NO_COLOR) continue' 'in LANG*|LC_*|NO_COLOR) continue'   # COLORTERM not refused
+mp K4 'K10 R9-1' "$LIB" 'in LANG*|LC_*|COLORTERM|NO_COLOR) continue' 'in LANG*|LC_*|COLORTERM) continue'   # NO_COLOR not refused
+mp K5 'K10 R9-1|K10 census' "$LIB" '    case "${v^^}" in LANG*|LC_*|COLORTERM|NO_COLOR) continue ;; esac' '    :'   # the static SendEnv class removed (the run-time patterns of this host's ssh_config still refuse some)
+mp K6 'K10 R9-1' "$LIB" '    case "${v^^}" in LANG*|LC_*|COLORTERM|NO_COLOR) continue ;; esac' '    case "$v" in LANG*|LC_*|COLORTERM|NO_COLOR) continue ;; esac'   # case-sensitive: lc_zz10 kept
+mp K7 'K10 R9-1' "$LIB" '    [ "$ok" = 1 ] || continue' '    :'   # the run-time SendEnv patterns not applied
+mp K8 'K10 R9-1' "$LIB" '    [ "$_RC_SENDENV_BLIND" = 0 ] || continue' '    :'   # an unreadable configuration not refused (fail open)
+mp K9 'K10 R9-1' "$LIB" '        include)' '        include_off)'   # Include lines not followed
+mp K10 'K10 R9-1' "$LIB" '    case "$1" in -F)' '    case "$1" in -Foff)'   # the -F file of GIT_SSH_COMMAND not read
+mp K11 'K10 R9-1' "$LIB" '  case "$low" in *sendenv*) _RC_SENDENV_BLIND=1 ;; esac' '  :'   # SendEnv on the GIT_SSH_COMMAND line not refused
+mp K12 'K10 R9-1' "$LIB" 'case "$w" in *sendenv*) _RC_SENDENV_BLIND=1 ;; esac' ':'   # SendEnv in a git configuration file not refused
+mp K13 'K10 R9-1' "$LIB" '_RC_SENDENV_PATS $a"; else _RC_SENDENV_BLIND=1; fi' '_RC_SENDENV_PATS $a"; fi'   # an unreadable SendEnv pattern dropped silently
+mp K14 'K10 R9-1' "$LIB" '  [ -n "$ph" ] && [ "$ph" != "${HOME:-}" ] && files+=("U:$ph/.ssh/config")' '  :'   # the passwd home's ssh config not read
+mp K15 'K10 census|K10 R9-1' "$LIB" '  files=("S:/etc/ssh/ssh_config")' '  files=()'   # /etc/ssh/ssh_config not read
+mp L1 'F8' "$LIB" '      [ "${#x}" -le 64 ] && _rc_env_locale_ok "$x" ;;' '      [[ $x =~ ^[A-Za-z0-9_.@-]{0,64}$ ]] ;;'   # the round-9 locale class (a bare token kept)
+mp L2 'F8' "$LIB" '_rc_env_locale_ok "$e" || return 1' ':'   # LANGUAGE elements not checked
+mp L3 'F8' "$LIB" '        case "$rest" in *:*) rest="${rest#*:}" ;; *) rest="" ;; esac; done ;;' '        rest=""; done ;;'   # only the first LANGUAGE element checked
+mp NG1 'K10 N2' "$LIB" $'  set -f\n  for v in ${RELEASE_ENV_KEEP:-}; do' $'  for v in ${RELEASE_ENV_KEEP:-}; do'   # RELEASE_ENV_KEEP glob-expanded against the current directory
+mp CW1 'K10 R9-4' "$LIB" '=~ TOK|SECRET|' '=~ SECRET|'   # TOK not a credential word
+mp CW2 'K10 R9-4' "$LIB" '|SECRET|PASS|' '|PASS|'   # SECRET
+mp CW3 'K10 R9-4' "$LIB" '|PASS|PWD|' '|PASS|'   # PWD
+mp CW4 'K10 R9-4' "$LIB" '|PWD|KEY|' '|PWD|'   # KEY
+mp CW5 'K10 R9-4' "$LIB" '|KEY|CRED|' '|KEY|'   # CRED
+mp CW6 'K10 R9-4' "$LIB" '|CRED|AUTH|' '|CRED|'   # AUTH
+mp CW7 'K10 R9-4' "$LIB" '|AUTH|COOKIE|' '|AUTH|'   # COOKIE
+mp CW8 'K10 R9-4' "$LIB" '|COOKIE|SESSION|' '|COOKIE|'   # SESSION
+mp CW9 'K10 R9-4' "$LIB" '|SESSION|JWT|' '|SESSION|'   # JWT
+mp CW10 'K10 R9-4' "$LIB" '|JWT|PROXY ]]' '|JWT ]]'   # PROXY (the first form also removed JWT and was killed by ZW_JWT, not ZW_PROXY)
 # round 8 (N5): --only NAME that names no mutant ran nothing; that is a usage error (exit 2), never a vacuous pass
 if [ -n "$ONLY" ] && [ "$ONLY" != control ] && [ "$matched" -eq 0 ]; then
   echo "FAIL --only $ONLY: no mutant has that name, nothing was run"

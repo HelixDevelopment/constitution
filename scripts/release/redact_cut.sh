@@ -101,8 +101,11 @@ rc_git_env() {
 # that looks like a credential (TOK (also TOKEN, and the publisher's _rpg_tok), SECRET, PASS, PWD, KEY, CRED, AUTH,
 # COOKIE, SESSION, JWT, PROXY, any case), a name of a channel git, ssh, curl, gh or glab reads (GIT_*, which holds
 # GIT_CONFIG_PARAMETERS and GIT_CONFIG_COUNT/KEY_n/VALUE_n; SSH_*, CURL_*, GH_*, GLAB_*, GITLAB_*, LD_*, *_URL, *_URI),
+# a name ssh sends to the remote server (round 10, R9-1 of the round-9 review: LANG*, LC_*, COLORTERM and NO_COLOR, the
+# SendEnv line of the default ssh_config, as a class by name, and every SendEnv pattern of the ssh configuration
+# _rc_env_sendenv reads at run time; when that configuration cannot be read as plain patterns, every name is refused),
 # a name bash gives a meaning of its own (_rc_env_reserved), or a name that is not a plain identifier is refused there
-# and stays un-exported; the value of a name it adds gets the common checks of _rc_env_common_ok (no URL user
+# and stays un-exported (round 10, N2: the words of RELEASE_ENV_KEEP are never glob-expanded); the value of a name it adds gets the common checks of _rc_env_common_ok (no URL user
 # information, no token shape, no control character, at most 4096 bytes), else it is un-exported too. So
 # GIT_CONFIG_PARAMETERS is never passed on, also not through RELEASE_ENV_KEEP. gh and glab therefore use their own
 # stored login (gh auth login, glab auth login), never a token variable of the caller.
@@ -110,8 +113,8 @@ rc_git_env() {
 # hold, else 1 (rc_env_lockdown then un-exports it). Every value (_rc_env_common_ok, round 9: also the values of the
 # RELEASE_ENV_KEEP names): at most 4096 bytes, no control character (a newline included), no URL user information
 # ("://" and a later "@"), no token shape (gh?_ with ? one of p o u s r, github_pat_, glpat-).
-# Then by class: locale (LANG and the thirteen LC_ names; ssh sends LANG and LC_* off-host) letters, digits and
-# "_.@-", up to 64; LANGUAGE the same with ":" up to 256; TZ, TERM, USER, LOGNAME, GIT_SSH_VARIANT,
+# Then by class: locale (LANG and the thirteen LC_ names; ssh sends LANG and LC_* off-host) a locale name of
+# _rc_env_locale_ok (round 10, F8), up to 64 bytes; LANGUAGE a ":"-separated list of such names, up to 256; TZ, TERM, USER, LOGNAME, GIT_SSH_VARIANT,
 # GIT_CONFIG_NOSYSTEM their own small character sets; GH_HOST and GITLAB_HOST a host name with an optional
 # http(s):// and port and no user information; DBUS_SESSION_BUS_ADDRESS the D-Bus address characters;
 # SSH_AUTH_SOCK an absolute path to an existing socket; the directory and file names an absolute path or empty;
@@ -126,13 +129,25 @@ _rc_env_common_ok() { # VALUE: status 0 when VALUE passes the checks every passe
   [[ ${x,,} =~ gh[pousr]_[a-z0-9]{20}|github_pat_[a-z0-9_]{20}|glpat-[a-z0-9_-]{20} ]] && return 1
   return 0
 }
+# _rc_env_locale_ok VALUE (round 10, F8 of the round-8 review and the R9-1 class): status 0 when VALUE is empty or a
+# locale name: C or POSIX, or a language of 2 or 3 lower-case letters with an optional _TERRITORY (2 upper-case letters
+# or 3 digits), then an optional .codeset (letters, digits, "-", up to 32) and @modifier (lower-case letters and digits,
+# up to 32). ssh sends LANG and LC_* to the remote server, so a bare 40-hex token or "user:password@host" there would
+# leave the host; both fail this grammar. Honest limit: a secret that happens to be a locale name ("ab_CD") is kept.
+_rc_env_locale_ok() {
+  local LC_ALL=C re='^((C|POSIX|[a-z]{2,3}(_([A-Z]{2}|[0-9]{3}))?)([.][A-Za-z0-9-]{1,32})?(@[a-z0-9]{1,32})?)?$'
+  [[ $1 =~ $re ]]
+}
 _rc_env_shape_ok() {
   local LC_ALL=C n="$1" x="$2" re
   _rc_env_common_ok "$x" || return 1
   case "$n" in
     LANG|LC_ALL|LC_CTYPE|LC_COLLATE|LC_MESSAGES|LC_MONETARY|LC_NUMERIC|LC_TIME|LC_PAPER|LC_NAME|LC_ADDRESS|LC_TELEPHONE|LC_MEASUREMENT|LC_IDENTIFICATION)
-      [[ $x =~ ^[A-Za-z0-9_.@-]{0,64}$ ]] ;;
-    LANGUAGE) [[ $x =~ ^[A-Za-z0-9_.@:-]{0,256}$ ]] ;;
+      [ "${#x}" -le 64 ] && _rc_env_locale_ok "$x" ;;
+    LANGUAGE) [ "${#x}" -le 256 ] || return 1   # round 10 (F8): a ":"-separated list, every element a locale name
+      local rest="$x" e
+      while [ -n "$rest" ]; do e="${rest%%:*}"; _rc_env_locale_ok "$e" || return 1
+        case "$rest" in *:*) rest="${rest#*:}" ;; *) rest="" ;; esac; done ;;
     TZ) re='^:?[A-Za-z0-9/_.,:+<>-]{0,128}$'; [[ $x =~ $re ]] ;;
     TERM) [[ $x =~ ^[A-Za-z0-9._+-]{0,64}$ ]] ;;
     USER|LOGNAME) [[ $x =~ ^[A-Za-z0-9._@-]{0,64}$ ]] ;;
@@ -148,15 +163,100 @@ _rc_env_shape_ok() {
     *) return 1 ;;   # a name of the list without a class here: never passed on (fail closed)
   esac
 }
+# _rc_env_sendenv (round 10, R9-1 of the round-9 review): sets _RC_SENDENV_PATS to the SendEnv patterns of every
+# ssh configuration file ssh may read for this user (builtins only): /etc/ssh/ssh_config, the user's ~/.ssh/config
+# (both $HOME and the home directory of the passwd entry of $UID, which is the one ssh uses), every file a "-F FILE"
+# of GIT_SSH_COMMAND names, and every file an Include line of these names (globs expanded; a relative name is taken
+# from ~/.ssh for the user file and from /etc/ssh otherwise; up to 8 levels). The Host and Match context is ignored
+# (every SendEnv line counts, so the list is a superset of what ssh sends to any host). A leading "-" (ssh's "do not
+# send") is dropped, so such a pattern is refused too. _RC_SENDENV_BLIND is set to 1 (rc_env_lockdown then refuses
+# every RELEASE_ENV_KEEP name, fail closed) when a SendEnv argument is not a plain pattern of letters, digits, "_",
+# "*" and "?", when GIT_SSH_COMMAND names SendEnv itself, or when a git configuration file this run may read names it
+# (core.sshCommand with SendEnv: $GIT_CONFIG_GLOBAL or ~/.gitconfig, $XDG_CONFIG_HOME/git/config, $GIT_CONFIG_SYSTEM
+# or /etc/gitconfig, ./.git/config); else 0. A file that cannot be read is skipped (ssh, as the same user, cannot read
+# it either). _RC_SENDENV_FILES lists the files that were read. Honest limits: SendEnv given through a GIT_SSH wrapper program, a -F file named inside core.sshCommand,
+# an include.path of git, or an ssh_config Include outside these rules is not seen.
+# _rc_env_pwhome FILE: sets _RC_PWHOME to the home directory of the passwd line of $UID in FILE (empty when none)
+_rc_env_pwhome() {
+  local u id h
+  _RC_PWHOME=""
+  { while IFS=: read -r u _ id _ _ h _ || [ -n "$u" ]; do [ "$id" = "$UID" ] && { _RC_PWHOME="$h"; break; }; done <"$1"; } 2>/dev/null
+  return 0
+}
+_rc_env_sendenv() {
+  local -; set -f
+  local ph c w low files=() q
+  _RC_SENDENV_PATS="" _RC_SENDENV_BLIND=0 _RC_SENDENV_FILES=""
+  _rc_env_pwhome /etc/passwd; ph="$_RC_PWHOME"
+  low="${GIT_SSH_COMMAND:-}"; low="${low,,}"
+  case "$low" in *sendenv*) _RC_SENDENV_BLIND=1 ;; esac
+  for c in "${GIT_CONFIG_GLOBAL:-${HOME:-/nonexistent}/.gitconfig}" "${XDG_CONFIG_HOME:-${HOME:-/nonexistent}/.config}/git/config" "${GIT_CONFIG_SYSTEM:-/etc/gitconfig}" ./.git/config; do
+    { while IFS= read -r w || [ -n "$w" ]; do w="${w,,}"; case "$w" in *sendenv*) _RC_SENDENV_BLIND=1 ;; esac; done <"$c"; } 2>/dev/null
+  done
+  files=("S:/etc/ssh/ssh_config")
+  [ -n "${HOME:-}" ] && files+=("U:$HOME/.ssh/config")
+  [ -n "$ph" ] && [ "$ph" != "${HOME:-}" ] && files+=("U:$ph/.ssh/config")
+  set -- ${GIT_SSH_COMMAND:-}
+  while [ $# -gt 0 ]; do
+    case "$1" in -F) [ $# -ge 2 ] && files+=("U:${2//[\"\']/}"); shift ;; -F?*) q="${1#-F}"; files+=("U:${q//[\"\']/}") ;; esac; shift
+  done
+  _rc_env_sendenv_read 0 "$ph" "${files[@]}"
+}
+_rc_env_sendenv_read() { # DEPTH PWHOME KIND:FILE...: reads SendEnv and Include lines (see _rc_env_sendenv)
+  local -; set -f   # the SendEnv patterns hold * and ?: never glob-expanded while they are read
+  local d="$1" ph="$2" ent kind f line kw rest a b inc bases; shift 2
+  [ "$d" -le 8 ] || { _RC_SENDENV_BLIND=1; return 0; }
+  for ent in "$@"; do
+    kind="${ent%%:*}"; f="${ent#*:}"
+    [ -f "$f" ] && [ -r "$f" ] || continue
+    _RC_SENDENV_FILES="$_RC_SENDENV_FILES $f"   # the files read (for the census tests)
+    while IFS= read -r line || [ -n "$line" ]; do
+      line="${line#"${line%%[![:space:]]*}"}"
+      case "$line" in ''|'#'*) continue ;; esac
+      kw="${line%%[[:space:]=]*}"; rest="${line:${#kw}}"; rest="${rest#"${rest%%[![:space:]]*}"}"; rest="${rest#=}"
+      case "${kw,,}" in
+        sendenv)
+          for a in $rest; do
+            case "$a" in '#'*) break ;; esac
+            a="${a//[\"\']/}"; a="${a#-}"
+            if [[ $a =~ ^[A-Za-z0-9_*?]+$ ]]; then _RC_SENDENV_PATS="$_RC_SENDENV_PATS $a"; else _RC_SENDENV_BLIND=1; fi
+          done ;;
+        include)
+          for a in $rest; do
+            case "$a" in '#'*) break ;; esac
+            a="${a//[\"\']/}"
+            case "$a" in *[%\$]*) _RC_SENDENV_BLIND=1; continue ;; esac   # a token or variable ssh expands: not followed, fail closed
+            # a relative name: ~/.ssh for a user file (both home directories, and the file's own directory), /etc/ssh else
+            # shellcheck disable=SC2088   # a literal "~/" prefix of an Include argument, mapped to a home directory here
+            case "$a" in "~/"*) bases=("${ph:-${HOME:-/nonexistent}}"); a="${a#\~/}" ;; /*) bases=("") ;;
+              *) if [ "$kind" = U ]; then bases=("${ph:-/nonexistent}/.ssh" "${HOME:-/nonexistent}/.ssh" "${f%/*}"); else bases=(/etc/ssh); fi ;; esac
+            for b in "${bases[@]}"; do
+              set +f; for inc in ${b:+$b/}$a; do _rc_env_sendenv_read "$((d + 1))" "$ph" "$kind:$inc"; done; set -f
+            done
+          done ;;
+      esac
+    done <"$f"
+  done
+}
 rc_env_lockdown() {
-  local v keep=" PATH HOME USER LOGNAME SHELL PWD LANG LANGUAGE LC_ALL LC_CTYPE LC_COLLATE LC_MESSAGES LC_MONETARY LC_NUMERIC LC_TIME LC_PAPER LC_NAME LC_ADDRESS LC_TELEPHONE LC_MEASUREMENT LC_IDENTIFICATION TZ TMPDIR TERM XDG_CONFIG_HOME XDG_CACHE_HOME XDG_DATA_HOME XDG_STATE_HOME XDG_RUNTIME_DIR DBUS_SESSION_BUS_ADDRESS SSH_AUTH_SOCK GIT_SSH GIT_SSH_COMMAND GIT_SSH_VARIANT GIT_ASKPASS SSH_ASKPASS GIT_CONFIG_GLOBAL GIT_CONFIG_SYSTEM GIT_CONFIG_NOSYSTEM GNUPGHOME GH_CONFIG_DIR GH_HOST GLAB_CONFIG_DIR GITLAB_HOST " extra=""
+  local -   # round 10 (N2): the RELEASE_ENV_KEEP words are never glob-expanded (set -f below, restored on return)
+  local v p ok keep=" PATH HOME USER LOGNAME SHELL PWD LANG LANGUAGE LC_ALL LC_CTYPE LC_COLLATE LC_MESSAGES LC_MONETARY LC_NUMERIC LC_TIME LC_PAPER LC_NAME LC_ADDRESS LC_TELEPHONE LC_MEASUREMENT LC_IDENTIFICATION TZ TMPDIR TERM XDG_CONFIG_HOME XDG_CACHE_HOME XDG_DATA_HOME XDG_STATE_HOME XDG_RUNTIME_DIR DBUS_SESSION_BUS_ADDRESS SSH_AUTH_SOCK GIT_SSH GIT_SSH_COMMAND GIT_SSH_VARIANT GIT_ASKPASS SSH_ASKPASS GIT_CONFIG_GLOBAL GIT_CONFIG_SYSTEM GIT_CONFIG_NOSYSTEM GNUPGHOME GH_CONFIG_DIR GH_HOST GLAB_CONFIG_DIR GITLAB_HOST " extra=""
+  [ -n "${RELEASE_ENV_KEEP:-}" ] && _rc_env_sendenv   # round 10 (R9-1): the SendEnv patterns of the ssh configuration
+  set -f
   for v in ${RELEASE_ENV_KEEP:-}; do
     [[ $v =~ ^[A-Za-z_][A-Za-z0-9_]{0,63}$ ]] || continue
     [[ ${v^^} =~ TOK|SECRET|PASS|PWD|KEY|CRED|AUTH|COOKIE|SESSION|JWT|PROXY ]] && continue
     case "${v^^}" in GIT_*|SSH_*|CURL_*|GH_*|GLAB_*|GITLAB_*|LD_*|*_URL|*_URI) continue ;; esac   # round 9 (F7): a channel of git, ssh, curl, gh, glab or the loader
+    case "${v^^}" in LANG*|LC_*|COLORTERM|NO_COLOR) continue ;; esac   # round 10 (R9-1): the SendEnv names of the default ssh_config
+    [ "$_RC_SENDENV_BLIND" = 0 ] || continue   # round 10 (R9-1): an ssh or git configuration that cannot be read as plain patterns
+    ok=1
+    # shellcheck disable=SC2053   # glob match on purpose: $p is an ssh SendEnv pattern of [A-Za-z0-9_*?] only
+    for p in $_RC_SENDENV_PATS; do [[ $v == $p || ${v^^} == $p || ${v,,} == $p ]] && { ok=0; break; }; done   # round 10 (R9-1)
+    [ "$ok" = 1 ] || continue
     _rc_env_reserved "$v" && continue
     extra="$extra $v"
   done
+  set +f
   # RELEASE_ENV_KEEP names (meant for the tests) are not in the base list; their values get the common checks (round 9, F7)
   for v in $(compgen -e); do
     # shellcheck disable=SC2163   # indirect on purpose: the variable NAMED by $v is un-exported

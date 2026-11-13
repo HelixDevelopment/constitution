@@ -177,10 +177,13 @@ BAD = (("url-userinfo", "https://u:ZZPW8@h.invalid/r"), ("ghp", "ghp_" + _Z), ("
 # per class: values that pass the common checks but not the class's own shape (each must be dropped too); an empty
 # list for the classes that have no shape beyond the common checks (path-list, command: a documented honest limit).
 # Round 9 (F4): a locale value with user information and no scheme, a ":" or a "/"; a socket name that is a regular
-# file or a directory ("@REGULAR@" and "@DIR@" are replaced by real paths at run time)
+# file or a directory ("@REGULAR@" and "@DIR@" are replaced by real paths at run time). Round 10 (F8, the R9-1 class):
+# the values ssh sends off-host (LANG, LC_*) and LANGUAGE must be locale names: a bare 40-hex token, a word with "@host"
+# and "user:password@host" in LANGUAGE are dropped
 SHAPE_BAD = {"path": ["rel/ZZSH8"], "program": ["a b ZZSH8"], "command": [], "path-list": [],
              "socket": ["/nonexistent.sock", "@REGULAR@", "@DIR@"], "account": ["a b"],
-             "locale": ["a4 ZZSH8", "u:ZZPW8@host", "C:UTF-8", "en_US/x"], "locale-list": ["a b", "a/b"], "tz": ["a b"],
+             "locale": ["a4 ZZSH8", "u:ZZPW8@host", "C:UTF-8", "en_US/x", "0123456789abcdef0123456789abcdef01234567", "zzsh8@host"],
+             "locale-list": ["a b", "a/b", "user:ZZPW8@host", "en:0123456789abcdef0123456789abcdef01234567"], "tz": ["a b"],
              "term": ["a b"], "dbus": ["a b"], "enum": ["zzsh8"], "flag": ["a b"], "host": ["a b"]}
 
 
@@ -193,7 +196,7 @@ def classes(lib):
     except OSError:
         print("BLIND: cannot read " + lib)
         return 2
-    m = re.search(r'rc_env_lockdown\(\) \{\n  local v keep="([^"]*)"', src)
+    m = re.search(r'rc_env_lockdown\(\) \{\n(?:  local -[^\n]*\n)?  local v(?: [a-z]+)* keep="([^"]*)"', src)   # round 10: a "local -" line first
     if not m:
         print("BLIND: the allow-list of rc_env_lockdown is not found in " + lib)
         return 2

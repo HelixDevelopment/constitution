@@ -35,6 +35,7 @@ LC_ALL=C; export LC_ALL
 
 TAG="" NOTES_FILE="" TITLE="" BASE_URL="https://git.m3w.org" REPO="Helix/constitution"
 PRERELEASE=false DRAFT=false DRY=0 TOKEN_VAR="M3W_GITEA_TOKEN" GENERIC=0
+HELP=0   # round 10 (R9-2): -h sets it; it is never taken from the caller
 
 DIE_FD=2
 die() { local rc="$2"; printf 'release_publish_gitea: %s\n' "$1" >&"$DIE_FD"; exit "${rc:-2}"; }

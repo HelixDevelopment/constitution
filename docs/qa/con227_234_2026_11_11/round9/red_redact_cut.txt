@@ -1,3 +1,4 @@
+# refreshed in round 10 (review N4): the committed round-9 tests (9d2171e4) run with RC_LIB set to the round-8 library (4c80482c:scripts/release/redact_cut.sh); the first version of this file predated the final round-9 test set (253/13)
 PASS K1 plain text untouched
 PASS K2 URL without userinfo or credential parameter untouched
 PASS K3 scp-style git@host:path untouched
@@ -269,5 +270,7 @@ FAIL K9 F7 RELEASE_ENV_KEEP passes on: ZZTOK9
 FAIL K9 F7 RELEASE_ENV_KEEP passes on: ZZNL9
 FAIL K9 F7 RELEASE_ENV_KEEP passes on: ZZPS49
 FAIL K9 F7 RELEASE_ENV_KEEP passes on: zzcd9
-RESULT: pass=253 fail=13
+FAIL K9 F7 RELEASE_ENV_KEEP passes on: zzurl9
+FAIL K9 F7 RELEASE_ENV_KEEP passes on: zzuri9
+RESULT: pass=253 fail=15
 rc=1
