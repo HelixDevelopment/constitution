@@ -74,10 +74,12 @@ rc_net git show "$B:docs/workable_items.db" >"$DB" 2>/dev/null && [ -s "$DB" ] |
 # Every query records a failure in a flag file (a query inside $(...) or a pipeline cannot stop the
 # script itself); the flag is checked before any fact is released (review m-2, CON-228).
 QFAIL="$DBDIR/qfail"
-q() { sqlite3 -readonly -batch -noheader "$DB" "$1" || { echo query >>"$QFAIL"; return 1; }; }
+# -safe (round 12, F1 of the round-11 review): the dot-commands that run a program (.system, .shell, the |cmd
+# forms of .output, .once, .import, .read) and file access other than the database are refused
+q() { sqlite3 -safe -readonly -batch -noheader "$DB" "$1" || { echo query >>"$QFAIL"; return 1; }; }
 # ascii mode: columns end with US (0x1f), rows with RS (0x1e), values raw (the default mode escapes
 # control characters, so a separator built with char(31) would come back as the two characters ^_)
-qa() { sqlite3 -readonly -batch -noheader -ascii "$DB" "$1" || { echo query >>"$QFAIL"; return 1; }; }
+qa() { sqlite3 -safe -readonly -batch -noheader -ascii "$DB" "$1" || { echo query >>"$QFAIL"; return 1; }; }
 ids() { q "$1" | sort -V | tr '\n' ' ' | sed 's/ $//'; }
 kv() { printf '%s=%s\n' "$1" "$2"; }
 

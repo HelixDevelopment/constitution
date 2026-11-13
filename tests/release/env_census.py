@@ -59,8 +59,10 @@ exec '%(real)s' "$@"
 # child and a local child in one pipeline) interleaved their lines, so one child's names landed under the other's
 # "== cmd" header (measured: 285 of 600 records misattributed with a git and a sed recorder started together 300
 # times; one log line read "P == git"). The suites then reported a local child's names as a network child's
-# finding. The recorder now writes its whole block to a private file next to the log and appends it in one step
-# under flock(1) on the log, so the log format and its readers are unchanged. A record that cannot be written stops
+# finding. The recorder now writes its whole block to its own file next to the log and appends it in one step
+# under flock(1) on the log, so the log format and its readers are unchanged. Round 12 (F3 of the round-11 review):
+# that file is per process (LOG.rec.PID, so two recorders never share one), not private: it is created with the
+# umask of the caller, and the logs of these tests hold fake canaries only. A record that cannot be written stops
 # the child with 125: a missing record could hide a finding.
 # round 11: the recorder is a /bin/sh script, and dash exports PWD of its own (measured: env -i /bin/sh -c env
 # prints PWD); a recorder in front of timeout(1) passed that PWD on to the git that timeout runs, a name the release
@@ -309,7 +311,7 @@ def main():
         return mk(a[1], a[2], a[3:])
     if a[:1] == ["check"] and len(a) >= 2:
         return check(a[1], a[2:])
-    sys.stderr.write(__doc__)
+    sys.stderr.write(__doc__ or "")
     return 2
 
 

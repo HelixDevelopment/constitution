@@ -88,7 +88,7 @@ done
 # allow-list (GH_HOST, say), which the lockdown leaves exported.
 unset -v _rpg_tok
 _rpg_tok="${!TOKEN_VAR:-}"
-unset "$TOKEN_VAR" 2>/dev/null || true
+unset -v "$TOKEN_VAR" 2>/dev/null || true
 if [ "${HELP:-0}" -eq 1 ]; then sed -n '2,29p' "$0"; exit 0; fi
 [ -n "$TAG" ] || die "--tag is required" 2
 printf '%s' "$TAG" | grep -Eq '^[A-Za-z0-9][A-Za-z0-9._-]*$' || die "tag has unsafe characters: refusing" 2

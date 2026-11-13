@@ -20,8 +20,8 @@ derive_release_facts.sh	chmod	ef2b8a65	validated-data	allowlist	none	rundir	loca
 derive_release_facts.sh	unlink	3c484663	validated-data	allowlist	none	temp-remove	local	
 derive_release_facts.sh	rmdir	3c484663	validated-data	allowlist	none	temp-remove	local	
 derive_release_facts.sh	git	95c7f3eb	validated-data	net-allowlist	none	none	local	
-derive_release_facts.sh	sqlite3	32de4551	validated-data	allowlist	none	none	local	
-derive_release_facts.sh	sqlite3	a0a998d6	validated-data	allowlist	none	none	local	
+derive_release_facts.sh	sqlite3	fdaef393	validated-data	allowlist	none	none	local	
+derive_release_facts.sh	sqlite3	9d146727	validated-data	allowlist	none	none	local	
 derive_release_facts.sh	sort	068140ce	validated-data	allowlist	pipe-local	none	local	
 derive_release_facts.sh	tr	068140ce	validated-data	allowlist	pipe-local	none	local	
 derive_release_facts.sh	sed	068140ce	validated-data	allowlist	pipe-local	none	local	
@@ -139,7 +139,7 @@ release_publish_gitea.sh	-	4966cd72	fixed	allowlist	none	none	local	secret-ref: 
 release_publish_gitea.sh	-	1037ab69	fixed	allowlist	none	none	local	secret-ref: [[ $TOKEN_VAR =~ ^[A-Z_][A-Z0-9_]*$ ]] || die "--token-var must be an 
 release_publish_gitea.sh	-	9bf5b5f7	fixed	allowlist	none	none	local	secret-ref: unset -v _rpg_tok
 release_publish_gitea.sh	-	5af5a79d	fixed	allowlist	none	none	local	secret-ref: _rpg_tok="${!TOKEN_VAR:-}"
-release_publish_gitea.sh	-	b607b7ba	fixed	allowlist	none	none	local	secret-ref: unset "$TOKEN_VAR" 2>/dev/null || true
+release_publish_gitea.sh	-	5b7f0373	fixed	allowlist	none	none	local	secret-ref: unset "$TOKEN_VAR" 2>/dev/null || true
 release_publish_gitea.sh	-	30e035ac	fixed	allowlist	none	none	local	secret-ref: if [ -z "$_rpg_tok" ] && [ "$DRY" -eq 0 ]; then
 release_publish_gitea.sh	-	4c38ab71	fixed	allowlist	none	none	local	secret-ref: printf 'SKIPPED-NO-TOKEN: env var %s is not set; nothing was published
 release_publish_gitea.sh	-	299e46fd	fixed	allowlist	none	none	local	secret-ref: if [ -n "$_rpg_tok" ] && ! [[ $_rpg_tok =~ ^[A-Za-z0-9._~+/=-]{8,200}$

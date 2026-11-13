@@ -75,6 +75,14 @@ mut "the curl row removed (no row, and its token line is unlisted)" 's/^$//' 'no
 # round 11: env 'net-allowlist' exactly on the rows reached through rc_net: a network row marked 'allowlist' is a finding
 awk -F '\t' 'BEGIN{OFS="\t"} $1=="tag_and_release.sh" && $2=="git" && $5=="net-allowlist" && !d {$5="allowlist"; d=1} {print}' "$TAB" >"$W/t4.tsv"
 mut "a network row not marked net-allowlist" 's/^$//' 'env=allowlist but the command is reached via' "$W/t4.tsv"
+# round 12 (F1 of the round-11 review): the lint reads the scripts with the parser of the network-spawn gate, with no
+# lookup on the host. A script the parser cannot read is a finding (never a short census), and the lint gives the same
+# result with an empty PATH (rounds 6 to 11 kept only the words shutil.which() found on the checking host).
+mut "a script the parser cannot read" '$a echo "unterminated' 'parse error'
+l12a="$(python3 -I "$CEN" lint "$TAB" "${SCRIPTS[@]}" 2>&1)"; l12ar=$?
+l12b="$(env -i PATH=/nonexistent LANG=C.UTF-8 "$(command -v python3)" -I "$CEN" lint "$TAB" "${SCRIPTS[@]}" 2>&1)"; l12br=$?
+[ "$l12ar" -eq 0 ] && [ "$l12br" -eq 0 ] && [ -n "$l12a" ] && [ "$l12a" = "$l12b" ] && ok "lint: the same result with the normal PATH and with an empty PATH ($(printf '%s\n' "$l12a" | tail -n 1))" \
+  || bad "lint depends on the host PATH (rc $l12ar/$l12br): $(printf '%s\n' "$l12b" | head -n 3 | tr '\n' ' ')"
 
 # ---- part 2b (round 11, R10-1 of the round-10 review): the network-spawn gate (channel_census.py netgate) ----
 # Every network child of the release scripts is started through rc_net. The gate is default-deny over the scripts'
@@ -107,6 +115,47 @@ o="$(python3 "$CEN" netgate "$W/ngc.sh")"; r=$?
 case "$r:$o" in 0:*"network_through_rc_net=5 findings=0"*) ok "netgate: the clean fixture passes, 5 network calls through rc_net, nt and net (control)" ;; *) bad "netgate clean fixture: rc $r $(printf '%s\n' "$o" | head -3 | tr '\n' ' ')" ;; esac
 printf '' >"$W/ngempty.sh"; o="$(python3 "$CEN" netgate "$W/ngempty.sh")"; [ $? -eq 2 ] && ok "netgate: a script with no command is BLIND (rc 2)" || bad "netgate: empty: $o"
 
+# ---- part 2c (round 12, F1 of the round-11 review): the gate is default-deny and the same on every host ----
+# tests/release/netgate_controls.jsonl holds the control needles of round 12: the 50 fixtures of the round-11 reviewer
+# and 88 of the round-12 class inventory (docs/qa/con227_234_2026_11_11/round12/class_inventory.md). Each control is
+# written to NAME.sh in its own directory and run with an empty PATH (PATH=/nonexistent, so no lookup on the host can
+# help or hide anything): a "finding" control must exit 1 with its pattern in the output, a "pass" control must exit
+# 0. The SITE census of the real scripts must be the same with the normal PATH and with an empty one, every site must
+# carry a class of the closed set, and no site may be a FINDING (the golden-FALSE corpus of the real scripts).
+CTL="${NETGATE_CONTROLS:-$HERE/netgate_controls.jsonl}"; PY3="$(command -v python3)"; : "${PY3:?python3 is needed}"
+mkdir -p "$W/ctl"
+python3 -I -c '
+import json, os, sys
+n = 0
+for line in open(sys.argv[1]):
+    r = json.loads(line)
+    assert r["want"] in ("finding", "pass") and "\t" not in r["pattern"] and "/" not in r["name"], r["name"]
+    d = os.path.join(sys.argv[2], "%03d" % n)
+    os.mkdir(d)
+    with open(os.path.join(d, r["name"] + ".sh"), "w") as fh:
+        fh.write(r["body"])
+    print("%s\t%s\t%s\t%s" % (d, r["name"], r["want"], r["pattern"]))
+    n += 1
+' "$CTL" "$W/ctl" >"$W/ctl.idx"
+cn=0; cbad=0; cfind=0; cpass=0
+while IFS=$'\t' read -r d name want pat; do
+  cn=$((cn+1))
+  o="$(env -i PATH=/nonexistent LANG=C.UTF-8 "$PY3" -I "$CEN" netgate "$d/$name.sh" 2>&1)"; r=$?
+  if [ "$want" = finding ]; then
+    if [ $r -eq 1 ] && [ -n "$pat" ] && printf '%s\n' "$o" | grep -qF -- "$pat"; then cfind=$((cfind+1)); else cbad=$((cbad+1)); bad "netgate control $name: want a finding '$pat', rc $r: $(printf '%s\n' "$o" | head -2 | tr '\n' ' ')"; fi
+  else
+    if [ $r -eq 0 ]; then cpass=$((cpass+1)); else cbad=$((cbad+1)); bad "netgate control $name: want a pass, rc $r: $(printf '%s\n' "$o" | head -2 | tr '\n' ' ')"; fi
+  fi
+done <"$W/ctl.idx"
+[ "$cn" -ge 138 ] && [ "$cbad" -eq 0 ] && [ "$cfind" -ge 127 ] && [ "$cpass" -ge 11 ] && ok "netgate: $cn control needles with an empty PATH, $cfind findings with their reason and $cpass passes, as expected" || bad "netgate controls: n=$cn findings=$cfind passes=$cpass wrong=$cbad"
+s1="$(python3 -I "$CEN" netgate --sites "${SCRIPTS[@]}")"; r1=$?
+s2="$(env -i PATH=/nonexistent LANG=C.UTF-8 "$PY3" -I "$CEN" netgate --sites "${SCRIPTS[@]}")"; r2=$?
+[ $r1 -eq 0 ] && [ $r2 -eq 0 ] && [ -n "$s1" ] && [ "$s1" = "$s2" ] && ok "netgate: the same SITE census with the normal PATH and with an empty PATH (rc 0 both, deterministic)" || bad "netgate: the census depends on the host PATH (rc $r1/$r2)"
+ns="$(printf '%s\n' "$s1" | grep -c '^SITE')"
+nf="$(printf '%s\n' "$s1" | awk -F '\t' '$1=="SITE" && $6=="FINDING"' | wc -l)"
+nu="$(printf '%s\n' "$s1" | awk -F '\t' '$1=="SITE" && $6 !~ /^(network-through-(rc_net|nt|net)|interpreter-allow-listed|local|local-checked-(awk|sed|sort|sqlite3))$/' | wc -l)"
+[ "$ns" -eq 128 ] && [ "$nf" -eq 0 ] && [ "$nu" -eq 0 ] && ok "netgate: the golden-FALSE corpus: 128 sites of the real scripts, every one labelled with a class of the closed set, none a finding" || bad "netgate golden-FALSE: sites=$ns findings=$nf unlabelled=$nu"
+
 # ---- part 3: runtime recorders generated from the table and from the instrument ----
 # NET_ALLOW: the test's own copy of the network allow-list of rc_net (round 11)
 # shellcheck source=tests/release/env_allow.sh
@@ -120,8 +169,8 @@ mapfile -t CMDS < <({ printf '%s\n' "${TCMDS[@]}"; python3 "$CEN" list "${SCRIPT
 # the recorders call only absolute paths (a recorder that ran "sed" through PATH would call itself).
 # Round 11: the log path is written into each recorder, not read from CEN_LOG: a network child runs through rc_net
 # and gets the network allow-list only (CEN_LOG is a RELEASE_ENV_KEEP name, which reaches local children only).
-# Round 11 (the race found by the second suite run, see env_census.py): the block is written to a private file and
-# appended to the log in one step under flock(1), so two recorders running at the same time never interleave lines.
+# Round 11 (the race found by the second suite run, see env_census.py): the block is written to a per-process file
+# (LOG.rec.PID; round 12, F3: per process, not private by mode) and appended to the log in one step under flock(1), so two recorders running at the same time never interleave lines.
 ENVB="$(command -v env)"; AWKB="$(command -v awk)"; FLOCKB="$(command -v flock)"; CATB="$(command -v cat)"; RMB="$(command -v rm)"
 [ -n "$FLOCKB" ] && [ -n "$CATB" ] && [ -n "$RMB" ] && ok "runtime: flock, cat and rm found for the recorders (control needle)" || bad "runtime: flock, cat or rm not found (the recorders would race)"
 for c in "${CMDS[@]}"; do

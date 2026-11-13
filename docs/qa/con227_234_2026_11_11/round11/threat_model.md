@@ -22,6 +22,14 @@
 | N-3 | the tag suite needs an ambient git identity | the suite sets a local `user.email` and `user.name` in every work repository it creates | `green_tag_and_release_*.txt` run with no git identity in `HOME` |
 | N-4 | "LIVE on the library" is not a §11.4.289 class | corrected in the round-10 file; this round labels the suites UNIT/fixture and only the sshd probe LIVE (section 6) | — |
 
+*Correction (2026-11-13, round 12):* the row R10-1 (gate) above calls `netgate` "a default-deny static gate over
+every command position". That overstates it: the round-11 gate kept only the command words that `shutil.which()` found on the checking host, and found
+command positions with a regular expression, so a quoted, escaped, redirection-prefixed or path command word, a
+trap string, `coproc`, `alias`, `command -p` and every program absent on the checking host passed it (the
+round-11 review, F1; reviewer mutant RM30b survived the whole tag suite). It was not default-deny, and its result
+depended on the host. Round 12 replaces it with a parser that classifies every command by its syntax alone
+(`../round12/README.md`).
+
 ## 2. The structural change: `rc_net`
 
 `rc_net CMD [ARG...]` (`scripts/release/redact_cut.sh`) is the one way the release scripts start a network child:
@@ -52,6 +60,13 @@ says it. The allow-list does not depend on reading any configuration, so there i
 tools): that is what the tests need them for. A local child that itself opens a network connection would be a
 network child and must go through `rc_net`; the netgate (section 3) treats every command not on its closed local
 list as unclassified and refuses it.
+
+*Correction (2026-11-13, round 12):* the last sentence above is not what the round-11 gate did: the round-11 gate kept only the command words that `shutil.which()` found on the checking host, and found
+command positions with a regular expression, so a quoted, escaped, redirection-prefixed or path command word, a
+trap string, `coproc`, `alias`, `command -p` and every program absent on the checking host passed it (the
+round-11 review, F1; reviewer mutant RM30b survived the whole tag suite). It was not default-deny, and its result
+depended on the host. Round 12 replaces it with a parser that classifies every command by its syntax alone
+(`../round12/README.md`).
 
 ## 3. The spawn-site inventory and the gate
 
@@ -133,6 +148,8 @@ local child may get).
     (`race/channel_recorder_red_green.txt`).
   - The fix: each recorder writes its whole block to a private file and appends it in one step under `flock(1)`.
     A record that cannot be written stops the child with 125.
+    *Correction (2026-11-13, round 12, F3):* "private file" means a per-process file (`LOG.rec.PID`), created
+    with the caller's umask, not private by mode. The logs hold fake canaries only.
   - The standing checks are "R11 RACE" (redact suite) and "concurrent recorders never interleave" (channel
     suite). The mutants are EC1, which restores the round-10 recorder, and EC2, which writes the header outside
     the private file.

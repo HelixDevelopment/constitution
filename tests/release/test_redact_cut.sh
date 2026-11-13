@@ -536,6 +536,11 @@ for v in "en_US.0123456789abcdef0123456789abcdef01234567" "C.0123456789abcdef012
   "en_US.UTF-9" "en_US.utf-8x" "en_US." "en_US@" "en_US.UTF-8@euro@latin" \
   "en_US.UTF-8 ZZTOKEN11" "en_US.UTF-8:ZZTOKEN11" "en_US.UTF-8/ZZTOKEN11"; do   # a word, a ":" or a "/" after a known codeset (mutants B5, RR10)
   sh9 "R11 not a locale: '$v'" LC_TIME "$v" drop; done
+# round 12 (F2 of the round-11 review): the reviewer's mutant RM20 widened the modifier to [a-z0-9]{1,32} and
+# survived, because no dropped value had a lower-case modifier. A lower-case word and a 32-character lower-case
+# modifier that are not on the closed list must be dropped (fake canaries).
+for v in "en_US.UTF-8@zztoken11" "en_US.UTF-8@zzfakeabcdefghijklmnopqrstuvwxyz"; do
+  sh9 "R12 F2 a modifier not on the closed list: '$v'" LC_TIME "$v" drop; done
 sh9 "R11 LANGUAGE element with a 40-hex codeset dropped" LANGUAGE "en:de_DE.0123456789abcdef0123456789abcdef01234567" drop
 # R20 is equivalent under the closed lists: the longest value the grammar admits (a 3-letter language, a 3-digit
 # territory, the longest codeset and the longest modifier) is far below the 64-byte cap, so the cap decides nothing.

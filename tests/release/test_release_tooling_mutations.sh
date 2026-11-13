@@ -74,6 +74,14 @@
 # the locale grammar) and GN1-GN6 (the network-spawn gate, channel_census.py netgate, run against
 # tests/release/test_channel_census.sh with CEN_PY).
 #
+# Round 12 (structural, F1 F2 of the round-11 review, docs/qa/con227_234_2026_11_11/round12/mutants.md): the
+# network-spawn gate reads the shell syntax and denies by default, with no lookup on the host. GN1-GN6 are
+# re-applied to the round-12 gate; the fixer adds NR1-NR33 (one rule of the gate each, killed by its control needle
+# by name); the round-11 reviewer's mutants RM2, RM9, RM10, RM12, RM19, RM20, RM21, RM25-RM28 and the added-line
+# mutants RM30, RM30b, RM31-RM34 are adopted verbatim (the added-line mutants die by C53, the gate run by the
+# suite of the mutated script; RM20 by the R12 F2 drop list); O4, O7, U3, X11, Y20 and Z7 follow the round-12
+# lines (sqlite3 -safe, unset -v).
+#
 # Usage: bash tests/release/test_release_tooling_mutations.sh [--only NAME]   (round 8, N5: a NAME that is no mutant
 # and not "control" exits 2; the suites run with RELEASE_TESTS_ALLOW_SKIP=1, N6)
 # Exit 0 when the control passes and every mutant is killed or (meq lines only) recorded equivalent with its probe;
@@ -237,8 +245,8 @@ FP='  [ "$frc" -eq 0 ] || abort "fetch of $r main failed $(withheld git "$frc" "
 m O1 "$TAR" "$FP" '  [ "$frc" -eq 0 ] || { printf '"'"'%s\n'"'"' "$x_fetch"; abort "fetch of $r main failed"; }'                      # raw message
 m O2 "$TAR" "$GT" '        3) if true; then gap'
 m O3 "$DRF" 'if [ -e "$QFAIL" ]; then' 'if false; then'
-m O4 "$DRF" 'q() { sqlite3 -readonly -batch -noheader "$DB" "$1" || { echo query >>"$QFAIL"; return 1; }; }' 'q() { sqlite3 -readonly -batch -noheader "$DB" "$1"; }'
-m O7 "$DRF" 'qa() { sqlite3 -readonly -batch -noheader -ascii "$DB" "$1" || { echo query >>"$QFAIL"; return 1; }; }' 'qa() { sqlite3 -readonly -batch -noheader -ascii "$DB" "$1"; }'
+m O4 "$DRF" 'q() { sqlite3 -safe -readonly -batch -noheader "$DB" "$1" || { echo query >>"$QFAIL"; return 1; }; }' 'q() { sqlite3 -safe -readonly -batch -noheader "$DB" "$1"; }'
+m O7 "$DRF" 'qa() { sqlite3 -safe -readonly -batch -noheader -ascii "$DB" "$1" || { echo query >>"$QFAIL"; return 1; }; }' 'qa() { sqlite3 -safe -readonly -batch -noheader -ascii "$DB" "$1"; }'
 m O5 "$DRF" 'exec 4>&1 >"$DBDIR/out"' 'exec 4>&1'
 m O6 "$RRE" '    if unrendered:' '    if False:'
 # --- round 2: F1, R2, R5, F6, R6 (re-applied to the round-5 lines) ---
@@ -319,7 +327,7 @@ m V13c "$DRF" 'DB="${DBDIR:?}/items.db"; chmod 700 "$DBDIR"' 'DB="${DBDIR:?}/ite
 # --- round 5: the fixer's own mutants on the structural redesign ---
 m U1 "$LIB" '      print "unknown"' '      print t'                                                         # the classifier echoes its input
 m U2 "$LIB" 'export GIT_TRACE_REDACT=1 GIT_TERMINAL_PROMPT=0' 'export GIT_TRACE_REDACT=1'                       # git may prompt
-m U3 "$LIB" 'GIT_TRACE*|GIT_CURL_VERBOSE) unset "$v"' 'GIT_NO_SUCH_VARIABLE_) unset "$v"'                       # caller trace switches kept
+m U3 "$LIB" 'GIT_TRACE*|GIT_CURL_VERBOSE) unset -v "$v"' 'GIT_NO_SUCH_VARIABLE_) unset -v "$v"'                       # caller trace switches kept
 m U4 "$TAR" '[[ $spec =~ $RE_GH || $spec =~ $RE_GL || $spec =~ $RE_GT ]] || die_usage' 'true || die_usage'   # any --release spec accepted
 m U5 "$TAR" 'else die_usage "unknown argument (not shown: it is not shaped like an option)"; fi ;;' 'else die_usage "unknown argument: $1"; fi ;;'
 m U6 "$TAR" 'timeout -k 10 "$NET_TIMEOUT" "$@"' '"$@"'   # round 6: re-applied, --foreground is gone;                                           # network commands unbounded
@@ -360,7 +368,7 @@ m X3 "$TAR" "  else printf '%s' \"\$1\" | rc_err_class; fi" "  else printf '%s' 
 m X4 "$PUB" 'cls="$(printf '"'"'%s'"'"' "$x_curl" | rc_err_class)"' 'cls="$(printf '"'"'%s'"'"' "$x_curl" | tr -d '"'"'\n'"'"')"'   # publisher class word bypassed
 m X5 "$TAR" "  printf '%s %s %s' \"\$(oid \"\$m\")\" \"\$(oid \"\$o\")\" \"\$(oid \"\$p\")\"" "  printf '%s %s %s' \"\$m\" \"\$o\" \"\$p\""   # ls-remote answer printed unvalidated
 m X8 "$PUB" '"$_rpg_tok" | rc_net curl "${args[@]}"' '"$_rpg_tok" >/dev/null; rc_net curl -H "Authorization: token $_rpg_tok" "${args[@]}" </dev/null'   # token back to curl argv
-mp X11 'X11' "$PUB" 'unset "$TOKEN_VAR" 2>/dev/null || true' ': "$TOKEN_VAR"'   # round 6: killed by case 28 (an allow-listed --token-var)                                          # caller token variable passed to children
+mp X11 'X11' "$PUB" 'unset -v "$TOKEN_VAR" 2>/dev/null || true' ': "$TOKEN_VAR"'   # round 6: killed by case 28 (an allow-listed --token-var)                                          # caller token variable passed to children
 m X16 "$DRF" 'die "--base is not a revision name of [A-Za-z0-9._/~^-] (the value is not shown)" 2' 'die "--base is not a revision name: $BASE" 2'   # invalid value echoed
 meq X18 "$TAR" 'rc_git_env   # no git trace anywhere, no terminal prompt, GIT_TRACE_REDACT=1' ':' 'round 11: rc_env_clean runs before rc_git_env and its lockdown list holds no GIT_TRACE* or GIT_CURL_VERBOSE name (RELEASE_ENV_KEEP refuses every GIT_* name), so no child inherits a caller trace name; every git call goes through rc_net (netgate: 128 sites, 0 findings), and rc_net exports GIT_TRACE_REDACT=1 GIT_TERMINAL_PROMPT=0 GIT_TRACE2*=0 itself; the suites set a caller GIT_TRACE=1 GIT_TRACE_REDACT=0 GIT_TERMINAL_PROMPT=1 (publish 19, tag C26 C34) and git still sees redact=1 prompt=0 trace=unset; rc_git_env is kept as defence in depth (11.4.124); docs/qa/con227_234_2026_11_11/round11/race/v12_x18_equivalence.txt'
 m X19 "$LIB" '  LC_ALL=C tr -d '"'"'\000'"'"' | LC_ALL=C awk '"'"'
@@ -389,12 +397,12 @@ mp Y18 'base URL accepted' "$PUB" 'http://127.0.0.1:[0-9]*|' 'http://*|'   # pla
 mp Y19 '28 X11' "$PUB" '    -h|--help) HELP=1; shift ;;' '    -h|--help) sed -n '"'"'2,29p'"'"' "$0"; exit 0 ;;'   # X11 class: an external command (the help sed) before the token is dropped
 mp Y20 '28 X11' "$PUB" 'unset -v _rpg_tok
 _rpg_tok="${!TOKEN_VAR:-}"
-unset "$TOKEN_VAR" 2>/dev/null || true
+unset -v "$TOKEN_VAR" 2>/dev/null || true
 ' '' 'case "$REPO" in *..*|./*|*/.) die "repo has dot segments: refusing" 2 ;; esac
 ' 'case "$REPO" in *..*|./*|*/.) die "repo has dot segments: refusing" 2 ;; esac
 unset -v _rpg_tok
 _rpg_tok="${!TOKEN_VAR:-}"
-unset "$TOKEN_VAR" 2>/dev/null || true
+unset -v "$TOKEN_VAR" 2>/dev/null || true
 '   # X11 class: the token is read and dropped only after the first grep
 mp Y21 'K3 _rpg_tok' "$LIB" '=~ TOK|SECRET' '=~ TOKEN|SECRET'   # X12 class: RELEASE_ENV_KEEP may keep the publisher's holding variable _rpg_tok exported
 # K5 class (round 6; round 7: rc_env_clean is the first command): an external command before rc_env_clean gets the caller's whole environment; killed by the L1 case
@@ -413,7 +421,7 @@ m Z4 "$LIB" '    case "$ui" in *:*|*%3[Aa]*) return 0 ;; esac
     return 1'
 m Z5 "$LIB" 'scheme="${BASH_REMATCH[1],,}"' 'scheme="${BASH_REMATCH[1]}"'
 meq Z6 "$TAR" 'urls="$(rc_net git remote get-url --all "$r" 2>/dev/null;' 'urls="$(rc_net git remote get-url "$r" 2>/dev/null;' 'git fetch and ls-remote use only the first URL, and every URL a push uses is in get-url --push --all (round-6 review, measured on a remote with two URLs, with and without pushurl)'
-m Z7 "$PUB" 'unset "$TOKEN_VAR" 2>/dev/null || true' 'true'
+m Z7 "$PUB" 'unset -v "$TOKEN_VAR" 2>/dev/null || true' 'true'
 mp Z8 C49 "$TAR" 'timeout -k 10 "$NET_TIMEOUT" "$@"' 'timeout "$NET_TIMEOUT" "$@"'
 mp Z9 C49 "$TAR" '[ "$2" -eq 124 ] || [ "$2" -eq 137 ]' '[ "$2" -eq 124 ]'
 m Z11 "$LIB" $'  for v in $(compgen -e); do\n    # shellcheck disable=SC2163   # indirect on purpose: the variable NAMED by $v is un-exported' $'  for v in $(compgen -e); do\n    # shellcheck disable=SC2163   # indirect on purpose: the variable NAMED by $v is un-exported\n    case "$v" in LC_*|GIT_*) continue ;; esac'   # round 8: re-applied, as Z2
@@ -553,18 +561,66 @@ mp NN13 'L2 .*net' "$DRF" 'rc_net git show "$B:docs/workable_items.db"' 'git sho
 mp NN14 '29c' "$PUB" 'TARGET="$(rc_net git rev-list' 'TARGET="$(git rev-list'   # the publisher's git outside rc_net
 mp NN15 'K11 an exported function' "$LIB" '    for _rc_v in $(builtin compgen -A function); do builtin export -n -f "$_rc_v" 2>/dev/null; done' '    :'   # exported functions reach the network child
 mp NN16 'K11 .*LC_ALL' "$LIB" '    builtin export LC_ALL=C GIT_TRACE_REDACT=1' '    builtin export GIT_TRACE_REDACT=1'   # the LC_ALL=C constant dropped
-# --- round 11: the network-spawn gate (channel_census.py netgate), against tests/release/test_channel_census.sh ---
-mp GN1 'netgate' "$CENPY" '            if c == "`":
-                i = bq(i)
-                continue
-            if inner and c == "(":' '            if inner and c == "(":'   # backticks not read as code (a command in `...` is not seen)
-mp GN2 'netgate' "$CENPY" 'NETCMDS = {"git", "ssh",' 'NETCMDS = {"ssh",'   # git not a network command
-mp GN3 'netgate' "$CENPY" '        trusted = {"rc_net"}' '        trusted = {"rc_net", "nt", "net"}'   # nt and net trusted without reading their definitions
-mp GN4 'netgate' "$CENPY" '            if DYN.search(l) and' '            if False and DYN.search(l) and'   # a command in a variable not reported
-mp GN5 'netgate' "$CENPY" '            elif c not in LOCAL_OK:' '            elif False:'   # default deny dropped
-mp GN6 'netgate' "$CENPY" '            elif c in EXECWRAP:
-                if not any(' '            elif c in EXECWRAP:
-                if True or not any('   # every interpreter and exec wrapper allowed
+# --- round 12: the network-spawn gate (channel_census.py netgate), against tests/release/test_channel_census.sh;
+# GN1-GN6 re-applied to the round-12 gate (the properties of round 11); NR1-NR33 the fixer's own mutants (one rule
+# of the default-deny gate each, killed by the control needle of that rule in part 2c, by its name; NR31 not
+# used); RM* the round-11 reviewer's mutants, verbatim (RM12 re-applied to its round-12 line; RM1, RM3 and RM22
+# not adopted, see docs/qa/con227_234_2026_11_11/round12/mutants.md) ---
+mp GN1 'git in backticks|CI79_backtick_nested' "$CENPY" $'        c = self.child("".join(buf), start + 1)\n        c.parse_all()' $'        pass'   # backticks not read as code (a command in `...` is not seen)
+mp GN2 'CTRL_POS_plain_git|a bare git' "$CENPY" $'NETCMDS = {"git", "ssh",' $'NETCMDS = {"ssh",'   # git not a network command
+mp GN3 'CI44_nt_twice|CI45_nt_assign|CI46_nt_extra|untrusted nt' "$CENPY" $'        self.trusted = {"rc_net"}' $'        self.trusted = {"rc_net", "nt", "net"}'   # nt and net trusted without reading their definitions
+mp GN4 'G36_var_cmd|G44_dq_var_cmd|CI47_own_rc_net|CI78_bash_word_cmd|a command in a variable' "$CENPY" $'        if w.dyn:\n            why = "expansion in command position"' $'        if w.dyn:\n            return False'   # a command in a variable not reported
+mp GN5 'G21_git_via_gitdashcmd|G22_python_via_absent_name|an unknown command' "$CENPY" $'            self.find("unclassified command (default deny): %s:%d %s" % (name, line, prog), lines, line)' $'            pass'   # default deny dropped
+mp GN6 'G29_xargs_git|G30_env_git|G31_nice_git|G37_bash_c|git under env|git under nice|bash -c' "$CENPY" $'            if any(name == x and via == v and t in norm for x, v, t in ALLOW_EXEC):' $'            if True or any(name == x and via == v and t in norm for x, v, t in ALLOW_EXEC):'   # every interpreter and exec wrapper allowed
+mp NR1 'G16_relative_path|G17_abs_path_git|CI26_brace_cmdword|CI27_glob_cmdword|CI28_tilde_cmdword' "$CENPY" $'        if w.lit and CMDNAME_RE.match(w.sval):\n            return True' $'        if w.lit:\n            return True'   # a literal command word with a path, glob, brace or tilde taken as a plain name
+mp NR2 'G13_trap_sq|G14_trap_dq|CI63_trap_dashdash' "$CENPY" $'            for c2 in p.cmds:\n                self.classify(name, c2, lines)' $'            for c2 in []:\n                self.classify(name, c2, lines)'   # a trap string not read as code
+mp NR3 'G01_coproc' "$CENPY" $'            self.problem(i, "coproc (a coprocess the gate does not follow)")' $'            pass'   # coproc allowed
+mp NR4 'G15_alias' "$CENPY" $'BUILTIN_DENY = {"alias", ' $'BUILTIN_DENY = {'   # alias not refused
+mp NR5 'G11_command_p|CI30_command_git|G34_builtin_command_git' "$CENPY" $'                self.builtin(name, c, j, lines)\n            else:\n                self.external(name, c, j, lines, "")' $'                self.builtin(name, c, j, lines)\n            else:\n                pass'   # the program run by command (also command -p) not classified
+mp NR6 'G06_sed_e_cmd' "$CENPY" $'        if c in "erRwWv":' $'        if c in "rRwWv":'   # the sed e command not named
+mp NR7 'G07_sed_s_e_flag|CI34_sed_w_flag' "$CENPY" $'            if i < n and sc[i] in "ewW":' $'            if i < n and sc[i] in "W":'   # the s///e and s///w flags not named
+mp NR8 'G08_sort_compress_prog|CI42_sort_long_abbrev' "$CENPY" $'                elif s.startswith("--"):\n                    return "the long option' $'                elif False:\n                    return "the long option'   # a long option of sort allowed
+mp NR9 'G09_sqlite_system' "$CENPY" $'            if not safe:\n' $'            if False:\n'   # sqlite3 without -safe allowed
+mp NR10 'G05_awk_multiline_system|G05b_awk|G05c_awk' "$CENPY" $'    if re.search(r\'\\bsystem\\b\', s):' $'    if False:'   # awk system() allowed
+mp NR11 'CI38_awk_print_pipe|CI39_awk_getline_pipe' "$CENPY" $'    if "|" in s.replace("||", "  "):' $'    if False:'   # an awk pipe to or from a command allowed
+mp NR12 'CI70_exec_unknown_opt' "$CENPY" $'                if not re.match(r\'-[cl]+\\Z\', o):' $'                if False:'   # an unknown exec option skipped
+mp NR13 'CI12_source_other' "$CENPY" $'            if base not in self.names or not args[0].tail.endswith(base):' $'            if False:'   # source of a file the gate does not read allowed
+mp NR14 'CI06_path_tempenv|CI09_export_path|CI65_read_path|CI66_getopts_path' "$CENPY" $'DANGER_NAMES = {"PATH", ' $'DANGER_NAMES = {'   # an assignment to PATH allowed
+mp NR15 'CI19_let_subscript' "$CENPY" $'                if SUBST_RE.search(text):\n                    self.find("let with' $'                if False:\n                    self.find("let with'   # a command substitution in let allowed
+mp NR16 'CI20_cond_subscript' "$CENPY" $'            if w.sval is not None and SUBST_RE.search(w.sval):' $'            if False:'   # a quoted command substitution inside [[ ]] allowed
+mp NR17 'CI45_nt_assign|CI46_nt_extra' "$CENPY" $'if body and all(self.wrapper_cmd_ok(f, c) for c in body) and any(' $'if body and any('   # the body of a wrapper candidate not checked
+mp NR18 'CI18_unset_f' "$CENPY" $'            if any("f" in o for o in opts) or (' $'            if False or ('   # unset -f allowed
+mp NR19 'CI16_set_x' "$CENPY" $'re.search(r\'[xv]\', v[1:])' $'re.search(r\'[v]\', v[1:])'   # set -x allowed
+mp NR20 'CI03_prompt_expansion' "$CENPY" $'                if re.search(r\'@P\\Z\', inner):' $'                if False:'   # ${x@P} allowed
+mp NR21 'CI01_funsub|CI02_valuesub' "$CENPY" $'            self.problem(start, "${ command; } substitution (bash 5.3): a command list inside a parameter expansion")' $'            pass'   # ${ cmd; } and ${| cmd; } allowed
+mp NR22 'CI04_dev_tcp|CI05_dev_udp' "$CENPY" $'        if "/dev/tcp/" in target or "/dev/udp/" in target:' $'        if False:'   # a /dev/tcp redirection allowed
+mp NR23 'CI10_declare_n|CI75_local_n' "$CENPY" $'            if any(w.lit and w.sval.startswith("-") and "n" in w.sval for w in args):' $'            if False:'   # declare -n and local -n allowed
+mp NR24 'CI08_hash_p' "$CENPY" $'            if [w.sval for w in args] != ["-r"]:' $'            if False:'   # hash -p allowed
+mp NR25 'G35_eval_git|CI31_builtin_eval|eval' "$CENPY" $'            if (name, c.func) not in DYN_OK:\n                self.find("eval:' $'            if False:\n                self.find("eval:'   # eval allowed
+mp NR26 'CI13_mapfile_callback' "$CENPY" $'            if any(w.sval is None or (w.sval.startswith("-") and "C" in w.sval) for w in args):' $'            if False:'   # mapfile -C allowed
+mp NR27 'CI14_compgen_c' "$CENPY" $'            if any(w.sval is None or (w.sval.startswith("-") and re.search(r\'[CFWX]\', w.sval)) for w in args):' $'            if False:'   # compgen -C allowed
+mp NR28 'CI23_arith_quoted' "$CENPY" $'                if SUBST_RE.search(t[self.i + 1:j]):' $'                if False:'   # a single-quoted command substitution in arithmetic allowed
+mp NR29 'CI21_assign_subscript' "$CENPY" $'            if m and m.group(1) and SUBST_RE.search(m.group(1)):' $'            if False:'   # a command substitution in an assignment subscript allowed
+mp NR30 'the parser cannot read' "$CENPY" $'        findings += parse_errors(s)   # round 12: a script the parser cannot read is a finding, never a short census\n' $'        pass\n'   # the lint does not report a parse error (a short census)
+mp NR32 'lint depends on the host PATH|lint misses|lint rc=|stale row' "$CENPY" $'           for n, l, p, via, _cls, norm in g.sites if not p.startswith(("rc_", "_rc_"))]' $'           for n, l, p, via, _cls, norm in g.sites if not p.startswith(("rc_", "_rc_")) and __import__("shutil").which(p)]'   # the round-11 host lookup put back into the lint census
+mp NR33 'G10_absent_netcmd_aria2c|depends on the host PATH|golden-FALSE' "$CENPY" $'        else:\n            self.external(name, c, k, lines, "")\n\n    def builtin' $'        elif __import__("shutil").which(s):\n            self.external(name, c, k, lines, "")\n\n    def builtin'   # the round-11 host lookup put back into the gate
+mp RM2 'C53 netgate' "$DRF" $'B="$(rc_net git rev-parse -q --verify "$BASE^{commit}")"' $'B="$("git" rev-parse -q --verify "$BASE^{commit}")"'   # quoted "git" rev-parse in derive
+mp RM9 'K11' "$LIB" $'case "$_RC_NET_KEEP" in *" $_rc_v "*) _rc_env_shape_ok "$_rc_v" "${!_rc_v}" && continue ;; esac' $'case "$_RC_NET_KEEP" in *" $_rc_v "*) continue ;; esac'   # rc_net keeps allow-listed names without their shape check
+mp RM10 'K11|C48' "$LIB" $'GLAB_CONFIG_DIR GITLAB_HOST "\n_RC_NET_CONST' $'GLAB_CONFIG_DIR GITLAB_HOST TZ SHELL LANGUAGE "\n_RC_NET_CONST'   # TZ SHELL LANGUAGE added to _RC_NET_KEEP
+mp RM12 '28 X11' "$PUB" $'unset -v "$TOKEN_VAR" 2>/dev/null || true' $'true'   # publisher keeps the token variable (unset removed) (re-applied to the round-12 line)
+mp RM19 'K11' "$LIB" $'builtin export LC_ALL=C GIT_TRACE_REDACT=1 GIT_TERMINAL_PROMPT=0 GIT_TRACE2=0' $'builtin export LC_ALL=C GIT_TRACE2=0'   # rc_net constants without GIT_TERMINAL_PROMPT/GIT_TRACE_REDACT
+mp RM20 'R12 F2' "$LIB" $'_RC_LOCALE_MOD=\'euro|latin|cyrillic|devanagari|iqtelif|saaho|valencia|abegede|hebrew|ijekavian|ijekavianlatin|shaw|quot|boldquot\'' $'_RC_LOCALE_MOD=\'[a-z0-9]{1,32}\''   # locale modifier widened
+mp RM21 'K8|K9' "$LIB" $'re=\'^(C|POSIX|[a-z]{2,3}(_([A-Z]{2}|[0-9]{3}))?)$\'' $'re=\'^(C|POSIX|[a-z0-9]{2,40}(_([A-Z]{2}|[0-9]{3}))?)$\''   # locale language widened
+mp RM25 'K11' "$LIB" $'    IFS=$\' \\t\\n\'; set -f\n    for _rc_v in $(builtin compgen -e); do\n      case "$_RC_NET_KEEP" in' $'    for _rc_v in $(builtin compgen -e); do\n      case "$_RC_NET_KEEP" in'   # rc_net without IFS reset / set -f
+mp RM26 'K11' "$LIB" $'  [ "$_RC_ENV_STATE" = clean ] || { printf \'rc_net: refused: the environment was not rebuilt by rc_env_clean\\n\' >&2; return 125; }' $'  :'   # rc_net without the clean-state precondition
+mp RM27 'token in curl argv|on curl.s stdin|curl without -q' "$PUB" $'x_curl="$(printf \'header = "Authorization: token %s"\\n\' "$_rpg_tok" | rc_net curl "${args[@]}" ' $'x_curl="$(printf \'\' | rc_net curl -H "Authorization: token $_rpg_tok" "${args[@]}" '   # publisher token in curl argv instead of -K - stdin
+mp RM28 'K11' "$LIB" $'for _rc_v in $(builtin compgen -A function); do builtin export -n -f "$_rc_v" 2>/dev/null; done' $'true'   # rc_net function un-export skipped
+mp RM30 'C53 netgate' "$TAR" $'  RMAIN[$r]="$t"\n' $'  RMAIN[$r]="$t"\n  command -p git fetch -q --no-tags "$r" refs/heads/main >/dev/null 2>&1 || :\n'   # NEW line: command -p git fetch (no rc_net)
+mp RM30b 'C53 netgate' "$TAR" $'  RMAIN[$r]="$t"\n' $'  RMAIN[$r]="$t"\n  command -p git fetch -q --no-tags "$r" refs/heads/main >/dev/null 2>&1 || :; hash -r\n'   # NEW line: command -p git fetch, then hash -r (no rc_net, no hash-table side effect)
+mp RM31 'C53 netgate' "$TAR" $'  RMAIN[$r]="$t"\n' $'  RMAIN[$r]="$t"\n  "git" fetch -q --no-tags "$r" refs/heads/main >/dev/null 2>&1 || :\n'   # NEW line: "git" fetch with a quoted command word (no rc_net)
+mp RM32 'C53 netgate' "$TAR" $'  RMAIN[$r]="$t"\n' $'  RMAIN[$r]="$t"\n  >/dev/null 2>&1 git fetch -q --no-tags "$r" refs/heads/main || :\n'   # NEW line: redirection before git fetch (no rc_net)
+mp RM33 'C53 netgate' "$TAR" $'  RMAIN[$r]="$t"\n' $'  RMAIN[$r]="$t"\n  git fetch -q --no-tags "$r" refs/heads/main >/dev/null 2>&1 || :\n'   # NEW line: plain git fetch (no rc_net) - control mutant
+mp RM34 'C53 netgate' "$TAR" $'  RMAIN[$r]="$t"\n' $'  RMAIN[$r]="$t"\n  /usr/bin/git fetch -q --no-tags "$r" refs/heads/main >/dev/null 2>&1 || :\n'   # NEW line: /usr/bin/git fetch (absolute path, no rc_net)
 # round 11 (the recorder race found by the second suite run): EC1 restores the round-10 recorder (the block appended
 # to the shared log in several writes), EC2 writes the header line outside the private file; both must be caught by
 # the R11 RACE check of the redact suite (200 concurrent pairs, 0 misattributed records)

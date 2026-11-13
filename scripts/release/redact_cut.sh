@@ -82,7 +82,7 @@ rc_safe_url() {
 
 rc_git_env() {
   local v
-  for v in $(compgen -e); do case "$v" in GIT_TRACE*|GIT_CURL_VERBOSE) unset "$v" ;; esac; done
+  for v in $(compgen -e); do case "$v" in GIT_TRACE*|GIT_CURL_VERBOSE) unset -v "$v" ;; esac; done
   export GIT_TRACE_REDACT=1 GIT_TERMINAL_PROMPT=0 GIT_TRACE2=0 GIT_TRACE2_EVENT=0 GIT_TRACE2_PERF=0
 }
 

@@ -36,6 +36,12 @@ that is replaced, not given more parser cases.
     commands plus the badge computer), 75 local and 1 re-execution.
   - `tests/release/channel_census.py netgate` is a default-deny static gate. It fails on any network command
     started outside `rc_net` and has control needles.
+  - *Correction (2026-11-13, round 12):* the two sentences above overstate the gate: the round-11 gate kept only the command words that `shutil.which()` found on the checking host, and found
+    command positions with a regular expression, so a quoted, escaped, redirection-prefixed or path command word, a
+    trap string, `coproc`, `alias`, `command -p` and every program absent on the checking host passed it (the
+    round-11 review, F1; reviewer mutant RM30b survived the whole tag suite). It was not default-deny, and its result
+    depended on the host. Round 12 replaces it with a parser that classifies every command by its syntax alone
+    (`../round12/README.md`).
 - **The SendEnv reader is removed** (§11.4.124). `threat_model.md` §4 records how it was wired, why no parser can
   be complete, and a further failure measured this round: the word `sendenv` in a remote URL path refused every
   keep-name.
@@ -119,6 +125,8 @@ The first attempt at the second suite run failed L2 (derive) and C48 (tag), in b
 - **GREEN.** 0 misattributed (`race/env_census_red_green.txt`). The channel recorder went from 91 to 0
   (`race/channel_recorder_red_green.txt`).
 - **Fix.** The whole block is written to a private file and appended in one step under `flock(1)`.
+  *Correction (2026-11-13, round 12, F3 of the round-11 review):* the file is per process (`LOG.rec.PID`), not
+  private: it is created with the caller's umask. The logs hold fake canaries only.
 - **Guards.** Standing checks in both suites, plus mutants EC1 and EC2.
 - **Consequence for earlier rounds.** The race could also hide a network-child finding (see `threat_model.md`
   §5). The runtime-census PASS lines of rounds 7 to 10 are therefore UNCONFIRMED as evidence.
