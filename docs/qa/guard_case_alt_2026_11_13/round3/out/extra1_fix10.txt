@@ -1,0 +1,16 @@
+E01	2/U	2/U	2/P	pipe into { case a|b) sh }
+E02	0/U	0/U	2/P	E01 + marker
+E03	2/U	2/U	2/U	nothing piped { case a|b) sh } (r2 fail-closed U)
+E04	0/U	0/U	2/P	after eval risk: pipe into case a|b) sh + marker
+E05	0/U	0/U	2/P,U	after eval risk, g def after risk, called with pipe + marker
+E06	0/U	0/U	2/P,U	twin bodies before/after risk, h called with pipe + marker
+E07	0/-	0/-	0/-	subshell array then closer redir (no input)
+E08	0/-	0/-	2/U	subshell ( cat ) <<< lit | sh
+E09	2/P	2/P	2/P	P | sh <&0
+E10	2/P	2/P	2/U	P | sh <&3
+E11	2/P	2/P	0/-	P | sh <&-
+E12	2/P	2/P	2/P	xargs own file after pipe
+E13	2/U	2/U	2/P	case (a|b) leading paren alternation piped
+E14	0/U	0/U	2/P	E13 + marker
+E15	0/-	0/-	2/U	while read; done <&3 with sh inside
+E16	0/-	0/-	2/P	{ sh; } <&0 piped

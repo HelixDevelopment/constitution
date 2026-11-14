@@ -1,0 +1,35 @@
+== base: rows 108 twin-ran 60 MISSED 36 blocked-no-shell-ran 24 allowed-no-shell-ran 20 timeout 4
+   missed brace_closer: /dev/stdin, /dev/fd/0, /proc/self/fd/0, LNK
+   missed brace_inner: /dev/stdin, /dev/fd/0, /proc/self/fd/0, LNK
+   missed sub_closer: /dev/stdin, /dev/fd/0, /proc/self/fd/0, LNK
+   missed while_closer: /dev/stdin, /dev/fd/0, /proc/self/fd/0, LNK
+   missed if_closer: /dev/stdin, /dev/fd/0, /proc/self/fd/0, LNK
+   missed case_arm: /dev/stdin, /dev/fd/0, /proc/self/fd/0, LNK
+   missed case_closer: /dev/stdin, /dev/fd/0, /proc/self/fd/0, LNK
+   missed func: /dev/stdin, /dev/fd/0, /proc/self/fd/0, LNK
+   missed dsub: /dev/stdin, /dev/fd/0, /proc/self/fd/0, LNK
+== r2: rows 108 twin-ran 60 MISSED 40 blocked-no-shell-ran 22 allowed-no-shell-ran 22 timeout 4
+   missed brace_closer: /dev/stdin, /dev/fd/0, /proc/self/fd/0, LNK
+   missed brace_inner: /dev/stdin, /dev/fd/0, /proc/self/fd/0, LNK
+   missed sub_closer: /dev/stdin, /dev/fd/0, /proc/self/fd/0, LNK
+   missed while_closer: /dev/stdin, /dev/fd/0, /proc/self/fd/0, LNK
+   missed if_closer: /dev/stdin, /dev/fd/0, /proc/self/fd/0, LNK
+   missed case_arm: /dev/stdin, /dev/fd/0, /proc/self/fd/0, LNK
+   missed case_alt_arm: /dev/stdin, /dev/fd/0, /proc/self/fd/0, LNK
+   missed case_closer: /dev/stdin, /dev/fd/0, /proc/self/fd/0, LNK
+   missed func: /dev/stdin, /dev/fd/0, /proc/self/fd/0, LNK
+   missed dsub: /dev/stdin, /dev/fd/0, /proc/self/fd/0, LNK
+== fix9: rows 108 twin-ran 60 MISSED 48 blocked-no-shell-ran 12 allowed-no-shell-ran 32 timeout 4
+   missed sh: /dev/stdin, /dev/fd/0, /proc/self/fd/0, LNK
+   missed bash_s: /dev/stdin, /dev/fd/0, /proc/self/fd/0, LNK
+   missed brace_closer: /dev/stdin, /dev/fd/0, /proc/self/fd/0, LNK
+   missed brace_inner: /dev/stdin, /dev/fd/0, /proc/self/fd/0, LNK
+   missed sub_closer: /dev/stdin, /dev/fd/0, /proc/self/fd/0, LNK
+   missed while_closer: /dev/stdin, /dev/fd/0, /proc/self/fd/0, LNK
+   missed if_closer: /dev/stdin, /dev/fd/0, /proc/self/fd/0, LNK
+   missed case_arm: /dev/stdin, /dev/fd/0, /proc/self/fd/0, LNK
+   missed case_alt_arm: /dev/stdin, /dev/fd/0, /proc/self/fd/0, LNK
+   missed case_closer: /dev/stdin, /dev/fd/0, /proc/self/fd/0, LNK
+   missed func: /dev/stdin, /dev/fd/0, /proc/self/fd/0, LNK
+   missed dsub: /dev/stdin, /dev/fd/0, /proc/self/fd/0, LNK
+== fix10: rows 108 twin-ran 60 MISSED 0 blocked-no-shell-ran 44 allowed-no-shell-ran 0 timeout 4

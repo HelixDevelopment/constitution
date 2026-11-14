@@ -1,0 +1,4 @@
+MX1	0/-	0/-	2/P	good+bad twin body, labelled top arm cd /, call g, delete casealt-user (cwd /tmp)
+MX2	0/-	0/-	2/P	labelled top arm cd /, risk, unlabelled top arm cd home, delete casealt-user (cwd /tmp)
+MX3	0/-	2/P	2/P	two labelled arms (I07 shape, PE-5)
+MX4	2/P	2/P	2/P	single-pattern arms (base reading: always run)

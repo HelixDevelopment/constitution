@@ -1,0 +1,5 @@
+FAIL [unit] _input_redir[<&3 another descriptor]: ('file',), want ('fd',)
+FAIL [unit] _input_redir(paths=False)[<&3]: ('file',), want ('fd',)
+case-alternation tests: unit stage FAILED (2); system stage skipped
+
+exit=1

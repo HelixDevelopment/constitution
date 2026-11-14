@@ -1,0 +1,35 @@
+d01	Bash	2/U	2/U	2/U	f | sh
+d02	Bash	2/P	2/P	2/P	lit | sh
+d03	Bash	2/P	2/P	2/P	sh <<< lit
+d04	Bash	0/-	0/-	2/P	sh < <(lit)
+d05	Bash	0/-	0/-	2/U	sh < <(f)
+d06	Bash	0/-	0/-	0/-	sh < file
+d07	Bash	0/-	0/-	2/U	f | { :; sh; }
+d08	Bash	0/-	0/-	2/U	f | ( :; sh )
+d09	Bash	0/-	0/-	2/U	f | if :; then sh; fi
+d10	Bash	0/-	0/-	2/U	f | while read l; do sh; done
+d11	Bash	0/-	0/-	2/U	f | for x in a; do sh; done
+d12	Bash	0/-	0/-	2/U	f | until false; do sh; done
+d13	Bash	0/-	0/-	2/U	f | select
+d14	Bash	0/-	0/-	2/P	lit | g (g body sh)
+d15	Bash	0/-	0/-	2/P	lit | eval sh
+d16	Bash	0/-	0/-	2/P	lit | eval ':; sh'
+d17	Bash	0/-	0/-	2/P	lit | bash -c sh
+d18	Bash	0/-	0/-	2/P	lit | echo $(sh)
+d19	Bash	0/-	0/-	2/P	lit | x=$(sh)
+d20	Bash	0/-	0/-	2/P	{ :; sh; } <<< lit
+d21	Bash	2/P	2/P	2/P	{ :; sh; } < <(lit)
+d22	Bash	0/-	0/-	2/P	heredoc | while
+d23	Bash	0/-	0/-	2/U	f |& { :; sh; }
+d24	Bash	2/P	2/P	2/P	lit | xargs rm
+d25	Bash	2/V	2/V	2/P	lit | { :; xargs rm; }
+d26	Bash	0/-	0/-	2/P	lit | tee >(sh)
+d27	Bash	0/-	0/-	0/-	nothing piped: { :; sh; }
+d28	Bash	0/-	0/-	0/-	nothing piped: while read; do sh; done
+d29	Bash	0/-	0/-	0/-	sh <<< $x (unknown)
+d30	Bash	0/-	0/-	0/-	{ :; sh; } <<< $x
+d31	Bash	2/U	2/U	2/U	f | ( sh )
+d32	Bash	2/P	2/P	2/P	lit | coproc sh
+d33	Bash	2/P	2/P	2/P	sh 0<<< lit
+d34	Bash	0/-	0/-	2/P	lit | ! { :; sh; }
+d35	Bash	0/-	0/-	2/P	lit | time { :; sh; }

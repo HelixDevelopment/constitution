@@ -1,0 +1,2 @@
+case_alternation rc=0 seconds=58
+bypasses rc=1 seconds=620

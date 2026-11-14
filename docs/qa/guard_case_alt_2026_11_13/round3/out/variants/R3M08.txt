@@ -1,0 +1,6 @@
+FAIL [unit] _input_redir[last wins: file]: ('here', "<<< 'x' < f"), want ('file',)
+FAIL [unit] _input_redir[last wins: here-string]: ('file',), want ('here', "<<< 'x'")
+FAIL [unit] _input_redir(paths=False)[a path then <&-]: None, want ('file',)
+case-alternation tests: unit stage FAILED (3); system stage skipped
+
+exit=1

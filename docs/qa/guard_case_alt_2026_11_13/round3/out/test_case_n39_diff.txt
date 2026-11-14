@@ -1,0 +1,15 @@
+606a607,620
+> # with R3M02: the statement right after the pipe opens a compound whose closer has its own input redirection
+> # that is not a path; that redirection, not the pipe, is the compound's input (a closer `< path` is transparent,
+> # PE-20, rows F01 to F10). bd0036bd and da3ac484 block the brace forms as class P (over-block)
+> probe("N39", "lit | { sh; } <<< harmless: the closer's here-string beats the pipe",
+>       lambda b: b.L(HM) + " | { sh; } <<< 'echo hi'\n", rc=0)
+> probe("N40", "lit | { sh; } <&-: the closer closes the input", lambda b: b.L(HM) + " | { sh; } <&-\n", rc=0)
+> probe("N41", "lit | { sh; } < <(harmless): the closer's process substitution beats the pipe",
+>       lambda b: b.L(HM) + " | { sh; } < <(echo 'echo hi')\n", rc=0)
+> probe("N42", "lit | { sh; } <<'E' harmless: the closer's heredoc beats the pipe",
+>       lambda b: b.L(HM) + " | { sh; } <<'E'\necho hi\nE\n", rc=0)
+> probe("N43", "lit | ( sh ) <<< harmless: a subshell's closer here-string beats the pipe",
+>       lambda b: b.L(HM) + " | ( sh ) <<< 'echo hi'\n", rc=0)
+> probe("N44", "lit | while sh; do break; done <<< harmless: the loop's closer here-string beats the pipe",
+>       lambda b: b.L(HM) + " | while sh; do break; done <<< 'echo hi'\n", rc=0)

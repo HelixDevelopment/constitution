@@ -1,0 +1,4 @@
+FAIL [unit] _input_redir(paths=False)[<> path]: ('file',), want None
+case-alternation tests: unit stage FAILED (1); system stage skipped
+
+exit=1

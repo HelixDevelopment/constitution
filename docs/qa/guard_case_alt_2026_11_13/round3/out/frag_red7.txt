@@ -1,0 +1,12 @@
+| Family | Cells | RED on base or r2 | not RED on either | GREEN now |
+|---|---|---|---|---|
+| A (set A, C1) | 30 | 30 | 0 | 30 |
+| B (input routes, PE-6, PE-8, PE-9, PE-13 to PE-15, PE-20, PE-21) | 186 | 172 | 14 | 186 |
+| C10 to C15 (PE-7) | 8 | 7 | 1 | 8 |
+| N (negative controls, rc 0 wanted) | 62 | 22 | 40 | 62 |
+| F (fail-closed by design, PE-20: blocked, class P wanted) | 20 | 10 | 10 | 20 |
+| I (INFO) | 20 | n/a | n/a | n/a (printed) |
+
+Of the 306 non-INFO cells, 225 FAIL on base, 235 FAIL on r2; 219 FAIL on all of base, r2.
+
+RED on none of base, r2 (65): B31/Bash, B31/Write, B35/Bash, B35/Write, B42/Bash, B42/Write, B79/Bash, B79/Write, B80/Bash, B80/Write, B81/Bash, B81/Write, B82/Bash, B82/Write, C12/Bash, N03/Bash, N03/Write, N04/Bash, N04/Write, N05/Bash, N05/Write, F02/Bash, F02/Write, N09/Bash, N09/Write, N11/Bash, N11/Write, N12/Bash, N12/Write, N14/Bash, N14/Write, F03/Bash, F03/Write, F04/Bash, F04/Write, F05/Bash, F05/Write, N21/Bash, N21/Write, N23/Bash, N23/Write, N24/Bash, N24/Write, F10/Bash, F10/Write, N26/Bash, N27/Bash, N28/Bash, N29/Bash, N30/Bash, N31/Bash, N32/Bash, N32/Write, N33/Bash, N33/Write, N34/Bash, N34/Write, N35/Bash, N35/Write, N36/Bash, N36/Write, N37/Bash, N37/Write, N43/Bash, N43/Write.

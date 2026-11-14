@@ -1,0 +1,8 @@
+base: 1257 files, 1195 allowed, 62 blocked, 0 other exit codes
+r2: 1257 files, 1196 allowed, 61 blocked, 0 other exit codes
+fix10: 1257 files, 1195 allowed, 62 blocked, 0 other exit codes
+r2 against base: allow -> block 0, block -> allow 1, class changed 0
+  block -> allow	skills/media-validator/media-validator.sh	r2: U -> -
+fix10 against base: allow -> block 1, block -> allow 1, class changed 0
+  allow -> block	scripts/gates/cm_installer_no_push_no_force_mutation_test.sh	fix10: - -> V
+  block -> allow	skills/media-validator/media-validator.sh	fix10: U -> -

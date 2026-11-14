@@ -1,0 +1,6 @@
+FAIL [unit] root: a body defined after the risk is labelled
+FAIL [unit] root: a twin body is not in both sets
+FAIL [unit] root: a body with an unproven twin (defined again after a risk) is labelled
+case-alternation tests: unit stage FAILED (3); system stage skipped
+
+exit=1

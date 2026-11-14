@@ -1,0 +1,13 @@
+t01	0/-	0/-	2/P	R3M14: lit | case (b) sh, single paren pattern, one line
+t02	0/-	0/-	2/P	R3M14: case (b) delete home, one line, nothing piped
+t03	0/-	0/-	2/P	R3M14: lit | case (b) bash -s
+t04	2/U	2/U	2/U	R3M15: risk, case newline (a|b) sh <<< $x
+t05	2/U	2/U	2/P	R3M15: lit | case newline (a|b) sh
+t06	2/U	2/U	2/P	R3M15: risk, lit | case newline (a|b) sh
+t07	2/U	2/U	2/P	R3M15: lit | case newline (a|b) { sh; } < NX
+t08	2/U	2/U	2/U	R3M15: risk, lit | case newline (a|b) x < NX; sh
+t09	0/-	0/-	2/P	R3M26: lit | case newline b) { sh; } < NX
+t10	0/-	0/-	2/P	R3M26: lit | case newline b) ( sh ) < NX
+t11	0/-	0/-	2/P	R3M26: lit | case newline b) while sh; do :; done < NX
+t12	0/-	0/-	2/P	R3M26: case newline b) { sh; } <<< lit
+t13	0/-	0/-	2/P	R3M26: case newline (b) { sh; } <<< lit

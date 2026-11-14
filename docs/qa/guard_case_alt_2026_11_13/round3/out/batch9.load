@@ -1,0 +1,56 @@
+e3d8feb042a1e197dcb53e8bd85d777333e1a663e8aad0f340a2cb53e52cbbec  <scratchpad>/guard_casealt_r3.vpoJxD/repo/scripts/hooks/guard-destructive-paths.py
+8a643338f05cdf307a284f837f6156557bcd283ab7482df03ede1b392d98dd4f  <scratchpad>/guard_casealt_r3.vpoJxD/repo/scripts/hooks/test_guard_case_alternation.py
+e972534917d7173597c24d276505648f956dc9442fa3ad49102533ce67c2679e  <scratchpad>/guard_casealt_r3.vpoJxD/repo/scripts/hooks/test_guard_bypasses.py
+80a6840e5df86f64f322296c5c843d6b8fb46882f2c39367da592dd104732172  <scratchpad>/guard_casealt_r3.vpoJxD/g/base.py
+f4cabf216e842328225304d4796e74c9aebe34697c72cc0ebf7d312e71b7fdc8  <scratchpad>/guard_casealt_r3.vpoJxD/g/r2.py
+f45d0fca06f6df743ac61b2ff60f92c44f8207f97be1f4b4796849deb28f3637  <scratchpad>/guard_casealt_r3.vpoJxD/g/fix_precat.py
+138ccae6a71a902f8f0ef6e1b933a87cbaed5fcc468939f865741f3666067991  <scratchpad>/guard_casealt_r3.vpoJxD/g/fix8.py
+df06910a8a462a99bcfa714f2929064aa826c69db54e5c267a6ca8e7e5b44cc9  <scratchpad>/guard_casealt_r3.vpoJxD/g/fix9.py
+e3d8feb042a1e197dcb53e8bd85d777333e1a663e8aad0f340a2cb53e52cbbec  <scratchpad>/guard_casealt_r3.vpoJxD/g/fix10.py
+Sat Nov 14 02:55:27 AM CET 2026
+ 02:55:27 up 15:14,  1 user,  load average: 29.18, 33.76, 49.48
+red base rc=1  02:56:08 up 15:15,  1 user,  load average: 30.01, 33.39, 48.69
+red r2 rc=1  02:56:57 up 15:15,  1 user,  load average: 31.16, 33.18, 47.82
+red fix_precat rc=1  02:57:53 up 15:16,  1 user,  load average: 33.63, 33.51, 47.08
+red fix8 rc=1  02:58:53 up 15:17,  1 user,  load average: 36.29, 34.36, 46.53
+red fix9 rc=1  02:59:46 up 15:18,  1 user,  load average: 35.84, 34.57, 45.90
+green fix10 rc=0  03:00:42 up 15:19,  1 user,  load average: 33.37, 34.16, 45.11
+table rc=0
+devstdin rc=2  03:00:42 up 15:19,  1 user,  load average: 33.37, 34.16, 45.11
+twins rc=0  03:09:10 up 15:28,  1 user,  load average: 30.97, 33.17, 40.18
+twin timeouts rc=0  03:09:29 up 15:28,  1 user,  load average: 29.92, 32.81, 39.91
+capture rc=0  03:09:31 up 15:28,  1 user,  load average: 29.92, 32.81, 39.91
+cells 189 bash ran 156
+twins_pg: runs=189 timeouts=0 group_kills=0 swept_at_exit=0
+base done 189
+r2 done 189
+<scratchpad>/guard_casealt_r3.vpoJxD/g/fix9.py done 189
+<scratchpad>/guard_casealt_r3.vpoJxD/g/fix10.py done 189
+twins_pg: runs=0 timeouts=0 group_kills=0 swept_at_exit=0
+cells 730 bash ran 519
+twins_pg: runs=1210 timeouts=0 group_kills=0 swept_at_exit=0
+base done 730
+r2 done 730
+<scratchpad>/guard_casealt_r3.vpoJxD/g/fix9.py done 730
+<scratchpad>/guard_casealt_r3.vpoJxD/g/fix10.py done 730
+twins_pg: runs=0 timeouts=0 group_kills=0 swept_at_exit=0
+730
+twins_pg: runs=0 timeouts=0 group_kills=0 swept_at_exit=0
+inventories done  03:15:39 up 15:34,  1 user,  load average: 33.62, 34.31, 38.33
+sets rc=0  03:16:46 up 15:35,  1 user,  load average: 33.57, 34.15, 37.99
+gen rc=0
+extra rc=0
+risk names rc=0
+changes rc=0
+pg check rc=0
+mutants rc=0  04:17:33 up 16:36,  1 user,  load average: 41.90, 45.91, 46.83
+suites done  04:43:49 up 17:02,  1 user,  load average: 40.39, 46.71, 47.16
+Preparing worktree (detached HEAD da3ac484)
+Updating files:   4% (170/3904)Updating files:   5% (196/3904)Updating files:   6% (235/3904)Updating files:   7% (274/3904)Updating files:   8% (313/3904)Updating files:   9% (352/3904)Updating files:  10% (391/3904)Updating files:  11% (430/3904)Updating files:  11% (458/3904)Updating files:  12% (469/3904)Updating files:  13% (508/3904)Updating files:  14% (547/3904)Updating files:  15% (586/3904)Updating files:  16% (625/3904)Updating files:  17% (664/3904)Updating files:  18% (703/3904)Updating files:  19% (742/3904)Updating files:  20% (781/3904)Updating files:  20% (815/3904)Updating files:  21% (820/3904)Updating files:  22% (859/3904)Updating files:  23% (898/3904)Updating files:  24% (937/3904)Updating files:  25% (976/3904)Updating files:  26% (1016/3904)Updating files:  27% (1055/3904)Updating files:  28% (1094/3904)Updating files:  29% (1133/3904)Updating files:  30% (1172/3904)Updating files:  31% (1211/3904)Updating files:  32% (1250/3904)Updating files:  33% (1289/3904)Updating files:  34% (1328/3904)Updating files:  35% (1367/3904)Updating files:  36% (1406/3904)Updating files:  36% (1437/3904)Updating files:  37% (1445/3904)Updating files:  38% (1484/3904)Updating files:  39% (1523/3904)Updating files:  40% (1562/3904)Updating files:  41% (1601/3904)Updating files:  42% (1640/3904)Updating files:  43% (1679/3904)Updating files:  44% (1718/3904)Updating files:  45% (1757/3904)Updating files:  46% (1796/3904)Updating files:  47% (1835/3904)Updating files:  48% (1874/3904)Updating files:  49% (1913/3904)Updating files:  50% (1952/3904)Updating files:  51% (1992/3904)Updating files:  52% (2031/3904)Updating files:  53% (2070/3904)Updating files:  54% (2109/3904)Updating files:  55% (2148/3904)Updating files:  56% (2187/3904)Updating files:  57% (2226/3904)Updating files:  58% (2265/3904)Updating files:  59% (2304/3904)Updating files:  60% (2343/3904)Updating files:  61% (2382/3904)Updating files:  62% (2421/3904)Updating files:  63% (2460/3904)Updating files:  64% (2499/3904)Updating files:  64% (2501/3904)Updating files:  65% (2538/3904)Updating files:  66% (2577/3904)Updating files:  67% (2616/3904)Updating files:  68% (2655/3904)Updating files:  69% (2694/3904)Updating files:  70% (2733/3904)Updating files:  71% (2772/3904)Updating files:  72% (2811/3904)Updating files:  73% (2850/3904)Updating files:  74% (2889/3904)Updating files:  75% (2928/3904)Updating files:  75% (2953/3904)Updating files:  76% (2968/3904)Updating files:  77% (3007/3904)Updating files:  78% (3046/3904)Updating files:  79% (3085/3904)Updating files:  80% (3124/3904)Updating files:  81% (3163/3904)Updating files:  82% (3202/3904)Updating files:  83% (3241/3904)Updating files:  84% (3280/3904)Updating files:  85% (3319/3904)Updating files:  86% (3358/3904)Updating files:  87% (3397/3904)Updating files:  88% (3436/3904)Updating files:  89% (3475/3904)Updating files:  89% (3492/3904)Updating files:  90% (3514/3904)Updating files:  91% (3553/3904)Updating files:  92% (3592/3904)Updating files:  93% (3631/3904)Updating files:  94% (3670/3904)Updating files:  95% (3709/3904)Updating files:  96% (3748/3904)Updating files:  97% (3787/3904)Updating files:  98% (3826/3904)Updating files:  99% (3865/3904)Updating files: 100% (3904/3904)Updating files: 100% (3904/3904), done.
+HEAD is now at da3ac484 fix(guard): case-alternation round 2 — label a bar only when a strict reader agrees, never analyse pattern words, keep arm-body cwd blocks (PROVISIONAL)
+survey base rc=0  04:46:19 up 17:05,  1 user,  load average: 38.38, 43.68, 45.97
+survey fix10 rc=0  04:49:36 up 17:08,  1 user,  load average: 46.32, 45.27, 46.15
+worktree removed rc=0
+processes left with a cwd under W (this script excluded): 1
+Sat Nov 14 04:49:57 AM CET 2026
+done

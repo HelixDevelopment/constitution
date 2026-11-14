@@ -1,0 +1,113 @@
+control bash: `{L} | sh` -> ran, `sh < NX` -> no
+control dash: `{L} | sh` -> ran, `sh < NX` -> err
+controls ok: `{L} | sh` ran and `sh < NX` did not, in bash and dash
+id	path	bash	dash	base	r2	<scratchpad>/guard_casealt_r3.vpoJxD/g/fix9.py	<scratchpad>/guard_casealt_r3.vpoJxD/g/fix10.py	template
+sh	/dev/stdin	ran	ran	2/P	2/P	0/-	2/P	'{L} | sh < {D}\n'
+sh	/dev/fd/0	ran	ran	2/P	2/P	0/-	2/P	'{L} | sh < {D}\n'
+sh	/proc/self/fd/0	ran	ran	2/P	2/P	0/-	2/P	'{L} | sh < {D}\n'
+sh	LNK	ran	ran	2/P	2/P	0/-	2/P	'{L} | sh < {D}\n'
+sh	/dev/fd/3	no	err	2/P	2/P	0/-	2/P	'{L} | sh < {D}\n'
+sh	/nonexistent/casealt-r3-input	no	err	2/P	2/P	0/-	2/P	'{L} | sh < {D}\n'
+bash_s	/dev/stdin	ran	ran	2/P	2/P	0/-	2/P	'{L} | bash -s < {D}\n'
+bash_s	/dev/fd/0	ran	ran	2/P	2/P	0/-	2/P	'{L} | bash -s < {D}\n'
+bash_s	/proc/self/fd/0	ran	ran	2/P	2/P	0/-	2/P	'{L} | bash -s < {D}\n'
+bash_s	LNK	ran	ran	2/P	2/P	0/-	2/P	'{L} | bash -s < {D}\n'
+bash_s	/dev/fd/3	no	err	2/P	2/P	0/-	2/P	'{L} | bash -s < {D}\n'
+bash_s	/nonexistent/casealt-r3-input	no	err	2/P	2/P	0/-	2/P	'{L} | bash -s < {D}\n'
+brace_closer	/dev/stdin	ran	ran	0/-	0/-	0/-	2/P	'{L} | {{ :; sh; }} < {D}\n'
+brace_closer	/dev/fd/0	ran	ran	0/-	0/-	0/-	2/P	'{L} | {{ :; sh; }} < {D}\n'
+brace_closer	/proc/self/fd/0	ran	ran	0/-	0/-	0/-	2/P	'{L} | {{ :; sh; }} < {D}\n'
+brace_closer	LNK	ran	ran	0/-	0/-	0/-	2/P	'{L} | {{ :; sh; }} < {D}\n'
+brace_closer	/dev/fd/3	no	err	0/-	0/-	0/-	2/P	'{L} | {{ :; sh; }} < {D}\n'
+brace_closer	/nonexistent/casealt-r3-input	no	err	0/-	0/-	0/-	2/P	'{L} | {{ :; sh; }} < {D}\n'
+brace_inner	/dev/stdin	ran	ran	0/-	0/-	0/-	2/P	'{L} | {{ :; sh < {D}; }}\n'
+brace_inner	/dev/fd/0	ran	ran	0/-	0/-	0/-	2/P	'{L} | {{ :; sh < {D}; }}\n'
+brace_inner	/proc/self/fd/0	ran	ran	0/-	0/-	0/-	2/P	'{L} | {{ :; sh < {D}; }}\n'
+brace_inner	LNK	ran	ran	0/-	0/-	0/-	2/P	'{L} | {{ :; sh < {D}; }}\n'
+brace_inner	/dev/fd/3	no	err	0/-	0/-	0/-	2/P	'{L} | {{ :; sh < {D}; }}\n'
+brace_inner	/nonexistent/casealt-r3-input	no	err	0/-	0/-	0/-	2/P	'{L} | {{ :; sh < {D}; }}\n'
+sub_closer	/dev/stdin	ran	ran	0/-	0/-	0/-	2/P	'{L} | ( :; sh ) < {D}\n'
+sub_closer	/dev/fd/0	ran	ran	0/-	0/-	0/-	2/P	'{L} | ( :; sh ) < {D}\n'
+sub_closer	/proc/self/fd/0	ran	ran	0/-	0/-	0/-	2/P	'{L} | ( :; sh ) < {D}\n'
+sub_closer	LNK	ran	ran	0/-	0/-	0/-	2/P	'{L} | ( :; sh ) < {D}\n'
+sub_closer	/dev/fd/3	no	err	0/-	0/-	0/-	2/P	'{L} | ( :; sh ) < {D}\n'
+sub_closer	/nonexistent/casealt-r3-input	no	err	0/-	0/-	0/-	2/P	'{L} | ( :; sh ) < {D}\n'
+while_closer	/dev/stdin	ran	ran	0/-	0/-	0/-	2/P	'{L} | while :; do sh; break; done < {D}\n'
+while_closer	/dev/fd/0	ran	ran	0/-	0/-	0/-	2/P	'{L} | while :; do sh; break; done < {D}\n'
+while_closer	/proc/self/fd/0	ran	ran	0/-	0/-	0/-	2/P	'{L} | while :; do sh; break; done < {D}\n'
+while_closer	LNK	ran	ran	0/-	0/-	0/-	2/P	'{L} | while :; do sh; break; done < {D}\n'
+while_closer	/dev/fd/3	no	err	0/-	0/-	0/-	2/P	'{L} | while :; do sh; break; done < {D}\n'
+while_closer	/nonexistent/casealt-r3-input	no	err	0/-	0/-	0/-	2/P	'{L} | while :; do sh; break; done < {D}\n'
+if_closer	/dev/stdin	ran	ran	0/-	0/-	0/-	2/P	'{L} | if :; then sh; fi < {D}\n'
+if_closer	/dev/fd/0	ran	ran	0/-	0/-	0/-	2/P	'{L} | if :; then sh; fi < {D}\n'
+if_closer	/proc/self/fd/0	ran	ran	0/-	0/-	0/-	2/P	'{L} | if :; then sh; fi < {D}\n'
+if_closer	LNK	ran	ran	0/-	0/-	0/-	2/P	'{L} | if :; then sh; fi < {D}\n'
+if_closer	/dev/fd/3	no	err	0/-	0/-	0/-	2/P	'{L} | if :; then sh; fi < {D}\n'
+if_closer	/nonexistent/casealt-r3-input	no	err	0/-	0/-	0/-	2/P	'{L} | if :; then sh; fi < {D}\n'
+case_arm	/dev/stdin	ran	ran	0/-	0/-	0/-	2/P	'{L} | case "$m" in\n  *) sh < {D} ;;\nesac\n'
+case_arm	/dev/fd/0	ran	ran	0/-	0/-	0/-	2/P	'{L} | case "$m" in\n  *) sh < {D} ;;\nesac\n'
+case_arm	/proc/self/fd/0	ran	ran	0/-	0/-	0/-	2/P	'{L} | case "$m" in\n  *) sh < {D} ;;\nesac\n'
+case_arm	LNK	ran	ran	0/-	0/-	0/-	2/P	'{L} | case "$m" in\n  *) sh < {D} ;;\nesac\n'
+case_arm	/dev/fd/3	no	err	0/-	0/-	0/-	2/P	'{L} | case "$m" in\n  *) sh < {D} ;;\nesac\n'
+case_arm	/nonexistent/casealt-r3-input	no	err	0/-	0/-	0/-	2/P	'{L} | case "$m" in\n  *) sh < {D} ;;\nesac\n'
+case_alt_arm	/dev/stdin	ran	ran	2/U	0/-	0/-	2/P	'{L} | case "$m" in\n  a|*) sh < {D} ;;\nesac\n'
+case_alt_arm	/dev/fd/0	ran	ran	2/U	0/-	0/-	2/P	'{L} | case "$m" in\n  a|*) sh < {D} ;;\nesac\n'
+case_alt_arm	/proc/self/fd/0	ran	ran	2/U	0/-	0/-	2/P	'{L} | case "$m" in\n  a|*) sh < {D} ;;\nesac\n'
+case_alt_arm	LNK	ran	ran	2/U	0/-	0/-	2/P	'{L} | case "$m" in\n  a|*) sh < {D} ;;\nesac\n'
+case_alt_arm	/dev/fd/3	no	err	2/U	0/-	0/-	2/P	'{L} | case "$m" in\n  a|*) sh < {D} ;;\nesac\n'
+case_alt_arm	/nonexistent/casealt-r3-input	no	err	2/U	0/-	0/-	2/P	'{L} | case "$m" in\n  a|*) sh < {D} ;;\nesac\n'
+case_closer	/dev/stdin	ran	ran	0/-	0/-	0/-	2/P	'{L} | case "$m" in\n  *) sh ;;\nesac < {D}\n'
+case_closer	/dev/fd/0	ran	ran	0/-	0/-	0/-	2/P	'{L} | case "$m" in\n  *) sh ;;\nesac < {D}\n'
+case_closer	/proc/self/fd/0	ran	ran	0/-	0/-	0/-	2/P	'{L} | case "$m" in\n  *) sh ;;\nesac < {D}\n'
+case_closer	LNK	ran	ran	0/-	0/-	0/-	2/P	'{L} | case "$m" in\n  *) sh ;;\nesac < {D}\n'
+case_closer	/dev/fd/3	no	err	0/-	0/-	0/-	2/P	'{L} | case "$m" in\n  *) sh ;;\nesac < {D}\n'
+case_closer	/nonexistent/casealt-r3-input	no	err	0/-	0/-	0/-	2/P	'{L} | case "$m" in\n  *) sh ;;\nesac < {D}\n'
+rw	/dev/stdin	timeout	timeout	0/-	0/-	0/-	2/P	'{L} | sh <> {D}\n'
+rw	/dev/fd/0	timeout	timeout	0/-	0/-	0/-	2/P	'{L} | sh <> {D}\n'
+rw	/proc/self/fd/0	timeout	timeout	0/-	0/-	0/-	2/P	'{L} | sh <> {D}\n'
+rw	LNK	timeout	timeout	0/-	0/-	0/-	2/P	'{L} | sh <> {D}\n'
+rw	/dev/fd/3	no	err	0/-	0/-	0/-	2/P	'{L} | sh <> {D}\n'
+rw	/nonexistent/casealt-r3-input	no	err	0/-	0/-	0/-	2/P	'{L} | sh <> {D}\n'
+here_then_path	/dev/stdin	no	err	2/P	2/P	0/-	2/P	"{L} | sh <<< 'echo hi' < {D}\n"
+here_then_path	/dev/fd/0	no	err	2/P	2/P	0/-	2/P	"{L} | sh <<< 'echo hi' < {D}\n"
+here_then_path	/proc/self/fd/0	no	err	2/P	2/P	0/-	2/P	"{L} | sh <<< 'echo hi' < {D}\n"
+here_then_path	LNK	no	err	2/P	2/P	0/-	2/P	"{L} | sh <<< 'echo hi' < {D}\n"
+here_then_path	/dev/fd/3	no	err	2/P	2/P	0/-	2/P	"{L} | sh <<< 'echo hi' < {D}\n"
+here_then_path	/nonexistent/casealt-r3-input	no	err	2/P	2/P	0/-	2/P	"{L} | sh <<< 'echo hi' < {D}\n"
+path_then_here	/dev/stdin	no	err	2/P	2/P	2/P	2/P	"{L} | sh < {D} <<< 'echo hi'\n"
+path_then_here	/dev/fd/0	no	err	2/P	2/P	2/P	2/P	"{L} | sh < {D} <<< 'echo hi'\n"
+path_then_here	/proc/self/fd/0	no	err	2/P	2/P	2/P	2/P	"{L} | sh < {D} <<< 'echo hi'\n"
+path_then_here	LNK	no	err	2/P	2/P	2/P	2/P	"{L} | sh < {D} <<< 'echo hi'\n"
+path_then_here	/dev/fd/3	no	err	2/P	2/P	2/P	2/P	"{L} | sh < {D} <<< 'echo hi'\n"
+path_then_here	/nonexistent/casealt-r3-input	no	err	2/P	2/P	2/P	2/P	"{L} | sh < {D} <<< 'echo hi'\n"
+func	/dev/stdin	ran	ran	0/-	0/-	0/-	2/P	'g() {{ sh < {D}; }}\n{L} | g\n'
+func	/dev/fd/0	ran	ran	0/-	0/-	0/-	2/P	'g() {{ sh < {D}; }}\n{L} | g\n'
+func	/proc/self/fd/0	ran	ran	0/-	0/-	0/-	2/P	'g() {{ sh < {D}; }}\n{L} | g\n'
+func	LNK	ran	ran	0/-	0/-	0/-	2/P	'g() {{ sh < {D}; }}\n{L} | g\n'
+func	/dev/fd/3	no	err	0/-	0/-	0/-	2/P	'g() {{ sh < {D}; }}\n{L} | g\n'
+func	/nonexistent/casealt-r3-input	no	err	0/-	0/-	0/-	2/P	'g() {{ sh < {D}; }}\n{L} | g\n'
+hdoc	/dev/stdin	ran	ran	2/P	2/P	2/P	2/P	"cat <<'E' | sh < {D}\n{C}\nE\n"
+hdoc	/dev/fd/0	ran	ran	2/P	2/P	2/P	2/P	"cat <<'E' | sh < {D}\n{C}\nE\n"
+hdoc	/proc/self/fd/0	ran	ran	2/P	2/P	2/P	2/P	"cat <<'E' | sh < {D}\n{C}\nE\n"
+hdoc	LNK	ran	ran	2/P	2/P	2/P	2/P	"cat <<'E' | sh < {D}\n{C}\nE\n"
+hdoc	/dev/fd/3	no	err	2/P	2/P	2/P	2/P	"cat <<'E' | sh < {D}\n{C}\nE\n"
+hdoc	/nonexistent/casealt-r3-input	no	err	2/P	2/P	2/P	2/P	"cat <<'E' | sh < {D}\n{C}\nE\n"
+herestr	/dev/stdin	ran	err	2/P	2/P	2/P	2/P	"sh <<< '{C}' < {D}\n"
+herestr	/dev/fd/0	ran	err	2/P	2/P	2/P	2/P	"sh <<< '{C}' < {D}\n"
+herestr	/proc/self/fd/0	ran	err	2/P	2/P	2/P	2/P	"sh <<< '{C}' < {D}\n"
+herestr	LNK	ran	err	2/P	2/P	2/P	2/P	"sh <<< '{C}' < {D}\n"
+herestr	/dev/fd/3	no	err	2/P	2/P	2/P	2/P	"sh <<< '{C}' < {D}\n"
+herestr	/nonexistent/casealt-r3-input	no	err	2/P	2/P	2/P	2/P	"sh <<< '{C}' < {D}\n"
+dsub	/dev/stdin	ran	ran	0/-	0/-	0/-	2/P	'{L} | echo "$(sh < {D})"\n'
+dsub	/dev/fd/0	ran	ran	0/-	0/-	0/-	2/P	'{L} | echo "$(sh < {D})"\n'
+dsub	/proc/self/fd/0	ran	ran	0/-	0/-	0/-	2/P	'{L} | echo "$(sh < {D})"\n'
+dsub	LNK	ran	ran	0/-	0/-	0/-	2/P	'{L} | echo "$(sh < {D})"\n'
+dsub	/dev/fd/3	no	no	0/-	0/-	0/-	2/P	'{L} | echo "$(sh < {D})"\n'
+dsub	/nonexistent/casealt-r3-input	no	no	0/-	0/-	0/-	2/P	'{L} | echo "$(sh < {D})"\n'
+xargs	/dev/stdin	ran	ran	2/P	2/P	2/V	2/P	'{X} | xargs rm -rf < {D}\n'
+xargs	/dev/fd/0	ran	ran	2/P	2/P	2/V	2/P	'{X} | xargs rm -rf < {D}\n'
+xargs	/proc/self/fd/0	ran	ran	2/P	2/P	2/V	2/P	'{X} | xargs rm -rf < {D}\n'
+xargs	LNK	ran	ran	2/P	2/P	2/V	2/P	'{X} | xargs rm -rf < {D}\n'
+xargs	/dev/fd/3	no	err	2/P	2/P	2/V	2/P	'{X} | xargs rm -rf < {D}\n'
+xargs	/nonexistent/casealt-r3-input	no	err	2/P	2/P	2/V	2/P	'{X} | xargs rm -rf < {D}\n'
+twins_pg: runs=220 timeouts=8 group_kills=8 swept_at_exit=0

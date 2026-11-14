@@ -1,0 +1,4 @@
+FAIL [unit] _stdin_frames: no cut before `) < path`: [None, None, None]
+case-alternation tests: unit stage FAILED (1); system stage skipped
+
+exit=1

@@ -2,14 +2,16 @@
 
 | Field | Value |
 |---|---|
-| Revision | 2 |
+| Revision | 3 |
 | Created | 2026-11-13 |
-| Last modified | 2026-11-13 |
-| Status | PROVISIONAL (gate-logic evidence only; the round-2 independent review is pending) |
+| Last modified | 2026-11-14 |
+| Status | PROVISIONAL (gate-logic evidence only; round 2 was reviewed NO-GO, the round-3 independent review is pending) |
 | Roadmap item | CON-PENDING-GUARD-CASEALT |
 | Anchor | §11.4.287 (destructive-path safeguard), class U |
 | Base commit | bd0036bd |
 | Round 1 | head 3466086e, independent review NO-GO (findings F1 to F5) |
+| Round 2 | head da3ac484, independent review NO-GO (findings C1, M1, M2, N1, I1) |
+| Round 3 | evidence and the answer to the round-2 findings: [round3/README.md](round3/README.md) |
 | Evidence class | gate-logic (§11.4.289(C)(2)): it shows how the guard decides on given text, not that any script is safe |
 
 ## Contents

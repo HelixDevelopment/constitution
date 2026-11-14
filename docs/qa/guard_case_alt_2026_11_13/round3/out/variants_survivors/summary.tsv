@@ -1,0 +1,4 @@
+R3M02	killed	case-alternation tests: pass=616 fail=12	FAIL [N39 lit | { sh; } <<< harmless: the closer's here-string beats the pipe/Bash] rc=2 want=0 guardrails: BLOCKED — §11.4.287 class P: rm -r targets a system directory (/home) (/home) | guardrails: BLOCKED — §11.4.287 
+RV01	SURVIVED	case-alternation tests: pass=628 fail=0	
+RV06	SURVIVED	case-alternation tests: pass=628 fail=0	
+RV11	SURVIVED	case-alternation tests: pass=628 fail=0	

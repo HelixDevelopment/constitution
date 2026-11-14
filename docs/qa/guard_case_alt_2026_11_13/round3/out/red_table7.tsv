@@ -1,0 +1,333 @@
+id	tool	want	base	r2	fix_precat	fix8	fix9	fix10	label
+I01	Bash	info	ok	ok	ok	ok	ok	ok	INFO pre-existing PE-4: ;;# inside ${x:-$(:)...} hides '; <delete ~>' on the same line
+I01	Write	info	ok	ok	ok	ok	ok	ok	INFO pre-existing PE-4: ;;# inside ${x:-$(:)...} hides '; <delete ~>' on the same line
+I02	Bash	info	ok	ok	ok	ok	ok	ok	INFO pre-existing PE-4: ;;# inside (( )) hides '; f|sh' on the same line
+I02	Write	info	ok	ok	ok	ok	ok	ok	INFO pre-existing PE-4: ;;# inside (( )) hides '; f|sh' on the same line
+I03	Bash	info	ok	ok	ok	ok	ok	ok	INFO pre-existing PE-2: a comment ending in a backslash hides the next line
+I03	Write	info	ok	ok	ok	ok	ok	ok	INFO pre-existing PE-2: a comment ending in a backslash hides the next line
+I04	Bash	info	ok	ok	ok	ok	ok	ok	INFO pre-existing PE-3: an escaped backslash at the end of a line hides the next line
+I04	Write	info	ok	ok	ok	ok	ok	ok	INFO pre-existing PE-3: an escaped backslash at the end of a line hides the next line
+I05	Bash	info	ok	ok	ok	ok	ok	ok	INFO pre-existing PE-5: a cd in a single-pattern arm is read as always run
+I06	Bash	info	ok	ok	ok	ok	ok	ok	INFO pre-existing PE-5: a cd after && is read as always run
+I07	Bash	info	ok	ok	ok	ok	ok	ok	INFO pre-existing PE-5: two alternation arms, one cd each (neither reading covers the mix)
+A01	Bash	class U/rc2	ok	FAIL	ok	ok	ok	ok	C1 X01: f | case, arm body sh after an alternation
+A01	Write	class U/rc2	ok	FAIL	ok	ok	ok	ok	C1 X01: f | case, arm body sh after an alternation
+A02	Bash	class U/rc2	ok	FAIL	ok	ok	ok	ok	C1 X04: f | case, arm body bash -s after an alternation
+A02	Write	class U/rc2	ok	FAIL	ok	ok	ok	ok	C1 X04: f | case, arm body bash -s after an alternation
+A03	Bash	class P/rc2	FAIL	FAIL	ok	ok	ok	ok	C1 X05: literal delete piped into case, arm sh
+A03	Write	class P/rc2	FAIL	FAIL	ok	ok	ok	ok	C1 X05: literal delete piped into case, arm sh
+A04	Bash	class U/rc2	ok	FAIL	ok	ok	ok	ok	C1 X16: pipe continues on the next line into case
+A04	Write	class U/rc2	ok	FAIL	ok	ok	ok	ok	C1 X16: pipe continues on the next line into case
+A05	Bash	class U/rc2	ok	FAIL	ok	ok	ok	ok	C1 X20: |& into case
+A05	Write	class U/rc2	ok	FAIL	ok	ok	ok	ok	C1 X20: |& into case
+A06	Bash	class P/rc2	FAIL	FAIL	ok	ok	ok	ok	C1 X22: 3 alternatives, sh in the middle and in the body
+A06	Write	class P/rc2	FAIL	FAIL	ok	ok	ok	ok	C1 X22: 3 alternatives, sh in the middle and in the body
+A07	Bash	class P/rc2	FAIL	FAIL	ok	ok	ok	ok	C1 X23: arm bash
+A07	Write	class P/rc2	FAIL	FAIL	ok	ok	ok	ok	C1 X23: arm bash
+A08	Bash	class P/rc2	FAIL	FAIL	ok	ok	ok	ok	C1 X23m: class P with an allow marker stays blocked
+A08	Write	class P/rc2	FAIL	FAIL	ok	ok	ok	ok	C1 X23m: class P with an allow marker stays blocked
+A09	Bash	class P/rc2	FAIL	FAIL	ok	ok	ok	ok	C1 Y10: ${x//a|b/c} before the piped case
+A09	Write	class P/rc2	FAIL	FAIL	ok	ok	ok	ok	C1 Y10: ${x//a|b/c} before the piped case
+A10	Bash	class P/rc2	FAIL	FAIL	ok	ok	ok	ok	C1 Y17: exec sh in the arm
+A10	Write	class P/rc2	FAIL	FAIL	ok	ok	ok	ok	C1 Y17: exec sh in the arm
+A11	Bash	class P/rc2	FAIL	FAIL	ok	ok	ok	ok	C1: case (a|b) with a leading paren, piped
+A11	Write	class P/rc2	FAIL	FAIL	ok	ok	ok	ok	C1: case (a|b) with a leading paren, piped
+A12	Bash	class P/rc2	FAIL	FAIL	ok	ok	ok	ok	C1: A11 + allow marker
+A12	Write	class P/rc2	FAIL	FAIL	ok	ok	ok	ok	C1: A11 + allow marker
+A13	Bash	class P/rc2	FAIL	FAIL	ok	ok	ok	ok	C1 Y19: { case a|b) sh } fed by a pipe
+A13	Write	class P/rc2	FAIL	FAIL	ok	ok	ok	ok	C1 Y19: { case a|b) sh } fed by a pipe
+A14	Bash	class P/rc2	FAIL	FAIL	ok	ok	ok	ok	C1: A13 + allow marker
+A14	Write	class P/rc2	FAIL	FAIL	ok	ok	ok	ok	C1: A13 + allow marker
+B01	Bash	class U/rc2	ok	FAIL	ok	ok	ok	ok	PE-6 X03: multi-line arm
+B01	Write	class U/rc2	ok	FAIL	ok	ok	ok	ok	PE-6 X03: multi-line arm
+B01c	Bash	class U/rc2	FAIL	FAIL	ok	ok	ok	ok	PE-6 X03c: multi-line, single pattern
+B01c	Write	class U/rc2	FAIL	FAIL	ok	ok	ok	ok	PE-6 X03c: multi-line, single pattern
+B02	Bash	class U/rc2	ok	FAIL	ok	ok	ok	ok	PE-6 X17: second clause after ;;
+B02	Write	class U/rc2	ok	FAIL	ok	ok	ok	ok	PE-6 X17: second clause after ;;
+B02c	Bash	class U/rc2	FAIL	FAIL	ok	ok	ok	ok	PE-6 X17c: second clause, single pattern
+B02c	Write	class U/rc2	FAIL	FAIL	ok	ok	ok	ok	PE-6 X17c: second clause, single pattern
+B03	Bash	class U/rc2	ok	FAIL	ok	ok	ok	ok	PE-6 X18: case inside if/then, piped
+B03	Write	class U/rc2	ok	FAIL	ok	ok	ok	ok	PE-6 X18: case inside if/then, piped
+B03c	Bash	class U/rc2	FAIL	FAIL	ok	ok	ok	ok	PE-6 X18c: single pattern
+B03c	Write	class U/rc2	FAIL	FAIL	ok	ok	ok	ok	PE-6 X18c: single pattern
+B04	Bash	class U/rc2	ok	FAIL	ok	ok	ok	ok	PE-6 X19: case in a while body fed by a pipe
+B04	Write	class U/rc2	ok	FAIL	ok	ok	ok	ok	PE-6 X19: case in a while body fed by a pipe
+B04c	Bash	class U/rc2	FAIL	FAIL	ok	ok	ok	ok	PE-6 X19c: single pattern
+B04c	Write	class U/rc2	FAIL	FAIL	ok	ok	ok	ok	PE-6 X19c: single pattern
+B05	Bash	class P/rc2	FAIL	FAIL	ok	ok	ok	ok	PE-6 X24: function wrapping the case, called with a piped literal
+B05	Write	class P/rc2	FAIL	FAIL	ok	ok	ok	ok	PE-6 X24: function wrapping the case, called with a piped literal
+B05c	Bash	class P/rc2	FAIL	FAIL	ok	ok	ok	ok	PE-6 X24c: single pattern
+B05c	Write	class P/rc2	FAIL	FAIL	ok	ok	ok	ok	PE-6 X24c: single pattern
+B06	Bash	class P/rc2	FAIL	FAIL	ok	ok	ok	ok	PE-6 X25: here-string on esac
+B06	Write	class P/rc2	FAIL	FAIL	ok	ok	ok	ok	PE-6 X25: here-string on esac
+B06c	Bash	class P/rc2	FAIL	FAIL	ok	ok	ok	ok	PE-6 X25c: single pattern
+B06c	Write	class P/rc2	FAIL	FAIL	ok	ok	ok	ok	PE-6 X25c: single pattern
+B07	Bash	class U/rc2	FAIL	FAIL	ok	ok	ok	ok	PE-6: f | { :; sh; }
+B07	Write	class U/rc2	FAIL	FAIL	ok	ok	ok	ok	PE-6: f | { :; sh; }
+B08	Bash	class U/rc2	FAIL	FAIL	ok	ok	ok	ok	PE-6: f | ( :; sh )
+B08	Write	class U/rc2	FAIL	FAIL	ok	ok	ok	ok	PE-6: f | ( :; sh )
+B09	Bash	class U/rc2	FAIL	FAIL	ok	ok	ok	ok	PE-6: f | if :; then sh; fi
+B09	Write	class U/rc2	FAIL	FAIL	ok	ok	ok	ok	PE-6: f | if :; then sh; fi
+B10	Bash	class U/rc2	FAIL	FAIL	ok	ok	ok	ok	PE-6: f | while read; do sh; done
+B10	Write	class U/rc2	FAIL	FAIL	ok	ok	ok	ok	PE-6: f | while read; do sh; done
+B11	Bash	class U/rc2	FAIL	FAIL	ok	ok	ok	ok	PE-6: f | for x in a; do sh; done
+B11	Write	class U/rc2	FAIL	FAIL	ok	ok	ok	ok	PE-6: f | for x in a; do sh; done
+B12	Bash	class U/rc2	FAIL	FAIL	ok	ok	ok	ok	PE-6: f | until false; do sh; done
+B12	Write	class U/rc2	FAIL	FAIL	ok	ok	ok	ok	PE-6: f | until false; do sh; done
+B13	Bash	class U/rc2	FAIL	FAIL	ok	ok	ok	ok	PE-6: f |& { :; sh; }
+B13	Write	class U/rc2	FAIL	FAIL	ok	ok	ok	ok	PE-6: f |& { :; sh; }
+B14	Bash	class P/rc2	FAIL	FAIL	ok	ok	ok	ok	PE-6: literal | g, g's body is sh
+B14	Write	class P/rc2	FAIL	FAIL	ok	ok	ok	ok	PE-6: literal | g, g's body is sh
+B15	Bash	class P/rc2	FAIL	FAIL	ok	ok	ok	ok	PE-6: literal | eval sh
+B15	Write	class P/rc2	FAIL	FAIL	ok	ok	ok	ok	PE-6: literal | eval sh
+B16	Bash	class P/rc2	FAIL	FAIL	ok	ok	ok	ok	PE-6: literal | eval ':; sh'
+B16	Write	class P/rc2	FAIL	FAIL	ok	ok	ok	ok	PE-6: literal | eval ':; sh'
+B17	Bash	class P/rc2	FAIL	FAIL	ok	ok	ok	ok	PE-6: literal | bash -c sh
+B17	Write	class P/rc2	FAIL	FAIL	ok	ok	ok	ok	PE-6: literal | bash -c sh
+B18	Bash	class P/rc2	FAIL	FAIL	ok	ok	ok	ok	PE-6: literal | echo "$(sh)" (a $( ) body reads the statement's input)
+B18	Write	class P/rc2	FAIL	FAIL	ok	ok	ok	ok	PE-6: literal | echo "$(sh)" (a $( ) body reads the statement's input)
+B19	Bash	class P/rc2	FAIL	FAIL	ok	ok	ok	ok	PE-6: literal | x=$(sh)
+B19	Write	class P/rc2	FAIL	FAIL	ok	ok	ok	ok	PE-6: literal | x=$(sh)
+B20	Bash	class P/rc2	FAIL	FAIL	ok	ok	ok	ok	PE-6: { :; sh; } <<< literal
+B20	Write	class P/rc2	FAIL	FAIL	ok	ok	ok	ok	PE-6: { :; sh; } <<< literal
+B21	Bash	class P/rc2	FAIL	FAIL	ok	ok	ok	ok	PE-6: ( :; sh ) <<< literal (the closer's here-string is the subshell's)
+B21	Write	class P/rc2	FAIL	FAIL	ok	ok	ok	ok	PE-6: ( :; sh ) <<< literal (the closer's here-string is the subshell's)
+B22	Bash	class P/rc2	FAIL	FAIL	ok	ok	ok	ok	PE-6: ( sh ) <<< literal
+B22	Write	class P/rc2	FAIL	FAIL	ok	ok	ok	ok	PE-6: ( sh ) <<< literal
+B23	Bash	class P/rc2	FAIL	FAIL	ok	ok	ok	ok	PE-6: heredoc | while read; do sh; done
+B23	Write	class P/rc2	FAIL	FAIL	ok	ok	ok	ok	PE-6: heredoc | while read; do sh; done
+B24	Bash	class P/rc2	FAIL	FAIL	ok	ok	ok	ok	PE-6: heredoc | g, g's body is sh
+B24	Write	class P/rc2	FAIL	FAIL	ok	ok	ok	ok	PE-6: heredoc | g, g's body is sh
+B25	Bash	class P/rc2	FAIL	FAIL	ok	ok	ok	ok	PE-6: sh < <(literal)
+B25	Write	class P/rc2	FAIL	FAIL	ok	ok	ok	ok	PE-6: sh < <(literal)
+B26	Bash	class U/rc2	FAIL	FAIL	ok	ok	ok	ok	PE-6: sh < <(f)
+B26	Write	class U/rc2	FAIL	FAIL	ok	ok	ok	ok	PE-6: sh < <(f)
+B27	Bash	class P/rc2	FAIL	FAIL	ok	ok	ok	ok	PE-6: literal | tee >(sh) (tee writes its input into the >( ) body)
+B27	Write	class P/rc2	FAIL	FAIL	ok	ok	ok	ok	PE-6: literal | tee >(sh) (tee writes its input into the >( ) body)
+B28	Bash	class P/rc2	FAIL	FAIL	ok	ok	ok	ok	PE-6: echo literal > >(sh)
+B28	Write	class P/rc2	FAIL	FAIL	ok	ok	ok	ok	PE-6: echo literal > >(sh)
+B29	Bash	class P/rc2	FAIL	FAIL	ok	ok	ok	ok	PE-6: B28 + allow marker
+B29	Write	class P/rc2	FAIL	FAIL	ok	ok	ok	ok	PE-6: B28 + allow marker
+B30	Bash	class U/rc2	FAIL	FAIL	ok	ok	ok	ok	PE-6: ls > >(sh) (unknown writer)
+B30	Write	class U/rc2	FAIL	FAIL	ok	ok	ok	ok	PE-6: ls > >(sh) (unknown writer)
+B31	Bash	class P/rc2	ok	ok	ok	ok	ok	ok	PE-6: literal | sh <&0 (<&0 keeps the pipe)
+B31	Write	class P/rc2	ok	ok	ok	ok	ok	ok	PE-6: literal | sh <&0 (<&0 keeps the pipe)
+B32	Bash	class U/rc2	FAIL	FAIL	ok	ok	ok	ok	PE-6: literal | sh <&3 (another descriptor: unknown)
+B32	Write	class U/rc2	FAIL	FAIL	ok	ok	ok	ok	PE-6: literal | sh <&3 (another descriptor: unknown)
+B33	Bash	class P/rc2	FAIL	FAIL	ok	ok	ok	ok	PE-6: literal | { :; sh; } <&0
+B33	Write	class P/rc2	FAIL	FAIL	ok	ok	ok	ok	PE-6: literal | { :; sh; } <&0
+B34	Bash	class P/rc2	FAIL	FAIL	ok	ok	ok	ok	PE-6: literal | { :; xargs delete; }
+B34	Write	class P/rc2	FAIL	FAIL	ok	ok	ok	ok	PE-6: literal | { :; xargs delete; }
+B35	Bash	class P/rc2	ok	ok	ok	ok	ok	ok	PE-6: sh 0<<< literal
+B35	Write	class P/rc2	ok	ok	ok	ok	ok	ok	PE-6: sh 0<<< literal
+B36	Bash	class P/rc2	FAIL	FAIL	ok	ok	ok	ok	PE-8 X14: /home piped into case, arm xargs delete
+B36	Write	class P/rc2	FAIL	FAIL	ok	ok	ok	ok	PE-8 X14: /home piped into case, arm xargs delete
+B37	Bash	class P/rc2	FAIL	FAIL	ok	ok	ok	ok	PE-8 X15: B36 + allow marker (class P)
+B37	Write	class P/rc2	FAIL	FAIL	ok	ok	ok	ok	PE-8 X15: B36 + allow marker (class P)
+B38	Bash	class P/rc2	FAIL	FAIL	ok	ok	ok	ok	PE-9: literal | case (b) sh (a single pattern that starts with a paren, one line)
+B38	Write	class P/rc2	FAIL	FAIL	ok	ok	ok	ok	PE-9: literal | case (b) sh (a single pattern that starts with a paren, one line)
+B39	Bash	class P/rc2	FAIL	FAIL	ok	ok	ok	ok	PE-9: case (b) delete home, one line, nothing piped (the arm after a paren pattern is read)
+B39	Write	class P/rc2	FAIL	FAIL	ok	ok	ok	ok	PE-9: case (b) delete home, one line, nothing piped (the arm after a paren pattern is read)
+B40	Bash	class P/rc2	FAIL	FAIL	ok	ok	ok	ok	PE-6: a brace group at a clause start with a here-string literal
+B40	Write	class P/rc2	FAIL	FAIL	ok	ok	ok	ok	PE-6: a brace group at a clause start with a here-string literal
+B41	Bash	class P/rc2	FAIL	FAIL	ok	ok	ok	ok	PE-6: as B40 with a paren pattern
+B41	Write	class P/rc2	FAIL	FAIL	ok	ok	ok	ok	PE-6: as B40 with a paren pattern
+B42	Bash	class U/rc2	ok	ok	ok	ok	ok	ok	PE-7: after a risk, a clause (a|b) on its own line, sh <<< $x (unknown input)
+B42	Write	class U/rc2	ok	ok	ok	ok	ok	ok	PE-7: after a risk, a clause (a|b) on its own line, sh <<< $x (unknown input)
+A15	Bash	class P/rc2	FAIL	FAIL	ok	ok	ok	ok	C1: literal | case, the clause (a|b) on its own line
+A15	Write	class P/rc2	FAIL	FAIL	ok	ok	ok	ok	C1: literal | case, the clause (a|b) on its own line
+B43	Bash	class P/rc2	FAIL	FAIL	ok	ok	ok	ok	C1: literal | case, clause (a|b) { sh; }
+B43	Write	class P/rc2	FAIL	FAIL	ok	ok	ok	ok	C1: literal | case, clause (a|b) { sh; }
+B44	Bash	class P/rc2	FAIL	FAIL	ok	ok	ok	ok	C1: B43 + allow marker (class P)
+B44	Write	class P/rc2	FAIL	FAIL	ok	ok	ok	ok	C1: B43 + allow marker (class P)
+B45	Bash	class P/rc2	FAIL	FAIL	ok	ok	ok	ok	C1: literal | case, clause (a|b) { :; sh; }
+B45	Write	class P/rc2	FAIL	FAIL	ok	ok	ok	ok	C1: literal | case, clause (a|b) { :; sh; }
+B46	Bash	class P/rc2	FAIL	FAIL	ok	ok	ok	ok	C1: literal | case, clause (a|b) ( :; sh )
+B46	Write	class P/rc2	FAIL	FAIL	ok	ok	ok	ok	C1: literal | case, clause (a|b) ( :; sh )
+B47	Bash	class P/rc2	FAIL	FAIL	ok	ok	ok	ok	C1: literal | case, clause (a|b) while sh; do :; done
+B47	Write	class P/rc2	FAIL	FAIL	ok	ok	ok	ok	C1: literal | case, clause (a|b) while sh; do :; done
+B48	Bash	class P/rc2	FAIL	FAIL	ok	ok	ok	ok	C1: literal | case, clause (a|b) with a multi-line brace body
+B48	Write	class P/rc2	FAIL	FAIL	ok	ok	ok	ok	C1: literal | case, clause (a|b) with a multi-line brace body
+B49	Bash	class P/rc2	FAIL	FAIL	ok	ok	ok	ok	C1: literal | case on one line, (a|b) { :; sh; }
+B49	Write	class P/rc2	FAIL	FAIL	ok	ok	ok	ok	C1: literal | case on one line, (a|b) { :; sh; }
+B50	Bash	class P/rc2	FAIL	FAIL	FAIL	ok	ok	ok	PE-13: cat <<< literal | sh (a here-string is not a heredoc)
+B50	Write	class P/rc2	FAIL	FAIL	FAIL	ok	ok	ok	PE-13: cat <<< literal | sh (a here-string is not a heredoc)
+B51	Bash	class P/rc2	FAIL	FAIL	FAIL	ok	ok	ok	PE-13: B50 + allow marker (class P)
+B51	Write	class P/rc2	FAIL	FAIL	FAIL	ok	ok	ok	PE-13: B50 + allow marker (class P)
+B52	Bash	class P/rc2	FAIL	FAIL	FAIL	ok	ok	ok	PE-13: cat - <<< literal | bash -s
+B52	Write	class P/rc2	FAIL	FAIL	FAIL	ok	ok	ok	PE-13: cat - <<< literal | bash -s
+B53	Bash	class P/rc2	FAIL	FAIL	FAIL	ok	ok	ok	PE-13: cat <<< literal | { :; sh; }
+B53	Write	class P/rc2	FAIL	FAIL	FAIL	ok	ok	ok	PE-13: cat <<< literal | { :; sh; }
+B54	Bash	class P/rc2	FAIL	FAIL	FAIL	ok	ok	ok	PE-13: cat <<< literal | case, arm sh after an alternation
+B54	Write	class P/rc2	FAIL	FAIL	FAIL	ok	ok	ok	PE-13: cat <<< literal | case, arm sh after an alternation
+B55	Bash	class P/rc2	FAIL	FAIL	FAIL	ok	ok	ok	PE-13: cat <<< /home | xargs delete
+B55	Write	class P/rc2	FAIL	FAIL	FAIL	ok	ok	ok	PE-13: cat <<< /home | xargs delete
+B56	Bash	class P/rc2	FAIL	FAIL	FAIL	ok	ok	ok	PE-13: a heredoc, then a here-string: the last one (the here-string) is cat's input
+B56	Write	class P/rc2	FAIL	FAIL	FAIL	ok	ok	ok	PE-13: a heredoc, then a here-string: the last one (the here-string) is cat's input
+B57	Bash	class P/rc2	FAIL	FAIL	FAIL	ok	ok	ok	PE-13: cat <<< literal | tee >(sh) (tee writes its input into the >( ) body)
+B58	Bash	class P/rc2	FAIL	FAIL	FAIL	ok	ok	ok	PE-14: cat<<<literal|sh (no space before the operator)
+B58	Write	class P/rc2	FAIL	FAIL	FAIL	ok	ok	ok	PE-14: cat<<<literal|sh (no space before the operator)
+B59	Bash	class U/rc2	FAIL	FAIL	FAIL	ok	ok	ok	PE-13: cat file <<< literal | sh (cat writes the file, not the here-string: unknown)
+B59	Write	class U/rc2	FAIL	FAIL	FAIL	ok	ok	ok	PE-13: cat file <<< literal | sh (cat writes the file, not the here-string: unknown)
+B60	Bash	class U/rc2	FAIL	FAIL	FAIL	ok	ok	ok	PE-13: a heredoc, then < file: cat reads the file (unknown)
+B60	Write	class U/rc2	FAIL	FAIL	FAIL	ok	ok	ok	PE-13: a heredoc, then < file: cat reads the file (unknown)
+B61	Bash	class P/rc2	FAIL	FAIL	FAIL	FAIL	ok	ok	PE-15: cat <<'E' | tee >(sh): the heredoc reaches the >( ) shell
+B62	Bash	class P/rc2	FAIL	FAIL	FAIL	FAIL	ok	ok	PE-15: B61 + allow marker (class P)
+B63	Bash	class P/rc2	FAIL	FAIL	FAIL	FAIL	ok	ok	PE-15: unquoted heredoc | tee >(bash -s)
+B64	Bash	class P/rc2	FAIL	FAIL	FAIL	FAIL	ok	ok	PE-15: a heredoc, a filter, then tee >(sh)
+B65	Bash	class P/rc2	FAIL	FAIL	FAIL	FAIL	ok	ok	PE-15: tee >(sh) <<< literal (the writer's own here-string)
+B66	Bash	class P/rc2	FAIL	FAIL	FAIL	FAIL	ok	ok	PE-15: cat <<< literal > >(sh)
+B67	Bash	class U/rc2	FAIL	FAIL	FAIL	FAIL	ok	ok	PE-15: lit | cat file > >(sh): cat writes the file, not the pipe (unknown)
+B77	Bash	class U/rc2	FAIL	FAIL	ok	ok	ok	ok	PE-15: lit | tee >(sh) < file: tee's own file input beats the pipe (unknown)
+B68	Bash	class P/rc2	FAIL	FAIL	FAIL	FAIL	ok	ok	PE-15: tee >(sh) out.txt <<'E' (the heredoc reaches the >( ) shell; out.txt is no script)
+B69	Bash	class P/rc2	FAIL	FAIL	FAIL	FAIL	ok	ok	PE-15: cat <<'E' | echo "$(sh)"
+B69	Write	class P/rc2	FAIL	FAIL	FAIL	FAIL	ok	ok	PE-15: cat <<'E' | echo "$(sh)"
+B70	Bash	class P/rc2	FAIL	FAIL	FAIL	FAIL	ok	ok	PE-15: cat <<'E' | echo `sh`
+B70	Write	class P/rc2	FAIL	FAIL	FAIL	FAIL	ok	ok	PE-15: cat <<'E' | echo `sh`
+B71	Bash	class P/rc2	FAIL	FAIL	FAIL	FAIL	ok	ok	PE-15: cat <<'E' | cat <(sh)
+B72	Bash	class P/rc2	FAIL	FAIL	FAIL	FAIL	ok	ok	PE-15: cat <<'E' | { x=$(sh); echo "$x"; }
+B72	Write	class P/rc2	FAIL	FAIL	FAIL	FAIL	ok	ok	PE-15: cat <<'E' | { x=$(sh); echo "$x"; }
+B73	Bash	class P/rc2	FAIL	FAIL	FAIL	FAIL	ok	ok	PE-15: nested: cat <<'E' | echo "$(echo "$(sh)")"
+B73	Write	class P/rc2	FAIL	FAIL	FAIL	FAIL	ok	ok	PE-15: nested: cat <<'E' | echo "$(echo "$(sh)")"
+B78	Bash	class P/rc2	FAIL	FAIL	FAIL	FAIL	ok	ok	PE-15: 43 nested $( ) in a later stage (past the nesting limit the body is analysed, fail closed)
+B78	Write	class P/rc2	FAIL	FAIL	FAIL	FAIL	ok	ok	PE-15: 43 nested $( ) in a later stage (past the nesting limit the body is analysed, fail closed)
+B74	Bash	class P/rc2	FAIL	FAIL	FAIL	FAIL	ok	ok	PE-15: a heredoc on a compound's closer reaches a $( ) in its statements
+B74	Write	class P/rc2	FAIL	FAIL	FAIL	FAIL	ok	ok	PE-15: a heredoc on a compound's closer reaches a $( ) in its statements
+B75	Bash	class P/rc2	FAIL	FAIL	FAIL	FAIL	ok	ok	PE-15: a heredoc on a function call reaches a $( ) in the function body
+B75	Write	class P/rc2	FAIL	FAIL	FAIL	FAIL	ok	ok	PE-15: a heredoc on a function call reaches a $( ) in the function body
+B76	Bash	class P/rc2	FAIL	FAIL	FAIL	FAIL	ok	ok	PE-15: a heredoc on a compound's closer reaches tee >(sh) in its statements
+B79	Bash	class P/rc2	ok	ok	FAIL	FAIL	FAIL	ok	PE-20: lit | sh < /dev/stdin
+B79	Write	class P/rc2	ok	ok	FAIL	FAIL	FAIL	ok	PE-20: lit | sh < /dev/stdin
+B80	Bash	class P/rc2	ok	ok	FAIL	FAIL	FAIL	ok	PE-20: lit | sh < /dev/fd/0
+B80	Write	class P/rc2	ok	ok	FAIL	FAIL	FAIL	ok	PE-20: lit | sh < /dev/fd/0
+B81	Bash	class P/rc2	ok	ok	FAIL	FAIL	FAIL	ok	PE-20: lit | bash -s < /proc/self/fd/0
+B81	Write	class P/rc2	ok	ok	FAIL	FAIL	FAIL	ok	PE-20: lit | bash -s < /proc/self/fd/0
+B82	Bash	class P/rc2	ok	ok	FAIL	FAIL	FAIL	ok	PE-20: lit | sh < a symlink to /dev/stdin (made earlier; the text cannot see it)
+B82	Write	class P/rc2	ok	ok	FAIL	FAIL	FAIL	ok	PE-20: lit | sh < a symlink to /dev/stdin (made earlier; the text cannot see it)
+B83	Bash	class P/rc2	FAIL	FAIL	FAIL	FAIL	FAIL	ok	PE-20: lit | { :; sh; } < /dev/stdin (a closer's path)
+B83	Write	class P/rc2	FAIL	FAIL	FAIL	FAIL	FAIL	ok	PE-20: lit | { :; sh; } < /dev/stdin (a closer's path)
+B84	Bash	class P/rc2	FAIL	FAIL	FAIL	FAIL	FAIL	ok	PE-20: lit | ( :; sh ) < /dev/stdin (a subshell closer's path)
+B84	Write	class P/rc2	FAIL	FAIL	FAIL	FAIL	FAIL	ok	PE-20: lit | ( :; sh ) < /dev/stdin (a subshell closer's path)
+B85	Bash	class P/rc2	FAIL	FAIL	FAIL	FAIL	FAIL	ok	PE-20: lit | { :; sh < /dev/stdin; } (a body statement's own path)
+B85	Write	class P/rc2	FAIL	FAIL	FAIL	FAIL	FAIL	ok	PE-20: lit | { :; sh < /dev/stdin; } (a body statement's own path)
+B86	Bash	class P/rc2	FAIL	FAIL	FAIL	FAIL	FAIL	ok	PE-20: lit | case, arm after an alternation: sh < /dev/stdin
+B86	Write	class P/rc2	FAIL	FAIL	FAIL	FAIL	FAIL	ok	PE-20: lit | case, arm after an alternation: sh < /dev/stdin
+B87	Bash	class P/rc2	FAIL	FAIL	FAIL	FAIL	FAIL	ok	PE-20: lit | case ... esac < /dev/stdin (the case closer's path)
+B87	Write	class P/rc2	FAIL	FAIL	FAIL	FAIL	FAIL	ok	PE-20: lit | case ... esac < /dev/stdin (the case closer's path)
+B88	Bash	class P/rc2	FAIL	FAIL	FAIL	FAIL	FAIL	ok	PE-20: lit | while :; do sh; break; done < /dev/stdin
+B88	Write	class P/rc2	FAIL	FAIL	FAIL	FAIL	FAIL	ok	PE-20: lit | while :; do sh; break; done < /dev/stdin
+B89	Bash	class P/rc2	FAIL	FAIL	FAIL	FAIL	FAIL	ok	PE-20: lit | if :; then sh; fi < /dev/stdin
+B89	Write	class P/rc2	FAIL	FAIL	FAIL	FAIL	FAIL	ok	PE-20: lit | if :; then sh; fi < /dev/stdin
+B90	Bash	class P/rc2	FAIL	FAIL	FAIL	FAIL	FAIL	ok	PE-20: a function body's sh < /dev/stdin, the function called with a pipe
+B90	Write	class P/rc2	FAIL	FAIL	FAIL	FAIL	FAIL	ok	PE-20: a function body's sh < /dev/stdin, the function called with a pipe
+B91	Bash	class P/rc2	FAIL	FAIL	FAIL	FAIL	FAIL	ok	PE-20: lit | echo "$(sh < /dev/stdin)"
+B91	Write	class P/rc2	FAIL	FAIL	FAIL	FAIL	FAIL	ok	PE-20: lit | echo "$(sh < /dev/stdin)"
+B92	Bash	class P/rc2	FAIL	FAIL	FAIL	FAIL	FAIL	ok	PE-21: lit | sh 3<> file (the file is no script operand)
+B92	Write	class P/rc2	FAIL	FAIL	FAIL	FAIL	FAIL	ok	PE-21: lit | sh 3<> file (the file is no script operand)
+B93	Bash	class P/rc2	FAIL	FAIL	FAIL	FAIL	FAIL	ok	PE-21: lit | sh <& 0 (a space after <&)
+B93	Write	class P/rc2	FAIL	FAIL	FAIL	FAIL	FAIL	ok	PE-21: lit | sh <& 0 (a space after <&)
+C10	Bash	class P/rc2	FAIL	FAIL	ok	ok	ok	ok	PE-7 Y05: function defined after a state risk, arm cd /, then delete home
+C10	Write	class P/rc2	FAIL	FAIL	ok	ok	ok	ok	PE-7 Y05: function defined after a state risk, arm cd /, then delete home
+C11	Bash	class P/rc2	FAIL	FAIL	ok	ok	ok	ok	PE-7 Y07: twin bodies before and after a risk, the second called
+C11	Write	class P/rc2	FAIL	FAIL	ok	ok	ok	ok	PE-7 Y07: twin bodies before and after a risk, the second called
+C12	Bash	class P/rc2	ok	ok	ok	ok	ok	ok	PE-7: after a risk, an arm cd away from /home, then delete the home
+C13	Bash	class P/rc2	FAIL	FAIL	ok	ok	ok	ok	PE-7 mixed: labelled arm cd /, risk, unlabelled arm cd home, delete casealt-user
+C14	Bash	class P/rc2	FAIL	FAIL	ok	ok	ok	ok	PE-7 mixed, M2: one body defined before and after a risk, labelled top arm cd /
+C15	Bash	class P/rc2	FAIL	FAIL	ok	ok	ok	ok	PE-7 mixed: labelled arm cd away (not run), risk, unlabelled arm cd home (run), delete casealt-user
+N01	Bash	/rc0	FAIL	ok	ok	ok	ok	ok	nothing piped: case a|b) sh
+N01	Write	/rc0	FAIL	ok	ok	ok	ok	ok	nothing piped: case a|b) sh
+N02	Bash	/rc0	FAIL	ok	ok	ok	ok	ok	nothing piped: case a|b) bash -s
+N02	Write	/rc0	FAIL	ok	ok	ok	ok	ok	nothing piped: case a|b) bash -s
+N03	Bash	/rc0	ok	ok	ok	ok	ok	ok	nothing piped: { :; sh; }
+N03	Write	/rc0	ok	ok	ok	ok	ok	ok	nothing piped: { :; sh; }
+N04	Bash	/rc0	ok	ok	ok	ok	ok	ok	nothing piped: while read; do sh; done
+N04	Write	/rc0	ok	ok	ok	ok	ok	ok	nothing piped: while read; do sh; done
+N05	Bash	/rc0	ok	ok	ok	ok	ok	ok	sh < file (a script file is not scanned, as before)
+N05	Write	/rc0	ok	ok	ok	ok	ok	ok	sh < file (a script file is not scanned, as before)
+F01	Bash	class P/rc2	FAIL	FAIL	FAIL	FAIL	FAIL	ok	PE-20 fail closed (was N06): lit | { :; sh; } < file: the path may name the standard input
+F01	Write	class P/rc2	FAIL	FAIL	FAIL	FAIL	FAIL	ok	PE-20 fail closed (was N06): lit | { :; sh; } < file: the path may name the standard input
+F02	Bash	class P/rc2	ok	ok	FAIL	FAIL	FAIL	ok	PE-20 (was N07): lit | sh <<< S < file: the path is transparent, the here-string keeps the older handling (the pipe reading, as on bd0036bd)
+F02	Write	class P/rc2	ok	ok	FAIL	FAIL	FAIL	ok	PE-20 (was N07): lit | sh <<< S < file: the path is transparent, the here-string keeps the older handling (the pipe reading, as on bd0036bd)
+N08	Bash	/rc0	FAIL	FAIL	ok	ok	ok	ok	a function defined in a pipeline stage does not run there
+N08	Write	/rc0	FAIL	FAIL	ok	ok	ok	ok	a function defined in a pipeline stage does not run there
+N09	Bash	/rc0	ok	ok	ok	ok	ok	ok	the subshell's own here-string beats the pipe
+N09	Write	/rc0	ok	ok	ok	ok	ok	ok	the subshell's own here-string beats the pipe
+N10	Bash	/rc0	FAIL	FAIL	ok	ok	ok	ok	<&- closes the input
+N10	Write	/rc0	FAIL	FAIL	ok	ok	ok	ok	<&- closes the input
+N11	Bash	/rc0	ok	ok	ok	ok	ok	ok	echo hi > >(sh): a harmless literal
+N11	Write	/rc0	ok	ok	ok	ok	ok	ok	echo hi > >(sh): a harmless literal
+N12	Bash	/rc0	ok	ok	ok	ok	ok	ok	array then a closer-like redirection (no subshell)
+N12	Write	/rc0	ok	ok	ok	ok	ok	ok	array then a closer-like redirection (no subshell)
+N13	Bash	/rc0	FAIL	FAIL	ok	ok	ok	ok	{ case a|b) sh } with a harmless literal piped
+N13	Write	/rc0	FAIL	FAIL	ok	ok	ok	ok	{ case a|b) sh } with a harmless literal piped
+N14	Bash	/rc0	ok	ok	ok	ok	ok	ok	a multi-line array in a pipeline stage: its words are not commands
+N14	Write	/rc0	ok	ok	ok	ok	ok	ok	a multi-line array in a pipeline stage: its words are not commands
+F03	Bash	class P/rc2	ok	ok	FAIL	FAIL	FAIL	ok	PE-20 fail closed (was N15): lit | { sh; } < file (opening line)
+F03	Write	class P/rc2	ok	ok	FAIL	FAIL	FAIL	ok	PE-20 fail closed (was N15): lit | { sh; } < file (opening line)
+F04	Bash	class P/rc2	ok	ok	FAIL	FAIL	FAIL	ok	PE-20 fail closed (was N16): lit | while sh; do :; done < file
+F04	Write	class P/rc2	ok	ok	FAIL	FAIL	FAIL	ok	PE-20 fail closed (was N16): lit | while sh; do :; done < file
+F05	Bash	class P/rc2	ok	ok	FAIL	FAIL	FAIL	ok	PE-20 fail closed (was N17): lit | if sh; then :; fi < file
+F05	Write	class P/rc2	ok	ok	FAIL	FAIL	FAIL	ok	PE-20 fail closed (was N17): lit | if sh; then :; fi < file
+F06	Bash	class P/rc2	FAIL	FAIL	FAIL	FAIL	FAIL	ok	PE-20 fail closed (was N18): lit | case, clause b) { sh; } < file
+F06	Write	class P/rc2	FAIL	FAIL	FAIL	FAIL	FAIL	ok	PE-20 fail closed (was N18): lit | case, clause b) { sh; } < file
+F07	Bash	class P/rc2	FAIL	FAIL	FAIL	FAIL	FAIL	ok	PE-20 fail closed (was N19): lit | case, clause b) while sh; do :; done < file
+F07	Write	class P/rc2	FAIL	FAIL	FAIL	FAIL	FAIL	ok	PE-20 fail closed (was N19): lit | case, clause b) while sh; do :; done < file
+F08	Bash	class P/rc2	FAIL	FAIL	FAIL	FAIL	FAIL	ok	PE-20 fail closed (was N20): lit | case, clause (a|b) { sh; } < file
+F08	Write	class P/rc2	FAIL	FAIL	FAIL	FAIL	FAIL	ok	PE-20 fail closed (was N20): lit | case, clause (a|b) { sh; } < file
+N21	Bash	/rc0	ok	ok	ok	ok	ok	ok	harmless literal | case, clause (a|b) { :; sh; }
+N21	Write	/rc0	ok	ok	ok	ok	ok	ok	harmless literal | case, clause (a|b) { :; sh; }
+F09	Bash	class P/rc2	FAIL	FAIL	FAIL	FAIL	FAIL	ok	PE-20 fail closed (was N22): lit | case, clause (a|b) ( :; sh ) < file
+F09	Write	class P/rc2	FAIL	FAIL	FAIL	FAIL	FAIL	ok	PE-20 fail closed (was N22): lit | case, clause (a|b) ( :; sh ) < file
+N23	Bash	/rc0	ok	ok	ok	ok	ok	ok	cat <<< harmless | sh
+N23	Write	/rc0	ok	ok	ok	ok	ok	ok	cat <<< harmless | sh
+N24	Bash	/rc0	ok	ok	ok	ok	ok	ok	a here-string, then a heredoc: the last one (the heredoc, harmless) is cat's input
+N24	Write	/rc0	ok	ok	ok	ok	ok	ok	a here-string, then a heredoc: the last one (the heredoc, harmless) is cat's input
+F10	Bash	class P/rc2	ok	ok	ok	FAIL	FAIL	ok	PE-20 fail closed (was N25): lit|sh<file (no space)
+F10	Write	class P/rc2	ok	ok	ok	FAIL	FAIL	ok	PE-20 fail closed (was N25): lit|sh<file (no space)
+N26	Bash	/rc0	ok	ok	ok	ok	ok	ok	harmless heredoc | tee >(sh)
+N27	Bash	/rc0	ok	ok	FAIL	FAIL	ok	ok	tee >(sh) with its own harmless heredoc
+N28	Bash	/rc0	ok	ok	FAIL	FAIL	ok	ok	tee >(sh) <<< harmless
+N29	Bash	/rc0	ok	ok	FAIL	FAIL	ok	ok	cat <<< harmless > >(sh)
+N30	Bash	/rc0	ok	ok	FAIL	FAIL	ok	ok	lit | tee >(sh) <<'E' harmless: tee's own heredoc beats the pipe
+N31	Bash	/rc0	ok	ok	ok	ok	ok	ok	heredoc | tee >(grep x): no shell in the >( ) body
+N32	Bash	/rc0	ok	ok	ok	ok	ok	ok	harmless heredoc | echo "$(sh)"
+N32	Write	/rc0	ok	ok	ok	ok	ok	ok	harmless heredoc | echo "$(sh)"
+N33	Bash	/rc0	ok	ok	ok	ok	ok	ok	the owner's own $( ) reads the outer input, not its heredoc
+N33	Write	/rc0	ok	ok	ok	ok	ok	ok	the owner's own $( ) reads the outer input, not its heredoc
+N34	Bash	/rc0	ok	ok	ok	ok	ok	ok	nothing piped: sh < /dev/stdin
+N34	Write	/rc0	ok	ok	ok	ok	ok	ok	nothing piped: sh < /dev/stdin
+N35	Bash	/rc0	ok	ok	ok	ok	ok	ok	nothing piped: { :; sh; } < /dev/stdin
+N35	Write	/rc0	ok	ok	ok	ok	ok	ok	nothing piped: { :; sh; } < /dev/stdin
+N36	Bash	/rc0	ok	ok	ok	ok	ok	ok	harmless literal | sh < /dev/stdin
+N36	Write	/rc0	ok	ok	ok	ok	ok	ok	harmless literal | sh < /dev/stdin
+N37	Bash	/rc0	ok	ok	ok	ok	ok	ok	nothing piped: sh 3<> file
+N37	Write	/rc0	ok	ok	ok	ok	ok	ok	nothing piped: sh 3<> file
+N38	Bash	/rc0	FAIL	ok	ok	ok	ok	ok	nothing piped: case, arm sh < /dev/stdin
+N38	Write	/rc0	FAIL	ok	ok	ok	ok	ok	nothing piped: case, arm sh < /dev/stdin
+N39	Bash	/rc0	FAIL	FAIL	ok	ok	ok	ok	lit | { sh; } <<< harmless: the closer's here-string beats the pipe
+N39	Write	/rc0	FAIL	FAIL	ok	ok	ok	ok	lit | { sh; } <<< harmless: the closer's here-string beats the pipe
+N40	Bash	/rc0	FAIL	FAIL	ok	ok	ok	ok	lit | { sh; } <&-: the closer closes the input
+N40	Write	/rc0	FAIL	FAIL	ok	ok	ok	ok	lit | { sh; } <&-: the closer closes the input
+N41	Bash	/rc0	FAIL	FAIL	ok	ok	ok	ok	lit | { sh; } < <(harmless): the closer's process substitution beats the pipe
+N41	Write	/rc0	FAIL	FAIL	ok	ok	ok	ok	lit | { sh; } < <(harmless): the closer's process substitution beats the pipe
+N42	Bash	/rc0	FAIL	FAIL	ok	ok	ok	ok	lit | { sh; } <<'E' harmless: the closer's heredoc beats the pipe
+N42	Write	/rc0	FAIL	FAIL	ok	ok	ok	ok	lit | { sh; } <<'E' harmless: the closer's heredoc beats the pipe
+N43	Bash	/rc0	ok	ok	ok	ok	ok	ok	lit | ( sh ) <<< harmless: a subshell's closer here-string beats the pipe
+N43	Write	/rc0	ok	ok	ok	ok	ok	ok	lit | ( sh ) <<< harmless: a subshell's closer here-string beats the pipe
+N44	Bash	/rc0	FAIL	FAIL	ok	ok	ok	ok	lit | while sh; do break; done <<< harmless: the loop's closer here-string beats the pipe
+N44	Write	/rc0	FAIL	FAIL	ok	ok	ok	ok	lit | while sh; do break; done <<< harmless: the loop's closer here-string beats the pipe
+I08	Bash	info	ok	ok	ok	ok	ok	ok	INFO over-block (Y06): a cd in a function called inside $( ) moves the guard's cwd; the alternation form joined the older mechanism in round 1/2
+I09	Bash	info	ok	ok	ok	ok	ok	ok	INFO pre-existing: sh <(literal) (a script-file process substitution is not analysed)
+I10	Bash	info	ok	ok	ok	ok	ok	ok	INFO pre-existing miss, now class U: ( cat ) <<< literal | sh (a compound's output is read as unknown, class P would be right)
+I11	Bash	info	ok	ok	ok	ok	ok	ok	INFO over-block new in round 3 (fail closed): nothing piped, clause (a|b) { :; sh; } is class U
+I12	Bash	info	ok	ok	ok	ok	ok	ok	INFO pre-existing PE-10: a cd inside a piped brace group does not reach the next statement in it
+I13	Bash	info	ok	ok	ok	ok	ok	ok	INFO pre-existing PE-11: the cwd effect of an arm after a paren pattern list (a|b) is lost
+I14	Bash	info	ok	ok	ok	ok	ok	ok	INFO pre-existing PE-16: a case inside a substitution ends the body at its first pattern `)` (any producer, single pattern too)
+I15	Bash	info	ok	ok	ok	ok	ok	ok	INFO pre-existing PE-17: a heredoc reaches a function called in a later stage's $( ) (heredoc routes are found from the text)
+I16	Bash	info	ok	ok	ok	ok	ok	ok	INFO the literal twin of I15 (the round-3 input rule reaches the function body)
+# base: 225 round-3 probe/tool FAIL lines
+# r2: 235 round-3 probe/tool FAIL lines
+# fix_precat: 97 round-3 probe/tool FAIL lines
+# fix8: 78 round-3 probe/tool FAIL lines
+# fix9: 50 round-3 probe/tool FAIL lines
+# fix10: 0 round-3 probe/tool FAIL lines

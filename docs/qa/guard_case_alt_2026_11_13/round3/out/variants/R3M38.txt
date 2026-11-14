@@ -1,0 +1,5 @@
+FAIL [unit] _input_redir[2< does not count]: ('file',), want None
+FAIL [unit] _input_redir[no space: 2< does not count]: ('file',), want None
+case-alternation tests: unit stage FAILED (2); system stage skipped
+
+exit=1

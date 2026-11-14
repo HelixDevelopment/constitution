@@ -1,0 +1,4 @@
+FAIL [unit] root: an upper-case risky name (for BASH_COMPAT) did not disable the labels
+case-alternation tests: unit stage FAILED (1); system stage skipped
+
+exit=1

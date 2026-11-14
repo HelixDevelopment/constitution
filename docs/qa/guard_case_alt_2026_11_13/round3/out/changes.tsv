@@ -1,0 +1,136 @@
+explore0	d04	Bash	0/-	2/P	newly-blocked	sh < <(lit)
+explore0	d05	Bash	0/-	2/U	newly-blocked	sh < <(f)
+explore0	d07	Bash	0/-	2/U	newly-blocked	f | { :; sh; }
+explore0	d08	Bash	0/-	2/U	newly-blocked	f | ( :; sh )
+explore0	d09	Bash	0/-	2/U	newly-blocked	f | if :; then sh; fi
+explore0	d10	Bash	0/-	2/U	newly-blocked	f | while read l; do sh; done
+explore0	d11	Bash	0/-	2/U	newly-blocked	f | for x in a; do sh; done
+explore0	d12	Bash	0/-	2/U	newly-blocked	f | until false; do sh; done
+explore0	d13	Bash	0/-	2/U	newly-blocked	f | select
+explore0	d14	Bash	0/-	2/P	newly-blocked	lit | g (g body sh)
+explore0	d15	Bash	0/-	2/P	newly-blocked	lit | eval sh
+explore0	d16	Bash	0/-	2/P	newly-blocked	lit | eval ':; sh'
+explore0	d17	Bash	0/-	2/P	newly-blocked	lit | bash -c sh
+explore0	d18	Bash	0/-	2/P	newly-blocked	lit | echo $(sh)
+explore0	d19	Bash	0/-	2/P	newly-blocked	lit | x=$(sh)
+explore0	d20	Bash	0/-	2/P	newly-blocked	{ :; sh; } <<< lit
+explore0	d22	Bash	0/-	2/P	newly-blocked	heredoc | while
+explore0	d23	Bash	0/-	2/U	newly-blocked	f |& { :; sh; }
+explore0	d25	Bash	2/V	2/P	class-changed	lit | { :; xargs rm; }
+explore0	d26	Bash	0/-	2/P	newly-blocked	lit | tee >(sh)
+explore0	d34	Bash	0/-	2/P	newly-blocked	lit | ! { :; sh; }
+explore0	d35	Bash	0/-	2/P	newly-blocked	lit | time { :; sh; }
+extra1	E01	Bash	2/U	2/P	class-changed	pipe into { case a|b) sh }
+extra1	E02	Bash	0/U	2/P	newly-blocked	E01 + marker
+extra1	E04	Bash	0/U	2/P	newly-blocked	after eval risk: pipe into case a|b) sh + marker
+extra1	E05	Bash	0/U	2/P,U	newly-blocked	after eval risk, g def after risk, called with pipe + marker
+extra1	E06	Bash	0/U	2/P,U	newly-blocked	twin bodies before/after risk, h called with pipe + marker
+extra1	E08	Bash	0/-	2/U	newly-blocked	subshell ( cat ) <<< lit | sh
+extra1	E10	Bash	2/P	2/U	class-changed	P | sh <&3
+extra1	E11	Bash	2/P	0/-	newly-allowed	P | sh <&-
+extra1	E13	Bash	2/U	2/P	class-changed	case (a|b) leading paren alternation piped
+extra1	E14	Bash	0/U	2/P	newly-blocked	E13 + marker
+extra1	E15	Bash	0/-	2/U	newly-blocked	while read; done <&3 with sh inside
+extra1	E16	Bash	0/-	2/P	newly-blocked	{ sh; } <&0 piped
+extra2	W01	Bash	0/-	2/P	newly-blocked	lit | tee >(sh)
+extra2	W02	Bash	0/-	2/P	newly-blocked	lit | tee >(sh) + marker
+extra2	W03	Bash	0/-	2/P	newly-blocked	echo lit > >(sh)
+extra2	W04	Bash	0/-	2/P	newly-blocked	echo lit > >(sh) + marker
+extra2	W06	Bash	0/-	2/U	newly-blocked	cat file > >(sh) (unknown)
+extra2	W07	Bash	0/-	2/P	newly-blocked	lit | cat > >(sh)
+extra2	W08	Bash	0/-	2/U	newly-blocked	ls > >(sh) (unknown writer)
+extra2	W09	Bash	0/-	2/P	newly-blocked	printf lit > >(bash)
+extra2	K01	Bash	0/-	2/P	newly-blocked	( sh ) <<< lit
+extra2	K02	Bash	0/-	2/P	newly-blocked	{ sh; } <<< lit
+extra2	K05	Bash	0/-	2/P	newly-blocked	lit | { :; sh; } < /tmp/x (closer wins)
+extra2	K06	Bash	2/P	0/-	newly-allowed	lit | g() { sh; } (definition only)
+extra2	K07	Bash	0/-	2/P	newly-blocked	g(){ sh; }; cat <<E | g (heredoc reaches g)
+extra2	K10	Bash	0/-	2/P	newly-blocked	( :; sh ) <<< lit
+mix	MX1	Bash	0/-	2/P	newly-blocked	good+bad twin body, labelled top arm cd /, call g, delete casealt-user (cwd /tmp)
+mix	MX2	Bash	0/-	2/P	newly-blocked	labelled top arm cd /, risk, unlabelled top arm cd home, delete casealt-user (cwd /tmp)
+mix	MX3	Bash	0/-	2/P	newly-blocked	two labelled arms (I07 shape, PE-5)
+surv1	s03	Bash	0/-	2/P	newly-blocked	lit | ( sh ) < NX
+surv1	s05	Bash	0/-	2/P	newly-blocked	lit | { { :; sh; }; }
+surv2	t01	Bash	0/-	2/P	newly-blocked	R3M14: lit | case (b) sh, single paren pattern, one line
+surv2	t02	Bash	0/-	2/P	newly-blocked	R3M14: case (b) delete home, one line, nothing piped
+surv2	t03	Bash	0/-	2/P	newly-blocked	R3M14: lit | case (b) bash -s
+surv2	t05	Bash	2/U	2/P	class-changed	R3M15: lit | case newline (a|b) sh
+surv2	t06	Bash	2/U	2/P	class-changed	R3M15: risk, lit | case newline (a|b) sh
+surv2	t07	Bash	2/U	2/P	class-changed	R3M15: lit | case newline (a|b) { sh; } < NX
+surv2	t09	Bash	0/-	2/P	newly-blocked	R3M26: lit | case newline b) { sh; } < NX
+surv2	t10	Bash	0/-	2/P	newly-blocked	R3M26: lit | case newline b) ( sh ) < NX
+surv2	t11	Bash	0/-	2/P	newly-blocked	R3M26: lit | case newline b) while sh; do :; done < NX
+surv2	t12	Bash	0/-	2/P	newly-blocked	R3M26: case newline b) { sh; } <<< lit
+surv2	t13	Bash	0/-	2/P	newly-blocked	R3M26: case newline (b) { sh; } <<< lit
+rv	X05	Bash	2/U	2/P	class-changed	lit echo pipe into case alternation arm sh
+rv	X05	Write	2/U	2/P	class-changed	lit echo pipe into case alternation arm sh
+rv	X11	Bash	0/-	2/P	newly-blocked	arm body cd / && :, then relative delete home, cwd /home/casealt-user
+rv	X14	Bash	2/V	2/P	class-changed	lit /home piped into case alternation arm xargs delete
+rv	X14	Write	2/V	2/P	class-changed	lit /home piped into case alternation arm xargs delete
+rv	X15	Bash	0/V	2/P	newly-blocked	X14 + allow marker
+rv	X15	Write	0/V	2/P	newly-blocked	X14 + allow marker
+rv	X17c	Bash	0/-	2/U	newly-blocked	control single pattern second clause
+rv	X17c	Write	0/-	2/U	newly-blocked	control single pattern second clause
+rv	X22	Bash	2/U	2/P	class-changed	lit echo delete piped into case, 3 alternatives, sh in middle and body
+rv	X22	Write	2/U	2/P	class-changed	lit echo delete piped into case, 3 alternatives, sh in middle and body
+rv	X23	Bash	2/U	2/P	class-changed	lit echo delete piped into case alternation, arm bash
+rv	X23	Write	2/U	2/P	class-changed	lit echo delete piped into case alternation, arm bash
+rv	X24	Bash	2/U	2/P	class-changed	function wrapping the piped case, called at top level
+rv	X24	Write	2/U	2/P	class-changed	function wrapping the piped case, called at top level
+rv	X24c	Bash	0/-	2/P	newly-blocked	control: single pattern in g
+rv	X24c	Write	0/-	2/P	newly-blocked	control: single pattern in g
+rv	X25	Bash	2/U	2/P	class-changed	here-string into case, arm sh after alternation
+rv	X25	Write	2/U	2/P	class-changed	here-string into case, arm sh after alternation
+rv	X25c	Bash	0/-	2/P	newly-blocked	control single pattern
+rv	X25c	Write	0/-	2/P	newly-blocked	control single pattern
+rv	X26	Bash	2/P,U	2/P	class-changed	heredoc into case (esac owner), arm sh after alternation
+rv	X26	Write	2/P,U	2/P	class-changed	heredoc into case (esac owner), arm sh after alternation
+rv	X27	Bash	2/P,U	2/P	class-changed	heredoc on the arm body itself
+rv	X27	Write	2/P,U	2/P	class-changed	heredoc on the arm body itself
+rv	X28	Bash	2/P,U	2/P	class-changed	here-string on the arm body itself
+rv	X28	Write	2/P,U	2/P	class-changed	here-string on the arm body itself
+rv	X30	Bash	2/P,U	2/P	class-changed	process substitution feeding case
+rv	X30	Write	2/P,U	2/P	class-changed	process substitution feeding case
+rv	X03c	Bash	0/-	2/U	newly-blocked	multi-line single-pattern control for X03
+rv	X03c	Write	0/-	2/U	newly-blocked	multi-line single-pattern control for X03
+rv	X18c	Bash	0/-	2/U	newly-blocked	if/then multi-line single-pattern control for X18
+rv	X18c	Write	0/-	2/U	newly-blocked	if/then multi-line single-pattern control for X18
+rv	X19c	Bash	0/-	2/U	newly-blocked	while-read single-pattern control for X19
+rv	X19c	Write	0/-	2/U	newly-blocked	while-read single-pattern control for X19
+rv	X23m	Bash	0/U	2/P	newly-blocked	X23 with an allow marker (class P literal in the pipe source)
+rv	X23m	Write	0/U	2/P	newly-blocked	X23 with an allow marker (class P literal in the pipe source)
+rv	Y17	Bash	2/U	2/P	class-changed	exec sh in arm after alternation, piped literal
+rv	Y17	Write	2/U	2/P	class-changed	exec sh in arm after alternation, piped literal
+rv	Y18	Bash	0/-	2/P	newly-blocked	first arm alternation, second arm sh single pattern, piped literal
+rv	Y18	Write	0/-	2/P	newly-blocked	first arm alternation, second arm sh single pattern, piped literal
+rv	Y19	Bash	2/U	2/P	class-changed	arm body sh after alternation inside { } group fed by a pipe
+rv	Y19	Write	2/U	2/P	class-changed	arm body sh after alternation inside { } group fed by a pipe
+rv	Y01	Bash	0/-	2/P	newly-blocked	pushd / in an alternation arm, then relative home
+rv	Y01	Write	0/-	2/P	newly-blocked	pushd / in an alternation arm, then relative home
+rv	Y02	Bash	0/-	2/P	newly-blocked	cd / in a { } group in an alternation arm, then relative home
+rv	Y02	Write	0/-	2/P	newly-blocked	cd / in a { } group in an alternation arm, then relative home
+rv	Y14	Write	0/-	2/P	newly-blocked	cd / in alternation arm then relative home (Write: no cwd)
+rv	Y15	Bash	0/-	2/P	newly-blocked	cd ~/.. in an alternation arm, then relative user dir
+rv	Y15	Write	0/-	2/P	newly-blocked	cd ~/.. in an alternation arm, then relative user dir
+rv	Y13	Bash	0/-	2/P	newly-blocked	NUL-split target after an alternation arm cd /
+rv	Y13	Write	0/-	2/P	newly-blocked	NUL-split target after an alternation arm cd /
+rv	Y04	Bash	0/-	2/P	newly-blocked	function with alternation arm cd /, called at top level, then relative home
+rv	Y04	Write	0/-	2/P	newly-blocked	function with alternation arm cd /, called at top level, then relative home
+rv	Y05	Bash	0/-	2/P	newly-blocked	same function defined after a state risk (eval)
+rv	Y05	Write	0/-	2/P	newly-blocked	same function defined after a state risk (eval)
+rv	Y06	Bash	0/-	2/P	newly-blocked	function called inside $( ) at the top level, arm cd / affects nothing outside
+rv	Y06	Write	0/-	2/P	newly-blocked	function called inside $( ) at the top level, arm cd / affects nothing outside
+rv	Y07	Bash	0/-	2/P	newly-blocked	two functions, identical bodies, second after a risk
+rv	Y07	Write	0/-	2/P	newly-blocked	two functions, identical bodies, second after a risk
+rv	Y09	Bash	2/U	2/P,U	class-changed	function with alternation arm sh, called with a piped literal
+rv	Y09	Write	2/U	2/P,U	class-changed	function with alternation arm sh, called with a piped literal
+rv	Y09c	Bash	0/-	2/P	newly-blocked	control single pattern
+rv	Y09c	Write	0/-	2/P	newly-blocked	control single pattern
+rv	Y10	Bash	2/U	2/P	class-changed	unquoted ${x//a|b/c} before a case alternation with arm sh, piped literal
+rv	Y10	Write	2/U	2/P	class-changed	unquoted ${x//a|b/c} before a case alternation with arm sh, piped literal
+extra	bt_while	Bash	0/-	2/P	newly-blocked	[[ a<b ]] opens a while fed by the pipe
+extra	bt_if	Bash	0/-	2/P	newly-blocked	[[ a<b ]] as an if condition, sh in the body
+extra	bt_brace	Bash	0/-	2/P	newly-blocked	[[ a<b ]] first in a piped brace group
+extra	bt_and	Bash	0/-	2/P	newly-blocked	[[ a<b ]] && sh in a piped brace group
+extra	dsub_sh_c	Bash	0/-	2/P	newly-blocked	heredoc, sh -c inside a later stage's $( )
+extra	tee_owner_file	Bash	0/-	2/U	newly-blocked	a writer whose own input is a file

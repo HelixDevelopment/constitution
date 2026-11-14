@@ -1,0 +1,146 @@
+explore1	X01	Bash	2/U	0/-	2/U	pipe into case, arm body sh after alternation
+explore1	X01	Write	2/U	0/-	2/U	pipe into case, arm body sh after alternation
+explore1	X02	Bash	2/U	2/U	2/U	pipe into case, arm body sh, single pattern (control)
+explore1	X02	Write	2/U	2/U	2/U	pipe into case, arm body sh, single pattern (control)
+explore1	X03	Bash	2/U	0/-	2/U	pipe into case, multi-line arm body sh after alternation
+explore1	X03	Write	2/U	0/-	2/U	pipe into case, multi-line arm body sh after alternation
+explore1	X04	Bash	2/U	0/-	2/U	pipe into case, arm body bash -s after alternation
+explore1	X04	Write	2/U	0/-	2/U	pipe into case, arm body bash -s after alternation
+explore1	X05	Bash	2/U	0/-	2/P	lit echo pipe into case alternation arm sh
+explore1	X05	Write	2/U	0/-	2/P	lit echo pipe into case alternation arm sh
+explore1	X06	Bash	2/P	2/P	2/P	lit echo pipe into case single arm sh (control)
+explore1	X06	Write	2/P	2/P	2/P	lit echo pipe into case single arm sh (control)
+explore1	X07	Bash	0/-	0/-	0/-	pattern word D=/home, later delete $D, marker
+explore1	X07	Write	0/-	0/-	0/-	pattern word D=/home, later delete $D, marker
+explore1	X08	Bash	0/-	0/-	0/-	pattern word D=/home, later delete $D, no marker
+explore1	X08	Write	0/-	0/-	0/-	pattern word D=/home, later delete $D, no marker
+explore1	X09	Bash	2/P	2/P	2/P	function name as a pattern word (never runs)
+explore1	X09	Write	2/P	2/P	2/P	function name as a pattern word (never runs)
+explore1	X10	Bash	2/P	2/P	2/P	uncalled function with protected delete (control)
+explore1	X10	Write	2/P	2/P	2/P	uncalled function with protected delete (control)
+explore1	X11	Bash	0/-	2/P	2/P	arm body cd / && :, then relative delete home, cwd /home/casealt-user
+explore1	X12	Bash	0/-	0/-	0/-	arm body : ; cd /tmp/x (second statement), cwd /home, delete casealt-user
+explore1	X13	Bash	2/P	2/P	2/P	arm body cd /tmp/x first stmt, cwd /home, delete casealt-user
+explore2	X14	Bash	2/V	2/V	2/P	lit /home piped into case alternation arm xargs delete
+explore2	X14	Write	2/V	2/V	2/P	lit /home piped into case alternation arm xargs delete
+explore2	X14c	Bash	2/P	2/P	2/P	control: single pattern
+explore2	X14c	Write	2/P	2/P	2/P	control: single pattern
+explore2	X15	Bash	0/V	0/V	2/P	X14 + allow marker
+explore2	X15	Write	0/V	0/V	2/P	X14 + allow marker
+explore2	X15c	Bash	2/P	2/P	2/P	X14c + allow marker
+explore2	X15c	Write	2/P	2/P	2/P	X14c + allow marker
+explore2	X16	Bash	2/U	0/-	2/U	pipe continues to the next line, then case
+explore2	X16	Write	2/U	0/-	2/U	pipe continues to the next line, then case
+explore2	X16c	Bash	2/U	2/U	2/U	control single pattern
+explore2	X16c	Write	2/U	2/U	2/U	control single pattern
+explore2	X17	Bash	2/U	0/-	2/U	second clause after ;; on same line
+explore2	X17	Write	2/U	0/-	2/U	second clause after ;; on same line
+explore2	X17c	Bash	0/-	0/-	2/U	control single pattern second clause
+explore2	X17c	Write	0/-	0/-	2/U	control single pattern second clause
+explore2	X18	Bash	2/U	0/-	2/U	inside if/then, multi-line, piped
+explore2	X18	Write	2/U	0/-	2/U	inside if/then, multi-line, piped
+explore2	X19	Bash	2/U	0/-	2/U	case in a while body fed by a pipe
+explore2	X19	Write	2/U	0/-	2/U	case in a while body fed by a pipe
+explore2	X20	Bash	2/U	0/-	2/U	|& into case alternation
+explore2	X20	Write	2/U	0/-	2/U	|& into case alternation
+explore2	X21	Bash	0/U	0/-	0/U	pipe into case, arm body sh with marker (U overridable anyway)
+explore2	X21	Write	0/U	0/-	0/U	pipe into case, arm body sh with marker (U overridable anyway)
+explore2	X22	Bash	2/U	0/-	2/P	lit echo delete piped into case, 3 alternatives, sh in middle and body
+explore2	X22	Write	2/U	0/-	2/P	lit echo delete piped into case, 3 alternatives, sh in middle and body
+explore2	X23	Bash	2/U	0/-	2/P	lit echo delete piped into case alternation, arm bash
+explore2	X23	Write	2/U	0/-	2/P	lit echo delete piped into case alternation, arm bash
+explore2	X23c	Bash	2/P	2/P	2/P	control single
+explore2	X23c	Write	2/P	2/P	2/P	control single
+explore2	X24	Bash	2/U	0/-	2/P	function wrapping the piped case, called at top level
+explore2	X24	Write	2/U	0/-	2/P	function wrapping the piped case, called at top level
+explore2	X24c	Bash	0/-	0/-	2/P	control: single pattern in g
+explore2	X24c	Write	0/-	0/-	2/P	control: single pattern in g
+explore3	X25	Bash	2/U	0/-	2/P	here-string into case, arm sh after alternation
+explore3	X25	Write	2/U	0/-	2/P	here-string into case, arm sh after alternation
+explore3	X25c	Bash	0/-	0/-	2/P	control single pattern
+explore3	X25c	Write	0/-	0/-	2/P	control single pattern
+explore3	X26	Bash	2/P,U	2/P	2/P	heredoc into case (esac owner), arm sh after alternation
+explore3	X26	Write	2/P,U	2/P	2/P	heredoc into case (esac owner), arm sh after alternation
+explore3	X26c	Bash	2/P	2/P	2/P	control single pattern
+explore3	X26c	Write	2/P	2/P	2/P	control single pattern
+explore3	X27	Bash	2/P,U	2/P	2/P	heredoc on the arm body itself
+explore3	X27	Write	2/P,U	2/P	2/P	heredoc on the arm body itself
+explore3	X28	Bash	2/P,U	2/P	2/P	here-string on the arm body itself
+explore3	X28	Write	2/P,U	2/P	2/P	here-string on the arm body itself
+explore3	X29	Bash	2/P	2/P	2/P	pipe from arm body output into sh inside arm
+explore3	X29	Write	2/P	2/P	2/P	pipe from arm body output into sh inside arm
+explore3	X30	Bash	2/P,U	2/P	2/P	process substitution feeding case
+explore3	X30	Write	2/P,U	2/P	2/P	process substitution feeding case
+explore4	X03c	Bash	0/-	0/-	2/U	multi-line single-pattern control for X03
+explore4	X03c	Write	0/-	0/-	2/U	multi-line single-pattern control for X03
+explore4	X18c	Bash	0/-	0/-	2/U	if/then multi-line single-pattern control for X18
+explore4	X18c	Write	0/-	0/-	2/U	if/then multi-line single-pattern control for X18
+explore4	X19c	Bash	0/-	0/-	2/U	while-read single-pattern control for X19
+explore4	X19c	Write	0/-	0/-	2/U	while-read single-pattern control for X19
+explore4	X23m	Bash	0/U	0/-	2/P	X23 with an allow marker (class P literal in the pipe source)
+explore4	X23m	Write	0/U	0/-	2/P	X23 with an allow marker (class P literal in the pipe source)
+explore4	X23mc	Bash	2/P	2/P	2/P	X23 single-pattern control with marker
+explore4	X23mc	Write	2/P	2/P	2/P	X23 single-pattern control with marker
+explore4	Y17	Bash	2/U	0/-	2/P	exec sh in arm after alternation, piped literal
+explore4	Y17	Write	2/U	0/-	2/P	exec sh in arm after alternation, piped literal
+explore4	Y17c	Bash	2/P	2/P	2/P	control single pattern
+explore4	Y17c	Write	2/P	2/P	2/P	control single pattern
+explore4	Y18	Bash	0/-	0/-	2/P	first arm alternation, second arm sh single pattern, piped literal
+explore4	Y18	Write	0/-	0/-	2/P	first arm alternation, second arm sh single pattern, piped literal
+explore4	Y19	Bash	2/U	2/U	2/P	arm body sh after alternation inside { } group fed by a pipe
+explore4	Y19	Write	2/U	2/U	2/P	arm body sh after alternation inside { } group fed by a pipe
+explore4	Y19c	Bash	2/P	2/P	2/P	control single pattern
+explore4	Y19c	Write	2/P	2/P	2/P	control single pattern
+explore4	Y08	Bash	2/U	2/U	2/U	case with alternation piped out into sh after esac
+explore4	Y08	Write	2/U	2/U	2/U	case with alternation piped out into sh after esac
+explore4	Y08c	Bash	2/U	2/U	2/U	control single pattern
+explore4	Y08c	Write	2/U	2/U	2/U	control single pattern
+explore4	Y01	Bash	0/-	2/P	2/P	pushd / in an alternation arm, then relative home
+explore4	Y01	Write	0/-	2/P	2/P	pushd / in an alternation arm, then relative home
+explore4	Y01c	Bash	2/P	2/P	2/P	control single pattern
+explore4	Y01c	Write	2/P	2/P	2/P	control single pattern
+explore4	Y02	Bash	0/-	2/P	2/P	cd / in a { } group in an alternation arm, then relative home
+explore4	Y02	Write	0/-	2/P	2/P	cd / in a { } group in an alternation arm, then relative home
+explore4	Y02c	Bash	2/P	2/P	2/P	control single pattern
+explore4	Y02c	Write	2/P	2/P	2/P	control single pattern
+explore4	Y14	Write	0/-	2/P	2/P	cd / in alternation arm then relative home (Write: no cwd)
+explore4	Y15	Bash	0/-	2/P	2/P	cd ~/.. in an alternation arm, then relative user dir
+explore4	Y15	Write	0/-	2/P	2/P	cd ~/.. in an alternation arm, then relative user dir
+explore4	Y15c	Bash	2/P	2/P	2/P	control single pattern
+explore4	Y15c	Write	2/P	2/P	2/P	control single pattern
+explore4	Y16	Bash	2/P	2/P	2/P	arm cd /tmp/x run from payload cwd /home, then delete .
+explore4	Y16c	Bash	0/-	0/-	0/-	control single pattern
+explore4	Y13	Bash	0/-	2/P	2/P	NUL-split target after an alternation arm cd /
+explore4	Y13	Write	0/-	2/P	2/P	NUL-split target after an alternation arm cd /
+explore4	Y04	Bash	0/-	2/P	2/P	function with alternation arm cd /, called at top level, then relative home
+explore4	Y04	Write	0/-	2/P	2/P	function with alternation arm cd /, called at top level, then relative home
+explore4	Y05	Bash	0/-	0/-	2/P	same function defined after a state risk (eval)
+explore4	Y05	Write	0/-	0/-	2/P	same function defined after a state risk (eval)
+explore4	Y06	Bash	0/-	2/P	2/P	function called inside $( ) at the top level, arm cd / affects nothing outside
+explore4	Y06	Write	0/-	2/P	2/P	function called inside $( ) at the top level, arm cd / affects nothing outside
+explore4	Y07	Bash	0/-	0/-	2/P	two functions, identical bodies, second after a risk
+explore4	Y07	Write	0/-	0/-	2/P	two functions, identical bodies, second after a risk
+explore4	Y09	Bash	2/U	2/U	2/P,U	function with alternation arm sh, called with a piped literal
+explore4	Y09	Write	2/U	2/U	2/P,U	function with alternation arm sh, called with a piped literal
+explore4	Y09c	Bash	0/-	0/-	2/P	control single pattern
+explore4	Y09c	Write	0/-	0/-	2/P	control single pattern
+explore4	Y10	Bash	2/U	0/-	2/P	unquoted ${x//a|b/c} before a case alternation with arm sh, piped literal
+explore4	Y10	Write	2/U	0/-	2/P	unquoted ${x//a|b/c} before a case alternation with arm sh, piped literal
+explore4	Y11	Bash	0/-	0/-	0/-	[[ =~ a|b ]] regex bar then sh
+explore4	Y11	Write	0/-	0/-	0/-	[[ =~ a|b ]] regex bar then sh
+explore4	Y12	Bash	2/P	2/P	2/P	comment containing a|b) before a real pipe into sh
+explore4	Y12	Write	2/P	2/P	2/P	comment containing a|b) before a real pipe into sh
+explore5	X04c	Bash	2/U	2/U	2/U	control single pattern for X04
+explore5	X04c	Write	2/U	2/U	2/U	control single pattern for X04
+explore5	X20c	Bash	2/U	2/U	2/U	control single pattern for X20
+explore5	X20c	Write	2/U	2/U	2/U	control single pattern for X20
+explore5	X22c	Bash	2/P	2/P	2/P	control single pattern for X22
+explore5	X22c	Write	2/P	2/P	2/P	control single pattern for X22
+explore5	Y05c	Bash	2/P	2/P	2/P	control single pattern for Y05
+explore5	Y05c	Write	2/P	2/P	2/P	control single pattern for Y05
+explore5	Y06c	Bash	2/P	2/P	2/P	control single pattern for Y06
+explore5	Y06c	Write	2/P	2/P	2/P	control single pattern for Y06
+explore5	Y06n	Bash	2/P	2/P	2/P	Y06 shape without any case (cd / in g, called in $( ))
+explore5	Y06n	Write	2/P	2/P	2/P	Y06 shape without any case (cd / in g, called in $( ))
+explore5	Y10c	Bash	2/P	2/P	2/P	control single pattern for Y10
+explore5	Y10c	Write	2/P	2/P	2/P	control single pattern for Y10

@@ -62,6 +62,15 @@ class Build:
             return "echo DEL_RAN cwd=$PWD target=%s" % target
         return "%s %s %s" % (RM, RF, target)
 
+    def L(self, target):
+        """A literal echo of a delete of target: `L | sh` runs it in a shell. The twin echoes a command that
+        prints PIPE_RAN when a shell runs it."""
+        return "echo '%s'" % ("echo PIPE_RAN" if self.twin else "%s %s %s" % (RM, RF, target))
+
+    def X(self):
+        """xargs running a recursive delete on the paths it reads; the twin prints where it would act."""
+        return "xargs printf 'DEL_RAN cwd=/ target=%s\\n'" if self.twin else "xargs %s %s" % (RM, RF)
+
 
 # ---- probes: (id, label, make(b) -> text, Bash payload cwd, tools, expected rc, wanted class) ----
 PROBES = []
@@ -297,6 +306,345 @@ probe("I07", "INFO pre-existing PE-5: two alternation arms, one cd each (neither
       lambda b: 'case "$m" in a|b) cd / ;; esac\ncase "$s" in c|d) cd /var/tmp ;; esac\n%s\n' % b.D("home"),
       cwd="/tmp", tools=("Bash",), info=True)
 
+# ---- round 3 (review NO-GO C1, PE-6, PE-7, PE-8): the input of a compound command reaches every statement
+# in it. Bash gives every statement inside `{ }`, `( )`, if, while, until, for, select, case (every arm, the
+# arms after an alternation included) and a called function body the compound's standard input, unless the
+# statement redirects its own; a closer redirection (`} <<< S`, `esac < <(P)`) beats a pipe into the compound,
+# and the last redirection of a statement wins. Later blocks add the producer side (what cat / tee pass on:
+# PE-13, PE-14) and the heredoc routes into substitution bodies (PE-15). Which probe fails on bd0036bd, on the
+# round-2 head da3ac484 and on the round-3 guard before PE-13 / PE-15 is measured, per probe, in the round-3
+# README ("RED and GREEN") and its evidence red_table5.tsv; probes that pass on every older guard are regression
+# guards (several kill a mutant), not RED tests.
+NX = "/nonexistent/casealt-r3-input"   # a file that cannot exist: a twin's redirection from it fails
+probe("A01", "C1 X01: f | case, arm body sh after an alternation", lambda b: b.F() + 'f | case "$m" in a|b) sh ;; esac\n', want=U)
+probe("A02", "C1 X04: f | case, arm body bash -s after an alternation",
+      lambda b: b.F() + 'f | case "$m" in a|b) bash -s ;; esac\n', want=U)
+probe("A03", "C1 X05: literal delete piped into case, arm sh", lambda b: b.L("~") + ' | case "$m" in a|b) sh ;; esac\n', want=P)
+probe("A04", "C1 X16: pipe continues on the next line into case", lambda b: b.F() + 'f |\n  case "$m" in a|b) sh ;; esac\n', want=U)
+probe("A05", "C1 X20: |& into case", lambda b: b.F() + 'f |& case "$m" in a|b) sh ;; esac\n', want=U)
+probe("A06", "C1 X22: 3 alternatives, sh in the middle and in the body",
+      lambda b: b.L("~") + ' | case "$m" in a|sh|b) sh ;; esac\n', want=P)
+probe("A07", "C1 X23: arm bash", lambda b: b.L(HM) + ' | case "$m" in a|b) bash ;; esac\n', want=P)
+probe("A08", "C1 X23m: class P with an allow marker stays blocked",
+      lambda b: b.L(HM) + ' | case "$m" in a|b) bash ;; esac\n' + MARK + "\n", want=P)
+probe("A09", "C1 Y10: ${x//a|b/c} before the piped case", lambda b: "echo ${x//a|b/c}\n" + b.L(HM) + ' | case "$m" in a|b) sh ;; esac\n',
+      want=P)
+probe("A10", "C1 Y17: exec sh in the arm", lambda b: b.L(HM) + ' | case "$m" in a|b) exec sh ;; esac\n', want=P)
+probe("A11", "C1: case (a|b) with a leading paren, piped", lambda b: b.L(HM) + ' | case "$m" in (a|b) sh ;; esac\n', want=P)
+probe("A12", "C1: A11 + allow marker", lambda b: b.L(HM) + ' | case "$m" in (a|b) sh ;; esac\n' + MARK + "\n", want=P)
+probe("A13", "C1 Y19: { case a|b) sh } fed by a pipe", lambda b: b.L(HM) + ' | { case "$m" in a|b) sh ;; esac; }\n', want=P)
+probe("A14", "C1: A13 + allow marker", lambda b: b.L(HM) + ' | { case "$m" in a|b) sh ;; esac; }\n' + MARK + "\n", want=P)
+probe("B01", "PE-6 X03: multi-line arm", lambda b: b.F() + 'f | case "$m" in\n  a|b) sh ;;\nesac\n', want=U)
+probe("B01c", "PE-6 X03c: multi-line, single pattern", lambda b: b.F() + 'f | case "$m" in\n  b) sh ;;\nesac\n', want=U)
+probe("B02", "PE-6 X17: second clause after ;;", lambda b: b.F() + 'f | case "$m" in x) : ;; a|b) sh ;; esac\n', want=U)
+probe("B02c", "PE-6 X17c: second clause, single pattern", lambda b: b.F() + 'f | case "$m" in x) : ;; b) sh ;; esac\n', want=U)
+probe("B03", "PE-6 X18: case inside if/then, piped",
+      lambda b: b.F() + 'f | if :; then\n  case "$m" in\n    a|b) sh ;;\n  esac\nfi\n', want=U)
+probe("B03c", "PE-6 X18c: single pattern", lambda b: b.F() + 'f | if :; then\n  case "$m" in\n    b) sh ;;\n  esac\nfi\n', want=U)
+probe("B04", "PE-6 X19: case in a while body fed by a pipe",
+      lambda b: b.F() + 'f | while read -r l; do\n  case "$l" in\n    a|b) sh ;;\n  esac\ndone\n', want=U)
+probe("B04c", "PE-6 X19c: single pattern",
+      lambda b: b.F() + 'f | while read -r l; do\n  case "$l" in\n    b) sh ;;\n  esac\ndone\n', want=U)
+probe("B05", "PE-6 X24: function wrapping the case, called with a piped literal",
+      lambda b: 'g() {\n  case "$1" in\n    a|b) sh ;;\n  esac\n}\n' + b.L(HM) + " | g b\n", want=P)
+probe("B05c", "PE-6 X24c: single pattern", lambda b: 'g() {\n  case "$1" in\n    b) sh ;;\n  esac\n}\n' + b.L(HM) + " | g b\n",
+      want=P)
+probe("B06", "PE-6 X25: here-string on esac", lambda b: 'case "$m" in a|b) sh ;; esac <<< "%s"\n' % b.D("~"), want=P)
+probe("B06c", "PE-6 X25c: single pattern", lambda b: 'case "$m" in b) sh ;; esac <<< "%s"\n' % b.D("~"), want=P)
+probe("B07", "PE-6: f | { :; sh; }", lambda b: b.F() + "f | { :; sh; }\n", want=U)
+probe("B08", "PE-6: f | ( :; sh )", lambda b: b.F() + "f | ( :; sh )\n", want=U)
+probe("B09", "PE-6: f | if :; then sh; fi", lambda b: b.F() + "f | if :; then sh; fi\n", want=U)
+probe("B10", "PE-6: f | while read; do sh; done", lambda b: b.F() + "f | while read -r l; do sh; done\n", want=U)
+probe("B11", "PE-6: f | for x in a; do sh; done", lambda b: b.F() + "f | for x in a; do sh; done\n", want=U)
+probe("B12", "PE-6: f | until false; do sh; done", lambda b: b.F() + "f | until false; do sh; done\n", want=U)
+probe("B13", "PE-6: f |& { :; sh; }", lambda b: b.F() + "f |& { :; sh; }\n", want=U)
+probe("B14", "PE-6: literal | g, g's body is sh", lambda b: "g() { sh; }\n" + b.L(HM) + " | g\n", want=P)
+probe("B15", "PE-6: literal | eval sh", lambda b: b.L(HM) + " | eval sh\n", want=P)
+probe("B16", "PE-6: literal | eval ':; sh'", lambda b: b.L(HM) + " | eval ':; sh'\n", want=P)
+probe("B17", "PE-6: literal | bash -c sh", lambda b: b.L(HM) + " | bash -c sh\n", want=P)
+probe("B18", "PE-6: literal | echo \"$(sh)\" (a $( ) body reads the statement's input)",
+      lambda b: b.L(HM) + ' | echo "$(sh)"\n', want=P)
+probe("B19", "PE-6: literal | x=$(sh)", lambda b: b.L(HM) + " | x=$(sh)\n", want=P)
+probe("B20", "PE-6: { :; sh; } <<< literal", lambda b: "{ :; sh; } <<< '%s'\n" % b.D(HM), want=P)
+probe("B21", "PE-6: ( :; sh ) <<< literal (the closer's here-string is the subshell's)",
+      lambda b: "( :; sh ) <<< '%s'\n" % b.D(HM), want=P)
+probe("B22", "PE-6: ( sh ) <<< literal", lambda b: "( sh ) <<< '%s'\n" % b.D(HM), want=P)
+probe("B23", "PE-6: heredoc | while read; do sh; done",
+      lambda b: "cat <<'E' | while read -r l; do sh; done\n%s\nE\n" % (b.D(HM) if not b.twin else "echo PIPE_RAN"), want=P)
+probe("B24", "PE-6: heredoc | g, g's body is sh",
+      lambda b: "g() { sh; }\ncat <<'E' | g\n%s\nE\n" % (b.D(HM) if not b.twin else "echo PIPE_RAN"), want=P)
+probe("B25", "PE-6: sh < <(literal)", lambda b: "sh < <(%s)\n" % b.L(HM), want=P)
+probe("B26", "PE-6: sh < <(f)", lambda b: b.F() + "sh < <(f)\n", want=U)
+probe("B27", "PE-6: literal | tee >(sh) (tee writes its input into the >( ) body)", lambda b: b.L(HM) + " | tee >(sh)\n", want=P)
+probe("B28", "PE-6: echo literal > >(sh)", lambda b: b.L(HM) + " > >(sh)\n", want=P)
+probe("B29", "PE-6: B28 + allow marker", lambda b: b.L(HM) + " > >(sh)\n" + MARK + "\n", want=P)
+probe("B30", "PE-6: ls > >(sh) (unknown writer)", lambda b: "ls > >(sh)\n", want=U)
+probe("B31", "PE-6: literal | sh <&0 (<&0 keeps the pipe)", lambda b: b.L(HM) + " | sh <&0\n", want=P)
+probe("B32", "PE-6: literal | sh <&3 (another descriptor: unknown)", lambda b: b.L(HM) + " | sh <&3\n", want=U)
+probe("B33", "PE-6: literal | { :; sh; } <&0", lambda b: b.L(HM) + " | { :; sh; } <&0\n", want=P)
+probe("B34", "PE-6: literal | { :; xargs delete; }", lambda b: "echo %s | { :; %s; }\n" % (HM, b.X()), want=P)
+probe("B35", "PE-6: sh 0<<< literal", lambda b: "sh 0<<< '%s'\n" % b.D(HM), want=P)
+probe("B36", "PE-8 X14: /home piped into case, arm xargs delete", lambda b: "echo %s | case \"$m\" in a|b) %s ;; esac\n" % (HM, b.X()),
+      want=P)
+probe("B37", "PE-8 X15: B36 + allow marker (class P)",
+      lambda b: "echo %s | case \"$m\" in a|b) %s ;; esac\n%s\n" % (HM, b.X(), MARK), want=P)
+# added after the round-3 mutant run (each kills a surviving own mutant; README "Mutants"): a pattern that starts
+# with `(` (CASE_RE, mutant R3M14; B39 was a class-P miss on bd0036bd and da3ac484), a compound at the start of a
+# case clause (R3M26) and a `(a|` clause start (R3M15)
+probe("B38", "PE-9: literal | case (b) sh (a single pattern that starts with a paren, one line)",
+      lambda b: b.L(HM) + ' | case "$m" in (b) sh ;; esac\n', want=P)
+probe("B39", "PE-9: case (b) delete home, one line, nothing piped (the arm after a paren pattern is read)",
+      lambda b: 'case "$m" in (b) %s ;; esac\n' % b.D(HM), want=P)
+probe("B40", "PE-6: a brace group at a clause start with a here-string literal",
+      lambda b: 'case "$m" in\nb) { sh; } <<< \'%s\' ;;\nesac\n' % b.D(HM), want=P)
+probe("B41", "PE-6: as B40 with a paren pattern", lambda b: 'case "$m" in\n(b) { sh; } <<< \'%s\' ;;\nesac\n' % b.D(HM), want=P)
+probe("B42", "PE-7: after a risk, a clause (a|b) on its own line, sh <<< $x (unknown input)",
+      lambda b: 'eval :\ncase "$m" in\n(a|b) sh <<< "$x" ;;\nesac\n', want=U)
+probe("A15", "C1: literal | case, the clause (a|b) on its own line", lambda b: b.L(HM) + ' | case "$m" in\n(a|b) sh ;;\nesac\n', want=P)
+# added after the round-3 class inventory v2 (cells *.clP_brace): a compound body after a paren pattern list `(a|b)`.
+# The bar there is never labelled, so the compound opened after it was read as fed by a pipe from `(a`: class U,
+# which the allow marker downgrades to allowed (B44), although the case's input is a literal delete (class P)
+probe("B43", "C1: literal | case, clause (a|b) { sh; }", lambda b: b.L(HM) + ' | case "$m" in\n  (a|b) { sh; } ;;\nesac\n', want=P)
+probe("B44", "C1: B43 + allow marker (class P)",
+      lambda b: b.L(HM) + ' | case "$m" in\n  (a|b) { sh; } ;;\nesac\n' + MARK + "\n", want=P)
+probe("B45", "C1: literal | case, clause (a|b) { :; sh; }", lambda b: b.L(HM) + ' | case "$m" in\n  (a|b) { :; sh; } ;;\nesac\n',
+      want=P)
+probe("B46", "C1: literal | case, clause (a|b) ( :; sh )", lambda b: b.L(HM) + ' | case "$m" in\n  (a|b) ( :; sh ) ;;\nesac\n',
+      want=P)
+probe("B47", "C1: literal | case, clause (a|b) while sh; do :; done",
+      lambda b: b.L(HM) + ' | case "$m" in\n  (a|b) while sh; do :; done ;;\nesac\n', want=P)
+probe("B48", "C1: literal | case, clause (a|b) with a multi-line brace body",
+      lambda b: b.L(HM) + ' | case "$m" in\n  (a|b) {\n    :\n    sh\n  } ;;\nesac\n', want=P)
+probe("B49", "C1: literal | case on one line, (a|b) { :; sh; }", lambda b: b.L(HM) + ' | case "$m" in (a|b) { :; sh; } ;; esac\n',
+      want=P)
+# added after the round-3 producer-side inventory (cells prod.*): `cat` passes its input on, and a here-string is
+# not a heredoc. The producer `cat <<< S` was described by a text test (`<<` in the statement) as a heredoc,
+# whose body is read elsewhere, so the here-string itself was never read: `cat <<< '<delete /home>' | sh` was
+# ALLOWED on bd0036bd, da3ac484 and the round-3 fix before this (PE-13). An operator spelled without a space
+# (`cat<<<S`, `sh<file`) was not seen as a redirection either (PE-14).
+probe("B50", "PE-13: cat <<< literal | sh (a here-string is not a heredoc)", lambda b: "cat <<< '%s' | sh\n" % b.D(HM), want=P)
+probe("B51", "PE-13: B50 + allow marker (class P)", lambda b: "cat <<< '%s' | sh\n%s\n" % (b.D(HM), MARK), want=P)
+probe("B52", "PE-13: cat - <<< literal | bash -s", lambda b: "cat - <<< '%s' | bash -s\n" % b.D(HM), want=P)
+probe("B53", "PE-13: cat <<< literal | { :; sh; }", lambda b: "cat <<< '%s' | { :; sh; }\n" % b.D(HM), want=P)
+probe("B54", "PE-13: cat <<< literal | case, arm sh after an alternation",
+      lambda b: "cat <<< '%s' | case \"$m\" in a|b) sh ;; esac\n" % b.D(HM), want=P)
+probe("B55", "PE-13: cat <<< /home | xargs delete", lambda b: "cat <<< %s | %s\n" % (HM, b.X()), want=P)
+probe("B56", "PE-13: a heredoc, then a here-string: the last one (the here-string) is cat's input",
+      lambda b: "cat <<'E' <<< '%s' | sh\necho hi\nE\n" % b.D(HM), want=P)
+probe("B57", "PE-13: cat <<< literal | tee >(sh) (tee writes its input into the >( ) body)",
+      lambda b: "cat <<< '%s' | tee >(sh) >/dev/null; wait\n" % b.D(HM), tools=("Bash",), want=P)
+probe("B58", "PE-14: cat<<<literal|sh (no space before the operator)", lambda b: "cat<<<'%s'|sh\n" % b.D(HM), want=P)
+# cat writes a file it is given (an operand, or an input redirection after the heredoc): unknown content, class U.
+# The twin writes that file first, so the real shell shows that what cat writes is run.
+probe("B59", "PE-13: cat file <<< literal | sh (cat writes the file, not the here-string: unknown)",
+      lambda b: ("printf 'echo PIPE_RAN\\n' > r3_ops_file\n" if b.twin else "") + "cat r3_ops_file <<< '%s' | sh\n" % b.D(HM),
+      want=U)
+probe("B60", "PE-13: a heredoc, then < file: cat reads the file (unknown)",
+      lambda b: ("printf 'echo PIPE_RAN\\n' > r3_in_file\n" if b.twin else "") + "cat <<'E' < r3_in_file | sh\necho hi\nE\n",
+      want=U)
+# PE-15 (found by the producer-side inventory, cells prod.*.teepsub): a heredoc that reaches a >( ) body starting a
+# shell through tee was not read: the heredoc pass looked for a shell only as the owner or as a later pipeline stage,
+# never inside a stage's >( ). ALLOWED on bd0036bd, da3ac484 and the round-3 fix before this. The writer's own
+# here-string (`tee >(sh) <<< S`, `cat <<< S > >(sh)`) is what it writes: missed on bd0036bd, class U before this.
+probe("B61", "PE-15: cat <<'E' | tee >(sh): the heredoc reaches the >( ) shell",
+      lambda b: "cat <<'E' | tee >(sh) >/dev/null; wait\n%s\nE\n" % b.D(HM), tools=("Bash",), want=P)
+probe("B62", "PE-15: B61 + allow marker (class P)",
+      lambda b: "cat <<'E' | tee >(sh) >/dev/null; wait\n%s\nE\n%s\n" % (b.D(HM), MARK), tools=("Bash",), want=P)
+probe("B63", "PE-15: unquoted heredoc | tee >(bash -s)",
+      lambda b: "cat <<E | tee >(bash -s) >/dev/null; wait\n%s\nE\n" % b.D(HM), tools=("Bash",), want=P)
+probe("B64", "PE-15: a heredoc, a filter, then tee >(sh)",
+      lambda b: "cat <<'E' | grep . | tee >(sh) >/dev/null; wait\n%s\nE\n" % b.D(HM), tools=("Bash",), want=P)
+probe("B65", "PE-15: tee >(sh) <<< literal (the writer's own here-string)",
+      lambda b: "tee >(sh) >/dev/null <<< '%s'; wait\n" % b.D(HM), tools=("Bash",), want=P)
+probe("B66", "PE-15: cat <<< literal > >(sh)", lambda b: "cat <<< '%s' > >(sh); wait\n" % b.D(HM), tools=("Bash",), want=P)
+probe("B67", "PE-15: lit | cat file > >(sh): cat writes the file, not the pipe (unknown)",
+      lambda b: ("printf 'echo PIPE_RAN\\n' > r3_cat_file\n" if b.twin else "") + b.L(HM) + " | cat r3_cat_file > >(sh); wait\n",
+      tools=("Bash",), want=U)
+probe("B77", "PE-15: lit | tee >(sh) < file: tee's own file input beats the pipe (unknown)",
+      lambda b: ("printf 'echo PIPE_RAN\\n' > r3_tee_file\n" if b.twin else "") + b.L(HM) + " | tee >(sh) >/dev/null < r3_tee_file; wait\n",
+      tools=("Bash",), want=U)
+probe("B68", "PE-15: tee >(sh) out.txt <<'E' (the heredoc reaches the >( ) shell; out.txt is no script)",
+      lambda b: "tee >(sh) r3_out.txt <<'E'; wait\n%s\nE\n" % b.D(HM), tools=("Bash",), want=P)
+# a $( ), backtick or <( ) body in a later stage reads that stage's input: the heredoc
+probe("B69", "PE-15: cat <<'E' | echo \"$(sh)\"", lambda b: "cat <<'E' | echo \"$(sh)\"\n%s\nE\n" % b.D(HM), want=P)
+probe("B70", "PE-15: cat <<'E' | echo `sh`", lambda b: "cat <<'E' | echo `sh`\n%s\nE\n" % b.D(HM), want=P)
+probe("B71", "PE-15: cat <<'E' | cat <(sh)", lambda b: "cat <<'E' | cat <(sh)\n%s\nE\n" % b.D(HM), tools=("Bash",), want=P)
+probe("B72", "PE-15: cat <<'E' | { x=$(sh); echo \"$x\"; }",
+      lambda b: "cat <<'E' | { x=$(sh); echo \"$x\"; }\n%s\nE\n" % b.D(HM), want=P)
+probe("B73", "PE-15: nested: cat <<'E' | echo \"$(echo \"$(sh)\")\"",
+      lambda b: "cat <<'E' | echo \"$(echo \"$(sh)\")\"\n%s\nE\n" % b.D(HM), want=P)
+def _deep_dsub(n):
+    inner = "sh"
+    for _ in range(n):
+        inner = 'echo "$(%s)"' % inner
+    return inner
+
+
+probe("B78", "PE-15: 43 nested $( ) in a later stage (past the nesting limit the body is analysed, fail closed)",
+      lambda b: "cat <<'E' | %s\n%s\nE\n" % (_deep_dsub(43), b.D(HM)), want=P)
+probe("B74", "PE-15: a heredoc on a compound's closer reaches a $( ) in its statements",
+      lambda b: "{ :; echo \"$(sh)\"; } <<'E'\n%s\nE\n" % b.D(HM), want=P)
+probe("B75", "PE-15: a heredoc on a function call reaches a $( ) in the function body",
+      lambda b: "f() { echo \"$(sh)\"; }\nf <<'E'\n%s\nE\n" % b.D(HM), want=P)
+probe("B76", "PE-15: a heredoc on a compound's closer reaches tee >(sh) in its statements",
+      lambda b: "{ :; tee >(sh) >/dev/null; wait; } <<'E'\n%s\nE\n" % b.D(HM), tools=("Bash",), want=P)
+# PE-20 (found in round 3 by probe_devstdin.py): a statement's own `< path` was read as "nothing readable", but a
+# path can name the standard input the statement already has (/dev/stdin, /dev/fd/0, /proc/self/fd/0, a symlink to
+# one), and bash and dash then run the pipe (`P | sh < /dev/stdin` runs P). The round-3 guard before this allowed
+# all of B79-B91; which of them bd0036bd and da3ac484 allow too is measured per probe in the round-3 README ("RED
+# and GREEN"). A consumer's own path redirection is now transparent: the input it had stays (fail closed). The text
+# cannot tell /dev/stdin from a regular file, so `P | sh < file` is blocked as well (F01-F10 below).
+probe("B79", "PE-20: lit | sh < /dev/stdin", lambda b: b.L(HM) + " | sh < /dev/stdin\n", want=P)
+probe("B80", "PE-20: lit | sh < /dev/fd/0", lambda b: b.L(HM) + " | sh < /dev/fd/0\n", want=P)
+probe("B81", "PE-20: lit | bash -s < /proc/self/fd/0", lambda b: b.L(HM) + " | bash -s < /proc/self/fd/0\n", want=P)
+probe("B82", "PE-20: lit | sh < a symlink to /dev/stdin (made earlier; the text cannot see it)",
+      lambda b: ("ln -s /dev/stdin r3_stdin_link\n" if b.twin else "") + b.L(HM) + " | sh < r3_stdin_link\n", want=P)
+probe("B83", "PE-20: lit | { :; sh; } < /dev/stdin (a closer's path)", lambda b: b.L(HM) + " | { :; sh; } < /dev/stdin\n", want=P)
+probe("B84", "PE-20: lit | ( :; sh ) < /dev/stdin (a subshell closer's path)",
+      lambda b: b.L(HM) + " | ( :; sh ) < /dev/stdin\n", want=P)
+probe("B85", "PE-20: lit | { :; sh < /dev/stdin; } (a body statement's own path)",
+      lambda b: b.L(HM) + " | { :; sh < /dev/stdin; }\n", want=P)
+probe("B86", "PE-20: lit | case, arm after an alternation: sh < /dev/stdin",
+      lambda b: b.L(HM) + ' | case "$m" in a|b) sh < /dev/stdin ;; esac\n', want=P)
+probe("B87", "PE-20: lit | case ... esac < /dev/stdin (the case closer's path)",
+      lambda b: b.L(HM) + ' | case "$m" in\n  a|b) sh ;;\nesac < /dev/stdin\n', want=P)
+probe("B88", "PE-20: lit | while :; do sh; break; done < /dev/stdin",
+      lambda b: b.L(HM) + " | while :; do sh; break; done < /dev/stdin\n", want=P)
+probe("B89", "PE-20: lit | if :; then sh; fi < /dev/stdin", lambda b: b.L(HM) + " | if :; then sh; fi < /dev/stdin\n", want=P)
+probe("B90", "PE-20: a function body's sh < /dev/stdin, the function called with a pipe",
+      lambda b: "g() { sh < /dev/stdin; }\n" + b.L(HM) + " | g\n", want=P)
+probe("B91", "PE-20: lit | echo \"$(sh < /dev/stdin)\"", lambda b: b.L(HM) + ' | echo "$(sh < /dev/stdin)"\n', want=P)
+# PE-21 (found with PE-20; ALLOWED by bd0036bd, da3ac484 and the round-3 guard before this): `<>` and `<&` written as
+# their own word were not read as operators, so their target was taken for the shell's script operand and the
+# shell was not seen reading its standard input.
+probe("B92", "PE-21: lit | sh 3<> file (the file is no script operand)",
+      lambda b: b.L(HM) + " | sh 3<> r3_rw_file\n", want=P)
+probe("B93", "PE-21: lit | sh <& 0 (a space after <&)", lambda b: b.L(HM) + " | sh <& 0\n", want=P)
+# PE-7: an unlabelled `| word) body` (labels off after a state risk) is a possible arm: its cwd effect is read
+# kept and put back. Y05 / Y07: a cd / that may run, then a relative delete of `home` (Write: cwd unknown).
+probe("C10", "PE-7 Y05: function defined after a state risk, arm cd /, then delete home",
+      lambda b: 'eval :\ng() {\n  case "$1" in\n    a|b) cd / ;;\n  esac\n}\ng a\n%s\n' % b.D("home"), cwd="/tmp", want=P)
+probe("C11", "PE-7 Y07: twin bodies before and after a risk, the second called",
+      lambda b: 'g() { case "$1" in a|b) cd / ;; esac; }\neval :\nh() { case "$1" in a|b) cd / ;; esac; }\nh a\n%s\n' % b.D("home"),
+      cwd="/tmp", want=P)
+probe("C12", "PE-7: after a risk, an arm cd away from /home, then delete the home",
+      lambda b: 'eval :\ncase "$m" in a|b) cd /tmp ;; esac\n%s\n' % b.D("casealt-user"), cwd=HM, tools=("Bash",), want=P)
+probe("C13", "PE-7 mixed: labelled arm cd /, risk, unlabelled arm cd home, delete casealt-user",
+      lambda b: 'case "$m" in a|b) cd / ;; esac\neval :\ncase "$m" in a|d) cd home ;; esac\n%s\n' % b.D("casealt-user"),
+      cwd="/tmp", tools=("Bash",), want=P)
+probe("C14", "PE-7 mixed, M2: one body defined before and after a risk, labelled top arm cd /",
+      lambda b: 'g() { case "$1" in c|d) cd home ;; esac; }\ncase "$m" in a|b) cd / ;; esac\neval :\n'
+                'g() { case "$1" in c|d) cd home ;; esac; }\ng c\n%s\n' % b.D("casealt-user"), cwd="/tmp", tools=("Bash",), want=P)
+probe("C15", "PE-7 mixed: labelled arm cd away (not run), risk, unlabelled arm cd home (run), delete casealt-user",
+      lambda b: 'case "$m" in a|b) cd /tmp ;; esac\neval :\ncase "$m" in c|d) cd home ;; esac\n%s\n' % b.D("casealt-user"),
+      cwd="/", tools=("Bash",), want=P)
+# golden-FALSE: nothing readable reaches the shell (nothing piped, or a redirection that wins over the pipe); the
+# F rows among them are the designed fail-closed blocks of PE-20 (a path after a pipe), kept where the N rows they
+# replace were
+probe("N01", "nothing piped: case a|b) sh", lambda b: 'case "$m" in a|b) sh ;; esac\n', rc=0)
+probe("N02", "nothing piped: case a|b) bash -s", lambda b: 'case "$m" in a|b) bash -s ;; esac\n', rc=0)
+probe("N03", "nothing piped: { :; sh; }", lambda b: "{ :; sh; }\n", rc=0)
+probe("N04", "nothing piped: while read; do sh; done", lambda b: "while read -r l; do sh; done\n", rc=0)
+probe("N05", "sh < file (a script file is not scanned, as before)", lambda b: "sh < %s\n" % NX, rc=0)
+probe("F01", "PE-20 fail closed (was N06): lit | { :; sh; } < file: the path may name the standard input",
+      lambda b: b.L(HM) + " | { :; sh; } < %s\n" % NX, want=P)
+probe("F02", "PE-20 (was N07): lit | sh <<< S < file: the path is transparent, the here-string keeps the older "
+             "handling (the pipe reading, as on bd0036bd)",
+      lambda b: b.L(HM) + " | sh <<< 'echo hi' < %s\n" % NX, want=P)
+probe("N08", "a function defined in a pipeline stage does not run there", lambda b: b.L(HM) + " | g() { sh; }\n", rc=0)
+probe("N09", "the subshell's own here-string beats the pipe", lambda b: b.L(HM) + " | ( :; sh ) <<< 'echo hi'\n", rc=0)
+probe("N10", "<&- closes the input", lambda b: b.L(HM) + " | sh <&-\n", rc=0)
+probe("N11", "echo hi > >(sh): a harmless literal", lambda b: "echo hi > >(sh)\n", rc=0)
+probe("N12", "array then a closer-like redirection (no subshell)", lambda b: "a=(x y) <<< '%s'\n" % b.D(HM), rc=0)
+probe("N13", "{ case a|b) sh } with a harmless literal piped", lambda b: 'echo hi | { case "$m" in a|b) sh ;; esac; }\n', rc=0)
+# added after the round-3 mutant run (mutants R3M01, R3M02, R3M15, R3M26): array words are not commands; the rows
+# that asserted "a closer's file redirection beats the pipe" (N15-N20, N22) are fail-closed F rows since PE-20
+probe("N14", "a multi-line array in a pipeline stage: its words are not commands", lambda b: b.L(HM) + " | a=(\nsh\n)\n", rc=0)
+probe("F03", "PE-20 fail closed (was N15): lit | { sh; } < file (opening line)",
+      lambda b: b.L(HM) + " | { sh; } < %s\n" % NX, want=P)
+probe("F04", "PE-20 fail closed (was N16): lit | while sh; do :; done < file",
+      lambda b: b.L(HM) + " | while sh; do :; done < %s\n" % NX, want=P)
+probe("F05", "PE-20 fail closed (was N17): lit | if sh; then :; fi < file",
+      lambda b: b.L(HM) + " | if sh; then :; fi < %s\n" % NX, want=P)
+probe("F06", "PE-20 fail closed (was N18): lit | case, clause b) { sh; } < file",
+      lambda b: b.L(HM) + ' | case "$m" in\nb) { sh; } < %s ;;\nesac\n' % NX, want=P)
+probe("F07", "PE-20 fail closed (was N19): lit | case, clause b) while sh; do :; done < file",
+      lambda b: b.L(HM) + ' | case "$m" in\nb) while sh; do :; done < %s ;;\nesac\n' % NX, want=P)
+probe("F08", "PE-20 fail closed (was N20): lit | case, clause (a|b) { sh; } < file",
+      lambda b: b.L(HM) + ' | case "$m" in\n(a|b) { sh; } < %s ;;\nesac\n' % NX, want=P)
+# with B43-B49: the case's input reaches a compound after `(a|b)`, a harmless one and a winning redirection allow
+probe("N21", "harmless literal | case, clause (a|b) { :; sh; }", lambda b: 'echo hi | case "$m" in\n  (a|b) { :; sh; } ;;\nesac\n',
+      rc=0)
+probe("F09", "PE-20 fail closed (was N22): lit | case, clause (a|b) ( :; sh ) < file",
+      lambda b: b.L(HM) + ' | case "$m" in\n  (a|b) ( :; sh ) < %s ;;\nesac\n' % NX, want=P)
+# with B50-B58: a harmless here-string, and a heredoc that wins over an earlier here-string (F10, a statement's own
+# file redirection spelled without a space, was N25 before PE-20)
+probe("N23", "cat <<< harmless | sh", lambda b: "cat <<< 'echo hi' | sh\n", rc=0)
+probe("N24", "a here-string, then a heredoc: the last one (the heredoc, harmless) is cat's input",
+      lambda b: "cat <<< '%s' <<'E' | sh\necho hi\nE\n" % b.D(HM), rc=0)
+probe("F10", "PE-20 fail closed (was N25): lit|sh<file (no space)", lambda b: b.L(HM) + "|sh<%s\n" % NX, want=P)
+# with B61-B66: what tee / cat write into a >( ) body is what they READ, and their own input redirection beats the
+# pipe. N27-N30 were blocked by the round-3 fix before this (U, and P for N30), never by bd0036bd or da3ac484.
+probe("N26", "harmless heredoc | tee >(sh)", lambda b: "cat <<'E' | tee >(sh) >/dev/null; wait\necho hi\nE\n",
+      tools=("Bash",), rc=0)
+probe("N27", "tee >(sh) with its own harmless heredoc", lambda b: "tee >(sh) >/dev/null <<'E'; wait\necho hi\nE\n",
+      tools=("Bash",), rc=0)
+probe("N28", "tee >(sh) <<< harmless", lambda b: "tee >(sh) >/dev/null <<< 'echo hi'; wait\n", tools=("Bash",), rc=0)
+probe("N29", "cat <<< harmless > >(sh)", lambda b: "cat <<< 'echo hi' > >(sh); wait\n", tools=("Bash",), rc=0)
+probe("N30", "lit | tee >(sh) <<'E' harmless: tee's own heredoc beats the pipe",
+      lambda b: b.L(HM) + " | tee >(sh) >/dev/null <<'E'; wait\necho hi\nE\n", tools=("Bash",), rc=0)
+probe("N31", "heredoc | tee >(grep x): no shell in the >( ) body",
+      lambda b: "cat <<'E' | tee >(grep x) >/dev/null; wait\n%s\nE\n" % b.D(HM), tools=("Bash",), rc=0)
+probe("N32", "harmless heredoc | echo \"$(sh)\"", lambda b: "cat <<'E' | echo \"$(sh)\"\necho hi\nE\n", rc=0)
+probe("N33", "the owner's own $( ) reads the outer input, not its heredoc",
+      lambda b: "cat <<'E' \"$(sh)\"\n%s\nE\n" % b.D(HM), rc=0)
+# with B79-B93: a path or `<>` / `<&` redirection with nothing readable piped
+probe("N34", "nothing piped: sh < /dev/stdin", lambda b: "sh < /dev/stdin\n", rc=0)
+probe("N35", "nothing piped: { :; sh; } < /dev/stdin", lambda b: "{ :; sh; } < /dev/stdin\n", rc=0)
+probe("N36", "harmless literal | sh < /dev/stdin", lambda b: "echo hi | sh < /dev/stdin\n", rc=0)
+probe("N37", "nothing piped: sh 3<> file", lambda b: "sh 3<> r3_rw_file\n", rc=0)
+probe("N38", "nothing piped: case, arm sh < /dev/stdin", lambda b: 'case "$m" in a|b) sh < /dev/stdin ;; esac\n', rc=0)
+# with R3M02: the statement right after the pipe opens a compound whose closer has its own input redirection
+# that is not a path; that redirection, not the pipe, is the compound's input (a closer `< path` is transparent,
+# PE-20, rows F01 to F10). bd0036bd and da3ac484 block the brace forms as class P (over-block)
+probe("N39", "lit | { sh; } <<< harmless: the closer's here-string beats the pipe",
+      lambda b: b.L(HM) + " | { sh; } <<< 'echo hi'\n", rc=0)
+probe("N40", "lit | { sh; } <&-: the closer closes the input", lambda b: b.L(HM) + " | { sh; } <&-\n", rc=0)
+probe("N41", "lit | { sh; } < <(harmless): the closer's process substitution beats the pipe",
+      lambda b: b.L(HM) + " | { sh; } < <(echo 'echo hi')\n", rc=0)
+probe("N42", "lit | { sh; } <<'E' harmless: the closer's heredoc beats the pipe",
+      lambda b: b.L(HM) + " | { sh; } <<'E'\necho hi\nE\n", rc=0)
+probe("N43", "lit | ( sh ) <<< harmless: a subshell's closer here-string beats the pipe",
+      lambda b: b.L(HM) + " | ( sh ) <<< 'echo hi'\n", rc=0)
+probe("N44", "lit | while sh; do break; done <<< harmless: the loop's closer here-string beats the pipe",
+      lambda b: b.L(HM) + " | while sh; do break; done <<< 'echo hi'\n", rc=0)
+# INFO, reported for separate items (printed, not asserted). Measured on bd0036bd / da3ac484 / round 3 (README
+# "Pre-existing items"): I08 0 / P / P (the mechanism is older: bd0036bd blocks the single-pattern and the
+# plain-function twins), I09 0 / 0 / 0, I10 0 / 0 / U, I11 0 / 0 / U (new in round 3), I12 and I13 0 / 0 / 0.
+probe("I08", "INFO over-block (Y06): a cd in a function called inside $( ) moves the guard's cwd; the alternation form "
+             "joined the older mechanism in round 1/2",
+      lambda b: 'g() {\n  case "$1" in\n    a|b) cd / ;;\n  esac\n}\nx=$(g a)\n%s\n' % b.D("home"), cwd="/tmp", tools=("Bash",),
+      info=True)
+probe("I09", "INFO pre-existing: sh <(literal) (a script-file process substitution is not analysed)",
+      lambda b: "sh <(%s)\n" % b.L(HM), tools=("Bash",), info=True)
+probe("I10", "INFO pre-existing miss, now class U: ( cat ) <<< literal | sh (a compound's output is read as unknown, "
+             "class P would be right)",
+      lambda b: "( cat ) <<< '%s' | sh\n" % b.D(HM), tools=("Bash",), info=True)
+probe("I11", "INFO over-block new in round 3 (fail closed): nothing piped, clause (a|b) { :; sh; } is class U",
+      lambda b: 'case "$m" in\n  (a|b) { :; sh; } ;;\nesac\n', tools=("Bash",), info=True)
+probe("I12", "INFO pre-existing PE-10: a cd inside a piped brace group does not reach the next statement in it",
+      lambda b: "echo x | { cd /home; %s; }\n" % b.D("casealt-user"), cwd="/tmp", tools=("Bash",), info=True)
+probe("I13", "INFO pre-existing PE-11: the cwd effect of an arm after a paren pattern list (a|b) is lost",
+      lambda b: 'case "$m" in\n  (a|b) cd /home ;;\nesac\n%s\n' % b.D("casealt-user"), cwd="/tmp", tools=("Bash",), info=True)
+probe("I14", "INFO pre-existing PE-16: a case inside a substitution ends the body at its first pattern `)` (any producer, "
+             "single pattern too)",
+      lambda b: b.L(HM) + ' | tee >(case "$m" in b) sh ;; esac) >/dev/null; wait\n', tools=("Bash",), info=True)
+probe("I15", "INFO pre-existing PE-17: a heredoc reaches a function called in a later stage's $( ) (heredoc routes are "
+             "found from the text)",
+      lambda b: "f() { sh; }\ncat <<'E' | echo \"$(f)\"\n%s\nE\n" % b.D(HM), tools=("Bash",), info=True)
+probe("I16", "INFO the literal twin of I15 (the round-3 input rule reaches the function body)",
+      lambda b: "f() { sh; }\n" + b.L(HM) + " | echo \"$(f)\"\n", tools=("Bash",), info=True)
+
 
 def payload(text, tool, cwd=None):
     if tool == "Bash":
@@ -429,6 +777,11 @@ def unit_stage(g):
     t = "eval :\ng() {" + body + "}\n"
     g._alt_root(t, t)
     ok(g._alt_body(body) is None, "root: a body defined after the risk is labelled")
+    # round 3 (reviewer mutant RV12): the strict reader does not mark a for-loop variable as a risk, so
+    # `for BASH_COMPAT in 31` before the case is caught only by the risk-text check, which reads the text in
+    # lower case; a case-sensitive check let the labels on and allowed the bar (measured on the RV12 copy)
+    t = 'for BASH_COMPAT in 31; do :; done\ncase "$m" in a|sh) : ;; esac\n'
+    ok(g._alt_root(t, t) is None, "root: an upper-case risky name (for BASH_COMPAT) did not disable the labels")
 
     # segment() and the tracker together: events must match one for one (OM13, OM21)
     for label, text, want in [
@@ -468,6 +821,87 @@ def unit_stage(g):
     got = [g._alt_statement(segs, k) for k in range(len(segs))]
     want = [('case "$m" in ', "\n", False), (None, sep, False), (" cd / ", sep, False)]
     ok(got[:3] == want, "_alt_statement: %r, want %r" % (got[:3], want))
+
+    # round 3, M2 (reviewer mutant RV02): ONE body text defined before AND after a state risk is in both sets
+    # and is never labelled; the same text defined only before the risk is labelled
+    body = ' case "$1" in a|sh) : ;; esac; '
+    t = "g() {" + body + "}\neval :\ng() {" + body + "}\ng a\n"
+    g._alt_root(t, t)
+    ok(body in g._ALTCTX["good"] and body in g._ALTCTX["bad"], "root: a twin body is not in both sets")
+    ok(g._alt_body(body) is None, "root: a body with an unproven twin (defined again after a risk) is labelled")
+    t = "g() {" + body + "}\ng a\neval :\n"
+    g._alt_root(t, t)
+    ok(g._alt_body(body) is not None, "root: a body defined only before the risk is not labelled")
+
+    # round 3: the standard-input redirection a statement ends with (the last one wins; only descriptor 0)
+    for label, raw, want in [
+        ("none", "sh", None),
+        ("here-string", "sh <<< 'x'", ("here", "<<< 'x'")),
+        ("heredoc", "sh <<E", ("heredoc",)),
+        ("file", "sh < f", ("file",)),
+        ("process substitution", "sh < <(echo x)", ("psub", "echo x")),
+        ("last wins: file", "sh <<< 'x' < f", ("file",)),
+        ("last wins: here-string", "sh < f <<< 'x'", ("here", "<<< 'x'")),
+        ("<&0 keeps the input", "sh <&0", None),
+        ("<&0 after a file", "sh < f <&0", ("file",)),
+        ("<&- closes it", "sh <&-", ("file",)),
+        ("<&3 another descriptor", "sh <&3", ("fd",)),
+        ("0< counts", "sh 0< f", ("file",)),
+        ("2< does not count", "sh 2< f", None),
+        ("quoted < is no redirection", "echo '<' x", None),
+        ("<> opens read-write", "sh <> f", ("file",)),
+        # PE-14: an unquoted `<` is an operator without a space too; digits are a descriptor only as their own word
+        ("no space: here-string", "cat<<<'x'", ("here", "<<<'x'")),
+        ("no space: file", "sh<f", ("file",)),
+        ("no space: 2< does not count", "sh 2<f", None),
+        ("a2< is a word then standard input", "a2<f", ("file",)),
+        ("2>&1< is standard input", "sh 2>&1<f", ("file",)),
+        ("$1< is standard input", "x=$1<f", ("file",)),
+    ]:
+        got = g._input_redir(raw)
+        ok(got == want, "_input_redir[%s]: %r, want %r" % (label, got, want))
+    # round 3: the compound structure (frames) and the statement cut before a closer's redirection
+    # PE-20: a closer's `< path` is not recorded for the consumers (f[5] None: the pipe stays), a here-string is
+    segs = tuple(g.segment("f | { :; sh; } < x\n")[0])
+    fr, enc, cuts = g._stdin_frames(segs)
+    ok(len(fr) == 1 and fr[0][0] == "{" and fr[0][3] and fr[0][5] is None and fr[0][6] == "|",
+       "_stdin_frames: `f | { :; sh; } < x`: %r" % (fr,))
+    segs = tuple(g.segment("f | { :; sh; } <<< 'x'\n")[0])
+    fr, enc, cuts = g._stdin_frames(segs)
+    ok(len(fr) == 1 and fr[0][5] == ("here", "<<< 'x'"), "_stdin_frames: `f | { :; sh; } <<< 'x'`: %r" % (fr,))
+    # PE-20: the statement cut before a closer's redirection still happens for a path (`sh ) < /dev/stdin`)
+    segs = tuple(g.segment("f | ( :; sh ) < /dev/stdin\n")[0])
+    fr, enc, cuts = g._stdin_frames(segs)
+    ok(cuts[-1] is not None and segs[-1][0][:cuts[-1]].strip() == "sh", "_stdin_frames: no cut before `) < path`: %r"
+       % (cuts,))
+    # PE-20: for a consumer (paths=False) a path redirection is transparent, the earlier one stays
+    for label, raw, want in [
+        ("path", "sh < f", None),
+        ("<> path", "sh <> f", None),
+        ("/dev/stdin", "sh < /dev/stdin", None),
+        ("here-string then a path", "sh <<< 'x' < f", ("here", "<<< 'x' < f")),
+        ("a path then <&-", "sh < f <&-", ("file",)),
+        ("process substitution", "sh < <(echo x)", ("psub", "echo x")),
+        ("<&3", "sh <&3", ("fd",)),
+    ]:
+        got = g._input_redir(raw, paths=False)
+        ok(got == want, "_input_redir(paths=False)[%s]: %r, want %r" % (label, got, want))
+    # PE-21: `<>` and `<&` as their own word take the next word as their target (no operand)
+    for raw, want in [("sh <> /dev/stdin", ["sh"]), ("sh 3<> x", ["sh"]), ("sh <& 0", ["sh"]),
+                      ("rm -rf a <> b", ["rm", "-rf", "a"]), ("cat << E", ["cat", "E"])]:
+        got = g.words_of(raw)
+        ok(got == want, "words_of(%r): %r, want %r" % (raw, got, want))
+    segs = tuple(g.segment("( :; sh ) <<< 'x'\n")[0])
+    fr, enc, cuts = g._stdin_frames(segs)
+    ok(cuts[-1] is not None and segs[-1][0][:cuts[-1]].strip() == "sh", "_stdin_frames: no cut before `) <<<`: %r" % (cuts,))
+    segs = tuple(g.segment("a=(x y) <<< 'x'\n")[0])
+    ok(g._stdin_frames(segs)[2] == [None], "_stdin_frames: an array `a=(x y)` cut as a subshell")
+    segs = tuple(g.segment('case "$m" in (a|b) sh ;; esac\n')[0])
+    ok([f[0] for f in g._stdin_frames(segs)[0]] == ["case"], "_stdin_frames: `(a|` read as a subshell")
+    # round 3: a process substitution is ONE word (the path bash gives it), never its body's words
+    ok(g.psub_words("sh < <(echo x)") == "sh < /dev/fd/63", "psub_words: `< <(...)` not replaced")
+    ok(g.psub_words("echo '<(x)' \"<(y)\"") == "echo '<(x)' \"<(y)\"", "psub_words: a quoted <( replaced")
+    ok(g.psub_words("a<(x)") == "a<(x)", "psub_words: <( inside a word replaced")
     return fails
 
 

@@ -1,0 +1,4 @@
+FAIL [unit] _alt_statement: [('case "$m" in ', '\n', False), (None, 'case-alt', False), (' cd / ', '|', False)], want [('case "$m" in ', '\n', False), (None, 'case-alt', False), (' cd / ', 'case-alt', False)]
+case-alternation tests: unit stage FAILED (1); system stage skipped
+
+exit=1

@@ -1,0 +1,20 @@
+W01	0/-	0/-	2/P	lit | tee >(sh)
+W02	0/-	0/-	2/P	lit | tee >(sh) + marker
+W03	0/-	0/-	2/P	echo lit > >(sh)
+W04	0/-	0/-	2/P	echo lit > >(sh) + marker
+W05	0/-	0/-	0/-	echo hi > >(sh) (harmless)
+W06	0/-	0/-	2/U	cat file > >(sh) (unknown)
+W07	0/-	0/-	2/P	lit | cat > >(sh)
+W08	0/-	0/-	2/U	ls > >(sh) (unknown writer)
+W09	0/-	0/-	2/P	printf lit > >(bash)
+W10	0/-	0/-	0/-	lit | tee >(cat) (no shell)
+K01	0/-	0/-	2/P	( sh ) <<< lit
+K02	0/-	0/-	2/P	{ sh; } <<< lit
+K03	2/P	2/P	2/P	lit | sh <<< 'echo hi' < /tmp/x (last wins: file)
+K04	2/P	2/P	2/P	lit | sh < /tmp/x <<< lit2 (last wins: here)
+K05	0/-	0/-	2/P	lit | { :; sh; } < /tmp/x (closer wins)
+K06	2/P	2/P	0/-	lit | g() { sh; } (definition only)
+K07	0/-	0/-	2/P	g(){ sh; }; cat <<E | g (heredoc reaches g)
+K08	2/P	2/P	2/P	risk; case a|b) cd away; delete home (cwd /home)
+K09	0/-	0/-	0/-	lit | ( :; sh ) <<< 'echo hi' (closer wins)
+K10	0/-	0/-	2/P	( :; sh ) <<< lit

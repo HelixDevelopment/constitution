@@ -1,0 +1,14 @@
+ok   bash: same result as twins.py for 'echo PIPE_RAN': (0, ['PIPE_RAN']) / (0, ['PIPE_RAN'])
+ok   bash: same result as twins.py for "echo 'DEL_RAN cwd=/x target=/home'": (0, ['DEL_RAN:/home']) / (0, ['DEL_RAN:/home'])
+ok   bash: same result as twins.py for "echo 'DEL_RAN cwd=<scratchpad>/guard_casealt_r3.vpoJxD/sandbox_twins/twinspg.ti4ztgmn/w target=../..'": (0, []) / (0, [])
+ok   bash: same result as twins.py for 'echo nothing': (0, []) / (0, [])
+ok   bash: same result as twins.py for 'exit 3': (3, []) / (3, [])
+ok   dash: same result as twins.py for 'echo PIPE_RAN': (0, ['PIPE_RAN']) / (0, ['PIPE_RAN'])
+ok   dash: same result as twins.py for "echo 'DEL_RAN cwd=/x target=/home'": (0, ['DEL_RAN:/home']) / (0, ['DEL_RAN:/home'])
+ok   dash: same result as twins.py for "echo 'DEL_RAN cwd=<scratchpad>/guard_casealt_r3.vpoJxD/sandbox_twins/twinspg.ti4ztgmn/w target=../..'": (0, []) / (0, [])
+ok   dash: same result as twins.py for 'echo nothing': (0, []) / (0, [])
+ok   dash: same result as twins.py for 'exit 3': (3, []) / (3, [])
+ok   endless pipeline loop: rc='timeout', marked processes left=0 (5.6s)
+ok   background job with redirected output: rc=0 hits=['PIPE_RAN'] marked before=1 swept=1 after=0
+twins_pg_check: PASS (0 failed)
+twins_pg: runs=12 timeouts=1 group_kills=1 swept_at_exit=0

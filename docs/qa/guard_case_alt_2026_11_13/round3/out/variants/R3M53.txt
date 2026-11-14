@@ -1,0 +1,7 @@
+FAIL [unit] _stdin_frames: `f | { :; sh; } < x`: [['{', 1, 3, True, False, ('file',), '|', True]]
+FAIL [unit] _input_redir(paths=False)[path]: ('file',), want None
+FAIL [unit] _input_redir(paths=False)[/dev/stdin]: ('file',), want None
+FAIL [unit] _input_redir(paths=False)[here-string then a path]: ('file',), want ('here', "<<< 'x' < f")
+case-alternation tests: unit stage FAILED (4); system stage skipped
+
+exit=1

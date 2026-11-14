@@ -1,0 +1,787 @@
+diff --git a/scripts/hooks/guard-destructive-paths.py b/scripts/hooks/guard-destructive-paths.py
+index 935458a6..1abee209 100755
+--- a/scripts/hooks/guard-destructive-paths.py
++++ b/scripts/hooks/guard-destructive-paths.py
+@@ -1132,6 +1132,9 @@ class _AltTrack:
+                 self.agree = False
+ 
+     def ok(self, pos):
++        # Defensive (round-2 review N1, mutant RV01 equivalent): segment() notes the bar's event right before
++        # it asks ok(), so while `agree` holds the latest event IS this bar. The check is kept so that ok()
++        # stays correct for any other caller or call order; do not remove it on sight (§11.4.124).
+         return (self.agree and pos < self.cap and pos in self.bars and self.k > 0
+                 and self.events[self.k - 1] == ("sep", pos, "|"))
+ 
+@@ -1143,8 +1146,13 @@ _ALTCTX = {"off": True, "good": frozenset(), "bad": frozenset()}
+ # (the body may run), and `a|b) cd /tmp/x ;;` run from /home then a delete of the home (the body may NOT
+ # run, which the old reading caught). So when a labelled arm body moves the working directory, run()
+ # analyses the text a second time with every such body's cwd put back, and the findings of both readings
+-# count. "restore" selects the second reading; "moved" records that one is needed.
+-_ALT_ARM = {"restore": False, "moved": False}
++# count. "restore" selects the second reading; "moved" records that one is needed. Round 3 (PE-7): an
++# UNLABELLED `| word) body` stage (a possible arm the labels did not prove) is read the other way round:
++# cwd put back in the first reading ("mrestore"), kept in the second ("mmoved" records that one is needed).
++# When arms of BOTH kinds moved the cwd, the two readings in which the kinds agree (all kept, all put back)
++# are added, so every combination of the two kinds is read. Known limit (PE-5, pre-existing): the readings
++# are per kind, not per arm, so two arms of the SAME kind are read only both kept or both put back.
++_ALT_ARM = {"restore": False, "mrestore": True, "moved": False, "mmoved": False}
+ 
+ 
+ def _alt_root(text, raw):
+@@ -1198,12 +1206,250 @@ def _alt_statement(segs, k):
+     if nxt:
+         m = _ALT_FIRST_RE.fullmatch(seg_text)
+         head = m.group(1) if m else None
++        # Defensive (round-2 review N1, mutant RV11 equivalent): the narrow gate labels a first bar only after a
++        # header that ends in `in` or a lone pattern word, so `head` already fits; kept so a shape the gate
++        # might admit later still falls back to the pipe reading. Do not remove it on sight (§11.4.124).
+         if head is not None and (not head or head[-1] in " \t\n") and (not head.strip() or head.split()[-1] == "in"):
+             return (head if head.strip() else None), sep, False
+         return seg_text, sep, True
+     return seg_text, sep, False
+ 
+ 
++# ---- standard input of statements inside compound commands (round 3, review C1 and PE-6) ----
++# segment() returns a flat list of statements, so only a statement whose OWN separator is `|` / `|&` used to
++# see the producer that feeds it. Bash gives every statement inside a compound command (`{ }`, `( )`, `if`,
++# `while`, `until`, `for`, `select`, `case`, and a function body at the call) the compound's standard input
++# unless the statement redirects its own. A pipe into the compound (`P | { ...; }`, `P | case ... esac`), a
++# here-string / heredoc / `< <(P)` / `< file` on its closer (`} <<< S`, `esac < <(P)`, `done <<E`) and the
++# input of a function call reach every statement of the body, every arm of a case (labelled alternation arms
++# included) and every condition. _stdin_frames() rebuilds the compound structure of a statement list;
++# _analyse() hands each statement the input of its innermost compound that has one (one rule, all kinds).
++_STRUCT_TOKEN_RE = re.compile(r"\(\(|\)\)|[()]|\d*(?:<<<|<<-?|<>|<&|>&|>>|&>>?|<|>)|[^\s()<>]+")
++# an unquoted `<` is an operator wherever it stands (`cat<<<S`, `sh<file`); digits before it name the descriptor
++# only when they start a word of their own (`2<x`; in `a2<x` and `2>&1<x` the input is standard input)
++_REDIR_IN_RE = re.compile(r"(?:(?<![\w$&<>])(\d+))?(?<![<>&])(<<<|<<-?|<>|<&|<)")
++_FRAME_CLOSE = {"}": ("{",), "fi": ("if",), "done": ("while", "until", "for", "select"), "esac": ("case",),
++                ")": ("(",)}
++
++
++def _blank_struct(s):
++    """`s` with quoted strings, `${...}`, `$(...)`, `<(...)`, `>(...)`, `$((...))` and backticks replaced by
++    `_` of the same length: what is left are the words and operators that give the statement its structure,
++    at the positions they have in `s`."""
++    out, i, n = list(s), 0, len(s)
++
++    def blank(a, b):
++        for k in range(a, min(b, n)):
++            out[k] = "_"
++    while i < n:
++        c = s[i]
++        if c == "\\":
++            blank(i, i + 2)
++            i += 2
++            continue
++        if c == "'":
++            j = s.find("'", i + 1)
++            j = n if j < 0 else j + 1
++            blank(i, j)
++            i = j
++            continue
++        if c == "$" and s.startswith("$'", i):
++            j = ansic_end(s, i)
++            blank(i, j)
++            i = j
++            continue
++        if s.startswith("${", i):
++            j = plain_param_span(s, i)
++            if j != -1:
++                blank(i, j)
++                i = j
++                continue
++        if s.startswith("$(", i) or (c in "<>" and s.startswith("(", i + 1)):
++            j = matching_paren(s, i + 2)
++            j = n if j == -1 else j
++            blank(i, j)
++            i = j
++            continue
++        if c == '"' or c == "`":
++            j = i + 1
++            while j < n and s[j] != c:
++                if s[j] == "\\":
++                    j += 2
++                    continue
++                if c == '"' and s.startswith("$(", j):
++                    k = matching_paren(s, j + 2)
++                    j = n if k == -1 else k
++                    continue
++                j += 1
++            j = min(n, j + 1)
++            blank(i, j)
++            i = j
++            continue
++        i += 1
++    return "".join(out)
++
++
++def _input_redir(raw, blank=None, paths=True):
++    """The LAST standard-input redirection in `raw` (bash applies them left to right, the last one wins):
++    ("here", text from `<<<` on), ("heredoc",), ("psub", body of `< <(...)`), ("file",) for `< file`, `<>`
++    and `<&-`, ("fd",) for `<&N` (another descriptor: unknown content); `<&0` changes nothing and is
++    skipped. None when there is none. Only file descriptor 0 counts (`2<x` is not standard input).
++    paths=False (the reading of a CONSUMER, a shell that runs what it reads): `< path` and `<> path` are skipped
++    like `<&0`, because a path may name the standard input the command already has (`/dev/stdin`, `/dev/fd/0`,
++    `/proc/self/fd/0`, or a symlink to one, which the text cannot rule out): `P | sh < /dev/stdin` runs P, and
++    `sh <<< S < /dev/stdin` runs S (round 3, PE-20). A regular script file is still not scanned (as before)."""
++    if "<" not in raw:
++        return None
++    if blank is None:
++        blank = _blank_struct(raw)
++    if "<" not in blank:
++        return None
++    last = None
++    for m in _REDIR_IN_RE.finditer(blank):
++        if (m.group(1) or "0") != "0":
++            continue
++        op = m.group(2)
++        if op == "<<<":
++            last = ("here", raw[m.start(2):])
++        elif op.startswith("<<"):
++            last = ("heredoc",)
++        elif op == "<":
++            k = m.end(2)
++            while k < len(raw) and raw[k] in " \t":
++                k += 1
++            if raw.startswith("<(", k):
++                j = matching_paren(raw, k + 2)
++                last = ("psub", raw[k + 2:(len(raw) if j == -1 else j - 1)])
++            elif paths:
++                last = ("file",)
++        elif op == "<&":
++            arg = raw[m.end(2):].lstrip(" \t")
++            if re.match(r"0(?![0-9A-Za-z_])", arg):
++                continue  # `<&0`: standard input stays what it was
++            last = ("file",) if arg.startswith("-") else ("fd",)
++        elif paths:
++            last = ("file",)  # `<> path`
++    return last
++
++
++def _skip_case_pattern(toks, i):
++    """Index after a case pattern `(? word... )` that starts at toks[i], or None when there is none."""
++    j = i + 1 if i < len(toks) and toks[i][0] == "(" else i
++    k = j
++    while k < len(toks) and toks[k][0] not in ("(", ")", "((", "))"):
++        k += 1
++    if k > j and k < len(toks) and toks[k][0] == ")" and toks[j][0] != "esac":
++        return k + 1
++    return None
++
++
++@functools.lru_cache(maxsize=256)
++def _stdin_frames(segs):
++    """The compound commands of a statement list (segs: tuple of (text, separator)). Returns (frames, enc,
++    cuts): frames[f] = [kind, open index, close index or None, lead, fdef, closer redirection, separator of
++    the opening statement, opened before a command word]; enc[k] = ids of the frames that enclose statement
++    k, outermost first; cuts[k] = offset in segs[k] where statement k ends because a compound closer with an
++    input redirection follows it in the same text (`sh ) <<< S`: the here-string is the subshell's, not
++    sh's), else None. `lead`: the frame is the first one its statement opens before any command word, so a
++    pipe into that statement feeds it; `fdef`: a function body (it runs at the call, with the caller's
++    input, never here)."""
++    frames, stack, enc, cuts = [], [], [], []
++    st = {"k": 0, "sep": "", "cmd": False, "fdef": False, "opened": 0, "here": None}
++
++    def push(kind):
++        frames.append([kind, st["k"], None, not st["cmd"] and st["opened"] == 0, st["fdef"], None, st["sep"],
++                       not st["cmd"]])
++        st["opened"] += 1
++        st["fdef"] = False
++        stack.append(len(frames) - 1)
++        st["here"].append(len(frames) - 1)
++
++    def pop(tok, raw, blank, end):
++        want = _FRAME_CLOSE[tok]
++        for d in range(len(stack) - 1, -1, -1):
++            if frames[stack[d]][0] in want:
++                fid = stack[d]
++                frames[fid][5] = _input_redir(raw[end:], blank[end:], paths=False)  # read by consumers only
++                for x in stack[d:]:
++                    frames[x][2] = st["k"]
++                del stack[d:]
++                return fid
++        return None
++
++    for k, (raw, sep) in enumerate(segs):
++        blank = _blank_struct(raw)
++        toks = [(m.group(0), m.end()) for m in _STRUCT_TOKEN_RE.finditer(blank)]
++        st.update(k=k, sep=sep, cmd=False, fdef=False, opened=0, here=list(stack))
++        start, closed, i, cut = True, False, 0, None
++        if stack and frames[stack[-1]][0] == "case":
++            j = _skip_case_pattern(toks, 0)  # a clause starts with its pattern: `b)`, `(b)`, `x|y)` (split)
++            if j is not None:
++                i = j
++            elif toks and toks[0][0] == "(":
++                i = len(toks)  # `(a|`: a pattern list that a bar continues, never a subshell
++        while i < len(toks):
++            tok, end = toks[i]
++            i += 1
++            if not start:
++                if tok == ")" or (closed and tok in _FRAME_CLOSE):
++                    fid = pop(tok, raw, blank, end)  # `sh )` ends a subshell; `} }`, `done )` close two
++                    # the cut asks for ANY input redirection: a path counts here though f[5] skips it (PE-20)
++                    if (cut is None and not closed and fid is not None
++                            and _input_redir(raw[end:], blank[end:]) is not None
++                            and (frames[fid][1] < k or frames[fid][7])):
++                        cut = end - len(tok)  # `sh ) <<< S` (not an array `a=(x) <<< S`)
++                elif tok == "(" and not closed:
++                    push("(")  # an array `a=(`, a nested `( (`: kept balanced with its `)`
++                continue
++            if tok in ("!", "then", "do", "else", "elif"):
++                continue
++            if tok == "time":
++                if i < len(toks) and toks[i][0] == "-p":
++                    i += 1
++                continue
++            if tok in ("if", "while", "until", "{", "("):
++                push(tok)
++                continue
++            if tok in ("for", "select"):
++                push(tok)
++                while i < len(toks) and toks[i][0] != "do":
++                    i += 1  # `NAME in words` / `((init; test; step))` is no command
++                continue
++            if tok == "case":
++                push("case")
++                while i < len(toks) and toks[i][0] != "in":
++                    i += 1
++                j = _skip_case_pattern(toks, i + 1)
++                if j is None and i + 1 < len(toks) and toks[i + 1][0] == "(":
++                    j = len(toks)  # `case x in (a|`: the pattern list goes on after the bar
++                i = j if j is not None else i + 1
++                continue
++            if tok in _FRAME_CLOSE:
++                pop(tok, raw, blank, end)
++                start, closed = False, True
++                continue
++            if tok == "((":
++                while i < len(toks) and toks[i][0] != "))":
++                    i += 1  # an arithmetic command, not a subshell
++                i += 1
++                start, st["cmd"] = False, True
++                continue
++            if tok == "function" and i < len(toks):
++                i += 1
++                if i + 1 < len(toks) and toks[i][0] == "(" and toks[i + 1][0] == ")":
++                    i += 2
++                st["fdef"] = True
++                continue
++            if i + 1 < len(toks) and toks[i][0] == "(" and toks[i + 1][0] == ")" \
++                    and re.fullmatch(r"[A-Za-z_][\w:.-]*", tok):
++                i += 2
++                st["fdef"] = True
++                continue
++            start, st["cmd"] = False, True
++        enc.append(tuple(st["here"]))
++        cuts.append(cut)
++    return frames, enc, cuts
++
+ def segment(text, alt=None):
+     segs, heredocs, comments, problems = [], [], [], []
+     i, n = 0, len(text)
+@@ -1408,6 +1654,13 @@ def segment(text, alt=None):
+         while k < len(segs) and segs[k][1].strip() in ("|", "|&"):
+             stages.append(segs[k][0])
+             k += 1
++        if k > k0 + 1:
++            # a pipeline stage that opens a compound command (`cat <<E | while read -r l; do sh; done`)
++            # passes the heredoc to every statement inside it (round 3, PE-6)
++            frames = _stdin_frames(tuple(segs))[0]
++            for f in frames:
++                if k0 < f[1] < k and f[3] and not f[4]:
++                    stages.extend(segs[m][0] for m in range(f[1] + 1, len(segs) if f[2] is None else f[2] + 1))
+         # a heredoc on a compound command's closer (`{ sh; } <<E`, `done <<E`, `fi <<E`, `) <<E`)
+         # feeds the statements INSIDE the block: bind it to them
+         first = otext.strip().split(None, 1)[0] if otext.strip() else ""
+@@ -1437,6 +1690,12 @@ def _bt_unescape(body):
+ 
+ 
+ def balanced_subst(text):
++    return [b for b, _out in _balanced_subst_cached(text)]
++
++
++def balanced_subst_kinds(text):
++    """(body, writer-fed) pairs: writer-fed is True for `>(...)`, whose standard input is what the outer
++    command writes into it; a `$(...)`, backtick or `<(...)` body reads the outer statement's input."""
+     return list(_balanced_subst_cached(text))
+ 
+ 
+@@ -1483,9 +1742,9 @@ def _balanced_subst_cached(text):
+             start = i + 2
+             k = matching_paren(text, start)
+             if k == -1:
+-                out.append(text[start:])
++                out.append((text[start:], c == ">"))
+                 break
+-            out.append(text[start:k - 1])
++            out.append((text[start:k - 1], c == ">"))
+             i = k
+             continue
+         if c == "`":
+@@ -1493,9 +1752,9 @@ def _balanced_subst_cached(text):
+             while j < n and text[j] != "`":
+                 j += 2 if text[j] == "\\" else 1
+             if j >= n:
+-                out.append(_bt_unescape(text[i + 1:]))
++                out.append((_bt_unescape(text[i + 1:]), False))
+                 break
+-            out.append(_bt_unescape(text[i + 1:j]))
++            out.append((_bt_unescape(text[i + 1:j]), False))
+             i = j + 1
+             continue
+         i += 1
+@@ -1598,7 +1857,7 @@ def _in_quotes(text, pos):
+ # --------------------------------------------------------------------------
+ # Words
+ # --------------------------------------------------------------------------
+-CASE_RE = re.compile(r"^\s*case\b.*?\bin\b\s+[^\s()]*\)\s*")
++CASE_RE = re.compile(r"^\s*case\b.*?\bin\b\s+\(?[^\s()]*\)\s*")  # `(b)`: a pattern may start with `(`
+ ARM_RE = re.compile(r"^\s*[\w*?\[\]|.\-'\"]+\)\s+")
+ FUNC_RE = re.compile(r"^\s*(?:function\s+)?[A-Za-z_][\w:.-]*\s*\(\)\s*")
+ FUNCKW_RE = re.compile(r"^\s*function\s+[A-Za-z_][\w:.-]*\s*")
+@@ -1774,6 +2033,53 @@ def subst_placeholders(s):
+     return "".join(out)
+ 
+ 
++_PSUB_WORD = "/dev/fd/63"
++
++
++def psub_words(s):
++    """Replace every unquoted process substitution `<(...)` / `>(...)` that starts a word with the path
++    bash gives it, so it is ONE word: `sh < <(P)` reads as `sh < /dev/fd/63` (a redirection the word
++    splitter drops), `diff <(a) <(b)` as two path words. Before round 3 the body leaked into the words
++    (`sh < <(echo x)` gave `sh x)`), which hid a stdin shell and made words out of quoted text. The
++    bodies themselves are analysed separately (balanced_subst). Linear; an unterminated one stops the pass."""
++    if "<(" not in s and ">(" not in s:
++        return s
++    out, i, n, dq = [], 0, len(s), False
++    while i < n:
++        c = s[i]
++        if c == "\\" and i + 1 < n:
++            out.append(s[i:i + 2])
++            i += 2
++            continue
++        if not dq and c == "'":
++            j = s.find("'", i + 1)
++            if j < 0:
++                out.append(s[i:])
++                break
++            out.append(s[i:j + 1])
++            i = j + 1
++            continue
++        if not dq and s.startswith("$'", i):
++            j = ansic_end(s, i)
++            out.append(s[i:j])
++            i = j
++            continue
++        if c == '"':
++            dq = not dq
++        elif (not dq and c in "<>" and i + 1 < n and s[i + 1] == "("
++              and (i == 0 or s[i - 1] in " \t\n;|&(")):
++            j = matching_paren(s, i + 2)
++            if j < 0:
++                out.append(s[i:])
++                break
++            out.append(_PSUB_WORD)
++            i = j
++            continue
++        out.append(c)
++        i += 1
++    return "".join(out)
++
++
+ _LONG_RUN = 512
+ _LONG_RUN_RE = re.compile(r"[^\s'\"\\\x02\x03]{%d,}" % _LONG_RUN)
+ _LONG_PH_RE = re.compile(r"\x02(\d+)\x03")
+@@ -1782,7 +2088,7 @@ _LONG_PH_RE = re.compile(r"\x02(\d+)\x03")
+ @functools.lru_cache(maxsize=512)
+ def _words_of_cached(seg):
+     s = clean_segment(seg)
+-    s = subst_placeholders(s)
++    s = psub_words(subst_placeholders(s))
+     s = _IFS_RE.sub(" ", s)
+     s = decode_ansic(s)
+     s = arrays_flat(s)
+@@ -1810,7 +2116,9 @@ def _words_of_cached(seg):
+         if skip:
+             skip = False
+             continue
+-        if re.fullmatch(r"\d*(?:>>?|<<<|<|&>>?|>&)", x):
++        # an operator spelled as its own word takes the next word as its target (`sh <> /dev/stdin`, `sh 3<> f`,
++        # `sh <& 0`: the target is no operand, round 3 PE-21); `<<` and `<<-` stay out (the heredoc pass reads them)
++        if re.fullmatch(r"\d*(?:>>?|<<<|<>|<&|<|&>>?|>&)", x):
+             skip = True
+             continue
+         if "<" in x or ">" in x:
+@@ -3166,6 +3474,7 @@ class State:
+         self._guards = None
+         self._gsrc = None  # (parent State, text): guards = parent's guards plus those in text
+         self.alt_body = False  # analysing the body of a called function (case-alternation labels, _alt_body)
++        self.stdin = None  # (descriptor,) of the standard input this text inherits (a function call, eval, sh -c, $( )), or None
+ 
+     @property
+     def guards(self):
+@@ -3386,11 +3695,16 @@ _LEAD_KEYWORDS = {"if", "then", "else", "elif", "do", "while", "until", "!", "{"
+ 
+ def _hiding_head(stmt):
+     """True when the command word of `stmt` is a construct a delete can hide behind: an expansion,
+-    a quoted expansion, a brace/glob head, an escaped word, or a command that runs another string."""
+-    toks = stmt.split()
++    a quoted expansion, a brace/glob head, an escaped word, or a command that runs another string.
++    A case header and an arm pattern before the command word (`case $1 in b) sh`, `(b) sh`, `b) sh`) are
++    skipped like the reserved words: round 3 found `g() { case $1 in b) sh ;; esac; }` read as inert, so
++    the call `P | g b` was never analysed."""
++    toks = clean_segment(stmt).split()
+     i = 0
+     while i < len(toks) and (ASSIGN_RE.match(toks[i]) or toks[i] in WRAPPERS or toks[i] in _LEAD_KEYWORDS):
+         i += 1
++        if toks[i - 1] == "time" and i < len(toks) and toks[i] == "-p":
++            i += 1
+     if i >= len(toks):
+         return False
+     t = toks[i]
+@@ -3864,14 +4178,16 @@ def _analyse(text, st, depth, root):
+         ch.env = base_env
+         return ch
+ 
+-    def run_string(s, env, args=None, adopt=False):
++    def run_string(s, env, args=None, adopt=False, stdin=None):
+         """Analyse a string a shell will execute; a lone variable reference is resolved first. `adopt` is for
+         `eval`, which runs the string in the CURRENT shell: the working directory the string leaves is the
+-        caller's from then on (fix round 5, M-2); a string the guard cannot read leaves it LOST."""
++        caller's from then on (fix round 5, M-2); a string the guard cannot read leaves it LOST. `stdin`:
++        the (descriptor,) of the input the string's statements read (eval, `sh -c` fed by a pipe)."""
+         if re.fullmatch(r"\s*(?:\$\{?[A-Za-z_]\w*\}?|\0E\d+\0)\s*", s):
+             s2 = expand(s, env, st)
+             if not any(mk in s2 for mk in MARKERS):
+                 ch = _shell_child(s2, env, args)
++                ch.stdin = stdin
+                 analyse(s2, ch, depth + 1)
+                 if adopt:
+                     st.cwd = ch.cwd
+@@ -3885,6 +4201,7 @@ def _analyse(text, st, depth, root):
+             return
+         s = unph(s)
+         ch = _shell_child(s, env, args)
++        ch.stdin = stdin
+         analyse(s, ch, depth + 1)
+         if adopt:
+             st.cwd = ch.cwd
+@@ -3997,9 +4314,83 @@ def _analyse(text, st, depth, root):
+             if len(saved) > 1:
+                 st.cwd = saved[0]
+ 
++    def lit_desc(base, w, env):
++        """What `echo`/`printf` with words w writes, as a pipe descriptor ("lit", items, text or None)."""
++        raw_items = [x for x in w[1:] if not (x.startswith("-") and base == "echo")]
++        vals = [expand(tilde(x, st.cwd), env, st) for x in w[1:]]
++        text = None
++        if not any(strongest(v) for v in vals):
++            text = lit_output(base, vals)
++        if text is None:
++            return ("lit", raw_items, None)
++        items = [x for x in re.split(r"[\s\0]+", text) if x]
++        items += [x for x in raw_items if x not in items]
++        return ("lit", items, text)
++
++    def psub_desc(body):
++        """Descriptor of what `< <(body)` feeds: a literal echo/printf or a find is read, anything else is not."""
++        ss = live_segments(body)
++        if len(ss) == 1:
++            w = strip_wrappers(words_of(ss[0][0]))
++            b = os.path.basename(w[0]) if w else ""
++            if b == "find":
++                return ("find", find_paths(w) or ["."])
++            if b in ("echo", "printf"):
++                return lit_desc(b, w, dict(st.env))
++        return ("other", None)
++
++    def here_desc(tail):
++        """Descriptor of the here-string(s) at the start of `tail` (`<<< WORD`)."""
++        strs = herestrings(tail)[:1]
++        vals = [expand(tilde(x, st.cwd), dict(st.env), st) for x in strs]
++        if not strs or any(strongest(v) for v in vals):
++            return ("lit", list(strs), None)
++        return ("lit", [x for x in re.split(r"[\s\0]+", vals[0]) if x] or list(strs), vals[0])
++
++    def redir_desc(r):
++        """(descriptor,) for a closer / statement redirection, None when it gives no readable input (a file)."""
++        if r[0] == "here":
++            return (here_desc(r[1]),)
++        if r[0] == "heredoc":
++            return (("heredoc", None),)
++        if r[0] == "psub":
++            return (psub_desc(r[1]),)
++        if r[0] == "fd":
++            return (("other", None),)  # `<&3`: another descriptor, content unknown
++        return None
++
++    def writer_desc(seg_text, pin):
++        """(descriptor,) of what a statement writes into its `>( )` bodies: for tee / cat what they READ, their own
++        LAST input redirection when there is one (it beats the pipe, as in bash), else the pipe (`P | tee >(sh)`);
++        a cat with a file operand writes that file (unknown); its literal output for echo / printf (`echo S >
++        >(sh)`); unknown (None,) for anything else."""
++        w = strip_wrappers(split_assign(words_of(seg_text))[1])
++        b = os.path.basename(w[0]) if w else ""
++        if b in ("tee", "cat"):
++            own = _input_redir(seg_text)
++            if b == "cat" and not all(x == "-" for x in w[1:] if x == "-" or not x.startswith("-")):
++                return (None,)
++            if own is not None:
++                return redir_desc(own) or (None,)
++            if pin is not None:
++                return pin
++        if b in ("echo", "printf"):
++            return (lit_desc(b, w, dict(st.env)),)
++        return (None,)
++
+     def _handle(seg_text, sep, prev):
+-        for inner in balanced_subst(seg_text):
+-            analyse(inner, st.child(inner), depth)
++        pin = (prev,) if sep in ("|", "|&") else None
++        wdesc = None
++        for inner, writer_fed in balanced_subst_kinds(seg_text):
++            ch = st.child(inner)
++            # a $( ), backtick or <( ) body reads this statement's input; a >( ) body reads what it writes
++            if writer_fed:
++                if wdesc is None:
++                    wdesc = writer_desc(seg_text, pin)
++                ch.stdin = wdesc
++            else:
++                ch.stdin = pin
++            analyse(inner, ch, depth)
+         words = words_of(seg_text)
+         if not words:
+             return None
+@@ -4114,6 +4505,8 @@ def _analyse(text, st, depth, root):
+             try:
+                 pos = [expand(x, env, st) for x in w[1:]]
+                 ch = st.child(body, positional=pos)
++                # the body reads the call's input: a pipe into the call, or a here-string on it
++                ch.stdin = pin if pin is not None or not herestrings(seg_text) else (here_desc(seg_text[seg_text.find("<<<"):]),)
+                 # case-alternation labels only for a call in the top-level text (depth 0): a body
+                 # defined or called inside a re-parsed string (eval, sh -c, a heredoc fed to a shell)
+                 # keeps the pipe reading, even when its text equals a proven top-level definition
+@@ -4134,7 +4527,7 @@ def _analyse(text, st, depth, root):
+                     if login:
+                         st.cwd = UV
+                     try:
+-                        run_string(w[k + 1], env, [a for a in w[k + 2:] if a != "--"] or None)
++                        run_string(w[k + 1], env, [a for a in w[k + 2:] if a != "--"] or None, stdin=pin)
+                     finally:
+                         st.cwd = saved_cwd
+                     break
+@@ -4149,7 +4542,7 @@ def _analyse(text, st, depth, root):
+                     elif not (prev and prev[0] == "heredoc"):
+                         st.add("U", "code is piped into a shell from a source the guard cannot read — it could contain a destructive command")
+         elif base == "eval":
+-            run_string(" ".join(w[1:]), env, adopt=True)
++            run_string(" ".join(w[1:]), env, adopt=True, stdin=pin)
+         elif base == "trap" and len(w) > 1 and not w[1].startswith("-"):
+             run_string(w[1], env)
+             if _CD_WORD_RE.search(w[1]):
+@@ -4184,21 +4577,73 @@ def _analyse(text, st, depth, root):
+         if base == "find":
+             return ("find", find_paths(w) or ["."])
+         if base in ("echo", "printf"):
+-            raw_items = [x for x in w[1:] if not (x.startswith("-") and base == "echo")]
+-            vals = [expand(tilde(x, st.cwd), env, st) for x in w[1:]]
+-            text = None
+-            if not any(strongest(v) for v in vals):
+-                text = lit_output(base, vals)
+-            if text is None:
+-                return ("lit", raw_items, None)
+-            items = [x for x in re.split(r"[\s\0]+", text) if x]
+-            items += [x for x in raw_items if x not in items]
+-            return ("lit", items, text)
++            return lit_desc(base, w, env)
+         if base == "cat" and "<<" in seg_text:
++            # cat passes its input on: its LAST input redirection decides it (a here-string is not a heredoc,
++            # whose body is read with the heredoc; a later file, `< <(P)` or `<&N` is unknown content). With a
++            # file operand other than `-`, cat writes that file: unknown content.
++            own = _input_redir(seg_text)
++            if own is not None and own[0] == "here":
++                ops = [x for x in w[1:] if x == "-" or not x.startswith("-")]
++                return here_desc(own[1]) if all(x == "-" for x in ops) else ("other", None)
++            if own is not None and own[0] != "heredoc":
++                return ("other", None)
+             return ("heredoc", None)
+         return ("other", None)
+ 
+     scope, prev = [], None
++    # the compound structure is needed when input can reach a statement other than through its own pipe
++    frames = enc = cuts = None
++    if st.stdin is not None or "<" in text or any(sp in ("|", "|&") for _t, sp in segs):
++        frames, enc, cuts = _stdin_frames(tuple(segs))
++    src_at, armbar = {}, set()
++
++    def stdin_of(k, h_text, h_sep, maybe_arm=False):
++        """The input statement k reads when it is not (only) its own pipe's: None keeps the statement's own
++        reading, () gives it no readable input, (descriptor,) hands it that input as a pipe would.
++        maybe_arm: an unlabelled `| word) body` inside a case; when the case has an input, the body reads it
++        (a real pipe there is a syntax error), otherwise the pipe reading is kept (fail closed)."""
++        own = _input_redir(h_text, paths=False)
++        if own is not None:
++            # its own redirection wins: `< <(P)` and `<&N` are read like a pipe, `<&-` gives nothing readable, a
++            # here-string / heredoc keeps today's handling; `< path` is not counted (it may name the input the
++            # statement already has, PE-20)
++            if own[0] in ("psub", "fd"):
++                return redir_desc(own)
++            return () if own[0] == "file" else None
++        chain = enc[k] if enc is not None else ()
++        if h_sep in ("|", "|&"):
++            for fid in chain:
++                f = frames[fid]
++                if f[1] == k and f[4]:
++                    return ()  # `P | { g() { sh; }; }`: a body defined here does not run here
++                if f[1] == k and f[3] and f[5] is not None:
++                    return redir_desc(f[5]) or ()  # `P | { sh; } <<< S`: the closer's redirection wins
++            if not maybe_arm:
++                return None
++            got = enclosing(chain)
++            return got if got else None
++        return enclosing(chain)
++
++    def enclosing(chain):
++        """The input of the innermost compound in `chain` (or of this text) that has one."""
++        for i in range(len(chain) - 1, -1, -1):
++            f = frames[chain[i]]
++            if f[4]:
++                return None  # a function body is not run at its definition
++            if f[5] is not None:
++                return redir_desc(f[5])  # `} <<< S`, `done <<E`, `esac < <(P)`; `<&-` gives nothing readable
++            if f[3] and f[6] in ("|", "|&"):
++                if f[1] in armbar:
++                    # `(a|b) { sh; }`: the bar before the compound is an unlabelled case pattern bar (stdin_of,
++                    # maybe_arm): the body reads the case's input when the case has one, else the pipe reading
++                    # is kept (fail closed)
++                    got = enclosing(chain[:i])
++                    if got:
++                        return got
++                return (src_at.get(f[1]),)  # `P | { ...; }`, `P | case ... esac`, `P | while ...; done`
++        return st.stdin  # the input of the function call / eval / sh -c / $( ) this text runs in
++
+     for seg_i, (seg_text, sep) in enumerate(segs):
+         stripped = strip_quoted(seg_text).strip()
+         lead = 0 if stripped.startswith("((") else len(stripped) - len(stripped.lstrip("("))
+@@ -4208,12 +4653,38 @@ def _analyse(text, st, depth, root):
+         # (fix round 5, M-1). The cwd the element started with is put back.
+         h_text, h_sep, h_pipe = _alt_statement(segs, seg_i)
+         arm = h_sep == CASE_ALT_SEP and h_text is not None and not h_pipe  # the body after the last pattern
+-        in_pipe = (h_pipe or (arm and _ALT_ARM["restore"]) or sep in ("|", "|&")
++        # an UNLABELLED bar inside a case followed by `word) ...` (labels off after a state risk, or a shape the
++        # strict reader does not model) is a case arm or a syntax error: its cwd effect is read both ways like
++        # a labelled arm's, the other way round, and its body also reads the case's input (round 3, PE-7). The
++        # case is the innermost compound opened BEFORE this statement: a compound the body opens (`(a|b) { sh; }`)
++        # does not hide it, and is recorded in armbar so its statements read the case's input too (enclosing)
++        outer = [fid for fid in enc[seg_i] if frames[fid][1] < seg_i] if enc else []
++        maybe_arm = (sep == "|" and h_sep == "|" and h_text is not None and not h_pipe and bool(outer)
++                     and frames[outer[-1]][0] == "case" and _ALT_LAST_RE.fullmatch(h_text) is not None)
++        if maybe_arm:
++            armbar.add(seg_i)
++        # h_pipe (the fallback pipe reading) puts the cwd back. Defensive (round-2 review N1, mutant RV06
++        # equivalent as far as measured): the gate and the strict reader already admit only shapes that fit
++        # _ALT_LAST_RE / _ALT_FIRST_RE, so no probe reaches h_pipe; kept as the fail-closed fallback (§11.4.124).
++        in_pipe = (h_pipe or (arm and _ALT_ARM["restore"]) or (maybe_arm and _ALT_ARM["mrestore"])
++                   or (sep in ("|", "|&") and not maybe_arm)
+                    or (seg_i + 1 < len(segs) and segs[seg_i + 1][1] in ("|", "|&")))
+         cwd_before = st.cwd
+-        prev = None if h_text is None else handle(h_text, h_sep, prev)
+-        if arm and st.cwd != cwd_before:
+-            _ALT_ARM["moved"] = True  # see _ALT_ARM: run() also analyses the text with this cwd put back
++        src_at[seg_i] = prev
++        e_sep, e_prev = h_sep, prev
++        tail = None
++        if h_text is not None and cuts is not None and cuts[seg_i] is not None and h_text == seg_text:
++            # `sh ) <<< S`: the statement is `sh`; the closer and its redirection are the subshell's
++            h_text, tail = h_text[:cuts[seg_i]], h_text[cuts[seg_i]:]
++        if h_text is not None and (enc is not None or st.stdin is not None):
++            got = stdin_of(seg_i, h_text, h_sep, maybe_arm)
++            if got is not None:
++                e_sep, e_prev = ("|", got[0]) if got else ("\n", None)
++        prev = None if h_text is None else handle(h_text, e_sep, e_prev)
++        if tail is not None:
++            handle(tail, "\n", None)  # the closer's redirection: its substitutions are still analysed
++        if (arm or maybe_arm) and st.cwd != cwd_before:
++            _ALT_ARM["mmoved" if maybe_arm else "moved"] = True  # see _ALT_ARM: run() reads the text again
+         if in_pipe:
+             st.cwd = cwd_before
+         body = stripped.lstrip("(")
+@@ -4246,22 +4717,40 @@ def _analyse(text, st, depth, root):
+                 return True
+             return h2 == "xargs" and any(os.path.basename(x) in shellish for x in sw2[1:])
+ 
++        def subst_shell(t, owner, d=0):
++            # PE-15: a substitution body that starts a shell and reads the heredoc: any kind in a later stage or a
++            # called function (it reads that statement's input) or nested in such a body, only a >( ) in the owner
++            # (`tee >(sh) <<E`: it reads what the owner writes; the owner's $( ) and <( ) read the outer input).
++            # Deeper than the nesting limit: read as a shell (the body is analysed, fail closed)
++            if d > 40:
++                return True
++            return any((wf or not owner) and (any(starts_shell(pc) for pc in re.split(r"[;&|\n]+", inner))
++                                              or subst_shell(inner, False, d + 1))
++                       for inner, wf in balanced_subst_kinds(t))
++
+         feeds_shell = head in shellish or starts_shell(seg_text) or any(starts_shell(t) for t in stages)
+-        if not feeds_shell and head in st.funcs:
+-            feeds_shell = any(starts_shell(pc) for pc in re.split(r"[;&|\n{}]+", st.funcs[head]))
++        # a function the heredoc reaches as the owner or as a later stage (`cat <<E | g`, round 3) runs its
++        # body with the heredoc as input
++        for fh in [head] + stage_heads:
++            if feeds_shell:
++                break
++            if fh in st.funcs:
++                feeds_shell = (any(starts_shell(pc) for pc in re.split(r"[;&|\n{}]+", st.funcs[fh]))
++                               or subst_shell(st.funcs[fh], False))
+         if not feeds_shell:
+             # the `<<` may sit inside a substitution of the owner statement: `x=$(bash <<E); y=$(...)`
+             for inner in balanced_subst(seg_text):
+                 if "<<" in inner and any(starts_shell(pc) for pc in re.split(r"[;&|\n]+", inner)):
+                     feeds_shell = True
+                     break
+-        if head in ("cat", "tee") and writes_file:
++        psub_shell = subst_shell(seg_text, True) or any(subst_shell(t, False) for t in stages)
++        if head in ("cat", "tee") and writes_file and not psub_shell:
+             dest = heredoc_dest(seg_text, head)
+             if scriptish(dest, body):
+                 code = script_text(dest, body, extless_is_script=True)
+                 code = body if code is None else code
+                 analyse(code, st.child(code, fresh=True), depth + 1)
+-        elif feeds_shell:
++        elif feeds_shell or psub_shell:
+             analyse(body, st.child(body, fresh=True), depth + 1)
+ 
+ 
+@@ -4414,13 +4903,18 @@ def run(payload):
+     _SCRIPT_TEXT[0] = "\n".join(texts)
+     for t in texts:
+         st = State(t, findings=findings, markers=markers, cwd=start_cwd)
+-        _ALT_ARM.update(restore=False, moved=False)
++        _ALT_ARM.update(restore=False, mrestore=True, moved=False, mmoved=False)
+         try:
+             analyse(t, st)
+-            if _ALT_ARM["moved"]:
+-                # a labelled case-arm body moved the cwd: also read the text with those bodies' cwd put back
+-                # (see _ALT_ARM). Only findings the first reading did not report are added.
+-                _ALT_ARM["restore"] = True
++            # a case-arm body moved the cwd: also read the text with the other choice for each kind of arm
++            # (see _ALT_ARM). Only findings the earlier readings did not report are added.
++            again = []
++            if _ALT_ARM["moved"] or _ALT_ARM["mmoved"]:
++                again.append((True, False))
++            if _ALT_ARM["moved"] and _ALT_ARM["mmoved"]:
++                again += [(False, False), (True, True)]
++            for restore, mrestore in again:
++                _ALT_ARM.update(restore=restore, mrestore=mrestore)
+                 extra = []
+                 analyse(t, State(t, findings=extra, markers=[], cwd=start_cwd))
+                 findings.extend(f for f in dict.fromkeys(extra) if f not in findings)
+@@ -4431,7 +4925,7 @@ def run(payload):
+         except Exception as exc:  # an analysis bug must never allow an uninspected command
+             findings.append(("X", "internal failure in the guard (%s: %s) — the command was not fully inspected; blocked (fail closed)" % (type(exc).__name__, exc)))
+             fallback_scan(t, State(t, findings=findings, markers=[]), "the full analysis failed")
+-        _ALT_ARM["restore"] = False
++        _ALT_ARM.update(restore=False, mrestore=True)
+     if not findings:
+         return 0
+     if _budget["hit"]:

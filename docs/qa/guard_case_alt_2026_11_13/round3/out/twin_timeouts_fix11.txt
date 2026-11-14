@@ -1,0 +1,23 @@
+needles ok: endless loop -> timeout, echo PIPE_RAN -> rc 0 with a hit
+CAPTURE G04/Bash: the twin sends output into a substitution, a process substitution or a file
+CAPTURE G04/Write: the twin sends output into a substitution, a process substitution or a file
+CAPTURE I01/Bash: the twin sends output into a substitution, a process substitution or a file
+CAPTURE I01/Write: the twin sends output into a substitution, a process substitution or a file
+CAPTURE N11/Bash: the twin sends output into a substitution, a process substitution or a file
+CAPTURE N11/Write: the twin sends output into a substitution, a process substitution or a file
+CAPTURE N26/Bash: the twin sends output into a substitution, a process substitution or a file
+CAPTURE N27/Bash: the twin sends output into a substitution, a process substitution or a file
+CAPTURE N28/Bash: the twin sends output into a substitution, a process substitution or a file
+CAPTURE N29/Bash: the twin sends output into a substitution, a process substitution or a file
+CAPTURE N30/Bash: the twin sends output into a substitution, a process substitution or a file
+CAPTURE N31/Bash: the twin sends output into a substitution, a process substitution or a file
+CAPTURE N32/Bash: the twin sends output into a substitution, a process substitution or a file
+CAPTURE N32/Write: the twin sends output into a substitution, a process substitution or a file
+CAPTURE N33/Bash: the twin sends output into a substitution, a process substitution or a file
+CAPTURE N33/Write: the twin sends output into a substitution, a process substitution or a file
+CAPTURE N37/Bash: the twin sends output into a substitution, a process substitution or a file
+CAPTURE N37/Write: the twin sends output into a substitution, a process substitution or a file
+CAPTURE I14/Bash: the twin sends output into a substitution, a process substitution or a file
+CAPTURE I15/Bash: the twin sends output into a substitution, a process substitution or a file
+allowed_rows=130 runs=2080 timeouts=0 capture_rows=20
+twins_pg: runs=2082 timeouts=1 group_kills=1 swept_at_exit=0

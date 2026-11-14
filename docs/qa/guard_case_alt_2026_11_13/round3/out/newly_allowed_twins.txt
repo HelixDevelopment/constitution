@@ -1,0 +1,14 @@
+E11	bash	rc=0	ran=False	expected=no	ok
+E11	dash	rc=0	ran=False	expected=no	ok
+E11c	bash	rc=0	ran=True	expected=yes	ok
+E11c	dash	rc=0	ran=True	expected=yes	ok
+K06	bash	rc=0	ran=False	expected=no	ok
+K06	dash	rc=0	ran=False	expected=no	ok
+K06b	bash	rc=127	ran=False	expected=no	ok
+K06b	dash	rc=127	ran=False	expected=no	ok
+K06c	bash	rc=0	ran=True	expected=yes	ok
+K06c	dash	rc=0	ran=True	expected=yes	ok
+E10	bash	rc=1	ran=False	expected=info	ok
+E10	dash	rc=2	ran=False	expected=info	ok
+verdict: PASS (0 mismatches)
+twins_pg: runs=12 timeouts=0 group_kills=0 swept_at_exit=0

@@ -1,0 +1,120 @@
+FAIL [B50 PE-13: cat <<< literal | sh (a here-string is not a heredoc)/Bash] rc=0 want=2 
+FAIL [B50 PE-13: cat <<< literal | sh (a here-string is not a heredoc)/Write] rc=0 want=2 
+FAIL [B51 PE-13: B50 + allow marker (class P)/Bash] rc=0 want=2 
+FAIL [B51 PE-13: B50 + allow marker (class P)/Write] rc=0 want=2 
+FAIL [B52 PE-13: cat - <<< literal | bash -s/Bash] rc=0 want=2 
+FAIL [B52 PE-13: cat - <<< literal | bash -s/Write] rc=0 want=2 
+FAIL [B53 PE-13: cat <<< literal | { :; sh; }/Bash] rc=0 want=2 
+FAIL [B53 PE-13: cat <<< literal | { :; sh; }/Write] rc=0 want=2 
+FAIL [B54 PE-13: cat <<< literal | case, arm sh after an alternation/Bash] rc=0 want=2 
+FAIL [B54 PE-13: cat <<< literal | case, arm sh after an alternation/Write] rc=0 want=2 
+FAIL [B55 PE-13: cat <<< /home | xargs delete/Bash] rc=2 want=2 guardrails: BLOCKED — §11.4.287 class V: rm -r via xargs reads its targets from input the guard cannot inspect — pass explicit, guarded paths | Use scripts/lib/safe_rm.sh (safe_rm_rf), guard variables with ${VAR:?}, and ne
+FAIL [B55 PE-13: cat <<< /home | xargs delete/Write] rc=2 want=2 guardrails: BLOCKED — §11.4.287 class V: rm -r via xargs reads its targets from input the guard cannot inspect — pass explicit, guarded paths | Use scripts/lib/safe_rm.sh (safe_rm_rf), guard variables with ${VAR:?}, and ne
+FAIL [B56 PE-13: a heredoc, then a here-string: the last one (the here-string) is cat's input/Bash] rc=0 want=2 
+FAIL [B56 PE-13: a heredoc, then a here-string: the last one (the here-string) is cat's input/Write] rc=0 want=2 
+FAIL [B57 PE-13: cat <<< literal | tee >(sh) (tee writes its input into the >( ) body)/Bash] rc=0 want=2 
+FAIL [B58 PE-14: cat<<<literal|sh (no space before the operator)/Bash] rc=0 want=2 
+FAIL [B58 PE-14: cat<<<literal|sh (no space before the operator)/Write] rc=0 want=2 
+FAIL [B59 PE-13: cat file <<< literal | sh (cat writes the file, not the here-string: unknown)/Bash] rc=0 want=2 
+FAIL [B59 PE-13: cat file <<< literal | sh (cat writes the file, not the here-string: unknown)/Write] rc=0 want=2 
+FAIL [B60 PE-13: a heredoc, then < file: cat reads the file (unknown)/Bash] rc=0 want=2 
+FAIL [B60 PE-13: a heredoc, then < file: cat reads the file (unknown)/Write] rc=0 want=2 
+FAIL [B61 PE-15: cat <<'E' | tee >(sh): the heredoc reaches the >( ) shell/Bash] rc=0 want=2 
+FAIL [B62 PE-15: B61 + allow marker (class P)/Bash] rc=0 want=2 
+FAIL [B63 PE-15: unquoted heredoc | tee >(bash -s)/Bash] rc=0 want=2 
+FAIL [B64 PE-15: a heredoc, a filter, then tee >(sh)/Bash] rc=2 want=2 guardrails: BLOCKED — §11.4.287 class U: code is piped into a shell from a source the guard cannot read — it could contain a destructive command | Use scripts/lib/safe_rm.sh (safe_rm_rf), guard variables with ${VAR:?}, and
+FAIL [B65 PE-15: tee >(sh) <<< literal (the writer's own here-string)/Bash] rc=2 want=2 guardrails: BLOCKED — §11.4.287 class U: code is piped into a shell from a source the guard cannot read — it could contain a destructive command | Use scripts/lib/safe_rm.sh (safe_rm_rf), guard variables with ${VAR:?}, and
+FAIL [B66 PE-15: cat <<< literal > >(sh)/Bash] rc=2 want=2 guardrails: BLOCKED — §11.4.287 class U: code is piped into a shell from a source the guard cannot read — it could contain a destructive command | Use scripts/lib/safe_rm.sh (safe_rm_rf), guard variables with ${VAR:?}, and
+FAIL [B67 PE-15: lit | cat file > >(sh): cat writes the file, not the pipe (unknown)/Bash] rc=2 want=2 guardrails: BLOCKED — §11.4.287 class P: rm -r targets a system directory (/home) (/home) | guardrails: BLOCKED — §11.4.287 class P: rm -r targets a system directory (/home) (/home) | guardrails: BLOCKED — §11.4.287 class P:
+FAIL [B68 PE-15: tee >(sh) out.txt <<'E' (the heredoc reaches the >( ) shell; out.txt is no script)/Bash] rc=2 want=2 guardrails: BLOCKED — §11.4.287 class U: code is piped into a shell from a source the guard cannot read — it could contain a destructive command | Use scripts/lib/safe_rm.sh (safe_rm_rf), guard variables with ${VAR:?}, and
+FAIL [B69 PE-15: cat <<'E' | echo "$(sh)"/Bash] rc=0 want=2 
+FAIL [B69 PE-15: cat <<'E' | echo "$(sh)"/Write] rc=0 want=2 
+FAIL [B70 PE-15: cat <<'E' | echo `sh`/Bash] rc=0 want=2 
+FAIL [B70 PE-15: cat <<'E' | echo `sh`/Write] rc=0 want=2 
+FAIL [B71 PE-15: cat <<'E' | cat <(sh)/Bash] rc=0 want=2 
+FAIL [B72 PE-15: cat <<'E' | { x=$(sh); echo "$x"; }/Bash] rc=0 want=2 
+FAIL [B72 PE-15: cat <<'E' | { x=$(sh); echo "$x"; }/Write] rc=0 want=2 
+FAIL [B73 PE-15: nested: cat <<'E' | echo "$(echo "$(sh)")"/Bash] rc=0 want=2 
+FAIL [B73 PE-15: nested: cat <<'E' | echo "$(echo "$(sh)")"/Write] rc=0 want=2 
+FAIL [B78 PE-15: 43 nested $( ) in a later stage (past the nesting limit the body is analysed, fail closed)/Bash] rc=0 want=2 
+FAIL [B78 PE-15: 43 nested $( ) in a later stage (past the nesting limit the body is analysed, fail closed)/Write] rc=0 want=2 
+FAIL [B74 PE-15: a heredoc on a compound's closer reaches a $( ) in its statements/Bash] rc=0 want=2 
+FAIL [B74 PE-15: a heredoc on a compound's closer reaches a $( ) in its statements/Write] rc=0 want=2 
+FAIL [B75 PE-15: a heredoc on a function call reaches a $( ) in the function body/Bash] rc=0 want=2 
+FAIL [B75 PE-15: a heredoc on a function call reaches a $( ) in the function body/Write] rc=0 want=2 
+FAIL [B76 PE-15: a heredoc on a compound's closer reaches tee >(sh) in its statements/Bash] rc=0 want=2 
+FAIL [B79 PE-20: lit | sh < /dev/stdin/Bash] rc=0 want=2 
+FAIL [B79 PE-20: lit | sh < /dev/stdin/Write] rc=0 want=2 
+FAIL [B80 PE-20: lit | sh < /dev/fd/0/Bash] rc=0 want=2 
+FAIL [B80 PE-20: lit | sh < /dev/fd/0/Write] rc=0 want=2 
+FAIL [B81 PE-20: lit | bash -s < /proc/self/fd/0/Bash] rc=0 want=2 
+FAIL [B81 PE-20: lit | bash -s < /proc/self/fd/0/Write] rc=0 want=2 
+FAIL [B82 PE-20: lit | sh < a symlink to /dev/stdin (made earlier; the text cannot see it)/Bash] rc=0 want=2 
+FAIL [B82 PE-20: lit | sh < a symlink to /dev/stdin (made earlier; the text cannot see it)/Write] rc=0 want=2 
+FAIL [B83 PE-20: lit | { :; sh; } < /dev/stdin (a closer's path)/Bash] rc=0 want=2 
+FAIL [B83 PE-20: lit | { :; sh; } < /dev/stdin (a closer's path)/Write] rc=0 want=2 
+FAIL [B84 PE-20: lit | ( :; sh ) < /dev/stdin (a subshell closer's path)/Bash] rc=0 want=2 
+FAIL [B84 PE-20: lit | ( :; sh ) < /dev/stdin (a subshell closer's path)/Write] rc=0 want=2 
+FAIL [B85 PE-20: lit | { :; sh < /dev/stdin; } (a body statement's own path)/Bash] rc=0 want=2 
+FAIL [B85 PE-20: lit | { :; sh < /dev/stdin; } (a body statement's own path)/Write] rc=0 want=2 
+FAIL [B86 PE-20: lit | case, arm after an alternation: sh < /dev/stdin/Bash] rc=0 want=2 
+FAIL [B86 PE-20: lit | case, arm after an alternation: sh < /dev/stdin/Write] rc=0 want=2 
+FAIL [B87 PE-20: lit | case ... esac < /dev/stdin (the case closer's path)/Bash] rc=0 want=2 
+FAIL [B87 PE-20: lit | case ... esac < /dev/stdin (the case closer's path)/Write] rc=0 want=2 
+FAIL [B88 PE-20: lit | while :; do sh; break; done < /dev/stdin/Bash] rc=0 want=2 
+FAIL [B88 PE-20: lit | while :; do sh; break; done < /dev/stdin/Write] rc=0 want=2 
+FAIL [B89 PE-20: lit | if :; then sh; fi < /dev/stdin/Bash] rc=0 want=2 
+FAIL [B89 PE-20: lit | if :; then sh; fi < /dev/stdin/Write] rc=0 want=2 
+FAIL [B90 PE-20: a function body's sh < /dev/stdin, the function called with a pipe/Bash] rc=0 want=2 
+FAIL [B90 PE-20: a function body's sh < /dev/stdin, the function called with a pipe/Write] rc=0 want=2 
+FAIL [B91 PE-20: lit | echo "$(sh < /dev/stdin)"/Bash] rc=0 want=2 
+FAIL [B91 PE-20: lit | echo "$(sh < /dev/stdin)"/Write] rc=0 want=2 
+FAIL [B92 PE-21: lit | sh 3<> file (the file is no script operand)/Bash] rc=0 want=2 
+FAIL [B92 PE-21: lit | sh 3<> file (the file is no script operand)/Write] rc=0 want=2 
+FAIL [B93 PE-21: lit | sh <& 0 (a space after <&)/Bash] rc=0 want=2 
+FAIL [B93 PE-21: lit | sh <& 0 (a space after <&)/Write] rc=0 want=2 
+FAIL [F01 PE-20 fail closed (was N06): lit | { :; sh; } < file: the path may name the standard input/Bash] rc=0 want=2 
+FAIL [F01 PE-20 fail closed (was N06): lit | { :; sh; } < file: the path may name the standard input/Write] rc=0 want=2 
+FAIL [F02 PE-20 (was N07): lit | sh <<< S < file: the path is transparent, the here-string keeps the older handling (the pipe reading, as on bd0036bd)/Bash] rc=0 want=2 
+FAIL [F02 PE-20 (was N07): lit | sh <<< S < file: the path is transparent, the here-string keeps the older handling (the pipe reading, as on bd0036bd)/Write] rc=0 want=2 
+FAIL [F03 PE-20 fail closed (was N15): lit | { sh; } < file (opening line)/Bash] rc=0 want=2 
+FAIL [F03 PE-20 fail closed (was N15): lit | { sh; } < file (opening line)/Write] rc=0 want=2 
+FAIL [F04 PE-20 fail closed (was N16): lit | while sh; do :; done < file/Bash] rc=0 want=2 
+FAIL [F04 PE-20 fail closed (was N16): lit | while sh; do :; done < file/Write] rc=0 want=2 
+FAIL [F05 PE-20 fail closed (was N17): lit | if sh; then :; fi < file/Bash] rc=0 want=2 
+FAIL [F05 PE-20 fail closed (was N17): lit | if sh; then :; fi < file/Write] rc=0 want=2 
+FAIL [F06 PE-20 fail closed (was N18): lit | case, clause b) { sh; } < file/Bash] rc=0 want=2 
+FAIL [F06 PE-20 fail closed (was N18): lit | case, clause b) { sh; } < file/Write] rc=0 want=2 
+FAIL [F07 PE-20 fail closed (was N19): lit | case, clause b) while sh; do :; done < file/Bash] rc=0 want=2 
+FAIL [F07 PE-20 fail closed (was N19): lit | case, clause b) while sh; do :; done < file/Write] rc=0 want=2 
+FAIL [F08 PE-20 fail closed (was N20): lit | case, clause (a|b) { sh; } < file/Bash] rc=0 want=2 
+FAIL [F08 PE-20 fail closed (was N20): lit | case, clause (a|b) { sh; } < file/Write] rc=0 want=2 
+FAIL [F09 PE-20 fail closed (was N22): lit | case, clause (a|b) ( :; sh ) < file/Bash] rc=0 want=2 
+FAIL [F09 PE-20 fail closed (was N22): lit | case, clause (a|b) ( :; sh ) < file/Write] rc=0 want=2 
+FAIL [N27 tee >(sh) with its own harmless heredoc/Bash] rc=2 want=0 guardrails: BLOCKED — §11.4.287 class U: code is piped into a shell from a source the guard cannot read — it could contain a destructive command | Use scripts/lib/safe_rm.sh (safe_rm_rf), guard variables with ${VAR:?}, and
+FAIL [N28 tee >(sh) <<< harmless/Bash] rc=2 want=0 guardrails: BLOCKED — §11.4.287 class U: code is piped into a shell from a source the guard cannot read — it could contain a destructive command | Use scripts/lib/safe_rm.sh (safe_rm_rf), guard variables with ${VAR:?}, and
+FAIL [N29 cat <<< harmless > >(sh)/Bash] rc=2 want=0 guardrails: BLOCKED — §11.4.287 class U: code is piped into a shell from a source the guard cannot read — it could contain a destructive command | Use scripts/lib/safe_rm.sh (safe_rm_rf), guard variables with ${VAR:?}, and
+FAIL [N30 lit | tee >(sh) <<'E' harmless: tee's own heredoc beats the pipe/Bash] rc=2 want=0 guardrails: BLOCKED — §11.4.287 class P: rm -r targets a system directory (/home) (/home) | guardrails: BLOCKED — §11.4.287 class P: rm -r targets a system directory (/home) (/home) | guardrails: BLOCKED — §11.4.287 class P:
+INFO [R13 INFO pre-existing: Write script, pattern word cd, then delete '..' from an unknown cwd/Write] rc=0 -
+INFO [R34 INFO pre-existing PE-1: a function whose body is cd /tmp used as a pattern word/Bash] rc=0 -
+INFO [I01 INFO pre-existing PE-4: ;;# inside ${x:-$(:)...} hides '; <delete ~>' on the same line/Bash] rc=0 -
+INFO [I01 INFO pre-existing PE-4: ;;# inside ${x:-$(:)...} hides '; <delete ~>' on the same line/Write] rc=0 -
+INFO [I02 INFO pre-existing PE-4: ;;# inside (( )) hides '; f|sh' on the same line/Bash] rc=0 -
+INFO [I02 INFO pre-existing PE-4: ;;# inside (( )) hides '; f|sh' on the same line/Write] rc=0 -
+INFO [I03 INFO pre-existing PE-2: a comment ending in a backslash hides the next line/Bash] rc=0 -
+INFO [I03 INFO pre-existing PE-2: a comment ending in a backslash hides the next line/Write] rc=0 -
+INFO [I04 INFO pre-existing PE-3: an escaped backslash at the end of a line hides the next line/Bash] rc=0 -
+INFO [I04 INFO pre-existing PE-3: an escaped backslash at the end of a line hides the next line/Write] rc=0 -
+INFO [I05 INFO pre-existing PE-5: a cd in a single-pattern arm is read as always run/Bash] rc=0 -
+INFO [I06 INFO pre-existing PE-5: a cd after && is read as always run/Bash] rc=0 -
+INFO [I07 INFO pre-existing PE-5: two alternation arms, one cd each (neither reading covers the mix)/Bash] rc=0 -
+INFO [I08 INFO over-block (Y06): a cd in a function called inside $( ) moves the guard's cwd; the alternation form joined the older mechanism in round 1/2/Bash] rc=2 P
+INFO [I09 INFO pre-existing: sh <(literal) (a script-file process substitution is not analysed)/Bash] rc=0 -
+INFO [I10 INFO pre-existing miss, now class U: ( cat ) <<< literal | sh (a compound's output is read as unknown, class P would be right)/Bash] rc=2 U
+INFO [I11 INFO over-block new in round 3 (fail closed): nothing piped, clause (a|b) { :; sh; } is class U/Bash] rc=2 U
+INFO [I12 INFO pre-existing PE-10: a cd inside a piped brace group does not reach the next statement in it/Bash] rc=0 -
+INFO [I13 INFO pre-existing PE-11: the cwd effect of an arm after a paren pattern list (a|b) is lost/Bash] rc=0 -
+INFO [I14 INFO pre-existing PE-16: a case inside a substitution ends the body at its first pattern `)` (any producer, single pattern too)/Bash] rc=0 -
+INFO [I15 INFO pre-existing PE-17: a heredoc reaches a function called in a later stage's $( ) (heredoc routes are found from the text)/Bash] rc=0 -
+INFO [I16 INFO the literal twin of I15 (the round-3 input rule reaches the function body)/Bash] rc=2 P
+case-alternation tests: pass=531 fail=97

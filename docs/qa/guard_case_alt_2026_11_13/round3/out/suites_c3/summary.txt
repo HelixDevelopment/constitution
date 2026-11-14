@@ -1,0 +1,11 @@
+case_alternation rc=0 seconds=57
+bypasses rc=0 seconds=633
+destructive_paths rc=1 seconds=693
+nul_regression rc=0 seconds=4
+class_p_gate rc=0 seconds=1
+class_p_gate_mutation rc=0 seconds=4
+spelling rc=0 seconds=27
+propagation_114_287 rc=0 seconds=1
+ledger_ratchet rc=0 seconds=69
+generate_split_check rc=0 seconds=1
+verify_manifest rc=3 seconds=5

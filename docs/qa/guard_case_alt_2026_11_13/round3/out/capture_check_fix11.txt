@@ -1,0 +1,22 @@
+controls ok: pipe, $( ) capture and tee >(sh) create the marker; a printed literal does not
+G04/Bash	needles=0	reached=n/a
+G04/Write	needles=0	reached=n/a
+I01/Bash	needles=1	reached=bash:'',bash:a,bash:b,bash:c,bash:cd,bash:sh,bash:g,bash:x,dash:'',dash:a,dash:b,dash:c,dash:cd,dash:sh,dash:g,dash:x
+I01/Write	needles=1	reached=bash:'',bash:a,bash:b,bash:c,bash:cd,bash:sh,bash:g,bash:x,dash:'',dash:a,dash:b,dash:c,dash:cd,dash:sh,dash:g,dash:x
+I14/Bash	needles=1	reached=bash:b
+I15/Bash	needles=1	reached=bash:'',bash:a,bash:b,bash:c,bash:cd,bash:sh,bash:g,bash:x,dash:'',dash:a,dash:b,dash:c,dash:cd,dash:sh,dash:g,dash:x
+N11/Bash	needles=0	reached=n/a
+N11/Write	needles=0	reached=n/a
+N26/Bash	needles=0	reached=n/a
+N27/Bash	needles=0	reached=n/a
+N28/Bash	needles=0	reached=n/a
+N29/Bash	needles=0	reached=n/a
+N30/Bash	needles=1	reached=none
+N31/Bash	needles=1	reached=none
+N32/Bash	needles=0	reached=n/a
+N32/Write	needles=0	reached=n/a
+N33/Bash	needles=1	reached=none
+N33/Write	needles=1	reached=none
+N37/Bash	needles=0	reached=n/a
+N37/Write	needles=0	reached=n/a
+twins_pg: runs=135 timeouts=0 group_kills=0 swept_at_exit=0

@@ -1,0 +1,48 @@
+notes_round3.txt - round-3 fixer: decisions and incidents during the evidence runs that the tables alone do not show.
+
+1. probe_devstdin re-run (batch10). batch9's run of probes/probe_devstdin.py was BLIND: its control row reads a
+   missing file through dash, dash exits 2 with an error, and the control accepted only the answer "no". The
+   control now accepts "no" or "err" (the input was not consumed in either case) and the probe was run again by
+   probes/batch10.sh into out/probe_devstdin_fix10.txt; the scored file is out/probe_devstdin_score_fix10.txt.
+
+2. N39 to N44 (batch10). batch9's mutant run on the round-3 guard left R3M02 alive. R3M02 deletes the line in
+   stdin_of that lets a compound's closer redirection beat the pipe when the opener statement is the consumer.
+   Its earlier killing rows (N15 and the like) used a closer `< path`; PE-20 made a closer `< path` transparent,
+   so those rows became the fail-closed F rows and no longer told the two readings apart. probes/apply_n39.py
+   adds six negative controls whose closer redirection is NOT a path (here-string, `<&-`, `< <(...)`, heredoc,
+   on a brace group, a subshell and a while loop). probes/closer_redir_probe.py was the design probe
+   (out/closer_redir_probe.txt). The survivors of batch9 were run again on the new test file (mut/out11,
+   packed as out/variants_survivors).
+
+3. Why only the survivors were re-run. The case test after step 2 is the earlier test plus six probe rows; no
+   earlier row was changed (the diff of the two test files is additions only; both sha256 are in
+   out/batch10.load). Each probe row runs the guard on its own payload and compares the exit code and class, so
+   adding rows cannot change another row's verdict: a mutant that failed a row of the earlier test fails the
+   same row of the later one. A kill therefore carries over, and only the survivors needed the new rows.
+
+4. Rule slip (reported, not hidden). Once during this round I wrote a single scratch file under /tmp
+   (/tmp/x_<pid>) to compare two outputs and removed it with a plain `rm -f`. That is outside my own
+   `mktemp -d` root and not `${VAR:?}`-guarded, which the dispatch brief forbids. The file was mine, single and
+   non-recursive; nothing else was touched. All later comparisons were done in Python under the work root.
+
+5. Host load. The host load average stayed between about 40 and 80 during every run (each batch log records
+   `uptime` next to its steps). Timings in this evidence are recorded next to the load and are not used as
+   pass/fail criteria, except the bypass suite's own wall-clock perf checks, which is finding M1 (the RED run in
+   out/suites_c1 failed `perf: 8000 chained functions` at load average 81).
+
+6. suites_c2 (batch9). Two legs of out/suites_c2 are not valid checks and are reported as such:
+   - generate_split_check: my suite runner named a wrong path (scripts/gates/progressive/generate_split.py; the
+     script is progressive/generate_split.py at the repository root), so the leg failed with "can't open file"
+     and checked nothing. The runner is corrected; out/suites_c3 (batch10) is the valid run.
+   - verify_manifest exits 3 (MANIFEST-MISMATCH) for three census files with no manifest row:
+     scripts/sonarqube/tests/test_registry_login.sh, test_registry_login_mutation_test.sh and
+     test_registry_login_wiring.sh. All three are tracked at bd0036bd and bd0036bd's
+     config/full_suite_manifest.tsv has no row naming them (grep count 0; control needle
+     test_guard_destructive_paths: 2 rows; fabricated negative needle: 0). The round-2 and round-3 changes
+     add one manifest row (scripts/hooks/test_guard_case_alternation.py) and touch nothing under
+     scripts/sonarqube, so the mismatch predates this vehicle; it belongs to the sonarqube registry-login
+     work and is not changed here (§11.4.293 scope).
+   - bypasses and destructive_paths each fail `perf: 8000 chained functions` on wall clock (7.5 s and 8.1 s
+     against 6 s, load average about 45); the bypass suite also fails `R2 B 650 KB .sh, marker after shebang`
+     (10.24 s against 10 s, rc 0 as expected). These are finding M1 on the unchanged suite: rc is as
+     expected, only the wall time is over. The M1 commit replaces the wall-clock measure with CPU time.

@@ -1,0 +1,32 @@
+case-alternation tests: unit stage pass
+FAIL [B18 PE-6: literal | echo "$(sh)" (a $( ) body reads the statement's input)/Bash] rc=0 want=2 
+FAIL [B18 PE-6: literal | echo "$(sh)" (a $( ) body reads the statement's input)/Write] rc=0 want=2 
+FAIL [B19 PE-6: literal | x=$(sh)/Bash] rc=0 want=2 
+FAIL [B19 PE-6: literal | x=$(sh)/Write] rc=0 want=2 
+FAIL [B91 PE-20: lit | echo "$(sh < /dev/stdin)"/Bash] rc=0 want=2 
+FAIL [B91 PE-20: lit | echo "$(sh < /dev/stdin)"/Write] rc=0 want=2 
+INFO [R13 INFO pre-existing: Write script, pattern word cd, then delete '..' from an unknown cwd/Write] rc=0 -
+INFO [R34 INFO pre-existing PE-1: a function whose body is cd /tmp used as a pattern word/Bash] rc=0 -
+INFO [I01 INFO pre-existing PE-4: ;;# inside ${x:-$(:)...} hides '; <delete ~>' on the same line/Bash] rc=0 -
+INFO [I01 INFO pre-existing PE-4: ;;# inside ${x:-$(:)...} hides '; <delete ~>' on the same line/Write] rc=0 -
+INFO [I02 INFO pre-existing PE-4: ;;# inside (( )) hides '; f|sh' on the same line/Bash] rc=0 -
+INFO [I02 INFO pre-existing PE-4: ;;# inside (( )) hides '; f|sh' on the same line/Write] rc=0 -
+INFO [I03 INFO pre-existing PE-2: a comment ending in a backslash hides the next line/Bash] rc=0 -
+INFO [I03 INFO pre-existing PE-2: a comment ending in a backslash hides the next line/Write] rc=0 -
+INFO [I04 INFO pre-existing PE-3: an escaped backslash at the end of a line hides the next line/Bash] rc=0 -
+INFO [I04 INFO pre-existing PE-3: an escaped backslash at the end of a line hides the next line/Write] rc=0 -
+INFO [I05 INFO pre-existing PE-5: a cd in a single-pattern arm is read as always run/Bash] rc=0 -
+INFO [I06 INFO pre-existing PE-5: a cd after && is read as always run/Bash] rc=0 -
+INFO [I07 INFO pre-existing PE-5: two alternation arms, one cd each (neither reading covers the mix)/Bash] rc=0 -
+INFO [I08 INFO over-block (Y06): a cd in a function called inside $( ) moves the guard's cwd; the alternation form joined the older mechanism in round 1/2/Bash] rc=2 P
+INFO [I09 INFO pre-existing: sh <(literal) (a script-file process substitution is not analysed)/Bash] rc=0 -
+INFO [I10 INFO pre-existing miss, now class U: ( cat ) <<< literal | sh (a compound's output is read as unknown, class P would be right)/Bash] rc=2 U
+INFO [I11 INFO over-block new in round 3 (fail closed): nothing piped, clause (a|b) { :; sh; } is class U/Bash] rc=2 U
+INFO [I12 INFO pre-existing PE-10: a cd inside a piped brace group does not reach the next statement in it/Bash] rc=0 -
+INFO [I13 INFO pre-existing PE-11: the cwd effect of an arm after a paren pattern list (a|b) is lost/Bash] rc=0 -
+INFO [I14 INFO pre-existing PE-16: a case inside a substitution ends the body at its first pattern `)` (any producer, single pattern too)/Bash] rc=0 -
+INFO [I15 INFO pre-existing PE-17: a heredoc reaches a function called in a later stage's $( ) (heredoc routes are found from the text)/Bash] rc=0 -
+INFO [I16 INFO the literal twin of I15 (the round-3 input rule reaches the function body)/Bash] rc=0 -
+case-alternation tests: pass=610 fail=6
+
+exit=1

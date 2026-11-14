@@ -1,0 +1,4 @@
+FAIL [unit] root: a body with an unproven twin (defined again after a risk) is labelled
+case-alternation tests: unit stage FAILED (1); system stage skipped
+
+exit=1

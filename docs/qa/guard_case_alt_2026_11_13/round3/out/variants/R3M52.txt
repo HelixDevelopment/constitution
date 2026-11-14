@@ -1,0 +1,7 @@
+FAIL [unit] words_of('sh <> /dev/stdin'): ['sh', '/dev/stdin'], want ['sh']
+FAIL [unit] words_of('sh 3<> x'): ['sh', 'x'], want ['sh']
+FAIL [unit] words_of('sh <& 0'): ['sh', '0'], want ['sh']
+FAIL [unit] words_of('rm -rf a <> b'): ['rm', '-rf', 'a', 'b'], want ['rm', '-rf', 'a']
+case-alternation tests: unit stage FAILED (4); system stage skipped
+
+exit=1

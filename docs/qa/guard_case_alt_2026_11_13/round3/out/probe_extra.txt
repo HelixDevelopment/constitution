@@ -1,0 +1,17 @@
+id	base	r2	fix	label
+bt_while	0/-	0/-	2/P	[[ a<b ]] opens a while fed by the pipe
+bt_if	0/-	0/-	2/P	[[ a<b ]] as an if condition, sh in the body
+bt_brace	0/-	0/-	2/P	[[ a<b ]] first in a piped brace group
+bt_and	0/-	0/-	2/P	[[ a<b ]] && sh in a piped brace group
+bt_harmless	0/-	0/-	0/-	harmless control
+bt_alone	0/-	0/-	0/-	nothing piped, nothing to block
+stage_sh_c	2/P	2/P	2/P	heredoc into a stage sh -c (the shell does not read the heredoc)
+dsub_sh_c	0/-	0/-	2/P	heredoc, sh -c inside a later stage's $( )
+tee_owner_file	0/-	0/-	2/U	a writer whose own input is a file
+sh_file_alone	0/-	0/-	0/-	a shell reading a script file, nothing piped (file content unknown)
+lit_sh_file	2/P	2/P	2/P	a literal piped, the shell's own file redirection wins
+xargs_file_alone	2/V	2/V	2/V	xargs delete reading a file, nothing piped
+pe18_pipe_cat	2/U	2/U	2/U	PE-18: a literal through a second reader (cat) into sh
+pe18_pipe_cat_mark	0/U	0/U	0/U	PE-18 with an allow marker
+pe18_tee_here	2/U	2/U	2/U	PE-18: tee <<< literal into sh
+pe18_tee_here_mark	0/U	0/U	0/U	PE-18 tee with an allow marker

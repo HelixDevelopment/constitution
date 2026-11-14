@@ -1,0 +1,32 @@
+test before: 8a643338f05cdf307a284f837f6156557bcd283ab7482df03ede1b392d98dd4f  <scratchpad>/guard_casealt_r3.vpoJxD/repo/scripts/hooks/test_guard_case_alternation.py
+added N39 to N44
+e3d8feb042a1e197dcb53e8bd85d777333e1a663e8aad0f340a2cb53e52cbbec  <scratchpad>/guard_casealt_r3.vpoJxD/repo/scripts/hooks/guard-destructive-paths.py
+abeb7fe66adb831d3c94873739d5566ae59ba3da7766a2c0b54889ee9081545d  <scratchpad>/guard_casealt_r3.vpoJxD/repo/scripts/hooks/test_guard_case_alternation.py
+e972534917d7173597c24d276505648f956dc9442fa3ad49102533ce67c2679e  <scratchpad>/guard_casealt_r3.vpoJxD/repo/scripts/hooks/test_guard_bypasses.py
+80a6840e5df86f64f322296c5c843d6b8fb46882f2c39367da592dd104732172  <scratchpad>/guard_casealt_r3.vpoJxD/g/base.py
+f4cabf216e842328225304d4796e74c9aebe34697c72cc0ebf7d312e71b7fdc8  <scratchpad>/guard_casealt_r3.vpoJxD/g/r2.py
+f45d0fca06f6df743ac61b2ff60f92c44f8207f97be1f4b4796849deb28f3637  <scratchpad>/guard_casealt_r3.vpoJxD/g/fix_precat.py
+138ccae6a71a902f8f0ef6e1b933a87cbaed5fcc468939f865741f3666067991  <scratchpad>/guard_casealt_r3.vpoJxD/g/fix8.py
+df06910a8a462a99bcfa714f2929064aa826c69db54e5c267a6ca8e7e5b44cc9  <scratchpad>/guard_casealt_r3.vpoJxD/g/fix9.py
+e3d8feb042a1e197dcb53e8bd85d777333e1a663e8aad0f340a2cb53e52cbbec  <scratchpad>/guard_casealt_r3.vpoJxD/g/fix10.py
+Sat Nov 14 04:50:50 AM CET 2026
+ 04:50:50 up 17:09,  1 user,  load average: 47.44, 45.81, 46.27
+red base rc=1  04:51:58 up 17:10,  1 user,  load average: 48.96, 46.37, 46.42
+red r2 rc=1  04:53:07 up 17:12,  1 user,  load average: 46.85, 46.41, 46.44
+red fix_precat rc=1  04:54:11 up 17:13,  1 user,  load average: 45.02, 45.89, 46.25
+red fix8 rc=1  04:55:18 up 17:14,  1 user,  load average: 42.17, 44.87, 45.87
+red fix9 rc=1  04:56:18 up 17:15,  1 user,  load average: 44.77, 45.14, 45.90
+green fix10 rc=0  04:57:30 up 17:16,  1 user,  load average: 46.45, 45.43, 45.94
+table rc=0
+twins rc=0  05:06:27 up 17:25,  1 user,  load average: 36.87, 44.36, 46.14
+twin timeouts rc=0  05:06:49 up 17:25,  1 user,  load average: 35.65, 43.58, 45.84
+capture rc=0  05:06:51 up 17:25,  1 user,  load average: 35.20, 43.36, 45.76
+devstdin rc=0  05:08:35 up 17:27,  1 user,  load average: 31.09, 39.68, 44.19
+devstdin score rc=0
+survivors of out10: R3M02 RV01 RV06 RV11 
+survivors re-run rc=0  05:12:49 up 17:31,  1 user,  load average: 37.30, 41.30, 44.05
+rv02 system rc=0  05:14:38 up 17:33,  1 user,  load average: 34.18, 39.21, 43.00
+suites done  05:39:35 up 17:58,  1 user,  load average: 36.61, 40.44, 41.94
+processes left with a cwd under W (this script excluded): 0
+Sat Nov 14 05:39:47 AM CET 2026
+done

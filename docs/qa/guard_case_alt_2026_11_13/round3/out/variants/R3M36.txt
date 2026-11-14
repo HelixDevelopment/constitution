@@ -1,0 +1,8 @@
+FAIL [unit] _input_redir[no space: here-string]: None, want ('here', "<<<'x'")
+FAIL [unit] _input_redir[no space: file]: None, want ('file',)
+FAIL [unit] _input_redir[a2< is a word then standard input]: None, want ('file',)
+FAIL [unit] _input_redir[2>&1< is standard input]: None, want ('file',)
+FAIL [unit] _input_redir[$1< is standard input]: None, want ('file',)
+case-alternation tests: unit stage FAILED (5); system stage skipped
+
+exit=1

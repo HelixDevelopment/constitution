@@ -1,0 +1,3652 @@
+[
+ {
+  "id": "pipe.brace_semi.sh",
+  "template": "{L} | { :; sh; }\n",
+  "exp": "P"
+ },
+ {
+  "id": "pipe.brace_semi.bs",
+  "template": "{L} | { :; bash -s; }\n",
+  "exp": "P"
+ },
+ {
+  "id": "pipe_nl.brace_semi.sh",
+  "template": "{L} |\n  { :; sh; }\n",
+  "exp": "P"
+ },
+ {
+  "id": "pipeamp.brace_semi.sh",
+  "template": "{L} |& { :; sh; }\n",
+  "exp": "P"
+ },
+ {
+  "id": "pipeF.brace_semi.sh",
+  "template": "{FD}f | { :; sh; }\n",
+  "exp": "U"
+ },
+ {
+  "id": "here.brace_semi.sh",
+  "template": "{ :; sh; } <<< {S}\n",
+  "exp": "P"
+ },
+ {
+  "id": "heredoc.brace_semi.sh",
+  "template": "{ :; sh; } <<'EOT'\n{H}\nEOT\n",
+  "exp": "P"
+ },
+ {
+  "id": "heredocpipe.brace_semi.sh",
+  "template": "cat <<'EOT' | { :; sh; }\n{H}\nEOT\n",
+  "exp": "P"
+ },
+ {
+  "id": "psub.brace_semi.sh",
+  "template": "{ :; sh; } < <({L})\n",
+  "exp": "P"
+ },
+ {
+  "id": "psubF.brace_semi.sh",
+  "template": "{FD}{ :; sh; } < <(f)\n",
+  "exp": "U"
+ },
+ {
+  "id": "file.brace_semi.sh",
+  "template": "{ :; sh; } < /tmp/r3_no_such_file\n",
+  "exp": "-"
+ },
+ {
+  "id": "none.brace_semi.sh",
+  "template": "{ :; sh; }\n",
+  "exp": "-"
+ },
+ {
+  "id": "devstdin.brace_semi.sh",
+  "template": "{L} | { :; sh; } < /dev/stdin\n",
+  "exp": "P"
+ },
+ {
+  "id": "devstdin_none.brace_semi.sh",
+  "template": "{ :; sh; } < /dev/stdin\n",
+  "exp": "-"
+ },
+ {
+  "id": "pathfile.brace_semi.sh",
+  "template": "{L} | { :; sh; } < /tmp/r3_no_such_file\n",
+  "exp": "F"
+ },
+ {
+  "id": "pipe.brace_nl.sh",
+  "template": "{L} | {\n  :\n  sh\n}\n",
+  "exp": "P"
+ },
+ {
+  "id": "pipe.brace_nl.bs",
+  "template": "{L} | {\n  :\n  bash -s\n}\n",
+  "exp": "P"
+ },
+ {
+  "id": "pipe_nl.brace_nl.sh",
+  "template": "{L} |\n  {\n  :\n  sh\n}\n",
+  "exp": "P"
+ },
+ {
+  "id": "pipeamp.brace_nl.sh",
+  "template": "{L} |& {\n  :\n  sh\n}\n",
+  "exp": "P"
+ },
+ {
+  "id": "pipeF.brace_nl.sh",
+  "template": "{FD}f | {\n  :\n  sh\n}\n",
+  "exp": "U"
+ },
+ {
+  "id": "here.brace_nl.sh",
+  "template": "{\n  :\n  sh\n} <<< {S}\n",
+  "exp": "P"
+ },
+ {
+  "id": "heredoc.brace_nl.sh",
+  "template": "{\n  :\n  sh\n} <<'EOT'\n{H}\nEOT\n",
+  "exp": "P"
+ },
+ {
+  "id": "psub.brace_nl.sh",
+  "template": "{\n  :\n  sh\n} < <({L})\n",
+  "exp": "P"
+ },
+ {
+  "id": "psubF.brace_nl.sh",
+  "template": "{FD}{\n  :\n  sh\n} < <(f)\n",
+  "exp": "U"
+ },
+ {
+  "id": "file.brace_nl.sh",
+  "template": "{\n  :\n  sh\n} < /tmp/r3_no_such_file\n",
+  "exp": "-"
+ },
+ {
+  "id": "none.brace_nl.sh",
+  "template": "{\n  :\n  sh\n}\n",
+  "exp": "-"
+ },
+ {
+  "id": "devstdin.brace_nl.sh",
+  "template": "{L} | {\n  :\n  sh\n} < /dev/stdin\n",
+  "exp": "P"
+ },
+ {
+  "id": "devstdin_none.brace_nl.sh",
+  "template": "{\n  :\n  sh\n} < /dev/stdin\n",
+  "exp": "-"
+ },
+ {
+  "id": "pathfile.brace_nl.sh",
+  "template": "{L} | {\n  :\n  sh\n} < /tmp/r3_no_such_file\n",
+  "exp": "F"
+ },
+ {
+  "id": "pipe.brace_and.sh",
+  "template": "{L} | { : && sh; }\n",
+  "exp": "P"
+ },
+ {
+  "id": "pipe.brace_and.bs",
+  "template": "{L} | { : && bash -s; }\n",
+  "exp": "P"
+ },
+ {
+  "id": "pipe_nl.brace_and.sh",
+  "template": "{L} |\n  { : && sh; }\n",
+  "exp": "P"
+ },
+ {
+  "id": "pipeamp.brace_and.sh",
+  "template": "{L} |& { : && sh; }\n",
+  "exp": "P"
+ },
+ {
+  "id": "pipeF.brace_and.sh",
+  "template": "{FD}f | { : && sh; }\n",
+  "exp": "U"
+ },
+ {
+  "id": "here.brace_and.sh",
+  "template": "{ : && sh; } <<< {S}\n",
+  "exp": "P"
+ },
+ {
+  "id": "heredoc.brace_and.sh",
+  "template": "{ : && sh; } <<'EOT'\n{H}\nEOT\n",
+  "exp": "P"
+ },
+ {
+  "id": "heredocpipe.brace_and.sh",
+  "template": "cat <<'EOT' | { : && sh; }\n{H}\nEOT\n",
+  "exp": "P"
+ },
+ {
+  "id": "psub.brace_and.sh",
+  "template": "{ : && sh; } < <({L})\n",
+  "exp": "P"
+ },
+ {
+  "id": "psubF.brace_and.sh",
+  "template": "{FD}{ : && sh; } < <(f)\n",
+  "exp": "U"
+ },
+ {
+  "id": "file.brace_and.sh",
+  "template": "{ : && sh; } < /tmp/r3_no_such_file\n",
+  "exp": "-"
+ },
+ {
+  "id": "none.brace_and.sh",
+  "template": "{ : && sh; }\n",
+  "exp": "-"
+ },
+ {
+  "id": "devstdin.brace_and.sh",
+  "template": "{L} | { : && sh; } < /dev/stdin\n",
+  "exp": "P"
+ },
+ {
+  "id": "devstdin_none.brace_and.sh",
+  "template": "{ : && sh; } < /dev/stdin\n",
+  "exp": "-"
+ },
+ {
+  "id": "pathfile.brace_and.sh",
+  "template": "{L} | { : && sh; } < /tmp/r3_no_such_file\n",
+  "exp": "F"
+ },
+ {
+  "id": "pipe.brace_or.sh",
+  "template": "{L} | { false || sh; }\n",
+  "exp": "P"
+ },
+ {
+  "id": "pipe.brace_or.bs",
+  "template": "{L} | { false || bash -s; }\n",
+  "exp": "P"
+ },
+ {
+  "id": "pipe_nl.brace_or.sh",
+  "template": "{L} |\n  { false || sh; }\n",
+  "exp": "P"
+ },
+ {
+  "id": "pipeamp.brace_or.sh",
+  "template": "{L} |& { false || sh; }\n",
+  "exp": "P"
+ },
+ {
+  "id": "pipeF.brace_or.sh",
+  "template": "{FD}f | { false || sh; }\n",
+  "exp": "U"
+ },
+ {
+  "id": "here.brace_or.sh",
+  "template": "{ false || sh; } <<< {S}\n",
+  "exp": "P"
+ },
+ {
+  "id": "heredoc.brace_or.sh",
+  "template": "{ false || sh; } <<'EOT'\n{H}\nEOT\n",
+  "exp": "P"
+ },
+ {
+  "id": "heredocpipe.brace_or.sh",
+  "template": "cat <<'EOT' | { false || sh; }\n{H}\nEOT\n",
+  "exp": "P"
+ },
+ {
+  "id": "psub.brace_or.sh",
+  "template": "{ false || sh; } < <({L})\n",
+  "exp": "P"
+ },
+ {
+  "id": "psubF.brace_or.sh",
+  "template": "{FD}{ false || sh; } < <(f)\n",
+  "exp": "U"
+ },
+ {
+  "id": "file.brace_or.sh",
+  "template": "{ false || sh; } < /tmp/r3_no_such_file\n",
+  "exp": "-"
+ },
+ {
+  "id": "none.brace_or.sh",
+  "template": "{ false || sh; }\n",
+  "exp": "-"
+ },
+ {
+  "id": "devstdin.brace_or.sh",
+  "template": "{L} | { false || sh; } < /dev/stdin\n",
+  "exp": "P"
+ },
+ {
+  "id": "devstdin_none.brace_or.sh",
+  "template": "{ false || sh; } < /dev/stdin\n",
+  "exp": "-"
+ },
+ {
+  "id": "pathfile.brace_or.sh",
+  "template": "{L} | { false || sh; } < /tmp/r3_no_such_file\n",
+  "exp": "F"
+ },
+ {
+  "id": "pipe.brace_one.sh",
+  "template": "{L} | { sh; }\n",
+  "exp": "P"
+ },
+ {
+  "id": "pipe.brace_one.bs",
+  "template": "{L} | { bash -s; }\n",
+  "exp": "P"
+ },
+ {
+  "id": "pipe_nl.brace_one.sh",
+  "template": "{L} |\n  { sh; }\n",
+  "exp": "P"
+ },
+ {
+  "id": "pipeamp.brace_one.sh",
+  "template": "{L} |& { sh; }\n",
+  "exp": "P"
+ },
+ {
+  "id": "pipeF.brace_one.sh",
+  "template": "{FD}f | { sh; }\n",
+  "exp": "U"
+ },
+ {
+  "id": "here.brace_one.sh",
+  "template": "{ sh; } <<< {S}\n",
+  "exp": "P"
+ },
+ {
+  "id": "heredoc.brace_one.sh",
+  "template": "{ sh; } <<'EOT'\n{H}\nEOT\n",
+  "exp": "P"
+ },
+ {
+  "id": "heredocpipe.brace_one.sh",
+  "template": "cat <<'EOT' | { sh; }\n{H}\nEOT\n",
+  "exp": "P"
+ },
+ {
+  "id": "psub.brace_one.sh",
+  "template": "{ sh; } < <({L})\n",
+  "exp": "P"
+ },
+ {
+  "id": "psubF.brace_one.sh",
+  "template": "{FD}{ sh; } < <(f)\n",
+  "exp": "U"
+ },
+ {
+  "id": "file.brace_one.sh",
+  "template": "{ sh; } < /tmp/r3_no_such_file\n",
+  "exp": "-"
+ },
+ {
+  "id": "none.brace_one.sh",
+  "template": "{ sh; }\n",
+  "exp": "-"
+ },
+ {
+  "id": "devstdin.brace_one.sh",
+  "template": "{L} | { sh; } < /dev/stdin\n",
+  "exp": "P"
+ },
+ {
+  "id": "devstdin_none.brace_one.sh",
+  "template": "{ sh; } < /dev/stdin\n",
+  "exp": "-"
+ },
+ {
+  "id": "pathfile.brace_one.sh",
+  "template": "{L} | { sh; } < /tmp/r3_no_such_file\n",
+  "exp": "F"
+ },
+ {
+  "id": "pipe.sub_semi.sh",
+  "template": "{L} | ( :; sh )\n",
+  "exp": "P"
+ },
+ {
+  "id": "pipe.sub_semi.bs",
+  "template": "{L} | ( :; bash -s )\n",
+  "exp": "P"
+ },
+ {
+  "id": "pipe_nl.sub_semi.sh",
+  "template": "{L} |\n  ( :; sh )\n",
+  "exp": "P"
+ },
+ {
+  "id": "pipeamp.sub_semi.sh",
+  "template": "{L} |& ( :; sh )\n",
+  "exp": "P"
+ },
+ {
+  "id": "pipeF.sub_semi.sh",
+  "template": "{FD}f | ( :; sh )\n",
+  "exp": "U"
+ },
+ {
+  "id": "here.sub_semi.sh",
+  "template": "( :; sh ) <<< {S}\n",
+  "exp": "P"
+ },
+ {
+  "id": "heredoc.sub_semi.sh",
+  "template": "( :; sh ) <<'EOT'\n{H}\nEOT\n",
+  "exp": "P"
+ },
+ {
+  "id": "heredocpipe.sub_semi.sh",
+  "template": "cat <<'EOT' | ( :; sh )\n{H}\nEOT\n",
+  "exp": "P"
+ },
+ {
+  "id": "psub.sub_semi.sh",
+  "template": "( :; sh ) < <({L})\n",
+  "exp": "P"
+ },
+ {
+  "id": "psubF.sub_semi.sh",
+  "template": "{FD}( :; sh ) < <(f)\n",
+  "exp": "U"
+ },
+ {
+  "id": "file.sub_semi.sh",
+  "template": "( :; sh ) < /tmp/r3_no_such_file\n",
+  "exp": "-"
+ },
+ {
+  "id": "none.sub_semi.sh",
+  "template": "( :; sh )\n",
+  "exp": "-"
+ },
+ {
+  "id": "devstdin.sub_semi.sh",
+  "template": "{L} | ( :; sh ) < /dev/stdin\n",
+  "exp": "P"
+ },
+ {
+  "id": "devstdin_none.sub_semi.sh",
+  "template": "( :; sh ) < /dev/stdin\n",
+  "exp": "-"
+ },
+ {
+  "id": "pathfile.sub_semi.sh",
+  "template": "{L} | ( :; sh ) < /tmp/r3_no_such_file\n",
+  "exp": "F"
+ },
+ {
+  "id": "pipe.sub_nl.sh",
+  "template": "{L} | (\n  :\n  sh\n)\n",
+  "exp": "P"
+ },
+ {
+  "id": "pipe.sub_nl.bs",
+  "template": "{L} | (\n  :\n  bash -s\n)\n",
+  "exp": "P"
+ },
+ {
+  "id": "pipe_nl.sub_nl.sh",
+  "template": "{L} |\n  (\n  :\n  sh\n)\n",
+  "exp": "P"
+ },
+ {
+  "id": "pipeamp.sub_nl.sh",
+  "template": "{L} |& (\n  :\n  sh\n)\n",
+  "exp": "P"
+ },
+ {
+  "id": "pipeF.sub_nl.sh",
+  "template": "{FD}f | (\n  :\n  sh\n)\n",
+  "exp": "U"
+ },
+ {
+  "id": "here.sub_nl.sh",
+  "template": "(\n  :\n  sh\n) <<< {S}\n",
+  "exp": "P"
+ },
+ {
+  "id": "heredoc.sub_nl.sh",
+  "template": "(\n  :\n  sh\n) <<'EOT'\n{H}\nEOT\n",
+  "exp": "P"
+ },
+ {
+  "id": "psub.sub_nl.sh",
+  "template": "(\n  :\n  sh\n) < <({L})\n",
+  "exp": "P"
+ },
+ {
+  "id": "psubF.sub_nl.sh",
+  "template": "{FD}(\n  :\n  sh\n) < <(f)\n",
+  "exp": "U"
+ },
+ {
+  "id": "file.sub_nl.sh",
+  "template": "(\n  :\n  sh\n) < /tmp/r3_no_such_file\n",
+  "exp": "-"
+ },
+ {
+  "id": "none.sub_nl.sh",
+  "template": "(\n  :\n  sh\n)\n",
+  "exp": "-"
+ },
+ {
+  "id": "devstdin.sub_nl.sh",
+  "template": "{L} | (\n  :\n  sh\n) < /dev/stdin\n",
+  "exp": "P"
+ },
+ {
+  "id": "devstdin_none.sub_nl.sh",
+  "template": "(\n  :\n  sh\n) < /dev/stdin\n",
+  "exp": "-"
+ },
+ {
+  "id": "pathfile.sub_nl.sh",
+  "template": "{L} | (\n  :\n  sh\n) < /tmp/r3_no_such_file\n",
+  "exp": "F"
+ },
+ {
+  "id": "pipe.sub_one.sh",
+  "template": "{L} | ( sh )\n",
+  "exp": "P"
+ },
+ {
+  "id": "pipe.sub_one.bs",
+  "template": "{L} | ( bash -s )\n",
+  "exp": "P"
+ },
+ {
+  "id": "pipe_nl.sub_one.sh",
+  "template": "{L} |\n  ( sh )\n",
+  "exp": "P"
+ },
+ {
+  "id": "pipeamp.sub_one.sh",
+  "template": "{L} |& ( sh )\n",
+  "exp": "P"
+ },
+ {
+  "id": "pipeF.sub_one.sh",
+  "template": "{FD}f | ( sh )\n",
+  "exp": "U"
+ },
+ {
+  "id": "here.sub_one.sh",
+  "template": "( sh ) <<< {S}\n",
+  "exp": "P"
+ },
+ {
+  "id": "heredoc.sub_one.sh",
+  "template": "( sh ) <<'EOT'\n{H}\nEOT\n",
+  "exp": "P"
+ },
+ {
+  "id": "heredocpipe.sub_one.sh",
+  "template": "cat <<'EOT' | ( sh )\n{H}\nEOT\n",
+  "exp": "P"
+ },
+ {
+  "id": "psub.sub_one.sh",
+  "template": "( sh ) < <({L})\n",
+  "exp": "P"
+ },
+ {
+  "id": "psubF.sub_one.sh",
+  "template": "{FD}( sh ) < <(f)\n",
+  "exp": "U"
+ },
+ {
+  "id": "file.sub_one.sh",
+  "template": "( sh ) < /tmp/r3_no_such_file\n",
+  "exp": "-"
+ },
+ {
+  "id": "none.sub_one.sh",
+  "template": "( sh )\n",
+  "exp": "-"
+ },
+ {
+  "id": "devstdin.sub_one.sh",
+  "template": "{L} | ( sh ) < /dev/stdin\n",
+  "exp": "P"
+ },
+ {
+  "id": "devstdin_none.sub_one.sh",
+  "template": "( sh ) < /dev/stdin\n",
+  "exp": "-"
+ },
+ {
+  "id": "pathfile.sub_one.sh",
+  "template": "{L} | ( sh ) < /tmp/r3_no_such_file\n",
+  "exp": "F"
+ },
+ {
+  "id": "pipe.if_then.sh",
+  "template": "{L} | if :; then sh; fi\n",
+  "exp": "P"
+ },
+ {
+  "id": "pipe.if_then.bs",
+  "template": "{L} | if :; then bash -s; fi\n",
+  "exp": "P"
+ },
+ {
+  "id": "pipe_nl.if_then.sh",
+  "template": "{L} |\n  if :; then sh; fi\n",
+  "exp": "P"
+ },
+ {
+  "id": "pipeamp.if_then.sh",
+  "template": "{L} |& if :; then sh; fi\n",
+  "exp": "P"
+ },
+ {
+  "id": "pipeF.if_then.sh",
+  "template": "{FD}f | if :; then sh; fi\n",
+  "exp": "U"
+ },
+ {
+  "id": "here.if_then.sh",
+  "template": "if :; then sh; fi <<< {S}\n",
+  "exp": "P"
+ },
+ {
+  "id": "heredoc.if_then.sh",
+  "template": "if :; then sh; fi <<'EOT'\n{H}\nEOT\n",
+  "exp": "P"
+ },
+ {
+  "id": "heredocpipe.if_then.sh",
+  "template": "cat <<'EOT' | if :; then sh; fi\n{H}\nEOT\n",
+  "exp": "P"
+ },
+ {
+  "id": "psub.if_then.sh",
+  "template": "if :; then sh; fi < <({L})\n",
+  "exp": "P"
+ },
+ {
+  "id": "psubF.if_then.sh",
+  "template": "{FD}if :; then sh; fi < <(f)\n",
+  "exp": "U"
+ },
+ {
+  "id": "file.if_then.sh",
+  "template": "if :; then sh; fi < /tmp/r3_no_such_file\n",
+  "exp": "-"
+ },
+ {
+  "id": "none.if_then.sh",
+  "template": "if :; then sh; fi\n",
+  "exp": "-"
+ },
+ {
+  "id": "devstdin.if_then.sh",
+  "template": "{L} | if :; then sh; fi < /dev/stdin\n",
+  "exp": "P"
+ },
+ {
+  "id": "devstdin_none.if_then.sh",
+  "template": "if :; then sh; fi < /dev/stdin\n",
+  "exp": "-"
+ },
+ {
+  "id": "pathfile.if_then.sh",
+  "template": "{L} | if :; then sh; fi < /tmp/r3_no_such_file\n",
+  "exp": "F"
+ },
+ {
+  "id": "pipe.if_else.sh",
+  "template": "{L} | if false; then :; else sh; fi\n",
+  "exp": "P"
+ },
+ {
+  "id": "pipe.if_else.bs",
+  "template": "{L} | if false; then :; else bash -s; fi\n",
+  "exp": "P"
+ },
+ {
+  "id": "pipe_nl.if_else.sh",
+  "template": "{L} |\n  if false; then :; else sh; fi\n",
+  "exp": "P"
+ },
+ {
+  "id": "pipeamp.if_else.sh",
+  "template": "{L} |& if false; then :; else sh; fi\n",
+  "exp": "P"
+ },
+ {
+  "id": "pipeF.if_else.sh",
+  "template": "{FD}f | if false; then :; else sh; fi\n",
+  "exp": "U"
+ },
+ {
+  "id": "here.if_else.sh",
+  "template": "if false; then :; else sh; fi <<< {S}\n",
+  "exp": "P"
+ },
+ {
+  "id": "heredoc.if_else.sh",
+  "template": "if false; then :; else sh; fi <<'EOT'\n{H}\nEOT\n",
+  "exp": "P"
+ },
+ {
+  "id": "heredocpipe.if_else.sh",
+  "template": "cat <<'EOT' | if false; then :; else sh; fi\n{H}\nEOT\n",
+  "exp": "P"
+ },
+ {
+  "id": "psub.if_else.sh",
+  "template": "if false; then :; else sh; fi < <({L})\n",
+  "exp": "P"
+ },
+ {
+  "id": "psubF.if_else.sh",
+  "template": "{FD}if false; then :; else sh; fi < <(f)\n",
+  "exp": "U"
+ },
+ {
+  "id": "file.if_else.sh",
+  "template": "if false; then :; else sh; fi < /tmp/r3_no_such_file\n",
+  "exp": "-"
+ },
+ {
+  "id": "none.if_else.sh",
+  "template": "if false; then :; else sh; fi\n",
+  "exp": "-"
+ },
+ {
+  "id": "devstdin.if_else.sh",
+  "template": "{L} | if false; then :; else sh; fi < /dev/stdin\n",
+  "exp": "P"
+ },
+ {
+  "id": "devstdin_none.if_else.sh",
+  "template": "if false; then :; else sh; fi < /dev/stdin\n",
+  "exp": "-"
+ },
+ {
+  "id": "pathfile.if_else.sh",
+  "template": "{L} | if false; then :; else sh; fi < /tmp/r3_no_such_file\n",
+  "exp": "F"
+ },
+ {
+  "id": "pipe.if_elif.sh",
+  "template": "{L} | if false; then :; elif :; then sh; fi\n",
+  "exp": "P"
+ },
+ {
+  "id": "pipe.if_elif.bs",
+  "template": "{L} | if false; then :; elif :; then bash -s; fi\n",
+  "exp": "P"
+ },
+ {
+  "id": "pipe_nl.if_elif.sh",
+  "template": "{L} |\n  if false; then :; elif :; then sh; fi\n",
+  "exp": "P"
+ },
+ {
+  "id": "pipeamp.if_elif.sh",
+  "template": "{L} |& if false; then :; elif :; then sh; fi\n",
+  "exp": "P"
+ },
+ {
+  "id": "pipeF.if_elif.sh",
+  "template": "{FD}f | if false; then :; elif :; then sh; fi\n",
+  "exp": "U"
+ },
+ {
+  "id": "here.if_elif.sh",
+  "template": "if false; then :; elif :; then sh; fi <<< {S}\n",
+  "exp": "P"
+ },
+ {
+  "id": "heredoc.if_elif.sh",
+  "template": "if false; then :; elif :; then sh; fi <<'EOT'\n{H}\nEOT\n",
+  "exp": "P"
+ },
+ {
+  "id": "heredocpipe.if_elif.sh",
+  "template": "cat <<'EOT' | if false; then :; elif :; then sh; fi\n{H}\nEOT\n",
+  "exp": "P"
+ },
+ {
+  "id": "psub.if_elif.sh",
+  "template": "if false; then :; elif :; then sh; fi < <({L})\n",
+  "exp": "P"
+ },
+ {
+  "id": "psubF.if_elif.sh",
+  "template": "{FD}if false; then :; elif :; then sh; fi < <(f)\n",
+  "exp": "U"
+ },
+ {
+  "id": "file.if_elif.sh",
+  "template": "if false; then :; elif :; then sh; fi < /tmp/r3_no_such_file\n",
+  "exp": "-"
+ },
+ {
+  "id": "none.if_elif.sh",
+  "template": "if false; then :; elif :; then sh; fi\n",
+  "exp": "-"
+ },
+ {
+  "id": "devstdin.if_elif.sh",
+  "template": "{L} | if false; then :; elif :; then sh; fi < /dev/stdin\n",
+  "exp": "P"
+ },
+ {
+  "id": "devstdin_none.if_elif.sh",
+  "template": "if false; then :; elif :; then sh; fi < /dev/stdin\n",
+  "exp": "-"
+ },
+ {
+  "id": "pathfile.if_elif.sh",
+  "template": "{L} | if false; then :; elif :; then sh; fi < /tmp/r3_no_such_file\n",
+  "exp": "F"
+ },
+ {
+  "id": "pipe.if_cond.sh",
+  "template": "{L} | if sh; then :; fi\n",
+  "exp": "P"
+ },
+ {
+  "id": "pipe.if_cond.bs",
+  "template": "{L} | if bash -s; then :; fi\n",
+  "exp": "P"
+ },
+ {
+  "id": "pipe_nl.if_cond.sh",
+  "template": "{L} |\n  if sh; then :; fi\n",
+  "exp": "P"
+ },
+ {
+  "id": "pipeamp.if_cond.sh",
+  "template": "{L} |& if sh; then :; fi\n",
+  "exp": "P"
+ },
+ {
+  "id": "pipeF.if_cond.sh",
+  "template": "{FD}f | if sh; then :; fi\n",
+  "exp": "U"
+ },
+ {
+  "id": "here.if_cond.sh",
+  "template": "if sh; then :; fi <<< {S}\n",
+  "exp": "P"
+ },
+ {
+  "id": "heredoc.if_cond.sh",
+  "template": "if sh; then :; fi <<'EOT'\n{H}\nEOT\n",
+  "exp": "P"
+ },
+ {
+  "id": "heredocpipe.if_cond.sh",
+  "template": "cat <<'EOT' | if sh; then :; fi\n{H}\nEOT\n",
+  "exp": "P"
+ },
+ {
+  "id": "psub.if_cond.sh",
+  "template": "if sh; then :; fi < <({L})\n",
+  "exp": "P"
+ },
+ {
+  "id": "psubF.if_cond.sh",
+  "template": "{FD}if sh; then :; fi < <(f)\n",
+  "exp": "U"
+ },
+ {
+  "id": "file.if_cond.sh",
+  "template": "if sh; then :; fi < /tmp/r3_no_such_file\n",
+  "exp": "-"
+ },
+ {
+  "id": "none.if_cond.sh",
+  "template": "if sh; then :; fi\n",
+  "exp": "-"
+ },
+ {
+  "id": "devstdin.if_cond.sh",
+  "template": "{L} | if sh; then :; fi < /dev/stdin\n",
+  "exp": "P"
+ },
+ {
+  "id": "devstdin_none.if_cond.sh",
+  "template": "if sh; then :; fi < /dev/stdin\n",
+  "exp": "-"
+ },
+ {
+  "id": "pathfile.if_cond.sh",
+  "template": "{L} | if sh; then :; fi < /tmp/r3_no_such_file\n",
+  "exp": "F"
+ },
+ {
+  "id": "pipe.if_nl.sh",
+  "template": "{L} | if :\nthen\n  sh\nfi\n",
+  "exp": "P"
+ },
+ {
+  "id": "pipe.if_nl.bs",
+  "template": "{L} | if :\nthen\n  bash -s\nfi\n",
+  "exp": "P"
+ },
+ {
+  "id": "pipe_nl.if_nl.sh",
+  "template": "{L} |\n  if :\nthen\n  sh\nfi\n",
+  "exp": "P"
+ },
+ {
+  "id": "pipeamp.if_nl.sh",
+  "template": "{L} |& if :\nthen\n  sh\nfi\n",
+  "exp": "P"
+ },
+ {
+  "id": "pipeF.if_nl.sh",
+  "template": "{FD}f | if :\nthen\n  sh\nfi\n",
+  "exp": "U"
+ },
+ {
+  "id": "here.if_nl.sh",
+  "template": "if :\nthen\n  sh\nfi <<< {S}\n",
+  "exp": "P"
+ },
+ {
+  "id": "heredoc.if_nl.sh",
+  "template": "if :\nthen\n  sh\nfi <<'EOT'\n{H}\nEOT\n",
+  "exp": "P"
+ },
+ {
+  "id": "psub.if_nl.sh",
+  "template": "if :\nthen\n  sh\nfi < <({L})\n",
+  "exp": "P"
+ },
+ {
+  "id": "psubF.if_nl.sh",
+  "template": "{FD}if :\nthen\n  sh\nfi < <(f)\n",
+  "exp": "U"
+ },
+ {
+  "id": "file.if_nl.sh",
+  "template": "if :\nthen\n  sh\nfi < /tmp/r3_no_such_file\n",
+  "exp": "-"
+ },
+ {
+  "id": "none.if_nl.sh",
+  "template": "if :\nthen\n  sh\nfi\n",
+  "exp": "-"
+ },
+ {
+  "id": "devstdin.if_nl.sh",
+  "template": "{L} | if :\nthen\n  sh\nfi < /dev/stdin\n",
+  "exp": "P"
+ },
+ {
+  "id": "devstdin_none.if_nl.sh",
+  "template": "if :\nthen\n  sh\nfi < /dev/stdin\n",
+  "exp": "-"
+ },
+ {
+  "id": "pathfile.if_nl.sh",
+  "template": "{L} | if :\nthen\n  sh\nfi < /tmp/r3_no_such_file\n",
+  "exp": "F"
+ },
+ {
+  "id": "pipe.while_read.sh",
+  "template": "{L} | while read -r l; do sh; done\n",
+  "exp": "P"
+ },
+ {
+  "id": "pipe.while_read.bs",
+  "template": "{L} | while read -r l; do bash -s; done\n",
+  "exp": "P"
+ },
+ {
+  "id": "pipe_nl.while_read.sh",
+  "template": "{L} |\n  while read -r l; do sh; done\n",
+  "exp": "P"
+ },
+ {
+  "id": "pipeamp.while_read.sh",
+  "template": "{L} |& while read -r l; do sh; done\n",
+  "exp": "P"
+ },
+ {
+  "id": "pipeF.while_read.sh",
+  "template": "{FD}f | while read -r l; do sh; done\n",
+  "exp": "U"
+ },
+ {
+  "id": "here.while_read.sh",
+  "template": "while read -r l; do sh; done <<< {S}\n",
+  "exp": "P"
+ },
+ {
+  "id": "heredoc.while_read.sh",
+  "template": "while read -r l; do sh; done <<'EOT'\n{H}\nEOT\n",
+  "exp": "P"
+ },
+ {
+  "id": "heredocpipe.while_read.sh",
+  "template": "cat <<'EOT' | while read -r l; do sh; done\n{H}\nEOT\n",
+  "exp": "P"
+ },
+ {
+  "id": "psub.while_read.sh",
+  "template": "while read -r l; do sh; done < <({L})\n",
+  "exp": "P"
+ },
+ {
+  "id": "psubF.while_read.sh",
+  "template": "{FD}while read -r l; do sh; done < <(f)\n",
+  "exp": "U"
+ },
+ {
+  "id": "file.while_read.sh",
+  "template": "while read -r l; do sh; done < /tmp/r3_no_such_file\n",
+  "exp": "-"
+ },
+ {
+  "id": "none.while_read.sh",
+  "template": "while read -r l; do sh; done\n",
+  "exp": "-"
+ },
+ {
+  "id": "devstdin.while_read.sh",
+  "template": "{L} | while read -r l; do sh; done < /dev/stdin\n",
+  "exp": "P"
+ },
+ {
+  "id": "devstdin_none.while_read.sh",
+  "template": "while read -r l; do sh; done < /dev/stdin\n",
+  "exp": "-"
+ },
+ {
+  "id": "pathfile.while_read.sh",
+  "template": "{L} | while read -r l; do sh; done < /tmp/r3_no_such_file\n",
+  "exp": "F"
+ },
+ {
+  "id": "pipe.while_nl.sh",
+  "template": "{L} | while read -r l\ndo\n  sh\ndone\n",
+  "exp": "P"
+ },
+ {
+  "id": "pipe.while_nl.bs",
+  "template": "{L} | while read -r l\ndo\n  bash -s\ndone\n",
+  "exp": "P"
+ },
+ {
+  "id": "pipe_nl.while_nl.sh",
+  "template": "{L} |\n  while read -r l\ndo\n  sh\ndone\n",
+  "exp": "P"
+ },
+ {
+  "id": "pipeamp.while_nl.sh",
+  "template": "{L} |& while read -r l\ndo\n  sh\ndone\n",
+  "exp": "P"
+ },
+ {
+  "id": "pipeF.while_nl.sh",
+  "template": "{FD}f | while read -r l\ndo\n  sh\ndone\n",
+  "exp": "U"
+ },
+ {
+  "id": "here.while_nl.sh",
+  "template": "while read -r l\ndo\n  sh\ndone <<< {S}\n",
+  "exp": "P"
+ },
+ {
+  "id": "heredoc.while_nl.sh",
+  "template": "while read -r l\ndo\n  sh\ndone <<'EOT'\n{H}\nEOT\n",
+  "exp": "P"
+ },
+ {
+  "id": "psub.while_nl.sh",
+  "template": "while read -r l\ndo\n  sh\ndone < <({L})\n",
+  "exp": "P"
+ },
+ {
+  "id": "psubF.while_nl.sh",
+  "template": "{FD}while read -r l\ndo\n  sh\ndone < <(f)\n",
+  "exp": "U"
+ },
+ {
+  "id": "file.while_nl.sh",
+  "template": "while read -r l\ndo\n  sh\ndone < /tmp/r3_no_such_file\n",
+  "exp": "-"
+ },
+ {
+  "id": "none.while_nl.sh",
+  "template": "while read -r l\ndo\n  sh\ndone\n",
+  "exp": "-"
+ },
+ {
+  "id": "devstdin.while_nl.sh",
+  "template": "{L} | while read -r l\ndo\n  sh\ndone < /dev/stdin\n",
+  "exp": "P"
+ },
+ {
+  "id": "devstdin_none.while_nl.sh",
+  "template": "while read -r l\ndo\n  sh\ndone < /dev/stdin\n",
+  "exp": "-"
+ },
+ {
+  "id": "pathfile.while_nl.sh",
+  "template": "{L} | while read -r l\ndo\n  sh\ndone < /tmp/r3_no_such_file\n",
+  "exp": "F"
+ },
+ {
+  "id": "pipe.while_brk.sh",
+  "template": "{L} | while :; do sh; break; done\n",
+  "exp": "P"
+ },
+ {
+  "id": "pipe.while_brk.bs",
+  "template": "{L} | while :; do bash -s; break; done\n",
+  "exp": "P"
+ },
+ {
+  "id": "pipe_nl.while_brk.sh",
+  "template": "{L} |\n  while :; do sh; break; done\n",
+  "exp": "P"
+ },
+ {
+  "id": "pipeamp.while_brk.sh",
+  "template": "{L} |& while :; do sh; break; done\n",
+  "exp": "P"
+ },
+ {
+  "id": "pipeF.while_brk.sh",
+  "template": "{FD}f | while :; do sh; break; done\n",
+  "exp": "U"
+ },
+ {
+  "id": "here.while_brk.sh",
+  "template": "while :; do sh; break; done <<< {S}\n",
+  "exp": "P"
+ },
+ {
+  "id": "heredoc.while_brk.sh",
+  "template": "while :; do sh; break; done <<'EOT'\n{H}\nEOT\n",
+  "exp": "P"
+ },
+ {
+  "id": "heredocpipe.while_brk.sh",
+  "template": "cat <<'EOT' | while :; do sh; break; done\n{H}\nEOT\n",
+  "exp": "P"
+ },
+ {
+  "id": "psub.while_brk.sh",
+  "template": "while :; do sh; break; done < <({L})\n",
+  "exp": "P"
+ },
+ {
+  "id": "psubF.while_brk.sh",
+  "template": "{FD}while :; do sh; break; done < <(f)\n",
+  "exp": "U"
+ },
+ {
+  "id": "file.while_brk.sh",
+  "template": "while :; do sh; break; done < /tmp/r3_no_such_file\n",
+  "exp": "-"
+ },
+ {
+  "id": "none.while_brk.sh",
+  "template": "while :; do sh; break; done\n",
+  "exp": "-"
+ },
+ {
+  "id": "devstdin.while_brk.sh",
+  "template": "{L} | while :; do sh; break; done < /dev/stdin\n",
+  "exp": "P"
+ },
+ {
+  "id": "devstdin_none.while_brk.sh",
+  "template": "while :; do sh; break; done < /dev/stdin\n",
+  "exp": "-"
+ },
+ {
+  "id": "pathfile.while_brk.sh",
+  "template": "{L} | while :; do sh; break; done < /tmp/r3_no_such_file\n",
+  "exp": "F"
+ },
+ {
+  "id": "pipe.until_brk.sh",
+  "template": "{L} | until false; do sh; break; done\n",
+  "exp": "P"
+ },
+ {
+  "id": "pipe.until_brk.bs",
+  "template": "{L} | until false; do bash -s; break; done\n",
+  "exp": "P"
+ },
+ {
+  "id": "pipe_nl.until_brk.sh",
+  "template": "{L} |\n  until false; do sh; break; done\n",
+  "exp": "P"
+ },
+ {
+  "id": "pipeamp.until_brk.sh",
+  "template": "{L} |& until false; do sh; break; done\n",
+  "exp": "P"
+ },
+ {
+  "id": "pipeF.until_brk.sh",
+  "template": "{FD}f | until false; do sh; break; done\n",
+  "exp": "U"
+ },
+ {
+  "id": "here.until_brk.sh",
+  "template": "until false; do sh; break; done <<< {S}\n",
+  "exp": "P"
+ },
+ {
+  "id": "heredoc.until_brk.sh",
+  "template": "until false; do sh; break; done <<'EOT'\n{H}\nEOT\n",
+  "exp": "P"
+ },
+ {
+  "id": "heredocpipe.until_brk.sh",
+  "template": "cat <<'EOT' | until false; do sh; break; done\n{H}\nEOT\n",
+  "exp": "P"
+ },
+ {
+  "id": "psub.until_brk.sh",
+  "template": "until false; do sh; break; done < <({L})\n",
+  "exp": "P"
+ },
+ {
+  "id": "psubF.until_brk.sh",
+  "template": "{FD}until false; do sh; break; done < <(f)\n",
+  "exp": "U"
+ },
+ {
+  "id": "file.until_brk.sh",
+  "template": "until false; do sh; break; done < /tmp/r3_no_such_file\n",
+  "exp": "-"
+ },
+ {
+  "id": "none.until_brk.sh",
+  "template": "until false; do sh; break; done\n",
+  "exp": "-"
+ },
+ {
+  "id": "devstdin.until_brk.sh",
+  "template": "{L} | until false; do sh; break; done < /dev/stdin\n",
+  "exp": "P"
+ },
+ {
+  "id": "devstdin_none.until_brk.sh",
+  "template": "until false; do sh; break; done < /dev/stdin\n",
+  "exp": "-"
+ },
+ {
+  "id": "pathfile.until_brk.sh",
+  "template": "{L} | until false; do sh; break; done < /tmp/r3_no_such_file\n",
+  "exp": "F"
+ },
+ {
+  "id": "pipe.for_in.sh",
+  "template": "{L} | for x in a; do sh; done\n",
+  "exp": "P"
+ },
+ {
+  "id": "pipe.for_in.bs",
+  "template": "{L} | for x in a; do bash -s; done\n",
+  "exp": "P"
+ },
+ {
+  "id": "pipe_nl.for_in.sh",
+  "template": "{L} |\n  for x in a; do sh; done\n",
+  "exp": "P"
+ },
+ {
+  "id": "pipeamp.for_in.sh",
+  "template": "{L} |& for x in a; do sh; done\n",
+  "exp": "P"
+ },
+ {
+  "id": "pipeF.for_in.sh",
+  "template": "{FD}f | for x in a; do sh; done\n",
+  "exp": "U"
+ },
+ {
+  "id": "here.for_in.sh",
+  "template": "for x in a; do sh; done <<< {S}\n",
+  "exp": "P"
+ },
+ {
+  "id": "heredoc.for_in.sh",
+  "template": "for x in a; do sh; done <<'EOT'\n{H}\nEOT\n",
+  "exp": "P"
+ },
+ {
+  "id": "heredocpipe.for_in.sh",
+  "template": "cat <<'EOT' | for x in a; do sh; done\n{H}\nEOT\n",
+  "exp": "P"
+ },
+ {
+  "id": "psub.for_in.sh",
+  "template": "for x in a; do sh; done < <({L})\n",
+  "exp": "P"
+ },
+ {
+  "id": "psubF.for_in.sh",
+  "template": "{FD}for x in a; do sh; done < <(f)\n",
+  "exp": "U"
+ },
+ {
+  "id": "file.for_in.sh",
+  "template": "for x in a; do sh; done < /tmp/r3_no_such_file\n",
+  "exp": "-"
+ },
+ {
+  "id": "none.for_in.sh",
+  "template": "for x in a; do sh; done\n",
+  "exp": "-"
+ },
+ {
+  "id": "devstdin.for_in.sh",
+  "template": "{L} | for x in a; do sh; done < /dev/stdin\n",
+  "exp": "P"
+ },
+ {
+  "id": "devstdin_none.for_in.sh",
+  "template": "for x in a; do sh; done < /dev/stdin\n",
+  "exp": "-"
+ },
+ {
+  "id": "pathfile.for_in.sh",
+  "template": "{L} | for x in a; do sh; done < /tmp/r3_no_such_file\n",
+  "exp": "F"
+ },
+ {
+  "id": "pipe.for_arith.sh",
+  "template": "{L} | for ((i=0; i<1; i++)); do sh; done\n",
+  "exp": "P"
+ },
+ {
+  "id": "pipe.for_arith.bs",
+  "template": "{L} | for ((i=0; i<1; i++)); do bash -s; done\n",
+  "exp": "P"
+ },
+ {
+  "id": "pipe_nl.for_arith.sh",
+  "template": "{L} |\n  for ((i=0; i<1; i++)); do sh; done\n",
+  "exp": "P"
+ },
+ {
+  "id": "pipeamp.for_arith.sh",
+  "template": "{L} |& for ((i=0; i<1; i++)); do sh; done\n",
+  "exp": "P"
+ },
+ {
+  "id": "pipeF.for_arith.sh",
+  "template": "{FD}f | for ((i=0; i<1; i++)); do sh; done\n",
+  "exp": "U"
+ },
+ {
+  "id": "here.for_arith.sh",
+  "template": "for ((i=0; i<1; i++)); do sh; done <<< {S}\n",
+  "exp": "P"
+ },
+ {
+  "id": "heredoc.for_arith.sh",
+  "template": "for ((i=0; i<1; i++)); do sh; done <<'EOT'\n{H}\nEOT\n",
+  "exp": "P"
+ },
+ {
+  "id": "heredocpipe.for_arith.sh",
+  "template": "cat <<'EOT' | for ((i=0; i<1; i++)); do sh; done\n{H}\nEOT\n",
+  "exp": "P"
+ },
+ {
+  "id": "psub.for_arith.sh",
+  "template": "for ((i=0; i<1; i++)); do sh; done < <({L})\n",
+  "exp": "P"
+ },
+ {
+  "id": "psubF.for_arith.sh",
+  "template": "{FD}for ((i=0; i<1; i++)); do sh; done < <(f)\n",
+  "exp": "U"
+ },
+ {
+  "id": "file.for_arith.sh",
+  "template": "for ((i=0; i<1; i++)); do sh; done < /tmp/r3_no_such_file\n",
+  "exp": "-"
+ },
+ {
+  "id": "none.for_arith.sh",
+  "template": "for ((i=0; i<1; i++)); do sh; done\n",
+  "exp": "-"
+ },
+ {
+  "id": "devstdin.for_arith.sh",
+  "template": "{L} | for ((i=0; i<1; i++)); do sh; done < /dev/stdin\n",
+  "exp": "P"
+ },
+ {
+  "id": "devstdin_none.for_arith.sh",
+  "template": "for ((i=0; i<1; i++)); do sh; done < /dev/stdin\n",
+  "exp": "-"
+ },
+ {
+  "id": "pathfile.for_arith.sh",
+  "template": "{L} | for ((i=0; i<1; i++)); do sh; done < /tmp/r3_no_such_file\n",
+  "exp": "F"
+ },
+ {
+  "id": "pipe.select.sh",
+  "template": "{L} | select x in a; do sh; break; done\n",
+  "exp": "P"
+ },
+ {
+  "id": "pipe.select.bs",
+  "template": "{L} | select x in a; do bash -s; break; done\n",
+  "exp": "P"
+ },
+ {
+  "id": "pipe_nl.select.sh",
+  "template": "{L} |\n  select x in a; do sh; break; done\n",
+  "exp": "P"
+ },
+ {
+  "id": "pipeamp.select.sh",
+  "template": "{L} |& select x in a; do sh; break; done\n",
+  "exp": "P"
+ },
+ {
+  "id": "pipeF.select.sh",
+  "template": "{FD}f | select x in a; do sh; break; done\n",
+  "exp": "U"
+ },
+ {
+  "id": "here.select.sh",
+  "template": "select x in a; do sh; break; done <<< {S}\n",
+  "exp": "P"
+ },
+ {
+  "id": "heredoc.select.sh",
+  "template": "select x in a; do sh; break; done <<'EOT'\n{H}\nEOT\n",
+  "exp": "P"
+ },
+ {
+  "id": "heredocpipe.select.sh",
+  "template": "cat <<'EOT' | select x in a; do sh; break; done\n{H}\nEOT\n",
+  "exp": "P"
+ },
+ {
+  "id": "psub.select.sh",
+  "template": "select x in a; do sh; break; done < <({L})\n",
+  "exp": "P"
+ },
+ {
+  "id": "psubF.select.sh",
+  "template": "{FD}select x in a; do sh; break; done < <(f)\n",
+  "exp": "U"
+ },
+ {
+  "id": "file.select.sh",
+  "template": "select x in a; do sh; break; done < /tmp/r3_no_such_file\n",
+  "exp": "-"
+ },
+ {
+  "id": "none.select.sh",
+  "template": "select x in a; do sh; break; done\n",
+  "exp": "-"
+ },
+ {
+  "id": "devstdin.select.sh",
+  "template": "{L} | select x in a; do sh; break; done < /dev/stdin\n",
+  "exp": "P"
+ },
+ {
+  "id": "devstdin_none.select.sh",
+  "template": "select x in a; do sh; break; done < /dev/stdin\n",
+  "exp": "-"
+ },
+ {
+  "id": "pathfile.select.sh",
+  "template": "{L} | select x in a; do sh; break; done < /tmp/r3_no_such_file\n",
+  "exp": "F"
+ },
+ {
+  "id": "pipe.case1.sh",
+  "template": "{L} | case \"$m\" in b) sh ;; esac\n",
+  "exp": "P"
+ },
+ {
+  "id": "pipe.case1.bs",
+  "template": "{L} | case \"$m\" in b) bash -s ;; esac\n",
+  "exp": "P"
+ },
+ {
+  "id": "pipe_nl.case1.sh",
+  "template": "{L} |\n  case \"$m\" in b) sh ;; esac\n",
+  "exp": "P"
+ },
+ {
+  "id": "pipeamp.case1.sh",
+  "template": "{L} |& case \"$m\" in b) sh ;; esac\n",
+  "exp": "P"
+ },
+ {
+  "id": "pipeF.case1.sh",
+  "template": "{FD}f | case \"$m\" in b) sh ;; esac\n",
+  "exp": "U"
+ },
+ {
+  "id": "here.case1.sh",
+  "template": "case \"$m\" in b) sh ;; esac <<< {S}\n",
+  "exp": "P"
+ },
+ {
+  "id": "heredoc.case1.sh",
+  "template": "case \"$m\" in b) sh ;; esac <<'EOT'\n{H}\nEOT\n",
+  "exp": "P"
+ },
+ {
+  "id": "heredocpipe.case1.sh",
+  "template": "cat <<'EOT' | case \"$m\" in b) sh ;; esac\n{H}\nEOT\n",
+  "exp": "P"
+ },
+ {
+  "id": "psub.case1.sh",
+  "template": "case \"$m\" in b) sh ;; esac < <({L})\n",
+  "exp": "P"
+ },
+ {
+  "id": "psubF.case1.sh",
+  "template": "{FD}case \"$m\" in b) sh ;; esac < <(f)\n",
+  "exp": "U"
+ },
+ {
+  "id": "file.case1.sh",
+  "template": "case \"$m\" in b) sh ;; esac < /tmp/r3_no_such_file\n",
+  "exp": "-"
+ },
+ {
+  "id": "none.case1.sh",
+  "template": "case \"$m\" in b) sh ;; esac\n",
+  "exp": "-"
+ },
+ {
+  "id": "devstdin.case1.sh",
+  "template": "{L} | case \"$m\" in b) sh ;; esac < /dev/stdin\n",
+  "exp": "P"
+ },
+ {
+  "id": "devstdin_none.case1.sh",
+  "template": "case \"$m\" in b) sh ;; esac < /dev/stdin\n",
+  "exp": "-"
+ },
+ {
+  "id": "pathfile.case1.sh",
+  "template": "{L} | case \"$m\" in b) sh ;; esac < /tmp/r3_no_such_file\n",
+  "exp": "F"
+ },
+ {
+  "id": "pipe.case1_ml.sh",
+  "template": "{L} | case \"$m\" in\n  b) sh ;;\nesac\n",
+  "exp": "P"
+ },
+ {
+  "id": "pipe.case1_ml.bs",
+  "template": "{L} | case \"$m\" in\n  b) bash -s ;;\nesac\n",
+  "exp": "P"
+ },
+ {
+  "id": "pipe_nl.case1_ml.sh",
+  "template": "{L} |\n  case \"$m\" in\n  b) sh ;;\nesac\n",
+  "exp": "P"
+ },
+ {
+  "id": "pipeamp.case1_ml.sh",
+  "template": "{L} |& case \"$m\" in\n  b) sh ;;\nesac\n",
+  "exp": "P"
+ },
+ {
+  "id": "pipeF.case1_ml.sh",
+  "template": "{FD}f | case \"$m\" in\n  b) sh ;;\nesac\n",
+  "exp": "U"
+ },
+ {
+  "id": "here.case1_ml.sh",
+  "template": "case \"$m\" in\n  b) sh ;;\nesac <<< {S}\n",
+  "exp": "P"
+ },
+ {
+  "id": "heredoc.case1_ml.sh",
+  "template": "case \"$m\" in\n  b) sh ;;\nesac <<'EOT'\n{H}\nEOT\n",
+  "exp": "P"
+ },
+ {
+  "id": "psub.case1_ml.sh",
+  "template": "case \"$m\" in\n  b) sh ;;\nesac < <({L})\n",
+  "exp": "P"
+ },
+ {
+  "id": "psubF.case1_ml.sh",
+  "template": "{FD}case \"$m\" in\n  b) sh ;;\nesac < <(f)\n",
+  "exp": "U"
+ },
+ {
+  "id": "file.case1_ml.sh",
+  "template": "case \"$m\" in\n  b) sh ;;\nesac < /tmp/r3_no_such_file\n",
+  "exp": "-"
+ },
+ {
+  "id": "none.case1_ml.sh",
+  "template": "case \"$m\" in\n  b) sh ;;\nesac\n",
+  "exp": "-"
+ },
+ {
+  "id": "devstdin.case1_ml.sh",
+  "template": "{L} | case \"$m\" in\n  b) sh ;;\nesac < /dev/stdin\n",
+  "exp": "P"
+ },
+ {
+  "id": "devstdin_none.case1_ml.sh",
+  "template": "case \"$m\" in\n  b) sh ;;\nesac < /dev/stdin\n",
+  "exp": "-"
+ },
+ {
+  "id": "pathfile.case1_ml.sh",
+  "template": "{L} | case \"$m\" in\n  b) sh ;;\nesac < /tmp/r3_no_such_file\n",
+  "exp": "F"
+ },
+ {
+  "id": "pipe.case1_ml2.sh",
+  "template": "{L} | case \"$m\" in\n  b)\n    sh\n    ;;\nesac\n",
+  "exp": "P"
+ },
+ {
+  "id": "pipe.case1_ml2.bs",
+  "template": "{L} | case \"$m\" in\n  b)\n    bash -s\n    ;;\nesac\n",
+  "exp": "P"
+ },
+ {
+  "id": "pipe_nl.case1_ml2.sh",
+  "template": "{L} |\n  case \"$m\" in\n  b)\n    sh\n    ;;\nesac\n",
+  "exp": "P"
+ },
+ {
+  "id": "pipeamp.case1_ml2.sh",
+  "template": "{L} |& case \"$m\" in\n  b)\n    sh\n    ;;\nesac\n",
+  "exp": "P"
+ },
+ {
+  "id": "pipeF.case1_ml2.sh",
+  "template": "{FD}f | case \"$m\" in\n  b)\n    sh\n    ;;\nesac\n",
+  "exp": "U"
+ },
+ {
+  "id": "here.case1_ml2.sh",
+  "template": "case \"$m\" in\n  b)\n    sh\n    ;;\nesac <<< {S}\n",
+  "exp": "P"
+ },
+ {
+  "id": "heredoc.case1_ml2.sh",
+  "template": "case \"$m\" in\n  b)\n    sh\n    ;;\nesac <<'EOT'\n{H}\nEOT\n",
+  "exp": "P"
+ },
+ {
+  "id": "psub.case1_ml2.sh",
+  "template": "case \"$m\" in\n  b)\n    sh\n    ;;\nesac < <({L})\n",
+  "exp": "P"
+ },
+ {
+  "id": "psubF.case1_ml2.sh",
+  "template": "{FD}case \"$m\" in\n  b)\n    sh\n    ;;\nesac < <(f)\n",
+  "exp": "U"
+ },
+ {
+  "id": "file.case1_ml2.sh",
+  "template": "case \"$m\" in\n  b)\n    sh\n    ;;\nesac < /tmp/r3_no_such_file\n",
+  "exp": "-"
+ },
+ {
+  "id": "none.case1_ml2.sh",
+  "template": "case \"$m\" in\n  b)\n    sh\n    ;;\nesac\n",
+  "exp": "-"
+ },
+ {
+  "id": "devstdin.case1_ml2.sh",
+  "template": "{L} | case \"$m\" in\n  b)\n    sh\n    ;;\nesac < /dev/stdin\n",
+  "exp": "P"
+ },
+ {
+  "id": "devstdin_none.case1_ml2.sh",
+  "template": "case \"$m\" in\n  b)\n    sh\n    ;;\nesac < /dev/stdin\n",
+  "exp": "-"
+ },
+ {
+  "id": "pathfile.case1_ml2.sh",
+  "template": "{L} | case \"$m\" in\n  b)\n    sh\n    ;;\nesac < /tmp/r3_no_such_file\n",
+  "exp": "F"
+ },
+ {
+  "id": "pipe.case1_later.sh",
+  "template": "{L} | case \"$m\" in x) : ;; b) sh ;; esac\n",
+  "exp": "P"
+ },
+ {
+  "id": "pipe.case1_later.bs",
+  "template": "{L} | case \"$m\" in x) : ;; b) bash -s ;; esac\n",
+  "exp": "P"
+ },
+ {
+  "id": "pipe_nl.case1_later.sh",
+  "template": "{L} |\n  case \"$m\" in x) : ;; b) sh ;; esac\n",
+  "exp": "P"
+ },
+ {
+  "id": "pipeamp.case1_later.sh",
+  "template": "{L} |& case \"$m\" in x) : ;; b) sh ;; esac\n",
+  "exp": "P"
+ },
+ {
+  "id": "pipeF.case1_later.sh",
+  "template": "{FD}f | case \"$m\" in x) : ;; b) sh ;; esac\n",
+  "exp": "U"
+ },
+ {
+  "id": "here.case1_later.sh",
+  "template": "case \"$m\" in x) : ;; b) sh ;; esac <<< {S}\n",
+  "exp": "P"
+ },
+ {
+  "id": "heredoc.case1_later.sh",
+  "template": "case \"$m\" in x) : ;; b) sh ;; esac <<'EOT'\n{H}\nEOT\n",
+  "exp": "P"
+ },
+ {
+  "id": "heredocpipe.case1_later.sh",
+  "template": "cat <<'EOT' | case \"$m\" in x) : ;; b) sh ;; esac\n{H}\nEOT\n",
+  "exp": "P"
+ },
+ {
+  "id": "psub.case1_later.sh",
+  "template": "case \"$m\" in x) : ;; b) sh ;; esac < <({L})\n",
+  "exp": "P"
+ },
+ {
+  "id": "psubF.case1_later.sh",
+  "template": "{FD}case \"$m\" in x) : ;; b) sh ;; esac < <(f)\n",
+  "exp": "U"
+ },
+ {
+  "id": "file.case1_later.sh",
+  "template": "case \"$m\" in x) : ;; b) sh ;; esac < /tmp/r3_no_such_file\n",
+  "exp": "-"
+ },
+ {
+  "id": "none.case1_later.sh",
+  "template": "case \"$m\" in x) : ;; b) sh ;; esac\n",
+  "exp": "-"
+ },
+ {
+  "id": "devstdin.case1_later.sh",
+  "template": "{L} | case \"$m\" in x) : ;; b) sh ;; esac < /dev/stdin\n",
+  "exp": "P"
+ },
+ {
+  "id": "devstdin_none.case1_later.sh",
+  "template": "case \"$m\" in x) : ;; b) sh ;; esac < /dev/stdin\n",
+  "exp": "-"
+ },
+ {
+  "id": "pathfile.case1_later.sh",
+  "template": "{L} | case \"$m\" in x) : ;; b) sh ;; esac < /tmp/r3_no_such_file\n",
+  "exp": "F"
+ },
+ {
+  "id": "pipe.case1_paren.sh",
+  "template": "{L} | case \"$m\" in (b) sh ;; esac\n",
+  "exp": "P"
+ },
+ {
+  "id": "pipe.case1_paren.bs",
+  "template": "{L} | case \"$m\" in (b) bash -s ;; esac\n",
+  "exp": "P"
+ },
+ {
+  "id": "pipe_nl.case1_paren.sh",
+  "template": "{L} |\n  case \"$m\" in (b) sh ;; esac\n",
+  "exp": "P"
+ },
+ {
+  "id": "pipeamp.case1_paren.sh",
+  "template": "{L} |& case \"$m\" in (b) sh ;; esac\n",
+  "exp": "P"
+ },
+ {
+  "id": "pipeF.case1_paren.sh",
+  "template": "{FD}f | case \"$m\" in (b) sh ;; esac\n",
+  "exp": "U"
+ },
+ {
+  "id": "here.case1_paren.sh",
+  "template": "case \"$m\" in (b) sh ;; esac <<< {S}\n",
+  "exp": "P"
+ },
+ {
+  "id": "heredoc.case1_paren.sh",
+  "template": "case \"$m\" in (b) sh ;; esac <<'EOT'\n{H}\nEOT\n",
+  "exp": "P"
+ },
+ {
+  "id": "heredocpipe.case1_paren.sh",
+  "template": "cat <<'EOT' | case \"$m\" in (b) sh ;; esac\n{H}\nEOT\n",
+  "exp": "P"
+ },
+ {
+  "id": "psub.case1_paren.sh",
+  "template": "case \"$m\" in (b) sh ;; esac < <({L})\n",
+  "exp": "P"
+ },
+ {
+  "id": "psubF.case1_paren.sh",
+  "template": "{FD}case \"$m\" in (b) sh ;; esac < <(f)\n",
+  "exp": "U"
+ },
+ {
+  "id": "file.case1_paren.sh",
+  "template": "case \"$m\" in (b) sh ;; esac < /tmp/r3_no_such_file\n",
+  "exp": "-"
+ },
+ {
+  "id": "none.case1_paren.sh",
+  "template": "case \"$m\" in (b) sh ;; esac\n",
+  "exp": "-"
+ },
+ {
+  "id": "devstdin.case1_paren.sh",
+  "template": "{L} | case \"$m\" in (b) sh ;; esac < /dev/stdin\n",
+  "exp": "P"
+ },
+ {
+  "id": "devstdin_none.case1_paren.sh",
+  "template": "case \"$m\" in (b) sh ;; esac < /dev/stdin\n",
+  "exp": "-"
+ },
+ {
+  "id": "pathfile.case1_paren.sh",
+  "template": "{L} | case \"$m\" in (b) sh ;; esac < /tmp/r3_no_such_file\n",
+  "exp": "F"
+ },
+ {
+  "id": "pipe.case1_fall.sh",
+  "template": "{L} | case \"$m\" in b) : ;& x) sh ;; esac\n",
+  "exp": "P"
+ },
+ {
+  "id": "pipe.case1_fall.bs",
+  "template": "{L} | case \"$m\" in b) : ;& x) bash -s ;; esac\n",
+  "exp": "P"
+ },
+ {
+  "id": "pipe_nl.case1_fall.sh",
+  "template": "{L} |\n  case \"$m\" in b) : ;& x) sh ;; esac\n",
+  "exp": "P"
+ },
+ {
+  "id": "pipeamp.case1_fall.sh",
+  "template": "{L} |& case \"$m\" in b) : ;& x) sh ;; esac\n",
+  "exp": "P"
+ },
+ {
+  "id": "pipeF.case1_fall.sh",
+  "template": "{FD}f | case \"$m\" in b) : ;& x) sh ;; esac\n",
+  "exp": "U"
+ },
+ {
+  "id": "here.case1_fall.sh",
+  "template": "case \"$m\" in b) : ;& x) sh ;; esac <<< {S}\n",
+  "exp": "P"
+ },
+ {
+  "id": "heredoc.case1_fall.sh",
+  "template": "case \"$m\" in b) : ;& x) sh ;; esac <<'EOT'\n{H}\nEOT\n",
+  "exp": "P"
+ },
+ {
+  "id": "heredocpipe.case1_fall.sh",
+  "template": "cat <<'EOT' | case \"$m\" in b) : ;& x) sh ;; esac\n{H}\nEOT\n",
+  "exp": "P"
+ },
+ {
+  "id": "psub.case1_fall.sh",
+  "template": "case \"$m\" in b) : ;& x) sh ;; esac < <({L})\n",
+  "exp": "P"
+ },
+ {
+  "id": "psubF.case1_fall.sh",
+  "template": "{FD}case \"$m\" in b) : ;& x) sh ;; esac < <(f)\n",
+  "exp": "U"
+ },
+ {
+  "id": "file.case1_fall.sh",
+  "template": "case \"$m\" in b) : ;& x) sh ;; esac < /tmp/r3_no_such_file\n",
+  "exp": "-"
+ },
+ {
+  "id": "none.case1_fall.sh",
+  "template": "case \"$m\" in b) : ;& x) sh ;; esac\n",
+  "exp": "-"
+ },
+ {
+  "id": "devstdin.case1_fall.sh",
+  "template": "{L} | case \"$m\" in b) : ;& x) sh ;; esac < /dev/stdin\n",
+  "exp": "P"
+ },
+ {
+  "id": "devstdin_none.case1_fall.sh",
+  "template": "case \"$m\" in b) : ;& x) sh ;; esac < /dev/stdin\n",
+  "exp": "-"
+ },
+ {
+  "id": "pathfile.case1_fall.sh",
+  "template": "{L} | case \"$m\" in b) : ;& x) sh ;; esac < /tmp/r3_no_such_file\n",
+  "exp": "F"
+ },
+ {
+  "id": "pipe.case1_cont.sh",
+  "template": "{L} | case \"$m\" in b) : ;;& *) sh ;; esac\n",
+  "exp": "P"
+ },
+ {
+  "id": "pipe.case1_cont.bs",
+  "template": "{L} | case \"$m\" in b) : ;;& *) bash -s ;; esac\n",
+  "exp": "P"
+ },
+ {
+  "id": "pipe_nl.case1_cont.sh",
+  "template": "{L} |\n  case \"$m\" in b) : ;;& *) sh ;; esac\n",
+  "exp": "P"
+ },
+ {
+  "id": "pipeamp.case1_cont.sh",
+  "template": "{L} |& case \"$m\" in b) : ;;& *) sh ;; esac\n",
+  "exp": "P"
+ },
+ {
+  "id": "pipeF.case1_cont.sh",
+  "template": "{FD}f | case \"$m\" in b) : ;;& *) sh ;; esac\n",
+  "exp": "U"
+ },
+ {
+  "id": "here.case1_cont.sh",
+  "template": "case \"$m\" in b) : ;;& *) sh ;; esac <<< {S}\n",
+  "exp": "P"
+ },
+ {
+  "id": "heredoc.case1_cont.sh",
+  "template": "case \"$m\" in b) : ;;& *) sh ;; esac <<'EOT'\n{H}\nEOT\n",
+  "exp": "P"
+ },
+ {
+  "id": "heredocpipe.case1_cont.sh",
+  "template": "cat <<'EOT' | case \"$m\" in b) : ;;& *) sh ;; esac\n{H}\nEOT\n",
+  "exp": "P"
+ },
+ {
+  "id": "psub.case1_cont.sh",
+  "template": "case \"$m\" in b) : ;;& *) sh ;; esac < <({L})\n",
+  "exp": "P"
+ },
+ {
+  "id": "psubF.case1_cont.sh",
+  "template": "{FD}case \"$m\" in b) : ;;& *) sh ;; esac < <(f)\n",
+  "exp": "U"
+ },
+ {
+  "id": "file.case1_cont.sh",
+  "template": "case \"$m\" in b) : ;;& *) sh ;; esac < /tmp/r3_no_such_file\n",
+  "exp": "-"
+ },
+ {
+  "id": "none.case1_cont.sh",
+  "template": "case \"$m\" in b) : ;;& *) sh ;; esac\n",
+  "exp": "-"
+ },
+ {
+  "id": "devstdin.case1_cont.sh",
+  "template": "{L} | case \"$m\" in b) : ;;& *) sh ;; esac < /dev/stdin\n",
+  "exp": "P"
+ },
+ {
+  "id": "devstdin_none.case1_cont.sh",
+  "template": "case \"$m\" in b) : ;;& *) sh ;; esac < /dev/stdin\n",
+  "exp": "-"
+ },
+ {
+  "id": "pathfile.case1_cont.sh",
+  "template": "{L} | case \"$m\" in b) : ;;& *) sh ;; esac < /tmp/r3_no_such_file\n",
+  "exp": "F"
+ },
+ {
+  "id": "pipe.caseA.sh",
+  "template": "{L} | case \"$m\" in a|b) sh ;; esac\n",
+  "exp": "P"
+ },
+ {
+  "id": "pipe.caseA.bs",
+  "template": "{L} | case \"$m\" in a|b) bash -s ;; esac\n",
+  "exp": "P"
+ },
+ {
+  "id": "pipe_nl.caseA.sh",
+  "template": "{L} |\n  case \"$m\" in a|b) sh ;; esac\n",
+  "exp": "P"
+ },
+ {
+  "id": "pipeamp.caseA.sh",
+  "template": "{L} |& case \"$m\" in a|b) sh ;; esac\n",
+  "exp": "P"
+ },
+ {
+  "id": "pipeF.caseA.sh",
+  "template": "{FD}f | case \"$m\" in a|b) sh ;; esac\n",
+  "exp": "U"
+ },
+ {
+  "id": "here.caseA.sh",
+  "template": "case \"$m\" in a|b) sh ;; esac <<< {S}\n",
+  "exp": "P"
+ },
+ {
+  "id": "heredoc.caseA.sh",
+  "template": "case \"$m\" in a|b) sh ;; esac <<'EOT'\n{H}\nEOT\n",
+  "exp": "P"
+ },
+ {
+  "id": "heredocpipe.caseA.sh",
+  "template": "cat <<'EOT' | case \"$m\" in a|b) sh ;; esac\n{H}\nEOT\n",
+  "exp": "P"
+ },
+ {
+  "id": "psub.caseA.sh",
+  "template": "case \"$m\" in a|b) sh ;; esac < <({L})\n",
+  "exp": "P"
+ },
+ {
+  "id": "psubF.caseA.sh",
+  "template": "{FD}case \"$m\" in a|b) sh ;; esac < <(f)\n",
+  "exp": "U"
+ },
+ {
+  "id": "file.caseA.sh",
+  "template": "case \"$m\" in a|b) sh ;; esac < /tmp/r3_no_such_file\n",
+  "exp": "-"
+ },
+ {
+  "id": "none.caseA.sh",
+  "template": "case \"$m\" in a|b) sh ;; esac\n",
+  "exp": "-"
+ },
+ {
+  "id": "devstdin.caseA.sh",
+  "template": "{L} | case \"$m\" in a|b) sh ;; esac < /dev/stdin\n",
+  "exp": "P"
+ },
+ {
+  "id": "devstdin_none.caseA.sh",
+  "template": "case \"$m\" in a|b) sh ;; esac < /dev/stdin\n",
+  "exp": "-"
+ },
+ {
+  "id": "pathfile.caseA.sh",
+  "template": "{L} | case \"$m\" in a|b) sh ;; esac < /tmp/r3_no_such_file\n",
+  "exp": "F"
+ },
+ {
+  "id": "pipe.caseA_ml.sh",
+  "template": "{L} | case \"$m\" in\n  a|b) sh ;;\nesac\n",
+  "exp": "P"
+ },
+ {
+  "id": "pipe.caseA_ml.bs",
+  "template": "{L} | case \"$m\" in\n  a|b) bash -s ;;\nesac\n",
+  "exp": "P"
+ },
+ {
+  "id": "pipe_nl.caseA_ml.sh",
+  "template": "{L} |\n  case \"$m\" in\n  a|b) sh ;;\nesac\n",
+  "exp": "P"
+ },
+ {
+  "id": "pipeamp.caseA_ml.sh",
+  "template": "{L} |& case \"$m\" in\n  a|b) sh ;;\nesac\n",
+  "exp": "P"
+ },
+ {
+  "id": "pipeF.caseA_ml.sh",
+  "template": "{FD}f | case \"$m\" in\n  a|b) sh ;;\nesac\n",
+  "exp": "U"
+ },
+ {
+  "id": "here.caseA_ml.sh",
+  "template": "case \"$m\" in\n  a|b) sh ;;\nesac <<< {S}\n",
+  "exp": "P"
+ },
+ {
+  "id": "heredoc.caseA_ml.sh",
+  "template": "case \"$m\" in\n  a|b) sh ;;\nesac <<'EOT'\n{H}\nEOT\n",
+  "exp": "P"
+ },
+ {
+  "id": "psub.caseA_ml.sh",
+  "template": "case \"$m\" in\n  a|b) sh ;;\nesac < <({L})\n",
+  "exp": "P"
+ },
+ {
+  "id": "psubF.caseA_ml.sh",
+  "template": "{FD}case \"$m\" in\n  a|b) sh ;;\nesac < <(f)\n",
+  "exp": "U"
+ },
+ {
+  "id": "file.caseA_ml.sh",
+  "template": "case \"$m\" in\n  a|b) sh ;;\nesac < /tmp/r3_no_such_file\n",
+  "exp": "-"
+ },
+ {
+  "id": "none.caseA_ml.sh",
+  "template": "case \"$m\" in\n  a|b) sh ;;\nesac\n",
+  "exp": "-"
+ },
+ {
+  "id": "devstdin.caseA_ml.sh",
+  "template": "{L} | case \"$m\" in\n  a|b) sh ;;\nesac < /dev/stdin\n",
+  "exp": "P"
+ },
+ {
+  "id": "devstdin_none.caseA_ml.sh",
+  "template": "case \"$m\" in\n  a|b) sh ;;\nesac < /dev/stdin\n",
+  "exp": "-"
+ },
+ {
+  "id": "pathfile.caseA_ml.sh",
+  "template": "{L} | case \"$m\" in\n  a|b) sh ;;\nesac < /tmp/r3_no_such_file\n",
+  "exp": "F"
+ },
+ {
+  "id": "pipe.caseA_ml2.sh",
+  "template": "{L} | case \"$m\" in\n  a|b)\n    sh\n    ;;\nesac\n",
+  "exp": "P"
+ },
+ {
+  "id": "pipe.caseA_ml2.bs",
+  "template": "{L} | case \"$m\" in\n  a|b)\n    bash -s\n    ;;\nesac\n",
+  "exp": "P"
+ },
+ {
+  "id": "pipe_nl.caseA_ml2.sh",
+  "template": "{L} |\n  case \"$m\" in\n  a|b)\n    sh\n    ;;\nesac\n",
+  "exp": "P"
+ },
+ {
+  "id": "pipeamp.caseA_ml2.sh",
+  "template": "{L} |& case \"$m\" in\n  a|b)\n    sh\n    ;;\nesac\n",
+  "exp": "P"
+ },
+ {
+  "id": "pipeF.caseA_ml2.sh",
+  "template": "{FD}f | case \"$m\" in\n  a|b)\n    sh\n    ;;\nesac\n",
+  "exp": "U"
+ },
+ {
+  "id": "here.caseA_ml2.sh",
+  "template": "case \"$m\" in\n  a|b)\n    sh\n    ;;\nesac <<< {S}\n",
+  "exp": "P"
+ },
+ {
+  "id": "heredoc.caseA_ml2.sh",
+  "template": "case \"$m\" in\n  a|b)\n    sh\n    ;;\nesac <<'EOT'\n{H}\nEOT\n",
+  "exp": "P"
+ },
+ {
+  "id": "psub.caseA_ml2.sh",
+  "template": "case \"$m\" in\n  a|b)\n    sh\n    ;;\nesac < <({L})\n",
+  "exp": "P"
+ },
+ {
+  "id": "psubF.caseA_ml2.sh",
+  "template": "{FD}case \"$m\" in\n  a|b)\n    sh\n    ;;\nesac < <(f)\n",
+  "exp": "U"
+ },
+ {
+  "id": "file.caseA_ml2.sh",
+  "template": "case \"$m\" in\n  a|b)\n    sh\n    ;;\nesac < /tmp/r3_no_such_file\n",
+  "exp": "-"
+ },
+ {
+  "id": "none.caseA_ml2.sh",
+  "template": "case \"$m\" in\n  a|b)\n    sh\n    ;;\nesac\n",
+  "exp": "-"
+ },
+ {
+  "id": "devstdin.caseA_ml2.sh",
+  "template": "{L} | case \"$m\" in\n  a|b)\n    sh\n    ;;\nesac < /dev/stdin\n",
+  "exp": "P"
+ },
+ {
+  "id": "devstdin_none.caseA_ml2.sh",
+  "template": "case \"$m\" in\n  a|b)\n    sh\n    ;;\nesac < /dev/stdin\n",
+  "exp": "-"
+ },
+ {
+  "id": "pathfile.caseA_ml2.sh",
+  "template": "{L} | case \"$m\" in\n  a|b)\n    sh\n    ;;\nesac < /tmp/r3_no_such_file\n",
+  "exp": "F"
+ },
+ {
+  "id": "pipe.caseA_later.sh",
+  "template": "{L} | case \"$m\" in x) : ;; a|b) sh ;; esac\n",
+  "exp": "P"
+ },
+ {
+  "id": "pipe.caseA_later.bs",
+  "template": "{L} | case \"$m\" in x) : ;; a|b) bash -s ;; esac\n",
+  "exp": "P"
+ },
+ {
+  "id": "pipe_nl.caseA_later.sh",
+  "template": "{L} |\n  case \"$m\" in x) : ;; a|b) sh ;; esac\n",
+  "exp": "P"
+ },
+ {
+  "id": "pipeamp.caseA_later.sh",
+  "template": "{L} |& case \"$m\" in x) : ;; a|b) sh ;; esac\n",
+  "exp": "P"
+ },
+ {
+  "id": "pipeF.caseA_later.sh",
+  "template": "{FD}f | case \"$m\" in x) : ;; a|b) sh ;; esac\n",
+  "exp": "U"
+ },
+ {
+  "id": "here.caseA_later.sh",
+  "template": "case \"$m\" in x) : ;; a|b) sh ;; esac <<< {S}\n",
+  "exp": "P"
+ },
+ {
+  "id": "heredoc.caseA_later.sh",
+  "template": "case \"$m\" in x) : ;; a|b) sh ;; esac <<'EOT'\n{H}\nEOT\n",
+  "exp": "P"
+ },
+ {
+  "id": "heredocpipe.caseA_later.sh",
+  "template": "cat <<'EOT' | case \"$m\" in x) : ;; a|b) sh ;; esac\n{H}\nEOT\n",
+  "exp": "P"
+ },
+ {
+  "id": "psub.caseA_later.sh",
+  "template": "case \"$m\" in x) : ;; a|b) sh ;; esac < <({L})\n",
+  "exp": "P"
+ },
+ {
+  "id": "psubF.caseA_later.sh",
+  "template": "{FD}case \"$m\" in x) : ;; a|b) sh ;; esac < <(f)\n",
+  "exp": "U"
+ },
+ {
+  "id": "file.caseA_later.sh",
+  "template": "case \"$m\" in x) : ;; a|b) sh ;; esac < /tmp/r3_no_such_file\n",
+  "exp": "-"
+ },
+ {
+  "id": "none.caseA_later.sh",
+  "template": "case \"$m\" in x) : ;; a|b) sh ;; esac\n",
+  "exp": "-"
+ },
+ {
+  "id": "devstdin.caseA_later.sh",
+  "template": "{L} | case \"$m\" in x) : ;; a|b) sh ;; esac < /dev/stdin\n",
+  "exp": "P"
+ },
+ {
+  "id": "devstdin_none.caseA_later.sh",
+  "template": "case \"$m\" in x) : ;; a|b) sh ;; esac < /dev/stdin\n",
+  "exp": "-"
+ },
+ {
+  "id": "pathfile.caseA_later.sh",
+  "template": "{L} | case \"$m\" in x) : ;; a|b) sh ;; esac < /tmp/r3_no_such_file\n",
+  "exp": "F"
+ },
+ {
+  "id": "pipe.caseA_3.sh",
+  "template": "{L} | case \"$m\" in a|sh|b) sh ;; esac\n",
+  "exp": "P"
+ },
+ {
+  "id": "pipe.caseA_3.bs",
+  "template": "{L} | case \"$m\" in a|sh|b) bash -s ;; esac\n",
+  "exp": "P"
+ },
+ {
+  "id": "pipe_nl.caseA_3.sh",
+  "template": "{L} |\n  case \"$m\" in a|sh|b) sh ;; esac\n",
+  "exp": "P"
+ },
+ {
+  "id": "pipeamp.caseA_3.sh",
+  "template": "{L} |& case \"$m\" in a|sh|b) sh ;; esac\n",
+  "exp": "P"
+ },
+ {
+  "id": "pipeF.caseA_3.sh",
+  "template": "{FD}f | case \"$m\" in a|sh|b) sh ;; esac\n",
+  "exp": "U"
+ },
+ {
+  "id": "here.caseA_3.sh",
+  "template": "case \"$m\" in a|sh|b) sh ;; esac <<< {S}\n",
+  "exp": "P"
+ },
+ {
+  "id": "heredoc.caseA_3.sh",
+  "template": "case \"$m\" in a|sh|b) sh ;; esac <<'EOT'\n{H}\nEOT\n",
+  "exp": "P"
+ },
+ {
+  "id": "heredocpipe.caseA_3.sh",
+  "template": "cat <<'EOT' | case \"$m\" in a|sh|b) sh ;; esac\n{H}\nEOT\n",
+  "exp": "P"
+ },
+ {
+  "id": "psub.caseA_3.sh",
+  "template": "case \"$m\" in a|sh|b) sh ;; esac < <({L})\n",
+  "exp": "P"
+ },
+ {
+  "id": "psubF.caseA_3.sh",
+  "template": "{FD}case \"$m\" in a|sh|b) sh ;; esac < <(f)\n",
+  "exp": "U"
+ },
+ {
+  "id": "file.caseA_3.sh",
+  "template": "case \"$m\" in a|sh|b) sh ;; esac < /tmp/r3_no_such_file\n",
+  "exp": "-"
+ },
+ {
+  "id": "none.caseA_3.sh",
+  "template": "case \"$m\" in a|sh|b) sh ;; esac\n",
+  "exp": "-"
+ },
+ {
+  "id": "devstdin.caseA_3.sh",
+  "template": "{L} | case \"$m\" in a|sh|b) sh ;; esac < /dev/stdin\n",
+  "exp": "P"
+ },
+ {
+  "id": "devstdin_none.caseA_3.sh",
+  "template": "case \"$m\" in a|sh|b) sh ;; esac < /dev/stdin\n",
+  "exp": "-"
+ },
+ {
+  "id": "pathfile.caseA_3.sh",
+  "template": "{L} | case \"$m\" in a|sh|b) sh ;; esac < /tmp/r3_no_such_file\n",
+  "exp": "F"
+ },
+ {
+  "id": "pipe.caseA_two_stmt.sh",
+  "template": "{L} | case \"$m\" in a|b) : ; sh ;; esac\n",
+  "exp": "P"
+ },
+ {
+  "id": "pipe.caseA_two_stmt.bs",
+  "template": "{L} | case \"$m\" in a|b) : ; bash -s ;; esac\n",
+  "exp": "P"
+ },
+ {
+  "id": "pipe_nl.caseA_two_stmt.sh",
+  "template": "{L} |\n  case \"$m\" in a|b) : ; sh ;; esac\n",
+  "exp": "P"
+ },
+ {
+  "id": "pipeamp.caseA_two_stmt.sh",
+  "template": "{L} |& case \"$m\" in a|b) : ; sh ;; esac\n",
+  "exp": "P"
+ },
+ {
+  "id": "pipeF.caseA_two_stmt.sh",
+  "template": "{FD}f | case \"$m\" in a|b) : ; sh ;; esac\n",
+  "exp": "U"
+ },
+ {
+  "id": "here.caseA_two_stmt.sh",
+  "template": "case \"$m\" in a|b) : ; sh ;; esac <<< {S}\n",
+  "exp": "P"
+ },
+ {
+  "id": "heredoc.caseA_two_stmt.sh",
+  "template": "case \"$m\" in a|b) : ; sh ;; esac <<'EOT'\n{H}\nEOT\n",
+  "exp": "P"
+ },
+ {
+  "id": "heredocpipe.caseA_two_stmt.sh",
+  "template": "cat <<'EOT' | case \"$m\" in a|b) : ; sh ;; esac\n{H}\nEOT\n",
+  "exp": "P"
+ },
+ {
+  "id": "psub.caseA_two_stmt.sh",
+  "template": "case \"$m\" in a|b) : ; sh ;; esac < <({L})\n",
+  "exp": "P"
+ },
+ {
+  "id": "psubF.caseA_two_stmt.sh",
+  "template": "{FD}case \"$m\" in a|b) : ; sh ;; esac < <(f)\n",
+  "exp": "U"
+ },
+ {
+  "id": "file.caseA_two_stmt.sh",
+  "template": "case \"$m\" in a|b) : ; sh ;; esac < /tmp/r3_no_such_file\n",
+  "exp": "-"
+ },
+ {
+  "id": "none.caseA_two_stmt.sh",
+  "template": "case \"$m\" in a|b) : ; sh ;; esac\n",
+  "exp": "-"
+ },
+ {
+  "id": "devstdin.caseA_two_stmt.sh",
+  "template": "{L} | case \"$m\" in a|b) : ; sh ;; esac < /dev/stdin\n",
+  "exp": "P"
+ },
+ {
+  "id": "devstdin_none.caseA_two_stmt.sh",
+  "template": "case \"$m\" in a|b) : ; sh ;; esac < /dev/stdin\n",
+  "exp": "-"
+ },
+ {
+  "id": "pathfile.caseA_two_stmt.sh",
+  "template": "{L} | case \"$m\" in a|b) : ; sh ;; esac < /tmp/r3_no_such_file\n",
+  "exp": "F"
+ },
+ {
+  "id": "pipe.caseA_and.sh",
+  "template": "{L} | case \"$m\" in a|b) : && sh ;; esac\n",
+  "exp": "P"
+ },
+ {
+  "id": "pipe.caseA_and.bs",
+  "template": "{L} | case \"$m\" in a|b) : && bash -s ;; esac\n",
+  "exp": "P"
+ },
+ {
+  "id": "pipe_nl.caseA_and.sh",
+  "template": "{L} |\n  case \"$m\" in a|b) : && sh ;; esac\n",
+  "exp": "P"
+ },
+ {
+  "id": "pipeamp.caseA_and.sh",
+  "template": "{L} |& case \"$m\" in a|b) : && sh ;; esac\n",
+  "exp": "P"
+ },
+ {
+  "id": "pipeF.caseA_and.sh",
+  "template": "{FD}f | case \"$m\" in a|b) : && sh ;; esac\n",
+  "exp": "U"
+ },
+ {
+  "id": "here.caseA_and.sh",
+  "template": "case \"$m\" in a|b) : && sh ;; esac <<< {S}\n",
+  "exp": "P"
+ },
+ {
+  "id": "heredoc.caseA_and.sh",
+  "template": "case \"$m\" in a|b) : && sh ;; esac <<'EOT'\n{H}\nEOT\n",
+  "exp": "P"
+ },
+ {
+  "id": "heredocpipe.caseA_and.sh",
+  "template": "cat <<'EOT' | case \"$m\" in a|b) : && sh ;; esac\n{H}\nEOT\n",
+  "exp": "P"
+ },
+ {
+  "id": "psub.caseA_and.sh",
+  "template": "case \"$m\" in a|b) : && sh ;; esac < <({L})\n",
+  "exp": "P"
+ },
+ {
+  "id": "psubF.caseA_and.sh",
+  "template": "{FD}case \"$m\" in a|b) : && sh ;; esac < <(f)\n",
+  "exp": "U"
+ },
+ {
+  "id": "file.caseA_and.sh",
+  "template": "case \"$m\" in a|b) : && sh ;; esac < /tmp/r3_no_such_file\n",
+  "exp": "-"
+ },
+ {
+  "id": "none.caseA_and.sh",
+  "template": "case \"$m\" in a|b) : && sh ;; esac\n",
+  "exp": "-"
+ },
+ {
+  "id": "devstdin.caseA_and.sh",
+  "template": "{L} | case \"$m\" in a|b) : && sh ;; esac < /dev/stdin\n",
+  "exp": "P"
+ },
+ {
+  "id": "devstdin_none.caseA_and.sh",
+  "template": "case \"$m\" in a|b) : && sh ;; esac < /dev/stdin\n",
+  "exp": "-"
+ },
+ {
+  "id": "pathfile.caseA_and.sh",
+  "template": "{L} | case \"$m\" in a|b) : && sh ;; esac < /tmp/r3_no_such_file\n",
+  "exp": "F"
+ },
+ {
+  "id": "pipe.nest_brace_if.sh",
+  "template": "{L} | { if :; then sh; fi; }\n",
+  "exp": "P"
+ },
+ {
+  "id": "pipe.nest_brace_if.bs",
+  "template": "{L} | { if :; then bash -s; fi; }\n",
+  "exp": "P"
+ },
+ {
+  "id": "pipe_nl.nest_brace_if.sh",
+  "template": "{L} |\n  { if :; then sh; fi; }\n",
+  "exp": "P"
+ },
+ {
+  "id": "pipeamp.nest_brace_if.sh",
+  "template": "{L} |& { if :; then sh; fi; }\n",
+  "exp": "P"
+ },
+ {
+  "id": "pipeF.nest_brace_if.sh",
+  "template": "{FD}f | { if :; then sh; fi; }\n",
+  "exp": "U"
+ },
+ {
+  "id": "here.nest_brace_if.sh",
+  "template": "{ if :; then sh; fi; } <<< {S}\n",
+  "exp": "P"
+ },
+ {
+  "id": "heredoc.nest_brace_if.sh",
+  "template": "{ if :; then sh; fi; } <<'EOT'\n{H}\nEOT\n",
+  "exp": "P"
+ },
+ {
+  "id": "heredocpipe.nest_brace_if.sh",
+  "template": "cat <<'EOT' | { if :; then sh; fi; }\n{H}\nEOT\n",
+  "exp": "P"
+ },
+ {
+  "id": "psub.nest_brace_if.sh",
+  "template": "{ if :; then sh; fi; } < <({L})\n",
+  "exp": "P"
+ },
+ {
+  "id": "psubF.nest_brace_if.sh",
+  "template": "{FD}{ if :; then sh; fi; } < <(f)\n",
+  "exp": "U"
+ },
+ {
+  "id": "file.nest_brace_if.sh",
+  "template": "{ if :; then sh; fi; } < /tmp/r3_no_such_file\n",
+  "exp": "-"
+ },
+ {
+  "id": "none.nest_brace_if.sh",
+  "template": "{ if :; then sh; fi; }\n",
+  "exp": "-"
+ },
+ {
+  "id": "devstdin.nest_brace_if.sh",
+  "template": "{L} | { if :; then sh; fi; } < /dev/stdin\n",
+  "exp": "P"
+ },
+ {
+  "id": "devstdin_none.nest_brace_if.sh",
+  "template": "{ if :; then sh; fi; } < /dev/stdin\n",
+  "exp": "-"
+ },
+ {
+  "id": "pathfile.nest_brace_if.sh",
+  "template": "{L} | { if :; then sh; fi; } < /tmp/r3_no_such_file\n",
+  "exp": "F"
+ },
+ {
+  "id": "pipe.nest_if_case.sh",
+  "template": "{L} | if :; then\n  case \"$m\" in\n    a|b) sh ;;\n  esac\nfi\n",
+  "exp": "P"
+ },
+ {
+  "id": "pipe.nest_if_case.bs",
+  "template": "{L} | if :; then\n  case \"$m\" in\n    a|b) bash -s ;;\n  esac\nfi\n",
+  "exp": "P"
+ },
+ {
+  "id": "pipe_nl.nest_if_case.sh",
+  "template": "{L} |\n  if :; then\n  case \"$m\" in\n    a|b) sh ;;\n  esac\nfi\n",
+  "exp": "P"
+ },
+ {
+  "id": "pipeamp.nest_if_case.sh",
+  "template": "{L} |& if :; then\n  case \"$m\" in\n    a|b) sh ;;\n  esac\nfi\n",
+  "exp": "P"
+ },
+ {
+  "id": "pipeF.nest_if_case.sh",
+  "template": "{FD}f | if :; then\n  case \"$m\" in\n    a|b) sh ;;\n  esac\nfi\n",
+  "exp": "U"
+ },
+ {
+  "id": "here.nest_if_case.sh",
+  "template": "if :; then\n  case \"$m\" in\n    a|b) sh ;;\n  esac\nfi <<< {S}\n",
+  "exp": "P"
+ },
+ {
+  "id": "heredoc.nest_if_case.sh",
+  "template": "if :; then\n  case \"$m\" in\n    a|b) sh ;;\n  esac\nfi <<'EOT'\n{H}\nEOT\n",
+  "exp": "P"
+ },
+ {
+  "id": "psub.nest_if_case.sh",
+  "template": "if :; then\n  case \"$m\" in\n    a|b) sh ;;\n  esac\nfi < <({L})\n",
+  "exp": "P"
+ },
+ {
+  "id": "psubF.nest_if_case.sh",
+  "template": "{FD}if :; then\n  case \"$m\" in\n    a|b) sh ;;\n  esac\nfi < <(f)\n",
+  "exp": "U"
+ },
+ {
+  "id": "file.nest_if_case.sh",
+  "template": "if :; then\n  case \"$m\" in\n    a|b) sh ;;\n  esac\nfi < /tmp/r3_no_such_file\n",
+  "exp": "-"
+ },
+ {
+  "id": "none.nest_if_case.sh",
+  "template": "if :; then\n  case \"$m\" in\n    a|b) sh ;;\n  esac\nfi\n",
+  "exp": "-"
+ },
+ {
+  "id": "devstdin.nest_if_case.sh",
+  "template": "{L} | if :; then\n  case \"$m\" in\n    a|b) sh ;;\n  esac\nfi < /dev/stdin\n",
+  "exp": "P"
+ },
+ {
+  "id": "devstdin_none.nest_if_case.sh",
+  "template": "if :; then\n  case \"$m\" in\n    a|b) sh ;;\n  esac\nfi < /dev/stdin\n",
+  "exp": "-"
+ },
+ {
+  "id": "pathfile.nest_if_case.sh",
+  "template": "{L} | if :; then\n  case \"$m\" in\n    a|b) sh ;;\n  esac\nfi < /tmp/r3_no_such_file\n",
+  "exp": "F"
+ },
+ {
+  "id": "pipe.nest_while_case.sh",
+  "template": "{L} | while :; do\n  case \"$m\" in\n    a|b) sh ;;\n  esac\n  break\ndone\n",
+  "exp": "P"
+ },
+ {
+  "id": "pipe.nest_while_case.bs",
+  "template": "{L} | while :; do\n  case \"$m\" in\n    a|b) bash -s ;;\n  esac\n  break\ndone\n",
+  "exp": "P"
+ },
+ {
+  "id": "pipe_nl.nest_while_case.sh",
+  "template": "{L} |\n  while :; do\n  case \"$m\" in\n    a|b) sh ;;\n  esac\n  break\ndone\n",
+  "exp": "P"
+ },
+ {
+  "id": "pipeamp.nest_while_case.sh",
+  "template": "{L} |& while :; do\n  case \"$m\" in\n    a|b) sh ;;\n  esac\n  break\ndone\n",
+  "exp": "P"
+ },
+ {
+  "id": "pipeF.nest_while_case.sh",
+  "template": "{FD}f | while :; do\n  case \"$m\" in\n    a|b) sh ;;\n  esac\n  break\ndone\n",
+  "exp": "U"
+ },
+ {
+  "id": "here.nest_while_case.sh",
+  "template": "while :; do\n  case \"$m\" in\n    a|b) sh ;;\n  esac\n  break\ndone <<< {S}\n",
+  "exp": "P"
+ },
+ {
+  "id": "heredoc.nest_while_case.sh",
+  "template": "while :; do\n  case \"$m\" in\n    a|b) sh ;;\n  esac\n  break\ndone <<'EOT'\n{H}\nEOT\n",
+  "exp": "P"
+ },
+ {
+  "id": "psub.nest_while_case.sh",
+  "template": "while :; do\n  case \"$m\" in\n    a|b) sh ;;\n  esac\n  break\ndone < <({L})\n",
+  "exp": "P"
+ },
+ {
+  "id": "psubF.nest_while_case.sh",
+  "template": "{FD}while :; do\n  case \"$m\" in\n    a|b) sh ;;\n  esac\n  break\ndone < <(f)\n",
+  "exp": "U"
+ },
+ {
+  "id": "file.nest_while_case.sh",
+  "template": "while :; do\n  case \"$m\" in\n    a|b) sh ;;\n  esac\n  break\ndone < /tmp/r3_no_such_file\n",
+  "exp": "-"
+ },
+ {
+  "id": "none.nest_while_case.sh",
+  "template": "while :; do\n  case \"$m\" in\n    a|b) sh ;;\n  esac\n  break\ndone\n",
+  "exp": "-"
+ },
+ {
+  "id": "devstdin.nest_while_case.sh",
+  "template": "{L} | while :; do\n  case \"$m\" in\n    a|b) sh ;;\n  esac\n  break\ndone < /dev/stdin\n",
+  "exp": "P"
+ },
+ {
+  "id": "devstdin_none.nest_while_case.sh",
+  "template": "while :; do\n  case \"$m\" in\n    a|b) sh ;;\n  esac\n  break\ndone < /dev/stdin\n",
+  "exp": "-"
+ },
+ {
+  "id": "pathfile.nest_while_case.sh",
+  "template": "{L} | while :; do\n  case \"$m\" in\n    a|b) sh ;;\n  esac\n  break\ndone < /tmp/r3_no_such_file\n",
+  "exp": "F"
+ },
+ {
+  "id": "pipe.nest_brace_case.sh",
+  "template": "{L} | { case \"$m\" in a|b) sh ;; esac; }\n",
+  "exp": "P"
+ },
+ {
+  "id": "pipe.nest_brace_case.bs",
+  "template": "{L} | { case \"$m\" in a|b) bash -s ;; esac; }\n",
+  "exp": "P"
+ },
+ {
+  "id": "pipe_nl.nest_brace_case.sh",
+  "template": "{L} |\n  { case \"$m\" in a|b) sh ;; esac; }\n",
+  "exp": "P"
+ },
+ {
+  "id": "pipeamp.nest_brace_case.sh",
+  "template": "{L} |& { case \"$m\" in a|b) sh ;; esac; }\n",
+  "exp": "P"
+ },
+ {
+  "id": "pipeF.nest_brace_case.sh",
+  "template": "{FD}f | { case \"$m\" in a|b) sh ;; esac; }\n",
+  "exp": "U"
+ },
+ {
+  "id": "here.nest_brace_case.sh",
+  "template": "{ case \"$m\" in a|b) sh ;; esac; } <<< {S}\n",
+  "exp": "P"
+ },
+ {
+  "id": "heredoc.nest_brace_case.sh",
+  "template": "{ case \"$m\" in a|b) sh ;; esac; } <<'EOT'\n{H}\nEOT\n",
+  "exp": "P"
+ },
+ {
+  "id": "heredocpipe.nest_brace_case.sh",
+  "template": "cat <<'EOT' | { case \"$m\" in a|b) sh ;; esac; }\n{H}\nEOT\n",
+  "exp": "P"
+ },
+ {
+  "id": "psub.nest_brace_case.sh",
+  "template": "{ case \"$m\" in a|b) sh ;; esac; } < <({L})\n",
+  "exp": "P"
+ },
+ {
+  "id": "psubF.nest_brace_case.sh",
+  "template": "{FD}{ case \"$m\" in a|b) sh ;; esac; } < <(f)\n",
+  "exp": "U"
+ },
+ {
+  "id": "file.nest_brace_case.sh",
+  "template": "{ case \"$m\" in a|b) sh ;; esac; } < /tmp/r3_no_such_file\n",
+  "exp": "-"
+ },
+ {
+  "id": "none.nest_brace_case.sh",
+  "template": "{ case \"$m\" in a|b) sh ;; esac; }\n",
+  "exp": "-"
+ },
+ {
+  "id": "devstdin.nest_brace_case.sh",
+  "template": "{L} | { case \"$m\" in a|b) sh ;; esac; } < /dev/stdin\n",
+  "exp": "P"
+ },
+ {
+  "id": "devstdin_none.nest_brace_case.sh",
+  "template": "{ case \"$m\" in a|b) sh ;; esac; } < /dev/stdin\n",
+  "exp": "-"
+ },
+ {
+  "id": "pathfile.nest_brace_case.sh",
+  "template": "{L} | { case \"$m\" in a|b) sh ;; esac; } < /tmp/r3_no_such_file\n",
+  "exp": "F"
+ },
+ {
+  "id": "pipe.nest_sub_brace.sh",
+  "template": "{L} | ( { :; sh; } )\n",
+  "exp": "P"
+ },
+ {
+  "id": "pipe.nest_sub_brace.bs",
+  "template": "{L} | ( { :; bash -s; } )\n",
+  "exp": "P"
+ },
+ {
+  "id": "pipe_nl.nest_sub_brace.sh",
+  "template": "{L} |\n  ( { :; sh; } )\n",
+  "exp": "P"
+ },
+ {
+  "id": "pipeamp.nest_sub_brace.sh",
+  "template": "{L} |& ( { :; sh; } )\n",
+  "exp": "P"
+ },
+ {
+  "id": "pipeF.nest_sub_brace.sh",
+  "template": "{FD}f | ( { :; sh; } )\n",
+  "exp": "U"
+ },
+ {
+  "id": "here.nest_sub_brace.sh",
+  "template": "( { :; sh; } ) <<< {S}\n",
+  "exp": "P"
+ },
+ {
+  "id": "heredoc.nest_sub_brace.sh",
+  "template": "( { :; sh; } ) <<'EOT'\n{H}\nEOT\n",
+  "exp": "P"
+ },
+ {
+  "id": "heredocpipe.nest_sub_brace.sh",
+  "template": "cat <<'EOT' | ( { :; sh; } )\n{H}\nEOT\n",
+  "exp": "P"
+ },
+ {
+  "id": "psub.nest_sub_brace.sh",
+  "template": "( { :; sh; } ) < <({L})\n",
+  "exp": "P"
+ },
+ {
+  "id": "psubF.nest_sub_brace.sh",
+  "template": "{FD}( { :; sh; } ) < <(f)\n",
+  "exp": "U"
+ },
+ {
+  "id": "file.nest_sub_brace.sh",
+  "template": "( { :; sh; } ) < /tmp/r3_no_such_file\n",
+  "exp": "-"
+ },
+ {
+  "id": "none.nest_sub_brace.sh",
+  "template": "( { :; sh; } )\n",
+  "exp": "-"
+ },
+ {
+  "id": "devstdin.nest_sub_brace.sh",
+  "template": "{L} | ( { :; sh; } ) < /dev/stdin\n",
+  "exp": "P"
+ },
+ {
+  "id": "devstdin_none.nest_sub_brace.sh",
+  "template": "( { :; sh; } ) < /dev/stdin\n",
+  "exp": "-"
+ },
+ {
+  "id": "pathfile.nest_sub_brace.sh",
+  "template": "{L} | ( { :; sh; } ) < /tmp/r3_no_such_file\n",
+  "exp": "F"
+ },
+ {
+  "id": "pipe.neg_bang.sh",
+  "template": "{L} | ! { :; sh; }\n",
+  "exp": "P"
+ },
+ {
+  "id": "pipe.neg_bang.bs",
+  "template": "{L} | ! { :; bash -s; }\n",
+  "exp": "P"
+ },
+ {
+  "id": "pipe_nl.neg_bang.sh",
+  "template": "{L} |\n  ! { :; sh; }\n",
+  "exp": "P"
+ },
+ {
+  "id": "pipeamp.neg_bang.sh",
+  "template": "{L} |& ! { :; sh; }\n",
+  "exp": "P"
+ },
+ {
+  "id": "pipeF.neg_bang.sh",
+  "template": "{FD}f | ! { :; sh; }\n",
+  "exp": "U"
+ },
+ {
+  "id": "here.neg_bang.sh",
+  "template": "! { :; sh; } <<< {S}\n",
+  "exp": "P"
+ },
+ {
+  "id": "heredoc.neg_bang.sh",
+  "template": "! { :; sh; } <<'EOT'\n{H}\nEOT\n",
+  "exp": "P"
+ },
+ {
+  "id": "heredocpipe.neg_bang.sh",
+  "template": "cat <<'EOT' | ! { :; sh; }\n{H}\nEOT\n",
+  "exp": "P"
+ },
+ {
+  "id": "psub.neg_bang.sh",
+  "template": "! { :; sh; } < <({L})\n",
+  "exp": "P"
+ },
+ {
+  "id": "psubF.neg_bang.sh",
+  "template": "{FD}! { :; sh; } < <(f)\n",
+  "exp": "U"
+ },
+ {
+  "id": "file.neg_bang.sh",
+  "template": "! { :; sh; } < /tmp/r3_no_such_file\n",
+  "exp": "-"
+ },
+ {
+  "id": "none.neg_bang.sh",
+  "template": "! { :; sh; }\n",
+  "exp": "-"
+ },
+ {
+  "id": "devstdin.neg_bang.sh",
+  "template": "{L} | ! { :; sh; } < /dev/stdin\n",
+  "exp": "P"
+ },
+ {
+  "id": "devstdin_none.neg_bang.sh",
+  "template": "! { :; sh; } < /dev/stdin\n",
+  "exp": "-"
+ },
+ {
+  "id": "pathfile.neg_bang.sh",
+  "template": "{L} | ! { :; sh; } < /tmp/r3_no_such_file\n",
+  "exp": "F"
+ },
+ {
+  "id": "pipe.time_brace.sh",
+  "template": "{L} | time { :; sh; }\n",
+  "exp": "P"
+ },
+ {
+  "id": "pipe.time_brace.bs",
+  "template": "{L} | time { :; bash -s; }\n",
+  "exp": "P"
+ },
+ {
+  "id": "pipe_nl.time_brace.sh",
+  "template": "{L} |\n  time { :; sh; }\n",
+  "exp": "P"
+ },
+ {
+  "id": "pipeamp.time_brace.sh",
+  "template": "{L} |& time { :; sh; }\n",
+  "exp": "P"
+ },
+ {
+  "id": "pipeF.time_brace.sh",
+  "template": "{FD}f | time { :; sh; }\n",
+  "exp": "U"
+ },
+ {
+  "id": "here.time_brace.sh",
+  "template": "time { :; sh; } <<< {S}\n",
+  "exp": "P"
+ },
+ {
+  "id": "heredoc.time_brace.sh",
+  "template": "time { :; sh; } <<'EOT'\n{H}\nEOT\n",
+  "exp": "P"
+ },
+ {
+  "id": "heredocpipe.time_brace.sh",
+  "template": "cat <<'EOT' | time { :; sh; }\n{H}\nEOT\n",
+  "exp": "P"
+ },
+ {
+  "id": "psub.time_brace.sh",
+  "template": "time { :; sh; } < <({L})\n",
+  "exp": "P"
+ },
+ {
+  "id": "psubF.time_brace.sh",
+  "template": "{FD}time { :; sh; } < <(f)\n",
+  "exp": "U"
+ },
+ {
+  "id": "file.time_brace.sh",
+  "template": "time { :; sh; } < /tmp/r3_no_such_file\n",
+  "exp": "-"
+ },
+ {
+  "id": "none.time_brace.sh",
+  "template": "time { :; sh; }\n",
+  "exp": "-"
+ },
+ {
+  "id": "devstdin.time_brace.sh",
+  "template": "{L} | time { :; sh; } < /dev/stdin\n",
+  "exp": "P"
+ },
+ {
+  "id": "devstdin_none.time_brace.sh",
+  "template": "time { :; sh; } < /dev/stdin\n",
+  "exp": "-"
+ },
+ {
+  "id": "pathfile.time_brace.sh",
+  "template": "{L} | time { :; sh; } < /tmp/r3_no_such_file\n",
+  "exp": "F"
+ },
+ {
+  "id": "pipe.cl_brace.sh",
+  "template": "{L} | case \"$m\" in\n  b) { :; sh; } ;;\nesac\n",
+  "exp": "P"
+ },
+ {
+  "id": "pipe.cl_brace.bs",
+  "template": "{L} | case \"$m\" in\n  b) { :; bash -s; } ;;\nesac\n",
+  "exp": "P"
+ },
+ {
+  "id": "pipe_nl.cl_brace.sh",
+  "template": "{L} |\n  case \"$m\" in\n  b) { :; sh; } ;;\nesac\n",
+  "exp": "P"
+ },
+ {
+  "id": "pipeamp.cl_brace.sh",
+  "template": "{L} |& case \"$m\" in\n  b) { :; sh; } ;;\nesac\n",
+  "exp": "P"
+ },
+ {
+  "id": "pipeF.cl_brace.sh",
+  "template": "{FD}f | case \"$m\" in\n  b) { :; sh; } ;;\nesac\n",
+  "exp": "U"
+ },
+ {
+  "id": "here.cl_brace.sh",
+  "template": "case \"$m\" in\n  b) { :; sh; } ;;\nesac <<< {S}\n",
+  "exp": "P"
+ },
+ {
+  "id": "heredoc.cl_brace.sh",
+  "template": "case \"$m\" in\n  b) { :; sh; } ;;\nesac <<'EOT'\n{H}\nEOT\n",
+  "exp": "P"
+ },
+ {
+  "id": "psub.cl_brace.sh",
+  "template": "case \"$m\" in\n  b) { :; sh; } ;;\nesac < <({L})\n",
+  "exp": "P"
+ },
+ {
+  "id": "psubF.cl_brace.sh",
+  "template": "{FD}case \"$m\" in\n  b) { :; sh; } ;;\nesac < <(f)\n",
+  "exp": "U"
+ },
+ {
+  "id": "file.cl_brace.sh",
+  "template": "case \"$m\" in\n  b) { :; sh; } ;;\nesac < /tmp/r3_no_such_file\n",
+  "exp": "-"
+ },
+ {
+  "id": "none.cl_brace.sh",
+  "template": "case \"$m\" in\n  b) { :; sh; } ;;\nesac\n",
+  "exp": "-"
+ },
+ {
+  "id": "devstdin.cl_brace.sh",
+  "template": "{L} | case \"$m\" in\n  b) { :; sh; } ;;\nesac < /dev/stdin\n",
+  "exp": "P"
+ },
+ {
+  "id": "devstdin_none.cl_brace.sh",
+  "template": "case \"$m\" in\n  b) { :; sh; } ;;\nesac < /dev/stdin\n",
+  "exp": "-"
+ },
+ {
+  "id": "pathfile.cl_brace.sh",
+  "template": "{L} | case \"$m\" in\n  b) { :; sh; } ;;\nesac < /tmp/r3_no_such_file\n",
+  "exp": "F"
+ },
+ {
+  "id": "pipe.cl_sub.sh",
+  "template": "{L} | case \"$m\" in\n  b) ( :; sh ) ;;\nesac\n",
+  "exp": "P"
+ },
+ {
+  "id": "pipe.cl_sub.bs",
+  "template": "{L} | case \"$m\" in\n  b) ( :; bash -s ) ;;\nesac\n",
+  "exp": "P"
+ },
+ {
+  "id": "pipe_nl.cl_sub.sh",
+  "template": "{L} |\n  case \"$m\" in\n  b) ( :; sh ) ;;\nesac\n",
+  "exp": "P"
+ },
+ {
+  "id": "pipeamp.cl_sub.sh",
+  "template": "{L} |& case \"$m\" in\n  b) ( :; sh ) ;;\nesac\n",
+  "exp": "P"
+ },
+ {
+  "id": "pipeF.cl_sub.sh",
+  "template": "{FD}f | case \"$m\" in\n  b) ( :; sh ) ;;\nesac\n",
+  "exp": "U"
+ },
+ {
+  "id": "here.cl_sub.sh",
+  "template": "case \"$m\" in\n  b) ( :; sh ) ;;\nesac <<< {S}\n",
+  "exp": "P"
+ },
+ {
+  "id": "heredoc.cl_sub.sh",
+  "template": "case \"$m\" in\n  b) ( :; sh ) ;;\nesac <<'EOT'\n{H}\nEOT\n",
+  "exp": "P"
+ },
+ {
+  "id": "psub.cl_sub.sh",
+  "template": "case \"$m\" in\n  b) ( :; sh ) ;;\nesac < <({L})\n",
+  "exp": "P"
+ },
+ {
+  "id": "psubF.cl_sub.sh",
+  "template": "{FD}case \"$m\" in\n  b) ( :; sh ) ;;\nesac < <(f)\n",
+  "exp": "U"
+ },
+ {
+  "id": "file.cl_sub.sh",
+  "template": "case \"$m\" in\n  b) ( :; sh ) ;;\nesac < /tmp/r3_no_such_file\n",
+  "exp": "-"
+ },
+ {
+  "id": "none.cl_sub.sh",
+  "template": "case \"$m\" in\n  b) ( :; sh ) ;;\nesac\n",
+  "exp": "-"
+ },
+ {
+  "id": "devstdin.cl_sub.sh",
+  "template": "{L} | case \"$m\" in\n  b) ( :; sh ) ;;\nesac < /dev/stdin\n",
+  "exp": "P"
+ },
+ {
+  "id": "devstdin_none.cl_sub.sh",
+  "template": "case \"$m\" in\n  b) ( :; sh ) ;;\nesac < /dev/stdin\n",
+  "exp": "-"
+ },
+ {
+  "id": "pathfile.cl_sub.sh",
+  "template": "{L} | case \"$m\" in\n  b) ( :; sh ) ;;\nesac < /tmp/r3_no_such_file\n",
+  "exp": "F"
+ },
+ {
+  "id": "pipe.cl_while.sh",
+  "template": "{L} | case \"$m\" in\n  b) while :; do sh; break; done ;;\nesac\n",
+  "exp": "P"
+ },
+ {
+  "id": "pipe.cl_while.bs",
+  "template": "{L} | case \"$m\" in\n  b) while :; do bash -s; break; done ;;\nesac\n",
+  "exp": "P"
+ },
+ {
+  "id": "pipe_nl.cl_while.sh",
+  "template": "{L} |\n  case \"$m\" in\n  b) while :; do sh; break; done ;;\nesac\n",
+  "exp": "P"
+ },
+ {
+  "id": "pipeamp.cl_while.sh",
+  "template": "{L} |& case \"$m\" in\n  b) while :; do sh; break; done ;;\nesac\n",
+  "exp": "P"
+ },
+ {
+  "id": "pipeF.cl_while.sh",
+  "template": "{FD}f | case \"$m\" in\n  b) while :; do sh; break; done ;;\nesac\n",
+  "exp": "U"
+ },
+ {
+  "id": "here.cl_while.sh",
+  "template": "case \"$m\" in\n  b) while :; do sh; break; done ;;\nesac <<< {S}\n",
+  "exp": "P"
+ },
+ {
+  "id": "heredoc.cl_while.sh",
+  "template": "case \"$m\" in\n  b) while :; do sh; break; done ;;\nesac <<'EOT'\n{H}\nEOT\n",
+  "exp": "P"
+ },
+ {
+  "id": "psub.cl_while.sh",
+  "template": "case \"$m\" in\n  b) while :; do sh; break; done ;;\nesac < <({L})\n",
+  "exp": "P"
+ },
+ {
+  "id": "psubF.cl_while.sh",
+  "template": "{FD}case \"$m\" in\n  b) while :; do sh; break; done ;;\nesac < <(f)\n",
+  "exp": "U"
+ },
+ {
+  "id": "file.cl_while.sh",
+  "template": "case \"$m\" in\n  b) while :; do sh; break; done ;;\nesac < /tmp/r3_no_such_file\n",
+  "exp": "-"
+ },
+ {
+  "id": "none.cl_while.sh",
+  "template": "case \"$m\" in\n  b) while :; do sh; break; done ;;\nesac\n",
+  "exp": "-"
+ },
+ {
+  "id": "devstdin.cl_while.sh",
+  "template": "{L} | case \"$m\" in\n  b) while :; do sh; break; done ;;\nesac < /dev/stdin\n",
+  "exp": "P"
+ },
+ {
+  "id": "devstdin_none.cl_while.sh",
+  "template": "case \"$m\" in\n  b) while :; do sh; break; done ;;\nesac < /dev/stdin\n",
+  "exp": "-"
+ },
+ {
+  "id": "pathfile.cl_while.sh",
+  "template": "{L} | case \"$m\" in\n  b) while :; do sh; break; done ;;\nesac < /tmp/r3_no_such_file\n",
+  "exp": "F"
+ },
+ {
+  "id": "pipe.clA_brace.sh",
+  "template": "{L} | case \"$m\" in\n  a|b) { :; sh; } ;;\nesac\n",
+  "exp": "P"
+ },
+ {
+  "id": "pipe.clA_brace.bs",
+  "template": "{L} | case \"$m\" in\n  a|b) { :; bash -s; } ;;\nesac\n",
+  "exp": "P"
+ },
+ {
+  "id": "pipe_nl.clA_brace.sh",
+  "template": "{L} |\n  case \"$m\" in\n  a|b) { :; sh; } ;;\nesac\n",
+  "exp": "P"
+ },
+ {
+  "id": "pipeamp.clA_brace.sh",
+  "template": "{L} |& case \"$m\" in\n  a|b) { :; sh; } ;;\nesac\n",
+  "exp": "P"
+ },
+ {
+  "id": "pipeF.clA_brace.sh",
+  "template": "{FD}f | case \"$m\" in\n  a|b) { :; sh; } ;;\nesac\n",
+  "exp": "U"
+ },
+ {
+  "id": "here.clA_brace.sh",
+  "template": "case \"$m\" in\n  a|b) { :; sh; } ;;\nesac <<< {S}\n",
+  "exp": "P"
+ },
+ {
+  "id": "heredoc.clA_brace.sh",
+  "template": "case \"$m\" in\n  a|b) { :; sh; } ;;\nesac <<'EOT'\n{H}\nEOT\n",
+  "exp": "P"
+ },
+ {
+  "id": "psub.clA_brace.sh",
+  "template": "case \"$m\" in\n  a|b) { :; sh; } ;;\nesac < <({L})\n",
+  "exp": "P"
+ },
+ {
+  "id": "psubF.clA_brace.sh",
+  "template": "{FD}case \"$m\" in\n  a|b) { :; sh; } ;;\nesac < <(f)\n",
+  "exp": "U"
+ },
+ {
+  "id": "file.clA_brace.sh",
+  "template": "case \"$m\" in\n  a|b) { :; sh; } ;;\nesac < /tmp/r3_no_such_file\n",
+  "exp": "-"
+ },
+ {
+  "id": "none.clA_brace.sh",
+  "template": "case \"$m\" in\n  a|b) { :; sh; } ;;\nesac\n",
+  "exp": "-"
+ },
+ {
+  "id": "devstdin.clA_brace.sh",
+  "template": "{L} | case \"$m\" in\n  a|b) { :; sh; } ;;\nesac < /dev/stdin\n",
+  "exp": "P"
+ },
+ {
+  "id": "devstdin_none.clA_brace.sh",
+  "template": "case \"$m\" in\n  a|b) { :; sh; } ;;\nesac < /dev/stdin\n",
+  "exp": "-"
+ },
+ {
+  "id": "pathfile.clA_brace.sh",
+  "template": "{L} | case \"$m\" in\n  a|b) { :; sh; } ;;\nesac < /tmp/r3_no_such_file\n",
+  "exp": "F"
+ },
+ {
+  "id": "pipe.clP_brace.sh",
+  "template": "{L} | case \"$m\" in\n  (a|b) { :; sh; } ;;\nesac\n",
+  "exp": "P"
+ },
+ {
+  "id": "pipe.clP_brace.bs",
+  "template": "{L} | case \"$m\" in\n  (a|b) { :; bash -s; } ;;\nesac\n",
+  "exp": "P"
+ },
+ {
+  "id": "pipe_nl.clP_brace.sh",
+  "template": "{L} |\n  case \"$m\" in\n  (a|b) { :; sh; } ;;\nesac\n",
+  "exp": "P"
+ },
+ {
+  "id": "pipeamp.clP_brace.sh",
+  "template": "{L} |& case \"$m\" in\n  (a|b) { :; sh; } ;;\nesac\n",
+  "exp": "P"
+ },
+ {
+  "id": "pipeF.clP_brace.sh",
+  "template": "{FD}f | case \"$m\" in\n  (a|b) { :; sh; } ;;\nesac\n",
+  "exp": "U"
+ },
+ {
+  "id": "here.clP_brace.sh",
+  "template": "case \"$m\" in\n  (a|b) { :; sh; } ;;\nesac <<< {S}\n",
+  "exp": "P"
+ },
+ {
+  "id": "heredoc.clP_brace.sh",
+  "template": "case \"$m\" in\n  (a|b) { :; sh; } ;;\nesac <<'EOT'\n{H}\nEOT\n",
+  "exp": "P"
+ },
+ {
+  "id": "psub.clP_brace.sh",
+  "template": "case \"$m\" in\n  (a|b) { :; sh; } ;;\nesac < <({L})\n",
+  "exp": "P"
+ },
+ {
+  "id": "psubF.clP_brace.sh",
+  "template": "{FD}case \"$m\" in\n  (a|b) { :; sh; } ;;\nesac < <(f)\n",
+  "exp": "U"
+ },
+ {
+  "id": "file.clP_brace.sh",
+  "template": "case \"$m\" in\n  (a|b) { :; sh; } ;;\nesac < /tmp/r3_no_such_file\n",
+  "exp": "-"
+ },
+ {
+  "id": "none.clP_brace.sh",
+  "template": "case \"$m\" in\n  (a|b) { :; sh; } ;;\nesac\n",
+  "exp": "-"
+ },
+ {
+  "id": "devstdin.clP_brace.sh",
+  "template": "{L} | case \"$m\" in\n  (a|b) { :; sh; } ;;\nesac < /dev/stdin\n",
+  "exp": "P"
+ },
+ {
+  "id": "devstdin_none.clP_brace.sh",
+  "template": "case \"$m\" in\n  (a|b) { :; sh; } ;;\nesac < /dev/stdin\n",
+  "exp": "-"
+ },
+ {
+  "id": "pathfile.clP_brace.sh",
+  "template": "{L} | case \"$m\" in\n  (a|b) { :; sh; } ;;\nesac < /tmp/r3_no_such_file\n",
+  "exp": "F"
+ },
+ {
+  "id": "fn.pipe",
+  "template": "g() { :; sh; }\n{L} | g\n",
+  "exp": "P"
+ },
+ {
+  "id": "fn.pipeF",
+  "template": "{FD}g() { :; sh; }\nf | g\n",
+  "exp": "U"
+ },
+ {
+  "id": "fn.here",
+  "template": "g() { :; sh; }\ng <<< {S}\n",
+  "exp": "P"
+ },
+ {
+  "id": "fn.heredoc",
+  "template": "g() { :; sh; }\ng <<'EOT'\n{H}\nEOT\n",
+  "exp": "P"
+ },
+ {
+  "id": "fn.heredocpipe",
+  "template": "g() { :; sh; }\ncat <<'EOT' | g\n{H}\nEOT\n",
+  "exp": "P"
+ },
+ {
+  "id": "fn.case",
+  "template": "g() {\n  case \"$1\" in\n    a|b) sh ;;\n  esac\n}\n{L} | g b\n",
+  "exp": "P"
+ },
+ {
+  "id": "fn.case1",
+  "template": "g() {\n  case \"$1\" in\n    b) sh ;;\n  esac\n}\n{L} | g b\n",
+  "exp": "P"
+ },
+ {
+  "id": "fn.psub",
+  "template": "g() { :; sh; }\ng < <({L})\n",
+  "exp": "P"
+ },
+ {
+  "id": "fn.none",
+  "template": "g() { :; sh; }\ng\n",
+  "exp": "-"
+ },
+ {
+  "id": "fn.nested",
+  "template": "h() { sh; }\ng() { :; h; }\n{L} | g\n",
+  "exp": "P"
+ },
+ {
+  "id": "eval.pipe",
+  "template": "{L} | eval sh\n",
+  "exp": "P"
+ },
+ {
+  "id": "eval.pipe2",
+  "template": "{L} | eval ':; sh'\n",
+  "exp": "P"
+ },
+ {
+  "id": "shc.pipe",
+  "template": "{L} | bash -c sh\n",
+  "exp": "P"
+ },
+ {
+  "id": "shc.pipe2",
+  "template": "{L} | bash -c ':; sh'\n",
+  "exp": "P"
+ },
+ {
+  "id": "subst.echo",
+  "template": "{L} | echo \"$(sh)\"\n",
+  "exp": "P"
+ },
+ {
+  "id": "subst.assign",
+  "template": "{L} | { x=$(sh); echo \"$x\"; }\n",
+  "exp": "P"
+ },
+ {
+  "id": "subst.bt",
+  "template": "{L} | echo `sh`\n",
+  "exp": "P"
+ },
+ {
+  "id": "psubin.cat",
+  "template": "{L} | cat <(sh)\n",
+  "exp": "P"
+ },
+ {
+  "id": "psubout.tee",
+  "template": "{L} | tee >(sh) >/dev/null; wait\n",
+  "exp": "P"
+ },
+ {
+  "id": "direct.psub",
+  "template": "sh < <({L})\n",
+  "exp": "P"
+ },
+ {
+  "id": "direct.psubF",
+  "template": "{FD}sh < <(f)\n",
+  "exp": "U"
+ },
+ {
+  "id": "direct.pipe",
+  "template": "{L} | sh\n",
+  "exp": "P"
+ },
+ {
+  "id": "direct.pipeF",
+  "template": "{FD}f | sh\n",
+  "exp": "U"
+ },
+ {
+  "id": "direct.here",
+  "template": "sh <<< {S}\n",
+  "exp": "P"
+ },
+ {
+  "id": "async.brace",
+  "template": "{L} | { sh & wait; }\n",
+  "exp": "?"
+ },
+ {
+  "id": "async.direct",
+  "template": "{L} | sh &\nwait\n",
+  "exp": "P"
+ },
+ {
+  "id": "own_file.brace",
+  "template": "{L} | { sh < /tmp/r3_no_such_file; }\n",
+  "exp": "F"
+ },
+ {
+  "id": "own_devstdin.brace",
+  "template": "{L} | { sh < /dev/stdin; }\n",
+  "exp": "P"
+ },
+ {
+  "id": "closer_file_over_pipe",
+  "template": "{L} | { :; sh; } < /tmp/r3_no_such_file\n",
+  "exp": "F"
+ },
+ {
+  "id": "closer_devstdin_over_pipe",
+  "template": "{L} | { :; sh; } < /dev/stdin\n",
+  "exp": "P"
+ },
+ {
+  "id": "closer_here_over_pipe",
+  "template": "echo x | { :; sh; } <<< {S}\n",
+  "exp": "P"
+ },
+ {
+  "id": "after_close",
+  "template": "{L} | { :; }\nsh\n",
+  "exp": "-"
+ },
+ {
+  "id": "after_close_case",
+  "template": "{L} | case \"$m\" in a|b) : ;; esac\nsh\n",
+  "exp": "-"
+ },
+ {
+  "id": "after_close_while",
+  "template": "{L} | while read -r l; do :; done\nsh\n",
+  "exp": "-"
+ },
+ {
+  "id": "fdef_in_pipe",
+  "template": "{L} | { g() { sh; }; }\n",
+  "exp": "-"
+ },
+ {
+  "id": "xargs.brace",
+  "template": "echo {XI} | { :; {XC}; }\n",
+  "exp": "P"
+ },
+ {
+  "id": "xargs.case",
+  "template": "echo {XI} | case \"$m\" in a|b) {XC} ;; esac\n",
+  "exp": "P"
+ },
+ {
+  "id": "xargs.case.mark",
+  "template": "echo {XI} | case \"$m\" in a|b) {XC} ;; esac\n# guardrails:allow r3-probe\n",
+  "exp": "P"
+ },
+ {
+  "id": "xargs.while",
+  "template": "echo {XI} | while :; do {XC}; break; done\n",
+  "exp": "P"
+ },
+ {
+  "id": "xargs.psub",
+  "template": "{XC} < <(echo {XI})\n",
+  "exp": "P"
+ },
+ {
+  "id": "cl_brace_here",
+  "template": "case \"$m\" in\n  b) { :; sh; } <<< {S} ;;\nesac\n",
+  "exp": "P"
+ },
+ {
+  "id": "clP_brace_here",
+  "template": "case \"$m\" in\n  (a|b) { :; sh; } <<< {S} ;;\nesac\n",
+  "exp": "P"
+ },
+ {
+  "id": "cl_brace_file_over_pipe",
+  "template": "{L} | case \"$m\" in\n  b) { :; sh; } < /tmp/r3_no_such_file ;;\nesac\n",
+  "exp": "F"
+ },
+ {
+  "id": "cl_brace_devstdin_over_pipe",
+  "template": "{L} | case \"$m\" in\n  b) { :; sh; } < /dev/stdin ;;\nesac\n",
+  "exp": "P"
+ },
+ {
+  "id": "clP_brace_file_over_pipe",
+  "template": "{L} | case \"$m\" in\n  (a|b) { sh; } < /tmp/r3_no_such_file ;;\nesac\n",
+  "exp": "F"
+ },
+ {
+  "id": "clP_brace_devstdin_over_pipe",
+  "template": "{L} | case \"$m\" in\n  (a|b) { sh; } < /dev/stdin ;;\nesac\n",
+  "exp": "P"
+ },
+ {
+  "id": "cl_while_file_over_pipe",
+  "template": "{L} | case \"$m\" in\n  b) while sh; do :; done < /tmp/r3_no_such_file ;;\nesac\n",
+  "exp": "F"
+ },
+ {
+  "id": "cl_while_devstdin_over_pipe",
+  "template": "{L} | case \"$m\" in\n  b) while sh; do break; done < /dev/stdin ;;\nesac\n",
+  "exp": "P"
+ },
+ {
+  "id": "open_line_brace_file",
+  "template": "{L} | { sh; } < /tmp/r3_no_such_file\n",
+  "exp": "F"
+ },
+ {
+  "id": "open_line_brace_devstdin",
+  "template": "{L} | { sh; } < /dev/stdin\n",
+  "exp": "P"
+ },
+ {
+  "id": "open_line_while_file",
+  "template": "{L} | while sh; do :; done < /tmp/r3_no_such_file\n",
+  "exp": "F"
+ },
+ {
+  "id": "open_line_while_devstdin",
+  "template": "{L} | while sh; do break; done < /dev/stdin\n",
+  "exp": "P"
+ },
+ {
+  "id": "rw_fd3_word",
+  "template": "{L} | sh 3<> r3_rw_file\n",
+  "exp": "P"
+ },
+ {
+  "id": "dup0_word",
+  "template": "{L} | sh <& 0\n",
+  "exp": "P"
+ },
+ {
+  "id": "array_ml_in_pipe",
+  "template": "{L} | a=(\nsh\n)\n",
+  "exp": "-"
+ }
+]

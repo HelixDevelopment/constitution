@@ -1,0 +1,19 @@
+Sat Nov 14 04:53:50 AM CET 2026
+ 04:53:50 up 17:12,  1 user,  load average: 45.04, 45.92, 46.27
+variant	base	r2	fix10
+full: loop + run() with bash "$gate" in $( )	0/-	0/-	2/V
+no function: bash "$gate" in $( ) in the body	0/-	0/-	2/V
+no $( ): bash "$gate" in the body	2/V	2/V	2/V
+literal script path: bash /x/g.sh in the body	2/V	2/V	2/V
+control: body without bash	0/-	0/-	0/-
+positive control: bash -s in the body reads the heredoc	2/V	2/V	2/V
+positive control: plain bash in the body	2/V	2/V	2/V
+unknown first word: bash "$x" (x never assigned)	2/V	2/V	2/V
+twin bash bash ./g.sh in $( ) in the body: heredoc ran=False (want False) rc=0
+twin dash bash ./g.sh in $( ) in the body: heredoc ran=False (want False) rc=0
+twin bash bash ./g.sh in the body: heredoc ran=False (want False) rc=0
+twin dash bash ./g.sh in the body: heredoc ran=False (want False) rc=0
+twin bash control: bash -s in the body: heredoc ran=True (want True) rc=0
+twin dash control: bash -s in the body: heredoc ran=True (want True) rc=0
+twins: PASS (0 mismatches)
+rc=0

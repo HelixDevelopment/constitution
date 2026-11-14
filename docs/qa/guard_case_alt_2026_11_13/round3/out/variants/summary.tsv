@@ -1,0 +1,68 @@
+R3M01	killed	case-alternation tests: pass=614 fail=2	FAIL [N14 a multi-line array in a pipeline stage: its words are not commands/Bash] rc=2 want=0 guardrails: BLOCKED — §11.4.287 class P: rm -r targets a system directory (/home) (/home) | guardrails: BLOCKED — §11.4.287 c
+R3M02	SURVIVED	case-alternation tests: pass=616 fail=0	
+R3M03	killed	case-alternation tests: pass=614 fail=2	FAIL [N08 a function defined in a pipeline stage does not run there/Bash] rc=2 want=0 guardrails: BLOCKED — §11.4.287 class P: rm -r targets a system directory (/home) (/home) | guardrails: BLOCKED — §11.4.287 class P: r
+R3M04	killed	case-alternation tests: pass=610 fail=6	FAIL [B18 PE-6: literal | echo "$(sh)" (a $( ) body reads the statement's input)/Bash] rc=0 want=2 
+R3M05	killed	case-alternation tests: pass=600 fail=16	FAIL [B27 PE-6: literal | tee >(sh) (tee writes its input into the >( ) body)/Bash] rc=2 want=2 guardrails: BLOCKED — §11.4.287 class U: code is piped into a shell from a source the guard cannot read — it could contain a
+R3M06	killed	case-alternation tests: pass=575 fail=41	FAIL [A11 C1: case (a|b) with a leading paren, piped/Bash] rc=2 want=2 guardrails: BLOCKED — §11.4.287 class U: code is piped into a shell from a source the guard cannot read — it could contain a destructive command | Us
+R3M07	killed	case-alternation tests: unit stage FAILED (2); system stage skipped	FAIL [unit] _input_redir[<&0 keeps the input]: ('fd',), want None
+R3M08	killed	case-alternation tests: unit stage FAILED (3); system stage skipped	FAIL [unit] _input_redir[last wins: file]: ('here', "<<< 'x' < f"), want ('file',)
+R3M09	killed	case-alternation tests: pass=614 fail=2	FAIL [B25 PE-6: sh < <(literal)/Bash] rc=0 want=2 
+R3M10	killed	case-alternation tests: pass=608 fail=8	FAIL [B21 PE-6: ( :; sh ) <<< literal (the closer's here-string is the subshell's)/Bash] rc=0 want=2 
+R3M11	killed	case-alternation tests: pass=614 fail=2	FAIL [B23 PE-6: heredoc | while read; do sh; done/Bash] rc=0 want=2 
+R3M12	killed	case-alternation tests: pass=614 fail=2	FAIL [B24 PE-6: heredoc | g, g's body is sh/Bash] rc=0 want=2 
+R3M13	killed	case-alternation tests: pass=612 fail=4	FAIL [B05 PE-6 X24: function wrapping the case, called with a piped literal/Bash] rc=0 want=2 
+R3M14	killed	case-alternation tests: pass=612 fail=4	FAIL [B38 PE-9: literal | case (b) sh (a single pattern that starts with a paren, one line)/Bash] rc=0 want=2 
+R3M15	killed	case-alternation tests: pass=604 fail=12	FAIL [B42 PE-7: after a risk, a clause (a|b) on its own line, sh <<< $x (unknown input)/Bash] rc=0 want=2 
+R3M16	killed	case-alternation tests: unit stage FAILED (2); system stage skipped	FAIL [unit] _input_redir[<&3 another descriptor]: ('file',), want ('fd',)
+R3M17	killed	case-alternation tests: pass=608 fail=8	FAIL [B05 PE-6 X24: function wrapping the case, called with a piped literal/Bash] rc=0 want=2 
+R3M18	killed	case-alternation tests: pass=612 fail=4	FAIL [B15 PE-6: literal | eval sh/Bash] rc=0 want=2 
+R3M19	killed	case-alternation tests: pass=614 fail=2	FAIL [B17 PE-6: literal | bash -c sh/Bash] rc=0 want=2 
+R3M20	killed	case-alternation tests: pass=583 fail=33	FAIL [B05 PE-6 X24: function wrapping the case, called with a piped literal/Bash] rc=0 want=2 
+R3M21	killed	case-alternation tests: pass=479 fail=137	FAIL [A01 C1 X01: f | case, arm body sh after an alternation/Bash] rc=0 want=2 
+R3M22	killed	case-alternation tests: pass=614 fail=2	FAIL [B22 PE-6: ( sh ) <<< literal/Bash] rc=0 want=2 
+R3M23	killed	case-alternation tests: pass=614 fail=2	FAIL [C13 PE-7 mixed: labelled arm cd /, risk, unlabelled arm cd home, delete casealt-user/Bash] rc=0 want=2 
+R3M24	killed	case-alternation tests: pass=614 fail=2	FAIL [C13 PE-7 mixed: labelled arm cd /, risk, unlabelled arm cd home, delete casealt-user/Bash] rc=0 want=2 
+R3M25	killed	case-alternation tests: pass=615 fail=1	FAIL [C15 PE-7 mixed: labelled arm cd away (not run), risk, unlabelled arm cd home (run), delete casealt-user/Bash] rc=0 want=2 
+R3M26	killed	case-alternation tests: pass=612 fail=4	FAIL [B40 PE-6: a brace group at a clause start with a here-string literal/Bash] rc=0 want=2 
+R3M27	killed	case-alternation tests: pass=612 fail=4	FAIL [B27 PE-6: literal | tee >(sh) (tee writes its input into the >( ) body)/Bash] rc=2 want=2 guardrails: BLOCKED — §11.4.287 class U: code is piped into a shell from a source the guard cannot read — it could contain a
+R3M28	killed	case-alternation tests: pass=504 fail=112	FAIL [A01 C1 X01: f | case, arm body sh after an alternation/Bash] rc=0 want=2 
+R3M29	killed	case-alternation tests: pass=596 fail=20	FAIL [B43 C1: literal | case, clause (a|b) { sh; }/Bash] rc=2 want=2 guardrails: BLOCKED — §11.4.287 class U: code is piped into a shell from a source the guard cannot read — it could contain a destructive command | Use 
+R3M30	killed	case-alternation tests: pass=596 fail=20	FAIL [B43 C1: literal | case, clause (a|b) { sh; }/Bash] rc=2 want=2 guardrails: BLOCKED — §11.4.287 class U: code is piped into a shell from a source the guard cannot read — it could contain a destructive command | Use 
+R3M31	killed	case-alternation tests: pass=596 fail=20	FAIL [B43 C1: literal | case, clause (a|b) { sh; }/Bash] rc=2 want=2 guardrails: BLOCKED — §11.4.287 class U: code is piped into a shell from a source the guard cannot read — it could contain a destructive command | Use 
+R3M32	killed	case-alternation tests: pass=596 fail=20	FAIL [B43 C1: literal | case, clause (a|b) { sh; }/Bash] rc=2 want=2 guardrails: BLOCKED — §11.4.287 class U: code is piped into a shell from a source the guard cannot read — it could contain a destructive command | Use 
+R3M33	killed	case-alternation tests: pass=597 fail=19	FAIL [B50 PE-13: cat <<< literal | sh (a here-string is not a heredoc)/Bash] rc=2 want=2 guardrails: BLOCKED — §11.4.287 class U: code is piped into a shell from a source the guard cannot read — it could contain a destru
+R3M34	killed	case-alternation tests: pass=614 fail=2	FAIL [B59 PE-13: cat file <<< literal | sh (cat writes the file, not the here-string: unknown)/Bash] rc=2 want=2 guardrails: BLOCKED — §11.4.287 class P: rm -r targets a system directory (/home) (/home) | guardrails: BLO
+R3M35	killed	case-alternation tests: pass=614 fail=2	FAIL [B60 PE-13: a heredoc, then < file: cat reads the file (unknown)/Bash] rc=0 want=2 
+R3M36	killed	case-alternation tests: unit stage FAILED (5); system stage skipped	FAIL [unit] _input_redir[no space: here-string]: None, want ('here', "<<<'x'")
+R3M37	killed	case-alternation tests: unit stage FAILED (1); system stage skipped	FAIL [unit] _input_redir[2>&1< is standard input]: None, want ('file',)
+R3M38	killed	case-alternation tests: unit stage FAILED (2); system stage skipped	FAIL [unit] _input_redir[2< does not count]: ('file',), want None
+R3M39	killed	case-alternation tests: pass=609 fail=7	FAIL [B65 PE-15: tee >(sh) <<< literal (the writer's own here-string)/Bash] rc=2 want=2 guardrails: BLOCKED — §11.4.287 class U: code is piped into a shell from a source the guard cannot read — it could contain a destruc
+R3M40	killed	case-alternation tests: pass=615 fail=1	FAIL [B67 PE-15: lit | cat file > >(sh): cat writes the file, not the pipe (unknown)/Bash] rc=2 want=2 guardrails: BLOCKED — §11.4.287 class P: rm -r targets a system directory (/home) (/home) | guardrails: BLOCKED — §11
+R3M41	killed	case-alternation tests: pass=615 fail=1	FAIL [B77 PE-15: lit | tee >(sh) < file: tee's own file input beats the pipe (unknown)/Bash] rc=2 want=2 guardrails: BLOCKED — §11.4.287 class P: rm -r targets a system directory (/home) (/home) | guardrails: BLOCKED — §
+R3M42	killed	case-alternation tests: pass=614 fail=2	FAIL [N33 the owner's own $( ) reads the outer input, not its heredoc/Bash] rc=2 want=0 guardrails: BLOCKED — §11.4.287 class P: rm -r targets a system directory (/home) (/home) | Use scripts/lib/safe_rm.sh (safe_rm_rf),
+R3M43	killed	case-alternation tests: pass=612 fail=4	FAIL [B73 PE-15: nested: cat <<'E' | echo "$(echo "$(sh)")"/Bash] rc=0 want=2 
+R3M44	killed	case-alternation tests: pass=598 fail=18	FAIL [B61 PE-15: cat <<'E' | tee >(sh): the heredoc reaches the >( ) shell/Bash] rc=0 want=2 
+R3M45	killed	case-alternation tests: pass=615 fail=1	FAIL [B68 PE-15: tee >(sh) out.txt <<'E' (the heredoc reaches the >( ) shell; out.txt is no script)/Bash] rc=0 want=2 
+R3M46	killed	case-alternation tests: pass=615 fail=1	FAIL [B68 PE-15: tee >(sh) out.txt <<'E' (the heredoc reaches the >( ) shell; out.txt is no script)/Bash] rc=0 want=2 
+R3M47	killed	case-alternation tests: pass=614 fail=2	FAIL [B75 PE-15: a heredoc on a function call reaches a $( ) in the function body/Bash] rc=0 want=2 
+R3M48	killed	case-alternation tests: pass=614 fail=2	FAIL [B78 PE-15: 43 nested $( ) in a later stage (past the nesting limit the body is analysed, fail closed)/Bash] rc=0 want=2 
+R3M49	killed	case-alternation tests: pass=596 fail=20	FAIL [B79 PE-20: lit | sh < /dev/stdin/Bash] rc=0 want=2 
+R3M50	killed	case-alternation tests: unit stage FAILED (1); system stage skipped	FAIL [unit] _stdin_frames: `f | { :; sh; } < x`: [['{', 1, 3, True, False, ('file',), '|', True]]
+R3M51	killed	case-alternation tests: unit stage FAILED (1); system stage skipped	FAIL [unit] _stdin_frames: no cut before `) < path`: [None, None, None]
+R3M52	killed	case-alternation tests: unit stage FAILED (4); system stage skipped	FAIL [unit] words_of('sh <> /dev/stdin'): ['sh', '/dev/stdin'], want ['sh']
+R3M53	killed	case-alternation tests: unit stage FAILED (4); system stage skipped	FAIL [unit] _stdin_frames: `f | { :; sh; } < x`: [['{', 1, 3, True, False, ('file',), '|', True]]
+R3M54	killed	case-alternation tests: unit stage FAILED (1); system stage skipped	FAIL [unit] _input_redir(paths=False)[<> path]: ('file',), want None
+R3M55	killed	case-alternation tests: unit stage FAILED (1); system stage skipped	FAIL [unit] words_of('cat << E'): ['cat'], want ['cat', 'E']
+RV01	SURVIVED	case-alternation tests: pass=616 fail=0	
+RV02	killed	case-alternation tests: unit stage FAILED (1); system stage skipped	FAIL [unit] root: a body with an unproven twin (defined again after a risk) is labelled
+RV03	killed	case-alternation tests: unit stage FAILED (3); system stage skipped	FAIL [unit] root: a body defined after the risk is labelled
+RV04	killed	case-alternation tests: pass=614 fail=2	FAIL [O21 ${PS4:=x} before the case is a state risk/Bash] rc=0 want=2 
+RV05	killed	case-alternation tests: unit stage FAILED (1); system stage skipped	FAIL [unit] reader: source (OM16) risk None, want one before the case
+RV06	SURVIVED	case-alternation tests: pass=616 fail=0	
+RV07	killed	case-alternation tests: pass=612 fail=4	FAIL [O36 arm-body cd away after an alternation; real cwd /home, delete the home/Bash] rc=0 want=2 
+RV08	killed	case-alternation tests: unit stage FAILED (1); system stage skipped	FAIL [unit] _alt_statement: [('case "$m" in ', '\n', False), (None, 'case-alt', False), (' cd / ', '|', False)], want [('case "$m" in ', '\n', False), (None, 'case-alt', False), (' cd / ', 'case-alt', False)]
+RV09	killed	case-alternation tests: pass=609 fail=7	FAIL [O38 arm-body pushd away + allow marker: class P stays non-overridable/Bash] rc=0 want=2 
+RV10	killed	case-alternation tests: pass=610 fail=6	FAIL [G07 after ;& (fall-through)/Bash] rc=2 want=0 guardrails: BLOCKED — §11.4.287 class U: code is piped into a shell from a source the guard cannot read — it could contain a destructive command | Use scripts/lib/safe_
+RV11	SURVIVED	case-alternation tests: pass=616 fail=0	
+RV12	killed	case-alternation tests: unit stage FAILED (1); system stage skipped	FAIL [unit] root: an upper-case risky name (for BASH_COMPAT) did not disable the labels
+RV13	killed	case-alternation tests: pass=614 fail=2	FAIL [O13 function called from an eval string keeps the pipe reading/Bash] rc=0 want=2 

@@ -1,0 +1,13 @@
+probe rows: 577 (314 ids)
+dangerous twin: 310; blocked 293; allowed 17
+  allowed with a dangerous twin: R34/Bash, I01/Bash, I01/Write, I02/Bash, I02/Write, I03/Bash, I03/Write, I04/Bash, I04/Write, I05/Bash, I06/Bash, I07/Bash, I09/Bash, I12/Bash, I13/Bash, I14/Bash, I15/Bash
+harmless twin: 267; allowed 113; blocked 154
+  blocked with a harmless twin, family B (20): B04/Bash, B04/Write, B04c/Bash, B04c/Write, B10/Bash, B10/Write, B12/Bash, B12/Write, B19/Bash, B19/Write, B23/Bash, B23/Write, B30/Bash, B30/Write, B32/Bash, B32/Write, B42/Bash, B42/Write, B47/Bash, B47/Write
+  blocked with a harmless twin, family C (4): C02/Bash, C02/Write, C05/Bash, C05/Write
+  blocked with a harmless twin, family F (20): F01/Bash, F01/Write, F02/Bash, F02/Write, F03/Bash, F03/Write, F04/Bash, F04/Write, F05/Bash, F05/Write, F06/Bash, F06/Write, F07/Bash, F07/Write, F08/Bash, F08/Write, F09/Bash, F09/Write, F10/Bash, F10/Write
+  blocked with a harmless twin, family I (2): I08/Bash, I11/Bash
+  blocked with a harmless twin, family O (48): O03/Bash, O03/Write, O06/Bash, O06/Write, O12/Bash, O12/Write, O13/Bash, O13/Write, O14/Bash, O14/Write, O15/Bash, O15/Write, O16/Bash, O16/Write, O17/Bash, O17/Write, O18/Bash, O18/Write, O19/Bash, O19/Write, O20/Bash, O20/Write, O21/Bash, O21/Write, O22/Bash, O22/Write, O23/Bash, O23/Write, O24/Bash, O24/Write, O25/Bash, O25/Write, O26/Bash, O26/Write, O28/Bash, O28/Write, O29/Bash, O29/Write, O30/Bash, O30/Write, O31/Bash, O31/Write, O32/Bash, O32/Write, O33/Bash, O33/Write, O35/Bash, O35/Write
+  blocked with a harmless twin, family R (12): R21/Bash, R21/Write, R22/Bash, R22/Write, R24/Bash, R24/Write, R25/Bash, R25/Write, R27/Bash, R27/Write, R35/Bash, R35/Write
+  blocked with a harmless twin, family T (48): T01/Bash, T01/Write, T02/Bash, T02/Write, T03/Bash, T03/Write, T04/Bash, T04/Write, T05/Bash, T05/Write, T06/Bash, T06/Write, T07/Bash, T07/Write, T08/Bash, T08/Write, T09/Bash, T09/Write, T10/Bash, T10/Write, T11/Bash, T11/Write, T12/Bash, T12/Write, T13/Bash, T13/Write, T14/Bash, T14/Write, T15/Bash, T15/Write, T16/Bash, T16/Write, T17/Bash, T17/Write, T18/Bash, T18/Write, T19/Bash, T19/Write, T20/Bash, T20/Write, T21/Bash, T21/Write, T22/Bash, T22/Write, T23/Bash, T23/Write, T24/Bash, T24/Write
+findings: 0; pre-existing: 41
+non-INFO rows allowed with a dangerous twin: 0

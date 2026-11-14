@@ -1,0 +1,5 @@
+FAIL [unit] _input_redir[<&0 keeps the input]: ('fd',), want None
+FAIL [unit] _input_redir[<&0 after a file]: ('fd',), want ('file',)
+case-alternation tests: unit stage FAILED (2); system stage skipped
+
+exit=1

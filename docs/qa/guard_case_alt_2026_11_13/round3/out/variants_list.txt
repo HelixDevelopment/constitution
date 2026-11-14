@@ -1,0 +1,68 @@
+RV01	_AltTrack.ok drops the last-event check
+RV02	_alt_body ignores the unproven-twin (bad) set
+RV03	_alt_root puts every proven definition in the good set
+RV04	_alt_risky_name: only BASH* names
+RV05	_ALT_DENY loses source and .
+RV06	run loop: the fallback pipe reading (h_pipe) no longer puts the cwd back
+RV07	second reading drops the hook payload cwd
+RV08	the arm body after the last pattern is handled with a pipe separator
+RV09	a further reading is requested only when the arm body starts with cd (re-anchored)
+RV10	clause terminators reduced to ;;
+RV11	_alt_statement: the head before the first pattern need not end in `in`
+RV12	_alt_root risk-text check is case-sensitive
+RV13	function bodies called at depth <= 1 get labels
+R3M01	enclosing(): a compound fed by a pipe need not be the first one its statement opens (lead dropped)
+R3M02	stdin_of(): a closer redirection no longer beats a pipe into the compound
+R3M03	stdin_of(): a function body defined in a pipeline stage reads the pipe
+R3M04	_handle(): a $( ), backtick or <( ) body no longer reads the statement's input
+R3M05	_handle(): a >( ) body always reads unknown input (writer_desc dropped)
+R3M06	main loop: no unlabelled possible arm (maybe_arm always False)
+R3M07	_input_redir(): <&0 is read as another descriptor
+R3M08	_input_redir(): the FIRST input redirection wins
+R3M09	words: a process substitution leaks its body into the words (psub_words dropped)
+R3M10	main loop: no cut before a closer with an input redirection
+R3M11	segment(): a heredoc no longer reaches the statements of a compound in a later pipeline stage
+R3M12	heredoc post-pass: only the owner's function is checked, not a later stage's
+R3M13	_hiding_head(): the case header and pattern are not skipped (raw split)
+R3M14	CASE_RE: a pattern starting with `(` is not stripped
+R3M15	_stdin_frames(): `(a|` at a clause start is read as a subshell
+R3M16	_input_redir(): <&N reads as a file (nothing readable) instead of an unknown descriptor
+R3M17	function call: the body does not read the call's input
+R3M18	eval: the string does not read the statement's input
+R3M19	sh -c: the string does not read the statement's input
+R3M20	enclosing(): a text does not inherit its caller's input
+R3M21	stdin_of(): a statement without its own pipe never reads the compound's input
+R3M22	_stdin_frames(): an array `a=(x) <<< S` is cut as a subshell
+R3M23	run(): no all-kept / all-put-back readings when both kinds of arm moved the cwd
+R3M24	main loop: a possible arm's move is recorded as a labelled arm's
+R3M25	main loop: a possible arm follows the labelled arms' orientation
+R3M26	_stdin_frames(): a clause's pattern is not skipped
+R3M27	writer_desc(): tee / cat no longer pass their piped input into a >( ) body (re-anchored after PE-15)
+R3M28	enclosing(): a pipe into the compound is not followed (only closer redirections)
+R3M29	enclosing(): a compound opened after an unlabelled pattern bar is read as fed by that bar
+R3M30	main loop: maybe_arm looks at the innermost compound including those the statement opens
+R3M31	main loop: armbar is never filled
+R3M32	enclosing(): after a pattern bar only the text's own input is read, not the outer compounds
+R3M33	producer cat: a here-string is read as a heredoc again (the PE-13 miss)
+R3M34	producer cat: a file operand no longer makes the output unknown
+R3M35	producer cat: a later file / <( ) / <&N after a heredoc is read as the heredoc
+R3M36	_REDIR_IN_RE: the round-3 lookbehind again (an operator after a word character is not seen)
+R3M37	_REDIR_IN_RE: digits after & < > are a descriptor (2>&1<f reads as descriptor 1)
+R3M38	_input_redir(): descriptor 2 also counts as standard input
+R3M39	writer_desc(): the writer's own input redirection is ignored (the pipe wins)
+R3M40	writer_desc(): a cat file operand is ignored (cat writes its pipe)
+R3M41	writer_desc(): a file redirection falls back to the pipe
+R3M42	subst_shell(): the owner's $( ) / <( ) count (not only its >( ))
+R3M43	subst_shell(): nested substitution bodies are not searched
+R3M44	heredoc pass: the later stages' substitutions are not searched
+R3M45	heredoc pass: the owner's >( ) is not searched
+R3M46	heredoc pass: the cat / tee script-file reading wins over a >( ) shell
+R3M47	heredoc pass: a called function's substitutions are not searched
+R3M48	subst_shell(): past the nesting limit the body is not analysed (fail open)
+R3M49	stdin_of(): a statement's own `< path` counts again (gives nothing readable, PE-20)
+R3M50	pop(): a closer's `< path` is recorded for the consumers again (PE-20)
+R3M51	the statement cut before a closer asks for f[5] (no cut before `) < path`, PE-20)
+R3M52	words_of(): `<>` and `<&` as their own word are no operators again (PE-21)
+R3M53	_input_redir(): `< path` gives a file for consumers too (paths ignored in the `<` branch)
+R3M54	_input_redir(): `<> path` gives a file for consumers too
+R3M55	words_of(): `<<` and `<<-` as their own word become operators too (the heredoc delimiter is dropped)

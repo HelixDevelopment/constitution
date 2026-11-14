@@ -1,0 +1,4 @@
+FAIL [unit] words_of('cat << E'): ['cat'], want ['cat', 'E']
+case-alternation tests: unit stage FAILED (1); system stage skipped
+
+exit=1
