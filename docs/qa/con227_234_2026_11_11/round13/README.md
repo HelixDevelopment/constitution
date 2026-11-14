@@ -153,7 +153,69 @@ the body changes). `O72_GCONV_prefix_other` and `O73_heredoc_body_read` were add
 The first pre-run (100 mutants; AN40-AN42 and PN19 were added to the spec after it started) is kept as
 `mutants_targeted_r13_first.tsv`.
 
-**The standing run.** PENDING. The whole harness runs on this commit (commit A) as a transient systemd user service (`tools/launch_standing13.sh`: `systemd-run --user`, `TasksMax=3000`, `env -i`, `nice -n 10`); commit B adds its output (`mutations_full_r13.txt`, `standing_summary.txt`) and fills this paragraph.
+**The standing run.** The whole harness ran on commit A as a transient systemd user service; summary `standing_summary.txt`:
+
+```
+DONE head=8e0ef48ba935915e9eada2c355873ec9dc88ff79 rc=1 seconds=28117
+RESULT: killed=374 survived=1 equivalent=8 stale=0 control_failures=0 inconclusive=0
+verdict_lines=391 controls_pass=8 killed=375 equivalent=8
+FAIL and SKIP lines:
+FAIL B2 killed, but not by its property /N2/ (FAIL K6 marker with a dirty environment was taken as clean or re-executed: rc=0)
+sha256 bb7a9f30f5a31156d3328c240bb11f75fd941181bce4d204a46a47e0727f85a8
+```
+
+Full output: `mutations_full_r13.txt`.
+
+`tools/launch_standing13.sh` was changed after commit A and before the launch (commit B carries the change): the
+harness HOME is now a `mktemp -d` directory under the run directory, checked non-empty and under it before use
+(§11.4.287(C)(2)), instead of `$st/home`. The run above used the changed launcher; the harness and the tree under
+test are commit A unchanged.
+
+The summary line `killed=375` counts the `PASS ... killed` lines with a plain grep, which also matches the evidence
+text of the recorded equivalent X12 ("X12b removes both and is killed by case 25"); the harness's own `RESULT`
+line, `killed=374`, is the count, and 374 lines start `PASS <name> killed`.
+
+**B2, the one mutant not killed by its property.** B2 (round 8) removes the loop guard of `rc_env_clean` in
+`scripts/release/redact_cut.sh`, a release library unchanged since `dd095a3f`; it is not a round-13 mutant. Its
+property is K8 N2 of `tests/release/test_redact_cut.sh`: the probe `p5.sh` forces the state "dirty" and must end,
+under `timeout 30` (124 = an endless loop), with status 4 and the marker argv[0]. In the standing run the redact
+suite failed only at K6 (the mutant re-executes a marked process that has a dirty environment, `rc=0`), so the
+harness reported "killed, but not by its property /N2/". The cause, found by changing one input at a time
+(`b2_investigation/`, commands in `b2_investigation/commands.md`):
+
+- Without the guard the probe re-executes itself without end, and every pass keeps one more descriptor open (the
+  process-substitution descriptor of the `exec`; `_rc_env_closefds` runs only in the clean state): 69, 420, 735
+  and so on up to 3236 descriptors, sampled every 2 s (`probe_fd_growth.txt`).
+- A transient systemd user service gets the default soft `RLIMIT_NOFILE` of 1024 (`DefaultLimitNOFILESoft=1024`);
+  a `--scope` keeps the caller's soft limit (524288 here). This standing run was a service; the suite runs of this
+  round used `--scope`. The round-12 standing run was a service too, but it stopped after 34 lines, before B2 (O3).
+  The earlier B2 results, all "killed by its property (FAIL K8 N2 loop guard: rc 124 ( ))"
+  (`mutations.txt` of `../round8/`, `../round9/` and `../round10/`, and `../round12/r11_harness_partial.txt`), come
+  from runs whose descriptor limit was not recorded.
+- With the soft limit at 1024 the loop reaches it after about 8 s: "redirection error: cannot duplicate fd: Too
+  many open files", the `exec` does not run, `shopt -s execfail` keeps the shell, and `rc_env_clean` reaches its
+  last line, `return 4`, the status the guard returns. The probe then prints `rc=4` and `a0=rc-clean-env`, which is
+  all K8 N2 checks, so the test accepts the mutant.
+- The toggle: the mutant probe ends with rc 0 and `rc=4` (K8 N2 passes) at soft limit 1024, in a scope with
+  `ulimit -n 1024` and as a transient service, and with rc 124 (K8 N2 fails) at 524288; the unmodified library
+  ends with `rc=4` at both (`probe_nofile_toggle.txt`, `probe_service_mutant.txt`, `probe_control_unmutated.txt`).
+  The harness itself, `--only B2` on the standing tree: "killed, but not by its property /N2/" twice as a transient
+  service, "killed by its property (FAIL K8 N2 loop guard: rc 124 ( ))" twice as a scope (`harness_b2_both.txt`).
+- Not the cause: task limits. With TasksMax 4 to 7 forks fail and K8 N2 still fails the mutant
+  (`probe_low_tasksmax.txt`); at TasksMax 3000 the loop used at most 9 tasks (`probe_t3000.txt`).
+- The repro started before the host reboot (`repro_scope_partial.txt`) was a scope run of the whole harness (it
+  set `ONLY=B2` in the environment, which the harness does not read; the option is `--only B2`); the reboot
+  stopped it after 314 lines, and its B2 line is "killed by its property".
+
+So the verdict depends on the soft descriptor limit and is the same in every run of one environment; it is not
+flaky. It is a test-instrumentation finding against K8 N2 (§11.4.235(D)): its check (status 4 and the marker)
+cannot tell the guard from a loop that ends because it ran out of descriptors. The shipped guard is present, and
+the unmodified library passes K8 N2 at both limits. It is not fixed in this round: it is outside the round-13
+change set, and a fix changes the redact suite, which 155 mutants of the harness run (153 on `redact_cut.sh`, 2 on
+`env_census.py`), so their standing results would need a new run. A possible fix, for a tracked follow-up (not
+filed by this round): the probe appends one line per start to a file, K8 N2 requires exactly two lines (the guard
+refuses on the second pass; the mutant starts more than twice at any limit), and the redact-suite mutants are run
+again at both limits.
 
 ## 6. F3: corrections of stated properties
 
@@ -214,12 +276,17 @@ call the analyser complete: the class inventory says it lists "the members found
   until a regeneration is reviewed.
 - The pin makes a change visible; whether the reviewer of a regeneration reads `pin-diff` is not something the gate
   can check.
+- K8 N2 accepts the B2 mutant when the soft descriptor limit is 1024 (section 5); not fixed, and no follow-up item
+  is filed by this round. The descriptor limit of the earlier runs that killed B2 by its property (rounds 8 to 11)
+  was not recorded.
+- Commit A carries the launcher before the HOME change; commit B carries the version the standing run used.
 - The independent round-13 review is owed.
 
 ## 10. Files
 
 - `README.md`: this file
 - `SHA256SUMS`: sha256 of every other file of this directory
+- `b2_investigation/`: why B2 was not killed by its property in the standing run: the probes, the harness `--only B2` runs at both descriptor limits, their outputs and `commands.md`
 - `checks.tsv`: one line per check above
 - `class_inventory.md`: the controls by class (generated)
 - `gate_ledger_ratchet.txt`: gate ledger ratchet
@@ -231,6 +298,7 @@ call the analyser complete: the class inventory says it lists "the members found
 - `mutants.md`: every mutant: what it breaks, its property, the pre-run and standing-run result
 - `mutants_targeted_r13.tsv`: the targeted pre-run on the final tree (one line per mutant)
 - `mutants_targeted_r13_first.tsv`: the first targeted pre-run, before the last edits (100 mutants; NR8, AN34, AN37 not killed)
+- `mutations_full_r13.txt`: the standing run of the whole harness on commit A
 - `mutations_stale_only_round13.txt`: `STALE_ONLY=1` run of the harness
 - `oracle/`: RED and GREEN oracle results (`r12.*.txt`, `r13.*.txt`), the mutants on the round-12 gate (`discr.log`, `mr5_mr10.txt`; `d2b_mr2.txt`: MR2 against `D2b_mapfile_C_attached`, from `tools/cases_d2b.json`), NR8 on the gate (`nr8.cases_r13d.txt`), the reviewer's 32 names (`rev_names.txt`)
 - `pn13_probe.txt`: the probe behind the PN13 equivalence
@@ -240,6 +308,7 @@ call the analyser complete: the class inventory says it lists "the members found
 - `round12_sums_before_f3_correction.txt`: `../round12/SHA256SUMS` before the F3 notes
 - `shellcheck.txt`: shellcheck -S warning
 - `sshd_probe_green_round13.txt`: LIVE loopback sshd probe
+- `standing_summary.txt`: its summary
 - `suites_run1.tsv`: suite summary, run 1
 - `suites_run2.tsv`: suite summary, run 2
 - `threat_model.md`: goal, failure model, the three layers and what each proves, the positive shapes, residuals

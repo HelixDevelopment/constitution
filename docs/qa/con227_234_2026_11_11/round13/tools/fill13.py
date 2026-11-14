@@ -216,6 +216,8 @@ DESC = {
     "r12_standing_mutations_partial.txt": "O3: the partial output of the round-12 standing run",
     "mutations_full_r13.txt": "the standing run of the whole harness on commit A",
     "standing_summary.txt": "its summary",
+    "b2_investigation": "why B2 was not killed by its property in the standing run: the probes, the harness "
+                        "`--only B2` runs at both descriptor limits, their outputs and `commands.md`",
     "oracle": "RED and GREEN oracle results (`r12.*.txt`, `r13.*.txt`), the mutants on the round-12 gate "
               "(`discr.log`, `mr5_mr10.txt`; `d2b_mr2.txt`: MR2 against `D2b_mapfile_C_attached`, from "
               "`tools/cases_d2b.json`), NR8 on the gate (`nr8.cases_r13d.txt`), the reviewer's 32 names "
