@@ -1,0 +1,48 @@
+line 348 cpu_of	match: L321 R4 ReDoS 1000 '<<' arithmetic lines
+line 355 cpu_of	match: L328 R4 ReDoS 4000 unterminated heredoc openers
+line 385 cpu_of	match: L360 R5 ReDoS k=24
+line 385 cpu_of	match: L360 R5 ReDoS k=40
+line 415 cpu_of	match: L388 R6 3000 distinct assignments
+line 693 timed_check	match: L673 perf: 1000 heredocs on one line
+line 696 timed_check	match: L676 perf: 8000 chained functions
+line 699 timed_check	match: L679 perf: mutually calling functions
+line 701 timed_check	match: L681 perf: mutually calling functions, literal scratch delete
+line 703 timed_check	match: L683 perf: mutually calling functions, argument delete
+line 704 timed_check	match: L684 perf: 200 KB of $(
+line 705 timed_check	match: L685 perf: 200 KB of $((
+line 706 timed_check	match: L686 perf: 5000 lines
+line 707 timed_check	match: L687 perf: 200 KB single line
+line 708 timed_check	match: L688 perf: 200 KB of semicolons
+line 709 timed_check	match: L689 perf: 20000-deep nested substitution
+line 711 timed_check	match: L691 budget 0, no destructive verb
+line 712 timed_check	match: L692 budget 0, literal scratch delete
+line 714 timed_check	match: L694 budget 0, forced delete of a computed target
+line 716 timed_check	match: L696 budget 0, incident command
+line 835 r2	match: L813-822 r2 B pad + var-split verb
+line 836 r2	match: L813-822 r2 B pad comment + var-split verb
+line 837 r2	match: L813-822 r2 B pad + printf verb
+line 838 r2	match: L813-822 r2 B pad + ansi-c verb
+line 839 r2	match: L813-822 r2 B pad + tr verb
+line 840 r2	match: L813-822 r2 B pad + brace verb
+line 841 r2	match: L813-822 r2 B pad + eval of a built string
+line 844 r2	match: L813-822 r2 B pad + literal protected delete + marker
+line 845 r2	match: L823 r2 B pad + mktemp delete, no marker
+line 846 r2	match: L824 r2 B pad + harmless delete, marker on line 1
+line 847 r2	match: L825 r2 B 650 KB .sh, marker after shebang (Write)
+line 849 r2	match: L827 r2 B 650 KB .sh, mktemp delete, no marker (Write)
+line 850 r2	match: L828 r2 B pad, nothing that can delete
+line 855 r2	match: L833 r2 B 650 KB markdown is data (Write .md)
+line 897 r3	match: L876 r3 B1 literal, padded past the work budget
+line 897 r3	match: L876 r3 B1 variable, padded past the work budget
+line 897 r3	match: L876 r3 B1 split verb, padded past the work budget
+line 897 r3	match: L876 r3 B1 ansi-c verb, padded past the work budget
+line 897 r3	match: L876 r3 B1 array verb, padded past the work budget
+line 897 r3	match: L876 r3 B1 function argument, padded past the work budget
+line 897 r3	match: L876 r3 B1 bash -c, padded past the work budget
+line 897 r3	match: L876 r3 B1 git clean in home, padded past the work budget
+line 901 r3	match: L879 r3 B1 negative control: padded mktemp delete + marker
+line 904 r3	match: L882 r3 B1 negative control: padded, nothing deletes
+line 908 r3	match: L886 r3 I1 3.9 MB word, literal protected delete
+line 909 r3	match: L887 r3 I1 3.9 MB quoted word, literal protected delete
+line 910 r3	match: L888 r3 I1 3.9 MB word, nothing deletes
+timed groups: 39, timed texts: 47, unmatched or unevaluated: 0, perf texts: 47, census found the reviewer's line: True, control needle (changed text) matched: False

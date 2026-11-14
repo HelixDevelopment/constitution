@@ -10,6 +10,7 @@ mut/run_mut.py -> probes/run_variants_round3.py, mut/mutants10_list.txt -> out/v
 mut/out10/ -> out/variants/, mut/out11/ -> out/variants_survivors/ (the survivors of out10 re-run on the
 final case test), mut/out11_rv02_system/ -> out/variants_rv02_system/ (the census of
 scripts/run_full_suite.sh counts script names containing test, mutant, mutation, smoke or selftest).
+The M1 commit adds out/m1/ (copied whole, caches left out); its scripts are written in DEST/m1/ directly.
 """
 import os
 import re
@@ -86,6 +87,16 @@ def main():
         else:
             print("MISSING", sdir)
             ok = False
+    # the M1 commit: every output under out/m1 (the suites run after it included), caches left out
+    m1 = os.path.join(W, "out", "m1")
+    if not os.path.isdir(m1):
+        print("MISSING", m1)
+        ok = False
+    for root, dirs, files in os.walk(m1):
+        dirs[:] = sorted(d for d in dirs if d != "__pycache__")
+        for f in sorted(files):
+            src = os.path.join(root, f)
+            ok &= put(src, os.path.join(DEST, "out", "m1", os.path.relpath(src, m1)))
     print("outputs copied:", n)
     return 0 if ok else 1
 

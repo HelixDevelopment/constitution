@@ -8,6 +8,7 @@ own text is inert if it is ever scanned by a hook.
 """
 import json
 import os
+import resource
 import subprocess
 import sys
 import tempfile
@@ -26,6 +27,32 @@ def run(tool, field, text):
     payload = json.dumps({"tool_name": tool, "tool_input": {field: text}})
     p = subprocess.run([sys.executable, "-I", GUARD], input=payload, capture_output=True, text=True)
     return p.returncode
+
+
+def guard_cpu_run(payload, env=None, timeout=30):
+    """Run the guard once on PAYLOAD; return (exit status, CPU seconds, wall seconds).
+
+    Every timed check in this file compares the guard's CPU time (user + system of the one child, read as a
+    RUSAGE_CHILDREN delta around it) with its limit, not wall time: wall time grows with host load while the
+    guard does the same work, so a loaded host failed these checks for an unchanged guard (finding M1 of
+    the round-2 review; measured in docs/qa/guard_case_alt_2026_11_13/round3/). The wall timeout stays only as
+    the net for a hang (exit status -1): 300 s where a check had no timeout before, the old value elsewhere.
+    The suite runs its children one at a time, so the delta is this child's alone."""
+    c0 = resource.getrusage(resource.RUSAGE_CHILDREN)
+    t0 = time.monotonic()
+    try:
+        rc = subprocess.run([sys.executable, "-I", GUARD], input=payload, capture_output=True, text=True,
+                            timeout=timeout, env=dict(os.environ, **(env or {}))).returncode
+    except subprocess.TimeoutExpired:
+        rc = -1
+    c1 = resource.getrusage(resource.RUSAGE_CHILDREN)
+    return rc, (c1.ru_utime - c0.ru_utime) + (c1.ru_stime - c0.ru_stime), time.monotonic() - t0
+
+
+def cpu_of(text):
+    """(exit status, CPU seconds, wall seconds) of one Bash payload; see guard_cpu_run. These checks had no
+    timeout before; the 300 s hang net only stops a real hang."""
+    return guard_cpu_run(json.dumps({"tool_name": "Bash", "tool_input": {"command": text}}), timeout=300)
 
 
 def check(exp, label, text, tool="Bash", field="command"):
@@ -318,19 +345,19 @@ for lbl, g in [("brace echo exit", '[ -n "$W" ] || { echo "will exit"; }'),
 check(0, "R4 golden-false: if -z multi-statement then", 'W="$2"\nif [ -z "$W" ]; then echo no; exit 1; fi' + TAIL)
 import time
 big = "".join("y%d=$((x << s))\n" % i for i in range(1000)) + 'T=$(mktemp -d)\n' + RM + ' ' + RF + ' "$T/x"\n'
-t0 = time.time(); rc = run("Bash", "command", big); dt = time.time() - t0
+rc, dt, wall = cpu_of(big)
 if rc == 0 and dt < 5:
     passed += 1
 else:
     failed += 1
-    print("FAIL [R4 ReDoS budget: 1000 '<<' arithmetic lines] rc=%d took %.1fs" % (rc, dt))
+    print("FAIL [R4 ReDoS budget: 1000 '<<' arithmetic lines] rc=%d took %.1fs CPU (%.1fs wall)" % (rc, dt, wall))
 big2 = "<<a\n" * 4000 + 'T=$(mktemp -d)\n' + RM + ' ' + RF + ' "$T/x"\n'
-t0 = time.time(); rc = run("Bash", "command", big2); dt = time.time() - t0
-if dt < 5:
+rc, dt, wall = cpu_of(big2)
+if dt < 5 and rc != -1:
     passed += 1
 else:
     failed += 1
-    print("FAIL [R4 ReDoS budget: repeated unterminated heredoc openers] took %.1fs" % dt)
+    print("FAIL [R4 ReDoS budget: repeated unterminated heredoc openers] rc=%d took %.1fs CPU (%.1fs wall)" % (rc, dt, wall))
 
 # ---- R5: statement-level guard recognition (no free-text regex) ----
 Q = chr(34)
@@ -357,12 +384,12 @@ for lbl, g in [("quoted statement with separator", 'echo "a;[ -n $W ] || exit 1"
 import time as _t
 for k in (24, 40):
     body = '[ -n "$W" ] || { ' + ('a  ;  ' * k) + '}'
-    t0 = _t.time(); rc = run("Bash", "command", wtail(body)); dt = _t.time() - t0
+    rc, dt, wall = cpu_of(wtail(body))
     if rc == 2 and dt < 5:
         passed += 1
     else:
         failed += 1
-        print("FAIL [R5 ReDoS budget k=%d] rc=%d took %.1fs" % (k, rc, dt))
+        print("FAIL [R5 ReDoS budget k=%d] rc=%d took %.1fs CPU (%.1fs wall)" % (k, rc, dt, wall))
 
 # ---- R6: pre-exit statements must be harmless; quoting; ${V?}; die; heredoc/continuation ----
 DELW = RM + ' ' + RF + ' "$W/' + 'ho' + 'me"'
@@ -385,12 +412,12 @@ check(2, "R6 |& continuation to a shell", "echo '" + RM + " " + RF + " /ho" + "m
 check(0, "R6 golden-false: heredoc into cat only", "cat <<E |\nhello\nE\nwc -l")
 import time as _t2
 body = "".join('v%d="$1"\n' % i for i in range(3000)) + 'T=$(mktemp -d)\n' + RM + ' ' + RF + ' "$T/x"\n'
-t0 = _t2.time(); rc = run("Bash", "command", body); dt = _t2.time() - t0
-if dt < 15:
+rc, dt, wall = cpu_of(body)
+if dt < 15 and rc != -1:
     passed += 1
 else:
     failed += 1
-    print("FAIL [R6 perf: 3000 distinct assignments] took %.1fs" % dt)
+    print("FAIL [R6 perf: 3000 distinct assignments] rc=%d took %.1fs CPU (%.1fs wall)" % (rc, dt, wall))
 
 # ---- structural item: heredoc is owned by the statement holding `<<` and its whole pipeline ----
 BODYX = RM + " " + RF + " /ho" + "me"
@@ -654,26 +681,21 @@ check(0, "L1 glued # after a word is not a comment", "echo (a)#b\n true")
 def timed_check(exp, label, text, limit, env=None):
     global passed, failed
     payload = json.dumps({"tool_name": "Bash", "tool_input": {"command": text}})
-    t0 = time.time()
-    try:
-        p = subprocess.run([sys.executable, "-I", GUARD], input=payload, capture_output=True, text=True,
-                           timeout=30, env=dict(os.environ, **(env or {})))
-        rc = p.returncode
-    except subprocess.TimeoutExpired:
-        rc = -1
-    dt = time.time() - t0
+    rc, dt, wall = guard_cpu_run(payload, env, timeout=30)
     if rc == exp and dt <= limit:
         passed += 1
     else:
         failed += 1
-        print("FAIL [%s] expected rc=%d within %.0fs, got rc=%d in %.1fs" % (label, exp, limit, rc, dt))
+        print("FAIL [%s] expected rc=%d within %.0fs CPU, got rc=%d in %.1fs CPU (%.1fs wall)" % (label, exp, limit, rc, dt, wall))
 
 
 # many heredoc openers on ONE line: words_of() used to run once per opener over the whole line
 timed_check(0, "perf: 1000 heredocs on one line", "cat " + " ".join("<<E%d" % i for i in range(1000)) + "\n"
             + "".join("b\nE%d\n" % i for i in range(1000)), 6)
+# M1 limits (round 3): CPU seconds; where the measured CPU of the final guard was over half the old limit, the
+# limit is twice that maximum, rounded up (docs/qa/guard_case_alt_2026_11_13/round3/out/m1/limits_from_basis.txt)
 # a long chain of function definitions: State.child() used to re-join the whole text every time
-timed_check(0, "perf: 8000 chained functions", "\n".join("f%d() { f%d; }" % (i, i + 1) for i in range(8000)), 6)
+timed_check(0, "perf: 8000 chained functions", "\n".join("f%d() { f%d; }" % (i, i + 1) for i in range(8000)), 12)
 # functions calling TWO later functions: exponential expansion, bounded by MAX_FUNC_EXPANSIONS
 _mut = "\n".join("f%d() { f%d; f%d; }" % (i, (i + 1) % 4000, (i + 2) % 4000) for i in range(4000))
 timed_check(0, "perf: mutually calling functions, no destructive verb", _mut, 8)
@@ -682,11 +704,11 @@ timed_check(0, "perf: mutually calling functions that delete a literal scratch p
 _mut_rm_arg = "\n".join("f%d() { f%d; f%d; %s %s \"$1\"; }" % (i, (i + 1) % 4000, (i + 2) % 4000, RM, RF) for i in range(4000)) + "\nf0 /home"
 timed_check(2, "perf: mutually calling functions that force-delete their argument: fails closed once the budget runs out", _mut_rm_arg, 8)
 timed_check(0, "perf: 200 KB of $(", "$(" * 100000, 8)
-timed_check(0, "perf: 200 KB of $((", "$((" * 66666, 8)
+timed_check(0, "perf: 200 KB of $((", "$((" * 66666, 9)
 timed_check(0, "perf: 5000 lines", "\n".join("echo line %d; ls -l /tmp" % i for i in range(5000)), 6)
 timed_check(0, "perf: 200 KB single line", "echo " + "a" * 200000, 6)
 timed_check(0, "perf: 200 KB of semicolons", ";" * 200000, 6)
-timed_check(0, "perf: 20000-deep nested substitution", "echo " + "$(echo " * 20000 + "x" + ")" * 20000, 8)
+timed_check(0, "perf: 20000-deep nested substitution", "echo " + "$(echo " * 20000 + "x" + ")" * 20000, 10)
 # the budget exit path: with a zero budget the rest degrades to "is there a destructive verb left"
 timed_check(0, "budget exhausted, no destructive verb: allowed", "echo hi; ls /tmp", 6, env={"GUARD_TIME_BUDGET": "0"})
 timed_check(0, "budget exhausted, literal scratch delete: the degraded check allows it", "echo hi; %s %s /tmp/work/build_x" % (RM, RF), 6,
@@ -713,19 +735,22 @@ def rc_of(tool, ti, env=None, timeout=60):
 def r2(exp, label, text, env=None, tool="Bash", path=None, limit=None):
     global passed, failed, r2_pass, r2_fail
     ti = {"command": text} if tool == "Bash" else {"file_path": path or "/nonexistent/x.sh", "content": text}
-    t0 = time.time()
-    try:
-        rc = rc_of(tool, ti, env)
-    except subprocess.TimeoutExpired:
-        rc = -1
-    dt = time.time() - t0
-    if rc == exp and (limit is None or dt <= limit):
+    if limit is None:
+        try:
+            rc = rc_of(tool, ti, env)
+        except subprocess.TimeoutExpired:
+            rc = -1
+        dt = wall = None  # untimed
+    else:  # a timed check: CPU time against the limit (guard_cpu_run), the 60 s wall timeout as the hang net
+        rc, dt, wall = guard_cpu_run(json.dumps({"tool_name": tool, "tool_input": ti}), env, timeout=60)
+    if rc == exp and (dt is None or dt <= limit):
         passed += 1
         r2_pass += 1
     else:
         failed += 1
         r2_fail += 1
-        print("FAIL [R2 %s] expected rc=%d got rc=%d (%.2fs)" % (label, exp, rc, dt))
+        print("FAIL [R2 %s] expected rc=%d got rc=%d (%s)" % (label, exp, rc, "untimed" if dt is None else
+              "%.2fs CPU (%.2fs wall), limit %.0fs" % (dt, wall, limit)))
 
 
 _V = "%s %s" % (RF, HM)  # the arguments of the incident delete
@@ -820,12 +845,14 @@ r2(2, "B pad + eval of a built string", _PAD + 'eval "$a$b %s %s"' % (RF, SRV), 
 r2(2, "B zero time budget + var-split", "a=r;b=m;$a$b %s %s" % (RF, SRV), env={"GUARD_TIME_BUDGET": "0"})
 r2(2, "B zero time budget + substitution var-split", "x=$(a=r; b=m; $a$b %s %s)" % (RF, SRV), env={"GUARD_TIME_BUDGET": "0"})
 r2(2, "B pad + literal protected delete + marker stays blocked (P)", "# guardrails:allow x\n" + _PAD + "%s %s %s" % (RM, RF, HM), limit=10)
-r2(0, "B pad + mktemp delete, no marker (I1: ordinary large script)", _LINES + 't=$(mktemp); %s -f "$t"' % RM, limit=10)
-r2(0, "B pad + harmless delete, marker on line 1", "# guardrails:allow generated cleanup\n" + _LINES + 't=$(mktemp); %s -f "$t"' % RM, limit=10)
+# M1 limits (round 3): CPU seconds; where the measured CPU of the final guard was over half the old limit, the
+# limit is twice that maximum, rounded up (docs/qa/guard_case_alt_2026_11_13/round3/out/m1/limits_from_basis.txt)
+r2(0, "B pad + mktemp delete, no marker (I1: ordinary large script)", _LINES + 't=$(mktemp); %s -f "$t"' % RM, limit=14)
+r2(0, "B pad + harmless delete, marker on line 1", "# guardrails:allow generated cleanup\n" + _LINES + 't=$(mktemp); %s -f "$t"' % RM, limit=14)
 r2(0, "B 650 KB .sh, marker after shebang", "#!/bin/sh\n# guardrails:allow tmp\n" + _LINES + "t=$(mktemp)\n%s -f \"$t\"\n" % RM,
-   tool="Write", limit=10)
-r2(0, "B 650 KB .sh, mktemp delete, no marker (I1)", "#!/bin/sh\n" + _LINES + "t=$(mktemp)\n%s -f \"$t\"\n" % RM, tool="Write", limit=10)
-r2(0, "B pad, nothing that can delete", _LINES + "ls -l /tmp\n", limit=10)
+   tool="Write", limit=13)
+r2(0, "B 650 KB .sh, mktemp delete, no marker (I1)", "#!/bin/sh\n" + _LINES + "t=$(mktemp)\n%s -f \"$t\"\n" % RM, tool="Write", limit=14)
+r2(0, "B pad, nothing that can delete", _LINES + "ls -l /tmp\n", limit=12)
 r2(2, "B marker not on the first lines does not count under the budget (M6)", "echo x\n# guardrails:allow late\neval \"$X\"; %s f" % RM,
    env={"GUARD_TIME_BUDGET": "0"})
 r2(0, "B marker on line 1 allows a class-U delete under the budget (M6 control)", "# guardrails:allow early\necho x\neval \"$X\"; %s f" % RM,

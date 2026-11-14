@@ -1,0 +1,53 @@
+| Check | Limit (s) | final guard max CPU / wall (s) | base max CPU (s) | final / base CPU | Decision |
+|---|---|---|---|---|---|
+| L321 R4 ReDoS 1000 '<<' arithmetic lines | 5 | 0.24 / 0.28 | 0.19 | 1.26 | keep 5 |
+| L328 R4 ReDoS 4000 unterminated heredoc openers | 5 | 0.16 / 0.17 | 0.12 | 1.33 | keep 5 |
+| L360 R5 ReDoS k=24 | 5 | 0.14 / 0.15 | 0.11 | 1.27 | keep 5 |
+| L360 R5 ReDoS k=40 | 5 | 0.14 / 0.15 | 0.12 | 1.17 | keep 5 |
+| L388 R6 3000 distinct assignments | 15 | 0.38 / 0.40 | 0.30 | 1.27 | keep 15 |
+| L673 perf: 1000 heredocs on one line | 6 | 0.16 / 0.17 | 0.13 | 1.23 | keep 6 |
+| L676 perf: 8000 chained functions | 6 | 5.53 / 6.09 | 5.22 | 1.06 | RAISE to 12; wall over the limit, CPU under it |
+| L679 perf: mutually calling functions | 8 | 3.00 / 3.36 | 2.83 | 1.06 | keep 8 |
+| L681 perf: mutually calling functions, literal scratch delete | 8 | 3.04 / 3.43 | 2.63 | 1.16 | keep 8 |
+| L683 perf: mutually calling functions, argument delete | 8 | 2.33 / 2.77 | 2.12 | 1.10 | keep 8 |
+| L684 perf: 200 KB of $( | 8 | 3.88 / 4.60 | 3.83 | 1.01 | keep 8 |
+| L685 perf: 200 KB of $(( | 8 | 4.03 / 4.75 | 4.09 | 0.99 | RAISE to 9 |
+| L686 perf: 5000 lines | 6 | 0.98 / 1.45 | 0.66 | 1.48 | keep 6 |
+| L687 perf: 200 KB single line | 6 | 0.43 / 0.52 | 0.35 | 1.23 | keep 6 |
+| L688 perf: 200 KB of semicolons | 6 | 0.21 / 0.26 | 0.17 | 1.24 | keep 6 |
+| L689 perf: 20000-deep nested substitution | 8 | 4.91 / 5.85 | 5.01 | 0.98 | RAISE to 10 |
+| L691 budget 0, no destructive verb | 6 | 0.14 / 0.18 | 0.12 | 1.17 | keep 6 |
+| L692 budget 0, literal scratch delete | 6 | 0.14 / 0.16 | 0.11 | 1.27 | keep 6 |
+| L694 budget 0, forced delete of a computed target | 6 | 0.14 / 0.16 | 0.12 | 1.17 | keep 6 |
+| L696 budget 0, incident command | 6 | 0.14 / 0.17 | 0.12 | 1.17 | keep 6 |
+| L813-822 r2 B pad + var-split verb | 10 | 1.73 / 2.06 | 1.46 | 1.18 | keep 10 |
+| L813-822 r2 B pad comment + var-split verb | 10 | 0.22 / 0.29 | 0.20 | 1.10 | keep 10 |
+| L813-822 r2 B pad + printf verb | 10 | 1.09 / 1.40 | 0.88 | 1.24 | keep 10 |
+| L813-822 r2 B pad + ansi-c verb | 10 | 1.04 / 1.17 | 0.92 | 1.13 | keep 10 |
+| L813-822 r2 B pad + tr verb | 10 | 1.09 / 1.36 | 0.91 | 1.20 | keep 10 |
+| L813-822 r2 B pad + brace verb | 10 | 1.09 / 1.32 | 0.89 | 1.22 | keep 10 |
+| L813-822 r2 B pad + eval of a built string | 10 | 1.63 / 2.02 | 1.44 | 1.13 | keep 10 |
+| L813-822 r2 B pad + literal protected delete + marker | 10 | 1.20 / 1.63 | 0.89 | 1.35 | keep 10 |
+| L823 r2 B pad + mktemp delete, no marker | 10 | 6.66 / 8.02 | 5.80 | 1.15 | RAISE to 14 |
+| L824 r2 B pad + harmless delete, marker on line 1 | 10 | 6.61 / 7.78 | 5.78 | 1.14 | RAISE to 14 |
+| L825 r2 B 650 KB .sh, marker after shebang (Write) | 10 | 6.49 / 7.96 | 5.50 | 1.18 | RAISE to 13 |
+| L827 r2 B 650 KB .sh, mktemp delete, no marker (Write) | 10 | 6.54 / 7.41 | 5.63 | 1.16 | RAISE to 14 |
+| L828 r2 B pad, nothing that can delete | 10 | 5.74 / 6.51 | 4.65 | 1.23 | RAISE to 12 |
+| L833 r2 B 650 KB markdown is data (Write .md) | 10 | 0.14 / 0.18 | 0.12 | 1.17 | keep 10 |
+| L876 r3 B1 literal, padded past the work budget | 30 | 4.33 / 4.81 | 4.22 | 1.03 | keep 30 |
+| L876 r3 B1 variable, padded past the work budget | 30 | 7.74 / 9.16 | 7.66 | 1.01 | keep 30 |
+| L876 r3 B1 split verb, padded past the work budget | 30 | 7.88 / 9.36 | 7.88 | 1.00 | keep 30 |
+| L876 r3 B1 ansi-c verb, padded past the work budget | 30 | 4.28 / 4.84 | 4.21 | 1.02 | keep 30 |
+| L876 r3 B1 array verb, padded past the work budget | 30 | 7.83 / 8.52 | 7.83 | 1.00 | keep 30 |
+| L876 r3 B1 function argument, padded past the work budget | 30 | 7.76 / 8.62 | 7.73 | 1.00 | keep 30 |
+| L876 r3 B1 bash -c, padded past the work budget | 30 | 4.27 / 5.27 | 4.24 | 1.01 | keep 30 |
+| L876 r3 B1 git clean in home, padded past the work budget | 30 | 4.28 / 4.75 | 4.27 | 1.00 | keep 30 |
+| L879 r3 B1 negative control: padded mktemp delete + marker | 30 | 7.91 / 9.38 | 7.57 | 1.04 | keep 30 |
+| L882 r3 B1 negative control: padded, nothing deletes | 30 | 4.37 / 5.06 | 4.34 | 1.01 | keep 30 |
+| L886 r3 I1 3.9 MB word, literal protected delete | 30 | 5.49 / 6.30 | 4.54 | 1.21 | keep 30 |
+| L887 r3 I1 3.9 MB quoted word, literal protected delete | 30 | 6.74 / 7.50 | 5.85 | 1.15 | keep 30 |
+| L888 r3 I1 3.9 MB word, nothing deletes | 30 | 5.40 / 6.00 | 4.28 | 1.26 | keep 30 |
+
+Totals: 47 checks, 39 keep, 8 raise, 0 bad; 1 rows where the wall time of the final guard was over the limit and its CPU time was not (headroom rule: max CPU <= 0.50 x limit).
+load before: 39.38 38.62 39.93 42/2585 3357086
+load after: 36.97 37.79 38.87 36/2605 550125

@@ -1,0 +1,9 @@
+idle	rc=0	cpu=0.03	wall=0.03
+burn	rc=0	cpu=3.02	wall=3.65
+sleep	rc=0	cpu=0.02	wall=3.04
+hang	rc=-1	cpu=0.02	wall=2.00
+PASS idle: CPU < 0.5 s
+PASS sleep: CPU < 0.5 s while wall >= 3.0 s
+PASS burn: CPU >= 2.4 s
+PASS hang: exit status -1 at the hang net
+cpu_vs_wall: checks=4 failed=0

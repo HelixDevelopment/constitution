@@ -1,0 +1,24 @@
+--- test_guard_bypasses.cpu_limits.py	2026-11-14 06:07:22.153203383 +0100
++++ test_guard_bypasses.final.py	2026-11-14 06:13:23.277874055 +0100
+@@ -740,16 +740,17 @@
+             rc = rc_of(tool, ti, env)
+         except subprocess.TimeoutExpired:
+             rc = -1
+-        dt = 0.0
++        dt = wall = None  # untimed
+     else:  # a timed check: CPU time against the limit (guard_cpu_run), the 60 s wall timeout as the hang net
+-        rc, dt, _wall = guard_cpu_run(json.dumps({"tool_name": tool, "tool_input": ti}), env, timeout=60)
+-    if rc == exp and (limit is None or dt <= limit):
++        rc, dt, wall = guard_cpu_run(json.dumps({"tool_name": tool, "tool_input": ti}), env, timeout=60)
++    if rc == exp and (dt is None or dt <= limit):
+         passed += 1
+         r2_pass += 1
+     else:
+         failed += 1
+         r2_fail += 1
+-        print("FAIL [R2 %s] expected rc=%d got rc=%d (%.2fs CPU)" % (label, exp, rc, dt))
++        print("FAIL [R2 %s] expected rc=%d got rc=%d (%s)" % (label, exp, rc, "untimed" if dt is None else
++              "%.2fs CPU (%.2fs wall), limit %.0fs" % (dt, wall, limit)))
+ 
+ 
+ _V = "%s %s" % (RF, HM)  # the arguments of the incident delete

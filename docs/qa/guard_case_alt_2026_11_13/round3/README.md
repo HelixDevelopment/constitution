@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Revision | 1 |
+| Revision | 2 |
 | Created | 2026-11-13 |
 | Last modified | 2026-11-14 |
 | Status | PROVISIONAL (gate-logic evidence only; the round-3 independent review is pending) |
@@ -10,6 +10,7 @@
 | Anchor | §11.4.287 (destructive-path safeguard), classes P and U |
 | Base commit | bd0036bd (before the vehicle) |
 | Round 2 head | da3ac484, independent review NO-GO (C1 critical; M1, M2 minor; N1 nit; I1 info) |
+| Round 3 commits | bc47965c (C1, M2, N1, I1; revision 1 of this file), then the M1 commit (bypass suite only; revision 2) |
 | Evidence class | gate-logic (§11.4.289(C)(2)): it shows how the guard decides on given text, not that any script is safe |
 | Parent document | [../README.md](../README.md) (rounds 1 and 2) |
 
@@ -39,7 +40,7 @@ replaces the per-shape handling of piped input by one rule over the compound str
 | Finding | Severity / layer | What round 3 does | Evidence |
 |---|---|---|---|
 | C1: a pipe, `\|&`, here-string or `<` into a case is lost for the arm body after the last alternation pattern (set A); a compound command fed by a pipe or here-string loses that input for its inner statements (set B, PE-6) | critical / source-defect | One rule (see [The rule](#the-rule)): every statement in a compound gets the compound's input unless it redirects its own to something that is not the standard input; the same rule gives an unlabelled pattern bar's body the case's input. RV08 (treating the bar as a pipe) is not used. The rule was checked against a control-needled inventory of input routes, which found and fixed PE-7 to PE-9, PE-13 to PE-15, PE-20 and PE-21 on the way (PE-20, a `< /dev/stdin` after the pipe, was found by this fixer in its own rule after the first full evidence run; see [PE-20](#pe-20-a-path-that-names-the-standard-input)) | sets A and B blocked with the reviewer's own probe scripts (`rv_sets_fix10.tsv`); every set A/B probe is a RED-then-GREEN check (A01 to A15, B01 to B06c), negative controls with nothing piped (N01 to N05, N34, N35, N38 and others) pass |
-| M1: the 8000-function perf check compares wall-clock time with 6 s | minor / test-instrumentation | Changed in a SEPARATE commit (the next one): the perf checks measure the guard's CPU time, with limits set from a measured basis; the wall-clock timeout stays only as the hang net | see the M1 section of the next commit |
+| M1: the 8000-function perf check compares wall-clock time with 6 s | minor / test-instrumentation | Changed in a SEPARATE commit (the second of this round), for the whole class: all 47 timed texts of the bypass suite (39 groups, found by an `ast` census) compare the guard's CPU time with their limit; the wall-clock timeout stays only as the hang net. Limits come from a measured basis by a rule written before the measurement: 39 kept, 8 raised to twice the measured CPU maximum | [M1](#m1-cpu-time-instead-of-wall-clock); `out/m1/` |
 | M2: mutant RV02 survives | minor / test-instrumentation | Killed by a new unit check that defines one body text before and after a state risk and asserts that the body is in both sets and is not labelled (round-3 unit stage). At the verdict level no difference was found: the system stage alone (C14 included, which runs this shape) passes on RV02. The reason: the twin's second definition is itself read at top level after the risk with labels off, so every verdict an unlabelled call reading could add is already added there (PE-1). Verdict-level equivalence stays UNCONFIRMED in general | mutant table, RV02; `out/variants_rv02_system/` |
 | N1: the RV01, RV06, RV11 checks are redundant | nit / process-doc | Kept and documented in the code as defensive, with the reason (§11.4.124); RV06's `h_pipe` is still reachable only in shapes no probe reaches. While checking the survivors, RV12 (case-sensitive risk-text check), which the round-2 review called "equivalent in effect", was found NOT equivalent: the strict reader does not mark a `for` loop variable as a state risk, so `for BASH_COMPAT in 31; do :; done` before an alternation is caught only by the lower-cased text check. A new unit check kills RV12; the `for` route gap itself is tracked as PE-19 | comments in `_AltTrack.ok`, `_alt_statement`, the `h_pipe` line; mutant table; `out/risk_names.txt` |
 | I1: PE-7, PE-8, the Y06 false positive | info / pre-existing | PE-7 and PE-8 are the same class as C1 and are fixed by the same rule (C10 to C15, B36, B37); Y06 is kept and tracked (I08). Further pre-existing holes found are listed | [Pre-existing items](#pre-existing-items-and-false-positives-i1) |
@@ -624,7 +625,7 @@ no class:
 ## Existing suites and gates
 
 `probes/suites_round3.sh` runs every suite and gate the brief names, one after the other, on the
-round-3 guard and test files (before the M1 commit). The valid run is `out/suites_c3` (batch10); the
+round-3 guard and test files (before the M1 commit; the run after it is in [M1](#m1-cpu-time-instead-of-wall-clock)). The valid run is `out/suites_c3` (batch10); the
 host load average was 34.18 / 39.21 / 43.00 at the start and 36.61 / 40.44 / 41.94 at the end
 (`out/suites_c3/load.txt`).
 
@@ -668,7 +669,122 @@ wrong path and checked nothing (`out/notes_round3.txt`, item 6).
 
 ## M1: CPU time instead of wall clock
 
-M1 is changed in a separate commit; see the next commit's section of this file.
+This section belongs to the second commit of round 3. That commit changes one code file,
+`scripts/hooks/test_guard_bypasses.py`, and adds `m1/` (the scripts) and `out/m1/` (their
+outputs). The guard and the case test are not changed by it. A name such as L676 is a line of the
+bypass suite before this commit (da3ac484's file, the line numbers the review uses).
+
+**The finding, measured.** `perf: 8000 chained functions` (L676) compared the wall-clock time of
+one guard run with 6 s. Wall time grows with the host load while the guard does the same work. On
+this host the unchanged check failed in three runs: 6.5 s at load average 81 (`out/suites_c1`),
+7.5 s and 8.1 s at about 45 (`out/suites_c2`, which also failed `R2 B 650 KB .sh, marker after
+shebang` at 10.24 s against 10 s), and 6.7 s at 37 to 42 (`out/suites_c3`, the second bypass run
+inside destructive_paths, while the standalone run of the same files passed). The round-3 guard is
+not the cause: on L676 bd0036bd's guard used 5.22 s of CPU and the round-3 guard 5.53 s, a ratio of
+1.06 (`out/m1/limits_from_basis.txt`). The old 6 s limit left bd0036bd's guard about 15 %
+headroom before any load.
+
+**The class.** `m1/perf_texts_match.py` reads the suite with `ast` (it does not run it) and lists
+every timed check: a module-level group that reads a clock, calls `cpu_of` or `timed_check`, or
+passes `limit=`. It evaluates the text of each guard call in the group and matches its sha256
+against the texts `m1/perf_cpu.py` measures. Before and after the change it finds 39 groups with
+47 texts, 0 unmatched (`out/m1/perf_texts_match_pre.txt`, `out/m1/perf_texts_match_final.txt`).
+Control needles: the census finds the reviewer's line (`8000 chained functions`), and a text with
+one character changed matches nothing. The 47 texts are the R4, R5 and R6 budget checks (5), every
+`timed_check` (15), every `r2(..., limit=...)` (14; all `limit=10` before) and every
+`r3(..., limit=30)` (13; `r3` calls `r2`). After the change the suite reads a clock only inside `guard_cpu_run` (lines 42 and 49; no
+other `time.time()`, `time.monotonic()` or `time.perf_counter()` in the file).
+
+**The new measure.** `guard_cpu_run(payload, env=None, timeout=30)` runs the guard once and returns
+its exit status, its CPU time (user plus system, read as a `RUSAGE_CHILDREN` delta around the one
+child) and its wall time. Every timed check now compares the CPU time with its limit. The wall
+timeout stays only as the net for a hang (exit status -1): 30 s for `timed_check` and 60 s for
+`r2` as before, 300 s for the R4, R5 and R6 checks, which had none. A FAIL line prints both CPU and
+wall time. The suite runs its children one after another, so the delta is that child's alone. The
+guard starts no process of its own (its source names no `subprocess`, `os.system`, `os.popen`,
+`os.fork`, `os.exec` or `spawn`; grep count 0; positive needle `^import json`: 1).
+
+**Control needles for the measure.** `m1/cpu_vs_wall.py` loads `guard_cpu_run` from the suite file
+and points it at four stand-in guards, in this order: `idle` (exits at once), `burn` (spins the CPU
+for 3 s), `sleep` (sleeps 3 s), `hang` (sleeps past a 2 s net). On the final suite
+(`out/m1/cpu_vs_wall_final.txt`, load average 34.93 / 35.46 / 37.08): idle 0.02 s CPU; burn 3.02 s
+CPU, 3.36 s wall; sleep 0.03 s CPU, 3.04 s wall; hang exit status -1; 4 checks, 0 failed. On
+da3ac484's suite the script fails: `guard_cpu_run() found 0 times` (`out/m1/cpu_vs_wall_pre.txt`).
+`m1/m1_variants.py` breaks the measure in four ways in a copy of the suite and runs
+`cpu_vs_wall.py` on each (`out/m1/m1_variants_final.txt`): M1A returns wall time as CPU time
+(killed, sleep check), M1B reads the before value from `RUSAGE_SELF` (killed, sleep check; `burn`
+runs before `sleep` so that a measure that is not a per-child delta carries the burn into the
+sleep row), M1C counts no user time (killed, burn check), M1D passes no timeout (killed, hang
+check). 4 of 4 killed. `m1/failure_lines.py` makes each changed FAIL path print once on purpose
+(a format error there would only show on a real failure): on the final suite 7 expectations hold;
+on the suite before the last message change it fails 2 (an untimed `r2` failure printed
+`0.00s CPU`, a timed one printed no limit), which is why the untimed path now prints `untimed`
+(`out/m1/failure_lines.txt`).
+
+**The limits, from a measured basis.** `m1/perf_cpu.py` ran all 47 texts 3 times on bd0036bd's
+guard and on the round-3 guard, alternating the guards (`out/m1/perf_cpu.tsv`; 05:50 to 06:06,
+load average 39.38 / 38.62 / 39.93 before, 36.97 / 37.79 / 38.87 after). Every run gave the
+expected exit status. `m1/limits_from_basis.py`, written before the measurement, then decides per
+check from the round-3 guard's highest CPU time: the limit is kept when that time is at most half
+of it, otherwise it becomes twice that time, rounded up to a whole second. Result: 39 kept, 8
+raised, 0 bad rows; 1 row (L676) whose wall time (6.09 s) was over its limit while its CPU time
+(5.53 s) was not.
+
+| Check (old line) | Old limit | round-3 max CPU / wall | bd0036bd max CPU | New limit |
+|---|---|---|---|---|
+| L676 perf: 8000 chained functions | 6 | 5.53 / 6.09 | 5.22 | 12 |
+| L685 perf: 200 KB of `$((` | 8 | 4.03 / 4.75 | 4.09 | 9 |
+| L689 perf: 20000-deep nested substitution | 8 | 4.91 / 5.85 | 5.01 | 10 |
+| L823 r2 B pad + mktemp delete, no marker | 10 | 6.66 / 8.02 | 5.80 | 14 |
+| L824 r2 B pad + harmless delete, marker on line 1 | 10 | 6.61 / 7.78 | 5.78 | 14 |
+| L825 r2 B 650 KB .sh, marker after shebang (Write) | 10 | 6.49 / 7.96 | 5.50 | 13 |
+| L827 r2 B 650 KB .sh, mktemp delete, no marker (Write) | 10 | 6.54 / 7.41 | 5.63 | 14 |
+| L828 r2 B pad, nothing that can delete | 10 | 5.74 / 6.51 | 4.65 | 12 |
+
+For the other 39 checks the measured CPU time is at most half the limit, and the limit is
+unchanged. The full table, with the ratio of the two guards per check, is
+`out/m1/limits_from_basis.txt`. The round-3 guard's CPU time is between 0.98 and 1.48 times
+bd0036bd's on the 47 texts (the largest ratio, 1.48, is `perf: 5000 lines` at 0.98 s against a 6 s
+limit).
+
+**The suites after the M1 commit.** `probes/suites_round3.sh` ran on the final tree under
+`systemd-run --user --scope -p TasksMax=2000` and `nice -n 10` (`out/m1/suites_m1/`; the file
+hashes are the first lines of `out/m1/suites_m1.run.txt`: bypass suite `aacc9f8069ea...`, guard
+`e3d8feb042a1...`, case test `abeb7fe66adb...`). Load average 33.10 / 34.84 / 36.61 at the start
+(06:17) and 28.59 / 30.49 / 33.10 at the end (06:39).
+
+| Leg | Exit | Result line |
+|---|---|---|
+| case_alternation | 0 | `case-alternation tests: pass=628 fail=0` |
+| bypasses | 0 | `guard bypass tests: pass=2429 fail=0` (the same 2429 checks as before the commit) |
+| destructive_paths | 0 | `guard-destructive-paths tests: pass=65 fail=0` (its inner bypass run `pass=2429 fail=0`; before the commit this leg failed on the wall clock, above) |
+| nul_regression | 0 | `ALL OK` |
+| class_p_gate | 0 | `CM-GUARD-CLASS-P-NOT-OVERRIDABLE: PASS` |
+| class_p_gate_mutation | 0 | `mutation test: ok=5 fail=0`, `META PASS` |
+| spelling | 0 | `TOTAL spellings=75 destructive_blocked=75 benign_allowed=75 violations=0` |
+| propagation_114_287 | 0 | `CM-COVENANT-114-287-PROPAGATION: PASS` |
+| ledger_ratchet | 0 | `LEDGER: unimplemented=394 baseline=394 fails=0`, PASS |
+| generate_split_check | 0 | `check: reproducible (311 artifact(s), byte-identical)` |
+| verify_manifest | 3 | the same three `scripts/sonarqube/tests/test_registry_login*.sh` rows as before (pre-existing, [above](#existing-suites-and-gates)); the census line is unchanged (`total=902`), so the `m1/` scripts add no census file |
+
+A green run at load average 29 to 37 does not show that the wall-clock check would have failed at
+that load this time; what removes the load from the result is the measure, shown by the control
+needles above, not this run.
+
+**What the checks catch now, and what they do not.** Every limit is now at least twice the
+round-3 guard's measured CPU time: a raised check fails when that time grows to about twice the
+measured maximum on this host, a kept one at a factor of two or more. That is the failure these
+checks were written for: a quadratic re-join, an exponential expansion, a backtracking regular
+expression (their own comments say `ReDoS`, `exponential expansion`, `re-join the whole text`,
+`it was quadratic`). They do not catch a slowdown of 10 to 50 %. The limits rest on one host: on
+a much slower CPU a check can fail without a guard change (UNCONFIRMED: no other host was measured). CPU time leaves out the
+time the guard waits for a CPU (the burn stand-in used 3.02 s CPU in 3.36 s wall at load average
+34.93 and in 3.65 s wall at 38.96; `out/m1/cpu_vs_wall_final.txt`, `cpu_vs_wall_post.txt`), but a
+CPU second can still do less work on a busy host, because of shared caches and SMT siblings. How
+much is not measured here (UNCONFIRMED); the basis was measured at load average 37 to 40, so
+whatever that effect is at that load is in the numbers. `RUSAGE_CHILDREN` counts only children
+that were waited for; a grandchild the guard did not wait for would not be counted (the guard
+starts none).
 
 ## Pre-existing items and false positives (I1)
 
@@ -724,8 +840,8 @@ False positives (the guard blocks text that a real shell does not run as a delet
 
 ## Changed code
 
-`git diff --numstat` of this commit's two code files (the bypass suite is unchanged in this
-commit; M1 changes it in the next one):
+`git diff --numstat` of the first commit's two code files (the bypass suite is unchanged in that
+commit):
 
 | File | against da3ac484 (round 2): added / removed | against bd0036bd (before the vehicle): added / removed |
 |---|---|---|
@@ -781,6 +897,13 @@ Changed existing code:
 
 Exact line ranges: `out/guard_diff_r2.txt` (the full `git diff da3ac484` of the guard).
 
+The M1 commit changes one code file, `scripts/hooks/test_guard_bypasses.py`: 62 added, 35 removed
+lines against bc47965c (the same against da3ac484 and bd0036bd: no earlier commit of the vehicle
+touches it). New functions `guard_cpu_run` and `cpu_of` after `run`; changed: the R4, R5 and R6
+budget checks, `timed_check`, `r2` (the timed path; an untimed failure says `untimed`), eight
+limits with a comment that names their basis, and `import resource`. Nothing else in the suite
+changes, so its 2429 checks are the same checks.
+
 ## Honest boundaries and UNCONFIRMED items
 
 - The guard is a text scan, not a security boundary (§11.4.287(E) stands). This round makes the
@@ -825,6 +948,10 @@ Exact line ranges: `out/guard_diff_r2.txt` (the full `git diff da3ac484` of the 
   (zsh, ksh, busybox sh) were not run.
 - Timings in this document were taken on a shared host under load (load average recorded next to
   each); they compare guards on the same host at the same time and are not absolute figures.
+- M1: the timed checks now compare CPU time, with limits from one host's measured basis; they
+  catch a CPU-time growth of about twice the measured maximum or more, not a small slowdown, and
+  a much slower host can fail them (UNCONFIRMED, no other host measured). Details in
+  [M1](#m1-cpu-time-instead-of-wall-clock).
 
 ## Process incident: orphaned twin processes
 
@@ -856,8 +983,8 @@ endless pipeline loop that leaves no marked process, a background job that only 
 
 ## Files
 
-Every file below was copied from the fixer's scratch area by `probes/pack_evidence.py` with the
-scratch path replaced by `<scratchpad>`; `SHA256SUMS` in this directory lists them. Every probe sends
+Every file below except `m1/*.py` (written in place) was copied from the fixer's scratch area by
+`probes/pack_evidence.py` with the scratch path replaced by `<scratchpad>`; `SHA256SUMS` in this directory lists them. Every probe sends
 its destructive texts to the guard as JSON on stdin, built in Python; only harmless twins are run by a
 shell. Names follow the census of `scripts/run_full_suite.sh` (no `test`, `mutant`, `mutation`, `smoke`
 or `selftest` in an evidence script's name), so the mutant generator and runner are packed as
@@ -894,5 +1021,12 @@ or `selftest` in an evidence script's name), so the mutant generator and runner 
 | `out/suites_c1/`, `out/suites_c2/`, `out/suites_c3/` | the existing suites and gates: c1 is an earlier run (02:20, an earlier state of this round's guard and case test, 576 case checks) stopped after the bypass suite, kept as the record of the M1 wall-clock failure at load average 81; c2 ran in `batch9.sh`; c3 runs on the final case test in `batch10.sh` and is the result |
 | `out/survey/`, `out/survey_compare.txt` | the survey of the 1257 tracked shell files on bd0036bd and round 3, and its comparison with the round-2 survey |
 | `out/guard_diff_r2.txt` | `git diff da3ac484` of the guard |
+| `m1/perf_texts_match.py`, `m1/perf_cpu.py`, `m1/limits_from_basis.py` | M1: the `ast` census of the suite's timed checks matched against the measured texts; the CPU and wall measurement of the 47 texts on two guards; the limit rule |
+| `m1/cpu_vs_wall.py`, `m1/m1_variants.py`, `m1/failure_lines.py` | M1: the control needles of the CPU measure, its four broken variants, the FAIL lines of the changed paths printed on purpose |
+| `out/m1/perf_texts_match_pre.txt`, `out/m1/perf_texts_match_post.txt`, `out/m1/perf_texts_match_final.txt` | the census on da3ac484's suite, on the CPU-time suite before the limit change, and on the final suite |
+| `out/m1/perf_cpu.tsv`, `out/m1/perf_cpu.load`, `out/m1/perf_cpu.err`, `out/m1/limits_from_basis.txt` | the measured basis (3 rounds, two guards), its load average, its (empty) error output, the limit decision |
+| `out/m1/cpu_vs_wall_pre.txt`, `out/m1/cpu_vs_wall_post.txt`, `out/m1/cpu_vs_wall_final.txt`, `out/m1/m1_variants.txt`, `out/m1/m1_variants_final.txt`, `out/m1/failure_lines.txt` | the measure's control needles on da3ac484's suite, before the limit change and on the final suite; the variants (3 before M1D was added, 4 on the final suite); the FAIL lines |
+| `out/m1/suite_message_change.diff` | the last change to the suite (the `r2` FAIL message): the difference between the two suite files `failure_lines.txt` names by sha256 |
+| `out/m1/suites_m1/`, `out/m1/suites_m1.run.txt` | the existing suites and gates on the final tree after the M1 commit, with the file hashes and the load average |
 | `out/pe21_words.txt`, `out/risk_names.txt`, `out/closer_redir_probe.txt`, `out/newly_allowed_twins.txt`, `out/notes_round3.txt` | single-purpose outputs named in the text above |
 | `out/closer_redir_probe.load`, `out/fp_installer.txt`, `out/twins_summary_fix11.txt`, `out/test_case_n39_diff.txt`, `out/frag_red7.txt` | the load average of the closer-redirection run, the PE-22 shapes and twins, the twin counts, the diff that added N39 to N44, the family counts of the RED table |

@@ -1,0 +1,9 @@
+suite aacc9f8069ea83ecdaaeb10e507459c088f53c8446d16becbd4b8a89a349acc5  scripts/hooks/test_guard_bypasses.py
+ 06:15:38 up 18:34,  1 user,  load average: 37.12, 35.91, 37.12
+M1A	returns the wall time as the CPU time	rc=1	killed	FAIL sleep: CPU < 0.5 s while wall >= 3.0 s
+M1B	reads the before value from RUSAGE_SELF	rc=1	killed	FAIL sleep: CPU < 0.5 s while wall >= 3.0 s
+M1C	counts no user time	rc=1	killed	FAIL burn: CPU >= 2.4 s
+M1D	passes no timeout (no hang net)	rc=1	killed	FAIL hang: exit status -1 at the hang net
+variants=4 killed=4
+rc=0
+ 06:17:13 up 18:36,  1 user,  load average: 32.76, 34.83, 36.63

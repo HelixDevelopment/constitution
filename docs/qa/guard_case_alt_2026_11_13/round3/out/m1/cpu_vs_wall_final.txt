@@ -1,0 +1,13 @@
+suite aacc9f8069ea83ecdaaeb10e507459c088f53c8446d16becbd4b8a89a349acc5  scripts/hooks/test_guard_bypasses.py
+ 06:14:40 up 18:33,  1 user,  load average: 34.93, 35.46, 37.08
+idle	rc=0	cpu=0.02	wall=0.03
+burn	rc=0	cpu=3.02	wall=3.36
+sleep	rc=0	cpu=0.03	wall=3.04
+hang	rc=-1	cpu=0.02	wall=2.01
+PASS idle: CPU < 0.5 s
+PASS sleep: CPU < 0.5 s while wall >= 3.0 s
+PASS burn: CPU >= 2.4 s
+PASS hang: exit status -1 at the hang net
+cpu_vs_wall: checks=4 failed=0
+rc=0
+ 06:14:49 up 18:33,  1 user,  load average: 34.26, 35.30, 37.00

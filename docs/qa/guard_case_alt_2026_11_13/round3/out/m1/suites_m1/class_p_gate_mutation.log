@@ -1,0 +1,7 @@
+META OK:   baseline gate PASSes on the real guard
+META OK:   M1: gate FAILs on the mutant
+META OK:   M2: gate FAILs on the mutant
+META OK:   M3: gate FAILs on the mutant
+META OK:   tracked guard byte-identical after the run
+mutation test: ok=5 fail=0
+META PASS: CM-GUARD-CLASS-P-NOT-OVERRIDABLE is a genuine (non-bluff) gate

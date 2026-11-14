@@ -1,0 +1,28 @@
+== suite <scratchpad>/guard_casealt_r3.vpoJxD/out/test_guard_bypasses.cpu_limits.py e3092cebb3a7ead9df5811c32221117bc2f863f087579d5e19029576acd757e6
+captured [timed_check rc failure]: FAIL [probe rc] expected rc=2 within 30s CPU, got rc=0 in 0.0s CPU (0.0s wall)
+PASS timed_check rc failure
+captured [timed_check time failure]: FAIL [probe time] expected rc=0 within 0s CPU, got rc=0 in 0.0s CPU (0.0s wall)
+PASS timed_check time failure
+captured [r2 untimed failure]: FAIL [R2 probe untimed] expected rc=2 got rc=0 (0.00s CPU)
+FAIL r2 untimed failure
+captured [r2 timed failure]: FAIL [R2 probe timed] expected rc=0 got rc=0 (0.02s CPU)
+FAIL r2 timed failure
+PASS control timed_check pass (printed '')
+PASS control r2 untimed pass (printed '')
+PASS control r2 timed pass (printed '')
+failure_lines: expectations=7 failed=2
+rc=1
+== suite scripts/hooks/test_guard_bypasses.py aacc9f8069ea83ecdaaeb10e507459c088f53c8446d16becbd4b8a89a349acc5
+captured [timed_check rc failure]: FAIL [probe rc] expected rc=2 within 30s CPU, got rc=0 in 0.0s CPU (0.0s wall)
+PASS timed_check rc failure
+captured [timed_check time failure]: FAIL [probe time] expected rc=0 within 0s CPU, got rc=0 in 0.0s CPU (0.0s wall)
+PASS timed_check time failure
+captured [r2 untimed failure]: FAIL [R2 probe untimed] expected rc=2 got rc=0 (untimed)
+PASS r2 untimed failure
+captured [r2 timed failure]: FAIL [R2 probe timed] expected rc=0 got rc=0 (0.03s CPU (0.03s wall), limit 0s)
+PASS r2 timed failure
+PASS control timed_check pass (printed '')
+PASS control r2 untimed pass (printed '')
+PASS control r2 timed pass (printed '')
+failure_lines: expectations=7 failed=0
+rc=0

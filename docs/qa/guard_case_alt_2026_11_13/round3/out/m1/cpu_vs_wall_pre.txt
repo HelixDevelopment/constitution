@@ -1,0 +1,2 @@
+FAIL: guard_cpu_run() found 0 times in <scratchpad>/guard_casealt_r3.vpoJxD/repo/scripts/hooks/test_guard_bypasses.py
+rc=1

@@ -1,0 +1,7 @@
+ 05:53:27 up 18:12,  1 user,  load average: 40.14, 39.30, 39.94
+M1A	returns the wall time as the CPU time	rc=1	killed	FAIL sleep: CPU < 0.5 s while wall >= 3.0 s
+M1B	reads the before value from RUSAGE_SELF	rc=1	killed	FAIL sleep: CPU < 0.5 s while wall >= 3.0 s
+M1C	counts no user time	rc=1	killed	FAIL burn: CPU >= 2.4 s
+variants=3 killed=3
+rc=0
+ 05:53:54 up 18:12,  1 user,  load average: 42.48, 39.88, 40.12
