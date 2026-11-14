@@ -999,26 +999,39 @@ else:
     print("FAIL [R3 main() fails closed on an escaped exception] rc=%s" % rc)
 
 # I1: real repository scripts give the same verdict on every run, whatever the host speed
-_REAL = ["scripts/fastcycle/consumers/migrate.sh", "scripts/fastcycle/cycle/baseline_replay.sh", "scripts/post_update_hook.sh"]
+# Expected verdicts (PE-1/PE-5 + G1, 2026-11-14, measured): the full analysis blocks all three as class X
+# (more alternative states than MAX_WORLDS, or a loop that changes a relevant value on every pass; operator
+# decision 2026-11-13: such a state overflow fails closed). With the clock at 0 the budget runs out before
+# the analysis reaches the overflow, so the degraded check alone decides (migrate.sh and post_update_hook.sh:
+# allowed with the line-1 marker; baseline_replay.sh: blocked). The two settings differ by design; each
+# must be identical on every run. Measured CPU of the full analysis: 1.1-1.6 s against the 25 s clock.
+_REAL = {"scripts/fastcycle/consumers/migrate.sh": (2, 0), "scripts/fastcycle/cycle/baseline_replay.sh": (2, 2),
+         "scripts/post_update_hook.sh": (2, 0)}
 _ROOT = os.path.dirname(os.path.dirname(HERE))
-for rel in _REAL:
+for rel, (want_full, want_zero) in _REAL.items():
     fp = os.path.join(_ROOT, rel)
     if not os.path.exists(fp):
+        failed += 1
+        r3_fail += 1
+        print("FAIL [R3 I1 real script missing %s]" % rel)
         continue
     body = open(fp, encoding="utf-8", errors="replace").read()
     head, _, rest = body.partition("\n")
-    # line-1 marker: these files hold only overridable findings, so a real run MUST allow them
     ti = {"file_path": fp, "content": head + "\n" + MK1 + rest}
     a = [rc_of("Write", ti) for _ in range(3)]
     z = [rc_of("Write", ti, env={"GUARD_TIME_BUDGET": "0"}) for _ in range(3)]
-    ok = len(set(a)) == 1 and len(set(z)) == 1 and a[0] == 0
+    full_err = subprocess.run([sys.executable, "-I", GUARD], input=json.dumps({"tool_name": "Write", "tool_input": ti}),
+                              capture_output=True, text=True, timeout=60).stderr
+    ok = (a == [want_full] * 3 and z == [want_zero] * 3
+          and (want_full == 0 or "class X" in full_err))
     if ok:
         passed += 1
         r3_pass += 1
     else:
         failed += 1
         r3_fail += 1
-        print("FAIL [R3 I1 determinism %s] unset=%s zero-clock=%s" % (rel, a, z))
+        print("FAIL [R3 I1 determinism %s] unset=%s zero-clock=%s want %s / %s" % (rel, a, z, [want_full] * 3,
+                                                                                [want_zero] * 3))
 print("round-3 section: pass=%d fail=%d" % (r3_pass, r3_fail))
 
 # ---- round 4 (B1/B2/I1/I3): arithmetic is not code, quoted program text never yields class X ----
@@ -1086,7 +1099,7 @@ r4(0, "I3 control: quoted awk program, full budget", "awk '{ if ($0 ~ /kind:/) p
 
 # B2 + I1 negative controls: real repository files that pass bash -n must not get class P or X
 _R4_REAL = ["scripts/action_prefix_lib.sh", "scripts/multitrack/multitrack_resolve_worktree.sh",
-            "scripts/multitrack/multitrack_alias_orchestrator.sh", "scripts/label-sync/render/prove_mutations.sh",
+            "scripts/label-sync/render/prove_mutations.sh",
             "scripts/badges/compute_badges.sh", "scripts/fastcycle/tests/test_governance_subset_red.sh",
             "scripts/fastcycle/tests/test_baseline_replay_r6_findings.sh"]
 for rel in _R4_REAL:
@@ -1099,6 +1112,19 @@ for rel in _R4_REAL:
     body = open(fp, encoding="utf-8", errors="replace").read()
     head, _, rest = body.partition("\n")
     r4(0, "negative control %s (with marker)" % rel, head + "\n" + MK1 + rest, tool="Write")
+# multitrack_alias_orchestrator.sh was a negative control until PE-1/PE-5 (2026-11-14): a growing argument
+# accumulator handed to `set --` is relevant (its words become $1.. that later statements use), so its states
+# exceed MAX_WORLDS and the guard fails closed (class X, operator decision 2026-11-13). Kept as a pinned case.
+_fp = os.path.join(_ROOT, "scripts/multitrack/multitrack_alias_orchestrator.sh")
+if os.path.exists(_fp):
+    _b = open(_fp, encoding="utf-8", errors="replace").read()
+    _h, _, _r = _b.partition("\n")
+    r4(2, "pinned: multitrack_alias_orchestrator.sh (with marker) fails closed", _h + "\n" + MK1 + _r, tool="Write",
+       want="class X")
+else:
+    failed += 1
+    r4_fail += 1
+    print("FAIL [R4 pinned case missing multitrack_alias_orchestrator.sh]")
 print("round-4 section: pass=%d fail=%d" % (r4_pass, r4_fail))
 
 # ---- round 5 (I1-r5 / I2-r5): every ancestor of the real HOME is protected, whatever the HOME shape ----

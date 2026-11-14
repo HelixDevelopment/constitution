@@ -1,0 +1,21 @@
+FAIL [perf: 200 KB of $(] expected rc=0 within 8s CPU, got rc=0 in 8.4s CPU (9.3s wall)
+FAIL [R2 B pad + mktemp delete, no marker (I1: ordinary large script)] expected rc=0 got rc=0 (14.26s CPU (16.12s wall), limit 14s)
+FAIL [R2 B 650 KB .sh, marker after shebang] expected rc=0 got rc=0 (13.95s CPU (16.13s wall), limit 13s)
+FAIL [R2 B 650 KB .sh, mktemp delete, no marker (I1)] expected rc=0 got rc=0 (14.39s CPU (17.57s wall), limit 14s)
+FAIL [R2 B pad, nothing that can delete] expected rc=0 got rc=0 (12.95s CPU (15.62s wall), limit 12s)
+round-2 section: pass=99 fail=4
+FAIL [R3 I1 determinism scripts/fastcycle/consumers/migrate.sh] unset=[2, 2, 2] zero-clock=[0, 0, 0]
+FAIL [R3 I1 determinism scripts/fastcycle/cycle/baseline_replay.sh] unset=[2, 2, 2] zero-clock=[2, 2, 2]
+FAIL [R3 I1 determinism scripts/post_update_hook.sh] unset=[2, 2, 2] zero-clock=[0, 0, 0]
+round-3 section: pass=49 fail=3
+FAIL [R4 negative control scripts/multitrack/multitrack_alias_orchestrator.sh (with marker)] rc=2 want=0 guardrails: BLOCKED — §11.4.287 class X: the command has more alternative paths (conditional cd, assignments or definitions) than the guard follows (64), and it contains a destructive command — the guard does not merge them (fail closed); split the command or make the state changes unconditional | gua
+round-4 section: pass=35 fail=1
+round-5 section: pass=93 fail=0
+round-5 survey section: pass=25 fail=0
+round-7 section: pass=98 fail=0
+G5 table-driven cases: 1146
+guard bypass tests: pass=2420 fail=9
+
+real	14m32.099s
+user	10m3.880s
+sys	1m29.203s

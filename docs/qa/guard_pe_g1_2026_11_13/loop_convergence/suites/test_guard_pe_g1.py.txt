@@ -1,0 +1,7 @@
+pe-g1 tests: unit stage pass
+INFO [R13 INFO pre-existing: Write script, pattern word cd, then delete '..' from an unknown cwd/Write] rc=0 -
+pe-g1 tests: pass=146 fail=0
+
+real	0m12.016s
+user	0m21.481s
+sys	0m4.451s

@@ -122,6 +122,9 @@ MAX_FRAMES = 40  # total nesting of substitutions, function calls and strings
 # set it in the live hook environment.
 MAX_FUNC_EXPANSIONS = 3000
 MAX_WORK_CHARS = 4_000_000  # cumulative text handed to analyse()
+# one entry per distinct statement: _seg_infos reads every statement before the walk reads it again, so a
+# cache smaller than the statement count is evicted between the two reads (60 000-line scripts: 2x CPU)
+_SEG_CACHE = 1 << 16
 DEFAULT_CLOCK_SECS = 25.0
 _budget = {"deadline": None, "funcs": 0, "chars": 0, "hit": False, "secs": DEFAULT_CLOCK_SECS}
 
@@ -372,35 +375,7 @@ def arith_span(text, i):
     adjacent ')' that pair with the two opening ones (end is just past them), 'cmdsub' when it
     does not (bash then reads `$(` + a subshell, e.g. `$((cmd) )` or `$((cmd); other)`), and
     'open' when it never closes (end is len(text)). Quotes and ANSI-C strings are honoured."""
-    n, j, depth = len(text), i + 3, 2
-    sq = dq = False
-    last_close = (-1, 0)  # (index of the last real ')', depth after it)
-    while j < n:
-        c = text[j]
-        if sq:
-            if c == "'":
-                sq = False
-        elif c == "\\":
-            j += 1
-        elif c == "$" and not dq and text.startswith("$'", j):
-            j = ansic_end(text, j)
-            continue
-        elif c == "'" and not dq:
-            sq = True
-        elif c == '"':
-            dq = not dq
-        elif not dq and c == "(":
-            depth += 1
-        elif not dq and c == ")":
-            depth -= 1
-            last_close_prev = last_close
-            last_close = (j, depth)
-            if depth == 0:
-                if last_close_prev == (j - 1, 1):
-                    return j + 1, "arith"
-                return j + 1, "cmdsub"
-        j += 1
-    return n, "open"
+    return _arith_from(text, i + 3)
 
 
 def param_span(text, i):
@@ -504,6 +479,1744 @@ def matching_paren(text, start, heredocs=True):
             depth -= 1
         k += 1
     return k if depth == 0 else -1
+
+
+# ---- PE-2/PE-3 (2026-11-13): line continuations are removed where bash removes them, and only there ----
+# The old `text.replace("\\\n", "")` also removed a backslash-newline that bash KEEPS: at the end of a
+# comment, inside single quotes or $'...', in a quoted heredoc body, and after an escaped backslash (`a\\`).
+# A comment ending in a backslash then swallowed the next line, and `echo a\\` joined the next line into
+# echo's argument: both hid a delete bash runs. join_continuations() reads the text with a small context
+# stack (code, $( ), ${ }, bash 5.3 ${ cmd; }, backticks, double and single quotes, $'...', comments,
+# arithmetic) and removes a backslash-newline only in a context where bash removes it. Heredoc bodies are
+# handled at the newline that ends their command line: a quoted body is copied as is, an unquoted body is
+# joined line by line before its delimiter is matched (bash and dash both do this, also with <<-).
+# Checked against bash 5.3 and dash: see docs/qa/guard_pe_g1_2026_11_13/.
+_JOIN_WORD_END = " \t\n;&|()<>"
+_JOIN_CMD_KW = frozenset(("if", "then", "else", "elif", "while", "until", "do", "!", "time", "for", "{"))
+
+
+def _arith_from(text, j):
+    """arith_span() from just past an opening `((` (bare or after `$`): (end, 'arith' | 'cmdsub' | 'open')."""
+    n, depth = len(text), 2
+    sq = dq = False
+    last_close = (-1, 0)
+    while j < n:
+        c = text[j]
+        if sq:
+            if c == "'":
+                sq = False
+        elif c == "\\":
+            j += 1
+        elif c == "$" and not dq and text.startswith("$'", j):
+            j = ansic_end(text, j)
+            continue
+        elif c == "'" and not dq:
+            sq = True
+        elif c == '"':
+            dq = not dq
+        elif not dq and c == "(":
+            depth += 1
+        elif not dq and c == ")":
+            depth -= 1
+            last_close_prev = last_close
+            last_close = (j, depth)
+            if depth == 0:
+                if last_close_prev == (j - 1, 1):
+                    return j + 1, "arith"
+                return j + 1, "cmdsub"
+        j += 1
+    return n, "open"
+
+
+def _bare_arith_pos(prefix):
+    """True when `((` after the text `prefix` (of the same statement) would start an arithmetic command:
+    at the start of a command, after an opening paren or brace, or after a keyword that starts one."""
+    tail = prefix.rstrip(" \t")
+    if not tail or tail[-1] in "\n;&|({":
+        return True
+    return re.split(r"[\s;&|({]", tail)[-1] in _JOIN_CMD_KW
+
+
+@functools.lru_cache(maxsize=256)
+def join_continuations(text):
+    """`text` with every backslash-newline bash removes removed, and every other one kept (see above)."""
+    if "\\\n" not in text:
+        return text
+    n = len(text)
+    ob = []                 # output characters
+    stack = [["top", 0]]    # [mode, paren or brace depth]; modes: top cs fs pa dq bt sq an com ar
+    hd = []                 # output index of each `<<` whose body has not been read yet
+    subst_close = False     # the last output character closed a substitution or expansion (mid-word)
+    case = [0, False]       # in a $( ): open `case` count, a pattern list is pending (its `)` is not a paren)
+    i = 0
+    while i < n:
+        top = stack[-1]
+        mode = top[0]
+        c = text[i]
+        if mode == "sq":
+            ob.append(c)
+            i += 1
+            if c == "'":
+                stack.pop()
+            continue
+        if mode == "an":
+            if c == "\\" and i + 1 < n:
+                ob.append(text[i:i + 2])
+                i += 2
+                continue
+            ob.append(c)
+            i += 1
+            if c == "'":
+                stack.pop()
+            continue
+        if mode == "com":
+            if c == "\n":
+                stack.pop()
+                continue  # the newline is read by the enclosing context (it may end a heredoc line)
+            ob.append(c)
+            i += 1
+            continue
+        if c == "\\":
+            if i + 1 < n and text[i + 1] == "\n":
+                i += 2  # a continuation bash removes in every remaining context
+                continue
+            ob.append(text[i:i + 2])
+            i += 2
+            subst_close = False
+            continue
+        if mode == "ar":
+            ob.append(c)
+            i += 1
+            if c == "(":
+                top[1] += 1
+            elif c == ")":
+                top[1] -= 1
+                if top[1] == 0:
+                    stack.pop()
+                    subst_close = True
+            continue
+        if mode == "dq":
+            if c == '"':
+                ob.append(c)
+                i += 1
+                stack.pop()
+                subst_close = False
+                continue
+            if text.startswith("$(", i) or text.startswith("${", i) or c == "`":
+                pass  # opened below
+            else:
+                ob.append(c)
+                i += 1
+                continue
+        if mode == "bt" and c == "`":
+            ob.append(c)
+            i += 1
+            stack.pop()
+            subst_close = True
+            continue
+        if mode == "pa" and c == "}":
+            ob.append(c)
+            i += 1
+            stack.pop()
+            subst_close = True
+            continue
+        # openers shared by code, ${ }, double quotes and backticks
+        if c == "$" and text.startswith("$((", i):
+            kind = "cmdsub"  # past the scan budget a `$((` is read as `$(`: code, so a comment keeps its continuation
+            if _ARITH_WORK[0] < ARITH_SCAN_LIMIT:
+                _e, kind = arith_span(text, i)
+                _ARITH_WORK[0] += _e - i
+            if kind == "arith":
+                ob.append("$((")
+                i += 3
+                stack.append(["ar", 2])
+                continue
+            ob.append("$(")
+            i += 2
+            stack.append(["cs", 0])
+            continue
+        if c == "$" and text.startswith("$(", i):
+            ob.append("$(")
+            i += 2
+            stack.append(["cs", 0])
+            continue
+        if c == "$" and text.startswith("${", i):
+            ob.append("${")
+            i += 2
+            stack.append(["fs" if i < n and text[i] in " \t\n|" else "pa", 0])
+            continue
+        if c == "`" and mode != "bt":
+            ob.append(c)
+            i += 1
+            stack.append(["bt", 0])
+            continue
+        if mode in ("dq", "bt", "pa"):
+            if mode != "dq" and c == "'":
+                ob.append(c)
+                i += 1
+                stack.append(["sq", 0])
+                continue
+            if mode != "dq" and c == '"':
+                ob.append(c)
+                i += 1
+                stack.append(["dq", 0])
+                continue
+            if mode != "dq" and c == "$" and text.startswith("$'", i):
+                ob.append("$'")
+                i += 2
+                stack.append(["an", 0])
+                continue
+            ob.append(c)
+            i += 1
+            subst_close = False
+            continue
+        # ---- code: top, cs ($( ) / <( ) / >( )), fs (${ cmd; }) ----
+        if c == "'":
+            ob.append(c)
+            i += 1
+            stack.append(["sq", 0])
+            continue
+        if c == '"':
+            ob.append(c)
+            i += 1
+            stack.append(["dq", 0])
+            continue
+        if c == "$" and text.startswith("$'", i):
+            ob.append("$'")
+            i += 2
+            stack.append(["an", 0])
+            continue
+        if c in "<>" and text.startswith("(", i + 1):
+            ob.append(text[i:i + 2])
+            i += 2
+            stack.append(["cs", 0])
+            continue
+        if c == "#":
+            prev = ob[-1][-1] if ob else "\n"
+            if prev in " \t\n;&|(<>" or (prev == ")" and not subst_close):
+                ob.append(c)
+                i += 1
+                stack.append(["com", 0])
+                continue
+        if c == "<" and text.startswith("<<", i) and not text.startswith("<<<", i):
+            hd.append(len(ob))
+            ob.append("<<")
+            i += 2
+            subst_close = False
+            continue
+        if c == "<" and text.startswith("<<<", i):
+            ob.append("<<<")
+            i += 3
+            subst_close = False
+            continue
+        if c == "(" and text.startswith("((", i) and _ARITH_WORK[0] < ARITH_SCAN_LIMIT \
+                and _bare_arith_pos("".join(ob[-64:])):
+            _e, kind = _arith_from(text, i + 2)
+            _ARITH_WORK[0] += _e - i
+            if kind == "arith":
+                ob.append("((")
+                i += 2
+                stack.append(["ar", 2])
+                continue
+        if mode == "cs" and c in "ce" and (not ob or ob[-1][-1] in " \t\n;&|("):
+            m = re.match(r"(case|esac)(?=[\s;&|()]|$)", text[i:i + 5] + text[i + 5:i + 6])
+            if m and m.group(1) == "case":
+                case[0] += 1
+            elif m:
+                case[0] = max(0, case[0] - 1)
+                case[1] = False
+        if mode == "cs" and case[0] and c == "i" and text.startswith("in", i) and (not ob or ob[-1][-1] in " \t") \
+                and (i + 2 >= n or text[i + 2] in " \t\n;"):
+            case[1] = True
+        if c == "(":
+            if not (mode == "cs" and case[1]):
+                top[1] += 1
+            ob.append(c)
+            i += 1
+            subst_close = False
+            continue
+        if c == ")":
+            ob.append(c)
+            i += 1
+            if mode == "cs" and case[1]:
+                case[1] = False   # the `)` that ends a case pattern list
+                subst_close = False
+                continue
+            if mode in ("cs", "fs") and top[1] == 0 and mode == "cs":
+                stack.pop()
+                subst_close = True
+                continue
+            top[1] = max(0, top[1] - 1)
+            subst_close = False
+            continue
+        if mode == "fs" and c == "{" and (not ob or ob[-1][-1] in " \t\n;&|(") and (i + 1 >= n or text[i + 1] in " \t\n"):
+            top[1] += 1
+        if mode == "fs" and c == "}":
+            prev = "".join(ob[-8:]).rstrip(" \t")
+            if not prev or prev[-1] in ";\n&":
+                if top[1] == 0:
+                    ob.append(c)
+                    i += 1
+                    stack.pop()
+                    subst_close = True
+                    continue
+                top[1] -= 1
+        if c in ";&" and mode == "cs" and case[0] and (text.startswith(";;", i) or text.startswith(";&", i)):
+            case[1] = True
+        if c == "\n" and hd:
+            ob.append(c)
+            i = _join_heredocs(text, i + 1, ob, hd)
+            hd = []
+            subst_close = False
+            continue
+        ob.append(c)
+        i += 1
+        subst_close = False
+    return "".join(ob)
+
+
+def _join_heredocs(text, i, ob, hd):
+    """Read the bodies of the heredocs opened on the line that just ended (`hd`: output index of each `<<`)
+    from text[i:], append them to `ob`, and return the index after the last body."""
+    n = len(text)
+    for p in hd:
+        m = HEREDOC_RE.match("".join(ob[p:p + 400]))
+        if not m:
+            continue
+        delim = m.group(2) if m.group(2) is not None else (m.group(3) if m.group(3) is not None else m.group(4))
+        quoted = m.group(4) is None or m.group(0).find("\\") != -1
+        strip = m.group(1) == "-"
+        while i < n:
+            j = text.find("\n", i)
+            end = n if j == -1 else j
+            line = text[i:end]
+            i = n if j == -1 else j + 1
+            if not quoted:
+                # an unquoted body joins a line that ends in an odd number of backslashes with the next one
+                while (len(line) - len(line.rstrip("\\"))) % 2 == 1 and i < n:
+                    j = text.find("\n", i)
+                    end = n if j == -1 else j
+                    line = line[:-1] + text[i:end]
+                    i = n if j == -1 else j + 1
+            ob.append(line)
+            if j != -1:
+                ob.append("\n")
+            if (line.lstrip("\t") if strip else line) == delim:
+                break
+    return i
+
+
+def param_span_full(text, i):
+    """End index (exclusive) of the `${...}` that starts at text[i], or -1 when it does not close. Unlike
+    plain_param_span() it reads a `$( )`, `$(( ))`, backtick, `<( )`, `>( )`, `$'...'` and a nested `${ }`
+    inside the expansion as ONE unit (PE-4: `${x:-$(:);;#}` holds no `;;` and no comment), and a bash 5.3
+    `${ cmd; }` / `${| cmd; }` ends at its own closing brace (funsub_end)."""
+    n = len(text)
+    if i + 2 < n and text[i + 2] in " \t\n|":
+        return funsub_end(text, i)
+    j = i + 2
+    while j < n:
+        c = text[j]
+        if c == "\\":
+            j += 2
+            continue
+        if c == "'":
+            k = text.find("'", j + 1)
+            if k == -1:
+                return -1
+            j = k + 1
+            continue
+        if c == '"':
+            j += 1
+            while j < n and text[j] != '"':
+                if text[j] == "\\":
+                    j += 2
+                    continue
+                k = _span_unit(text, j)
+                if k == -1:
+                    return -1
+                j = k if k > j else j + 1
+            if j >= n:
+                return -1
+            j += 1
+            continue
+        if c == "}":
+            return j + 1
+        k = _span_unit(text, j)
+        if k == -1:
+            return -1
+        j = k if k > j else j + 1
+    return -1
+
+
+def _span_unit(text, j):
+    """For param_span_full: the end of a substitution or expansion that starts at text[j], j itself when none
+    starts there, -1 when it does not close."""
+    c = text[j]
+    if c == "$" and text.startswith("$((", j):
+        e, kind = arith_span(text, j)
+        if kind == "arith":
+            return e
+        if kind == "open":
+            return -1
+        k = matching_paren(text, j + 2)
+        return k
+    if c == "$" and text.startswith("$(", j):
+        return matching_paren(text, j + 2)
+    if c in "<>" and text.startswith("(", j + 1):
+        return matching_paren(text, j + 2)
+    if c == "$" and text.startswith("${", j):
+        return param_span_full(text, j)
+    if c == "$" and text.startswith("$'", j):
+        return ansic_end(text, j)
+    if c == "`":
+        k = j + 1
+        n = len(text)
+        while k < n and text[k] != "`":
+            k += 2 if text[k] == "\\" else 1
+        return -1 if k >= n else k + 1
+    return j
+
+
+def funsub_end(text, i):
+    """End index (exclusive) of the bash 5.3 `${ cmd; }` / `${| cmd; }` that starts at text[i], or -1. The
+    body is code: it ends at a `}` in command position (after `;`, `&`, a newline or the start), and a brace
+    group, quote, comment or substitution inside it is read as a unit."""
+    n = len(text)
+    j = i + 2
+    if j < n and text[j] == "|":
+        j += 1
+    depth, start = 0, j
+    while j < n:
+        c = text[j]
+        if c == "\\":
+            j += 2
+            continue
+        if c == "'":
+            k = text.find("'", j + 1)
+            if k == -1:
+                return -1
+            j = k + 1
+            continue
+        if c == '"':
+            j += 1
+            while j < n and text[j] != '"':
+                if text[j] == "\\":
+                    j += 2
+                    continue
+                k = _span_unit(text, j)
+                if k == -1:
+                    return -1
+                j = k if k > j else j + 1
+            if j >= n:
+                return -1
+            j += 1
+            continue
+        if c == "#" and (j == start or text[j - 1] in " \t\n;&|("):
+            k = text.find("\n", j)
+            if k == -1:
+                return -1
+            j = k
+            continue
+        if c in "{}":
+            before = text[start:j].rstrip(" \t")
+            cmdpos = not before or before[-1] in ";\n&|({" or before.split()[-1] in _JOIN_CMD_KW
+            if c == "{" and cmdpos and (j + 1 >= n or text[j + 1] in " \t\n"):
+                depth += 1
+            elif c == "}" and cmdpos:
+                if depth == 0:
+                    return j + 1
+                depth -= 1
+            j += 1
+            continue
+        k = _span_unit(text, j)
+        if k == -1:
+            return -1
+        j = k if k > j else j + 1
+    return -1
+
+
+def funsub_bodies(text):
+    """Bodies of the bash 5.3 `${ cmd; }` and `${| cmd; }` that are live in `text` (not single-quoted, not in
+    a comment): they run in the CURRENT shell. The body starts after `${`, an optional `|` and one blank."""
+    out, i, n = [], 0, len(text)
+    sq = dq = False
+    while i < n:
+        c = text[i]
+        if sq:
+            if c == "'":
+                sq = False
+            i += 1
+            continue
+        if c == "\\":
+            i += 2
+            continue
+        if c == "'" and not dq:
+            sq = True
+            i += 1
+            continue
+        if c == '"':
+            dq = not dq
+            i += 1
+            continue
+        if not dq and c == "$" and text.startswith("$'", i):
+            i = ansic_end(text, i)
+            continue
+        if text.startswith("${", i) and i + 2 < n and text[i + 2] in " \t\n|":
+            e = funsub_end(text, i)
+            b = i + 2
+            if b < n and text[b] == "|":
+                b += 1
+            if b < n and text[b] in " \t\n":
+                b += 1
+            out.append(text[b:(e - 1) if e != -1 else n])
+            if e == -1:
+                break
+            i = e
+            continue
+        i += 1
+    return out
+
+
+# ---- PE-1 / PE-5 (2026-11-13): compound structure and alternative states ----
+# Before this fix the statements of a text were walked one after the other with ONE working directory and
+# ONE set of variables, so (PE-1) a `cd` or an assignment inside a function DEFINITION moved the shell
+# although nothing runs until the function is called, and a call never brought the body's effect back; and
+# (PE-5) a `cd` or assignment that runs only sometimes (after && or ||, in an if/elif/else branch, a case
+# arm, a loop body that may run zero times, an async or piped element) was read as always run (or, for a
+# piped one, as never run, with only the directory put back). Neither single reading covers every path.
+#
+# The fix reads the compound structure of the statements (_struct_tree) and walks it with a SET of
+# alternative states ("worlds": working directory, variables, defined functions, pipe producer). A branch
+# that may or may not run yields the union of both; a function definition only records its body (the body
+# is still analysed for its own deletes, with the state put back afterwards); a call adopts the states the
+# body leaves (a subshell body `f() ( ... )` adopts nothing; `local` names and the positional parameters
+# are put back); a loop body is walked twice and joined with the zero-iteration state; break/continue/return
+# keep their state for the loop end / function end. Worlds that differ only in variables no sensitive
+# statement reads are merged; more than MAX_WORLDS different worlds in a text with a destructive command is
+# class X (fail closed). Text whose structure does not match (a stray `fi`, `done`, `}`, `)`, `then`, ...,
+# e.g. an Edit fragment) joins the state the text started with at that point, so the prefix may or may
+# not have run: more readings, never fewer.
+MAX_WORLDS = 64
+_SWORD_RE = re.compile(r"[^\s;&|()<>]+")
+_SDEF_RE = re.compile(r"([A-Za-z_][\w:.-]*)[ \t]*\([ \t]*\)")
+_SDEFKW_RE = re.compile(r"function[ \t]+([A-Za-z_][\w:.-]*)(?:[ \t]*\([ \t]*\))?")
+_SBODY_OPEN = frozenset(("{", "(", "if", "while", "until", "for", "select", "case"))
+_SCLOSE = {"fi": "if", "done": "loop", "esac": "case"}
+_FLOW_RE = re.compile(r"\s*(break|continue|return)(?![\w.-])")
+
+
+class _SStmt:
+    """One statement of segment()'s output (index k) in the structure tree."""
+    __slots__ = ("k", "op", "bg", "live", "lout")
+
+    def __init__(self, k):
+        self.k, self.op, self.bg, self.live, self.lout = k, ";", False, None, None
+
+
+class _SNode:
+    """A compound command (brace, sub, if, loop, case), a function definition (def) or a stray token."""
+    __slots__ = ("kind", "op", "bg", "items", "branches", "else_", "arms", "hdr", "cond", "body", "name",
+                 "body_text", "dkind", "tail", "live", "lout")
+
+    def __init__(self, kind):
+        self.kind, self.op, self.bg, self.live, self.lout = kind, ";", False, None, None
+        self.items, self.branches, self.else_, self.arms, self.hdr = [], [], None, [], []
+        self.cond, self.body, self.name, self.body_text, self.dkind, self.tail = [], [], None, "", None, []
+
+
+def _skip_unit(s, p):
+    """End of the quote, substitution or expansion that starts at s[p]; p when none starts there; -1 when
+    it does not close."""
+    c = s[p]
+    if c == "\\":
+        return p + 2
+    if c == "'":
+        k = s.find("'", p + 1)
+        return -1 if k == -1 else k + 1
+    if c == '"':
+        j, n = p + 1, len(s)
+        while j < n and s[j] != '"':
+            if s[j] == "\\":
+                j += 2
+                continue
+            k = _span_unit(s, j)
+            if k == -1:
+                return -1
+            j = k if k > j else j + 1
+        return -1 if j >= n else j + 1
+    return _span_unit(s, p)
+
+
+def _word_end(s, p):
+    """End of the shell word that starts at s[p] (quotes and substitutions are part of it)."""
+    n = len(s)
+    while p < n and s[p] not in " \t\n;&|<>()":
+        k = _skip_unit(s, p)
+        if k == -1:
+            return n
+        p = k if k > p else p + 1
+    return p
+
+
+def _paren_scan(s, p, first_only):
+    """Positions of `)` at paren depth 0 from s[p] (quotes, substitutions and comments skipped). first_only:
+    the first one or -1 (a case pattern list); else every unbalanced one (the subshells a command closes)."""
+    n, depth, out = len(s), 0, []
+    while p < n:
+        c = s[p]
+        if c in "\\'\"$`<>":
+            k = _skip_unit(s, p)
+            if k == -1:
+                break
+            if k > p:
+                p = k
+                continue
+        elif c == "#" and (p == 0 or s[p - 1] in " \t\n;&|()"):
+            k = s.find("\n", p)
+            if k == -1:
+                break
+            p = k
+            continue
+        if c == "(":
+            depth += 1
+        elif c == ")":
+            if depth:
+                depth -= 1
+            elif first_only:
+                return p
+            else:
+                out.append(p)
+        p += 1
+    return -1 if first_only else out
+
+
+def _skip_blank(s, p):
+    n = len(s)
+    while p < n:
+        if s[p] in " \t\n":
+            p += 1
+        elif s[p] == "#":
+            k = s.find("\n", p)
+            p = n if k == -1 else k
+        else:
+            break
+    return p
+
+
+def _struct_tree(text, segs, info):
+    """(tree, stray) for segment()'s statements: the compound structure as a list of _SStmt / _SNode items
+    (see above); stray is True when a structure token did not match."""
+    root = []
+    frames = []  # [kind, node, outer container, phase, body start]
+    st = {"cur": root, "last": None, "op": ";", "pdef": None, "stray": False, "closed": None}
+
+    def container():
+        if st["cur"] is None:  # case pattern words, before the arm opens
+            for fr in reversed(frames):
+                if fr[0] == "case":
+                    return fr[1].hdr
+            return root
+        return st["cur"]
+
+    def place(node):
+        node.op, st["op"] = st["op"], ";"
+        container().append(node)
+
+    def stray():
+        st["stray"] = True
+        place(_SNode("stray"))
+
+    def open_(kind, pos):
+        outer = container()
+        if st["pdef"] is not None:
+            d = _SNode("def")
+            d.name = st["pdef"]
+            place(d)
+            frames.append(["def", d, outer, None, pos + 1 if kind in ("brace", "sub") else pos])
+            st["pdef"], outer = None, d.items
+            st["cur"] = d.items
+        node = _SNode(kind)
+        place(node)
+        frames.append([kind, node, outer, "cond" if kind in ("if", "loop") else None, None])
+        if kind == "if":
+            node.branches.append([[], []])
+            st["cur"] = node.branches[0][0]
+        elif kind == "loop":
+            st["cur"] = node.cond
+        elif kind == "case":
+            frames[-1][3] = "subject"
+            st["cur"] = node.hdr
+        else:
+            st["cur"] = node.items
+
+    def close(kind, pos, end):
+        if not frames or frames[-1][0] != kind:
+            stray()
+            return
+        fr = frames.pop()
+        st["cur"], st["last"], st["closed"], st["op"] = fr[2], fr[1], fr[1], ";"
+        if frames and frames[-1][0] == "def":
+            d = frames.pop()
+            d[1].body_text = text[d[4]:(pos if kind in ("brace", "sub") else end)]
+            d[1].dkind = kind if kind in ("brace", "sub") else "compound"
+            st["cur"], st["last"], st["closed"] = d[2], d[1], d[1]
+
+    for k in range(len(segs)):
+        a, b, seps = info[k]
+        s = text[a:b]
+        st["op"], st["closed"], made = ";", None, False
+        for sp in seps:
+            t = sp.strip() or "\n"
+            fr = frames[-1] if frames else None
+            in_pat = fr is not None and fr[0] == "case" and fr[3] in ("pat", "subject", "in")
+            if t in (";;", ";&", ";;&"):
+                if fr is not None and fr[0] == "case" and fr[3] == "body":
+                    fr[1].arms[-1][1] = t
+                    fr[3], st["cur"] = "pat", None
+                else:
+                    stray()
+                st["op"] = ";"
+            elif t == "&":
+                if st["last"] is not None:
+                    st["last"].bg = True
+                st["op"] = ";"
+            elif t in ("&&", "||"):
+                st["op"] = t
+            elif t in ("|", "|&"):
+                st["op"] = ";" if in_pat else "|"
+            elif t == CASE_ALT_SEP:
+                st["op"] = ";" if in_pat else "?"  # a bar the strict reader labels and this reader does not
+            else:
+                st["op"] = ";"
+        p, n = 0, len(s)
+        while True:
+            p = _skip_blank(s, p)
+            if p >= n:
+                break
+            fr = frames[-1] if frames else None
+            m = _SWORD_RE.match(s, p)
+            w = m.group(0) if m else None
+            if fr is not None and fr[0] == "case" and fr[3] in ("subject", "in", "pat"):
+                if fr[3] == "subject":
+                    p = _word_end(s, p)
+                    fr[3] = "in"
+                    continue
+                if fr[3] == "in":
+                    fr[3] = "pat"
+                    if w == "in":
+                        p += 2
+                        continue
+                if w == "esac":
+                    close("case", a + p, a + p + 4)
+                    p += 4
+                    continue
+                e = _paren_scan(s, p + 1 if s[p] == "(" else p, True)
+                if e == -1:
+                    p = n  # the pattern list goes on in the next statement (an alternation)
+                    break
+                fr[1].arms.append([[], None])
+                fr[3], st["cur"], st["op"] = "body", fr[1].arms[-1][0], ";"
+                p = e + 1
+                continue
+            c = s[p]
+            if st["pdef"] is not None and not (c in "({" or w in _SBODY_OPEN):
+                if not s.startswith("[[", p):
+                    st["pdef"] = None
+                break
+            if c == "(":
+                if s.startswith("((", p) and _ARITH_WORK[0] < ARITH_SCAN_LIMIT:
+                    e, kind = _arith_from(s, p + 2)
+                    _ARITH_WORK[0] += e - p
+                    if kind == "arith":
+                        break
+                open_("sub", a + p)
+                p += 1
+                continue
+            if c == ")":
+                close("sub", a + p, a + p + 1)
+                p += 1
+                continue
+            if w == "{":
+                open_("brace", a + p)
+                p += 1
+                continue
+            if w == "}":
+                close("brace", a + p, a + p + 1)
+                p += 1
+                continue
+            if w in ("!", "time"):
+                p += len(w)
+                if w == "time":
+                    q = _skip_blank(s, p)
+                    if s.startswith("-p", q):
+                        p = q + 2
+                continue
+            if w == "if":
+                open_("if", a + p)
+                p += 2
+                continue
+            if w in ("while", "until"):
+                open_("loop", a + p)
+                p += len(w)
+                continue
+            if w in ("for", "select"):
+                open_("loop", a + p)
+                frames[-1][3] = "hdr"
+                break  # the rest of the statement is the header (handle() binds the loop variable)
+            if w == "case":
+                open_("case", a + p)
+                p += 4
+                continue
+            if w in ("then", "elif", "else", "do"):
+                fr = frames[-1] if frames else None
+                node = fr[1] if fr is not None else None
+                if w == "then" and fr is not None and fr[0] == "if" and fr[3] == "cond":
+                    fr[3], st["cur"] = "body", node.branches[-1][1]
+                elif w == "elif" and fr is not None and fr[0] == "if" and fr[3] == "body":
+                    node.branches.append([[], []])
+                    fr[3], st["cur"] = "cond", node.branches[-1][0]
+                elif w == "else" and fr is not None and fr[0] == "if" and fr[3] == "body":
+                    node.else_ = []
+                    fr[3], st["cur"] = "else", node.else_
+                elif w == "do" and fr is not None and fr[0] == "loop" and fr[3] in ("cond", "hdr"):
+                    fr[3], st["cur"] = "body", node.body
+                else:
+                    stray()
+                st["op"] = ";"
+                p += len(w)
+                continue
+            if w in _SCLOSE:
+                close(_SCLOSE[w], a + p, a + p + len(w))
+                p += len(w)
+                continue
+            md = _SDEF_RE.match(s, p) or _SDEFKW_RE.match(s, p)
+            if md and (s.startswith("function", p) or md.group(0).endswith(")")):
+                st["pdef"] = md.group(1)
+                p = md.end()
+                continue
+            break
+        closers = _paren_scan(s, p, False) if p < n else []
+        cmd_end = closers[0] if closers else n
+        if s[p:cmd_end].strip():
+            item = _SStmt(k)
+            made = True
+            if st["pdef"] is not None:  # `f() (( ... ))` / `f() [[ ... ]]`: the body is this command
+                d = _SNode("def")
+                d.name, d.body_text, d.dkind = st["pdef"], s[p:cmd_end].strip(), "compound"
+                place(d)
+                d.items.append(item)
+                st["pdef"], st["last"] = None, d
+            elif st["closed"] is not None:
+                st["closed"].tail.append(item)  # a redirection or substitution on a closer: part of it
+            else:
+                place(item)
+                st["last"] = item
+        for q in closers:
+            close("sub", a + q, a + q + 1)
+        if not made:
+            # a statement with no command of its own (a keyword, a closer, pattern words): handle() still
+            # reads it (its substitutions, and the pipe producer it leaves), as before this fix
+            item = _SStmt(k)
+            if st["closed"] is not None:
+                st["closed"].tail.append(item)
+            else:
+                container().append(item)
+    tail = info[len(segs)][2] if len(info) > len(segs) else []
+    if "&" in [x.strip() for x in tail] and st["last"] is not None:
+        st["last"].bg = True
+    while frames:  # not closed: the text ended inside a compound (an Edit fragment); close it here
+        fr = frames.pop()
+        if fr[0] == "def":
+            fr[1].body_text = text[fr[4]:]
+            fr[1].dkind = "brace"
+    return root, st["stray"]
+
+
+class _World:
+    """One alternative state: working directory, variables, defined functions (name -> (body, kind)) and the
+    pipe producer. The dicts are shared between forks and copied before the first change (oe/of: owned)."""
+    __slots__ = ("cwd", "env", "fdefs", "prev", "oe", "of")
+
+    def __init__(self, cwd, env, fdefs, prev, oe=True, of=False):
+        self.cwd, self.env, self.fdefs, self.prev, self.oe, self.of = cwd, env, fdefs, prev, oe, of
+
+    def fork(self):
+        self.oe = self.of = False
+        return _World(self.cwd, self.env, self.fdefs, self.prev, False, False)
+
+    def peek(self):
+        """A copy for a walk whose result is thrown away: this world keeps owning its dicts."""
+        return _World(self.cwd, self.env, self.fdefs, self.prev, False, False)
+
+
+def _loop_invariant(ws, rel):
+    """The product of the keyed values seen in ws (one world per combination), or None: the worlds differ
+    in something other than keyed variable values (directory, functions, pipe producer), or the product
+    has more than MAX_WORLDS combinations. An unset variable is one of its values."""
+    if not ws:
+        return None
+    w0 = ws[0]
+    if any(w.cwd != w0.cwd or w.fdefs is not w0.fdefs or repr(w.prev) != repr(w0.prev) for w in ws):
+        return None
+    pos = "#POS" in rel
+    names = set()
+    for w in ws:
+        names.update(k for k in w.env if k in rel or (pos and (k.isdigit() or k in _POS_NAMES)))
+    _absent = object()
+    dims = []
+    for nm in sorted(names):
+        vals, seen = [], set()
+        for w in ws:
+            v = w.env.get(nm, _absent)
+            key = ("absent",) if v is _absent else ("v", type(v) is _DeadStr, str(v))
+            if key not in seen:
+                seen.add(key)
+                vals.append(v)
+        if len(vals) > 1:
+            dims.append((nm, vals))
+    total = 1
+    for _nm, vals in dims:
+        total *= len(vals)
+        if total > MAX_WORLDS:
+            return None
+    out = [w0.peek()]
+    for nm, vals in dims:
+        nxt = []
+        for w in out:
+            for v in vals:
+                env = dict(w.env)
+                if v is _absent:
+                    env.pop(nm, None)
+                else:
+                    env[nm] = v
+                nxt.append(_World(w.cwd, env, w.fdefs, w.prev, True, False))
+        out = nxt
+    return out
+
+
+def _fork_all(ws):
+    return [w.fork() for w in ws]
+
+
+_SPECIAL_NAMES = frozenset(("HOME", "CDPATH", "IFS", "PWD", "0"))  # always part of a state's identity
+_POS_NAMES = frozenset(("@", "*", "#"))
+_WREF_RE = re.compile(r"\$\{?[#!]?([A-Za-z_]\w*)")
+_WPOS_RE = re.compile(r"\$\{?#?(?:[0-9]|[@*#](?![A-Za-z_]))")  # a positional parameter reference
+_WASSIGN_RE = re.compile(r"(?:^|[\s;&|(){])([A-Za-z_]\w*)\+?=")
+_WPARAM_ASSIGN_RE = re.compile(r"\$\{([A-Za-z_]\w*):?=")      # `${X:=v}` assigns X
+# Statements whose words can change a verdict or a state the guard follows: their variable references are
+# relevant. Every other statement (a literal external command, echo, test, ...) only reads values; it is
+# still analysed in every state, but two states that differ only on names nothing sensitive reads are one.
+_SENSITIVE_HEADS = (frozenset(("cd", "pushd", "popd", "eval", "trap", "source", ".", "xargs", "parallel", "ln",
+                               "set", "alias", "unalias", "enable", "rmdir", "unlink", "dd", "mv", "find", "rsync",
+                               "git"))
+                    | RECURSIVE_CMDS | OWNERSHIP_CMDS | WRAPPERS | SHELLS)
+_FUNC_NAME_RE = re.compile(r"(?:^|[\s;&|(){])(?:function[ \t]+([A-Za-z_][\w:.+-]*)|([A-Za-z_][\w:.+-]*)[ \t]*\(\s*\))")
+_REL = [frozenset()]  # names relevant to the current top-level text (see _relevant_names)
+_FDIV = set()         # functions defined (on some path) with a body other than find_functions() recorded
+_LP = [False]         # the top-level text mentions `lastpipe`: a pipeline's last element may run in this shell
+_FD_INTERN = {}       # function-definition dicts by content: equal definitions are one object (one state)
+
+
+_FD_HASH = {}         # id(interned dict) -> (dict, content hash): the hash is kept up to date per definition
+
+
+def _fd_hash(d):
+    got = _FD_HASH.get(id(d))
+    if got is not None and got[0] is d:
+        return got[1]
+    h = 0
+    for item in d.items():
+        h ^= hash(item)
+    return h
+
+
+def _fd_intern(d, parent=None, name=None):
+    """One object per function-definition content. The content hash is built from the parent's hash
+    when the dict is the parent plus one definition (O(1) instead of O(size)); equal hashes are then
+    compared by content, so the result is exactly the old content interning."""
+    if parent is not None:
+        h = _fd_hash(parent) ^ hash((name, d[name]))
+        if name in parent:
+            h ^= hash((name, parent[name]))
+    else:
+        h = _fd_hash(d)
+    bucket = _FD_INTERN.get((len(d), h))
+    if bucket is not None:
+        for got in bucket:
+            if got == d:
+                return got
+    if len(_FD_HASH) > 65536:
+        _FD_INTERN.clear()
+        _FD_HASH.clear()
+    _FD_INTERN.setdefault((len(d), h), []).append(d)
+    _FD_HASH[id(d)] = (d, h)
+    return d
+
+
+# ---- loop-convergence narrowing (2026-11-14): which statements make a value matter ----
+# A statement's reads count for the state budget (relevant names) and for the merged-value check (step()) only
+# where they can reach something the guard decides on. Three shapes no longer count as a whole statement:
+#   N1  a statement that is sensitive ONLY because it holds a $( ) or backtick substitution: the names the
+#       SUBSTITUTION BODIES need count (the same predicate, recursively, depth-bounded); the outer reads only
+#       flow into what the statement assigns (assignment edges stay whole-statement);
+#   N3  a pipe producer whose consumer is a plain filter (it reads its input as data, never as code), when
+#       the text cannot redefine that filter (no alias, PATH change, dynamic function name);
+#   P1  a call of a known function whose body never lets a positional parameter reach a relevant place: its
+#       arguments do not count (the body's own statements still count where they read the arguments).
+# Everything else is unchanged. A value merged under the narrowed set that is later read by a statement that
+# IS relevant still fails closed (class X, step()); an unknown shape keeps the whole-statement reading.
+_NCTX = [(frozenset(), frozenset(), False)]  # (function names, functions whose arguments matter, N3 on)
+_SUBST_WHOLE_RE = re.compile(r"<\(|>\(|\$\{[ \t\n|]|\$\(\(")
+_SUBST_ANY_RE = re.compile(r"\$\(|`|<\(|>\(|\$\{[ \t\n|]")
+_POS_IMPLICIT_RE = re.compile(r"\b(?:for|select)\s+[A-Za-z_]\w*\s*(?:;|\n|do\b)|\bgetopts\b|(?:^|[\s;&|(){])(?:source|\.)[ \t]")
+_N3_OFF_RE = re.compile(r"(?:^|[;&|(){}`'\"\\]|\b(?:then|do|else|elif))[ \t]*(?:builtin[ \t]+|command[ \t]+)?['\"]?alias['\"]?(?:\s|$)"
+                        r"|\balias[ \t]+(?:-\w+[ \t]+)*['\"]?[\w.:+/-]+=|expand_aliases|\bshopt\b|-o[ \t]+posix|--posix"
+                        r"|POSIXLY_CORRECT|\$\{?\w+\}?[ \t]*\([ \t]*\)|\bfunction[ \t]+[$`\"']"
+                        r"|\bPATH\+?=|\b(?:export|declare|typeset|local|readonly)\b[^\n;]*\bPATH\b|(?:^|[\s;&|(){])hash[ \t]"
+                        r"|(?:^|[\s;&|(){])enable[ \t]|\bBASH_ENV\b|\bENV\+?=|\bcommand_not_found_handle\b", re.M)
+_PLAIN_FILTERS = frozenset(("tr", "grep", "egrep", "fgrep", "wc", "head", "tail", "cut", "uniq", "sort", "sed"))
+_SED_S_RE = re.compile(r"s([/|,:#@!%])((?:(?!\1)[^\\\n])*)\1((?:(?!\1)[^\\\n])*)\1([gpI0-9]*)")
+_INNER_MAX_DEPTH = 3
+
+
+def _plain_filter(seg, funcs):
+    """The statement reads its standard input as data only: a known filter, literal words, no redirection,
+    expansion or assignment, not a function name, and (sort) no compress program / (sed) one s/// command
+    without the e or w flag."""
+    c = seg.strip()
+    if not c or re.search(r"[$`\\(){}<>&;\0\n]", c):
+        return False
+    try:
+        ws = words_of(seg)
+    except Exception:
+        return False
+    if not ws or ASSIGN_RE.match(ws[0]):
+        return False
+    head = ws[0]
+    if head in funcs or head not in _PLAIN_FILTERS:
+        return False
+    args = ws[1:]
+    if head == "sort":
+        return not any(a.startswith("--co") for a in args)
+    if head == "sed":
+        # every script is one s/// command without the e or w flag (-e SCRIPT or the first operand)
+        scripts, files, opts, i = [], [], True, 0
+        while i < len(args):
+            a = args[i]
+            if opts and a in ("-n", "-E", "-r", "-u", "-z", "--posix"):
+                pass
+            elif opts and a == "-e" and i + 1 < len(args):
+                scripts.append(args[i + 1])
+                i += 1
+            elif opts and a == "--":
+                opts = False
+            elif opts and a.startswith("-"):
+                return False
+            else:
+                files.append(a)
+            i += 1
+        if not scripts and files:
+            scripts.append(files.pop(0))
+        return bool(scripts) and all(_SED_S_RE.fullmatch(x) is not None for x in scripts)
+    return True
+
+
+def _seg_reads(seg):
+    names = set(_WREF_RE.findall(seg))
+    if _WPOS_RE.search(seg):
+        names.add("#POS")
+    return names
+
+
+def _seg_kind(seg, ws, rest, head, producer_ns, ctx):
+    """'all' (every name the statement reads counts), 'inner' (only what its $( )/backtick bodies need,
+    N1) or None (nothing it reads counts by itself)."""
+    funcs, posrel, _n3 = ctx
+    if ws is None:
+        return "all"
+    other = bool(rest) and (
+        producer_ns or head in _SENSITIVE_HEADS or (head in funcs and head in posrel)
+        or bool(INTERP_RE.fullmatch(head)) or (head == "printf" and "-v" in rest)
+        or (rest[0] not in ("[", "[[") and re.search(r"[$`{}*?\[\\\0]", rest[0]) is not None))
+    if other or destructive_text(seg) or _SUBST_WHOLE_RE.search(seg):
+        return "all"
+    if _SUBST_ANY_RE.search(seg):
+        return "inner"
+    return None
+
+
+_NO_STDIN_HEADS = frozenset(("echo", "printf", "continue", "break", "return", "true", "false", ":", "exit"))
+_CASE_PAT_RE = re.compile(r"\s*\(?(?:'[^']*'|\"[^\"\\$`]*\"|[^\s()|;&<>'\"`\\])+\)[ \t]*")
+
+
+def _data_consumer(seg, funcs):
+    """N3: the pipe reader reads its input as data or not at all: a plain filter (_plain_filter), or a
+    command that never reads standard input (echo, printf, continue, ...) with nothing in it that could
+    (a substitution, an input redirection), optionally after a case pattern `pat)` (a case header
+    followed by `|` is a pattern alternation in bash, the guard's statement split cannot always tell)."""
+    if _plain_filter(seg, funcs):
+        return True
+    m = _CASE_PAT_RE.match(seg)
+    body = seg[m.end():] if m else seg
+    if re.search(r"\$\(|`|<|>\(|\$\{[ \t\n|]|\0", body):
+        return False
+    try:
+        ws = words_of(body)
+    except Exception:
+        return False
+    if not ws or ASSIGN_RE.match(ws[0]) or ws[0] in funcs:
+        return False
+    return ws[0] in _NO_STDIN_HEADS
+
+
+def _producer_ns(segs, k, ctx):
+    """Statement k feeds a pipe whose reader may read it as code (N3: a data reader does not)."""
+    if not (k + 1 < len(segs) and segs[k + 1][1] in ("|", "|&")):
+        return False
+    return not (ctx[2] and _data_consumer(segs[k + 1][0], ctx[0]))
+
+
+_OUT_MODELLED = frozenset(("echo", "printf", "which", "type", "dirname", "basename", "realpath", "readlink", "command"))
+
+
+def _output_may_read(body):
+    """Can the value the guard computes for `$(body)` (_cmd_output) depend on a variable in the body?
+    False only where _cmd_output returns a value that ignores the words: a compound body (CV), an empty
+    one, mktemp (SV), pwd (the directory) or a command it does not model (CV)."""
+    try:
+        if re.search(r"[;&|\n<>()]", strip_quoted(subst_placeholders(body))):
+            return False
+        w = list(words_of(body))
+        _a, w = split_assign(w)
+        if w and w[0] == "command":
+            return True
+        w = strip_wrappers(w)
+    except Exception:
+        return True
+    if not w:
+        return False
+    if re.search(r"[$`\0]", w[0]):
+        return True
+    return os.path.basename(w[0]) in _OUT_MODELLED
+
+
+def _edge_names(seg, names):
+    """The names an assignment in seg can take its value from: every name the statement reads, except one
+    read ONLY inside top-level $( ) / backtick bodies whose computed value cannot depend on it (a subshell
+    cannot assign the caller's variables; a ${ cmd; } body or a process substitution keeps every name)."""
+    if not names or _SUBST_WHOLE_RE.search(seg) or ("$(" not in seg and "`" not in seg) or len(seg) > _SI_MAX_INNER:
+        return names
+    try:
+        bodies = balanced_subst(seg)
+    except Exception:
+        return names
+    inside = {}
+    for b in bodies:
+        if isinstance(b, _FunsubBody) or _output_may_read(b):
+            continue
+        for nm in _WREF_RE.findall(b):
+            inside[nm] = inside.get(nm, 0) + 1
+        if _WPOS_RE.search(b):
+            inside["#POS"] = inside.get("#POS", 0) + len(_WPOS_RE.findall(b))
+    if not inside:
+        return names
+    total = {}
+    for nm in _WREF_RE.findall(seg):
+        total[nm] = total.get(nm, 0) + 1
+    total["#POS"] = len(_WPOS_RE.findall(seg))
+    return {nm for nm in names if total.get(nm, 0) > inside.get(nm, 0)}
+
+
+def _direct_rel(segs, heredocs, ctx, depth=0):
+    """(names the statements of segs make relevant before the assignment closure, assignment edges).
+    Raises _InnerWhole when a substitution body cannot be read within the bounds (the caller then keeps
+    the whole statement)."""
+    rel, edges = set(), {}
+    for k, (seg, _sep) in enumerate(segs):
+        names = _seg_reads(seg)
+        c = clean_segment(seg)
+        enames = None
+        for m in _WASSIGN_RE.finditer(c):
+            if enames is None:
+                enames = _edge_names(seg, names)
+            edges.setdefault(m.group(1), set()).update(enames)
+        for m in _WPARAM_ASSIGN_RE.finditer(seg):
+            edges.setdefault(m.group(1), set()).update(names)
+        mf = re.match(r"(?:for|select)\s+([A-Za-z_]\w*)", c)
+        if mf:
+            edges.setdefault(mf.group(1), set()).update(names)
+        if not names and not _SUBST_ANY_RE.search(seg):
+            continue
+        try:
+            ws = words_of(seg)
+            rest = split_assign(ws)[1] if ws else []
+        except Exception:
+            ws, rest = None, []
+        head = os.path.basename(rest[0]) if rest else ""
+        kind = _seg_kind(seg, ws, rest, head, _producer_ns(segs, k, ctx), ctx)
+        if kind == "all":
+            rel |= names
+        elif kind == "inner":
+            got = _inner_rel(seg, ctx, depth)
+            if got is None:
+                rel |= names
+            else:
+                rel |= got[0]
+                for x, ys in got[1].items():
+                    edges.setdefault(x, set()).update(ys)
+    for hd in heredocs:
+        rel |= set(_WREF_RE.findall(hd[1]))
+        if _WPOS_RE.search(hd[1]):
+            rel.add("#POS")
+    return rel, edges
+
+
+def _inner_rel(seg, ctx, depth):
+    """N1: (names, edges) the substitution bodies of seg make relevant, or None (read the whole statement)."""
+    if depth >= _INNER_MAX_DEPTH or len(seg) > _SI_MAX_INNER:
+        return None
+    names, edges = set(), {}
+    try:
+        for body in balanced_subst(seg):
+            if isinstance(body, _FunsubBody) or "<<" in body:
+                return None
+            if _POS_IMPLICIT_RE.search(body):
+                names.add("#POS")
+            sub = segment(join_continuations(body))
+            if sub[3]:
+                return None
+            n, e = _direct_rel(sub[0], sub[1], ctx, depth + 1)
+            names |= n
+            for x, ys in e.items():
+                edges.setdefault(x, set()).update(ys)
+    except Exception:
+        return None
+    return names, edges
+
+
+def _closure(rel, edges):
+    rel = set(rel)
+    todo = list(rel)
+    while todo:
+        for y in edges.get(todo.pop(), ()):
+            if y not in rel:
+                rel.add(y)
+                todo.append(y)
+    return rel
+
+
+def _pos_matters(body, rel, ctx):
+    """P1: can an argument of a call of this body reach a relevant place?"""
+    if _POS_IMPLICIT_RE.search(body) or "${!" in body or "BASH_ARGV" in body or "<<" in body:
+        return True
+    try:
+        sub = segment(join_continuations(body))
+    except Exception:
+        return True
+    if sub[3]:
+        return True
+    n, e = _direct_rel(sub[0], sub[1], ctx)
+    if "#POS" in n:
+        return True
+    # a body name assigned (transitively) from a positional parameter that is relevant
+    derived, changed = {"#POS"}, True
+    while changed:
+        changed = False
+        for x, ys in e.items():
+            if x not in derived and ys & derived:
+                derived.add(x)
+                changed = True
+    return bool((derived - {"#POS"}) & rel)
+
+
+def _relevant_names(text, segs, heredocs, defs=None):
+    """Variables whose value can matter to a sensitive statement (a destructive one, a directory change, a
+    command run as code, a function call whose arguments matter, a pipe producer read as code, a command
+    word the guard must resolve, ...), closed under assignment. "#POS" stands for every positional
+    parameter, "#OLD" for OLDPWD (only when the text can read it). The guard does not follow `${!name}`
+    (always a tainted value, whatever the state) nor namerefs (a plain variable to it), so neither makes
+    another name relevant to what the guard reads. Also sets _NCTX for the statement facts (_stmt_info)."""
+    funcs = frozenset({a or b for a, b in _FUNC_NAME_RE.findall(text)})
+    # statement text only (comments are not code); heredoc bodies may be run as code: they count too
+    n3 = _N3_OFF_RE.search("\n".join([sg for sg, _ in segs] + [hd[1] for hd in heredocs])) is None
+    bodies = {}
+    for name, body in (defs or ()):
+        bodies.setdefault(name, []).append(body)
+    posrel = frozenset()
+    while True:
+        ctx = (funcs, posrel, n3)
+        rel, edges = _direct_rel(segs, heredocs, ctx)
+        if _POS_IMPLICIT_RE.search(text):
+            rel.add("#POS")  # read positional parameters without naming them
+        if "OLDPWD" in text or "~-" in text or re.search(r"\b(?:cd|pushd)\s+-(?:\s|$|;|&|\|)", text):
+            rel.add("#OLD")
+        rel |= _SPECIAL_NAMES  # always keyed: what is assigned into them is relevant too (HOME=$X; rm ~)
+        if "#OLD" in rel:
+            rel.add("OLDPWD")
+        rel = _closure(rel, edges)
+        # a function whose body the guard does not know as text (or knows twice) keeps its arguments
+        new = frozenset(n for n in funcs if n not in bodies
+                        or any(_pos_matters(b, rel, ctx) for b in bodies[n]))
+        if new <= posrel:
+            break
+        posrel = posrel | new
+    _NCTX[0] = (funcs, posrel, n3)
+    return frozenset(rel)
+
+
+def _world_key(w, rel):
+    pos = "#POS" in rel
+    env = tuple(sorted((k, v) for k, v in w.env.items()
+                       if k in rel or (pos and (k.isdigit() or k in _POS_NAMES))))
+    return (w.cwd, env, id(w.fdefs), repr(w.prev))
+
+
+_LIVE_INTERN = {}
+_SINFO = {}           # statement facts for liveness, by (text, producer, consumer, function names)
+_RMAP = [{}]          # function name -> names its body (and what it calls) can read, for the top-level text
+_RALL = [frozenset()]  # names any known function body can read (a computed command may call any of them)
+_KNOWN = [frozenset()]  # function bodies the summaries were computed from
+_FNAMES = [frozenset()]  # function names of the top-level text
+_FDOK = {}            # id(fdefs) -> (fdefs, every body is known)
+_CODE_WORDS = frozenset(("eval", "trap", "source", "alias", "xargs", "parallel", "runuser", "flock", "env",
+                         "command", "builtin", "exec", "find", "watch", "timeout", "nohup", "sudo", "doas"))
+_STOK_RE = re.compile(r"[A-Za-z_][\w:.+-]*")
+_SDOT_RE = re.compile(r"(?:^|[\s;&|(){}`])\.[ \t]")
+
+
+class _SInfo:
+    __slots__ = ("reads", "sens", "strict", "calls", "comp", "defs", "kill", "flow")
+
+
+class _DeadStr(str):
+    """A value the states disagreed on, merged where liveness says no later statement reads it. It reads as
+    UV everywhere; a SENSITIVE statement that reads it fails closed (class X, see step()): liveness is a
+    precision device, never a reason to allow."""
+    __slots__ = ()
+
+
+_HIT = [False]  # a _DeadStr value was read while the current statement was analysed
+
+
+def _dead_read(v):
+    if type(v) is _DeadStr:
+        _HIT[0] = True
+    return v
+
+
+_SI_DEPTH = [0]  # current substitution depth of the liveness facts
+_SI_MAX_INNER = 8192  # substitution body length the liveness facts segment (longer: comp=True)
+_SI_MAX_DEPTH = 8  # substitution nesting the liveness facts follow (deeper: conservative, comp=True)
+_SI_MAX_WORDS = 65536  # statement length the liveness facts split into words (longer: ws=None, conservative)
+
+
+_SEGS_CACHE = {}
+
+
+def _segs_cached(text):
+    """segment(text)[0] as a tuple, cached: the liveness facts of a substitution body segment the same
+    text the walker segments again one level down; reading it twice per level dominated deep nesting."""
+    got = _SEGS_CACHE.get(text)
+    if got is None:
+        if len(_SEGS_CACHE) > 256:
+            _SEGS_CACHE.clear()
+        got = _SEGS_CACHE[text] = tuple(segment(text)[0])
+    return got
+
+
+def _stmt_info(seg, producer, consumer, fnames):
+    """What a statement means to liveness (PE-1/PE-5 state budget):
+    reads  names written in it (quoted text and literal code strings included) plus "#POS";
+    sens   the guard's verdicts or followed state can depend on it (the _relevant_names predicate);
+    calls  function names it mentions (a call reads what the body reads);
+    comp   it may run code the guard computes from a value (eval/trap/source/a shell of a computed string,
+           a command word that is an expansion, a shell fed by a pipe): any function may run;
+    defs   names it may assign from its words (assignments, declare/export/local/readonly/typeset,
+           ${X:=v}, a for/select variable); kill: the names a plain all-assignment statement replaces;
+    flow   break / continue / return."""
+    key = (seg, producer, consumer, fnames, _NCTX[0])
+    got = _SINFO.get(key)
+    if got is not None:
+        return got
+    r = _stmt_info_uncached(seg, producer, consumer, fnames)
+    if len(_SINFO) > 20000:
+        _SINFO.clear()
+    _SINFO[key] = r  # a result the depth cap decided is comp=True: conservative wherever it is reused
+    return r
+
+
+def _stmt_info_uncached(seg, producer, consumer, fnames):
+    r = _SInfo()
+    reads = set(_WREF_RE.findall(seg))
+    if _WPOS_RE.search(seg):
+        reads.add("#POS")
+    c = clean_segment(seg)
+    try:
+        if len(seg) > _SI_MAX_WORDS:
+            raise ValueError("too long for the liveness facts")
+        ws = words_of(seg)
+        rest = split_assign(ws)[1] if ws else []
+    except Exception:
+        # unknown words: sens, strict and comp all become True (a merged value it reads is class X, any
+        # function may run) and no def or kill is recorded, so liveness keeps more states apart, never fewer
+        ws, rest = None, None
+    head = os.path.basename(rest[0]) if rest else ""
+    defs, kill = set(), set()
+    if ws and all(ASSIGN_RE.match(x) for x in ws):
+        for x in ws:
+            m = ASSIGN_RE.match(x)
+            defs.add(m.group(1))
+            if m.group(2):
+                reads.add(m.group(1))  # X+=v reads X
+            else:
+                kill.add(m.group(1))
+    elif head in DECLARERS:
+        for x in rest[1:]:
+            m = re.match(r"([A-Za-z_]\w*)(?:\[[^]]*\])?\+?(?:=|$)", x)
+            if m:
+                defs.add(m.group(1))
+    defs.update(_WPARAM_ASSIGN_RE.findall(seg))
+    mf = re.match(r"(?:for|select)\s+([A-Za-z_]\w*)", c)
+    if mf:
+        defs.add(mf.group(1))
+    toks = set(_STOK_RE.findall(c)) | set(_STOK_RE.findall(seg))
+    r.calls = frozenset(toks & fnames)
+    r.sens = bool(ws is None or (rest and (
+        producer or head in _SENSITIVE_HEADS or head in fnames or bool(INTERP_RE.fullmatch(head))
+        or (head == "printf" and "-v" in rest)
+        or (rest[0] not in ("[", "[[") and re.search(r"[$`{}*?\[\\\0]", rest[0]) is not None)))
+        or destructive_text(seg) or re.search(r"\$\(|`|<\(|>\(|\$\{[ \t\n|]", seg) is not None)
+    # strict: what it reads counts where it is read (step(): a merged value read here is class X); an N1
+    # statement is not strict, its substitution bodies are analysed as statements of their own
+    r.strict = _seg_kind(seg, ws, rest or [], head, producer, _NCTX[0]) == "all"
+    r.comp = ws is None
+    if rest and not r.comp:
+        try:
+            sw = strip_wrappers(list(rest)) or rest
+        except Exception:
+            sw = rest
+        h = os.path.basename(sw[0])
+        dyn = any(re.search(r"[$`\0]", x) for x in sw[1:])
+        if re.search(r"[$`\0]", sw[0]) or re.search(r"[$`\0]", rest[0]):
+            r.comp = True  # a command word that is an expansion: it may name any function
+        elif h in ("eval", "trap", "source", ".", "alias"):
+            r.comp = dyn or consumer or "<(" in seg
+        elif h in SHELLS or h in STDIN_SHELLS:
+            r.comp = (consumer or ("<<<" in seg or "<(" in seg) and "$" in seg
+                      or any(re.fullmatch(r"-[A-Za-z]*c[A-Za-z]*|--(?:session-)?command\S*", x) for x in sw[1:]) and dyn)
+        elif h in ("xargs", "parallel", "find", "watch"):
+            r.comp = bool(toks & (SHELLS | STDIN_SHELLS | {"eval"})) and (dyn or consumer)
+    if not r.comp and ("$(" in seg or "`" in seg or "<(" in seg or ">(" in seg or "${" in seg):
+        if _SI_DEPTH[0] >= _SI_MAX_DEPTH or len(seg) > _SI_MAX_INNER:
+            r.comp = True  # nested deeper, or longer, than the liveness facts follow: any function may run
+        else:
+            _SI_DEPTH[0] += 1
+            try:
+                for inner in balanced_subst(seg):
+                    if len(inner) > _SI_MAX_INNER:
+                        r.comp = True  # a body too long to segment again here: assume any function may run
+                        break
+                    try:
+                        if any(i.comp for i in _seg_infos(_segs_cached(inner), fnames)):
+                            r.comp = True
+                            break
+                    except Exception:
+                        r.comp = True
+                        break
+            finally:
+                _SI_DEPTH[0] -= 1
+    r.reads, r.defs, r.kill = frozenset(reads), frozenset(defs), frozenset(kill)
+    r.flow = _FLOW_RE.match(c) is not None
+    return r
+
+
+def _seg_infos(segs, fnames):
+    out = []
+    for k, (seg, sep) in enumerate(segs):
+        producer = _producer_ns(segs, k, _NCTX[0])  # N3: a plain filter reads its input as data
+        out.append(_stmt_info(seg, producer, sep in ("|", "|&"), fnames))
+    return out
+
+
+def _tree_defs(items, acc):
+    """Function definitions (name, body text) anywhere in a structure tree."""
+    for it in items:
+        if isinstance(it, _SStmt):
+            continue
+        if it.kind == "def" and it.name:
+            acc.append((it.name, it.body_text))
+        for lst in [it.items, it.else_ or [], it.hdr, it.cond, it.body, it.tail]:
+            _tree_defs(lst, acc)
+        for c, b in it.branches:
+            _tree_defs(c, acc)
+            _tree_defs(b, acc)
+        for b, _t in it.arms:
+            _tree_defs(b, acc)
+    return acc
+
+
+def _func_summaries(defs, fnames, rel):
+    """R(f): the names a call of f can make the guard read (the body's own text, what it calls, and every
+    function's when the body runs computed code)."""
+    lex, calls, comp = {}, {}, {}
+    for name, body in defs:
+        L = set(_WREF_RE.findall(body)) & rel
+        bt = clean_segment(body)
+        C = (set(_STOK_RE.findall(bt)) | set(_STOK_RE.findall(body))) & fnames
+        try:
+            bsegs = segment(join_continuations(body))[0]
+            P = any(i.comp for i in _seg_infos(bsegs, fnames))
+        except Exception:
+            P = True
+        lex[name] = lex.get(name, set()) | L
+        calls[name] = calls.get(name, set()) | C
+        comp[name] = comp.get(name, False) or P
+    rall = set().union(*lex.values()) if lex else set()
+    R = {n: set(lex[n]) | (rall if comp[n] else set()) for n in lex}
+    changed = True
+    while changed:
+        changed = False
+        for n in R:
+            for g in calls[n]:
+                add = R.get(g, set())
+                if not add <= R[n]:
+                    R[n] |= add
+                    changed = True
+    out = {n: frozenset(v) for n, v in R.items()}
+    for n in fnames:  # a name with no body known here: a call runs nothing the guard reads (a body defined
+        if n not in out:  # at run time switches the liveness merge off, see _fdefs_known)
+            out[n] = frozenset()
+    return out, frozenset(rall)
+
+
+def _fdefs_known(fd):
+    got = _FDOK.get(id(fd))
+    if got is not None and got[0] is fd:
+        return got[1]
+    ok = all(v[0] in _KNOWN[0] for v in fd.values())
+    if len(_FDOK) > 4096:
+        _FDOK.clear()
+    _FDOK[id(fd)] = (fd, ok)
+    return ok
+
+
+def _annotate_live(tree, infos, rel, out, keep_all):
+    """Backward liveness over the structure tree (PE-1/PE-5 state budget, 2026-11-13/14). item.live (on the
+    first item of every and-or list but the first in a list) and item.lout (after an item) are the relevant
+    names the GUARD can still read later before a plain assignment replaces them; the walker merges states
+    that differ only on other names (those become _DeadStr, see step()). A sensitive statement uses what it
+    reads, what the functions it mentions read, and (computed code) what any function reads; a
+    non-sensitive statement that assigns uses what it reads only when an assigned name is still live; any
+    other statement uses nothing. Conservative where it is not exact: a pipeline element, a background
+    list and an optional (&&/||) pipeline kill nothing; break/continue/return keep their targets' names;
+    a loop keeps everything its statements use; a subshell or a definition body ends with nothing live (its
+    states are dropped); `always` names (alias bodies, the special names) never die."""
+    rmap, rall = _RMAP[0], _RALL[0]
+    flow_targets = [frozenset(out)]
+
+    def keep(live):
+        k = frozenset((live & rel) | keep_all)
+        got = _LIVE_INTERN.get(k)
+        if got is None:
+            if len(_LIVE_INTERN) > 4096:
+                _LIVE_INTERN.clear()
+            _LIVE_INTERN[k] = got = k
+        return got
+
+    def uses(r, o):
+        if r.sens:
+            u = set(r.reads)
+            for f in r.calls:
+                u |= rmap.get(f, ())
+            if r.comp:
+                u |= rall
+            return u
+        if r.defs and r.defs & (o | keep_all):  # the special names are read implicitly (~, cd, splitting)
+            return set(r.reads)
+        return set()
+
+    def weak(items, acc):
+        for it in items:
+            if isinstance(it, _SStmt):
+                r = infos[it.k]
+                acc |= r.reads
+                for f in r.calls:
+                    acc |= rmap.get(f, ())
+                if r.comp:
+                    acc |= rall
+                continue
+            if it.kind == "def":
+                acc |= rmap.get(it.name, rel)
+                continue
+            if it.kind == "stray":
+                acc |= rel
+            for lst in [it.items, it.else_ or [], it.hdr, it.cond, it.body, it.tail]:
+                weak(lst, acc)
+            for c, b in it.branches:
+                weak(c, acc)
+                weak(b, acc)
+            for b, _t in it.arms:
+                weak(b, acc)
+        return acc
+
+    def lv_list(items, o):
+        starts = [j for j, it in enumerate(items) if j == 0 or it.op == ";"]
+        live = set(o)
+        for gi in range(len(starts) - 1, -1, -1):
+            a = starts[gi]
+            b = starts[gi + 1] if gi + 1 < len(starts) else len(items)
+            live = lv_group(items[a:b], live)
+            if gi:
+                items[a].live = keep(live)
+        return live
+
+    def lv_group(g, o):
+        pipes = [[g[0]]]
+        for it in g[1:]:
+            if it.op == "|":
+                pipes[-1].append(it)
+            else:
+                pipes.append([it])
+        live = set(o)
+        for p in reversed(pipes[1:]):  # after && / || a pipeline may not run
+            live |= lv_pipe(p, live)
+        live = lv_pipe(pipes[0], live)
+        if g[-1].bg:  # a background list: the state before it and the state after it are both read on
+            live |= o
+        return live
+
+    def lv_pipe(elems, o):
+        if len(elems) == 1:
+            return lv_item(elems[0], o)
+        live = set(o)
+        for e in reversed(elems):  # each element may or may not leave its state (kills ignored)
+            live |= lv_item(e, live)
+        return live
+
+    def lv_item(it, o):
+        if isinstance(it, _SStmt):
+            r = infos[it.k]
+            it.lout = keep(o)
+            if r.flow:
+                return uses(r, o) | set(o) | set().union(*flow_targets)
+            return uses(r, o) | (set(o) - r.kill) | keep_all
+        if it.tail:
+            o = lv_list(it.tail, o)
+        it.lout = keep(o)
+        kind = it.kind
+        if kind == "brace":
+            return lv_list(it.items, o)
+        if kind == "sub":
+            return set(o) | lv_list(it.items, set())
+        if kind == "if":
+            live = lv_list(it.else_, o) if it.else_ is not None else set(o)
+            for cond, body in reversed(it.branches):
+                live = lv_list(cond, lv_list(body, o) | live)
+            return live
+        if kind == "case":
+            ins, acc = [], set(o)
+            for body, term in reversed(it.arms):
+                ao = (set(o) | set().union(*ins)) if term in (";&", ";;&") else set(o)
+                li = lv_list(body, ao)
+                ins.append(li)
+                acc |= li
+            return lv_list(it.hdr, acc)
+        if kind == "loop":
+            x = set(o) | weak(it.cond + it.body, set())
+            flow_targets.append(frozenset(x))
+            try:
+                lv_list(it.body, x)
+                lv_list(it.cond, x)
+            finally:
+                flow_targets.pop()
+            return x
+        if kind == "def":  # the body runs at a call: walked here for its findings only, its states dropped
+            flow_targets.append(frozenset())
+            try:
+                lv_list(it.items, set())
+            finally:
+                flow_targets.pop()
+            return set(o) | rmap.get(it.name, rel)
+        return set(rel)  # a stray token
+
+    lv_list(tree, set(out) | keep_all)
+
+
+def _env_differs(a, b):
+    """Two variable sets differ: a value, or whether it is a _DeadStr (a dead value never hides behind an
+    equal live one)."""
+    if a != b:
+        return True
+    return any((type(v) is _DeadStr) != (type(b[k]) is _DeadStr) for k, v in a.items())
+
+
+def _merge_worlds(ws, dead=False):
+    """One world standing for all of `ws`: a value they disagree on is LOST (UV), or, for a liveness merge
+    (`dead`), a _DeadStr (a sensitive statement that reads it is class X). A value that is dead in one of
+    them stays dead."""
+    if len(ws) == 1:
+        return ws[0]
+    cwds = {w.cwd for w in ws}
+    cwd = cwds.pop() if len(cwds) == 1 else UV
+    env = {}
+    for key in set().union(*(w.env for w in ws)):
+        vals = [w.env.get(key, None) for w in ws]
+        isdead = any(type(v) is _DeadStr for v in vals)
+        uniq = set(vals)
+        if len(uniq) == 1 and None not in uniq:
+            env[key] = next(v for v in vals if type(v) is _DeadStr) if isdead else vals[0]
+        else:
+            env[key] = _DeadStr(UV) if (dead or isdead) else UV
+    fdefs = ws[0].fdefs
+    if any(w.fdefs is not fdefs for w in ws):
+        fdefs = {}
+        for key in set().union(*(w.fdefs for w in ws)):
+            vals = {w.fdefs.get(key) for w in ws}
+            if len(vals) == 1 and None not in vals:
+                fdefs[key] = vals.pop()
+        fdefs = _fd_intern(fdefs)
+    return _World(cwd, env, fdefs, ws[0].prev)
+
+
+_LOCAL_RE = re.compile(r"(?:^|[\s;&|(){])(?:local|declare|typeset)\b([^;&|\n]*)")
+
+
+def _local_names(body):
+    """Names a function body declares local (local/declare/typeset without -g): put back after a call."""
+    out = set()
+    for m in _LOCAL_RE.finditer(body):
+        args = m.group(1)
+        if any("g" in f for f in re.findall(r"(?:^|\s)-([A-Za-z]+)", args)):
+            continue
+        out.update(re.findall(r"(?:^|\s)([A-Za-z_]\w*)(?=[=\s]|$)", args))
+    return out
+
+
+def _call_results(outw, caller_env, body):
+    """The states a call of a `{ }` / compound body leaves in the caller: the states its analysis ended in,
+    with the caller's positional parameters and every name the body declares local put back."""
+    names = _local_names(body) | {"@", "*", "#"}
+    out = []
+    for ow in outw:
+        e = {k: v for k, v in ow.env.items() if not k.isdigit() and k not in names}
+        for k, v in caller_env.items():
+            if k.isdigit() or k in names:
+                e[k] = v
+        out.append(_World(ow.cwd, e, ow.fdefs, None, True, False))
+    return out
+
+
+def _lose_state(st, body):
+    """The state a body leaves when the guard cannot follow it: a body that can change directory leaves it
+    LOST, and every name it assigns (or reads into) is LOST."""
+    if _CD_WORD_RE.search(body):
+        st.cwd = UV
+        st.env["OLDPWD"] = UV
+    for nm in set(_WASSIGN_RE.findall(body)) | set(re.findall(
+            r"(?:^|[\s;&|(){])(?:read|mapfile|readarray)\b[^;&|\n]*?\s([A-Za-z_]\w*)\s*(?=$|[;&|\n])", body)):
+        st.env[nm] = UV
 
 
 # Case-pattern alternation (2026-11-13, operator decision "Fix it, keep fail-closed"). In
@@ -1140,19 +2853,11 @@ class _AltTrack:
 
 
 _ALTCTX = {"off": True, "good": frozenset(), "bad": frozenset()}
-# Bash runs a case arm's body only when one of its patterns matches. Before this fix the body after the
-# last alternation bar was read as a pipeline element, so a `cd` there was put back; a labelled body keeps
-# its effect. Each reading alone misses one direction: `a|b) cd / ;;` then a relative delete of `home`
-# (the body may run), and `a|b) cd /tmp/x ;;` run from /home then a delete of the home (the body may NOT
-# run, which the old reading caught). So when a labelled arm body moves the working directory, run()
-# analyses the text a second time with every such body's cwd put back, and the findings of both readings
-# count. "restore" selects the second reading; "moved" records that one is needed. Round 3 (PE-7): an
-# UNLABELLED `| word) body` stage (a possible arm the labels did not prove) is read the other way round:
-# cwd put back in the first reading ("mrestore"), kept in the second ("mmoved" records that one is needed).
-# When arms of BOTH kinds moved the cwd, the two readings in which the kinds agree (all kept, all put back)
-# are added, so every combination of the two kinds is read. Known limit (PE-5, pre-existing): the readings
-# are per kind, not per arm, so two arms of the SAME kind are read only both kept or both put back.
-_ALT_ARM = {"restore": False, "mrestore": True, "moved": False, "mmoved": False}
+# Bash runs a case arm's body only when one of its patterns matches. Each single reading misses one
+# direction: `a|b) cd / ;;` then a relative delete of `home` (the body may run), and `a|b) cd /tmp/x ;;`
+# run from /home then a delete of the home (the body may NOT run). Round 2 read the whole text twice for
+# this; since PE-5 (2026-11-13) the structure walk keeps both states for every case arm (and for every
+# other conditional), so the second reading is gone.
 
 
 def _alt_root(text, raw):
@@ -1450,16 +3155,27 @@ def _stdin_frames(segs):
         cuts.append(cut)
     return frames, enc, cuts
 
-def segment(text, alt=None):
+
+def segment(text, alt=None, info=None):
+    """Statements of `text` as [(text, separator before it)], heredocs, comments and problems. `info`, when
+    a list, receives (start, end, separators) for each statement returned: its span in `text` and every
+    separator since the previous statement returned (an empty statement, e.g. before `;;`, is dropped from
+    the list but its separator is kept here); the last entry is (None, None, separators after the last one)."""
     segs, heredocs, comments, problems = [], [], [], []
     i, n = 0, len(text)
     cur, quote, pending, prev_sep = [], None, [], "\n"
     sub, bt = 0, False
+    # PE-4 (2026-11-13): paren kinds, to tell a `)` that closes a substitution (`$(x)#y` is one word) from
+    # one that ends a subshell, a case pattern or an arithmetic command (a `#` after it starts a comment)
+    pk, closed_subst = [], False
+    starts, seg_start = [], 0
     while i < n:
         c = text[i]
         if quote:
             if quote == '"' and text.startswith("${", i):
-                j = plain_param_span(text, i)
+                j = param_span_full(text, i)
+                if j == -1:
+                    j = plain_param_span(text, i)
                 if j != -1:
                     cur.append(text[i:j])
                     i = j
@@ -1514,9 +3230,14 @@ def segment(text, alt=None):
             i += 2
             continue
         if text.startswith("${", i):
-            j = plain_param_span(text, i)
+            # PE-4: the whole expansion is one unit, also when it holds a substitution, a backtick or a
+            # bash 5.3 `${ cmd; }` (their bodies are analysed separately); `;;#` inside it is no separator
+            j = param_span_full(text, i)
+            if j == -1:
+                j = plain_param_span(text, i)
             if j != -1:
                 cur.append(text[i:j])
+                closed_subst = True
                 i = j
                 continue
         if c == "$" and text.startswith("$'", i):
@@ -1540,19 +3261,38 @@ def segment(text, alt=None):
                 if kind == "open":
                     problems.append("unterminated $(( arithmetic")
                 cur.append(text[i:j])
+                closed_subst = True
                 i = j
                 continue
             # `$((cmd) )`: not arithmetic, bash reads `$(` followed by a subshell: fall through
         if text.startswith("$(", i) or (c in "<>" and text.startswith("(", i + 1)):
             sub += 1
+            pk.append("s")
             cur.append(text[i:i + 2])
             i += 2
             continue
+        if c == "(" and text.startswith("((", i) and _bare_arith_pos("".join(cur)):
+            # PE-4: an arithmetic command `(( ... ))` (bare, or after for/if/while/!): its text is no code,
+            # so `;;` and `#` inside it neither split nor comment. Not arithmetic (`((cd /x) ; y)`): two parens.
+            if _ARITH_WORK[0] >= ARITH_SCAN_LIMIT:
+                problems.append("arithmetic scan limit reached")
+            else:
+                j, kind = _arith_from(text, i + 2)
+                _ARITH_WORK[0] += j - i
+                if kind == "arith":
+                    cur.append(text[i:j])
+                    closed_subst = False  # `))` ends a command: a `#` after it starts a comment
+                    i = j
+                    continue
+        if c == "(":
+            pk.append("p")
+        elif c == ")":
+            closed_subst = (pk.pop() if pk else "p") == "s"
         if sub and c == "(":
             sub += 1
         elif sub and c == ")":
             sub -= 1
-        if c == "#" and (not cur or cur[-1] in " \t\n;&|("):
+        if c == "#" and (not cur or cur[-1] in " \t\n;&|(<>" or (cur[-1] == ")" and not closed_subst)):
             if alt is not None:
                 alt.note("com", i, bool(sub or bt))
             j = text.find("\n", i)
@@ -1608,8 +3348,11 @@ def segment(text, alt=None):
                 continue
             if not seg_text.strip() and prev_sep.strip() in ("||", "&&", "|", "|&"):
                 cur = []
+                seg_start = i
                 continue  # operator at end of line continues onto the next line
             segs.append((seg_text, prev_sep))
+            starts.append((seg_start, body_start - 1))
+            seg_start = i
             prev_sep = "\n"
             cur = []
             continue
@@ -1632,6 +3375,8 @@ def segment(text, alt=None):
                     and alt is not None and alt.ok(i):
                 run_sep = CASE_ALT_SEP
             segs.append(("".join(cur), prev_sep))
+            starts.append((seg_start, i))
+            seg_start = j
             cur = []
             prev_sep = run_sep
             i = j
@@ -1645,6 +3390,7 @@ def segment(text, alt=None):
     if bt:
         problems.append("unterminated backtick")
     segs.append(("".join(cur), prev_sep))
+    starts.append((seg_start, n))
     # resolve each heredoc to (owner statement text, body, quoted, later stages of its pipeline)
     resolved = []
     for owner, body_h, quoted_h in heredocs:
@@ -1675,6 +3421,14 @@ def segment(text, alt=None):
                 stages.append("bash")  # block opener not found: fail closed, treat the body as shell input
         resolved.append((otext, body_h, quoted_h, stages))
     heredocs = resolved
+    if info is not None:
+        seps = []
+        for (seg_text, sep), (a, b) in zip(segs, starts):
+            seps.append(sep)
+            if seg_text.strip():
+                info.append((a, b, seps))
+                seps = []
+        info.append((None, None, seps))
     return [s for s in segs if s[0].strip()], heredocs, comments, problems
 
 
@@ -1699,13 +3453,20 @@ def balanced_subst_kinds(text):
     return list(_balanced_subst_cached(text))
 
 
+class _FunsubBody(str):
+    """A body balanced_subst() found in a bash 5.3 `${ cmd; }` / `${| cmd; }`: unlike $( ), it runs in the
+    CURRENT shell, so the caller adopts the state it leaves (PE-5, 2026-11-13)."""
+    __slots__ = ()
+
+
 ARITH_SCAN_LIMIT = 2_000_000  # characters arith_span may scan in one run; past it a `$((` is
 _ARITH_WORK = [0]  # read as `$(` + subshell, so more text is analysed as code, never less
 
 
-@functools.lru_cache(maxsize=512)
+@functools.lru_cache(maxsize=_SEG_CACHE)
 def _balanced_subst_cached(text):
-    """Bodies of $(...), <(...), >(...) and backticks that are live (not single-quoted)."""
+    """Bodies of $(...), <(...), >(...), backticks and bash 5.3 ${ cmd; } / ${| cmd; } that are live (not
+    single-quoted)."""
     out, i, n = [], 0, len(text)
     sq = dq = False
     while i < n:
@@ -1728,6 +3489,18 @@ def _balanced_subst_cached(text):
             continue
         if not dq and c == "$" and text.startswith("$'", i):
             i = ansic_end(text, i)
+            continue
+        if text.startswith("${", i) and i + 2 < n and text[i + 2] in " \t\n|":
+            # PE-4: a bash 5.3 `${ cmd; }` runs `cmd` (in this shell); older bash rejects it as a bad
+            # substitution, so reading it as code is never less safe
+            e = funsub_end(text, i)
+            b = i + 3 if text[i + 2] == "|" else i + 2
+            if b < n and text[b] in " \t\n":
+                b += 1
+            out.append((_FunsubBody(text[b:(e - 1) if e != -1 else n]), False))  # PE-1/PE-5: runs in THIS shell
+            if e == -1:
+                break
+            i = e
             continue
         if text.startswith("$((", i) and _ARITH_WORK[0] < ARITH_SCAN_LIMIT:
             e, kind = arith_span(text, i)
@@ -1867,6 +3640,7 @@ _ARRAY_RE = re.compile(r"(?<![\w$])([A-Za-z_]\w*)=\(([^()]*)\)")
 _IFS_RE = re.compile(r"\$\{IFS\}|\$IFS(?![A-Za-z0-9_])")
 
 
+@functools.lru_cache(maxsize=_SEG_CACHE)
 def clean_segment(seg):
     s = seg.strip()
     for _ in range(16):
@@ -2085,7 +3859,7 @@ _LONG_RUN_RE = re.compile(r"[^\s'\"\\\x02\x03]{%d,}" % _LONG_RUN)
 _LONG_PH_RE = re.compile(r"\x02(\d+)\x03")
 
 
-@functools.lru_cache(maxsize=512)
+@functools.lru_cache(maxsize=_SEG_CACHE)
 def _words_of_cached(seg):
     s = clean_segment(seg)
     s = psub_words(subst_placeholders(s))
@@ -2422,7 +4196,7 @@ _CONT_STRIP = re.compile(r"^(?:\{|then|else|do)\s+")
 def live_segments(text):
     """Executable statements only, as the segmenter sees them (heredoc bodies and comments are
     already dropped; quoting is respected, so text inside a string is never a separate statement)."""
-    return tuple(segment(text.replace("\\\n", ""))[0])
+    return tuple(segment(join_continuations(text))[0])
 
 
 def _plain_seps(sep):
@@ -2510,7 +4284,7 @@ def _ctx_guards(ctx):
 
 def var_value(name, env, ctx):
     if name in env:
-        return env[name]
+        return _dead_read(env[name])
     if name == "HOME":
         return HOMEVAR
     if name == "PWD" and getattr(ctx, "cwd", None):
@@ -3459,6 +5233,214 @@ def _match(name, pat, ci):
     return fnmatch.fnmatchcase(name, pat)
 
 
+# --------------------------------------------------------------------------
+# G1: which destructive text in the payload can reach a string the guard cannot read
+# --------------------------------------------------------------------------
+# The class U check in run_string asks whether a string the guard cannot read (an eval'd variable or
+# command output) could carry a destructive command taken from THIS payload. Before G1 it searched the
+# whole text seen so far, so an `eval "$X"` in one function and a guarded delete in another function of
+# the same script blocked the script. Destructive text in a DATA position (a quoted string, a heredoc
+# body, a comment, an argument, an assignment value) can become a run-time value and keeps counting. The
+# command word of a statement the shell RUNS cannot become a value, except through the channels in
+# _INTROSPECT_RE (or a self-read the guard cannot see, a documented limit); only that word is blanked.
+_LIVE_VERBS = frozenset(("rm", "shred", "rmdir", "unlink", "chmod", "chown", "chgrp", "find", "rsync", "mv",
+                         "dd", "git"))
+_HEAD_KEYWORDS = frozenset(("!", "time", "{", "then", "do", "else", "elif", "if", "while", "until"))
+_HEAD_WRAPPERS = frozenset(("command", "exec", "nohup"))
+_HEAD_NAME_RE = re.compile(r"[A-Za-z_][\w:.+-]*")
+_HEAD_FDEF_RE = re.compile(r"[ \t]*\([ \t]*\)")
+_HEAD_CASE_RE = re.compile(r"[ \t]+\S+[ \t]+in\b")
+_HEAD_ASSIGN_RE = re.compile(r"[A-Za-z_]\w*(?:\[[^\]\n]*\])?\+?=")
+_HEAD_VERB_RE = re.compile(r"[\w./+-]+")
+# a payload that can read its own code (or the code of its functions) as data: the full text decides
+_INTROSPECT_RE = re.compile(
+    r"\$\{?0(?![0-9])|\bBASH_(?:SOURCE|COMMAND|EXECUTION_STRING|ARGV0?|XTRACEFD|LINENO)\b|\bPS4\b"
+    r"|/proc/|/dev/fd/|/dev/stdin\b|\bSHELLOPTS\b"
+    r"|\b(?:declare|typeset|local|readonly|export)\b[^\n;&|]*\s-\w*[fFp]"
+    r"|\b(?:type|compgen|complete|history|fc|jobs|caller|ps|pgrep|alias)\b"
+    r"|\bcommand\s+-\w*[vV]|\btrap\s+-p"
+    r"|\bset\b[^\n;&|]*\s(?:-\w*[xv]|-o\s+(?:xtrace|verbose))"
+    r"|\bshopt\b[^\n;&|]*\b(?:xtrace|verbose)\b"
+    r"|\b(?:bash|sh|zsh|dash|ksh)\s+-\w*[xv]"
+    r"|(?:^|[\s;&|({`])(?:set|declare|typeset|export|readonly|local|env|printenv|trap|alias)\s*(?=$|[;&|)}`#])",
+    re.M)
+_DEST_NAME = [""]  # basename of the file a Write/Edit payload writes: a script can read itself by name
+
+
+def _head_word_end(s, i):
+    """End of the shell word that starts at s[i] (quotes, $(...), ${...}, backticks kept whole), or -1."""
+    n = len(s)
+    while i < n and s[i] not in " \t\n;&|<>":
+        c = s[i]
+        if c == "\\":
+            i += 2
+            continue
+        if c == "'":
+            j = s.find("'", i + 1)
+            if j < 0:
+                return -1
+            i = j + 1
+            continue
+        if c == '"':
+            j = i + 1
+            while j < n and s[j] != '"':
+                if s[j] == "\\":
+                    j += 2
+                    continue
+                if s.startswith("$(", j):
+                    j = matching_paren(s, j + 2)
+                    if j == -1:
+                        return -1
+                    continue
+                j += 1
+            if j >= n:
+                return -1
+            i = j + 1
+            continue
+        if s.startswith("$(", i):
+            i = matching_paren(s, i + 2)
+            if i == -1:
+                return -1
+            continue
+        if s.startswith("${", i):
+            i = param_span(s, i)
+            if i == -1:
+                return -1
+            continue
+        if c == "`":
+            j = s.find("`", i + 1)
+            if j < 0:
+                return -1
+            i = j + 1
+            continue
+        if c in "()":
+            return i
+        i += 1
+    return min(i, n)
+
+
+def _live_verb_span(seg):
+    """(start, end) of the command word of the statement `seg` when it is a destructive verb the shell RUNS,
+    else None. Recognised before that word: blanks, `(`, the keywords in _HEAD_KEYWORDS, a function definition
+    head (`f()`, `function f`), a case pattern (`pat)` first in the statement, `case W in pat)`), prefix
+    assignments and the option-less wrappers in _HEAD_WRAPPERS. Anything else returns None, which keeps the
+    text counted (the conservative side)."""
+    i, n, first, steps = 0, len(seg), True, 0
+    while steps < 64:
+        steps += 1
+        while i < n and seg[i] in " \t\n":
+            i += 1
+        if i >= n:
+            return None
+        if seg[i] == "(":
+            if seg.startswith("((", i):
+                return None  # arithmetic, not a command
+            i, first = i + 1, False
+            continue
+        j = _head_word_end(seg, i)
+        if j == -1 or j == i:
+            return None
+        tok = seg[i:j]
+        if tok in _HEAD_KEYWORDS:
+            i, first = j, False
+            continue
+        if tok == "function":
+            k = j
+            while k < n and seg[k] in " \t":
+                k += 1
+            m = _HEAD_NAME_RE.match(seg, k)
+            if not m:
+                return None
+            i, first = m.end(), False
+            mm = _HEAD_FDEF_RE.match(seg, i)
+            if mm:
+                i = mm.end()
+            continue
+        if tok == "case":
+            m = _HEAD_CASE_RE.match(seg, j)
+            if not m:
+                return None
+            i, first = m.end(), True  # the pattern follows
+            continue
+        if _HEAD_NAME_RE.fullmatch(tok):
+            mm = _HEAD_FDEF_RE.match(seg, j)
+            if mm:
+                i, first = mm.end(), False  # `f ()` / `f()`: a function definition
+                continue
+        if first and j < n and seg[j] == ")" and "$" not in tok and "`" not in tok:
+            i, first = j + 1, False  # a case pattern `pat)` at the start of a statement
+            continue
+        if j < n and seg[j] == "(":
+            return None  # `A=(...)` is an array literal (data), `w(` is not a command word
+        if _HEAD_ASSIGN_RE.match(tok):
+            i, first = j, False
+            continue
+        if tok in _HEAD_WRAPPERS:
+            k = j
+            while k < n and seg[k] in " \t":
+                k += 1
+            if k < n and seg[k] == "-":
+                return None
+            i, first = j, False
+            continue
+        if _HEAD_VERB_RE.fullmatch(tok) and posixpath.basename(tok) in _LIVE_VERBS:
+            return (i, j)
+        return None
+    return None
+
+
+@functools.lru_cache(maxsize=256)
+def data_residual(text):
+    """`text` with the command word of every live destructive statement blanked (see _LIVE_VERBS). Statements
+    keep their separators, so line-based patterns read as before; comments and heredoc bodies (fed to a shell
+    or not) are appended unchanged: they are data and keep counting."""
+    t = text.replace("\\\n", "")
+    segs, heredocs, comments, _problems = segment(t)
+    out = []
+    for seg, sep in segs:
+        span = _live_verb_span(seg)
+        if span:
+            seg = seg[:span[0]] + " " * (span[1] - span[0]) + seg[span[1]:]
+        out.append(sep)
+        out.append(seg)
+    for c, _nested in comments:
+        out.append("\n" + c)
+    for _owner, body, _quoted, _stages in heredocs:
+        out.append("\n" + body + "\n")
+    return "".join(out)
+
+
+_PATH_GLOB_RE = re.compile(r"[^\s'\"=;|&<>()`]*[*?\[][^\s'\"=;|&<>()`]*")
+
+
+def _names_destination(ctx):
+    """True when a Write/Edit payload can name the file it writes: its basename as a word, or a path-like glob
+    (one holding `/` or `.`) whose last component matches that basename."""
+    dn = _DEST_NAME[0]
+    if not dn:
+        return False
+    if re.search(r"(?<![\w.-])" + re.escape(dn) + r"(?![\w-])", ctx):
+        return True
+    for m in _PATH_GLOB_RE.finditer(ctx):
+        g = m.group(0)
+        if ("/" in g or "." in g) and fnmatch.fnmatchcase(dn, g.rsplit("/", 1)[-1] or "*"):
+            return True
+    return False
+
+
+def payload_may_feed(st, value):
+    """True when the run-time string `value` (it holds TV, UV or CV) may carry a destructive command this
+    payload holds as data. Never broader than the check before G1 (the full text must contain a destructive
+    command). The full text still decides when the payload can read its own code: an introspection channel
+    (_INTROSPECT_RE), or, for a Write/Edit payload, its destination named literally or matched by a path glob."""
+    ctx = st.ctx
+    if not DESTRUCT_RE.search(ctx):
+        return False
+    if _INTROSPECT_RE.search(ctx) or _names_destination(ctx):
+        return True
+    return bool(DESTRUCT_RE.search(st.dctx))
+
+
 class State:
     def __init__(self, ctx, env=None, cwd=None, findings=None, markers=None,
                  funcs=None, links=None, active=None, _lazy=None):
@@ -3473,8 +5455,16 @@ class State:
         self.active = active if active is not None else set()
         self._guards = None
         self._gsrc = None  # (parent State, text): guards = parent's guards plus those in text
+        self._dctx = None
+        self._dsrc = None  # (parent State, text, fresh): dctx = parent's dctx joined with data_residual(text)
         self.alt_body = False  # analysing the body of a called function (case-alternation labels, _alt_body)
         self.stdin = None  # (descriptor,) of the standard input this text inherits (a function call, eval, sh -c, $( )), or None
+        # PE-1/PE-5: the functions defined on the path walked so far (name -> (body, kind)), the states the
+        # analysed text can end in (set by _analyse), and the states a statement leaves when it is more than
+        # one (a call, eval, trap, an unresolvable command word; read and cleared by the walker)
+        self.fdefs = {}
+        self.out_worlds = None
+        self.adopt_worlds = None
 
     @property
     def guards(self):
@@ -3498,6 +5488,19 @@ class State:
             self._lazy = None
         return self._ctx
 
+    @property
+    def dctx(self):
+        """The text seen so far as data_residual() sees it (G1): live destructive command words blanked."""
+        if self._dctx is None:
+            if self._dsrc is not None:
+                parent, text, fresh = self._dsrc
+                pc, own = parent.dctx, data_residual(text)
+                self._dctx = (own + "\n" + pc) if fresh else (pc + "\n" + own)
+                self._dsrc = None
+            else:
+                self._dctx = data_residual(self.ctx)
+        return self._dctx
+
     def child(self, text, fresh=False, positional=None, zero=None):
         if fresh:
             st = State(None, {}, None, self.findings, self.markers,
@@ -3505,7 +5508,9 @@ class State:
         else:
             st = State(None, dict(self.env), self.cwd, self.findings,
                        self.markers, self.funcs, self.links, self.active, _lazy=(self, text, False))
+            st.fdefs = self.fdefs  # shared, never changed in place (_World copies before a definition)
         st._gsrc = (self, text)
+        st._dsrc = (self, text, fresh)
         if positional is not None:
             for k in [k for k in st.env if k.isdigit()]:
                 del st.env[k]
@@ -3529,7 +5534,7 @@ class State:
         # a variable holding unknown command output behaves like any unknown variable
         val = val.replace(CV, UV)
         if plus and name in env:
-            val = env[name] + val
+            val = _dead_read(env[name]) + val
         if name in self.guards:
             val = val.replace(TV, SV).replace(UV, SV).replace(CV, SV)
         env[name] = val
@@ -3588,7 +5593,7 @@ class State:
     def _check_one(self, kind, tgt, env, filt, only_p):
         if not tgt or tgt.startswith("-"):
             return
-        hv = env.get("HOME")
+        hv = _dead_read(env.get("HOME"))
         if hv is not None and re.search(r"\$\{?HOME\b|^~(?:/|$)", tgt):
             home_taint = TV in hv or UV in hv  # MUT-H
             home_taint = home_taint or CV in hv
@@ -3721,11 +5726,30 @@ def _hiding_head(stmt):
     return os.path.basename(t.strip("'\"")) in _HIDE_HEADS
 
 
+# PE-1 (2026-11-13): a call now adopts the state its body leaves, so a body that can change that state
+# (directory, variables, positional parameters, functions, traps) is not inert: skipping its call would lose
+# the change. Read conservatively: any mention counts.
+_STATEFUL_RE = re.compile(
+    r"(?<![\w./-])(?:cd|pushd|popd|read|mapfile|readarray|set|shift|unset|export|local|declare|typeset|"
+    r"readonly|eval|source|trap|exec|getopts)(?![\w./-])|(?<![\w./-])printf[ \t]+-v"
+    r"|(?<![\w./-])\.[ \t]|(?:^|[\s;&|(){])[A-Za-z_]\w*(?:\[[^]\n]*\])?\+?="
+    r"|\$\{[ \t\n|]|\$\{[A-Za-z_]\w*:?=|\(\s*\)|(?<![\w./-])function(?![\w./-])")
+_STATEFUL_CACHE = {}
+
+
+def _stateful_body(body):
+    hit = _STATEFUL_CACHE.get(body)
+    if hit is None:
+        hit = _STATEFUL_CACHE[body] = bool(_STATEFUL_RE.search(body))
+    return hit
+
+
 def _body_inert(body):
-    """True when nothing in `body` can delete, link, or run code the guard cannot see: no destructive
-    verb (also obfuscated), no `ln`, and no statement (also inside a substitution) whose command word
-    is an expansion or a command that runs another string."""
-    if destructive_text(body) or re.search(r"(?<![\w.-])ln(?![\w.-])", body):
+    """True when nothing in `body` can delete, link, run code the guard cannot see, or change the caller's
+    state: no destructive verb (also obfuscated), no `ln`, no statement (also inside a substitution) whose
+    command word is an expansion or a command that runs another string, and no cd / assignment / read /
+    set / definition (_STATEFUL_RE)."""
+    if destructive_text(body) or re.search(r"(?<![\w.-])ln(?![\w.-])", body) or _stateful_body(body):
         return False
     for chunk in [body] + balanced_subst(body):
         for stmt in _STMT_SPLIT_RE.split(chunk):
@@ -3742,7 +5766,7 @@ def inert_functions(funcs):
     function they mention is inert too (a fixpoint, so recursion is handled). Analysing such a call
     again for every call site was the dominant cost on large test scripts; the analysis of a call
     never changes the caller's environment (a child state copies it), so skipping it loses nothing."""
-    key = (id(funcs), len(funcs), sum(len(b) for b in funcs.values()))
+    key = (id(funcs), len(funcs), sum(map(len, funcs.values())))
     hit = _INERT_CACHE.get(key)
     if hit is not None:
         return hit
@@ -3766,6 +5790,24 @@ class _BudgetExhausted(BaseException):
     """Raised when the deterministic work budget (or the last-resort clock) runs out. BaseException,
     so no `except Exception` inside the analysis can swallow it; run() catches it and hands the whole
     input to fallback_scan()."""
+
+
+class _StateOverflow(_BudgetExhausted):
+    """Raised when the full analysis meets more alternative states than it follows (MAX_WORLDS, a loop
+    that has not settled after two passes, a ${ ...; } that leaves several states). Operator decision
+    2026-11-13: never merged into a lossy state; run() reports class X (not overridable) when the text has
+    a destructive command and hands the text to fallback_scan(), the degraded check."""
+
+    def __init__(self, why):
+        super().__init__(why)
+        self.why = why
+
+
+def _worlds_differ(ws):
+    """True when the states in `ws` are not all the same (directory, variables or functions)."""
+    w0 = ws[0]
+    return any(w.cwd != w0.cwd or w.fdefs != w0.fdefs or _env_differs(w.env, w0.env) or set(w.env) != set(w0.env)
+               for w in ws[1:])
 
 
 MAX_FALLBACK_DEPTH = 3            # eval / sh -c strings re-scanned on the degraded path
@@ -3888,7 +5930,7 @@ def _fb_statements(text, st, why):
 
 
 def _fallback(text, st, depth, work, why):
-    text = text.replace("\\\n", "")
+    text = join_continuations(text)
     env = dict(st.env)
     found = []
     local = State(text, env, st.cwd, findings=found, markers=[], funcs=st.funcs, links=st.links)
@@ -4091,7 +6133,7 @@ def new_cwd(raw, env, st):
         return UV  # /proc/<pid>/cwd is a working directory the guard cannot name
     if not absolute and lost_cwd(st.cwd):
         return st.cwd
-    cdpath = env.get("CDPATH")
+    cdpath = _dead_read(env.get("CDPATH"))
     if (isinstance(cdpath, str) and cdpath and not absolute and s not in (".", "..")
             and not s.startswith("./") and not s.startswith("../")):
         return UV
@@ -4117,7 +6159,7 @@ def cwd_transition(base, args, cur, env, resolve):
     if not argv:
         return resolve("~") if base == "cd" else UV
     if argv[0] == "-":
-        ov = env.get("OLDPWD", UV)
+        ov = _dead_read(env.get("OLDPWD", UV))
         return UV if (not isinstance(ov, str) or any(mk in ov for mk in MARKERS)) else ov
     return resolve(argv[0])
 
@@ -4138,7 +6180,7 @@ def analyse(text, st, depth=0):
 
 def _analyse(text, st, depth, root):
     raw = text
-    text = text.replace("\\\n", "")
+    text = join_continuations(text)
     _budget["chars"] += len(text)
     if _over_budget():
         raise _BudgetExhausted()
@@ -4148,7 +6190,8 @@ def _analyse(text, st, depth, root):
         return
     # case-pattern alternations are labelled only in the top-level text and in proven function bodies
     alt = _alt_root(text, raw) if root else (_alt_body(text) if st.alt_body else None)
-    segs, heredocs, comments, problems = segment(text, alt)
+    info = []
+    segs, heredocs, comments, problems = segment(text, alt, info)
     if problems and destructive_text(text):
         st.add("X", "the command cannot be parsed reliably (%s) and it contains a destructive command" % "; ".join(sorted(set(problems))))
     if root:
@@ -4190,9 +6233,9 @@ def _analyse(text, st, depth, root):
                 ch.stdin = stdin
                 analyse(s2, ch, depth + 1)
                 if adopt:
-                    st.cwd = ch.cwd
+                    st.adopt_worlds = list(ch.out_worlds or [])
             elif TV in s2 or UV in s2 or CV in s2:
-                if DESTRUCT_RE.search(st.ctx):
+                if payload_may_feed(st, s2):
                     st.add("U", "a shell would run %s, whose value the guard cannot read, in a command that also contains a destructive command" % unph(s).strip())
                 if adopt:
                     st.cwd = UV
@@ -4204,7 +6247,9 @@ def _analyse(text, st, depth, root):
         ch.stdin = stdin
         analyse(s, ch, depth + 1)
         if adopt:
-            st.cwd = ch.cwd
+            # eval runs the string in THIS shell: every state it can leave (directory, variables, functions)
+            # is the caller's from then on (PE-1/PE-5 2026-11-13; before, only the directory was adopted)
+            st.adopt_worlds = list(ch.out_worlds or [])
 
     def arg_protected(args, env):
         """True when an argument of an unresolved command word is, as written, a protected path."""
@@ -4315,14 +6360,16 @@ def _analyse(text, st, depth, root):
                 st.cwd = saved[0]
 
     def lit_desc(base, w, env):
-        """What `echo`/`printf` with words w writes, as a pipe descriptor ("lit", items, text or None)."""
+        """What `echo`/`printf` with words w writes, as a pipe descriptor ("lit", items, text or None). A 4th
+        field True marks output computed from a value the guard cannot know (piped into a shell: class U)."""
         raw_items = [x for x in w[1:] if not (x.startswith("-") and base == "echo")]
         vals = [expand(tilde(x, st.cwd), env, st) for x in w[1:]]
         text = None
-        if not any(strongest(v) for v in vals):
+        computed = any(strongest(v) for v in vals)
+        if not computed:
             text = lit_output(base, vals)
         if text is None:
-            return ("lit", raw_items, None)
+            return ("lit", raw_items, None, computed)
         items = [x for x in re.split(r"[\s\0]+", text) if x]
         items += [x for x in raw_items if x not in items]
         return ("lit", items, text)
@@ -4391,6 +6438,17 @@ def _analyse(text, st, depth, root):
             else:
                 ch.stdin = pin
             analyse(inner, ch, depth)
+            if isinstance(inner, _FunsubBody) and ch.out_worlds:
+                # a bash 5.3 ${ cmd; } runs in THIS shell: its state is kept. Paths that leave different states
+                # cannot be followed inside one statement, and merging them would lose a value (operator decision
+                # 2026-11-13: no lossy merge): fail closed through the degraded check
+                if _worlds_differ(ch.out_worlds):
+                    raise _StateOverflow("a ${ ...; } substitution leaves alternative states")
+                w0 = ch.out_worlds[0]
+                st.cwd = w0.cwd
+                st.env.clear()
+                st.env.update(w0.env)
+                st.fdefs = w0.fdefs
         words = words_of(seg_text)
         if not words:
             return None
@@ -4427,6 +6485,16 @@ def _analyse(text, st, depth, root):
         w = resolve_head(w, env)
         if not w:
             return None
+        hd0 = w[0]
+        if ("$" in hd0 or "`" in hd0 or "\0E" in hd0) and strongest(expand(hd0, env, st)) in (TV, UV, CV):
+            bodies = [b for b in set(st.funcs.values()) | {v[0] for v in st.fdefs.values()} if _stateful_body(b)]
+            if bodies:
+                # PE-1: a command word the guard cannot resolve may name a defined function whose body moves
+                # the shell or assigns: either it did not (this state) or it did (what it changes is LOST)
+                lw = _World(st.cwd, dict(st.env), st.fdefs, None, True, False)
+                for b in bodies:
+                    _lose_state(lw, b)
+                st.adopt_worlds = [_World(st.cwd, st.env, st.fdefs, None, False, False), lw]
         sp = split_set(seg_text)
         if sp and len(w) > 1:
             w = [w[0]] + _split_words(w[1:], sp, env, st)
@@ -4494,10 +6562,17 @@ def _analyse(text, st, depth, root):
                 if not any(mk in tgt + link for mk in MARKERS):
                     st.links[strip_tail(resolve_path(link, st.cwd))] = strip_tail(resolve_path(tgt, st.cwd))
             return None
-        if base in st.funcs and base not in st.active and base in inert_functions(st.funcs):
-            return None  # nothing in the body (or what it calls) can delete or hide a command
-        if base in st.funcs and base not in st.active:
-            body = st.funcs[base]
+        # PE-1 (2026-11-13): a call runs the body defined on THIS path (st.fdefs) and the caller adopts the
+        # states the body ends in. A function defined somewhere else in the text (later, in another branch, in
+        # a string) may or may not be defined here: its body is still read, and the caller keeps both readings.
+        fd = st.fdefs.get(base)
+        maybe = fd is None and base in st.funcs
+        if maybe:
+            fd = (st.funcs[base], "brace")
+        if fd is not None and base not in st.active:
+            body, fkind = fd
+            if body == st.funcs.get(base) and not _FDIV and base in inert_functions(st.funcs):
+                return None  # nothing in the body (or what it calls) can delete, hide a command or change state
             _budget["funcs"] += 1
             if _budget["funcs"] > MAX_FUNC_EXPANSIONS:
                 raise _BudgetExhausted()  # function expansions can grow exponentially
@@ -4514,7 +6589,14 @@ def _analyse(text, st, depth, root):
                 analyse(body, ch, depth)
             finally:
                 st.active.discard(base)
+            if fkind != "sub":  # a `f() ( ... )` body runs in a subshell: nothing to adopt
+                res = _call_results(ch.out_worlds or [], st.env, body)
+                if maybe:
+                    res.append(_World(st.cwd, st.env, st.fdefs, None, False, False))
+                st.adopt_worlds = res
             return None
+        if fd is not None and _stateful_body(fd[0]):
+            _lose_state(st, fd[0])  # a recursive call: what it leaves cannot be followed (LOST)
         if base in SHELLS:
             has_c = False
             w = shnorm(w)
@@ -4539,14 +6621,21 @@ def _analyse(text, st, depth, root):
                         raw = [prev[2]] if len(prev) > 2 and prev[2] else []
                         for s in [unph(" ".join(prev[1]))] + [unph(x) for x in prev[1]] + raw:
                             analyse(s, st.child(s), depth + 1)
+                        if len(prev) > 3 and prev[3]:
+                            # PE-4 (R35): echo/printf of a value the guard cannot know writes code it cannot read
+                            st.add("U", "code computed at run time (echo/printf of a value the guard cannot know) is piped into a shell — it could contain a destructive command")
                     elif not (prev and prev[0] == "heredoc"):
                         st.add("U", "code is piped into a shell from a source the guard cannot read — it could contain a destructive command")
         elif base == "eval":
             run_string(" ".join(w[1:]), env, adopt=True, stdin=pin)
         elif base == "trap" and len(w) > 1 and not w[1].startswith("-"):
-            run_string(w[1], env)
+            run_string(w[1], env, adopt=True)
+            ran = st.adopt_worlds or []
+            cur = _World(st.cwd, st.env, st.fdefs, None, False, False)
             if _CD_WORD_RE.search(w[1]):
-                st.cwd = UV  # a trap body (DEBUG/ERR/RETURN/EXIT) runs in this shell and can move it (review round 5 M-2)
+                cur.cwd = UV  # a trap body (DEBUG/ERR/RETURN/EXIT) runs in this shell and can move it (review round 5 M-2)
+            # PE-1/PE-5: the body may run before any later command (or never): both readings
+            st.adopt_worlds = [cur] + ran
         elif INTERP_RE.fullmatch(base):
             # round 7: inline interpreter code (`python3 -c`, `perl -e`, `node -e`, `ruby -e`) that deletes a
             # tree. A literal protected argument is judged like `rm -rf <it>`; a computed argument is class V.
@@ -4591,7 +6680,6 @@ def _analyse(text, st, depth, root):
             return ("heredoc", None)
         return ("other", None)
 
-    scope, prev = [], None
     # the compound structure is needed when input can reach a statement other than through its own pipe
     frames = enc = cuts = None
     if st.stdin is not None or "<" in text or any(sp in ("|", "|&") for _t, sp in segs):
@@ -4644,114 +6732,445 @@ def _analyse(text, st, depth, root):
                 return (src_at.get(f[1]),)  # `P | { ...; }`, `P | case ... esac`, `P | while ...; done`
         return st.stdin  # the input of the function call / eval / sh -c / $( ) this text runs in
 
-    for seg_i, (seg_text, sep) in enumerate(segs):
-        stripped = strip_quoted(seg_text).strip()
-        lead = 0 if stripped.startswith("((") else len(stripped) - len(stripped.lstrip("("))
-        for _ in range(lead):
-            scope.append((st.cwd, dict(st.env)))
-        # every element of a pipeline runs in a SUBSHELL: a `cd` there does not move the shell that follows it
-        # (fix round 5, M-1). The cwd the element started with is put back.
-        h_text, h_sep, h_pipe = _alt_statement(segs, seg_i)
-        arm = h_sep == CASE_ALT_SEP and h_text is not None and not h_pipe  # the body after the last pattern
-        # an UNLABELLED bar inside a case followed by `word) ...` (labels off after a state risk, or a shape the
-        # strict reader does not model) is a case arm or a syntax error: its cwd effect is read both ways like
-        # a labelled arm's, the other way round, and its body also reads the case's input (round 3, PE-7). The
-        # case is the innermost compound opened BEFORE this statement: a compound the body opens (`(a|b) { sh; }`)
-        # does not hide it, and is recorded in armbar so its statements read the case's input too (enclosing)
-        outer = [fid for fid in enc[seg_i] if frames[fid][1] < seg_i] if enc else []
+    # ---- PE-1 / PE-5 (2026-11-13): walk the compound structure with alternative states (see _struct_tree) ----
+    tree, has_stray = _struct_tree(text, segs, info)
+    if root:
+        fnames = frozenset({a or b for a, b in _FUNC_NAME_RE.findall(text)} | set(st.funcs))
+        defs = _tree_defs(tree, []) + list(st.funcs.items())
+        _REL[0] = _relevant_names(text, segs, heredocs, defs)
+        _FDIV.clear()
+        _LP[0] = "lastpipe" in text
+        _RMAP[0], _RALL[0] = _func_summaries(defs, fnames, _REL[0])
+        _KNOWN[0] = frozenset(b for _n, b in defs)
+        _FNAMES[0] = frozenset(_RMAP[0])
+        _FDOK.clear()
+    rel = _REL[0]
+    sinfo = _seg_infos(segs, _FNAMES[0])
+    if True:  # a stray token is live-set rel (see _annotate_live), the walker joins the start state there
+        keep_all = rel & (_SPECIAL_NAMES | {"#POS", "#OLD", "OLDPWD"})
+        always = set()
+        for seg, _sep in segs:  # an alias body may be read wherever the alias is used later
+            if re.match(r"\s*alias\b", clean_segment(seg)):
+                always.update(_WREF_RE.findall(seg))
+        if root:
+            out = set()
+            for hd in heredocs:  # unquoted heredoc substitutions are read at the end (hd_worlds)
+                if not hd[2]:
+                    for inner in balanced_subst(hd[1]):
+                        out.update(_WREF_RE.findall(inner))
+                        if _WPOS_RE.search(inner):
+                            out.add("#POS")
+        else:
+            out = set(rel)  # a body or string: what the caller reads afterwards is not known here
+        _annotate_live(tree, sinfo, rel, out & rel | always, frozenset(keep_all | (always & rel)))
+    start = _World(st.cwd, st.env, st.fdefs, None, True, False)
+    pristine = _World(st.cwd, dict(st.env), st.fdefs, None, True, False) if has_stray else None
+    ctx = []          # targets of break / continue / return: {"k": "loop" | "func", "b": [...], "c": [...]}
+    ret_exits = []    # states at a `return` outside every function walked here (this text is a body)
+    replay = [0]      # > 0 while a loop body is walked a second time (its statements cost budget again)
+    ghost = [0]       # > 0 while unreachable statements are walked for their findings only
+
+    def norm(ws, live=None):
+        """Drop duplicate states (equal on every name a sensitive statement reads; at a list boundary, on every
+        such name a later statement can still read, see _annotate_live); states equal on those but different
+        on other names are merged as dead values (a later read of one is class X, see step). More than
+        MAX_WORLDS states raise _StateOverflow (run(): class X when the text has a destructive command, and the
+        degraded check)."""
+        if len(ws) < 2:
+            return ws
+        groups = {}
+        keyset = rel if live is None or not all(_fdefs_known(w.fdefs) for w in ws) else live
+        for w in ws:
+            groups.setdefault(_world_key(w, keyset), []).append(w)
+        out = []
+        for grp in groups.values():
+            first = grp[0]
+            if len(grp) > 1 and any(x.env is not first.env and _env_differs(x.env, first.env) for x in grp[1:]):
+                m = _merge_worlds(grp, dead=True)
+                m.prev = first.prev
+                out.append(m)
+            else:
+                out.append(first)
+        if len(out) > MAX_WORLDS:
+            # operator decision 2026-11-13: more states than the guard follows is never merged (a merge loses the
+            # values a later delete is judged on): the analysis stops and run() hands the text to the degraded check
+            raise _StateOverflow("the command has more alternative paths (conditional cd, assignments or "
+                                 "definitions) than the guard follows (%d)" % MAX_WORLDS)
+        return out
+
+    def bind(w):
+        if not w.oe:
+            w.env, w.oe = dict(w.env), True
+        st.cwd, st.env, st.fdefs = w.cwd, w.env, w.fdefs
+
+    def flow(word, ws):
+        """`break` / `continue` / `return` hand the states to their target; the statements after them on
+        this path do not run. A target this walk does not see (break outside a loop, return in a sourced
+        text) is not followed: the path goes on (more readings, never fewer)."""
+        if ghost[0]:
+            return []
+        for fr in reversed(ctx):
+            if fr["k"] == "loop" and word != "return":
+                fr["b" if word == "break" else "c"].extend(ws)
+                return []
+            if fr["k"] == "func":
+                if word == "return":
+                    fr["b"].extend(ws)
+                    return []
+                return ws
+        if word == "return":
+            ret_exits.extend(ws)
+            return []
+        return ws
+
+    def step(ws, k, lout=None):
+        h_text, h_sep, h_pipe = _alt_statement(segs, k)
+        si = sinfo[k]
+        seg_text, sep = segs[k]
+        # round 3 (PE-7), on top of the structure walk: an UNLABELLED bar inside a case followed by `word) ...`
+        # is a case arm or a syntax error; walk_pipe keeps both cwd readings for it (armbar), and its body reads
+        # the case's input (stdin_of). The case is the innermost compound opened BEFORE this statement
+        outer = [fid for fid in enc[k] if frames[fid][1] < k] if enc else []
         maybe_arm = (sep == "|" and h_sep == "|" and h_text is not None and not h_pipe and bool(outer)
                      and frames[outer[-1]][0] == "case" and _ALT_LAST_RE.fullmatch(h_text) is not None)
         if maybe_arm:
-            armbar.add(seg_i)
-        # h_pipe (the fallback pipe reading) puts the cwd back. Defensive (round-2 review N1, mutant RV06
-        # equivalent as far as measured): the gate and the strict reader already admit only shapes that fit
-        # _ALT_LAST_RE / _ALT_FIRST_RE, so no probe reaches h_pipe; kept as the fail-closed fallback (§11.4.124).
-        in_pipe = (h_pipe or (arm and _ALT_ARM["restore"]) or (maybe_arm and _ALT_ARM["mrestore"])
-                   or (sep in ("|", "|&") and not maybe_arm)
-                   or (seg_i + 1 < len(segs) and segs[seg_i + 1][1] in ("|", "|&")))
-        cwd_before = st.cwd
-        src_at[seg_i] = prev
-        e_sep, e_prev = h_sep, prev
+            armbar.add(k)
+        # the producer feeding this statement, for the compounds it opens (enclosing): one per path, or unknown
+        # when the paths disagree (a pipe from an unknown producer into a shell is class U: fail closed)
+        if ws:
+            ps = {repr(w.prev) for w in ws}
+            src_at[k] = ws[0].prev if len(ps) == 1 else ("other", None)
         tail = None
-        if h_text is not None and cuts is not None and cuts[seg_i] is not None and h_text == seg_text:
+        if h_text is not None and cuts is not None and cuts[k] is not None and h_text == seg_text:
             # `sh ) <<< S`: the statement is `sh`; the closer and its redirection are the subshell's
-            h_text, tail = h_text[:cuts[seg_i]], h_text[cuts[seg_i]:]
-        if h_text is not None and (enc is not None or st.stdin is not None):
-            got = stdin_of(seg_i, h_text, h_sep, maybe_arm)
-            if got is not None:
-                e_sep, e_prev = ("|", got[0]) if got else ("\n", None)
-        prev = None if h_text is None else handle(h_text, e_sep, e_prev)
-        if tail is not None:
-            handle(tail, "\n", None)  # the closer's redirection: its substitutions are still analysed
-        if (arm or maybe_arm) and st.cwd != cwd_before:
-            _ALT_ARM["mmoved" if maybe_arm else "moved"] = True  # see _ALT_ARM: run() reads the text again
-        if in_pipe:
-            st.cwd = cwd_before
-        body = stripped.lstrip("(")
-        closes = max(0, body.count(")") - body.count("("))
-        for _ in range(min(closes, len(scope))):
-            st.cwd, st.env = scope.pop()
-    for seg_text, body, quoted, stages in heredocs:
-        sw = strip_wrappers(words_of(seg_text))
-        head = os.path.basename(sw[0]) if sw else ""
-        stage_heads = []
-        for stg in stages:
-            sws = strip_wrappers(words_of(stg))
-            stage_heads.append(os.path.basename(sws[0]) if sws else "")
-        if not quoted:
-            for inner in balanced_subst(body):
-                analyse(inner, st.child(inner), depth)
-        writes_file = ">" in seg_text or head == "tee"
-        shellish = ("bash", "sh", "zsh", "dash", "ksh", "source", ".", "su", "eval")
+            h_text, tail = h_text[:cuts[k]], h_text[cuts[k]:]
+        out = []
+        for idx, w in enumerate(ws):
+            if h_text is None:
+                w.prev = None
+                out.append(w)
+                continue
+            if idx or replay[0]:
+                _budget["chars"] += len(h_text)  # the same statement analysed again for another state
+                if _over_budget():
+                    raise _BudgetExhausted()
+            bind(w)
+            cwd0 = st.cwd
+            st.adopt_worlds = None
+            hit0, _HIT[0] = _HIT[0], False
+            nf = len(st.findings)
+            try:
+                e_sep, e_prev = h_sep, w.prev
+                if enc is not None or st.stdin is not None:
+                    got = stdin_of(k, h_text, h_sep, maybe_arm)
+                    if got is not None:
+                        e_sep, e_prev = ("|", got[0]) if got else ("\n", None)
+                p = handle(h_text, e_sep, e_prev)
+                if tail is not None:
+                    handle(tail, "\n", None)  # the closer's redirection: its substitutions are still analysed
+                if _HIT[0]:
+                    if si.strict or len(st.findings) > nf:
+                        # a value merged as unused (liveness) is read where it matters: fail closed
+                        st.add("X", "the guard merged alternative values of a variable it judged unused, and this "
+                                    "statement reads it (%s) — split the command or make the assignments "
+                                    "unconditional" % h_text.strip()[:80])
+                    else:
+                        for nm in si.defs:  # what it assigns from the merged value stays merged
+                            if nm in st.env and type(st.env[nm]) is not _DeadStr:
+                                st.env[nm] = _DeadStr(st.env[nm])
+            finally:
+                _HIT[0] = hit0
+            if h_pipe:
+                st.cwd = cwd0  # read as a pipeline element (a case-alternation shape that did not fit)
+            if st.fdefs is not w.fdefs:
+                w.of = False
+            w.cwd, w.env, w.fdefs, w.prev = st.cwd, st.env, st.fdefs, p
+            res = [w]
+            if st.adopt_worlds is not None:
+                res = st.adopt_worlds
+                st.adopt_worlds = None
+                for a in res:
+                    a.prev = p
+                    if h_pipe:
+                        a.cwd = cwd0
+            m = _FLOW_RE.match(clean_segment(h_text))
+            if m:
+                res = flow(m.group(1), res)
+            out.extend(res)
+        return norm(out, lout)
 
-        def starts_shell(t):
-            ws = words_of(t)
-            if not ws:
-                return False
-            b0 = os.path.basename(ws[0])
-            if b0 in ("sudo", "doas", "pkexec", "run0") and any(x in ("--shell", "--login") or re.fullmatch(r"-[A-Za-z]*[si][A-Za-z]*", x) for x in ws[1:]):
-                return True
-            sw2 = strip_wrappers(ws)
-            h2 = os.path.basename(sw2[0]) if sw2 else ""
-            if h2 in shellish:
-                return True
-            return h2 == "xargs" and any(os.path.basename(x) in shellish for x in sw2[1:])
+    def walk_ghost(items, w):
+        ghost[0] += 1
+        try:
+            walk_list(items, [w.peek()])
+        finally:
+            ghost[0] -= 1
 
-        def subst_shell(t, owner, d=0):
-            # PE-15: a substitution body that starts a shell and reads the heredoc: any kind in a later stage or a
-            # called function (it reads that statement's input) or nested in such a body, only a >( ) in the owner
-            # (`tee >(sh) <<E`: it reads what the owner writes; the owner's $( ) and <( ) read the outer input).
-            # Deeper than the nesting limit: read as a shell (the body is analysed, fail closed)
-            if d > 40:
-                return True
-            return any((wf or not owner) and (any(starts_shell(pc) for pc in re.split(r"[;&|\n]+", inner))
-                                              or subst_shell(inner, False, d + 1))
-                       for inner, wf in balanced_subst_kinds(t))
+    def walk_list(items, ws):
+        i, n = 0, len(items)
+        while i < n:
+            j = i + 1
+            while j < n and items[j].op != ";":
+                j += 1
+            nxt = walk_andor(items[i:j], ws)
+            if not nxt and j < n:
+                walk_ghost(items[j:], ws[0])  # unreachable here: still read for its findings
+                return []
+            if j < n:
+                for x in nxt:
+                    x.prev = None  # a pipe producer matters only inside its own and-or list
+                nxt = norm(nxt, items[j].live)
+            ws, i = nxt, j
+        return ws
 
-        feeds_shell = head in shellish or starts_shell(seg_text) or any(starts_shell(t) for t in stages)
-        # a function the heredoc reaches as the owner or as a later stage (`cat <<E | g`, round 3) runs its
-        # body with the heredoc as input
-        for fh in [head] + stage_heads:
-            if feeds_shell:
-                break
-            if fh in st.funcs:
-                feeds_shell = (any(starts_shell(pc) for pc in re.split(r"[;&|\n{}]+", st.funcs[fh]))
-                               or subst_shell(st.funcs[fh], False))
-        if not feeds_shell:
-            # the `<<` may sit inside a substitution of the owner statement: `x=$(bash <<E); y=$(...)`
-            for inner in balanced_subst(seg_text):
-                if "<<" in inner and any(starts_shell(pc) for pc in re.split(r"[;&|\n]+", inner)):
-                    feeds_shell = True
+    def subsh(ws, run, keep_cwd=False):
+        """Something bash runs in a subshell (a pipeline element, an async list): nothing it does persists.
+        The reading before this fix kept its variables (and, for an async list, its directory): the result
+        is the state before it plus the state after it with the directory put back."""
+        out = []
+        for b in ws:
+            res = run([b.fork()])
+            if not keep_cwd:
+                for r in res:
+                    r.cwd = b.cwd
+            out.append(b)
+            out.extend(res)
+        return norm(out)
+
+    def walk_andor(items, ws):
+        def core(cur):
+            pipes, ops = [[items[0]]], []
+            for it in items[1:]:
+                if it.op == "|":
+                    pipes[-1].append(it)
+                else:
+                    ops.append(it.op)
+                    pipes.append([it])
+            cur = walk_pipe(pipes[0], cur)
+            for p in pipes[1:]:
+                # after && / || (or a bar only one reader labels) the pipeline may or may not run
+                cur = norm(cur + walk_pipe(p, _fork_all(cur)), p[-1].lout) if cur else cur
+            return cur
+        if items[-1].bg:
+            return subsh(ws, core)
+        return core(ws)
+
+    def walk_pipe(elems, ws):
+        if len(elems) == 1:
+            return walk_item(elems[0], ws)
+
+        def run(cur):
+            for idx, e in enumerate(elems):
+                keep = _LP[0] and idx == len(elems) - 1
+                nxt = []
+                for c in cur:
+                    cwd0 = c.cwd
+                    rs = walk_item(e, [c])
+                    if not keep:
+                        # an unlabelled case arm (step, maybe_arm, round 3 PE-7) is an arm or a syntax error: its
+                        # cwd may be kept (an arm) as well as put back (a pipeline element)
+                        kept = ([r.peek() for r in rs if r.cwd != cwd0]
+                                if isinstance(e, _SStmt) and e.k in armbar else [])
+                        for r in rs:
+                            r.cwd = cwd0  # each element is a subshell
+                        rs = rs + kept
+                    nxt.extend(rs)
+                if not nxt:
+                    if idx + 1 < len(elems):
+                        walk_ghost(elems[idx + 1:], cur[0])
+                    return []
+                cur = norm(nxt)
+            return cur
+        return subsh(ws, run, keep_cwd=True)
+
+    def walk_loop(it, ws):
+        c0 = walk_list(it.cond, ws)
+        exits, brks = list(c0), []
+
+        def body_pass(cur):
+            fr = {"k": "loop", "b": [], "c": []}
+            ctx.append(fr)
+            try:
+                r = walk_list(it.body, cur)
+            finally:
+                ctx.pop()
+            brks.extend(fr["b"])
+            return norm(r + fr["c"])
+        c1 = walk_list(it.cond, body_pass(_fork_all(c0))) if c0 else []
+        exits.extend(c1)
+        k0 = {_world_key(w, rel) for w in c0}
+        if c1 and any(_world_key(w, rel) not in k0 for w in c1):
+            replay[0] += 1
+            try:
+                c2 = walk_list(it.cond, body_pass(_fork_all(c1)))
+            finally:
+                replay[0] -= 1
+            exits.extend(c2)
+            k1 = k0 | {_world_key(w, rel) for w in c1}
+            if any(_world_key(w, rel) not in k1 for w in c2):
+                # the second pass still reached new states. When only COMBINATIONS of already-seen values
+                # grow (option parsing: each pass sets another variable to one of its few values), the
+                # product of the seen values is a candidate invariant: it holds when one more pass from
+                # every combination reaches no state outside it, and then every pass of the loop stays in
+                # it. Otherwise (a value that keeps changing: a relative cd, an accumulator the guard must
+                # read) the loop is not followed. Operator decision 2026-11-13: no widening to LOST; the
+                # text goes to the degraded check (run())
+                inv = _loop_invariant(c0 + c1 + c2, rel)
+                if inv is None:
+                    raise _StateOverflow("a loop changes the state on every pass the guard follows (2)")
+                kinv = {_world_key(w, rel) for w in inv}
+                replay[0] += 1
+                try:
+                    c3 = walk_list(it.cond, body_pass(_fork_all(inv)))
+                finally:
+                    replay[0] -= 1
+                if any(_world_key(w, rel) not in kinv for w in c3):
+                    raise _StateOverflow("a loop changes the state on every pass the guard follows (2)")
+                exits.extend(inv)
+                exits.extend(c3)
+        return norm(exits + brks, it.lout)
+
+    def walk_case(it, ws):
+        base = walk_list(it.hdr, ws)
+        outs, fall, testing = list(base), [], []
+        for body, term in it.arms:
+            r = walk_list(body, _fork_all(base) + fall + _fork_all(testing))
+            fall = []
+            if term == ";&":
+                fall = r          # falls through into the next arm's body
+            else:
+                outs.extend(r)
+                if term == ";;&":
+                    testing = norm(testing + r)  # goes on testing the next patterns
+        return norm(outs + fall, it.lout)
+
+    def walk_def(it, ws):
+        # the body runs only when the function is called: read it now for its findings (with the state of
+        # each path here), then put that state back and record the definition
+        fr = {"k": "func", "b": [], "c": []}
+        ctx.append(fr)
+        try:
+            walk_list(it.items, [w.peek() for w in ws])
+        finally:
+            ctx.pop()
+        val = (it.body_text, it.dkind or "brace")
+        if st.funcs.get(it.name) != it.body_text:
+            _FDIV.add(it.name)
+        made = {}
+        for w in ws:
+            nd = made.get(id(w.fdefs))
+            if nd is None:
+                nd = dict(w.fdefs)
+                nd[it.name] = val
+                nd = made[id(w.fdefs)] = _fd_intern(nd, w.fdefs, it.name)
+            w.fdefs, w.of = nd, False
+        return ws
+
+    def walk_item(it, ws):
+        if isinstance(it, _SStmt):
+            return step(ws, it.k, it.lout)
+        kind = it.kind
+        if kind == "brace":
+            r = walk_list(it.items, ws)
+        elif kind == "sub":
+            r = []
+            for b in ws:
+                inner = walk_list(it.items, [b.fork()])
+                if inner:
+                    ps = {repr(x.prev) for x in inner}
+                    b.prev = inner[0].prev if len(ps) == 1 else ("other", None)
+                r.append(b)
+            r = norm(r, it.lout)
+        elif kind == "if":
+            cur, outs = ws, []
+            for cond, body in it.branches:
+                c = walk_list(cond, cur)
+                outs.extend(walk_list(body, _fork_all(c)))
+                cur = c
+            outs.extend(walk_list(it.else_, cur) if it.else_ is not None else cur)
+            r = norm(outs, it.lout)
+        elif kind == "case":
+            r = walk_case(it, ws)
+        elif kind == "loop":
+            r = walk_loop(it, ws)
+        elif kind == "def":
+            r = walk_def(it, ws)
+        else:  # a structure token that does not match: the text before it may not have run
+            r = norm(ws + [pristine.peek()]) if pristine is not None else ws
+        if it.tail and r:
+            r = walk_list(it.tail, r)
+        return r
+
+    final = walk_list(tree, [start])
+    outw = norm(final + ret_exits) if ret_exits else final
+    if not outw:
+        outw = [start.peek()]
+    for hw in (outw if heredocs else ()):  # every state (at most MAX_WORLDS): no merge
+        bind(hw)
+        for seg_text, body, quoted, stages in heredocs:
+            sw = strip_wrappers(words_of(seg_text))
+            head = os.path.basename(sw[0]) if sw else ""
+            stage_heads = []
+            for stg in stages:
+                sws = strip_wrappers(words_of(stg))
+                stage_heads.append(os.path.basename(sws[0]) if sws else "")
+            if not quoted:
+                for inner in balanced_subst(body):
+                    analyse(inner, st.child(inner), depth)
+            writes_file = ">" in seg_text or head == "tee"
+            shellish = ("bash", "sh", "zsh", "dash", "ksh", "source", ".", "su", "eval")
+
+            def starts_shell(t):
+                ws = words_of(t)
+                if not ws:
+                    return False
+                b0 = os.path.basename(ws[0])
+                if b0 in ("sudo", "doas", "pkexec", "run0") and any(x in ("--shell", "--login") or re.fullmatch(r"-[A-Za-z]*[si][A-Za-z]*", x) for x in ws[1:]):
+                    return True
+                sw2 = strip_wrappers(ws)
+                h2 = os.path.basename(sw2[0]) if sw2 else ""
+                if h2 in shellish:
+                    return True
+                return h2 == "xargs" and any(os.path.basename(x) in shellish for x in sw2[1:])
+
+            def subst_shell(t, owner, d=0):
+                # PE-15: a substitution body that starts a shell and reads the heredoc: any kind in a later stage or a
+                # called function (it reads that statement's input) or nested in such a body, only a >( ) in the owner
+                # (`tee >(sh) <<E`: it reads what the owner writes; the owner's $( ) and <( ) read the outer input).
+                # Deeper than the nesting limit: read as a shell (the body is analysed, fail closed)
+                if d > 40:
+                    return True
+                return any((wf or not owner) and (any(starts_shell(pc) for pc in re.split(r"[;&|\n]+", inner))
+                                                  or subst_shell(inner, False, d + 1))
+                           for inner, wf in balanced_subst_kinds(t))
+
+            feeds_shell = head in shellish or starts_shell(seg_text) or any(starts_shell(t) for t in stages)
+            # a function the heredoc reaches as the owner or as a later stage (`cat <<E | g`, round 3) runs its
+            # body with the heredoc as input
+            for fh in [head] + stage_heads:
+                if feeds_shell:
                     break
-        psub_shell = subst_shell(seg_text, True) or any(subst_shell(t, False) for t in stages)
-        if head in ("cat", "tee") and writes_file and not psub_shell:
-            dest = heredoc_dest(seg_text, head)
-            if scriptish(dest, body):
-                code = script_text(dest, body, extless_is_script=True)
-                code = body if code is None else code
-                analyse(code, st.child(code, fresh=True), depth + 1)
-        elif feeds_shell or psub_shell:
-            analyse(body, st.child(body, fresh=True), depth + 1)
+                if fh in st.funcs:
+                    feeds_shell = (any(starts_shell(pc) for pc in re.split(r"[;&|\n{}]+", st.funcs[fh]))
+                                   or subst_shell(st.funcs[fh], False))
+            if not feeds_shell:
+                # the `<<` may sit inside a substitution of the owner statement: `x=$(bash <<E); y=$(...)`
+                for inner in balanced_subst(seg_text):
+                    if "<<" in inner and any(starts_shell(pc) for pc in re.split(r"[;&|\n]+", inner)):
+                        feeds_shell = True
+                        break
+            psub_shell = subst_shell(seg_text, True) or any(subst_shell(t, False) for t in stages)
+            if head in ("cat", "tee") and writes_file and not psub_shell:
+                dest = heredoc_dest(seg_text, head)
+                if scriptish(dest, body):
+                    code = script_text(dest, body, extless_is_script=True)
+                    code = body if code is None else code
+                    analyse(code, st.child(code, fresh=True), depth + 1)
+            elif feeds_shell or psub_shell:
+                analyse(body, st.child(body, fresh=True), depth + 1)
+    st.out_worlds = outw
+    # every caller that follows states reads out_worlds; the state left bound here is read by nothing
+    bind(outw[0])
 
 
 def heredoc_dest(seg_text, head):
@@ -4865,6 +7284,7 @@ def run(payload):
     tool = payload.get("tool_name", "")
     ti = payload.get("tool_input", {}) or {}
     texts = []
+    _DEST_NAME[0] = ""
     if tool == "Bash":
         cmd = ti.get("command", "")
         if not isinstance(cmd, str):
@@ -4885,6 +7305,7 @@ def run(payload):
             if not head:  # file unreadable: the text being replaced is the best available context
                 olds = [str(e.get("old_string", "")) for e in ti.get("edits", []) or []] if tool == "MultiEdit" else [str(ti.get("old_string", ""))]
                 head = next((o for o in olds if SHEBANG_SHELL_RE.match(o)), "")
+        _DEST_NAME[0] = posixpath.basename(path) if isinstance(path, str) else ""
         text = script_text(path, body, head)
         if text is not None:
             texts.append(text)
@@ -4903,21 +7324,16 @@ def run(payload):
     _SCRIPT_TEXT[0] = "\n".join(texts)
     for t in texts:
         st = State(t, findings=findings, markers=markers, cwd=start_cwd)
-        _ALT_ARM.update(restore=False, mrestore=True, moved=False, mmoved=False)
         try:
             analyse(t, st)
-            # a case-arm body moved the cwd: also read the text with the other choice for each kind of arm
-            # (see _ALT_ARM). Only findings the earlier readings did not report are added.
-            again = []
-            if _ALT_ARM["moved"] or _ALT_ARM["mmoved"]:
-                again.append((True, False))
-            if _ALT_ARM["moved"] and _ALT_ARM["mmoved"]:
-                again += [(False, False), (True, True)]
-            for restore, mrestore in again:
-                _ALT_ARM.update(restore=restore, mrestore=mrestore)
-                extra = []
-                analyse(t, State(t, findings=extra, markers=[], cwd=start_cwd))
-                findings.extend(f for f in dict.fromkeys(extra) if f not in findings)
+        except _StateOverflow as exc:
+            # operator decision 2026-11-13: fail closed through the existing degraded check, never overridable
+            _budget["hit"] = True
+            if destructive_text(t):
+                findings.append(("X", "%s, and it contains a destructive command — the guard does not merge them "
+                                      "(fail closed); split the command or make the state changes unconditional"
+                                      % exc.why))
+            fallback_scan(t, State(t, findings=findings, markers=[]), exc.why)
         except _BudgetExhausted:
             _budget["hit"] = True
             fallback_scan(t, State(t, findings=findings, markers=[]),
@@ -4925,7 +7341,8 @@ def run(payload):
         except Exception as exc:  # an analysis bug must never allow an uninspected command
             findings.append(("X", "internal failure in the guard (%s: %s) — the command was not fully inspected; blocked (fail closed)" % (type(exc).__name__, exc)))
             fallback_scan(t, State(t, findings=findings, markers=[]), "the full analysis failed")
-        _ALT_ARM.update(restore=False, mrestore=True)
+    # a statement read once per alternative state (PE-1/PE-5) reports the same finding once
+    findings[:] = list(dict.fromkeys(findings))
     if not findings:
         return 0
     if _budget["hit"]:
