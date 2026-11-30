@@ -27,7 +27,7 @@
   },
   "§11.4.10": {
    "file": "progressive/rules/11.4.10.md",
-   "hash": "sha256:9d5efdad3f40cc9c1ea88760fbac3c00cb9b44b5d4bfab5b045f86d80d8f1613",
+   "hash": "sha256:c9603e62ff4ec2056d83d4764525dbdabd5c5c3ec9a12b3325d987a83044ca51",
    "line_end": 827,
    "line_start": 714
   },
@@ -1329,7 +1329,7 @@
   },
   "§11.4.30": {
    "file": "progressive/rules/11.4.30.md",
-   "hash": "sha256:040cb0471838ada6dcca6859e24c27d75ec0ed7d73826c1e6e902333014f2834",
+   "hash": "sha256:f7eda19962f3370c9b949ad892da53f74258f42f465fe8c948a54117189ea54d",
    "line_end": 2335,
    "line_start": 2204
   },
@@ -1341,7 +1341,7 @@
   },
   "§11.4.301": {
    "file": "progressive/rules/11.4.301.md",
-   "hash": "sha256:9ae3a43ae95dcd6c4f30a8e82b4091e7e38b61310152cf87fbad6910d648ff0e",
+   "hash": "sha256:cc96d1698d5ed4fa43a3b9363efcd6dfa6cea221200906800f64269bee9cb980",
    "line_end": 13219,
    "line_start": 13181
   },
@@ -1876,5 +1876,5 @@
  },
  "schema_version": 1,
  "source": "Constitution.md",
- "source_sha256": "e416af6f688d1694ee22cd04c0b9cd29485a7d8162f48391c8c904bc7e2a1317"
+ "source_sha256": "2a7907431378890e55b851c65174397a085aa4387dcb6b28b7ff570f8cb61dd6"
 }
