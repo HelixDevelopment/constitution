@@ -29,6 +29,7 @@
 
 **R22 (2026-11-07, §11.4.298):** `OWED-GATE-185` (`CM-RELEASE-GATE-PER-PRODUCT`) registered in `gate_ledger_deferrals.tsv` in the same change that named it in §11.4.298; section after the §11.4.297 section.
 **R24 (2026-11-24, §11.4.299):** `OWED-GATE-187` (`CM-UPSTREAM-PARITY-AFTER-MERGE`) registered in `gate_ledger_deferrals.tsv` in the same change that named it in §11.4.299.
+**R25 (2026-11-30, §11.4.301):** `OWED-GATE-189` (`CM-SENSITIVE-DATA-IN-PRIVATE-SUBMODULE`), `OWED-GATE-190` (`CM-PRIVATE-SUBMODULE-VISIBILITY-READBACK`), `OWED-GATE-191` (`CM-SECRETS-ABSENT-FAILS-CLOSED`) and `OWED-GATE-192` (`CM-SENSITIVE-INVENTORY-BY-NAME-ONLY`) registered in `gate_ledger_deferrals.tsv` in the same change that named them in §11.4.301.
 
 **R23 (2026-11-07, §11.4.297 audit fixes):** the `OWED-GATE-182` contract now also requires a source-correctness GO recorded for the merged head and the remote base tip, fetched right before the merge, to be an ancestor of the merged head (§11.4.297(C)(2)(a) and (g)); two paired mutations added to match. No row added or removed.
 
@@ -1114,6 +1115,28 @@ The item-level gate named in §11.4.298 is registered as a deferral in the same 
   - **Must assert:** (per §11.4.300(C)/(D)/(E)) every mapped workable item exists on every derived tracker with matching hash, label and state; no private item maps to a public or undetermined tracker; no duplicate key; an unverified leg is UNCONFIRMED; verdict 0/1/2 with 2 never a pass
   - **Blocked on:** the engine, adapters, verifier and CLI are delivered (`scripts/issue_sync/`, `scripts/verify_issues_sync.sh`; the anchor-level gate `CM-ISSUE-SYNC-VERIFIER-PROOF` proves the verifier logic on a test double and is NOT this gate); what remains is the per-consumer declaration (consumer DATA) and a recorded live create plus read-back per host (`config/forge/issue_sync_proven.tsv` is empty until then)
   - **Paired §1.1 mutation:** deleted tracker issue, edited title, wrongly closed issue, duplicate key, private-to-public mapping, stripped footer, unset token, 429 everywhere, corrupt hash each MUST flip the verdict
+
+### §11.4.301 sensitive data in a private nested submodule (registered 2026-11-30)
+
+- **OWED-GATE-189** — `CM-SENSITIVE-DATA-IN-PRIVATE-SUBMODULE`
+  - **Must assert:** (per §11.4.301(A)/(E)/(G)) no item of a declared sensitive-data class in the tracked tree of any public repository or in history about to be pushed to a non-private upstream; the scan is control-needled (§11.4.273); local-only commits cleaned per §11.4.301(H)(2) before a push; the public repository holds the gitlink, `.gitmodules` entry, `helix-deps.yaml` entry and declaration, never the data; reports carry names, never values
+  - **Blocked on:** the sensitive-data classes, the declaration and the scanner are consuming-project DATA
+  - **Paired §1.1 mutation:** a synthetic secret placed in the public tree; the gate MUST FAIL
+
+- **OWED-GATE-190** — `CM-PRIVATE-SUBMODULE-VISIBILITY-READBACK`
+  - **Must assert:** (per §11.4.301(B)/(F)) every declared upstream of the private submodule read back `PRIVATE` from its platform before the first add and before and after every push, recorded with platform, repository, answer and time; `NOT-PRIVATE` and `UNKNOWN` before a push refuse; a non-`PRIVATE` reading after a push opens a §11.4.301(H) incident; local and offline steps report the last reading and never refuse on it
+  - **Blocked on:** the platform queries and credentials are consuming-project DATA; per-platform support for a read-only visibility query is UNCONFIRMED
+  - **Paired §1.1 mutation:** one upstream answering public, or not answering, before or after a push; the gate MUST FAIL; golden-FALSE: an offline local build with no fresh reading
+
+- **OWED-GATE-191** — `CM-SECRETS-ABSENT-FAILS-CLOSED`
+  - **Must assert:** (per §11.4.301(C)/(D)) every declared step that needs sensitive data refuses non-zero with a named reason when the private submodule is absent or a key cannot be decrypted, and never succeeds on a fallback (plaintext copy, public-tree value, default, debug key, stub); decrypted material only in memory or a 0600 tmpfs file removed after the step; a clone without access recognised as absent by access, so §11.4.233(G), §11.4.299(F)/(H) and §11.4.31 name the declared private submodule instead of failing the whole clone; SKIP recorded outside any enforcing closed-set helper with marker `no-closed-set-code` and cause `credentials_absent` (not a §11.4.69 code), never a PASS, or a non-zero exit where the runner cannot record it
+  - **Blocked on:** the steps are consuming-project DATA; the absent-by-access state needs changes to the §11.4.233(G), §11.4.299(F)/(H) and §11.4.31 instruments
+  - **Paired §1.1 mutation:** the private submodule removed before a signing step that then succeeds on a fallback key, or decrypted key material left on persistent disk; the gate MUST FAIL; golden-FALSE: a clone without access that refuses only the declared sensitive steps and names them
+
+- **OWED-GATE-192** — `CM-SENSITIVE-INVENTORY-BY-NAME-ONLY`
+  - **Must assert:** (per §11.4.301(E)/(G)) the inventory and every report, gate output and evidence file carry names, classes, paths and commit ranges only, never a value, and each inventoried item has a tracked migration item
+  - **Blocked on:** the inventory location and format are consuming-project DATA
+  - **Paired §1.1 mutation:** a value written into the inventory; the gate MUST FAIL
 
 ### Follow-up: duplicate deferral IDs accepted by the ledger ratchet (recorded 2026-10-28, not a gate)
 
