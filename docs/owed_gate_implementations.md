@@ -1119,19 +1119,19 @@ The item-level gate named in §11.4.298 is registered as a deferral in the same 
 ### §11.4.301 sensitive data in a private nested submodule (registered 2026-11-30)
 
 - **OWED-GATE-189** — `CM-SENSITIVE-DATA-IN-PRIVATE-SUBMODULE`
-  - **Must assert:** (per §11.4.301(A)/(E)/(G)) no item of a declared sensitive-data class in the tracked tree of any public repository or in history about to be pushed to a non-private upstream; the scan is control-needled (§11.4.273); the public repository holds only the gitlink; reports carry names, never values
+  - **Must assert:** (per §11.4.301(A)/(E)/(G)) no item of a declared sensitive-data class in the tracked tree of any public repository or in history about to be pushed to a non-private upstream; the scan is control-needled (§11.4.273); local-only commits cleaned per §11.4.301(H)(2) before a push; the public repository holds the gitlink, `.gitmodules` entry, `helix-deps.yaml` entry and declaration, never the data; reports carry names, never values
   - **Blocked on:** the sensitive-data classes, the declaration and the scanner are consuming-project DATA
   - **Paired §1.1 mutation:** a synthetic secret placed in the public tree; the gate MUST FAIL
 
 - **OWED-GATE-190** — `CM-PRIVATE-SUBMODULE-VISIBILITY-READBACK`
-  - **Must assert:** (per §11.4.301(B)/(F)) every declared upstream of the private submodule read back `PRIVATE` from its platform before the first add, before every push and at every pre-build run that needs it, recorded with platform, repository, answer and time; `NOT-PRIVATE` and `UNKNOWN` refuse
+  - **Must assert:** (per §11.4.301(B)/(F)) every declared upstream of the private submodule read back `PRIVATE` from its platform before the first add and before and after every push, recorded with platform, repository, answer and time; `NOT-PRIVATE` and `UNKNOWN` before a push refuse; a non-`PRIVATE` reading after a push opens a §11.4.301(H) incident; local and offline steps report the last reading and never refuse on it
   - **Blocked on:** the platform queries and credentials are consuming-project DATA; per-platform support for a read-only visibility query is UNCONFIRMED
-  - **Paired §1.1 mutation:** one upstream answering public, or not answering; the gate MUST FAIL
+  - **Paired §1.1 mutation:** one upstream answering public, or not answering, before or after a push; the gate MUST FAIL; golden-FALSE: an offline local build with no fresh reading
 
 - **OWED-GATE-191** — `CM-SECRETS-ABSENT-FAILS-CLOSED`
-  - **Must assert:** (per §11.4.301(C)/(D)) every declared step that needs sensitive data refuses non-zero with a named reason when the private submodule is absent or a key cannot be decrypted, and never succeeds on a fallback (plaintext copy, public-tree value, default, debug key, stub)
-  - **Blocked on:** the steps are consuming-project DATA
-  - **Paired §1.1 mutation:** the private submodule removed before a signing step that then succeeds on a fallback key; the gate MUST FAIL; golden-FALSE: a public clone that builds its non-sensitive parts and names the refused steps
+  - **Must assert:** (per §11.4.301(C)/(D)) every declared step that needs sensitive data refuses non-zero with a named reason when the private submodule is absent or a key cannot be decrypted, and never succeeds on a fallback (plaintext copy, public-tree value, default, debug key, stub); decrypted material only in memory or a 0600 tmpfs file removed after the step; a clone without access recognised as absent by access, so §11.4.233(G), §11.4.299(F)/(H) and §11.4.31 name the declared private submodule instead of failing the whole clone; SKIP cause `credentials_absent` in the description, not a §11.4.69 code
+  - **Blocked on:** the steps are consuming-project DATA; the absent-by-access state needs changes to the §11.4.233(G), §11.4.299(F)/(H) and §11.4.31 instruments
+  - **Paired §1.1 mutation:** the private submodule removed before a signing step that then succeeds on a fallback key, or decrypted key material left on persistent disk; the gate MUST FAIL; golden-FALSE: a clone without access that refuses only the declared sensitive steps and names them
 
 - **OWED-GATE-192** — `CM-SENSITIVE-INVENTORY-BY-NAME-ONLY`
   - **Must assert:** (per §11.4.301(E)/(G)) the inventory and every report, gate output and evidence file carry names, classes, paths and commit ranges only, never a value, and each inventoried item has a tracked migration item
