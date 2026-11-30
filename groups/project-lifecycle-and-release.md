@@ -1960,3 +1960,4 @@ Classification: universal (§11.4.17) — no repository, account, host or projec
 **Canonical authority:** constitution submodule [`Constitution.md`](Constitution.md) §11.4.300.
 
 **Non-compliance is a release blocker. No escape hatch — no `--mirror-private-to-public`, `--skip-redaction`, `--tracker-wins`, `--assume-visibility-public`, `--count-unconfirmed-as-synced`, `--skip-issue-readback`, `--enable-by-default` flag exists.**
+
