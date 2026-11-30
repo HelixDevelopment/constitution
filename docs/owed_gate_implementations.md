@@ -29,6 +29,7 @@
 
 **R22 (2026-11-07, §11.4.298):** `OWED-GATE-185` (`CM-RELEASE-GATE-PER-PRODUCT`) registered in `gate_ledger_deferrals.tsv` in the same change that named it in §11.4.298; section after the §11.4.297 section.
 **R24 (2026-11-24, §11.4.299):** `OWED-GATE-187` (`CM-UPSTREAM-PARITY-AFTER-MERGE`) registered in `gate_ledger_deferrals.tsv` in the same change that named it in §11.4.299.
+**R25 (2026-12-01, §11.4.301):** `OWED-GATE-189` (`CM-EVERY-SPOTTED-ISSUE-FIXED`) registered in `gate_ledger_deferrals.tsv` in the same change that named it in §11.4.301; section after the `OWED-GATE-188` entry.
 
 **R23 (2026-11-07, §11.4.297 audit fixes):** the `OWED-GATE-182` contract now also requires a source-correctness GO recorded for the merged head and the remote base tip, fetched right before the merge, to be an ancestor of the merged head (§11.4.297(C)(2)(a) and (g)); two paired mutations added to match. No row added or removed.
 
@@ -1114,6 +1115,13 @@ The item-level gate named in §11.4.298 is registered as a deferral in the same 
   - **Must assert:** (per §11.4.300(C)/(D)/(E)) every mapped workable item exists on every derived tracker with matching hash, label and state; no private item maps to a public or undetermined tracker; no duplicate key; an unverified leg is UNCONFIRMED; verdict 0/1/2 with 2 never a pass
   - **Blocked on:** the engine, adapters, verifier and CLI are delivered (`scripts/issue_sync/`, `scripts/verify_issues_sync.sh`; the anchor-level gate `CM-ISSUE-SYNC-VERIFIER-PROOF` proves the verifier logic on a test double and is NOT this gate); what remains is the per-consumer declaration (consumer DATA) and a recorded live create plus read-back per host (`config/forge/issue_sync_proven.tsv` is empty until then)
   - **Paired §1.1 mutation:** deleted tracker issue, edited title, wrongly closed issue, duplicate key, private-to-public mapping, stripped footer, unset token, 429 everywhere, corrupt hash each MUST flip the verdict
+
+### §11.4.301 every spotted issue is fixed, never left behind (registered 2026-12-01)
+
+- **OWED-GATE-189** — `CM-EVERY-SPOTTED-ISSUE-FIXED`
+  - **Must assert:** (per §11.4.301(B)/(C)/(E)) every hand-back, review, audit and session report ends with a findings list whose every entry names an existing workable-item id; no item spotted under §11.4.301 is closed in a state outside the closed list of §11.4.301(C); `scripts/sync/verify_unmerged_have_prs.sh` exits 0 for the root and every own-org submodule of the fleet at the release seam
+  - **Blocked on:** the report formats, the tracker, the fleet list and the open pull-request source are consuming-project DATA; the constitution ships the read-only instrument `scripts/sync/verify_unmerged_have_prs.sh` and its paired test, not the project's report parser or tracker hook
+  - **Paired §1.1 mutation:** a findings entry without an item id, an item closed as `tracked` or `out of scope`, and a remote branch outside `main` with no open pull request and no exemption each MUST make the gate FAIL (the instrument's own cases: `scripts/gates/cm_unmerged_have_prs_mutation_test.sh`, U1 to U21)
 
 ### Follow-up: duplicate deferral IDs accepted by the ledger ratchet (recorded 2026-10-28, not a gate)
 
