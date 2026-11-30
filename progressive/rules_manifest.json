@@ -1,5 +1,5 @@
 {
- "anchor_count": 311,
+ "anchor_count": 312,
  "rules": {
   "§10": {
    "file": "progressive/rules/10.md",
@@ -1336,8 +1336,14 @@
   "§11.4.300": {
    "file": "progressive/rules/11.4.300.md",
    "hash": "sha256:dc22626d97e4832b275c9bd1e3d0a619bd29220e67097715ab2431f556a3a878",
-   "line_end": 13174,
+   "line_end": 13175,
    "line_start": 13146
+  },
+  "§11.4.301": {
+   "file": "progressive/rules/11.4.301.md",
+   "hash": "sha256:4eeec093e7cf4c33853b3425578d765426d1ae9a6547535bbc8b1be521c0ed7b",
+   "line_end": 13212,
+   "line_start": 13176
   },
   "§11.4.31": {
    "file": "progressive/rules/11.4.31.md",
@@ -1870,5 +1876,5 @@
  },
  "schema_version": 1,
  "source": "Constitution.md",
- "source_sha256": "fbcc519647e77b666e312ea138c2a2ef28c74dfcfa3db6e5594221da1c8d06d8"
+ "source_sha256": "143d7c1ffaaea8f624bf295c3723a7392a02318be02678f87e55f4f4d224d5ed"
 }

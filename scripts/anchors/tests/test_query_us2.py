@@ -103,8 +103,9 @@ def test_filter_by_classification_matches_plain_yaml_list_comprehension():
         # Re-measured 2026-11-24 (§11.4.299 merged-is-not-delivered-until-pushed added,
         # "Classification: universal (§11.4.17)"): universal 196 -> 197 = +1.
         # Re-measured 2026-11-24 (§11.4.300 workable-items issue mirror added, "Classification: universal (§11.4.17)"): universal 197 -> 198 = +1.
-        assert len(universal) == 198, (
-            f"expected exactly 198 anchors whose source TEXT genuinely states "
+        # Re-measured 2026-11-30 (§11.4.301 sensitive data only in a private nested submodule added, "Classification: universal (§11.4.17)"): universal 198 -> 199 = +1.
+        assert len(universal) == 199, (
+            f"expected exactly 199 anchors whose source TEXT genuinely states "
             f"'universal' (independently re-measured), got {len(universal)} — "
             f"if this grew, check whether 'unstated' anchors are leaking back in"
         )
