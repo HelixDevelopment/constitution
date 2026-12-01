@@ -396,9 +396,14 @@ for f in CLAUDE.md AGENTS.md QWEN.md GEMINI.md; do
     expect_red "mirror loses the hosted-static limit: $f" "FAIL  mirror $f: block names the hosted-static relaxation and its limit"
     fresh; mut carrier-sub "$f" "$N" 'a check that cannot run is never a pass' '@@'
     expect_red "mirror loses the hosted-static fail-closed rule: $f" "FAIL  mirror $f: block names the hosted-static fail-closed rule"
-    fresh; mut carrier-sub "$f" "$N" "(never restored over a removed vulnerability or exposed material without the operator's recorded decision)" ''
+    fresh; mut carrier-sub "$f" "$N" "(never restored over a removed vulnerability or exposed material without the operator's recorded decision naming this candidate)" ''
     expect_red "mirror loosens the hosted-static failure rule: $f" "FAIL  mirror $f: block names the hosted-static failure rule"
 done
+
+# reviewer round 3, adopted as mutations (§11.4.276(D))
+hs_pin 'H-weak-r3-B1 first-baseline upload of a tree with failed tests' ', and only of a tree in whose (H5) run every test is `PASS`' ', whatever the results of its (H5) run'
+hs_pin 'H-weak-r3-B2 re-upload after an unestablished non-pass' 'while the cause is not established there is no such admission or upload.' 'where the cause is not established the same admission may be repeated.'
+hs_pin 'H-weak-r3-nb3 a stopped run restarted drops its FAIL' 'a `FAIL` it has shown stands for that tree whether or not the run completed' 'only a completed run counts'
 
 # ── RED: the four mirrors ────────────────────────────────────────────────────
 for f in CLAUDE.md AGENTS.md QWEN.md GEMINI.md; do

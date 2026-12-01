@@ -185,8 +185,8 @@ CLAUSES=(
 # pinned as its whole paragraph (the lines between two blank lines or headings around the marker line), so a sentence
 # added on the line after the note, or on the line before it, with no blank line between, is pinned text too (audit 3
 # of 2026-11-07, B1: a pin of the marker line alone let a continuation line through).
-PIN_CANON='aba386807ecf95b4d17ec053bb2085e17e80cd62d4cac3163663d6c56d05442e'       # the §11.4.298 block of Constitution.md
-PIN_CARRIER='07643f8460c699d5d26a5e7e5c4886cfd39b7f8fa1218041933666c50fbbfffb'     # the §11.4.298 block of each mirror (CLAUDE.md, AGENTS.md, QWEN.md, GEMINI.md)
+PIN_CANON='03b3a69916887555f6815b3820b9d2d9fc70f33c8c410f93fca0fef1094f598e'       # the §11.4.298 block of Constitution.md
+PIN_CARRIER='cdb473a5f93b79749101c85429b69848ff823b7893e867d66700b6fd4830a37a'     # the §11.4.298 block of each mirror (CLAUDE.md, AGENTS.md, QWEN.md, GEMINI.md)
 PIN_NOTE_293='e9d1cf2e393560c04e5e8873270692ca3364de23acbe1f0b823ae97911eb6724'    # the paragraph of the "Refinement note (2026-11-07, release gate)." of §11.4.293
 PIN_NOTE_HS_289='3085c43727c8a41310e309d66660cfd9e0f7e91d9ee57a2931d1b7f6902d0d68'  # the paragraph of the "Refinement note (2026-12-01, hosted static files)." of §11.4.289
 PIN_NOTE_HS_293='ce0fa795f326186b73265aa52ec30d2f11820db792052a15c1982595e6fdde7e'  # the same note of §11.4.293
@@ -386,12 +386,17 @@ MARKERS=(
     'Such a record applies only while the product has no baseline'
     'when a condition of (H3) or of ADMISSION is shown not to have held for it'
     'A recorded operator order that (H3) admits can take the product out of publication from any row'
-    '| all of (H7) passed by the deadline | closed, released: the uploaded tree is the baseline (a first-baseline upload: accepted, not released) |'
+    '| not failed, and all of (H7) passed by the deadline | closed, released: the uploaded tree is the baseline (a first-baseline upload: accepted, not released) |'
     '| failed otherwise, with a baseline, restoration possible and not forbidden | one restoration; or, only where the operator decision of (H3) allows it instead, or another one that (H3) admits orders it, taking the product out of publication |'
     '| failed otherwise, with restoration forbidden or impossible, or with no baseline (a first-baseline upload) | the product is taken out of publication |'
     '| restoration with any other result of (a) or (b) | the product is taken out of publication |'
     '| taking out of publication, not yet shown done | stays open: it is pursued until shown done, the operator is told (§11.4.66), and nothing is uploaded |'
     'OWED-GATE-189'
+    'and only of a tree in whose (H5) run every test is `PASS`'
+    'a destructive or not-served test has no exception'
+    'is uploaded again only with a new whole admission (or a new first-baseline record) that names that failure and its established cause, fixed outside the tree'
+    'while the cause is not established there is no such admission or upload'
+    'a `FAIL` it has shown stands for that tree whether or not the run completed'
 )
 for m in "${MARKERS[@]}"; do
     chk "canon: block carries marker '$m'" has "$BLK" "$m"
@@ -442,7 +447,7 @@ for f in CLAUDE.md AGENTS.md QWEN.md GEMINI.md; do
     chk "mirror $f: block names the one-point amendment of §11.4.293(F)" has "$CB" "no tag of any class without the live run"
     chk "mirror $f: block names the hosted-static relaxation and its limit" has "$CB" "never proves a run on the provider's hardware"
     chk "mirror $f: block names the hosted-static fail-closed rule" has "$CB" "a check that cannot run is never a pass"
-    chk "mirror $f: block names the hosted-static failure rule" has "$CB" "is at once restored to the previous tree, once, or the product is withdrawn (never restored over a removed vulnerability or exposed material without the operator's recorded decision), untagged"
+    chk "mirror $f: block names the hosted-static failure rule" has "$CB" "is at once restored to the previous tree, once, or the product is withdrawn (never restored over a removed vulnerability or exposed material without the operator's recorded decision naming this candidate), untagged"
     chk "mirror $f: block names the first-build rule" has "$CB" "a first build has no baseline and stays \`BLOCKED-NO-BASELINE\`"
     chk "mirror $f: block names gate $GATE" has "$CB" "$GATE"
     chk "mirror $f: block points at Constitution.md §11.4.$N" has "$CB" "[\`Constitution.md\`](Constitution.md) §11.4.$N"
