@@ -19,9 +19,35 @@ check "own url match (case-insens)" is_own_url "git@github.com:Vasic-Digital/x.g
 check "own url second pattern" is_own_url "https://x/foo/y"
 check "third-party url" bash -c '! { OWN_ORGS="vasic-digital"; EXTRA_OWN=(); . "$0" 2>/dev/null; is_own_url "https://github.com/other/x.git"; }' "$UPDATE_SH"
 EXTRA_OWN=("acme"); check "--own-org extra pattern" is_own_url "https://git/acme/x"
-parse_args --dry-run --no-fetch --only a/b --timeout 5 --own-org zz --no-init --no-hook --quiet --max-depth 3; r=$?
+# F12: exact path-segment matching on the parsed declared URL (scp-like, ssh://, https://, file://)
+own() { ( OWN_ORGS="${2:-vasic-digital helixdevelopment helix helixconstitution}"; EXTRA_OWN=(); is_own_url "$1" ); }
+for u in "git@github.com:vasic-digital/x.git" "ssh://git.m3w.org:2222/Helix/constitution.git" "https://github.com/HelixDevelopment/HelixQA.git" \
+         "file:///srv/git/vasic-digital/y.git" "git@gitlab.com:someone/helixconstitution.git" "ssh://git@host/vasic-digital/z"; do
+  check "own: $u" own "$u"
+done
+for u in "https://github.com/notvasic-digital/x.git" "https://github.com/someone/helixdevelopment-notes.git" "https://github.com/ggerganov/llama.cpp.git" \
+         "git@github.com:acme/vasic-digital-fork.git" "https://example.org/helixx/y.git" ""; do
+  check "not own: ${u:-<empty>}" bash -c '! { OWN_ORGS="vasic-digital helixdevelopment helix helixconstitution"; EXTRA_OWN=(); . "$0" 2>/dev/null; is_own_url "$1"; }' "$UPDATE_SH" "$u"
+done
+eq "url_path scp-like" "vasic-digital/x" "$(url_path 'git@github.com:Vasic-Digital/x.git')"
+eq "url_path ssh with port" "helix/constitution" "$(url_path 'ssh://git.m3w.org:2222/Helix/constitution.git')"
+eq "url_path https trailing slash" "a/b" "$(url_path 'https://h/a/b.git/')"
+eq "url_path file" "tmp/r/own" "$(url_path 'file:///tmp/r/own.git')"
+eq "url_path plain path" "tmp/r/own" "$(url_path '/tmp/r/own.git')"
+# F5: manifest flags read from helix-deps.yaml
+md=$(mktemp -d "${TMPDIR:-/tmp}/updunit.XXXXXX"); SANDBOXES+=("$md")
+printf 'schema_version: 1\ndeps:\n  - name: a\n    path: sub/a\n    recursive_init: false   # why\n  - name: "b"\n    path: "vendor/b"\n    third_party: true\n    licence: MIT\n  - name: c\n    ssh_url: x\ntransitive_handling:\n  recursive: true\n' >"$md/helix-deps.yaml"
+eq "manifest: recursive_init false" "false -" "$(manifest_flags "$md" sub/a)"
+eq "manifest: third_party true (quoted values)" "- true" "$(manifest_flags "$md" vendor/b)"
+eq "manifest: entry without path matched by name" "- -" "$(manifest_flags "$md" c)"
+eq "manifest: unknown path" "- -" "$(manifest_flags "$md" nope)"
+eq "manifest: missing file" "- -" "$(manifest_flags "$md/none" x)"
+hook_declares_project_root "$(printf '#!/bin/sh\n# HELIX_HOOK_CAPABILITIES: a project-root b\n')" && ok "capability line detected" || nok "capability line detected"
+hook_declares_project_root "$(printf '#!/bin/sh\n# HELIX_HOOK_CAPABILITIES: other\n')" && nok "other capability is not project-root" || ok "other capability is not project-root"
+eq "join_files" "a"$'\036'"b c" "$(join_files $'a\nb c')"
+parse_args --dry-run --no-fetch --only a/b --timeout 5 --own-org zz --no-init --init-third-party --no-hook --quiet --max-depth 3; r=$?
 eq "parse ok rc" 0 "$r"; eq "parse dry" 1 "$DRY"; eq "parse nofetch" 1 "$NOFETCH"; eq "parse only" a/b "$ONLY"; eq "parse timeout" 5 "$TIMEOUT"
-eq "parse init" 0 "$INIT"; eq "parse hook" 0 "$HOOK"; eq "parse quiet" 1 "$QUIET"; eq "parse maxdepth" 3 "$MAXDEPTH"
+eq "parse init" 0 "$INIT"; eq "parse init-third-party" 1 "$INITTP"; eq "parse hook" 0 "$HOOK"; eq "parse quiet" 1 "$QUIET"; eq "parse maxdepth" 3 "$MAXDEPTH"
 case " ${EXTRA_OWN[*]} " in *" zz "*) ok "parse own-org collected" ;; *) nok "parse own-org collected" ;; esac
 EXTRA_OWN=(); ( parse_args --nope ) 2>/dev/null; eq "parse unknown rc 2" 2 $?
 ( parse_args --timeout ) 2>/dev/null; eq "parse missing value rc 2" 2 $?

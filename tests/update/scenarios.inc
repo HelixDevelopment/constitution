@@ -404,11 +404,13 @@ sc_classify() { # F12: classification by the declared URL + manifest, not by sub
   eq "classify: manifest third_party:true keeps an own-org URL at its pin" "$o" "$(head_of "$W/own")"
 }
 sc_sigint() { # F6: SIGINT to the whole process group must not kill the git step in flight
-  command -v setsid >/dev/null 2>&1 || { ok "sigint: skipped (no setsid)"; return; }
+  command -v python3 >/dev/null 2>&1 || { ok "sigint: skipped (no python3)"; return; }
   mkworld; advance own own.txt "own v2" "own: v2"; cf "$W/own" ownlocal.txt x "own local"
   local hd; hd=$(git -C "$W/own" rev-parse --git-path hooks); case "$hd" in /*) ;; *) hd="$W/own/$hd" ;; esac
   mkdir -p "$hd"; printf '#!/bin/sh\n: > "%s/hook.started"\nsleep 3\n' "$S" >"$hd/post-rewrite"; chmod +x "$hd/post-rewrite"
-  setsid env UPDATE_STATE_DIR="$S/state" UPDATE_OWN_ORGS="$OWN" bash "$UPDATE_SH" --root "$W" --no-color >"$S/int.out" 2>&1 </dev/null &
+  # a background job of a non-interactive shell starts with SIGINT ignored: restore the default disposition and start a new session/group in python
+  python3 -I -c 'import os,signal,sys; signal.signal(signal.SIGINT, signal.SIG_DFL); os.setsid(); os.execvp(sys.argv[1], sys.argv[1:])' \
+    env UPDATE_STATE_DIR="$S/state" UPDATE_OWN_ORGS="$OWN" bash "$UPDATE_SH" --root "$W" --no-color >"$S/int.out" 2>&1 </dev/null &
   local upid=$! i=0; while [ ! -e "$S/hook.started" ] && [ $i -lt 100 ]; do sleep 0.1; i=$((i+1)); done
   check "sigint: hook step reached" test -e "$S/hook.started"
   kill -INT -- "-$upid" 2>/dev/null
@@ -515,10 +517,22 @@ sc_abort_unrestored() { # F15 (mutant MA): when `rebase --abort` cannot restore,
   hasnt "abort_unrestored: does not claim the state was restored" "aborted, state restored" "$OUT"
   has "abort_unrestored: gives the pre-update HEAD" "$pre" "$OUT"
 }
+sc_own_match() { # F12: own-org classification of a declared URL is an EXACT path-segment match (the real is_own_url, sourced in a subshell)
+  local r; r=$( . "$UPDATE_SH" 2>/dev/null; OWN_ORGS="vasic-digital helixdevelopment helix helixconstitution"; EXTRA_OWN=()
+    for u in "git@github.com:vasic-digital/x.git" "ssh://git.m3w.org:2222/Helix/constitution.git" "https://github.com/notvasic-digital/x.git" \
+             "https://github.com/someone/helixdevelopment-notes.git" "https://github.com/ggerganov/llama.cpp.git"; do
+      if is_own_url "$u"; then echo "OWN $u"; else echo "NOT $u"; fi
+    done )
+  has "own_match: vasic-digital is own" "OWN git@github.com:vasic-digital/x.git" "$r"
+  has "own_match: ssh://git.m3w.org:2222/Helix/constitution.git is own" "OWN ssh://git.m3w.org:2222/Helix/constitution.git" "$r"
+  has "own_match: notvasic-digital is NOT own" "NOT https://github.com/notvasic-digital/x.git" "$r"
+  has "own_match: helixdevelopment-notes is NOT own" "NOT https://github.com/someone/helixdevelopment-notes.git" "$r"
+  has "own_match: llama.cpp is NOT own" "NOT https://github.com/ggerganov/llama.cpp.git" "$r"
+}
 sc_portability() { # F14: the script avoids bash-4-only and GNU-only constructs (static check of the real file)
   check "portability: no \${var,,} / \${var^^} case modifiers" test -z "$(grep -nE '\$\{[A-Za-z_0-9@*]+(,,|\^\^)\}' "$UPDATE_SH" | grep -vE '^[0-9]+:[[:space:]]*#')"
   check "portability: no associative arrays / mapfile / readarray" test -z "$(grep -nE '(^|[[:space:];])(declare -A|local -A|mapfile|readarray)([[:space:]]|$)' "$UPDATE_SH" | grep -vE '^[0-9]+:[[:space:]]*#')"
   check "portability: no GNU-only sed I flag" test -z "$(grep -nE "#[gI]*I[gI]*'" "$UPDATE_SH" | grep -vE '^[0-9]+:[[:space:]]*#')"
 }
-SCENARIOS_CORE="sanitiser fresh_behind nested rebase_local dirty_autostash conflict stash_conflict detached_root missing_upstream fallback_remote offline timeout dry_run lock interrupt idempotent no_push no_secrets snapshot op_in_progress shallow init_submodules only hook determinism cli merge_evil merge_nomergetree hook_conflict detached_pushed update_refs hook_env init_policy classify sigint remote_ahead ssh_config lock_fd lock_fallback no_timeout recovery_cmds pointer_advice third_move index_lock abort_unrestored portability"
+SCENARIOS_CORE="sanitiser fresh_behind nested rebase_local dirty_autostash conflict stash_conflict detached_root missing_upstream fallback_remote offline timeout dry_run lock interrupt idempotent no_push no_secrets snapshot op_in_progress shallow init_submodules only hook determinism cli merge_evil merge_nomergetree hook_conflict detached_pushed update_refs hook_env init_policy classify sigint remote_ahead ssh_config lock_fd lock_fallback no_timeout recovery_cmds pointer_advice third_move index_lock abort_unrestored own_match portability"
 run_scenario() { echo "--- scenario: $1"; "sc_$1"; }
