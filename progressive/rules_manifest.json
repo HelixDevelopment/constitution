@@ -1251,7 +1251,7 @@
   },
   "§11.4.289": {
    "file": "progressive/rules/11.4.289.md",
-   "hash": "sha256:8da179933a9e836ea4973a49fc5452ac8ead0e6d2c4cfde3f1f69d40d9a0b3fb",
+   "hash": "sha256:ce3f0e2dcae814b3305c5b13f804311369e5ae65d75584e91e4d13fdc8158f8c",
    "line_end": 12659,
    "line_start": 12626
   },
@@ -1311,7 +1311,7 @@
   },
   "§11.4.298": {
    "file": "progressive/rules/11.4.298.md",
-   "hash": "sha256:a46ed11189cf07104c5edad18fdd04f046486ede739dd1e64cdb7de02094b2fd",
+   "hash": "sha256:f0f5d21051c491218b3e1a7cec34b84a2cb30470ea885bc7e5dfe32732a1122f",
    "line_end": 13153,
    "line_start": 13079
   },
@@ -1870,5 +1870,5 @@
  },
  "schema_version": 1,
  "source": "Constitution.md",
- "source_sha256": "9ae4f40d9ddbbf1e4a1150bc7bc14aa2e8476ca964cdcd5ec79fdde8d9bb5ac6"
+ "source_sha256": "16071b50e3efaa3111a32fe4b03cf88e0ecf628f91a61a9746bc6a28a2eb7701"
 }

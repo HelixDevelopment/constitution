@@ -379,6 +379,8 @@ hs_pin 'H-weak-3 a skipped live test accepted' 'even where the same test failed 
 hs_pin 'H-weak-4 an urgent-fix path added' 'a gate that cannot run holds the fix.' 'a gate that cannot run holds the fix unless the operator records otherwise.'
 hs_pin 'H-weak-5 restoration widened to any older tree' 'the baseline tree of that same failed deployment' 'the baseline tree of that same failed deployment or any earlier tree'
 hs_pin 'H-weak-6 the class list opened' 'consumer DATA may narrow it and never extends it.' 'consumer DATA may adjust it.'
+hs_pin 'H-weak-7 a second restoration allowed' 'It is allowed once, only while that failed candidate' 'It is allowed once or again, It is allowed once, only while that failed candidate'
+hs_pin 'H-weak-8 a new redirect convention' 'and from a directory address to the same address with a trailing slash.' 'and from a directory address to the same address with a trailing slash, and any redirect rule of the project.'
 for f in CLAUDE.md AGENTS.md QWEN.md GEMINI.md; do
     fresh; mut carrier-sub "$f" "$N" "never proves a run on the provider's hardware" '@@'
     expect_red "mirror loses the hosted-static limit: $f" "FAIL  mirror $f: block names the hosted-static relaxation and its limit"

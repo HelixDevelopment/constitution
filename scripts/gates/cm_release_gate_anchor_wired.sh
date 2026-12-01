@@ -185,10 +185,10 @@ CLAUSES=(
 # pinned as its whole paragraph (the lines between two blank lines or headings around the marker line), so a sentence
 # added on the line after the note, or on the line before it, with no blank line between, is pinned text too (audit 3
 # of 2026-11-07, B1: a pin of the marker line alone let a continuation line through).
-PIN_CANON='10e23f5a2cef79a6c1dc61db0ac395eb9e797dd30fe1d278242d63fb1f066e5b'       # the §11.4.298 block of Constitution.md
-PIN_CARRIER='9b3b37e14b474f3ed9e73c23675dbd1c9026198a5ab2cf5e0d651b18229909f9'     # the §11.4.298 block of each mirror (CLAUDE.md, AGENTS.md, QWEN.md, GEMINI.md)
+PIN_CANON='8524c9852f6e67daf91ea4655c3e7084e120c8cb58f0244547f3b51051647fbe'       # the §11.4.298 block of Constitution.md
+PIN_CARRIER='c66a3e1dd6713f314f05920998a21613b3ec52cbe8cb50b784fdfcd4dda37276'     # the §11.4.298 block of each mirror (CLAUDE.md, AGENTS.md, QWEN.md, GEMINI.md)
 PIN_NOTE_293='e9d1cf2e393560c04e5e8873270692ca3364de23acbe1f0b823ae97911eb6724'    # the paragraph of the "Refinement note (2026-11-07, release gate)." of §11.4.293
-PIN_NOTE_HS_289='4fb6d182465b8ced20f8a98e81527377d5a95baca2be5c9bf86b8c7e5dd93b6f'  # the paragraph of the "Refinement note (2026-12-01, hosted static files)." of §11.4.289
+PIN_NOTE_HS_289='fc4244d092b380b015811bcd13e507c8ac7478342f26fa673f739fb6c9ba7aea'  # the paragraph of the "Refinement note (2026-12-01, hosted static files)." of §11.4.289
 PIN_NOTE_HS_293='8cabb0d9923b8c82b2525079fc4217b3452b66c86f538d4c6aa525ce0b6e82f1'  # the same note of §11.4.293
 command -v sha256sum >/dev/null 2>&1 && SHA=(sha256sum) || { command -v shasum >/dev/null 2>&1 && SHA=(shasum -a 256); } || blind "sha256sum or shasum is needed for the text pins"
 # digest -> the sha256 of stdin with every blank, tab and newline removed (so a whitespace-only change, also one that
@@ -324,7 +324,7 @@ MARKERS=(
     'admits exactly one deployment of exactly that tree digest'
     'It is not a gate state, it is not green, and it allows no tag'
     'its decoded response body is byte-identical to the tested file'
-    'every existing non-destructive test of the suite runs against production'
+    'every existing non-destructive test of the suite that addresses a served tree runs against production'
     'they are never aimed at the third-party host'
     'is created only after the state is `RELEASABLE`'
     'It is the only deployment this clause allows without a new admission'
@@ -334,6 +334,21 @@ MARKERS=(
     'It makes no earlier deployment or tag compliant, accepted or `RELEASABLE`'
     'hosted static files: not run on the provider'"'"'s hardware'
     'CM-RELEASE-GATE-HOSTED-STATIC'
+    'A file also disqualifies when it is also valid as, or carries appended, embedded or encoded in it, content of a kind outside this list'
+    'no rule, setting or configuration made by or for the project, in a file or in any provider'"'"'s settings,'
+    'serves or answers the pages'
+    'reads any file of the deployment as its data, configuration, rules or code'
+    'nothing outside it is uploaded or handed over'
+    'a test removed, renamed or quarantined since stays in the comparison as absent on the candidate and counts as not passed in (H7)(c)'
+    'The tree of a candidate that was not released is never a baseline'
+    'An admission exists only when each of these is shown by a record made before the upload'
+    'that outlives the test'"'"'s own disposable client session, or provider state'
+    'that executes no test, or no test in a real browser engine that loads the product'"'"'s pages, is not a run'
+    'at the deadline the candidate is not `RELEASABLE` for any reason'
+    'the baseline is not restored over such a removal without the operator'"'"'s recorded decision'
+    'It is allowed once, only while that failed candidate'
+    'no admission exists while a pre-deployment condition is in that state'
+    'is replaced by the runs of (H5) and (H7)(c), its phases and owned devices not run'
     'OWED-GATE-189'
 )
 for m in "${MARKERS[@]}"; do
