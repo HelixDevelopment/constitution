@@ -459,7 +459,7 @@ expect_red "generated propagation mutation test missing" "FAIL  seam: generated 
 fresh; mut del-lines scripts/gates/rule_seam_bindings.tsv "^11\\.4\\.$N"$'\t'
 expect_red "seam binding row removed" "FAIL  seam: rule_seam_bindings.tsv binds 11.4.$N to a seam"
 # The deferred gate names are read from the registry at run time (never written here as literals).
-OWED_IDS="OWED-GATE-185 OWED-GATE-189"
+OWED_IDS="OWED-GATE-185 OWED-GATE-193"
 grep -F -q -- "OWED_IDS=\"$OWED_IDS\"" "$GATE" || { say "SETUP FAILURE: gate deferral-id list differs from this test's list"; exit 2; }
 for ow in $OWED_IDS; do
     dg="$(awk -F '\t' -v o="$ow" '$2 == o { print $1; exit }' "$BASE/scripts/gates/gate_ledger_deferrals.tsv")"

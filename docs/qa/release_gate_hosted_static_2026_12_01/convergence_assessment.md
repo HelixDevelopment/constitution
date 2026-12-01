@@ -3,7 +3,7 @@
 Required by §11.4.276(E)(1) at review round 3. Author: a fresh fixer that wrote none of rounds 1 and 2.
 Item: RELEASE-GATE-HOSTED-STATIC-2026-12-01. Round budget: 5 (§11.4.276(G.1), no declared extension).
 Declared boundary of this item: the wording of clause (H), its notes, mirrors, anchor-level gate and paired
-mutation test. The item-level gate (`OWED-GATE-189`) is not part of it.
+mutation test. The item-level gate (`OWED-GATE-193`) is not part of it.
 
 ## 1. The two earlier rounds, in summary
 
@@ -203,8 +203,14 @@ summary: (H) governs where they are shorter.
   open and blocks every further upload.
 - The operator's class decision must permit withdrawal in advance for the forced cases.
 - Not mechanised: judging a weakened test or a hidden payload; tests that no released or accepted run took
-  into the ledger; every item-level condition (`OWED-GATE-189`). The ledger knows nothing before the first
+  into the ledger; every item-level condition (`OWED-GATE-193`). The ledger knows nothing before the first
   acceptance.
 - The paired mutation tests were not run by this fixer. The anchor gate was run: it fails on the tree of
   head `ccbbb590` with the new markers and pins and passes on the new tree. Whether the wording is right is
   for the independent review.
+
+## Addendum: rounds 3 and 4, and the deferral id
+
+- Round 3 (head `c91bca59`, NO-GO). B-1: the first-baseline upload did not require the (H5) results to pass, so a tree with failed or unrun tests could reach users; fixed by requiring every test `PASS` (one reviewed provider exception, which must then pass live) and by disclosing the upload as a relaxation outside the request. B-2: the same tree could be admitted again after a non-`FAIL` non-pass until the live run passed (the repeat-run row above missed this route); fixed by requiring a named, established cause fixed outside the tree after any failed upload. Non-blocking 1, 2, 3 and 5 applied; 4 (live checks when an already served tree is accepted) not applied and left to the operator.
+- Round 4 (head `dcb2ea2a`, GO on the wording). Five non-blocking items were left unapplied and are listed in the pull request: a trivially changed tree is a new candidate; the provider exception has no count limit; the carrier summary of the first upload is shorter than the clause; a `FAIL` kept from a stopped run is permanent and is not listed among the costs; this record had stopped at round 2.
+- After round 4: the deferral id was changed to `OWED-GATE-193`, because two other open pull requests of this repository already use 189 to 192. No other wording changed.

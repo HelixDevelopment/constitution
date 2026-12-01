@@ -185,8 +185,8 @@ CLAUSES=(
 # pinned as its whole paragraph (the lines between two blank lines or headings around the marker line), so a sentence
 # added on the line after the note, or on the line before it, with no blank line between, is pinned text too (audit 3
 # of 2026-11-07, B1: a pin of the marker line alone let a continuation line through).
-PIN_CANON='03b3a69916887555f6815b3820b9d2d9fc70f33c8c410f93fca0fef1094f598e'       # the §11.4.298 block of Constitution.md
-PIN_CARRIER='cdb473a5f93b79749101c85429b69848ff823b7893e867d66700b6fd4830a37a'     # the §11.4.298 block of each mirror (CLAUDE.md, AGENTS.md, QWEN.md, GEMINI.md)
+PIN_CANON='b7cbd33398e2e6415884de7ea54fcd2b321dcd0c5e444305709370e66feff3dc'       # the §11.4.298 block of Constitution.md
+PIN_CARRIER='217e842b2c2b04cb7711f798b7cbd7061e473abfae94c80b3d7ef4c1a5150ec5'     # the §11.4.298 block of each mirror (CLAUDE.md, AGENTS.md, QWEN.md, GEMINI.md)
 PIN_NOTE_293='e9d1cf2e393560c04e5e8873270692ca3364de23acbe1f0b823ae97911eb6724'    # the paragraph of the "Refinement note (2026-11-07, release gate)." of §11.4.293
 PIN_NOTE_HS_289='3085c43727c8a41310e309d66660cfd9e0f7e91d9ee57a2931d1b7f6902d0d68'  # the paragraph of the "Refinement note (2026-12-01, hosted static files)." of §11.4.289
 PIN_NOTE_HS_293='ce0fa795f326186b73265aa52ec30d2f11820db792052a15c1982595e6fdde7e'  # the same note of §11.4.293
@@ -391,7 +391,7 @@ MARKERS=(
     '| failed otherwise, with restoration forbidden or impossible, or with no baseline (a first-baseline upload) | the product is taken out of publication |'
     '| restoration with any other result of (a) or (b) | the product is taken out of publication |'
     '| taking out of publication, not yet shown done | stays open: it is pursued until shown done, the operator is told (§11.4.66), and nothing is uploaded |'
-    'OWED-GATE-189'
+    'OWED-GATE-193'
     'and only of a tree in whose (H5) run every test is `PASS`'
     'a destructive or not-served test has no exception'
     'is uploaded again only with a new whole admission (or a new first-baseline record) that names that failure and its established cause, fixed outside the tree'
@@ -501,7 +501,7 @@ if [ -f "$DEF" ]; then
     # The deferred gate is read from the registry by its id, never written here as a literal:
     # a literal CM- token in a non-mutation-test .sh is counted by the §11.4.227(A) ledger as an
     # implementation site, which would turn the deferral into a phantom IMPLEMENTED.
-    OWED_IDS="OWED-GATE-185 OWED-GATE-189"
+    OWED_IDS="OWED-GATE-185 OWED-GATE-193"
     for owed in $OWED_IDS; do
         chk "seam: gate_ledger_deferrals.tsv has exactly one $owed row" \
             [ "$(awk -F '\t' -v o="$owed" '$2 == o' "$DEF" | wc -l | tr -d ' ')" = 1 ]
