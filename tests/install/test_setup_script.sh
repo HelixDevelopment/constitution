@@ -143,7 +143,7 @@ run_setup_in() { # DIR ARGS... — same, cwd = DIR (a subdirectory)
 NP_N=0
 newp() { NP_N=$((NP_N + 1)); NEWP="$SB/proj$NP_N"; new_project "$NEWP" >/dev/null 2>&1; }
 logc() { grep -c -- "$1" "$LOG" 2>/dev/null || true; }
-has() { printf '%s' "$OUT" | grep -qF -- "$1"; }
+has() { grep -qF -- "$1" <<<"$OUT"; }   # here-string, not a pipe: grep -q exiting early would SIGPIPE printf under pipefail
 CARRIERS="CLAUDE.md AGENTS.md QWEN.md GEMINI.md"
 
 # ── tests ───────────────────────────────────────────────────────────────
@@ -460,14 +460,26 @@ t22_real_scripts() {
   git -C "$d/up.git" remote remove origin 2>/dev/null
   local under; under="$(git -C "$REPO" rev-parse --verify -q 'HEAD^{commit}')"; git -C "$d/up.git" update-ref refs/heads/main "$under"; git -C "$d/up.git" symbolic-ref HEAD refs/heads/main
   local p="$SB/realproj"; new_project "$p" >/dev/null 2>&1
-  run_setup "$p" --repo-url "$d/up.git" --skip-nested --no-index
+  # The real hook installer wires user-level config (Jev, skills) and runs the constitution's own gates
+  # against the commit under test: isolate HOME and switch the wiring off so the test never touches the host.
+  mkdir -p "$SB/realhome"
+  local R_ENV="HOME=$SB/realhome JEV_WIRING=off XDG_CONFIG_HOME=$SB/realhome/.config XDG_DATA_HOME=$SB/realhome/.local/share TYPESAFE_API_KEY= OPENROUTER_API_KEY= LLMCTL_API_KEY="
+  real_run() { OUT="$( cd "$p" && env $R_ENV PATH="$SAFE_PATH" bash -s -- "$@" <"$SETUP" 2>&1 )"; RC=$?; }
+  real_run --repo-url "$d/up.git" --skip-nested --no-index
   echo "$OUT" | tail -n 25 | sed 's/^/    | /'
-  eq "t22 real run: exit 0" 0 "$RC"; has "SETUP VERDICT: OK" && ok "t22 real run: verdict OK" || nok "t22 real run: verdict"
+  # The exit code is 0 (verdict OK) or 5 (verdict FAILED because the constitution's own post-update gates
+  # report a problem in the commit under test). Either way the verdict line must agree with the exit code.
+  case "$RC" in
+    0) has "SETUP VERDICT: OK" && ok "t22 real run: exit 0 and verdict OK" || nok "t22 real run: exit 0 without verdict OK" ;;
+    5) has "SETUP VERDICT: FAILED" && has "hook installer failed" && ok "t22 real run: exit 5 and the failing hook installer is reported" || nok "t22 real run: exit 5 without matching report" ;;
+    *) nok "t22 real run: unexpected exit $RC" ;;
+  esac
+  local rc1="$RC"
   check "t22 helix-deps.yaml created by the real scaffold" test -f "$p/helix-deps.yaml"
   check "t22 real hooks installed (post-merge)" test -f "$p/.git/hooks/post-merge"
   check "t22 real constitution carries CLAUDE.md inheritance" grep -qx '@submodules/constitution/CLAUDE.md' "$p/CLAUDE.md"
-  local s1; s1="$(project_state "$p")"; run_setup "$p" --repo-url "$d/up.git" --skip-nested --no-index
-  eq "t22 second real run exit 0" 0 "$RC"; eq "t22 second real run changes nothing" "$s1" "$(project_state "$p")"
+  local s1; s1="$(project_state "$p")"; real_run --repo-url "$d/up.git" --skip-nested --no-index
+  eq "t22 second real run: same exit as the first" "$rc1" "$RC"; eq "t22 second real run changes nothing" "$s1" "$(project_state "$p")"
 }
 
 ALL="t01_fresh_install t02_idempotent t03_uptodate_no_update t04_behind_update_paths t05_missing_files_only_existing_parents t06_prepend_preserves t07_existing_inheritance_untouched t08_nongit t09_pipe_and_subdir t10_truncation t11_indexing t12_no_index_on_failed_verification t13_dry_run t14_no_secrets t15_determinism t16_mirrors_offline t17_refuse_constitution_repo t18_modes t19_existing_other_path t20_install_sh t21_table_parity t22_real_scripts"

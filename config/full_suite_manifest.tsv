@@ -845,6 +845,7 @@ tests/gates/test_workable_items_db_sidecars_ignored.sh	sh	entry	default	bash	-	a
 tests/hooks_range/test_post_update_hook_range.sh	sh	entry	default	bash	-	auto
 tests/install/lib.sh	sh	excluded	-	-	-	reason: helper: sourced by tests/install/test_agent.sh
 tests/install/mutants_round11.sh	sh	entry	heavy	bash	-	auto
+tests/install/mutants_setup_script.sh	sh	entry	heavy	bash	-	auto
 tests/install/run_all.sh	runall	entry	default	runall-members	-	auto: covers 6 heavy member(s)
 tests/install/test_agent.sh	sh	member	default	-	tests/install/run_all.sh	auto: run by tests/install/run_all.sh
 tests/install/test_chaos.sh	sh	member	heavy	-	tests/install/run_all.sh	auto: run by tests/install/run_all.sh
@@ -864,6 +865,7 @@ tests/install/test_round9.sh	sh	member	default	-	tests/install/run_all.sh	auto: 
 tests/install/test_security.sh	sh	member	default	-	tests/install/run_all.sh	auto: run by tests/install/run_all.sh
 tests/install/test_self_guard.sh	sh	member	default	-	tests/install/run_all.sh	auto: run by tests/install/run_all.sh
 tests/install/test_shell_state_patsub.sh	sh	member	default	-	tests/install/run_all.sh	auto: run by tests/install/run_all.sh
+tests/install/test_setup_script.sh	sh	member	default	-	tests/install/run_all.sh	auto: run by tests/install/run_all.sh
 tests/install/test_sigpipe.sh	sh	member	default	-	tests/install/run_all.sh	auto: invoked by tests/install/run_all.sh
 tests/install/test_stress_perf.sh	sh	member	heavy	-	tests/install/run_all.sh	auto: run by tests/install/run_all.sh
 tests/install/test_timeout_tty.sh	sh	member	heavy	-	tests/install/run_all.sh	auto: run by tests/install/run_all.sh
