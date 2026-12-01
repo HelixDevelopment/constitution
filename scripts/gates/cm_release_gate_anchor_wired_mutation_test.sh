@@ -379,13 +379,25 @@ hs_pin 'H-weak-3 a skipped live test accepted' 'even where the same test failed 
 hs_pin 'H-weak-4 an urgent-fix path added' 'a gate that cannot run holds the fix.' 'a gate that cannot run holds the fix unless the operator records otherwise.'
 hs_pin 'H-weak-5 restoration widened to any older tree' 'the baseline tree of that same failed deployment' 'the baseline tree of that same failed deployment or any earlier tree'
 hs_pin 'H-weak-6 the class list opened' 'consumer DATA may narrow it and never extends it.' 'consumer DATA may adjust it.'
-hs_pin 'H-weak-7 a second restoration allowed' 'It is allowed once, only while that failed candidate' 'It is allowed once or again, It is allowed once, only while that failed candidate'
+hs_pin 'H-weak-7 a second restoration allowed' 'It is made only while that upload is open, once' 'It is made only while that upload is open, once or again. It is made only while that upload is open, once'
 hs_pin 'H-weak-8 a new redirect convention' 'and from a directory address to the same address with a trailing slash.' 'and from a directory address to the same address with a trailing slash, and any redirect rule of the project.'
+hs_pin 'H-weak-9 (R1) text instructions for an installed program admitted' 'treats it as an installer, a configuration profile, firmware or executable instructions.' 'treats it as an installer or firmware.'
+hs_pin 'H-weak-10 (R3) a disk-reading test classed not-served' 'and of these only those that read and load no file of the tree, or copy of one, by any means' 'and of these also those that open no served address, by any means'
+hs_pin 'H-weak-11 (R4) a fresh baseline run drops a passed test' 'whatever a fresh baseline run reports or leaves out.' 'unless a fresh baseline run leaves it out.'
+hs_pin 'H-weak-12 (R5) a standing first-baseline record resets' 'no earlier or standing record covers it.' 'a standing record covers it.'
+hs_pin 'H-weak-13 (R6) withdrawal without a recorded decision' 'and is done only under that recorded decision or another recorded, interactively asked one.' 'and may be done at any failure.'
+hs_pin 'H-weak-14 closed as unchanged while a new file is still served' ' every path that only the uploaded tree carries answering "not found", and no publication' ' and no publication'
+hs_pin 'H-weak-15 a retried restoration row' '| restoration with any other result of (a) or (b) | the product is taken out of publication |' '| restoration with any other result of (a) or (b) | restored again, or the product is taken out of publication |'
+hs_pin 'H-weak-16 a first baseline accepted without its live checks' 'the tree is accepted only if all of (H7) passes' 'the tree is accepted once uploaded'
+hs_pin 'H-weak-17 an unknown removal allows restoring' 'unknown counts as yes, and later knowledge' 'unknown counts as no, and later knowledge'
+hs_pin 'H-weak-18 a first-baseline record used to skip the comparison of a product with a baseline' 'Such a record applies only while the product has no baseline, and it' 'Such a record'
 for f in CLAUDE.md AGENTS.md QWEN.md GEMINI.md; do
     fresh; mut carrier-sub "$f" "$N" "never proves a run on the provider's hardware" '@@'
     expect_red "mirror loses the hosted-static limit: $f" "FAIL  mirror $f: block names the hosted-static relaxation and its limit"
     fresh; mut carrier-sub "$f" "$N" 'a check that cannot run is never a pass' '@@'
     expect_red "mirror loses the hosted-static fail-closed rule: $f" "FAIL  mirror $f: block names the hosted-static fail-closed rule"
+    fresh; mut carrier-sub "$f" "$N" "(never restored over a removed vulnerability or exposed material without the operator's recorded decision)" ''
+    expect_red "mirror loosens the hosted-static failure rule: $f" "FAIL  mirror $f: block names the hosted-static failure rule"
 done
 
 # ── RED: the four mirrors ────────────────────────────────────────────────────
