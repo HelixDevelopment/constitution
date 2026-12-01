@@ -253,7 +253,7 @@ for tok in shlex.split(m.group(1)):
     print(tok)
 PYEOF
 )
-[ "${#CLAUSES[@]}" -eq 7 ] || { say "SETUP FAILURE: could not parse CLAUSES from the gate (${#CLAUSES[@]})"; exit 2; }
+[ "${#CLAUSES[@]}" -eq 8 ] || { say "SETUP FAILURE: could not parse CLAUSES from the gate (${#CLAUSES[@]})"; exit 2; }
 
 # mk PREFIX -> the full gate marker that starts with PREFIX (the long load-bearing spans are not repeated here)
 mk() { local m; for m in "${MARKERS[@]}"; do case "$m" in "$1"*) printf '%s' "$m"; return 0 ;; esac; done; printf 'NO-MARKER-STARTS-WITH:%s' "$1"; }
@@ -357,6 +357,35 @@ expect_red "the §11.4.293 note no longer refuses every tag without the live run
 fresh; mut block-sub Constitution.md 293 'clauses (A) to (E) and (G) are unchanged' 'other clauses may change'
 expect_red "the §11.4.293 note no longer keeps the other clauses" "FAIL  refined §11.4.293: the note keeps the other clauses"
 
+# ── RED: clause (H), hosted static files (amendment of 2026-12-01) ───────────
+for n in 289 293; do
+    fresh; mut block-sub Constitution.md "$n" 'Refinement note (2026-12-01, hosted static files)' 'Note'
+    expect_red "hosted-static note removed from §11.4.$n" "FAIL  refined §11.4.$n: carries 'Refinement note (2026-12-01, hosted static files)'"
+    fresh; mut block-sub Constitution.md "$n" '§11.4.298(H)' '§11.4.X98(H)'
+    expect_red "hosted-static note in §11.4.$n no longer cites §11.4.298(H)" "FAIL  refined §11.4.$n: the hosted-static note cites §11.4.298(H)"
+done
+fresh; mut block-sub Constitution.md 289 'Every other stand-in server stays what clauses (A) to (J) make it.' 'Other stand-in servers may be used the same way.'
+expect_red "the §11.4.289 note widened, caught by its pin" "FAIL  pinned: the §11.4.289 refinement note (2026-12-01, hosted static files) matches PIN_NOTE_HS_289"
+fresh; mut block-sub Constitution.md 293 'and nothing changes for any other product.' 'and the same applies to any product without hardware.'
+expect_red "the §11.4.293 hosted-static note widened, caught by its pin" "FAIL  pinned: the §11.4.293 refinement note (2026-12-01, hosted static files) matches PIN_NOTE_HS_293"
+# marker-preserving weakenings of clause (H): only the pin can see them
+hs_pin() { # hs_pin <label> <old> <new>
+    fresh; mut block-sub Constitution.md "$N" "$2" "$3"
+    expect_red "$1" 'FAIL  pinned: the §11.4.298 block of Constitution.md matches PIN_CANON'
+}
+hs_pin 'H-weak-1 WebAssembly admitted' 'bytecode; WebAssembly;' 'bytecode;'
+hs_pin 'H-weak-2 containers become a virtual test machine' '(containers on that physical machine, §11.4.76, are allowed)' '(containers or a virtual machine on that physical machine, §11.4.76, are allowed)'
+hs_pin 'H-weak-3 a skipped live test accepted' 'even where the same test failed before deployment or on the baseline.' 'except where the same test failed before deployment or on the baseline.'
+hs_pin 'H-weak-4 an urgent-fix path added' 'a gate that cannot run holds the fix.' 'a gate that cannot run holds the fix unless the operator records otherwise.'
+hs_pin 'H-weak-5 restoration widened to any older tree' 'the baseline tree of that same failed deployment' 'the baseline tree of that same failed deployment or any earlier tree'
+hs_pin 'H-weak-6 the class list opened' 'consumer DATA may narrow it and never extends it.' 'consumer DATA may adjust it.'
+for f in CLAUDE.md AGENTS.md QWEN.md GEMINI.md; do
+    fresh; mut carrier-sub "$f" "$N" "never proves a run on the provider's hardware" '@@'
+    expect_red "mirror loses the hosted-static limit: $f" "FAIL  mirror $f: block names the hosted-static relaxation and its limit"
+    fresh; mut carrier-sub "$f" "$N" 'a check that cannot run is never a pass' '@@'
+    expect_red "mirror loses the hosted-static fail-closed rule: $f" "FAIL  mirror $f: block names the hosted-static fail-closed rule"
+done
+
 # ── RED: the four mirrors ────────────────────────────────────────────────────
 for f in CLAUDE.md AGENTS.md QWEN.md GEMINI.md; do
     fresh; mut del-carrier "$f" "$N"
@@ -411,7 +440,8 @@ expect_red "generated propagation mutation test missing" "FAIL  seam: generated 
 fresh; mut del-lines scripts/gates/rule_seam_bindings.tsv "^11\\.4\\.$N"$'\t'
 expect_red "seam binding row removed" "FAIL  seam: rule_seam_bindings.tsv binds 11.4.$N to a seam"
 # The deferred gate names are read from the registry at run time (never written here as literals).
-OWED_IDS="OWED-GATE-185"
+OWED_IDS="OWED-GATE-185 OWED-GATE-189"
+grep -F -q -- "OWED_IDS=\"$OWED_IDS\"" "$GATE" || { say "SETUP FAILURE: gate deferral-id list differs from this test's list"; exit 2; }
 for ow in $OWED_IDS; do
     dg="$(awk -F '\t' -v o="$ow" '$2 == o { print $1; exit }' "$BASE/scripts/gates/gate_ledger_deferrals.tsv")"
     case "$dg" in CM-?*) ;; *) say "SETUP FAILURE: no deferral row for $ow in the genuine registry"; exit 2 ;; esac

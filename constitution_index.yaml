@@ -1,9 +1,9 @@
 schema_version: 1
-generated_at: '2026-11-25T14:26:10.015380+00:00'
+generated_at: '2026-12-01T15:46:44.354950+00:00'
 generated_from:
   source: constitution/Constitution.md
-  commit: 0d9e638f69d9e80cf5a54a54cbfd416878717567
-  source_sha256: fbcc519647e77b666e312ea138c2a2ef28c74dfcfa3db6e5594221da1c8d06d8
+  commit: 2c0b3ad16a12799eefa7d8a59cdd5544857ce277
+  source_sha256: 9ae4f40d9ddbbf1e4a1150bc7bc14aa2e8476ca964cdcd5ec79fdde8d9bb5ac6
 groups:
 - name: anti-bluff-and-evidence
   path: constitution/groups/anti-bluff-and-evidence.md
@@ -7737,6 +7737,7 @@ anchors:
   - 11.4.279
   - 11.4.287
   - 11.4.289
+  - 11.4.298
   - 11.4.3
   - 11.4.35
   - 11.4.40
@@ -8113,16 +8114,21 @@ anchors:
   - 11.4.115
   - 11.4.118
   - 11.4.135
+  - 11.4.142
   - 11.4.151
   - 11.4.17
   - 11.4.185
   - 11.4.200
   - 11.4.227
+  - 11.4.234
   - 11.4.236
+  - 11.4.240
   - 11.4.248
   - 11.4.251
   - 11.4.262
   - 11.4.264
+  - 11.4.267
+  - 11.4.271
   - 11.4.289
   - 11.4.290
   - 11.4.292
@@ -8133,6 +8139,7 @@ anchors:
   - 11.4.50
   - 11.4.6
   - 11.4.66
+  - 11.4.76
 - id: 11.4.299
   title: '— Merged is not delivered until pushed: after every merge into `main`, in
     the project root and in every own-org submodule touched, the merged `main` is

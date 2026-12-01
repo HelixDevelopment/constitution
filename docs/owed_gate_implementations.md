@@ -28,6 +28,8 @@
 **R21 (2026-11-07, §11.4.297):** `OWED-GATE-182` (`CM-PR-LANDING-READBACK`), `OWED-GATE-183` (`CM-PR-EVIDENCE-RESOLVES-FROM-TIP`) and `OWED-GATE-184` (`CM-SUBMODULE-PIN-MIRROR-PARITY`) registered in `gate_ledger_deferrals.tsv` in the same change that named them in §11.4.297; section after the §11.4.296 section.
 
 **R22 (2026-11-07, §11.4.298):** `OWED-GATE-185` (`CM-RELEASE-GATE-PER-PRODUCT`) registered in `gate_ledger_deferrals.tsv` in the same change that named it in §11.4.298; section after the §11.4.297 section.
+**R25 (2026-12-01, §11.4.298(H)):** `OWED-GATE-189` (`CM-RELEASE-GATE-HOSTED-STATIC`) registered in `gate_ledger_deferrals.tsv` in the same change that named it in §11.4.298(H); section after the `OWED-GATE-185` entry.
+
 **R24 (2026-11-24, §11.4.299):** `OWED-GATE-187` (`CM-UPSTREAM-PARITY-AFTER-MERGE`) registered in `gate_ledger_deferrals.tsv` in the same change that named it in §11.4.299.
 
 **R23 (2026-11-07, §11.4.297 audit fixes):** the `OWED-GATE-182` contract now also requires a source-correctness GO recorded for the merged head and the remote base tip, fetched right before the merge, to be an ancestor of the merged head (§11.4.297(C)(2)(a) and (g)); two paired mutations added to match. No row added or removed.
@@ -1097,6 +1099,13 @@ The item-level gate named in §11.4.298 is registered as a deferral in the same 
   - **Must assert:** (per §11.4.298(A) to (F)) every deployment and every tag of a deployable build carries one machine-written gate record per covered product; each state is computed from the live-run record and the §11.4.293 comparison record it names; the live run re-ran every baseline test on connected hardware of that product identified from the target; only `RELEASABLE` products are deployed or released; no `BLOCKED-NO-HARDWARE` build carries a tag of any class; a multi-product release reports no blocked or refused product as covered
   - **Blocked on:** the products, artifact kinds, hardware, harness, suites and records are consuming-project DATA; the constitution ships no flashing, deployment or comparison tool
   - **Paired §1.1 mutation:** an emulator run in place of the connected target, one baseline test dropped from the new run, one product's verdict reused for another, a `BLOCKED-NO-BASELINE` build deployed, a build tagged with no live run; the gate MUST FAIL
+
+### §11.4.298(H), hosted static files (registered 2026-12-01)
+
+- **OWED-GATE-189** — `CM-RELEASE-GATE-HOSTED-STATIC`
+  - **Must assert:** the contract of §11.4.298(H14): class membership (H3), one unchanged build (H4), the run on a physical qualification machine and the no-worse comparison (H5), (H6), identity and parity read-backs and the live non-destructive run (H7), tags only after `RELEASABLE` (H8), restoration (H9), and a check that cannot run never counted as passed (H11)
+  - **Blocked on:** the class declaration, qualification machine, suite, hosting target, deployment tool and records are consuming-project DATA; the constitution ships no deployment or comparison tool
+  - **Paired §1.1 mutation:** server-side code, a package, image, binary or archive classed as hosted static; a second build or one changed byte; one deployed file different or missing; the live run absent or one non-destructive test not `PASS`; a qualification result shown as a production or hardware result; a load test aimed at the production host; a tag before `RELEASABLE`; an unrunnable check counted as passed; the gate MUST FAIL
 
 ### §11.4.288 amendment note, landing parity on every upstream (registered 2026-11-24)
 

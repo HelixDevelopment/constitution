@@ -9,8 +9,8 @@
 #   is present exactly once, carries its load-bearing phrases, matches its pinned text (section 0:
 #   the canon block, the mirror block and the release-gate note of §11.4.293 as its whole paragraph, each pinned by a
 #   sha256 of its text without whitespace), and is cross-referenced in BOTH directions across the canon:
-#     * Constitution.md        one `### §11.4.298` block carrying the forensic note, the seven
-#                              clauses (A)..(G), the closed four-value gate-state table, the
+#     * Constitution.md        one `### §11.4.298` block carrying the forensic note, the eight
+#                              clauses (A)..(H), the closed four-value gate-state table, the
 #                              honest boundary, every gate token, every escape-hatch flag and
 #                              the citations to the anchors it composes;
 #     * the composed anchor    §11.4.293 carries a dated "Refinement note (2026-11-07, release
@@ -163,7 +163,7 @@ for f in CLAUDE.md AGENTS.md QWEN.md GEMINI.md; do
     [ "$(count_blockstarts "$ROOT/$f" 286)" = 1 ] || blind "real-file control needle: expected exactly one §11.4.286 block-start in $f"
 done
 
-# The seven clause headings of §11.4.298, (A) to (G).
+# The eight clause headings of §11.4.298, (A) to (H).
 CLAUSES=(
     '**(A) SCOPE: EVERY DEPLOYABLE BUILD, EVERY DEPLOYMENT, EVERY TAG.**'
     '**(B) THE LIVE RUN: EVERY EXISTING TEST, ON CONNECTED TARGET HARDWARE.**'
@@ -172,6 +172,7 @@ CLAUSES=(
     '**(E) RECONCILIATION WITH §11.4.293(F) AND WITH A CONSUMER'"'"'S DEV-TAG RULE.**'
     '**(F) THE RECORD AND THE REPORT.**'
     '**(G) WHAT THIS ANCHOR DOES NOT CHANGE.**'
+    '**(H) HOSTED STATIC FILES: ONE NARROW CLASS WITH ITS OWN LIVE RUNS (amendment of 2026-12-01).**'
 )
 
 # ── 0. text pins: the whole wording of each rule text, not only its markers ───
@@ -184,9 +185,11 @@ CLAUSES=(
 # pinned as its whole paragraph (the lines between two blank lines or headings around the marker line), so a sentence
 # added on the line after the note, or on the line before it, with no blank line between, is pinned text too (audit 3
 # of 2026-11-07, B1: a pin of the marker line alone let a continuation line through).
-PIN_CANON='5aafcf3eec9ee7fac0adea98968c04f09a97e592f8cae371c79926f862c78d58'       # the §11.4.298 block of Constitution.md
-PIN_CARRIER='eb016761e99f592c9970613132817b2afa09a141748d27cc5afbf0091ee1f05d'     # the §11.4.298 block of each mirror (CLAUDE.md, AGENTS.md, QWEN.md, GEMINI.md)
+PIN_CANON='10e23f5a2cef79a6c1dc61db0ac395eb9e797dd30fe1d278242d63fb1f066e5b'       # the §11.4.298 block of Constitution.md
+PIN_CARRIER='9b3b37e14b474f3ed9e73c23675dbd1c9026198a5ab2cf5e0d651b18229909f9'     # the §11.4.298 block of each mirror (CLAUDE.md, AGENTS.md, QWEN.md, GEMINI.md)
 PIN_NOTE_293='e9d1cf2e393560c04e5e8873270692ca3364de23acbe1f0b823ae97911eb6724'    # the paragraph of the "Refinement note (2026-11-07, release gate)." of §11.4.293
+PIN_NOTE_HS_289='4fb6d182465b8ced20f8a98e81527377d5a95baca2be5c9bf86b8c7e5dd93b6f'  # the paragraph of the "Refinement note (2026-12-01, hosted static files)." of §11.4.289
+PIN_NOTE_HS_293='8cabb0d9923b8c82b2525079fc4217b3452b66c86f538d4c6aa525ce0b6e82f1'  # the same note of §11.4.293
 command -v sha256sum >/dev/null 2>&1 && SHA=(sha256sum) || { command -v shasum >/dev/null 2>&1 && SHA=(shasum -a 256); } || blind "sha256sum or shasum is needed for the text pins"
 # digest -> the sha256 of stdin with every blank, tab and newline removed (so a whitespace-only change, also one that
 # splits or joins words, keeps the digest; any other change of the text alters it)
@@ -212,10 +215,12 @@ pin_chk() { # pin_chk <label> <pinned digest> <text file>
 block_of "$CANON" "$N" >"$TMP/pin_canon.txt"
 block_of "$CANON" 293 | note_para '**Refinement note (2026-11-07, release gate).**' >"$TMP/pin_note_293.txt"
 for f in CLAUDE.md AGENTS.md QWEN.md GEMINI.md; do [ -f "$ROOT/$f" ] && carrier_block "$ROOT/$f" "$N" >"$TMP/pin_car_$f.txt"; done
+for n in 289 293; do block_of "$CANON" "$n" | note_para '**Refinement note (2026-12-01, hosted static files).**' >"$TMP/pin_note_hs_$n.txt"; done
 if [ "$PRINT" = 1 ]; then
     printf "PIN_CANON='%s'\n" "$(digest <"$TMP/pin_canon.txt")"
     for f in CLAUDE.md AGENTS.md QWEN.md GEMINI.md; do [ -f "$TMP/pin_car_$f.txt" ] && printf "PIN_CARRIER='%s'  # %s\n" "$(digest <"$TMP/pin_car_$f.txt")" "$f"; done
     printf "PIN_NOTE_293='%s'\n" "$(digest <"$TMP/pin_note_293.txt")"
+    for n in 289 293; do printf "PIN_NOTE_HS_%s='%s'\n" "$n" "$(digest <"$TMP/pin_note_hs_$n.txt")"; done
     exit 0
 fi
 pin_chk "pinned: the §11.4.$N block of Constitution.md matches PIN_CANON" "$PIN_CANON" "$TMP/pin_canon.txt"
@@ -224,6 +229,9 @@ for f in CLAUDE.md AGENTS.md QWEN.md GEMINI.md; do
     pin_chk "pinned: mirror $f §11.4.$N block matches PIN_CARRIER" "$PIN_CARRIER" "$TMP/pin_car_$f.txt"
 done
 pin_chk "pinned: the §11.4.293 refinement note (2026-11-07, release gate) matches PIN_NOTE_293" "$PIN_NOTE_293" "$TMP/pin_note_293.txt"
+
+pin_chk "pinned: the §11.4.289 refinement note (2026-12-01, hosted static files) matches PIN_NOTE_HS_289" "$PIN_NOTE_HS_289" "$TMP/pin_note_hs_289.txt"
+pin_chk "pinned: the §11.4.293 refinement note (2026-12-01, hosted static files) matches PIN_NOTE_HS_293" "$PIN_NOTE_HS_293" "$TMP/pin_note_hs_293.txt"
 
 # ── 1. canon block ───────────────────────────────────────────────────────────
 BLK="$TMP/block$N.txt"
@@ -299,6 +307,34 @@ MARKERS=(
     '| `BLOCKED-NO-BASELINE` | the live run completed and the §11.4.293 verdict is `INCOMPARABLE-BASELINE-MISSING` | refused | refused | only as §11.4.293(F) states, the blocker stated first |'
     '| `REFUSED-REGRESSED` | the live run completed and the §11.4.293 verdict is `REGRESSED` | refused | refused | only as §11.4.293(F) states, the regressions stated first |'
     'A product'"'"'s first deployable build has no previous build and so no baseline: it stays `BLOCKED-NO-BASELINE` (no deployment, no release tag) until the operator records how a first baseline is accepted (OPERATOR-DECISION-REQUIRED, §11.4.66); this anchor decides nothing about it.'
+    # clause (H), amendment of 2026-12-01 (hosted static files): its load-bearing sentences
+    'Nothing in it may be cited for any other product'
+    'This class never proves a run on the provider'"'"'s hardware'
+    'only while a recorded operator decision (§11.4.66) names it as such AND every condition below holds'
+    '**(1) THIRD-PARTY HOST WITH NO MACHINE ACCESS.**'
+    '**(2) NOTHING OF THE PROJECT RUNS ON THE SERVING SIDE.**'
+    '**(3) ONLY CONTENT FILES.**'
+    'disqualifies the WHOLE product'
+    '**(4) THE WHOLE PRODUCT.**'
+    'A condition that is not shown, or cannot be determined, is not met'
+    'The deployment uploads that tested artifact itself'
+    'a virtual machine, an emulator, or a hosted or cloud runner is not one'
+    'It is never evidence about anything the hosting provider does'
+    'The baseline is the tree that production serves immediately before the deployment'
+    'admits exactly one deployment of exactly that tree digest'
+    'It is not a gate state, it is not green, and it allows no tag'
+    'its decoded response body is byte-identical to the tested file'
+    'every existing non-destructive test of the suite runs against production'
+    'they are never aimed at the third-party host'
+    'is created only after the state is `RELEASABLE`'
+    'It is the only deployment this clause allows without a new admission'
+    'there is no expedited path and no reduced suite'
+    'No §11.4.271 waiver, §11.4.236(4) override, §11.4.234 recorded deferral or §11.4.248 quarantine satisfies a condition of this clause'
+    'Such a result is never a pass, a skip or "not applicable"'
+    'It makes no earlier deployment or tag compliant, accepted or `RELEASABLE`'
+    'hosted static files: not run on the provider'"'"'s hardware'
+    'CM-RELEASE-GATE-HOSTED-STATIC'
+    'OWED-GATE-189'
 )
 for m in "${MARKERS[@]}"; do
     chk "canon: block carries marker '$m'" has "$BLK" "$m"
@@ -330,6 +366,13 @@ chk "refined §11.4.293: the note states the one amended point" has "$RB293" "am
 chk "refined §11.4.293: the note names 'no tag of any class'" has "$RB293" "gets no tag of any class"
 chk "refined §11.4.293: the note keeps the other clauses" has "$RB293" "clauses (A) to (E) and (G) are unchanged"
 
+# Refinement notes of the 2026-12-01 hosted-static amendment: §11.4.289 and §11.4.293 point back at clause (H).
+for n in 289 293; do
+    RB="$TMP/refined_hs_$n.txt"; block_of "$CANON" "$n" | note_para '**Refinement note (2026-12-01, hosted static files).**' >"$RB"
+    chk "refined §11.4.$n: carries 'Refinement note (2026-12-01, hosted static files)'" has "$RB" "Refinement note (2026-12-01, hosted static files)"
+    chk "refined §11.4.$n: the hosted-static note cites §11.4.298(H)" has "$RB" "§11.4.298(H)"
+done
+
 # ── 3. the four context mirrors ──────────────────────────────────────────────
 for f in CLAUDE.md AGENTS.md QWEN.md GEMINI.md; do
     P="$ROOT/$f"
@@ -340,6 +383,8 @@ for f in CLAUDE.md AGENTS.md QWEN.md GEMINI.md; do
     chk "mirror $f: block names the connected-hardware rule" has "$CB" "connected while the run executes and identified from the target"
     chk "mirror $f: block names the per-product rule" has "$CB" "one product's verdict never stands for another"
     chk "mirror $f: block names the one-point amendment of §11.4.293(F)" has "$CB" "no tag of any class without the live run"
+    chk "mirror $f: block names the hosted-static relaxation and its limit" has "$CB" "never proves a run on the provider's hardware"
+    chk "mirror $f: block names the hosted-static fail-closed rule" has "$CB" "a check that cannot run is never a pass"
     chk "mirror $f: block names the first-build rule" has "$CB" "a first build has no baseline and stays \`BLOCKED-NO-BASELINE\`"
     chk "mirror $f: block names gate $GATE" has "$CB" "$GATE"
     chk "mirror $f: block points at Constitution.md §11.4.$N" has "$CB" "[\`Constitution.md\`](Constitution.md) §11.4.$N"
@@ -393,7 +438,7 @@ if [ -f "$DEF" ]; then
     # The deferred gate is read from the registry by its id, never written here as a literal:
     # a literal CM- token in a non-mutation-test .sh is counted by the §11.4.227(A) ledger as an
     # implementation site, which would turn the deferral into a phantom IMPLEMENTED.
-    OWED_IDS="OWED-GATE-185"
+    OWED_IDS="OWED-GATE-185 OWED-GATE-189"
     for owed in $OWED_IDS; do
         chk "seam: gate_ledger_deferrals.tsv has exactly one $owed row" \
             [ "$(awk -F '\t' -v o="$owed" '$2 == o' "$DEF" | wc -l | tr -d ' ')" = 1 ]
