@@ -437,8 +437,9 @@ fetch_target() {
       FETCH_NOTE="${FETCH_NOTE:+$FETCH_NOTE; }${rems[$j]} diverges from ${rems[$best]} (using ${rems[$best]})"
     fi
   done
-  # shellcheck disable=SC2034  # TARGET_BRANCH is part of the fetch_target result
-  TARGET="${refs[$best]}"; TARGET_REMOTE="${rems[$best]}"; TARGET_BRANCH="${brs[$best]}"
+  TARGET="${refs[$best]}"; TARGET_REMOTE="${rems[$best]}"
+  # shellcheck disable=SC2034
+  TARGET_BRANCH="${brs[$best]}"
   if [ -n "$fails" ]; then
     if [ "${rems[$best]}" != "$first" ]; then FETCH_NOTE="via ${rems[$best]} after: $fails${FETCH_NOTE:+; $FETCH_NOTE}"
     else FETCH_NOTE="${FETCH_NOTE:+$FETCH_NOTE; }other remotes: $fails"; fi
