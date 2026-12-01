@@ -26,6 +26,23 @@ hasnt() { case "$3" in *"$2"*) nok "$1 (found [$2])" ;; *) ok "$1" ;; esac; }
 
 SANDBOXES=()
 TICK=0
+# the post_update_hook.sh fixture (a REAL script the system under test runs): records its environment when asked.
+hook_text() { # cap|nocap → script text (cap = declares the project-root capability like the real hook)
+  printf '%s\n' '#!/usr/bin/env bash'
+  [ "$1" = cap ] && printf '%s\n' '# HELIX_HOOK_CAPABILITIES: project-root'
+  printf '%s\n' '[ -n "${UPD_TEST_MARKER:-}" ] && printf "ran\n" >>"$UPD_TEST_MARKER"' \
+    '[ -n "${UPD_TEST_ENVLOG:-}" ] && printf "PROJECT_ROOT=%s\nCONST_DIR=%s\nARGS=%s\nPWD=%s\n" "${PROJECT_ROOT:-}" "${CONST_DIR:-}" "$*" "$PWD" >"$UPD_TEST_ENVLOG"' \
+    'exit "${UPD_TEST_HOOK_RC:-0}"'
+}
+stat_mode() { stat -c %a "$1" 2>/dev/null || stat -f %Lp "$1" 2>/dev/null; }
+mk_nf_path() { # hidden-command… → prints a directory of symlinks to every tool the suite needs EXCEPT the hidden ones
+  local d="$S/nfbin" c p hide=" $* "; mkdir -p "$d"
+  for c in git bash sh env sed awk tr cut cksum grep date mktemp cat mkdir rm rmdir kill sort head tail ls stat chmod dirname uname sleep cp python3 touch basename find id wc readlink timeout gtimeout flock setsid expr true false; do
+    case "$hide" in *" $c "*) continue ;; esac
+    p=$(command -v "$c" 2>/dev/null) && [ -x "$p" ] && ln -sf "$p" "$d/$c"
+  done
+  printf '%s' "$d"
+}
 tick() { TICK=$((TICK+1)); export GIT_AUTHOR_DATE="@$((1600000000+TICK*60)) +0000"; export GIT_COMMITTER_DATE="$GIT_AUTHOR_DATE"; }
 cleanup_all() { local s; for s in ${SANDBOXES[@]+"${SANDBOXES[@]}"}; do SAFE_RM_ALLOWED_ROOTS="${s%/*}" SAFE_RM_MIN_DEPTH=2 safe_rm_rf "$s" >/dev/null 2>&1; done; SANDBOXES=(); }
 trap cleanup_all EXIT
@@ -52,7 +69,7 @@ mkworld() { # sets S R W ; fresh sandbox with remotes and a recursive clone
   git init -q "$S/seed/main"; cf "$S/seed/main" root.txt "root v1" "root: initial"
   cf "$S/seed/main" shared.txt "base line" "root: shared"
   mkdir -p "$S/seed/main/scripts"
-  printf '#!/usr/bin/env bash\n[ -n "${UPD_TEST_MARKER:-}" ] && printf "ran\\n" >>"$UPD_TEST_MARKER"\nexit "${UPD_TEST_HOOK_RC:-0}"\n' >"$S/seed/main/scripts/post_update_hook.sh"
+  hook_text cap >"$S/seed/main/scripts/post_update_hook.sh"
   git -C "$S/seed/main" add scripts/post_update_hook.sh; tick; git -C "$S/seed/main" commit -q -m "root: hook"
   git -C "$S/seed/main" submodule -q add "$R/own.git" own 2>/dev/null
   git -C "$S/seed/main" submodule -q add "$R/third.git" vendor/third 2>/dev/null
@@ -64,11 +81,21 @@ mkworld() { # sets S R W ; fresh sandbox with remotes and a recursive clone
 }
 GITC_DATE="@1700000000 +0000"
 run_upd() { # args… → OUT (stdout+stderr), RC
-  OUT=$(env UPDATE_STATE_DIR="$S/state" UPDATE_OWN_ORGS="$OWN" GIT_COMMITTER_DATE="$GITC_DATE" GIT_AUTHOR_DATE="$GITC_DATE" \
-        bash "$UPDATE_SH" --root "${ROOTOVR:-$W}" --no-color "$@" 2>&1 </dev/null); RC=$?
+  OUT=$(env UPDATE_STATE_DIR="$S/state" UPDATE_OWN_ORGS="$OWN" GIT_COMMITTER_DATE="$GITC_DATE" GIT_AUTHOR_DATE="$GITC_DATE" ${RUNPATH:+PATH=$RUNPATH} \
+        "$(command -v bash)" "$UPDATE_SH" --root "${ROOTOVR:-$W}" --no-color "$@" 2>&1 </dev/null); RC=$?
 }
 norm() { # normalise volatile parts of an output for comparisons
   printf '%s\n' "$1" | sed -E -e "s#$S#<S>#g" -e 's#[0-9a-f]{7,40}#<sha>#g' -e 's#elapsed=[0-9]+s#elapsed=Ns#' -e 's#/[^ ]*\.jsonl#<snapshot>#' -e 's#[0-9]{8}T[0-9]{6}Z-[0-9]+#<ts>#'
+}
+mkproj() { # needs mkworld: a project repo whose submodule 'constitution' carries the hook; sets P (work clone)
+  local w="$S/seed/cons"; git init -q "$w"; cf "$w" cons.txt c1 "cons: initial"; mkdir -p "$w/scripts"
+  hook_text cap >"$w/scripts/post_update_hook.sh"; git -C "$w" add scripts/post_update_hook.sh; tick; git -C "$w" commit -q -m "cons: hook"
+  git clone -q --bare "$w" "$R/cons.git"
+  git init -q "$S/seed/proj"; cf "$S/seed/proj" p.txt p1 "proj: initial"
+  git -C "$S/seed/proj" submodule -q add "$R/cons.git" constitution 2>/dev/null; tick; git -C "$S/seed/proj" commit -q -m "proj: add constitution"
+  git clone -q --bare "$S/seed/proj" "$R/proj.git"
+  git clone -q --recursive "$R/proj.git" "$S/projw" 2>/dev/null; P="$S/projw"
+  OWN="$OWN $R/cons.git $R/proj.git"
 }
 head_of() { git -C "$1" rev-parse HEAD 2>/dev/null; }
 refs_of() { git -C "$1" for-each-ref --format='%(refname) %(objectname)' 2>/dev/null; }
