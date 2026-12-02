@@ -901,6 +901,7 @@ sc_apply_after_publish() { # a tracked file is edited after the switch, just bef
   run_upd --only .
   check "apply_after_publish: the edit happened" test -e "$S/fired"
   eq "apply_after_publish: exit 3" 3 "$RC"; has "apply_after_publish: says the re-apply conflicted" "re-applying your uncommitted changes conflicted" "$OUT"
+  has "apply_after_publish: the message names what git said (AP_FILES travels in the child's result file)" "conflicted: error: Your local changes" "$OUT"
   eq "apply_after_publish: update published" "$(git -C "$R/main.git" rev-parse main)" "$(git -C "$W" rev-parse HEAD~1)"
   eq "apply_after_publish: changes SAFE in the stash list" 1 "$(git -C "$W" stash list | wc -l | tr -d ' ')"
   has "apply_after_publish: the stash holds the user's change" "my uncommitted" "$(git -C "$W" stash show -p 2>/dev/null)"
@@ -1201,5 +1202,311 @@ sc_sig_gitdir_check() { # sweep guard (a signal during a $(…) read that decide
   check "sig_gitdir_check: not initialised on a half-read answer" test ! -e "$W/lib/own/.git"
   has "sig_gitdir_check: the old checkout's change kept" "precious uncommitted edit" "$(cat "$W/own/$f")"
 }
-SCENARIOS_CORE="sanitiser fresh_behind nested rebase_local dirty_autostash conflict stash_conflict detached_root missing_upstream fallback_remote offline timeout dry_run lock interrupt idempotent no_push no_secrets snapshot op_in_progress shallow init_submodules only hook determinism cli merge_evil merge_nomergetree hook_conflict detached_pushed update_refs hook_env init_policy classify sigint remote_ahead ssh_config lock_fd lock_fallback no_timeout recovery_cmds pointer_advice third_move index_lock abort_unrestored own_match portability vbr_evil_dirty vbr_dirty vbr_untracked vbr_hook gpg_fail sigint_hookfree third_nested merge_advice dry_verify git_env git_config_env hook_lock_fd state_dir relative_url rec_sanitise head_moved head_moved_cas sigint_init edit_during_check edit_at_cas stash_store_refused reset_fails switch_fails apply_after_publish staged_split dir2file parent_file moved_submodule reltmp sig_publish publish_window gitdir_gone moved_submodule_dry switch_halfway partial_reset stage_during_check theirs_stash switch_fails_dirty_back olddirty gitdir_unreadable head_moved_tree tmpdir_root sig_gitdir_check"
+# ── round 6 (U-01b): structural fix of the signal-window class ──
+# Snapshot lines of a run: every one must be complete (the --restore recipe is built from them)
+_snap_valid() { # → 0 when every snapshot line has a non-empty repo and path and a 40+ hex head; prints the bad ones
+  local f l bad=0; for f in "$S"/state/*.jsonl; do [ -e "$f" ] || continue
+    while IFS= read -r l; do
+      printf '%s' "$l" | grep -Eq '^\{"repo":"[^"]+","path":"[^"]+","head":"[0-9a-f]{40,}","branch":"[^"]*","stash_count":[0-9]+\}$' || { echo "BAD snapshot line: $l"; bad=1; }
+    done <"$f"; done; return $bad
+}
+# _sweep_shim SIGNAL_TEXT: a git shim that counts every git call ($S/n) and sends the signal at call number $S/target
+_sweep_shim() {
+  local rg; rg=$(command -v git); mkdir -p "$S/shim"; : >"$S/n"; echo 0 >"$S/target"
+  printf '#!/bin/sh\nn=0; read n <"%s/n" 2>/dev/null; n=$((n+1)); echo $n >"%s/n"; echo "$*" >>"%s/calls"\nread t <"%s/target"\nif [ "$n" = "$t" ]; then : >"%s/fired"; %s; fi\nexec "%s" "$@"\n' \
+    "$S" "$S" "$S" "$S" "$S" "$1" "$rg" >"$S/shim/git"; chmod +x "$S/shim/git"
+}
+# _sweep_world W → prepares world A (dirty rebase publish), B (third-party pin move, submodule on a branch), C (init over a saved git
+# directory holding an unpushed commit); sets SW_ARGS (update.sh args), SW_PRE (HEAD before)
+_sweep_world() {
+  local t c0 c1
+  mkworld
+  case "$1" in
+    A) advance main root.txt "root v2 UPSTREAM" "upstream: root v2"; cf "$W" l.txt x "local"; printf 'my uncommitted\n' >"$W/shared.txt"
+       SW_ARGS="--only ."; SW_PRE=$(head_of "$W"); SW_LIM="--walk-reflogs --count refs/stash" ;;
+    B) advance third third.txt "third v2" "third: v2"; t="$W/vendor/third"; c0=$(head_of "$t"); git -C "$t" fetch -q origin; c1=$(git -C "$t" rev-parse origin/main)
+       git -C "$t" checkout -q --detach "$c1"; git -C "$W" add vendor/third; tick; git -C "$W" commit -q -m "root: pin third v2"
+       git -C "$t" checkout -q -B main "$c0"; SW_ARGS="--only vendor/third --no-fetch"; SW_PRE="$c0"; SW_C1="$c1"; SW_LIM="checkout --detach" ;;
+    C) git -C "$W/own" checkout -q --detach; cf "$W/own" unpushed.txt u "own: unpushed detached work"; SW_PRE=$(head_of "$W/own")
+       git -C "$W" submodule -q deinit -f own 2>/dev/null; SW_ARGS="--only own --no-fetch"; SW_LIM="" ;;
+    D) SW_PRE=$(head_of "$W/own"); git -C "$W" submodule -q deinit -f own 2>/dev/null; SW_ARGS="--only own --no-fetch"; SW_LIM="submodule update --init" ;;
+  esac
+}
+# _sweep_check W SIG K FIRED → the invariants after a signal at git call K of world W
+_sweep_check() {
+  local w="$1" tag="sig_sweep($1/$2@$3)" t hd gd snap
+  check "$tag: no BAD snapshot line" _snap_valid
+  case "$w" in
+    A) hd=$(head_of "$W")
+       if [ "$hd" = "$SW_PRE" ]; then
+         eq "$tag: nothing written: root.txt" "root v1" "$(cat "$W/root.txt")"
+         eq "$tag: nothing written: no snapshot" 0 "$(cat "$S"/state/*.jsonl 2>/dev/null | wc -l | tr -d ' ')"
+       else
+         eq "$tag: written: on top of upstream" "$(git -C "$R/main.git" rev-parse main)" "$(git -C "$W" rev-parse HEAD~1)"
+         eq "$tag: written: work tree holds the update" "root v2 UPSTREAM" "$(cat "$W/root.txt")"
+         has "$tag: written: snapshot holds the old HEAD" "$SW_PRE" "$(cat "$S"/state/*.jsonl 2>/dev/null)"
+       fi
+       eq "$tag: the user's change is in the file" "my uncommitted" "$(cat "$W/shared.txt")"
+       eq "$tag: status is only the user's change" " M shared.txt|" "$(git -C "$W" status --porcelain --untracked-files=all --ignore-submodules=all | tr '\n' '|')"
+       eq "$tag: stash list empty" 0 "$(git -C "$W" stash list | wc -l | tr -d ' ')"
+       eq "$tag: worktree list" 1 "$(git -C "$W" worktree list --porcelain | grep -c '^worktree ')" ;;
+    B) t="$W/vendor/third"; hd=$(head_of "$t"); snap=$(cat "$S"/state/*.jsonl 2>/dev/null)
+       if [ "$hd" = "$SW_PRE" ]; then
+         eq "$tag: not moved: still on its branch" main "$(git -C "$t" symbolic-ref -q --short HEAD)"
+       else
+         eq "$tag: moved: at the pin" "$SW_C1" "$hd"
+         has "$tag: moved: snapshot names the repository" '"repo":"vendor/third"' "$snap"
+         has "$tag: moved: snapshot keeps the branch" '"branch":"main"' "$snap"
+         has "$tag: moved: snapshot keeps the old head" "$SW_PRE" "$snap"
+       fi ;;
+    D) if [ -e "$W/own/.git" ]; then eq "$tag: initialised at the recorded commit" "$SW_PRE" "$(head_of "$W/own")"; fi
+       eq "$tag: worktree list" 1 "$(git -C "$W" worktree list --porcelain | grep -c '^worktree ')" ;;
+    C) check "$tag: not initialised" test ! -e "$W/own/.git"
+       gd="$W/.git/modules/own"
+       eq "$tag: the unpushed commit still reachable" "$SW_PRE" "$(git --git-dir="$gd" rev-parse HEAD 2>/dev/null)" ;;
+  esac
+}
+sc_sig_sweep() { # structural sweep (§11.4.276(C)): a TERM / HUP / INT to the whole process group at EVERY git call of the three write
+  # paths (publish, third-party pin move, init): either no write started or it completed with a valid snapshot; nothing is lost
+  command -v python3 >/dev/null 2>&1 || { ok "sig_sweep: skipped (no python3)"; return; }
+  local w sig k n rc lim
+  for w in ${SWEEP_WORLDS:-A B C D}; do
+    _sweep_world "$w"; _sweep_shim ":"
+    PATH="$S/shim:$PATH" run_upd_pg $SW_ARGS; n=$(cat "$S/n"); rc=$RC
+    # the sweep covers the calls up to just past the start of the write (the write itself runs with signals ignored)
+    if [ -n "$SW_LIM" ]; then lim=$(grep -n -F -m1 -- "$SW_LIM" "$S/calls" | cut -d: -f1); [ -n "$lim" ] && [ $((lim + 1)) -lt "$n" ] && n=$((lim + 1)); fi
+    eq "sig_sweep($w): baseline run counted the git calls" 1 "$([ "$n" -gt 5 ] && echo 1 || echo 0)"
+    for sig in ${SWEEP_SIGS:-TERM HUP INT}; do
+      for k in $(seq 1 "$n"); do
+        # TERM at every call; HUP and INT at every sixth (offset by signal): the whole class stays covered by TERM
+        case "$sig" in HUP) [ $((k % 6)) -eq 1 ] || continue ;; INT) [ $((k % 6)) -eq 4 ] || continue ;; esac
+        _sweep_world "$w"; _sweep_shim "$(kill_pg_text "$sig" | tr '\n' ';')"; echo "$k" >"$S/target"
+        PATH="$S/shim:$PATH" run_upd_pg $SW_ARGS
+        if [ -e "$S/fired" ]; then case "$RC" in 130|129|143|0) ;; *) nok "sig_sweep($w/$sig@$k): exit $RC (want 130, or 129/143 before the trap, or 0)" ;; esac; fi
+        _sweep_check "$w" "$sig" "$k"
+      done
+    done
+  done
+}
+sc_sweep_A() { SWEEP_WORLDS=A SWEEP_SIGS=TERM sc_sig_sweep; }
+sc_sweep_B() { SWEEP_WORLDS=B SWEEP_SIGS=TERM sc_sig_sweep; }
+sc_sweep_C() { SWEEP_WORLDS=C SWEEP_SIGS=TERM sc_sig_sweep; }
+sc_sweep_D() { SWEEP_WORLDS=D SWEEP_SIGS=TERM sc_sig_sweep; }
+# _final_check W PATTERN NTH → TERM sent at the NTH git call whose arguments contain PATTERN (a baseline run finds its number):
+# the write path must then stop at its final INTERRUPTED check and say so (the call is the last read before that check)
+sc_final_check() { # §11.4.276(C): one probe per write site; each is the one that fails when that site's final check is removed
+  command -v python3 >/dev/null 2>&1 || { ok "final_check: skipped (no python3)"; return; }
+  local w pat nth want idx
+  for w in A B D; do
+    case "$w" in A) pat="--walk-reflogs --count refs/stash"; nth=1; want="stopped after the check; nothing changed" ;;
+                 B) pat="symbolic-ref -q --short HEAD"; nth=2; want="stopped before the move; nothing changed" ;;
+                 D) pat="submodule update --init"; nth=1; want="stopped before the initialisation; nothing changed" ;; esac
+    _sweep_world "$w"; _sweep_shim ":"; : >"$S/calls"; PATH="$S/shim:$PATH" run_upd_pg $SW_ARGS
+    idx=$(grep -n -F -- "$pat" "$S/calls" | sed -n "${nth}p" | cut -d: -f1)
+    [ "$w" = D ] && idx=$((idx - 2))    # the call before the write is gnx's own `config --get core.sshCommand`, after the check
+    check "final_check($w): the probe call was found in the baseline" test -n "$idx"
+    _sweep_world "$w"; _sweep_shim "$(kill_pg_text TERM | tr '\n' ';')"; echo "$idx" >"$S/target"
+    PATH="$S/shim:$PATH" run_upd_pg $SW_ARGS
+    check "final_check($w): the signal was sent" test -e "$S/fired"
+    eq "final_check($w): exit 130" 130 "$RC"; has "final_check($w): says it stopped before the write" "$want" "$OUT"
+    case "$w" in
+      A) eq "final_check(A): HEAD unchanged" "$SW_PRE" "$(head_of "$W")"; eq "final_check(A): no snapshot written" 0 "$(cat "$S"/state/*.jsonl 2>/dev/null | wc -l | tr -d ' ')" ;;
+      B) eq "final_check(B): still on its branch" main "$(git -C "$W/vendor/third" symbolic-ref -q --short HEAD)"; eq "final_check(B): no snapshot written" 0 "$(cat "$S"/state/*.jsonl 2>/dev/null | wc -l | tr -d ' ')" ;;
+      D) check "final_check(D): not initialised" test ! -e "$W/own/.git" ;;
+    esac
+  done
+}
+sc_head_moved_switch() { # NM1: HEAD moved (plumbing, no tree change) while the switch writes the work tree: CONFLICT, never REBASED
+  mkworld; advance main root.txt "root v2 UPSTREAM" "upstream: root v2"; cf "$W" l.txt x "local"; printf 'my uncommitted\n' >"$W/shared.txt"
+  printf '#!/bin/sh\nif [ "$PWD" = "%s" ] && [ ! -e "%s/fired" ]; then\n  : >"%s/fired"\n  env -u GIT_DIR -u GIT_WORK_TREE -u GIT_INDEX_FILE -u GIT_PREFIX sh -c '"'"'h=$(git rev-parse HEAD) && c=$(git commit-tree "HEAD^{tree}" -p "$h" -m concurrent) && git update-ref -m concurrent HEAD "$c" "$h"'"'"' >/dev/null 2>&1\nfi\ncat\n' "$W" "$S" "$S" >"$S/smudge.sh"
+  chmod +x "$S/smudge.sh"; git -C "$W" config filter.hm.smudge "$S/smudge.sh"; git -C "$W" config filter.hm.clean cat; printf 'root.txt filter=hm\n' >>"$W/.git/info/attributes"
+  run_upd --only .
+  check "head_moved_switch: the branch was moved in the window" test -e "$S/fired"
+  eq "head_moved_switch: exit 3" 3 "$RC"; has "head_moved_switch: says another git command moved the branch" "another git command moved the branch" "$OUT"
+  hasnt "head_moved_switch: never claims REBASED" "REBASED" "$OUT"; eq "head_moved_switch: the concurrent commit is HEAD" concurrent "$(git -C "$W" log -1 --format=%s)"
+  has "head_moved_switch: the changes are said to be kept in the stash, not re-applied" "not re-applied" "$OUT"
+  eq "head_moved_switch: the user's change was not re-applied onto the moved HEAD (stash kept)" 1 "$(git -C "$W" stash list | wc -l | tr -d ' ')"
+}
+sc_head_moved_apply() { # NM2: HEAD moved while the user's changes are re-applied (smudge filter on the dirty file, run by stash apply)
+  mkworld; advance main root.txt "root v2 UPSTREAM" "upstream: root v2"; cf "$W" l.txt x "local"; printf 'my uncommitted\n' >"$W/shared.txt"
+  printf '#!/bin/sh\nif [ "$PWD" = "%s" ] && [ ! -e "%s/fired" ] && tr "\\0" " " </proc/$PPID/cmdline | grep -q "stash apply"; then\n  : >"%s/fired"\n  env -u GIT_DIR -u GIT_WORK_TREE -u GIT_INDEX_FILE -u GIT_PREFIX sh -c '"'"'h=$(git rev-parse HEAD) && c=$(git commit-tree "HEAD^{tree}" -p "$h" -m concurrent) && git update-ref -m concurrent HEAD "$c" "$h"'"'"' >/dev/null 2>&1\nfi\ncat\n' "$W" "$S" "$S" >"$S/smudge.sh"
+  chmod +x "$S/smudge.sh"; git -C "$W" config filter.ha.smudge "$S/smudge.sh"; git -C "$W" config filter.ha.clean cat; printf 'shared.txt filter=ha\n' >>"$W/.git/info/attributes"
+  run_upd --only .
+  check "head_moved_apply: the branch was moved during the re-apply" test -e "$S/fired"
+  has "head_moved_apply: says another git command moved the branch" "another git command moved the branch" "$OUT"
+  hasnt "head_moved_apply: never claims REBASED" "REBASED" "$OUT"; eq "head_moved_apply: the user's change is back in the file" "my uncommitted" "$(cat "$W/shared.txt")"
+}
+sc_init_sig() { # F2: a signal while the saved git directory is read (git-path, config, HEAD, refs): the init is refused, never decided on
+  # an empty answer. World: the saved git directory carries a detached unpushed commit; the old checkout is deinit'ed
+  command -v python3 >/dev/null 2>&1 || { ok "init_sig: skipped (no python3)"; return; }
+  local sig pat
+  for sig in TERM HUP INT; do for pat in '--git-path modules/own' 'config --get core.worktree' 'rev-parse -q --verify HEAD'; do
+    mkworld; git -C "$W/own" checkout -q --detach; cf "$W/own" unpushed.txt u "own: unpushed detached work"; local up; up=$(head_of "$W/own")
+    git -C "$W" submodule -q deinit -f own 2>/dev/null
+    local rg; rg=$(command -v git); mkdir -p "$S/shim"
+    printf '#!/bin/sh\ncase " $* " in *" %s"*) if [ ! -e "%s/fired" ] && [ -e "%s/arm" ]; then : >"%s/fired"; %s; fi ;; esac\nexec "%s" "$@"\n' \
+      "$pat" "$S" "$S" "$S" "$(kill_pg_text "$sig" | tr '\n' ';')" "$rg" >"$S/shim/git"; chmod +x "$S/shim/git"; : >"$S/arm"
+    PATH="$S/shim:$PATH" run_upd_pg --only own --no-fetch
+    check "init_sig($sig,$pat): the signal was sent" test -e "$S/fired"
+    check "init_sig($sig,$pat): own not initialised" test ! -e "$W/own/.git"
+    eq "init_sig($sig,$pat): the unpushed commit still the saved HEAD" "$up" "$(git --git-dir="$W/.git/modules/own" rev-parse HEAD 2>/dev/null)"
+  done; done
+}
+sc_old_noaccess() { # F4: the old checkout of a moved submodule exists but cannot be entered (mode 000): never treated as absent
+  [ "$(id -u)" -ne 0 ] || { ok "old_noaccess: skipped (running as root: mode 000 does not stop it)"; return; }
+  mkworld; local f w; f=$(git -C "$W/own" ls-files | head -1); printf 'precious uncommitted edit\n' >>"$W/own/$f"
+  w=$(mktemp -d "$S/mv.XXXXXX"); git clone -q --recursive "$R/main.git" "$w/c" 2>/dev/null
+  mkdir -p "$w/c/lib"; git -C "$w/c" mv own lib/own; tick; git -C "$w/c" commit -q -m "move own to lib/own"; git -C "$w/c" push -q origin HEAD:main
+  chmod 000 "$W/own"; run_upd; chmod 755 "$W/own"
+  check "old_noaccess: lib/own not initialised" test ! -e "$W/lib/own/.git"
+  has "old_noaccess: says why" "cannot be entered" "$OUT"
+  has "old_noaccess: the edit is still there" "precious uncommitted edit" "$(cat "$W/own/$f")"
+  has "old_noaccess: lib/own SKIPPED" "SKIPPED" "$OUT"
+}
+# Static guards over scripts/update.sh (the script text, not a run)
+_audit_between() { # FILE START END → the text between the marker lines (exclusive); control: empty when a marker is missing
+  awk -v s="$2" -v e="$3" 'index($0,s){f=1;next} index($0,e){f=0} f' "$1"
+}
+sc_markers_static() { # the final check and the write at each of the 3 write sites are adjacent: no $(…) / backtick between them
+  local site txt n
+  for site in publish third init; do
+    n=$(grep -c "# @final-check $site\$" "$UPDATE_SH"); eq "markers_static($site): one @final-check marker" 1 "$n"
+    n=$(grep -c "# @write $site\$" "$UPDATE_SH"); eq "markers_static($site): one @write marker" 1 "$n"
+    txt=$(_audit_between "$UPDATE_SH" "# @final-check $site" "# @write $site")
+    check "markers_static($site): the window is not empty" test -n "$txt"
+    hasnt "markers_static($site): no command substitution between the check and the write" '$(' "$txt"
+    hasnt "markers_static($site): no backtick between the check and the write" '`' "$txt"
+    has "markers_static($site): the window checks INTERRUPTED" 'INTERRUPTED' "$txt"
+  done
+  # control needle: the extractor sees a capture when there is one, and not one that is not there
+  mkworld; printf 'a\n# @final-check zz\nx=$(date)\n# @write zz\nb\n' >"$S/needle.txt"
+  has "markers_static: control needle (a capture in the window is found)" '$(date)' "$(_audit_between "$S/needle.txt" "# @final-check zz" "# @write zz")"
+  hasnt "markers_static: control needle (a fabricated capture is not found)" '$(nosuchthing)' "$(_audit_between "$S/needle.txt" "# @final-check zz" "# @write zz")"
+}
+# _audit_unaudited FILE FN → the captures of function FN that are not on the audited list (one per line)
+_audit_unaudited() {
+  # AUDITED: (1) text built for messages (san, printf %q, plural, classify_counts); (2) decision reads that run BEFORE the final
+  # check of their write site (a signal during one leaves INTERRUPTED set, which that check refuses; sc_markers_static guards the
+  # window itself): rev-list / remote / merge-tree / config --get through g, unmerged_files, op_in_progress, order_remotes.
+  # Anything else (a capture that feeds a write, a snapshot field, a path) must go through gv / cap / rt_read and is not listed
+  local allowed='\$\(san |\$\(printf |\$\(plural|\$\(classify_counts|\$\(unmerged_files|\$\(op_in_progress|\$\(order_remotes|\$\(g "\$d" (rev-list|remote|merge-tree|config --get)|\$\(\[ "'
+  awk -v f="$2" '$0 ~ "^"f"\\(\\) *\\{"{p=1} p{print} p && /^}/{exit}' "$1" | grep -v '^[[:space:]]*#' | sed -E 's/[[:space:]]#.*$//' \
+    | grep -oE '\$\(\(?[^)]{0,60}|`[^`]{0,60}' | grep -v '^\$((' | sort -u | grep -vE "$allowed"
+  return 0
+}
+sc_capture_audit() { # class-exhaustive: every $(…) / backtick capture inside the functions on the write paths is on the audited
+  # list or absent: a new capture on a write path must be classified in _audit_unaudited
+  mkworld; local fn bad
+  for fn in process_repo apply_result ap_publish_child process_third module_gitdir_check gitpath_v walk_repo; do
+    check "capture_audit($fn): function found" grep -q "^$fn() *{" "$UPDATE_SH"
+    bad=$(_audit_unaudited "$UPDATE_SH" "$fn")
+    eq "capture_audit($fn): no unaudited capture" "" "$bad"
+  done
+  # control needle (same filter): a fabricated capture is seen, an allowed one is not
+  printf 'process_repo() {\n  x=$(git rev-parse HEAD)\n  y=$(san "$z")\n}\n' >"$S/needle2.txt"
+  bad=$(_audit_unaudited "$S/needle2.txt" process_repo)
+  has "capture_audit: control needle (an unaudited capture is seen)" '$(git rev-parse' "$bad"
+  hasnt "capture_audit: control needle (an allowed capture is not flagged)" '$(san' "$bad"
+}
+sc_result_file() { # F10: a result file without the end marker (truncated, or a step that wrote nothing) is never a success
+  local v out rc
+  for v in truncated empty good; do
+    out=$( . "$UPDATE_SH" 2>/dev/null; set +e
+      case "$v" in
+        truncated) ap_publish_child() { printf 'AP_MSG=ok\nAP_FILES=\n' >"$1"; return 0; } ;;
+        empty) ap_publish_child() { : >"$1"; return 0; } ;;
+        good) ap_publish_child() { printf 'AP_MSG=ok\nAP_FILES=\nAP_END=1\n' >"$1"; return 0; } ;;
+      esac
+      apply_result x; r=$?; echo "rc=$r msg=$AP_MSG"; rt_cleanup 2>/dev/null )
+    case "$v" in
+      good) has "result_file($v): success" "rc=0 msg=ok" "$out" ;;
+      *) has "result_file($v): rc 3" "rc=3" "$out"; has "result_file($v): says it ended without reporting" "ended without reporting" "$out" ;;
+    esac
+  done
+}
+sc_kill9_child() { # F5: kill -9 of the publish CHILD while the switch writes the work tree (smudge filter): CONFLICT "ended without
+  # reporting", never REBASED; the user's uncommitted change is recoverable from the stash; nothing is deleted
+  mkworld; advance main root.txt "root v2 UPSTREAM" "upstream: root v2"; cf "$W" l.txt x "local"; printf 'my uncommitted\n' >"$W/shared.txt"
+  printf '#!/bin/sh\nif [ "$PWD" = "%s" ] && [ ! -e "%s/fired" ]; then\n  : >"%s/fired"\n  p=$(ps -o ppid= -p $PPID | tr -d " ")\n  while [ -n "$p" ] && [ "$p" -gt 1 ]; do\n    g=$(ps -o pgid= -p "$p" | tr -d " ")\n    if [ "$g" = "$p" ]; then kill -9 "$p"; break; fi\n    p=$(ps -o ppid= -p "$p" | tr -d " ")\n  done\nfi\ncat\n' "$W" "$S" "$S" >"$S/smudge.sh"
+  chmod +x "$S/smudge.sh"; git -C "$W" config filter.k9.smudge "$S/smudge.sh"; git -C "$W" config filter.k9.clean cat
+  printf 'root.txt filter=k9\n' >>"$W/.git/info/attributes"
+  run_upd --only .; sleep 1
+  check "kill9_child: the child was killed at the switch" test -e "$S/fired"
+  eq "kill9_child: exit 3" 3 "$RC"; has "kill9_child: CONFLICT" "CONFLICT" "$OUT"
+  has "kill9_child: says it ended without reporting" "ended without reporting" "$OUT"; hasnt "kill9_child: never claims REBASED" "REBASED" "$OUT"
+  eq "kill9_child: the user's change is recoverable from the stash" 1 "$(git -C "$W" stash list | wc -l | tr -d ' ')"
+  has "kill9_child: the stash holds the user's change" "my uncommitted" "$(git -C "$W" stash show -p stash@{0} 2>/dev/null)"
+  eq "kill9_child: HEAD is the update (the move had happened)" "$(git -C "$R/main.git" rev-parse main)" "$(git -C "$W" rev-parse HEAD~1)"
+}
+sc_lock_kill9() { # F6: kill -9 of the script during the publish step: the run lock stays held by the child until it ends (flock),
+  # and the private run directory the dead run left is removed by the next run
+  command -v python3 >/dev/null 2>&1 && command -v flock >/dev/null 2>&1 || { ok "lock_kill9: skipped (no python3 / flock)"; return; }
+  mkworld; local TMPDIR="$S/tmp"; export TMPDIR; mkdir -p "$TMPDIR"
+  advance main root.txt "root v2 UPSTREAM" "upstream: root v2"; cf "$W" l.txt x "local"; printf 'my uncommitted\n' >"$W/shared.txt"
+  printf '#!/bin/sh\nif [ "$PWD" = "%s" ] && [ ! -e "%s/fired" ]; then\n  : >"%s/fired"; kill -9 "$(cat "%s/pg")"; sleep 0.5\n  for l in "%s"/state/lock-*; do if flock -n "$l" true; then echo FREE >"%s/lockres"; else echo HELD >"%s/lockres"; fi; done\n  sleep 1\nfi\ncat\n' "$W" "$S" "$S" "$S" "$S" "$S" "$S" >"$S/smudge.sh"
+  chmod +x "$S/smudge.sh"; git -C "$W" config filter.lk.smudge "$S/smudge.sh"; git -C "$W" config filter.lk.clean cat
+  printf 'root.txt filter=lk\n' >>"$W/.git/info/attributes"
+  run_upd_pg --only .; sleep 3
+  check "lock_kill9: the script was killed at the switch" test -e "$S/fired"
+  eq "lock_kill9: the lock was HELD by the publish child" HELD "$(cat "$S/lockres" 2>/dev/null)"
+  eq "lock_kill9: the child completed the publish (work tree holds the update)" "root v2 UPSTREAM" "$(cat "$W/root.txt")"
+  eq "lock_kill9: the user's change is in the file" "my uncommitted" "$(cat "$W/shared.txt")"
+  check "lock_kill9: the dead run left its private directory" test -n "$(ls -d "$TMPDIR"/update-sh-run.* 2>/dev/null)"
+  run_upd --only .
+  eq "lock_kill9: the next run removed the dead run's directory" "" "$(ls -d "$TMPDIR"/update-sh-run.* 2>/dev/null)"
+}
+sc_tmp_clean() { # F8 (script side): a normal run leaves nothing of its own in TMPDIR
+  mkworld; local TMPDIR="$S/tmp"; export TMPDIR; mkdir -p "$TMPDIR"
+  advance main root.txt "root v2" "root: v2"; cf "$W" l.txt x "local"; printf 'my uncommitted\n' >"$W/shared.txt"
+  run_upd; eq "tmp_clean: exit 0" 0 "$RC"
+  eq "tmp_clean: nothing left in TMPDIR" "" "$(ls -A "$TMPDIR" 2>/dev/null)"
+}
+sc_snapshot_valid() { # snapshot fields are validated before anything is written: an empty or malformed field is refused
+  local out
+  out=$( . "$UPDATE_SH" 2>/dev/null; set +e; h=0123456789abcdef0123456789abcdef01234567
+    snapshot_line "" /p "$h" main 0; echo "empty_rel=$?"; snapshot_line r "" "$h" main 0; echo "empty_path=$?"
+    snapshot_line r /p "" main 0; echo "empty_head=$?"; snapshot_line r /p abc main 0; echo "short_head=$?"
+    snapshot_line r /p "${h:0:39}g" main 0; echo "nonhex_head=$?"; snapshot_line r /p "$h" main x; echo "bad_stash=$?"
+    snapshot_line r /p "$h" "" 0; echo "empty_branch_ok=$?"; echo "line=$SNAP_LINE" )
+  has "snapshot_valid: empty repo refused" "empty_rel=1" "$out"; has "snapshot_valid: empty path refused" "empty_path=1" "$out"
+  has "snapshot_valid: empty head refused" "empty_head=1" "$out"; has "snapshot_valid: short head refused" "short_head=1" "$out"
+  has "snapshot_valid: non-hex head refused" "nonhex_head=1" "$out"; has "snapshot_valid: non-numeric stash count refused" "bad_stash=1" "$out"
+  has "snapshot_valid: a detached checkout (empty branch) is valid" "empty_branch_ok=0" "$out"
+  has "snapshot_valid: the line is well formed" '"repo":"r","path":"/p","head":"0123456789abcdef0123456789abcdef01234567","branch":"","stash_count":0' "$out"
+}
+sc_third_write_complete() { # NM11: TERM at the third-party checkout itself: it completes (never cut), UPDATED, a valid snapshot with the branch
+  command -v python3 >/dev/null 2>&1 || { ok "third_write_complete: skipped (no python3)"; return; }
+  local idx
+  _sweep_world B; _sweep_shim ":"; PATH="$S/shim:$PATH" run_upd_pg $SW_ARGS
+  idx=$(grep -n -F -m1 -- "checkout --detach" "$S/calls" | cut -d: -f1)
+  _sweep_world B; _sweep_shim "$(kill_pg_text TERM | tr '\n' ';')"; echo "$idx" >"$S/target"
+  PATH="$S/shim:$PATH" run_upd_pg $SW_ARGS
+  check "third_write_complete: the signal was sent at the checkout" test -e "$S/fired"
+  eq "third_write_complete: exit 130" 130 "$RC"; has "third_write_complete: UPDATED" "UPDATED" "$OUT"
+  eq "third_write_complete: at the pin" "$SW_C1" "$(head_of "$W/vendor/third")"
+  has "third_write_complete: snapshot keeps the branch" '"branch":"main"' "$(cat "$S"/state/*.jsonl 2>/dev/null)"
+}
+sc_gitdir_head_bad() { # NM7: the HEAD of the saved git directory cannot be read: not initialised (unknown is a reason to refuse)
+  mkworld; git -C "$W" submodule -q deinit -f own 2>/dev/null; printf 'garbage\n' >"$W/.git/modules/own/HEAD"
+  run_upd --only own --no-fetch
+  has "gitdir_head_bad: SKIPPED" "SKIPPED" "$OUT"; has "gitdir_head_bad: says the HEAD could not be read" "HEAD could not be read" "$OUT"
+  check "gitdir_head_bad: not initialised" test ! -e "$W/own/.git"
+}
+sc_old_status_bad() { # NM8: the status of the old checkout of a moved submodule cannot be read (corrupt index): not initialised
+  mkworld; local w; w=$(mktemp -d "$S/mv.XXXXXX"); git clone -q --recursive "$R/main.git" "$w/c" 2>/dev/null
+  mkdir -p "$w/c/lib"; git -C "$w/c" mv own lib/own; tick; git -C "$w/c" commit -q -m "move own to lib/own"; git -C "$w/c" push -q origin HEAD:main
+  printf 'not an index\n' >"$W/.git/modules/own/index"
+  run_upd
+  has "old_status_bad: lib/own SKIPPED" "SKIPPED" "$OUT"; has "old_status_bad: says the status could not be read" "could not be read" "$OUT"
+  check "old_status_bad: lib/own not initialised" test ! -e "$W/lib/own/.git"
+}
+sc_apply_index_fallback() { # NM10: the staged state cannot be re-applied (the index merge conflicts although the work tree merges
+  # cleanly: the user's staged "aaa" then "bbb" in the tree, upstream also wrote "bbb"): the plain apply is the fallback, never a conflict
+  mkworld; advance main shared.txt "bbb" "upstream: shared bbb"; printf 'aaa\n' >"$W/shared.txt"; git -C "$W" add shared.txt; printf 'bbb\n' >"$W/shared.txt"
+  run_upd --only .
+  eq "apply_index_fallback: exit 0" 0 "$RC"; has "apply_index_fallback: UPDATED" "UPDATED" "$OUT"; hasnt "apply_index_fallback: no conflict" "CONFLICT" "$OUT"
+  eq "apply_index_fallback: the file is as the user left it" bbb "$(cat "$W/shared.txt")"
+  eq "apply_index_fallback: stash list empty" 0 "$(git -C "$W" stash list | wc -l | tr -d ' ')"
+}
+SCENARIOS_CORE="sanitiser fresh_behind nested rebase_local dirty_autostash conflict stash_conflict detached_root missing_upstream fallback_remote offline timeout dry_run lock interrupt idempotent no_push no_secrets snapshot op_in_progress shallow init_submodules only hook determinism cli merge_evil merge_nomergetree hook_conflict detached_pushed update_refs hook_env init_policy classify sigint remote_ahead ssh_config lock_fd lock_fallback no_timeout recovery_cmds pointer_advice third_move index_lock abort_unrestored own_match portability vbr_evil_dirty vbr_dirty vbr_untracked vbr_hook gpg_fail sigint_hookfree third_nested merge_advice dry_verify git_env git_config_env hook_lock_fd state_dir relative_url rec_sanitise head_moved head_moved_cas sigint_init edit_during_check edit_at_cas stash_store_refused reset_fails switch_fails apply_after_publish staged_split dir2file parent_file moved_submodule reltmp sig_publish publish_window gitdir_gone moved_submodule_dry switch_halfway partial_reset stage_during_check theirs_stash switch_fails_dirty_back olddirty gitdir_unreadable head_moved_tree tmpdir_root sig_gitdir_check sig_sweep final_check head_moved_switch head_moved_apply init_sig apply_index_fallback snapshot_valid third_write_complete gitdir_head_bad old_status_bad old_noaccess markers_static capture_audit result_file kill9_child lock_kill9 tmp_clean"
 run_scenario() { echo "--- scenario: $1"; "sc_$1"; }

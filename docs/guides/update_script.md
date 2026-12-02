@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Revision | 5 |
+| Revision | 6 |
 | Created | 2026-12-01 |
 | Last modified | 2026-12-02T18:00:00Z |
 | Status | draft (pending independent review) |
@@ -11,7 +11,7 @@
 | Scope | Universal (§11.4.17). |
 | Issues | none |
 | Issues summary | — |
-| Fixed | revision 5: review round 4 (the publish step runs as one child in its own process group, so a TERM/HUP can no longer cut it; HEAD is re-checked after the branch move, after the switch and after the re-apply, and the reported range is the recorded result; a saved submodule git directory whose old checkout was removed is still checked, and an unreadable one is refused; a dry run applies the same init checks; a clean switch that fails half-way names the files it wrote; the stash check-then-drop limit is stated); revision 4: review round 3 (publish moves the branch before touching the work tree, truthful messages, re-check after the move; no init over a saved submodule directory holding unpushed work; directory replaced by a file with untracked contents is a CONFLICT; absolute TMPDIR, refused inside the repository; LFS limit stated); revision 3: review round 2 (verify-before-rewrite in a temporary worktree, process-group interrupt model, no nested init inside third-party, `--rebase-merges` in the advice, namespace own-org match, relative URLs, dry-run verification); revision 2: review round 1 (merge-commit safety, hook guard, detached HEAD, nested init policy, exact own-org match, signals, portability); revision 1: initial guide |
+| Fixed | revision 6: review round 5 (a signal after the last interrupt check and before a write no longer starts it: one final check right before each of the three writes, no command substitution between check and write, every deciding read through a signal-proof helper that fails closed on an empty answer; the snapshot line is validated before it is written; an old checkout that cannot be entered is no longer read as absent; the publish child keeps the run lock after a kill -9 of the script; the result file is complete or ignored; the state after each kill -9 is documented per step); revision 5: review round 4 (the publish step runs as one child in its own process group, so a TERM/HUP can no longer cut it; HEAD is re-checked after the branch move, after the switch and after the re-apply, and the reported range is the recorded result; a saved submodule git directory whose old checkout was removed is still checked, and an unreadable one is refused; a dry run applies the same init checks; a clean switch that fails half-way names the files it wrote; the stash check-then-drop limit is stated); revision 4: review round 3 (publish moves the branch before touching the work tree, truthful messages, re-check after the move; no init over a saved submodule directory holding unpushed work; directory replaced by a file with untracked contents is a CONFLICT; absolute TMPDIR, refused inside the repository; LFS limit stated); revision 3: review round 2 (verify-before-rewrite in a temporary worktree, process-group interrupt model, no nested init inside third-party, `--rebase-merges` in the advice, namespace own-org match, relative URLs, dry-run verification); revision 2: review round 1 (merge-commit safety, hook guard, detached HEAD, nested init policy, exact own-org match, signals, portability); revision 1: initial guide |
 | Fixed summary | — |
 | Continuation | — |
 
@@ -199,14 +199,35 @@ repository or inject configuration (`GIT_DIR`, `GIT_WORK_TREE`, `GIT_INDEX_FILE`
   exit code is 130 and the lock is released. The publishing step, `git submodule update --init` and a third-party pin
   move each run in a child in its own process group that the signal never reaches; they finish first and their outcome
   is reported as it is. Because the user's repository is only written in those steps, an interrupt never leaves a rebase
-  in progress in it. Not covered: a signal sent to that child's own process group, and `kill -9`. A `kill -9` of the
-  script cannot be trapped: it can leave a temporary worktree (`git worktree prune` removes the entry once its directory
-  under `$TMPDIR` is gone); during the publishing step it kills only the script and the child still completes the step.
-  A `kill -9` of the publishing child itself can leave the branch moved to the result while index and work tree still
-  hold the old files (`git status` then shows the update reverted as staged changes); your uncommitted changes are then in
-  the work tree and, once the stash entry was stored, also in `git stash list`. To go back: check `git stash list`, run
-  the command `update.sh --restore <snapshot>` prints for that repository (its `reset --hard` discards uncommitted work),
-  then `git stash pop`.
+  in progress in it. Nothing starts after an interrupt: the three writes (publish, third-party pin move, init) are each
+  preceded by one last check of the interrupt flag with nothing between the check and the write (a test fails when a
+  command substitution or backtick is put there), and every read that decides a write runs through a helper that a
+  signal cannot cut (`gv` / `cap`: a signal-ignoring subshell writing to a file in the run's private directory, read back
+  with the `read` builtin), so a signal can no longer turn an answer into an empty string. The safety snapshot line is
+  built and checked (non-empty repository and path, a full hexadecimal HEAD, a numeric stash count) before the check; a
+  line that is not valid is `FAILED ... nothing changed`, never written. An answer that cannot be had (an unreadable
+  saved git directory, an old checkout that exists but cannot be entered, an unreadable config or HEAD) is a reason NOT
+  to initialise, never read as "nothing there".
+  Not covered: a signal sent to that child's own process group, and `kill -9`. What a `kill -9` leaves, by where it lands:
+  - of the **script** while the publish step runs: only the script dies; the step is a child that keeps the run lock's
+    file descriptor open, so it completes and a second run is refused (exit 4) until it has ended. This holds for the
+    `flock` lock only: without `flock` (the `mkdir` lock) a dead pid frees the lock at once, and a `git submodule update
+    --init` or third-party checkout in progress does not keep the lock either (UNCONFIRMED beyond the tests). The
+    temporary worktree (`update-sh-wt.*`) and the run's private directory `${TMPDIR:-/tmp}/update-sh-run.<pid>.*` stay;
+    the next run that holds the lock removes the private directories of dead pids, and `git worktree prune` removes
+    the record of a left worktree once its directory is deleted (the directory itself is not removed automatically).
+  - of the **publishing child** itself (reported `CONFLICT ... ended without reporting`; nothing is deleted):
+    (a) before the branch moved: nothing changed, at most a stash entry exists that is a copy of your changes;
+    (b) after the move, before your changes were cleared: HEAD is the result, index and work tree still hold the OLD
+    files (`git status` shows the update reverted as staged changes), your changes are in the tree and in the stash;
+    (c) after your changes were cleared (during the switch, or between the switch and the re-apply): HEAD is the
+    result, the work tree holds the new files wholly or partly and your uncommitted changes are NOT in it: they live
+    only in `git stash list` (`stash@{0}`, "update.sh: autostash before updating to ..."); run `git stash pop` after
+    checking `git status`; (d) after the re-apply, before the drop: your changes are in the tree and a copy stays in
+    the stash. With no uncommitted changes (a) and (c) mean the same without a stash. To go back to the old commit run
+    the command `update.sh --restore <snapshot>` prints (its `reset --hard` discards uncommitted work), then `git stash pop`.
+    The result file the child writes is renamed into place only when complete and ends with a marker line; a missing,
+    truncated or marker-less file is "ended without reporting", never a success.
 - **Skips.** A repository with a rebase / merge / cherry-pick / revert / bisect in progress, unmerged files or a held
   `index.lock` is `SKIPPED` and left exactly as it was.
 - **Output hygiene.** URL credentials, `token=` style values and well-known token prefixes are removed from everything printed.
@@ -301,7 +322,7 @@ set aside and could not put back is in `git stash list` (`update.sh: autostash` 
 - Because git runs in its own process group, it cannot read from the terminal: an ssh key passphrase prompt or a commit-signing pinentry on the terminal cannot be answered (use an agent; a signing failure is reported `FAILED`).
 - SIGINT, SIGTERM and SIGHUP delivered to the process group (as a terminal does) are covered by tests; a hang-up of a real terminal was not tested and stays UNCONFIRMED.
 - `recursive_init: false` applies one level down only; deeper submodules follow their own parent's manifest.
-- A `kill -9` of the script can leave a temporary worktree directory under `$TMPDIR`; a `kill -9` of the publishing child can leave the branch moved with the old index (see "Interrupts" for the state and how to go back).
+- A `kill -9` of the script can leave a temporary worktree directory (`update-sh-wt.*`) under `$TMPDIR` (it is not removed automatically) and a private run directory (removed by the next locked run); a `kill -9` of the publishing child can leave the branch moved with the old index or your changes only in the stash (see "Interrupts" for the state by step and how to go back).
 - A `kill` aimed at the publishing child's own process group is not ignored by git (git installs its own handlers); only signals to the script's process group are covered.
 - `TMPDIR` is made absolute at start; a `TMPDIR` that is not a directory, or that lies inside the repository being updated, is refused (exit 2).
 - Git LFS: the check in the temporary worktree runs with `GIT_LFS_SKIP_SMUDGE=1`, but the publish step (`read-tree -m -u`, `stash apply`) runs your configured filters, so a git-lfs smudge filter may download content then. It is not switched off there, because that would leave LFS pointer files in your work tree. UNCONFIRMED: not tested with a repository that uses git-lfs.

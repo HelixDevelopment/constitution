@@ -8,6 +8,8 @@ set +e
 REAL="$UPDATE_SH"; MD=$(mktemp -d "${TMPDIR:-/tmp}/updmut.XXXXXX"); SANDBOXES+=("$MD")
 mutate() { # name scenario old new [old2 new2 …] — every pair is replaced (first non-comment occurrence) in a copy
   local name="$1" scen="$2" f="$MD/$1.sh"; shift 2
+  # MUT_ONLY=<ERE>: only the mutants whose name matches; MUT_DRY=1: only check that every pattern still applies
+  if [ -n "${MUT_ONLY:-}" ] && ! [[ "$name" =~ $MUT_ONLY ]]; then return; fi
   python3 -I - "$REAL" "$f" "$@" <<'PY'
 import sys
 s=open(sys.argv[1]).read(); a=sys.argv[3:]
@@ -24,21 +26,30 @@ open(sys.argv[2],"w").write(s)
 PY
   [ $? -eq 0 ] || { nok "mutation $name: pattern not found in script (stale mutation)"; return; }
   cmp -s "$REAL" "$f" && { nok "mutation $name: the copy is unchanged"; return; }
+  [ "${MUT_DRY:-0}" = 1 ] && { ok "mutation $name: pattern applies (dry run)"; return; }
   UPDATE_SH="$f"; T_QUIET=1
   # the scenario runs in a subshell, whose sandboxes the parent's cleanup never sees (a subshell does not run the parent's
   # EXIT trap and its SANDBOXES list is its own copy): it starts from an empty list and removes its own sandboxes itself
-  if ( T_FAIL=0; T_PASS=0; SANDBOXES=(); "sc_$scen" >/dev/null 2>&1; r=$T_FAIL; cleanup_all; [ "$r" -gt 0 ] ); then
+  # F8: every mutant run has its own TMPDIR (what a mutant leaves behind is removed with it, never in the real temp directory)
+  local mt="$MD/t.$name"; mkdir -p "$mt"
+  if ( export TMPDIR="$mt"; T_FAIL=0; T_PASS=0; SANDBOXES=(); "sc_$scen" >/dev/null 2>&1; r=$T_FAIL; cleanup_all; [ "$r" -gt 0 ] ); then
     ok "mutation $name: scenario '$scen' FAILS under the mutation (killed)"; M_KILLED=$((M_KILLED+1))
   else
     nok "mutation $name: scenario '$scen' still passes (SURVIVED)"; M_SURVIVED="$M_SURVIVED $name"
   fi
   UPDATE_SH="$REAL"
+  case "$mt" in "$MD"/t.*) rm -rf -- "${mt:?}" ;; esac
 }
 M_KILLED=0; M_SURVIVED=""
 # control: the unmutated script passes every scenario used below (the set is read from this file's mutate lines)
 CTRL=$(sed -nE 's/^mutate [A-Za-z0-9_]+ ([a-z_0-9]+) .*/\1/p' "${BASH_SOURCE[0]}" | sort -u)
 for s in $CTRL; do
-  ( T_FAIL=0; SANDBOXES=(); "sc_$s" >/dev/null 2>&1; r=$T_FAIL; cleanup_all; [ "$r" -eq 0 ] ) && ok "control: '$s' passes unmutated" || nok "control: '$s' fails unmutated"
+  [ "${MUT_DRY:-0}" = 1 ] && break
+  ct="$MD/c.$s"; mkdir -p "$ct"
+  ( export TMPDIR="$ct"; T_FAIL=0; SANDBOXES=(); "sc_$s" >/dev/null 2>&1; r=$T_FAIL; cleanup_all; [ "$r" -eq 0 ] ) && ok "control: '$s' passes unmutated" || nok "control: '$s' fails unmutated"
+  # F8: a scenario that ends cleanly leaves nothing of the script's own in its TMPDIR (scenarios that kill -9 on purpose are exempt)
+  case "$s" in kill9_child|lock_kill9) ;; *) left=$(ls -A "$ct" 2>/dev/null | head -3 | tr '\n' ' '); eq "control: '$s' leaves nothing in TMPDIR" "" "$left" ;; esac
+  case "$ct" in "$MD"/c.*) rm -rf -- "${ct:?}" ;; esac
 done
 # ── apply / no-push / lock / dry-run / sanitiser ──
 mutate no_autostash dirty_autostash 'out=$(g "$d" stash apply --index "$st" 2>&1) || out=$(g "$d" stash apply "$st" 2>&1); rc=$?' 'out=""; rc=0'
@@ -54,7 +65,7 @@ mutate VBR_no_dirty_check stash_conflict 'if [ "$sarc" -ne 0 ] || [ -n "$files" 
 mutate VBR_dirty_without_worktree dirty_autostash 'if [ "$cls" = REBASE ] || [ -n "$dirty" ]; then
     VTMP=' 'if [ "$cls" = REBASE ]; then
     VTMP='
-mutate VBR_no_collision_check vbr_untracked 'coll=$(untracked_collisions "$d" "$pre" "$result")' 'coll=""'
+mutate VBR_no_collision_check vbr_untracked 'cap coll untracked_collisions "$d" "$pre" "$result"' 'coll=""'
 mutate MA_cas_fail_no_restore abort_unrestored '    ap_drop "$d" "$st" || return 3
     return 2
   fi
@@ -103,8 +114,8 @@ mutate A_publish_in_main_shell sig_publish '  xrun 0 ap_publish_child "$f" "$@";
 mutate B_window_commit_unchecked publish_window '  if [ "$cur" != "$res" ]; then
     AP_MSG="another git command moved the branch right after' '  if false; then
     AP_MSG="another git command moved the branch right after'
-mutate C_gitdir_read_inside gitdir_gone 'mg() { local m="$1"; shift; g / --git-dir="$m" --work-tree=/ "$@"; }' 'mg() { local m="$1"; shift; g "$m" "$@"; }' \
-  '    MGD_RISK="its saved git directory $(san "$mgd") exists but' '    : MGD_RISK="its saved git directory $(san "$mgd") exists but'
+mutate C_gitdir_read_inside gitdir_gone 'mgv() { local v="$1" m="$2"; shift 2; gv "$v" / --git-dir="$m" --work-tree=/ "$@"; }' 'mgv() { local v="$1" m="$2"; shift 2; gv "$v" "$m" "$@"; }' \
+  '    MGD_RISK="${MGD_RISK:+$MGD_RISK; }its saved git directory $(san "$mgd") exists but' '    : MGD_RISK="${MGD_RISK:+$MGD_RISK; }its saved git directory $(san "$mgd") exists but'
 mutate D_halfway_switch_unreported switch_halfway '    if [ -z "$st" ] && ! ap_clean "$d" "$pre"; then' '    if false; then'
 mutate G1_dry_run_skips_gitdir_check moved_submodule_dry '      module_gitdir_check "$d" "$name" "$sabs" "$spin"
       if [ -n "$MGD_RISK" ]; then' '      [ "$DRY" = 1 ] || module_gitdir_check "$d" "$name" "$sabs" "$spin"
@@ -126,8 +137,8 @@ mutate INT_no_trap sigint 'trap on_signal INT TERM HUP' 'trap - INT TERM HUP'
 mutate INT_no_kill_group sigint 'then killed=1; kill_group "$pid"; fi' 'then killed=1; fi'
 mutate INT_no_kill_group_term interrupt 'then killed=1; kill_group "$pid"; fi' 'then killed=1; fi'
 mutate INT_no_own_group sigint_init '  set -m
-  if declare -F' '  :
-  if declare -F'
+  # XKEEP9=1' '  :
+  # XKEEP9=1'
 mutate INT_rebase_check_ignored sigint_hookfree 'if [ "$INTERRUPTED" = 1 ]; then vbr_cleanup; rec "$rel" INTERRUPTED "stopped during the rebase check' 'if false; then vbr_cleanup; rec "$rel" INTERRUPTED "stopped during the rebase check'
 mutate INT_worktree_left interrupt 'g "$r" worktree remove --force --force "$w" >/dev/null 2>&1' ':'
 mutate F9_lock_fd_inherited_g lock_fd "( trap '' INT TERM HUP; exec 9>&-; set -m" "( trap '' INT TERM HUP; set -m"
@@ -140,7 +151,7 @@ mutate F5_recursive_init_ignored init_policy 'if [ "$INITTP" = 0 ] && [ "$norec"
 mutate F12_classify_by_remotes classify 'is_own_url "$u"; then skind=own' 'is_own_url "$u $(g "$sabs" remote get-url fork 2>/dev/null)"; then skind=own'
 mutate F12_substring_match own_match 'case "/$up/" in *"/$pn/"*) return 0 ;; esac' 'case "$up" in *"$pn"*) return 0 ;; esac'
 mutate NS_org_matches_repo_name own_match 'ns="/${up%/*}/"' 'ns="/$up/"'
-mutate REL_url_not_resolved relative_url 'u=$(resolve_url "$(parent_remote_url "$d")" "$u")' ':'
+mutate REL_url_not_resolved relative_url 'cap pru parent_remote_url "$d"; cap u resolve_url "$pru" "$u"' ':'
 # ── advice (N4, F11) ──
 mutate N4_advice_drops_rebase_merges merge_advice 'rebase --autostash --rebase-merges $on"' 'rebase --autostash $on"'
 mutate F11_stash_advice_wrong recovery_cmds 'echo "      git -C $qd stash   # re-run' 'echo "      git -C $qd stash list   # re-run'
@@ -164,9 +175,55 @@ mutate F2_detached_rebased_into_copies detached_pushed 'if [ "$unp" -ne "$ahead"
 mutate F3_update_refs_enabled update_refs 'local -a rcfg=(-c rebase.updateRefs=false' 'local -a rcfg=(-c rebase.updateRefs=true'
 mutate F4_ambient_project_root hook_env 'unset PROJECT_ROOT CONST_DIR' 'true'
 mutate F7_first_remote_wins remote_ahead 'if g "$d" merge-base --is-ancestor "${refs[$best]}" "${refs[$i]}" 2>/dev/null; then' 'if false; then'
-mutate F8_ssh_config_overridden ssh_config '[ -n "$(g "$1" config --get core.sshCommand 2>/dev/null)" ] && return 1' 'true'
+mutate F8_ssh_config_overridden ssh_config '  [ -n "$sc" ] && return 1' '  :'
 mutate F13_older_pin_not_flagged pointer_advice 'if g "$cd" merge-base --is-ancestor "$newf" "$oldf" 2>/dev/null; then adv=' 'if false; then adv='
 mutate F13_unpushed_not_flagged pointer_advice 'if [ -z "$adv" ] && [ -n "$(g "$cd" rev-list -n1 "$newf" --not --remotes 2>/dev/null)" ]; then' 'if false; then'
 mutate F14_watchdog_kill_not_timeout no_timeout 'case "$rc" in 137|143) rc=124 ;; esac' 'true'
+# ── round 6 (U-01b): the structural fix and the round-5 survivors ──
+mutate NM1_post_switch_head_check_removed head_moved_switch '  # B: HEAD must still be the result once the work tree holds it
+  cur=$(g "$d" rev-parse -q --verify HEAD 2>/dev/null)' '  # B: HEAD must still be the result once the work tree holds it
+  cur="$res"'
+mutate NM2_post_apply_head_check_removed head_moved_apply '  # B: and still the result after the uncommitted changes were re-applied
+  cur=$(g "$d" rev-parse -q --verify HEAD 2>/dev/null)' '  # B: and still the result after the uncommitted changes were re-applied
+  cur="$res"'
+mutate NM3_unreported_child_counts_as_success kill9_child 'nothing was discarded: inspect the repository"; AP_FILES=""; rc=3' 'nothing was discarded: inspect the repository"; AP_FILES=""; rc=0'
+# NM5 (cancellable) and NM6 (child does not ignore signals) are EACH equivalent alone (two independent layers: the child is in its own
+# process group so a group signal misses it, and it ignores TERM/HUP/INT when the cancel does reach it); only both removed cut the step
+mutate NM56_publish_child_cancellable_and_signals_default sig_publish 'xrun 0 ap_publish_child "$f" "$@"' 'xrun 1 ap_publish_child "$f" "$@"' \
+  "  trap '' INT TERM HUP
+  ap_publish" '  ap_publish'
+mutate NM7_gitdir_head_unreadable_fail_open gitdir_head_bad '    MGD_RISK="${MGD_RISK:+$MGD_RISK; }its saved git directory $(san "$mgd") exists but its HEAD could not be read' '    : MGD_RISK="${MGD_RISK:+$MGD_RISK; }its saved git directory $(san "$mgd") exists but its HEAD could not be read'
+mutate NM8_old_status_unreadable_fail_open old_status_bad '      MGD_RISK="${MGD_RISK:+$MGD_RISK; }the status of the old checkout $MGD_OLD could not be read"' '      :'
+mutate NM9_child_drops_conflict_files apply_after_publish "printf 'AP_MSG=%q\nAP_FILES=%q\nAP_END=1\n' \"\$AP_MSG\" \"\$AP_FILES\"" "printf 'AP_MSG=%q\nAP_END=1\n' \"\$AP_MSG\""
+mutate NM10_apply_index_fallback_removed apply_index_fallback 'out=$(g "$d" stash apply --index "$st" 2>&1) || out=$(g "$d" stash apply "$st" 2>&1); rc=$?' 'out=$(g "$d" stash apply --index "$st" 2>&1); rc=$?'
+mutate NM11_third_checkout_cancellable third_write_complete 'xg 0 "$d" checkout --detach "$pinned"' 'xg 1 "$d" checkout --detach "$pinned"'
+mutate R6_final_check_publish_removed final_check '  # @final-check publish
+  [ "$INTERRUPTED" = 1 ] && { rec "$rel" INTERRUPTED "stopped after the check; nothing changed"; return; }' '  # @final-check publish'
+mutate R6_final_check_third_removed final_check '  # @final-check third
+  [ "$INTERRUPTED" = 1 ] && { rec "$rel" INTERRUPTED "stopped before the move; nothing changed"; return; }' '  # @final-check third'
+mutate R6_final_check_init_removed final_check '      # @final-check init
+      [ "$INTERRUPTED" = 1 ] && { matches_only "$srel" && rec "$srel" INTERRUPTED "stopped before the initialisation; nothing changed"; return; }' '      # @final-check init'
+mutate R6_capture_in_publish_window markers_static '  # @final-check publish
+  [ "$INTERRUPTED" = 1 ]' '  # @final-check publish
+  local _x; _x=$(date); [ "$INTERRUPTED" = 1 ]'
+mutate R6_capture_in_third_window markers_static '  # @final-check third
+  [ "$INTERRUPTED" = 1 ]' '  # @final-check third
+  local _x; _x=$(date); [ "$INTERRUPTED" = 1 ]'
+mutate R6_capture_in_init_window markers_static '      # @final-check init
+      [ "$INTERRUPTED" = 1 ]' '      # @final-check init
+      local _x; _x=$(date); [ "$INTERRUPTED" = 1 ]'
+mutate R6_third_branch_read_by_capture capture_audit 'gv tbr "$d" symbolic-ref -q --short HEAD; trc=$?' 'tbr=$(g "$d" symbolic-ref -q --short HEAD 2>/dev/null); trc=$?'
+mutate R6_gitdir_path_read_by_capture capture_audit '  gv __fp "$2" rev-parse --git-path "$3" && [ -n "$__fp" ]' '  __fp=$(g "$2" rev-parse --git-path "$3" 2>/dev/null) && [ -n "$__fp" ]'
+mutate R6_snapshot_head_unvalidated snapshot_valid "  case \"\$3\" in ''|*[!0-9a-f]*) return 1 ;; esac
+  [ \"\${#3}\" -ge 40 ] || return 1" '  :'
+mutate R6_snapshot_path_unvalidated snapshot_valid '  [ -n "$1" ] && [ -n "$2" ] || return 1' '  :'
+mutate R6_old_checkout_not_entered_is_absent old_noaccess '    elif [ -e "$old" ] || [ -L "$old" ]; then' '    elif false; then'
+mutate R6_gitdir_path_empty_is_none init_sig '  if ! gitpath_v mgd "$d" "modules/$name"; then' '  if false; then'
+mutate R6_end_marker_not_required result_file 'if [ "$last" = "AP_END=1" ]; then' 'if [ -n "$last" ]; then'
+mutate R6_lock_fd_not_kept_by_child lock_kill9 'XKEEP9=1 apply_result' 'apply_result'
+mutate R6_stale_run_dir_kept lock_kill9 '    rt_reap_stale
+  fi' '    :
+  fi'
+mutate R6_run_dir_not_removed tmp_clean 'rt_cleanup() {' 'rt_cleanup() { return 0;'
 echo "MUTANTS: killed=$M_KILLED survived=[${M_SURVIVED# }]"
 finish

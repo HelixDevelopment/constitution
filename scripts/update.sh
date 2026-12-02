@@ -102,13 +102,23 @@
 #       signals: it is never stopped half-way and its outcome is reported as it is ("an interrupt arrived during the
 #       publish step, which was completed first"). The same holds for a submodule init and a third-party pin move. Nothing
 #       new starts, the summary is printed (INTERRUPTED). Not covered: a signal sent to the publish step's OWN process
-#       group, and a kill -9 of this script. A kill -9 can leave a temporary worktree behind (`git worktree prune` removes
-#       its record) and, when it lands inside the publish step, it kills only this script: the background child still
-#       completes the step. A kill -9 of the child itself can leave the branch moved to the result while index and work
-#       tree still hold the old files (`git status` then shows the update reverted as staged changes); your uncommitted
-#       changes are then still in the work tree and, once the stash entry was stored, also in `git stash list`. To go
-#       back: check `git stash list`, run the command the snapshot gives (update.sh --restore; its `reset --hard` to the
-#       old commit discards uncommitted work), then `git stash pop`. It never leaves your branch half-rebased.
+#       group, and a kill -9 of this script. What a kill -9 leaves behind, by where it lands:
+#         - of this script while the publish step runs: only the script dies; the step (a child that keeps the run lock
+#           descriptor open) completes, and a second run is refused (exit 4) until it has ended. Without `flock` (the
+#           mkdir lock) a dead pid frees the lock at once: no protection there. The temporary worktree and the private
+#           directory `${TMPDIR:-/tmp}/update-sh-run.<pid>.*` of the dead run stay; the next run that holds the lock removes
+#           the run directories of dead pids (`git worktree prune` removes the record of a left worktree);
+#         - of the publish child itself (the update is then reported CONFLICT "ended without reporting"; nothing is deleted):
+#           (a) before the branch moved: nothing changed, at most a stash entry exists that is a copy of your changes;
+#           (b) after the move, before your changes were cleared: HEAD is the result, index and work tree still hold the
+#           OLD files (`git status` shows the update reverted as staged changes), your changes are in the tree and in the
+#           stash entry; (c) after your changes were cleared (during the switch, or between the switch and the re-apply): HEAD
+#           is the result, the work tree holds the NEW files wholly or partly, your uncommitted changes are NOT in the work
+#           tree and live ONLY in `git stash list` (stash@{0}, "update.sh: autostash before updating to ..."): run
+#           `git stash pop` after checking `git status`; (d) after the re-apply, before the stash drop: your changes are in
+#           the tree and a copy stays in the stash. Without uncommitted changes (a) and (c) mean the same as above without a
+#           stash. To go back to the old commit: update.sh --restore <snapshot> prints the command (its `reset --hard`
+#           discards uncommitted work), then `git stash pop`. It never leaves your branch half-rebased.
 #
 # Classification: universal (§11.4.17). Honours §11.4.113 (no force, no push), §9.2 (no commit or change lost),
 # §11.4.287 (no recursive delete), §11.4.288 (own-org on main). Documentation: docs/guides/update_script.md.
@@ -175,11 +185,13 @@ classify_counts() {
   else echo REBASE; fi
 }
 plural() { if [ "$1" = 1 ]; then printf '%s commit' "$1"; else printf '%s commits' "$1"; fi; }
-json_esc() {
-  local s="$1"
+# jesc_v VAR TEXT → VAR = TEXT escaped for a JSON string (no subshell); json_esc prints it
+jesc_v() {
+  local s="$2"
   s=${s//\\/\\\\}; s=${s//\"/\\\"}; s=${s//$'\t'/\\t}; s=${s//$'\n'/\\n}; s=${s//$'\r'/\\r}
-  printf '%s' "$s"
+  printf -v "$1" '%s' "$s"
 }
+json_esc() { local o; jesc_v o "$1"; printf '%s' "$o"; }
 # url_path URL → "org/repo"-style lower-case path of a git URL (scp-like, scheme://, file://, plain path); host, user,
 # port, leading/trailing slashes and ".git" removed. Empty for an empty URL.
 url_path() {
@@ -296,6 +308,73 @@ g() {
     "${GITENV[@]}" ${OBJENV[@]+"${OBJENV[@]}"} "${GBASE[@]}" -C "$d" "$@" </dev/null & _gp=$!
     set +m; wait "$_gp" )
 }
+# ── captures without a $(…) subshell (round 6) ───────────────────────────
+# A `$(…)` runs in a SUBSHELL in which the signals this script catches (INT TERM HUP) are back at their default action: a
+# TERM/HUP to this script's process group kills the capture, which then returns what it had (often nothing) and a status
+# of 143/129. A decision (or a snapshot field) taken from such a capture is wrong without any git call having failed. On
+# every path that decides or performs a WRITE the captures below are used instead: the command runs through `g`/`cap` (a
+# subshell that IGNORES the signals, so it finishes and its status is its own) with its output in a file in a private
+# per-run directory; the value is read back with `read`, a builtin that forks nothing. The signal is then recorded by
+# the trap once the command returns (INTERRUPTED), exactly as for any other step, and the check right before the write
+# (marked `@final-check` / `@write`) refuses to start it.
+RUNTMP=""; RT_SEQ=0; RT_FILE=""
+# rt_file → RT_FILE: a fresh file name in the private per-run directory (created on first use, mode 0700); 1 when impossible
+rt_file() {
+  if [ -z "$RUNTMP" ] || [ ! -d "$RUNTMP" ]; then
+    RUNTMP=$(mktemp -d "${TMPDIR:-/tmp}/update-sh-run.$$.XXXXXX") || { RUNTMP=""; RT_FILE=""; return 1; }
+  fi
+  RT_SEQ=$((RT_SEQ+1)); RT_FILE="$RUNTMP/f$RT_SEQ.${BASHPID:-$$}"; return 0
+}
+# rt_cleanup: the private directory and what is in it (idempotent)
+rt_cleanup() {
+  [ -n "$RUNTMP" ] || return 0
+  local t="$RUNTMP"; RUNTMP=""
+  case "$t" in "${TMPDIR:-/tmp}"/update-sh-run.*) rm -rf -- "${t:?}" ;; esac
+  return 0
+}
+# rt_reap_stale: per-run directories (update-sh-run.<pid>.*) that a `kill -9` of an earlier run left behind: removed when
+# they are ours and that pid is gone. Called only after the run lock is held, so no live publish step still uses one.
+rt_reap_stale() {
+  local t="${TMPDIR:-/tmp}" d p
+  for d in "$t"/update-sh-run.*; do
+    [ -d "$d" ] && [ ! -L "$d" ] && [ -O "$d" ] || continue
+    p="${d##*/update-sh-run.}"; p="${p%%.*}"
+    case "$p" in ''|*[!0-9]*) continue ;; esac
+    [ "$p" = "$$" ] && continue
+    kill -0 "$p" 2>/dev/null && continue
+    case "$d" in "$t"/update-sh-run.*) rm -rf -- "${d:?}" ;; esac
+  done
+  return 0
+}
+# rt_read VAR FILE → VAR = the file's content without trailing newlines (no subshell)
+rt_read() {
+  local __o=""
+  IFS= read -r -d '' __o <"$2" 2>/dev/null
+  __o=${__o%"${__o##*[!$'\n']}"}
+  printf -v "$1" '%s' "$__o"
+}
+# gv VAR DIR args… → VAR = stdout of `g DIR args…` (stderr dropped); returns git's own status. gv2: stdout+stderr.
+gv() {
+  local __v="$1" __d="$2" __f __rc; shift 2
+  rt_file || { printf -v "$__v" '%s' ""; return 1; }
+  __f="$RT_FILE"; g "$__d" "$@" >"$__f" 2>/dev/null; __rc=$?
+  rt_read "$__v" "$__f"; rm -f -- "${__f:?}"; return "$__rc"
+}
+gv2() {
+  local __v="$1" __d="$2" __f __rc; shift 2
+  rt_file || { printf -v "$__v" '%s' ""; return 1; }
+  __f="$RT_FILE"; g "$__d" "$@" >"$__f" 2>&1; __rc=$?
+  rt_read "$__v" "$__f"; rm -f -- "${__f:?}"; return "$__rc"
+}
+# cap VAR cmd args… → VAR = stdout of a shell function or command run in a signal-ignoring subshell; its own status
+cap() {
+  local __v="$1" __f __rc; shift
+  rt_file || { printf -v "$__v" '%s' ""; return 1; }
+  __f="$RT_FILE"
+  ( trap '' INT TERM HUP; exec 9>&-; "$@" ) >"$__f" 2>/dev/null </dev/null; __rc=$?
+  rt_read "$__v" "$__f"; rm -f -- "${__f:?}"; return "$__rc"
+}
+phys_dir() { cd -- "$1" 2>/dev/null && pwd -P; }
 # kill_group PID → SIGTERM to the process group PID leads (only when PID > 1 and really is that group's leader, §11.4.263)
 kill_group() {
   local pid="$1" pg=""
@@ -311,9 +390,12 @@ XRC=0; XOUT=""
 xrun() {
   local cancel="$1"; shift
   local f pid rc r2 killed=0
-  f=$(mktemp "${TMPDIR:-/tmp}/update-sh-out.XXXXXX") || { XRC=1; XOUT="update.sh: mktemp failed"; return 1; }
+  rt_file || { XRC=1; XOUT="update.sh: cannot create a temporary file"; return 1; }
+  f="$RT_FILE"
   set -m
-  if declare -F "$1" >/dev/null; then ( exec 9>&-; trap - INT TERM HUP; "$@" ) >"$f" 2>&1 </dev/null &
+  # XKEEP9=1 (the publish step only, a shell function whose own git calls close the fd): the child keeps the lock fd, so
+  # the run lock stays held until the step ends even when this script is killed with SIGKILL (round 6, F6)
+  if declare -F "$1" >/dev/null; then ( [ "${XKEEP9:-0}" = 1 ] || exec 9>&-; trap - INT TERM HUP; "$@" ) >"$f" 2>&1 </dev/null &
   else ( exec 9>&-; trap - INT TERM HUP; exec "$@" ) >"$f" 2>&1 </dev/null & fi
   pid=$!
   set +m
@@ -326,7 +408,7 @@ xrun() {
     break
   done
   if [ "$rc" -gt 128 ]; then wait "$pid" 2>/dev/null; r2=$?; [ "$r2" -ne 127 ] && rc=$r2; fi   # status of an interrupted wait
-  XOUT=$(cat -- "$f" 2>/dev/null); rm -f -- "${f:?}"; XRC=$rc
+  rt_read XOUT "$f"; rm -f -- "${f:?}"; XRC=$rc
   return "$rc"
 }
 # xg CANCEL DIR args… : local git through xrun (XRC/XOUT).
@@ -350,7 +432,8 @@ bounded_fallback() {
 ssh_default() {
   [ -n "${GIT_SSH_COMMAND:-}" ] && return 1
   [ -n "${GIT_SSH:-}" ] && return 1
-  [ -n "$(g "$1" config --get core.sshCommand 2>/dev/null)" ] && return 1
+  local sc=""; gv sc "$1" config --get core.sshCommand
+  [ -n "$sc" ] && return 1
   return 0
 }
 # gnx CANCEL DIR args… : network git under the timeout, through xrun (XRC/XOUT; 124 = timed out).
@@ -379,7 +462,8 @@ err_line() {
   [ -n "$r" ] || r="$(first_line "$s")"
   printf '%s' "${r:0:300}"
 }
-stash_count() { local n; n=$(g "$1" rev-list --walk-reflogs --count refs/stash 2>/dev/null) || n=0; printf '%s' "${n:-0}"; }
+# stash_count_v VAR DIR → VAR = number of stash entries (0 when there is no stash ref); no subshell
+stash_count_v() { local n=""; gv n "$2" rev-list --walk-reflogs --count refs/stash || n=0; case "$n" in ''|*[!0-9]*) n=0 ;; esac; printf -v "$1" '%s' "$n"; }
 gitpath() { local fp; fp=$(g "$1" rev-parse --git-path "$2" 2>/dev/null); case "$fp" in /*) ;; *) fp="$1/$fp" ;; esac; printf '%s' "$fp"; }
 op_in_progress() { # dir → prints the operation name, returns 0 when one is in progress
   local d="$1" p
@@ -433,12 +517,34 @@ snapshot_init() {
   SNAP="$STATE_DIR/$(date -u +%Y%m%dT%H%M%SZ)-$$.jsonl"
   return 0
 }
-snapshot_add() { # rel abs head branch stashn → 1 when the entry could not be written (the caller then changes nothing)
-  [ -n "$SNAP" ] || return 0
-  if [ ! -e "$SNAP" ]; then ( umask 077; : >"$SNAP" ) 2>/dev/null && chmod 600 -- "$SNAP" 2>/dev/null || { warn "update.sh: cannot write snapshot $(san "$SNAP")"; return 1; }; fi
-  printf '{"repo":"%s","path":"%s","head":"%s","branch":"%s","stash_count":%s}\n' \
-    "$(json_esc "$1")" "$(json_esc "$2")" "$(json_esc "$3")" "$(json_esc "$4")" "${5:-0}" >>"$SNAP" 2>/dev/null
+# snapshot_line REL ABS HEAD BRANCH STASHN → SNAP_LINE (the JSON line); returns 1 and prepares NOTHING when a field is not
+# usable (round 6, F1): rel and path non-empty, HEAD a full lower-case hex object name, the stash count a number. The
+# branch may be empty only for a detached HEAD, which the caller states by passing "" (it reads it without a capture).
+# No subshell: nothing here can be cut by a signal, and an invalid field is refused instead of recorded empty.
+SNAP_LINE=""; UMASK0=""
+snapshot_line() {
+  local r p h b n="${5:-0}"; SNAP_LINE=""
+  [ -n "$1" ] && [ -n "$2" ] || return 1
+  case "$3" in ''|*[!0-9a-f]*) return 1 ;; esac
+  [ "${#3}" -ge 40 ] || return 1
+  case "$n" in ''|*[!0-9]*) return 1 ;; esac
+  jesc_v r "$1"; jesc_v p "$2"; jesc_v h "$3"; jesc_v b "$4"
+  printf -v SNAP_LINE '{"repo":"%s","path":"%s","head":"%s","branch":"%s","stash_count":%s}' "$r" "$p" "$h" "$b" "$n"
 }
+# snapshot_append → writes SNAP_LINE (prepared by snapshot_line) to the snapshot file; 1 when it could not (the caller then
+# changes nothing). The file is created on the first entry, mode 0600 (umask set in this shell, no subshell).
+snapshot_append() {
+  [ -n "$SNAP" ] || return 0
+  [ -n "$SNAP_LINE" ] || return 1
+  if [ ! -e "$SNAP" ]; then
+    umask 077; : >"$SNAP" 2>/dev/null; local c=$?; umask "${UMASK0:-0022}"
+    [ "$c" -eq 0 ] && chmod 600 -- "$SNAP" 2>/dev/null || { warn "update.sh: cannot write snapshot $(san "$SNAP")"; return 1; }
+  fi
+  printf '%s\n' "$SNAP_LINE" >>"$SNAP" 2>/dev/null || { SNAP_LINE=""; return 1; }
+  SNAP_LINE=""; return 0
+}
+# snapshot_add REL ABS HEAD BRANCH STASHN → both steps (kept for the unit tests and callers that have no window to guard)
+snapshot_add() { snapshot_line "$@" && snapshot_append; }
 do_restore() {
   [ -f "$RESTORE" ] || { warn "update.sh: snapshot not found: $(san "$RESTORE")"; return 2; }
   command -v python3 >/dev/null 2>&1 || { warn "update.sh: --restore needs python3 to read the snapshot"; return 2; }
@@ -494,7 +600,7 @@ release_lock() { # only a lock this run took (a refused run must never remove th
 }
 
 on_signal() { INTERRUPTED=1; }
-on_exit() { vbr_cleanup; release_lock; }
+on_exit() { vbr_cleanup; rt_cleanup; release_lock; }
 
 # ── per-repository logic ──────────────────────────────────────────────────
 ROOT_ABS=""
@@ -610,11 +716,14 @@ process_repo() {
   if op=$(op_in_progress "$d"); then rec "$rel" SKIPPED "a $op is in progress here; finish or abort it, then re-run"; return; fi
   if index_locked "$d"; then rec "$rel" SKIPPED "index.lock is held (another git process, or a stale lock); state unchanged"; return; fi
   if [ -n "$(unmerged_files "$d")" ]; then rec "$rel" SKIPPED "unmerged files present; resolve them first"; return; fi
-  local pre brn dirty="" shallow=""
-  pre=$(g "$d" rev-parse -q --verify HEAD 2>/dev/null) || { rec "$rel" SKIPPED "no commits yet (unborn HEAD)"; return; }
-  brn=$(g "$d" symbolic-ref -q --short HEAD 2>/dev/null) || brn=""
-  [ "$(g "$d" rev-parse --is-shallow-repository 2>/dev/null)" = true ] && shallow=" (shallow)"
-  [ -n "$(g "$d" status --porcelain --ignore-submodules=all --untracked-files=no 2>/dev/null)" ] && dirty=1
+  # captures through gv (no $(…) subshell a signal could cut, round 6): every value below decides a later write
+  local pre brn dirty="" shallow="" prc stv="" shv=""
+  gv pre "$d" rev-parse -q --verify HEAD && [ -n "$pre" ] || { rec "$rel" SKIPPED "no commits yet (unborn HEAD)"; return; }
+  gv brn "$d" symbolic-ref -q --short HEAD; prc=$?    # 1 = detached HEAD; anything else is an error and is not read as "detached"
+  [ "$prc" -le 1 ] || { rec "$rel" FAILED "cannot read HEAD, state unchanged"; return; }
+  gv shv "$d" rev-parse --is-shallow-repository; [ "$shv" = true ] && shallow=" (shallow)"
+  gv stv "$d" status --porcelain --ignore-submodules=all --untracked-files=no || { rec "$rel" FAILED "cannot read the work tree status, state unchanged"; return; }
+  [ -n "$stv" ] && dirty=1
 
   if [ "$kind" = third ]; then process_third "$rel" "$d" "$pre" "$pinned" "$dirty" "$shallow"; return; fi
 
@@ -799,7 +908,7 @@ vbr_update() {
   fi
   [ -n "$result" ] || { rec "$rel" FAILED "could not read the verified result; nothing changed"; return; }
   # 4. untracked files in the way
-  coll=$(untracked_collisions "$d" "$pre" "$result")
+  cap coll untracked_collisions "$d" "$pre" "$result"
   if [ -n "$coll" ]; then
     rec "$rel" CONFLICT "untracked files would be overwritten by the update: ${coll//$'\n'/, }; nothing changed"
     blk "$rel" blocked "$(join_files "$coll")" "$d" "$pre" "$on"
@@ -814,10 +923,15 @@ vbr_update() {
   [ "$INTERRUPTED" = 1 ] && { rec "$rel" INTERRUPTED "stopped after the check; nothing changed"; return; }
   # 5. publish: safety snapshot (nothing changed yet), then the publish step, which runs in its own process group and is
   # never stopped half-way (apply_result); an interrupt that arrives during it is recorded and reported once it is complete
-  local sc_pre; sc_pre=$(stash_count "$d")
+  # Everything that decides the write is read and the snapshot line is composed BEFORE the final check; between the check and
+  # the write there is nothing but the check (round 6, F1/F3: no capture may run after the last INTERRUPTED check).
+  local sc_pre; stash_count_v sc_pre "$d"
+  snapshot_line "$rel" "$d" "$pre" "$brn" "$sc_pre" || { rec "$rel" FAILED "cannot prepare the safety snapshot (a field is empty or not valid); nothing changed"; return; }
+  # @final-check publish
   [ "$INTERRUPTED" = 1 ] && { rec "$rel" INTERRUPTED "stopped after the check; nothing changed"; return; }
-  snapshot_add "$rel" "$d" "$pre" "$brn" "$sc_pre" || { rec "$rel" FAILED "cannot write the safety snapshot; nothing changed"; return; }
-  apply_result "$d" "$pre" "$result" "$brn" "$stash" "$on"; local arc=$? inote=""
+  # @write publish
+  snapshot_append || { rec "$rel" FAILED "cannot write the safety snapshot; nothing changed"; return; }
+  XKEEP9=1 apply_result "$d" "$pre" "$result" "$brn" "$stash" "$on"; local arc=$? inote=""
   [ "$INTERRUPTED" = 1 ] && inote="; an interrupt arrived during the publish step, which was completed first"
   case "$arc" in
     0) # the range is the RECORDED result (the publish step checked that HEAD is it), never a re-read of the live HEAD
@@ -844,16 +958,20 @@ vbr_update() {
 # other writer did); every later failure moves the branch back with a second compare-and-swap and restores the changes.
 AP_MSG=""; AP_FILES=""
 apply_result() {
-  local f rc
-  f=$(mktemp "${TMPDIR:-/tmp}/update-sh-ap.XXXXXX") || { AP_MSG="update.sh: mktemp failed; nothing changed"; AP_FILES=""; return 2; }
+  local f rc last=""
+  rt_file || { AP_MSG="update.sh: cannot create a temporary file; nothing changed"; AP_FILES=""; return 2; }
+  f="$RT_FILE"
   xrun 0 ap_publish_child "$f" "$@"; rc=$XRC
   AP_MSG=""; AP_FILES=""
-  if [ -s "$f" ]; then
-    . "$f"     # two plain assignments written with printf %q by ap_publish_child (globals: no `local` here)
+  # The result file is written under another name and renamed when complete (round 6, F10), and its last line is the end
+  # marker: a missing, truncated or marker-less file is "the step ended without reporting", never a success.
+  [ -s "$f" ] && cap last tail -n 1 -- "$f"
+  if [ "$last" = "AP_END=1" ]; then
+    . "$f"     # three plain assignments written with printf %q by ap_publish_child (globals: no `local` here)
   else
-    AP_MSG="the publish step ended without reporting (exit $rc); nothing was discarded: inspect the repository"; rc=3
+    AP_MSG="the publish step ended without reporting (exit $rc); nothing was discarded: inspect the repository"; AP_FILES=""; rc=3
   fi
-  rm -f -- "${f:?}"
+  rm -f -- "${f:?}" "${f:?}.tmp"
   [ "$VERBOSE" = 1 ] && [ -n "$XOUT" ] && printf '%s\n' "$XOUT"
   return "$rc"
 }
@@ -863,7 +981,7 @@ ap_publish_child() {
   local f="$1" rc; shift
   trap '' INT TERM HUP
   ap_publish "$@"; rc=$?
-  printf 'AP_MSG=%q\nAP_FILES=%q\n' "$AP_MSG" "$AP_FILES" >"$f"
+  printf 'AP_MSG=%q\nAP_FILES=%q\nAP_END=1\n' "$AP_MSG" "$AP_FILES" >"$f.tmp" && mv -f -- "$f.tmp" "$f" || return 3
   return "$rc"
 }
 # ap_same_changes DIR STASH → 0 when the index and the tracked files still hold exactly the changes recorded in STASH. Compared
@@ -1008,8 +1126,14 @@ process_third() { # rel d pre pinned dirty shallow
     rec "$rel" SKIPPED "third-party: checkout diverged from pinned ${pinned:0:7} (left as is)"; return
   fi
   if [ "$DRY" = 1 ]; then rec "$rel" WOULD-UPDATE "third-party: move ${pre:0:7} to pinned ${pinned:0:7}"; return; fi
-  [ "$INTERRUPTED" = 1 ] && return
-  snapshot_add "$rel" "$d" "$pre" "$(g "$d" symbolic-ref -q --short HEAD 2>/dev/null)" 0 || { rec "$rel" FAILED "cannot write the safety snapshot; nothing changed"; return; }
+  local tbr="" trc
+  gv tbr "$d" symbolic-ref -q --short HEAD; trc=$?    # 1 = detached; another status is an error
+  [ "$trc" -le 1 ] || { rec "$rel" FAILED "cannot read HEAD, state unchanged"; return; }
+  snapshot_line "$rel" "$d" "$pre" "$tbr" 0 || { rec "$rel" FAILED "cannot prepare the safety snapshot (a field is empty or not valid); nothing changed"; return; }
+  # @final-check third
+  [ "$INTERRUPTED" = 1 ] && { rec "$rel" INTERRUPTED "stopped before the move; nothing changed"; return; }
+  # @write third
+  snapshot_append || { rec "$rel" FAILED "cannot write the safety snapshot; nothing changed"; return; }
   local out rc
   # not inside $(…): through xrun (own process group, CANCEL=0), so an interrupt can neither cut the checkout nor make a
   # finished one look failed (a $(…) subshell around it would die of the signal and report a wrong status)
@@ -1061,28 +1185,45 @@ parent_remote_url() {
 # or the old checkout's status cannot be read while the saved git directory exists, that is itself a reason not to init.
 MGD_RISK=""; MGD_OLD=""; MGD_DIR=""
 mg() { local m="$1"; shift; g / --git-dir="$m" --work-tree=/ "$@"; }
+mgv() { local v="$1" m="$2"; shift 2; gv "$v" / --git-dir="$m" --work-tree=/ "$@"; }
+# gitpath_v VAR DIR NAME → VAR = the absolute path git uses for NAME inside DIR's git directory; 1 (VAR empty) when git could not say
+gitpath_v() {
+  local __fp=""
+  gv __fp "$2" rev-parse --git-path "$3" && [ -n "$__fp" ] || { printf -v "$1" '%s' ""; return 1; }
+  case "$__fp" in /*) ;; *) __fp="$2/$__fp" ;; esac
+  printf -v "$1" '%s' "$__fp"
+}
+# Round 6 (F2, F4): every capture here goes through gv/cap (no $(…) a signal could cut: an empty answer used to read as "no
+# saved git directory, nothing to protect") and every answer that cannot be had is a reason NOT to initialise.
 module_gitdir_check() {
-  local d="$1" name="$2" sabs="$3" pin="$4" mgd wt old="" sreal hd unp st
+  local d="$1" name="$2" sabs="$3" pin="$4" mgd="" wt="" old="" oldp="" sreal="" hd="" unp="" st="" rc
   MGD_RISK=""; MGD_OLD=""; MGD_DIR=""
-  mgd=$(gitpath "$d" "modules/$name")
+  if ! gitpath_v mgd "$d" "modules/$name"; then
+    MGD_RISK="where git keeps the saved git directory of $name could not be determined, so whether it holds unpushed work is unknown"; return 0
+  fi
   [ -d "$mgd" ] || return 0
   MGD_DIR="$mgd"
-  wt=$(mg "$mgd" config --get core.worktree 2>/dev/null)
+  mgv wt "$mgd" config --get core.worktree; rc=$?    # 1 = no such key
+  if [ "$rc" -gt 1 ]; then MGD_RISK="its saved git directory $(san "$mgd") could not be read (config), so whether it holds unpushed work is unknown"; return 0; fi
   if [ -n "$wt" ]; then
     case "$wt" in /*) old="$wt" ;; *) old="$mgd/$wt" ;; esac
-    old=$(cd -- "$old" 2>/dev/null && pwd -P) || old=""
-    sreal=$(cd -- "$sabs" 2>/dev/null && pwd -P) || sreal=""
+    cap oldp phys_dir "$old"
+    if [ -n "$oldp" ]; then old="$oldp"
+    elif [ -e "$old" ] || [ -L "$old" ]; then    # there, but it cannot be entered: never read as "no old checkout"
+      MGD_RISK="its old checkout $old exists but cannot be entered, so whether it holds uncommitted changes is unknown"; old=""
+    else old=""; fi
+    cap sreal phys_dir "$sabs"
     if [ -n "$old" ] && [ "$old" != "$sreal" ] && [ -e "$old/.git" ]; then MGD_OLD="$old"; fi
   fi
-  if hd=$(mg "$mgd" rev-parse -q --verify 'HEAD^{commit}' 2>/dev/null) && [ -n "$hd" ]; then
+  if mgv hd "$mgd" rev-parse -q --verify 'HEAD^{commit}' && [ -n "$hd" ]; then
     local -a excl=(--not --remotes --branches); mg "$mgd" cat-file -e "$pin^{commit}" 2>/dev/null && excl+=("$pin")
-    unp=$(mg "$mgd" rev-list -n1 "$hd" "${excl[@]}" 2>/dev/null) || unp="?"
-    [ -n "$unp" ] && MGD_RISK="its saved git directory holds commits on no remote and on no branch (HEAD ${hd:0:7}$([ "$unp" = "?" ] && printf '%s' ', history not fully readable'))"
+    mgv unp "$mgd" rev-list -n1 "$hd" "${excl[@]}" || unp="?"
+    [ -n "$unp" ] && MGD_RISK="${MGD_RISK:+$MGD_RISK; }its saved git directory holds commits on no remote and on no branch (HEAD ${hd:0:7}$([ "$unp" = "?" ] && printf '%s' ', history not fully readable'))"
   else
-    MGD_RISK="its saved git directory $(san "$mgd") exists but its HEAD could not be read, so whether it holds unpushed work is unknown"
+    MGD_RISK="${MGD_RISK:+$MGD_RISK; }its saved git directory $(san "$mgd") exists but its HEAD could not be read, so whether it holds unpushed work is unknown"
   fi
   if [ -n "$MGD_OLD" ]; then
-    if ! st=$(g "$MGD_OLD" status --porcelain --ignore-submodules=all --untracked-files=no 2>/dev/null); then
+    if ! gv st "$MGD_OLD" status --porcelain --ignore-submodules=all --untracked-files=no; then
       MGD_RISK="${MGD_RISK:+$MGD_RISK; }the status of the old checkout $MGD_OLD could not be read"
     elif [ -n "$st" ]; then
       MGD_RISK="${MGD_RISK:+$MGD_RISK; }the old checkout $MGD_OLD has uncommitted changes"
@@ -1094,7 +1235,7 @@ VISITED=" "
 walk_repo() { # rel abs kind pinned depth norec
   local rel="$1" d="$2" kind="$3" pinned="$4" depth="$5" norec="${6:-0}"
   [ "$INTERRUPTED" = 1 ] && return
-  local real; real=$(cd "$d" 2>/dev/null && pwd -P) || return
+  local real=""; cap real phys_dir "$d" || return
   case "$VISITED" in *" $real "*) return ;; esac
   VISITED="$VISITED$real "
   if matches_only "$rel"; then process_repo "$rel" "$d" "$kind" "$pinned"; fi
@@ -1114,11 +1255,13 @@ walk_repo() { # rel abs kind pinned depth norec
     local srel; if [ "$rel" = "." ]; then srel="$sp"; else srel="$rel/$sp"; fi
     if ! matches_only "$srel" && ! is_ancestor_of_only "$srel"; then continue; fi
     local sabs="$d/$sp" spin skind mf mrec mthird
-    spin=$(g "$d" ls-tree HEAD -- "$sp" 2>/dev/null | awk '$1=="160000"{print $3}')
+    local lst="" lmode="" ltype=""; spin=""
+    gv lst "$d" ls-tree HEAD -- "$sp"; read -r lmode ltype spin _ <<<"$lst"
+    [ "$lmode" = 160000 ] || spin=""
     if [ -z "$spin" ]; then continue; fi    # declared in .gitmodules but not recorded by HEAD: nothing to follow
     # helix-deps.yaml of the parent (canon §11.4.28(C), §11.4.31): `third_party: true` = not ours to initialise,
     # `recursive_init: false` = initialise this repository but not the submodules nested below it.
-    mf=$(manifest_flags "$d" "$sp"); mrec="${mf%% *}"; mthird="${mf##* }"
+    cap mf manifest_flags "$d" "$sp"; mrec="${mf%% *}"; mthird="${mf##* }"
     if [ ! -e "$sabs/.git" ]; then
       if [ "$INIT" = 0 ]; then
         matches_only "$srel" && rec "$srel" SKIPPED "submodule not checked out"
@@ -1148,6 +1291,9 @@ walk_repo() { # rel abs kind pinned depth norec
         continue
       fi
       local iout irc
+      # @final-check init
+      [ "$INTERRUPTED" = 1 ] && { matches_only "$srel" && rec "$srel" INTERRUPTED "stopped before the initialisation; nothing changed"; return; }
+      # @write init
       gnx 0 "$d" submodule update --init -- "$sp"; iout=$XOUT; irc=$XRC    # not stopped half-way: a partial clone helps nobody
       if [ "$irc" -ne 0 ] || [ ! -e "$sabs/.git" ]; then
         matches_only "$srel" && rec "$srel" FAILED "could not initialise submodule, nothing changed: $(san "$(err_line "$iout")")"
@@ -1161,8 +1307,8 @@ walk_repo() { # rel abs kind pinned depth norec
       # own-org = the DECLARED url (.gitmodules) names an own org/repo and the manifest does not say third_party: true.
       # The remotes of the checkout are not consulted: a fork remote added to a third-party checkout does not change its class.
       skind=third
-      local u; u=$(g "$d" config -f .gitmodules --get "submodule.$name.url" 2>/dev/null)
-      case "$u" in ./*|../*) u=$(resolve_url "$(parent_remote_url "$d")" "$u") ;; esac
+      local u="" pru=""; gv u "$d" config -f .gitmodules --get "submodule.$name.url"
+      case "$u" in ./*|../*) cap pru parent_remote_url "$d"; cap u resolve_url "$pru" "$u" ;; esac
       if [ "$mthird" != true ] && is_own_url "$u"; then skind=own; fi
     fi
     local cnorec=0; [ "$mrec" = false ] && cnorec=1
@@ -1326,6 +1472,9 @@ main() {
   say "  policy: own-org repositories are rebased onto upstream; third-party submodules stay at their pinned ref; nothing is pushed"
   if [ -z "$TIMEOUT_CMD" ]; then warn "update.sh: neither 'timeout' nor 'gtimeout' found: using the built-in watchdog (a hung fetch is killed after ${TIMEOUT}s; a helper process git started may outlive it)"; fi
 
+  UMASK0=$(umask)
+  rt_file || { warn "update.sh: cannot create a temporary directory under ${TMPDIR:-/tmp}"; return 1; }
+  rm -f -- "${RT_FILE:?}"    # the private per-run directory now exists, before any signal is caught
   trap on_signal INT TERM HUP
   trap on_exit EXIT
   if [ "$DRY" = 0 ]; then
@@ -1333,6 +1482,7 @@ main() {
     acquire_lock "$ROOT_ABS"; local lrc=$?
     if [ "$lrc" -eq 4 ]; then warn "update.sh: another update run holds the lock for $(san "$ROOT_ABS"); nothing was done"; return 4; fi
     [ "$lrc" -eq 0 ] || { warn "update.sh: cannot take the lock"; return 1; }
+    rt_reap_stale
   fi
 
   local cdir; cdir=$(find_constitution) || cdir=""

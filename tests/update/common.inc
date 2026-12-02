@@ -37,7 +37,7 @@ hook_text() { # cap|nocap → script text (cap = declares the project-root capab
 stat_mode() { stat -c %a "$1" 2>/dev/null || stat -f %Lp "$1" 2>/dev/null; }
 mk_nf_path() { # hidden-command… → prints a directory of symlinks to every tool the suite needs EXCEPT the hidden ones
   local d="$S/nfbin" c p hide=" $* "; mkdir -p "$d"
-  for c in git bash sh env sed awk tr cut cksum grep date mktemp cat mkdir rm rmdir kill sort head tail ls stat chmod dirname uname sleep cp python3 touch basename find id wc readlink timeout gtimeout flock setsid expr true false; do
+  for c in git bash sh env sed awk tr cut cksum grep date mktemp cat mkdir rm rmdir kill sort head tail ls stat chmod dirname uname sleep cp python3 touch basename find id wc readlink timeout gtimeout flock setsid expr true false mv; do
     case "$hide" in *" $c "*) continue ;; esac
     p=$(command -v "$c" 2>/dev/null) && [ -x "$p" ] && ln -sf "$p" "$d/$c"
   done
