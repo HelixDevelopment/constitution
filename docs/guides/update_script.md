@@ -2,16 +2,16 @@
 
 | Field | Value |
 |---|---|
-| Revision | 2 |
+| Revision | 3 |
 | Created | 2026-12-01 |
-| Last modified | 2026-12-01T00:00:00Z |
+| Last modified | 2026-12-02T00:00:00Z |
 | Status | draft (pending independent review) |
 | Status summary | Task-oriented guide for `scripts/update.sh`: what it does, flags, exit codes, examples, conflict handling, recovery, FAQ, overlap with the other update tools. |
 | Authority | Constitution §11.4.113 (no force, no push), §9.2 (no change lost), §11.4.287 (no recursive delete), §11.4.288 (own-org on main), §11.4.74 / §11.4.227 (reuse, no duplicate). The canonical text wins where this guide and the constitution disagree. |
 | Scope | Universal (§11.4.17). |
 | Issues | none |
 | Issues summary | — |
-| Fixed | revision 2: review round 1 (merge-commit safety, hook guard, detached HEAD, nested init policy, exact own-org match, signals, portability); revision 1: initial guide |
+| Fixed | revision 3: review round 2 (verify-before-rewrite in a temporary worktree, process-group interrupt model, no nested init inside third-party, `--rebase-merges` in the advice, namespace own-org match, relative URLs, dry-run verification); revision 2: review round 1 (merge-commit safety, hook guard, detached HEAD, nested init policy, exact own-org match, signals, portability); revision 1: initial guide |
 | Fixed summary | — |
 | Continuation | — |
 
@@ -20,34 +20,40 @@ Related: [README](../../README.md) · [sync-upstreams guide](sync_upstreams_user
 ## What it does
 
 `scripts/update.sh` brings a constitution checkout, and every submodule below it at every depth, up to the
-latest upstream, **by rebasing**. Local commits are put back on top of what was fetched, uncommitted tracked
-changes are stashed and re-applied, and a conflict never leaves a half-done repository: the rebase is aborted,
-the repository is restored, and you get the exact files and commands. After a clean run nothing needs to be
-pushed unless you had local work before; a parent whose submodule pointer moved shows the gitlink as modified (see
+latest upstream, **by rebasing**. Local commits are put back on top of what was fetched and uncommitted tracked changes
+are kept. **Every rewrite is verified before your repository is touched**: the rebase (and the re-application of your
+uncommitted changes) runs in a temporary linked worktree on a detached HEAD; only a result that rebased cleanly, keeps
+the manual changes of local merge commits and takes your uncommitted changes without a conflict is published, and a
+conflict leaves your branch, index, working tree and stash list exactly as they were. After a clean run nothing needs
+to be pushed unless you had local work before; a parent whose submodule pointer moved shows the gitlink as modified (see
 "The parent pointer": commit it only when the pointer is a pushed commit that is not older than the recorded one).
 
-It **never pushes**, never forces, never deletes a branch, and runs no network command other than `git fetch` (and
-`git submodule update --init` for a submodule that is not checked out yet). The one history move it can make backwards is
-its own: `git reset --keep` to the commit it recorded, verified, when a rebase of local merge commits would have lost
-manual changes (see "Conflicts", kind 3).
+It **never pushes**, never forces, never deletes a branch, never undoes history and runs no network command other than
+`git fetch` (and `git submodule update --init` for a submodule that is not checked out yet).
+
+Publishing a verified result is one short step that is never interrupted half-way: check that HEAD and your uncommitted
+changes are still what was verified, save the uncommitted changes as a `git stash` entry, move the branch with
+`git update-ref <branch> <result> <old>` (a compare-and-swap: refused if anything else moved it meanwhile), switch the
+work tree with `git read-tree -m -u`, then re-apply and drop the stash entry. If the branch move is refused, your files
+are put back and the run reports `FAILED ... nothing changed`.
 
 ```mermaid
 flowchart TD
-  A[start: parse flags, take lock, open snapshot] --> B[repository R]
+  A[start: parse flags, take lock] --> B[repository R]
   B --> C{operation in progress,<br/>unmerged files or index.lock?}
   C -- yes --> S1[SKIPPED, nothing touched]
   C -- no --> D{own-org?}
   D -- third-party --> T[move to the commit the parent records<br/>UPDATED / UP-TO-DATE / SKIPPED]
-  D -- own-org --> F[fetch every remote, bounded;<br/>the freshest remote with the branch wins]
+  D -- own-org --> F[fetch every remote, bounded, interruptible;<br/>the freshest remote with the branch wins]
   F -- all fail --> X[FAILED: could not update, local state unchanged]
-  F -- ok --> E[record HEAD in snapshot, after the fetch]
-  E --> G{ahead / behind}
+  F -- ok --> G{ahead / behind}
   G -- behind 0 --> U[UP-TO-DATE]
-  G -- ahead 0 --> V[UPDATED: fast-forward]
-  G -- both --> H[git rebase --autostash --rebase-merges<br/>merge commits: tree checked against a plain merge]
-  H -- ok --> W[REBASED, or CONFLICT if the stash re-apply conflicts<br/>or a local merge lost manual changes: undone]
-  H -- conflict --> Y[git rebase --abort, verify restore<br/>CONFLICT + files + commands]
-  S1 & T & U & V & W & Y & X --> N[next repository, depth first]
+  G -- rebase or dirty --> V[temporary worktree: rebase --rebase-merges,<br/>merge-tree check, stash apply check]
+  G -- clean fast-forward --> P
+  V -- conflict / stop --> Y[CONFLICT or FAILED, nothing changed,<br/>files + commands]
+  V -- ok --> P[untracked-collision check, snapshot,<br/>publish: stash store, CAS update-ref, read-tree, stash apply]
+  P --> W[UPDATED / REBASED]
+  S1 & T & U & W & Y & X --> N[next repository, depth first]
   N --> Z[summary, pointer report, post_update_hook if the constitution moved, exit code]
 ```
 
@@ -62,7 +68,7 @@ bash submodules/constitution/scripts/update.sh --root .          # the project i
 ```
 
 Output: one line per repository while it runs (`UPDATED`, `UP-TO-DATE`, `REBASED`, `CONFLICT`, `SKIPPED`,
-`FAILED`), then a summary table, the parent gitlinks that now differ from what their parent records, conflict
+`FAILED`, `INTERRUPTED`), then a summary table, the parent gitlinks that now differ from what their parent records, conflict
 instructions, and a `RESULT:` line with counts and elapsed time. Colour and icons appear on a terminal only
 (`NO_COLOR=1` or `--no-color` turns them off).
 
@@ -77,24 +83,27 @@ instructions, and a `RESULT:` line with counts and elapsed time. Colour and icon
 | Detached HEAD | Local commits = those on **no** remote ref. A HEAD already on a remote ref is only fast-forwarded; one that sits on another remote branch but not on the target is `SKIPPED` (it would be rebased into copies of pushed commits). |
 
 **Which repositories are own-org.** The *declared* URL in `.gitmodules` is parsed (scp-like, `ssh://`, `https://`,
-`file://`, with or without port and `.git`) and compared by **whole path segment**: the default patterns
-`vasic-digital helixdevelopment helix helixconstitution` match an org or repo segment exactly (`notvasic-digital` and
-`someone/helixdevelopment-notes` are **not** own; `ssh://git.m3w.org:2222/Helix/constitution.git` is). A pattern with a slash
-(`org/repo`) must equal a run of segments. The remotes of the checkout are *not* consulted, so a fork remote added to a
-third-party checkout does not turn it into an own-org repository. A dependency marked `third_party: true` in the parent's
-`helix-deps.yaml` is third-party whatever its URL says. Replace the pattern list with `UPDATE_OWN_ORGS`, add to it with `--own-org`.
+`file://`, with or without port and `.git`); a relative URL (`../x.git`, `./x`) is first resolved against the parent's
+remote, as git does. A pattern without a slash must equal an **org (namespace) segment**: any path segment except the last,
+which is the repository name. The default patterns `vasic-digital helixdevelopment helix helixconstitution` therefore match
+`vasic-digital/x` and `ssh://git.m3w.org:2222/Helix/constitution.git`, but **not** `notvasic-digital/x`,
+`someone/helixdevelopment-notes`, `someone/helix` or `helix-editor/helix`. A pattern with a slash (`org/repo`) must equal a
+run of whole segments. The remotes of the checkout are *not* consulted, so a fork remote added to a third-party checkout
+does not turn it into an own-org repository. A dependency marked `third_party: true` in the parent's `helix-deps.yaml` is
+third-party whatever its URL says. Replace the pattern list with `UPDATE_OWN_ORGS`, add to it with `--own-org`.
 
-**Nested submodule initialisation (canon §11.4.28(C), §11.4.31).** When the parent has a `helix-deps.yaml`, an entry with
-`third_party: true` is not initialised, and below an entry with `recursive_init: false` nested submodules are not
-initialised either; each is reported `SKIPPED` with the reason. `--init-third-party` initialises them anyway. Without a
-manifest everything is initialised as before. A submodule that is already checked out is always processed.
+**Nested submodule initialisation (canon §11.4.28(C), §11.4.31).** A submodule nested **inside a third-party submodule** is
+never initialised (`SKIPPED`, "nested inside third-party"). When the parent has a `helix-deps.yaml`, an entry with
+`third_party: true` is not initialised, and below an entry with `recursive_init: false` the nested submodules one level
+down are not initialised either; each is reported `SKIPPED` with the reason. `--init-third-party` initialises them anyway.
+A submodule that is already checked out is always processed.
 
 ## Flags
 
 | Flag | Meaning |
 |---|---|
 | `--root DIR` | Repository to update. Default: the checkout that holds the script. Must be the top of a repository. |
-| `--dry-run` | Print the plan from refs already present. No fetch, no lock, no snapshot, no change. Run `git fetch` yourself first if you want it to see new upstream commits. |
+| `--dry-run` | Print the plan from refs already present. No fetch, no lock, no snapshot, no change. A rebase or a dirty tree is verified in a temporary worktree whose new objects go to a temporary object directory (no object is written to your repository, hooks and rerere are off), so `WOULD-REBASE` / `WOULD-UPDATE` means the real run would succeed on the same refs. Run `git fetch` yourself first if you want it to see new upstream commits. |
 | `--no-fetch` | Do not contact any remote; use the remote-tracking refs already present, and do the update. |
 | `--only PATH` | Only PATH (relative to the root) and the repositories below it. |
 | `--timeout SEC` | Per-network-call timeout, default 60 (`UPDATE_TIMEOUT`). A timed-out remote counts as unreachable; the others are still used. |
@@ -107,8 +116,11 @@ manifest everything is initialised as before. A submodule that is already checke
 | `--restore FILE` | **Print** the commands that put every repository of a snapshot back. Nothing is run. |
 | `--help` | The header of the script. |
 
-Environment: `UPDATE_STATE_DIR` (default `${XDG_STATE_HOME:-~/.local/state}/constitution-update`), `UPDATE_BRANCH`
-(default `main`), `UPDATE_TIMEOUT`, `UPDATE_OWN_ORGS`, `NO_COLOR`.
+Environment: `UPDATE_STATE_DIR` (default `${XDG_STATE_HOME:-~/.local/state}/constitution-update`; a directory you name
+is used with the permissions it has, the default one is created mode 0700), `UPDATE_BRANCH`
+(default `main`), `UPDATE_TIMEOUT`, `UPDATE_OWN_ORGS`, `NO_COLOR`. Git variables that would point the run at another
+repository or inject configuration (`GIT_DIR`, `GIT_WORK_TREE`, `GIT_INDEX_FILE`, `GIT_CONFIG`, `GIT_CONFIG_PARAMETERS`,
+`GIT_CONFIG_COUNT`/`GIT_CONFIG_KEY_*`/`GIT_CONFIG_VALUE_*`, …) are cleared at start.
 
 ## Exit codes
 
@@ -119,7 +131,7 @@ Environment: `UPDATE_STATE_DIR` (default `${XDG_STATE_HOME:-~/.local/state}/cons
 | 2 | Usage error. |
 | 3 | At least one `CONFLICT`. Takes precedence over 1. |
 | 4 | Another update run holds the lock for this root. |
-| 130 | Interrupted (INT / TERM / HUP). |
+| 130 | Interrupted (INT / TERM / HUP); see "Interrupts". |
 
 ## Safety and fallbacks
 
@@ -134,19 +146,26 @@ Environment: `UPDATE_STATE_DIR` (default `${XDG_STATE_HOME:-~/.local/state}/cons
 - **Time bound.** `timeout`, else `gtimeout` (coreutils on macOS) bounds every network call. Without both, a built-in
   watchdog is used and the script says so on start: it kills the git it started after `--timeout` seconds, but a helper
   process git started (an `ext::` transport, an ssh ControlMaster) may outlive it.
-- **Dirty tree.** Tracked changes are stashed by `git rebase --autostash` and re-applied. Untracked files stay where they are.
+- **Dirty tree.** Tracked changes are recorded with `git stash create`, verified to re-apply on the result in the temporary
+  worktree, then saved as a stash entry, re-applied and dropped when the result is published. Untracked files stay where they
+  are; an update that would overwrite one is a `CONFLICT` ("untracked files would be overwritten"), nothing changed.
 - **Pre-update snapshot.** Before the first change of a repository its HEAD, branch and stash count are appended to
-  `<state dir>/<UTC timestamp>-<pid>.jsonl` (mode 0600, directory 0700). `update.sh --restore FILE` prints the commands.
+  `<state dir>/<UTC timestamp>-<pid>.jsonl` (mode 0600). The file is created only when the first change is made, so a run
+  that changes nothing or is refused by the lock leaves none; if it cannot be written, that repository is `FAILED` and
+  nothing is changed. `update.sh --restore FILE` prints the commands.
   A hard reset is never run automatically.
 - **Lock.** One run per root at a time (`flock`, or an atomic `mkdir` lock with a liveness check where `flock` is missing: a
   lock whose pid is dead, or an empty lock directory older than a minute, is reclaimed). A second run exits 4 and changes
   nothing. Git children never inherit the lock descriptor, so a process a hook leaves behind cannot keep the lock. This lock is
   **not** shared with `scripts/update_constitution.sh`: do not run the two on the same project at the same time.
-- **Interrupts.** A Ctrl-C (SIGINT) to the process group does not reach the git steps: they ignore it, so a rebase is never
-  killed half-way. The step finishes, nothing new starts, the summary says `RESULT: INTERRUPTED`, the exit code is 130, the
-  lock is released. TERM and HUP go to this script only (not to git), with the same result after the current step. A
-  `kill -9`, or TERM delivered straight to a git child, can still leave an operation in progress; the next run then reports
-  that repository `SKIPPED` ("a rebase is in progress") and leaves it alone.
+- **Interrupts.** Every git process runs in its own process group, so a Ctrl-C (SIGINT to the terminal's process group),
+  TERM or HUP reaches this script only. Its trap records the interrupt and the script decides: a fetch or the verification
+  in the temporary worktree is stopped (SIGTERM to that step's process group), the temporary worktree is removed, the
+  repository is reported `INTERRUPTED ... nothing changed`, nothing new starts, the summary says `RESULT: INTERRUPTED`, the
+  exit code is 130 and the lock is released. The publishing step and `git submodule update --init` are never stopped
+  half-way; they finish first. Because the user's repository is only written in the publishing step, an interrupt never
+  leaves a rebase in progress in it. A `kill -9` of the script cannot be trapped: it can leave a temporary worktree
+  (`git worktree prune` removes the entry once its directory under `$TMPDIR` is gone) but never a half-written branch.
 - **Skips.** A repository with a rebase / merge / cherry-pick / revert / bisect in progress, unmerged files or a held
   `index.lock` is `SKIPPED` and left exactly as it was.
 - **Output hygiene.** URL credentials, `token=` style values and well-known token prefixes are removed from everything printed.
@@ -159,29 +178,32 @@ Environment: `UPDATE_STATE_DIR` (default `${XDG_STATE_HOME:-~/.local/state}/cons
 
 ## Conflicts
 
-Three kinds, all exit 3:
+All of these are exit 3, and in every case **nothing was changed** unless the text says otherwise:
 
-1. **Rebase conflict.** Your local commits do not apply on the new upstream. The rebase is aborted and the script checks
-   that HEAD, the branch and the stash are exactly as before; the report names the conflicting files and prints:
+1. **Rebase conflict.** Your local commits do not apply on the new upstream (found in the temporary worktree). The report
+   names the conflicting files and prints:
    ```
-   git -C <repo> fetch && git -C <repo> rebase --autostash <remote>/<branch>
+   git -C <repo> fetch && git -C <repo> rebase --autostash --rebase-merges <remote>/<branch>
    # fix the files, then: git add <files> && git rebase --continue
    # or give up: git rebase --abort
    ```
-   If the automatic abort cannot fully restore, the status says so ("ABORT DID NOT FULLY RESTORE") with the pre-update
-   HEAD; nothing is discarded.
-2. **Stash conflict.** The rebase succeeded but your uncommitted changes conflict with the new upstream. Git keeps them
-   safe in `git stash list` and leaves conflict markers in the files; the report lists the files and the two ways forward
-   (resolve then `git stash drop`, or `git checkout HEAD -- <files> && git stash pop`; the printed command is complete and
-   works on unmerged paths, which a plain `git checkout -- <file>` does not).
+   `--rebase-merges` keeps your local merge commits (a plain `rebase` would flatten them). A rebase that stops without a
+   conflicting file (for example commit signing fails) is `FAILED` with git's own error line, not a conflict.
+2. **Uncommitted changes conflict.** The update itself is fine but your uncommitted changes would conflict with it. The
+   report lists the files and prints `git -C <repo> stash`, then re-run the update, then `git -C <repo> stash pop` (and
+   resolve the files). If the uncommitted changes conflict only when they are re-applied *after* publishing (they changed
+   between the check and the publish step), the update is kept, the changes stay in `git stash list` and the files hold
+   conflict markers; the report says so.
 3. **Manual changes in a local merge commit.** `git rebase --rebase-merges` re-creates a local merge commit by merging
-   again, which silently drops any manual change made inside it (conflict resolutions, edits made while merging). When
-   your local commits contain merge commits, the rebased tree is compared with a plain merge of both sides
-   (`git merge-tree --write-tree`); a difference is undone (`reset --keep` to the recorded commit, verified) and reported
-   as `CONFLICT` with `git merge --no-ff <remote>/<branch>` as the safe way to bring upstream in. With a git older than
-   2.38 (no `merge-tree --write-tree`) such a repository is `SKIPPED` with the same advice, and linear histories are
-   rebased as usual. If the undo itself cannot restore the state (for example a modified file differs between the two
-   commits), the status says so and nothing is discarded.
+   again, which silently drops any manual change made inside it. When your local commits contain merge commits, the
+   rebased tree is compared with a plain merge of both sides (`git merge-tree --write-tree`); a difference is reported as
+   `CONFLICT` with `git merge --no-ff <remote>/<branch>` as the safe way to bring upstream in. With a git older than 2.38
+   (no `merge-tree --write-tree`) such a repository is `SKIPPED` with the same advice.
+4. **Untracked files in the way.** The update would create a file where an untracked file (or an untracked file standing
+   where a directory must go) exists; the paths are listed.
+
+If publishing a verified result fails after your uncommitted changes were set aside and they cannot be put back, the
+status says so: they are safe in `git stash list`.
 
 Other repositories are still processed.
 
@@ -199,8 +221,8 @@ commit is `not on any remote` yet, so you do not record a pin that nobody else c
 update.sh --restore ~/.local/state/constitution-update/20261201T101500Z-4242.jsonl   # prints; run what you want
 ```
 
-The printed `reset --hard` lines discard uncommitted work in that repository: read them first. Work that was stashed by the
-run is in `git stash list` (`autostash` entries).
+The printed `reset --hard` lines discard uncommitted work in that repository: read them first. Uncommitted work the run
+set aside and could not put back is in `git stash list` (`update.sh: autostash` entries).
 
 ## Overlap with the other tools (audit, 2026-12-01)
 
@@ -230,10 +252,13 @@ run is in `git stash list` (`autostash` entries).
 
 - Tested with real git repositories in sandboxes and local file remotes; never run against the real remotes of this repository
   other than one read-only `--dry-run`. Behaviour over ssh/https remotes, credential helpers and very large trees is UNCONFIRMED.
-- `git rebase --rebase-merges` can still fail on exotic local merge topologies; the failure is reported as `FAILED` or `CONFLICT` with state restored. The merge-commit check needs git 2.38 or newer; older gits skip such repositories (see "Conflicts", kind 3).
-- Portability: the script avoids bash 4 features and GNU-only sed, and needs `git`, `awk`, `sed`, `cksum`, `find`, `mktemp`, `date`. UNCONFIRMED: it was run on Linux with bash 5 and GNU tools only, not on bash 3.2 / macOS / BSD userland.
+- `git rebase --rebase-merges` can still fail on exotic local merge topologies; the failure is reported as `FAILED` or `CONFLICT` and nothing is changed. The merge-commit check needs git 2.38 or newer; older gits skip such repositories (see "Conflicts", kind 3).
+- Portability: the script avoids bash 4 features and GNU-only sed, and needs `git`, `awk`, `sed`, `cksum`, `find`, `mktemp`, `date`, `ps`. UNCONFIRMED: it was run on Linux with bash 5 and GNU tools only, not on bash 3.2 / macOS / BSD userland.
 - `UPDATE_ASSUME_NO_MERGE_TREE=1` makes the script behave as on a git without `merge-tree --write-tree` (used by the tests; do not set it otherwise).
-- After a stash conflict the working tree holds conflict markers by git's own design; the report says so.
-- Untracked files are not stashed; a rebase that would overwrite one fails (`FAILED`, state unchanged).
+- Git hooks of the repository (`post-checkout`, `post-rewrite`, `reference-transaction`, …) run in the temporary worktree during the check, as they would in a normal rebase; in `--dry-run` hooks are switched off.
+- Because git runs in its own process group, it cannot read from the terminal: an ssh key passphrase prompt or a commit-signing pinentry on the terminal cannot be answered (use an agent; a signing failure is reported `FAILED`).
+- SIGINT and SIGTERM handling is covered by tests; SIGHUP from a real terminal hang-up is handled by the same trap but UNCONFIRMED (not tested with a real terminal).
+- `recursive_init: false` applies one level down only; deeper submodules follow their own parent's manifest.
+- A `kill -9` of the script can leave a temporary worktree directory under `$TMPDIR` (see "Interrupts").
 - `--dry-run` does not fetch, so it only sees upstream commits you have already fetched.
 - Tests: `bash tests/update/run_all.sh` (unit, scenarios, paired mutations).
