@@ -12,6 +12,7 @@
 # accepted 2026-11-16T21:44:29Z accepted_by=i@mvasic.ru set=5aa1a7570cddcf6f rows=68 chain=f115932418777e29
 # accepted 2026-11-17T21:45:21Z accepted_by=i@mvasic.ru set=02b9c6fd9d954ea6 rows=69 chain=b692f455932d7bc9
 # accepted 2026-11-17T21:59:48Z accepted_by=i@mvasic.ru set=5850e0be4ca030ab rows=81 chain=b31be11093c66a29
+# accepted 2026-12-02T13:07:02Z accepted_by=i@mvasic.ru set=45614b1ef870d59b rows=82 chain=de252456a3c9a2e6
 docs/qa/land_vehicle_r4_2026_11_13/tools/mutants_r4.py	63c38a93d87363bb
 docs/qa/land_vehicle_r4_2026_11_13/tools/reviewer_mutants_r4.py	0837ba36a0a34a88
 docs/qa/land_vehicle_r5_2026_11_13/tools/edit_tests_r5.py	b2f4fc376f1c395c
@@ -84,6 +85,7 @@ tests/jev/lib_assert.sh	4939c80b5808b65a
 tests/layout/hermetic_lint.py	5ebe7a63ccf6ad7c
 tests/layout/lib_layout_harness.sh	931d9dc2cfdf083f
 tests/lib/make_fixture_tracker.sh	645112328ff51ff4
+tests/pi-constitution/lib.sh	26475f89104908a6
 tests/prompts/allowlist_bypass_forms.py	a01d4b794621f1d4
 tests/prompts/git_allowlist.py	5964f70d9910b7ed
 tests/prompts/lib.sh	f53c11ae05c83f20
