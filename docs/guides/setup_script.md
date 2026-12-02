@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Revision | 1 |
+| Revision | 2 |
 | Created | 2026-12-01 |
 | Last modified | 2026-12-01T00:00:00Z |
 | Status | draft |
@@ -27,16 +27,16 @@
 
 ## What it does
 
-`scripts/setup.sh` has two modes. Piped from `curl`, run as a standalone file, or given `--bootstrap`, it is the **bootstrap**: it binds the git project you are standing in to the Constitution. Run from inside a constitution checkout (the hook installer that `install_constitution.sh` and the git hooks call), it keeps its old behaviour unchanged (`HELIX_SETUP_MODE=hooks` forces that).
+`scripts/setup.sh` has two modes. Piped from `curl`, run as a standalone file, or given `--bootstrap`, it is the **bootstrap**: it binds the git project you are standing in to the Constitution. Run from inside a constitution checkout (the hook installer that `install_constitution.sh` and the git hooks call), it keeps its old behaviour unchanged. The mode is chosen only by `--bootstrap`, by where the file lives, or by the private variable `HELIX_SETUP_INTERNAL_MODE` that `install.sh` and setup's own hook call set; an ambient `HELIX_SETUP_MODE` in your environment is **ignored** on purpose, so it cannot hijack either mode.
 
 The bootstrap, in order:
 
 1. Finds the project root (the git top level of `--dir` or the current directory). A directory that is not a git repository is refused unless you pass `--init-git`.
-2. Finds a constitution already in the project (at `submodules/constitution`, the legacy `constitution/`, or any path registered in `.gitmodules`); otherwise adds it as the submodule `submodules/constitution`, trying the mirror list in order (HTTPS first).
-3. If the constitution is behind its upstream, updates it fast-forward only (`scripts/update.sh` if present, else `scripts/update_constitution.sh`, else a built-in `git merge --ff-only`). If it is current, nothing is fetched into the work tree.
+2. Finds a constitution already in the project: at `submodules/constitution` or the legacy `constitution/`, or at a path registered in `.gitmodules` whose path name or URL **last segment** is exactly `constitution` / `HelixConstitution` and that carries the Helix identity header in its first lines. A URL that merely contains the word (for example `us-constitution-notes.git`) is never taken, and no other submodule is touched. Otherwise it adds the submodule `submodules/constitution`, trying the mirror list in order (HTTPS first). A fresh install is the upstream default-branch (`main`) **tip**, whereas `install_constitution.sh` installs the newest release **tag** by default; the run prints which one it installed, and `--ref <tag>` matches the installer.
+3. If the constitution is behind its upstream (measured against the upstream main tip, or against `--ref`), updates it and then **verifies** that the checkout really contains that target; only then does it say "updated" (otherwise exit 3). Three update paths, in this order: `scripts/update.sh --root <submodule> --no-init --no-hook` when the script's own `--help` lists those flags (**update.sh REBASES local commits onto the target**; it is not fast-forward-only), else `scripts/update_constitution.sh --project-root <project> --ref <explicit target>` (fast-forward / tag only; its own default would be the newest tag, which is why setup always passes the target), else a built-in `git merge --ff-only`. A checkout that has **diverged** from the upstream is never touched (a warning, exit 0): resolve it by hand. If it is current, nothing is fetched into the work tree.
 4. Initialises the mandatory nested submodules listed in the constitution's `helix-deps.yaml` (own-org entries; third-party ones only with `--with-third-party`), one level, never `--recursive`.
 5. Runs the constitution's own hook installer (git hooks, skills, MCP config) and creates `helix-deps.yaml` when it is missing.
-6. Creates `CLAUDE.md`, `AGENTS.md`, `QWEN.md` and `GEMINI.md` in the project root when missing. Each carries at the top an inheritance block that includes its parent file from the submodule. An existing file without inheritance gets the block added at the **top**; its original bytes are kept. A file that already inherits is not touched.
+6. Creates the agent carrier files in the project root when missing. The list is the constitution's `agent_carriers.list` when it ships one (one `NAME.md` per line; entries that are not a plain `*.md` file name are ignored with a warning); otherwise the built-in default `CLAUDE.md`, `AGENTS.md`, `QWEN.md`, `GEMINI.md`, and the run says so. Each carries at the top an inheritance block that includes its parent file from the submodule. An existing file without inheritance gets the block added at the **top** (after a leading UTF-8 BOM, which stays the first bytes); its original bytes, mixed CRLF/LF included, are kept. A file that already inherits is not touched. A carrier that is a **symlink** is judged by its own path: when it points to a carrier of this project that inherits it is SKIPPED with a warning (never rewritten, never replaced by a regular file); any other link is a failure (exit 5).
 7. Validates and verifies the result and prints a verdict.
 8. Only after a successful verdict: `codegraph init .` (or `codegraph sync .` when `.codegraph` exists) if `codegraph` is installed, then `lumen index .` if `lumen` is installed. A failing indexer is a warning, not a failure.
 
@@ -81,7 +81,7 @@ Flags also accept the `--flag=value` form. `bash scripts/setup.sh --bootstrap --
 |---|---|
 | `--dir DIR`, `--project-root DIR` | Project to bind (default: current directory; its git root is used). |
 | `--ref REF` | Tag, branch or commit to install or update to (default: the upstream main tip). |
-| `--repo-url URL` | Clone URL to try, repeatable, tried in order; replaces the built-in mirror list. |
+| `--repo-url URL` | Clone URL to try, repeatable, tried in order; replaces the built-in mirror list. A URL that carries credentials (`https://TOKEN@host`, `user:pass@`, or a query string) is **refused** (exit 2) and never written or printed; use ssh keys or a credential helper. |
 | `--ssh` | Use the SSH URLs of the built-in list instead of HTTPS. |
 | `--allow-insecure-url` | Accept `http://` and `git://` URLs given with `--repo-url`. |
 | `--init-git` | Run `git init` when DIR is not inside a git repository (default: refuse, exit 3). |
@@ -105,10 +105,10 @@ The mirror list is the one in `scripts/install_constitution.sh` (GitHub first, t
 | Code | Meaning |
 |---|---|
 | 0 | Done. Warnings (for example an indexer that failed) are allowed. |
-| 1 | A step failed (clone, install, hook installer). |
+| 1 | A step failed before verification (clone, install, submodule init). |
 | 2 | Usage error. |
-| 3 | Precondition blocked: git missing, not a git repository, the constitution repository itself, or the update was blocked. |
-| 5 | Setup ran but verification failed; no indexing was run. |
+| 3 | Precondition blocked: git missing, not a git repository, the constitution repository itself, or the update did not complete (the checkout does not contain the target). |
+| 5 | Setup ran but verification failed, including a **hook installer failure** (the constitution's own `scripts/setup.sh` / post-update gates exited non-zero), an installed-hooks drift, an uninitialised mandatory nested submodule, or a carrier that does not inherit; no indexing was run. |
 | 64 | The entry sentinel is missing (a truncated download); nothing was done. |
 | 66 | `install.sh`: neither curl nor wget is available. |
 | 67 | `install.sh`: the download failed or is incomplete or does not parse; nothing was run. |
@@ -117,7 +117,7 @@ The mirror list is the one in `scripts/install_constitution.sh` (GitHub first, t
 ## Files it creates or changes
 
 - `submodules/constitution` (new submodule, `.gitmodules` entry, a gitlink in the index); the gitlink is staged after a successful update.
-- `CLAUDE.md`, `AGENTS.md`, `QWEN.md`, `GEMINI.md` in the project root, created or given the inheritance block at the top, and staged with `git add`. Only parents that exist in the constitution root are used.
+- The carrier files (default `CLAUDE.md`, `AGENTS.md`, `QWEN.md`, `GEMINI.md`) in the project root, created or given the inheritance block at the top. Only files setup wrote are staged, by name: a created file, or a tracked file with no other pending edits. A file that had other uncommitted changes is **not** staged (the run says so); `git add -A` is never used. Only parents that exist in the constitution root are used.
 - `helix-deps.yaml` when missing, created by the constitution's scaffold and staged.
 - Git hooks and other wiring written by the constitution's own hook installer (see `docs/guides/installer_user_guide.md`).
 - With indexing: `.codegraph/` and the lumen index files.
@@ -153,7 +153,7 @@ Offline with a constitution already installed: the update step is skipped, every
 
 ## Safety and rollback
 
-- A cut download cannot run partly: everything is defined inside functions, the dispatch is one compound command at the end, and the entry point refuses to run without its sentinel argument.
+- A cut download cannot run partly. Three things work together: (1) everything is defined inside functions, so a truncated file defines fewer functions and runs nothing; (2) the dispatch at the end is ONE compound `if` command, which bash must read completely before it runs any of it; (3) the entry function refuses to run without its **sentinel** argument (`__HELIX_SETUP_RUN__`, passed only by the dispatch), and `install.sh` additionally checks that the downloaded file ends with the marker line `# __HELIX_SETUP_SH_END__` and parses before running it. The sentinel is not a secret or an authorisation; it only proves the dispatch line was read. When the script arrives on a pipe, the unread remainder is drained for at most 2 seconds so `curl` sees no broken pipe; on a terminal or an inherited stdin nothing is read.
 - Original file content is never overwritten: a carrier is written to a temporary file in the same directory and moved into place, with the block first and the original bytes after it.
 - To undo: `git restore --staged CLAUDE.md AGENTS.md QWEN.md GEMINI.md helix-deps.yaml`, remove the added block from a prepended file by hand (it is delimited by the two marker lines), and remove the submodule with `git submodule deinit -f submodules/constitution && git rm -f submodules/constitution`. Setup does none of this for you.
 - It writes nothing outside the project except what the constitution's own hook installer does (see the installer guide); it prints no secret values.
@@ -166,7 +166,11 @@ Offline with a constitution already installed: the update step is skipped, every
 | `refusing to run without the entry sentinel` (exit 64) | The download was cut. Download again and check the last line is `# __HELIX_SETUP_SH_END__`. |
 | Clone fails on every mirror (exit 1) | No network or the hosts are blocked. Give a reachable URL with `--repo-url`, or use `--ssh` if you have keys. |
 | `SETUP VERDICT: FAILED` (exit 5) | The line above it names the failing check. The most common: the constitution's own post-update gates report a problem in the commit you installed. Fix that, then re-run; the re-run is idempotent. |
-| Update blocked (exit 3) | The constitution checkout has local changes or has diverged. Fast-forward only is used; resolve it by hand, then re-run. |
+| Update blocked (exit 3) | The update step did not reach the target (the script exited non-zero, or exited 0 and moved nothing; the message names which). Look at the output above it, fix the cause, re-run. |
+| `checkout and upstream have diverged; not touched` (warning) | The submodule has local commits the upstream does not have. Setup never rebases or forces it: resolve by hand, then re-run. |
+| `hook installer failed (exit 1)` (exit 5) | The constitution's own hook installer or its post-update gates failed; the lines above it name the gate. |
+| `refusing a URL that carries credentials` (exit 2) | Remove the token from the URL; use ssh keys or a credential helper. |
+| A carrier is a symlink and is SKIPPED | It points to a carrier that already inherits; nothing is wrong. A link to any other file fails: replace it with a real file or point it at a carrier. |
 | Indexing warning | `codegraph` or `lumen` failed; the project is set up anyway. Run the printed command by hand. |
 
 ## FAQ
@@ -184,7 +188,9 @@ Offline with a constitution already installed: the update step is skipped, every
 ## Unconfirmed
 
 - The raw URL `https://raw.githubusercontent.com/HelixDevelopment/HelixConstitution/main/scripts/setup.sh` is derived from `upstreams/github.sh` and the existing installer snippets; it serves this script only after this change is pushed and merged, and no live fetch was made.
-- The interface of `scripts/update.sh` (another change) was assumed to be `update.sh [--check]`; the tests use a fixture with that interface, and a refused argument (exit 2) falls back to `update_constitution.sh`.
+- The flags setup passes to `scripts/update.sh` (`--root`, `--no-init`, `--no-hook`) were read from a copy of the real script and are exercised by test t24 against that real file; if a future `update.sh` changes them, `--help` detection falls back to `update_constitution.sh`. The behaviour of `update.sh` with local commits is its own (it rebases); setup avoids it by never running an update on a diverged checkout.
 - Real codegraph and lumen were not run; the tests use PATH-shimmed fixtures (gate-logic tests, §11.4.289).
 - The real network mirrors were not exercised; the tests use local bare repositories and `file://` URLs.
 - bash 3.2 (the macOS system shell) was not tried; the script was written for bash 4.4 or newer.
+- The one-liner downloads from GitHub only. The other mirrors (GitLab, GitFlic, GitVerse) are listed in the README with `install_constitution.sh` snippets; `setup.sh` itself reaches them only as clone fallbacks for the submodule, and a machine that cannot reach GitHub raw needs `--repo-url` or one of those snippets.
+- Hook-installer and gate results depend on the constitution commit installed: on a tree whose own gates fail, setup exits 5 by design (t22 asserts the exact exit with `HELIX_T22_EXPECT_RC`).
