@@ -778,16 +778,192 @@ sc_head_moved() { # a commit made in the repository while the check runs: the up
   eq "head_moved: the concurrent commit is still HEAD" concurrent "$top"
   hasnt "head_moved: never claims REBASED" "REBASED" "$OUT"
 }
-sc_head_moved_cas() { # the branch moves AFTER the HEAD check (here: while the stash entry is stored): the compare-and-swap refuses
+sc_head_moved_cas() { # F1: the branch moves AFTER the HEAD check with a commit that CHANGES the tree (a real `git commit` made
+  # while the stash entry is stored): the compare-and-swap refuses, and index + work tree hold the concurrent commit plus the
+  # user's own uncommitted change (never a revert of the concurrent commit), stash list and worktree list as before
   mkworld; advance main root.txt "root v2" "root: v2"; cf "$W" l.txt x "local"; printf 'my uncommitted\n' >"$W/shared.txt"
-  local hd; hd=$(git -C "$W" rev-parse --git-path hooks); case "$hd" in /*) ;; *) hd="$W/$hd" ;; esac
-  mkdir -p "$hd"; printf '#!/bin/sh\n[ "$1" = committed ] || exit 0\n[ -e "%s/moved" ] && exit 0\nwhile read o n r; do [ "$r" = refs/stash ] && m=1; done\n[ -n "$m" ] || exit 0\n: >"%s/moved"\ncd "%s" || exit 0\nunset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX\nc=$(git commit-tree "HEAD^{tree}" -p HEAD -m concurrent) && git update-ref refs/heads/main "$c"\nexit 0\n' "$S" "$S" "$W" >"$hd/reference-transaction"; chmod +x "$hd/reference-transaction"
+  local hd; hd=$(hooks_dir "$W")
+  printf '#!/bin/sh\n[ "$1" = committed ] || exit 0\n[ -e "%s/moved" ] && exit 0\nm=; while read o n r; do [ "$r" = refs/stash ] && m=1; done\n[ -n "$m" ] || exit 0\n: >"%s/moved"\ncd "%s" || exit 0\nunset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX\nprintf "teammate tool commit\\n" >conc.txt\ngit add conc.txt && git commit -q -m concurrent >/dev/null 2>&1\nexit 0\n' "$S" "$S" "$W" >"$hd/reference-transaction"; chmod +x "$hd/reference-transaction"
   run_upd --only .
-  check "head_moved_cas: the concurrent move happened" test -e "$S/moved"
-  eq "head_moved_cas: exit 1" 1 "$RC"; has "head_moved_cas: the move is refused" "could not move HEAD" "$OUT"
+  check "head_moved_cas: the concurrent commit happened" test -e "$S/moved"
+  eq "head_moved_cas: exit 1" 1 "$RC"; has "head_moved_cas: says HEAD moved" "HEAD moved during the update" "$OUT"
+  has "head_moved_cas: says nothing changed" "nothing changed" "$OUT"; hasnt "head_moved_cas: never claims REBASED" "REBASED" "$OUT"
   eq "head_moved_cas: the concurrent commit is kept" concurrent "$(git -C "$W" log -1 --format=%s)"
+  eq "head_moved_cas: concurrent file on disk" "teammate tool commit" "$(cat "$W/conc.txt" 2>/dev/null)"
+  eq "head_moved_cas: index equals the new HEAD (no reverted commit staged)" "" "$(git -C "$W" diff --cached --name-status HEAD)"
+  eq "head_moved_cas: status is only the user's change" " M shared.txt|" "$(git -C "$W" status --porcelain --untracked-files=all --ignore-submodules=all | tr '\n' '|')"
   eq "head_moved_cas: uncommitted change back" "my uncommitted" "$(cat "$W/shared.txt")"
-  hasnt "head_moved_cas: never claims REBASED" "REBASED" "$OUT"
+  eq "head_moved_cas: stash list as before" 0 "$(git -C "$W" stash list | wc -l | tr -d ' ')"
+  eq "head_moved_cas: worktree list as before" 1 "$(git -C "$W" worktree list --porcelain | grep -c '^worktree ')"
+}
+# ── round 3: a REAL concurrent writer at every failure exit of the publish step (apply_result) ──
+hooks_dir() { local hd; hd=$(git -C "$1" rev-parse --git-path hooks); case "$hd" in /*) ;; *) hd="$1/$hd" ;; esac; mkdir -p "$hd"; printf '%s' "$hd"; }
+ustate() { # the user's state without the reflog (a refused-then-rolled-back move adds reflog entries, nothing else)
+  local d="$1"
+  printf 'HEAD=%s branch=%s\n' "$(head_of "$d")" "$(git -C "$d" symbolic-ref -q HEAD || echo detached)"
+  printf 'status=%s\n' "$(git -C "$d" status --porcelain --untracked-files=all --ignore-submodules=all | tr '\n' '|')"
+  printf 'cached=%s\n' "$(git -C "$d" diff --cached | cksum)"; printf 'unstaged=%s\n' "$(git -C "$d" diff | cksum)"
+  printf 'stash=%s worktrees=%s\n' "$(git -C "$d" stash list | wc -l | tr -d ' ')" "$(git -C "$d" worktree list --porcelain | grep -c '^worktree ')"
+  local f; for f in $(git -C "$d" status --porcelain --untracked-files=all --ignore-submodules=all | awk '{print $NF}'); do
+    [ -f "$d/$f" ] && printf 'file %s=%s\n' "$f" "$(cksum <"$d/$f")"; done
+}
+# hook_on_main_move DIR MARKER SHELL-BODY → reference-transaction hook running BODY once, when refs/heads/main of DIR is moved
+# by a process whose cwd is DIR (the publish step's compare-and-swap; the temporary worktree's rebase runs elsewhere)
+hook_on_main_move() {
+  local hd; hd=$(hooks_dir "$1")
+  printf '#!/bin/sh\n[ "$1" = committed ] || exit 0\n[ "$PWD" = "%s" ] || exit 0\n[ -e "%s" ] && exit 0\nm=; while read o n r; do [ "$r" = refs/heads/main ] && m=1; done\n[ -n "$m" ] || exit 0\n: >"%s"\ncd "%s" || exit 0\n%s\nexit 0\n' "$1" "$2" "$2" "$1" "$3" >"$hd/reference-transaction"
+  chmod +x "$hd/reference-transaction"
+}
+sc_edit_during_check() { # the user's editor saves a newer edit while the rebase is checked in the temporary worktree:
+  # the publish step refuses, both edits stay in the file, nothing changed (reviewer mutant R2)
+  mkworld; advance main root.txt "root v2 (upstream)" "upstream: root"; cf "$W" local.txt "local committed" "local: commit"
+  printf 'MY EDIT\n' >>"$W/shared.txt"
+  local hd pre; hd=$(hooks_dir "$W"); pre=$(head_of "$W")
+  printf '#!/bin/sh\n[ "$1" = committed ] || exit 0\n[ "$PWD" = "%s" ] && exit 0\n[ -e "%s/fired" ] && exit 0\n: >"%s/fired"; printf "NEWER EDIT\\n" >>"%s/shared.txt"\n' "$W" "$S" "$S" "$W" >"$hd/reference-transaction"; chmod +x "$hd/reference-transaction"
+  run_upd --only .
+  check "edit_during_check: the edit was saved during the check" test -e "$S/fired"
+  eq "edit_during_check: exit 1" 1 "$RC"; has "edit_during_check: says the changes changed" "changed during the update" "$OUT"
+  has "edit_during_check: says nothing changed" "nothing changed" "$OUT"
+  eq "edit_during_check: both edits kept" "base line|MY EDIT|NEWER EDIT|" "$(tr '\n' '|' <"$W/shared.txt")"
+  eq "edit_during_check: HEAD unchanged" "$pre" "$(head_of "$W")"
+  eq "edit_during_check: stash list as before" 0 "$(git -C "$W" stash list | wc -l | tr -d ' ')"
+  eq "edit_during_check: worktree list as before" 1 "$(git -C "$W" worktree list --porcelain | grep -c '^worktree ')"
+}
+sc_edit_at_cas() { # the editor saves at the very moment the branch is moved (after every earlier check): the move is undone,
+  # the saved edit is never overwritten, nothing changed (dirty variant: the edit is added to the user's own change)
+  local pre u
+  mkworld; advance main root.txt "root v2" "root: v2"; cf "$W" l.txt x "local"; printf 'my uncommitted\n' >"$W/shared.txt"
+  pre=$(head_of "$W"); hook_on_main_move "$W" "$S/fired" 'printf "EDIT AT MOVE\n" >>shared.txt'
+  run_upd --only .
+  check "edit_at_cas(dirty): the edit was saved at the move" test -e "$S/fired"
+  eq "edit_at_cas(dirty): exit 1" 1 "$RC"; has "edit_at_cas(dirty): says nothing changed" "nothing changed" "$OUT"
+  hasnt "edit_at_cas(dirty): never claims REBASED" "REBASED" "$OUT"
+  eq "edit_at_cas(dirty): both the change and the edit kept" "my uncommitted|EDIT AT MOVE|" "$(tr '\n' '|' <"$W/shared.txt")"
+  eq "edit_at_cas(dirty): HEAD back where it was" "$pre" "$(head_of "$W")"
+  eq "edit_at_cas(dirty): status as before" " M shared.txt|" "$(git -C "$W" status --porcelain --untracked-files=all --ignore-submodules=all | tr '\n' '|')"
+  eq "edit_at_cas(dirty): stash list as before" 0 "$(git -C "$W" stash list | wc -l | tr -d ' ')"
+  mkworld; advance main root.txt "root v2" "root: v2"; cf "$W" l.txt x "local"
+  pre=$(head_of "$W"); hook_on_main_move "$W" "$S/fired" 'printf "EDIT AT MOVE\n" >>root.txt'
+  run_upd --only .
+  eq "edit_at_cas(clean): exit 1" 1 "$RC"; has "edit_at_cas(clean): says nothing changed" "nothing changed" "$OUT"
+  eq "edit_at_cas(clean): the edit kept" "root v1|EDIT AT MOVE|" "$(tr '\n' '|' <"$W/root.txt")"
+  eq "edit_at_cas(clean): HEAD back where it was" "$pre" "$(head_of "$W")"
+}
+sc_stash_store_refused() { # saving the uncommitted changes is refused (a reference-transaction hook rejects refs/stash): nothing changed
+  mkworld; advance main root.txt "root v2" "root: v2"; cf "$W" l.txt x "local"; printf 'my uncommitted\n' >"$W/shared.txt"
+  local hd u; hd=$(hooks_dir "$W"); u=$(ustate "$W")
+  printf '#!/bin/sh\n[ "$1" = prepared ] || exit 0\nwhile read o n r; do [ "$r" = refs/stash ] && exit 1; done\nexit 0\n' >"$hd/reference-transaction"; chmod +x "$hd/reference-transaction"
+  run_upd --only .
+  eq "stash_store_refused: exit 1" 1 "$RC"; has "stash_store_refused: says why" "could not save your uncommitted changes" "$OUT"
+  eq "stash_store_refused: user state as before" "$u" "$(ustate "$W")"
+}
+sc_reset_fails() { # the index is locked by another git process right after the branch move: the work tree cannot be cleared;
+  # the move is undone and the user's state is as before (the changes were never taken out of the work tree)
+  mkworld; advance main root.txt "root v2" "root: v2"; cf "$W" l.txt x "local"; printf 'my uncommitted\n' >"$W/shared.txt"
+  local u; u=$(ustate "$W"); hook_on_main_move "$W" "$S/fired" ': >.git/index.lock'
+  run_upd --only .
+  check "reset_fails: the index was locked at the move" test -e "$S/fired"
+  rm -f "$W/.git/index.lock"
+  eq "reset_fails: exit 1" 1 "$RC"; has "reset_fails: names the step" "could not clear the work tree" "$OUT"
+  has "reset_fails: says nothing changed" "nothing changed" "$OUT"
+  eq "reset_fails: user state as before" "$u" "$(ustate "$W")"
+}
+sc_switch_fails() { # another tool writes an untracked file where the update adds one, right after the branch move: the switch is
+  # refused, the move is undone, the user's uncommitted changes come back, the untracked file is kept (mutants R5, R6)
+  mkworld; advance main new.txt "upstream new" "root: add new.txt"; cf "$W" l.txt x "local"; printf 'my uncommitted\n' >"$W/shared.txt"
+  local pre; pre=$(head_of "$W"); hook_on_main_move "$W" "$S/fired" 'printf "other tool\n" >new.txt'
+  run_upd --only .
+  check "switch_fails: the file was written at the move" test -e "$S/fired"
+  eq "switch_fails: exit 1" 1 "$RC"; has "switch_fails: names the step" "the work tree could not be switched" "$OUT"
+  has "switch_fails: says nothing changed" "nothing changed" "$OUT"
+  eq "switch_fails: HEAD back where it was" "$pre" "$(head_of "$W")"
+  eq "switch_fails: uncommitted change back" "my uncommitted" "$(cat "$W/shared.txt")"
+  eq "switch_fails: untracked file kept" "other tool" "$(cat "$W/new.txt")"
+  eq "switch_fails: status" " M shared.txt|?? new.txt|" "$(git -C "$W" status --porcelain --untracked-files=all --ignore-submodules=all | tr '\n' '|')"
+  eq "switch_fails: stash list as before" 0 "$(git -C "$W" stash list | wc -l | tr -d ' ')"
+  eq "switch_fails: worktree list as before" 1 "$(git -C "$W" worktree list --porcelain | grep -c '^worktree ')"
+}
+sc_apply_after_publish() { # a tracked file is edited after the switch, just before the uncommitted changes are re-applied (hook on
+  # ORIG_HEAD): the update is published, the user's changes stay SAFE in the stash list, the result says CONFLICT, exit 3
+  mkworld; advance main root.txt "root v2" "root: v2"; cf "$W" l.txt x "local"; printf 'my uncommitted\n' >"$W/shared.txt"
+  local hd; hd=$(hooks_dir "$W")
+  printf '#!/bin/sh\n[ "$1" = committed ] || exit 0\n[ "$PWD" = "%s" ] || exit 0\n[ -e "%s/fired" ] && exit 0\nm=; while read o n r; do [ "$r" = ORIG_HEAD ] && m=1; done\n[ -n "$m" ] || exit 0\n: >"%s/fired"; printf "CONCURRENT\\n" >>"%s/shared.txt"\n' "$W" "$S" "$S" "$W" >"$hd/reference-transaction"; chmod +x "$hd/reference-transaction"
+  run_upd --only .
+  check "apply_after_publish: the edit happened" test -e "$S/fired"
+  eq "apply_after_publish: exit 3" 3 "$RC"; has "apply_after_publish: says the re-apply conflicted" "re-applying your uncommitted changes conflicted" "$OUT"
+  eq "apply_after_publish: update published" "$(git -C "$R/main.git" rev-parse main)" "$(git -C "$W" rev-parse HEAD~1)"
+  eq "apply_after_publish: changes SAFE in the stash list" 1 "$(git -C "$W" stash list | wc -l | tr -d ' ')"
+  has "apply_after_publish: the stash holds the user's change" "my uncommitted" "$(git -C "$W" stash show -p 2>/dev/null)"
+  has "apply_after_publish: the concurrent edit kept" "CONCURRENT" "$(cat "$W/shared.txt")"
+  eq "apply_after_publish: worktree list as before" 1 "$(git -C "$W" worktree list --porcelain | grep -c '^worktree ')"
+}
+sc_staged_split() { # staged and unstaged parts of an uncommitted change keep their split (reviewer mutant R1)
+  mkworld; advance main root.txt "root v2 (upstream)" "upstream: root"; cf "$W" local.txt "local committed" "local: commit"
+  printf 'STAGED edit\n' >>"$W/shared.txt"; git -C "$W" add shared.txt; printf 'UNSTAGED edit\n' >>"$W/shared.txt"
+  printf 'only unstaged\n' >"$W/local.txt"
+  run_upd --only .
+  eq "staged_split: exit 0" 0 "$RC"; has "staged_split: REBASED" "REBASED" "$OUT"
+  eq "staged_split: status keeps the split" " M local.txt|MM shared.txt|" "$(git -C "$W" status --porcelain --untracked-files=all --ignore-submodules=all | tr '\n' '|')"
+  local c; c=$(git -C "$W" diff --cached shared.txt)
+  has "staged_split: staged part staged" "+STAGED edit" "$c"; hasnt "staged_split: unstaged part not staged" "UNSTAGED" "$c"
+  has "staged_split: unstaged part in the work tree" "+UNSTAGED edit" "$(git -C "$W" diff shared.txt)"
+  eq "staged_split: stash list empty" 0 "$(git -C "$W" stash list | wc -l | tr -d ' ')"
+}
+sc_dir2file() { # M2: upstream replaces a tracked directory by a file; untracked AND ignored files inside it (plus a dirty
+  # tracked change elsewhere): CONFLICT naming the files, nothing changed, nothing lost
+  mkworld; local w u; w=$(mktemp -d "$S/adv2.XXXXXX"); git clone -q "$R/main.git" "$w/c" 2>/dev/null
+  cf "$w/c" d/a.txt "a" "add d/a"; git -C "$w/c" push -q origin HEAD:main
+  git -C "$W" pull -q --no-rebase origin main 2>/dev/null
+  git -C "$w/c" rm -q -r d; printf 'now a file\n' >"$w/c/d"; git -C "$w/c" add d; tick; git -C "$w/c" commit -q -m "d becomes a file"; git -C "$w/c" push -q origin HEAD:main
+  cf "$W" l.txt x "local"; printf 'my uncommitted\n' >"$W/shared.txt"
+  printf 'PRECIOUS untracked\n' >"$W/d/notes.txt"; printf 'd/*.log\n' >>"$W/.git/info/exclude"; printf 'ignored precious\n' >"$W/d/run.log"
+  u=$(ustate "$W"); run_upd --only .
+  eq "dir2file: exit 3" 3 "$RC"; has "dir2file: CONFLICT" "CONFLICT" "$OUT"
+  has "dir2file: names the untracked file" "d/notes.txt" "$OUT"; has "dir2file: names the ignored file" "d/run.log" "$OUT"
+  has "dir2file: says nothing changed" "nothing changed" "$OUT"
+  eq "dir2file: untracked kept" "PRECIOUS untracked" "$(cat "$W/d/notes.txt")"; eq "dir2file: ignored kept" "ignored precious" "$(cat "$W/d/run.log")"
+  eq "dir2file: user state as before" "$u" "$(ustate "$W")"
+}
+sc_parent_file() { # an untracked FILE stands where the update needs a directory: CONFLICT naming it, nothing changed (mutant R7)
+  mkworld; advance main x/y.txt "upstream y" "root: add x/y.txt"; cf "$W" l.txt x "local"; printf 'my untracked x\n' >"$W/x"
+  local u; u=$(ustate "$W"); run_upd --only .
+  eq "parent_file: exit 3" 3 "$RC"; has "parent_file: names the file" "would be overwritten by the update: x;" "$OUT"
+  eq "parent_file: file kept" "my untracked x" "$(cat "$W/x")"; eq "parent_file: user state as before" "$u" "$(ustate "$W")"
+}
+sc_moved_submodule() { # F2: a submodule whose saved git directory holds commits on no remote is never initialised over (moved
+  # path upstream, or deinit -f); the old directory is named; a clean moved one is initialised and the old directory named
+  local lc
+  mkworld; cf "$W/own" ownlocal.txt "mine" "own: LOCAL unpushed"; lc=$(head_of "$W/own")
+  local w; w=$(mktemp -d "$S/mv.XXXXXX"); git clone -q --recursive "$R/main.git" "$w/c" 2>/dev/null
+  mkdir -p "$w/c/lib"; git -C "$w/c" mv own lib/own; tick; git -C "$w/c" commit -q -m "move own to lib/own"; git -C "$w/c" push -q origin HEAD:main
+  run_upd
+  eq "moved_submodule(unpushed): exit 0" 0 "$RC"
+  has "moved_submodule(unpushed): lib/own SKIPPED" "SKIPPED      lib/own" "$OUT"
+  has "moved_submodule(unpushed): names the unpushed commit" "${lc:0:7}" "$OUT"
+  has "moved_submodule(unpushed): names the old directory" "$(cd "$W/own" && pwd -P)" "$OUT"
+  check "moved_submodule(unpushed): not initialised over" test ! -e "$W/lib/own/.git"
+  eq "moved_submodule(unpushed): local commit still checked out in the old directory" "$lc" "$(head_of "$W/own")"
+  eq "moved_submodule(unpushed): local file still there" "mine" "$(cat "$W/own/ownlocal.txt" 2>/dev/null)"
+  mkworld; w=$(mktemp -d "$S/mv.XXXXXX"); git clone -q --recursive "$R/main.git" "$w/c" 2>/dev/null
+  mkdir -p "$w/c/lib"; git -C "$w/c" mv own lib/own; tick; git -C "$w/c" commit -q -m "move own to lib/own"; git -C "$w/c" push -q origin HEAD:main
+  run_upd
+  eq "moved_submodule(clean): exit 0" 0 "$RC"; check "moved_submodule(clean): initialised at the new path" test -e "$W/lib/own/.git"
+  has "moved_submodule(clean): names the old directory as no longer used" "no longer used" "$OUT"
+  mkworld; cf "$W/own" ownlocal.txt "mine" "own: LOCAL unpushed"; lc=$(head_of "$W/own"); git -C "$W" submodule -q deinit -f own 2>/dev/null
+  run_upd
+  has "moved_submodule(deinit): own SKIPPED" "SKIPPED      own" "$OUT"; check "moved_submodule(deinit): not initialised" test ! -e "$W/own/.git"
+  eq "moved_submodule(deinit): saved git directory keeps the commit" "$lc" "$(git -C "$W/.git/modules/own" rev-parse HEAD)"
+}
+sc_reltmp() { # M1: a relative TMPDIR is made absolute; a TMPDIR inside the repository is refused before anything is done
+  mkworld; advance main root.txt "root v2" "root: v2"; cf "$W" l.txt x "local"; mkdir -p "$S/cwd/reltmp"
+  OUT=$(cd "$S/cwd" && env TMPDIR=reltmp UPDATE_STATE_DIR="$S/state" UPDATE_OWN_ORGS="$OWN" bash "$UPDATE_SH" --root "$W" --no-color --only . 2>&1 </dev/null); RC=$?
+  eq "reltmp: exit 0" 0 "$RC"; has "reltmp: REBASED" "REBASED" "$OUT"
+  eq "reltmp: nothing left in the repository" "" "$(git -C "$W" status --porcelain --untracked-files=all --ignore-submodules=all)"
+  eq "reltmp: worktree list" 1 "$(git -C "$W" worktree list --porcelain | grep -c '^worktree ')"
+  advance main root.txt "root v3" "root: v3"; mkdir -p "$W/.tmpin"; local pre; pre=$(head_of "$W")
+  OUT=$(env TMPDIR="$W/.tmpin" UPDATE_STATE_DIR="$S/state" UPDATE_OWN_ORGS="$OWN" bash "$UPDATE_SH" --root "$W" --no-color --only . 2>&1 </dev/null); RC=$?
+  eq "reltmp(inside): exit 2" 2 "$RC"; has "reltmp(inside): says why" "inside the repository" "$OUT"
+  eq "reltmp(inside): HEAD unchanged" "$pre" "$(head_of "$W")"
 }
 sc_sigint_init() { # Ctrl-C / hang-up to the whole process group while a submodule is initialised: the init is not cut
   # half-way (git runs in its own process group, so the signal reaches the script only), then exit 130
@@ -810,5 +986,5 @@ sc_sigint_init() { # Ctrl-C / hang-up to the whole process group while a submodu
     check "sigint_init($sig): submodule checked out" test -e "$W/own/.git"
   done
 }
-SCENARIOS_CORE="sanitiser fresh_behind nested rebase_local dirty_autostash conflict stash_conflict detached_root missing_upstream fallback_remote offline timeout dry_run lock interrupt idempotent no_push no_secrets snapshot op_in_progress shallow init_submodules only hook determinism cli merge_evil merge_nomergetree hook_conflict detached_pushed update_refs hook_env init_policy classify sigint remote_ahead ssh_config lock_fd lock_fallback no_timeout recovery_cmds pointer_advice third_move index_lock abort_unrestored own_match portability vbr_evil_dirty vbr_dirty vbr_untracked vbr_hook gpg_fail sigint_hookfree third_nested merge_advice dry_verify git_env git_config_env hook_lock_fd state_dir relative_url rec_sanitise head_moved head_moved_cas sigint_init"
+SCENARIOS_CORE="sanitiser fresh_behind nested rebase_local dirty_autostash conflict stash_conflict detached_root missing_upstream fallback_remote offline timeout dry_run lock interrupt idempotent no_push no_secrets snapshot op_in_progress shallow init_submodules only hook determinism cli merge_evil merge_nomergetree hook_conflict detached_pushed update_refs hook_env init_policy classify sigint remote_ahead ssh_config lock_fd lock_fallback no_timeout recovery_cmds pointer_advice third_move index_lock abort_unrestored own_match portability vbr_evil_dirty vbr_dirty vbr_untracked vbr_hook gpg_fail sigint_hookfree third_nested merge_advice dry_verify git_env git_config_env hook_lock_fd state_dir relative_url rec_sanitise head_moved head_moved_cas sigint_init edit_during_check edit_at_cas stash_store_refused reset_fails switch_fails apply_after_publish staged_split dir2file parent_file moved_submodule reltmp"
 run_scenario() { echo "--- scenario: $1"; "sc_$1"; }
