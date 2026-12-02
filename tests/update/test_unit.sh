@@ -22,11 +22,12 @@ EXTRA_OWN=("acme"); check "--own-org extra pattern" is_own_url "https://git/acme
 # F12: exact path-segment matching on the parsed declared URL (scp-like, ssh://, https://, file://)
 own() { ( OWN_ORGS="${2:-vasic-digital helixdevelopment helix helixconstitution}"; EXTRA_OWN=(); is_own_url "$1" ); }
 for u in "git@github.com:vasic-digital/x.git" "ssh://git.m3w.org:2222/Helix/constitution.git" "https://github.com/HelixDevelopment/HelixQA.git" \
-         "file:///srv/git/vasic-digital/y.git" "git@gitlab.com:someone/helixconstitution.git" "ssh://git@host/vasic-digital/z"; do
+         "file:///srv/git/vasic-digital/y.git" "ssh://git@host/vasic-digital/z" "https://github.com/helixconstitution/x.git"; do
   check "own: $u" own "$u"
 done
 for u in "https://github.com/notvasic-digital/x.git" "https://github.com/someone/helixdevelopment-notes.git" "https://github.com/ggerganov/llama.cpp.git" \
-         "git@github.com:acme/vasic-digital-fork.git" "https://example.org/helixx/y.git" ""; do
+         "git@github.com:acme/vasic-digital-fork.git" "https://example.org/helixx/y.git" "" \
+         "https://github.com/helix-editor/helix.git" "git@github.com:someone/helix.git" "git@gitlab.com:someone/helixconstitution.git" "https://github.com/x/vasic-digital.git"; do
   check "not own: ${u:-<empty>}" bash -c '! { OWN_ORGS="vasic-digital helixdevelopment helix helixconstitution"; EXTRA_OWN=(); . "$0" 2>/dev/null; is_own_url "$1"; }' "$UPDATE_SH" "$u"
 done
 eq "url_path scp-like" "vasic-digital/x" "$(url_path 'git@github.com:Vasic-Digital/x.git')"
@@ -34,6 +35,18 @@ eq "url_path ssh with port" "helix/constitution" "$(url_path 'ssh://git.m3w.org:
 eq "url_path https trailing slash" "a/b" "$(url_path 'https://h/a/b.git/')"
 eq "url_path file" "tmp/r/own" "$(url_path 'file:///tmp/r/own.git')"
 eq "url_path plain path" "tmp/r/own" "$(url_path '/tmp/r/own.git')"
+# review round 2: relative submodule URLs are resolved against the parent's remote before classification
+eq "resolve ../ scp-like" "git@github.com:vasic-digital/own.git" "$(resolve_url 'git@github.com:vasic-digital/main.git' '../own.git')"
+eq "resolve ../../ https" "https://github.com/acme/x.git" "$(resolve_url 'https://github.com/vasic-digital/main.git' '../../acme/x.git')"
+eq "resolve ./ path" "/srv/r/main.git/sub" "$(resolve_url '/srv/r/main.git' './sub')"
+eq "resolve absolute unchanged" "git@h:o/r.git" "$(resolve_url 'git@github.com:a/b.git' 'git@h:o/r.git')"
+eq "resolve trailing slash base" "ssh://h/vasic-digital/own" "$(resolve_url 'ssh://h/vasic-digital/main/' '../own')"
+OWN_ORGS="vasic-digital"; EXTRA_OWN=()
+check "relative own url classified own" is_own_url "$(resolve_url 'git@github.com:vasic-digital/main.git' '../own.git')"
+check "relative third url classified third" bash -c '! { OWN_ORGS="vasic-digital"; EXTRA_OWN=(); . "$0" 2>/dev/null; is_own_url "$(resolve_url "git@github.com:vasic-digital/main.git" "../../acme/x.git")"; }' "$UPDATE_SH"
+# review round 2: a printed repository path never carries control characters
+o=$( USE_ICONS=0; QUIET=0; rec $'evil[31mpath' UPDATED "d" ; printf '%s\n' "${R_PATH[0]}" )
+hasnt "rec: no ESC in printed path" $'\033' "$o"; hasnt "rec: no BEL in printed path" $'\x07' "$o"; has "rec: path text kept" "evil[31mpath" "$o"
 # F5: manifest flags read from helix-deps.yaml
 md=$(mktemp -d "${TMPDIR:-/tmp}/updunit.XXXXXX"); SANDBOXES+=("$md")
 printf 'schema_version: 1\ndeps:\n  - name: a\n    path: sub/a\n    recursive_init: false   # why\n  - name: "b"\n    path: "vendor/b"\n    third_party: true\n    licence: MIT\n  - name: c\n    ssh_url: x\ntransitive_handling:\n  recursive: true\n' >"$md/helix-deps.yaml"

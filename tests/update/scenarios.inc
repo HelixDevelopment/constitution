@@ -534,5 +534,196 @@ sc_portability() { # F14: the script avoids bash-4-only and GNU-only constructs 
   check "portability: no associative arrays / mapfile / readarray" test -z "$(grep -nE '(^|[[:space:];])(declare -A|local -A|mapfile|readarray)([[:space:]]|$)' "$UPDATE_SH" | grep -vE '^[0-9]+:[[:space:]]*#')"
   check "portability: no GNU-only sed I flag" test -z "$(grep -nE "#[gI]*I[gI]*'" "$UPDATE_SH" | grep -vE '^[0-9]+:[[:space:]]*#')"
 }
-SCENARIOS_CORE="sanitiser fresh_behind nested rebase_local dirty_autostash conflict stash_conflict detached_root missing_upstream fallback_remote offline timeout dry_run lock interrupt idempotent no_push no_secrets snapshot op_in_progress shallow init_submodules only hook determinism cli merge_evil merge_nomergetree hook_conflict detached_pushed update_refs hook_env init_policy classify sigint remote_ahead ssh_config lock_fd lock_fallback no_timeout recovery_cmds pointer_advice third_move index_lock abort_unrestored own_match portability"
+# ───────────── review round 2 scenarios (structural round 3; each was RED against the round-2 script) ─────────────
+# untouched DIR → one line describing everything the user can see of a repository: HEAD, branch, reflog depth, status
+# (incl. untracked), stash depth, contents of the dirty files, operations in progress, linked worktrees.
+untouched() {
+  local d="$1"
+  printf 'HEAD=%s\n' "$(head_of "$d")"
+  printf 'branch=%s\n' "$(git -C "$d" symbolic-ref -q HEAD || echo detached)"
+  printf 'reflog=%s\n' "$(git -C "$d" reflog 2>/dev/null | wc -l | tr -d ' ')"
+  printf 'status=%s\n' "$(git -C "$d" status --porcelain --untracked-files=all --ignore-submodules=all | tr '\n' '|')"
+  printf 'stash=%s\n' "$(git -C "$d" stash list | wc -l | tr -d ' ')"
+  printf 'index=%s\n' "$(git -C "$d" ls-files -s | cksum)"
+  local f; for f in $(git -C "$d" status --porcelain --untracked-files=all --ignore-submodules=all | awk '{print $NF}'); do
+    [ -f "$d/$f" ] && printf 'file %s=%s\n' "$f" "$(cksum <"$d/$f")"; done
+  printf 'ops=%s\n' "$(ls -d "$d/.git/rebase-merge" "$d/.git/rebase-apply" "$d/.git/MERGE_HEAD" 2>/dev/null | wc -l | tr -d ' ')"
+  printf 'worktrees=%s\n' "$(git -C "$d" worktree list --porcelain | grep -c '^worktree ')"
+}
+mk_evil() { # local merge commit carrying a manual change (fixup.txt exists only inside the merge commit)
+  git -C "$W" checkout -q -b side; cf "$W" side.txt s "side work"; git -C "$W" checkout -q main
+  cf "$W" main2.txt m "main2 local"; tick; git -C "$W" merge -q --no-ff --no-commit side >/dev/null 2>&1
+  printf 'EVIL FIXUP\n' >"$W/fixup.txt"; git -C "$W" add fixup.txt; tick; git -C "$W" commit -q -m "local merge with manual fixup"; git -C "$W" branch -q -D side
+}
+sc_vbr_evil_dirty() { # N1/N2: evil merge + dirty tree: the lossy result is never published, the user's state is untouched
+  local u
+  # N1a: dirty edit that conflicts with upstream (old: stash conflict path skipped the merge check)
+  mkworld; advance main shared.txt "upstream says" "root: upstream shared"; mk_evil
+  printf 'my uncommitted\n' >"$W/shared.txt"; u=$(untouched "$W"); run_upd --only .
+  eq "vbr_evil_dirty(conflicting edit): exit 3" 3 "$RC"
+  eq "vbr_evil_dirty(conflicting edit): user state untouched" "$u" "$(untouched "$W")"
+  check "vbr_evil_dirty(conflicting edit): manual merge change still in HEAD" git -C "$W" cat-file -e HEAD:fixup.txt
+  hasnt "vbr_evil_dirty(conflicting edit): never reported REBASED" "REBASED" "$OUT"
+  # N2: dirty edit in a file that differs between pre and the rebased tree (old: reset --keep undo refused)
+  mkworld; advance main big.txt "$(printf 'a\nb\nc\nd\ne\nf\ng')" "root: big"; git -C "$W" pull -q --ff-only origin main
+  mk_evil; advance main big.txt "$(printf 'A-upstream\nb\nc\nd\ne\nf\ng')" "root: big line 1 upstream"
+  printf 'a\nb\nc\nd\ne\nf\ng-mine\n' >"$W/big.txt"; u=$(untouched "$W"); run_upd --only .
+  eq "vbr_evil_dirty(undo variant): exit 3" 3 "$RC"
+  has "vbr_evil_dirty(undo variant): explains manual merge changes" "manual changes" "$OUT"
+  hasnt "vbr_evil_dirty(undo variant): no failed undo" "UNDO FAILED" "$OUT"
+  eq "vbr_evil_dirty(undo variant): user state untouched" "$u" "$(untouched "$W")"
+  # N1c: unrelated dirty edit
+  mkworld; advance main root.txt "root v2" "root: v2"; mk_evil; printf 'mine\n' >>"$W/shared.txt"; u=$(untouched "$W"); run_upd --only .
+  eq "vbr_evil_dirty(unrelated edit): exit 3" 3 "$RC"; eq "vbr_evil_dirty(unrelated edit): user state untouched" "$u" "$(untouched "$W")"
+}
+sc_vbr_dirty() { # autostash semantics with verify-before-rewrite: clean 3-way re-apply moves; a conflicting one changes nothing
+  local u
+  mkworld; advance main big.txt "$(printf 'a\nb\nc\nd\ne\nf\ng')" "root: big"; git -C "$W" pull -q --ff-only origin main
+  cf "$W" l.txt x "local"; advance main big.txt "$(printf 'A-upstream\nb\nc\nd\ne\nf\ng')" "root: big line 1 upstream"
+  printf 'a\nb\nc\nd\ne\nf\ng-mine\n' >"$W/big.txt"; run_upd --only .
+  eq "vbr_dirty(overlapping clean): exit 0" 0 "$RC"; has "vbr_dirty(overlapping clean): REBASED" "REBASED" "$OUT"
+  eq "vbr_dirty(overlapping clean): both edits present" "A-upstream|b|c|d|e|f|g-mine|" "$(tr '\n' '|' <"$W/big.txt")"
+  eq "vbr_dirty(overlapping clean): local commit on the remote tip" "$(git -C "$R/main.git" rev-parse main)" "$(git -C "$W" rev-parse HEAD~1)"
+  eq "vbr_dirty(overlapping clean): no stash left" 0 "$(git -C "$W" stash list | wc -l | tr -d ' ')"
+  eq "vbr_dirty(overlapping clean): no extra worktree" 1 "$(git -C "$W" worktree list --porcelain | grep -c '^worktree ')"
+  mkworld; advance main shared.txt "upstream says" "root: upstream shared"; cf "$W" l.txt x "local"
+  printf 'my uncommitted\n' >"$W/shared.txt"; u=$(untouched "$W"); run_upd --only .
+  eq "vbr_dirty(conflicting): exit 3" 3 "$RC"; has "vbr_dirty(conflicting): names the file" "shared.txt" "$OUT"
+  has "vbr_dirty(conflicting): says nothing changed" "nothing changed" "$OUT"
+  eq "vbr_dirty(conflicting): user state untouched" "$u" "$(untouched "$W")"
+}
+sc_vbr_untracked() { # N8: an untracked file the update would overwrite: nothing changed, reported (rebase and fast-forward)
+  local u
+  mkworld; advance main new.txt "upstream new" "root: add new.txt"; cf "$W" l.txt x "local"
+  printf 'my untracked\n' >"$W/new.txt"; printf 'dirty tracked\n' >"$W/shared.txt"; u=$(untouched "$W"); run_upd --only .
+  eq "vbr_untracked(rebase): exit 3" 3 "$RC"; has "vbr_untracked(rebase): names the file" "new.txt" "$OUT"
+  eq "vbr_untracked(rebase): user state untouched" "$u" "$(untouched "$W")"
+  mkworld; advance main new.txt "upstream new" "root: add new.txt"
+  printf 'my untracked\n' >"$W/new.txt"; printf 'dirty tracked\n' >"$W/shared.txt"; u=$(untouched "$W"); run_upd --only .
+  eq "vbr_untracked(fast-forward): exit 3" 3 "$RC"; eq "vbr_untracked(fast-forward): user state untouched" "$u" "$(untouched "$W")"
+}
+sc_vbr_hook() { # N9: a refusing pre-rebase hook is honoured: FAILED with git's text, nothing changed
+  mkworld; advance main root.txt "root v2" "root: v2"; cf "$W" l.txt x "local"
+  printf '#!/bin/sh\necho "policy: no rebase here" >&2\nexit 1\n' >"$W/.git/hooks/pre-rebase"; chmod +x "$W/.git/hooks/pre-rebase"
+  printf 'dirty\n' >"$W/shared.txt"; local u; u=$(untouched "$W"); run_upd --only .
+  eq "vbr_hook: exit 1" 1 "$RC"; has "vbr_hook: FAILED" "FAILED" "$OUT"; has "vbr_hook: git's reason shown" "pre-rebase hook refused" "$OUT"
+  eq "vbr_hook: user state untouched" "$u" "$(untouched "$W")"
+}
+sc_gpg_fail() { # N6: a rebase stop WITHOUT unmerged files (signing fails) is FAILED with git's error, never CONFLICT "unknown files"
+  mkworld; advance main root.txt "root v2" "root: v2"; cf "$W" mine.txt m "local work"
+  git -C "$W" config commit.gpgSign true; git -C "$W" config gpg.program false
+  local u; u=$(untouched "$W"); run_upd --only .
+  eq "gpg_fail: exit 1" 1 "$RC"; has "gpg_fail: FAILED" "FAILED" "$OUT"
+  hasnt "gpg_fail: not a bogus conflict" "unknown files" "$OUT"; hasnt "gpg_fail: no CONFLICT" "CONFLICT" "$OUT"
+  has "gpg_fail: git's error text" "gpg" "$OUT"
+  eq "gpg_fail: user state untouched" "$u" "$(untouched "$W")"
+}
+mk_many() { # dir n → n local commits (fast-import: one process)
+  local d="$1" n="$2" i p; p=$(head_of "$d")
+  { for i in $(seq 1 "$n"); do
+      printf 'commit refs/heads/main\ncommitter update-test <t@example.invalid> %s +0000\ndata 9\nlocal %03d' $((1600100000+i)) "$i"
+      printf '\n'; [ "$i" = 1 ] && printf 'from %s\n' "$p"
+      printf 'M 100644 inline f%s.txt\ndata %s\n%s\n\n' "$i" $((${#i}+1)) "$i"
+    done; } | git -C "$d" fast-import --quiet --force
+  git -C "$d" reset -q --hard main
+}
+in_rebase_now() { # dir → 0 when a rebase is running in the work tree or in any linked worktree of it
+  local x; for x in "$1"/.git/worktrees/*/rebase-merge "$1/.git/rebase-merge"; do [ -d "$x" ] && return 0; done; return 1
+}
+sc_sigint_hookfree() { # N5/N6 (n7/n7b/n8 shapes): Ctrl-C to the whole process group mid-pick, no git hooks: no half state, exit 130
+  command -v python3 >/dev/null 2>&1 || { ok "sigint_hookfree: skipped (no python3)"; return; }
+  local sig delay="" u o rc inreb ownpre
+  for sig in INT INT INT TERM; do
+    case "$sig$delay" in INT) delay=0.05 ;; INT0.05) delay=0.4 ;; INT0.4) delay=1.0 ;; *) delay=0.3 ;; esac
+    mkworld; advance main root.txt "root v2" "root: v2"; advance own own.txt "own v2" "own: v2"; mk_many "$W" 400
+    u=$(untouched "$W"); ownpre=$(head_of "$W/own"); rm -f "$S/pg"
+    python3 -I -c 'import os,signal,sys; signal.signal(signal.SIGINT, signal.SIG_DFL); os.setsid(); open(sys.argv[1],"w").write(str(os.getpid())); os.execvp(sys.argv[2], sys.argv[2:])' \
+      "$S/pg" env UPDATE_STATE_DIR="$S/state" UPDATE_OWN_ORGS="$OWN" bash "$UPDATE_SH" --root "$W" --no-color >"$S/int.out" 2>&1 </dev/null &
+    local bp=$! n=0
+    until in_rebase_now "$W" || [ $n -ge 1500 ]; do sleep 0.01; n=$((n+1)); done
+    sleep "$delay"; inreb=no; in_rebase_now "$W" && inreb=yes
+    if [ "$sig" = INT ]; then kill -INT -- "-$(cat "$S/pg")" 2>/dev/null; else kill -TERM "$(cat "$S/pg")" 2>/dev/null; fi
+    wait "$bp"; rc=$?; o=$(cat "$S/int.out")
+    local tag="sigint_hookfree($sig after ${delay}s)"
+    eq "$tag: rebase was in progress when the signal arrived" yes "$inreb"
+    eq "$tag: exit 130" 130 "$rc"; has "$tag: RESULT INTERRUPTED printed" "RESULT: INTERRUPTED" "$o"
+    hasnt "$tag: no bogus conflict" "CONFLICT" "$o"
+    eq "$tag: user's branch, tree, index, stash and worktrees untouched" "$u" "$(untouched "$W")"
+    eq "$tag: nothing new started (own not touched)" "$ownpre" "$(head_of "$W/own")"
+  done
+}
+sc_third_nested() { # N3: a nested submodule inside a third-party submodule is never initialised (§11.4.28(C))
+  mkworld
+  local w="$S/tw" c="$S/bump"; git clone -q "$R/third.git" "$w"; git -C "$w" submodule -q add "$R/deep.git" nested 2>/dev/null; tick; git -C "$w" commit -q -m "third: add nested"; git -C "$w" push -q origin HEAD:main
+  git clone -q --recursive "$R/main.git" "$c" 2>/dev/null; git -C "$c/vendor/third" fetch -q origin; git -C "$c/vendor/third" checkout -q --detach origin/main
+  git -C "$c" add vendor/third; tick; git -C "$c" commit -q -m "root: bump third"; git -C "$c" push -q origin main
+  git -C "$W" pull -q --ff-only origin main; git -C "$W" submodule -q update vendor/third 2>/dev/null
+  check "third_nested: fixture has the nested submodule NOT checked out" test ! -e "$W/vendor/third/nested/.git"
+  run_upd
+  check "third_nested: nested submodule of a third-party repo not initialised" test ! -e "$W/vendor/third/nested/.git"
+  has "third_nested: reported why" "inside third-party" "$OUT"
+  run_upd --init-third-party
+  check "third_nested: --init-third-party initialises it" test -e "$W/vendor/third/nested/.git"
+}
+sc_merge_advice() { # N4: the printed resolution command keeps local merge commits (--rebase-merges)
+  mkworld; advance main root.txt "root v2" "root: v2"
+  git -C "$W" checkout -q -b side; cf "$W" shared.txt "side says" "side: shared"; git -C "$W" checkout -q main; cf "$W" shared.txt "main says" "main: shared"
+  tick; git -C "$W" merge -q --no-ff side >/dev/null 2>&1; printf 'resolved by hand\n' >"$W/shared.txt"; git -C "$W" add shared.txt; tick; git -C "$W" commit -q --no-edit; git -C "$W" branch -q -D side
+  local u; u=$(untouched "$W"); run_upd --only .
+  eq "merge_advice: exit 3" 3 "$RC"; eq "merge_advice: user state untouched" "$u" "$(untouched "$W")"
+  has "merge_advice: printed rebase command keeps merges" "rebase --autostash --rebase-merges" "$OUT"
+  # linear conflict: the advice carries --rebase-merges as well (harmless without merges)
+  mkworld; advance main shared.txt "upstream says" "root: upstream shared"; cf "$W" shared.txt "local says" "local: shared"; run_upd --only .
+  has "merge_advice(linear): printed command" "rebase --autostash --rebase-merges" "$OUT"
+}
+sc_dry_verify() { # dry-run writes no object and says WOULD-REBASE only when the real run would succeed
+  mkworld; advance main root.txt "root v2" "root: v2"; cf "$W" l.txt x "local"; git -C "$W" fetch -q origin
+  local objs; objs=$(git -C "$W" count-objects -v | grep -E '^(count|size|in-pack|packs):')
+  local u; u=$(untouched "$W"); run_upd --dry-run --only .
+  has "dry_verify(clean): WOULD-REBASE" "WOULD-REBASE" "$OUT"
+  eq "dry_verify(clean): no object written" "$objs" "$(git -C "$W" count-objects -v | grep -E '^(count|size|in-pack|packs):')"
+  eq "dry_verify(clean): user state untouched" "$u" "$(untouched "$W")"
+  mkworld; advance main shared.txt "upstream says" "root: upstream shared"; cf "$W" shared.txt "local says" "local: shared"; git -C "$W" fetch -q origin
+  objs=$(git -C "$W" count-objects -v | grep -E '^(count|size|in-pack|packs):'); run_upd --dry-run --only .
+  hasnt "dry_verify(conflict): no WOULD-REBASE" "WOULD-REBASE" "$OUT"; has "dry_verify(conflict): predicts the conflict" "CONFLICT" "$OUT"
+  eq "dry_verify(conflict): no object written" "$objs" "$(git -C "$W" count-objects -v | grep -E '^(count|size|in-pack|packs):')"
+  mkworld; advance main root.txt "root v2" "root: v2"; mk_evil; git -C "$W" fetch -q origin; run_upd --dry-run --only .
+  hasnt "dry_verify(evil merge): no WOULD-REBASE" "WOULD-REBASE" "$OUT"
+}
+sc_git_env() { # NM8: GIT_DIR/GIT_WORK_TREE/GIT_INDEX_FILE exported by the caller are ignored; the other repository stays untouched
+  mkworld; advance main root.txt "root v2" "root: v2"; cf "$W" mine.txt m "local"
+  git init -q "$S/other"; cf "$S/other" o.txt o "other: initial"; local ob ou pre; ob=$(head_of "$S/other"); ou=$(untouched "$S/other"); pre=$(head_of "$W")
+  OUT=$(env GIT_DIR="$S/other/.git" GIT_WORK_TREE="$S/other" GIT_INDEX_FILE="$S/other/.git/index" UPDATE_STATE_DIR="$S/state" UPDATE_OWN_ORGS="$OWN" bash "$UPDATE_SH" --root "$W" --only . --no-color 2>&1 </dev/null); RC=$?
+  eq "git_env: exit 0" 0 "$RC"; eq "git_env: other repository untouched" "$ou" "$(untouched "$S/other")"
+  check "git_env: target rebased" git -C "$W" merge-base --is-ancestor origin/main HEAD
+  check "git_env: target moved" test "$pre" != "$(head_of "$W")"
+}
+sc_git_config_env() { # GIT_CONFIG_PARAMETERS / GIT_CONFIG_COUNT of the caller never reach the update's git calls
+  mkworld; advance main root.txt "root v2" "root: v2"
+  OUT=$(env GIT_CONFIG_PARAMETERS="'remote.origin.url'='$S/nope.git'" UPDATE_STATE_DIR="$S/state" UPDATE_OWN_ORGS="$OWN" bash "$UPDATE_SH" --root "$W" --only . --no-color 2>&1 </dev/null); RC=$?
+  eq "git_config_env(PARAMETERS): exit 0" 0 "$RC"; eq "git_config_env(PARAMETERS): updated" "$(git -C "$R/main.git" rev-parse main)" "$(head_of "$W")"
+  mkworld; advance main root.txt "root v2" "root: v2"
+  OUT=$(env GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=remote.origin.url GIT_CONFIG_VALUE_0="$S/nope.git" UPDATE_STATE_DIR="$S/state" UPDATE_OWN_ORGS="$OWN" bash "$UPDATE_SH" --root "$W" --only . --no-color 2>&1 </dev/null); RC=$?
+  eq "git_config_env(COUNT): exit 0" 0 "$RC"; eq "git_config_env(COUNT): updated" "$(git -C "$R/main.git" rev-parse main)" "$(head_of "$W")"
+}
+sc_hook_lock_fd() { # NM9: post_update_hook.sh never inherits the lock fd (a daemon it starts cannot hold the lock)
+  mkworld; command -v flock >/dev/null 2>&1 || { ok "hook_lock_fd: skipped (no flock)"; return; }
+  advance main scripts/post_update_hook.sh "$(printf '#!/bin/sh\nsleep 20 >/dev/null 2>&1 </dev/null &\necho $! >"%s/hsleeper.pid"\n' "$S")" "root: hook leaves a daemon"
+  run_upd --only .; eq "hook_lock_fd: first run ok" 0 "$RC"; check "hook_lock_fd: hook ran" test -s "$S/hsleeper.pid"
+  advance main root.txt "root v3" "root: v3"; run_upd --only .
+  eq "hook_lock_fd: next run not refused by a leaked lock" 0 "$RC"; hasnt "hook_lock_fd: no lock message" "holds the lock" "$OUT"
+  kill "$(cat "$S/hsleeper.pid" 2>/dev/null)" 2>/dev/null
+}
+sc_state_dir() { # user-supplied UPDATE_STATE_DIR is not re-permissioned; a lock refusal leaves no empty snapshot
+  mkworld; command -v flock >/dev/null 2>&1 || { ok "state_dir: skipped (no flock)"; return; }
+  chmod 755 "$S/state"; advance main root.txt "root v2" "root: v2"; run_upd --only .
+  eq "state_dir: exit 0" 0 "$RC"; eq "state_dir: user-supplied dir keeps its mode" 755 "$(stat_mode "$S/state")"
+  local key; key=$(printf '%s' "$(cd "$W" && pwd -P)" | cksum | tr -d ' \t' | cut -c1-16)
+  local n0; n0=$(ls "$S/state" | grep -c '\.jsonl$')
+  ( exec 9>"$S/state/lock-$key"; flock -n 9 && exec sleep 6 ) & local holder=$!
+  sleep 1; run_upd --only .
+  eq "state_dir: refused" 4 "$RC"; eq "state_dir: no snapshot file created by the refused run" "$n0" "$(ls "$S/state" | grep -c '\.jsonl$')"
+  kill "$holder" 2>/dev/null; wait "$holder" 2>/dev/null
+}
+SCENARIOS_CORE="sanitiser fresh_behind nested rebase_local dirty_autostash conflict stash_conflict detached_root missing_upstream fallback_remote offline timeout dry_run lock interrupt idempotent no_push no_secrets snapshot op_in_progress shallow init_submodules only hook determinism cli merge_evil merge_nomergetree hook_conflict detached_pushed update_refs hook_env init_policy classify sigint remote_ahead ssh_config lock_fd lock_fallback no_timeout recovery_cmds pointer_advice third_move index_lock abort_unrestored own_match portability vbr_evil_dirty vbr_dirty vbr_untracked vbr_hook gpg_fail sigint_hookfree third_nested merge_advice dry_verify git_env git_config_env hook_lock_fd state_dir"
 run_scenario() { echo "--- scenario: $1"; "sc_$1"; }
