@@ -2,9 +2,9 @@
 
 | Field | Value |
 |---|---|
-| Revision | 2 |
+| Revision | 3 |
 | Created | 2026-12-01 |
-| Last modified | 2026-12-01T00:00:00Z |
+| Last modified | 2026-12-02T00:00:00Z |
 | Status | draft |
 | Status summary | How to bind a project to the Helix Constitution with `curl ... \| bash` (`scripts/setup.sh`, bootstrap mode) or `scripts/install.sh`. Written from the script's `--help` output and source and checked by `tests/install/test_setup_script.sh` (gate-logic fixtures, §11.4.289); the real network mirrors, the real codegraph and the real lumen were NOT exercised by those tests. |
 | Authority | Tool documentation for `scripts/setup.sh` (bootstrap mode) and `scripts/install.sh`; no new anchor. §11.4.18, §11.4.257, §11.4.212 govern. |
@@ -33,14 +33,14 @@ The bootstrap, in order:
 
 1. Finds the project root (the git top level of `--dir` or the current directory). A directory that is not a git repository is refused unless you pass `--init-git`.
 2. Finds a constitution already in the project: at `submodules/constitution` or the legacy `constitution/`, or at a path registered in `.gitmodules` whose path name or URL **last segment** is exactly `constitution` / `HelixConstitution` and that carries the Helix identity header in its first lines. A URL that merely contains the word (for example `us-constitution-notes.git`) is never taken, and no other submodule is touched. Otherwise it adds the submodule `submodules/constitution`, trying the mirror list in order (HTTPS first). A fresh install is the upstream default-branch (`main`) **tip**, whereas `install_constitution.sh` installs the newest release **tag** by default; the run prints which one it installed, and `--ref <tag>` matches the installer.
-3. If the constitution is behind its upstream (measured against the upstream main tip, or against `--ref`), updates it and then **verifies** that the checkout really contains that target; only then does it say "updated" (otherwise exit 3). Three update paths, in this order: `scripts/update.sh --root <submodule> --no-init --no-hook` when the script's own `--help` lists those flags (**update.sh REBASES local commits onto the target**; it is not fast-forward-only), else `scripts/update_constitution.sh --project-root <project> --ref <explicit target>` (fast-forward / tag only; its own default would be the newest tag, which is why setup always passes the target), else a built-in `git merge --ff-only`. A checkout that has **diverged** from the upstream is never touched (a warning, exit 0): resolve it by hand. If it is current, nothing is fetched into the work tree.
+3. If the constitution is behind its upstream (measured against the upstream main tip, or against `--ref`), updates it and then **verifies** that the checkout really contains that target; only then does it say "updated" (otherwise exit 3). Three update paths, in this order: `scripts/update.sh --root <submodule> --no-init --no-hook` when the script's own `--help` lists those flags (**update.sh REBASES local commits onto the target**; it is not fast-forward-only), else `scripts/update_constitution.sh --project-root <project> --ref <explicit target>` (fast-forward / tag only; its own default would be the newest tag, which is why setup always passes the target), else a built-in `git merge --ff-only`. Setup always passes `--no-hook` to the update script, so the hooks are handled once, in step 5, on every path. A checkout that has **diverged** from, or is **ahead** of, the upstream, or whose upstream target cannot be determined, is never touched (a warning, exit 0): resolve it by hand; `--force-update` does **not** override these guards. A `--ref` that names an upstream branch resolves to the remote branch (`origin/<ref>`), never to a stale local branch of the same name. The updated commit's gitlink is staged only when that commit is on a remote or a tag; otherwise a warning says it is NOT staged. A **vendored copy** (a plain directory at the submodule path that is not a git repository of its own) is never updated, never fetched into and never given nested submodules; setup says so and carries on. If it is current, nothing is fetched into the work tree.
 4. Initialises the mandatory nested submodules listed in the constitution's `helix-deps.yaml` (own-org entries; third-party ones only with `--with-third-party`), one level, never `--recursive`.
 5. Runs the constitution's own hook installer (git hooks, skills, MCP config) and creates `helix-deps.yaml` when it is missing.
-6. Creates the agent carrier files in the project root when missing. The list is the constitution's `agent_carriers.list` when it ships one (one `NAME.md` per line; entries that are not a plain `*.md` file name are ignored with a warning); otherwise the built-in default `CLAUDE.md`, `AGENTS.md`, `QWEN.md`, `GEMINI.md`, and the run says so. Each carries at the top an inheritance block that includes its parent file from the submodule. An existing file without inheritance gets the block added at the **top** (after a leading UTF-8 BOM, which stays the first bytes); its original bytes, mixed CRLF/LF included, are kept. A file that already inherits is not touched. A carrier that is a **symlink** is judged by its own path: when it points to a carrier of this project that inherits it is SKIPPED with a warning (never rewritten, never replaced by a regular file); any other link is a failure (exit 5).
+6. Creates the agent carrier files in the project root when missing. The list is the constitution's `agent_carriers.list` when it ships one (one `NAME.md` per line; entries that are not a plain `*.md` file name are ignored with a warning); otherwise the built-in default `CLAUDE.md`, `AGENTS.md`, `QWEN.md`, `GEMINI.md`, and the run says so. Each carries at the top an inheritance block that includes its parent file from the submodule. A file counts as inheriting only when it carries setup's own block (BEGIN line followed later by the END line) or a line that is exactly an `@<path>/NAME` pointer whose directory resolves to the real checkout; a heading, free text, a negation or a dangling pointer does not count. An existing file without inheritance gets the block added at the **top** (after a leading UTF-8 BOM, which stays the first bytes); its original bytes, mixed CRLF/LF included, are kept. A file that already inherits is not touched. A carrier that is a **symlink** is judged by its own path: when it points to a carrier of this project that inherits it is SKIPPED with a warning (never rewritten, never replaced by a regular file); any other link is a failure (exit 5).
 7. Validates and verifies the result and prints a verdict.
-8. Only after a successful verdict: `codegraph init .` (or `codegraph sync .` when `.codegraph` exists) if `codegraph` is installed, then `lumen index .` if `lumen` is installed. A failing indexer is a warning, not a failure.
+8. Only after a successful verdict: the constitution's `codegraph_safe.sh` (the single writer entry; never a bare `codegraph init .`) if `codegraph` is installed, then `lumen index .` if `lumen` is installed. A failing indexer is a warning, not a failure.
 
-It never pushes, never commits, never forces anything and never deletes a file. A second run changes nothing.
+It never pushes, never commits and never forces anything. It deletes nothing that was already there; only when a fresh install it just started fails half-way (for example a `--ref` that does not exist in the constitution) does it remove exactly what that run added, so a retry starts clean. A value of `--repo-url` or `--ref` that starts with `-` is refused. A second run changes nothing. The helix-deps.yaml line shows a check mark only when the manifest was created or validated; an existing manifest that was not validated is reported as "present, not verified".
 
 ## Quick start
 
@@ -85,7 +85,7 @@ Flags also accept the `--flag=value` form. `bash scripts/setup.sh --bootstrap --
 | `--ssh` | Use the SSH URLs of the built-in list instead of HTTPS. |
 | `--allow-insecure-url` | Accept `http://` and `git://` URLs given with `--repo-url`. |
 | `--init-git` | Run `git init` when DIR is not inside a git repository (default: refuse, exit 3). |
-| `--force-update` | Run the update step even when the checkout is not behind. |
+| `--force-update` | Run the update step even when the checkout is up to date. It never overrides the ahead / diverged / unknown-target guards. |
 | `--skip-hooks` | Do not run the constitution hook installer (no hooks, no manifest step). |
 | `--skip-nested` | Do not initialise the mandatory nested submodules. |
 | `--with-third-party` | Also initialise third-party nested submodules. |
@@ -145,7 +145,7 @@ flowchart TD
   I --> J[create or prepend inheritance blocks]
   J --> K{validation and verification}
   K -- failed --> X5[exit 5, no indexing]
-  K -- ok --> L[codegraph init or sync, then lumen index]
+  K -- ok --> L[codegraph_safe.sh, then lumen index]
   L --> M[summary, exit 0]
 ```
 
@@ -168,7 +168,8 @@ Offline with a constitution already installed: the update step is skipped, every
 | `SETUP VERDICT: FAILED` (exit 5) | The line above it names the failing check. The most common: the constitution's own post-update gates report a problem in the commit you installed. Fix that, then re-run; the re-run is idempotent. |
 | Update blocked (exit 3) | The update step did not reach the target (the script exited non-zero, or exited 0 and moved nothing; the message names which). Look at the output above it, fix the cause, re-run. |
 | `checkout and upstream have diverged; not touched` (warning) | The submodule has local commits the upstream does not have. Setup never rebases or forces it: resolve by hand, then re-run. |
-| `hook installer failed (exit 1)` (exit 5) | The constitution's own hook installer or its post-update gates failed; the lines above it name the gate. |
+| `hook installer failed (exit 1)` (exit 5) | The constitution's own hook installer or its post-update gates failed; the lines above it name the gate. The separate line "installed hook files match/differ from the constitution's sources" judges only the installed files, not the installer's own gates. |
+| `... is a vendored copy` (warning) | The submodule path is a plain directory, not a repository of its own: setup does not update it. Replace it with a real submodule if you want updates. |
 | `refusing a URL that carries credentials` (exit 2) | Remove the token from the URL; use ssh keys or a credential helper. |
 | A carrier is a symlink and is SKIPPED | It points to a carrier that already inherits; nothing is wrong. A link to any other file fails: replace it with a real file or point it at a carrier. |
 | Indexing warning | `codegraph` or `lumen` failed; the project is set up anyway. Run the printed command by hand. |

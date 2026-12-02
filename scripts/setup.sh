@@ -196,7 +196,8 @@ Run it from anywhere inside the git project you want to bind to the Constitution
   6. only after a successful verdict: CodeGraph init/sync through <constitution>/scripts/codegraph/codegraph_safe.sh (when
      codegraph is installed; stock codegraph init/sync is never run) and `lumen index .` (when lumen is installed).
      Indexing problems are warnings.
-It never pushes, never commits, never forces anything and never deletes a file.
+It never pushes, never commits and never forces anything. It deletes nothing that was already there; only when an install it just
+started fails half-way does it remove exactly what that run added (the half-added submodule entry), so a retry starts clean.
 
 Flags (also `--flag=value`):
   --dir DIR, --project-root DIR   project to bind (default: the current directory; its git root is used)
@@ -206,7 +207,8 @@ Flags (also `--flag=value`):
   --ssh                           use the SSH URLs of the built-in list instead of HTTPS
   --allow-insecure-url            accept http:// and git:// URLs given with --repo-url
   --init-git                      run `git init` when DIR is not inside a git repository (default: refuse, exit 3)
-  --force-update                  run the update step even when the checkout is not behind
+  --force-update                  run the update step even when the checkout is up to date (it never overrides the ahead / diverged
+                                  guards: such a checkout is reported and left alone)
   --skip-hooks                    do not run the constitution hook installer (no hooks, no manifest step)
   --skip-nested                   do not initialise the mandatory nested submodules
   --with-third-party              also initialise third-party nested submodules (default: only own-org ones)
@@ -257,7 +259,53 @@ hs_url_is_local() { case "$1" in file://*|/*|./*|../*) return 0 ;; esac; return 
 
 # git with a clean, non-interactive environment (set once in hs_main)
 hs_git() { git "$@"; }
-hs_to() { local s="$1"; shift; if [ "$s" != 0 ] && command -v timeout >/dev/null 2>&1; then timeout -k 5 "$s" "$@"; else "$@"; fi; }
+# hs_to SECONDS CMD... — the ONE runner of every child process: the child runs in the background and is waited for, so a
+# TERM / INT that reaches this script can be forwarded to it (hs_on_signal); `timeout` (0 = no limit) also signals its whole group.
+HS_CHILD=""
+hs_to() {
+  local s="$1" rc=0; shift
+  if command -v timeout >/dev/null 2>&1; then timeout -k 5 "$s" "$@" & else "$@" & fi
+  HS_CHILD=$!
+  wait "$HS_CHILD" || rc=$?
+  HS_CHILD=""
+  return "$rc"
+}
+# hs_in DIR CMD... — run CMD with DIR as the working directory WITHOUT a subshell (the signal handler must see the child)
+hs_in() {
+  local d="$1" rc=0; shift
+  if pushd "$d" >/dev/null 2>&1; then
+    "$@" || rc=$?
+    popd >/dev/null 2>&1 || true
+  else rc=125; fi
+  return "$rc"
+}
+# OWN-REPOSITORY GUARD (one mechanism, review round 3 F1): every git operation on the constitution checkout goes through
+# hs_subgit, which refuses (125) unless the checkout is the top level of a repository of its own. A vendored copy (a plain
+# directory inside the project) would otherwise resolve to the PROJECT's repository and an update would pull the project.
+hs_sub_own() {
+  local d top p
+  d="$(cd "$1" 2>/dev/null && pwd -P)" || return 1
+  top="$(git -C "$d" rev-parse --show-toplevel 2>/dev/null)" || return 1
+  p="$(cd "$top" 2>/dev/null && pwd -P)" || return 1
+  [ "$p" = "$d" ]
+}
+HS_SUB_OWN=0; HS_SUB_ABS=""
+# hs_subgit SECONDS GIT-ARGS... — git -C <constitution checkout> ..., only when the checkout is its own repository
+hs_subgit() { local s="$1"; shift; [ "${HS_SUB_OWN:-0}" = 1 ] || return 125; hs_to "$s" git -C "$HS_SUB_ABS" "$@"; }
+hs_sub_head_short() { if [ "${HS_SUB_OWN:-0}" = 1 ]; then hs_subgit 30 rev-parse --short HEAD 2>/dev/null || echo '?'; else echo vendored; fi; }
+# hs_resolve_ref REF — the commit REF names; the remote-tracking branch of origin wins over a same-named (stale) local branch
+hs_resolve_ref() {
+  local r="$1" c
+  c="$(hs_subgit 30 rev-parse --verify -q "refs/remotes/origin/$r^{commit}" 2>/dev/null)" && [ -n "$c" ] && { printf '%s\n' "$c"; return 0; }
+  c="$(hs_subgit 30 rev-parse --verify -q "$r^{commit}" 2>/dev/null)" && [ -n "$c" ] && { printf '%s\n' "$c"; return 0; }
+  return 1
+}
+# hs_on_remote — 0 when the checkout's HEAD is contained in a remote branch or a tag (never stage a gitlink to a commit on no remote)
+hs_on_remote() {
+  [ -n "$(hs_subgit 30 branch -r --contains HEAD 2>/dev/null)" ] || [ -n "$(hs_subgit 30 tag --contains HEAD 2>/dev/null)" ]
+}
+# hs_refuse_dash OPTION VALUE — a value that starts with '-' is never a URL or a ref (option injection, e.g. --upload-pack=...)
+hs_refuse_dash() { case "$2" in -*) printf 'setup.sh: %s value starts with "-": refusing it (git could take it for an option)\n' "$1" >&2; return 1 ;; esac; return 0; }
 
 # layout: is DIR a constitution checkout? (file test only: used for the mode choice and the "this is the constitution
 # repository itself" refusal)
@@ -266,9 +314,14 @@ hs_is_const_dir() { [ -f "$1/Constitution.md" ] && [ -f "$1/CLAUDE.md" ]; }
 # Helix header in the first lines of CLAUDE.md or Constitution.md is the marker. Used for every "is this OUR constitution" decision.
 hs_is_helix_const() {
   hs_is_const_dir "$1" || return 1
-  # no `head | grep -q`: under pipefail grep -q may exit first, head dies of SIGPIPE and the pipeline reports failure at random
-  local hd; hd="$(head -n 8 -- "$1/CLAUDE.md" "$1/Constitution.md" 2>/dev/null || true)"
-  grep -qiE 'helix[[:space:]A-Za-z]*constitution' <<<"$hd"
+  # each file is read SEPARATELY and only its CONTENT counts (a combined `head a b` prints `==> /path <==` headers, so a directory
+  # NAMED like the constitution matched by its path); no `head | grep -q` (SIGPIPE under pipefail)
+  local f hd
+  for f in CLAUDE.md Constitution.md; do
+    hd="$(head -n 8 -- "$1/$f" 2>/dev/null || true)"
+    grep -qiE 'helix[[:space:]A-Za-z]*constitution' <<<"$hd" && return 0
+  done
+  return 1
 }
 # hs_name_is_const NAME — a path or URL LAST SEGMENT that is exactly the constitution repository name
 hs_name_is_const() {
@@ -312,7 +365,7 @@ hs_update_sh_capable() {
 }
 
 # hs_probe URL — 0 when the URL answers `git ls-remote` within 30 s
-hs_probe() { hs_to 30 git ls-remote --exit-code "$1" HEAD >/dev/null 2>&1 </dev/null; }
+hs_probe() { hs_to 30 git ls-remote --exit-code -- "$1" HEAD >/dev/null 2>&1 </dev/null; }
 
 # ssh -> https retry options for nested submodules (users without ssh keys)
 hs_https_opts() {
@@ -369,26 +422,39 @@ hs_carrier_list() {
   HS_CARRIERS=(CLAUDE.md AGENTS.md QWEN.md GEMINI.md)
 }
 
-# inheritance: does FILE already inherit the constitution's NAME? FILE is looked at AS ITSELF: a symlink is never followed
-# (S6: reading through a link reported "inherits" for a link whose target had the block). SUB (absolute) is the constitution
-# checkout: an `@pointer` line counts only when the pointer RESOLVES to that checkout (S10: `@constitution/X` is not an import
-# when the constitution lives at submodules/constitution).
+# inheritance (review round 3 F3, ONE structural rule): FILE inherits only when it carries setup's own block (a BEGIN marker line
+# followed later by the END marker line) or a line that is exactly `@<path>/NAME` whose directory RESOLVES (pwd -P) to the real
+# checkout SUB. Headings, free text, negations ("does NOT inherit ..."), a BEGIN without END and a dangling pointer never count.
+# FILE is looked at AS ITSELF: a symlink is never followed (S6).
 hs_has_inherit() {
-  local f="$1" name="$2" sub="${3:-}" esc="${2//./\\.}" line ptr dir
+  local f="$1" name="$2" sub="${3:-}" esc="${2//./\\.}" line ptr dir subp
   [ -L "$f" ] && return 1
   [ -f "$f" ] || return 1
-  grep -qE 'helix-constitution-inheritance' "$f" 2>/dev/null && return 0
-  grep -qE "^#{1,6}[[:space:]]+INHERITED FROM[[:space:]].*constitution/$esc" "$f" 2>/dev/null && return 0
+  LC_ALL=C awk '
+    { sub(/\r$/, ""); if (NR == 1) sub(/^\357\273\277/, "") }
+    index($0, "<!-- BEGIN helix-constitution-inheritance") == 1 { seen = 1; next }
+    seen && index($0, "<!-- END helix-constitution-inheritance") == 1 { ok = 1; exit }
+    END { exit ok ? 0 : 1 }' "$f" 2>/dev/null && return 0
+  [ -n "$sub" ] || return 1
+  subp="$(cd "$sub" 2>/dev/null && pwd -P)" || return 1
   dir="$(dirname -- "$f")"
   while IFS= read -r line; do
+    line="${line%$'\r'}"
     ptr="${line#@}"; ptr="${ptr%%[[:space:]]*}"
     [ "${ptr##*/}" = "$name" ] || continue
     ptr="${ptr%/*}"; [ -n "$ptr" ] || continue
     case "$ptr" in /*) ;; *) ptr="$dir/$ptr" ;; esac
-    [ -n "$sub" ] && [ -d "$ptr" ] && [ "$(cd "$ptr" 2>/dev/null && pwd -P)" = "$(cd "$sub" 2>/dev/null && pwd -P)" ] && return 0
+    [ -d "$ptr" ] && [ "$(cd "$ptr" 2>/dev/null && pwd -P)" = "$subp" ] && return 0
   done < <(grep -E "^@[^[:space:]]*/$esc[[:space:]]*\$" "$f" 2>/dev/null)
-  grep -qiE "(inherit|extends?|includes?|imports?)[^[:cntrl:]]*constitution/$esc" "$f" 2>/dev/null && return 0
   return 1
+}
+# hs_order_carriers ROOT — HS_ORDERED = the carriers, regular files first and symlinks last (a link is judged by what its target
+# became, so the outcome never depends on the order the constitution lists them in; review round 3 F7)
+hs_order_carriers() {
+  local n; HS_ORDERED=()
+  for n in "${HS_CARRIERS[@]}"; do [ -L "$1/$n" ] || HS_ORDERED+=("$n"); done
+  for n in "${HS_CARRIERS[@]}"; do [ -L "$1/$n" ] && HS_ORDERED+=("$n"); done
+  return 0
 }
 HS_MARK_BEGIN='<!-- BEGIN helix-constitution-inheritance (written by setup.sh; keep this block) -->'
 HS_MARK_END='<!-- END helix-constitution-inheritance -->'
@@ -448,6 +514,25 @@ hs_write_carrier() {
   return 0
 }
 
+# hs_rollback_add ROOT SUBREL GM_PRE MOD_PRE DIR_PRE PARENT_PRE — undo exactly what THIS run's `git submodule add` created (only
+# called when the add succeeded and a later step of the same install failed); anything that existed before is left alone
+hs_rollback_add() {
+  local root="$1" rel="$2" gm_pre="$3" mod_pre="$4" dir_pre="$5" par_pre="$6" gd mod
+  hs_to 60 git -C "$root" submodule deinit -f -- "$rel" </dev/null >/dev/null 2>&1 || true
+  hs_to 60 git -C "$root" rm -f -q -- "$rel" </dev/null >/dev/null 2>&1 || true
+  if [ "$gm_pre" = 0 ]; then git -C "$root" rm -f -q --cached -- .gitmodules >/dev/null 2>&1 || true; rm -f -- "${root:?}/.gitmodules"; fi
+  if [ "$mod_pre" = 0 ]; then
+    gd="$(git -C "$root" rev-parse --absolute-git-dir 2>/dev/null || true)"; mod="$gd/modules/$rel"
+    case "$mod" in /*/modules/?*) [ -d "$mod" ] && rm -rf -- "${mod:?}" ;; esac
+    # empty parents git made for it (rmdir removes only an EMPTY directory)
+    rmdir -- "$gd/modules/${rel%/*}" 2>/dev/null || true
+    rmdir -- "$gd/modules" 2>/dev/null || true
+  fi
+  if [ "$dir_pre" = 0 ] && [ "$rel" = submodules/constitution ] && [ -d "$root/$rel" ]; then rm -rf -- "${root:?}/submodules/constitution"; fi
+  if [ "$par_pre" = 0 ]; then rmdir -- "${root:?}/submodules" 2>/dev/null || true; fi
+  return 0
+}
+
 # hs_run_index NAME TIMEOUT CMD... — run one indexing command; failure is a warning
 hs_run_index() {
   local label="$1" to="$2"; shift 2
@@ -457,7 +542,13 @@ hs_run_index() {
   if [ "$rc" -eq 0 ]; then hs_ok "$label finished"; else hs_warn "$label failed (exit $rc); the project is still set up; re-run it by hand: $*"; fi
 }
 
-hs_on_signal() { printf '\nsetup.sh: interrupted; nothing was rolled back (re-run is safe and idempotent)\n' >&2; exit "$1"; }
+hs_on_signal() {
+  local c="${HS_CHILD:-}"
+  trap '' INT TERM
+  # forward the signal to the running child (only a plain pid greater than 1: never kill 0 / 1 / -1, section 11.4.263)
+  case "$c" in ''|*[!0-9]*|0|1) ;; *) kill -TERM "$c" 2>/dev/null || true; wait "$c" 2>/dev/null || true ;; esac
+  printf '\nsetup.sh: interrupted; nothing was rolled back (re-run is safe and idempotent)\n' >&2; exit "$1"
+}
 
 hs_main() {
   [ "${1:-}" = "$HS_SENTINEL" ] || { printf 'setup.sh: refusing to run without the entry sentinel (truncated or misused script); nothing was done\n' >&2; return 64; }
@@ -469,10 +560,10 @@ hs_main() {
     case "$1" in
       --dir|--project-root) [ $# -ge 2 ] && [ -n "$2" ] || { printf 'setup.sh: %s needs a value\n' "$1" >&2; return 2; }; DIR="$2"; shift ;;
       --dir=*|--project-root=*) DIR="${1#*=}"; [ -n "$DIR" ] || { printf 'setup.sh: %s needs a value\n' "${1%%=*}" >&2; return 2; } ;;
-      --ref) [ $# -ge 2 ] && [ -n "$2" ] || { printf 'setup.sh: --ref needs a value\n' >&2; return 2; }; REF="$2"; shift ;;
-      --ref=*) REF="${1#--ref=}"; [ -n "$REF" ] || { printf 'setup.sh: --ref needs a value\n' >&2; return 2; } ;;
-      --repo-url) [ $# -ge 2 ] && [ -n "$2" ] || { printf 'setup.sh: --repo-url needs a value\n' >&2; return 2; }; URLS+=("$2"); shift ;;
-      --repo-url=*) URLS+=("${1#--repo-url=}") ;;
+      --ref) [ $# -ge 2 ] && [ -n "$2" ] || { printf 'setup.sh: --ref needs a value\n' >&2; return 2; }; hs_refuse_dash --ref "$2" || return 2; REF="$2"; shift ;;
+      --ref=*) REF="${1#--ref=}"; [ -n "$REF" ] || { printf 'setup.sh: --ref needs a value\n' >&2; return 2; }; hs_refuse_dash --ref "$REF" || return 2 ;;
+      --repo-url) [ $# -ge 2 ] && [ -n "$2" ] || { printf 'setup.sh: --repo-url needs a value\n' >&2; return 2; }; hs_refuse_dash --repo-url "$2" || return 2; URLS+=("$2"); shift ;;
+      --repo-url=*) hs_refuse_dash --repo-url "${1#--repo-url=}" || return 2; URLS+=("${1#--repo-url=}") ;;
       --index-timeout) [ $# -ge 2 ] || { printf 'setup.sh: --index-timeout needs a value\n' >&2; return 2; }; IDX_TO="$2"; shift ;;
       --index-timeout=*) IDX_TO="${1#--index-timeout=}" ;;
       --ssh) SSH=1 ;;
@@ -580,25 +671,37 @@ hs_main() {
           return 1
         fi
         local -a fo=(); hs_url_is_local "$used_url" && fo=(-c protocol.file.allow=always)
+        # what exists BEFORE the add: a failed install removes only what this run created (hs_rollback_add)
+        local gm_pre=0 mod_pre=0 dir_pre=0 par_pre=0 gdir
+        [ -e "$ROOT/.gitmodules" ] && gm_pre=1
+        [ -e "$ROOT/$SUBREL" ] && dir_pre=1
+        [ -e "$ROOT/submodules" ] && par_pre=1
+        gdir="$(git -C "$ROOT" rev-parse --absolute-git-dir 2>/dev/null || true)"; [ -e "$gdir/modules/$SUBREL" ] && mod_pre=1
         hs_say "  adding the submodule from $(hs_clean_url "$used_url")"
         if ! hs_to 900 git ${fo[@]+"${fo[@]}"} -C "$ROOT" submodule add --quiet -- "$used_url" "$SUBREL" </dev/null; then
           hs_err "git submodule add failed. If git left a half-made entry, inspect 'git status' and .gitmodules before re-running; nothing was deleted."
           return 1
         fi
         ADDED=1
+        SUB="$ROOT/$SUBREL"; HS_SUB_ABS="$SUB"; HS_SUB_OWN=0; hs_sub_own "$SUB" && HS_SUB_OWN=1
         hs_ok "added $SUBREL"
-        if [ -z "$REF" ]; then hs_ok "installed the upstream default-branch (main) tip $(git -C "$ROOT/$SUBREL" rev-parse --short HEAD 2>/dev/null || echo '?'); install_constitution.sh installs the newest release TAG by default; pass --ref <tag> to match it"; fi
+        if [ -z "$REF" ]; then hs_ok "installed the upstream default-branch (main) tip $(hs_sub_head_short); install_constitution.sh installs the newest release TAG by default; pass --ref <tag> to match it"; fi
         if [ -n "$REF" ]; then
-          hs_git -C "$ROOT/$SUBREL" fetch --quiet --tags origin </dev/null >/dev/null 2>&1 || true
-          if hs_git -C "$ROOT/$SUBREL" checkout --quiet --detach "$REF" 2>/dev/null; then
+          local rcommit=""
+          hs_subgit 120 fetch --quiet --tags origin </dev/null >/dev/null 2>&1 || true
+          if rcommit="$(hs_resolve_ref "$REF")" && [ -n "$rcommit" ] && hs_subgit 60 checkout --quiet --detach "$rcommit" </dev/null >/dev/null 2>&1; then
             git -C "$ROOT" add -- "$SUBREL" >/dev/null 2>&1 || true
             hs_ok "checked out $REF"
-          else hs_err "ref '$REF' does not exist in the constitution; the default branch is checked out"; return 1; fi
+          else
+            hs_rollback_add "$ROOT" "$SUBREL" "$gm_pre" "$mod_pre" "$dir_pre" "$par_pre"
+            hs_err "ref '$REF' does not exist in the constitution; nothing was installed (the half-added submodule entry was removed, so a retry starts clean)"; return 1
+          fi
         fi
       fi ;;
   esac
   SUB="$ROOT/$SUBREL"
   HS_SUB_ABS="$SUB"
+  HS_SUB_OWN=0; hs_sub_own "$SUB" && HS_SUB_OWN=1
   hs_carrier_list "$SUB" "$SUBREL"
 
   if [ "${HS_DRY_NOINSTALL:-0}" = 1 ]; then
@@ -610,43 +713,54 @@ hs_main() {
 
   # ── 3. update ──────────────────────────────────────────────────────────
   hs_step "Update check"
-  local UPDATE_FAILED=0 behind=0 target=""
+  local UPDATE_FAILED=0 behind=0 target="" ustate="unknown"
   if [ "$ADDED" = 1 ]; then
     hs_ok "freshly installed: already the latest"
+  elif [ "$HS_SUB_OWN" != 1 ]; then
+    # F1: a plain directory inside the project is NOT a repository of its own; git run on it would resolve to the PROJECT's repository
+    hs_say "  $SUBREL is a vendored copy (a plain directory with no git repository of its own): it is not changed through git and no git command was run on it; re-vendor it, or install it as a submodule, to update it"
+    [ -z "$REF" ] || hs_warn "--ref $REF was not applied: a vendored copy cannot be moved to a ref"
+    [ "$FORCE_UPD" != 1 ] || hs_warn "--force-update does not apply to a vendored copy"
   elif [ "$HS_DRY" = 1 ]; then
     hs_plan "fetch, compare with the upstream and update (fast-forward only) when behind"
   else
-    if hs_to 120 git -C "$SUB" fetch --quiet --tags </dev/null >/dev/null 2>&1; then
-      if [ -n "$REF" ]; then target="$(git -C "$SUB" rev-parse --verify -q "$REF^{commit}" 2>/dev/null || git -C "$SUB" rev-parse --verify -q "origin/$REF^{commit}" 2>/dev/null || true)"
-      else target="$(git -C "$SUB" rev-parse --verify -q origin/HEAD 2>/dev/null || git -C "$SUB" rev-parse --verify -q origin/main 2>/dev/null || git -C "$SUB" rev-parse --verify -q origin/master 2>/dev/null || true)"; fi
-      local head; head="$(git -C "$SUB" rev-parse HEAD 2>/dev/null || true)"
+    if hs_subgit 120 fetch --quiet --tags </dev/null >/dev/null 2>&1; then
+      if [ -n "$REF" ]; then target="$(hs_resolve_ref "$REF" || true)"
+      else target="$(hs_subgit 30 rev-parse --verify -q origin/HEAD 2>/dev/null || hs_subgit 30 rev-parse --verify -q origin/main 2>/dev/null || hs_subgit 30 rev-parse --verify -q origin/master 2>/dev/null || true)"; fi
+      local head; head="$(hs_subgit 30 rev-parse HEAD 2>/dev/null || true)"
       if [ -z "$target" ]; then
         hs_warn "could not determine the upstream target${REF:+ for $REF}; update skipped"
-      elif [ "$head" = "$target" ]; then hs_ok "up to date ($(git -C "$SUB" rev-parse --short HEAD))"
-      elif git -C "$SUB" merge-base --is-ancestor "$head" "$target" 2>/dev/null; then behind=1
-        hs_say "  behind the latest upstream: $(git -C "$SUB" rev-parse --short HEAD) -> $(git -C "$SUB" rev-parse --short "$target")"
-      elif git -C "$SUB" merge-base --is-ancestor "$target" "$head" 2>/dev/null; then hs_ok "checkout is ahead of the upstream target; not touched"
-      else hs_warn "checkout and upstream have diverged; not touched (resolve by hand, never forced)"; fi
+      elif [ "$head" = "$target" ]; then ustate=uptodate; hs_ok "up to date ($(hs_sub_head_short))"
+      elif hs_subgit 30 merge-base --is-ancestor "$head" "$target" >/dev/null 2>&1; then ustate=behind; behind=1
+        hs_say "  behind the latest upstream: $(hs_sub_head_short) -> $(hs_subgit 30 rev-parse --short "$target" 2>/dev/null || echo '?')"
+      elif hs_subgit 30 merge-base --is-ancestor "$target" "$head" >/dev/null 2>&1; then ustate=ahead; hs_ok "checkout is ahead of the upstream target; not touched"
+      else ustate=diverged; hs_warn "checkout and upstream have diverged; not touched (resolve by hand, never forced)"; fi
+      # F6: --force-update re-runs the update on an UP-TO-DATE checkout only; it never overrides the ahead / diverged / unknown guards
+      if [ "$FORCE_UPD" = 1 ] && [ "$ustate" != uptodate ] && [ "$ustate" != behind ]; then
+        hs_warn "--force-update does not override the ahead / diverged / unknown-target guards (state: $ustate): no update was run"
+      fi
     else
       OFFLINE=1
       hs_warn "OFFLINE: the upstream could not be reached; verifying the installed copy only"
     fi
-    if [ "$OFFLINE" = 0 ] && { [ "$behind" = 1 ] || [ "$FORCE_UPD" = 1 ]; }; then
+    if [ "$OFFLINE" = 0 ] && { [ "$ustate" = behind ] || { [ "$FORCE_UPD" = 1 ] && [ "$ustate" = uptodate ]; }; }; then
       local urc=99 us="$SUB/scripts/update.sh" uc="$SUB/scripts/update_constitution.sh" how="" reached=0
       # (1) scripts/update.sh: REBASES local commits onto the upstream (not fast-forward only). It cannot target a --ref, and it is
-      # used only when its own --help lists the flags used here (S2); it moves the checkout to the upstream branch tip.
+      # used only when its own --help lists the flags used here (S2); it moves the checkout to the upstream branch tip. It never runs on
+      # an ahead or diverged checkout (that state never reaches this point), so there are no local commits to rebase.
       if [ -z "$REF" ] && [ -f "$us" ] && hs_update_sh_capable "$us"; then
         how="scripts/update.sh"
-        hs_say "  updating with scripts/update.sh --root $SUBREL (it REBASES any local commits of the constitution checkout onto the upstream)"
-        urc=0; bash "$us" --root "$SUB" --no-init --no-hook </dev/null || urc=$?
+        hs_say "  updating with scripts/update.sh --root $SUBREL"
+        urc=0; hs_to 900 bash "$us" --root "$SUB" --no-init --no-hook </dev/null || urc=$?
         if [ "$urc" = 2 ]; then hs_warn "scripts/update.sh rejected the arguments (exit 2); falling back"; urc=99; fi
       fi
-      # (2) update_constitution.sh with the EXPLICIT target (its own default is the newest release tag, which is not what was measured)
+      # (2) update_constitution.sh with the EXPLICIT target (its own default is the newest release tag, which is not what was measured).
+      # --no-hook on BOTH paths: setup runs the constitution hook installer itself, later, and judges it (F11).
       if [ "$urc" = 99 ] && [ -f "$uc" ]; then
         how="scripts/update_constitution.sh"
-        hs_say "  updating with scripts/update_constitution.sh${target:+ --ref $(git -C "$SUB" rev-parse --short "$target" 2>/dev/null || echo "$target")} (fast-forward only)"
-        local -a ucargs=(--project-root "$ROOT"); [ -n "$target" ] && ucargs+=(--ref "$target"); [ "$SKIP_HOOKS" = 1 ] && ucargs+=(--no-hook)
-        urc=0; bash "$uc" "${ucargs[@]}" </dev/null || urc=$?
+        hs_say "  updating with scripts/update_constitution.sh${target:+ --ref $(hs_subgit 30 rev-parse --short "$target" 2>/dev/null || echo "$target")} (fast-forward only)"
+        local -a ucargs=(--project-root "$ROOT" --no-hook); [ -n "$target" ] && ucargs+=(--ref "$target")
+        urc=0; hs_to 900 bash "$uc" "${ucargs[@]}" </dev/null || urc=$?
       fi
       # (3) plain fast-forward
       if [ "$urc" = 99 ]; then
@@ -654,17 +768,20 @@ hs_main() {
         hs_say "  updating with git (fast-forward only)"
         urc=0
         if [ -z "$target" ]; then urc=3; hs_err "no upstream target is known; refusing to update blindly"
-        elif [ -n "$(git -C "$SUB" status --porcelain 2>/dev/null)" ]; then urc=3; hs_err "the submodule has local changes; refusing to update"
-        else git -C "$SUB" merge --ff-only --quiet "$target" >/dev/null 2>&1 || urc=$?; fi
+        elif [ -n "$(hs_subgit 30 status --porcelain 2>/dev/null)" ]; then urc=3; hs_err "the submodule has local changes; refusing to update"
+        else hs_subgit 120 merge --ff-only --quiet "$target" </dev/null >/dev/null 2>&1 || urc=$?; fi
       fi
       if [ "$urc" = 0 ]; then
         # an exit code is not proof: the checkout must really contain the target before anything says "updated" (S1)
         if [ -z "$target" ]; then hs_warn "updated with $how (exit 0) but the target is unknown, so the result is NOT verified"; reached=1
-        elif git -C "$SUB" merge-base --is-ancestor "$target" HEAD 2>/dev/null; then reached=1
-        else hs_err "$how exited 0 but the checkout ($(git -C "$SUB" rev-parse --short HEAD 2>/dev/null)) does not contain the target ($(git -C "$SUB" rev-parse --short "$target" 2>/dev/null)); NOT reported as updated"; urc=97; fi
+        elif hs_subgit 30 merge-base --is-ancestor "$target" HEAD >/dev/null 2>&1; then reached=1
+        else hs_err "$how exited 0 but the checkout ($(hs_sub_head_short)) does not contain the target ($(hs_subgit 30 rev-parse --short "$target" 2>/dev/null || echo '?')); NOT reported as updated"; urc=97; fi
       fi
-      [ "$urc" = 0 ] && git -C "$ROOT" add -- "$SUBREL" >/dev/null 2>&1
-      if [ "$urc" = 0 ] && [ "$reached" = 1 ]; then hs_ok "updated to $(git -C "$SUB" rev-parse --short HEAD) with $how"
+      if [ "$urc" = 0 ] && [ "$reached" = 1 ]; then
+        # never record a gitlink to a commit that is on no remote (sections 11.4.288(D) / 11.4.299)
+        if hs_on_remote; then git -C "$ROOT" add -- "$SUBREL" >/dev/null 2>&1 || true
+        else hs_warn "the checkout's commit is on no remote branch or tag: its gitlink was NOT staged (never record a commit that exists only here)"; fi
+        hs_ok "updated to $(hs_sub_head_short) with $how"
       else UPDATE_FAILED=1; hs_err "the update did not complete ($how, exit $urc); the installed copy is unchanged or partially updated"; fi
     fi
   fi
@@ -673,6 +790,7 @@ hs_main() {
   hs_step "Mandatory nested submodules"
   local -a NESTED_BAD=()
   if [ "$SKIP_NESTED" = 1 ]; then hs_say "  skipped (--skip-nested)"
+  elif [ "$HS_SUB_OWN" != 1 ]; then hs_say "  skipped: $SUBREL is a vendored copy (no repository of its own, so no nested submodules to initialise)"
   else
     local np n_ok=0 n_have=0
     while IFS= read -r np; do
@@ -693,19 +811,24 @@ hs_main() {
   else
     local ver="$SUB/scripts/deps_manifest/verify_helix_deps_manifests.sh"
     if [ ! -e "$ROOT/helix-deps.yaml" ] && [ -f "$ver" ]; then
-      if (cd "$ROOT" && bash "$ver" --scaffold . --write) >/dev/null 2>&1 && [ -f "$ROOT/helix-deps.yaml" ]; then
-        if (cd "$ROOT" && bash "$ver" --validate-file helix-deps.yaml) >/dev/null 2>&1; then
+      if hs_in "$ROOT" hs_to 120 bash "$ver" --scaffold . --write </dev/null >/dev/null 2>&1 && [ -f "$ROOT/helix-deps.yaml" ]; then
+        if hs_in "$ROOT" hs_to 120 bash "$ver" --validate-file helix-deps.yaml </dev/null >/dev/null 2>&1; then
           git -C "$ROOT" add -- helix-deps.yaml >/dev/null 2>&1 || true
           MANIFEST="created"; hs_ok "created helix-deps.yaml (valid, staged)"
         else
           MANIFEST="needs-completion"
-          hs_warn "helix-deps.yaml was created with placeholders you must fill (replace every UNKNOWN), then: bash $SUBREL/scripts/deps_manifest/verify_helix_deps_manifests.sh --validate-file helix-deps.yaml ; git add helix-deps.yaml ; and re-run setup"
+          hs_warn "helix-deps.yaml was created with placeholders you must fill (replace every UNKNOWN), then check it with the constitution's manifest verifier ($SUBREL/scripts/deps_manifest), git add it, and re-run setup"
         fi
       else MANIFEST="failed"; hs_warn "could not create helix-deps.yaml"; fi
-    elif [ ! -e "$ROOT/helix-deps.yaml" ]; then MANIFEST="unavailable"; fi
+    elif [ ! -e "$ROOT/helix-deps.yaml" ]; then MANIFEST="unavailable"
+    elif [ -f "$ver" ]; then
+      # F10: an existing manifest is reported as valid only after the constitution's verifier said so
+      if hs_in "$ROOT" hs_to 120 bash "$ver" --validate-file helix-deps.yaml </dev/null >/dev/null 2>&1; then MANIFEST="present-valid"
+      else MANIFEST="invalid"; hs_err "helix-deps.yaml exists but the constitution's manifest verifier rejected it"; fi
+    else MANIFEST="present-unverified"; fi
     if [ -f "$SUB/scripts/setup.sh" ]; then
       hs_say "  running $SUBREL/scripts/setup.sh (git hooks, skills, MCP config)"
-      (cd "$ROOT" && HELIX_SETUP_INTERNAL_MODE=hooks bash "$SUB/scripts/setup.sh" --project-root "$ROOT" </dev/null) || HOOKS_RC=$?
+      HELIX_SETUP_INTERNAL_MODE=hooks hs_in "$ROOT" hs_to 900 bash "$SUB/scripts/setup.sh" --project-root "$ROOT" </dev/null || HOOKS_RC=$?
       if [ "$HOOKS_RC" = 0 ]; then hs_ok "hooks installed"; else hs_err "the constitution hook installer failed (exit $HOOKS_RC)"; fi
     else hs_warn "this constitution has no scripts/setup.sh; hooks were not installed"; fi
   fi
@@ -715,7 +838,8 @@ hs_main() {
   local name CARRIER_BAD=0 n_cr=0 n_pre=0 n_same=0
   hs_say "  carrier list: ${HS_CARRIERS[*]} (source: $HS_CARRIER_SRC)"
   local n_link=0
-  for name in "${HS_CARRIERS[@]}"; do
+  hs_order_carriers "$ROOT"
+  for name in "${HS_ORDERED[@]}"; do
     [ -f "$SUB/$name" ] || { hs_say "  $name: the constitution has no $name; skipped"; continue; }
     if hs_write_carrier "$ROOT" "$SUBREL" "$name"; then
       case "$HS_CARRIER_RESULT" in
@@ -725,7 +849,7 @@ hs_main() {
         symlink-ok) n_link=$((n_link + 1)); hs_warn "$name: SKIPPED, it is a symlink ($HS_CARRIER_NOTE); a link is never rewritten" ;;
         *) n_same=$((n_same + 1));       hs_ok "$name: already inherits; unchanged" ;;
       esac
-      [ -n "$HS_CARRIER_NOTE" ] && hs_warn "$name: $HS_CARRIER_NOTE"
+      [ -z "$HS_CARRIER_NOTE" ] || [ "$HS_CARRIER_RESULT" = symlink-ok ] || hs_warn "$name: $HS_CARRIER_NOTE"
     else CARRIER_BAD=$((CARRIER_BAD + 1)); hs_err "$name: not written ($HS_CARRIER_RESULT)$([ "$HS_CARRIER_RESULT" = symlink ] && printf ': a symlinked carrier is never replaced; make it a regular file, or point it at a carrier that already inherits')"; fi
   done
 
@@ -741,12 +865,12 @@ hs_main() {
       local ls_s; ls_s="$(git -C "$ROOT" ls-files -s -- "$SUBREL" 2>/dev/null || true)"
       grep -q '^160000' <<<"$ls_s" && chk ok "$SUBREL is registered as a submodule (gitlink)" || chk bad "$SUBREL is declared in .gitmodules but has no gitlink in the index"
     else hs_say "  note: $SUBREL is not a registered submodule (vendored copy); gitlink check skipped"; fi
-    if [ "$SKIP_NESTED" != 1 ]; then
+    if [ "$SKIP_NESTED" != 1 ] && [ "$HS_SUB_OWN" = 1 ]; then
       local miss=0 np2
       while IFS= read -r np2; do [ -n "$np2" ] || continue; [ -e "$SUB/$np2/.git" ] || { miss=$((miss + 1)); hs_say "      missing: $np2"; }; done < <(hs_mandatory_paths "$SUB" "$WITH_TP")
       [ "$miss" = 0 ] && chk ok "every mandatory nested submodule is initialised" || chk bad "$miss mandatory nested submodule(s) not initialised"
     fi
-    for name in "${HS_CARRIERS[@]}"; do
+    for name in "${HS_ORDERED[@]}"; do
       [ -f "$SUB/$name" ] || continue
       if [ -L "$ROOT/$name" ]; then
         # a link is judged by its own path: it is neither "inherits" nor a failure when it points at an inheriting carrier (reported as skipped above)
@@ -755,12 +879,18 @@ hs_main() {
       elif hs_has_inherit "$ROOT/$name" "$name" "$SUB"; then chk ok "$name inherits $SUBREL/$name"; else chk bad "$name does not inherit $SUBREL/$name"; fi
     done
     if [ "$SKIP_HOOKS" != 1 ]; then
-      [ "$HOOKS_RC" = 0 ] && chk ok "hook installer exited 0" || chk bad "hook installer failed (exit $HOOKS_RC)"
+      [ "$HOOKS_RC" = 0 ] && chk ok "hook installer exited 0" || chk bad "hook installer failed (exit $HOOKS_RC): its own run reported a failure (see its output above); the installed hook files are judged separately below"
       if [ -f "$SUB/scripts/setup.sh" ]; then
-        (cd "$ROOT" && HELIX_SETUP_INTERNAL_MODE=hooks bash "$SUB/scripts/setup.sh" --check-only --project-root "$ROOT" </dev/null >/dev/null 2>&1) \
-          && chk ok "installed hooks match the constitution (setup.sh --check-only)" || chk bad "installed hooks differ from the constitution (setup.sh --check-only)"
+        HELIX_SETUP_INTERNAL_MODE=hooks hs_in "$ROOT" hs_to 300 bash "$SUB/scripts/setup.sh" --check-only --project-root "$ROOT" </dev/null >/dev/null 2>&1 \
+          && chk ok "installed hook files match the constitution's sources (setup.sh --check-only); this does not say the installer's own gates passed" || chk bad "installed hook files differ from the constitution's sources (setup.sh --check-only)"
       fi
-      case "$MANIFEST" in needs-completion|failed) chk bad "helix-deps.yaml is not complete ($MANIFEST)" ;; *) chk ok "helix-deps.yaml: $MANIFEST" ;; esac
+      case "$MANIFEST" in
+        needs-completion|failed|invalid) chk bad "helix-deps.yaml is not complete or not valid ($MANIFEST)" ;;
+        created) chk ok "helix-deps.yaml: created and valid" ;;
+        present-valid) chk ok "helix-deps.yaml: present and valid (the constitution's manifest verifier accepted it)" ;;
+        present-unverified) hs_say "  note: helix-deps.yaml is present, not verified (this constitution ships no manifest verifier)" ;;
+        *) hs_say "  note: no helix-deps.yaml, and this constitution ships no manifest verifier to create one: not checked" ;;
+      esac
     fi
     [ "$CARRIER_BAD" = 0 ] || chk bad "$CARRIER_BAD agent instruction file(s) could not be written"
     [ "$UPDATE_FAILED" = 0 ] || chk bad "the update step did not complete"
@@ -791,9 +921,9 @@ hs_main() {
     else
       local cg_op=init; [ -d "$ROOT/.codegraph" ] && cg_op=sync
       # not in a subshell: the warning counter and list must survive into the summary verdict
-      pushd "$ROOT" >/dev/null && { hs_run_index "codegraph $cg_op (writer entry)" "$IDX_TO" bash "$CG_SAFE" --project "$ROOT" "$cg_op" || true; }; popd >/dev/null
+      hs_in "$ROOT" hs_run_index "codegraph $cg_op (writer entry)" "$IDX_TO" bash "$CG_SAFE" --project "$ROOT" "$cg_op" || true
     fi
-    if command -v lumen >/dev/null 2>&1; then pushd "$ROOT" >/dev/null && { hs_run_index "lumen index" "$IDX_TO" lumen index . || true; }; popd >/dev/null
+    if command -v lumen >/dev/null 2>&1; then hs_in "$ROOT" hs_run_index "lumen index" "$IDX_TO" lumen index . || true
     else hs_say "  lumen is not installed: skipped (optional; install it to get the semantic code index)"; fi
   fi
 
@@ -803,7 +933,7 @@ hs_main() {
   hs_say ""
   hs_say "${C_B}Summary${C_N}"
   hs_say "  project:      $ROOT"
-  hs_say "  constitution: $SUBREL @ $(git -C "$SUB" rev-parse --short HEAD 2>/dev/null || echo '?')"
+  hs_say "  constitution: $SUBREL @ $(hs_sub_head_short)"
   hs_say "  agent files:  $n_cr created, $n_pre prepended, $n_same unchanged, $n_link skipped (symlink)"
   [ "$HS_WARNINGS" -gt 0 ] && { hs_say "  warnings:"; printf '%s' "$HS_WARN_LIST" | sed 's/^/    - /'; }
   hs_say "  verdict:      $VERDICT"

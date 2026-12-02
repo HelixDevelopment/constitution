@@ -40,8 +40,8 @@ mk_nested() {
 }
 # mk_upstream NAME [update_sh] [update_const] [nogemini] — LABELLED TEST FIXTURE constitution
 mk_upstream() {
-  local name="$1"; shift; local f w="$SB/$name.work" b="$SB/$name.git" us=0 uc=0 ng=0 sf=0 cl=0 ru=0 bn=0
-  for f in "$@"; do case "$f" in update_sh) us=1 ;; update_const) uc=1 ;; nogemini) ng=1 ;; safe) sf=1 ;; carrierlist) cl=1 ;; realupd) ru=1 ;; badnest) bn=1 ;; esac; done
+  local name="$1"; shift; local f w="$SB/$name.work" b="$SB/$name.git" us=0 uc=0 ng=0 sf=0 cl=0 ru=0 bn=0 vf=0
+  for f in "$@"; do case "$f" in update_sh) us=1 ;; update_const) uc=1 ;; nogemini) ng=1 ;; safe) sf=1 ;; carrierlist) cl=1 ;; realupd) ru=1 ;; badnest) bn=1 ;; verifier) vf=1 ;; esac; done
   mk_nested a; mk_nested b; mk_nested tp
   git init -q "$w" || return 1
   printf '# Helix Universal Constitution (TEST FIXTURE)\n' >"$w/Constitution.md"
@@ -55,6 +55,7 @@ mk_upstream() {
 # TEST FIXTURE hook installer (records its arguments; not the real scripts/setup.sh)
 printf 'hooks-setup %s\n' "$*" >>"${HELIX_FIXTURE_LOG:-/dev/null}"
 case " $* " in *" --check-only "*) [ "${HELIX_FIXTURE_CHECK_FAIL:-0}" = 1 ] && exit 1; exit 0 ;; esac
+if [ -n "${HELIX_FIXTURE_HOOK_SLEEP:-}" ]; then sleep "$HELIX_FIXTURE_HOOK_SLEEP" & printf '%s %s\n' "$$" "$!" >"${HELIX_FIXTURE_PIDFILE:?}"; wait; fi
 [ "${HELIX_FIXTURE_HOOK_FAIL:-0}" = 1 ] && exit 1
 exit 0
 EOF
@@ -80,7 +81,9 @@ while [ $# -gt 0 ]; do case "$1" in
   *) echo "update.sh: unknown argument: $1" >&2; exit 2 ;; esac; done
 [ "${HELIX_FIXTURE_UPDATE_RC:-0}" != 0 ] && exit "$HELIX_FIXTURE_UPDATE_RC"
 [ "${HELIX_FIXTURE_UPD_NOOP:-0}" = 1 ] && exit 0
-git -C "$root" fetch -q origin && git -C "$root" checkout -q --detach origin/main
+git -C "$root" fetch -q origin && git -C "$root" checkout -q --detach origin/main || exit 1
+if [ "${HELIX_FIXTURE_UPD_LOCAL:-0}" = 1 ]; then git -C "$root" -c user.name=t -c user.email=t@e commit -q --allow-empty -m "local commit made by the update"; fi
+exit 0
 EOF
   fi
   if [ "$uc" = 1 ]; then cat >"$w/scripts/update_constitution.sh" <<'EOF'
@@ -106,6 +109,17 @@ EOF
 printf 'codegraph_safe %s (cwd=%s)\n' "$*" "$(basename "$PWD")" >>"${HELIX_FIXTURE_LOG:-/dev/null}"
 case " $* " in *" init"*) mkdir -p "$PWD/.codegraph" ;; esac
 exit "${FAKE_SAFE_RC:-0}"
+EOF
+  fi
+  if [ "$vf" = 1 ]; then mkdir -p "$w/scripts/deps_manifest"; cat >"$w/scripts/deps_manifest/verify_helix_deps_manifests.sh" <<'EOF'
+#!/usr/bin/env bash
+# TEST FIXTURE manifest verifier (gate-logic): --scaffold DIR --write creates DIR/helix-deps.yaml; --validate-file F exits HELIX_FIXTURE_VALIDATE_RC (default 0)
+printf 'verifier %s\n' "$*" >>"${HELIX_FIXTURE_LOG:-/dev/null}"
+case "${1:-}" in
+  --scaffold) printf 'schema_version: 1\ndeps: []\n' >"${2:-.}/helix-deps.yaml"; exit 0 ;;
+  --validate-file) exit "${HELIX_FIXTURE_VALIDATE_RC:-0}" ;;
+esac
+exit 64
 EOF
   fi
   if [ "$cl" = 1 ]; then
@@ -155,6 +169,9 @@ mk_upstream up_tag update_const || exit 2; tag_up up_tag helixconstitution-v1
 mk_upstream up_safe update_const safe || exit 2
 mk_upstream up_list carrierlist || exit 2
 mk_upstream up_badnest badnest || exit 2
+mk_upstream up_ver verifier || exit 2
+mk_upstream up_dev update_const || exit 2
+{ w="$SB/up_dev.work"; git -C "$w" checkout -q -b dev && printf 'dev\n' >"$w/DEV" && git -C "$w" add DEV && git -C "$w" commit -q -m dev && git -C "$w" push -q "$SB/up_dev.git" dev && git -C "$w" checkout -q main; } || { echo "dev branch fixture failed"; exit 2; }
 # the REAL update.sh (read-only copy): HELIX_REAL_UPDATE_SH, else the repository's own, else the branch under review
 REAL_UPDATE_SH="${HELIX_REAL_UPDATE_SH:-}"
 [ -n "$REAL_UPDATE_SH" ] || { [ -f "$REPO/scripts/update.sh" ] && REAL_UPDATE_SH="$REPO/scripts/update.sh"; }
@@ -307,16 +324,21 @@ t06_prepend_preserves() {
   check "t06 content before the block does not exist (block is the first line)" test "$(head -c 4 "$p/AGENTS.md")" = '<!--'
 }
 t07_existing_inheritance_untouched() {
-  echo "t07 existing inheritance anywhere: file untouched"
+  echo "t07 existing inheritance (setup's block, the installer's block, a resolving @pointer): file untouched; a bare heading is not inheritance"
   local p; newp; p="$NEWP"
   printf '# Proj\n\n## INHERITED FROM constitution/CLAUDE.md\n\nAll rules apply.\n' >"$p/CLAUDE.md"
   printf '# Agents\nsome text\n@submodules/constitution/AGENTS.md\n' >"$p/AGENTS.md"
   printf 'This file extends submodules/constitution/QWEN.md unconditionally.\n' >"$p/QWEN.md"
   printf '<!-- BEGIN helix-constitution-inheritance (written by install_constitution.sh; keep this block) -->\n## INHERITED FROM submodules/constitution/GEMINI.md\n<!-- END helix-constitution-inheritance -->\n' >"$p/GEMINI.md"
-  local s0; s0="$(cat "$p"/CLAUDE.md "$p"/AGENTS.md "$p"/QWEN.md "$p"/GEMINI.md | sha256sum)"
+  local s0 c0; s0="$(cat "$p"/AGENTS.md "$p"/GEMINI.md | sha256sum)"; c0="$(cat "$p"/CLAUDE.md "$p"/QWEN.md | sha256sum)"
   run_setup "$p" --repo-url "$UP_F" --no-index
   eq "t07 exit 0" 0 "$RC"
-  eq "t07 all four files byte-identical" "$s0" "$(cat "$p"/CLAUDE.md "$p"/AGENTS.md "$p"/QWEN.md "$p"/GEMINI.md | sha256sum)"
+  eq "t07 the @pointer file and the installer-block file are byte-identical" "$s0" "$(cat "$p"/AGENTS.md "$p"/GEMINI.md | sha256sum)"
+  # review round 3 F3: a heading alone and a free-text sentence are NOT inheritance (they got the block; their text is kept below it)
+  check "t07 a heading-only file got the block" grep -q 'BEGIN helix-constitution-inheritance (written by setup.sh' "$p/CLAUDE.md"
+  check "t07 a free-text file got the block" grep -q 'BEGIN helix-constitution-inheritance (written by setup.sh' "$p/QWEN.md"
+  check "t07 their original text is kept" grep -q 'This file extends submodules/constitution/QWEN.md unconditionally.' "$p/QWEN.md"
+  [ -n "$c0" ] || nok "t07 fixture"
   # a file that merely MENTIONS the parent is not an inheritance
   local q; newp; q="$NEWP"; printf 'see constitution/CLAUDE.md for history\n' >"$q/CLAUDE.md"
   run_setup "$q" --repo-url "$UP_F" --no-index
@@ -400,6 +422,9 @@ t12_no_index_on_failed_verification() {
   eq "t12 exit 5" 5 "$RC"; has "SETUP VERDICT: FAILED" && ok "t12 verdict FAILED" || nok "t12 verdict FAILED"
   eq "t12 codegraph not called" 0 "$(logc '^codegraph')"; eq "t12 lumen not called" 0 "$(logc '^lumen')"
   has "skipped: verification failed" && ok "t12 says why indexing was skipped" || nok "t12 skip reason"
+  # the printed text must not contradict itself: a failed installer next to an unqualified "hooks match" tick
+  has "installed hooks match the constitution (setup.sh --check-only)" && nok "t12 the old unqualified wording is back" || ok "t12 no unqualified 'installed hooks match' line"
+  has "installed hook files match the constitution's sources (setup.sh --check-only); this does not say the installer's own gates passed" && ok "t12 the check-only line says what it does and does not prove" || nok "t12 qualified check-only line"
   rm_shims
 }
 t13_dry_run() {
@@ -545,22 +570,16 @@ t22_real_scripts() {
   real_run() { OUT="$( cd "$p" && env $R_ENV PATH="$SAFE_PATH" bash -s -- "$@" <"$SETUP" 2>&1 )"; RC=$?; }
   real_run --repo-url "$d/up.git" --skip-nested --no-index
   echo "$OUT" | tail -n "${HELIX_T22_TAIL:-25}" | sed 's/^/    | /'
-  # T4: the exit must be exactly the one the tree under test warrants. HELIX_T22_EXPECT_RC names it (default 0: a healthy tree).
+  # T4: the exit must be exactly the one the tree under test warrants. HELIX_T22_EXPECT_RC names it (default 0: a healthy tree; any
+  # other exit FAILS the test, there is no "0 or 5" escape).
   # A base tree with failing gates is checked with HELIX_T22_EXPECT_RC=5 and reports the hook installer failure (exit table: 5).
-  local want="${HELIX_T22_EXPECT_RC:-}"
+  local want="${HELIX_T22_EXPECT_RC:-0}"
   if [ -n "$want" ]; then
     eq "t22 real run: exit is exactly $want" "$want" "$RC"
     if [ "$want" = 0 ]; then has "SETUP VERDICT: OK" && ok "t22 verdict OK agrees with exit 0" || nok "t22 exit 0 without verdict OK"
     else has "SETUP VERDICT: FAILED" && has "hook installer failed (exit 1)" && ok "t22 exit $want reports the failing hook installer" || nok "t22 exit $want without matching report"
       [ -z "${HELIX_T22_EXPECT_GATE:-}" ] || { has "$HELIX_T22_EXPECT_GATE: FAIL" && ok "t22 the named gate $HELIX_T22_EXPECT_GATE is the failure" || nok "t22 gate $HELIX_T22_EXPECT_GATE not the failure"; }
     fi
-  else
-    echo "  NOTE t22: HELIX_T22_EXPECT_RC not set: accepting exit 0 or 5 (set it to assert the exact exit for the tree under test)"
-    case "$RC" in
-      0) has "SETUP VERDICT: OK" && ok "t22 real run: exit 0 and verdict OK" || nok "t22 exit 0 without verdict OK" ;;
-      5) has "SETUP VERDICT: FAILED" && has "hook installer failed" && ok "t22 real run: exit 5 and the failing hook installer is reported" || nok "t22 exit 5 without matching report" ;;
-      *) nok "t22 real run: unexpected exit $RC" ;;
-    esac
   fi
   local rc1="$RC"
   check "t22 helix-deps.yaml created by the real scaffold" test -f "$p/helix-deps.yaml"
@@ -699,7 +718,14 @@ EOF
   for k in pipe pty; do
     out="$(PATH="$SAFE_PATH" python3 -I "$SB/stdinprobe.py" "$SETUP" "$k" 2>&1)"
     printf '%s' "$out" | grep -q '^rc=0 ' && ok "t29 setup.sh via bash -c, stdin=$k: returns ($out)" || nok "t29 setup.sh via bash -c, stdin=$k blocks ($out)"
-    el="$(printf '%s' "$out" | sed -n 's/.*elapsed=\([0-9]*\).*/\1/p')"; [ -n "$el" ] && [ "$el" -le 6 ] && ok "t29 stdin=$k returns within 6 s" || nok "t29 stdin=$k took too long ($out)"
+    el="$(printf '%s' "$out" | sed -n 's/.*elapsed=\([0-9.]*\).*/\1/p')"
+    if [ "$k" = pty ]; then
+      # a terminal is never read: the answer comes at once (review round 3 RV4: a 2 s drain of the pty must be caught; best of 2 runs)
+      local el2; el2="$(PATH="$SAFE_PATH" python3 -I "$SB/stdinprobe.py" "$SETUP" pty 2>&1 | sed -n 's/.*elapsed=\([0-9.]*\).*/\1/p')"
+      awk -v a="${el:-99}" -v b="${el2:-99}" 'BEGIN{m=(a<b)?a:b; exit !(m<1.5)}' && ok "t29 stdin=pty returns in under 1.5 s ($el / $el2)" || nok "t29 stdin=pty took too long ($el / $el2)"
+    else
+      awk -v a="${el:-99}" 'BEGIN{exit !(a<=6)}' && ok "t29 stdin=$k returns within 6 s" || nok "t29 stdin=$k took too long ($out)"
+    fi
   done
   mkdir -p "$SB/served2"; cp "$SETUP" "$SB/served2/setup.sh"
   for k in pipe pty; do
@@ -788,7 +814,7 @@ t36_verification_is_real() {
   HELIX_FIXTURE_MV_CLOBBER=1 run_setup "$p" --repo-url "$UP_F" --no-index
   eq "t36 carriers emptied after the write: exit 5" 5 "$RC"; has "does not inherit" && ok "t36 the carrier verification names the failure" || nok "t36 carrier verification"
   local q; newp; q="$NEWP"; HELIX_FIXTURE_CHECK_FAIL=1 run_setup "$q" --repo-url "$UP_F" --no-index
-  eq "t36 hooks --check-only differs: exit 5" 5 "$RC"; has "installed hooks differ" && ok "t36 hooks drift named" || nok "t36 hooks drift named"
+  eq "t36 hooks --check-only differs: exit 5" 5 "$RC"; has "installed hook files differ" && ok "t36 hooks drift named" || nok "t36 hooks drift named"
   local r; newp; r="$NEWP"; run_setup "$r" --repo-url "$SB/up_badnest.git" --no-index
   eq "t36 a nested submodule that cannot be initialised: exit 5" 5 "$RC"; has "mandatory nested submodule(s) not initialised" && ok "t36 nested verification named" || nok "t36 nested verification named"
 }
@@ -836,7 +862,246 @@ t38_ref_target() {
   eq "t38 exit 0" 0 "$RC"; eq "t38 the checkout is at the tag asked for, not at main" "$c2" "$(git -C "$p/submodules/constitution" rev-parse HEAD)"
 }
 
-ALL="t01_fresh_install t02_idempotent t03_uptodate_no_update t04_behind_update_paths t05_missing_files_only_existing_parents t06_prepend_preserves t07_existing_inheritance_untouched t08_nongit t09_pipe_and_subdir t10_truncation t11_indexing t12_no_index_on_failed_verification t13_dry_run t14_no_secrets t15_determinism t16_mirrors_offline t17_refuse_constitution_repo t18_modes t19_existing_other_path t20_install_sh t21_table_parity t22_real_scripts t22b_standin_hook_installer t23_target_ahead_of_tag t24_real_update_sh t25_identity t26_url_credentials t28_symlinked_carrier t29_stdin_not_blocking t30_staging t31_ambient_mode t32_pointer_resolves t33_carrier_list t34_bom_and_endings t35_install_version_message t36_verification_is_real t37_pipe_drain t38_ref_target t36b_declared_unreachable t25b_unused_lookalike"
+# ── review round 3 (STRUCTURAL): one shared mechanism per concern; gate-logic fixtures (section 11.4.289) ──
+# mk_origin PROJECT — give PROJECT a bare origin (as a real clone has) and a second clone PROJECT.other for pushing "someone else's" commits
+mk_origin() {
+  local p="$1"; git clone -q --bare "$p" "$p.origin.git" && git -C "$p" remote add origin "$p.origin.git" && git -C "$p" fetch -q origin && git -C "$p" branch -q -u origin/main \
+    && git clone -q "$p.origin.git" "$p.other"
+}
+other_pushes() { printf 'other\n' >"$1.other/OTHER"; git -C "$1.other" add OTHER; git -C "$1.other" commit -q -m "teammate commit"; git -C "$1.other" push -q origin HEAD:main; }
+t39_vendored_copy() {
+  echo "t39 F1: a VENDORED copy (plain directory, no .git of its own) is never updated through the project's own repository"
+  local p v c; newp; p="$NEWP"; v="$p/submodules/constitution"; mkdir -p "$p/submodules"; cp -a "$SB/up_full.work" "$v"
+  safe_rm_rf "${v:?}/.git"; safe_rm_rf "${v:?}/submodules"; rm -f -- "${v:?}/.gitmodules"
+  git -C "$p" add -A && git -C "$p" commit -q -m "vendor the constitution" && mk_origin "$p" || { nok "t39 fixture"; return; }
+  other_pushes "$p"; git -C "$p" fetch -q origin
+  local h0; h0="$(git -C "$p" rev-parse HEAD)"
+  for c in "" "--force-update"; do
+    : >"$LOG"; run_setup "$p" --no-index $c
+    eq "t39 [${c:-plain}] the project's own HEAD is untouched" "$h0" "$(git -C "$p" rev-parse HEAD)"
+    check "t39 [${c:-plain}] the teammate's commit was not pulled into the work tree" test ! -e "$p/OTHER"
+    eq "t39 [${c:-plain}] no update script was run" 0 "$(logc '^update')"
+    has "updated to" && nok "t39 [${c:-plain}] false 'updated' claim" || ok "t39 [${c:-plain}] no 'updated' claim"
+    has "vendored" && ok "t39 [${c:-plain}] says it is a vendored copy, not updatable" || nok "t39 [${c:-plain}] vendored message"
+    eq "t39 [${c:-plain}] exit 0" 0 "$RC"
+  done
+}
+t40_identity_by_content() {
+  echo "t40 F2: the marker is read from file CONTENT per file, never from a path name"
+  local base="$SB/HelixConstitutionBox" p s0
+  mkdir -p "$base"; p="$base/proj"; new_project "$p" >/dev/null 2>&1
+  mkdir -p "$p/constitution"; printf '# Our team charter\n' >"$p/constitution/Constitution.md"; printf '# Our team CLAUDE notes\n' >"$p/constitution/CLAUDE.md"
+  git -C "$p" add -A; git -C "$p" commit -q -m own; s0="$(tree_fingerprint "$p/constitution")"
+  run_setup "$p" --repo-url "$UP_F" --no-index --dry-run
+  has "constitution already present" && nok "t40 an unmarked constitution/ dir under a path named HelixConstitution was adopted" || ok "t40 the path name is not the marker"
+  has "git submodule add" && ok "t40 dry-run plans the real install" || nok "t40 dry-run plan"
+  run_setup "$p" --repo-url "$UP_F" --no-index
+  eq "t40 exit 0" 0 "$RC"; check "t40 the real constitution is installed at submodules/constitution" test -f "$p/submodules/constitution/Constitution.md"
+  eq "t40 the team's own constitution/ dir untouched" "$s0" "$(tree_fingerprint "$p/constitution")"
+  # control: the marker in the CONTENT of only the second file (Constitution.md) is found
+  local q; newp; q="$NEWP"; mkdir -p "$q/submodules/constitution"; printf '# plain\n' >"$q/submodules/constitution/CLAUDE.md"; printf '# Helix Constitution (content marker)\n' >"$q/submodules/constitution/Constitution.md"
+  run_setup "$q" --repo-url "$UP_F" --no-index --dry-run
+  has "constitution already present at submodules/constitution" && ok "t40 control: a content marker in Constitution.md alone is found" || nok "t40 control: content marker"
+}
+t41_inherit_structural() {
+  echo "t41 F3: inheritance = setup's own block, or an @pointer that resolves to the real checkout; headings, free text and negations never count"
+  local p f n; newp; p="$NEWP"
+  printf '## INHERITED FROM constitution/CLAUDE.md\n\n@constitution/CLAUDE.md\n\nproject text\n' >"$p/CLAUDE.md"
+  printf '# Agents\n\nThis project does NOT inherit or extend constitution/AGENTS.md; it has its own rules.\n' >"$p/AGENTS.md"
+  printf '# Qwen\n\n## INHERITED FROM vendor/old-constitution/QWEN.md\n' >"$p/QWEN.md"
+  printf '# Gemini\n\nSee also: @submodules/constitution/GEMINI.md\nThis file extends submodules/constitution/GEMINI.md unconditionally.\n' >"$p/GEMINI.md"
+  for f in $CARRIERS; do cp -- "$p/$f" "$SB/t41.$f.orig"; done
+  run_setup "$p" --repo-url "$UP_F" --no-index
+  eq "t41 exit 0" 0 "$RC"
+  for f in $CARRIERS; do
+    eq "t41 $f: the block was added at the top" '<!-- BEGIN helix-constitution-inheritance (written by setup.sh; keep this block) -->' "$(head -n1 "$p/$f")"
+    n="$(grep -n -m1 '^<!-- END helix-constitution-inheritance -->$' "$p/$f" | cut -d: -f1)"
+    eq "t41 $f: original content kept below the block" "$(sha256sum <"$SB/t41.$f.orig")" "$(tail -n +$((n + 2)) "$p/$f" | sha256sum)"
+  done
+  check "t41 no checkout appeared at the dangling pointer's path constitution/" test ! -e "$p/constitution"
+  has "✓ CLAUDE.md inherits" && ok "t41 verification judges the written block" || nok "t41 verification names CLAUDE.md as inheriting after the write"
+  # a dangling @pointer alone (no heading) never counts either
+  local q; newp; q="$NEWP"; printf '@no/such/dir/CLAUDE.md\n' >"$q/CLAUDE.md"; run_setup "$q" --repo-url "$UP_F" --no-index
+  eq "t41 a dangling @pointer: block added at the top" '<!-- BEGIN helix-constitution-inheritance (written by setup.sh; keep this block) -->' "$(head -n1 "$q/CLAUDE.md")"
+  # a BEGIN marker without its END marker is not a block
+  local r; newp; r="$NEWP"; printf '<!-- BEGIN helix-constitution-inheritance (written by setup.sh; keep this block) -->\nhalf block\n' >"$r/CLAUDE.md"; run_setup "$r" --repo-url "$UP_F" --no-index
+  eq "t41 BEGIN without END is not a block: a complete block was added before it" 2 "$(grep -c '^<!-- BEGIN helix-constitution-inheritance' "$r/CLAUDE.md")"
+}
+t42_ref_branch_is_remote() {
+  echo "t42 F4: --ref <branch> means the branch of the upstream after the fetch, not a stale local branch"
+  local p tip; newp; p="$NEWP"; run_setup "$p" --repo-url "$SB/up_none.git" --no-index
+  advance_up up_none; tip="$(git -C "$SB/up_none.git" rev-parse main)"
+  check "t42 control: the local main of the checkout is stale" test "$(git -C "$p/submodules/constitution" rev-parse main)" != "$tip"
+  run_setup "$p" --no-index --ref main
+  eq "t42 exit 0" 0 "$RC"; eq "t42 the checkout reached the upstream main tip" "$tip" "$(git -C "$p/submodules/constitution" rev-parse HEAD)"
+  has "up to date" && nok "t42 false 'up to date' (the stale local branch was read)" || ok "t42 not reported up to date"
+  has "updated to" && ok "t42 reported as updated" || nok "t42 reported as updated"
+}
+t43_url_and_ref_dash() {
+  echo "t43 F5: a value starting with '-' is never a URL or a ref (option injection, e.g. --upload-pack)"
+  local p s0 v inj; newp; p="$NEWP"; s0="$(project_state "$p")"; inj="$SB/INJECTED"
+  for v in "--upload-pack=touch $inj;" "-x"; do
+    run_setup "$p" --repo-url "$v" --no-index
+    eq "t43 --repo-url '${v%% *}...' refused (exit 2)" 2 "$RC"; check "t43 nothing was executed through git" test ! -e "$inj"
+    run_setup "$p" "--repo-url=$v" --no-index
+    eq "t43 --repo-url='${v%% *}...' refused (exit 2)" 2 "$RC"; check "t43 (=form) nothing was executed through git" test ! -e "$inj"
+    run_setup "$p" --repo-url "$UP_F" --ref "$v" --no-index
+    eq "t43 --ref '${v%% *}...' refused (exit 2)" 2 "$RC"
+    run_setup "$p" --repo-url "$UP_F" "--ref=$v" --no-index
+    eq "t43 --ref='${v%% *}...' refused (exit 2)" 2 "$RC"
+    eq "t43 project unchanged" "$s0" "$(project_state "$p")"
+  done
+  has "starts with" && ok "t43 the message says why" || nok "t43 message"
+}
+t44_force_never_overrides() {
+  echo "t44 F6: --force-update never overrides the diverged / ahead guards and never stages a commit that is on no remote"
+  local p sub g0 L
+  # diverged, with the REAL-interface update.sh fixture (which would rebase)
+  newp; p="$NEWP"; sub="$p/submodules/constitution"; run_setup "$p" --repo-url "$UP_F" --no-index; git -C "$p" commit -q -m bind
+  git -C "$sub" -c user.name=t -c user.email=t@e commit -q --allow-empty -m "local unpushed"; L="$(git -C "$sub" rev-parse HEAD)"; g0="$(git -C "$p" ls-files -s -- submodules/constitution | awk '{print $2}')"
+  advance_up up_full; : >"$LOG"; run_setup "$p" --repo-url "$UP_F" --no-index --force-update
+  eq "t44 diverged+force: no update script ran" 0 "$(logc '^update')"
+  eq "t44 diverged+force: the local commit is still HEAD" "$L" "$(git -C "$sub" rev-parse HEAD)"
+  eq "t44 diverged+force: no gitlink to the unpushed commit staged" "$g0" "$(git -C "$p" ls-files -s -- submodules/constitution | awk '{print $2}')"
+  has "updated to" && nok "t44 diverged+force: false 'updated' claim" || ok "t44 diverged+force: no 'updated' claim"
+  has "--force-update does not override" && ok "t44 diverged+force: says the guard stays" || nok "t44 diverged+force message"
+  eq "t44 diverged+force: exit 0 (warning)" 0 "$RC"
+  # ahead, no update script (the fast-forward fallback)
+  newp; p="$NEWP"; sub="$p/submodules/constitution"; run_setup "$p" --repo-url "$SB/up_none.git" --no-index; git -C "$p" commit -q -m bind
+  git -C "$sub" -c user.name=t -c user.email=t@e commit -q --allow-empty -m "local unpushed"; L="$(git -C "$sub" rev-parse HEAD)"; g0="$(git -C "$p" ls-files -s -- submodules/constitution | awk '{print $2}')"
+  run_setup "$p" --repo-url "$SB/up_none.git" --no-index --force-update
+  eq "t44 ahead+force: the local commit is still HEAD" "$L" "$(git -C "$sub" rev-parse HEAD)"
+  eq "t44 ahead+force: no gitlink to the unpushed commit staged" "$g0" "$(git -C "$p" ls-files -s -- submodules/constitution | awk '{print $2}')"
+  has "updated to" && nok "t44 ahead+force: false 'updated' claim" || ok "t44 ahead+force: no 'updated' claim"
+  has "not touched" && ok "t44 ahead+force: says not touched" || nok "t44 ahead+force: message"
+  # F6 (gitlink): an update that leaves HEAD on a commit that is on no remote must not have its gitlink staged
+  newp; p="$NEWP"; run_setup "$p" --repo-url "$SB/up_us.git" --no-index; git -C "$p" commit -q -m bind; advance_up up_us
+  g0="$(git -C "$p" ls-files -s -- submodules/constitution | awk '{print $2}')"
+  HELIX_FIXTURE_UPD_LOCAL=1 run_setup "$p" --repo-url "$SB/up_us.git" --no-index
+  eq "t44 a commit on no remote: its gitlink is not staged" "$g0" "$(git -C "$p" ls-files -s -- submodules/constitution | awk '{print $2}')"
+  has "NOT staged" && ok "t44 a commit on no remote: says so" || nok "t44 a commit on no remote: message"
+  # control: --force-update on an up-to-date checkout still runs the update step
+  newp; p="$NEWP"; run_setup "$p" --repo-url "$SB/up_full.git" --no-index; : >"$LOG"; run_setup "$p" --repo-url "$SB/up_full.git" --no-index --force-update
+  eq "t44 control: up to date + force: update.sh runs" 1 "$(logc '^update\.sh --root')"
+}
+t45_symlink_order() {
+  echo "t45 F7: a symlinked carrier does not depend on processing order (run 1 equals run 2, no duplicated warnings)"
+  local p w1 w2 o1 o2 r1 r2; newp; p="$NEWP"; printf '# Agents\n' >"$p/AGENTS.md"; git -C "$p" add AGENTS.md; git -C "$p" commit -q -m agents; ln -s AGENTS.md "$p/CLAUDE.md"
+  run_setup "$p" --repo-url "$UP_F" --no-index; r1="$RC"; o1="$OUT"
+  run_setup "$p" --repo-url "$UP_F" --no-index; r2="$RC"; o2="$OUT"
+  eq "t45 run 1 exit 0" 0 "$r1"; eq "t45 run 2 exit 0" 0 "$r2"
+  w1="$(grep '^  !' <<<"$o1" | sort)"; w2="$(grep '^  !' <<<"$o2" | sort)"
+  eq "t45 the warnings of run 1 and run 2 are identical" "$w1" "$w2"
+  eq "t45 run 1 has no duplicated warning" "" "$(grep '^  !' <<<"$o1" | sort | uniq -d)"
+  eq "t45 the verdict line is identical" "$(grep 'SETUP VERDICT' <<<"$o1")" "$(grep 'SETUP VERDICT' <<<"$o2")"
+  check "t45 CLAUDE.md is still a link" test -L "$p/CLAUDE.md"
+}
+t46_fresh_ref() {
+  echo "t46 F8: a fresh install with --ref <real upstream branch> works; a failed ref leaves nothing staged"
+  local p tip s0 q; newp; p="$NEWP"; run_setup "$p" --repo-url "$SB/up_dev.git" --no-index --ref dev
+  tip="$(git -C "$SB/up_dev.git" rev-parse dev)"
+  eq "t46 --ref dev: exit 0" 0 "$RC"; eq "t46 --ref dev: the checkout is the dev tip" "$tip" "$(git -C "$p/submodules/constitution" rev-parse HEAD)"
+  eq "t46 --ref dev: the staged gitlink is the dev tip" "$tip" "$(git -C "$p" ls-files -s -- submodules/constitution | awk '{print $2}')"
+  newp; q="$NEWP"; s0="$(project_state "$q")"
+  run_setup "$q" --repo-url "$SB/up_dev.git" --no-index --ref no-such-ref
+  eq "t46 unknown ref: exit 1" 1 "$RC"; has "does not exist" && ok "t46 unknown ref named" || nok "t46 unknown ref message"
+  eq "t46 unknown ref: the project is exactly as before (no staged half-added submodule, no .gitmodules)" "$s0" "$(project_state "$q")"
+  check "t46 unknown ref: nothing left in .git/modules" test -z "$(ls -A "$q/.git/modules" 2>/dev/null)"
+  eq "t46 unknown ref: git status clean" "" "$(git -C "$q" status --porcelain)"
+  # the same, with a tracked .gitmodules that already existed
+  newp; q="$NEWP"; git -C "$q" -c protocol.file.allow=always submodule add -q "file://$SB/nest_a.git" third/a >/dev/null 2>&1; git -C "$q" commit -q -m "other submodule"; s0="$(project_state "$q")"
+  run_setup "$q" --repo-url "$SB/up_dev.git" --no-index --ref no-such-ref
+  eq "t46 pre-existing .gitmodules: exit 1" 1 "$RC"; eq "t46 pre-existing .gitmodules: the project is exactly as before" "$s0" "$(project_state "$q")"
+  # and then a good run still works (no leftover that blocks a retry)
+  run_setup "$q" --repo-url "$SB/up_dev.git" --no-index --ref dev
+  eq "t46 retry after the failure: exit 0" 0 "$RC"; eq "t46 retry: dev tip" "$tip" "$(git -C "$q/submodules/constitution" rev-parse HEAD)"
+}
+t47_manifest_truthful() {
+  echo "t47 F10: helix-deps.yaml is shown as verified only when it was verified"
+  local p; newp; p="$NEWP"; printf 'schema_version: 1\ndeps: []\n' >"$p/helix-deps.yaml"; git -C "$p" add helix-deps.yaml; git -C "$p" commit -q -m manifest
+  run_setup "$p" --repo-url "$UP_F" --no-index
+  eq "t47 no verifier in the constitution: exit 0" 0 "$RC"
+  has "✓ helix-deps.yaml" && nok "t47 a ✓ for a manifest nobody validated" || ok "t47 no ✓ without validation"
+  has "not verified" && ok "t47 says it was not verified" || nok "t47 not-verified note"
+  local q; newp; q="$NEWP"; run_setup "$q" --repo-url "$UP_F" --no-index
+  has "✓ helix-deps.yaml" && nok "t47 a ✓ for a missing manifest with no verifier" || ok "t47 no ✓ for 'unavailable'"
+  local r; newp; r="$NEWP"; printf 'schema_version: 1\ndeps: []\n' >"$r/helix-deps.yaml"; git -C "$r" add helix-deps.yaml; git -C "$r" commit -q -m manifest; : >"$LOG"
+  run_setup "$r" --repo-url "$SB/up_ver.git" --no-index
+  eq "t47 verifier + valid manifest: exit 0" 0 "$RC"; has "✓ helix-deps.yaml: present and valid" && ok "t47 ✓ only after the validation passed" || nok "t47 validated ✓"
+  eq "t47 the verifier was called with --validate-file" 1 "$(logc '^verifier --validate-file')"
+  local s; newp; s="$NEWP"; printf 'bogus\n' >"$s/helix-deps.yaml"; git -C "$s" add helix-deps.yaml; git -C "$s" commit -q -m manifest
+  HELIX_FIXTURE_VALIDATE_RC=1 run_setup "$s" --repo-url "$SB/up_ver.git" --no-index
+  eq "t47 verifier says invalid: exit 5" 5 "$RC"; has "✗ helix-deps.yaml" && ok "t47 an invalid existing manifest is a failure" || nok "t47 invalid manifest"
+}
+t48_no_hook_both_paths() {
+  echo "t48 F11 / RV6: both update paths pass --no-hook (setup itself runs the hook installer afterwards), with and without --skip-hooks"
+  local c p
+  for c in "" "--skip-hooks"; do
+    newp; p="$NEWP"; run_setup "$p" --repo-url "$SB/up_uc.git" --no-index $c; : >"$LOG"; advance_up up_uc
+    run_setup "$p" --no-index $c
+    eq "t48 [${c:-plain}] update_constitution.sh path: exit 0" 0 "$RC"
+    eq "t48 [${c:-plain}] update_constitution.sh got --no-hook" 1 "$(grep -c '^update_constitution\.sh .*--no-hook' "$LOG")"
+    newp; p="$NEWP"; run_setup "$p" --repo-url "$SB/up_us.git" --no-index $c; : >"$LOG"; advance_up up_us
+    run_setup "$p" --no-index $c
+    eq "t48 [${c:-plain}] update.sh path got --no-hook" 1 "$(grep -c '^update\.sh .*--no-hook' "$LOG")"
+  done
+}
+t49_foreign_submodule_left_alone() {
+  echo "t49 RV10: a CHECKED-OUT submodule that is named like the constitution but is not it is left alone"
+  mkdir -p "$SB/t49"; local w="$SB/t49/legal.work" p before after
+  git init -q "$w"; printf '# Our company constitution (bylaws)\n' >"$w/README.md"; git -C "$w" add -A; git -C "$w" commit -q -m bylaws; git clone -q --bare "$w" "$SB/t49/constitution.git"
+  newp; p="$NEWP"; git -C "$p" -c protocol.file.allow=always submodule add -q "$SB/t49/constitution.git" docs/constitution >/dev/null 2>&1; git -C "$p" commit -q -m "bylaws submodule"
+  before="$(tree_fingerprint "$p/docs/constitution")"
+  run_setup "$p" --repo-url "$UP_F" --no-index
+  eq "t49 exit 0" 0 "$RC"; check "t49 the real constitution was installed at submodules/constitution" test -f "$p/submodules/constitution/Constitution.md"
+  after="$(tree_fingerprint "$p/docs/constitution")"; eq "t49 the bylaws submodule is byte-identical" "$before" "$after"
+  check "t49 no carrier points into docs/constitution" bash -c '! grep -rq "docs/constitution" "$1"/CLAUDE.md "$1"/AGENTS.md' _ "$p"
+}
+t50_insecure_refused() {
+  echo "t50 RV9: http:// and git:// URLs are refused without --allow-insecure-url"
+  local p u s0; newp; p="$NEWP"; s0="$(project_state "$p")"
+  for u in "http://example.invalid/x.git" "git://example.invalid/x.git"; do
+    run_setup "$p" --repo-url "$u" --no-index
+    eq "t50 $u refused (exit 2)" 2 "$RC"; has "refusing insecure URL" && ok "t50 $u: says why" || nok "t50 $u message"
+  done
+  eq "t50 project unchanged" "$s0" "$(project_state "$p")"
+  run_setup "$p" --repo-url "http://example.invalid/x.git" --no-index --allow-insecure-url
+  eq "t50 control: with the flag the URL is tried (unreachable: exit 1, not 2)" 1 "$RC"
+}
+t51_sigterm_reaches_child() {
+  echo "t51 SIGTERM during a long child is forwarded to it and the exit is 143"
+  local p pidf="$SB/t51.pids" out="$SB/t51.out" spid cpid zpid i t0; newp; p="$NEWP"; rm -f -- "${pidf:?}" "${SB:?}/t51.bash"
+  ( cd "$p" || exit 1; HELIX_FIXTURE_HOOK_SLEEP=30 HELIX_FIXTURE_PIDFILE="$pidf" PATH="$SAFE_PATH" bash -s -- --repo-url "$UP_F" --no-index <"$SETUP" >"$out" 2>&1 & echo $! >"$SB/t51.bash" )
+  for i in $(seq 1 150); do [ -s "$pidf" ] && break; sleep 0.2; done
+  spid="$(cat "$SB/t51.bash" 2>/dev/null)"
+  check "t51 control: the slow hook installer is running" test -s "$pidf"
+  case "$spid" in ''|*[!0-9]*|0|1) nok "t51 no valid pid"; return ;; esac
+  read -r cpid zpid <"$pidf" || true
+  case "$cpid$zpid" in ''|*[!0-9]*) kill -TERM "$spid" 2>/dev/null; nok "t51 no valid child pids"; return ;; esac
+  t0=$SECONDS; kill -TERM "$spid" 2>/dev/null
+  for i in $(seq 1 75); do kill -0 "$spid" 2>/dev/null || break; sleep 0.2; done
+  check "t51 setup.sh exited soon after TERM" bash -c '! kill -0 "$1" 2>/dev/null' _ "$spid"
+  sleep 1
+  check "t51 the running hook-installer child is gone (TERM was forwarded)" bash -c '! kill -0 "$1" 2>/dev/null' _ "$cpid"
+  check "t51 its sleep is gone too" bash -c '! kill -0 "$1" 2>/dev/null' _ "$zpid"
+  grep -q 'interrupted' "$out" && ok "t51 honest message" || nok "t51 message"
+  [ $((SECONDS - t0)) -le 20 ] && ok "t51 within 20 s ($((SECONDS - t0)) s)" || nok "t51 took $((SECONDS - t0)) s"
+  kill -KILL "$cpid" "$zpid" 2>/dev/null || true
+}
+t52_site_census() {
+  echo "t52 census (an instrument, not behaviour proof): every git site on the submodule, every URL site and every child call goes through the shared mechanism"
+  local f="$SETUP"
+  eq "t52 control (+): the wrapper definition is found" 1 "$(grep -c 'hs_subgit()' "$f")"
+  eq "t52 control (-): a fabricated site is not found" 0 "$(grep -c 'git -C "\$NO_SUCH_VARIABLE_XYZ"' "$f")"
+  eq "t52 no raw git -C \"\$SUB\" outside the wrapper" 0 "$(grep -v '^[[:space:]]*#' "$f" | grep -c 'git -C "\$SUB"')"
+  eq "t52 no raw git -C \"\$ROOT/\$SUBREL\"" 0 "$(grep -v '^[[:space:]]*#' "$f" | grep -c 'git -C "\$ROOT/\$SUBREL"')"
+  eq "t52 every ls-remote carries -- before the URL" 0 "$(grep -v '^[[:space:]]*#' "$f" | grep 'ls-remote' | grep -vc 'ls-remote --exit-code -- ')"
+  eq "t52 every submodule add carries -- before the URL" 0 "$(grep -v '^[[:space:]]*#' "$f" | grep 'hs_to .* submodule add' | grep -vc 'submodule add --quiet -- ')"
+  eq "t52 the scaffold and validate calls read no stdin" 0 "$(grep -v '^[[:space:]]*#' "$f" | grep -E -- 'verify_helix_deps|"\$ver"' | grep -E -- '--scaffold|--validate-file' | grep -vc '</dev/null')"
+  eq "t52 no unconditional popd after a pushd that may have failed" 0 "$(grep -v '^[[:space:]]*#' "$f" | grep -c '; popd')"
+  eq "t52 no subshell hides a child from the signal handler" 0 "$(grep -v '^[[:space:]]*#' "$f" | grep -c '(cd "\$ROOT" &&')"
+}
+ALL="t01_fresh_install t02_idempotent t03_uptodate_no_update t04_behind_update_paths t05_missing_files_only_existing_parents t06_prepend_preserves t07_existing_inheritance_untouched t08_nongit t09_pipe_and_subdir t10_truncation t11_indexing t12_no_index_on_failed_verification t13_dry_run t14_no_secrets t15_determinism t16_mirrors_offline t17_refuse_constitution_repo t18_modes t19_existing_other_path t20_install_sh t21_table_parity t22_real_scripts t22b_standin_hook_installer t23_target_ahead_of_tag t24_real_update_sh t25_identity t26_url_credentials t28_symlinked_carrier t29_stdin_not_blocking t30_staging t31_ambient_mode t32_pointer_resolves t33_carrier_list t34_bom_and_endings t35_install_version_message t36_verification_is_real t37_pipe_drain t38_ref_target t36b_declared_unreachable t25b_unused_lookalike t39_vendored_copy t40_identity_by_content t41_inherit_structural t42_ref_branch_is_remote t43_url_and_ref_dash t44_force_never_overrides t45_symlink_order t46_fresh_ref t47_manifest_truthful t48_no_hook_both_paths t49_foreign_submodule_left_alone t50_insecure_refused t51_sigterm_reaches_child t52_site_census"
 for t in $ALL; do
   short="${t%%_*}"
   if [ -n "${SETUP_TESTS:-}" ]; then case " $SETUP_TESTS " in *" $short "*) ;; *) continue ;; esac; fi

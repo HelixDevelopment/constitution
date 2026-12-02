@@ -18,7 +18,7 @@ only=" $* "; onlyn=$#
 runt() { (cd "$repo" && SETUP_UNDER_TEST="$1" SETUP_TESTS="$2" TMPDIR="$out" timeout 1500 bash tests/install/test_setup_script.sh >"$out/o.$3.txt" 2>&1); }
 cp "$src" "$repo/scripts/zz_control.sh"
 echo "# control: the unmutated copy must pass"
-CTRL_TESTS="t01 t02 t04 t05 t06 t07 t08 t09 t10 t12 t13 t16 t18 t19 t20 t23 t25 t25b t26 t28 t30 t31 t34 t36 t36b t37 t38"
+CTRL_TESTS="t01 t02 t04 t05 t06 t07 t08 t09 t10 t12 t13 t16 t18 t19 t20 t23 t25 t25b t26 t28 t29 t30 t31 t34 t36 t36b t37 t38 t39 t40 t41 t42 t43 t44 t45 t46 t47 t48 t49 t50 t51 t52"
 if runt "$repo/scripts/zz_control.sh" "$CTRL_TESTS" ctrl; then echo "  ok   control"; else echo "  FAIL control (the mutants below mean nothing)"; tail -12 "$out/o.ctrl.txt"; exit 2; fi
 killed=0; surv=0; n=0
 mut() { # id name tests old new
@@ -46,10 +46,10 @@ mut R1 "symlink handling removed (writes over a symlinked carrier)" "t28" '  HS_
   if [ -L "$f" ]; then' '  HS_CARRIER_NOTE=""
   if false; then'
 mut R3 "carrier inheritance verification always passes" "t36 t28" 'else chk bad "$name does not inherit $SUBREL/$name"; fi' 'else chk ok "$name"; fi'
-mut R4 "installed-hooks --check-only verification always passes" "t36" '|| chk bad "installed hooks differ from the constitution (setup.sh --check-only)"' '|| chk ok "x"'
+mut R4 "installed-hooks --check-only verification always passes" "t36" '|| chk bad "installed hook files differ from the constitution'"'"'s sources (setup.sh --check-only)"' '|| chk ok "x"'
 mut R5 "nested-submodule verification always passes" "t36" '|| chk bad "$miss mandatory nested submodule(s) not initialised"' '|| chk ok "x"'
 mut R6 "a failing init of the declared constitution is ignored" "t36b" 'nothing else was changed"; return 1; fi ;;' 'nothing else was changed"; fi ;;'
-mut R7 "update target ignores --ref" "t38" 'if [ -n "$REF" ]; then target="$(git -C "$SUB" rev-parse --verify -q "$REF^{commit}"' 'if false; then target="$(git -C "$SUB" rev-parse --verify -q "$REF^{commit}"'
+mut R7 "update target ignores --ref" "t38" 'if [ -n "$REF" ]; then target="$(hs_resolve_ref "$REF" || true)"' 'if false; then target="$(hs_resolve_ref "$REF" || true)"'
 mut R8 "drain of the piped remainder removed" "t37" '  timeout 2 cat >/dev/null 2>&1 || true' '  true'
 mut O1 "update gets no explicit target (S1)" "t23" 'ucargs+=(--ref "$target")' ':'
 mut O2 "constitution found by URL substring (S3)" "t25 t25b" 'hs_name_is_const "${p##*/}" || hs_name_is_const "$url" || continue' 'case "$p $url" in *onstitution*) ;; *) continue ;; esac'
@@ -57,8 +57,34 @@ mut O3 "URL credentials accepted (S4)" "t26" 'hs_url_has_userinfo "$u" && {' 'fa
 mut O4 "files staged even with unrelated edits (S8)" "t30" 'if [ "$created" = 1 ] || { [ "$tracked" = 1 ] && [ "$dirty" = 0 ]; }; then' 'if true; then'
 mut O5 "ambient HELIX_SETUP_MODE read again (S9)" "t31" 'case "${HELIX_SETUP_INTERNAL_MODE:-}" in' 'case "${HELIX_SETUP_INTERNAL_MODE:-${HELIX_SETUP_MODE:-}}" in'
 mut O6 "BOM no longer kept first (S12)" "t34" "if [ \"\$bom\" = 1 ]; then printf '\\357\\273\\277'; fi" ':'
-mut O7 "update result not verified against the target (S1)" "t23" 'elif git -C "$SUB" merge-base --is-ancestor "$target" HEAD 2>/dev/null; then reached=1' 'elif true; then reached=1'
+mut O7 "update result not verified against the target (S1)" "t23" 'elif hs_subgit 30 merge-base --is-ancestor "$target" HEAD >/dev/null 2>&1; then reached=1' 'elif true; then reached=1'
 mut O8 "update.sh used without checking its flags (S2)" "t04 t24" 'if [ -z "$REF" ] && [ -f "$us" ] && hs_update_sh_capable "$us"; then' 'if [ -z "$REF" ] && [ -f "$us" ]; then'
+# ── review round 3: one mutant per structural mechanism, plus the four survivors of round 2 ──
+mut RV4 "a terminal on stdin is drained for 2 s (the pipe-only guard removed)" "t29" '  [ -p /dev/stdin ] || return 0' '  true'
+mut RV6 "update_constitution.sh path loses --no-hook" "t48" 'local -a ucargs=(--project-root "$ROOT" --no-hook)' 'local -a ucargs=(--project-root "$ROOT")'
+mut RV9 "http:// and git:// URLs accepted without the flag" "t50" 'case "$u" in http://*|git://*) [ "$INSECURE" = 1 ] ||' 'case "$u" in NO-SUCH-SCHEME://*) [ "$INSECURE" = 1 ] ||'
+mut RV10 "a checked-out foreign submodule named constitution is taken over" "t49" 'if [ -d "$root/$p" ] && [ -n "$(ls -A "$root/$p" 2>/dev/null)" ]; then continue; fi' 'if false; then continue; fi'
+mut F1 "a vendored copy is taken for a repository of its own" "t39" '  [ "$p" = "$d" ]' '  true'
+mut F2 "identity read from both files at once (path headers count)" "t40" 'hd="$(head -n 8 -- "$1/$f" 2>/dev/null || true)"' 'hd="$(head -n 8 -- "$1/CLAUDE.md" "$1/Constitution.md" 2>/dev/null || true)"'
+mut F3a "a heading alone counts as inheritance" "t41 t07" '  [ -n "$sub" ] || return 1
+  subp=' '  grep -qE "^##[[:space:]]+INHERITED FROM" "$f" 2>/dev/null && return 0
+  [ -n "$sub" ] || return 1
+  subp='
+mut F3b "a pointer that does not resolve counts as inheritance" "t41" '    [ -d "$ptr" ] && [ "$(cd "$ptr" 2>/dev/null && pwd -P)" = "$subp" ] && return 0' '    return 0'
+mut F4 "a stale local branch wins over the remote branch" "t42 t46" '"refs/remotes/origin/$r^{commit}"' '"refs/heads/$r^{commit}"'
+mut F5 "a value starting with a dash is accepted" "t43" 'case "$2" in -*) printf' 'case "$2" in --never-*) printf'
+mut F5b "ls-remote loses the -- before the URL" "t52" 'ls-remote --exit-code -- "$1"' 'ls-remote --exit-code "$1"'
+mut F6 "--force-update overrides the ahead / diverged guards" "t44" '{ [ "$FORCE_UPD" = 1 ] && [ "$ustate" = uptodate ]; }' '[ "$FORCE_UPD" = 1 ]'
+mut F6b "a gitlink to a commit on no remote is staged" "t44" 'if hs_on_remote; then git -C "$ROOT" add' 'if true; then git -C "$ROOT" add'
+mut F7 "carriers processed in list order (symlinks not last)" "t45" '  hs_order_carriers "$ROOT"
+  for name in "${HS_ORDERED[@]}"; do
+    [ -f "$SUB/$name" ] || { hs_say' '  for name in "${HS_CARRIERS[@]}"; do
+    [ -f "$SUB/$name" ] || { hs_say'
+mut F8 "a failed fresh --ref leaves the half-added submodule" "t46" '            hs_rollback_add "$ROOT" "$SUBREL" "$gm_pre" "$mod_pre" "$dir_pre" "$par_pre"
+' ''
+mut F8b "the rollback removes a .gitmodules that already existed" "t46" 'if [ "$gm_pre" = 0 ]; then git -C "$root" rm -f -q --cached' 'if true; then git -C "$root" rm -f -q --cached'
+mut F10 "an existing manifest is reported valid without validation" "t47" 'if hs_in "$ROOT" hs_to 120 bash "$ver" --validate-file helix-deps.yaml </dev/null >/dev/null 2>&1; then MANIFEST="present-valid"' 'if true; then MANIFEST="present-valid"'
+mut SG "TERM is not forwarded to the running child" "t51" '*) kill -TERM "$c" 2>/dev/null || true; wait "$c" 2>/dev/null || true ;; esac' '*) : ;; esac'
 echo "mutants: killed $killed survived $surv"
 [ "$surv" -eq 0 ] && { echo "MUTANTS: PASS"; exit 0; }
 echo "MUTANTS: FAIL"; exit 1
