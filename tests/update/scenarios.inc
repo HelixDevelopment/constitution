@@ -466,6 +466,16 @@ sc_lock_fd() { # F9: children never inherit the lock fd: a daemon a hook leaves 
   rm -f "$hd/reference-transaction"; advance main root.txt "root v5" "root: v5"; run_upd --only .
   eq "lock_fd(ref hook): next run not refused" 0 "$RC"; hasnt "lock_fd(ref hook): no lock message" "holds the lock" "$OUT"
   kill "$(cat "$S/rsleeper.pid" 2>/dev/null)" 2>/dev/null
+  # and through a READ step run in the main shell (g): the user's clean filter, run by `git status` on a file whose stat
+  # data changed, leaves a daemon (since round 5 every hook-running WRITE runs inside the publish child, so this read is
+  # what still exercises g's own fd close)
+  printf '#!/bin/sh\n[ -e "%s/fsleeper.pid" ] || { sleep 20 >/dev/null 2>&1 </dev/null & echo $! >"%s/fsleeper.pid"; }\ncat\n' "$S" "$S" >"$S/fclean.sh"; chmod +x "$S/fclean.sh"
+  git -C "$W" config filter.dmn.clean "$S/fclean.sh"; printf 'shared.txt filter=dmn\n' >>"$W/.git/info/attributes"
+  advance main root.txt "root v6" "root: v6"; touch -d '2001-01-01' "$W/shared.txt"; run_upd --only .
+  eq "lock_fd(read filter): run ok" 0 "$RC"; check "lock_fd(read filter): filter daemon started" test -s "$S/fsleeper.pid"
+  advance main root.txt "root v7" "root: v7"; run_upd --only .
+  eq "lock_fd(read filter): next run not refused" 0 "$RC"; hasnt "lock_fd(read filter): no lock message" "holds the lock" "$OUT"
+  kill "$(cat "$S/fsleeper.pid" 2>/dev/null)" 2>/dev/null
 }
 sc_lock_fallback() { # F14/F10: mkdir lock when flock is missing: stale pid reclaimed, live pid refused, empty dir reclaimed after a grace
   mkworld; advance main root.txt "root v2" "root: v2"
