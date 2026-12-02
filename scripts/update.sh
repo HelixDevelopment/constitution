@@ -961,13 +961,16 @@ vbr_update() {
         vbr_cleanup; return
       fi
     fi
-    vbr_cleanup
+    # the temporary worktree (and, in dry-run, its object directory holding the result commit) stays until the collision
+    # check below has read the result: a read of an object that was already removed is an error, never "no collision"
   else
     result=$(g "$d" rev-parse -q --verify "$TARGET" 2>/dev/null)
   fi
-  [ -n "$result" ] || { rec "$rel" FAILED "could not read the verified result; nothing changed"; return; }
+  [ -n "$result" ] || { vbr_cleanup; rec "$rel" FAILED "could not read the verified result; nothing changed"; return; }
   # 4. untracked files in the way
-  cap coll untracked_collisions "$d" "$pre" "$result" || { rec "$rel" FAILED "cannot tell whether untracked files are in the way, nothing changed"; return; }
+  local ccrc; cap coll untracked_collisions "$d" "$pre" "$result"; ccrc=$?
+  vbr_cleanup
+  [ "$ccrc" = 0 ] || { rec "$rel" FAILED "cannot tell whether untracked files are in the way, nothing changed"; return; }
   if [ -n "$coll" ]; then
     rec "$rel" CONFLICT "untracked files would be overwritten by the update: ${coll//$'\n'/, }; nothing changed"
     blk "$rel" blocked "$(join_files "$coll")" "$d" "$pre" "$on"

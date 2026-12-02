@@ -1152,7 +1152,7 @@ sc_switch_fails_dirty_back() { # H/RM7, RM11: the switch fails, and a file is ed
   has "switch_fails_dirty_back: the stash holds the change" "my uncommitted" "$(git -C "$W" stash show -p 2>/dev/null)"
 }
 sc_olddirty() { # H/RM2: the old checkout of a moved submodule has uncommitted changes: the new path is not initialised
-  mkworld; local f w; f=$(git -C "$W/own" ls-files | head -1); printf 'precious uncommitted edit\n' >>"$W/own/$f"
+  mkworld; local f w; f=$(git -C "$W/own" ls-files -s | awk '$1=="100644" && $4!=".gitmodules"{print $4; exit}'); printf 'precious uncommitted edit\n' >>"$W/own/$f"
   w=$(mktemp -d "$S/mv.XXXXXX"); git clone -q --recursive "$R/main.git" "$w/c" 2>/dev/null
   mkdir -p "$w/c/lib"; git -C "$w/c" mv own lib/own; tick; git -C "$w/c" commit -q -m "move own to lib/own"; git -C "$w/c" push -q origin HEAD:main
   run_upd
@@ -1191,7 +1191,7 @@ sc_sig_gitdir_check() { # sweep guard (a signal during a $(…) read that decide
   # keeps git's output but returns 143; every read there is fail-closed, so the init is never decided on it. Passes on the
   # round-4 script too (no RED: a guard that the fail-closed reads stay fail-closed under a signal)
   command -v python3 >/dev/null 2>&1 || { ok "sig_gitdir_check: skipped (no python3)"; return; }
-  mkworld; local f w rg; f=$(git -C "$W/own" ls-files | head -1); printf 'precious uncommitted edit\n' >>"$W/own/$f"
+  mkworld; local f w rg; f=$(git -C "$W/own" ls-files -s | awk '$1=="100644" && $4!=".gitmodules"{print $4; exit}'); printf 'precious uncommitted edit\n' >>"$W/own/$f"
   w=$(mktemp -d "$S/mv.XXXXXX"); git clone -q --recursive "$R/main.git" "$w/c" 2>/dev/null
   mkdir -p "$w/c/lib"; git -C "$w/c" mv own lib/own; tick; git -C "$w/c" commit -q -m "move own to lib/own"; git -C "$w/c" push -q origin HEAD:main
   rg=$(command -v git); mkdir -p "$S/shim"
@@ -1298,7 +1298,7 @@ sc_final_check() { # §11.4.276(C): one probe per write site; each is the one th
   command -v python3 >/dev/null 2>&1 || { ok "final_check: skipped (no python3)"; return; }
   local w pat nth want idx
   for w in A B D; do
-    case "$w" in A) pat="--walk-reflogs --count refs/stash"; nth=1; want="stopped after the check; nothing changed" ;;
+    case "$w" in A) pat="rev-parse -q --verify refs/stash"; nth=1; want="stopped after the check; nothing changed" ;;
                  B) pat="symbolic-ref -q --short HEAD"; nth=2; want="stopped before the move; nothing changed" ;;
                  D) pat="submodule update --init"; nth=1; want="stopped before the initialisation; nothing changed" ;; esac
     _sweep_world "$w"; _sweep_shim ":"; : >"$S/calls"; PATH="$S/shim:$PATH" run_upd_pg $SW_ARGS
@@ -1354,7 +1354,7 @@ sc_init_sig() { # F2: a signal while the saved git directory is read (git-path, 
 }
 sc_old_noaccess() { # F4: the old checkout of a moved submodule exists but cannot be entered (mode 000): never treated as absent
   [ "$(id -u)" -ne 0 ] || { ok "old_noaccess: skipped (running as root: mode 000 does not stop it)"; return; }
-  mkworld; local f w; f=$(git -C "$W/own" ls-files | head -1); printf 'precious uncommitted edit\n' >>"$W/own/$f"
+  mkworld; local f w; f=$(git -C "$W/own" ls-files -s | awk '$1=="100644" && $4!=".gitmodules"{print $4; exit}'); printf 'precious uncommitted edit\n' >>"$W/own/$f"
   w=$(mktemp -d "$S/mv.XXXXXX"); git clone -q --recursive "$R/main.git" "$w/c" 2>/dev/null
   mkdir -p "$w/c/lib"; git -C "$w/c" mv own lib/own; tick; git -C "$w/c" commit -q -m "move own to lib/own"; git -C "$w/c" push -q origin HEAD:main
   chmod 000 "$W/own"; run_upd; chmod 755 "$W/own"
@@ -1509,8 +1509,16 @@ sc_gitdir_head_bad() { # NM7: the HEAD of the saved git directory cannot be read
 sc_old_status_bad() { # NM8: the status of the old checkout of a moved submodule cannot be read (corrupt index): not initialised
   mkworld; local w; w=$(mktemp -d "$S/mv.XXXXXX"); git clone -q --recursive "$R/main.git" "$w/c" 2>/dev/null
   mkdir -p "$w/c/lib"; git -C "$w/c" mv own lib/own; tick; git -C "$w/c" commit -q -m "move own to lib/own"; git -C "$w/c" push -q origin HEAD:main
-  printf 'not an index\n' >"$W/.git/modules/own/index"
-  run_upd
+  # the status read of the OLD checkout fails (exit 128): only that call (a corrupt index would fail every read of the repository
+  # earlier, and the run would stop before this check: a stronger refusal, but not this path)
+  local rg; rg=$(command -v git); mkdir -p "$S/shim"
+  cat >"$S/shim/git" <<SH
+#!/bin/sh
+case " \$* " in *" -C $W/own status --porcelain --ignore-submodules=all --untracked-files=no"*) echo "fatal: simulated failure" >&2; exit 128 ;; esac
+exec "$rg" "\$@"
+SH
+  chmod +x "$S/shim/git"
+  RUNPATH="$S/shim:$PATH" run_upd
   has "old_status_bad: lib/own SKIPPED" "SKIPPED" "$OUT"; has "old_status_bad: says the status could not be read" "could not be read" "$OUT"
   check "old_status_bad: lib/own not initialised" test ! -e "$W/lib/own/.git"
 }
