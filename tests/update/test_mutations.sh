@@ -49,7 +49,7 @@ mutate leaks_userinfo sanitiser "-e 's#(://)[^/@[:space:]]*@#\\1#g'" "-e 's#NOPE
 # ── verify-before-rewrite (N1a/N2/NM3) ──
 mutate VBR_rebase_in_user_tree conflict 'GIT_LFS_SKIP_SMUDGE=1 xg 1 "$VWT" "${rcfg[@]}" rebase --no-autostash' 'GIT_LFS_SKIP_SMUDGE=1 xg 1 "$d" "${rcfg[@]}" rebase --no-autostash'
 mutate VBR_no_dirty_check stash_conflict 'if [ "$sarc" -ne 0 ] || [ -n "$files" ]; then' 'if false; then'
-mutate VBR_dirty_without_worktree vbr_dirty 'if [ "$cls" = REBASE ] || [ -n "$dirty" ]; then
+mutate VBR_dirty_without_worktree dirty_autostash 'if [ "$cls" = REBASE ] || [ -n "$dirty" ]; then
     VTMP=' 'if [ "$cls" = REBASE ]; then
     VTMP='
 mutate VBR_no_collision_check vbr_untracked 'coll=$(untracked_collisions "$d" "$pre" "$result")' 'coll=""'
@@ -58,7 +58,7 @@ mutate MA_cas_fail_no_restore abort_unrestored 'AP_MSG="could not move HEAD: $(s
 mutate HM_no_head_precheck head_moved '[ "$cur" = "$pre" ] || { AP_MSG="HEAD moved' 'true || { AP_MSG="HEAD moved'
 mutate HM_no_precheck_no_cas head_moved '[ "$cur" = "$pre" ] || { AP_MSG="HEAD moved' 'true || { AP_MSG="HEAD moved' \
   'update-ref -m "update.sh: onto $on" HEAD "$res" "$pre"' 'update-ref -m "update.sh: onto $on" HEAD "$res"'
-mutate HM_cas_only head_moved 'update-ref -m "update.sh: onto $on" HEAD "$res" "$pre"' 'update-ref -m "update.sh: onto $on" HEAD "$res"'
+mutate HM_cas_only head_moved_cas 'update-ref -m "update.sh: onto $on" HEAD "$res" "$pre"' 'update-ref -m "update.sh: onto $on" HEAD "$res"'
 mutate EVIL_merge_verify_removed merge_evil 'if [ -z "$expect" ] || [ "$ptree" != "$expect" ]; then' 'if false; then'
 mutate DV_objects_written dry_verify 'OBJENV=(GIT_OBJECT_DIRECTORY="$VTMP/objects" GIT_ALTERNATE_OBJECT_DIRECTORIES="$robj")' 'OBJENV=()'
 mutate DV_no_verification dry_verify 'if [ "$cls" = REBASE ] || [ -n "$dirty" ]; then
@@ -72,7 +72,7 @@ mutate INT_not_recorded sigint_hookfree 'on_signal() { INTERRUPTED=1; }' 'on_sig
 mutate INT_no_trap sigint 'trap on_signal INT TERM HUP' 'trap - INT TERM HUP'
 mutate INT_no_kill_group sigint 'then killed=1; kill_group "$pid"; fi' 'then killed=1; fi'
 mutate INT_no_kill_group_term interrupt 'then killed=1; kill_group "$pid"; fi' 'then killed=1; fi'
-mutate INT_no_own_group sigint '  set -m
+mutate INT_no_own_group sigint_init '  set -m
   if declare -F' '  :
   if declare -F'
 mutate INT_rebase_check_ignored sigint_hookfree 'if [ "$INTERRUPTED" = 1 ]; then vbr_cleanup; rec "$rel" INTERRUPTED "stopped during the rebase check' 'if false; then vbr_cleanup; rec "$rel" INTERRUPTED "stopped during the rebase check'
@@ -98,7 +98,7 @@ mutate SD_chmod_user_dir state_dir '[ "$user" = 1 ] || chmod 700 -- "$base"' 'ch
 mutate SD_eager_snapshot state_dir 'SNAP="$STATE_DIR/$(date -u +%Y%m%dT%H%M%SZ)-$$.jsonl"' 'SNAP="$STATE_DIR/$(date -u +%Y%m%dT%H%M%SZ)-$$.jsonl"; : >"$SNAP"'
 mutate RS_rec_unsanitised rec_sanitise "rel=\$(printf '%s' \"\$1\" | LC_ALL=C tr -d '\\000-\\037\\177'); det=\$(printf '%s' \"\${3:-}\" | LC_ALL=C tr -d '\\000-\\037\\177')" 'rel="$1"; det="${3:-}"'
 mutate F10_empty_lock_dir_forever lock_fallback 'elif [ -n "$(find "$LOCK_DIR" -maxdepth 0 -mmin +1 2>/dev/null)" ]; then' 'elif false; then'
-mutate LK_refused_run_frees_lock lock 'if [ "$LOCK_OWNED" = 1 ] && [ -n "$LOCK_DIR" ]; then' 'if [ -n "$LOCK_DIR" ]; then'
+mutate LK_refused_run_frees_lock lock_fallback 'if [ "$LOCK_OWNED" = 1 ] && [ -n "$LOCK_DIR" ]; then' 'if [ -n "$LOCK_DIR" ]; then'
 # ── earlier rounds (still load-bearing) ──
 mutate MB_third_dirty_guard third_move 'if [ -n "$dirty" ]; then rec "$rel" SKIPPED "third-party: local changes present' 'if false; then rec "$rel" SKIPPED "third-party: local changes present'
 mutate MC_third_diverged_guard third_move 'if ! g "$d" merge-base --is-ancestor "$pre" "$pinned" 2>/dev/null; then' 'if false; then'

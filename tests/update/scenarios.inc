@@ -459,6 +459,13 @@ sc_lock_fd() { # F9: children never inherit the lock fd: a daemon a hook leaves 
   advance main root.txt "root v3" "root: v3"; run_upd --only .
   eq "lock_fd: second run is not refused by a leaked lock" 0 "$RC"; hasnt "lock_fd: no lock message" "holds the lock" "$OUT"
   kill "$(cat "$S/sleeper.pid" 2>/dev/null)" 2>/dev/null
+  # the same through a short (never-interrupted) git step: a reference-transaction hook run by the publishing update-ref
+  rm -f "$hd/post-rewrite"; advance main root.txt "root v4" "root: v4"
+  printf '#!/bin/sh\n[ "$1" = committed ] || exit 0\n[ -e "%s/rsleeper.pid" ] && exit 0\nwhile read o n r; do [ "$r" = refs/heads/main ] && m=1; done\n[ -n "$m" ] || exit 0\nsleep 20 >/dev/null 2>&1 </dev/null &\necho $! >"%s/rsleeper.pid"\n' "$S" "$S" >"$hd/reference-transaction"; chmod +x "$hd/reference-transaction"
+  run_upd --only .; eq "lock_fd(ref hook): run ok" 0 "$RC"; check "lock_fd(ref hook): hook daemon started" test -s "$S/rsleeper.pid"
+  rm -f "$hd/reference-transaction"; advance main root.txt "root v5" "root: v5"; run_upd --only .
+  eq "lock_fd(ref hook): next run not refused" 0 "$RC"; hasnt "lock_fd(ref hook): no lock message" "holds the lock" "$OUT"
+  kill "$(cat "$S/rsleeper.pid" 2>/dev/null)" 2>/dev/null
 }
 sc_lock_fallback() { # F14/F10: mkdir lock when flock is missing: stale pid reclaimed, live pid refused, empty dir reclaimed after a grace
   mkworld; advance main root.txt "root v2" "root: v2"
@@ -468,6 +475,7 @@ sc_lock_fallback() { # F14/F10: mkdir lock when flock is missing: stale pid recl
   eq "lock_fallback: stale pid reclaimed, run ok" 0 "$RC"; check "lock_fallback: lock dir removed after the run" test ! -e "$ld"
   mkdir "$ld"; echo $$ >"$ld/pid"; advance main root.txt "root v3" "root: v3"; RUNPATH="$nf" run_upd --only .
   eq "lock_fallback: live holder refused (exit 4)" 4 "$RC"; has "lock_fallback: message" "holds the lock" "$OUT"
+  check "lock_fallback: the refused run left the holder's lock in place" test -e "$ld/pid"
   rm -f "$ld/pid"; rmdir "$ld"
   mkdir "$ld"; RUNPATH="$nf" run_upd --only .
   eq "lock_fallback: FRESH empty lock dir refused (holder may be mid-write)" 4 "$RC"
@@ -534,10 +542,11 @@ sc_abort_unrestored() { # F15 retargeted: the branch move (CAS) is refused AFTER
   eq "abort_unrestored: no stash entry left" 0 "$(git -C "$W" stash list | wc -l | tr -d ' ')"
 }
 sc_own_match() { # F12: own-org classification of a declared URL is an EXACT path-segment match (the real is_own_url, sourced in a subshell)
-  local r; r=$( . "$UPDATE_SH" 2>/dev/null; OWN_ORGS="vasic-digital helixdevelopment helix helixconstitution"; EXTRA_OWN=()
+  local r; r=$( . "$UPDATE_SH" 2>/dev/null; OWN_ORGS="vasic-digital helixdevelopment helix helixconstitution acme/tool"; EXTRA_OWN=()
     for u in "git@github.com:vasic-digital/x.git" "ssh://git.m3w.org:2222/Helix/constitution.git" "https://github.com/notvasic-digital/x.git" \
              "https://github.com/someone/helixdevelopment-notes.git" "https://github.com/ggerganov/llama.cpp.git" \
-             "https://github.com/helix-editor/helix.git" "https://github.com/someone/helix.git" "https://github.com/helix/x.git"; do
+             "https://github.com/helix-editor/helix.git" "https://github.com/someone/helix.git" "https://github.com/helix/x.git" \
+             "https://github.com/acme/tool.git" "https://github.com/acme/toolbox.git" "https://github.com/xacme/tool.git"; do
       if is_own_url "$u"; then echo "OWN $u"; else echo "NOT $u"; fi
     done )
   has "own_match: vasic-digital is own" "OWN git@github.com:vasic-digital/x.git" "$r"
@@ -548,6 +557,9 @@ sc_own_match() { # F12: own-org classification of a declared URL is an EXACT pat
   has "own_match: helix-editor/helix is NOT own (repo name is not an org)" "NOT https://github.com/helix-editor/helix.git" "$r"
   has "own_match: someone/helix is NOT own" "NOT https://github.com/someone/helix.git" "$r"
   has "own_match: helix/x is own (org segment)" "OWN https://github.com/helix/x.git" "$r"
+  has "own_match: org/repo pattern matches the repo" "OWN https://github.com/acme/tool.git" "$r"
+  has "own_match: org/repo pattern does not match toolbox" "NOT https://github.com/acme/toolbox.git" "$r"
+  has "own_match: org/repo pattern does not match xacme" "NOT https://github.com/xacme/tool.git" "$r"
 }
 sc_portability() { # F14: the script avoids bash-4-only and GNU-only constructs (static check of the real file)
   check "portability: no \${var,,} / \${var^^} case modifiers" test -z "$(grep -nE '\$\{[A-Za-z_0-9@*]+(,,|\^\^)\}' "$UPDATE_SH" | grep -vE '^[0-9]+:[[:space:]]*#')"
@@ -667,7 +679,7 @@ sc_sigint_hookfree() { # N5/N6 (n7/n7b/n8 shapes): Ctrl-C to the whole process g
     local tag="sigint_hookfree($sig after ${delay}s)"
     eq "$tag: rebase was in progress when the signal arrived" yes "$inreb"
     eq "$tag: exit 130" 130 "$rc"; has "$tag: RESULT INTERRUPTED printed" "RESULT: INTERRUPTED" "$o"
-    hasnt "$tag: no bogus conflict" "CONFLICT" "$o"
+    hasnt "$tag: no bogus conflict" "CONFLICT" "$o"; hasnt "$tag: the stopped check is not reported FAILED" "FAILED" "$o"
     eq "$tag: user's branch, tree, index, stash and worktrees untouched" "$u" "$(untouched "$W")"
     eq "$tag: nothing new started (own not touched)" "$ownpre" "$(head_of "$W/own")"
   done
@@ -766,5 +778,37 @@ sc_head_moved() { # a commit made in the repository while the check runs: the up
   eq "head_moved: the concurrent commit is still HEAD" concurrent "$top"
   hasnt "head_moved: never claims REBASED" "REBASED" "$OUT"
 }
-SCENARIOS_CORE="sanitiser fresh_behind nested rebase_local dirty_autostash conflict stash_conflict detached_root missing_upstream fallback_remote offline timeout dry_run lock interrupt idempotent no_push no_secrets snapshot op_in_progress shallow init_submodules only hook determinism cli merge_evil merge_nomergetree hook_conflict detached_pushed update_refs hook_env init_policy classify sigint remote_ahead ssh_config lock_fd lock_fallback no_timeout recovery_cmds pointer_advice third_move index_lock abort_unrestored own_match portability vbr_evil_dirty vbr_dirty vbr_untracked vbr_hook gpg_fail sigint_hookfree third_nested merge_advice dry_verify git_env git_config_env hook_lock_fd state_dir relative_url rec_sanitise head_moved"
+sc_head_moved_cas() { # the branch moves AFTER the HEAD check (here: while the stash entry is stored): the compare-and-swap refuses
+  mkworld; advance main root.txt "root v2" "root: v2"; cf "$W" l.txt x "local"; printf 'my uncommitted\n' >"$W/shared.txt"
+  local hd; hd=$(git -C "$W" rev-parse --git-path hooks); case "$hd" in /*) ;; *) hd="$W/$hd" ;; esac
+  mkdir -p "$hd"; printf '#!/bin/sh\n[ "$1" = committed ] || exit 0\n[ -e "%s/moved" ] && exit 0\nwhile read o n r; do [ "$r" = refs/stash ] && m=1; done\n[ -n "$m" ] || exit 0\n: >"%s/moved"\ncd "%s" || exit 0\nunset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX\nc=$(git commit-tree "HEAD^{tree}" -p HEAD -m concurrent) && git update-ref refs/heads/main "$c"\nexit 0\n' "$S" "$S" "$W" >"$hd/reference-transaction"; chmod +x "$hd/reference-transaction"
+  run_upd --only .
+  check "head_moved_cas: the concurrent move happened" test -e "$S/moved"
+  eq "head_moved_cas: exit 1" 1 "$RC"; has "head_moved_cas: the move is refused" "could not move HEAD" "$OUT"
+  eq "head_moved_cas: the concurrent commit is kept" concurrent "$(git -C "$W" log -1 --format=%s)"
+  eq "head_moved_cas: uncommitted change back" "my uncommitted" "$(cat "$W/shared.txt")"
+  hasnt "head_moved_cas: never claims REBASED" "REBASED" "$OUT"
+}
+sc_sigint_init() { # Ctrl-C / hang-up to the whole process group while a submodule is initialised: the init is not cut
+  # half-way (git runs in its own process group, so the signal reaches the script only), then exit 130
+  command -v python3 >/dev/null 2>&1 || { ok "sigint_init: skipped (no python3)"; return; }
+  local sig hd bp n rc o pth
+  for sig in INT HUP HUP-no-timeout; do   # the last: no timeout/gtimeout, so the built-in watchdog runs git directly
+    pth="$PATH"
+    mkworld; git -C "$W" submodule -q deinit -f own 2>/dev/null
+    hd="$(git -C "$W" rev-parse --git-common-dir)"; case "$hd" in /*) ;; *) hd="$W/$hd" ;; esac; hd="$hd/modules/own/hooks"
+    mkdir -p "$hd"; printf '#!/bin/sh\n: > "%s/init.started"\nsleep 3\n: > "%s/init.finished"\n' "$S" "$S" >"$hd/post-checkout"; chmod +x "$hd/post-checkout"
+    rm -f "$S/pg"; [ "$sig" = HUP-no-timeout ] && pth=$(mk_nf_path timeout gtimeout)
+    python3 -I -c 'import os,signal,sys; signal.signal(signal.SIGINT, signal.SIG_DFL); os.setsid(); open(sys.argv[1],"w").write(str(os.getpid())); os.execvp(sys.argv[2], sys.argv[2:])' \
+      "$S/pg" env PATH="$pth" UPDATE_STATE_DIR="$S/state" UPDATE_OWN_ORGS="$OWN" bash "$UPDATE_SH" --root "$W" --no-color --no-fetch >"$S/int.out" 2>&1 </dev/null &
+    bp=$! n=0; while [ ! -e "$S/init.started" ] && [ $n -lt 200 ]; do sleep 0.05; n=$((n+1)); done
+    check "sigint_init($sig): init step reached" test -e "$S/init.started"
+    kill -"${sig%%-*}" -- "-$(cat "$S/pg")" 2>/dev/null
+    wait "$bp"; rc=$?; o=$(cat "$S/int.out")
+    eq "sigint_init($sig): exit 130" 130 "$rc"; has "sigint_init($sig): RESULT INTERRUPTED" "RESULT: INTERRUPTED" "$o"
+    check "sigint_init($sig): the init finished (not cut half-way)" test -e "$S/init.finished"
+    check "sigint_init($sig): submodule checked out" test -e "$W/own/.git"
+  done
+}
+SCENARIOS_CORE="sanitiser fresh_behind nested rebase_local dirty_autostash conflict stash_conflict detached_root missing_upstream fallback_remote offline timeout dry_run lock interrupt idempotent no_push no_secrets snapshot op_in_progress shallow init_submodules only hook determinism cli merge_evil merge_nomergetree hook_conflict detached_pushed update_refs hook_env init_policy classify sigint remote_ahead ssh_config lock_fd lock_fallback no_timeout recovery_cmds pointer_advice third_move index_lock abort_unrestored own_match portability vbr_evil_dirty vbr_dirty vbr_untracked vbr_hook gpg_fail sigint_hookfree third_nested merge_advice dry_verify git_env git_config_env hook_lock_fd state_dir relative_url rec_sanitise head_moved head_moved_cas sigint_init"
 run_scenario() { echo "--- scenario: $1"; "sc_$1"; }

@@ -257,7 +257,7 @@ set aside and could not put back is in `git stash list` (`update.sh: autostash` 
 - `UPDATE_ASSUME_NO_MERGE_TREE=1` makes the script behave as on a git without `merge-tree --write-tree` (used by the tests; do not set it otherwise).
 - Git hooks of the repository (`post-checkout`, `post-rewrite`, `reference-transaction`, …) run in the temporary worktree during the check, as they would in a normal rebase; in `--dry-run` hooks are switched off.
 - Because git runs in its own process group, it cannot read from the terminal: an ssh key passphrase prompt or a commit-signing pinentry on the terminal cannot be answered (use an agent; a signing failure is reported `FAILED`).
-- SIGINT and SIGTERM handling is covered by tests; SIGHUP from a real terminal hang-up is handled by the same trap but UNCONFIRMED (not tested with a real terminal).
+- SIGINT, SIGTERM and SIGHUP delivered to the process group (as a terminal does) are covered by tests; a hang-up of a real terminal was not tested and stays UNCONFIRMED.
 - `recursive_init: false` applies one level down only; deeper submodules follow their own parent's manifest.
 - A `kill -9` of the script can leave a temporary worktree directory under `$TMPDIR` (see "Interrupts").
 - `--dry-run` does not fetch, so it only sees upstream commits you have already fetched.
