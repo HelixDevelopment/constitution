@@ -159,6 +159,8 @@ mk_upstream up_badnest badnest || exit 2
 REAL_UPDATE_SH="${HELIX_REAL_UPDATE_SH:-}"
 [ -n "$REAL_UPDATE_SH" ] || { [ -f "$REPO/scripts/update.sh" ] && REAL_UPDATE_SH="$REPO/scripts/update.sh"; }
 [ -n "$REAL_UPDATE_SH" ] || { [ -f "$HOME/.cache/claude-tmp/wt-update/scripts/update.sh" ] && REAL_UPDATE_SH="$HOME/.cache/claude-tmp/wt-update/scripts/update.sh"; }
+# snapshot once: the source may be a live worktree that another process edits while the suite runs
+if [ -n "$REAL_UPDATE_SH" ] && [ -f "$REAL_UPDATE_SH" ]; then cp -- "$REAL_UPDATE_SH" "$SB/real_update.sh.snapshot" && REAL_UPDATE_SH="$SB/real_update.sh.snapshot"; fi
 if [ -n "$REAL_UPDATE_SH" ] && [ -f "$REAL_UPDATE_SH" ]; then mk_upstream up_real realupd || exit 2; else REAL_UPDATE_SH=""; fi
 
 # shims: LABELLED TEST FIXTURE codegraph / lumen
@@ -637,6 +639,7 @@ t25_identity() {
   eq "t25 unmarked dir untouched" "$f0" "$(tree_fingerprint "$q/constitution")"
   mkdir -p "$SB/hc"; git clone -q --bare "$UP_F" "$SB/hc/HelixConstitution.git"
   local r; newp; r="$NEWP"; git -C "$r" -c protocol.file.allow=always submodule add -q "file://$SB/hc/HelixConstitution.git" vendor/helix >/dev/null 2>&1; git -C "$r" commit -q -m helix
+  check "t25 control: vendor/helix is a checked-out constitution before setup runs" test -f "$r/vendor/helix/Constitution.md"
   run_setup "$r" --repo-url "$UP_F" --no-index
   eq "t25 URL last segment HelixConstitution: exit 0" 0 "$RC"; check "t25 no second copy installed" test ! -e "$r/submodules/constitution"
   check "t25 carriers point at vendor/helix" grep -qx '## INHERITED FROM vendor/helix/CLAUDE.md' "$r/CLAUDE.md"
