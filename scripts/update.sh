@@ -18,43 +18,54 @@
 #        is reported;
 #     3. records its HEAD in a safety snapshot (after the fetch, BEFORE the first change; JSON Lines, mode
 #        0600, see --restore);
-#     4. own-org repositories (the root, and submodules whose declared URL names an own org: exact org/repo
-#        segment match against --own-org / $UPDATE_OWN_ORGS, and not marked `third_party: true` in
-#        helix-deps.yaml) are REBASED onto the upstream branch:
-#        `git rebase --autostash --rebase-merges <remote>/<branch>` (rebase.updateRefs forced off).
-#        Local commits go back on top; uncommitted tracked changes are stashed and re-applied (never
-#        discarded). When the local range contains MERGE commits the result is verified against a plain merge
-#        (`git merge-tree --write-tree`): a rebase that would drop manual changes made inside a local merge
-#        commit is UNDONE (CONFLICT + `merge --no-ff` advice); without merge-tree (git < 2.38) such a
-#        repository is SKIPPED. A detached HEAD follows upstream `main` (or `master`); only commits on NO remote
-#        ref count as local, and a HEAD sitting on another remote branch is only fast-forwarded (SKIPPED when
-#        it would need a rebase: no copies of pushed commits are made). Third-party
-#        submodules are only moved to the commit the parent records (pinned ref), never to upstream;
-#     5. on a rebase conflict the rebase is ABORTED and the pre-update state restored; the repository is
-#        reported as CONFLICT with the exact files and the commands to resolve it, and the run continues
-#        with the other repositories;
+#     4. own-org repositories (the root, and submodules whose declared URL names an own org, after a relative URL
+#        is resolved against the parent's remote; a bare --own-org / $UPDATE_OWN_ORGS name must equal an ORG
+#        (namespace) segment, "org/repo" a run of whole segments; and not marked `third_party: true` in
+#        helix-deps.yaml) are brought onto the upstream branch by VERIFY-BEFORE-REWRITE:
+#          a. the rebase (`git rebase --rebase-merges <remote>/<branch>`, rebase.updateRefs off, merge backend) runs
+#             in a TEMPORARY detached linked worktree (`git worktree add --no-checkout --detach`, under ${TMPDIR:-/tmp});
+#             your branch, index, work tree and stash are not touched while it runs;
+#          b. the result is verified there: no conflict, no stop (a refusing hook, a failed signature), and, when the
+#             local range holds MERGE commits, the rebased tree equals a plain merge (`git merge-tree --write-tree`),
+#             so a rebase that would drop manual changes made inside a local merge commit is never published (without
+#             merge-tree, git < 2.38, such a repository is SKIPPED); your uncommitted tracked changes are re-applied
+#             there too (autostash semantics) and must apply cleanly; untracked files the update would overwrite
+#             stop it;
+#          c. only then is the branch moved, with a compare-and-swap (`git update-ref HEAD <result> <old>`), the work
+#             tree switched with `git read-tree -m -u <old> <result>` (refuses atomically), and your uncommitted
+#             changes re-applied from a stash entry that is dropped only after it applied.
+#        Any failure in a or b leaves the repository exactly as it was (CONFLICT or FAILED, "nothing changed").
+#        A detached HEAD follows upstream `main` (or `master`); only commits on NO remote ref count as local, and a
+#        HEAD sitting on another remote branch is only fast-forwarded (SKIPPED when it would need a rebase: no copies
+#        of pushed commits are made). Third-party submodules are only moved to the commit the parent records (pinned
+#        ref), never to upstream;
+#     5. the repository is reported as CONFLICT with the exact files and the command to resolve it, and the run
+#        continues with the other repositories;
 #     6. prints one progress line per repository and a final table (UPDATED / UP-TO-DATE / REBASED /
-#        CONFLICT / SKIPPED / FAILED), the parent gitlinks that moved, and the elapsed time;
+#        CONFLICT / SKIPPED / FAILED / INTERRUPTED), the parent gitlinks that moved, and the elapsed time;
 #     7. runs scripts/post_update_hook.sh of the constitution checkout when its HEAD changed (a failing hook
 #        never fails the update).
 #   It NEVER pushes, never forces, never deletes a branch, and takes no network action other than
-#   `git fetch` (and `git submodule update --init` for a submodule that is not checked out yet). The only
-#   history move it undoes is its own (`git reset --keep` back to the recorded pre-update commit, verified,
-#   after a rebase that would have lost manual merge fixups). Nested submodules are initialised only where
-#   helix-deps.yaml allows it (`recursive_init: false` / `third_party: true` are honoured, canon §11.4.28(C);
-#   --init-third-party overrides).
+#   `git fetch` (and `git submodule update --init` for a submodule that is not checked out yet). It never undoes
+#   history: nothing is written to a branch before the result is verified. Nested submodules are initialised only
+#   where helix-deps.yaml allows it (`recursive_init: false` / `third_party: true` are honoured, canon §11.4.28(C)),
+#   and never inside a third-party submodule; --init-third-party overrides both.
 #   After a clean run there is nothing to push unless you had local work, and a parent whose submodule
 #   pointer moved shows the gitlink as modified: commit it only when the pointer is a PUSHED commit that is
 #   not older than the one recorded (the report says when it is not).
 #
 # ── Flags ─────────────────────────────────────────────────────────────────
 #   --root DIR       repository to update (default: the checkout holding this script)
-#   --dry-run        print the plan from the refs already present; no fetch, no lock, no snapshot, no change
+#   --dry-run        no fetch, no lock, no snapshot, no change to any branch, index, work tree or stash: the same
+#                    verification runs in a temporary worktree whose new objects go to a temporary object directory
+#                    (GIT_OBJECT_DIRECTORY, real objects as alternates), git hooks and rerere disabled; WOULD-REBASE /
+#                    WOULD-UPDATE is printed only when that verification passed
 #   --no-fetch       do not contact any remote; use the remote-tracking refs already present
 #   --only PATH      update only PATH (relative to --root) and the repositories below it
 #   --timeout SEC    per-network-call timeout (default 60, env UPDATE_TIMEOUT)
-#   --own-org PAT    marks submodules as own-org (repeatable): an org or repo name matches an EXACT path segment of the
-#                    declared URL, "org/repo" matches that path; env UPDATE_OWN_ORGS holds the default list:
+#   --own-org PAT    marks submodules as own-org (repeatable): a bare name must equal an ORG (namespace) segment of the
+#                    declared URL (never the repository name), "org/repo" a run of whole segments; env UPDATE_OWN_ORGS
+#                    holds the default list:
 #                    "vasic-digital helixdevelopment helix helixconstitution"
 #   --no-init        do not initialise submodules that are not checked out (reported as SKIPPED)
 #   --init-third-party  also initialise third-party / `recursive_init: false` nested submodules (off by default)
@@ -74,13 +85,17 @@
 #   2 usage error
 #   3 at least one CONFLICT (rebase conflict, or re-applying your uncommitted changes conflicted)
 #   4 another update run holds the lock
-#   130 interrupted (INT/TERM/HUP): the git step in flight finishes (git children ignore SIGINT, so a Ctrl-C to
-#       the process group does not kill them), nothing new starts, the summary is printed. A kill -9, or a TERM sent
-#       straight to a git child, can still leave an operation in progress; the next run SKIPs that repository.
+#   130 interrupted (INT/TERM/HUP): every git step runs in its own process group, so a Ctrl-C reaches only this
+#       script. A step that verifies or fetches is stopped (its process group gets SIGTERM) and its temporary worktree
+#       is removed: the repository it was working on is left as it was. The few short steps that publish a verified
+#       result (stash store, update-ref, read-tree, stash apply) are never stopped half-way. Nothing new starts, the
+#       summary is printed (INTERRUPTED). A kill -9 of this script can leave a temporary worktree behind
+#       (`git worktree prune` removes its record); it never leaves your branch half-rebased.
 #
 # Classification: universal (§11.4.17). Honours §11.4.113 (no force, no push), §9.2 (no commit or change lost),
 # §11.4.287 (no recursive delete), §11.4.288 (own-org on main). Documentation: docs/guides/update_script.md.
-for _ge_v in GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_NAMESPACE GIT_SHALLOW_FILE GIT_GRAFT_FILE GIT_REPLACE_REF_BASE GIT_NO_REPLACE_OBJECTS GIT_QUARANTINE_PATH GIT_INTERNAL_SUPER_PREFIX; do unset "$_ge_v"; done; unset _ge_v  # git-env-hermetic: clear the caller's repository-locating git variables first
+for _ge_v in GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_NAMESPACE GIT_SHALLOW_FILE GIT_GRAFT_FILE GIT_REPLACE_REF_BASE GIT_NO_REPLACE_OBJECTS GIT_QUARANTINE_PATH GIT_INTERNAL_SUPER_PREFIX GIT_CONFIG GIT_CONFIG_PARAMETERS GIT_CONFIG_COUNT; do unset "$_ge_v"; done; unset _ge_v  # git-env-hermetic: clear the caller's repository-locating and command-line-config git variables first
+for _ge_v in ${!GIT_CONFIG_KEY_*} ${!GIT_CONFIG_VALUE_*}; do unset "$_ge_v"; done; unset _ge_v
 set -uo pipefail
 
 UPD_SOURCED=0; (return 0 2>/dev/null) && UPD_SOURCED=1
@@ -122,13 +137,13 @@ vsay() { [ "$VERBOSE" = 1 ] && printf '%s  %s%s\n' "$C_DIM" "$(san "$*")" "$C_RE
 icon_for() {
   case "$1" in
     UPDATED) echo "✔" ;; UP-TO-DATE) echo "=" ;; REBASED) echo "↻" ;; CONFLICT) echo "✖" ;;
-    SKIPPED) echo "↷" ;; FAILED) echo "✖" ;; WOULD-UPDATE|WOULD-REBASE) echo "→" ;; *) echo "?" ;;
+    SKIPPED) echo "↷" ;; FAILED) echo "✖" ;; INTERRUPTED) echo "■" ;; WOULD-UPDATE|WOULD-REBASE) echo "→" ;; *) echo "?" ;;
   esac
 }
 color_for() {
   case "$1" in
     UPDATED|REBASED) printf '%s' "$C_GREEN" ;; UP-TO-DATE) printf '%s' "$C_DIM" ;;
-    CONFLICT|FAILED) printf '%s' "$C_RED" ;; SKIPPED) printf '%s' "$C_YELLOW" ;;
+    CONFLICT|FAILED|INTERRUPTED) printf '%s' "$C_RED" ;; SKIPPED) printf '%s' "$C_YELLOW" ;;
     WOULD-UPDATE|WOULD-REBASE) printf '%s' "$C_BLUE" ;; *) ;;
   esac
 }
@@ -159,17 +174,44 @@ url_path() {
   esac
   printf '%s' "$x" | sed -e 's#/*$##' -e 's#\.git$##' -e 's#^/*##'
 }
-# is_own_url URL → 0 when the DECLARED url names an own org/repo: a pattern without "/" must equal one whole path
-# segment (org or repo), a pattern with "/" must equal a run of whole segments ("notvasic-digital" and
-# "helixdevelopment-notes" do not match "vasic-digital" / "helixdevelopment").
+# is_own_url URL → 0 when the DECLARED url names an own org/repo: a pattern without "/" must equal an ORG (namespace)
+# segment, i.e. any segment but the last (the repository name): "helix" matches helix/x but not helix-editor/helix or
+# someone/helix. A pattern with "/" must equal a run of whole segments ("notvasic-digital" and "helixdevelopment-notes"
+# do not match "vasic-digital" / "helixdevelopment").
 is_own_url() {
-  local up pn p; up=$(url_path "$1"); [ -n "$up" ] || return 1
+  local up pn p ns; up=$(url_path "$1"); [ -n "$up" ] || return 1
   for p in $OWN_ORGS ${EXTRA_OWN[@]+"${EXTRA_OWN[@]}"}; do
     [ -n "$p" ] || continue
     pn=$(url_path "$p"); [ -n "$pn" ] || continue
-    case "/$up/" in *"/$pn/"*) return 0 ;; esac
+    case "$pn" in
+      */*) case "/$up/" in *"/$pn/"*) return 0 ;; esac ;;
+      *) [ "${up%/*}" = "$up" ] && continue    # no namespace segment at all
+         ns="/${up%/*}/"; case "$ns" in *"/$pn/"*) return 0 ;; esac ;;
+    esac
   done
   return 1
+}
+# resolve_url BASE URL → URL with a relative submodule url ("./x", "../x") resolved against BASE, the parent's remote
+# url (as git does: every "../" removes one path component of BASE). Anything else, or an empty BASE, is returned as is.
+resolve_url() {
+  local base="$1" u="$2" hp
+  case "$u" in ./*|../*) ;; *) printf '%s' "$u"; return 0 ;; esac
+  [ -n "$base" ] || { printf '%s' "$u"; return 0; }
+  while [ "${base%/}" != "$base" ]; do base="${base%/}"; done
+  while :; do
+    case "$u" in
+      ./*) u="${u#./}" ;;
+      ../*) u="${u#../}"
+            case "$base" in
+              *://*) hp="${base#*://}"; [ "${hp%/*}" != "$hp" ] && base="${base%/*}" ;;   # never above scheme://host
+              */*) base="${base%/*}" ;;
+              *:*) base="${base%%:*}:" ;;
+              *) base="" ;;
+            esac ;;
+      *) break ;;
+    esac
+  done
+  case "$base" in '') printf '%s' "$u" ;; *:) printf '%s%s' "$base" "$u" ;; *) printf '%s/%s' "$base" "$u" ;; esac
 }
 
 usage_text() { sed -n '2,/^# Classification/p' "$UPD_SELF" | sed -e 's/^# \{0,1\}//' -e '$d'; }
@@ -214,11 +256,57 @@ TIMEOUT_CMD=""
 if command -v timeout >/dev/null 2>&1; then TIMEOUT_CMD=timeout; elif command -v gtimeout >/dev/null 2>&1; then TIMEOUT_CMD=gtimeout; fi
 GITENV=(env GIT_TERMINAL_PROMPT=0 GIT_EDITOR=true GIT_MERGE_AUTOEDIT=no LC_ALL=C LANG=C GIT_OPTIONAL_LOCKS=0)
 GBASE=(git -c advice.detachedHead=false -c core.fsmonitor=false)
-# Every git child runs in a subshell that (1) ignores SIGINT (the disposition is inherited through exec, so a Ctrl-C
-# sent to the whole process group cannot kill a rebase half-way; this script notes it and stops after the step) and
-# (2) has the lock fd (9) closed, so a process git leaves behind can never keep the update lock.
-# g DIR args… : local git, no timeout.
-g() { local d="$1"; shift; vsay "git -C ${d##*/} $*"; ( trap '' INT; exec 9>&-; exec "${GITENV[@]}" "${GBASE[@]}" -C "$d" "$@" ); }
+OBJENV=()    # dry-run only: GIT_OBJECT_DIRECTORY=<temp> GIT_ALTERNATE_OBJECT_DIRECTORIES=<real>, so no object is written
+# Signals (N5/N6). git installs its own SIGINT/SIGTERM handlers (lockfile cleanup) that override an inherited "ignore",
+# so ignoring SIGINT in a subshell does NOT protect a running git from a Ctrl-C sent to the whole process group. Every
+# git child therefore runs in its OWN process group (`set -m` for the background start): a terminal Ctrl-C reaches this
+# script only, its trap records INTERRUPTED, and the script decides what stops:
+#   g      short local steps, never stopped half-way (the subshell ignores INT/TERM/HUP and waits for git);
+#   xrun   long steps (fetch, the verification worktree and rebase): run in the main shell, so the trap can fire during
+#          `wait`; with CANCEL=1 an interrupt sends SIGTERM to that step's process group (pid > 1, pgid == pid checked).
+# Both close the lock fd (9), so a process git leaves behind can never keep the update lock.
+# g DIR args… : local git, no timeout, not interruptible.
+g() {
+  local d="$1"; shift; vsay "git -C ${d##*/} $*"
+  ( trap '' INT TERM HUP; exec 9>&-; set -m
+    "${GITENV[@]}" ${OBJENV[@]+"${OBJENV[@]}"} "${GBASE[@]}" -C "$d" "$@" </dev/null & _gp=$!
+    set +m; wait "$_gp" )
+}
+# kill_group PID → SIGTERM to the process group PID leads (only when PID > 1 and really is that group's leader, §11.4.263)
+kill_group() {
+  local pid="$1" pg=""
+  case "$pid" in ''|*[!0-9]*) return 1 ;; esac
+  [ "$pid" -gt 1 ] || return 1
+  pg=$(ps -o pgid= -p "$pid" 2>/dev/null | tr -d ' ')
+  [ -z "$pg" ] && [ -r "/proc/$pid/stat" ] && pg=$(awk '{print $5}' "/proc/$pid/stat" 2>/dev/null)
+  if [ "$pg" = "$pid" ]; then kill -TERM -- "-$pid" 2>/dev/null; else kill -TERM "$pid" 2>/dev/null; fi
+}
+# xrun CANCEL cmd… → XRC (exit status), XOUT (stdout+stderr). Runs in the MAIN shell (never inside $(…)): the command
+# gets its own process group; CANCEL=1 stops it when an INT/TERM/HUP arrives (or has arrived) while it runs.
+XRC=0; XOUT=""
+xrun() {
+  local cancel="$1"; shift
+  local f pid rc r2 killed=0
+  f=$(mktemp "${TMPDIR:-/tmp}/update-sh-out.XXXXXX") || { XRC=1; XOUT="update.sh: mktemp failed"; return 1; }
+  set -m
+  if declare -F "$1" >/dev/null; then ( exec 9>&-; trap - INT TERM HUP; "$@" ) >"$f" 2>&1 </dev/null &
+  else ( exec 9>&-; trap - INT TERM HUP; exec "$@" ) >"$f" 2>&1 </dev/null & fi
+  pid=$!
+  set +m
+  while :; do
+    wait "$pid"; rc=$?
+    if [ "$rc" -gt 128 ] && kill -0 "$pid" 2>/dev/null; then    # our wait was interrupted by a trapped signal
+      if [ "$cancel" = 1 ] && [ "$INTERRUPTED" = 1 ] && [ "$killed" = 0 ]; then killed=1; kill_group "$pid"; fi
+      continue
+    fi
+    break
+  done
+  if [ "$rc" -gt 128 ]; then wait "$pid" 2>/dev/null; r2=$?; [ "$r2" -ne 127 ] && rc=$r2; fi   # status of an interrupted wait
+  XOUT=$(cat -- "$f" 2>/dev/null); rm -f -- "${f:?}"; XRC=$rc
+  return "$rc"
+}
+# xg CANCEL DIR args… : local git through xrun (XRC/XOUT).
+xg() { local c="$1" d="$2"; shift 2; vsay "git -C ${d##*/} $*"; xrun "$c" "${GITENV[@]}" ${OBJENV[@]+"${OBJENV[@]}"} "${GBASE[@]}" -C "$d" "$@"; }
 # bounded_fallback SEC cmd… : portable watchdog for hosts without timeout/gtimeout. The output goes through a file, so a
 # helper that git started and that outlives it cannot keep our pipe open. A watchdog kill is reported as 124.
 bounded_fallback() {
@@ -241,20 +329,29 @@ ssh_default() {
   [ -n "$(g "$1" config --get core.sshCommand 2>/dev/null)" ] && return 1
   return 0
 }
-# gn DIR args… : network git under a timeout.
-gn() {
-  local d="$1"; shift
+# gnx CANCEL DIR args… : network git under the timeout, through xrun (XRC/XOUT; 124 = timed out).
+gnx() {
+  local c="$1" d="$2"; shift 2
   local -a se=(); if ssh_default "$d"; then se=(GIT_SSH_COMMAND='ssh -o BatchMode=yes -o ConnectTimeout=10'); fi
   vsay "git -C ${d##*/} $* (timeout ${TIMEOUT}s)"
   local -a cmd=("${GITENV[@]}" ${se[@]+"${se[@]}"} "${GBASE[@]}" -C "$d" "$@")
-  if [ -n "$TIMEOUT_CMD" ]; then ( trap '' INT; exec 9>&-; exec "$TIMEOUT_CMD" -k 3 "$TIMEOUT" "${cmd[@]}" )
-  else ( trap '' INT; exec 9>&-; bounded_fallback "$TIMEOUT" "${cmd[@]}" ); fi
+  if [ -n "$TIMEOUT_CMD" ]; then xrun "$c" "$TIMEOUT_CMD" -k 3 "$TIMEOUT" "${cmd[@]}"
+  else xrun "$c" bounded_fallback "$TIMEOUT" "${cmd[@]}"; fi
 }
 first_line() { local s="$1"; s="${s%%$'\n'*}"; printf '%s' "${s:0:300}"; }
-# last meaningful error line (git prints "fatal:/error:" last)
+# git's meaningful error text: every "fatal:"/"error:" line joined with "; " (the first names the cause, e.g. "gpg failed
+# to sign", the last the consequence), else the last line saying "could not"/"refused" (hints excluded), else the first line
 err_line() {
-  local s="$1" l r=""
-  while IFS= read -r l; do case "$l" in fatal:*|error:*|*"Could not"*|*"could not"*) r="$l" ;; esac; done <<<"$s"
+  local s="$1" l r="" r2=""
+  while IFS= read -r l; do
+    l="${l##*$'\r'}"    # progress output ends in CR: keep what was printed last on the line
+    case "$l" in
+      fatal:*|error:*) r="${r:+$r; }$l" ;;
+      hint:*) ;;
+      *"Could not"*|*"could not"*|*refused*) r2="$l" ;;
+    esac
+  done <<<"$s"
+  [ -n "$r" ] || r="$r2"
   [ -n "$r" ] || r="$(first_line "$s")"
   printf '%s' "${r:0:300}"
 }
@@ -279,7 +376,8 @@ CONFLICT_BLOCKS=()
 INTERRUPTED=0
 TOTAL_SEEN=0
 rec() { # rel STATUS detail
-  local rel="$1" st="$2" det="${3:-}"
+  local rel det st="$2"
+  rel=$(printf '%s' "$1" | LC_ALL=C tr -d '\000-\037\177'); det=$(printf '%s' "${3:-}" | LC_ALL=C tr -d '\000-\037\177')
   R_PATH+=("$rel"); R_STATUS+=("$st"); R_DETAIL+=("$det")
   R_ORDER=$((R_ORDER+1))
   local line
@@ -296,18 +394,24 @@ rec() { # rel STATUS detail
 
 # ── snapshot ──────────────────────────────────────────────────────────────
 STATE_DIR=""; SNAP=""
+# snapshot_init: the state directory (lock + snapshots). A directory the user named in UPDATE_STATE_DIR is used as it is
+# (its mode is never changed); the default one is created 0700. The snapshot FILE is created on the first entry, so a
+# run that changes nothing (or is refused by the lock) leaves no empty snapshot behind.
 snapshot_init() {
-  local base="${UPDATE_STATE_DIR:-${XDG_STATE_HOME:-${HOME:-}/.local/state}/constitution-update}"
+  local base user=0
+  if [ -n "${UPDATE_STATE_DIR:-}" ]; then base="$UPDATE_STATE_DIR"; user=1
+  else base="${XDG_STATE_HOME:-${HOME:-}/.local/state}/constitution-update"; fi
   [ -n "$base" ] && [ "$base" != "/.local/state/constitution-update" ] || { warn "update.sh: cannot determine a state directory (HOME unset); set UPDATE_STATE_DIR"; return 1; }
   ( umask 077; mkdir -p -- "$base" ) 2>/dev/null || { warn "update.sh: cannot create state dir $(san "$base")"; return 1; }
-  chmod 700 -- "$base" 2>/dev/null
+  [ "$user" = 1 ] || chmod 700 -- "$base" 2>/dev/null
+  [ -d "$base" ] && [ -w "$base" ] || { warn "update.sh: state dir not writable: $(san "$base")"; return 1; }
   STATE_DIR="$base"
   SNAP="$STATE_DIR/$(date -u +%Y%m%dT%H%M%SZ)-$$.jsonl"
-  ( umask 077; : >"$SNAP" ) 2>/dev/null && chmod 600 -- "$SNAP" 2>/dev/null || { warn "update.sh: cannot write snapshot $(san "$SNAP")"; return 1; }
   return 0
 }
-snapshot_add() { # rel abs head branch stashn
+snapshot_add() { # rel abs head branch stashn → 1 when the entry could not be written (the caller then changes nothing)
   [ -n "$SNAP" ] || return 0
+  if [ ! -e "$SNAP" ]; then ( umask 077; : >"$SNAP" ) 2>/dev/null && chmod 600 -- "$SNAP" 2>/dev/null || { warn "update.sh: cannot write snapshot $(san "$SNAP")"; return 1; }; fi
   printf '{"repo":"%s","path":"%s","head":"%s","branch":"%s","stash_count":%s}\n' \
     "$(json_esc "$1")" "$(json_esc "$2")" "$(json_esc "$3")" "$(json_esc "$4")" "${5:-0}" >>"$SNAP" 2>/dev/null
 }
@@ -339,16 +443,16 @@ PY
 }
 
 # ── lock ──────────────────────────────────────────────────────────────────
-LOCK_DIR=""
+LOCK_DIR=""; LOCK_OWNED=0
 acquire_lock() { # abs-root
   local key; key=$(printf '%s' "$1" | cksum | tr -d ' \t' | cut -c1-16)
   if command -v flock >/dev/null 2>&1; then
     exec 9>"$STATE_DIR/lock-$key" || return 1
     flock -n 9 || return 4
-    return 0
+    LOCK_OWNED=1; return 0
   fi
   LOCK_DIR="$STATE_DIR/lock-$key.d"
-  if mkdir "$LOCK_DIR" 2>/dev/null; then printf '%s\n' "$$" >"$LOCK_DIR/pid"; return 0; fi
+  if mkdir "$LOCK_DIR" 2>/dev/null; then printf '%s\n' "$$" >"$LOCK_DIR/pid"; LOCK_OWNED=1; return 0; fi
   local op stale=0; op=$(cat "$LOCK_DIR/pid" 2>/dev/null)
   if [ -n "$op" ]; then
     kill -0 "$op" 2>/dev/null || stale=1
@@ -357,15 +461,16 @@ acquire_lock() { # abs-root
   fi
   if [ "$stale" = 1 ]; then
     rm -f -- "${LOCK_DIR:?}/pid"; rmdir -- "$LOCK_DIR" 2>/dev/null
-    if mkdir "$LOCK_DIR" 2>/dev/null; then printf '%s\n' "$$" >"$LOCK_DIR/pid"; return 0; fi
+    if mkdir "$LOCK_DIR" 2>/dev/null; then printf '%s\n' "$$" >"$LOCK_DIR/pid"; LOCK_OWNED=1; return 0; fi
   fi
   return 4
 }
-release_lock() {
-  if [ -n "$LOCK_DIR" ]; then rm -f -- "${LOCK_DIR:?}/pid"; rmdir -- "${LOCK_DIR:?}" 2>/dev/null; fi
+release_lock() { # only a lock this run took (a refused run must never remove the holder's lock)
+  if [ "$LOCK_OWNED" = 1 ] && [ -n "$LOCK_DIR" ]; then rm -f -- "${LOCK_DIR:?}/pid"; rmdir -- "${LOCK_DIR:?}" 2>/dev/null; fi
 }
 
 on_signal() { INTERRUPTED=1; }
+on_exit() { vbr_cleanup; release_lock; }
 
 # ── per-repository logic ──────────────────────────────────────────────────
 ROOT_ABS=""
@@ -401,9 +506,11 @@ fetch_target() {
   [ -n "$remotes" ] || { FETCH_FAILS="no remote configured"; return 3; }
   local -a refs=() rems=() brs=()
   for r in $remotes; do
+    [ "$INTERRUPTED" = 1 ] && return 9
     [ -n "$first" ] || first="$r"
     if [ "$NOFETCH" = 0 ] && [ "$DRY" = 0 ]; then
-      out=$(gn "$d" fetch --no-recurse-submodules "$r" 2>&1); rc=$?
+      gnx 1 "$d" fetch --no-recurse-submodules "$r"; out=$XOUT; rc=$XRC
+      [ "$INTERRUPTED" = 1 ] && return 9
       if [ "$rc" -ne 0 ]; then
         if [ "$rc" = 124 ] || [ "$rc" = 137 ]; then fails="${fails:+$fails; }$r: timed out after ${TIMEOUT}s"
         else fails="${fails:+$fails; }$r: $(san "$(err_line "$out")")"; fi
@@ -413,7 +520,8 @@ fetch_target() {
     found=0
     for b in $cands; do
       if ! has_ref "$d" "$r/$b" && [ "$NOFETCH" = 0 ] && [ "$DRY" = 0 ]; then
-        gn "$d" fetch --no-recurse-submodules "$r" "+refs/heads/$b:refs/remotes/$r/$b" >/dev/null 2>&1 || true
+        gnx 1 "$d" fetch --no-recurse-submodules "$r" "+refs/heads/$b:refs/remotes/$r/$b"
+        [ "$INTERRUPTED" = 1 ] && return 9
       fi
       if has_ref "$d" "$r/$b"; then refs+=("refs/remotes/$r/$b"); rems+=("$r"); brs+=("$b"); found=1; break; fi
     done
@@ -495,7 +603,9 @@ process_repo() {
   else
     cands="$BRANCH_DEFAULT"; [ "$BRANCH_DEFAULT" = main ] && cands="main master"
   fi
-  if ! fetch_target "$d" "$cands" "$ubr"; then
+  fetch_target "$d" "$cands" "$ubr"; local frc=$?
+  [ "$frc" = 9 ] && { rec "$rel" INTERRUPTED "stopped while fetching; nothing changed"; return; }
+  if [ "$frc" -ne 0 ]; then
     if [ -z "$(g "$d" remote 2>/dev/null)" ]; then rec "$rel" SKIPPED "no remote configured"; return; fi
     if [ "$NOFETCH" = 1 ] || [ "$DRY" = 1 ]; then rec "$rel" SKIPPED "no cached remote-tracking ref for ${cands%% *}; run without --no-fetch/--dry-run"; return; fi
     case "$FETCH_FAILS" in
@@ -507,7 +617,8 @@ process_repo() {
   local ahead behind
   if ! g "$d" merge-base HEAD "$TARGET" >/dev/null 2>&1; then
     if [ -n "$shallow" ] && [ "$NOFETCH" = 0 ] && [ "$DRY" = 0 ]; then
-      gn "$d" fetch --no-recurse-submodules --unshallow "$TARGET_REMOTE" >/dev/null 2>&1 || gn "$d" fetch --no-recurse-submodules --deepen=100000 "$TARGET_REMOTE" >/dev/null 2>&1 || true
+      gnx 1 "$d" fetch --no-recurse-submodules --unshallow "$TARGET_REMOTE" || { [ "$INTERRUPTED" = 1 ] || gnx 1 "$d" fetch --no-recurse-submodules --deepen=100000 "$TARGET_REMOTE"; }
+      [ "$INTERRUPTED" = 1 ] && { rec "$rel" INTERRUPTED "stopped while fetching; nothing changed"; return; }
     fi
     g "$d" merge-base HEAD "$TARGET" >/dev/null 2>&1 || { rec "$rel" FAILED "no common history with ${TARGET#refs/remotes/}${shallow}; state unchanged"; return; }
   fi
@@ -543,68 +654,200 @@ process_repo() {
     fi
     expect=$(g "$d" merge-tree --write-tree "$TARGET" "$pre" 2>/dev/null) && expect="${expect%%$'\n'*}" || expect=""
   fi
-  if [ "$DRY" = 1 ]; then
-    local d2=""; [ -n "$dirty" ] && d2="; local changes would be stashed and re-applied"
-    if [ "$cls" = UPDATE ]; then rec "$rel" WOULD-UPDATE "fast-forward $(plural "$behind") to $on$d2"
-    else rec "$rel" WOULD-REBASE "$(plural "$ahead") local on top of $(plural "$behind") from $on$d2"; fi
-    return
-  fi
   [ "$INTERRUPTED" = 1 ] && return
-  # safety snapshot BEFORE the first change of this repository
-  local sc_pre; sc_pre=$(stash_count "$d")
-  snapshot_add "$rel" "$d" "$pre" "$brn" "$sc_pre"
-  local out rc
-  out=$(g "$d" -c rebase.updateRefs=false rebase --autostash --rebase-merges "$TARGET" 2>&1); rc=$?
-  if [ "$rc" -eq 0 ]; then
-    local post sc_post unmerged
-    post=$(g "$d" rev-parse -q --verify HEAD 2>/dev/null)
-    sc_post=$(stash_count "$d")
-    unmerged=$(unmerged_files "$d")
-    if [ "$sc_post" -gt "$sc_pre" ] || [ -n "$unmerged" ]; then
-      local files="${unmerged//$'\n'/, }"
-      rec "$rel" CONFLICT "rebased, but re-applying your uncommitted changes conflicted: ${files:-see git status}"
-      blk "$rel" stash "$(join_files "$unmerged")" "$d" "$pre" "$on"
-      return
+  vbr_update "$rel" "$d" "$cls" "$pre" "$brn" "$dirty" "$ahead" "$behind" "$on" "$nmerges" "$expect" "$note"
+}
+
+# ── verify-before-rewrite ─────────────────────────────────────────────────
+# The rebase (or fast-forward) is computed and checked in a temporary detached linked worktree; the user's branch,
+# index, work tree and stash list are written only after everything that can fail has been verified (N1/N2).
+VTMP=""; VWT=""; VREPO=""
+vbr_cleanup() { # remove the temporary worktree (and, in dry-run, its temporary object directory); idempotent
+  [ -n "$VTMP" ] || return 0
+  local t="$VTMP" w="$VWT" r="$VREPO"
+  VTMP=""; VWT=""; VREPO=""; OBJENV=()
+  if [ -n "$r" ] && [ -e "$w" ]; then
+    g "$w" rebase --abort >/dev/null 2>&1
+    g "$r" worktree remove --force --force "$w" >/dev/null 2>&1
+  fi
+  [ -n "$r" ] && g "$r" worktree prune >/dev/null 2>&1
+  case "$t" in "${TMPDIR:-/tmp}"/update-sh-wt.*) rm -rf -- "${t:?}" ;; esac
+  return 0
+}
+# untracked_collisions DIR PRE RESULT → the untracked paths (or untracked files standing where a directory must go)
+# that moving the work tree from PRE to RESULT would overwrite; one per line. Ignored files count (read-tree refuses them).
+untracked_collisions() {
+  local d="$1" pre="$2" res="$3" p q
+  while IFS= read -r -d '' p; do
+    q="$p"
+    while :; do
+      if [ -L "$d/$q" ] || { [ -e "$d/$q" ] && { [ "$q" = "$p" ] || [ ! -d "$d/$q" ]; }; }; then
+        g "$d" cat-file -e "$pre:$q" 2>/dev/null || printf '%s\n' "$q"
+        break
+      fi
+      [ "${q%/*}" = "$q" ] && break
+      q="${q%/*}"
+    done
+  done < <(g "$d" -c core.quotepath=off diff -z --name-only --no-renames --diff-filter=AT "$pre" "$res" 2>/dev/null)
+}
+# vbr_update REL DIR CLS PRE BRANCH DIRTY AHEAD BEHIND ON NMERGES EXPECT NOTE
+vbr_update() {
+  local rel="$1" d="$2" cls="$3" pre="$4" brn="$5" dirty="$6" ahead="$7" behind="$8" on="$9" nmerges="${10}" expect="${11}" note="${12}"
+  local -a rcfg=(-c rebase.updateRefs=false -c rebase.backend=merge -c rebase.autoSquash=false -c rebase.autoStash=false
+                 -c gc.auto=0 -c maintenance.auto=false -c submodule.recurse=false)
+  local stash="" result="" files fl coll
+  # 1. the temporary worktree (always for a rebase or uncommitted changes; a clean fast-forward needs none)
+  if [ "$cls" = REBASE ] || [ -n "$dirty" ]; then
+    VTMP=$(mktemp -d "${TMPDIR:-/tmp}/update-sh-wt.XXXXXX") || { rec "$rel" FAILED "cannot create a temporary directory; nothing changed"; return; }
+    VWT="$VTMP/wt"; VREPO="$d"
+    if [ "$DRY" = 1 ]; then
+      local robj; robj=$(gitpath "$d" objects)
+      mkdir -p "$VTMP/objects" "$VTMP/nohooks"
+      OBJENV=(GIT_OBJECT_DIRECTORY="$VTMP/objects" GIT_ALTERNATE_OBJECT_DIRECTORIES="$robj")
+      rcfg+=(-c core.hooksPath="$VTMP/nohooks" -c rerere.enabled=false)
     fi
-    if [ "$nmerges" -gt 0 ]; then
-      local ptree; ptree=$(g "$d" rev-parse -q --verify 'HEAD^{tree}' 2>/dev/null)
-      if [ -z "$expect" ] || [ "$ptree" != "$expect" ]; then
-        # the rebased tree is not the plain merge of both sides: manual changes in a local merge commit were dropped. Undo.
-        local rout rrc; rout=$(g "$d" reset --keep "$pre" 2>&1); rrc=$?
-        local p2 sc2; p2=$(g "$d" rev-parse -q --verify HEAD 2>/dev/null); sc2=$(stash_count "$d")
-        if [ "$rrc" -eq 0 ] && [ "$p2" = "$pre" ] && [ "$sc2" = "$sc_pre" ] && ! op_in_progress "$d" >/dev/null; then
-          rec "$rel" CONFLICT "rebasing onto $on would drop manual changes made inside a local merge commit (the result differs from a plain merge of both sides); undone, state restored"
-          blk "$rel" evilmerge "" "$d" "$pre" "$on"
+    # uncommitted tracked changes as a stash commit: objects only, nothing in the tree or the stash list changes
+    if [ -n "$dirty" ]; then
+      stash=$(g "$d" stash create "update.sh: autostash" 2>/dev/null)
+      [ -n "$stash" ] || { vbr_cleanup; rec "$rel" FAILED "could not record your uncommitted changes; nothing changed"; return; }
+    fi
+    xg 1 "$d" worktree add --no-checkout --detach "$VWT" "$pre"
+    if [ "$INTERRUPTED" = 1 ]; then vbr_cleanup; rec "$rel" INTERRUPTED "stopped before the check; nothing changed"; return; fi
+    [ "$XRC" -eq 0 ] || { files=$XOUT; vbr_cleanup; rec "$rel" FAILED "could not create the temporary worktree, nothing changed: $(san "$(err_line "$files")")"; return; }
+    local base="$pre"; [ "$cls" = UPDATE ] && base="$TARGET"
+    GIT_LFS_SKIP_SMUDGE=1 xg 1 "$VWT" "${rcfg[@]}" reset -q --hard "$base"
+    if [ "$INTERRUPTED" = 1 ]; then vbr_cleanup; rec "$rel" INTERRUPTED "stopped before the check; nothing changed"; return; fi
+    [ "$XRC" -eq 0 ] || { files=$XOUT; vbr_cleanup; rec "$rel" FAILED "could not check out the temporary worktree, nothing changed: $(san "$(err_line "$files")")"; return; }
+    # 2. the rebase, in the temporary worktree
+    if [ "$cls" = REBASE ]; then
+      GIT_LFS_SKIP_SMUDGE=1 xg 1 "$VWT" "${rcfg[@]}" rebase --no-autostash --rebase-merges "$TARGET"
+      local rbout="$XOUT" rbrc="$XRC"
+      if [ "$INTERRUPTED" = 1 ]; then vbr_cleanup; rec "$rel" INTERRUPTED "stopped during the rebase check; nothing changed"; return; fi
+      if [ "$rbrc" -ne 0 ]; then
+        if [ "$(op_in_progress "$VWT")" = rebase ]; then
+          files=$(unmerged_files "$VWT")
+          if [ -n "$files" ]; then
+            fl="${files//$'\n'/, }"
+            rec "$rel" CONFLICT "rebase onto $on conflicts in: $fl; nothing changed"
+            blk "$rel" rebase "$(join_files "$files")" "$d" "$pre" "$on"
+          else
+            rec "$rel" FAILED "rebase onto $on stopped (no conflicting file), nothing changed: $(san "$(err_line "$rbout")")"
+          fi
         else
-          rec "$rel" CONFLICT "rebasing onto $on dropped manual changes made inside a local merge commit and the UNDO FAILED (HEAD ${p2:0:7}, expected ${pre:0:7}): $(san "$(err_line "$rout")")"
-          blk "$rel" unrestored "" "$d" "$pre" "$on"
+          rec "$rel" FAILED "rebase onto $on did not start, nothing changed: $(san "$(err_line "$rbout")")"
         fi
-        return
+        vbr_cleanup; return
+      fi
+      result=$(g "$VWT" rev-parse -q --verify HEAD 2>/dev/null)
+      if [ "$nmerges" -gt 0 ]; then
+        local ptree; ptree=$(g "$VWT" rev-parse -q --verify 'HEAD^{tree}' 2>/dev/null)
+        if [ -z "$expect" ] || [ "$ptree" != "$expect" ]; then
+          rec "$rel" CONFLICT "rebasing onto $on would drop manual changes made inside a local merge commit (the result differs from a plain merge of both sides); nothing changed"
+          blk "$rel" evilmerge "" "$d" "$pre" "$on"
+          vbr_cleanup; return
+        fi
+      fi
+    else
+      result=$(g "$d" rev-parse -q --verify "$TARGET" 2>/dev/null)
+    fi
+    # 3. the uncommitted changes must re-apply cleanly on the result
+    if [ -n "$stash" ]; then
+      xg 1 "$VWT" "${rcfg[@]}" stash apply "$stash"
+      local sarc="$XRC" saout="$XOUT"
+      if [ "$INTERRUPTED" = 1 ]; then vbr_cleanup; rec "$rel" INTERRUPTED "stopped during the check; nothing changed"; return; fi
+      files=$(unmerged_files "$VWT")
+      if [ "$sarc" -ne 0 ] || [ -n "$files" ]; then
+        fl="${files//$'\n'/, }"
+        rec "$rel" CONFLICT "your uncommitted changes conflict with the update in: ${fl:-$(san "$(err_line "$saout")")}; nothing changed"
+        blk "$rel" dirty "$(join_files "$files")" "$d" "$pre" "$on"
+        vbr_cleanup; return
       fi
     fi
-    if [ "$cls" = UPDATE ]; then rec "$rel" UPDATED "$(plural "$behind") from $on, ${pre:0:7}..${post:0:7}${dirty:+; local changes kept}$note"
-    else rec "$rel" REBASED "$(plural "$ahead") local on top of $(plural "$behind") from $on, ${pre:0:7}..${post:0:7}${dirty:+; local changes kept}$note"; fi
+    vbr_cleanup
+  else
+    result=$(g "$d" rev-parse -q --verify "$TARGET" 2>/dev/null)
+  fi
+  [ -n "$result" ] || { rec "$rel" FAILED "could not read the verified result; nothing changed"; return; }
+  # 4. untracked files in the way
+  coll=$(untracked_collisions "$d" "$pre" "$result")
+  if [ -n "$coll" ]; then
+    rec "$rel" CONFLICT "untracked files would be overwritten by the update: ${coll//$'\n'/, }; nothing changed"
+    blk "$rel" blocked "$(join_files "$coll")" "$d" "$pre" "$on"
     return
   fi
-  # failure: a rebase in progress = conflict → abort and restore
-  if op=$(op_in_progress "$d") && [ "$op" = rebase ]; then
-    local files
-    files=$(unmerged_files "$d")
-    local abort_out; abort_out=$(g "$d" rebase --abort 2>&1); local arc=$?
-    local post sc_post; post=$(g "$d" rev-parse -q --verify HEAD 2>/dev/null); sc_post=$(stash_count "$d")
-    local restored=1
-    [ "$arc" -eq 0 ] && [ "$post" = "$pre" ] && [ "$sc_post" = "$sc_pre" ] && ! op_in_progress "$d" >/dev/null || restored=0
-    local fl="${files//$'\n'/, }"
-    if [ "$restored" = 1 ]; then
-      rec "$rel" CONFLICT "rebase onto $on conflicts in: ${fl:-unknown files}; aborted, state restored"
-      blk "$rel" rebase "$(join_files "$files")" "$d" "$pre" "$on"
-    else
-      rec "$rel" CONFLICT "rebase onto $on conflicts in: ${fl:-unknown files}; ABORT DID NOT FULLY RESTORE (HEAD ${post:0:7}, expected ${pre:0:7}, stash $sc_post/$sc_pre): $(san "$(err_line "$abort_out")")"
-      blk "$rel" unrestored "$(join_files "$files")" "$d" "$pre" "$on"
+  local d2=""; [ -n "$dirty" ] && d2="; local changes would be re-applied"
+  if [ "$DRY" = 1 ]; then
+    if [ "$cls" = UPDATE ]; then rec "$rel" WOULD-UPDATE "fast-forward $(plural "$behind") to $on$d2 (verified)"
+    else rec "$rel" WOULD-REBASE "$(plural "$ahead") local on top of $(plural "$behind") from $on$d2 (verified)"; fi
+    return
+  fi
+  [ "$INTERRUPTED" = 1 ] && { rec "$rel" INTERRUPTED "stopped after the check; nothing changed"; return; }
+  # 5. publish: safety snapshot, then the short critical section (not interruptible)
+  local sc_pre; sc_pre=$(stash_count "$d")
+  snapshot_add "$rel" "$d" "$pre" "$brn" "$sc_pre" || { rec "$rel" FAILED "cannot write the safety snapshot; nothing changed"; return; }
+  apply_result "$d" "$pre" "$result" "$brn" "$stash" "$on"; local arc=$?
+  case "$arc" in
+    0) local post; post=$(g "$d" rev-parse -q --verify HEAD 2>/dev/null)
+       if [ "$cls" = UPDATE ]; then rec "$rel" UPDATED "$(plural "$behind") from $on, ${pre:0:7}..${post:0:7}${dirty:+; local changes kept}$note"
+       else rec "$rel" REBASED "$(plural "$ahead") local on top of $(plural "$behind") from $on, ${pre:0:7}..${post:0:7}${dirty:+; local changes kept}$note"; fi ;;
+    2) rec "$rel" FAILED "$AP_MSG; nothing changed" ;;
+    4) rec "$rel" CONFLICT "updated, but re-applying your uncommitted changes conflicted: ${AP_FILES//$'\n'/, }"
+       blk "$rel" stash "$(join_files "$AP_FILES")" "$d" "$pre" "$on" ;;
+    *) rec "$rel" CONFLICT "$AP_MSG"; blk "$rel" unrestored "" "$d" "$pre" "$on" ;;
+  esac
+}
+# apply_result DIR PRE RESULT BRANCH STASH ON → 0 published; 2 nothing changed (AP_MSG); 3 state needs a look (AP_MSG);
+# 4 published, uncommitted changes did not re-apply (AP_FILES, they stay in the stash list). Uses g only (never stopped).
+AP_MSG=""; AP_FILES=""
+apply_result() {
+  local d="$1" pre="$2" res="$3" brn="$4" st="$5" on="$6" out rc cur s2
+  AP_MSG=""; AP_FILES=""
+  # the state verified is still the state on disk
+  cur=$(g "$d" rev-parse -q --verify HEAD 2>/dev/null)
+  [ "$cur" = "$pre" ] || { AP_MSG="HEAD moved during the update (now ${cur:0:7})"; return 2; }
+  if [ -n "$st" ]; then
+    s2=$(g "$d" stash create 2>/dev/null)
+    if [ -z "$s2" ] || [ "$(g "$d" rev-parse "$st^{tree}" "$st^2^{tree}" 2>/dev/null)" != "$(g "$d" rev-parse "$s2^{tree}" "$s2^2^{tree}" 2>/dev/null)" ]; then
+      AP_MSG="your uncommitted changes changed during the update"; return 2
     fi
-    return
+    out=$(g "$d" stash store -q -m "update.sh: autostash before updating to $on" "$st" 2>&1) || { AP_MSG="could not save your uncommitted changes: $(san "$(err_line "$out")")"; return 2; }
+    out=$(g "$d" -c submodule.recurse=false read-tree --reset -u "$pre" 2>&1)    # index + tracked files back to PRE; HEAD and reflog untouched
+    if [ $? -ne 0 ]; then AP_MSG="could not clear the work tree after saving your changes (they are SAFE in 'git stash list'): $(san "$(err_line "$out")")"; return 3; fi
+  elif [ -n "$(g "$d" status --porcelain --ignore-submodules=all --untracked-files=no 2>/dev/null)" ]; then
+    AP_MSG="uncommitted changes appeared during the update"; return 2
   fi
-  rec "$rel" FAILED "rebase did not start, state unchanged: $(san "$(err_line "$out")")"
+  # compare-and-swap of the branch (or detached HEAD): fails if anything else moved it
+  if [ -n "$brn" ]; then out=$(g "$d" update-ref -m "update.sh: onto $on" HEAD "$res" "$pre" 2>&1)
+  else out=$(g "$d" update-ref --no-deref -m "update.sh: onto $on" HEAD "$res" "$pre" 2>&1); fi
+  rc=$?
+  if [ "$rc" -ne 0 ]; then
+    AP_MSG="could not move HEAD: $(san "$(err_line "$out")")"
+    if [ -n "$st" ]; then vbr_restore_stash "$d" "$st" || return 3; fi
+    return 2
+  fi
+  out=$(g "$d" -c submodule.recurse=false read-tree -m -u "$pre" "$res" 2>&1)
+  if [ $? -ne 0 ]; then
+    AP_MSG="the work tree could not be switched: $(san "$(err_line "$out")")"
+    if [ -n "$brn" ]; then g "$d" update-ref -m "update.sh: back to $pre" HEAD "$pre" "$res" >/dev/null 2>&1
+    else g "$d" update-ref --no-deref -m "update.sh: back to $pre" HEAD "$pre" "$res" >/dev/null 2>&1; fi || { AP_MSG="$AP_MSG; and HEAD could not be moved back to ${pre:0:7}"; return 3; }
+    if [ -n "$st" ]; then vbr_restore_stash "$d" "$st" || return 3; fi
+    return 2
+  fi
+  g "$d" update-ref --no-deref ORIG_HEAD "$pre" >/dev/null 2>&1
+  if [ -n "$st" ]; then
+    out=$(g "$d" stash apply --index "$st" 2>&1) || out=$(g "$d" stash apply "$st" 2>&1); rc=$?
+    AP_FILES=$(unmerged_files "$d")
+    if [ "$rc" -ne 0 ] || [ -n "$AP_FILES" ]; then [ -n "$AP_FILES" ] || AP_FILES=$(san "$(err_line "$out")"); return 4; fi
+    [ "$(g "$d" rev-parse -q --verify refs/stash 2>/dev/null)" = "$st" ] && g "$d" stash drop -q >/dev/null 2>&1
+  fi
+  g "$d" update-index -q --refresh >/dev/null 2>&1
+  return 0
+}
+vbr_restore_stash() { # DIR STASH → re-apply the saved changes on the (restored) pre-update tree and drop the entry
+  local d="$1" st="$2"
+  g "$d" stash apply --index "$st" >/dev/null 2>&1 || g "$d" stash apply "$st" >/dev/null 2>&1 || { AP_MSG="$AP_MSG; your uncommitted changes are SAFE in 'git stash list' but could not be re-applied"; return 1; }
+  [ "$(g "$d" rev-parse -q --verify refs/stash 2>/dev/null)" = "$st" ] && g "$d" stash drop -q >/dev/null 2>&1
+  return 0
 }
 
 process_third() { # rel d pre pinned dirty shallow
@@ -615,7 +858,8 @@ process_third() { # rel d pre pinned dirty shallow
     if [ "$NOFETCH" = 1 ] || [ "$DRY" = 1 ]; then rec "$rel" SKIPPED "third-party: pinned ${pinned:0:7} not present locally (no fetch)"; return; fi
     local r out rc ok=0 fails=""
     for r in $(order_remotes "$d" ""); do
-      out=$(gn "$d" fetch --no-recurse-submodules "$r" 2>&1); rc=$?
+      gnx 1 "$d" fetch --no-recurse-submodules "$r"; out=$XOUT; rc=$XRC
+      [ "$INTERRUPTED" = 1 ] && { rec "$rel" INTERRUPTED "stopped while fetching; nothing changed"; return; }
       if [ "$rc" -eq 0 ] && g "$d" cat-file -e "$pinned^{commit}" 2>/dev/null; then ok=1; break; fi
       fails="${fails:+$fails; }$r: $([ "$rc" -eq 0 ] && echo 'commit not found' || san "$(err_line "$out")")"
     done
@@ -630,7 +874,7 @@ process_third() { # rel d pre pinned dirty shallow
   fi
   if [ "$DRY" = 1 ]; then rec "$rel" WOULD-UPDATE "third-party: move ${pre:0:7} to pinned ${pinned:0:7}"; return; fi
   [ "$INTERRUPTED" = 1 ] && return
-  snapshot_add "$rel" "$d" "$pre" "$(g "$d" symbolic-ref -q --short HEAD 2>/dev/null)" 0
+  snapshot_add "$rel" "$d" "$pre" "$(g "$d" symbolic-ref -q --short HEAD 2>/dev/null)" 0 || { rec "$rel" FAILED "cannot write the safety snapshot; nothing changed"; return; }
   local out rc
   out=$(g "$d" checkout --detach "$pinned" 2>&1); rc=$?
   if [ "$rc" -eq 0 ]; then rec "$rel" UPDATED "third-party: pinned ${pre:0:7}..${pinned:0:7}"
@@ -663,6 +907,13 @@ manifest_flags() {
     END { flush(); print (res == "" ? "- -" : res) }' "$f" 2>/dev/null
 }
 
+# parent_remote_url DIR → url of the remote git resolves relative submodule urls against (branch remote, else origin)
+parent_remote_url() {
+  local d="$1" br r=""; br=$(g "$d" symbolic-ref -q --short HEAD 2>/dev/null)
+  [ -n "$br" ] && r=$(g "$d" config --get "branch.$br.remote" 2>/dev/null)
+  { [ -z "$r" ] || [ "$r" = . ]; } && r=origin
+  g "$d" config --get "remote.$r.url" 2>/dev/null
+}
 VISITED=" "
 walk_repo() { # rel abs kind pinned depth norec
   local rel="$1" d="$2" kind="$3" pinned="$4" depth="$5" norec="${6:-0}"
@@ -701,12 +952,16 @@ walk_repo() { # rel abs kind pinned depth norec
         matches_only "$srel" && rec "$srel" SKIPPED "third-party per helix-deps.yaml: not initialised (--init-third-party initialises it)"
         continue
       fi
+      if [ "$INITTP" = 0 ] && [ "$kind" = third ]; then
+        matches_only "$srel" && rec "$srel" SKIPPED "not initialised: nested inside third-party $rel (--init-third-party initialises it)"
+        continue
+      fi
       if [ "$INITTP" = 0 ] && [ "$norec" = 1 ]; then
         matches_only "$srel" && rec "$srel" SKIPPED "not initialised: $rel is recursive_init: false in helix-deps.yaml (--init-third-party overrides)"
         continue
       fi
       local iout irc
-      iout=$(gn "$d" submodule update --init -- "$sp" 2>&1); irc=$?
+      gnx 0 "$d" submodule update --init -- "$sp"; iout=$XOUT; irc=$XRC    # not stopped half-way: a partial clone helps nobody
       if [ "$irc" -ne 0 ] || [ ! -e "$sabs/.git" ]; then
         matches_only "$srel" && rec "$srel" FAILED "could not initialise submodule, nothing changed: $(san "$(err_line "$iout")")"
         continue
@@ -719,6 +974,7 @@ walk_repo() { # rel abs kind pinned depth norec
       # The remotes of the checkout are not consulted: a fork remote added to a third-party checkout does not change its class.
       skind=third
       local u; u=$(g "$d" config -f .gitmodules --get "submodule.$name.url" 2>/dev/null)
+      case "$u" in ./*|../*) u=$(resolve_url "$(parent_remote_url "$d")" "$u") ;; esac
       if [ "$mthird" != true ] && is_own_url "$u"; then skind=own; fi
     fi
     local cnorec=0; [ "$mrec" = false ] && cnorec=1
@@ -813,10 +1069,19 @@ print_summary() {
       case "$kind" in
         rebase)
           echo "    files: $fl"
-          echo "    your repository is back in its pre-update state (HEAD ${pre:0:7}). To resolve by hand:"
-          echo "      git -C $qd fetch && git -C $qd rebase --autostash $on"
+          echo "    nothing was changed: the rebase was tried in a temporary worktree (your HEAD is still ${pre:0:7}). To resolve by hand:"
+          echo "      git -C $qd fetch && git -C $qd rebase --autostash --rebase-merges $on"
           echo "      # fix the files above, then: git add <files> && git rebase --continue"
           echo "      # to give up on that rebase: git rebase --abort" ;;
+        dirty)
+          echo "    files: $fl"
+          echo "    your uncommitted changes conflict with the update; nothing was changed (your changes are where they were)."
+          echo "    commit them (they are then rebased with the rest) and re-run, or set them aside:"
+          echo "      git -C $qd stash   # re-run the update, then: git -C $qd stash pop   (and resolve the files above)" ;;
+        blocked)
+          echo "    files: $fl"
+          echo "    these untracked files (or files where the update needs a directory) would be overwritten; nothing was changed."
+          echo "    move them away (or delete them, or commit them), then re-run the update." ;;
         stash)
           echo "    files: $fl"
           echo "    the rebase succeeded; your uncommitted changes are SAFE in 'git stash list' (stash@{0})."
@@ -827,11 +1092,11 @@ print_summary() {
         evilmerge)
           echo "    a local merge commit of yours contains manual changes (conflict resolutions or edits made while merging)."
           echo "    'rebase --rebase-merges' re-creates merge commits by merging again and would have dropped those manual changes,"
-          echo "    so it was undone: your repository is back in its pre-update state (HEAD ${pre:0:7}). To bring in upstream safely, merge:"
+          echo "    so nothing was changed (your HEAD is still ${pre:0:7}). To bring in upstream safely, merge:"
           echo "      git -C $qd merge --no-ff $on" ;;
         *)
           echo "    files: $fl"
-          echo "    the automatic abort did not restore everything; nothing was discarded. Inspect: git -C $qd status; git -C $qd stash list"
+          echo "    the update did not complete cleanly; nothing was discarded. Inspect: git -C $qd status; git -C $qd stash list"
           echo "    pre-update HEAD was $pre (see the snapshot: $SNAP)" ;;
       esac
     done
@@ -866,13 +1131,13 @@ main() {
   say "  policy: own-org repositories are rebased onto upstream; third-party submodules stay at their pinned ref; nothing is pushed"
   if [ -z "$TIMEOUT_CMD" ]; then warn "update.sh: neither 'timeout' nor 'gtimeout' found: using the built-in watchdog (a hung fetch is killed after ${TIMEOUT}s; a helper process git started may outlive it)"; fi
 
+  trap on_signal INT TERM HUP
+  trap on_exit EXIT
   if [ "$DRY" = 0 ]; then
     snapshot_init || return 1
     acquire_lock "$ROOT_ABS"; local lrc=$?
     if [ "$lrc" -eq 4 ]; then warn "update.sh: another update run holds the lock for $(san "$ROOT_ABS"); nothing was done"; return 4; fi
     [ "$lrc" -eq 0 ] || { warn "update.sh: cannot take the lock"; return 1; }
-    trap on_signal INT TERM HUP
-    trap release_lock EXIT
   fi
 
   local cdir; cdir=$(find_constitution) || cdir=""

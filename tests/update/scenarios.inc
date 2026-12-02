@@ -65,14 +65,15 @@ sc_conflict() { # conflicting rebase: aborted, state restored, reported, exit 3,
   eq "conflict: other repository still updated" "$(git -C "$R/own.git" rev-parse main)" "$(head_of "$W/own")"
   has "conflict: result CONFLICT" "RESULT: CONFLICT" "$OUT"
 }
-sc_stash_conflict() { # re-applying uncommitted changes conflicts: changes safe in stash, exit 3
+sc_stash_conflict() { # uncommitted changes that would conflict: verified BEFORE any write, nothing changed, exit 3
   mkworld; advance main shared.txt "upstream says" "root: upstream shared"
-  printf 'my uncommitted\n' >"$W/shared.txt"; run_upd
+  printf 'my uncommitted\n' >"$W/shared.txt"; local pre; pre=$(head_of "$W"); run_upd
   eq "stash_conflict: exit 3" 3 "$RC"
   has "stash_conflict: CONFLICT" "CONFLICT" "$OUT"
-  has "stash_conflict: says stash holds changes" "SAFE in 'git stash list'" "$OUT"
-  eq "stash_conflict: one stash entry kept" 1 "$(git -C "$W" stash list | wc -l)"
-  has "stash_conflict: stash still holds the user's text" "my uncommitted" "$(git -C "$W" stash show -p stash@{0})"
+  has "stash_conflict: says nothing changed" "nothing changed" "$OUT"
+  eq "stash_conflict: no stash entry" 0 "$(git -C "$W" stash list | wc -l | tr -d ' ')"
+  eq "stash_conflict: HEAD not moved" "$pre" "$(head_of "$W")"
+  eq "stash_conflict: the user's text is still in the file" "my uncommitted" "$(cat "$W/shared.txt")"
 }
 sc_detached_root() { # detached HEAD follows upstream main
   mkworld; git -C "$W" checkout -q --detach; advance main root.txt "root v2" "root: v2"; run_upd
@@ -147,10 +148,11 @@ sc_lock() { # a second run is refused while the lock is held
   run_upd
   eq "lock: runs once the lock is free" 0 "$RC"
 }
-sc_interrupt() { # TERM during a git step: the step finishes, nothing new starts, summary printed, 130, lock freed
+sc_interrupt() { # TERM during the verification rebase: it is stopped, the repository is untouched, nothing new starts, 130, lock freed
   mkworld; advance own own.txt "own v2" "own: v2"; advance deep deep.txt "deep v2" "deep: v2"; cf "$W/own" ownlocal.txt x "own local"
   local hd; hd=$(git -C "$W/own" rev-parse --git-path hooks); case "$hd" in /*) ;; *) hd="$W/own/$hd" ;; esac
-  mkdir -p "$hd"; printf '#!/bin/sh\n: > "%s/hook.started"\nsleep 3\n' "$S" >"$hd/post-rewrite"; chmod +x "$hd/post-rewrite"
+  mkdir -p "$hd"; printf '#!/bin/sh\n: > "%s/hook.started"\nsleep 3\n: > "%s/hook.finished"\n' "$S" "$S" >"$hd/post-rewrite"; chmod +x "$hd/post-rewrite"
+  local ownpre; ownpre=$(head_of "$W/own")
   env UPDATE_STATE_DIR="$S/state" UPDATE_OWN_ORGS="$OWN" bash "$UPDATE_SH" --root "$W" --no-color >"$S/int.out" 2>&1 </dev/null &
   local upid=$!
   local i=0; while [ ! -e "$S/hook.started" ] && [ $i -lt 100 ]; do sleep 0.1; i=$((i+1)); done
@@ -159,9 +161,12 @@ sc_interrupt() { # TERM during a git step: the step finishes, nothing new starts
   wait "$upid"; local irc=$?
   local o; o=$(cat "$S/int.out" 2>/dev/null)
   eq "interrupt: exit 130" 130 "$irc"
+  sleep 4; check "interrupt: the stopped step was really stopped (its hook never finished)" test ! -e "$S/hook.finished"
   has "interrupt: summary printed" "RESULT: INTERRUPTED" "$o"
-  check "interrupt: own rebase completed, not left in progress" test ! -e "$(git -C "$W/own" rev-parse --git-path rebase-merge)"
-  eq "interrupt: own is rebased on remote tip" "$(git -C "$R/own.git" rev-parse main)" "$(git -C "$W/own" rev-parse HEAD~1)"
+  check "interrupt: no rebase left in progress" test ! -e "$(git -C "$W/own" rev-parse --git-path rebase-merge)"
+  eq "interrupt: own HEAD untouched (the stopped rebase was only a check)" "$ownpre" "$(head_of "$W/own")"
+  eq "interrupt: no temporary worktree left" 1 "$(git -C "$W/own" worktree list --porcelain | grep -c '^worktree ')"
+  has "interrupt: own reported INTERRUPTED" "INTERRUPTED" "$o"
   eq "interrupt: nested repo after it not started" "$(git -C "$W/own/deep" rev-parse HEAD)" "$(git -C "$W/own" ls-tree HEAD deep | awk '{print $3}')"
   rm -f "$hd/post-rewrite"; run_upd
   eq "interrupt: lock released, next run works" 0 "$RC"
@@ -403,11 +408,12 @@ sc_classify() { # F12: classification by the declared URL + manifest, not by sub
   local o; o=$(head_of "$W/own"); run_upd --only own
   eq "classify: manifest third_party:true keeps an own-org URL at its pin" "$o" "$(head_of "$W/own")"
 }
-sc_sigint() { # F6: SIGINT to the whole process group must not kill the git step in flight
+sc_sigint() { # F6: SIGINT to the whole process group: the verification step is stopped by the script, the repository untouched
   command -v python3 >/dev/null 2>&1 || { ok "sigint: skipped (no python3)"; return; }
   mkworld; advance own own.txt "own v2" "own: v2"; cf "$W/own" ownlocal.txt x "own local"
   local hd; hd=$(git -C "$W/own" rev-parse --git-path hooks); case "$hd" in /*) ;; *) hd="$W/own/$hd" ;; esac
-  mkdir -p "$hd"; printf '#!/bin/sh\n: > "%s/hook.started"\nsleep 3\n' "$S" >"$hd/post-rewrite"; chmod +x "$hd/post-rewrite"
+  mkdir -p "$hd"; printf '#!/bin/sh\n: > "%s/hook.started"\nsleep 3\n: > "%s/hook.finished"\n' "$S" "$S" >"$hd/post-rewrite"; chmod +x "$hd/post-rewrite"
+  local ownpre; ownpre=$(head_of "$W/own")
   # a background job of a non-interactive shell starts with SIGINT ignored: restore the default disposition and start a new session/group in python
   python3 -I -c 'import os,signal,sys; signal.signal(signal.SIGINT, signal.SIG_DFL); os.setsid(); os.execvp(sys.argv[1], sys.argv[1:])' \
     env UPDATE_STATE_DIR="$S/state" UPDATE_OWN_ORGS="$OWN" bash "$UPDATE_SH" --root "$W" --no-color >"$S/int.out" 2>&1 </dev/null &
@@ -415,10 +421,13 @@ sc_sigint() { # F6: SIGINT to the whole process group must not kill the git step
   check "sigint: hook step reached" test -e "$S/hook.started"
   kill -INT -- "-$upid" 2>/dev/null
   wait "$upid"; local irc=$? o; o=$(cat "$S/int.out" 2>/dev/null)
-  eq "sigint: exit 130" 130 "$irc"; has "sigint: summary says INTERRUPTED" "RESULT: INTERRUPTED" "$o"
+  eq "sigint: exit 130" 130 "$irc"
+  sleep 4; check "sigint: the stopped step was really stopped (its hook never finished)" test ! -e "$S/hook.finished"
+  has "sigint: summary says INTERRUPTED" "RESULT: INTERRUPTED" "$o"
   hasnt "sigint: no bogus CONFLICT with unknown files" "unknown files" "$o"
-  check "sigint: the rebase in flight completed" test ! -e "$(git -C "$W/own" rev-parse --git-path rebase-merge)"
-  eq "sigint: own rebased on the remote tip" "$(git -C "$R/own.git" rev-parse main)" "$(git -C "$W/own" rev-parse HEAD~1)"
+  check "sigint: no rebase left in progress" test ! -e "$(git -C "$W/own" rev-parse --git-path rebase-merge)"
+  eq "sigint: own HEAD untouched" "$ownpre" "$(head_of "$W/own")"
+  hasnt "sigint: no CONFLICT" "CONFLICT" "$o"
 }
 sc_remote_ahead() { # F7: the freshest remote wins, not the first one that answers
   mkworld; git clone -q --bare "$R/main.git" "$S/mirror2.git"; git -C "$W" remote add github "$S/mirror2.git"
@@ -474,13 +483,15 @@ sc_no_timeout() { # F14: no timeout/gtimeout: a built-in watchdog still bounds t
   has "no_timeout: says the built-in watchdog is used" "built-in watchdog" "$OUT"
   eq "no_timeout: updated from the mirror" "$(git -C "$R/main.git" rev-parse main)" "$(head_of "$W")"
 }
-sc_recovery_cmds() { # F11: the printed recovery command for a stash conflict actually works on unmerged paths
+sc_recovery_cmds() { # F11 (retargeted): the printed set-aside command for a conflicting uncommitted change works
   mkworld; advance main shared.txt "upstream says" "root: upstream shared"; printf 'my uncommitted\n' >"$W/shared.txt"; run_upd --only .
-  local cmd; cmd=$(printf '%s\n' "$OUT" | grep 'checkout' | head -1 | sed -e 's/^ *or discard the merge attempt and retry: //' -e 's/ *&& .*stash pop.*$//')
-  has "recovery: command uses HEAD" "checkout HEAD --" "$cmd"
-  ( eval "$cmd" ) >/dev/null 2>&1; eq "recovery: the printed checkout command succeeds on unmerged paths" 0 $?
-  eq "recovery: file is back to the new upstream content" "upstream says" "$(cat "$W/shared.txt")"
-  eq "recovery: stash still holds the user's change" 1 "$(git -C "$W" stash list | wc -l)"
+  local cmd; cmd=$(printf '%s\n' "$OUT" | grep -E '^ +git -C .* stash +#' | head -1 | sed -e 's/^ *//' -e 's/ *#.*$//')
+  has "recovery: a stash command is printed" " stash" "$cmd"
+  ( eval "$cmd" ) >/dev/null 2>&1; eq "recovery: the printed command succeeds" 0 $?
+  run_upd --only .; eq "recovery: the update then succeeds" 0 "$RC"
+  eq "recovery: file has the new upstream content" "upstream says" "$(cat "$W/shared.txt")"
+  eq "recovery: the stash holds the user's change" 1 "$(git -C "$W" stash list | wc -l | tr -d ' ')"
+  has "recovery: stash keeps the user's text" "my uncommitted" "$(git -C "$W" stash show -p stash@{0})"
 }
 sc_pointer_advice() { # F13: pointer report must not invite recording an older pin or an unpushed commit
   mkworld; advance own own.txt "own v2" "own: v2"; cf "$W/own" ownlocal.txt x "own local"; run_upd --only own
@@ -507,20 +518,26 @@ sc_index_lock() { # F15 (mutant MD): a held index.lock is skipped, never fought
   mkworld; advance main root.txt "root v2" "root: v2"; : >"$W/.git/index.lock"; local pre; pre=$(head_of "$W"); run_upd --only .
   has "index_lock: SKIPPED with the lock reason" "index.lock is held" "$OUT"; eq "index_lock: HEAD unchanged" "$pre" "$(head_of "$W")"; eq "index_lock: exit 0" 0 "$RC"
 }
-sc_abort_unrestored() { # F15 (mutant MA): when `rebase --abort` cannot restore, the status must say so (never "state restored")
-  mkworld; advance main shared.txt "upstream says" "root: upstream shared"; cf "$W" shared.txt "local says" "local: shared"
-  local pre; pre=$(head_of "$W"); printf '%s' "$pre" >"$S/block.sha"
+sc_abort_unrestored() { # F15 retargeted: the branch move (CAS) is refused AFTER the uncommitted changes were set aside:
+  # nothing may be lost, the changes come back, the status says FAILED / nothing changed, never REBASED
+  mkworld; advance main root.txt "root v2" "root: v2"; cf "$W" l.txt x "local"; printf 'my uncommitted\n' >"$W/shared.txt"
+  local pre; pre=$(head_of "$W")
   local hd; hd=$(git -C "$W" rev-parse --git-path hooks); case "$hd" in /*) ;; *) hd="$W/$hd" ;; esac
-  mkdir -p "$hd"; printf '#!/bin/sh\n[ "$1" = prepared ] || exit 0\nb=$(cat "%s/block.sha")\nwhile read old new ref; do [ "$new" = "$b" ] && exit 1; done\nexit 0\n' "$S" >"$hd/reference-transaction"; chmod +x "$hd/reference-transaction"
+  mkdir -p "$hd"; printf '#!/bin/sh\n[ "$1" = prepared ] || exit 0\nwhile read old new ref; do [ "$ref" = refs/heads/main ] && [ "$old" != "$new" ] && exit 1; done\nexit 0\n' >"$hd/reference-transaction"; chmod +x "$hd/reference-transaction"
   run_upd --only .
-  eq "abort_unrestored: exit 3" 3 "$RC"; has "abort_unrestored: says the abort did not restore" "ABORT DID NOT FULLY RESTORE" "$OUT"
-  hasnt "abort_unrestored: does not claim the state was restored" "aborted, state restored" "$OUT"
-  has "abort_unrestored: gives the pre-update HEAD" "$pre" "$OUT"
+  eq "abort_unrestored: exit 1" 1 "$RC"; has "abort_unrestored: FAILED" "FAILED" "$OUT"
+  has "abort_unrestored: names the refused move" "could not move HEAD" "$OUT"; has "abort_unrestored: says nothing changed" "nothing changed" "$OUT"
+  hasnt "abort_unrestored: never claims REBASED" "REBASED" "$OUT"
+  eq "abort_unrestored: HEAD unchanged" "$pre" "$(head_of "$W")"
+  eq "abort_unrestored: uncommitted change back in the file" "my uncommitted" "$(cat "$W/shared.txt")"
+  eq "abort_unrestored: status as before" " M shared.txt|" "$(git -C "$W" status --porcelain --untracked-files=no --ignore-submodules=all | tr '\n' '|')"
+  eq "abort_unrestored: no stash entry left" 0 "$(git -C "$W" stash list | wc -l | tr -d ' ')"
 }
 sc_own_match() { # F12: own-org classification of a declared URL is an EXACT path-segment match (the real is_own_url, sourced in a subshell)
   local r; r=$( . "$UPDATE_SH" 2>/dev/null; OWN_ORGS="vasic-digital helixdevelopment helix helixconstitution"; EXTRA_OWN=()
     for u in "git@github.com:vasic-digital/x.git" "ssh://git.m3w.org:2222/Helix/constitution.git" "https://github.com/notvasic-digital/x.git" \
-             "https://github.com/someone/helixdevelopment-notes.git" "https://github.com/ggerganov/llama.cpp.git"; do
+             "https://github.com/someone/helixdevelopment-notes.git" "https://github.com/ggerganov/llama.cpp.git" \
+             "https://github.com/helix-editor/helix.git" "https://github.com/someone/helix.git" "https://github.com/helix/x.git"; do
       if is_own_url "$u"; then echo "OWN $u"; else echo "NOT $u"; fi
     done )
   has "own_match: vasic-digital is own" "OWN git@github.com:vasic-digital/x.git" "$r"
@@ -528,6 +545,9 @@ sc_own_match() { # F12: own-org classification of a declared URL is an EXACT pat
   has "own_match: notvasic-digital is NOT own" "NOT https://github.com/notvasic-digital/x.git" "$r"
   has "own_match: helixdevelopment-notes is NOT own" "NOT https://github.com/someone/helixdevelopment-notes.git" "$r"
   has "own_match: llama.cpp is NOT own" "NOT https://github.com/ggerganov/llama.cpp.git" "$r"
+  has "own_match: helix-editor/helix is NOT own (repo name is not an org)" "NOT https://github.com/helix-editor/helix.git" "$r"
+  has "own_match: someone/helix is NOT own" "NOT https://github.com/someone/helix.git" "$r"
+  has "own_match: helix/x is own (org segment)" "OWN https://github.com/helix/x.git" "$r"
 }
 sc_portability() { # F14: the script avoids bash-4-only and GNU-only constructs (static check of the real file)
   check "portability: no \${var,,} / \${var^^} case modifiers" test -z "$(grep -nE '\$\{[A-Za-z_0-9@*]+(,,|\^\^)\}' "$UPDATE_SH" | grep -vE '^[0-9]+:[[:space:]]*#')"
@@ -725,5 +745,26 @@ sc_state_dir() { # user-supplied UPDATE_STATE_DIR is not re-permissioned; a lock
   eq "state_dir: refused" 4 "$RC"; eq "state_dir: no snapshot file created by the refused run" "$n0" "$(ls "$S/state" | grep -c '\.jsonl$')"
   kill "$holder" 2>/dev/null; wait "$holder" 2>/dev/null
 }
-SCENARIOS_CORE="sanitiser fresh_behind nested rebase_local dirty_autostash conflict stash_conflict detached_root missing_upstream fallback_remote offline timeout dry_run lock interrupt idempotent no_push no_secrets snapshot op_in_progress shallow init_submodules only hook determinism cli merge_evil merge_nomergetree hook_conflict detached_pushed update_refs hook_env init_policy classify sigint remote_ahead ssh_config lock_fd lock_fallback no_timeout recovery_cmds pointer_advice third_move index_lock abort_unrestored own_match portability vbr_evil_dirty vbr_dirty vbr_untracked vbr_hook gpg_fail sigint_hookfree third_nested merge_advice dry_verify git_env git_config_env hook_lock_fd state_dir"
+sc_relative_url() { # a relative submodule url ("../own.git") is resolved against the parent's remote before classifying
+  mkworld; advance own own.txt "own v2" "own: v2"
+  git -C "$W" config -f .gitmodules submodule.own.url ../own.git
+  run_upd --only own
+  eq "relative_url: exit 0" 0 "$RC"
+  eq "relative_url: ../own.git classified own-org and updated" "$(git -C "$R/own.git" rev-parse main)" "$(head_of "$W/own")"
+}
+sc_rec_sanitise() { # control characters in a printed path or detail never reach the terminal (the real rec, sourced)
+  local o; o=$( . "$UPDATE_SH" 2>/dev/null; USE_ICONS=0; QUIET=0; rec $'ev\033[31mil\apath' UPDATED $'de\033]0;x\atail'; printf '%s|%s\n' "${R_PATH[0]}" "${R_DETAIL[0]}" )
+  hasnt "rec_sanitise: no ESC" $'\033' "$o"; hasnt "rec_sanitise: no BEL" $'\a' "$o"; has "rec_sanitise: text kept" "ev[31milpath" "$o"
+}
+sc_head_moved() { # a commit made in the repository while the check runs: the update refuses, nothing is overwritten
+  mkworld; advance main root.txt "root v2" "root: v2"; cf "$W" l.txt x "local"
+  local hd; hd=$(git -C "$W" rev-parse --git-path hooks); case "$hd" in /*) ;; *) hd="$W/$hd" ;; esac
+  mkdir -p "$hd"; printf '#!/bin/sh\ncd "%s" && env -u GIT_DIR -u GIT_WORK_TREE -u GIT_INDEX_FILE -u GIT_PREFIX git commit -q --allow-empty -m concurrent >/dev/null 2>&1\nexit 0\n' "$W" >"$hd/post-rewrite"; chmod +x "$hd/post-rewrite"
+  run_upd --only .
+  local top; top=$(git -C "$W" log -1 --format=%s)
+  eq "head_moved: exit 1" 1 "$RC"; has "head_moved: says HEAD moved" "HEAD moved during the update" "$OUT"
+  eq "head_moved: the concurrent commit is still HEAD" concurrent "$top"
+  hasnt "head_moved: never claims REBASED" "REBASED" "$OUT"
+}
+SCENARIOS_CORE="sanitiser fresh_behind nested rebase_local dirty_autostash conflict stash_conflict detached_root missing_upstream fallback_remote offline timeout dry_run lock interrupt idempotent no_push no_secrets snapshot op_in_progress shallow init_submodules only hook determinism cli merge_evil merge_nomergetree hook_conflict detached_pushed update_refs hook_env init_policy classify sigint remote_ahead ssh_config lock_fd lock_fallback no_timeout recovery_cmds pointer_advice third_move index_lock abort_unrestored own_match portability vbr_evil_dirty vbr_dirty vbr_untracked vbr_hook gpg_fail sigint_hookfree third_nested merge_advice dry_verify git_env git_config_env hook_lock_fd state_dir relative_url rec_sanitise head_moved"
 run_scenario() { echo "--- scenario: $1"; "sc_$1"; }
