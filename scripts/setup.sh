@@ -266,7 +266,9 @@ hs_is_const_dir() { [ -f "$1/Constitution.md" ] && [ -f "$1/CLAUDE.md" ]; }
 # Helix header in the first lines of CLAUDE.md or Constitution.md is the marker. Used for every "is this OUR constitution" decision.
 hs_is_helix_const() {
   hs_is_const_dir "$1" || return 1
-  head -n 8 -- "$1/CLAUDE.md" "$1/Constitution.md" 2>/dev/null | grep -qiE 'helix[[:space:]A-Za-z]*constitution'
+  # no `head | grep -q`: under pipefail grep -q may exit first, head dies of SIGPIPE and the pipeline reports failure at random
+  local hd; hd="$(head -n 8 -- "$1/CLAUDE.md" "$1/Constitution.md" 2>/dev/null || true)"
+  grep -qiE 'helix[[:space:]A-Za-z]*constitution' <<<"$hd"
 }
 # hs_name_is_const NAME — a path or URL LAST SEGMENT that is exactly the constitution repository name
 hs_name_is_const() {
@@ -344,7 +346,7 @@ hs_mandatory_paths() {
   ' "$yaml" | while IFS='|' read -r name path third; do
     [ -n "$path" ] || path="submodules/$name"
     [ "$third" = yes ] && [ "$tp" != 1 ] && continue
-    printf '%s\n' "$decl" | grep -qxF -- "$path" || continue
+    grep -qxF -- "$path" <<<"$decl" || continue
     printf '%s\n' "$path"
   done
 }
@@ -734,8 +736,10 @@ hs_main() {
   if [ "$HS_DRY" = 1 ]; then hs_plan "would verify: files, gitlink, nested submodules, carriers, hooks, manifest"
   else
     [ -d "$SUB" ] && [ -r "$SUB/Constitution.md" ] && [ -r "$SUB/CLAUDE.md" ] && chk ok "constitution present and readable at $SUBREL" || chk bad "constitution missing or unreadable at $SUBREL"
-    if [ -f "$ROOT/.gitmodules" ] && git config -f "$ROOT/.gitmodules" --get-regexp '^submodule\..*\.path$' 2>/dev/null | awk '{print $2}' | grep -qxF -- "$SUBREL"; then
-      git -C "$ROOT" ls-files -s -- "$SUBREL" 2>/dev/null | grep -q '^160000' && chk ok "$SUBREL is registered as a submodule (gitlink)" || chk bad "$SUBREL is declared in .gitmodules but has no gitlink in the index"
+    local gm_paths=""; [ -f "$ROOT/.gitmodules" ] && gm_paths="$(git config -f "$ROOT/.gitmodules" --get-regexp '^submodule\..*\.path$' 2>/dev/null | awk '{print $2}' || true)"
+    if [ -n "$gm_paths" ] && grep -qxF -- "$SUBREL" <<<"$gm_paths"; then
+      local ls_s; ls_s="$(git -C "$ROOT" ls-files -s -- "$SUBREL" 2>/dev/null || true)"
+      grep -q '^160000' <<<"$ls_s" && chk ok "$SUBREL is registered as a submodule (gitlink)" || chk bad "$SUBREL is declared in .gitmodules but has no gitlink in the index"
     else hs_say "  note: $SUBREL is not a registered submodule (vendored copy); gitlink check skipped"; fi
     if [ "$SKIP_NESTED" != 1 ]; then
       local miss=0 np2
