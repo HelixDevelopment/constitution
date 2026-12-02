@@ -16,7 +16,7 @@
 #                          `file://` URLs work (tests, mirrors).
 #
 # ── Exit codes ────────────────────────────────────────────────────────────
-#   Those of setup.sh (0 ok · 1 failure · 2 usage · 3 blocked · 5 verification failed), plus
+#   Those of setup.sh (0 ok · 1 failure · 2 usage · 3 blocked · 5 verification failed, a failing hook installer included), plus
 #   64 when the entry sentinel is missing (truncated download of this file), 66 no downloader (curl or wget),
 #   67 download failed or incomplete/invalid.
 #
@@ -31,7 +31,7 @@ hi_forward_main() {
   if [ -n "$src" ] && [ -f "$src" ]; then
     dir="$(cd "$(dirname "$src")" && pwd)"
     if [ -f "$dir/setup.sh" ]; then
-      HELIX_SETUP_MODE=bootstrap bash "$dir/setup.sh" "$@" </dev/null || rc=$?
+      HELIX_SETUP_INTERNAL_MODE=bootstrap bash "$dir/setup.sh" "$@" </dev/null || rc=$?
       return "$rc"
     fi
   fi
@@ -50,7 +50,7 @@ hi_forward_main() {
     return 67
   fi
   rc=0
-  HELIX_SETUP_MODE=bootstrap bash "$dl" "$@" </dev/null || rc=$?
+  HELIX_SETUP_INTERNAL_MODE=bootstrap bash "$dl" "$@" </dev/null || rc=$?
   rm -f -- "${dl:?}"; rmdir -- "${tmpd:?}" 2>/dev/null || true
   return "$rc"
 }
@@ -59,6 +59,7 @@ hi_forward_main() {
 if [ "${HELIX_INSTALL_NO_RUN:-0}" != 1 ]; then
   hi_forward_rc=0
   hi_forward_main __HELIX_INSTALL_RUN__ "$@" || hi_forward_rc=$?
-  if [ -z "${BASH_SOURCE[0]:-}" ]; then cat >/dev/null 2>&1 || true; fi
+  # drain the unread rest only when this script came in on a PIPE, never on a terminal (`bash -c "$(curl ...)"`), bounded
+  if ! [ -f "${BASH_SOURCE[0]:-}" ] && [ -p /dev/stdin ] && command -v timeout >/dev/null 2>&1; then timeout 2 cat >/dev/null 2>&1 || true; fi
   exit "$hi_forward_rc"
 fi
