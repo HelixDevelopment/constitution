@@ -104,7 +104,7 @@ mutate R5_switch_fail_no_restore switch_fails '    ap_restore "$d" "$st" || retu
 mutate R6_switch_fail_no_rollback switch_fails '    ap_back "$d" "$brn" "$pre" "$res" || { [ -n "$st" ] && AP_MSG=' '    true || { [ -n "$st" ] && AP_MSG='
 mutate AP_apply_fail_claims_success apply_after_publish 'if [ "$rc" -ne 0 ] || [ -n "$AP_FILES" ]; then [ -n "$AP_FILES" ] ||' 'if false; then [ -n "$AP_FILES" ] ||'
 mutate R7_parent_file_collision_ignored parent_file '      [ "${q%/*}" = "$q" ] && break' '      break'
-mutate M2_dir_to_file_contents_ignored dir2file "      g \"\$d\" -c core.quotepath=off ls-files -z --others -- \"\$p\" 2>/dev/null | tr '\\0' '\\n'" '      :'
+mutate M2_dir_to_file_contents_ignored dir2file "      g \"\$d\" -c core.quotepath=off ls-files -z --others -- \"\$p\" >\"\$lf\" 2>/dev/null; rc=\$?" '      : >"$lf"; rc=0'
 mutate F2_init_over_unpushed_gitdir moved_submodule '      if [ -n "$MGD_RISK" ]; then' '      if false; then'
 mutate M1_relative_tmpdir_kept reltmp '    export TMPDIR="$tabs"' '    :'
 mutate M1_tmpdir_inside_repo_allowed reltmp 'case "$tabs/" in "$ROOT_ABS"/*)' 'case "$tabs/" in /nonexistent-update-sh/*)'
@@ -165,7 +165,7 @@ mutate F10_empty_lock_dir_forever lock_fallback 'elif [ -n "$(find "$LOCK_DIR" -
 mutate LK_refused_run_frees_lock lock_fallback 'if [ "$LOCK_OWNED" = 1 ] && [ -n "$LOCK_DIR" ]; then' 'if [ -n "$LOCK_DIR" ]; then'
 # ── earlier rounds (still load-bearing) ──
 mutate MB_third_dirty_guard third_move 'if [ -n "$dirty" ]; then rec "$rel" SKIPPED "third-party: local changes present' 'if false; then rec "$rel" SKIPPED "third-party: local changes present'
-mutate MC_third_diverged_guard third_move 'if ! g "$d" merge-base --is-ancestor "$pre" "$pinned" 2>/dev/null; then' 'if false; then'
+mutate MC_third_diverged_guard third_move '  is_anc "$d" "$pre" "$pinned"; a2=$?' '  a2=0'
 mutate MD_index_lock_skip index_lock 'if index_locked "$d"; then rec' 'if false; then rec'
 mutate F0_no_merge_tree_fallback merge_nomergetree 'if ! merge_tree_ok "$d"; then' 'if false; then'
 mutate F1_hook_ignores_conflict hook_conflict 'if [ "$UPD_C_CF" -gt 0 ]; then
@@ -174,10 +174,12 @@ mutate F1_hook_ignores_conflict hook_conflict 'if [ "$UPD_C_CF" -gt 0 ]; then
 mutate F2_detached_rebased_into_copies detached_pushed 'if [ "$unp" -ne "$ahead" ]; then' 'if false; then'
 mutate F3_update_refs_enabled update_refs 'local -a rcfg=(-c rebase.updateRefs=false' 'local -a rcfg=(-c rebase.updateRefs=true'
 mutate F4_ambient_project_root hook_env 'unset PROJECT_ROOT CONST_DIR' 'true'
-mutate F7_first_remote_wins remote_ahead 'if g "$d" merge-base --is-ancestor "${refs[$best]}" "${refs[$i]}" 2>/dev/null; then' 'if false; then'
+mutate F7_first_remote_wins remote_ahead '    is_anc "$d" "${refs[$best]}" "${refs[$i]}"; arc=$?' '    arc=1'
 mutate F8_ssh_config_overridden ssh_config '  [ -n "$sc" ] && return 1' '  :'
-mutate F13_older_pin_not_flagged pointer_advice 'if g "$cd" merge-base --is-ancestor "$newf" "$oldf" 2>/dev/null; then adv=' 'if false; then adv='
-mutate F13_unpushed_not_flagged pointer_advice 'if [ -z "$adv" ] && [ -n "$(g "$cd" rev-list -n1 "$newf" --not --remotes 2>/dev/null)" ]; then' 'if false; then'
+mutate F13_older_pin_not_flagged pointer_advice '        is_anc "$cd" "$newf" "$oldf"; anc=$?' '        anc=1'
+mutate F13_unpushed_not_flagged pointer_advice '      if [ -z "$adv" ]; then
+        if ! gv unp "$cd" rev-list -n1 "$newf" --not --remotes; then' '      if false; then
+        if ! gv unp "$cd" rev-list -n1 "$newf" --not --remotes; then'
 mutate F14_watchdog_kill_not_timeout no_timeout 'case "$rc" in 137|143) rc=124 ;; esac' 'true'
 # ── round 6 (U-01b): the structural fix and the round-5 survivors ──
 mutate NM1_post_switch_head_check_removed head_moved_switch '  # B: HEAD must still be the result once the work tree holds it
@@ -217,7 +219,7 @@ mutate R6_gitdir_path_read_by_capture capture_audit '  gv __fp "$2" rev-parse --
 mutate R6_snapshot_head_unvalidated snapshot_valid "  case \"\$3\" in ''|*[!0-9a-f]*) return 1 ;; esac
   [ \"\${#3}\" -ge 40 ] || return 1" '  :'
 mutate R6_snapshot_path_unvalidated snapshot_valid '  [ -n "$1" ] && [ -n "$2" ] || return 1' '  :'
-mutate R6_old_checkout_not_entered_is_absent old_noaccess '    elif [ -e "$old" ] || [ -L "$old" ]; then' '    elif false; then'
+mutate R6_old_checkout_not_entered_is_absent old_noaccess '    elif path_maybe_present "$old"; then' '    elif false; then'
 mutate R6_gitdir_path_empty_is_none init_sig '  if ! gitpath_v mgd "$d" "modules/$name"; then' '  if false; then'
 mutate R6_end_marker_not_required result_file 'if [ "$last" = "AP_END=1" ]; then' 'if [ -n "$last" ]; then'
 mutate R6_lock_fd_not_kept_by_child lock_kill9 'XKEEP9=1 apply_result' 'apply_result'
@@ -225,5 +227,20 @@ mutate R6_stale_run_dir_kept lock_kill9 '    rt_reap_stale
   fi' '    :
   fi'
 mutate R6_run_dir_not_removed tmp_clean 'rt_cleanup() {' 'rt_cleanup() { return 0;'
+# review round 6 reviewer mutants (RV1..RV7) and the class "a failed deciding read is never read as no"
+mutate RV1_head_read_error_as_detached rv_head_symref '  [ "$prc" -le 1 ] || { rec "$rel" FAILED "cannot read HEAD, state unchanged"; return; }' '  :'
+mutate RV2_umask_not_restored rv_umask '    umask 077; : >"$SNAP" 2>/dev/null; local c=$?; umask "${UMASK0:-0022}"' '    umask 077; : >"$SNAP" 2>/dev/null; local c=$?'
+mutate RV3_reap_live_run_dirs rv_reap '    kill -0 "$p" 2>/dev/null && continue' '    :'
+mutate RV4_gitdir_config_error_ignored rv_gitdir_cfg '  if [ "$rc" -gt 1 ]; then MGD_RISK=' '  if false; then MGD_RISK='
+mutate RV6_hook_after_interrupt rv_hook_int '        if [ "$INTERRUPTED" = 1 ]; then
+          say "  scripts/post_update_hook.sh NOT run: the run was interrupted"
+        else' '        if false; then
+          say "  scripts/post_update_hook.sh NOT run: the run was interrupted"
+        else'
+mutate RV7_third_head_read_error_ignored rv_third_symref '  [ "$trc" -le 1 ] || { rec "$rel" FAILED "cannot read HEAD, state unchanged"; return; }' '  :'
+mutate U01c_ancestry_invariant failsweep_R '  if [ "$cls" = UPDATE ]; then is_anc "$d" "$pre" "$result"; anc=$?; else is_anc "$d" "$TARGET" "$result"; anc=$?; fi' '  anc=0'
+mutate U01c_remote_list_failure_is_no_remote failsweep_R '  all=$(g "$d" remote 2>/dev/null) || return 2' '  all=$(g "$d" remote 2>/dev/null)'
+mutate U01c_xguard_removed markers_static 'if [ "${XGUARD:-0}" = 1 ] && [ "$INTERRUPTED" = 1 ]; then' 'if false; then'
+mutate U01c_capture_unlisted reads_census '  gv __fp "$2" rev-parse --git-path "$3" && [ -n "$__fp" ]' '  __fp=$(g "$2" rev-parse --git-path "$3" 2>/dev/null) && [ -n "$__fp" ]'
 echo "MUTANTS: killed=$M_KILLED survived=[${M_SURVIVED# }]"
 finish

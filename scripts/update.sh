@@ -91,7 +91,8 @@
 #
 # ── Exit codes ────────────────────────────────────────────────────────────
 #   0 every repository updated or already current (SKIPPED for a documented reason does not fail the run)
-#   1 at least one FAILED (e.g. every remote unreachable, rebase could not start) and no CONFLICT
+#   1 at least one FAILED (e.g. every remote unreachable, rebase could not start, or a git read that decides the step
+#     failed: such a read is never taken as "no"/0/absent, see tests/update/READS.md) and no CONFLICT
 #   2 usage error
 #   3 at least one CONFLICT (rebase conflict, or re-applying your uncommitted changes conflicted)
 #   4 another update run holds the lock
@@ -392,6 +393,9 @@ xrun() {
   local f pid rc r2 killed=0
   rt_file || { XRC=1; XOUT="update.sh: cannot create a temporary file"; return 1; }
   f="$RT_FILE"
+  # XGUARD=1 (the write steps only): the last check before the step starts, after every capture of its caller (round 7, D):
+  # a signal that arrived since the caller's own check means the write is not started (XRC 125, XOUT empty)
+  if [ "${XGUARD:-0}" = 1 ] && [ "$INTERRUPTED" = 1 ]; then rm -f -- "${f:?}"; XRC=125; XOUT=""; return 125; fi
   set -m
   # XKEEP9=1 (the publish step only, a shell function whose own git calls close the fd): the child keeps the lock fd, so
   # the run lock stays held until the step ends even when this script is killed with SIGKILL (round 6, F6)
@@ -432,7 +436,8 @@ bounded_fallback() {
 ssh_default() {
   [ -n "${GIT_SSH_COMMAND:-}" ] && return 1
   [ -n "${GIT_SSH:-}" ] && return 1
-  local sc=""; gv sc "$1" config --get core.sshCommand
+  local sc="" src; gv sc "$1" config --get core.sshCommand; src=$?
+  [ "$src" -le 1 ] || return 1    # the config could not be read: assume a command is configured, never override it
   [ -n "$sc" ] && return 1
   return 0
 }
@@ -463,7 +468,20 @@ err_line() {
   printf '%s' "${r:0:300}"
 }
 # stash_count_v VAR DIR → VAR = number of stash entries (0 when there is no stash ref); no subshell
-stash_count_v() { local n=""; gv n "$2" rev-list --walk-reflogs --count refs/stash || n=0; case "$n" in ''|*[!0-9]*) n=0 ;; esac; printf -v "$1" '%s' "$n"; }
+# 1 (VAR empty) when git could not say: no stash ref is 0, a failed read is never read as 0
+stash_count_v() {
+  local n="" sr="" rc
+  gv sr "$2" rev-parse -q --verify refs/stash; rc=$?
+  if [ "$rc" -eq 1 ]; then printf -v "$1" '%s' 0; return 0; fi
+  if [ "$rc" -eq 0 ] && gv n "$2" rev-list --walk-reflogs --count refs/stash; then
+    case "$n" in ''|*[!0-9]*) ;; *) printf -v "$1" '%s' "$n"; return 0 ;; esac
+  fi
+  printf -v "$1" '%s' ""; return 1
+}
+# is_anc DIR A B → 0 A is an ancestor of B, 1 it is not, 2 git could not say (a failed read is never "not an ancestor")
+is_anc() { g "$1" merge-base --is-ancestor "$2" "$3" >/dev/null 2>&1; local rc=$?; [ "$rc" -le 1 ] && return "$rc"; return 2; }
+# in_tree DIR TREEISH PATH → 0 PATH exists in TREEISH, 1 it does not, 2 git could not say
+in_tree() { local o="" rc; gv o "$1" --literal-pathspecs ls-tree --name-only -z "$2" -- "$3"; rc=$?; [ "$rc" -eq 0 ] || return 2; [ -n "$o" ]; }
 gitpath() { local fp; fp=$(g "$1" rev-parse --git-path "$2" 2>/dev/null); case "$fp" in /*) ;; *) fp="$1/$fp" ;; esac; printf '%s' "$fp"; }
 op_in_progress() { # dir → prints the operation name, returns 0 when one is in progress
   local d="$1" p
@@ -608,9 +626,9 @@ CONST_HEAD_BEFORE=""   # root-level hook trigger bookkeeping
 
 order_remotes() { # dir branch → remote names, preferred first
   local d="$1" br="$2" all pref first="" r seen=" "
-  all=$(g "$d" remote 2>/dev/null)
+  all=$(g "$d" remote 2>/dev/null) || return 2     # the remote list could not be read: never "no remotes"
   pref=""
-  if [ -n "$br" ]; then pref=$(g "$d" config --get "branch.$br.remote" 2>/dev/null); fi
+  if [ -n "$br" ]; then pref=$(g "$d" config --get "branch.$br.remote" 2>/dev/null); [ $? -le 1 ] || return 2; fi
   [ "$pref" = "." ] && pref=""
   for r in $pref origin; do
     case "$seen" in *" $r "*) continue ;; esac
@@ -622,7 +640,8 @@ order_remotes() { # dir branch → remote names, preferred first
     printf '%s\n' "$r"; seen="$seen$r "
   done < <(printf '%s\n' "$all" | LC_ALL=C sort)
 }
-has_ref() { g "$1" rev-parse -q --verify "refs/remotes/$2^{commit}" >/dev/null 2>&1; }
+# has_ref DIR NAME → 0 the remote-tracking ref exists, 1 it does not, 2 git could not say (never read as "does not exist")
+has_ref() { g "$1" rev-parse -q --verify "refs/remotes/$2^{commit}" >/dev/null 2>&1; local rc=$?; [ "$rc" -le 1 ] && return "$rc"; return 2; }
 
 # fetch_target DIR BRANCHES(space list) PREFERRED_BR → sets TARGET (ref), TARGET_REMOTE, TARGET_BRANCH, FETCH_NOTE
 # Every remote is fetched (each bounded); the candidates are compared and the FRESHEST one wins: a remote whose branch
@@ -632,7 +651,8 @@ TARGET=""; TARGET_REMOTE=""; TARGET_BRANCH=""; FETCH_NOTE=""; FETCH_FAILS=""
 fetch_target() {
   local d="$1" cands="$2" ubr="$3" r b out rc fails="" found i j first=""
   TARGET=""; TARGET_REMOTE=""; TARGET_BRANCH=""; FETCH_NOTE=""; FETCH_FAILS=""
-  local remotes; remotes=$(order_remotes "$d" "$ubr")
+  local remotes orc; remotes=$(order_remotes "$d" "$ubr"); orc=$?
+  [ "$orc" = 0 ] || { FETCH_FAILS="the list of remotes could not be read"; return 3; }
   [ -n "$remotes" ] || { FETCH_FAILS="no remote configured"; return 3; }
   local -a refs=() rems=() brs=()
   for r in $remotes; do
@@ -647,31 +667,43 @@ fetch_target() {
         continue
       fi
     fi
-    found=0
+    found=0; local hrc
     for b in $cands; do
-      if ! has_ref "$d" "$r/$b" && [ "$NOFETCH" = 0 ] && [ "$DRY" = 0 ]; then
+      has_ref "$d" "$r/$b"; hrc=$?
+      if [ "$hrc" -eq 2 ]; then fails="${fails:+$fails; }$r: cannot read refs/remotes/$r/$b (git failed)"; found=2; break; fi
+      if [ "$hrc" -eq 1 ] && [ "$NOFETCH" = 0 ] && [ "$DRY" = 0 ]; then
         gnx 1 "$d" fetch --no-recurse-submodules "$r" "+refs/heads/$b:refs/remotes/$r/$b"
         [ "$INTERRUPTED" = 1 ] && return 9
+        has_ref "$d" "$r/$b"; hrc=$?
+        if [ "$hrc" -eq 2 ]; then fails="${fails:+$fails; }$r: cannot read refs/remotes/$r/$b (git failed)"; found=2; break; fi
       fi
-      if has_ref "$d" "$r/$b"; then refs+=("refs/remotes/$r/$b"); rems+=("$r"); brs+=("$b"); found=1; break; fi
+      if [ "$hrc" -eq 0 ]; then refs+=("refs/remotes/$r/$b"); rems+=("$r"); brs+=("$b"); found=1; break; fi
     done
-    [ "$found" = 1 ] || fails="${fails:+$fails; }$r: branch ${cands%% *} not found"
+    [ "$found" -ne 0 ] || fails="${fails:+$fails; }$r: branch ${cands%% *} not found"
   done
   FETCH_FAILS="$fails"
   [ "${#refs[@]}" -gt 0 ] || return 1
-  local best=0 bs cs
+  local best=0 bs cs arc brc
+  # every comparison here chooses WHICH remote tip the update goes to: a read that fails is never read as "same commit" or
+  # "not an ancestor" (round 7): no target is chosen and the caller reports FAILED
   for ((i=1;i<${#refs[@]};i++)); do
-    cs=$(g "$d" rev-parse "${refs[$i]}" 2>/dev/null); bs=$(g "$d" rev-parse "${refs[$best]}" 2>/dev/null)
+    gv cs "$d" rev-parse --verify "${refs[$i]}" && [ -n "$cs" ] && gv bs "$d" rev-parse --verify "${refs[$best]}" && [ -n "$bs" ] \
+      || { FETCH_FAILS="cannot read the remote-tracking refs (git failed)"; return 1; }
     [ "$cs" = "$bs" ] && continue
-    if g "$d" merge-base --is-ancestor "${refs[$best]}" "${refs[$i]}" 2>/dev/null; then
+    is_anc "$d" "${refs[$best]}" "${refs[$i]}"; arc=$?
+    [ "$arc" -le 1 ] || { FETCH_FAILS="cannot compare the remote-tracking refs (git failed)"; return 1; }
+    if [ "$arc" -eq 0 ]; then
       FETCH_NOTE="${FETCH_NOTE:+$FETCH_NOTE; }${rems[$i]} is ahead of ${rems[$best]}, using ${rems[$i]}"; best=$i
     fi
   done
-  bs=$(g "$d" rev-parse "${refs[$best]}" 2>/dev/null)
+  gv bs "$d" rev-parse --verify "${refs[$best]}" && [ -n "$bs" ] || { FETCH_FAILS="cannot read the remote-tracking refs (git failed)"; return 1; }
   for ((j=0;j<${#refs[@]};j++)); do
     [ "$j" = "$best" ] && continue
-    cs=$(g "$d" rev-parse "${refs[$j]}" 2>/dev/null); [ "$cs" = "$bs" ] && continue
-    if ! g "$d" merge-base --is-ancestor "${refs[$j]}" "${refs[$best]}" 2>/dev/null && ! g "$d" merge-base --is-ancestor "${refs[$best]}" "${refs[$j]}" 2>/dev/null; then
+    gv cs "$d" rev-parse --verify "${refs[$j]}" && [ -n "$cs" ] || { FETCH_FAILS="cannot read the remote-tracking refs (git failed)"; return 1; }
+    [ "$cs" = "$bs" ] && continue
+    is_anc "$d" "${refs[$j]}" "${refs[$best]}"; arc=$?; is_anc "$d" "${refs[$best]}" "${refs[$j]}"; brc=$?
+    { [ "$arc" -le 1 ] && [ "$brc" -le 1 ]; } || { FETCH_FAILS="cannot compare the remote-tracking refs (git failed)"; return 1; }
+    if [ "$arc" -eq 1 ] && [ "$brc" -eq 1 ]; then
       FETCH_NOTE="${FETCH_NOTE:+$FETCH_NOTE; }${rems[$j]} diverges from ${rems[$best]} (using ${rems[$best]})"
     fi
   done
@@ -715,13 +747,17 @@ process_repo() {
   local op
   if op=$(op_in_progress "$d"); then rec "$rel" SKIPPED "a $op is in progress here; finish or abort it, then re-run"; return; fi
   if index_locked "$d"; then rec "$rel" SKIPPED "index.lock is held (another git process, or a stale lock); state unchanged"; return; fi
-  if [ -n "$(unmerged_files "$d")" ]; then rec "$rel" SKIPPED "unmerged files present; resolve them first"; return; fi
+  local umv=""; gv umv "$d" -c core.quotepath=off diff --name-only --diff-filter=U || { rec "$rel" FAILED "cannot read the unmerged files, state unchanged"; return; }
+  if [ -n "$umv" ]; then rec "$rel" SKIPPED "unmerged files present; resolve them first"; return; fi
   # captures through gv (no $(…) subshell a signal could cut, round 6): every value below decides a later write
   local pre brn dirty="" shallow="" prc stv="" shv=""
-  gv pre "$d" rev-parse -q --verify HEAD && [ -n "$pre" ] || { rec "$rel" SKIPPED "no commits yet (unborn HEAD)"; return; }
+  local hrc0; gv pre "$d" rev-parse -q --verify HEAD; hrc0=$?    # 1 = unborn HEAD; another status is a failed read
+  [ "$hrc0" -le 1 ] || { rec "$rel" FAILED "cannot read HEAD, state unchanged"; return; }
+  [ "$hrc0" -eq 0 ] && [ -n "$pre" ] || { rec "$rel" SKIPPED "no commits yet (unborn HEAD)"; return; }
   gv brn "$d" symbolic-ref -q --short HEAD; prc=$?    # 1 = detached HEAD; anything else is an error and is not read as "detached"
   [ "$prc" -le 1 ] || { rec "$rel" FAILED "cannot read HEAD, state unchanged"; return; }
-  gv shv "$d" rev-parse --is-shallow-repository; [ "$shv" = true ] && shallow=" (shallow)"
+  gv shv "$d" rev-parse --is-shallow-repository || { rec "$rel" FAILED "cannot tell whether the repository is shallow, state unchanged"; return; }
+  [ "$shv" = true ] && shallow=" (shallow)"
   gv stv "$d" status --porcelain --ignore-submodules=all --untracked-files=no || { rec "$rel" FAILED "cannot read the work tree status, state unchanged"; return; }
   [ -n "$stv" ] && dirty=1
 
@@ -730,7 +766,8 @@ process_repo() {
   # candidate branches and the branch's own upstream name
   local ubr="" cands="" mref
   if [ -n "$brn" ]; then
-    mref=$(g "$d" config --get "branch.$brn.merge" 2>/dev/null)
+    local mrc; gv mref "$d" config --get "branch.$brn.merge"; mrc=$?    # 1 = no upstream configured
+    [ "$mrc" -le 1 ] || { rec "$rel" FAILED "cannot read the upstream of branch $(san "$brn"), state unchanged"; return; }
     ubr="$brn"
     cands="${mref#refs/heads/}"; [ -n "$cands" ] || cands="$brn"
   else
@@ -739,7 +776,8 @@ process_repo() {
   fetch_target "$d" "$cands" "$ubr"; local frc=$?
   [ "$frc" = 9 ] && { rec "$rel" INTERRUPTED "stopped while fetching; nothing changed"; return; }
   if [ "$frc" -ne 0 ]; then
-    if [ -z "$(g "$d" remote 2>/dev/null)" ]; then rec "$rel" SKIPPED "no remote configured"; return; fi
+    local remv=""; gv remv "$d" remote || { rec "$rel" FAILED "cannot list the remotes, local state unchanged"; return; }
+    if [ -z "$remv" ]; then rec "$rel" SKIPPED "no remote configured"; return; fi
     if [ "$NOFETCH" = 1 ] || [ "$DRY" = 1 ]; then rec "$rel" SKIPPED "no cached remote-tracking ref for ${cands%% *}; run without --no-fetch/--dry-run"; return; fi
     case "$FETCH_FAILS" in
       *"not found"*) if ! printf '%s' "$FETCH_FAILS" | grep -qE 'timed out|fatal|error|unable|Could not|resolve|refused|denied'; then
@@ -747,16 +785,21 @@ process_repo() {
     esac
     rec "$rel" FAILED "could not update, local state unchanged: $FETCH_FAILS"; return
   fi
-  local ahead behind
-  if ! g "$d" merge-base HEAD "$TARGET" >/dev/null 2>&1; then
+  local ahead="" behind="" mbo="" mbc
+  gv mbo "$d" merge-base HEAD "$TARGET"; mbc=$?    # 1 = no common history; another status is a failed read
+  if [ "$mbc" -gt 1 ]; then rec "$rel" FAILED "cannot read the history of ${TARGET#refs/remotes/}, state unchanged"; return; fi
+  if [ "$mbc" -eq 1 ]; then
     if [ -n "$shallow" ] && [ "$NOFETCH" = 0 ] && [ "$DRY" = 0 ]; then
       gnx 1 "$d" fetch --no-recurse-submodules --unshallow "$TARGET_REMOTE" || { [ "$INTERRUPTED" = 1 ] || gnx 1 "$d" fetch --no-recurse-submodules --deepen=100000 "$TARGET_REMOTE"; }
       [ "$INTERRUPTED" = 1 ] && { rec "$rel" INTERRUPTED "stopped while fetching; nothing changed"; return; }
     fi
-    g "$d" merge-base HEAD "$TARGET" >/dev/null 2>&1 || { rec "$rel" FAILED "no common history with ${TARGET#refs/remotes/}${shallow}; state unchanged"; return; }
+    gv mbo "$d" merge-base HEAD "$TARGET" || { rec "$rel" FAILED "no common history with ${TARGET#refs/remotes/}${shallow}; state unchanged"; return; }
   fi
-  ahead=$(g "$d" rev-list --count "$TARGET..HEAD" 2>/dev/null) || ahead=0
-  behind=$(g "$d" rev-list --count "HEAD..$TARGET" 2>/dev/null) || behind=0
+  # the counts decide update / rebase / up-to-date: a failed read is never read as 0 (that dropped local commits, round 7)
+  gv ahead "$d" rev-list --count "$TARGET..HEAD" && gv behind "$d" rev-list --count "HEAD..$TARGET" \
+    || { rec "$rel" FAILED "cannot count the commits against ${TARGET#refs/remotes/}, state unchanged"; return; }
+  case "$ahead" in ''|*[!0-9]*) rec "$rel" FAILED "cannot count the commits against ${TARGET#refs/remotes/}, state unchanged"; return ;; esac
+  case "$behind" in ''|*[!0-9]*) rec "$rel" FAILED "cannot count the commits against ${TARGET#refs/remotes/}, state unchanged"; return ;; esac
   local cls note=""; cls=$(classify_counts "$ahead" "$behind")
   [ -n "$FETCH_NOTE" ] && note=", $FETCH_NOTE"
   local on="${TARGET#refs/remotes/}"
@@ -770,7 +813,8 @@ process_repo() {
   # every commit that is not on the target is such a commit, the rebase replays only those (as for a branch). When the
   # HEAD is on another remote branch (pushed commits that are not on the target), only a fast-forward is done.
   if [ -z "$brn" ] && [ "$cls" = REBASE ]; then
-    local unp; unp=$(g "$d" rev-list --count HEAD --not --remotes 2>/dev/null) || unp=0
+    local unp=""; gv unp "$d" rev-list --count HEAD --not --remotes || { rec "$rel" FAILED "cannot count the unpushed commits, state unchanged"; return; }
+    case "$unp" in ''|*[!0-9]*) rec "$rel" FAILED "cannot count the unpushed commits, state unchanged"; return ;; esac
     if [ "$unp" -ne "$ahead" ]; then
       rec "$rel" SKIPPED "detached HEAD ${pre:0:7} is on another remote branch but not on $on ($(plural $((ahead-unp))) of it already pushed elsewhere); only a fast-forward is done. Check out a branch to rebase"; return
     fi
@@ -778,8 +822,10 @@ process_repo() {
   # Local MERGE commits: `rebase --rebase-merges` re-creates a merge commit by re-merging, which silently DROPS any manual
   # change made inside it. The result is verified against a plain merge below; without `merge-tree --write-tree` it is not attempted.
   local nmerges=0 expect=""
-  [ "$cls" = REBASE ] && nmerges=$(g "$d" rev-list --merges --count "$TARGET..HEAD" 2>/dev/null)
-  case "$nmerges" in ''|*[!0-9]*) nmerges=0 ;; esac
+  if [ "$cls" = REBASE ]; then
+    gv nmerges "$d" rev-list --merges --count "$TARGET..HEAD" || { rec "$rel" FAILED "cannot count the local merge commits, state unchanged"; return; }
+    case "$nmerges" in ''|*[!0-9]*) rec "$rel" FAILED "cannot count the local merge commits, state unchanged"; return ;; esac
+  fi
   if [ "$nmerges" -gt 0 ]; then
     if ! merge_tree_ok "$d"; then
       rec "$rel" SKIPPED "$(plural "$nmerges" | sed 's/commit/merge commit/') among the local commits; this git has no 'merge-tree --write-tree' (git < 2.38) to verify a rebase of merges, so none is attempted. Merge instead: git -C $(printf '%q' "$d") merge --no-ff $on"
@@ -811,23 +857,36 @@ vbr_cleanup() { # remove the temporary worktree (and, in dry-run, its temporary 
 # untracked files inside a directory the update replaces by a file) that moving the work tree from PRE to RESULT would
 # overwrite; one per line. Ignored files count (read-tree refuses them).
 untracked_collisions() {
-  local d="$1" pre="$2" res="$3" p q
+  local d="$1" pre="$2" res="$3" p q df lf rc crc
+  rt_file || return 1; df="$RT_FILE"
+  # every git read here decides whether the update may overwrite a file: a failed read fails the whole answer (return 1),
+  # it is never read as "no collision" (round 7)
+  g "$d" -c core.quotepath=off diff -z --name-only --no-renames --diff-filter=AT "$pre" "$res" >"$df" 2>/dev/null || { rm -f -- "${df:?}"; return 1; }
   while IFS= read -r -d '' p; do
-    if [ -d "$d/$p" ] && [ ! -L "$d/$p" ] && g "$d" cat-file -e "$pre:$p" 2>/dev/null; then
+    in_tree "$d" "$pre" "$p"; crc=$?
+    [ "$crc" -le 1 ] || { rm -f -- "${df:?}"; return 1; }
+    if [ -d "$d/$p" ] && [ ! -L "$d/$p" ] && [ "$crc" -eq 0 ]; then
       # a tracked directory that becomes a file: every untracked or ignored file inside it is in the way
-      g "$d" -c core.quotepath=off ls-files -z --others -- "$p" 2>/dev/null | tr '\0' '\n'
+      rt_file || { rm -f -- "${df:?}"; return 1; }; lf="$RT_FILE"
+      g "$d" -c core.quotepath=off ls-files -z --others -- "$p" >"$lf" 2>/dev/null; rc=$?
+      if [ "$rc" -ne 0 ]; then rm -f -- "${df:?}" "${lf:?}"; return 1; fi
+      tr '\0' '\n' <"$lf"; rm -f -- "${lf:?}"
       continue
     fi
     q="$p"
     while :; do
       if [ -L "$d/$q" ] || { [ -e "$d/$q" ] && { [ "$q" = "$p" ] || [ ! -d "$d/$q" ]; }; }; then
-        g "$d" cat-file -e "$pre:$q" 2>/dev/null || printf '%s\n' "$q"
+        in_tree "$d" "$pre" "$q"; crc=$?
+        [ "$crc" -le 1 ] || { rm -f -- "${df:?}"; return 1; }
+        [ "$crc" -eq 0 ] || printf '%s\n' "$q"
         break
       fi
       [ "${q%/*}" = "$q" ] && break
       q="${q%/*}"
     done
-  done < <(g "$d" -c core.quotepath=off diff -z --name-only --no-renames --diff-filter=AT "$pre" "$res" 2>/dev/null)
+  done <"$df"
+  rm -f -- "${df:?}"
+  return 0
 }
 # vbr_update REL DIR CLS PRE BRANCH DIRTY AHEAD BEHIND ON NMERGES EXPECT NOTE
 vbr_update() {
@@ -908,7 +967,7 @@ vbr_update() {
   fi
   [ -n "$result" ] || { rec "$rel" FAILED "could not read the verified result; nothing changed"; return; }
   # 4. untracked files in the way
-  cap coll untracked_collisions "$d" "$pre" "$result"
+  cap coll untracked_collisions "$d" "$pre" "$result" || { rec "$rel" FAILED "cannot tell whether untracked files are in the way, nothing changed"; return; }
   if [ -n "$coll" ]; then
     rec "$rel" CONFLICT "untracked files would be overwritten by the update: ${coll//$'\n'/, }; nothing changed"
     blk "$rel" blocked "$(join_files "$coll")" "$d" "$pre" "$on"
@@ -925,13 +984,18 @@ vbr_update() {
   # never stopped half-way (apply_result); an interrupt that arrives during it is recorded and reported once it is complete
   # Everything that decides the write is read and the snapshot line is composed BEFORE the final check; between the check and
   # the write there is nothing but the check (round 6, F1/F3: no capture may run after the last INTERRUPTED check).
-  local sc_pre; stash_count_v sc_pre "$d"
+  # publish-time ancestry invariant (round 7): the verified result must descend from what the update starts from (a fast-forward
+  # has HEAD as ancestor, a rebase has the upstream target as ancestor); anything else, or a read that fails, is refused
+  local anc
+  if [ "$cls" = UPDATE ]; then is_anc "$d" "$pre" "$result"; anc=$?; else is_anc "$d" "$TARGET" "$result"; anc=$?; fi
+  if [ "$anc" -ne 0 ]; then rec "$rel" FAILED "the verified result is not a descendant of $([ "$cls" = UPDATE ] && echo 'HEAD' || echo "$on")$([ "$anc" -eq 2 ] && echo ' (git could not say)'); nothing changed"; return; fi
+  local sc_pre; stash_count_v sc_pre "$d" || { rec "$rel" FAILED "cannot read the stash list, nothing changed"; return; }
   snapshot_line "$rel" "$d" "$pre" "$brn" "$sc_pre" || { rec "$rel" FAILED "cannot prepare the safety snapshot (a field is empty or not valid); nothing changed"; return; }
   # @final-check publish
   [ "$INTERRUPTED" = 1 ] && { rec "$rel" INTERRUPTED "stopped after the check; nothing changed"; return; }
   # @write publish
   snapshot_append || { rec "$rel" FAILED "cannot write the safety snapshot; nothing changed"; return; }
-  XKEEP9=1 apply_result "$d" "$pre" "$result" "$brn" "$stash" "$on"; local arc=$? inote=""
+  XGUARD=1 XKEEP9=1 apply_result "$d" "$pre" "$result" "$brn" "$stash" "$on"; local arc=$? inote=""
   [ "$INTERRUPTED" = 1 ] && inote="; an interrupt arrived during the publish step, which was completed first"
   case "$arc" in
     0) # the range is the RECORDED result (the publish step checked that HEAD is it), never a re-read of the live HEAD
@@ -939,6 +1003,7 @@ vbr_update() {
        if [ "$cls" = UPDATE ]; then rec "$rel" UPDATED "$(plural "$behind") from $on, ${pre:0:7}..${result:0:7}${dirty:+; local changes kept}$note$AP_MSG$inote"
        else rec "$rel" REBASED "$(plural "$ahead") local on top of $(plural "$behind") from $on, ${pre:0:7}..${result:0:7}${dirty:+; local changes kept}$note$AP_MSG$inote"; fi ;;
     2) rec "$rel" FAILED "$AP_MSG; nothing changed$inote" ;;
+    125) rec "$rel" INTERRUPTED "stopped after the check; nothing changed" ;;
     4) rec "$rel" CONFLICT "updated, but re-applying your uncommitted changes conflicted: ${AP_FILES//$'\n'/, }$inote"
        blk "$rel" stash "$(join_files "$AP_FILES")" "$d" "$pre" "$on" ;;
     *) rec "$rel" CONFLICT "$AP_MSG$inote"; blk "$rel" unrestored "" "$d" "$pre" "$on" ;;
@@ -963,6 +1028,8 @@ apply_result() {
   f="$RT_FILE"
   xrun 0 ap_publish_child "$f" "$@"; rc=$XRC
   AP_MSG=""; AP_FILES=""
+  # the step was not started: an interrupt arrived after the caller's last check (xrun's XGUARD check); nothing was written
+  if [ "$rc" -eq 125 ] && [ "$INTERRUPTED" = 1 ] && [ "${XGUARD:-0}" = 1 ]; then rm -f -- "${f:?}" "${f:?}.tmp"; return 125; fi
   # The result file is written under another name and renamed when complete (round 6, F10), and its last line is the end
   # marker: a missing, truncated or marker-less file is "the step ended without reporting", never a success.
   [ -s "$f" ] && cap last tail -n 1 -- "$f"
@@ -1110,7 +1177,9 @@ process_third() { # rel d pre pinned dirty shallow
   if ! g "$d" cat-file -e "$pinned^{commit}" 2>/dev/null; then
     if [ "$NOFETCH" = 1 ] || [ "$DRY" = 1 ]; then rec "$rel" SKIPPED "third-party: pinned ${pinned:0:7} not present locally (no fetch)"; return; fi
     local r out rc ok=0 fails=""
-    for r in $(order_remotes "$d" ""); do
+    local rl rlrc; rl=$(order_remotes "$d" ""); rlrc=$?
+    [ "$rlrc" = 0 ] || { rec "$rel" FAILED "third-party: the list of remotes could not be read; nothing changed"; return; }
+    for r in $rl; do
       gnx 1 "$d" fetch --no-recurse-submodules "$r"; out=$XOUT; rc=$XRC
       [ "$INTERRUPTED" = 1 ] && { rec "$rel" INTERRUPTED "stopped while fetching; nothing changed"; return; }
       if [ "$rc" -eq 0 ] && g "$d" cat-file -e "$pinned^{commit}" 2>/dev/null; then ok=1; break; fi
@@ -1119,10 +1188,15 @@ process_third() { # rel d pre pinned dirty shallow
     if [ "$ok" = 0 ]; then rec "$rel" FAILED "could not fetch pinned ${pinned:0:7}, local state unchanged: ${fails:-no remote}"; return; fi
   fi
   if [ -n "$dirty" ]; then rec "$rel" SKIPPED "third-party: local changes present; not moved to pinned ${pinned:0:7}"; return; fi
-  if g "$d" merge-base --is-ancestor "$pinned" "$pre" 2>/dev/null; then
+  local a1 a2
+  is_anc "$d" "$pinned" "$pre"; a1=$?
+  [ "$a1" -le 1 ] || { rec "$rel" FAILED "third-party: cannot compare the checkout with the pinned ${pinned:0:7}, state unchanged"; return; }
+  if [ "$a1" -eq 0 ]; then
     rec "$rel" SKIPPED "third-party: checkout is ahead of the pinned ${pinned:0:7} (left as is)"; return
   fi
-  if ! g "$d" merge-base --is-ancestor "$pre" "$pinned" 2>/dev/null; then
+  is_anc "$d" "$pre" "$pinned"; a2=$?
+  [ "$a2" -le 1 ] || { rec "$rel" FAILED "third-party: cannot compare the checkout with the pinned ${pinned:0:7}, state unchanged"; return; }
+  if [ "$a2" -eq 1 ]; then
     rec "$rel" SKIPPED "third-party: checkout diverged from pinned ${pinned:0:7} (left as is)"; return
   fi
   if [ "$DRY" = 1 ]; then rec "$rel" WOULD-UPDATE "third-party: move ${pre:0:7} to pinned ${pinned:0:7}"; return; fi
@@ -1137,7 +1211,8 @@ process_third() { # rel d pre pinned dirty shallow
   local out rc
   # not inside $(…): through xrun (own process group, CANCEL=0), so an interrupt can neither cut the checkout nor make a
   # finished one look failed (a $(…) subshell around it would die of the signal and report a wrong status)
-  xg 0 "$d" checkout --detach "$pinned"; out=$XOUT; rc=$XRC
+  XGUARD=1 xg 0 "$d" checkout --detach "$pinned"; out=$XOUT; rc=$XRC
+  if [ "$rc" -eq 125 ] && [ "$INTERRUPTED" = 1 ]; then rec "$rel" INTERRUPTED "stopped before the move; nothing changed"; return; fi
   if [ "$rc" -eq 0 ]; then rec "$rel" UPDATED "third-party: pinned ${pre:0:7}..${pinned:0:7}"
   else rec "$rel" FAILED "could not check out pinned ${pinned:0:7}, state unchanged: $(san "$(err_line "$out")")"; fi
 }
@@ -1184,6 +1259,15 @@ parent_remote_url() {
 # exists, and git run INSIDE it then fails ("cannot chdir"). Fail closed (§11.4.201(4)): when the HEAD, the unpushed state
 # or the old checkout's status cannot be read while the saved git directory exists, that is itself a reason not to init.
 MGD_RISK=""; MGD_OLD=""; MGD_DIR=""
+# path_maybe_present PATH → 0 when PATH exists, or when it cannot be told because a parent cannot be searched or stat fails for any
+# reason but "no such file" (round 7: such a path used to read as absent); 1 only when it is provably absent
+path_maybe_present() {
+  local p="$1" out
+  [ -e "$p" ] || [ -L "$p" ] && return 0
+  out=$(LC_ALL=C stat -- "$p" 2>&1) && return 0
+  case "$out" in *"No such file or directory"*|*"Not a directory"*) return 1 ;; esac
+  return 0
+}
 mg() { local m="$1"; shift; g / --git-dir="$m" --work-tree=/ "$@"; }
 mgv() { local v="$1" m="$2"; shift 2; gv "$v" / --git-dir="$m" --work-tree=/ "$@"; }
 # gitpath_v VAR DIR NAME → VAR = the absolute path git uses for NAME inside DIR's git directory; 1 (VAR empty) when git could not say
@@ -1209,8 +1293,8 @@ module_gitdir_check() {
     case "$wt" in /*) old="$wt" ;; *) old="$mgd/$wt" ;; esac
     cap oldp phys_dir "$old"
     if [ -n "$oldp" ]; then old="$oldp"
-    elif [ -e "$old" ] || [ -L "$old" ]; then    # there, but it cannot be entered: never read as "no old checkout"
-      MGD_RISK="its old checkout $old exists but cannot be entered, so whether it holds uncommitted changes is unknown"; old=""
+    elif path_maybe_present "$old"; then    # there, or not provably absent (a parent that cannot be searched): never read as "no old checkout"
+      MGD_RISK="its old checkout $old exists or cannot be checked (it or a parent directory cannot be entered), so whether it holds uncommitted changes is unknown"; old=""
     else old=""; fi
     cap sreal phys_dir "$sabs"
     if [ -n "$old" ] && [ "$old" != "$sreal" ] && [ -e "$old/.git" ]; then MGD_OLD="$old"; fi
@@ -1235,19 +1319,22 @@ VISITED=" "
 walk_repo() { # rel abs kind pinned depth norec
   local rel="$1" d="$2" kind="$3" pinned="$4" depth="$5" norec="${6:-0}"
   [ "$INTERRUPTED" = 1 ] && return
-  local real=""; cap real phys_dir "$d" || return
+  local real=""; cap real phys_dir "$d" || { rec "$rel" FAILED "cannot enter the directory, so it was not updated"; return; }
   case "$VISITED" in *" $real "*) return ;; esac
   VISITED="$VISITED$real "
   if matches_only "$rel"; then process_repo "$rel" "$d" "$kind" "$pinned"; fi
   [ "$INTERRUPTED" = 1 ] && return
   [ "$depth" -ge "$MAXDEPTH" ] && { [ -f "$d/.gitmodules" ] && say "  (max depth $MAXDEPTH reached below $rel)"; return; }
   [ -f "$d/.gitmodules" ] || return
-  local line key sp name subs=()
+  local line key sp name subs=() gml="" gmc
+  gv gml "$d" config -f .gitmodules --get-regexp '^submodule\..*\.path$'; gmc=$?    # 1 = no such key (nothing to follow)
+  if [ "$gmc" -gt 1 ]; then rec "$rel" FAILED "cannot read .gitmodules, so its submodules were not followed"; return; fi
   while IFS= read -r line; do
+    [ -n "$line" ] || continue
     key="${line%% *}"; sp="${line#* }"
     name="${key#submodule.}"; name="${name%.path}"
     subs+=("$name"$'\t'"$sp")
-  done < <(g "$d" config -f .gitmodules --get-regexp '^submodule\..*\.path$' 2>/dev/null)
+  done <<<"$gml"
   local ent
   for ent in ${subs[@]+"${subs[@]}"}; do
     [ "$INTERRUPTED" = 1 ] && return
@@ -1256,12 +1343,14 @@ walk_repo() { # rel abs kind pinned depth norec
     if ! matches_only "$srel" && ! is_ancestor_of_only "$srel"; then continue; fi
     local sabs="$d/$sp" spin skind mf mrec mthird
     local lst="" lmode="" ltype=""; spin=""
-    gv lst "$d" ls-tree HEAD -- "$sp"; read -r lmode ltype spin _ <<<"$lst"
+    if ! gv lst "$d" --literal-pathspecs ls-tree HEAD -- "$sp"; then rec "$srel" FAILED "cannot read the recorded commit of the submodule, so it was not followed"; continue; fi
+    read -r lmode ltype spin _ <<<"$lst"
     [ "$lmode" = 160000 ] || spin=""
     if [ -z "$spin" ]; then continue; fi    # declared in .gitmodules but not recorded by HEAD: nothing to follow
     # helix-deps.yaml of the parent (canon §11.4.28(C), §11.4.31): `third_party: true` = not ours to initialise,
     # `recursive_init: false` = initialise this repository but not the submodules nested below it.
-    cap mf manifest_flags "$d" "$sp"; mrec="${mf%% *}"; mthird="${mf##* }"
+    cap mf manifest_flags "$d" "$sp" || { rec "$srel" FAILED "cannot read helix-deps.yaml of $rel, so the class of the submodule is unknown; it was not followed"; continue; }
+    mrec="${mf%% *}"; mthird="${mf##* }"
     if [ ! -e "$sabs/.git" ]; then
       if [ "$INIT" = 0 ]; then
         matches_only "$srel" && rec "$srel" SKIPPED "submodule not checked out"
@@ -1294,7 +1383,8 @@ walk_repo() { # rel abs kind pinned depth norec
       # @final-check init
       [ "$INTERRUPTED" = 1 ] && { matches_only "$srel" && rec "$srel" INTERRUPTED "stopped before the initialisation; nothing changed"; return; }
       # @write init
-      gnx 0 "$d" submodule update --init -- "$sp"; iout=$XOUT; irc=$XRC    # not stopped half-way: a partial clone helps nobody
+      XGUARD=1 gnx 0 "$d" submodule update --init -- "$sp"; iout=$XOUT; irc=$XRC    # not stopped half-way: a partial clone helps nobody
+      if [ "$irc" -eq 125 ] && [ "$INTERRUPTED" = 1 ]; then matches_only "$srel" && rec "$srel" INTERRUPTED "stopped before the initialisation; nothing changed"; return; fi
       if [ "$irc" -ne 0 ] || [ ! -e "$sabs/.git" ]; then
         matches_only "$srel" && rec "$srel" FAILED "could not initialise submodule, nothing changed: $(san "$(err_line "$iout")")"
         continue
@@ -1307,7 +1397,8 @@ walk_repo() { # rel abs kind pinned depth norec
       # own-org = the DECLARED url (.gitmodules) names an own org/repo and the manifest does not say third_party: true.
       # The remotes of the checkout are not consulted: a fork remote added to a third-party checkout does not change its class.
       skind=third
-      local u="" pru=""; gv u "$d" config -f .gitmodules --get "submodule.$name.url"
+      local u="" pru="" urc; gv u "$d" config -f .gitmodules --get "submodule.$name.url"; urc=$?    # 1 = no url key
+      if [ "$urc" -gt 1 ]; then rec "$srel" FAILED "cannot read the declared url of the submodule, so it was not followed"; continue; fi
       case "$u" in ./*|../*) cap pru parent_remote_url "$d"; cap u resolve_url "$pru" "$u" ;; esac
       if [ "$mthird" != true ] && is_own_url "$u"; then skind=own; fi
     fi
@@ -1318,28 +1409,46 @@ walk_repo() { # rel abs kind pinned depth norec
 
 # parent pointers that differ from what the parent records (after the run), with advice that never invites recording
 # an older pin or a commit that exists only on this machine
+# Every git read here is checked (round 7): a pointer that cannot be read is reported as FAILED, never silently left out.
 pointer_report() { # rel abs
-  local rel="$1" d="$2" l
+  local rel="$1" d="$2" l dil="" dic gml="" gmc anc
   [ -f "$d/.gitmodules" ] || return 0
+  gv dil "$d" diff-index HEAD; dic=$?
+  if [ "$dic" -ne 0 ]; then rec "$rel (pointer report)" FAILED "cannot compare the submodule pointers with HEAD, so none were checked"; dil=""; fi
   while IFS= read -r l; do
     case "$l" in :160000\ 160000*) ;; *) continue ;; esac
     local meta="${l%%$'\t'*}" p="${l#*$'\t'}" oldf newf adv="" cd
     cd="$d/$p"; set -- $meta; oldf="$3"; newf="$4"
-    case "$newf" in 0000000*) newf=$(g "$cd" rev-parse -q --verify HEAD 2>/dev/null); newf="${newf:-unknown}" ;; esac
+    case "$newf" in 0000000*) if gv newf "$cd" rev-parse -q --verify HEAD && [ -n "$newf" ]; then :; else newf=unknown; fi ;; esac
     if [ "$newf" != unknown ] && [ -e "$cd/.git" ]; then
-      if g "$cd" cat-file -e "$oldf^{commit}" 2>/dev/null; then
-        if g "$cd" merge-base --is-ancestor "$newf" "$oldf" 2>/dev/null; then adv="  <-- OLDER than the recorded pin: do not record this"
-        elif ! g "$cd" merge-base --is-ancestor "$oldf" "$newf" 2>/dev/null; then adv="  <-- DIVERGED from the recorded pin: do not record this without checking"; fi
+      local cr="" crc unp=""
+      gv cr "$cd" rev-parse -q --verify "$oldf^{commit}"; crc=$?    # 1 = the recorded commit is not present here
+      if [ "$crc" -gt 1 ]; then adv="  <-- could not read the recorded pin (git failed): do not record this without checking"
+      elif [ "$crc" -eq 0 ]; then
+        is_anc "$cd" "$newf" "$oldf"; anc=$?
+        if [ "$anc" -eq 0 ]; then adv="  <-- OLDER than the recorded pin: do not record this"
+        elif [ "$anc" -eq 2 ]; then adv="  <-- could not compare with the recorded pin (git failed): do not record this without checking"
+        else
+          is_anc "$cd" "$oldf" "$newf"; anc=$?
+          if [ "$anc" -eq 1 ]; then adv="  <-- DIVERGED from the recorded pin: do not record this without checking"
+          elif [ "$anc" -eq 2 ]; then adv="  <-- could not compare with the recorded pin (git failed): do not record this without checking"; fi
+        fi
       fi
-      if [ -z "$adv" ] && [ -n "$(g "$cd" rev-list -n1 "$newf" --not --remotes 2>/dev/null)" ]; then adv="  <-- not on any remote yet: push it before anyone records it"; fi
+      if [ -z "$adv" ]; then
+        if ! gv unp "$cd" rev-list -n1 "$newf" --not --remotes; then adv="  <-- could not tell whether it is on a remote (git failed): do not record this without checking"
+        elif [ -n "$unp" ]; then adv="  <-- not on any remote yet: push it before anyone records it"; fi
+      fi
     fi
     POINTERS+=("$([ "$rel" = . ] && echo "$p" || echo "$rel/$p"): recorded ${oldf:0:7}, checked out ${newf:0:7}  [in $rel]$adv")
-  done < <(g "$d" diff-index HEAD 2>/dev/null)
+  done <<<"$dil"
   local sp
+  gv gml "$d" config -f .gitmodules --get-regexp '^submodule\..*\.path$'; gmc=$?
+  if [ "$gmc" -gt 1 ]; then rec "$rel (pointer report)" FAILED "cannot read .gitmodules, so the submodules below were not checked"; gml=""; fi
   while IFS= read -r l; do
+    [ -n "$l" ] || continue
     sp="${l#* }"
     [ -e "$d/$sp/.git" ] && pointer_report "$([ "$rel" = . ] && echo "$sp" || echo "$rel/$sp")" "$d/$sp"
-  done < <(g "$d" config -f .gitmodules --get-regexp '^submodule\..*\.path$' 2>/dev/null)
+  done <<<"$gml"
 }
 POINTERS=()
 
@@ -1486,35 +1595,46 @@ main() {
   fi
 
   local cdir; cdir=$(find_constitution) || cdir=""
-  [ -n "$cdir" ] && CONST_HEAD_BEFORE=$(g "$cdir" rev-parse -q --verify HEAD 2>/dev/null)
+  local hbok=1
+  if [ -n "$cdir" ]; then gv CONST_HEAD_BEFORE "$cdir" rev-parse -q --verify HEAD && [ -n "$CONST_HEAD_BEFORE" ] || { CONST_HEAD_BEFORE=""; hbok=0; }; fi
   walk_repo "." "$ROOT_ABS" own "" 0
   [ "$DRY" = 0 ] && pointer_report "." "$ROOT_ABS"
 
   tally    # the conflict state is known BEFORE the hook decision (it used to be computed after, so the guard never held)
-  if [ "$HOOK" = 1 ] && [ "$DRY" = 0 ] && [ "$INTERRUPTED" = 0 ] && [ -n "$cdir" ]; then
-    local after; after=$(g "$cdir" rev-parse -q --verify HEAD 2>/dev/null)
-    if [ -n "$CONST_HEAD_BEFORE" ] && [ "$after" != "$CONST_HEAD_BEFORE" ]; then
+  if [ "$HOOK" = 1 ] && [ "$DRY" = 0 ] && [ -n "$cdir" ]; then
+    local after=""
+    if [ "$hbok" = 0 ]; then
+      say "  scripts/post_update_hook.sh NOT run: the constitution's HEAD could not be read before the update, so whether it moved is unknown"
+    elif ! gv after "$cdir" rev-parse -q --verify HEAD || [ -z "$after" ]; then
+      say "  scripts/post_update_hook.sh NOT run: the constitution's HEAD could not be read after the update, so whether it moved is unknown"
+    elif [ -n "$CONST_HEAD_BEFORE" ] && [ "$after" != "$CONST_HEAD_BEFORE" ]; then
       if [ "$UPD_C_CF" -gt 0 ]; then
         say "  scripts/post_update_hook.sh NOT run: $UPD_C_CF conflict(s) reported; resolve them and run it again (the constitution moved ${CONST_HEAD_BEFORE:0:7}..${after:0:7})"
       else
-        say "  running scripts/post_update_hook.sh (the constitution moved ${CONST_HEAD_BEFORE:0:7}..${after:0:7})"
+        local hrc hhead; local -a hargs=()
         # CONST_DIR / PROJECT_ROOT come from the paths resolved here, never from the caller's environment (an exported
         # value would point the hook at another project). A hook that declares the `project-root` capability also gets
         # --project-root; a hook of a repository that IS the constitution gets no PROJECT_ROOT (it derives its owner itself).
-        local hrc hhead; local -a hargs=()
-        hhead=$(head -n 80 -- "$cdir/scripts/post_update_hook.sh" 2>/dev/null)
+        cap hhead head -n 80 -- "$cdir/scripts/post_update_hook.sh"
         if [ "$cdir" != "$ROOT_ABS" ] && hook_declares_project_root "$hhead"; then hargs=(--project-root "$ROOT_ABS"); fi
-        (
-          cd "$ROOT_ABS" || exit 1
-          for v in ${!GIT_*}; do case "$v" in GIT_CONFIG_GLOBAL|GIT_CONFIG_SYSTEM|GIT_CONFIG_NOSYSTEM|GIT_CEILING_DIRECTORIES|GIT_AUTHOR_*|GIT_COMMITTER_*|GIT_SSL_CAINFO|GIT_SSL_CAPATH|GIT_ALLOW_PROTOCOL|GIT_PROTOCOL_FROM_USER|GIT_TERMINAL_PROMPT|GIT_SSH|GIT_SSH_COMMAND) ;; *) unset "$v" ;; esac; done
-          unset PROJECT_ROOT CONST_DIR
-          export CONST_DIR="$cdir" CONSTITUTION_JEV_HOOK="${CONSTITUTION_JEV_HOOK:-off}"
-          [ "$cdir" != "$ROOT_ABS" ] && export PROJECT_ROOT="$ROOT_ABS"
-          exec 9>&-
-          bash "$cdir/scripts/post_update_hook.sh" ${hargs[@]+"${hargs[@]}"}
-        ) >&2
-        hrc=$?
-        [ "$hrc" -eq 0 ] || warn "update.sh: post_update_hook.sh exited $hrc; the update itself is kept"
+        # the last check before the hook starts (round 7, E): a signal that arrived while the update ran or while the lines
+        # above were read means the hook is not started (the hook is a write: it may touch the project)
+        if [ "$INTERRUPTED" = 1 ]; then
+          say "  scripts/post_update_hook.sh NOT run: the run was interrupted"
+        else
+          say "  running scripts/post_update_hook.sh (the constitution moved ${CONST_HEAD_BEFORE:0:7}..${after:0:7})"
+          (
+            cd "$ROOT_ABS" || exit 1
+            for v in ${!GIT_*}; do case "$v" in GIT_CONFIG_GLOBAL|GIT_CONFIG_SYSTEM|GIT_CONFIG_NOSYSTEM|GIT_CEILING_DIRECTORIES|GIT_AUTHOR_*|GIT_COMMITTER_*|GIT_SSL_CAINFO|GIT_SSL_CAPATH|GIT_ALLOW_PROTOCOL|GIT_PROTOCOL_FROM_USER|GIT_TERMINAL_PROMPT|GIT_SSH|GIT_SSH_COMMAND) ;; *) unset "$v" ;; esac; done
+            unset PROJECT_ROOT CONST_DIR
+            export CONST_DIR="$cdir" CONSTITUTION_JEV_HOOK="${CONSTITUTION_JEV_HOOK:-off}"
+            [ "$cdir" != "$ROOT_ABS" ] && export PROJECT_ROOT="$ROOT_ABS"
+            exec 9>&-
+            bash "$cdir/scripts/post_update_hook.sh" ${hargs[@]+"${hargs[@]}"}
+          ) >&2
+          hrc=$?
+          [ "$hrc" -eq 0 ] || warn "update.sh: post_update_hook.sh exited $hrc; the update itself is kept"
+        fi
       fi
     fi
   fi

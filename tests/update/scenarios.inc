@@ -1378,6 +1378,17 @@ sc_markers_static() { # the final check and the write at each of the 3 write sit
     hasnt "markers_static($site): no backtick between the check and the write" '`' "$txt"
     has "markers_static($site): the window checks INTERRUPTED" 'INTERRUPTED' "$txt"
   done
+  # follow the called function (round 7): after each @write marker the write goes through xrun with XGUARD=1, and xrun's own
+  # window (its XGUARD check up to the start of the child) holds no command substitution or backtick
+  for site in publish third init; do
+    n=$(awk -v s="# @write $site" 'index($0,s){f=1;next} f&&/XGUARD=1/{c++} f&&/XGUARD=1/{exit} END{print c+0}' "$UPDATE_SH")
+    eq "markers_static($site): the write after the marker carries XGUARD=1" 1 "$n"
+  done
+  txt=$(awk '/^xrun\(\)/{p=1} p&&/XGUARD:-0/{f=1} f{print} f&&/pid=\$!/{exit}' "$UPDATE_SH")
+  check "markers_static(xrun): the window is not empty" test -n "$txt"
+  has "markers_static(xrun): the window checks INTERRUPTED" 'INTERRUPTED' "$txt"
+  hasnt "markers_static(xrun): no command substitution between the guard and the child start" '$(' "$txt"
+  hasnt "markers_static(xrun): no backtick between the guard and the child start" '`' "$txt"
   # control needle: the extractor sees a capture when there is one, and not one that is not there
   mkworld; printf 'a\n# @final-check zz\nx=$(date)\n# @write zz\nb\n' >"$S/needle.txt"
   has "markers_static: control needle (a capture in the window is found)" '$(date)' "$(_audit_between "$S/needle.txt" "# @final-check zz" "# @write zz")"
@@ -1385,19 +1396,22 @@ sc_markers_static() { # the final check and the write at each of the 3 write sit
 }
 # _audit_unaudited FILE FN → the captures of function FN that are not on the audited list (one per line)
 _audit_unaudited() {
-  # AUDITED: (1) text built for messages (san, printf %q, plural, classify_counts); (2) decision reads that run BEFORE the final
-  # check of their write site (a signal during one leaves INTERRUPTED set, which that check refuses; sc_markers_static guards the
-  # window itself): rev-list / remote / merge-tree / config --get through g, unmerged_files, op_in_progress, order_remotes.
-  # Anything else (a capture that feeds a write, a snapshot field, a path) must go through gv / cap / rt_read and is not listed
-  local allowed='\$\(san |\$\(printf |\$\(plural|\$\(classify_counts|\$\(unmerged_files|\$\(op_in_progress|\$\(order_remotes|\$\(g "\$d" (rev-list|remote|merge-tree|config --get)|\$\(\[ "'
+  # AUDITED: (1) text/path builders that are not git decision reads (san, printf, plural, classify_counts, join_files, cd+pwd,
+  # mktemp, umask, find_constitution, the [ -n … ] message fragments, gitpath, unmerged_files, op_in_progress, order_remotes:
+  # these helpers fail closed themselves); (2) every `$(g …)` git-read capture must be listed in READS.md under its function
+  # with a failure class (FAIL-CLOSED / FAIL-SAFE / HARMLESS): a new fail-open read cannot be added without being classified.
+  local allowed='\$\(san |\$\(printf |\$\(plural|\$\(classify_counts|\$\(unmerged_files|\$\(op_in_progress|\$\(order_remotes|\$\(join_files|\$\(cd |\$\(mktemp|\$\(umask|\$\(find_constitution|\$\(gitpath|\$\(\[ '
+  local listf="${READS_FILE:-$HERE/READS.md}"
   awk -v f="$2" '$0 ~ "^"f"\\(\\) *\\{"{p=1} p{print} p && /^}/{exit}' "$1" | grep -v '^[[:space:]]*#' | sed -E 's/[[:space:]]#.*$//' \
-    | grep -oE '\$\(\(?[^)]{0,60}|`[^`]{0,60}' | grep -v '^\$((' | sort -u | grep -vE "$allowed"
+    | grep -oE '\$\(\(?[^)]{0,60}|`[^`]{0,60}' | grep -v '^\$((' | sort -u | grep -vE "$allowed" \
+    | awk -v fn="$2" -F'\t' 'NR==FNR{ if (NF>=3 && $1==fn) k[++n]=$2; next } { for(i=1;i<=n;i++) if (index($0,k[i])==1) next; print }' \
+        <(awk '/^```$/{f=!f;next} f' "$listf") -
   return 0
 }
 sc_capture_audit() { # class-exhaustive: every $(…) / backtick capture inside the functions on the write paths is on the audited
   # list or absent: a new capture on a write path must be classified in _audit_unaudited
   mkworld; local fn bad
-  for fn in process_repo apply_result ap_publish_child process_third module_gitdir_check gitpath_v walk_repo; do
+  for fn in process_repo vbr_update main fetch_target untracked_collisions pointer_report order_remotes apply_result ap_publish ap_publish_child process_third module_gitdir_check gitpath_v walk_repo; do
     check "capture_audit($fn): function found" grep -q "^$fn() *{" "$UPDATE_SH"
     bad=$(_audit_unaudited "$UPDATE_SH" "$fn")
     eq "capture_audit($fn): no unaudited capture" "" "$bad"
@@ -1508,5 +1522,213 @@ sc_apply_index_fallback() { # NM10: the staged state cannot be re-applied (the i
   eq "apply_index_fallback: the file is as the user left it" bbb "$(cat "$W/shared.txt")"
   eq "apply_index_fallback: stash list empty" 0 "$(git -C "$W" stash list | wc -l | tr -d ' ')"
 }
-SCENARIOS_CORE="sanitiser fresh_behind nested rebase_local dirty_autostash conflict stash_conflict detached_root missing_upstream fallback_remote offline timeout dry_run lock interrupt idempotent no_push no_secrets snapshot op_in_progress shallow init_submodules only hook determinism cli merge_evil merge_nomergetree hook_conflict detached_pushed update_refs hook_env init_policy classify sigint remote_ahead ssh_config lock_fd lock_fallback no_timeout recovery_cmds pointer_advice third_move index_lock abort_unrestored own_match portability vbr_evil_dirty vbr_dirty vbr_untracked vbr_hook gpg_fail sigint_hookfree third_nested merge_advice dry_verify git_env git_config_env hook_lock_fd state_dir relative_url rec_sanitise head_moved head_moved_cas sigint_init edit_during_check edit_at_cas stash_store_refused reset_fails switch_fails apply_after_publish staged_split dir2file parent_file moved_submodule reltmp sig_publish publish_window gitdir_gone moved_submodule_dry switch_halfway partial_reset stage_during_check theirs_stash switch_fails_dirty_back olddirty gitdir_unreadable head_moved_tree tmpdir_root sig_gitdir_check sig_sweep final_check head_moved_switch head_moved_apply init_sig apply_index_fallback snapshot_valid third_write_complete gitdir_head_bad old_status_bad old_noaccess markers_static capture_audit result_file kill9_child lock_kill9 tmp_clean"
+SCENARIOS_CORE="sanitiser fresh_behind nested rebase_local dirty_autostash conflict stash_conflict detached_root missing_upstream fallback_remote offline timeout dry_run lock interrupt idempotent no_push no_secrets snapshot op_in_progress shallow init_submodules only hook determinism cli merge_evil merge_nomergetree hook_conflict detached_pushed update_refs hook_env init_policy classify sigint remote_ahead ssh_config lock_fd lock_fallback no_timeout recovery_cmds pointer_advice third_move index_lock abort_unrestored own_match portability vbr_evil_dirty vbr_dirty vbr_untracked vbr_hook gpg_fail sigint_hookfree third_nested merge_advice dry_verify git_env git_config_env hook_lock_fd state_dir relative_url rec_sanitise head_moved head_moved_cas sigint_init edit_during_check edit_at_cas stash_store_refused reset_fails switch_fails apply_after_publish staged_split dir2file parent_file moved_submodule reltmp sig_publish publish_window gitdir_gone moved_submodule_dry switch_halfway partial_reset stage_during_check theirs_stash switch_fails_dirty_back olddirty gitdir_unreadable head_moved_tree tmpdir_root sig_gitdir_check sig_sweep final_check head_moved_switch head_moved_apply init_sig apply_index_fallback snapshot_valid third_write_complete gitdir_head_bad old_status_bad old_noaccess markers_static capture_audit result_file kill9_child lock_kill9 tmp_clean failsweep_R failsweep_M failsweep_T failsweep_I failsweep_W reads_census rv_umask rv_reap rv_gitdir_cfg rv_third_symref rv_head_symref rv_hook_int"
 run_scenario() { echo "--- scenario: $1"; "sc_$1"; }
+# ── round 7 (U-01c): the failure class — a deciding git read that FAILS (exit 128, not a signal) must fail CLOSED ──
+# _fs_shim K: a git shim that counts the calls ($S/n) and makes call number K exit 128 ("fatal: simulated failure"); K=0 = never
+_fs_shim() {
+  local rg; rg=$(command -v git); mkdir -p "$S/shim"; : >"$S/n"; rm -f "$S/failed"
+  cat >"$S/shim/git" <<SH
+#!/bin/sh
+n=0; read n <"$S/n" 2>/dev/null; n=\$((n+1)); echo \$n >"$S/n"
+if [ "\$n" = "$1" ]; then echo "\$*" >"$S/failed"; echo "fatal: simulated failure" >&2; exit 128; fi
+exec "$rg" "\$@"
+SH
+  chmod +x "$S/shim/git"
+}
+# _fs_world X → prepares world X: R (local commit + dirty, upstream ahead), M (local merge with a manual fixup), T (third-party pin
+# move), I (submodule to initialise), W (whole walk, every submodule behind); sets FS_ARGS FS_PRE
+_fs_world() {
+  local t c0 c1
+  mkworld
+  case "$1" in
+    R) advance main root.txt "root v2 UPSTREAM" "upstream: root v2"; cf "$W" l.txt x "local: precious"; printf 'my uncommitted\n' >>"$W/shared.txt"
+       FS_ARGS="--only ." ;;
+    M) advance main root.txt "root v2" "root: v2"
+       git -C "$W" checkout -q -b side; cf "$W" side.txt s "side work"; git -C "$W" checkout -q main
+       cf "$W" main2.txt m "main2 local"; tick; git -C "$W" merge -q --no-ff --no-commit side >/dev/null 2>&1
+       printf 'EVIL FIXUP\n' >"$W/shared.txt"; git -C "$W" add shared.txt; tick; git -C "$W" commit -q -m "local merge with manual fixup"
+       git -C "$W" branch -q -D side; FS_ARGS="--only ." ;;
+    T) advance third third.txt "third v2" "third: v2"; t="$W/vendor/third"; c0=$(head_of "$t"); git -C "$t" fetch -q origin; c1=$(git -C "$t" rev-parse origin/main)
+       git -C "$t" checkout -q --detach "$c1"; git -C "$W" add vendor/third; tick; git -C "$W" commit -q -m "root: pin third v2"
+       git -C "$t" checkout -q -B main "$c0"; FS_ARGS="--only vendor/third --no-fetch"; FS_PRE="$c0"; FS_C1="$c1" ;;
+    I) FS_PRE=$(head_of "$W/own"); git -C "$W" submodule -q deinit -f own 2>/dev/null; FS_ARGS="--only own --no-fetch" ;;
+    W) advance main root.txt "root v2" "root: v2"; advance own own.txt "own v2" "own: v2"; advance deep deep.txt "deep v2" "deep: v2"
+       FS_ARGS="" ;;
+  esac
+}
+# _fs_check W K → the invariants after a git read failed at call K of world W: whatever the outcome, nothing is lost and no
+# repository is silently reported as done (or left out) because a read that decides failed
+_fs_check() {
+  local w="$1" tag="fail_sweep($1@$2)" st up r hd
+  check "$tag: no BAD snapshot line" _snap_valid
+  case "$w" in
+    R|M)
+      st=$(printf '%s\n' "$OUT" | grep -E '^\[  1\]' | awk '{print $2}')
+      eq "$tag: HEAD is still the branch main (never detached by a failed read)" refs/heads/main "$(git -C "$W" symbolic-ref -q HEAD || echo DETACHED)"
+      if [ "$w" = R ]; then
+        eq "$tag: the local commit is still on main" x "$(git -C "$W" show refs/heads/main:l.txt 2>/dev/null)"
+        if ! grep -q 'my uncommitted' "$W/shared.txt" 2>/dev/null && [ -z "$(git -C "$W" stash list)" ]; then nok "$tag: the uncommitted change is lost"; else ok "$tag: the uncommitted change is kept"; fi
+      else
+        check "$tag: both local commits are on main" sh -c "git -C '$W' cat-file -e refs/heads/main:main2.txt && git -C '$W' cat-file -e refs/heads/main:side.txt"
+        eq "$tag: the manual fixup of the local merge is kept" "EVIL FIXUP" "$(git -C "$W" show refs/heads/main:shared.txt 2>/dev/null)"
+      fi
+      case "$st" in UP-TO-DATE|UPDATED|REBASED)
+        up=$(git -C "$R/main.git" rev-parse main)
+        check "$tag: status $st means upstream is in HEAD" git -C "$W" merge-base --is-ancestor "$up" HEAD ;;
+      esac ;;
+    T) hd=$(head_of "$W/vendor/third")
+       if [ "$hd" != "$FS_PRE" ] && [ "$hd" != "$FS_C1" ]; then nok "$tag: third-party HEAD is neither its old commit nor the pin"; else ok "$tag: third-party HEAD is old or pinned"; fi ;;
+    I) if [ -e "$W/own/.git" ]; then eq "$tag: initialised at the recorded commit" "$FS_PRE" "$(head_of "$W/own")"
+       else case "$RC" in 0) has "$tag: rc 0 but not initialised: reported" " own" "$OUT" ;; *) ok "$tag: not initialised, run failed (rc $RC)" ;; esac; fi ;;
+    W) if [ "$RC" -eq 0 ]; then
+         for r in own own/deep vendor/third; do has "$tag: rc 0 means $r was reported" " $r" "$OUT"; done
+       else ok "$tag: run reported a failure (rc $RC)"; fi ;;
+  esac
+}
+sc_fail_sweep() { # §11.4.276(C), class "a deciding git read fails": git call K exits 128 (a non-signal failure) for every K of the
+  # worlds R M T I W; the invariants hold after every run and a control run (no failure) holds them too
+  local w k n
+  for w in ${FS_WORLDS:-R M T I W}; do
+    _fs_world "$w"; _fs_shim 0; RUNPATH="$S/shim:$PATH" run_upd $FS_ARGS; n=$(cat "$S/n")
+    eq "fail_sweep($w): baseline run counted the git calls" 1 "$([ "$n" -gt 5 ] && echo 1 || echo 0)"
+    _fs_check "$w" control
+    for k in $(seq 1 "$n"); do
+      _fs_world "$w"; _fs_shim "$k"; RUNPATH="$S/shim:$PATH" run_upd $FS_ARGS
+      [ -e "$S/failed" ] || continue
+      _fs_check "$w" "$k"
+    done
+  done
+}
+sc_failsweep_R() { FS_WORLDS=R sc_fail_sweep; }
+sc_failsweep_M() { FS_WORLDS=M sc_fail_sweep; }
+sc_failsweep_T() { FS_WORLDS=T sc_fail_sweep; }
+sc_failsweep_I() { FS_WORLDS=I sc_fail_sweep; }
+sc_failsweep_W() { FS_WORLDS=W sc_fail_sweep; }
+
+sc_reads_census() { # every git-read capture in the script is listed in READS.md with its class; none listed that vanished
+  local keys listed miss gone
+  keys=$(bash "$HERE/reads_keys.sh" "$UPDATE_SH" | LC_ALL=C sort -u)
+  listed=$(awk '/^```$/{f=!f;next} f' "$HERE/READS.md" | awk -F'\t' 'NF>=3{print $1"\t"$2}' | LC_ALL=C sort -u)
+  check "reads_census: the extractor finds captures" test -n "$keys"
+  check "reads_census: the list is not empty" test -n "$listed"
+  miss=$(comm -23 <(printf '%s\n' "$keys") <(printf '%s\n' "$listed"))
+  gone=$(comm -13 <(printf '%s\n' "$keys") <(printf '%s\n' "$listed"))
+  eq "reads_census: no capture missing from READS.md" "" "$miss"
+  eq "reads_census: no listed capture vanished" "" "$gone"
+  # control needles: a fabricated capture is seen as missing, a real one is not
+  mkworld; printf 'foo() {\n  x=$(g "$d" rev-list --count a..b 2>/dev/null)\n}\n' >"$S/needle3.txt"
+  has "reads_census: control needle (an unlisted capture is extracted)" 'rev-list --count' "$(bash "$HERE/reads_keys.sh" "$S/needle3.txt")"
+  hasnt "reads_census: control needle (a fabricated key is not in the real keys)" 'nosuchthing' "$keys"
+}
+
+# ── review round 6 reviewer mutants RV1..RV7 (U-01c): each has a scenario that fails when the guarded read/step is removed ──
+sc_rv_umask() { # RV2: the umask set to create the snapshot file (mode 0600) is put back afterwards
+  local out
+  mkworld
+  out=$( . "$UPDATE_SH" 2>/dev/null; set +e; umask 0022; UMASK0=0022; SNAP="$S/rv2.snap"; SNAP_LINE='{"x":1}'
+    snapshot_append; echo "rc=$? umask=$(umask) mode=$(stat -c %a "$SNAP")" )
+  has "rv_umask: snapshot written" "rc=0" "$out"; has "rv_umask: the caller's umask is restored" "umask=0022" "$out"; has "rv_umask: the file is 0600" "mode=600" "$out"
+}
+sc_rv_reap() { # RV3: a run directory of a LIVE pid is never reaped, that of a dead pid is
+  local live dead out
+  mkworld; mkdir -p "$S/tmp"
+  sleep 60 & live=$!
+  ( exit 0 ) & dead=$!; wait "$dead"
+  mkdir -p "$S/tmp/update-sh-run.$live.live" "$S/tmp/update-sh-run.$dead.dead"
+  out=$( export TMPDIR="$S/tmp"; . "$UPDATE_SH" 2>/dev/null; set +e; rt_reap_stale; echo done )
+  kill "$live" 2>/dev/null; wait "$live" 2>/dev/null
+  has "rv_reap: ran" "done" "$out"
+  check "rv_reap: the run directory of a live pid is kept" test -d "$S/tmp/update-sh-run.$live.live"
+  check "rv_reap: control: the run directory of a dead pid is removed" test ! -e "$S/tmp/update-sh-run.$dead.dead"
+}
+sc_rv_gitdir_cfg() { # RV4: moved submodule with unpushed work in its saved gitdir; the config read on that gitdir fails once: no init
+  local w lc rg
+  mkworld; cf "$W/own" ownlocal.txt "mine" "own: LOCAL unpushed"; lc=$(head_of "$W/own")
+  w=$(mktemp -d "$S/mv.XXXXXX"); git clone -q --recursive "$R/main.git" "$w/c" 2>/dev/null
+  mkdir -p "$w/c/lib"; git -C "$w/c" mv own lib/own; tick; git -C "$w/c" commit -q -m "move own to lib/own"; git -C "$w/c" push -q origin HEAD:main
+  rg=$(command -v git); mkdir -p "$S/shim"
+  cat >"$S/shim/git" <<SH
+#!/bin/sh
+case " \$* " in *" config --get core.worktree"*) if [ ! -e "$S/fired" ]; then : >"$S/fired"; echo "fatal: simulated failure" >&2; exit 128; fi ;; esac
+exec "$rg" "\$@"
+SH
+  chmod +x "$S/shim/git"
+  RUNPATH="$S/shim:$PATH" run_upd
+  check "rv_gitdir_cfg: the shim fired (the read failed)" test -e "$S/fired"
+  check "rv_gitdir_cfg: lib/own is not initialised over the saved git directory" test ! -e "$W/lib/own/.git"
+  eq "rv_gitdir_cfg: the unpushed commit is still in the old checkout" "$lc" "$(head_of "$W/own")"
+}
+sc_rv_third_symref() { # RV7: the HEAD read in a third-party checkout fails: no pin move
+  local t c0 c1 rg
+  mkworld; advance third third.txt "third v2" "third: v2"; t="$W/vendor/third"; c0=$(head_of "$t"); git -C "$t" fetch -q origin; c1=$(git -C "$t" rev-parse origin/main)
+  git -C "$t" checkout -q --detach "$c1"; git -C "$W" add vendor/third; tick; git -C "$W" commit -q -m "root: pin third v2"; git -C "$t" checkout -q -B localbr "$c0"
+  rg=$(command -v git); mkdir -p "$S/shim"
+  cat >"$S/shim/git" <<SH
+#!/bin/sh
+case " \$* " in *vendor/third*" symbolic-ref "*) : >>"$S/calls"; echo "fatal: simulated failure" >&2; exit 128 ;; esac
+exec "$rg" "\$@"
+SH
+  chmod +x "$S/shim/git"
+  RUNPATH="$S/shim:$PATH" run_upd --only vendor/third
+  check "rv_third_symref: the shim fired" test -e "$S/calls"
+  eq "rv_third_symref: the third-party HEAD was not moved" "$c0" "$(head_of "$t")"
+  eq "rv_third_symref: the local branch is still checked out" localbr "$(git -C "$t" symbolic-ref -q --short HEAD)"
+  has "rv_third_symref: reported FAILED" "FAILED" "$OUT"
+}
+sc_rv_head_symref() { # RV1: the HEAD symbolic-ref read in the root fails (each of the first calls in turn): HEAD stays on main, main is not moved
+  local k before rg ref up cur
+  for k in 1 2 3 4; do
+    mkworld; advance main root.txt "root v2 UPSTREAM" "upstream: root v2"
+    before=$(git -C "$W" rev-parse refs/heads/main)
+    rg=$(command -v git); mkdir -p "$S/shim"; : >"$S/n"; rm -f "$S/failed"
+    cat >"$S/shim/git" <<SH
+#!/bin/sh
+case " \$* " in *" symbolic-ref "*) n=0; read n <"$S/n" 2>/dev/null; n=\$((n+1)); echo \$n >"$S/n"
+  if [ "\$n" = "$k" ]; then echo "\$*" >"$S/failed"; echo "fatal: simulated failure" >&2; exit 128; fi ;; esac
+exec "$rg" "\$@"
+SH
+    chmod +x "$S/shim/git"
+    RUNPATH="$S/shim:$PATH" run_upd --only .
+    ref=$(git -C "$W" symbolic-ref -q HEAD || echo DETACHED)
+    if [ -e "$S/failed" ]; then
+      eq "rv_head_symref($k): HEAD still points at refs/heads/main" refs/heads/main "$ref"
+      up=$(git -C "$R/main.git" rev-parse main); cur=$(git -C "$W" rev-parse refs/heads/main)
+      if [ "$cur" = "$before" ] || [ "$cur" = "$up" ]; then ok "rv_head_symref($k): refs/heads/main is the old commit or the verified upstream"; else nok "rv_head_symref($k): refs/heads/main is neither (got $cur)"; fi
+    else ok "rv_head_symref($k): call $k does not exist (fewer symbolic-ref reads)"; fi
+  done
+}
+sc_rv_hook_int() { # RV6: a signal that arrives after the constitution's HEAD was re-read must stop the post-update hook from starting
+  command -v python3 >/dev/null 2>&1 || { ok "rv_hook_int: skipped (no python3)"; return; }
+  local realgit cnt N bp n pg
+  mkworld; advance main root.txt "root v2 UPSTREAM" "upstream: root v2"
+  realgit=$(command -v git); mkdir -p "$S/shim"
+  # count the root HEAD reads of a normal run, then slow down the LAST one (the read after the update) and signal during it
+  cat >"$S/shim/git" <<EOS
+#!/bin/bash
+case " \$* " in *" -C $W "*"rev-parse -q --verify HEAD "*) echo x >>"$S/cnt"; c=\$(wc -l <"$S/cnt")
+  if [ "\$c" = "\$(cat "$S/N" 2>/dev/null || echo 0)" ]; then : >"$S/inwin"; sleep 2; fi ;; esac
+exec "$realgit" "\$@"
+EOS
+  chmod +x "$S/shim/git"
+  RUNPATH="$S/shim:$PATH" UPD_TEST_MARKER="$S/hookran0" run_upd
+  cnt=$(wc -l <"$S/cnt"); N=$cnt
+  check "rv_hook_int: control: the normal run starts the hook" test -e "$S/hookran0"
+  eq "rv_hook_int: control: the read counter is usable" 1 "$([ "$N" -ge 1 ] && echo 1 || echo 0)"
+  mkworld; advance main root.txt "root v2 UPSTREAM" "upstream: root v2"; mkdir -p "$S/shim"; : >"$S/cnt"; echo "$N" >"$S/N"
+  cat >"$S/shim/git" <<EOS
+#!/bin/bash
+case " \$* " in *" -C $W "*"rev-parse -q --verify HEAD "*) echo x >>"$S/cnt"; c=\$(wc -l <"$S/cnt")
+  if [ "\$c" = "\$(cat "$S/N" 2>/dev/null || echo 0)" ]; then : >"$S/inwin"; sleep 2; fi ;; esac
+exec "$realgit" "\$@"
+EOS
+  chmod +x "$S/shim/git"
+  python3 -I -c 'import os,signal,sys; signal.signal(signal.SIGINT, signal.SIG_DFL); os.setsid(); open(sys.argv[1],"w").write(str(os.getpid())); os.execvp(sys.argv[2], sys.argv[2:])' \
+    "$S/pg" env PATH="$S/shim:$PATH" UPD_TEST_MARKER="$S/hookran" UPDATE_STATE_DIR="$S/state" UPDATE_OWN_ORGS="$OWN" GIT_COMMITTER_DATE="$GITC_DATE" GIT_AUTHOR_DATE="$GITC_DATE" bash "$UPDATE_SH" --root "$W" --no-color >"$S/out" 2>&1 </dev/null &
+  bp=$!; n=0; while [ ! -e "$S/inwin" ] && [ $n -lt 1500 ]; do sleep 0.02; n=$((n+1)); done
+  check "rv_hook_int: the signal window was reached" test -e "$S/inwin"
+  sleep 0.3; pg=$(cat "$S/pg"); [ "$pg" -gt 1 ] && kill -INT -- "-$pg" 2>/dev/null
+  wait "$bp"; local rc=$?
+  eq "rv_hook_int: exit 130" 130 "$rc"
+  check "rv_hook_int: the post-update hook was NOT started after the interrupt" test ! -e "$S/hookran"
+}
