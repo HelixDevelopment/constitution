@@ -25,7 +25,9 @@ PY
   [ $? -eq 0 ] || { nok "mutation $name: pattern not found in script (stale mutation)"; return; }
   cmp -s "$REAL" "$f" && { nok "mutation $name: the copy is unchanged"; return; }
   UPDATE_SH="$f"; T_QUIET=1
-  if ( T_FAIL=0; T_PASS=0; "sc_$scen" >/dev/null 2>&1; [ "$T_FAIL" -gt 0 ] ); then
+  # the scenario runs in a subshell, whose sandboxes the parent's cleanup never sees (a subshell does not run the parent's
+  # EXIT trap and its SANDBOXES list is its own copy): it starts from an empty list and removes its own sandboxes itself
+  if ( T_FAIL=0; T_PASS=0; SANDBOXES=(); "sc_$scen" >/dev/null 2>&1; r=$T_FAIL; cleanup_all; [ "$r" -gt 0 ] ); then
     ok "mutation $name: scenario '$scen' FAILS under the mutation (killed)"; M_KILLED=$((M_KILLED+1))
   else
     nok "mutation $name: scenario '$scen' still passes (SURVIVED)"; M_SURVIVED="$M_SURVIVED $name"
@@ -36,7 +38,7 @@ M_KILLED=0; M_SURVIVED=""
 # control: the unmutated script passes every scenario used below (the set is read from this file's mutate lines)
 CTRL=$(sed -nE 's/^mutate [A-Za-z0-9_]+ ([a-z_0-9]+) .*/\1/p' "${BASH_SOURCE[0]}" | sort -u)
 for s in $CTRL; do
-  ( T_FAIL=0; "sc_$s" >/dev/null 2>&1; [ "$T_FAIL" -eq 0 ] ) && ok "control: '$s' passes unmutated" || nok "control: '$s' fails unmutated"
+  ( T_FAIL=0; SANDBOXES=(); "sc_$s" >/dev/null 2>&1; r=$T_FAIL; cleanup_all; [ "$r" -eq 0 ] ) && ok "control: '$s' passes unmutated" || nok "control: '$s' fails unmutated"
 done
 # ── apply / no-push / lock / dry-run / sanitiser ──
 mutate no_autostash dirty_autostash 'out=$(g "$d" stash apply --index "$st" 2>&1) || out=$(g "$d" stash apply "$st" 2>&1); rc=$?' 'out=""; rc=0'
@@ -56,12 +58,13 @@ mutate VBR_no_collision_check vbr_untracked 'coll=$(untracked_collisions "$d" "$
 mutate MA_cas_fail_no_restore abort_unrestored '    ap_drop "$d" "$st" || return 3
     return 2
   fi
-  # anything written' '    return 2
+  # B: between the move' '    return 2
   fi
-  # anything written'
-# HM_no_head_precheck (precheck removed, CAS kept) is retired as EQUIVALENT since round 4: the compare-and-swap now runs
-# before the work tree is touched, so without the precheck the swap is refused, the stash entry dropped and the same
-# "HEAD moved" message printed; no user-visible state differs. Removing BOTH guards stays a killed mutant below.
+  # B: between the move'
+# HM_no_head_precheck (precheck removed, CAS kept): with an EMPTY concurrent commit the swap refuses with the same "HEAD
+# moved" text, so head_moved cannot tell them apart; a concurrent commit that CHANGES the tree (head_moved_tree) can: without
+# the precheck the change check runs first and reports "uncommitted changes appeared" / "changed", never "HEAD moved".
+mutate HM_no_head_precheck head_moved_tree '[ "$cur" = "$pre" ] || { AP_MSG="HEAD moved' 'true || { AP_MSG="HEAD moved'
 mutate HM_no_precheck_no_cas head_moved '[ "$cur" = "$pre" ] || { AP_MSG="HEAD moved' 'true || { AP_MSG="HEAD moved' \
   'update-ref -m "$5" HEAD "$3" "$4"' 'update-ref -m "$5" HEAD "$3"'
 mutate HM_cas_only head_moved_cas 'update-ref -m "$5" HEAD "$3" "$4"' 'update-ref -m "$5" HEAD "$3"'
@@ -86,11 +89,7 @@ mutate RF_reset_fail_no_restore reset_fails '      ap_restore "$d" "$st" || retu
     fi
   fi'
 mutate R5_switch_fail_no_restore switch_fails '    ap_restore "$d" "$st" || return 3
-    return 2
-  fi
-  g "$d" update-ref --no-deref ORIG_HEAD' '    return 2
-  fi
-  g "$d" update-ref --no-deref ORIG_HEAD'
+    # D: a switch' '    # D: a switch'
 mutate R6_switch_fail_no_rollback switch_fails '    ap_back "$d" "$brn" "$pre" "$res" || { [ -n "$st" ] && AP_MSG=' '    true || { [ -n "$st" ] && AP_MSG='
 mutate AP_apply_fail_claims_success apply_after_publish 'if [ "$rc" -ne 0 ] || [ -n "$AP_FILES" ]; then [ -n "$AP_FILES" ] ||' 'if false; then [ -n "$AP_FILES" ] ||'
 mutate R7_parent_file_collision_ignored parent_file '      [ "${q%/*}" = "$q" ] && break' '      break'
@@ -98,6 +97,29 @@ mutate M2_dir_to_file_contents_ignored dir2file "      g \"\$d\" -c core.quotepa
 mutate F2_init_over_unpushed_gitdir moved_submodule '      if [ -n "$MGD_RISK" ]; then' '      if false; then'
 mutate M1_relative_tmpdir_kept reltmp '    export TMPDIR="$tabs"' '    :'
 mutate M1_tmpdir_inside_repo_allowed reltmp 'case "$tabs/" in "$ROOT_ABS"/*)' 'case "$tabs/" in /nonexistent-update-sh/*)'
+# ── round 5: signals in the publish step (A), HEAD after the move (B), saved git directory (C), half-way switch (D),
+# dry-run init (G1), and the reviewer's round-4 mutants RM1-RM7, RM11, RM12 (H) ──
+mutate A_publish_in_main_shell sig_publish '  xrun 0 ap_publish_child "$f" "$@"; rc=$XRC' '  ap_publish "$@"; rc=$?; printf '"'"'AP_MSG=%q\nAP_FILES=%q\n'"'"' "$AP_MSG" "$AP_FILES" >"$f"'
+mutate B_window_commit_unchecked publish_window '  if [ "$cur" != "$res" ]; then
+    AP_MSG="another git command moved the branch right after' '  if false; then
+    AP_MSG="another git command moved the branch right after'
+mutate C_gitdir_read_inside gitdir_gone 'mg() { local m="$1"; shift; g / --git-dir="$m" --work-tree=/ "$@"; }' 'mg() { local m="$1"; shift; g "$m" "$@"; }' \
+  '    MGD_RISK="its saved git directory $(san "$mgd") exists but' '    : MGD_RISK="its saved git directory $(san "$mgd") exists but'
+mutate D_halfway_switch_unreported switch_halfway '    if [ -z "$st" ] && ! ap_clean "$d" "$pre"; then' '    if false; then'
+mutate G1_dry_run_skips_gitdir_check moved_submodule_dry '      module_gitdir_check "$d" "$name" "$sabs" "$spin"
+      if [ -n "$MGD_RISK" ]; then' '      [ "$DRY" = 1 ] || module_gitdir_check "$d" "$name" "$sabs" "$spin"
+      if [ -n "$MGD_RISK" ]; then'
+mutate RM1_ap_drop_any_entry theirs_stash 'if [ "$(g "$1" rev-parse -q --verify refs/stash 2>/dev/null)" = "$2" ] && g "$1" stash drop -q >/dev/null 2>&1; then return 0; fi' 'if g "$1" stash drop -q >/dev/null 2>&1; then return 0; fi'
+mutate RM12_final_drop_unconditional theirs_stash '    ap_drop "$d" "$st"    # only the entry' '    g "$d" stash drop -q >/dev/null 2>&1    # only the entry'
+mutate RM2_old_checkout_dirty_ignored olddirty '    elif [ -n "$st" ]; then' '    elif false; then'
+mutate RM3_unpushed_check_fails_open gitdir_unreadable '|| unp="?"' '|| unp=""'
+mutate RM4_restore_unverified partial_reset '    ap_same_changes "$d" "$st" || { AP_MSG="$AP_MSG; your uncommitted changes are SAFE' '    true || { AP_MSG="$AP_MSG; your uncommitted changes are SAFE'
+mutate RM5_index_part_of_change_check_dropped stage_during_check 'ap_same_changes() { g "$1" diff --cached --quiet --ignore-submodules=all "$2^2" -- 2>/dev/null && g "$1" diff --quiet' 'ap_same_changes() { g "$1" diff --quiet'
+mutate RM6_tmpdir_equal_root_allowed tmpdir_root 'case "$tabs/" in "$ROOT_ABS"/*)' 'case "$tabs/" in "$ROOT_ABS"/?*)'
+mutate RM7_switch_fail_restore_failure_ignored switch_fails_dirty_back '    ap_restore "$d" "$st" || return 3
+    # D: a switch' '    ap_restore "$d" "$st"
+    # D: a switch'
+mutate RM11_restore_over_dirty_tree switch_fails_dirty_back '    if ap_clean "$d" HEAD; then' '    if true; then'
 # ── interrupt model (N5/N6/F6) ──
 mutate INT_not_recorded sigint_hookfree 'on_signal() { INTERRUPTED=1; }' 'on_signal() { :; }'
 mutate INT_no_trap sigint 'trap on_signal INT TERM HUP' 'trap - INT TERM HUP'

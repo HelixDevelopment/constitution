@@ -31,14 +31,19 @@
 #             merge-tree, git < 2.38, such a repository is SKIPPED); your uncommitted tracked changes are re-applied
 #             there too (autostash semantics) and must apply cleanly; untracked files the update would overwrite
 #             stop it;
-#          c. only then: your uncommitted changes are saved in a stash entry (after a check that they still equal
-#             what was verified), the branch is moved with a compare-and-swap (`git update-ref HEAD <result> <old>`)
-#             BEFORE the work tree is touched (a refused swap leaves your index and work tree as they are), your
-#             changes are checked once more, index and tracked files are reset to <old> and switched with
-#             `git read-tree -m -u <old> <result>` (refuses atomically; a file saved between that last check and
-#             the reset is overwritten, a window that is not closed), and the changes are re-applied from the stash entry, dropped only after it
-#             applied. If the switch fails the branch is moved back (again a compare-and-swap) and your changes are
-#             restored and checked; anything that cannot be put back is reported with where it is.
+#          c. only then, in ONE publish step that runs in its own process group (signals to this script never reach it,
+#             it is never stopped half-way): your uncommitted changes are saved in a stash entry (after a check that they
+#             still equal what was verified), the branch is moved with a compare-and-swap (`git update-ref HEAD <result>
+#             <old>`) BEFORE the work tree is touched (a refused swap leaves your index and work tree as they are), HEAD is
+#             checked to still be <result> (a commit another git command made in that window would record your pre-update
+#             files on top of the update: reported, CONFLICT, the work tree left as it is), your changes are checked once
+#             more, index and tracked files are reset to <old> and switched with `git read-tree -m -u <old> <result>`, and
+#             the changes are re-applied from the stash entry, dropped only after it applied; HEAD is checked again after the
+#             switch and after the re-apply. Not closed: a file saved between that last check and the reset is overwritten;
+#             a switch that fails half-way (e.g. a read-only directory) has already written some files. If the switch fails
+#             the branch is moved back (again a compare-and-swap) and your changes are restored and checked (with no changes
+#             of yours, the work tree is checked against <old> and every file the switch already wrote is named); anything
+#             that cannot be put back is reported with where it is.
 #        Any failure in a or b leaves the repository exactly as it was (CONFLICT or FAILED, "nothing changed").
 #        A detached HEAD follows upstream `main` (or `master`); only commits on NO remote ref count as local, and a
 #        HEAD sitting on another remote branch is only fast-forwarded (SKIPPED when it would need a rebase: no copies
@@ -92,10 +97,18 @@
 #   4 another update run holds the lock
 #   130 interrupted (INT/TERM/HUP): every git step runs in its own process group, so a Ctrl-C reaches only this
 #       script. A step that verifies or fetches is stopped (its process group gets SIGTERM) and its temporary worktree
-#       is removed: the repository it was working on is left as it was. The few short steps that publish a verified
-#       result (stash store, update-ref, read-tree, stash apply) are never stopped half-way. Nothing new starts, the
-#       summary is printed (INTERRUPTED). A kill -9 of this script can leave a temporary worktree behind
-#       (`git worktree prune` removes its record); it never leaves your branch half-rebased.
+#       is removed: the repository it was working on is left as it was. The publish step (stash store, update-ref,
+#       read-tree, stash apply, stash drop) runs as ONE background child in its own process group that ignores the
+#       signals: it is never stopped half-way and its outcome is reported as it is ("an interrupt arrived during the
+#       publish step, which was completed first"). The same holds for a submodule init and a third-party pin move. Nothing
+#       new starts, the summary is printed (INTERRUPTED). Not covered: a signal sent to the publish step's OWN process
+#       group, and a kill -9 of this script. A kill -9 can leave a temporary worktree behind (`git worktree prune` removes
+#       its record) and, when it lands inside the publish step, it kills only this script: the background child still
+#       completes the step. A kill -9 of the child itself can leave the branch moved to the result while index and work
+#       tree still hold the old files (`git status` then shows the update reverted as staged changes); your uncommitted
+#       changes are then still in the work tree and, once the stash entry was stored, also in `git stash list`. To go
+#       back: check `git stash list`, run the command the snapshot gives (update.sh --restore; its `reset --hard` to the
+#       old commit discards uncommitted work), then `git stash pop`. It never leaves your branch half-rebased.
 #
 # Classification: universal (§11.4.17). Honours §11.4.113 (no force, no push), §9.2 (no commit or change lost),
 # §11.4.287 (no recursive delete), §11.4.288 (own-org on main). Documentation: docs/guides/update_script.md.
@@ -266,9 +279,15 @@ OBJENV=()    # dry-run only: GIT_OBJECT_DIRECTORY=<temp> GIT_ALTERNATE_OBJECT_DI
 # so ignoring SIGINT in a subshell does NOT protect a running git from a Ctrl-C sent to the whole process group. Every
 # git child therefore runs in its OWN process group (`set -m` for the background start): a terminal Ctrl-C reaches this
 # script only, its trap records INTERRUPTED, and the script decides what stops:
-#   g      short local steps, never stopped half-way (the subshell ignores INT/TERM/HUP and waits for git);
+#   g      short local READ steps: git itself is never stopped half-way (the subshell ignores INT/TERM/HUP and waits for
+#          git). BUT a `$(g …)` capture is a further subshell in which the main shell's caught signals are reset to their
+#          default action: a TERM/HUP to this script's group kills that capture and the caller sees 143/129 although git
+#          finished. So g/$(g …) is used only where a wrong status changes nothing (reads before the publish step); every
+#          step that WRITES the user's repository runs through xrun with CANCEL=0 (the publish step, the init, the
+#          third-party pin move), whose whole child, captures included, is in its own process group;
 #   xrun   long steps (fetch, the verification worktree and rebase): run in the main shell, so the trap can fire during
-#          `wait`; with CANCEL=1 an interrupt sends SIGTERM to that step's process group (pid > 1, pgid == pid checked).
+#          `wait`; with CANCEL=1 an interrupt sends SIGTERM to that step's process group (pid > 1, pgid == pid checked);
+#          with CANCEL=0 the step always completes.
 # Both close the lock fd (9), so a process git leaves behind can never keep the update lock.
 # g DIR args… : local git, no timeout, not interruptible.
 g() {
@@ -793,26 +812,60 @@ vbr_update() {
     return
   fi
   [ "$INTERRUPTED" = 1 ] && { rec "$rel" INTERRUPTED "stopped after the check; nothing changed"; return; }
-  # 5. publish: safety snapshot, then the short critical section (not interruptible)
+  # 5. publish: safety snapshot (nothing changed yet), then the publish step, which runs in its own process group and is
+  # never stopped half-way (apply_result); an interrupt that arrives during it is recorded and reported once it is complete
   local sc_pre; sc_pre=$(stash_count "$d")
+  [ "$INTERRUPTED" = 1 ] && { rec "$rel" INTERRUPTED "stopped after the check; nothing changed"; return; }
   snapshot_add "$rel" "$d" "$pre" "$brn" "$sc_pre" || { rec "$rel" FAILED "cannot write the safety snapshot; nothing changed"; return; }
-  apply_result "$d" "$pre" "$result" "$brn" "$stash" "$on"; local arc=$?
+  apply_result "$d" "$pre" "$result" "$brn" "$stash" "$on"; local arc=$? inote=""
+  [ "$INTERRUPTED" = 1 ] && inote="; an interrupt arrived during the publish step, which was completed first"
   case "$arc" in
-    0) local post; post=$(g "$d" rev-parse -q --verify HEAD 2>/dev/null)
-       if [ "$cls" = UPDATE ]; then rec "$rel" UPDATED "$(plural "$behind") from $on, ${pre:0:7}..${post:0:7}${dirty:+; local changes kept}$note"
-       else rec "$rel" REBASED "$(plural "$ahead") local on top of $(plural "$behind") from $on, ${pre:0:7}..${post:0:7}${dirty:+; local changes kept}$note"; fi ;;
-    2) rec "$rel" FAILED "$AP_MSG; nothing changed" ;;
-    4) rec "$rel" CONFLICT "updated, but re-applying your uncommitted changes conflicted: ${AP_FILES//$'\n'/, }"
+    0) # the range is the RECORDED result (the publish step checked that HEAD is it), never a re-read of the live HEAD
+       # (AP_MSG is empty here unless the run's own stash entry could not be dropped: "; a copy … stays in 'git stash list'")
+       if [ "$cls" = UPDATE ]; then rec "$rel" UPDATED "$(plural "$behind") from $on, ${pre:0:7}..${result:0:7}${dirty:+; local changes kept}$note$AP_MSG$inote"
+       else rec "$rel" REBASED "$(plural "$ahead") local on top of $(plural "$behind") from $on, ${pre:0:7}..${result:0:7}${dirty:+; local changes kept}$note$AP_MSG$inote"; fi ;;
+    2) rec "$rel" FAILED "$AP_MSG; nothing changed$inote" ;;
+    4) rec "$rel" CONFLICT "updated, but re-applying your uncommitted changes conflicted: ${AP_FILES//$'\n'/, }$inote"
        blk "$rel" stash "$(join_files "$AP_FILES")" "$d" "$pre" "$on" ;;
-    *) rec "$rel" CONFLICT "$AP_MSG"; blk "$rel" unrestored "" "$d" "$pre" "$on" ;;
+    *) rec "$rel" CONFLICT "$AP_MSG$inote"; blk "$rel" unrestored "" "$d" "$pre" "$on" ;;
   esac
 }
 # apply_result DIR PRE RESULT BRANCH STASH ON → 0 published; 2 nothing changed (AP_MSG); 3 state needs a look (AP_MSG);
-# 4 published, uncommitted changes did not re-apply (AP_FILES, they stay in the stash list). Uses g only (never stopped).
+# 4 published, uncommitted changes did not re-apply (AP_FILES, they stay in the stash list).
+# Signals (round 5, A): the whole publish step (ap_publish: stash store, compare-and-swap, reset, switch, stash apply, drops)
+# runs in ONE background child in its OWN process group, through xrun with CANCEL=0, and the child ignores INT/TERM/HUP. A
+# signal sent to this script's process group (a terminal Ctrl-C, `kill -TERM -<pgid>`, a hang-up) therefore never reaches it
+# or any of its git calls or `$(…)` subshells (a `$(…)` subshell resets a caught signal to its default action, which is how
+# a TERM used to kill the capture around a git call that had in fact succeeded); the main shell records the signal
+# (INTERRUPTED) and waits until the step is complete. Its results (AP_MSG, AP_FILES) come back through a file. A kill -9 of
+# the script, or a signal sent to the child's own process group, is not covered (see the header: "Exit codes").
 # Order (F1): every check, then the stash entry, then the compare-and-swap of the branch, and only THEN the index and work
 # tree are touched. A refused move therefore leaves index and work tree exactly as they are (the user's, plus whatever the
 # other writer did); every later failure moves the branch back with a second compare-and-swap and restores the changes.
 AP_MSG=""; AP_FILES=""
+apply_result() {
+  local f rc
+  f=$(mktemp "${TMPDIR:-/tmp}/update-sh-ap.XXXXXX") || { AP_MSG="update.sh: mktemp failed; nothing changed"; AP_FILES=""; return 2; }
+  xrun 0 ap_publish_child "$f" "$@"; rc=$XRC
+  AP_MSG=""; AP_FILES=""
+  if [ -s "$f" ]; then
+    . "$f"     # two plain assignments written with printf %q by ap_publish_child (globals: no `local` here)
+  else
+    AP_MSG="the publish step ended without reporting (exit $rc); nothing was discarded: inspect the repository"; rc=3
+  fi
+  rm -f -- "${f:?}"
+  [ "$VERBOSE" = 1 ] && [ -n "$XOUT" ] && printf '%s\n' "$XOUT"
+  return "$rc"
+}
+# ap_publish_child FILE ARGS… → runs in the background child (own process group): signals ignored, then ap_publish; writes
+# AP_MSG / AP_FILES to FILE and exits with ap_publish's status
+ap_publish_child() {
+  local f="$1" rc; shift
+  trap '' INT TERM HUP
+  ap_publish "$@"; rc=$?
+  printf 'AP_MSG=%q\nAP_FILES=%q\n' "$AP_MSG" "$AP_FILES" >"$f"
+  return "$rc"
+}
 # ap_same_changes DIR STASH → 0 when the index and the tracked files still hold exactly the changes recorded in STASH. Compared
 # with the stash's own trees (index = STASH^2, work tree = STASH), so the answer does not depend on where HEAD points.
 ap_same_changes() { g "$1" diff --cached --quiet --ignore-submodules=all "$2^2" -- 2>/dev/null && g "$1" diff --quiet --ignore-submodules=all "$2" -- 2>/dev/null; }
@@ -824,7 +877,11 @@ ap_move() {
   if [ -n "$2" ]; then AP_OUT=$(g "$1" update-ref -m "$5" HEAD "$3" "$4" 2>&1)
   else AP_OUT=$(g "$1" update-ref --no-deref -m "$5" HEAD "$3" "$4" 2>&1); fi
 }
-# ap_drop DIR STASH → removes the stash entry this run stored (only when it is still stash@{0}); 1 when it could not
+# ap_drop DIR STASH → removes the stash entry this run stored (only when it is still stash@{0}); 1 when it could not.
+# Limit (G2, not closed): the check and the drop are two git calls, not one atomic compare-and-delete (git has none for a
+# single reflog entry: `update-ref -d refs/stash <old>` would delete the whole stash list). A `git stash` run by another
+# process in the few milliseconds between them would push its entry on top and `stash drop` would then remove THAT entry
+# (that entry then is an unreachable commit that `git fsck --unreachable` still finds until `git gc` prunes it). The same holds for the final drop in ap_publish.
 ap_drop() {
   [ -n "$2" ] || return 0
   if [ "$(g "$1" rev-parse -q --verify refs/stash 2>/dev/null)" = "$2" ] && g "$1" stash drop -q >/dev/null 2>&1; then return 0; fi
@@ -847,9 +904,10 @@ ap_restore() {
   fi
   ap_drop "$d" "$st"
 }
-apply_result() {
-  local d="$1" pre="$2" res="$3" brn="$4" st="$5" on="$6" out rc cur
-  AP_MSG=""; AP_FILES=""
+# ap_publish DIR PRE RESULT BRANCH STASH ON → the publish step itself; only ever run through apply_result (never signalled).
+ap_publish() {
+  local d="$1" pre="$2" res="$3" brn="$4" st="$5" on="$6" out rc cur fl qd
+  AP_MSG=""; AP_FILES=""; qd=$(printf '%q' "$d")
   # the state verified is still the state on disk
   cur=$(g "$d" rev-parse -q --verify HEAD 2>/dev/null)
   [ "$cur" = "$pre" ] || { AP_MSG="HEAD moved during the update (now ${cur:0:7}); your branch, index and work tree were not touched"; return 2; }
@@ -866,6 +924,14 @@ apply_result() {
     else AP_MSG="could not move HEAD: $(san "$(err_line "$AP_OUT")"); your index and work tree were not touched"; fi
     ap_drop "$d" "$st" || return 3
     return 2
+  fi
+  # B: between the move and the switch HEAD names the result while index and work tree still hold the pre-update files. A
+  # commit made by another git command in that window records the PRE-UPDATE files on top of the result (it would undo the
+  # update). It is detected here, before anything else is written, and the work tree is then left as it is.
+  cur=$(g "$d" rev-parse -q --verify HEAD 2>/dev/null)
+  if [ "$cur" != "$res" ]; then
+    AP_MSG="another git command moved the branch right after the update moved it to ${res:0:7} (it is now ${cur:0:7}); a commit made there records the pre-update files, which would undo the update. Index and work tree were not touched (they hold the pre-update files of ${pre:0:7} and your uncommitted changes). Check it with: git -C $qd log --stat -2 (before the update: ${pre:0:7}, the update: ${res:0:7})"
+    ap_drop "$d" "$st"; return 3
   fi
   # anything written between the last check and the move is never overwritten: re-check, the branch goes back if it changed
   if { [ -n "$st" ] && ! ap_same_changes "$d" "$st"; } || { [ -z "$st" ] && ! ap_clean "$d" "$pre"; }; then
@@ -888,16 +954,34 @@ apply_result() {
     AP_MSG="the work tree could not be switched: $(san "$(err_line "$out")")"
     ap_back "$d" "$brn" "$pre" "$res" || { [ -n "$st" ] && AP_MSG="$AP_MSG; your uncommitted changes are SAFE in 'git stash list'"; return 3; }
     ap_restore "$d" "$st" || return 3
+    # D: a switch that fails half-way has already written some files; with no stash entry nothing above checks that
+    if [ -z "$st" ] && ! ap_clean "$d" "$pre"; then
+      fl=$(g "$d" -c core.quotepath=off diff --name-only "$pre" -- 2>/dev/null); fl="${fl//$'\n'/, }"
+      AP_MSG="$AP_MSG; HEAD is back at ${pre:0:7}, but the switch had already written the update's version of: ${fl:-(files not listed)} (you had no uncommitted changes there: put them back with git -C $qd checkout ${pre:0:7} -- <those files>; a file the update adds may be left as an untracked file)"
+      return 3
+    fi
     return 2
+  fi
+  # B: HEAD must still be the result once the work tree holds it
+  cur=$(g "$d" rev-parse -q --verify HEAD 2>/dev/null)
+  if [ "$cur" != "$res" ]; then
+    AP_MSG="the work tree now holds the update ${res:0:7}, but another git command moved the branch while it was written (it is now ${cur:0:7})$([ -n "$st" ] && printf '%s' "; your uncommitted changes are SAFE in 'git stash list' ($(san "${st:0:7}")), not re-applied"). Check it with: git -C $qd log --stat -2"
+    return 3
   fi
   g "$d" update-ref --no-deref ORIG_HEAD "$pre" >/dev/null 2>&1
   if [ -n "$st" ]; then
     out=$(g "$d" stash apply --index "$st" 2>&1) || out=$(g "$d" stash apply "$st" 2>&1); rc=$?
     AP_FILES=$(unmerged_files "$d")
     if [ "$rc" -ne 0 ] || [ -n "$AP_FILES" ]; then [ -n "$AP_FILES" ] || AP_FILES=$(san "$(err_line "$out")"); return 4; fi
-    [ "$(g "$d" rev-parse -q --verify refs/stash 2>/dev/null)" = "$st" ] && g "$d" stash drop -q >/dev/null 2>&1
+    ap_drop "$d" "$st"    # only the entry this run stored; if another one is on top now, ours stays and AP_MSG says so
   fi
   g "$d" update-index -q --refresh >/dev/null 2>&1
+  # B: and still the result after the uncommitted changes were re-applied
+  cur=$(g "$d" rev-parse -q --verify HEAD 2>/dev/null)
+  if [ "$cur" != "$res" ]; then
+    AP_MSG="the update ${res:0:7} was written$([ -n "$st" ] && printf '%s' ' and your uncommitted changes re-applied'), but another git command moved the branch meanwhile (it is now ${cur:0:7}). Check it with: git -C $qd log --stat -2"
+    return 3
+  fi
   return 0
 }
 
@@ -927,7 +1011,9 @@ process_third() { # rel d pre pinned dirty shallow
   [ "$INTERRUPTED" = 1 ] && return
   snapshot_add "$rel" "$d" "$pre" "$(g "$d" symbolic-ref -q --short HEAD 2>/dev/null)" 0 || { rec "$rel" FAILED "cannot write the safety snapshot; nothing changed"; return; }
   local out rc
-  out=$(g "$d" checkout --detach "$pinned" 2>&1); rc=$?
+  # not inside $(…): through xrun (own process group, CANCEL=0), so an interrupt can neither cut the checkout nor make a
+  # finished one look failed (a $(…) subshell around it would die of the signal and report a wrong status)
+  xg 0 "$d" checkout --detach "$pinned"; out=$XOUT; rc=$XRC
   if [ "$rc" -eq 0 ]; then rec "$rel" UPDATED "third-party: pinned ${pre:0:7}..${pinned:0:7}"
   else rec "$rel" FAILED "could not check out pinned ${pinned:0:7}, state unchanged: $(san "$(err_line "$out")")"; fi
 }
@@ -970,28 +1056,37 @@ parent_remote_url() {
 # (commits its HEAD carries that are on no remote ref and on no local branch, which the checkout of the recorded commit
 # would leave reachable only from the reflog; or uncommitted changes in the old checkout); MGD_OLD names an old checkout
 # of the same git directory at another path (left on disk as it is). Both empty: nothing to protect.
+# The saved git directory is read with --git-dir/--work-tree (mg): its core.worktree may name a checkout that no longer
+# exists, and git run INSIDE it then fails ("cannot chdir"). Fail closed (§11.4.201(4)): when the HEAD, the unpushed state
+# or the old checkout's status cannot be read while the saved git directory exists, that is itself a reason not to init.
 MGD_RISK=""; MGD_OLD=""; MGD_DIR=""
+mg() { local m="$1"; shift; g / --git-dir="$m" --work-tree=/ "$@"; }
 module_gitdir_check() {
-  local d="$1" name="$2" sabs="$3" pin="$4" mgd wt old="" sreal hd unp
+  local d="$1" name="$2" sabs="$3" pin="$4" mgd wt old="" sreal hd unp st
   MGD_RISK=""; MGD_OLD=""; MGD_DIR=""
   mgd=$(gitpath "$d" "modules/$name")
   [ -d "$mgd" ] || return 0
   MGD_DIR="$mgd"
-  wt=$(g "$mgd" config --get core.worktree 2>/dev/null)
+  wt=$(mg "$mgd" config --get core.worktree 2>/dev/null)
   if [ -n "$wt" ]; then
     case "$wt" in /*) old="$wt" ;; *) old="$mgd/$wt" ;; esac
     old=$(cd -- "$old" 2>/dev/null && pwd -P) || old=""
     sreal=$(cd -- "$sabs" 2>/dev/null && pwd -P) || sreal=""
     if [ -n "$old" ] && [ "$old" != "$sreal" ] && [ -e "$old/.git" ]; then MGD_OLD="$old"; fi
   fi
-  hd=$(g "$mgd" rev-parse -q --verify 'HEAD^{commit}' 2>/dev/null) || hd=""
-  if [ -n "$hd" ]; then
-    local -a excl=(--not --remotes --branches); g "$mgd" cat-file -e "$pin^{commit}" 2>/dev/null && excl+=("$pin")
-    unp=$(g "$mgd" rev-list -n1 "$hd" "${excl[@]}" 2>/dev/null) || unp="?"
-    [ -n "$unp" ] && MGD_RISK="its saved git directory holds commits on no remote and on no branch (HEAD ${hd:0:7})"
+  if hd=$(mg "$mgd" rev-parse -q --verify 'HEAD^{commit}' 2>/dev/null) && [ -n "$hd" ]; then
+    local -a excl=(--not --remotes --branches); mg "$mgd" cat-file -e "$pin^{commit}" 2>/dev/null && excl+=("$pin")
+    unp=$(mg "$mgd" rev-list -n1 "$hd" "${excl[@]}" 2>/dev/null) || unp="?"
+    [ -n "$unp" ] && MGD_RISK="its saved git directory holds commits on no remote and on no branch (HEAD ${hd:0:7}$([ "$unp" = "?" ] && printf '%s' ', history not fully readable'))"
+  else
+    MGD_RISK="its saved git directory $(san "$mgd") exists but its HEAD could not be read, so whether it holds unpushed work is unknown"
   fi
-  if [ -n "$MGD_OLD" ] && [ -n "$(g "$MGD_OLD" status --porcelain --ignore-submodules=all --untracked-files=no 2>/dev/null)" ]; then
-    MGD_RISK="${MGD_RISK:+$MGD_RISK; }the old checkout $MGD_OLD has uncommitted changes"
+  if [ -n "$MGD_OLD" ]; then
+    if ! st=$(g "$MGD_OLD" status --porcelain --ignore-submodules=all --untracked-files=no 2>/dev/null); then
+      MGD_RISK="${MGD_RISK:+$MGD_RISK; }the status of the old checkout $MGD_OLD could not be read"
+    elif [ -n "$st" ]; then
+      MGD_RISK="${MGD_RISK:+$MGD_RISK; }the old checkout $MGD_OLD has uncommitted changes"
+    fi
   fi
   return 0
 }
@@ -1025,25 +1120,31 @@ walk_repo() { # rel abs kind pinned depth norec
     # `recursive_init: false` = initialise this repository but not the submodules nested below it.
     mf=$(manifest_flags "$d" "$sp"); mrec="${mf%% *}"; mthird="${mf##* }"
     if [ ! -e "$sabs/.git" ]; then
-      if [ "$INIT" = 0 ] || [ "$DRY" = 1 ]; then
-        matches_only "$srel" && rec "$srel" SKIPPED "submodule not checked out$([ "$DRY" = 1 ] && echo ' (dry-run: would initialise at recorded commit)')"
+      if [ "$INIT" = 0 ]; then
+        matches_only "$srel" && rec "$srel" SKIPPED "submodule not checked out"
         continue
       fi
+      # G1: a dry run applies the same policy and the same saved-git-directory check, and says what the real run would do
+      local dpre=""; [ "$DRY" = 1 ] && dpre="submodule not checked out (dry-run: would not initialise it): "
       if [ "$INITTP" = 0 ] && [ "$mthird" = true ]; then
-        matches_only "$srel" && rec "$srel" SKIPPED "third-party per helix-deps.yaml: not initialised (--init-third-party initialises it)"
+        matches_only "$srel" && rec "$srel" SKIPPED "${dpre}third-party per helix-deps.yaml: not initialised (--init-third-party initialises it)"
         continue
       fi
       if [ "$INITTP" = 0 ] && [ "$kind" = third ]; then
-        matches_only "$srel" && rec "$srel" SKIPPED "not initialised: nested inside third-party $rel (--init-third-party initialises it)"
+        matches_only "$srel" && rec "$srel" SKIPPED "${dpre}not initialised: nested inside third-party $rel (--init-third-party initialises it)"
         continue
       fi
       if [ "$INITTP" = 0 ] && [ "$norec" = 1 ]; then
-        matches_only "$srel" && rec "$srel" SKIPPED "not initialised: $rel is recursive_init: false in helix-deps.yaml (--init-third-party overrides)"
+        matches_only "$srel" && rec "$srel" SKIPPED "${dpre}not initialised: $rel is recursive_init: false in helix-deps.yaml (--init-third-party overrides)"
         continue
       fi
       module_gitdir_check "$d" "$name" "$sabs" "$spin"
       if [ -n "$MGD_RISK" ]; then
-        matches_only "$srel" && rec "$srel" SKIPPED "not initialised: $MGD_RISK; initialising would hide that work. Keep it first (e.g. git --git-dir=$(printf '%q' "$MGD_DIR") branch keep-work HEAD, or push it), then re-run${MGD_OLD:+; the old checkout $MGD_OLD was left as it is}"
+        matches_only "$srel" && rec "$srel" SKIPPED "${dpre}not initialised: $MGD_RISK; initialising would hide that work. Keep it first (e.g. git --git-dir=$(printf '%q' "$MGD_DIR") branch keep-work HEAD, or push it), then re-run${MGD_OLD:+; the old checkout $MGD_OLD was left as it is}"
+        continue
+      fi
+      if [ "$DRY" = 1 ]; then
+        matches_only "$srel" && rec "$srel" SKIPPED "submodule not checked out (dry-run: would initialise at recorded commit${MGD_DIR:+, reusing its saved git directory, which holds nothing unpushed}${MGD_OLD:+; the old checkout $MGD_OLD would no longer be used})"
         continue
       fi
       local iout irc
