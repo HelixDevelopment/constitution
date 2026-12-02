@@ -66,7 +66,8 @@ EXTRA_OWN=(); ( parse_args --nope ) 2>/dev/null; eq "parse unknown rc 2" 2 $?
 ( parse_args --timeout ) 2>/dev/null; eq "parse missing value rc 2" 2 $?
 ( parse_args --timeout 0 ) 2>/dev/null; eq "parse zero timeout rc 2" 2 $?
 ( parse_args --help >/dev/null ); eq "parse help rc 10" 10 $?
-usage_text | grep -q 'Exit codes' && ok "usage_text has exit codes" || nok "usage_text has exit codes"
+# capture first: `usage_text | grep -q` under pipefail fails at random when grep exits before sed is done (SIGPIPE)
+has "usage_text has exit codes" "Exit codes" "$(usage_text)"
 eq "err_line: every error line, cause first" "error: gpg failed to sign the data:; error: failed to write commit object" "$(err_line $'Rebasing (1/1)\rerror: gpg failed to sign the data:\n(no gpg output)\nerror: failed to write commit object\nhint: Could not execute the todo command')"
 eq "err_line: hints never chosen" "x went wrong" "$(err_line $'x went wrong\nhint: Could not execute')"
 eq "err_line: could-not line without error prefix" "Could not read from remote repository." "$(err_line $'banner\nCould not read from remote repository.')"
