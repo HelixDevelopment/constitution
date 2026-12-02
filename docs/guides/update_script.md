@@ -2,16 +2,16 @@
 
 | Field | Value |
 |---|---|
-| Revision | 3 |
+| Revision | 4 |
 | Created | 2026-12-01 |
-| Last modified | 2026-12-02T00:00:00Z |
+| Last modified | 2026-12-02T12:00:00Z |
 | Status | draft (pending independent review) |
 | Status summary | Task-oriented guide for `scripts/update.sh`: what it does, flags, exit codes, examples, conflict handling, recovery, FAQ, overlap with the other update tools. |
 | Authority | Constitution §11.4.113 (no force, no push), §9.2 (no change lost), §11.4.287 (no recursive delete), §11.4.288 (own-org on main), §11.4.74 / §11.4.227 (reuse, no duplicate). The canonical text wins where this guide and the constitution disagree. |
 | Scope | Universal (§11.4.17). |
 | Issues | none |
 | Issues summary | — |
-| Fixed | revision 3: review round 2 (verify-before-rewrite in a temporary worktree, process-group interrupt model, no nested init inside third-party, `--rebase-merges` in the advice, namespace own-org match, relative URLs, dry-run verification); revision 2: review round 1 (merge-commit safety, hook guard, detached HEAD, nested init policy, exact own-org match, signals, portability); revision 1: initial guide |
+| Fixed | revision 4: review round 3 (publish moves the branch before touching the work tree, truthful messages, re-check after the move; no init over a saved submodule directory holding unpushed work; directory replaced by a file with untracked contents is a CONFLICT; absolute TMPDIR, refused inside the repository; LFS limit stated); revision 3: review round 2 (verify-before-rewrite in a temporary worktree, process-group interrupt model, no nested init inside third-party, `--rebase-merges` in the advice, namespace own-org match, relative URLs, dry-run verification); revision 2: review round 1 (merge-commit safety, hook guard, detached HEAD, nested init policy, exact own-org match, signals, portability); revision 1: initial guide |
 | Fixed summary | — |
 | Continuation | — |
 
@@ -31,11 +31,26 @@ to be pushed unless you had local work before; a parent whose submodule pointer 
 It **never pushes**, never forces, never deletes a branch, never undoes history and runs no network command other than
 `git fetch` (and `git submodule update --init` for a submodule that is not checked out yet).
 
-Publishing a verified result is one short step that is never interrupted half-way: check that HEAD and your uncommitted
-changes are still what was verified, save the uncommitted changes as a `git stash` entry, move the branch with
-`git update-ref <branch> <result> <old>` (a compare-and-swap: refused if anything else moved it meanwhile), switch the
-work tree with `git read-tree -m -u`, then re-apply and drop the stash entry. If the branch move is refused, your files
-are put back and the run reports `FAILED ... nothing changed`.
+Publishing a verified result is one short step that is never interrupted half-way, in this order:
+
+1. check that HEAD and your uncommitted changes (index and work tree, compared with what was verified) are unchanged;
+2. save the uncommitted changes as a `git stash` entry;
+3. move the branch with `git update-ref <branch> <result> <old>`, a compare-and-swap that is refused if anything else
+   moved it meanwhile. This happens **before** the work tree is touched: when it is refused, the stash entry is dropped
+   and your index and work tree are exactly as they were (a commit made by someone else meanwhile stays as it is). The
+   report says either `HEAD moved during the update (now <sha>)` or `could not move HEAD: <reason>`, and in both cases
+   `your index and work tree were not touched`;
+4. check your uncommitted changes once more; if they changed (an editor saved a file), the branch is moved back and the
+   run stops with `your files changed during the update`, your files as they are now;
+5. reset the index and tracked files to the old commit (`git read-tree --reset -u <old>`; your changes are in the stash
+   entry), then switch the work tree with `git read-tree -m -u <old> <result>`; if either fails, the branch is moved
+   back (compare-and-swap) and your changes are restored from the stash entry and checked before it is dropped;
+6. re-apply the stash entry (`git stash apply --index`, so what was staged stays staged) and drop it.
+
+Anything that cannot be put back is reported with where it is (the stash entry is kept and named). Honest limit: a tracked
+file saved by another program in the instant between the check of step 4 and the reset of step 5 is not seen and is
+overwritten by the reset (the version in the stash entry is re-applied instead). That window is short (its length was
+not measured) and is not closed; do not run the update while an editor is saving into the same repository.
 
 ```mermaid
 flowchart TD
@@ -79,7 +94,7 @@ instructions, and a `RESULT:` line with counts and elapsed time. Colour and icon
 | The `--root` repository | Treated as own-org. Rebased onto the upstream of its branch; a detached HEAD follows `main` (then `master`). |
 | Own-org submodule (declared URL names an own org, see below) | Same: advances to latest upstream `main`, local commits rebased on top (§11.4.288). |
 | Third-party submodule | Only moved to the commit the parent records (its pinned ref); never to upstream; local changes or commits are left alone (`SKIPPED`). |
-| Submodule not checked out | Initialised at the recorded commit, then processed (`--no-init` skips it). Nested ones follow the `helix-deps.yaml` policy below. |
+| Submodule not checked out | Initialised at the recorded commit, then processed (`--no-init` skips it). Nested ones follow the `helix-deps.yaml` policy below. If git still keeps a saved directory for it (`.git/modules/<name>`, e.g. upstream moved the submodule to a new path) and that directory holds commits on no remote and no branch, or its old checkout has uncommitted changes, it is **not** initialised: `SKIPPED` with the command to keep that work (`git --git-dir=<dir> branch keep-work HEAD`, or push it); the old checkout is named and left as it is. After a successful init over a moved path, the old checkout is named as no longer used by git (remove it yourself after checking). |
 | Detached HEAD | Local commits = those on **no** remote ref. A HEAD already on a remote ref is only fast-forwarded; one that sits on another remote branch but not on the target is `SKIPPED` (it would be rebased into copies of pushed commits). |
 
 **Which repositories are own-org.** The *declared* URL in `.gitmodules` is parsed (scp-like, `ssh://`, `https://`,
@@ -200,7 +215,8 @@ All of these are exit 3, and in every case **nothing was changed** unless the te
    `CONFLICT` with `git merge --no-ff <remote>/<branch>` as the safe way to bring upstream in. With a git older than 2.38
    (no `merge-tree --write-tree`) such a repository is `SKIPPED` with the same advice.
 4. **Untracked files in the way.** The update would create a file where an untracked file (or an untracked file standing
-   where a directory must go) exists; the paths are listed.
+   where a directory must go) exists, or would replace a directory with a file while that directory still holds
+   untracked or ignored files; the paths are listed. Move them away (or commit them) and run again.
 
 If publishing a verified result fails after your uncommitted changes were set aside and they cannot be put back, the
 status says so: they are safe in `git stash list`.
@@ -260,5 +276,7 @@ set aside and could not put back is in `git stash list` (`update.sh: autostash` 
 - SIGINT, SIGTERM and SIGHUP delivered to the process group (as a terminal does) are covered by tests; a hang-up of a real terminal was not tested and stays UNCONFIRMED.
 - `recursive_init: false` applies one level down only; deeper submodules follow their own parent's manifest.
 - A `kill -9` of the script can leave a temporary worktree directory under `$TMPDIR` (see "Interrupts").
+- `TMPDIR` is made absolute at start; a `TMPDIR` that is not a directory, or that lies inside the repository being updated, is refused (exit 2).
+- Git LFS: the check in the temporary worktree runs with `GIT_LFS_SKIP_SMUDGE=1`, but the publish step (`read-tree -m -u`, `stash apply`) runs your configured filters, so a git-lfs smudge filter may download content then. It is not switched off there, because that would leave LFS pointer files in your work tree. UNCONFIRMED: not tested with a repository that uses git-lfs.
 - `--dry-run` does not fetch, so it only sees upstream commits you have already fetched.
 - Tests: `bash tests/update/run_all.sh` (unit, scenarios, paired mutations).

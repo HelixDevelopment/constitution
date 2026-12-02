@@ -31,9 +31,14 @@
 #             merge-tree, git < 2.38, such a repository is SKIPPED); your uncommitted tracked changes are re-applied
 #             there too (autostash semantics) and must apply cleanly; untracked files the update would overwrite
 #             stop it;
-#          c. only then is the branch moved, with a compare-and-swap (`git update-ref HEAD <result> <old>`), the work
-#             tree switched with `git read-tree -m -u <old> <result>` (refuses atomically), and your uncommitted
-#             changes re-applied from a stash entry that is dropped only after it applied.
+#          c. only then: your uncommitted changes are saved in a stash entry (after a check that they still equal
+#             what was verified), the branch is moved with a compare-and-swap (`git update-ref HEAD <result> <old>`)
+#             BEFORE the work tree is touched (a refused swap leaves your index and work tree as they are), your
+#             changes are checked once more, index and tracked files are reset to <old> and switched with
+#             `git read-tree -m -u <old> <result>` (refuses atomically; a file saved between that last check and
+#             the reset is overwritten, a window that is not closed), and the changes are re-applied from the stash entry, dropped only after it
+#             applied. If the switch fails the branch is moved back (again a compare-and-swap) and your changes are
+#             restored and checked; anything that cannot be put back is reported with where it is.
 #        Any failure in a or b leaves the repository exactly as it was (CONFLICT or FAILED, "nothing changed").
 #        A detached HEAD follows upstream `main` (or `master`); only commits on NO remote ref count as local, and a
 #        HEAD sitting on another remote branch is only fast-forwarded (SKIPPED when it would need a rebase: no copies
@@ -674,11 +679,17 @@ vbr_cleanup() { # remove the temporary worktree (and, in dry-run, its temporary 
   case "$t" in "${TMPDIR:-/tmp}"/update-sh-wt.*) rm -rf -- "${t:?}" ;; esac
   return 0
 }
-# untracked_collisions DIR PRE RESULT → the untracked paths (or untracked files standing where a directory must go)
-# that moving the work tree from PRE to RESULT would overwrite; one per line. Ignored files count (read-tree refuses them).
+# untracked_collisions DIR PRE RESULT → the untracked paths (or untracked files standing where a directory must go, or
+# untracked files inside a directory the update replaces by a file) that moving the work tree from PRE to RESULT would
+# overwrite; one per line. Ignored files count (read-tree refuses them).
 untracked_collisions() {
   local d="$1" pre="$2" res="$3" p q
   while IFS= read -r -d '' p; do
+    if [ -d "$d/$p" ] && [ ! -L "$d/$p" ] && g "$d" cat-file -e "$pre:$p" 2>/dev/null; then
+      # a tracked directory that becomes a file: every untracked or ignored file inside it is in the way
+      g "$d" -c core.quotepath=off ls-files -z --others -- "$p" 2>/dev/null | tr '\0' '\n'
+      continue
+    fi
     q="$p"
     while :; do
       if [ -L "$d/$q" ] || { [ -e "$d/$q" ] && { [ "$q" = "$p" ] || [ ! -d "$d/$q" ]; }; }; then
@@ -798,39 +809,85 @@ vbr_update() {
 }
 # apply_result DIR PRE RESULT BRANCH STASH ON → 0 published; 2 nothing changed (AP_MSG); 3 state needs a look (AP_MSG);
 # 4 published, uncommitted changes did not re-apply (AP_FILES, they stay in the stash list). Uses g only (never stopped).
+# Order (F1): every check, then the stash entry, then the compare-and-swap of the branch, and only THEN the index and work
+# tree are touched. A refused move therefore leaves index and work tree exactly as they are (the user's, plus whatever the
+# other writer did); every later failure moves the branch back with a second compare-and-swap and restores the changes.
 AP_MSG=""; AP_FILES=""
+# ap_same_changes DIR STASH → 0 when the index and the tracked files still hold exactly the changes recorded in STASH. Compared
+# with the stash's own trees (index = STASH^2, work tree = STASH), so the answer does not depend on where HEAD points.
+ap_same_changes() { g "$1" diff --cached --quiet --ignore-submodules=all "$2^2" -- 2>/dev/null && g "$1" diff --quiet --ignore-submodules=all "$2" -- 2>/dev/null; }
+# ap_clean DIR COMMIT → 0 when index and tracked files equal COMMIT (no uncommitted tracked change), wherever HEAD points
+ap_clean() { g "$1" diff --cached --quiet --ignore-submodules=all "$2" -- 2>/dev/null && g "$1" diff --quiet --ignore-submodules=all "$2" -- 2>/dev/null; }
+# ap_move DIR BRANCH NEW OLD MSG → compare-and-swap of HEAD (the branch it names, or a detached HEAD); output in AP_OUT
+AP_OUT=""
+ap_move() {
+  if [ -n "$2" ]; then AP_OUT=$(g "$1" update-ref -m "$5" HEAD "$3" "$4" 2>&1)
+  else AP_OUT=$(g "$1" update-ref --no-deref -m "$5" HEAD "$3" "$4" 2>&1); fi
+}
+# ap_drop DIR STASH → removes the stash entry this run stored (only when it is still stash@{0}); 1 when it could not
+ap_drop() {
+  [ -n "$2" ] || return 0
+  if [ "$(g "$1" rev-parse -q --verify refs/stash 2>/dev/null)" = "$2" ] && g "$1" stash drop -q >/dev/null 2>&1; then return 0; fi
+  AP_MSG="$AP_MSG; a copy of your uncommitted changes stays in 'git stash list' ($(san "${2:0:7}"))"; return 1
+}
+# ap_back DIR BRANCH PRE RES → moves the branch back from RES to PRE (compare-and-swap); 1 (AP_MSG says where HEAD is) when refused
+ap_back() {
+  ap_move "$1" "$2" "$3" "$4" "update.sh: back to ${3:0:7}" && return 0
+  AP_MSG="$AP_MSG; and HEAD could not be moved back to ${3:0:7} (it is now $(g "$1" rev-parse -q --short HEAD 2>/dev/null)): $(san "$(err_line "$AP_OUT")")"; return 1
+}
+# ap_restore DIR STASH → after the branch is back at PRE: the user's changes in index + work tree again, the entry dropped
+ap_restore() {
+  local d="$1" st="$2"
+  [ -n "$st" ] || return 0
+  if ! ap_same_changes "$d" "$st"; then
+    if ap_clean "$d" HEAD; then
+      g "$d" stash apply --index "$st" >/dev/null 2>&1 || g "$d" stash apply "$st" >/dev/null 2>&1
+    fi
+    ap_same_changes "$d" "$st" || { AP_MSG="$AP_MSG; your uncommitted changes are SAFE in 'git stash list' ($(san "${st:0:7}")) but could not be put back as they were"; return 1; }
+  fi
+  ap_drop "$d" "$st"
+}
 apply_result() {
-  local d="$1" pre="$2" res="$3" brn="$4" st="$5" on="$6" out rc cur s2
+  local d="$1" pre="$2" res="$3" brn="$4" st="$5" on="$6" out rc cur
   AP_MSG=""; AP_FILES=""
   # the state verified is still the state on disk
   cur=$(g "$d" rev-parse -q --verify HEAD 2>/dev/null)
-  [ "$cur" = "$pre" ] || { AP_MSG="HEAD moved during the update (now ${cur:0:7})"; return 2; }
+  [ "$cur" = "$pre" ] || { AP_MSG="HEAD moved during the update (now ${cur:0:7}); your branch, index and work tree were not touched"; return 2; }
   if [ -n "$st" ]; then
-    s2=$(g "$d" stash create 2>/dev/null)
-    if [ -z "$s2" ] || [ "$(g "$d" rev-parse "$st^{tree}" "$st^2^{tree}" 2>/dev/null)" != "$(g "$d" rev-parse "$s2^{tree}" "$s2^2^{tree}" 2>/dev/null)" ]; then
-      AP_MSG="your uncommitted changes changed during the update"; return 2
-    fi
+    ap_same_changes "$d" "$st" || { AP_MSG="your uncommitted changes changed during the update"; return 2; }
     out=$(g "$d" stash store -q -m "update.sh: autostash before updating to $on" "$st" 2>&1) || { AP_MSG="could not save your uncommitted changes: $(san "$(err_line "$out")")"; return 2; }
-    out=$(g "$d" -c submodule.recurse=false read-tree --reset -u "$pre" 2>&1)    # index + tracked files back to PRE; HEAD and reflog untouched
-    if [ $? -ne 0 ]; then AP_MSG="could not clear the work tree after saving your changes (they are SAFE in 'git stash list'): $(san "$(err_line "$out")")"; return 3; fi
-  elif [ -n "$(g "$d" status --porcelain --ignore-submodules=all --untracked-files=no 2>/dev/null)" ]; then
+  elif ! ap_clean "$d" "$pre"; then
     AP_MSG="uncommitted changes appeared during the update"; return 2
   fi
-  # compare-and-swap of the branch (or detached HEAD): fails if anything else moved it
-  if [ -n "$brn" ]; then out=$(g "$d" update-ref -m "update.sh: onto $on" HEAD "$res" "$pre" 2>&1)
-  else out=$(g "$d" update-ref --no-deref -m "update.sh: onto $on" HEAD "$res" "$pre" 2>&1); fi
-  rc=$?
-  if [ "$rc" -ne 0 ]; then
-    AP_MSG="could not move HEAD: $(san "$(err_line "$out")")"
-    if [ -n "$st" ]; then vbr_restore_stash "$d" "$st" || return 3; fi
+  # compare-and-swap of the branch (or detached HEAD) BEFORE the index or the work tree is touched
+  if ! ap_move "$d" "$brn" "$res" "$pre" "update.sh: onto $on"; then
+    cur=$(g "$d" rev-parse -q --verify HEAD 2>/dev/null)
+    if [ "$cur" != "$pre" ]; then AP_MSG="HEAD moved during the update (now ${cur:0:7}), so the branch was not moved; your index and work tree were not touched"
+    else AP_MSG="could not move HEAD: $(san "$(err_line "$AP_OUT")"); your index and work tree were not touched"; fi
+    ap_drop "$d" "$st" || return 3
     return 2
+  fi
+  # anything written between the last check and the move is never overwritten: re-check, the branch goes back if it changed
+  if { [ -n "$st" ] && ! ap_same_changes "$d" "$st"; } || { [ -z "$st" ] && ! ap_clean "$d" "$pre"; }; then
+    AP_MSG="your files changed during the update"
+    ap_back "$d" "$brn" "$pre" "$res" || { ap_drop "$d" "$st"; return 3; }
+    ap_drop "$d" "$st" || return 3
+    return 2
+  fi
+  if [ -n "$st" ]; then
+    out=$(g "$d" -c submodule.recurse=false read-tree --reset -u "$pre" 2>&1)    # index + tracked files back to PRE (the changes are in the stash entry)
+    if [ $? -ne 0 ]; then
+      AP_MSG="could not clear the work tree: $(san "$(err_line "$out")")"
+      ap_back "$d" "$brn" "$pre" "$res" || { AP_MSG="$AP_MSG; your uncommitted changes are SAFE in 'git stash list'"; return 3; }
+      ap_restore "$d" "$st" || return 3
+      return 2
+    fi
   fi
   out=$(g "$d" -c submodule.recurse=false read-tree -m -u "$pre" "$res" 2>&1)
   if [ $? -ne 0 ]; then
     AP_MSG="the work tree could not be switched: $(san "$(err_line "$out")")"
-    if [ -n "$brn" ]; then g "$d" update-ref -m "update.sh: back to $pre" HEAD "$pre" "$res" >/dev/null 2>&1
-    else g "$d" update-ref --no-deref -m "update.sh: back to $pre" HEAD "$pre" "$res" >/dev/null 2>&1; fi || { AP_MSG="$AP_MSG; and HEAD could not be moved back to ${pre:0:7}"; return 3; }
-    if [ -n "$st" ]; then vbr_restore_stash "$d" "$st" || return 3; fi
+    ap_back "$d" "$brn" "$pre" "$res" || { [ -n "$st" ] && AP_MSG="$AP_MSG; your uncommitted changes are SAFE in 'git stash list'"; return 3; }
+    ap_restore "$d" "$st" || return 3
     return 2
   fi
   g "$d" update-ref --no-deref ORIG_HEAD "$pre" >/dev/null 2>&1
@@ -841,12 +898,6 @@ apply_result() {
     [ "$(g "$d" rev-parse -q --verify refs/stash 2>/dev/null)" = "$st" ] && g "$d" stash drop -q >/dev/null 2>&1
   fi
   g "$d" update-index -q --refresh >/dev/null 2>&1
-  return 0
-}
-vbr_restore_stash() { # DIR STASH → re-apply the saved changes on the (restored) pre-update tree and drop the entry
-  local d="$1" st="$2"
-  g "$d" stash apply --index "$st" >/dev/null 2>&1 || g "$d" stash apply "$st" >/dev/null 2>&1 || { AP_MSG="$AP_MSG; your uncommitted changes are SAFE in 'git stash list' but could not be re-applied"; return 1; }
-  [ "$(g "$d" rev-parse -q --verify refs/stash 2>/dev/null)" = "$st" ] && g "$d" stash drop -q >/dev/null 2>&1
   return 0
 }
 
@@ -914,6 +965,36 @@ parent_remote_url() {
   { [ -z "$r" ] || [ "$r" = . ]; } && r=origin
   g "$d" config --get "remote.$r.url" 2>/dev/null
 }
+# module_gitdir_check DIR NAME SUBABS PIN → before `submodule update --init` reuses a saved git directory (DIR's
+# modules/NAME, left by a path move upstream or a `deinit -f`): MGD_RISK says why initialising over it would hide work
+# (commits its HEAD carries that are on no remote ref and on no local branch, which the checkout of the recorded commit
+# would leave reachable only from the reflog; or uncommitted changes in the old checkout); MGD_OLD names an old checkout
+# of the same git directory at another path (left on disk as it is). Both empty: nothing to protect.
+MGD_RISK=""; MGD_OLD=""; MGD_DIR=""
+module_gitdir_check() {
+  local d="$1" name="$2" sabs="$3" pin="$4" mgd wt old="" sreal hd unp
+  MGD_RISK=""; MGD_OLD=""; MGD_DIR=""
+  mgd=$(gitpath "$d" "modules/$name")
+  [ -d "$mgd" ] || return 0
+  MGD_DIR="$mgd"
+  wt=$(g "$mgd" config --get core.worktree 2>/dev/null)
+  if [ -n "$wt" ]; then
+    case "$wt" in /*) old="$wt" ;; *) old="$mgd/$wt" ;; esac
+    old=$(cd -- "$old" 2>/dev/null && pwd -P) || old=""
+    sreal=$(cd -- "$sabs" 2>/dev/null && pwd -P) || sreal=""
+    if [ -n "$old" ] && [ "$old" != "$sreal" ] && [ -e "$old/.git" ]; then MGD_OLD="$old"; fi
+  fi
+  hd=$(g "$mgd" rev-parse -q --verify 'HEAD^{commit}' 2>/dev/null) || hd=""
+  if [ -n "$hd" ]; then
+    local -a excl=(--not --remotes --branches); g "$mgd" cat-file -e "$pin^{commit}" 2>/dev/null && excl+=("$pin")
+    unp=$(g "$mgd" rev-list -n1 "$hd" "${excl[@]}" 2>/dev/null) || unp="?"
+    [ -n "$unp" ] && MGD_RISK="its saved git directory holds commits on no remote and on no branch (HEAD ${hd:0:7})"
+  fi
+  if [ -n "$MGD_OLD" ] && [ -n "$(g "$MGD_OLD" status --porcelain --ignore-submodules=all --untracked-files=no 2>/dev/null)" ]; then
+    MGD_RISK="${MGD_RISK:+$MGD_RISK; }the old checkout $MGD_OLD has uncommitted changes"
+  fi
+  return 0
+}
 VISITED=" "
 walk_repo() { # rel abs kind pinned depth norec
   local rel="$1" d="$2" kind="$3" pinned="$4" depth="$5" norec="${6:-0}"
@@ -960,6 +1041,11 @@ walk_repo() { # rel abs kind pinned depth norec
         matches_only "$srel" && rec "$srel" SKIPPED "not initialised: $rel is recursive_init: false in helix-deps.yaml (--init-third-party overrides)"
         continue
       fi
+      module_gitdir_check "$d" "$name" "$sabs" "$spin"
+      if [ -n "$MGD_RISK" ]; then
+        matches_only "$srel" && rec "$srel" SKIPPED "not initialised: $MGD_RISK; initialising would hide that work. Keep it first (e.g. git --git-dir=$(printf '%q' "$MGD_DIR") branch keep-work HEAD, or push it), then re-run${MGD_OLD:+; the old checkout $MGD_OLD was left as it is}"
+        continue
+      fi
       local iout irc
       gnx 0 "$d" submodule update --init -- "$sp"; iout=$XOUT; irc=$XRC    # not stopped half-way: a partial clone helps nobody
       if [ "$irc" -ne 0 ] || [ ! -e "$sabs/.git" ]; then
@@ -967,6 +1053,7 @@ walk_repo() { # rel abs kind pinned depth norec
         continue
       fi
       say "  initialised $srel at its recorded commit"
+      [ -n "$MGD_OLD" ] && say "  note: the old checkout $MGD_OLD of $srel is no longer used by git (its files are left as they are); remove it after checking"
     fi
     if [ "$kind" = third ]; then skind=third
     else
@@ -1123,6 +1210,13 @@ main() {
   ROOT_ABS=$(cd "$ROOT" && pwd -P) || return 2
   local top; top=$(g "$ROOT_ABS" rev-parse --show-toplevel 2>/dev/null) || { warn "update.sh: not a git repository: $(san "$ROOT_ABS")"; return 2; }
   [ "$(cd "$top" && pwd -P)" = "$ROOT_ABS" ] || { warn "update.sh: --root must be the top of a repository (top is $(san "$top"))"; return 2; }
+  # M1: the temporary worktrees go under $TMPDIR. A relative TMPDIR would resolve inside the repository git runs in, and a
+  # TMPDIR inside the repository would register a worktree there: made absolute here, refused when inside the root.
+  if [ -n "${TMPDIR:-}" ]; then
+    local tabs; tabs=$(cd -- "$TMPDIR" 2>/dev/null && pwd -P) || { warn "update.sh: TMPDIR is not a directory: $(san "$TMPDIR")"; return 2; }
+    case "$tabs/" in "$ROOT_ABS"/*) warn "update.sh: TMPDIR ($(san "$tabs")) is inside the repository being updated; set TMPDIR to a directory outside it"; return 2 ;; esac
+    export TMPDIR="$tabs"
+  fi
   if [ -n "$ONLY" ]; then
     local o="${ONLY#./}"; o="${o%/}"
     case "$o" in /*|*..*) warn "update.sh: --only must be a relative path inside the root"; return 2 ;; esac

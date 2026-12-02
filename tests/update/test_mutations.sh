@@ -53,12 +53,18 @@ mutate VBR_dirty_without_worktree dirty_autostash 'if [ "$cls" = REBASE ] || [ -
     VTMP=' 'if [ "$cls" = REBASE ]; then
     VTMP='
 mutate VBR_no_collision_check vbr_untracked 'coll=$(untracked_collisions "$d" "$pre" "$result")' 'coll=""'
-mutate MA_cas_fail_no_restore abort_unrestored 'AP_MSG="could not move HEAD: $(san "$(err_line "$out")")"
-    if [ -n "$st" ]; then vbr_restore_stash "$d" "$st" || return 3; fi' 'AP_MSG="could not move HEAD: $(san "$(err_line "$out")")"'
-mutate HM_no_head_precheck head_moved '[ "$cur" = "$pre" ] || { AP_MSG="HEAD moved' 'true || { AP_MSG="HEAD moved'
+mutate MA_cas_fail_no_restore abort_unrestored '    ap_drop "$d" "$st" || return 3
+    return 2
+  fi
+  # anything written' '    return 2
+  fi
+  # anything written'
+# HM_no_head_precheck (precheck removed, CAS kept) is retired as EQUIVALENT since round 4: the compare-and-swap now runs
+# before the work tree is touched, so without the precheck the swap is refused, the stash entry dropped and the same
+# "HEAD moved" message printed; no user-visible state differs. Removing BOTH guards stays a killed mutant below.
 mutate HM_no_precheck_no_cas head_moved '[ "$cur" = "$pre" ] || { AP_MSG="HEAD moved' 'true || { AP_MSG="HEAD moved' \
-  'update-ref -m "update.sh: onto $on" HEAD "$res" "$pre"' 'update-ref -m "update.sh: onto $on" HEAD "$res"'
-mutate HM_cas_only head_moved_cas 'update-ref -m "update.sh: onto $on" HEAD "$res" "$pre"' 'update-ref -m "update.sh: onto $on" HEAD "$res"'
+  'update-ref -m "$5" HEAD "$3" "$4"' 'update-ref -m "$5" HEAD "$3"'
+mutate HM_cas_only head_moved_cas 'update-ref -m "$5" HEAD "$3" "$4"' 'update-ref -m "$5" HEAD "$3"'
 mutate EVIL_merge_verify_removed merge_evil 'if [ -z "$expect" ] || [ "$ptree" != "$expect" ]; then' 'if false; then'
 mutate DV_objects_written dry_verify 'OBJENV=(GIT_OBJECT_DIRECTORY="$VTMP/objects" GIT_ALTERNATE_OBJECT_DIRECTORIES="$robj")' 'OBJENV=()'
 mutate DV_no_verification dry_verify 'if [ "$cls" = REBASE ] || [ -n "$dirty" ]; then
@@ -67,6 +73,31 @@ mutate DV_no_verification dry_verify 'if [ "$cls" = REBASE ] || [ -n "$dirty" ];
 mutate GPG_stop_as_conflict gpg_fail '          if [ -n "$files" ]; then
             fl=' '          if true; then
             fl='
+# ── round 3 review: the publish step (apply_result) at every failure exit, a real concurrent writer each (F1, T1-T4) ──
+mutate F1_tree_reset_before_cas head_moved_cas 'if ! ap_move "$d" "$brn" "$res" "$pre" "update.sh: onto $on"; then' 'if g "$d" read-tree --reset -u "$pre" >/dev/null 2>&1 && ! ap_move "$d" "$brn" "$res" "$pre" "update.sh: onto $on"; then'
+mutate R1_stash_index_dropped staged_split 'out=$(g "$d" stash apply --index "$st" 2>&1) || out=$(g "$d" stash apply "$st" 2>&1); rc=$?' 'out=$(g "$d" stash apply "$st" 2>&1); rc=$?'
+mutate R2_changed_check_removed edit_during_check 'ap_same_changes() { g "$1" diff' 'ap_same_changes() { return 0; g "$1" diff'
+mutate R2b_recheck_after_move_removed edit_at_cas '  if { [ -n "$st" ] && ! ap_same_changes "$d" "$st"; } || { [ -z "$st" ] && ! ap_clean "$d" "$pre"; }; then' '  if false; then'
+mutate ST_store_failure_ignored stash_store_refused '|| { AP_MSG="could not save your uncommitted changes' '|| true || { AP_MSG="could not save your uncommitted changes'
+mutate RF_reset_fail_no_restore reset_fails '      ap_restore "$d" "$st" || return 3
+      return 2
+    fi
+  fi' '      return 2
+    fi
+  fi'
+mutate R5_switch_fail_no_restore switch_fails '    ap_restore "$d" "$st" || return 3
+    return 2
+  fi
+  g "$d" update-ref --no-deref ORIG_HEAD' '    return 2
+  fi
+  g "$d" update-ref --no-deref ORIG_HEAD'
+mutate R6_switch_fail_no_rollback switch_fails '    ap_back "$d" "$brn" "$pre" "$res" || { [ -n "$st" ] && AP_MSG=' '    true || { [ -n "$st" ] && AP_MSG='
+mutate AP_apply_fail_claims_success apply_after_publish 'if [ "$rc" -ne 0 ] || [ -n "$AP_FILES" ]; then [ -n "$AP_FILES" ] ||' 'if false; then [ -n "$AP_FILES" ] ||'
+mutate R7_parent_file_collision_ignored parent_file '      [ "${q%/*}" = "$q" ] && break' '      break'
+mutate M2_dir_to_file_contents_ignored dir2file "      g \"\$d\" -c core.quotepath=off ls-files -z --others -- \"\$p\" 2>/dev/null | tr '\\0' '\\n'" '      :'
+mutate F2_init_over_unpushed_gitdir moved_submodule '      if [ -n "$MGD_RISK" ]; then' '      if false; then'
+mutate M1_relative_tmpdir_kept reltmp '    export TMPDIR="$tabs"' '    :'
+mutate M1_tmpdir_inside_repo_allowed reltmp 'case "$tabs/" in "$ROOT_ABS"/*)' 'case "$tabs/" in /nonexistent-update-sh/*)'
 # ── interrupt model (N5/N6/F6) ──
 mutate INT_not_recorded sigint_hookfree 'on_signal() { INTERRUPTED=1; }' 'on_signal() { :; }'
 mutate INT_no_trap sigint 'trap on_signal INT TERM HUP' 'trap - INT TERM HUP'
