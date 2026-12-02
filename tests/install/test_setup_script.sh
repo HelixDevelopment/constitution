@@ -380,7 +380,7 @@ t11_indexing() {
   FAKE_SAFE_RC=1 run_setup "$r" --repo-url "$UPS"
   eq "t11 failing writer: still exit 0" 0 "$RC"; has "failed (exit 1)" && ok "t11 failure reported as a warning" || nok "t11 failure warning"
   eq "t11 failing writer: lumen still ran" 1 "$(logc '^lumen index')"
-  has "OK-WITH-WARNINGS" && ok "t11 verdict shows the warning" || nok "t11 verdict shows the warning"
+  has "OK-WITH-WARNINGS" && ok "t11 verdict shows the warning" || nok "t11 verdict shows the warning ($(printf %s "$OUT" | grep -E "verdict|warning|codegraph" | tr "\n" "|"))"
   local s; newp; s="$NEWP"; : >"$LOG"
   FAKE_LUMEN_RC=3 run_setup "$s" --repo-url "$UPS"; eq "t11 failing lumen: exit 0" 0 "$RC"; has "lumen index failed (exit 3)" && ok "t11 lumen failure reported" || nok "t11 lumen failure reported"
   local t; newp; t="$NEWP"; : >"$LOG"; run_setup "$t" --repo-url "$UPS" --no-index

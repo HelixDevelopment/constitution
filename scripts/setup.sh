@@ -786,12 +786,15 @@ hs_main() {
       hs_say "  this constitution has no scripts/codegraph/codegraph_safe.sh (the sanctioned single writer entry): codegraph indexing skipped; stock init/sync is deliberately not run. Update the constitution to get it."
     else
       local cg_op=init; [ -d "$ROOT/.codegraph" ] && cg_op=sync
-      (cd "$ROOT" && hs_run_index "codegraph $cg_op (writer entry)" "$IDX_TO" bash "$CG_SAFE" --project "$ROOT" "$cg_op")
+      # not in a subshell: the warning counter and list must survive into the summary verdict
+      pushd "$ROOT" >/dev/null && { hs_run_index "codegraph $cg_op (writer entry)" "$IDX_TO" bash "$CG_SAFE" --project "$ROOT" "$cg_op" || true; }; popd >/dev/null
     fi
-    if command -v lumen >/dev/null 2>&1; then (cd "$ROOT" && hs_run_index "lumen index" "$IDX_TO" lumen index .)
+    if command -v lumen >/dev/null 2>&1; then pushd "$ROOT" >/dev/null && { hs_run_index "lumen index" "$IDX_TO" lumen index . || true; }; popd >/dev/null
     else hs_say "  lumen is not installed: skipped (optional; install it to get the semantic code index)"; fi
   fi
 
+  # indexing warnings are part of the final verdict shown in the summary
+  if [ "$HS_DRY" != 1 ] && [ "$FAILS" -eq 0 ]; then if [ "$HS_WARNINGS" -gt 0 ]; then VERDICT="OK-WITH-WARNINGS ($HS_WARNINGS)"; else VERDICT="OK"; fi; fi
   # ── summary ────────────────────────────────────────────────────────────
   hs_say ""
   hs_say "${C_B}Summary${C_N}"
