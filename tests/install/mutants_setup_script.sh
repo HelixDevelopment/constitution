@@ -18,7 +18,7 @@ only=" $* "; onlyn=$#
 runt() { (cd "$repo" && SETUP_UNDER_TEST="$1" SETUP_TESTS="$2" TMPDIR="$out" timeout 1500 bash tests/install/test_setup_script.sh >"$out/o.$3.txt" 2>&1); }
 cp "$src" "$repo/scripts/zz_control.sh"
 echo "# control: the unmutated copy must pass"
-CTRL_TESTS="t01 t02 t04 t05 t06 t07 t08 t09 t10 t12 t13 t16 t18 t19 t20 t23 t25 t26 t28 t30 t31 t34 t36 t37 t38"
+CTRL_TESTS="t01 t02 t04 t05 t06 t07 t08 t09 t10 t12 t13 t16 t18 t19 t20 t23 t25 t25b t26 t28 t30 t31 t34 t36 t36b t37 t38"
 if runt "$repo/scripts/zz_control.sh" "$CTRL_TESTS" ctrl; then echo "  ok   control"; else echo "  FAIL control (the mutants below mean nothing)"; tail -12 "$out/o.ctrl.txt"; exit 2; fi
 killed=0; surv=0; n=0
 mut() { # id name tests old new
@@ -48,17 +48,17 @@ mut R1 "symlink handling removed (writes over a symlinked carrier)" "t28" '  HS_
 mut R3 "carrier inheritance verification always passes" "t36 t28" 'else chk bad "$name does not inherit $SUBREL/$name"; fi' 'else chk ok "$name"; fi'
 mut R4 "installed-hooks --check-only verification always passes" "t36" '|| chk bad "installed hooks differ from the constitution (setup.sh --check-only)"' '|| chk ok "x"'
 mut R5 "nested-submodule verification always passes" "t36" '|| chk bad "$miss mandatory nested submodule(s) not initialised"' '|| chk ok "x"'
-mut R6 "a failing init of the declared constitution is ignored" "t36" 'nothing else was changed"; return 1; fi ;;' 'nothing else was changed"; fi ;;'
+mut R6 "a failing init of the declared constitution is ignored" "t36b" 'nothing else was changed"; return 1; fi ;;' 'nothing else was changed"; fi ;;'
 mut R7 "update target ignores --ref" "t38" 'if [ -n "$REF" ]; then target="$(git -C "$SUB" rev-parse --verify -q "$REF^{commit}"' 'if false; then target="$(git -C "$SUB" rev-parse --verify -q "$REF^{commit}"'
 mut R8 "drain of the piped remainder removed" "t37" '  timeout 2 cat >/dev/null 2>&1 || true' '  true'
 mut O1 "update gets no explicit target (S1)" "t23" 'ucargs+=(--ref "$target")' ':'
-mut O2 "constitution found by URL substring (S3)" "t25" 'hs_name_is_const "${p##*/}" || hs_name_is_const "$url" || continue' 'case "$p $url" in *onstitution*) ;; *) continue ;; esac'
+mut O2 "constitution found by URL substring (S3)" "t25 t25b" 'hs_name_is_const "${p##*/}" || hs_name_is_const "$url" || continue' 'case "$p $url" in *onstitution*) ;; *) continue ;; esac'
 mut O3 "URL credentials accepted (S4)" "t26" 'hs_url_has_userinfo "$u" && {' 'false && {'
 mut O4 "files staged even with unrelated edits (S8)" "t30" 'if [ "$created" = 1 ] || { [ "$tracked" = 1 ] && [ "$dirty" = 0 ]; }; then' 'if true; then'
 mut O5 "ambient HELIX_SETUP_MODE read again (S9)" "t31" 'case "${HELIX_SETUP_INTERNAL_MODE:-}" in' 'case "${HELIX_SETUP_INTERNAL_MODE:-${HELIX_SETUP_MODE:-}}" in'
 mut O6 "BOM no longer kept first (S12)" "t34" "if [ \"\$bom\" = 1 ]; then printf '\\357\\273\\277'; fi" ':'
 mut O7 "update result not verified against the target (S1)" "t23" 'elif git -C "$SUB" merge-base --is-ancestor "$target" HEAD 2>/dev/null; then reached=1' 'elif true; then reached=1'
-mut O8 "update.sh used without checking its flags (S2)" "t24 t23" 'if [ -z "$REF" ] && [ -f "$us" ] && hs_update_sh_capable "$us"; then' 'if [ -z "$REF" ] && [ -f "$us" ]; then'
+mut O8 "update.sh used without checking its flags (S2)" "t04 t24" 'if [ -z "$REF" ] && [ -f "$us" ] && hs_update_sh_capable "$us"; then' 'if [ -z "$REF" ] && [ -f "$us" ]; then'
 echo "mutants: killed $killed survived $surv"
 [ "$surv" -eq 0 ] && { echo "MUTANTS: PASS"; exit 0; }
 echo "MUTANTS: FAIL"; exit 1
