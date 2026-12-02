@@ -1560,7 +1560,12 @@ _fs_world() {
     T) advance third third.txt "third v2" "third: v2"; t="$W/vendor/third"; c0=$(head_of "$t"); git -C "$t" fetch -q origin; c1=$(git -C "$t" rev-parse origin/main)
        git -C "$t" checkout -q --detach "$c1"; git -C "$W" add vendor/third; tick; git -C "$W" commit -q -m "root: pin third v2"
        git -C "$t" checkout -q -B main "$c0"; FS_ARGS="--only vendor/third --no-fetch"; FS_PRE="$c0"; FS_C1="$c1" ;;
-    I) FS_PRE=$(head_of "$W/own"); git -C "$W" submodule -q deinit -f own 2>/dev/null; FS_ARGS="--only own --no-fetch" ;;
+    I) # a moved submodule (own -> lib/own) whose old checkout holds a commit on no branch and no remote: the init must be refused
+       # whatever git read fails (it is refused in the control run too); the old checkout keeps its commit
+       cf "$W/own" ownlocal.txt "mine" "own: LOCAL unpushed"; FS_PRE=$(head_of "$W/own")
+       t=$(mktemp -d "$S/mv.XXXXXX"); git clone -q --recursive "$R/main.git" "$t/c" 2>/dev/null
+       mkdir -p "$t/c/lib"; git -C "$t/c" mv own lib/own; tick; git -C "$t/c" commit -q -m "move own to lib/own"; git -C "$t/c" push -q origin HEAD:main
+       FS_ARGS="" ;;
     W) advance main root.txt "root v2" "root: v2"; advance own own.txt "own v2" "own: v2"; advance deep deep.txt "deep v2" "deep: v2"
        FS_ARGS="" ;;
   esac
@@ -1586,9 +1591,13 @@ _fs_check() {
         check "$tag: status $st means upstream is in HEAD" git -C "$W" merge-base --is-ancestor "$up" HEAD ;;
       esac ;;
     T) hd=$(head_of "$W/vendor/third")
-       if [ "$hd" != "$FS_PRE" ] && [ "$hd" != "$FS_C1" ]; then nok "$tag: third-party HEAD is neither its old commit nor the pin"; else ok "$tag: third-party HEAD is old or pinned"; fi ;;
-    I) if [ -e "$W/own/.git" ]; then eq "$tag: initialised at the recorded commit" "$FS_PRE" "$(head_of "$W/own")"
-       else case "$RC" in 0) has "$tag: rc 0 but not initialised: reported" " own" "$OUT" ;; *) ok "$tag: not initialised, run failed (rc $RC)" ;; esac; fi ;;
+       if [ "$hd" != "$FS_PRE" ] && [ "$hd" != "$FS_C1" ]; then nok "$tag: third-party HEAD is neither its old commit nor the pin"; else ok "$tag: third-party HEAD is old or pinned"; fi
+       if [ "$hd" != "$FS_PRE" ]; then   # moved: the safety snapshot must name the branch it was on, never an empty one (a failed read of it)
+         has "$tag: the snapshot of the move records branch main" '"repo":"vendor/third"' "$(cat "$S"/state/*.jsonl 2>/dev/null)"
+         has "$tag: the snapshot line names the branch" '"branch":"main"' "$(grep vendor/third "$S"/state/*.jsonl 2>/dev/null)"
+       fi ;;
+    I) check "$tag: lib/own is not initialised over the saved git directory" test ! -e "$W/lib/own/.git"
+       eq "$tag: the old checkout keeps its unpushed commit" "$FS_PRE" "$(head_of "$W/own")" ;;
     W) if [ "$RC" -eq 0 ]; then
          for r in own own/deep vendor/third; do has "$tag: rc 0 means $r was reported" " $r" "$OUT"; done
        else ok "$tag: run reported a failure (rc $RC)"; fi ;;
