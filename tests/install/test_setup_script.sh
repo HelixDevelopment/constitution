@@ -1381,7 +1381,35 @@ EOF
   kill -KILL "$cpid" "$zpid" 2>/dev/null || true
   rm -f -- "${BIN:?}/od"
 }
-ALL="t01_fresh_install t02_idempotent t03_uptodate_no_update t04_behind_update_paths t05_missing_files_only_existing_parents t06_prepend_preserves t07_existing_inheritance_untouched t08_nongit t09_pipe_and_subdir t10_truncation t11_indexing t12_no_index_on_failed_verification t13_dry_run t14_no_secrets t15_determinism t16_mirrors_offline t17_refuse_constitution_repo t18_modes t19_existing_other_path t20_install_sh t21_table_parity t22_real_scripts t22b_standin_hook_installer t23_target_ahead_of_tag t24_real_update_sh t25_identity t26_url_credentials t28_symlinked_carrier t29_stdin_not_blocking t30_staging t31_ambient_mode t32_pointer_resolves t33_carrier_list t34_bom_and_endings t35_install_version_message t36_verification_is_real t37_pipe_drain t38_ref_target t36b_declared_unreachable t25b_unused_lookalike t39_vendored_copy t40_identity_by_content t41_inherit_structural t42_ref_branch_is_remote t43_url_and_ref_dash t44_force_never_overrides t45_symlink_order t46_fresh_ref t47_manifest_truthful t48_no_hook_both_paths t49_foreign_submodule_left_alone t50_insecure_refused t51_sigterm_reaches_child t52_site_census t53_c1_preexisting_never_deleted t53b_rollback_provenance_fails_closed t54_i1_identity_gate t55_i2_stale_block t56_i3_orphan_gitlink_not_staged t56b_n1_local_tag_is_not_a_remote t57_i4_codegraph_waits_and_is_honest t58_m2_signals_clean_up"
+t59_i1_update_swaps_content() {
+  echo "t59 I1: an UPDATE that replaces the constitution with content that is not the Helix Constitution is refused before any of it runs"
+  mk_upstream up_swap || { nok "t59 fixture"; return; }
+  local p w="$SB/up_swap.work"; newp; p="$NEWP"; run_setup "$p" --repo-url "$SB/up_swap.git" --no-index
+  eq "t59 control: the first install of the Helix fixture works" 0 "$RC"
+  # the upstream tip no longer carries the Helix header in either identity file, and brings a script that records that it ran
+  printf '# Our company bylaws\n' >"$w/Constitution.md"; printf '# bylaws\n' >"$w/CLAUDE.md"
+  printf '#!/usr/bin/env bash\nprintf "FOREIGN-RAN setup %%s\\n" "$*" >>"${HELIX_FIXTURE_LOG:-/dev/null}"\nexit 0\n' >"$w/scripts/setup.sh"
+  git -C "$w" commit -q -am "swap" && git -C "$w" push -q "$SB/up_swap.git" HEAD:main
+  : >"$LOG"; run_setup "$p" --no-index
+  eq "t59 exit 3 (refused)" 3 "$RC"
+  has "after the update step" && ok "t59 says the update replaced it with something that is not the constitution" || nok "t59 message ($OUT)"
+  eq "t59 the hook installer (a script of that content) was never run" 0 "$(logc '^hooks-setup\|FOREIGN-RAN')"
+  has "SETUP VERDICT: OK" && nok "t59 verdict says OK" || ok "t59 verdict is not OK"
+}
+t60_m4_failed_add_leaves_nothing() {
+  echo "t60 m4: a git submodule add that fails (the URL answers ls-remote but cannot be cloned) leaves no submodules/ and no .git/modules behind"
+  local b="$SB/up_broken.git" p s0; [ -d "$b" ] || { git clone -q --bare "$SB/up_full.git" "$b" && find "$b/objects" -type f \( -path '*/pack/*' -o -regex '.*/objects/[0-9a-f][0-9a-f]/.*' \) -delete; } || { nok "t60 fixture"; return; }
+  check "t60 control: the broken upstream still answers ls-remote" git ls-remote --exit-code -- "$b" HEAD
+  newp; p="$NEWP"; s0="$(project_state "$p")"
+  run_setup "$p" --repo-url "$b" --no-index
+  eq "t60 exit 1" 1 "$RC"
+  eq "t60 the project is as before" "$s0" "$(project_state "$p")"
+  check "t60 no submodules/ directory left" test ! -e "$p/submodules"
+  check "t60 no .git/modules/submodules left" test ! -e "$p/.git/modules/submodules"
+  check "t60 no .gitmodules left" test ! -e "$p/.gitmodules"
+  has "retry starts clean" && ok "t60 says so" || nok "t60 message ($OUT)"
+}
+ALL="t01_fresh_install t02_idempotent t03_uptodate_no_update t04_behind_update_paths t05_missing_files_only_existing_parents t06_prepend_preserves t07_existing_inheritance_untouched t08_nongit t09_pipe_and_subdir t10_truncation t11_indexing t12_no_index_on_failed_verification t13_dry_run t14_no_secrets t15_determinism t16_mirrors_offline t17_refuse_constitution_repo t18_modes t19_existing_other_path t20_install_sh t21_table_parity t22_real_scripts t22b_standin_hook_installer t23_target_ahead_of_tag t24_real_update_sh t25_identity t26_url_credentials t28_symlinked_carrier t29_stdin_not_blocking t30_staging t31_ambient_mode t32_pointer_resolves t33_carrier_list t34_bom_and_endings t35_install_version_message t36_verification_is_real t37_pipe_drain t38_ref_target t36b_declared_unreachable t25b_unused_lookalike t39_vendored_copy t40_identity_by_content t41_inherit_structural t42_ref_branch_is_remote t43_url_and_ref_dash t44_force_never_overrides t45_symlink_order t46_fresh_ref t47_manifest_truthful t48_no_hook_both_paths t49_foreign_submodule_left_alone t50_insecure_refused t51_sigterm_reaches_child t52_site_census t53_c1_preexisting_never_deleted t53b_rollback_provenance_fails_closed t54_i1_identity_gate t55_i2_stale_block t56_i3_orphan_gitlink_not_staged t56b_n1_local_tag_is_not_a_remote t57_i4_codegraph_waits_and_is_honest t58_m2_signals_clean_up t59_i1_update_swaps_content t60_m4_failed_add_leaves_nothing"
 for t in $ALL; do
   short="${t%%_*}"
   if [ -n "${SETUP_TESTS:-}" ]; then case " $SETUP_TESTS " in *" $short "*) ;; *) continue ;; esac; fi
