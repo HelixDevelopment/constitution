@@ -35,8 +35,8 @@
 #               a failure: release exits 0 for it and logs "not run at its turn: <reason>".
 # Env (names only):
 #   JEV_LLMCTL_BIN (default llmctl), JEV_LLMCTL_TIMEOUT (default 20 s, read calls), JEV_LLMCTL_START_TIMEOUT (default 300 s,
-#   start and stop), JEV_PLACE_PROFILES (comma list: candidate order; default = every systemone-native decide profile in
-#   llmctl order), JEV_PLACE_MAX (instances to start per acquire, default 1), JEV_LEASE_TTL (default 900 s),
+#   start and stop), JEV_PLACE_PROFILES (comma list: candidate order; default = every systemone-native or nli-onnx decide profile in
+#   llmctl order; JEV_PLACE_PROTOCOLS narrows or widens the protocol set, default "systemone-native nli-onnx"), JEV_PLACE_MAX (instances to start per acquire, default 1), JEV_LEASE_TTL (default 900 s),
 #   JEV_REEVAL_CADENCE (the caller's re-evaluation cadence, consumer DATA, default 300 s; a lease TTL that is not greater
 #   than the cadence + the llmctl timeout is a config error and is refused, §11.4.291(J)(1)), JEV_LOCK_TIMEOUT (default
 #   10 s), JEV_RECORD_RETRIES (lock waits for the record step after an llmctl start/stop and for the placement record,
@@ -437,7 +437,7 @@ CONTRACT_TABLE='def num(f): (f | type) == "number"; def ok(f): (try (f) catch fa
     ["degraded",              ok(((.degraded | type) == "boolean"))],
     ["largest_decision_fit",  ok((has("largest_decision_fit") and ((.largest_decision_fit | type) | IN("string", "null"))))] ]'
 
-# candidates: systemone-native decide profiles (decide capacity protocol), in order (JEV_PLACE_PROFILES wins). Sets
+# candidates: systemone-native and nli-onnx decide profiles (decide capacity protocol; JEV_PLACE_PROTOCOLS), in order (JEV_PLACE_PROFILES wins). Sets
 # CAND_RC (0 = the list is an answer). A failed `llmctl decide capacity` is an UNDETERMINED list, never "no candidate"
 # (R5-7): the caller reports undetermined, never does_not_fit. Call it in the current shell (not in $(...)).
 CAND_RC=0
@@ -446,7 +446,13 @@ candidates() {
   if [ -n "${JEV_PLACE_PROFILES:-}" ]; then printf '%s\n' "${JEV_PLACE_PROFILES//,/$'\n'}"; return 0; fi
   bounded "$RTMO" "$WORK/dcap.raw" "$LLMCTL" decide capacity --json || CAND_RC=$?
   [ "$CAND_RC" = 0 ] || return 0
-  if ! jq -r '(.decision_instances // {}) | to_entries[] | select(.value.protocol == "systemone-native") | .key' "$WORK/dcap.raw" 2>/dev/null; then
+  # F6 (2026-12-01): the decide gateway serves every catalog protocol through POST /v1/systemone (llmctl docs/decide-gateway.md,
+  # "Engines are chosen by the catalog"): systemone-native, nli-onnx (decide-nli, the encoder runtime) and the letter-logit /
+  # jev-verdict drivers. Candidates are the protocols in JEV_PLACE_PROTOCOLS (space or comma list; default "systemone-native
+  # nli-onnx"); letter-logit and jev-verdict stay out as before. A `running` decide-nli is adopted as operator-started by
+  # inst_state like any other running profile and is never stopped by this producer.
+  if ! jq -r --arg protos "${JEV_PLACE_PROTOCOLS:-systemone-native nli-onnx}" '($protos | gsub(","; " ") | split(" ") | map(select(length > 0))) as $ok
+        | (.decision_instances // {}) | to_entries[] | select(.value.protocol as $p | $ok | index($p) != null) | .key' "$WORK/dcap.raw" 2>/dev/null; then
     CAND_RC=65   # an answer that is not JSON is not a list
   fi
   return 0
@@ -1340,7 +1346,7 @@ finish_start_locked() {
     # (rc not 75), the set also gets stop_owed: the stopper compares that record with the mark it wrote and keeps the set
     # with an owed stop instead of deleting it (finish_stop_locked), and when the stopper is gone the owed stop is run by
     # the next acquire (plan step A); the set is never routed meanwhile (derive_cache skips stop_owed). Round 11 (R10-3):
-    # rc 75 started nothing (no partial start, §11.4.277(E)), so it never makes the set constitution-started; a set made
+    # rc 75 started nothing (llmctl validation gate: no partial start, §11.4.277(E)), so it never makes the set constitution-started; a set made
     # by this acquire's own mark (started_at null) is then constitution-started by nobody (§11.4.291(G)).
     if [ "$others" -gt 0 ]; then START_WHY="the set is held by $others other lease(s)"
     else START_WHY="no other lease holds the set, but another process (pid $(jq -r --arg p "$p" '.sets[$p].stopping.pid // "?"' <<<"$cur")) marks it stopping"; fi

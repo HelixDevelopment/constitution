@@ -45,6 +45,7 @@ docs/research/quality/solutions/poc/sol08_scope_coverage/test_sol08.sh	sh	entry	
 docs/research/quality/solutions/poc/sol09_detection_pressure/test_sol09.sh	sh	entry	default	bash	-	auto
 docs/research/quality/solutions/poc/sol10_mu_layer/test_sol10.sh	sh	entry	default	bash	-	auto
 meta_test_inheritance.sh	sh	entry	heavy	bash	-	auto
+plugins/pi-constitution/detect.test.mjs	js	entry	default	node	-	auto
 progressive/mutation_matrix.py	py	entry	heavy	python3	-	auto
 scripts/amendment_log/tests/independent_lossless_rebuild.py	py	excluded	-	-	-	reason: library: library used by the amendment_log status-summary tests; not a test entry point
 scripts/amendment_log/tests/test_status_summary_archive.sh	sh	entry	default	bash	-	auto
@@ -607,6 +608,8 @@ scripts/gates/cm_installer_snippets_consistent_mutation_test.sh	sh	member	heavy	
 scripts/gates/cm_installer_truncation_safe_mutation_test.sh	sh	member	heavy	-	tests/install/run_all.sh	auto: run by tests/install/run_all.sh
 scripts/gates/cm_instrument_trap_scan_mutation_test.sh	sh	entry	heavy	sh	-	auto
 scripts/gates/cm_issue_sync_template_default_off_mutation_test.sh	sh	entry	heavy	bash	-	auto
+scripts/gates/cm_issue_sync_verifier_proof_mutation_test.sh	sh	entry	heavy	bash	-	auto
+scripts/gates/cm_issues_sync_pipeline_proof_mutation_test.sh	sh	entry	heavy	bash	-	auto
 scripts/gates/cm_jev_bootstrap_idempotent_mutation_test.sh	sh	entry	heavy	bash	-	auto
 scripts/gates/cm_jev_detection_mutation_test.sh	sh	entry	heavy	bash	-	auto
 scripts/gates/cm_jev_token_reduction_mutation_test.sh	sh	entry	heavy	bash	-	auto
@@ -683,10 +686,18 @@ scripts/hooks/test_guard_forbidden_commands.sh	sh	entry	default	bash	-	auto
 scripts/hooks/test_guard_nul_regression.sh	sh	entry	default	bash	-	auto
 scripts/hooks/test_guard_track_branch_label.sh	sh	entry	default	bash	-	auto
 scripts/hooks/test_guard_work_track_binding.sh	sh	entry	default	bash	-	auto
+scripts/hooks/test_issue_sync_hooks.sh	sh	entry	heavy	bash	-	auto
 scripts/hooks/test_label_sync_hooks.sh	sh	entry	default	bash	-	auto
+scripts/issue_sync/tests/test_adapters.py	py	entry	default	python3	-	auto
 scripts/issue_sync/tests/test_config.py	py	entry	default	python3	-	auto
+scripts/issue_sync/tests/test_engine_cli.py	py	entry	default	python3	-	auto
 scripts/issue_sync/tests/test_redact.py	py	entry	default	python3	-	auto
+scripts/issue_sync/tests/test_review_fixes.py	py	entry	default	python3	-	auto
+scripts/issue_sync/tests/test_status.py	py	entry	default	python3	-	auto
 scripts/issue_sync/tests/test_visibility.py	py	entry	default	python3	-	auto
+scripts/issue_sync/tests_pipeline/test_pipeline.py	py	entry	default	python3	-	auto
+scripts/issue_sync/tests_support.py	py	entry	default	python3	-	auto
+scripts/issue_sync/tests_support_inbound.py	py	entry	default	python3	-	auto
 scripts/label-sync	go	entry	default	go-test	-	auto: Go module with *_test.go
 scripts/label-sync/adapters/tests/fake_openai.py	py	excluded	-	-	-	reason: fake: unit-class fake server used by cm_label_sync_adapters gate tests (section 11.4.289(C)(2))
 scripts/label-sync/adapters/tests/test_adapters.sh	sh	entry	default	bash	-	auto
@@ -699,6 +710,7 @@ scripts/label-sync/prove_mutations.sh	sh	entry	heavy	bash	-	auto
 scripts/label-sync/render/prove_mutations.sh	sh	entry	heavy	bash	-	auto
 scripts/label-sync/render/tests/test_render.sh	sh	entry	default	bash	-	auto
 scripts/lib/test_safe_rm.sh	sh	entry	default	bash	-	auto
+scripts/lib/test_tmp_run_dir.sh	sh	entry	default	bash	-	auto
 scripts/lib/test_user_bus_env.sh	sh	entry	default	sh	-	auto
 scripts/llm-alias-health	go	entry	default	go-test	-	auto: Go module with *_test.go
 scripts/lumen/tests/fake_ollama.py	py	excluded	-	-	-	reason: fake: unit-class fake server used by test_gen_lumenignore.sh (section 11.4.289(C)(2))
@@ -748,6 +760,7 @@ scripts/sonarqube/tests/test_registry_login_mutation_test.sh	sh	entry	heavy	bash
 scripts/sonarqube/tests/test_registry_login_wiring.sh	sh	entry	default	bash	-	auto
 scripts/sync/verify_constitution_latest.sh	sh	entry	default	bash	-	auto
 scripts/test_portable_skill_symlink.sh	sh	entry	default	bash	-	auto
+scripts/testing/tests/test_generate_summaries.sh	sh	entry	default	bash	-	auto
 scripts/validation/enumerate_decision_mutants.py	py	entry	heavy	python3	-	override: the decision-mutant census (CON-158 / CON-147 round 6): runs every single-edit mutant of meta_test_verification.sh, host_guard.sh and host_report.py against its regression test; exit 0 only when each is KILLED or listed EQUIVALENT with a proof; takes hours, so heavy
 scripts/validation/meta_test_verification.sh	sh	entry	heavy	bash	-	auto
 scripts/validation/test_decision_mutant_census_wording_r1_regression.sh	sh	entry	default	bash	-	override: tier default: greps the census tool, the meta-test header and docs/Issues.md for the overstating wording (CON-159); runs no mutant, seconds
@@ -910,8 +923,21 @@ tests/jev/test_failopen_and_coverage_gaps.sh	sh	member	default	-	tests/jev/run_a
 tests/jev/test_gate_bootstrap_hermetic.sh	sh	member	default	-	tests/jev/run_all.sh	auto: invoked by tests/jev/run_all.sh
 tests/jev/test_gate_pairs.sh	sh	member	default	-	tests/jev/run_all.sh	auto: run by tests/jev/run_all.sh
 tests/jev/test_hosted_key_discovery.sh	sh	member	default	-	tests/jev/run_all.sh	auto: run by tests/jev/run_all.sh
+tests/jev/test_jev_calibrate_gate_rows.sh	sh	member	default	-	tests/jev/run_all.sh	auto: invoked by tests/jev/run_all.sh
+tests/jev/test_jev_calibrate_live.sh	sh	member	default	-	tests/jev/run_all.sh	auto: invoked by tests/jev/run_all.sh
+tests/jev/test_jev_calibrate_samples.sh	sh	member	default	-	tests/jev/run_all.sh	auto: invoked by tests/jev/run_all.sh
+tests/jev/test_jev_calibrate_schedule.sh	sh	member	default	-	tests/jev/run_all.sh	auto: invoked by tests/jev/run_all.sh
+tests/jev/test_jev_calibrate_skeleton.sh	sh	member	default	-	tests/jev/run_all.sh	auto: invoked by tests/jev/run_all.sh
+tests/jev/test_jev_calibration_contract.sh	sh	member	default	-	tests/jev/run_all.sh	auto: invoked by tests/jev/run_all.sh
+tests/jev/test_jev_place_nli.sh	sh	member	default	-	tests/jev/run_all.sh	auto: invoked by tests/jev/run_all.sh
 tests/jev/test_jev_status.sh	sh	member	default	-	tests/jev/run_all.sh	auto: run by tests/jev/run_all.sh
+tests/jev/test_jev_status_credits_live.sh	sh	member	default	-	tests/jev/run_all.sh	auto: invoked by tests/jev/run_all.sh
+tests/jev/test_jev_status_followups.sh	sh	member	default	-	tests/jev/run_all.sh	auto: invoked by tests/jev/run_all.sh
 tests/jev/test_jev_status_health.sh	sh	member	default	-	tests/jev/run_all.sh	auto: invoked by tests/jev/run_all.sh
+tests/jev/test_jev_status_light.sh	sh	member	default	-	tests/jev/run_all.sh	auto: invoked by tests/jev/run_all.sh
+tests/jev/test_jev_status_rank_and_guard.sh	sh	member	default	-	tests/jev/run_all.sh	auto: invoked by tests/jev/run_all.sh
+tests/jev/test_jev_status_report.sh	sh	member	default	-	tests/jev/run_all.sh	auto: invoked by tests/jev/run_all.sh
+tests/jev/test_lib_assert_cleanup.sh	sh	member	default	-	tests/jev/run_all.sh	auto: invoked by tests/jev/run_all.sh
 tests/jev/test_mcp_register_hardening.sh	sh	member	default	-	tests/jev/run_all.sh	auto: run by tests/jev/run_all.sh
 tests/jev/test_no_real_tools.sh	sh	member	default	-	tests/jev/run_all.sh	auto: invoked by tests/jev/run_all.sh
 tests/jev/test_post_update_hook_trigger.sh	sh	member	default	-	tests/jev/run_all.sh	auto: run by tests/jev/run_all.sh
@@ -937,6 +963,9 @@ tests/jev/test_s4_round8.sh	sh	member	default	-	tests/jev/run_all.sh	auto: invok
 tests/jev/test_s4_round9.sh	sh	member	default	-	tests/jev/run_all.sh	auto: invoked by tests/jev/run_all.sh
 tests/jev/test_skill_and_action_registration.sh	sh	member	default	-	tests/jev/run_all.sh	auto: run by tests/jev/run_all.sh
 tests/jev/test_tab_fields.sh	sh	member	default	-	tests/jev/run_all.sh	auto: invoked by tests/jev/run_all.sh
+tests/jev_live/fixtures/fixture_server.py	py	fixture	-	-	-	fixture path (not a test entry point)
+tests/jev_live/lib.sh	sh	excluded	-	-	-	reason: helper: sourced by tests/jev_live/run_matrix.sh
+tests/jev_live/run_matrix.sh	sh	excluded	-	-	-	reason: tool: manual LIVE test-matrix driver (needs jq+curl plus live provider keys); run by hand per tests/jev_live/MATRIX.md, not part of the hermetic default suite
 tests/layout/hermetic_lint.py	py	excluded	-	-	-	reason: library: lint library run and mutation-checked by tests/layout/test_hermetic_generator.sh; not a test entry point
 tests/layout/lib_layout_harness.sh	sh	excluded	-	-	-	reason: helper: sourced by tests/layout/test_canonical_root_layout.sh
 tests/layout/run_all.sh	runall	entry	default	runall-whole	-	auto
@@ -960,6 +989,23 @@ tests/layout/test_round8_git_env.sh	sh	member	default	-	tests/layout/run_all.sh	
 tests/layout/test_setup_layout.sh	sh	member	default	-	tests/layout/run_all.sh	auto: run by tests/layout/run_all.sh
 tests/layout/test_templates_layout.sh	sh	member	default	-	tests/layout/run_all.sh	auto: run by tests/layout/run_all.sh
 tests/lib/make_fixture_tracker.sh	sh	excluded	-	-	-	reason: library: fixture-tracker builder library used by tests/gates tests
+tests/lib/test_helix_work_dir.sh	sh	entry	default	bash	-	auto
+tests/lib/test_tmp_no_leak.sh	sh	entry	default	bash	-	auto
+tests/lib/test_tmp_sweep_guard.sh	sh	entry	default	bash	-	auto
+tests/pi-constitution/lib.sh	sh	excluded	-	-	-	reason: helper: sourced by tests/pi-constitution/test_cli.sh
+tests/pi-constitution/run_all.sh	runall	entry	default	runall-members	-	auto: invokes 3 heavy member(s)
+tests/pi-constitution/test_attacks.sh	sh	member	default	-	tests/pi-constitution/run_all.sh	auto: invoked by tests/pi-constitution/run_all.sh
+tests/pi-constitution/test_chaos.sh	sh	member	heavy	-	tests/pi-constitution/run_all.sh	auto: invoked by tests/pi-constitution/run_all.sh
+tests/pi-constitution/test_cli.sh	sh	member	default	-	tests/pi-constitution/run_all.sh	auto: invoked by tests/pi-constitution/run_all.sh
+tests/pi-constitution/test_determinism.sh	sh	member	default	-	tests/pi-constitution/run_all.sh	auto: invoked by tests/pi-constitution/run_all.sh
+tests/pi-constitution/test_e2e.sh	sh	member	default	-	tests/pi-constitution/run_all.sh	auto: invoked by tests/pi-constitution/run_all.sh
+tests/pi-constitution/test_integration.sh	sh	member	default	-	tests/pi-constitution/run_all.sh	auto: invoked by tests/pi-constitution/run_all.sh
+tests/pi-constitution/test_lib_pi_ran.sh	sh	entry	default	bash	-	auto
+tests/pi-constitution/test_mutations.sh	sh	member	heavy	-	tests/pi-constitution/run_all.sh	auto: invoked by tests/pi-constitution/run_all.sh
+tests/pi-constitution/test_provenance.sh	sh	member	default	-	tests/pi-constitution/run_all.sh	auto: invoked by tests/pi-constitution/run_all.sh
+tests/pi-constitution/test_security.sh	sh	member	default	-	tests/pi-constitution/run_all.sh	auto: invoked by tests/pi-constitution/run_all.sh
+tests/pi-constitution/test_stress_perf.sh	sh	member	heavy	-	tests/pi-constitution/run_all.sh	auto: invoked by tests/pi-constitution/run_all.sh
+tests/pi-constitution/test_unit.sh	sh	member	default	-	tests/pi-constitution/run_all.sh	auto: invoked by tests/pi-constitution/run_all.sh
 tests/prompts/allowlist_bypass_forms.py	py	excluded	-	-	-	reason: library: bypass-form injector used by tests/prompts round tests
 tests/prompts/git_allowlist.py	py	excluded	-	-	-	reason: library: allow-list guard module used by tests/prompts tests
 tests/prompts/lib.sh	sh	excluded	-	-	-	reason: helper: sourced by tests/prompts/test_rotate_chaos.sh
@@ -1088,12 +1134,3 @@ tests/workable_items/test_secret_canon.py	py	entry	default	python3	-	auto
 tests/workable_items/test_secret_frontend.py	py	entry	default	python3	-	auto
 tests/workable_items/test_secret_shapes.py	py	entry	default	python3	-	auto
 tests/workable_items/test_secret_shapes_r11.py	py	entry	default	python3	-	auto
-scripts/issue_sync/tests/test_adapters.py	py	entry	default	python3	-	auto
-scripts/gates/cm_issue_sync_verifier_proof_mutation_test.sh	sh	entry	heavy	bash	-	auto
-scripts/issue_sync/tests/test_engine_cli.py	py	entry	default	python3	-	auto
-scripts/issue_sync/tests_support.py	py	entry	default	python3	-	auto
-scripts/hooks/test_issue_sync_hooks.sh	sh	entry	heavy	bash	-	auto
-scripts/issue_sync/tests/test_status.py	py	entry	default	python3	-	auto
-scripts/gates/cm_issues_sync_pipeline_proof_mutation_test.sh	sh	entry	heavy	bash	-	auto
-scripts/issue_sync/tests_pipeline/test_pipeline.py	py	entry	default	python3	-	auto
-scripts/issue_sync/tests_support_inbound.py	py	entry	default	python3	-	auto

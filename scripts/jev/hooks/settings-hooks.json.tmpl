@@ -1,0 +1,11 @@
+{
+  "_comment": "Hook wiring template for the Jev status banner (J-05). NOT installed automatically: merge by hand or via the toolkit installer; replace @JEV_DIR@ with the absolute scripts/jev path. SessionStart stdout/--hook-json becomes session context; UserPromptSubmit prints one line only when due or on change.",
+  "hooks": {
+    "SessionStart": [
+      {"hooks": [{"type": "command", "command": "bash @JEV_DIR@/jev-banner.sh --hook-json", "timeout": 60}]}
+    ],
+    "UserPromptSubmit": [
+      {"hooks": [{"type": "command", "command": "bash @JEV_DIR@/jev-banner.sh --periodic", "timeout": 30}]}
+    ]
+  }
+}

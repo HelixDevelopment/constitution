@@ -26,6 +26,7 @@ Related: [governance guide](governance-guide.md) · [bootstrap reference](bootst
 - [Hosted credit and failover](#hosted-credit-and-failover)
 - [Placement](#placement)
 - [Status](#status)
+- [Why was the decision layer not active?](#why-was-the-decision-layer-not-active)
 
 ## Bootstrap
 
@@ -80,6 +81,8 @@ Related: [governance guide](governance-guide.md) · [bootstrap reference](bootst
 | Many `label_errors` | The labeling reply was not JSON `{"label": …}` | Counted, never guessed; use a command that emits bare JSON. UNCONFIRMED how a given alias formats replies. |
 | Type stays shadow with `insufficient-sample` | Fewer labeled rows than `JEV_CALIBRATE_MIN_SAMPLE` | Collect more shadow decisions. |
 | A type was DEMOTED | It was promoted before and now misses the floor | Intended; it reverts to shadow. The previous file is `jev-thresholds.<epoch>.json`. |
+| Banner/report says `Calibration: UNREADABLE SCHEMA` | `jev-calibration-status.json` lacks `last_run_ts` / `per_type` (written by another tool, or a producer/consumer drift) | Re-run `jev-calibrate.sh --now`; schema and the drift check: `docs/jev/calibration-state-schema.md`. |
+| The sample-size trigger never fires | Fewer than `JEV_CALIBRATE_TRIGGER_N` calibratable sample rows newer than `samples_watermark_ts`, counted with the calibrator's own selection (`lib_calibrate_rows.sh`) | `jev-calibrate-schedule.sh --run trigger` logs `below-threshold(new=<n><N)` to `calibration-schedule.log`; a truncated or malformed line is skipped, later rows still count. |
 
 ## Hosted credit and failover
 
@@ -87,7 +90,7 @@ Related: [governance guide](governance-guide.md) · [bootstrap reference](bootst
 |---|---|---|
 | OpenRouter shows `reachable=false usable=false class=no_credit` | The key is valid but the account has no credit (HTTP 402) | Add credit, then re-run the bootstrap: it re-probes every endpoint of the previous record before it decides whether the detection stage changed, so the record is rewritten to `2xx` (and to `no_credit` again if credit runs out). `bash scripts/jev/jev-probe.sh` only checks the endpoint (exit 0 on 2xx); it does not rewrite the record, and `jev-status.sh` makes no probe at all. Until the credit is there, gate calls sent to that endpoint are NOT moved to another one: measured 2026-11-12 (T4, `docs/qa/jev_s3s4_20261112/README.md`), a gate pinned to `jev-openrouter` logged `fallback: endpoint_error` and allowed the call (fail-open) without trying `jev-typesafe`. Point the session at a working endpoint (`CMA_JEV_ENDPOINT_ID`, `JEV_BASE_URL`) until then. |
 | Decisions keep going to a hosted endpoint although a local model fits | The local gateway entry is absent from the endpoint cache | `bash scripts/jev/jev-place.sh status`. Since round 6 (2026-11-13) the `llmctl-local` entry (priority 10) is DERIVED from the lease registry at every registry write: it is present only while a set holds a lease, carries no `starting`/`stopping` mark, no failed start and no owed stop, and its own unit was read `ok` by an observation newer than its start (`status` shows `health`). Right after a start the entry appears at the observation that follows it. The toolkit's `claude-providers sync-jev` rewrites the cache and may drop that entry (integration point, owned by claude_toolkit). |
-| Failover order looks wrong | The cache order (priority, lower first) is read by the claude_toolkit gate and MCP server; whether a failed call moves on to the next entry is the toolkit's behaviour, and the T4 run above showed a pinned session that did not | Inspect `~/.local/share/claude-multi-account/providers/jev-endpoints.json` and the gate rows (`jev-status.sh` "Endpoint health" counts each attempt). This repository writes the local entry only. |
+| Failover order looks wrong | The cache order (priority, lower first: TypeSafe 5, OpenRouter 8, local 10, LAN 20) is written by the claude_toolkit and read by its gate and MCP server. Since the 2026-12-01 hotfix (toolkit working tree, review pending) the gate classifies each hop (`out_of_credits`, `rate_limited`, `auth_rejected`, `server_error`, `timeout`, `unreachable`, `tls_untrusted`, `endpoint_error`), cascades to the next hop and cools down an endpoint after 402/429/401/403; an older toolkit pin does not, and the T4 run (2026-11-12) showed a pinned session that did not move on | Inspect `~/.local/share/claude-multi-account/providers/jev-endpoints.json`, `endpoint-health.json` in the state directory (ids, reasons, epoch seconds; never key material) and the gate rows (`jev-status.sh` "Endpoint health" counts each attempt; a cooled-down endpoint shows `COOLDOWN(<reason>, <n>s left)` in the banner). This repository writes the local entry only. No live failover run is claimed (GATE-LOGIC tests only, UNCONFIRMED live). |
 
 ## Placement
 
@@ -130,3 +133,48 @@ Related: [governance guide](governance-guide.md) · [bootstrap reference](bootst
 | "requires jq or python3" (rc 2) | Neither tool is on PATH | Install one. |
 | `mode_reason` is `base-url-unresolved`, `hosted-or-non-loopback-base-url(<source>)`, `detection-record-stale-or-undated`, `no-qualifying-local-llmctl-endpoint(...)`, `validation-skipped`, `invalid-profile-name` or `...;override-ignored(JEV_TEST!=1)` | respectively: no base URL anywhere (set a loopback `JEV_BASE_URL`); a hosted base in `<source>` = process env, env file, MCP entry or cache `endpoints[0]`; the record is older than `JEV_DETECTION_MAX_AGE` or has no numeric `generated_at` (re-run detection); no `local-llmctl` endpoint with id `llmctl-<profile>` and a loopback url; `--no-validate` was used; a dash-leading profile name; a test override set without `JEV_TEST=1` | Fix the named condition and re-run `bootstrap.sh --enforce` or `register.sh`. |
 | Env file says `JEV_MODE=enforce` but `jev-status` says `Mode: shadow` | The effective mode is re-derived by `jev_effective_mode` (promoted type, local llmctl endpoint, loopback base URL, fresh `require-validated` PASS); one no longer holds. `mode_reason` in `--json` names it | Fix the named condition, then run `bootstrap.sh --enforce` (or `register.sh`) again; the next run rewrites the env file and MCP `env.JEV_MODE` accordingly. |
+
+## Why was the decision layer not active?
+
+Measured on the live host on 2026-12-01. Full detail and the operator decisions: `submodules/claude_toolkit/docs/jev/Jev_User_Guide.md` section 12; tracker: [MASTER_TODO](MASTER_TODO.md); items: [WORKABLE_ITEMS_2026_12_01](WORKABLE_ITEMS_2026_12_01.md).
+
+| Symptom | Cause | Action |
+|---|---|---|
+| Nearly every gate row is `endpoint_error` (171,750 of 173,368) | RC1: OpenRouter credits exhausted (HTTP 402, total usage 20.20 of 20 USD) hidden behind a generic error | Top up the OpenRouter account or rely on TypeSafe. The toolkit gate now classifies 402 as `out_of_credits` and cools the endpoint down (5m, 15m, 1h, 6h) with automatic recovery (J-02; toolkit working tree, review pending, GATE-LOGIC evidence) |
+| The dead endpoint was always chosen first | RC2: static ranking put TypeSafe last (40) and OpenRouter at 30; no liveness failover | Ranking is now TypeSafe 5 > OpenRouter 8 > local 10 > LAN 20 (J-01) and the gate cascades by rank (J-02); both are toolkit working-tree code awaiting review, so an older toolkit pin behaves as before |
+| Calibration never produced a threshold (203041 of 203041 rows skipped) | RC3: gate rows carry no `state_text` or criteria; no timer | The gate now writes a separate sampled (1 in `JEV_CALIBRATION_SAMPLE_N`, default 10), 0600 calibration-sample log (`calibration-samples.jsonl`; `state_text` is a structural skeleton, never a copy of the tool input; J-03). `jev-calibrate-schedule.sh` can install three systemd user timers (daily, weekly full, 15-minute sample-size trigger; J-04). The timers are NOT installed on this host: `systemctl --user list-timers` shows none, and `--apply` waits for review. Dry-run first: `bash scripts/jev/jev-calibrate-schedule.sh` |
+| No sign that the layer was idle or out of credit | RC4: no periodic status or credits report | `jev-banner.sh` (session banner, `--periodic` one-line update on change or every `JEV_STATUS_INTERVAL_MIN` minutes, default 30) and `jev-report.sh` (daily markdown report) exist (J-05). Hook wiring (`scripts/jev/hooks/settings-hooks.json.tmpl`) and the report timer (`scripts/jev/hooks/install_report_timer.sh`, dry-run by default) are templates only and are not installed; a SessionStart run inside a live session is UNCONFIRMED |
+| A local `decide-nli` ran on port 8096 yet the layer reported no local model; `llmctl plan` showed decide instances 0 | RC5: running `decide-*` profiles are not detected | Detection of a running `decide-*` profile and placement that includes it (J-06) are implemented and tested; why `plan` reports instances 0 (a per-profile tier gate, host-tier cause) is UNCONFIRMED |
+
+Operator decisions of 2026-12-01 (2026-12-02: hosted endpoints receive only an allowlist skeleton of the tool input, never the raw input, per the toolkit gate code `jev-gate.sh` F-C; the toolkit User Guide still says no redaction is applied, so that wording lags): hosted stays shadow at the gate; a 402 puts the endpoint on cooldown with auto-recovery; cascade by rank; status cadence as above; calibration on a daily timer, a weekly full run, a sample-size trigger and manually, labelled by the main LLM alias at the lightest capable tier.
+
+## "Warning: lumen exited with status 1" — two unrelated tools are both named `lumen`
+
+**Symptom.** The Pi session intermittently prints `Warning: lumen exited with status 1` (usually right after an agent turn that left uncommitted changes).
+
+**Root cause (measured 2026-12-03, not inferred).** The message is emitted by the third-party Pi extension `lumen-pi-extension` v0.3.0 (`~/.pi/agent/npm/node_modules/lumen-pi-extension/index.ts:83`):
+
+```ts
+if (result.status !== 0) { ctx.ui.notify(`lumen exited with status ${result.status}`, "warning") }
+```
+
+That extension spawns `lumen diff …` and expects the **diff-review TUI** from `github.com/jnsahaj/lumen`. In this environment `lumen` on `PATH` is a **different program with the same name** — ory/lumen, the semantic code index (`~/go/bin/lumen`, `Local semantic code search for AI agents`), which the constitution installs for semantic search. It has no `diff` subcommand:
+
+```
+$ lumen diff
+Error: unknown command "diff" for "lumen"
+```
+
+So every auto-review attempt exits 1 and the extension reports it as a warning. **The semantic index (ory/lumen) is healthy and unaffected** — the warning never comes from it.
+
+**Fix applied.** `npm:lumen-pi-extension` was removed from the Pi extension list (`~/.pi/agent/settings.json`; backup at `/mnt/DATA7TB/helix-work/evidence/pi-agent-settings.*.json`). The extension cannot succeed here because its required binary is not installed and its name collides with ours.
+
+**If the diff-review TUI is wanted later**, install `jnsahaj/lumen` under a non-colliding name and point the extension at it explicitly:
+
+```
+export LUMEN_BIN="/path/to/jnsahaj-lumen"   # never the ory/lumen binary
+```
+
+then re-add `"npm:lumen-pi-extension"` to the extension list. Setting `LUMEN_AUTO_REVIEW=1` is what makes it fire after every turn; leaving it unset keeps it to the manual `/lumen-diff` command.
+
+**Prevention rule.** Any project that installs ory/lumen MUST NOT assume the bare name `lumen` means the semantic indexer in third-party tooling; prefer an explicit `LUMEN_BIN` / absolute path in integrations, and treat a name collision as a configuration defect, not a product failure (§11.4.201: assert the real condition, never a proxy).

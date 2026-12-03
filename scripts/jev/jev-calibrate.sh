@@ -30,6 +30,26 @@
 # claude_toolkit gate writes today: question "gate", hash only) are counted as
 # skipped_uncalibratable and reported; they are never labeled blind.
 #
+# CALIBRATION SAMPLES (2026-12-01, J-04): besides decisions.jsonl the calibrator reads
+# $JEV_STATE_DIR/calibration-samples.jsonl, written by jev-gate.sh (1-in-N sampled, redacted, 0600). Each row carries
+# question, criteria, state_text, answer, confidence, endpoint, ts (question_type optional; the real gate rows carry none, so the
+# type key is derived (F5): question_type, else type / question_name / name, else the criteria shape (allow/ask/deny -> gate,
+# true/false -> risky, any other shape -> crit_<sorted keys>), never the question prose; only when no criteria exist is the
+# question text itself used (legacy)). Same rule: a row without question+criteria+state_text is never labeled.
+#
+# STATUS FILE (machine-readable, read by jev-status.sh): $JEV_STATE_DIR/jev-calibration-status.json, written atomically on
+# every non-dry run (also when nothing was calibratable), schema version 1:
+#   { "version": 1,
+#     "last_run_ts": <epoch>,                 # NOW of the last run
+#     "result": "calibrated" | "nothing-calibratable" | "no-decisions",
+#     "floor": <num>, "min_sample": <int>,
+#     "rows": {"total": <int>, "calibratable": <int>, "skipped_uncalibratable": <int>},
+#     "per_type": { "<type>": {"n": <labeled>, "agreement": <num>, "promoted": <bool>, "mode": "shadow"|"enforce", "reason": "<str>"} },
+#     "demoted": ["<type>", ...],             # previously promoted, now reverted to shadow (also printed loudly on stderr)
+#     "samples_watermark_ts": <epoch>,        # max ts of calibratable calibration-samples rows seen; the sample-size trigger counts rows newer than this
+#     "next_due_ts": <epoch>,                 # last_run_ts + JEV_CALIBRATE_INTERVAL_S (default 86400); advisory, the timers decide
+#     "trigger_n": <int> }                    # JEV_CALIBRATE_TRIGGER_N (default 200)
+#
 # Exit codes: 0 report produced (promotion is data, not an exit code);
 #             1 nothing to calibrate (no decisions / no calibratable rows);
 #             2 usage error or a required tool is missing (cannot determine).
@@ -45,7 +65,9 @@
 #        JEV_CALIBRATE_ALIAS_FILE or the toolkit default alias file).
 #   JEV_CALIBRATE_ALIAS_FILE  alias file defining cma_run_provider
 #   MAIN_LLM_ALIAS (labeling alias; also read from $JEV_CONFIG_DIR/env or the file $JEV_CONFIG_DIR/main_llm_alias)
+#   JEV_CALIBRATE_MODEL (native alias labeler tier, default sonnet), JEV_CALIBRATE_LABEL_TIMEOUT (default 120 s per label)
 #   JEV_CALIBRATE_FLOOR (default 0.90), JEV_CALIBRATE_MIN_SAMPLE (default 30)
+#   JEV_CALIBRATE_INTERVAL_S (default 86400), JEV_CALIBRATE_TRIGGER_N (default 200) — recorded in the status file
 #   JEV_NOW_EPOCH (deterministic-clock seam, honoured ONLY with JEV_TEST=1)
 
 set -euo pipefail
@@ -91,8 +113,29 @@ case "$ALIAS" in *[!A-Za-z0-9._-]*|"") echo "jev-calibrate: the main-LLM alias (
 command -v jq >/dev/null 2>&1 || { echo "jev-calibrate: jq is required (JSON parsing); cannot determine (rc 2)" >&2; exit 2; }
 
 DECISIONS="$JEV_STATE_DIR/decisions.jsonl"
-if [ ! -s "$DECISIONS" ]; then
-  echo "jev-calibrate: no decisions at $DECISIONS — nothing to calibrate" >&2
+SAMPLES="$JEV_STATE_DIR/calibration-samples.jsonl"
+STATUS="$JEV_STATE_DIR/jev-calibration-status.json"
+INTERVAL_S="${JEV_CALIBRATE_INTERVAL_S:-86400}"; TRIGGER_N="${JEV_CALIBRATE_TRIGGER_N:-200}"
+case "$INTERVAL_S$TRIGGER_N" in ''|*[!0-9]*) echo "jev-calibrate: JEV_CALIBRATE_INTERVAL_S / JEV_CALIBRATE_TRIGGER_N must be integers" >&2; exit 2 ;; esac
+
+# write_status <result> <total> <cal> <skipped> <per_type-json> <demoted-text> <watermark> — atomic, 0600, never on --dry-run
+write_status() {
+  [ "$DRY_RUN" = "0" ] || return 0
+  mkdir -p "$JEV_STATE_DIR"
+  jq -cn --argjson now "$NOW" --arg result "$1" --argjson floor "$FLOOR" --argjson min "$MIN_SAMPLE" \
+        --argjson total "$2" --argjson cal "$3" --argjson skip "$4" --argjson pt "$5" --arg dem "$6" \
+        --argjson wm "$7" --argjson interval "$INTERVAL_S" --argjson trig "$TRIGGER_N" \
+    '{version:1, last_run_ts:$now, result:$result, floor:$floor, min_sample:$min,
+      rows:{total:$total, calibratable:$cal, skipped_uncalibratable:$skip}, per_type:$pt,
+      demoted:($dem | split(" ") | map(select(length>0))), samples_watermark_ts:$wm,
+      next_due_ts:($now+$interval), trigger_n:$trig}' | jev_write_atomic "$STATUS"
+  chmod 600 "$STATUS" 2>/dev/null || true
+}
+prev_wm() { jq -r '.samples_watermark_ts // 0' "$STATUS" 2>/dev/null || echo 0; }
+
+if [ ! -s "$DECISIONS" ] && [ ! -s "$SAMPLES" ]; then
+  echo "jev-calibrate: no decisions at $DECISIONS and no samples at $SAMPLES — nothing to calibrate" >&2
+  write_status no-decisions 0 0 0 '{}' "" "$(prev_wm)"
   exit 1
 fi
 
@@ -108,26 +151,41 @@ else
   # executable. The prompt JSON on stdin becomes the headless -p prompt.
   # UNCONFIRMED: the model's reply is expected to be a bare JSON object; replies
   # that are not parse as label_error (counted, never guessed).
-  LABEL_CMD="bash -c 'source \"\$1\" >/dev/null 2>&1; p=\$(cat); cma_run_provider \"\$2\" -p \"Reply with ONLY a JSON object {\\\"label\\\": \\\"<criteria key>\\\"} choosing the correct criteria key for this decision: \$p\"' _ $ALIAS_FILE $ALIAS"
+  export JEV_LABEL_PREFIX='Reply with ONLY a JSON object {"label": "<criteria key>"} choosing the correct criteria key for this decision: '
+  case "$ALIAS" in
+    claude|claude[0-9]*)
+      # NATIVE main-LLM alias (aliases.sh defines `claudeN` as CLAUDE_CONFIG_DIR=~/.claude-claudeN cma_run): lightest capable
+      # tier, Sonnet (JEV_CALIBRATE_MODEL), headless, no stdin (a labeling call uses no tools, so the gate hook never fires).
+      LABEL_CMD="bash -c 'source \"\$1\" >/dev/null 2>&1; p=\$(cat); d=\"\$HOME/.claude-\$2\"; [ -d \"\$d\" ] && export CLAUDE_CONFIG_DIR=\"\$d\"; cma_run -p \"\$JEV_LABEL_PREFIX\$p\" --model \"\$3\" </dev/null' _ $ALIAS_FILE $ALIAS ${JEV_CALIBRATE_MODEL:-sonnet}" ;;
+    *)  # provider alias
+      LABEL_CMD="bash -c 'source \"\$1\" >/dev/null 2>&1; p=\$(cat); cma_run_provider \"\$2\" -p \"\$JEV_LABEL_PREFIX\$p\" </dev/null' _ $ALIAS_FILE $ALIAS" ;;
+  esac
 fi
 
 TMPD="$(mktemp -d)"
-trap 'rm -rf "$TMPD"' EXIT
+trap 'rm -rf "${TMPD:?}"' EXIT
 
 # Calibratable rows -> ts \t type \t conf \t prompt-json(compact, no TAB/NL) \t answer \t endpoint|model
-jq -r '
-  select((.question | type) == "string" and (.criteria | type) == "object"
-         and ((.state_text | type) == "string" or (.label_hint | type) == "string"))
-  | [ (.ts // 0), (.question_type // .question), (.confidence // 0),
-      ({question: .question, criteria: .criteria, state_text: (.state_text // ""), label_hint: (.label_hint // "")} | tojson),
-      (.answer | tostring),
-      ("\(.endpoint // .provider_id // "unknown")|\(.model // "unknown")") ]
-  | map(tostring | gsub("[\t\n\r]"; " ")) | join("\t")' "$DECISIONS" > "$TMPD/all.tsv" 2>/dev/null || : > "$TMPD/all.tsv"
-TOTAL_ROWS="$(grep -c . "$DECISIONS" || true)"
+# Sources: decisions.jsonl and calibration-samples.jsonl (same row contract; a row never labeled blind).
+# shellcheck source=lib_calibrate_rows.sh
+. "$(dirname "${BASH_SOURCE[0]}")/lib_calibrate_rows.sh"   # ONE row selection shared with jev-calibrate-schedule.sh (F2)
+JQ_ROWS="$JEV_CAL_JQ_ROWS"; JQ_RAW="$JEV_CAL_JQ_RAW"
+: > "$TMPD/all.tsv"; TOTAL_ROWS=0
+for f in "$DECISIONS" "$SAMPLES"; do
+  [ -s "$f" ] || continue
+  jq -Rr "$JQ_RAW" "$f" >> "$TMPD/all.tsv" 2>/dev/null || true
+  TOTAL_ROWS=$(( TOTAL_ROWS + $(grep -c . "$f" || true) ))
+done
+SAMPLES_WM="$(prev_wm)"
+if [ -s "$SAMPLES" ]; then
+  _wm="$(jq -Rr "$JQ_RAW" "$SAMPLES" 2>/dev/null | cut -f1 | sort -n | tail -1 || true)"
+  [ -z "$_wm" ] || SAMPLES_WM="$_wm"
+fi
 CAL_ROWS="$(grep -c . "$TMPD/all.tsv" || true)"
 SKIPPED=$(( ${TOTAL_ROWS:-0} - ${CAL_ROWS:-0} ))
 if [ "${CAL_ROWS:-0}" -eq 0 ]; then
-  echo "jev-calibrate: $SKIPPED of ${TOTAL_ROWS:-0} decision row(s) lack question/criteria/state_text; nothing calibratable (see header)" >&2
+  echo "jev-calibrate: $SKIPPED of ${TOTAL_ROWS:-0} decision/sample row(s) lack question/criteria/state_text; nothing calibratable (see header)" >&2
+  write_status nothing-calibratable "${TOTAL_ROWS:-0}" 0 "$SKIPPED" '{}' "" "$SAMPLES_WM"
   exit 1
 fi
 
@@ -165,8 +223,9 @@ while IFS= read -r type; do
   while IFS=$'\x1f' read -r _ts _qt conf prompt answer epm; do
     # LABEL_CMD is a command template: intentional word splitting via eval of a
     # string the OPERATOR supplied (env/arg), never of decision data.
-    out="$(printf '%s' "$prompt" | bash -c "$LABEL_CMD" 2>/dev/null || true)"
-    label="$(printf '%s' "$out" | jq -r '.label // empty' 2>/dev/null || true)"
+    out="$(printf '%s' "$prompt" | timeout "${JEV_CALIBRATE_LABEL_TIMEOUT:-120}" bash -c "$LABEL_CMD" 2>/dev/null || true)"
+    # the reply may carry banner lines (decision-layer notice): take the last {...} object; plain JSON output is the same object
+    label="$(printf '%s' "$out" | grep -o '{[^{}]*}' | tail -1 | jq -r '.label // empty' 2>/dev/null || true)"
     if [ -z "$label" ]; then
       n_errors=$((n_errors + 1))   # parse failure: counted, never guessed
       continue
@@ -253,6 +312,8 @@ if [ "$DRY_RUN" = "0" ]; then
   mkdir -p "$JEV_CONFIG_DIR" "$JEV_EVIDENCE_DIR"
   write_thresholds "$JEV_CONFIG_DIR/jev-thresholds.json"
   write_thresholds "$JEV_EVIDENCE_DIR/jev-thresholds.json"
+  write_status calibrated "$TOTAL_ROWS" "$CAL_ROWS" "$SKIPPED" \
+    "$(jq -c '.per_type | map_values({n, agreement, promoted, mode, reason})' <<<"$OUTPUT")" "$DEMOTED" "$SAMPLES_WM"
 fi
 
 echo "jev-calibrate report (calibrated_at=$NOW floor=$FLOOR min_sample=$MIN_SAMPLE sample=$SAMPLE)"
@@ -262,6 +323,6 @@ while IFS=$'\x1f' read -r t n agr thr prom reason; do
   [ -n "$reason" ] && line="$line ($reason)"
   echo "$line"
 done < <(tr '\t' '\037' < "$TMPD/report.tsv")
-[ -n "$DEMOTED" ] && echo "  DEMOTED (reverted to shadow): $DEMOTED"
+[ -n "$DEMOTED" ] && echo "  !!! DEMOTED (reverted to shadow): $DEMOTED"
 [ "$DRY_RUN" = "1" ] && echo "  (dry-run: no files written)"
 exit 0

@@ -1,0 +1,232 @@
+#!/usr/bin/env bash
+# sync_issues_docs.sh -- the single doc-sync entry point for the workable-items
+# document set: trackers -> summaries -> (gated) HTML/PDF siblings.
+#
+# Purpose
+# -------
+# §11.4.22 / §11.4.60 require ONE command that brings the workable-items
+# document set back into sync from the SQLite single source of truth, so no
+# human has to remember stage order. Until now there was no such scripts/
+# entry point (a `scripts/testing/sync_issues_docs.sh` was expected but absent),
+# which is how the committed summaries drifted 581/12 against a database
+# holding 569/24 open/closed items.
+#
+# Stages, in this exact order (each stage's failure stops the run):
+#   1. TRACKERS    -- `workable-items sync db-to-md` regenerates docs/Issues.md
+#                     and docs/Fixed.md from the database.
+#   2. SUMMARIES   -- scripts/testing/generate_summaries.sh regenerates
+#                     docs/Issues_Summary.md and docs/Fixed_Summary.md.
+#   3. FORMATS     -- the .html/.pdf/.docx siblings, produced ONLY through the
+#                     engine's own gated exporter (`export`, which honours the
+#                     one formats-export switch). This stage NEVER fakes an
+#                     export: when the switch is off or pandoc/weasyprint are
+#                     absent it prints an explicit honest line and the run
+#                     still exits 0 with the .md files in place (§11.4.6).
+#
+# Usage
+# -----
+#   scripts/testing/sync_issues_docs.sh [--check] [--skip-trackers]
+#                                       [--skip-formats] [--db <path>]
+#                                       [--docs-dir <path>] [--quiet]
+#
+#   --check          pass the staleness check through (writes nothing; exit 1
+#                    when any summary is stale). Implies --skip-trackers and
+#                    --skip-formats because a check must not mutate anything.
+#   --skip-trackers  do not run stage 1 (leaves docs/Issues.md, docs/Fixed.md
+#                    untouched -- use when another owner is mid-write).
+#   --skip-formats   do not run stage 3.
+#   --db, --docs-dir, --quiet   forwarded to the stages.
+#   -h|--help        this text.
+#
+# Inputs
+#   * docs/workable_items.db (the only source of truth).
+#   * the workable-items binary ($WORKABLE_ITEMS_BIN | scripts/workable-items/
+#     bin/workable-items | PATH).
+#
+# Outputs
+#   docs/{Issues,Fixed}.md (stage 1), docs/{Issues,Fixed}_Summary.md (stage 2),
+#   and their siblings (stage 3, gated). --check writes nothing.
+#
+# Side-effects
+#   Rewrites the documents listed above. Never touches the database, never
+#   commits, never pushes.
+#
+# Dependencies
+#   bash, python3, the workable-items binary; optionally pandoc + weasyprint
+#   for stage 3 (absence is reported, never faked).
+#
+# Cross-references
+#   Constitution.md §11.4.12, §11.4.22, §11.4.53, §11.4.60, §11.4.65, §11.4.6.
+#   scripts/testing/generate_summaries.sh, scripts/formats_export_lib.sh,
+#   scripts/workable-items/cmd/workable-items/export.go,
+#   docs/scripts/sync_issues_docs.md.
+#
+# Exit codes
+#   0 success (including an honest formats skip)   1 stale (--check only)
+#   2 usage / missing binary   3 stage 1 failed   4 stage 2 failed
+#   5 missing input   6 stage 3 failed
+#
+# Last verified: 2026-12-03
+
+set -euo pipefail
+
+SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)"
+ROOT_DIR="$(cd -- "${SCRIPT_DIR}/../.." && pwd -P)"
+
+DB_PATH="${ROOT_DIR}/docs/workable_items.db"
+DOCS_DIR="${ROOT_DIR}/docs"
+DO_CHECK=0
+SKIP_TRACKERS=0
+SKIP_FORMATS=0
+QUIET=0
+
+usage() {
+    sed -n '2,60p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
+}
+
+die() {
+    local code="$1"
+    shift
+    printf 'sync_issues_docs: %s\n' "$*" >&2
+    exit "$code"
+}
+
+log() {
+    [ "$QUIET" -eq 1 ] || printf 'sync_issues_docs: %s\n' "$*"
+}
+
+while [ $# -gt 0 ]; do
+    case "$1" in
+        --check)
+            DO_CHECK=1
+            SKIP_TRACKERS=1
+            SKIP_FORMATS=1
+            ;;
+        --skip-trackers) SKIP_TRACKERS=1 ;;
+        --skip-formats) SKIP_FORMATS=1 ;;
+        --quiet) QUIET=1 ;;
+        --db)
+            [ $# -ge 2 ] || die 2 "--db needs a value"
+            DB_PATH="$2"
+            shift
+            ;;
+        --docs-dir)
+            [ $# -ge 2 ] || die 2 "--docs-dir needs a value"
+            DOCS_DIR="$2"
+            shift
+            ;;
+        -h | --help)
+            usage
+            exit 0
+            ;;
+        *)
+            die 2 "unknown argument: $1 (try --help)"
+            ;;
+    esac
+    shift
+done
+
+[ -f "$DB_PATH" ] || die 5 "database not found: $DB_PATH"
+[ -d "$DOCS_DIR" ] || die 5 "docs directory not found: $DOCS_DIR"
+
+resolve_engine() {
+    local candidate
+    if [ -n "${WORKABLE_ITEMS_BIN:-}" ]; then
+        candidate="${WORKABLE_ITEMS_BIN}"
+        [ -x "$candidate" ] || die 2 "WORKABLE_ITEMS_BIN is not executable: $candidate"
+        printf '%s\n' "$candidate"
+        return 0
+    fi
+    candidate="${ROOT_DIR}/scripts/workable-items/bin/workable-items"
+    if [ -x "$candidate" ]; then
+        printf '%s\n' "$candidate"
+        return 0
+    fi
+    candidate="$(command -v workable-items 2>/dev/null || true)"
+    if [ -n "$candidate" ] && [ -x "$candidate" ]; then
+        printf '%s\n' "$candidate"
+        return 0
+    fi
+    die 2 "workable-items engine not found (set WORKABLE_ITEMS_BIN, or build scripts/workable-items/bin/workable-items)"
+}
+
+ENGINE="$(resolve_engine)"
+
+# --- stage 1: trackers ------------------------------------------------------
+if [ "$SKIP_TRACKERS" -eq 0 ]; then
+    log "stage 1/3 trackers: sync db-to-md"
+    if ! out="$("$ENGINE" sync db-to-md --db "$DB_PATH" --out-dir "$DOCS_DIR" 2>&1)"; then
+        printf '%s\n' "$out" >&2
+        die 3 "stage 1 (sync db-to-md) failed"
+    fi
+    [ "$QUIET" -eq 1 ] || printf '%s\n' "$out" | sed 's/^/sync_issues_docs:   /'
+else
+    log "stage 1/3 trackers: SKIPPED (--skip-trackers/--check)"
+fi
+
+# --- stage 2: summaries -----------------------------------------------------
+if [ "$DO_CHECK" -eq 1 ]; then
+    log "stage 2/3 summaries: --check (writes nothing)"
+    stage2_args=(--check --db "$DB_PATH" --docs-dir "$DOCS_DIR")
+else
+    log "stage 2/3 summaries: generate_summaries.sh --write"
+    stage2_args=(--write --db "$DB_PATH" --docs-dir "$DOCS_DIR")
+fi
+[ "$QUIET" -eq 1 ] && stage2_args+=(--quiet)
+
+set +e
+"${SCRIPT_DIR}/generate_summaries.sh" "${stage2_args[@]}"
+stage2_rc=$?
+set -e
+case "$stage2_rc" in
+    0) ;;
+    1) die 1 "stage 2: summaries are STALE versus the database" ;;
+    *) die 4 "stage 2 (generate_summaries.sh) failed (rc=$stage2_rc)" ;;
+esac
+
+# --- stage 3: gated formats export -----------------------------------------
+if [ "$SKIP_FORMATS" -eq 1 ]; then
+    log "stage 3/3 formats: SKIPPED"
+    exit 0
+fi
+
+switch_answer=""
+if [ -f "${ROOT_DIR}/scripts/formats_export_lib.sh" ]; then
+    set +e
+    switch_answer="$(
+        # shellcheck source=/dev/null
+        . "${ROOT_DIR}/scripts/formats_export_lib.sh" >/dev/null 2>&1 && formats_export_resolve 2>/dev/null
+    )"
+    set -e
+fi
+switch_state="${switch_answer%% *}"
+[ -n "$switch_state" ] || switch_state="0"
+switch_source="${switch_answer#* }"
+[ "$switch_source" != "$switch_answer" ] || switch_source="unresolved"
+
+missing_tools=""
+for tool in pandoc weasyprint; do
+    command -v "$tool" >/dev/null 2>&1 || missing_tools="${missing_tools}${missing_tools:+, }${tool}"
+done
+
+if [ "$switch_state" != "1" ]; then
+    log "stage 3/3 formats: EXPORT STEP SKIPPED -- formats switch is OFF (source: ${switch_source})."
+    log "  The .md documents above are canonical and complete; no .html/.pdf/.docx was produced and none was faked."
+    log "  Enable with DOCS_EXPORT=1, docs/context/doc_export.policy (enabled=1), or config/formats_export.conf."
+    exit 0
+fi
+
+if [ -n "$missing_tools" ]; then
+    log "stage 3/3 formats: EXPORT STEP ABSENT -- switch is ON (source: ${switch_source}) but these tools are not on PATH: ${missing_tools}."
+    log "  No .html/.pdf sibling was produced; nothing was faked. Install the tools, then re-run."
+    exit 0
+fi
+
+log "stage 3/3 formats: export with siblings (switch ON, source: ${switch_source})"
+if ! out="$("$ENGINE" export --db "$DB_PATH" --out-dir "$DOCS_DIR" --formats 2>&1)"; then
+    printf '%s\n' "$out" >&2
+    die 6 "stage 3 (formats export) failed"
+fi
+[ "$QUIET" -eq 1 ] || printf '%s\n' "$out" | sed 's/^/sync_issues_docs:   /'
+
+exit 0

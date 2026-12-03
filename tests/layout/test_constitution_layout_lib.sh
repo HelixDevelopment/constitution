@@ -32,6 +32,34 @@ lt_check "find: none -> rc 1 + empty output (never a guess)" test "$rc" -eq 1 -a
 out="$(cl_find_in_project "$LT_SB/does/not/exist")"; rc=$?
 lt_check "find: missing project dir -> rc 1" test "$rc" -eq 1 -a -z "$out"
 
+# --- the SELF case: the project root IS the constitution (regression) ------
+# Working inside the canon there is no nested checkout to find, and §11.4.28(C)
+# forbids creating one: the finders must answer with the root itself instead of
+# reporting "missing" (the false alarm this case was added for).
+mkself() { mkdir -p "$1/scripts"; printf '# C\n' > "$1/Constitution.md"
+          printf '# A\n' > "$1/AGENTS.md"; printf '# CL\n' > "$1/CLAUDE.md"; }
+SELF="$LT_SB/self_canon"; mkself "$SELF"; lt_git init -q "$SELF" >/dev/null 2>&1
+out="$(cl_find_in_project "$SELF")"; rc=$?
+lt_check "self: a git work-tree root holding the triad IS the constitution (rc=$rc)" \
+    test "$rc" -eq 0 -a "$out" = "$SELF"
+out="$(cl_find_in_project_no_override "$SELF")"; rc=$?
+lt_check "self: no_override finder answers the root too (rc=$rc)" \
+    test "$rc" -eq 0 -a "$out" = "$SELF"
+lt_check "self: a bogus CONSTITUTION_DIR does not defeat the self answer" \
+    test "$(CONSTITUTION_DIR="$LT_SB/bogus" cl_find_in_project "$SELF")" = "$SELF"
+SELFN="$LT_SB/self_with_nested"; mkself "$SELFN"; mkconst "$SELFN/constitution"; lt_git init -q "$SELFN" >/dev/null 2>&1
+lt_check "self: the root beats a nested legacy copy (the root IS the canon)" \
+    test "$(cl_find_in_project "$SELFN")" = "$SELFN"
+# Negative controls (§11.4.201(1): the self test must not fire on a non-checkout).
+NR="$LT_SB/nonrepo_triad"; mkself "$NR"
+out="$(cl_find_in_project "$NR")"; rc=$?
+lt_check "self: triad WITHOUT git is not a checkout -> rc 1 (no false positive)" \
+    test "$rc" -eq 1 -a -z "$out"
+RIN="$LT_SB/repo_with_triad_inside"; lt_git init -q "$RIN" >/dev/null 2>&1; mkself "$RIN/copy"
+out="$(cl_find_in_project "$RIN/copy")"; rc=$?
+lt_check "self: triad inside a repo but NOT its top level -> rc 1" \
+    test "$rc" -eq 1 -a -z "$out"
+
 lt_check "root_of: standard -> project (not <project>/submodules)" test "$(cl_project_root_of "$P1/submodules/constitution")" = "$P1"
 lt_check "root_of: legacy -> project"   test "$(cl_project_root_of "$P2/constitution")" = "$P2"
 out="$(cl_project_root_of "$LT_SB/nope")"; rc=$?
@@ -42,6 +70,8 @@ OV="$LT_SB/elsewhere/const"; mkconst "$OV"
 lt_check "find: CONSTITUTION_DIR override honoured" test "$(CONSTITUTION_DIR="$OV" cl_find_in_project "$P4")" = "$OV"
 lt_check "find: bogus CONSTITUTION_DIR ignored (falls back to layouts)" \
     test "$(CONSTITUTION_DIR="$LT_SB/bogus" cl_find_in_project "$P2")" = "$P2/constitution"
+lt_check "self: CONSTITUTION_DIR override still wins on a self root (semantics unchanged)" \
+    test "$(CONSTITUTION_DIR="$OV" cl_find_in_project "$SELF")" = "$OV"
 
 # --- security: hostile path characters -------------------------------------
 HOST="$LT_SB/a b;\$(touch PWNED)\`x\`&|*?"
