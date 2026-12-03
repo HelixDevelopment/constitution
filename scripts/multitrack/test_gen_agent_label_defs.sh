@@ -183,6 +183,40 @@ check "G32a a failing sha256sum: exit 5, no definition written" "5:0" "$rc:$(fin
 nl=$'\n'; mkdir -p "$W/g33decoy"; cp -r "$HERE" "$W/g33$nl"; ln -s "$W/g33decoy" "$W/g33"
 rc=$(bash "$W/g33$nl/gen_agent_label_defs.sh" --track 1 --branch main --out-dir "$W/g33out" --models sonnet --efforts low >"$W/out" 2>"$W/err"; echo $?)
 check "G33a generator copy in 'g33\\n' beside a decoy 'g33': refused (exit 5), never reads the decoy, nothing written" "5:0" "$rc:$(find "$W/g33out" -name 'T1-*' 2>/dev/null | wc -l)"
+# --- G40..G46 CON-618: the model segment is OPTIONAL in the type name (§11.4.182 extension (8)) ------
+# AGENT_LABEL_MODEL_NAMES=false (THE DEFAULT, config/agent_label.conf) = the model segment is NOT
+# optional: every name keeps it (today's canon shape). =true = every NON-opus name drops it; opus
+# keeps it (the §11.4.209/§11.4.211 substrate). The default must stay BYTE-IDENTICAL to the
+# pre-switch generator, which the captured expected list below pins literally.
+default_names="$(for m in opus sonnet; do for e in high low max medium xhigh; do echo "T1-main-$m-$e.md"; done; done | LC_ALL=C sort | tr '\n' ' ')"
+runenv() { local v="$1"; shift; env AGENT_LABEL_MODEL_NAMES="$v" bash "$GEN" "$@" >"$W/out" 2>"$W/err"; echo $?; }
+check "G40a default (off) name set is the pre-switch canon shape" "$default_names" "$(cd "$W/t1" && ls | LC_ALL=C sort | tr '\n' ' ')"
+rc=$(runenv false --track 1 --branch main --out-dir "$W/off")
+check "G40b an explicit AGENT_LABEL_MODEL_NAMES=false exit 0" 0 "$rc"
+check "G40c explicit false is byte-identical to the unset default" "$(tree_hash "$W/t1")" "$(tree_hash "$W/off")"
+on_names="$( { for e in high low max medium xhigh; do echo "T1-main-opus-$e.md"; echo "T1-main-$e.md"; done; } | LC_ALL=C sort | tr '\n' ' ')"
+rc=$(runenv true --track 1 --branch main --out-dir "$W/on")
+check "G41a AGENT_LABEL_MODEL_NAMES=true exit 0" 0 "$rc"
+check "G41b ON drops the model segment for the NON-opus types and keeps it for opus" "$on_names" "$(cd "$W/on" && ls | LC_ALL=C sort | tr '\n' ' ')"
+[ -e "$W/on/T1-main-opus-xhigh.md" ] && ok "G41c ON keeps the §11.4.209/§11.4.211 opus-xhigh substrate name" || bad "G41c ON keeps the opus-xhigh substrate name" "$(ls "$W/on")"
+grep -q '^model: sonnet$' "$W/on/T1-main-medium.md" 2>/dev/null && grep -q '^effort: medium$' "$W/on/T1-main-medium.md" 2>/dev/null && ok "G41d ON keeps the model/effort frontmatter on a model-less type" || bad "G41d ON keeps the model/effort frontmatter"
+grep -q '^description: "(T1/main - <alias> - sonnet - medium) ' "$W/on/T1-main-medium.md" 2>/dev/null && ok "G41e ON keeps the full §11.4.182 label (model and effort) in the description" || bad "G41e ON keeps the full label in the description" "$(sed -n 3p "$W/on/T1-main-medium.md" 2>/dev/null)"
+if python3 -I "$CHK" "$W/on"/*.md >"$W/chk_on.out" 2>&1; then ok "G42 the strict independent parser accepts the model-less shape"; else bad "G42 the strict parser accepts the model-less shape" "$(head -3 "$W/chk_on.out")"; fi
+runenv true --track 1 --branch main --out-dir "$W/on2" >/dev/null
+check "G43a ON is deterministic (same bytes in a second out-dir)" "$(tree_hash "$W/on")" "$(tree_hash "$W/on2")"
+h_on=$(tree_hash "$W/on"); runenv true --track 1 --branch main --out-dir "$W/on" >/dev/null
+check "G43b ON rerun byte-identical" "$h_on" "$(tree_hash "$W/on")"
+check "G44a an unrecognised AGENT_LABEL_MODEL_NAMES value is refused (exit 2)" 2 "$(runenv yes --track 1 --branch main --out-dir "$W/badswitch")"
+[ ! -e "$W/badswitch" ] && ok "G44b a refused switch value writes nothing" || bad "G44b a refused switch value writes nothing" "$(ls "$W/badswitch" 2>/dev/null)"
+# paired §1.1 mutation: flipping the DEFAULT in a copy of the generator MUST break the default case above
+MUT="$W/gen_mut.sh"; cp "$GEN" "$MUT"; chmod +x "$MUT"
+sed -i 's/AGENT_LABEL_MODEL_NAMES:-false/AGENT_LABEL_MODEL_NAMES:-true/' "$MUT"
+grep -q 'AGENT_LABEL_MODEL_NAMES:-true' "$MUT" && ok "G45a mutant: the built-in default flipped to true" || bad "G45a mutant: the built-in default flipped to true"
+rm -rf "$W/mut"; env -u AGENT_LABEL_MODEL_NAMES bash "$MUT" --track 1 --branch main --out-dir "$W/mut" --colors-file "$HERE/agent_label_colors.tsv" >"$W/mut.out" 2>"$W/mut.err"
+mut_names="$(cd "$W/mut" 2>/dev/null && ls | LC_ALL=C sort | tr '\n' ' ')"
+if [ "$mut_names" != "$default_names" ] && [ "$mut_names" = "$on_names" ]; then ok "G45b mutant: the default case FAILS against the flipped default (paired mutation)"; else bad "G45b mutant: the default case FAILS against the flipped default" "got '$mut_names'"; fi
+check "G46 golden-FALSE: the mutant still generates 10 well-formed definitions" 10 "$(ls "$W/mut" 2>/dev/null | wc -l)"
+
 # --- G22 shellcheck ----------------------------------------------------------------------------------
 if command -v shellcheck >/dev/null 2>&1; then
   if shellcheck -s bash "$GEN" >"$W/sc" 2>&1; then ok "G22 shellcheck clean"; else bad "G22 shellcheck clean" "$(head -3 "$W/sc")"; fi

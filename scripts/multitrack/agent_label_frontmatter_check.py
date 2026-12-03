@@ -3,12 +3,20 @@
 agent-type label definitions (constitution 11.4.182 / 11.4.231(F)).
 
 Purpose : decide whether each given .md file is a well-formed label agent
-          definition: name == T<N>-<sanitised-branch>-<model>-<effort> (== file
-          name), model in {sonnet,opus}, effort in {low,medium,high,xhigh,max},
-          color in the supported set, description starting with the 11.4.182
-          label text consistent with name/model/effort, closed key set, no
-          duplicate keys. When PyYAML is importable the frontmatter is parsed a
-          second time with yaml.safe_load and the two parses must agree.
+          definition. BOTH type-name shapes of constitution 11.4.182 extension
+          (8) are accepted:
+            * T<N>-<sanitised-branch>-<model>-<effort>   (AGENT_LABEL_MODEL_NAMES=false,
+              the default: the model segment is present in every name), and
+            * T<N>-<sanitised-branch>-<effort>           (AGENT_LABEL_MODEL_NAMES=true:
+              the model segment is omitted for the non-opus types).
+          The SAME strictness holds in both shapes: name == file name, model in
+          {sonnet,opus}, effort in {low,medium,high,xhigh,max}, color in the
+          supported set, description starting with the 11.4.182 label text and
+          consistent with the name AND the frontmatter (track/effort from the
+          name, model from the name when the name carries one, otherwise from
+          the frontmatter), closed key set, no duplicate keys. When PyYAML is
+          importable the frontmatter is parsed a second time with yaml.safe_load
+          and the two parses must agree.
 Usage   : python3 -I agent_label_frontmatter_check.py FILE [FILE...]
 Inputs  : agent definition files.
 Outputs : one "OK file" or "BAD file: reason" line per file; exit 0 iff all OK,
@@ -26,6 +34,10 @@ EFFORTS = ("low", "medium", "high", "xhigh", "max")
 COLORS = ("red", "blue", "green", "yellow", "purple", "orange", "pink", "cyan")
 KEYS = ("name", "description", "model", "effort", "color")
 NAME_RE = re.compile(r"^T([0-9]+)-([a-z0-9][a-z0-9-]*)-(sonnet|opus)-(low|medium|high|xhigh|max)$")
+# The model segment is OPTIONAL in the type name (11.4.182 extension (8)): the model-less shape is
+# T<N>-<branch>-<effort>. NAME_RE is tried FIRST, so a model-bearing name always parses with its model
+# (T1-main-sonnet-low is model sonnet + effort low, never a model-less 'main-sonnet' + effort low).
+NAME_RE_NO_MODEL = re.compile(r"^T([0-9]+)-([a-z0-9][a-z0-9-]*)-(low|medium|high|xhigh|max)$")
 DESC_RE = re.compile(r'^"\(T([0-9]+)/([^)"\\]+) - <alias> - (sonnet|opus) - (low|medium|high|xhigh|max)\) [^"\\]*"$')
 
 
@@ -77,13 +89,20 @@ def check(path):
     if len(name) > 256 or ":" in name or "/" in name:
         return "name violates length/charset rules"
     m = NAME_RE.match(name)
-    if not m:
-        return "name %r does not match T<N>-<branch>-<model>-<effort>" % name
-    n, br, mo, ef = m.groups()
+    if m:
+        n, br, mo, ef = m.groups()
+    else:
+        m = NAME_RE_NO_MODEL.match(name)
+        if not m:
+            return f"name {name!r} does not match T<N>-<branch>-[<model>-]<effort>"
+        n, br, ef = m.groups()
+        mo = None          # the name carries no model segment: the frontmatter says which
     if name + ".md" != os.path.basename(path):
         return "name %r != file name %r" % (name, os.path.basename(path))
-    if kv["model"] not in MODELS or kv["model"] != mo:
-        return "model %r not in %s or != name segment %r" % (kv["model"], MODELS, mo)
+    if kv["model"] not in MODELS:
+        return f"model {kv['model']!r} not in {MODELS}"
+    if mo is not None and kv["model"] != mo:
+        return f"model {kv['model']!r} != name segment {mo!r}"
     if kv["effort"] not in EFFORTS or kv["effort"] != ef:
         return "effort %r not in ladder or != name segment %r" % (kv["effort"], ef)
     if kv["color"] not in COLORS:
@@ -92,8 +111,10 @@ def check(path):
     if not d:
         return "description does not begin with the 11.4.182 label text"
     dn, dbr, dmo, def_ = d.groups()
-    if (dn, dmo, def_) != (n, mo, ef):
-        return "description label track/model/effort disagree with name"
+    if (dn, def_) != (n, ef):
+        return "description label track/effort disagree with name"
+    if dmo != kv["model"]:
+        return f"description label model {dmo!r} disagrees with frontmatter model {kv['model']!r}"
     if sanitise(dbr) != br:
         return "description branch %r does not sanitise to name branch %r" % (dbr, br)
     return None

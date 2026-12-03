@@ -62,6 +62,9 @@ tracks:
 YAML
 }
 export MT_HOST=fixturehost
+# CON-618: pin the shipped DEFAULT type-name shape (the model segment present in every name) so the
+# fixtures are deterministic; the MODEL-LESS shape is exercised explicitly in I27.
+unset AGENT_LABEL_MODEL_NAMES
 run() { # args... -> exit code; stdout/stderr to $W/out,$W/err
   MT_HOST=fixturehost MT_CONFIG_DIR="$P/config/multitrack" bash "$INST" --project-root "$P" "$@" >"$W/out" 2>"$W/err"; echo $?
 }
@@ -188,6 +191,20 @@ check "I13b declared tracks keep all 10 opus files" 10 "$(ls "$AG" | grep -Ec '^
 [ ! -e "$AG/T9-gone-sonnet-low.md" ] && ok "I13e undeclared track file INSIDE the filter (sonnet) pruned" || bad "I13e undeclared track file INSIDE the filter (sonnet) pruned"
 check "I13f --efforts low run keeps the declared high files" 0 "$(run --efforts low >/dev/null; ls "$AG" | grep -Ec '^T1-main-(sonnet|opus)-high\.md$' | grep -qx 2 && echo 0 || echo 1)"
 check "I13g undeclared opus file pruned by a full run" 0 "$(run >/dev/null; [ ! -e "$AG/T9-gone-opus-low.md" ] && echo 0 || echo 1)"
+# I27 CON-618: the MODEL-LESS shape (AGENT_LABEL_MODEL_NAMES=true: non-opus names drop the model
+# segment). A stale model-less generated file must stay ELIGIBLE for prune — a shape-blind regex
+# would leave it accumulating forever. Same assertions as I13d/I13e, in the other shape.
+runm() { MT_HOST=fixturehost MT_CONFIG_DIR="$P/config/multitrack" AGENT_LABEL_MODEL_NAMES=true bash "$INST" --project-root "$P" "$@" >"$W/out" 2>"$W/err"; echo $?; }
+env AGENT_LABEL_MODEL_NAMES=true bash "$GEN" --track 9 --branch gone --out-dir "$AG" --models sonnet,opus --efforts low >/dev/null
+check "I27a the ON shape writes the non-opus name WITHOUT the model segment" 1 "$([ -e "$AG/T9-gone-low.md" ] && echo 1 || echo 0)"
+check "I27b the ON shape keeps the model segment for the opus name" 1 "$([ -e "$AG/T9-gone-opus-low.md" ] && echo 1 || echo 0)"
+check "I27c an installer run in the ON shape exits 0" 0 "$(runm --models sonnet)"
+check "I27d a stale MODEL-LESS generated file INSIDE the filter (sonnet) is pruned" 0 "$([ -e "$AG/T9-gone-low.md" ] && echo 1 || echo 0)"
+check "I27e a model-less-named file of an undeclared track OUTSIDE the filter (opus) is kept" 1 "$([ -e "$AG/T9-gone-opus-low.md" ] && echo 1 || echo 0)"
+check "I27f the declared tracks' model-less files are kept (not pruned by the shape-blind name)" 0 "$([ -e "$AG/T1-main-low.md" ] && echo 0 || echo 1)"
+if python3 -I "$CHK" "$AG/T1-main-low.md" "$AG/T1-main-opus-low.md" >"$W/chk27.out" 2>&1; then ok "I27g the strict checker accepts the model-less AND the model-bearing generated file"; else bad "I27g the strict checker accepts both shapes" "$(head -2 "$W/chk27.out")"; fi
+rm -f "$AG/T9-gone-opus-low.md" "$AG"/T1-main-{low,medium,high,xhigh,max}.md "$AG"/T2-feature-zeta-{low,medium,high,xhigh,max}.md
+run >/dev/null
 # I14 refuse a project root / out-dir that is the home dir, an ancestor of it, or a user-level config dir (F1)
 # (the HOME cases use --dry-run, so even a broken refusal writes nothing; HOME is never reassigned)
 H="${HOME:?HOME must be set for this test}"

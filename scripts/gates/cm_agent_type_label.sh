@@ -11,7 +11,10 @@
 #                          data file and the three convention docs exist; shell
 #                          files parse (bash -n), the python checker compiles.
 #   2 GENERATION           a fixture track/branch yields exactly models x efforts
-#                          files, each named T<N>-<san-branch>-<model>-<effort>,
+#                          files, each named per the SELECTED shape (--model-names):
+#                            false (default) T<N>-<san-branch>-<model>-<effort>
+#                            true            T<N>-<san-branch>-<effort> for the NON-opus
+#                                            types, opus keeps its model segment
 #                          each passing the strict independent frontmatter parser;
 #                          the §11.4.209/§11.4.211 reviewer text is in the
 #                          opus-xhigh body ONLY (not opus-max, not sonnet-xhigh).
@@ -50,8 +53,13 @@
 # ── Usage ────────────────────────────────────────────────────────────────────
 #   cm_agent_type_label.sh [--gen P] [--installer P] [--hook P] [--checker P]
 #       [--colors P] [--doc-dir D] [--dispatch-log F] [--agents-dir D]
-#       [--mode warn|enforce] [--quiet]
+#       [--mode warn|enforce] [--model-names false|true] [--quiet]
 #   Defaults resolve the sibling files of this script's constitution tree.
+#   --model-names selects the type-name shape the gate expects and drives the children with
+#   (AGENT_LABEL_MODEL_NAMES): false (default) = the model segment is present in every name
+#   (today's canon 11.4.182 extension (8) shape); true = omitted for the NON-opus types, opus
+#   keeps it. An explicit flag, never an ambient variable: any inherited AGENT_LABEL_MODEL_NAMES
+#   is unset first, so the verdict cannot be changed by the caller's environment.
 # ── Outputs / exit codes ─────────────────────────────────────────────────────
 #   Per-check lines + summary. 0 = all hold · 1 = a check failed (or enforce-mode
 #   dispatch finding) · 2 = bad argument.
@@ -73,18 +81,34 @@ hook="$ROOT/scripts/hooks/guard-track-branch-label.sh"
 chk="$ROOT/scripts/multitrack/agent_label_frontmatter_check.py"
 colors="$ROOT/scripts/multitrack/agent_label_colors.tsv"
 docdir="$ROOT/docs/scripts"
-dlog=""; adir=""; mode="warn"; quiet=""
+dlog=""; adir=""; mode="warn"; quiet=""; model_optional=0
 while [ $# -gt 0 ]; do
   case "$1" in
     --gen) gen="$2"; shift 2 ;; --installer) inst="$2"; shift 2 ;; --hook) hook="$2"; shift 2 ;;
     --checker) chk="$2"; shift 2 ;; --colors) colors="$2"; shift 2 ;; --doc-dir) docdir="$2"; shift 2 ;;
     --dispatch-log) dlog="$2"; shift 2 ;; --agents-dir) adir="$2"; shift 2 ;;
+    --model-names) case "$2" in false) model_optional=0 ;; true) model_optional=1 ;; *) echo "${GATE}: --model-names must be false|true" >&2; exit 2 ;; esac; shift 2 ;;
     --mode) mode="$2"; shift 2 ;; --quiet) quiet=1; shift ;;
-    -h|--help) sed -n '2,60p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    -h|--help) sed -n '2,72p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
     *) echo "${GATE}: unknown arg '$1'" >&2; exit 2 ;;
   esac
 done
 case "$mode" in warn|enforce) ;; *) echo "${GATE}: --mode must be warn|enforce" >&2; exit 2 ;; esac
+# The shape is an EXPLICIT choice of this run (--model-names, or its default): an ambient
+# AGENT_LABEL_MODEL_NAMES from the caller's shell is cleared here and re-exported below, so the
+# gate's verdict is never changed by the environment (11.4.201(6), config/gate_env_allowlist.tsv).
+unset AGENT_LABEL_MODEL_NAMES
+# tn <T> <branch> <model> <effort> -> the type-name (file basename) the DOCUMENTED rule gives for the
+# selected shape. An independent re-derivation of 11.4.182 extension (8), never read from the generator.
+tn() { if [ "$model_optional" -eq 1 ] && [ "$3" != opus ]; then printf '%s-%s-%s.md\n' "$1" "$2" "$4"; else printf '%s-%s-%s-%s.md\n' "$1" "$2" "$3" "$4"; fi; }
+if [ "$model_optional" -eq 1 ]; then
+  SL="T1-main-low"                                      # the non-opus type name in the MODEL-LESS shape
+  AL="T1-main-sonnet-low"                               # the model-bearing shape (must stay accepted)
+else
+  SL="T1-main-sonnet-low"; AL="T1-main-low"
+fi
+AGENT_LABEL_MODEL_NAMES=$([ "$model_optional" -eq 1 ] && echo true || echo false)
+export AGENT_LABEL_MODEL_NAMES
 
 fail=0
 HP=""   # hook fixture project override; never read from the ambient environment (F3)
@@ -105,6 +129,20 @@ done
 for d in gen_agent_label_defs.md install_agent_label_defs.md guard-track-branch-label.md; do
   [ -s "$docdir/$d" ] && say "✅ DOC: $d" || ko "DOC: $docdir/$d missing/empty"
 done
+# the shipped DEFAULT declaration (config/agent_label.conf) must state the shape this gate's default
+# exercises, and the generator's built-in fallback must equal it: a drifted declaration is a defect.
+cfgd="$ROOT/config/agent_label.conf"
+if [ -r "$cfgd" ]; then
+  decl="$(sed -n 's/^AGENT_LABEL_MODEL_NAMES=//p' "$cfgd" | tail -n1)"
+  builtin="$(sed -n 's/.*AGENT_LABEL_MODEL_NAMES:-\([a-z]*\)}.*/\1/p' "$gen" | head -n1)"
+  if [ "$decl" = "false" ] && [ "$builtin" = "false" ]; then
+    say "✅ DECLARATION: config/agent_label.conf declares the model segment present by default, matching the generator's built-in fallback"
+  else
+    ko "DECLARATION: config/agent_label.conf says '${decl}' and the generator's built-in fallback says '${builtin}' (both must be 'false')"
+  fi
+else
+  ko "DECLARATION: $cfgd missing/unreadable"
+fi
 if [ "$fail" -ne 0 ]; then echo "${GATE}: FAIL (presence/parse)"; exit 1; fi
 
 tree_hash() { (cd "$1" && find . -type f | LC_ALL=C sort | xargs sha256sum 2>/dev/null | sha256sum | cut -d' ' -f1); }
@@ -113,14 +151,27 @@ tree_hash() { (cd "$1" && find . -type f | LC_ALL=C sort | xargs sha256sum 2>/de
 G="$W/gen"
 bash "$gen" --track 7 --branch 'Gate/Branch_X' --out-dir "$G" >"$W/g.out" 2>"$W/g.err"; rc=$?
 if [ "$rc" -ne 0 ]; then ko "GENERATION: generator exited $rc ($(head -c 200 "$W/g.err"))"; fi
-want="$(for m in opus sonnet; do for e in high low max medium xhigh; do echo "T7-gate-branch-x-$m-$e.md"; done; done | LC_ALL=C sort | tr '\n' ' ')"
+want="$(for m in opus sonnet; do for e in high low max medium xhigh; do tn T7 gate-branch-x "$m" "$e"; done; done | LC_ALL=C sort | tr '\n' ' ')"
 got="$(ls "$G" 2>/dev/null | LC_ALL=C sort | tr '\n' ' ')"
-if [ "$want" = "$got" ]; then say "✅ GENERATION: 10 files, exact T<N>-<branch>-<model>-<effort> names"; else ko "GENERATION: file set differs (want: $want | got: $got)"; fi
+if [ "$want" = "$got" ]; then say "✅ GENERATION: 10 files, exact names for the selected shape (--model-names $AGENT_LABEL_MODEL_NAMES)"; else ko "GENERATION: file set differs (want: $want | got: $got)"; fi
+# BOTH shapes are legal type names, but a name outside them is a genuine defect (see the paired
+# mutation test): every generated basename must match one of the two shapes, or the gate FAILs.
+badname=0
+for f in "$G"/*.md; do
+  [ -e "$f" ] || continue
+  b="${f##*/}"
+  [[ "$b" =~ ^T[0-9]+-[a-z0-9-]+-(sonnet|opus)-(low|medium|high|xhigh|max)\.md$ ]] && continue
+  [[ "$b" =~ ^T[0-9]+-[a-z0-9-]+-(low|medium|high|xhigh|max)\.md$ ]] && continue
+  badname=1; ko "GENERATION: '$b' matches NEITHER T<N>-<branch>-<model>-<effort> nor T<N>-<branch>-<effort>"
+done
+[ "$badname" -eq 0 ] && say "✅ GENERATION: every name matches a supported shape (model-bearing or model-less)"
+# the reviewer/merge-conflict substrate keeps its model segment in BOTH shapes
+[ "$(basename "$(ls "$G"/*opus-xhigh.md 2>/dev/null | head -1)" 2>/dev/null)" = "T7-gate-branch-x-opus-xhigh.md" ] && say "✅ GENERATION: the opus-xhigh type keeps its model segment in both shapes" || ko "GENERATION: the opus-xhigh type does not keep its model segment"
 if ls "$G"/*.md >/dev/null 2>&1; then
   if python3 -I "$chk" "$G"/*.md >"$W/c.out" 2>&1; then say "✅ GENERATION: every file passes the strict independent frontmatter parse"; else ko "GENERATION: strict frontmatter parse failed: $(grep -m2 BAD "$W/c.out")"; fi
 fi
 if grep -q '11.4.209' "$G/T7-gate-branch-x-opus-xhigh.md" 2>/dev/null && grep -q '11.4.211' "$G/T7-gate-branch-x-opus-xhigh.md" 2>/dev/null; then
-  if grep -lq '11.4.209\|11.4.211' "$G/T7-gate-branch-x-opus-max.md" "$G/T7-gate-branch-x-sonnet-xhigh.md" 2>/dev/null; then ko "GENERATION: the reviewer/merge-conflict text also appears outside opus-xhigh"
+  if grep -lq '11.4.209\|11.4.211' "$G/T7-gate-branch-x-opus-max.md" "$G/$(tn T7 gate-branch-x sonnet xhigh)" 2>/dev/null; then ko "GENERATION: the reviewer/merge-conflict text also appears outside opus-xhigh"
   else say "✅ GENERATION: the §11.4.209/§11.4.211 reviewer text is in the opus-xhigh body only"; fi
 else ko "GENERATION: the opus-xhigh body does not name §11.4.209 and §11.4.211"; fi
 # ── 3 IDEMPOTENCE ───────────────────────────────────────────────────────────────
@@ -131,18 +182,19 @@ bash "$gen" --track 7 --branch 'Gate/Branch_X' --out-dir "$W/gen2" >/dev/null 2>
 [ "$h1" = "$(tree_hash "$W/gen2")" ] && say "✅ DETERMINISM: same bytes in a second out-dir" || ko "DETERMINISM: bytes differ between out-dirs"
 # ── 4 CHECK ───────────────────────────────────────────────────────────────────────
 bash "$gen" --track 7 --branch 'Gate/Branch_X' --out-dir "$G" --check >/dev/null 2>&1; r_clean=$?
-cp -r "$G" "$W/d1"; rm "$W/d1/T7-gate-branch-x-opus-low.md"
+cp -r "$G" "$W/d1"; rm "$W/d1/$(tn T7 gate-branch-x opus low)"
 bash "$gen" --track 7 --branch 'Gate/Branch_X' --out-dir "$W/d1" --check >/dev/null 2>&1; r_miss=$?
-cp -r "$G" "$W/d2"; sed -i 's/^color: .*/color: red/' "$W/d2/T7-gate-branch-x-opus-low.md"
+cp -r "$G" "$W/d2"; sed -i 's/^color: .*/color: red/' "$W/d2/$(tn T7 gate-branch-x opus low)"
 bash "$gen" --track 7 --branch 'Gate/Branch_X' --out-dir "$W/d2" --check >/dev/null 2>&1; r_edit=$?
 [ "$r_clean" -eq 0 ] && say "✅ CHECK: clean tree -> 0" || ko "CHECK: clean tree exited $r_clean (want 0)"
 [ "$r_miss" -eq 1 ] && say "✅ CHECK: missing generated file -> 1" || ko "CHECK: missing file exited $r_miss (want 1) — drift check is blind"
 [ "$r_edit" -eq 1 ] && say "✅ CHECK: hand-edited generated file -> 1" || ko "CHECK: hand-edit exited $r_edit (want 1) — drift check is blind"
 # ── 5 REFUSAL ────────────────────────────────────────────────────────────────────
-mkdir -p "$W/hm"; printf -- '---\nname: T7-gate-branch-x-sonnet-low\ndescription: "hand"\nmodel: sonnet\neffort: low\ncolor: red\n---\nHAND\n' >"$W/hm/T7-gate-branch-x-sonnet-low.md"
-b1="$(sha256sum "$W/hm/T7-gate-branch-x-sonnet-low.md")"
+mkdir -p "$W/hm"; HMN="$(tn T7 gate-branch-x sonnet low)"; HMN="${HMN%.md}"
+printf -- '---\nname: %s\ndescription: "hand"\nmodel: sonnet\neffort: low\ncolor: red\n---\nHAND\n' "$HMN" >"$W/hm/$HMN.md"
+b1="$(sha256sum "$W/hm/$HMN.md")"
 bash "$gen" --track 7 --branch 'Gate/Branch_X' --out-dir "$W/hm" >/dev/null 2>&1; r_hm=$?
-if [ "$r_hm" -eq 3 ] && [ "$b1" = "$(sha256sum "$W/hm/T7-gate-branch-x-sonnet-low.md")" ]; then say "✅ REFUSAL: hand-made colliding file refused (exit 3) and unchanged"; else ko "REFUSAL: hand-made file overwritten or wrong exit ($r_hm)"; fi
+if [ "$r_hm" -eq 3 ] && [ "$b1" = "$(sha256sum "$W/hm/$HMN.md")" ]; then say "✅ REFUSAL: hand-made colliding file refused (exit 3) and unchanged"; else ko "REFUSAL: hand-made file overwritten or wrong exit ($r_hm)"; fi
 # ── 6 INSTALLER ──────────────────────────────────────────────────────────────────
 P="$W/proj"; mkdir -p "$P/.claude/agents"
 git -C "$P" init -q -b main 2>/dev/null; git -C "$P" -c user.email=g@g -c user.name=g commit -q --allow-empty -m i 2>/dev/null
@@ -176,7 +228,7 @@ instc >"$W/i.out" 2>"$W/i.err"; r_i=$?
 n_t1="$(find "$P/.claude/agents" -maxdepth 1 -name 'T1-main-*' | wc -l)"
 if [ "$r_i" -eq 0 ] && [ "$n_t1" -eq 10 ]; then say "✅ INSTALLER: current checkout T1/main installed (10 files)"; else ko "INSTALLER: exit $r_i, T1-main files=$n_t1 (want 0/10): $(head -c 200 "$W/i.err")"; fi
 [ "$m1" = "$(sha256sum "$P/.claude/agents/mine.md" "$P/.claude/agents/T9-handmade.md" "$P/.claude/agents/T9-legacy-opus-high.md")" ] && say "✅ INSTALLER: hand-made agents untouched" || ko "INSTALLER: a hand-made agent file was modified or deleted"
-[ ! -e "$P/.claude/agents/T9-gone-sonnet-low.md" ] && say "✅ INSTALLER: stale GENERATED file pruned" || ko "INSTALLER: stale generated file not pruned"
+[ ! -e "$P/.claude/agents/$(tn T9 gone sonnet low)" ] && say "✅ INSTALLER: stale GENERATED file pruned" || ko "INSTALLER: stale generated file not pruned"
 # partial --models run must not prune the other model's files of a declared track (F4)
 instc --models sonnet >"$W/i2.out" 2>"$W/i2.err"; r_i2=$?
 n_op="$(find "$P/.claude/agents" -maxdepth 1 -name 'T1-main-opus-*' | wc -l)"
@@ -184,13 +236,13 @@ if [ "$r_i2" -eq 0 ] && [ "$n_op" -eq 5 ]; then say "✅ INSTALLER: a --models s
 # an UNDECLARED track's file outside the run's --models/--efforts filter is kept (partial-run prune, R2-3)
 bash "$gen" --track 9 --branch gone --out-dir "$P/.claude/agents" --models opus --efforts low >/dev/null 2>&1
 instc --models sonnet >/dev/null 2>&1
-[ -e "$P/.claude/agents/T9-gone-opus-low.md" ] && say "✅ INSTALLER: an undeclared file outside the --models filter is kept" || ko "INSTALLER: a --models sonnet run pruned an opus file outside its filter"
+[ -e "$P/.claude/agents/$(tn T9 gone opus low)" ] && say "✅ INSTALLER: an undeclared file outside the --models filter is kept" || ko "INSTALLER: a --models sonnet run pruned an opus file outside its filter"
 instc >/dev/null 2>&1
 # a declared track whose mount is absent (branch unresolvable) keeps its files; no config prunes nothing (R2-2)
-[ -e "$P/.claude/agents/T2-feature-live-sonnet-low.md" ] && say "✅ INSTALLER: declared-but-unresolvable track T2 NOT pruned" || ko "INSTALLER: declared-but-unresolvable track file was pruned"
+[ -e "$P/.claude/agents/$(tn T2 feature-live sonnet low)" ] && say "✅ INSTALLER: declared-but-unresolvable track T2 NOT pruned" || ko "INSTALLER: declared-but-unresolvable track file was pruned"
 bash "$gen" --track 9 --branch gone --out-dir "$P/.claude/agents" --models sonnet --efforts low >/dev/null 2>&1
 MT_HOST=cmatl-nohost MT_CONFIG_DIR="$W/noconfig" bash "$inst" --project-root "$P" >/dev/null 2>&1
-[ -e "$P/.claude/agents/T9-gone-sonnet-low.md" ] && say "✅ INSTALLER: with no usable config nothing is pruned" || ko "INSTALLER: pruned with no usable config"
+[ -e "$P/.claude/agents/$(tn T9 gone sonnet low)" ] && say "✅ INSTALLER: with no usable config nothing is pruned" || ko "INSTALLER: pruned with no usable config"
 instc >/dev/null 2>&1
 # user-level refusals with a symlinked ~/.claude, an empty HOME, and an out-dir containing a user dir (R2-1, R2-3)
 SH="$W/fh"; mkdir -p "$SH/dotreal/agents" "$SH/plain"; ln -s "$SH/dotreal" "$SH/.claude"
@@ -206,7 +258,7 @@ r_x7="$(env -u CLAUDE_CONFIG_DIR PATH="$STUB:$PATH" HOME="" MT_HOST=cmatl-nohost
 P4="$W/p4"; mkdir -p "$P4/cfg"; git -C "$P4" init -q -b main 2>/dev/null; git -C "$P4" -c user.email=g@g -c user.name=g commit -q --allow-empty -m i 2>/dev/null
 printf 'schema_version: 1\nhost:\n  hostname: cmatl-p4\nprotected_drives:\n  - serial: "PROT"\ntracks:\n  - id: track-007\n    role: feature\n    branch_pattern: "feature/*"\n    drive_serial: "C"\n    mount: %s/absent\n' "$P4" >"$P4/cfg/cmatl-p4.yaml"
 bash "$gen" --track 7 --branch feature/seven --out-dir "$P4/.claude/agents" --models sonnet --efforts low >/dev/null 2>&1
-MT_HOST=cmatl-p4 MT_CONFIG_DIR="$P4/cfg" bash "$inst" --project-root "$P4" >/dev/null 2>&1; [ -e "$P4/.claude/agents/T7-feature-seven-sonnet-low.md" ] && r_x4=kept || r_x4=pruned
+MT_HOST=cmatl-p4 MT_CONFIG_DIR="$P4/cfg" bash "$inst" --project-root "$P4" >/dev/null 2>&1; [ -e "$P4/.claude/agents/$(tn T7 feature-seven sonnet low)" ] && r_x4=kept || r_x4=pruned
 if [ "$r_x3" = 6 ] && [ "$r_x5" = 6 ] && [ "$r_x7" = 6 ] && [ "$r_x4" = kept ]; then say "✅ INSTALLER: refuses a dangling ~/.claude-* symlink, a symlinked HOME's real target, an unresolvable home; keeps track-007 files when its mount is absent"; else ko "INSTALLER: probe failed (dangling $r_x3, symlinked-HOME target $r_x5, no-home $r_x7 want 6; track-007 files $r_x4 want kept)"; fi
 if [ "$r_r1" = 6 ] && [ "$r_r2" = 6 ] && [ "$r_r3" = 6 ] && [ "$r_r4" = 6 ]; then say "✅ INSTALLER: refuses --out-dir / and // , a system directory, and an out-dir equal to a user config dir"; else ko "INSTALLER: root/system/equal refusal bypassed (/ $r_r1, // $r_r2, /etc/agents $r_r3, equal-to-config-dir $r_r4; want 6)"; fi
 # R4-1: no dependence on GNU 'realpath -m' (a failing realpath first on PATH) and fail closed on an unreadable link
@@ -253,7 +305,7 @@ r_w10="$(bash -c '. "$1"; canon "$2"' _ "$FN" "$R6/nx/y/../z" 2>/dev/null)"
 if [ "$(id -u)" != 0 ]; then mkdir -p "$R6/nox"; chmod 000 "$R6/nox"; r_w4="$(bash -c '. "$1"; canon "$2" >/dev/null' _ "$FN" "$R6/nox/x" 2>/dev/null; echo $?)"; chmod 755 "$R6/nox"; else r_w4=1; say "ℹ️  INSTALLER: running as root: EACCES probe SKIP-with-reason"; fi
 r_w8="$(cd -- "$R6" && env -u CLAUDE_CONFIG_DIR -u CDPATH OLDPWD="$SH/.claude" HOME="$SH" MT_HOST=cmatl-nohost MT_CONFIG_DIR="$W/noconfig" bash "$inst" --project-root "$P" --out-dir nxr6/../-/agents >/dev/null 2>&1; echo $?):$([ -n "$(ls -A "$R6/-/agents" 2>/dev/null)" ] && echo 1 || echo 0):$(find "$R6" -maxdepth 1 -name nxr6 | wc -l)"
 r_w9="$(cd -- "$ROOT" && env -u CLAUDE_CONFIG_DIR CDPATH="$W/r6decoy" HOME="$SH" MT_HOST=cmatl-nohost MT_CONFIG_DIR="$W/noconfig" bash scripts/multitrack/install_agent_label_defs.sh --project-root "$P" --dry-run >/dev/null 2>&1; echo $?)"
-r_w11="$(cd -- "$R6" && env -u CDPATH OLDPWD="$SH" bash "$gen" --track 1 --branch main --out-dir -- --models sonnet --efforts low >/dev/null 2>&1; echo $?):$(find "$R6/--" -maxdepth 1 -name 'T1-main-sonnet-low.md' 2>/dev/null | wc -l):$(cd -- "$R6" && env -u CDPATH bash "$gen" --track 1 --branch main --out-dir -- --models sonnet --efforts low 2>/dev/null | grep -c '^UNCHANGED')"
+r_w11="$(cd -- "$R6" && env -u CDPATH OLDPWD="$SH" bash "$gen" --track 1 --branch main --out-dir -- --models sonnet --efforts low >/dev/null 2>&1; echo $?):$(find "$R6/--" -maxdepth 1 -name "$(tn T1 main sonnet low)" 2>/dev/null | wc -l):$(cd -- "$R6" && env -u CDPATH bash "$gen" --track 1 --branch main --out-dir -- --models sonnet --efforts low 2>/dev/null | grep -c '^UNCHANGED')"
 r_w12="$(cd -- "$R6" && env -u CLAUDE_CONFIG_DIR -u CDPATH OLDPWD="$SH" HOME="$SH" MT_HOST=cmatl-nohost MT_CONFIG_DIR="$W/noconfig" bash "$inst" --project-root - --dry-run >/dev/null 2>&1; echo $?)"
 if [ "$r_w1" = 6 ] && [ "$r_w2" = 0 ] && [ "$r_w3" = 1 ] && [ "$r_w4" = 1 ] && [ "$r_w5" = 1 ] && [ "$r_w6" = 1 ] && [ "$r_w7" = 1 ] && [ "$r_w8" = "0:1:0" ] && [ "$r_w9" = 0 ] && [ "$r_w10" = "$R6P/nx/z" ] && [ "$r_w11" = "0:1:1" ] && [ "$r_w12" = 0 ]; then say "✅ INSTALLER: partial-prefix kernel cross-check, '-' never OLDPWD, CDPATH ignored, PATH_MAX / NAME_MAX / ENOTDIR / EACCES / newline refused, ENOENT lexical, writers get the canonical path"; else ko "INSTALLER: R6 probes wrong (partial-prefix lexical canon $r_w1 want 6; relative '-' $r_w2 want 0; PATH_MAX $r_w3, EACCES $r_w4, ENOTDIR $r_w5, NAME_MAX $r_w6, newline $r_w7 want 1; -/agents via nxr6/.. '$r_w8' want 0:1:0; CDPATH decoy $r_w9 want 0; ENOENT '$r_w10'; generator --out-dir -- write+rerun '$r_w11' want 0:1:1 (rerun UNCHANGED); --project-root - $r_w12 want 0)"; fi
 # R7-1..R7-5: every captured path (readlink target, pwd -P, canon's output, project root, own directory) is
@@ -277,7 +329,7 @@ printf '#!/usr/bin/env bash\n: >"%s"\n' "$R7/imarker" >"$R7/idecoy/gen_agent_lab
 r_y8="$(env -u CLAUDE_CONFIG_DIR -u CDPATH HOME="$SH" MT_HOST=cmatl-nohost MT_CONFIG_DIR="$W/noconfig" bash "$R7/i$nl/install_agent_label_defs.sh" --project-root "$P" --dry-run >/dev/null 2>&1; echo $?):$([ -e "$R7/imarker" ] && echo 1 || echo 0)"
 rm -f "$R7/idecoy/agent_label_colors.tsv"
 r_y10="$(bash "$R7/i$nl/gen_agent_label_defs.sh" --track 1 --branch main --out-dir "$R7/gout" --models sonnet --efforts low >/dev/null 2>&1; echo $?)"
-mkdir -p "$R7/cl"; bash "$gen" --track 1 --branch main --out-dir "$R7/cl" --models sonnet --efforts low >/dev/null 2>&1; cp -- "$R7/cl/T1-main-sonnet-low.md" "$R7/cl/-y.md"
+mkdir -p "$R7/cl"; bash "$gen" --track 1 --branch main --out-dir "$R7/cl" --models sonnet --efforts low >/dev/null 2>&1; cp -- "$R7/cl/$(tn T1 main sonnet low)" "$R7/cl/-y.md"
 r_y7="$(cd -- "$R7/cl" && bash "$gen" --classify -y.md 2>/dev/null)"
 mkdir -p "$R7/shabin"; printf '#!/bin/sh\nexit 1\n' >"$R7/shabin/sha256sum"; chmod +x "$R7/shabin/sha256sum"
 r_x6="$(PATH="$R7/shabin:$PATH" bash "$gen" --track 1 --branch main --out-dir "$R7/x6" --models sonnet --efforts low >/dev/null 2>&1; echo $?):$(find "$R7/x6" -name 'T1-*' 2>/dev/null | wc -l)"
@@ -320,24 +372,38 @@ hk 1 general-purpose; r2=$?
 [ "$r2" -eq 2 ] && say "✅ HOOK: ENFORCE=1 blocks general-purpose (exit 2)" || ko "HOOK: ENFORCE=1 exited $r2 (want 2)"
 hk 1 ""; r3=$?
 [ "$r3" -eq 2 ] && say "✅ HOOK: ENFORCE=1 blocks an empty subagent_type (exit 2)" || ko "HOOK: ENFORCE=1 + empty type exited $r3 (want 2)"
-hk 1 T1-main-sonnet-low; r4=$?
-if [ "$r4" -eq 0 ] && ! grep -qi 'agent type' "$W/h.out" "$W/h.err"; then say "✅ HOOK: label type dispatches silently"; else ko "HOOK: label type warned or blocked (exit $r4)"; fi
+hk 1 "$SL"; r4=$?
+if [ "$r4" -eq 0 ] && ! grep -qi 'agent type' "$W/h.out" "$W/h.err"; then say "✅ HOOK: label type dispatches silently (shape: $SL)"; else ko "HOOK: label type warned or blocked (exit $r4)"; fi
+# BOTH shapes are label types: the shape the run did not generate for the non-opus model must also be
+# silent (tolerated), so a repository mid-migration never draws a false warning.
+hk 1 "$AL"; r4b=$?
+if [ "$r4b" -eq 0 ] && ! grep -qi 'agent type' "$W/h.out" "$W/h.err"; then say "✅ HOOK: the other supported shape is also silent ($AL)"; else ko "HOOK: the other supported shape was flagged (exit $r4b)"; fi
 hk 1 Explore; r5=$?; hk 1 plugin-dev:agent-creator; r6=$?
 if [ "$r5" -eq 0 ] && [ "$r6" -eq 0 ] && ! grep -qi 'agent type' "$W/h.out" "$W/h.err"; then say "✅ HOOK: specialist/plugin types never touched (enforce)"; else ko "HOOK: specialist/plugin type flagged (exit $r5/$r6)"; fi
 hk 0 T2-other-sonnet-low; r9=$?; w9="$(grep -ci 'agent type' "$W/h.out" "$W/h.err" | awk -F: '{s+=$NF} END{print s+0}')"
 hk 1 T2-other-sonnet-low; r10=$?
 if [ "$r9" -eq 0 ] && [ "$w9" -gt 0 ] && [ "$r10" -eq 2 ]; then say "✅ HOOK: a type of ANOTHER track warns (exit 0) and blocks under ENFORCE (exit 2)"; else ko "HOOK: cross-track type not detected (warn exit $r9 lines $w9, enforce exit $r10)"; fi
-hk 1 T1-main-sonnet-low "" ',"model":"opus"'; r11=$?
-hk 1 T1-main-sonnet-low "" ',"effort":"high"'; r12=$?
-hk 1 T1-main-sonnet-low "" ',"model":"sonnet","effort":"low"'; r13=$?
+hk 1 "$SL" "" ',"model":"opus"'; r11=$?
+hk 1 "$SL" "" ',"effort":"high"'; r12=$?
+hk 1 "$SL" "" ',"model":"sonnet","effort":"low"'; r13=$?
 if [ "$r11" -eq 2 ] && [ "$r12" -eq 2 ] && [ "$r13" -eq 0 ]; then say "✅ HOOK: a model/effort parameter that overrides the type blocks under ENFORCE; matching parameters pass"; else ko "HOOK: model/effort override check wrong (model $r11, effort $r12 want 2/2; matching $r13 want 0)"; fi
+# The MODEL-LESS arm must never go silent: an effort override blocks for it, and — when its definition
+# file exists (a --model-names true run) — a model override blocks too, because the model the type sets
+# is then read back from that definition's frontmatter.
+hk 1 "$AL" "" ',"effort":"high"'; r15=$?
+hk 1 "$AL" "" ',"model":"opus"'; r16=$?
+if [ "$model_optional" -eq 1 ]; then
+  [ "$r15" -eq 2 ] && [ "$r16" -eq 2 ] && say "✅ HOOK: the model-less shape blocks a model AND an effort override (frontmatter read back)" || ko "HOOK: model-less shape override check wrong (effort $r15, model $r16 want 2/2)"
+else
+  [ "$r15" -eq 2 ] && say "✅ HOOK: the model-less shape never goes silent for an effort override" || ko "HOOK: model-less effort override not detected ($r15 want 2)"
+fi
 hk 0 'T2-q\"b\\s-sonnet-low'; r14=$?
 if [ "$r14" -eq 0 ] && python3 -I -c 'import json,sys; d=json.load(open(sys.argv[1])); assert d["hookSpecificOutput"]["additionalContext"]' "$W/h.out" 2>/dev/null; then say "✅ HOOK: WARN payload is valid JSON for a subagent_type with a quote and a backslash"; else ko "HOOK: WARN payload is not valid JSON (exit $r14: $(head -c 160 "$W/h.out"))"; fi
 hk 1 general-purpose bypass-empty; r7=$?
 [ "$r7" -eq 2 ] && say "✅ HOOK: empty bypass reason does not bypass" || ko "HOOK: empty bypass reason bypassed (exit $r7)"
 # a project whose only T1 type is HAND-MADE (no generator marker) must not trigger anything
 HP="$W/projh"; mkdir -p "$HP/.claude/agents"
-printf -- '---\nname: T1-main-sonnet-low\ndescription: "hand"\nmodel: sonnet\neffort: low\ncolor: red\n---\nH\n' >"$HP/.claude/agents/T1-main-sonnet-low.md"
+printf -- '---\nname: %s\ndescription: "hand"\nmodel: sonnet\neffort: low\ncolor: red\n---\nH\n' "${SL%.md}" >"$HP/.claude/agents/$SL"
 hk 1 general-purpose; r8=$?
 if [ "$r8" -eq 0 ] && ! grep -qi 'agent type' "$W/h.out" "$W/h.err"; then say "✅ HOOK: hand-made T<N> types do not count as generated (golden-FALSE)"; else ko "HOOK: hand-made T<N> type counted as generated (exit $r8)"; fi
 HP=""
@@ -384,5 +450,5 @@ PY
   fi
 fi
 echo "----------------------------------------------------------------------"
-if [ "$fail" -eq 0 ]; then echo "✅ ${GATE}: PASS — generator, installer and hook produce, protect and enforce the T<N>-<branch>-<model>-<effort> agent types"; exit 0; fi
+if [ "$fail" -eq 0 ]; then echo "✅ ${GATE}: PASS — generator, installer and hook produce, protect and enforce the agent-type labels (shape: --model-names $AGENT_LABEL_MODEL_NAMES; T<N>-<branch>-[<model>-]<effort>)"; exit 0; fi
 echo "❌ ${GATE}: FAIL"; exit 1
