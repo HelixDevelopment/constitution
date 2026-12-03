@@ -178,3 +178,46 @@ export LUMEN_BIN="/path/to/jnsahaj-lumen"   # never the ory/lumen binary
 then re-add `"npm:lumen-pi-extension"` to the extension list. Setting `LUMEN_AUTO_REVIEW=1` is what makes it fire after every turn; leaving it unset keeps it to the manual `/lumen-diff` command.
 
 **Prevention rule.** Any project that installs ory/lumen MUST NOT assume the bare name `lumen` means the semantic indexer in third-party tooling; prefer an explicit `LUMEN_BIN` / absolute path in integrations, and treat a name collision as a configuration defect, not a product failure (§11.4.201: assert the real condition, never a proxy).
+
+## "lumen exited with status 1" — the SECOND producer (Claude Code plugin), and the real mechanism
+
+The earlier section above documents producer #1 (the **Pi** extension `lumen-pi-extension`, which demanded
+`lumen diff` from jnsahaj/lumen). The message the operator sees from **Claude Code** has a different producer
+and a different cause. Both are recorded because they look identical to a user and only one of them was fixed
+by disabling the Pi extension.
+
+**Producer #2 (Claude Code).** `~/.claude-shared/plugins/cache/claude-plugins-official/lumen/0.0.42`
+(`ory/lumen` v0.0.42, enabled by `"lumen@claude-plugins-official": true`) declares:
+- an MCP server named `lumen` → `${CLAUDE_PLUGIN_ROOT}/scripts/run stdio`
+- hooks `SessionStart` and `PreToolUse(Grep|Bash)` → `${CLAUDE_PLUGIN_ROOT}/scripts/run hook …`
+
+Claude's runtime renders failures as `The <command> command exited with status <n>` (template found in the
+runtime binary: `` `The ${o} command couldn't be run or didn't finish` : `The ${o} command exited with status ${n.exitCode}` ``),
+so a failing `lumen` server/hook surfaces as "lumen exited with status 1".
+
+**Measured behaviour (2026-12-03, this host):**
+| probe | result |
+|---|---|
+| `scripts/run hook session-start …` in an INDEXED project | exit 0, "Lumen index ready: 31818 files, 547930 chunks" |
+| same hook in an UNINDEXED temp project | exit 0, "No index yet — indexing in background" |
+| `scripts/run hook pre-tool-use …` (Bash, Bash-empty, Grep payloads) | exit 0 for all three |
+| `scripts/run stdio` with `initialize` and stdin held open (indexed AND unindexed) | exit 0, 248 bytes of reply |
+| `scripts/run stdio` when stdin reaches **EOF** right after `initialize` | **exit 1**, stderr `Error: server is closing: EOF` |
+
+**Root cause.** The MCP server exits **1** when its stdin reaches EOF instead of treating an EOF-closed
+session as a clean shutdown. Claude Code closes the server's stdin on session end/restart/compaction, so the
+warning appears intermittently — exactly the "from time to time" the operator reported. The hooks are fine;
+the index is fine; nothing is broken about the semantic search itself.
+
+**What this means.** It is benign-but-noisy behaviour in the upstream plugin, not a fault in this repository,
+in ory/lumen's CLI, or in the index. The fix belongs upstream (the stdio server should exit 0 on EOF and
+reserve non-zero for real errors) — tracked as a follow-up item, with the reproduction above as its evidence.
+
+**Silencing options (operator choice, one line each):**
+- Keep the capability and accept the benign warning: leave `"lumen@claude-plugins-official": true`.
+- Silence it and lose the plugin's MCP server: set that flag to `false` in `~/.claude-shared/settings.json`
+  and `~/.claude/settings.json`. The ory/lumen **CLI** (`lumen index` / `lumen search`) keeps working, and
+  D13 semantic search remains available through it.
+
+**Do not** chase this as a repo defect: there is no repo code that runs a command named `lumen`, and grepping
+the tracked tree for this message yields only this document.
