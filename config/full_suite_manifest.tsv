@@ -877,8 +877,8 @@ tests/install/test_round8.sh	sh	member	default	-	tests/install/run_all.sh	auto: 
 tests/install/test_round9.sh	sh	member	default	-	tests/install/run_all.sh	auto: run by tests/install/run_all.sh
 tests/install/test_security.sh	sh	member	default	-	tests/install/run_all.sh	auto: run by tests/install/run_all.sh
 tests/install/test_self_guard.sh	sh	member	default	-	tests/install/run_all.sh	auto: run by tests/install/run_all.sh
-tests/install/test_shell_state_patsub.sh	sh	member	default	-	tests/install/run_all.sh	auto: run by tests/install/run_all.sh
 tests/install/test_setup_script.sh	sh	member	default	-	tests/install/run_all.sh	auto: run by tests/install/run_all.sh
+tests/install/test_shell_state_patsub.sh	sh	member	default	-	tests/install/run_all.sh	auto: run by tests/install/run_all.sh
 tests/install/test_sigpipe.sh	sh	member	default	-	tests/install/run_all.sh	auto: invoked by tests/install/run_all.sh
 tests/install/test_stress_perf.sh	sh	member	heavy	-	tests/install/run_all.sh	auto: run by tests/install/run_all.sh
 tests/install/test_timeout_tty.sh	sh	member	heavy	-	tests/install/run_all.sh	auto: run by tests/install/run_all.sh
@@ -1116,9 +1116,12 @@ tests/test_run_full_suite_go_mutations.sh	sh	entry	heavy	bash	-	auto
 tests/test_run_full_suite_mutations.sh	sh	entry	heavy	bash	-	auto
 tests/test_run_full_suite_mutations_table.sh	sh	entry	heavy	bash	-	auto
 tests/test_verify_helix_deps_manifests.sh	sh	entry	default	bash	-	auto
+tests/testing/test_sync_issues_docs_flags.sh	sh	entry	default	bash	-	auto
+tests/testing/test_update_readme_doc_links.sh	sh	entry	default	bash	-	auto
 tests/token_efficiency/meta_test_token_efficiency.sh	sh	entry	heavy	bash	-	auto
 tests/token_efficiency/test_token_efficiency_integration.sh	sh	entry	default	bash	-	auto
 tests/token_efficiency/test_token_efficiency_unit.sh	sh	entry	default	bash	-	auto
+tests/update/reads_keys.sh	sh	excluded	-	-	-	UNREVIEWED: helper-like file; write `reason: <why>` or reclassify
 tests/update/run_all.sh	runall	entry	default	runall-members	-	auto: invokes 1 heavy member(s)
 tests/update/test_mutations.sh	sh	member	heavy	-	tests/update/run_all.sh	auto: invoked by tests/update/run_all.sh
 tests/update/test_unit.sh	sh	member	default	-	tests/update/run_all.sh	auto: invoked by tests/update/run_all.sh
