@@ -155,7 +155,8 @@ ENGINE="$(resolve_engine)"
 # --- stage 1: trackers ------------------------------------------------------
 if [ "$SKIP_TRACKERS" -eq 0 ]; then
     log "stage 1/3 trackers: sync db-to-md"
-    if ! out="$("$ENGINE" sync db-to-md --db "$DB_PATH" --out-dir "$DOCS_DIR" 2>&1)"; then
+    if ! out="$("$ENGINE" sync db-to-md --db "$DB_PATH" \
+            --out-issues "$DOCS_DIR/Issues.md" --out-fixed "$DOCS_DIR/Fixed.md" 2>&1)"; then
         printf '%s\n' "$out" >&2
         die 3 "stage 1 (sync db-to-md) failed"
     fi
