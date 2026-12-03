@@ -14,10 +14,21 @@ unmutated mirror must PASS first (control); a mutant whose anchor is absent or
 not unique is a runner failure (STALE), and a mutant that does not compile is a
 runner failure (BUILD-BROKEN), never counted as killed.
 
-Exit 0 only when the control passes and every mutant is killed.
+EQUIVALENT MUTANTS (declared, not deleted): a mutation can stop being
+observable when the engine's OWN design supersedes it. Those are declared in
+EQUIVALENT below with the measured reason, and are still applied and still run:
+a declared-equivalent mutant that SURVIVES is reported `EQUIVALENT` and does not
+fail the run, while one that the suite now KILLS is reported `STALE-EQUIVALENCE`
+and fails it (the declaration drifted, so it must be re-examined, never left
+silently true). Deleting such a mutant would hide the fact; declaring it keeps
+the evidence visible.
+
+Exit 0 only when the control passes, every mutant is killed, and every
+declared-equivalent mutant still survives.
 
 Usage: python3 -I created_at_mutation_runner.py [--only NAME[,NAME...]] [--list] [--keep]
-Evidence: one line per mutant on stdout, `KILLED|SURVIVED|STALE|BUILD-BROKEN <name> ...`.
+Evidence: one line per mutant on stdout,
+`KILLED|SURVIVED|EQUIVALENT|STALE|STALE-EQUIVALENCE|BUILD-BROKEN <name> ...`.
 Evidence class: gate-logic / unit (section 11.4.289) — the real engine tests on
 real SQLite files.
 """
@@ -35,6 +46,8 @@ RUN = "^(TestCON339_|TestRestoreCreatedAt)"
 
 _spec = importlib.util.spec_from_file_location("states_mutation_runner",
                                                os.path.join(HERE, "states_mutation_runner.py"))
+if _spec is None or _spec.loader is None:
+    raise SystemExit("states_mutation_runner.py not importable next to this runner: " + HERE)
 _base = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(_base)
 build_mirror, apply = _base.build_mirror, _base.apply
@@ -67,10 +80,8 @@ MUTANTS = [
      "\t\tif _, ok := snap[k]; !ok {\n\t\t\tsnap[k] = v\n",
      "\t\tif false {\n\t\t\tsnap[k] = v\n",
      "the caller's snapshot is dropped (a Markdown move Issues->Fixed loses created_at)"),
-    ("md-to-db-sync-passes-nil", PKG + "/sync.go",
-     "replaceDocumentWithSnapshot(db, \"Fixed\", items, segs, snap)",
-     "replaceDocumentWithSnapshot(db, \"Fixed\", items, segs, nil)",
-     "sync md-to-db takes no snapshot across its two transactions"),
+    # md-to-db-sync-passes-nil moved to EQUIVALENT below (the atomic
+    # multi-document rebuild superseded the two-transaction plumbing).
     ("lookup-no-exact", PKG + "/db.go",
      "\tif v, ok := s[createdAtKey(id, loc, rep)]; ok {\n",
      "\tif v, ok := s[createdAtKey(id, loc, rep)]; ok && false {\n",
@@ -155,12 +166,33 @@ MUTANTS = [
 ]
 
 
+# (name, file relative to the module, exact old text, new text, measured reason)
+# A mutant here is applied and run exactly like a MUTANTS entry; its survival is
+# EXPECTED and is reported, never counted as a gap. Declared when the engine's own
+# design makes the mutation unobservable, so no test CAN kill it.
+EQUIVALENT = [
+    ("md-to-db-sync-passes-nil", PKG + "/sync.go",
+     "\tsnap, err := takeCreatedAtSnapshot(db)\n",
+     "\tsnap, err := createdAtSnapshot{}, error(nil)\n",
+     (
+         "sync md-to-db hands the rebuild no snapshot of its own. Measured: the whole "
+         "CON339+RestoreCreatedAt suite PASSES with an empty snapshot (10.7 s), because "
+         "replaceDocumentsAtomic takes its OWN snapshot inside the single rebuild "
+         "transaction, before replacing either document, so a single-writer run cannot "
+         "distinguish. The only observable difference is a row DELETED between sync's "
+         "pre-read and that transaction (a concurrent writer); that window is pinned at "
+         "the seam by TestCON339_CallerSnapshotReachesTheInsert and by "
+         "md-to-db-ignores-prior, which kills the caller-snapshot merge itself."
+     )),
+]
+
+
 def run_tests(module_copy):
     env = dict(os.environ, GOPROXY="off", GOFLAGS=os.environ.get("GOFLAGS", ""))
     p = subprocess.run(["go", "test", "-count=1", "-run", RUN, "./" + PKG + "/"],
                        cwd=module_copy, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
-                       text=True, timeout=1800)
-    failed = [l.strip() for l in p.stdout.splitlines() if l.startswith("--- FAIL") or l.startswith("FAIL\t")]
+                       text=True, timeout=1800, check=False)
+    failed = [ln.strip() for ln in p.stdout.splitlines() if ln.startswith(("--- FAIL", "FAIL\t"))]
     buildfail = "[build failed]" in p.stdout or "[setup failed]" in p.stdout
     return p.returncode, failed, buildfail, p.stdout
 
@@ -173,10 +205,12 @@ def main():
     a = ap.parse_args()
     if a.list:
         for m in MUTANTS:
-            print("%s\t%s\t%s" % (m[0], m[1], m[4]))
+            print(f"{m[0]}\t{m[1]}\t{m[4]}")
+        for m in EQUIVALENT:
+            print(f"{m[0]}\t{m[1]}\tEQUIVALENT: {m[4]}")
         return 0
-    only = set(x for x in a.only.split(",") if x)
-    unknown = only - set(m[0] for m in MUTANTS)
+    only = {x for x in a.only.split(",") if x}
+    unknown = only - {m[0] for m in MUTANTS} - {m[0] for m in EQUIVALENT}
     if unknown:
         print("unknown mutant(s): " + ",".join(sorted(unknown)))
         return 2
@@ -196,22 +230,45 @@ def main():
             mc = build_mirror(os.path.join(work, name))
             err = apply(mc, rel, old, new)
             if err:
-                print("STALE %s: %s" % (name, err))
+                print(f"STALE {name}: {err}")
                 rc = 1
                 continue
             code, failed, buildfail, out = run_tests(mc)
             if code == 0:
                 survived += 1
                 rc = 1
-                print("SURVIVED %s (%s)" % (name, intent))
+                print(f"SURVIVED {name} ({intent})")
             elif buildfail:
                 rc = 1
-                print("BUILD-BROKEN %s (a mutant must compile to count as killed):\n%s" % (name, out[-2000:]))
+                print(f"BUILD-BROKEN {name} (a mutant must compile to count as killed):\n{out[-2000:]}")
             else:
                 killed += 1
-                tests = sorted(set(f.split()[2] for f in failed if f.startswith("--- FAIL")))
-                print("KILLED %s (%s) by %s" % (name, intent, ",".join(tests) or "package FAIL"))
-        print("SUMMARY killed=%d survived=%d verdict=%s" % (killed, survived, "PASS" if rc == 0 else "FAIL"))
+                tests = sorted({f.split()[2] for f in failed if f.startswith("--- FAIL")})
+                print(f"KILLED {name} ({intent}) by {",".join(tests) or "package FAIL"}")
+        equivalent = 0
+        for name, rel, old, new, reason in EQUIVALENT:
+            if only and name not in only:
+                continue
+            mc = build_mirror(os.path.join(work, name))
+            err = apply(mc, rel, old, new)
+            if err:
+                print(f"STALE-EQUIVALENCE {name}: anchor is gone ({err}); re-examine the declaration")
+                rc = 1
+                continue
+            code, failed, buildfail, out = run_tests(mc)
+            if buildfail:
+                rc = 1
+                print(f"STALE-EQUIVALENCE {name}: declared equivalent, but it no longer compiles:\n{out[-2000:]}")
+            elif code != 0:
+                rc = 1
+                tests = sorted({f.split()[2] for f in failed if f.startswith("--- FAIL")})
+                print(f"STALE-EQUIVALENCE {name}: declared equivalent, but the suite now kills it "
+                      f"by {",".join(tests) or "package FAIL"}; re-examine the declaration")
+            else:
+                equivalent += 1
+                print(f"EQUIVALENT {name} (survival is expected: {reason})")
+        print(f"SUMMARY killed={killed} survived={survived} equiv={equivalent} "
+              f"verdict={'PASS' if rc == 0 else 'FAIL'}")
         return rc
     finally:
         if a.keep:
