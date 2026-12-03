@@ -38,3 +38,31 @@ The Pi extension `~/.pi/agent/extensions/pi-constitution.ts` was FIXED on 2026-1
 
 ## Host facts
 `/` was at 100% (893M free) at 11:12 and is at ~70% (≈470G free) at 17:00 after the reclamation pass; all agent working data lives under `/mnt/DATA7TB/helix-work/`. Host load ~66 during the cycle (Lumen bulk index kept running by D13). Disk-heavy suites must run one at a time.
+
+## REV 7 ADDENDUM — 2026-12-03 18:10 UTC (state after the verification wave)
+- `main` = **669614e9**, all 9 upstreams CURRENT (`RESULT: every upstream carries the sha -- exit 0`).
+- Also landed since rev 6: `6dc28dc7` manifest census 1079→1114 rows (+35, −0, 0 dup, guide resynced);
+  `6d62aa1b` pi-constitution detection now uses `node:fs` instead of `pi.exec("test"/"grep"/"readlink")`
+  (a gated/failed probe used to produce the false "submodule missing" prompt);
+  `669614e9` temp-hygiene round-4 test precision (no_leak 8/0, sweep guard 66/0).
+- `--verify-manifest` now exits 3 on ONE problem only: the excluded-set lock diff
+  (`tests/jev_live/lib.sh`, `tests/jev_live/run_matrix.sh`, `tests/pi-constitution/lib.sh`).
+  Accepting an excluded-set change is a **rostered human** act (§11.4.240 / D5) and was deliberately NOT forged.
+- **`setup.sh` round-4 VERIFIED (independent agent, machine evidence)**: C1 PASS (a bad `--ref`
+  now refuses BEFORE `git submodule add`, so the pre-existing repo's committed + uncommitted files
+  survive; exit 3, `.gitmodules` absent), I1 PASS (foreign content never has its script executed;
+  exit 3 and undone), I2 PASS (a block whose `@` pointer dangles is replaced), I3 PASS (standalone
+  clone updated but its gitlink NOT staged), I4 PASS-with-residual (`--wait`, honest "not verified",
+  no concurrent lumen index; residual: no capability probe of the writer's `--wait`, and the failure
+  message omits exits 2/4). Suite `tests/install/test_setup_script.sh` = 570 PASS / 2 FAIL on BOTH
+  runs; both failures are t22 running the REAL hook installer, whose `post_update_hook.sh` fails three
+  gates that already fail in that worktree (`CM-HELIX-DEPS-MANIFEST-PRESENT` BLIND,
+  `CM-PR-DELIVERY-ACCOUNT-NAME-FREE` at `CHANGELOG.md:17`, `CM-FULL-SUITE-MANIFEST-COMPLETE`);
+  round 4 touched none of them (`git diff --name-only 17f2f9a0..HEAD -- scripts/gates config/full_suite_manifest.tsv CHANGELOG.md` → 0 lines). Setup correctly reports FAILED/exit 5.
+- **claude_toolkit**: J-09b committed on branch `task/j09b-resolver-parity` (**a49fba1**, 48 files) to stop
+  loss; the parent gitlink is deliberately NOT bumped (the commit is not on the toolkit's `main` and must not
+  be pointed at until it lands there).
+- **Known workaround, remove after restart**: `submodules/constitution/` exists as an EMPTY
+  placeholder (only `README.md`, locally ignored via `.git/info/exclude`) so the OLD in-memory extension
+  in an already-running Pi session stops prompting. It holds no checkout and no governance files. Delete it
+  once every session runs the fixed extension: `rm -rf "${PWD:?}/submodules/constitution"`.
