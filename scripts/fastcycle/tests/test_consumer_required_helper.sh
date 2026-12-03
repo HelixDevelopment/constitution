@@ -706,6 +706,51 @@ else
   done
 fi
 
+echo "=== Part 5: the helper is git-env hermetic (the line-23 scrub; the sweep param/unset mutants)"
+# The helper's line 23 clears the caller's repository-locating git variables (list = CL_GIT_SCRUB_VARS of
+# scripts/lib/constitution_layout.sh) and then clears its own loop variable, so a caller that exported GIT_DIR reaches
+# the consumer-data guard with no inherited repository. Both of those unset statements are enumerated by the sweep's
+# `param` site class of test_consumer_required_mutations.sh; this leg is what kills a mutant that drops either one
+# (before it existed the two line-23 sites were reported UNCOVERED by the sweep's cheap check).
+GE_C="$W/gitenv/consumer"
+GE_T="$(mk_layout "$GE_C")" || bad "git-env layout setup failed"
+if [ -n "${GE_T:-}" ]; then
+  : >"$GE_C/docs/present.db"
+  GE="$(dirname "$GE_T")/gitenv_test.sh"
+  cat >"$GE" <<'EOF'
+#!/bin/sh
+GIT_DIR=/hostile/gitdir; GIT_WORK_TREE=/hostile/worktree; GIT_INDEX_FILE=/hostile/index
+GIT_PREFIX=hostile/prefix; GIT_COMMON_DIR=/hostile/common; GIT_OBJECT_DIRECTORY=/hostile/objects
+GIT_ALTERNATE_OBJECT_DIRECTORIES=/hostile/alternates; GIT_NAMESPACE=hostile-ns
+GIT_SHALLOW_FILE=/hostile/shallow; GIT_GRAFT_FILE=/hostile/graft
+GIT_REPLACE_REF_BASE=hostile-replace; GIT_NO_REPLACE_OBJECTS=1
+GIT_QUARANTINE_PATH=/hostile/quarantine; GIT_INTERNAL_SUPER_PREFIX=hostile-super
+GE_NAMES="GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_NAMESPACE GIT_SHALLOW_FILE GIT_GRAFT_FILE GIT_REPLACE_REF_BASE GIT_NO_REPLACE_OBJECTS GIT_QUARANTINE_PATH GIT_INTERNAL_SUPER_PREFIX"
+export GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_NAMESPACE GIT_SHALLOW_FILE GIT_GRAFT_FILE GIT_REPLACE_REF_BASE GIT_NO_REPLACE_OBJECTS GIT_QUARANTINE_PATH GIT_INTERNAL_SUPER_PREFIX
+for _gv_n in $GE_NAMES; do eval "_gv_v=\${$_gv_n-<unset>}"; printf 'BEFORE %s=[%s]\n' "$_gv_n" "$_gv_v"; done
+. "$(dirname "$0")/lib/consumer_required.sh"
+for _gv_n in $GE_NAMES; do eval "_gv_v=\${$_gv_n-<unset>}"; printf 'AFTER %s=[%s]\n' "$_gv_n" "$_gv_v"; done
+printf 'AFTER _ge_v=[%s]\n' "${_ge_v-<unset>}"
+fc_require_consumer docs/present.db
+echo "BODY RAN"
+EOF
+  for sh in $SHELLS; do
+    o="$W/out5"
+    "$sh" "$GE" >"$o" 2>&1; rc=$?
+    nb=$(grep -c '^BEFORE ' "$o"); nu=$(grep -c '^BEFORE .*\[<unset>\]' "$o")
+    na=$(grep -c '^AFTER [A-Z_]*=\[<unset>\]$' "$o")
+    case $nb$nu in 140) needle=1 ;; *) needle=0 ;; esac
+    if [ "$needle" = 1 ] && [ "$rc" = 0 ] && grep -q '^BODY RAN$' "$o" && [ "$na" = 14 ] \
+       && grep -q '^AFTER _ge_v=\[<unset>\]$' "$o"; then
+      ok "[$sh] git-env hermetic: the 14 GIT_* names exported by the caller are cleared by the helper's scrub, and the loop variable _ge_v is unset (needle: 14 BEFORE lines, none unset)"
+    elif [ "$needle" = 0 ]; then
+      bad "[$sh] git-env hermetic: the fixture is broken (needle: $nb BEFORE lines, $nu of them unset; want 14 and 0)"
+    else
+      bad "[$sh] git-env hermetic: rc $rc, still set after the helper: [$(grep '^AFTER ' "$o" | grep -v '\[<unset>\]' | tr '\n' ' ')]"
+    fi
+  done
+fi
+
 echo "SUMMARY: $P pass / $F fail / $S skip${SKIPPED:+ (skipped:$SKIPPED)}"
 [ "$F" -eq 0 ] || exit 1
 [ "$P" -gt 0 ] || exit 1
