@@ -2526,74 +2526,6 @@ Vehicle ids before re-mint: CON-120 (rounds 1 to 3), then CON-128 (rounds 4 and 
 
 Relayed operator decision, 2026-11-11 (record docs/operator_decisions/2026-11-11_relayed_decisions.md): decision 2: status Queued -> In progress (the vehicle is in flight). No fix claimed (section 11.4.290).
 
-## CON-159 — CON-158 census wording overstates coverage: every decision point matched by the closed operator list, not every decision point
-
-**Status:** Ready for testing
-**Type:** Task
-**Severity:** Low
-**Created-By:** Claude Sonnet 5.5 (fsfix6 lander subagent)
-**Reproduction:** reproduced-host-fixture — REPRODUCED — surface host-only — evidence `docs/qa/con159_census_wording_2026_11_11.txt` — red-command `bash scripts/validation/test_decision_mutant_census_wording_r1_regression.sh` — green-command `bash scripts/validation/test_decision_mutant_census_wording_r1_regression.sh (same command on the fixed tree)` — env `clone of main fc57ad0c; Linux 7.0.0, git 2.53.0, Python 3.14.4, bash 5.3.9(1)-release` — signature `NOT ok tool docstring still says it enumerates EVERY decision point` — updated 2026-11-11T12:36:29Z — by `AI (Claude Sonnet 5.5, CON-159..162 follow-up subagent fu_a)`
-**Investigation:** root-cause-found-with-evidence — root-cause `the census tool docstring, the meta-test header and the CON-158 text were written as if the closed operator list covered every decision point; the operator list is closed (see the tool's Operators section)` — evidence `docs/qa/con159_census_wording_2026_11_11.txt` — updated 2026-11-11T12:36:29Z — by `AI (Claude Sonnet 5.5, CON-159..162 follow-up subagent fu_a)`
-
-Review finding m1 (minor, process-doc, parent CON-158). The CON-158 body and commit 02e681a6 say enumerate_decision_mutants.py enumerates every decision point of meta_test_verification.sh and closes the class. It covers only decision points its closed list of single-edit operators matches. Reviewer mutants Y1, Y2, Y8, Y9 and Y10 are real decision-point mutants the operators do not generate (all five killed by existing tests, so nothing is unguarded today). Fix: reword the tracker text and commit-derived docs to every decision point matched by the closed operator list; optionally add operators for if-condition negation and awk field shifts. Follow-up of the independent Opus review of the fsfix round-6 vehicle (verdict GO-with-follow-ups, 0 critical, 0 important, 3 minor, 4 nit; review record docs/qa/review_fsfix6_round6_2026_11_11.md). Registered under section 11.4.276(G.2) for the next iteration. Status Ready for testing: a fix is claimed and is PROVISIONAL-DONE (section 11.4.290) until its own verification job passes (tail sentence corrected at landing, review nit n4).
-
-Superseded verification wording (replaced on 2026-11-16, it names no scheduled job): job: re-run the new guard in a clean checkout of the landing commit (expect pass=4 fail=0) and the manifest check (MANIFEST-OK) -- checks: the three wording checks and three paired mutants; optional extra operators NOT added -- layer: host-only (class floor: runtime for a test item) -- target: host, repo checkout -- artifact: commit e51a8686 -- due: next full-suite run. Review: independent Opus review of the fu_a vehicle, verdict GO-with-follow-ups (record docs/qa/review_fu_a_2026_11_11.md; follow-ups registered as their own items). Not VERIFIED-DONE.
-
-Verification job scheduled on 2026-11-16 (operator decision of 2026-11-16, section 11.4.290(1)): the line below runs the green-command of the item's Reproduction record. No scheduler registry exists in this repository, so this line and its due date are the schedule; that any automation runs it on that date is UNCONFIRMED.
-
-**Verification:** provisional (section 11.4.290) -- job: bash scripts/validation/test_decision_mutant_census_wording_r1_regression.sh -- checks: scripts/validation/test_decision_mutant_census_wording_r1_regression.sh fail=0 -- layer: host-only -- target: host, repo checkout -- artifact: main -- due: 2026-11-30
-
-## CON-160 — EP2V does not pin stash_index_unpatched True vs None and no fixture makes git fail (reviewer mutants Y12, Y14 survive)
-
-**Status:** Ready for testing
-**Type:** Task
-**Severity:** Low
-**Created-By:** Claude Sonnet 5.5 (fsfix6 lander subagent)
-**Reproduction:** reproduced-host-fixture — REPRODUCED — surface host-only — evidence `docs/qa/con160_stash_index_unpatched_2026_11_11.txt` — red-command `bash scripts/fastcycle/tests/test_custody_sweep_stash_patch_r22_regression.sh with reviewer mutant Y12 applied to custody_sweep.py (54 ok, 0 NOT ok: survives)` — green-command `bash scripts/fastcycle/tests/test_custody_sweep_stash_index_unpatched_r23_regression.sh (Y12 and Y14 killed)` — env `clone of main fc57ad0c; Linux 7.0.0, git 2.53.0, Python 3.14.4, bash 5.3.9(1)-release` — signature `Y12 survives r22 functional checks incl. EP2V` — updated 2026-11-11T12:37:41Z — by `AI (Claude Sonnet 5.5, CON-159..162 follow-up subagent fu_a)`
-**Investigation:** root-cause-found-with-evidence — root-cause `EP2V only matches the message text; nothing pinned the True/False/None value of stash_index_unpatched or a git failure; source is correct (test-instrumentation)` — evidence `docs/qa/con160_stash_index_unpatched_2026_11_11.txt` — updated 2026-11-11T12:37:41Z — by `AI (Claude Sonnet 5.5, CON-159..162 follow-up subagent fu_a)`
-
-Review finding m2 (minor, test-instrumentation, parent CON-146). EP2V checks only that the refusal message names index (staged) content. Mutant Y12 (rc==1 returns None instead of True) and mutant Y14 (final return None becomes False, a git failure reads as no index content) both survive r22 (90/0). The verdict stays REFUSED either way, so this is message precision, not safety. Fix: assert index_unpatched=True in EP2V, and add a git-failure fixture (a PATH shim making git diff --quiet ^1 ^2 return 128) asserting index_unpatched=None; both must kill Y12 and Y14. Follow-up of the independent Opus review of the fsfix round-6 vehicle (verdict GO-with-follow-ups, 0 critical, 0 important, 3 minor, 4 nit; review record docs/qa/review_fsfix6_round6_2026_11_11.md). Registered under section 11.4.276(G.2) for the next iteration. Status Ready for testing: a fix is claimed and is PROVISIONAL-DONE (section 11.4.290) until its own verification job passes (tail sentence corrected at landing, review nit n4).
-
-Superseded verification wording (replaced on 2026-11-16, it names no scheduled job): job: re-run the new guard in a clean checkout of the landing commit (expect pass=5 fail=0) and the manifest check (MANIFEST-OK) -- checks: five axes (IDX WT EQ NONE GITF) and four paired mutants (Y12 Y14 Y15 Y16) killed; source unchanged -- layer: host-only (class floor: runtime for a test item) -- target: host, repo checkout -- artifact: commit c6a32f61 -- due: next full-suite run. Review: independent Opus review of the fu_a vehicle, verdict GO-with-follow-ups (record docs/qa/review_fu_a_2026_11_11.md; follow-ups registered as their own items). Not VERIFIED-DONE.
-
-Verification job scheduled on 2026-11-16 (operator decision of 2026-11-16, section 11.4.290(1)): the line below runs the green-command of the item's Reproduction record. No scheduler registry exists in this repository, so this line and its due date are the schedule; that any automation runs it on that date is UNCONFIRMED.
-
-**Verification:** provisional (section 11.4.290) -- job: bash scripts/fastcycle/tests/test_custody_sweep_stash_index_unpatched_r23_regression.sh -- checks: scripts/fastcycle/tests/test_custody_sweep_stash_index_unpatched_r23_regression.sh fail=0 -- layer: host-only -- target: host, repo checkout -- artifact: main -- due: 2026-11-30
-
-## CON-161 — host_report probe_thread_headroom arithmetic and thr-is-None guard have no canon-runnable test (reviewer mutants Y4, Y5, Y6 survive)
-
-**Status:** Ready for testing
-**Type:** Task
-**Severity:** Low
-**Created-By:** Claude Sonnet 5.5 (fsfix6 lander subagent)
-**Reproduction:** reproduced-host-fixture — REPRODUCED — surface host-only — evidence `docs/qa/con161_probe_thread_headroom_2026_11_11.txt` — red-command `bash scripts/fastcycle/tests/test_host_report_thread_limit_r1_regression.sh with reviewer mutants Y4/Y5 applied to host_report.py (pass=45 fail=0, survives)` — green-command `bash scripts/fastcycle/tests/test_host_report_probe_thread_headroom_r2_regression.sh (same mutants: killed)` — env `clone of main fc57ad0c; Linux 7.0.0, git 2.53.0, Python 3.14.4, bash 5.3.9(1)-release` — signature `Y4 and Y5 SURVIVED r1 pass=45 fail=0` — updated 2026-11-11T12:36:39Z — by `AI (Claude Sonnet 5.5, CON-159..162 follow-up subagent fu_a)`
-**Investigation:** root-cause-found-with-evidence — root-cause `no canon-runnable test pinned probe_thread_headroom's arithmetic or its thr-is-None guard; r1 pins only the soft limit read. Y6 not measured by me (r1 hung under that mutant, killed)` — evidence `docs/qa/con161_probe_thread_headroom_2026_11_11.txt` — updated 2026-11-11T12:36:39Z — by `AI (Claude Sonnet 5.5, CON-159..162 follow-up subagent fu_a)`
-
-Review finding m3 (minor, test-instrumentation, pre-existing, outside round 6, CON-147 neighbourhood). Y4 (per_job = headroom), Y5 (headroom = ulim - 1) and Y6 (drop the thr is None guard, giving an uncaught TypeError in host_report.py limits) survive the only test that runs in a canon checkout (host_report r1, 45/0); test_host_limits_red.sh SKIPs outside a consumer layout. The source is correct today. Fix: a canon fixture pinning thread_headroom, threads_per_job_probed and reason=unmeasured when FC_GUARD_THREADS is unset and ps fails; optionally widen the census host_report scope to the probe. Follow-up of the independent Opus review of the fsfix round-6 vehicle (verdict GO-with-follow-ups, 0 critical, 0 important, 3 minor, 4 nit; review record docs/qa/review_fsfix6_round6_2026_11_11.md). Registered under section 11.4.276(G.2) for the next iteration. Status Ready for testing: a fix is claimed and is PROVISIONAL-DONE (section 11.4.290) until its own verification job passes (tail sentence corrected at landing, review nit n4).
-
-Superseded verification wording (replaced on 2026-11-16, it names no scheduled job): job: re-run the new guard in a clean checkout of the landing commit (expect pass=6 fail=0) and the manifest check (MANIFEST-OK) -- checks: six cases and five paired mutants (Y4 Y5 Y6 Y9 Y10) killed -- layer: host-only (class floor: runtime for a test item) -- target: host, repo checkout -- artifact: commit 4bbc4310 -- due: next full-suite run. Review: independent Opus review of the fu_a vehicle, verdict GO-with-follow-ups (record docs/qa/review_fu_a_2026_11_11.md; follow-ups registered as their own items). Not VERIFIED-DONE.
-
-Verification job scheduled on 2026-11-16 (operator decision of 2026-11-16, section 11.4.290(1)): the line below runs the green-command of the item's Reproduction record. No scheduler registry exists in this repository, so this line and its due date are the schedule; that any automation runs it on that date is UNCONFIRMED.
-
-**Verification:** provisional (section 11.4.290) -- job: bash scripts/fastcycle/tests/test_host_report_probe_thread_headroom_r2_regression.sh -- checks: scripts/fastcycle/tests/test_host_report_probe_thread_headroom_r2_regression.sh fail=0 -- layer: host-only -- target: host, repo checkout -- artifact: main -- due: 2026-11-30
-
-## CON-162 — fsfix6 review nits: census timeout kill misses timeout's process groups, ledger KILLED-key staleness, porcelain git diff in stash_index_unpatched, vehicle items left Queued
-
-**Status:** Ready for testing
-**Type:** Task
-**Severity:** Low
-**Created-By:** Claude Sonnet 5.5 (fsfix6 lander subagent)
-**Reproduction:** reproduced-host-fixture — REPRODUCED — surface host-only — evidence `docs/qa/con162_census_nits_2026_11_11.txt` — red-command `bash scripts/validation/test_enumerate_decision_mutants_r2_regression.sh on the pre-fix tool (n1 leftover processes)` — green-command `bash scripts/validation/test_enumerate_decision_mutants_r2_regression.sh (same command on the fixed tool)` — env `clone of main fc57ad0c; Linux 7.0.0, git 2.53.0, Python 3.14.4, bash 5.3.9(1)-release` — signature `n1: run_bounded timeout left [timeout, sleep] alive in the run session` — updated 2026-11-11T12:36:39Z — by `AI (Claude Sonnet 5.5, CON-159..162 follow-up subagent fu_a)`
-**Investigation:** root-cause-found-with-evidence — root-cause `n1: GNU timeout calls setpgid so its group differs from the run's; killpg(p.pid) misses it, the session id is kept so kill_session finds it. n2: the stale check only looked at generated keys. n3 not reproduced; n4 not acted (see evidence)` — evidence `docs/qa/con162_census_nits_2026_11_11.txt` — updated 2026-11-11T12:36:39Z — by `AI (Claude Sonnet 5.5, CON-159..162 follow-up subagent fu_a)`
-
-Review nits n1 to n4. n1: the census run_bounded kills its own process group on timeout, but GNU timeout starts a new process group, so children can run up to 125 s into the next mutant (host load only). n2: a ledger entry is STALE only when its key is no longer generated; an entry whose mutant is later KILLED (equivalence proof now false) is accepted silently; flag it stale. n3: stash_index_unpatched uses porcelain git diff --quiet, subject to diff.ignoreSubmodules and external drivers; use git diff-tree --quiet ^1 ^2. n4: the 13 vehicle items stay Queued while fix rounds run; consider In progress for CON-146, CON-147, CON-158. Follow-up of the independent Opus review of the fsfix round-6 vehicle (verdict GO-with-follow-ups, 0 critical, 0 important, 3 minor, 4 nit; review record docs/qa/review_fsfix6_round6_2026_11_11.md). Registered under section 11.4.276(G.2) for the next iteration. Status Ready for testing: a fix is claimed and is PROVISIONAL-DONE (section 11.4.290) until its own verification job passes (tail sentence corrected at landing, review nit n4).
-
-Superseded verification wording (replaced on 2026-11-16, it names no scheduled job): job: re-run the new guard in a clean checkout of the landing commit (expect pass=4 fail=0) and the manifest check (MANIFEST-OK) -- checks: n1 and n2 fixed with guard + three mutants + an end-to-end census run; n3 NOT reproduced and NOT fixed; n4 NOT acted -- layer: host-only (class floor: runtime for a test item) -- target: host, repo checkout -- artifact: commit 2249f21a -- due: next full-suite run. Review: independent Opus review of the fu_a vehicle, verdict GO-with-follow-ups (record docs/qa/review_fu_a_2026_11_11.md; follow-ups registered as their own items). Not VERIFIED-DONE.
-
-Verification job scheduled on 2026-11-16 (operator decision of 2026-11-16, section 11.4.290(1)): the line below runs the green-command of the item's Reproduction record. No scheduler registry exists in this repository, so this line and its due date are the schedule; that any automation runs it on that date is UNCONFIRMED.
-
-**Verification:** provisional (section 11.4.290) -- job: bash scripts/validation/test_enumerate_decision_mutants_r2_regression.sh -- checks: scripts/validation/test_enumerate_decision_mutants_r2_regression.sh fail=0 -- layer: host-only -- target: host, repo checkout -- artifact: main -- due: 2026-11-30
-
 ## CON-163 — fk_index_patch.py: REUSED could reuse a damaged runner (whole-tree + launcher check), duplicate list anchors were not refused, stale .partial kept, corrupt-receipt error did not name --force
 
 **Status:** Queued
@@ -3076,78 +3008,6 @@ Verification job scheduled on 2026-11-16 (operator decision of 2026-11-16, secti
 
 **Verification:** provisional (section 11.4.290) -- job: bash scripts/fastcycle/tests/test_host_report_probe_thread_headroom_r2_regression.sh; sh scripts/fastcycle/tests/test_host_report_probe_thread_headroom_r2_regression.sh -- checks: scripts/fastcycle/tests/test_host_report_probe_thread_headroom_r2_regression.sh fail=0 -- layer: host-only -- target: host, repo checkout -- artifact: main -- due: 2026-11-30
 
-## CON-217 — CON-162 follow-up: pin the section 11.4.263 refusal of kill_session for sid 0, 1, negative and non-int (reviewer mutant RG survives)
-
-**Status:** Ready for testing
-**Type:** Task
-**Severity:** Low
-**Reproduction:** reproduced-host-fixture — REPRODUCED — surface host-only — evidence `docs/qa/con216_220_fu_a_followups_2026_11_11.txt` — red-command `bash <pre-change test_enumerate_decision_mutants_r2_regression.sh> against a copy of the tool with RG applied` — green-command `bash scripts/validation/test_enumerate_decision_mutants_r2_regression.sh` — env `host fixture; Linux 7.0.0, bash 5.3.9, python 3.14.4` — signature `mutant RG (if not isinstance(sid, int):) survives the r2 test rc 0` — updated 2026-11-11T15:08:14Z — by `AI (Claude Opus 5.5, fixer fix216)`
-**Investigation:** root-cause-found-with-evidence — root-cause `no test called kill_session with a refused sid, so the section 11.4.263 refusal was carried only by the code` — evidence `docs/qa/con216_220_fu_a_followups_2026_11_11.txt` — updated 2026-11-11T15:08:14Z — by `AI (Claude Opus 5.5, fixer fix216)`
-
-Parent: CON-162 (n1). Review finding m2 (minor, test-instrumentation). kill_session in scripts/validation/enumerate_decision_mutants.py refuses a non-int sid or sid <= 1 with ValueError before any signal, but no test asserts it; reviewer mutant RG (drop the sid <= 1 refusal) survives the r2 test 4/0. Under section 11.4.263(C) the test, not only the code, must carry the guard. Fix: in the r2 driver call kill_session(1), kill_session(0), kill_session(-5) and kill_session('7') with os.kill patched to record-and-refuse (unit scope, so a mutated guard can never signal anything), asserting ValueError and zero recorded kills; RG as the paired mutant. Follow-up of the independent Opus review of the fu_a vehicle (CON-159..CON-162; verdict GO-with-follow-ups, 0 critical, 0 important, 3 minor, 4 nit; record docs/qa/review_fu_a_2026_11_11.md). Registered under section 11.4.276(G.2) for the next iteration. Status at landing: Ready for testing; a fix is claimed and is PROVISIONAL-DONE (section 11.4.290) until its own verification job passes; not VERIFIED-DONE.
-
-Fix note (fix216, 2026-11-11): test_enumerate_decision_mutants_r2_regression.sh now calls kill_session(1), kill_session(0), kill_session(-5) and kill_session('7') with os.kill replaced by a record-and-refuse stub (restored afterwards), asserting ValueError for each and zero recorded signals; reviewer mutant RG (drop the sid <= 1 refusal) is adopted verbatim as paired mutant RG_drop_sid_le_1_refusal. RED: RG survived the pre-change r2 test (rc 0, 4/0). GREEN: r2 18 checks + 7 mutants pass, RG killed. Evidence docs/qa/con216_220_fu_a_followups_2026_11_11.txt.
-
-Superseded verification wording (replaced on 2026-11-16, it names no scheduled job): job: bash scripts/validation/test_enumerate_decision_mutants_r2_regression.sh on main after landing -- checks: pass=7 fail=0, RG killed -- layer: gate-logic (test-instrumentation, unit scope with a stubbed os.kill) -- target: host, repo checkout -- artifact: commit that lands the fix216 change -- due: next full-suite run.
-
-Verification job scheduled on 2026-11-16 (operator decision of 2026-11-16, section 11.4.290(1)): the line below runs the test the item's own line named. No scheduler registry exists in this repository, so this line and its due date are the schedule; that any automation runs it on that date is UNCONFIRMED.
-
-**Verification:** provisional (section 11.4.290) -- job: bash scripts/validation/test_enumerate_decision_mutants_r2_regression.sh -- checks: scripts/validation/test_enumerate_decision_mutants_r2_regression.sh fail=0 -- layer: host-only -- target: host, repo checkout -- artifact: main -- due: 2026-11-30
-
-## CON-218 — CON-162 follow-up: test the STALE-on-KILLED wiring in main() of the decision-mutant census (reviewer mutant RI survives)
-
-**Status:** Ready for testing
-**Type:** Task
-**Severity:** Low
-**Reproduction:** reproduced-host-fixture — REPRODUCED — surface host-only — evidence `docs/qa/con216_220_fu_a_followups_2026_11_11.txt` — red-command `bash <pre-change test_enumerate_decision_mutants_r2_regression.sh> against a copy of the tool with RI applied` — green-command `bash scripts/validation/test_enumerate_decision_mutants_r2_regression.sh` — env `host fixture; Linux 7.0.0, bash 5.3.9, python 3.14.4` — signature `mutant RI (if False and is_stale_killed(...)) survives the r2 test rc 0` — updated 2026-11-11T15:08:14Z — by `AI (Claude Opus 5.5, fixer fix216)`
-**Investigation:** root-cause-found-with-evidence — root-cause `the r2 test called is_stale_killed directly and never drove main(), so the call site that bumps STALE was untested` — evidence `docs/qa/con216_220_fu_a_followups_2026_11_11.txt` — updated 2026-11-11T15:08:14Z — by `AI (Claude Opus 5.5, fixer fix216)`
-
-Parent: CON-162 (n2). Review finding m3 (minor, test-instrumentation). The r2 test calls is_stale_killed directly; the call site in main() of scripts/validation/enumerate_decision_mutants.py that bumps res[STALE] (and so the exit code) has only the author's one-off end-to-end evidence (docs/qa/con162_census_nits_2026_11_11.txt). Reviewer mutant RI (call site becomes if False and ...) survives 4/0. Fix: drive main() on a scratch target whose single mutant is killed and planted in a temp ledger (or factor the classification loop), asserting the STALE line and exit 1; RI as the paired mutant. Follow-up of the independent Opus review of the fu_a vehicle (CON-159..CON-162; verdict GO-with-follow-ups, 0 critical, 0 important, 3 minor, 4 nit; record docs/qa/review_fu_a_2026_11_11.md). Registered under section 11.4.276(G.2) for the next iteration. Status at landing: Ready for testing; a fix is claimed and is PROVISIONAL-DONE (section 11.4.290) until its own verification job passes; not VERIFIED-DONE.
-
-Fix note (fix216, 2026-11-11): the r2 driver now runs the REAL main() of scripts/validation/enumerate_decision_mutants.py on a synthetic target (a temp git root holding scripts/syn.sh, its test and a ledger entry for its one nz_flip mutant, which the test kills), asserting the STALE line ('mutant is KILLED') and return 1; control: the same run without the ledger entry returns 0 with no STALE line. Reviewer mutant RI (the call site made if False and ...) is adopted verbatim as RI_stale_call_site_off. RED: RI survived the pre-change r2 test (rc 0). GREEN: RI killed. Evidence docs/qa/con216_220_fu_a_followups_2026_11_11.txt.
-
-Superseded verification wording (replaced on 2026-11-16, it names no scheduled job): job: bash scripts/validation/test_enumerate_decision_mutants_r2_regression.sh on main after landing -- checks: pass=7 fail=0, RI killed -- layer: gate-logic (real main() on a synthetic target) -- target: host, repo checkout -- artifact: commit that lands the fix216 change -- due: next full-suite run.
-
-Verification job scheduled on 2026-11-16 (operator decision of 2026-11-16, section 11.4.290(1)): the line below runs the test the item's own line named. No scheduler registry exists in this repository, so this line and its due date are the schedule; that any automation runs it on that date is UNCONFIRMED.
-
-**Verification:** provisional (section 11.4.290) -- job: bash scripts/validation/test_enumerate_decision_mutants_r2_regression.sh -- checks: scripts/validation/test_enumerate_decision_mutants_r2_regression.sh fail=0 -- layer: host-only -- target: host, repo checkout -- artifact: main -- due: 2026-11-30
-
-## CON-219 — CON-159 follow-up: the census wording guard only matches the three historical phrases (reviewer mutant RH survives)
-
-**Status:** Ready for testing
-**Type:** Task
-**Severity:** Low
-**Reproduction:** reproduced-host-fixture — REPRODUCED — surface host-only — evidence `docs/qa/con216_220_fu_a_followups_2026_11_11.txt` — red-command `checks() of the pre-change wording guard on a copy of the tool with RH applied` — green-command `bash scripts/validation/test_decision_mutant_census_wording_r1_regression.sh` — env `host fixture; Linux 7.0.0, bash 5.3.9, python 3.14.4` — signature `the wording guard returns 0 on 'enumerates all decision points'` — updated 2026-11-11T15:08:14Z — by `AI (Claude Opus 5.5, fixer fix216)`
-**Investigation:** root-cause-found-with-evidence — root-cause `the wording guard matched only the three historical phrases` — evidence `docs/qa/con216_220_fu_a_followups_2026_11_11.txt` — updated 2026-11-11T15:08:14Z — by `AI (Claude Opus 5.5, fixer fix216)`
-
-Parent: CON-159. Review nit n1 (test-instrumentation). test_decision_mutant_census_wording_r1_regression.sh rejects only the three exact historical overstatements; a re-overstatement in other words (reviewer mutant RH: docstring 'enumerates the decision points' becomes 'enumerates all decision points') passes 4/0. Acceptable for a wording guard; optional fix: also require the scope sentence (not that every decision point is covered) to be present, with RH as the paired mutant. Follow-up of the independent Opus review of the fu_a vehicle (CON-159..CON-162; verdict GO-with-follow-ups, 0 critical, 0 important, 3 minor, 4 nit; record docs/qa/review_fu_a_2026_11_11.md). Registered under section 11.4.276(G.2) for the next iteration. Status at landing: Ready for testing; a fix is claimed and is PROVISIONAL-DONE (section 11.4.290) until its own verification job passes; not VERIFIED-DONE.
-
-Fix note (fix216, 2026-11-11): test_decision_mutant_census_wording_r1_regression.sh now pins the docstring's accurate scope sentences (whitespace normalised: 'enumerates the decision points of a fixed set of target scripts that are matched by its closed list of single-edit operators' and 'not that every decision point is covered') and rejects any '(enumerates|covers|mutates|generates) (all|every|each) decision point' wording, case-insensitive. The reviewer's suggestion alone (require the scope sentence) would not have killed RH, since RH keeps that sentence; the pin of the first sentence does. Reviewer mutant RH adopted verbatim (RH_enumerates_all) plus M4 (scope sentence reworded). RED: the pre-change guard passed RH (rc 0). GREEN: 6 checks, 5 mutants killed. Evidence docs/qa/con216_220_fu_a_followups_2026_11_11.txt.
-
-Superseded verification wording (replaced on 2026-11-16, it names no scheduled job): job: bash scripts/validation/test_decision_mutant_census_wording_r1_regression.sh on main after landing -- checks: pass=6 fail=0 -- layer: gate-logic (wording guard over the real files) -- target: host, repo checkout -- artifact: commit that lands the fix216 change -- due: next full-suite run.
-
-Verification job scheduled on 2026-11-16 (operator decision of 2026-11-16, section 11.4.290(1)): the line below runs the test the item's own line named. No scheduler registry exists in this repository, so this line and its due date are the schedule; that any automation runs it on that date is UNCONFIRMED.
-
-**Verification:** provisional (section 11.4.290) -- job: bash scripts/validation/test_decision_mutant_census_wording_r1_regression.sh -- checks: scripts/validation/test_decision_mutant_census_wording_r1_regression.sh fail=0 -- layer: host-only -- target: host, repo checkout -- artifact: main -- due: 2026-11-30
-
-## CON-220 — CON-162 follow-up: decide whether a ledger key whose mutant is KILLED-TIMEOUT is flagged STALE
-
-**Status:** Ready for testing
-**Type:** Task
-**Severity:** Low
-**Reproduction:** reproduced-host-fixture — REPRODUCED — surface host-only — evidence `docs/qa/con216_220_fu_a_followups_2026_11_11.txt` — red-command `bash scripts/validation/test_enumerate_decision_mutants_r2_regression.sh (new KILLED-TIMEOUT check) on the pre-fix tool` — green-command `bash scripts/validation/test_enumerate_decision_mutants_r2_regression.sh` — env `host fixture; Linux 7.0.0, bash 5.3.9, python 3.14.4` — signature `is_stale_killed('KILLED-TIMEOUT', key in ledger) returns False` — updated 2026-11-11T15:08:14Z — by `AI (Claude Opus 5.5, fixer fix216)`
-**Investigation:** root-cause-found-with-evidence — root-cause `is_stale_killed tested verdict == KILLED only, while the census counts KILLED-TIMEOUT as a kill` — evidence `docs/qa/con216_220_fu_a_followups_2026_11_11.txt` — updated 2026-11-11T15:08:14Z — by `AI (Claude Opus 5.5, fixer fix216)`
-
-Parent: CON-162 (n2). Review nit n2. is_stale_killed in scripts/validation/enumerate_decision_mutants.py tests verdict == KILLED only; the census counts KILLED-TIMEOUT as a kill elsewhere, so a false equivalence proof passes silently when the mutant hangs. Fix: either flag KILLED-TIMEOUT as STALE too (with a test and paired mutant), or record in the script why a timeout is not a refutation (load-induced timeouts). Follow-up of the independent Opus review of the fu_a vehicle (CON-159..CON-162; verdict GO-with-follow-ups, 0 critical, 0 important, 3 minor, 4 nit; record docs/qa/review_fu_a_2026_11_11.md). Registered under section 11.4.276(G.2) for the next iteration. Status at landing: Ready for testing; a fix is claimed and is PROVISIONAL-DONE (section 11.4.290) until its own verification job passes; not VERIFIED-DONE.
-
-Fix note (fix216, 2026-11-11): decision taken: a ledger key whose mutant is KILLED-TIMEOUT is STALE too. An equivalent mutant behaves like the original, and the original's test finished inside the same budget (the control needle), so a timeout either refutes the proof or leaves it unconfirmed (a load-induced timeout); either way the entry is re-examined, never passed silently (fail closed). is_stale_killed and the module docstring say so. Test: two new r2 checks (KILLED-TIMEOUT with and without a ledger entry) and paired mutant M4_stale_ignores_timeout (the pre-fix KILLED-only classifier). RED: the KILLED-TIMEOUT check failed on the pre-fix tool. GREEN: r2 pass, M4 killed; selftest 24/0; test_enumerate_decision_mutants.sh 13/0. Not run: the full census over the real targets (heavy); a ledger entry that now hits a load-induced timeout would show as STALE, which is the intended fail-closed outcome. Evidence docs/qa/con216_220_fu_a_followups_2026_11_11.txt.
-
-Superseded verification wording (replaced on 2026-11-16, it names no scheduled job): job: bash scripts/validation/test_enumerate_decision_mutants_r2_regression.sh on main after landing, then the census run with every target -- checks: r2 pass=7 fail=0; census stale=0 -- layer: gate-logic -- target: host, repo checkout -- artifact: commit that lands the fix216 change -- due: next full-suite run.
-
-Verification job scheduled on 2026-11-16 (operator decision of 2026-11-16, section 11.4.290(1)): the line below runs the test the item's own line named; the census run with every target is not scheduled. No scheduler registry exists in this repository, so this line and its due date are the schedule; that any automation runs it on that date is UNCONFIRMED.
-
-**Verification:** provisional (section 11.4.290) -- job: bash scripts/validation/test_enumerate_decision_mutants_r2_regression.sh -- checks: scripts/validation/test_enumerate_decision_mutants_r2_regression.sh fail=0 -- layer: host-only -- target: host, repo checkout -- artifact: main -- due: 2026-11-30
-
 ## CON-221 — CON-162 n3 own item: stash_index_unpatched uses porcelain git diff --quiet (diff.ignoreSubmodules, external drivers) instead of plumbing git diff-tree
 
 **Status:** Queued
@@ -3354,23 +3214,6 @@ Fix (vehicle/fix235, operator decision 2026-11-11 relayed: fail closed): excl_ac
 Verification job scheduled on 2026-11-16 (operator decision of 2026-11-16, section 11.4.290(1)): the line below runs the self-test (section 37) and the paired mutant L3 the item's text names. No scheduler registry exists in this repository, so this line and its due date are the schedule; that any automation runs it on that date is UNCONFIRMED.
 
 **Verification:** provisional (section 11.4.290) -- job: bash tests/test_run_full_suite.sh; bash tests/test_run_full_suite_mutations.sh L3 -- checks: tests/test_run_full_suite.sh fail=0; L3 killed=1 survived=0 -- layer: host-only -- target: host, repo checkout -- artifact: main -- due: 2026-11-30
-
-## CON-236 — Full-suite mutation harness runs a duplicate mutant id twice instead of refusing it
-
-**Status:** Ready for testing
-**Type:** Task
-**Severity:** Low
-**Created-By:** AI (lander fu_c, Opus 5.5)
-**Reproduction:** reproduced-host-fixture — REPRODUCED — surface host-only — evidence `docs/qa/fix235/con236_repro_red_green_2026_11_11.txt` — red-command `(cd <scratch copy with a second M3 row> && bash tests/test_run_full_suite_mutations.sh M3)` — green-command `bash tests/test_run_full_suite_mutations_table.sh` — env `host scratch copy of commit 24bdca78, stand-in self-test (harness loop only)` — signature `two "killed M3" lines and exit 0 for one table holding M3 twice` — updated 2026-11-11T15:09:19Z — by `AI (fixer vehicle/fix235, Opus 5.5)`
-**Investigation:** root-cause-found-with-evidence — root-cause `the harness reads the MUTANTS table row by row and never checks that ids are unique` — evidence `docs/qa/fix235/con236_repro_red_green_2026_11_11.txt` — updated 2026-11-11T15:09:19Z — by `AI (fixer vehicle/fix235, Opus 5.5)`
-
-Parent: CON-189. Source: independent review docs/qa/review_fu_c_2026_11_11.md F-F (nit, test hygiene). tests/test_run_full_suite_mutations.sh has no check for duplicate mutant ids, so a row whose id repeats an existing one runs silently twice and prints two result lines with the same id; the reviewer hit it with Z7 (and Z4) while adding own mutants. Reproduce first (section 11.4.292): add a duplicate-id row in a scratch copy and record that both run. Acceptance (test-first, section 11.4.224): the harness refuses duplicate ids with a non-zero exit before running any mutant, with a test and a paired mutant.
-
-Fix (vehicle/fix235): the harness computes the duplicate ids of its MUTANTS table and, when any exist, prints FAIL mutant table: duplicate mutant id(s) and exits 2 before the baseline or any mutant runs (also when the duplicate is not among the selected ids). Test-first: new tests/test_run_full_suite_mutations_table.sh (manifest row heavy/auto), RED on the unfixed harness (8 case checks failed), GREEN after the fix; its paired mutant (the check line removed) is killed (8 case checks fail). Evidence: docs/qa/fix235/con236_repro_red_green_2026_11_11.txt. Independent review (docs/qa/review_fix235_2026_11_11.md): GO-with-follow-ups. Status Ready for testing (PROVISIONAL-DONE, section 11.4.290): not verified-done.
-
-Verification job scheduled on 2026-11-16 (operator decision of 2026-11-16, section 11.4.290(1)): the line below runs the green-command of the item's Reproduction record. No scheduler registry exists in this repository, so this line and its due date are the schedule; that any automation runs it on that date is UNCONFIRMED.
-
-**Verification:** provisional (section 11.4.290) -- job: bash tests/test_run_full_suite_mutations_table.sh -- checks: tests/test_run_full_suite_mutations_table.sh fail=0 -- layer: host-only -- target: host, repo checkout -- artifact: main -- due: 2026-11-30
 
 ## CON-237 — tests/test_consumer_required_helper.sh fails when run directly under dash (bash shebang, sourced bash library scripts/lib/safe_rm.sh: Bad substitution); decide fix or document
 
