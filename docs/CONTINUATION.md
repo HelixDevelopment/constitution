@@ -2,8 +2,8 @@
 
 | Field | Value |
 |---|---|
-| Revision | 6 |
-| Written | 2026-12-03 17:15 UTC |
+| Revision | 7 |
+| Written | 2026-12-03 22:29 UTC |
 | Status | active |
 | Mandates | §12.10 continuation, §11.4.131 session-resumption |
 
@@ -100,3 +100,53 @@ running agent (`scripts/fastcycle/tests/test_consumer_required_*.sh` — the har
 - CON-615: §12.9 is cited 4× in `Constitution.md` with NO heading — authoring the missing rule is an
   operator act; only a proposal may be produced autonomously.
 - CON-602/606/613/614/625/626 per the intake report's "Needs the OPERATOR" list.
+
+## REV 9 — 2026-12-04 00:40 UTC (overnight cycle, second stretch)
+`main` = **4c46a50e**, **all 9 upstreams CURRENT**. Backlog: **598 items**, `validate: OK`. Nothing
+uncommitted except work owned by three running agents (two bug-audit batches and the env-read/ledger job).
+
+### Landed since rev 8 — the release is now code-complete
+- **The bootstrap trio is done and on `main`**: `scripts/update.sh` (`f0fcc609`), `scripts/setup.sh` +
+  `scripts/install.sh` (`7503b594`). Both reviews reproduced a data-loss defect first: update.sh destroyed an
+  uncommitted edit to an `assume-unchanged` file while printing "local changes kept"; setup.sh deleted a
+  pre-existing repository (committed AND untracked files) on a bad `--ref`. Proofs: `docs/qa/update-rev3/`,
+  `docs/qa/setup-rev4/`.
+- `90747ade` **sync_issues_docs stage 1 was dead** — it called `workable-items sync db-to-md --out-dir`, a flag
+  that subcommand does not have, so the whole §11.4.12/.53/.60 chain never reached the summaries. Fixed, plus a
+  contract guard that asks the REAL binary (a stubbed engine cannot catch a flag-contract defect), mutation killed.
+- `f281d0f3` README **doc-link table** generated from each document's own revision header (§11.4.57/.212).
+- `4c46a50e` **§11.4.44 headers on Issues.md and Fixed.md** — parser-safe and generator-preserved (both proved on
+  copies first). `update_readme_doc_links.sh --check` is now rc 0 for the first time.
+- `0bde982a` **CON-618 model-segment switch, DEFAULT OFF** (canon shape untouched; flipping is an operator amendment).
+- `fa638396` **my duplicate badge tool deleted** and its premise retracted (D25) — `scripts/badges/compute_badges.sh`
+  already existed and is what `CM-BADGE-SELF-VALIDATED` validates.
+- `5f5f4c54`…`276b7137` **`doc_revision_bump.sh`** (the §11.4.44 script the canon names and this repo never had),
+  the **§11.4.261 zero-findings sweep + ratchet** (was "artifact missing", now PASS), the **engine CON-313**
+  evidence-chain fix, and the canonical **badge-computer metric test** (52/0, lethal mutant).
+- `3f23df86` setup.sh residuals; `3b277436` fastcycle mutation precondition (full sweep **46/46 killed, RC=0**).
+- `5d31d82d` **v73.5 changelog** (142 commits, grouped, with a corrections/limits section); `6ba254e6` nine-item
+  bug audit (**7 closed**, 2 held at Ready-for-testing because §11.4.292 forbids VERIFIED closure on an
+  unreproduced record); `2a79f0be` CON-633 guides; `51236ecf` **release runbook**; `3c259eeb` **D27**; `a6d18248`
+  MASTER_TODO state.
+- Decisions **D22–D27** recorded, including D26: my `git reset --hard` destroyed uncommitted work and made a
+  commit message describe work its tree no longer contained — now banned on a dirty tree, and commit messages
+  go through `-F <file>` because backticks in a double-quoted `-m` have bitten this repo twice.
+
+### Gate state
+badge self-validated PASS · zero-findings sweep PASS · zero-findings ratchet PASS (1311 = ceiling, zero headroom
+— so tonight's work must not add findings) · gate-ledger ratchet PASS (391 unimplemented < 394) · escape ratchet
+honest `BASELINE SKIP operator_decision_pending` · manifest down to the **excluded-set lock only** ·
+`tests/update` full scenario sweep **UNCONFIRMED** (does not finish inside a 1 500 s bound on this host) ·
+§11.4.40 heavy retest **NOT RUN**.
+
+### Release v73.5: three operator acts, in order (`docs/qa/release-runbook.md`)
+1. `bash scripts/run_full_suite.sh --verify-manifest --accept-excluded-change <rostered-id>` — the suite
+   REFUSES to start until a rostered human accepts the excluded set; forging it is the bluff the lock prevents.
+2. `TMPDIR=/tmp bash scripts/run_full_suite.sh --include-heavy` — the §11.4.40 retest (TMPDIR choice justified
+   by D27: 17 ms vs 277 ms for a trivial SQLite WAL write, and >300 s blocks in the engine tests on that mount).
+3. `bash scripts/tag_and_release.sh helixconstitution-v73.5` then push with `--tags`. No manual badge edit is
+   needed: the badge computer reads the version from the tag.
+
+### Still owed to the operator
+PR creation (fine-grained-token lifetime, org-wide), the §11.4.209 independent reviews (D20 bans the aliases),
+CON-629 (escape-ratchet ceiling), CON-630 (verifier-seam ledger row), CON-615 (the §12.9 text has no heading).
