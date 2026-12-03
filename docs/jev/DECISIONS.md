@@ -158,3 +158,31 @@ with uncommitted work present destroys work that has no recovery path.
 **Repair.** The changelog was regenerated from `git log` (142 commits), the fixture fix re-applied, the two
 database items re-created (CON-629, CON-630), and the two guide updates are re-owed as a tracked item rather
 than quietly forgotten. `WORK_LOG.md` records the incident so the next session does not repeat it.
+
+## D27 — D17 relocation covers large scratch, NOT sqlite-backed tooling (2026-12-03)
+
+**Evidence.** Two independent measurements, same host, same shell:
+
+| probe | `/tmp` (root fs) | `/mnt/DATA7TB/helix-work/tmp` (D17) |
+|---|---|---|
+| `sqlite3 p.db "pragma journal_mode=wal; create table x(a); insert into x values(1);"` | **17 ms** | **277 ms** (≈16×) |
+| `go test -run TestRestoreCreatedAt`, from the engine audit | **9.5 s** | **blocked >300 s** inside `openDB` → `db.Exec(schema)` (goroutine dump captured) |
+
+**Decision.** D17's relocation stays in force for what it was created for — large, sync-light scratch data
+(recordings, corpora, agent artefacts, build output) that must not fill `/`. It does NOT extend to sqlite-backed
+tooling, and `TMPDIR` for any test or tool that hammers a SQLite file should stay on the fast local filesystem
+until CON-632's root cause is found.
+
+**Why not just "always use the fast disk".** `/` has finite space and filling it wedges the whole host (that is
+why D17 exists); the mount has space but its sync latency is an order of magnitude worse. Neither extreme is a
+default, so the split is by workload: bulk bytes to the big slow disk, random-sync latency-sensitive work to the
+fast small one.
+
+**Consequence for the tooling.** The engine tests in this cycle were run with `TMPDIR=/tmp` and that is recorded
+in the evidence rather than presented as a full-mount result. CON-632 carries the measurement and the open root
+cause — the 16× is consistent with the >300 s block but does not by itself explain a 30× amplification, which is
+why the cause stays UNCONFIRMED rather than guessed.
+
+**Exit path.** Once CON-632 is root-caused, revisit: if the amplification is a mount/filesystem property we can
+work around (e.g. `O_DIRECT`-hostile WAL, directory sync policy), document the workaround and re-measure; if it is
+a bug in a tool, fix the tool.
