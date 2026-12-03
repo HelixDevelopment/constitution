@@ -1,0 +1,31 @@
+# zero_findings_ratchet.tsv — §11.4.261(C) MONOTONE-DECREASING ratchet snapshot.
+# Schema (parsed by scripts/gates/cm_zero_findings_monotone_ratchet.sh):
+#   <class>	<max-count>          per-class ceiling
+#   TOTAL	<max-count>            ceiling on the SUM of all per-class counts
+# Comment and blank lines are inert.
+#
+# Provenance (§11.4.6, no hand-picked numbers): EVERY value below is the
+# per-class count emitted by `scripts/audit/zero_findings_sweep.sh
+# --summary-only` on the day this snapshot landed — the §11.4.135 / §11.4.224(E)
+# brownfield-adoption pattern (day one is GREEN by construction, and the
+# ceiling may only SHRINK; raising a value requires an explicit, reviewable
+# commit that states why the backlog legitimately grew).
+#
+# Consumer data (not constitutional literals): this repository's own measured
+# brownfield inventory. A consuming project regenerates this file from ITS OWN
+# sweep run — never copied from here.
+#
+# A class absent from this file tolerates ZERO findings (the gate's implicit
+# ceiling); every class the sweep can currently emit is therefore listed
+# explicitly, including the two measured at zero on the adoption day.
+shortcoming	5
+gap	177
+weak_spot	174
+danger_zone	16
+todo_fixme_placeholder	137
+skipped_test	0
+bluff	0
+unresolved_item	566
+divergent_stale_orphan	18
+uncatalogued_antipattern	218
+TOTAL	1311
