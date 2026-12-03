@@ -1124,7 +1124,7 @@ tests/testing/test_update_readme_doc_links.sh	sh	entry	default	bash	-	auto
 tests/token_efficiency/meta_test_token_efficiency.sh	sh	entry	heavy	bash	-	auto
 tests/token_efficiency/test_token_efficiency_integration.sh	sh	entry	default	bash	-	auto
 tests/token_efficiency/test_token_efficiency_unit.sh	sh	entry	default	bash	-	auto
-tests/update/reads_keys.sh	sh	excluded	-	-	-	UNREVIEWED: helper-like file; write `reason: <why>` or reclassify
+tests/update/reads_keys.sh	sh	excluded	-	-	-	reason: tool: reads the git-read capture sites ($(...)/(...) around a g call) out of a target script for the update suite's sc_reads_census and to regenerate the READS.md keys; it takes a FILE argument and prints TSV, so a bare run is not a test
 tests/update/run_all.sh	runall	entry	default	runall-members	-	auto: invokes 1 heavy member(s)
 tests/update/test_mutations.sh	sh	member	heavy	-	tests/update/run_all.sh	auto: invoked by tests/update/run_all.sh
 tests/update/test_unit.sh	sh	member	default	-	tests/update/run_all.sh	auto: invoked by tests/update/run_all.sh
