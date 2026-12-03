@@ -186,3 +186,40 @@ why the cause stays UNCONFIRMED rather than guessed.
 **Exit path.** Once CON-632 is root-caused, revisit: if the amplification is a mount/filesystem property we can
 work around (e.g. `O_DIRECT`-hostile WAL, directory sync policy), document the workaround and re-measure; if it is
 a bug in a tool, fix the tool.
+
+## D28 — reviews run on every provider/model at our disposal, not only Claude (operator authorisation 2026-12-04)
+
+**Operator instruction, verbatim intent (relayed interactively 2026-12-04):** "Do all reviews using our current
+model and dedicated skilled independent agents you spawn for this purpose! Make sure we can do reviews not just
+by Claude but by any other Providers and Models we have at our current disposal for the project!"
+
+**What this changes.** Until now every landing of this cycle carried `PROVISIONAL: independent review OWED (D20)`
+because §11.4.209 pins reviews to Opus-xhigh (Sonnet fallback) and D20 forbids the claude-native aliases. The
+operator now authorises doing those reviews with **whatever providers and models are actually available**, spawned
+as dedicated, independent review agents.
+
+**What this does NOT change.** D20 stands — the claude aliases stay untouched. So the §11.4.209 *substrate* is
+still unavailable, and this decision is an **operator-authorised substitution**, not a claim of compliance with
+that anchor. Every review verdict produced under D28 is labelled with the substrate that actually produced it, and
+§11.4.209's own honesty rule applies unchanged: a verdict is never presented as if it ran on Opus.
+
+**Substrate available on this host (measured, not assumed — `~/.pi/agent/models.json` + `auth.json` provider
+names only, no secrets read):**
+
+| provider | model id | note |
+|---|---|---|
+| `fcm-groq` | `openai/gpt-oss-120b` | strong general model, remote inference |
+| `fcm-nvidia` | `nvidia/nemotron-3-ultra-550b-a55b` | strongest available; remote |
+| `fcm-openrouter` | `nvidia/nemotron-3-ultra-550b-a55b:free` | second path to the same class of model |
+| `fcm-kilo` | `reflection/beam-free` | independent third opinion |
+| `fcm-cloudflare` | `@cf/openai/gpt-oss-120b` | fourth path, useful as a cross-check |
+| `helixllm-coder`, `helixagent` | local qwen2.5-coder 3B, helixagent-* | local; weakest, used only where a cheap check suffices |
+
+**Rules adopted.**
+1. Every review of a non-trivial change is dispatched to **at least two providers**, and the reviewers are
+   independent of the author (a fresh agent per review, never the implementer).
+2. The verdict records `substrate: <provider>/<model>` so a reader can see it was not Opus and can re-run it.
+3. A GO from a substituted substrate is **sufficient to land** (that is what the operator authorised) but is
+   labelled `REVIEW: GO (substrate<opus)`, and a NO-GO blocks exactly as a canon review would.
+4. The §11.4.209 Opus verdict remains OWED in the ledger as a *different, stronger* gate; satisfying D28 does not
+   mark it satisfied. This keeps the distinction honest instead of collapsing the two.
