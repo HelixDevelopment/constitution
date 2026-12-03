@@ -84,3 +84,28 @@ consent modes in a hermetic fixture constitution); gate `CM-AGENT-TYPE-LABEL`.
 - Known limits (honest residuals): a bind mount of a user config directory is invisible to the symlink-resolving refusal (UNCONFIRMED by experiment); the refusal runs once before generation, so a path component swapped for a symlink between the check and the write (check-to-write race) is not caught; `$XDG_CONFIG_HOME/claude` and other platforms' user directories are not protected; the comparison is case-sensitive, so on a case-insensitive file system (the macOS default) `~/.CLAUDE/agents` is not refused. These two (XDG/other platforms, case-insensitive file systems) are tracked as follow-up work, not fixed in this change.
 - A `branch_pattern:` track whose mount HEAD does not match the pattern (for example `feature/*` with the mount on `hotfix/x`) is now reported and treated as unresolved: no files for the HEAD's branch are generated and the track's existing files are kept (review round 3, R3-5; test I20).
 - Open operator question (§11.4.66): everything under `/root` is refused, so the root user cannot install into a project below its own home, while a normal user can (review round 4 ruling).
+
+## Model-segment switch (CON-618, added 2026-12-03)
+
+`config/agent_label.conf` declares `AGENT_LABEL_MODEL_NAMES`, and the installer reads that ONE declaration
+rather than carrying its own default.
+
+- `false` (**shipped**): every generated type keeps the model segment, `T<N>-<branch>-<model>-<effort>` — the
+  shape canon §11.4.182 extension (8) pins.
+- `true`: non-opus types may omit the model segment; opus keeps it, because §11.4.209/§11.4.211 pin the opus
+  substrate for reviews and merge-conflict resolution.
+
+The switch was introduced DEFAULT OFF rather than changing behaviour, because changing it would contradict the
+anchoring canon and silently alter four consumers at once; that is a canon amendment (§12.9 / CON-615), which the
+operator owns. See `docs/scripts/guard-track-branch-label.md` for the full comparison table and rationale.
+
+### Prune interaction
+
+Pruning is driven by `--models` / `--efforts` filters and by the declared-track set, both of which are unaffected
+by the switch: a file is pruned only when its track is no longer declared AND its model/effort fall inside the
+run's filter. Under `true`, a non-opus type without a model segment is matched by the track+branch parse rather
+than the model token, which is why the fixture for the gate's prune cases now carries a copy of
+`config/agent_label.conf` — without it the gate fails closed on the missing declaration and every mutant would
+"fail" for the wrong reason.
+
+**Last verified with the switch:** 2026-12-03, `PASS=316 FAIL=0` under the shipped default, `main` at `6ba254e6`.

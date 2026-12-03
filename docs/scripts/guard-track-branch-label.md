@@ -188,3 +188,42 @@ Tests: `scripts/hooks/test_guard_agent_type_label.sh` (36 cases); gate
 **Last verified:** 2026-07-26 (Rev 2 doc-sync for the §11.4.182 EXTENSION 5-field
 label; guard exit-code matrix re-verified on this checkout — 3/4/5/6-field format
 accept → 0, alias-mismatch → 2, no-label → 2, non-agent passthrough → 0).
+
+## Model-segment switch (CON-618, added 2026-12-03)
+
+The generated agent TYPE name is `T<N>-<sanitised-branch>-<model>-<effort>`. Canon §11.4.182 extension (8)
+pins that shape, and four consumers enforce it: this guard hook, the frontmatter checker, the installer's
+prune logic, and `CM-AGENT-TYPE-LABEL`. CON-618 asked for the model segment to become optional.
+
+**Resolution: the switch exists, and its default keeps today's shape.** `config/agent_label.conf` is the single
+declaration point:
+
+| value | generated type name | when to use |
+|---|---|---|
+| `AGENT_LABEL_MODEL_NAMES=false` (**shipped default**) | the model segment is present for **every** type — `T<N>-<branch>-<model>-<effort>` | today, and for anyone whose review/merge substrate depends on reading the model off the type name |
+| `AGENT_LABEL_MODEL_NAMES=true` | the model segment is **omitted for non-opus types** and **kept for opus** | only after a canon amendment lands; §11.4.209/§11.4.211 make the opus substrate a hard pin, so opus never loses its segment |
+
+Why the default is OFF rather than ON: flipping it by default would contradict the anchoring canon and change
+four consumers' behaviour for every project, and authoring that change is a canon amendment (§12.9 / CON-615),
+which is the operator's to make — not an agent's. The switch gives the mechanism at zero cost to anyone who does
+not flip it, and the gate cross-checks the declaration against the generator's built-in fallback so the two can
+never drift while the decision is pending.
+
+### What this hook does under each value
+
+- `false`: the hook behaves exactly as the pre-switch hook did — the alias/model/effort derivation is unchanged
+  and every legacy label form (3-, 4- and 5-field) is still accepted, with an honest `?` where a value cannot be
+  resolved.
+- `true`: the hook accepts a type name that omits the model segment **for non-opus types**, and still requires it
+  whenever the type's model is `opus`.
+
+Either way the switch never turns a missing value into a guessed one: `?` stays `?`.
+
+### Test coverage
+
+`scripts/hooks/test_guard_agent_type_label.sh` → `PASS=44 FAIL=0` (both switch polarities and the opus
+exception), `scripts/multitrack/test_gen_agent_label_defs.sh` → `PASS=105 FAIL=0` (M06/M07/M08 prove the
+default output is byte-identical to the pre-switch output), `scripts/multitrack/test_install_agent_label_defs.sh`
+→ `PASS=316 FAIL=0`.
+
+**Last verified with the switch:** 2026-12-03, switch at its shipped default (`false`), `main` at `6ba254e6`.
