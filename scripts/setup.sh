@@ -142,7 +142,9 @@
 #    constitution's agent_carriers.list) with the inheritance block (top of an existing file, after a leading BOM;
 #    nothing overwritten), verifies, and only after a successful verdict runs CodeGraph init/sync THROUGH the
 #    constitution's writer entry scripts/codegraph/codegraph_safe.sh (never stock `codegraph init .`) and `lumen index .`
-#    when those tools exist.
+#    when those tools exist. `git submodule add` is never run over an existing path (it would ADOPT it); the one exception is a
+#    PROVABLY EMPTY directory (no entry at all, hidden ones included), which holds no data to protect: it is removed with rmdir and
+#    used for the submodule. The writer entry's own usage is probed for --wait before it is run.
 #      curl -fsSL https://raw.githubusercontent.com/HelixDevelopment/HelixConstitution/main/scripts/setup.sh | bash
 #      curl -fsSL <URL> | bash -s -- --dry-run          (bootstrap flags: bash scripts/setup.sh --bootstrap --help)
 #    Mode choice: --bootstrap forces bootstrap (scripts/install.sh does the same through the PRIVATE variable
@@ -195,9 +197,12 @@ Run it from anywhere inside the git project you want to bind to the Constitution
      rewritten); only files setup wrote are staged (plus the constitution gitlink, and only when .gitmodules declares that path);
   5. validates everything and prints a verdict;
   6. only after a successful verdict: CodeGraph init/sync through <constitution>/scripts/codegraph/codegraph_safe.sh (when
-     codegraph is installed, run with --wait so its own result is read; stock codegraph init/sync is never run) and `lumen index .`
+     codegraph is installed: its own usage is probed first, and --wait is passed only when that usage lists it, so its exit code is the
+     result of the run; a writer whose usage has no --wait is run without it and its detached run is never called finished; stock
+     codegraph init/sync is never run) and `lumen index .`
      (when lumen is installed, and never while a detached codegraph indexer is still running). Indexing problems are warnings.
-It never pushes, never commits and never forces anything. It deletes nothing that was already there and never adds a submodule over an existing path; only when an install it just
+It never pushes, never commits and never forces anything. It deletes nothing that was already there and never adds a submodule over an existing path; the ONE exception is a
+provably empty directory, which holds no data and is used for the submodule (anything inside it keeps the refusal); only when an install it just
 started fails half-way does it remove exactly what that run created (the half-added submodule entry), so a retry starts clean.
 Content it brings in is checked to be the Helix Constitution before any of its scripts runs; if it is not, the install that run made is undone.
 
@@ -337,6 +342,17 @@ hs_refuse_dash() { case "$2" in -*) printf 'setup.sh: %s value starts with "-": 
 # layout: is DIR a constitution checkout? (file test only: used for the mode choice and the "this is the constitution
 # repository itself" refusal)
 hs_is_const_dir() { [ -f "$1/Constitution.md" ] && [ -f "$1/CLAUDE.md" ]; }
+# hs_dir_is_empty DIR — 0 only when DIR is PROVABLY empty: a directory (not a link) whose listing SUCCEEDS and shows no entry at all
+# (hidden entries included). A listing that fails (no read permission, vanished, not a directory) proves nothing and is NOT empty. Used
+# for the one case where an existing path carries no data to protect (review of scripts/setup.sh, residual 1, section 11.4.201: refusing
+# an EMPTY directory was a false refusal, not a safety measure).
+hs_dir_is_empty() {
+  local d="$1" out="" rc=0
+  [ -d "$d" ] && [ ! -L "$d" ] || return 1
+  out="$(ls -A -- "$d" 2>/dev/null)" || rc=$?
+  [ "$rc" -eq 0 ] || return 1
+  [ -z "$out" ]
+}
 # IDENTITY (S3): the two files alone are not enough (a project's own Constitution.md + CLAUDE.md pass that test); the
 # Helix header in the first lines of CLAUDE.md or Constitution.md is the marker. Used for every "is this OUR constitution" decision.
 hs_is_helix_const() {
@@ -633,18 +649,46 @@ hs_cg_busy() {
   done
   return 1
 }
+# hs_cg_has_wait WRITER — sets HS_CG_WAIT (yes | no | unreadable) and HS_CG_WAIT_NOTE from WRITER's OWN usage text (`bash WRITER --help`),
+# never from its name, version or a guess (section 11.4.99 / 11.4.201): --wait is what makes its exit code the RESULT of the run, so a
+# writer that does not document the flag must not be run as if it did (review of scripts/setup.sh, residual 2a).
+hs_cg_has_wait() {
+  local out="" rc=0
+  HS_CG_WAIT="unreadable"; HS_CG_WAIT_NOTE="its --help printed nothing"
+  out="$(hs_to 60 bash "$1" --help </dev/null 2>&1)" || rc=$?
+  if [ -z "$out" ]; then HS_CG_WAIT_NOTE="its --help printed nothing (exit $rc), so whether it has --wait could not be read"; return 1; fi
+  case "$out" in
+    *--wait*) HS_CG_WAIT="yes"; HS_CG_WAIT_NOTE="its usage lists --wait"; return 0 ;;
+  esac
+  HS_CG_WAIT="no"; HS_CG_WAIT_NOTE="its usage does not list --wait"; return 1
+}
+# HS_CG_EXIT_DOC — the writer entry's OWN documented exit codes (scripts/codegraph/codegraph_safe.sh, header block "Exit codes", read from
+# that block; t62c derives the set from that source and fails when this text drifts). 0 is success and is not explained here: this is the
+# text of the FAILURE message.
+HS_CG_EXIT_DOC="1 indexer failed or verification failed, 2 usage error or unknown op, 3 another writer is active (live codegraph lock holder or wrapper flock), 4 stale lock present and not reaped (re-run with --reap-dead-lock), 5 safe runner unavailable, 6 host preflight refused, 7 stall, 8 disk tripwire"
 # hs_run_codegraph LABEL TIMEOUT ROOT CG_SAFE OP — the writer entry is run with --wait, so its exit code is the RESULT of the run
 # (the real entry runs a bulk init/index/sync DETACHED and exits 0 at once without --wait; its run_<id>.result file, exits 1/5/7/8,
-# is what says whether indexing worked). Nothing says "finished" unless the writer itself reported success. A timeout abandons the
-# WAIT, not the detached indexer: that is said, and the run is left to finish on its own (never signalled here).
+# is what says whether indexing worked). Nothing says "finished" unless the writer itself reported success: its usage is probed first,
+# and a writer whose usage has no --wait is run WITHOUT that flag and is never reported as finished (the run it detaches is unobservable).
+# A timeout abandons the WAIT, not the detached indexer: that is said, and the run is left to finish on its own (never signalled here).
 hs_run_codegraph() {
   local label="$1" to="$2" root="$3" cg="$4" op="$5" rc=0
+  hs_cg_has_wait "$cg" || true
+  if [ "$HS_CG_WAIT" = no ]; then
+    # an older writer: --wait is not passed (it would be an unknown option there), and its exit 0 only says "started", never "finished"
+    hs_say "  running: bash $cg --project $root $op   (its usage does not list --wait: the run is detached and will not be waited for)"
+    hs_to "$to" bash "$cg" --project "$root" "$op" </dev/null || rc=$?
+    if [ "$rc" -eq 0 ]; then hs_warn "$label: $HS_CG_WAIT_NOTE, so this writer started the run detached and exited at once: the run itself was NOT observed and its result is NOT verified (see $root/.codegraph/index_runs/); not claimed finished"
+    else hs_warn "$label failed (writer entry exit $rc: $HS_CG_EXIT_DOC); the project is still set up; re-run it by hand: bash $cg --project $root $op"; fi
+    return 0
+  fi
+  [ "$HS_CG_WAIT" = unreadable ] && hs_say "  note: $HS_CG_WAIT_NOTE; --wait is passed (the pre-existing behaviour) and its exit code is read"
   hs_say "  running: bash $cg --project $root --wait $op"
   hs_to "$to" bash "$cg" --project "$root" --wait "$op" </dev/null || rc=$?
   if [ "$rc" -eq 0 ]; then hs_ok "$label finished (the writer entry waited for the run and reported success)"
   elif [ "$rc" -eq 124 ] || [ "$rc" -eq 137 ]; then
     hs_warn "$label: gave up WAITING after ${to}s (--index-timeout); a detached bulk indexer may still be running and its result was NOT verified (see $root/.codegraph/index_runs/); not claimed finished"
-  else hs_warn "$label failed (writer entry exit $rc: 1 indexer failed or verification failed, 3 another writer is active, 5 safe runner unavailable, 6 host preflight refused, 7 stall, 8 disk tripwire); the project is still set up; re-run it by hand: bash $cg --project $root --wait $op"; fi
+  else hs_warn "$label failed (writer entry exit $rc: $HS_CG_EXIT_DOC); the project is still set up; re-run it by hand: bash $cg --project $root --wait $op"; fi
   return 0
 }
 
@@ -745,7 +789,7 @@ hs_main() {
 
   # ── 2. locate or install the constitution ──────────────────────────────
   hs_step "Constitution submodule"
-  local SUBREL SUB ADDED=0 OFFLINE=0 used_url=""
+  local SUBREL SUB ADDED=0 OFFLINE=0 used_url="" HS_EMPTY_SUBPATH=0
   hs_find_const "$ROOT"
   SUBREL="$HS_SUBREL"
   case "$HS_SUBSTATE" in
@@ -765,11 +809,17 @@ hs_main() {
       SUBREL="submodules/constitution"
       # C1: `git submodule add` onto an existing path ADOPTS it ("Adding existing repo at ... to the index", nothing cloned), and a later
       # rollback would then delete data setup never created. So setup never adds over anything: ADDED=1 means THIS run cloned it.
-      if [ -e "$ROOT/$SUBREL" ] || [ -L "$ROOT/$SUBREL" ]; then
+      if [ -L "$ROOT/$SUBREL" ] || { [ -e "$ROOT/$SUBREL" ] && ! hs_dir_is_empty "$ROOT/$SUBREL"; }; then
         hs_err "$SUBREL already exists in the project and is not the Helix Constitution: setup will not add a submodule over it and did not touch it; nothing was changed"
         hs_err "  Move or rename it, or install the constitution first with: git submodule add <url> <another path> (setup finds it at any path)"
+        hs_err "  (a PROVABLY EMPTY directory is not such a path: it holds no entry at all, and setup uses it for the submodule)"
         return 3
       fi
+      # a directory that exists but holds no entry at all (hidden ones included) carries no data to protect, and `git submodule add`
+      # refuses such a path ("already exists and is not a valid git repo", measured); it is therefore removed with rmdir -- which cannot
+      # delete anything but an EMPTY directory -- and the add uses the path. Anything inside it kept the refusal above, untouched.
+      [ -e "$ROOT/$SUBREL" ] && HS_EMPTY_SUBPATH=1
+      if [ "$HS_EMPTY_SUBPATH" = 1 ] && [ "$HS_DRY" = 1 ]; then hs_say "  $SUBREL exists as an EMPTY directory: it would be removed with rmdir and used for the submodule"; fi
       local -a cand=() ; local line k u
       if [ "${#URLS[@]}" -gt 0 ]; then
         for u in "${URLS[@]}"; do
@@ -801,6 +851,16 @@ hs_main() {
           return 1
         fi
         local -a fo=(); hs_url_is_local "$used_url" && fo=(-c protocol.file.allow=always)
+        # the empty directory (when that is what is there) goes before anything is measured or added: rmdir removes ONLY an empty
+        # directory, so a directory that gained an entry since the guard above makes it fail and the add is refused, nothing touched
+        if [ "$HS_EMPTY_SUBPATH" = 1 ]; then
+          if rmdir -- "$ROOT/$SUBREL" 2>/dev/null; then
+            hs_say "  removed the empty $SUBREL (rmdir: it held no entry at all) so the submodule can use that path"
+          else
+            hs_err "$SUBREL is no longer provably empty (rmdir refused it): setup will not add a submodule over it; nothing was touched"
+            return 3
+          fi
+        fi
         # what exists BEFORE the add: a failed install removes only what this run created (hs_rollback_add)
         local gm_pre=0 mod_pre=0 dir_pre=0 par_pre=0 gdir
         [ -e "$ROOT/.gitmodules" ] && gm_pre=1
