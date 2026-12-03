@@ -90,3 +90,50 @@ review+merge · `4f585ccc` update.sh review+merge · `7ce76d25` harness precondi
 ### Next when these land
 Wire `helix_work_dir.sh` into its consumers (so D17 is incorporated, not just present) → land the two
 worktrees on their agents' GO → §11.4.40 full-suite retest → `helixconstitution-v73.5`.
+
+## 2026-12-03 21:35 — overnight cycle: bootstrap trio complete, doc-sync chain repaired, two producers of the lumen warning separated
+
+**Milestones this cycle**
+
+1. **`scripts/update.sh` landed** (`f0fcc609`, merge of `feat/update-sh`). The independent review reproduced a
+   data-loss defect before approving: an uncommitted edit to an `assume-unchanged` file was invisible to every
+   stash/status/diff path, so the publish step destroyed it while printing "local changes kept". Now refused
+   before any write, HEAD untouched. Fail-open reads fixed: an unreadable `.gitmodules` (git exits 1, not 128)
+   read as "no submodules" and a missing subtree reported `RESULT: OK` exit 0 — both now FAILED exit 1.
+   RM1/RM5/RM6 killed. Proof committed at `docs/qa/update-rev3/VERIFICATION.md`.
+2. **`scripts/setup.sh` + `scripts/install.sh` landed** (`7503b594`). The review reproduced a CRITICAL defect:
+   a pre-existing repo at `submodules/constitution` plus a bad `--ref` deleted the directory, its `.git`, its
+   committed AND untracked files, then printed "nothing was installed". Now refused before any add, exit 3,
+   everything intact. Proof committed at `docs/qa/setup-rev4/VERIFICATION.md`. **With install.sh already on
+   main, the curl-installable bootstrap path is now complete.**
+3. **Own-tooling defect found while closing**: `sync_issues_docs.sh` stage 1 called
+   `workable-items sync db-to-md --out-dir`, a flag that subcommand does not have (`--out-dir` belongs to
+   `export`). Every run died at stage 1 with a usage dump and never reached the summaries — the
+   §11.4.12/.53/.60 chain was broken end to end while the script looked like it had run. Fixed (`90747ade`),
+   chain now green, plus a contract guard `tests/testing/test_sync_issues_docs_flags.sh` that asks the REAL
+   binary for its usage (a stubbed engine cannot catch a flag-contract defect), 6/0, with its paired mutation
+   reinstating `--out-dir` observed to FAIL.
+4. **CON-612/613/614 closed** with in-repo artefacts. Worth recording that the engine refused the closures
+   **twice** — once for narrative evidence ("does not resolve … capture the artefact first"), once for the
+   wrong vocabulary (Feature closers must say `implemented`, not `completed`). Both refusals were correct.
+5. **CON-618 shipped DEFAULT OFF** (`0bde982a`, merge of `feat/agent-label-switch-default-off`). The request
+   was to make the model segment of the generated agent type optional; canon §11.4.182 ext (8) and four
+   consumers pin that shape, and authoring new canon is not ours (§12.9 / CON-615). So the switch exists,
+   is declared in exactly one place (`config/agent_label.conf`), and its default output is byte-identical to
+   the pre-switch output for every case. Flipping it is a one-line operator decision after a canon amendment.
+   Evidence: generator 105/0, installer 316/0, guard 44/0.
+6. **`lumen exited with status 1` — two producers, finally separated.** The earlier fix disabled a Pi
+   extension (`lumen-pi-extension`, which demanded `lumen diff` from a different project). The Claude Code
+   message has a different producer: the plugin `ory/lumen` v0.0.42, whose MCP server `scripts/run stdio`
+   exits **1** with `Error: server is closing: EOF` when its stdin reaches EOF. Claude closes stdin on session
+   end/restart/compaction, which is exactly why it is intermittent. Measured: hooks exit 0 in every shape
+   (indexed and unindexed), the server exits 0 with stdin held open, exit 1 only on EOF. Hooks, index and CLI
+   are healthy — this is an upstream clean-shutdown bug, documented with the probe table and the one-line
+   switch, capability left enabled because D13 requires Lumen.
+
+**In flight at the time of writing**: three fan-out agents (setup.sh residuals, update.sh residuals, release
+changelog + readiness checklist) plus one background mutation suite.
+
+**Still blocked on the operator** (no agent can clear these): PR creation (fine-grained PAT lifetime policy,
+org-wide), independent reviews under §11.4.209 (D20 forbids the claude aliases), excluded-set acceptance by a
+rostered human, and CON-615's missing normative text.
