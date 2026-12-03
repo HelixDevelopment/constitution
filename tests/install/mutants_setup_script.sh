@@ -18,7 +18,7 @@ only=" $* "; onlyn=$#
 runt() { (cd "$repo" && SETUP_UNDER_TEST="$1" SETUP_TESTS="$2" TMPDIR="$out" timeout 1500 bash tests/install/test_setup_script.sh >"$out/o.$3.txt" 2>&1); }
 cp "$src" "$repo/scripts/zz_control.sh"
 echo "# control: the unmutated copy must pass"
-CTRL_TESTS="${CTRL_TESTS:-t01 t02 t04 t05 t06 t07 t08 t09 t10 t12 t13 t16 t18 t19 t20 t23 t25 t25b t26 t28 t29 t30 t31 t34 t36 t36b t37 t38 t39 t40 t41 t42 t43 t44 t45 t46 t47 t48 t49 t50 t51 t52 t53 t53b t54 t55 t56 t56b t57 t58 t59 t60}"
+CTRL_TESTS="${CTRL_TESTS:-t01 t02 t04 t05 t06 t07 t08 t09 t10 t12 t13 t16 t18 t19 t20 t23 t25 t25b t26 t28 t29 t30 t31 t34 t36 t36b t37 t38 t39 t40 t41 t42 t43 t44 t45 t46 t47 t48 t49 t50 t51 t52 t53 t53b t54 t55 t56 t56b t56c t57 t58 t59 t60}"
 if runt "$repo/scripts/zz_control.sh" "$CTRL_TESTS" ctrl; then echo "  ok   control"; else echo "  FAIL control (the mutants below mean nothing)"; tail -12 "$out/o.ctrl.txt"; exit 2; fi
 killed=0; surv=0; n=0
 mut() { # id name tests old new
@@ -102,7 +102,8 @@ mut N6 "I2: a marker block counts as inheritance without looking inside" "t55" '
   b="${rng% *}"; e="${rng#* }"'
 mut N7 "I2: a stale block is left behind (the new block is prepended above it)" "t55" 'sb="${rng% *}"; se="${rng#* }"; stale=1' 'sb="${rng% *}"; se="${rng#* }"; stale=0'
 mut N8 "I3: an unregistered standalone clone gets its gitlink staged" "t56" 'if ! hs_registered "$ROOT" "$SUBREL"; then hs_say' 'if false; then hs_say'
-mut N9 "n1: a tag is taken as served by the remote without asking the remote" "t56b" '[ -n "$rs" ] && [ "$rs" = "$lc" ] && return 0' 'return 0'
+mut N9 "n1: a tag is taken as served by the remote without asking the remote" "t56b t56c" '[ -n "$rs" ] && [ "$rs" = "$lc" ] && return 0' 'return 0'
+mut N9b "n1: a same-named tag at ANOTHER commit on the remote counts as served" "t56c" '[ -n "$rs" ] && [ "$rs" = "$lc" ] && return 0' '[ -n "$rs" ] && return 0'
 mut N10 "I4: the writer entry is run without --wait" "t57 t11" '--project "$root" --wait "$op" </dev/null || rc=$?' '--project "$root" "$op" </dev/null || rc=$?'
 mut N11 "I4: lumen starts beside a detached codegraph indexer" "t57" 'elif hs_cg_busy "$ROOT"; then' 'elif false; then'
 mut N12 "I4: a timed-out wait is reported as a plain failure, not as 'gave up waiting'" "t57" 'elif [ "$rc" -eq 124 ] || [ "$rc" -eq 137 ]; then' 'elif false; then'

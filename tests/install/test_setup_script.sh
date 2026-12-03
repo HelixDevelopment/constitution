@@ -1283,6 +1283,27 @@ t56b_n1_local_tag_is_not_a_remote() {
   run_setup "$p" --no-index
   eq "t56b control: a normal update is staged" "$(git -C "$SB/up_none.git" rev-parse main)" "$(git -C "$p" ls-files -s -- submodules/constitution | awk '{print $2}')"
 }
+t56c_on_remote_unit() {
+  echo "t56c n1 unit: hs_on_remote says 'on a remote' only for a remote branch or a tag the REMOTE serves at the same commit (local tag, same-name tag at another commit, served lightweight and annotated tags)"
+  local b="$SB/t56c_remote.git" c="$SB/t56c_clone" fnf="$SB/t56c_fn.sh" c0 c1 rc
+  safe_rm_rf "${b:?}" "${c:?}" 2>/dev/null
+  git clone -q --bare "$SB/up_none.git" "$b" && git clone -q "$b" "$c" || { nok "t56c fixture"; return; }
+  c0="$(git -C "$c" rev-parse HEAD)"
+  git -C "$c" -c user.name=t -c user.email=t@e commit -q --allow-empty -m "local only" && c1="$(git -C "$c" rev-parse HEAD)"
+  { sed -n '/^hs_to() {/,/^}/p' "$SETUP"; sed -n '/^hs_subgit() /p' "$SETUP"; sed -n '/^hs_on_remote() {/,/^}/p' "$SETUP"; } >"$fnf"
+  onr() { (HS_SUB_OWN=1; HS_SUB_ABS="$c"; HS_CHILD=""; . "$fnf"; hs_on_remote); }
+  onr; rc=$?; eq "t56c the checkout's commit is on no remote and in no tag: 1" 1 "$rc"
+  git -C "$c" tag localonly "$c1"
+  onr; rc=$?; eq "t56c a LOCAL-only tag contains it: still 1 (not on a remote)" 1 "$rc"
+  git -C "$b" tag clash "$c0"; git -C "$c" tag clash "$c1"
+  onr; rc=$?; eq "t56c the remote serves a tag of the same NAME at ANOTHER commit: still 1" 1 "$rc"
+  git -C "$c" tag served "$c1" && git -C "$c" push -q origin refs/tags/served
+  onr; rc=$?; eq "t56c a lightweight tag the remote serves at this commit: 0" 0 "$rc"
+  git -C "$b" tag -d served >/dev/null; git -C "$c" -c user.name=t -c user.email=t@e tag -a served-ann -m ann "$c1" && git -C "$c" push -q origin refs/tags/served-ann
+  onr; rc=$?; eq "t56c an ANNOTATED tag the remote serves (peeled commit equal): 0" 0 "$rc"
+  git -C "$b" tag -d served-ann >/dev/null; git -C "$c" push -q origin "$c1:refs/heads/side" && git -C "$c" fetch -q origin
+  onr; rc=$?; eq "t56c a remote BRANCH contains it (remote-tracking ref): 0" 0 "$rc"
+}
 # cg_cleanup PROJECT — stop the fixture's detached runs (plain numeric pids greater than 1 only)
 cg_cleanup() {
   local f pid k
@@ -1409,7 +1430,7 @@ t60_m4_failed_add_leaves_nothing() {
   check "t60 no .gitmodules left" test ! -e "$p/.gitmodules"
   has "retry starts clean" && ok "t60 says so" || nok "t60 message ($OUT)"
 }
-ALL="t01_fresh_install t02_idempotent t03_uptodate_no_update t04_behind_update_paths t05_missing_files_only_existing_parents t06_prepend_preserves t07_existing_inheritance_untouched t08_nongit t09_pipe_and_subdir t10_truncation t11_indexing t12_no_index_on_failed_verification t13_dry_run t14_no_secrets t15_determinism t16_mirrors_offline t17_refuse_constitution_repo t18_modes t19_existing_other_path t20_install_sh t21_table_parity t22_real_scripts t22b_standin_hook_installer t23_target_ahead_of_tag t24_real_update_sh t25_identity t26_url_credentials t28_symlinked_carrier t29_stdin_not_blocking t30_staging t31_ambient_mode t32_pointer_resolves t33_carrier_list t34_bom_and_endings t35_install_version_message t36_verification_is_real t37_pipe_drain t38_ref_target t36b_declared_unreachable t25b_unused_lookalike t39_vendored_copy t40_identity_by_content t41_inherit_structural t42_ref_branch_is_remote t43_url_and_ref_dash t44_force_never_overrides t45_symlink_order t46_fresh_ref t47_manifest_truthful t48_no_hook_both_paths t49_foreign_submodule_left_alone t50_insecure_refused t51_sigterm_reaches_child t52_site_census t53_c1_preexisting_never_deleted t53b_rollback_provenance_fails_closed t54_i1_identity_gate t55_i2_stale_block t56_i3_orphan_gitlink_not_staged t56b_n1_local_tag_is_not_a_remote t57_i4_codegraph_waits_and_is_honest t58_m2_signals_clean_up t59_i1_update_swaps_content t60_m4_failed_add_leaves_nothing"
+ALL="t01_fresh_install t02_idempotent t03_uptodate_no_update t04_behind_update_paths t05_missing_files_only_existing_parents t06_prepend_preserves t07_existing_inheritance_untouched t08_nongit t09_pipe_and_subdir t10_truncation t11_indexing t12_no_index_on_failed_verification t13_dry_run t14_no_secrets t15_determinism t16_mirrors_offline t17_refuse_constitution_repo t18_modes t19_existing_other_path t20_install_sh t21_table_parity t22_real_scripts t22b_standin_hook_installer t23_target_ahead_of_tag t24_real_update_sh t25_identity t26_url_credentials t28_symlinked_carrier t29_stdin_not_blocking t30_staging t31_ambient_mode t32_pointer_resolves t33_carrier_list t34_bom_and_endings t35_install_version_message t36_verification_is_real t37_pipe_drain t38_ref_target t36b_declared_unreachable t25b_unused_lookalike t39_vendored_copy t40_identity_by_content t41_inherit_structural t42_ref_branch_is_remote t43_url_and_ref_dash t44_force_never_overrides t45_symlink_order t46_fresh_ref t47_manifest_truthful t48_no_hook_both_paths t49_foreign_submodule_left_alone t50_insecure_refused t51_sigterm_reaches_child t52_site_census t53_c1_preexisting_never_deleted t53b_rollback_provenance_fails_closed t54_i1_identity_gate t55_i2_stale_block t56_i3_orphan_gitlink_not_staged t56b_n1_local_tag_is_not_a_remote t56c_on_remote_unit t57_i4_codegraph_waits_and_is_honest t58_m2_signals_clean_up t59_i1_update_swaps_content t60_m4_failed_add_leaves_nothing"
 for t in $ALL; do
   short="${t%%_*}"
   if [ -n "${SETUP_TESTS:-}" ]; then case " $SETUP_TESTS " in *" $short "*) ;; *) continue ;; esac; fi
