@@ -1,7 +1,7 @@
 # Fixed_Summary
 
-**Revision:** 5
-**Last modified:** 2026-12-03T22:26:56Z
+**Revision:** 6
+**Last modified:** 2026-12-03T22:37:59Z
 
 Closed workable items (current_location = Fixed), regenerated from the SQLite single-source-of-truth (§11.4.53).
 
@@ -9,12 +9,12 @@ Closed workable items (current_location = Fixed), regenerated from the SQLite si
 
 | Type | Status | Count |
 |---|---|---|
-| Bug | Fixed (→ Fixed.md) | 13 |
+| Bug | Fixed (→ Fixed.md) | 14 |
 | Bug | Obsolete (→ Fixed.md) | 1 |
 | Feature | Implemented (→ Fixed.md) | 3 |
-| Task | Completed (→ Fixed.md) | 16 |
+| Task | Completed (→ Fixed.md) | 17 |
 | Task | Obsolete (→ Fixed.md) | 2 |
-| **TOTAL** | | **35** |
+| **TOTAL** | | **37** |
 
 ## Items
 
@@ -54,4 +54,6 @@ Closed workable items (current_location = Fixed), regenerated from the SQLite si
 | 32 | High | Implemented (→ Fixed.md) | Feature | — | CON-612 — Convergence program: pre-build and every later delivery step converge in about one run; delivery cycle of 2 to 3 days per deployment | UNSET | UNSET |
 | 33 | Medium | Implemented (→ Fixed.md) | Feature | — | CON-613 — Real-time pull-request and Issue event watch across every supported forge | UNSET | UNSET |
 | 34 | Medium | Implemented (→ Fixed.md) | Feature | — | CON-614 — Toolkit aliases as one system: cluster of Claude Toolkit aliases, Kimi Code and llmctl integration, and honest alias labels | UNSET | UNSET |
-| 35 | — | Completed (→ Fixed.md) | Task | — | CON-633 — Agent-label switch: the two guide updates lost in the reset are owed (11.4.18 doc sync) | UNSET | UNSET |
+| 35 | — | Completed (→ Fixed.md) | Task | — | CON-630 — Record the duplicate badge tool in the discovery-channel ledger from the verifier seam | UNSET | UNSET |
+| 36 | — | Fixed (→ Fixed.md) | Bug | — | CON-631 — env-read census is still red for two gates after CON-121 was fixed | UNSET | UNSET |
+| 37 | — | Completed (→ Fixed.md) | Task | — | CON-633 — Agent-label switch: the two guide updates lost in the reset are owed (11.4.18 doc sync) | UNSET | UNSET |

@@ -7705,20 +7705,6 @@ No UNCONFIRMED row remains without a reason; every row cites evidence on main or
 
 docs/requests/discovery_channel.jsonl records the real defects found outside the automated seams in cycle overnight-2026-12-03; CM-ESCAPE-RATCHET answers BASELINE SKIP operator_decision_pending because it refuses to invent a gating metric (§11.4.201(8)). The initial ceiling is the operator's to set via a recorded decision (§11.4.66): either name a first value, or authorise the first cycle's measured count as the ceiling, so later cycles can only decrease it.
 
-## CON-630 — Record the duplicate badge tool in the discovery-channel ledger from the verifier seam
-
-**Status:** Queued
-**Type:** Task
-
-In cycle overnight-2026-12-03 the conductor built scripts/testing/update_readme_badges.sh, a duplicate of the canonical scripts/badges/compute_badges.sh, justified by an unsupported claim that two existing badges were false (§11.4.227 duplicate, §11.4.6 no-guessing). Deleted in fa638396 and retracted in docs/jev/DECISIONS.md D25, but the escape cannot be entered in the ledger by its own producer: CM-ESCAPE-RATCHET refuses a row whose authored_by equals produced_by. An independent verifier seam must write the row, naming the seam that should have caught it (a find-before-build or duplicate-implementation check).
-
-## CON-631 — env-read census is still red for two gates after CON-121 was fixed
-
-**Status:** Queued
-**Type:** Bug
-
-Severity Medium. cm_gate_env_reads_allowlisted.sh reports UNCOVERED cm_issues_sync_pipeline_proof.sh:17 DOCS_CHAIN_BIN and UNCOVERED cm_release_tag_carry.sh:57 HELIX_RELEASE_PREFIX, so its verdict is FAIL uncovered=2. CON-121 named a DIFFERENT gate (cm_github_issues_source_anchor_wired) which is now covered, so this is a new finding rather than a reopen. Each read needs a recorded decision: an allowlist row with justification, or a move to cm_gate_env_set.
-
 ## CON-632 — Go engine tests block over 300s when TMPDIR is on the D17 mount, 9.5s on /tmp
 
 **Status:** Queued

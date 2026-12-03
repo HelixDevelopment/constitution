@@ -1,7 +1,7 @@
 # Issues_Summary
 
-**Revision:** 7
-**Last modified:** 2026-12-03T22:26:56Z
+**Revision:** 8
+**Last modified:** 2026-12-03T22:37:59Z
 
 Open workable items (current_location = Issues), regenerated from the SQLite single-source-of-truth (§11.4.12).
 
@@ -10,15 +10,15 @@ Open workable items (current_location = Issues), regenerated from the SQLite sin
 | Type | Status | Count |
 |---|---|---|
 | Bug | In progress | 23 |
-| Bug | Queued | 126 |
+| Bug | Queued | 125 |
 | Bug | Ready for testing | 5 |
 | Feature | In progress | 1 |
 | Feature | Queued | 14 |
 | Task | In progress | 24 |
 | Task | Operator-blocked | 2 |
-| Task | Queued | 353 |
+| Task | Queued | 352 |
 | Task | Ready for testing | 15 |
-| **TOTAL** | | **563** |
+| **TOTAL** | | **561** |
 
 ## Items
 
@@ -584,6 +584,4 @@ Open workable items (current_location = Issues), regenerated from the SQLite sin
 | CON-627 | Task | Queued | Low | Measure mechanical enforcement of the curriculum-derived anchors 11.4.239 to 11.4.262 | UNSET | UNSET |
 | CON-628 | Task | Queued | Low | Verify the backlog rows marked UNCONFIRMED and set each to landed, open or superseded with evidence | UNSET | UNSET |
 | CON-629 | Task | Queued | — | Set the §11.4.238 escape-ratchet initial baseline (operator decision) | UNSET | UNSET |
-| CON-630 | Task | Queued | — | Record the duplicate badge tool in the discovery-channel ledger from the verifier seam | UNSET | UNSET |
-| CON-631 | Bug | Queued | — | env-read census is still red for two gates after CON-121 was fixed | UNSET | UNSET |
 | CON-632 | Bug | Queued | — | Go engine tests block over 300s when TMPDIR is on the D17 mount, 9.5s on /tmp | UNSET | UNSET |
