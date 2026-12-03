@@ -1,3 +1,10 @@
+# Issues
+
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Last modified | 2026-12-03T22:26:54Z |
+
 ## CON-001 — speckit F-A: assert the REDUCED label in the PASS verdict line
 
 **Status:** Queued

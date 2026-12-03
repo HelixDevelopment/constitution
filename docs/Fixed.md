@@ -1,3 +1,10 @@
+# Fixed
+
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Last modified | 2026-12-03T22:26:54Z |
+
 ## CON-083 — parse_mutation.py had no test; its full-suite excluded note named the wrong importer and a test that does not cover it
 
 **Status:** Completed (→ Fixed.md)

@@ -720,10 +720,10 @@ implying it exists (§11.4.60 keeps the three formats in sync when export is ena
 
 | Document | Last modified | Revision | Markdown | HTML | PDF |
 |---|---|---|---|---|---|
-| Issues | — | — | [md](docs/Issues.md) | — | — |
-| Issues_Summary | 2026-12-03T19:17:41Z | 2 | [md](docs/Issues_Summary.md) | — | — |
-| Fixed | — | — | [md](docs/Fixed.md) | — | — |
-| Fixed_Summary | 2026-12-03T19:17:41Z | 2 | [md](docs/Fixed_Summary.md) | — | — |
+| Issues | 2026-12-03T22:26:54Z | 1 | [md](docs/Issues.md) | — | — |
+| Issues_Summary | 2026-12-03T22:26:56Z | 7 | [md](docs/Issues_Summary.md) | — | — |
+| Fixed | 2026-12-03T22:26:54Z | 1 | [md](docs/Fixed.md) | — | — |
+| Fixed_Summary | 2026-12-03T22:26:56Z | 5 | [md](docs/Fixed_Summary.md) | — | — |
 | CONTINUATION | 2026-12-03 17:15 UTC | 6 | [md](docs/CONTINUATION.md) | — | — |
 | codegraph/Status | 2026-10-05T09:59:56Z | 3 | [md](docs/codegraph/Status.md) | — | — |
 | codegraph/Status_Summary | 2026-10-05T09:59:56Z | 2 | [md](docs/codegraph/Status_Summary.md) | — | — |
