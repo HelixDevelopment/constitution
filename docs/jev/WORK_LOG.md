@@ -176,3 +176,30 @@ ratchet PASS · gate-ledger ratchet PASS (391 unimplemented < 394 baseline) · e
 §11.4.40 heavy retest NOT RUN (many hours) · independent reviews OWED (D20).
 
 **Two audit agents in flight** (eight fastcycle items; ten v73.4 follow-ups) when this entry was written.
+
+## 2026-12-04 00:55 — third entry: the doc chain closed end to end, and two more gates turned green
+
+**What changed since the second entry**
+
+| commit | what |
+|---|---|
+| `4c46a50e` | §11.4.44 headers on `Issues.md` and `Fixed.md` — parser-safe and generator-preserved (both proved on copies FIRST). `update_readme_doc_links.sh --check` is rc 0 for the first time in this repo's history |
+| `b34cab58` | CONTINUATION rev 9, revision header bumped by the newly landed `doc_revision_bump.sh` (dogfooded on a real document, not just fixtures) |
+| `b984b542` | manifest 1 125 → 1 128 rows for the cycle's new test files; `--verify-manifest` back down to the ONE operator-owned problem |
+| `3aa72e7f` | env-read census `uncovered=2` → `uncovered=0`, with two DIFFERENT dispositions decided from behaviour (one code fix onto `cm_gate_env_set`, one reasoned allowlist row) |
+| `ddd8ffaf` | closures for CON-631 and CON-630, the latter recorded by an INDEPENDENT verifier seam because the ratchet refuses a self-authored row |
+| README | a Documentation Map — four of the five documents this cycle created had been orphans (§11.4.212) |
+
+**Gate state after this entry:** badge computer `--check` 0 · badge provenance PASS · badge self-validated PASS ·
+doc-link `--check` 0 · `sync_issues_docs --check` 0 · tracker validate OK (598) · zero-findings sweep PASS ·
+zero-findings ratchet PASS · gate ledger PASS (391 < 394) · env-read census PASS (0 uncovered) · escape ratchet
+honest BASELINE SKIP · deps manifest PASS · hub-engine nesting PASS · track-branch label PASS ·
+`--verify-manifest` down to the excluded-set lock (rostered human only) · §11.4.40 retest NOT RUN.
+
+**Two audit agents still running** (eight fastcycle items, ten v73.4 follow-ups) with ~1 hour elapsed each; the
+host is at load ~21/16, so no further agents were added — the §12 memory and thread ceilings matter more than
+one more parallel stream.
+
+**For the next session:** `docs/qa/release-runbook.md` is the only page needed to finish the release. Everything
+else is either green, honestly SKIPped, or waiting on a recorded operator decision (CON-629 escape ceiling,
+CON-615 the missing §12.9 text, PR tokens, D20 alias ban for the §11.4.209 reviews).
