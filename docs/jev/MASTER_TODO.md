@@ -147,3 +147,32 @@ Consequences recorded: from now on every change goes branch -> PR -> independent
 `gh pr create` / `gh repo view` FAIL against `HelixDevelopment/constitution`:
 `GraphQL: The 'HelixDevelopment' organization forbids access via a fine-grained personal access tokens if the token's lifetime is greater than 366 days.`
 So the PR **record** cannot be created by an agent until the operator either shortens the token lifetime (≤366 days, https://github.com/settings/personal-access-tokens/23895343) or installs a classic token. Unblock condition: `gh repo view HelixDevelopment/constitution` exits 0. Meanwhile branches are pushed and the independent agents are landing equivalent merge commits with the same evidence, and each report states "PR OWED — token policy blocker" rather than pretending a PR exists.
+
+## 2026-12-04 — overnight autonomous cycle: state of the queue
+
+**Landed and pushed (all nine upstreams CURRENT at `51236ecf`).** The full list with commit ids lives in
+`docs/jev/WORK_LOG.md`; the short version: `scripts/update.sh`, `scripts/setup.sh` + `scripts/install.sh` (both
+reviewed to GO with their critical data-loss defects reproduced and fixed first), the §11.4.57 README doc-link
+table, the machine-derived badge row (canonical tool, after I deleted my own duplicate), `doc_revision_bump.sh`
+(the §11.4.44 script the canon names and this repo never had), the §11.4.261 zero-findings sweep + ratchet, the
+CON-618 model-segment switch (default OFF), the v73.5 changelog, a release runbook, and D22–D27.
+
+**Closed this cycle:** CON-612, CON-613, CON-614, CON-633, plus CON-116, CON-117, CON-118, CON-120, CON-121,
+CON-122, CON-146 (the nine-item bug audit; two more, CON-312 and CON-314, are held at Ready for testing because
+§11.4.292 forbids a VERIFIED closure on an unreproduced record — the engine refused and was right).
+
+**Filed rather than absorbed:** CON-629 (escape-ratchet ceiling is the operator's decision), CON-630 (the
+verifier-seam ledger row my own duplicate-tool escape still needs), CON-631 (two uncovered env reads remain),
+CON-632 (SQLite on the D17 mount is ~16× slower and blocks the Go engine tests beyond 300 s).
+
+**Queue shape at the end of the cycle:** 598 items — the "In progress" column, which had been carrying dozens of
+already-fixed items, is being drained by audit rather than by guesswork; two audit agents (eight fastcycle items,
+ten v73.4 follow-ups) were still running when this entry was written.
+
+**Release v73.5 is code-complete and blocked on exactly three operator acts**, all in `docs/qa/release-runbook.md`:
+accept the excluded-set lock (a rostered human only), run the §11.4.40 heavy retest, then tag. The §11.4.209
+reviews stay OWED under D20 — no agent can satisfy that pin while the claude-native aliases are forbidden.
+
+**Honest limits carried forward:** full-suite determinism UNCONFIRMED (`tests/update`'s complete scenario sweep
+does not finish inside a 1 500 s bound on this loaded host), the §11.4.40 retest NOT RUN, and one self-inflicted
+incident recorded in D26 (`git reset --hard` destroyed uncommitted work; now banned on a dirty tree).
