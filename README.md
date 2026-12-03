@@ -33,7 +33,7 @@ bash install_constitution.sh
 bash submodules/constitution/scripts/update_constitution.sh --check
 bash submodules/constitution/scripts/update_constitution.sh
 
-# update an installed constitution WITH local work: recursive, rebase-based, never pushes (exit 0 ok, 1 failed, 3 conflict, 4 locked; see the guide)
+# update an installed constitution WITH local work: recursive, rebase-based, never pushes (exit 0 ok, 1 failed, 2 usage, 3 conflict, 4 locked, 130 interrupted; see the guide)
 bash submodules/constitution/scripts/update.sh --root submodules/constitution --dry-run
 bash submodules/constitution/scripts/update.sh --root submodules/constitution
 ```

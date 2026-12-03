@@ -2,16 +2,16 @@
 
 | Field | Value |
 |---|---|
-| Revision | 6 |
+| Revision | 8 |
 | Created | 2026-12-01 |
-| Last modified | 2026-12-02T18:00:00Z |
+| Last modified | 2026-12-03T14:30:00Z |
 | Status | draft (pending independent review) |
 | Status summary | Task-oriented guide for `scripts/update.sh`: what it does, flags, exit codes, examples, conflict handling, recovery, FAQ, overlap with the other update tools. |
 | Authority | Constitution §11.4.113 (no force, no push), §9.2 (no change lost), §11.4.287 (no recursive delete), §11.4.288 (own-org on main), §11.4.74 / §11.4.227 (reuse, no duplicate). The canonical text wins where this guide and the constitution disagree. |
 | Scope | Universal (§11.4.17). |
 | Issues | none |
 | Issues summary | — |
-| Fixed | revision 7: review round 6 (a deciding git read that FAILS, as opposed to answering no, is never read as no: ahead/behind counts, the merge count, the old checkout's state, the walk's tree/URL reads, the re-check before the hook and every other decision read are tri-state and a failure refuses the step or reports FAILED; publish checks that the recorded pre-state is an ancestor of the result before the branch moves; the last-moment interrupt check also covers the hook; the failure sweep test makes each git call fail in turn and checks that no local commit, uncommitted edit or merge fixup is ever lost); revision 6: review round 5 (a signal after the last interrupt check and before a write no longer starts it: one final check right before each of the three writes, no command substitution between check and write, every deciding read through a signal-proof helper that fails closed on an empty answer; the snapshot line is validated before it is written; an old checkout that cannot be entered is no longer read as absent; the publish child keeps the run lock after a kill -9 of the script; the result file is complete or ignored; the state after each kill -9 is documented per step); revision 5: review round 4 (the publish step runs as one child in its own process group, so a TERM/HUP can no longer cut it; HEAD is re-checked after the branch move, after the switch and after the re-apply, and the reported range is the recorded result; a saved submodule git directory whose old checkout was removed is still checked, and an unreadable one is refused; a dry run applies the same init checks; a clean switch that fails half-way names the files it wrote; the stash check-then-drop limit is stated); revision 4: review round 3 (publish moves the branch before touching the work tree, truthful messages, re-check after the move; no init over a saved submodule directory holding unpushed work; directory replaced by a file with untracked contents is a CONFLICT; absolute TMPDIR, refused inside the repository; LFS limit stated); revision 3: review round 2 (verify-before-rewrite in a temporary worktree, process-group interrupt model, no nested init inside third-party, `--rebase-merges` in the advice, namespace own-org match, relative URLs, dry-run verification); revision 2: review round 1 (merge-commit safety, hook guard, detached HEAD, nested init policy, exact own-org match, signals, portability); revision 1: initial guide |
+| Fixed | revision 8: independent review round 2, fix round 3 (an uncommitted edit to a file marked `assume-unchanged` is invisible to `git status`, `git diff` and `git stash create`, so it was overwritten while the run said "local changes kept": such an edit is now found by comparing the file with the index and the repository is `SKIPPED` before anything is written, and checked again at the start of the publish step; a `.gitmodules` that exists but cannot be read, and a submodule directory that cannot be searched, are `FAILED` instead of "no submodules" / "not checked out"; `git config -f` answering exit 1 with an error text is a failure, not "no such key"; a failed `rev-parse --git-path` read is `FAILED`, not a false "in progress" `SKIPPED`; the dry-run `merge-tree` check no longer writes into the real object store; `--restore` validates every snapshot field before printing a command; the guide no longer claims more than the code does); revision 7: review round 6 (a deciding git read that FAILS, as opposed to answering no, is never read as no: ahead/behind counts, the merge count, the old checkout's state, the walk's tree/URL reads, the re-check before the hook and every other decision read are tri-state and a failure refuses the step or reports FAILED; publish checks that the recorded pre-state is an ancestor of the result before the branch moves; the last-moment interrupt check also covers the hook; the failure sweep test makes each git call fail in turn and checks that no local commit, uncommitted edit or merge fixup is ever lost); revision 6: review round 5 (a signal after the last interrupt check and before a write no longer starts it: one final check right before each of the three writes, no command substitution between check and write, every deciding read through a signal-proof helper that fails closed on an empty answer; the snapshot line is validated before it is written; an old checkout that cannot be entered is no longer read as absent; the publish child keeps the run lock after a kill -9 of the script; the result file is complete or ignored; the state after each kill -9 is documented per step); revision 5: review round 4 (the publish step runs as one child in its own process group, so a TERM/HUP can no longer cut it; HEAD is re-checked after the branch move, after the switch and after the re-apply, and the reported range is the recorded result; a saved submodule git directory whose old checkout was removed is still checked, and an unreadable one is refused; a dry run applies the same init checks; a clean switch that fails half-way names the files it wrote; the stash check-then-drop limit is stated); revision 4: review round 3 (publish moves the branch before touching the work tree, truthful messages, re-check after the move; no init over a saved submodule directory holding unpushed work; directory replaced by a file with untracked contents is a CONFLICT; absolute TMPDIR, refused inside the repository; LFS limit stated); revision 3: review round 2 (verify-before-rewrite in a temporary worktree, process-group interrupt model, no nested init inside third-party, `--rebase-merges` in the advice, namespace own-org match, relative URLs, dry-run verification); revision 2: review round 1 (merge-commit safety, hook guard, detached HEAD, nested init policy, exact own-org match, signals, portability); revision 1: initial guide |
 | Fixed summary | — |
 | Continuation | — |
 
@@ -137,7 +137,7 @@ A submodule that is already checked out is always processed.
 | Flag | Meaning |
 |---|---|
 | `--root DIR` | Repository to update. Default: the checkout that holds the script. Must be the top of a repository. |
-| `--dry-run` | Print the plan from refs already present. No fetch, no lock, no snapshot, no change. A rebase or a dirty tree is verified in a temporary worktree whose new objects go to a temporary object directory (no object is written to your repository, hooks and rerere are off), so `WOULD-REBASE` / `WOULD-UPDATE` means the real run would succeed on the same refs. Run `git fetch` yourself first if you want it to see new upstream commits. |
+| `--dry-run` | Print the plan from refs already present. No fetch, no lock, no snapshot, no change. A rebase or a dirty tree is verified in a temporary worktree whose new objects go to a temporary object directory (no object is written to your repository, not even by the `merge-tree` check of a local merge commit; hooks and rerere are off), so `WOULD-REBASE` / `WOULD-UPDATE` means the real run would succeed on the same refs. Run `git fetch` yourself first if you want it to see new upstream commits. |
 | `--no-fetch` | Do not contact any remote; use the remote-tracking refs already present, and do the update. |
 | `--only PATH` | Only PATH (relative to the root) and the repositories below it. |
 | `--timeout SEC` | Per-network-call timeout, default 60 (`UPDATE_TIMEOUT`). A timed-out remote counts as unreachable; the others are still used. |
@@ -147,7 +147,7 @@ A submodule that is already checked out is always processed.
 | `--max-depth N` | Deepest submodule level visited, default 8. |
 | `--no-hook` | Do not run `scripts/post_update_hook.sh`. |
 | `--no-color`, `--quiet`, `--verbose` | Output control. `--quiet` prints problems and the `RESULT:` line only; `--verbose` also prints every git call (credentials removed). |
-| `--restore FILE` | **Print** the commands that put every repository of a snapshot back. Nothing is run. |
+| `--restore FILE` | **Print** the commands that put every repository of a snapshot back. Nothing is run. A snapshot entry is printed only when its path is non-empty, its head is a full hexadecimal commit id and its branch does not start with `-`; any other line is reported and skipped. |
 | `--help` | The header of the script. |
 
 Environment: `UPDATE_STATE_DIR` (default `${XDG_STATE_HOME:-~/.local/state}/constitution-update`; a directory you name
@@ -209,10 +209,28 @@ repository or inject configuration (`GIT_DIR`, `GIT_WORK_TREE`, `GIT_INDEX_FILE`
   saved git directory, an old checkout that exists but cannot be entered, an unreadable config or HEAD) is a reason NOT
   to initialise, never read as "nothing there".
   The same holds for every read that decides anything, not only the ones before a write: git answers a question with 0
-  (yes), 1 (no) or an error (exit 128, a lock, a damaged object). An error is never read as "no"/"zero"/"absent":
-  an ahead or behind count that cannot be read is not 0 (the repository is not reported UPDATED over local commits), a
-  merge count that cannot be read does not skip the merge-commit check, an old checkout whose parent cannot be searched
-  is not "absent", and a walk read that fails makes the run FAILED (exit 1), not an OK run with missing subtrees.
+  (yes), 1 (no) or an error. The error is usually exit 128 (a lock, a damaged object), but not always: `git config -f
+  .gitmodules` exits **1**, its "no such key" code, with a warning on stderr when the file cannot be read, and a shell
+  file test (`[ -e ]`) is false on a permission error just as it is for a missing file. An error is never read as
+  "no"/"zero"/"absent": an ahead or behind count that cannot be read is not 0 (the repository is not reported UPDATED
+  over local commits), a merge count that cannot be read does not skip the merge-commit check, an old checkout whose
+  parent cannot be searched is not "absent", a `.gitmodules` that exists but cannot be read (or is a dangling link or a
+  directory) and a submodule directory that cannot be searched are `FAILED` (exit 1), never "no submodules" or "not
+  checked out", and a `git rev-parse --git-path` that fails is `FAILED`, never "a rebase is in progress". Two things
+  are not covered, and say so: git's own configuration (`branch.*`, `remote.*`, `core.*`) is read with exit 1 meaning
+  "no such key" and an unreadable repository config makes the earlier reads fail first (UNCONFIRMED for every single
+  call); the failure tests inject exit 128 at every git call and exit 1 with an error text at every `.gitmodules` read, and
+  make a directory and a `.gitmodules` unreadable, not every possible failure of every read.
+  **Edits git cannot see.** `git status`, `git diff` and `git stash create` honour the `assume-unchanged` bit
+  (`git update-index --assume-unchanged`), so an uncommitted edit to such a file is in no stash entry and no check this
+  script makes can see it; clearing or switching the work tree would overwrite it while the run said "local changes
+  kept". Before the first write (and again when the publish step starts, and before a third-party checkout) every file
+  that carries that bit is compared with the index (`git hash-object` applies the file's clean filters; a symbolic
+  link by its target text; a deleted file counts); when one differs the repository is `SKIPPED`, naming the file, with
+  nothing changed (also in `--dry-run`). A repository that needs no update is not refused. Not covered: a changed mode
+  bit alone, `skip-worktree` files (git leaves those alone), and the fsmonitor-valid bit (this script runs git with
+  `core.fsmonitor=false`, which clears it); a file edited after the publish-step check and before the reset is the
+  same few-millisecond window as the other "Not closed" cases.
   Before the branch moves, publish checks (`merge-base --is-ancestor`) that the commit it started from is an ancestor of
   the verified result; if that cannot be shown it refuses and nothing changes. The per-read classification is in
   `tests/update/READS.md`.
@@ -236,8 +254,9 @@ repository or inject configuration (`GIT_DIR`, `GIT_WORK_TREE`, `GIT_INDEX_FILE`
     the command `update.sh --restore <snapshot>` prints (its `reset --hard` discards uncommitted work), then `git stash pop`.
     The result file the child writes is renamed into place only when complete and ends with a marker line; a missing,
     truncated or marker-less file is "ended without reporting", never a success.
-- **Skips.** A repository with a rebase / merge / cherry-pick / revert / bisect in progress, unmerged files or a held
-  `index.lock` is `SKIPPED` and left exactly as it was.
+- **Skips.** A repository with a rebase / merge / cherry-pick / revert / bisect in progress, unmerged files, a held
+  `index.lock` or an uncommitted edit to an `assume-unchanged` file (when it needs an update) is `SKIPPED` and left
+  exactly as it was. If git cannot say whether an operation is in progress or the lock is held, that is `FAILED`.
 - **Output hygiene.** URL credentials, `token=` style values and well-known token prefixes are removed from everything printed.
 - **Host safety.** Sequential, one git process at a time, every network call bounded (see "Time bound").
 - **Post-update hook.** If the constitution checkout's HEAD moved and **no conflict was reported anywhere**,
