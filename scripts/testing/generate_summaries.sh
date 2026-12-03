@@ -147,6 +147,19 @@ HEADER_HELPER="${SCRIPT_DIR}/generate_summaries.py"
 [ -f "$HEADER_HELPER" ] || die 5 "header helper not found: $HEADER_HELPER"
 
 # --- guarded temp directory (§11.4.287: absolute, >= 3 components) -----------
+# D17 (operator decision 2026-12-03): when TMPDIR is NOT set, do not default to
+# / — resolve the project's work-data root through scripts/lib/helix_work_dir.sh
+# (which prefers a large volume and refuses relative/unwritable roots). An explicit
+# TMPDIR is always honoured verbatim, so existing behaviour and tests are unchanged.
+if [ -z "${TMPDIR:-}" ]; then
+    _HWDLIB="${SCRIPT_DIR}/../lib/helix_work_dir.sh"
+    if [ -r "$_HWDLIB" ]; then
+        # shellcheck source=../lib/helix_work_dir.sh
+        . "$_HWDLIB"
+        TMPDIR="$( helix_work_subdir tmp )" || die 5 "helix_work_subdir tmp failed"
+        export TMPDIR
+    fi
+fi
 TMP_BASE="${TMPDIR:-/tmp}"
 case "$TMP_BASE" in
     /*) ;;
