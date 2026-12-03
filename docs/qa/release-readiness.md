@@ -2,9 +2,9 @@
 
 | Field | Value |
 |---|---|
-| Revision | 1 |
+| Revision | 2 |
 | Created | 2026-12-03T20:58:38Z |
-| Last modified | 2026-12-03T20:58:38Z |
+| Last modified | 2026-12-03T22:43:53Z |
 | Status | preparation only — no tag has been cut, no §11.4.40 retest has run |
 | Snapshot | `main` at `22fd0ef081c02489513a0dea02dd02a50c2ff046` (`22fd0ef0`), 2026-12-03T20:58Z |
 
@@ -124,3 +124,35 @@ write-nothing modes; no gate was "made to pass", no file outside `CHANGELOG.md` 
 written by this preparation, and no tag, commit or push was made. Row 10's `PASS` lines are per-call-site
 evidence with no aggregate verdict, so row 10 is **not** a pass. A password or token was never read or
 printed by any command here.
+
+## Amendment — 2026-12-04 01:05 UTC (state after the overnight cycle's fixes)
+
+The table above was measured mid-cycle, when five gates were red. Four of those were fixed in the same cycle, so
+this section records the CURRENT verdicts; where the two disagree, THIS section is authoritative and the rows
+above are kept as the history of what was found.
+
+| gate | then | now | why |
+|---|---|---|---|
+| badge computer `--check` | FAIL MISMATCH | **PASS** (`README badge row matches the computed row`) | the duplicate tool was deleted and the row regenerated with the canonical computer |
+| §11.4.299 upstream parity | exit 1, 9 × `BEHIND` | **PASS** (`RESULT: every upstream carries the sha -- exit 0`) | pushed after every landing; re-verified each time |
+| zero-findings ratchet | `RATCHET_SNAPSHOT_MISSING` | **PASS** (live 1311 = ceiling 1311) | the sweep and its brownfield snapshot landed |
+| escape ratchet | ledger unreadable (rc 2) | **honest SKIP** (`BASELINE SKIP operator_decision_pending`) | `docs/requests/discovery_channel.jsonl` seeded with the cycle's real escapes |
+| `--verify-manifest` | 5 problems | **2 problems, one cause** | the remaining cause is the excluded-set lock, which only a rostered human may accept |
+| env-read census | FAIL `uncovered=2` | **PASS** (`uncovered=0 stale=0 needle=ok`) | two reads dispositioned: one code fix, one reasoned allowlist row |
+| doc-link `--check` | not measured | **PASS** (rc 0) | §11.4.44 headers added to `Issues.md` / `Fixed.md`, parser-safe and generator-preserved |
+| `sync_issues_docs --check` | not measured | **PASS** (rc 0) | the stage-1 flag defect was fixed and its contract guarded |
+| tracker validate | not measured | **PASS** (598 items, all invariants) | closures and new items kept in sync |
+
+Unchanged and honestly NOT green:
+
+| gate | state | why it cannot be closed by an agent |
+|---|---|---|
+| §11.4.40 full-suite retest | **NOT RUN** | the suite refuses to start on the excluded-set mismatch, and the retest is hours long — `docs/qa/release-runbook.md` step 2 |
+| §11.4.209 independent reviews | **OWED** | decision D20 forbids the claude-native aliases the pin requires |
+| `tests/update` full scenario sweep | **UNCONFIRMED** | does not finish inside a 1 500 s bound on this loaded host |
+| escape-ratchet baseline | **operator decision** | CON-629: the gate refuses to invent a gating metric (§11.4.201(8)) |
+
+Cycle regression sweep over the tooling this cycle added — all green:
+`test_update_readme_doc_links.sh` 24/0 · `test_compute_badges.sh` 52/0 · `test_doc_revision_bump.sh` 111/0 ·
+`test_sync_issues_docs_flags.sh` 6/0 · `test_zero_findings_sweep.sh` 21/0 · `test_guard_agent_type_label.sh` 44/0 ·
+`test_gen_agent_label_defs.sh` 105/0 · `test_install_agent_label_defs.sh` 316/0.
