@@ -62,6 +62,10 @@ fresh_tree() { # name -> $T/name/scripts/{multitrack,hooks,gates}
   cp -r "$CONST/scripts/hooks" "$d/scripts/hooks"
   cp "$GATE" "$d/scripts/gates/"
   cp "$CONST/docs/scripts/gen_agent_label_defs.md" "$CONST/docs/scripts/install_agent_label_defs.md" "$CONST/docs/scripts/guard-track-branch-label.md" "$d/docs/scripts/" 2>/dev/null
+  # The gate cross-checks config/agent_label.conf against the generator's built-in fallback and
+  # FAILS CLOSED when the declaration is absent, so a fixture tree without it cannot exercise any
+  # other behaviour (every mutant would "fail" for the wrong reason). Copy the declaration in.
+  mkdir -p "$d/config"; cp "$CONST/config/agent_label.conf" "$d/config/" 2>/dev/null
   echo "$d"
 }
 gate_in() { # tree -> runs the gate copy living inside that tree

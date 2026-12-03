@@ -38,6 +38,92 @@
 - Pin bumps: `submodules/claude_toolkit` 718cd256 -> 7e88cde (it dropped the stale challenges/containers/superspec gitlinks, so `git submodule status --recursive` works again) and `submodules/containers` 5ea870a5 -> d71b6205 (upstream main tip). All four `helix-deps.yaml` refs were stale against the old gitlinks and now match the recorded gitlinks: claude_toolkit (25c4803 -> 7e88cde), containers (1d8274c -> d71b6205), llmctl (3877467 -> 391d8177) and llama.cpp (1537a0a -> 2bc46baa).
 - §11.4.288 amendment note: landing on `main` is complete only when the landed tip is contained in `main` of every upstream in the declared upstream set of every own repository touched (including pin-bump commits); MIRROR-LAG / UNREACHABLE reporting, bounded retry, escalation, removal only by recorded operator decision. Deferral `OWED-GATE-186` (`CM-LANDING-ALL-UPSTREAMS-READBACK`) registered, not implemented. Carriers CLAUDE.md, AGENTS.md, QWEN.md, GEMINI.md in lockstep.
 
+## Unreleased — 2026-12-03 — what landed on `main` after `helixconstitution-v73.4` (next tag: `helixconstitution-v73.5`)
+
+Next version derived from `git describe --tags --abbrev=0` = `helixconstitution-v73.4`, the `v73 … v73.4`
+series, and `git tag -l helixconstitution-v73.5` = 0. No `VERSION` file exists in this repository.
+
+### New bootstrap and maintenance scripts
+- `scripts/setup.sh` — the curl-installable bootstrap entry point (submodule add, identity gate, inheritance
+  block, hook wiring, verified result), with a destructive-rollback defect found and fixed in review (CON-614).
+- `scripts/install.sh` — forwarder so the older entry point keeps working (CON-614).
+- `scripts/update.sh` — rebase-based recursive updater of the constitution and every submodule, refined over
+  six review rounds (CON-612, CON-613).
+- `scripts/testing/doc_revision_bump.sh` (+ `scripts/doc_revision_bump.sh` forwarder) — the §11.4.44 bump the
+  canon names but this repository never shipped, so agents had been editing revision numbers by hand.
+- `scripts/audit/zero_findings_sweep.sh` — the §11.4.261 mechanical audit sweep with a golden-good /
+  golden-bad / negative-control self-test, plus the checked-in brownfield ratchet it feeds.
+
+### Governance anchors
+- §11.4.299 — merged is not delivered until the merged `main` is fast-forward pushed to every declared upstream
+  and read back per upstream; the constitution submodule is always the latest upstream `main` with every nested
+  submodule initialised and current.
+- §11.4.300 — workable items mirrored to the Issues of every declared upstream (default OFF, database is truth,
+  visibility resolved per owning repository), with adapters for GitHub, GitLab, Gitea/Codeberg/m3w, GitVerse and
+  GitFlic, a redaction gate and a three-valued verifier.
+- §11.4.151 — decimal-carry clause in the release-tag naming anchor, with the `CM-RELEASE-TAG-CARRY` gate and its
+  paired mutation test.
+- §11.4.300 carve-out interactions with §11.4.296 recorded, and the landing-parity note added to §11.4.288.
+
+### Gates and tooling integrity
+- Gate ledger ratchet, anchor-block integrity and the manifest census were brought to a green, monotone state
+  (1 079 → 1 114 → 1 125 census rows, each row traced to the file that needed it).
+- `CM-BADGE-SELF-VALIDATED` and the canonical `scripts/badges/compute_badges.sh` were exercised far harder: a
+  metric-arithmetic test now covers gate counting, the amber/red thresholds, submodule declared-vs-linked, six
+  BLIND sources and `--check`'s row-location rule.
+- `CM-AGENT-TYPE-LABEL` gained a declarable model segment (`config/agent_label.conf`), shipped DEFAULT OFF so the
+  generated type shape stays byte-identical to what §11.4.182 extension (8) pins until a canon amendment (CON-618).
+- `CM-ZERO-FINDINGS-AUDIT-SWEEP` and `CM-ZERO-FINDINGS-MONOTONE-RATCHET` went from "artifact missing" to PASS,
+  and `CM-ESCAPE-RATCHET` from "ledger unreadable" to an honest operator-pending SKIP.
+
+### Documentation and tracking
+- `docs/Issues_Summary.md` / `docs/Fixed_Summary.md` generators (§11.4.12 / §11.4.53 / §11.4.60) — the trackers
+  had been drifting against the database (581/12 committed vs 569/24 in the database).
+- `scripts/testing/sync_issues_docs.sh` stage 1 was dying on a flag the engine does not have, so the whole
+  doc-sync chain never reached the summaries; fixed, with a contract guard that asks the real binary.
+- README gained a generated `Tracked-Items + Status Documents` table (§11.4.57 / §11.4.212) whose revision
+  literals are read from each document's own header.
+- `pi-constitution` — a Pi extension that binds the constitution's governance state into Pi, with detection that
+  no longer depends on a spawnable subprocess and 186 tests across 11 test types.
+
+### Data safety and host hygiene
+- `scripts/update.sh`: uncommitted edits to `assume-unchanged` files were silently destroyed while the tool
+  printed "local changes kept" — now refused before any write; fail-open walk reads (an unreadable `.gitmodules`
+  read as "no submodules", a missing subtree reported `RESULT: OK`) now FAIL closed (CON-612, CON-613).
+- `scripts/setup.sh`: a bad `--ref` on a project that already had a repo at the target path deleted that repo,
+  its `.git`, and both committed and untracked files — now refused before any add (CON-614).
+- Temp hygiene: subshell-safe registration, signal re-raise, a three-part leak oracle and a sweep guard.
+- D17 — one resolved work-data root so large scratch never lands on `/`, wired into the summary generator.
+- `git-env` hermetic scrub: the 14 repository-locating `GIT_*` names are cleared before any consumer logic.
+
+### Decision layer (Jev)
+- Calibration-state schema contract, shared row selection, a bounded hook, an honest live test, rank precedence
+  and an `pi_ran` crash-vs-timeout distinction.
+- Two independent producers of the operator-visible `lumen exited with status 1` warning were separated and
+  documented: a Pi extension demanding `lumen diff`, and the Claude plugin whose MCP server exits 1 on stdin EOF.
+
+### Submodule pins
+- `claude_toolkit` to `9a9b494` (resolver parity, MCP skeleton parity), plus fast-forwards for `containers`,
+  `design-toolkit`, `open_design`, `verification`, `verify` and `video-quality-mcp`, with `helix-deps.yaml` in step.
+
+### Tracking
+- 31 workable items closed with captured evidence, including three Bug items with full §11.4.294 state records,
+  and a further twelve audited in this cycle (CON-116, CON-117, CON-118, CON-120, CON-121, CON-122, CON-146,
+  CON-312, CON-314) whose verdicts are reproduced in `docs/qa/`.
+- `docs/requests/discovery_channel.jsonl` — the first real §11.4.238 discovery-channel ledger, recording the six
+  defects found outside the automated seams.
+
+### Corrections and honest limits in this release window
+- Commit `601775b1` claimed two README badges had "rotted into false statements"; that claim was WRONG — the
+  canonical badges answer different questions than the metrics I invented — and is RETRACTED in
+  `docs/jev/DECISIONS.md` D25, with the duplicate tool deleted in `fa638396`.
+- Also recorded in D25/D26: a `git reset --hard` I ran to fix a commit message destroyed uncommitted work
+  (the first draft of this very entry among it). The entry below was rewritten from `git log` afterwards, which
+  is why it is broader than the draft it replaces.
+- `UNCONFIRMED`: the §11.4.40 heavy full-suite retest did not run (many hours); `tests/update`'s complete
+  scenario sweep did not finish inside a 1 500 s bound on this loaded host; the excluded-set lock still needs a
+  rostered human. Every one of those is reported as NOT-RUN rather than PASS.
+
 ## helixconstitution-v73.4 — 2026-11-18 — PROVISIONAL pre-release after v73.3: §11.4.294–§11.4.298, workable-items state columns (schema v8), full-suite runner with a clean manifest, ownership redesign waves 1 and 2, the pull-request delivery and release-gate anchors, the CM-KILLPG-PGID-GUARD gate back to PASS (PROVISIONAL, CON-226), vehicles landed by pull requests merged PROVISIONAL (several on NO-GO)
 
 **Status: PROVISIONAL PRE-RELEASE (§11.4.290), release class pre-release, tag `helixconstitution-v73.4`.** Previous tag: `helixconstitution-v73.3` (tag object `e915eef70f7ed70a811b348113a3686d05e07a72`, commit `aa5ae0a3cd21b3aa1184f47a46dd0fecd6a30ca2`, 2026-11-03). Content base: `788af2d9593ba90df3e48ccd7e56ff0e941da9f9`, the release branch (`main` plus the release-prep commits; reachable from `main` once the release pull request is merged) (759 commits after helixconstitution-v73.3, 185 of them merges; `git diff --shortstat`: 7816 files changed, 835020 insertions(+), 5495 deletions(-)). The release commit adds this entry, the README badge row it regenerates, and nothing else.
