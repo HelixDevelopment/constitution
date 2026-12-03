@@ -1,7 +1,7 @@
 # Issues_Summary
 
-**Revision:** 9
-**Last modified:** 2026-12-03T22:42:32Z
+**Revision:** 11
+**Last modified:** 2026-12-03T22:46:12Z
 
 Open workable items (current_location = Issues), regenerated from the SQLite single-source-of-truth (§11.4.12).
 
@@ -9,16 +9,16 @@ Open workable items (current_location = Issues), regenerated from the SQLite sin
 
 | Type | Status | Count |
 |---|---|---|
-| Bug | In progress | 23 |
+| Bug | In progress | 19 |
 | Bug | Queued | 125 |
 | Bug | Ready for testing | 3 |
 | Feature | In progress | 1 |
 | Feature | Queued | 14 |
-| Task | In progress | 24 |
+| Task | In progress | 21 |
 | Task | Operator-blocked | 2 |
 | Task | Queued | 352 |
 | Task | Ready for testing | 15 |
-| **TOTAL** | | **559** |
+| **TOTAL** | | **552** |
 
 ## Items
 
@@ -111,14 +111,10 @@ Open workable items (current_location = Issues), regenerated from the SQLite sin
 | CON-089 | Task | In progress | Medium | CON-031 excluded FU-3 (review X1, X4): test_gen_lumenignore.sh prints SKIP but exits 2, cannot find lumen under the runner's sandbox HOME, and deletes without ${W:?} | reproduced-host-fixture — REPRODUCED | root-cause-found-with-evidence |
 | CON-090 | Task | Queued | Low | CON-031 excluded FU-4 (review X3): workable-items update records an evidence path but no sha256 | UNSET | UNSET |
 | CON-091 | Task | Operator-blocked | Low | CON-031 excluded X2: two orphan reference copies under scripts/fastcycle/lib/ diverge from the copies the test uses (awaiting operator decision O2) | UNSET | UNSET |
-| CON-092 | Task | In progress | Medium | Fastcycle consumer-data guard: skip per section, not the whole test (review F3) | UNSET | UNSET |
-| CON-093 | Task | In progress | Medium | Nine more fastcycle tests fail on canon alone for missing consumer data, not converted (review F13) | UNSET | UNSET |
 | CON-094 | Task | Queued | Low | Manifest-triage wording nits: 24 not 26 tests, census 844 not 843, row order (review F10) | UNSET | UNSET |
 | CON-095 | Task | Queued | Low | Bisect escape probe: compute the ../ depth from TMPDIR and use a per-run victim file (review F11) | UNSET | UNSET |
 | CON-096 | Bug | Queued | Medium | Two multitrack RED tests pinned to history fail when their dependency is present (review F12) | none — UNREPRODUCED | not-started |
-| CON-097 | Task | In progress | Low | 62 fastcycle tests hard-code $ROOT/constitution/, so they run only when the canon directory is named constitution (inventory class A) | UNSET | UNSET |
 | CON-098 | Bug | Queued | Medium | Eleven fastcycle tests pass alone but fail in the batch (inventory class B) | none — UNREPRODUCED | not-started |
-| CON-099 | Bug | In progress | Medium | Eleven fastcycle tests show behaviour mismatches that need a root cause (inventory class C) | none — UNREPRODUCED | in-progress |
 | CON-100 | Bug | Queued | Low | test_host_attribute_red.sh fails btrfs_binary_unavailable when the tool is absent (reported, not reproduced) (inventory class D) | none — UNREPRODUCED | not-started |
 | CON-101 | Bug | Queued | Low | test_precheck_shellcheck_red.sh times out under load with an M11 mutation-flip traceback (inventory class D2) | none — UNREPRODUCED | not-started |
 | CON-102 | Task | Queued | Low | Fastcycle consumer-data helper test: directory case, absolute-path-with-space, pin commit_stage/prebuild_tsv/metatest_r4/monday effective paths (review R2-1, R2-2) | UNSET | UNSET |
@@ -135,14 +131,11 @@ Open workable items (current_location = Issues), regenerated from the SQLite sin
 | CON-113 | Task | Queued | Low | ownership wave 2 FU (round 4 N10): adopt the reviewer's surviving mutants RV4-2, RV4-3, RV4-4, RV4-7, RV4-8 as killing legs | UNSET | UNSET |
 | CON-114 | Task | Queued | Low | ownership wave 2 FU (round 4 N11): three documentation overclaims about the dispatcher budget and the pty test coverage | UNSET | UNSET |
 | CON-115 | Task | Queued | Low | ownership wave 2 FU (round 4 N5): make the C02 hermetic property hold by construction (the lint stays advisory) | UNSET | UNSET |
-| CON-119 | Bug | In progress | low | fc_supervisor_unit spy socket bound a full path and failed with AF_UNIX path too long under a deep TMPDIR | reproduced-host-fixture — REPRODUCED | root-cause-found-with-evidence |
 | CON-123 | Bug | Queued | medium | label-sync opencode adapter is not loaded by opencode 2.x (plugin path must be a directory; serve needs auth) | reproduced-host-fixture — REPRODUCED | root-cause-found-with-evidence |
 | CON-124 | Bug | Queued | medium | test_run_all.sh signal cases fail when the test has no controlling terminal (full-suite units run in a new session) | reproduced-host-fixture — REPRODUCED | root-cause-unconfirmed |
 | CON-125 | Bug | Queued | medium | systemd user-bus callers do not find a live bus when XDG_RUNTIME_DIR is unset (clean environments, full-suite units) | reproduced-host-fixture — REPRODUCED | root-cause-found-with-evidence |
 | CON-126 | Bug | Queued | medium | test_precheck_pack_build_red.sh fails when run alone (not only in a batch), and it chmods real repository files during its run | reproduced-host-fixture — REPRODUCED | root-cause-unconfirmed |
-| CON-127 | Bug | In progress | Medium | test_round8_git_env CM-2/CM-3 fail: fixture copy lacks .gitignore, hook leaves scripts/deps_manifest/__pycache__ untracked | reproduced-host-fixture — REPRODUCED | root-cause-found-with-evidence |
 | CON-128 | Bug | In progress | medium | multitrack supervisor watch left its sleep child running after SIGTERM, and its wiring test checked orphans by the parent pid only | reproduced-host-fixture — REPRODUCED | root-cause-found-with-evidence |
-| CON-129 | Bug | In progress | low | test_reopen_rate_red.sh needle #2 needed the sqlite3 CLI and the vendored DB path, so it failed (rc 1) in a clean environment while calling it a SKIP | reproduced-host-fixture — REPRODUCED | root-cause-found-with-evidence |
 | CON-130 | Bug | Queued | low | test_adapters.sh 'no orphan sleep left' check is vacuous: pgrep -P of a dead parent, global 'sleep 30' token | none — UNREPRODUCED | root-cause-unconfirmed |
 | CON-131 | Bug | Queued | low | test_select_sample_r5_regression.sh S3, S5 and S6 report NOT ok in a clean clone (live tracker DB / live snapshot unavailable) | none — UNREPRODUCED | not-started |
 | CON-132 | Bug | Queued | low | SQLite readers opened with immutable=1 are blind to rows still in the WAL (F121-1, F047-3, and two older codegraph readers) | none — UNREPRODUCED | not-started |

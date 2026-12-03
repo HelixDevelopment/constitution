@@ -721,9 +721,9 @@ implying it exists (§11.4.60 keeps the three formats in sync when export is ena
 | Document | Last modified | Revision | Markdown | HTML | PDF |
 |---|---|---|---|---|---|
 | Issues | 2026-12-03T22:26:54Z | 1 | [md](docs/Issues.md) | — | — |
-| Issues_Summary | 2026-12-03T22:42:32Z | 9 | [md](docs/Issues_Summary.md) | — | — |
+| Issues_Summary | 2026-12-03T22:46:12Z | 11 | [md](docs/Issues_Summary.md) | — | — |
 | Fixed | 2026-12-03T22:26:54Z | 1 | [md](docs/Fixed.md) | — | — |
-| Fixed_Summary | 2026-12-03T22:42:32Z | 7 | [md](docs/Fixed_Summary.md) | — | — |
+| Fixed_Summary | 2026-12-03T22:46:12Z | 9 | [md](docs/Fixed_Summary.md) | — | — |
 | CONTINUATION | 2026-12-03 22:29 UTC | 7 | [md](docs/CONTINUATION.md) | — | — |
 | codegraph/Status | 2026-10-05T09:59:56Z | 3 | [md](docs/codegraph/Status.md) | — | — |
 | codegraph/Status_Summary | 2026-10-05T09:59:56Z | 2 | [md](docs/codegraph/Status_Summary.md) | — | — |
