@@ -30,6 +30,9 @@
 #                         D1 a duplicated row, D2 a row with six columns, D3 HEAD without a
 #                         manifest, D4 a manifest line with a vertical tab, D5 an excluded lock
 #                         with a vertical tab (D1, D2, D4, D5 relay the runner's own refusal);
+#                         RM4a/b/c an excluded set whose last acceptor is no longer on the committed
+#                         operator roster (removed, never listed, roster deleted): the runner answers
+#                         exit 0 + a NOTE, the gate MUST FAIL (golden-FALSE RM4: a rostered acceptor PASSes);
 #     * BLIND             MUST exit 2, never 0: B1 HEAD has a manifest but no runner; B2 a stub
 #                         runner that answers MANIFEST-OK to anything; N1..N7 a runner that misses
 #                         one member of the control needle (exit code, each of the four problem
@@ -320,6 +323,33 @@ gate "$F" "$T/d4.log"; expect "D4: a committed manifest line with a vertical tab
 F="$(clone d5)"; printf '# lock\x0b\n' >"$F/config/full_suite_excluded.lock"; commit "$F" d5; committed_changed "$F"
 gate "$F" "$T/d5.log"; expect "D5: a committed excluded lock with a vertical tab FAILs with the runner's reason" 1 "$T/d5.log" \
     "RESULT: MANIFEST-MISMATCH (excluded lock: config/full_suite_excluded.lock line 1 holds the character"
+
+# ---- RM4: the excluded set's last acceptor must be on the operator roster ----------------------
+# The runner's own --verify-manifest answers exit 0 + a NOTE for an excluded set whose last acceptor is not on the
+# committed roster (tests/test_run_full_suite.sh pins that contract); the gate must not turn that into a PASS.
+# rm_fixture <name> <roster ids...>: a clone whose second row is an excluded row, accepted by the first roster id, committed.
+rm_fixture() {
+    local name="${1:?}" f ids r
+    f="$(clone "$name")"; shift
+    { echo '# id<TAB>who'; for ids in "$@"; do printf '%s\toperator %s\n' "$ids" "$ids"; done; } >"$f/config/full_suite_operators.roster"
+    edit_manifest "$f" replace "$ROW_TWO" $'tests/a/test_two.sh\tsh\texcluded\t-\t-\t-\toverride: reason: tool: rm4 fixture\n'
+    commit "$f" "rm4 roster + excluded row" || setup_bug "commit $name roster"
+    runner "$f" --sync-guide >"$f.sg.log" 2>&1 || setup_bug "$name sync-guide: $(tail -n 2 "$f.sg.log")"
+    runner "$f" --verify-manifest --accept-excluded-change "$1" >"$f.acc.log" 2>&1 || setup_bug "$name accept: $(tail -n 3 "$f.acc.log")"
+    commit "$f" "rm4 accepted by $1" || setup_bug "commit $name acceptance"
+    printf '%s' "$f"
+}
+F="$(rm_fixture rm4ok alice bob)"
+gate "$F" "$T/rm4ok.log"; expect "RM4 golden-FALSE: an excluded set last accepted by a rostered operator PASSes without a NOTE" 0 "$T/rm4ok.log" "PASS" "!not on the operator roster"
+F="$(rm_fixture rm4a alice bob)"
+printf '# id<TAB>who\nbob\toperator bob\n' >"$F/config/full_suite_operators.roster"; commit "$F" "alice leaves the roster" || setup_bug "commit rm4a roster"; committed_changed "$F"
+gate "$F" "$T/rm4a.log"; expect "RM4a: the last acceptor was removed from the roster -> FAIL (not a PASS with a NOTE)" 1 "$T/rm4a.log" \
+    "who is not on the operator roster" "FAIL"
+F="$(rm_fixture rm4b alice)"
+printf '# id<TAB>who\nmallory\tforged\n' >"$F/config/full_suite_operators.roster"; commit "$F" "roster without the acceptor" || setup_bug "commit rm4b roster"; committed_changed "$F"
+gate "$F" "$T/rm4b.log"; expect "RM4b: a roster that never named the acceptor -> FAIL" 1 "$T/rm4b.log" "who is not on the operator roster" "FAIL"
+F="$(rm_fixture rm4c alice)"; gitc "$F" rm -q config/full_suite_operators.roster; commit "$F" "roster deleted" || setup_bug "commit rm4c"; committed_changed "$F"
+gate "$F" "$T/rm4c.log"; expect "RM4c: no roster at all while the excluded set is accepted -> FAIL" 1 "$T/rm4c.log" "excluded set last accepted by" "FAIL"
 
 # ---- BLIND -------------------------------------------------------------------------------------
 F="$(clone b1)"; gitc "$F" rm -q scripts/run_full_suite.sh; commit "$F" b1; committed_changed "$F"

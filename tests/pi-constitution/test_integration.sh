@@ -42,9 +42,16 @@ run_audit "$Pd"; H2="$AUDIT_HEAD"
 [ "$H1" != "$H2" ] && ok "integration HEAD drift detected ($H1 -> $H2)" || nok "integration HEAD drift not detected"
 
 # --- I4: Player repo integration (ground truth) -------------------------------------------
-run_audit "$PLAYER"
-eq "integration player repo exit 0" 0 "$AUDIT_RC"
-assert_healthy_audit "$AUDIT_OUT"
-has "integration player HEAD" "6993044e3e1a" "$AUDIT_OUT"
+if player_present; then
+  run_audit "$PLAYER"
+  eq "integration player repo exit 0" 0 "$AUDIT_RC"
+  assert_healthy_audit "$AUDIT_OUT"
+  # Never pin a literal historic hash (the pointer moves on every pull): assert the report carries the pointer
+  # the submodule really has, and that this pointer is a commit THIS repository contains.
+  has "integration player HEAD reported" "${AUDIT_HEAD:0:12}" "$AUDIT_OUT"
+  assert_pointer_in_repo "integration player constitution pointer" "$AUDIT_HEAD"
+else
+  skip "integration player ground truth: $PLAYER/submodules/constitution absent (set PLAYER=<project with a constitution submodule>)"
+fi
 
 finish

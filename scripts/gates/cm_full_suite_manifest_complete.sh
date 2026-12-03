@@ -28,7 +28,9 @@
 #   0 PASS   the runner verified HEAD's manifest (`RESULT: MANIFEST-OK`, a census total above
 #            zero) AND every member of the control needle below was seen.
 #   1 FAIL   the committed tree is wrong: the runner reported a MANIFEST problem (a census file
-#            without a row, a stale row, a stale guide census block, an excluded-set difference or
+#            without a row, a stale row, a stale guide census block, an excluded-set difference, an
+#            excluded set whose last acceptor is not on the committed operator roster (the runner
+#            answers exit 0 + a `NOTE: excluded set last accepted by ...` there; the gate refuses it) or
 #            any other `MANIFEST:` line, all printed), or it refused HEAD's manifest itself
 #            (`RESULT: MANIFEST-MISMATCH (manifest line N: duplicate path ...)`, a wrong column
 #            count, an unreadable governance line, an unreadable excluded lock; the runner's own
@@ -306,6 +308,18 @@ case "$RC" in
         grep -qxF 'RESULT: MANIFEST-OK' "$LOG" || blind "runner exit 0 without 'RESULT: MANIFEST-OK': $(oneline "$LOG")"
         [ -n "$total" ] && [ "$total" -gt 0 ] || blind "runner reported MANIFEST-OK on a census total of '${total:-none}' (a blind census is not a complete manifest)"
         grep '^NOTE: ' "$LOG" | while IFS= read -r l; do say "$GATE: ${l//"$S/"/}"; done
+        # RM4: the runner's --verify-manifest keeps exit 0 + this NOTE for an excluded set whose last acceptor is
+        # not (or no longer) on the committed operator roster (its own tests pin that contract: the structure is
+        # fine, a RUN cannot end green). That is exactly an unaccepted excluded set, so the gate refuses it.
+        if grep -q '^NOTE: excluded set last accepted by ' "$LOG"; then
+            grep '^NOTE: excluded set last accepted by ' "$LOG" | while IFS= read -r l; do
+                echo "$GATE: FAIL — ${l#NOTE: }"
+            done
+            echo "$GATE: FAIL — $ROOT (HEAD $SHORT): the excluded set is not accepted by an operator on the committed roster."
+            echo "  fix: an operator on config/full_suite_operators.roster runs"
+            echo "       --verify-manifest --accept-excluded-change <rostered id> (or the roster is repaired), then commit"
+            exit 1
+        fi
         echo "$GATE: PASS — $ROOT (HEAD $SHORT): manifest matches the census ($total census file(s))"
         exit 0 ;;
     3) : ;;

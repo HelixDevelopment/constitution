@@ -1,0 +1,55 @@
+# Calibration status file — the one shared schema
+
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Created | 2026-12-03 |
+| Status | active |
+| Owner | `scripts/jev/jev-calibrate.sh` (producer); `scripts/jev/jev-status.sh` (the only reader of the raw file) |
+| Contract test | `tests/jev/test_jev_calibration_contract.sh` (real producer, no hand-written consumer fixture, paired mutations) |
+
+Why this document exists: the producer wrote `last_run_ts` and `per_type.<type>.{promoted,agreement}`, but the banner and the
+report read `.last_run`, `.promoted[]` and `.agreement`. The tests fed the consumers a file in the consumers' assumed shape,
+so every test passed and the calibration alert could never fire. There is now ONE schema, ONE reader and a contract test that
+runs the real producer.
+
+## The file
+
+Path: `$JEV_STATE_DIR/jev-calibration-status.json` (default `~/.local/state/jev/`), mode 0600, written atomically on every
+non-dry run of `jev-calibrate.sh`, also when nothing was calibratable. Schema version 1:
+
+| Key | Type | Meaning |
+|---|---|---|
+| `version` | int | always 1 |
+| `last_run_ts` | number (epoch s) | clock of the last calibrator run |
+| `result` | string | `calibrated`, `nothing-calibratable` or `no-decisions` |
+| `floor`, `min_sample` | number, int | the promotion floor and minimum labelled sample used |
+| `rows` | object | `total`, `calibratable`, `skipped_uncalibratable` |
+| `per_type` | object | `<type>` -> `{n, agreement, promoted, mode, reason}` (`n` labelled rows, `agreement` 0..1, `promoted` bool, `mode` `shadow` or `enforce`) |
+| `demoted` | array of string | types that were promoted by the previous run and are now back in shadow |
+| `samples_watermark_ts` | number | newest calibratable sample ts seen; the sample-size trigger counts rows newer than this |
+| `next_due_ts`, `trigger_n` | number, int | advisory schedule values |
+
+## What consumers read (`jev-status.sh --json`)
+
+`calibration_status` is the raw file, passed through unchanged. `calibration_summary` is the derived view that the banner and
+the report use; nothing else parses the raw file.
+
+| Key | Derivation |
+|---|---|
+| `schema_ok` | `true` only when `last_run_ts` is a number and `per_type` is an object. `false` means producer/consumer drift: the banner and report print `UNREADABLE SCHEMA` instead of a silent `n/a` |
+| `last_run_ts`, `last_run` | the producer's `last_run_ts`; `last_run` is the same instant as a UTC ISO string |
+| `promoted` | sorted types whose `per_type.<t>.promoted` is `true` |
+| `demoted` | the producer's `demoted`, sorted |
+| `agreement` | n-weighted mean of `per_type.<t>.agreement` over types with `n > 0` (4 decimals); `null` when there is none |
+| `types` | number of types in `per_type` |
+| `result` | the producer's `result` |
+
+The periodic status line (`jev-banner.sh --periodic`) emits when the `promoted` or `demoted` set changes, so a demotion
+recorded by the calibrator produces `calibration demoted <type>` and `calibration un-promoted <type>`.
+
+## Changing the schema
+
+Change the producer, `calibration_summary` in `jev-status.sh`, this document and the contract test in one commit. The contract
+test's paired mutations (renamed producer keys, a consumer reading the raw file, a flipped promoted selector) must keep failing
+when the schema drifts; if a mutation stops being killed, the contract test has lost its teeth.

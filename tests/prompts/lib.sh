@@ -5,7 +5,7 @@
 #   REPO        absolute path of the constitution repository under test
 #   ROTATE      absolute path of scripts/prompts/rotate_setup_prompt.sh
 #   GATE        absolute path of scripts/gates/cm_setup_prompt_latest_present.sh
-#   mk_sandbox  -> creates a mktemp -d sandbox, registers it for cleanup, prints it
+#   mk_sandbox  -> creates a mktemp -d sandbox inside the per-run dir (removed at exit), prints it
 #   mk_setup_dir <root> -> creates <root>/docs/prompts/setup with 01_old.md,
 #                  02_middle.md and a latest.md carrying a valid PROMPT block
 #   prompt_doc <marker> -> prints a minimal valid prompt document whose PROMPT
@@ -28,21 +28,21 @@ GATE="$REPO/scripts/gates/cm_setup_prompt_latest_present.sh"
 PASS=0
 FAIL=0
 SKIP=0
-_SANDBOXES=()
 
-_cleanup_sandboxes() {
-  local s
-  for s in "${_SANDBOXES[@]:-}"; do
-    [ -n "$s" ] && [ -d "$s" ] && safe_rm_rf "${s:?}" >/dev/null 2>&1
-  done
-  return 0
-}
-trap _cleanup_sandboxes EXIT
+# TMP-LEAK-01: sandboxes used to be registered in an array that mk_sandbox appended to INSIDE
+# `S="$(mk_sandbox)"` (a subshell), so the registration was lost and nothing was removed.
+# Now ONE per-run directory is created at source time (tmp_run_dir.sh), TMPDIR points at it,
+# and every `mktemp -d` below lands inside it, whatever subshell makes the call. It is removed
+# on EXIT, INT, TERM and HUP (a SIGKILL leaves this one directory, not one per sandbox).
+# shellcheck source=../../scripts/lib/tmp_run_dir.sh
+. "$REPO/scripts/lib/tmp_run_dir.sh"
+tmp_run_dir_init prompts-tests
+
+_cleanup_sandboxes() { tmp_run_dir_cleanup; }
 
 mk_sandbox() {
   local s
   s="$(mktemp -d)" || { echo "mktemp failed" >&2; return 1; }
-  _SANDBOXES+=("$s")
   printf '%s\n' "$s"
 }
 

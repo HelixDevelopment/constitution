@@ -61,7 +61,7 @@ cap() { # cap <file> — every field the §11.4.291(C) table requires (decide-a,
                "decide-b":{verdict:"fits", verdict_class:"fits", running:false, threads:3, reasons:[], headroom:{footprint_mb:1000}}}}' > "$1"
 }
 # the trace of every scenario (P107): one file per fresh(), in a directory this process created (removed at exit)
-TRD="$(mktemp -d)"; NTRACE=0
+TRD="$(mktemp -d)"; NTRACE=0; _JEV_FIXTURE_DIRS+=("$TRD")   # TMP-LEAK-02: trace dir was never removed
 case "$TRD" in "${TMPDIR:-/tmp}"/*) ;; *) echo "FATAL: trace dir outside TMPDIR ($TRD)" >&2; exit 2 ;; esac
 LOCKHELD_TOTAL=0
 count_lockheld() { local n=0; [ -n "${STUB_LOG:-}" ] && [ -f "$STUB_LOG/llmctl.log" ] && n="$(grep -c '^LOCKHELD' "$STUB_LOG/llmctl.log" || true)"; LOCKHELD_TOTAL=$((LOCKHELD_TOTAL + ${n:-0})); }
@@ -109,9 +109,9 @@ gated() { # as round 8: "$PLACE" behind the flock gate; GPID
   local -a envs=()
   while [ "$#" -gt 0 ] && [ "$1" != -- ]; do envs+=("$1"); shift; done
   shift
-  mkdir -p "$d"
+  mkdir -p "$d" "$d/tmp"   # TMP-LEAK-02: a SIGKILLed jev-place cannot run its EXIT trap; its mktemp dirs land in $d/tmp, removed with the fixture dir
   # shellcheck disable=SC2030
-  ( export PATH="$GATEBIN:$PATH" FLOCK_GATE_DIR="$d" FLOCK_GATE_AT="$at" FLOCK_GATE_KILL_AT="$kat" JEV_LOCK_TIMEOUT=10
+  ( export TMPDIR="$d/tmp" PATH="$GATEBIN:$PATH" FLOCK_GATE_DIR="$d" FLOCK_GATE_AT="$at" FLOCK_GATE_KILL_AT="$kat" JEV_LOCK_TIMEOUT=10
     exec env "${envs[@]}" "$PLACE" "$@" > "$o.out" 2> "$o.err" ) &
   GPID=$!; jev_track_pid "$GPID"
 }
