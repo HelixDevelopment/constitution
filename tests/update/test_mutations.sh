@@ -166,8 +166,8 @@ mutate LK_refused_run_frees_lock lock_fallback 'if [ "$LOCK_OWNED" = 1 ] && [ -n
 # ── earlier rounds (still load-bearing) ──
 mutate MB_third_dirty_guard third_move 'if [ -n "$dirty" ]; then rec "$rel" SKIPPED "third-party: local changes present' 'if false; then rec "$rel" SKIPPED "third-party: local changes present'
 mutate MC_third_diverged_guard third_move '  is_anc "$d" "$pre" "$pinned"; a2=$?' '  a2=0'
-mutate MD_index_lock_skip index_lock 'if index_locked "$d"; then rec' 'if false; then rec'
-mutate F0_no_merge_tree_fallback merge_nomergetree 'if ! merge_tree_ok "$d"; then' 'if false; then'
+mutate MD_index_lock_skip index_lock '    0) rec "$rel" SKIPPED "index.lock is held (another git process, or a stale lock); state unchanged"; return ;;' '    0) ;;'
+mutate F0_no_merge_tree_fallback merge_nomergetree 'if [ "$mtrc" -ne 0 ]; then' 'if false; then'
 mutate F1_hook_ignores_conflict hook_conflict 'if [ "$UPD_C_CF" -gt 0 ]; then
         say "  scripts/post_update_hook.sh NOT run' 'if false; then
         say "  scripts/post_update_hook.sh NOT run'
@@ -242,5 +242,35 @@ mutate U01c_ancestry_invariant failsweep_R '  if [ "$cls" = UPDATE ]; then is_an
 mutate U01c_remote_list_failure_is_no_remote failsweep_R '  all=$(g "$d" remote 2>/dev/null) || return 2' '  all=$(g "$d" remote 2>/dev/null)'
 mutate U01c_xguard_removed markers_static 'if [ "${XGUARD:-0}" = 1 ] && [ "$INTERRUPTED" = 1 ]; then' 'if false; then'
 mutate U01c_capture_unlisted reads_census '  gv __fp "$2" rev-parse --git-path "$3" && [ -n "$__fp" ]' '  __fp=$(g "$2" rev-parse --git-path "$3" 2>/dev/null) && [ -n "$__fp" ]'
+# ── round 3 (review round 2): R2-1 hidden edits, R2-2 unreadable walk reads, R2-3 git-path read, R2-4 dry-run objects, R2-6 the three
+# surviving reviewer-mutant shapes (unwritable snapshot, restore path with a space, unmerged files without an operation) ──
+mutate R3_hidden_edit_not_refused hidden_edit 'if [ "$herc" -eq 1 ]; then rec "$rel" SKIPPED "$(hidden_refusal "$HIDDEN_LIST")"; return; fi' ':'
+mutate R3_hidden_edit_not_detected hidden_edit '      [ "$cur" = "$blob" ] || why="edited"' '      :'
+mutate R3_hidden_symlink_ignored hidden_edit '        cmp -s -- "$tf" "$bf" || why="symbolic link target changed"' '        :'
+mutate R3_hidden_deleted_ignored hidden_edit '    elif [ "$st" -eq 1 ]; then why="deleted"' '    elif [ "$st" -eq 1 ]; then :'
+mutate R3_hidden_not_rechecked_at_publish hidden_late '  hidden_edits "$d"; rc=$?
+  if [ "$rc" -ne 0 ]; then' '  rc=0
+  if [ "$rc" -ne 0 ]; then'
+mutate R3_hidden_unchecked_for_third third_hidden '  if [ "$herc" -eq 1 ]; then rec "$rel" SKIPPED "third-party: $(hidden_refusal "$HIDDEN_LIST")"; return; fi' ':'
+mutate R3_gitmodules_unreadable_is_none walk_unreadable '  if [ "$gst" -ne 0 ]; then rec "$rel" FAILED "cannot read .gitmodules (it exists but is not a readable file), so its submodules were not followed"; return; fi' '  if [ "$gst" -ne 0 ]; then return; fi'
+mutate R3_gitmodules_unexaminable_is_absent walk_unreadable '  path_state "$f"; st=$?
+  [ "$st" -eq 1 ] && return 1
+  return 2' '  return 1'
+mutate R3_path_eacces_is_absent walk_unreadable '*"No such file or directory"*|*"Not a directory"*) return 1 ;; esac
+  return 2' '*"No such file or directory"*|*"Not a directory"*) return 1 ;; esac
+  return 1'
+mutate R3_manifest_unreadable_is_none walk_unreadable '  if [ ! -f "$f" ]; then path_state "$f"; st=$?; [ "$st" -eq 1 ] && { printf '"'"'%s'"'"' '"'"'- -'"'"'; return 0; }; return 1; fi' '  [ -f "$f" ] || { printf '"'"'%s'"'"' '"'"'- -'"'"'; return 0; }'
+mutate R3_cfg_exit1_with_error_is_no_key failsweep_cfg '  if [ "$__rc" -eq 1 ] && [ -z "$__err" ]; then return 1; fi' '  if [ "$__rc" -eq 1 ]; then return 1; fi'
+mutate R3_gitpath_failure_is_none gitpath_fail '    gitpath_v fp "$d" "$p" || return 2' '    gitpath_v fp "$d" "$p" || return 1'
+mutate R3_gitpath_failure_is_locked gitpath_fail '  gitpath_v fp "$1" index.lock || return 2' '  gitpath_v fp "$1" index.lock || return 0'
+mutate R3_merge_tree_before_temp_objects dry_merge_objects 'expect=$(g "$d" merge-tree --write-tree "$TARGET" "$pre" 2>/dev/null)' 'expect=$(OBJENV=(); g "$d" merge-tree --write-tree "$TARGET" "$pre" 2>/dev/null)'
+mutate R3_snapshot_write_failure_ignored snapshot_unwritable '  snapshot_append || { rec "$rel" FAILED "cannot write the safety snapshot; nothing changed"; return; }
+  XGUARD=1 XKEEP9=1 apply_result' '  snapshot_append
+  XGUARD=1 XKEEP9=1 apply_result'
+mutate R3_unmerged_files_not_refused unmerged_noop '  if [ -n "$umv" ]; then rec "$rel" SKIPPED "unmerged files present; resolve them first"; return; fi' ':'
+mutate R3_restore_head_unchecked restore_fields 'or not re.fullmatch(r"[0-9a-f]{40,64}", d["head"]) or' 'or'
+mutate R3_restore_path_unquoted restore_fields '    p = shlex.quote(d["path"])' '    p = d["path"]'
+mutate R3_restore_option_branch_printed restore_fields ' or d.get("branch", "").startswith("-"):' ':'
+mutate R3_advice_empty_gitdir restore_advice "\${MGD_DIR:+e.g. git --git-dir=\$(printf '%q' \"\$MGD_DIR\") branch keep-work HEAD, or push it}" "e.g. git --git-dir=\$(printf '%q' \"\$MGD_DIR\") branch keep-work HEAD, or push it"
 echo "MUTANTS: killed=$M_KILLED survived=[${M_SURVIVED# }]"
 finish

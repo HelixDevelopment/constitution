@@ -1397,10 +1397,10 @@ sc_markers_static() { # the final check and the write at each of the 3 write sit
 # _audit_unaudited FILE FN → the captures of function FN that are not on the audited list (one per line)
 _audit_unaudited() {
   # AUDITED: (1) text/path builders that are not git decision reads (san, printf, plural, classify_counts, join_files, cd+pwd,
-  # mktemp, umask, find_constitution, the [ -n … ] message fragments, gitpath, unmerged_files, op_in_progress, order_remotes:
+  # mktemp, umask, find_constitution, the [ -n … ] message fragments, gitpath, hidden_refusal, readlink, stat, unmerged_files, op_in_progress, order_remotes:
   # these helpers fail closed themselves); (2) every `$(g …)` git-read capture must be listed in READS.md under its function
   # with a failure class (FAIL-CLOSED / FAIL-SAFE / HARMLESS): a new fail-open read cannot be added without being classified.
-  local allowed='\$\(san |\$\(printf |\$\(plural|\$\(classify_counts|\$\(unmerged_files|\$\(op_in_progress|\$\(order_remotes|\$\(join_files|\$\(cd |\$\(mktemp|\$\(umask|\$\(find_constitution|\$\(gitpath|\$\(\[ '
+  local allowed='\$\(san |\$\(printf |\$\(plural|\$\(classify_counts|\$\(unmerged_files|\$\(op_in_progress|\$\(order_remotes|\$\(join_files|\$\(cd |\$\(mktemp|\$\(umask|\$\(find_constitution|\$\(gitpath|\$\(hidden_refusal|\$\(readlink|\$\(LC_ALL=C stat|\$\(\[ '
   local listf="${READS_FILE:-$HERE/READS.md}"
   awk -v f="$2" '$0 ~ "^"f"\\(\\) *\\{"{p=1} p{print} p && /^}/{exit}' "$1" | grep -v '^[[:space:]]*#' | sed -E 's/[[:space:]]#.*$//' \
     | grep -oE '\$\(\(?[^)]{0,60}|`[^`]{0,60}' | grep -v '^\$((' | sort -u | grep -vE "$allowed" \
@@ -1411,7 +1411,7 @@ _audit_unaudited() {
 sc_capture_audit() { # class-exhaustive: every $(…) / backtick capture inside the functions on the write paths is on the audited
   # list or absent: a new capture on a write path must be classified in _audit_unaudited
   mkworld; local fn bad
-  for fn in process_repo vbr_update main fetch_target untracked_collisions pointer_report order_remotes apply_result ap_publish ap_publish_child process_third module_gitdir_check gitpath_v walk_repo; do
+  for fn in process_repo vbr_update main fetch_target untracked_collisions pointer_report order_remotes apply_result ap_publish ap_publish_child process_third module_gitdir_check gitpath_v walk_repo hidden_edits path_state gitcfg_v gitmodules_state op_in_progress index_locked merge_tree_ok has_commit; do
     check "capture_audit($fn): function found" grep -q "^$fn() *{" "$UPDATE_SH"
     bad=$(_audit_unaudited "$UPDATE_SH" "$fn")
     eq "capture_audit($fn): no unaudited capture" "" "$bad"
@@ -1530,7 +1530,7 @@ sc_apply_index_fallback() { # NM10: the staged state cannot be re-applied (the i
   eq "apply_index_fallback: the file is as the user left it" bbb "$(cat "$W/shared.txt")"
   eq "apply_index_fallback: stash list empty" 0 "$(git -C "$W" stash list | wc -l | tr -d ' ')"
 }
-SCENARIOS_CORE="sanitiser fresh_behind nested rebase_local dirty_autostash conflict stash_conflict detached_root missing_upstream fallback_remote offline timeout dry_run lock interrupt idempotent no_push no_secrets snapshot op_in_progress shallow init_submodules only hook determinism cli merge_evil merge_nomergetree hook_conflict detached_pushed update_refs hook_env init_policy classify sigint remote_ahead ssh_config lock_fd lock_fallback no_timeout recovery_cmds pointer_advice third_move index_lock abort_unrestored own_match portability vbr_evil_dirty vbr_dirty vbr_untracked vbr_hook gpg_fail sigint_hookfree third_nested merge_advice dry_verify git_env git_config_env hook_lock_fd state_dir relative_url rec_sanitise head_moved head_moved_cas sigint_init edit_during_check edit_at_cas stash_store_refused reset_fails switch_fails apply_after_publish staged_split dir2file parent_file moved_submodule reltmp sig_publish publish_window gitdir_gone moved_submodule_dry switch_halfway partial_reset stage_during_check theirs_stash switch_fails_dirty_back olddirty gitdir_unreadable head_moved_tree tmpdir_root sig_gitdir_check sig_sweep final_check head_moved_switch head_moved_apply init_sig apply_index_fallback snapshot_valid third_write_complete gitdir_head_bad old_status_bad old_noaccess markers_static capture_audit result_file kill9_child lock_kill9 tmp_clean failsweep_R failsweep_M failsweep_T failsweep_I failsweep_W reads_census rv_umask rv_reap rv_gitdir_cfg rv_third_symref rv_head_symref rv_hook_int"
+SCENARIOS_CORE="sanitiser fresh_behind nested rebase_local dirty_autostash conflict stash_conflict detached_root missing_upstream fallback_remote offline timeout dry_run lock interrupt idempotent no_push no_secrets snapshot op_in_progress shallow init_submodules only hook determinism cli merge_evil merge_nomergetree hook_conflict detached_pushed update_refs hook_env init_policy classify sigint remote_ahead ssh_config lock_fd lock_fallback no_timeout recovery_cmds pointer_advice third_move index_lock abort_unrestored own_match portability vbr_evil_dirty vbr_dirty vbr_untracked vbr_hook gpg_fail sigint_hookfree third_nested merge_advice dry_verify git_env git_config_env hook_lock_fd state_dir relative_url rec_sanitise head_moved head_moved_cas sigint_init edit_during_check edit_at_cas stash_store_refused reset_fails switch_fails apply_after_publish staged_split dir2file parent_file moved_submodule reltmp sig_publish publish_window gitdir_gone moved_submodule_dry switch_halfway partial_reset stage_during_check theirs_stash switch_fails_dirty_back olddirty gitdir_unreadable head_moved_tree tmpdir_root sig_gitdir_check sig_sweep final_check head_moved_switch head_moved_apply init_sig apply_index_fallback snapshot_valid third_write_complete gitdir_head_bad old_status_bad old_noaccess markers_static capture_audit result_file kill9_child lock_kill9 tmp_clean failsweep_R failsweep_M failsweep_T failsweep_I failsweep_W reads_census rv_umask rv_reap rv_gitdir_cfg rv_third_symref rv_head_symref rv_hook_int hidden_edit hidden_late third_hidden walk_unreadable failsweep_cfg gitpath_fail dry_merge_objects restore_fields restore_advice snapshot_unwritable unmerged_noop"
 run_scenario() { echo "--- scenario: $1"; "sc_$1"; }
 # ── round 7 (U-01c): the failure class — a deciding git read that FAILS (exit 128, not a signal) must fail CLOSED ──
 # _fs_shim K: a git shim that counts the calls ($S/n) and makes call number K exit 128 ("fatal: simulated failure"); K=0 = never
@@ -1600,6 +1600,8 @@ _fs_check() {
        eq "$tag: the old checkout keeps its unpushed commit" "$FS_PRE" "$(head_of "$W/own")" ;;
     W) if [ "$RC" -eq 0 ]; then
          for r in own own/deep vendor/third; do has "$tag: rc 0 means $r was reported" " $r" "$OUT"; done
+         # R2-6: a read that failed is FAILED, never a SKIPPED that still ends in rc 0 (the world has no legitimate reason to skip)
+         hasnt "$tag: rc 0 means no repository was SKIPPED by a failed read" "SKIPPED " "$OUT"
        else ok "$tag: run reported a failure (rc $RC)"; fi ;;
   esac
 }
@@ -1748,4 +1750,211 @@ EOS
   wait "$bp"; local rc=$?
   eq "rv_hook_int: exit 130" 130 "$rc"
   check "rv_hook_int: the post-update hook was NOT started after the interrupt" test ! -e "$S/hookran"
+}
+
+# ── round 3 (U-01c, review round 2): the class "a state git (or the shell) cannot SEE is read as no state" ────────────────────────
+# R2-1 an edit to an assume-unchanged file is invisible to status / diff / stash; R2-2 a file that cannot be READ (exit 1 of
+# `git config -f`, EACCES on a file test) is read as "nothing there"; R2-3 a failed git-path read is read as "in progress"
+# _pat_shim PATTERN RC MSG [ONLYNTH]: a git shim that makes every call whose argument text contains PATTERN exit RC with MSG on stderr
+# (or only the ONLYNTH-th matching call); the matching calls are logged in $S/pat.log (a control needle: the shim IS reached)
+_pat_shim() {
+  local rg; rg=$(command -v git); mkdir -p "$S/shim"; : >"$S/pat.log"; : >"$S/pat.n"
+  cat >"$S/shim/git" <<SH
+#!/bin/bash
+case " \$* " in *"$1"*)
+  n=0; read n <"$S/pat.n" 2>/dev/null; n=\$((n+1)); echo \$n >"$S/pat.n"; echo "\$*" >>"$S/pat.log"
+  if [ -z "$4" ] || [ "\$n" = "$4" ]; then echo "$3" >&2; exit $2; fi ;;
+esac
+exec "$rg" "\$@"
+SH
+  chmod +x "$S/shim/git"
+}
+_skip_root() { [ "$(id -u)" = 0 ] && { echo "  SKIP $1: running as root (a mode-000 path is still readable)"; return 0; }; return 1; }
+_hidden_world() { # mkworld; shared.txt is committed; marks it assume-unchanged and writes MY HIDDEN EDIT into it
+  mkworld; git -C "$W" update-index --assume-unchanged shared.txt; printf 'MY HIDDEN EDIT\n' >"$W/shared.txt"
+}
+sc_hidden_edit() { # R2-1: an edit to an assume-unchanged file is refused (SKIPPED, nothing changed), never overwritten as "local changes kept"
+  local pre
+  # A: another tracked file is dirty (the stash path: read-tree --reset -u is what destroyed the edit); upstream changes another file
+  _hidden_world; advance main other.txt "o" "up: other"; printf 'B dirty\n' >>"$W/root.txt"; pre=$(head_of "$W")
+  run_upd --only .
+  eq "hidden_edit(A): exit 0 (SKIPPED does not fail the run)" 0 "$RC"; has "hidden_edit(A): SKIPPED" "SKIPPED" "$OUT"
+  has "hidden_edit(A): names the file" "shared.txt (edited)" "$OUT"; has "hidden_edit(A): names the marker" "assume-unchanged" "$OUT"
+  hasnt "hidden_edit(A): never claims the changes were kept" "local changes kept" "$OUT"
+  eq "hidden_edit(A): the hidden edit is intact" "MY HIDDEN EDIT" "$(cat "$W/shared.txt")"
+  eq "hidden_edit(A): the visible change is intact" "root v1|B dirty|" "$(tr '\n' '|' <"$W/root.txt")"
+  eq "hidden_edit(A): HEAD unchanged" "$pre" "$(head_of "$W")"; eq "hidden_edit(A): no stash entry" 0 "$(git -C "$W" stash list | wc -l | tr -d ' ')"
+  # B: upstream changes the SAME file (the switch itself would overwrite the edit)
+  _hidden_world; advance main shared.txt "shared v2 UPSTREAM" "up: shared"; pre=$(head_of "$W")
+  run_upd --only .
+  has "hidden_edit(B): SKIPPED naming the file" "shared.txt (edited)" "$OUT"
+  eq "hidden_edit(B): the hidden edit is intact" "MY HIDDEN EDIT" "$(cat "$W/shared.txt")"; eq "hidden_edit(B): HEAD unchanged" "$pre" "$(head_of "$W")"
+  # C: a local commit forces a rebase; upstream changes the same file
+  _hidden_world; advance main shared.txt "shared v2 UPSTREAM" "up: shared"; cf "$W" l.txt x "local"; pre=$(head_of "$W")
+  run_upd --only .
+  has "hidden_edit(C): SKIPPED (rebase path)" "shared.txt (edited)" "$OUT"; eq "hidden_edit(C): the hidden edit is intact" "MY HIDDEN EDIT" "$(cat "$W/shared.txt")"
+  eq "hidden_edit(C): HEAD unchanged (the local commit is where it was)" "$pre" "$(head_of "$W")"
+  # D: golden-FALSE: the marker WITHOUT an edit is no reason to refuse (the update runs, the visible change is kept)
+  mkworld; git -C "$W" update-index --assume-unchanged shared.txt; advance main other.txt "o" "up: other"; printf 'B dirty\n' >>"$W/root.txt"
+  run_upd --only .
+  has "hidden_edit(D): an unedited assume-unchanged file does not stop the update" "UPDATED" "$OUT"; hasnt "hidden_edit(D): not refused" "SKIPPED" "$OUT"
+  eq "hidden_edit(D): the visible change was kept" "root v1|B dirty|" "$(tr '\n' '|' <"$W/root.txt")"
+  # E: nothing to update: the hidden edit is no reason to refuse (no write happens)
+  _hidden_world; run_upd --only .
+  has "hidden_edit(E): up to date is reported as such" "UP-TO-DATE" "$OUT"; eq "hidden_edit(E): the hidden edit is intact" "MY HIDDEN EDIT" "$(cat "$W/shared.txt")"
+  # F: dry-run says the same and writes nothing
+  _hidden_world; advance main other.txt "o" "up: other"; git -C "$W" fetch -q origin; pre=$(head_of "$W"); run_upd --only . --dry-run
+  has "hidden_edit(F): dry-run is SKIPPED too" "SKIPPED" "$OUT"; hasnt "hidden_edit(F): dry-run does not promise a rebase" "WOULD-" "$OUT"
+  eq "hidden_edit(F): the hidden edit is intact" "MY HIDDEN EDIT" "$(cat "$W/shared.txt")"
+  # G: the file was deleted behind git's back
+  _hidden_world; rm -f "$W/shared.txt"; advance main other.txt "o" "up: other"; run_upd --only .
+  has "hidden_edit(G): a deleted assume-unchanged file is named" "shared.txt (deleted)" "$OUT"; check "hidden_edit(G): still deleted (not restored by the update)" test ! -e "$W/shared.txt"
+  # H: a symbolic link re-pointed behind git's back; the unchanged link is no reason to refuse
+  mkworld; ln -s one "$W/lnk"; git -C "$W" add lnk; tick; git -C "$W" commit -q -m "root: link"; git -C "$W" push -q origin HEAD:main
+  git -C "$W" update-index --assume-unchanged lnk; advance main other.txt "o" "up: other"; run_upd --only .
+  has "hidden_edit(H): an unchanged link does not stop the update" "UPDATED" "$OUT"
+  advance main other2.txt "o2" "up: other2"; ln -sfn two "$W/lnk"; pre=$(head_of "$W"); run_upd --only .
+  has "hidden_edit(H): a re-pointed link is named" "lnk (symbolic link target changed)" "$OUT"; eq "hidden_edit(H): the link still points to two" two "$(readlink "$W/lnk")"
+  eq "hidden_edit(H): HEAD unchanged" "$pre" "$(head_of "$W")"
+}
+sc_hidden_late() { # R2-1: the edit is made AFTER the first check (while the rebase is verified): the publish step refuses, the edit is never overwritten
+  mkworld; git -C "$W" update-index --assume-unchanged shared.txt
+  advance main shared.txt "shared v2 UPSTREAM" "up: shared"; cf "$W" l.txt x "local"
+  local hd pre; hd=$(hooks_dir "$W"); pre=$(head_of "$W")
+  printf '#!/bin/sh\n[ "$1" = committed ] || exit 0\n[ "$PWD" = "%s" ] && exit 0\n[ -e "%s/fired" ] && exit 0\n: >"%s/fired"; printf "LATE HIDDEN EDIT\\n" >"%s/shared.txt"\n' "$W" "$S" "$S" "$W" >"$hd/reference-transaction"; chmod +x "$hd/reference-transaction"
+  run_upd --only .
+  check "hidden_late: the edit was saved during the check" test -e "$S/fired"
+  eq "hidden_late: exit 1" 1 "$RC"; has "hidden_late: says the edit appeared during the update" "appeared during the update" "$OUT"
+  has "hidden_late: says nothing was touched" "were not touched" "$OUT"
+  eq "hidden_late: the late edit is intact" "LATE HIDDEN EDIT" "$(cat "$W/shared.txt")"
+  eq "hidden_late: HEAD unchanged" "$pre" "$(head_of "$W")"
+}
+sc_third_hidden() { # R2-1: the third-party pin move (a checkout) refuses an assume-unchanged edit too
+  local t c0 c1 pre
+  mkworld; advance third third.txt "third v2" "third: v2"; t="$W/vendor/third"; c0=$(head_of "$t"); git -C "$t" fetch -q origin; c1=$(git -C "$t" rev-parse origin/main)
+  git -C "$t" checkout -q --detach "$c1"; git -C "$W" add vendor/third; tick; git -C "$W" commit -q -m "root: pin third v2"
+  git -C "$t" checkout -q -B main "$c0"; git -C "$t" update-index --assume-unchanged third.txt; printf 'MY HIDDEN THIRD EDIT\n' >"$t/third.txt"
+  pre=$(head_of "$t"); run_upd --only vendor/third --no-fetch
+  has "third_hidden: SKIPPED naming the file" "third.txt (edited)" "$OUT"; eq "third_hidden: the edit is intact" "MY HIDDEN THIRD EDIT" "$(cat "$t/third.txt")"
+  eq "third_hidden: third-party HEAD unchanged" "$pre" "$(head_of "$t")"
+  git -C "$t" update-index --no-assume-unchanged third.txt; git -C "$t" checkout -q -- third.txt; run_upd --only vendor/third --no-fetch
+  has "third_hidden: control: without the hidden edit the pin move happens" "UPDATED" "$OUT"; eq "third_hidden: control: HEAD is the pin" "$c1" "$(head_of "$t")"
+}
+sc_walk_unreadable() { # R2-2: a .gitmodules or a submodule directory that cannot be READ is FAILED (exit 1), never "no submodules" / "not checked out"
+  local v
+  # a: .gitmodules is a dangling symbolic link (no permission trick: also runs as root)
+  mkworld; advance deep deep.txt "deep v2" "deep: v2"; git -C "$W/own/deep" fetch -q origin
+  git -C "$W/own" update-index --assume-unchanged .gitmodules 2>/dev/null; rm -f "$W/own/.gitmodules"; ln -s /nonexistent-update-sh-test "$W/own/.gitmodules"
+  run_upd --no-hook
+  eq "walk_unreadable(a): exit 1" 1 "$RC"; has "walk_unreadable(a): FAILED naming .gitmodules" "cannot read .gitmodules" "$OUT"
+  hasnt "walk_unreadable(a): never RESULT: OK" "RESULT: OK" "$OUT"
+  # b: .gitmodules not readable (mode 000)
+  if ! _skip_root walk_unreadable; then
+    mkworld; advance deep deep.txt "deep v2" "deep: v2"; git -C "$W/own/deep" fetch -q origin; chmod 000 "$W/own/.gitmodules"; run_upd --no-hook; chmod 644 "$W/own/.gitmodules"
+    eq "walk_unreadable(b): exit 1" 1 "$RC"; has "walk_unreadable(b): FAILED naming .gitmodules" "cannot read .gitmodules" "$OUT"; hasnt "walk_unreadable(b): never RESULT: OK" "RESULT: OK" "$OUT"
+    # c: a checked-out submodule whose directory cannot be entered; also with --no-init (which used to say "submodule not checked out")
+    for v in "" "--no-init"; do
+      mkworld; advance own own.txt "own v2" "own: v2"; chmod 000 "$W/own"; run_upd --no-hook $v; chmod 755 "$W/own"
+      eq "walk_unreadable(c${v:+,$v}): exit 1" 1 "$RC"; has "walk_unreadable(c${v:+,$v}): FAILED, cannot tell whether it is checked out" "cannot tell whether the submodule is checked out" "$OUT"
+      hasnt "walk_unreadable(c${v:+,$v}): never SKIPPED as not checked out / not initialised" "not initialised" "$OUT"; hasnt "walk_unreadable(c${v:+,$v}): never RESULT: OK" "RESULT: OK" "$OUT"
+    done
+  fi
+  # e: helix-deps.yaml that exists but is not a readable file (a dangling link): FAILED, never "no manifest" (a third-party submodule read as own)
+  mkworld; ln -s /nonexistent-update-sh-test "$W/helix-deps.yaml"; run_upd --no-hook
+  eq "walk_unreadable(e): exit 1" 1 "$RC"; has "walk_unreadable(e): FAILED naming helix-deps.yaml" "cannot read helix-deps.yaml" "$OUT"; hasnt "walk_unreadable(e): never RESULT: OK" "RESULT: OK" "$OUT"
+  rm -f "$W/helix-deps.yaml"; run_upd --no-hook; eq "walk_unreadable(e): control: no manifest at all is fine (exit 0)" 0 "$RC"
+  # d: golden-FALSE: everything readable, the nested repository is visited and updated
+  mkworld; advance deep deep.txt "deep v2" "deep: v2"; run_upd --no-hook
+  eq "walk_unreadable(d): control: exit 0" 0 "$RC"; has "walk_unreadable(d): control: own/deep was visited" " own/deep" "$OUT"
+  eq "walk_unreadable(d): control: deep is current" "deep v2" "$(cat "$W/own/deep/deep.txt")"
+}
+sc_failsweep_cfg() { # R2-2 / R2-6: `git config -f .gitmodules` answers exit 1 WITH an error text when the file cannot be read: for EVERY such call
+  # of the whole walk the run ends FAILED (never RESULT: OK with a subtree unvisited); nothing is lost
+  local w k n
+  for w in W R; do
+    _fs_world "$w"; _pat_shim " config -f .gitmodules " 0 "x" 0; RUNPATH="$S/shim:$PATH" run_upd $FS_ARGS; n=$(cat "$S/pat.n"); eq "failsweep_cfg($w): baseline counted the .gitmodules reads" 1 "$([ "$n" -ge 1 ] && echo 1 || echo 0)"
+    for k in $(seq 1 "$n"); do
+      _fs_world "$w"; _pat_shim " config -f .gitmodules " 1 "warning: unable to access '.gitmodules': Permission denied" "$k"; RUNPATH="$S/shim:$PATH" run_upd $FS_ARGS
+      [ -s "$S/pat.log" ] || continue
+      _fs_check "$w" "cfg$k"
+      if [ "$w" = W ]; then
+        check "failsweep_cfg($w@$k): the failed read is reported FAILED (rc 1), never RESULT: OK" test "$RC" -eq 1
+      fi
+    done
+  done
+}
+sc_gitpath_fail() { # R2-3: a failed `rev-parse --git-path` read is FAILED (exit 1), never a false "a rebase is in progress" SKIPPED (exit 0)
+  mkworld; advance main root.txt "root v2" "root: v2"; local pre; pre=$(head_of "$W")
+  _pat_shim " --git-path " 128 "fatal: simulated failure" ""; RUNPATH="$S/shim:$PATH" run_upd --only .
+  check "gitpath_fail: the shim was reached" test -s "$S/pat.log"
+  eq "gitpath_fail: exit 1" 1 "$RC"; has "gitpath_fail: FAILED" "FAILED" "$OUT"; has "gitpath_fail: says it cannot tell" "cannot tell whether a rebase" "$OUT"
+  hasnt "gitpath_fail: never a false 'in progress' reason" "is in progress here" "$OUT"; eq "gitpath_fail: HEAD unchanged" "$pre" "$(head_of "$W")"
+  # the index.lock read alone fails (the first git-path read, the operation names, answers): FAILED too
+  mkworld; advance main root.txt "root v2" "root: v2"; pre=$(head_of "$W")
+  _pat_shim " --git-path index.lock" 128 "fatal: simulated failure" ""; RUNPATH="$S/shim:$PATH" run_upd --only .
+  check "gitpath_fail(lock): the shim was reached" test -s "$S/pat.log"
+  eq "gitpath_fail(lock): exit 1" 1 "$RC"; has "gitpath_fail(lock): says it cannot tell" "cannot tell whether index.lock is held" "$OUT"
+  hasnt "gitpath_fail(lock): never a false 'held' reason" "index.lock is held (another git process" "$OUT"; eq "gitpath_fail(lock): HEAD unchanged" "$pre" "$(head_of "$W")"
+  # golden-FALSE: a real index.lock is still SKIPPED, a real rebase in progress is still SKIPPED
+  mkworld; : >"$W/.git/index.lock"; run_upd --only .; has "gitpath_fail: a real index.lock is still SKIPPED" "index.lock is held (another git process" "$OUT"; eq "gitpath_fail: ... exit 0" 0 "$RC"; rm -f "$W/.git/index.lock"
+}
+sc_dry_merge_objects() { # R2-4: a dry run with a local merge commit (merge-tree --write-tree) writes no object into the real object store
+  local before after
+  mkworld; advance main root.txt "root v2" "root: v2"
+  git -C "$W" checkout -q -b side; cf "$W" side.txt s "side work"; git -C "$W" checkout -q main
+  cf "$W" main2.txt m "main2 local"; tick; git -C "$W" merge -q --no-ff -m "local clean merge" side >/dev/null 2>&1; git -C "$W" branch -q -D side
+  git -C "$W" fetch -q origin; before=$(find "$W/.git/objects" -type f | wc -l | tr -d ' ')
+  run_upd --only . --dry-run
+  after=$(find "$W/.git/objects" -type f | wc -l | tr -d ' ')
+  has "dry_merge_objects: the dry run verified the rebase of the merge" "WOULD-REBASE" "$OUT"
+  eq "dry_merge_objects: the real object store has the same number of files" "$before" "$after"
+  # the real run still verifies (control: the same world, not dry)
+  run_upd --only .; has "dry_merge_objects: control: the real run rebases" "REBASED" "$OUT"
+}
+sc_restore_fields() { # R2-7: --restore never prints an unchecked field as a command; a path with a space stays ONE argument
+  local f="$S/snap.jsonl" good bad
+  mkworld; good=$(printf '%040d' 1 | tr 0 a)
+  printf '%s\n' \
+    "{\"repo\":\"a b\",\"path\":\"$S/dir with space/repo\",\"head\":\"$good\",\"branch\":\"main\",\"stash_count\":0}" \
+    '{"repo":"x","path":"/tmp/x","head":"HEAD; touch /tmp/PWNED #","branch":"main","stash_count":0}' \
+    "{\"repo\":\"y\",\"path\":\"/tmp/y\",\"head\":\"$good\",\"branch\":\"--upload-pack=evil\",\"stash_count\":0}" \
+    '{"repo":"z","head":"'"$good"'"}' >"$f"
+  OUT=$(bash "$UPDATE_SH" --restore "$f" 2>&1); RC=$?
+  eq "restore_fields: exit 0" 0 "$RC"
+  hasnt "restore_fields: the injected head never appears as a command" "touch /tmp/PWNED" "$OUT"
+  hasnt "restore_fields: an option-like branch is never printed" "upload-pack" "$OUT"
+  eq "restore_fields: three entries refused" 3 "$(printf '%s\n' "$OUT" | grep -c 'not a valid snapshot entry')"
+  # the one valid line, run with `git` replaced by a function that prints its arguments one per line
+  bad=$(printf '%s\n' "$OUT" | grep -E '^git -C ')
+  local run; run=$( git() { printf '[%s]\n' "$@"; }; eval "$bad" )
+  has "restore_fields: a path with a space stays one argument" "[$S/dir with space/repo]" "$run"
+  has "restore_fields: the head is the full commit id" "[$good]" "$run"
+}
+sc_restore_advice() { # R2-8: when git cannot say where the saved git directory is, the advice is not an empty `--git-dir=''` command
+  _fs_world I; _pat_shim " --git-path modules/" 128 "fatal: simulated failure" ""; RUNPATH="$S/shim:$PATH" run_upd
+  check "restore_advice: the shim was reached" test -s "$S/pat.log"
+  has "restore_advice: not initialised" "lib/own" "$OUT"; hasnt "restore_advice: no empty --git-dir command" "--git-dir=''" "$OUT"
+  has "restore_advice: tells how to find the directory" "rev-parse --git-path modules" "$OUT"; check "restore_advice: lib/own was not initialised" test ! -e "$W/lib/own/.git"
+}
+sc_snapshot_unwritable() { # the safety snapshot cannot be written (the state directory became read-only after the lock was taken): nothing changed, FAILED
+  _skip_root snapshot_unwritable && return
+  mkworld; advance main root.txt "root v2" "root: v2"; cf "$W" l.txt x "local"; local pre; pre=$(head_of "$W")
+  local rg; rg=$(command -v git); mkdir -p "$S/shim"
+  printf '#!/bin/bash\ncase " $* " in *" fetch "*) chmod 500 "%s/state" ;; esac\nexec "%s" "$@"\n' "$S" "$rg" >"$S/shim/git"; chmod +x "$S/shim/git"
+  RUNPATH="$S/shim:$PATH" run_upd --only .; chmod 700 "$S/state"
+  eq "snapshot_unwritable: exit 1" 1 "$RC"; has "snapshot_unwritable: FAILED, says why" "cannot write the safety snapshot" "$OUT"; has "snapshot_unwritable: says nothing changed" "nothing changed" "$OUT"
+  hasnt "snapshot_unwritable: never REBASED" "REBASED" "$OUT"; eq "snapshot_unwritable: HEAD unchanged (the local commit is where it was)" "$pre" "$(head_of "$W")"
+  check "snapshot_unwritable: no snapshot file exists" test -z "$(ls "$S/state"/*.jsonl 2>/dev/null)"
+}
+sc_unmerged_noop() { # unmerged index entries WITHOUT an operation in progress (MERGE_HEAD removed): SKIPPED "unmerged files present", nothing changed
+  mkworld; git -C "$W" checkout -q -b side; cf "$W" shared.txt "side edit" "side: shared"; git -C "$W" checkout -q main
+  cf "$W" shared.txt "main edit" "main: shared"; tick; git -C "$W" merge -q side >/dev/null 2>&1
+  rm -f "$W/.git/MERGE_HEAD" "$W/.git/MERGE_MSG" "$W/.git/MERGE_MODE"
+  advance main root.txt "root v2" "root: v2"; local pre; pre=$(head_of "$W")
+  check "unmerged_noop: the index holds unmerged entries" test -n "$(git -C "$W" diff --name-only --diff-filter=U)"
+  check "unmerged_noop: no merge is in progress" test ! -e "$W/.git/MERGE_HEAD"
+  run_upd --only .
+  eq "unmerged_noop: exit 0" 0 "$RC"; has "unmerged_noop: SKIPPED for the unmerged files" "unmerged files present" "$OUT"
+  hasnt "unmerged_noop: not reported as an operation in progress" "in progress" "$OUT"; eq "unmerged_noop: HEAD unchanged" "$pre" "$(head_of "$W")"
+  eq "unmerged_noop: still unmerged" shared.txt "$(git -C "$W" diff --name-only --diff-filter=U)"
 }

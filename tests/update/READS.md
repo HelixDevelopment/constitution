@@ -7,6 +7,12 @@ listed here, or a listed one that vanished, fails the test. The status-returning
 `is_anc`, `in_tree`, `path_maybe_present`, `stash_count_v`) are not captures: they return the git status and each caller
 branches on it; they are covered by the failure sweeps (`failsweep_R/M/T/I/W`), which make every git call fail in turn.
 
+Round 3 (R2-3): `gitpath` is gone: where git keeps a file is read with `gitpath_v` (returns the git status), and `op_in_progress` /
+`index_locked` answer 0 / 1 / 2 (2 = could not be told, reported FAILED, never a false "in progress" SKIPPED). The reads of a
+file that is not git's own (`.gitmodules`, `.git` of a submodule) use `path_state` (0 present, 1 provably absent, 2 cannot be told,
+EACCES is never absence) and `gitcfg_v` (`git config -f` answers exit 1 WITH an error text when the file cannot be read: that is a
+failure, not "no key"); both are covered by `sc_walk_unreadable`, `sc_failsweep_cfg`.
+
 Classes: FAIL-CLOSED (a failure refuses the step or reports FAILED/CONFLICT), FAIL-SAFE (a failure only blocks a write or
 leaves state alone), HARMLESS (text for a message only).
 
@@ -23,13 +29,12 @@ ap_publish	$(g "$d" rev-parse -q --verify HEAD 2>/dev/null	FAIL-CLOSED	HEAD re-c
 ap_publish	$(g "$d" stash apply "$st" 2>&1	FAIL-CLOSED	exit status checked, the stash is kept on failure
 ap_publish	$(g "$d" stash apply --index "$st" 2>&1	FAIL-CLOSED	same
 ap_publish	$(g "$d" stash store -q -m "update.sh: autostas	FAIL-CLOSED	exit status checked: no stash entry means nothing is cleared
-gitpath	$(g "$1" rev-parse --git-path "$2" 2>/dev/null	FAIL-CLOSED	a failed read gives "$dir/", which exists: op_in_progress and index_locked then say "in progress"/"locked" (refuse)
 main	$(g "$ROOT_ABS" rev-parse --show-toplevel 2>/dev/null	FAIL-CLOSED	failure is usage error 2
 order_remotes	$(g "$d" config --get "branch.$br.remote" 2>/de	FAIL-CLOSED	status 0/1 accepted, anything else returns 2
 order_remotes	$(g "$d" remote 2>/dev/null	FAIL-CLOSED	failure returns 2; fetch_target reports FAILED, never "no remote"
 parent_remote_url	$(g "$d" config --get "branch.$br.remote" 2>/de	FAIL-SAFE	empty falls back to origin; a wrong URL only makes the nested-init check refuse (url mismatch)
 parent_remote_url	$(g "$d" symbolic-ref -q --short HEAD 2>/dev/nu	FAIL-SAFE	same
-process_repo	$(g "$d" merge-tree --write-tree "$TARGET" "$pr	FAIL-CLOSED	failure gives an empty expected tree, so the verified result cannot match and the step reports CONFLICT/FAILED
+vbr_update	$(g "$d" merge-tree --write-tree "$TARGET" "$pr	FAIL-CLOSED	failure gives an empty expected tree, so the verified result cannot match and the step reports CONFLICT/FAILED
 vbr_update	$(g "$VWT" rev-parse -q --verify 'HEAD^{tree}' 2>	FAIL-CLOSED	empty never equals the expected tree
 vbr_update	$(g "$VWT" rev-parse -q --verify HEAD 2>/dev/null	FAIL-CLOSED	empty is FAILED
 vbr_update	$(g "$d" rev-parse -q --verify "$TARGET" 2>/dev	FAIL-CLOSED	empty result is FAILED "could not read the verified result" (two sites)
