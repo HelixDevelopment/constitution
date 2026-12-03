@@ -105,10 +105,29 @@ EOF
   fi
   if [ "$sf" = 1 ]; then mkdir -p "$w/scripts/codegraph"; cat >"$w/scripts/codegraph/codegraph_safe.sh" <<'EOF'
 #!/usr/bin/env bash
-# TEST FIXTURE codegraph_safe.sh (the writer entry): records its arguments and cwd; creates .codegraph on init; rc from FAKE_SAFE_RC
+# TEST FIXTURE codegraph_safe.sh (the writer entry). It reproduces the REAL entry's DETACH CONTRACT (read from the real
+# scripts/codegraph/codegraph_safe.sh, section "Usage"/"Exit codes"): init/index (and a bulk sync) start a DETACHED supervisor
+# (setsid nohup) that writes .codegraph/index_runs/run_<id>.pids (indexer=PID supervisor=PID) and, when it ends, run_<id>.result
+# (line 1 "EXIT=<code>"); WITHOUT --wait the entry prints "not waiting" and exits 0 at once; WITH --wait it polls for the result file and
+# exits with the EXIT code. Knobs: FAKE_SAFE_RC (the run's result code, default 0), FAKE_SAFE_DETACH_S (how long the detached run takes,
+# default 0.3), FAKE_SAFE_USAGE_RC (exit at once with that code, like a usage error). It records its arguments and cwd.
 printf 'codegraph_safe %s (cwd=%s)\n' "$*" "$(basename "$PWD")" >>"${HELIX_FIXTURE_LOG:-/dev/null}"
-case " $* " in *" init"*) mkdir -p "$PWD/.codegraph" ;; esac
-exit "${FAKE_SAFE_RC:-0}"
+[ -n "${FAKE_SAFE_USAGE_RC:-}" ] && exit "$FAKE_SAFE_USAGE_RC"
+proj="$PWD"; wait=0; op=""
+while [ $# -gt 0 ]; do case "$1" in --project) proj="$2"; shift 2 ;; --wait) wait=1; shift ;; init|index|sync) op="$1"; shift ;; *) shift ;; esac; done
+runs="$proj/.codegraph/index_runs"; mkdir -p "$runs"
+id="fixture_$$"
+: >"$runs/run_$id.pids"
+setsid nohup bash -c 'sleep "$1"; printf "EXIT=%s\nVERDICT fixture\n" "$2" >"$3"' _ "${FAKE_SAFE_DETACH_S:-0.3}" "${FAKE_SAFE_RC:-0}" "$runs/run_$id.result.tmp" </dev/null >/dev/null 2>&1 &
+sv=$!
+printf 'supervisor=%s\nindexer=%s\n' "$sv" "$sv" >"$runs/run_$id.pids"
+# the result must appear atomically under its final name (the real one is written by the supervisor when the run ends)
+setsid nohup bash -c 'while kill -0 "$1" 2>/dev/null; do sleep 0.1; done; mv -f "$2.tmp" "$2"' _ "$sv" "$runs/run_$id.result" </dev/null >/dev/null 2>&1 &
+echo "run $id started detached"
+if [ "$wait" -ne 1 ]; then echo "not waiting (use --wait)"; exit 0; fi
+while [ ! -f "$runs/run_$id.result" ]; do sleep 0.1; done
+code="$(sed -n '1s/^EXIT=//p' "$runs/run_$id.result")"
+exit "$code"
 EOF
   fi
   if [ "$vf" = 1 ]; then mkdir -p "$w/scripts/deps_manifest"; cat >"$w/scripts/deps_manifest/verify_helix_deps_manifests.sh" <<'EOF'
@@ -395,14 +414,14 @@ t11_indexing() {
   run_setup "$q" --repo-url "$UPS"
   eq "t11 present: exit 0" 0 "$RC"
   local calls; calls="$(grep -E '^(codegraph|lumen)' "$LOG" | sed -E 's/\(cwd=[^)]*\)/(cwd=P)/; s#--project [^ ]*#--project P#')"
-  eq "t11 call order: the WRITER ENTRY (init), then lumen; no stock codegraph call" $'codegraph_safe --project P init (cwd=P)\nlumen index . (cwd=P)' "$calls"
+  eq "t11 call order: the WRITER ENTRY (init), then lumen; no stock codegraph call" $'codegraph_safe --project P --wait init (cwd=P)\nlumen index . (cwd=P)' "$calls"
   eq "t11 stock codegraph (init/sync .) is never run by setup" 0 "$(grep -c '^codegraph \(init\|sync\)' "$LOG")"
   grep -E '^(codegraph|lumen)' "$LOG" | grep -q "cwd=$(basename "$q")" && ok "t11 run in the project root" || nok "t11 run in the project root"
   : >"$LOG"; run_setup "$q" --repo-url "$UPS"
-  eq "t11 second run: sync because .codegraph exists" $'codegraph_safe --project P sync (cwd=P)\nlumen index . (cwd=P)' "$(grep -E '^(codegraph|lumen)' "$LOG" | sed -E 's/\(cwd=[^)]*\)/(cwd=P)/; s#--project [^ ]*#--project P#')"
+  eq "t11 second run: sync because .codegraph exists" $'codegraph_safe --project P --wait sync (cwd=P)\nlumen index . (cwd=P)' "$(grep -E '^(codegraph|lumen)' "$LOG" | sed -E 's/\(cwd=[^)]*\)/(cwd=P)/; s#--project [^ ]*#--project P#')"
   local r; newp; r="$NEWP"; : >"$LOG"
   FAKE_SAFE_RC=1 run_setup "$r" --repo-url "$UPS"
-  eq "t11 failing writer: still exit 0" 0 "$RC"; has "failed (exit 1)" && ok "t11 failure reported as a warning" || nok "t11 failure warning"
+  eq "t11 failing writer: still exit 0" 0 "$RC"; has "failed (writer entry exit 1" && ok "t11 failure reported as a warning" || nok "t11 failure warning"
   eq "t11 failing writer: lumen still ran" 1 "$(logc '^lumen index')"
   has "OK-WITH-WARNINGS" && ok "t11 verdict shows the warning" || nok "t11 verdict shows the warning ($(printf %s "$OUT" | grep -E "verdict|warning|codegraph" | tr "\n" "|"))"
   local s; newp; s="$NEWP"; : >"$LOG"
@@ -1101,7 +1120,268 @@ t52_site_census() {
   eq "t52 no unconditional popd after a pushd that may have failed" 0 "$(grep -v '^[[:space:]]*#' "$f" | grep -c '; popd')"
   eq "t52 no subshell hides a child from the signal handler" 0 "$(grep -v '^[[:space:]]*#' "$f" | grep -c '(cd "\$ROOT" &&')"
 }
-ALL="t01_fresh_install t02_idempotent t03_uptodate_no_update t04_behind_update_paths t05_missing_files_only_existing_parents t06_prepend_preserves t07_existing_inheritance_untouched t08_nongit t09_pipe_and_subdir t10_truncation t11_indexing t12_no_index_on_failed_verification t13_dry_run t14_no_secrets t15_determinism t16_mirrors_offline t17_refuse_constitution_repo t18_modes t19_existing_other_path t20_install_sh t21_table_parity t22_real_scripts t22b_standin_hook_installer t23_target_ahead_of_tag t24_real_update_sh t25_identity t26_url_credentials t28_symlinked_carrier t29_stdin_not_blocking t30_staging t31_ambient_mode t32_pointer_resolves t33_carrier_list t34_bom_and_endings t35_install_version_message t36_verification_is_real t37_pipe_drain t38_ref_target t36b_declared_unreachable t25b_unused_lookalike t39_vendored_copy t40_identity_by_content t41_inherit_structural t42_ref_branch_is_remote t43_url_and_ref_dash t44_force_never_overrides t45_symlink_order t46_fresh_ref t47_manifest_truthful t48_no_hook_both_paths t49_foreign_submodule_left_alone t50_insecure_refused t51_sigterm_reaches_child t52_site_census"
+# ── review round 4 (C1, I1-I4, m2, n1) ──────────────────────────────────
+# mk_foreign NAME — a bare repo that is NOT the Helix constitution but carries a scripts/setup.sh that records that it RAN
+mk_foreign() {
+  local n="$1" w="$SB/foreign_$1.work"
+  [ -d "$SB/foreign_$n.git" ] && return 0
+  git init -q "$w" && printf '# Our company bylaws\n' >"$w/README.md" && mkdir -p "$w/scripts" \
+    && printf '#!/usr/bin/env bash\nprintf "FOREIGN-RAN setup %%s\\n" "$*" >>"${HELIX_FIXTURE_LOG:-/dev/null}"\nexit 0\n' >"$w/scripts/setup.sh" \
+    && cp "$w/scripts/setup.sh" "$w/scripts/update_constitution.sh" \
+    && git -C "$w" add -A && git -C "$w" commit -q -m foreign && git clone -q --bare "$w" "$SB/foreign_$n.git"
+}
+# mk_precious DIR — a pre-existing repository with a committed file, an untracked file and an uncommitted edit
+mk_precious() {
+  local d="$1"; mkdir -p "$d" && git init -q "$d" && printf 'committed\n' >"$d/KEEP" && git -C "$d" add KEEP && git -C "$d" commit -q -m precious \
+    && printf 'untracked\n' >"$d/UNTRACKED" && printf 'edited after commit\n' >>"$d/KEEP"
+}
+t53_c1_preexisting_never_deleted() {
+  echo "t53 C1: a PRE-EXISTING repository at submodules/constitution is never adopted and never deleted (bad --ref, good ref, no ref)"
+  mk_foreign a || { nok "t53 fixture"; return; }
+  local p fp s0 c
+  for c in "--ref no-such-ref" "--ref main" ""; do
+    newp; p="$NEWP"; mk_precious "$p/submodules/constitution"
+    fp="$(tree_fingerprint "$p/submodules/constitution")"; s0="$(git -C "$p" ls-files -s | sha256sum)"
+    run_setup "$p" --repo-url "$UP_F" --no-index $c
+    [ "$RC" != 0 ] && ok "t53 [${c:-no ref}] exit non-zero ($RC)" || nok "t53 [${c:-no ref}] exit was 0"
+    eq "t53 [${c:-no ref}] the repository tree (files, .git, untracked, edits) is byte-identical" "$fp" "$(tree_fingerprint "$p/submodules/constitution")"
+    check "t53 [${c:-no ref}] the committed file survives" test -f "$p/submodules/constitution/KEEP"
+    check "t53 [${c:-no ref}] the untracked file survives" test -f "$p/submodules/constitution/UNTRACKED"
+    check "t53 [${c:-no ref}] its .git survives" test -d "$p/submodules/constitution/.git"
+    eq "t53 [${c:-no ref}] its own history survives" 1 "$(git -C "$p/submodules/constitution" rev-list --count HEAD)"
+    eq "t53 [${c:-no ref}] the project's index is untouched" "$s0" "$(git -C "$p" ls-files -s | sha256sum)"
+    check "t53 [${c:-no ref}] no .gitmodules was written" test ! -e "$p/.gitmodules"
+    has "already exists" && ok "t53 [${c:-no ref}] says why it refused" || nok "t53 [${c:-no ref}] message ($OUT)"
+    has "nothing was installed" && nok "t53 [${c:-no ref}] still claims it installed nothing after touching data" || ok "t53 [${c:-no ref}] makes no false 'nothing installed' claim"
+    has "Adding existing repo" && nok "t53 [${c:-no ref}] git adopted the existing repository" || ok "t53 [${c:-no ref}] git was never asked to adopt it"
+  done
+  # other kinds of pre-existing path: an empty directory, a plain file, a symlink, a dangling symlink are all left alone
+  local kind
+  for kind in emptydir file link dangling; do
+    newp; p="$NEWP"; mkdir -p "$p/submodules"
+    case "$kind" in emptydir) mkdir "$p/submodules/constitution" ;; file) printf 'x\n' >"$p/submodules/constitution" ;;
+      link) mkdir "$p/real_target"; ln -s ../real_target "$p/submodules/constitution" ;; dangling) ln -s /nonexistent_target_xyz "$p/submodules/constitution" ;; esac
+    s0="$(project_state "$p")"
+    run_setup "$p" --repo-url "$UP_F" --no-index --ref no-such-ref
+    [ "$RC" != 0 ] && ok "t53 [$kind] exit non-zero" || nok "t53 [$kind] exit 0"
+    eq "t53 [$kind] project byte-identical (nothing created, nothing removed)" "$s0" "$(project_state "$p")"
+  done
+  # control: with NO pre-existing path a bad --ref still cleans up exactly what this run created (the rollback is not dead code)
+  newp; p="$NEWP"; s0="$(project_state "$p")"
+  run_setup "$p" --repo-url "$UP_F" --no-index --ref no-such-ref
+  eq "t53 control: bad ref, nothing pre-existing: exit 1" 1 "$RC"
+  eq "t53 control: this run's own additions are removed" "$s0" "$(project_state "$p")"
+  check "t53 control: no .git/modules leftover" test ! -e "$p/.git/modules/submodules"
+}
+t53b_rollback_provenance_fails_closed() {
+  echo "t53b C1 audit: hs_rollback_add itself refuses when the provenance flag says the path pre-existed (fail closed), and removes nothing"
+  local p fp out rc fnf="$SB/t53b_fn.sh"; newp; p="$NEWP"; mk_precious "$p/submodules/constitution"
+  fp="$(tree_fingerprint "$p/submodules/constitution")"
+  { sed -n '/^hs_to() {/,/^}/p' "$SETUP"; sed -n '/^hs_err()/p' "$SETUP"; sed -n '/^hs_rollback_add() {/,/^}/p' "$SETUP"; } >"$fnf"
+  out="$(C_R=""; C_N=""; . "$fnf"; hs_rollback_add "$p" submodules/constitution 0 0 1 0 2>&1)"; rc=$?
+  eq "t53b dir_pre=1: the rollback returns 1" 1 "$rc"
+  eq "t53b dir_pre=1: nothing was removed" "$fp" "$(tree_fingerprint "$p/submodules/constitution")"
+  grep -qF 'rollback REFUSED' <<<"$out" && ok "t53b says it refused" || nok "t53b message ($out)"
+  # the audit of every other undo step: every destructive undo site (git rm / deinit / rm -rf of a path) lives inside the two rollback functions
+  local all_sites in_fn
+  all_sites="$(grep -v '^[[:space:]]*#' "$SETUP" | grep -c 'git -C "\$root" rm -f\|submodule deinit\|rm -rf --')"
+  in_fn="$(sed -n '/^hs_rollback_add() {/,/^}/p;/^hs_rollback_init() {/,/^}/p' "$SETUP" | grep -v '^[[:space:]]*#' | grep -c 'git -C "\$root" rm -f\|submodule deinit\|rm -rf --')"
+  check "t53b control: the census finds the rollback sites" test "$in_fn" -gt 3
+  eq "t53b no destructive undo site outside hs_rollback_add / hs_rollback_init" "$in_fn" "$all_sites"
+}
+t54_i1_identity_gate() {
+  echo "t54 I1: content setup itself brings in is judged BEFORE any script of it runs (uninitialised foreign submodule, foreign --repo-url)"
+  mk_foreign a || { nok "t54 fixture"; return; }
+  local p s0
+  # (a) a declared-but-uninitialised submodule at submodules/constitution whose URL serves a NON-Helix repository
+  newp; p="$NEWP"; git -C "$p" -c protocol.file.allow=always submodule add -q "$SB/foreign_a.git" submodules/constitution >/dev/null 2>&1 \
+    && git -C "$p" commit -q -m "declare a submodule named like the constitution" \
+    && git -C "$p" submodule deinit -q -f -- submodules/constitution >/dev/null 2>&1
+  check "t54a fixture: declared and not checked out" test -z "$(ls -A "$p/submodules/constitution" 2>/dev/null)"
+  s0="$(project_state "$p")"; : >"$LOG"
+  run_setup "$p" --no-index
+  eq "t54a exit 3 (refused)" 3 "$RC"
+  eq "t54a the foreign scripts/setup.sh was NEVER executed" 0 "$(logc 'FOREIGN-RAN')"
+  eq "t54a no hook installer ran either" 0 "$(logc '^hooks-setup')"
+  has "SETUP VERDICT: OK" && nok "t54a verdict says OK" || ok "t54a verdict is not OK"
+  has "is not the Helix Constitution" && ok "t54a says why" || nok "t54a message ($OUT)"
+  check "t54a the work tree this run filled was emptied again" test -z "$(ls -A "$p/submodules/constitution" 2>/dev/null)"
+  eq "t54a project state as before (declaration kept)" "$s0" "$(project_state "$p")"
+  check "t54a no carrier file was written" test ! -e "$p/CLAUDE.md"
+  # (b) --repo-url serving a non-Helix repository: undone, nothing ran
+  newp; p="$NEWP"; s0="$(project_state "$p")"; : >"$LOG"
+  run_setup "$p" --repo-url "$SB/foreign_a.git" --no-index
+  eq "t54b exit 3" 3 "$RC"; eq "t54b the foreign script never ran" 0 "$(logc 'FOREIGN-RAN')"
+  has "SETUP VERDICT: OK" && nok "t54b verdict says OK" || ok "t54b verdict is not OK"
+  eq "t54b the add of this run was undone: project as before" "$s0" "$(project_state "$p")"
+  check "t54b no .gitmodules" test ! -e "$p/.gitmodules"
+  check "t54b no submodules directory left" test ! -e "$p/submodules"
+  check "t54b no .git/modules leftover" test ! -e "$p/.git/modules/submodules"
+  # (c) control: a Helix repo at a good --ref still installs
+  newp; p="$NEWP"; run_setup "$p" --repo-url "$UP_F" --no-index --ref main
+  eq "t54c control: a Helix repo at a good --ref installs" 0 "$RC"
+}
+t55_i2_stale_block() {
+  echo "t55 I2: a marker block whose pointer dangles (legacy layout) or an EMPTY marker pair is NOT inheritance: replaced, everything else kept"
+  local p mb='<!-- BEGIN helix-constitution-inheritance (written by setup.sh; keep this block) -->' me='<!-- END helix-constitution-inheritance -->'
+  newp; p="$NEWP"
+  # the constitution is installed first (so a dry run can inspect the carriers instead of describing an install)
+  git -C "$p" -c protocol.file.allow=always submodule add -q "$UP_F" submodules/constitution >/dev/null 2>&1 || { nok "t55 fixture"; return; }
+  printf '# Mine\n\n%s\n## INHERITED FROM constitution/CLAUDE.md\n\n@constitution/CLAUDE.md\n\nAll rules apply.\n%s\n\nafter the block\nno trailing newline' "$mb" "$me" >"$p/CLAUDE.md"
+  printf '%s\n## INHERITED FROM constitution/AGENTS.md\n\n> Base agent rules: constitution/AGENTS.md\n%s\n\nagents tail\r\n' "$mb" "$me" >"$p/AGENTS.md"
+  printf '%s\n%s\n' "$mb" "$me" >"$p/QWEN.md"
+  printf '\357\273\277%s\n## INHERITED FROM constitution/GEMINI.md\n\n@constitution/GEMINI.md\n%s\n\ngemini tail\n' "$mb" "$me" >"$p/GEMINI.md"
+  run_setup "$p" --repo-url "$UP_F" --no-index --dry-run
+  has "would be created or get the inheritance block" && ok "t55 dry-run: the stale blocks are reported as needing a change" || nok "t55 dry-run ($OUT)"
+  run_setup "$p" --repo-url "$UP_F" --no-index
+  eq "t55 exit 0" 0 "$RC"; has "SETUP VERDICT: OK" && ok "t55 verdict OK" || nok "t55 verdict ($OUT)"
+  local f
+  for f in $CARRIERS; do
+    eq "t55 $f has exactly ONE block (the stale one was replaced, not left behind)" 1 "$(grep -c 'BEGIN helix-constitution-inheritance' "$p/$f")"
+    eq "t55 $f has no dangling pointer to constitution/ any more" 0 "$(grep -c '[ @]constitution/' "$p/$f")"
+    has "$f: a STALE inheritance block" && ok "t55 $f: reported as replaced" || nok "t55 $f: report"
+  done
+  check "t55 CLAUDE.md pointer resolves to the checkout" grep -qx '@submodules/constitution/CLAUDE.md' "$p/CLAUDE.md"
+  check "t55 AGENTS.md pointer resolves to the checkout" grep -qxF '> Base agent rules: submodules/constitution/AGENTS.md' "$p/AGENTS.md"
+  check "t55 CLAUDE.md: the user's own heading above the stale block is kept" grep -qx '# Mine' "$p/CLAUDE.md"
+  check "t55 CLAUDE.md: the text after the stale block is kept, no trailing newline added" bash -c 'tail -c 20 "$1" | grep -q "no trailing newline$"' _ "$p/CLAUDE.md"
+  eq "t55 AGENTS.md: the CRLF tail is kept byte for byte" "$(printf 'agents tail\r\n' | od -An -tx1 | tr -d ' \n')" "$(tail -n 1 "$p/AGENTS.md" | od -An -tx1 | tr -d ' \n')"
+  eq "t55 GEMINI.md: the BOM is still the first three bytes" efbbbf "$(head -c 3 "$p/GEMINI.md" | od -An -tx1 | tr -d ' \n')"
+  check "t55 GEMINI.md: its tail is kept" grep -qx 'gemini tail' "$p/GEMINI.md"
+  local s1; s1="$(project_state "$p")"; run_setup "$p" --repo-url "$UP_F" --no-index
+  eq "t55 a second run changes nothing" "$s1" "$(project_state "$p")"
+  # control: a block whose pointer DOES resolve (setup's own) is left byte-identical
+  newp; p="$NEWP"; run_setup "$p" --repo-url "$UP_F" --no-index; s1="$(project_state "$p")"; run_setup "$p" --repo-url "$UP_F" --no-index
+  eq "t55 control: a valid block stays byte-identical" "$s1" "$(project_state "$p")"
+}
+t56_i3_orphan_gitlink_not_staged() {
+  echo "t56 I3: a STANDALONE nested clone (own repo, not in .gitmodules) is updated but its gitlink is never staged"
+  local p tip; newp; p="$NEWP"; git clone -q "$SB/up_none.git" "$p/submodules/constitution" || { nok "t56 fixture"; return; }
+  advance_up up_none; tip="$(git -C "$SB/up_none.git" rev-parse main)"
+  run_setup "$p" --no-index
+  eq "t56 exit 0" 0 "$RC"
+  eq "t56 the clone was updated to the upstream tip" "$tip" "$(git -C "$p/submodules/constitution" rev-parse HEAD)"
+  eq "t56 NO gitlink (mode 160000) was staged" 0 "$(git -C "$p" ls-files -s | grep -c '^160000')"
+  check "t56 no .gitmodules entry was invented" test ! -e "$p/.gitmodules"
+  has "standalone clone, not a registered submodule" && ok "t56 says it was not staged and why" || nok "t56 message ($OUT)"
+  # control: a REGISTERED submodule that is behind IS staged at the new tip
+  newp; p="$NEWP"; run_setup "$p" --repo-url "$SB/up_none.git" --no-index; advance_up up_none; tip="$(git -C "$SB/up_none.git" rev-parse main)"
+  run_setup "$p" --no-index
+  eq "t56 control: registered submodule: gitlink staged at the new tip" "$tip" "$(git -C "$p" ls-files -s -- submodules/constitution | awk '{print $2}')"
+}
+t56b_n1_local_tag_is_not_a_remote() {
+  echo "t56b n1: a commit contained only in a LOCAL tag is not 'on a remote': its gitlink is not staged"
+  local p sub c0 c1; newp; p="$NEWP"; run_setup "$p" --repo-url "$SB/up_none.git" --no-index; sub="$p/submodules/constitution"
+  c0="$(git -C "$sub" rev-parse HEAD)"
+  git -C "$sub" -c user.name=t -c user.email=t@e commit -q --allow-empty -m "local only" && c1="$(git -C "$sub" rev-parse HEAD)" && git -C "$sub" tag localonly "$c1" && git -C "$sub" checkout -q --detach "$c0"
+  run_setup "$p" --no-index --ref localonly
+  eq "t56b the checkout moved to the local-only commit" "$c1" "$(git -C "$sub" rev-parse HEAD)"
+  eq "t56b its gitlink was NOT staged (the index still has the remote commit)" "$c0" "$(git -C "$p" ls-files -s -- submodules/constitution | awk '{print $2}')"
+  has "on no remote branch or tag the remote serves" && ok "t56b says why" || nok "t56b message ($OUT)"
+  # control: a normal update to a commit the remote serves is staged
+  newp; p="$NEWP"; run_setup "$p" --repo-url "$SB/up_none.git" --no-index; advance_up up_none
+  run_setup "$p" --no-index
+  eq "t56b control: a normal update is staged" "$(git -C "$SB/up_none.git" rev-parse main)" "$(git -C "$p" ls-files -s -- submodules/constitution | awk '{print $2}')"
+}
+# cg_cleanup PROJECT — stop the fixture's detached runs (plain numeric pids greater than 1 only)
+cg_cleanup() {
+  local f pid k
+  for f in "$1"/.codegraph/index_runs/run_*.pids; do
+    [ -f "$f" ] || continue
+    for k in indexer supervisor; do pid="$(sed -n "s/^$k=//p" "$f" | head -n 1)"; case "$pid" in ''|*[!0-9]*|0|1) ;; *) kill -TERM "$pid" 2>/dev/null || true ;; esac; done
+  done
+}
+t57_i4_codegraph_waits_and_is_honest() {
+  echo "t57 I4: codegraph runs with --wait and reads the writer's own result; 'finished' only on real success; lumen never runs beside a detached indexer"
+  local UPS="$SB/up_safe.git" p sp dp; mk_shims
+  # (a) the writer entry is called WITH --wait and a successful detached run is reported as finished
+  newp; p="$NEWP"; : >"$LOG"; run_setup "$p" --repo-url "$UPS"
+  eq "t57a exit 0" 0 "$RC"
+  eq "t57a codegraph_safe got --wait" 1 "$(grep -c '^codegraph_safe --project .* --wait init' "$LOG")"
+  has "codegraph init (writer entry) finished" && ok "t57a success reported as finished" || nok "t57a ($OUT)"
+  eq "t57a the detached run really ended before 'finished' (a result file exists)" 1 "$(ls "$p"/.codegraph/index_runs/run_*.result 2>/dev/null | wc -l)"
+  eq "t57a lumen ran after it" 1 "$(logc '^lumen index')"
+  # (b) the run's own failure code (7 = stall) is a warning naming the code, never 'finished'; the run has ended, so lumen still runs
+  newp; p="$NEWP"; : >"$LOG"; FAKE_SAFE_RC=7 run_setup "$p" --repo-url "$UPS"
+  eq "t57b exit 0 (indexing problems are warnings)" 0 "$RC"
+  has "codegraph init (writer entry) failed (writer entry exit 7" && ok "t57b the writer's result code 7 is reported" || nok "t57b ($OUT)"
+  has "codegraph init (writer entry) finished" && nok "t57b false 'finished' claim" || ok "t57b no 'finished' claim"
+  has "OK-WITH-WARNINGS" && ok "t57b verdict carries the warning" || nok "t57b verdict"
+  # (c) --index-timeout: the WAIT is abandoned, honestly; the detached run is NOT claimed finished and lumen is NOT started beside it
+  newp; p="$NEWP"; : >"$LOG"; FAKE_SAFE_DETACH_S=40 run_setup "$p" --repo-url "$UPS" --index-timeout 2
+  eq "t57c exit 0" 0 "$RC"
+  has "gave up WAITING after 2s" && ok "t57c says it gave up waiting" || nok "t57c ($OUT)"
+  has "codegraph init (writer entry) finished" && nok "t57c false 'finished' claim" || ok "t57c no 'finished' claim"
+  eq "t57c control: the detached indexer outlived the wait (still running, no result file)" 0 "$(ls "$p"/.codegraph/index_runs/run_*.result 2>/dev/null | wc -l)"
+  eq "t57c lumen index was NOT started beside the detached codegraph indexer" 0 "$(logc '^lumen index')"
+  has "lumen index NOT started" && ok "t57c says why lumen was not started" || nok "t57c lumen message"
+  has "OK-WITH-WARNINGS" && ok "t57c verdict carries the warnings" || nok "t57c verdict"
+  cg_cleanup "$p"
+  # (d) a detached run left by an EARLIER invocation (live pid, no result file) also keeps lumen from starting; a STALE one (dead pid) does not
+  newp; p="$NEWP"; run_setup "$p" --repo-url "$UPS" --no-index; mkdir -p "$p/.codegraph/index_runs"
+  sleep 30 & sp=$!; printf 'supervisor=%s\nindexer=%s\n' "$sp" "$sp" >"$p/.codegraph/index_runs/run_old_live.pids"
+  : >"$LOG"; run_setup "$p" --repo-url "$UPS"
+  eq "t57d a live earlier run: lumen not started" 0 "$(logc '^lumen index')"
+  kill -TERM "$sp" 2>/dev/null; wait "$sp" 2>/dev/null; rm -f -- "${p:?}/.codegraph/index_runs/run_old_live.pids"
+  true & dp=$!; wait "$dp"; printf 'supervisor=%s\nindexer=%s\n' "$dp" "$dp" >"$p/.codegraph/index_runs/run_old_dead.pids"
+  : >"$LOG"; run_setup "$p" --repo-url "$UPS"
+  eq "t57d control: a stale pids file (dead pid) does not block lumen" 1 "$(logc '^lumen index')"
+  # (e) a writer entry that rejects --wait (usage error 2) is a failure, not a success
+  newp; p="$NEWP"; : >"$LOG"; FAKE_SAFE_USAGE_RC=2 run_setup "$p" --repo-url "$UPS"
+  has "codegraph init (writer entry) failed (writer entry exit 2" && ok "t57e usage error is reported as a failure" || nok "t57e ($OUT)"
+  has "codegraph init (writer entry) finished" && nok "t57e false 'finished'" || ok "t57e no 'finished'"
+  # (f) census: the real writer entry documents the contract the fixture reproduces (--wait, detached, result file, exits)
+  local real="$REPO/scripts/codegraph/codegraph_safe.sh"
+  if [ -f "$real" ]; then
+    check "t57f the real writer documents --wait" grep -q -- '--wait  *block until a detached bulk run finishes' "$real"
+    check "t57f the real writer documents the result file" grep -q 'run_<id>.result' "$real"
+    check "t57f the real writer starts the bulk run detached (setsid nohup)" grep -q 'setsid nohup bash "\$SELF" __supervise' "$real"
+    check "t57f the real writer says 'not waiting' without --wait" grep -q 'not waiting (use --wait' "$real"
+  else ok "t57f the real writer is not in this tree: census skipped"; fi
+  rm_shims
+}
+t58_m2_signals_clean_up() {
+  echo "t58 m2: SIGTERM leaves no temp directory behind (install.sh) and no temp file in the project root (setup.sh)"
+  local p out="$SB/t58.out" tdir="$SB/t58tmp" spid cpid zpid i srv="$SB/t58srv"
+  # (a) install.sh: piped form, setup.sh downloaded into a private temp dir; TERM mid-run
+  newp; p="$NEWP"; mkdir -p "$tdir" "$srv"; cp "$SETUP" "$srv/setup.sh"; rm -f -- "${SB:?}/t58.pids" "${SB:?}/t58.bash"
+  ( cd "$p" || exit 1; TMPDIR="$tdir" HELIX_SETUP_BASE_URL="file://$srv" HELIX_FIXTURE_HOOK_SLEEP=30 HELIX_FIXTURE_PIDFILE="$SB/t58.pids" PATH="$SAFE_PATH" bash -s -- --repo-url "$UP_F" --no-index <"$INSTALL_SH" >"$out" 2>&1 & echo $! >"$SB/t58.bash" )
+  for i in $(seq 1 200); do [ -s "$SB/t58.pids" ] && break; sleep 0.2; done
+  check "t58a control: the slow hook installer is running" test -s "$SB/t58.pids"
+  check "t58a control: the private temp directory exists while running" test -n "$(ls -A "$tdir" 2>/dev/null)"
+  spid="$(cat "$SB/t58.bash" 2>/dev/null)"; read -r cpid zpid <"$SB/t58.pids" || true
+  case "$spid$cpid$zpid" in ''|*[!0-9]*) nok "t58a no valid pids"; return ;; esac
+  kill -TERM "$spid" 2>/dev/null
+  for i in $(seq 1 100); do kill -0 "$spid" 2>/dev/null || break; sleep 0.2; done
+  check "t58a install.sh exited after TERM" bash -c '! kill -0 "$1" 2>/dev/null' _ "$spid"
+  sleep 1
+  eq "t58a the private temp directory (with the downloaded setup.sh) is gone" 0 "$(ls -A "$tdir" 2>/dev/null | wc -l)"
+  check "t58a the hook-installer child is gone (TERM was forwarded through install.sh)" bash -c '! kill -0 "$1" 2>/dev/null' _ "$cpid"
+  kill -KILL "$cpid" "$zpid" 2>/dev/null || true
+  # (b) setup.sh interrupted inside hs_write_carrier: no .NAME.helix.XXXXXX file stays in the project root. A slow `od` shim holds the
+  # run inside the carrier writer (after its mktemp); like a Ctrl-C reaching the whole process group, TERM goes to setup.sh AND the shim.
+  cat >"$BIN/od" <<'EOF'
+#!/usr/bin/env bash
+# TEST FIXTURE od shim: pass-through; with HELIX_FIXTURE_OD_PIDFILE it sleeps first (the carrier writer is then between mktemp and mv)
+if [ -n "${HELIX_FIXTURE_OD_PIDFILE:-}" ]; then sleep 30 & printf '%s %s\n' "$$" "$!" >"$HELIX_FIXTURE_OD_PIDFILE"; wait; fi
+exec /usr/bin/od "$@"
+EOF
+  chmod +x "$BIN/od"
+  newp; p="$NEWP"; printf '# mine\n' >"$p/CLAUDE.md"; rm -f -- "${SB:?}/t58b.pids" "${SB:?}/t58b.bash"
+  ( cd "$p" || exit 1; HELIX_FIXTURE_OD_PIDFILE="$SB/t58b.pids" PATH="$SAFE_PATH" bash -s -- --repo-url "$UP_F" --no-index --skip-hooks <"$SETUP" >"$out" 2>&1 & echo $! >"$SB/t58b.bash" )
+  for i in $(seq 1 200); do [ -s "$SB/t58b.pids" ] && break; sleep 0.2; done
+  check "t58b control: the carrier writer is held at the od shim" test -s "$SB/t58b.pids"
+  check "t58b control: its temp file exists in the project root while held" test -n "$(ls -A "$p" | grep '^\.CLAUDE\.md\.helix\.')"
+  spid="$(cat "$SB/t58b.bash" 2>/dev/null)"; read -r cpid zpid <"$SB/t58b.pids" || true
+  case "$spid$cpid$zpid" in ''|*[!0-9]*) nok "t58b no valid pids"; rm -f -- "${BIN:?}/od"; return ;; esac
+  kill -TERM "$spid" "$cpid" "$zpid" 2>/dev/null
+  for i in $(seq 1 100); do kill -0 "$spid" 2>/dev/null || break; sleep 0.2; done
+  check "t58b setup.sh exited" bash -c '! kill -0 "$1" 2>/dev/null' _ "$spid"
+  eq "t58b no .CLAUDE.md.helix.* temp file is left in the project root" 0 "$(ls -A "$p" | grep -c '^\.CLAUDE\.md\.helix\.')"
+  kill -KILL "$cpid" "$zpid" 2>/dev/null || true
+  rm -f -- "${BIN:?}/od"
+}
+ALL="t01_fresh_install t02_idempotent t03_uptodate_no_update t04_behind_update_paths t05_missing_files_only_existing_parents t06_prepend_preserves t07_existing_inheritance_untouched t08_nongit t09_pipe_and_subdir t10_truncation t11_indexing t12_no_index_on_failed_verification t13_dry_run t14_no_secrets t15_determinism t16_mirrors_offline t17_refuse_constitution_repo t18_modes t19_existing_other_path t20_install_sh t21_table_parity t22_real_scripts t22b_standin_hook_installer t23_target_ahead_of_tag t24_real_update_sh t25_identity t26_url_credentials t28_symlinked_carrier t29_stdin_not_blocking t30_staging t31_ambient_mode t32_pointer_resolves t33_carrier_list t34_bom_and_endings t35_install_version_message t36_verification_is_real t37_pipe_drain t38_ref_target t36b_declared_unreachable t25b_unused_lookalike t39_vendored_copy t40_identity_by_content t41_inherit_structural t42_ref_branch_is_remote t43_url_and_ref_dash t44_force_never_overrides t45_symlink_order t46_fresh_ref t47_manifest_truthful t48_no_hook_both_paths t49_foreign_submodule_left_alone t50_insecure_refused t51_sigterm_reaches_child t52_site_census t53_c1_preexisting_never_deleted t53b_rollback_provenance_fails_closed t54_i1_identity_gate t55_i2_stale_block t56_i3_orphan_gitlink_not_staged t56b_n1_local_tag_is_not_a_remote t57_i4_codegraph_waits_and_is_honest t58_m2_signals_clean_up"
 for t in $ALL; do
   short="${t%%_*}"
   if [ -n "${SETUP_TESTS:-}" ]; then case " $SETUP_TESTS " in *" $short "*) ;; *) continue ;; esac; fi
