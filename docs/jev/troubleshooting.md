@@ -147,3 +147,34 @@ Measured on the live host on 2026-12-01. Full detail and the operator decisions:
 | A local `decide-nli` ran on port 8096 yet the layer reported no local model; `llmctl plan` showed decide instances 0 | RC5: running `decide-*` profiles are not detected | Detection of a running `decide-*` profile and placement that includes it (J-06) are implemented and tested; why `plan` reports instances 0 (a per-profile tier gate, host-tier cause) is UNCONFIRMED |
 
 Operator decisions of 2026-12-01 (2026-12-02: hosted endpoints receive only an allowlist skeleton of the tool input, never the raw input, per the toolkit gate code `jev-gate.sh` F-C; the toolkit User Guide still says no redaction is applied, so that wording lags): hosted stays shadow at the gate; a 402 puts the endpoint on cooldown with auto-recovery; cascade by rank; status cadence as above; calibration on a daily timer, a weekly full run, a sample-size trigger and manually, labelled by the main LLM alias at the lightest capable tier.
+
+## "Warning: lumen exited with status 1" — two unrelated tools are both named `lumen`
+
+**Symptom.** The Pi session intermittently prints `Warning: lumen exited with status 1` (usually right after an agent turn that left uncommitted changes).
+
+**Root cause (measured 2026-12-03, not inferred).** The message is emitted by the third-party Pi extension `lumen-pi-extension` v0.3.0 (`~/.pi/agent/npm/node_modules/lumen-pi-extension/index.ts:83`):
+
+```ts
+if (result.status !== 0) { ctx.ui.notify(`lumen exited with status ${result.status}`, "warning") }
+```
+
+That extension spawns `lumen diff …` and expects the **diff-review TUI** from `github.com/jnsahaj/lumen`. In this environment `lumen` on `PATH` is a **different program with the same name** — ory/lumen, the semantic code index (`~/go/bin/lumen`, `Local semantic code search for AI agents`), which the constitution installs for semantic search. It has no `diff` subcommand:
+
+```
+$ lumen diff
+Error: unknown command "diff" for "lumen"
+```
+
+So every auto-review attempt exits 1 and the extension reports it as a warning. **The semantic index (ory/lumen) is healthy and unaffected** — the warning never comes from it.
+
+**Fix applied.** `npm:lumen-pi-extension` was removed from the Pi extension list (`~/.pi/agent/settings.json`; backup at `/mnt/DATA7TB/helix-work/evidence/pi-agent-settings.*.json`). The extension cannot succeed here because its required binary is not installed and its name collides with ours.
+
+**If the diff-review TUI is wanted later**, install `jnsahaj/lumen` under a non-colliding name and point the extension at it explicitly:
+
+```
+export LUMEN_BIN="/path/to/jnsahaj-lumen"   # never the ory/lumen binary
+```
+
+then re-add `"npm:lumen-pi-extension"` to the extension list. Setting `LUMEN_AUTO_REVIEW=1` is what makes it fire after every turn; leaving it unset keeps it to the manual `/lumen-diff` command.
+
+**Prevention rule.** Any project that installs ory/lumen MUST NOT assume the bare name `lumen` means the semantic indexer in third-party tooling; prefer an explicit `LUMEN_BIN` / absolute path in integrations, and treat a name collision as a configuration defect, not a product failure (§11.4.201: assert the real condition, never a proxy).
