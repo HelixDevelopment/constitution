@@ -2,8 +2,8 @@
 
 | Field | Value |
 |---|---|
-| Revision | 1 |
-| Last modified | 2026-12-04T00:05:00Z |
+| Revision | 2 |
+| Last modified | 2026-12-03T23:08:51Z |
 | Status | active |
 | Written by | the 2026-12-03 overnight cycle (autonomous) |
 | Tree | `main` at `6ba254e6`+ (every landing in this cycle is pushed to all nine upstreams) |
@@ -53,17 +53,39 @@ reduced run is not that.
 
 ### 3. Tag and publish
 
-Only after step 2 is green:
+The tagger is `scripts/release/tag_and_release.sh` (NOT `scripts/tag_and_release.sh` — an earlier draft of
+this page had the wrong path; corrected 2026-12-04). It refuses to write anything unless every preflight
+passes, and its preconditions shape the last commit before the tag:
 
 ```bash
-bash scripts/tag_and_release.sh helixconstitution-v73.5     # inspect --dry-run first
-bash scripts/sync/push_all_upstreams.sh --repo . --branch main --apply --tags
+# preflight constraints enforced by the tagger, in its own words:
+#   * every remote is fetched (a failed fetch aborts)
+#   * every remote's main must be an ANCESTOR of the SHA being tagged
+#   * HEAD must equal SHA and the tree must be clean
+#   * the FIRST "## " heading of CHANGELOG.md at SHA must START WITH THE TAG
+#   * scripts/badges/compute_badges.sh --check must pass
 ```
 
-The changelog entry is already in `CHANGELOG.md` under `## Unreleased — 2026-12-03 … (next tag:
-helixconstitution-v73.5)`; when the tag exists the badge computer reads `v73.5` from it automatically, so no
-manual badge edit is needed. If `tag_and_release.sh` moves the `## Unreleased` heading, keep the section
-headings (`###`) and the correction/limitation paragraphs intact.
+Because of the fourth rule, the changelog heading must be renamed in the SAME commit that is tagged:
+
+```bash
+# 1. rename the entry heading (this is the release commit)
+sed -i '1,20s/^## Unreleased — 2026-12-03 — what landed on `main` after `helixconstitution-v73.4` (next tag: `helixconstitution-v73.5`)$/## helixconstitution-v73.5 — 2026-12-04 — PROVISIONAL pre-release: the bootstrap trio, the doc-sync chain closed end to end, and two rate-limited providers documented/' CHANGELOG.md
+bash scripts/doc_revision_bump.sh CHANGELOG.md      # only if CHANGELOG carries a revision header
+git commit -am "release: helixconstitution-v73.5"
+SHA=$(git rev-parse HEAD)
+bash scripts/sync/push_all_upstreams.sh --repo . --sha "$SHA" --branch main --apply
+
+# 2. the tag itself (add --prerelease; add --release specs for the platforms that have them)
+bash scripts/release/tag_and_release.sh \
+  --tag helixconstitution-v73.5 --sha "$SHA" \
+  --remotes "codeberg gitflic github github_helixdevelopment github_vasic_digital gitlab_helixdevelopment1 gitlab_vasic_digital gitverse m3w" \
+  --prerelease --dry-run          # inspect, then re-run without --dry-run
+```
+
+An agent has verified the preflight inputs it can verify (`--verify-manifest` exits 0, badge `--check` exits 0,
+every upstream carries the current `main`), but the tag itself is yours to cut: it publishes nine mirrors and
+platform releases, which is a publishing act, not a build act.
 
 ## What is honestly NOT proven at the time of writing
 
