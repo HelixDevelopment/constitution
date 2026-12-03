@@ -1958,52 +1958,6 @@ Review round 4 of vehicle/ownership-wave2 (N5; operator decision 2026-11-05: the
 **Affected scope / file-scope manifest:**
 the action generator scripts; tests/layout/test_hermetic_generator.sh; tests/layout/hermetic_lint.py; scripts/full_suite/run_full_suite.py (gen_fingerprint)
 
-## CON-116 — review_record_genuine.sh used a bash array while sourced by /bin/sh tests (dash syntax error)
-
-**Status:** In progress
-**Type:** Bug
-**Severity:** medium
-**Created-By:** AI
-**Assigned-To:** AI
-**Reproduction:** reproduced-host-fixture — REPRODUCED — surface host-only — evidence `docs/qa/fixu_default_tier/u1/U1_RED_test_review_record_finding_layer_red.out` — red-command `sh scripts/fastcycle/tests/test_review_record_finding_layer_red.sh` — green-command `sh scripts/fastcycle/tests/test_review_record_finding_layer_red.sh` — env `host anton, sh = dash, scratch clone of main bdc3ac43 plus the fixu vehicle` — signature `Syntax error: "(" unexpected` — updated 2026-11-06T10:48:38Z — by `AI (Claude Opus 5.5, fixu2)`
-**Investigation:** root-cause-found-with-evidence — root-cause `bash array syntax in a library sourced by /bin/sh (dash) tests; introduced by ef82977b` — evidence `docs/qa/fixu_default_tier/u1/U1_RED_test_review_record_finding_layer_red.out` — updated 2026-11-06T08:50:13Z — by `AI`
-
-scripts/fastcycle/tests/lib/review_record_genuine.sh is sourced by three /bin/sh tests (backfill_evidence_r2, evidence_hash_r5, finding_layer_red). Since ef82977b its rr_record used local pre=(...) and "${pre[@]}", which dash rejects with Syntax error: "(" unexpected, so all three exit 2 before running a case. Fix: rebuild the argument list with POSIX set --, keeping the original order so the caller's extra options still come last (argparse last-wins). The bash users (gate_authority r1/r2/r3 and the mutation driver) stay GREEN. Known gap, not caused by this change: a mutant that drops --precheck survives all six tests.
-
-Id history (§11.4.214): first minted in the fixu vehicle as CON-108 (commit 64c338e3), re-minted as CON-116 at the landing on main (2026-11-10), because main already owns CON-108..CON-115 (merge f3751e51). The vehicle commits and the evidence files under docs/qa/fixu_default_tier/, docs/qa/fixu2_round2/ and docs/qa/fixu3_round3/ name the first ids and are not rewritten (§11.4.113); this note is the map.
-
-## CON-117 — multitrack ruler suite discovered zero tests on a standalone canon, and leaked RED_MODE=0 into redpin's children
-
-**Status:** In progress
-**Type:** Bug
-**Severity:** medium
-**Created-By:** AI
-**Assigned-To:** AI
-**Reproduction:** reproduced-host-fixture — REPRODUCED — surface host-only — evidence `docs/qa/fixu_default_tier/u3_ruler/U3_ruler_RED.out` — red-command `bash scripts/multitrack/test_multitrack_ruler_suite.sh (canon checkout not named constitution, env -i)` — green-command `same command` — env `host anton, env -i HOME=<tmp> PATH=/usr/bin:/bin, canon checkout not named constitution` — signature `TOTAL=0 then exit 2; redpin with RED_MODE=0: FAIL 6` — updated 2026-11-06T10:48:38Z — by `AI (Claude Opus 5.5, fixu2)`
-**Investigation:** root-cause-found-with-evidence — root-cause `test directory derived from a vendored-layout path; RED_MODE inherited by redpin children` — evidence `docs/qa/fixu_default_tier/u3_ruler/U3_ruler_RED.out` — updated 2026-11-06T08:51:15Z — by `AI`
-
-scripts/multitrack/test_multitrack_ruler_suite.sh resolved its test directory as $ROOT/constitution/scripts/multitrack, which exists only when the canon is vendored, so on the constitution repository itself it discovered 0 tests and exited 2; a sibling directory named constitution could also hijack discovery. ROOT is now the parent only when the canon is a submodule named constitution of a real git toplevel; discovery reads the canon's own directory. A member's exit 77 is counted as SKIP and the summary prints SKIP=. Second defect, found when the suite ran its members: the suite exports RED_MODE=0, and test_multitrack_redpin_mutations.sh passed it on to its children, which skipped the RED leg (6 FAIL). _run now clears RED_MODE unless RUN_RED_MODE sets it.
-
-fixu round 2 (2026-11-06), review NO-GO F109-1 fixed: the repository root was taken from a logical pwd, so a consumer reached through a symlinked directory was not recognised as vendored and its device-roster member was dropped (reviewer fixture C5: total 2, dev 0). The parent is now resolved with pwd -P. F109-2: an all-SKIP aggregate restated reason=topology_unsupported regardless of the members; it now carries the members' shared reason, and when the reasons differ it names them all without a single reason= token. F109-3: new meta-test scripts/multitrack/test_ruler_suite_discovery.sh (cases C1-C9 plus C2/C2m; its name avoids the test_multitrack_* glob so the aggregator never runs it). RED at the fixu head 9/3, GREEN 12/0; mutants (pwd reverted, hard-coded reason, mixed branch disabled) each killed. Evidence docs/qa/fixu2_round2/f109/.
-
-Id history (§11.4.214): first minted in the fixu vehicle as CON-109 (commit c1881ae1), re-minted as CON-117 at the landing on main (2026-11-10), because main already owns CON-108..CON-115 (merge f3751e51). The vehicle commits and the evidence files under docs/qa/fixu_default_tier/, docs/qa/fixu2_round2/ and docs/qa/fixu3_round3/ name the first ids and are not rewritten (§11.4.113); this note is the map.
-
-## CON-118 — persistent-launch test read a present systemd user bus as absent under a clean environment and exited 2
-
-**Status:** In progress
-**Type:** Bug
-**Severity:** medium
-**Created-By:** AI
-**Assigned-To:** AI
-**Reproduction:** reproduced-host-fixture — REPRODUCED — surface host-only — evidence `docs/qa/fixu_default_tier/u2_persistent_launch/U2_persistent_launch_RED.out` — red-command `env -i HOME=<tmp> PATH=/usr/bin:/bin bash scripts/multitrack/test_multitrack_persistent_launch_survives_session_teardown.sh` — green-command `same command` — env `host anton, env -i HOME=<tmp> PATH=/usr/bin:/bin, live user manager at /run/user/1000/bus` — signature `SKIP printed, exit 2 under env -i` — updated 2026-11-06T10:48:38Z — by `AI (Claude Opus 5.5, fixu2)`
-**Investigation:** root-cause-found-with-evidence — root-cause `capability probe ran without XDG_RUNTIME_DIR, which the clean environment does not carry` — evidence `docs/qa/fixu_default_tier/u2_persistent_launch/U2_persistent_launch_RED.out` — updated 2026-11-06T08:51:30Z — by `AI`
-
-scripts/multitrack/test_multitrack_persistent_launch_survives_session_teardown.sh probed systemctl --user without XDG_RUNTIME_DIR. The full-suite runner gives each unit a clean environment with no XDG_RUNTIME_DIR, so the probe failed although /run/user/<uid>/bus was live, and the test printed SKIP but exited 2 (a FAIL to the runner). Control needle: env -i systemctl --user rc 1, the same with XDG_RUNTIME_DIR=/run/user/1000 rc 0. The test now derives XDG_RUNTIME_DIR from a bus socket we own; a present socket that does not answer is a FAIL; a genuinely absent bus or missing systemd-run/systemctl exits 77 reason=topology_unsupported; an absent unit under test is a FAIL (it was SKIP tool_absent with exit 2).
-
-fixu round 2 (2026-11-06), review F110-1/F110-2/F110-3: the inline derivation is replaced by the shared helper scripts/lib/user_bus_env.sh (CON-125). F110-1: an inherited XDG_RUNTIME_DIR pointing at a directory without a bus no longer hides a live standard bus (RED SKIP 77 with the bus live, GREEN rc 0 PASS=3). F110-2: a bus socket not owned by the caller is a SKIP naming it, never used. A present owned bus whose systemctl --user does not answer stays a FAIL naming the bus path. Evidence docs/qa/fixu2_round2/f110/.
-
-Id history (§11.4.214): first minted in the fixu vehicle as CON-110 (commit 258b2bb3), re-minted as CON-118 at the landing on main (2026-11-10), because main already owns CON-108..CON-115 (merge f3751e51). The vehicle commits and the evidence files under docs/qa/fixu_default_tier/, docs/qa/fixu2_round2/ and docs/qa/fixu3_round3/ name the first ids and are not rewritten (§11.4.113); this note is the map.
-
 ## CON-119 — fc_supervisor_unit spy socket bound a full path and failed with AF_UNIX path too long under a deep TMPDIR
 
 **Status:** In progress
@@ -2017,54 +1971,6 @@ Id history (§11.4.214): first minted in the fixu vehicle as CON-110 (commit 258
 scripts/fastcycle/tests/test_fc_supervisor_unit.sh bound its spy AF_UNIX socket by absolute path. AF_UNIX paths are limited to 108 bytes; with the scratch TMPDIR (195 characters) the bind failed with AF_UNIX path too long. The lease bind in the same file already used chdir plus a relative name; the spy bind now does the same. Every other .bind( site in the file was checked and none binds a full path.
 
 Id history (§11.4.214): first minted in the fixu vehicle as CON-111 (commit ee2c4261), re-minted as CON-119 at the landing on main (2026-11-10), because main already owns CON-108..CON-115 (merge f3751e51). The vehicle commits and the evidence files under docs/qa/fixu_default_tier/, docs/qa/fixu2_round2/ and docs/qa/fixu3_round3/ name the first ids and are not rewritten (§11.4.113); this note is the map.
-
-## CON-120 — select_sample.py lost the retroactive_state tri-state (unparseable history) when f77a7851 replaced the file from a held snapshot
-
-**Status:** In progress
-**Type:** Bug
-**Severity:** medium
-**Created-By:** AI
-**Assigned-To:** AI
-**Reproduction:** reproduced-host-fixture — REPRODUCED — surface host-only — evidence `docs/qa/fixu_default_tier/u6_select_sample/U6_unparseable_RED.out` — red-command `bash scripts/fastcycle/tests/test_select_sample_unparseable (see U6_unparseable_RED.out)` — green-command `same command` — env `host anton, clean clone, python3 -I` — signature `AttributeError: module has no attribute retroactive_state` — updated 2026-11-06T10:48:39Z — by `AI (Claude Opus 5.5, fixu2)`
-**Investigation:** root-cause-found-with-evidence — root-cause `f77a7851 restored the file from snapshot 4b13814 that predates ee581e37` — evidence `docs/qa/fixu_default_tier/u6_select_sample/U6_unparseable_RED.out` — updated 2026-11-06T08:51:55Z — by `AI`
-
-ee581e37 (2026-10-31) added retroactive_state() with three results (retroactive, unparseable, normal), UNPARSEABLE_REASON and the matching branch in classify_exclusions. f77a7851 (2026-11-03) took scripts/fastcycle/cycle/select_sample.py from the held snapshot 4b13814, which is not an ancestor of main and predates ee581e37, so those lines were dropped while their tests stayed: the unparseable-history test fails with AttributeError retroactive_state. Decided by git history (section 11.4.124): the product regressed, the test is current. The function, the reason and the branch are restored; the V4-4 and V4-6 changes of f77a7851 are kept. test_select_sample_r5_regression.sh mutant R3 anchor updated to the current except line (mutation anchor census drift 0 before and after).
-
-fixu round 2 (2026-11-06): the anchor-census sentence above is withdrawn as evidence for this file (review F112-1): scripts/fastcycle/tests/check_mutation_anchors.py covers only test_fastcycle_r6_mutations.sh and test_baseline_replay_worktree_cleanup.sh (its docstring now says so); the R3 anchor is proven by the r5 test's own mutation leg, which refuses a drifted anchor. The r5 cases S3, S5 and S6 that stay NOT ok in a clean clone are owned by CON-131 (review F112-2).
-
-Id history (§11.4.214): first minted in the fixu vehicle as CON-112 (commit 1113e352), re-minted as CON-120 at the landing on main (2026-11-10), because main already owns CON-108..CON-115 (merge f3751e51). The vehicle commits and the evidence files under docs/qa/fixu_default_tier/, docs/qa/fixu2_round2/ and docs/qa/fixu3_round3/ name the first ids and are not rewritten (§11.4.113); this note is the map.
-
-## CON-121 — env-read census reported cm_github_issues_source_anchor_wired.sh:334 eval as UNCOVERED since 090e8062
-
-**Status:** In progress
-**Type:** Bug
-**Severity:** medium
-**Created-By:** AI
-**Assigned-To:** AI
-**Reproduction:** reproduced-host-fixture — REPRODUCED — surface host-only — evidence `docs/qa/fixu_default_tier/u11_env_census/U11_RED.out` — red-command `bash scripts/gates/cm_gate_env_reads_allowlisted.sh` — green-command `same command` — env `host anton, clean clone at 090e8062 and later, python3 -I` — signature `UNCOVERED scripts/gates/cm_github_issues_source_anchor_wired.sh:334 <eval> (indirect)` — updated 2026-11-06T10:48:39Z — by `AI (Claude Opus 5.5, fixu2)`
-**Investigation:** root-cause-found-with-evidence — root-cause `new gate from 090e8062 shipped without its allowlist row` — evidence `docs/qa/fixu_default_tier/u11_env_census/U11_RED.out` — updated 2026-11-06T08:56:46Z — by `AI`
-
-Commit 090e8062 (section 11.4.296) added scripts/gates/cm_github_issues_source_anchor_wired.sh, which at line 334 evals a fixed case statement over its own local DG, the same shape as the four sibling anchor-wired gates (repro_first, scope_and_image_noworse, state_fields, geo_substitute) that are registered in config/gate_env_allowlist.tsv as indirect-mechanism. The new gate got no row, so CM-GATE-ENV-READS-ALLOWLISTED reported uncovered=1 and tests/gates/test_gate_env_census_closure.sh failed its control. Read of the eval: it reads only DG and BLK, both set by the gate itself; no environment variable is read through it. A row with the same class and wording as the siblings is added.
-
-fixu round 2 (2026-11-06), review F113-1 (class recurrence: <eval> rows were file-scoped, so a later env-reading eval in the same file was hidden): the census now emits one pseudo-variable per eval statement, <eval>#<first 12 hex of sha256 of the stripped source line>, and the 8 eval rows of config/gate_env_allowlist.tsv are pinned to their own statements (5 *_anchor_wired.sh gates bea59a1ee0f8, shell_mutation_engine 44edb45288f3, constitution_layout 33c450208749, safe_rm fa157096b76d). RED: a second eval appended to the github gate gave VERDICT PASS; GREEN: real tree PASS (allowlisted=117), the second eval is UNCOVERED <eval>#b1e750228c4a (rc 1). The meta-test has two new discriminators (pinned row covers its own eval rc 0; second eval uncovered rc 1, its hash computed independently with sha256sum) and mutant M13 (hash the path instead of the statement) is killed. Evidence docs/qa/fixu2_round2/f113/. Honest limit: a byte change of a pinned eval line makes its row stale (it then reports UNCOVERED and the row must be re-pinned after review), which is the intended direction.
-
-Id history (§11.4.214): first minted in the fixu vehicle as CON-113 (commit a7fc8328), re-minted as CON-121 at the landing on main (2026-11-10), because main already owns CON-108..CON-115 (merge f3751e51). The vehicle commits and the evidence files under docs/qa/fixu_default_tier/, docs/qa/fixu2_round2/ and docs/qa/fixu3_round3/ name the first ids and are not rewritten (§11.4.113); this note is the map.
-
-## CON-122 — skill-activation liveness probe read a live session as dead under pipefail, so a skill another session held could be stripped
-
-**Status:** In progress
-**Type:** Bug
-**Severity:** high
-**Created-By:** AI
-**Assigned-To:** AI
-**Reproduction:** reproduced-host-fixture — REPRODUCED — surface host-only — evidence `docs/qa/fixu_default_tier/u8_skill_activation/U8b_liveness_RED_envi.out` — red-command `env -i HOME=<tmp> PATH=/usr/bin:/bin bash scripts/skill_activation/test_skill_activation.sh` — green-command `same command` — env `host anton, env -i HOME=<tmp> PATH=/usr/bin:/bin, 114 KB peer environment` — signature `LIVENESS ... (expected 3, got 0); normal env: CONCURRENCY: skill stripped while another session held it` — updated 2026-11-06T10:48:39Z — by `AI (Claude Opus 5.5, fixu2)`
-**Investigation:** root-cause-found-with-evidence — root-cause `tr | grep -q under set -o pipefail: SIGPIPE on tr turns a match into a non-zero pipeline status` — evidence `docs/qa/fixu_default_tier/u8_skill_activation/U8b_liveness_RED_envi.out` — updated 2026-11-06T08:58:01Z — by `AI`
-
-scripts/skill_activation/skill_activation_lib.sh runs under set -uo pipefail. sa_session_alive matched CLAUDE_CONFIG_DIR with tr '\0' '\n' < /proc/<pid>/environ | grep -qx ...; grep -q exits on the first match, tr then dies of SIGPIPE (141) and pipefail makes the match a failure. A live session therefore read as dead whenever the environment took more than one write: 72 of 200 probes on a 14 KB environment, every probe at 114 KB. A claim read as dead is reaped, and deactivate/prune then unlinks a skill that another live session holds. The reader now uses grep -qzxF on the environ file directly (no pipe; -F so the dir is a literal). Second, test-side: test_skill_activation.sh depended on a live claude5 alias on the host and inherited the caller's CLAUDE_CONFIG_DIR; it now uses per-session fixture config dirs and a real live peer process, and has a new LIVENESS case with a 114 KB environment.
-
-fixu round 2 (2026-11-06), review F114-1: the liveness test now has killing cases for the two grep flags of the fix: a live peer whose CLAUDE_CONFIG_DIR differs only by a regex metacharacter (cfg-dotXtest vs cfg-dot.test, kills a mutant without -F) and a live peer whose dir has the probed dir as a prefix (cfg-prefix-live vs cfg-prefix, kills a mutant without -x); control: both exact dirs read alive. Evidence docs/qa/fixu2_round2/f114/.
-
-Id history (§11.4.214): first minted in the fixu vehicle as CON-114 (commit 3f1c0934), re-minted as CON-122 at the landing on main (2026-11-10), because main already owns CON-108..CON-115 (merge f3751e51). The vehicle commits and the evidence files under docs/qa/fixu_default_tier/, docs/qa/fixu2_round2/ and docs/qa/fixu3_round3/ name the first ids and are not rewritten (§11.4.113); this note is the map.
 
 ## CON-123 — label-sync opencode adapter is not loaded by opencode 2.x (plugin path must be a directory; serve needs auth)
 
@@ -2388,19 +2294,6 @@ Recurrence link (section 11.4.214, open original, link only; 2026-11-16): audit 
 **Investigation:** not-started — updated 2026-11-10T22:30:00Z — by `AI (Claude Opus 5.5, fixu landing)`
 
 Review follow-up of fixu round 3 (docs/qa/fixu_review/review_fixu_r3.md, landed with this item; the reviewer evidence named there as ev/... lived in the reviewer's scratch directory and is not tracked). Not fixed at the landing (registered only). config/full_suite_manifest.tsv row scripts/fastcycle/tests/run_all.sh carries the note "auto: covers 12 heavy member(s)"; at the landing 14 rows name run_all.sh as their heavy member runner (13 at the base of the vehicle). The note is pre-existing and stale, --verify-manifest does not check it. Fix: regenerate the auto note, or make --verify-manifest compare the count with the member rows.
-
-## CON-146 — custody_sweep.py: stash patch from git stash show -p is garbled on git 2.53.0, so every stash land is refused
-
-**Status:** In progress
-**Type:** Bug
-**Severity:** High
-**Created-By:** Claude Opus 5.5 (full-suite fix subagent)
-**Reproduction:** reproduced-live — REPRODUCED — surface host-only — evidence `docs/qa/con146_reproduction_2026_11_05.txt` — red-command `bash scripts/fastcycle/tests/test_custody_sweep_r11_regression.sh (also r13, r15, stash_patch_r22) on the pre-fix tool` — green-command `same commands on the fixed tool` — env `Linux 7.0.0, git 2.53.0, Python 3.14.4, /bin/sh = dash, load ~30 on 16 CPUs` — signature `NOT ok B2 stash golden-good: expected ALLOWED, got REFUSED (backup ... does NOT match the entry's freshly re-derived LIVE dirty content)` — updated 2026-11-05T20:42:18Z — by `Claude Opus 5.5 (full-suite fix subagent)`
-**Investigation:** root-cause-found-with-evidence — root-cause `git 2.53.0 git stash show -p ignores the a/ b/ prefix options and emits run-varying header prefixes; git diff over the same two trees is correct` — evidence `docs/qa/con146_reproduction_2026_11_05.txt` — updated 2026-11-05T20:42:18Z — by `Claude Opus 5.5 (full-suite fix subagent)`
-
-Vehicle ids before re-mint: CON-108 (rounds 1 to 3), then CON-116 (rounds 4 and 5, re-minted by merge 3d050dc3 of main 90efceb8 on 2026-11-10, map CON-108..CON-120 -> CON-116..CON-128); re-minted to CON-146 by merge 4003395b of main 2e8cfb90 on 2026-11-11 (section 11.4.214; map CON-116..CON-128 -> CON-146..CON-158; on main CON-116..CON-145 are other items). Parent: CON-099 (inventory class C, manifest-triage; split out per CON-106). Source: full-suite root-cause report of 2026-11-05 (root cause proven there, reproduced again in the fix vehicle). What: scripts/fastcycle/orchestration/custody_sweep.py derived the stash patch (inventory hash and verify-proposal live hash) with git stash show -p <CANONICAL_PATCH_OPTS>. On git 2.53.0 that command ignores --src-prefix/--dst-prefix and prints headers that change on every run (diff --git f sf, diff --git f |f), so no backup can ever match and every stash land is REFUSED (fails closed, no data loss). Fix: derive with git diff <CANONICAL_PATCH_OPTS> <ref>^1 <ref>; self-check every diff --git header carries a/ b/ prefixes, else UNMEASURED (never hashed); tests r11, r13, r15 build their backups the same way; new guard scripts/fastcycle/tests/test_custody_sweep_stash_patch_r22_regression.sh (host-independent via git shims, paired mutations M1-M3). Upstream git bug report: not filed (UNCONFIRMED whether fixed in a later git). Acceptance: r11, r13, r15 and the new guard GREEN on git 2.53.0; mutations caught. Fix round 2 (independent review round 1: NO-GO, findings F1-1 and F1-2): F1-1, git C-quotes each path on its own, so a header can mix a bare and a quoted path (diff --git a/c.txt "b/sp ace\ttab.txt"); the old header pattern refused that correct patch as UNMEASURED and the verify-proposal refusal named the wrong cause (git status/diff failed). The pattern now matches each side separately, ^diff --git (?:a/.*|"a/.*") (?:b/.*|"b/.*")$ (checked on 11 header shapes, still rejects f sf, f xf, c/x d/x, f |f), and the refusal names the real cause (the bad diff --git header, or the failed git diff with its rc) via stash_patch_bytes_why / unmeasured_why. F1-2, r22 gains a two-file mixed-quoting stash (G4, G5 GREEN), a shim that mangles only the SECOND header (B3, B4) and mutants M4 (reviewer R1g, check only the first header) and M5 (old pattern), both caught; r22 RED pass=15 fail=5 on the round-1 tool, GREEN pass=20 fail=0; r11, r13, r15 GREEN. Follow-up CON-157 (display-only file list). **Affected scope / file-scope manifest:** scripts/fastcycle/orchestration/custody_sweep.py; scripts/fastcycle/tests/test_custody_sweep_r11_regression.sh; scripts/fastcycle/tests/test_custody_sweep_r13_regression.sh; scripts/fastcycle/tests/test_custody_sweep_r15_regression.sh; scripts/fastcycle/tests/test_custody_sweep_stash_patch_r22_regression.sh; config/full_suite_manifest.tsv Fix round 3 (structural, independent review round 2 NO-GO, findings R2-F1-A/B/C; root-cause class: the guard's fixtures did not separate the mutants' axes): r22 now has a three-header stash (plain, mixed-quoting rename, plain) and a positional shim that garbles exactly the first, the middle, the last or every header, bare and as a quoted header with no prefixes (diff --git "f" "xf"); every mutant has named functional checks: M4 first-header-only, M5 old pattern, RV1 last-only, RV2 first-and-last, RV3 quoted headers trusted, RV4 loose pattern, RV5 rc cause dropped, RV6 first-two-only, all killed by their named checks (P1-P3, Q1-Q3, V2, V3, F1, G4, G5). R2-F1-B: F1 checks the refusal names 'git diff stash@{0}^1 stash@{0} failed (rc=3)'. R2-F1-C: the round-2 log said r22 RED pass=15 fail=5 on the round-1 tool; re-running that committed test gives pass=14 fail=6 (the reviewer's number), so the round-2 number was not reproducible; round-3 numbers are recorded with their commands in docs/qa/con146_con147_con150_fix_round3_2026_11_06.txt. Old r22 (round 2) against the round-3 mutants: RV2, RV5, RV6 survive (rc 0); new r22: all 8 killed, GREEN pass=36 fail=0; the new r22 on the round-1 tool pass=24 fail=12, on the round-2 tool pass=33 fail=3 (G4, L1: the CON-157 file list). r6-r21 custody_sweep regressions rerun on the round-3 tool: same results as on the round-2 tool (r9 and custody_sweep_red fail identically on both, known and unrelated). Round 4 (review r22 NO-GO, recurrence 3 of the fixture class): the r22 test rebuilds its fixtures as a matrix over the whole class (header count 1..7, forward and reversed, three git configs, every header position, five garble forms, sections of type text-with-a-removed-line-that-looks-like-a-header, binary, new, empty new, deleted, mode-only, rename with tab and space name, copy, C-quoted) with an oracle independent of the tool (git diff -z --name-status), 527 cells; cases XS, XC, XB, XB1, XM, XG, XQ added; reviewer mutants NM1..NM13 adopted verbatim plus the FL1,3,4,5,6,7,8,9,10 set, each RED (survives the round-3 battery 24/0) then GREEN (killed by the new test); FL2 is equivalent and not adopted; result pass=81 fail=0, 34 mutation self-tests. Evidence: scripts/fastcycle/tests/test_custody_sweep_stash_patch_r22_regression.sh. Round 5 (review of fsfix4 NO-GO, F2 and F3): Rounds continue past R_max by operator decision relayed 2026-11-10, verbatim: "Keep running rounds until GO is reached!" (section 11.4.276(E)(3)). The r22 matrix removed none of its mkdtemp repositories (measured on the round-4 test: one matrix.* dir per matrix run left under TMPDIR; the review measured 35 dirs, 168 MB per full run); the matrix now removes its base at exit and runs with its own TMPDIR, check MX fails on any leftover, and the whole test runs with TMPDIR under its own temp dir (check TD). An empty stash patch is now pinned: EP1 (untracked-only git stash -u) and EP2 (index-only change) give empty_patch, never UNMEASURED; EP1V: land of an untracked-only stash is refused for its untracked content, not as unreadable. Reviewer mutant RD adopted verbatim, RED (survives the round-4 test, pass=47 fail=1 with RD as a self-test) then killed by EP1/EP2; live-path twin RD2 killed by EP1V. Result pass=88 fail=0, nothing left under TMPDIR. Not changed, recorded: land of an index-only stash with an empty backup is REFUSED with a hash mismatch (the live hash of an empty patch is None); fail-closed, whether intended is UNCONFIRMED. Evidence: docs/qa/con146_con147_con158_fix_round5_2026_11_11.txt. Round 6 (review of fsfix5 NO-GO: N1..N3, M1, M2, n1, n2): the operator decision relayed 2026-11-10 is "Keep running rounds until GO is reached!" (section 11.4.276(E)(3)/(G)): rounds continue past R_max, the GO bar is unchanged. Merge 4003395b of main 2e8cfb90 re-minted the vehicle items CON-116..CON-128 as CON-146..CON-158. M1: custody_sweep.py records index_unpatched for a stash (git diff --quiet ref^1 ref^2, run only when the tracked patch is empty), and verify refuses land of such a stash for its index (staged) content with a message that names it and says the backup is not stale (the round-5 hash-mismatch refusal was incidental). New check EP2V and paired mutant EP2M (the check disabled): EP2M caught by EP2V; r22 regression test pass=90 fail=0 (9 m 45 s). Evidence: docs/qa/con146_con147_con158_fix_round6_2026_11_11.txt.
-
-Relayed operator decision, 2026-11-11 (record docs/operator_decisions/2026-11-11_relayed_decisions.md): decision 2: status Queued -> In progress (the vehicle is in flight). No fix claimed (section 11.4.290).
 
 ## CON-147 — host_guard.sh: live thread limit unreadable under dash (ulimit -u), so every shard plan is clamped to N=1
 
@@ -3820,7 +3713,7 @@ Round 7 found (L5 of the round-6 review) that a handler installed with 'trap cle
 
 ## CON-312 — Installer SIGPIPE under pipefail: a pipe into an early-exit reader (grep -q) reads a match as no match
 
-**Status:** In progress
+**Status:** Ready for testing
 **Type:** Bug
 **Severity:** Medium
 **Created-By:** Claude Opus 5.5 (lander subagent)
@@ -3844,7 +3737,7 @@ Foreign ids (provisional ids of an unlanded vehicle, named before this landing; 
 
 ## CON-314 — Installer timeouts hang under uutils timeout when the command touches the terminal (SIGTTIN/SIGTTOU not ignored at every timeout reachable from install, update, post-update hook and bootstrap)
 
-**Status:** In progress
+**Status:** Ready for testing
 **Type:** Bug
 **Severity:** Medium
 **Created-By:** Claude Opus 5.5 (lander subagent)
@@ -7811,4 +7704,25 @@ docs/requests/discovery_channel.jsonl records the real defects found outside the
 **Type:** Task
 
 In cycle overnight-2026-12-03 the conductor built scripts/testing/update_readme_badges.sh, a duplicate of the canonical scripts/badges/compute_badges.sh, justified by an unsupported claim that two existing badges were false (§11.4.227 duplicate, §11.4.6 no-guessing). Deleted in fa638396 and retracted in docs/jev/DECISIONS.md D25, but the escape cannot be entered in the ledger by its own producer: CM-ESCAPE-RATCHET refuses a row whose authored_by equals produced_by. An independent verifier seam must write the row, naming the seam that should have caught it (a find-before-build or duplicate-implementation check).
+
+## CON-631 — env-read census is still red for two gates after CON-121 was fixed
+
+**Status:** Queued
+**Type:** Bug
+
+Severity Medium. cm_gate_env_reads_allowlisted.sh reports UNCOVERED cm_issues_sync_pipeline_proof.sh:17 DOCS_CHAIN_BIN and UNCOVERED cm_release_tag_carry.sh:57 HELIX_RELEASE_PREFIX, so its verdict is FAIL uncovered=2. CON-121 named a DIFFERENT gate (cm_github_issues_source_anchor_wired) which is now covered, so this is a new finding rather than a reopen. Each read needs a recorded decision: an allowlist row with justification, or a move to cm_gate_env_set.
+
+## CON-632 — Go engine tests block over 300s when TMPDIR is on the D17 mount, 9.5s on /tmp
+
+**Status:** Queued
+**Type:** Bug
+
+Severity Medium. Measured 2026-12-03 during the engine bug audit: go test -run TestRestoreCreatedAt with TMPDIR on the D17 work mount blocked beyond 300 seconds inside openDB then db.Exec(schema), with a goroutine dump captured; the identical command with TMPDIR=/tmp passed in 9.5 seconds. A direct sqlite WAL write to that mount succeeded, so the cause is UNCONFIRMED. This questions D17: if sqlite-backed tooling stalls there, the relocation saves disk but can wedge tests. Root cause work per 11.4.102 is required before wider use.
+
+## CON-633 — Agent-label switch: the two guide updates lost in the reset are owed (11.4.18 doc sync)
+
+**Status:** Queued
+**Type:** Task
+
+Severity Low. The CON-618 switch changed scripts/multitrack/gen_agent_label_defs.sh, install_agent_label_defs.sh, the frontmatter checker and the guard hook, and added config/agent_label.conf, but the matching updates to docs/scripts/guard-track-branch-label.md and docs/scripts/install_agent_label_defs.md were uncommitted when a git reset --hard destroyed them (see D26). Section 11.4.18 requires the in-source block and the external guide to move in the same commit, so those guides are currently a revision behind the code. Rewrite both to document the model-segment switch, its default OFF and its OFF/ON semantics.
 
