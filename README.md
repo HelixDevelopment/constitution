@@ -1,5 +1,8 @@
 # Helix Constitution
 
+<!-- status-badges:begin -->
+![Version](https://img.shields.io/badge/version-v73.4+181-amber?color=ffbf00) ![Anchors](https://img.shields.io/badge/anchors-267-green) ![Gates](https://img.shields.io/badge/gates-177%2F729_implemented-green) ![Mutation](https://img.shields.io/badge/mutation__tests-208-green) ![Items](https://img.shields.io/badge/items-566_open_27_closed-blue)
+<!-- status-badges:end -->
 ![Version](https://img.shields.io/badge/version-v73.4-amber?color=ffbf00) ![Anchors](https://img.shields.io/badge/anchors-311-green) ![Groups](https://img.shields.io/badge/groups-12-green) ![Gates](https://img.shields.io/badge/gates-201%2F201_paired-green) ![Mutation](https://img.shields.io/badge/mutation__tests-206-green) ![Progressive](https://img.shields.io/badge/progressive-311_rules-green) ![Submodules](https://img.shields.io/badge/submodules-27%2F27_linked-green) ![Twins](https://img.shields.io/badge/twins-markdown_only-gray) ![Readiness](https://img.shields.io/badge/readiness-attention-amber?color=ffbf00) [![Ask DeepWiki](https://deepwiki.com/badge.svg)](https://deepwiki.com/HelixDevelopment/constitution)
 
 ## Install / update with one command
