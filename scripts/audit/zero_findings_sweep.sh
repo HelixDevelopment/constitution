@@ -1,0 +1,756 @@
+#!/usr/bin/env bash
+# zero_findings_sweep.sh — §11.4.261(B) mechanical zero-findings audit sweep.
+#
+# ── Purpose ──────────────────────────────────────────────────────────────────
+# §11.4.261 mandates ONE executable sweep that iterates the CLOSED finding
+# vocabulary over the project's code / config / docs and emits a
+# machine-readable findings ledger. This is that sweep for this repository.
+# The closed vocabulary has exactly TEN classes (never add one silently, never
+# drop one silently — §11.4.261(A)/(E)); every class has at least one REAL
+# detector below, and the `--selftest` mode proves each detector is wired (a
+# class that reports zero only because nothing ever looks for it is exactly the
+# bluff this gate family exists to forbid):
+#
+#    1. shortcoming                  declared in-code deficiency marker
+#                                    (SHORTCOMING:, KNOWN-LIMITATION)
+#    2. gap                          a CM-* gate NAMED in the corpus that has
+#                                    no implementation site and is registered
+#                                    as owed debt in gate_ledger_deferrals.tsv
+#    3. weak_spot                    shell script that never enables `set -u`
+#                                    (unset-variable fragility, the §11.4.287
+#                                    incident's root hazard)
+#    4. danger_zone                  recursive delete whose target is a bare
+#                                    variable, in a script with no
+#                                    safe_rm_rf / ${VAR:?} / mktemp guard
+#    5. todo_fixme_placeholder       TODO / FIXME / XXX / HACK / "for now" /
+#                                    placeholder markers in code
+#    6. skipped_test                 a skip marker in a test with no
+#                                    authorisation token on the same line
+#                                    (SKIP-OK / reason= / authoris…)
+#    7. bluff                        a gate script with NO failure exit path
+#                                    (structurally unable to FAIL = an
+#                                    unvalidated instrument, §11.4.115(F))
+#    8. unresolved_item              a workable item in docs/Issues.md whose
+#                                    Status is not a terminal closure value
+#    9. divergent_stale_orphan       a byte-identical duplicate tracked file
+#                                    (a §11.4.251 fork candidate)
+#   10. uncatalogued_antipattern     a denylisted code anti-pattern occurrence
+#                                    with no `guardrails:allow` escape on the
+#                                    line
+#
+# Each row is one JSON object with the §11.4.261(B) fields
+# `{finding_id, class, file, line, description, status, tracker_ref}` plus
+# `mitigation_evidence` (read by CM-EVERY-FINDING-CLOSED-OR-TRACKED) and
+# `sweep_version`. `status` is one of the §11.4.261(D) closed disposition set
+# {closed, tracked, open}: findings that are ALREADY carried by a checked-in
+# registry (class 2 → the deferral's tracked-item id; class 8 → the Issues.md
+# item id) are `tracked`; everything else is honestly `open` until a tracked
+# item or defect-layer evidence exists. Never fake a disposition.
+#
+# ── Honest detection limits (§11.4.6) — READ BEFORE TRUSTING A ZERO ─────────
+# This sweep is a HEURISTIC TEXT SCANNER, not a semantic analyser. Every class
+# below is detectable only approximately, and the SPECIFIC limit is stated:
+#   * A class reports zero either because the tree is genuinely clean of that
+#     shape OR because its detector's shape is too narrow. `--selftest` proves
+#     each detector FIRES on a planted violation; it does not prove the
+#     detector sees every real instance.
+#   * shortcoming: only DECLARED markers are visible; an undeclared deficiency
+#     is invisible by construction.
+#   * gap: only gates registered in the deferral registry are visible; an
+#     invented-but-unregistered gate is invisible here.
+#   * weak_spot: `set -u` presence is a proxy for unset-variable safety, not a
+#     proof of it (a script may set -u and still mishandle empty values).
+#   * danger_zone: token-level scan of `rm` invocations; a delete assembled at
+#     run time (eval of a decoded string, a downloaded script, a binary) is
+#     invisible, and a file that guards ONE delete marks the WHOLE file guarded
+#     (coarse, false-negative-prone by design — reported, never claimed
+#     complete; §11.4.287(E) carries the same boundary).
+#   * todo_fixme_placeholder: comment markup, not intent; a real TODO written
+#     as prose ("we still need to …") is invisible.
+#   * skipped_test: authorisation is a same-line token match; a skip authorised
+#     in a nearby comment or a CI variable reads as unauthorised.
+#   * bluff: absence of a failing exit path is a strong-but-not-conclusive
+#     signal (a script may fail by `return`/`die` in a sourced helper).
+#   * unresolved_item: reads the checked-in Issues.md status lines only; it
+#     does not read the workable-items database, so a DB-only item is invisible.
+#   * divergent_stale_orphan: EXACT byte duplicates only; near-duplicates
+#     (parameterised forks that drifted) are invisible. Legitimate duplicates
+#     (fixtures, governance copies) appear as candidates and must be dispositioned.
+#   * uncatalogued_antipattern: a CLOSED denylist of shapes; any anti-pattern
+#     outside the list is invisible.
+# SELF-EXCLUSION: this sweep, its test and its own ledger/guide are excluded
+# from the scan (they necessarily CONTAIN the patterns they search for — a
+# carrier, not a finding, per §11.4.201(7)(a)). The exclusion list is printed
+# by `--help` and enumerated in docs/scripts/zero_findings_sweep.md.
+#
+# ── Usage ────────────────────────────────────────────────────────────────────
+#   zero_findings_sweep.sh [--root <dir>] [--out <file>] [--summary]
+#                          [--summary-only] [--quiet] [--selftest]
+#     --root <dir>        project root to scan (default: the repository
+#                         containing this script, resolved from the script's
+#                         own location — never from the caller's cwd).
+#     --out <file>        write the JSONL ledger to <file> ATOMICALLY
+#                         (temp file + rename). Default: ledger on stdout.
+#     --summary           print `<class>\t<count>` lines to STDERR after the
+#                         run (informational; does not change the ledger).
+#     --summary-only      print only `<class>\t<count>` lines (sorted by the
+#                         closed vocabulary order, plus a TOTAL line) to
+#                         STDOUT; emits no ledger. This is the mode the ratchet
+#                         snapshot is generated from.
+#     --quiet             suppress the informational stderr report.
+#     --selftest          run the golden-good / golden-bad / negative-control
+#                         fixtures (see below) and exit 0 ONLY when the sweep
+#                         distinguishes all three. No ledger is written.
+#     -h | --help         print this header.
+#
+# ── Self-validation (§11.4.107(10) / §11.4.201) ─────────────────────────────
+# `--selftest` builds three disposable fixture trees under mktemp -d and runs
+# the REAL detectors over each:
+#   golden_good      a clean tree (guarded script, failure-capable gate, an
+#                    authorised skip, a terminally-closed Issues.md item,
+#                    non-duplicate files) → MUST report ZERO findings.
+#   golden_bad       one planted violation per class, all TEN planted → MUST
+#                    report at least one finding for EVERY one of the ten
+#                    classes (this is the load-bearing assertion: a class that
+#                    stops firing fails the selftest).
+#   negative_control look-alikes that MUST NOT fire (a TODO in prose docs, a
+#                    guarded `rm -rf "${D:?}"`, a `SKIP-OK reason=…` skip, a
+#                    gate that can fail, a `guardrails:allow` escape, a
+#                    terminally-closed item) → MUST report ZERO findings.
+# Exits 0 only when all three hold; otherwise exits 1 and prints which class
+# or which fixture broke the contract. A sweep that reports the same on a
+# clean tree and a dirty tree is the false-negative PASS §11.4.201 forbids.
+#
+# ── Inputs ───────────────────────────────────────────────────────────────────
+#   <root>/scripts/gates/gate_ledger_deferrals.tsv  (class 2: gap)
+#   <root>/docs/Issues.md                           (class 8: unresolved_item)
+#   all other classes read the root's tracked file set (git ls-files when the
+#   root is its own repository, else `find`).
+#
+# ── Outputs ──────────────────────────────────────────────────────────────────
+#   JSONL findings ledger (one object per line, deterministic order: closed
+#   vocabulary order, then file, then line) and/or a `<class>\t<count>`
+#   summary. The ledger is BYTE-STABLE across runs against an unchanged tree —
+#   no timestamps, no absolute paths — so a checked-in ledger diffs honestly.
+#
+# ── Side-effects ─────────────────────────────────────────────────────────────
+#   Read-only over the scanned tree. Writes only the requested --out file (via
+#   a temp file in the same directory + rename) and its own mktemp -d work
+#   directory, removed on exit.
+#
+# ── Dependencies ─────────────────────────────────────────────────────────────
+#   bash, git (optional — `find` fallback), grep, awk, sed, sort, cut,
+#   sha256sum, mktemp. No shared lib required. Parses clean under `bash -n`.
+#
+# ── Cross-references ─────────────────────────────────────────────────────────
+#   §11.4.261 (this sweep's mandate: closed vocabulary A, ledger B, ratchet C,
+#   closed-or-tracked D, no-vocabulary-narrowing E), §11.4.107(10)
+#   (self-validated analyzer), §11.4.201 (guard asserts the REAL condition;
+#   carrier vs thing), §11.4.287 (destructive-path safeguard — classes 3/4),
+#   §11.4.251 (byte-identical fork — class 9), §11.4.115(F) (a guard that
+#   cannot FAIL — class 7), §11.4.227(A) (the deferral registry — class 2),
+#   §11.4.15/§11.4.33 (item status vocabulary — class 8), §11.4.6 (no bluff,
+#   stated limits), §1.1 (paired mutation in
+#   tests/audit/test_zero_findings_sweep.sh).
+#
+# ── Exit codes ───────────────────────────────────────────────────────────────
+#   0 — sweep completed (findings may exist — the RATCHET decides tolerance).
+#   1 — `--selftest` contract violated (a detector is dead, or a fixture bled).
+#   2 — environment/usage error (bad arg, unreadable root, unwritable --out).
+#
+# Classification: universal (§11.4.17) — the closed vocabulary is constitutional
+# (§11.4.261(A)); the concrete paths/patterns are consumer data.
+
+set -u
+
+SWEEP_NAME="zero-findings-sweep"
+SWEEP_VERSION="1.0.0"
+
+# The closed vocabulary, in canonical order (index = sort rank). NEVER reorder
+# or drop a member (§11.4.261(E)).
+VOCAB=(
+    "shortcoming"
+    "gap"
+    "weak_spot"
+    "danger_zone"
+    "todo_fixme_placeholder"
+    "skipped_test"
+    "bluff"
+    "unresolved_item"
+    "divergent_stale_orphan"
+    "uncatalogued_antipattern"
+)
+
+vocab_index() {
+    local i=0 c
+    for c in "${VOCAB[@]}"; do
+        i=$((i + 1))
+        [ "$c" = "$1" ] && { printf '%s\n' "$i"; return 0; }
+    done
+    printf '99\n'
+    return 0
+}
+
+root=""
+out_file=""
+summary=0
+summary_only=0
+quiet=0
+selftest=0
+
+here="$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")" && pwd -P)"
+
+default_root() {
+    # The repository containing this script — never the caller's cwd (a scanner
+    # whose default root depends on where the caller stands scans the world).
+    local d
+    d="$(CDPATH='' cd -- "${here}/../.." 2>/dev/null && pwd -P)" || return 1
+    [ -n "$d" ] && [ -d "$d" ] && { printf '%s\n' "$d"; return 0; }
+    return 1
+}
+
+while [ $# -gt 0 ]; do
+    case "$1" in
+        --root) [ $# -ge 2 ] || { echo "${SWEEP_NAME}: --root needs a value" >&2; exit 2; }; root="$2"; shift 2 ;;
+        --out) [ $# -ge 2 ] || { echo "${SWEEP_NAME}: --out needs a value" >&2; exit 2; }; out_file="$2"; shift 2 ;;
+        --summary) summary=1; shift ;;
+        --summary-only) summary_only=1; shift ;;
+        --quiet) quiet=1; shift ;;
+        --selftest) selftest=1; shift ;;
+        -h|--help) sed -n '1,180p' "${BASH_SOURCE[0]:-$0}" | sed 's/^# \{0,1\}//'; exit 0 ;;
+        *) echo "${SWEEP_NAME}: unknown argument '$1' (try --help)" >&2; exit 2 ;;
+    esac
+done
+
+note() { [ "$quiet" -eq 1 ] || printf '%s: %s\n' "$SWEEP_NAME" "$*" >&2; }
+
+# ─────────────────────────────────────────────────────────────────────────────
+# sweep_root <root-dir>
+#   Runs all ten detectors over <root-dir> and prints the findings as a sorted
+#   TSV, one row per finding:
+#     <vocab-index>\t<class>\t<file>\t<line>\t<status>\t<tracker_ref>
+#     \t<mitigation_evidence>\t<description>
+#   Paths are relative to <root-dir>; nothing absolute ever reaches a row.
+# ─────────────────────────────────────────────────────────────────────────────
+sweep_root() {
+    local sroot="$1"
+
+    (
+        set -u
+        local w
+        w="$(mktemp -d "${TMPDIR:-/tmp}/zero-findings-sweep.XXXXXX")" || { echo "${SWEEP_NAME}: cannot create a work directory" >&2; exit 2; }
+        # shellcheck disable=SC2064
+        trap "rm -rf -- '${w}'" EXIT
+
+        # ---- self-exclusion: the sweep's own tree is a CARRIER, not a finding
+        is_excluded() {
+            case "$1" in
+                scripts/audit/*|tests/audit/*|docs/findings/*) return 0 ;;
+                docs/scripts/zero_findings_sweep.md) return 0 ;;
+            esac
+            return 1
+        }
+
+        # ---- enumerate the tree (git when the root IS its own repo, else find)
+        local top
+        top="$(git -C "$sroot" rev-parse --show-toplevel 2>/dev/null || : )"
+        if [ -n "$top" ] && [ "$(CDPATH='' cd -- "$top" 2>/dev/null && pwd -P)" = "$(CDPATH='' cd -- "$sroot" 2>/dev/null && pwd -P)" ]; then
+            git -C "$sroot" ls-files -z -- . 2>/dev/null | tr '\0' '\n' > "$w/all.raw" || : > "$w/all.raw"
+        else
+            ( cd "$sroot" && find . -type f -print 2>/dev/null ) | sed 's|^\./||' > "$w/all.raw"
+        fi
+        LC_ALL=C sort -u "$w/all.raw" | while IFS= read -r f; do
+            [ -n "$f" ] || continue
+            is_excluded "$f" || printf '%s\n' "$f"
+        done > "$w/all.txt"
+
+        : > "$w/code.txt"; : > "$w/sh.txt"; : > "$w/scripts_sh.txt"
+        : > "$w/gates.txt"; : > "$w/tests.txt"; : > "$w/hashable.txt"
+        while IFS= read -r f; do
+            case "$f" in
+                *.sh) printf '%s\n' "$f" >> "$w/code.txt"; printf '%s\n' "$f" >> "$w/sh.txt"; printf '%s\n' "$f" >> "$w/hashable.txt" ;;
+                *.py|*.go|*.ts|*.js) printf '%s\n' "$f" >> "$w/code.txt"; printf '%s\n' "$f" >> "$w/hashable.txt" ;;
+                *.md) printf '%s\n' "$f" >> "$w/hashable.txt" ;;
+            esac
+            case "$f" in scripts/*.sh) printf '%s\n' "$f" >> "$w/scripts_sh.txt" ;; esac
+            case "$f" in scripts/gates/cm_*.sh) printf '%s\n' "$f" >> "$w/gates.txt" ;; esac
+            case "$f" in tests/*) printf '%s\n' "$f" >> "$w/tests.txt" ;; esac
+        done < "$w/all.txt"
+
+        : > "$w/rows.tsv"
+
+        # row <class> <file> <line> <status> <tracker_ref> <mitigation> <desc>
+        row() {
+            local idx
+            idx="$(vocab_index "$1")"
+            printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' \
+                "$idx" "$1" "$2" "${3:-0}" "${4:-open}" "${5:-}" "${6:-}" "$7" >> "$w/rows.tsv"
+        }
+
+        # grep_hits <list> <grep -E pattern>
+        #   prints "<file>\t<line>\t<text>" for every match (binary files skipped)
+        grep_hits() {
+            local list="$1" pattern="$2"
+            ( cd "$sroot" && tr '\n' '\0' < "$list" | xargs -0 -r grep -I -H -n -i -E -- "$pattern" 2>/dev/null ) \
+              | awk '{
+                    i = index($0, ":");
+                    if (i == 0) next;
+                    f = substr($0, 1, i - 1);
+                    rest = substr($0, i + 1);
+                    j = index(rest, ":");
+                    if (j == 0) next;
+                    print f "\t" substr(rest, 1, j - 1) "\t" substr(rest, j + 1);
+                }'
+        }
+
+        # first_line_per_file <list> : collapse a grep_hits stream to the first hit per file
+        first_line_per_file() {
+            awk -F'\t' '!seen[$1]++ { print $1 "\t" $2 }'
+        }
+
+        # ── class 1: shortcoming — declared in-code deficiency markers ───────
+        local f ln
+        grep_hits "$w/code.txt" 'SHORTCOMING:|KNOWN[- ]LIMITATION' | first_line_per_file > "$w/c1.txt"
+        while IFS=$'\t' read -r f ln; do
+            [ -n "${f:-}" ] || continue
+            row "shortcoming" "$f" "$ln" "open" "" "" "declared deficiency marker (SHORTCOMING:/KNOWN-LIMITATION) in source"
+        done < "$w/c1.txt"
+
+        # ── class 2: gap — named gate with no implementation site ────────────
+        local deferrals="${sroot}/scripts/gates/gate_ledger_deferrals.tsv"
+        if [ -f "$deferrals" ]; then
+            while IFS=$'\t' read -r gname gitem gnote; do
+                [ -n "${gname:-}" ] || continue
+                row "gap" "scripts/gates/gate_ledger_deferrals.tsv" "$gnote" "tracked" "${gitem:-}" \
+                    "scripts/gates/gate_ledger_deferrals.tsv" \
+                    "gate named in the corpus with no implementation site: ${gname} (registered deferral)"
+            done < <(awk -F'\t' '/^[[:space:]]*#/ { next } NF < 2 { next } { print $1 "\t" $2 "\t" NR }' "$deferrals")
+        fi
+
+        # ── class 3: weak_spot — shell script without `set -u` ──────────────
+        if [ -s "$w/scripts_sh.txt" ]; then
+            ( cd "$sroot" && tr '\n' '\0' < "$w/scripts_sh.txt" \
+                | xargs -0 -r grep -I -L -E 'set[[:space:]]+-[A-Za-z]*u|set[[:space:]]+-o[[:space:]]+nounset' 2>/dev/null ) > "$w/c3.txt"
+            while IFS= read -r f; do
+                [ -n "$f" ] || continue
+                row "weak_spot" "$f" "1" "open" "" "" "shell script never enables set -u (unset-variable fragility)"
+            done < "$w/c3.txt"
+        fi
+
+        # ── class 4: danger_zone — recursive delete of a bare variable ──────
+        # candidates: a recursive/forced rm whose target token starts with '$'
+        if [ -s "$w/sh.txt" ]; then
+            ( cd "$sroot" && tr '\n' '\0' < "$w/sh.txt" | xargs -0 -r awk '
+                FNR == 1 { found = 0 }
+                found { next }
+                /^[[:space:]]*#/ { next }
+                /rm[[:space:]]/ {
+                    n = split($0, tok, /[[:space:]]+/)
+                    for (i = 1; i <= n; i++) {
+                        if (tok[i] != "rm") continue
+                        flags = 0; target = ""
+                        for (j = i + 1; j <= n; j++) {
+                            if (tok[j] ~ /^-/) { if (tok[j] ~ /^--recursive$/ || tok[j] ~ /^-[A-Za-z]*[rR]/) flags = 1; continue }
+                            target = tok[j]; break
+                        }
+                        if (flags && target ~ /^\$|^"\$|^\x27\$/) { print FILENAME "\t" FNR; found = 1; break }
+                    }
+                }' 2>/dev/null ) > "$w/c4.raw"
+            # coarse guard test: the FILE carries any destructive-delete guard
+            while IFS=$'\t' read -r f ln; do
+                [ -n "${f:-}" ] || continue
+                grep -qE 'safe_rm_rf|\$\{[A-Za-z_][A-Za-z0-9_]*:\?|mktemp[[:space:]]' "$sroot/$f" 2>/dev/null && continue
+                row "danger_zone" "$f" "$ln" "open" "" "" "recursive delete of a bare variable with no safe_rm_rf / \${VAR:?} / mktemp guard (§11.4.287)"
+            done < "$w/c4.raw"
+        fi
+
+        # ── class 5: todo_fixme_placeholder — code markers ──────────────────
+        # TODO/FIXME are matched anywhere (they are self-labelling even as
+        # identifiers is rare); the LOOSER prose markers match only on a
+        # comment line, so `PLACEHOLDER_RE` or a variable named `todo` is not
+        # misreported as a finding (carrier vs thing, §11.4.201(7)(a)).
+        grep_hits "$w/code.txt" '(^|[^A-Za-z])(TODO|FIXME)([^A-Za-z]|$)' > "$w/c5a.txt"
+        grep_hits "$w/code.txt" '(^|[^A-Za-z])(XXX|HACK)([^A-Za-z]|$)|for now|placeholder' \
+          | awk -F'\t' '$3 ~ /^[[:space:]]*(#|\/\/|\/\*|\*|--)/' > "$w/c5b.txt"
+        cat "$w/c5a.txt" "$w/c5b.txt" | LC_ALL=C sort -t "$(printf '\t')" -k1,1 -k2,2n | first_line_per_file > "$w/c5.txt"
+        while IFS=$'\t' read -r f ln; do
+            [ -n "${f:-}" ] || continue
+            row "todo_fixme_placeholder" "$f" "$ln" "open" "" "" "TODO/FIXME/XXX/HACK/for-now/placeholder marker in code"
+        done < "$w/c5.txt"
+
+        # ── class 6: skipped_test — skip without an authorisation token ─────
+        if [ -s "$w/tests.txt" ] || [ -s "$w/code.txt" ]; then
+            cat "$w/tests.txt" "$w/code.txt" | LC_ALL=C sort -u > "$w/c6.list"
+            ( cd "$sroot" && tr '\n' '\0' < "$w/c6.list" \
+                | xargs -0 -r grep -I -H -n -E '\.skip\(|t\.Skip\(|@pytest\.mark\.skip|@unittest\.skip|\bxit\(|\.pending\(' 2>/dev/null ) \
+              | awk -F'\t' '{
+                    f = $0; i = index(f, ":"); if (i == 0) next
+                    rest = substr(f, i + 1); j = index(rest, ":"); if (j == 0) next
+                    file = substr(f, 1, i - 1); line = substr(rest, 1, j - 1); text = substr(rest, j + 1)
+                    if (text ~ /SKIP-OK|SKIP_OK|reason[=:]|authoris|authoriz|guardrails:allow/) next
+                    # a quoted message argument IS the reason (`t.Skip("set X=1")`)
+                    if (text ~ /(Skip|skip|xit|pending)[[:space:]]*\([[:space:]]*["\x27]/) next
+                    # a COMMENT line mentions the shape; it does not run a test
+                    if (text ~ /^[[:space:]]*(#|\/\/|\/\*|\*)/) next
+                    print file "\t" line
+                }' > "$w/c6.txt"
+            while IFS=$'\t' read -r f ln; do
+                [ -n "${f:-}" ] || continue
+                row "skipped_test" "$f" "$ln" "open" "" "" "skipped test with no authorisation token on the line (SKIP-OK / reason=)"
+            done < "$w/c6.txt"
+        fi
+
+        # ── class 7: bluff — a gate that can only ever exit 0 ──────────────
+        # Conclusive shape only (§11.4.201: assert the REAL condition, never a
+        # proxy that something else can satisfy): the script HAS an `exit`
+        # statement and EVERY exit argument is a literal 0, so no run of it can
+        # FAIL. A script that fails only through a trailing `[ … ]` test's
+        # status (the mutation-harness shape), or through a helper's return, is
+        # NOT classified here — stated limit, never a false positive.
+        if [ -s "$w/gates.txt" ]; then
+            while IFS= read -r f; do
+                [ -n "$f" ] || continue
+                [ -f "$sroot/$f" ] || continue
+                grep -qE 'exit[[:space:]]+' "$sroot/$f" 2>/dev/null || continue
+                grep -qE 'exit[[:space:]]+([1-9]|"?\$)|return[[:space:]]+([1-9]|"?\$)|\)[[:space:]]*die|(^|[[:space:]])(die|abort|fail)[[:space:]]' "$sroot/$f" 2>/dev/null && continue
+                row "bluff" "$f" "1" "open" "" "" "gate script exits only 0 — structurally unable to FAIL (§11.4.115(F))"
+            done < "$w/gates.txt"
+        fi
+
+        # ── class 8: unresolved_item — non-terminal workable items ──────────
+        if [ -f "${sroot}/docs/Issues.md" ]; then
+            awk '
+                function emit() {
+                    if (id != "" && status != "") {
+                        if (status !~ /Fixed \(/ && status !~ /Implemented \(/ &&
+                            status !~ /Completed \(/ && status !~ /[Oo]bsolete/ && status !~ /Closed/) {
+                            printf "%s\t%s\t%s\n", lineno, id, status
+                        }
+                    }
+                }
+                /^## / {
+                    emit()
+                    id = $2; status = ""; nb = 0; lineno = FNR
+                    next
+                }
+                id != "" && nb < 8 {
+                    if ($0 ~ /^[[:space:]]*$/) next
+                    nb++
+                    if (status == "" && $0 ~ /^\*\*Status:\*\*/) {
+                        status = $0
+                        sub(/^\*\*Status:\*\*[[:space:]]*/, "", status)
+                    }
+                }
+                END { emit() }
+            ' "${sroot}/docs/Issues.md" > "$w/c8.txt"
+            while IFS=$'\t' read -r ln item st; do
+                [ -n "${item:-}" ] || continue
+                row "unresolved_item" "docs/Issues.md" "$ln" "tracked" "$item" "docs/Issues.md" \
+                    "open workable item: ${item} (status: ${st})"
+            done < "$w/c8.txt"
+        fi
+
+        # ── class 9: divergent_stale_orphan — byte-identical duplicates ─────
+        if [ -s "$w/hashable.txt" ]; then
+            ( cd "$sroot" && tr '\n' '\0' < "$w/hashable.txt" | xargs -0 -r sha256sum 2>/dev/null ) \
+              | awk '{ h = $1; f = $2; for (i = 3; i <= NF; i++) f = f " " $i;
+                       if (h == "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855") next;  # empty file
+                       print h "\t" f }' \
+              | LC_ALL=C sort > "$w/hashes.tsv"
+            awk -F'\t' '$1 != prev { prev = $1; first = $2; next } { print $2 "\t" first }' "$w/hashes.tsv" > "$w/c9.txt"
+            while IFS=$'\t' read -r f first; do
+                [ -n "${f:-}" ] || continue
+                row "divergent_stale_orphan" "$f" "1" "open" "" "" "byte-identical duplicate of ${first} (§11.4.251 fork candidate)"
+            done < "$w/c9.txt"
+        fi
+
+        # ── class 10: uncatalogued_antipattern — denylisted shapes ──────────
+        ( cd "$sroot" && tr '\n' '\0' < "$w/code.txt" \
+            | xargs -0 -r grep -I -H -n -E 'curl[^|]*\|[[:space:]]*(bash|sh)|--no-verify|git[[:space:]]+stash|chmod[[:space:]]+777|eval[[:space:]]+"?\$' 2>/dev/null ) \
+          | awk '{
+                i = index($0, ":"); if (i == 0) next
+                file = substr($0, 1, i - 1); rest = substr($0, i + 1)
+                j = index(rest, ":"); if (j == 0) next
+                line = substr(rest, 1, j - 1); text = substr(rest, j + 1)
+                if (text ~ /guardrails:allow/) next
+                # a comment line MENTIONS the shape; it is not an occurrence
+                if (text ~ /^[[:space:]]*(#|\/\/|\/\*|\*)/) next
+                print file "\t" line
+            }' > "$w/c10.txt"
+        while IFS=$'\t' read -r f ln; do
+            [ -n "${f:-}" ] || continue
+            row "uncatalogued_antipattern" "$f" "$ln" "open" "" "" "denylisted anti-pattern occurrence with no guardrails:allow escape"
+        done < "$w/c10.txt"
+
+        LC_ALL=C sort -t "$(printf '\t')" -k1,1n -k3,3 -k4,4n "$w/rows.tsv"
+    )
+}
+
+# ─────────────────────────────────────────────────────────────────────────────
+# rows_to_jsonl : TSV (from sweep_root) -> JSONL ledger on stdout
+# ─────────────────────────────────────────────────────────────────────────────
+rows_to_jsonl() {
+    awk -F'\t' -v ver="$SWEEP_VERSION" '
+        NF < 2 || $2 == "" { next }
+        {
+            n++
+            desc = $8
+            gsub(/\\/, "\\\\", desc)
+            gsub(/"/, "\\\"", desc)
+            gsub(/[\t\r\n]/, " ", desc)
+            line = ($4 == "" ? 0 : $4)
+            printf "{\"finding_id\":\"ZF-%04d\",\"class\":\"%s\",\"file\":\"%s\",\"line\":%s,\"description\":\"%s\",\"status\":\"%s\",\"tracker_ref\":\"%s\",\"mitigation_evidence\":\"%s\",\"sweep_version\":\"%s\"}\n", \
+                n, $2, $3, line, desc, $5, $6, $7, ver
+        }'
+}
+
+rows_to_summary() { # TSV -> "<class>\t<count>" in vocabulary order + TOTAL
+    awk -F'\t' -v vocab="$(printf '%s\n' "${VOCAB[@]}" | tr '\n' ',')" '
+        { count[$2]++ ; total++ }
+        END {
+            n = split(vocab, v, ",")
+            for (i = 1; i <= n; i++) if (v[i] != "") printf "%s\t%d\n", v[i], (v[i] in count ? count[v[i]] : 0)
+            printf "TOTAL\t%d\n", (total + 0)
+        }'
+}
+
+# ─────────────────────────────────────────────────────────────────────────────
+# selftest : golden-good / golden-bad / negative-control fixtures
+# ─────────────────────────────────────────────────────────────────────────────
+selftest() {
+    local st
+    st="$(mktemp -d "${TMPDIR:-/tmp}/zero-findings-selftest.XXXXXX")" || { echo "${SWEEP_NAME}: cannot create a fixture directory" >&2; return 2; }
+    # shellcheck disable=SC2064
+    trap "rm -rf -- '${st}'" EXIT
+
+    local good="$st/golden_good" bad="$st/golden_bad" nc="$st/negative_control"
+
+    # ---- golden_good: a clean tree, MUST report zero findings ---------------
+    mkdir -p "$good/scripts/gates" "$good/tests" "$good/docs"
+    cat > "$good/scripts/clean.sh" <<'EOF'
+#!/usr/bin/env bash
+set -euo pipefail
+d="$(mktemp -d)"
+trap 'rm -rf -- "${d:?}"' EXIT
+echo "clean"
+EOF
+    cat > "$good/tests/test_clean.sh" <<'EOF'
+#!/usr/bin/env bash
+set -euo pipefail
+echo "a test that skips nothing"
+EOF
+    cat > "$good/scripts/gates/cm_clean.sh" <<'EOF'
+#!/usr/bin/env bash
+set -u
+[ -d "${1:-.}" ] || { echo "FAIL: no dir" >&2; exit 1; }
+echo "PASS"
+exit 0
+EOF
+    cat > "$good/docs/Issues.md" <<'EOF'
+## CON-001 (closed) — already fixed
+
+**Status:** Fixed (→ Fixed.md)
+**Type:** Task
+EOF
+    cat > "$good/scripts/gates/gate_ledger_deferrals.tsv" <<'EOF'
+# gate	item	note
+EOF
+
+    # ---- golden_bad: one planted violation per class (all TEN) --------------
+    mkdir -p "$bad/scripts/gates" "$bad/tests" "$bad/docs"
+    # 1 shortcoming
+    cat > "$bad/scripts/short.sh" <<'EOF'
+#!/usr/bin/env bash
+set -u
+# SHORTCOMING: does not handle an empty argument
+echo "planted shortcoming"
+EOF
+    # 2 gap — a registered, unimplemented gate
+    cat > "$bad/scripts/gates/gate_ledger_deferrals.tsv" <<'EOF'
+# gate	item	note
+CM-PLANTED-OWED-GATE	OWED-GATE-999	planted gap
+EOF
+    # 3 weak_spot — no set -u
+    cat > "$bad/scripts/weak.sh" <<'EOF'
+#!/usr/bin/env bash
+echo "no strict-mode line in this script"
+EOF
+    # 4 danger_zone — recursive delete of a bare variable, no guard
+    cat > "$bad/scripts/danger.sh" <<'EOF'
+#!/usr/bin/env bash
+set -u
+rm -rf "$TARGET"
+EOF
+    # 5 todo_fixme_placeholder
+    cat > "$bad/scripts/todo.sh" <<'EOF'
+#!/usr/bin/env bash
+set -u
+# TODO: planted marker
+echo "planted todo"
+EOF
+    # 6 skipped_test — no authorisation token
+    cat > "$bad/tests/test_planted.py" <<'EOF'
+import unittest
+
+
+class T(unittest.TestCase):
+    @unittest.skip
+    def test_planted(self):
+        pass
+EOF
+    # 7 bluff — a gate that cannot FAIL
+    cat > "$bad/scripts/gates/cm_planted.sh" <<'EOF'
+#!/usr/bin/env bash
+set -u
+echo "PASS always, no failure path"
+exit 0
+EOF
+    # 8 unresolved_item
+    cat > "$bad/docs/Issues.md" <<'EOF'
+## CON-999 — planted open item
+
+**Status:** Queued
+**Type:** Bug
+EOF
+    # 9 divergent_stale_orphan — byte-identical duplicates
+    printf 'print("duplicate body")\n' > "$bad/scripts/dup_a.py"
+    printf 'print("duplicate body")\n' > "$bad/scripts/dup_b.py"
+    # 10 uncatalogued_antipattern
+    cat > "$bad/scripts/anti.sh" <<'EOF'
+#!/usr/bin/env bash
+set -u
+chmod 777 /tmp/planted-target
+EOF
+
+    # ---- negative_control: look-alikes that MUST NOT fire -------------------
+    mkdir -p "$nc/scripts/gates" "$nc/tests" "$nc/docs"
+    cat > "$nc/docs/notes.md" <<'EOF'
+# Prose notes
+
+TODO: this is documentation prose, not code — the sweep scans code files only.
+placeholder text in a doc is likewise invisible to the code scan.
+EOF
+    cat > "$nc/scripts/guarded.sh" <<'EOF'
+#!/usr/bin/env bash
+set -euo pipefail
+d="$(mktemp -d)"
+trap 'rm -rf -- "${d:?}"' EXIT
+echo "guarded delete"
+EOF
+    cat > "$nc/tests/test_auth_skip.sh" <<'EOF'
+#!/usr/bin/env bash
+set -euo pipefail
+# SKIP-OK reason=hardware_not_present — authorised skip, not a finding
+exit 0
+EOF
+    cat > "$nc/scripts/gates/cm_can_fail.sh" <<'EOF'
+#!/usr/bin/env bash
+set -u
+[ -n "${1:-}" ] || { echo "FAIL: missing arg" >&2; exit 1; }
+echo "PASS"
+exit 0
+EOF
+    cat > "$nc/scripts/anti_ok.sh" <<'EOF'
+#!/usr/bin/env bash
+set -u
+x="trusted literal"
+eval "$x"  # guardrails:allow trusted literal, reviewed
+EOF
+    cat > "$nc/docs/Issues.md" <<'EOF'
+## CON-002 (closed) — finished
+
+**Status:** Completed (→ Fixed.md)
+**Type:** Task
+EOF
+    printf 'print("unique one")\n' > "$nc/scripts/u1.py"
+    printf 'print("unique two")\n' > "$nc/scripts/u2.py"
+    cat > "$nc/scripts/gates/gate_ledger_deferrals.tsv" <<'EOF'
+# gate	item	note
+EOF
+
+    # ---- run the REAL detectors over each fixture -------------------------
+    local good_rows bad_rows nc_rows
+    good_rows="$(sweep_root "$good")" || { echo "selftest: FAILED — golden-good sweep errored" >&2; return 1; }
+    bad_rows="$(sweep_root "$bad")" || { echo "selftest: FAILED — golden-bad sweep errored" >&2; return 1; }
+    nc_rows="$(sweep_root "$nc")" || { echo "selftest: FAILED — negative-control sweep errored" >&2; return 1; }
+
+    local rc=0
+
+    # golden-good: zero findings
+    local good_n
+    good_n="$(printf '%s\n' "$good_rows" | grep -c . || true)"
+    if [ "${good_n:-0}" -ne 0 ]; then
+        echo "selftest: FAILED golden_good expected 0 findings, got ${good_n}:" >&2
+        printf '%s\n' "$good_rows" | awk -F'\t' '{ print "    " $2 " " $3 ":" $4 " " $8 }' >&2
+        rc=1
+    fi
+
+    # golden-bad: EVERY class must fire (a dead detector is the bluff)
+    local missing="" cls
+    for cls in "${VOCAB[@]}"; do
+        printf '%s\n' "$bad_rows" | awk -F'\t' -v c="$cls" '$2 == c { found = 1 } END { exit(found ? 0 : 1) }' \
+            || missing="${missing} ${cls}"
+    done
+    if [ -n "$missing" ]; then
+        echo "selftest: FAILED golden_bad — detector(s) did NOT fire on a planted violation:${missing}" >&2
+        rc=1
+    fi
+
+    # negative-control: false positives must not fire
+    local nc_n
+    nc_n="$(printf '%s\n' "$nc_rows" | grep -c . || true)"
+    if [ "${nc_n:-0}" -ne 0 ]; then
+        echo "selftest: FAILED negative_control expected 0 findings, got ${nc_n}:" >&2
+        printf '%s\n' "$nc_rows" | awk -F'\t' '{ print "    " $2 " " $3 ":" $4 " " $8 }' >&2
+        rc=1
+    fi
+
+    if [ "$rc" -ne 0 ]; then
+        return 1
+    fi
+    local bad_n classes_n
+    bad_n="$(printf '%s\n' "$bad_rows" | grep -c . || true)"
+    classes_n="$(printf '%s\n' "$bad_rows" | awk -F'\t' '{ print $2 }' | LC_ALL=C sort -u | grep -c . || true)"
+    echo "selftest: golden-good=OK golden-bad=OK negative-control=OK (bad_findings=${bad_n}, classes_detected=${classes_n}/${#VOCAB[@]})"
+    return 0
+}
+
+# ─────────────────────────────────────────────────────────────────────────────
+# main
+# ─────────────────────────────────────────────────────────────────────────────
+if [ "$selftest" -eq 1 ]; then
+    if selftest; then
+        exit 0
+    fi
+    exit 1
+fi
+
+if [ -z "$root" ]; then
+    root="$(default_root)" || { echo "${SWEEP_NAME}: cannot resolve a scan root; pass --root" >&2; exit 2; }
+fi
+[ -d "$root" ] || { echo "${SWEEP_NAME}: scan root not found: $root" >&2; exit 2; }
+root="$(CDPATH='' cd -- "$root" && pwd -P)"
+
+rows="$(sweep_root "$root")" || { echo "${SWEEP_NAME}: sweep failed" >&2; exit 2; }
+
+if [ "$summary_only" -eq 1 ]; then
+    if [ -n "$rows" ]; then printf '%s\n' "$rows"; fi | rows_to_summary
+    exit 0
+fi
+
+if [ -n "$out_file" ]; then
+    out_dir="$(dirname -- "$out_file")"
+    mkdir -p -- "$out_dir" || { echo "${SWEEP_NAME}: cannot create $out_dir" >&2; exit 2; }
+    tmp_out="${out_file}.tmp.$$"
+    if [ -n "$rows" ]; then printf '%s\n' "$rows"; fi | rows_to_jsonl > "$tmp_out" || { echo "${SWEEP_NAME}: cannot write $tmp_out" >&2; rm -f -- "$tmp_out"; exit 2; }
+    mv -f -- "$tmp_out" "$out_file" || { echo "${SWEEP_NAME}: cannot replace $out_file" >&2; rm -f -- "$tmp_out"; exit 2; }
+    note "ledger written to ${out_file}"
+else
+    if [ -n "$rows" ]; then printf '%s\n' "$rows"; fi | rows_to_jsonl
+fi
+
+if [ "$summary" -eq 1 ]; then
+    if [ -n "$rows" ]; then printf '%s\n' "$rows"; fi | rows_to_summary >&2
+fi
+
+exit 0
