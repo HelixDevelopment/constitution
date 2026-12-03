@@ -7589,3 +7589,17 @@ docs/requests/discovery_channel.jsonl records the real defects found outside the
 
 Severity Medium. Measured 2026-12-03 during the engine bug audit: go test -run TestRestoreCreatedAt with TMPDIR on the D17 work mount blocked beyond 300 seconds inside openDB then db.Exec(schema), with a goroutine dump captured; the identical command with TMPDIR=/tmp passed in 9.5 seconds. A second, independent probe by the conductor the same day: a trivial sqlite WAL create+insert takes 17 ms on /tmp and 277 ms on the D17 mount, about 16x slower. That is consistent with the block but does not explain a 30x amplification, so the cause stays UNCONFIRMED. Decision D27 records the interim split: D17 keeps large sync-light scratch, TMPDIR for sqlite-backed tooling stays on the fast local filesystem until this is root-caused per 11.4.102.
 
+## CON-634 — update.sh ap_drop: check-then-drop TOCTOU can drop another process's stash entry
+
+**Status:** Queued
+**Type:** Bug
+
+Severity minor. Independent review of update.sh (substrate deepseek-v4-pro, verdict GO) found scripts/update.sh:1210 ap_drop is a check-then-drop TOCTOU: 'git rev-parse --verify refs/stash' then 'git stash drop' are two processes, so a concurrent 'git stash' (the user, or a second update.sh on another root sharing this submodule - the flock is per-root only) that pushes an entry between them makes 'stash drop' remove THAT entry while ap_drop returns 0 as if ours was dropped; ours then silently stays in the list. Reproduction in a scratch repo: s=$(git stash create), then from a second shell 'git stash push -m other' in the same milliseconds, then 'git stash drop' - the other entry vanishes. Source already documents this as 'G2, not closed' and explains git has no atomic single-entry delete ('update-ref -d refs/stash <old>' would delete the whole list). Effect is cross-process stash-entry loss, recoverable via 'git fsck --unreachable' until 'git gc'. Fix direction: narrow the window (resolve our sha to an index via 'stash list --format=%H', drop that index, then verify our sha is gone) and, if still present, report it rather than claim success.
+
+## CON-635 — update.sh nits from independent review: TMPDIR glob metachars break temp reaping; merge-tree failure misattributed
+
+**Status:** Queued
+**Type:** Task
+
+Severity nit (two findings). (F2) scripts/update.sh:345,358,920 - the 'rm -rf -- ${t:?}' guards sit inside case patterns of the form "${TMPDIR:-/tmp}"/update-sh-*.*, so a TMPDIR whose resolved name contains a glob metacharacter (*, ?, [) breaks the prefix match and the run/worktree dir is never reaped (leak). Never a wrongful delete, because of the :? guard and the literal-prefix shape. Fix: match on basename and compare the resolved parent separately. Reproduction: mkdir '/tmp/upd[1]'; TMPDIR='/tmp/upd[1]' bash update.sh --dry-run --root <scratch>; observe update-sh-run.* and update-sh-wt.* survive. (F3) scripts/update.sh:1040,1078 - expect=$(g merge-tree ...) falls back to empty on ANY non-zero exit, and the later refusal message attributes it to 'would drop manual changes made inside a local merge commit'; when merge-tree failed for a non-conflict reason (unreadable object) while rebase succeeded, the message names the wrong cause. Conservative outcome (update refused, no data loss), a wording-honesty defect. Fix: distinguish a conflict exit from any other non-zero and name the real cause.
+

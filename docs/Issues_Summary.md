@@ -1,7 +1,7 @@
 # Issues_Summary
 
-**Revision:** 11
-**Last modified:** 2026-12-03T22:46:12Z
+**Revision:** 12
+**Last modified:** 2026-12-03T23:38:14Z
 
 Open workable items (current_location = Issues), regenerated from the SQLite single-source-of-truth (§11.4.12).
 
@@ -10,15 +10,15 @@ Open workable items (current_location = Issues), regenerated from the SQLite sin
 | Type | Status | Count |
 |---|---|---|
 | Bug | In progress | 19 |
-| Bug | Queued | 125 |
+| Bug | Queued | 126 |
 | Bug | Ready for testing | 3 |
 | Feature | In progress | 1 |
 | Feature | Queued | 14 |
 | Task | In progress | 21 |
 | Task | Operator-blocked | 2 |
-| Task | Queued | 352 |
+| Task | Queued | 353 |
 | Task | Ready for testing | 15 |
-| **TOTAL** | | **552** |
+| **TOTAL** | | **554** |
 
 ## Items
 
@@ -576,3 +576,5 @@ Open workable items (current_location = Issues), regenerated from the SQLite sin
 | CON-628 | Task | Queued | Low | Verify the backlog rows marked UNCONFIRMED and set each to landed, open or superseded with evidence | UNSET | UNSET |
 | CON-629 | Task | Queued | — | Set the §11.4.238 escape-ratchet initial baseline (operator decision) | UNSET | UNSET |
 | CON-632 | Bug | Queued | — | Go engine tests block over 300s when TMPDIR is on the D17 mount, 9.5s on /tmp | UNSET | UNSET |
+| CON-634 | Bug | Queued | — | Severity minor. Independent review of update.sh (substrate deepseek-v4-pro, verdict GO) found scripts/update.sh:1210 ap_drop is a check-then-drop TOCTOU: 'git rev-parse --verify refs/stash' then 'git stash drop' are two processes, so a concurrent 'git stash' (the user, or a second update.sh on another root sharing this submodule - the flock is per-root only) that pushes an entry between them makes 'stash drop' remove THAT entry while ap_drop returns 0 as if ours was dropped; ours then silently stays in the list. Reproduction in a scratch repo: s=$(git stash create), then from a second shell 'git stash push -m other' in the same milliseconds, then 'git stash drop' - the other entry vanishes. Source already documents this as 'G2, not closed' and explains git has no atomic single-entry delete ('update-ref -d refs/stash <old>' would delete the whole list). Effect is cross-process stash-entry loss, recoverable via 'git fsck --unreachable' until 'git gc'. Fix direction: narrow the window (resolve our sha to an index via 'stash list --format=%H', drop that index, then verify our sha is gone) and, if still present, report it rather than claim success. | UNSET | UNSET |
+| CON-635 | Task | Queued | — | Severity nit (two findings). (F2) scripts/update.sh:345,358,920 - the 'rm -rf -- ${t:?}' guards sit inside case patterns of the form "${TMPDIR:-/tmp}"/update-sh-*.*, so a TMPDIR whose resolved name contains a glob metacharacter (*, ?, [) breaks the prefix match and the run/worktree dir is never reaped (leak). Never a wrongful delete, because of the :? guard and the literal-prefix shape. Fix: match on basename and compare the resolved parent separately. Reproduction: mkdir '/tmp/upd[1]'; TMPDIR='/tmp/upd[1]' bash update.sh --dry-run --root <scratch>; observe update-sh-run.* and update-sh-wt.* survive. (F3) scripts/update.sh:1040,1078 - expect=$(g merge-tree ...) falls back to empty on ANY non-zero exit, and the later refusal message attributes it to 'would drop manual changes made inside a local merge commit'; when merge-tree failed for a non-conflict reason (unreadable object) while rebase succeeded, the message names the wrong cause. Conservative outcome (update refused, no data loss), a wording-honesty defect. Fix: distinguish a conflict exit from any other non-zero and name the real cause. | UNSET | UNSET |
