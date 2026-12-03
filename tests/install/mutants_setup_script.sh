@@ -18,7 +18,7 @@ only=" $* "; onlyn=$#
 runt() { (cd "$repo" && SETUP_UNDER_TEST="$1" SETUP_TESTS="$2" TMPDIR="$out" timeout 1500 bash tests/install/test_setup_script.sh >"$out/o.$3.txt" 2>&1); }
 cp "$src" "$repo/scripts/zz_control.sh"
 echo "# control: the unmutated copy must pass"
-CTRL_TESTS="t01 t02 t04 t05 t06 t07 t08 t09 t10 t12 t13 t16 t18 t19 t20 t23 t25 t25b t26 t28 t29 t30 t31 t34 t36 t36b t37 t38 t39 t40 t41 t42 t43 t44 t45 t46 t47 t48 t49 t50 t51 t52"
+CTRL_TESTS="${CTRL_TESTS:-t01 t02 t04 t05 t06 t07 t08 t09 t10 t12 t13 t16 t18 t19 t20 t23 t25 t25b t26 t28 t29 t30 t31 t34 t36 t36b t37 t38 t39 t40 t41 t42 t43 t44 t45 t46 t47 t48 t49 t50 t51 t52 t53 t53b t54 t55 t56 t56b t57 t58 t59 t60}"
 if runt "$repo/scripts/zz_control.sh" "$CTRL_TESTS" ctrl; then echo "  ok   control"; else echo "  FAIL control (the mutants below mean nothing)"; tail -12 "$out/o.ctrl.txt"; exit 2; fi
 killed=0; surv=0; n=0
 mut() { # id name tests old new
@@ -31,7 +31,7 @@ if c!=1: sys.exit("META: old text occurs %d times" % c)
 open(sys.argv[2],"w").write(s.replace(o,os.environ["NEW"]))' "$src" "$f" || { echo "META: $id did not apply" >&2; exit 2; }
   if runt "$f" "$tests" "$n"; then echo "  SURVIVED $id $name"; surv=$((surv+1)); else echo "  killed   $id $name"; killed=$((killed+1)); fi
 }
-mut M1 "prepend drops the original content" "t06 t34" 'if [ "$bom" = 1 ]; then tail -c +4 -- "$f"; else cat -- "$f"; fi; } >"$tmp"' 'true; } >"$tmp"'
+mut M1 "prepend drops the original content" "t06 t34" 'elif [ "$bom" = 1 ]; then tail -c +4 -- "$f"; else cat -- "$f"; fi; } >"$tmp"' 'else true; fi; } >"$tmp"'
 mut M2 "existing inheritance not recognised (block added again)" "t02 t07" 'if hs_has_inherit "$f" "$name" "$HS_SUB_ABS"; then HS_CARRIER_RESULT="unchanged"' 'if false; then HS_CARRIER_RESULT="unchanged"'
 mut M3 "entry sentinel check removed (truncation safety)" "t10 t18" '[ "${1:-}" = "$HS_SENTINEL" ] ||' 'true ||'
 mut M4 "indexing runs even when verification failed" "t12" 'elif [ "$FAILS" -gt 0 ]; then hs_say "  skipped' 'elif false; then hs_say "  skipped'
@@ -70,21 +70,45 @@ mut F3a "a heading alone counts as inheritance" "t41 t07" '  [ -n "$sub" ] || re
   subp=' '  grep -qE "^##[[:space:]]+INHERITED FROM" "$f" 2>/dev/null && return 0
   [ -n "$sub" ] || return 1
   subp='
-mut F3b "a pointer that does not resolve counts as inheritance" "t41" '    [ -d "$ptr" ] && [ "$(cd "$ptr" 2>/dev/null && pwd -P)" = "$subp" ] && return 0' '    return 0'
+mut F3b "a pointer that does not resolve counts as inheritance" "t41" '  [ -d "$ptr" ] && [ "$(cd "$ptr" 2>/dev/null && pwd -P)" = "$3" ]' '  true'
 mut F4 "a stale local branch wins over the remote branch" "t42 t46" '"refs/remotes/origin/$r^{commit}"' '"refs/heads/$r^{commit}"'
 mut F5 "a value starting with a dash is accepted" "t43" 'case "$2" in -*) printf' 'case "$2" in --never-*) printf'
 mut F5b "ls-remote loses the -- before the URL" "t52" 'ls-remote --exit-code -- "$1"' 'ls-remote --exit-code "$1"'
 mut F6 "--force-update overrides the ahead / diverged guards" "t44" '{ [ "$FORCE_UPD" = 1 ] && [ "$ustate" = uptodate ]; }' '[ "$FORCE_UPD" = 1 ]'
-mut F6b "a gitlink to a commit on no remote is staged" "t44" 'if hs_on_remote; then git -C "$ROOT" add' 'if true; then git -C "$ROOT" add'
+mut F6b "a gitlink to a commit on no remote is staged" "t44" 'elif hs_on_remote; then git -C "$ROOT" add' 'elif true; then git -C "$ROOT" add'
 mut F7 "carriers processed in list order (symlinks not last)" "t45" '  hs_order_carriers "$ROOT"
   for name in "${HS_ORDERED[@]}"; do
     [ -f "$SUB/$name" ] || { hs_say' '  for name in "${HS_CARRIERS[@]}"; do
     [ -f "$SUB/$name" ] || { hs_say'
-mut F8 "a failed fresh --ref leaves the half-added submodule" "t46" '            hs_rollback_add "$ROOT" "$SUBREL" "$gm_pre" "$mod_pre" "$dir_pre" "$par_pre"
-' ''
-mut F8b "the rollback removes a .gitmodules that already existed" "t46" 'if [ "$gm_pre" = 0 ]; then git -C "$root" rm -f -q --cached' 'if true; then git -C "$root" rm -f -q --cached'
+mut F8 "a failed fresh --ref leaves the half-added submodule" "t46" '            if hs_rollback_add "$ROOT" "$SUBREL" "$gm_pre" "$mod_pre" "$dir_pre" "$par_pre"; then
+              hs_err "ref' '            if :; then
+              hs_err "ref'
+mut F8b "the rollback removes a .gitmodules that already existed" "t46" '  if [ "$gm_pre" = 0 ]; then
+    # .gitmodules was created by this run' '  if true; then
+    # .gitmodules was created by this run'
 mut F10 "an existing manifest is reported valid without validation" "t47" 'if hs_in "$ROOT" hs_to 120 bash "$ver" --validate-file helix-deps.yaml </dev/null >/dev/null 2>&1; then MANIFEST="present-valid"' 'if true; then MANIFEST="present-valid"'
 mut SG "TERM is not forwarded to the running child" "t51" '*) kill -TERM "$c" 2>/dev/null || true; wait "$c" 2>/dev/null || true ;; esac' '*) : ;; esac'
+# ── review round 4: one mutant per fix (C1, I1-I4, m2, m4, n1) ──
+mut N1 "C1: git submodule add is allowed over an existing path again (adopts it)" "t53" 'if [ -e "$ROOT/$SUBREL" ] || [ -L "$ROOT/$SUBREL" ]; then
+        hs_err "$SUBREL already exists' 'if false; then
+        hs_err "$SUBREL already exists'
+mut N2 "C1: the rollback no longer checks that the path was created by this run" "t53b" 'if [ "$dir_pre" != 0 ] || [ -z "$rel" ]; then' 'if false; then'
+mut N3 "I1: no identity gate after git submodule add" "t54" 'if ! hs_identity_refuse "$SUB" "$SUBREL" "cloned from' 'if false && ! hs_identity_refuse "$SUB" "$SUBREL" "cloned from'
+mut N4 "I1: no identity gate after initialising a declared submodule" "t54" 'if hs_identity_refuse "$ROOT/$SUBREL" "$SUBREL" "initialised from its .gitmodules URL"; then' 'if true; then'
+mut N5 "I1: no identity gate after the update step" "t59" 'if [ "$HS_DRY" != 1 ] && ! hs_identity_refuse "$SUB" "$SUBREL" "after the update step"; then return 3; fi' 'if false; then return 3; fi'
+mut N6 "I2: a marker block counts as inheritance without looking inside" "t55" '  rng="$(hs_block_range "$f")" || return 1
+  b="${rng% *}"; e="${rng#* }"' '  rng="$(hs_block_range "$f")" || return 1
+  return 0
+  b="${rng% *}"; e="${rng#* }"'
+mut N7 "I2: a stale block is left behind (the new block is prepended above it)" "t55" 'sb="${rng% *}"; se="${rng#* }"; stale=1' 'sb="${rng% *}"; se="${rng#* }"; stale=0'
+mut N8 "I3: an unregistered standalone clone gets its gitlink staged" "t56" 'if ! hs_registered "$ROOT" "$SUBREL"; then hs_say' 'if false; then hs_say'
+mut N9 "n1: a tag is taken as served by the remote without asking the remote" "t56b" '[ -n "$rs" ] && [ "$rs" = "$lc" ] && return 0' 'return 0'
+mut N10 "I4: the writer entry is run without --wait" "t57 t11" '--project "$root" --wait "$op" </dev/null || rc=$?' '--project "$root" "$op" </dev/null || rc=$?'
+mut N11 "I4: lumen starts beside a detached codegraph indexer" "t57" 'elif hs_cg_busy "$ROOT"; then' 'elif false; then'
+mut N12 "I4: a timed-out wait is reported as a plain failure, not as 'gave up waiting'" "t57" 'elif [ "$rc" -eq 124 ] || [ "$rc" -eq 137 ]; then' 'elif false; then'
+mut N13 "I4: 'finished' is claimed whatever the writer said" "t57" 'if [ "$rc" -eq 0 ]; then hs_ok "$label finished (the writer entry waited' 'if true; then hs_ok "$label finished (the writer entry waited'
+mut N14 "m2: an interrupt leaves the carrier temp file" "t58" 'case "${HS_TMPFILE:-}" in ?*/.*.helix.??????) rm -f -- "${HS_TMPFILE:?}" ;; esac' ':'
+mut N15 "m4: a failed git submodule add is not cleaned up" "t60" 'if hs_rollback_add "$ROOT" "$SUBREL" "$gm_pre" "$mod_pre" "$dir_pre" "$par_pre"; then hs_err "git submodule add failed; what' 'if :; then hs_err "git submodule add failed; what'
 echo "mutants: killed $killed survived $surv"
 [ "$surv" -eq 0 ] && { echo "MUTANTS: PASS"; exit 0; }
 echo "MUTANTS: FAIL"; exit 1
