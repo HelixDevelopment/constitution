@@ -7342,3 +7342,376 @@ The brownfield snapshot is recorded by operator decision (section 11.4.66, secti
 
 Parent / links: none
 
+## CON-600 — Jev ranking placed TypeSafe last (J-01)
+
+**Status:** Queued
+**Type:** Bug
+**Severity:** Medium
+
+J-01 of docs/jev/MASTER_TODO.md, root cause RC2 (static ranking placed TypeSafe last, prio 40, so dead OpenRouter (30) always won). Current truth 2026-12-02: ranking now TypeSafe 5 / OpenRouter 8 / local 10 / LAN 20 implemented in the claude_toolkit working tree (code + tests + docs comment); MASTER_TODO reports RED observed then GREEN (jev_detect 25/0, jev_endpoints_cache 17/0, pins/wrappers/gate/gate_hosted_shadow/tier_routing/stats suites green) — figures are the conductor's report, not re-run by this sync. Uncommitted; part of the J-09 hotfix review, which STOPPED at R_max 5 (NO-GO r5), operator D10 ordered a structural replacement.
+
+**Affected scope / file-scope manifest:**
+claude_toolkit scripts/providers jev detect/endpoints cache, ranking constants + docs
+
+**Verification:** provisional — job: tests/jev_live harness re-run on the integrated tree plus independent Opus-xhigh review (11.4.209) — due: before the Jev bundle PR (J-11) — layer: source + live harness — NOT verified, no Fixed/verified claim. Evidence on file: tests/jev_live/evidence/20261202T074627Z/{results.tsv,summary.json} (37 tests: 31 PASS, 3 FLIPPED-GREEN, 1 EXPECTED-RED (rotation, see CON-609), 2 SKIP).
+
+## CON-601 — Gate lacks error classification, cascade and cooldown (J-02)
+
+**Status:** Queued
+**Type:** Bug
+**Severity:** Medium
+
+J-02, RC1+RC2: gate classifies 402/429/5xx/auth, cascades to the next healthy endpoint by rank, per-endpoint cooldown with auto-recover (gate + jev_mcp.py). Current truth: implemented in the toolkit working tree (failover 59/0, gate, hosted_shadow, mcp, no_alias_leak 26/0, hosted_live_fixes 85/0 per MASTER_TODO audit); J-09 review rounds 1-5 NO-GO, STOPPED at R_max; operator D10 (2026-12-02) = structural replacement (one resolution contract per language + cross-component table test + plugin no-request enforce/closed tests). Open follow-ups CON-608 (J-09b), CON-611 (J-14).
+
+**Affected scope / file-scope manifest:**
+claude_toolkit gate (jev-gate.sh), jev_mcp.py, per-endpoint cooldown file
+
+**Verification:** provisional — job: tests/jev_live harness re-run on the integrated tree plus independent Opus-xhigh review (11.4.209) — due: before the Jev bundle PR (J-11) — layer: source + live harness — NOT verified, no Fixed/verified claim. Evidence on file: tests/jev_live/evidence/20261202T074627Z/{results.tsv,summary.json} (37 tests: 31 PASS, 3 FLIPPED-GREEN, 1 EXPECTED-RED (rotation, see CON-609), 2 SKIP).
+
+## CON-602 — Calibration-sample log with state_text and criteria (J-03)
+
+**Status:** Queued
+**Type:** Feature
+**Severity:** High
+**Created-By:** A6 (docs agent)
+
+J-03, RC3: gate writes a sampled, redacted, 0600 calibration-sample log (state_text + criteria) separate from hashed decisions.jsonl. Current truth: written by the gate and consumed by the calibrator (samples 22/0 per MASTER_TODO); round-3 structural design = allowlist skeleton written after the decision, detached; redaction jq superlinear (7.4 s > 5 s hook timeout) was a round-2 finding addressed in the structural round, review pending.
+
+**Affected scope / file-scope manifest:**
+claude_toolkit gate sampling; consumed by scripts/jev/jev-calibrate.sh
+
+**Verification:** provisional — job: tests/jev_live harness re-run on the integrated tree plus independent Opus-xhigh review (11.4.209) — due: before the Jev bundle PR (J-11) — layer: source + live harness — NOT verified, no Fixed/verified claim. Evidence on file: tests/jev_live/evidence/20261202T074627Z/{results.tsv,summary.json} (37 tests: 31 PASS, 3 FLIPPED-GREEN, 1 EXPECTED-RED (rotation, see CON-609), 2 SKIP).
+
+## CON-603 — Calibrator consumer and systemd user timers (J-04)
+
+**Status:** Queued
+**Type:** Feature
+**Severity:** Medium
+**Created-By:** A6 (docs agent)
+
+J-04, RC3: calibrator consumer + systemd user timers (daily, weekly full, sample-size trigger) + manual. Current truth: code verified (samples 22/0, schedule 29/0; live labelling n=3 agree 1.0 via claude5 per A2); OPEN: timers never installed or fired on real systemd (--apply only after review); depends on a stable question_type in calibration-samples.jsonl; D11 hardened skeleton-sample handling.
+
+**Affected scope / file-scope manifest:**
+scripts/jev/jev-calibrate.sh, jev-calibrate-schedule.sh, scripts/jev/systemd/
+
+**Verification:** provisional — job: tests/jev_live harness re-run on the integrated tree plus independent Opus-xhigh review (11.4.209) — due: before the Jev bundle PR (J-11) — layer: source + live harness — NOT verified, no Fixed/verified claim. Evidence on file: tests/jev_live/evidence/20261202T074627Z/{results.tsv,summary.json} (37 tests: 31 PASS, 3 FLIPPED-GREEN, 1 EXPECTED-RED (rotation, see CON-609), 2 SKIP).
+
+## CON-604 — Status banner, periodic line, change alerts, daily report, credits (J-05)
+
+**Status:** Queued
+**Type:** Feature
+**Severity:** Medium
+**Created-By:** A6 (docs agent)
+
+J-05, RC4: session banner, periodic line, change alerts, daily report, credits (OpenRouter exact, TypeSafe usage-only). Current truth: DONE incl. follow-ups F1-F4 (2026-12-01 23:15) per MASTER_TODO: report 83/0, status 34/0, live credits 6/0, followups 40/0, real banner run observed; hooks and report timer NOT installed, SessionStart output not exercised live.
+
+**Affected scope / file-scope manifest:**
+scripts/jev/jev-status.sh, jev-banner.sh, jev-report.sh, scripts/jev/hooks/
+
+**Verification:** provisional — job: tests/jev_live harness re-run on the integrated tree plus independent Opus-xhigh review (11.4.209) — due: before the Jev bundle PR (J-11) — layer: source + live harness — NOT verified, no Fixed/verified claim. Evidence on file: tests/jev_live/evidence/20261202T074627Z/{results.tsv,summary.json} (37 tests: 31 PASS, 3 FLIPPED-GREEN, 1 EXPECTED-RED (rotation, see CON-609), 2 SKIP).
+
+## CON-605 — Running local decide-* profile not detected (J-06)
+
+**Status:** Queued
+**Type:** Bug
+**Severity:** Medium
+
+J-06, RC5: running local decide-* llmctl profile not detected. Current truth: detection DONE (default-home candidate, test 7/0; live sync-jev lists decide-nli prio 10) and placement DONE (nli candidate + running verdict, place_nli 8/0) per MASTER_TODO 23:15; decide instances=0 is a per-profile tier gate, host-tier cause UNCONFIRMED; TLS warning text not updated.
+
+**Affected scope / file-scope manifest:**
+claude_toolkit detect + scripts/jev/jev-place.sh
+
+**Verification:** provisional — job: tests/jev_live harness re-run on the integrated tree plus independent Opus-xhigh review (11.4.209) — due: before the Jev bundle PR (J-11) — layer: source + live harness — NOT verified, no Fixed/verified claim. Evidence on file: tests/jev_live/evidence/20261202T074627Z/{results.tsv,summary.json} (37 tests: 31 PASS, 3 FLIPPED-GREEN, 1 EXPECTED-RED (rotation, see CON-609), 2 SKIP).
+
+## CON-606 — Live test harness for the Jev activation (J-07)
+
+**Status:** Ready for testing
+**Type:** Task
+**Severity:** Medium
+**Created-By:** A6 (docs agent)
+
+J-07: live test harness for the Jev activation in tests/jev_live (37 tests, 15 types). Current truth: latest run 20261202T074627Z = 31 PASS, 3 FLIPPED-GREEN, 1 EXPECTED-RED (decisions.jsonl rotation -> CON-609), 2 SKIP. BEFORE arm of the token benchmark UNCONFIRMED. Harness lives in the working tree, uncommitted.
+
+**Affected scope / file-scope manifest:**
+tests/jev_live (owned by another agent; not edited here)
+
+**Verification:** provisional — job: tests/jev_live harness re-run on the integrated tree plus independent Opus-xhigh review (11.4.209) — due: before the Jev bundle PR (J-11) — layer: source + live harness — NOT verified, no Fixed/verified claim. Evidence on file: tests/jev_live/evidence/20261202T074627Z/{results.tsv,summary.json} (37 tests: 31 PASS, 3 FLIPPED-GREEN, 1 EXPECTED-RED (rotation, see CON-609), 2 SKIP).
+
+## CON-607 — Jev documentation and workable items (J-08)
+
+**Status:** Queued
+**Type:** Task
+**Severity:** Medium
+**Created-By:** A6 (docs agent)
+
+J-08: Jev documentation (guides, FAQ, manual, troubleshooting, diagrams) and workable items. Current truth: docs revised in the working tree; this sync created CON-608..CON-624 for MASTER_TODO items that lacked DB items; env var docs and the sequence diagram wait on code landing.
+
+**Affected scope / file-scope manifest:**
+docs/jev/*, docs/workable_items.db
+
+**Verification:** provisional — job: tests/jev_live harness re-run on the integrated tree plus independent Opus-xhigh review (11.4.209) — due: before the Jev bundle PR (J-11) — layer: source + live harness — NOT verified, no Fixed/verified claim. Evidence on file: tests/jev_live/evidence/20261202T074627Z/{results.tsv,summary.json} (37 tests: 31 PASS, 3 FLIPPED-GREEN, 1 EXPECTED-RED (rotation, see CON-609), 2 SKIP).
+
+## CON-608 — J-09b MCP jev_ask / jev_recommend_tier send agent-composed state and task text RAW to hosted endpoints (structural key/skeleton resolution gap)
+
+**Status:** Queued
+**Type:** Bug
+**Severity:** Medium
+
+MASTER_TODO J-09b follow-up (tracked, not hidden): MCP raw state/task text reaches hosted endpoints; only gate and plugin send the allowlist skeleton. Class F-C gap. jq children of jev-setup are not fd-7-guarded (trusted, short-lived).
+
+**Affected scope / file-scope manifest:**
+claude_toolkit scripts/providers jev_mcp.py (jev_ask 12000-char state, jev_recommend_tier 4000-char task_description); parity test test_jev_skeleton_parity.sh. MASTER_TODO J-09b / operator decision D10 (F-C: REDACTED ONLY to hosted).
+
+## CON-609 — J-12 decisions.jsonl is never rotated or capped; ambient JEV_MODEL / JEV_CA_FILE in agent shells turn a healthy TypeSafe call into endpoint_error (F-1, F-3)
+
+**Status:** Queued
+**Type:** Bug
+**Severity:** Medium
+
+MASTER_TODO J-12 (J-07 findings F-1 ambient override hazard, F-3 decisions.jsonl never rotated). Deferred behind the hotfix fixer because the same files are touched.
+
+**Affected scope / file-scope manifest:**
+scripts/jev gate decisions log (decisions.jsonl) and gate environment handling
+
+## CON-610 — J-13 Pre-existing red: toolkit test_jev_key_origin_class C4 'I-2 shipped OpenRouter pin: key sent' fails on clean HEAD (MCP path)
+
+**Status:** Queued
+**Type:** Bug
+**Severity:** Medium
+
+MASTER_TODO J-13: pre-existing red on clean HEAD, unassigned, deferred until the reviewer finishes with jev_mcp.py.
+
+**Affected scope / file-scope manifest:**
+claude_toolkit test_jev_key_origin_class.sh case C4; jev_mcp.py _key_for_base/_api_key resolution vs JEV_KEY_VAR
+
+## CON-611 — J-14 jev-setup.sh bakes key values into 75 agent registrations; curl -d request body on argv; HTTP 200 non-JSON treated as allow
+
+**Status:** Queued
+**Type:** Bug
+**Severity:** Medium
+
+MASTER_TODO J-14 (new backlog from J-09 round 1 review, owned by the round-3 structural fixer class E).
+
+**Affected scope / file-scope manifest:**
+claude_toolkit jev-setup.sh lines ~464/655/743 (registration writers), curl invocations, response parsing
+
+## CON-612 — U-01 scripts/update.sh: recursive fetch + REBASE of the constitution and all submodules, local changes preserved, conflicts reported, no push (docs linked from README)
+
+**Status:** Queued
+**Type:** Task
+**Severity:** High
+**Created-By:** Conductor
+
+**Reported-Via:** §11.4.202 reporting directive `task` on 2026-12-02T11:41:31Z
+**Reported-By:** Conductor
+
+**What (the report, verbatim):**
+MASTER_TODO U-01: round 1 NO-GO (F0 critical evil-merge), round 2 NO-GO (N1a), round 5 NO-GO STOPPED at R_max (D9); operator D10 = structural replacement. Existing tools update_constitution.sh stays separate (D4, 11.4.122).
+
+**Affected scope / file-scope manifest:**
+scripts/update.sh (worktree branch feat/update-sh), tests, guide linked from README; honours helix-deps.yaml recursive_init:false/third_party (decision D3), --init-third-party opt-in
+
+**Reproduction / context:**
+Operator order 2026-12-01 22:56 (BACKGROUND :: IMPORTANT). Builder U-01b d8858230 -> d6233859 -> b7cd8d7e (unit 55, scenarios 251, mutations 36 pass x2 per builder; not re-run by this sync).
+
+**Acceptance criteria:**
+update.sh passes independent Opus-xhigh review GO within the round budget, tests deterministic x3, landed on main, README link; interrupt/fail-closed safety per the companion U-01c item.
+
+## CON-613 — U-01c update.sh signal/interrupt and fail-closed safety: signal between last INTERRUPTED check and a write still starts the write; empty gitdir capture can lose an unpushed commit (D9 F1-F4)
+
+**Status:** Queued
+**Type:** Bug
+**Severity:** Medium
+
+MASTER_TODO U-01b/U-01c: U-01b built d8858230 (round 1 NO-GO fail-open reads), U-01c fixer; update.sh STOPPED at R_max, structural replacement ordered by operator D10 (2026-12-02).
+
+**Affected scope / file-scope manifest:**
+scripts/update.sh publish (:818-820), third-party pin (:1011-1016), snapshot --restore recipe, gitpath capture; branch feat/update-sh
+
+## CON-614 — S-01 scripts/setup.sh curl-installable (+ scripts/install.sh forwarder): install/update constitution under submodules/constitution, init submodules, create/extend AGENTS/CLAUDE/QWEN/GEMINI carriers, then codegraph init+index and lumen index only after verified success
+
+**Status:** Queued
+**Type:** Task
+**Severity:** High
+**Created-By:** Conductor
+
+**Reported-Via:** §11.4.202 reporting directive `task` on 2026-12-02T11:41:31Z
+**Reported-By:** Conductor
+
+**What (the report, verbatim):**
+MASTER_TODO S-01: fixer a53dc242 / structural S-01c running; verdict on the real constitution blocked by the base-gates item.
+
+**Affected scope / file-scope manifest:**
+scripts/setup.sh, scripts/install.sh, tests, README curl one-liner (worktree feat/setup-sh); existing setup.sh/install_constitution.sh/update_constitution.sh extended not replaced (11.4.122)
+
+**Reproduction / context:**
+Operator order 2026-12-01 22:56. Builder commits 093f2925, 2bce01cb, eb77427c; review round 1 NO-GO (S1-S6, T1-T3 important); mutation runner control failed (unmutated copy PASS 60 FAIL 2, t18 'hook mode does not know --version'); real hook installer fails on base-commit gates (see base-gates item).
+
+**Acceptance criteria:**
+setup.sh passes independent review GO, mutation control passes, 3x determinism, real constitution install OK, README one-liner; codegraph/lumen index only after verified success.
+
+## CON-615 — U-02 Exhaustive independent review of U-01 and S-01, PRs, conductor merge, then final Constitution release including all queued work
+
+**Status:** Queued
+**Type:** Task
+**Severity:** High
+**Created-By:** Conductor
+
+**Reported-Via:** §11.4.202 reporting directive `task` on 2026-12-02T11:41:32Z
+**Reported-By:** Conductor
+
+**What (the report, verbatim):**
+MASTER_TODO U-02: conductor-owned final release.
+
+**Affected scope / file-scope manifest:**
+Release seam: 11.4.40 retest, 11.4.185 QA confirmation, 11.4.236 verdict; fetch/pull all upstreams first (decision D12); parity per 11.4.299
+
+**Reproduction / context:**
+Blocked on U-01 and S-01 (MASTER_TODO). Release must be labelled PROVISIONAL and state the 1 known manifest gate FAIL (decision D5) until the rostered operator acts.
+
+**Acceptance criteria:**
+All queued Jev and update/setup work reviewed to GO, landed on main fast-forward only, release tag cut, pushed to every upstream and read back (11.4.299).
+
+## CON-616 — TMP-LEAK-01 tests/prompts/lib.sh mk_sandbox registers sandboxes in an array lost under command substitution (~170 call sites / 25 files leak tmp.XXXXXXXXXX dirs)
+
+**Status:** Queued
+**Type:** Bug
+**Severity:** Medium
+
+MASTER_TODO TMP-LEAK-01 (FACT, decisive). Related but distinct: CON-552 (test_triple_harness_red leak).
+
+**Affected scope / file-scope manifest:**
+tests/prompts/lib.sh mk_sandbox/_cleanup_sandboxes; test_setup_prompt_round3/4/5/5_stops/7/behaviour, test_rotate_*
+
+## CON-617 — TMP-LEAK-02 tests/jev chaos sweeps SIGKILL jev-place.sh at every flock point leaving a tmp.XXXXXXXXXX work dir per kill (cands cap.json cap.raw leases.next st.raw)
+
+**Status:** Queued
+**Type:** Bug
+**Severity:** Medium
+
+MASTER_TODO TMP-LEAK-02 (FACT, mechanism by code + live).
+
+**Affected scope / file-scope manifest:**
+tests/jev/fixtures/sweep_s4_round14.sh, test_s4_round7..14, round12_mc, bin-flockgate (jev-place.sh unchanged: SIGKILL cannot be trapped)
+
+## CON-618 — TMP-LEAK-03 ~95,000 python-style tmpXXXXXXXX dirs (SUMS, repo/, w.db, r5c_*/r7_*) from a release-gate mutation harness; producer unattributed
+
+**Status:** Queued
+**Type:** Bug
+**Severity:** Medium
+
+MASTER_TODO TMP-LEAK-03 (FACT by content, producer UNCONFIRMED).
+
+**Affected scope / file-scope manifest:**
+~/.cache/claude-tmp tmpXXXXXXXX dirs, last write 2026-12-01 16:18; no tracked file in constitution/catalogizer/helix_reader/llmctl/claude_toolkit matches (git grep needles r5c_/r7_bt/base_board/core/a.go: 0 hits, control needle hit)
+
+## CON-619 — TMP-LEAK-04 gm-*, hrd-h-*, hrd-main-*, wv-*, n2red-* scratch dirs (~29,000) from guard-lint / hardening fixtures of helix_reader; producers unconfirmed
+
+**Status:** Queued
+**Type:** Bug
+**Severity:** Medium
+
+MASTER_TODO TMP-LEAK-04.
+
+**Affected scope / file-scope manifest:**
+~/.cache/claude-tmp gm-* (26,905), hrd-h-*/hrd-main-* (664/504), wv-* (1,632), n2red-* (531); helix_reader tools/isolation/guard
+
+## CON-620 — TMP-LEAK-05 playwright/puppeteer profile dirs and credscan_r2.* / cma* test dirs accumulate in the temp root (MCP-server-owned and unverified tearDown)
+
+**Status:** Queued
+**Type:** Task
+**Severity:** Low
+**Created-By:** Conductor
+
+**Reported-Via:** §11.4.202 reporting directive `task` on 2026-12-02T11:41:33Z
+**Reported-By:** Conductor
+
+**What (the report, verbatim):**
+MASTER_TODO TMP-LEAK-05 (FACT for the MCP part, rest UNCONFIRMED).
+
+**Affected scope / file-scope manifest:**
+playwright-artifacts-* (1,102), playwright_chromiumdev_profile-*/puppeteer_dev_chrome_profile-* (188/172), credscan_r2.* (85; scripts/credscan/tests/test_credscan.py:283 and sibling mkdtemp prefixes), cma* (172; claude_toolkit cma-test.* etc.)
+
+**Reproduction / context:**
+Playwright/Chrome-devtools dirs are created by MCP servers (TMPDIR inherited), not a repo script. credscan tearDown on non-happy path UNCONFIRMED (not run). cma* not characterised.
+
+**Acceptance criteria:**
+credscan tearDown verified/fixed; cma* characterised; MCP-server dirs documented as external.
+
+## CON-621 — TMP-LEAK-06 helix_reader test_pr_deliver.py fake gh pr merge clones without removal; many scripts with mktemp but no trap (lead list)
+
+**Status:** Queued
+**Type:** Bug
+**Severity:** Medium
+
+MASTER_TODO TMP-LEAK-06.
+
+**Affected scope / file-scope manifest:**
+Projects/helix_reader/tests/test_pr_deliver.py:70; scripts/fastcycle/tests/test_gate_shard_red.sh, test_batch_bisect_red.sh, tests/prompts/test_setup_prompt_round5_stops.sh, tests/jev/test_s4_round14.sh, scripts/constitution_cmd/constitution_cmd.sh, tests/jev_live/lib.sh, tests/decisions/lib.sh, scripts/lib/hook_install.sh, scripts/reporting/report_item.sh, scripts/badges/compute_badges.sh
+
+## CON-622 — TMP-LEAK-07 shared helper scripts/lib/tmp_run_dir.sh + regression test and a CM-TEST-TMP-NO-LEAK gate (deferral registration pending)
+
+**Status:** Queued
+**Type:** Task
+**Severity:** Medium
+**Created-By:** Conductor
+
+**Reported-Via:** §11.4.202 reporting directive `task` on 2026-12-02T11:41:33Z
+**Reported-By:** Conductor
+
+**What (the report, verbatim):**
+MASTER_TODO TMP-LEAK-07 (DONE in tree, uncommitted).
+
+**Affected scope / file-scope manifest:**
+scripts/lib/tmp_run_dir.sh, scripts/lib/test_tmp_run_dir.sh (8 checks incl. TERM/INT/HUP/KILL and control needle), tests/lib/test_tmp_no_leak.sh; gate_ledger_deferrals.tsv registration NOT done
+
+**Reproduction / context:**
+Landed uncommitted per MASTER_TODO 2026-12-02; checks not re-run by this sync (other agents own tests). Gate CM-TEST-TMP-NO-LEAK is a proposed deferral, not claimed.
+
+**Acceptance criteria:**
+Helper and test committed after independent review GO; gate CM-TEST-TMP-NO-LEAK registered as a deferral or implemented with golden-FALSE and control needle.
+
+## CON-623 — Host note (informational): Lumen bulk index (ollama CPU embeddings) stays running unthrottled; all agents must use Lumen semantic search and CodeGraph before grep/find (D13)
+
+**Status:** Queued
+**Type:** Task
+**Severity:** Low
+**Created-By:** Conductor
+
+**Reported-Via:** §11.4.202 reporting directive `task` on 2026-12-02T11:41:34Z
+**Reported-By:** Conductor
+
+**What (the report, verbatim):**
+DECISIONS D13 (OPERATOR 2026-12-02 12:20). Informational tracking item.
+
+**Affected scope / file-scope manifest:**
+Host CPU load from the Lumen bulk index; agent briefs; operator decision D13 2026-12-02 12:20
+
+**Reproduction / context:**
+Operator decision, not a defect: bulk index STAYS RUNNING with no throttle. Host load impact not measured by this item (UNCONFIRMED).
+
+**Acceptance criteria:**
+Every agent brief includes the Lumen + CodeGraph instruction; load impact measured with 11.4.225 throttle accounting if it affects interactive latency.
+
+## CON-624 — Base-commit gates: CHANGELOG account name and full-suite manifest census (fix/base-gates b9d61c9f, 45ca1973); excluded-lock acceptance is operator-only
+
+**Status:** Queued
+**Type:** Task
+**Severity:** Medium
+**Created-By:** Conductor
+
+**Reported-Via:** §11.4.202 reporting directive `task` on 2026-12-02T11:41:34Z
+**Reported-By:** Conductor
+
+**What (the report, verbatim):**
+MASTER_TODO 2026-12-01 23:50 base-gates; DECISIONS D5.
+
+**Affected scope / file-scope manifest:**
+CHANGELOG account name gate, scripts/run_full_suite.sh --verify-manifest (excluded-lock change adds tests/pi-constitution/lib.sh), helix-deps gate BLIND (10 own-org submodules not checked out in a fresh worktree)
+
+**Reproduction / context:**
+Account-name gate PASS and manifest gate 15->1 problem on branch fix/base-gates (builder report). Remaining: the rostered operator must run 'bash scripts/run_full_suite.sh --verify-manifest --accept-excluded-change <rostered id>'; NOT forged (decision D5). Not re-run by this sync.
+
+**Acceptance criteria:**
+Gates PASS on main after the operator accepts the excluded-lock change; release notes state the known manifest FAIL until then.
+
