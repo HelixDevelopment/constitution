@@ -343,12 +343,12 @@ t06_prepend_preserves() {
   check "t06 content before the block does not exist (block is the first line)" test "$(head -c 4 "$p/AGENTS.md")" = '<!--'
 }
 t07_existing_inheritance_untouched() {
-  echo "t07 existing inheritance (setup's block, the installer's block, a resolving @pointer): file untouched; a bare heading is not inheritance"
+  echo "t07 existing inheritance (the installer's block WITH its resolving pointer, a resolving @pointer): file untouched; a bare heading is not inheritance"
   local p; newp; p="$NEWP"
   printf '# Proj\n\n## INHERITED FROM constitution/CLAUDE.md\n\nAll rules apply.\n' >"$p/CLAUDE.md"
   printf '# Agents\nsome text\n@submodules/constitution/AGENTS.md\n' >"$p/AGENTS.md"
   printf 'This file extends submodules/constitution/QWEN.md unconditionally.\n' >"$p/QWEN.md"
-  printf '<!-- BEGIN helix-constitution-inheritance (written by install_constitution.sh; keep this block) -->\n## INHERITED FROM submodules/constitution/GEMINI.md\n<!-- END helix-constitution-inheritance -->\n' >"$p/GEMINI.md"
+  printf '<!-- BEGIN helix-constitution-inheritance (written by install_constitution.sh; keep this block) -->\n## INHERITED FROM submodules/constitution/GEMINI.md\n\n@submodules/constitution/GEMINI.md\n<!-- END helix-constitution-inheritance -->\n' >"$p/GEMINI.md"
   local s0 c0; s0="$(cat "$p"/AGENTS.md "$p"/GEMINI.md | sha256sum)"; c0="$(cat "$p"/CLAUDE.md "$p"/QWEN.md | sha256sum)"
   run_setup "$p" --repo-url "$UP_F" --no-index
   eq "t07 exit 0" 0 "$RC"

@@ -311,7 +311,7 @@ hs_on_remote() {
     [ -n "$t" ] || continue
     lc="$(hs_subgit 30 rev-parse --verify -q "refs/tags/$t^{commit}" 2>/dev/null)" || continue
     # the remote's own answer: the peeled line (annotated tag) wins over the plain one
-    rs="$(hs_subgit 60 ls-remote origin "refs/tags/$t" "refs/tags/$t^{}" </dev/null 2>/dev/null | awk '$2 ~ /\^\{\}$/ {p=$1} $2 !~ /\^\{\}$/ {q=$1} END {print (p != "" ? p : q)}')" || continue
+    rs="$(hs_subgit 60 ls-remote --exit-code -- origin "refs/tags/$t" "refs/tags/$t^{}" </dev/null 2>/dev/null | awk '$2 ~ /\^\{\}$/ {p=$1} $2 !~ /\^\{\}$/ {q=$1} END {print (p != "" ? p : q)}')" || continue
     [ -n "$rs" ] && [ "$rs" = "$lc" ] && return 0
   done < <(hs_subgit 30 tag --contains HEAD 2>/dev/null | head -n 50)
   return 1
