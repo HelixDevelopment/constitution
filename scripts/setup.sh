@@ -300,9 +300,34 @@ hs_resolve_ref() {
   c="$(hs_subgit 30 rev-parse --verify -q "$r^{commit}" 2>/dev/null)" && [ -n "$c" ] && { printf '%s\n' "$c"; return 0; }
   return 1
 }
-# hs_on_remote — 0 when the checkout's HEAD is contained in a remote branch or a tag (never stage a gitlink to a commit on no remote)
+# hs_on_remote — 0 when the checkout's HEAD is contained in a REMOTE branch (a remote-tracking ref) or in a tag the remote REALLY
+# serves with the same commit (n1: a LOCAL tag is not "on a remote"; never stage a gitlink to a commit that is on no remote)
 hs_on_remote() {
-  [ -n "$(hs_subgit 30 branch -r --contains HEAD 2>/dev/null)" ] || [ -n "$(hs_subgit 30 tag --contains HEAD 2>/dev/null)" ]
+  local t rs lc
+  [ -n "$(hs_subgit 30 branch -r --contains HEAD 2>/dev/null)" ] && return 0
+  while IFS= read -r t; do
+    [ -n "$t" ] || continue
+    lc="$(hs_subgit 30 rev-parse --verify -q "refs/tags/$t^{commit}" 2>/dev/null)" || continue
+    # the remote's own answer: the peeled line (annotated tag) wins over the plain one
+    rs="$(hs_subgit 60 ls-remote origin "refs/tags/$t" "refs/tags/$t^{}" </dev/null 2>/dev/null | awk '$2 ~ /\^\{\}$/ {p=$1} $2 !~ /\^\{\}$/ {q=$1} END {print (p != "" ? p : q)}')" || continue
+    [ -n "$rs" ] && [ "$rs" = "$lc" ] && return 0
+  done < <(hs_subgit 30 tag --contains HEAD 2>/dev/null | head -n 50)
+  return 1
+}
+# hs_registered ROOT REL — 0 when ROOT/.gitmodules declares REL as a submodule path (the only case in which a gitlink may be staged:
+# a gitlink with no .gitmodules entry breaks every fresh clone with "No url found for submodule path"; review round 4 I3)
+hs_registered() {
+  local paths=""
+  [ -f "$1/.gitmodules" ] && paths="$(git config -f "$1/.gitmodules" --get-regexp '^submodule\..*\.path$' 2>/dev/null | awk '{print $2}')"
+  [ -n "$paths" ] && grep -qxF -- "$2" <<<"$paths"
+}
+# hs_identity_refuse ABS REL WHAT — the ONE identity gate (review round 4 I1). It runs after EVERY action that puts content at the
+# constitution path (initialising a declared submodule, `git submodule add`, a checkout of a ref, an update) and BEFORE any script of
+# that content runs. Returns 0 when the content is the Helix Constitution; otherwise prints why and returns 1.
+hs_identity_refuse() {
+  hs_is_helix_const "$1" && return 0
+  hs_err "the content at $2 ($3) is not the Helix Constitution (neither CLAUDE.md nor Constitution.md carries the Helix header in its first lines): none of its scripts was run"
+  return 1
 }
 # hs_refuse_dash OPTION VALUE — a value that starts with '-' is never a URL or a ref (option injection, e.g. --upload-pack=...)
 hs_refuse_dash() { case "$2" in -*) printf 'setup.sh: %s value starts with "-": refusing it (git could take it for an option)\n' "$1" >&2; return 1 ;; esac; return 0; }
@@ -422,30 +447,51 @@ hs_carrier_list() {
   HS_CARRIERS=(CLAUDE.md AGENTS.md QWEN.md GEMINI.md)
 }
 
-# inheritance (review round 3 F3, ONE structural rule): FILE inherits only when it carries setup's own block (a BEGIN marker line
-# followed later by the END marker line) or a line that is exactly `@<path>/NAME` whose directory RESOLVES (pwd -P) to the real
-# checkout SUB. Headings, free text, negations ("does NOT inherit ..."), a BEGIN without END and a dangling pointer never count.
+# inheritance (review round 3 F3 + round 4 I2, ONE structural rule): FILE inherits only when a pointer in it RESOLVES (pwd -P) to the
+# real checkout SUB. A pointer is a line that is exactly `@<path>/NAME`, or (inside setup's own block) the line
+# `> Base agent rules: <path>/NAME`; setup's own block (a BEGIN marker line followed later by the END marker line) counts only when
+# a pointer INSIDE it resolves. Headings, free text, negations ("does NOT inherit ..."), a BEGIN without END, an EMPTY marker pair
+# and a dangling pointer (the legacy `constitution/` layout) never count.
 # FILE is looked at AS ITSELF: a symlink is never followed (S6).
-hs_has_inherit() {
-  local f="$1" name="$2" sub="${3:-}" esc="${2//./\\.}" line ptr dir subp
-  [ -L "$f" ] && return 1
-  [ -f "$f" ] || return 1
+# hs_ptr_resolves FILE PTR SUBP — PTR (a path as written in FILE, relative to FILE's directory) is the constitution checkout SUBP
+hs_ptr_resolves() {
+  local ptr="$2" dir; dir="$(dirname -- "$1")"
+  [ -n "$ptr" ] || return 1
+  case "$ptr" in /*) ;; *) ptr="$dir/$ptr" ;; esac
+  [ -d "$ptr" ] && [ "$(cd "$ptr" 2>/dev/null && pwd -P)" = "$3" ]
+}
+# hs_block_range FILE — prints "BEGIN_LINE END_LINE" of the FIRST complete setup block (BEGIN marker, later END marker); 1 when none
+hs_block_range() {
   LC_ALL=C awk '
     { sub(/\r$/, ""); if (NR == 1) sub(/^\357\273\277/, "") }
-    index($0, "<!-- BEGIN helix-constitution-inheritance") == 1 { seen = 1; next }
-    seen && index($0, "<!-- END helix-constitution-inheritance") == 1 { ok = 1; exit }
-    END { exit ok ? 0 : 1 }' "$f" 2>/dev/null && return 0
+    !seen && index($0, "<!-- BEGIN helix-constitution-inheritance") == 1 { seen = 1; b = NR; next }
+    seen && index($0, "<!-- END helix-constitution-inheritance") == 1 { print b, NR; ok = 1; exit }
+    END { exit ok ? 0 : 1 }' "$1" 2>/dev/null
+}
+hs_has_inherit() {
+  local f="$1" name="$2" sub="${3:-}" esc="${2//./\\.}" line ptr subp rng b e
+  [ -L "$f" ] && return 1
+  [ -f "$f" ] || return 1
   [ -n "$sub" ] || return 1
   subp="$(cd "$sub" 2>/dev/null && pwd -P)" || return 1
-  dir="$(dirname -- "$f")"
+  # (a) a pointer line anywhere in the file
   while IFS= read -r line; do
     line="${line%$'\r'}"
     ptr="${line#@}"; ptr="${ptr%%[[:space:]]*}"
     [ "${ptr##*/}" = "$name" ] || continue
     ptr="${ptr%/*}"; [ -n "$ptr" ] || continue
-    case "$ptr" in /*) ;; *) ptr="$dir/$ptr" ;; esac
-    [ -d "$ptr" ] && [ "$(cd "$ptr" 2>/dev/null && pwd -P)" = "$subp" ] && return 0
+    hs_ptr_resolves "$f" "$ptr" "$subp" && return 0
   done < <(grep -E "^@[^[:space:]]*/$esc[[:space:]]*\$" "$f" 2>/dev/null)
+  # (b) inside setup's own block: the AGENTS-style `> Base agent rules: <path>/NAME` line (a block with no resolving pointer is stale)
+  rng="$(hs_block_range "$f")" || return 1
+  b="${rng% *}"; e="${rng#* }"
+  while IFS= read -r line; do
+    line="${line%$'\r'}"
+    case "$line" in '> Base agent rules: '*) ptr="${line#> Base agent rules: }"; ptr="${ptr%%[[:space:]]*}" ;; *) continue ;; esac
+    [ "${ptr##*/}" = "$name" ] || continue
+    ptr="${ptr%/*}"; [ -n "$ptr" ] || continue
+    hs_ptr_resolves "$f" "$ptr" "$subp" && return 0
+  done < <(sed -n "${b},${e}p" "$f" 2>/dev/null)
   return 1
 }
 # hs_order_carriers ROOT — HS_ORDERED = the carriers, regular files first and symlinks last (a link is judged by what its target
@@ -469,14 +515,14 @@ hs_block_for() { # NAME SUBREL
   esac
 }
 
-# hs_write_carrier ROOT SUBREL NAME — 0 ok (sets HS_CARRIER_RESULT: created | prepended | unchanged | would-change |
+# hs_write_carrier ROOT SUBREL NAME — 0 ok (sets HS_CARRIER_RESULT: created | prepended | replaced | unchanged | would-change |
 # symlink-ok), 1 failure (HS_CARRIER_RESULT names why). HS_SUB_ABS is the absolute constitution checkout.
 # Rules: a SYMLINKED carrier is never written through and never replaced by a regular file (S6): when its target is itself a
 # carrier of this project that inherits, it is SKIPPED (symlink-ok, with a warning), otherwise it FAILS. A leading UTF-8 BOM
 # stays the first bytes of the file; the block goes right after it (S12). Everything after the block is the original bytes
 # (mixed CRLF/LF included). Only a file setup wrote and that carries no other pending edits is staged (S8).
 hs_write_carrier() {
-  local root="$1" sub="$2" name="$3" f="$1/$3" tmp mode tgt c bom=0 tracked=0 dirty=0 created=0
+  local root="$1" sub="$2" name="$3" f="$1/$3" tmp mode tgt c bom=0 tracked=0 dirty=0 created=0 rng sb=0 se=0 stale=0 nxt
   HS_CARRIER_NOTE=""
   if [ -L "$f" ]; then
     tgt="$(readlink -f -- "$f" 2>/dev/null || true)"
@@ -496,11 +542,18 @@ hs_write_carrier() {
   tmp="$(mktemp "$root/.${name}.helix.XXXXXX")" || { HS_CARRIER_RESULT="mktemp-failed"; return 1; }
   if [ -f "$f" ]; then
     [ "$(head -c 3 -- "$f" | od -An -tx1 | tr -d ' \n')" = efbbbf ] && bom=1
+    # a complete setup block that does NOT inherit (hs_has_inherit said so: its pointer dangles, or the pair is empty) is STALE:
+    # it is replaced, never left behind a new one; every byte outside it is kept (head/tail work on bytes and lines, not on content)
+    if rng="$(hs_block_range "$f")"; then sb="${rng% *}"; se="${rng#* }"; stale=1
+      nxt="$(sed -n "$((se + 1))p" -- "$f" 2>/dev/null || true)"; { [ -z "$nxt" ] || [ "$nxt" = $'\r' ]; } && [ "$(wc -l <"$f")" -gt "$se" ] && se=$((se + 1)); fi
     { if [ "$bom" = 1 ]; then printf '\357\273\277'; fi
       hs_block_for "$name" "$sub"
-      if [ "$bom" = 1 ]; then tail -c +4 -- "$f"; else cat -- "$f"; fi; } >"$tmp" || { rm -f -- "${tmp:?}"; HS_CARRIER_RESULT="write-failed"; return 1; }
+      if [ "$stale" = 1 ]; then
+        if [ "$sb" -gt 1 ]; then if [ "$bom" = 1 ]; then head -n $((sb - 1)) -- "$f" | tail -c +4; else head -n $((sb - 1)) -- "$f"; fi; fi
+        tail -n +$((se + 1)) -- "$f"
+      elif [ "$bom" = 1 ]; then tail -c +4 -- "$f"; else cat -- "$f"; fi; } >"$tmp" || { rm -f -- "${tmp:?}"; HS_CARRIER_RESULT="write-failed"; return 1; }
     mode="$(stat -c %a -- "$f" 2>/dev/null || echo 644)"
-    HS_CARRIER_RESULT="prepended"
+    HS_CARRIER_RESULT="prepended"; [ "$stale" = 1 ] && HS_CARRIER_RESULT="replaced"
   else
     { hs_block_for "$name" "$sub"; printf '# Project rules (%s)\n\nProject-specific rules go below; they extend the Constitution and never weaken it.\n' "$name"; } >"$tmp" \
       || { rm -f -- "${tmp:?}"; HS_CARRIER_RESULT="write-failed"; return 1; }
@@ -515,12 +568,23 @@ hs_write_carrier() {
 }
 
 # hs_rollback_add ROOT SUBREL GM_PRE MOD_PRE DIR_PRE PARENT_PRE — undo exactly what THIS run's `git submodule add` created (only
-# called when the add succeeded and a later step of the same install failed); anything that existed before is left alone
+# called when the add succeeded and a later step of the same install failed). PROVENANCE (review round 4 C1): every step is
+# conditional on this run having created the thing. The caller refuses to add over an existing path, so DIR_PRE is 0 here; if it
+# is not 0 anyway (the provenance flag is wrong), NOTHING is touched and 1 is returned (fail closed: a leftover is recoverable, a
+# deleted pre-existing repository is not).
 hs_rollback_add() {
-  local root="$1" rel="$2" gm_pre="$3" mod_pre="$4" dir_pre="$5" par_pre="$6" gd mod
+  local root="$1" rel="$2" gm_pre="$3" mod_pre="$4" dir_pre="$5" par_pre="$6" gd mod left
+  if [ "$dir_pre" != 0 ] || [ -z "$rel" ]; then
+    hs_err "rollback REFUSED: $rel existed before this run, so it is not setup's to remove; it was left exactly as it is"
+    return 1
+  fi
   hs_to 60 git -C "$root" submodule deinit -f -- "$rel" </dev/null >/dev/null 2>&1 || true
   hs_to 60 git -C "$root" rm -f -q -- "$rel" </dev/null >/dev/null 2>&1 || true
-  if [ "$gm_pre" = 0 ]; then git -C "$root" rm -f -q --cached -- .gitmodules >/dev/null 2>&1 || true; rm -f -- "${root:?}/.gitmodules"; fi
+  if [ "$gm_pre" = 0 ]; then
+    # .gitmodules was created by this run's add: remove it only when it declares nothing else
+    left=""; [ -f "$root/.gitmodules" ] && left="$(git config -f "$root/.gitmodules" --get-regexp '^submodule\..*\.path$' 2>/dev/null || true)"
+    if [ -z "$left" ]; then git -C "$root" rm -f -q --cached -- .gitmodules >/dev/null 2>&1 || true; rm -f -- "${root:?}/.gitmodules"; fi
+  fi
   if [ "$mod_pre" = 0 ]; then
     gd="$(git -C "$root" rev-parse --absolute-git-dir 2>/dev/null || true)"; mod="$gd/modules/$rel"
     case "$mod" in /*/modules/?*) [ -d "$mod" ] && rm -rf -- "${mod:?}" ;; esac
@@ -528,8 +592,20 @@ hs_rollback_add() {
     rmdir -- "$gd/modules/${rel%/*}" 2>/dev/null || true
     rmdir -- "$gd/modules" 2>/dev/null || true
   fi
-  if [ "$dir_pre" = 0 ] && [ "$rel" = submodules/constitution ] && [ -d "$root/$rel" ]; then rm -rf -- "${root:?}/submodules/constitution"; fi
+  # the path itself: git rm removed the work tree; anything still there after that is removed only when it is exactly the directory this run made
+  if [ "$rel" = submodules/constitution ] && [ -d "$root/$rel" ]; then rm -rf -- "${root:?}/submodules/constitution"; fi
   if [ "$par_pre" = 0 ]; then rmdir -- "${root:?}/submodules" 2>/dev/null || true; fi
+  return 0
+}
+# hs_rollback_init ROOT REL MOD_PRE — undo THIS run's initialisation of a declared-but-uninitialised submodule (it was absent or an
+# EMPTY directory before): deinit empties the work tree and leaves the declaration in place; the git directory this run created is removed
+hs_rollback_init() {
+  local root="$1" rel="$2" mod_pre="$3" gd mod
+  hs_to 60 git -C "$root" submodule deinit -f -- "$rel" </dev/null >/dev/null 2>&1 || true
+  if [ "$mod_pre" = 0 ]; then
+    gd="$(git -C "$root" rev-parse --absolute-git-dir 2>/dev/null || true)"; mod="$gd/modules/$rel"
+    case "$mod" in /*/modules/?*) [ -d "$mod" ] && rm -rf -- "${mod:?}" ;; esac
+  fi
   return 0
 }
 
@@ -636,10 +712,23 @@ hs_main() {
     uninit)
       hs_warn "$SUBREL is declared in .gitmodules but not checked out"
       if [ "$HS_DRY" = 1 ]; then hs_plan "git submodule update --init -- $SUBREL"
-      elif hs_sub_update "$ROOT" "$SUBREL"; then hs_ok "initialised $SUBREL"
-      else hs_err "could not initialise $SUBREL (network or access problem); nothing else was changed"; return 1; fi ;;
+      else
+        local mod_pre_i=0 gdi; gdi="$(git -C "$ROOT" rev-parse --absolute-git-dir 2>/dev/null || true)"; [ -e "$gdi/modules/$SUBREL" ] && mod_pre_i=1
+        if hs_sub_update "$ROOT" "$SUBREL"; then
+          # I1: what git just checked out is judged BEFORE anything of it runs; a foreign repository declared under this name is undone
+          if hs_identity_refuse "$ROOT/$SUBREL" "$SUBREL" "initialised from its .gitmodules URL"; then hs_ok "initialised $SUBREL"
+          else hs_rollback_init "$ROOT" "$SUBREL" "$mod_pre_i"; hs_err "the initialisation was undone (the work tree setup filled was emptied again); the declaration in .gitmodules was left alone; nothing else was done"; return 3; fi
+        else hs_err "could not initialise $SUBREL (network or access problem); nothing else was changed"; return 1; fi
+      fi ;;
     none)
       SUBREL="submodules/constitution"
+      # C1: `git submodule add` onto an existing path ADOPTS it ("Adding existing repo at ... to the index", nothing cloned), and a later
+      # rollback would then delete data setup never created. So setup never adds over anything: ADDED=1 means THIS run cloned it.
+      if [ -e "$ROOT/$SUBREL" ] || [ -L "$ROOT/$SUBREL" ]; then
+        hs_err "$SUBREL already exists in the project and is not the Helix Constitution: setup will not add a submodule over it and did not touch it; nothing was changed"
+        hs_err "  Move or rename it, or install the constitution first with: git submodule add <url> <another path> (setup finds it at any path)"
+        return 3
+      fi
       local -a cand=() ; local line k u
       if [ "${#URLS[@]}" -gt 0 ]; then
         for u in "${URLS[@]}"; do
@@ -685,16 +774,27 @@ hs_main() {
         ADDED=1
         SUB="$ROOT/$SUBREL"; HS_SUB_ABS="$SUB"; HS_SUB_OWN=0; hs_sub_own "$SUB" && HS_SUB_OWN=1
         hs_ok "added $SUBREL"
+        # I1: a repository that is not the Helix Constitution (a mistyped or hostile --repo-url) is undone before any of its scripts can run
+        if ! hs_identity_refuse "$SUB" "$SUBREL" "cloned from $(hs_clean_url "$used_url")"; then
+          if hs_rollback_add "$ROOT" "$SUBREL" "$gm_pre" "$mod_pre" "$dir_pre" "$par_pre"; then hs_err "the install was undone (only what this run added was removed); nothing else was done"; fi
+          return 3
+        fi
         if [ -z "$REF" ]; then hs_ok "installed the upstream default-branch (main) tip $(hs_sub_head_short); install_constitution.sh installs the newest release TAG by default; pass --ref <tag> to match it"; fi
         if [ -n "$REF" ]; then
           local rcommit=""
           hs_subgit 120 fetch --quiet --tags origin </dev/null >/dev/null 2>&1 || true
           if rcommit="$(hs_resolve_ref "$REF")" && [ -n "$rcommit" ] && hs_subgit 60 checkout --quiet --detach "$rcommit" </dev/null >/dev/null 2>&1; then
+            if ! hs_identity_refuse "$SUB" "$SUBREL" "at ref $REF"; then
+              if hs_rollback_add "$ROOT" "$SUBREL" "$gm_pre" "$mod_pre" "$dir_pre" "$par_pre"; then hs_err "the install was undone (only what this run added was removed); nothing else was done"; fi
+              return 3
+            fi
             git -C "$ROOT" add -- "$SUBREL" >/dev/null 2>&1 || true
             hs_ok "checked out $REF"
           else
-            hs_rollback_add "$ROOT" "$SUBREL" "$gm_pre" "$mod_pre" "$dir_pre" "$par_pre"
-            hs_err "ref '$REF' does not exist in the constitution; nothing was installed (the half-added submodule entry was removed, so a retry starts clean)"; return 1
+            if hs_rollback_add "$ROOT" "$SUBREL" "$gm_pre" "$mod_pre" "$dir_pre" "$par_pre"; then
+              hs_err "ref '$REF' does not exist in the constitution; nothing was installed (the half-added submodule entry this run made was removed, so a retry starts clean)"
+            else hs_err "ref '$REF' does not exist in the constitution; the rollback was refused (see above)"; fi
+            return 1
           fi
         fi
       fi ;;
@@ -779,12 +879,18 @@ hs_main() {
       fi
       if [ "$urc" = 0 ] && [ "$reached" = 1 ]; then
         # never record a gitlink to a commit that is on no remote (sections 11.4.288(D) / 11.4.299)
-        if hs_on_remote; then git -C "$ROOT" add -- "$SUBREL" >/dev/null 2>&1 || true
-        else hs_warn "the checkout's commit is on no remote branch or tag: its gitlink was NOT staged (never record a commit that exists only here)"; fi
+        # and never a gitlink that .gitmodules does not declare (a standalone clone: staging it makes an embedded-repository entry that
+        # breaks every fresh clone); such a clone is still updated, only not staged
+        if ! hs_registered "$ROOT" "$SUBREL"; then hs_say "  $SUBREL is a standalone clone, not a registered submodule (.gitmodules does not declare it): it was updated, its gitlink was NOT staged (register it with git submodule add to record a version)"
+        elif hs_on_remote; then git -C "$ROOT" add -- "$SUBREL" >/dev/null 2>&1 || true
+        else hs_warn "the checkout's commit is on no remote branch or tag the remote serves: its gitlink was NOT staged (never record a commit that exists only here)"; fi
         hs_ok "updated to $(hs_sub_head_short) with $how"
       else UPDATE_FAILED=1; hs_err "the update did not complete ($how, exit $urc); the installed copy is unchanged or partially updated"; fi
     fi
   fi
+
+  # I1: the update may have replaced the content; it is judged again before the nested submodules, hooks and carriers use it
+  if [ "$HS_DRY" != 1 ] && ! hs_identity_refuse "$SUB" "$SUBREL" "after the update step"; then return 3; fi
 
   # ── 4. mandatory nested submodules ─────────────────────────────────────
   hs_step "Mandatory nested submodules"
@@ -845,6 +951,7 @@ hs_main() {
       case "$HS_CARRIER_RESULT" in
         created)   n_cr=$((n_cr + 1));   hs_ok "$name: created with the inheritance block" ;;
         prepended) n_pre=$((n_pre + 1)); hs_ok "$name: inheritance block added at the top (existing content kept)" ;;
+        replaced)  n_pre=$((n_pre + 1)); hs_ok "$name: a STALE inheritance block (its pointer did not resolve to $SUBREL) was replaced by a correct one at the top (everything else kept)" ;;
         would-change) hs_plan "$name: would be created or get the inheritance block at the top" ;;
         symlink-ok) n_link=$((n_link + 1)); hs_warn "$name: SKIPPED, it is a symlink ($HS_CARRIER_NOTE); a link is never rewritten" ;;
         *) n_same=$((n_same + 1));       hs_ok "$name: already inherits; unchanged" ;;
