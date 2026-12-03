@@ -598,3 +598,63 @@ func lineIsComment(src string, off int) bool {
 	start := strings.LastIndex(src[:off], "\n") + 1
 	return strings.HasPrefix(strings.TrimSpace(src[start:off]), "//")
 }
+
+// TestCON339_CallerSnapshotReachesTheInsert: `sync md-to-db` reads its
+// created_at snapshot BEFORE the rebuild transaction (sync.go) and hands it to
+// replaceDocumentsAtomic as `prior`. A row that exists at that read but not at
+// the transaction's own snapshot — a concurrent writer deleted it in between —
+// therefore exists ONLY in the caller's `prior`. Dropping the caller's snapshot
+// makes such a row take the column DEFAULT (datetime('now')) on re-insert, i.e.
+// the item loses its creation time to whatever wrote it last.
+//
+// A single-writer flow cannot show the difference (the in-transaction snapshot
+// covers the Delete+Insert), so the window is built directly at the seam that
+// sync uses: take `prior`, delete the row, re-import the same Markdown. The
+// caller-snapshot merge (db.go, `for k, v := range prior`) is what carries the
+// value; the paired mutation `md-to-db-ignores-prior` disables exactly it.
+func TestCON339_CallerSnapshotReachesTheInsert(t *testing.T) {
+	dbPath, _ := con339Fixture(t)
+	dir := t.TempDir()
+	iss, fix := filepath.Join(dir, "Issues.md"), filepath.Join(dir, "Fixed.md")
+	if rc := syncDBToMD([]string{"--db", dbPath, "--out-issues", iss, "--out-fixed", fix}); rc != exitOK {
+		t.Fatalf("db-to-md exited %d", rc)
+	}
+	raw, err := os.ReadFile(iss)
+	if err != nil {
+		t.Fatalf("read %s: %v", iss, err)
+	}
+
+	db, err := openDB(dbPath)
+	if err != nil {
+		t.Fatalf("openDB: %v", err)
+	}
+	defer db.Close()
+
+	// The caller's snapshot, exactly as sync md-to-db takes it.
+	prior, err := takeCreatedAtSnapshot(db)
+	if err != nil {
+		t.Fatalf("takeCreatedAtSnapshot: %v", err)
+	}
+	if got, ok := prior["WIT-002|Issues|section"]; !ok || got != con339Sentinels["WIT-002"] {
+		t.Fatalf("control: prior snapshot holds WIT-002|Issues|section = %q (present=%v), want %q",
+			got, ok, con339Sentinels["WIT-002"])
+	}
+
+	// A concurrent writer removes the row between sync's read and its rebuild,
+	// so the row is in `prior` only.
+	if _, err := db.Exec(`DELETE FROM items WHERE atm_id=? AND current_location='Issues' AND representation=?`,
+		"WIT-002", "section"); err != nil {
+		t.Fatalf("delete WIT-002: %v", err)
+	}
+
+	items, segs := parseIssues(string(raw))
+	if err := replaceDocumentsAtomic(db, []documentImport{{"Issues", items, segs}}, prior, false); err != nil {
+		t.Fatalf("replaceDocumentsAtomic: %v", err)
+	}
+
+	after := con339Rows(t, dbPath)
+	if got := after["WIT-002|Issues|section"]; got != con339Sentinels["WIT-002"] {
+		t.Errorf("WIT-002 re-inserted from the caller's snapshot: created_at %q, want the item's %q (dropping `prior` stamps datetime('now'))",
+			got, con339Sentinels["WIT-002"])
+	}
+}
