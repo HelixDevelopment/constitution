@@ -11,7 +11,10 @@
 #   For the repository at --root (default: the checkout this script lives in) and then, recursively, every
 #   submodule at every depth:
 #     1. refuses to touch a repository with an operation in progress (rebase, merge, cherry-pick, revert),
-#        unmerged files or a held index.lock (SKIPPED, state unchanged);
+#        unmerged files, a held index.lock, or (when it needs an update) an uncommitted edit to a file marked
+#        `assume-unchanged` (SKIPPED, state unchanged; such an edit is invisible to git status/diff/stash, so no stash
+#        entry could hold it, and it is found by comparing the file with the index); when git cannot say whether an
+#        operation is in progress or the lock is held, that is FAILED;
 #     2. fetches every remote (the branch's configured remote first, then origin, then the rest), each under
 #        a timeout (`timeout`/`gtimeout`, else a built-in watchdog that cannot reap helper processes git
 #        started); the FRESHEST remote that has the branch wins (a descendant of the others), a diverging one
@@ -91,8 +94,9 @@
 #
 # ── Exit codes ────────────────────────────────────────────────────────────
 #   0 every repository updated or already current (SKIPPED for a documented reason does not fail the run)
-#   1 at least one FAILED (e.g. every remote unreachable, rebase could not start, or a git read that decides the step
-#     failed: such a read is never taken as "no"/0/absent, see tests/update/READS.md) and no CONFLICT
+#   1 at least one FAILED (e.g. every remote unreachable, rebase could not start, a git read that decides the step
+#     failed, a .gitmodules that exists but cannot be read, or a submodule directory that cannot be searched: such a
+#     read is never taken as "no"/0/absent/"no submodules"/"not checked out", see tests/update/READS.md) and no CONFLICT
 #   2 usage error
 #   3 at least one CONFLICT (rebase conflict, or re-applying your uncommitted changes conflicted)
 #   4 another update run holds the lock
@@ -478,23 +482,49 @@ stash_count_v() {
   fi
   printf -v "$1" '%s' ""; return 1
 }
+# has_commit DIR SHA → 0 the commit is present, 1 it is not, 2 git could not say (never read as "not present")
+has_commit() {
+  g "$1" rev-parse -q --verify "$2^{commit}" >/dev/null 2>&1; local rc=$?
+  [ "$rc" -le 1 ] && return "$rc"
+  return 2
+}
 # is_anc DIR A B → 0 A is an ancestor of B, 1 it is not, 2 git could not say (a failed read is never "not an ancestor")
 is_anc() { g "$1" merge-base --is-ancestor "$2" "$3" >/dev/null 2>&1; local rc=$?; [ "$rc" -le 1 ] && return "$rc"; return 2; }
 # in_tree DIR TREEISH PATH → 0 PATH exists in TREEISH, 1 it does not, 2 git could not say
 in_tree() { local o="" rc; gv o "$1" --literal-pathspecs ls-tree --name-only -z "$2" -- "$3"; rc=$?; [ "$rc" -eq 0 ] || return 2; [ -n "$o" ]; }
-gitpath() { local fp; fp=$(g "$1" rev-parse --git-path "$2" 2>/dev/null); case "$fp" in /*) ;; *) fp="$1/$fp" ;; esac; printf '%s' "$fp"; }
-op_in_progress() { # dir → prints the operation name, returns 0 when one is in progress
-  local d="$1" p
-  for p in rebase-merge rebase-apply; do [ -e "$(gitpath "$d" "$p")" ] && { echo rebase; return 0; }; done
-  for p in MERGE_HEAD CHERRY_PICK_HEAD REVERT_HEAD BISECT_LOG; do
-    if [ -e "$(gitpath "$d" "$p")" ]; then
-      case "$p" in MERGE_HEAD) echo merge ;; CHERRY_PICK_HEAD) echo cherry-pick ;; REVERT_HEAD) echo revert ;; *) echo bisect ;; esac
-      return 0
-    fi
+# path_state PATH → 0 PATH exists (a dangling symlink counts), 1 it is provably absent ("No such file or directory" / "Not a
+# directory"), 2 it cannot be told (a parent cannot be searched, stat fails for another reason). Round 3 (R2-2, R2-3): a test
+# that fails because of EACCES is never read as "absent": `[ -e ]` alone cannot tell the two apart.
+path_state() {
+  local p="$1" out
+  [ -e "$p" ] || [ -L "$p" ] && return 0
+  out=$(LC_ALL=C stat -- "$p" 2>&1) && return 0
+  case "$out" in *"No such file or directory"*|*"Not a directory"*) return 1 ;; esac
+  return 2
+}
+# op_in_progress DIR → prints the operation name and returns 0 when one is in progress, 1 when none is, 2 when it cannot be
+# told (git could not say where its files are, or a file could not be examined): never "none" and never "in progress" (R2-3)
+op_in_progress() {
+  local d="$1" p fp st
+  for p in rebase-merge rebase-apply MERGE_HEAD CHERRY_PICK_HEAD REVERT_HEAD BISECT_LOG; do
+    gitpath_v fp "$d" "$p" || return 2
+    path_state "$fp"; st=$?
+    case "$st" in
+      0) case "$p" in rebase-*) echo rebase ;; MERGE_HEAD) echo merge ;; CHERRY_PICK_HEAD) echo cherry-pick ;; REVERT_HEAD) echo revert ;; *) echo bisect ;; esac
+         return 0 ;;
+      2) return 2 ;;
+    esac
   done
   return 1
 }
-index_locked() { [ -e "$(gitpath "$1" index.lock)" ]; }
+# index_locked DIR → 0 index.lock exists, 1 it does not, 2 it cannot be told
+index_locked() {
+  local fp st
+  gitpath_v fp "$1" index.lock || return 2
+  path_state "$fp"; st=$?
+  [ "$st" -le 1 ] && return "$st"
+  return 2
+}
 
 # ── results ───────────────────────────────────────────────────────────────
 R_PATH=(); R_STATUS=(); R_DETAIL=(); R_ORDER=0
@@ -570,7 +600,7 @@ do_restore() {
   echo "# NOTHING below was run. Review each line; 'reset --hard' discards uncommitted work in that repository."
   echo "# Your uncommitted changes of the run are in 'git stash list' only when a stash conflict was reported."
   python3 -I - "$RESTORE" <<'PY'
-import json, shlex, sys
+import json, re, shlex, sys
 for n, line in enumerate(open(sys.argv[1], encoding="utf-8"), 1):
     line = line.strip()
     if not line:
@@ -580,8 +610,13 @@ for n, line in enumerate(open(sys.argv[1], encoding="utf-8"), 1):
     except ValueError:
         print("# line %d unreadable, skipped" % n)
         continue
+    # every field is checked before it is printed as a command (R2-7): a foreign or edited snapshot must not inject text
+    if not isinstance(d, dict) or not isinstance(d.get("path"), str) or not d["path"] or not isinstance(d.get("head"), str) \
+       or not re.fullmatch(r"[0-9a-f]{40,64}", d["head"]) or not isinstance(d.get("branch", ""), str) or d.get("branch", "").startswith("-"):
+        print("# line %d is not a valid snapshot entry (path and a full hex head are required), skipped" % n)
+        continue
     p = shlex.quote(d["path"])
-    d["repo"] = str(d["repo"]).replace("\r", "\\r").replace("\n", "\\n")   # a comment must stay on one line
+    d["repo"] = str(d.get("repo", "")).replace("\r", "\\r").replace("\n", "\\n")   # a comment must stay on one line
     if d.get("branch"):
         print("git -C %s checkout %s && git -C %s reset --hard %s   # %s" % (p, shlex.quote(d["branch"]), p, d["head"], d["repo"]))
     else:
@@ -737,16 +772,39 @@ join_files() { local x; x=$(printf '%s' "$1" | tr '\n' '\036'); printf '%s' "${x
 # blk REL KIND FILES DIR PRE ON → one conflict block (fields separated by \037)
 blk() { local rel="${1//$'\n'/ }"; CONFLICT_BLOCKS+=("$(printf '%s\037%s\037%s\037%s\037%s\037%s' "$rel" "$2" "$3" "$4" "$5" "${6:-}")"); }
 unmerged_files() { g "$1" -c core.quotepath=off diff --name-only --diff-filter=U 2>/dev/null; }
-# merge_tree_ok DIR → 0 when this git has `merge-tree --write-tree` (git >= 2.38); UPDATE_ASSUME_NO_MERGE_TREE=1 simulates a git without it
-merge_tree_ok() { [ -z "${UPDATE_ASSUME_NO_MERGE_TREE:-}" ] && g "$1" merge-tree --write-tree HEAD HEAD >/dev/null 2>&1; }
+# merge_tree_ok DIR → 0 when this git has `merge-tree --write-tree` (git >= 2.38, decided from `git --version`), 1 when it has not (or
+# the version text cannot be parsed: the safe answer, the repository is then SKIPPED), 2 when the version could not be read or the
+# probe failed on a git that has the option (never read as "unsupported"). HEAD HEAD merges a commit with itself: the result is HEAD's
+# own tree, so no object is written (also in dry-run, where the real object store must stay untouched).
+# UPDATE_ASSUME_NO_MERGE_TREE=1 simulates a git without it.
+merge_tree_ok() {
+  [ -z "${UPDATE_ASSUME_NO_MERGE_TREE:-}" ] || return 1
+  local gvs="" maj min
+  gv gvs "$1" --version || return 2
+  gvs="${gvs#git version }"; maj="${gvs%%.*}"; min="${gvs#*.}"; min="${min%%.*}"
+  case "$maj$min" in ''|*[!0-9]*) return 1 ;; esac
+  if [ "$maj" -lt 2 ] || { [ "$maj" -eq 2 ] && [ "$min" -lt 38 ]; }; then return 1; fi
+  g "$1" merge-tree --write-tree HEAD HEAD >/dev/null 2>&1 && return 0
+  return 2
+}
 
 # process_repo REL ABS KIND(own|third) PINNED
 process_repo() {
   local rel="$1" d="$2" kind="$3" pinned="$4"
   TOTAL_SEEN=$((TOTAL_SEEN+1))
-  local op
-  if op=$(op_in_progress "$d"); then rec "$rel" SKIPPED "a $op is in progress here; finish or abort it, then re-run"; return; fi
-  if index_locked "$d"; then rec "$rel" SKIPPED "index.lock is held (another git process, or a stale lock); state unchanged"; return; fi
+  local op oprc ilrc
+  cap op op_in_progress "$d"; oprc=$?    # 0 in progress, 1 none, 2 cannot be told (a failed read is FAILED, never a false "in progress")
+  case "$oprc" in
+    0) rec "$rel" SKIPPED "a $op is in progress here; finish or abort it, then re-run"; return ;;
+    1) ;;
+    *) rec "$rel" FAILED "cannot tell whether a rebase, merge, cherry-pick, revert or bisect is in progress (git could not say where its files are, or a file could not be examined), state unchanged"; return ;;
+  esac
+  index_locked "$d"; ilrc=$?
+  case "$ilrc" in
+    0) rec "$rel" SKIPPED "index.lock is held (another git process, or a stale lock); state unchanged"; return ;;
+    1) ;;
+    *) rec "$rel" FAILED "cannot tell whether index.lock is held (git could not say where it is, or the file could not be examined), state unchanged"; return ;;
+  esac
   local umv=""; gv umv "$d" -c core.quotepath=off diff --name-only --diff-filter=U || { rec "$rel" FAILED "cannot read the unmerged files, state unchanged"; return; }
   if [ -n "$umv" ]; then rec "$rel" SKIPPED "unmerged files present; resolve them first"; return; fi
   # captures through gv (no $(…) subshell a signal could cut, round 6): every value below decides a later write
@@ -821,20 +879,21 @@ process_repo() {
   fi
   # Local MERGE commits: `rebase --rebase-merges` re-creates a merge commit by re-merging, which silently DROPS any manual
   # change made inside it. The result is verified against a plain merge below; without `merge-tree --write-tree` it is not attempted.
-  local nmerges=0 expect=""
+  local nmerges=0 mtrc
   if [ "$cls" = REBASE ]; then
     gv nmerges "$d" rev-list --merges --count "$TARGET..HEAD" || { rec "$rel" FAILED "cannot count the local merge commits, state unchanged"; return; }
     case "$nmerges" in ''|*[!0-9]*) rec "$rel" FAILED "cannot count the local merge commits, state unchanged"; return ;; esac
   fi
   if [ "$nmerges" -gt 0 ]; then
-    if ! merge_tree_ok "$d"; then
+    merge_tree_ok "$d"; mtrc=$?
+    if [ "$mtrc" -eq 2 ]; then rec "$rel" FAILED "cannot tell whether this git can verify a rebase of merge commits (merge-tree failed), state unchanged"; return; fi
+    if [ "$mtrc" -ne 0 ]; then
       rec "$rel" SKIPPED "$(plural "$nmerges" | sed 's/commit/merge commit/') among the local commits; this git has no 'merge-tree --write-tree' (git < 2.38) to verify a rebase of merges, so none is attempted. Merge instead: git -C $(printf '%q' "$d") merge --no-ff $on"
       return
     fi
-    expect=$(g "$d" merge-tree --write-tree "$TARGET" "$pre" 2>/dev/null) && expect="${expect%%$'\n'*}" || expect=""
   fi
   [ "$INTERRUPTED" = 1 ] && return
-  vbr_update "$rel" "$d" "$cls" "$pre" "$brn" "$dirty" "$ahead" "$behind" "$on" "$nmerges" "$expect" "$note"
+  vbr_update "$rel" "$d" "$cls" "$pre" "$brn" "$dirty" "$ahead" "$behind" "$on" "$nmerges" "$note"
 }
 
 # ── verify-before-rewrite ─────────────────────────────────────────────────
@@ -888,21 +947,89 @@ untracked_collisions() {
   rm -f -- "${df:?}"
   return 0
 }
-# vbr_update REL DIR CLS PRE BRANCH DIRTY AHEAD BEHIND ON NMERGES EXPECT NOTE
+# hidden_edits DIR → HIDDEN_LIST (one path per line, with why): tracked files that carry the assume-unchanged bit and whose
+# work-tree file differs from the index. Round 3 (R2-1): `git status`, `git diff` and `git stash create` all HONOUR that bit, so
+# such an edit is in no stash entry and every check this script makes says "no change"; clearing or switching the work tree
+# then overwrites it while the run reports "local changes kept". The real condition is "the file differs from the index
+# blob", so it is compared directly (`git hash-object`, which applies the file's clean filters like `git add`; a symlink by
+# its target text). Returns 0 none, 1 found, 2 the comparison could not be made (a failed read is never "none").
+# Not covered: a changed mode bit alone; skip-worktree files (git leaves those alone, measured by the reviewer); the
+# fsmonitor-valid bit (this script runs git with core.fsmonitor=false, which clears it).
+HIDDEN_LIST=""
+hidden_edits() {
+  local d="$1" lf sf tf bf ent tag p rec meta mode blob cur st found="" why rc
+  HIDDEN_LIST=""
+  rt_file || return 2; lf="$RT_FILE"
+  g "$d" ls-files -v -z >"$lf" 2>/dev/null || { rm -f -- "${lf:?}"; return 2; }
+  while IFS= read -r -d '' ent; do
+    tag="${ent:0:1}"; p="${ent:2}"
+    case "$tag" in [a-z]) ;; *) continue ;; esac    # a lower-case tag is the assume-unchanged bit
+    rt_file || { rm -f -- "${lf:?}"; return 2; }; sf="$RT_FILE"
+    g "$d" --literal-pathspecs ls-files -s -z -- "$p" >"$sf" 2>/dev/null || { rm -f -- "${lf:?}" "${sf:?}"; return 2; }
+    rec=""; IFS= read -r -d '' rec <"$sf"; rm -f -- "${sf:?}"
+    [ -n "$rec" ] || { rm -f -- "${lf:?}"; return 2; }
+    meta="${rec%%$'\t'*}"; set -- $meta; mode="${1:-}"; blob="${2:-}"
+    case "$mode" in 160000) continue ;; 100644|100755|120000) ;; *) rm -f -- "${lf:?}"; return 2 ;; esac
+    [ -n "$blob" ] || { rm -f -- "${lf:?}"; return 2; }
+    why=""
+    path_state "$d/$p"; st=$?
+    if [ "$st" -eq 2 ]; then rm -f -- "${lf:?}"; return 2
+    elif [ "$st" -eq 1 ]; then why="deleted"
+    elif [ -L "$d/$p" ]; then
+      if [ "$mode" != 120000 ]; then why="now a symbolic link"
+      else
+        local tt=""
+        rt_file || { rm -f -- "${lf:?}"; return 2; }; tf="$RT_FILE"
+        rt_file || { rm -f -- "${lf:?}" "${tf:?}"; return 2; }; bf="$RT_FILE"
+        tt=$(readlink -- "$d/$p") || { rm -f -- "${lf:?}" "${tf:?}" "${bf:?}"; return 2; }
+        printf '%s' "$tt" >"$tf"
+        g "$d" cat-file blob "$blob" >"$bf" 2>/dev/null; rc=$?
+        if [ "$rc" -ne 0 ]; then rm -f -- "${lf:?}" "${tf:?}" "${bf:?}"; return 2; fi
+        cmp -s -- "$tf" "$bf" || why="symbolic link target changed"
+        rm -f -- "${tf:?}" "${bf:?}"
+      fi
+    elif [ -d "$d/$p" ]; then why="now a directory"
+    elif [ "$mode" = 120000 ]; then why="no longer a symbolic link"
+    else
+      cur=""; gv cur "$d" hash-object -- "$p" || { rm -f -- "${lf:?}"; return 2; }
+      [ -n "$cur" ] || { rm -f -- "${lf:?}"; return 2; }
+      [ "$cur" = "$blob" ] || why="edited"
+    fi
+    [ -z "$why" ] || found="${found:+$found$'\n'}$p ($why)"
+  done <"$lf"
+  rm -f -- "${lf:?}"
+  HIDDEN_LIST="$found"
+  [ -z "$found" ]
+}
+# hidden_refusal LIST → the SKIPPED text for a repository that holds such edits
+hidden_refusal() {
+  local l="${1//$'\n'/, }"
+  printf '%s' "an uncommitted change to a file marked assume-unchanged is invisible to git (no stash entry can hold it) and would be overwritten: ${l:0:600}; undo the marker (git update-index --no-assume-unchanged <file>), then commit or stash the change and re-run; state unchanged"
+}
+# vbr_update REL DIR CLS PRE BRANCH DIRTY AHEAD BEHIND ON NMERGES NOTE
 vbr_update() {
-  local rel="$1" d="$2" cls="$3" pre="$4" brn="$5" dirty="$6" ahead="$7" behind="$8" on="$9" nmerges="${10}" expect="${11}" note="${12}"
+  local rel="$1" d="$2" cls="$3" pre="$4" brn="$5" dirty="$6" ahead="$7" behind="$8" on="$9" nmerges="${10}" note="${11}" expect=""
   local -a rcfg=(-c rebase.updateRefs=false -c rebase.backend=merge -c rebase.autoSquash=false -c rebase.autoStash=false
                  -c gc.auto=0 -c maintenance.auto=false -c submodule.recurse=false)
-  local stash="" result="" files fl coll
+  local stash="" result="" files fl coll herc
+  # 0. edits git cannot see (assume-unchanged): refused before anything is written (R2-1); the dry-run says the same
+  hidden_edits "$d"; herc=$?
+  if [ "$herc" -eq 2 ]; then rec "$rel" FAILED "cannot compare the files marked assume-unchanged with the index, so an edit hidden from git could not be ruled out; state unchanged"; return; fi
+  if [ "$herc" -eq 1 ]; then rec "$rel" SKIPPED "$(hidden_refusal "$HIDDEN_LIST")"; return; fi
   # 1. the temporary worktree (always for a rebase or uncommitted changes; a clean fast-forward needs none)
   if [ "$cls" = REBASE ] || [ -n "$dirty" ]; then
     VTMP=$(mktemp -d "${TMPDIR:-/tmp}/update-sh-wt.XXXXXX") || { rec "$rel" FAILED "cannot create a temporary directory; nothing changed"; return; }
     VWT="$VTMP/wt"; VREPO="$d"
     if [ "$DRY" = 1 ]; then
-      local robj; robj=$(gitpath "$d" objects)
+      local robj; gitpath_v robj "$d" objects || { vbr_cleanup; rec "$rel" FAILED "cannot determine where git keeps its objects; nothing changed"; return; }
       mkdir -p "$VTMP/objects" "$VTMP/nohooks"
       OBJENV=(GIT_OBJECT_DIRECTORY="$VTMP/objects" GIT_ALTERNATE_OBJECT_DIRECTORIES="$robj")
       rcfg+=(-c core.hooksPath="$VTMP/nohooks" -c rerere.enabled=false)
+    fi
+    # the plain merge the rebased tree must equal (R2-4: computed HERE, after the dry-run's temporary object directory is in force,
+    # so `merge-tree --write-tree` never writes into the real object store of a dry run)
+    if [ "$nmerges" -gt 0 ]; then
+      expect=$(g "$d" merge-tree --write-tree "$TARGET" "$pre" 2>/dev/null) && expect="${expect%%$'\n'*}" || expect=""
     fi
     # uncommitted tracked changes as a stash commit: objects only, nothing in the tree or the stash list changes
     if [ -n "$dirty" ]; then
@@ -1099,6 +1226,13 @@ ap_publish() {
   # the state verified is still the state on disk
   cur=$(g "$d" rev-parse -q --verify HEAD 2>/dev/null)
   [ "$cur" = "$pre" ] || { AP_MSG="HEAD moved during the update (now ${cur:0:7}); your branch, index and work tree were not touched"; return 2; }
+  # an edit to an assume-unchanged file made since the first check: no stash entry could hold it, the reset below would destroy it (R2-1)
+  hidden_edits "$d"; rc=$?
+  if [ "$rc" -ne 0 ]; then
+    if [ "$rc" -eq 1 ]; then AP_MSG="an edit to a file marked assume-unchanged appeared during the update (${HIDDEN_LIST//$'\n'/, }); your branch, index and work tree were not touched"
+    else AP_MSG="cannot compare the files marked assume-unchanged with the index; your branch, index and work tree were not touched"; fi
+    return 2
+  fi
   if [ -n "$st" ]; then
     ap_same_changes "$d" "$st" || { AP_MSG="your uncommitted changes changed during the update"; return 2; }
     out=$(g "$d" stash store -q -m "update.sh: autostash before updating to $on" "$st" 2>&1) || { AP_MSG="could not save your uncommitted changes: $(san "$(err_line "$out")")"; return 2; }
@@ -1177,7 +1311,9 @@ process_third() { # rel d pre pinned dirty shallow
   local rel="$1" d="$2" pre="$3" pinned="$4" dirty="$5" shallow="$6"
   if [ -z "$pinned" ]; then rec "$rel" SKIPPED "third-party: no pinned ref recorded by the parent"; return; fi
   if [ "$pre" = "$pinned" ]; then rec "$rel" UP-TO-DATE "third-party, at pinned ${pinned:0:7}${shallow}"; return; fi
-  if ! g "$d" cat-file -e "$pinned^{commit}" 2>/dev/null; then
+  local hc; has_commit "$d" "$pinned"; hc=$?
+  [ "$hc" -le 1 ] || { rec "$rel" FAILED "third-party: cannot tell whether the pinned ${pinned:0:7} is present (git failed), state unchanged"; return; }
+  if [ "$hc" -eq 1 ]; then
     if [ "$NOFETCH" = 1 ] || [ "$DRY" = 1 ]; then rec "$rel" SKIPPED "third-party: pinned ${pinned:0:7} not present locally (no fetch)"; return; fi
     local r out rc ok=0 fails=""
     local rl rlrc; rl=$(order_remotes "$d" ""); rlrc=$?
@@ -1185,8 +1321,14 @@ process_third() { # rel d pre pinned dirty shallow
     for r in $rl; do
       gnx 1 "$d" fetch --no-recurse-submodules "$r"; out=$XOUT; rc=$XRC
       [ "$INTERRUPTED" = 1 ] && { rec "$rel" INTERRUPTED "stopped while fetching; nothing changed"; return; }
-      if [ "$rc" -eq 0 ] && g "$d" cat-file -e "$pinned^{commit}" 2>/dev/null; then ok=1; break; fi
-      fails="${fails:+$fails; }$r: $([ "$rc" -eq 0 ] && echo 'commit not found' || san "$(err_line "$out")")"
+      local why
+      if [ "$rc" -ne 0 ]; then why=$(san "$(err_line "$out")")
+      else
+        has_commit "$d" "$pinned"; hc=$?
+        [ "$hc" -eq 0 ] && { ok=1; break; }
+        if [ "$hc" -eq 1 ]; then why="commit not found"; else why="cannot read the repository (git failed)"; fi
+      fi
+      fails="${fails:+$fails; }$r: $why"
     done
     if [ "$ok" = 0 ]; then rec "$rel" FAILED "could not fetch pinned ${pinned:0:7}, local state unchanged: ${fails:-no remote}"; return; fi
   fi
@@ -1202,6 +1344,10 @@ process_third() { # rel d pre pinned dirty shallow
   if [ "$a2" -eq 1 ]; then
     rec "$rel" SKIPPED "third-party: checkout diverged from pinned ${pinned:0:7} (left as is)"; return
   fi
+  # an edit to an assume-unchanged file would be overwritten by the checkout without a trace (R2-1)
+  local herc; hidden_edits "$d"; herc=$?
+  if [ "$herc" -eq 2 ]; then rec "$rel" FAILED "third-party: cannot compare the files marked assume-unchanged with the index, so an edit hidden from git could not be ruled out; state unchanged"; return; fi
+  if [ "$herc" -eq 1 ]; then rec "$rel" SKIPPED "third-party: $(hidden_refusal "$HIDDEN_LIST")"; return; fi
   if [ "$DRY" = 1 ]; then rec "$rel" WOULD-UPDATE "third-party: move ${pre:0:7} to pinned ${pinned:0:7}"; return; fi
   local tbr="" trc
   gv tbr "$d" symbolic-ref -q --short HEAD; trc=$?    # 1 = detached; another status is an error
@@ -1224,8 +1370,10 @@ process_third() { # rel d pre pinned dirty shallow
 # manifest_flags DIR SUBPATH → "<recursive_init> <third_party>" ("-" = not stated) from DIR/helix-deps.yaml for the dep
 # whose `path` is SUBPATH (a dep without `path` is matched by `name`). Plain-text read of the §11.4.31 strings-only schema.
 manifest_flags() {
-  local f="$1/helix-deps.yaml"
-  [ -f "$f" ] || { printf '%s' '- -'; return 0; }
+  local f="$1/helix-deps.yaml" st
+  # a manifest that exists but is not a readable regular file (dangling link, directory) is an error (status 1, the caller reports
+  # FAILED), never "no manifest": that would read a third-party submodule as own (R2-2 class)
+  if [ ! -f "$f" ]; then path_state "$f"; st=$?; [ "$st" -eq 1 ] && { printf '%s' '- -'; return 0; }; return 1; fi
   awk -v want="$2" '
     function strip(s) { sub(/^[^:]*:[ \t]*/, "", s); sub(/[ \t]+#.*$/, "", s); gsub(/\r/, "", s); sub(/^[ \t"\047]+/, "", s); sub(/[ \t"\047]+$/, "", s); return tolower(s) }
     function flush(   b) {
@@ -1318,6 +1466,29 @@ module_gitdir_check() {
   fi
   return 0
 }
+# gitmodules_state DIR → 0 DIR/.gitmodules is a readable regular file, 1 it is provably absent, 2 it exists but cannot be read (or
+# its presence cannot be told). Round 3 (R2-2): `[ -f ]` alone reads a file that cannot be examined as "no submodules".
+gitmodules_state() {
+  local f="$1/.gitmodules" st
+  if [ -f "$f" ]; then [ -r "$f" ] && return 0; return 2; fi
+  path_state "$f"; st=$?
+  [ "$st" -eq 1 ] && return 1
+  return 2
+}
+# gitcfg_v VAR DIR args… → VAR = stdout of `git config …` in DIR; 0 ok, 1 no such key, 2 git failed. Round 3 (R2-2): `git config -f
+# .gitmodules` answers exit 1 (its "no such key" code, not 128) when the file cannot be READ, with a warning on stderr: an exit 1
+# WITH any error text is a failure, never "no key".
+gitcfg_v() {
+  local __v="$1" __d="$2" __o __e __rc; shift 2
+  rt_file || { printf -v "$__v" '%s' ""; return 2; }; __o="$RT_FILE"
+  rt_file || { rm -f -- "${__o:?}"; printf -v "$__v" '%s' ""; return 2; }; __e="$RT_FILE"
+  g "$__d" config "$@" >"$__o" 2>"$__e"; __rc=$?
+  rt_read "$__v" "$__o"
+  local __err=""; rt_read __err "$__e"; rm -f -- "${__o:?}" "${__e:?}"
+  [ "$__rc" -eq 0 ] && return 0
+  if [ "$__rc" -eq 1 ] && [ -z "$__err" ]; then return 1; fi
+  printf -v "$__v" '%s' ""; return 2
+}
 VISITED=" "
 walk_repo() { # rel abs kind pinned depth norec
   local rel="$1" d="$2" kind="$3" pinned="$4" depth="$5" norec="${6:-0}"
@@ -1328,9 +1499,11 @@ walk_repo() { # rel abs kind pinned depth norec
   if matches_only "$rel"; then process_repo "$rel" "$d" "$kind" "$pinned"; fi
   [ "$INTERRUPTED" = 1 ] && return
   [ "$depth" -ge "$MAXDEPTH" ] && { [ -f "$d/.gitmodules" ] && say "  (max depth $MAXDEPTH reached below $rel)"; return; }
-  [ -f "$d/.gitmodules" ] || return
+  local gst; gitmodules_state "$d"; gst=$?    # 1 = no .gitmodules (nothing to follow); an unreadable one is FAILED, never "no submodules"
+  [ "$gst" -eq 1 ] && return
+  if [ "$gst" -ne 0 ]; then rec "$rel" FAILED "cannot read .gitmodules (it exists but is not a readable file), so its submodules were not followed"; return; fi
   local line key sp name subs=() gml="" gmc
-  gv gml "$d" config -f .gitmodules --get-regexp '^submodule\..*\.path$'; gmc=$?    # 1 = no such key (nothing to follow)
+  gitcfg_v gml "$d" -f .gitmodules --get-regexp '^submodule\..*\.path$'; gmc=$?    # 1 = no such key (nothing to follow)
   if [ "$gmc" -gt 1 ]; then rec "$rel" FAILED "cannot read .gitmodules, so its submodules were not followed"; return; fi
   while IFS= read -r line; do
     [ -n "$line" ] || continue
@@ -1354,7 +1527,12 @@ walk_repo() { # rel abs kind pinned depth norec
     # `recursive_init: false` = initialise this repository but not the submodules nested below it.
     cap mf manifest_flags "$d" "$sp" || { rec "$srel" FAILED "cannot read helix-deps.yaml of $rel, so the class of the submodule is unknown; it was not followed"; continue; }
     mrec="${mf%% *}"; mthird="${mf##* }"
-    if [ ! -e "$sabs/.git" ]; then
+    local pst; path_state "$sabs/.git"; pst=$?    # 0 checked out, 1 provably not, 2 cannot be told (EACCES is not absence, R2-2)
+    if [ "$pst" -eq 2 ]; then
+      rec "$srel" FAILED "cannot tell whether the submodule is checked out ($sabs or a parent directory cannot be searched), so it and everything below it were not updated"
+      continue
+    fi
+    if [ "$pst" -eq 1 ]; then
       if [ "$INIT" = 0 ]; then
         matches_only "$srel" && rec "$srel" SKIPPED "submodule not checked out"
         continue
@@ -1375,7 +1553,7 @@ walk_repo() { # rel abs kind pinned depth norec
       fi
       module_gitdir_check "$d" "$name" "$sabs" "$spin"
       if [ -n "$MGD_RISK" ]; then
-        matches_only "$srel" && rec "$srel" SKIPPED "${dpre}not initialised: $MGD_RISK; initialising would hide that work. Keep it first (e.g. git --git-dir=$(printf '%q' "$MGD_DIR") branch keep-work HEAD, or push it), then re-run${MGD_OLD:+; the old checkout $MGD_OLD was left as it is}"
+        matches_only "$srel" && rec "$srel" SKIPPED "${dpre}not initialised: $MGD_RISK; initialising would hide that work. Keep it first (${MGD_DIR:+e.g. git --git-dir=$(printf '%q' "$MGD_DIR") branch keep-work HEAD, or push it}${MGD_DIR:-its saved git directory could not be located: find it with git -C $(printf '%q' "$d") rev-parse --git-path modules, then branch or push its commits}), then re-run${MGD_OLD:+; the old checkout $MGD_OLD was left as it is}"
         continue
       fi
       if [ "$DRY" = 1 ]; then
@@ -1400,7 +1578,7 @@ walk_repo() { # rel abs kind pinned depth norec
       # own-org = the DECLARED url (.gitmodules) names an own org/repo and the manifest does not say third_party: true.
       # The remotes of the checkout are not consulted: a fork remote added to a third-party checkout does not change its class.
       skind=third
-      local u="" pru="" urc; gv u "$d" config -f .gitmodules --get "submodule.$name.url"; urc=$?    # 1 = no url key
+      local u="" pru="" urc; gitcfg_v u "$d" -f .gitmodules --get "submodule.$name.url"; urc=$?    # 1 = no url key
       if [ "$urc" -gt 1 ]; then rec "$srel" FAILED "cannot read the declared url of the submodule, so it was not followed"; continue; fi
       case "$u" in ./*|../*) cap pru parent_remote_url "$d"; cap u resolve_url "$pru" "$u" ;; esac
       if [ "$mthird" != true ] && is_own_url "$u"; then skind=own; fi
@@ -1415,7 +1593,9 @@ walk_repo() { # rel abs kind pinned depth norec
 # Every git read here is checked (round 7): a pointer that cannot be read is reported as FAILED, never silently left out.
 pointer_report() { # rel abs
   local rel="$1" d="$2" l dil="" dic gml="" gmc anc
-  [ -f "$d/.gitmodules" ] || return 0
+  local gst; gitmodules_state "$d"; gst=$?
+  [ "$gst" -eq 1 ] && return 0
+  if [ "$gst" -ne 0 ]; then rec "$rel (pointer report)" FAILED "cannot read .gitmodules (it exists but is not a readable file), so the submodule pointers below were not checked"; return 0; fi
   gv dil "$d" diff-index HEAD; dic=$?
   if [ "$dic" -ne 0 ]; then rec "$rel (pointer report)" FAILED "cannot compare the submodule pointers with HEAD, so none were checked"; dil=""; fi
   while IFS= read -r l; do
@@ -1445,12 +1625,14 @@ pointer_report() { # rel abs
     POINTERS+=("$([ "$rel" = . ] && echo "$p" || echo "$rel/$p"): recorded ${oldf:0:7}, checked out ${newf:0:7}  [in $rel]$adv")
   done <<<"$dil"
   local sp
-  gv gml "$d" config -f .gitmodules --get-regexp '^submodule\..*\.path$'; gmc=$?
+  gitcfg_v gml "$d" -f .gitmodules --get-regexp '^submodule\..*\.path$'; gmc=$?
   if [ "$gmc" -gt 1 ]; then rec "$rel (pointer report)" FAILED "cannot read .gitmodules, so the submodules below were not checked"; gml=""; fi
   while IFS= read -r l; do
     [ -n "$l" ] || continue
     sp="${l#* }"
-    [ -e "$d/$sp/.git" ] && pointer_report "$([ "$rel" = . ] && echo "$sp" || echo "$rel/$sp")" "$d/$sp"
+    local pst; path_state "$d/$sp/.git"; pst=$?
+    if [ "$pst" -eq 0 ]; then pointer_report "$([ "$rel" = . ] && echo "$sp" || echo "$rel/$sp")" "$d/$sp"
+    elif [ "$pst" -eq 2 ]; then rec "$([ "$rel" = . ] && echo "$sp" || echo "$rel/$sp") (pointer report)" FAILED "cannot tell whether the submodule is checked out ($d/$sp or a parent cannot be searched), so its pointers were not checked"; fi
   done <<<"$gml"
 }
 POINTERS=()
