@@ -1,7 +1,7 @@
 # Issues_Summary
 
-**Revision:** 8
-**Last modified:** 2026-12-03T22:37:59Z
+**Revision:** 9
+**Last modified:** 2026-12-03T22:42:32Z
 
 Open workable items (current_location = Issues), regenerated from the SQLite single-source-of-truth (§11.4.12).
 
@@ -11,14 +11,14 @@ Open workable items (current_location = Issues), regenerated from the SQLite sin
 |---|---|---|
 | Bug | In progress | 23 |
 | Bug | Queued | 125 |
-| Bug | Ready for testing | 5 |
+| Bug | Ready for testing | 3 |
 | Feature | In progress | 1 |
 | Feature | Queued | 14 |
 | Task | In progress | 24 |
 | Task | Operator-blocked | 2 |
 | Task | Queued | 352 |
 | Task | Ready for testing | 15 |
-| **TOTAL** | | **561** |
+| **TOTAL** | | **559** |
 
 ## Items
 
@@ -46,7 +46,6 @@ Open workable items (current_location = Issues), regenerated from the SQLite sin
 | CON-020 | Bug | Queued | Medium | label-sync wrapper F-LS5: a USR1 before traps are installed kills the wrapper (pre-existing) | UNSET | UNSET |
 | CON-021 | Task | Queued | Low | label-sync lost-status branch untested (R2-1) | UNSET | UNSET |
 | CON-022 | Task | Queued | Low | jvm-daemons test: missing header cross-reference and evidence dir written under the parent toplevel | UNSET | UNSET |
-| CON-023 | Bug | Ready for testing | Medium | test_gate_env_overrides_guarded.sh reports 116 passed / 1 failed | UNSET | UNSET |
 | CON-024 | Task | Queued | Low | full-suite runner R5-3: ignored files can change the code that runs while ident says dirty=clean | UNSET | UNSET |
 | CON-025 | Task | Queued | Low | full-suite runner R5-4: an orphan gitlink (no .gitmodules entry) is not a topology gap | UNSET | UNSET |
 | CON-026 | Task | Queued | Low | full-suite runner R5-5: status-model residuals and an inaccurate guide sentence | UNSET | UNSET |
@@ -158,7 +157,6 @@ Open workable items (current_location = Issues), regenerated from the SQLite sin
 | CON-141 | Task | Queued | low | C2a mutants harness lets 7 of 8 reviewer mutants survive and never proves its cases reached their precondition (F099-5, F099-6, N099-1, N099-3) | none — UNREPRODUCED | not-started |
 | CON-142 | Bug | Queued | low | C2a mutants harness leaks its temp tree on SIGTERM under dash because it traps EXIT only (F099-8, N099-2, N099-4) | none — UNREPRODUCED | not-started |
 | CON-143 | Task | Queued | low | Slicer test C2a FAIL message does not say BLIND and does not quote the shellcheck check verdict, files_linted or the pack error (F099-7) | none — UNREPRODUCED | not-started |
-| CON-144 | Bug | Ready for testing | medium | Env-read gate CM-GATE-ENV-READS-ALLOWLISTED fails on main: BLK read-before-assign in the PR-delivery and release-gate anchor-wired gates | reproduced-host-fixture — REPRODUCED | root-cause-found-with-evidence |
 | CON-145 | Task | Queued | low | Full-suite manifest auto note of scripts/fastcycle/tests/run_all.sh says 12 heavy members while 14 are listed (N099-7) | none — UNREPRODUCED | not-started |
 | CON-147 | Bug | In progress | Medium | host_guard.sh: live thread limit unreadable under dash (ulimit -u), so every shard plan is clamped to N=1 | reproduced-live — REPRODUCED | root-cause-found-with-evidence |
 | CON-148 | Bug | Queued | Low | test_custody_sweep_r6: guard-viability pattern misses the Python 3.14 TypeError wording | reproduced-live — REPRODUCED | root-cause-found-with-evidence |
