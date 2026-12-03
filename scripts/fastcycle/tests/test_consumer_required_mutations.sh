@@ -177,8 +177,16 @@ OPS = [
  ("test", "case-subject", r"case \$\w+ in", ["case x in"]),
  # word splitting of the three counts
  ("test", "split", r"set -- \$_fci_q", ['set -- "$_fci_q"']),
- # parameter expansions, arguments and statements (round 8, review round 7 CR7-4): the helper lines that had no
- # sweep mutant (relative-path root, shift and argument count, id split, IN list, key list, unset)
+# parameter expansions, arguments and statements (round 8, review round 7 CR7-4): the helper lines that had no
+# sweep mutant (relative-path root, shift and argument count, id split, IN list, key list, unset).
+# Round 9 (the cheap-check RED of 2026-12-03): the `unset` operator matched only a STATEMENT-INITIAL unset
+# (^\s*unset \S.*$), while its site class counts every \bunset\b, so the two mid-line unset call sites of the
+# git-env scrub line (do unset "$_ge_v"; ...; unset _ge_v) were reported UNCOVERED and blocked CON-183-M4,
+# CON-184-M3 and CON-224-RVC at the check before any mutant was measured. The operator now matches the word at
+# any command position and replaces it with the no-op `:`, keeping its arguments, so each site gets a mutant that
+# drops exactly that unset and leaves a parseable line. The keys of the two statement-initial unset lines are
+# unchanged (same op, variant index, line hash and occurrence), so their registry rows keep their proof. The
+# mutants these sites generate are killed by Part 5 of test_consumer_required_helper.sh.
  ("param", "alt",       r":\+", [":-", "+"]),
  ("param", "pfx-strip", r"%%-\*", ["%-*"]),
  ("param", "num-strip", r"#\*-\}", ["##*-}"]),
@@ -188,7 +196,7 @@ OPS = [
  ("param", "root",      r"\$_fcr_root/", [""]),
  ("param", "sql-quote", r"'\$_fci_id'", ["$_fci_id"]),
  ("param", "db-quote",  r'"\$_fci_db"', ["$_fci_db"]),
- ("param", "unset",     r"^\s*unset \S.*$", ["  :"]),
+ ("param", "unset",     r"\bunset\b", [":"]),
 ]
 # Independent site enumerators: every site of each class must be touched by at least one generated mutant.
 SITES = [
