@@ -18,7 +18,20 @@
 #             [--colors-file <tsv>] [--check] [--dry-run]
 #           gen_agent_label_defs.sh --classify <file>   (prints absent|handmade|edited|genuine)
 # Inputs  : the flags above; agent_label_colors.tsv beside this script (DATA:
-#   track -> colour, "*" = default).
+#   track -> colour, "*" = default); AGENT_LABEL_MODEL_NAMES (below).
+#   AGENT_LABEL_MODEL_NAMES = false | true   (DEFAULT false)
+#     false -> the model segment is NOT optional: every type name keeps it,
+#              T<N>-<branch>-<model>-<effort> (today's canon 11.4.182 extension (8) shape).
+#     true  -> the model segment MAY be omitted, so every NON-opus type drops it:
+#              T<N>-<branch>-<effort>; the opus types KEEP it, because
+#              T<N>-<branch>-opus-<effort> is the 11.4.209 reviewer / 11.4.211
+#              merge-conflict substrate and must stay recognisable.
+#     In BOTH modes the model: / effort: frontmatter and the
+#     (T<N>/<branch> - <alias> - <model> - <effort>) description label are unchanged.
+#   Flipping the DEFAULT to true is an OPERATOR decision that needs the canon
+#   sentence amended first (this script does not amend Constitution.md); the
+#   proposal docs/proposals/1814-182-model-name-optional.md records the exact
+#   sentence and the covering tests. Any other value is refused (exit 2, §11.4.201).
 # Outputs : <out-dir>/T<N>-<branch>-<model>-<effort>.md files (frontmatter +
 #   generated marker line + short project-agnostic worker preamble). Output is
 #   deterministic (no timestamps) and idempotent (rerun = byte-identical).
@@ -96,7 +109,7 @@ classify() {
 track=""; branch=""; out_dir=""; models="sonnet,opus"; efforts="low,medium,high,xhigh,max"
 colors_file="$HERE/agent_label_colors.tsv"; do_check=0; dry=0
 
-usage() { sed -n '2,41p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//' >&2; }
+usage() { sed -n '2,59p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//' >&2; }
 die2() { echo "gen_agent_label_defs: $*" >&2; exit 2; }
 
 while [ $# -gt 0 ]; do
@@ -155,10 +168,34 @@ in_set "$color" "${COLORS_ALLOWED[@]}" || { echo "gen_agent_label_defs: colour '
 
 cap() { case "$1" in sonnet) echo Sonnet ;; opus) echo Opus ;; *) echo "$1" ;; esac; }
 
+# --- model segment in the TYPE NAME (§11.4.182 extension (8)) ---------------------------------
+# AGENT_LABEL_MODEL_NAMES = false | true   (DEFAULT false)
+#   false (DEFAULT) -> the model segment is NOT optional: every type name keeps it,
+#                      T<N>-<branch>-<model>-<effort> (today's canon shape, byte-identical).
+#   true            -> the model segment MAY be omitted: every NON-opus type drops it,
+#                      T<N>-<branch>-<effort>; opus types KEEP it (the §11.4.209 reviewer /
+#                      §11.4.211 merge-conflict substrate).
+# The default is a DATA decision (config/agent_label.conf) and is byte-identical to the
+# pre-switch generator; flipping it needs the canon sentence amended FIRST (this script never
+# amends the canon) - docs/proposals/1814-182-model-name-optional.md records both.
+# An unrecognised value is refused (§11.4.201(4) fail closed, never a guessed default).
+case "${AGENT_LABEL_MODEL_NAMES:-false}" in
+  false) model_optional=0 ;;
+  true)  model_optional=1 ;;
+  *) echo "gen_agent_label_defs: AGENT_LABEL_MODEL_NAMES must be 'false' or 'true' (got '${AGENT_LABEL_MODEL_NAMES}')" >&2; exit 2 ;;
+esac
+# model_in_type <model>: does this model's type name carry the model segment?
+model_in_type() { [ "$model_optional" -eq 0 ] || [ "$1" = opus ]; }
+# type_name <model> <effort>: the agent TYPE name (and so the file basename) for one (model, effort)
+type_name() {
+  if model_in_type "$1"; then printf 'T%s-%s-%s-%s' "$track" "$san" "$1" "$2"
+  else printf 'T%s-%s-%s' "$track" "$san" "$2"; fi
+}
+
 # --- render <model> <effort>: the full expected file content on stdout
 render() {
   local m="$1" e="$2" name fm body hash
-  name="T${track}-${san}-${m}-${e}"
+  name="$(type_name "$m" "$e")"
   fm="$(printf -- '---\nname: %s\ndescription: "(T%s/%s - <alias> - %s - %s) T%s/%s worker on %s at %s effort. The work-stream label is baked into this agent type. This definition sets model and effort, but an Agent call that passes its own model or effort parameter would override them, so leave those parameters unset or equal to the type name (constitution 11.4.182, 11.4.231(F)). The Agent description must still carry the live label and the item id."\nmodel: %s\neffort: %s\ncolor: %s\n---' \
     "$name" "$track" "$label_branch" "$m" "$e" "$track" "$label_branch" "$(cap "$m")" "$e" "$m" "$e" "$color")"
   body="$(printf 'You are a worker agent for track T%s, branch %s, running on %s at %s effort. The model and the effort are set by this agent definition; the dispatching call must not override them with its own model or effort parameter.\nFollow the dispatching prompt exactly and stay inside its scope. Report concrete evidence (commands run, outputs, file paths), never narrated success. Do not commit, push, tag or change shared state unless the prompt says so.' \
@@ -180,13 +217,14 @@ cleanup() { local t; for t in "${TMPS[@]:-}"; do [ -n "$t" ] && rm -f -- "$t"; d
 trap cleanup EXIT
 
 declare -A STATE
+declare -A ME      # target file -> "<model> <effort>" (the shape decides the NAME, never the parse-back)
 TARGETS=()
 for m in "${MODEL_LIST[@]}"; do
   for e in "${EFFORT_LIST[@]}"; do
-    f="$out_dir/T${track}-${san}-${m}-${e}.md"
+    f="$out_dir/$(type_name "$m" "$e").md"
     dup=0; for t in "${TARGETS[@]:-}"; do [ "$t" = "$f" ] && dup=1; done
     [ "$dup" -eq 1 ] && continue
-    TARGETS+=("$f")
+    TARGETS+=("$f"); ME[$f]="$m $e"
   done
 done
 
@@ -194,13 +232,13 @@ done
 nhand=0; nedit=0; ndrift=0
 for f in "${TARGETS[@]}"; do
   c="$(classify "$f")"
-  b="${f##*/}"; b="${b%.md}"; mo="${b#"T${track}-${san}-"}"; mo_m="${mo%%-*}"; mo_e="${mo#*-}"
   case "$c" in
     absent)   STATE[$f]="absent" ;;
     handmade) STATE[$f]="handmade"; nhand=$((nhand+1)) ;;
     edited)   STATE[$f]="edited";   nedit=$((nedit+1)) ;;
     genuine)
-      if render "$mo_m" "$mo_e" | cmp -s - "$f"; then STATE[$f]="same"; else STATE[$f]="stale"; fi ;;
+      # shellcheck disable=SC2086 # ME[$f] is "<model> <effort>": split on purpose
+      if render ${ME[$f]} | cmp -s - "$f"; then STATE[$f]="same"; else STATE[$f]="stale"; fi ;;
   esac
 done
 
@@ -210,7 +248,8 @@ if [ -d "$out_dir" ]; then
   shopt -s nullglob
   for f in "$out_dir"/T"${track}"-"${san}"-*.md; do
     b="${f##*/}"
-    [[ "$b" =~ ^T${track}-${san}-(sonnet|opus)-(low|medium|high|xhigh|max)\.md$ ]] || continue
+    # BOTH shapes are in scope: T<N>-<branch>-<model>-<effort> and (model-less) T<N>-<branch>-<effort>
+    [[ "$b" =~ ^T${track}-${san}-(sonnet-|opus-)?(low|medium|high|xhigh|max)\.md$ ]] || continue
     inset=0; for t in "${TARGETS[@]}"; do [ "$t" = "$f" ] && inset=1; done
     [ "$inset" -eq 1 ] && continue
     cl="$(classify "$f")"
@@ -249,11 +288,11 @@ for f in "${TARGETS[@]}"; do
     same)
       echo "UNCHANGED ${f##*/}"; nu=$((nu+1)) ;;
     absent|stale)
-      b="${f##*/}"; b="${b%.md}"; mo="${b#"T${track}-${san}-"}"
       if [ "$dry" -eq 1 ]; then echo "PLAN     ${f##*/} (${STATE[$f]})"; nw=$((nw+1)); continue; fi
       mkdir -p -- "$out_dir" || { echo "gen_agent_label_defs: cannot create $out_dir" >&2; exit 5; }
       tmp="$out_dir/.${f##*/}.tmp.$$"; TMPS+=("$tmp")
-      render "${mo%%-*}" "${mo#*-}" >"$tmp" || { echo "gen_agent_label_defs: render failed for ${f##*/}" >&2; exit 5; }
+      # shellcheck disable=SC2086 # ME[$f] is "<model> <effort>": split on purpose
+      render ${ME[$f]} >"$tmp" || { echo "gen_agent_label_defs: render failed for ${f##*/}" >&2; exit 5; }
       mv -f -- "$tmp" "$f" || { echo "gen_agent_label_defs: cannot place ${f##*/}" >&2; exit 5; }
       echo "WROTE    ${f##*/} (${STATE[$f]})"; nw=$((nw+1)) ;;
   esac

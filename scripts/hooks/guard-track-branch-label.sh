@@ -351,6 +351,34 @@ _type_check() {
       else
         return 0
       fi ;;
+    # MODEL-LESS type name (T<N>-<branch>-<effort>): the model segment is OPTIONAL in the type name
+    # (11.4.182 extension (8); AGENT_LABEL_MODEL_NAMES=true omits it for the non-opus types). The
+    # model the type actually sets is then its definition's frontmatter, read back from the generated
+    # file, so the model/effort consistency check NEVER goes silent for this shape. Listed AFTER the
+    # model-bearing arm: a name such as T1-main-sonnet-low is matched there first and never read as
+    # branch 'main-sonnet'.
+    T[0-9]*-*-low|T[0-9]*-*-medium|T[0-9]*-*-high|T[0-9]*-*-xhigh|T[0-9]*-*-max)
+      nmatch="${stype#T}"; nmatch="${nmatch%%-*}"
+      [[ "$nmatch" =~ ^[0-9]{1,9}$ ]] || return 0
+      nmatch="$((10#$nmatch))"
+      if [[ "$nmatch" != "$ltrack" ]]; then
+        reason="subagent_type '${stype}' belongs to track T${nmatch} but the dispatch label says T${ltrack}"
+      elif [[ "$stype" =~ -(low|medium|high|xhigh|max)$ ]]; then
+        teffort="${BASH_REMATCH[1]}"
+        tmodel=""
+        [[ -f "$adir/$stype.md" ]] && tmodel="$(sed -n 's/^model: *//p' "$adir/$stype.md" 2>/dev/null | head -n 1)"
+        pmodel="$(json_field .tool_input.model)"; peffort="$(json_field .tool_input.effort)"
+        if [[ -n "$pmodel" && -n "$tmodel" && "$(_model_family "$pmodel")" != "$tmodel" ]]; then
+          reason="subagent_type '${stype}' sets model ${tmodel} in its definition but the call sets model '${pmodel}', which overrides it"
+        elif [[ -n "$peffort" && "${peffort,,}" != "$teffort" ]]; then
+          reason="subagent_type '${stype}' says effort ${teffort} but the call sets effort '${peffort}', which overrides the type's frontmatter"
+        else
+          return 0
+        fi
+        names=" ${stype} with the model and effort parameters omitted (or equal to the type's)"
+      else
+        return 0
+      fi ;;
     *) return 0 ;;
   esac
   if [[ -n "${AGENT_TYPE_LABEL_BYPASS:-}" ]]; then

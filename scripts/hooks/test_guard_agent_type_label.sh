@@ -25,6 +25,9 @@ ok()  { printf '  PASS  %s\n' "$1"; PASS=$((PASS+1)); }
 bad() { printf '  FAIL  %s%s\n' "$1" "${2:+ — $2}"; FAIL=$((FAIL+1)); }
 
 LIVE_CFG="/nonexistent/.claude-hooktest"
+# CON-618: pin the shipped DEFAULT type-name shape (model segment present) so the fixtures are
+# deterministic; the MODEL-LESS shape is exercised explicitly in U23.
+unset AGENT_LABEL_MODEL_NAMES
 PROJ="$W/proj"; mkdir -p "$PROJ/.claude/agents"
 bash "$GEN" --track 1 --branch main --out-dir "$PROJ/.claude/agents" >/dev/null
 PROJ2="$W/proj2"; mkdir -p "$PROJ2/.claude/agents"      # generated types for T2 only
@@ -111,6 +114,19 @@ run_case "U20b full model id naming the same family -> silent"         0 no  "$P
 run_case "U20c model 'inherit' on a label type -> BLOCK (enforce)"     2 yes "$PROJ" 1 "$(mpl "$L" T1-main-opus-xhigh inherit "")"
 printf '%s' "$(mpl "$L" T1-main-sonnet-low opus "")" | env -u AGENT_TYPE_LABEL_ENFORCE CLAUDE_PROJECT_DIR="$PROJ" CLAUDE_CONFIG_DIR="$LIVE_CFG" bash "$HOOK" >"$W/js2" 2>"$W/js2e"
 grep -q "model 'opus'" "$W/js2e" && ok "U18c warning names the overriding model" || bad "U18c warning names the overriding model" "$(head -c 300 "$W/js2e")"
+# --- CON-618: the MODEL-LESS type name (T<N>-<branch>-<effort>, AGENT_LABEL_MODEL_NAMES=true for the
+# non-opus types). The model such a type sets lives in its definition's frontmatter, so the hook reads
+# it back and the model/effort consistency check MUST NOT go silent for this shape.
+PROJM="$W/projm"; mkdir -p "$PROJM/.claude/agents"
+env AGENT_LABEL_MODEL_NAMES=true bash "$GEN" --track 1 --branch main --out-dir "$PROJM/.claude/agents" >/dev/null
+[ -e "$PROJM/.claude/agents/T1-main-low.md" ] && ok "U23a the ON shape generated the model-less type name" || bad "U23a the ON shape generated the model-less type name" "$(ls "$PROJM/.claude/agents" | head -3)"
+run_case "U23b model-less generated type -> silent allow (enforce)"        0 no  "$PROJM" 1 "$(mpl "$L" T1-main-low "" "")"
+run_case "U23c model-less type: model override -> WARN"                     0 yes "$PROJM" 0 "$(mpl "$L" T1-main-low opus "")"
+run_case "U23d model-less type: model override + ENFORCE -> BLOCK"          2 yes "$PROJM" 1 "$(mpl "$L" T1-main-low opus "")"
+run_case "U23e model-less type: effort override + ENFORCE -> BLOCK"         2 yes "$PROJM" 1 "$(mpl "$L" T1-main-low "" high)"
+run_case "U23f model-less type: matching model+effort -> silent (enforce)"    0 no  "$PROJM" 1 "$(mpl "$L" T1-main-low sonnet low)"
+run_case "U23g golden-FALSE: a model-less type of ANOTHER track -> WARN"     0 yes "$PROJM" 0 "$(payload Agent "$L" T2-other-low)"
+rm -f "$PROJM/.claude/agents"/T1-main-{low,medium,high,xhigh,max}.md
 # --- F7: the WARN additionalContext must be valid JSON even for a hostile subagent_type
 printf '%s' "$(payload Agent "$L" 'T2-x\"y\\z-sonnet-low')" | env -u AGENT_TYPE_LABEL_ENFORCE CLAUDE_PROJECT_DIR="$PROJ" CLAUDE_CONFIG_DIR="$LIVE_CFG" bash "$HOOK" >"$W/js3" 2>/dev/null; got=$?
 if [ "$got" = 0 ] && python3 -I -c 'import json,sys; d=json.load(open(sys.argv[1])); c=d["hookSpecificOutput"]["additionalContext"]; assert "T2-x" in c and "y" in c' "$W/js3" 2>/dev/null; then ok "U21 quote/backslash in subagent_type -> valid JSON additionalContext"; else bad "U21 quote/backslash in subagent_type -> valid JSON additionalContext" "exit $got: $(head -c 300 "$W/js3")"; fi

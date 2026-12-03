@@ -370,9 +370,10 @@ gen_flags=(--models "$models" --efforts "$efforts")
 [ "$dry" -eq 1 ] && gen_flags+=(--dry-run)
 declare -A DECLARED=()       # "T<N>-<san>" prefixes declared in this run
 declare -A INFILTER=()       # "<model>-<effort>" pairs this run generates
+declare -A EFFILTER=()       # efforts this run generates (the whole filter key for a MODEL-LESS name)
 read -r -a ML <<<"$(printf '%s' "$models" | tr ',' ' ')"
 read -r -a EL <<<"$(printf '%s' "$efforts" | tr ',' ' ')"
-for m in "${ML[@]}"; do for e in "${EL[@]}"; do INFILTER["${m}-${e}"]=1; done; done
+for m in "${ML[@]}"; do for e in "${EL[@]}"; do INFILTER["${m}-${e}"]=1; EFFILTER["${e}"]=1; done; done
 any1=0; any3=0; any4=0; any5=0; nw=0; nu=0
 for p in "${PAIRS[@]}"; do
   n="${p%%	*}"; b="${p#*	}"
@@ -395,14 +396,25 @@ if [ "$cfg_ok" -eq 1 ] && [ -d "$out_dir" ]; then
   shopt -s nullglob
   for f in "$out_dir"/T[0-9]*-*.md; do
     b="${f##*/}"
-    [[ "$b" =~ ^(T[0-9]+-[a-z0-9-]+)-(sonnet|opus)-(low|medium|high|xhigh|max)\.md$ ]] || continue
+    # BOTH type-name shapes are in scope, so a stale file is ALWAYS eligible for prune: the
+    # model-bearing T<N>-<branch>-<model>-<effort> (matched first) and the MODEL-LESS
+    # T<N>-<branch>-<effort> (11.4.182 extension (8); AGENT_LABEL_MODEL_NAMES=true for non-opus).
+    mo=""
+    if [[ "$b" =~ ^(T[0-9]+-[a-z0-9-]+)-(sonnet|opus)-(low|medium|high|xhigh|max)\.md$ ]]; then
+      base="${BASH_REMATCH[1]}"; mo="${BASH_REMATCH[2]}"; ef="${BASH_REMATCH[3]}"
+    elif [[ "$b" =~ ^(T[0-9]+-[a-z0-9-]+)-(low|medium|high|xhigh|max)\.md$ ]]; then
+      base="${BASH_REMATCH[1]}"; ef="${BASH_REMATCH[2]}"
+    else continue; fi
     # keep every file of a declared-but-unresolvable track (mount absent / host mismatch) (R2-2)
-    tnum="${BASH_REMATCH[1]#T}"; tnum="${tnum%%-*}"
+    tnum="${base#T}"; tnum="${tnum%%-*}"
     [ -n "${UNRESOLVED[$((10#$tnum))]:-}" ] && continue
     # keep every file of a declared (track, branch), whatever its model/effort (F4) ...
-    [ -n "${DECLARED[${BASH_REMATCH[1]}]:-}" ] && continue
-    # ... and never prune a file outside this run's --models/--efforts filter (F4)
-    [ -n "${INFILTER[${BASH_REMATCH[2]}-${BASH_REMATCH[3]}]:-}" ] || continue
+    [ -n "${DECLARED[${base}]:-}" ] && continue
+    # ... and never prune a file outside this run's --models/--efforts filter (F4). A model-less name
+    # does not name a model, so its filter key is the effort alone (any selected model would produce
+    # that same file name).
+    if [ -n "$mo" ]; then [ -n "${INFILTER[${mo}-${ef}]:-}" ] || continue
+    else [ -n "${EFFILTER[${ef}]:-}" ] || continue; fi
     case "$(bash "$GEN" --classify "$f")" in
       genuine)
         if [ "$do_check" -eq 1 ]; then echo "DRIFT    $b (stale generated file; track/branch no longer declared)"; any1=1
