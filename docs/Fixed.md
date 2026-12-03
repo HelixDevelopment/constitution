@@ -647,3 +647,11 @@ Vehicle ids before re-mint: CON-108 (rounds 1 to 3), then CON-116 (rounds 4 and 
 
 Relayed operator decision, 2026-11-11 (record docs/operator_decisions/2026-11-11_relayed_decisions.md): decision 2: status Queued -> In progress (the vehicle is in flight). No fix claimed (section 11.4.290).
 
+## CON-633 — Agent-label switch: the two guide updates lost in the reset are owed (11.4.18 doc sync)
+
+**Status:** Completed (→ Fixed.md)
+**Type:** Task
+**Evidence:** docs/scripts/guard-track-branch-label.md
+
+Severity Low. The CON-618 switch changed scripts/multitrack/gen_agent_label_defs.sh, install_agent_label_defs.sh, the frontmatter checker and the guard hook, and added config/agent_label.conf, but the matching updates to docs/scripts/guard-track-branch-label.md and docs/scripts/install_agent_label_defs.md were uncommitted when a git reset --hard destroyed them (see D26). Section 11.4.18 requires the in-source block and the external guide to move in the same commit, so those guides are currently a revision behind the code. Rewrite both to document the model-segment switch, its default OFF and its OFF/ON semantics.
+

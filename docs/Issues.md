@@ -7719,10 +7719,3 @@ Severity Medium. cm_gate_env_reads_allowlisted.sh reports UNCOVERED cm_issues_sy
 
 Severity Medium. Measured 2026-12-03 during the engine bug audit: go test -run TestRestoreCreatedAt with TMPDIR on the D17 work mount blocked beyond 300 seconds inside openDB then db.Exec(schema), with a goroutine dump captured; the identical command with TMPDIR=/tmp passed in 9.5 seconds. A direct sqlite WAL write to that mount succeeded, so the cause is UNCONFIRMED. This questions D17: if sqlite-backed tooling stalls there, the relocation saves disk but can wedge tests. Root cause work per 11.4.102 is required before wider use.
 
-## CON-633 — Agent-label switch: the two guide updates lost in the reset are owed (11.4.18 doc sync)
-
-**Status:** Queued
-**Type:** Task
-
-Severity Low. The CON-618 switch changed scripts/multitrack/gen_agent_label_defs.sh, install_agent_label_defs.sh, the frontmatter checker and the guard hook, and added config/agent_label.conf, but the matching updates to docs/scripts/guard-track-branch-label.md and docs/scripts/install_agent_label_defs.md were uncommitted when a git reset --hard destroyed them (see D26). Section 11.4.18 requires the in-source block and the external guide to move in the same commit, so those guides are currently a revision behind the code. Rewrite both to document the model-segment switch, its default OFF and its OFF/ON semantics.
-

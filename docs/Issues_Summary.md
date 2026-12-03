@@ -1,7 +1,7 @@
 # Issues_Summary
 
-**Revision:** 4
-**Last modified:** 2026-12-03T22:19:51Z
+**Revision:** 5
+**Last modified:** 2026-12-03T22:21:56Z
 
 Open workable items (current_location = Issues), regenerated from the SQLite single-source-of-truth (§11.4.12).
 
@@ -16,9 +16,9 @@ Open workable items (current_location = Issues), regenerated from the SQLite sin
 | Feature | Queued | 14 |
 | Task | In progress | 24 |
 | Task | Operator-blocked | 2 |
-| Task | Queued | 354 |
+| Task | Queued | 353 |
 | Task | Ready for testing | 15 |
-| **TOTAL** | | **564** |
+| **TOTAL** | | **563** |
 
 ## Items
 
@@ -587,4 +587,3 @@ Open workable items (current_location = Issues), regenerated from the SQLite sin
 | CON-630 | Task | Queued | — | In cycle overnight-2026-12-03 the conductor built scripts/testing/update_readme_badges.sh, a duplicate of the canonical scripts/badges/compute_badges.sh, justified by an unsupported claim that two existing badges were false (§11.4.227 duplicate, §11.4.6 no-guessing). Deleted in fa638396 and retracted in docs/jev/DECISIONS.md D25, but the escape cannot be entered in the ledger by its own producer: CM-ESCAPE-RATCHET refuses a row whose authored_by equals produced_by. An independent verifier seam must write the row, naming the seam that should have caught it (a find-before-build or duplicate-implementation check). | UNSET | UNSET |
 | CON-631 | Bug | Queued | — | Severity Medium. cm_gate_env_reads_allowlisted.sh reports UNCOVERED cm_issues_sync_pipeline_proof.sh:17 DOCS_CHAIN_BIN and UNCOVERED cm_release_tag_carry.sh:57 HELIX_RELEASE_PREFIX, so its verdict is FAIL uncovered=2. CON-121 named a DIFFERENT gate (cm_github_issues_source_anchor_wired) which is now covered, so this is a new finding rather than a reopen. Each read needs a recorded decision: an allowlist row with justification, or a move to cm_gate_env_set. | UNSET | UNSET |
 | CON-632 | Bug | Queued | — | Severity Medium. Measured 2026-12-03 during the engine bug audit: go test -run TestRestoreCreatedAt with TMPDIR on the D17 work mount blocked beyond 300 seconds inside openDB then db.Exec(schema), with a goroutine dump captured; the identical command with TMPDIR=/tmp passed in 9.5 seconds. A direct sqlite WAL write to that mount succeeded, so the cause is UNCONFIRMED. This questions D17: if sqlite-backed tooling stalls there, the relocation saves disk but can wedge tests. Root cause work per 11.4.102 is required before wider use. | UNSET | UNSET |
-| CON-633 | Task | Queued | — | Severity Low. The CON-618 switch changed scripts/multitrack/gen_agent_label_defs.sh, install_agent_label_defs.sh, the frontmatter checker and the guard hook, and added config/agent_label.conf, but the matching updates to docs/scripts/guard-track-branch-label.md and docs/scripts/install_agent_label_defs.md were uncommitted when a git reset --hard destroyed them (see D26). Section 11.4.18 requires the in-source block and the external guide to move in the same commit, so those guides are currently a revision behind the code. Rewrite both to document the model-segment switch, its default OFF and its OFF/ON semantics. | UNSET | UNSET |
