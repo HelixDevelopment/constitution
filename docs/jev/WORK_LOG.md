@@ -137,3 +137,42 @@ changelog + readiness checklist) plus one background mutation suite.
 **Still blocked on the operator** (no agent can clear these): PR creation (fine-grained PAT lifetime policy,
 org-wide), independent reviews under §11.4.209 (D20 forbids the claude aliases), excluded-set acceptance by a
 rostered human, and CON-615's missing normative text.
+
+## 2026-12-03 23:59 — overnight cycle, second entry: five agents, seven closures, one incident of my own
+
+**Landed while the operator was away**
+
+| commit | what |
+|---|---|
+| `af9bdc40` | lumen root cause corrected: TWO producers, EOF→exit-1 mechanism |
+| `0bde982a` | CON-618 model-segment switch, DEFAULT OFF |
+| `601775b1` → `fa638396` | my duplicate badge tool, then its deletion and the retraction of its premise |
+| `f281d0f3` | README doc-link table generated from each document's own revision header (§11.4.57/.212) |
+| `369d8f12` | manifest: three census rows + guide resync (1 122 → 1 125) |
+| `22fd0ef0` | update.sh residuals closed (fail-closed branch now exercised; exit-0 decision documented) |
+| `5f5f4c54`…`276b7137` | doc_revision_bump.sh (the §11.4.44 script the canon names but this repo never had), the zero-findings sweep + its ratchet, the engine CON-313 evidence-chain fix, the canonical badge-computer metric test |
+| `3f23df86` | setup.sh residuals (empty-dir refusal; writer capability probe) |
+| `3b277436` | fastcycle mutation precondition — full sweep now 46/46 killed, RC=0 |
+| `5d31d82d` | v73.5 changelog regenerated after my reset destroyed the first draft |
+| `6ba254e6` | nine-item bug audit: seven closed, two held at PROVISIONAL-DONE by the §11.4.292 gate |
+| `2a79f0be` | CON-633: the two agent-label guides re-synced with the code |
+| `3c259eeb` | D27 — D17 covers large scratch, not sqlite-backed tooling (with the 16× measurement) |
+
+**Tracker:** 598 items, `validate: OK`. Seven Bugs closed with evidence at
+`docs/qa/bug-audit-2026-12-03/VERIFICATION.md`; three new findings filed rather than absorbed
+(CON-631 two uncovered env reads, CON-632 the D17 mount sqlite block, CON-633 the guides).
+
+**My own incident, recorded rather than buried (D26).** A backticked word in a double-quoted `git commit -m`
+was command-substituted away; to fix a one-word cosmetic defect I ran `git reset --hard`, which discarded every
+uncommitted change — the v73.5 changelog draft a subagent had written, two guide updates, and a fixture fix — and
+the commit that followed described work its tree no longer contained. That is a §11.4 PASS-bluff at the commit
+layer. Repaired by regenerating the changelog from `git log` (142 commits), re-applying the fixture fix, and
+re-creating the two lost workable items. Rules adopted: `reset --hard` is banned on a dirty tree, and commit
+messages go through `-F <file>`.
+
+**Gate state at the end of this entry.** badge self-validated PASS · zero-findings sweep PASS · zero-findings
+ratchet PASS · gate-ledger ratchet PASS (391 unimplemented < 394 baseline) · escape ratchet honest
+`BASELINE SKIP operator_decision_pending` · manifest down to the excluded-set lock that needs a rostered human ·
+§11.4.40 heavy retest NOT RUN (many hours) · independent reviews OWED (D20).
+
+**Two audit agents in flight** (eight fastcycle items; ten v73.4 follow-ups) when this entry was written.
