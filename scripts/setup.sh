@@ -408,7 +408,11 @@ hs_update_sh_capable() {
 }
 
 # hs_probe URL — 0 when the URL answers `git ls-remote` within 30 s
-hs_probe() { hs_to 30 git ls-remote --exit-code -- "$1" HEAD >/dev/null 2>&1 </dev/null; }
+# hs_probe URL — 0 when the URL answers `git ls-remote` within 30 s.
+# Uses the SAME protocol.file.allow override the real `git submodule add` passes (see hs_sub_update),
+# so a local file:// URL is not reported unreachable at the probe while the add would have allowed it
+# (review finding F2, 2026-12-04).
+hs_probe() { hs_to 30 git -c protocol.file.allow=always ls-remote --exit-code -- "$1" HEAD >/dev/null 2>&1 </dev/null; }
 
 # ssh -> https retry options for nested submodules (users without ssh keys)
 hs_https_opts() {
@@ -724,7 +728,7 @@ hs_main() {
       --ref) [ $# -ge 2 ] && [ -n "$2" ] || { printf 'setup.sh: --ref needs a value\n' >&2; return 2; }; hs_refuse_dash --ref "$2" || return 2; REF="$2"; shift ;;
       --ref=*) REF="${1#--ref=}"; [ -n "$REF" ] || { printf 'setup.sh: --ref needs a value\n' >&2; return 2; }; hs_refuse_dash --ref "$REF" || return 2 ;;
       --repo-url) [ $# -ge 2 ] && [ -n "$2" ] || { printf 'setup.sh: --repo-url needs a value\n' >&2; return 2; }; hs_refuse_dash --repo-url "$2" || return 2; URLS+=("$2"); shift ;;
-      --repo-url=*) hs_refuse_dash --repo-url "${1#--repo-url=}" || return 2; URLS+=("${1#--repo-url=}") ;;
+      --repo-url=*) RU="${1#--repo-url=}"; [ -n "$RU" ] || { printf 'setup.sh: --repo-url needs a value\n' >&2; return 2; }; hs_refuse_dash --repo-url "$RU" || return 2; URLS+=("$RU") ;;
       --index-timeout) [ $# -ge 2 ] || { printf 'setup.sh: --index-timeout needs a value\n' >&2; return 2; }; IDX_TO="$2"; shift ;;
       --index-timeout=*) IDX_TO="${1#--index-timeout=}" ;;
       --ssh) SSH=1 ;;
