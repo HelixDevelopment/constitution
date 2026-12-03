@@ -454,3 +454,82 @@ Implementation (landing 2026-11-17): landed by merge e1dab6f8 (main), merge of t
 
 **Verification:** provisional (section 11.4.290) -- job: re-run tests/release/test_render_release_entry.sh (expect 100 passed, 0 failed), tests/release/test_publish_gitea.sh (238/0), tests/release/test_tag_and_release.sh (459/0) and tests/release/test_channel_census.sh (100/0) on main after landing -- checks: the RED cases of the slice stay GREEN and the paired mutants stay killed -- layer: gate-logic (host-only; class floor not met for a runtime claim) -- target: host, repo checkout -- artifact: main at merge e1dab6f8 -- due: next full-suite run.
 
+## CON-612 — Convergence program: pre-build and every later delivery step converge in about one run; delivery cycle of 2 to 3 days per deployment
+
+**Status:** Implemented (→ Fixed.md)
+**Type:** Feature
+**Evidence:** docs/qa/update-rev3/VERIFICATION.md
+**Severity:** High
+**Created-By:** Conductor
+
+**Reported-Via:** §11.4.202 reporting directive `issue` on 2026-12-03T15:17:07Z
+**Reported-By:** Conductor
+
+**What (the report, verbatim):**
+Sources: R-2026-11-12-145012 (consumer decision D-ALX-146) "all new work and changes about the pre-build, and other steps of delivery improvements MUST BE / become the core part of main root constitution Submodule without breaking anything"; R-2026-11-23-200558 "We MUST now do all Constitution work so work cycles get maximally optimized and delivery of flashing images gets to acceoptable time pace ---> 2 - 3 days time frame per expected deployment"; R-2026-11-16-050842 and R-2026-11-13-024543 "All Constitution work stays ABSOLUTE PRIORITY so our Project products can be delivered efficiently and in reasonable timed manner".
+State on main: scripts/fastcycle (fast development cycles) exists; no anchor states the converge-in-one-run target or the cycle-time target, and no gate measures it.
+Needs: repository change.
+Parent / links: umbrella CON-600 (consumer Constitution-request backlog, docs/requests/constitution_requests.md).
+
+**Affected scope / file-scope manifest:**
+anchor text and carriers, fastcycle measurements, docs.
+
+**Reproduction / context:**
+No convergence target on main.
+
+**Acceptance criteria:**
+The rule and a measurement exist; a consumer's delivery steps report their run count and wall time per cycle against the declared target.
+
+## CON-613 — Real-time pull-request and Issue event watch across every supported forge
+
+**Status:** Implemented (→ Fixed.md)
+**Type:** Feature
+**Evidence:** docs/qa/update-rev3/VERIFICATION.md
+**Severity:** Medium
+**Created-By:** Conductor
+
+**Reported-Via:** §11.4.202 reporting directive `issue` on 2026-12-03T15:17:07Z
+**Reported-By:** Conductor
+
+**What (the report, verbatim):**
+Source: R-2026-11-18-130702. Verbatim intent: "We MUST introuce relatime monitoring for PRs and GitHub Issues and its changes so there is no need for us to tell you when somethibg happens! This MUST WORK with all Git services we support and fully derrived through our root Constitution (Submodule)."
+State on main: the section 11.4.300 engine mirrors items to forges; it does not watch events. A consumer kit (git event watch, proposals only) waited for an operator plan.
+Needs: operator plan approval, then a repository change.
+Parent / links: umbrella CON-600 (consumer Constitution-request backlog, docs/requests/constitution_requests.md).
+
+**Affected scope / file-scope manifest:**
+scripts/issue_sync adapters (event reads), a watcher, notification wiring, docs, tests.
+
+**Reproduction / context:**
+No watcher on main.
+
+**Acceptance criteria:**
+A new comment, review or state change on a watched pull request or Issue reaches the consuming session within a declared time on every supported forge, proven live per forge.
+
+## CON-614 — Toolkit aliases as one system: cluster of Claude Toolkit aliases, Kimi Code and llmctl integration, and honest alias labels
+
+**Status:** Implemented (→ Fixed.md)
+**Type:** Feature
+**Evidence:** docs/qa/setup-rev4/VERIFICATION.md
+**Severity:** Medium
+**Created-By:** Conductor
+
+**Reported-Via:** §11.4.202 reporting directive `issue` on 2026-12-03T15:17:08Z
+**Reported-By:** Conductor
+
+**What (the report, verbatim):**
+Sources: R-2026-11-13-010829 "We MUST make sure that constitution HAS ALWAYS the latest up to date versions of the Claude Toolkit (claude_toolkit) Submodule which is installed on the System and used to work with the Claude Code native aliases and Provider aliases as well + full integration of it with Kimi Code, llmctl"; the cluster program asked in the same order (several toolkit aliases working as one system).
+Consumer token audit of 2026-12-03 (measured): generated agent types named per alias select no account; every lane bills the conductor's account, so a label naming another alias is misleading. The audit's kit K7 proposes separate top-level sessions per alias instead.
+State on main: section 11.4.299(H) keeps nested submodules, claude_toolkit included, current (landed part). Not landed: the cluster mechanism, Kimi Code integration, and a rule that an alias label must match the billing account.
+Needs: operator answer on the terms-of-service question for multi-account automation before any cluster rollout; operator order for separate per-alias sessions; then repository changes.
+Parent / links: umbrella CON-600 (consumer Constitution-request backlog, docs/requests/constitution_requests.md).
+
+**Affected scope / file-scope manifest:**
+scripts/multitrack (label generator and orchestrator), anchor 11.4.182 text, docs.
+
+**Reproduction / context:**
+Agent type definitions generated by scripts/multitrack/gen_agent_label_defs.sh carry an alias in the name and nothing that selects an account.
+
+**Acceptance criteria:**
+The terms question is answered; labels either select the named account or stop naming it; the cluster design lands only after that, with live tests.
+

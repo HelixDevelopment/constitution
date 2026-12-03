@@ -1,7 +1,7 @@
 # gen_agent_label_defs.sh — agent-type label definition generator
 
-**Revision:** 2
-**Last modified:** 2026-11-03T00:00:00Z
+**Revision:** 3
+**Last modified:** 2026-12-03T00:00:00Z
 **Authority:** constitution submodule §11.4.182 (work-stream label, agent-type extension) · §11.4.231(F) (effort tiering) · §11.4.209 / §11.4.211 (reviewer / merge-conflict pins) · §11.4.18 (script docs)
 **Classification:** universal (§11.4.17)
 
@@ -24,6 +24,47 @@ dispatched that way.
 Track numbers are decimal: `--track 007` writes `T7-...` files (Rev 2, F9), and
 more than 9 digits is a usage error.
 
+## The model segment in the type name (Rev 3, CON-618)
+
+The canon shape `T<N>-<sanitised-branch>-<model>-<effort>` carries the model
+**twice**: in the frontmatter (`model:`) and in the type name. The second copy is
+what a long type name costs on every line of the agents list, so the generator
+gained ONE switch that decides whether the **type NAME** carries it:
+
+| `AGENT_LABEL_MODEL_NAMES` | type name of a non-opus type | type name of an opus type |
+|---|---|---|
+| `false` — **THE DEFAULT** (`config/agent_label.conf`) | `T1-main-sonnet-medium.md` | `T1-main-opus-xhigh.md` |
+| `true` | `T1-main-medium.md` | `T1-main-opus-xhigh.md` |
+
+`opus` **keeps** its model segment in both modes, because
+`T<N>-<branch>-opus-xhigh` is the §11.4.209 reviewer / §11.4.211
+merge-conflict substrate and must stay recognisable in the agents list.
+
+Unchanged in both modes: the `model:` / `effort:` frontmatter, the file body, and
+the description label `(T<N>/<branch> - <alias> - <model> - <effort>)` — the
+label is the §11.4.182 extension (8) **text**; the type name is only its handle.
+So a model-less type still records which model it sets, and
+`agent_label_frontmatter_check.py` reads it from the frontmatter.
+
+- The default output is **byte-identical** to the pre-switch generator
+  (test cases G40a–G40c pin the exact ten names and compare the explicit
+  `false` tree to the unset-default tree).
+- An unrecognised value (`AGENT_LABEL_MODEL_NAMES=yes`) is **refused** with exit 2
+  and writes nothing (G44a/G44b): a bad switch is never a silently ignored one.
+- `true` is deterministic and idempotent (G41–G43), and its output passes the
+  independent strict parser (G42).
+
+**Do not flip the default on your own.** Canon §11.4.182 extension (8) states the
+type name as `T<N>-<sanitised-branch>-<model>-<effort>`; the model-less shape is
+lawful only after that sentence is amended (§11.4.26 workflow, an operator
+decision). The exact sentence, the one-line flip and the tests that already
+cover the flipped behaviour are in
+[`docs/proposals/1814-182-model-name-optional.md`](../proposals/1814-182-model-name-optional.md).
+Four consumers understand BOTH shapes today: the generator, this checker, the
+`agent-type` arm of `scripts/hooks/guard-track-branch-label.sh` (the model of a
+model-less type is read back from its definition, so the override check never
+goes silent) and the prune step of `install_agent_label_defs.sh`.
+
 ## Usage
 
 ```bash
@@ -42,6 +83,9 @@ bash ... --classify some.md          # absent | handmade | edited | genuine
 | `--out-dir DIR` | target directory (created on write) |
 | `--models` / `--efforts` | comma lists, closed sets `{sonnet,opus}` / `{low,medium,high,xhigh,max}` |
 | `--colors-file F` | track -> colour data (default `agent_label_colors.tsv`: T1 blue, T2 green, T3 orange, T4 purple, T5 cyan, `*` yellow) |
+
+Environment: `AGENT_LABEL_MODEL_NAMES=false|true` (the model segment in the type
+name; see above). Any other value is a usage error (exit 2).
 
 Exit codes: `0` ok - `1` drift (`--check`) - `2` usage - `3` a target is a
 **hand-made** file (no generated marker): refused, nothing written - `4` a target
@@ -92,7 +136,11 @@ property and is UNVERIFIED here.
 
 ## Tests / gates
 
-`test_gen_agent_label_defs.sh` (65 cases, run twice), gate `CM-AGENT-TYPE-LABEL`
-(`scripts/gates/cm_agent_type_label.sh`) with its paired §1.1 mutation test.
+`test_gen_agent_label_defs.sh` (89 cases before CON-618, 105 after: G40–G46 cover
+the switch, its refusal, its determinism, its byte-identity to the pre-switch
+default and the paired §1.1 mutation that flips the default in a copy and proves
+the default case then FAILS), gate `CM-AGENT-TYPE-LABEL`
+(`scripts/gates/cm_agent_type_label.sh`, run in both `--model-names` shapes) with
+its paired §1.1 mutation test.
 
-**Last verified:** 2026-10-15.
+**Last verified:** 2026-12-03.
