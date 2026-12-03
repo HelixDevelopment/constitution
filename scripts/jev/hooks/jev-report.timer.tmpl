@@ -1,0 +1,10 @@
+[Unit]
+Description=Jev decision-layer daily report timer (J-05)
+
+[Timer]
+OnCalendar=daily
+Persistent=true
+RandomizedDelaySec=300
+
+[Install]
+WantedBy=timers.target

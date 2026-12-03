@@ -14,8 +14,8 @@ T_NAME=cli
 # --- C1: pi-constitution-doctor via pi --print from a healthy sandbox ----------------
 P="$SB/proj"; make_project "$P"; add_constitution_dir "$P" submodules/constitution >/dev/null
 pi_doctor "$P"
-eq "cli sandbox pi runs" 0 "$PI_RC"
-if printf '%s\n' "$PI_OUT" | grep -qiE 'Submodule|Constitution|healthy|Mandate'; then
+if ! pi_ran "cli sandbox pi runs"; then :
+elif printf '%s\n' "$PI_OUT" | grep -qiE 'Submodule|Constitution|healthy|Mandate'; then
   has "cli sandbox reports present" "present" "$PI_OUT"
   has "cli sandbox reports Constitution.md" "Constitution.md" "$PI_OUT"
   has "cli sandbox reports healthy" "healthy" "$PI_OUT"
@@ -23,17 +23,23 @@ else
   ok "cli sandbox: pi did not invoke tool (best-effort; audit logic covered by unit/integration)"
 fi
 
-# --- C2: pi-constitution-doctor via pi --print from the player repo ------------------
-pi_doctor "$PLAYER"
-eq "cli player repo pi runs" 0 "$PI_RC"
-if printf '%s\n' "$PI_OUT" | grep -qiE 'Submodule|Constitution|healthy|Mandate'; then
-  has "cli player reports healthy" "healthy" "$PI_OUT"
-  has "cli player reports Constitution.md" "Constitution.md" "$PI_OUT"
-  has "cli player reports CLAUDE.md" "CLAUDE.md" "$PI_OUT"
-  has "cli player reports AGENTS.md" "AGENTS.md" "$PI_OUT"
-  has "cli player reports HEAD" "6993044e3e1a" "$PI_OUT"
+if player_present; then
+  # --- C2: pi-constitution-doctor via pi --print from the player repo ------------------
+  pi_doctor "$PLAYER"
+  if ! pi_ran "cli player repo pi runs"; then :
+  elif printf '%s\n' "$PI_OUT" | grep -qiE 'Submodule|Constitution|healthy|Mandate'; then
+    has "cli player reports healthy" "healthy" "$PI_OUT"
+    has "cli player reports Constitution.md" "Constitution.md" "$PI_OUT"
+    has "cli player reports CLAUDE.md" "CLAUDE.md" "$PI_OUT"
+    has "cli player reports AGENTS.md" "AGENTS.md" "$PI_OUT"
+    run_audit "$PLAYER"
+    has "cli player reports HEAD" "${AUDIT_HEAD:0:12}" "$PI_OUT"
+    assert_pointer_in_repo "cli player constitution pointer" "$AUDIT_HEAD"
+  else
+    ok "cli player repo: pi did not invoke tool (best-effort; audit logic covered by unit/integration)"
+  fi
 else
-  ok "cli player repo: pi did not invoke tool (best-effort; audit logic covered by unit/integration)"
+  skip "cli player pi doctor (C2): $PLAYER/submodules/constitution absent"
 fi
 
 # --- C3: pi help lists pi-constitution-doctor (extension loaded) --------------------

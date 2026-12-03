@@ -2,9 +2,9 @@
 
 | Field | Value |
 |---|---|
-| Revision | 5 |
+| Revision | 6 |
 | Created | 2026-10-23 |
-| Last modified | 2026-11-17T03:25:18Z |
+| Last modified | 2026-12-02T00:00:00Z |
 | Status | active |
 | Status summary | Task-oriented operating manual: set up, run, read status, calibrate, switch endpoints, turn it off. |
 | Authority | Constitution §11.4.279–§11.4.286. The canonical anchor texts and the scripts govern where this document and they disagree. |
@@ -65,7 +65,7 @@ On a terminal, omit `--non-interactive` and answer the prompts. Both installers 
 
 ## 4. Choosing and adding endpoints
 
-The toolkit ranks endpoints local gateway (priority 10), LAN pins (20), OpenRouter (30), TypeSafe (40). Run `claude-providers sync-jev` to refresh the ranking after changing keys or models; `CMA_JEV_PREFER=<ids>` forces an order.
+The toolkit ranks endpoints TypeSafe (priority 5), OpenRouter (8), local gateway (10), LAN pins (20); cloud first, local as fallback (changed 2026-12-01, J-01; claude_toolkit change awaiting review, so older toolkit pins still rank the other way). With the hotfix the toolkit gate and MCP server cascade down this order when an endpoint fails (402 `out_of_credits`, 429, 401/403, 5xx, timeout, unreachable, no valid answer) and put an endpoint on a cooldown that recovers by itself: 402 5m/15m/1h/6h, 401/403 1h/6h, 429 1m/2m/5m/15m (`endpoint-health.json` in the state directory); `JEV_CASCADE=off` keeps the primary only. Evidence so far is GATE-LOGIC, no live failover run. Run `claude-providers sync-jev` to refresh the ranking after changing keys or models; `CMA_JEV_PREFER=<ids>` forces an order.
 
 ### Local llmctl gateway (loopback)
 
@@ -101,6 +101,18 @@ bash scripts/jev/jev-status.sh --no-validate   # or JEV_STATUS_NO_VALIDATE=1: do
 
 Sections: Mode, Endpoints (as last recorded, not live), Tools (provenance), Thresholds, Evidence log (decision count, kill-switch uses), Endpoint health (per endpoint from the gate's `decisions.jsonl` rows: total, ok = answered with no fallback, last success and last seen in epoch seconds, counts by result; a row with `attempts[]` counts each attempt), Calibration age, Consent (default-on record), Wiring (a PreToolUse hook whose command runs `jev-gate.sh`, decided structurally, see [troubleshooting](troubleshooting.md), in a settings file the toolkit writes: `$CLAUDE_CONFIG_DIR`, `~/.claude-shared`, `~/.claude`, `~/.claude-*`; each file is named), Placement (local profile, verdict, route, lease sets), Bootstrap (stamp, pending and why). Endpoint health reads only rows that name their endpoint; rows without one are counted under `unknown`.
 
+### Banner, periodic line and daily report (J-05, 2026-12-01)
+
+```bash
+bash scripts/jev/jev-banner.sh              # session-start banner (<= 10 lines): active endpoint, mode, per-endpoint state incl. COOLDOWN(<reason>, <n>s left), credits, calibration, local model
+bash scripts/jev/jev-banner.sh --hook-json  # the same as SessionStart additionalContext JSON
+bash scripts/jev/jev-banner.sh --periodic   # ONE line, only when JEV_STATUS_INTERVAL_MIN minutes (default 30) passed or something changed; silent otherwise; reads the credits cache, no network
+bash scripts/jev/jev-report.sh [--date YYYY-MM-DD] [--no-live-credits] [--no-project]   # daily markdown report, mode 0600
+bash scripts/jev/jev-status.sh --live-credits   # also fetches credits (10-minute cache)
+```
+
+Credits: OpenRouter is exact (total, used, remaining, `OUT OF CREDITS`); TypeSafe has no balance API, so it shows `balance UNKNOWN (no API)` plus the tokens logged. The report goes to `${JEV_REPORT_DIR:-~/.local/state/jev/reports}/jev-report-<date>.md` and, inside a governed project whose `docs/qa/` already exists, a copy to `docs/qa/jev-report-<date>.md`. Hook wiring (`scripts/jev/hooks/settings-hooks.json.tmpl`) and the daily report timer (`bash scripts/jev/hooks/install_report_timer.sh`, dry-run; `--apply` installs a systemd user timer) are NOT installed by anything automatically. A real SessionStart run inside a live session is UNCONFIRMED.
+
 ### Default-on wiring (2026-11-12)
 
 With a non-placeholder key in the keys file, every constitution pull runs `bootstrap.sh --non-interactive --default-on`, which wires the hook and MCP server at user level, logs `DEFAULT-ON: ...` with the undo command, and writes `~/.local/state/jev/consent.json`. Opt out: `touch ~/.config/jev/wiring.disabled` or `JEV_WIRING=off`. Undo: claude_toolkit `jev-setup --uninstall`. The bootstrap exits 5 when it detects endpoints but cannot serve (see the bootstrap reference).
@@ -120,6 +132,7 @@ It never runs `llmctl enable`, `disable`, `switch` or `auto`. A model you starte
 ## 6. Shadow mode and enforce mode
 
 - Shadow (`JEV_MODE=shadow`, default): the gate asks the endpoint, logs, and passes everything through.
+- Hosted answers are shadow-only: under `JEV_MODE=enforce` a decision answered by a HOSTED endpoint (anything not loopback/RFC1918/link-local/`.local`/`.lan`) never blocks or forces ask; it passes and is logged shadow, except that the local pattern floor may still force ask. Hosted endpoints receive only an allowlist skeleton of the tool input (shapes, never values), local endpoints the raw head+tail-truncated input (toolkit `jev-gate.sh`, read from code 2026-12-02; the toolkit User Guide wording "no redaction" lags; live evidence UNCONFIRMED).
 - Enforce (`JEV_MODE=enforce`): the gate emits allow/ask/deny. The bootstrap and `register.sh` write `enforce` only when a PROMOTED type, a FRESH detection record with a local llmctl endpoint (id `llmctl-<profile>`, loopback url), a base URL that resolves and is loopback in every place it is stored, and a fresh `require-validated` PASS all hold (re-checked on every run, so a stored `enforce` is downgraded when they stop holding); `jev-status` runs the REAL `llmctl require-validated` (up to 60 s per profile) unless `--no-validate`; UNCONFIRMED lead (operator-relayed results, no committed evidence artifact in this repository; same status as in `governance-guide.md`): on one host on 2026-10-28 `decide-nli`, `decide-laya` and `decide-kev-08b` were reported `pass`, `decide-julia` `fail` and `decide-tiny` `undetermined`; even if confirmed that validates those profiles on that host only (the producing llmctl release is UNCONFIRMED), it is not a promoted question type, so enforcement is still not claimed live; setting the variable by hand skips that check and the gate then uses its own thresholds (`JEV_GATE_THRESHOLD` 0.8 deny, `JEV_RISKY_THRESHOLD` 0.7 ask, or the toolkit's `decisions.lock.json`).
 - Kill-switch: `JEV_GATE=off` passes every call through and records the use in `gate-off.log`.
 - Fail-closed: `JEV_GATE_FAIL=closed` denies when the endpoint is unreachable. Default is fail-open.
@@ -133,6 +146,8 @@ echo 'MAIN_LLM_ALIAS=<alias>' >> ~/.config/jev/env
 bash scripts/jev/jev-calibrate.sh --dry-run      # report only, writes nothing
 bash scripts/jev/jev-calibrate.sh --now --alias <alias>
 ```
+
+Scheduled calibration (J-04): `bash scripts/jev/jev-calibrate-schedule.sh` is a DRY-RUN that prints three systemd user timers: daily (`jev-calibrate.timer`), weekly full (`jev-calibrate-weekly.timer`, sample `JEV_CALIBRATE_WEEKLY_SAMPLE`, default 200) and a 15-minute trigger that runs only when at least `JEV_CALIBRATE_TRIGGER_N` (default 200) new calibratable rows exist. Each run is skipped under host load (cpu PSI, memory PSI, load per CPU). `--apply` installs and enables them; `--status` shows whether they exist; `--uninstall --apply` removes only ours. NOT applied on this host (no jev timers listed by `systemctl --user list-timers`, 2026-12-02): applying waits for review. Manual `jev-calibrate.sh --now` is independent. The gate feeds `calibration-samples.jsonl` (1 in `JEV_CALIBRATION_SAMPLE_N`, default 10, structural skeleton, 0600, rows older than 7 days pruned).
 
 Output: per question type and per (endpoint, model) (`per_endpoint`), `n`, agreement, recommended threshold, promoted or not, with the reason. Thresholds are written atomically to `~/.config/jev/jev-thresholds.json` (mirrored to the evidence dir, `~/.local/state/jev/evidence` by default); the previous file is kept as `jev-thresholds.<epoch>.json`. Rows that lack question text, criteria and state text are counted as skipped and never labeled blind. Today's gate rows lack them; see the limitation in the governance guide. The labeling command can be replaced with `JEV_CALIBRATE_ALIAS_CMD`.
 

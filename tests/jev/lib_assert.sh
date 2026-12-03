@@ -80,8 +80,40 @@ _jev_cleanup_fixtures() {
   local p d
   for p in "${_JEV_FIXTURE_PIDS[@]}"; do [ -n "$p" ] && kill "$p" 2>/dev/null; done
   for p in "${_JEV_FIXTURE_PIDS[@]}"; do [ -n "$p" ] && wait "$p" 2>/dev/null; done
-  for d in "${_JEV_FIXTURE_DIRS[@]}"; do [ -n "$d" ] && [ -d "$d" ] && rm -rf -- "$d"; done
+  for d in "${_JEV_FIXTURE_DIRS[@]}"; do _jev_rm_fixture_dir "$d"; done
   return 0
+}
+
+# _JEV_REAL_HOME — the HOME of the process that sourced this library, captured BEFORE any make_fixture_env re-points HOME
+# at a sandbox ($T/home; $T is then an ancestor of the fake HOME and must stay removable, the real home must not).
+_JEV_REAL_HOME="${HOME:-}"
+# _jev_rm_fixture_dir <path> — the ONLY place this library deletes recursively (constitution §11.4.287). Removes <path> only
+# when ALL hold, otherwise skips it with a warning on stderr and returns 0 (cleanup never fails the test):
+#   - non-empty, absolute, an existing directory that is not a symlink;
+#   - after `readlink -m` resolution: not "/", not the real home or an ancestor of it, and STRICTLY below one of the temp
+#     roots (${TMPDIR:-/tmp}, /tmp, /var/tmp) - a fixture dir is always a `mktemp -d` child, so anything else is a stray.
+# Same rule set as scripts/lib/safe_rm.sh (safe_rm_rf), inlined because that helper refuses an ancestor of the CURRENT
+# $HOME and every fixture root is exactly that once make_fixture_env has run.
+_jev_rm_fixture_dir() {
+  local d="${1:-}" r root ok=0 h
+  [ -n "$d" ] || return 0
+  case "$d" in /*) ;; *) echo "jev cleanup: refusing non-absolute fixture path [$d]" >&2; return 0 ;; esac
+  [ -d "$d" ] && [ ! -L "$d" ] || return 0
+  r="$(readlink -m -- "$d" 2>/dev/null)"
+  if [ -z "$r" ] || [ "$r" = "/" ]; then echo "jev cleanup: refusing root/unresolvable fixture path [$d]" >&2; return 0; fi
+  if [ -n "$_JEV_REAL_HOME" ]; then
+    h="$(readlink -m -- "$_JEV_REAL_HOME" 2>/dev/null)"
+    if [ -n "$h" ] && { [ "$r" = "$h" ] || case "$h" in "$r"/*) true ;; *) false ;; esac; }; then
+      echo "jev cleanup: refusing home dir or ancestor of it [$d]" >&2; return 0
+    fi
+  fi
+  for root in "${TMPDIR:-/tmp}" /tmp /var/tmp; do
+    root="$(readlink -m -- "$root" 2>/dev/null)"
+    [ -n "$root" ] && [ "$root" != "/" ] || continue
+    case "$r" in "$root"/?*) ok=1; break ;; esac
+  done
+  if [ "$ok" -ne 1 ]; then echo "jev cleanup: refusing fixture path outside the temp roots [$d]" >&2; return 0; fi
+  rm -rf -- "${r:?}"
 }
 
 # make_fixture_env <name> — sandboxed HOME, stubs on PATH, deterministic clock.

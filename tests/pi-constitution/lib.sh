@@ -36,6 +36,23 @@ check() { local d="$1"; shift; if "$@"; then ok "$d"; else nok "$d"; fi; }
 eq() { if [ "$2" = "$3" ]; then ok "$1"; else nok "$1 (expected [$2] got [$3])"; fi; }
 has() { case "$3" in *"$2"*) ok "$1";; *) nok "$1 (missing [$2] in: $(printf '%s' "$3" | head -c 600))";; esac; }
 hasnt() { case "$3" in *"$2"*) nok "$1 (unexpected [$2])";; *) ok "$1";; esac; }
+# skip DESC — honest SKIP-with-reason (canon §11.4.3): printed, never counted as a pass or a failure.
+skip() { T_SKIP=$((${T_SKIP:-0}+1)); printf '  skip %s\n' "$*"; }
+# player_present — the external ground-truth project (default $PLAYER) is checked out with a constitution submodule.
+player_present() { [ -d "$PLAYER/submodules/constitution" ]; }
+# pointer_in_this_repo SHA — 0 iff SHA is a full 40-hex id of a COMMIT object that exists in THIS repository.
+# The external project's constitution pointer moves with every pull, so a test must never pin a literal hash;
+# the invariant that stays true is "the pointer references a commit this repository actually has".
+pointer_in_this_repo() {
+  local sha="${1:-}"
+  [[ "$sha" =~ ^[0-9a-f]{40}$ ]] || return 1
+  git -C "$REPO" cat-file -e "${sha}^{commit}" 2>/dev/null
+}
+# assert_pointer_in_repo DESC SHA — pass iff pointer_in_this_repo SHA.
+assert_pointer_in_repo() {
+  if pointer_in_this_repo "${2:-}"; then ok "$1 (${2:0:12} exists in this repo)"
+  else nok "$1 (pointer [${2:-<empty>}] is not a commit of this repo)"; fi
+}
 finish() { printf '%s: PASS %d FAIL %d\n' "$T_NAME" "$T_PASS" "$T_FAIL"; [ "$T_FAIL" -eq 0 ]; }
 
 new_sandbox() {
@@ -177,11 +194,36 @@ assert_unhealthy_audit() {
 # NOTE: pi's LLM may or may not invoke the tool; this is best-effort only.
 pi_doctor() {
   local cwd="${1:-$SB}"
-  local raw rc
-  raw="$(cd "$cwd" && timeout 30 "$PI" --print --no-session "Run the pi-constitution-doctor tool and report the Constitution governance audit results." </dev/null 2>&1)"
+  local raw rc t0 t1
+  PI_BOUND_USED="${PI_BOUND:-30}"   # seconds; PI_BOUND overrides so the timeout path is testable (test_lib_pi_ran.sh)
+  t0="$(date +%s%N)"
+  raw="$(cd "$cwd" && timeout -k 5 "$PI_BOUND_USED" "$PI" --print --no-session "Run the pi-constitution-doctor tool and report the Constitution governance audit results." </dev/null 2>&1)"
   rc=$?
+  t1="$(date +%s%N)"
   PI_RC=$rc
+  PI_ELAPSED_MS=$(( (t1 - t0) / 1000000 ))   # observed wall time: what separates a real timeout from an instant kill
   PI_OUT="$raw"
+}
+
+# pi_ran DESC — after pi_doctor: 0 iff pi finished within its bound with exit 0 (records an ok).
+# rc 124 (timeout) / 137 (SIGKILL after -k) mean "timed out" ONLY if the observed elapsed time actually reached the
+# bound: then it is a SKIP-with-reason (§11.4.3) — the pi leg is a best-effort live-LLM call, a slow or loaded host
+# says nothing about the audit logic, and partial output must not be asserted on (returns 1 so the caller skips the
+# dependent assertions). The SAME rc well under the bound is a CRASH (OOM killer / external kill) and is a FAIL with
+# the real reason — never a SKIP with a false one (§11.4.201(1)). Any other non-zero rc is a FAIL.
+pi_ran() {
+  local bound="${PI_BOUND_USED:-30}" el="${PI_ELAPSED_MS:-0}" tol=500
+  case "${PI_RC:-}" in
+    0) ok "$1"; return 0 ;;
+    124|137)
+      if [ "$el" -ge $(( bound * 1000 - tol )) ]; then
+        skip "$1: pi did not answer within ${bound}s under load (timeout rc $PI_RC after ${el}ms; best-effort LLM leg, not a verdict on the audit logic)"
+      else
+        nok "$1 (pi was killed by a signal after only ${el}ms, far below its ${bound}s bound, rc $PI_RC: crash/OOM-kill/external kill, not a timeout)"
+      fi
+      return 1 ;;
+    *) nok "$1 (expected [0] got [${PI_RC:-unset}])"; return 1 ;;
+  esac
 }
 
 # clean_pi_output RAW — strips pi notification noise, ANSI escapes, OSC sequences, preamble.

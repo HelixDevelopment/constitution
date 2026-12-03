@@ -1,0 +1,302 @@
+#!/usr/bin/env node
+// Test for the Constitution self-detection predicate shipped in
+// pi-constitution.ts.
+//
+// HOW THIS RUNS WITHOUT A BUILD: the plugin is a Pi TypeScript extension with
+// runtime imports (@sinclair/typebox, @earendil-works/pi-coding-agent) that are
+// not resolvable from this directory, so the module cannot simply be imported.
+// Instead the detection predicate lives inside explicit
+//   // >>> pi-constitution:detection BEGIN ... // <<< pi-constitution:detection END
+// markers, is written as plain JS (no type syntax), and this test extracts that
+// region from the real shipped file verbatim and instantiates it. The test
+// therefore exercises the shipped logic, not a re-implementation, and cannot
+// silently drift from it.
+//
+// A control needle (§11.4.273) asserts the extracted region is non-trivial and
+// actually contains the four closed-set state literals, so "nothing extracted"
+// can never read as "all cases passed".
+//
+// Run: node plugins/pi-constitution/detect.test.mjs
+import assert from "node:assert/strict"
+import { execFileSync } from "node:child_process"
+import fs from "node:fs"
+import os from "node:os"
+import path from "node:path"
+import { fileURLToPath } from "node:url"
+
+const HERE = path.dirname(fileURLToPath(import.meta.url))
+const SHIPPED = path.join(HERE, "pi-constitution.ts")
+const USER_COPY = path.join(os.homedir(), ".pi/agent/extensions/pi-constitution.ts")
+const REPO_ROOT = path.resolve(HERE, "..", "..")
+
+const BEGIN = "// >>> pi-constitution:detection BEGIN"
+const END = "// <<< pi-constitution:detection END"
+
+function extractPredicate(source) {
+  const start = source.indexOf(BEGIN)
+  const end = source.indexOf(END)
+  assert.ok(start >= 0, `marker BEGIN missing from ${SHIPPED}`)
+  assert.ok(end > start, `marker END missing from ${SHIPPED}`)
+  return source.slice(start + BEGIN.length, end)
+}
+
+function loadPredicate() {
+  const source = fs.readFileSync(SHIPPED, "utf8")
+  const region = extractPredicate(source)
+
+  // Control needle: the region must be real and must contain every closed-set
+  // state literal, so a truncated/empty extraction fails loudly.
+  assert.ok(region.length > 1500, `extracted predicate suspiciously small: ${region.length} bytes`)
+  for (const needle of ['"self"', "submodule:", "legacy:", '"missing"', "function detectConstitution", "function constitutionSummary", "function constitutionDiagnosisLine"]) {
+    assert.ok(region.includes(needle), `control needle missing from extracted region: ${needle}`)
+  }
+
+  const factory = new Function(`${region}\nreturn { detectConstitution, constitutionSummary, constitutionDiagnosisLine, DETECT_ANCHOR_MIN }`)
+  return factory()
+}
+
+// Real-filesystem io adapter (no mocks: every probe hits the real OS).
+function realIo() {
+  return {
+    fileExists: async (p) => {
+      try {
+        return fs.statSync(p).isFile()
+      } catch {
+        return false
+      }
+    },
+    pathExists: async (p) => {
+      try {
+        fs.lstatSync(p)
+        return true
+      } catch {
+        return false
+      }
+    },
+    gitToplevel: async (root) => {
+      try {
+        const out = execFileSync("git", ["-C", root, "rev-parse", "--show-toplevel"], {
+          encoding: "utf8",
+          stdio: ["ignore", "pipe", "ignore"],
+        }).trim()
+        return out === "" ? null : out
+      } catch {
+        return null
+      }
+    },
+    samePath: async (a, b) => {
+      const real = (p) => {
+        try {
+          return fs.realpathSync(p)
+        } catch {
+          return p
+        }
+      }
+      return real(a) === real(b)
+    },
+    countMatchedLines: async (p, needle) => {
+      try {
+        const out = execFileSync("grep", ["-c", "-F", "--", needle, p], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] })
+        const n = Number.parseInt(out.trim(), 10)
+        return Number.isFinite(n) ? n : 0
+      } catch (err) {
+        // grep exits 1 with "0" on no match
+        const s = String(err.stdout ?? "").trim()
+        const n = Number.parseInt(s, 10)
+        return Number.isFinite(n) ? n : 0
+      }
+    },
+  }
+}
+
+const TRIAD = ["Constitution.md", "CLAUDE.md", "AGENTS.md"]
+
+function writeTriad(dir) {
+  fs.mkdirSync(dir, { recursive: true })
+  const anchorLine = "anchor §11.4.35 sample line\n"
+  for (const f of TRIAD) fs.writeFileSync(path.join(dir, f), `# ${f} — canonical\n${anchorLine.repeat(5)}`)
+  fs.writeFileSync(path.join(dir, "constitution_index.yaml"), "schema_version: 1\n")
+}
+
+function gitInit(dir) {
+  execFileSync("git", ["-C", dir, "init", "-q"], { stdio: "ignore" })
+  execFileSync("git", ["-C", dir, "config", "user.email", "t@t"], { stdio: "ignore" })
+  execFileSync("git", ["-C", dir, "config", "user.name", "t"], { stdio: "ignore" })
+}
+
+const results = []
+function record(name, fn) {
+  return (async () => {
+    try {
+      const note = await fn()
+      results.push({ name, ok: true, note })
+      console.log(`PASS ${name}${note ? ` :: ${note}` : ""}`)
+    } catch (err) {
+      results.push({ name, ok: false, note: String(err.message ?? err) })
+      console.log(`FAIL ${name} :: ${err.message ?? err}`)
+    }
+  })()
+}
+
+const { detectConstitution, constitutionSummary, constitutionDiagnosisLine } = loadPredicate()
+const io = realIo()
+const tmp = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), "pi-constitution-detect-"))
+process.on("exit", () => {
+  try {
+    fs.rmSync(tmp, { recursive: true, force: true })
+  } catch {}
+})
+
+// (a) The Constitution repository itself => self, no warning.
+await record("a/self: repo root detects as self and emits no warning", async () => {
+  const d = await detectConstitution(REPO_ROOT, io)
+  assert.equal(d.state, "self", `expected self, got ${d.state}`)
+  assert.equal(d.path, REPO_ROOT)
+  const line = constitutionDiagnosisLine(d)
+  const summary = constitutionSummary(d)
+  assert.equal(line, `pi-constitution: state=self path=${REPO_ROOT}`)
+  assert.equal(summary, `Constitution: self (canonical root at ${REPO_ROOT})`)
+  // The historical false alarm must be gone from BOTH strings.
+  for (const s of [line, summary]) {
+    assert.ok(!/not found|not present|Proceed anyway|missing/i.test(s), `alarm wording leaked: ${s}`)
+  }
+  return `${line} | ${summary} | evidence git-root=${d.evidence.isGitRoot} anchor-lines=${d.evidence.anchorCount} index=${d.evidence.hasIndex}`
+})
+
+// (b) Consumer with a real submodule binding => submodule:<path>.
+await record("b/submodule: consumer with bound submodule triad", async () => {
+  const proj = path.join(tmp, "consumer-submodule")
+  fs.mkdirSync(proj, { recursive: true })
+  writeTriad(path.join(proj, "submodules", "constitution"))
+  const d = await detectConstitution(proj, io)
+  const expected = `submodule:${proj}/submodules/constitution`
+  assert.equal(d.state, expected, `expected ${expected}, got ${d.state}`)
+  assert.equal(constitutionDiagnosisLine(d), `pi-constitution: state=${expected} path=${proj}/submodules/constitution`)
+  return constitutionDiagnosisLine(d)
+})
+
+// (c) Nothing bound => missing, wording unchanged.
+await record("c/missing: empty project keeps the historical warning wording", async () => {
+  const proj = path.join(tmp, "consumer-empty")
+  fs.mkdirSync(proj, { recursive: true })
+  const d = await detectConstitution(proj, io)
+  assert.equal(d.state, "missing")
+  assert.equal(d.path, null)
+  const summary = constitutionSummary(d)
+  const expected = `Constitution submodule not found at ${proj}/submodules/constitution. Run: git submodule update --init submodules/constitution`
+  assert.equal(summary, expected, `wording changed: ${summary}`)
+  assert.equal(constitutionDiagnosisLine(d), `pi-constitution: state=missing path=${proj}/submodules/constitution`)
+  return summary
+})
+
+// (d) A directory that merely CONTAINS the governance files but is not a git
+//     work-tree root is NOT self.
+await record("d/not-self-no-git: triad + index without being a git root", async () => {
+  const dir = path.join(tmp, "not-a-git-root")
+  writeTriad(dir) // full triad + constitution_index.yaml, deliberately no git init
+  const d = await detectConstitution(dir, io)
+  assert.notEqual(d.state, "self", "non-git directory was wrongly accepted as self")
+  assert.equal(d.state, "missing")
+  assert.equal(d.evidence.rootTriad, true)
+  assert.equal(d.evidence.isGitRoot, false)
+  assert.equal(d.evidence.toplevel, null)
+  return `state=${d.state} rootTriad=${d.evidence.rootTriad} isGitRoot=${d.evidence.isGitRoot}`
+})
+
+// (d2) Only a lone Constitution.md (no triad, no git) is not self either.
+await record("d2/not-self-lone-file: only Constitution.md present", async () => {
+  const dir = path.join(tmp, "lone-file")
+  fs.mkdirSync(dir, { recursive: true })
+  fs.writeFileSync(path.join(dir, "Constitution.md"), "# stub\n§11.4.35\n")
+  const d = await detectConstitution(dir, io)
+  assert.equal(d.state, "missing")
+  assert.equal(d.evidence.rootTriad, false)
+  return `state=${d.state} rootTriad=${d.evidence.rootTriad}`
+})
+
+// (e) Legacy layout is accepted, and the submodule layout wins when both exist.
+await record("e/legacy: consumer binding constitution/ (legacy layout)", async () => {
+  const proj = path.join(tmp, "consumer-legacy")
+  fs.mkdirSync(proj, { recursive: true })
+  writeTriad(path.join(proj, "constitution"))
+  const d = await detectConstitution(proj, io)
+  assert.equal(d.state, `legacy:${proj}/constitution`)
+  return constitutionDiagnosisLine(d)
+})
+
+await record("e2/preference: submodule layout preferred over legacy", async () => {
+  const proj = path.join(tmp, "consumer-both")
+  fs.mkdirSync(proj, { recursive: true })
+  writeTriad(path.join(proj, "constitution"))
+  writeTriad(path.join(proj, "submodules", "constitution"))
+  const d = await detectConstitution(proj, io)
+  assert.equal(d.state, `submodule:${proj}/submodules/constitution`)
+  return `both present -> ${d.state}`
+})
+
+// (f) Anti-false-self: a CONSUMER that carries its own root triad must not be
+//     mistaken for the canon, even when it is a git root with a large
+//     Constitution.md — the binding veto decides.
+await record("f/veto: consumer git root with root triad + big canon-like file is NOT self", async () => {
+  const proj = path.join(tmp, "consumer-bigtriad")
+  writeTriad(proj)
+  gitInit(proj)
+  // Canon-like corpus: enough anchor-bearing lines to pass the corpus threshold.
+  fs.writeFileSync(
+    path.join(proj, "Constitution.md"),
+    `# consumer copy\n${"§11.4.35 reference line\n".repeat(900)}`,
+  )
+  writeTriad(path.join(proj, "submodules", "constitution"))
+  const d = await detectConstitution(proj, io)
+  assert.equal(d.evidence.isGitRoot, true)
+  assert.ok(d.evidence.anchorCount >= 500, `anchorCount ${d.evidence.anchorCount} below threshold`)
+  assert.notEqual(d.state, "self", "consumer with a binding was wrongly accepted as self")
+  assert.equal(d.state, `submodule:${proj}/submodules/constitution`)
+  return `state=${d.state} anchorCount=${d.evidence.anchorCount} (binding veto held)`
+})
+
+// (g) Guard on the git-root requirement: a SUBDIRECTORY of a repo holding the
+//     triad is not the repository root.
+await record("g/not-self-subdir: triad in a subdirectory of a git repo", async () => {
+  const proj = path.join(tmp, "repo-with-subdir")
+  fs.mkdirSync(proj, { recursive: true })
+  gitInit(proj)
+  const sub = path.join(proj, "nested")
+  writeTriad(sub)
+  const d = await detectConstitution(sub, io)
+  assert.notEqual(d.state, "self", "subdirectory was wrongly accepted as self")
+  assert.equal(d.evidence.isGitRoot, false)
+  return `toplevel=${d.evidence.toplevel} isGitRoot=${d.evidence.isGitRoot} state=${d.state}`
+})
+
+// (h) The two shipped copies stay in step (marker region byte-identical).
+await record("h/copies-in-step: plugin copy and user-level copy share the predicate", async () => {
+  if (!fs.existsSync(USER_COPY)) return "SKIP (no user-level copy on this host)"
+  const a = extractPredicate(fs.readFileSync(SHIPPED, "utf8"))
+  const b = extractPredicate(fs.readFileSync(USER_COPY, "utf8"))
+  assert.equal(a, b, "detection predicate region drifted between the two extension copies")
+  return `identical across ${SHIPPED} and ${USER_COPY}`
+})
+
+// (i) THE PRODUCTION FAILURE THAT KEPT FIRING (2026-12-03). The `git rev-parse`
+//     probe can fail (permission gate, missing git, symlinked path) while the
+//     root plainly IS the canon. The structural `.git`-entry fallback must keep
+//     the state at `self`, so no "missing" confirm is ever shown inside the canon.
+await record("i/self-with-broken-git-probe: .git entry rescues self detection", async () => {
+  const proj = path.join(tmp, "repo-broken-git")
+  writeTriad(proj)
+  gitInit(proj)
+  const brokenIo = {
+    ...io,
+    gitToplevel: async () => null,   // the git subprocess fails
+    samePath: async () => false,     // and path normalisation disagrees
+  }
+  const d = await detectConstitution(proj, brokenIo)
+  assert.equal(d.state, "self", "self was lost when the git subprocess failed")
+  assert.equal(d.evidence.gitRootSource, ".git-entry", "fallback provenance not recorded")
+  return `state=${d.state} gitRootSource=${d.evidence.gitRootSource}`
+})
+
+const failed = results.filter((r) => !r.ok)
+console.log(`\n${results.length - failed.length}/${results.length} passed`)
+process.exit(failed.length === 0 ? 0 : 1)

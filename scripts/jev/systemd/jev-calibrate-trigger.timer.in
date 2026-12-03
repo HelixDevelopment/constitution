@@ -1,0 +1,10 @@
+# managed-by: jev-calibrate-schedule.sh
+[Unit]
+Description=Jev sample-size calibration trigger check
+
+[Timer]
+OnBootSec=10min
+OnUnitActiveSec=15min
+
+[Install]
+WantedBy=timers.target

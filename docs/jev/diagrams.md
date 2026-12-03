@@ -129,7 +129,7 @@ stateDiagram-v2
 
 ## Failover and placement sequence (2026-11-12)
 
-How one decision reaches an endpoint after the S3/S4 changes. The ordered list is the endpoint cache (lower priority first): the local gateway at 10 when a lease is held, then the hosted entries (OpenRouter 30, TypeSafe 40 on the reference host). Whether a failed call moves on to the next entry is decided by the claude_toolkit gate and MCP server, which this repository does not ship; the constitution writes the cache entry, the placement record and the probe classes. Measured 2026-11-12 (T4): a session pinned to OpenRouter (`CMA_JEV_ENDPOINT_ID`) got 402, logged `fallback: endpoint_error` and allowed the call fail-open WITHOUT trying TypeSafe, so the failover branch below is the intended order, not a shown behaviour.
+How one decision reaches an endpoint after the S3/S4 changes and the 2026-12-01 hotfix. The ordered list is the endpoint cache (lower priority first): TypeSafe 5, OpenRouter 8, then the local gateway at 10 when a lease is held, then LAN pins 20 (J-01; the toolkit code is in its working tree and under review, so a toolkit pin older than the hotfix still ranks local first). The toolkit gate (`jev-gate.sh`) and MCP server (`jev_mcp.py`), which this repository does not ship, classify each hop result (`out_of_credits` for HTTP 402, `rate_limited` 429, `auth_rejected` 401/403, `server_error` 5xx, `timeout`, `unreachable`, `tls_untrusted`, `endpoint_error` for a 2xx that carries no valid answer), cascade to the next hop, and put an endpoint on a cooldown after `out_of_credits` (5m/15m/1h/6h), `auth_rejected` (1h/6h) or `rate_limited` (1m/2m/5m/15m), recorded without key material in `endpoint-health.json` in the state directory; other classes cascade for that call only (read from toolkit `scripts/jev-gate.sh`, 2026-12-02; evidence class GATE-LOGIC, no live failover run is claimed here). A HOSTED answer never enforces: under `JEV_MODE=enforce` it passes (logged shadow) unless the local pattern floor says ask. The constitution writes the cache entry, the placement record and the probe classes. Measured 2026-11-12 (T4), before the hotfix: a session pinned to OpenRouter got 402, logged `fallback: endpoint_error` and allowed the call fail-open WITHOUT trying TypeSafe; the cascade below is the hotfix behaviour read from code, UNCONFIRMED live.
 
 ```mermaid
 sequenceDiagram
@@ -139,9 +139,9 @@ sequenceDiagram
   participant L as llmctl
   participant K as Endpoint cache
   participant G as Toolkit gate / MCP
-  participant E1 as llmctl-local (priority 10)
-  participant E2 as OpenRouter (30)
-  participant E3 as TypeSafe (40)
+  participant E1 as TypeSafe (priority 5)
+  participant E2 as OpenRouter (8)
+  participant E3 as llmctl-local (10)
   S->>P: acquire <holder> --pid <pid>
   P->>L: capacity --json (bounded)
   opt an existing set whose holders were all reaped, constitution-started, and whose own unit is degraded or gone
@@ -155,14 +155,14 @@ sequenceDiagram
     P-->>S: rc 5, placement route cloud (key present) or none
   end
   S->>G: gated tool call
-  G->>K: read ordered endpoints
+  G->>K: read ordered endpoints (skip those on cooldown)
   G->>E1: decision request
-  alt 2xx
+  alt 2xx with a valid answer
     E1-->>G: typed answer
-  else non-2xx or unreachable (failover NOT shown live; T4 pinned session failed open)
+  else 402 out_of_credits / 429 / 401 / 403 / 5xx / timeout / unreachable / no valid answer (cooldown set for 402, 429, 401, 403)
     G->>E2: decision request
-    alt 402 no_credit / 429 / error
-      G->>E3: decision request
+    alt same failure classes
+      G->>E3: decision request (local endpoint)
       E3-->>G: typed answer (2xx)
     end
   end

@@ -1,0 +1,8 @@
+[Unit]
+Description=Jev decision-layer daily report (J-05)
+
+[Service]
+Type=oneshot
+Environment=JEV_REPORT_NO_PROJECT=1
+ExecStart=/usr/bin/env bash @JEV_REPORT_SCRIPT@
+Nice=10

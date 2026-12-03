@@ -53,7 +53,7 @@ cap() { # cap <file> — every field the §11.4.291(C) table requires (decide-a,
      profiles:{"decide-a":{verdict:"fits", verdict_class:"fits", running:false, threads:3, reasons:[], headroom:{footprint_mb:1000}},
                "decide-b":{verdict:"fits", verdict_class:"fits", running:false, threads:3, reasons:[], headroom:{footprint_mb:1000}}}}' > "$1"
 }
-TRD="$(mktemp -d)"; NTRACE=0
+TRD="$(mktemp -d)"; NTRACE=0; _JEV_FIXTURE_DIRS+=("$TRD")   # TMP-LEAK-02: trace dir was never removed
 case "$TRD" in "${TMPDIR:-/tmp}"/*) ;; *) echo "FATAL: trace dir outside TMPDIR ($TRD)" >&2; exit 2 ;; esac
 LOCKHELD_TOTAL=0
 count_lockheld() { local n=0; [ -n "${STUB_LOG:-}" ] && [ -f "$STUB_LOG/llmctl.log" ] && n="$(grep -c '^LOCKHELD' "$STUB_LOG/llmctl.log" || true)"; LOCKHELD_TOTAL=$((LOCKHELD_TOTAL + ${n:-0})); }
@@ -101,9 +101,9 @@ gated() { # gated <gate-dir> <gate-at> <kill-at> <out-prefix> [NAME=value ...] -
   local -a envs=()
   while [ "$#" -gt 0 ] && [ "$1" != -- ]; do envs+=("$1"); shift; done
   shift
-  mkdir -p "$d"
+  mkdir -p "$d" "$d/tmp"   # TMP-LEAK-02: a SIGKILLed jev-place cannot run its EXIT trap; its mktemp dirs land in $d/tmp, removed with the fixture dir
   # shellcheck disable=SC2030
-  ( export PATH="$GATEBIN:$PATH" FLOCK_GATE_DIR="$d" FLOCK_GATE_AT="$at" FLOCK_GATE_KILL_AT="$kat" JEV_LOCK_TIMEOUT=10
+  ( export TMPDIR="$d/tmp" PATH="$GATEBIN:$PATH" FLOCK_GATE_DIR="$d" FLOCK_GATE_AT="$at" FLOCK_GATE_KILL_AT="$kat" JEV_LOCK_TIMEOUT=10
     exec env "${envs[@]}" "$PLACE" "$@" > "$o.out" 2> "$o.err" ) &
   GPID=$!; jev_track_pid "$GPID"
 }
@@ -191,7 +191,8 @@ cleanup_row() { # the R13-1 cleanup: releases, an acquire that runs every owed s
 
 # ---- R14-1 (R13-B1): the starter is SIGKILLed while its start is in flight ---------------------------------------------
 fresh; monoset "$M0"; live_proc; SG="$T/sg"; mkdir -p "$SG"; : > "$T/c.err"
-( export JEV_PLACE_PROFILES=decide-a PLACE_START_GATE="$SG"; exec "$PLACE" acquire sA > "$T/a.out" 2> "$T/a.err" ) &
+mkdir -p "$T/tmpA"   # TMP-LEAK-02: A is SIGKILLed below, its EXIT trap cannot run; its mktemp dir lands in $T/tmpA (removed with $T)
+( export TMPDIR="$T/tmpA" JEV_PLACE_PROFILES=decide-a PLACE_START_GATE="$SG"; exec "$PLACE" acquire sA > "$T/a.out" 2> "$T/a.err" ) &
 AP=$!; jev_track_pid "$AP"
 if wait_file "$SG/reached.start.decide-a" 1200; then
   cp1="$(L '.start_intents["decide-a"].child.pid')"; cps1="$(L '.start_intents["decide-a"].child.pid_start')"
