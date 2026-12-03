@@ -24,20 +24,47 @@
 # truncated download executes nothing. Classification: universal (§11.4.17).
 set -euo pipefail
 
+# m2: a TERM / INT that reaches this script is forwarded to the running setup.sh, and the private temp directory (the downloaded setup.sh)
+# is removed on every way out, signal included. Only a plain pid greater than 1 is ever signalled (section 11.4.263).
+HI_TMPD=""; HI_CHILD=""
+hi_cleanup() { if [ -n "$HI_TMPD" ]; then rm -f -- "${HI_TMPD:?}/setup.sh"; rmdir -- "${HI_TMPD:?}" 2>/dev/null || true; HI_TMPD=""; fi; }
+hi_on_signal() {
+  local c="$HI_CHILD"
+  trap '' INT TERM
+  case "$c" in ''|*[!0-9]*|0|1) ;; *) kill -TERM "$c" 2>/dev/null || true; wait "$c" 2>/dev/null || true ;; esac
+  hi_cleanup
+  exit "$1"
+}
+# hi_run SCRIPT ARGS... — run setup.sh as a waited-for child (so a forwarded signal can reach it); sets HI_RC
+HI_RC=0
+hi_run() {
+  local s="$1"; shift
+  HI_RC=0
+  HELIX_SETUP_INTERNAL_MODE=bootstrap bash "$s" "$@" </dev/null &
+  HI_CHILD=$!
+  wait "$HI_CHILD" || HI_RC=$?
+  HI_CHILD=""
+}
+
 hi_forward_main() {
   [ "${1:-}" = "__HELIX_INSTALL_RUN__" ] || { printf 'install.sh: refusing to run without the entry sentinel (truncated script); nothing was done\n' >&2; return 64; }
   shift
   local src="${BASH_SOURCE[0]:-}" dir="" base tmpd rc=0 dl
+  trap 'hi_on_signal 130' INT
+  trap 'hi_on_signal 143' TERM
+  # n2: a bare shell name is what stdin-fed shells may report; a file of that name in the cwd is not this script
+  case "$src" in bash|sh|dash|-bash|-sh) src="" ;; esac
   if [ -n "$src" ] && [ -f "$src" ]; then
     dir="$(cd "$(dirname "$src")" && pwd)"
     if [ -f "$dir/setup.sh" ]; then
-      HELIX_SETUP_INTERNAL_MODE=bootstrap bash "$dir/setup.sh" "$@" </dev/null || rc=$?
-      return "$rc"
+      hi_run "$dir/setup.sh" "$@"
+      return "$HI_RC"
     fi
   fi
   base="${HELIX_SETUP_BASE_URL:-https://raw.githubusercontent.com/HelixDevelopment/HelixConstitution/main/scripts}"
   base="${base%/}"
   tmpd="$(mktemp -d "${TMPDIR:-/tmp}/helix-setup.XXXXXX")" || { printf 'install.sh: cannot create a temporary directory\n' >&2; return 67; }
+  HI_TMPD="$tmpd"
   dl="$tmpd/setup.sh"
   if command -v curl >/dev/null 2>&1; then curl -fsSL --retry 2 --connect-timeout 15 -o "$dl" "$base/setup.sh" </dev/null || rc=$?
   elif command -v wget >/dev/null 2>&1; then wget -q -O "$dl" "$base/setup.sh" </dev/null || rc=$?
@@ -46,13 +73,12 @@ hi_forward_main() {
      || [ "$(tail -n 1 "$dl" 2>/dev/null | cut -c1-24)" != "# __HELIX_SETUP_SH_END__" ] \
      || ! bash -n "$dl" 2>/dev/null; then
     printf 'install.sh: download of %s/setup.sh failed or is incomplete; nothing was run\n' "$base" >&2
-    rm -f -- "${dl:?}"; rmdir -- "${tmpd:?}" 2>/dev/null || true
+    hi_cleanup
     return 67
   fi
-  rc=0
-  HELIX_SETUP_INTERNAL_MODE=bootstrap bash "$dl" "$@" </dev/null || rc=$?
-  rm -f -- "${dl:?}"; rmdir -- "${tmpd:?}" 2>/dev/null || true
-  return "$rc"
+  hi_run "$dl" "$@"
+  hi_cleanup
+  return "$HI_RC"
 }
 
 # One compound command: a cut anywhere inside it is a syntax error, so nothing partial ever runs.

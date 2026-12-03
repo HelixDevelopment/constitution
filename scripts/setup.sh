@@ -191,13 +191,15 @@ Run it from anywhere inside the git project you want to bind to the Constitution
   3. wires the git hooks (the constitution'"'"'s own scripts/setup.sh) and creates helix-deps.yaml if missing;
   4. creates the agent files CLAUDE.md / AGENTS.md / QWEN.md / GEMINI.md (or the constitution'"'"'s agent_carriers.list) in the
      project root when missing, or adds the inheritance block at the TOP of an existing one that has none (after a
-     leading BOM; nothing is overwritten or lost; a symlinked file is never rewritten); only files setup wrote are staged;
+     leading BOM; nothing is overwritten or lost; a stale block whose pointer does not resolve is replaced; a symlinked file is never
+     rewritten); only files setup wrote are staged (plus the constitution gitlink, and only when .gitmodules declares that path);
   5. validates everything and prints a verdict;
   6. only after a successful verdict: CodeGraph init/sync through <constitution>/scripts/codegraph/codegraph_safe.sh (when
-     codegraph is installed; stock codegraph init/sync is never run) and `lumen index .` (when lumen is installed).
-     Indexing problems are warnings.
-It never pushes, never commits and never forces anything. It deletes nothing that was already there; only when an install it just
-started fails half-way does it remove exactly what that run added (the half-added submodule entry), so a retry starts clean.
+     codegraph is installed, run with --wait so its own result is read; stock codegraph init/sync is never run) and `lumen index .`
+     (when lumen is installed, and never while a detached codegraph indexer is still running). Indexing problems are warnings.
+It never pushes, never commits and never forces anything. It deletes nothing that was already there and never adds a submodule over an existing path; only when an install it just
+started fails half-way does it remove exactly what that run created (the half-added submodule entry), so a retry starts clean.
+Content it brings in is checked to be the Helix Constitution before any of its scripts runs; if it is not, the install that run made is undone.
 
 Flags (also `--flag=value`):
   --dir DIR, --project-root DIR   project to bind (default: the current directory; its git root is used)
@@ -213,7 +215,7 @@ Flags (also `--flag=value`):
   --skip-nested                   do not initialise the mandatory nested submodules
   --with-third-party              also initialise third-party nested submodules (default: only own-org ones)
   --no-index                      never run codegraph / lumen
-  --index-timeout SEC             time limit for each indexing command (default: none)
+  --index-timeout SEC             time limit for each indexing command, the wait for a detached codegraph run included (default: none)
   --not-constitution-repo         the project has its own Constitution.md and is not the constitution repository
   --dry-run                       inspect and print the plan; change nothing
   --yes, --non-interactive        accepted for compatibility: setup never asks a question
@@ -521,6 +523,7 @@ hs_block_for() { # NAME SUBREL
 # carrier of this project that inherits, it is SKIPPED (symlink-ok, with a warning), otherwise it FAILS. A leading UTF-8 BOM
 # stays the first bytes of the file; the block goes right after it (S12). Everything after the block is the original bytes
 # (mixed CRLF/LF included). Only a file setup wrote and that carries no other pending edits is staged (S8).
+HS_TMPFILE=""
 hs_write_carrier() {
   local root="$1" sub="$2" name="$3" f="$1/$3" tmp mode tgt c bom=0 tracked=0 dirty=0 created=0 rng sb=0 se=0 stale=0 nxt
   HS_CARRIER_NOTE=""
@@ -540,6 +543,7 @@ hs_write_carrier() {
   git -C "$root" ls-files --error-unmatch -- "$name" >/dev/null 2>&1 && tracked=1
   [ "$tracked" = 1 ] && ! git -C "$root" diff --quiet -- "$name" 2>/dev/null && dirty=1
   tmp="$(mktemp "$root/.${name}.helix.XXXXXX")" || { HS_CARRIER_RESULT="mktemp-failed"; return 1; }
+  HS_TMPFILE="$tmp"   # removed by hs_on_signal when an INT/TERM arrives before the rename (m2)
   if [ -f "$f" ]; then
     [ "$(head -c 3 -- "$f" | od -An -tx1 | tr -d ' \n')" = efbbbf ] && bom=1
     # a complete setup block that does NOT inherit (hs_has_inherit said so: its pointer dangles, or the pair is empty) is STALE:
@@ -560,7 +564,8 @@ hs_write_carrier() {
     mode="$(printf '%o' $(( 0666 & ~0$(umask) )))"
     HS_CARRIER_RESULT="created"; created=1
   fi
-  chmod "$mode" "$tmp" && mv -f -- "$tmp" "$f" || { rm -f -- "${tmp:?}"; HS_CARRIER_RESULT="write-failed"; return 1; }
+  chmod "$mode" "$tmp" && mv -f -- "$tmp" "$f" || { rm -f -- "${tmp:?}"; HS_TMPFILE=""; HS_CARRIER_RESULT="write-failed"; return 1; }
+  HS_TMPFILE=""
   # stage ONLY this file, and only when staging it cannot carry along edits that are not setup's (never `git add -A`)
   if [ "$created" = 1 ] || { [ "$tracked" = 1 ] && [ "$dirty" = 0 ]; }; then git -C "$root" add -- "$name" >/dev/null 2>&1 || true
   else HS_CARRIER_NOTE="not staged: the file had changes that are not setup's (stage it yourself after reviewing: git add $name)"; fi
@@ -609,6 +614,40 @@ hs_rollback_init() {
   return 0
 }
 
+# hs_cg_busy ROOT — 0 (and HS_CG_BUSY_NOTE set) when a DETACHED codegraph indexer of the real writer entry is still running for ROOT:
+# a run_<id>.pids file whose run_<id>.result does not exist yet and whose indexer/supervisor pid is alive. Never signals anything.
+HS_CG_BUSY_NOTE=""
+hs_cg_busy() {
+  local d="$1/.codegraph/index_runs" f id k pid
+  HS_CG_BUSY_NOTE=""
+  [ -d "$d" ] || return 1
+  for f in "$d"/run_*.pids; do
+    [ -f "$f" ] || continue
+    id="${f##*/run_}"; id="${id%.pids}"
+    [ -f "$d/run_$id.result" ] && continue
+    for k in indexer supervisor; do
+      pid="$(sed -n "s/^$k=//p" "$f" 2>/dev/null | head -n 1)"
+      case "$pid" in ''|*[!0-9]*|0|1) continue ;; esac
+      if kill -0 "$pid" 2>/dev/null; then HS_CG_BUSY_NOTE="run $id ($k pid $pid, no result file yet)"; return 0; fi
+    done
+  done
+  return 1
+}
+# hs_run_codegraph LABEL TIMEOUT ROOT CG_SAFE OP — the writer entry is run with --wait, so its exit code is the RESULT of the run
+# (the real entry runs a bulk init/index/sync DETACHED and exits 0 at once without --wait; its run_<id>.result file, exits 1/5/7/8,
+# is what says whether indexing worked). Nothing says "finished" unless the writer itself reported success. A timeout abandons the
+# WAIT, not the detached indexer: that is said, and the run is left to finish on its own (never signalled here).
+hs_run_codegraph() {
+  local label="$1" to="$2" root="$3" cg="$4" op="$5" rc=0
+  hs_say "  running: bash $cg --project $root --wait $op"
+  hs_to "$to" bash "$cg" --project "$root" --wait "$op" </dev/null || rc=$?
+  if [ "$rc" -eq 0 ]; then hs_ok "$label finished (the writer entry waited for the run and reported success)"
+  elif [ "$rc" -eq 124 ] || [ "$rc" -eq 137 ]; then
+    hs_warn "$label: gave up WAITING after ${to}s (--index-timeout); a detached bulk indexer may still be running and its result was NOT verified (see $root/.codegraph/index_runs/); not claimed finished"
+  else hs_warn "$label failed (writer entry exit $rc: 1 indexer failed or verification failed, 3 another writer is active, 5 safe runner unavailable, 6 host preflight refused, 7 stall, 8 disk tripwire); the project is still set up; re-run it by hand: bash $cg --project $root --wait $op"; fi
+  return 0
+}
+
 # hs_run_index NAME TIMEOUT CMD... — run one indexing command; failure is a warning
 hs_run_index() {
   local label="$1" to="$2"; shift 2
@@ -623,6 +662,8 @@ hs_on_signal() {
   trap '' INT TERM
   # forward the signal to the running child (only a plain pid greater than 1: never kill 0 / 1 / -1, section 11.4.263)
   case "$c" in ''|*[!0-9]*|0|1) ;; *) kill -TERM "$c" 2>/dev/null || true; wait "$c" 2>/dev/null || true ;; esac
+  # the one temp file hs_write_carrier may be holding (a file setup itself made in the project root; nothing else is removed)
+  case "${HS_TMPFILE:-}" in ?*/.*.helix.??????) rm -f -- "${HS_TMPFILE:?}" ;; esac
   printf '\nsetup.sh: interrupted; nothing was rolled back (re-run is safe and idempotent)\n' >&2; exit "$1"
 }
 
@@ -768,7 +809,10 @@ hs_main() {
         gdir="$(git -C "$ROOT" rev-parse --absolute-git-dir 2>/dev/null || true)"; [ -e "$gdir/modules/$SUBREL" ] && mod_pre=1
         hs_say "  adding the submodule from $(hs_clean_url "$used_url")"
         if ! hs_to 900 git ${fo[@]+"${fo[@]}"} -C "$ROOT" submodule add --quiet -- "$used_url" "$SUBREL" </dev/null; then
-          hs_err "git submodule add failed. If git left a half-made entry, inspect 'git status' and .gitmodules before re-running; nothing was deleted."
+          # m4: whatever this run's failed add left (the work tree, an empty submodules/, a git directory under .git/modules) was created by
+          # this run - the path did not exist before (refused above) - and is removed with the same provenance-conditional rollback
+          if hs_rollback_add "$ROOT" "$SUBREL" "$gm_pre" "$mod_pre" "$dir_pre" "$par_pre"; then hs_err "git submodule add failed; what this run had created was removed, so a retry starts clean"
+          else hs_err "git submodule add failed; the rollback was refused (see above), inspect 'git status' and .gitmodules before re-running"; fi
           return 1
         fi
         ADDED=1
@@ -1028,10 +1072,13 @@ hs_main() {
     else
       local cg_op=init; [ -d "$ROOT/.codegraph" ] && cg_op=sync
       # not in a subshell: the warning counter and list must survive into the summary verdict
-      hs_in "$ROOT" hs_run_index "codegraph $cg_op (writer entry)" "$IDX_TO" bash "$CG_SAFE" --project "$ROOT" "$cg_op" || true
+      hs_in "$ROOT" hs_run_codegraph "codegraph $cg_op (writer entry)" "$IDX_TO" "$ROOT" "$CG_SAFE" "$cg_op" || true
     fi
-    if command -v lumen >/dev/null 2>&1; then hs_in "$ROOT" hs_run_index "lumen index" "$IDX_TO" lumen index . || true
-    else hs_say "  lumen is not installed: skipped (optional; install it to get the semantic code index)"; fi
+    if ! command -v lumen >/dev/null 2>&1; then hs_say "  lumen is not installed: skipped (optional; install it to get the semantic code index)"
+    elif hs_cg_busy "$ROOT"; then
+      # two heavy indexers at once is a host-safety problem (section 12): lumen waits until the detached codegraph run has ended
+      hs_warn "lumen index NOT started: a detached codegraph indexer is still running ($HS_CG_BUSY_NOTE); re-run it by hand after that run ends: lumen index ."
+    else hs_in "$ROOT" hs_run_index "lumen index" "$IDX_TO" lumen index . || true; fi
   fi
 
   # indexing warnings are part of the final verdict shown in the summary
@@ -1059,20 +1106,28 @@ hs_main() {
 # stdin, and reading it would block until the user presses Ctrl-D), never without `timeout` (S7).
 hs_drain_stdin() {
   # under `bash -s` / `curl | bash` BASH_SOURCE[0] is empty or just "bash": only a real file path means "run from a file"
-  [ -f "${BASH_SOURCE[0]:-}" ] && return 0
+  hs_src_file >/dev/null && return 0
   [ -p /dev/stdin ] || return 0
   command -v timeout >/dev/null 2>&1 || return 0
   timeout 2 cat >/dev/null 2>&1 || true
 }
 
+# hs_src_file — prints the path of the file this script runs from; 1 when it came in on stdin (curl | bash, bash -s). n2: a bare shell
+# name ("bash", "sh") is what some shells report for BASH_SOURCE under stdin; a file of that name in the cwd must not be taken for the script.
+hs_src_file() {
+  local src="${BASH_SOURCE[0]:-}"
+  case "$src" in ''|bash|sh|dash|-bash|-sh) return 1 ;; esac
+  [ -f "$src" ] || return 1
+  printf '%s\n' "$src"
+}
 hs_is_bootstrap() {
-  local a src="${BASH_SOURCE[0]:-}" d
+  local a src d
   for a in "$@"; do case "$a" in --bootstrap) return 0 ;; --) break ;; esac; done
   # S9: the mode is chosen by --bootstrap or by the PRIVATE variable HELIX_SETUP_INTERNAL_MODE (set only by scripts/install.sh and by
   # this script's own calls of the constitution hook installer). The public HELIX_SETUP_MODE of earlier text is NOT read: an ambient
   # value exported for another purpose must never turn the hook-mode call of install_constitution.sh into a bootstrap run.
   case "${HELIX_SETUP_INTERNAL_MODE:-}" in bootstrap) return 0 ;; hooks) return 1 ;; esac
-  [ -n "$src" ] && [ -f "$src" ] || return 0
+  src="$(hs_src_file)" || return 0
   d="$(cd "$(dirname "$src")/.." 2>/dev/null && pwd)" || return 0
   if hs_is_const_dir "$d" && [ -f "$d/scripts/post_update_hook.sh" ]; then return 1; fi
   return 0
