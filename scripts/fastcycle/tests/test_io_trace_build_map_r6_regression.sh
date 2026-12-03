@@ -86,8 +86,18 @@
 # own careful methodology (demonstrate the bypass READ-ONLY, never by
 # actually mutating device state).
 #
+# Topology precondition (Section 11.4.3 / 11.4.272, CON-099): Section D needs a
+# ROOT-MAPPED user namespace (`unshare --map-root-user` writes
+# /proc/self/uid_map). Some hosts deny that write with EPERM even though a
+# plain `unshare -U` succeeds, so the OLD pre-fix mechanism cannot be started
+# AT ALL there -- an environment fact, never a property of the code under
+# test. The section is then SKIPPED with the reason named (the run exits 77,
+# never 0), because a FAIL there would be a Section 11.4.201(1) false-positive
+# refusal of a tree whose fix Sections A1/A2/C1/C2 still prove.
+#
 # Usage: sh test_io_trace_build_map_r6_regression.sh
-# Exit: 0 all checks held; 1 any FAIL.
+# Exit: 0 all checks held; 1 any FAIL; 77 every check held but Section D was
+#       skipped because this host cannot create a root-mapped user namespace.
 # =============================================================================
 set -u
 
@@ -236,6 +246,22 @@ fi
 # =============================================================================
 echo "-- Section D: guard-viability mutation -- the OLD raw-unshare mechanism (no --disable-userns) --"
 
+# Topology precondition: probe the EXACT invocation shape Section D needs. An
+# EPERM here is returned by the kernel before any of this tree's code runs, so
+# it can never be a verdict on the code under test.
+D_SKIPPED=0
+D_PRE_ERR=$(unshare --map-root-user --net --mount -- true 2>&1)
+D_PRE_RC=$?
+if [ "$D_PRE_RC" -ne 0 ]; then
+    D_SKIPPED=1
+    echo "SKIP-SECTION: Section D guard-viability mutation: a ROOT-MAPPED user namespace is unavailable on this"
+    echo "   host (probe 'unshare --map-root-user --net --mount -- true' rc=$D_PRE_RC: $D_PRE_ERR). The OLD pre-fix"
+    echo "   mechanism cannot be started here, so this mutation proves nothing either way; the fix itself is still"
+    echo "   proven by A1/A2/C1/C2 above reason=topology_unsupported"
+fi
+
+D_OUT=""
+if [ "$D_SKIPPED" -eq 0 ]; then
 D_OUT=$(python3 - <<'PYEOF'
 import subprocess, tempfile, os, shlex
 
@@ -270,6 +296,7 @@ if echo "$D_OUT" | grep -qE "after: [1-9][0-9]* entries"; then
 else
     bad "D2: the OLD mechanism's device-node tree did not reappear as expected -- re-investigate: $D_OUT"
 fi
+fi  # D_SKIPPED (root-mapped user namespace unavailable on this host)
 
 # =============================================================================
 # Section E -- regression guard: --allow-device-scripts still correctly
@@ -325,5 +352,9 @@ echo ""
 echo "== Summary: ok $PASS / NOT ok $FAIL =="
 if [ "$FAIL" -gt 0 ]; then
     exit 1
+fi
+if [ "${D_SKIPPED:-0}" -eq 1 ]; then
+    echo "SKIP: 1 consumer-data/topology section skipped (root-mapped user namespace unavailable), every other section passed (not a full PASS) reason=topology_unsupported"
+    exit 77
 fi
 exit 0
