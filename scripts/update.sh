@@ -12,9 +12,9 @@
 #   submodule at every depth:
 #     1. refuses to touch a repository with an operation in progress (rebase, merge, cherry-pick, revert),
 #        unmerged files, a held index.lock, or (when it needs an update) an uncommitted edit to a file marked
-#        `assume-unchanged` (SKIPPED, state unchanged; such an edit is invisible to git status/diff/stash, so no stash
-#        entry could hold it, and it is found by comparing the file with the index); when git cannot say whether an
-#        operation is in progress or the lock is held, that is FAILED;
+#        `assume-unchanged` (SKIPPED, state unchanged, exit 0 — see "Exit codes"; such an edit is invisible to git
+#        status/diff/stash, so no stash entry could hold it, and it is found by comparing the file with the index);
+#        when git cannot say whether an operation is in progress or the lock is held, that is FAILED;
 #     2. fetches every remote (the branch's configured remote first, then origin, then the rest), each under
 #        a timeout (`timeout`/`gtimeout`, else a built-in watchdog that cannot reap helper processes git
 #        started); the FRESHEST remote that has the branch wins (a descendant of the others), a diverging one
@@ -93,7 +93,15 @@
 #        UPDATE_TIMEOUT, UPDATE_OWN_ORGS, NO_COLOR.
 #
 # ── Exit codes ────────────────────────────────────────────────────────────
-#   0 every repository updated or already current (SKIPPED for a documented reason does not fail the run)
+#   0 every repository updated or already current. A SKIPPED does not fail the run: an operation in progress, unmerged
+#     files, a held index.lock, a detached HEAD that would need a rebase, a third-party pin left where it is, a
+#     submodule left uninitialised, or an uncommitted edit to a file marked assume-unchanged (step 1 above). In every
+#     one of those cases the run itself completed and that repository was NOT touched, and the run claims nothing was
+#     kept that was not kept — which is the whole point of the status. This is deliberate (review round 2, residual 2:
+#     a hidden edit does NOT change it): exit 1 stays reserved for FAILED, a step this script could not decide or
+#     complete. A caller that must know whether a SPECIFIC repository is current reads its progress line or the RESULT
+#     counts (`skipped=`), never the exit code — the exit code answers "did the run complete", not "is everything
+#     current".
 #   1 at least one FAILED (e.g. every remote unreachable, rebase could not start, a git read that decides the step
 #     failed, a .gitmodules that exists but cannot be read, or a submodule directory that cannot be searched: such a
 #     read is never taken as "no"/0/absent/"no submodules"/"not checked out", see tests/update/READS.md) and no CONFLICT

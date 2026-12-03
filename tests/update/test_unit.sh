@@ -71,4 +71,21 @@ has "usage_text has exit codes" "Exit codes" "$(usage_text)"
 eq "err_line: every error line, cause first" "error: gpg failed to sign the data:; error: failed to write commit object" "$(err_line $'Rebasing (1/1)\rerror: gpg failed to sign the data:\n(no gpg output)\nerror: failed to write commit object\nhint: Could not execute the todo command')"
 eq "err_line: hints never chosen" "x went wrong" "$(err_line $'x went wrong\nhint: Could not execute')"
 eq "err_line: could-not line without error prefix" "Could not read from remote repository." "$(err_line $'banner\nCould not read from remote repository.')"
+# ── docs chain (§11.4.106) for the review-round-2 residual-2 DECISION ─────────────────────────────────────────────────────
+# A repository holding an edit hidden from git is SKIPPED and the run exits 0 (it was not touched and nothing is claimed kept;
+# exit 1 stays reserved for FAILED). The contract is stated in the script's own exit-code table AND in the guide, and a caller
+# that needs per-repository state is told to read the counts. The behaviour itself is pinned by the scenarios (hidden_edit(A),
+# hidden_unreadable); this pins the words so the two texts cannot drift from the code or from each other.
+GUIDE="$REPO/docs/guides/update_script.md"
+_block() { sed -n "$1" "$2"; }
+hblk=$(_block '/^#   0 every repository/,/^#   2 usage error/p' "$UPDATE_SH")
+gblk=$(_block '/^## Exit codes/,/^## Safety and fallbacks/p' "$GUIDE")
+for _p in header:"$hblk" guide:"$gblk"; do
+  _n="${_p%%:*}"; _b="${_p#*:}"
+  check "docs($_n): the exit-code table was found" test -n "$_b"
+  has "docs($_n): exit 0 says a SKIPPED does not fail the run" "does not fail the run" "$_b"
+  has "docs($_n): it names the hidden-edit case explicitly" "assume-unchanged" "$_b"
+  has "docs($_n): it sends a caller to the counts, not the exit code" 'skipped=' "$_b"
+  has "docs($_n): it keeps exit 1 for FAILED" 'FAILED' "$_b"
+done
 finish

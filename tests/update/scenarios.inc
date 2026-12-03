@@ -1530,7 +1530,7 @@ sc_apply_index_fallback() { # NM10: the staged state cannot be re-applied (the i
   eq "apply_index_fallback: the file is as the user left it" bbb "$(cat "$W/shared.txt")"
   eq "apply_index_fallback: stash list empty" 0 "$(git -C "$W" stash list | wc -l | tr -d ' ')"
 }
-SCENARIOS_CORE="sanitiser fresh_behind nested rebase_local dirty_autostash conflict stash_conflict detached_root missing_upstream fallback_remote offline timeout dry_run lock interrupt idempotent no_push no_secrets snapshot op_in_progress shallow init_submodules only hook determinism cli merge_evil merge_nomergetree hook_conflict detached_pushed update_refs hook_env init_policy classify sigint remote_ahead ssh_config lock_fd lock_fallback no_timeout recovery_cmds pointer_advice third_move index_lock abort_unrestored own_match portability vbr_evil_dirty vbr_dirty vbr_untracked vbr_hook gpg_fail sigint_hookfree third_nested merge_advice dry_verify git_env git_config_env hook_lock_fd state_dir relative_url rec_sanitise head_moved head_moved_cas sigint_init edit_during_check edit_at_cas stash_store_refused reset_fails switch_fails apply_after_publish staged_split dir2file parent_file moved_submodule reltmp sig_publish publish_window gitdir_gone moved_submodule_dry switch_halfway partial_reset stage_during_check theirs_stash switch_fails_dirty_back olddirty gitdir_unreadable head_moved_tree tmpdir_root sig_gitdir_check sig_sweep final_check head_moved_switch head_moved_apply init_sig apply_index_fallback snapshot_valid third_write_complete gitdir_head_bad old_status_bad old_noaccess markers_static capture_audit result_file kill9_child lock_kill9 tmp_clean failsweep_R failsweep_M failsweep_T failsweep_I failsweep_W reads_census rv_umask rv_reap rv_gitdir_cfg rv_third_symref rv_head_symref rv_hook_int hidden_edit hidden_late third_hidden walk_unreadable failsweep_cfg gitpath_fail dry_merge_objects restore_fields restore_advice snapshot_unwritable unmerged_noop"
+SCENARIOS_CORE="sanitiser fresh_behind nested rebase_local dirty_autostash conflict stash_conflict detached_root missing_upstream fallback_remote offline timeout dry_run lock interrupt idempotent no_push no_secrets snapshot op_in_progress shallow init_submodules only hook determinism cli merge_evil merge_nomergetree hook_conflict detached_pushed update_refs hook_env init_policy classify sigint remote_ahead ssh_config lock_fd lock_fallback no_timeout recovery_cmds pointer_advice third_move index_lock abort_unrestored own_match portability vbr_evil_dirty vbr_dirty vbr_untracked vbr_hook gpg_fail sigint_hookfree third_nested merge_advice dry_verify git_env git_config_env hook_lock_fd state_dir relative_url rec_sanitise head_moved head_moved_cas sigint_init edit_during_check edit_at_cas stash_store_refused reset_fails switch_fails apply_after_publish staged_split dir2file parent_file moved_submodule reltmp sig_publish publish_window gitdir_gone moved_submodule_dry switch_halfway partial_reset stage_during_check theirs_stash switch_fails_dirty_back olddirty gitdir_unreadable head_moved_tree tmpdir_root sig_gitdir_check sig_sweep final_check head_moved_switch head_moved_apply init_sig apply_index_fallback snapshot_valid third_write_complete gitdir_head_bad old_status_bad old_noaccess markers_static capture_audit result_file kill9_child lock_kill9 tmp_clean failsweep_R failsweep_M failsweep_T failsweep_I failsweep_W reads_census rv_umask rv_reap rv_gitdir_cfg rv_third_symref rv_head_symref rv_hook_int hidden_edit hidden_unreadable hidden_late third_hidden walk_unreadable failsweep_cfg gitpath_fail dry_merge_objects restore_fields restore_advice snapshot_unwritable unmerged_noop"
 run_scenario() { echo "--- scenario: $1"; "sc_$1"; }
 # ── round 7 (U-01c): the failure class — a deciding git read that FAILS (exit 128, not a signal) must fail CLOSED ──
 # _fs_shim K: a git shim that counts the calls ($S/n) and makes call number K exit 128 ("fatal: simulated failure"); K=0 = never
@@ -1778,7 +1778,15 @@ sc_hidden_edit() { # R2-1: an edit to an assume-unchanged file is refused (SKIPP
   # A: another tracked file is dirty (the stash path: read-tree --reset -u is what destroyed the edit); upstream changes another file
   _hidden_world; advance main other.txt "o" "up: other"; printf 'B dirty\n' >>"$W/root.txt"; pre=$(head_of "$W")
   run_upd --only .
-  eq "hidden_edit(A): exit 0 (SKIPPED does not fail the run)" 0 "$RC"; has "hidden_edit(A): SKIPPED" "SKIPPED" "$OUT"
+  # residual 2 of review round 2 — DECISION, pinned here so it cannot drift: a repository holding a hidden edit is SKIPPED and
+  # the run exits 0. The run completed and that repository was not touched, and nothing is claimed to have been kept; exit 1
+  # is reserved for FAILED (a step that could not be decided or completed). Consistent with every other SKIPPED (an operation
+  # in progress, a held index.lock, a third-party pin it must not move, a submodule left uninitialised), so a caller that must
+  # know whether a SPECIFIC repository is current reads the progress line or the RESULT counts, never the exit code.
+  eq "hidden_edit(A): exit 0 — a SKIPPED does not fail the run (residual-2 contract, pinned)" 0 "$RC"
+  has "hidden_edit(A): SKIPPED" "SKIPPED" "$OUT"
+  has "hidden_edit(A): RESULT: OK (the run itself succeeded)" "RESULT: OK" "$OUT"
+  has "hidden_edit(A): the RESULT counts the skip, so a caller can tell it apart" "skipped=1" "$OUT"
   has "hidden_edit(A): names the file" "shared.txt (edited)" "$OUT"; has "hidden_edit(A): names the marker" "assume-unchanged" "$OUT"
   hasnt "hidden_edit(A): never claims the changes were kept" "local changes kept" "$OUT"
   eq "hidden_edit(A): the hidden edit is intact" "MY HIDDEN EDIT" "$(cat "$W/shared.txt")"
@@ -1816,6 +1824,45 @@ sc_hidden_edit() { # R2-1: an edit to an assume-unchanged file is refused (SKIPP
   advance main other2.txt "o2" "up: other2"; ln -sfn two "$W/lnk"; pre=$(head_of "$W"); run_upd --only .
   has "hidden_edit(H): a re-pointed link is named" "lnk (symbolic link target changed)" "$OUT"; eq "hidden_edit(H): the link still points to two" two "$(readlink "$W/lnk")"
   eq "hidden_edit(H): HEAD unchanged" "$pre" "$(head_of "$W")"
+}
+sc_hidden_unreadable() { # review round 2, residual 1: when `git ls-files -v` ITSELF fails, hidden_edits() must answer "cannot tell" (2),
+  # never "no hidden edits" (0): the repository is FAILED with nothing changed. A failed listing read as "none" is the fail-open
+  # shape of the whole R2 class (tests/update/READS.md: a failed read is never no/0/absent). Both call sites are exercised.
+  local pre
+  # A: the listing fails at the check before the first write; without that check the run would update (an upstream commit and a
+  # visible dirty file are present) and the visible change would be carried, so a fail-open answer is observable as UPDATED
+  mkworld; advance main other.txt "o" "up: other"; printf 'B dirty\n' >>"$W/root.txt"; pre=$(head_of "$W")
+  _pat_shim " ls-files -v " 128 "fatal: index file smaller than expected" ""
+  RUNPATH="$S/shim:$PATH" run_upd --only .
+  # control needle (§11.4.201(7)(b)): the injected call WAS reached, so the FAILED below is about the injected failure and not
+  # about a shim that never ran (a broken instrument returns the same quiet nothing as a clean run)
+  check "hidden_unreadable(A): the listing call was reached (control needle)" grep -q -- "ls-files -v" "$S/pat.log"
+  eq "hidden_unreadable(A): exit 1 (a deciding read that failed is FAILED, never RESULT: OK)" 1 "$RC"
+  has "hidden_unreadable(A): FAILED, never SKIPPED/UPDATED" "FAILED" "$OUT"
+  has "hidden_unreadable(A): says which comparison it could not make" "cannot compare the files marked assume-unchanged with the index" "$OUT"
+  hasnt "hidden_unreadable(A): never SKIPPED as if there were no hidden edits" "SKIPPED" "$OUT"
+  hasnt "hidden_unreadable(A): never UPDATED" "UPDATED" "$OUT"; hasnt "hidden_unreadable(A): never RESULT: OK" "RESULT: OK" "$OUT"
+  eq "hidden_unreadable(A): HEAD unchanged" "$pre" "$(head_of "$W")"
+  eq "hidden_unreadable(A): the visible change is intact" "root v1|B dirty|" "$(tr '\n' '|' <"$W/root.txt")"
+  eq "hidden_unreadable(A): no stash entry" 0 "$(git -C "$W" stash list | wc -l | tr -d ' ')"
+  # B: the listing fails at the PUBLISH step (the first call passed): the branch is not moved and nothing is written
+  mkworld; advance main other.txt "o" "up: other"; printf 'B dirty\n' >>"$W/root.txt"; pre=$(head_of "$W")
+  _pat_shim " ls-files -v " 128 "fatal: index file smaller than expected" 2
+  RUNPATH="$S/shim:$PATH" run_upd --only .
+  eq "hidden_unreadable(B): the listing was called twice (control needle)" 2 "$(cat "$S/pat.n")"
+  eq "hidden_unreadable(B): exit 1" 1 "$RC"; has "hidden_unreadable(B): FAILED at the publish step" "FAILED" "$OUT"
+  has "hidden_unreadable(B): says the branch and work tree were not touched" "your branch, index and work tree were not touched" "$OUT"
+  eq "hidden_unreadable(B): HEAD unchanged" "$pre" "$(head_of "$W")"
+  eq "hidden_unreadable(B): the visible change is intact" "root v1|B dirty|" "$(tr '\n' '|' <"$W/root.txt")"
+  eq "hidden_unreadable(B): no stash entry" 0 "$(git -C "$W" stash list | wc -l | tr -d ' ')"
+  # C: golden-FALSE: the same shim, injected failure NOT on the listing → nothing fires, the run updates as it should (so A and B
+  # fail on the injected listing failure itself, not on running under a shim)
+  mkworld; advance main other.txt "o" "up: other"; printf 'B dirty\n' >>"$W/root.txt"
+  _pat_shim " ls-files --nonexistent-update-sh-flag " 128 "fatal: nope" ""
+  RUNPATH="$S/shim:$PATH" run_upd --only .
+  eq "hidden_unreadable(C): golden-FALSE: exit 0" 0 "$RC"; has "hidden_unreadable(C): golden-FALSE: UPDATED" "UPDATED" "$OUT"
+  hasnt "hidden_unreadable(C): golden-FALSE: nothing FAILED" "FAILED" "$OUT"
+  eq "hidden_unreadable(C): golden-FALSE: the visible change was kept" "root v1|B dirty|" "$(tr '\n' '|' <"$W/root.txt")"
 }
 sc_hidden_late() { # R2-1: the edit is made AFTER the first check (while the rebase is verified): the publish step refuses, the edit is never overwritten
   mkworld; git -C "$W" update-index --assume-unchanged shared.txt

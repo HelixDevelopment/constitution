@@ -252,6 +252,13 @@ mutate R3_hidden_not_rechecked_at_publish hidden_late '  hidden_edits "$d"; rc=$
   if [ "$rc" -ne 0 ]; then' '  rc=0
   if [ "$rc" -ne 0 ]; then'
 mutate R3_hidden_unchecked_for_third third_hidden '  if [ "$herc" -eq 1 ]; then rec "$rel" SKIPPED "third-party: $(hidden_refusal "$HIDDEN_LIST")"; return; fi' ':'
+# review round 2, residual 1: when `git ls-files -v` itself FAILS, the helper must answer "cannot tell" (2), never "no hidden
+# edits" (0). Returning 0 drops the refusal and lets the update overwrite the edit — hidden_unreadable forces the failure at
+# the check before the first write AND at the publish step, so this single mutant is caught at both call sites.
+mutate R3_hidden_list_fail_is_none hidden_unreadable '  g "$d" ls-files -v -z >"$lf" 2>/dev/null || { rm -f -- "${lf:?}"; return 2; }' '  g "$d" ls-files -v -z >"$lf" 2>/dev/null || { rm -f -- "${lf:?}"; return 0; }'
+# review round 2, residual 2: the DECISION is that a SKIPPED (including a hidden edit) does not fail the run and the exit code
+# stays 0; counting it as FAILED breaks the documented contract that hidden_edit(A) and the docs-sync unit check pin.
+mutate R4_hidden_skip_counted_as_failed hidden_edit 'if [ "$herc" -eq 1 ]; then rec "$rel" SKIPPED "$(hidden_refusal "$HIDDEN_LIST")"; return; fi' 'if [ "$herc" -eq 1 ]; then rec "$rel" FAILED "$(hidden_refusal "$HIDDEN_LIST")"; return; fi'
 mutate R3_gitmodules_unreadable_is_none walk_unreadable '  if [ "$gst" -ne 0 ]; then rec "$rel" FAILED "cannot read .gitmodules (it exists but is not a readable file), so its submodules were not followed"; return; fi' '  if [ "$gst" -ne 0 ]; then return; fi'
 mutate R3_gitmodules_unexaminable_is_absent walk_unreadable '  path_state "$f"; st=$?
   [ "$st" -eq 1 ] && return 1
