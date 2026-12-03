@@ -18,7 +18,7 @@ only=" $* "; onlyn=$#
 runt() { (cd "$repo" && SETUP_UNDER_TEST="$1" SETUP_TESTS="$2" TMPDIR="$out" timeout 1500 bash tests/install/test_setup_script.sh >"$out/o.$3.txt" 2>&1); }
 cp "$src" "$repo/scripts/zz_control.sh"
 echo "# control: the unmutated copy must pass"
-CTRL_TESTS="${CTRL_TESTS:-t01 t02 t04 t05 t06 t07 t08 t09 t10 t12 t13 t16 t18 t19 t20 t23 t25 t25b t26 t28 t29 t30 t31 t34 t36 t36b t37 t38 t39 t40 t41 t42 t43 t44 t45 t46 t47 t48 t49 t50 t51 t52 t53 t53b t54 t55 t56 t56b t56c t57 t58 t59 t60}"
+CTRL_TESTS="${CTRL_TESTS:-t01 t02 t04 t05 t06 t07 t08 t09 t10 t12 t13 t16 t18 t19 t20 t23 t25 t25b t26 t28 t29 t30 t31 t34 t36 t36b t37 t38 t39 t40 t41 t42 t43 t44 t45 t46 t47 t48 t49 t50 t51 t52 t53 t53b t54 t55 t56 t56b t56c t57 t58 t59 t60 t61 t62}"
 if runt "$repo/scripts/zz_control.sh" "$CTRL_TESTS" ctrl; then echo "  ok   control"; else echo "  FAIL control (the mutants below mean nothing)"; tail -12 "$out/o.ctrl.txt"; exit 2; fi
 killed=0; surv=0; n=0
 mut() { # id name tests old new
@@ -110,6 +110,10 @@ mut N12 "I4: a timed-out wait is reported as a plain failure, not as 'gave up wa
 mut N13 "I4: 'finished' is claimed whatever the writer said" "t57" 'if [ "$rc" -eq 0 ]; then hs_ok "$label finished (the writer entry waited' 'if true; then hs_ok "$label finished (the writer entry waited'
 mut N14 "m2: an interrupt leaves the carrier temp file" "t58" 'case "${HS_TMPFILE:-}" in ?*/.*.helix.??????) rm -f -- "${HS_TMPFILE:?}" ;; esac' ':'
 mut N15 "m4: a failed git submodule add is not cleaned up" "t60" 'if hs_rollback_add "$ROOT" "$SUBREL" "$gm_pre" "$mod_pre" "$dir_pre" "$par_pre"; then hs_err "git submodule add failed; what' 'if :; then hs_err "git submodule add failed; what'
+mut N16 "residual 1: an EMPTY directory is refused like a repository again (the false refusal returns)" "t61" 'if [ -L "$ROOT/$SUBREL" ] || { [ -e "$ROOT/$SUBREL" ] && ! hs_dir_is_empty "$ROOT/$SUBREL"; }; then' 'if [ -L "$ROOT/$SUBREL" ] || [ -e "$ROOT/$SUBREL" ]; then'
+mut N17 "residual 1: the empty directory is taken as absent but not removed (the add then fails on it)" "t61" 'if rmdir -- "$ROOT/$SUBREL" 2>/dev/null; then' 'if true; then'
+mut N18 "residual 2: the writer's --wait capability is assumed, not probed" "t62" 'if [ "$HS_CG_WAIT" = no ]; then' 'if false; then'
+mut N19 "residual 2: exit 4 (stale lock) dropped from the enumerated list again" "t62" ', 4 stale lock present and not reaped (re-run with --reap-dead-lock)' ''
 echo "mutants: killed $killed survived $surv"
 [ "$surv" -eq 0 ] && { echo "MUTANTS: PASS"; exit 0; }
 echo "MUTANTS: FAIL"; exit 1

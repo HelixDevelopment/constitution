@@ -113,6 +113,13 @@ EOF
 # default 0.3), FAKE_SAFE_USAGE_RC (exit at once with that code, like a usage error). It records its arguments and cwd.
 printf 'codegraph_safe %s (cwd=%s)\n' "$*" "$(basename "$PWD")" >>"${HELIX_FIXTURE_LOG:-/dev/null}"
 [ -n "${FAKE_SAFE_USAGE_RC:-}" ] && exit "$FAKE_SAFE_USAGE_RC"
+# --help: setup PROBES this usage text to learn whether the entry has --wait (t62). FAKE_SAFE_NO_WAIT=1 reproduces an OLDER
+# writer whose usage has no --wait (and that then ignores the flag), so setup must not pass it and must not claim the run finished.
+for a in "$@"; do case "$a" in
+  --help|-h) printf 'Usage: codegraph_safe.sh [options] <op>\n  --project DIR   project root\n'
+    [ "${FAKE_SAFE_NO_WAIT:-0}" = 1 ] || printf '  --wait          block until a detached bulk run finishes\n'
+    exit 0 ;;
+esac; done
 proj="$PWD"; wait=0; op=""
 while [ $# -gt 0 ]; do case "$1" in --project) proj="$2"; shift 2 ;; --wait) wait=1; shift ;; init|index|sync) op="$1"; shift ;; *) shift ;; esac; done
 runs="$proj/.codegraph/index_runs"; mkdir -p "$runs"
@@ -414,11 +421,12 @@ t11_indexing() {
   run_setup "$q" --repo-url "$UPS"
   eq "t11 present: exit 0" 0 "$RC"
   local calls; calls="$(grep -E '^(codegraph|lumen)' "$LOG" | sed -E 's/\(cwd=[^)]*\)/(cwd=P)/; s#--project [^ ]*#--project P#')"
-  eq "t11 call order: the WRITER ENTRY (init), then lumen; no stock codegraph call" $'codegraph_safe --project P --wait init (cwd=P)\nlumen index . (cwd=P)' "$calls"
+  # the writer's own usage is read FIRST (its --wait support is probed, t62), then the run, then lumen
+  eq "t11 call order: usage probe, then the WRITER ENTRY (init), then lumen; no stock codegraph call" $'codegraph_safe --help (cwd=P)\ncodegraph_safe --project P --wait init (cwd=P)\nlumen index . (cwd=P)' "$calls"
   eq "t11 stock codegraph (init/sync .) is never run by setup" 0 "$(grep -c '^codegraph \(init\|sync\)' "$LOG")"
   grep -E '^(codegraph|lumen)' "$LOG" | grep -q "cwd=$(basename "$q")" && ok "t11 run in the project root" || nok "t11 run in the project root"
   : >"$LOG"; run_setup "$q" --repo-url "$UPS"
-  eq "t11 second run: sync because .codegraph exists" $'codegraph_safe --project P --wait sync (cwd=P)\nlumen index . (cwd=P)' "$(grep -E '^(codegraph|lumen)' "$LOG" | sed -E 's/\(cwd=[^)]*\)/(cwd=P)/; s#--project [^ ]*#--project P#')"
+  eq "t11 second run: sync because .codegraph exists" $'codegraph_safe --help (cwd=P)\ncodegraph_safe --project P --wait sync (cwd=P)\nlumen index . (cwd=P)' "$(grep -E '^(codegraph|lumen)' "$LOG" | sed -E 's/\(cwd=[^)]*\)/(cwd=P)/; s#--project [^ ]*#--project P#')"
   local r; newp; r="$NEWP"; : >"$LOG"
   FAKE_SAFE_RC=1 run_setup "$r" --repo-url "$UPS"
   eq "t11 failing writer: still exit 0" 0 "$RC"; has "failed (writer entry exit 1" && ok "t11 failure reported as a warning" || nok "t11 failure warning"
@@ -1155,11 +1163,12 @@ t53_c1_preexisting_never_deleted() {
     has "nothing was installed" && nok "t53 [${c:-no ref}] still claims it installed nothing after touching data" || ok "t53 [${c:-no ref}] makes no false 'nothing installed' claim"
     has "Adding existing repo" && nok "t53 [${c:-no ref}] git adopted the existing repository" || ok "t53 [${c:-no ref}] git was never asked to adopt it"
   done
-  # other kinds of pre-existing path: an empty directory, a plain file, a symlink, a dangling symlink are all left alone
+  # other kinds of pre-existing path: a plain file, a symlink, a dangling symlink are all left alone (an EMPTY directory is not:
+  # it is used for the submodule, coverage of that is t61 — residual 1, review of scripts/setup.sh)
   local kind
-  for kind in emptydir file link dangling; do
+  for kind in file link dangling; do
     newp; p="$NEWP"; mkdir -p "$p/submodules"
-    case "$kind" in emptydir) mkdir "$p/submodules/constitution" ;; file) printf 'x\n' >"$p/submodules/constitution" ;;
+    case "$kind" in file) printf 'x\n' >"$p/submodules/constitution" ;;
       link) mkdir "$p/real_target"; ln -s ../real_target "$p/submodules/constitution" ;; dangling) ln -s /nonexistent_target_xyz "$p/submodules/constitution" ;; esac
     s0="$(project_state "$p")"
     run_setup "$p" --repo-url "$UP_F" --no-index --ref no-such-ref
@@ -1437,7 +1446,87 @@ t60_m4_failed_add_leaves_nothing() {
   check "t60 no .gitmodules left" test ! -e "$p/.gitmodules"
   has "retry starts clean" && ok "t60 says so" || nok "t60 message ($OUT)"
 }
-ALL="t01_fresh_install t02_idempotent t03_uptodate_no_update t04_behind_update_paths t05_missing_files_only_existing_parents t06_prepend_preserves t07_existing_inheritance_untouched t08_nongit t09_pipe_and_subdir t10_truncation t11_indexing t12_no_index_on_failed_verification t13_dry_run t14_no_secrets t15_determinism t16_mirrors_offline t17_refuse_constitution_repo t18_modes t19_existing_other_path t20_install_sh t21_table_parity t22_real_scripts t22b_standin_hook_installer t23_target_ahead_of_tag t24_real_update_sh t25_identity t26_url_credentials t28_symlinked_carrier t29_stdin_not_blocking t30_staging t31_ambient_mode t32_pointer_resolves t33_carrier_list t34_bom_and_endings t35_install_version_message t36_verification_is_real t37_pipe_drain t38_ref_target t36b_declared_unreachable t25b_unused_lookalike t39_vendored_copy t40_identity_by_content t41_inherit_structural t42_ref_branch_is_remote t43_url_and_ref_dash t44_force_never_overrides t45_symlink_order t46_fresh_ref t47_manifest_truthful t48_no_hook_both_paths t49_foreign_submodule_left_alone t50_insecure_refused t51_sigterm_reaches_child t52_site_census t53_c1_preexisting_never_deleted t53b_rollback_provenance_fails_closed t54_i1_identity_gate t55_i2_stale_block t56_i3_orphan_gitlink_not_staged t56b_n1_local_tag_is_not_a_remote t56c_on_remote_unit t57_i4_codegraph_waits_and_is_honest t58_m2_signals_clean_up t59_i1_update_swaps_content t60_m4_failed_add_leaves_nothing"
+t61_empty_dir_is_not_a_repository_to_protect() {
+  echo "t61 (residual 1): a PROVABLY EMPTY submodules/constitution is treated as absent and the install proceeds; an ENTRY inside it still refuses untouched"
+  local p s0 kind
+  # (a) an empty directory carries no data to protect: refusing it was a false refusal (section 11.4.201), it is used instead
+  newp; p="$NEWP"; mkdir -p "$p/submodules/constitution"
+  eq "t61a control: the directory is empty before the run" 0 "$(ls -A "$p/submodules/constitution" | wc -l)"
+  run_setup "$p" --repo-url "$UP_F" --no-index
+  eq "t61a exit 0 (an empty directory is used for the submodule instead of refusing)" 0 "$RC"
+  has "already exists" && nok "t61a the old refusal is gone ($(printf %s "$OUT" | tr '\n' '|'))" || ok "t61a not refused"
+  check "t61a the constitution is installed at that path" test -f "$p/submodules/constitution/Constitution.md"
+  check "t61a the submodule is registered as a 160000 gitlink" test -n "$(gitlink "$p")"
+  check "t61a the agent carrier is written" test -f "$p/CLAUDE.md"
+  check "t61a its inheritance pointer resolves into the install" grep -qx '@submodules/constitution/CLAUDE.md' "$p/CLAUDE.md"
+  has "removed the empty" && ok "t61a says the empty directory was removed (rmdir) so the submodule can use the path" || nok "t61a removal message"
+  # (b) an empty directory plus a bad --ref: nothing was in it, and the rollback still leaves no residue (as with no path at all)
+  newp; p="$NEWP"; mkdir -p "$p/submodules/constitution"
+  run_setup "$p" --repo-url "$UP_F" --no-index --ref no-such-ref
+  eq "t61b a bad ref still fails exactly as it does with no path at all" 1 "$RC"
+  check "t61b no half-added path left" test ! -e "$p/submodules/constitution"
+  check "t61b no .gitmodules left" test ! -e "$p/.gitmodules"
+  check "t61b no .git/modules/submodules left" test ! -e "$p/.git/modules/submodules"
+  check "t61b no gitlink staged" test -z "$(gitlink "$p")"
+  # (c) the CRITICAL fix is not weakened: ANY entry at all keeps the refuse-untouched behaviour, byte for byte
+  for kind in hidden subdir file dotgit unreadable; do
+    newp; p="$NEWP"; mkdir -p "$p/submodules/constitution"
+    case "$kind" in
+      hidden)  printf 'keep\n' >"$p/submodules/constitution/.keep" ;;
+      subdir)  mkdir "$p/submodules/constitution/x" ;;
+      file)    printf 'keep\n' >"$p/submodules/constitution/keep.txt" ;;
+      dotgit)  printf 'gitdir: /nowhere\n' >"$p/submodules/constitution/.git" ;;
+      unreadable) printf 'keep\n' >"$p/submodules/constitution/keep.txt"; chmod 000 "$p/submodules/constitution" ;;
+    esac
+    s0="$(project_state "$p")"
+    run_setup "$p" --repo-url "$UP_F" --no-index
+    eq "t61c [$kind] exit 3 (refused)" 3 "$RC"
+    eq "t61c [$kind] the path is untouched: the project state is byte-identical" "$s0" "$(project_state "$p")"
+    has "already exists" && ok "t61c [$kind] says why it refused" || nok "t61c [$kind] message"
+    has "Adding existing repo" && nok "t61c [$kind] git adopted the existing path" || ok "t61c [$kind] git was never asked to adopt it"
+    chmod 700 "$p/submodules/constitution" 2>/dev/null || true
+  done
+  # (d) census: one predicate decides, and the empty path is removed with rmdir (which cannot delete anything but an empty dir)
+  check "t61d the guard asks whether the path is PROVABLY empty" grep -q 'hs_dir_is_empty "\$ROOT/\$SUBREL"' "$SETUP"
+  eq "t61d the empty path is never removed with rm -rf" 0 "$(grep -c 'rm -rf.*\$SUBREL' "$SETUP")"
+  check "t61d the empty path is removed with rmdir" grep -q 'rmdir -- "\$ROOT/\$SUBREL"' "$SETUP"
+}
+t62_writer_capability_prob_and_exit_codes() {
+  echo "t62 (residual 2): the writer's --wait support is PROBED from its own usage text (never assumed); without it nothing is claimed finished; the enumerated exit codes are the writer's own"
+  local UPS="$SB/up_safe.git" p codes code body
+  mk_shims
+  # (a) a writer whose usage lists --wait: probed first, then run with --wait (the pre-existing behaviour is preserved)
+  newp; p="$NEWP"; : >"$LOG"; run_setup "$p" --repo-url "$UPS"
+  eq "t62a exit 0" 0 "$RC"
+  eq "t62a the writer's own usage was read BEFORE the run" 1 "$(grep -c '^codegraph_safe --help' "$LOG")"
+  eq "t62a the run still gets --wait" 1 "$(grep -c '^codegraph_safe --project .* --wait init' "$LOG")"
+  has "codegraph init (writer entry) finished" && ok "t62a 'finished' is still claimed on a real success" || nok "t62a ($(printf %s "$OUT" | tr '\n' '|'))"
+  # (b) an OLDER writer whose usage has no --wait: the flag is NOT passed and 'finished' is NEVER claimed
+  newp; p="$NEWP"; : >"$LOG"; FAKE_SAFE_NO_WAIT=1 FAKE_SAFE_DETACH_S=3 run_setup "$p" --repo-url "$UPS"
+  eq "t62b exit 0 (an indexing problem is a warning)" 0 "$RC"
+  eq "t62b the flag the writer does not document is NOT passed" 0 "$(grep -c '^codegraph_safe --project .* --wait init' "$LOG")"
+  eq "t62b it ran without --wait" 1 "$(grep -cE '^codegraph_safe --project [^ ]+ init' "$LOG")"
+  has "codegraph init (writer entry) finished" && nok "t62b FALSE 'finished' claim for a writer that detaches" || ok "t62b no 'finished' claim"
+  has "does not list --wait" && ok "t62b says exactly what the writer is missing" || nok "t62b message ($(printf %s "$OUT" | grep -i 'codegraph' | tr '\n' '|'))"
+  has "NOT verified" && ok "t62b says the run's result was not verified" || nok "t62b 'not verified' message"
+  has "OK-WITH-WARNINGS" && ok "t62b the verdict carries the warning" || nok "t62b verdict"
+  eq "t62b lumen is not started beside the run it could not wait for" 0 "$(logc '^lumen index')"
+  cg_cleanup "$p"
+  # (c) census FROM SOURCE (section 11.4.99 / 11.4.201): every exit code the writer documents appears in the list setup prints
+  local real="$REPO/scripts/codegraph/codegraph_safe.sh"
+  if [ -f "$real" ]; then
+    codes="$(sed -n '/^# Exit codes/,/^# Side effects/p' "$real" | grep -oE '(^#|[[:space:]])[0-9]([[:space:]]|$)' | tr -dc '0-9\n' | sort -u | tr '\n' ' ')"
+    eq "t62c control needle: the writer's own block yields its exit codes" "0 1 2 3 4 5 6 7 8 " "$codes"
+    body="$(grep -o '^HS_CG_EXIT_DOC="[^"]*"' "$SETUP" | head -n 1)"
+    check "t62c control needle: setup declares the enumeration once" test -n "$body"
+    for code in $codes; do
+      [ "$code" = 0 ] && continue   # 0 is success: this list is the FAILURE message's explanation
+      case "$body" in *"${code} "*) ok "t62c exit $code is in the enumerated list";; *) nok "t62c exit $code is MISSING from the enumerated list" ;; esac
+    done
+  else ok "t62c the writer entry is not in this tree: census skipped"; fi
+  rm_shims
+}
+ALL="t01_fresh_install t02_idempotent t03_uptodate_no_update t04_behind_update_paths t05_missing_files_only_existing_parents t06_prepend_preserves t07_existing_inheritance_untouched t08_nongit t09_pipe_and_subdir t10_truncation t11_indexing t12_no_index_on_failed_verification t13_dry_run t14_no_secrets t15_determinism t16_mirrors_offline t17_refuse_constitution_repo t18_modes t19_existing_other_path t20_install_sh t21_table_parity t22_real_scripts t22b_standin_hook_installer t23_target_ahead_of_tag t24_real_update_sh t25_identity t26_url_credentials t28_symlinked_carrier t29_stdin_not_blocking t30_staging t31_ambient_mode t32_pointer_resolves t33_carrier_list t34_bom_and_endings t35_install_version_message t36_verification_is_real t37_pipe_drain t38_ref_target t36b_declared_unreachable t25b_unused_lookalike t39_vendored_copy t40_identity_by_content t41_inherit_structural t42_ref_branch_is_remote t43_url_and_ref_dash t44_force_never_overrides t45_symlink_order t46_fresh_ref t47_manifest_truthful t48_no_hook_both_paths t49_foreign_submodule_left_alone t50_insecure_refused t51_sigterm_reaches_child t52_site_census t53_c1_preexisting_never_deleted t53b_rollback_provenance_fails_closed t54_i1_identity_gate t55_i2_stale_block t56_i3_orphan_gitlink_not_staged t56b_n1_local_tag_is_not_a_remote t56c_on_remote_unit t57_i4_codegraph_waits_and_is_honest t58_m2_signals_clean_up t59_i1_update_swaps_content t60_m4_failed_add_leaves_nothing t61_empty_dir_is_not_a_repository_to_protect t62_writer_capability_prob_and_exit_codes"
 for t in $ALL; do
   short="${t%%_*}"
   if [ -n "${SETUP_TESTS:-}" ]; then case " $SETUP_TESTS " in *" $short "*) ;; *) continue ;; esac; fi
