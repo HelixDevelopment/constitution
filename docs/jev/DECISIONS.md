@@ -105,3 +105,29 @@ part of the PR contract that affects the history. The review/approval part is re
 
 **Exit path.** When the operator shortens the token or installs a classic one, open the PRs retroactively for
 the merge commits listed in the log and have them approved; nothing about the history needs to change.
+
+## D25 — my badge generator was a duplicate; retracting its premise (2026-12-03)
+
+**What I did wrong.** I built `scripts/testing/update_readme_badges.sh` to make the README badge row
+"machine-derived", and justified it by claiming two existing badges had "rotted into false statements"
+(anchors 311→267, gates 201/201→177/729). Both parts were wrong:
+
+1. **The tool already existed.** `scripts/badges/compute_badges.sh` is the canonical computer — it is what
+   `CM-BADGE-SELF-VALIDATED` validates, it carries `--print/--facts/--check/--selftest`, a closed colour
+   vocabulary, static-badge support and `docs/BADGES.md` provenance. Building a second one violates §11.4.227
+   (extend, never reimplement). I did not search before building; a single `find scripts -name '*badge*'` would
+   have found it.
+2. **The numbers were not false, my metrics were different.** The canonical tool counts anchors the corpus's
+   way (311, including amendments) and its `gates` badge counts gates WITH a paired mutation test (203/203),
+   where I counted distinct §11.4.NNN heading ids (267) and ledger-IMPLEMENTED gates (177/729). Different
+   questions, both answerable — so calling the existing values "false" was itself an unsupported claim, which
+   is exactly what §11.4.6 forbids. The headline "it exposed two false badges" in commit `601775b1` is
+   RETRACTED here; the commit stands as history (no force-push, no rewrite), the correction is this record.
+
+**Corrective action (fix-forward).** Deleted the duplicate, restored the README row by running the canonical
+computer, confirmed `compute_badges.sh --check` exits 0 ("README badge row matches the computed row"), and
+redirected the subagent that had been tasked to test the duplicate onto the canonical tool instead.
+
+**Lesson for the log.** The failure mode was not the badge logic — it was starting to build before searching
+for an existing seam. The repo's own §11.4.227 says an anchor's done state is its seam landing; I should have
+checked whether the seam already had a landing.
