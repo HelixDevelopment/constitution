@@ -4,6 +4,19 @@
 
 ## Install / update with one command
 
+### Quick install with setup.sh (curl one-liner)
+
+Inside your git project (add `--init-git` to let it run `git init`):
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/HelixDevelopment/HelixConstitution/main/scripts/setup.sh | bash
+```
+
+It adds the constitution as the submodule `submodules/constitution` (or updates it, never overriding an ahead or diverged checkout), initialises the mandatory nested submodules, wires the hooks, creates or extends `CLAUDE.md`, `AGENTS.md`, `QWEN.md` and `GEMINI.md` with an inheritance block at the top (your text is kept), verifies the result and only then runs `codegraph` and `lumen` indexing when installed. It never commits or pushes; a second run changes nothing. Preview with `bash -s -- --dry-run`. Guide, flags, exit codes and rollback: [docs/guides/setup_script.md](docs/guides/setup_script.md). UNCONFIRMED: the raw URL above is derived from `upstreams/github.sh` and serves this script only once the change is merged and pushed; no live fetch was made.
+
+This one-liner downloads from GitHub only. If GitHub raw is blocked for you, use one of the `install_constitution.sh` snippets below (GitLab, GitFlic, GitVerse), or save `setup.sh` and pass `--repo-url <mirror>`. Details, exit codes and troubleshooting: [setup script guide](docs/guides/setup_script.md).
+
+
 > **Availability.** The raw URLs below and the installer's default `--ref` (newest `helixconstitution-v*` tag) work once the `helixconstitution-v73` release is pushed and tagged (released 2026-10-31). The minimum supported ref is the release-1 tag `helixconstitution-v73`: older tags such as `helixconstitution-v72.2` predate the installer, `latest.md` and the decisions wizard. The only "predates" refusal in `install_constitution.sh` is in the agent step (a run with an agent on a ref without `docs/prompts/setup/latest.md` ends with exit 3 "this constitution version predates it"); a run with `--agent none` does not read `latest.md`, so whether it succeeds on an old ref beyond that is UNCONFIRMED.
 
 Run inside a git project. The installer adds the constitution as a git submodule at `submodules/constitution` (the standard layout; the legacy `./constitution` layout stays supported), never pushes, and backs up every file it changes under `.constitution-install-backup/<timestamp>/`. One snippet per upstream, exactly as `bash scripts/install_constitution.sh --print-snippets` prints them (the first is the default upstream, `github`; the rest are `gitlab`, `gitlab-vasic`, `gitflic`, `gitverse`):
