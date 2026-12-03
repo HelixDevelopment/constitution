@@ -223,3 +223,28 @@ names only, no secrets read):**
    labelled `REVIEW: GO (substrate<opus)`, and a NO-GO blocks exactly as a canon review would.
 4. The §11.4.209 Opus verdict remains OWED in the ledger as a *different, stronger* gate; satisfying D28 does not
    mark it satisfied. This keeps the distinction honest instead of collapsing the two.
+
+### D28 addendum — measured provider availability on this host (2026-12-04 23:05 UTC)
+
+Dispatching the D28 review wave exhausted several providers in sequence. The measured result, which is why the
+final review substrate is narrower than the table above:
+
+| provider | model tried | result |
+|---|---|---|
+| `fcm-nvidia` | `nvidia/nemotron-3-ultra-550b-a55b` | **WORKS** — two reviewers running on it |
+| `deepseek` | `deepseek-v4-pro` | dispatched; earlier `deepseek` models were authenticated (`auth.json` names only, no secrets read) |
+| `fcm-groq` | `openai/gpt-oss-120b` | **FAILED** — reviewer died at 231 % context; the model's window cannot hold a 100 KB+ script plus the brief |
+| `fcm-openrouter` | `nvidia/nemotron-3-ultra-550b-a55b:free` | **FAILED** — `429 free-models-per-day-high-balance`, free daily quota exhausted until the reset epoch `1796342400000` |
+| `fcm-cloudflare` | `@cf/openai/gpt-oss-120b` | **FAILED** — `404 … accounts/%7B$CLOUDFLARE_ACCOUNT_ID%7D …`: the provider is configured with an unexpanded `${CLOUDFLARE_ACCOUNT_ID}` placeholder, so it can never route. That is a configuration defect worth fixing independently of this release |
+| `fcm-kilo` | `reflection/beam-free` | **FAILED** — `401 INVALID_TOKEN` |
+| `kimi-coding` | `k3-256k` | **FAILED** — `OAuth refresh failed … authorization grant is invalid`: the stored grant is expired/dead, needs a re-login |
+
+**Consequence, stated honestly.** The operator asked for reviews "by any other Providers and Models we have at our
+current disposal". At this moment the disposal is effectively **nvidia only** (plus deepseek pending), so the
+provider diversity the instruction wanted cannot be met tonight. The reviews still run — two independent review
+agents plus the claims auditor on nvidia — and every verdict carries `SUBSTRATE: …` so nobody can mistake it for
+the §11.4.209 Opus pin. Re-running the same briefs on groq/openrouter/kilo/kimi once their quota, token and
+config issues are fixed is tracked work, not a claim.
+
+**Two provider defects to file:** `fcm-cloudflare` can never route (unexpanded account id) and `kimi-coding`'s
+OAuth grant is dead. Both are operator-actionable in one minute each and both silently block review diversity.
