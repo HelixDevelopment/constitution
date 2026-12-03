@@ -18,6 +18,7 @@
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent"
 import { Type } from "@sinclair/typebox"
 import { isToolCallEventType } from "@earendil-works/pi-coding-agent"
+import { lstatSync, readFileSync, realpathSync, statSync } from "node:fs"
 
 const PLUGIN_NAME = "pi-constitution"
 const PLUGIN_VERSION = "1.1.0"
@@ -180,26 +181,51 @@ type ConstitutionDetection = {
 }
 
 function constitutionIo(pi: ExtensionAPI): DetectionIO {
+  // File probes use node:fs directly, NOT `pi.exec("test"|"grep"|"readlink")`.
+  // Why (production defect 2026-12-03): every probe was a subprocess that can be
+  // denied by a permission gate, be rate-limited or simply fail under load; a
+  // failed probe made `rootTriad` false, so the canon reported "missing" and the
+  // operator was prompted "Proceed anyway (risking governance drift)?" INSIDE the
+  // canon itself. Filesystem facts must not depend on a spawnable process.
+  const realOrSelf = (p: string) => {
+    try {
+      return realpathSync(p)
+    } catch {
+      return p
+    }
+  }
   return {
-    fileExists: async (path: string) => (await runCommand(pi, "test", ["-f", path])).code === 0,
-    pathExists: async (path: string) => (await runCommand(pi, "test", ["-e", path])).code === 0,
+    fileExists: async (path: string) => {
+      try {
+        return statSync(path).isFile()
+      } catch {
+        return false
+      }
+    },
+    pathExists: async (path: string) => {
+      try {
+        lstatSync(path)
+        return true
+      } catch {
+        return false
+      }
+    },
     gitToplevel: async (root: string) => {
       const r = await runCommand(pi, "git", ["-C", root, "rev-parse", "--show-toplevel"])
       const top = r.stdout.trim()
       return r.code === 0 && top !== "" ? top : null
     },
-    samePath: async (a: string, b: string) => {
-      const real = async (p: string) => {
-        const r = await runCommand(pi, "readlink", ["-f", p])
-        return r.code === 0 && r.stdout.trim() !== "" ? r.stdout.trim() : p
-      }
-      return (await real(a)) === (await real(b))
-    },
+    samePath: async (a: string, b: string) => realOrSelf(a) === realOrSelf(b),
     countMatchedLines: async (path: string, needle: string) => {
-      const r = await runCommand(pi, "grep", ["-c", "-F", "--", needle, path])
-      if (r.code !== 0 && r.code !== 1) return 0
-      const n = Number.parseInt(r.stdout.trim(), 10)
-      return Number.isFinite(n) ? n : 0
+      let text: string
+      try {
+        text = readFileSync(path, "utf8")
+      } catch {
+        return 0
+      }
+      let n = 0
+      for (const line of text.split("\n")) if (line.includes(needle)) n += 1
+      return n
     },
   }
 }
