@@ -131,3 +131,30 @@ redirected the subagent that had been tasked to test the duplicate onto the cano
 **Lesson for the log.** The failure mode was not the badge logic — it was starting to build before searching
 for an existing seam. The repo's own §11.4.227 says an anchor's done state is its seam landing; I should have
 checked whether the seam already had a landing.
+
+## D26 — `git reset --hard` destroyed uncommitted work; never use it as a commit-message fix (2026-12-03)
+
+**What happened.** A commit message contained a backticked word inside a double-quoted `-m` string, so bash
+command-substituted it away and left "Both the sweep's  site class members". To repair a one-word cosmetic
+defect I ran `git reset --hard <sha>` — which does not only undo commits, it **discards every uncommitted
+change in the working tree**. Three things died: the v73.5 CHANGELOG entry a subagent had written in this
+checkout (never committed, so unrecoverable from git), two guide updates for the agent-label switch, and the
+fixture fix in `cm_agent_type_label_mutation_test.sh`. Two workable items I had just created in the database
+also vanished, because `docs/workable_items.db` is tracked.
+
+**Why it is a real violation, not just a mishap.** The commit that followed (`ba1fc53b`) described a
+changelog and fixes that its tree no longer contained. A reader would have trusted the message. That is a
+§11.4 PASS-bluff at the commit-message layer, and §9.2 exists precisely because a destructive git operation
+with uncommitted work present destroys work that has no recovery path.
+
+**Rules adopted.**
+1. `git reset --hard` is FORBIDDEN while the tree is dirty, full stop. To fix a message: `git commit --amend
+   -F <file>` on the unpushed branch, or a follow-up commit. Never a reset.
+2. Commit messages are written to a FILE and passed with `-F`. Backticks inside a double-quoted `-m` are a
+   command-substitution footgun that has now bitten twice in this repository.
+3. Before any history-touching command, `git status --porcelain` must be empty of anything that is not
+   already committed on some branch — and the check is shown in the transcript, not assumed.
+
+**Repair.** The changelog was regenerated from `git log` (142 commits), the fixture fix re-applied, the two
+database items re-created (CON-629, CON-630), and the two guide updates are re-owed as a tracked item rather
+than quietly forgotten. `WORK_LOG.md` records the incident so the next session does not repeat it.
