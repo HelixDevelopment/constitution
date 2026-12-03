@@ -1117,6 +1117,10 @@ tests/test_verify_helix_deps_manifests.sh	sh	entry	default	bash	-	auto
 tests/token_efficiency/meta_test_token_efficiency.sh	sh	entry	heavy	bash	-	auto
 tests/token_efficiency/test_token_efficiency_integration.sh	sh	entry	default	bash	-	auto
 tests/token_efficiency/test_token_efficiency_unit.sh	sh	entry	default	bash	-	auto
+tests/update/run_all.sh	runall	entry	default	runall-members	-	auto: invokes 1 heavy member(s)
+tests/update/test_mutations.sh	sh	member	heavy	-	tests/update/run_all.sh	auto: invoked by tests/update/run_all.sh
+tests/update/test_unit.sh	sh	member	default	-	tests/update/run_all.sh	auto: invoked by tests/update/run_all.sh
+tests/update/test_update.sh	sh	member	default	-	tests/update/run_all.sh	auto: invoked by tests/update/run_all.sh
 tests/workable_items/remint_branch_sweep.py	py	entry	heavy	python3	-	auto
 tests/workable_items/remint_branch_sweep_mutations.py	py	entry	heavy	python3	-	auto
 tests/workable_items/secret_shape_fixtures.py	py	entry	default	python3	-	override: class entry: the shared secret-shape fixture rows; run alone it checks its own invariants (labels once, hit rows with their EXPECT_RULES tuple, miss rows with a reason, the reviewer lists at their verbatim sizes)
