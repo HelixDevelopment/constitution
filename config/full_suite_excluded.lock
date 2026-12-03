@@ -13,6 +13,7 @@
 # accepted 2026-11-17T21:45:21Z accepted_by=i@mvasic.ru set=02b9c6fd9d954ea6 rows=69 chain=b692f455932d7bc9
 # accepted 2026-11-17T21:59:48Z accepted_by=i@mvasic.ru set=5850e0be4ca030ab rows=81 chain=b31be11093c66a29
 # accepted 2026-12-02T13:07:02Z accepted_by=i@mvasic.ru set=45614b1ef870d59b rows=82 chain=de252456a3c9a2e6
+# accepted 2026-12-03T22:53:40Z accepted_by=i@mvasic.ru set=31afa0d5aa8ba191 rows=85 chain=76e7805fb03617cc
 docs/qa/land_vehicle_r4_2026_11_13/tools/mutants_r4.py	63c38a93d87363bb
 docs/qa/land_vehicle_r4_2026_11_13/tools/reviewer_mutants_r4.py	0837ba36a0a34a88
 docs/qa/land_vehicle_r5_2026_11_13/tools/edit_tests_r5.py	b2f4fc376f1c395c
@@ -82,6 +83,8 @@ tests/forge/lib.sh	20eafa19d4a9f148
 tests/install/lib.sh	52721668ffed0bb0
 tests/jev/fixtures-shared/jev_scripts/bootstrap.sh	a17e73c1f7b0ce47
 tests/jev/lib_assert.sh	4939c80b5808b65a
+tests/jev_live/lib.sh	38ff8463674fefcf
+tests/jev_live/run_matrix.sh	a155446d6aa642a9
 tests/layout/hermetic_lint.py	5ebe7a63ccf6ad7c
 tests/layout/lib_layout_harness.sh	931d9dc2cfdf083f
 tests/lib/make_fixture_tracker.sh	645112328ff51ff4
@@ -94,4 +97,5 @@ tests/release/env_allow.sh	ab229010c3e1ce41
 tests/release/env_census.py	968cf36c778c35b7
 tests/release/net_probe.py	8ec600d3bbcbca9a
 tests/release/pvl_grid.py	90a905182007fd7d
+tests/update/reads_keys.sh	50e52f7479592ffb
 tests/workable_items/secret_shape_fixtures_r11.py	6d53b22ba44bc59c
