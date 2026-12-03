@@ -1172,6 +1172,13 @@ t53_c1_preexisting_never_deleted() {
   eq "t53 control: bad ref, nothing pre-existing: exit 1" 1 "$RC"
   eq "t53 control: this run's own additions are removed" "$s0" "$(project_state "$p")"
   check "t53 control: no .git/modules leftover" test ! -e "$p/.git/modules/submodules"
+  # a PRE-EXISTING .gitmodules (here with no submodule in it) is never removed by the rollback, only the entry this run added
+  newp; p="$NEWP"; printf '# my own comment, no submodules yet\n' >"$p/.gitmodules"; git -C "$p" add .gitmodules; git -C "$p" commit -q -m "gitmodules"
+  run_setup "$p" --repo-url "$UP_F" --no-index --ref no-such-ref
+  eq "t53 pre-existing .gitmodules: exit 1" 1 "$RC"
+  check "t53 pre-existing .gitmodules still exists after the rollback" test -f "$p/.gitmodules"
+  check "t53 pre-existing .gitmodules keeps its own text" grep -q 'my own comment' "$p/.gitmodules"
+  eq "t53 pre-existing .gitmodules holds no leftover submodule entry" 0 "$(git config -f "$p/.gitmodules" --get-regexp '^submodule\.' | wc -l)"
 }
 t53b_rollback_provenance_fails_closed() {
   echo "t53b C1 audit: hs_rollback_add itself refuses when the provenance flag says the path pre-existed (fail closed), and removes nothing"

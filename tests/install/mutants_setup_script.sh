@@ -83,7 +83,7 @@ mut F7 "carriers processed in list order (symlinks not last)" "t45" '  hs_order_
 mut F8 "a failed fresh --ref leaves the half-added submodule" "t46" '            if hs_rollback_add "$ROOT" "$SUBREL" "$gm_pre" "$mod_pre" "$dir_pre" "$par_pre"; then
               hs_err "ref' '            if :; then
               hs_err "ref'
-mut F8b "the rollback removes a .gitmodules that already existed" "t46" '  if [ "$gm_pre" = 0 ]; then
+mut F8b "the rollback removes a .gitmodules that already existed" "t46 t53" '  if [ "$gm_pre" = 0 ]; then
     # .gitmodules was created by this run' '  if true; then
     # .gitmodules was created by this run'
 mut F10 "an existing manifest is reported valid without validation" "t47" 'if hs_in "$ROOT" hs_to 120 bash "$ver" --validate-file helix-deps.yaml </dev/null >/dev/null 2>&1; then MANIFEST="present-valid"' 'if true; then MANIFEST="present-valid"'
