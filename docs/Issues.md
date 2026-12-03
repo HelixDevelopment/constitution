@@ -7798,3 +7798,17 @@ Rows with status UNCONFIRMED in the backlog document.
 **Acceptance criteria:**
 No UNCONFIRMED row remains without a reason; every row cites evidence on main or in the consumer ledger.
 
+## CON-629 — Set the §11.4.238 escape-ratchet initial baseline (operator decision)
+
+**Status:** Queued
+**Type:** Task
+
+docs/requests/discovery_channel.jsonl records the real defects found outside the automated seams in cycle overnight-2026-12-03; CM-ESCAPE-RATCHET answers BASELINE SKIP operator_decision_pending because it refuses to invent a gating metric (§11.4.201(8)). The initial ceiling is the operator's to set via a recorded decision (§11.4.66): either name a first value, or authorise the first cycle's measured count as the ceiling, so later cycles can only decrease it.
+
+## CON-630 — Record the duplicate badge tool in the discovery-channel ledger from the verifier seam
+
+**Status:** Queued
+**Type:** Task
+
+In cycle overnight-2026-12-03 the conductor built scripts/testing/update_readme_badges.sh, a duplicate of the canonical scripts/badges/compute_badges.sh, justified by an unsupported claim that two existing badges were false (§11.4.227 duplicate, §11.4.6 no-guessing). Deleted in fa638396 and retracted in docs/jev/DECISIONS.md D25, but the escape cannot be entered in the ledger by its own producer: CM-ESCAPE-RATCHET refuses a row whose authored_by equals produced_by. An independent verifier seam must write the row, naming the seam that should have caught it (a find-before-build or duplicate-implementation check).
+
