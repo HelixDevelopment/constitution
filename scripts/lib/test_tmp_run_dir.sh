@@ -304,7 +304,7 @@ print("inject=%s rc=%s" % (inject, rc))
 '
 
 s_suite() { # <lib> <label-prefix> [groups...|all]: returns the number of FAILed assertions
-  local lib="$1" pre="$2" groups="${3:-all}" bad=0 i out inj
+  local lib="$1" pre="$2" groups="${3:-all}" bad=0 out inj
   SLIB="$lib"
   schk() { if [ "$1" = 0 ]; then [ "$QUIET" = 1 ] || ok "$pre $2"; else [ "$QUIET" = 1 ] || no "$pre $2"; bad=$((bad+1)); fi; }
   sg() { [ "$groups" = all ] && return 0; case " $groups " in *" $1 "*) return 0;; esac; return 1; }
@@ -343,6 +343,12 @@ s_suite() { # <lib> <label-prefix> [groups...|all]: returns the number of FAILed
     sh_run 'set -e; trap '"'"': > "$MARK/caller"'"'"' EXIT; . "$LIB"; tmp_run_dir_init s; false; : > "$MARK/notreached"'
     [ "$SC_RC" -eq 1 ] && has caller && ! has notreached && [ "$SC_LEFT" -eq 0 ]
     schk $? "S2 set -e, a command FAILS (errexit trips): rc=$SC_RC want 1, caller trap ran=$(has caller && echo yes || echo NO), notreached=$(has notreached && echo yes || echo no), left=$SC_LEFT"
+    # S2 (round 4): errexit safety must cover OUR OWN cleanup too, not only the chained trap. The first removal
+    # attempt fails while the caller runs under set -e; without `set +e` around our work errexit aborts the handler,
+    # so the run dir leaks AND the caller's trap never runs. Measured before/after on this very case: leaked=1 rc=1.
+    sh_run 'set -e; trap '"'"': > "$MARK/caller"'"'"' EXIT; . "$LIB"; tmp_run_dir_init s; mktemp -d >/dev/null; '"$SEAM"'; safe_rm_rf() { if [ ! -e "$MARK/failed" ]; then : > "$MARK/failed"; return 1; fi; _real_safe_rm_rf "$@"; }; exit 0'
+    [ "$SC_RC" -eq 0 ] && has failed && has caller && [ "$SC_LEFT" -eq 0 ]
+    schk $? "S2 set -e, the FIRST removal attempt FAILS: our own cleanup still retries and the chain runs (rc=$SC_RC want 0, first-attempt-failed=$(has failed && echo yes || echo no), caller trap ran=$(has caller && echo yes || echo NO), left=$SC_LEFT want 0)"
   fi
 
   if sg S3; then
@@ -361,7 +367,7 @@ s_suite() { # <lib> <label-prefix> [groups...|all]: returns the number of FAILed
     schk $? "S3 an unremovable run dir is ANNOUNCED on stderr, never silent (rc=$SC_RC, left=$SC_LEFT want 1, stderr=[${SC_ERR:0:70}])"
     # a real rm -rf interrupted by a group signal; up to 4 attempts to land the signal mid-removal (control needle: inject=OK)
     inj="MISS"; out=""
-    for i in 1 2 3 4; do
+    for _i in 1 2 3 4; do
       SC_D="$(fresh)"; SC_M="$(fresh)"
       out="$(python3 -I -c "$SIGRM" "$SC_D" "$SC_M" "$SLIB" 2>/dev/null)"
       inj="${out#inject=}"; inj="${inj%% *}"
@@ -478,6 +484,8 @@ $'  cur="$(_tmp_run_dir_exit_trap_cmd)"\n  trap \'_tmp_run_dir_on_signal INT 2\'
   # S-2: the chained caller trap behind a failing `(exit N)` (errexit kills the handler before the eval)
   mutpy "S2-chain-behind-failing-subshell(exit path)" "S:S2" 2 '    if (exit "$rc"); then eval "$prev"; else eval "$prev"; fi' '    (exit "$rc"); eval "$prev"'
   mutpy "S2-chain-behind-failing-subshell(signal path)" "S:S2" 2 '      ( if (exit $((128 + $2))); then eval "$ecmd"; else eval "$ecmd"; fi )' '      ( (exit $((128 + $2))); eval "$ecmd" )'
+  # S-2 (round 4): our OWN cleanup ran under the caller's errexit -> a failed removal aborted the handler (leak + no chain)
+  mutpy "S2-no-sete-in-our-own-cleanup" "S:S2" 1 $'  set +e\n  # S-1: act only in the shell instance that installed us' $'  # S-1: act only in the shell instance that installed us'
   # RM-D: the caller's trap runs in the CURRENT shell (an `exit 3` inside it swallows the signal)
   mutpy "RMD-caller-trap-without-subshell" "S:RMD" 2 '      ( if (exit $((128 + $2))); then eval "$ecmd"; else eval "$ecmd"; fi )' '      if (exit $((128 + $2))); then eval "$ecmd"; else eval "$ecmd"; fi'
   # S-3

@@ -14,7 +14,12 @@
 # plus a RUNTIME case per gated() (the real function text is extracted from each file and executed): a child
 # started through it and SIGKILLed leaves NOTHING outside the per-case dir, and its mktemp landed INSIDE it.
 # Honest scope: S2/S3 stay static analyses (they read the sweep source, they do not run the sweeps); a bare file
-# `mktemp` (no -d) is not covered; sweeps y/zd and rounds 7..13 remain un-run since the fix.
+# `mktemp` (no -d) is not covered; sweeps y/zd and rounds 7..13 remain un-run since the fix. The S1/S3 tests judge the
+# SHAPE a line hands the child, never its spelling (round 4, T1): quoting is not behaviour, so `export TMPDIR="$d/tmp"`,
+# `export TMPDIR=$d/tmp` and `export TMPDIR="$d"/tmp` are one shape, while `$d/tmpX` / `$d/tmp/extra` stay bad. A
+# registered variable that is later assigned anything other than a mktemp dir is flagged (the registered directory is
+# then unreachable for removal). Beyond that one reassignment rule S3 does not follow values: a dir moved through a
+# second variable, an array element, or a function call is out of the analysis' reach and is the runtime leg's job.
 # N5 (round-2 review): the runtime stub must never outlive its case. Round 4 (guard blindness, RM-A / T-g):
 #   * IDENTITY, not text: the stub REGISTERS itself ("<pid> <start-time>" from /proc/<pid>/stat) in a registry
 #     under this run's sandbox; "alive" = kill -0 AND the start time still equals the recorded one (a recycled pid
@@ -79,13 +84,13 @@ cmd_scan() {
 stub_pids() { { reg_alive; cmd_scan; } | sort -un; }
 # reap_stub <pid>: kill it ONLY if it is a stub of this sandbox (pid > 1, found by stub_pids), then wait until gone
 reap_stub() {
-  local pid="${1:-}" i
+  local pid="${1:-}"
   case "$pid" in ''|*[!0-9]*) return 0;; esac
   [ "$pid" -gt 1 ] || return 0
   stub_pids | grep -qx "$pid" || return 0
   kill -KILL "$pid" 2>/dev/null
   wait "$pid" 2>/dev/null
-  for i in $(seq 1 50); do kill -0 "$pid" 2>/dev/null || return 0; sleep 0.1; done
+  for _i in $(seq 1 50); do kill -0 "$pid" 2>/dev/null || return 0; sleep 0.1; done
   return 1
 }
 reap_all_stubs() { local p; for p in $(stub_pids); do reap_stub "$p"; done; }
@@ -151,17 +156,33 @@ def code_of(line):
 
 DIRFLAG = re.compile(r"(?:^|\s)(?:--directory\b|-[A-Za-z]*d[A-Za-z]*(?=\s|$|\)))")
 
+# T1 (round 4): the analysis judges a SHAPE, not a spelling. Quoting is not behaviour: `TMPDIR="$d/tmp"`,
+# `TMPDIR=$d/tmp` and `TMPDIR="$d"/tmp` all hand the child the same value, so detection runs on the line with its
+# double quotes removed (${x} was already normalised to $x by code_of). A VALUE test still needs the delimiter, so
+# every pattern below ends with a lookahead: `$d/tmpX` and `$d/tmp/extra` stay bad.
+def flat(s):
+    return s.replace("\"", "")
+
+END = r"(?=[\s;)|&]|$)"
+
 if mode == "mktemp":
-    n = 0; bad = []
+    n = 0; bad = []; seen_reg = set()
     for no, raw in enumerate(lines, 1):
-        code = code_of(raw)
-        calls = [m.group(1) for m in re.finditer(r"(?<![\w/-])mktemp\b([^)|;&]*)", code)]
+        fc = flat(code_of(raw))
+        calls = [m.group(1) for m in re.finditer(r"(?<![\w/-])mktemp\b([^)|;&]*)", fc)]
         dcalls = [a for a in calls if DIRFLAG.search(a)]
+        assigned = [m.group(1) for m in re.finditer(r"\b([A-Za-z_]\w*)=\$\(\s*mktemp\b([^)]*)\)", fc) if DIRFLAG.search(m.group(2))]
+        regs = re.findall(r"_JEV_FIXTURE_DIRS\+=\(\s*\$([A-Za-z_]\w*)\s*\)", fc)
+        # T1 (round 4) - the leaking edit that used to pass: a variable that is registered in _JEV_FIXTURE_DIRS and
+        # then assigned something that is NOT a mktemp dir leaves the directory it was registered for unremovable.
+        for m in re.finditer(r"(?<![\w.$/+:-])([A-Za-z_]\w*)=(?!\$\(\s*mktemp\b)", fc):
+            v = m.group(1)
+            if v in seen_reg or v in regs:
+                bad.append("line %d: %s is registered in _JEV_FIXTURE_DIRS but later assigned a value that is not a mktemp dir (the registered directory is leaked): %s" % (no, v, raw.strip()[:110]))
+        seen_reg.update(regs)
         if not dcalls:
             continue
         n += len(dcalls)
-        assigned = [m.group(1) for m in re.finditer(r"\b([A-Za-z_]\w*)=\"\$\(\s*mktemp\b([^)]*)\)\"", code) if DIRFLAG.search(m.group(2))]
-        regs = re.findall(r"_JEV_FIXTURE_DIRS\+=\(\s*\"\$\{?([A-Za-z_]\w*)\}?\"\s*\)", code)
         # per CALL, not per variable (T-e): a second `V=$(mktemp -d)` on the same variable needs its own registration
         if len(dcalls) != len(assigned) or any(regs.count(v) < assigned.count(v) for v in set(assigned)):
             bad.append("line %d: %d dir-mktemp call(s), %d assigned, registered=%s: %s" % (no, len(dcalls), len(assigned), sorted(set(regs)), raw.strip()[:120]))
@@ -173,18 +194,18 @@ elif mode == "gated":
     if start is None:
         print("NO gated() not found"); sys.exit(0)
     end = next((i for i in range(start, len(lines)) if lines[i].startswith("}")), len(lines) - 1)
-    codes = [(i + 1, code_of(lines[i])) for i in range(start, end + 1)]
-    mk = [no for no, c in codes if re.search(r"\bmkdir\s+-p\b[^;]*\"\$d/tmp\"", c)]
+    codes = [(i + 1, flat(code_of(lines[i]))) for i in range(start, end + 1)]
+    mk = [no for no, c in codes if re.search(r"\bmkdir\s+-p\b[^;]*\$d/tmp" + END, c)]
     # TMPDIR set to $d/tmp by ANY spelling that reaches the child: `export TMPDIR=..`, `TMPDIR=..; export TMPDIR`, `env TMPDIR=..` (T-d)
-    ex = [no for no, c in codes if re.search(r"\bTMPDIR=\"\$d/tmp\"", c)]
+    ex = [no for no, c in codes if re.search(r"\bTMPDIR=\$d/tmp" + END, c)]
     if not mk: print("NO no executable `mkdir -p ... \"$d/tmp\"` in gated()")
     elif not ex: print("NO no executable `TMPDIR=\"$d/tmp\"` (export / env / assignment) in gated()")
     elif min(mk) > min(ex): print("NO \"$d/tmp\" is created (line %d) AFTER the export (line %d)" % (min(mk), min(ex)))
     else: print("OK")
 elif mode == "starterA":
-    codes = [(i + 1, code_of(l)) for i, l in enumerate(lines)]
-    mk = [no for no, c in codes if re.search(r"^\s*mkdir\s+-p\s+(?:--\s+)?(?:\"[^\"]*\"\s+)*\"\$T/tmpA\"(?:\s+\"[^\"]*\")*\s*($|;|&&)", c)]
-    st = [no for no, c in codes if re.search(r"^\(\s*export\b[^;]*\bTMPDIR=\"\$T/tmpA\"[^;]*;\s*exec\s+\"\$PLACE\"\s+acquire\s+sA\b", c)]
+    codes = [(i + 1, flat(code_of(l))) for i, l in enumerate(lines)]
+    mk = [no for no, c in codes if re.search(r"^\s*mkdir\s+-p\s+(?:--\s+)?(?:[^\s;]+\s+)*\$T/tmpA" + END, c)]
+    st = [no for no, c in codes if re.search(r"^\(\s*export\b[^;]*\bTMPDIR=\$T/tmpA[^;]*;\s*exec\s+\$PLACE\s+acquire\s+sA\b", c)]
     if not mk: print("NO no executable `mkdir -p \"$T/tmpA\"`")
     elif not st: print("NO starter A no longer runs under TMPDIR=\"$T/tmpA\"")
     elif min(mk) > min(st): print("NO \"$T/tmpA\" is created (line %d) AFTER starter A starts (line %d)" % (min(mk), min(st)))
@@ -206,10 +227,11 @@ D="$(mktemp -dt)"; E="$(mktemp -d)"; _JEV_FIXTURE_DIRS+=("$D")   # second call u
 # F="$(mktemp -d)"   commented-out call is not a call
 G="$(mktemp -d)"; G="$(mktemp -d)"; _JEV_FIXTURE_DIRS+=("$G")   # same variable twice, ONE registration (RM-C)
 H="$(mktemp -d)"; _JEV_FIXTURE_DIRS+=("${H}")   # good: braced registration form
+I="$(mktemp -d)"; _JEV_FIXTURE_DIRS+=("$I"); I="/tmp/elsewhere"   # registered then REASSIGNED: leaks $I (T1, round 4)
 GOLD
 gout="$(struct mktemp "$GF")"; safe_rm_rf "${GF:?}" >/dev/null 2>&1
-{ [ "$(sed -n 1p <<<"$gout")" = "N=8" ] && [ "$(grep -c '^BAD' <<<"$gout")" -eq 4 ]; } \
-  && ok "control needle: structural mktemp scanner sees 8 dir-calls, flags exactly the 4 bad golden lines (incl. the same-variable-twice shape)" || no "control needle: structural scanner mis-judged its golden fixture: [$(tr '\n' '|' <<<"$gout")]"
+{ [ "$(sed -n 1p <<<"$gout")" = "N=9" ] && [ "$(grep -c '^BAD' <<<"$gout")" -eq 5 ]; } \
+  && ok "control needle: structural mktemp scanner sees 9 dir-calls, flags exactly the 5 bad golden lines (incl. the same-variable-twice shape and a registered-then-reassigned variable)" || no "control needle: structural scanner mis-judged its golden fixture: [$(tr '\n' '|' <<<"$gout")]"
 
 # ---- S1 + S3 per file ---------------------------------------------------------------------------------------------
 for f in "${FILES[@]}"; do
@@ -235,17 +257,19 @@ else no "S2 test_s4_round14.sh missing"; fi
 mkdir -p "$SB/gatebin" "$SB/stubreg"
 write_stub
 rg_case() { # rg_case <file>: sets RG_OUT (entries beside the case dir), RG_IN (entries inside case/tmp), RG_RDY, RG_REG (registered live stubs seen before the kill)
-  local f="$1" outer case body i tries="${TMP_SWEEP_GUARD_START_TRIES:-100}" pf
+  local f="$1" outer case body tries="${TMP_SWEEP_GUARD_START_TRIES:-100}" pf
   outer="$(mktemp -d "$SB/outer.XXXXXX")"; case="$outer/case"; body="$(gated_body "$f")"; pf="$outer.pid"
   write_stub                                   # a fresh absolute deadline for THIS case
   RG_RDY=0
   (
-    export TMPDIR="$outer" STUB_REGDIR="$SB/stubreg"; PLACE="$SB/place_stub.sh"; GATEBIN="$SB/gatebin"
+    # PLACE/GATEBIN are consumed by the eval'd gated() body below, which shellcheck cannot see: exported, not plain
+    # assignments, so the values reach that body and SC2034 does not fire on text it cannot follow.
+    export TMPDIR="$outer" STUB_REGDIR="$SB/stubreg" PLACE="$SB/place_stub.sh" GATEBIN="$SB/gatebin"
     jev_track_pid() { :; }
     trap 'reap_stub "${GPID:-}"' EXIT        # N5: the stub dies on EVERY exit path of this subshell, including `exit 3`
     eval "$body"
     gated "$case" 1 0 "$case/o" STUB_PIDFILE="$pf" -- run
-    for i in $(seq 1 "$tries"); do [ -e "$case/started" ] && break; sleep 0.1; done
+    for _i in $(seq 1 "$tries"); do [ -e "$case/started" ] && break; sleep 0.1; done
     [ -e "$case/started" ] || exit 3
     reg_alive | wc -l > "$outer.reg"           # the stub started through the REAL launch path must be visible BY IDENTITY
     kill -KILL "$GPID" 2>/dev/null; wait "$GPID" 2>/dev/null; exit 0
@@ -335,17 +359,25 @@ if [ "${TMP_SWEEP_GUARD_NO_MUTATION:-0}" != 1 ] && { [ "$TREE" = "$REPO_HERE" ] 
   mutate "T1c-mkdir-dashdash(round14 tmpA)" static tests/jev/test_s4_round14.sh 's/^mkdir -p "\$T\/tmpA"/mkdir -p -- "$T\/tmpA"/' pass
   mutate "T1d-assign-then-export-TMPDIR(round8 gated)" static tests/jev/test_s4_round8.sh 's/export TMPDIR="\$d\/tmp"/TMPDIR="$d\/tmp"; export TMPDIR/' pass
   mutate "braced-registration-form(round11 TRD)" static tests/jev/test_s4_round11.sh 's/_JEV_FIXTURE_DIRS\+=\("\$TRD"\)/_JEV_FIXTURE_DIRS+=("${TRD}")/' pass
+  # round 4 finding T1 (FALSE RED): quoting is not behaviour. The SAME value spelled without quotes, or with the
+  # quoting moved onto the parent only, reaches the child identically and must not be a red.
+  mutate "T1e-unquoted-TMPDIR-assignment(round8)" static tests/jev/test_s4_round8.sh 's/export TMPDIR="\$d\/tmp"/export TMPDIR=$d\/tmp/' pass
+  mutate "T1f-quoted-parent-concat-TMPDIR(round8)" static tests/jev/test_s4_round8.sh 's/export TMPDIR="\$d\/tmp"/export TMPDIR="$d"\/tmp/' pass
+  mutate "T1g-unquoted-registration(round11 TRD)" static tests/jev/test_s4_round11.sh 's/_JEV_FIXTURE_DIRS\+=\("\$TRD"\)/_JEV_FIXTURE_DIRS+=($TRD)/' pass
+  # round 4 finding T1 (the leaking edit that was NOT caught): registered, then reassigned away from the mktemp dir
+  # (the reassignment must land in CODE: appending after the trailing comment would be inert and prove nothing)
+  mutate "T1h-registered-var-reassigned(round11 TRD)" static tests/jev/test_s4_round11.sh 's/(; _JEV_FIXTURE_DIRS\+=\("\$TRD"\))/\1; TRD="\/tmp\/elsewhere"/'
 
   # ---- K (round 4, T-g): SIGKILL of the guard itself cannot run any trap; the stub must END ON ITS OWN (baked deadline) ----
   #   kguard <guard-script> <tree> <ttl> -> sets K_ALIVE_BEFORE (stub alive right after the guard was SIGKILLed: the scenario is real)
   #   and K_ALIVE_AFTER (still alive after its deadline passed); a stub that outlives the deadline is killed here, by identity.
   kguard() {
-    local g="$1" t="$2" ttl="$3" kd gp sp i rec spid
+    local g="$1" t="$2" ttl="$3" kd gp _i rec spid
     kd="$(mktemp -d "$SB/kg.XXXXXX")"; K_ALIVE_BEFORE=0; K_ALIVE_AFTER=0; K_NOSTUB=0
     TMPDIR="$kd" TMP_SWEEP_GUARD_NO_MUTATION=1 TMP_SWEEP_GUARD_STUB_TTL="$ttl" TMP_SWEEP_GUARD_HOLD=25 TMP_SWEEP_GUARD_RT_ONLY=tests/jev/test_s4_round9.sh \
       bash "$g" "$t" >/dev/null 2>&1 &
     gp=$!
-    rec=""; for i in $(seq 1 300); do rec="$(ls "$kd"/*/stubreg/* 2>/dev/null | head -1)"; [ -n "$rec" ] && break; sleep 0.1; done
+    rec=""; for _i in $(seq 1 300); do rec="$(ls "$kd"/*/stubreg/* 2>/dev/null | head -1)"; [ -n "$rec" ] && break; sleep 0.1; done
     if [ -z "$rec" ]; then K_NOSTUB=1; kill -KILL "$gp" 2>/dev/null; wait "$gp" 2>/dev/null; return 0; fi
     spid="$(cut -d' ' -f1 < "$rec")"
     kill -KILL "$gp" 2>/dev/null; wait "$gp" 2>/dev/null          # the guard bash ONLY: no trap runs, its children are orphaned
