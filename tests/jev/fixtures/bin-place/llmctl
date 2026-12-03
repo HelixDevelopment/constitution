@@ -130,6 +130,8 @@ case "${1:-} ${2:-}" in
     if [ "$(jq -r '.degraded' "$logdir/cap.out.$$")" = true ]; then exit 3; fi
     exit 0 ;;
   "decide capacity") [ "${PLACE_DCAP_RC:-0}" = 0 ] || exit "$PLACE_DCAP_RC"
+    # PLACE_DCAP_JSON=<file> (F6, 2026-12-01): a declared decide-capacity document (default: the fixed three profiles below)
+    if [ -n "${PLACE_DCAP_JSON:-}" ]; then cat "$PLACE_DCAP_JSON"; exit 0; fi
     echo '{"decision_instances":{"decide-x":{"protocol":"letter-logit"},"decide-a":{"protocol":"systemone-native"},"decide-b":{"protocol":"systemone-native"}}}' ;;
   "decide status") [ "${PLACE_STATUS_RC:-0}" = 0 ] || exit "$PLACE_STATUS_RC"
     if [ "${PLACE_STATUS_NOGW:-}" = 1 ]; then echo '{"registry":{"services":[]}}'; exit 0; fi

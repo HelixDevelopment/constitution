@@ -118,9 +118,9 @@ gated() {
   local -a envs=()
   while [ "$#" -gt 0 ] && [ "$1" != -- ]; do envs+=("$1"); shift; done
   shift
-  mkdir -p "$d"
+  mkdir -p "$d" "$d/tmp"   # TMP-LEAK-02: a SIGKILLed jev-place cannot run its EXIT trap; its mktemp dirs land in $d/tmp, removed with the fixture dir
   # shellcheck disable=SC2030  # the gated process gets its own lock timeout; the change is meant to stay in the subshell
-  ( export PATH="$GATEBIN:$PATH" FLOCK_GATE_DIR="$d" FLOCK_GATE_AT="$at" FLOCK_GATE_KILL_AT="$kat" JEV_LOCK_TIMEOUT=10
+  ( export TMPDIR="$d/tmp" PATH="$GATEBIN:$PATH" FLOCK_GATE_DIR="$d" FLOCK_GATE_AT="$at" FLOCK_GATE_KILL_AT="$kat" JEV_LOCK_TIMEOUT=10
     exec env "${envs[@]}" "$PLACE" "$@" > "$o.out" 2> "$o.err" ) &
   GPID=$!; jev_track_pid "$GPID"
 }
