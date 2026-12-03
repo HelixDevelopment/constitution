@@ -33,5 +33,7 @@ fresh; mut "$I/inbound.py" 'os.link(tmp, path)' 'os.replace(tmp, path)' && mut "
             res["kept"]' '        if False:
             res["kept"]' && want "P6 reviewed proposal overwritten" 1
 fresh; mut "$I/pipeline.py" '    return "%s: %s" % (name or "|".join(token_vars), st)' '    return "%s: %s %s" % (name or "|".join(token_vars), st, _)' && want "P7 token value printed" 1
-if [ -n "${DOCS_CHAIN_BIN:-$(command -v docs_chain 2>/dev/null || true)}" ]; then fresh; mut "$W/r/templates/docs_chain/issues-sync.yaml" 'edges:' 'edgez:' && want "P8 template invalid as a Docs Chain context" 1; else echo "META NOTE: P8 skipped (no docs_chain binary)"; fi
+# P8 needs a docs_chain the GATE will actually use. The gate reads DOCS_CHAIN_BIN only through cm_gate_env_set (kind=path), so an
+# ambient value is ignored outside HELIX_TEST_MODE=1: the reachability condition is PATH, or a test-mode temp install the case exports.
+if command -v docs_chain >/dev/null 2>&1 || { [ "${HELIX_TEST_MODE:-}" = 1 ] && [ -n "${DOCS_CHAIN_BIN:-}" ] && [ -x "${DOCS_CHAIN_BIN}" ]; }; then fresh; mut "$W/r/templates/docs_chain/issues-sync.yaml" 'edges:' 'edgez:' && want "P8 template invalid as a Docs Chain context" 1; else echo "META NOTE: P8 skipped (no docs_chain binary the gate would honour)"; fi
 [ "$bad" -eq 0 ] && echo "META PASS" || { echo "META FAIL"; exit 1; }
