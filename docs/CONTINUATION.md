@@ -66,3 +66,37 @@ The Pi extension `~/.pi/agent/extensions/pi-constitution.ts` was FIXED on 2026-1
   placeholder (only `README.md`, locally ignored via `.git/info/exclude`) so the OLD in-memory extension
   in an already-running Pi session stops prompting. It holds no checkout and no governance files. Delete it
   once every session runs the fixed extension: `rm -rf "${PWD:?}/submodules/constitution"`.
+
+## REV 8 — 2026-12-03 19:20 UTC (autonomous overnight mode, operator AFK)
+`main` = **d610a578**, all 9 upstreams CURRENT. Nothing is uncommitted except two test files owned by a
+running agent (`scripts/fastcycle/tests/test_consumer_required_*.sh` — the harness-precondition fixer).
+
+### Landed since rev 7
+- `54132152` **toolkit J-09b pinned** — submodule `main` = `0f2101c`, verified identical on all FOUR of its
+  upstreams; the change is the one shared endpoint/key resolution contract + MCP skeleton parity.
+- `dc04a773` **base gates landed** (account-name-free, manifest census 1114) including `69c16f5f` census rows
+  for today's new tests + guide resync; I pushed it after the agent's merge (it had not published).
+- `a06ba5f9` **summary generators** (§11.4.12/.53/.60) + `sync_issues_docs.sh` + 13/13 tests.
+- `e85aaee1` + `d3158063` **12 workable items closed** with evidence (9 Tasks, 3 Bugs with full §11.4.294
+  records; the engine refused the Bug closures twice until `env`+`signature` were real). Ready-for-testing 30→18.
+- `d610a578` **D17 wired into a real consumer** — `generate_summaries.sh` now resolves the work root via
+  `helix_work_dir.sh` when `TMPDIR` is unset (proved with `env -u TMPDIR … --check` rc 0).
+
+### Owed, in priority order
+1. `a85bc807` setup.sh review+merge is STILL RUNNING (91+ min; the 570-test suite on a loaded host). Its
+   verification already stands: C1 data-loss guard PASS, I1/I2/I3 PASS, I4 PASS with 2 residuals.
+2. `4f585ccc` update.sh review+merge (R2-1/R2-2 verified PASS; RM1/RM5/RM6 killed) — awaiting its verdict.
+3. `7ce76d25` harness precondition → unblocks CON-183, CON-184, CON-224.
+4. `42f712a1` CON-627 (2 gates with no seam) + CON-628 (4 UNCONFIRMED rows) — docs only.
+5. `05a90371` toolkit skeleton-parity FAIL-CLOSED (a mutant leaked raw state to a hosted origin while green).
+6. `68496b83` CON-618 label switch, **default OFF** so the canon shape is untouched; flipping needs an
+   operator amendment to §11.4.182 ext (8) — a proposal doc is part of that deliverable.
+7. Then: §11.4.40 full-suite retest → `helixconstitution-v73.5`.
+
+### Needs the OPERATOR (unchanged)
+- `gh` PR creation blocked org-wide by the fine-grained-token lifetime policy (>366 d) → every landing records
+  `PR OWED`. Unblock: shorten that token, or install a classic token.
+- Rostered `--accept-excluded-change <id>` for the 3 helper files (excluded-set lock).
+- CON-615: §12.9 is cited 4× in `Constitution.md` with NO heading — authoring the missing rule is an
+  operator act; only a proposal may be produced autonomously.
+- CON-602/606/613/614/625/626 per the intake report's "Needs the OPERATOR" list.

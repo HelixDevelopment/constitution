@@ -760,6 +760,7 @@ scripts/sonarqube/tests/test_registry_login_mutation_test.sh	sh	entry	heavy	bash
 scripts/sonarqube/tests/test_registry_login_wiring.sh	sh	entry	default	bash	-	auto
 scripts/sync/verify_constitution_latest.sh	sh	entry	default	bash	-	auto
 scripts/test_portable_skill_symlink.sh	sh	entry	default	bash	-	auto
+scripts/testing/tests/test_generate_summaries.sh	sh	entry	default	bash	-	auto
 scripts/validation/enumerate_decision_mutants.py	py	entry	heavy	python3	-	override: the decision-mutant census (CON-158 / CON-147 round 6): runs every single-edit mutant of meta_test_verification.sh, host_guard.sh and host_report.py against its regression test; exit 0 only when each is KILLED or listed EQUIVALENT with a proof; takes hours, so heavy
 scripts/validation/meta_test_verification.sh	sh	entry	heavy	bash	-	auto
 scripts/validation/test_decision_mutant_census_wording_r1_regression.sh	sh	entry	default	bash	-	override: tier default: greps the census tool, the meta-test header and docs/Issues.md for the overstating wording (CON-159); runs no mutant, seconds
@@ -990,6 +991,7 @@ tests/layout/test_round8_git_env.sh	sh	member	default	-	tests/layout/run_all.sh	
 tests/layout/test_setup_layout.sh	sh	member	default	-	tests/layout/run_all.sh	auto: run by tests/layout/run_all.sh
 tests/layout/test_templates_layout.sh	sh	member	default	-	tests/layout/run_all.sh	auto: run by tests/layout/run_all.sh
 tests/lib/make_fixture_tracker.sh	sh	excluded	-	-	-	reason: library: fixture-tracker builder library used by tests/gates tests
+tests/lib/test_helix_work_dir.sh	sh	entry	default	bash	-	auto
 tests/lib/test_tmp_no_leak.sh	sh	entry	default	bash	-	auto
 tests/lib/test_tmp_sweep_guard.sh	sh	entry	default	bash	-	auto
 tests/pi-constitution/lib.sh	sh	excluded	-	-	-	reason: helper: sourced by tests/pi-constitution/test_cli.sh
@@ -1117,6 +1119,10 @@ tests/test_verify_helix_deps_manifests.sh	sh	entry	default	bash	-	auto
 tests/token_efficiency/meta_test_token_efficiency.sh	sh	entry	heavy	bash	-	auto
 tests/token_efficiency/test_token_efficiency_integration.sh	sh	entry	default	bash	-	auto
 tests/token_efficiency/test_token_efficiency_unit.sh	sh	entry	default	bash	-	auto
+tests/update/run_all.sh	runall	entry	default	runall-members	-	auto: invokes 1 heavy member(s)
+tests/update/test_mutations.sh	sh	member	heavy	-	tests/update/run_all.sh	auto: invoked by tests/update/run_all.sh
+tests/update/test_unit.sh	sh	member	default	-	tests/update/run_all.sh	auto: invoked by tests/update/run_all.sh
+tests/update/test_update.sh	sh	member	default	-	tests/update/run_all.sh	auto: invoked by tests/update/run_all.sh
 tests/workable_items/remint_branch_sweep.py	py	entry	heavy	python3	-	auto
 tests/workable_items/remint_branch_sweep_mutations.py	py	entry	heavy	python3	-	auto
 tests/workable_items/secret_shape_fixtures.py	py	entry	default	python3	-	override: class entry: the shared secret-shape fixture rows; run alone it checks its own invariants (labels once, hit rows with their EXPECT_RULES tuple, miss rows with a reason, the reviewer lists at their verbatim sizes)

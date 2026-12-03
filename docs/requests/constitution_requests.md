@@ -19,7 +19,7 @@
 - [2. How another session continues](#2-how-another-session-continues)
 - [3. Open requests](#3-open-requests)
 - [4. Landed requests](#4-landed-requests)
-- [5. Superseded, not a root change, or UNCONFIRMED](#5-superseded-not-a-root-change-or-unconfirmed)
+- [5. Superseded, not a root change, or otherwise resolved](#5-superseded-not-a-root-change-or-otherwise-resolved)
 - [6. Consumer-side asks that are not changes of this repository](#6-consumer-side-asks-that-are-not-changes-of-this-repository)
 - [7. Method, sources and limits](#7-method-sources-and-limits)
 
@@ -141,7 +141,9 @@ Evidence is `Constitution.md` line numbers on `main` 2c0b3ad1, or a path or pull
 | R-2026-11-07-140425, R-2026-11-06-143706, R-2026-11-07-125414, R-2026-11-12-172211; D-ALX-66, D-ALX-67 | "all our PR related rules and mandatory constraints get into the root constitution Submodule excpet the project specific parts" | §11.4.297 and `config/delivery.conf` (a mode a project declares; R-2026-11-12-172211 asked for it as the default, which §11.4.297 does not make it) | line 13035; pull requests 5 and 6 |
 | R-2026-11-25-222334 (in part) | items in sync with every Git service's Issues | §11.4.300 mechanism (switch for this repository open: CON-601) | line 13146; pull requests 35 to 46 |
 
-## 5. Superseded, not a root change, or UNCONFIRMED
+## 5. Superseded, not a root change, or otherwise resolved
+
+Every row here now carries a resolved state — `not a root change`, `superseded`, `landed` with a `file:line` citation, or `open → <tracked item>`. CON-628 closed out the four rows that previously had no matching anchor.
 
 | Source ids | Intent | Status | Reason and evidence |
 |---|---|---|---|
@@ -150,10 +152,10 @@ Evidence is `Constitution.md` line numbers on `main` 2c0b3ad1, or a path or pull
 | R-2026-07-22-174531 | quality work on one named model | superseded | the consumer's later standing rule fixes the model tiers (main work on the mid tier, reviews on the strongest) |
 | R-2026-10-27-131341 (for that consumer) | optimistic done | superseded for the consumer only | D-ALX-1 (2026-11-05) retired PROVISIONAL-DONE as a done label there; the root anchor is unchanged (CON-626) |
 | R-2026-11-26-020147 | which session owns the issue-sync engine | coordination, not a change request | no item |
-| R-2026-07-28-100931 | release-cycle version bump on every QA deployment ("Extend the constitution!") | UNCONFIRMED | no root anchor matched by date and topic; CON-628 |
-| R-2026-07-18-040008 | session-limit preservation, lay-low and alias-switch mandate | UNCONFIRMED | §11.4.196 (line 10618) covers per-alias limit tracking; whether it covers the rest is not checked; CON-628 |
-| R-2026-10-02-185346 | a light-model tier for the lightest work | UNCONFIRMED | §11.4.231 covers tier selection; the consumer's standing rule forbids that model tier; CON-628 |
-| R-2026-10-17-01 | apply the token-exhaustion advice to the constitution | UNCONFIRMED (in part landed) | `scripts/token_efficiency/`, §11.4.198; the consumer audit of 2026-12-03 found measures M2 to M4 not in effect; the open parts are CON-618 to CON-622 |
+| R-2026-07-28-100931 | release-cycle version bump on every QA deployment ("Extend the constitution!") | landed | `Constitution.md:11355` — §11.4.235(B) "POST-DEPLOY VERSION INCREMENT + MANUAL-QA-DEPLOY CYCLE BOUNDARY (extended 2026-07-28 — operator mandate …)"; the mandate phrase `0.1.5 since new cycle` occurs 1 time (`grep -c` = 1) |
+| R-2026-07-18-040008 | session-limit preservation, lay-low and alias-switch mandate | landed | `Constitution.md:10618` — §11.4.196: per-alias `{session / weekly / subscription}` limit preservation and the operational-again epoch at `:10620` clause (B); the alias switch (rebind upward on recovery) at `:10620` clause (C) and `:9615` §11.4.147(e) API-quota-exhaustion-first-class-crash-class (rebind + resume from the killed agent's exact last point). "Lay-low" has NO dedicated anchor: it maps onto the bounded-park behaviour of §11.4.101, cited in the same block at `:10620` — recorded here as a mapping, not a separate landing |
+| R-2026-10-02-185346 | a light-model tier for the lightest work | landed | `Constitution.md:11254` — §11.4.231 "lightest-capable-model-first with dynamic mid-task escalation"; the requested tier is bounded by clause (D.1), the `haiku` prohibition, present once (the consumer standing rule that forbids that tier is therefore consistent with the root anchor, not in conflict with it) |
+| R-2026-10-17-01 | apply the token-exhaustion advice to the constitution | landed in part → open → CON-618, CON-619, CON-620, CON-621, CON-622 | landed: `scripts/token_efficiency/` exists (tracked) and `Constitution.md:10650` §11.4.198 (heavy token-optimization as an always-on default). Still open: CON-618 to CON-622, all five `Queued` in `docs/workable_items.db`; the 2026-12-03 consumer audit found measures M2 to M4 not in effect |
 
 ## 6. Consumer-side asks that are not changes of this repository
 

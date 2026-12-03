@@ -46,3 +46,47 @@ Blockers/debt: see MASTER_TODO.md (J-12, J-13, J-14 deferred until toolkit files
 - 2026-12-02 14:00 QUOTA read from operator screenshots: week all-models 80% used, resets Dec 8 05:59 (Belgrade); Fable 60%. Wrap-up: no new dispatches; CONTINUATION.md updated. Detached test runs (J-09b /tmp/j09b_final3.log, U-01c sweeps) continue as shell processes; S-01c agent still running.
 - 2026-12-02 14:10 fix/base-gates: operator ran --accept-excluded-change (accepted_by roster id, 82 rows) and committed 8b1f69cd. Agent re-ran gates on the branch: CM-FULL-SUITE-MANIFEST-COMPLETE PASS (1093 census files), CM-PR-DELIVERY-ACCOUNT-NAME-FREE PASS (6/6, 376 files). Branch has 3 commits over main 2c0b3ad1; not pushed/merged (needs Opus review per §11.4.142 + PR).
 - 2026-12-02 14:12 FULL WRAP-UP (operator decision): S-01c agent stopped (state on disk in wt-setup, HEAD checked); no agents running; all state in CONTINUATION.md rev 5 + memory. Resume with 'continue' after quota resets (Dec 8 05:59 Belgrade).
+
+## 2026-12-03 18:30 UTC — AUTONOMOUS OVERNIGHT MODE (operator AFK 10 h+)
+Standing constraints in force: **D20** (no claude native aliases — all work through Pi-native agents),
+PR flow blocked by the org token-lifetime policy (every landing records `PR OWED`), reviews therefore run
+on Pi agents with the substrate honestly labelled.
+
+### Landed on `main` during this cycle (each pushed to all 9 upstreams, verified CURRENT)
+| Commit | What |
+|---|---|
+| 3f70f795 | temp hygiene: subshell-safe registration, `$BASHPID` re-raise, caller-trap chaining, 3-part leak oracle, sweep guard |
+| 1d8d6088 | Jev bundle round-2: calibration-state contract, shared row selection, bounded hook, honest live test, rank precedence, OpenRouter key guard, unguarded `rm -rf` loop |
+| c862ed32 | governance self-detection (extension + resolver + runtime pointer + `pi_ran` + manifest gate roster check) |
+| 6dc28dc7 | full-suite manifest 1079 → 1114 rows (+35/−0) + guide resync |
+| 6d62aa1b | pi-constitution detection uses `node:fs` (a gated subprocess made the canon look "missing") |
+| 669614e9 | temp-hygiene round-4 test precision (no_leak 8/0, sweep guard 66/0) |
+| e2479aaa | root-caused `Warning: lumen exited with status 1` = **ory/lumen vs jnsahaj/lumen name collision**; incompatible extension disabled |
+| c02b6b87 | **D17 path configuration**: `scripts/lib/helix_work_dir.sh` + guide + 11/11 tests |
+| e85aaee1 | closed 9 evidence-verified Task items (Ready-for-testing 30 → 21) |
+| d3158063 | closed 3 verified Bug items with full §11.4.294 records (engine refused twice until env+signature were real) |
+| a06ba5f9 | the missing §11.4.12/.53/.60 summary generators + `sync_issues_docs.sh` + 13/13 tests |
+
+### Backlog state
+593 items: Queued 492 · In progress 57 · **Ready for testing 18** · Completed 15 · Fixed 4 · Obsolete 3 ·
+Operator-blocked 2. `validate: OK — 593 items, all invariants satisfied`.
+Read-only triage of the 30 Ready-for-testing items: **12 CLOSE-CANDIDATE (all closed)**, 10 NEEDS-REWORK,
+0 STALE, 8 UNVERIFIABLE-HERE (blocked by >60 s suites or the group-writable TMPDIR base).
+Requirement intake of the merged consumer backlog CON-600…628 produced a 3-wave plan with per-item
+acceptance checks; its findings are quoted in this session's reports and summarised below.
+
+### Two real defects the triage exposed (open, being worked)
+1. Mutation-harness precondition red since `3281d92e` — 2 uncovered `unset` sites at
+   `scripts/fastcycle/lib/consumer_required.sh:23` block CON-183, CON-184, CON-224 (agent `7ce76d25`).
+2. `CON-043`'s gate is red on `main`: `over=9 new=309` plus missing §11.4.245 oracle-strategy annotations.
+3. **Dangling normative reference**: §12.9 is cited 4× in `Constitution.md` but has NO heading (CON-615).
+   Authoring the missing rule needs the OPERATOR; a proposal is the honest deliverable.
+
+### Agents in flight at write time
+`a85bc807` setup.sh review+merge · `5632764a` toolkit J-09b review+merge · `9116dc98` base-gates
+review+merge · `4f585ccc` update.sh review+merge · `7ce76d25` harness precondition ·
+`42f712a1` CON-627+CON-628 docs · `7d438575` CON-618 label-model switch.
+
+### Next when these land
+Wire `helix_work_dir.sh` into its consumers (so D17 is incorporated, not just present) → land the two
+worktrees on their agents' GO → §11.4.40 full-suite retest → `helixconstitution-v73.5`.
