@@ -107,8 +107,41 @@ cl_scrub_git_env() {
 cl__git() { ( cl_scrub_git_env quiet; exec git "$@" ); }
 
 # cl_is_constitution_dir DIR — 0 iff DIR holds Constitution.md and scripts/.
+# Content-based, never name-based: a checkout found at ANY path counts. The
+# deliberate permissiveness (no CLAUDE.md/AGENTS.md requirement) is load-bearing
+# for its callers: every layout fixture (tests/layout/test_round8_git_env.sh:107,
+# 114, 120, 359, 382; test_deps_manifest_layout.sh:46, 98;
+# test_guard_evidence_layout.sh:17; test_canonical_root_layout.sh:17;
+# test_pending_update_layout.sh:157, 170; mkconst in this file's test) builds a
+# constitution dir from Constitution.md + scripts/ only. The STRONGER triad test
+# belongs to the SELF claim below, not here.
 cl_is_constitution_dir() {
     [ -n "${1:-}" ] && [ -f "$1/Constitution.md" ] && [ -d "$1/scripts" ]
+}
+
+# cl_is_constitution_self DIR — 0 iff DIR is ITSELF the constitution checkout
+# (the canon used as the project, not vendored into one). This is the case the
+# finders below used to miss: working INSIDE the canon, the root is the
+# constitution, so demanding a nested `submodules/constitution` was both a
+# false alarm and contrary to §11.4.28(C) (a nested constitution is forbidden).
+# Structural, not name-based, and deliberately stronger than
+# cl_is_constitution_dir: the canonical TRIAD (Constitution.md + CLAUDE.md +
+# AGENTS.md) plus scripts/, AND DIR must be the TOP LEVEL of a git work tree.
+# The git test is what separates the canon from an arbitrary directory that
+# merely happens to hold those files (a copy of the governance files, a
+# fixture, an unpacked archive): such a directory is NOT a checkout of the
+# canon and claiming it is would be the §11.4.201(1)-class false positive.
+cl_is_constitution_self() {
+    _cl_s="$(cl__abs "${1:-}")" || return 1
+    [ -n "$_cl_s" ] || return 1
+    cl_is_constitution_dir "$_cl_s" || return 1
+    [ -f "$_cl_s/CLAUDE.md" ] && [ -f "$_cl_s/AGENTS.md" ] || return 1
+    command -v git >/dev/null 2>&1 || return 1
+    _cl_st="$(cl__git -C "$_cl_s" rev-parse --show-toplevel 2>/dev/null)" || return 1
+    [ -n "$_cl_st" ] || return 1
+    _cl_sp="$( ( CDPATH='' cd -- "$_cl_s" 2>/dev/null && pwd -P ) )" || return 1
+    _cl_tp="$( ( CDPATH='' cd -- "$_cl_st" 2>/dev/null && pwd -P ) )" || return 1
+    [ -n "$_cl_sp" ] && [ -n "$_cl_tp" ] && [ "$_cl_sp" = "$_cl_tp" ]
 }
 
 # cl__abs DIR — logical absolute path of an existing directory (symlinks kept,
@@ -216,10 +249,12 @@ cl__gitmodules_paths() {
 }
 
 # cl_find_in_project PROJECT_ROOT — the constitution checkout of a project.
-#   0. $CONSTITUTION_DIR when it is a constitution dir;
-#   1. each layout in CONSTITUTION_LAYOUT_RELS (standard first): first those
+#   0. $CONSTITUTION_DIR when it is a constitution dir (UNCHANGED semantics);
+#   1. PROJECT_ROOT itself when IT is the constitution (cl_is_constitution_self):
+#      the canon used as the working project, which owns no nested checkout;
+#   2. each layout in CONSTITUTION_LAYOUT_RELS (standard first): first those
 #      that are a real gitlink (mode 160000) of the project, then any;
-#   2. any .gitmodules-declared submodule path that is a constitution dir.
+#   3. any .gitmodules-declared submodule path that is a constitution dir.
 cl_find_in_project() {
     if [ -n "${CONSTITUTION_DIR:-}" ] && cl_is_constitution_dir "$CONSTITUTION_DIR"; then
         cl__abs "$CONSTITUTION_DIR"; return $?
@@ -228,13 +263,19 @@ cl_find_in_project() {
 }
 
 # cl_find_in_project_no_override PROJECT_ROOT — like cl_find_in_project but
-# NEVER honours $CONSTITUTION_DIR: the checkout that really lives inside
-# PROJECT_ROOT (steps 1 and 2 only). Use it wherever the answer must be the
-# project's OWN checkout (its gitlink, a worktree's copy), so an ambient
-# override exported for another project cannot redirect it.
+# NEVER honours $CONSTITUTION_DIR: the checkout that really IS this project
+# (the root itself, its gitlink, a worktree's copy). Use it wherever the answer
+# must be the project's OWN checkout, so an ambient override exported for
+# another project cannot redirect it.
 cl_find_in_project_no_override() {
     _cl_r="$(cl__abs "${1:-}")" || return 1
     [ -n "$_cl_r" ] || return 1
+    # 1. The project root may BE the constitution (the canon working on itself).
+    #    Tested before every candidate path: inside the canon there is no
+    #    nested checkout to find, and §11.4.28(C) forbids creating one.
+    if cl_is_constitution_self "$_cl_r"; then
+        printf '%s\n' "$_cl_r"; return 0
+    fi
     # A mid-migration tree can hold a vendored PLAIN copy at one path and the
     # real submodule (gitlink, mode 160000) at another (a layout or any
     # .gitmodules path): the gitlink wins over every plain copy.

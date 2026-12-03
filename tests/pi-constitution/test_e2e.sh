@@ -18,30 +18,35 @@ eq "e2e sandbox audit exit 0" 0 "$AUDIT_RC"
 assert_healthy_audit "$AUDIT_OUT"
 has "e2e sandbox HEAD present" "$AUDIT_HEAD" "$AUDIT_HEAD"
 
-# --- E2: Audit against the real player repo (ground truth) --------------------
-run_audit "$PLAYER"
-eq "e2e player repo audit exit 0" 0 "$AUDIT_RC"
-assert_healthy_audit "$AUDIT_OUT"
-has "e2e player submodule HEAD" "6993044e3e1a" "$AUDIT_OUT"
+if player_present; then
+  # --- E2: Audit against the real player repo (ground truth) --------------------
+  run_audit "$PLAYER"
+  eq "e2e player repo audit exit 0" 0 "$AUDIT_RC"
+  assert_healthy_audit "$AUDIT_OUT"
+  has "e2e player submodule HEAD reported" "${AUDIT_HEAD:0:12}" "$AUDIT_OUT"
+  assert_pointer_in_repo "e2e player constitution pointer" "$AUDIT_HEAD"
 
-# --- E3: Determinism across two runs of the same audit -----------------------
-run_audit "$PLAYER"; OUT1="$AUDIT_OUT"; RC1="$AUDIT_RC"; H1="$AUDIT_HEAD"
-run_audit "$PLAYER"; OUT2="$AUDIT_OUT"; RC2="$AUDIT_RC"; H2="$AUDIT_HEAD"
-eq "e2e determinism run1 exit 0" 0 "$RC1"
-eq "e2e determinism run2 exit 0" 0 "$RC2"
-eq "e2e determinism output identical" "$OUT1" "$OUT2"
-eq "e2e determinism HEAD stable" "$H1" "$H2"
+  # --- E3: Determinism across two runs of the same audit -----------------------
+  run_audit "$PLAYER"; OUT1="$AUDIT_OUT"; RC1="$AUDIT_RC"; H1="$AUDIT_HEAD"
+  run_audit "$PLAYER"; OUT2="$AUDIT_OUT"; RC2="$AUDIT_RC"; H2="$AUDIT_HEAD"
+  eq "e2e determinism run1 exit 0" 0 "$RC1"
+  eq "e2e determinism run2 exit 0" 0 "$RC2"
+  eq "e2e determinism output identical" "$OUT1" "$OUT2"
+  eq "e2e determinism HEAD stable" "$H1" "$H2"
 
-# --- E4: pi-constitution-doctor best-effort CLI (player repo) -----------------
-pi_doctor "$PLAYER"
-eq "e2e pi doctor runs" 0 "$PI_RC"
-# The LLM may or may not invoke the tool; when it does, output must be healthy.
-if printf '%s\n' "$PI_OUT" | grep -qiE 'Submodule|Constitution|healthy|Mandate'; then
-  has "pi doctor reports submodule" "present" "$PI_OUT"
-  has "pi doctor reports Constitution.md" "Constitution.md" "$PI_OUT"
-  has "pi doctor reports healthy" "healthy" "$PI_OUT"
+  # --- E4: pi-constitution-doctor best-effort CLI (player repo) -----------------
+  pi_doctor "$PLAYER"
+  # The LLM may or may not invoke the tool; when it does, output must be healthy.
+  if ! pi_ran "e2e pi doctor runs"; then :
+  elif printf '%s\n' "$PI_OUT" | grep -qiE 'Submodule|Constitution|healthy|Mandate'; then
+    has "pi doctor reports submodule" "present" "$PI_OUT"
+    has "pi doctor reports Constitution.md" "Constitution.md" "$PI_OUT"
+    has "pi doctor reports healthy" "healthy" "$PI_OUT"
+  else
+    ok "pi doctor did not invoke the tool (best-effort; audit logic covered by E1-E3)"
+  fi
 else
-  ok "pi doctor did not invoke the tool (best-effort; audit logic covered by E1-E3)"
+  skip "e2e player ground truth (E2-E4): $PLAYER/submodules/constitution absent (set PLAYER=<project with a constitution submodule>)"
 fi
 
 finish
