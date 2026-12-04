@@ -2,14 +2,14 @@
 
 - project: `constitution`
 - class: `prerelease`
-- released: 2026-12-04T13:21:51Z
-- commit: `a7678f355b9ebc042467020390a6e48fc2459af3`
+- released: 2026-12-04T13:22:31Z
+- commit: `0e0b51268de9db41467fc5d6efa58777cc4eff50`
 
 ## Platforms
 
 | target | result | detail |
 |---|---|---|
-| gitverse:helixdevelopment/HelixConstitution | FAIL | HTTP 422: {    "error": {        "code": "VALIDATION_ERROR",        "documentation_url": "https://gitverse.ru/docs/developers/public-api",        "message": "Request  |
+| gitverse:helixdevelopment/HelixConstitution | SKIP | already exists (probe: GET .../releases/tags/helixconstitution-v73.7 = 200) |
 
 ## Next candidate
 
