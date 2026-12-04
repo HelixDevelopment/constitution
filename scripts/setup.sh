@@ -433,7 +433,7 @@ hs_sub_update() {
 # Source: helix-deps.yaml of the constitution (own-org entries; third_party entries only with WITH_TP=1),
 # restricted to paths that .gitmodules really declares.
 hs_mandatory_paths() {
-  local const="$1" tp="$2" yaml="$1/helix-deps.yaml" gm="$1/.gitmodules" decl name path third
+  local tp="$2" yaml="$1/helix-deps.yaml" gm="$1/.gitmodules" decl name path third
   [ -f "$yaml" ] && [ -f "$gm" ] || return 0
   decl="$(git config -f "$gm" --get-regexp '^submodule\..*\.path$' 2>/dev/null | awk '{print $2}')"
   awk '
@@ -1070,7 +1070,7 @@ hs_main() {
 
   # ── 7. validate + verify ───────────────────────────────────────────────
   hs_step "Validation and verification"
-  local FAILS=0 chk
+  local FAILS=0
   chk() { if [ "$1" = ok ]; then hs_ok "$2"; else hs_err "$2"; FAILS=$((FAILS + 1)); fi; }
   if [ "$HS_DRY" = 1 ]; then hs_plan "would verify: files, gitlink, nested submodules, carriers, hooks, manifest"
   else
@@ -1123,7 +1123,7 @@ hs_main() {
   local IDX_NOTE=""
   if [ "$HS_DRY" = 1 ]; then hs_plan "codegraph init/sync and lumen index would run after a successful verdict"
   elif [ "$FAILS" -gt 0 ]; then hs_say "  skipped: verification failed (indexing runs only after a successful setup)"; IDX_NOTE="skipped (verification failed)"
-  elif [ "$INDEX" = 0 ]; then hs_say "  skipped (--no-index)"; IDX_NOTE="skipped (--no-index)"
+  elif [ "$INDEX" = 0 ]; then hs_say "  skipped (--no-index)"
   else
     # S5: CodeGraph init/sync go ONLY through the constitution's single writer entry (section 11.4.78(7) / 11.4.80(5)); stock
     # `codegraph init .` / `codegraph sync .` is never run by setup (a bulk stock run on a fresh database is the
@@ -1511,7 +1511,7 @@ pu_lock_create() { # exclusive create only; 0 iff THIS process now holds the loc
 # aside by one rename; if the renamed file is not the snapshot judged dead
 # (a live holder created a new lock meanwhile) it is linked back at once.
 pu_lock_reclaim_dead() {
-  local pid st nonce cur snap u pid2 st2 nonce2
+  local pid st nonce cur u pid2 st2 nonce2
   [ -d /proc/self ] || return 1
   [ -f "$PU_LOCK" ] && [ ! -L "$PU_LOCK" ] || return 1
   pid="$(kv "$PU_LOCK" PID || true)"; st="$(kv "$PU_LOCK" START || true)"; nonce="$(kv "$PU_LOCK" NONCE || true)"

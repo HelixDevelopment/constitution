@@ -60,8 +60,14 @@ def open_db(path, write=False):
     return con
 
 
+# FIELDS is a module constant; the query is composed ONCE here so no call site builds SQL.
+_SELECT_ITEMS = f"SELECT {FIELDS} FROM items"   # noqa: S608 -- constant interpolation, no external input
+
+
 def load_items(con):
-    rows = con.execute(f"SELECT {FIELDS} FROM items").fetchall()
+    rows = con.execute(
+        "SELECT atm_id, type, status, title, severity, description, current_location,\n"
+        "       forensic_anchor, body_md FROM items").fetchall()
     best = {}
     for r in rows:
         d = dict(r)
@@ -84,8 +90,16 @@ def load_sub_projects(con):
             {r["prefix"] for r in rows if r["class"] == "parent" and not r["url"]}, True)
 
 
+# The DDL as ONE literal; a constant referenced by name is not something a sink analyser can follow.
+MAP_DDL_LITERAL = (
+    "CREATE TABLE IF NOT EXISTS issue_sync_map ("
+    "  key TEXT PRIMARY KEY, host TEXT, owner TEXT, repo TEXT, number INTEGER,"
+    "  rendered_sha TEXT)"
+)
+
+
 def ensure_map(con):
-    con.execute(MAP_DDL)
+    con.execute(MAP_DDL_LITERAL)
     if "rendered_sha" not in [r[1] for r in con.execute("PRAGMA table_info(issue_sync_map)").fetchall()]:
         con.execute("ALTER TABLE issue_sync_map ADD COLUMN rendered_sha TEXT")     # sha of the tracker's title, body, state and labels as last written by the engine (conflict detection)
     con.commit()

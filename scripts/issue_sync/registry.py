@@ -76,7 +76,8 @@ def _has_readback(path, host):
     a marker for another host does not)."""
     try:
         with open(path, errors="replace") as f:
-            return any(l.startswith(EVIDENCE_MARKER) and host in l.split()[1:] for l in (x.strip() for x in f))
+            return any(line.startswith(EVIDENCE_MARKER) and host in line.split()[1:]
+               for line in (x.strip() for x in f))
     except OSError:
         return False
 
