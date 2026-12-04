@@ -1,7 +1,7 @@
 # `scripts/post_update_hook.sh`
 
-**Revision:** 9
-**Last modified:** 2026-12-04T14:04:15Z
+**Revision:** 10
+**Last modified:** 2026-12-04T16:18:40Z
 **Authority:** §11.4.164 (post-update auto-propagation) · §11.4.140 (action directives) · §11.4.28 / §11.4.80 (inherit by reference)
 
 ## Overview
@@ -51,6 +51,32 @@ It is also invoked automatically by `scripts/hooks/post-merge`.
 6. **Validate** — `chmod +x` + `bash -n` every touched script.
 7. **Report** — a summary, plus a non-zero exit if any error was collected.
 
+Three steps run on **every** pull, changed files or not, so a consumer that never had the feature learns about it on
+its next pull:
+
+- **STEP 5b** — the hub-structure gates and the §11.4.31 manifest gate (`cm_*` under `scripts/gates/`).
+- **STEP 5c** — `scripts/sync/sync_all_upstreams.sh --check`, read-only; gated by `CONSTITUTION_SYNC_CHECK`
+  (`offline` default, `fetch`, `off`).
+- **STEP 5d — DeepWiki badge sync** (`sync_deepwiki_badge`) — runs `scripts/deepwiki/deepwiki.sh sync --root
+  <project>`, which writes **one** README badge line and only after a **verified** positive. Gated by
+  `DEEPWIKI_BADGE_SYNC`:
+
+  | Value | Network | README write | Notes |
+  | --- | --- | --- | --- |
+  | `offline` (**default**) | no | no | passes `--offline`; the engine answers `SKIP reason=feature_disabled_by_config` |
+  | `dry-run` | yes | no | passes `--dry-run`; the engine answers `DRY-RUN` |
+  | `apply` | yes | after a verified positive | the only mode that changes a document |
+  | `off` | no | no | the engine is not started at all |
+
+  An unknown value is treated as `offline` (never `apply`) with a WARNING. The step **never fails the hook**: the
+  engine's `sync` exits `0` on every verdict, an unexpected non-zero exit is a WARNING, and
+  `CANNOT-DETERMINE`/`SKIP`/`DEFERRED` are INFO lines — so a third-party outage can never break a consumer's pull
+  (§11.4.201(1)). A missing `scripts/deepwiki/` (an older constitution revision) is an honest SKIP. Details and the
+  periodic-timer registration: `docs/guides/deepwiki_badge.md`.
+
+  Tested by `tests/deepwiki/test_deepwiki_hook_wiring.sh` (8 cases, loopback fakes, no real network) and its paired
+  §1.1 mutation `tests/deepwiki/mutation_test_deepwiki_hook_wiring.sh` (3 mutants, all killed).
+
 Idempotent: safe to re-run.
 
 ## Edge cases
@@ -66,6 +92,11 @@ Idempotent: safe to re-run.
   commands are printed. Every other agent is still wired.
 - **`jq` absent** → MCP configs are not merged; a warning names the file to merge
   by hand.
+- **DeepWiki unreachable, or the project root is not a git worktree** → STEP 5d reports
+  `CANNOT-DETERMINE` (or `SKIP`) and the hook still exits 0; no badge is written and an
+  existing one is never removed.
+- **`scripts/deepwiki/` absent** (an older constitution revision) → STEP 5d SKIPs
+  honestly instead of failing.
 
 ## Two defects fixed on 2026-07-15 (both silently disabled this seam)
 
@@ -86,6 +117,7 @@ Both are permanently guarded by `tests/test_cli_agent_plugins.sh` (cases `C5b`,
 
 ## Related
 
+- `docs/guides/deepwiki_badge.md` — the DeepWiki badge this hook's STEP 5d maintains.
 - `scripts/install_cli_agent_plugins.sh` — the installer this seam calls
   ([guide](install_cli_agent_plugins.md))
 - `scripts/generate_agent_prefix_commands.sh` — the command generator
@@ -95,3 +127,10 @@ Both are permanently guarded by `tests/test_cli_agent_plugins.sh` (cases `C5b`,
 
 **Last verified:** 2026-07-15 (16/16 hermetic cases green; gate
 `CM-CLI-AGENT-PLUGINS-WIRED` 9/9).
+
+**STEP 5d last verified:** 2026-12-04 — `tests/deepwiki/test_deepwiki_hook_wiring.sh` `PASS 8/8` (indexed writes ·
+not-indexed withholds · CANNOT-DETERMINE does not fail the hook · offline makes 0 connections while the dry-run
+control needle reaches the same listener · second run byte-identical · `off` runs nothing · engine-absent SKIP ·
+non-git root CANNOT-DETERMINE) and `tests/deepwiki/mutation_test_deepwiki_hook_wiring.sh` `PASS` (3/3 mutants
+killed, control green). `bash -n scripts/post_update_hook.sh` clean; shellcheck output unchanged from before the step
+was added.
