@@ -2,8 +2,8 @@
 
 | Field | Value |
 |---|---|
-| Revision | 8 |
-| Last modified | 2026-12-04T13:07:39Z |
+| Revision | 9 |
+| Last modified | 2026-12-04T13:27:40Z |
 | Status | active |
 | Authority | Tool documentation; no new anchor. §11.4.177 (inherit by reference), §11.4.28 (decoupling), §11.4.29 (naming), §11.4.18, §11.4.44 govern. |
 | Scope | Operators and installers giving a project its `scripts/release.sh` shim. |
@@ -97,6 +97,7 @@ directory, an unknown option, a missing engine).
 | More than one non-option argument | exit 2 (`only one project root`) |
 | Unknown option (`-x`, `--chek`) | exit 2 |
 | No supported remote and no `config/release.conf` in the project | the shim is still created correctly; the *engine* is what reports the environment error (exit 2) at release time, naming both missing pieces |
+| Only SOME providers configured in the project (some tokens absent, a provider not used) | the shim is unaffected and needs no per-provider setup: it is a link, not a configuration. A release through it covers only the providers the project configures or has remotes for, reports `SKIP <VAR> absent` for a provider whose token is missing, and still exits 0 when nothing else failed — see `docs/guides/releasing_a_project.md` section 8a |
 | Constitution path moved after the shim was written | the relative link now dangles; re-run the helper (or `--check` in CI) to repoint it |
 
 ## Internal behaviour

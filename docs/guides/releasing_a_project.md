@@ -2,8 +2,8 @@
 
 | Field | Value |
 |---|---|
-| Revision | 1 |
-| Last modified | 2026-12-04T12:00:00Z |
+| Revision | 2 |
+| Last modified | 2026-12-04T13:27:20Z |
 | Status | active |
 | Authority | Task guide; no new anchor. §11.4.257 (guides), §11.4.151 (version naming), §11.4.299 (upstream parity), §11.4.230(F) (release train), §11.4.290 (provisional labelling), §11.4.10 (credentials), §11.4.44 govern. |
 | Scope | A human or an agent cutting a release of any project that incorporates the Constitution. |
@@ -71,7 +71,10 @@ history keeps. If you are unsure whether a token is set, ask the engine — the 
 answer, and reading the file yourself is not needed.
 
 A platform whose token is absent is `SKIP`, not `FAIL`. You can release with three of six tokens: the
-other three report the missing variable name and the release still completes with exit `0`.
+other three report the missing variable name and the release still completes with exit `0`. The
+preflight tells you which is which before anything happens — each target is annotated `[will publish]`
+or `[SKIP — <VAR> absent]`, summarised as `publishable targets: N of M (the rest are skipped, not
+failures)`. Section 8 covers partial-provider releases in full.
 
 ## 3. Dry run first, and read it
 
@@ -79,8 +82,8 @@ other three report the missing variable name and the release still completes wit
 bash scripts/release.sh
 ```
 
-This is always safe: nothing is committed, tagged or published (the only side effect is that
-`docs/qa/releases/` is created if it does not exist). Read three things:
+This is always safe: nothing is written at all — no commit, no tag, no report, not even the
+`docs/qa/releases/` directory. Read three things:
 
 1. **`next tag:`** — is that the version you intend to cut? The number is derived by decimal carry
    from the newest tag matching the project's prefix (`v73.5 → v73.6`, `v73.9 → v74.0`,
@@ -189,13 +192,61 @@ forge does not have.
 bash scripts/release.sh --yes --platforms "github gitlab codeberg"
 ```
 
-Valid names: `github`, `gitlab`, `codeberg`, `m3w`, `gitflic`, `gitverse`, or `all` (the default). An
-unknown name is refused with exit `2` and the known set printed — a typo can never publish nowhere
-silently. The confirmation prompt lists only the selected targets, so an interactive run shows
-exactly what will be touched.
+Valid names: `github`, `gitlab`, `codeberg`, `m3w`, `gitflic`, `gitverse`, `bitbucket`,
+`azuredevops`, `codecommit`, `gitee`, or `all` (the default). An unknown name is refused with exit `2`
+and the known set printed — a typo can never publish nowhere silently. The confirmation prompt lists
+only the selected targets, and unselected targets do not appear in the preflight at all: they are not
+contacted, not even to report a `SKIP`.
 
 Note what this does **not** do: it filters *publishing*. Pushing, tagging and handover still apply to
 the whole repository.
+
+## 8a. Releasing with only some providers configured (the normal case)
+
+Most users do not have all providers. The engine is built for that: nothing crashes and nothing is
+invented.
+
+**Where the target list comes from.** Targets are the `TARGET=` rows in `config/release.conf`; with no
+config file, or a config file with no `TARGET=` rows, they are derived from `git remote -v` push URLs
+mapped to the platforms the engine supports (`github.com`, `gitlab.com`, `codeberg.org`,
+`git.m3w.org`, `gitflic.ru`, `gitverse.ru`, plus `bitbucket.org`, `gitee.com`, `dev.azure.com` and
+CodeCommit hosts). A remote on any other host is reported as
+`remote not a release platform: <host> (<slot>)` and skipped. Config rows and derivation are not
+mixed: it is one or the other.
+
+**Only the configured providers are covered.** A provider with no `TARGET` row and no matching remote
+is simply not attempted. A project with two providers releases to two providers.
+
+**A configured provider whose token is missing is `SKIP <VAR> absent`, and it is not a failure.** The
+publisher returns before making any request. The release still completes for the providers that do
+work, and the exit code reflects only real failures:
+
+| Line you see | Counted as | Effect on the exit code |
+|---|---|---|
+| `PASS` | published | none |
+| `SKIP <VAR> absent` | skipped | none — a `SKIP` never fails a release |
+| `SKIP already exists` | skipped | none (idempotent re-run) |
+| `FAIL …` | failure | exit `1`, and the release is described as PARTIAL |
+
+Measured 2026-12-04 in a scratch repository with two configured targets and no credentials:
+`published: 0   skipped: 2   failures: 0`, `RELEASE COMPLETE`, exit `0`, with the honest line
+`NOTHING PUBLISHED — 2 configured target(s) were skipped (no credential, or the provider needs other
+tooling). The TAG exists on every upstream; no platform release was created.`
+
+**Releasing a subset on purpose** — `--platforms` (section 8) is the tool; it removes the unselected
+targets from the run rather than skipping them.
+
+**Exit codes**, so a partial-provider run is never misread:
+
+| Code | Meaning |
+|---|---|
+| `0` | release complete (or a clean dry run) — including a run where every provider was a `SKIP` |
+| `1` | aborted (you said no, the tag exists, the tree was dirty at tag time), validation failed, a push failed, or at least one platform `FAIL`ed (PARTIAL) |
+| `2` | usage or environment error: unknown argument or platform name, unreadable or invalid config, no tag to derive a version from, no targets at all, a missing required tool, no terminal to confirm on, no answer to the prompt |
+
+**A dry run writes nothing.** No commit, no tag, no evidence report, and not even the
+`docs/qa/releases/` directory — verified 2026-12-04 (`git status --porcelain` empty afterwards). Run a
+dry run first with whatever subset you intend to publish.
 
 ## 9. When a platform FAILs
 
@@ -207,7 +258,7 @@ The `FAIL` line always carries the captured response. Work from it:
 | `FAIL HTTP 401` / `403` | token expired, revoked, or lacks release scope on that repository | reissue the token with release rights, re-publish that platform |
 | `FAIL HTTP 404` | wrong owner/repo slot, or the token cannot see a private repository | fix the `TARGET` row or the token's visibility |
 | `FAIL HTTP 422` (GitHub) whose body is not `already_exists` | usually a tag the repository does not know about | push the tag to that remote, then re-publish |
-| `FAIL HTTP 415` (**GitVerse**) | the API gateway refuses this host for **every** request shape, with or without credentials — measured 2026-12-04 and recorded as a gateway refusal, not a token problem | nothing to fix in the token; record the refusal as the honest outcome and re-run later — the call is already implemented to the documented contract and will publish when the gateway stops refusing |
+| `FAIL HTTP 415` (**GitVerse**) | the request did not carry the media type GitVerse requires on every call: `Accept: application/vnd.gitverse.object+json;version=1`. A `415` is a content-negotiation failure, not a network block — an earlier revision of this guide misread it as a gateway refusal, which was wrong and cost a release cycle | re-publish that platform once the fix carries the header; the host, the auth (`Authorization: Bearer`) and the endpoint (`POST /repos/{owner}/{repo}/releases`, no `/api/v1` prefix) were never the problem |
 | `FAIL HTTP 403` (**GitFlic**) with the auth-scheme note | GitFlic wants `Authorization: token <t>`; a `Bearer` header is rejected | use the GitFlic token variable the engine reads; do not hand-craft the request |
 | every platform `SKIP` | `~/api_keys.sh` missing or empty, or you ran with `--no-publish` | set the tokens; check the preflight `token …` lines |
 

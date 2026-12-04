@@ -229,10 +229,15 @@ case "$out" in
     *"[dry-run] POST https://api.gitflic.ru"*) ok "gitflic publish is wired, not a SKIP stub" ;;
     *) bad "gitflic publish is not wired into the plan" ;;
 esac
-if grep -q 'Authorization: token \$GITFLIC_TOKEN' scripts/release/release_all.sh; then
-    ok "gitflic uses the 'token' auth scheme (Bearer is rejected with 403 by the service)"
+if grep -q 'Authorization: token \$tok' scripts/release/release_all.sh; then
+    ok "gitflic uses the 'token' auth scheme with the RESOLVED token (a custom TOKEN_VAR works)"
 else
-    bad "gitflic auth scheme is not 'Authorization: token' — Bearer will be rejected"
+    bad "gitflic auth scheme is not 'Authorization: token \$tok' — Bearer is rejected and a literal var breaks custom tokens"
+fi
+if grep -q '\${base%/}/project/\$slot/release' scripts/release/release_all.sh; then
+    ok "gitflic honours the configured api-base (self-hosted GitFlic works)"
+else
+    bad "gitflic hardcodes its URL — a configured api-base is ignored"
 fi
 if grep -q '"title": tag' scripts/release/release_all.sh; then
     ok "gitflic payload uses the tag as title (the service caps title length: 422 at 48 chars)"
@@ -248,15 +253,28 @@ case "$out" in
         ok "gitverse plan targets api.gitverse.ru/repos/.../releases (its documented contract)" ;;
     *) bad "gitverse plan does not target the documented endpoint" ;;
 esac
-if grep -q 'Authorization: Bearer \$GITVERSE_TOKEN' scripts/release/release_all.sh; then
-    ok "gitverse uses Bearer (its API is GitHub-compatible, not Gitea)"
+# GitVerse authenticates with Bearer and — the actual root cause of every earlier failure — REQUIRES this
+# custom media type on every request; without it the service answers 415. Both are pinned so a refactor
+# cannot silently drop the pair and reintroduce the misdiagnosis.
+if grep -q 'Authorization: Bearer \$tok' scripts/release/release_all.sh; then
+    ok "gitverse uses Bearer with the resolved token variable"
 else
     bad "gitverse auth scheme is not Bearer"
 fi
-if grep -q 'HTTP 415 UNSUPPORTED_MEDIA_TYPE — the API gateway refuses this host' scripts/release/release_all.sh; then
-    ok "gitverse reports the observed 415 gateway refusal verbatim instead of a vague FAIL"
+if grep -q 'application/vnd.gitverse.object+json;version=1' scripts/release/release_all.sh; then
+    ok "gitverse sends the REQUIRED Accept media type (its absence is what produced 415)"
 else
-    bad "gitverse does not report the 415 gateway refusal explicitly"
+    bad "gitverse does not send the required Accept media type — every request will 415"
+fi
+if grep -q 'releases/tags/\$TAG' scripts/release/release_all.sh; then
+    ok "gitverse probes the tag before creating (GitVerse answers 422 'must not be empty' for a duplicate)"
+else
+    bad "gitverse does not probe before creating — a re-run would be misread as a payload failure"
+fi
+if grep -q '415) rec "gitverse:\$slot" FAIL "HTTP 415 — the required' scripts/release/release_all.sh; then
+    ok "gitverse reports a 415 as a media-type failure, naming the header it needs"
+else
+    bad "gitverse does not explain a 415 (the cause must be stated, never guessed at)"
 fi
 
 
@@ -386,8 +404,17 @@ printf 'TAG_PREFIX=helixconstitution-v\nCHANGELOG=CHANGELOG.md\nTARGET=github|ht
     >"$F10/config/release.conf"
 printf '# C\n\n## helixconstitution-v73.4 — 2026-11-18 — release\n\n- older\n' >"$F10/CHANGELOG.md"
 ( cd "$F10" && git add -A && git commit -qm cfg ) >/dev/null 2>&1
+# (a) WITH the exhaustive generator, notes come from git history — so a changelog with no section for this
+#     tag is no longer a blank release, and the guard is correctly NOT triggered.
+out10a="$(cd "$F10" && FIXTURE_TOKEN=fake-token bash scripts/release/release_all.sh --publish-only --yes 2>&1)"
+case "$out10a" in
+    *"release notes generated from git history"*) ok "release notes are generated exhaustively when the generator is present" ;;
+    *) bad "the exhaustive generator was not used for the release notes" ;;
+esac
+# (b) WITHOUT the generator, the guard must still refuse a blank body (it was dead before the review).
+rm -f "$F10/scripts/release/release_changelog.py"
 out10="$(cd "$F10" && FIXTURE_TOKEN=fake-token bash scripts/release/release_all.sh --publish-only --yes 2>&1)"; rc10=$?
-check "publish-only with no changelog section for the tag refuses (blank-release guard)" "$rc10" "1"
+check "without a generator, a tag with no changelog section is refused (blank-release guard)" "$rc10" "1"
 case "$out10" in
     *"refusing to publish a blank release"*) ok "the blank-release refusal says exactly what it refused" ;;
     *) bad "the blank-release guard did not fire (it was dead before the review)" ;;

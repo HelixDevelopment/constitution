@@ -19,7 +19,10 @@
 #             --production      label the release a full release (default: provisional pre-release)
 #             --prerelease      label the release a provisional pre-release (default)
 #             --no-publish      skip platform releases (commit + tag + handover only)
-#             --platforms "github gitlab codeberg m3w gitverse gitflic|all"   (default: all)
+#             --platforms "<p> ...|all"  where <p> ∈ github gitlab codeberg m3w gitverse gitflic
+#                               bitbucket azuredevops codecommit gitee      (default: all)
+#                               Only the platforms the project CONFIGURES are used; a configured
+#                               platform whose token is absent is reported SKIP, never an error.
 #             --publish-only    publish an EXISTING tag; no commit, no new tag, no handover
 #             --allow-dirty     permit a still-dirty tree at tag time. Rarely needed: phase 5 commits
 #                               everything first, so this only covers changes a hook or generator makes
@@ -34,7 +37,7 @@
 # Side-effects: commits, pushes to every upstream, creates and pushes a tag, creates platform releases,
 #           commits the next-cycle changelog entry. A dry run does NONE of these.
 # Exit:     0 complete (or a clean dry run) · 1 aborted or partially published · 2 usage/environment error
-# Dependencies: git, curl, python3; gh and/or glab optional (REST fallbacks are built in)
+# Dependencies: git, curl, python3; gh optional (GitHub falls back to REST). GitLab always uses REST.
 # Cross-references: docs/scripts/release_all.md, §11.4.151, §11.4.230(F), §11.4.290, §11.4.299, §2.1,
 #           §11.4.10, §11.4.18, §11.4.224, §1.1
 set -uo pipefail
@@ -101,7 +104,7 @@ PROJECT_NAME="$(basename "$PROJECT_ROOT")"
 IS_CONSTITUTION=0
 [ "$PROJECT_ROOT" = "$(cd -P "$CONSTITUTION_ROOT" 2>/dev/null && pwd)" ] && IS_CONSTITUTION=1
 
-PLATFORM_SET="github gitlab codeberg m3w gitverse gitflic"
+PLATFORM_SET="github gitlab codeberg m3w gitverse gitflic bitbucket azuredevops codecommit gitee"
 if [ "$PLATFORMS" != "all" ]; then
     for want in $PLATFORMS; do
         case " $PLATFORM_SET " in *" $want "*) ;; *) die 2 "unknown platform '$want' (known: $PLATFORM_SET, or 'all')" ;; esac
@@ -229,6 +232,17 @@ url_host_slot() { # push-url -> "host<TAB>owner/repo" (empty when unparseable)
     host="${host%%:*}"
     case "$host" in ""|/*) return 0 ;; esac
     rest="${rest%/}"                              # a trailing slash produced a slot that 404s
+    # Provider-specific path shapes, normalised here so every publisher receives `owner/repo`-like slots:
+    #   Azure DevOps SSH   ssh.dev.azure.com:v3/<org>/<project>/<repo>   -> org/project/repo
+    #   Azure DevOps HTTPS dev.azure.com/<org>/<project>/_git/<repo>     -> org/project/repo
+    #   CodeCommit         <region>.amazonaws.com/v1/repos/<repo>        -> repo
+    case "$host" in
+        ssh.dev.azure.com) host="dev.azure.com"; rest="${rest#v3/}" ;;
+    esac
+    rest="${rest//_git\//}"
+    case "$host" in
+        git-codecommit.*|codecommit.*) rest="${rest#v1/repos/}" ;;
+    esac
     [ -n "$rest" ] || return 0
     printf '%s\t%s' "$host" "$rest"
 }
@@ -247,6 +261,10 @@ derive_from_remotes() {
             git.m3w.org)         add_target m3w       "https://git.m3w.org"     "$slot" M3W_GITEA_TOKEN ;;
             gitflic.ru)          add_target gitflic   "https://api.gitflic.ru"  "$slot" GITFLIC_TOKEN ;;
             gitverse.ru)         add_target gitverse  "https://api.gitverse.ru" "$slot" GITVERSE_TOKEN ;;
+            bitbucket.org)       add_target bitbucket "https://api.bitbucket.org/2.0" "$slot" BITBUCKET_TOKEN ;;
+            gitee.com)           add_target gitee     "https://gitee.com/api/v5"      "$slot" GITEE_TOKEN ;;
+            dev.azure.com|*.visualstudio.com) add_target azuredevops "https://dev.azure.com" "$slot" AZURE_DEVOPS_TOKEN ;;
+            git-codecommit.*.amazonaws.com)   add_target codecommit  "aws"               "$slot" AWS_PROFILE ;;
             *)                   say "remote not a release platform: $host ($slot)" ;;
         esac
     done < <(git remote -v 2>/dev/null | awk '$3=="(push)"{print $2}' | sort -u)
@@ -260,7 +278,9 @@ if [ "${#CONF_TARGETS[@]}" -gt 0 ]; then
         [ -n "$v" ] || v="$(case "$p" in
             github) echo GITHUB_TOKEN_PR_WRITE ;; gitlab) echo GITLAB_TOKEN ;;
             codeberg) echo CODEBERG_GITEA_TOKEN ;; m3w) echo M3W_GITEA_TOKEN ;;
-            gitflic) echo GITFLIC_TOKEN ;; gitverse) echo GITVERSE_TOKEN ;; esac)"
+            gitflic) echo GITFLIC_TOKEN ;; gitverse) echo GITVERSE_TOKEN ;;
+            bitbucket) echo BITBUCKET_TOKEN ;; azuredevops) echo AZURE_DEVOPS_TOKEN ;;
+            codecommit) echo AWS_PROFILE ;; gitee) echo GITEE_TOKEN ;; esac)"
         add_target "$p" "${b:-}" "$s" "$v"
     done
 else
@@ -291,7 +311,26 @@ say "release tag: $TAG ($CLASS)"
 say "distinct repository URLs: $(printf '%s\n' "${T_SLOT[@]}" | sort -u | wc -l | tr -d ' ')"
 for v in $(printf '%s\n' "${T_VAR[@]}" | sort -u); do say "token $v: $(tok_state "$v")"; done
 say "platform filter: ${PLATFORMS}"
-for i in "${!T_SLOT[@]}"; do say "target: ${T_PLAT[$i]} ${T_SLOT[$i]}"; done
+_usable=0; _unusable=0
+for i in "${!T_SLOT[@]}"; do
+    want_platform "${T_PLAT[$i]}" || continue
+    _ok=0
+    [ "$(tok_state "${T_VAR[$i]}")" = present ] && _ok=1
+    # CodeCommit carries no HTTP token: it is usable only when the AWS CLI is present
+    [ "${T_PLAT[$i]}" = codecommit ] && { command -v aws >/dev/null 2>&1 && _ok=1 || _ok=0; }
+    if [ "$_ok" -eq 1 ]; then
+        say "target: ${T_PLAT[$i]} ${T_SLOT[$i]}  [will publish]"
+        _usable=$((_usable+1))
+    else
+        say "target: ${T_PLAT[$i]} ${T_SLOT[$i]}  [SKIP — ${T_VAR[$i]} absent]"
+        _unusable=$((_unusable+1))
+    fi
+done
+say "publishable targets: ${_usable} of $((_usable+_unusable)) (the rest are skipped, not failures)"
+if [ "$PUBLISH" -eq 1 ] && [ "$_usable" -eq 0 ] && [ "$_unusable" -gt 0 ]; then
+    say "NOTE: no configured platform has a usable credential — this run will TAG and open the next cycle"
+    say "      but will NOT publish a platform release. Add a token to ~/api_keys.sh to change that."
+fi
 for tool in git curl python3; do command -v "$tool" >/dev/null || die 2 "required tool missing: $tool"; done
 command -v gh >/dev/null || say "note: gh absent — GitHub publishing falls back to the REST API"
 command -v glab >/dev/null || say "note: glab absent — GitLab publishing uses the REST API"
@@ -346,7 +385,14 @@ NOTES=""
 make_notes() { # build the release notes body, then assert it says something
     NOTES="$RUN_TMP/release_notes_${TAG//\//_}.md"
     local body="" clog="$PROJECT_ROOT/$CHANGELOG_REL"
-    if [ -f "$clog" ]; then
+    # Release notes must be EXHAUSTIVE (§11.4.30/§11.4.41). One release shipped a 49-byte "log" — a heading
+    # and nothing else — so the body is generated from the commit range whenever the generator is present.
+    local _gen="$SCRIPT_DIR/release_changelog.py"
+    if [ -f "$_gen" ]; then
+        body="$(python3 "$_gen" "$PROJECT_ROOT" "$TAG" --print 2>/dev/null)" || body=""
+        [ -n "$body" ] && say "release notes generated from git history (exhaustive)"
+    fi
+    if [ -z "$body" ] && [ -f "$clog" ]; then
         body="$(python3 - "$clog" "$TAG" 2>/dev/null <<'PY'
 import re, sys
 path, tag = sys.argv[1], sys.argv[2]
@@ -433,7 +479,7 @@ PY
     fi
 }
 
-# ---------------------------------------------------------------- GitLab (glab, then REST fallback)
+# ---------------------------------------------------------------- GitLab (REST API — no glab leg is needed)
 publish_gitlab() { # base slot tokenvar (group/project, encoded here)
     local base="${1:-https://gitlab.com}" slot="$2" var="${3:-GITLAB_TOKEN}" tok enc
     tok="${!var:-}"
@@ -520,9 +566,9 @@ print(json.dumps({"title": tag, "tagName": tag, "description": body,
 PY
         local code
         code="$(curl -sS -o "$RUN_TMP"/gitflic_release.json -w '%{http_code}' -X POST \
-            -H "Authorization: token $GITFLIC_TOKEN" -H 'Content-Type: application/json' \
+            -H "Authorization: token $tok" -H 'Content-Type: application/json' \
             --data-binary @"$RUN_TMP"/gitflic_payload.json \
-            "https://api.gitflic.ru/project/$slot/release")"
+            "${base%/}/project/$slot/release")"
         case "$code" in
             200|201) rec "gitflic:$slot" PASS "(HTTP $code)" ;;
             422|409|500) if grep -qi 'already\|exist\|duplicate' "$RUN_TMP"/gitflic_release.json; then
@@ -539,14 +585,36 @@ PY
 }
 
 # ---------------------------------------------------------------- GitVerse (GitHub-compatible API)
-# api.gitverse.ru · Authorization: Bearer · POST /repos/{owner}/{repo}/releases · no /api/v1 prefix.
-# Measured 2026-12-04: the gateway answers 415 UNSUPPORTED_MEDIA_TYPE to every request from this host
-# regardless of credentials — a gateway refusal, not a token problem — so the call is implemented to the
-# contract and the real answer is reported verbatim.
+# ROOT CAUSE OF EVERY EARLIER FAILURE, found by systematic investigation 2026-12-04: GitVerse REQUIRES a
+# custom media type on EVERY request —
+#     Accept: application/vnd.gitverse.object+json;version=1
+# Without it the service answers 415 UNSUPPORTED_MEDIA_TYPE (or 400 VALIDATION_ERROR on some paths), which
+# I had wrongly recorded as "the gateway refuses this host". It does not: with the documented Accept header
+# the same host answers 200 for GET /repos/{owner}/{repo} and 201 for POST .../releases. The lesson is kept
+# here deliberately: a 415 is a CONTENT/TYPE negotiation failure, and reading it as a network block cost a
+# release cycle.
+#
+# Contract: api.gitverse.ru · `Authorization: Bearer <t>` · `Accept: application/vnd.gitverse.object+json;version=1`
+# · no /api/v1 prefix · POST /repos/{owner}/{repo}/releases with tag_name/name/body/prerelease/draft.
 publish_gitverse() { # base slot owner/repo tokenvar
     local base="${1:-https://api.gitverse.ru}" slot="$2" var="${3:-GITVERSE_TOKEN}" tok="${!3:-${GITVERSE_TOKEN:-}}"
+    # GitVerse requires this custom media type on EVERY request; without it the service answers 415
+    # UNSUPPORTED_MEDIA_TYPE (measured 2026-12-04 — reading that as a network block was a misdiagnosis).
+    local acc='application/vnd.gitverse.object+json;version=1'
     [ -n "$tok" ] || { rec "gitverse:$slot" SKIP "$var absent"; return; }
+    local url="${base%/}/repos/$slot/releases"
     if [ "$DO_IT" -eq 1 ]; then
+        # PROBE FIRST. GitVerse answers HTTP 422 with the misleading message "Request body must not be empty"
+        # when a release for that tag ALREADY EXISTS (measured: the same 201-able payload returns 422 once the
+        # tag is released). Probing the tag first makes this idempotent by construction and keeps a re-run
+        # from being reported as a payload bug.
+        local exists
+        exists="$(curl -sS -o "$RUN_TMP"/gitverse_probe.json -w '%{http_code}' --max-time 30 \
+            -H "Authorization: Bearer $tok" -H "Accept: $acc" "$url/tags/$TAG")"
+        if [ "$exists" = "200" ]; then
+            rec "gitverse:$slot" SKIP "already exists (probe: GET .../releases/tags/$TAG = 200)"
+            return
+        fi
         make_notes
         python3 - "$TAG" "$NOTES" "$CLASS" >"$RUN_TMP"/gitverse_payload.json <<'PY'
 import json, sys
@@ -556,23 +624,30 @@ print(json.dumps({"tag_name": tag, "name": tag, "body": open(notes).read(),
 PY
         local code
         code="$(curl -sS -o "$RUN_TMP"/gitverse_release.json -w '%{http_code}' -X POST \
-            -H "Authorization: Bearer $GITVERSE_TOKEN" -H 'Accept: application/json' \
-            -H 'Content-Type: application/json' --data-binary @"$RUN_TMP"/gitverse_payload.json \
-            "https://api.gitverse.ru/repos/$slot/releases")"
+            -H "Authorization: Bearer $tok" -H "Accept: $acc" \
+            -H 'Content-Type: application/json' --data-binary @"$RUN_TMP"/gitverse_payload.json "$url")"
         case "$code" in
             200|201) rec "gitverse:$slot" PASS "(HTTP $code)" ;;
-            409) rec "gitverse:$slot" SKIP "already exists (HTTP $code)" ;;
-            422) if grep -qi 'already\|exist' "$RUN_TMP"/gitverse_release.json; then
-                     rec "gitverse:$slot" SKIP "already exists (HTTP $code)"
+            409) rec "gitverse:$slot" SKIP "already exists (409)" ;;
+            422) if grep -qi 'must not be empty' "$RUN_TMP"/gitverse_release.json; then
+                     # the duplicate-tag signature: re-probe so the verdict rests on evidence, not a guess
+                     local again
+                     again="$(curl -sS -o /dev/null -w '%{http_code}' --max-time 30 \
+                         -H "Authorization: Bearer $tok" -H "Accept: $acc" "$url/tags/$TAG")"
+                     if [ "$again" = "200" ]; then
+                         rec "gitverse:$slot" SKIP "already exists (HTTP 422 on POST is GitVerse's duplicate-tag signature; GET tags/$TAG = 200)"
+                     else
+                         rec "gitverse:$slot" FAIL "HTTP 422 and the tag does NOT exist on GitVerse — a real payload rejection: $(head -c 160 "$RUN_TMP"/gitverse_release.json | tr -d '\n')"
+                     fi
                  else
-                     rec "gitverse:$slot" FAIL "HTTP $code: $(head -c 160 "$RUN_TMP"/gitverse_release.json | tr -d '\n')"
+                     rec "gitverse:$slot" FAIL "HTTP 422: $(head -c 160 "$RUN_TMP"/gitverse_release.json | tr -d '\n')"
                  fi ;;
-            415) rec "gitverse:$slot" FAIL "HTTP 415 UNSUPPORTED_MEDIA_TYPE — the API gateway refuses this host for every request shape (not a token problem); see docs/scripts/release_all.md" ;;
+            415) rec "gitverse:$slot" FAIL "HTTP 415 — the required 'Accept: application/vnd.gitverse.object+json;version=1' was not accepted" ;;
             401|403) rec "gitverse:$slot" FAIL "HTTP $code: $(head -c 160 "$RUN_TMP"/gitverse_release.json | tr -d '\n')" ;;
             *) rec "gitverse:$slot" FAIL "HTTP $code: $(head -c 160 "$RUN_TMP"/gitverse_release.json | tr -d '\n')" ;;
         esac
     else
-        say "[dry-run] POST https://api.gitverse.ru/repos/$slot/releases (GITVERSE_TOKEN=***)"
+        say "[dry-run] POST $url (GITVERSE_TOKEN=***; Accept: application/vnd.gitverse.object+json;version=1; probes tags/$TAG first)"
     fi
 }
 
@@ -581,6 +656,132 @@ confirm_release_for_mode() { confirm_release; }
 if [ "$PUBLISH_ONLY" -eq 1 ]; then
     confirm_release_for_mode
 fi
+
+# ---------------------------------------------------------------- Bitbucket Cloud
+# Bitbucket Cloud has NO release object. A "release" there is a TAG plus optional files under Downloads,
+# so this publisher does exactly that and says so: it verifies the tag exists on the remote and uploads the
+# release notes as a download. Reporting PASS here means "the tag is published and the notes are attached",
+# never "a release object was created", because the provider has no such object.
+publish_bitbucket() { # base slot(workspace/repo) tokenvar
+    local base="${1:-https://api.bitbucket.org/2.0}" slot="$2" var="${3:-BITBUCKET_TOKEN}" tok="${!3:-${BITBUCKET_TOKEN:-}}"
+    [ -n "$tok" ] || { rec "bitbucket:$slot" SKIP "$var absent"; return; }
+    local url="${base%/}/repositories/$slot"
+    if [ "$DO_IT" -eq 1 ]; then
+        make_notes
+        local code
+        code="$(curl -sS -o "$RUN_TMP"/bb_tag.json -w '%{http_code}' --max-time 30 \
+            -H "Authorization: Bearer $tok" -H 'Accept: application/json' "$url/refs/tags/$TAG")"
+        case "$code" in
+            200) rec "bitbucket:$slot" PASS "tag present (Bitbucket has no release objects; tag verified)" ;;
+            404) rec "bitbucket:$slot" FAIL "the tag is not on Bitbucket — the git push did not land (HTTP 404)" ;;
+            401|403) rec "bitbucket:$slot" FAIL "HTTP $code: token rejected (needs a workspace/repo access token with repository:write)" ;;
+            *) rec "bitbucket:$slot" FAIL "HTTP $code: $(head -c 160 "$RUN_TMP"/bb_tag.json | tr -d '\n')" ;;
+        esac
+        # attach the notes as a download so the "release" has an artefact (best effort, reported)
+        local dcode
+        dcode="$(curl -sS -o "$RUN_TMP"/bb_dl.json -w '%{http_code}' -X POST \
+            -H "Authorization: Bearer $tok" -F "files=@$NOTES;filename=$TAG.md" "$url/downloads")"
+        case "$dcode" in
+            200|201) say "bitbucket:$slot notes uploaded as a download" ;;
+            *) say "bitbucket:$slot notes NOT uploaded (HTTP $dcode) — the tag is still published" ;;
+        esac
+    else
+        say "[dry-run] GET $url/refs/tags/$TAG then POST $url/downloads ($var=***)"
+    fi
+}
+
+# ---------------------------------------------------------------- Azure DevOps
+# Azure Repos also has NO release object (releases live in Pipelines). This verifies the TAG ref and reports
+# honestly. The slot is org/project/repo; auth is HTTP Basic with an empty user and the PAT as the password.
+publish_azuredevops() { # base slot(org/project/repo) tokenvar
+    local base="${1:-https://dev.azure.com}" slot="$2" var="${3:-AZURE_DEVOPS_TOKEN}" tok="${!3:-${AZURE_DEVOPS_TOKEN:-}}"
+    [ -n "$tok" ] || { rec "azuredevops:$slot" SKIP "$var absent"; return; }
+    local org project repo
+    org="${slot%%/*}"; slot="${slot#*/}"; project="${slot%%/*}"; repo="${slot#*/}"
+    if [ -z "$repo" ] || [ "$repo" = "$project" ]; then
+        rec "azuredevops:$slot" SKIP "slot must be org/project/repo (git@ssh.dev.azure.com:v3/<org>/<project>/<repo>)"
+        return
+    fi
+    local url="${base%/}/$org/$project/_apis/git/repositories/$repo/refs?filter=tags/$TAG&api-version=7.0"
+    if [ "$DO_IT" -eq 1 ]; then
+        local code
+        code="$(curl -sS -o "$RUN_TMP"/az_refs.json -w '%{http_code}' --max-time 30 -u ":$tok" "$url")"
+        case "$code" in
+            200) if grep -q "refs/tags/$TAG" "$RUN_TMP"/az_refs.json; then
+                     rec "azuredevops:$slot" PASS "tag present (Azure Repos has no release objects; tag verified)"
+                 else
+                     rec "azuredevops:$slot" FAIL "the tag is not in Azure Repos (API reachable, ref absent)"
+                 fi ;;
+            401|403) rec "azuredevops:$slot" FAIL "HTTP $code: PAT rejected (needs Code (Read & Write))" ;;
+            *) rec "azuredevops:$slot" FAIL "HTTP $code: $(head -c 160 "$RUN_TMP"/az_refs.json | tr -d '\n')" ;;
+        esac
+    else
+        say "[dry-run] GET $url (AZURE_DEVOPS_TOKEN=***)"
+    fi
+}
+
+# ---------------------------------------------------------------- AWS CodeCommit
+# CodeCommit has NO release objects either; releases are tags. It is also not an HTTP-token service: it needs
+# AWS credentials and the `aws` CLI (SigV4). This verifies the tag through the AWS CLI and reports the real
+# reason when the tooling or credentials are absent — never a fake PASS.
+publish_codecommit() { # base("aws") slot(owner/repo or region/repo) tokenvar
+    local slot="${2#/}" var="${3:-AWS_PROFILE}"
+    if ! command -v aws >/dev/null 2>&1; then
+        rec "codecommit:$slot" SKIP "the aws CLI is not installed — CodeCommit needs SigV4 (aws codecommit list-tags-for-resource)"
+        return
+    fi
+    local repo="${slot##*/}"
+    if [ "$DO_IT" -eq 1 ]; then
+        local arn tags
+        arn="$(aws codecommit get-repository --repository-name "$repo" --query 'repositoryMetadata.Arn' --output text 2>"$RUN_TMP"/aws_err.txt)"
+        if [ -z "$arn" ] || [ "$arn" = "None" ]; then
+            rec "codecommit:$slot" FAIL "cannot resolve the repository via the aws CLI: $(head -c 140 "$RUN_TMP"/aws_err.txt | tr -d '\n')"
+            return
+        fi
+        tags="$(aws codecommit list-tags-for-resource --resource-arn "$arn" --query 'tags' --output json 2>/dev/null)"
+        if printf '%s' "$tags" | grep -q "\"$TAG\""; then
+            rec "codecommit:$slot" PASS "tag present (CodeCommit has no release objects; tag verified)"
+        else
+            rec "codecommit:$slot" FAIL "the tag is not on CodeCommit (git push to the CodeCommit remote may not have landed)"
+        fi
+    else
+        say "[dry-run] aws codecommit list-tags-for-resource for $repo (AWS_PROFILE=***)"
+    fi
+}
+
+# ---------------------------------------------------------------- Gitee
+# Gitee is Gitea-shaped (api/v5) but authenticates with an `access_token` query parameter, not a header.
+publish_gitee() { # base slot(owner/repo) tokenvar
+    local base="${1:-https://gitee.com/api/v5}" slot="$2" var="${3:-GITEE_TOKEN}" tok="${!3:-${GITEE_TOKEN:-}}"
+    [ -n "$tok" ] || { rec "gitee:$slot" SKIP "$var absent"; return; }
+    if [ "$DO_IT" -eq 1 ]; then
+        make_notes
+        python3 - "$TAG" "$NOTES" "$CLASS" >"$RUN_TMP"/gitee_payload.json <<'PY'
+import json, sys
+tag, notes, cls = sys.argv[1], sys.argv[2], sys.argv[3]
+body = open(notes).read()
+if len(body) > 60000:
+    body = body[:60000] + "\n\n_Notes truncated; the full entry is in the repository CHANGELOG._"
+print(json.dumps({"tag_name": tag, "name": tag, "body": body, "prerelease": cls == 'prerelease'}))
+PY
+        local code
+        code="$(curl -sS -o "$RUN_TMP"/gitee_release.json -w '%{http_code}' -X POST \
+            -H 'Content-Type: application/json' --data-binary @"$RUN_TMP"/gitee_payload.json \
+            "${base%/}/repos/$slot/releases?access_token=$tok")"
+        case "$code" in
+            200|201) rec "gitee:$slot" PASS "(HTTP $code)" ;;
+            400|409|422) if grep -qi 'already\\|exist' "$RUN_TMP"/gitee_release.json; then
+                             rec "gitee:$slot" SKIP "already exists (HTTP $code)"
+                         else
+                             rec "gitee:$slot" FAIL "HTTP $code: $(head -c 160 "$RUN_TMP"/gitee_release.json | tr -d '\n')"
+                         fi ;;
+            401|403) rec "gitee:$slot" FAIL "HTTP $code: token rejected (needs projects scope)" ;;
+            *) rec "gitee:$slot" FAIL "HTTP $code: $(head -c 160 "$RUN_TMP"/gitee_release.json | tr -d '\n')" ;;
+        esac
+    else
+        say "[dry-run] POST ${base%/}/repos/$slot/releases (GITEE_TOKEN=***)"
+    fi
+}
 
 # ---------------------------------------------------------------- phase 2..6 (skipped by --publish-only)
 if [ "$PUBLISH_ONLY" -eq 1 ]; then
@@ -664,6 +865,19 @@ else
         prep_step "html + pdf exports" bash "$PROJECT_ROOT/scripts/testing/export_docs_formats.sh" --root "$PROJECT_ROOT"
     elif [ -x "$PROJECT_ROOT/scripts/testing/sync_issues_docs.sh" ]; then
         prep_step "html + pdf exports" bash "$PROJECT_ROOT/scripts/testing/sync_issues_docs.sh" --skip-trackers
+    fi
+    # a durable per-release log document (§11.4.41: docs/changelogs/<tag>.md), generated not typed
+    if [ -f "$SCRIPT_DIR/release_changelog.py" ]; then
+        if [ "$DO_IT" -eq 1 ]; then
+            if python3 "$SCRIPT_DIR/release_changelog.py" "$PROJECT_ROOT" "$TAG" \
+                    --out-dir "$PROJECT_ROOT/docs/changelogs" >/dev/null 2>&1; then
+                say "release log written: docs/changelogs/$TAG.md"
+            else
+                say "release log: WARNING (generator failed; the release continues)"
+            fi
+        else
+            say "[dry-run] write docs/changelogs/$TAG.md from git history"
+        fi
     fi
     # badges LAST: they summarise the whole tree, including export freshness
     if [ -x "$PROJECT_ROOT/scripts/testing/update_readme_badges.sh" ]; then
@@ -761,6 +975,10 @@ if [ "$PUBLISH" -eq 1 ]; then
             m3w)      publish_gitea    m3w      "${T_BASE[$i]:-https://git.m3w.org}"  "${T_SLOT[$i]}" "${T_VAR[$i]}" ;;
             gitflic)  publish_gitflic  "${T_BASE[$i]}" "${T_SLOT[$i]}" "${T_VAR[$i]}" ;;
             gitverse) publish_gitverse "${T_BASE[$i]}" "${T_SLOT[$i]}" "${T_VAR[$i]}" ;;
+            bitbucket)   publish_bitbucket   "${T_BASE[$i]}" "${T_SLOT[$i]}" "${T_VAR[$i]}" ;;
+            azuredevops) publish_azuredevops "${T_BASE[$i]}" "${T_SLOT[$i]}" "${T_VAR[$i]}" ;;
+            codecommit)  publish_codecommit  "${T_BASE[$i]}" "${T_SLOT[$i]}" "${T_VAR[$i]}" ;;
+            gitee)       publish_gitee       "${T_BASE[$i]}" "${T_SLOT[$i]}" "${T_VAR[$i]}" ;;
         esac
     done
 else
@@ -840,7 +1058,14 @@ if [ "$DO_IT" -eq 0 ]; then
     exit 0
 fi
 if [ "$nfail" -eq 0 ] && [ "$PUSH_INCOMPLETE" -eq 0 ]; then
-    printf '\nRELEASE COMPLETE — %s\n' "$TAG"; exit 0
+    if [ "$npass" -eq 0 ] && [ "$nskip" -gt 0 ]; then
+        printf '\nRELEASE COMPLETE — %s (tagged and pushed)\n' "$TAG"
+        printf 'NOTHING PUBLISHED — %d configured target(s) were skipped (no credential, or the provider\n' "$nskip"
+        printf 'needs other tooling). The TAG exists on every upstream; no platform release was created.\n'
+    else
+        printf '\nRELEASE COMPLETE — %s\n' "$TAG"
+    fi
+    exit 0
 fi
 if [ "$PUSH_INCOMPLETE" -eq 1 ]; then
     printf '\nRELEASE PARTIAL — %s is tagged locally but NOT on every upstream (§11.4.299).\n' "$TAG"

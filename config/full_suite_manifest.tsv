@@ -1065,17 +1065,20 @@ tests/release/test_derive_release_facts_provisional_mutants.sh	sh	entry	heavy	ba
 tests/release/test_ensure_release_shim.sh	sh	entry	default	bash	-	auto
 tests/release/test_fact_value_guard.sh	sh	entry	default	bash	-	auto
 tests/release/test_land_vehicle.sh	sh	entry	default	bash	-	auto
+tests/release/test_partial_providers.sh	sh	entry	default	bash	-	auto
 tests/release/test_pr_landing_check.sh	sh	entry	default	bash	-	auto
 tests/release/test_provisional_verification_lines.sh	sh	entry	default	bash	-	auto
 tests/release/test_publish_gitea.sh	sh	entry	default	bash	-	auto
 tests/release/test_redact_cut.sh	sh	entry	default	bash	-	auto
 tests/release/test_release_all.sh	sh	entry	default	bash	-	auto
+tests/release/test_release_changelog.sh	sh	entry	default	bash	-	auto
 tests/release/test_release_template_delivery_paragraph.sh	sh	entry	default	bash	-	auto
 tests/release/test_release_template_delivery_paragraph_mutants.sh	sh	entry	heavy	bash	-	auto
 tests/release/test_release_tooling_mutations.sh	sh	entry	heavy	bash	-	auto
 tests/release/test_render_release_entry.sh	sh	entry	default	bash	-	auto
 tests/release/test_tag_and_release.sh	sh	entry	default	bash	-	auto
 tests/reporting/test_report_item_bug_states.sh	sh	entry	default	bash	-	auto
+tests/scaling/test_parallel_scaling.sh	sh	entry	default	bash	-	auto
 tests/security/fixtures/bin/curl	sh	fixture	-	-	-	fixture path (not a test entry point)
 tests/security/fixtures/bin/gh	sh	fixture	-	-	-	fixture path (not a test entry point)
 tests/security/fixtures/bin/gitleaks	sh	fixture	-	-	-	fixture path (not a test entry point)
@@ -1083,6 +1086,7 @@ tests/security/fixtures/fake_gh.py	py	fixture	-	-	-	fixture path (not a test ent
 tests/security/fixtures/fake_gitleaks.py	py	fixture	-	-	-	fixture path (not a test entry point)
 tests/security/fixtures/fake_gitleaks_detect.py	py	fixture	-	-	-	fixture path (not a test entry point)
 tests/security/fixtures/forge_fixture.py	py	fixture	-	-	-	fixture path (not a test entry point)
+tests/security/test_ddos_resilience.sh	sh	entry	default	bash	-	auto
 tests/security/test_forge_branch_protect.sh	sh	entry	default	bash	-	auto
 tests/security/test_github_actions_inventory_disable.sh	sh	entry	default	bash	-	auto
 tests/security/test_gitleaks_run_scan_replace.sh	sh	entry	default	bash	-	auto

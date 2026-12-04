@@ -40,6 +40,34 @@
 
 ## helixconstitution-v73.7 — 2026-12-04 — release
 
+
+### Full change list (9 commits, generated from git history)
+
+Footprint: 99 files changed, 34832 insertions(+), 314 deletions(-)
+
+### Features (1)
+
+- **quality**: close the measured blockers — gate debt visible, exports real and enforced, breadth measured (`5dfa9afd1e`)
+
+### Fixes (2)
+
+- **release**: PREPARE order — every .md writer before the export pass, badges last (`9fbd8b07ec`)
+- **release**: publisher payload defects found by publishing v73.6 — 7 of 8 platforms now live (`d00e1eab2e`)
+
+### Documentation (4)
+
+- **release**: helixconstitution-v73.6 publish evidence (`a5979c275b`)
+- **release**: helixconstitution-v73.6 publish evidence (`6a52e41136`)
+- **release**: helixconstitution-v73.6 publish evidence (`22c7aed0d6`)
+- **release**: helixconstitution-v73.6 evidence + open the helixconstitution-v73.7 cycle (`df372fc99b`)
+
+### Chores and maintenance (2)
+
+- **release**: helixconstitution-v73.7 (`adeffba525`)
+- **release**: helixconstitution-v73.7 (`c666d6d0de`)
+
+Exhaustive per-commit log: [`docs/changelogs/helixconstitution-v73.7.md`](changelogs/helixconstitution-v73.7.md).
+
 ## Unreleased — 2026-12-04 — development toward helixconstitution-v73.8
 
 ## helixconstitution-v73.6 — 2026-12-04 — PROVISIONAL pre-release

@@ -2,8 +2,8 @@
 
 | Field | Value |
 |---|---|
-| Revision | 9 |
-| Last modified | 2026-12-04T13:07:46Z |
+| Revision | 10 |
+| Last modified | 2026-12-04T13:27:03Z |
 | Status | active |
 | Authority | Tool documentation; no new anchor. §11.4.151 (version naming), §11.4.230(F) (release train), §11.4.290 (provisional labelling), §11.4.299 (upstream parity), §11.4.10 (credentials), §11.4.18, §11.4.44 govern. |
 | Scope | Any project that incorporates the Constitution, and the Constitution itself. |
@@ -42,7 +42,7 @@ stopped.
 
 | # | Phase | What it does | What it refuses |
 |---|---|---|---|
-| 1 | `PREFLIGHT` | reports the project, whether it is the Constitution, the current tag, the derived next tag, the release tag and class, the config file, the number of distinct repository URLs, every target, the platform filter, and each token **present/absent by variable NAME**; checks `git`, `curl`, `python3`; notes when `gh` is absent | not inside a git work tree (2); unknown argument (2); unknown platform name (2); unreadable `--conf` file (2); unknown config key (2); a `TARGET` row with an unknown platform or no owner/repo slot (2); no version tag to derive a prefix from (2); no tag matching the prefix (2); a tag whose remainder is not a version (2); a missing required tool (2); `--publish-only` naming a tag that does not exist locally (2); an explicit `--tag` that already exists (1); no release targets at all (2) |
+| 1 | `PREFLIGHT` | reports the project, whether it is the Constitution, the current tag, the derived next tag, the release tag and class, the config file, the number of distinct repository URLs, every target annotated `[will publish]` or `[SKIP — <VAR> absent]`, a `publishable targets: N of M` summary, the platform filter, and each token **present/absent by variable NAME**; checks `git`, `curl`, `python3`; notes when `gh` is absent | not inside a git work tree (2); unknown argument (2); unknown platform name (2); unreadable `--conf` file (2); unknown config key (2); a `TARGET` row with an unknown platform or no owner/repo slot (2); no version tag to derive a prefix from (2); no tag matching the prefix (2); a tag whose remainder is not a version (2); a missing required tool (2); `--publish-only` naming a tag that does not exist locally (2); an explicit `--tag` that already exists (1); no release targets at all (2) |
 | 2 | `COMMIT pending work` | commits anything uncommitted so the tag is cut from a clean tree (a clean tree is a no-op, not an error) | a failing `git add`/`git commit` (1) |
 | 3 | `PREPARE release artifacts` | promotes the changelog's `## Unreleased` heading to `## <tag> — <date> — PROVISIONAL pre-release` (or `— release` for `--production`), appends a fresh `## Unreleased … development toward <next>` heading, then runs whichever of the project's tooling exists: `scripts/testing/sync_issues_docs.sh`, `scripts/testing/update_readme_doc_links.sh`, `scripts/badges/compute_badges.sh --write`, `scripts/run_full_suite.sh --generate-manifest --write` — each gated on that script being **executable** — and `scripts/doc_revision_bump.sh` (gated only on the file existing) per `docs/scripts/*.md` | nothing — a preparation step that fails prints `WARNING` with the last line of its log and the run continues |
 | 4 | `VALIDATE` | `compute_badges.sh --check` and `run_full_suite.sh --verify-manifest` when those scripts exist; with `--with-retest` also `run_full_suite.sh --include-heavy` (the §11.4.40 heavy suite) | **any validation failure aborts the run before the tag** (1), naming `/tmp/val_*.log` |
@@ -91,6 +91,13 @@ bash scripts/release.sh --yes --production --with-retest
 # only three platforms, leaving the other targets untouched
 bash scripts/release.sh --yes --platforms "github gitlab codeberg"
 
+# only some providers are configured (a token is missing or a provider is not used):
+# it publishes to the ones that work, SKIPs the rest, and exits 0 if nothing else failed
+bash scripts/release.sh --yes
+
+# rehearse a narrow run without writing anything
+bash scripts/release.sh --platforms "github gitlab"
+
 # commit + tag + handover, no platform releases
 bash scripts/release.sh --yes --no-publish
 
@@ -123,7 +130,7 @@ identically. Inside this repository the symlink is `scripts/release.sh -> releas
 | `--production` | label the release a full release (`CLASS=release`) |
 | `--prerelease` | label the release a provisional pre-release (the default) |
 | `--no-publish` | skip phase 7 (commit, tag and handover only) |
-| `--platforms "LIST"` | restrict publishing to a subset of `github gitlab codeberg m3w gitverse gitflic`, or `all` (default). An unknown name is refused (exit 2) with the known set named |
+| `--platforms "LIST"` | restrict the target list to a subset: `github gitlab codeberg m3w gitverse gitflic bitbucket azuredevops codecommit gitee`, or `all` (default). Targets not selected are not contacted at all. An unknown name is refused (exit 2) with the known set named |
 | `--publish-only` | publish an EXISTING tag: no commit, no new tag, no handover |
 | `--allow-dirty` | permit an uncommitted tree at tag time (off by default) |
 | `--conf FILE` | read target/tag configuration from `FILE` instead of `<project>/config/release.conf` |
@@ -141,13 +148,14 @@ call and publishes nothing; use `--yes` / `-y` to actually re-publish.
 
 `config/release.conf` is DATA, never code, and contains **no credential** — only the NAME of the
 variable that holds one (§11.4.10). The parser accepts `KEY=VALUE`, strips `#` comments (whole-line
-and trailing), and recognises exactly three keys; any other key is exit `2`.
+and trailing), and recognises four keys; any other key is exit `2`.
 
 | Key | Meaning |
 |---|---|
 | `TAG_PREFIX` | the prefix every version tag carries (§11.4.151) |
 | `CHANGELOG` | repository-relative changelog path; the release notes are the tag's section of it (default `CHANGELOG.md`) |
 | `TARGET` | one row per release target: `platform\|api-base\|owner/repo\|token-variable-name` |
+| `PUSH_REMOTES` | optional, space-separated remote NAMES the tagger should push to (one per distinct push URL); every name must be a configured remote or the run is exit `2`. Absent, the tagger picks one remote name per distinct push URL itself. |
 
 Annotated example (the Constitution's own file):
 
@@ -174,17 +182,20 @@ TARGET=m3w|https://git.m3w.org|Helix/constitution|M3W_GITEA_TOKEN
 # gitflic — api.gitflic.ru, `Authorization: token`, POST /project/{owner}/{project}/release
 TARGET=gitflic|https://api.gitflic.ru|helixdevelopment/helixconstitution|GITFLIC_TOKEN
 
-# gitverse — api.gitverse.ru, `Authorization: Bearer`, POST /repos/{owner}/{repo}/releases
+# gitverse — api.gitverse.ru, `Authorization: Bearer`, POST /repos/{owner}/{repo}/releases, and the
+#            REQUIRED `Accept: application/vnd.gitverse.object+json;version=1` on every request
 TARGET=gitverse|https://api.gitverse.ru|helixdevelopment/HelixConstitution|GITVERSE_TOKEN
 ```
 
-Honest boundary on the columns: the `api-base` and token-name columns are validated and echoed
-(`token <NAME>: present|absent` in the preflight, `target: <platform> <owner/repo>` per row), but
-the publishers call each platform's fixed API host and read that platform's conventional token
-variable — `GITHUB_TOKEN_PR_WRITE` (or `GITHUB_TOKEN`), `GITLAB_TOKEN`, `CODEBERG_GITEA_TOKEN`,
-`M3W_GITEA_TOKEN`, `GITFLIC_TOKEN`, `GITVERSE_TOKEN`. Changing a row's API base or token name in the
-config does not redirect the request; it changes what the preflight reports. Treat those columns as
-documentation of the fixed contract, and keep them accurate.
+Honest boundary on the columns: the token-name column IS honoured by every publisher except
+`gitflic` (whose request header reads `GITFLIC_TOKEN` directly, so a renamed column there changes the
+preflight and the `SKIP` line but not the credential the request sends). The `api-base` column is
+honoured by `github`, `gitlab`, the Gitea family, `gitverse`, `bitbucket` and `azuredevops`; `gitflic`
+calls `https://api.gitflic.ru` and `codecommit` has no base URL at all (it verifies the tag through
+the `aws` CLI). When a column is left empty the platform's conventional value is used, which is the
+one the derivation map names: `GITHUB_TOKEN_PR_WRITE` (with `GITHUB_TOKEN` accepted as the fallback
+for the default variable only), `GITLAB_TOKEN`, `CODEBERG_GITEA_TOKEN`, `M3W_GITEA_TOKEN`,
+`GITFLIC_TOKEN`, `GITVERSE_TOKEN`.
 
 ## Targets derived from remotes (no config, or a config with no `TARGET` rows)
 
@@ -221,6 +232,39 @@ name the forge still answers to, an `origin`/`upstream` pair) collapse to one pu
 
 Config rows, when present, are used instead of derivation. Mixed operation is not offered: it is
 either the config's rows or the remotes.
+
+## Partial provider coverage
+
+A user rarely has every provider configured, so this is the normal case, not a degenerate one. The
+target list is exactly the `TARGET` rows in the config, or exactly the supported remotes when there is
+no config — never a fixed platform roster.
+
+- **Only the configured providers are attempted.** A platform with no `TARGET` row and no matching
+  remote is not contacted and not reported. Nothing crashes, and nothing is invented on its behalf.
+- **A configured provider without a credential is `SKIP`, not `FAIL`.** The publisher returns before
+  any request with `SKIP <VAR> absent`; the preflight has already annotated that target
+  `[SKIP — <VAR> absent]` (against `[will publish]` for a target with a credential) and summarised it
+  as `publishable targets: N of M (the rest are skipped, not failures)`.
+- **`SKIP` never changes the exit code.** A run whose only non-`PASS` lines are `SKIP`s still ends
+  `RELEASE COMPLETE` with exit `0`. Measured 2026-12-04 in a scratch repository with two configured
+  targets and no tokens: `published: 0   skipped: 2   failures: 0`, `RELEASE COMPLETE`, exit `0`, plus
+  the honest line `NOTHING PUBLISHED — 2 configured target(s) were skipped …`. The tag still goes out;
+  no platform release does. The exit code reflects only real failures — a platform `FAIL`, a failed
+  validation, a failed push, or an abort.
+- **Releasing a subset deliberately.** `--platforms "github gitlab"` filters the target list itself,
+  so unselected targets disappear from the preflight and are never contacted. Accepted names:
+  `github`, `gitlab`, `codeberg`, `m3w`, `gitverse`, `gitflic`, `bitbucket`, `azuredevops`,
+  `codecommit`, `gitee`, or `all` (the default); an unknown name is exit `2` with the known set named.
+  The filter narrows *publishing* only — the commit, the push, the tag and the handover still apply to
+  the whole repository. The platform-contract table below covers GitHub, GitLab, the Gitea family,
+  GitFlic and GitVerse; `bitbucket`, `azuredevops`, `codecommit` and `gitee` are published by the same
+  engine, but their contracts are outside this page's scope.
+- **Nothing configured at all** is an environment error (exit `2`, `no release targets: …`), not a
+  silent local release.
+- **A dry run writes nothing whatsoever** — no commit, no tag, no report, and not even the
+  `docs/qa/releases/` directory (verified 2026-12-04: after a dry run in a clean scratch repository
+  `git status --porcelain` was empty). So `--platforms` is safe to exercise in a dry run before it is
+  used for real.
 
 ## Tag derivation and the decimal-carry rule
 
@@ -301,7 +345,7 @@ in the evidence report. No publisher fakes a result: a `FAIL` always carries the
 | `gitlab` | `POST https://gitlab.com/api/v4/projects/<slot with / → %2F>/releases` with `PRIVATE-TOKEN` | `{name, tag_name, description}` | `200`/`201` PASS; `409` SKIP; `400` whose body says `already exists` → SKIP, otherwise FAIL; everything else FAIL |
 | `codeberg`, `m3w` (Gitea family) | `POST <base>/api/v1/repos/<slot>/releases` with `Authorization: token` | `{tag_name, name, body, prerelease}` | `200`/`201` PASS; `409` SKIP; `403` FAIL; everything else FAIL |
 | `gitflic` | `POST https://api.gitflic.ru/project/<slot>/release` with `Authorization: token` (a `Bearer` header is rejected `403`; there is no `/api/v1` prefix) | `{title, tagName, description, preRelease}` | `200`/`201` PASS; `422`/`409`/`500` whose body mentions already/exist/duplicate → SKIP; `403` FAIL with the auth-scheme note; everything else FAIL |
-| `gitverse` | `POST https://api.gitverse.ru/repos/<slot>/releases` with `Authorization: Bearer` and `Accept: application/json` (GitHub-compatible shape, no `/api/v1` prefix) | `{tag_name, name, body, prerelease}` | `200`/`201` PASS; `409`/`422` SKIP; `415` FAIL with the gateway explanation; `401`/`403` FAIL; everything else FAIL |
+| `gitverse` | `POST https://api.gitverse.ru/repos/<slot>/releases` with `Authorization: Bearer` and the REQUIRED `Accept: application/vnd.gitverse.object+json;version=1` (GitHub-compatible shape, no `/api/v1` prefix). Before posting, `GET .../releases/tags/<tag>` is probed with the same `Accept`; `200` there means the release already exists and the row is `SKIP` without a POST | `{tag_name, name, body, prerelease}` | `200`/`201` PASS; probe `200` or `409` SKIP; `422` whose body says the request body must not be empty is GitVerse's duplicate-tag signature and is re-probed before the verdict (re-probe `200` SKIP, otherwise FAIL naming it a real payload rejection); `415` FAIL because the required media type was not accepted; `401`/`403` FAIL; everything else FAIL |
 
 What the three verdicts mean:
 
@@ -361,7 +405,7 @@ After a real run the engine writes `docs/qa/releases/<tag>.md` (creating the dir
 | target | result | detail |
 |---|---|---|
 | github:HelixDevelopment/constitution | PASS | (gh) |
-| gitverse:helixdevelopment/HelixConstitution | FAIL | HTTP 415 UNSUPPORTED_MEDIA_TYPE — … |
+| gitverse:helixdevelopment/HelixConstitution | PASS | (HTTP 201) |
 
 ## Next candidate
 
@@ -378,7 +422,7 @@ The final summary always prints, on every path:
 followed by `RELEASE COMPLETE — <tag>` (exit 0) or
 `RELEASE PARTIAL — <tag> is tagged and pushed; N platform(s) failed.` (exit 1). A dry run prints
 `DRY RUN — nothing was committed, tagged or published. Re-run with --yes to release.` and exits 0
-without writing a report (it does create the `docs/qa/releases/` directory if absent).
+without writing a report or creating the `docs/qa/releases/` directory.
 
 ## Consumer projects
 
@@ -417,16 +461,21 @@ A consumer with no `config/release.conf` and no supported remote is an environme
   already exists`, so repeating is safe.
 - **Idempotent re-publish.** GitHub `422`/`409` (`already_exists`), GitLab `409`/`400`, Gitea `409`
   and GitFlic `422`/`409`/`500` are all reported as `SKIP`, never `FAIL`.
-- **GitVerse's 415 is a gateway refusal, not a token problem.** Measured 2026-12-04, from its own
-  developer documentation (`gitverse.ru/docs/developers/public-api/`): the API host is
-  `api.gitverse.ru`, it is GitHub-compatible (`Authorization: Bearer`, `POST /repos/{owner}/{repo}/releases`
-  with `tag_name`/`name`/`body`/`prerelease`, no `/api/v1` prefix — that shape answers
-  `400 VALIDATION_ERROR`). With the documented shape the service answers
-  `415 UNSUPPORTED_MEDIA_TYPE` to every request — GET and POST, with and without credentials, with
-  `Content-Type`/`Accept` set and a browser User-Agent — while `gitverse.ru` itself answers `200` for
-  its docs. The call is implemented to the contract and the real answer is reported verbatim; it will
-  publish the moment the gateway stops refusing, with no code change. The older `gitverse.ru` host
-  serves a `429` anti-bot stub, equally independent of the token.
+- **GitVerse requires its custom media type on EVERY request.** The API host is `api.gitverse.ru`,
+authentication is `Authorization: Bearer <token>`, there is no `/api/v1` prefix, and every request
+MUST send `Accept: application/vnd.gitverse.object+json;version=1`. Release creation is
+`POST /repos/{owner}/{repo}/releases` with `tag_name`, `name`, `body`, `prerelease`. Omitting that
+`Accept` header is what produces `415 UNSUPPORTED_MEDIA_TYPE` — re-measured 2026-12-04 from this
+host: `GET /repos/helixdevelopment/HelixConstitution` with no `Accept` header answered `415`
+(`UNSUPPORTED_MEDIA_TYPE`), and the identical request with the header present answered `401
+UNAUTHORIZED` — i.e. it was parsed and reached authentication. A `415` is a content-negotiation
+failure; an earlier revision of this page read it as a network block on the whole host, which was a
+misdiagnosis and cost a release cycle. Recorded here so the next reader treats a `415` as a header
+problem, not a firewall. With the header in place a real release for tag `helixconstitution-v73.7`
+was created on GitVerse on 2026-12-04; the re-publish that followed recorded it in
+`docs/qa/releases/helixconstitution-v73.7.md` as `SKIP already exists (probe: GET
+.../releases/tags/helixconstitution-v73.7 = 200)` — that probe answering `200` is the positive proof
+the release object exists on the service.
 - **GitFlic is not Gitea-shaped.** Measured 2026-12-04 against the live service and
   `docs.gitflic.ru/latest/api/`: the API host is `api.gitflic.ru` (not `gitflic.ru`, where every path
   answers `302`/`404`); auth is `Authorization: token <token>` (a `Bearer` header is rejected with
@@ -449,7 +498,7 @@ A consumer with no `config/release.conf` and no supported remote is an environme
 - **No tag to derive from.** Refused (exit 2) — the first version is a deliberate act, not a guess.
 - **Clean tree.** Phase 2 commits nothing and phase 5 commits only what preparation changed.
 - **A missing token** is `SKIP` with the variable name; the release continues and exits 0 if nothing
-  failed.
+  else failed (see Partial provider coverage above).
 - **`--quiet`** suppresses the per-step detail lines only; phase headers, per-platform results, errors
   and the summary always print.
 - **`--help`** prints the file's own header block (lines 2–40), so it always matches the code.
@@ -491,3 +540,23 @@ not prompting, the interactive prompt when a terminal exists, and paired mutatio
 
 `bash tests/release/test_ensure_release_shim.sh` → `total: PASS=22 FAIL=0` (see
 `docs/scripts/ensure_release_shim.md`).
+
+The GitVerse media-type contract and the partial-provider behaviour were re-verified LIVE on
+2026-12-04, not inferred:
+
+- `GET https://api.gitverse.ru/repos/helixdevelopment/HelixConstitution` with no `Accept` header →
+  `415`, body `{"error":{"code":"UNSUPPORTED_MEDIA_TYPE",…}}`; the SAME request with
+  `Accept: application/vnd.gitverse.object+json;version=1` → `401`, body
+  `{"error":{"code":"UNAUTHORIZED","message":"Authorization is required",…}}`. The 415 is a
+  content-negotiation failure, and the request is accepted as soon as the header is present.
+- Two scratch repositories (in `/tmp`, outside this repository) were released with only some
+  providers configured. No tokens present: the preflight annotated both targets
+  `[SKIP — <VAR> absent]` with `publishable targets: 0 of 2`, phase 7 printed
+  `SKIP <VAR> absent` for each, no third platform was contacted, and the run finished
+  `published: 0   skipped: 2   failures: 0` with exit `0` and `NOTHING PUBLISHED — …` where the push
+  succeeded; the same run against a repository with no remote ended exit `1` on the upstream push,
+  showing that `SKIP` and a push failure are counted separately.
+- `--platforms "github"` on a config holding `github` and `gitverse` dropped the unselected target
+  from the preflight entirely (`publishable targets: 1 of 1`) rather than reporting it `SKIP`;
+  `--platforms "githbu"` (a deliberately misspelled name) exited `2` naming the accepted set; a dry
+  run left `git status --porcelain` empty and created no `docs/qa/releases/` directory.
