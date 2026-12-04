@@ -15,15 +15,20 @@
 #           reason; 1 = a mutant survived or was killed for the wrong reason; 2 = setup error)
 # Inputs  : fc_timer.sh + fc_timer_selftest.sh next to this file. No network, no repo writes:
 #           every mutant lives in a mktemp dir that is removed on exit.
+#           FC_TIMER_MUTATIONS_ONLY="RR1 FA2 .." runs ONLY those mutant ids (the control run always
+#           happens first). Targeted verification of a fix's paired mutation without waiting out
+#           the whole catalogue; the unset default is the full catalogue, unchanged.
 # Control : the unmutated library is run first through the SAME path and must PASS (a runner
 #           that kills everything proves nothing, §11.4.273).
 # Every mutation anchor is LITERAL source text (with its own $ expansions) -- never expanded here.
 # shellcheck disable=SC2016  # every SC2016 here (verified: all 29 flagged lines) is a mutate() anchor or replacement: single-quoted LITERAL fc_timer.sh source text whose $ must not expand in this runner
+for _ge_v in GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_NAMESPACE GIT_SHALLOW_FILE GIT_GRAFT_FILE GIT_REPLACE_REF_BASE GIT_NO_REPLACE_OBJECTS GIT_QUARANTINE_PATH GIT_INTERNAL_SUPER_PREFIX; do unset "$_ge_v"; done; unset _ge_v  # git-env-hermetic: clear the caller's repository-locating git variables first (CL_GIT_SCRUB_VARS of scripts/lib/constitution_layout.sh; checked by scripts/validation/git_env_class_census.py) -- CON-583 resolves ROOT with git below
 set -u
 HERE="$(cd "$(dirname "$0")" && pwd)"
 LIB="$HERE/fc_timer.sh"
 SELFTEST="$HERE/fc_timer_selftest.sh"
-ROOT="$(cd "$HERE/../../../.." && pwd)"
+ROOT="$(git -C "$(cd "$HERE/../../.." && pwd)" rev-parse --show-toplevel 2>/dev/null)" || ROOT=""
+[ -n "$ROOT" ] || ROOT="$(cd "$HERE/../../.." && pwd)"   # CON-583: the canon itself, not one level above it
 [ -f "$LIB" ] && [ -f "$SELFTEST" ] || { echo "FATAL: fc_timer.sh / selftest not found next to $0"; exit 2; }
 command -v python3 >/dev/null 2>&1 || { echo "FATAL: python3 required for exact-anchor mutation"; exit 2; }
 
@@ -32,7 +37,11 @@ trap 'rm -rf "$TMP"' EXIT
 fail=0
 
 run_selftest() {  # <lib> <outfile> -> echoes rc
-  FC_TIMER_SELFTEST_LIB="$1" FC_TIMER_REPO_ROOT="$ROOT" bash "$SELFTEST" >"$2" 2>&1
+  # CON-583: deliberately NOT exporting FC_TIMER_REPO_ROOT -- the selftest's default-resolution
+  # assertion must exercise the library's OWN layout-aware resolution (the thing a mutant below
+  # breaks), and an override here used to make that assertion test the override instead. The
+  # pre-fix runner exported the parent of this repository, which is not a git checkout at all.
+  FC_TIMER_SELFTEST_LIB="$1" bash "$SELFTEST" >"$2" 2>&1
   echo "$?"
 }
 
@@ -48,6 +57,12 @@ fi
 # mutate <id> <expected FAIL substring> <anchor> <replacement>
 mutate() {
   local id="$1" want="$2" anchor="$3" repl="$4" n mut out rc
+  if [ -n "${FC_TIMER_MUTATIONS_ONLY:-}" ]; then
+    case " ${FC_TIMER_MUTATIONS_ONLY} " in
+      *" $id "*) ;;
+      *) return 0 ;;   # targeted run: not selected
+    esac
+  fi
   # exact multi-line substring count (grep -cF counts per LINE of a multi-line pattern)
   n="$(ANCHOR="$anchor" python3 -c 'import os,sys; print(open(sys.argv[1]).read().count(os.environ["ANCHOR"]))' "$LIB")"
   if [ "$n" != 1 ]; then
@@ -257,6 +272,16 @@ mutate FB1 "F-B: a prior TERM trap body" \
   "      body=\"\${body//\\'\\\\\\'\\'/\\'}\"" '      :'
 mutate FB2 "F-B: a prior EXIT trap body" \
   "    old=\"\${old//\\'\\\\\\'\\'/\\'}\"" '    :'
+# CON-583 (defect A: the candidate fingerprint's repo root): the pre-fix code took a FIXED four
+# levels above the library's own directory, which is the CONSUMING PROJECT only in the vendored
+# layout -- self-hosted it is the PARENT of this repository, which is not a git checkout, so the
+# fingerprint silently degraded to UNKNOWN. Restored here verbatim in intent (fixed depth instead
+# of the layout-aware resolver) so the default-resolution assertion is proven load-bearing.
+mutate RR1 "with no FC_TIMER_CANDIDATE_FINGERPRINT override" \
+  '    if [ -z "${FC_TIMER_REPO_ROOT:-}" ]; then
+      _fc_timer_resolve_default_repo_root
+    fi
+    root="${FC_TIMER_REPO_ROOT:-$_FC_TIMER_DEFAULT_REPO_ROOT}"' '    root="${FC_TIMER_REPO_ROOT:-$(cd "$_FC_TIMER_LIB_DIR/../../../.." && pwd)}"'
 
 echo
 if [ "$fail" = 0 ]; then echo "=== fc_timer MUTATIONS: ALL KILLED ==="; else echo "=== fc_timer MUTATIONS: SURVIVORS ABOVE ==="; fi

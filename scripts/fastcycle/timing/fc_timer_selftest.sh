@@ -21,10 +21,21 @@
 for _ge_v in GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_NAMESPACE GIT_SHALLOW_FILE GIT_GRAFT_FILE GIT_REPLACE_REF_BASE GIT_NO_REPLACE_OBJECTS GIT_QUARANTINE_PATH GIT_INTERNAL_SUPER_PREFIX; do unset "$_ge_v"; done; unset _ge_v  # git-env-hermetic: clear the caller's repository-locating git variables first (list = CL_GIT_SCRUB_VARS of scripts/lib/constitution_layout.sh; checked by scripts/validation/git_env_class_census.py)
 set -u
 HERE="$(cd "$(dirname "$0")" && pwd)"
+# CON-583: the root the candidate fingerprint is EXPECTED to name, derived INDEPENDENTLY of the
+# library (git, never the library's own resolver -- an expectation computed by the code under
+# test proves nothing): the canon checkout this test lives in is three levels up; when that canon
+# is VENDORED into a consuming project (a submodule, or a plain copy inside another work tree)
+# the candidate is that project, otherwise the canon itself. Evidence for the fix: the pre-fix
+# arithmetic four levels up resolved to the PARENT of this repository (measured on this host:
+# /home/milosvasic/Projects, which is not a git repository), so the library's default root was
+# not a checkout at all and the fingerprint degraded to UNKNOWN.
+CANON="$(cd "$HERE/../../.." && pwd)"
+ROOT="$(git -C "$CANON" rev-parse --show-superproject-working-tree 2>/dev/null)" || ROOT=""
+[ -n "$ROOT" ] || { ROOT="$(git -C "$CANON" rev-parse --show-toplevel 2>/dev/null)" || ROOT=""; }
+[ -n "$ROOT" ] || ROOT="$CANON"
 # FC_TIMER_SELFTEST_LIB: run this SAME selftest against a mutated copy of the library
 # (fc_timer_selftest_mutations.sh, the paired §1.1 mutation runner). Defaults to the real file.
 FC_TIMER="${FC_TIMER_SELFTEST_LIB:-$HERE/fc_timer.sh}"
-ROOT="$(cd "$HERE/../../../.." && pwd)"
 
 TMP="$(mktemp -d)"
 cleanup() { rm -rf "$TMP"; }
@@ -54,6 +65,9 @@ TSV1="$TMP/g1.tsv"
 export FC_TIMER_TSV="$TSV1"
 export FC_TIMER_RUN_ID="selftest-run-fixed-id"
 export FC_TIMER_CANDIDATE_FINGERPRINT="selftest-fixed-fingerprint"
+# CON-583: an AMBIENT FC_TIMER_REPO_ROOT would silently turn the default-resolution assertion
+# below into a test of the override path -- the DEFAULT is what it must assert.
+unset FC_TIMER_REPO_ROOT
 # shellcheck source=/dev/null
 source "$FC_TIMER"
 
@@ -207,7 +221,8 @@ NEW_RUN_ID="$(fc_timer_run_id)"
 chk "after reset (with no FC_TIMER_RUN_ID override), a run id is generated automatically (non-empty)" "$([ -n "$NEW_RUN_ID" ] && echo 1 || echo 0)"
 chk "the freshly generated run id differs from the earlier fixed override" "$([ "$NEW_RUN_ID" != "selftest-run-fixed-id" ] && echo 1 || echo 0)"
 GIT_FP="$(fc_timer_candidate_fingerprint)"
-chk "with no FC_TIMER_CANDIDATE_FINGERPRINT override, the default resolves to this checkout's real git HEAD" "$([ -n "$REAL_HEAD" ] && [ "$GIT_FP" = "$REAL_HEAD" ] && echo 1 || echo 0)"
+chk "with no FC_TIMER_CANDIDATE_FINGERPRINT override, the default resolves to this checkout's real git HEAD (default='$GIT_FP' expected='$REAL_HEAD' root='$ROOT' lib_root='$(_fc_timer_resolve_default_repo_root; printf %s "$_FC_TIMER_DEFAULT_REPO_ROOT")')" \
+  "$([ -n "$REAL_HEAD" ] && [ "$GIT_FP" = "$REAL_HEAD" ] && echo 1 || echo 0)"
 
 # --- unknown flag / bad numeric input: genuine fail-closed usage errors (return 2), and the
 # offending frame MUST survive on the stack (validation happens before the pop) so a caller
@@ -610,22 +625,47 @@ chk "F1-compose-ignored: an ignored TERM stays ignored (SURVIVED, rc=0, frame cl
 # --- T048 round-5 F-A (the signal-DEFERRAL class): bash defers a TRAPPED signal until the
 # running FOREGROUND child exits, so a flush that trapped every signal made its caller
 # unkillable by a single-PID kill for as long as a child ran. Every case below has a REAL
-# foreground child (`sleep 3`) and a separate killer process; elapsed time and the WIFSIGNALED
-# status come from python3 (a signal death is a NEGATIVE returncode; the child's stdio goes to
-# /dev/null so no pipe is held open past the script's death -- timing measures the script). ---
-timed_run() {  # <scriptfile> -> prints "<python returncode> <elapsed ms>"; stdout/stderr -> $TMP/sub.out/.err
+# foreground child (`sleep 3`) and a separate killer process; the WIFSIGNALED status comes from
+# python3 (a signal death is a NEGATIVE returncode; the child's stdio goes to /dev/null so no
+# pipe is held open past the script's death).
+#
+# CON-583 (why there is NO duration assertion here any more): every case used to be asserted on
+# a wall-clock bound taken from the CASE PROCESS's start ("takes effect at once: < 1500 ms", "the
+# death is immediate: < 1500 ms", parity via a < 1500 ms bucket). That is a proxy: it measures
+# process start-up + the 0.4 s pre-kill sleep + the flush, all of which ambient scheduling delay
+# inflates without bound. Measured on this host while the box was loaded: the SAME immediate case
+# spanned 518-1105 ms under 16 extra CPU spinners, and a captured run of this selftest recorded
+# 4944 ms for F-A-run-XFSZ while the ten other signals in that same loop were 773-1141 ms -- the
+# signal path is signal-generic, so a per-signal deferral is not a plausible reading of that
+# outlier; it is a stalled process, and the assertion could not tell the two apart. Widening the
+# bound would hide a REAL deferral regression, so the assertion now measures the property itself
+# as STATE, not as time: the foreground child appends a marker AFTER its `sleep 3` completes, and
+# python checks that marker the instant it reaps the case process. Deferral means the process
+# cannot die before its child exits, so the marker is present; an immediate death leaves a child
+# that is still running (it writes the marker ~2.6 s later, long after the sample is taken), so
+# the marker is absent. Each iteration self-validates the instrument: the SAME child script under
+# the deferring variant must show the marker PRESENT (a control needle, S11.4.273). Elapsed
+# milliseconds are still measured and printed for the record, and are never asserted on.
+timed_run() {  # <scriptfile> <marker-file> -> prints "<python returncode> <elapsed ms> <present|absent>"; stdout/stderr -> $TMP/sub.out/.err
   python3 -c '
-import subprocess, sys, time
-t = time.monotonic()
+import subprocess, sys, time, os
 import signal
+t = time.monotonic()
 def dfl():  # a caller running this selftest under nohup / in a background job must not hide a class signal
     for n in ("SIGHUP", "SIGINT", "SIGQUIT", "SIGTERM"):
         signal.signal(getattr(signal, n), signal.SIG_DFL)
-r = subprocess.run(["bash", sys.argv[1]], preexec_fn=dfl, stdin=subprocess.DEVNULL, stdout=open(sys.argv[2], "wb"), stderr=open(sys.argv[3], "wb"))
-print(r.returncode, int((time.monotonic() - t) * 1000))' "$1" "$TMP/sub.out" "$TMP/sub.err"
+r = subprocess.run(["bash", sys.argv[1]], preexec_fn=dfl, stdin=subprocess.DEVNULL, stdout=open(sys.argv[3], "wb"), stderr=open(sys.argv[4], "wb"))
+ms = int((time.monotonic() - t) * 1000)
+print(r.returncode, ms, "present" if os.path.exists(sys.argv[2]) else "absent")' "$1" "$2" "$TMP/sub.out" "$TMP/sub.err"
 }
-# fa_case <file> <signal> <tsv> <instrument: none|flush|signals> <child: plain|run>
+# fa_case <file> <signal> <tsv> <instrument: none|flush|signals> <child: plain|run> <marker>
+#   The child is a real script file so BOTH variants run the identical program: it sleeps 3 s and
+#   then appends to <marker>. `<marker>` is deleted first, so what timed_run reports is only ever
+#   what THIS case's child wrote.
 fa_case() {
+  local child_script="$1.child"
+  rm -f "$6"
+  printf 'sleep 3\nprintf x >> "%s"\n' "$6" > "$child_script"
   {
     echo 'set -u'
     if [ "$4" != none ]; then
@@ -635,7 +675,7 @@ fa_case() {
       echo 'fc_timer_start "fa-frame"'
     fi
     echo "( sleep 0.4; kill -s $2 \$\$ ) </dev/null >/dev/null 2>&1 &"
-    if [ "$5" = run ]; then echo 'fc_timer_run sleep 3 </dev/null >/dev/null 2>&1'; else echo 'sleep 3 </dev/null >/dev/null 2>&1'; fi
+    if [ "$5" = run ]; then echo "fc_timer_run bash \"$child_script\" </dev/null >/dev/null 2>&1"; else echo "bash \"$child_script\" </dev/null >/dev/null 2>&1"; fi
     [ "$4" != none ] && echo 'fc_timer_end'
     echo 'echo SURVIVED'
   } > "$1"
@@ -646,16 +686,14 @@ if command -v python3 >/dev/null 2>&1; then
     # (1) DEFAULT install (no --signals): the process's signal behaviour must be identical to the
     #     SAME script without the library (parity, including INT, which bash itself defers and
     #     then survives when the child exits normally) -- no trap may be armed.
-    fa_case "$TMP/fa_ctl_$_sig.sh" "$_sig" "$TMP/fa_ctl_$_sig.tsv" none plain
-    read -r _crc _cms <<<"$(timed_run "$TMP/fa_ctl_$_sig.sh")"
+    fa_case "$TMP/fa_ctl_$_sig.sh" "$_sig" "$TMP/fa_ctl_$_sig.tsv" none plain "$TMP/fa_ctl_$_sig.mark"
+    read -r _crc _cms _cmark <<<"$(timed_run "$TMP/fa_ctl_$_sig.sh" "$TMP/fa_ctl_$_sig.mark")"
     _csurv="$(grep -c SURVIVED "$TMP/sub.out")"
-    fa_case "$TMP/fa_def_$_sig.sh" "$_sig" "$TMP/fa_def_$_sig.tsv" flush plain
-    read -r _drc _dms <<<"$(timed_run "$TMP/fa_def_$_sig.sh")"
+    fa_case "$TMP/fa_def_$_sig.sh" "$_sig" "$TMP/fa_def_$_sig.tsv" flush plain "$TMP/fa_def_$_sig.mark"
+    read -r _drc _dms _dmark <<<"$(timed_run "$TMP/fa_def_$_sig.sh" "$TMP/fa_def_$_sig.mark")"
     _dsurv="$(grep -c SURVIVED "$TMP/sub.out")"
-    _cfast=0; [ "$_cms" -lt 1500 ] && _cfast=1
-    _dfast=0; [ "$_dms" -lt 1500 ] && _dfast=1
-    chk "F-A-default-$_sig: without --signals a SIG$_sig with a foreground child behaves exactly like the uninstrumented script (control rc=$_crc ${_cms}ms survived=$_csurv; flush rc=$_drc ${_dms}ms survived=$_dsurv)" \
-      "$([ "$_crc" = "$_drc" ] && [ "$_cfast" = "$_dfast" ] && [ "$_csurv" = "$_dsurv" ] && echo 1 || echo 0)"
+    chk "F-A-default-$_sig: without --signals a SIG$_sig with a foreground child behaves exactly like the uninstrumented script (control rc=$_crc ${_cms}ms child_at_death=$_cmark survived=$_csurv; flush rc=$_drc ${_dms}ms child_at_death=$_dmark survived=$_dsurv)" \
+      "$([ "$_crc" = "$_drc" ] && [ "$_cmark" = "$_dmark" ] && [ "$_csurv" = "$_dsurv" ] && echo 1 || echo 0)"
     if [ "$_sig" != INT ]; then
       # an untracked signal death: the honest row (rc=0 is the stale `$?`, and says so)
       _drow="$(tail -n +2 "$TMP/fa_def_$_sig.tsv" 2>/dev/null | awk -F'\t' '{printf "%s:%s:%s ", $3, $7, $11}')"
@@ -666,24 +704,24 @@ if command -v python3 >/dev/null 2>&1; then
         chk "F-A-default-$_sig: the open frame is recorded WARN rc=0 with the signals=untracked note, never a bare clean exit ('$_drow')" \
           "$([ "$_drow" = "fa-frame:WARN:result=aborted;rc=0;signals=untracked " ] && echo 1 || echo 0)"
       fi
-      chk "F-A-default-$_sig: the death is immediate (${_dms}ms < 1500ms with a 3s foreground child) and BY the signal (rc=$_drc)" \
-        "$([ "$_dfast" = 1 ] && [ "$_drc" = "-$_num" ] && echo 1 || echo 0)"
+      chk "F-A-default-$_sig: the death is immediate -- the 3 s foreground child had NOT finished when the script died (child_at_death=$_dmark; ${_dms}ms for the record) -- and BY the signal (rc=$_drc)" \
+        "$([ "$_dmark" = absent ] && [ "$_drc" = "-$_num" ] && echo 1 || echo 0)"
     fi
     # (2) --signals + fc_timer_run: the trapped signal takes effect AT ONCE, the frame is FAIL
     #     rc=128+N and the process still dies by the signal.
-    fa_case "$TMP/fa_run_$_sig.sh" "$_sig" "$TMP/fa_run_$_sig.tsv" signals run
-    read -r _rrc _rms <<<"$(timed_run "$TMP/fa_run_$_sig.sh")"
+    fa_case "$TMP/fa_run_$_sig.sh" "$_sig" "$TMP/fa_run_$_sig.tsv" signals run "$TMP/fa_run_$_sig.mark"
+    read -r _rrc _rms _rmark <<<"$(timed_run "$TMP/fa_run_$_sig.sh" "$TMP/fa_run_$_sig.mark")"
     _rrow="$(tail -n +2 "$TMP/fa_run_$_sig.tsv" 2>/dev/null | awk -F'\t' '{printf "%s:%s:%s ", $3, $7, $11}')"
-    chk "F-A-run-$_sig: --signals + fc_timer_run: SIG$_sig with a 3s foreground child takes effect at once (${_rms}ms < 1500ms), FAIL rc=$((128 + _num)), death by the signal (rc=$_rrc) ($_rrow)" \
-      "$([ "$_rms" -lt 1500 ] && [ "$_rrc" = "-$_num" ] && [ "$_rrow" = "fa-frame:FAIL:result=aborted;rc=$((128 + _num)) " ] && echo 1 || echo 0)"
+    chk "F-A-run-$_sig: --signals + fc_timer_run: SIG$_sig takes effect at once -- the 3 s foreground child had NOT finished when the script died (child_at_death=$_rmark; ${_rms}ms for the record), FAIL rc=$((128 + _num)), death by the signal (rc=$_rrc) ($_rrow)" \
+      "$([ "$_rmark" = absent ] && [ "$_rrc" = "-$_num" ] && [ "$_rrow" = "fa-frame:FAIL:result=aborted;rc=$((128 + _num)) " ] && echo 1 || echo 0)"
   done
   # (3) characterization of the documented contract: --signals WITHOUT fc_timer_run still defers
   #     the signal until the plain foreground child exits (the obligation the docs state).
-  fa_case "$TMP/fa_plain.sh" TERM "$TMP/fa_plain.tsv" signals plain
-  read -r _prc _pms <<<"$(timed_run "$TMP/fa_plain.sh")"
+  fa_case "$TMP/fa_plain.sh" TERM "$TMP/fa_plain.tsv" signals plain "$TMP/fa_plain.mark"
+  read -r _prc _pms _pmark <<<"$(timed_run "$TMP/fa_plain.sh" "$TMP/fa_plain.mark")"
   _prow="$(tail -n +2 "$TMP/fa_plain.tsv" 2>/dev/null | awk -F'\t' '{printf "%s:%s:%s ", $3, $7, $11}')"
-  chk "F-A-contract: --signals with a PLAIN foreground child defers the TERM until the child exits (${_pms}ms >= 2000ms) and then records FAIL rc=143 ($_prow rc=$_prc)" \
-    "$([ "$_pms" -ge 2000 ] && [ "$_prc" = -15 ] && [ "$_prow" = "fa-frame:FAIL:result=aborted;rc=143 " ] && echo 1 || echo 0)"
+  chk "F-A-contract: --signals with a PLAIN foreground child defers the TERM until the child exits (the child HAD finished when the script died: child_at_death=$_pmark; ${_pms}ms for the record) and then records FAIL rc=143 ($_prow rc=$_prc)" \
+    "$([ "$_pmark" = present ] && [ "$_prc" = -15 ] && [ "$_prow" = "fa-frame:FAIL:result=aborted;rc=143 " ] && echo 1 || echo 0)"
 else
   skip "F-A: python3 absent -- elapsed time / WIFSIGNALED not measurable"
 fi
@@ -807,7 +845,7 @@ fc_timer_install_exit_flush --signals
 ( sleep 0.3; kill -s TERM \$\$ ) </dev/null >/dev/null 2>&1 &
 fc_timer_run sh -c 'sleep 1; exit 7' </dev/null; echo "status=\$?"
 EOF
-  read -r _xrc _xms <<<"$(timed_run "$TMP/fa_compose.sh")"
+  read -r _xrc _xms _xmark <<<"$(timed_run "$TMP/fa_compose.sh" "$TMP/fa_compose.mark")"
   chk "F-A-run-compose: a prior TERM handler that returns runs once, and fc_timer_run still returns the child's status 7 (rc=$_xrc $(tr '\n' ' ' < "$TMP/sub.out"))" \
     "$([ "$(cat "$TMP/fa_compose.mark" 2>/dev/null)" = handled ] && grep -qx 'status=7' "$TMP/sub.out" && [ "$_xrc" = 0 ] && echo 1 || echo 0)"
 fi

@@ -1,7 +1,7 @@
 # fc_timer.sh
 
-**Revision:** 1
-**Last modified:** 2026-12-04T19:00:00Z
+**Revision:** 2
+**Last modified:** 2026-12-04T23:08:56Z
 
 ## Overview
 
@@ -118,10 +118,23 @@ standalone behaviour, so a direct invocation is a caller error.
 - **`fc_timer_gate_end` after `fc_timer_start`.** Mismatching the pair is a caller error; use the same
   family for start and end.
 - **Nested frames.** A stack is maintained, so nesting is supported and `fc_timer_stack_depth` reports it.
+- **Where the candidate fingerprint comes from (CON-583).** `FC_TIMER_CANDIDATE_FINGERPRINT` wins when
+  set; otherwise the fingerprint is `git rev-parse HEAD` of the repository found from **this library's
+  own path**, never from the caller's cwd — the canon's two-layout resolver
+  (`scripts/lib/constitution_layout.sh`) answers it: a canon **vendored** into a consuming project
+  (`submodules/constitution`, the legacy `constitution/`, any `.gitmodules` path) resolves to the
+  **project** root, a **self-hosted** canon (this repository's own checkout) resolves to **itself**.
+  `FC_TIMER_REPO_ROOT` overrides it. If the root is not a git checkout (git absent, an unpacked copy)
+  the fingerprint is the literal `UNKNOWN` — never a crash, never an empty field. A previous revision
+  used a fixed four-levels-up path, which is correct only for the vendored layout: self-hosted it named
+  the PARENT of the repository, so every row silently carried `UNKNOWN` (rows that a real consumer-side
+  guard, `test_metatest_per_mutant_red.sh`, refuses). The resolution is lazy, so `FC_TIMING=0` still
+  costs no `git` call.
 
 ## Internal behaviour
 
-1. On source, sets defaults and records the clock source.
+1. On source, sets defaults, records the clock source and the canon directory this file lives in (the
+   candidate's repo root is resolved lazily, on first enabled use, through the two-layout resolver).
 2. `fc_timer_init` resolves the run id, candidate fingerprint and TSV path, ensuring the TSV directory
    exists at first write.
 3. `fc_timer_start` pushes a frame with a monotonic start timestamp.

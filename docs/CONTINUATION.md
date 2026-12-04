@@ -3,7 +3,7 @@
 | Field | Value |
 |---|---|
 | Revision | 12 |
-| Last modified | 2026-12-04T21:41:24Z |
+| Last modified | 2026-12-04T23:08:56Z |
 | Status | active |
 | Mandates | §12.10 continuation, §11.4.131 session-resumption |
 | Supersedes | Revision 7 header (2026-12-03 22:29 UTC), whose `main` claim (`101ea690`) was 166 commits behind HEAD when this revision was written |
@@ -335,3 +335,23 @@ ratchet honest `BASELINE SKIP operator_decision_pending` · manifest down to the
 ### Still owed to the operator at rev 9
 PR creation (fine-grained-token lifetime, org-wide), the §11.4.209 independent reviews (D20 bans the aliases),
 CON-629 (escape-ratchet ceiling), CON-630 (verifier-seam ledger row), CON-615 (the §12.9 text has no heading).
+
+## HISTORY — 2026-12-04 ~22:00 UTC, CON-583: `fc_timer` selftest — two root causes, both fixed
+
+Landed in an isolated worktree (not the CURRENT STATE above; that stays the conductor's).
+
+1. **Candidate fingerprint resolved to a non-repository.** `fc_timer.sh` took a FIXED four levels above
+   its own directory as the default repo root — correct only for the VENDORED layout. Self-hosted (this
+   canon's own checkout) that is the PARENT of the repository (`/home/milosvasic/Projects`, not a git
+   checkout), so every row carried `candidate_fingerprint=UNKNOWN` — rows the metatest V3-m6 guard
+   refuses. Now resolved through the canon's ONE two-layout resolver (`scripts/lib/constitution_layout.sh`,
+   `cl_owner_project_of`) + a `--show-superproject-working-tree` fallback, lazily so `FC_TIMING=0` stays a
+   pure no-op. The selftest's own expectation was loosened by the same defect (its `ROOT` was the same
+   parent) and is now derived independently from git.
+2. **A wall-clock bound standing in for a state question.** The F-A signal-deferral assertions measured
+   elapsed time from process start against `< 1500 ms`; ambient scheduling delay inflates that without
+   bound (captured: 4944 ms for `F-A-run-XFSZ` while ten other signals in the same loop were 773–1141 ms;
+   and 906 → 1105 ms for the same case under 16 extra spinners). The assertion now reads the property as
+   STATE: the 3 s foreground child appends a marker after it finishes and python samples the marker the
+   instant the case process is reaped — deferral ⇒ present, immediate ⇒ absent; the deferring variant of
+   the same child is the per-signal control needle. Elapsed is printed for the record, never asserted.

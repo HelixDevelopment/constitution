@@ -135,16 +135,25 @@
 #   row in one process's TSV output shares the identical run id).
 #
 # CANDIDATE FINGERPRINT RESOLUTION: $FC_TIMER_CANDIDATE_FINGERPRINT if set (caller-pinned);
-#   otherwise `git -C "$FC_TIMER_REPO_ROOT" rev-parse HEAD` where $FC_TIMER_REPO_ROOT defaults
-#   to the directory FOUR levels above this file's own resolved location
-#   (constitution/scripts/fastcycle/timing/fc_timer.sh -> ../../../.. = the consuming
-#   project's repo root, per the S11.4.28/S11.4.177 "consumed by reference, never copied"
-#   layout every project incorporating this constitution shares) -- this is deliberately
-#   ANCHORED TO THIS FILE'S OWN PATH, not the caller's current working directory, so the
-#   fingerprint is stable regardless of what directory the sourcing script happens to be
-#   running from. If `git rev-parse HEAD` fails (not a git checkout, git absent, detached
-#   worktree oddities) the fingerprint is the literal string "UNKNOWN" -- never a crash, never
-#   a silently-empty field.
+#   otherwise `git -C "$FC_TIMER_REPO_ROOT" rev-parse HEAD`, where $FC_TIMER_REPO_ROOT defaults
+#   to the root of the repository whose HEAD is the candidate -- resolved from THIS file's own
+#   path (never the caller's cwd, so the fingerprint is stable regardless of where the sourcing
+#   script runs from) through the canon's ONE two-layout resolver
+#   (scripts/lib/constitution_layout.sh, S11.4.28/S11.4.28(C)):
+#     * the canon VENDORED into a consuming project (submodules/constitution, the legacy
+#       constitution/, or any .gitmodules-declared path; S11.4.28/S11.4.177 "consumed by
+#       reference, never copied") -> the CONSUMING PROJECT's root;
+#     * the canon SELF-HOSTED (this repository's own checkout is the project) -> the canon
+#       itself, i.e. three levels above scripts/fastcycle/timing/.
+#   CON-583 root cause: the pre-fix code took a FIXED four levels above its own directory, which
+#   is right only for the vendored layout -- self-hosted it resolved to the PARENT of this
+#   repository (measured on this host: /home/milosvasic/Projects, not a git repository), so
+#   every row silently carried candidate_fingerprint=UNKNOWN (rows a real consumer-side check
+#   refuses, scripts/fastcycle/tests/test_metatest_per_mutant_red.sh V3-m6). Resolution is
+#   layout-aware and LAZY (first enabled use) so FC_TIMING=0 remains the pure no-op promised
+#   below. If `git rev-parse HEAD` fails (not a git checkout, git absent, detached worktree
+#   oddities) the fingerprint is the literal string "UNKNOWN" -- never a crash, never a
+#   silently-empty field.
 #
 # Honest limits (S11.4.6 -- stated, not hidden):
 #   - `date +%s%N` is WALL-CLOCK time, not a true CLOCK_MONOTONIC reading (GNU `date` exposes
@@ -207,7 +216,13 @@ _FC_TIMER_SH_LOADED=1
 # (BASH_SOURCE[0] inside a function defined in THIS file always refers to THIS file's path,
 # regardless of where the caller invoked that function from or what its own cwd is).
 _FC_TIMER_LIB_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-_FC_TIMER_DEFAULT_REPO_ROOT="$(cd "$_FC_TIMER_LIB_DIR/../../../.." && pwd)"
+# The canon checkout THIS file lives in is three levels up (scripts/fastcycle/timing -> canon) in
+# BOTH layouts; the repo root the fingerprint is taken from is the canon itself when self-hosted
+# and one level above it when vendored. That distinction is resolved lazily below -- never by
+# arithmetic on a fixed depth (CON-583).
+_FC_TIMER_CANON_DIR="$(cd "$_FC_TIMER_LIB_DIR/../../.." && pwd)"
+_FC_TIMER_LAYOUT_LIB="$_FC_TIMER_CANON_DIR/scripts/lib/constitution_layout.sh"
+_FC_TIMER_DEFAULT_REPO_ROOT=""
 
 FC_TIMER_GATE_THRESHOLD_MS_DEFAULT=1000
 
@@ -292,6 +307,34 @@ _fc_timer_indirect() {
   fi
 }
 
+# _fc_timer_resolve_default_repo_root -- set _FC_TIMER_DEFAULT_REPO_ROOT to the root of the
+# repository whose HEAD is this run's candidate fingerprint. It assigns a variable in the CALLER's
+# shell and prints nothing (it is never called in a `$(...)`), so the memo survives for the life of
+# the process. See CANDIDATE FINGERPRINT RESOLUTION in the header: the canon's own two-layout
+# resolver answers it (owner project when vendored, 1 = self-hosted -> the canon itself). The
+# resolver is sourced INSIDE a command substitution, so its `cl_*` functions and its
+# CONSTITUTION_LAYOUT_* / CL_GIT_SCRUB_VARS variables never enter the caller's shell. The fallback
+# when that resolver is absent or cannot answer is `git rev-parse --show-superproject-working-tree`
+# and then the canon directory, so a copy that never got the resolver still yields a real path
+# (whose HEAD is "UNKNOWN" only if it is genuinely not a git checkout). Reuse of the ONE resolver
+# is deliberate (S11.4.28(C)): a second copy of the two-layout rules would drift from it.
+_fc_timer_resolve_default_repo_root() {
+  local root=""
+  if [ -n "${_FC_TIMER_DEFAULT_REPO_ROOT:-}" ]; then
+    return 0
+  fi
+  if [ -r "$_FC_TIMER_LAYOUT_LIB" ]; then
+    # shellcheck disable=SC1090  # the resolver path is computed at run time from this file's own location, on purpose (there is exactly one resolver, scripts/lib/constitution_layout.sh)
+    root="$( . "$_FC_TIMER_LAYOUT_LIB" 2>/dev/null && cl_owner_project_of "$_FC_TIMER_CANON_DIR" 2>/dev/null )" || root=""
+  fi
+  if [ -z "$root" ] && command -v git >/dev/null 2>&1; then
+    root="$(git -C "$_FC_TIMER_CANON_DIR" rev-parse --show-superproject-working-tree 2>/dev/null)" || root=""
+  fi
+  [ -n "$root" ] || root="$_FC_TIMER_CANON_DIR"
+  _FC_TIMER_DEFAULT_REPO_ROOT="$root"
+  return 0
+}
+
 fc_timer_track() {
   _FC_TIMER_TRACK_CHECKS_VAR="${1:-}"
   _FC_TIMER_TRACK_FAILS_VAR="${2:-}"
@@ -312,6 +355,9 @@ _fc_timer_ensure_init() {
     _FC_TIMER_CANDIDATE_FINGERPRINT="$FC_TIMER_CANDIDATE_FINGERPRINT"
   else
     local root fp
+    if [ -z "${FC_TIMER_REPO_ROOT:-}" ]; then
+      _fc_timer_resolve_default_repo_root
+    fi
     root="${FC_TIMER_REPO_ROOT:-$_FC_TIMER_DEFAULT_REPO_ROOT}"
     fp="$(git -C "$root" rev-parse HEAD 2>/dev/null)" || fp=""
     if [ -z "$fp" ]; then
