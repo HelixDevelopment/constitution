@@ -1,0 +1,50 @@
+# deepwiki_badge.conf.example — consumer DATA for the "Ask DeepWiki" badge engine.
+#
+# Copy to `<your project>/config/deepwiki_badge.conf` ONLY if you need it. Most projects do not: the engine
+# already resolves the project's identity from `.git/config` and from `upstreams/*.sh`, and in the normal case
+# the origin remote's fetch URL is the correct answer.
+#
+# Format: `key = value`, one per line, `#` starts a comment. Keys are case-insensitive and `-` is normalised to
+# `_` (so `max-probes` and `max_probes` are the same key). A blank value is ignored, so nothing is disabled by
+# leaving a key empty. Every value here can also be supplied on the command line (which always wins) or, for the
+# three keys noted below, through the environment.
+#
+# --------------------------------------------------------------------------------------------------------------
+# The repository identity to badge, as `owner/name`. HIGHEST precedence — overrides every remote and recipe.
+# Set it ONLY when your project name and your DeepWiki name genuinely differ AND neither your remotes nor your
+# recipes carry the indexed name. Do not guess: an identity that is not indexed simply yields no badge, so a
+# wrong value silently costs you the badge.
+#   repo = owner/name
+#
+# Extra candidates probed AFTER the declared remotes and recipes, in the order written. Accepts `owner/name` or a
+# full URL; comma- or whitespace-separated. Useful for a legacy or renamed repository that is still indexed.
+#   extra_repos = old-owner/old-name
+#
+# The CONTROL NEEDLE (§11.4.273): a repository independently known to be indexed. When no candidate answers
+# indexed, the engine probes this one with the same instrument in the same run; if the control is not seen as
+# indexed the verdict is CANNOT-DETERMINE, never a negative — the instrument is blind, not your repository
+# absent. Default: facebook/react. Environment: DEEPWIKI_CONTROL_REPO.
+#   control_repo = facebook/react
+#
+# The DeepWiki MCP endpoint. Default: https://mcp.deepwiki.com/mcp. Only http(s) is accepted; any other scheme is
+# refused before an opener sees it. Point this at a local fixture ONLY for testing the engine's own logic — it is
+# never evidence about the real index (§11.4.289). Environment: DEEPWIKI_MCP_URL.
+#   mcp_url = https://mcp.deepwiki.com/mcp
+#
+# Per-probe timeout in seconds (may be fractional). Default: 30. A cold first call was measured at 6.6s, so a
+# much smaller value will produce CANNOT_DETERMINE on a cold path. Environment: DEEPWIKI_TIMEOUT.
+#   timeout = 30
+#
+# How many candidates may be probed per run. Default: 5 (and the engine's own default budget, so a project with
+# many mirrors does not sweep them all). Candidates beyond the cap are reported as `not_probed=N` — never as an
+# unprobed negative.
+#   max_probes = 5
+#
+# --------------------------------------------------------------------------------------------------------------
+# Example: a project whose origin remote says `acme/docs-site` but whose DeepWiki page is `acme/docs`.
+#
+#   repo = acme/docs
+#   extra_repos = acme/docs-site-legacy
+#   control_repo = facebook/react
+#   timeout = 30
+#   max_probes = 3
