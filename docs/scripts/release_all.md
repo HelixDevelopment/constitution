@@ -2,8 +2,8 @@
 
 | Field | Value |
 |---|---|
-| Revision | 10 |
-| Last modified | 2026-12-04T13:27:03Z |
+| Revision | 11 |
+| Last modified | 2026-12-04T14:20:41Z |
 | Status | active |
 | Authority | Tool documentation; no new anchor. §11.4.151 (version naming), §11.4.230(F) (release train), §11.4.290 (provisional labelling), §11.4.299 (upstream parity), §11.4.10 (credentials), §11.4.18, §11.4.44 govern. |
 | Scope | Any project that incorporates the Constitution, and the Constitution itself. |
@@ -190,12 +190,14 @@ TARGET=gitverse|https://api.gitverse.ru|helixdevelopment/HelixConstitution|GITVE
 Honest boundary on the columns: the token-name column IS honoured by every publisher except
 `gitflic` (whose request header reads `GITFLIC_TOKEN` directly, so a renamed column there changes the
 preflight and the `SKIP` line but not the credential the request sends). The `api-base` column is
-honoured by `github`, `gitlab`, the Gitea family, `gitverse`, `bitbucket` and `azuredevops`; `gitflic`
-calls `https://api.gitflic.ru` and `codecommit` has no base URL at all (it verifies the tag through
-the `aws` CLI). When a column is left empty the platform's conventional value is used, which is the
-one the derivation map names: `GITHUB_TOKEN_PR_WRITE` (with `GITHUB_TOKEN` accepted as the fallback
+honoured by `github`, `gitlab`, the Gitea family, `gitverse`, `gitflic`, `bitbucket`, `azuredevops`,
+`codecommit` and `gitee`; every publisher resolves its credential through the column
+(`${!3}` indirect expansion), so a renamed column works on every platform — `codecommit` is the one
+exception in a different sense: it has no HTTP credential at all and uses the `aws` CLI's own chain.
+When a column is left empty the platform's conventional value is used, which is the one the derivation
+map names: `GITHUB_TOKEN_PR_WRITE` (with `GITHUB_TOKEN` accepted as the fallback
 for the default variable only), `GITLAB_TOKEN`, `CODEBERG_GITEA_TOKEN`, `M3W_GITEA_TOKEN`,
-`GITFLIC_TOKEN`, `GITVERSE_TOKEN`.
+`GITFLIC_TOKEN`, `GITVERSE_TOKEN`, `BITBUCKET_TOKEN`, `AZURE_DEVOPS_TOKEN`, `AWS_PROFILE`, `GITEE_TOKEN`.
 
 ## Targets derived from remotes (no config, or a config with no `TARGET` rows)
 
@@ -224,6 +226,24 @@ Host map:
 | `git.m3w.org` | `m3w` | `https://git.m3w.org` | `M3W_GITEA_TOKEN` |
 | `gitflic.ru` | `gitflic` | `https://api.gitflic.ru` | `GITFLIC_TOKEN` |
 | `gitverse.ru` | `gitverse` | `https://api.gitverse.ru` | `GITVERSE_TOKEN` |
+| `bitbucket.org` | `bitbucket` | `https://api.bitbucket.org/2.0` | `BITBUCKET_TOKEN` |
+| `dev.azure.com`, `*.visualstudio.com` | `azuredevops` | `https://dev.azure.com` | `AZURE_DEVOPS_TOKEN` |
+| `git-codecommit.*.amazonaws.com` | `codecommit` | `aws` (no URL; the AWS CLI) | `AWS_PROFILE` |
+| `gitee.com` | `gitee` | `https://gitee.com/api/v5` | `GITEE_TOKEN` |
+
+Three path shapes are normalised before the slot reaches a publisher, so every publisher receives an
+`owner/repo`-like slot (`url_host_slot`):
+
+| Remote URL | Normalised to |
+|---|---|
+| `ssh.dev.azure.com:v3/<org>/<project>/<repo>` | host `dev.azure.com`, slot `<org>/<project>/<repo>` (the `v3/` prefix is stripped) |
+| `https://dev.azure.com/<org>/<project>/_git/<repo>` | host `dev.azure.com`, slot `<org>/<project>/<repo>` (`_git/` is removed) |
+| `https://git-codecommit.<region>.amazonaws.com/v1/repos/<repo>` | host `git-codecommit.<region>.amazonaws.com`, slot `<repo>` (`v1/repos/` is stripped) |
+
+Measured live on 2026-12-04 in a scratch repository with those five remotes and no tokens: one `target:`
+line each, `bitbucket myws/myrepo`, `gitee myorg/myrepo4`, `azuredevops myorg2/myproj2/myrepo2` (HTTPS
+`_git` form), `azuredevops myorg/myproj/myrepo` (SSH `v3` form) and `codecommit myrepo3`, summarised as
+`publishable targets: 0 of 5 (the rest are skipped, not failures)`.
 
 A host that is not in the map is reported as `remote not a release platform: <host> (<slot>)` and
 skipped — never silently published somewhere unexpected, and never counted as a target. Targets are
@@ -237,7 +257,8 @@ either the config's rows or the remotes.
 
 A user rarely has every provider configured, so this is the normal case, not a degenerate one. The
 target list is exactly the `TARGET` rows in the config, or exactly the supported remotes when there is
-no config — never a fixed platform roster.
+no config — never a fixed platform roster. All ten providers are documented below; a provider that is
+not configured is simply not a target.
 
 - **Only the configured providers are attempted.** A platform with no `TARGET` row and no matching
   remote is not contacted and not reported. Nothing crashes, and nothing is invented on its behalf.
@@ -251,20 +272,71 @@ no config — never a fixed platform roster.
   the honest line `NOTHING PUBLISHED — 2 configured target(s) were skipped …`. The tag still goes out;
   no platform release does. The exit code reflects only real failures — a platform `FAIL`, a failed
   validation, a failed push, or an abort.
+- **A run that publishes nothing says so, twice.** The summary block is always
+  `published: N   skipped: N   failures: N` plus `evidence:  docs/qa/releases/<tag>.md`; when the
+  published count is zero and the skipped count is not, the completion line becomes
+  `RELEASE COMPLETE — <tag> (tagged and pushed)` followed by the notice
+  `NOTHING PUBLISHED — <k> configured target(s) were skipped (no credential, or the provider` / `needs
+  other tooling). The TAG exists on every upstream; no platform release was created.` A bare
+  `RELEASE COMPLETE` therefore always means the tag *and* at least one platform release. A dry run
+  with the same shape prints the two preflight notice lines instead: `NOTE: no configured platform has
+  a usable credential — this run will TAG and open the next cycle` and `but will NOT publish a platform
+  release. Add a token to ~/api_keys.sh to change that.`
+- **CodeCommit is decided by tooling, not by a token.** A `codecommit` target is counted publishable
+  only when the `aws` CLI answers `command -v aws`; the token check is overridden for that platform,
+  so the annotation still reads `[SKIP — AWS_PROFILE absent]` even when `AWS_PROFILE` is set and only
+  the CLI is missing. The publisher's own line states the real reason.
 - **Releasing a subset deliberately.** `--platforms "github gitlab"` filters the target list itself,
   so unselected targets disappear from the preflight and are never contacted. Accepted names:
   `github`, `gitlab`, `codeberg`, `m3w`, `gitverse`, `gitflic`, `bitbucket`, `azuredevops`,
   `codecommit`, `gitee`, or `all` (the default); an unknown name is exit `2` with the known set named.
   The filter narrows *publishing* only — the commit, the push, the tag and the handover still apply to
-  the whole repository. The platform-contract table below covers GitHub, GitLab, the Gitea family,
-  GitFlic and GitVerse; `bitbucket`, `azuredevops`, `codecommit` and `gitee` are published by the same
-  engine, but their contracts are outside this page's scope.
+  the whole repository.
 - **Nothing configured at all** is an environment error (exit `2`, `no release targets: …`), not a
   silent local release.
 - **A dry run writes nothing whatsoever** — no commit, no tag, no report, and not even the
   `docs/qa/releases/` directory (verified 2026-12-04: after a dry run in a clean scratch repository
   `git status --porcelain` was empty). So `--platforms` is safe to exercise in a dry run before it is
   used for real.
+
+## Supported Git providers — all ten
+
+The engine supports ten platforms. `PLATFORM_SET` in the engine is the authoritative list, and
+`--platforms` rejects any name outside it:
+
+```text
+PLATFORM_SET="github gitlab codeberg m3w gitverse gitflic bitbucket azuredevops codecommit gitee"
+unknown platform '<name>' (known: <the set>, or 'all')
+```
+
+"Release object" below is the point of the table. Six platforms have a first-class release object the
+engine can create. **Four do not** — Bitbucket Cloud, Azure Repos, AWS CodeCommit and (for releases)
+the release endpoints Gitee exposes are the four listed, of which the first three have no release
+object at all; there `publish` means "verify the tag landed and report that", never "create a
+release". Those publishers say so in their own result line, so a `PASS` there can never be misread as
+a created release.
+
+| `--platforms` name | Git host(s) auto-detected | API base | Auth scheme | Token variable | Release object? | What "publish" means |
+|---|---|---|---|---|---|---|
+| `github` | `github.com` | `https://api.github.com` | `GH_TOKEN` for `gh`; `Authorization: Bearer` for REST | `GITHUB_TOKEN_PR_WRITE` (`GITHUB_TOKEN` accepted as the fallback for the default variable only) | **yes** | create the release: `gh release create`, falling back to `POST /repos/<slot>/releases` |
+| `gitlab` | `gitlab.com` | `https://gitlab.com` | `PRIVATE-TOKEN: <t>` | `GITLAB_TOKEN` | **yes** | create the release: `POST /api/v4/projects/<slot with / → %2F>/releases` |
+| `codeberg` | `codeberg.org` | `https://codeberg.org` | `Authorization: token <t>` | `CODEBERG_GITEA_TOKEN` | **yes** | create the release: `POST /api/v1/repos/<slot>/releases` (Gitea family) |
+| `m3w` | `git.m3w.org` | `https://git.m3w.org` | `Authorization: token <t>` | `M3W_GITEA_TOKEN` | **yes** | same publisher as `codeberg`, same endpoint shape |
+| `gitverse` | `gitverse.ru` | `https://api.gitverse.ru` | `Authorization: Bearer`, plus the REQUIRED `Accept: application/vnd.gitverse.object+json;version=1` | `GITVERSE_TOKEN` | **yes** | probe `GET .../releases/tags/<tag>`, then `POST /repos/<slot>/releases` |
+| `gitflic` | `gitflic.ru` | `https://api.gitflic.ru` | `Authorization: token <t>` (`Bearer` is rejected `403`) | `GITFLIC_TOKEN` | **yes** | create the release: `POST /project/<slot>/release`, no `/api/v1` prefix |
+| `bitbucket` | `bitbucket.org` | `https://api.bitbucket.org/2.0` | `Authorization: Bearer` | `BITBUCKET_TOKEN` | **NO** | verify the tag (`GET /repositories/<slot>/refs/tags/<tag>`) and upload the notes to `/downloads` (best effort); `PASS` reads `tag present (Bitbucket has no release objects; tag verified)` |
+| `azuredevops` | `dev.azure.com`, `*.visualstudio.com` (and `ssh.dev.azure.com` `v3` remotes, normalised) | `https://dev.azure.com` | HTTP Basic, empty user, PAT as the password (`curl -u ":<t>"`) | `AZURE_DEVOPS_TOKEN` | **NO** (Azure Releases live in Pipelines, not Repos) | verify the tag ref (`GET /<org>/<project>/_apis/git/repositories/<repo>/refs?filter=tags/<tag>&api-version=7.0`); slot is `org/project/repo`; `PASS` reads `tag present (Azure Repos has no release objects; tag verified)` |
+| `codecommit` | `git-codecommit.<region>.amazonaws.com` | `aws` (no URL — the AWS CLI performs the call) | AWS SigV4 through the `aws` CLI, using its own credential chain | `AWS_PROFILE` | **NO** | verify the tag with the CLI (`aws codecommit get-repository`, then `list-tags-for-resource`); `SKIP` with the reason when the CLI is absent; `PASS` reads `tag present (CodeCommit has no release objects; tag verified)` |
+| `gitee` | `gitee.com` | `https://gitee.com/api/v5` | token as a QUERY parameter — `?access_token=<t>`, not a header | `GITEE_TOKEN` | **yes** | create the release: `POST /repos/<slot>/releases?access_token=<t>` |
+
+Honest boundary on the four new providers (`bitbucket`, `azuredevops`, `codecommit`, `gitee`): each is
+**implemented to the provider's documented contract; not exercised live here.** This repository's
+`config/release.conf` configures none of them (it carries `github` ×2, `gitlab` ×2, `codeberg`, `m3w`,
+`gitflic`, `gitverse`), and `tests/release/test_release_all.sh` pins the GitFlic and GitVerse contracts
+but has no per-provider case for these four. What IS verified live (2026-12-04) is their derivation
+from remotes and their preflight `SKIP` annotation — see the host-map evidence above and
+`tests/release/test_partial_providers.sh`.
+
 
 ## Tag derivation and the decimal-carry rule
 

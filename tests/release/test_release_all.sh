@@ -411,6 +411,15 @@ case "$out10a" in
     *"release notes generated from git history"*) ok "release notes are generated exhaustively when the generator is present" ;;
     *) bad "the exhaustive generator was not used for the release notes" ;;
 esac
+# The generated document is thousands of bytes; the git-log fallback is a few hundred. A byte count below
+# 1000 here means the fallback overwrote the generated log — the exact inverted-if/else defect the review
+# found, which the earlier assertions could not see because both paths produce a non-empty body.
+_gen_bytes="$(printf '%s' "$out10a" | sed -n 's/.*generated from git history (\([0-9]*\) bytes).*/\1/p' | head -1)"
+if [ -n "$_gen_bytes" ] && [ "$_gen_bytes" -gt 1000 ]; then
+    ok "the published body is the generated log ($_gen_bytes bytes), not the shorter fallback"
+else
+    bad "the published body is only ${_gen_bytes:-?} bytes — the generated log was overwritten by the fallback"
+fi
 # (b) WITHOUT the generator, the guard must still refuse a blank body (it was dead before the review).
 rm -f "$F10/scripts/release/release_changelog.py"
 out10="$(cd "$F10" && FIXTURE_TOKEN=fake-token bash scripts/release/release_all.sh --publish-only --yes 2>&1)"; rc10=$?
@@ -445,6 +454,14 @@ else ok "no tag is created when the upstream push fails"; fi
 # chain longer than MAXSYMLINKS (40) with ELOOP (measured: rc 126) before any script code runs, and any
 # chain short enough to exec stays within the bound. It is kept as defence in depth and deliberately has no
 # test: an assertion that "proved" it would be asserting a code path that cannot be reached (§11.4.6).
+
+# a JSON body written with print() ends with a newline, and GitVerse rejects that with a misleading
+# 422 "Request body must not be empty" (measured: identical JSON, only the trailing \n differs, 422 vs 201)
+if grep -q 'print(json.dumps(' scripts/release/release_all.sh; then
+    bad "a payload generator still uses print() — a trailing newline makes GitVerse answer 422"
+else
+    ok "no payload generator emits a trailing newline (GitVerse rejects one with a misleading 422)"
+fi
 
 # M5: a token variable name that is not an identifier is reported, never silently "absent"
 F14="$W/f14"; mkfix "$F14" "helixconstitution-v73.5"

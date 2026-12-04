@@ -390,8 +390,11 @@ make_notes() { # build the release notes body, then assert it says something
     local _gen="$SCRIPT_DIR/release_changelog.py"
     if [ -f "$_gen" ]; then
         body="$(python3 "$_gen" "$PROJECT_ROOT" "$TAG" --print 2>/dev/null)" || body=""
-        [ -n "$body" ] && say "release notes generated from git history (exhaustive)"
+        [ -n "$body" ] && say "release notes generated from git history ($(printf '%s' "$body" | wc -c) bytes)"
     fi
+    # FALLBACKS, strictly only when the generator produced nothing (the first version had this if/else
+    # INVERTED, so a successful generated log was overwritten by the short git-log fallback — the exhaustive
+    # log we had just built was thrown away. Caught by independent review, not by the tests.)
     if [ -z "$body" ] && [ -f "$clog" ]; then
         body="$(python3 - "$clog" "$TAG" 2>/dev/null <<'PY'
 import re, sys
@@ -411,7 +414,8 @@ for j in range(start + 1, len(lines)):
 print('\n'.join(lines[start:end]).strip())
 PY
 )" || body=""
-    else
+    fi
+    if [ -z "$body" ]; then
         local prev; prev="$(git tag --sort=-v:refname | sed -n '2p')"
         body="### Changes"
         body="$body
@@ -455,7 +459,7 @@ publish_github() { # base slot tokenvar
         body="$(python3 - "$TAG" "$NOTES" "$CLASS" <<'PY'
 import json, sys
 tag, notes, cls = sys.argv[1], sys.argv[2], sys.argv[3]
-print(json.dumps({"tag_name": tag, "name": tag, "body": open(notes).read(),
+sys.stdout.write(json.dumps({"tag_name": tag, "name": tag, "body": open(notes).read(),
                   "prerelease": cls == 'prerelease', "draft": False}))
 PY
 )"
@@ -491,7 +495,7 @@ publish_gitlab() { # base slot tokenvar (group/project, encoded here)
         python3 - "$TAG" "$NOTES" "$CLASS" >"$RUN_TMP"/gl_payload.json <<'PY'
 import json, sys
 tag, notes, cls = sys.argv[1], sys.argv[2], sys.argv[3]
-print(json.dumps({"name": tag, "tag_name": tag, "description": open(notes).read()}))
+sys.stdout.write(json.dumps({"name": tag, "tag_name": tag, "description": open(notes).read()}))
 PY
         code="$(curl -sS -o "$RUN_TMP"/gl_resp.json -w '%{http_code}' -X POST \
             -H "PRIVATE-TOKEN: $tok" -H 'Content-Type: application/json' \
@@ -526,7 +530,7 @@ publish_gitea() { # name base slot tokenvar
         python3 - "$TAG" "$NOTES" "$CLASS" >"$RUN_TMP"/gitea_payload.json <<'PY'
 import json, sys
 tag, notes, cls = sys.argv[1], sys.argv[2], sys.argv[3]
-print(json.dumps({"tag_name": tag, "name": tag, "body": open(notes).read(),
+sys.stdout.write(json.dumps({"tag_name": tag, "name": tag, "body": open(notes).read(),
                   "prerelease": cls == 'prerelease'}))
 PY
         local code
@@ -561,7 +565,7 @@ LIMIT = 8000          # measured 2026-12-04: 9188 bytes accepted, 282067 rejecte
 body = open(notes).read()
 if len(body) > LIMIT:
     body = body[:LIMIT] + "\n\n_Notes truncated; the full entry is in the repository CHANGELOG._"
-print(json.dumps({"title": tag, "tagName": tag, "description": body,
+sys.stdout.write(json.dumps({"title": tag, "tagName": tag, "description": body,
                   "preRelease": cls == 'prerelease'}))
 PY
         local code
@@ -619,7 +623,7 @@ publish_gitverse() { # base slot owner/repo tokenvar
         python3 - "$TAG" "$NOTES" "$CLASS" >"$RUN_TMP"/gitverse_payload.json <<'PY'
 import json, sys
 tag, notes, cls = sys.argv[1], sys.argv[2], sys.argv[3]
-print(json.dumps({"tag_name": tag, "name": tag, "body": open(notes).read(),
+sys.stdout.write(json.dumps({"tag_name": tag, "name": tag, "body": open(notes).read(),
                   "prerelease": cls == 'prerelease'}))
 PY
         local code
@@ -762,7 +766,7 @@ tag, notes, cls = sys.argv[1], sys.argv[2], sys.argv[3]
 body = open(notes).read()
 if len(body) > 60000:
     body = body[:60000] + "\n\n_Notes truncated; the full entry is in the repository CHANGELOG._"
-print(json.dumps({"tag_name": tag, "name": tag, "body": body, "prerelease": cls == 'prerelease'}))
+sys.stdout.write(json.dumps({"tag_name": tag, "name": tag, "body": body, "prerelease": cls == 'prerelease'}))
 PY
         local code
         code="$(curl -sS -o "$RUN_TMP"/gitee_release.json -w '%{http_code}' -X POST \
