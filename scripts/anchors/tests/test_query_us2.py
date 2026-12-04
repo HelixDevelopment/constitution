@@ -103,8 +103,13 @@ def test_filter_by_classification_matches_plain_yaml_list_comprehension():
         # Re-measured 2026-11-24 (§11.4.299 merged-is-not-delivered-until-pushed added,
         # "Classification: universal (§11.4.17)"): universal 196 -> 197 = +1.
         # Re-measured 2026-11-24 (§11.4.300 workable-items issue mirror added, "Classification: universal (§11.4.17)"): universal 197 -> 198 = +1.
-        assert len(universal) == 198, (
-            f"expected exactly 198 anchors whose source TEXT genuinely states "
+        # Re-measured 2026-12-04 (§12.9 storage floor and scratch budget added to chapter 12,
+        # "Classification: universal (§11.4.17)"): universal 198 -> 199 = +1. This one went unrecorded when it
+        # landed, which is why the full-suite retest failed here — the stale number was the only thing that
+        # noticed. Re-measured against helixconstitution-v73.8 by regenerating both indexes and diffing the
+        # classification sets: the ONLY difference is {'12.9'}, so no 'unstated' anchor leaked into universal.
+        assert len(universal) == 199, (
+            f"expected exactly 199 anchors whose source TEXT genuinely states "
             f"'universal' (independently re-measured), got {len(universal)} — "
             f"if this grew, check whether 'unstated' anchors are leaking back in"
         )
