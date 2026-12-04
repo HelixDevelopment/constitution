@@ -24,6 +24,14 @@ Captured QA and review evidence: verification runs, review rounds, mutant tables
 
 - [Verification evidence — nine long-lived Bug items audited in the 2026-12-03 overnight cycle](bug-audit-2026-12-03/VERIFICATION.md)
 
+## `con-270/`
+
+- [CON-270 verification evidence](con-270/VERIFICATION.md)
+
+## `con-582/`
+
+- [CON-582 reproduction, 2026-12-04](con-582/REPRODUCTION_2026_12_04.md)
+
 ## `con-615/`
 
 - [CON-615 verification — §12.9 the DISK axis of §12](con-615/VERIFICATION.md)

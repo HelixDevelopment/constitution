@@ -10,7 +10,7 @@ H1, read from the file itself; nothing here is invented.
 
 Operator and developer guides: task-oriented walkthroughs for a specific workflow.
 
-**35 documents.**
+**37 documents.**
 
 - [The /constitution command family](constitution_command_guide.md)
 - [CodeGraph Tooling Guide — task by task](codegraph_tooling_guide.md)
@@ -22,6 +22,7 @@ Operator and developer guides: task-oriented walkthroughs for a specific workflo
 - [Extensions Guide - installing and managing constitution extensions](extensions_guide.md)
 - [Full-suite retest runner (§11.4.40)](full_suite_runner_guide.md)
 - [Gate System Guide — task by task](gate_system_guide.md)
+- [Hooks Guide — getting a guard to allow your work, and knowing which one blocked you](hooks_guide.md)
 - [Installer User Guide - one-command install and update](installer_user_guide.md)
 - [Intake lint guide — `intake_lint.py` for a batch of workable items](intake_lint_guide.md)
 - [Issue Sync Guide — turning the mirror on, checking drift, and fixing it](issue_sync_guide.md)
@@ -43,6 +44,7 @@ Operator and developer guides: task-oriented walkthroughs for a specific workflo
 - [Sync-all-upstreams user guide — keep a project and every submodule current, fast-forward only](sync_upstreams_user_guide.md)
 - [Troubleshooting Guide - installer, updater, hooks, extensions](troubleshooting_guide.md)
 - [update.sh user guide — rebase-based recursive update of the constitution and all its submodules](update_script.md)
+- [Validation Guide — running the verification harness and proving it is not a bluff](validation_guide.md)
 - [Workable-Item Tracker — Task Guide](workable_items_guide.md)
 
 ## `action_prefix_system/`

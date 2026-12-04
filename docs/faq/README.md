@@ -15,7 +15,7 @@ themselves cross-reference the pair.
 The whole `docs/` tree is mapped in [`../README.md`](../README.md) — the map that makes the document
 areas the root `README.md` does not link reachable.
 
-**17 documents.**
+**19 documents.**
 
 - [CodeGraph Tooling FAQ](codegraph_tooling_faq.md)
 - [credscan FAQ](credscan_faq.md)
@@ -26,6 +26,7 @@ areas the root `README.md` does not link reachable.
 - [Extensions FAQ](extensions_faq.md)
 - [forge tool FAQ](forge_tool_faq.md)
 - [Gate System FAQ](gate_system_faq.md)
+- [Hooks FAQ — real questions about the PreToolUse guards](hooks_faq.md)
 - [Installer FAQ](installer_faq.md)
 - [Issue Sync FAQ](issue_sync_faq.md)
 - [Lumen Semantic Index — FAQ](lumen_faq.md)
@@ -33,4 +34,5 @@ areas the root `README.md` does not link reachable.
 - [Release Engine FAQ](release_engine_faq.md)
 - [SonarQube registry authentication - FAQ](sonarqube_registry_auth_faq.md)
 - [Sync-all-upstreams FAQ](sync_upstreams_faq.md)
+- [Validation FAQ — questions real users ask about the verification harness](validation_faq.md)
 - [Workable-Item Tracker — FAQ](workable_items_faq.md)
