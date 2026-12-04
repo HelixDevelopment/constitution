@@ -125,6 +125,9 @@ scripts/codegraph/tests/test_update_and_resync.sh	sh	entry	default	bash	-	auto
 scripts/codegraph/tests/test_watch_startup_race.py	py	entry	default	python3	-	auto
 scripts/codegraph/tests/test_watch_startup_race_mutations.sh	sh	entry	heavy	bash	-	auto
 scripts/credscan/tests/test_credscan.py	py	entry	default	python3	-	auto
+scripts/deepwiki/mutation_test_deepwiki.sh	sh	entry	heavy	bash	-	auto
+scripts/deepwiki/test_deepwiki.py	py	entry	default	python3	-	auto
+scripts/deepwiki/test_deepwiki.sh	sh	entry	default	bash	-	auto
 scripts/doc_integrity	go	entry	default	go-test	-	auto: Go module with *_test.go
 scripts/extensions/install_speckit_superpowers_bridge_test.sh	sh	entry	default	bash	-	auto
 scripts/extensions/validate_bridge_mutation_test.sh	sh	entry	heavy	bash	-	auto
@@ -812,6 +815,8 @@ tests/decisions/test_round7.sh	sh	member	default	-	tests/decisions/run_all.sh	au
 tests/decisions/test_round8.sh	sh	member	default	-	tests/decisions/run_all.sh	auto: run by tests/decisions/run_all.sh
 tests/decisions/test_round9.sh	sh	member	default	-	tests/decisions/run_all.sh	auto: run by tests/decisions/run_all.sh
 tests/decisions/test_tty_e2e.sh	sh	member	default	-	tests/decisions/run_all.sh	auto: run by tests/decisions/run_all.sh
+tests/deepwiki/mutation_test_deepwiki_hook_wiring.sh	sh	entry	heavy	bash	-	auto
+tests/deepwiki/test_deepwiki_hook_wiring.sh	sh	entry	default	bash	-	auto
 tests/docs/test_no_dead_methodology_link.sh	sh	entry	default	bash	-	auto
 tests/extensions/fixtures/hooks-fixture/hooks/session_start.sh	sh	fixture	-	-	-	fixture path (not a test entry point)
 tests/extensions/lib.sh	sh	excluded	-	-	-	reason: helper: sourced by tests/extensions/test_attacks.sh
