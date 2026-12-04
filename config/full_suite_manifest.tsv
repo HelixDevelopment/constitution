@@ -1169,3 +1169,4 @@ tests/workable_items/test_secret_canon.py	py	entry	default	python3	-	auto
 tests/workable_items/test_secret_frontend.py	py	entry	default	python3	-	auto
 tests/workable_items/test_secret_shapes.py	py	entry	default	python3	-	auto
 tests/workable_items/test_secret_shapes_r11.py	py	entry	default	python3	-	auto
+tests/gates/cm_doc_reachability_mutation_test.sh	sh	entry	default	bash	-	override: tier: HEAVY_NAME matches "mutation_test" but this unit is not heavy — measured 1699ms/1558ms/1738ms over three runs (fixtures are mktemp-only, the gate runs 7 times against them); kept default so it runs in the quick tier where a broken reachability gate is caught early
