@@ -1,7 +1,7 @@
 # The "Ask DeepWiki" badge — consumer guide
 
-**Revision:** 2
-**Last modified:** 2026-12-04T16:05:56Z
+**Revision:** 3
+**Last modified:** 2026-12-04T16:18:40Z
 
 **Audience:** any project that incorporates the Helix Constitution and wants the badge, plus the people who wire
 and operate it.
@@ -29,54 +29,111 @@ reviewed data change, not something this feature does silently.
 
 ## 2. When it runs
 
-Two triggers are wired in-repo, and one is necessarily external:
+Two triggers exist, and one of them is the operator's own scheduler.
 
-1. **Constitution setup and every constitution pull** — the badge step belongs in
-   `scripts/post_update_hook.sh`, registered through `run_step` **above** the early "Nothing to propagate" return,
-   so it runs on every pull and not only when something changed. `run_step` isolates each step in a subshell and
-   records a non-zero exit as an ERROR while the next step still runs — which, together with `sync` exiting `0` on
-   every verdict, is what guarantees the feature can never break a consumer.
-2. **Release preparation** — the same command can be added beside the existing badge refresh in
-   `scripts/release/release_all.sh`.
-3. **Periodic maintenance** — there is no in-repo scheduler registry, and none is invented here (§11.4.196(F):
-   a registry nothing reads is a bluff). Periodic execution is the operator's scheduler, cron or systemd timer
-   calling the same idempotent command. Because the command is a no-op when the badge is already correct, a
-   frequent schedule costs one bounded HTTPS request and no file churn.
+1. **Every constitution pull — WIRED, in this repository.** `scripts/post_update_hook.sh` runs **STEP 5d**
+   (`sync_deepwiki_badge`) on every pull, changed files or not, right after STEP 5c's upstream sync check. It sits
+   **above** the "nothing to propagate" early return, so a consumer that never had the badge learns about it on its
+   next pull. `run_step` isolates each step in a subshell, and the engine's `sync` exits `0` on every verdict, so the
+   step cannot fail the hook — see §5 for the modes and §6 for the offline behaviour.
+2. **Periodic maintenance — the operator's scheduler, extended deliberately.** This repository has **no central
+   scheduler registry**: every recurring action ships its own systemd `--user` unit pair plus an installer or an
+   `examples/` directory (`scripts/credscan/systemd/` + `install_timer.sh`; `scripts/jev/hooks/*.tmpl` +
+   `install_report_timer.sh`; `scripts/sync/examples/helix-sync-upstreams.{service,timer}`). Inventing a "registry"
+   nothing reads would be a bluff (§11.4.196(F)), so the badge sync is registered the way the repo already registers
+   recurring work — a timer that calls the same idempotent command. Exact units and install lines are in §3b.
 
-## 3. Wiring it (the exact snippet)
-
-Add to `scripts/post_update_hook.sh`, **above** the early return (next to `validate_hub_structure` /
-`check_upstream_sync`), so it runs on every pull:
+**Not wired: release preparation.** `scripts/release/release_all.sh` refreshes the *documentation* badge row
+(`scripts/testing/update_readme_badges.sh`), which is a different badge; it does not run the DeepWiki sync, and this
+guide does not claim it does. If you want the badge refreshed before a release, add one line beside the existing
+badge step — and know that it is your edit, not shipped wiring:
 
 ```bash
-run_step sync_deepwiki_badge step_sync_deepwiki_badge
+bash "$CONST_DIR/scripts/deepwiki/deepwiki.sh" sync --root "$PROJECT_ROOT" || true   # optional, NOT shipped wired
 ```
 
-and define the step once, near the other step functions:
+## 3. What is wired (the exact snippet, as landed)
+
+In `scripts/post_update_hook.sh`, the step is **defined** once and **invoked** once, on every pull:
 
 ```bash
-# "Ask DeepWiki" badge (§11.4.28/§11.4.177 — the engine lives in the constitution submodule and is invoked BY
-# REFERENCE; the consumer supplies only data). Never fatal: the engine itself exits 0 on every verdict, and
-# run_step isolates a failure anyway.
-step_sync_deepwiki_badge() {
-    local engine="$CONSTITUTION_ROOT/scripts/deepwiki/deepwiki.sh"
-    [ -x "$engine" ] || engine="$CONSTITUTION_ROOT/scripts/deepwiki/deepwiki.sh"
-    if [ ! -f "$engine" ]; then
-        info "deepwiki badge: engine not present in this constitution revision — SKIP"
-        return 0
-    fi
-    bash "$engine" sync --root "$PROJECT_ROOT" || true
+# in main(), immediately after the 5c upstream sync check:
+run_step check_upstream_sync      # 5c: every pull; read-only --check of the whole tree (CONSTITUTION_SYNC_CHECK)
+run_step sync_deepwiki_badge      # 5d: every pull; README badge sync (DEEPWIKI_BADGE_SYNC, offline by default)
+```
+
+The function itself (abridged; the file carries the full documented version) does four things: it resolves the mode,
+skips honestly when the engine is absent, runs the engine with only the flags that mode implies, and maps the verdict
+to an INFO line — never to an `ERRORS` entry:
+
+```bash
+sync_deepwiki_badge() {
+    header "STEP 5d: DeepWiki badge sync (scripts/deepwiki/deepwiki.sh sync)"
+    local m="${DEEPWIKI_BADGE_SYNC:-offline}" engine="$CONST_DIR/scripts/deepwiki/deepwiki.sh"
+    case "$m" in
+        off) info "deepwiki badge: off (DEEPWIKI_BADGE_SYNC=off) — the engine was not run."; return 0 ;;
+        offline|dry-run|apply) ;;
+        *)   warn "DEEPWIKI_BADGE_SYNC='$m' is not offline|dry-run|apply|off — treating it as offline (no network, no write)."
+             WARNINGS+=("deepwiki badge: unknown mode '$m' treated as offline"); m="offline" ;;
+    esac
+    [ -f "$engine" ] || { info "deepwiki badge: SKIP (this constitution revision has no scripts/deepwiki/deepwiki.sh) — nothing to run."; return 0; }
+    local -a args=(sync --root "$PROJECT_ROOT")
+    case "$m" in
+        offline) args+=(--offline) ;;
+        dry-run) args+=(--dry-run) ;;
+    esac
+    out="$(bash "$engine" "${args[@]}" 2>&1)" || rc=$?    # the engine exits 0 on every verdict
+    ...                                                    # print the verdict line, then map it to INFO/WARN
+    return 0                                               # ALWAYS 0: a third-party outage never fails a pull
 }
 ```
 
-For a release run, the one-liner is enough:
+`$CONST_DIR` is the hook's own resolved constitution checkout (not an ambient variable), and `$PROJECT_ROOT` is the
+consumer project — the same two variables every other step uses, so there is nothing extra to configure.
 
-```bash
-bash "$CONSTITUTION_ROOT/scripts/deepwiki/deepwiki.sh" sync --root "$PROJECT_ROOT" || true
+### 3b. Registering the periodic run (systemd `--user`, the repo's existing pattern)
+
+Write these two units to `~/.config/systemd/user/`, then enable the timer. Replace the two `<...>` paths with yours.
+
+```ini
+# ~/.config/systemd/user/deepwiki-badge.service
+[Unit]
+Description=DeepWiki badge sync for a project (post_update_hook STEP 5d engine, idempotent)
+
+[Service]
+Type=oneshot
+WorkingDirectory=<project root>
+Environment=DEEPWIKI_BADGE_SYNC=apply
+ExecStart=/usr/bin/env bash <constitution checkout>/scripts/deepwiki/deepwiki.sh sync --root <project root>
+# host safety (§12): a badge sync is a bounded HTTPS request; never let it take the machine
+Nice=10
+IOSchedulingClass=idle
+MemoryMax=512M
 ```
 
-Both call sites keep `|| true` and `run_step` deliberately: even though `sync` already exits `0` on every verdict,
-belt-and-braces on the hook path is cheaper than a broken pull.
+```ini
+# ~/.config/systemd/user/deepwiki-badge.timer
+[Unit]
+Description=Daily DeepWiki badge sync
+
+[Timer]
+OnCalendar=daily
+RandomizedDelaySec=1h
+Persistent=true
+
+[Install]
+WantedBy=timers.target
+```
+
+```bash
+systemctl --user daemon-reload
+systemctl --user enable --now deepwiki-badge.timer
+systemctl --user list-timers deepwiki-badge.timer   # verify it is scheduled
+journalctl --user -u deepwiki-badge.service -n 20   # verify a run's verdict line
+```
+
+Weekly (`OnCalendar=weekly`) is a reasonable alternative: the command is a no-op when the badge is already correct,
+so a frequent schedule costs one bounded HTTPS request and no file churn.
 
 ## 4. Declaring your identity (optional, and only sometimes needed)
 
@@ -103,20 +160,57 @@ Declare a repository explicitly only when your project name and your DeepWiki na
 your remotes nor your recipes carry the indexed name. Copy
 `scripts/deepwiki/deepwiki_badge.conf.example` to `config/deepwiki_badge.conf` and set `repo`.
 
-## 5. How to opt out
+## 5. Enable it, disable it, and its default
 
-Any one of these, in order of bluntness:
+The hook step is gated by ONE variable, `DEEPWIKI_BADGE_SYNC`, read from the environment of the pull (export it in
+your shell, in the wrapper that runs the hook, or in the service unit above):
 
-- **Do not wire the step.** Nothing runs unless something calls it. There is no daemon.
-- **Per run:** `deepwiki.sh sync --root <project> --offline` — reports
+| Value | Network | Writes the README | When to use |
+| --- | --- | --- | --- |
+| `offline` (**default**) | **no** | no | the safe default: the step runs, reports an honest `SKIP`, and touches nothing |
+| `dry-run` | yes (one probe) | no | check what would happen, including on a consumer you are not sure about |
+| `apply` | yes | yes, and only after a verified positive | you want the badge maintained automatically |
+| `off` | no | no | the step is skipped entirely; the engine is not even started |
+
+**Why `offline` is the default, not `apply`.** A constitution pull must never make an unsolicited request to a
+third-party service, and the badge is a write into your README — a reviewed document. This is the same default the
+neighbouring network-touching step already uses (`CONSTITUTION_SYNC_CHECK=offline` in STEP 5c) and the same
+non-destructive-first pattern as the label-sync steps (`LABEL_SYNC_AUTOWIRE` / `AGENT_LABEL_DEFS_AUTOWIRE`, both
+dry-run by default). Enabling the badge is therefore one variable:
+
+```bash
+export DEEPWIKI_BADGE_SYNC=apply      # in your shell, or in the timer's Environment=
+```
+
+An **unknown** value is treated as `offline` with a WARNING — never as `apply`, so a typo can never start writing to
+your documents.
+
+Other ways to keep the badge out:
+
+- **Skip the step:** `DEEPWIKI_BADGE_SYNC=off` (no engine run at all), or delete the `run_step sync_deepwiki_badge`
+  line from `scripts/post_update_hook.sh` — but that is a local edit of a tracked file.
+- **Per run, outside the hook:** `deepwiki.sh sync --root <project> --offline` reports
   `SKIP reason=feature_disabled_by_config` and touches no network.
-- **Per project, permanently:** add a `repo =` value that does not exist, or simply keep the step out of your
-  hook. A declared `repo` that is not `owner/repo` is refused loudly
-  (`CANNOT-DETERMINE reason=invalid-identifier`) rather than guessed at.
-- **Opt out of the badge while keeping the detection:** run `deepwiki.sh detect <owner/repo>` on its own; it
-  writes nothing.
+- **Detection only, no write:** `deepwiki.sh detect <owner/repo>`; it writes nothing.
 
 There is no flag that writes a badge without a verified positive. That is deliberate.
+
+## 5b. What it writes, and how to remove the badge
+
+It writes **exactly one line** into `<project>/README.md`, inserted directly under the H1 (or updating the link of
+an existing badge row, never duplicating it):
+
+```markdown
+[![Ask DeepWiki](https://img.shields.io/badge/Ask-DeepWiki-6E4AFF)](https://deepwiki.com/<owner>/<repo>)
+```
+
+Line endings and a missing final newline are preserved; a mixed-line-ending README is refused rather than
+normalised; nothing else in the file is touched.
+
+**To remove the badge**, delete that one line from your README and keep the step `offline` (or `off`). Deleting the
+line while the step runs in `apply` mode is not a removal — the next run re-adds it after a verified positive. The
+engine never removes an existing badge on its own: an outage or a negative verdict withholds a *new* badge and
+leaves yours alone.
 
 ## 6. How to verify
 
@@ -127,7 +221,16 @@ bash scripts/deepwiki/test_deepwiki.sh
 # 2. those cases can actually FAIL (§1.1)
 bash scripts/deepwiki/mutation_test_deepwiki.sh
 
-# 3. your badge image is renderable (the repository's own rule)
+# 3. the HOOK WIRING is real: STEP 5d writes on INDEXED, withholds on NOT_INDEXED, never fails on
+#    CANNOT_DETERMINE, makes no network call in offline mode, and is a byte-identical no-op on a second run
+#    (fixture consumer + loopback fakes; no real network)
+bash tests/deepwiki/test_deepwiki_hook_wiring.sh
+
+# 3b. those wiring assertions can actually FAIL (§1.1: removing the step, dropping --offline, or making the
+#     step fail on CANNOT-DETERMINE must each turn the suite RED)
+bash tests/deepwiki/mutation_test_deepwiki_hook_wiring.sh
+
+# 3c. your badge image is renderable (the repository's own rule)
 bash scripts/testing/verify_readme_badge_images.sh --offline
 
 # 4. what the engine thinks your identity is, in probe order, with no network call
@@ -197,10 +300,22 @@ problem. A persistent value deserves an issue; a single occurrence during a netw
 - `docs/scripts/deepwiki_py.md` — the engine, the measured detection contract, and the exit-code tables.
 - `docs/scripts/test_deepwiki.md` — the 62-case hermetic suite.
 - `docs/scripts/mutation_test_deepwiki.md` — the eleven paired mutations.
+- `docs/scripts/post_update_hook.md` — the pull hook, section by section (STEP 5d wires the badge).
+- `docs/scripts/test_deepwiki_hook_wiring.md` — the 8 wiring cases (STEP 5d, end to end, with fakes).
+- `docs/scripts/mutation_test_deepwiki_hook_wiring.md` — the 3 paired mutations that prove the wiring is
+  load-bearing.
 - `scripts/deepwiki/deepwiki_badge.conf.example` — the optional consumer DATA template.
 
 ## Last verified
 
-2026-12-05 — engine suite `PASS 62/62`; mutations `PASS 11/11`; live `detect HelixDevelopment/constitution` →
-`INDEXED exit=0`; live `detect HelixDevelopment/HelixConstitution` → `NOT_INDEXED exit=1`; live
-`sync --root . --dry-run` → `verdict=PASS action=noop probes=1` with the README byte-identical.
+Engine (measured 2026-12-05): suite `PASS 62/62`; mutations `PASS 11/11`; live `detect
+HelixDevelopment/constitution` → `INDEXED exit=0`; live `detect HelixDevelopment/HelixConstitution` →
+`NOT_INDEXED exit=1`; live `sync --root . --dry-run` → `verdict=PASS action=noop probes=1` with the README
+byte-identical.
+
+Wiring (measured 2026-12-04, this repository, loopback fakes only — no real network): `test_deepwiki_hook_wiring.sh`
+→ `PASS 8/8` (indexed writes · not-indexed withholds · cannot-determine does not fail the hook · offline makes zero
+connections while the dry-run control needle reaches the same listener · second run byte-identical `action=noop` ·
+`off` runs nothing · engine-absent SKIP · non-git root `CANNOT-DETERMINE`) and `mutation_test_deepwiki_hook_wiring.sh`
+→ `3/3 mutants killed, control green`. The step's DEFAULT (`offline`) is what a pull does unless a consumer opts in
+with `DEEPWIKI_BADGE_SYNC=apply`; no live DeepWiki request was made by either test.

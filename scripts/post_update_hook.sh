@@ -29,6 +29,11 @@
 #   5c. (Every pull) read-only upstream sync check of the whole project tree:
 #      scripts/sync/sync_all_upstreams.sh --check [--no-fetch]; CONSTITUTION_SYNC_CHECK=offline (default,
 #      no network) | fetch | off; never changes the tree, never fails the hook (BLIND / INCONCLUSIVE warn)
+#   5d. (Every pull) "Ask DeepWiki" badge sync of the consuming project:
+#      scripts/deepwiki/deepwiki.sh sync --root <project> writes ONE README badge line, and only after a
+#      VERIFIED positive. DEEPWIKI_BADGE_SYNC=offline (default: --offline, NO network, no write) | dry-run
+#      (probe, write nothing) | apply (write after a verified positive) | off (engine not run). Never fails
+#      the hook: the engine exits 0 on every verdict and ANOTHER non-zero exit is only a WARNING.
 #   4f. (Every pull; runs right after 5b, before the no-changes early exit) checks
 #      the §11.4.182/§11.4.231(F) agent-type label definitions
 #      T<N>-<branch>-<model>-<effort> in <project>/.claude/agents via
@@ -60,6 +65,12 @@
 #   CONSTITUTION_ALLOW_GLOBAL_HOOKS_PATH=1 — let STEP 4 write into a shared hooks
 #                dir (global/system core.hooksPath, symlinked .git/hooks);
 #                default: refused with a WARNING.
+#   DEEPWIKI_BADGE_SYNC — STEP 5d mode: offline (default: no network, no
+#                write) | dry-run (probe the index, write nothing) | apply
+#                (write the badge after a VERIFIED positive) | off (skip).
+#                An unknown value is treated as offline (never as apply)
+#                with a WARNING. The engine's own env (DEEPWIKI_MCP_URL,
+#                DEEPWIKI_CONTROL_REPO, DEEPWIKI_TIMEOUT) is passed through.
 #   POST_UPDATE_HOOK_TEST_MODE=1 + POST_UPDATE_HOOK_FAULT_STEP / _FAULT_EXIT —
 #                TEST ONLY fault seams (see run_step); without TEST_MODE=1 they
 #                are ignored.
@@ -1235,6 +1246,88 @@ check_upstream_sync() {
 }
 
 # ============================================================================
+# STEP 5d — "Ask DeepWiki" badge sync (scripts/deepwiki/deepwiki.sh sync)
+# ============================================================================
+# Runs on EVERY pull, changed files or not, so a consumer that never had the
+# badge learns about it on its next pull (the same rule as 5b, 5c and 4f).
+#
+# The engine lives in THIS constitution checkout and is invoked BY REFERENCE
+# (§11.4.28 / §11.4.177); the consumer supplies only data (its remotes/
+# upstreams recipes, optionally config/deepwiki_badge.conf).
+#
+# NEVER FAILS THE HOOK. The engine's `sync` exits 0 on EVERY verdict (PASS /
+# SKIP / CANNOT-DETERMINE / DEFERRED / DRY-RUN — see scripts/deepwiki/
+# deepwiki.py), the call below keeps `|| rc=$?`, and this function always
+# returns 0, so an unreachable third party can never break a consumer's
+# constitution pull (§11.4.201(1): a false refusal is as wrong as a missed
+# defect). Every outcome is printed as its verdict line; an unexpected non-zero
+# exit, and a CANNOT-DETERMINE while `apply` was asked for, are recorded as
+# WARNINGS — never as ERRORS, so the hook's exit status is untouched.
+#
+# DEFAULT IS OFFLINE, NO NETWORK — the same default as STEP 5c's
+# CONSTITUTION_SYNC_CHECK=offline: a constitution pull must never make an
+# unsolicited request to a third-party service, and the badge is a write into
+# the consumer's README, a reviewed document. Modes (env DEEPWIKI_BADGE_SYNC):
+#   offline (default) | dry-run (probe the index, write nothing) |
+#   apply (write the badge after a VERIFIED positive) | off (skip, engine not run)
+# An unknown value is treated as offline — never as apply — with a WARNING.
+# A missing engine (an older constitution revision) is an honest SKIP.
+sync_deepwiki_badge() {
+    header "STEP 5d: DeepWiki badge sync (scripts/deepwiki/deepwiki.sh sync)"
+
+    local m="${DEEPWIKI_BADGE_SYNC:-offline}" engine="$CONST_DIR/scripts/deepwiki/deepwiki.sh"
+    case "$m" in
+        off) info "deepwiki badge: off (DEEPWIKI_BADGE_SYNC=off) — the engine was not run."; return 0 ;;
+        offline|dry-run|apply) ;;
+        *)   warn "DEEPWIKI_BADGE_SYNC='$m' is not offline|dry-run|apply|off — treating it as offline (no network, no write)."
+             WARNINGS+=("deepwiki badge: unknown mode '$m' treated as offline")
+             m="offline" ;;
+    esac
+
+    if [ ! -f "$engine" ]; then
+        info "deepwiki badge: SKIP (this constitution revision has no scripts/deepwiki/deepwiki.sh) — nothing to run."
+        return 0
+    fi
+
+    local -a args=(sync --root "$PROJECT_ROOT")
+    case "$m" in
+        offline) args+=(--offline) ;;
+        dry-run) args+=(--dry-run) ;;
+    esac
+
+    info "Running: scripts/deepwiki/deepwiki.sh ${args[*]}  (mode: $m)"
+    local out="" rc=0 l verdict="" reason=""
+    out="$(bash "$engine" "${args[@]}" 2>&1)" || rc=$?
+    while IFS= read -r l; do
+        [ -n "$l" ] || continue
+        info "  $l"
+        case "$l" in DEEPWIKI_SYNC\ verdict=*) verdict="${l#*verdict=}"; verdict="${verdict%% *}" ;; esac
+        case "$l" in DEEPWIKI_SYNC\ verdict=*reason=*) reason="${l#*reason=}"; reason="${reason%% *}" ;; esac
+    done < <(printf '%s\n' "$out")
+
+    case "$rc:$verdict" in
+        0:PASS)     info "  -> the README badge is present and correct for $PROJECT_ROOT (see the verdict line above)." ;;
+        0:DRY-RUN)  info "  -> dry run: the README would have been updated; nothing was written (DEEPWIKI_BADGE_SYNC=apply writes)." ;;
+        0:SKIP)
+            info "  -> SKIP (reason=${reason:-?}) — nothing was written."
+            if [ "$m" = offline ]; then
+                info "  -> this is the DEFAULT mode: no network call and no write. Set DEEPWIKI_BADGE_SYNC=apply to keep the badge, or dry-run to probe the index without writing."
+            fi ;;
+        0:DEFERRED) info "  -> DEFERRED (reason=${reason:-?}) — another run holds the lock for this root." ;;
+        0:CANNOT-DETERMINE)
+            if [ "$m" = apply ]; then
+                warn "  -> CANNOT-DETERMINE (reason=${reason:-?}): the index could not be verified, so no badge was written."
+                WARNINGS+=("deepwiki badge: CANNOT-DETERMINE (${reason:-?}) — no badge written")
+            else
+                info "  -> CANNOT-DETERMINE (reason=${reason:-?}): the index could not be verified; no badge asserted."
+            fi ;;
+        *)          warn "  -> the engine exited $rc with verdict '${verdict:-none}' — the badge state is unchanged."
+                    WARNINGS+=("deepwiki badge: engine exit $rc (verdict ${verdict:-none})") ;;
+    esac
+    return 0
+}
+
+# ============================================================================
 # STEP 6 — Report summary
 # ============================================================================
 report_summary() {
@@ -1333,6 +1426,7 @@ main() {
     detect_changes
     run_step validate_hub_structure   # 5b: every pull, changed files or not; isolated like steps 2-5
     run_step check_upstream_sync      # 5c: every pull; read-only --check of the whole tree (CONSTITUTION_SYNC_CHECK)
+    run_step sync_deepwiki_badge      # 5d: every pull; README badge sync (DEEPWIKI_BADGE_SYNC, offline by default)
 
     # §11.4.182 / §11.4.231(F): always (idempotent), independent of what changed.
     run_step install_agent_label_defs
