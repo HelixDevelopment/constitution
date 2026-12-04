@@ -241,21 +241,58 @@ if [ "$ndl_got" = "$ndl_want" ] && sites="$(cd "$REPO" && python3 -I -c "$census
   got="$(printf '%s\n' "$sites" | awk -F'\t' '{ print $1 "|" $2 "|" $3 }')"
   want="$(printf '%s\n' \
     'scripts/gates/cm_jev_detection.sh|-|yes' \
+    'scripts/install.sh|-|no' \
     'scripts/install_constitution.sh|hi_gx|yes' 'scripts/install_constitution.sh|hi_version_of|yes' \
     'scripts/install_constitution.sh|hi_detect_agents|yes' 'scripts/install_constitution.sh|hi_detect_agents|yes' \
     'scripts/install_constitution.sh|hi_lock_pid|no' 'scripts/install_constitution.sh|hi_run_agent|no' \
     'scripts/jev/bootstrap.sh|run_bounded|yes' 'scripts/jev/bootstrap.sh|run_gate|yes' \
+    'scripts/jev/jev-calibrate.sh|-|no' \
+    'scripts/jev/jev-status.sh|local_models_json|no' 'scripts/jev/jev-status.sh|local_models_json|no' \
     'scripts/jev/lib_decide.sh|jev_effective_mode|yes' 'scripts/jev/lib_keys.sh|_jev_key_value|yes' \
+    'scripts/label-sync/adapters/install_adapters.sh|-|no' \
     'scripts/label-sync/hooks/label-sync-lib.sh|ls_ctl|yes' 'scripts/label-sync/render/statusline.sh|-|yes' \
     'scripts/multitrack/multitrack_balance.sh|mt_provider_operability_probe|no' \
     'scripts/multitrack/multitrack_cwd_hook.sh|_cwh_owner_busy|yes' \
     'scripts/post_update_hook.sh|install_jev_bootstrap|yes' 'scripts/post_update_hook.sh|install_jev_bootstrap|yes' \
+    'scripts/release/tag_and_release.sh|nt|no' \
+    'scripts/setup.sh|hs_to|no' 'scripts/setup.sh|hs_drain_stdin|no' \
+    'scripts/sync/verify_upstream_parity.sh|check_repo|no' 'scripts/update.sh|gnx|no' \
     'scripts/update_constitution.sh|hi_gx|yes' 'scripts/update_constitution.sh|up_lock_pid|no')"
   eq "every timeout site reachable from the four entry scripts is classified (new sites must be added here)" "$want" "$got"
-  # the four "no" sites: hi_lock_pid / up_lock_pid read a regular, non-symlink file with head (checked by -f and
-  # ! -L before; head never reads the terminal); hi_run_agent builds the command in an array and runs it in a
-  # background job that ignores the two signals first; multitrack_balance only builds the word list in a string,
-  # and the substitution that runs it ignores the two signals first
+  # The fourteen "no" lines (13 distinct sites: jev-status local_models_json is two lines), each with the reason the
+  # timed command cannot reach the terminal. A "no" line must name its closed path here; a bare string is what rotted
+  # this list once already (a new site was accepted without anyone saying WHY it was safe).
+  #   hi_lock_pid / up_lock_pid: read a regular, non-symlink file with head (checked by -f and ! -L before; head
+  #     never reads the terminal).
+  #   hi_run_agent: builds the command in an array and runs it in a background job that ignores the two signals
+  #     first; multitrack_balance only builds the word list in a string, and the substitution that runs it ignores
+  #     the two signals first.
+  #   install.sh / setup.sh hs_drain_stdin: `timeout 2 cat` is reached only when the script arrived on a PIPE
+  #     (install.sh requires `[ -p /dev/stdin ]`; hs_drain_stdin returns early unless hs_src_file fails AND stdin is
+  #     a pipe), so cat drains that inherited FIFO and never opens /dev/tty — the terminal form is excluded on purpose.
+  #   setup.sh hs_to: the timeout is an ASYNCHRONOUS command (`timeout -k 5 "$s" "$@" &`), so bash redirects its
+  #     stdin from /dev/null (job control is off in a script), all 19 direct call sites also write `</dev/null`, and
+  #     hs_main exports GIT_TERMINAL_PROMPT=0 plus a `ssh -o BatchMode=yes` command.
+  #   jev-calibrate: the label prompt is the timeout's own STDIN (a printf pipe) and both shipped LABEL_CMD branches
+  #     run the label CLI headless (-p) with its own stdin from /dev/null; only an operator-set
+  #     JEV_CALIBRATE_ALIAS_CMD could open /dev/tty, which is operator configuration, not a path this script creates.
+  #   jev-status local_models_json: `llmctl status` / `llmctl capacity --json` read no terminal input (no /dev/tty,
+  #     getpass, isatty or `read -s` anywhere in llmctl's bin/ and lib/; sched_status's only `read` is fed by a
+  #     process substitution, systemctl runs --no-pager) and both legs capture stdout in a command substitution with
+  #     stderr to /dev/null.
+  #   install_adapters: `opencode --version` runs with its stdin on /dev/null on the same command line, stdout on a
+  #     pipe to head, stderr to /dev/null, and OPENCODE_DISABLE_AUTOUPDATE=true.
+  #   tag_and_release nt: every child goes through rc_net (scripts/release/redact_cut.sh), which exports
+  #     GIT_TERMINAL_PROMPT=0 before its exec, so git FAILS instead of prompting on the terminal; gh and glab read
+  #     their stored login and do not prompt in these subcommands; every call site sends stdout/stderr to a file, a
+  #     pipe or /dev/null. The ssh TRANSPORT itself is the operator's own GIT_SSH_COMMAND (this script's header
+  #     requires an ssh agent and says a passphrase prompt cannot be answered from that group), so an agent-less
+  #     passphrase prompt is operator configuration and is NOT mechanically closed here.
+  #   verify_upstream_parity check_repo: GIT_TERMINAL_PROMPT=0 and `ssh -o BatchMode=yes` on the same command, both
+  #     streams to files, and the whole leg is an asynchronous subshell.
+  #   update.sh gnx: the census matched the word "timeout" inside a `vsay` MESSAGE, not a command; the real call is
+  #     through $TIMEOUT_CMD (invisible to the census) under GITENV, which carries GIT_TERMINAL_PROMPT=0, with an
+  #     `ssh -o BatchMode=yes` default when the operator configured no ssh command.
   eq "hi_run_agent: the job that runs the timeout array ignores SIGTTIN/SIGTTOU" 1 \
     "$(grep -cF "(trap '' TTIN TTOU; cd \"\$O_ROOT\" && umask" "$INSTALLER")"
   eq "multitrack_balance: the substitution that runs the timeout word list ignores SIGTTIN/SIGTTOU" 1 \
