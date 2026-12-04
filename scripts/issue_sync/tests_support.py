@@ -34,7 +34,11 @@ Cross-references:
   docs/scripts/tests_support.md; docs/scripts/tests_support_inbound.md;
   docs/scripts/prove_failure.md; Constitution.md 11.4.289 and 11.4.27.
 """
-import os, re, sqlite3, tempfile
+import os
+import re
+import sqlite3
+import tempfile
+
 
 class FakeGitHub:
     """Stateful transport emulating the GitHub REST subset the adapter uses."""

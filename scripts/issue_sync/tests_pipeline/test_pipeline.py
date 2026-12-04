@@ -31,10 +31,16 @@ Cross-references:
   docs/scripts/test_pipeline.md; docs/scripts/pipeline.md; docs/scripts/inbound.md;
   Constitution.md 11.4.289, 11.4.300 and 11.4.106.
 """
-import io, json, os, re, sys, tempfile, unittest
+import io
+import json
+import os
+import sys
+import tempfile
+import unittest
+
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", ".."))
-from issue_sync import pipeline, inbound, prove_pipeline
-from issue_sync.tests_support import mkdb, applycfg, cfgfile, PROVEN
+from issue_sync import pipeline, prove_pipeline
+from issue_sync.tests_support import PROVEN, applycfg, cfgfile, mkdb
 from issue_sync.tests_support_inbound import FakeGH2
 
 ROWS = [("A-1", "Bug", "Queued", "first", "High", "d", "Q", "B", "Issues"),
@@ -158,7 +164,7 @@ class T(unittest.TestCase):
         import sqlite3
         f, db, c = self.synced(); f.issues[0]["title"] = "[A-1] HUMAN EDIT"
         k = sqlite3.connect(db); k.execute("update items set title='first v2' where atm_id='A-1'"); k.commit()
-        rc, out = self.go("reconcile", f, db, c)
+        _rc, out = self.go("reconcile", f, db, c)
         self.assertIn("tracker-edited", out)
         self.assertEqual(self.go("apply", f, db, c, "--apply", "--out-dir", tempfile.mkdtemp())[0], 1)
 
@@ -171,14 +177,14 @@ class T(unittest.TestCase):
         f, db, c = self.synced()
         class Down(type(f)):
             def __call__(self, m, u, h, b): return 429, {}, None
-        rc, out = self.go("apply", Down(), db, c, "--apply", "--out-dir", tempfile.mkdtemp())
+        rc, _out = self.go("apply", Down(), db, c, "--apply", "--out-dir", tempfile.mkdtemp())
         self.assertEqual(rc, 2)
 
     def test_reviewed_proposal_is_never_overwritten(self):
         f, db, c = self.synced(); f.add_human("t1", "b1")
         d = tempfile.mkdtemp(); self.go("pull", f, db, c, "--write", "--out-dir", d)
         p = os.path.join(d, os.listdir(d)[0]); s = open(p).read().replace("PROPOSAL (unreviewed)", "REJECTED"); open(p, "w").write(s)
-        rc, out = self.go("pull", f, db, c, "--write", "--out-dir", d)
+        _rc, _out = self.go("pull", f, db, c, "--write", "--out-dir", d)
         self.assertEqual(open(p).read(), s)
 
     def test_comments_unsupported_adapter_is_undetermined_not_clean(self):
@@ -204,7 +210,7 @@ class T(unittest.TestCase):
 
     def test_init_context_dry_run_then_write_and_refuses_overwrite(self):
         r = tempfile.mkdtemp()
-        rc, out = pipeline.main(["init-context", "--root", r, "--owner-repo", OR], out=(o := io.StringIO())), None
+        rc, _out = pipeline.main(["init-context", "--root", r, "--owner-repo", OR], out=(_o := io.StringIO())), None
         self.assertEqual(rc, 0); self.assertFalse(os.path.exists(os.path.join(r, ".docs_chain/contexts/issues-sync.yaml")))
         self.assertEqual(pipeline.main(["init-context", "--root", r, "--owner-repo", OR, "--write"], out=io.StringIO()), 0)
         p = os.path.join(r, ".docs_chain/contexts/issues-sync.yaml"); s = open(p).read()

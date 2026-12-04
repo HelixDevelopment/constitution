@@ -49,8 +49,7 @@ def canonical_repo(url):
     if not m:
         return None
     host, path = m.group(1).lower(), m.group(2).strip("/")
-    if path.endswith(".git"):
-        path = path[:-4]
+    path = path.removesuffix(".git")
     parts = path.split("/")
     if "-" in parts:                      # GitLab web path 'group/proj/-/issues': only what precedes '/-/' names the project
         parts = parts[:parts.index("-")]

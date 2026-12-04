@@ -45,8 +45,8 @@ _PLACEHOLDER = ("changeme", "change-me", "replace-me", "placeholder", "your-", "
 
 
 def _placeholder(v):
-    l = v.lower()
-    return len(v) < 8 or any(p in l for p in _PLACEHOLDER) or len(set(v)) == 1
+    lowered = v.lower()
+    return len(v) < 8 or any(p in lowered for p in _PLACEHOLDER) or len(set(v)) == 1
 
 
 def _file_safe(path):

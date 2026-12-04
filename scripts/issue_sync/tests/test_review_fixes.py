@@ -32,13 +32,29 @@ Cross-references:
   docs/scripts/test_review_fixes.md; docs/scripts/issue_sync.md; Constitution.md
   11.4.268, 11.4.142 and 11.4.289.
 """
-import io, json, os, re, sqlite3, subprocess, sys, tempfile, unittest
+import io
+import json
+import os
+import sqlite3
+import subprocess
+import sys
+import tempfile
+import unittest
+
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", ".."))
-from issue_sync import cli, config, credentials, engine, mode, payload, redact, registry, store, visibility as vis
+from issue_sync import cli, config, engine, mode, payload, redact, registry
+from issue_sync import visibility as vis
 from issue_sync.adapters.base import AdapterError, HttpTransport
 from issue_sync.adapters.github import GitHub
 from issue_sync.adapters.gitlab import GitLab
-from issue_sync.tests_support import FakeGitHub, FakeGitLab, mkdb, cfgfile, applycfg, PROVEN
+from issue_sync.tests_support import (
+    PROVEN,
+    FakeGitHub,
+    FakeGitLab,
+    applycfg,
+    cfgfile,
+    mkdb,
+)
 
 ROWS = [("A-1", "Bug", "Queued", "first", "High", "first description text here ok", "Q", "B", "Issues"),
         ("A-2", "Task", "Completed (→ Fixed.md)", "second", "", "second description text here ok", None, None, "Fixed")]
@@ -103,7 +119,7 @@ class TestB2ApplyDecision(unittest.TestCase):
         if create:
             os.makedirs(os.path.dirname(os.path.join(d, create)), exist_ok=True); open(os.path.join(d, create), "w").write("decision\n")
             if track: subprocess.run(["git", "-C", d, "add", create], check=True)
-        p = os.path.join(d, ".workable-items-sync.yaml"); open(p, "w").write("enabled: true\nmode: apply\napply_decision: %s\n" % decision); return p
+        p = os.path.join(d, ".workable-items-sync.yaml"); open(p, "w").write(f"enabled: true\nmode: apply\napply_decision: {decision}\n"); return p
     def attempt(self, cfg):
         f = FakeGitHub(); rc, out = go(base("apply", mkdb(ROWS), cfg, "--apply"), f); return rc, out, f
     def test_nonexistent_decision_refuses_and_writes_nothing(self):
@@ -111,9 +127,9 @@ class TestB2ApplyDecision(unittest.TestCase):
     def test_untracked_decision_refuses(self):
         rc, out, f = self.attempt(self.cfg_in_repo("d.md", create="d.md", track=False)); self.assertEqual((rc, f.writes), (2, 0)); self.assertIn("not tracked", out)
     def test_tracked_decision_allows(self):
-        rc, out, f = self.attempt(self.cfg_in_repo("docs/d.md", create="docs/d.md", track=True)); self.assertEqual(rc, 0); self.assertGreater(f.writes, 0)
+        rc, _out, f = self.attempt(self.cfg_in_repo("docs/d.md", create="docs/d.md", track=True)); self.assertEqual(rc, 0); self.assertGreater(f.writes, 0)
     def test_config_outside_any_repo_refuses(self):
-        p = cfgfile("enabled: true\nmode: apply\napply_decision: d.md\n"); rc, out, f = self.attempt(p); self.assertEqual((rc, f.writes), (2, 0))
+        p = cfgfile("enabled: true\nmode: apply\napply_decision: d.md\n"); rc, _out, f = self.attempt(p); self.assertEqual((rc, f.writes), (2, 0))
     def test_absolute_and_dotdot_paths_are_invalid_config(self):
         for bad in ("/etc/passwd", "../x.md", "a/../../x.md"):
             _, errs = config.validate({"enabled": True, "mode": "apply", "apply_decision": bad}); self.assertTrue(errs, bad)
@@ -126,7 +142,7 @@ class TestB2ApplyDecision(unittest.TestCase):
         outside = os.path.join(tempfile.mkdtemp(), "x.md"); open(outside, "w").write("x")
         os.symlink(outside, os.path.join(d, "d.md")); subprocess.run(["git", "-C", d, "add", "d.md"], check=True)
         p = os.path.join(d, ".workable-items-sync.yaml"); open(p, "w").write("enabled: true\nmode: apply\napply_decision: d.md\n")
-        rc, out, f = self.attempt(p); self.assertEqual((rc, f.writes), (2, 0))
+        rc, _out, f = self.attempt(p); self.assertEqual((rc, f.writes), (2, 0))
 
 
 class TestB3RoutingFailsClosed(unittest.TestCase):
@@ -139,13 +155,13 @@ class TestB3RoutingFailsClosed(unittest.TestCase):
         db = mkdb(self.PRIV); sqlite3.connect(db).execute("DROP TABLE sub_projects").connection.commit()
         rc, t, out = self.titles(db); self.assertEqual(t, []); self.assertEqual(rc, 2); self.assertIn("unroutable", out)
     def test_empty_subprojects_table_with_many_prefixes_routes_nothing(self):
-        rc, t, out = self.titles(mkdb(self.PRIV)); self.assertEqual(t, []); self.assertEqual(rc, 2)
+        rc, t, _out = self.titles(mkdb(self.PRIV)); self.assertEqual(t, []); self.assertEqual(rc, 2)
     def test_single_prefix_db_without_routing_data_still_works(self):
         rc, t, _ = self.titles(mkdb(ROWS)); self.assertEqual((rc, len(t)), (0, 2))
     def test_real_routing_table_still_isolates_private_prefixes(self):
         subs = [("VSC", ".", "parent", "operator", "", "", "x"), ("WSP", "w", "owned", "operator", "git@github.com:o/workshop.git", "", "x"),
                 ("AII", "a", "owned", "operator", "git@github.com:o/ai.git", "", "x")]
-        f = FakeGitHub(); rc, out = go(base("apply", mkdb(self.PRIV, subs), applycfg(), "--apply", "--db-repo", OR), f)
+        f = FakeGitHub(); _rc, _out = go(base("apply", mkdb(self.PRIV, subs), applycfg(), "--apply", "--db-repo", OR), f)
         self.assertEqual([i["title"][:7] for i in f.issues], ["[VSC-1]"])
 
 
@@ -189,7 +205,7 @@ class TestR2ParentNeedsDbRepo(unittest.TestCase):
 
 class TestR3EmptyVerifyIsNotAPass(unittest.TestCase):
     def test_verify_with_nothing_routed_is_2(self):
-        f = FakeGitHub(); rc, out = go(base("verify", mkdb(ROWS), cfgfile(), owner="github.com/x/y", target="github.com/x/y", ), f, env={})
+        f = FakeGitHub(); _rc, _out = go(base("verify", mkdb(ROWS), cfgfile(), owner="github.com/x/y", target="github.com/x/y", ), f, env={})
         rc2, out2 = go(["verify", "--db", mkdb(ROWS, [("A", ".", "owned", "o", "git@github.com:z/z.git", "", "x")]), "--config", cfgfile(), "--target", OR, "--owner-repo", OR], FakeGitHub())
         self.assertEqual(rc2, 2); self.assertIn("no-items-routed", out2)
 
@@ -207,12 +223,12 @@ class TestR4PrivateCorpusLive(unittest.TestCase):
     def test_env_var_corpus_and_no_corpus_control(self):
         db = mkdb(self.ROW); f = FakeGitHub()
         rc, _ = go(base("apply", db, applycfg(), "--apply"), f); self.assertEqual(rc, 0)   # control: without the corpus the same item is sent
-        f2 = FakeGitHub(); rc, out = go(base("apply", db, applycfg(), "--apply"), f2, env={"ISSUE_SYNC_PRIVATE_CORPUS": self.corpus()}); self.assertEqual((rc, f2.writes), (2, 0))
+        f2 = FakeGitHub(); rc, _out = go(base("apply", db, applycfg(), "--apply"), f2, env={"ISSUE_SYNC_PRIVATE_CORPUS": self.corpus()}); self.assertEqual((rc, f2.writes), (2, 0))
     def test_unreadable_or_empty_corpus_fails_closed(self):
         f = FakeGitHub(); db = mkdb(self.ROW)
         rc, out = go(base("plan", db, cfgfile(), "--private-corpus", "/nonexistent/c.txt"), f); self.assertEqual((rc, f.calls), (2, []))
         e = os.path.join(tempfile.mkdtemp(), "e.txt"); open(e, "w").write("short")
-        rc, out = go(base("plan", db, cfgfile(), "--private-corpus", e), f); self.assertEqual((rc, f.calls), (2, []))
+        rc, _out = go(base("plan", db, cfgfile(), "--private-corpus", e), f); self.assertEqual((rc, f.calls), (2, []))
     def test_item_own_forensic_anchor_overlap_blocks_the_title(self):
         quote = "operator said never ship the unreleased pricing table before the quarterly board meeting"
         rows = [("A-1", "Bug", "Queued", "we must never ship the unreleased pricing table before the quarterly board meeting", "", "d", quote, None, "Issues"),
@@ -297,7 +313,7 @@ class TestConfigStrictness(unittest.TestCase):
         c, _ = self.load("enabled: true\nenabled: false\n"); self.assertFalse(c["enabled"])
     def test_yaml11_booleans_are_not_booleans(self):
         for v in ("yes", "on", "Yes", "y", "off", "no"):
-            c, errs = self.load("enabled: %s\n" % v); self.assertTrue(errs, v); self.assertFalse(c["enabled"])
+            c, errs = self.load(f"enabled: {v}\n"); self.assertTrue(errs, v); self.assertFalse(c["enabled"])
         c, errs = self.load("enabled: true\n"); self.assertEqual((c["enabled"], errs), (True, []))
         c, errs = self.load("enabled: False\n"); self.assertEqual((c["enabled"], errs), (False, []))
     def test_trackers_must_be_bare_hosts(self):
@@ -316,14 +332,14 @@ class TestRedactionHardening(unittest.TestCase):
         for t in ("api key = abcdefgh12", "password: hunter2", "the passphrase is hunter22", "Access Key: ABCDEF123456"):
             self.assertIn("assignment-secret", self.kinds(t), t)
     def test_normalisation_defeats_homoglyphs_and_zero_width(self):
-        self.assertIn("github-token", self.kinds("gh​p_" + "a" * 36))
+        self.assertIn("github-token", self.kinds("gh\u200bp_" + "a" * 36))
         self.assertIn("github-token", self.kinds("ｇhp_" + "a" * 36))          # fullwidth g
         self.assertIn("aws-key", self.kinds("AKIA" + "‍" + "A" * 16))
     def test_atm_id_that_is_a_secret_is_masked(self):
         res = payload.prepare({"atm_id": "ghp_" + "z" * 36, "type": "Bug", "status": "Queued", "title": "t", "severity": "", "description": "d"})
         self.assertEqual(res["verdict"], "BLOCKED"); self.assertEqual(res["item"], "[redacted-id]"); self.assertNotIn("zzzz", repr(res))
         rows = [("ghp_" + "z" * 36, "Bug", "Queued", "t", "", "a description long enough", None, None, "Issues")]
-        rc, out = go(base("verify", mkdb(rows), cfgfile()), FakeGitHub()); self.assertNotIn("zzzz", out)
+        _rc, out = go(base("verify", mkdb(rows), cfgfile()), FakeGitHub()); self.assertNotIn("zzzz", out)
     def test_no_new_false_positive_on_plain_prose(self):
         self.assertEqual(redact.scan({"description": "Fix flaky test in parser; tokens are counted per line; passes on retry"}), [])
 
@@ -337,7 +353,7 @@ class TestR6CanonicalRepo(unittest.TestCase):
         self.assertEqual(vis.canonical_repo("https://gitlab.com/grp/sub/proj/-/issues"), ("gitlab.com", "grp/sub", "proj"))
         self.assertNotEqual(vis.canonical_repo("git@gitlab.com:a/b/proj.git"), vis.canonical_repo("git@gitlab.com:c/b/proj.git"))
     def test_nested_target_matches_nested_owner_in_cli(self):
-        gl = FakeGitLab(visibility="public"); f = FakeGitHub()
+        gl = FakeGitLab(visibility="public"); FakeGitHub()
         out = io.StringIO()
         rc = cli.run(base("plan", mkdb(ROWS), cfgfile(), owner="gitlab.com/grp/sub/proj", target="gitlab.com/grp/sub/proj"), proven_hosts=PROVEN, transport_factory=lambda v, h: gl, out=out)
         self.assertEqual(rc, 0, out.getvalue())
@@ -372,16 +388,16 @@ class TestGeneratedPublicSummary(unittest.TestCase):
         pl = payload.build({"atm_id": "A-1", "title": "t", "description": "DB TEXT", "body_md": "B"}); self.assertEqual(pl["description"], payload.GENERATED_DESCRIPTION)
     def test_secret_in_the_db_description_cannot_leak_and_does_not_block(self):
         rows = [("A-1", "Bug", "Queued", "t", "", "token ghp_" + "a" * 36, None, None, "Issues")]
-        f = FakeGitHub(); rc, out = go(base("apply", mkdb(rows), applycfg(), "--apply"), f); self.assertEqual(rc, 0); self.assertNotIn("ghp_", json.dumps(f.issues))
+        f = FakeGitHub(); rc, _out = go(base("apply", mkdb(rows), applycfg(), "--apply"), f); self.assertEqual(rc, 0); self.assertNotIn("ghp_", json.dumps(f.issues))
     def test_real_shaped_umbrella_rows_route_unblocked_and_private_prefixes_never_sent(self):
-        body = lambda t: "## %s - %s\n\n**Status:** Queued\n\nWHAT - the question put to the operator was: %s\n" % ("VSC-1", t, t)
+        body = lambda t: "## {} - {}\n\n**Status:** Queued\n\nWHAT - the question put to the operator was: {}\n".format("VSC-1", t, t)
         t1 = "operator decision 2026-09-07 #3 - Only 5 of 42 areas carry a test"
         rows = [("VSC-1", "Task", "Queued", t1, "", "WHAT - " + t1, "docs/OPERATOR-DECISIONS.md row 3", body(t1), "Issues"),
                 ("VSC-2", "Task", "Queued", "second title", "", "d", None, "b", "Issues"),
                 ("WSP-1", "Task", "Queued", "private", "", "private description", None, "b", "Issues"),
                 ("AII-1", "Task", "Queued", "private2", "", "private description", None, "b", "Issues"),
                 ("MON-1", "Task", "Queued", "private3", "", "private description", None, "b", "Issues")]
-        subs = [("VSC", ".", "parent", "operator", "", "", "x")] + [(p, p.lower(), "owned", "operator", "git@github.com:z/%s.git" % p.lower(), "", "x") for p in ("WSP", "AII", "MON")]
+        subs = [("VSC", ".", "parent", "operator", "", "", "x")] + [(p, p.lower(), "owned", "operator", f"git@github.com:z/{p.lower()}.git", "", "x") for p in ("WSP", "AII", "MON")]
         f = FakeGitHub(); out = io.StringIO()
         rc = cli.run(base("plan", mkdb(rows, subs), cfgfile(), "--db-repo", OR, "--json"), proven_hosts=PROVEN, transport_factory=lambda v, h: f, out=out)
         r = json.loads(out.getvalue()); self.assertEqual(rc, 0)

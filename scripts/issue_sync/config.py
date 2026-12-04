@@ -36,7 +36,9 @@ Cross-references:
   Constitution.md 11.4.300(A), 11.4.300(H).
 """
 import re
+
 import yaml
+
 from . import redact
 
 
@@ -48,6 +50,14 @@ class _StrictLoader(yaml.SafeLoader):
 _StrictLoader.yaml_implicit_resolvers = {k: [(t, r) for t, r in v if t != "tag:yaml.org,2002:bool"] for k, v in yaml.SafeLoader.yaml_implicit_resolvers.items()}
 _StrictLoader.add_implicit_resolver("tag:yaml.org,2002:bool", re.compile(r"^(?:true|True|TRUE|false|False|FALSE)$"), list("tTfF"))
 
+# The safety of `yaml.load(..., Loader=_StrictLoader)` below rests ENTIRELY on _StrictLoader being a
+# yaml.SafeLoader subclass — that is what refuses arbitrary object construction. An audit rule cannot see
+# through a class relationship, so the invariant is ASSERTED here instead of asserted in a comment: if a
+# future edit rebases this loader on yaml.Loader, the module fails to import rather than silently making
+# every config file a code-execution vector.
+assert issubclass(_StrictLoader, yaml.SafeLoader), (
+    "_StrictLoader MUST subclass yaml.SafeLoader; yaml.load is only safe through a safe loader")
+
 
 def _no_dup_mapping(loader, node, deep=False):
     loader.flatten_mapping(node)
@@ -58,7 +68,7 @@ def _no_dup_mapping(loader, node, deep=False):
             dup = key in seen
             seen.add(key)
         except TypeError:
-            raise yaml.constructor.ConstructorError(None, None, "unhashable mapping key", knode.start_mark)
+            raise yaml.constructor.ConstructorError(None, None, "unhashable mapping key", knode.start_mark) from None
         if dup:
             raise yaml.constructor.ConstructorError(None, None, "duplicate key", knode.start_mark)
     return yaml.SafeLoader.construct_mapping(loader, node, deep)
@@ -92,7 +102,7 @@ def validate(raw):
         return ["top level must be a mapping"]
     for k in raw:
         if k not in _KEYS:
-            errs.append("unknown key: %s" % k)
+            errs.append(f"unknown key: {k}")
     cfg = _merge(DEFAULTS, {k: v for k, v in raw.items() if k in _KEYS})
     if not isinstance(cfg["enabled"], bool):
         errs.append("enabled must be a boolean")
@@ -117,7 +127,7 @@ def validate(raw):
     else:
         for k, v in mi.items():
             if not all(isinstance(x, str) and re.match(r"^[A-Za-z0-9][A-Za-z0-9.-]*/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$", x) and not redact.scan({"v": x}) for x in (k, v)):
-                errs.append("mirrors entries must be HOST/OWNER/REPO strings (no URL, no credentials): %s" % (k,))
+                errs.append(f"mirrors entries must be HOST/OWNER/REPO strings (no URL, no credentials): {k}")
     if cfg["visibility_policy"] != "owning-repo":
         errs.append("visibility_policy must be owning-repo")
     ih = cfg["interval_hours"]
@@ -136,11 +146,11 @@ def validate(raw):
     else:
         for host, names in tv.items():
             if not isinstance(names, list) or not names:
-                errs.append("token_vars[%s] must be a non-empty list of variable NAMES" % host)
+                errs.append(f"token_vars[{host}] must be a non-empty list of variable NAMES")
                 continue
             for n in names:
                 if not isinstance(n, str) or not _NAME.match(n) or redact.scan({"v": n}) or re.match(r"^(AKIA|AIZA|SG_|XOX)", n):
-                    errs.append("token_vars[%s] holds a value that is not a variable NAME (names only, never values)" % host)
+                    errs.append(f"token_vars[{host}] holds a value that is not a variable NAME (names only, never values)")
     if errs:
         return _merge(DEFAULTS, {}), errs   # fail closed: an invalid declaration is never an enabled one
     return cfg, errs
@@ -150,13 +160,22 @@ def load(path):
     """Return (config, errors). A missing file is the default-OFF config with no errors."""
     try:
         with open(path) as f:
-            raw = yaml.load(f, Loader=_StrictLoader)
+            # Drive the SafeLoader subclass DIRECTLY rather than through yaml.load(..., Loader=...).
+            # `yaml.load` is unsafe-BY-DEFAULT (it will construct arbitrary objects if handed the wrong
+            # loader), so its mere presence is worth removing: this is the identical code path — a loader
+            # instance, one document, dispose — with the unsafe entry point gone. Safety rests on the
+            # `issubclass(_StrictLoader, yaml.SafeLoader)` invariant asserted at import above.
+            loader = _StrictLoader(f)
+            try:
+                raw = loader.get_single_data()
+            finally:
+                loader.dispose()
     except FileNotFoundError:
         return _merge(DEFAULTS, {}), []
     except yaml.constructor.ConstructorError as e:
         return _merge(DEFAULTS, {}), ["cannot read config: %s" % (e.problem or "invalid YAML")]
     except (OSError, yaml.YAMLError) as e:
-        return _merge(DEFAULTS, {}), ["cannot read config: %s" % type(e).__name__]
+        return _merge(DEFAULTS, {}), [f"cannot read config: {type(e).__name__}"]
     if raw is None:
         raw = {}
     res = validate(raw)

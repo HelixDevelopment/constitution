@@ -30,11 +30,19 @@ Cross-references:
   docs/scripts/test_engine_cli.md; docs/scripts/engine.md; docs/scripts/cli.md;
   Constitution.md 11.4.289 and 11.4.300.
 """
-import io, json, os, re, sqlite3, sys, tempfile, unittest
-sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", ".."))
-from issue_sync import cli, engine, store
+import io
+import json
+import os
+import re
+import sqlite3
+import sys
+import tempfile
+import unittest
 
-from issue_sync.tests_support import FakeGitHub, FakeGitLab, mkdb, cfgfile, applycfg, PROVEN
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", ".."))
+from issue_sync import cli
+from issue_sync.tests_support import PROVEN, FakeGitHub, applycfg, cfgfile, mkdb
+
 
 def run(args, fake):
     out = io.StringIO(); rc = cli.run(args, proven_hosts=PROVEN, transport_factory=lambda v, h: fake, out=out); return rc, out.getvalue()
@@ -51,9 +59,9 @@ class TestCli(unittest.TestCase):
     def test_disabled_config_makes_no_call(self):
         f = FakeGitHub(); rc, _ = run(self.args("plan", mkdb(ROWS), cfgfile("enabled: false\n")), f); self.assertEqual((rc, f.calls), (0, []))
     def test_invalid_config_is_2(self):
-        rc, out = run(self.args("plan", mkdb(ROWS), cfgfile("enabled: true\nbogus: 1\n")), FakeGitHub()); self.assertEqual(rc, 2)
+        rc, _out = run(self.args("plan", mkdb(ROWS), cfgfile("enabled: true\nbogus: 1\n")), FakeGitHub()); self.assertEqual(rc, 2)
     def test_plan_is_dry_no_write(self):
-        f = FakeGitHub(); rc, out = run(self.args("plan", mkdb(ROWS), cfgfile()), f)
+        f = FakeGitHub(); _rc, out = run(self.args("plan", mkdb(ROWS), cfgfile()), f)
         self.assertEqual(f.writes, 0); self.assertIn('"create": 2', out)
     def test_apply_refused_in_dry_run_mode_or_without_flag(self):
         f = FakeGitHub(); db = mkdb(ROWS)
@@ -112,7 +120,7 @@ class TestCli(unittest.TestCase):
         return rc, out.getvalue()
     def test_declared_mirror_under_another_owner_is_accepted(self):
         f = FakeGitHub(private=False)
-        rc, out = self._mirror_run("enabled: true\nmode: dry-run\nmirrors:\n  github.com/p/r: github.com/o/r\n", "github.com/o/r", "github.com/o/r", f)
+        _rc, out = self._mirror_run("enabled: true\nmode: dry-run\nmirrors:\n  github.com/p/r: github.com/o/r\n", "github.com/o/r", "github.com/o/r", f)
         self.assertEqual(f.writes, 0); self.assertNotIn("not-owning-repo", out); self.assertIn("p/r", out)     # the declared mirror leg is planned, not blocked
         self.assertIn('"create": 2', out)
     def test_undeclared_or_other_owner_mirror_is_still_blocked(self):
@@ -127,7 +135,7 @@ class TestCli(unittest.TestCase):
             def __call__(self, m, url, h, body):
                 self.private = "/repos/o/r" in url and "/issues" not in url        # owner private, mirror public
                 return super().__call__(m, url, h, body)
-        f = Split(); rc, out = self._mirror_run("enabled: true\nmode: dry-run\nmirrors:\n  github.com/p/r: github.com/o/r\n", "github.com/o/r", "github.com/o/r", f)
+        f = Split(); _rc, out = self._mirror_run("enabled: true\nmode: dry-run\nmirrors:\n  github.com/p/r: github.com/o/r\n", "github.com/o/r", "github.com/o/r", f)
         self.assertIn("private-to-public", out); self.assertEqual(f.writes, 0)
     def test_undetermined_visibility_blocks(self):
         class NoPriv(FakeGitHub):

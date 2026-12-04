@@ -27,9 +27,13 @@ Cross-references:
   docs/scripts/test_visibility.md; docs/scripts/visibility.md; Constitution.md
   11.4.300(D) and 11.4.10.
 """
-import os, unittest, sys
+import os
+import sys
+import unittest
+
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", ".."))
 from issue_sync import visibility as v
+
 
 class T(unittest.TestCase):
     def test_canonical(self):

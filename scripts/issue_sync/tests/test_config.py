@@ -27,9 +27,14 @@ Dependencies:
 Cross-references:
   docs/scripts/test_config.md; docs/scripts/config.md; Constitution.md 11.4.300(A).
 """
-import os, tempfile, unittest, sys
+import os
+import sys
+import tempfile
+import unittest
+
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", ".."))
 from issue_sync import config
+
 
 def load(text):
     d = tempfile.mkdtemp()

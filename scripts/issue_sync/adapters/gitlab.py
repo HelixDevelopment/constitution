@@ -30,6 +30,7 @@ Cross-references:
   (GitLab nested-group URLs); Constitution.md 11.4.300(C).
 """
 import urllib.parse
+
 from .base import Adapter, AdapterError
 
 
@@ -43,7 +44,7 @@ class GitLab(Adapter):
 
     @staticmethod
     def _p(owner, repo):
-        return urllib.parse.quote("%s/%s" % (owner, repo), safe="")
+        return urllib.parse.quote(f"{owner}/{repo}", safe="")
 
     @staticmethod
     def norm(j):
@@ -51,32 +52,34 @@ class GitLab(Adapter):
                 "state": "open" if j["state"] == "opened" else "closed", "labels": sorted(j.get("labels", []))}
 
     def repo_info(self, owner, repo):
-        st, _, js = self.t("GET", "%s/projects/%s" % (self.api_base, self._p(owner, repo)), self.default_headers, None)
+        st, _, js = self.t("GET", f"{self.api_base}/projects/{self._p(owner, repo)}", self.default_headers, None)
         if st == 404:
             return {"exists": False, "private": None, "issues_enabled": None}
-        if st != 200 or not isinstance(js, dict):
-            raise AdapterError("unexpected_status_%s" % st, st)
+        if st != 200:
+            raise AdapterError(f"unexpected_status_{st}", st)
+        if not isinstance(js, dict):      # narrowed separately: an `or` in the test above does not let a
+            raise AdapterError("malformed_body", st)   # type checker see that `js` is a dict afterwards
         vis = js.get("visibility")   # 'internal' (any signed-in user) and unknown values are undetermined, never private
         return {"exists": True, "private": {"private": True, "public": False}.get(vis), "issues_enabled": js.get("issues_access_level") not in (None, "disabled") if "issues_access_level" in js else None}
 
     def list_issues(self, owner, repo):
         out, page = [], 1
         while True:
-            js, _ = self._call("GET", "/projects/%s/issues?state=all&per_page=100&page=%d" % (self._p(owner, repo), page))
+            js, _ = self._call("GET", f"/projects/{self._p(owner, repo)}/issues?state=all&per_page=100&page={page}")
             out += [self.norm(i) for i in js]
             if len(js) < 100:
                 return out
             page += 1
 
     def create_issue(self, owner, repo, title, body, labels):
-        js, _ = self._call("POST", "/projects/%s/issues" % self._p(owner, repo), {"title": title, "description": body, "labels": ",".join(labels)})
+        js, _ = self._call("POST", f"/projects/{self._p(owner, repo)}/issues", {"title": title, "description": body, "labels": ",".join(labels)})
         return self.norm(js)
 
     def update_issue(self, owner, repo, number, title, body, labels):
         # NOTE: `labels` REPLACES the issue's whole label set (mirror semantics: the DB is truth).
-        js, _ = self._call("PUT", "/projects/%s/issues/%d" % (self._p(owner, repo), number), {"title": title, "description": body, "labels": ",".join(labels)})
+        js, _ = self._call("PUT", f"/projects/{self._p(owner, repo)}/issues/{number}", {"title": title, "description": body, "labels": ",".join(labels)})
         return self.norm(js)
 
     def set_state(self, owner, repo, number, state, not_planned=False):
-        js, _ = self._call("PUT", "/projects/%s/issues/%d" % (self._p(owner, repo), number), {"state_event": "reopen" if state == "open" else "close"})
+        js, _ = self._call("PUT", f"/projects/{self._p(owner, repo)}/issues/{number}", {"state_event": "reopen" if state == "open" else "close"})
         return self.norm(js)

@@ -31,15 +31,20 @@ Cross-references:
   docs/scripts/test_adapters.md; docs/scripts/base.md; Constitution.md 11.4.289,
   11.4.27 and 11.4.10.
 """
-import os, stat, sys, tempfile, unittest
+import os
+import sys
+import tempfile
+import unittest
+
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", ".."))
-from issue_sync import credentials as cr, registry
+from issue_sync import credentials as cr
+from issue_sync import registry
 from issue_sync.adapters.base import AdapterError
+from issue_sync.adapters.gitea import Gitea
+from issue_sync.adapters.gitflic import GitFlic
 from issue_sync.adapters.github import GitHub
 from issue_sync.adapters.gitlab import GitLab
-from issue_sync.adapters.gitea import Gitea
 from issue_sync.adapters.gitverse import GitVerse
-from issue_sync.adapters.gitflic import GitFlic
 
 
 class Fake:
@@ -138,8 +143,8 @@ class TestAdapters(unittest.TestCase):
 
 class TestTransport(unittest.TestCase):
     def mk(self, outcomes):
+
         from issue_sync.adapters import base
-        import urllib.error, io
         tr = base.HttpTransport("tok-abcdefgh", min_interval=0, sleep=lambda s: None)
         calls = []
         class Op:
@@ -153,23 +158,25 @@ class TestTransport(unittest.TestCase):
         tr, _ = self.mk([])
         with self.assertRaises(base.AdapterError): tr("GET", "http://api.github.com/x", {}, None)
     def test_redirect_refused(self):
+        import io
+        import urllib.error
+
         from issue_sync.adapters import base
-        import urllib.error, io
-        tr, calls = self.mk([urllib.error.HTTPError("https://a/x", 302, "f", {"Location": "https://evil/"}, io.BytesIO(b""))])
+        tr, _calls = self.mk([urllib.error.HTTPError("https://a/x", 302, "f", {"Location": "https://evil/"}, io.BytesIO(b""))])
         with self.assertRaises(base.AdapterError) as c: tr("GET", "https://api.github.com/x", {}, None)
         self.assertEqual(c.exception.code, "redirect_refused")
     def test_redirect_handler_returns_none(self):
         from issue_sync.adapters import base
         self.assertIsNone(base._NoRedirect().redirect_request(None, None, 302, "m", {}, "https://evil/"))
     def test_post_not_retried_on_ambiguous_network_error(self):
-        from issue_sync.adapters import base
         import urllib.error
+
+        from issue_sync.adapters import base
         tr, calls = self.mk([urllib.error.URLError(TimeoutError("t"))])
         with self.assertRaises(base.AdapterError) as c: tr("POST", "https://api.github.com/x", {}, {})
         self.assertEqual(c.exception.code, "network_ambiguous_write"); self.assertEqual(len(calls), 1)
     def test_get_retried_and_post_retried_when_pre_send(self):
-        from issue_sync.adapters import base
-        import urllib.error, io
+        import urllib.error
         class R:
             status = 200; headers = {}
             def read(self): return b"{}"
@@ -203,7 +210,7 @@ class TestCredentials(unittest.TestCase):
         self.assertEqual(cr.resolve(["T"], env={"T": "abc def ghi jkl"}, keys_file="/nonexistent"), ("invalid", "T", None))
     def test_never_executes_file(self):
         marker = os.path.join(tempfile.mkdtemp(), "ran")
-        p = self.kf('touch %s\nAAA_TOKEN=filevalue12345\n' % marker)
+        p = self.kf(f'touch {marker}\nAAA_TOKEN=filevalue12345\n')
         cr.resolve(["AAA_TOKEN"], env={}, keys_file=p); self.assertFalse(os.path.exists(marker))
 
 if __name__ == "__main__": unittest.main()

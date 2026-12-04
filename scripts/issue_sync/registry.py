@@ -34,11 +34,12 @@ Cross-references:
   Constitution.md 11.4.300(C), 11.4.300(G), 11.4.296.
 """
 import os
+
+from .adapters.gitea import Gitea
+from .adapters.gitflic import GitFlic
 from .adapters.github import GitHub
 from .adapters.gitlab import GitLab
-from .adapters.gitea import Gitea
 from .adapters.gitverse import GitVerse
-from .adapters.gitflic import GitFlic
 
 CLASSES = {"github": GitHub, "gitlab": GitLab, "gitea": Gitea, "gitverse": GitVerse, "gitflic": GitFlic}
 HOSTS_TSV = os.path.join(os.path.dirname(__file__), "..", "..", "config", "forge", "hosts.tsv")

@@ -45,8 +45,9 @@ import sys
 import tempfile
 from unittest import mock
 
-from . import cli, engine, inbound, payload as pl, pipeline
-from .tests_support import mkdb, applycfg, PROVEN
+from . import cli, engine, inbound, pipeline
+from . import payload as pl
+from .tests_support import PROVEN, applycfg, mkdb
 from .tests_support_inbound import FakeGH2
 
 OR = "github.com/o/r"
@@ -180,12 +181,10 @@ def chk_path_confined():
     d = os.path.join(root, "out")
     os.makedirs(d)
     rec = {"tracker": "github.com/o/r", "number": 1, "kind": "new-issue", "item": "../x", "title": "t", "text": "x", "sha": "a" * 64}
-    try:
+    with contextlib.suppress(ValueError):
         inbound.write_proposals([rec], d, True)
-    except ValueError:
-        pass
     for dp, _, fns in os.walk(root):
-        for n in fns:
+        for _n in fns:
             if os.path.realpath(dp) != os.path.realpath(d):
                 return False                  # a file landed outside the proposals directory
     return True
@@ -315,7 +314,7 @@ def chk_annotated_proposal_still_captured():
 
 
 def chk_unreported_assignees_is_undetermined_not_dropped():
-    f, db, c = _synced()
+    f, db, _c = _synced()
     f.add_human("real request", "b", assignees=["someone-else"])
     cfgs = applycfg("inbound:\n  enabled: true\n  assignees: [me]\n")
     d = tempfile.mkdtemp()
@@ -327,8 +326,8 @@ def chk_unreported_assignees_is_undetermined_not_dropped():
 
 
 def chk_comment_read_error_is_2_not_crash():
-    from .adapters.github import GitHub
     from .adapters.base import AdapterError
+    from .adapters.github import GitHub
     f, db, c = _synced()
     f.issues[0]["comments"] = ["x"]
     f.issues[0]["title"] = "[A-1] HUMAN-EDIT"
@@ -385,14 +384,14 @@ def _leaky_build(item):
 
 _orig_render = inbound.render_proposal
 def _unfenced_render(rec):                                                                           # M2: tracker text placed as plain prose (instruction-following surface)
-    return "# Proposal\n\nNew request: %s\n\n%s\n" % (rec.get("title", ""), rec.get("text", ""))
+    return "# Proposal\n\nNew request: {}\n\n{}\n".format(rec.get("title", ""), rec.get("text", ""))
 
 def _no_guard(rest, **kw):                                                                           # M3: the conflict guard is gone: apply overwrites the tracker edit at once
     return [], False
 
 def _leaky_token_status(token_vars):                                                                 # M4: a diagnostic prints the token value
     st, name, val = pipeline.credentials.resolve(token_vars)
-    return "%s: %s=%s" % (name, st, val)
+    return f"{name}: {st}={val}"
 
 def _no_sanitize(text):                                                                              # M5: tracker text copied verbatim, secrets included
     return str(text or ""), []
@@ -451,14 +450,14 @@ def _footer_key_patch():
         fixed = []
         for i in issues or []:
             m = engine.FOOTER.search(i.get("body") or "")
-            fixed.append(dict(i, title="[%s] x" % m.group(1)) if m else i)
+            fixed.append(dict(i, title=f"[{m.group(1)}] x") if m else i)
         return real(items, leg, owner_vis, owner_repo, fixed, *a, **k)
     return collect
 
 def _tail_existing(out_dir, rec):                                                                     # M22: completeness judged by the file TAIL (a reviewer note breaks it)
     p = os.path.join(out_dir, inbound.proposal_filename(rec))
     try:
-        return p if open(p).read().rstrip().endswith("(text sha256 %s)." % rec["sha"]) else None
+        return p if open(p).read().rstrip().endswith("(text sha256 {}).".format(rec["sha"])) else None
     except OSError:
         return None
 

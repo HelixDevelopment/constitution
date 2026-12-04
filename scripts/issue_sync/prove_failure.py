@@ -38,14 +38,12 @@ Cross-references:
 """
 import io
 import json
-import os
 import re
 import sqlite3
 import sys
-import tempfile
 
 from . import cli
-from .tests_support import FakeGitHub, FakeGitLab, mkdb, cfgfile, applycfg, PROVEN
+from .tests_support import PROVEN, FakeGitHub, FakeGitLab, applycfg, cfgfile, mkdb
 
 ROWS = [("A-1", "Bug", "Queued", "first", "High", "first description text here ok", "Q", "B", "Issues"),
         ("A-2", "Task", "Completed (→ Fixed.md)", "second", "", "second description text here ok", None, None, "Fixed"),
@@ -75,9 +73,19 @@ def m_reopen_closed(f, db): f.issues[1]["state"] = "open"
 def m_dup(f, db): f.issues.append(dict(f.issues[0], number=900))
 def m_footer(f, db): f.issues[0]["body"] = re.sub(r"<!--.*?-->", "", f.issues[0]["body"])
 def m_corrupt_hash(f, db): f.issues[0]["body"] = re.sub(r"sha256: [0-9a-f]{8}", "sha256: 00000000", f.issues[0]["body"])
-def m_db_status(f, db): c = sqlite3.connect(db); c.execute("update items set status='In progress' where atm_id='A-1'"); c.commit()
-def m_orphan(f, db): c = sqlite3.connect(db); c.execute("delete from items where atm_id='A-1'"); c.commit()
-def m_canary(f, db): c = sqlite3.connect(db); c.execute("update items set title='canary ghp_%s here' where atm_id='A-1'" % ("c" * 36)); c.commit()
+def m_db_status(f, db):
+    c = sqlite3.connect(db)
+    c.execute("update items set status = ? where atm_id = ?", ("In progress", "A-1"))
+    c.commit()
+def m_orphan(f, db):
+    c = sqlite3.connect(db)
+    c.execute("delete from items where atm_id = ?", ("A-1",))
+    c.commit()
+def m_canary(f, db):
+    c = sqlite3.connect(db)
+    c.execute("update items set title = ? where atm_id = ?",
+              ("canary ghp_" + "c" * 36 + " here", "A-1"))
+    c.commit()
 def m_label(f, db): f.issues[0]["labels"] = []
 def m_rate(f, db): f.always = 429
 

@@ -46,22 +46,22 @@ class GitHub(Adapter):
     @staticmethod
     def norm(j):
         return {"number": j["number"], "url": j["html_url"], "title": j["title"], "body": j.get("body") or "",
-                "state": j["state"], "labels": sorted(l["name"] if isinstance(l, dict) else l for l in j.get("labels", [])),
+                "state": j["state"], "labels": sorted(lb["name"] if isinstance(lb, dict) else lb for lb in j.get("labels", [])),
                 "comments": j.get("comments", 0), "assignees": sorted(a.get("login", "") for a in (j.get("assignees") or []) if isinstance(a, dict))}
 
     def repo_info(self, owner, repo):
-        st, _, js = self.t("GET", "%s/repos/%s/%s" % (self.api_base, owner, repo), self.default_headers, None)
+        st, _, js = self.t("GET", f"{self.api_base}/repos/{owner}/{repo}", self.default_headers, None)
         if st == 404:
             return {"exists": False, "private": None, "issues_enabled": None}
         if st != 200 or not isinstance(js, dict):
-            raise AdapterError("unexpected_status_%s" % st, st)
+            raise AdapterError(f"unexpected_status_{st}", st)
         priv = None if js.get("visibility") == "internal" else js.get("private")   # internal = readable by every org member: not 'private'
         return {"exists": True, "private": priv, "issues_enabled": js.get("has_issues")}
 
     def list_issues(self, owner, repo):
         out, page = [], 1
         while True:
-            js, _ = self._call("GET", "/repos/%s/%s/issues?state=all&per_page=100&page=%d" % (owner, repo, page))
+            js, _ = self._call("GET", f"/repos/{owner}/{repo}/issues?state=all&per_page=100&page={page}")
             out += [self.norm(i) for i in js if "pull_request" not in i]
             if len(js) < 100:
                 return out
@@ -71,23 +71,23 @@ class GitHub(Adapter):
         """READ-ONLY (inbound intake, C7): -> [{id, author, body}] of one issue's comments. Never writes."""
         out, page = [], 1
         while True:
-            js, _ = self._call("GET", "/repos/%s/%s/issues/%d/comments?per_page=100&page=%d" % (owner, repo, number, page))
+            js, _ = self._call("GET", f"/repos/{owner}/{repo}/issues/{number}/comments?per_page=100&page={page}")
             out += [{"id": c["id"], "author": (c.get("user") or {}).get("login", ""), "body": c.get("body") or ""} for c in js]
             if len(js) < 100:
                 return out
             page += 1
 
     def create_issue(self, owner, repo, title, body, labels):
-        js, _ = self._call("POST", "/repos/%s/%s/issues" % (owner, repo), {"title": title, "body": body, "labels": labels})
+        js, _ = self._call("POST", f"/repos/{owner}/{repo}/issues", {"title": title, "body": body, "labels": labels})
         return self.norm(js)
 
     def update_issue(self, owner, repo, number, title, body, labels):
         # NOTE: `labels` REPLACES the issue's whole label set (mirror semantics: the DB is truth, a hand-added label is removed on the next sync).
-        js, _ = self._call("PATCH", "/repos/%s/%s/issues/%d" % (owner, repo, number), {"title": title, "body": body, "labels": labels})
+        js, _ = self._call("PATCH", f"/repos/{owner}/{repo}/issues/{number}", {"title": title, "body": body, "labels": labels})
         return self.norm(js)
 
     def set_state(self, owner, repo, number, state, not_planned=False):
         b = {"state": state}
         b["state_reason"] = "reopened" if state == "open" else ("not_planned" if not_planned else "completed")
-        js, _ = self._call("PATCH", "/repos/%s/%s/issues/%d" % (owner, repo, number), b)
+        js, _ = self._call("PATCH", f"/repos/{owner}/{repo}/issues/{number}", b)
         return self.norm(js)

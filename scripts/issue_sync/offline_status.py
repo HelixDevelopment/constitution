@@ -32,7 +32,8 @@ Cross-references:
 """
 import sys
 
-from . import payload as pl, store
+from . import payload as pl
+from . import store
 
 
 def status(db_path, ids=False, items=None):
@@ -51,7 +52,7 @@ def status(db_path, ids=False, items=None):
         res = pl.prepare(it)
         h = res.get("hash")
         m = mapped.get(it["atm_id"], {})
-        if not legs or any(m.get(l) != h for l in legs):
+        if not legs or any(m.get(leg) != h for leg in legs):
             pending.append(it["atm_id"])
     return {"items": len(items), "legs": len(legs), "pending": len(pending), **({"ids": pending} if ids else {})}
 

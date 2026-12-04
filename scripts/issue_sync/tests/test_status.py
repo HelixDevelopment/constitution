@@ -26,10 +26,21 @@ Cross-references:
   docs/scripts/test_status.md; docs/scripts/offline_status.md; Constitution.md
   11.4.300(E).
 """
-import io, os, sys, unittest
+import io
+import os
+import sys
+import unittest
+
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", ".."))
 from issue_sync import cli, offline_status
-from issue_sync.tests_support import FakeGitHub, FakeGitLab, mkdb, cfgfile, applycfg, PROVEN
+from issue_sync.tests_support import (
+    PROVEN,
+    FakeGitHub,
+    applycfg,
+    cfgfile,
+    mkdb,
+)
+
 ROWS = [("A-1", "Bug", "Queued", "first", "High", "first description text here ok", None, None, "Issues")]
 
 class T(unittest.TestCase):

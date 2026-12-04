@@ -67,16 +67,16 @@ def render(p, h, doc_path=None, repo_url=None):
     body = p["description"].strip()
     if p["severity"]:
         body += "\n\nSeverity: " + p["severity"]
-    body += "\n\nStatus: %s | Type: %s" % (p["status"], p["type"])
+    body += "\n\nStatus: {} | Type: {}".format(p["status"], p["type"])
     if repo_url:
-        body += "\nRepository: %s" % repo_url
-    body += "\nDetails (repository readers only): `%s`, item `%s`" % (doc_path or pl.DOC_POINTER, p["atm_id"])
-    body += "\n\n<!-- workable-item: %s | sha256: %s -->" % (p["atm_id"], h)
-    return "[%s] %s" % (p["atm_id"], p["title"]), body
+        body += f"\nRepository: {repo_url}"
+    body += "\nDetails (repository readers only): `{}`, item `{}`".format(doc_path or pl.DOC_POINTER, p["atm_id"])
+    body += "\n\n<!-- workable-item: {} | sha256: {} -->".format(p["atm_id"], h)
+    return "[{}] {}".format(p["atm_id"], p["title"]), body
 
 
 def _repo_url(leg):
-    return "https://%s/%s/%s" % (leg.host, leg.owner, leg.repo)
+    return f"https://{leg.host}/{leg.owner}/{leg.repo}"
 
 
 def key_of(issue):
@@ -107,7 +107,7 @@ class Leg:
 
     @property
     def id(self):
-        return "%s/%s/%s" % (self.host, self.owner, self.repo)
+        return f"{self.host}/{self.owner}/{self.repo}"
 
     def unconfirmed_reason(self, need):
         if not self.exists:
@@ -129,7 +129,7 @@ def plan_leg(items, leg, owner_vis, owner_repo, issues, fingerprint_set=None, kn
         r = leg.unconfirmed_reason(["can_list"]) or "capability-unverified:can_list"
         return [{"op": "unconfirmed", "item": it["atm_id"], "reason": r} for it in items]
     acts = []
-    target = vis.canonical_repo("ssh://git@%s/%s/%s.git" % (leg.host, leg.owner, leg.repo))   # same canonical form as the owner (case, nested groups)
+    target = vis.canonical_repo(f"ssh://git@{leg.host}/{leg.owner}/{leg.repo}.git")   # same canonical form as the owner (case, nested groups)
     if declared_mirror:      # the operator declared this leg as a mirror of THIS owning repository under a different owner name; every other check still applies
         target = owner_repo
     ok, why = vis.allowed_target(owner_repo, target, owner_vis, leg.visibility)

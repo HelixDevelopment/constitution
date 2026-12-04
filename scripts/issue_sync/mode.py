@@ -43,7 +43,7 @@ def effective(path):
 
 
 def main(argv):
-    m, errs = effective(argv[0] if argv else ".workable-items-sync.yaml")
+    m, _errs = effective(argv[0] if argv else ".workable-items-sync.yaml")
     print(m)
     return 2 if m == "invalid" else 0
 

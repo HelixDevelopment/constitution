@@ -44,14 +44,16 @@ Cross-references:
   docs/scripts/visibility.md; Constitution.md 11.4.300, 11.4.293, 11.4.10.
 """
 import argparse
-import sqlite3
 import datetime
 import json
 import os
+import sqlite3
 import subprocess
 import sys
 
-from . import config as cfgmod, credentials, redact, registry, store, engine, inbound, visibility as vis
+from . import config as cfgmod
+from . import credentials, engine, inbound, redact, registry, store
+from . import visibility as vis
 from .adapters.base import AdapterError, HttpTransport
 
 
@@ -139,7 +141,7 @@ def run(argv, transport_factory=_transport_factory, out=sys.stdout, proven_hosts
     if a.cmd == "apply":
         why = _decision_problem(a.config, cfg["apply_decision"])
         if why:
-            print("apply refused: apply_decision %s (%s)" % (cfg["apply_decision"], why), file=out)
+            print("apply refused: apply_decision {} ({})".format(cfg["apply_decision"], why), file=out)
             return 2
     if not a.owner_repo or (a.cmd != "status" and not a.target):
         print("cannot determine: --target and --owner-repo are required", file=out)
@@ -152,17 +154,17 @@ def run(argv, transport_factory=_transport_factory, out=sys.stdout, proven_hosts
     if corpus and a.cmd != "status":
         fps, why = _fingerprints(corpus)
         if why:
-            print("cannot determine: %s" % why, file=out)
+            print(f"cannot determine: {why}", file=out)
             return 2
-    owner_repo = vis.canonical_repo("ssh://git@%s/%s.git" % tuple(a.owner_repo.split("/", 1)))
-    db_repo = vis.canonical_repo("ssh://git@%s/%s.git" % tuple((a.db_repo or a.owner_repo).split("/", 1)))
+    owner_repo = vis.canonical_repo("ssh://git@{}/{}.git".format(*tuple(a.owner_repo.split("/", 1))))
+    db_repo = vis.canonical_repo("ssh://git@{}/{}.git".format(*tuple((a.db_repo or a.owner_repo).split("/", 1))))
     hosts = registry.load_hosts()
     try:
         con = store.open_db(a.db, write=(a.cmd == "apply"))
         items = store.load_items(con)
         prefixes, third, parents, has_table = store.load_sub_projects(con)
     except (sqlite3.Error, OSError) as e:
-        print("cannot determine: workable-items DB unreadable (%s)" % type(e).__name__, file=out)
+        print(f"cannot determine: workable-items DB unreadable ({type(e).__name__})", file=out)
         return 2
     if parents and not a.db_repo:
         print("cannot determine: --db-repo is required when the DB has parent prefixes (the parent's items must be routed to a repo you name, never to whichever --owner-repo was passed)", file=out)
@@ -204,10 +206,11 @@ def run(argv, transport_factory=_transport_factory, out=sys.stdout, proven_hosts
     tf = _transport_factory if transport_factory is None else transport_factory
     _, owner_leg, _ = _legs([a.owner_repo], hosts, tf, proven)[0]           # the OWNING repo's own visibility, resolved live
     owner_vis = owner_leg.visibility if owner_leg else "undetermined"
-    mirror_of = {vis.canonical_repo("ssh://git@%s.git" % m): vis.canonical_repo("ssh://git@%s.git" % o) for m, o in cfg["mirrors"].items()}
+    mirror_of = {vis.canonical_repo(f"ssh://git@{m}.git"): vis.canonical_repo(f"ssh://git@{o}.git") for m, o in cfg["mirrors"].items()}
     declared = {m for m, o in mirror_of.items() if o == owner_repo}            # only mirrors declared for THIS owning repository
-    is_decl = lambda lg: vis.canonical_repo("ssh://git@%s/%s/%s.git" % (lg.host, lg.owner, lg.repo)) in declared
-    targets = list(a.target) + [m for m in cfg["mirrors"] if mirror_of[vis.canonical_repo("ssh://git@%s.git" % m)] == owner_repo and m not in a.target]
+    def is_decl(lg):
+        return vis.canonical_repo(f"ssh://git@{lg.host}/{lg.owner}/{lg.repo}.git") in declared
+    targets = list(a.target) + [m for m in cfg["mirrors"] if mirror_of[vis.canonical_repo(f"ssh://git@{m}.git")] == owner_repo and m not in a.target]
     legs = _legs(targets, hosts, tf, proven)
     for tid, leg, err in legs:
         if leg is None:
@@ -221,7 +224,7 @@ def run(argv, transport_factory=_transport_factory, out=sys.stdout, proven_hosts
             rc = 1 if rc == 1 else 2
             continue
         if a.cmd == "verify":
-            r, f = engine.verify_leg(items, leg, owner_vis, owner_repo, issues, fps, all_ids, vis.canonical_repo("ssh://git@%s/%s/%s.git" % (leg.host, leg.owner, leg.repo)) in declared)
+            r, f = engine.verify_leg(items, leg, owner_vis, owner_repo, issues, fps, all_ids, vis.canonical_repo(f"ssh://git@{leg.host}/{leg.owner}/{leg.repo}.git") in declared)
             report.append({"leg": leg.id, "rc": r, "findings": f})
             rc = 1 if (r == 1 or rc == 1) else max(rc, r)
             continue
@@ -234,11 +237,11 @@ def run(argv, transport_factory=_transport_factory, out=sys.stdout, proven_hosts
             try:
                 r, rep = inbound.run_leg(a.cmd, items, leg, owner_vis, owner_repo, issues, fps, all_ids, cfg, od, a.write, rmap, is_decl(leg))
             except Exception as e:       # untrusted tracker text must never turn 'cannot determine' (2) into a crash
-                r, rep = 2, {"leg": leg.id, "verdict": "UNDETERMINED", "reason": "unexpected-%s" % type(e).__name__}
+                r, rep = 2, {"leg": leg.id, "verdict": "UNDETERMINED", "reason": f"unexpected-{type(e).__name__}"}
             report.append(rep)
             rc = 1 if (r == 1 or rc == 1) else max(rc, r)
             continue
-        acts = engine.plan_leg(items, leg, owner_vis, owner_repo, issues, fps, all_ids, vis.canonical_repo("ssh://git@%s/%s/%s.git" % (leg.host, leg.owner, leg.repo)) in declared)
+        acts = engine.plan_leg(items, leg, owner_vis, owner_repo, issues, fps, all_ids, vis.canonical_repo(f"ssh://git@{leg.host}/{leg.owner}/{leg.repo}.git") in declared)
         if a.cmd == "apply":
             try:      # tracker-edit guard, for EVERY entry point: a human edit is never overwritten until its text is preserved as a proposal
                 rmap = store.load_rendered(con, leg.id)
@@ -248,22 +251,24 @@ def run(argv, transport_factory=_transport_factory, out=sys.stdout, proven_hosts
             try:
                 bad = inbound.apply_guard(items, leg, owner_vis, owner_repo, issues, fps, all_ids, rmap, od, a.ack_lossy_capture, is_decl(leg)) if issues is not None else []
             except Exception as e:       # fail closed: a guard that cannot decide stops the write
-                report.append({"leg": leg.id, "verdict": "UNDETERMINED", "reason": "guard-unexpected-%s" % type(e).__name__})
+                report.append({"leg": leg.id, "verdict": "UNDETERMINED", "reason": f"guard-unexpected-{type(e).__name__}"})
                 rc = 1 if rc == 1 else 2
                 continue
             if bad:
-                report.append({"leg": leg.id, "verdict": "REFUSED", "reason": "tracker-edits-not-preserved", "items": ["%s #%s" % b for b in bad],
+                report.append({"leg": leg.id, "verdict": "REFUSED", "reason": "tracker-edits-not-preserved", "items": ["{} #{}".format(*b) for b in bad],
                                "next": "run `pull --write` (saves each tracker version as a proposal; a lossy one also needs --ack-lossy-capture after you read it), then apply again"})
                 rc = 1
                 continue
             try:
                 store.ensure_map(con)
             except sqlite3.Error as e:
-                print("cannot determine: DB not writable (%s)" % type(e).__name__, file=out)
+                print(f"cannot determine: DB not writable ({type(e).__name__})", file=out)
                 return 2
-            now = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
-            def done(act, issue, h, leg=leg):
-                store.record(con, act["item"], leg.id, leg.host, "%s/%s" % (leg.owner, leg.repo), issue, h, now)
+            now = datetime.datetime.now(datetime.UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
+            def done(act, issue, h, leg=leg, now=now):
+                # `now` is bound as a default on purpose: a bare closure would read the loop variable at
+                # CALL time, so every recorded row could carry a later timestamp than the one it belongs to.
+                store.record(con, act["item"], leg.id, leg.host, f"{leg.owner}/{leg.repo}", issue, h, now)
             try:
                 acts = engine.apply_leg(items, leg, acts, on_done=done, apply=True, fingerprint_set=fps)
             except AdapterError as e:

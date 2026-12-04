@@ -51,20 +51,20 @@ class Gitea(Adapter):
     @staticmethod
     def norm(j):
         return {"number": j["number"], "url": j["html_url"], "title": j["title"], "body": j.get("body") or "", "state": j["state"],
-                "labels": sorted(l["name"] for l in j.get("labels", []))}
+                "labels": sorted(label["name"] for label in j.get("labels", []))}
 
     def repo_info(self, owner, repo):
-        st, _, js = self.t("GET", "%s/repos/%s/%s" % (self.api_base, owner, repo), self.default_headers, None)
+        st, _, js = self.t("GET", f"{self.api_base}/repos/{owner}/{repo}", self.default_headers, None)
         if st == 404:
             return {"exists": False, "private": None, "issues_enabled": None}
         if st != 200 or not isinstance(js, dict):
-            raise AdapterError("unexpected_status_%s" % st, st)
+            raise AdapterError(f"unexpected_status_{st}", st)
         return {"exists": True, "private": None if js.get("internal") else js.get("private"), "issues_enabled": js.get("has_issues")}
 
     def list_issues(self, owner, repo):
         out, page = [], 1
         while True:
-            js, _ = self._call("GET", "/repos/%s/%s/issues?state=all&type=issues&limit=50&page=%d" % (owner, repo, page))
+            js, _ = self._call("GET", f"/repos/{owner}/{repo}/issues?state=all&type=issues&limit=50&page={page}")
             out += [self.norm(i) for i in js]
             if len(js) < 50:
                 return out
@@ -76,15 +76,15 @@ class Gitea(Adapter):
 
     def create_issue(self, owner, repo, title, body, labels):
         self._need("can_create")
-        js, _ = self._call("POST", "/repos/%s/%s/issues" % (owner, repo), {"title": title, "body": body})
+        js, _ = self._call("POST", f"/repos/{owner}/{repo}/issues", {"title": title, "body": body})
         return self.norm(js)
 
     def update_issue(self, owner, repo, number, title, body, labels):
         self._need("can_update")
-        js, _ = self._call("PATCH", "/repos/%s/%s/issues/%d" % (owner, repo, number), {"title": title, "body": body})
+        js, _ = self._call("PATCH", f"/repos/{owner}/{repo}/issues/{number}", {"title": title, "body": body})
         return self.norm(js)
 
     def set_state(self, owner, repo, number, state, not_planned=False):
         self._need("can_close")
-        js, _ = self._call("PATCH", "/repos/%s/%s/issues/%d" % (owner, repo, number), {"state": state})
+        js, _ = self._call("PATCH", f"/repos/{owner}/{repo}/issues/{number}", {"state": state})
         return self.norm(js)

@@ -27,9 +27,14 @@ Cross-references:
   docs/scripts/test_redact.md; docs/scripts/redact.md; docs/scripts/payload.md;
   Constitution.md 11.4.300(D) and 11.4.10.
 """
-import os, unittest, sys
+import os
+import sys
+import unittest
+
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", ".."))
-from issue_sync import redact as r, payload as p
+from issue_sync import payload as p
+from issue_sync import redact as r
+
 
 class T(unittest.TestCase):
     def kinds(self, text): return {h["kind"] for h in r.scan({"title": text})}

@@ -69,7 +69,7 @@ def own_private_fingerprints(item, k=RUN_WORDS):
     a title that splices in 7 or more verbatim words of the body or the quote is blocked. `forensic_anchor` never gets the allowance.
     Fingerprints are taken per line AND over the joined words, so a run stitched across hard-wrapped or short lines is caught too. Residual, stated plainly: a title that is exactly a private body sentence is indistinguishable from a restated title and passes (so does a confusable-homoglyph title)."""
     title = " ".join(redact._words(str(item.get("title") or "")))
-    fps, anchor, body = set(), set(), set()
+    _fps, anchor, body = set(), set(), set()
     whole = False                      # is the WHOLE title on ONE body line? (a title stitched from adjacent lines gets no allowance)
     for field, dest in (("forensic_anchor", anchor), ("body_md", body)):
         for line in redact.normalise(str(item.get(field) or "")).split("\n"):

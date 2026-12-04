@@ -52,7 +52,7 @@ def open_db(path, write=False):
 
 
 def load_items(con):
-    rows = con.execute("SELECT %s FROM items" % FIELDS).fetchall()
+    rows = con.execute(f"SELECT {FIELDS} FROM items").fetchall()
     best = {}
     for r in rows:
         d = dict(r)
