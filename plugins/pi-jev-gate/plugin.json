@@ -1,0 +1,15 @@
+{
+  "name": "pi-jev-gate",
+  "version": "1.0.0",
+  "description": "Pi extension that puts the Jev decision layer (§11.4.279-§11.4.291) in front of Pi tool calls: shadow-first, calibration-earned enforcement, fail-open when the decision service is down.",
+  "main": "pi-jev-gate.ts",
+  "schema": "pi.extension.v1",
+  "hooks": ["session_start", "tool_call"],
+  "commands": ["jev-gate"],
+  "constitution": {
+    "mandates": ["§11.4.279", "§11.4.280", "§11.4.282", "§11.4.284", "§11.4.285", "§11.4.291"],
+    "decision_layer": "scripts/jev/",
+    "detection_record": "~/.local/state/jev/evidence/jev-detection.json",
+    "coverage_gaps": ["mcp-tool-calls", "subagent-tool-calls"]
+  }
+}
