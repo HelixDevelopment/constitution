@@ -1,5 +1,8 @@
 # Guides — index
 
+**Revision:** 1
+**Last modified:** 2026-12-04T18:17:23Z
+
 Index of every Markdown document under `docs/guides/`. This file exists so that no document below is
 an orphan: `README.md` links a directory, and a directory link resolves to its `README.md`
 (§11.4.212 — no document may be unreachable from the README). Titles are each document's own
@@ -7,9 +10,10 @@ H1, read from the file itself; nothing here is invented.
 
 Operator and developer guides: task-oriented walkthroughs for a specific workflow.
 
-**29 documents.**
+**35 documents.**
 
 - [The /constitution command family](constitution_command_guide.md)
+- [CodeGraph Tooling Guide — task by task](codegraph_tooling_guide.md)
 - [credscan User Guide - counts-only credential-shape ratchet](credscan_user_guide.md)
 - [Decisions Wizard Guide](decisions_wizard_guide.md)
 - [The "Ask DeepWiki" badge — consumer guide](deepwiki_badge.md)
@@ -17,9 +21,13 @@ Operator and developer guides: task-oriented walkthroughs for a specific workflo
 - [Destructive-Path Safeguard — keep an empty variable from deleting a home directory](destructive_path_safeguard.md)
 - [Extensions Guide - installing and managing constitution extensions](extensions_guide.md)
 - [Full-suite retest runner (§11.4.40)](full_suite_runner_guide.md)
+- [Gate System Guide — task by task](gate_system_guide.md)
 - [Installer User Guide - one-command install and update](installer_user_guide.md)
 - [Intake lint guide — `intake_lint.py` for a batch of workable items](intake_lint_guide.md)
+- [Issue Sync Guide — turning the mirror on, checking drift, and fixing it](issue_sync_guide.md)
+- [Lumen Semantic Index — Task Guide](lumen_guide.md)
 - [Multi-forge release guide (scripts/forge/forge.sh)](multiforge_release_guide.md)
+- [Multitrack Ruler — Task Guide](multitrack_guide.md)
 - [Pull-Request Delivery Landing Guide](pr_delivery_landing_guide.md)
 - [Provisional verification lines - User Guide](provisional_verification_line_guide.md)
 - [Quick Start - install the constitution in one page](quick_start.md)
@@ -35,6 +43,7 @@ Operator and developer guides: task-oriented walkthroughs for a specific workflo
 - [Sync-all-upstreams user guide — keep a project and every submodule current, fast-forward only](sync_upstreams_user_guide.md)
 - [Troubleshooting Guide - installer, updater, hooks, extensions](troubleshooting_guide.md)
 - [update.sh user guide — rebase-based recursive update of the constitution and all its submodules](update_script.md)
+- [Workable-Item Tracker — Task Guide](workable_items_guide.md)
 
 ## `action_prefix_system/`
 
