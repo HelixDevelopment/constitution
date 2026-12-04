@@ -1,5 +1,8 @@
 # The six Jev vehicle items as rendered by the engine at the vehicle head 9442791d, before the merge with main
 
+**Revision:** 1
+**Last modified:** 2026-12-04T16:17:32Z
+
 These sections are copied verbatim from `docs/Issues.md` at the round-13 vehicle head `9442791d` (rendered by the
 workable-items engine from the vehicle's `docs/workable_items.db`). `main` (ebd8818c) holds different items under the
 ids CON-423 to CON-428, so the merge takes main's database and these six items are NOT in it. The lander re-mints them

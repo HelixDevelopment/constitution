@@ -1,5 +1,8 @@
 # CON-234 round 13: the mutants of the network-spawn gate
 
+**Revision:** 1
+**Last modified:** 2026-12-04T16:17:32Z
+
 | Field | Value |
 |---|---|
 | Spec | `tools/mut13.py` (one spec, two uses: `emit` prints the harness block, `apply` writes one mutated copy) |

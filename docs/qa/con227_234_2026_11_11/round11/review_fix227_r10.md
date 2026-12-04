@@ -1,5 +1,8 @@
 # Independent review: fix227 vehicle (CON-234), round 10
 
+**Revision:** 1
+**Last modified:** 2026-12-04T16:17:32Z
+
 | Field | Value |
 |---|---|
 | Reviewer | fresh independent reviewer subagent, Opus 5.5 (claude-opus-5-5). Effort could not be set or read on this dispatch path (§11.4.231(F.2)), so no effort level is claimed |

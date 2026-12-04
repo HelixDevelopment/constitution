@@ -1,5 +1,8 @@
 # Review: manifest-triage vehicle, round 1 of 5 (§11.4.209 / §11.4.142 / §11.4.276(G))
 
+**Revision:** 1
+**Last modified:** 2026-12-04T16:17:32Z
+
 | Field | Value |
 |---|---|
 | Range | `main..vehicle/manifest-triage`, main `ecfe4325`, head `0313ffd3dbeea09b917218045880ee882c6db1a9` (14 commits) |

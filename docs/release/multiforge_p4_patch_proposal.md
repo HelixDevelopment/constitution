@@ -1,5 +1,8 @@
 # P4 proposal: wire scripts/forge/forge.sh into scripts/release/tag_and_release.sh
 
+**Revision:** 1
+**Last modified:** 2026-12-04T16:17:32Z
+
 | Field | Value |
 |---|---|
 | Revision | 2 (2026-11-12: exit 5 UNVERIFIED-COMMIT and INTERRUPTED rows added) |

@@ -1,5 +1,8 @@
 # Grammar Addendum — slash form + namespace prefix + arrow form (operator mandate, 2026-06-09; arrow form 2026-07-02)
 
+**Revision:** 1
+**Last modified:** 2026-12-04T16:17:32Z
+
 EXTENDS the §11.4.140 action-prefix design with additional equivalences. Every registered action (e.g. BACKGROUND, REMINDER) MUST be invocable in ALL of these EQUIVALENT forms — same action, same expansion, same execution:
 
 | # | Form | Example | Notes |

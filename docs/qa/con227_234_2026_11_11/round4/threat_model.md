@@ -1,5 +1,8 @@
 # CON-234 class, round 4 (structural): threat model, design and census
 
+**Revision:** 1
+**Last modified:** 2026-12-04T16:17:32Z
+
 | Field | Value |
 |---|---|
 | Item | CON-234 (n-4 class), with CON-228 and CON-233 touched; vehicle `vehicle/fix227` |

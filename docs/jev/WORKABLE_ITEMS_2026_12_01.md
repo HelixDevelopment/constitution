@@ -1,5 +1,8 @@
 # Jev activation — workable items (J-01..J-08)
 
+**Revision:** 1
+**Last modified:** 2026-12-04T16:17:32Z
+
 Revision 2 · 2026-12-02 · status: active · source: [MASTER_TODO](MASTER_TODO.md)
 
 These items were created in the SQLite database `docs/workable_items.db` by `scripts/reporting/report_item.sh` (section 11.4.202) with `--no-sync --no-tracker`. The derived Issues/Fixed documents and the external trackers were NOT regenerated (no trackers are configured in `.helix/reporting.yaml`); run the project's workable-items export to refresh the derived documents. Related: [troubleshooting](troubleshooting.md), [user manual](user-manual.md).

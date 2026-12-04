@@ -1,5 +1,8 @@
 # Independent review: fixu vehicle (bdc3ac43..270e4867, 12 commits)
 
+**Revision:** 1
+**Last modified:** 2026-12-04T16:17:32Z
+
 | Field | Value |
 |---|---|
 | Reviewer | independent subagent, not the author (§11.4.142, §11.4.240) |

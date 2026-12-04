@@ -1,5 +1,8 @@
 # Round 13 mutants
 
+**Revision:** 1
+**Last modified:** 2026-12-04T16:17:32Z
+
 Every mutant is built by `tools/mkmut13.py.txt` as a copy of `scripts/jev` (or of `scripts/validation`) with ONE exact
 substitution, matched exactly once (the build refuses any other match count). The reviewer's mutants (R0x, RCTRL, CMR1
 to CMR4) use the reviewer's substitution text. Producer mutants run through `tools/mutrun13.sh.txt` (suites in order,

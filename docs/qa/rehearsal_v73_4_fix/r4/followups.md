@@ -1,5 +1,8 @@
 # CON-423 r4: proposed follow-ups (not filed)
 
+**Revision:** 1
+**Last modified:** 2026-12-04T16:17:32Z
+
 Nothing below was filed (brief: no follow-up without a section 11.4.214 dedupe). Each entry names the dedupe check
 that was run against `docs/workable_items.db` of this checkout and the proposal. The lander decides.
 

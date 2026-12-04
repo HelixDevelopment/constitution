@@ -1,4 +1,8 @@
 # Jev activation — WORK_LOG
+
+**Revision:** 1
+**Last modified:** 2026-12-04T16:17:32Z
+
 - 23:50 Round-1 hotfix review NO-GO -> fixed (uncommitted, claude_toolkit); round-2 Opus review running; full toolkit re-run in progress (~/.cache/claude-tmp/hotfix-rerun1.txt).
 - 23:50 update.sh (wt-update d6233859) review NO-GO -> fixer running.
 - 23:50 setup.sh (wt-setup eb77427c) reviewer running; mutation-runner control failed (60/2).

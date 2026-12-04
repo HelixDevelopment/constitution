@@ -1,5 +1,8 @@
 # Candidate tracker items found while fixing NEW-1..NEW-5 (PREPARED, NOT REGISTERED)
 
+**Revision:** 1
+**Last modified:** 2026-12-04T16:17:32Z
+
 Mint ids via the workable-items engine (next free CON-312+ after fix227 lands). Do not hand-edit the DB.
 Placeholder trailer used on the fix commit: `Roadmap-Item: CON-PENDING-RETEST`.
 Work dir of the fixer: path in <scratchpad>/rtfix_dir.txt (logs under o/).

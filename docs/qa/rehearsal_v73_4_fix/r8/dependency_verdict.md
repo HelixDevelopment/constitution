@@ -1,5 +1,8 @@
 # Dependency-existence verdicts: markdown-it-py and ICU (CON-PENDINGpvl8 r8, section 11.4.270)
 
+**Revision:** 1
+**Last modified:** 2026-12-04T16:17:32Z
+
 | Field | Value |
 |---|---|
 | Revision | 1 |

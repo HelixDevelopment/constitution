@@ -1,5 +1,8 @@
 # CON-046 review, round 5 of 5 (final round of the 11.4.276(G) budget): vehicle/con046
 
+**Revision:** 1
+**Last modified:** 2026-12-04T16:17:32Z
+
 | Field | Value |
 |---|---|
 | Subject | bundle `con046_r5.bundle`, range ecfe432..vehicle/con046, head 870ddf24b5c3efdfde49d84654ef6872db0e0e7a |

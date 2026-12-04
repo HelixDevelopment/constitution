@@ -1,5 +1,8 @@
 # CON-423 r5: evidence table
 
+**Revision:** 1
+**Last modified:** 2026-12-04T16:17:32Z
+
 All runs were made on 2026-11-16 in a scratch clone on one host, Python 3.14.4, Unicode 16.0.0, pandoc 3.11, on
 commit 8a546620 (the evidence commit adds only this directory). Evidence class: gate-logic, PROVISIONAL
 (section 11.4.289(C)(2)). Every number below was read from the file named in its row. Logs name scratch paths

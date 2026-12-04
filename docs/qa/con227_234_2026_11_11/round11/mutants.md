@@ -1,5 +1,8 @@
 # CON-234 round 11: mutant table
 
+**Revision:** 1
+**Last modified:** 2026-12-04T16:17:32Z
+
 Where the results come from: `tests/release/test_release_tooling_mutations.sh`, the partial full run in
 `mutations_full_partial.txt` (this directory; the run was still going at commit time, see §5). The harness applies each mutant to a scratch copy of the tree and runs
 the suite that owns the mutated file:

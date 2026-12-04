@@ -1,5 +1,8 @@
 # Cross-Project Forensics — Corpus 3: `helix_code` (+ 224 recursive submodules)
 
+**Revision:** 1
+**Last modified:** 2026-12-04T16:17:32Z
+
 | Field | Value |
 |---|---|
 | Revision | 2 |

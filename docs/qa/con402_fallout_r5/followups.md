@@ -1,5 +1,8 @@
 # CON-402 audit fallout, round 5: follow-up items and honest boundaries
 
+**Revision:** 1
+**Last modified:** 2026-12-04T16:17:32Z
+
 Status: PROVISIONAL. Every item below is a placeholder for the tracker; NO id is minted here (the lander files them
 after the section 11.4.214 dedupe). Evidence class: gate-logic (hermetic tests of two censuses and a differential test
 against the bash and Python interpreters), host-only, not a live product run (section 11.4.289(I)). This file

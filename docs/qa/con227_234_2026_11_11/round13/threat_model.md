@@ -1,5 +1,8 @@
 # CON-234 class, round 13: the network-spawn gate as a byte pin plus a positive-shape analyser
 
+**Revision:** 1
+**Last modified:** 2026-12-04T16:17:32Z
+
 | Field | Value |
 |---|---|
 | Round | 13, past `R_max` under the standing operator decision of 2026-11-11 (continue until GO; each round past 5 structural, with a fresh fixer and a fresh reviewer) |

@@ -1,5 +1,8 @@
 # Independent §11.4.142 / §11.4.209 review: fu_a bundle (follow-ups CON-159, CON-160, CON-161, CON-162)
 
+**Revision:** 1
+**Last modified:** 2026-12-04T16:17:32Z
+
 | Field | Value |
 |---|---|
 | Bundle | `fu_a.bundle`, sha256 `cf9c8ebbab32d43e8ea476419dfe6c451a911681a42e7375a183ee9114bc11c8` (measured, matches). Head `bdf7a135`, 5 commits on `fc57ad0c`. Prerequisite `fc57ad0c` fetched from `github_helixdevelopment` (`git@github.com:HelixDevelopment/constitution.git`); `git bundle verify` then OK. The bundle's only ref is `HEAD` (not a `vehicle/fu-a` branch name); I fetched it as local branch `fu_a`. |

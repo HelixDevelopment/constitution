@@ -1,5 +1,8 @@
 # Tracked item draft: CON-PENDING-O6-1 (no id minted; the lander assigns one)
 
+**Revision:** 1
+**Last modified:** 2026-12-04T16:17:32Z
+
 - Type: Bug. Status: Queued. Reproduction: none — UNREPRODUCED. Investigation: not-started.
 - Title: intermittent failure of `tests/jev/test_review_fixes_r2.sh` P2 (bootstrap row), root cause UNKNOWN.
 - What: P2 failed once in a full run during round 6; it has not been seen again. Round 7 added an instrument

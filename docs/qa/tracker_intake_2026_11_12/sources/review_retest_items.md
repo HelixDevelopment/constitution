@@ -1,5 +1,8 @@
 # Independent review: retest-failure-items vehicle (NEW-1..NEW-4)
 
+**Revision:** 1
+**Last modified:** 2026-12-04T16:17:32Z
+
 | Field | Value |
 |---|---|
 | Artifact | rtfix_bundle.aUWK/retest_new1-4.bundle, sha256 4fc7f43c...b6da6fd (checked, matches) |

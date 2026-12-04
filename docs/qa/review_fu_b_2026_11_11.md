@@ -1,5 +1,8 @@
 # Independent review: follow-up bundle fu_b (CON-184, CON-185, CON-183, CON-102 M6 partial)
 
+**Revision:** 1
+**Last modified:** 2026-12-04T16:17:32Z
+
 Reviewer: fresh subagent, model Claude Opus 5.5 (claude-opus-5-5). Effort: not verifiable from inside the dispatch (§11.4.231(F.2)).
 Date: 2026-11-11. Scratch clone: `.../74ce2b36-.../scratchpad/rev_fu_b/constitution` (live checkout untouched; no push, no tag).
 

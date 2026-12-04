@@ -1,5 +1,8 @@
 # Independent review: follow-up bundle fu_c (CON-186..CON-191) on main fc57ad0c
 
+**Revision:** 1
+**Last modified:** 2026-12-04T16:17:32Z
+
 Reviewer: a fresh independent subagent, not the author (§11.4.142 / §11.4.209 / §11.4.194(6)). Model: Opus 5.5, as the harness reports it. Effort: not reported to me, so I cannot verify it (§11.4.231(F.2)).
 
 How I worked: I cloned `git@github.com:HelixDevelopment/constitution.git` (origin/main = fc57ad0c) into

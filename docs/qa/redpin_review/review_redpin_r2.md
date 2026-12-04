@@ -1,5 +1,8 @@
 # Independent review: vehicle/redpin, round 2 of 5
 
+**Revision:** 1
+**Last modified:** 2026-12-04T16:17:32Z
+
 | Field | Value |
 |---|---|
 | Subject | vehicle/redpin head `ce775c90779b11776df1f22c104481a477954e90`: `2ca4d1b` (round 1), `d0b4527` (merge of main `7f72395`), `e2bc751` (round-2 fix), `74ec842`, `ce775c9` (tracker CON-064/065) |

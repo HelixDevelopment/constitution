@@ -1,5 +1,8 @@
 # Independent review: CON-046 round 8 (CON-146), CM-SUBMODULE-PIN-NOT-DOWNGRADED
 
+**Revision:** 1
+**Last modified:** 2026-12-04T16:17:32Z
+
 | Field | Value |
 |---|---|
 | Subject | `scripts/gates/cm_submodule_pin_not_downgraded.sh`, its hook `scripts/hooks/pre-commit-submodule-pin-not-downgraded`, the mutation test, member generator, inventory and `members_eq.tsv` |

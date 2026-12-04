@@ -1,5 +1,8 @@
 # Landing-path class inventory (CON-443, §11.4.276(C)) — 2026-11-16
 
+**Revision:** 1
+**Last modified:** 2026-12-04T16:17:32Z
+
 Class: every path that moves `main` on an upstream of THIS repository. Required step set: the
 derived-file drift checks of `scripts/release/lib/landing_drift_checks.sh` (README badge row
 `compute_badges.sh --check`, env-read allowlist `cm_gate_env_reads_allowlisted.sh`) on the landing

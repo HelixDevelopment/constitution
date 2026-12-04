@@ -1,5 +1,8 @@
 # Review round 2: manifest-triage vehicle, fix round 2
 
+**Revision:** 1
+**Last modified:** 2026-12-04T16:17:32Z
+
 | Field | Value |
 |---|---|
 | Review | independent, §11.4.209 / §11.4.142, round 2 of max 5 (§11.4.276(G)) |

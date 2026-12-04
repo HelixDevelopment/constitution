@@ -1,5 +1,8 @@
 # Independent review: fixu landing (3bd34494, e6b16598, 2e8cfb90)
 
+**Revision:** 1
+**Last modified:** 2026-12-04T16:17:32Z
+
 Reviewer: independent subagent (not the author), §11.4.142 / §11.4.209. Model: Opus 5.5 per the harness.
 Effort: not reported to me and not verifiable (§11.4.231(F.2)).
 Method: fresh clone of `git@github.com:HelixDevelopment/HelixConstitution.git` in my own scratchpad

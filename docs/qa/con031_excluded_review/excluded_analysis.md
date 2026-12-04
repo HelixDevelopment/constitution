@@ -1,5 +1,8 @@
 # CON-031 full-suite excluded list: investigation (2026-11-05)
 
+**Revision:** 1
+**Last modified:** 2026-12-04T16:17:32Z
+
 > Archived 2026-11-05 at the landing of vehicle/con031-excluded on main, copied unchanged from the session scratchpad except for bracketed corrections marked "corrected at landing". Local scratch paths in the text are not part of the repository. Item ids in this file are the vehicle ids; on main they are: CON-064/CON-070 -> CON-083, CON-065/CON-071 -> CON-084, CON-066/CON-072 -> CON-085, CON-067/CON-073 -> CON-086; follow-ups FU-1 -> CON-087, FU-2 -> CON-088, FU-3 -> CON-089, FU-4 -> CON-090, X2 -> CON-091.
 
 Investigator: AI (Claude Opus 5.5), read-only on the real repository. Work clones under

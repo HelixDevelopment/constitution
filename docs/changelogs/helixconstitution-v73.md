@@ -1,7 +1,7 @@
 # Release log — helixconstitution-v73
 
 **Revision:** 1
-**Last modified:** 2026-10-31T20:23:38+01:00
+**Last modified:** 2026-10-31T19:23:38Z
 
 > Generated from git history by `scripts/release/release_changelog.py` — never typed by hand.
 

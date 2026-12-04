@@ -1,5 +1,8 @@
 # CON-423 r4: class definition and member inventory, revision 2
 
+**Revision:** 1
+**Last modified:** 2026-12-04T16:17:32Z
+
 | Field | Value |
 |---|---|
 | Item | CON-423 (placeholder id; the lander re-mints) |

@@ -1,5 +1,8 @@
 # CON-234 class, round 8 (structural): exact allow-list with value checks, closed descriptors, no re-exec loop
 
+**Revision:** 1
+**Last modified:** 2026-12-04T16:17:32Z
+
 | Field | Value |
 |---|---|
 | Item | CON-234 (credential text in external-command output and process state), with CON-227..233 touched; vehicle `vehicle/fix227-r8` |

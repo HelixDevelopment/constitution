@@ -1,5 +1,8 @@
 # Lock-timeout sweep census, jev-place.sh, round 12
 
+**Revision:** 1
+**Last modified:** 2026-12-04T16:17:32Z
+
 | Field | Value |
 |---|---|
 | Finding | R11-G (review_jev_r11.md): reviewer mutant X06 survived every suite, because no row timed out the lock on the record step of a stop |

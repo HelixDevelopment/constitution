@@ -1,5 +1,8 @@
 # Draft tracked item: ages on wall time where no monotonic source exists (round 9, R8-6 residue)
 
+**Revision:** 1
+**Last modified:** 2026-12-04T16:17:32Z
+
 | Field | Value |
 |---|---|
 | Type | Task |

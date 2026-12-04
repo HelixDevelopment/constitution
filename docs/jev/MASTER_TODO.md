@@ -1,5 +1,8 @@
 # Jev activation — MASTER_TODO
 
+**Revision:** 1
+**Last modified:** 2026-12-04T16:17:32Z
+
 Revision 1 · 2026-12-01 · owner: conductor (Claude, Sonnet 5.5) · status: ACTIVE
 
 Goal: the decision layer is actively used (TypeSafe primary), calibrated, reported, token-saving.

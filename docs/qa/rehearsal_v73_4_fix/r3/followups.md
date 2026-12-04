@@ -1,5 +1,8 @@
 # CON-423 r3: follow-ups and operator questions (nothing here is filed; section 11.4.214 dedupe first)
 
+**Revision:** 1
+**Last modified:** 2026-12-04T16:17:32Z
+
 ## I1 (review r2 info): forge/lib/credentials.sh token shape without LC_ALL=C
 
 The reviewer measured that the token-shape check in `forge/lib/credentials.sh` has no `LC_ALL=C`, so in a UTF-8

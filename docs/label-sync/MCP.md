@@ -1,5 +1,8 @@
 # label-sync MCP server (`label-mcp`)
 
+**Revision:** 1
+**Last modified:** 2026-12-04T16:17:32Z
+
 | Field | Value |
 |---|---|
 | Document | `docs/label-sync/MCP.md` |

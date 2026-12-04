@@ -1,5 +1,8 @@
 # Class inventory, round 6 (CON-PENDING-SYNC-UPSTREAMS)
 
+**Revision:** 1
+**Last modified:** 2026-12-04T16:17:32Z
+
 Two classes are named and enumerated in full (§11.4.276(C)). Each member names the test or mutant that holds it.
 Evidence class: PROVISIONAL, gate-logic class (hermetic local repositories, no network, §11.4.289(C)(2)).
 

@@ -1,5 +1,8 @@
 # Follow-up drafts (not filed; for the conductor to file through the workable-items engine)
 
+**Revision:** 1
+**Last modified:** 2026-12-04T16:17:32Z
+
 ## FU-1 (Task, nit): hi_lock_pid / up_lock_pid check-then-open race (review F-6)
 - What: `[ -f "$f" ] && [ ! -L "$f" ]` and `timeout 5 head -c 20 -- "$f"` are separate steps; a lock path swapped
   for a symlink to /dev/tty between them would make head read the terminal, and uutils timeout would then hang.

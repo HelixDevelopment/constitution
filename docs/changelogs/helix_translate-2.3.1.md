@@ -1,7 +1,7 @@
 # Release log — helix_translate-2.3.1
 
 **Revision:** 1
-**Last modified:** 2026-06-15T22:11:59+03:00
+**Last modified:** 2026-06-15T19:11:59Z
 
 > Generated from git history by `scripts/release/release_changelog.py` — never typed by hand.
 

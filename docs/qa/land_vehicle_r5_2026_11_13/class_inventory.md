@@ -1,5 +1,8 @@
 # land_vehicle.sh round 5: class inventory
 
+**Revision:** 1
+**Last modified:** 2026-12-04T16:17:32Z
+
 | Field | Value |
 |---|---|
 | Created | 2026-11-14 |

@@ -1,5 +1,8 @@
 # Round-11 mutants
 
+**Revision:** 1
+**Last modified:** 2026-12-04T16:17:32Z
+
 Evidence class: gate-logic / PROVISIONAL. Generator `tools/mkmut_r11.py` (the round-10 reviewer generator
 `mkmut_r10rev.py` with its substitutions re-anchored on the round-11 file, plus the fixer mutants W01 to W09).
 Each mutant is a full copy of `scripts/jev` with one exact-once substitution on the T_START-frozen base. Each runs

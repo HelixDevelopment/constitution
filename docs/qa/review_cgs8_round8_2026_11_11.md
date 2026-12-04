@@ -1,5 +1,8 @@
 # Independent review, full-suite fix vehicle, round 8 (sections 11.4.142 / 11.4.209)
 
+**Revision:** 1
+**Last modified:** 2026-12-04T16:17:32Z
+
 | Field | Value |
 |---|---|
 | Subject | bundle `cgs8/fullsuite_fixes_r8.bundle` (sha256 bf489eac058b9569f1a477a6efdd1e07457ee03f9bcf4d39f2a393b908328ad5, I computed it), head `4118f145` on `4fab8014` |

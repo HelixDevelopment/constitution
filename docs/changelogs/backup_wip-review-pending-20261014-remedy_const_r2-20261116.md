@@ -1,7 +1,7 @@
 # Release log — backup/wip-review-pending-20261014-remedy_const_r2-20261116
 
 **Revision:** 1
-**Last modified:** 2026-10-14T14:14:07+05:00
+**Last modified:** 2026-10-14T09:14:07Z
 
 > Generated from git history by `scripts/release/release_changelog.py` — never typed by hand.
 

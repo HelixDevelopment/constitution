@@ -1,4 +1,8 @@
 # CON-030 vehicle report
+
+**Revision:** 1
+**Last modified:** 2026-12-04T16:17:32Z
+
 Vehicle: /home/milosvasic/.cache/claude-tmp/con030v.xJXMAR/c  branch vehicle/con030  HEAD da9d4253c40a75ea1c4d2d2b8176933221616150 (parent main ef18fea)
 Bundle: /home/milosvasic/.cache/claude-tmp/claude-1000/-home-milosvasic-Projects-constitution/013b6b97-2330-9750-4ee5-95de77324e46/scratchpad/../con030.bundle (ef18fea..vehicle/con030, 1 commit). Not pushed.
 Files: scripts/full_suite/run_full_suite.py, tests/test_run_full_suite.sh, tests/test_run_full_suite_mutations.sh (3 files, +91/-10).

@@ -1,5 +1,8 @@
 # CON-234 class, round 11: one spawn wrapper for every network child, the SendEnv reader removed
 
+**Revision:** 1
+**Last modified:** 2026-12-04T16:17:32Z
+
 | Field | Value |
 |---|---|
 | Item | CON-234 (credential text in external-command output and process state), with CON-227..233 touched; vehicle `vehicle/fix227-r11` |

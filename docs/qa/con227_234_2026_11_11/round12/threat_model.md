@@ -1,5 +1,8 @@
 # CON-234 class, round 12: the network-spawn gate becomes default-deny by syntax
 
+**Revision:** 1
+**Last modified:** 2026-12-04T16:17:32Z
+
 | Field | Value |
 |---|---|
 | Round | 12, past `R_max` under the standing operator decision of 2026-11-11 (continue until GO); fresh fixer instance |

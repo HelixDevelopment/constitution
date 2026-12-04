@@ -1,5 +1,8 @@
 # Calibration status file — the one shared schema
 
+**Revision:** 1
+**Last modified:** 2026-12-04T16:17:32Z
+
 | Field | Value |
 |---|---|
 | Revision | 1 |

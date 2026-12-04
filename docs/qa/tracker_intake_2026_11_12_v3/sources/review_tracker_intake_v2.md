@@ -1,5 +1,8 @@
 # Independent review, round 2: tracker-intake vehicle (head 63f80e52 on 1a307322, base 02c10935)
 
+**Revision:** 1
+**Last modified:** 2026-12-04T16:17:32Z
+
 Reviewer: a fresh independent subagent, Opus 5.5. Effort cannot be set or read on this dispatch path (§11.4.231(F.2)), so no effort level is claimed. The live checkout was not touched: no fetch, no read of its git state.
 
 - Work dir: `rev_trackintake_v2.Q8Lr/` under the scratchpad. The clone is named `constitution`, was made from the bundle, and is on `tiv2`.

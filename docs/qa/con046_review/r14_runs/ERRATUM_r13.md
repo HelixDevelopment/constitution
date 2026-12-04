@@ -1,5 +1,8 @@
 # CON-046 round 14: erratum to the round-13 evidence (append-only)
 
+**Revision:** 1
+**Last modified:** 2026-12-04T16:17:32Z
+
 Review r13 finding R13-8 asked for corrections to be appended rather than edited in place (§11.4.268). This round
 follows that: no file under `r13_runs/` or an earlier `rN_runs/` is changed. Each correction below names the round-13
 statement, what was wrong with it, and where the round-14 evidence is.

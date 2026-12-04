@@ -1,5 +1,8 @@
 # Follow-up draft: K8 N2 accepts the loop-guard mutant B2 under a soft descriptor limit of 1024
 
+**Revision:** 1
+**Last modified:** 2026-12-04T16:17:32Z
+
 | Field | Value |
 |---|---|
 | Status | DRAFT follow-up (Type Task, test-instrumentation; §11.4.276(G.2), §11.4.261). Not yet minted in the tracker database: this vehicle is a scratch clone; the item is minted at the landing on `main` (§11.4.214: link it to CON-234, never a second id for the same weakness) |

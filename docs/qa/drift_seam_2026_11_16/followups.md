@@ -1,5 +1,8 @@
 # Follow-ups proposed by the drift-seam fix (2026-11-16)
 
+**Revision:** 1
+**Last modified:** 2026-12-04T16:17:32Z
+
 Placeholders only (`CON-PENDING-*`); the lander re-mints them through the engine (§11.4.202,
 §11.4.214). Dedupe was done against `docs/workable_items.db` at cc51c320 (searches on title for
 tripwire, third_party, superspec, badge, allowlist, drift).

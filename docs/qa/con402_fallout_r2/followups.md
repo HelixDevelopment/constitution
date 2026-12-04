@@ -1,5 +1,8 @@
 # CON-402 audit fallout, round 2: follow-up items and honest boundaries
 
+**Revision:** 1
+**Last modified:** 2026-12-04T16:17:32Z
+
 Status: PROVISIONAL. Every item below is a placeholder for the tracker (no id minted here). Evidence class:
 gate-logic (hermetic tests of a census and of test layers), not a live product run.
 

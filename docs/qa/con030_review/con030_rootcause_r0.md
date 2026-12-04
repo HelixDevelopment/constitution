@@ -1,5 +1,8 @@
 # CON-030 root cause (read-only investigation, 11.4.102 / 11.4.292)
 
+**Revision:** 1
+**Last modified:** 2026-12-04T16:17:32Z
+
 NOTE: the runner is Python. scripts/run_full_suite.sh is a thin wrapper; the code is
 scripts/full_suite/run_full_suite.py (identical sub_paths on main, vehicle/con023 and the wip branches).
 

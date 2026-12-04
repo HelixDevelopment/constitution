@@ -1,5 +1,8 @@
 # Class inventory, round 2 (CON-339, restore-created-at)
 
+**Revision:** 1
+**Last modified:** 2026-12-04T16:17:32Z
+
 | Field | Value |
 |---|---|
 | Revision | 3 (round 4: status line updated; round 3 and round 4 described in `../round3/README.md` and `../round4/README.md`) |

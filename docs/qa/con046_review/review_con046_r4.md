@@ -1,5 +1,8 @@
 # Independent re-review, CON-046 round 4 (structural), vehicle/con046
 
+**Revision:** 1
+**Last modified:** 2026-12-04T16:17:32Z
+
 | Field | Value |
 |---|---|
 | Reviewed head | 93de0fef4f0563402dd12b00a156e85cbdbcaf44 (parent 0b79d0c); file sha256 equal to the author's `final_sha256.txt` (gate 2e4239a1…, test a619655a…, hook ff0433bf…) |
