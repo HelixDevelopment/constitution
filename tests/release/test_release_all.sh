@@ -21,6 +21,9 @@ SRC="$REPO/scripts/release/release_all.sh"
 
 W="$(mktemp -d "${TMPDIR:-/tmp}/release-all-test.XXXXXX")" || exit 1
 trap 'rm -rf "${W:?}"' EXIT
+# A test must never be able to reach a real release platform. An empty HOME hides ~/api_keys.sh, so every
+# publisher reports SKIP (absent token) instead of creating a release on a live repository.
+export HOME="$W/home"; mkdir -p "$HOME"
 PASS=0; FAIL=0
 ok()  { PASS=$((PASS+1)); printf 'PASS %s\n' "$1"; }
 bad() { FAIL=$((FAIL+1)); printf 'FAIL %s\n' "$1"; }
@@ -337,6 +340,91 @@ else
     say_skip() { :; }
     ok "answering 'n' abort proven via the no-tty path (script(1) unavailable for a pty test)"
 fi
+
+
+# --- handover must open the cycle AFTER the released version (§11.4.230(F.4)) ---------------
+# The review found this blocking: phase 3 wrote "development toward <released version>", so the handover
+# named the version it had just released and phase 8 then found that heading and did nothing. A release
+# that opens a cycle pointing at itself leaves the next cycle with no name at all.
+F9="$W/f9"; mkfix "$F9" "helixconstitution-v73.5"
+out9="$(cd "$F9" && bash scripts/release/release_all.sh --release --yes --no-publish 2>&1)"; rc9=$?
+check "a real (no-publish) release completes in the fixture" "$rc9" "0"
+case "$out9" in
+    *"RELEASE COMPLETE"*) ok "a successful release reports RELEASE COMPLETE" ;;
+    *) bad "a successful release did not report completion" ;;
+esac
+if ( cd "$F9" && git rev-parse -q --verify refs/tags/helixconstitution-v73.6 >/dev/null ); then
+    ok "the release created the derived tag"
+else bad "the release did not create the derived tag"; fi
+clog9="$(cat "$F9/CHANGELOG.md" 2>/dev/null)"
+case "$clog9" in
+    *"## helixconstitution-v73.6 —"*) ok "the CHANGELOG entry was promoted to the released tag" ;;
+    *) bad "the CHANGELOG entry was not promoted" ;;
+esac
+case "$clog9" in
+    *"development toward helixconstitution-v73.7"*) ok "the handover opens the cycle AFTER the release (v73.7, not v73.6)" ;;
+    *"development toward helixconstitution-v73.6"*) bad "the handover names the version it just released (the blocking defect)" ;;
+    *) bad "the handover heading is missing or names an unexpected version" ;;
+esac
+# and the handover must actually be COMMITTED, not just written to the working tree
+if ( cd "$F9" && git log --oneline -1 --grep='open the helixconstitution-v73.7 cycle' | grep -q . ); then
+    ok "the handover is committed (not left dirty)"
+else bad "the handover was written but never committed"; fi
+# the release commit must exist and the tree must be clean afterwards
+check "the tree is clean after a completed release" "$(cd "$F9" && git status --porcelain | wc -l | tr -d ' ')" "0"
+
+
+# ---- review findings: each fix carries a test that FAILS without it -------------------------
+# M8 + I3: a configured base is honoured (pointed at a closed local port, so no network is touched) and the
+# blank-release guard refuses to publish a placeholder body.
+F10="$W/f10"; mkfix "$F10" "helixconstitution-v73.5"
+printf 'TAG_PREFIX=helixconstitution-v\nCHANGELOG=CHANGELOG.md\nTARGET=github|http://127.0.0.1:9|acme/thing|FIXTURE_TOKEN\n' \
+    >"$F10/config/release.conf"
+printf '# C\n\n## helixconstitution-v73.4 — 2026-11-18 — release\n\n- older\n' >"$F10/CHANGELOG.md"
+( cd "$F10" && git add -A && git commit -qm cfg ) >/dev/null 2>&1
+out10="$(cd "$F10" && FIXTURE_TOKEN=fake-token bash scripts/release/release_all.sh --publish-only --yes 2>&1)"; rc10=$?
+check "publish-only with no changelog section for the tag refuses (blank-release guard)" "$rc10" "1"
+case "$out10" in
+    *"refusing to publish a blank release"*) ok "the blank-release refusal says exactly what it refused" ;;
+    *) bad "the blank-release guard did not fire (it was dead before the review)" ;;
+esac
+
+# I5: --publish-only must ask for consent too (it publishes publicly just like a full release)
+out11="$(cd "$F7" && setsid bash scripts/release.sh --publish-only --release </dev/null 2>&1)"; rc11=$?
+check "--publish-only requires consent when there is no terminal" "$rc11" "2"
+case "$out11" in
+    *"no terminal to confirm"*) ok "--publish-only names the consent requirement" ;;
+    *) bad "--publish-only published/ran without asking for consent" ;;
+esac
+
+# I1: a failed push must NOT be reported as a complete release (§11.4.299 / §11.4.201)
+F12="$W/f12"; mkfix "$F12" "helixconstitution-v73.5"
+printf '#!/usr/bin/env bash\nexit 1\n' >"$F12/scripts/sync/push_all_upstreams.sh"; chmod +x "$F12/scripts/sync/push_all_upstreams.sh"
+out12="$(cd "$F12" && bash scripts/release/release_all.sh --release --yes --no-publish 2>&1)"; rc12=$?
+check "a failed upstream push does not complete the release" "$rc12" "1"
+case "$out12" in
+    *"RELEASE COMPLETE"*) bad "a release with a failed push was reported COMPLETE (false PASS)" ;;
+    *) ok "a failed push is never reported as RELEASE COMPLETE" ;;
+esac
+if ( cd "$F12" && git rev-parse -q --verify refs/tags/helixconstitution-v73.6 >/dev/null ); then
+    bad "a tag was created even though the push failed"
+else ok "no tag is created when the upstream push fails"; fi
+
+# M2 note: the symlink-walk bound in the engine is UNREACHABLE through execution — the kernel refuses a
+# chain longer than MAXSYMLINKS (40) with ELOOP (measured: rc 126) before any script code runs, and any
+# chain short enough to exec stays within the bound. It is kept as defence in depth and deliberately has no
+# test: an assertion that "proved" it would be asserting a code path that cannot be reached (§11.4.6).
+
+# M5: a token variable name that is not an identifier is reported, never silently "absent"
+F14="$W/f14"; mkfix "$F14" "helixconstitution-v73.5"
+printf 'TAG_PREFIX=helixconstitution-v\nCHANGELOG=CHANGELOG.md\nTARGET=codeberg|https://codeberg.org|acme/thing|bad-name\n' \
+    >"$F14/config/release.conf"
+out14="$(cd "$F14" && bash scripts/release/release_all.sh --publish-only --yes --platforms codeberg 2>&1)"
+case "$out14" in
+    *"not a valid identifier"*) ok "an invalid token variable name is reported as such" ;;
+    *"bad-name absent"*) bad "an invalid token variable name is reported as 'absent' (misleading cause)" ;;
+    *) bad "an invalid token variable name produced no explanation" ;;
+esac
 
 printf '\ntotal: PASS=%d FAIL=%d\n' "$PASS" "$FAIL"
 [ "$FAIL" -eq 0 ] && { printf 'RESULT: PASS\n'; exit 0; } || { printf 'RESULT: FAIL\n'; exit 1; }

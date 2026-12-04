@@ -21,7 +21,9 @@
 #             --no-publish      skip platform releases (commit + tag + handover only)
 #             --platforms "github gitlab codeberg m3w gitverse gitflic|all"   (default: all)
 #             --publish-only    publish an EXISTING tag; no commit, no new tag, no handover
-#             --allow-dirty     permit an uncommitted tree at tag time (off by default)
+#             --allow-dirty     permit a still-dirty tree at tag time. Rarely needed: phase 5 commits
+#                               everything first, so this only covers changes a hook or generator makes
+#                               AFTER that commit. It is NOT a way to protect uncommitted work.
 #             --conf FILE       read target/tag configuration from FILE
 #             --quiet           suppress per-step detail (errors and the summary always print)
 #             -h | --help       this text
@@ -42,7 +44,13 @@ set -uo pipefail
 # LINK. Resolve it to the real file before deriving anything, or the Constitution root would be the
 # project root and every project would be treated as the Constitution.
 SELF="${BASH_SOURCE[0]}"
+_hop=0
 while [ -L "$SELF" ]; do
+    _hop=$((_hop+1))
+    # Defence in depth, honestly bounded: a chain long enough to exceed this is refused by the KERNEL first
+    # (ELOOP, MAXSYMLINKS=40), so this branch is unreachable through execution and deliberately carries no
+    # test — a test claiming to exercise it would be a fake.
+    [ "$_hop" -le 40 ] || { printf 'release: symlink chain too long while resolving %s\n' "${BASH_SOURCE[0]}" >&2; exit 2; }
     _dir="$(cd -P "$(dirname "$SELF")" && pwd)"
     SELF="$(readlink "$SELF")"
     case "$SELF" in /*) ;; *) SELF="$_dir/$SELF" ;; esac
@@ -50,11 +58,17 @@ done
 SCRIPT_DIR="$(cd -P "$(dirname "$SELF")" && pwd)"
 CONSTITUTION_ROOT="$(cd -P "$SCRIPT_DIR/../.." && pwd)"
 
+# Per-run scratch space. Fixed /tmp/<name> payload files would collide between two concurrent releases and
+# were never cleaned up (§11.4.287). One directory per run, removed by the trap, guarded with ${VAR:?}.
+RUN_TMP="$(mktemp -d "${TMPDIR:-/tmp}/helix-release.XXXXXX")" || { printf 'release: cannot create a temp dir\n' >&2; exit 2; }
+trap 'rm -rf "${RUN_TMP:?}"' EXIT INT TERM HUP
+
 die() { printf 'release: %s\n' "$2" >&2; exit "${1:-1}"; }
 say() { [ "${QUIET:-0}" -eq 1 ] || printf '  %s\n' "$*"; }
 log() { printf '\n=== %s\n' "$*"; }
 
 # ---------------------------------------------------------------- flags
+PUSH_INCOMPLETE=0
 DO_IT=0; WANT_REAL=0; WITH_RETEST=0; PUBLISH=1; ALLOW_DIRTY=0; QUIET=0; CLASS="prerelease"; TAG=""
 PUBLISH_ONLY=0; PLATFORMS="all"; CONF=""
 
@@ -136,8 +150,17 @@ fi
 CUR_TAG="$(git tag -l "${TAG_PREFIX}[0-9]*" --sort=-v:refname 2>/dev/null | head -1)"
 [ -n "$CUR_TAG" ] || die 2 "no tag matches prefix '${TAG_PREFIX}<version>' — cannot derive the next version"
 CUR_VER="${CUR_TAG#"$TAG_PREFIX"}"
-case "$CUR_VER" in
+# A version may carry an owned pre-release group (§11.4.230(F.1)): `<release>-dev-<group>`. Rejecting that
+# shape with "does not carry the prefix" was a misleading cause — it DOES carry it; the suffix is the
+# difference — and bumping the whole string mangled it (`73.5-dev-0.0.3` -> `73.5.0.4`). Split, validate
+# each half, increment the owned half.
+VER_RELEASE="${CUR_VER%%-dev-*}"
+case "$CUR_VER" in *-dev-*) VER_DEV="${CUR_VER#*-dev-}" ;; *) VER_DEV="" ;; esac
+case "$VER_RELEASE" in
     ''|*[!0-9.]*) die 2 "tag '$CUR_TAG' does not carry the prefix '$TAG_PREFIX<version>' — refusing to guess a version" ;;
+esac
+case "$VER_DEV" in
+    *[!0-9.]*) die 2 "tag '$CUR_TAG' has a -dev- group that is not dotted digits ('$VER_DEV') — refusing to guess a version" ;;
 esac
 
 # decimal carry: every position right of the first is a single digit; 9 carries left (§11.4.151)
@@ -149,7 +172,14 @@ bump_version() {
           out=d[1]; for(j=2;j<=n;j++) out=out "." d[j]
           printf "%s", out }'
 }
-NEXT_VER="$(bump_version "$CUR_VER")"
+next_version_of() { # a version, with or without an owned -dev- group -> the next one
+    local ver="$1" rel dev
+    rel="${ver%%-dev-*}"
+    case "$ver" in *-dev-*) dev="${ver#*-dev-}" ;; *) dev="" ;; esac
+    if [ -n "$dev" ]; then printf '%s' "$rel-dev-$(bump_version "$dev")"
+    else printf '%s' "$(bump_version "$rel")"; fi
+}
+NEXT_VER="$(next_version_of "$CUR_VER")"
 [ -n "$NEXT_VER" ] || die 2 "could not compute the next version from '$CUR_VER'"
 NEXT_TAG="$TAG_PREFIX$NEXT_VER"
 
@@ -162,6 +192,16 @@ else
     [ -z "$TAG" ] && TAG="$NEXT_TAG"
     git rev-parse -q --verify "refs/tags/$TAG" >/dev/null && die 1 "tag $TAG already exists — refusing to reuse a version (§11.4.151)"
 fi
+
+# The cycle opened after this release is the version AFTER the released one. Using NEXT_TAG here was a
+# real bug: when the released tag IS the derived next tag, the "development toward" line named the version
+# just released, and the handover phase then found that heading and did nothing.
+TAG_VER="${TAG#"$TAG_PREFIX"}"
+case "$TAG_VER" in
+    ''|*[!0-9.-]*) HANDOVER_VER="$NEXT_VER" ;;   # an explicit foreign tag: fall back to the derived next
+    *)              HANDOVER_VER="$(next_version_of "$TAG_VER")" ;;
+esac
+HANDOVER_TAG="$TAG_PREFIX$HANDOVER_VER"
 
 # ---------------------------------------------------------------- targets
 # Either the config's explicit TARGET rows, or derived from the git remotes. A short name maps to the
@@ -187,6 +227,8 @@ url_host_slot() { # push-url -> "host<TAB>owner/repo" (empty when unparseable)
     rest="$(printf '%s' "$rest" | sed -E 's/^(:[0-9]+)?[:\/]//')" 
     host="${host%%:*}"
     case "$host" in ""|/*) return 0 ;; esac
+    rest="${rest%/}"                              # a trailing slash produced a slot that 404s
+    [ -n "$rest" ] || return 0
     printf '%s\t%s' "$host" "$rest"
 }
 
@@ -300,12 +342,11 @@ rec() { # platform status detail
     printf '  %s: %s %s\n' "$1" "$2" "$3"
 }
 NOTES=""
-make_notes() { # build the release notes body
-    NOTES="/tmp/release_notes_${TAG//\//_}.md"
-    printf '%s (%s) — released %s\n\n' "$TAG" "$CLASS" "$(date -u +%Y-%m-%d)" >"$NOTES"
-    local clog="$PROJECT_ROOT/$CHANGELOG_REL"
+make_notes() { # build the release notes body, then assert it says something
+    NOTES="$RUN_TMP/release_notes_${TAG//\//_}.md"
+    local body="" clog="$PROJECT_ROOT/$CHANGELOG_REL"
     if [ -f "$clog" ]; then
-        python3 - "$clog" "$TAG" >>"$NOTES" <<'PY' 2>/dev/null || true
+        body="$(python3 - "$clog" "$TAG" 2>/dev/null <<'PY'
 import re, sys
 path, tag = sys.argv[1], sys.argv[2]
 text = open(path, encoding='utf-8', errors='replace').read()
@@ -322,26 +363,33 @@ for j in range(start + 1, len(lines)):
         end = j; break
 print('\n'.join(lines[start:end]).strip())
 PY
+)" || body=""
     else
         local prev; prev="$(git tag --sort=-v:refname | sed -n '2p')"
-        printf '### Changes\n\n' >>"$NOTES"
-        if [ -n "$prev" ]; then git log --pretty='- %s' "$prev..HEAD" >>"$NOTES" 2>/dev/null || true
-        else git log --pretty='- %s' -20 >>"$NOTES" 2>/dev/null || true; fi
+        body="### Changes"
+        body="$body
+$( [ -n "$prev" ] && git log --pretty='- %s' "$prev..HEAD" 2>/dev/null || git log --pretty='- %s' -20 2>/dev/null )"
     fi
-    [ -s "$NOTES" ] || die 1 "release notes are empty — refusing to publish a blank release"
+    case "$(printf '%s' "$body" | tr -d '[:space:]')" in
+        ''|'_Nochangelogsectionfoundforthistag._')
+            die 1 "release notes are empty or a placeholder — refusing to publish a blank release body for $TAG" ;;
+    esac
+    printf '%s (%s) — released %s\n\n%s\n' "$TAG" "$CLASS" "$(date -u +%Y-%m-%d)" "$body" >"$NOTES"
 }
 
 # ---------------------------------------------------------------- GitHub (gh, then REST fallback)
-publish_github() { # slot
-    local slot="$1" tok used_gh=0
-    tok="${GITHUB_TOKEN_PR_WRITE:-${GITHUB_TOKEN:-}}"
+publish_github() { # base slot tokenvar
+    local base="${1:-https://api.github.com}" slot="$2" var="${3:-GITHUB_TOKEN_PR_WRITE}" tok used_gh=0
+    tok="${!var:-}"
+    # the documented GitHub variable may fall back to the older name, but only for the DEFAULT variable
+    if [ -z "$tok" ] && [ "$var" = "GITHUB_TOKEN_PR_WRITE" ]; then tok="${GITHUB_TOKEN:-}"; fi
     [ -n "$tok" ] || { rec "github:$slot" SKIP "GITHUB_TOKEN_PR_WRITE/GITHUB_TOKEN absent"; return; }
     if [ "$DO_IT" -eq 1 ]; then
         make_notes
         if command -v gh >/dev/null; then
             if GH_TOKEN="$tok" gh release create "$TAG" --repo "$slot" --title "$TAG" \
                    --notes-file "$NOTES" $( [ "$CLASS" = prerelease ] && printf '%s' '--prerelease' ) \
-                   >/tmp/gh_release.log 2>&1; then
+                   >"$RUN_TMP"/gh_release.log 2>&1; then
                 rec "github:$slot" PASS "(gh)"; return
             fi
             used_gh=1
@@ -355,19 +403,19 @@ print(json.dumps({"tag_name": tag, "name": tag, "body": open(notes).read(),
                   "prerelease": cls == 'prerelease', "draft": False}))
 PY
 )"
-        code="$(printf '%s' "$body" | curl -sS -o /tmp/gh_rest.json -w '%{http_code}' -X POST \
+        code="$(printf '%s' "$body" | curl -sS -o "$RUN_TMP"/gh_rest.json -w '%{http_code}' -X POST \
             -H "Authorization: Bearer $tok" -H 'Accept: application/vnd.github+json' \
             -H 'Content-Type: application/json' --data-binary @- \
-            "https://api.github.com/repos/$slot/releases")"
+            "${base%/}/repos/$slot/releases")"
         case "$code" in
             201|200) rec "github:$slot" PASS "(REST)" ;;
-            422|409) if grep -qi 'already_exists' /tmp/gh_rest.json; then
+            422|409) if grep -qi 'already_exists' "$RUN_TMP"/gh_rest.json; then
                          rec "github:$slot" SKIP "already exists (HTTP $code) — idempotent re-run"
                      else
-                         rec "github:$slot" FAIL "HTTP $code: $(head -c 160 /tmp/gh_rest.json | tr -d '\n')"
+                         rec "github:$slot" FAIL "HTTP $code: $(head -c 160 "$RUN_TMP"/gh_rest.json | tr -d '\n')"
                      fi ;;
-            401|403) rec "github:$slot" FAIL "HTTP $code: $(head -c 160 /tmp/gh_rest.json | tr -d '\n')" ;;
-            *)       rec "github:$slot" FAIL "HTTP $code: $(head -c 160 /tmp/gh_rest.json | tr -d '\n')" ;;
+            401|403) rec "github:$slot" FAIL "HTTP $code: $(head -c 160 "$RUN_TMP"/gh_rest.json | tr -d '\n')" ;;
+            *)       rec "github:$slot" FAIL "HTTP $code: $(head -c 160 "$RUN_TMP"/gh_rest.json | tr -d '\n')" ;;
         esac
         [ "$used_gh" -eq 1 ] && say "(gh failed; used the REST fallback)"
     else
@@ -376,32 +424,32 @@ PY
 }
 
 # ---------------------------------------------------------------- GitLab (glab, then REST fallback)
-publish_gitlab() { # slot (group/project, encoded here)
-    local slot="$1" tok enc
-    tok="${GITLAB_TOKEN:-}"
+publish_gitlab() { # base slot tokenvar (group/project, encoded here)
+    local base="${1:-https://gitlab.com}" slot="$2" var="${3:-GITLAB_TOKEN}" tok enc
+    tok="${!var:-}"
     [ -n "$tok" ] || { rec "gitlab:$slot" SKIP "GITLAB_TOKEN absent"; return; }
     enc="$(printf '%s' "$slot" | sed 's|/|%2F|g')"
     if [ "$DO_IT" -eq 1 ]; then
         make_notes
         local code
-        python3 - "$TAG" "$NOTES" "$CLASS" >/tmp/gl_payload.json <<'PY'
+        python3 - "$TAG" "$NOTES" "$CLASS" >"$RUN_TMP"/gl_payload.json <<'PY'
 import json, sys
 tag, notes, cls = sys.argv[1], sys.argv[2], sys.argv[3]
 print(json.dumps({"name": tag, "tag_name": tag, "description": open(notes).read()}))
 PY
-        code="$(curl -sS -o /tmp/gl_resp.json -w '%{http_code}' -X POST \
+        code="$(curl -sS -o "$RUN_TMP"/gl_resp.json -w '%{http_code}' -X POST \
             -H "PRIVATE-TOKEN: $tok" -H 'Content-Type: application/json' \
-            --data-binary @/tmp/gl_payload.json \
-            "https://gitlab.com/api/v4/projects/$enc/releases")"
+            --data-binary @"$RUN_TMP"/gl_payload.json \
+            "${base%/}/api/v4/projects/$enc/releases")"
         case "$code" in
             201|200) rec "gitlab:$slot" PASS "(HTTP $code)" ;;
             409)     rec "gitlab:$slot" SKIP "already exists (409)" ;;
-            400)     if grep -qi 'already exists' /tmp/gl_resp.json; then
+            400)     if grep -qi 'already exists' "$RUN_TMP"/gl_resp.json; then
                          rec "gitlab:$slot" SKIP "already exists (400)"
                      else
-                         rec "gitlab:$slot" FAIL "HTTP 400: $(head -c 160 /tmp/gl_resp.json | tr -d '\n')"
+                         rec "gitlab:$slot" FAIL "HTTP 400: $(head -c 160 "$RUN_TMP"/gl_resp.json | tr -d '\n')"
                      fi ;;
-            *)       rec "gitlab:$slot" FAIL "HTTP $code: $(head -c 160 /tmp/gl_resp.json | tr -d '\n')" ;;
+            *)       rec "gitlab:$slot" FAIL "HTTP $code: $(head -c 160 "$RUN_TMP"/gl_resp.json | tr -d '\n')" ;;
         esac
     else
         say "[dry-run] POST https://gitlab.com/api/v4/projects/$enc/releases (PRIVATE-TOKEN=***)"
@@ -411,25 +459,29 @@ PY
 # ---------------------------------------------------------------- Gitea-family (codeberg, m3w)
 publish_gitea() { # name base slot tokenvar
     local name="$1" base="$2" slot="$3" var="$4"
-    local tok; tok="$(eval printf '%s' "\${$var:-}")"
+    local tok=""
+    case "$var" in
+        ''|*[!A-Za-z0-9_]*) rec "$name" SKIP "token variable name '$var' is not a valid identifier"; return ;;
+        *) tok="${!var:-}" ;;
+    esac
     [ -n "$tok" ] || { rec "$name" SKIP "$var absent"; return; }
     if [ "$DO_IT" -eq 1 ]; then
         make_notes
-        python3 - "$TAG" "$NOTES" "$CLASS" >/tmp/gitea_payload.json <<'PY'
+        python3 - "$TAG" "$NOTES" "$CLASS" >"$RUN_TMP"/gitea_payload.json <<'PY'
 import json, sys
 tag, notes, cls = sys.argv[1], sys.argv[2], sys.argv[3]
 print(json.dumps({"tag_name": tag, "name": tag, "body": open(notes).read(),
                   "prerelease": cls == 'prerelease'}))
 PY
         local code
-        code="$(curl -sS -o /tmp/gitea_resp.json -w '%{http_code}' -X POST \
+        code="$(curl -sS -o "$RUN_TMP"/gitea_resp.json -w '%{http_code}' -X POST \
             -H "Authorization: token $tok" -H 'Content-Type: application/json' \
-            --data-binary @/tmp/gitea_payload.json "$base/api/v1/repos/$slot/releases")"
+            --data-binary @"$RUN_TMP"/gitea_payload.json "$base/api/v1/repos/$slot/releases")"
         case "$code" in
             201|200) rec "$name" PASS "(HTTP $code)" ;;
             409)     rec "$name" SKIP "already exists (409)" ;;
-            403)     rec "$name" FAIL "HTTP 403: $(head -c 160 /tmp/gitea_resp.json | tr -d '\n')" ;;
-            *)       rec "$name" FAIL "HTTP $code: $(head -c 160 /tmp/gitea_resp.json | tr -d '\n')" ;;
+            403)     rec "$name" FAIL "HTTP 403: $(head -c 160 "$RUN_TMP"/gitea_resp.json | tr -d '\n')" ;;
+            *)       rec "$name" FAIL "HTTP $code: $(head -c 160 "$RUN_TMP"/gitea_resp.json | tr -d '\n')" ;;
         esac
     else
         say "[dry-run] POST $base/api/v1/repos/$slot/releases ($var=***)"
@@ -441,31 +493,31 @@ PY
 # POST /project/{owner}/{project}/release with {title,tagName,description,preRelease}.
 # The title is length-capped (422 error.release.title.length at 48 chars) -> the tag is the title.
 # A missing required field returns 500 NotReadablePropertyException instead of 400.
-publish_gitflic() { # slot owner/project
-    local slot="$1"
-    [ -n "${GITFLIC_TOKEN:-}" ] || { rec "gitflic:$slot" SKIP "GITFLIC_TOKEN absent"; return; }
+publish_gitflic() { # base slot owner/project tokenvar
+    local base="${1:-https://api.gitflic.ru}" slot="$2" var="${3:-GITFLIC_TOKEN}" tok="${!3:-${GITFLIC_TOKEN:-}}"
+    [ -n "$tok" ] || { rec "gitflic:$slot" SKIP "$var absent"; return; }
     if [ "$DO_IT" -eq 1 ]; then
         make_notes
-        python3 - "$TAG" "$NOTES" "$CLASS" >/tmp/gitflic_payload.json <<'PY'
+        python3 - "$TAG" "$NOTES" "$CLASS" >"$RUN_TMP"/gitflic_payload.json <<'PY'
 import json, sys
 tag, notes, cls = sys.argv[1], sys.argv[2], sys.argv[3]
 json.dump({"title": tag, "tagName": tag, "description": open(notes).read(),
-           "preRelease": cls == 'prerelease'}, open('/tmp/gitflic_payload.json', 'w'))
+           "preRelease": cls == 'prerelease'}, open('"$RUN_TMP"/gitflic_payload.json', 'w'))
 PY
         local code
-        code="$(curl -sS -o /tmp/gitflic_release.json -w '%{http_code}' -X POST \
+        code="$(curl -sS -o "$RUN_TMP"/gitflic_release.json -w '%{http_code}' -X POST \
             -H "Authorization: token $GITFLIC_TOKEN" -H 'Content-Type: application/json' \
-            --data-binary @/tmp/gitflic_payload.json \
+            --data-binary @"$RUN_TMP"/gitflic_payload.json \
             "https://api.gitflic.ru/project/$slot/release")"
         case "$code" in
             200|201) rec "gitflic:$slot" PASS "(HTTP $code)" ;;
-            422|409|500) if grep -qi 'already\|exist\|duplicate' /tmp/gitflic_release.json; then
+            422|409|500) if grep -qi 'already\|exist\|duplicate' "$RUN_TMP"/gitflic_release.json; then
                              rec "gitflic:$slot" SKIP "already exists (HTTP $code)"
                          else
-                             rec "gitflic:$slot" FAIL "HTTP $code: $(head -c 160 /tmp/gitflic_release.json | tr -d '\n')"
+                             rec "gitflic:$slot" FAIL "HTTP $code: $(head -c 160 "$RUN_TMP"/gitflic_release.json | tr -d '\n')"
                          fi ;;
             403) rec "gitflic:$slot" FAIL "HTTP 403 (token rejected: the service expects 'Authorization: token <t>')" ;;
-            *)   rec "gitflic:$slot" FAIL "HTTP $code: $(head -c 160 /tmp/gitflic_release.json | tr -d '\n')" ;;
+            *)   rec "gitflic:$slot" FAIL "HTTP $code: $(head -c 160 "$RUN_TMP"/gitflic_release.json | tr -d '\n')" ;;
         esac
     else
         say "[dry-run] POST https://api.gitflic.ru/project/$slot/release (GITFLIC_TOKEN=***)"
@@ -477,33 +529,39 @@ PY
 # Measured 2026-12-04: the gateway answers 415 UNSUPPORTED_MEDIA_TYPE to every request from this host
 # regardless of credentials — a gateway refusal, not a token problem — so the call is implemented to the
 # contract and the real answer is reported verbatim.
-publish_gitverse() { # slot owner/repo
-    local slot="$1"
-    [ -n "${GITVERSE_TOKEN:-}" ] || { rec "gitverse:$slot" SKIP "GITVERSE_TOKEN absent"; return; }
+publish_gitverse() { # base slot owner/repo tokenvar
+    local base="${1:-https://api.gitverse.ru}" slot="$2" var="${3:-GITVERSE_TOKEN}" tok="${!3:-${GITVERSE_TOKEN:-}}"
+    [ -n "$tok" ] || { rec "gitverse:$slot" SKIP "$var absent"; return; }
     if [ "$DO_IT" -eq 1 ]; then
         make_notes
-        python3 - "$TAG" "$NOTES" "$CLASS" >/tmp/gitverse_payload.json <<'PY'
+        python3 - "$TAG" "$NOTES" "$CLASS" >"$RUN_TMP"/gitverse_payload.json <<'PY'
 import json, sys
 tag, notes, cls = sys.argv[1], sys.argv[2], sys.argv[3]
 print(json.dumps({"tag_name": tag, "name": tag, "body": open(notes).read(),
                   "prerelease": cls == 'prerelease'}))
 PY
         local code
-        code="$(curl -sS -o /tmp/gitverse_release.json -w '%{http_code}' -X POST \
+        code="$(curl -sS -o "$RUN_TMP"/gitverse_release.json -w '%{http_code}' -X POST \
             -H "Authorization: Bearer $GITVERSE_TOKEN" -H 'Accept: application/json' \
-            -H 'Content-Type: application/json' --data-binary @/tmp/gitverse_payload.json \
+            -H 'Content-Type: application/json' --data-binary @"$RUN_TMP"/gitverse_payload.json \
             "https://api.gitverse.ru/repos/$slot/releases")"
         case "$code" in
             200|201) rec "gitverse:$slot" PASS "(HTTP $code)" ;;
             409|422) rec "gitverse:$slot" SKIP "already exists (HTTP $code)" ;;
             415) rec "gitverse:$slot" FAIL "HTTP 415 UNSUPPORTED_MEDIA_TYPE — the API gateway refuses this host for every request shape (not a token problem); see docs/scripts/release_all.md" ;;
-            401|403) rec "gitverse:$slot" FAIL "HTTP $code: $(head -c 160 /tmp/gitverse_release.json | tr -d '\n')" ;;
-            *) rec "gitverse:$slot" FAIL "HTTP $code: $(head -c 160 /tmp/gitverse_release.json | tr -d '\n')" ;;
+            401|403) rec "gitverse:$slot" FAIL "HTTP $code: $(head -c 160 "$RUN_TMP"/gitverse_release.json | tr -d '\n')" ;;
+            *) rec "gitverse:$slot" FAIL "HTTP $code: $(head -c 160 "$RUN_TMP"/gitverse_release.json | tr -d '\n')" ;;
         esac
     else
         say "[dry-run] POST https://api.gitverse.ru/repos/$slot/releases (GITVERSE_TOKEN=***)"
     fi
 }
+
+# Consent covers BOTH modes: a publish-only run publishes publicly just as a full release does.
+confirm_release_for_mode() { confirm_release; }
+if [ "$PUBLISH_ONLY" -eq 1 ]; then
+    confirm_release_for_mode
+fi
 
 # ---------------------------------------------------------------- phase 2..6 (skipped by --publish-only)
 if [ "$PUBLISH_ONLY" -eq 1 ]; then
@@ -514,6 +572,16 @@ else
     log "2/8 COMMIT pending work"
     if [ "$DO_IT" -eq 1 ]; then
         if [ -n "$(git status --porcelain)" ]; then
+            # What is about to be committed here is then PUSHED to every upstream and published, so the
+            # staged set is inspected first (§11.4.30). Forbidden artefacts abort the release.
+            say "pending changes to be released:"
+            git status --porcelain | sed 's/^/      /'
+            _forbidden="$(git status --porcelain | awk '{print $2}' \
+                | grep -E '(^|/)(\.env(\..*)?|id_rsa.*|.*\.(pem|key|p12|keystore)|__pycache__/|node_modules/|.*\.(log|pyc|class|so|exe))$' || true)"
+            if [ -n "$_forbidden" ]; then
+                printf '%s\n' "$_forbidden" | sed 's/^/      /' >&2
+                die 1 "refusing to commit/publish forbidden artefacts (§11.4.30): unstage them, add them to .gitignore, and re-run"
+            fi
             git add -A || die 1 "git add failed"
             git commit -q -m "chore(release): pre-release commit for $TAG" || die 1 "git commit failed"
             say "committed pending work"
@@ -528,8 +596,8 @@ else
     prep_step() { # label command...
         local label="$1"; shift
         if [ "$DO_IT" -eq 1 ]; then
-            if "$@" >/tmp/prep_step.log 2>&1; then say "$label: ok"
-            else say "$label: WARNING ($(tail -1 /tmp/prep_step.log 2>/dev/null))"; fi
+            if "$@" >"$RUN_TMP"/prep_step.log 2>&1; then say "$label: ok"
+            else say "$label: WARNING ($(tail -1 "$RUN_TMP"/prep_step.log 2>/dev/null))"; fi
         else
             say "[dry-run] $label"
         fi
@@ -538,7 +606,7 @@ else
     # without the Constitution's tooling simply skips the steps it does not have (§11.4.96 latent binding).
     if [ -f "$PROJECT_ROOT/$CHANGELOG_REL" ]; then
         if [ "$DO_IT" -eq 1 ]; then
-            python3 - "$PROJECT_ROOT/$CHANGELOG_REL" "$TAG" "$CLASS" "$NEXT_TAG" "$(date -u +%Y-%m-%d)" <<'PY' || say "CHANGELOG promotion: WARNING"
+            python3 - "$PROJECT_ROOT/$CHANGELOG_REL" "$TAG" "$CLASS" "$HANDOVER_TAG" "$(date -u +%Y-%m-%d)" <<'PY' || say "CHANGELOG promotion: WARNING"
 import sys
 path, tag, cls, nxt, today = sys.argv[1:6]
 lines = open(path, encoding='utf-8', errors='replace').read().splitlines()
@@ -578,19 +646,19 @@ PY
     validate_fail=0
     if [ "$DO_IT" -eq 1 ]; then
         if [ -x "$PROJECT_ROOT/scripts/badges/compute_badges.sh" ]; then
-            bash "$PROJECT_ROOT/scripts/badges/compute_badges.sh" --check >/tmp/val_badges.log 2>&1 \
-                && say "badges: ok" || { say "badges: FAILED"; validate_fail=1; }
+            bash "$PROJECT_ROOT/scripts/badges/compute_badges.sh" --check >"$RUN_TMP"/val_badges.log 2>&1 \
+                && say "badges: ok" || { say "badges: FAILED"; tail -3 "$RUN_TMP"/val_badges.log 2>/dev/null | sed 's/^/      /'; validate_fail=1; }
         fi
         if [ -x "$PROJECT_ROOT/scripts/run_full_suite.sh" ]; then
-            bash "$PROJECT_ROOT/scripts/run_full_suite.sh" --verify-manifest >/tmp/val_manifest.log 2>&1 \
-                && say "suite manifest: ok" || { say "suite manifest: FAILED"; validate_fail=1; }
+            bash "$PROJECT_ROOT/scripts/run_full_suite.sh" --verify-manifest >"$RUN_TMP"/val_manifest.log 2>&1 \
+                && say "suite manifest: ok" || { say "suite manifest: FAILED"; tail -3 "$RUN_TMP"/val_manifest.log 2>/dev/null | sed 's/^/      /'; validate_fail=1; }
         fi
         if [ "$WITH_RETEST" -eq 1 ] && [ -x "$PROJECT_ROOT/scripts/run_full_suite.sh" ]; then
             say "heavy retest (§11.4.40) — this takes hours"
-            bash "$PROJECT_ROOT/scripts/run_full_suite.sh" --include-heavy >/tmp/val_retest.log 2>&1 \
-                && say "full retest: ok" || { say "full retest: FAILED"; validate_fail=1; }
+            bash "$PROJECT_ROOT/scripts/run_full_suite.sh" --include-heavy >"$RUN_TMP"/val_retest.log 2>&1 \
+                && say "full retest: ok" || { say "full retest: FAILED"; tail -5 "$RUN_TMP"/val_retest.log 2>/dev/null | sed 's/^/      /'; validate_fail=1; }
         fi
-        [ "$validate_fail" -eq 0 ] || die 1 "validation failed — refusing to tag (see /tmp/val_*.log)"
+        [ "$validate_fail" -eq 0 ] || die 1 "validation failed — refusing to tag (the failing step printed its own output above)"
     else
         say "[dry-run] badge --check, manifest --verify$( [ "$WITH_RETEST" -eq 1 ] && printf ', heavy retest' )"
     fi
@@ -605,14 +673,15 @@ PY
         if [ "$DO_IT" -eq 1 ]; then
             bash "$PROJECT_ROOT/scripts/sync/push_all_upstreams.sh" --repo "$PROJECT_ROOT" \
                 --sha "$(git rev-parse HEAD)" --branch "$(git rev-parse --abbrev-ref HEAD)" --apply \
-                >/tmp/push1.log 2>&1 && say "pushed to every upstream" \
-                || die 1 "push failed — see /tmp/push1.log (a release whose commits are not on every upstream is not released, §11.4.299)"
+                >"$RUN_TMP"/push1.log 2>&1 && say "pushed to every upstream" \
+                || die 1 "push failed — see "$RUN_TMP"/push1.log (a release whose commits are not on every upstream is not released, §11.4.299)"
         else
             say "[dry-run] push_all_upstreams.sh --apply"
         fi
     else
         if [ "$DO_IT" -eq 1 ]; then
-            git push --all >/dev/null 2>&1 || say "WARNING: plain push failed; verify upstreams manually"
+            git push --all >/dev/null 2>&1 \
+                || { say "FAILED: push to the upstreams failed"; PUSH_INCOMPLETE=1; }
         else
             say "[dry-run] git push --all"
         fi
@@ -627,7 +696,8 @@ PY
                 || die 1 "tagging failed — see the tagger output above"
         else
             git tag -a "$TAG" -m "$TAG" || die 1 "git tag failed"
-            git push origin "refs/tags/$TAG" || say "WARNING: could not push the tag to origin"
+            git push origin "refs/tags/$TAG" \
+                || { git push --tags >/dev/null 2>&1 || { say "FAILED: the tag was created but NOT pushed"; PUSH_INCOMPLETE=1; }; }
         fi
         say "tagged $TAG"
     else
@@ -640,52 +710,23 @@ if [ "$PUBLISH" -eq 1 ]; then
     for i in "${!T_SLOT[@]}"; do
         want_platform "${T_PLAT[$i]}" || continue
         case "${T_PLAT[$i]}" in
-            github)   publish_github   "${T_SLOT[$i]}" ;;
-            gitlab)   publish_gitlab   "${T_SLOT[$i]}" ;;
-            codeberg) publish_gitea    codeberg "https://codeberg.org" "${T_SLOT[$i]}" CODEBERG_GITEA_TOKEN ;;
-            m3w)      publish_gitea    m3w      "https://git.m3w.org"  "${T_SLOT[$i]}" M3W_GITEA_TOKEN ;;
-            gitflic)  publish_gitflic  "${T_SLOT[$i]}" ;;
-            gitverse) publish_gitverse "${T_SLOT[$i]}" ;;
+            github)   publish_github   "${T_BASE[$i]}" "${T_SLOT[$i]}" "${T_VAR[$i]}" ;;
+            gitlab)   publish_gitlab   "${T_BASE[$i]}" "${T_SLOT[$i]}" "${T_VAR[$i]}" ;;
+            codeberg) publish_gitea    codeberg "${T_BASE[$i]:-https://codeberg.org}" "${T_SLOT[$i]}" "${T_VAR[$i]}" ;;
+            m3w)      publish_gitea    m3w      "${T_BASE[$i]:-https://git.m3w.org}"  "${T_SLOT[$i]}" "${T_VAR[$i]}" ;;
+            gitflic)  publish_gitflic  "${T_BASE[$i]}" "${T_SLOT[$i]}" "${T_VAR[$i]}" ;;
+            gitverse) publish_gitverse "${T_BASE[$i]}" "${T_SLOT[$i]}" "${T_VAR[$i]}" ;;
         esac
     done
 else
     say "publishing disabled (--no-publish)"
 fi
 
-# ---------------------------------------------------------------- phase 8: handover
-if [ "$PUBLISH_ONLY" -eq 1 ]; then
-    log "8/8 HANDOVER — SKIPPED (--publish-only)"
-else
-    log "8/8 HANDOVER — open the next development cycle"
-    NEXT2="$NEXT_TAG"
-    if [ "$DO_IT" -eq 1 ] && [ -f "$PROJECT_ROOT/$CHANGELOG_REL" ]; then
-        if grep -q "^## Unreleased" "$PROJECT_ROOT/$CHANGELOG_REL" 2>/dev/null; then
-            say "next cycle heading already present"
-        else
-            python3 - "$PROJECT_ROOT/$CHANGELOG_REL" "$NEXT2" "$(date -u +%Y-%m-%d)" <<'PY' || say "handover: WARNING"
-import sys
-path, nxt, today = sys.argv[1:4]
-lines = open(path, encoding='utf-8', errors='replace').read().splitlines()
-lines.insert(1, '')
-lines.insert(2, f"## Unreleased — {today} — development toward {nxt}")
-open(path, 'w', encoding='utf-8').write('\n'.join(lines) + '\n')
-PY
-        fi
-        git add "$PROJECT_ROOT/$CHANGELOG_REL" 2>/dev/null || true
-        git commit -q -m "docs(changelog): open the $NEXT2 cycle" 2>/dev/null || say "nothing to commit for the handover"
-        if [ -x "$PROJECT_ROOT/scripts/sync/push_all_upstreams.sh" ]; then
-            bash "$PROJECT_ROOT/scripts/sync/push_all_upstreams.sh" --repo "$PROJECT_ROOT" \
-                --sha "$(git rev-parse HEAD)" --branch "$(git rev-parse --abbrev-ref HEAD)" --apply \
-                >/tmp/push2.log 2>&1 && say "handover pushed to every upstream" \
-                || say "WARNING: handover push incomplete — see /tmp/push2.log"
-        fi
-    else
-        say "[dry-run] open the $NEXT2 cycle and push it"
-    fi
-fi
-
-# ---------------------------------------------------------------- report
-mkdir -p "$PROJECT_ROOT/docs/qa/releases" 2>/dev/null || true
+# ---------------------------------------------------------------- evidence report (§11.4.262)
+# Written BEFORE the handover commit: writing it afterwards left a permanently dirty tree and meant the
+# evidence for a release was never committed or pushed — the release would have no artefact. Found by the
+# handover regression test, not by inspection.
+[ "$DO_IT" -eq 1 ] && { mkdir -p "$PROJECT_ROOT/docs/qa/releases" 2>/dev/null || true; }
 REPORT="$PROJECT_ROOT/docs/qa/releases/${TAG}.md"
 npass=0; nskip=0; nfail=0
 for r in "${PLAT_RESULT[@]:-}"; do
@@ -708,14 +749,66 @@ if [ "$DO_IT" -eq 1 ]; then
     } >"$REPORT"
 fi
 
+
+# --publish-only has no handover phase, so the report would otherwise be left uncommitted
+if [ "$PUBLISH_ONLY" -eq 1 ] && [ "$DO_IT" -eq 1 ] && [ -f "$REPORT" ]; then
+    if [ -n "$(git status --porcelain)" ]; then
+        git add "$REPORT" 2>/dev/null && git commit -q -m "docs(release): $TAG publish evidence" 2>/dev/null \
+            && say "publish evidence committed" || say "WARNING: publish evidence not committed"
+    fi
+fi
+
+# ---------------------------------------------------------------- phase 8: handover
+if [ "$PUBLISH_ONLY" -eq 1 ]; then
+    log "8/8 HANDOVER — SKIPPED (--publish-only)"
+else
+    log "8/8 HANDOVER — open the next development cycle"
+    NEXT2="$HANDOVER_TAG"
+    if [ "$DO_IT" -eq 1 ] && [ -f "$PROJECT_ROOT/$CHANGELOG_REL" ]; then
+        if grep -q "^## Unreleased .* toward ${NEXT2}$" "$PROJECT_ROOT/$CHANGELOG_REL" 2>/dev/null; then
+            say "next cycle heading present and names $NEXT2"
+        elif grep -q "^## Unreleased" "$PROJECT_ROOT/$CHANGELOG_REL" 2>/dev/null; then
+            # a heading exists but names a different version: report it, never silently rewrite the
+            # operator's changelog — the release itself is already published by this point
+            say "WARNING: an Unreleased heading exists but does not name $NEXT2 — review $CHANGELOG_REL"
+        else
+            python3 - "$PROJECT_ROOT/$CHANGELOG_REL" "$NEXT2" "$(date -u +%Y-%m-%d)" <<'PY' || say "handover: WARNING"
+import sys
+path, nxt, today = sys.argv[1:4]
+lines = open(path, encoding='utf-8', errors='replace').read().splitlines()
+lines.insert(1, '')
+lines.insert(2, f"## Unreleased — {today} — development toward {nxt}")
+open(path, 'w', encoding='utf-8').write('\n'.join(lines) + '\n')
+PY
+        fi
+        # stage the changelog AND the evidence report together so the release leaves a clean tree
+        git add "$PROJECT_ROOT/$CHANGELOG_REL" "$REPORT" 2>/dev/null \
+            || git add -A 2>/dev/null || true
+        git commit -q -m "docs(release): $TAG evidence + open the $NEXT2 cycle" 2>/dev/null \
+            || say "nothing to commit for the handover"
+        if [ -x "$PROJECT_ROOT/scripts/sync/push_all_upstreams.sh" ]; then
+            bash "$PROJECT_ROOT/scripts/sync/push_all_upstreams.sh" --repo "$PROJECT_ROOT" \
+                --sha "$(git rev-parse HEAD)" --branch "$(git rev-parse --abbrev-ref HEAD)" --apply \
+                >"$RUN_TMP"/push2.log 2>&1 && say "handover pushed to every upstream" \
+                || say "WARNING: handover push incomplete — see "$RUN_TMP"/push2.log"
+        fi
+    else
+        say "[dry-run] open the $NEXT2 cycle and push it"
+    fi
+fi
+
 printf '\n  published: %d   skipped: %d   failures: %d\n' "$npass" "$nskip" "$nfail"
 [ "$DO_IT" -eq 1 ] && printf '  evidence:  %s\n' "$REPORT"
 if [ "$DO_IT" -eq 0 ]; then
     printf '\nDRY RUN — nothing was committed, tagged or published. Re-run with --yes to release.\n'
     exit 0
 fi
-if [ "$nfail" -eq 0 ]; then
+if [ "$nfail" -eq 0 ] && [ "$PUSH_INCOMPLETE" -eq 0 ]; then
     printf '\nRELEASE COMPLETE — %s\n' "$TAG"; exit 0
+fi
+if [ "$PUSH_INCOMPLETE" -eq 1 ]; then
+    printf '\nRELEASE PARTIAL — %s is tagged locally but NOT on every upstream (§11.4.299).\n' "$TAG"
+    exit 1
 fi
 printf '\nRELEASE PARTIAL — %s is tagged and pushed; %d platform(s) failed.\n' "$TAG" "$nfail"
 exit 1

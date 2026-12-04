@@ -741,9 +741,9 @@ Every document is reachable from here (§11.4.212 — no orphan docs). Start wit
 | Audience | Start here |
 |---|---|
 | Anyone resuming work | [CONTINUATION](docs/CONTINUATION.md) — the single resumption file; then [MASTER_TODO](docs/jev/MASTER_TODO.md) and [WORK_LOG](docs/jev/WORK_LOG.md) |
-| Releasing | [release runbook](docs/qa/release-runbook.md) (the three operator acts), [release readiness](docs/qa/release-readiness.md) (per-gate evidence), [CHANGELOG](CHANGELOG.md) |
+| Releasing | [releasing a project](docs/guides/releasing_a_project.md) (the task walkthrough), [release runbook](docs/qa/release-runbook.md) (the three operator acts), [release readiness](docs/qa/release-readiness.md) (per-gate evidence), [CHANGELOG](CHANGELOG.md) |
 | Decisions & constraints | [DECISIONS](docs/jev/DECISIONS.md) — D17–D27 cover storage, alias ban, the budget history and my own recorded incidents; [operator decisions](docs/operator_decisions/) |
-| Scripts | [script guides](docs/scripts/) — one guide per script, §11.4.18; [`update_readme_doc_links`](docs/scripts/update_readme_doc_links.md), [`compute_badges`](docs/scripts/compute_badges.md), [`zero_findings_sweep`](docs/scripts/zero_findings_sweep.md), [`doc_revision_bump`](docs/scripts/doc_revision_bump.md) |
+| Scripts | [script guides](docs/scripts/) — one guide per script, §11.4.18; [`release_all`](docs/scripts/release_all.md), [`ensure_release_shim`](docs/scripts/ensure_release_shim.md), [`update_readme_doc_links`](docs/scripts/update_readme_doc_links.md), [`compute_badges`](docs/scripts/compute_badges.md), [`zero_findings_sweep`](docs/scripts/zero_findings_sweep.md), [`doc_revision_bump`](docs/scripts/doc_revision_bump.md) |
 | Guides & manuals | [guides](docs/guides/), [manuals](docs/manuals/), [FAQ](docs/faq/) |
 | Evidence | [QA evidence](docs/qa/) — per-cycle proofs, e.g. the [nine-item bug audit](docs/qa/bug-audit-2026-12-03/VERIFICATION.md), [update.sh](docs/qa/update-rev3/VERIFICATION.md) and [setup.sh](docs/qa/setup-rev4/VERIFICATION.md) reviews |
 | Gates | [gate coverage](docs/gate_coverage_11_4_239_262.md), [owed gates](docs/owed_gate_implementations.md), [gate ledger deferrals](scripts/gates/gate_ledger_deferrals.tsv) |

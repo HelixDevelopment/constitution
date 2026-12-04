@@ -690,8 +690,10 @@ actions:
       release step by hand: the script owns commit, preparation, validation, push-to-every-upstream,
       tagging, platform publishing and the next-cycle handover, and it asks for interactive confirmation
       listing every platform and repository unless `--yes`/`-y` is passed. Report its exit status verbatim
-      (§11.4.6): 0 complete, 1 aborted or partially published, 2 usage/environment error. A run without
-      `--yes` is a DRY RUN — it changes nothing, so never describe a dry run as a release.
+      (§11.4.6): 0 complete, 1 aborted or partially published, 2 usage/environment error. A run with NEITHER
+      `--release` NOR `--yes` is a DRY RUN — it changes nothing, so never describe a dry run as a release.
+      `--release` performs a REAL release after an interactive confirmation; `--yes` (or `-y`) performs it
+      without asking.
     rules:
       - "The expansion REPLACES the '/RELEASE ' (or 'RELEASE :: ') token; the remainder is passed through to the script as its arguments."
       - "Prefer the shim `scripts/release.sh` when present — it exists so consumers never diverge from the Constitution's engine (§11.4.177 inherit-by-reference, §11.4.28 decoupling)."

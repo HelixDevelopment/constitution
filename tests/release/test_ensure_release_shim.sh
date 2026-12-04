@@ -95,5 +95,31 @@ out="$(bash "$HELPER" --check "$P5" 2>&1)"; rc=$?
 [ "$rc" -ne 0 ] && ok "mutation killed: an absolute link is reported as wrong by --check" \
                 || bad "mutation NOT killed: --check accepted an absolute link"
 
+
+# --- review findings on the shim helper -------------------------------------------------
+# M3: --force must not turn a real DIRECTORY into scripts/release.sh/release_all.sh
+P7="$W/p7"; mkproj "$P7"; mkdir -p "$P7/scripts/release.sh"
+out7="$(bash "$HELPER" --force "$P7" 2>&1)"; rc7=$?
+[ "$rc7" -ne 0 ] && ok "mutation killed: --force refuses a real directory at the shim path" \
+                 || bad "--force accepted a real directory (it would create scripts/release.sh/release_all.sh)"
+case "$out7" in
+    *"real directory"*) ok "the refusal names the real directory as the cause" ;;
+    *) bad "the refusal does not say a real directory blocked it" ;;
+esac
+[ -d "$P7/scripts/release.sh" ] && ok "the directory is untouched" || bad "the directory was replaced"
+
+# M4: a DANGLING link is present-but-broken, never reported as "missing"
+P8="$W/p8"; mkproj "$P8"; mkdir -p "$P8/scripts"; ln -s "$W/gone-engine.sh" "$P8/scripts/release.sh"
+out8="$(bash "$HELPER" --check "$P8" 2>&1)"; rc8=$?
+[ "$rc8" -ne 0 ] && ok "a dangling link fails --check" || bad "a dangling link passed --check"
+case "$out8" in
+    *dangling*) ok "a dangling link is reported as dangling, not as missing (the cause is stated)" ;;
+    *missing*)  bad "a dangling link was reported as 'missing' — misleading cause" ;;
+    *)          bad "a dangling link produced no explanation" ;;
+esac
+
+# M2 note: the helper's symlink-walk bound is unreachable through execution for the same kernel reason as
+# the engine's (ELOOP at 40 hops, rc 126, measured). Kept as defence in depth, deliberately untested.
+
 printf '\ntotal: PASS=%d FAIL=%d\n' "$PASS" "$FAIL"
 [ "$FAIL" -eq 0 ] && { printf 'RESULT: PASS\n'; exit 0; } || { printf 'RESULT: FAIL\n'; exit 1; }

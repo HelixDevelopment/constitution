@@ -41,7 +41,10 @@ ROOT="$(cd -P "$ROOT" && pwd)"
 
 # the engine, resolved through our own (possibly symlinked) path
 SELF="${BASH_SOURCE[0]}"
+_hop=0
 while [ -L "$SELF" ]; do
+    _hop=$((_hop+1))
+    [ "$_hop" -le 40 ] || { printf 'ensure_release_shim: symlink cycle while resolving %s\n' "${BASH_SOURCE[0]}" >&2; exit 2; }
     _d="$(cd -P "$(dirname "$SELF")" && pwd)"; SELF="$(readlink "$SELF")"
     case "$SELF" in /*) ;; *) SELF="$_d/$SELF" ;; esac
 done
@@ -68,14 +71,20 @@ current_target() { [ -L "$SHIM" ] && readlink "$SHIM"; return 0; }
 
 case "$MODE" in
     check)
-        [ -e "$SHIM" ] || { err "missing: $SHIM (a project without it cannot release itself)"; exit 1; }
+        if [ ! -e "$SHIM" ] && [ ! -L "$SHIM" ]; then
+            err "missing: $SHIM (a project without it cannot release itself)"; exit 1
+        fi
         [ -L "$SHIM" ] || { err "$SHIM exists but is not a symlink to the Constitution's engine"; exit 1; }
+        [ -e "$SHIM" ] || { err "$SHIM is a symlink to '$(current_target)', which does not exist (dangling)"; exit 1; }
         [ "$(current_target)" = "$WANT" ] || { err "$SHIM points at '$(current_target)', expected '$WANT'"; exit 1; }
         [ -x "$SHIM" ] && [ -r "$SHIM" ] || { err "$SHIM does not resolve to a readable engine"; exit 1; }
         say "release shim OK: $SHIM -> $WANT"
         exit 0
         ;;
     force)
+        if [ -d "$SHIM" ] && [ ! -L "$SHIM" ]; then
+            err "$SHIM is a real directory — refusing to replace it (remove it yourself if that is intended)"; exit 2
+        fi
         [ -d "$ROOT/scripts" ] || mkdir -p "$ROOT/scripts" || { err "cannot create $ROOT/scripts"; exit 2; }
         ln -sfn "$WANT" "$SHIM" || { err "could not write $SHIM"; exit 2; }
         say "release shim replaced: $SHIM -> $WANT"
