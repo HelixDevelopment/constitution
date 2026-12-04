@@ -89,6 +89,7 @@ scripts/codegraph/tests/test_codegraph_mcp_mutations.sh	sh	entry	heavy	bash	-	au
 scripts/codegraph/tests/test_codegraph_mcp_preflight.sh	sh	entry	default	bash	-	auto
 scripts/codegraph/tests/test_codegraph_mcp_preflight_mutate.py	py	member	heavy	-	scripts/codegraph/tests/test_codegraph_mcp_preflight_mutations.sh	auto: run by scripts/codegraph/tests/test_codegraph_mcp_preflight_mutations.sh
 scripts/codegraph/tests/test_codegraph_mcp_preflight_mutations.sh	sh	entry	heavy	bash	-	auto
+scripts/codegraph/tests/test_datafrag1_shape.sh	sh	entry	default	bash	-	auto
 scripts/codegraph/tests/test_fk_cascade_probe.py	py	entry	default	python3	-	auto
 scripts/codegraph/tests/test_fk_cascade_probe_mutations.sh	sh	entry	heavy	bash	-	auto
 scripts/codegraph/tests/test_guard.sh	sh	entry	default	bash	-	auto
