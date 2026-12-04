@@ -133,5 +133,60 @@ else
     bad "could not apply the mutation (anchor moved) — carry adequacy is UNCONFIRMED"
 fi
 
+
+# ---- new flags: --platforms filter and --publish-only -----------------------
+F2="$(mktemp -d "${TMPDIR:-/tmp}/rel-platforms.XXXXXX")"
+mkfix "$F2" helixconstitution-v1.2.3
+
+out="$(cd "$F2" && bash scripts/release/release_all.sh --platforms bogus 2>&1)"; rc=$?
+check "--platforms rejects an unknown platform (exit 2)" "$rc" "2"
+case "$out" in *"unknown platform 'bogus'"*) ok "--platforms names the offending value" ;; *) bad "--platforms did not name 'bogus'" ;; esac
+
+out="$(cd "$F2" && bash scripts/release/release_all.sh --platforms github 2>&1)"
+case "$out" in
+    *"platform filter: github"*) ok "--platforms reports the active filter" ;;
+    *) bad "--platforms did not report the filter" ;;
+esac
+# the filter must actually suppress the other platforms' calls in the plan
+case "$out" in
+    *"codeberg.org/api"*|*"gitlab.com/api"*)
+        bad "--platforms github STILL planned codeberg/gitlab calls (filter not wired)" ;;
+    *) ok "--platforms github suppresses the non-selected platform calls" ;;
+esac
+
+out="$(cd "$F2" && bash scripts/release/release_all.sh --publish-only 2>&1)"
+case "$out" in
+    *"publish-only: re-publishing existing tag helixconstitution-v1.2.3"*)
+        ok "--publish-only defaults to the EXISTING tag, not the next one" ;;
+    *) bad "--publish-only did not default to the current tag" ;;
+esac
+case "$out" in
+    *"SKIPPED (--publish-only)"*) ok "--publish-only skips commit/prepare/tag/handover" ;;
+    *) bad "--publish-only did not skip the release phases" ;;
+esac
+case "$out" in
+    *"8/8 HANDOVER"*"SKIPPED"*) ok "--publish-only skips the handover explicitly (not silently)" ;;
+    *) bad "--publish-only handover skip is not stated" ;;
+esac
+
+out="$(cd "$F2" && bash scripts/release/release_all.sh --publish-only --tag helixconstitution-v9.9.9 2>&1)"; rc=$?
+check "--publish-only refuses a tag that does not exist" "$rc" "2"
+case "$out" in *"EXISTING tag"*) ok "--publish-only says why it refused" ;; *) bad "--publish-only refusal is unexplained" ;; esac
+
+# paired mutation (§1.1): remove the want_platform guard -> the filter stops filtering
+FM2="$(mktemp -d "${TMPDIR:-/tmp}/rel-mut-filter.XXXXXX")"
+cp -a "$F2/." "$FM2/" 2>/dev/null || true
+if perl -0pi -e 's/want_platform\(\) \{[^}]*\}/want_platform() { return 0; }/' "$FM2/scripts/release/release_all.sh" \
+   && grep -q 'want_platform() { return 0; }' "$FM2/scripts/release/release_all.sh"; then
+    got="$(cd "$FM2" && bash scripts/release/release_all.sh --platforms github 2>&1 | grep -cE 'codeberg\.org/api|gitlab\.com/api')"
+    if [ "${got:-0}" -gt 0 ]; then
+        ok "mutant killed: with the guard neutered, --platforms github leaks the other platforms"
+    else
+        bad "mutant NOT killed: other platforms still suppressed after neutering the guard"
+    fi
+else
+    bad "could not apply the filter mutation (anchor moved) — filter adequacy is UNCONFIRMED"
+fi
+
 printf '\ntotal: PASS=%d FAIL=%d\n' "$PASS" "$FAIL"
 [ "$FAIL" -eq 0 ] && { printf 'RESULT: PASS\n'; exit 0; } || { printf 'RESULT: FAIL\n'; exit 1; }

@@ -59,7 +59,26 @@ bash scripts/release/release_all.sh --yes --production --no-publish
 
 # an explicit tag instead of the derived one (refused if it already exists)
 bash scripts/release/release_all.sh --yes --tag helixconstitution-v73.7
+
+# publish ONLY GitHub for the existing tag — no commit, no new tag, no handover.
+# This is the path to use when one platform's token was just fixed:
+bash scripts/release/release_all.sh --yes --publish-only --platforms github
+
+# publish the current tag to every platform whose token works (idempotent:
+# releases that already exist report SKIP, never FAIL)
+bash scripts/release/release_all.sh --yes --publish-only --platforms all
 ```
+
+### `--platforms` and `--publish-only`
+
+`--platforms` accepts any subset of `github gitlab codeberg m3w gitverse gitflic`, or `all` (the default —
+that is the "release everywhere" behaviour). An unknown name is refused with exit `2` and the offending
+value named, so a typo can never silently publish to nothing.
+
+`--publish-only` skips phases 2–6 and 8: no commit, no version bump, no tag, no handover. It runs the
+preflight token report and phase 7 for the tag that **already exists** (defaulting to the newest one, and
+refusing a tag that is not present). This is how a single platform is published after its token is fixed,
+without cutting a spurious new version.
 
 Exit codes: `0` complete (or a clean dry run) · `1` aborted, or a partial release where the tag is published but
 some platform failed · `2` usage/environment error.
@@ -78,6 +97,15 @@ some platform failed · `2` usage/environment error.
 - **No `helixconstitution-v*` tag.** Refused — the script will not invent a starting version.
 - **Tree already clean.** Phase 2 commits nothing and phase 5 still commits the release preparation.
 - **A platform token absent.** That platform reports `SKIP` with the variable name; the release continues.
+- **Re-running the publish for a tag that already exists.** Every platform answers "already exists"
+  (GitHub `422`, GitLab/Gitea `409`) and is reported `SKIP — idempotent re-run`, not `FAIL`. Publishing is
+  therefore safe to repeat after a partial failure; only the missing platforms need re-running.
+- **GitVerse is rate-limited from this host, not unauthorised.** Probed directly: `429` with an HTML
+  anti-bot stub ("Заглушка для анонимных пользователей … при срабатывании rate limiter") **with and
+  without** an `Authorization` header, browser user-agent included. Replacing that token changes nothing
+  until the egress is unblocked.
+- **GitFlic is not Gitea-shaped.** `/api/project` answers `302` and `/api/v1/*` answers JSON `404`, so the
+  Gitea call cannot work; the script reports `SKIP` and never fabricates a release there.
 - **Re-running after a partial failure.** The tag exists, so the run refuses to reuse it (§11.4.151). Re-publish
   the missing platform directly with the command in `docs/qa/releases/<tag>.md`.
 
@@ -103,6 +131,11 @@ how many failures occurred.
   labelling), §11.4.299 (parity), §2.1 (all upstreams), §11.4.10 (credentials).
 
 ## Last verified
+
+2026-12-04 (second pass) — `bash tests/release/test_release_all.sh` → `total: PASS=28 FAIL=0`, adding the
+`--platforms` filter (unknown name refused, filter actually suppresses non-selected calls), `--publish-only`
+(defaults to the existing tag, skips phases 2–6 and 8, refuses a non-existent tag), and a paired mutation
+that neuters `want_platform` and must leak the other platforms — which it does.
 
 2026-12-04 — `bash tests/release/test_release_all.sh` → `total: PASS=18 FAIL=0`, and
 `bash scripts/release/release_all.sh` (dry run against this repository) → `current tag: helixconstitution-v73.5`,

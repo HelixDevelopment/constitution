@@ -26,6 +26,15 @@
 #
 # Usage:    scripts/release/release_all.sh [--yes] [--tag TAG] [--with-retest] [--prerelease|--production]
 #                                         [--no-publish] [--allow-dirty] [--quiet]
+#                                         [--platforms "github gitlab codeberg m3w gitverse gitflic|all"]
+#                                         [--publish-only]
+#
+#           --platforms restricts PHASE 7 to the named platforms (default: all). Useful when one
+#           platform's token is stale: publish the rest now, fix the token, then re-publish just
+#           that one with `--publish-only --platforms github`.
+#           --publish-only skips phases 2-6 and 8 (no commit, no tag, no handover) and only runs the
+#           preflight token report plus the publish phase for the EXISTING tag. This is how a single
+#           platform is (re)published without cutting a new version.
 # Inputs:   the git working tree; ~/api_keys.sh (tokens read by VARIABLE NAME only, never printed)
 # Outputs:  the tag, the platform releases, docs/qa/releases/<tag>.md evidence report
 # Side-effects: commits, pushes to every upstream, creates a git tag, creates platform releases
@@ -39,6 +48,7 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 cd "$ROOT" || { echo "release_all: cannot cd to $ROOT" >&2; exit 2; }
 
 DO_IT=0; WITH_RETEST=0; PUBLISH=1; ALLOW_DIRTY=0; QUIET=0; CLASS="prerelease"; TAG=""
+PUBLISH_ONLY=0; PLATFORMS="all"
 while [ $# -gt 0 ]; do
     case "$1" in
         --yes)          DO_IT=1 ;;
@@ -48,6 +58,8 @@ while [ $# -gt 0 ]; do
         --production)   CLASS="production" ;;
         --prerelease)   CLASS="prerelease" ;;
         --tag)          shift; TAG="${1:?--tag needs a value}" ;;
+        --publish-only) PUBLISH_ONLY=1 ;;
+        --platforms)    shift; PLATFORMS="${1:?--platforms needs a value}" ;;
         --quiet)        QUIET=1 ;;
         -h|--help)      sed -n '2,40p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; exit 0 ;;
         *) echo "release_all: unknown argument $1" >&2; exit 2 ;;
@@ -88,6 +100,19 @@ for v in GITHUB_TOKEN GITHUB_TOKEN_PR_WRITE GITLAB_TOKEN CODEBERG_GITEA_TOKEN M3
     say "token $v: $(tok_state "$v")"
 done
 
+PLATFORM_SET="github gitlab codeberg m3w gitverse gitflic"
+if [ "$PLATFORMS" != "all" ]; then
+    for want in $PLATFORMS; do
+        case " $PLATFORM_SET " in *" $want "*) ;; *) die "unknown platform '$want' (known: $PLATFORM_SET, or 'all')" 2 ;; esac
+    done
+    say "platform filter: $PLATFORMS"
+fi
+want_platform() { # name -> 0 when selected
+    [ "$PLATFORMS" = "all" ] && return 0
+    case " $PLATFORMS " in *" $1 "*) return 0 ;; esac
+    return 1
+}
+
 CUR_TAG="$(git tag --sort=-v:refname | grep '^helixconstitution-v' | head -1)"
 [ -n "$CUR_TAG" ] || die "no helixconstitution-v* tag found — cannot derive the next version"
 NEXT_TAG="$(python3 - "$CUR_TAG" <<'PY'
@@ -110,10 +135,17 @@ print(head + ".".join(str(p) for p in parts))
 PY
 )"
 [ -n "$NEXT_TAG" ] || die "could not compute the next tag from $CUR_TAG"
-[ -z "$TAG" ] && TAG="$NEXT_TAG"
+if [ "$PUBLISH_ONLY" -eq 1 ]; then
+    [ -n "$TAG" ] || TAG="$CUR_TAG"
+    git rev-parse -q --verify "refs/tags/$TAG" >/dev/null \
+        || die "--publish-only needs an EXISTING tag; '$TAG' does not exist locally" 2
+    say "publish-only: re-publishing existing tag $TAG (no commit, no new tag, no handover)"
+else
+    [ -z "$TAG" ] && TAG="$NEXT_TAG"
+fi
 say "current tag: $CUR_TAG"
 say "next tag:    $TAG"
-git rev-parse -q --verify "refs/tags/$TAG" >/dev/null && die "tag $TAG already exists — refusing to reuse a version (§11.4.151)"
+[ "$PUBLISH_ONLY" -eq 1 ] || { git rev-parse -q --verify "refs/tags/$TAG" >/dev/null && die "tag $TAG already exists — refusing to reuse a version (§11.4.151)"; }
 
 DISTINCT_REMOTES="$(git remote | while read -r r; do git remote get-url "$r" 2>/dev/null; done | sed -E 's#^(git@|ssh://git@|https://)##; s#:#/#' | sort -u | wc -l | tr -d ' ')"
 REMOTES_LIST="$(git remote | tr '\n' ' ')"
@@ -126,6 +158,9 @@ say "working tree: $DIRTY path(s) to commit"
 [ "$DIRTY" -gt 0 ] && [ "$ALLOW_DIRTY" -eq 0 ] && [ "$DO_IT" -eq 0 ] && say "note: a real run will commit these first (phase 2)"
 
 # ---------------------------------------------------------------- 2. commit
+if [ "$PUBLISH_ONLY" -eq 1 ]; then
+    log "2/8..6/8 COMMIT/PREPARE/VALIDATE/TAG — SKIPPED (--publish-only)"
+else
 log "2/8 COMMIT pending work"
 if [ "$DIRTY" -gt 0 ]; then
     if [ "$DO_IT" -eq 1 ]; then
@@ -267,6 +302,8 @@ else
 fi
 
 # ---------------------------------------------------------------- 7. publish
+fi   # end of phases 2..6
+
 log "7/8 PUBLISH platform releases"
 NOTES=/tmp/release_notes_$TAG.md
 if [ "$DO_IT" -eq 1 ] || [ -f CHANGELOG.md ]; then
@@ -297,7 +334,11 @@ publish_github() { # repo
                  --notes-file "$NOTES" $( [ "$CLASS" = prerelease ] && echo --prerelease ) >/tmp/gh_release.log 2>&1; then
                 rec "github:$repo" PASS "(gh)"
             else
-                rec "github:$repo" FAIL "$(head -1 /tmp/gh_release.log)"
+                if grep -qi 'already_exists\|HTTP 422' /tmp/gh_release.log; then
+                    rec "github:$repo" SKIP "already exists (HTTP 422) — idempotent re-run"
+                else
+                    rec "github:$repo" FAIL "$(head -1 /tmp/gh_release.log)"
+                fi
             fi
         else
             say "[dry-run] GH_TOKEN=*** gh release create $TAG --repo $repo --notes-file $NOTES"
@@ -359,20 +400,21 @@ PY
 }
 
 if [ "$PUBLISH" -eq 1 ]; then
-    publish_github "HelixDevelopment/constitution"
-    publish_github "vasic-digital/HelixConstitution"
-    publish_gitlab "helixdevelopment1%2Fhelixconstitution"
-    publish_gitlab "vasic-digital%2FHelixConstitution"
-    publish_gitea "codeberg" "https://codeberg.org" "HelixDevelopment/constitution" "CODEBERG_GITEA_TOKEN"
-    publish_gitea "m3w" "https://git.m3w.org" "Helix/constitution" "M3W_GITEA_TOKEN"
-    publish_gitea "gitverse" "https://gitverse.ru" "helixdevelopment/HelixConstitution" "GITVERSE_TOKEN"
+    want_platform github   && { publish_github "HelixDevelopment/constitution"; publish_github "vasic-digital/HelixConstitution"; }
+    want_platform gitlab   && { publish_gitlab "helixdevelopment1%2Fhelixconstitution"; publish_gitlab "vasic-digital%2FHelixConstitution"; }
+    want_platform codeberg && publish_gitea "codeberg" "https://codeberg.org" "HelixDevelopment/constitution" "CODEBERG_GITEA_TOKEN"
+    want_platform m3w      && publish_gitea "m3w" "https://git.m3w.org" "Helix/constitution" "M3W_GITEA_TOKEN"
+    want_platform gitverse && publish_gitea "gitverse" "https://gitverse.ru" "helixdevelopment/HelixConstitution" "GITVERSE_TOKEN"
     # GitFlic is not a Gitea API: it answers 302 on the Gitea shape, so it is reported, never faked
-    rec "gitflic" SKIP "not a Gitea API (302 on the Gitea shape); publish through its own documented flow"
+    want_platform gitflic  && rec "gitflic" SKIP "not a Gitea API (302 on the Gitea shape); publish through its own documented flow"
 else
     rec "all-platforms" SKIP "--no-publish"
 fi
 
 # ---------------------------------------------------------------- 8. handover
+if [ "$PUBLISH_ONLY" -eq 1 ]; then
+    log "8/8 HANDOVER — SKIPPED (--publish-only)"
+else
 log "8/8 HANDOVER — open the next development cycle"
 NEXT2="$(python3 - "$TAG" <<'PY2'
 import re, sys
@@ -415,6 +457,8 @@ else
     say "[dry-run] open '## Unreleased — <today> — development toward $NEXT2', commit, push to all upstreams"
 fi
 
+fi   # end of phase 8
+
 # ---------------------------------------------------------------- report
 if [ "$DO_IT" -eq 1 ]; then
     mkdir -p docs/qa/releases
@@ -424,7 +468,7 @@ if [ "$DO_IT" -eq 1 ]; then
             "$CLASS" "$(git rev-parse "$TAG" 2>/dev/null)" "$(git rev-parse "$TAG^{commit}" 2>/dev/null)" "$STAMP"
         printf '## Published\n\n`%s`\n\n## Skipped (%d)\n\n## Failures (%d)\n\nSee the run log for each platform response.\n' \
             "${PUBLISHED:-none}" "$SKIPS" "$FAILS"
-        printf '\n## Next candidate\n\n`%s` (opened in this run)\n' "$NEXT2"
+        printf '\n## Next candidate\n\n`%s`%s\n' "${NEXT2:-n/a}" "$( [ -n "${NEXT2:-}" ] && echo ' (opened in this run)' || echo ' (not opened: --publish-only)' )"
     } >"$REPORT"
     git add "$REPORT" >/dev/null 2>&1 || true
     say "report: $REPORT"
