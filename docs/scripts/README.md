@@ -1,7 +1,7 @@
 # Script guides — index (§11.4.18 companion docs)
 
-**Revision:** 2
-**Last modified:** 2026-12-04T19:59:50Z
+**Revision:** 3
+**Last modified:** 2026-12-04T21:12:29Z
 
 Index of every `docs/scripts/*.md` companion guide. Each `scripts/**` tool a governed project runs
 carries one in-source documentation block **and** one guide here (§11.4.18). This file is the entry
@@ -31,7 +31,8 @@ state.
 | Token-efficiency and host-safety libraries | 8 |
 | Installation, update and setup | 7 |
 | Coordination | 1 |
-| **Total guides indexed** | **145** |
+| Pull-request delivery engine (§11.4.297) | 10 |
+| **Total guides indexed** | **155** |
 
 Every guide under `docs/scripts/` is listed below; the audit script
 `scripts/testing/doc_reachability_report.py` is what verifies that no guide here is an orphan (§11.4.212).
@@ -273,6 +274,33 @@ Each of these patches a private copy of one CodeGraph release; none edits the sh
 | Guide | What it does |
 |---|---|
 | [mechanical_tools](mechanical_tools.md) | The task-oriented user guide: how to reach for the right tool, what a correct invocation looks like, and how to read what comes back. |
+
+## Pull-request delivery engine (§11.4.297, §11.4.288, §11.4.299)
+
+One task branch, one pull request per task id, an independent review, a merge that keeps every reviewed commit
+reachable, a read-back, then retirement. Start with the engine's own guide; the seven library guides below
+cover one sourced file each, and the manual carries the phase table, the exit codes, the closed reason
+inventory and the configuration reference.
+
+| Guide | What it does |
+|---|---|
+| [pr_deliver](pr_deliver.md) | Deliver one unit of work through a pull request and never leave one stuck: the CLI surface, the state machine, every exit code and the full refusal inventory. |
+| [steps](steps.md) | One closed state machine, S1–S12, in which every step is idempotent, resumable, and READS ITS EFFECT BACK from the provider or from git. |
+| [preflight](preflight.md) | This is the check the operator's absolute constraint depends on: the flow may be used only if a pull request can genuinely be created, reviewed AND merged. |
+| [provider](provider.md) | Decide WHICH forge answers for the configured remote, WHICH credential may be used for it, and route every provider read and write to one adapter. |
+| [provider_github](provider_github.md) | Implement the provider-neutral verb surface of `lib/provider.sh` over the `gh` CLI. |
+| [provider_rest](provider_rest.md) | Implement the provider-neutral verb surface over the GitLab and Gitea REST APIs, because the GitLab CLI is unusable on this host. |
+| [journal](journal.md) | Make an interrupted pull-request delivery RESUMABLE, and make "what did this run actually do" answerable without asking the provider. |
+| [lock](lock.md) | One exclusive lock per `(repository slug, task id)`, taken BEFORE the engine mutates anything. |
+| [selftest](selftest.md) | Runs every test suite of the pull-request delivery engine and prints one summary line per suite plus a total. |
+| [selftest_mutations](selftest_mutations.md) | The paired mutation test (§1.1) of the delivery engine: every mutant must be killed, or the assertion it targets is decoration. |
+
+The component's manual, task guide and FAQ sit beside these script guides:
+[manual](../manuals/pr_delivery_engine_manual.md) ·
+[task guide](../guides/pr_delivery_task_guide.md) ·
+[FAQ](../faq/pr_delivery_faq.md) ·
+[operator guide](../guides/pr_delivery_engine_guide.md) ·
+[policy steps](../guides/pr_delivery_landing_guide.md).
 
 ---
 

@@ -772,6 +772,7 @@ when it does not behave as documented.
 | CodeGraph tooling and its MCP surface | [manual](docs/manuals/codegraph_tooling_manual.md) | [guide](docs/guides/codegraph_tooling_guide.md) | [FAQ](docs/faq/codegraph_tooling_faq.md) |
 | Lumen semantic index | [manual](docs/manuals/lumen_manual.md) | [guide](docs/guides/lumen_guide.md) | [FAQ](docs/faq/lumen_faq.md) |
 | Release engine | [manual](docs/manuals/release_engine_manual.md) | [guide](docs/guides/release_publishing_guide.md) | [FAQ](docs/faq/release_engine_faq.md) |
+| Pull-request delivery engine (§11.4.297) | [manual](docs/manuals/pr_delivery_engine_manual.md) | [guide](docs/guides/pr_delivery_task_guide.md) | [FAQ](docs/faq/pr_delivery_faq.md) |
 | Forge tool and git-host adapters | [manual](docs/manuals/forge_tool_manual.md) | [supported providers](docs/guides/supported_git_providers.md) | [FAQ](docs/faq/forge_tool_faq.md) |
 | Issue sync (§11.4.296, GitHub Issues to tracker) | [manual](docs/manuals/issue_sync_manual.md) | [guide](docs/guides/issue_sync_guide.md) | [FAQ](docs/faq/issue_sync_faq.md) |
 | Workable-items tracker (§11.4.93) | [manual](docs/manuals/workable_items_manual.md) | [guide](docs/guides/workable_items_guide.md) | [FAQ](docs/faq/workable_items_faq.md) |
@@ -804,7 +805,7 @@ items, long-ops, sessions, agents, deploys and builds) and the
 
 ### Script guides (§11.4.18)
 
-`docs/scripts/` holds one companion guide per `scripts/**` tool — 134 of them at this revision — and
+`docs/scripts/` holds one companion guide per documented `scripts/**` tool — 285 of them at this revision — and
 [docs/scripts/README.md](docs/scripts/README.md) is their index, grouped by area. Start there rather
 than with `find`. Reached most often directly: [`release_all`](docs/scripts/release_all.md),
 [`ensure_release_shim`](docs/scripts/ensure_release_shim.md),

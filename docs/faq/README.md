@@ -1,7 +1,7 @@
 # FAQ — index
 
-**Revision:** 1
-**Last modified:** 2026-12-04T18:17:23Z
+**Revision:** 2
+**Last modified:** 2026-12-04T21:12:30Z
 
 Index of every Markdown document under `docs/faq/`. This file exists so that no document below is an
 orphan: `README.md` links a directory, and a directory link resolves to its `README.md`
@@ -15,7 +15,7 @@ themselves cross-reference the pair.
 The whole `docs/` tree is mapped in [`../README.md`](../README.md) — the map that makes the document
 areas the root `README.md` does not link reachable.
 
-**26 documents.**
+**27 documents.**
 
 - [CodeGraph Tooling FAQ](codegraph_tooling_faq.md)
 - [credscan FAQ](credscan_faq.md)
@@ -33,6 +33,7 @@ areas the root `README.md` does not link reachable.
 - [llm-alias-health FAQ](llm_alias_health_faq.md)
 - [Lumen Semantic Index — FAQ](lumen_faq.md)
 - [Multitrack Ruler — FAQ](multitrack_faq.md)
+- [Pull-Request Delivery Engine FAQ](pr_delivery_faq.md)
 - [Release Engine FAQ](release_engine_faq.md)
 - [Reporting Directives FAQ — no config, a refused `--kind issue`, why a tracker SKIPs, and why exit 0 is not "everything mirrored"](reporting_directives_faq.md)
 - [Security Scanners FAQ](security_scanners_faq.md)

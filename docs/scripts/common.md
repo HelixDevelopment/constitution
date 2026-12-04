@@ -1,7 +1,7 @@
 # common.sh (scripts/forge/lib)
 
-**Revision:** 1
-**Last modified:** 2026-12-04T18:15:21Z
+**Revision:** 2
+**Last modified:** 2026-12-04T21:12:29Z
 
 ## Overview
 
@@ -144,6 +144,35 @@ Internal helpers (`_fg_reserved`, `_fg_carry_shell`, `_fg_env_dump`, `_fg_env_re
 - `scripts/forge/lib/credentials.sh` — fills the secret set this file scrubs with.
 - `scripts/forge/lib/http.sh` — the HTTP client that relies on these traps and the temp dir.
 - `scripts/forge/live_probe.sh` — sources this file for `fg_secret_hit` in its leak check.
+
+## The other `common.sh` — `scripts/pr/lib/common.sh` (different file, same basename)
+
+The §11.4.18 ratchet keys a guide on the script's BASENAME, so `docs/scripts/common.md` is the one guide the
+tool credits to every `common.sh` in the tree. The pull-request delivery engine's `scripts/pr/lib/common.sh` is
+a DIFFERENT program and is documented here so that credit is not misleading.
+
+It owns the engine's shared primitives, and — unlike the Forge file above — it does NOT sanitise the environment
+positively; instead every git call clears the caller's repository-locating variables itself
+(`env -u GIT_DIR -u GIT_WORK_TREE -u GIT_INDEX_FILE -u GIT_PREFIX -u GIT_COMMON_DIR -u GIT_OBJECT_DIRECTORY
+-u GIT_ALTERNATE_OBJECT_DIRECTORIES -u GIT_NAMESPACE git …`), so an inherited environment can never redirect a
+delivery at a different repository.
+
+Four things it provides:
+
+1. **The exit vocabulary** — `PR_EXIT_OK=0`, `FAIL=1`, `USAGE=2`, `REFUSED=3`, `BLOCKED=4`,
+   `CANNOT-DETERMINE=5`, `CONFIG=6`, `LOCKED=7`.
+2. **The CLOSED reason inventory** (`PR_REASONS`) plus `pr_reason`, which rewrites an unlisted code as
+   `engine_reason_unlisted_<code>` so an omission is visible instead of silent — and `pr_finish`, which prints
+   `RESULT:`/`REASON:` and returns the mapped exit status, clearing any stale reason on a success word.
+3. **Redaction** — `pr_redact` replaces every known credential VALUE (11 variable names) with `***`; a value
+   shorter than 6 characters is skipped because the false-hit rate would be higher than the benefit, and the
+   engine never prints one anyway.
+4. **Validators and parsers** — `pr_is_sha`, `pr_is_branch`, `pr_is_repo_slug`, `pr_list_*`, `pr_sha256`,
+   `pr_now`, and `pr_field`, which splits a `key=value` record on its field boundaries. `pr_field` exists
+   because a greedy `sed 's/.*state=//'` read `CLEAN` out of a record carrying both `state=MERGED` and
+   `merge_state=CLEAN` — a measurement defect that reported a successful merge as unconfirmed.
+
+Full reference: [`docs/manuals/pr_delivery_engine_manual.md`](../manuals/pr_delivery_engine_manual.md) §2.
 
 ## Last verified
 

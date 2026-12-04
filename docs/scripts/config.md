@@ -1,7 +1,7 @@
 # config.py
 
-**Revision:** 1
-**Last modified:** 2026-12-04T19:00:00Z
+**Revision:** 2
+**Last modified:** 2026-12-04T21:12:29Z
 
 ## Overview
 
@@ -92,6 +92,30 @@ A library. Callers map its two outcomes onto the package's convention:
 by this same validator).
 
 See also `docs/scripts/mode.md`, `docs/scripts/cli.md` and `docs/scripts/redact.md`.
+
+## The other `config` — `scripts/pr/lib/config.sh` (different file, same basename)
+
+The §11.4.18 ratchet keys a guide on the script's BASENAME, so `docs/scripts/config.md` is the one guide the
+tool credits to every `config.{sh,py}` in the tree. The pull-request delivery engine's `scripts/pr/lib/config.sh`
+is a DIFFERENT program and is documented here so that credit is not misleading.
+
+`scripts/pr/lib/config.sh` loads and validates `config/delivery.conf`, the §11.4.297(A) delivery declaration:
+
+- **Key set is closed and typed.** 32 keys, each declared `R` required, `S:<a|b>` closed set, `I` positive
+  integer, `N` non-negative, `L` comma list, `T` free text, `B` `on|off` or `M` `none|<positive int>`.
+- **Fail-closed on anything it cannot read**: an absent or unreadable file (`config_absent`), a line without
+  `=`, a bad key shape or an empty key (`config_malformed_line:<n>`), an unknown key (`config_unknown_key`),
+  a repeated key (`config_duplicate`) and a value outside its closed set (`config_invalid_value:<key>`) are
+  all refusals with exit 6 — never a silently ignored line.
+- **Closed-set membership is exact**: the set is matched as `|a|b|` against `|value|`, so a substring test can
+  never accept `pr` inside `prerelease`.
+- **Typed refinements**: `pr_repository` must be `owner/repo`, `base` a legal branch name, `branch_prefix` one
+  path component, `review_fanout_min` at most 8, and `approval_mode=approve-event` requires an approver distinct
+  from `pr_assignees` (`config_invalid_combination:approval_mode`).
+- **`pr_cfg_audit` prints every key with its closed set**, so the data can be reviewed without reading code:
+  `bash scripts/pr/pr_deliver.sh config --audit`.
+
+Full reference: [`docs/manuals/pr_delivery_engine_manual.md`](../manuals/pr_delivery_engine_manual.md) §5.
 
 ## Last verified
 
