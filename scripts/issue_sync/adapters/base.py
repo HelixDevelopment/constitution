@@ -99,21 +99,17 @@ class HttpTransport:
             h = dict(headers)
             if self._token:
                 h.update(self.auth_header(self._token))
-            # Re-assert the scheme HERE, not only at the public entry point: this is the single place in
-            # the package that puts a token on the wire, and a future internal caller could otherwise hand
-            # it a URL built elsewhere. A token must never travel over anything but https (§11.4.10).
-            if not url.startswith("https://"):
+            if not url.startswith("https://"):     # re-asserted per attempt, immediately before the Request: nothing non-https is ever opened
                 raise AdapterError("non_https_refused")
-            req = urllib.request.Request(url, data=data, method=method, headers=h)  # noqa: S310 -- `url` was asserted https:// two lines above, at the ONE place a token is attached; the scheme check is the proof, and a blanket suppression here would be the bluff
+            req = urllib.request.Request(url, data=data, method=method, headers=h)   # noqa: S310 - safe: the scheme is asserted https on the line above and again at entry to this call; Request is the only way to carry method+headers together
             self._last = time.monotonic()
             try:
-
                 with self._opener.open(req, timeout=self.timeout) as r:
                     raw = r.read()
                     try:
                         return r.status, dict(r.headers), (json.loads(raw) if raw else None)
                     except ValueError:     # a 2xx whose body is not JSON: a write may have happened, so never treat it as success or retry it
-                        raise AdapterError("malformed_body", r.status) from None
+                        raise AdapterError("malformed_body", r.status) from None   # the JSONDecodeError is noise: the code is what callers branch on
             except urllib.error.HTTPError as e:
                 raw = e.read()
                 if 300 <= e.code < 400:
@@ -181,4 +177,4 @@ class Adapter:
 
     def list_comments(self, owner, repo, number) -> "list[dict] | None":
         """Read-only inbound verb (C7). None = this adapter cannot read comments (reported as comments-unsupported, never as 'no comments')."""
-        return
+        return None

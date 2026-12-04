@@ -20,9 +20,9 @@ class GitFlic(Adapter):
     @staticmethod
     def norm(j, owner, repo):
         sid = (j.get("status") or {}).get("id")
-        return {"number": int(j["localId"]), "url": "https://gitflic.ru/project/{}/{}/issue/{}".format(owner, repo, j["localId"]),
+        return {"number": int(j["localId"]), "url": f"https://gitflic.ru/project/{owner}/{repo}/issue/{j['localId']}",
                 "title": j["title"], "body": j.get("description") or "", "state": "open" if sid in _OPEN else "closed",
-                "labels": sorted((l.get("title") or "") for l in j.get("labels") or [])}
+                "labels": sorted((lbl.get("title") or "") for lbl in j.get("labels") or [])}
 
     def repo_info(self, owner, repo):
         st, _, js = self.t("GET", f"{self.api_base}/project/{owner}/{repo}", self.default_headers, None)
@@ -35,7 +35,7 @@ class GitFlic(Adapter):
     def list_issues(self, owner, repo):
         out, page = [], 0
         while True:
-            js, _ = self._call("GET", "/project/%s/%s/issue?page=%d&size=100" % (owner, repo, page))
+            js, _ = self._call("GET", f"/project/{owner}/{repo}/issue?page={page}&size=100")
             if not isinstance(js, dict):
                 raise AdapterError("malformed_body")
             out += [self.norm(i, owner, repo) for i in (js.get("_embedded") or {}).get("issueModelList", [])]
@@ -55,12 +55,12 @@ class GitFlic(Adapter):
         return self.norm(js, owner, repo)
 
     def _edit(self, owner, repo, number, title, body, status):
-        js, _ = self._call("PUT", "/project/%s/%s/issue/%d/edit" % (owner, repo, number),
+        js, _ = self._call("PUT", f"/project/{owner}/{repo}/issue/{number}/edit",
                            {"title": title, "description": body, "assignedUsers": [], "status": {"id": status}})
         return self.norm(js, owner, repo)
 
     def _current(self, owner, repo, number):
-        js, _ = self._call("GET", "/project/%s/%s/issue/%d" % (owner, repo, number))
+        js, _ = self._call("GET", f"/project/{owner}/{repo}/issue/{number}")
         if not isinstance(js, dict) or "localId" not in js:
             raise AdapterError("malformed_body")
         return js

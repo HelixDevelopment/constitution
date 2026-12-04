@@ -51,7 +51,7 @@ class Gitea(Adapter):
     @staticmethod
     def norm(j):
         return {"number": j["number"], "url": j["html_url"], "title": j["title"], "body": j.get("body") or "", "state": j["state"],
-                "labels": sorted(label["name"] for label in j.get("labels", []))}
+                "labels": sorted(lbl["name"] for lbl in j.get("labels", []))}
 
     def repo_info(self, owner, repo):
         st, _, js = self.t("GET", f"{self.api_base}/repos/{owner}/{repo}", self.default_headers, None)

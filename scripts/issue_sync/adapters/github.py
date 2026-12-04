@@ -46,7 +46,7 @@ class GitHub(Adapter):
     @staticmethod
     def norm(j):
         return {"number": j["number"], "url": j["html_url"], "title": j["title"], "body": j.get("body") or "",
-                "state": j["state"], "labels": sorted(lb["name"] if isinstance(lb, dict) else lb for lb in j.get("labels", [])),
+                "state": j["state"], "labels": sorted(lbl["name"] if isinstance(lbl, dict) else lbl for lbl in j.get("labels", [])),
                 "comments": j.get("comments", 0), "assignees": sorted(a.get("login", "") for a in (j.get("assignees") or []) if isinstance(a, dict))}
 
     def repo_info(self, owner, repo):

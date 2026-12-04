@@ -55,11 +55,9 @@ class GitLab(Adapter):
         st, _, js = self.t("GET", f"{self.api_base}/projects/{self._p(owner, repo)}", self.default_headers, None)
         if st == 404:
             return {"exists": False, "private": None, "issues_enabled": None}
-        if st != 200:
+        if st != 200 or not isinstance(js, dict):
             raise AdapterError(f"unexpected_status_{st}", st)
-        if not isinstance(js, dict):      # narrowed separately: an `or` in the test above does not let a
-            raise AdapterError("malformed_body", st)   # type checker see that `js` is a dict afterwards
-        vis = js.get("visibility")   # 'internal' (any signed-in user) and unknown values are undetermined, never private
+        vis = str(js.get("visibility"))   # 'internal' (any signed-in user) and unknown values are undetermined, never private
         return {"exists": True, "private": {"private": True, "public": False}.get(vis), "issues_enabled": js.get("issues_access_level") not in (None, "disabled") if "issues_access_level" in js else None}
 
     def list_issues(self, owner, repo):
