@@ -39,10 +39,10 @@ Cross-references:
   docs/scripts/base.md; docs/scripts/issue_sync.md; Constitution.md 11.4.300(C),
   11.4.300(G), 11.4.10 and 11.4.289.
 """
-import json
-import time
 import email.utils
+import json
 import socket
+import time
 import urllib.error
 import urllib.request
 
@@ -99,19 +99,26 @@ class HttpTransport:
             h = dict(headers)
             if self._token:
                 h.update(self.auth_header(self._token))
+            # Re-assert the scheme HERE, not only at the public entry point: this is the single place in
+            # the package that puts a token on the wire, and a future internal caller could otherwise hand
+            # it a URL built elsewhere. A token must never travel over anything but https (§11.4.10).
+            if not url.startswith("https://"):
+                raise AdapterError("non_https_refused")
             req = urllib.request.Request(url, data=data, method=method, headers=h)
             self._last = time.monotonic()
             try:
+                # noqa: S310 -- the scheme is asserted https:// immediately above, at the ONE place a
+                # token is attached; suppressing here would be a bluff, checking it there is the proof.
                 with self._opener.open(req, timeout=self.timeout) as r:
                     raw = r.read()
                     try:
                         return r.status, dict(r.headers), (json.loads(raw) if raw else None)
                     except ValueError:     # a 2xx whose body is not JSON: a write may have happened, so never treat it as success or retry it
-                        raise AdapterError("malformed_body", r.status)
+                        raise AdapterError("malformed_body", r.status) from None
             except urllib.error.HTTPError as e:
                 raw = e.read()
                 if 300 <= e.code < 400:
-                    raise AdapterError("redirect_refused", e.code)
+                    raise AdapterError("redirect_refused", e.code) from e
                 if e.code in (429, 403) and attempt < self.max_retries and (e.code == 429 or e.headers.get("Retry-After")):
                     self._sleep(retry_after_seconds(e.headers.get("Retry-After"), attempt))
                     continue
@@ -121,11 +128,11 @@ class HttpTransport:
                     return e.code, dict(e.headers), None
             except (urllib.error.URLError, OSError) as e:
                 if method == "POST" and not _pre_send(e):
-                    raise AdapterError("network_ambiguous_write")   # the issue may already exist: never blind-retry a create
+                    raise AdapterError("network_ambiguous_write") from e   # the issue may already exist: never blind-retry a create
                 if attempt < self.max_retries:
                     self._sleep(2 ** attempt)
                     continue
-                raise AdapterError("network_" + type(e).__name__)
+                raise AdapterError("network_" + type(e).__name__) from e
         raise AdapterError("rate_limited", 429)
 
     auth_header = staticmethod(lambda t: {"Authorization": "Bearer " + t})
@@ -150,7 +157,7 @@ class Adapter:
     def _call(self, method, path, body=None, ok=(200, 201, 204)):
         st, hdr, js = self.t(method, self.api_base + path, self.default_headers, body)
         if st not in ok:
-            raise AdapterError("unexpected_status_%s" % st, st)
+            raise AdapterError(f"unexpected_status_{st}", st)
         return js, hdr
 
     # --- to override ---

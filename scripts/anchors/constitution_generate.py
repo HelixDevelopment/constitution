@@ -98,6 +98,10 @@ def _anchor_sort_key(anchor_id: str) -> tuple:
             numeric_parts.append(int(part))
         else:
             m = _re.match(r"^(\d*)(.*)$", part)
+            # The pattern matches every string (both groups may be empty), so this is a type-narrowing
+            # guard rather than a behaviour change: fail loudly instead of dereferencing None if that
+            # ever stops being true.
+            assert m is not None, f"anchor-id part {part!r} did not match the numeric/suffix pattern"
             digits, rest = m.group(1), m.group(2)
             if digits:
                 numeric_parts.append(int(digits))
