@@ -39,10 +39,10 @@ Cross-references:
   docs/scripts/base.md; docs/scripts/issue_sync.md; Constitution.md 11.4.300(C),
   11.4.300(G), 11.4.10 and 11.4.289.
 """
-import json
-import time
 import email.utils
+import json
 import socket
+import time
 import urllib.error
 import urllib.request
 
@@ -99,7 +99,9 @@ class HttpTransport:
             h = dict(headers)
             if self._token:
                 h.update(self.auth_header(self._token))
-            req = urllib.request.Request(url, data=data, method=method, headers=h)
+            if not url.startswith("https://"):     # re-asserted per attempt, immediately before the Request: nothing non-https is ever opened
+                raise AdapterError("non_https_refused")
+            req = urllib.request.Request(url, data=data, method=method, headers=h)   # noqa: S310 - safe: the scheme is asserted https on the line above and again at entry to this call; Request is the only way to carry method+headers together
             self._last = time.monotonic()
             try:
                 with self._opener.open(req, timeout=self.timeout) as r:
@@ -107,11 +109,11 @@ class HttpTransport:
                     try:
                         return r.status, dict(r.headers), (json.loads(raw) if raw else None)
                     except ValueError:     # a 2xx whose body is not JSON: a write may have happened, so never treat it as success or retry it
-                        raise AdapterError("malformed_body", r.status)
+                        raise AdapterError("malformed_body", r.status) from None   # the JSONDecodeError is noise: the code is what callers branch on
             except urllib.error.HTTPError as e:
                 raw = e.read()
                 if 300 <= e.code < 400:
-                    raise AdapterError("redirect_refused", e.code)
+                    raise AdapterError("redirect_refused", e.code) from e
                 if e.code in (429, 403) and attempt < self.max_retries and (e.code == 429 or e.headers.get("Retry-After")):
                     self._sleep(retry_after_seconds(e.headers.get("Retry-After"), attempt))
                     continue
@@ -121,11 +123,11 @@ class HttpTransport:
                     return e.code, dict(e.headers), None
             except (urllib.error.URLError, OSError) as e:
                 if method == "POST" and not _pre_send(e):
-                    raise AdapterError("network_ambiguous_write")   # the issue may already exist: never blind-retry a create
+                    raise AdapterError("network_ambiguous_write") from e   # the issue may already exist: never blind-retry a create
                 if attempt < self.max_retries:
                     self._sleep(2 ** attempt)
                     continue
-                raise AdapterError("network_" + type(e).__name__)
+                raise AdapterError("network_" + type(e).__name__) from e
         raise AdapterError("rate_limited", 429)
 
     auth_header = staticmethod(lambda t: {"Authorization": "Bearer " + t})
@@ -150,7 +152,7 @@ class Adapter:
     def _call(self, method, path, body=None, ok=(200, 201, 204)):
         st, hdr, js = self.t(method, self.api_base + path, self.default_headers, body)
         if st not in ok:
-            raise AdapterError("unexpected_status_%s" % st, st)
+            raise AdapterError(f"unexpected_status_{st}", st)
         return js, hdr
 
     # --- to override ---
@@ -173,6 +175,6 @@ class Adapter:
     def ensure_labels(self, owner, repo, labels):
         return None
 
-    def list_comments(self, owner, repo, number):
+    def list_comments(self, owner, repo, number) -> "list | None":
         """Read-only inbound verb (C7). None = this adapter cannot read comments (reported as comments-unsupported, never as 'no comments')."""
         return None

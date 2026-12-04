@@ -20,22 +20,22 @@ class GitFlic(Adapter):
     @staticmethod
     def norm(j, owner, repo):
         sid = (j.get("status") or {}).get("id")
-        return {"number": int(j["localId"]), "url": "https://gitflic.ru/project/%s/%s/issue/%s" % (owner, repo, j["localId"]),
+        return {"number": int(j["localId"]), "url": f"https://gitflic.ru/project/{owner}/{repo}/issue/{j['localId']}",
                 "title": j["title"], "body": j.get("description") or "", "state": "open" if sid in _OPEN else "closed",
-                "labels": sorted((l.get("title") or "") for l in j.get("labels") or [])}
+                "labels": sorted((lbl.get("title") or "") for lbl in j.get("labels") or [])}
 
     def repo_info(self, owner, repo):
-        st, _, js = self.t("GET", "%s/project/%s/%s" % (self.api_base, owner, repo), self.default_headers, None)
+        st, _, js = self.t("GET", f"{self.api_base}/project/{owner}/{repo}", self.default_headers, None)
         if st == 404:
             return {"exists": False, "private": None, "issues_enabled": None}
         if st != 200 or not isinstance(js, dict) or not isinstance(js.get("private"), bool):
-            raise AdapterError("unexpected_status_%s" % st, st)
+            raise AdapterError(f"unexpected_status_{st}", st)
         return {"exists": True, "private": js["private"], "issues_enabled": None}   # no issues-enabled flag is exposed: unknown, not False
 
     def list_issues(self, owner, repo):
         out, page = [], 0
         while True:
-            js, _ = self._call("GET", "/project/%s/%s/issue?page=%d&size=100" % (owner, repo, page))
+            js, _ = self._call("GET", f"/project/{owner}/{repo}/issue?page={page}&size=100")
             if not isinstance(js, dict):
                 raise AdapterError("malformed_body")
             out += [self.norm(i, owner, repo) for i in (js.get("_embedded") or {}).get("issueModelList", [])]
@@ -50,17 +50,17 @@ class GitFlic(Adapter):
 
     def create_issue(self, owner, repo, title, body, labels):
         self._need("can_create")
-        js, _ = self._call("POST", "/project/%s/%s/issue" % (owner, repo),
+        js, _ = self._call("POST", f"/project/{owner}/{repo}/issue",
                            {"title": title, "description": body, "assignedUsers": [], "status": {"id": "OPEN"}})
         return self.norm(js, owner, repo)
 
     def _edit(self, owner, repo, number, title, body, status):
-        js, _ = self._call("PUT", "/project/%s/%s/issue/%d/edit" % (owner, repo, number),
+        js, _ = self._call("PUT", f"/project/{owner}/{repo}/issue/{number}/edit",
                            {"title": title, "description": body, "assignedUsers": [], "status": {"id": status}})
         return self.norm(js, owner, repo)
 
     def _current(self, owner, repo, number):
-        js, _ = self._call("GET", "/project/%s/%s/issue/%d" % (owner, repo, number))
+        js, _ = self._call("GET", f"/project/{owner}/{repo}/issue/{number}")
         if not isinstance(js, dict) or "localId" not in js:
             raise AdapterError("malformed_body")
         return js

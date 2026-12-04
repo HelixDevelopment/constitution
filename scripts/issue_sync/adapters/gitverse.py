@@ -51,7 +51,7 @@ class GitVerse(Gitea):
         holds issues and pull requests together, so entries carrying `pull_request` are dropped."""
         out, page = [], 1
         while True:
-            js, _ = self._call("GET", "/repos/%s/%s/issues?state=all&per_page=50&page=%d" % (owner, repo, page))
+            js, _ = self._call("GET", f"/repos/{owner}/{repo}/issues?state=all&per_page=50&page={page}")
             if not isinstance(js, list):
                 raise AdapterError("malformed_body")
             out += [self.norm(i) for i in js if "pull_request" not in i]
