@@ -117,7 +117,7 @@ want_platform() {
 # Order: --conf FILE, then <project>/config/release.conf, then derivation from the git remotes.
 CONF_FILE="$CONF"
 [ -z "$CONF_FILE" ] && [ -f "$PROJECT_ROOT/config/release.conf" ] && CONF_FILE="$PROJECT_ROOT/config/release.conf"
-TAG_PREFIX=""; CHANGELOG_REL="CHANGELOG.md"; declare -a CONF_TARGETS=()
+TAG_PREFIX=""; CHANGELOG_REL="CHANGELOG.md"; PUSH_REMOTES=""; declare -a CONF_TARGETS=()
 if [ -n "$CONF_FILE" ]; then
     [ -r "$CONF_FILE" ] || die 2 "config file '$CONF_FILE' is not readable"
     while IFS= read -r line || [ -n "$line" ]; do
@@ -129,9 +129,10 @@ if [ -n "$CONF_FILE" ]; then
         case "$key" in
             TAG_PREFIX) TAG_PREFIX="$val" ;;
             CHANGELOG)  CHANGELOG_REL="$val" ;;
+            PUSH_REMOTES) PUSH_REMOTES="$val" ;;
             TARGET)     CONF_TARGETS+=("$val") ;;
             "")         ;;
-            *)          die 2 "config '$CONF_FILE': unknown key '$key' (known: TAG_PREFIX, CHANGELOG, TARGET)" ;;
+            *)          die 2 "config '$CONF_FILE': unknown key '$key' (known: TAG_PREFIX, CHANGELOG, PUSH_REMOTES, TARGET)" ;;
         esac
     done <"$CONF_FILE"
 fi
@@ -690,8 +691,19 @@ else
         if [ -x "$PROJECT_ROOT/scripts/release/tag_and_release.sh" ]; then
             # One remote NAME per distinct push URL: several names can point at the same repository, and the
             # tagger would otherwise push the same atomic pair twice for no benefit.
-            _remotes="$(git remote -v | awk '$3=="(push)"{print $1"\t"$2}' \
-                        | awk -F'\t' '!seen[$2]++{print $1}' | tr '\n' ' ')"
+            if [ -n "$PUSH_REMOTES" ]; then
+                for _r in $PUSH_REMOTES; do
+                    git remote get-url "$_r" >/dev/null 2>&1 \
+                        || die 2 "config PUSH_REMOTES names '$_r', which is not a configured remote"
+                done
+                _remotes="$PUSH_REMOTES"
+            else
+                # best effort when nothing is declared: one remote per distinct host+path, lowercased
+                _remotes="$(git remote -v | awk '$3=="(push)"{print $1"\t"$2}' | while IFS=$'\t' read -r nm url; do
+                    key="$(printf '%s' "$url" | sed -E 's#^[a-z]+://##; s#^git@##; s#:#/#; s#\.git$##' | tr 'A-Z' 'a-z')"
+                    printf '%s\t%s\n' "$key" "$nm"
+                done | awk -F'\t' '!seen[$1]++{print $2}' | tr '\n' ' ')"
+            fi
             _cls=""; [ "$CLASS" = prerelease ] && _cls="--prerelease"
             bash "$PROJECT_ROOT/scripts/release/tag_and_release.sh" \
                 --tag "$TAG" --sha "$(git rev-parse HEAD)" --remotes "$_remotes" $_cls --message "$TAG" \
