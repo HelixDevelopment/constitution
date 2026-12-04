@@ -1,0 +1,112 @@
+{
+  "schema_version": "1.0.0",
+  "captured_at": "2026-12-04T17:42:31Z",
+  "repository": "HelixDevelopment/constitution",
+  "head": "05344682a3fb7f93523aa2b790bee02395233281",
+  "head_relation": "main was 4 commits ahead of origin/main after fetch; no incoming root commits required integration",
+  "preexisting_worktree_state": {
+    "modified": [
+      "config/full_suite_manifest.tsv",
+      "docs/guides/full_suite_runner_guide.md"
+    ],
+    "untracked": [
+      "docs/qa/con-312/prefix-red/"
+    ],
+    "note": "These paths predate this research deliverable and are not inputs to it."
+  },
+  "repository_measurements": {
+    "release_tag_count": 16,
+    "latest_release_tag": "helixconstitution-v73.8",
+    "tracked_shell_scripts": 1118,
+    "tracked_test_files": 438,
+    "tracked_files": 10926,
+    "constitution_lines": 13324,
+    "constitution_bytes": 2294652,
+    "submodules_declared": 27,
+    "submodules_linked": 27,
+    "github_metadata_files": 0,
+    "commits_in_last_90_days": 1645,
+    "shortlog_identities_including_bots_and_aliases": 24
+  },
+  "badge_computer": {
+    "version": "helixconstitution-v73.8",
+    "version_state": "released",
+    "canon_sha256": "b0b5ebf516c3bf7b649f9d40f9a483d98170db501462227c3cedca8af356e017",
+    "index_sha256": "b0b5ebf516c3bf7b649f9d40f9a483d98170db501462227c3cedca8af356e017",
+    "catalog_sha256": "b0b5ebf516c3bf7b649f9d40f9a483d98170db501462227c3cedca8af356e017",
+    "index_anchors": 312,
+    "index_groups": 12,
+    "catalog_anchors": 312,
+    "gates": 206,
+    "gates_paired": 206,
+    "gates_unpaired": 0,
+    "mutation_tests": 212,
+    "twin_docs": 7,
+    "twin_docs_stale": 0
+  },
+  "github_observation": {
+    "stars": 1,
+    "forks": 0,
+    "watchers": 0,
+    "open_issues": 0,
+    "pull_requests": 3,
+    "community_profile_percentage": 50,
+    "community_profile_missing": [
+      "CODE_OF_CONDUCT",
+      "CONTRIBUTING",
+      "issue templates",
+      "pull request template",
+      "SECURITY.md"
+    ],
+    "license": "Apache-2.0",
+    "created_at": "2026-05-14T05:27:11Z",
+    "updated_at": "2026-12-03T22:36:53Z"
+  },
+  "progressive_evidence": {
+    "harness": "progressive/token_harness.py",
+    "model": "sonnet",
+    "claude_version": "2.1.303 (Claude Code)",
+    "frozen_prompt_count": 24,
+    "corpus_sha256": "5566abcc1ca2cf6cdbc57043628970d17456aa45d58b31dd77ce3e7f5c3cbfc1",
+    "before_total_tokens": 7168066,
+    "after_total_tokens": 1274168,
+    "after_before_ratio": 0.178,
+    "before_cost_usd": 2.2808,
+    "after_cost_usd": 0.6981,
+    "before_correct": 22,
+    "after_correct": 24,
+    "limits": [
+      "one host",
+      "one model",
+      "one frozen corpus",
+      "cache-sensitive accounting",
+      "not an independent replication"
+    ]
+  },
+  "unmeasured_external_scores": {
+    "quoted_health_index_8_of_100": "UNCONFIRMED: no tool, version, raw report, or scoring method was supplied",
+    "quoted_security_score_1_of_100": "UNCONFIRMED: no tool, version, raw report, or scoring method was supplied",
+    "quoted_release_discipline_0_of_25": "UNCONFIRMED: no tool, version, raw report, or scoring method was supplied",
+    "openssf_scorecard": "UNCONFIRMED: api.securityscorecards.dev returned an empty response when queried; no baseline is claimed"
+  },
+  "tool_probe": {
+    "present": [
+      "shellcheck",
+      "jq",
+      "python3",
+      "pandoc",
+      "mmdc",
+      "gh"
+    ],
+    "absent_from_path": [
+      "shfmt",
+      "bats",
+      "kcov",
+      "gitleaks",
+      "osv-scanner",
+      "syft",
+      "cosign"
+    ],
+    "note": "Absence from PATH is not absence from the host or from project-managed tooling."
+  }
+}

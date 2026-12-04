@@ -1,7 +1,7 @@
 # Issues_Summary
 
-**Revision:** 20
-**Last modified:** 2026-12-04T16:58:05Z
+**Revision:** 21
+**Last modified:** 2026-12-04T17:56:10Z
 
 Open workable items (current_location = Issues), regenerated from the SQLite single-source-of-truth (§11.4.12).
 
@@ -11,14 +11,14 @@ Open workable items (current_location = Issues), regenerated from the SQLite sin
 |---|---|---|
 | Bug | In progress | 19 |
 | Bug | Queued | 126 |
-| Bug | Ready for testing | 2 |
+| Bug | Ready for testing | 1 |
 | Feature | In progress | 1 |
 | Feature | Queued | 16 |
 | Task | In progress | 21 |
 | Task | Operator-blocked | 2 |
 | Task | Queued | 351 |
 | Task | Ready for testing | 15 |
-| **TOTAL** | | **553** |
+| **TOTAL** | | **552** |
 
 ## Items
 
@@ -263,7 +263,6 @@ Open workable items (current_location = Issues), regenerated from the SQLite sin
 | CON-309 | Task | Queued | Low | CON-234 follow-up: rc_env_lockdown drops proxy variables, so the release scripts cannot reach a remote through a proxy | UNSET | UNSET |
 | CON-310 | Task | Queued | Low | CON-234 follow-up (L7): a remote URL with an ssh user name or a token in its query string is not refused by the release scripts | UNSET | UNSET |
 | CON-311 | Task | Queued | Low | Follow-up of CON-234 L5: 35 scripts outside tests/release trap INT or TERM with a cleanup handler that does not exit, so the script runs on after the signal | UNSET | UNSET |
-| CON-312 | Bug | Ready for testing | Medium | Installer SIGPIPE behaviour under set -o pipefail. LIVE HOST-ONLY RUN NOW GREEN 2026-12-04: tests/install/test_sigpipe.sh -> sigpipe: PASS 67 FAIL 0 (evidence docs/qa/con-312/VERIFICATION.md + sigpipe-run.log). The earlier 60s rc=124 bound was a timeout, not a verdict. NOT promoted to VERIFIED-DONE: §11.4.292/§11.4.115(F) require a prior RED observed on the PRE-FIX artifact, and that historical capture is not available in this session, so the reproduction record cannot be completed truthfully. The armed reproduction gate correctly refuses the VERIFIED closure. Remaining step: supply the original pre-fix RED capture, or re-run RED against the pre-fix artifact if it can be reconstructed. | reproduced-host-fixture — UNREPRODUCED (missing env) | root-cause-found-with-evidence |
 | CON-313 | Bug | In progress | Medium | workable-items engine: close and sync md-to-db rewrite items.created_at; restore-created-at repairs rewritten rows | reproduced-host-fixture — UNREPRODUCED (missing env) | root-cause-found-with-evidence |
 | CON-315 | Task | Queued | Low | Follow-up filing wave 2026-11-15: register the approved review follow-ups through the engine (deduplicated per section 11.4.214) | UNSET | UNSET |
 | CON-316 | Task | Queued | Low | Security scripts R4-1: forge branch-protect keys-file mode check is untested for mode 0604 (reviewer mutant V9 survives) | UNSET | UNSET |

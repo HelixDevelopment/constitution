@@ -1,0 +1,1 @@
+ba46d3f92ef780976b93989b323ee2eb4f9066f9aefe54b5e3157a4263d0c0eb  /home/milosvasic/Projects/constitution/scripts/install_constitution.sh

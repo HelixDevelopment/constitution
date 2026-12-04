@@ -2727,5 +2727,60 @@ TTOU RM-3, background job RM-5); each surviving mutant hangs live. Same
 class as round-1 F-3. Fix: credit only adjacent forms, or add needles or
 live pty cases. Related follow-ups filed as CON-352, CON-353, CON-354,
 CON-355, CON-358.</p>
+<h2
+id="con-312-installer-sigpipe-under-pipefail-a-pipe-into-an-early-exit-reader-grep--q-reads-a-match-as-no-match">CON-312
+— Installer SIGPIPE under pipefail: a pipe into an early-exit reader
+(grep -q) reads a match as no match</h2>
+<p><strong>Status:</strong> Fixed (→ Fixed.md) <strong>Type:</strong>
+Bug <strong>Severity:</strong> Medium <strong>Created-By:</strong>
+Claude Opus 5.5 (lander subagent) <strong>Reproduction:</strong>
+reproduced-host-fixture — REPRODUCED — surface host-only — evidence
+<code>docs/qa/con-312/VERIFICATION.md</code> — red-command
+<code>git worktree add /tmp/con312-prefix 763726e0 &amp;&amp; env -i HOME=/tmp PATH=/usr/bin:/bin LC_ALL=C bash docs/qa/installer_sigpipe_2026_11_13/tools/red_harness.sh /tmp/con312-prefix/scripts/install_constitution.sh 3000</code>
+— green-command
+<code>env -i HOME=/tmp PATH=/usr/bin:/bin LC_ALL=C bash docs/qa/installer_sigpipe_2026_11_13/tools/red_harness.sh scripts/install_constitution.sh 3000; bash tests/install/test_sigpipe.sh</code>
+— env
+<code>host anton x86_64 nproc=16; kernel 7.0.0-44-generic; GNU bash 5.3.9(1)-release; env -i HOME=/tmp PATH=/usr/bin:/bin LC_ALL=C; GNU coreutils grep from /usr/bin; red harness N=3000; HEAD 05344682a3fb7f93523aa2b790bee02395233281</code>
+— signature
+<code>hi_push_changed reads b == a as a push (real_small 92/3000, real_medium 107/3000, real_large 3/3) and the Z fail-closed line is not seen (z_fail_closed_large 0/3) because the pipeline status is 141 from SIGPIPE; controls control_needle 3/3 and positive_needle 3/3</code>
+— updated 2026-12-04T17:55:56Z — by <code>Conductor</code>
+<strong>Investigation:</strong> root-cause-found-with-evidence —
+root-cause
+<code>a pipe into an early-exit reader (grep -q) under pipefail: the writer dies of SIGPIPE and the pipeline status 141 turns a match into no match</code>
+— evidence <code>docs/qa/con-312/VERIFICATION.md</code> — updated
+2026-12-04T17:55:56Z — by <code>Conductor</code></p>
+<p>Installer SIGPIPE behaviour under set -o pipefail, closed 2026-12-04
+on a reconstructed pre-fix RED. RED reproduced on the fix commit’s own
+parent 763726e0 (installer blob dd70e9d1, byte-identical to the b5a1815a
+copy the original session measured), same harness and N=3000:
+hi_push_changed reads b == a as a push (real_small 92/3000, real_medium
+107/3000, real_large 3/3) and the Z fail-closed line is not seen
+(z_fail_closed_large 0/3). GREEN at HEAD 05344682 with the same harness
+and N: 0/3000, 0/3000, 0/3 and 3/3, plus tests/install/test_sigpipe.sh
+-&gt; sigpipe: PASS 67 FAIL 0 three times identical. Harness controls
+hold in both runs: control_needle 3/3 (it can see a SIGPIPE death) and
+positive_needle 3/3 (it still sees a real change), so the RED is not a
+blind instrument. Note tests/install/test_sigpipe.sh was CREATED by the
+fix and does not exist at the pre-fix tree, so the pre-fix-capable
+instrument is the red_harness.sh the original record already names.
+Evidence docs/qa/con-312/VERIFICATION.md.</p>
+<p>scripts/install_constitution.sh runs under set -u -o pipefail;
+hi_push_changed tested membership with printf | grep -qxF. grep -q exits
+at the first match, printf dies of SIGPIPE, the pipeline returns 141 and
+a MATCH reads as NO MATCH: an unchanged remote is read as a push (false
+refusal, exit 5) and a missing fingerprint tool (Z line) is not seen
+(false pass of a fail-closed check). Fixed on
+vehicle/installer-sigpipe-r2 (head 2e397cba): no pipe into an early-exit
+reader under pipefail in the installer, updater and action-prefix
+libraries (here-string count 0), deny-by-default no-push gate scanner,
+test_sigpipe.sh (PASS 67 / FAIL 0, 3 of 3 runs), test_lock stale-poll
+race and test_round8 chaos-loop hardening (F9 race UNREPRODUCED). Review
+round 2 GO-with-follow-ups (review_installer_sigpipe_r2.md sha256
+66c4b476a7efa8ff60046fd174c74392f8123528a0679ddf53a1756ec7d95997);
+follow-ups F1, F3, F4 filed separately. Evidence:
+docs/qa/installer_sigpipe_2026_11_13/. Status PROVISIONAL (section
+11.4.290); evidence class gate-logic and unit (section 11.4.289).
+Installer SIGPIPE r2 follow-ups F2 and F6 filed as CON-389 and CON-390
+(F1, F3, F4, F5 are CON-363 to CON-366).</p>
 </body>
 </html>

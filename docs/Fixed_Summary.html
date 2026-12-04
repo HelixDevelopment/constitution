@@ -178,8 +178,8 @@
 <h1 class="title">Fixed_Summary</h1>
 </header>
 <h1 id="fixed_summary">Fixed_Summary</h1>
-<p><strong>Revision:</strong> 13 <strong>Last modified:</strong>
-2026-12-04T16:58:05Z</p>
+<p><strong>Revision:</strong> 15 <strong>Last modified:</strong>
+2026-12-04T17:58:38Z</p>
 <p>Closed workable items (current_location = Fixed), regenerated from
 the SQLite single-source-of-truth (§11.4.53).</p>
 <h2 id="counts-by-type-status">Counts by Type × Status</h2>
@@ -195,7 +195,7 @@ the SQLite single-source-of-truth (§11.4.53).</p>
 <tr>
 <td>Bug</td>
 <td>Fixed (→ Fixed.md)</td>
-<td>23</td>
+<td>24</td>
 </tr>
 <tr>
 <td>Bug</td>
@@ -220,7 +220,7 @@ the SQLite single-source-of-truth (§11.4.53).</p>
 <tr>
 <td><strong>TOTAL</strong></td>
 <td></td>
-<td><strong>52</strong></td>
+<td><strong>53</strong></td>
 </tr>
 </tbody>
 </table>
@@ -678,6 +678,31 @@ swapped) survives all five suites (review R2-F6)</td>
 <td>Fixed (→ Fixed.md)</td>
 <td>Bug</td>
 <td>—</td>
+<td>CON-312 — Installer SIGPIPE behaviour under set -o pipefail, closed
+2026-12-04 on a reconstructed pre-fix RED. RED reproduced on the fix
+commit’s own parent 763726e0 (installer blob dd70e9d1, byte-identical to
+the b5a1815a copy the original session measured), same harness and
+N=3000: hi_push_changed reads b == a as a push (real_small 92/3000,
+real_medium 107/3000, real_large 3/3) and the Z fail-closed line is not
+seen (z_fail_closed_large 0/3). GREEN at HEAD 05344682 with the same
+harness and N: 0/3000, 0/3000, 0/3 and 3/3, plus
+tests/install/test_sigpipe.sh -&gt; sigpipe: PASS 67 FAIL 0 three times
+identical. Harness controls hold in both runs: control_needle 3/3 (it
+can see a SIGPIPE death) and positive_needle 3/3 (it still sees a real
+change), so the RED is not a blind instrument. Note
+tests/install/test_sigpipe.sh was CREATED by the fix and does not exist
+at the pre-fix tree, so the pre-fix-capable instrument is the
+red_harness.sh the original record already names. Evidence
+docs/qa/con-312/VERIFICATION.md.</td>
+<td>reproduced-host-fixture — REPRODUCED</td>
+<td>root-cause-found-with-evidence</td>
+</tr>
+<tr>
+<td>39</td>
+<td>Medium</td>
+<td>Fixed (→ Fixed.md)</td>
+<td>Bug</td>
+<td>—</td>
 <td>CON-314 — Installer timeouts hang under uutils timeout when the
 command touches the terminal (SIGTTIN/SIGTTOU not ignored at every
 timeout reachable from install, update, post-update hook and
@@ -686,7 +711,7 @@ bootstrap)</td>
 <td>root-cause-found-with-evidence</td>
 </tr>
 <tr>
-<td>39</td>
+<td>40</td>
 <td>Medium</td>
 <td>Completed (→ Fixed.md)</td>
 <td>Task</td>
@@ -698,7 +723,7 @@ of 2026-11-05)</td>
 <td>UNSET</td>
 </tr>
 <tr>
-<td>40</td>
+<td>41</td>
 <td>Medium</td>
 <td>Fixed (→ Fixed.md)</td>
 <td>Bug</td>
@@ -711,7 +736,7 @@ word (rehearsal B-M1)</td>
 <td>root-cause-found-with-evidence</td>
 </tr>
 <tr>
-<td>41</td>
+<td>42</td>
 <td>High</td>
 <td>Fixed (→ Fixed.md)</td>
 <td>Bug</td>
@@ -723,7 +748,7 @@ included) (rehearsal B-M2)</td>
 <td>root-cause-found-with-evidence</td>
 </tr>
 <tr>
-<td>42</td>
+<td>43</td>
 <td>Medium</td>
 <td>Obsolete (→ Fixed.md)</td>
 <td>Bug</td>
@@ -734,7 +759,7 @@ run_full_suite.sh reports SKIP (lander item C-2)</td>
 <td>not-started</td>
 </tr>
 <tr>
-<td>43</td>
+<td>44</td>
 <td>Medium</td>
 <td>Completed (→ Fixed.md)</td>
 <td>Task</td>
@@ -747,7 +772,7 @@ docs/requests/discovery_channel.jsonl)</td>
 <td>UNSET</td>
 </tr>
 <tr>
-<td>44</td>
+<td>45</td>
 <td>High</td>
 <td>Implemented (→ Fixed.md)</td>
 <td>Feature</td>
@@ -759,7 +784,7 @@ deployment</td>
 <td>UNSET</td>
 </tr>
 <tr>
-<td>45</td>
+<td>46</td>
 <td>Medium</td>
 <td>Implemented (→ Fixed.md)</td>
 <td>Feature</td>
@@ -770,7 +795,7 @@ supported forge</td>
 <td>UNSET</td>
 </tr>
 <tr>
-<td>46</td>
+<td>47</td>
 <td>Medium</td>
 <td>Implemented (→ Fixed.md)</td>
 <td>Feature</td>
@@ -781,7 +806,7 @@ aliases, Kimi Code and llmctl integration, and honest alias labels</td>
 <td>UNSET</td>
 </tr>
 <tr>
-<td>47</td>
+<td>48</td>
 <td>Medium</td>
 <td>Completed (→ Fixed.md)</td>
 <td>Task</td>
@@ -793,7 +818,7 @@ background jobs)</td>
 <td>UNSET</td>
 </tr>
 <tr>
-<td>48</td>
+<td>49</td>
 <td>—</td>
 <td>Completed (→ Fixed.md)</td>
 <td>Task</td>
@@ -804,7 +829,7 @@ ledger from the verifier seam</td>
 <td>UNSET</td>
 </tr>
 <tr>
-<td>49</td>
+<td>50</td>
 <td>—</td>
 <td>Fixed (→ Fixed.md)</td>
 <td>Bug</td>
@@ -815,7 +840,7 @@ was fixed</td>
 <td>UNSET</td>
 </tr>
 <tr>
-<td>50</td>
+<td>51</td>
 <td>—</td>
 <td>Completed (→ Fixed.md)</td>
 <td>Task</td>
@@ -826,7 +851,7 @@ reset are owed (11.4.18 doc sync)</td>
 <td>UNSET</td>
 </tr>
 <tr>
-<td>51</td>
+<td>52</td>
 <td>—</td>
 <td>Fixed (→ Fixed.md)</td>
 <td>Bug</td>
@@ -852,7 +877,7 @@ production tag.</td>
 <td>UNSET</td>
 </tr>
 <tr>
-<td>52</td>
+<td>53</td>
 <td>—</td>
 <td>Fixed (→ Fixed.md)</td>
 <td>Bug</td>
