@@ -1,9 +1,9 @@
 # scope_enumerate.js — guide
 
-**Revision:** 9
-**Last modified:** 2026-12-04T14:04:18Z
+**Revision:** 11
+**Last modified:** 2026-12-04T15:12:15Z
 
-Source: `constitution/scripts/codegraph/scope_enumerate.js` (254 lines).
+Source: `constitution/scripts/codegraph/scope_enumerate.js` (260 lines).
 Tests: no test file of its own; it is exercised through `codegraph_scope_guard.py` by
 `constitution/scripts/codegraph/tests/run_scope_tests.sh` (cases T01-T17, mutants M0-M15; the scan-mode probe is case T17).
 Citations below are `scope_enumerate.js:<line>` unless another file is named.
@@ -106,12 +106,18 @@ surrounding `try` for those calls.
 
 ## Edge cases
 
-- **Scan mode is observed, not assumed** (lines 136-149). For the duration of `scanDirectory` the script wraps
-  `child_process.execFileSync`. If the runner's `git ls-files -z -s --recurse-submodules` (or `rev-parse --show-toplevel`)
-  throws, the runner silently falls back to a filesystem walk; the wrapper records `scan_mode` as
-  `walk_fallback:<code>` (or `walk_fallback:not_a_git_repo`) and re-throws so the runner behaves as it would unwrapped.
-  Otherwise `scan_mode` is `git`. The wrapper is removed straight after the scan (line 152), but not if the scan itself
-  throws.
+- **Scan mode is observed, not assumed** (lines 137-158). For the duration of `scanDirectory` the script wraps
+  `child_process.execFileSync`. If the runner's TRACKED-FILES listing (`git ls-files ... -s ...`) or its
+  `rev-parse --show-toplevel` throws, the runner silently falls back to a filesystem walk; the wrapper records `scan_mode`
+  as `walk_fallback:<code>` (for example `walk_fallback:ENOBUFS`, or `walk_fallback:not_a_git_repo`) and re-throws so the
+  runner behaves as it would unwrapped. Otherwise `scan_mode` is `git`. The tracked listing is matched by ARGV SHAPE
+  (`args[0] === 'ls-files' && args.includes('-s')`), never by an exact argv string: upstream added `-t` in codegraph 1.6.4
+  (`ls-files -z -s -t --recurse-submodules`), which made the previous exact match dead and turned the reported mode into a
+  constant `git` — measured 2026-12-04, with `tests/run_scope_tests.sh` T17 red and M15 unable to discriminate. `ENOBUFS`
+  is also what a LOADED HOST produces (git cannot be spawned), so a pristine run may legitimately report
+  `walk_fallback:ENOBUFS`; T17 therefore asserts the documented set for the pristine run and proves the two directions with
+  mutated runner copies (16-byte buffer -> `walk_fallback:<ENOBUFS|ENOMEM>`, 1 GiB buffer -> `git`). The wrapper is removed
+  straight after the scan (line 158), but not if the scan itself throws.
 - **`contract` recreates its probe repository** at `<work>/cg_contract_repo` every time (`rmSync` then `mkdirSync`,
   lines 173-175) and removes it at the end (line 210). It runs C0 (config filename equals `--config-filename`), C1 (the
   probe repository is visible at all: the control needle), C2 (`build/` is skipped by default), C3 (a config `exclude` is
