@@ -38,7 +38,38 @@
 - Pin bumps: `submodules/claude_toolkit` 718cd256 -> 7e88cde (it dropped the stale challenges/containers/superspec gitlinks, so `git submodule status --recursive` works again) and `submodules/containers` 5ea870a5 -> d71b6205 (upstream main tip). All four `helix-deps.yaml` refs were stale against the old gitlinks and now match the recorded gitlinks: claude_toolkit (25c4803 -> 7e88cde), containers (1d8274c -> d71b6205), llmctl (3877467 -> 391d8177) and llama.cpp (1537a0a -> 2bc46baa).
 - §11.4.288 amendment note: landing on `main` is complete only when the landed tip is contained in `main` of every upstream in the declared upstream set of every own repository touched (including pin-bump commits); MIRROR-LAG / UNREACHABLE reporting, bounded retry, escalation, removal only by recorded operator decision. Deferral `OWED-GATE-186` (`CM-LANDING-ALL-UPSTREAMS-READBACK`) registered, not implemented. Carriers CLAUDE.md, AGENTS.md, QWEN.md, GEMINI.md in lockstep.
 
-## Unreleased — 2026-12-03 — what landed on `main` after `helixconstitution-v73.4` (next tag: `helixconstitution-v73.5`)
+## helixconstitution-v73.5 — 2026-12-04 — PROVISIONAL pre-release (retest not green; see Release status)
+
+### Release status (read this before trusting any claim above)
+
+**Class: PRE-RELEASE, not production.** The §11.4.40 full retest has NOT passed on a stable tree, so a
+production tag is not justified and this one does not claim to be one. Two tracked defects stand between this
+tag and production readiness:
+
+- **CON-637** — the `mcpro1` codegraph runner receipt is stale: its patch anchor `daemonOptOutSet -> always
+  direct` now occurs **0x** in `lib/dist/misc/index.js`'s upstream (`expected exactly 1`), so the read-only MCP
+  wrapper correctly refuses (fail-closed, no PATH fallback) and three codegraph suites cannot pass. Re-deriving
+  that patch is real work under §11.4.79/§11.4.80, not a flake.
+- **CON-636** — three suite entries demand a prepared codegraph DB/index and report FAIL instead of SKIP with a
+  closed reason (§11.4.69 `topology_unsupported`).
+
+**Retest attempts, both recorded honestly.** Run 1 aborted because *I committed while it ran* (the runner's
+identity guard refused — correct). Run 2 aborted because something staged `.claude/settings.local.json` into the
+index mid-run; `.claude/` had zero tracked files, so it is now gitignored. Before it stopped, 32 tests ran:
+26 PASS, 6 FAIL — three were tools miscategorised as tests (reclassified with written reasons) and the rest are
+CON-636/CON-637.
+
+**Reviews.** Independent reviews ran on an alternative provider under the operator's authorisation (D28):
+`update.sh` → GO, `setup.sh` → GO with two nits (both fixed), and a claims audit → NO-GO twice, both correct:
+one finding added the missing §1.1 paired mutation test for `CM-ESCAPE-RATCHET` (10/10 passing, including a
+meta-mutation proving the check load-bearing), the other corrected a stale readiness row. The §11.4.209
+Opus-xhigh gate remains **OWED** — the claude-native aliases stay forbidden by D20.
+
+**Platform releases.** GitLab release published via the API. **GitHub release is BLOCKED** by an organisation
+policy, not by our tooling: `403 — the 'HelixDevelopment' organization forbids access via a fine-grained personal
+access tokens if the token's lifetime is greater than 366 days`. Remedy is one operator action: shorten that
+token at https://github.com/settings/personal-access-tokens/23895343 (or install a classic token), then
+`gh release create helixconstitution-v73.5 ...` succeeds. The tag itself is pushed to every upstream over SSH.
 
 Next version derived from `git describe --tags --abbrev=0` = `helixconstitution-v73.4`, the `v73 … v73.4`
 series, and `git tag -l helixconstitution-v73.5` = 0. No `VERSION` file exists in this repository.

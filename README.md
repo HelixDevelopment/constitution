@@ -1,6 +1,6 @@
 # Helix Constitution
 
-![Version](https://img.shields.io/badge/version-Unreleased-amber?color=ffbf00) ![Anchors](https://img.shields.io/badge/anchors-311-green) ![Groups](https://img.shields.io/badge/groups-12-green) ![Gates](https://img.shields.io/badge/gates-203%2F203_paired-green) ![Mutation](https://img.shields.io/badge/mutation__tests-208-green) ![Progressive](https://img.shields.io/badge/progressive-311_rules-green) ![Submodules](https://img.shields.io/badge/submodules-27%2F27_linked-green) ![Twins](https://img.shields.io/badge/twins-markdown_only-gray) ![Readiness](https://img.shields.io/badge/readiness-attention-amber?color=ffbf00) [![Ask DeepWiki](https://deepwiki.com/badge.svg)](https://deepwiki.com/HelixDevelopment/constitution)
+![Version](https://img.shields.io/badge/version-v73.5-amber?color=ffbf00) ![Anchors](https://img.shields.io/badge/anchors-311-green) ![Groups](https://img.shields.io/badge/groups-12-green) ![Gates](https://img.shields.io/badge/gates-203%2F203_paired-green) ![Mutation](https://img.shields.io/badge/mutation__tests-209-green) ![Progressive](https://img.shields.io/badge/progressive-311_rules-green) ![Submodules](https://img.shields.io/badge/submodules-27%2F27_linked-green) ![Twins](https://img.shields.io/badge/twins-markdown_only-gray) ![Readiness](https://img.shields.io/badge/readiness-attention-amber?color=ffbf00) [![Ask DeepWiki](https://deepwiki.com/badge.svg)](https://deepwiki.com/HelixDevelopment/constitution)
 
 <p align="center">
   <img src="assets/helix-seal-512.png" alt="Helix Constitution seal" width="200">
@@ -725,7 +725,7 @@ implying it exists (§11.4.60 keeps the three formats in sync when export is ena
 | Document | Last modified | Revision | Markdown | HTML | PDF |
 |---|---|---|---|---|---|
 | Issues | 2026-12-03T22:26:54Z | 1 | [md](docs/Issues.md) | — | — |
-| Issues_Summary | 2026-12-04T00:25:47Z | 13 | [md](docs/Issues_Summary.md) | — | — |
+| Issues_Summary | 2026-12-04T00:28:10Z | 14 | [md](docs/Issues_Summary.md) | — | — |
 | Fixed | 2026-12-03T22:26:54Z | 1 | [md](docs/Fixed.md) | — | — |
 | Fixed_Summary | 2026-12-03T22:46:12Z | 9 | [md](docs/Fixed_Summary.md) | — | — |
 | CONTINUATION | 2026-12-03 22:29 UTC | 7 | [md](docs/CONTINUATION.md) | — | — |
