@@ -1,0 +1,39 @@
+# scripts/agent_extensions/extensions.tsv — the per-extension compatibility declaration
+# consumed by install_agent_extensions.sh (§11.4.228(A)(1) closed vocabulary, §11.4.35 DATA).
+#
+# ── Schema (TAB separated; `#` = comment) ────────────────────────────────────
+#   1 extension_id     stable id (= the skill directory name, or the plugin id)
+#   2 kind             skill | pi-extension
+#   3 canonical_source repository-relative path: the ONE source the installer
+#                      symlinks FROM (never a copy, §11.4.228(B)(2))
+#   4 liveness_probe   repository-relative test or command that exercises it, or "-"
+#   5 declared         "platform:STATUS" pairs, comma separated; STATUS is the
+#                      §11.4.228(A)(1) closed set SUPPORTED | UNTESTED |
+#                      UNSUPPORTED | CONFIG-ONLY. A platform with no pair is
+#                      UNTESTED by default (§11.4.228(C)(1)) — never assumed.
+#
+# Reading of CONFIG-ONLY here, stated once: the installer wires the extension into
+# that platform's extension directory and VERIFIES the link resolves to the
+# canonical source (a file-level wiring proof). It does NOT prove the platform's
+# runtime loads it — that needs a per-platform load probe, which this repository
+# does not yet run for any platform (§11.4.228(C)(3)); so no cell claims SUPPORTED.
+# UNSUPPORTED cites a structural impossibility (§11.4.112), not a missing test.
+#
+# ── Cross-references ────────────────────────────────────────────────────────
+#   docs/extensions/EXTENSIONS_CATALOG.md (the human matrix + evidence),
+#   §11.4.228, §11.4.280, §11.4.201, scripts/agent_extensions/README.md
+# Classification: universal (§11.4.17).
+#
+# extension_id	kind	canonical_source	liveness_probe	declared
+action-prefix-system	skill	skills/action-prefix-system	tests/test_cli_agent_plugins.sh	pi:CONFIG-ONLY,claude:CONFIG-ONLY,opencode:CONFIG-ONLY,kimi:UNTESTED,qwen:UNTESTED,codex:UNTESTED,gemini:UNTESTED,cursor:UNTESTED
+constitution	skill	skills/constitution	tests/test_cli_agent_plugins.sh	pi:CONFIG-ONLY,claude:CONFIG-ONLY,opencode:CONFIG-ONLY,kimi:UNTESTED,qwen:UNTESTED,codex:UNTESTED,gemini:UNTESTED,cursor:UNTESTED
+jev-decision-layer	skill	skills/jev-decision-layer	tests/test_cli_agent_plugins.sh	pi:CONFIG-ONLY,claude:CONFIG-ONLY,opencode:CONFIG-ONLY,kimi:UNTESTED,qwen:UNTESTED,codex:UNTESTED,gemini:UNTESTED,cursor:UNTESTED
+label-sync	skill	skills/label-sync	tests/test_cli_agent_plugins.sh	pi:CONFIG-ONLY,claude:CONFIG-ONLY,opencode:CONFIG-ONLY,kimi:UNTESTED,qwen:UNTESTED,codex:UNTESTED,gemini:UNTESTED,cursor:UNTESTED
+media-validator	skill	skills/media-validator	tests/test_cli_agent_plugins.sh	pi:CONFIG-ONLY,claude:CONFIG-ONLY,opencode:CONFIG-ONLY,kimi:UNTESTED,qwen:UNTESTED,codex:UNTESTED,gemini:UNTESTED,cursor:UNTESTED
+multitrack	skill	skills/multitrack	tests/test_cli_agent_plugins.sh	pi:CONFIG-ONLY,claude:CONFIG-ONLY,opencode:CONFIG-ONLY,kimi:UNTESTED,qwen:UNTESTED,codex:UNTESTED,gemini:UNTESTED,cursor:UNTESTED
+reporting-workable-items	skill	skills/reporting-workable-items	tests/test_cli_agent_plugins.sh	pi:CONFIG-ONLY,claude:CONFIG-ONLY,opencode:CONFIG-ONLY,kimi:UNTESTED,qwen:UNTESTED,codex:UNTESTED,gemini:UNTESTED,cursor:UNTESTED
+scheduled-work-queue	skill	skills/scheduled-work-queue	tests/test_cli_agent_plugins.sh	pi:CONFIG-ONLY,claude:CONFIG-ONLY,opencode:CONFIG-ONLY,kimi:UNTESTED,qwen:UNTESTED,codex:UNTESTED,gemini:UNTESTED,cursor:UNTESTED
+session-sync	skill	skills/session-sync	tests/test_cli_agent_plugins.sh	pi:CONFIG-ONLY,claude:CONFIG-ONLY,opencode:CONFIG-ONLY,kimi:UNTESTED,qwen:UNTESTED,codex:UNTESTED,gemini:UNTESTED,cursor:UNTESTED
+skill-catalog	skill	skills/skill-catalog	tests/test_cli_agent_plugins.sh	pi:CONFIG-ONLY,claude:CONFIG-ONLY,opencode:CONFIG-ONLY,kimi:UNTESTED,qwen:UNTESTED,codex:UNTESTED,gemini:UNTESTED,cursor:UNTESTED
+workable-item-lifecycle	skill	skills/workable-item-lifecycle	tests/test_cli_agent_plugins.sh	pi:CONFIG-ONLY,claude:CONFIG-ONLY,opencode:CONFIG-ONLY,kimi:UNTESTED,qwen:UNTESTED,codex:UNTESTED,gemini:UNTESTED,cursor:UNTESTED
+pi-constitution	pi-extension	plugins/pi-constitution/pi-constitution.ts	plugins/pi-constitution/detect.test.mjs	pi:CONFIG-ONLY,claude:UNSUPPORTED,opencode:UNSUPPORTED,kimi:UNSUPPORTED,qwen:UNSUPPORTED,codex:UNSUPPORTED,gemini:UNSUPPORTED,cursor:UNSUPPORTED

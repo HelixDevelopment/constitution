@@ -1,7 +1,7 @@
 # setup.sh
 
-**Revision:** 1
-**Last modified:** 2026-12-04T17:48:16Z
+**Revision:** 2
+**Last modified:** 2026-12-04T23:12:55Z
 
 ## Overview
 
@@ -130,6 +130,13 @@ like another flag (`hs_refuse_dash`), so `--ref --dry-run` is a usage error rath
   recorded owner is provably dead (no `/proc/<pid>`, or a different process start time) is reclaimed with a warning;
   a live, unprovable, owner-less or symlink lock is never touched. When another propagation holds it,
   `post_update_hook.sh` is **not** run, the pending stamp is kept, and setup exits `1`.
+- **Step 2d — cross-agent extension wiring** (§11.4.228(D)) runs
+  `scripts/agent_extensions/install_agent_extensions.sh --project-root <project>`, which symlinks the constitution's
+  skills and the Pi extension into every agent platform DETECTED on the host. It writes into the PROJECT only
+  (`<project>/.pi`, `.claude`, `.opencode`), never into the operator's HOME, is idempotent, and is normally a no-op
+  here because STEP 4g of the hook already ran it. Modes: `AGENT_EXTENSIONS=apply|dry-run|off` (also `off` disables
+  it; `--dry-run` forces `dry-run`). A failure, and the BLIND case (no platform detected, installer exit 4), are
+  recorded warnings; `AGENT_EXTENSIONS_STRICT=1` makes a non-zero installer exit abort setup with `1`.
 - **A branch switch / checkout / reset that moves the submodule through git's own recursion**
   (`submodule.recurse=true`, `--recurse-submodules`) runs **no hook at all** and prints nothing (measured: git
   2.53.0, `checkout -B` with `submodule.recurse=true`). Run `setup.sh` or `post_update_hook.sh` by hand after it.

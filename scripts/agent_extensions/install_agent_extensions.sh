@@ -1,0 +1,470 @@
+#!/usr/bin/env bash
+# scripts/agent_extensions/install_agent_extensions.sh
+#
+# ── Purpose ──────────────────────────────────────────────────────────────────
+#   The ONE idempotent seam that makes this repository's extensions REACHABLE to
+#   every CLI coding agent installed on the host (§11.4.228(D) auto-wiring,
+#   §11.4.272 on-demand activation, §11.4.164 pull-time propagation).
+#
+#   It closes the exact gap §11.4.228's own EXTENSION text records: extensions
+#   that exist in the source tree but were never wired into ANY platform
+#   (source-present, runtime-absent — the §11.4.108 gap). What it does:
+#
+#     1. DETECT the agent platforms that really exist on this host, from their
+#        own configuration directories and CLIs — never from a hardcoded list.
+#        The detection table is DATA: scripts/agent_extensions/platforms.tsv.
+#     2. PLAN a link per (extension × detected platform) from a SINGLE canonical
+#        source in this repository — a SYMLINK by reference, never a divergent
+#        copy (§11.4.228(B)(2) / §11.4.28 / §11.4.177).
+#     3. APPLY, or plan only (--dry-run), or do nothing at all (--off).
+#     4. SELF-VALIDATE every link it created or found (§11.4.200 verify-after-
+#        write): the link resolves, its target exists, and a skill link still
+#        carries SKILL.md. A link that does not verify is reported FAILED — the
+#        installer never reports a success it did not observe.
+#
+#   It never writes into a platform CONFIG FILE. It only creates/updates SYMLINKS
+#   inside extension directories, and it REFUSES to replace a real directory or
+#   file that it did not create. Config-file seams (Claude Code's plugin
+#   marketplace install, OpenCode's plugin entry, the MCP registrations) stay
+#   with their existing owners and are reported here as delegated, never
+#   duplicated (§11.4.177 extend-don't-reimplement).
+#
+# ── Usage ────────────────────────────────────────────────────────────────────
+#   bash scripts/agent_extensions/install_agent_extensions.sh [OPTIONS]
+#     --project-root DIR   project whose project-scope extension dirs are wired
+#                          (default: $PROJECT_ROOT, else the git top level of
+#                          $PWD, else $PWD)
+#     --scope project|user which scope to wire (default: project — nothing is
+#                          written into the operator's HOME unless user scope is
+#                          asked for explicitly)
+#     --home DIR           resolve EVERY home-relative path under DIR and ignore
+#                          $HOME/XDG_*/the CLIs — the TEST mode: a run with
+#                          --home can never touch the real home
+#     --dry-run            plan and report; write nothing
+#     --off                do nothing at all (exit 0). Also via
+#                          HELIX_AGENT_EXTENSIONS=off — the setup/post-update
+#                          opt-out
+#     --list               print the platform detection table and exit 0
+#     --platforms auto|a,b only these platforms (default: auto = detected)
+#     --non-interactive    consent already given; never prompt
+#     --yes                alias of --non-interactive
+#     --json               machine-readable report on stdout
+#     --quiet              suppress the human summary (RESULT lines stay)
+#     -h|--help            this usage
+#
+# ── Inputs ───────────────────────────────────────────────────────────────────
+#   scripts/agent_extensions/platforms.tsv   platform detection + wiring dirs
+#                                            (override: HELIX_AGENT_PLATFORMS_FILE)
+#   scripts/agent_extensions/extensions.tsv  per-extension compatibility
+#                                            declaration
+#                                            (override: HELIX_AGENT_EXTENSIONS_FILE)
+#   skills/*/SKILL.md, plugins/pi-constitution/pi-constitution.ts   sources
+#   python3 (only for --json; absent => a WARN and TSV output, never a fake)
+#
+# ── Outputs ──────────────────────────────────────────────────────────────────
+#   stdout, one line per decision (machine-parseable, TAB separated):
+#     RESULT<TAB><platform><TAB><extension><TAB><status><TAB><detail>
+#       status = installed | already-present | relinked | would-install |
+#                would-relink | unsupported | detection-unsupported | failed
+#     SUMMARY<TAB>detected=<n> <TAB>installed=.. already=.. relinked=..
+#             unsupported=.. failed=..
+#   --json replaces both with one JSON array of the same records.
+#   Symlinks under <scope>/<platform extension dir> when --apply (default).
+#
+# ── Exit codes ───────────────────────────────────────────────────────────────
+#   0  PASS — every planned link is present and verified (a no-op second run
+#      stays 0), or --off / --list asked for no wiring
+#   1  FAIL — at least one link failed to write or failed to verify, or a target
+#      exists that this installer did not create (a CONFLICT it will not clobber)
+#   2  usage error, unreadable data file, or NO TTY and no --non-interactive
+#      (refuses immediately — it never waits for input that cannot arrive)
+#   4  BLIND — no agent platform was detected: nothing was wired, and every
+#      declared platform is reported detection-unsupported (never a PASS)
+#
+# ── Side-effects ─────────────────────────────────────────────────────────────
+#   Creates extension directories (mkdir -p) and SYMLINKS. Never copies, never
+#   edits a config file, never removes anything, never touches the network.
+#   Writes nothing at all under --dry-run / --off / --list.
+#
+# ── Dependencies ─────────────────────────────────────────────────────────────
+#   bash >= 4.2, coreutils (readlink, ln, mv), git (optional, project-root
+#   discovery), python3 (optional, --json).
+#
+# ── Cross-references ────────────────────────────────────────────────────────
+#   §11.4.228 (A)-(D) extension lifecycle + auto-wiring, §11.4.280 honest
+#   per-platform coverage gaps, §11.4.272, §11.4.201 (fail-safe, never
+#   fail-silent; an empty detection is BLIND, not clean), §11.4.289 (no stubs:
+#   the report is produced from real filesystem state), §11.4.177.
+#   Docs: docs/guides/agent_extensions_installer.md,
+#         docs/extensions/EXTENSIONS_CATALOG.md, scripts/agent_extensions/README.md
+#   Tests: tests/extensions/test_install_agent_extensions.sh
+#          tests/extensions/test_install_agent_extensions_mutation.sh
+# Classification: universal (§11.4.17).
+set -uo pipefail
+
+SELF_DIR=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P) || exit 2
+REPO_DIR=$(cd -- "$SELF_DIR/../.." && pwd -P) || exit 2
+PLATFORMS_FILE=${HELIX_AGENT_PLATFORMS_FILE:-$SELF_DIR/platforms.tsv}
+EXTENSIONS_FILE=${HELIX_AGENT_EXTENSIONS_FILE:-$SELF_DIR/extensions.tsv}
+
+HOME_DIR=${HOME:-}
+PROJECT_ROOT=${PROJECT_ROOT:-}
+SCOPE=project
+MODE=apply
+OFF=0
+LIST_ONLY=0
+JSON=0
+QUIET=0
+CONSENT=0
+PLATFORMS_FILTER=auto
+FIXTURE_MODE=0
+
+usage() { sed -n '2,80p' "$0" | sed 's/^# \{0,1\}//'; }
+
+die_usage() { printf 'install_agent_extensions: %s\n' "$*" >&2; exit 2; }
+
+# ── argument parsing ────────────────────────────────────────────────────────
+while [ $# -gt 0 ]; do
+    case "$1" in
+        --project-root) PROJECT_ROOT=${2:-}; [ -n "$PROJECT_ROOT" ] || die_usage "--project-root needs a value"; shift 2 ;;
+        --scope)        SCOPE=${2:-}; case "$SCOPE" in project|user) ;; *) die_usage "--scope must be project or user" ;; esac; shift 2 ;;
+        --home)         HOME_DIR=${2:-}; [ -n "$HOME_DIR" ] || die_usage "--home needs a value"; FIXTURE_MODE=1; shift 2 ;;
+        --dry-run)      MODE=dry-run; shift ;;
+        --off)          OFF=1; shift ;;
+        --list)         LIST_ONLY=1; shift ;;
+        --platforms)    PLATFORMS_FILTER=${2:-auto}; shift 2 ;;
+        --non-interactive|--yes) CONSENT=1; shift ;;
+        --json)         JSON=1; shift ;;
+        --quiet)        QUIET=1; shift ;;
+        -h|--help)      usage; exit 0 ;;
+        *)              die_usage "unknown argument: $1" ;;
+    esac
+done
+
+# An ambient opt-out (§11.4.228(D)(5) dry-run-capable, §11.4.101 safe default).
+case "${HELIX_AGENT_EXTENSIONS:-}" in
+    off|OFF|0|false) OFF=1 ;;
+esac
+
+[ -n "$HOME_DIR" ] || die_usage "cannot determine the home directory (\$HOME is empty; pass --home DIR)"
+[ -r "$PLATFORMS_FILE" ] || die_usage "platform table not readable: $PLATFORMS_FILE"
+[ -r "$EXTENSIONS_FILE" ] || die_usage "extension declaration not readable: $EXTENSIONS_FILE"
+
+if [ "$OFF" -eq 1 ]; then
+    if [ "$JSON" -eq 1 ]; then
+        printf '[]\n'
+    else
+        printf 'OFF\t--off/HELIX_AGENT_EXTENSIONS=off — nothing wired, nothing written\n'
+    fi
+    exit 0
+fi
+
+if [ -z "$PROJECT_ROOT" ]; then
+    PROJECT_ROOT=$PWD
+    if command -v git >/dev/null 2>&1; then
+        _top=$(git -C "$PWD" rev-parse --show-toplevel 2>/dev/null) && [ -n "$_top" ] && PROJECT_ROOT=$_top
+    fi
+fi
+PROJECT_ROOT=$(cd -- "$PROJECT_ROOT" 2>/dev/null && pwd -P) || die_usage "project root is not a directory: $PROJECT_ROOT"
+HOME_DIR=$(cd -- "$HOME_DIR" 2>/dev/null && pwd -P) || die_usage "home is not a directory: $HOME_DIR"
+
+# ── results ─────────────────────────────────────────────────────────────────
+RESULTS=()
+N_INSTALLED=0; N_ALREADY=0; N_RELINKED=0; N_UNSUPPORTED=0; N_FAILED=0; N_DETECTED=0
+FAIL=0
+
+record() { # record <platform> <extension> <status> <detail>
+    RESULTS+=("$1"$'\t'"$2"$'\t'"$3"$'\t'"$4")
+    case "$3" in
+        installed)        N_INSTALLED=$((N_INSTALLED + 1)) ;;
+        relinked)         N_INSTALLED=$((N_INSTALLED + 1)) ;;
+        already-present)  N_ALREADY=$((N_ALREADY + 1)) ;;
+        would-install|would-relink) N_INSTALLED=$((N_INSTALLED + 1)) ;;
+        unsupported|detection-unsupported) N_UNSUPPORTED=$((N_UNSUPPORTED + 1)) ;;
+        failed)           N_FAILED=$((N_FAILED + 1)); FAIL=1 ;;
+    esac
+}
+
+# expand_home <path> — "~/x" or "~" -> under HOME_DIR; anything else verbatim.
+# The '~' matches are LITERAL prefixes read from the data file (they are never
+# meant to be shell-expanded here), which is why they are quoted and why
+# SC2088 is disabled for this function.
+# shellcheck disable=SC2088
+expand_home() {
+    case "$1" in
+        '~')   printf '%s' "$HOME_DIR" ;;
+        '~/'*) printf '%s/%s' "$HOME_DIR" "${1#\~/}" ;;
+        home-rel:*) printf '%s/%s' "$HOME_DIR" "${1#home-rel:}" ;;
+        *)     printf '%s' "$1" ;;
+    esac
+}
+
+# field_of <platform> <extensions.tsv declared-column> — the declared status.
+declared_status() { # declared_status <platform> <pairs>
+    local pid=$1 pairs=$2 pair
+    local IFS=,
+    for pair in $pairs; do
+        case "$pair" in
+            "$pid":*) printf '%s' "${pair#*:}"; return 0 ;;
+        esac
+    done
+    printf 'UNTESTED'
+}
+
+# verify_link <target> <expected-src> <kind> — sets VERIFY_DETAIL; 0 = verified.
+VERIFY_DETAIL=""
+verify_link() {
+    local target=$1 src=$2 kind=$3 got
+    VERIFY_DETAIL=""
+    if [ ! -L "$target" ]; then VERIFY_DETAIL="not a symlink after write: $target"; return 1; fi
+    got=$(readlink -- "$target" 2>/dev/null) || { VERIFY_DETAIL="readlink failed: $target"; return 1; }
+    if [ "$got" != "$src" ]; then VERIFY_DETAIL="link points at '$got', expected '$src'"; return 1; fi
+    if [ ! -e "$target" ]; then VERIFY_DETAIL="link target does not exist: $src"; return 1; fi
+    if [ "$kind" = skill ] && [ ! -f "$target/SKILL.md" ]; then
+        VERIFY_DETAIL="skill link has no SKILL.md: $target"; return 1
+    fi
+    if [ "$kind" = pi-extension ]; then
+        case "$target" in
+            *.ts|*.js) ;;
+            *) VERIFY_DETAIL="pi extension link lacks a .ts/.js suffix (pi would not discover it): $target"; return 1 ;;
+        esac
+        if [ ! -f "$target" ]; then VERIFY_DETAIL="pi extension link is not a file: $target"; return 1; fi
+    fi
+    return 0
+}
+
+# link_one <kind> <platform> <ext-id> <canonical-src> <base-dir> <declared>
+#
+# The LINK NAME is part of the mechanism, not a cosmetic choice (§11.4.228(A)(2)):
+#   skill        -> <base>/<ext-id>            a DIRECTORY holding SKILL.md
+#   pi-extension -> <base>/<source basename>   Pi only discovers *.ts / *.js files
+#                                               or a subdirectory with index.ts, so
+#                                               a link named <ext-id> (no suffix)
+#                                               would be silently ignored.
+link_one() {
+    local kind=$1 pid=$2 ext=$3 src=$4 base=$5 declared=$6
+    local name=$ext target cur err
+    case "$kind" in
+        pi-extension) name=$(basename -- "$src") ;;
+    esac
+    target="$base/$name"
+
+    if [ ! -e "$src" ]; then
+        record "$pid" "$ext" failed "canonical source missing: $src"
+        return 0
+    fi
+
+    if [ -L "$target" ]; then
+        cur=$(readlink -- "$target" 2>/dev/null || true)
+        if [ "$cur" = "$src" ] && [ -e "$target" ]; then
+            record "$pid" "$ext" already-present "$target -> $src"
+            return 0
+        fi
+        if [ "$MODE" = dry-run ]; then
+            record "$pid" "$ext" would-relink "$target currently -> ${cur:-?}"
+            return 0
+        fi
+        if [ ! -d "$base" ]; then
+            err=$(mkdir -p -- "$base" 2>&1) || { record "$pid" "$ext" failed "cannot create $base: $err"; return 0; }
+        fi
+        err=$(ln -sfn -- "$src" "$target" 2>&1) || { record "$pid" "$ext" failed "relink failed: $err"; return 0; }
+        if verify_link "$target" "$src" "$kind"; then
+            record "$pid" "$ext" relinked "$target -> $src${cur:+ (was $cur)}"
+        else
+            record "$pid" "$ext" failed "$VERIFY_DETAIL"
+        fi
+        return 0
+    fi
+
+    if [ -e "$target" ]; then
+        # Never clobber something this installer did not create (§11.4.201 fail-loud).
+        record "$pid" "$ext" failed "CONFLICT: $target exists and is not a symlink; refusing to replace it"
+        return 0
+    fi
+
+    if [ "$MODE" = dry-run ]; then
+        record "$pid" "$ext" would-install "$target -> $src"
+        return 0
+    fi
+
+    err=$(mkdir -p -- "$base" 2>&1) || { record "$pid" "$ext" failed "cannot create $base: $err"; return 0; }
+    err=$(ln -s -- "$src" "$target" 2>&1) || { record "$pid" "$ext" failed "link failed: $err"; return 0; }
+    if verify_link "$target" "$src" "$kind"; then
+        record "$pid" "$ext" installed "$target -> $src (declared $declared)"
+    else
+        record "$pid" "$ext" failed "$VERIFY_DETAIL"
+    fi
+}
+
+# ── detection table ─────────────────────────────────────────────────────────
+# Read into parallel arrays so --list and the wiring pass share one measurement.
+P_IDS=(); P_CLI=(); P_DIRS=(); P_MECH=(); P_PSK=(); P_USK=(); P_PEXT=(); P_UEXT=(); P_EV=()
+while IFS=$'\t' read -r _id _cli _dirs _mech _psk _usk _pext _uext _ev; do
+    case "$_id" in ''|'#'*) continue ;; esac
+    P_IDS+=("$_id"); P_CLI+=("$_cli"); P_DIRS+=("$_dirs"); P_MECH+=("$_mech")
+    P_PSK+=("$_psk"); P_USK+=("$_usk"); P_PEXT+=("$_pext"); P_UEXT+=("$_uext"); P_EV+=("$_ev")
+done < "$PLATFORMS_FILE"
+[ "${#P_IDS[@]}" -gt 0 ] || die_usage "no platform rows in $PLATFORMS_FILE"
+
+# detect_one <index> — sets DETECTED (0/1) and DETECT_HOW.
+DETECTED=0; DETECT_HOW=""
+detect_one() {
+    local i=$1 d p
+    DETECTED=0; DETECT_HOW=""
+    if [ "$FIXTURE_MODE" -eq 0 ] && [ "${P_CLI[$i]}" != "-" ]; then
+        if command -v "${P_CLI[$i]}" >/dev/null 2>&1; then
+            DETECTED=1; DETECT_HOW="cli:${P_CLI[$i]}"
+        fi
+    fi
+    if [ "$DETECTED" -eq 0 ]; then
+        local IFS=';'
+        for d in ${P_DIRS[$i]}; do
+            [ -n "$d" ] || continue
+            p=$(expand_home "$d")
+            if [ -d "$p" ]; then DETECTED=1; DETECT_HOW="dir:$d"; break; fi
+        done
+    fi
+}
+
+if [ "$LIST_ONLY" -eq 1 ]; then
+    printf 'PLATFORM\tDETECTED\tHOW\tMECHANISM\tEVIDENCE\n'
+    for i in "${!P_IDS[@]}"; do
+        detect_one "$i"
+        printf '%s\t%s\t%s\t%s\t%s\n' "${P_IDS[$i]}" \
+            "$([ "$DETECTED" -eq 1 ] && echo yes || echo no)" "${DETECT_HOW:--}" \
+            "${P_MECH[$i]}" "${P_EV[$i]}"
+    done
+    exit 0
+fi
+
+# Consent: applying writes symlinks. No TTY and no explicit consent is refused
+# immediately (§11.4.201 fail-safe, §11.4.281 "never a hang").
+if [ "$MODE" = apply ] && [ "$CONSENT" -eq 0 ]; then
+    if [ -t 0 ] && [ -r /dev/tty ]; then
+        printf 'install_agent_extensions: wire constitution extensions into the detected agents (%s scope, project %s)? [Y/n] ' "$SCOPE" "$PROJECT_ROOT" >&2
+        _ans=""
+        read -r _ans < /dev/tty || _ans=""
+        case "$_ans" in ''|[Yy]|[Yy][Ee][Ss]) CONSENT=1 ;; *) printf 'install_agent_extensions: declined, nothing written\n' >&2; exit 0 ;; esac
+    else
+        printf 'install_agent_extensions: no TTY and no --non-interactive/--yes: refusing to wait for consent (nothing written)\n' >&2
+        exit 2
+    fi
+fi
+
+# ── the wiring pass ─────────────────────────────────────────────────────────
+declare -A DECLARED_IDS=()
+EXT_IDS=(); EXT_KIND=(); EXT_SRC=(); EXT_DECL=()
+while IFS=$'\t' read -r _eid _kind _src _probe _decl; do
+    case "$_eid" in ''|'#'*) continue ;; esac
+    EXT_IDS+=("$_eid"); EXT_KIND+=("$_kind"); EXT_SRC+=("$_src"); EXT_DECL+=("$_decl")
+    DECLARED_IDS["$_eid"]=1
+done < "$EXTENSIONS_FILE"
+[ "${#EXT_IDS[@]}" -gt 0 ] || die_usage "no extension rows in $EXTENSIONS_FILE"
+
+# A skill present in the tree but absent from the declaration is still wired
+# (the reachability gap is what we close) and reported as a declaration gap
+# (§11.4.228(B)(3) UNCATALOGUED), never silently skipped.
+for d in "$REPO_DIR"/skills/*/; do
+    [ -f "$d/SKILL.md" ] || continue
+    s=${d%/}; s=${s##*/}
+    if [ -z "${DECLARED_IDS[$s]:-}" ]; then
+        EXT_IDS+=("$s"); EXT_KIND+=("skill"); EXT_SRC+=("skills/$s"); EXT_DECL+=("")
+        if [ "$QUIET" -eq 0 ]; then
+            printf 'WARN\tdeclaration-missing\t%s\tnot in extensions.tsv (wired anyway; §11.4.228(B)(3) UNCATALOGUED)\n' "$s" >&2
+        fi
+    fi
+done
+
+WANTED=""
+case "$PLATFORMS_FILTER" in auto) WANTED="" ;; *) WANTED=",${PLATFORMS_FILTER//[[:space:]]/}," ;; esac
+
+for i in "${!P_IDS[@]}"; do
+    pid=${P_IDS[$i]}
+    case "$WANTED" in
+        "") ;;
+        *",$pid,"*) ;;
+        *) continue ;;
+    esac
+    detect_one "$i"
+    if [ "$DETECTED" -eq 0 ]; then
+        record "$pid" - detection-unsupported "not installed here (no ${P_CLI[$i]} on PATH, no ${P_DIRS[$i]} under $HOME_DIR)"
+        continue
+    fi
+    N_DETECTED=$((N_DETECTED + 1))
+
+    if [ "${P_MECH[$i]}" = none ]; then
+        record "$pid" - unsupported "no verified wiring mechanism: ${P_EV[$i]}"
+        continue
+    fi
+
+    for j in "${!EXT_IDS[@]}"; do
+        ext=${EXT_IDS[$j]}; kind=${EXT_KIND[$j]}; src="$REPO_DIR/${EXT_SRC[$j]}"
+        declared=$(declared_status "$pid" "${EXT_DECL[$j]}")
+        if [ "$declared" = UNSUPPORTED ]; then
+            record "$pid" "$ext" unsupported "declared UNSUPPORTED for $pid (§11.4.112 structural impossibility)"
+            continue
+        fi
+        case "$kind" in
+            skill)
+                if [ "$SCOPE" = project ]; then base_rel=${P_PSK[$i]}; else base_rel=${P_USK[$i]}; fi
+                ;;
+            pi-extension)
+                if [ "$SCOPE" = project ]; then base_rel=${P_PEXT[$i]}; else base_rel=${P_UEXT[$i]}; fi
+                ;;
+            *) record "$pid" "$ext" failed "unknown extension kind '$kind' in the declaration"; continue ;;
+        esac
+        if [ "$base_rel" = "-" ] || [ -z "$base_rel" ]; then
+            record "$pid" "$ext" unsupported "no $SCOPE-scope extension directory for kind '$kind' on $pid"
+            continue
+        fi
+        case "$base_rel" in
+            /*) base=$base_rel ;;
+            *)  if [ "$SCOPE" = project ]; then base="$PROJECT_ROOT/$base_rel"; else base="$(expand_home "home-rel:$base_rel")"; fi ;;
+        esac
+        link_one "$kind" "$pid" "$ext" "$src" "$base" "${declared:-UNTESTED}"
+    done
+done
+
+# ── report ──────────────────────────────────────────────────────────────────
+emit_json() {
+    if ! command -v python3 >/dev/null 2>&1; then
+        printf 'WARN\tjson\t-\tpython3 absent: TSV output only (never a fabricated JSON)\n' >&2
+        return 1
+    fi
+    local line
+    for line in "${RESULTS[@]}"; do
+        printf '%s\n' "$line"
+    done | python3 -c '
+import json, sys
+out = []
+for line in sys.stdin:
+    line = line.rstrip("\n")
+    if not line:
+        continue
+    parts = line.split("\t")
+    while len(parts) < 4:
+        parts.append("")
+    out.append({"platform": parts[0], "extension": parts[1], "status": parts[2], "detail": parts[3]})
+json.dump(out, sys.stdout, indent=2, sort_keys=True)
+sys.stdout.write("\n")
+'
+}
+
+if [ "$JSON" -eq 1 ] && emit_json; then
+    :
+else
+    for line in "${RESULTS[@]}"; do printf 'RESULT\t%s\n' "$line"; done
+    printf 'SUMMARY\tdetected=%d\tinstalled=%d\talready=%d\trelinked=%d\tunsupported=%d\tfailed=%d\tmode=%s\tscope=%s\n' \
+        "$N_DETECTED" "$N_INSTALLED" "$N_ALREADY" "$N_RELINKED" "$N_UNSUPPORTED" "$N_FAILED" "$MODE" "$SCOPE"
+fi
+
+if [ "$QUIET" -eq 0 ]; then
+    printf '%s\n' "install_agent_extensions: detected=$N_DETECTED installed=$N_INSTALLED already-present=$N_ALREADY relinked=$N_RELINKED unsupported=$N_UNSUPPORTED failed=$N_FAILED (mode=$MODE scope=$SCOPE)" >&2
+fi
+
+if [ "$N_DETECTED" -eq 0 ]; then
+    printf 'install_agent_extensions: BLIND — no agent platform detected under %s; nothing wired (exit 4)\n' "$HOME_DIR" >&2
+    exit 4
+fi
+[ "$FAIL" -eq 0 ] || exit 1
+exit 0

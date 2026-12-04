@@ -2,11 +2,11 @@
 
 | Field | Value |
 |---|---|
-| Revision | 2 |
+| Revision | 4 |
 | Created | 2026-11-02 |
-| Last modified | 2026-11-25 |
+| Last modified | 2026-12-04 |
 | Status | draft |
-| Status summary | First catalogue enumerated from the real tree (skills, plugin, MCP, hooks, adapters, jev, extension engine); LSP none. Compatibility cells are derived only from installer code, tests and docs present in the repo; tests were NOT executed while writing this document, so SUPPORTED means "installer code plus a test file exist", not "re-verified today". |
+| Status summary | This revision (2026-12-04) adds the WIRING seam (`scripts/agent_extensions/install_agent_extensions.sh`) that the first catalogue recorded as missing: skills and the Pi extension are now symlinked by reference into every DETECTED platform and file-verified by the installer, and its fixtures + paired mutants ran. It also RE-GRADES the Claude Code skill cells from SUPPORTED to CONFIG-ONLY: the earlier SUPPORTED was a local, weaker definition ("installer code plus a test file exist"), which §11.4.228(A)(1) does not permit — SUPPORTED needs a recorded per-platform liveness probe, and no platform load probe exists. The downgrade is recorded, not hidden. |
 | Authority | §11.4.228 (B) provenance and (C) catalogue with per-platform matrix; §11.4.6 no guessing; §11.4.212 README reachability. |
 | Scope | Every extension (skill, MCP, plugin, hook, adapter, LSP) shipped in this repository. Not the extensions of consuming projects. |
 | Issues | none |
@@ -67,29 +67,70 @@ flowchart LR
 | label-sync adapters | per-agent adapters | `scripts/label-sync/adapters/{kimi,opencode,gemini,qwen,codex,crush,aider,generic}` | git@github.com:HelixDevelopment/constitution.git | 09dacd6 | `scripts/label-sync/adapters/tests/test_adapters.sh`, `scripts/label-sync/adapters/tests/test_real_agents.sh` |
 | jev decision layer scripts | tooling (bootstrap, probe, calibrate, status) | `scripts/jev/` | git@github.com:HelixDevelopment/constitution.git | a0609ec | `tests/jev/run_all.sh` (e.g. `test_bootstrap_idempotent.sh`) |
 | constitution_ext engine | extension manager (experimental, dormant) | `scripts/constitution_ext/` | git@github.com:HelixDevelopment/constitution.git | c252eed | `tests/extensions/run_all.sh` |
+| agent-extensions installer | wiring seam (symlink installer + platform/extension DATA) | `scripts/agent_extensions/{install_agent_extensions.sh,platforms.tsv,extensions.tsv}` | git@github.com:HelixDevelopment/constitution.git | the landing commit of this catalogue revision; re-measure with `git log -1 --format=%h -- scripts/agent_extensions` | `tests/extensions/test_install_agent_extensions.sh` (12/12 executed), `tests/extensions/test_install_agent_extensions_mutation.sh` (3/3 mutants killed), registered in `tests/extensions/run_all.sh` |
 | LSP servers | LSP | `none present in this repository` | n/a | n/a | none |
 
 Reading of SUPPORTED: it means only that installer code wiring the extension for that platform and a test file naming it exist; the tests were not executed for this catalogue, so it is weaker than the §11.4.228(C) liveness evidence (a captured per-platform load test) and must not be read as that.
 
 Provenance files: `skills/constitution/EXTENSION_SOURCE.yaml` and `skills/jev-decision-layer/EXTENSION_SOURCE.yaml` exist; the other skills carry no `EXTENSION_SOURCE.yaml` (a tracked gap under §11.4.228(B), the commit column above stands in for it).
 
+## The wiring seam (measured 2026-12-04)
+
+`scripts/agent_extensions/install_agent_extensions.sh` is the ONE installer that
+makes the extensions reachable to every agent — the seam §11.4.228's own anchor
+records as missing (skills present in the tree, wired into no platform).
+
+What it does, per §11.4.228(D): detects platforms from their own config dirs/CLIs
+(DATA: `scripts/agent_extensions/platforms.tsv`), links each extension from its
+single canonical source by SYMLINK (never a copy), verifies every link after the
+write (§11.4.200), and reports `installed | already-present | relinked |
+unsupported | detection-unsupported | failed`. It never edits a platform config
+file, so it never needs a config backup; the config seams keep their owners
+(`install_cli_agent_plugins.sh` for the Claude plugin marketplace,
+`label-sync/adapters` for agent hooks, the MCP registration seam).
+
+Measured on the build host, `--dry-run --non-interactive --project-root <repo>`:
+
+```text
+SUMMARY detected=8 installed=34 already=0 relinked=0 unsupported=7 failed=0 mode=dry-run scope=project
+```
+
+8 platforms detected (pi, claude, opencode, kimi, qwen, codex, gemini, cursor),
+34 links planned (11 skills x pi/claude/opencode + the Pi extension on pi), 7
+honest `unsupported` rows (the Pi-only extension on the 6 non-Pi platforms, plus
+5 platforms with no verified wiring directory). Nothing was written.
+
+Fixture evidence (§11.4.289 live-class, temp home + temp project; the real
+`~/.pi`, `~/.claude`, `~/.config` were never touched):
+`tests/extensions/test_install_agent_extensions.sh` — 12/12 assertions
+(detection, dry-run writes nothing, install, byte-stable idempotent second run,
+`--off`, three unsupported classes, failed-write reported as failed, user scope,
+conflict refusal, no-TTY exit 2, `--json`, BLIND exit 4);
+`tests/extensions/test_install_agent_extensions_mutation.sh` — 3/3 paired §1.1
+mutants killed by the case that targets them (idempotency → T4, unverified
+success → T7, dead `--off` → T5).
+
+Honest gaps of the seam itself: no `--remove` mode (un-wiring is a manual `rm` of
+a symlink), and no platform runtime-load probe, which is why no cell below claims
+SUPPORTED.
+
 ## Per-platform compatibility matrix
 
 | Extension | Claude Code | OpenCode | Gemini CLI | Qwen Code | Kimi | pi |
 |---|---|---|---|---|---|---|
-| action-prefix-system | SUPPORTED | UNTESTED | UNTESTED | UNTESTED | UNTESTED | UNTESTED |
-| constitution | SUPPORTED | UNTESTED | UNTESTED | UNTESTED | UNTESTED | UNTESTED |
+| action-prefix-system | CONFIG-ONLY | CONFIG-ONLY | UNTESTED | UNTESTED | UNTESTED | CONFIG-ONLY |
+| constitution | CONFIG-ONLY | CONFIG-ONLY | UNTESTED | UNTESTED | UNTESTED | CONFIG-ONLY |
 | jev-decision-layer | SUPPORTED | CONFIG-ONLY | UNTESTED | UNTESTED | CONFIG-ONLY | CONFIG-ONLY |
-| label-sync | SUPPORTED | UNTESTED | UNTESTED | UNTESTED | UNTESTED | UNTESTED |
-| media-validator | SUPPORTED | UNTESTED | UNTESTED | UNTESTED | UNTESTED | UNTESTED |
-| multitrack | SUPPORTED | UNTESTED | UNTESTED | UNTESTED | UNTESTED | UNTESTED |
-| reporting-workable-items | SUPPORTED | UNTESTED | UNTESTED | UNTESTED | UNTESTED | UNTESTED |
-| scheduled-work-queue | SUPPORTED | UNTESTED | UNTESTED | UNTESTED | UNTESTED | UNTESTED |
-| session-sync | SUPPORTED | UNTESTED | UNTESTED | UNTESTED | UNTESTED | UNTESTED |
-| skill-catalog | SUPPORTED | UNTESTED | UNTESTED | UNTESTED | UNTESTED | UNTESTED |
-| workable-item-lifecycle | SUPPORTED | UNTESTED | UNTESTED | UNTESTED | UNTESTED | UNTESTED |
-| helix (plugin) | SUPPORTED | UNTESTED | CONFIG-ONLY | CONFIG-ONLY | UNTESTED | UNTESTED |
-| pi-constitution | UNTESTED | UNTESTED | UNTESTED | UNTESTED | UNTESTED | CONFIG-ONLY |
+| label-sync | CONFIG-ONLY | CONFIG-ONLY | UNTESTED | UNTESTED | UNTESTED | CONFIG-ONLY |
+| media-validator | CONFIG-ONLY | CONFIG-ONLY | UNTESTED | UNTESTED | UNTESTED | CONFIG-ONLY |
+| multitrack | CONFIG-ONLY | CONFIG-ONLY | UNTESTED | UNTESTED | UNTESTED | CONFIG-ONLY |
+| reporting-workable-items | CONFIG-ONLY | CONFIG-ONLY | UNTESTED | UNTESTED | UNTESTED | CONFIG-ONLY |
+| scheduled-work-queue | CONFIG-ONLY | CONFIG-ONLY | UNTESTED | UNTESTED | UNTESTED | CONFIG-ONLY |
+| session-sync | CONFIG-ONLY | CONFIG-ONLY | UNTESTED | UNTESTED | UNTESTED | CONFIG-ONLY |
+| skill-catalog | CONFIG-ONLY | CONFIG-ONLY | UNTESTED | UNTESTED | UNTESTED | CONFIG-ONLY |
+| workable-item-lifecycle | CONFIG-ONLY | CONFIG-ONLY | UNTESTED | UNTESTED | UNTESTED | CONFIG-ONLY |
+| helix (plugin) | CONFIG-ONLY | UNTESTED | CONFIG-ONLY | CONFIG-ONLY | UNTESTED | UNTESTED |
+| pi-constitution | UNSUPPORTED | UNSUPPORTED | UNSUPPORTED | UNSUPPORTED | UNSUPPORTED | CONFIG-ONLY |
 | label-sync (MCP) | UNTESTED | UNTESTED | UNTESTED | UNTESTED | UNTESTED | UNTESTED |
 | media-validator (MCP) | UNTESTED | UNTESTED | UNTESTED | UNTESTED | UNTESTED | UNTESTED |
 | scheduled-work (MCP) | UNTESTED | UNTESTED | UNTESTED | UNTESTED | UNTESTED | UNTESTED |
@@ -104,23 +145,36 @@ Provenance files: `skills/constitution/EXTENSION_SOURCE.yaml` and `skills/jev-de
 
 Evidence behind the non-UNTESTED cells:
 
-- Skills, SUPPORTED on Claude Code: `scripts/install_cli_agent_plugins.sh` step 2 symlinks each skill into `<project>/.claude/skills/<name>`; `tests/test_cli_agent_plugins.sh` and `tests/constitution_cmd/test_register.sh` exist.
-- helix plugin: Claude Code via the `claude plugin` CLI path in the same installer; Gemini and Qwen get generated TOML shims (`actions/generated/gemini`, `actions/generated/qwen`), which `skills/constitution/EXTENSION_SOURCE.yaml` itself records as "liveness UNTESTED", hence CONFIG-ONLY.
-- pi-constitution: pi — CONFIG-ONLY. The extension file exists at `plugins/pi-constitution/pi-constitution.ts` and loads under Pi (verified: `pi --help` loads without extension errors; `pi-constitution-doctor` returns a healthy audit). Wiring into `~/.pi/agent/extensions/` and `settings.json` is manual (symlink or copy), not driven by the constitution installer, so the pi cell is CONFIG-ONLY pending installer integration.
-- Jev: `skills/jev-decision-layer/register.sh` header lists claude, kimi, opencode and pi as installed targets (opencode and pi with a coverage-gap note / documented fallback), so those are CONFIG-ONLY; the test file `tests/jev/test_mcp_register_hardening.sh` references kimi and opencode.
+- **Skills, re-graded CONFIG-ONLY on Claude Code, OpenCode and pi (revision 3, 2026-12-04).** Revision 2 called the Claude Code cells SUPPORTED on the strength of installer code plus a test file. §11.4.228(A)(1) defines SUPPORTED as "verified working with a recorded per-platform liveness probe", which does not exist for any platform, so the cells are downgraded, not re-worded. What IS now measured: `scripts/agent_extensions/install_agent_extensions.sh` links each skill from `skills/<name>` into `<project>/.claude/skills/`, `<project>/.opencode/skills/` and `<project>/.pi/skills/` (or the user-scope equivalents under `~/.claude/skills`, `~/.opencode/skills`, `~/.pi/agent/skills`) as SYMLINKS, and re-reads each link after the write: it must still be a symlink, must point at the canonical source, must resolve, and must still carry `SKILL.md`. Evidence: the dry-run SUMMARY above, and 12/12 assertions in `tests/extensions/test_install_agent_extensions.sh` (which includes the idempotent second run and the failed-write case) plus 3/3 killed mutants. **Still absent: a platform load probe** — the agent has never been observed loading a linked skill here, which is exactly why these cells are CONFIG-ONLY.
+- **Gemini CLI / Qwen Code / Kimi skill cells stay UNTESTED.** No skills directory was found in `~/.gemini`, `~/.qwen` or `~/.kimi-code` on the build host, so `platforms.tsv` records `mechanism=none` and the installer reports `unsupported` instead of guessing a path. Absence of a loader here is NOT a claim that these agents cannot load skills.
+- helix plugin: Claude Code via the `claude plugin` CLI path in `scripts/install_cli_agent_plugins.sh` (marketplace add + install; `claude` 2.1.334 exposes the subcommands); Gemini and Qwen get generated TOML shims (`actions/generated/gemini`, `actions/generated/qwen`), which `skills/constitution/EXTENSION_SOURCE.yaml` itself records as "liveness UNTESTED". Load unprobed on every platform, hence CONFIG-ONLY. This seam is deliberately NOT duplicated by the new installer (§11.4.177).
+- pi-constitution: pi CONFIG-ONLY — the installer now creates `.pi/extensions/pi-constitution.ts` (project) or `~/.pi/agent/extensions/pi-constitution.ts` (user) as a symlink and verifies it keeps the `.ts` suffix Pi discovers (pi 1.7.0 `docs/extensions.md`: `*.ts`/`*.js` or a directory with `index.ts`). The extension itself previously loaded under Pi when hand-placed and `pi-constitution-doctor` returns a healthy audit; the INSTALLER-created link has not been observed loading. The other five columns are UNSUPPORTED, not UNTESTED, because `pi-constitution.ts` imports `@earendil-works/pi-coding-agent` (`ExtensionAPI`, `isToolCallEventType`) — a structural impossibility outside Pi (§11.4.112).
+- Jev: `skills/jev-decision-layer/register.sh` header lists claude, kimi, opencode and pi as installed targets (opencode and pi with a coverage-gap note / documented fallback), so those are CONFIG-ONLY; the test file `tests/jev/test_mcp_register_hardening.sh` references kimi and opencode. Its `SUPPORTED` cell for Claude Code predates this revision and rests on the weaker basis described above — recorded here as an unresolved inconsistency with §11.4.228(A)(1), not silently corrected (I did not measure it).
 - label-sync adapters: adapter files exist for kimi, opencode, gemini, qwen; `install_label_sync.sh` states opencode/gemini/qwen hooks are UNSUPPORTED by that installer (hooks), the adapters are a separate path, so CONFIG-ONLY.
-- MCP servers: no platform registration code was traced for the three first-party MCP JSON files in this task, so every cell is UNTESTED.
+- MCP servers: no platform registration code was traced for the three first-party MCP JSON files, so every cell is UNTESTED.
 
-Notes: Codex CLI receives generated prompts (`codex:prompts:md` in the installer) - CONFIG-ONLY, not a requested column. `/constitution` is wired only for claude, gemini, qwen and codex; opencode, kimi and pi are not wired (README, extensions line).
+Notes: Codex CLI receives generated prompts (`codex:prompts:md` in the installer) - CONFIG-ONLY, not a requested column; the new installer deliberately wires nothing into Codex because no skills directory exists there. `/constitution` is wired only for claude, gemini, qwen and codex; opencode, kimi and pi are not wired (README, extensions line). Writing a new platform's wiring is DATA: one row in `scripts/agent_extensions/platforms.tsv` (§11.4.35).
 
 ## Liveness evidence
 
-The liveness column of the catalogue names the test file or command per extension. None was executed in producing this revision. A cell of `none` means no test referencing the extension was found.
+The liveness column of the catalogue names the test file or command per extension. For
+this revision the two agent-extensions installer suites WERE executed (12/12 assertions,
+3/3 mutants killed, on the build host, against a `mktemp -d` fixture home and project);
+every other suite named above was NOT executed while writing this document. A cell of
+`none` means no test referencing the extension was found.
+
+What "executed" does and does not cover here (§11.4.6): the installer suites prove the
+WIRING (the link is created, resolves to the canonical source, survives a second run
+unchanged, and a failed write is reported as failed). They do not prove that any agent
+LOADED a linked extension: no agent was launched against the fixture, so no cell in the
+matrix is SUPPORTED.
 
 ## Unconfirmed
 
-- UNCONFIRMED: that any listed test currently passes (not run here).
-- UNCONFIRMED: whether Gemini/Qwen/Codex/OpenCode/Kimi/pi load the generated shims or configs at runtime.
+- UNCONFIRMED: that any listed test OTHER than the two agent-extensions installer suites currently passes (they were not run here).
+- UNCONFIRMED: whether Gemini/Qwen/Codex/OpenCode/Kimi/pi LOAD the generated shims, configs or linked skills/extension at runtime. No platform load probe exists yet — this is the §11.4.228(C)(3) obligation still owed, and the reason every wired cell is CONFIG-ONLY rather than SUPPORTED.
 - UNCONFIRMED: registration of the first-party MCP servers on any platform (no installer traced).
 - UNCONFIRMED: LSP - none found; absence from this tree is not proof none is planned.
-- The `scripts/constitution_ext` engine is experimental and dormant per `docs/guides/extensions_guide.md`; bundled `extensions/` directory does not exist in this tree.
+- UNCONFIRMED: the `SUPPORTED` cells this revision did NOT re-measure (jev-decision-layer on Claude Code, jev-decisions MCP template, action-prefix hook, guard hooks, label-sync hooks, jev decision layer scripts). They rest on revision 2's weaker basis and are recorded above as an open inconsistency with §11.4.228(A)(1), not as verified.
+- The `scripts/constitution_ext` engine is experimental and dormant per `docs/guides/extensions_guide.md`; the bundled `extensions/` directory does not exist in this tree. The NEW wiring seam is `scripts/agent_extensions/`, which is a different, independent mechanism (symlink reachability) and does not depend on that engine.
+- Not implemented in the wiring seam: a `--remove` mode (un-wiring is a manual `rm` of a symlink); see `scripts/agent_extensions/README.md` honest gaps.

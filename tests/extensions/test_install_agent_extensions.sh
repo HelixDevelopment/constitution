@@ -1,0 +1,306 @@
+#!/usr/bin/env bash
+# tests/extensions/test_install_agent_extensions.sh
+#
+# ── Purpose ──────────────────────────────────────────────────────────────────
+#   Behavioural test suite for scripts/agent_extensions/install_agent_extensions.sh
+#   (§11.4.228(D) detect → wire → self-validate, idempotent, dry-run-capable).
+#   It runs the REAL installer against a disposable FIXTURE home + project — never
+#   the operator's real ~/.pi, ~/.claude or ~/.config — and asserts the behaviours
+#   a static gate cannot see:
+#
+#     T1  DETECTION        the platform table reports what really exists (fixture:
+#                          pi + claude present, opencode/kimi/... absent)
+#     T2  DRY-RUN          plans `would-install` and writes NOTHING
+#     T3  INSTALL          every planned link exists as a SYMLINK to the canonical
+#                          source (by reference, never a copy) and is verified
+#     T4  IDEMPOTENT       the 2nd apply run reports `already-present` for every
+#                          row and changes nothing (byte-stable no-op)
+#     T5  --off            writes nothing, exits 0 (also via the env opt-out)
+#     T6  UNSUPPORTED      three distinct honest outcomes: declared UNSUPPORTED
+#                          (pi-only extension), DETECTION-UNSUPPORTED (absent
+#                          platform), and mechanism=none (no verified wiring dir)
+#     T7  FAILED ≠ PASS    a link that cannot be written is reported `failed` and
+#                          the run exits 1 — never a success it did not verify
+#     T8  USER SCOPE       --scope user wires inside the fixture home only
+#     T9  CONFLICT         a real directory at a link path is refused, not clobbered
+#     T10 NO-TTY           no TTY + no --non-interactive exits 2 immediately
+#                          (never hangs waiting for consent)
+#     T11 --json           machine-readable output parses and carries the statuses
+#     T12 BLIND            zero platforms detected exits 4, never 0
+#
+#   Self-validating: T7 and T9 are the golden-bad halves of T3 (a write that fails
+#   must not read as success, a foreign file must not be replaced); the paired §1.1
+#   mutation suite tests/extensions/test_install_agent_extensions_mutation.sh
+#   breaks the idempotency check and the verify-after-write check and asserts THIS
+#   suite turns red.
+#
+# ── Usage ────────────────────────────────────────────────────────────────────
+#   bash tests/extensions/test_install_agent_extensions.sh [--quiet]
+#   HELIX_EXT_INSTALLER=/path/to/installer.sh   test a mutated copy (§1.1)
+#
+# ── Inputs ───────────────────────────────────────────────────────────────────
+#   the repository this file lives in (read-only), a writable $TMPDIR
+#
+# ── Outputs ──────────────────────────────────────────────────────────────────
+#   one `PASS`/`FAIL`/`SKIP` line per assertion, then a total line
+#
+# ── Exit codes ───────────────────────────────────────────────────────────────
+#   0 all assertions passed (skips allowed, never counted as passes)
+#   1 at least one assertion failed
+#
+# ── Cross-references ────────────────────────────────────────────────────────
+#   §11.4.228, §11.4.201, §11.4.289 (live evidence, no stubs), §11.4.3 (SKIP),
+#   §1.1 (paired mutation), docs/guides/agent_extensions_installer.md
+# Classification: universal (§11.4.17).
+set -uo pipefail
+
+QUIET=0
+[ "${1:-}" = "--quiet" ] && QUIET=1
+
+SELF_DIR=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P) || exit 2
+REPO_DIR=$(cd -- "$SELF_DIR/../.." && pwd -P) || exit 2
+INST=${HELIX_EXT_INSTALLER:-$REPO_DIR/scripts/agent_extensions/install_agent_extensions.sh}
+
+[ -x "$INST" ] || [ -f "$INST" ] || { printf 'FAIL: installer not found: %s\n' "$INST"; exit 1; }
+
+# The canonical sources are resolved from the INSTALLER's own tree, not from this
+# suite's: a §1.1 mutant lives in a copy of the tree, and its links must point at
+# THAT tree's sources. Comparing against this suite's absolute path would make
+# every mutant fail for a path reason and turn a false kill into a fake pass.
+INST_REPO=$(cd -- "$(dirname -- "$INST")/../.." && pwd -P) || { printf 'FAIL: cannot resolve the installer tree\n'; exit 2; }
+
+FX=$(mktemp -d "${TMPDIR:-/tmp}/helix-ext-test.XXXXXX") || exit 2
+FX=${FX:?}
+cleanup() {
+    # Restore write bits before removal; the sandbox path is mktemp-made.
+    find "$FX" -type d -perm -u+rx ! -perm -u+w -exec chmod u+w {} + 2>/dev/null || true
+    chmod -R u+rwX "$FX" 2>/dev/null || true
+    if [ -f "$REPO_DIR/scripts/lib/safe_rm.sh" ]; then
+        # shellcheck source=/dev/null
+        . "$REPO_DIR/scripts/lib/safe_rm.sh" 2>/dev/null || true
+        if command -v safe_rm_rf >/dev/null 2>&1; then safe_rm_rf "$FX" 2>/dev/null || true; fi
+    fi
+    [ -d "$FX" ] && rm -rf -- "${FX:?}" 2>/dev/null || true
+}
+trap cleanup EXIT INT TERM
+
+PASS=0; FAILS=0; SKIPS=0
+ok()   { PASS=$((PASS + 1)); [ "$QUIET" -eq 1 ] || printf 'PASS %s\n' "$*"; }
+bad()  { FAILS=$((FAILS + 1)); printf 'FAIL %s\n' "$*"; }
+skip() { SKIPS=$((SKIPS + 1)); printf 'SKIP %s\n' "$*"; }
+
+# run_install <logfile> <args...>
+run_install() {
+    local log=$1; shift
+    bash "$INST" "$@" >"$log" 2>&1
+    return $?
+}
+grep_log() { grep -q -- "$2" "$1" 2>/dev/null; }
+status_of() { # status_of <log> <platform> <extension>
+    awk -F'\t' -v p="$2" -v e="$3" '$1=="RESULT" && $2==p && $3==e {print $4; exit}' "$1"
+}
+snapshot() { find "$1" -mindepth 1 -printf '%P %y %s\n' 2>/dev/null | sort; }
+
+HOME_FX="$FX/home"
+PROJ="$FX/project"
+mkdir -p "$HOME_FX/.pi/agent" "$HOME_FX/.claude" "$PROJ"
+
+# ── T1 DETECTION ────────────────────────────────────────────────────────────
+LOG="$FX/t1.log"
+bash "$INST" --list --home "$HOME_FX" >"$LOG" 2>&1
+t1=0
+awk -F'\t' '$1=="pi" && $2=="yes"{f=1} END{exit !f}' "$LOG" || { t1=1; bad "T1 pi detected"; }
+awk -F'\t' '$1=="claude" && $2=="yes"{f=1} END{exit !f}' "$LOG" || { t1=1; bad "T1 claude detected"; }
+awk -F'\t' '$1=="opencode" && $2=="no"{f=1} END{exit !f}' "$LOG" || { t1=1; bad "T1 opencode absent (fixture has no opencode dir)"; }
+awk -F'\t' '$1=="pi" && $4=="skills-dir"{f=1} END{exit !f}' "$LOG" || { t1=1; bad "T1 pi mechanism"; }
+[ "$t1" -eq 0 ] && ok "T1 DETECTION: pi+claude yes, opencode no, mechanism reported"
+
+# ── T2 DRY-RUN ──────────────────────────────────────────────────────────────
+LOG="$FX/t2.log"
+run_install "$LOG" --dry-run --home "$HOME_FX" --project-root "$PROJ" --non-interactive
+rc=$?
+t2=0
+[ "$rc" -eq 0 ] || { t2=1; bad "T2 dry-run exit $rc (want 0)"; }
+[ "$(status_of "$LOG" pi session-sync)" = would-install ] || { t2=1; bad "T2 pi/session-sync not would-install: '$(status_of "$LOG" pi session-sync)'"; }
+[ "$(status_of "$LOG" claude session-sync)" = would-install ] || { t2=1; bad "T2 claude/session-sync not would-install"; }
+[ -e "$PROJ/.pi" ] && { t2=1; bad "T2 dry-run CREATED $PROJ/.pi (must write nothing)"; }
+[ -e "$PROJ/.claude" ] && { t2=1; bad "T2 dry-run CREATED $PROJ/.claude (must write nothing)"; }
+[ "$t2" -eq 0 ] && ok "T2 DRY-RUN: planned, wrote nothing"
+
+# ── T3 INSTALL ──────────────────────────────────────────────────────────────
+LOG3="$FX/t3.log"
+LOG="$LOG3"
+run_install "$LOG" --home "$HOME_FX" --project-root "$PROJ" --non-interactive
+rc=$?
+t3=0
+[ "$rc" -eq 0 ] || { t3=1; bad "T3 apply exit $rc (want 0)"; }
+for pair in "pi:$PROJ/.pi/skills" "claude:$PROJ/.claude/skills"; do
+    base=${pair#*:}
+    link="$base/session-sync"
+    if [ -L "$link" ]; then
+        got=$(readlink -- "$link")
+        [ "$got" = "$INST_REPO/skills/session-sync" ] || { t3=1; bad "T3 $link -> $got (want $INST_REPO/skills/session-sync)"; }
+        [ -f "$link/SKILL.md" ] || { t3=1; bad "T3 $link has no SKILL.md (broken by-reference link)"; }
+    else
+        t3=1; bad "T3 $link missing or not a symlink"
+    fi
+done
+EXT_LINK="$PROJ/.pi/extensions/pi-constitution.ts"
+if [ -L "$EXT_LINK" ] && [ "$(readlink -- "$EXT_LINK")" = "$INST_REPO/plugins/pi-constitution/pi-constitution.ts" ]; then :; else
+    t3=1; bad "T3 pi extension link missing/wrong (must keep the .ts suffix pi discovers): $EXT_LINK"
+fi
+[ -L "$PROJ/.pi/extensions/pi-constitution" ] && { t3=1; bad "T3 a suffix-less pi extension link was created (pi would not discover it)"; }
+[ -e "$PROJ/.opencode" ] && { t3=1; bad "T3 wired opencode although it was not detected"; }
+[ "$t3" -eq 0 ] && ok "T3 INSTALL: pi+claude skills and the pi extension linked by reference"
+
+# ── T4 IDEMPOTENT ───────────────────────────────────────────────────────────
+snapshot "$PROJ" >"$FX/t4.before"
+LOG="$FX/t4.log"
+run_install "$LOG" --home "$HOME_FX" --project-root "$PROJ" --non-interactive
+rc=$?
+snapshot "$PROJ" >"$FX/t4.after"
+t4=0
+[ "$rc" -eq 0 ] || { t4=1; bad "T4 second run exit $rc (want 0)"; }
+[ "$(status_of "$LOG" pi session-sync)" = already-present ] || { t4=1; bad "T4 second run pi/session-sync='$(status_of "$LOG" pi session-sync)' (want already-present)"; }
+[ "$(status_of "$LOG" claude session-sync)" = already-present ] || { t4=1; bad "T4 second run claude/session-sync not already-present"; }
+[ "$(status_of "$LOG" pi pi-constitution)" = already-present ] || { t4=1; bad "T4 second run pi/pi-constitution not already-present ('$(status_of "$LOG" pi pi-constitution)')"; }
+if ! diff -u "$FX/t4.before" "$FX/t4.after" >"$FX/t4.diff" 2>&1; then
+    t4=1; bad "T4 second run CHANGED the tree (byte-stable no-op violated):"; sed -n '1,10p' "$FX/t4.diff" >&2
+fi
+n_inst=$(awk -F'\t' '$1=="RESULT" && ($4=="installed" || $4=="relinked")' "$LOG" | wc -l)
+[ "$n_inst" -eq 0 ] || { t4=1; bad "T4 second run performed $n_inst write(s)"; }
+[ "$t4" -eq 0 ] && ok "T4 IDEMPOTENT: second run is a byte-stable no-op"
+
+# ── T5 --off ────────────────────────────────────────────────────────────────
+snapshot "$PROJ" >"$FX/t5.before"
+LOG="$FX/t5.log"
+run_install "$LOG" --off --home "$HOME_FX" --project-root "$PROJ" --non-interactive
+rc1=$?
+HELIX_AGENT_EXTENSIONS=off bash "$INST" --home "$HOME_FX" --project-root "$PROJ" --non-interactive >"$FX/t5b.log" 2>&1
+rc2=$?
+snapshot "$PROJ" >"$FX/t5.after"
+t5=0
+[ "$rc1" -eq 0 ] || { t5=1; bad "T5 --off exit $rc1 (want 0)"; }
+[ "$rc2" -eq 0 ] || { t5=1; bad "T5 HELIX_AGENT_EXTENSIONS=off exit $rc2 (want 0)"; }
+grep_log "$LOG" '^OFF' || { t5=1; bad "T5 --off did not report OFF"; }
+grep_log "$FX/t5b.log" '^OFF' || { t5=1; bad "T5 env opt-out did not report OFF"; }
+diff -q "$FX/t5.before" "$FX/t5.after" >/dev/null 2>&1 || { t5=1; bad "T5 --off changed the tree"; }
+[ "$t5" -eq 0 ] && ok "T5 --off: no wiring, exit 0, tree untouched"
+
+# ── T6 UNSUPPORTED (three distinct honest outcomes) ─────────────────────────
+t6=0
+[ "$(status_of "$LOG3" claude pi-constitution)" = unsupported ] || { t6=1; bad "T6 declared-UNSUPPORTED not reported for claude/pi-constitution ('$(status_of "$LOG3" claude pi-constitution)')"; }
+[ -e "$PROJ/.claude/skills/pi-constitution" ] && { t6=1; bad "T6 pi-only extension WAS wired into claude"; }
+[ "$(status_of "$LOG3" opencode -)" = detection-unsupported ] || { t6=1; bad "T6 absent platform not reported detection-unsupported ('$(status_of "$LOG3" opencode -)')"; }
+[ "$(status_of "$LOG3" kimi -)" = detection-unsupported ] || { t6=1; bad "T6 kimi not reported detection-unsupported ('$(status_of "$LOG3" kimi -)')"; }
+LOG6="$FX/t6.log"
+# a platform that IS installed but has no verified mechanism: fake a mechanism=none
+# platform that exists, via an override table (consumer DATA, §11.4.35).
+sed 's/^kimi\tkimi\t~\/.kimi-code/kimi\tkimi\t~\/.claude/' \
+    "$REPO_DIR/scripts/agent_extensions/platforms.tsv" >"$FX/platforms_t6.tsv"
+mkdir -p "$HOME_FX/.kimi-code"
+HELIX_AGENT_PLATFORMS_FILE="$FX/platforms_t6.tsv" bash "$INST" --list --home "$HOME_FX" >"$LOG6" 2>&1
+if awk -F'\t' '$1=="kimi" && $2=="yes" && $4=="none"{f=1} END{exit !f}' "$LOG6"; then :; else
+    t6=1; bad "T6 override table did not detect kimi with mechanism=none"
+fi
+HELIX_AGENT_PLATFORMS_FILE="$FX/platforms_t6.tsv" bash "$INST" --home "$HOME_FX" --project-root "$PROJ" --non-interactive >"$FX/t6b.log" 2>&1
+grep -q $'^RESULT\tkimi\t-\tunsupported' "$FX/t6b.log" || { t6=1; bad "T6 mechanism=none not reported unsupported"; }
+[ "$t6" -eq 0 ] && ok "T6 UNSUPPORTED: declared / detection-unsupported / no-mechanism all reported honestly"
+
+# ── T7 FAILED ≠ PASS ────────────────────────────────────────────────────────
+if [ "$(id -u)" -eq 0 ]; then
+    skip "T7 FAILED≠PASS: running as root — a write-permission failure cannot be produced"
+else
+    PROJ7="$FX/project7"
+    mkdir -p "$PROJ7/.claude/skills" "$PROJ7/.pi/agent"
+    chmod 500 "$PROJ7/.claude/skills"
+    LOG="$FX/t7.log"
+    run_install "$LOG" --home "$HOME_FX" --project-root "$PROJ7" --non-interactive
+    rc=$?
+    chmod 700 "$PROJ7/.claude/skills"
+    t7=0
+    [ "$rc" -eq 1 ] || { t7=1; bad "T7 unwritable dir exit $rc (want 1)"; }
+    [ "$(status_of "$LOG" claude session-sync)" = failed ] || { t7=1; bad "T7 unwritable dir status '$(status_of "$LOG" claude session-sync)' (want failed)"; }
+    grep -q $'^RESULT\tclaude\tsession-sync\tinstalled' "$LOG" && { t7=1; bad "T7 reported INSTALLED for a link it could not write"; }
+    grep -q $'^SUMMARY\t' "$LOG" || { t7=1; bad "T7 no SUMMARY line"; }
+    awk -F'\t' '$1=="SUMMARY" && $NF ~ /failed=[1-9]/{f=1} END{exit !f}' "$LOG" || {
+        # SUMMARY fields are "k=v" cells; accept any cell carrying failed=N>0
+        awk -F'\t' '$1=="SUMMARY"{for(i=2;i<=NF;i++) if($i ~ /^failed=[1-9]/) f=1} END{exit !f}' "$LOG" || { t7=1; bad "T7 SUMMARY does not record the failure"; }
+    }
+    [ "$t7" -eq 0 ] && ok "T7 FAILED≠PASS: an unwritable link is reported failed and exits 1"
+fi
+
+# ── T8 USER SCOPE ───────────────────────────────────────────────────────────
+PROJ8="$FX/project8"; mkdir -p "$PROJ8"
+LOG="$FX/t8.log"
+run_install "$LOG" --home "$HOME_FX" --project-root "$PROJ8" --scope user --non-interactive
+rc=$?
+t8=0
+[ "$rc" -eq 0 ] || { t8=1; bad "T8 user scope exit $rc"; }
+UL="$HOME_FX/.pi/agent/skills/session-sync"
+if [ -L "$UL" ] && [ "$(readlink -- "$UL")" = "$INST_REPO/skills/session-sync" ]; then :; else t8=1; bad "T8 user-scope pi skills link missing/wrong: $UL"; fi
+CL="$HOME_FX/.claude/skills/session-sync"
+if [ -L "$CL" ] && [ "$(readlink -- "$CL")" = "$INST_REPO/skills/session-sync" ]; then :; else t8=1; bad "T8 user-scope claude skills link missing/wrong: $CL"; fi
+[ -e "$PROJ8/.claude" ] && { t8=1; bad "T8 user scope wrote into the project"; }
+[ "$t8" -eq 0 ] && ok "T8 USER SCOPE: links land in the (fixture) home, never in the project"
+
+# ── T9 CONFLICT ─────────────────────────────────────────────────────────────
+PROJ9="$FX/project9"; mkdir -p "$PROJ9/.claude/skills/session-sync"
+printf 'hand written\n' >"$PROJ9/.claude/skills/session-sync/local.md"
+LOG="$FX/t9.log"
+run_install "$LOG" --home "$HOME_FX" --project-root "$PROJ9" --non-interactive
+rc=$?
+t9=0
+[ "$rc" -eq 1 ] || { t9=1; bad "T9 conflict exit $rc (want 1)"; }
+[ "$(status_of "$LOG" claude session-sync)" = failed ] || { t9=1; bad "T9 conflict status '$(status_of "$LOG" claude session-sync)' (want failed)"; }
+grep -q 'CONFLICT' "$LOG" || { t9=1; bad "T9 conflict not named in the detail"; }
+[ -d "$PROJ9/.claude/skills/session-sync" ] && [ ! -L "$PROJ9/.claude/skills/session-sync" ] || { t9=1; bad "T9 a real directory was replaced"; }
+[ -f "$PROJ9/.claude/skills/session-sync/local.md" ] || { t9=1; bad "T9 foreign content was destroyed"; }
+[ "$t9" -eq 0 ] && ok "T9 CONFLICT: a foreign directory is refused, never clobbered"
+
+# ── T10 NO-TTY ──────────────────────────────────────────────────────────────
+PROJ10="$FX/project10"; mkdir -p "$PROJ10"
+start=$(date +%s)
+bash "$INST" --home "$HOME_FX" --project-root "$PROJ10" </dev/null >"$FX/t10.log" 2>&1
+rc=$?
+elapsed=$(( $(date +%s) - start ))
+t10=0
+[ "$rc" -eq 2 ] || { t10=1; bad "T10 no-TTY exit $rc (want 2)"; }
+[ "$elapsed" -le 10 ] || { t10=1; bad "T10 no-TTY took ${elapsed}s (must refuse immediately, never wait)"; }
+[ -e "$PROJ10/.pi" ] || [ -e "$PROJ10/.claude" ] && { t10=1; bad "T10 wrote something without consent"; }
+[ "$t10" -eq 0 ] && ok "T10 NO-TTY: refused with exit 2 in ${elapsed}s, nothing written"
+
+# ── T11 --json ──────────────────────────────────────────────────────────────
+if command -v python3 >/dev/null 2>&1; then
+    PROJ11="$FX/project11"; mkdir -p "$PROJ11"
+    bash "$INST" --json --home "$HOME_FX" --project-root "$PROJ11" --non-interactive >"$FX/t11.json" 2>/dev/null
+    if python3 - "$FX/t11.json" <<'PY'
+import json, sys
+data = json.load(open(sys.argv[1]))
+assert isinstance(data, list) and data, "empty report"
+st = {(r["platform"], r["extension"]): r["status"] for r in data}
+assert st.get(("pi", "session-sync")) in ("installed", "already-present"), st
+assert st.get(("claude", "pi-constitution")) == "unsupported", st
+assert st.get(("opencode", "-")) == "detection-unsupported", st
+assert all(r["status"] for r in data)
+PY
+    then ok "T11 JSON: parses, carries per-platform statuses"; else bad "T11 JSON output invalid or missing expected rows"; fi
+else
+    skip "T11 JSON: python3 absent (the installer itself warns instead of faking JSON)"
+fi
+
+# ── T12 BLIND ───────────────────────────────────────────────────────────────
+BLIND_HOME="$FX/blind-home"; mkdir -p "$BLIND_HOME"
+PROJ12="$FX/project12"; mkdir -p "$PROJ12"
+bash "$INST" --home "$BLIND_HOME" --project-root "$PROJ12" --non-interactive >"$FX/t12.log" 2>&1
+rc=$?
+t12=0
+[ "$rc" -eq 4 ] || { t12=1; bad "T12 zero-platform exit $rc (want 4 BLIND, never 0)"; }
+grep -q 'BLIND' "$FX/t12.log" || { t12=1; bad "T12 BLIND not named"; }
+[ "$(awk -F'\t' '$1=="RESULT" && $4=="detection-unsupported"' "$FX/t12.log" | wc -l)" -ge 8 ] || { t12=1; bad "T12 not every platform reported detection-unsupported"; }
+[ "$t12" -eq 0 ] && ok "T12 BLIND: zero platforms detected exits 4, every platform reported"
+
+# ── totals ──────────────────────────────────────────────────────────────────
+printf '\nTOTAL: %d passed, %d failed, %d skipped (installer: %s)\n' "$PASS" "$FAILS" "$SKIPS" "$INST"
+[ "$FAILS" -eq 0 ] || exit 1
+exit 0

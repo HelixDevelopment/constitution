@@ -1,0 +1,57 @@
+# scripts/agent_extensions/platforms.tsv — where each CLI coding agent loads extensions from.
+#
+# ── Purpose ──────────────────────────────────────────────────────────────────
+#   The SINGLE, consumer-overridable DATA file behind install_agent_extensions.sh
+#   (§11.4.228(D) platform detection + wiring, §11.4.35 consumer DATA, §11.4.6 no
+#   guessing). The installer reads this file and nothing else to decide WHERE to
+#   wire; a consuming project with a different layout overrides it with
+#   HELIX_AGENT_PLATFORMS_FILE=/path/to/platforms.tsv.
+#
+# ── Schema (TAB separated, one row per platform; `#` = comment) ──────────────
+#   1 platform_id            stable name used in reports and in extensions.tsv
+#   2 detect_cli             binary that proves the agent is installed ("-" = none)
+#   3 detect_dirs            ";"-separated dirs; existence proves installation;
+#                            "~" = the resolved home, relative to --home
+#   4 mechanism              skills-dir = a SKILL.md directory is loaded from here
+#                            none       = no VERIFIED wiring mechanism exists
+#   5 project_skills_dir     project-root-relative skills dir ("-" = unusable)
+#   6 user_skills_dir        home-relative skills dir ("-" = unusable)
+#   7 project_extension_dir  project-root-relative native-extension dir ("-" = n/a)
+#   8 user_extension_dir     home-relative native-extension dir ("-" = n/a)
+#   9 evidence               where the mechanism was VERIFIED (doc/CLI/config on
+#                            disk). "UNCONFIRMED" = no verified mechanism: the
+#                            installer reports unsupported and writes nothing.
+#
+# ── Provenance of every non-"none" row (measured on the build host) ───────────
+#   pi        docs/extensions.md "Extension Locations" + docs/skills.md "Add it to
+#             Pi" of the installed pi 1.7.0 package; ~/.pi/agent/skills and
+#             ~/.pi/agent/extensions both exist on the host.
+#   claude    ~/.claude/skills is populated on the host; claude 2.1.334 exposes
+#             `claude plugin ...`; the project-scope .claude/skills path is the one
+#             scripts/install_cli_agent_plugins.sh already links into (existing,
+#             tested seam — extended here, never reimplemented, §11.4.177).
+#   opencode  opencode 2.3.2; ~/.opencode/skills exists on the host; the project
+#             .opencode/skills path is the one §11.4.228(D)(2) mandates. Runtime
+#             load of a linked skill is NOT probed (see the catalogue: CONFIG-ONLY).
+#   kimi/qwen/codex/gemini/cursor
+#             config dirs exist on the host, but NO skills/extension directory was
+#             found in any of them, so mechanism=none: the honest answer is
+#             "unsupported (no verified wiring mechanism)", never a guessed path.
+#             Their command shims come from scripts/generate_agent_prefix_commands.sh
+#             (CONFIG-ONLY), which is a different seam.
+#
+# ── Cross-references ────────────────────────────────────────────────────────
+#   §11.4.228 (A)-(D), §11.4.280 (honest per-platform coverage gaps),
+#   §11.4.272, §11.4.201, docs/extensions/EXTENSIONS_CATALOG.md,
+#   docs/guides/agent_extensions_installer.md, scripts/agent_extensions/README.md
+# Classification: universal (§11.4.17).
+#
+# platform	detect_cli	detect_dirs	mechanism	project_skills_dir	user_skills_dir	project_extension_dir	user_extension_dir	evidence
+pi	pi	~/.pi/agent	skills-dir	.pi/skills	.pi/agent/skills	.pi/extensions	.pi/agent/extensions	pi docs/extensions.md "Extension Locations"; docs/skills.md "Add it to Pi"
+claude	claude	~/.claude	skills-dir	.claude/skills	.claude/skills	-	-	~/.claude/skills populated; claude 2.1.334 `claude plugin`; existing installer seam
+opencode	opencode	~/.config/opencode;~/.opencode	skills-dir	.opencode/skills	.opencode/skills	-	-	opencode 2.3.2; ~/.opencode/skills on host; project path per §11.4.228(D)(2)
+kimi	kimi	~/.kimi-code	none	-	-	-	-	UNCONFIRMED: no skills/extension dir found in ~/.kimi-code
+qwen	qwen	~/.qwen	none	-	-	-	-	UNCONFIRMED: no skills/extension dir found in ~/.qwen; commands via actions/generated
+codex	codex	~/.codex	none	-	-	-	-	UNCONFIRMED: no skills dir found in ~/.codex; prompts via actions/generated
+gemini	gemini	~/.gemini	none	-	-	-	-	UNCONFIRMED: no extensions dir found in ~/.gemini; commands via actions/generated
+cursor	-	~/.cursor	none	-	-	-	-	UNCONFIRMED: no verified extension mechanism on disk

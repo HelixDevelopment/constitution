@@ -1,7 +1,7 @@
 # `scripts/post_update_hook.sh`
 
-**Revision:** 10
-**Last modified:** 2026-12-04T16:18:40Z
+**Revision:** 11
+**Last modified:** 2026-12-04T23:12:56Z
 **Authority:** §11.4.164 (post-update auto-propagation) · §11.4.140 (action directives) · §11.4.28 / §11.4.80 (inherit by reference)
 
 ## Overview
@@ -53,6 +53,13 @@ It is also invoked automatically by `scripts/hooks/post-merge`.
 
 Three steps run on **every** pull, changed files or not, so a consumer that never had the feature learns about it on
 its next pull:
+
+- **STEP 4g** — cross-agent extension wiring (`scripts/agent_extensions/install_agent_extensions.sh`, §11.4.228(D)):
+  symlinks the constitution's skills and the Pi extension from their single canonical source into every agent platform
+  detected on the host (project scope only), verifies every link after the write, and reports
+  `installed`/`already-present`/`unsupported`/`detection-unsupported`/`failed`. Idempotent, so a no-change pull costs a
+  stat per (extension × platform). Gated by `AGENT_EXTENSIONS` (`apply` default, `dry-run`, `off`); a failure and the
+  BLIND case (no platform detected, exit 4) become WARNINGS in the summary, never a silent pass.
 
 - **STEP 5b** — the hub-structure gates and the §11.4.31 manifest gate (`cm_*` under `scripts/gates/`).
 - **STEP 5c** — `scripts/sync/sync_all_upstreams.sh --check`, read-only; gated by `CONSTITUTION_SYNC_CHECK`
