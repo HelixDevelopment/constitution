@@ -807,3 +807,7 @@ Captured QA and review evidence: verification runs, review rounds, mutant tables
 
 - [Per-platform decision-layer wiring audit](jev_wiring_audit_2026_12_04.md)
 
+
+## `jev_token_proof_20261204/`
+
+- [Decision-layer token-reduction proof (§11.4.283)](jev_token_proof_20261204/README.md)
