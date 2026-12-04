@@ -2,8 +2,8 @@
 
 - project: `constitution`
 - class: `prerelease`
-- released: 2026-12-04T13:19:51Z
-- commit: `d73a81d76e25d65b36d1178ab1c3960f0c476b72`
+- released: 2026-12-04T13:21:51Z
+- commit: `a7678f355b9ebc042467020390a6e48fc2459af3`
 
 ## Platforms
 
