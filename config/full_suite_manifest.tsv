@@ -95,6 +95,7 @@ scripts/codegraph/tests/test_guard.sh	sh	entry	default	bash	-	auto
 scripts/codegraph/tests/test_mcp_readonly.sh	sh	entry	default	bash	-	auto
 scripts/codegraph/tests/test_mcp_readonly_mutate.py	py	member	heavy	-	scripts/codegraph/tests/test_mcp_readonly_mutations.sh	auto: run by scripts/codegraph/tests/test_mcp_readonly_mutations.sh
 scripts/codegraph/tests/test_mcp_readonly_mutations.sh	sh	entry	heavy	bash	-	auto
+scripts/codegraph/tests/test_mcpro1_shape.sh	sh	entry	default	bash	-	auto
 scripts/codegraph/tests/test_memfloor_mutate.py	py	member	heavy	-	scripts/codegraph/tests/test_memfloor_mutations.sh	auto: run by scripts/codegraph/tests/test_memfloor_mutations.sh
 scripts/codegraph/tests/test_memfloor_mutations.sh	sh	entry	heavy	bash	-	auto
 scripts/codegraph/tests/test_owed_report.py	py	entry	default	python3	-	auto
@@ -577,6 +578,7 @@ scripts/gates/cm_covenant_114_297_propagation_mutation_test.sh	sh	entry	heavy	ba
 scripts/gates/cm_covenant_114_298_propagation_mutation_test.sh	sh	entry	heavy	bash	-	auto
 scripts/gates/cm_covenant_114_299_propagation_mutation_test.sh	sh	entry	heavy	bash	-	auto
 scripts/gates/cm_covenant_114_300_propagation_mutation_test.sh	sh	entry	heavy	bash	-	auto
+scripts/gates/cm_covenant_12_9_propagation_mutation_test.sh	sh	entry	heavy	bash	-	auto
 scripts/gates/cm_dangerous_combination_fail_closed_mutation_test.sh	sh	entry	heavy	bash	-	auto
 scripts/gates/cm_decisions_override_valid_mutation_test.sh	sh	member	heavy	-	tests/decisions/run_all.sh	auto: run by tests/decisions/run_all.sh
 scripts/gates/cm_decisions_wizard_safety_mutation_test.sh	sh	member	heavy	-	tests/decisions/run_all.sh	auto: run by tests/decisions/run_all.sh
@@ -647,6 +649,7 @@ scripts/gates/cm_scope_and_image_noworse_anchor_wired_mutation_test.sh	sh	entry	
 scripts/gates/cm_setup_prompt_latest_present.sh	sh	excluded	-	-	-	reason: gate: a gate, not a test (in the census only because 'latest' contains 'test'); its paired test is cm_setup_prompt_latest_present_mutation_test.sh; also run by the pre-build gate sweep
 scripts/gates/cm_setup_prompt_latest_present_mutation_test.sh	sh	member	heavy	-	tests/prompts/run_all.sh	auto: run by tests/prompts/run_all.sh
 scripts/gates/cm_state_fields_anchor_wired_mutation_test.sh	sh	entry	heavy	bash	-	auto
+scripts/gates/cm_storage_floor_and_scratch_budget_mutation_test.sh	sh	entry	heavy	bash	-	auto
 scripts/gates/cm_submodule_pin_not_downgraded_mutation_test.sh	sh	entry	heavy	bash	-	auto
 scripts/gates/cm_subsystem_shortcuts_mutation_test.sh	sh	entry	heavy	bash	-	auto
 scripts/gates/cm_sync_upstreams_ff_only_mutation_test.sh	sh	member	heavy	-	tests/sync/run_all.sh	auto: run by tests/sync/run_all.sh
