@@ -38,230 +38,6 @@
 - Pin bumps: `submodules/claude_toolkit` 718cd256 -> 7e88cde (it dropped the stale challenges/containers/superspec gitlinks, so `git submodule status --recursive` works again) and `submodules/containers` 5ea870a5 -> d71b6205 (upstream main tip). All four `helix-deps.yaml` refs were stale against the old gitlinks and now match the recorded gitlinks: claude_toolkit (25c4803 -> 7e88cde), containers (1d8274c -> d71b6205), llmctl (3877467 -> 391d8177) and llama.cpp (1537a0a -> 2bc46baa).
 - §11.4.288 amendment note: landing on `main` is complete only when the landed tip is contained in `main` of every upstream in the declared upstream set of every own repository touched (including pin-bump commits); MIRROR-LAG / UNREACHABLE reporting, bounded retry, escalation, removal only by recorded operator decision. Deferral `OWED-GATE-186` (`CM-LANDING-ALL-UPSTREAMS-READBACK`) registered, not implemented. Carriers CLAUDE.md, AGENTS.md, QWEN.md, GEMINI.md in lockstep.
 
-## helixconstitution-v73.5 — 2026-12-04 — PROVISIONAL pre-release (retest not green; see Release status)
-
-### Release status (read this before trusting any claim above)
-
-**Class: PRE-RELEASE, not production.** The §11.4.40 full retest has NOT passed on a stable tree, so a
-production tag is not justified and this one does not claim to be one. Two tracked defects stand between this
-tag and production readiness:
-
-- **CON-637** — the `mcpro1` codegraph runner receipt is stale: its patch anchor `daemonOptOutSet -> always
-  direct` now occurs **0x** in `lib/dist/misc/index.js`'s upstream (`expected exactly 1`), so the read-only MCP
-  wrapper correctly refuses (fail-closed, no PATH fallback) and three codegraph suites cannot pass. Re-deriving
-  that patch is real work under §11.4.79/§11.4.80, not a flake.
-- **CON-636** — three suite entries demand a prepared codegraph DB/index and report FAIL instead of SKIP with a
-  closed reason (§11.4.69 `topology_unsupported`).
-
-**Retest attempts, both recorded honestly.** Run 1 aborted because *I committed while it ran* (the runner's
-identity guard refused — correct). Run 2 aborted because something staged `.claude/settings.local.json` into the
-index mid-run; `.claude/` had zero tracked files, so it is now gitignored. Before it stopped, 32 tests ran:
-26 PASS, 6 FAIL — three were tools miscategorised as tests (reclassified with written reasons) and the rest are
-CON-636/CON-637.
-
-**Reviews.** Independent reviews ran on an alternative provider under the operator's authorisation (D28):
-`update.sh` → GO, `setup.sh` → GO with two nits (both fixed), and a claims audit → NO-GO twice, both correct:
-one finding added the missing §1.1 paired mutation test for `CM-ESCAPE-RATCHET` (10/10 passing, including a
-meta-mutation proving the check load-bearing), the other corrected a stale readiness row. The §11.4.209
-Opus-xhigh gate remains **OWED** — the claude-native aliases stay forbidden by D20.
-
-**Platform releases (measured after the tag).** GitLab release published and verified on BOTH projects (`helixdevelopment1/helixconstitution` and `vasic-digital/HelixConstitution`, HTTP 201 then 200, marked pre-release). Tag `4e168d2a257cddb0997bd29c54e28267f207e3e3` verified present on all eight distinct upstreams. **GitHub release is BLOCKED** by an organisation
-policy, not by our tooling: `403 — the 'HelixDevelopment' organization forbids access via a fine-grained personal
-access tokens if the token's lifetime is greater than 366 days`. Remedy is one operator action: shorten that
-token at https://github.com/settings/personal-access-tokens/23895343 (or install a classic token), then
-`gh release create helixconstitution-v73.5 ...` succeeds. The tag itself is pushed to every upstream over SSH.
-
-Next version derived from `git describe --tags --abbrev=0` = `helixconstitution-v73.4`, the `v73 … v73.4`
-series, and `git tag -l helixconstitution-v73.5` = 0. No `VERSION` file exists in this repository.
-
-### New bootstrap and maintenance scripts
-- `scripts/setup.sh` — the curl-installable bootstrap entry point (submodule add, identity gate, inheritance
-  block, hook wiring, verified result), with a destructive-rollback defect found and fixed in review (CON-614).
-- `scripts/install.sh` — forwarder so the older entry point keeps working (CON-614).
-- `scripts/update.sh` — rebase-based recursive updater of the constitution and every submodule, refined over
-  six review rounds (CON-612, CON-613).
-- `scripts/testing/doc_revision_bump.sh` (+ `scripts/doc_revision_bump.sh` forwarder) — the §11.4.44 bump the
-  canon names but this repository never shipped, so agents had been editing revision numbers by hand.
-- `scripts/audit/zero_findings_sweep.sh` — the §11.4.261 mechanical audit sweep with a golden-good /
-  golden-bad / negative-control self-test, plus the checked-in brownfield ratchet it feeds.
-
-### Governance anchors
-- §11.4.299 — merged is not delivered until the merged `main` is fast-forward pushed to every declared upstream
-  and read back per upstream; the constitution submodule is always the latest upstream `main` with every nested
-  submodule initialised and current.
-- §11.4.300 — workable items mirrored to the Issues of every declared upstream (default OFF, database is truth,
-  visibility resolved per owning repository), with adapters for GitHub, GitLab, Gitea/Codeberg/m3w, GitVerse and
-  GitFlic, a redaction gate and a three-valued verifier.
-- §11.4.151 — decimal-carry clause in the release-tag naming anchor, with the `CM-RELEASE-TAG-CARRY` gate and its
-  paired mutation test.
-- §11.4.300 carve-out interactions with §11.4.296 recorded, and the landing-parity note added to §11.4.288.
-
-### Gates and tooling integrity
-- Gate ledger ratchet, anchor-block integrity and the manifest census were brought to a green, monotone state
-  (1 079 → 1 114 → 1 125 census rows, each row traced to the file that needed it).
-- `CM-BADGE-SELF-VALIDATED` and the canonical `scripts/badges/compute_badges.sh` were exercised far harder: a
-  metric-arithmetic test now covers gate counting, the amber/red thresholds, submodule declared-vs-linked, six
-  BLIND sources and `--check`'s row-location rule.
-- `CM-AGENT-TYPE-LABEL` gained a declarable model segment (`config/agent_label.conf`), shipped DEFAULT OFF so the
-  generated type shape stays byte-identical to what §11.4.182 extension (8) pins until a canon amendment (CON-618).
-- `CM-ZERO-FINDINGS-AUDIT-SWEEP` and `CM-ZERO-FINDINGS-MONOTONE-RATCHET` went from "artifact missing" to PASS,
-  and `CM-ESCAPE-RATCHET` from "ledger unreadable" to an honest operator-pending SKIP.
-
-### Documentation and tracking
-- `docs/Issues_Summary.md` / `docs/Fixed_Summary.md` generators (§11.4.12 / §11.4.53 / §11.4.60) — the trackers
-  had been drifting against the database (581/12 committed vs 569/24 in the database).
-- `scripts/testing/sync_issues_docs.sh` stage 1 was dying on a flag the engine does not have, so the whole
-  doc-sync chain never reached the summaries; fixed, with a contract guard that asks the real binary.
-- README gained a generated `Tracked-Items + Status Documents` table (§11.4.57 / §11.4.212) whose revision
-  literals are read from each document's own header.
-- `pi-constitution` — a Pi extension that binds the constitution's governance state into Pi, with detection that
-  no longer depends on a spawnable subprocess and 186 tests across 11 test types.
-
-### Data safety and host hygiene
-- `scripts/update.sh`: uncommitted edits to `assume-unchanged` files were silently destroyed while the tool
-  printed "local changes kept" — now refused before any write; fail-open walk reads (an unreadable `.gitmodules`
-  read as "no submodules", a missing subtree reported `RESULT: OK`) now FAIL closed (CON-612, CON-613).
-- `scripts/setup.sh`: a bad `--ref` on a project that already had a repo at the target path deleted that repo,
-  its `.git`, and both committed and untracked files — now refused before any add (CON-614).
-- Temp hygiene: subshell-safe registration, signal re-raise, a three-part leak oracle and a sweep guard.
-- D17 — one resolved work-data root so large scratch never lands on `/`, wired into the summary generator.
-- `git-env` hermetic scrub: the 14 repository-locating `GIT_*` names are cleared before any consumer logic.
-
-### Decision layer (Jev)
-- Calibration-state schema contract, shared row selection, a bounded hook, an honest live test, rank precedence
-  and an `pi_ran` crash-vs-timeout distinction.
-- Two independent producers of the operator-visible `lumen exited with status 1` warning were separated and
-  documented: a Pi extension demanding `lumen diff`, and the Claude plugin whose MCP server exits 1 on stdin EOF.
-
-### Submodule pins
-- `claude_toolkit` to `9a9b494` (resolver parity, MCP skeleton parity), plus fast-forwards for `containers`,
-  `design-toolkit`, `open_design`, `verification`, `verify` and `video-quality-mcp`, with `helix-deps.yaml` in step.
-
-### Tracking
-- 31 workable items closed with captured evidence, including three Bug items with full §11.4.294 state records,
-  and a further twelve audited in this cycle (CON-116, CON-117, CON-118, CON-120, CON-121, CON-122, CON-146,
-  CON-312, CON-314) whose verdicts are reproduced in `docs/qa/`.
-- `docs/requests/discovery_channel.jsonl` — the first real §11.4.238 discovery-channel ledger, recording the six
-  defects found outside the automated seams.
-
-### Corrections and honest limits in this release window
-- Commit `601775b1` claimed two README badges had "rotted into false statements"; that claim was WRONG — the
-  canonical badges answer different questions than the metrics I invented — and is RETRACTED in
-  `docs/jev/DECISIONS.md` D25, with the duplicate tool deleted in `fa638396`.
-- Also recorded in D25/D26: a `git reset --hard` I ran to fix a commit message destroyed uncommitted work
-  (the first draft of this very entry among it). The entry below was rewritten from `git log` afterwards, which
-  is why it is broader than the draft it replaces.
-- `UNCONFIRMED`: the §11.4.40 heavy full-suite retest did not run (many hours); `tests/update`'s complete
-  scenario sweep did not finish inside a 1 500 s bound on this loaded host; the excluded-set lock still needs a
-  rostered human. Every one of those is reported as NOT-RUN rather than PASS.
-
-## helixconstitution-v73.4 — 2026-11-18 — PROVISIONAL pre-release after v73.3: §11.4.294–§11.4.298, workable-items state columns (schema v8), full-suite runner with a clean manifest, ownership redesign waves 1 and 2, the pull-request delivery and release-gate anchors, the CM-KILLPG-PGID-GUARD gate back to PASS (PROVISIONAL, CON-226), vehicles landed by pull requests merged PROVISIONAL (several on NO-GO)
-
-**Status: PROVISIONAL PRE-RELEASE (§11.4.290), release class pre-release, tag `helixconstitution-v73.4`.** Previous tag: `helixconstitution-v73.3` (tag object `e915eef70f7ed70a811b348113a3686d05e07a72`, commit `aa5ae0a3cd21b3aa1184f47a46dd0fecd6a30ca2`, 2026-11-03). Content base: `788af2d9593ba90df3e48ccd7e56ff0e941da9f9`, the release branch (`main` plus the release-prep commits; reachable from `main` once the release pull request is merged) (759 commits after helixconstitution-v73.3, 185 of them merges; `git diff --shortstat`: 7816 files changed, 835020 insertions(+), 5495 deletions(-)). The release commit adds this entry, the README badge row it regenerates, and nothing else.
-
-**A release that does not pass the §11.4.230(F.3) seam, cut on an operator decision in the §11.4.271 waiver shape, stated plainly (§11.4.6).** The decision is called recorded only where the decision field below cites a tracked record; otherwise it is a relayed operator decision, not a recorded one. It is a release in the sense of §11.4.230(F.1). (F.3)(1): the §11.4.40 retest (`scripts/run_full_suite.sh --include-heavy`, exit 0 = PASS-FULL) on this candidate: NOT RUN: no §11.4.40 retest has run on this candidate. The only recorded run is FAIL, and it is context, not a verdict on this candidate: `scripts/run_full_suite.sh` default tier, without `--include-heavy`, with `--allow-topology-gaps`, on base `ebd8818cd19e` (an earlier `main`), not re-run on the release tip; RESULT line: `FAIL (40 unexplained FAIL/TIMEOUT/ERROR/NONDETERMINISTIC; SKIP=40 exit-code-only-PASS=15 KNOWN=2 NONDETERMINISTIC=0; 68 excluded ...)`; the run log is kept outside the repository (scratch `full_topo_20261117100901/run.log`, sha256 `24d87246439059a3f0c2798be8a9ffa2e9ab0ebd424dba62ab0482044789c3bf`). The full-topology `--include-heavy` retest on this candidate is owed, tracked as CON-381. No §11.4.185 manual-QA confirmation is recorded. (F.3)(2) says entries of class (L1), (L6) and (L7) never ride open and that an open (L7) entry blocks a release of every class and is never waived (§11.4.230(E.3)); on this candidate (L1) is open (no live verdict for any PROVISIONAL item below on this fingerprint), (L6) is closed only if the verdict above is PASS-FULL and otherwise open, and (L7) is open (no `docs/PRODUCTION_READINESS.md`, §11.4.260, so every production-readiness invariant is UNKNOWN, not green). This release therefore does NOT conform to (F.3)(2) for those entries; it ships only because of the operator decision below. Waiver: authoriser `i@mvasic.ru` (Милош Васић) (rostered in `config/full_suite_operators.roster`; the commits carry this identity as git author plus an agent `Co-Authored-By` line, so whether that meets the §11.4.271(B) producer exclusion is UNCONFIRMED, see the waiver record); decision: tracked record `docs/operator_decisions/2026-11-18_waiver_v73.4.md` (waiver W-v73.4-01, committed on the release pull request ahead of the release commit; tracker item CON-382), recording the operator's interactive answers of 2026-11-16 (about 23:50 CET: pre-release, PROVISIONAL, verified, provisional and overdue listed separately, manual QA after the release) and 2026-11-17 (evening: cut without CON-456, the §11.4.40 retest listed as owed; night: cut PROVISIONAL from current `main`, an agent review comment with GO for the exact head is the pull-request gate, merge commits only; about 21:05: merge every open pull request as PROVISIONAL with every unresolved finding filed, then cut), relayed by the conductor, not verbatim; the waiver terms (authoriser, 30 days) come from the tracked record `docs/operator_decisions/2026-11-11_relayed_decisions.md` decision 4, applied to this pre-release by the conductor's relay of 2026-11-18, and the 2026-11-17 evening answer replaces that decision's retest-before-tagging bullet for this cut only (a relayed operator decision, not verbatim, unless this field cites a tracked record); overrides (F.3)(1) manual QA and any retest verdict other than PASS-FULL, and (F.3)(2) for the open (L1), (L6) and (L7) entries above (an override of the rule, not a conforming waiver of (L7)); expiry: 2026-12-18 (end of day UTC; 30 days after the record date 2026-11-18; no renewal without a new recorded operator decision); owed work tracked as CON-381 (the §11.4.40 `--include-heavy` retest and the §11.4.185 confirmation of the v73.4 candidate). This tag promotes nothing to VERIFIED-DONE and is never re-tagged or patched.
-
-#### Count line (§11.4.290(4))
-
-0 verified + 30 provisional (3 overdue) — verified = items closed in the Fixed tracker after 2026-11-03; provisional = open items carrying a `**Verification:** provisional` line (CON-015 CON-016 CON-023 CON-043 CON-144 CON-159 CON-160 CON-161 CON-162 CON-183 CON-184 CON-185 CON-186 CON-189 CON-211 CON-216 CON-217 CON-218 CON-219 CON-220 CON-222 CON-223 CON-224 CON-226 CON-235 CON-236 CON-265 CON-513 CON-514 CON-515); overdue = those whose due date has passed or that have no due date (UNSCHEDULED, treated as OVERDUE): CON-513 CON-514 CON-515.
-
-#### VERIFIED (command run and output seen on 2026-11-18, on the release commit)
-
-These are commands run with their output seen on a fresh clone without submodules checked out; they prove the gate or tool result named, nothing about any listed item's behaviour (gate-logic and host-only evidence; no item below is VERIFIED-DONE).
-- `bash scripts/badges/compute_badges.sh --check`: `BADGES: README badge row matches the computed row` (exit 0).
-- `bash scripts/run_full_suite.sh --verify-manifest`: `RESULT: MANIFEST-OK` (exit 0; census total 1061). This checks the manifest only; it runs no test.
-- `bash scripts/gates/cm_gate_ledger_ratchet.sh`: `PASS` (exit 0).
-- `scripts/workable-items/bin/workable-items validate` and `diff` on `docs/workable_items.db`: `OK — 564 items` and `in sync` (exit 0).
-- `bash scripts/gates/cm_zero_findings_monotone_ratchet.sh` exits 1 (`RATCHET_SNAPSHOT_MISSING`) and `bash scripts/gates/cm_escape_ratchet.sh` exits 2 (discovery-channel ledger not readable): both FAIL for consumer data that was never tracked; filed as CON-599, not fixed here.
-- `scripts/release/derive_release_facts.sh --base 788af2d9 --prev-tag helixconstitution-v73.3 --remotes "codeberg gitflic github github_helixdevelopment github_vasic_digital gitlab_helixdevelopment1 gitlab_vasic_digital gitverse m3w origin" --today 2026-11-18 --retest-item CON-381`: exit 0, count line as above, `retest_item_flag=NOT-EVIDENCE` (CON-381 is an owed retest, not a recorded one).
-
-`bash scripts/gates/cm_killpg_pgid_guard.sh` on this tree: `✅ CM-KILLPG-PGID-GUARD: PASS — 42 process-group signal call site(s), all guarded (§11.4.263)` (exit 0; 18 call sites suppressed by the audited allow marker, among them the four stand-ins in `tests/sync/test_unit.py` that came with pull request #15 and were marked by pull request #24). History, stated as it is: at v73.3 (`aa5ae0a3`) the gate printed `PASS — 23 process-group signal call site(s), all guarded`; on later `main` it regressed (4 unguarded at `90efceb8`, 7 at `fc57ad0c`; the sites came in with files added after v73.3: `scripts/fastcycle/tests/test_baseline_replay_r2_findings.sh:450`, `scripts/fastcycle/tests/test_fc_supervisor_v4r5_findings.sh:1705`, `scripts/full_suite/run_full_suite.py:2685` (a raise message the gate read as a call), `tests/test_run_full_suite.sh:241` (a saved reference to `os.killpg`), `scripts/validation/test_meta_test_verification_r1_regression.sh:368` and `:382`, `scripts/validation/enumerate_decision_mutants.py:294`). This release guards or marks each of them (vehicle `vehicle/rel734`; see its Unreleased entry). Counts are for a clone without submodules checked out.
-
-#### PROVISIONAL (landed, verification pending; counted as done for planning only)
-
-Items with their own recorded verification job (from the tracker): CON-015 CON-016 CON-023 CON-043 CON-144 CON-159 CON-160 CON-161 CON-162 CON-183 CON-184 CON-185 CON-186 CON-189 CON-211 CON-216 CON-217 CON-218 CON-219 CON-220 CON-222 CON-223 CON-224 CON-226 CON-235 CON-236 CON-265 CON-513 CON-514 CON-515. Each job is the one written on the item's `**Verification:**` line, not the §11.4.40 retest.
-
-Landed by merge commits from pull requests #14 to #29 (PROVISIONAL, operator decision of 2026-11-17 about 21:05: every open pull request merged, every unresolved review finding filed as a tracked follow-up, §11.4.214 dedupe first; this overrode, for this release only, the rule that a non-minor finding blocks a merge). Several of them were merged while their own review verdict was NO-GO or still in review (their titles on the platform say so: #17, #18, #19, #20, #21, #22, #23 NO-GO or HELD; #14, #15, #16 in review). Each is counted as done for planning only and promotes nothing to VERIFIED-DONE.
-
-#### REOPENED
-
-(none recorded in the tracker)
-
-#### OVERDUE
-
-CON-513 CON-514 CON-515 (no due date or a past one), plus the v73.2 and v73.3 PROVISIONAL lists, which are still waiting on a PASS-FULL §11.4.40 retest, tracked as CON-381.
-
-#### Open items carried into the next release (§11.4.230(F.4)(2), by tracked id)
-
-The tracker (`docs/workable_items.db` at `788af2d9593ba90df3e48ccd7e56ff0e941da9f9`, sha256 `8e420c6a226e4a304eaf45f3bac87bbc0cd181ef522a08853b3b6879cd973392`) holds 564 items, 552 open. Status: Queued 463, Ready for testing 30 (CON-015 CON-016 CON-023 CON-043 CON-144 CON-159 CON-160 CON-161 CON-162 CON-183 CON-184 CON-185 CON-186 CON-189 CON-211 CON-216 CON-217 CON-218 CON-219 CON-220 CON-222 CON-223 CON-224 CON-226 CON-235 CON-236 CON-265 CON-513 CON-514 CON-515), In progress 57 (CON-030 CON-086 CON-089 CON-092 CON-093 CON-097 CON-099 CON-116 CON-117 CON-118 CON-119 CON-120 CON-121 CON-122 CON-127 CON-128 CON-129 CON-146 CON-147 CON-158 CON-164 CON-190 CON-191 CON-227 CON-228 CON-229 CON-230 CON-231 CON-232 CON-233 CON-234 CON-262 CON-312 CON-313 CON-314 CON-380 CON-382 CON-401 CON-402 CON-411 CON-412 CON-416 CON-417 CON-423 CON-425 CON-430 CON-435 CON-443 CON-444 CON-448 CON-449 CON-453 CON-456 CON-479 CON-496 CON-497 CON-498), Operator-blocked 2 (CON-091 CON-263). Severity (case-folded; raw spellings High Low Medium high low medium): high 23 (CON-122 CON-146 CON-158 CON-402 CON-423 CON-425 CON-443 CON-450 CON-453 CON-479 CON-485 CON-496 CON-498 CON-515 CON-519 CON-521 CON-539 CON-541 CON-574 CON-585 CON-586 CON-590 CON-591), medium 150, low 379.
-
-Reproduction and investigation states (§11.4.294(H), quoted from the tracker): 120 open items carry a state; the rest are UNSET/UNSET (432). Per state:
-
-- UNREPRODUCED/UNSET: 1 (CON-046)
-- UNREPRODUCED/in-progress: 2 (CON-099 CON-552)
-- UNREPRODUCED/not-started: 44 (CON-082 CON-096 CON-098 CON-100 CON-101 CON-131 CON-132 CON-133 CON-134 CON-135 CON-136 CON-137 CON-138 CON-139 CON-140 CON-141 CON-142 CON-143 CON-145 CON-293 CON-325 CON-326 CON-328 CON-329 CON-334 CON-343 CON-347 CON-350 CON-355 CON-357 CON-365 CON-367 CON-368 CON-370 CON-371 CON-372 CON-373 CON-374 CON-375 CON-386 CON-391 CON-395 CON-396 CON-398)
-- UNREPRODUCED/root-cause-found-with-evidence: 1 (CON-515)
-- UNREPRODUCED/root-cause-unconfirmed: 1 (CON-130)
-- reproduced-host-fixture/in-progress: 2 (CON-047 CON-577)
-- reproduced-host-fixture/not-started: 5 (CON-578 CON-580 CON-581 CON-582 CON-583)
-- reproduced-host-fixture/root-cause-found-with-evidence: 47 (CON-030 CON-085 CON-089 CON-116 CON-117 CON-118 CON-119 CON-120 CON-121 CON-122 CON-123 CON-125 CON-127 CON-128 CON-129 CON-144 CON-159 CON-160 CON-161 CON-162 CON-183 CON-184 CON-185 CON-216 CON-217 CON-218 CON-219 CON-220 CON-222 CON-223 CON-224 CON-228 CON-231 CON-233 CON-234 CON-235 CON-236 CON-312 CON-313 CON-314 CON-402 CON-423 CON-425 CON-443 CON-444 CON-513 CON-514)
-- reproduced-host-fixture/root-cause-unconfirmed: 3 (CON-086 CON-124 CON-126)
-- reproduced-live/root-cause-found-with-evidence: 14 (CON-071 CON-146 CON-147 CON-148 CON-149 CON-150 CON-151 CON-158 CON-362 CON-435 CON-453 CON-456 CON-479 CON-539)
-
-Medium ids: CON-015 CON-020 CON-023 CON-030 CON-031 CON-033 CON-034 CON-035 CON-036 CON-037 CON-038 CON-039 CON-041 CON-043 CON-044 CON-045 CON-046 CON-047 CON-049 CON-050 CON-054 CON-055 CON-056 CON-057 CON-060 CON-070 CON-071 CON-085 CON-086 CON-089 CON-092 CON-093 CON-096 CON-098 CON-099 CON-108 CON-109 CON-116 CON-117 CON-118 CON-120 CON-121 CON-123 CON-124 CON-125 CON-126 CON-127 CON-128 CON-144 CON-147 CON-152 CON-163 CON-164 CON-166 CON-226 CON-252 CON-254 CON-261 CON-265 CON-290 CON-292 CON-293 CON-299 CON-304 CON-312 CON-313 CON-314 CON-322 CON-325 CON-326 CON-328 CON-379 CON-380 CON-381 CON-382 CON-383 CON-384 CON-385 CON-391 CON-396 CON-401 CON-403 CON-409 CON-411 CON-412 CON-416 CON-417 CON-424 CON-435 CON-436 CON-437 CON-444 CON-446 CON-451 CON-454 CON-455 CON-456 CON-460 CON-461 CON-462 CON-463 CON-464 CON-465 CON-466 CON-467 CON-468 CON-469 CON-470 CON-471 CON-472 CON-473 CON-474 CON-475 CON-476 CON-477 CON-478 CON-480 CON-481 CON-484 CON-497 CON-511 CON-512 CON-513 CON-514 CON-516 CON-517 CON-523 CON-538 CON-540 CON-542 CON-543 CON-555 CON-564 CON-565 CON-566 CON-567 CON-569 CON-572 CON-573 CON-575 CON-578 CON-579 CON-587 CON-588 CON-589 CON-593 CON-594 CON-595 CON-597 CON-599.
-Low ids: CON-001 CON-002 CON-003 CON-004 CON-005 CON-006 CON-007 CON-008 CON-009 CON-010 CON-011 CON-012 CON-013 CON-014 CON-016 CON-017 CON-018 CON-019 CON-021 CON-022 CON-024 CON-025 CON-026 CON-027 CON-028 CON-029 CON-032 CON-040 CON-042 CON-051 CON-052 CON-053 CON-058 CON-059 CON-061 CON-062 CON-063 CON-064 CON-065 CON-066 CON-067 CON-068 CON-069 CON-072 CON-073 CON-074 CON-075 CON-076 CON-077 CON-078 CON-079 CON-080 CON-081 CON-082 CON-087 CON-088 CON-090 CON-091 CON-094 CON-095 CON-097 CON-100 CON-101 CON-102 CON-103 CON-104 CON-105 CON-106 CON-107 CON-110 CON-111 CON-112 CON-113 CON-114 CON-115 CON-119 CON-129 CON-130 CON-131 CON-132 CON-133 CON-134 CON-135 CON-136 CON-137 CON-138 CON-139 CON-140 CON-141 CON-142 CON-143 CON-145 CON-148 CON-149 CON-150 CON-151 CON-153 CON-154 CON-155 CON-156 CON-157 CON-159 CON-160 CON-161 CON-162 CON-165 CON-167 CON-168 CON-169 CON-170 CON-171 CON-173 CON-174 CON-175 CON-176 CON-177 CON-178 CON-179 CON-180 CON-181 CON-182 CON-183 CON-184 CON-185 CON-186 CON-187 CON-188 CON-189 CON-190 CON-191 CON-192 CON-193 CON-211 CON-212 CON-214 CON-215 CON-216 CON-217 CON-218 CON-219 CON-220 CON-221 CON-222 CON-223 CON-224 CON-225 CON-227 CON-228 CON-229 CON-230 CON-231 CON-232 CON-233 CON-234 CON-235 CON-236 CON-237 CON-238 CON-239 CON-240 CON-241 CON-242 CON-244 CON-245 CON-246 CON-247 CON-248 CON-249 CON-250 CON-251 CON-253 CON-262 CON-263 CON-264 CON-266 CON-267 CON-268 CON-269 CON-270 CON-271 CON-272 CON-291 CON-294 CON-295 CON-296 CON-297 CON-298 CON-300 CON-301 CON-302 CON-303 CON-305 CON-306 CON-307 CON-308 CON-309 CON-310 CON-311 CON-315 CON-316 CON-317 CON-318 CON-319 CON-320 CON-321 CON-323 CON-324 CON-327 CON-329 CON-330 CON-331 CON-332 CON-333 CON-334 CON-335 CON-336 CON-337 CON-338 CON-339 CON-340 CON-341 CON-342 CON-343 CON-344 CON-345 CON-346 CON-347 CON-348 CON-349 CON-350 CON-351 CON-352 CON-353 CON-354 CON-355 CON-356 CON-357 CON-358 CON-359 CON-360 CON-361 CON-362 CON-363 CON-364 CON-365 CON-366 CON-367 CON-368 CON-369 CON-370 CON-371 CON-372 CON-373 CON-374 CON-375 CON-376 CON-377 CON-378 CON-386 CON-387 CON-388 CON-389 CON-390 CON-392 CON-393 CON-394 CON-395 CON-397 CON-398 CON-399 CON-400 CON-404 CON-405 CON-406 CON-407 CON-408 CON-410 CON-413 CON-414 CON-415 CON-418 CON-419 CON-420 CON-421 CON-422 CON-426 CON-427 CON-428 CON-429 CON-430 CON-431 CON-432 CON-433 CON-434 CON-438 CON-439 CON-440 CON-441 CON-442 CON-445 CON-447 CON-448 CON-449 CON-452 CON-457 CON-458 CON-459 CON-482 CON-483 CON-486 CON-487 CON-488 CON-489 CON-490 CON-491 CON-492 CON-493 CON-494 CON-495 CON-499 CON-500 CON-501 CON-502 CON-503 CON-504 CON-505 CON-506 CON-507 CON-508 CON-509 CON-510 CON-518 CON-520 CON-522 CON-524 CON-525 CON-526 CON-527 CON-528 CON-529 CON-530 CON-531 CON-532 CON-533 CON-534 CON-535 CON-536 CON-537 CON-544 CON-545 CON-546 CON-547 CON-548 CON-550 CON-551 CON-552 CON-553 CON-554 CON-556 CON-557 CON-558 CON-559 CON-560 CON-561 CON-562 CON-563 CON-568 CON-570 CON-571 CON-576 CON-577 CON-580 CON-581 CON-582 CON-583 CON-584 CON-592 CON-596 CON-598.
-
-Review follow-ups of the ATM-1809 audits (audit 3 M1 to M7 and N1 to N4) are owed as tracker registrations under CON-385 (not yet registered item by item).
-
-#### Known defects (open, not fixed in this release)
-
-1. CON-456 (data-loss class, listed first): `workable-items add` accepted a placeholder id with a second hyphen that the Markdown round trip drops, so an item could be lost on a database to Markdown to database round trip. Round 6 of the engine id-grammar work landed (pull request #18, merged PROVISIONAL), but mutants N8, N9, N15, N19 and N20 survived its copy-based mutation run (N8 probably equivalent), six mutants did not compile as written, and round 6 has had no independent review. Treat the class as open; carried into v73.5.
-2. §11.4.40 retest owed (CON-381), NOT RUN on this candidate: the only recorded run is FAIL, default tier, `--allow-topology-gaps`, base `ebd8818c`, not this candidate and not re-run on the release tip (see the retest sentence above).
-3. CON-409 release-tooling mutation run: 289 mutants plus the control run on snapshot `ebd8818c`: 282 killed, 7 equivalent, 0 survivors; about 120 mutants are owed. These figures come from the CON-409 lander note; the item itself names a 383-mutant suite, so the total is not reconciled. Code changed after that snapshot is not covered.
-4. Not executed: the mutation run of the release tooling as it stands on this tip, and the full mutation run of pull request #17. `tests/sync/test_faults.sh` ended INCONCLUSIVE (900 s timeout).
-5. No independent review: the census union change of pull request #28 (`census.py`) and the netgate pin change of pull request #26 (`tests/release/netgate_pin.tsv`).
-6. CON-521: `python3 -I scripts/validation/check_provisional_verification_lines.py --today 2026-11-18` on this tree: `CHECKED items=564 provisional_status=30 ok=16 fail=14`, `VERDICT: FAIL`, plus DOC-FAIL for CON-112 and CON-113; 14 of the 30 items in the count line's provisional set fail the project's own §11.4.290 line checker.
-7. Fixer work not landed, kept in scratch outside the repository: CON-453 round 2, the Jev decision-layer round 15, CON-046 rounds 12 and 15, the tracker-intake vehicle round 12.
-8. CON-599: `CM-ZERO-FINDINGS-MONOTONE-RATCHET` and the escape ratchet FAIL for consumer data that was never tracked.
-9. CON-384: at the dry run the vasic-digital GitHub mirror's release API answered 404 when `GITHUB_TOKEN` was exported and answered with the keyring login; to be read back at tag time; the result is to be recorded on CON-384 (not done in this change).
-10. CON-479: the GitVerse release leg cannot read an annotated tag's commit (UNVERIFIED-COMMIT); its release is tried once and is SKIPPED or UNCONFIRMED if it fails.
-11. git.m3w.org: tag only over SSH; the release is SKIPPED (UNCONFIRMED) until an HTTPS base URL is given.
-12. §11.4.298: per-product live gate N/A, the reading stated in the §11.4.298 paragraph below (this repository declares no product); a relayed operator answer of 2026-11-17 agrees (not verbatim, no tracked record).
-13. In the §11.4.288 block below the counts are per remote name, not per repository: `origin` (fetch), `github` and `github_helixdevelopment` read one GitHub repository (id 1238419173), and `origin` pushes to the same GitFlic repository as `gitflic`; the tag run uses one remote per repository.
-
-§11.4.288 debt: refs with commits not on `main`, counted per remote after `git fetch --prune` (only remotes listed were counted).
-
-- codeberg: 0 ref(s): -
-- gitflic: 16 ref(s): wip/continue-20261105/atm1217-replace:15 wip/continue-20261105/census-followups:5 wip/continue-20261105b/ownership-wave2-r2:1 wip/evidence-con017-94a1d28:7 wip/preserve-20261115/agentlabel_r7:1 wip/preserve-20261115/issuerule_r7:1 wip/preserve-20261115/stash2_anchors_11_4_205_206:2 wip/review-pending-20261014/atm1041-v4-r7-20261013:9 wip/review-pending-20261014/atm1217-r3-20261013:3 wip/review-pending-20261014/atm1217-r4-20261013:3 wip/review-pending-20261014/atm1217-r5-20261013:3 wip/review-pending-20261014/atm1217_r6:3 wip/review-pending-20261014/atm1217_r7:3 wip/review-pending-20261014/atm1217_r8:4 wip/review-pending-20261014/atm1217_r9:5 wip/review-pending-20261014/held_precheck-gate-20261012:4
-- github: 16 ref(s): wip/continue-20261105/atm1217-replace:15 wip/continue-20261105/census-followups:5 wip/continue-20261105b/ownership-wave2-r2:1 wip/evidence-con017-94a1d28:7 wip/preserve-20261115/agentlabel_r7:1 wip/preserve-20261115/issuerule_r7:1 wip/preserve-20261115/stash2_anchors_11_4_205_206:2 wip/review-pending-20261014/atm1041-v4-r7-20261013:9 wip/review-pending-20261014/atm1217-r3-20261013:3 wip/review-pending-20261014/atm1217-r4-20261013:3 wip/review-pending-20261014/atm1217-r5-20261013:3 wip/review-pending-20261014/atm1217_r6:3 wip/review-pending-20261014/atm1217_r7:3 wip/review-pending-20261014/atm1217_r8:4 wip/review-pending-20261014/atm1217_r9:5 wip/review-pending-20261014/held_precheck-gate-20261012:4
-- github_helixdevelopment: 16 ref(s): wip/continue-20261105/atm1217-replace:15 wip/continue-20261105/census-followups:5 wip/continue-20261105b/ownership-wave2-r2:1 wip/evidence-con017-94a1d28:7 wip/preserve-20261115/agentlabel_r7:1 wip/preserve-20261115/issuerule_r7:1 wip/preserve-20261115/stash2_anchors_11_4_205_206:2 wip/review-pending-20261014/atm1041-v4-r7-20261013:9 wip/review-pending-20261014/atm1217-r3-20261013:3 wip/review-pending-20261014/atm1217-r4-20261013:3 wip/review-pending-20261014/atm1217-r5-20261013:3 wip/review-pending-20261014/atm1217_r6:3 wip/review-pending-20261014/atm1217_r7:3 wip/review-pending-20261014/atm1217_r8:4 wip/review-pending-20261014/atm1217_r9:5 wip/review-pending-20261014/held_precheck-gate-20261012:4
-- github_vasic_digital: 16 ref(s): wip/continue-20261105/atm1217-replace:15 wip/continue-20261105/census-followups:5 wip/continue-20261105b/ownership-wave2-r2:1 wip/evidence-con017-94a1d28:7 wip/preserve-20261115/agentlabel_r7:1 wip/preserve-20261115/issuerule_r7:1 wip/preserve-20261115/stash2_anchors_11_4_205_206:2 wip/review-pending-20261014/atm1041-v4-r7-20261013:9 wip/review-pending-20261014/atm1217-r3-20261013:3 wip/review-pending-20261014/atm1217-r4-20261013:3 wip/review-pending-20261014/atm1217-r5-20261013:3 wip/review-pending-20261014/atm1217_r6:3 wip/review-pending-20261014/atm1217_r7:3 wip/review-pending-20261014/atm1217_r8:4 wip/review-pending-20261014/atm1217_r9:5 wip/review-pending-20261014/held_precheck-gate-20261012:4
-- gitlab_helixdevelopment1: 16 ref(s): wip/continue-20261105/atm1217-replace:15 wip/continue-20261105/census-followups:5 wip/continue-20261105b/ownership-wave2-r2:1 wip/evidence-con017-94a1d28:7 wip/preserve-20261115/agentlabel_r7:1 wip/preserve-20261115/issuerule_r7:1 wip/preserve-20261115/stash2_anchors_11_4_205_206:2 wip/review-pending-20261014/atm1041-v4-r7-20261013:9 wip/review-pending-20261014/atm1217-r3-20261013:3 wip/review-pending-20261014/atm1217-r4-20261013:3 wip/review-pending-20261014/atm1217-r5-20261013:3 wip/review-pending-20261014/atm1217_r6:3 wip/review-pending-20261014/atm1217_r7:3 wip/review-pending-20261014/atm1217_r8:4 wip/review-pending-20261014/atm1217_r9:5 wip/review-pending-20261014/held_precheck-gate-20261012:4
-- gitlab_vasic_digital: 16 ref(s): wip/continue-20261105/atm1217-replace:15 wip/continue-20261105/census-followups:5 wip/continue-20261105b/ownership-wave2-r2:1 wip/evidence-con017-94a1d28:7 wip/preserve-20261115/agentlabel_r7:1 wip/preserve-20261115/issuerule_r7:1 wip/preserve-20261115/stash2_anchors_11_4_205_206:2 wip/review-pending-20261014/atm1041-v4-r7-20261013:9 wip/review-pending-20261014/atm1217-r3-20261013:3 wip/review-pending-20261014/atm1217-r4-20261013:3 wip/review-pending-20261014/atm1217-r5-20261013:3 wip/review-pending-20261014/atm1217_r6:3 wip/review-pending-20261014/atm1217_r7:3 wip/review-pending-20261014/atm1217_r8:4 wip/review-pending-20261014/atm1217_r9:5 wip/review-pending-20261014/held_precheck-gate-20261012:4
-- gitverse: 16 ref(s): wip/continue-20261105/atm1217-replace:15 wip/continue-20261105/census-followups:5 wip/continue-20261105b/ownership-wave2-r2:1 wip/evidence-con017-94a1d28:7 wip/preserve-20261115/agentlabel_r7:1 wip/preserve-20261115/issuerule_r7:1 wip/preserve-20261115/stash2_anchors_11_4_205_206:2 wip/review-pending-20261014/atm1041-v4-r7-20261013:9 wip/review-pending-20261014/atm1217-r3-20261013:3 wip/review-pending-20261014/atm1217-r4-20261013:3 wip/review-pending-20261014/atm1217-r5-20261013:3 wip/review-pending-20261014/atm1217_r6:3 wip/review-pending-20261014/atm1217_r7:3 wip/review-pending-20261014/atm1217_r8:4 wip/review-pending-20261014/atm1217_r9:5 wip/review-pending-20261014/held_precheck-gate-20261012:4
-- m3w: 4 ref(s): wip/continue-20261105/atm1217-replace:15 wip/continue-20261105/census-followups:5 wip/continue-20261105b/ownership-wave2-r2:1 wip/evidence-con017-94a1d28:7
-- origin: 16 ref(s): wip/continue-20261105/atm1217-replace:15 wip/continue-20261105/census-followups:5 wip/continue-20261105b/ownership-wave2-r2:1 wip/evidence-con017-94a1d28:7 wip/preserve-20261115/agentlabel_r7:1 wip/preserve-20261115/issuerule_r7:1 wip/preserve-20261115/stash2_anchors_11_4_205_206:2 wip/review-pending-20261014/atm1041-v4-r7-20261013:9 wip/review-pending-20261014/atm1217-r3-20261013:3 wip/review-pending-20261014/atm1217-r4-20261013:3 wip/review-pending-20261014/atm1217-r5-20261013:3 wip/review-pending-20261014/atm1217_r6:3 wip/review-pending-20261014/atm1217_r7:3 wip/review-pending-20261014/atm1217_r8:4 wip/review-pending-20261014/atm1217_r9:5 wip/review-pending-20261014/held_precheck-gate-20261012:4
-
-#### §11.4.297 and §11.4.298 for this release
-
-§11.4.297: `config/delivery.conf` is tracked on `main` and declares `mode=pr` (a PROVISIONAL declaration of 2026-11-16, decision `OPD-2026-11-16-PR-DELIVERY`: its own header says no delivery tool reads it yet and nothing is ENFORCED, §11.4.297(G)); the operator's relayed answer of 2026-11-16 (`docs/operator_decisions/2026-11-16_release_landing.md`, PROVISIONAL, wording UNCONFIRMED) had the rest of this release queue land by fast-forward push with no pull requests; the later relayed answers of 2026-11-17 (an agent review comment with GO for the exact head is the pull-request gate; merge every open pull request with a merge commit; recorded in the waiver record named above) replaced that in practice, and the queue landed by fast-forward push up to `33b33d26` and then through pull requests #14 to #29 merged with merge commits. The release commit itself lands on `main` through its own pull request, merged with a merge commit after an independent review GO comment that names the reviewed head; `scripts/release/tag_and_release.sh` then pushes that merge commit fast-forward, together with the tag, to every upstream (in the pull-request repository HelixDevelopment/constitution, where `main` already holds the merge commit, only the tag moves; every other upstream, the vasic-digital GitHub mirror included, gets both). §11.4.298: this repository ships governance text, scripts and a tracker, declares no product and no deployable build for target hardware; the reading is that §11.4.298 does not apply, and no product is reported `RELEASABLE`. The operator may read it otherwise.
-
-#### Installer note
-
-`install_constitution.sh` and the updater pick the newest tag matching `helixconstitution-vN(.N)*`; this PROVISIONAL tag matches, so new installs and default updates take it (pre-existing since v73.1).
-
-#### Next candidate (§11.4.230(F.4)(1))
-
-helixconstitution-v73.5 is the next candidate; no version tool records it in this change (the §11.4.230(F.4)(1) write is owed). Carried into it under their own ids: every open item listed above, CON-456, the owed §11.4.40 retest and §11.4.185 confirmation (CON-381), the rest of the CON-409 mutation run, CON-521, CON-599, the CON-385 follow-up registrations, and the follow-ups filed from the pull requests merged PROVISIONAL (CON-585 to CON-598 and the link notes of 2026-11-17).
-
-#### FINAL promotion preconditions (a new tag)
-
-1. `scripts/run_full_suite.sh --include-heavy` on the candidate exits 0 (PASS-FULL), every FAIL fixed or matched to a KNOWN row.
-2. A §11.4.185 manual-QA confirmation recorded for the candidate (a valid `qa-confirmation` record, §11.4.230(E.3)(a), which `production-ready` and so a production-class release need, §11.4.230(F.3)(2)). A §11.4.271 waiver may stand in its place ONLY when it is itself a tracked record naming the rostered non-producer authoriser, an unelapsed expiry and the tracked item that owes the human §11.4.185 QA; the FINAL entry's status line then says that the §11.4.185 confirmation is waived, not given, names that waiver and that item, and states that without the confirmation no scope is `production-ready` (§11.4.230(E.3)(a)), so the FINAL does not pass §11.4.230(F.3)(2) and is cut on the waiver, disclosed as such. Never silently, never on a relayed decision alone. (An agent-roster QA run, as the operator relayed on 2026-11-11 for the FINAL, is evidence the entry may cite; it is not the §11.4.185 human confirmation.)
-3. A §11.4.260 production-readiness tracker exists and no (L7) entry is open.
-4. The §11.4.288 refs above are landed or retired.
-5. The tag name (v73.5 or v74) is an operator choice; the FINAL heading carries no `PROVISIONAL`.
-
 ## helixconstitution-v73.6 — 2026-12-04 — PROVISIONAL pre-release
 
 **Status of this entry: UNRELEASED; PROVISIONAL (§11.4.290), not VERIFIED-DONE; evidence class gate-logic and host-only; not independently reviewed after round 6 (§11.4.142).**
@@ -1154,6 +930,231 @@ All commands ran from the constitution root of the scratch clone, on the staged 
 
 - The gate proves the RULE is present, complete and wired; it does not prove that any item carries a correct state, that a transition was gated, that a derived document quotes its parent item or that the tracker mirror agrees with the database (OWED-GATE-177, OWED-GATE-178, OWED-GATE-179).
 - The vendor-specific parts of the source proposal (a tracker list id, an item id prefix, evidence-store paths, the project's row-page generator) are consuming-project DATA and are not in the canon; the mirror gate is named `CM-STATE-TRACKER-MIRROR`, not after a vendor.
+## Unreleased — 2026-12-04 — development toward helixconstitution-v73.7
+
+## helixconstitution-v73.5 — 2026-12-04 — PROVISIONAL pre-release (retest not green; see Release status)
+
+### Release status (read this before trusting any claim above)
+
+**Class: PRE-RELEASE, not production.** The §11.4.40 full retest has NOT passed on a stable tree, so a
+production tag is not justified and this one does not claim to be one. Two tracked defects stand between this
+tag and production readiness:
+
+- **CON-637** — the `mcpro1` codegraph runner receipt is stale: its patch anchor `daemonOptOutSet -> always
+  direct` now occurs **0x** in `lib/dist/misc/index.js`'s upstream (`expected exactly 1`), so the read-only MCP
+  wrapper correctly refuses (fail-closed, no PATH fallback) and three codegraph suites cannot pass. Re-deriving
+  that patch is real work under §11.4.79/§11.4.80, not a flake.
+- **CON-636** — three suite entries demand a prepared codegraph DB/index and report FAIL instead of SKIP with a
+  closed reason (§11.4.69 `topology_unsupported`).
+
+**Retest attempts, both recorded honestly.** Run 1 aborted because *I committed while it ran* (the runner's
+identity guard refused — correct). Run 2 aborted because something staged `.claude/settings.local.json` into the
+index mid-run; `.claude/` had zero tracked files, so it is now gitignored. Before it stopped, 32 tests ran:
+26 PASS, 6 FAIL — three were tools miscategorised as tests (reclassified with written reasons) and the rest are
+CON-636/CON-637.
+
+**Reviews.** Independent reviews ran on an alternative provider under the operator's authorisation (D28):
+`update.sh` → GO, `setup.sh` → GO with two nits (both fixed), and a claims audit → NO-GO twice, both correct:
+one finding added the missing §1.1 paired mutation test for `CM-ESCAPE-RATCHET` (10/10 passing, including a
+meta-mutation proving the check load-bearing), the other corrected a stale readiness row. The §11.4.209
+Opus-xhigh gate remains **OWED** — the claude-native aliases stay forbidden by D20.
+
+**Platform releases (measured after the tag).** GitLab release published and verified on BOTH projects (`helixdevelopment1/helixconstitution` and `vasic-digital/HelixConstitution`, HTTP 201 then 200, marked pre-release). Tag `4e168d2a257cddb0997bd29c54e28267f207e3e3` verified present on all eight distinct upstreams. **GitHub release is BLOCKED** by an organisation
+policy, not by our tooling: `403 — the 'HelixDevelopment' organization forbids access via a fine-grained personal
+access tokens if the token's lifetime is greater than 366 days`. Remedy is one operator action: shorten that
+token at https://github.com/settings/personal-access-tokens/23895343 (or install a classic token), then
+`gh release create helixconstitution-v73.5 ...` succeeds. The tag itself is pushed to every upstream over SSH.
+
+Next version derived from `git describe --tags --abbrev=0` = `helixconstitution-v73.4`, the `v73 … v73.4`
+series, and `git tag -l helixconstitution-v73.5` = 0. No `VERSION` file exists in this repository.
+
+### New bootstrap and maintenance scripts
+- `scripts/setup.sh` — the curl-installable bootstrap entry point (submodule add, identity gate, inheritance
+  block, hook wiring, verified result), with a destructive-rollback defect found and fixed in review (CON-614).
+- `scripts/install.sh` — forwarder so the older entry point keeps working (CON-614).
+- `scripts/update.sh` — rebase-based recursive updater of the constitution and every submodule, refined over
+  six review rounds (CON-612, CON-613).
+- `scripts/testing/doc_revision_bump.sh` (+ `scripts/doc_revision_bump.sh` forwarder) — the §11.4.44 bump the
+  canon names but this repository never shipped, so agents had been editing revision numbers by hand.
+- `scripts/audit/zero_findings_sweep.sh` — the §11.4.261 mechanical audit sweep with a golden-good /
+  golden-bad / negative-control self-test, plus the checked-in brownfield ratchet it feeds.
+
+### Governance anchors
+- §11.4.299 — merged is not delivered until the merged `main` is fast-forward pushed to every declared upstream
+  and read back per upstream; the constitution submodule is always the latest upstream `main` with every nested
+  submodule initialised and current.
+- §11.4.300 — workable items mirrored to the Issues of every declared upstream (default OFF, database is truth,
+  visibility resolved per owning repository), with adapters for GitHub, GitLab, Gitea/Codeberg/m3w, GitVerse and
+  GitFlic, a redaction gate and a three-valued verifier.
+- §11.4.151 — decimal-carry clause in the release-tag naming anchor, with the `CM-RELEASE-TAG-CARRY` gate and its
+  paired mutation test.
+- §11.4.300 carve-out interactions with §11.4.296 recorded, and the landing-parity note added to §11.4.288.
+
+### Gates and tooling integrity
+- Gate ledger ratchet, anchor-block integrity and the manifest census were brought to a green, monotone state
+  (1 079 → 1 114 → 1 125 census rows, each row traced to the file that needed it).
+- `CM-BADGE-SELF-VALIDATED` and the canonical `scripts/badges/compute_badges.sh` were exercised far harder: a
+  metric-arithmetic test now covers gate counting, the amber/red thresholds, submodule declared-vs-linked, six
+  BLIND sources and `--check`'s row-location rule.
+- `CM-AGENT-TYPE-LABEL` gained a declarable model segment (`config/agent_label.conf`), shipped DEFAULT OFF so the
+  generated type shape stays byte-identical to what §11.4.182 extension (8) pins until a canon amendment (CON-618).
+- `CM-ZERO-FINDINGS-AUDIT-SWEEP` and `CM-ZERO-FINDINGS-MONOTONE-RATCHET` went from "artifact missing" to PASS,
+  and `CM-ESCAPE-RATCHET` from "ledger unreadable" to an honest operator-pending SKIP.
+
+### Documentation and tracking
+- `docs/Issues_Summary.md` / `docs/Fixed_Summary.md` generators (§11.4.12 / §11.4.53 / §11.4.60) — the trackers
+  had been drifting against the database (581/12 committed vs 569/24 in the database).
+- `scripts/testing/sync_issues_docs.sh` stage 1 was dying on a flag the engine does not have, so the whole
+  doc-sync chain never reached the summaries; fixed, with a contract guard that asks the real binary.
+- README gained a generated `Tracked-Items + Status Documents` table (§11.4.57 / §11.4.212) whose revision
+  literals are read from each document's own header.
+- `pi-constitution` — a Pi extension that binds the constitution's governance state into Pi, with detection that
+  no longer depends on a spawnable subprocess and 186 tests across 11 test types.
+
+### Data safety and host hygiene
+- `scripts/update.sh`: uncommitted edits to `assume-unchanged` files were silently destroyed while the tool
+  printed "local changes kept" — now refused before any write; fail-open walk reads (an unreadable `.gitmodules`
+  read as "no submodules", a missing subtree reported `RESULT: OK`) now FAIL closed (CON-612, CON-613).
+- `scripts/setup.sh`: a bad `--ref` on a project that already had a repo at the target path deleted that repo,
+  its `.git`, and both committed and untracked files — now refused before any add (CON-614).
+- Temp hygiene: subshell-safe registration, signal re-raise, a three-part leak oracle and a sweep guard.
+- D17 — one resolved work-data root so large scratch never lands on `/`, wired into the summary generator.
+- `git-env` hermetic scrub: the 14 repository-locating `GIT_*` names are cleared before any consumer logic.
+
+### Decision layer (Jev)
+- Calibration-state schema contract, shared row selection, a bounded hook, an honest live test, rank precedence
+  and an `pi_ran` crash-vs-timeout distinction.
+- Two independent producers of the operator-visible `lumen exited with status 1` warning were separated and
+  documented: a Pi extension demanding `lumen diff`, and the Claude plugin whose MCP server exits 1 on stdin EOF.
+
+### Submodule pins
+- `claude_toolkit` to `9a9b494` (resolver parity, MCP skeleton parity), plus fast-forwards for `containers`,
+  `design-toolkit`, `open_design`, `verification`, `verify` and `video-quality-mcp`, with `helix-deps.yaml` in step.
+
+### Tracking
+- 31 workable items closed with captured evidence, including three Bug items with full §11.4.294 state records,
+  and a further twelve audited in this cycle (CON-116, CON-117, CON-118, CON-120, CON-121, CON-122, CON-146,
+  CON-312, CON-314) whose verdicts are reproduced in `docs/qa/`.
+- `docs/requests/discovery_channel.jsonl` — the first real §11.4.238 discovery-channel ledger, recording the six
+  defects found outside the automated seams.
+
+### Corrections and honest limits in this release window
+- Commit `601775b1` claimed two README badges had "rotted into false statements"; that claim was WRONG — the
+  canonical badges answer different questions than the metrics I invented — and is RETRACTED in
+  `docs/jev/DECISIONS.md` D25, with the duplicate tool deleted in `fa638396`.
+- Also recorded in D25/D26: a `git reset --hard` I ran to fix a commit message destroyed uncommitted work
+  (the first draft of this very entry among it). The entry below was rewritten from `git log` afterwards, which
+  is why it is broader than the draft it replaces.
+- `UNCONFIRMED`: the §11.4.40 heavy full-suite retest did not run (many hours); `tests/update`'s complete
+  scenario sweep did not finish inside a 1 500 s bound on this loaded host; the excluded-set lock still needs a
+  rostered human. Every one of those is reported as NOT-RUN rather than PASS.
+
+## helixconstitution-v73.4 — 2026-11-18 — PROVISIONAL pre-release after v73.3: §11.4.294–§11.4.298, workable-items state columns (schema v8), full-suite runner with a clean manifest, ownership redesign waves 1 and 2, the pull-request delivery and release-gate anchors, the CM-KILLPG-PGID-GUARD gate back to PASS (PROVISIONAL, CON-226), vehicles landed by pull requests merged PROVISIONAL (several on NO-GO)
+
+**Status: PROVISIONAL PRE-RELEASE (§11.4.290), release class pre-release, tag `helixconstitution-v73.4`.** Previous tag: `helixconstitution-v73.3` (tag object `e915eef70f7ed70a811b348113a3686d05e07a72`, commit `aa5ae0a3cd21b3aa1184f47a46dd0fecd6a30ca2`, 2026-11-03). Content base: `788af2d9593ba90df3e48ccd7e56ff0e941da9f9`, the release branch (`main` plus the release-prep commits; reachable from `main` once the release pull request is merged) (759 commits after helixconstitution-v73.3, 185 of them merges; `git diff --shortstat`: 7816 files changed, 835020 insertions(+), 5495 deletions(-)). The release commit adds this entry, the README badge row it regenerates, and nothing else.
+
+**A release that does not pass the §11.4.230(F.3) seam, cut on an operator decision in the §11.4.271 waiver shape, stated plainly (§11.4.6).** The decision is called recorded only where the decision field below cites a tracked record; otherwise it is a relayed operator decision, not a recorded one. It is a release in the sense of §11.4.230(F.1). (F.3)(1): the §11.4.40 retest (`scripts/run_full_suite.sh --include-heavy`, exit 0 = PASS-FULL) on this candidate: NOT RUN: no §11.4.40 retest has run on this candidate. The only recorded run is FAIL, and it is context, not a verdict on this candidate: `scripts/run_full_suite.sh` default tier, without `--include-heavy`, with `--allow-topology-gaps`, on base `ebd8818cd19e` (an earlier `main`), not re-run on the release tip; RESULT line: `FAIL (40 unexplained FAIL/TIMEOUT/ERROR/NONDETERMINISTIC; SKIP=40 exit-code-only-PASS=15 KNOWN=2 NONDETERMINISTIC=0; 68 excluded ...)`; the run log is kept outside the repository (scratch `full_topo_20261117100901/run.log`, sha256 `24d87246439059a3f0c2798be8a9ffa2e9ab0ebd424dba62ab0482044789c3bf`). The full-topology `--include-heavy` retest on this candidate is owed, tracked as CON-381. No §11.4.185 manual-QA confirmation is recorded. (F.3)(2) says entries of class (L1), (L6) and (L7) never ride open and that an open (L7) entry blocks a release of every class and is never waived (§11.4.230(E.3)); on this candidate (L1) is open (no live verdict for any PROVISIONAL item below on this fingerprint), (L6) is closed only if the verdict above is PASS-FULL and otherwise open, and (L7) is open (no `docs/PRODUCTION_READINESS.md`, §11.4.260, so every production-readiness invariant is UNKNOWN, not green). This release therefore does NOT conform to (F.3)(2) for those entries; it ships only because of the operator decision below. Waiver: authoriser `i@mvasic.ru` (Милош Васић) (rostered in `config/full_suite_operators.roster`; the commits carry this identity as git author plus an agent `Co-Authored-By` line, so whether that meets the §11.4.271(B) producer exclusion is UNCONFIRMED, see the waiver record); decision: tracked record `docs/operator_decisions/2026-11-18_waiver_v73.4.md` (waiver W-v73.4-01, committed on the release pull request ahead of the release commit; tracker item CON-382), recording the operator's interactive answers of 2026-11-16 (about 23:50 CET: pre-release, PROVISIONAL, verified, provisional and overdue listed separately, manual QA after the release) and 2026-11-17 (evening: cut without CON-456, the §11.4.40 retest listed as owed; night: cut PROVISIONAL from current `main`, an agent review comment with GO for the exact head is the pull-request gate, merge commits only; about 21:05: merge every open pull request as PROVISIONAL with every unresolved finding filed, then cut), relayed by the conductor, not verbatim; the waiver terms (authoriser, 30 days) come from the tracked record `docs/operator_decisions/2026-11-11_relayed_decisions.md` decision 4, applied to this pre-release by the conductor's relay of 2026-11-18, and the 2026-11-17 evening answer replaces that decision's retest-before-tagging bullet for this cut only (a relayed operator decision, not verbatim, unless this field cites a tracked record); overrides (F.3)(1) manual QA and any retest verdict other than PASS-FULL, and (F.3)(2) for the open (L1), (L6) and (L7) entries above (an override of the rule, not a conforming waiver of (L7)); expiry: 2026-12-18 (end of day UTC; 30 days after the record date 2026-11-18; no renewal without a new recorded operator decision); owed work tracked as CON-381 (the §11.4.40 `--include-heavy` retest and the §11.4.185 confirmation of the v73.4 candidate). This tag promotes nothing to VERIFIED-DONE and is never re-tagged or patched.
+
+#### Count line (§11.4.290(4))
+
+0 verified + 30 provisional (3 overdue) — verified = items closed in the Fixed tracker after 2026-11-03; provisional = open items carrying a `**Verification:** provisional` line (CON-015 CON-016 CON-023 CON-043 CON-144 CON-159 CON-160 CON-161 CON-162 CON-183 CON-184 CON-185 CON-186 CON-189 CON-211 CON-216 CON-217 CON-218 CON-219 CON-220 CON-222 CON-223 CON-224 CON-226 CON-235 CON-236 CON-265 CON-513 CON-514 CON-515); overdue = those whose due date has passed or that have no due date (UNSCHEDULED, treated as OVERDUE): CON-513 CON-514 CON-515.
+
+#### VERIFIED (command run and output seen on 2026-11-18, on the release commit)
+
+These are commands run with their output seen on a fresh clone without submodules checked out; they prove the gate or tool result named, nothing about any listed item's behaviour (gate-logic and host-only evidence; no item below is VERIFIED-DONE).
+- `bash scripts/badges/compute_badges.sh --check`: `BADGES: README badge row matches the computed row` (exit 0).
+- `bash scripts/run_full_suite.sh --verify-manifest`: `RESULT: MANIFEST-OK` (exit 0; census total 1061). This checks the manifest only; it runs no test.
+- `bash scripts/gates/cm_gate_ledger_ratchet.sh`: `PASS` (exit 0).
+- `scripts/workable-items/bin/workable-items validate` and `diff` on `docs/workable_items.db`: `OK — 564 items` and `in sync` (exit 0).
+- `bash scripts/gates/cm_zero_findings_monotone_ratchet.sh` exits 1 (`RATCHET_SNAPSHOT_MISSING`) and `bash scripts/gates/cm_escape_ratchet.sh` exits 2 (discovery-channel ledger not readable): both FAIL for consumer data that was never tracked; filed as CON-599, not fixed here.
+- `scripts/release/derive_release_facts.sh --base 788af2d9 --prev-tag helixconstitution-v73.3 --remotes "codeberg gitflic github github_helixdevelopment github_vasic_digital gitlab_helixdevelopment1 gitlab_vasic_digital gitverse m3w origin" --today 2026-11-18 --retest-item CON-381`: exit 0, count line as above, `retest_item_flag=NOT-EVIDENCE` (CON-381 is an owed retest, not a recorded one).
+
+`bash scripts/gates/cm_killpg_pgid_guard.sh` on this tree: `✅ CM-KILLPG-PGID-GUARD: PASS — 42 process-group signal call site(s), all guarded (§11.4.263)` (exit 0; 18 call sites suppressed by the audited allow marker, among them the four stand-ins in `tests/sync/test_unit.py` that came with pull request #15 and were marked by pull request #24). History, stated as it is: at v73.3 (`aa5ae0a3`) the gate printed `PASS — 23 process-group signal call site(s), all guarded`; on later `main` it regressed (4 unguarded at `90efceb8`, 7 at `fc57ad0c`; the sites came in with files added after v73.3: `scripts/fastcycle/tests/test_baseline_replay_r2_findings.sh:450`, `scripts/fastcycle/tests/test_fc_supervisor_v4r5_findings.sh:1705`, `scripts/full_suite/run_full_suite.py:2685` (a raise message the gate read as a call), `tests/test_run_full_suite.sh:241` (a saved reference to `os.killpg`), `scripts/validation/test_meta_test_verification_r1_regression.sh:368` and `:382`, `scripts/validation/enumerate_decision_mutants.py:294`). This release guards or marks each of them (vehicle `vehicle/rel734`; see its Unreleased entry). Counts are for a clone without submodules checked out.
+
+#### PROVISIONAL (landed, verification pending; counted as done for planning only)
+
+Items with their own recorded verification job (from the tracker): CON-015 CON-016 CON-023 CON-043 CON-144 CON-159 CON-160 CON-161 CON-162 CON-183 CON-184 CON-185 CON-186 CON-189 CON-211 CON-216 CON-217 CON-218 CON-219 CON-220 CON-222 CON-223 CON-224 CON-226 CON-235 CON-236 CON-265 CON-513 CON-514 CON-515. Each job is the one written on the item's `**Verification:**` line, not the §11.4.40 retest.
+
+Landed by merge commits from pull requests #14 to #29 (PROVISIONAL, operator decision of 2026-11-17 about 21:05: every open pull request merged, every unresolved review finding filed as a tracked follow-up, §11.4.214 dedupe first; this overrode, for this release only, the rule that a non-minor finding blocks a merge). Several of them were merged while their own review verdict was NO-GO or still in review (their titles on the platform say so: #17, #18, #19, #20, #21, #22, #23 NO-GO or HELD; #14, #15, #16 in review). Each is counted as done for planning only and promotes nothing to VERIFIED-DONE.
+
+#### REOPENED
+
+(none recorded in the tracker)
+
+#### OVERDUE
+
+CON-513 CON-514 CON-515 (no due date or a past one), plus the v73.2 and v73.3 PROVISIONAL lists, which are still waiting on a PASS-FULL §11.4.40 retest, tracked as CON-381.
+
+#### Open items carried into the next release (§11.4.230(F.4)(2), by tracked id)
+
+The tracker (`docs/workable_items.db` at `788af2d9593ba90df3e48ccd7e56ff0e941da9f9`, sha256 `8e420c6a226e4a304eaf45f3bac87bbc0cd181ef522a08853b3b6879cd973392`) holds 564 items, 552 open. Status: Queued 463, Ready for testing 30 (CON-015 CON-016 CON-023 CON-043 CON-144 CON-159 CON-160 CON-161 CON-162 CON-183 CON-184 CON-185 CON-186 CON-189 CON-211 CON-216 CON-217 CON-218 CON-219 CON-220 CON-222 CON-223 CON-224 CON-226 CON-235 CON-236 CON-265 CON-513 CON-514 CON-515), In progress 57 (CON-030 CON-086 CON-089 CON-092 CON-093 CON-097 CON-099 CON-116 CON-117 CON-118 CON-119 CON-120 CON-121 CON-122 CON-127 CON-128 CON-129 CON-146 CON-147 CON-158 CON-164 CON-190 CON-191 CON-227 CON-228 CON-229 CON-230 CON-231 CON-232 CON-233 CON-234 CON-262 CON-312 CON-313 CON-314 CON-380 CON-382 CON-401 CON-402 CON-411 CON-412 CON-416 CON-417 CON-423 CON-425 CON-430 CON-435 CON-443 CON-444 CON-448 CON-449 CON-453 CON-456 CON-479 CON-496 CON-497 CON-498), Operator-blocked 2 (CON-091 CON-263). Severity (case-folded; raw spellings High Low Medium high low medium): high 23 (CON-122 CON-146 CON-158 CON-402 CON-423 CON-425 CON-443 CON-450 CON-453 CON-479 CON-485 CON-496 CON-498 CON-515 CON-519 CON-521 CON-539 CON-541 CON-574 CON-585 CON-586 CON-590 CON-591), medium 150, low 379.
+
+Reproduction and investigation states (§11.4.294(H), quoted from the tracker): 120 open items carry a state; the rest are UNSET/UNSET (432). Per state:
+
+- UNREPRODUCED/UNSET: 1 (CON-046)
+- UNREPRODUCED/in-progress: 2 (CON-099 CON-552)
+- UNREPRODUCED/not-started: 44 (CON-082 CON-096 CON-098 CON-100 CON-101 CON-131 CON-132 CON-133 CON-134 CON-135 CON-136 CON-137 CON-138 CON-139 CON-140 CON-141 CON-142 CON-143 CON-145 CON-293 CON-325 CON-326 CON-328 CON-329 CON-334 CON-343 CON-347 CON-350 CON-355 CON-357 CON-365 CON-367 CON-368 CON-370 CON-371 CON-372 CON-373 CON-374 CON-375 CON-386 CON-391 CON-395 CON-396 CON-398)
+- UNREPRODUCED/root-cause-found-with-evidence: 1 (CON-515)
+- UNREPRODUCED/root-cause-unconfirmed: 1 (CON-130)
+- reproduced-host-fixture/in-progress: 2 (CON-047 CON-577)
+- reproduced-host-fixture/not-started: 5 (CON-578 CON-580 CON-581 CON-582 CON-583)
+- reproduced-host-fixture/root-cause-found-with-evidence: 47 (CON-030 CON-085 CON-089 CON-116 CON-117 CON-118 CON-119 CON-120 CON-121 CON-122 CON-123 CON-125 CON-127 CON-128 CON-129 CON-144 CON-159 CON-160 CON-161 CON-162 CON-183 CON-184 CON-185 CON-216 CON-217 CON-218 CON-219 CON-220 CON-222 CON-223 CON-224 CON-228 CON-231 CON-233 CON-234 CON-235 CON-236 CON-312 CON-313 CON-314 CON-402 CON-423 CON-425 CON-443 CON-444 CON-513 CON-514)
+- reproduced-host-fixture/root-cause-unconfirmed: 3 (CON-086 CON-124 CON-126)
+- reproduced-live/root-cause-found-with-evidence: 14 (CON-071 CON-146 CON-147 CON-148 CON-149 CON-150 CON-151 CON-158 CON-362 CON-435 CON-453 CON-456 CON-479 CON-539)
+
+Medium ids: CON-015 CON-020 CON-023 CON-030 CON-031 CON-033 CON-034 CON-035 CON-036 CON-037 CON-038 CON-039 CON-041 CON-043 CON-044 CON-045 CON-046 CON-047 CON-049 CON-050 CON-054 CON-055 CON-056 CON-057 CON-060 CON-070 CON-071 CON-085 CON-086 CON-089 CON-092 CON-093 CON-096 CON-098 CON-099 CON-108 CON-109 CON-116 CON-117 CON-118 CON-120 CON-121 CON-123 CON-124 CON-125 CON-126 CON-127 CON-128 CON-144 CON-147 CON-152 CON-163 CON-164 CON-166 CON-226 CON-252 CON-254 CON-261 CON-265 CON-290 CON-292 CON-293 CON-299 CON-304 CON-312 CON-313 CON-314 CON-322 CON-325 CON-326 CON-328 CON-379 CON-380 CON-381 CON-382 CON-383 CON-384 CON-385 CON-391 CON-396 CON-401 CON-403 CON-409 CON-411 CON-412 CON-416 CON-417 CON-424 CON-435 CON-436 CON-437 CON-444 CON-446 CON-451 CON-454 CON-455 CON-456 CON-460 CON-461 CON-462 CON-463 CON-464 CON-465 CON-466 CON-467 CON-468 CON-469 CON-470 CON-471 CON-472 CON-473 CON-474 CON-475 CON-476 CON-477 CON-478 CON-480 CON-481 CON-484 CON-497 CON-511 CON-512 CON-513 CON-514 CON-516 CON-517 CON-523 CON-538 CON-540 CON-542 CON-543 CON-555 CON-564 CON-565 CON-566 CON-567 CON-569 CON-572 CON-573 CON-575 CON-578 CON-579 CON-587 CON-588 CON-589 CON-593 CON-594 CON-595 CON-597 CON-599.
+Low ids: CON-001 CON-002 CON-003 CON-004 CON-005 CON-006 CON-007 CON-008 CON-009 CON-010 CON-011 CON-012 CON-013 CON-014 CON-016 CON-017 CON-018 CON-019 CON-021 CON-022 CON-024 CON-025 CON-026 CON-027 CON-028 CON-029 CON-032 CON-040 CON-042 CON-051 CON-052 CON-053 CON-058 CON-059 CON-061 CON-062 CON-063 CON-064 CON-065 CON-066 CON-067 CON-068 CON-069 CON-072 CON-073 CON-074 CON-075 CON-076 CON-077 CON-078 CON-079 CON-080 CON-081 CON-082 CON-087 CON-088 CON-090 CON-091 CON-094 CON-095 CON-097 CON-100 CON-101 CON-102 CON-103 CON-104 CON-105 CON-106 CON-107 CON-110 CON-111 CON-112 CON-113 CON-114 CON-115 CON-119 CON-129 CON-130 CON-131 CON-132 CON-133 CON-134 CON-135 CON-136 CON-137 CON-138 CON-139 CON-140 CON-141 CON-142 CON-143 CON-145 CON-148 CON-149 CON-150 CON-151 CON-153 CON-154 CON-155 CON-156 CON-157 CON-159 CON-160 CON-161 CON-162 CON-165 CON-167 CON-168 CON-169 CON-170 CON-171 CON-173 CON-174 CON-175 CON-176 CON-177 CON-178 CON-179 CON-180 CON-181 CON-182 CON-183 CON-184 CON-185 CON-186 CON-187 CON-188 CON-189 CON-190 CON-191 CON-192 CON-193 CON-211 CON-212 CON-214 CON-215 CON-216 CON-217 CON-218 CON-219 CON-220 CON-221 CON-222 CON-223 CON-224 CON-225 CON-227 CON-228 CON-229 CON-230 CON-231 CON-232 CON-233 CON-234 CON-235 CON-236 CON-237 CON-238 CON-239 CON-240 CON-241 CON-242 CON-244 CON-245 CON-246 CON-247 CON-248 CON-249 CON-250 CON-251 CON-253 CON-262 CON-263 CON-264 CON-266 CON-267 CON-268 CON-269 CON-270 CON-271 CON-272 CON-291 CON-294 CON-295 CON-296 CON-297 CON-298 CON-300 CON-301 CON-302 CON-303 CON-305 CON-306 CON-307 CON-308 CON-309 CON-310 CON-311 CON-315 CON-316 CON-317 CON-318 CON-319 CON-320 CON-321 CON-323 CON-324 CON-327 CON-329 CON-330 CON-331 CON-332 CON-333 CON-334 CON-335 CON-336 CON-337 CON-338 CON-339 CON-340 CON-341 CON-342 CON-343 CON-344 CON-345 CON-346 CON-347 CON-348 CON-349 CON-350 CON-351 CON-352 CON-353 CON-354 CON-355 CON-356 CON-357 CON-358 CON-359 CON-360 CON-361 CON-362 CON-363 CON-364 CON-365 CON-366 CON-367 CON-368 CON-369 CON-370 CON-371 CON-372 CON-373 CON-374 CON-375 CON-376 CON-377 CON-378 CON-386 CON-387 CON-388 CON-389 CON-390 CON-392 CON-393 CON-394 CON-395 CON-397 CON-398 CON-399 CON-400 CON-404 CON-405 CON-406 CON-407 CON-408 CON-410 CON-413 CON-414 CON-415 CON-418 CON-419 CON-420 CON-421 CON-422 CON-426 CON-427 CON-428 CON-429 CON-430 CON-431 CON-432 CON-433 CON-434 CON-438 CON-439 CON-440 CON-441 CON-442 CON-445 CON-447 CON-448 CON-449 CON-452 CON-457 CON-458 CON-459 CON-482 CON-483 CON-486 CON-487 CON-488 CON-489 CON-490 CON-491 CON-492 CON-493 CON-494 CON-495 CON-499 CON-500 CON-501 CON-502 CON-503 CON-504 CON-505 CON-506 CON-507 CON-508 CON-509 CON-510 CON-518 CON-520 CON-522 CON-524 CON-525 CON-526 CON-527 CON-528 CON-529 CON-530 CON-531 CON-532 CON-533 CON-534 CON-535 CON-536 CON-537 CON-544 CON-545 CON-546 CON-547 CON-548 CON-550 CON-551 CON-552 CON-553 CON-554 CON-556 CON-557 CON-558 CON-559 CON-560 CON-561 CON-562 CON-563 CON-568 CON-570 CON-571 CON-576 CON-577 CON-580 CON-581 CON-582 CON-583 CON-584 CON-592 CON-596 CON-598.
+
+Review follow-ups of the ATM-1809 audits (audit 3 M1 to M7 and N1 to N4) are owed as tracker registrations under CON-385 (not yet registered item by item).
+
+#### Known defects (open, not fixed in this release)
+
+1. CON-456 (data-loss class, listed first): `workable-items add` accepted a placeholder id with a second hyphen that the Markdown round trip drops, so an item could be lost on a database to Markdown to database round trip. Round 6 of the engine id-grammar work landed (pull request #18, merged PROVISIONAL), but mutants N8, N9, N15, N19 and N20 survived its copy-based mutation run (N8 probably equivalent), six mutants did not compile as written, and round 6 has had no independent review. Treat the class as open; carried into v73.5.
+2. §11.4.40 retest owed (CON-381), NOT RUN on this candidate: the only recorded run is FAIL, default tier, `--allow-topology-gaps`, base `ebd8818c`, not this candidate and not re-run on the release tip (see the retest sentence above).
+3. CON-409 release-tooling mutation run: 289 mutants plus the control run on snapshot `ebd8818c`: 282 killed, 7 equivalent, 0 survivors; about 120 mutants are owed. These figures come from the CON-409 lander note; the item itself names a 383-mutant suite, so the total is not reconciled. Code changed after that snapshot is not covered.
+4. Not executed: the mutation run of the release tooling as it stands on this tip, and the full mutation run of pull request #17. `tests/sync/test_faults.sh` ended INCONCLUSIVE (900 s timeout).
+5. No independent review: the census union change of pull request #28 (`census.py`) and the netgate pin change of pull request #26 (`tests/release/netgate_pin.tsv`).
+6. CON-521: `python3 -I scripts/validation/check_provisional_verification_lines.py --today 2026-11-18` on this tree: `CHECKED items=564 provisional_status=30 ok=16 fail=14`, `VERDICT: FAIL`, plus DOC-FAIL for CON-112 and CON-113; 14 of the 30 items in the count line's provisional set fail the project's own §11.4.290 line checker.
+7. Fixer work not landed, kept in scratch outside the repository: CON-453 round 2, the Jev decision-layer round 15, CON-046 rounds 12 and 15, the tracker-intake vehicle round 12.
+8. CON-599: `CM-ZERO-FINDINGS-MONOTONE-RATCHET` and the escape ratchet FAIL for consumer data that was never tracked.
+9. CON-384: at the dry run the vasic-digital GitHub mirror's release API answered 404 when `GITHUB_TOKEN` was exported and answered with the keyring login; to be read back at tag time; the result is to be recorded on CON-384 (not done in this change).
+10. CON-479: the GitVerse release leg cannot read an annotated tag's commit (UNVERIFIED-COMMIT); its release is tried once and is SKIPPED or UNCONFIRMED if it fails.
+11. git.m3w.org: tag only over SSH; the release is SKIPPED (UNCONFIRMED) until an HTTPS base URL is given.
+12. §11.4.298: per-product live gate N/A, the reading stated in the §11.4.298 paragraph below (this repository declares no product); a relayed operator answer of 2026-11-17 agrees (not verbatim, no tracked record).
+13. In the §11.4.288 block below the counts are per remote name, not per repository: `origin` (fetch), `github` and `github_helixdevelopment` read one GitHub repository (id 1238419173), and `origin` pushes to the same GitFlic repository as `gitflic`; the tag run uses one remote per repository.
+
+§11.4.288 debt: refs with commits not on `main`, counted per remote after `git fetch --prune` (only remotes listed were counted).
+
+- codeberg: 0 ref(s): -
+- gitflic: 16 ref(s): wip/continue-20261105/atm1217-replace:15 wip/continue-20261105/census-followups:5 wip/continue-20261105b/ownership-wave2-r2:1 wip/evidence-con017-94a1d28:7 wip/preserve-20261115/agentlabel_r7:1 wip/preserve-20261115/issuerule_r7:1 wip/preserve-20261115/stash2_anchors_11_4_205_206:2 wip/review-pending-20261014/atm1041-v4-r7-20261013:9 wip/review-pending-20261014/atm1217-r3-20261013:3 wip/review-pending-20261014/atm1217-r4-20261013:3 wip/review-pending-20261014/atm1217-r5-20261013:3 wip/review-pending-20261014/atm1217_r6:3 wip/review-pending-20261014/atm1217_r7:3 wip/review-pending-20261014/atm1217_r8:4 wip/review-pending-20261014/atm1217_r9:5 wip/review-pending-20261014/held_precheck-gate-20261012:4
+- github: 16 ref(s): wip/continue-20261105/atm1217-replace:15 wip/continue-20261105/census-followups:5 wip/continue-20261105b/ownership-wave2-r2:1 wip/evidence-con017-94a1d28:7 wip/preserve-20261115/agentlabel_r7:1 wip/preserve-20261115/issuerule_r7:1 wip/preserve-20261115/stash2_anchors_11_4_205_206:2 wip/review-pending-20261014/atm1041-v4-r7-20261013:9 wip/review-pending-20261014/atm1217-r3-20261013:3 wip/review-pending-20261014/atm1217-r4-20261013:3 wip/review-pending-20261014/atm1217-r5-20261013:3 wip/review-pending-20261014/atm1217_r6:3 wip/review-pending-20261014/atm1217_r7:3 wip/review-pending-20261014/atm1217_r8:4 wip/review-pending-20261014/atm1217_r9:5 wip/review-pending-20261014/held_precheck-gate-20261012:4
+- github_helixdevelopment: 16 ref(s): wip/continue-20261105/atm1217-replace:15 wip/continue-20261105/census-followups:5 wip/continue-20261105b/ownership-wave2-r2:1 wip/evidence-con017-94a1d28:7 wip/preserve-20261115/agentlabel_r7:1 wip/preserve-20261115/issuerule_r7:1 wip/preserve-20261115/stash2_anchors_11_4_205_206:2 wip/review-pending-20261014/atm1041-v4-r7-20261013:9 wip/review-pending-20261014/atm1217-r3-20261013:3 wip/review-pending-20261014/atm1217-r4-20261013:3 wip/review-pending-20261014/atm1217-r5-20261013:3 wip/review-pending-20261014/atm1217_r6:3 wip/review-pending-20261014/atm1217_r7:3 wip/review-pending-20261014/atm1217_r8:4 wip/review-pending-20261014/atm1217_r9:5 wip/review-pending-20261014/held_precheck-gate-20261012:4
+- github_vasic_digital: 16 ref(s): wip/continue-20261105/atm1217-replace:15 wip/continue-20261105/census-followups:5 wip/continue-20261105b/ownership-wave2-r2:1 wip/evidence-con017-94a1d28:7 wip/preserve-20261115/agentlabel_r7:1 wip/preserve-20261115/issuerule_r7:1 wip/preserve-20261115/stash2_anchors_11_4_205_206:2 wip/review-pending-20261014/atm1041-v4-r7-20261013:9 wip/review-pending-20261014/atm1217-r3-20261013:3 wip/review-pending-20261014/atm1217-r4-20261013:3 wip/review-pending-20261014/atm1217-r5-20261013:3 wip/review-pending-20261014/atm1217_r6:3 wip/review-pending-20261014/atm1217_r7:3 wip/review-pending-20261014/atm1217_r8:4 wip/review-pending-20261014/atm1217_r9:5 wip/review-pending-20261014/held_precheck-gate-20261012:4
+- gitlab_helixdevelopment1: 16 ref(s): wip/continue-20261105/atm1217-replace:15 wip/continue-20261105/census-followups:5 wip/continue-20261105b/ownership-wave2-r2:1 wip/evidence-con017-94a1d28:7 wip/preserve-20261115/agentlabel_r7:1 wip/preserve-20261115/issuerule_r7:1 wip/preserve-20261115/stash2_anchors_11_4_205_206:2 wip/review-pending-20261014/atm1041-v4-r7-20261013:9 wip/review-pending-20261014/atm1217-r3-20261013:3 wip/review-pending-20261014/atm1217-r4-20261013:3 wip/review-pending-20261014/atm1217-r5-20261013:3 wip/review-pending-20261014/atm1217_r6:3 wip/review-pending-20261014/atm1217_r7:3 wip/review-pending-20261014/atm1217_r8:4 wip/review-pending-20261014/atm1217_r9:5 wip/review-pending-20261014/held_precheck-gate-20261012:4
+- gitlab_vasic_digital: 16 ref(s): wip/continue-20261105/atm1217-replace:15 wip/continue-20261105/census-followups:5 wip/continue-20261105b/ownership-wave2-r2:1 wip/evidence-con017-94a1d28:7 wip/preserve-20261115/agentlabel_r7:1 wip/preserve-20261115/issuerule_r7:1 wip/preserve-20261115/stash2_anchors_11_4_205_206:2 wip/review-pending-20261014/atm1041-v4-r7-20261013:9 wip/review-pending-20261014/atm1217-r3-20261013:3 wip/review-pending-20261014/atm1217-r4-20261013:3 wip/review-pending-20261014/atm1217-r5-20261013:3 wip/review-pending-20261014/atm1217_r6:3 wip/review-pending-20261014/atm1217_r7:3 wip/review-pending-20261014/atm1217_r8:4 wip/review-pending-20261014/atm1217_r9:5 wip/review-pending-20261014/held_precheck-gate-20261012:4
+- gitverse: 16 ref(s): wip/continue-20261105/atm1217-replace:15 wip/continue-20261105/census-followups:5 wip/continue-20261105b/ownership-wave2-r2:1 wip/evidence-con017-94a1d28:7 wip/preserve-20261115/agentlabel_r7:1 wip/preserve-20261115/issuerule_r7:1 wip/preserve-20261115/stash2_anchors_11_4_205_206:2 wip/review-pending-20261014/atm1041-v4-r7-20261013:9 wip/review-pending-20261014/atm1217-r3-20261013:3 wip/review-pending-20261014/atm1217-r4-20261013:3 wip/review-pending-20261014/atm1217-r5-20261013:3 wip/review-pending-20261014/atm1217_r6:3 wip/review-pending-20261014/atm1217_r7:3 wip/review-pending-20261014/atm1217_r8:4 wip/review-pending-20261014/atm1217_r9:5 wip/review-pending-20261014/held_precheck-gate-20261012:4
+- m3w: 4 ref(s): wip/continue-20261105/atm1217-replace:15 wip/continue-20261105/census-followups:5 wip/continue-20261105b/ownership-wave2-r2:1 wip/evidence-con017-94a1d28:7
+- origin: 16 ref(s): wip/continue-20261105/atm1217-replace:15 wip/continue-20261105/census-followups:5 wip/continue-20261105b/ownership-wave2-r2:1 wip/evidence-con017-94a1d28:7 wip/preserve-20261115/agentlabel_r7:1 wip/preserve-20261115/issuerule_r7:1 wip/preserve-20261115/stash2_anchors_11_4_205_206:2 wip/review-pending-20261014/atm1041-v4-r7-20261013:9 wip/review-pending-20261014/atm1217-r3-20261013:3 wip/review-pending-20261014/atm1217-r4-20261013:3 wip/review-pending-20261014/atm1217-r5-20261013:3 wip/review-pending-20261014/atm1217_r6:3 wip/review-pending-20261014/atm1217_r7:3 wip/review-pending-20261014/atm1217_r8:4 wip/review-pending-20261014/atm1217_r9:5 wip/review-pending-20261014/held_precheck-gate-20261012:4
+
+#### §11.4.297 and §11.4.298 for this release
+
+§11.4.297: `config/delivery.conf` is tracked on `main` and declares `mode=pr` (a PROVISIONAL declaration of 2026-11-16, decision `OPD-2026-11-16-PR-DELIVERY`: its own header says no delivery tool reads it yet and nothing is ENFORCED, §11.4.297(G)); the operator's relayed answer of 2026-11-16 (`docs/operator_decisions/2026-11-16_release_landing.md`, PROVISIONAL, wording UNCONFIRMED) had the rest of this release queue land by fast-forward push with no pull requests; the later relayed answers of 2026-11-17 (an agent review comment with GO for the exact head is the pull-request gate; merge every open pull request with a merge commit; recorded in the waiver record named above) replaced that in practice, and the queue landed by fast-forward push up to `33b33d26` and then through pull requests #14 to #29 merged with merge commits. The release commit itself lands on `main` through its own pull request, merged with a merge commit after an independent review GO comment that names the reviewed head; `scripts/release/tag_and_release.sh` then pushes that merge commit fast-forward, together with the tag, to every upstream (in the pull-request repository HelixDevelopment/constitution, where `main` already holds the merge commit, only the tag moves; every other upstream, the vasic-digital GitHub mirror included, gets both). §11.4.298: this repository ships governance text, scripts and a tracker, declares no product and no deployable build for target hardware; the reading is that §11.4.298 does not apply, and no product is reported `RELEASABLE`. The operator may read it otherwise.
+
+#### Installer note
+
+`install_constitution.sh` and the updater pick the newest tag matching `helixconstitution-vN(.N)*`; this PROVISIONAL tag matches, so new installs and default updates take it (pre-existing since v73.1).
+
+#### Next candidate (§11.4.230(F.4)(1))
+
+helixconstitution-v73.5 is the next candidate; no version tool records it in this change (the §11.4.230(F.4)(1) write is owed). Carried into it under their own ids: every open item listed above, CON-456, the owed §11.4.40 retest and §11.4.185 confirmation (CON-381), the rest of the CON-409 mutation run, CON-521, CON-599, the CON-385 follow-up registrations, and the follow-ups filed from the pull requests merged PROVISIONAL (CON-585 to CON-598 and the link notes of 2026-11-17).
+
+#### FINAL promotion preconditions (a new tag)
+
+1. `scripts/run_full_suite.sh --include-heavy` on the candidate exits 0 (PASS-FULL), every FAIL fixed or matched to a KNOWN row.
+2. A §11.4.185 manual-QA confirmation recorded for the candidate (a valid `qa-confirmation` record, §11.4.230(E.3)(a), which `production-ready` and so a production-class release need, §11.4.230(F.3)(2)). A §11.4.271 waiver may stand in its place ONLY when it is itself a tracked record naming the rostered non-producer authoriser, an unelapsed expiry and the tracked item that owes the human §11.4.185 QA; the FINAL entry's status line then says that the §11.4.185 confirmation is waived, not given, names that waiver and that item, and states that without the confirmation no scope is `production-ready` (§11.4.230(E.3)(a)), so the FINAL does not pass §11.4.230(F.3)(2) and is cut on the waiver, disclosed as such. Never silently, never on a relayed decision alone. (An agent-roster QA run, as the operator relayed on 2026-11-11 for the FINAL, is evidence the entry may cite; it is not the §11.4.185 human confirmation.)
+3. A §11.4.260 production-readiness tracker exists and no (L7) entry is open.
+4. The §11.4.288 refs above are landed or retired.
+5. The tag name (v73.5 or v74) is an operator choice; the FINAL heading carries no `PROVISIONAL`.
 
 ## helixconstitution-v73.3 — 2026-11-03 — PROVISIONAL pre-release after v73.2: speckit bridge fix, trust-lock flock fix, killpg scope gate with a single third-party prune rule, containers and llmctl pointer bumps
 
@@ -2260,6 +2261,3 @@ harvest, design-methodology round, and tooling hardening.
   `context_compactor`) per §11.4.18.
 - Pandoc twins regenerated for Rev 54 (§11.4.216–223 amendment).
 - BG-QUALITY-ROOTCAUSE Phase 4 deliverables documented.
-
-## Unreleased — 2026-12-04 — development toward helixconstitution-v73.7
-

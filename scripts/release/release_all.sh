@@ -606,24 +606,14 @@ else
     # without the Constitution's tooling simply skips the steps it does not have (§11.4.96 latent binding).
     if [ -f "$PROJECT_ROOT/$CHANGELOG_REL" ]; then
         if [ "$DO_IT" -eq 1 ]; then
-            python3 - "$PROJECT_ROOT/$CHANGELOG_REL" "$TAG" "$CLASS" "$HANDOVER_TAG" "$(date -u +%Y-%m-%d)" <<'PY' || say "CHANGELOG promotion: WARNING"
-import sys
-path, tag, cls, nxt, today = sys.argv[1:6]
-lines = open(path, encoding='utf-8', errors='replace').read().splitlines()
-label = 'PROVISIONAL pre-release' if cls == 'prerelease' else 'release'
-want = f"## {tag} — {today} — {label}"
-out, promoted = [], False
-for ln in lines:
-    if ln.startswith('## Unreleased') and not promoted:
-        out.append(want); promoted = True
-    elif not ln.startswith('## Unreleased'):
-        out.append(ln)
-if not promoted:
-    out.insert(1, ''); out.insert(2, want)
-while out and out[-1] == '': out.pop()
-out += ['', f"## Unreleased — {today} — development toward {nxt}", '']
-open(path, 'w', encoding='utf-8').write('\n'.join(out) + '\n')
-PY
+            _label="PROVISIONAL pre-release"; [ "$CLASS" = release ] && _label="release"
+            _editor="$SCRIPT_DIR/changelog_edit.py"
+            if [ -f "$_editor" ] && python3 "$_editor" promote "$PROJECT_ROOT/$CHANGELOG_REL" \
+                    "$TAG" "$_label" "$HANDOVER_TAG" "$(date -u +%Y-%m-%d)"; then
+                :
+            else
+                say "CHANGELOG promotion: WARNING (changelog_edit.py failed; the tagger may refuse)"
+            fi
             say "CHANGELOG promoted to '$TAG'"
         else
             say "[dry-run] promote CHANGELOG entry for $TAG"
@@ -765,23 +755,14 @@ else
     log "8/8 HANDOVER — open the next development cycle"
     NEXT2="$HANDOVER_TAG"
     if [ "$DO_IT" -eq 1 ] && [ -f "$PROJECT_ROOT/$CHANGELOG_REL" ]; then
-        if grep -q "^## Unreleased .* toward ${NEXT2}$" "$PROJECT_ROOT/$CHANGELOG_REL" 2>/dev/null; then
-            say "next cycle heading present and names $NEXT2"
-        elif grep -q "^## Unreleased" "$PROJECT_ROOT/$CHANGELOG_REL" 2>/dev/null; then
-            # a heading exists but names a different version: report it, never silently rewrite the
-            # operator's changelog — the release itself is already published by this point
-            say "WARNING: an Unreleased heading exists but does not name $NEXT2 — review $CHANGELOG_REL"
+        _editor="$SCRIPT_DIR/changelog_edit.py"
+        if [ -f "$_editor" ]; then
+            python3 "$_editor" handover "$PROJECT_ROOT/$CHANGELOG_REL" "$NEXT2" "$(date -u +%Y-%m-%d)" \
+                || say "handover: WARNING (changelog_edit.py failed)"
+            say "next cycle opened: $NEXT2"
         else
-            python3 - "$PROJECT_ROOT/$CHANGELOG_REL" "$NEXT2" "$(date -u +%Y-%m-%d)" <<'PY' || say "handover: WARNING"
-import sys
-path, nxt, today = sys.argv[1:4]
-lines = open(path, encoding='utf-8', errors='replace').read().splitlines()
-lines.insert(1, '')
-lines.insert(2, f"## Unreleased — {today} — development toward {nxt}")
-open(path, 'w', encoding='utf-8').write('\n'.join(lines) + '\n')
-PY
+            say "WARNING: changelog_edit.py missing — the next cycle heading was not opened"
         fi
-        # stage the changelog AND the evidence report together so the release leaves a clean tree
         git add "$PROJECT_ROOT/$CHANGELOG_REL" "$REPORT" 2>/dev/null \
             || git add -A 2>/dev/null || true
         git commit -q -m "docs(release): $TAG evidence + open the $NEXT2 cycle" 2>/dev/null \
