@@ -1,7 +1,7 @@
 # gates / cm_docs_composite_sync.sh
 
-**Revision:** 1
-**Last modified:** 2026-12-04T13:00:00Z
+**Revision:** 2
+**Last modified:** 2026-12-04T13:04:17Z
 
 ## Overview
 

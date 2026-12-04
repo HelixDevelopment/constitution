@@ -1,7 +1,7 @@
 # context_compactor.sh — Companion Guide
 
-**Revision:** 6
-**Last modified:** 2026-12-04T12:17:45Z
+**Revision:** 7
+**Last modified:** 2026-12-04T13:04:21Z
 
 ## Overview
 

@@ -1,7 +1,7 @@
 # mechanical-work tools — user guide
 
-**Revision:** 6
-**Last modified:** 2026-12-04T12:17:57Z
+**Revision:** 7
+**Last modified:** 2026-12-04T13:04:27Z
 **Authority:** constitution §11.4.274 (mechanical work belongs in a script) · §11.4.273 (measuring-instrument verification) · §11.4.201 (a guard asserts the REAL condition)
 **Maintainer:** constitution submodule (inherited by reference per §11.4.177 / §11.4.28(B))
 **Scope:** §11.4.18 companion doc for every script under `constitution/scripts/mechanical/`

@@ -1,7 +1,7 @@
 # status_summary_archive.py — Companion Guide
 
-**Revision:** 7
-**Last modified:** 2026-12-04T12:17:59Z
+**Revision:** 8
+**Last modified:** 2026-12-04T13:04:29Z
 
 Source: `constitution/scripts/amendment_log/status_summary_archive.py`.
 Test: `constitution/scripts/amendment_log/tests/test_status_summary_archive.sh`.

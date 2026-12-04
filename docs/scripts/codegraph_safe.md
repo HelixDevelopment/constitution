@@ -1,7 +1,7 @@
 # codegraph_safe.sh — Companion Guide
 
-**Revision:** 11
-**Last modified:** 2026-12-04T12:17:45Z
+**Revision:** 12
+**Last modified:** 2026-12-04T13:04:20Z
 
 Revision 6 note (2026-11-06, CON-211): the wrapper no longer carries a patch list of its own. Its default is `default`, which passes no `--patches` to `fk_index_patch.py`, so the writer always uses the patch tool's registry default (`runner_patches/__init__.py`, today `fkidx1,resolve1,resolve2`, runner key `<version>-fkidx1-resolve1-resolve2`). `all` is kept as a synonym of `default`. The old list `fkidx1,resolve1` existed only because the registry default then still contained the untested lockfix1 and datafrag1; resolve2 (the swift-objc bridge heap-OOM fix) was never deliberately excluded. Guard: U38 in `tests/test_unit_safe.sh` (the default call is `patch_tool --print-bin`) and mutants MB4, MB5, MB5b in `tests/test_bulk_classify_mutate.py`. Line numbers cited below are those of revision 5; the CON-211 edit added 5 header lines (measured with `git diff -U0`), so every citation after line 77 is now 5 higher.
 

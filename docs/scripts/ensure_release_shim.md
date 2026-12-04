@@ -2,8 +2,8 @@
 
 | Field | Value |
 |---|---|
-| Revision | 6 |
-| Last modified | 2026-12-04T12:17:50Z |
+| Revision | 7 |
+| Last modified | 2026-12-04T13:04:21Z |
 | Status | active |
 | Authority | Tool documentation; no new anchor. §11.4.177 (inherit by reference), §11.4.28 (decoupling), §11.4.29 (naming), §11.4.18, §11.4.44 govern. |
 | Scope | Operators and installers giving a project its `scripts/release.sh` shim. |

@@ -38,6 +38,10 @@
 - Pin bumps: `submodules/claude_toolkit` 718cd256 -> 7e88cde (it dropped the stale challenges/containers/superspec gitlinks, so `git submodule status --recursive` works again) and `submodules/containers` 5ea870a5 -> d71b6205 (upstream main tip). All four `helix-deps.yaml` refs were stale against the old gitlinks and now match the recorded gitlinks: claude_toolkit (25c4803 -> 7e88cde), containers (1d8274c -> d71b6205), llmctl (3877467 -> 391d8177) and llama.cpp (1537a0a -> 2bc46baa).
 - §11.4.288 amendment note: landing on `main` is complete only when the landed tip is contained in `main` of every upstream in the declared upstream set of every own repository touched (including pin-bump commits); MIRROR-LAG / UNREACHABLE reporting, bounded retry, escalation, removal only by recorded operator decision. Deferral `OWED-GATE-186` (`CM-LANDING-ALL-UPSTREAMS-READBACK`) registered, not implemented. Carriers CLAUDE.md, AGENTS.md, QWEN.md, GEMINI.md in lockstep.
 
+## helixconstitution-v73.7 — 2026-12-04 — release
+
+## Unreleased — 2026-12-04 — development toward helixconstitution-v73.8
+
 ## helixconstitution-v73.6 — 2026-12-04 — PROVISIONAL pre-release
 
 **Status of this entry: UNRELEASED; PROVISIONAL (§11.4.290), not VERIFIED-DONE; evidence class gate-logic and host-only; not independently reviewed after round 6 (§11.4.142).**
@@ -930,8 +934,6 @@ All commands ran from the constitution root of the scratch clone, on the staged 
 
 - The gate proves the RULE is present, complete and wired; it does not prove that any item carries a correct state, that a transition was gated, that a derived document quotes its parent item or that the tracker mirror agrees with the database (OWED-GATE-177, OWED-GATE-178, OWED-GATE-179).
 - The vendor-specific parts of the source proposal (a tracker list id, an item id prefix, evidence-store paths, the project's row-page generator) are consuming-project DATA and are not in the canon; the mirror gate is named `CM-STATE-TRACKER-MIRROR`, not after a vendor.
-## Unreleased — 2026-12-04 — development toward helixconstitution-v73.7
-
 ## helixconstitution-v73.5 — 2026-12-04 — PROVISIONAL pre-release (retest not green; see Release status)
 
 ### Release status (read this before trusting any claim above)

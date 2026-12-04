@@ -2,9 +2,9 @@
 
 | Field | Value |
 |---|---|
-| Revision | 7 |
+| Revision | 8 |
 | Created | 2026-07-16 |
-| Last modified | 2026-12-04T12:17:59Z |
+| Last modified | 2026-12-04T13:04:28Z |
 | Status | active |
 | Script | `constitution/scripts/feature/schedule_feature_research.sh` |
 | Authority | `constitution/Constitution.md` §11.4.213 |

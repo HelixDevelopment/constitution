@@ -1,7 +1,7 @@
 # install_agent_label_defs.sh — install label agent types into a project
 
-**Revision:** 9
-**Last modified:** 2026-12-04T12:17:56Z
+**Revision:** 10
+**Last modified:** 2026-12-04T13:04:26Z
 **Authority:** constitution submodule §11.4.182 · §11.4.231(F) · §11.4.164 (post-update registration seam) · §11.4.177 (inherited by reference) · §11.4.18
 **Classification:** universal (§11.4.17)
 
