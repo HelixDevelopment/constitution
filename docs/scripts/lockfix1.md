@@ -1,7 +1,7 @@
 # lockfix1 (runner patch) — guide
 
-**Revision:** 5
-**Last modified:** 2026-12-04T11:54:33Z
+**Revision:** 6
+**Last modified:** 2026-12-04T12:05:44Z
 
 Revision 2 note: since 2026-11-05 (CON-164, operator decision Option A) this patch is also out of
 `fk_index_patch.py`'s own default set (`UNTESTED` in `runner_patches/__init__.py`); it is applied only when named

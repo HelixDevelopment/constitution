@@ -1,7 +1,7 @@
 # scope_render.py — guide
 
-**Revision:** 3
-**Last modified:** 2026-12-04T11:54:36Z
+**Revision:** 4
+**Last modified:** 2026-12-04T12:05:47Z
 
 Source: `constitution/scripts/codegraph/scope_render.py` (446 lines).
 Tests: `constitution/scripts/codegraph/tests/run_scope_tests.sh` (cases T01-T17, mutants M0-M15; the `§1.1-anchor:` markers

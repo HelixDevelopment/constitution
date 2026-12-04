@@ -1,7 +1,7 @@
 # guard-forbidden-commands.sh
 
-**Revision:** 4
-**Last modified:** 2026-12-04T11:54:31Z
+**Revision:** 5
+**Last modified:** 2026-12-04T12:05:38Z
 
 **Rev 2 change (BOB-099 / 2026-08-19)** — closed the CARRIER-vs-INVOCATION
 false-positive class (§11.4.196(D) / §11.4.201(7)(a)) for the emulator,

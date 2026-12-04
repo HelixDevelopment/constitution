@@ -1,7 +1,7 @@
 # index_watch.py — guide
 
-**Revision:** 3
-**Last modified:** 2026-12-04T11:54:32Z
+**Revision:** 4
+**Last modified:** 2026-12-04T12:05:43Z
 
 Script: `scripts/codegraph/index_watch.py` · tests: `scripts/codegraph/tests/test_watch_startup_race.py` (3 cases) ·
 mutation harness: `scripts/codegraph/tests/test_watch_startup_race_mutations.sh` (golden + 3 mutants).

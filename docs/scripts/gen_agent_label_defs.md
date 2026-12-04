@@ -1,7 +1,7 @@
 # gen_agent_label_defs.sh — agent-type label definition generator
 
-**Revision:** 5
-**Last modified:** 2026-12-04T11:54:30Z
+**Revision:** 6
+**Last modified:** 2026-12-04T12:05:34Z
 **Authority:** constitution submodule §11.4.182 (work-stream label, agent-type extension) · §11.4.231(F) (effort tiering) · §11.4.209 / §11.4.211 (reviewer / merge-conflict pins) · §11.4.18 (script docs)
 **Classification:** universal (§11.4.17)
 

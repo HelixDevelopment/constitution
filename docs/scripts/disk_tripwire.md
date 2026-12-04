@@ -1,7 +1,7 @@
 # disk_tripwire.sh — Companion Guide
 
-**Revision:** 3
-**Last modified:** 2026-12-04T11:54:28Z
+**Revision:** 4
+**Last modified:** 2026-12-04T12:05:30Z
 
 Source: `constitution/scripts/codegraph/disk_tripwire.sh` (105 lines). Every
 statement below cites `disk_tripwire.sh:<line>`.
