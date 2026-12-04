@@ -20,9 +20,11 @@
 #                               the two prerequisites of a --production label
 #             --production      label the release a FULL release. This is a CLAIM and it is GATED: the
 #                               engine refuses it unless this tree carries BOTH a §11.4.40 retest record
-#                               (docs/qa/release-evidence/retest-<tree>.json, written by --with-retest
+#                               (docs/qa/release-evidence/retest-latest.json, naming the retested COMMIT;
+#                               written by --with-retest, or by --record-retest-evidence from a finished log)
 #                               on success) AND a human §11.4.185 manual-QA record
-#                               (docs/qa/release-evidence/manual-qa-<tree>.confirmed). Absence blocks
+#                               (docs/qa/release-evidence/manual-qa-latest.confirmed, human-written).
+#                               Absence blocks
 #                               exactly as a FAIL does (§11.4.236). The engine never writes the QA record.
 #             --prerelease      label the release a provisional pre-release (default, and the honest
 #                               label whenever the retest or the manual QA is not recorded)
@@ -80,7 +82,7 @@ log() { printf '\n=== %s\n' "$*"; }
 
 # ---------------------------------------------------------------- flags
 PUSH_INCOMPLETE=0
-DO_IT=0; WANT_REAL=0; WITH_RETEST=0; PUBLISH=1; ALLOW_DIRTY=0; QUIET=0; CLASS="prerelease"; TAG=""
+DO_IT=0; WANT_REAL=0; WITH_RETEST=0; RECORD_EVIDENCE_FROM=""; PUBLISH=1; ALLOW_DIRTY=0; QUIET=0; CLASS="prerelease"; TAG=""
 PUBLISH_ONLY=0; PLATFORMS="all"; CONF=""
 
 while [ $# -gt 0 ]; do
@@ -89,6 +91,7 @@ while [ $# -gt 0 ]; do
         --release)      WANT_REAL=1 ;;
         --dry-run)      DO_IT=0; WANT_REAL=0 ;;
         --with-retest)  WITH_RETEST=1 ;;
+        --record-retest-evidence) RECORD_EVIDENCE_FROM="${2:-}"; shift 2 ;;
         --production)   CLASS="release" ;;
         --prerelease)   CLASS="prerelease" ;;
         --no-publish)   PUBLISH=0 ;;
@@ -416,6 +419,39 @@ release: REFUSING the FULL ("release") label.
 EOF
     die 1 "FULL release refused: §11.4.40/§11.4.185 evidence absent or stale (use --prerelease for an honest provisional tag, or --with-retest to produce the retest half)"
 }
+
+# ---------------------------------------------------------------- record a finished retest
+# A retest that ran OUTSIDE this engine (the conductor running run_full_suite.sh directly, as §11.4.89
+# wants for a multi-hour op) still has to be recordable, or three hours of real work produces no evidence.
+# This mode consumes the finished log and REFUSES anything that is not a real PASS on the CURRENT commit:
+# a record is only as good as the artefact behind it.
+if [ -n "$RECORD_EVIDENCE_FROM" ]; then
+    [ -f "$RECORD_EVIDENCE_FROM" ] || die 2 "--record-retest-evidence: no such log: $RECORD_EVIDENCE_FROM"
+    log_head="$(sed -n 's/.*identity: head=\([0-9a-f]\{7,40\}\).*/\1/p' "$RECORD_EVIDENCE_FROM" | head -1)"
+    log_verdict="$(grep -E '^RESULT:' "$RECORD_EVIDENCE_FROM" | tail -1)"
+    now_head="$(head_commit)"
+    case "$log_verdict" in
+        *PASS*) : ;;
+        "") die 1 "--record-retest-evidence: the log has no RESULT: line, so it proves nothing (file: $RECORD_EVIDENCE_FROM)" ;;
+        *) die 1 "--record-retest-evidence: the log's verdict is not PASS: $log_verdict" ;;
+    esac
+    [ -n "$log_head" ] || die 1 "--record-retest-evidence: the log does not record the commit it ran against (no 'identity: head=' line), so it cannot be tied to a tree"
+    if [ "$log_head" != "$now_head" ]; then
+        die 1 "--record-retest-evidence: the log ran against $log_head but HEAD is $now_head — recording it would assert a retest of code that was not retested"
+    fi
+    if [ -n "$(git -C "$PROJECT_ROOT" status --porcelain 2>/dev/null)" ]; then
+        die 1 "--record-retest-evidence: the working tree is dirty; a retest of a clean commit cannot vouch for uncommitted changes"
+    fi
+    mkdir -p "$RELEASE_EVIDENCE_DIR" || die 1 "cannot create $RELEASE_EVIDENCE_DIR"
+    printf '{"commit":"%s","rc":0,"at":"%s","suite":"run_full_suite.sh --include-heavy","log":"%s"}\n' \
+        "$now_head" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$RECORD_EVIDENCE_FROM" >"$RETEST_EVIDENCE" \
+        || die 1 "cannot write $RETEST_EVIDENCE"
+    printf 'recorded §11.4.40 retest evidence from a real PASS log:\n  %s\n  names commit %s\n' \
+        "${RETEST_EVIDENCE#$PROJECT_ROOT/}" "$now_head"
+    printf 'NOTE: a FULL label still additionally requires the HUMAN §11.4.185 record —\n  %s\n' \
+        "${QA_EVIDENCE#$PROJECT_ROOT/}"
+    exit 0
+fi
 
 # ---------------------------------------------------------------- phase 1: preflight
 log "1/8 PREFLIGHT"

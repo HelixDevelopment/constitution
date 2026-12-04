@@ -556,5 +556,56 @@ outN6="$(cd "$FP2" && bash scripts/release/release_all.sh --prerelease --yes --n
 case "$outN6" in *"REFUSING the FULL"*) bad "--prerelease was refused for missing FULL evidence (it claims no such thing)" ;;
                 *) check "--prerelease completes without FULL evidence" "$rcN6" "0" ;; esac
 
+# --- O. a retest that ran OUTSIDE the engine must be recordable, but only from a REAL log --------
+# §11.4.89 wants multi-hour ops run by the conductor, so the engine's own --with-retest is not the only
+# legitimate way to produce a retest. --record-retest-evidence consumes the finished log — and refuses
+# anything that is not a genuine PASS tied to the CURRENT commit with a clean tree.
+FO="$W/fo"; mkfix "$FO" helixconstitution-v73.9
+fo_head="$(cd "$FO" && git rev-parse HEAD)"
+
+# missing log
+outO1="$(cd "$FO" && bash scripts/release/release_all.sh --record-retest-evidence "$W/no-such.log" 2>&1)"; rcO1=$?
+if [ "$rcO1" = 2 ]; then ok "record mode refuses a missing log"; else bad "record mode on a missing log: rc=$rcO1 out=[$(printf '%s' "$outO1" | tail -1)]"; fi
+
+# log with no RESULT line proves nothing
+printf 'identity: head=%s subs=x dirty=clean\nsome output\n' "$fo_head" >"$W/o_nov.txt"
+outO2="$(cd "$FO" && bash scripts/release/release_all.sh --record-retest-evidence "$W/o_nov.txt" 2>&1)"; rcO2=$?
+check "record mode refuses a log with no RESULT line" "$rcO2" "1"
+case "$outO2" in *"proves nothing"*) ok "the no-verdict refusal says why the log is worthless" ;;
+                 *) bad "the no-verdict refusal did not explain itself" ;; esac
+
+# a FAIL log must never be recorded
+printf 'identity: head=%s subs=x dirty=clean\nRESULT: FAIL\n' "$fo_head" >"$W/o_fail.txt"
+outO3="$(cd "$FO" && bash scripts/release/release_all.sh --record-retest-evidence "$W/o_fail.txt" 2>&1)"; rcO3=$?
+if [ "$rcO3" = 1 ]; then ok "record mode refuses a FAIL log"; else bad "record mode on a FAIL log: rc=$rcO3 out=[$(printf '%s' "$outO3" | tail -1)]"; fi
+
+# a PASS log for a DIFFERENT commit must be refused: it would assert a retest of code never retested
+printf 'identity: head=deadbeefdeadbeef subs=x dirty=clean\nRESULT: PASS\n' >"$W/o_other.txt"
+outO4="$(cd "$FO" && bash scripts/release/release_all.sh --record-retest-evidence "$W/o_other.txt" 2>&1)"; rcO4=$?
+check "record mode refuses a PASS log from a different commit" "$rcO4" "1"
+case "$outO4" in *"but HEAD is"*) ok "the cross-commit refusal names both commits" ;;
+                 *) bad "the cross-commit refusal did not name the commits" ;; esac
+
+# a dirty tree must be refused: a clean-commit retest cannot vouch for uncommitted work
+printf 'identity: head=%s subs=x dirty=clean\nRESULT: PASS\n' "$fo_head" >"$W/o_good.txt"
+printf '\n# dirty\n' >>"$FO/CHANGELOG.md"   # tracked on purpose: an UNTRACKED file cannot be restored by git checkout, which would leave the fixture dirty for every later case
+outO5="$(cd "$FO" && bash scripts/release/release_all.sh --record-retest-evidence "$W/o_good.txt" 2>&1)"; rcO5=$?
+if [ "$rcO5" = 1 ]; then ok "record mode refuses a dirty working tree"; else bad "record mode on a dirty tree: rc=$rcO5 out=[$(printf '%s' "$outO5" | tail -1)]"; fi
+
+# happy path: a real PASS log for the current commit with a clean tree IS recorded
+(cd "$FO" && git checkout -q -- CHANGELOG.md)
+outO6="$(cd "$FO" && bash scripts/release/release_all.sh --record-retest-evidence "$W/o_good.txt" 2>&1)"; rcO6=$?
+if [ "$rcO6" = 0 ]; then ok "record mode accepts a real PASS log for the current clean commit"; else bad "record mode happy path: rc=$rcO6 out=[$(printf '%s' "$outO6" | tail -2 | tr '\n' '|')]"; fi
+if [ -f "$FO/docs/qa/release-evidence/retest-latest.json" ]; then
+    ok "the recorded evidence file exists"
+    grep -q "\"commit\":\"$fo_head\"" "$FO/docs/qa/release-evidence/retest-latest.json" \
+        && ok "the evidence names the retested commit" || bad "the evidence does not name the retested commit"
+    grep -q '"rc":0' "$FO/docs/qa/release-evidence/retest-latest.json" \
+        && ok "the evidence records rc 0" || bad "the evidence does not record rc 0"
+else
+    bad "record mode reported success but wrote no evidence file"
+fi
+
+
 printf '\ntotal: PASS=%d FAIL=%d\n' "$PASS" "$FAIL"
 [ "$FAIL" -eq 0 ] && { printf 'RESULT: PASS\n'; exit 0; } || { printf 'RESULT: FAIL\n'; exit 1; }
