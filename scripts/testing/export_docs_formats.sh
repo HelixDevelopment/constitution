@@ -98,6 +98,7 @@ DO_CHECK=0
 ONLY_STALE=0
 QUIET=0
 ROOT=""
+EXTRA_MDS=()   # --extra-md: documents OUTSIDE the §11.4.60 class set (the root governance twins)
 
 usage() { sed -n '2,88p' "${BASH_SOURCE[0]:-$0}" | sed 's/^# \{0,1\}//'; }
 
@@ -111,6 +112,7 @@ while [ $# -gt 0 ]; do
         --only-stale) ONLY_STALE=1 ;;
         --quiet) QUIET=1 ;;
         --root) [ $# -ge 2 ] || die 2 "--root needs a value"; ROOT="$2"; shift ;;
+        --extra-md) [ $# -ge 2 ] || die 2 "--extra-md needs a path"; EXTRA_MDS+=("$2"); shift ;;
         -h | --help) usage; exit 0 ;;
         *) die 2 "unknown argument: $1 (try --help)" ;;
     esac
@@ -265,8 +267,10 @@ while IFS= read -r absent; do
         "${absent#"$ROOT"/}"
 done < <(doc_class_missing_fixed "$ROOT")
 
-while IFS= read -r md; do
-    [ -n "$md" ] || continue
+# process_one <md> -- the per-instance work, shared by §11.4.60 class instances AND --extra-md documents
+# so a governance twin is exported by the SAME sanitizer and verified by the SAME checks (§11.4.227).
+process_one() {
+    local md="$1" sib html pdf
     checked=$((checked + 1))
     sib="$(doc_sibling_paths "$md")"
     html="${sib%%$'\t'*}"
@@ -282,7 +286,7 @@ while IFS= read -r md; do
             else
                 printf 'export_docs_formats: STALE -- %s (sibling older than the .md)\n' "${md#"$ROOT"/}"
             fi
-            continue
+            return 0   # in check mode one report per document is enough; never `continue` from a function
         fi
         if export_one "$md"; then
             written=$((written + 1))
@@ -298,7 +302,26 @@ while IFS= read -r md; do
     else
         say "fresh -- ${md#"$ROOT"/}"
     fi
+}
+
+while IFS= read -r md; do
+    [ -n "$md" ] || continue
+    process_one "$md"
 done < <(doc_class_instances "$ROOT")
+
+# Governance twins: documents the Twins badge (§11.4.59) demands siblings for but which the §11.4.60 class
+# set does not contain. Measured 2026-12-04: only README had siblings, so the badge read 1/7 RED because
+# nothing ever produced the other six and nothing reported their absence.
+for md in "${EXTRA_MDS[@]+"${EXTRA_MDS[@]}"}"; do
+    [ -n "$md" ] || continue
+    case "$md" in /*) : ;; *) md="$ROOT/$md" ;; esac
+    if [ ! -f "$md" ]; then
+        # an ABSENT document is reported by name, never silently skipped (§11.4.201(6))
+        printf 'export_docs_formats: EXTRA ABSENT -- %s (named by --extra-md but not present; nothing exported for it)\n' "${md#"$ROOT"/}"
+        continue
+    fi
+    process_one "$md"
+done
 
 if [ "$failed" -gt 0 ]; then
     printf 'export_docs_formats: FAIL -- %s export(s) failed; see the errors above. Nothing fake was installed.\n' "$failed"

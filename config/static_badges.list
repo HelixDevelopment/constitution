@@ -1,2 +1,5 @@
 # Static (non-derived) README badges, appended verbatim after the computed row (scripts/badges/compute_badges.sh).
-[![Ask DeepWiki](https://deepwiki.com/badge.svg)](https://deepwiki.com/HelixDevelopment/constitution)
+# The image host MUST be one this repository renders from. deepwiki.com/badge.svg was the original and is NOT
+# an image endpoint (measured 2026-12-04: HTTP 429 text/html, a bot-protection page), so GitHub showed a broken
+# picture. shields.io is the host every other badge in the row already uses; the LINK is unchanged.
+[![Ask DeepWiki](https://img.shields.io/badge/Ask-DeepWiki-6E4AFF)](https://deepwiki.com/HelixDevelopment/constitution)

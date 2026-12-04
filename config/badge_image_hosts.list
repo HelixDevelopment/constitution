@@ -1,0 +1,13 @@
+# badge_image_hosts.list -- hosts this repository DECLARES as image-capable for README badges.
+#
+# Read ONLY by scripts/testing/verify_readme_badge_images.sh. One host per line; `#` comments; blank lines
+# ignored. A badge image served by any host NOT listed here is refused BY NAME, so widening what may render is
+# a reviewed data change rather than a silent drift.
+#
+# Why the list is not empty (measured 2026-12-04): the README carried a badge pointing at
+#   https://deepwiki.com/badge.svg
+# which answers `HTTP 429  content-type: text/html` with a bot-protection page (obfuscated JS, mouse-motion
+# probes) -- it is NOT an image endpoint, so GitHub rendered a broken picture. The control needle that proved
+# the probe was sound: the shields.io badges in the SAME row answered `200 image/svg+xml`. deepwiki.com is
+# deliberately NOT listed; its link target (https://deepwiki.com/<owner>/<repo>) is still the badge's href.
+img.shields.io
