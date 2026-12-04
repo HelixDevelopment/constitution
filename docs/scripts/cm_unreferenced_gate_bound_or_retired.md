@@ -1,0 +1,138 @@
+# cm_unreferenced_gate_bound_or_retired.sh
+**Revision:** 1
+**Last modified:** 2026-12-04T18:58:10Z
+
+## Overview
+Asserts **FR-019**: a gate that exists on disk but is reached by no seam must be either **BOUND** to a seam or
+**RETIRED** with evidence. Neither is not an option. The sweep enumerates every gate under the gates directory,
+assigns each exactly one disposition from a closed set, and REFUSES while any gate is `UNBOUND`.
+
+Anchor: **§11.4.227(A)** (a prose carrier never counts as an implementation — a script no seam reaches is the same
+failure one layer down: it looks like coverage in a directory listing and refuses nothing). Composes §11.4.124
+(the git-history citation a retirement requires) and §11.4.201(1)(7)(a)(b) (match structure, not substring; a
+false accusation is as serious as a false pass).
+
+### The disposition set (closed, first match wins)
+| Disposition | Meaning |
+| --- | --- |
+| `BOUND-SEAM-LITERAL` | The gate's basename appears on a **non-comment** line of a declared seam file (`wiring_seam_files.tsv`). |
+| `BOUND-DATA-DISPATCH` | The gate's filename is reproduced by applying a declared dispatcher rule (`wiring_data_dispatch.tsv`) to a **real row** of that rule's data pack, and the dispatcher is itself seam-bound. |
+| `BOUND-PAIRED-MUTATION` | A `*_mutation_test.sh` whose paired gate exists. |
+| `DEFERRED-REGISTERED` | The token has a row in the deferrals registry — owed debt against a tracked item. |
+| `RETIRED-CITED` | The token has a removals-registry row carrying a valid §11.4.124 git-history citation. |
+| `UNBOUND` | None of the above. The sweep REFUSES. |
+
+Two mechanisms exist because a naive one manufactures dozens of false findings: a gate name inside a **comment**
+is a carrier, not an invocation (comment lines are stripped before the literal scan), and the propagation suite
+never contains the names of the ~51 gates it runs — it **constructs** them from a data pack, which is why
+`BOUND-DATA-DISPATCH` mirrors the dispatcher's own derivation instead of inventing a parallel one.
+
+## Prerequisites
+- POSIX `sh`, `awk`, `grep`, `sed`, `sort`, `cut`, `find`, and `sha256sum` (or a `cksum` fallback).
+- A **consumer project root** that contains the declared seam files. The seam list
+  (`scripts/gates/wiring_seam_files.tsv`) names files belonging to a consuming project (for example
+  `scripts/commit_all.sh`, `scripts/git_hooks/pre-commit`, `scripts/testing/release_tag.sh`). In a bare
+  constitution checkout most of them do not exist, and the gate is BLIND by design — see Edge cases.
+- `scripts/gates/wiring_seam_files.tsv`, `wiring_data_dispatch.tsv`, `gate_ledger_deferrals.tsv`,
+  `gate_ledger_removals.tsv` (the last may be empty).
+- Optional output path via `--result`; `--no-write` keeps the sweep side-effect-free.
+- Parses clean under both `sh -n` and `bash -n` (§11.4.67).
+
+## Usage examples
+```bash
+# full sweep, writing the result file (default <gates-dir>/wiring_sweep_result.tsv)
+sh scripts/gates/cm_unreferenced_gate_bound_or_retired.sh --root /path/to/consumer-project
+
+# report only; do not write the result file
+sh scripts/gates/cm_unreferenced_gate_bound_or_retired.sh --root /path/to/consumer-project --no-write
+
+# point every input explicitly (how the paired mutation test isolates itself)
+sh scripts/gates/cm_unreferenced_gate_bound_or_retired.sh --root . --gates-dir scripts/gates \
+  --seams scripts/gates/wiring_seam_files.tsv --dispatch scripts/gates/wiring_data_dispatch.tsv \
+  --deferrals scripts/gates/gate_ledger_deferrals.tsv --removals scripts/gates/gate_ledger_removals.tsv \
+  --result /tmp/sweep.tsv
+
+# tree-state fingerprint only
+sh scripts/gates/cm_unreferenced_gate_bound_or_retired.sh --root /path/to/consumer-project --fingerprint
+
+# self-validation of the instrument
+sh scripts/gates/cm_unreferenced_gate_bound_or_retired.sh --selftest
+```
+**There is no `--quiet` flag.** Passing one is rejected with `REFUSE: unknown argument "--quiet"` and exit `2`.
+
+## Exit codes
+| Code | Meaning |
+| --- | --- |
+| `0` | ALLOW — every gate is bound, deferred, or cited-retired. |
+| `1` | Reserved, not currently produced. |
+| `2` | REFUSE — at least one gate is `UNBOUND`, **or** an input was unreadable, **or** the control needle came back blind. |
+
+This deliberately deviates from the house `0/1/2 = PASS/FAIL/BLIND` shape: an UNBOUND gate is a **REFUSE (2)**, not
+a FAIL (1), because the finding is that the *wiring* — the instrument — is missing, which is what a refusal means.
+Read the `REFUSE:` prefix and its reason token, not the numeric code alone.
+
+## Edge cases
+- **A declared seam file is unreadable** → `REFUSE: store_UNREADABLE` naming every unreadable seam. The gate
+  explicitly refuses to treat "cannot read" as "no reference", because that would convert an instrument failure
+  into findings against every gate. **Measured on a bare constitution checkout (2026-12-04): exit `2`,**
+```text
+  REFUSE: store_UNREADABLE — declared seam file(s) unreadable: device/rockchip/rk3588/tests/pre_build_verification.sh
+  scripts/commit_all.sh scripts/git_hooks/pre-commit ... constitution/scripts/hooks/guard-work-track-binding.sh
+```
+  So this gate is only meaningful from the consumer project root that owns those seams; from the governance
+  submodule alone it is BLIND, and a BLIND verdict is not a clean tree.
+- **Zero gate files enumerated** → `REFUSE: control_needle_BLIND` (a zero from a blind enumerator is not an empty
+  population).
+- **Every seam file strips to zero non-comment lines** → `REFUSE: control_needle_BLIND`.
+- **Known-present sentinel did not resolve, or the negative-control sentinel matched** → `REFUSE:
+  control_needle_BLIND`; an over-matching scan makes every absence it reports unreliable.
+- **An UNBOUND gate** → `REFUSE: mechanism_NEVER_OBSERVED_REFUSING`, listing the unbound files (first 20).
+- **A stale result file cannot pass**: the sweep writes a fingerprint over exactly the inputs it read (gate files,
+  seam files, data packs, both registries). Any input change changes the fingerprint, so a result computed against
+  an earlier tree cannot satisfy a later one (FR-021's precondition predicate).
+- **Honest boundary (§11.4.6): reachability, not execution.** A literal reference on a non-comment line proves the
+  gate's path is reached by executable code in the seam. It does **not** prove the call executes on every run — a
+  gate behind a false conditional still counts here. Proving a gate has actually *refused* is a different layer
+  (`cm_first_refusal_observed.sh`).
+
+## Internal behaviour
+1. Parses arguments; an unknown one is `REFUSE: unknown argument` with exit `2`.
+2. Creates a `mktemp -d` scratch store; a failure is `REFUSE: store_UNREADABLE`.
+3. Enumerates `cm_*.sh` under the gates dir; zero found is a blind control-needle refusal.
+4. Reads every declared seam file, strips comment lines, and scans for each gate basename (positive/negative
+   sentinel controls run first).
+5. Applies each data-dispatch rule to its real data rows to reconstruct constructed names.
+6. Pairs `*_mutation_test.sh` files with their gates (an orphan mutation test is a finding; a mutation test is not
+   reported a second time for its gate's unboundness — one root cause, one finding).
+7. Consults the deferrals and removals registries, assigns exactly one disposition per gate, writes the result file
+   plus fingerprint (unless `--no-write`), and ALLOWs or REFUSEs.
+
+## Paired mutation
+`scripts/gates/cm_unreferenced_gate_bound_or_retired_mutation_test.sh` is the §1.1 paired mutation and the file the
+release suite invokes. It plants an unbound gate and an orphaned mutation test in a fixture tree and requires the
+sweep to REFUSE on each, and it exercises the blind-enumeration and blind-sentinel refusals so the control needles
+are proven live rather than vacuous.
+
+## Related scripts
+- `scripts/gates/wiring_seam_files.tsv`, `wiring_data_dispatch.tsv` — the declared binding inputs.
+- `scripts/gates/gate_ledger_deferrals.tsv`, `gate_ledger_removals.tsv` — deferral and retirement registries.
+- `scripts/lib/wiring_sweep_precondition.sh` — FR-021's predicate that consumes the result fingerprint.
+- `scripts/gates/cm_gate_ledger_ratchet.sh` — the sibling question (is the named gate implemented at all?).
+- `scripts/gates/cm_first_refusal_observed.sh` — has a *bound* gate ever actually refused?
+- `scripts/gates/cm_rule_binds_to_seam.sh` — the rule-anchor analogue of this gate's sweep.
+- `Constitution.md` §11.4.227, §11.4.124, §11.4.201 — the anchors.
+
+## Last verified
+2026-12-04T18:58:10Z — run from the **constitution worktree** (no consumer seam files present), therefore BLIND by
+design:
+
+```text
+$ sh scripts/gates/cm_unreferenced_gate_bound_or_retired.sh --no-write ; echo rc=$?
+REFUSE: store_UNREADABLE — declared seam file(s) unreadable: ... — a seam that cannot be read cannot be shown to
+reference anything, and treating that as 'no reference' would convert an instrument failure into findings against
+every gate
+rc=2
+```
+
+`--selftest` was also confirmed to run; its ALLOW/REFUSE fixture verdicts use the same reason tokens above.
+A green ALLOW run requires a consumer project root and is **UNCONFIRMED** from this checkout.
