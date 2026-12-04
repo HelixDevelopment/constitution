@@ -2,8 +2,8 @@
 
 | Field | Value |
 |---|---|
-| Revision | 3 |
-| Last modified | 2026-12-04T11:45:44Z |
+| Revision | 4 |
+| Last modified | 2026-12-04T11:54:34Z |
 | Status | active |
 | Authority | Tool documentation; no new anchor. §11.4.151 (version naming), §11.4.230(F) (release train), §11.4.290 (provisional labelling), §11.4.299 (upstream parity), §11.4.10 (credentials), §11.4.18, §11.4.44 govern. |
 | Scope | Any project that incorporates the Constitution, and the Constitution itself. |

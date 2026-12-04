@@ -1,7 +1,7 @@
 # catalog-engine / parse_gate.py
 
-**Revision:** 2
-**Last modified:** 2026-12-04T11:45:28Z
+**Revision:** 3
+**Last modified:** 2026-12-04T11:54:25Z
 
 ## Overview
 

@@ -1,7 +1,7 @@
 # token_efficiency_lib.sh — Companion Guide
 
-**Revision:** 2
-**Last modified:** 2026-12-04T11:45:45Z
+**Revision:** 3
+**Last modified:** 2026-12-04T11:54:36Z
 
 ## Overview
 

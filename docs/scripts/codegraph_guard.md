@@ -1,7 +1,7 @@
 # codegraph_guard.sh — Companion Guide
 
-**Revision:** 2
-**Last modified:** 2026-12-04T11:45:31Z
+**Revision:** 3
+**Last modified:** 2026-12-04T11:54:26Z
 
 Source: `constitution/scripts/codegraph/codegraph_guard.sh` (159 lines).
 Every statement below cites `codegraph_guard.sh:<line>`.

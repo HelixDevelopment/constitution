@@ -1,7 +1,7 @@
 # resolve1 (runner patch) — guide
 
-**Revision:** 5
-**Last modified:** 2026-12-04T11:45:44Z
+**Revision:** 6
+**Last modified:** 2026-12-04T11:54:35Z
 
 Source: `constitution/scripts/codegraph/runner_patches/resolve1.py` (116 lines). A **module driven by
 `fk_index_patch.py`**, not a command. Citations are `resolve1.py:<line>` unless another file is named. Machinery guide:

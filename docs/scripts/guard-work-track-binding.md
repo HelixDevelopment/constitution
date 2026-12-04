@@ -1,7 +1,7 @@
 # guard-work-track-binding.sh
 
-**Revision:** 3
-**Last modified:** 2026-12-04T11:45:38Z
+**Revision:** 4
+**Last modified:** 2026-12-04T11:54:31Z
 **Authority:** constitution §11.4.191 (work-to-track/branch binding enforcement)
 **Maintainer:** constitution submodule (inherited by reference per §11.4.177 / §11.4.28(B))
 **Scope:** §11.4.18 companion doc for `constitution/scripts/hooks/guard-work-track-binding.sh`

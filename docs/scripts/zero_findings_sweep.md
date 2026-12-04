@@ -1,7 +1,7 @@
 # `scripts/audit/zero_findings_sweep.sh` — the §11.4.261 zero-findings audit sweep
 
-**Revision:** 2
-**Last modified:** 2026-12-04T11:45:47Z
+**Revision:** 3
+**Last modified:** 2026-12-04T11:54:37Z
 
 ## Overview
 

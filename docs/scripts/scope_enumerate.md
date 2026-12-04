@@ -1,7 +1,7 @@
 # scope_enumerate.js — guide
 
-**Revision:** 2
-**Last modified:** 2026-12-04T11:45:45Z
+**Revision:** 3
+**Last modified:** 2026-12-04T11:54:35Z
 
 Source: `constitution/scripts/codegraph/scope_enumerate.js` (254 lines).
 Tests: no test file of its own; it is exercised through `codegraph_scope_guard.py` by

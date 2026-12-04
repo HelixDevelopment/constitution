@@ -1,7 +1,7 @@
 # generate_agent_prefix_commands.sh
 
-**Revision:** 3
-**Last modified:** 2026-12-04T11:45:37Z
+**Revision:** 4
+**Last modified:** 2026-12-04T11:54:30Z
 **Authority:** constitution §11.4.140 (universal action-prefix system) + §11.4.202 (reporting directives) + §11.4.28 (decoupling — the registry is data, not code)
 **Maintainer:** constitution submodule (inherited by reference per §11.4.177 / §11.4.28(B))
 **Scope:** §11.4.18 companion doc for `constitution/scripts/generate_agent_prefix_commands.sh`
