@@ -1,0 +1,290 @@
+{
+  "schema": 1,
+  "tool": "measure_toon_savings.py",
+  "tokenizer": "cl100k_base",
+  "iterations": 3,
+  "corpus": "/home/milosvasic/.cache/claude-tmp/pi-agent-4a4759cf-5532-4a3-8c9cb932/scripts/toon/toon_measure_corpus.json",
+  "rows": [
+    {
+      "name": "findings_ledger_full",
+      "why": "the \u00a711.4.261 zero-findings ledger: maximum-size uniform table, every row the same 9 scalar fields",
+      "kind": "jsonl",
+      "shape": "array of 1311 objects",
+      "rows": 1311,
+      "tokens": {
+        "json_compact": 100575,
+        "json_pretty": 141215,
+        "toon_comma": 71011,
+        "toon_tab": 73592,
+        "toon_pipe": 73480
+      },
+      "bytes": {
+        "json_compact": 371429,
+        "json_pretty": 450090,
+        "toon_comma": 210578,
+        "toon_tab": 210579,
+        "toon_pipe": 210579
+      },
+      "roundtrip": {
+        "json_compact": true,
+        "json_pretty": true,
+        "toon_comma": true,
+        "toon_tab": true,
+        "toon_pipe": true
+      },
+      "encode_ms": 393.957,
+      "best_delimiter": "comma",
+      "best_toon_tokens": 71011,
+      "saving_vs_json_compact_pct": 29.4,
+      "saving_vs_json_pretty_pct": 49.7
+    },
+    {
+      "name": "findings_ledger_100",
+      "why": "the same ledger truncated to a prompt-sized slice: does the saving survive a realistic payload size?",
+      "kind": "jsonl",
+      "shape": "array of 100 objects",
+      "rows": 100,
+      "tokens": {
+        "json_compact": 9734,
+        "json_pretty": 12833,
+        "toon_comma": 7459,
+        "toon_tab": 7664,
+        "toon_pipe": 7575
+      },
+      "bytes": {
+        "json_compact": 35656,
+        "json_pretty": 41657,
+        "toon_comma": 23374,
+        "toon_tab": 23375,
+        "toon_pipe": 23375
+      },
+      "roundtrip": {
+        "json_compact": true,
+        "json_pretty": true,
+        "toon_comma": true,
+        "toon_tab": true,
+        "toon_pipe": true
+      },
+      "encode_ms": 37.735,
+      "best_delimiter": "comma",
+      "best_toon_tokens": 7459,
+      "saving_vs_json_compact_pct": 23.4,
+      "saving_vs_json_pretty_pct": 41.9
+    },
+    {
+      "name": "findings_ledger_10",
+      "why": "a ten-row slice: the small-payload case where the spec itself warns TOON can lose",
+      "kind": "jsonl",
+      "shape": "array of 10 objects",
+      "rows": 10,
+      "tokens": {
+        "json_compact": 854,
+        "json_pretty": 1163,
+        "toon_comma": 649,
+        "toon_tab": 674,
+        "toon_pipe": 675
+      },
+      "bytes": {
+        "json_compact": 3195,
+        "json_pretty": 3796,
+        "toon_comma": 2072,
+        "toon_tab": 2073,
+        "toon_pipe": 2073
+      },
+      "roundtrip": {
+        "json_compact": true,
+        "json_pretty": true,
+        "toon_comma": true,
+        "toon_tab": true,
+        "toon_pipe": true
+      },
+      "encode_ms": 3.714,
+      "best_delimiter": "comma",
+      "best_toon_tokens": 649,
+      "saving_vs_json_compact_pct": 24.0,
+      "saving_vs_json_pretty_pct": 44.2
+    },
+    {
+      "name": "discovery_channel",
+      "why": "the \u00a711.4.238 discovery-channel ledger: 8 wide rows with long prose fields (low tabular density)",
+      "kind": "jsonl",
+      "shape": "array of 8 objects",
+      "rows": 8,
+      "tokens": {
+        "json_compact": 915,
+        "json_pretty": 1155,
+        "toon_comma": 963,
+        "toon_tab": 962,
+        "toon_pipe": 962
+      },
+      "bytes": {
+        "json_compact": 3166,
+        "json_pretty": 3635,
+        "toon_comma": 3249,
+        "toon_tab": 3248,
+        "toon_pipe": 3248
+      },
+      "roundtrip": {
+        "json_compact": true,
+        "json_pretty": true,
+        "toon_comma": true,
+        "toon_tab": true,
+        "toon_pipe": true
+      },
+      "encode_ms": 3.609,
+      "best_delimiter": "tab",
+      "best_toon_tokens": 962,
+      "saving_vs_json_compact_pct": -5.1,
+      "saving_vs_json_pretty_pct": 16.7
+    },
+    {
+      "name": "netgate_controls",
+      "why": "release-gate control fixtures: 274 rows whose cells embed whole shell scripts with newlines and quotes",
+      "kind": "jsonl",
+      "shape": "array of 274 objects",
+      "rows": 274,
+      "tokens": {
+        "json_compact": 20406,
+        "json_pretty": 25608,
+        "toon_comma": 18226,
+        "toon_tab": 18540,
+        "toon_pipe": 18294
+      },
+      "bytes": {
+        "json_compact": 71349,
+        "json_pretty": 81214,
+        "toon_comma": 59628,
+        "toon_tab": 59599,
+        "toon_pipe": 59599
+      },
+      "roundtrip": {
+        "json_compact": true,
+        "json_pretty": true,
+        "toon_comma": true,
+        "toon_tab": true,
+        "toon_pipe": true
+      },
+      "encode_ms": 93.646,
+      "best_delimiter": "comma",
+      "best_toon_tokens": 18226,
+      "saving_vs_json_compact_pct": 10.7,
+      "saving_vs_json_pretty_pct": 28.8
+    },
+    {
+      "name": "workable_items_60",
+      "why": "60 tracker rows (\u00a711.4.93/\u00a711.4.294) from the real workable-items database, projected to the columns a prompt would cite",
+      "kind": "sqlite",
+      "shape": "array of 60 objects",
+      "rows": 60,
+      "tokens": {
+        "json_compact": 6120,
+        "json_pretty": 8279,
+        "toon_comma": 4283,
+        "toon_tab": 4456,
+        "toon_pipe": 4426
+      },
+      "bytes": {
+        "json_compact": 20597,
+        "json_pretty": 24918,
+        "toon_comma": 11350,
+        "toon_tab": 11345,
+        "toon_pipe": 11345
+      },
+      "roundtrip": {
+        "json_compact": true,
+        "json_pretty": true,
+        "toon_comma": true,
+        "toon_tab": true,
+        "toon_pipe": true
+      },
+      "encode_ms": 27.925,
+      "best_delimiter": "comma",
+      "best_toon_tokens": 4283,
+      "saving_vs_json_compact_pct": 30.0,
+      "saving_vs_json_pretty_pct": 48.3
+    },
+    {
+      "name": "workable_items_by_type",
+      "why": "the same tracker grouped into keyed-uniform form: a dict of per-type record tables, the shape an aggregate prompt uses",
+      "kind": "sqlite",
+      "shape": "object of 3 uniform tables",
+      "rows": 3,
+      "tokens": {
+        "json_compact": 223,
+        "json_pretty": 431,
+        "toon_comma": 169,
+        "toon_tab": 177,
+        "toon_pipe": 175
+      },
+      "bytes": {
+        "json_compact": 760,
+        "json_pretty": 1292,
+        "toon_comma": 425,
+        "toon_tab": 428,
+        "toon_pipe": 428
+      },
+      "roundtrip": {
+        "json_compact": true,
+        "json_pretty": true,
+        "toon_comma": true,
+        "toon_tab": true,
+        "toon_pipe": true
+      },
+      "encode_ms": 2.173,
+      "best_delimiter": "comma",
+      "best_toon_tokens": 169,
+      "saving_vs_json_compact_pct": 24.2,
+      "saving_vs_json_pretty_pct": 60.8
+    },
+    {
+      "name": "jev_mcp_template",
+      "why": "a deeply nested, NON-uniform configuration document: the honest counter-example where TOON is expected to lose",
+      "kind": "json",
+      "shape": "object",
+      "rows": 2,
+      "tokens": {
+        "json_compact": 341,
+        "json_pretty": 389,
+        "toon_comma": 352,
+        "toon_tab": 354,
+        "toon_pipe": 354
+      },
+      "bytes": {
+        "json_compact": 1305,
+        "json_pretty": 1482,
+        "toon_comma": 1336,
+        "toon_tab": 1338,
+        "toon_pipe": 1338
+      },
+      "roundtrip": {
+        "json_compact": true,
+        "json_pretty": true,
+        "toon_comma": true,
+        "toon_tab": true,
+        "toon_pipe": true
+      },
+      "encode_ms": 3.363,
+      "best_delimiter": "comma",
+      "best_toon_tokens": 352,
+      "saving_vs_json_compact_pct": -3.2,
+      "saving_vs_json_pretty_pct": 9.5
+    }
+  ],
+  "totals": {
+    "json_compact": 139168,
+    "json_pretty": 191073,
+    "toon_best": 103111
+  },
+  "wins": [
+    "findings_ledger_full",
+    "findings_ledger_100",
+    "findings_ledger_10",
+    "netgate_controls",
+    "workable_items_60",
+    "workable_items_by_type"
+  ],
+  "losses": [
+    "discovery_channel",
+    "jev_mcp_template"
+  ]
+}

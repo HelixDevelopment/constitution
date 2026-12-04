@@ -1,7 +1,7 @@
 # Script guides — index (§11.4.18 companion docs)
 
-**Revision:** 5
-**Last modified:** 2026-12-04T22:11:21Z
+**Revision:** 6
+**Last modified:** 2026-12-04T23:24:21Z
 
 Index of every `docs/scripts/*.md` companion guide. Each `scripts/**` tool a governed project runs
 carries one in-source documentation block **and** one guide here (§11.4.18). This file is the entry
@@ -571,6 +571,7 @@ is not listed here is an orphan (§11.4.212) — this index is what makes it rea
 - [hooks/label-sync-session-start.sh](label-sync-session-start.md)
 - [hooks/label-sync-stop.sh](label-sync-stop.md)
 - [labelctl.sh](labelctl.md)
+- [measure_toon_savings.py](measure_toon_savings.md)
 - [render/lib.sh](lib.md)
 - [live_probe.sh](live_probe.md)
 - [migrate.sh](migrate.md)
@@ -598,6 +599,7 @@ is not listed here is an orphan (§11.4.212) — this index is what makes it rea
 - [hooks/request_history_append.sh](request_history_append.md)
 - [review_record.py](review_record.md)
 - [robustness_checks.py](robustness_checks.md)
+- [run_all_toon_tests.sh (tests/toon/run_all.sh)](run_all_toon_tests.md)
 - [tests/run_all.sh — run every anchors test in one pass](run_all.md)
 - [safe_rm.sh](safe_rm.md)
 - [select_sample.py](select_sample.md)
@@ -634,6 +636,7 @@ is not listed here is an orphan (§11.4.212) — this index is what makes it rea
 - [third_party_prune.sh](third_party_prune.md)
 - [render/title.sh](title.md)
 - [tmp_run_dir.sh](tmp_run_dir.md)
+- [toon_payload.py](toon_payload.md)
 - [tower_detector.sh](tower_detector.md)
 - [transcript_ingest.py](transcript_ingest.md)
 - [update_readme_badges.sh](update_readme_badges.md)

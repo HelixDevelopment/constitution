@@ -1,0 +1,60 @@
+{
+  "_comment": "Measurement corpus for scripts/toon/measure_toon_savings.py (CON-645). Consumer-owned DATA (§11.4.35): the harness carries no payload paths of its own. Every entry names a payload this repository actually produces or reads, so the JSON-vs-TOON comparison is made on OUR data and not on a vendor example. 'kind' is one of jsonl | json | sqlite; 'limit' truncates rows (a prompt rarely carries all 1311); 'sqlite' entries carry the query the tracker itself would run.",
+  "schema": 1,
+  "indent": 2,
+  "payloads": [
+    {
+      "name": "findings_ledger_full",
+      "why": "the §11.4.261 zero-findings ledger: maximum-size uniform table, every row the same 9 scalar fields",
+      "kind": "jsonl",
+      "path": "docs/findings/zero_findings_ledger.jsonl"
+    },
+    {
+      "name": "findings_ledger_100",
+      "why": "the same ledger truncated to a prompt-sized slice: does the saving survive a realistic payload size?",
+      "kind": "jsonl",
+      "path": "docs/findings/zero_findings_ledger.jsonl",
+      "limit": 100
+    },
+    {
+      "name": "findings_ledger_10",
+      "why": "a ten-row slice: the small-payload case where the spec itself warns TOON can lose",
+      "kind": "jsonl",
+      "path": "docs/findings/zero_findings_ledger.jsonl",
+      "limit": 10
+    },
+    {
+      "name": "discovery_channel",
+      "why": "the §11.4.238 discovery-channel ledger: 8 wide rows with long prose fields (low tabular density)",
+      "kind": "jsonl",
+      "path": "docs/requests/discovery_channel.jsonl"
+    },
+    {
+      "name": "netgate_controls",
+      "why": "release-gate control fixtures: 274 rows whose cells embed whole shell scripts with newlines and quotes",
+      "kind": "jsonl",
+      "path": "tests/release/netgate_controls.jsonl"
+    },
+    {
+      "name": "workable_items_60",
+      "why": "60 tracker rows (§11.4.93/§11.4.294) from the real workable-items database, projected to the columns a prompt would cite",
+      "kind": "sqlite",
+      "path": "docs/workable_items.db",
+      "query": "select atm_id, type, status, severity, title, reproduction_state, investigation_state, logic_group, assigned_to, created_at, last_modified from items order by atm_id limit 60"
+    },
+    {
+      "name": "workable_items_by_type",
+      "why": "the same tracker grouped into keyed-uniform form: a dict of per-type record tables, the shape an aggregate prompt uses",
+      "kind": "sqlite",
+      "path": "docs/workable_items.db",
+      "group_by": "type",
+      "query": "select type, status, count(*) as n, sum(case when severity = 'critical' then 1 else 0 end) as critical from items group by type, status order by type, status"
+    },
+    {
+      "name": "jev_mcp_template",
+      "why": "a deeply nested, NON-uniform configuration document: the honest counter-example where TOON is expected to lose",
+      "kind": "json",
+      "path": "mcp/templates/jev-decisions.json.tmpl"
+    }
+  ]
+}

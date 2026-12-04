@@ -1,0 +1,9 @@
+measured findings_ledger_full: 101,505 -> 71,558 tokens (+29.5%)
+measured findings_ledger_100: 9,813 -> 7,448 tokens (+24.1%)
+measured findings_ledger_10: 852 -> 647 tokens (+24.1%)
+measured discovery_channel: 924 -> 963 tokens (-4.2%)
+measured netgate_controls: 20,559 -> 18,343 tokens (+10.8%)
+measured workable_items_60: 6,019 -> 4,222 tokens (+29.9%)
+measured workable_items_by_type: 230 -> 170 tokens (+26.1%)
+measured jev_mcp_template: 335 -> 345 tokens (-3.0%)
+evidence: docs/qa/toon_evaluation_2026-12-04/evidence/token_measurement_o200k.json
