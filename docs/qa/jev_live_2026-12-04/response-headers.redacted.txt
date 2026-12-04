@@ -1,0 +1,10 @@
+HTTP/2 200 
+date: Fri, 04 Dec 2026 22:50:22 GMT
+content-type: application/json
+x-typesafe-request-id: req_01a24340609f7bf4a1c5e261c026dbdc
+server: cloudflare
+cf-cache-status: DYNAMIC
+set-cookie: <REDACTED-cookie>
+cf-ray: a64e5ea0ad67d29a-FRA
+alt-svc: h3=":443"; ma=86400
+
