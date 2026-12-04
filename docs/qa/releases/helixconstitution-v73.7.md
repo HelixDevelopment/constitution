@@ -2,14 +2,14 @@
 
 - project: `constitution`
 - class: `prerelease`
-- released: 2026-12-04T13:53:59Z
-- commit: `e4a40f9e4e48fa7484421e2cf38ff14631beb622`
+- released: 2026-12-04T13:54:13Z
+- commit: `102c93d5572836da54261cf0a9b7f6ebf6715d95`
 
 ## Platforms
 
 | target | result | detail |
 |---|---|---|
-| gitverse:helixdevelopment/HelixConstitution | SKIP | already exists (probe: GET .../releases/tags/helixconstitution-v73.7 = 200) |
+| gitverse:helixdevelopment/HelixConstitution | PASS | (HTTP 201) |
 
 ## Next candidate
 
