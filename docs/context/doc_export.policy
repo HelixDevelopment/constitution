@@ -1,0 +1,26 @@
+# doc_export.policy -- this repository's EXPLICIT opt-in to the formats-export switch (§11.4.60 / §11.4.65).
+#
+# Read ONLY by constitution/scripts/formats_export_lib.sh (formats_export_resolve, step 2 of its
+# resolution order). Nothing else parses this file.
+#
+# Why this file exists, measured 2026-12-04:
+#   `ls docs/*.html docs/*.pdf` returned 0 files while
+#   `scripts/testing/sync_issues_docs.sh --check` exited 0. §11.4.60 requires the eight
+#   documentation classes to carry .html + .pdf siblings in sync with their .md; the
+#   constitution-wide default (`config/formats_export.conf`, `formats_export=false`,
+#   operator order 2026-10-26) leaves every export off, so the composite mandate had no
+#   artefact to bind and no gate could see the absence. The switch's own documentation
+#   names THIS file as the repository-scope opt-in, so turning exports on for this
+#   repository is a data decision here -- it does NOT change the constitution-wide default
+#   and it can be reverted by deleting the `enabled=1` line below.
+#
+# Effect while enabled:
+#   * scripts/testing/export_docs_formats.sh exports every class instance to .html + .pdf.
+#   * scripts/testing/sync_issues_docs.sh stage 3 runs that exporter instead of skipping.
+#   * scripts/gates/cm_docs_composite_sync.sh enforces mtime parity (sibling >= .md) and
+#     FAILs on a stale or missing sibling instead of announcing a skip.
+#
+# To disable for one run: DOCS_EXPORT=0 <command>. To disable for this repository: remove
+# the enabled=1 line (the gate then announces SKIPPED/UNVERIFIED, exit 2 -- never a PASS).
+
+enabled=1

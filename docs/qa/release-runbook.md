@@ -1,115 +1,171 @@
-# Release runbook — `helixconstitution-v73.5`
+# Release runbook
 
 | Field | Value |
 |---|---|
-| Revision | 2 |
-| Last modified | 2026-12-03T23:08:51Z |
+| Revision | 3 |
+| Last modified | 2026-12-04T12:38:00Z |
 | Status | active |
-| Written by | the 2026-12-03 overnight cycle (autonomous) |
-| Tree | `main` at `6ba254e6`+ (every landing in this cycle is pushed to all nine upstreams) |
+| Applies to | every release of this repository; last released tag `helixconstitution-v73.6` (tag object `94be1545`, commit `553e82cc`), open candidate `helixconstitution-v73.7` |
+| Corrects | Revision 2, which told the operator the full suite was blocked by an excluded-set act. It is not. |
 
-## What is already done
+## What changed since revision 2 — read this before following it
 
-Everything that can be done without the operator has been done: the code, the gates, the documentation, the
-tracker and the changelog are ready. This page lists **only** the steps that require a human, in the order they
-must run, with the exact command for each.
+1. **The manifest check no longer blocks the suite.** Measured on 2026-12-04T12:31Z:
 
-## The three operator-only steps
+   ```text
+   $ bash scripts/run_full_suite.sh --verify-manifest
+   census: go/entry=5 js/entry=1 js/excluded=5 py/entry=32 py/excluded=49 py/fixture=22 py/member=37
+           runall/entry=12 sh/entry=435 sh/excluded=34 sh/fixture=118 sh/member=383 total=1133
+   RESULT: MANIFEST-OK
+   ```
 
-### 1. Accept the excluded-set change (blocks the full suite, therefore blocks the release)
+   Revision 2 instructed the operator to accept an excluded-set change listing
+   `tests/jev_live/lib.sh`, `tests/jev_live/run_matrix.sh`, `tests/update/reads_keys.sh` before anything could
+   run. That cause is gone. **Do not run `--accept-excluded-change` as a matter of course** — run it only if the
+   tool itself reports a lock diff, and then only as a rostered human (§11.4.240 — an agent forging that accept
+   is exactly the bluff the lock exists to prevent).
+2. **There is now one release command.** The manual procedure is the **fallback**, not the standard path.
 
-`scripts/run_full_suite.sh --verify-manifest` refuses to run because the excluded set differs from the
-checked-in lock:
+## 1. The supported path — `scripts/release.sh`
 
+`scripts/release.sh` is the per-project shim; it forwards every argument to `scripts/release/release_all.sh`.
+Every flag below was read from `bash scripts/release.sh --help` on 2026-12-04T12:32Z, not from memory.
+
+```bash
+# preview only — this is the DEFAULT when neither --release nor --yes is given
+bash scripts/release.sh
+
+# a real release, interactive: lists every platform and repository, then asks for consent
+bash scripts/release.sh --release
+
+# a real release with no prompt (automation; implies --release)
+bash scripts/release.sh --yes
+
+# re-publish ONE platform for an EXISTING tag: no commit, no new tag, no next-cycle handover
+bash scripts/release.sh --publish-only --platforms gitflic --tag helixconstitution-v73.6
+
+# add the heavy §11.4.40 full-suite retest to the validation gate for this release
+bash scripts/release.sh --release --with-retest
 ```
-MANIFEST: excluded set differs from the accepted lock config/full_suite_excluded.lock
-  (added ['tests/jev_live/lib.sh', 'tests/jev_live/run_matrix.sh', 'tests/update/reads_keys.sh'],
-   removed [], note changed [])
+
+| Flag | Effect |
+|---|---|
+| `--release` | real release; interactive confirmation listing every platform and repository |
+| `--yes`, `-y` | real release without asking (automation; implies `--release`) |
+| `--dry-run` | print every action, change nothing — **the default when no `--yes` is given** |
+| `--tag TAG` | release an explicit tag instead of the derived next version |
+| `--with-retest` | run the heavy full-suite retest as the validation gate (§11.4.40) |
+| `--production` | label the release a full release |
+| `--prerelease` | label it a provisional pre-release (**the default**) |
+| `--no-publish` | skip platform releases (commit + tag + handover only) |
+| `--platforms "github gitlab codeberg m3w gitverse gitflic\|all"` | restrict targets; default `all` |
+| `--publish-only` | publish an EXISTING tag; no commit, no new tag, no handover |
+| `--allow-dirty` | permit a dirty tree at tag time. Phase 5 commits everything first, so this only covers files a hook or generator writes AFTER that commit — it is **not** a way to protect uncommitted work |
+| `--conf FILE` | read target/tag configuration from FILE |
+| `--quiet` | suppress per-step detail (errors and the summary always print) |
+| `-h`, `--help` | usage |
+
+- **Exit status:** `0` complete (or a clean dry run) · `1` aborted or partially published · `2` usage or
+  environment error.
+- **Output:** one PASS/SKIP/FAIL line per platform, and an evidence report at `docs/qa/releases/<tag>.md`.
+- **While any platform fails the engine reports `RELEASE PARTIAL`, never `COMPLETE`** (recorded in `d00e1eab`).
+  A partial is a real state, not a warning to ignore: re-publish the failed platform with
+  `--publish-only --platforms <name> --tag <tag>` after fixing the cause.
+- **Side-effects of a real release:** it commits pending work, pushes to every upstream, creates and pushes the
+  tag, creates the platform releases, and commits the next cycle's changelog entry. A dry run does none of these.
+
+## 2. What the engine enforces itself — you do not have to check these by hand
+
+Verified by reading the tagger (`scripts/release/tag_and_release.sh`) at HEAD, which refuses to write anything
+unless all of the following pass:
+
+- every remote is fetched (a failed fetch aborts);
+- every remote's `main` must be an **ancestor** of the SHA being tagged;
+- HEAD must equal that SHA and the tree must be clean;
+- the **first** `## ` heading of `CHANGELOG.md` at that SHA must start with the tag;
+- `scripts/badges/compute_badges.sh --check` must pass.
+
+Because the engine performs the changelog heading surgery itself via its tested tool, the fragile manual `sed`
+step revision 2 quoted for `v73.5` is no longer part of any procedure. If you ever do it by hand, edit the entry
+heading in the **same commit that is tagged** — that is the constraint the tagger enforces, not the `sed` text.
+
+## 3. The manual fallback — only when the engine cannot run
+
+Marked clearly: this is the **fallback**. Prefer §1. Use it when the engine is unusable on this host, or when you
+must tag by hand.
+
+**Step A — confirm the suite's manifest is clean (conditional, not a routine step).**
+
+```bash
+bash scripts/run_full_suite.sh --verify-manifest      # expect: RESULT: MANIFEST-OK
 ```
 
-Only a **rostered human** may accept it — that is the whole point of the lock, and an agent accepting it would
-be exactly the bluff it exists to prevent. Pick a reviewer id from the roster and run:
+Only if that reports an excluded-set lock diff does a rostered human accept it, with their own reviewer id:
 
 ```bash
 bash scripts/run_full_suite.sh --verify-manifest --accept-excluded-change <rostered-reviewer-id>
 ```
 
-Effect: writes `config/full_suite_excluded.lock` with your id and the accepted set. Commit that file.
+Effect: writes `config/full_suite_excluded.lock` with that id and the accepted set. Commit that file.
 
-### 2. Run the §11.4.40 full retest
-
-Only after step 1 exits 0. This is the long one (hours, not minutes); start it when the host is otherwise quiet:
+**Step B — the §11.4.40 heavy retest.** Hours, not minutes; start it when the host is otherwise quiet:
 
 ```bash
 TMPDIR=/tmp bash scripts/run_full_suite.sh --include-heavy
 ```
 
-`TMPDIR=/tmp` is deliberate — see `docs/jev/DECISIONS.md` D27: on this host a trivial SQLite WAL write takes
+`TMPDIR=/tmp` is deliberate — `docs/jev/DECISIONS.md` D27: on this host a trivial SQLite WAL write takes
 17 ms on `/tmp` and 277 ms on the `/mnt/DATA7TB` work mount, and the Go engine tests block beyond 300 s there.
-The heavy suite is SQLite- and process-heavy, so the fast local filesystem is the correct choice for it.
-
-Do not skip `--include-heavy` for a release tag: §11.4.40 requires a complete retest on a clean baseline, and a
+Do not drop `--include-heavy` for a release tag: §11.4.40 requires a complete retest on a clean baseline, and a
 reduced run is not that.
 
-### 3. Tag and publish
-
-The tagger is `scripts/release/tag_and_release.sh` (NOT `scripts/tag_and_release.sh` — an earlier draft of
-this page had the wrong path; corrected 2026-12-04). It refuses to write anything unless every preflight
-passes, and its preconditions shape the last commit before the tag:
+**Step C — tag and publish by hand.** The tagger is `scripts/release/tag_and_release.sh` (verified present at
+HEAD; **not** `scripts/tag_and_release.sh`, which does not exist — an earlier draft of this page had that wrong
+path):
 
 ```bash
-# preflight constraints enforced by the tagger, in its own words:
-#   * every remote is fetched (a failed fetch aborts)
-#   * every remote's main must be an ANCESTOR of the SHA being tagged
-#   * HEAD must equal SHA and the tree must be clean
-#   * the FIRST "## " heading of CHANGELOG.md at SHA must START WITH THE TAG
-#   * scripts/badges/compute_badges.sh --check must pass
-```
-
-Because of the fourth rule, the changelog heading must be renamed in the SAME commit that is tagged:
-
-```bash
-# 1. rename the entry heading (this is the release commit)
-sed -i '1,20s/^## Unreleased — 2026-12-03 — what landed on `main` after `helixconstitution-v73.4` (next tag: `helixconstitution-v73.5`)$/## helixconstitution-v73.5 — 2026-12-04 — PROVISIONAL pre-release: the bootstrap trio, the doc-sync chain closed end to end, and two rate-limited providers documented/' CHANGELOG.md
-bash scripts/doc_revision_bump.sh CHANGELOG.md      # only if CHANGELOG carries a revision header
-git commit -am "release: helixconstitution-v73.5"
+# 1. ensure the tag heading is first in CHANGELOG.md, in the commit you will tag
+git commit -am "release: <tag>"
 SHA=$(git rev-parse HEAD)
 bash scripts/sync/push_all_upstreams.sh --repo . --sha "$SHA" --branch main --apply
 
-# 2. the tag itself (add --prerelease; add --release specs for the platforms that have them)
+# 2. inspect, then re-run without --dry-run
 bash scripts/release/tag_and_release.sh \
-  --tag helixconstitution-v73.5 --sha "$SHA" \
+  --tag <tag> --sha "$SHA" \
   --remotes "codeberg gitflic github github_helixdevelopment github_vasic_digital gitlab_helixdevelopment1 gitlab_vasic_digital gitverse m3w" \
-  --prerelease --dry-run          # inspect, then re-run without --dry-run
+  --prerelease --dry-run
 ```
 
-An agent has verified the preflight inputs it can verify (`--verify-manifest` exits 0, badge `--check` exits 0,
-every upstream carries the current `main`), but the tag itself is yours to cut: it publishes nine mirrors and
-platform releases, which is a publishing act, not a build act.
+The remote list above is the one recorded in revision 2 and matches what `git remote -v` prints at HEAD for push
+URLs; the engine derives an equivalent `PUSH_REMOTES` set itself, one entry per distinct repository, because a URL
+comparison cannot detect a GitHub rename.
 
-## What is honestly NOT proven at the time of writing
+## 4. What is honestly NOT proven at the time of writing
 
 | claim | state | where it is recorded |
 |---|---|---|
-| full suite green on a clean baseline | **NOT RUN** — blocked by step 1 | `docs/qa/release-readiness.md` |
-| independent review of this cycle's landings | **OWED** — decision D20 forbids the claude-native aliases that §11.4.209 requires | commit trailers `PROVISIONAL: … REVIEW-OWED` |
-| every upstream carries every landing | **PROVEN**, re-verified after each push | `scripts/sync/verify_upstreams_parity.sh --repo .` |
-| tracker and documents in sync | **PROVEN** — 598 items, `validate: OK`, summaries regenerated | `docs/Issues_Summary.md` revision header |
-| gate ledger within its ratchet | **PROVEN** — 391 unimplemented < 394 baseline | `bash scripts/gates/cm_gate_ledger_ratchet.sh` |
-| escape ratchet baseline | **AWAITING YOUR DECISION** — the gate refuses to invent a gating metric | `CON-629`, `docs/requests/discovery_channel.jsonl` |
+| full §11.4.40 heavy retest on a clean baseline | **NOT RUN by this revision** | `docs/qa/release-readiness.md` |
+| independent review of the current cycle's landings | **OWED** — `git log -80 --format='%B' \| grep -c REVIEW-OWED` = 12. The recorded cause is decision D20 forbidding the claude-native aliases §11.4.209 requires; **`UNCONFIRMED:` whether D20 is still in force** | commit trailers `PROVISIONAL: … REVIEW-OWED` |
+| GitVerse publishing | **REFUSED at the gateway, HTTP 415**, re-measured 2026-12-04T12:33Z with and without credentials — not a token problem | `d00e1eab`, `docs/qa/releases/helixconstitution-v73.6.md` |
+| the two GitHub mirror releases | one target answered **200**; `vasic-digital/HelixConstitution` answered **404** both unauthenticated and with the org token → `UNCONFIRMED:` whether the release exists there or the repository moved | `docs/qa/releases/helixconstitution-v73.6.md`, re-checked today |
+| `gh`-mediated work (PRs, release creation) | **403** — "The 'HelixDevelopment' organization forbids access via a fine-grained personal access tokens if the token's lifetime is greater than 366 days" | re-measured today, `gh api` |
+| escape-ratchet baseline | **AWAITING YOUR DECISION** — the gate refuses to invent a gating metric | `CON-629`, `docs/requests/discovery_channel.jsonl` |
+| `tests/update` full scenario sweep | **UNCONFIRMED as recorded at 2026-12-04 00:40Z** — did not finish inside a 1 500 s bound on this host; not re-measured by this revision | `docs/qa/update-rev3/` |
 
-## Two decisions waiting on you (not release blockers, but they gate later cycles)
+## 5. Two decisions waiting on you (not release blockers, but they gate later cycles)
 
-1. **CON-629 — the §11.4.238 escape-ratchet initial ceiling.** The ledger now records the six real defects found
-   outside the automated seams this cycle. `CM-ESCAPE-RATCHET` answers `BASELINE SKIP
-   operator_decision_pending` because it refuses to invent a gating metric (§11.4.201(8)). Name a ceiling, or
-   authorise the first cycle's measured count as it.
-2. **CON-630 — the verifier-seam ledger row for my duplicate-badge-tool escape.** `CM-ESCAPE-RATCHET` correctly
-   refuses a row whose author is its producer, so my own mistake cannot be entered by me. It needs a verifier.
+1. **CON-629 — the §11.4.238 escape-ratchet initial ceiling.** The ledger records the real defects found outside
+   the automated seams. `CM-ESCAPE-RATCHET` answers `BASELINE SKIP operator_decision_pending` because it refuses
+   to invent a gating metric (§11.4.201(8)). Name a ceiling, or authorise the first cycle's measured count as it.
+2. **CON-630 — the verifier-seam ledger row** for the duplicate-badge-tool escape. `CM-ESCAPE-RATCHET` correctly
+   refuses a row whose author is its producer, so it needs a verifier.
 
-## If something fails
+## 6. If something fails
 
-- Suite failure: `docs/jev/troubleshooting.md` first, then the failing test's own guide under `docs/scripts/`.
-- Manifest mismatch again: `bash scripts/run_full_suite.sh --verify-manifest` names the exact file and rule.
-- Parity `BEHIND`: `bash scripts/sync/push_all_upstreams.sh --repo . --branch main --apply` (fast-forward only;
-  never force).
+- **One platform FAILed:** read its own message in `docs/qa/releases/<tag>.md`, fix the cause, then
+  `bash scripts/release.sh --publish-only --platforms <that-platform> --tag <tag>`. Never cut a second tag to
+  retry a publication.
+- **Suite failure:** `docs/jev/troubleshooting.md` first, then the failing test's own guide under `docs/scripts/`.
+- **Manifest mismatch:** `bash scripts/run_full_suite.sh --verify-manifest` names the exact file and rule.
+- **Parity `BEHIND`:** `bash scripts/sync/push_all_upstreams.sh --repo . --branch main --apply` (fast-forward
+  only; never force).

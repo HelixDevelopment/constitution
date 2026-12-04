@@ -1,0 +1,439 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml">
+<head>
+  <meta charset="utf-8" />
+  <meta name="generator" content="pandoc 3.11" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes" />
+  <title>Status_Summary</title>
+  <style>
+    /* Default styles provided by pandoc.
+    ** See https://pandoc.org/MANUAL.html#variables-for-html for config info.
+    */
+    html {
+      color: #1a1a1a;
+      background-color: #fdfdfd;
+    }
+    body {
+      margin: 0 auto;
+      max-width: 36em;
+      padding-left: 50px;
+      padding-right: 50px;
+      padding-top: 50px;
+      padding-bottom: 50px;
+      hyphens: auto;
+      overflow-wrap: break-word;
+      text-rendering: optimizeLegibility;
+      font-kerning: normal;
+    }
+    @media (max-width: 600px) {
+      body {
+        font-size: 0.9em;
+        padding: 12px;
+      }
+      h1 {
+        font-size: 1.8em;
+      }
+    }
+    @media print {
+      html {
+        background-color: white;
+      }
+      body {
+        background-color: transparent;
+        color: black;
+      }
+      p, h2, h3 {
+        orphans: 3;
+        widows: 3;
+      }
+      h2, h3, h4 {
+        page-break-after: avoid;
+      }
+    }
+    p {
+      margin: 1em 0;
+    }
+    a {
+      color: #1a1a1a;
+    }
+    a:visited {
+      color: #1a1a1a;
+    }
+    img {
+      max-width: 100%;
+    }
+    svg {
+      height: auto;
+      max-width: 100%;
+    }
+    h1, h2, h3, h4, h5, h6 {
+      margin-top: 1.4em;
+    }
+    h5, h6 {
+      font-size: 1em;
+      font-style: italic;
+    }
+    h6 {
+      font-weight: normal;
+    }
+    ol, ul {
+      padding-left: 1.7em;
+      margin-top: 1em;
+    }
+    li > ol, li > ul {
+      margin-top: 0;
+    }
+    blockquote {
+      margin: 1em 0 1em 1.7em;
+      padding-left: 1em;
+      border-left: 2px solid #e6e6e6;
+      color: #606060;
+    }
+    code {
+      white-space: pre-wrap;
+      font-family: Menlo, Monaco, Consolas, 'Lucida Console', monospace;
+      font-size: 85%;
+      margin: 0;
+      hyphens: manual;
+    }
+    pre {
+      margin: 1em 0;
+      overflow: auto;
+    }
+    pre code {
+      padding: 0;
+      overflow: visible;
+      overflow-wrap: normal;
+    }
+    .sourceCode {
+     background-color: transparent;
+     overflow: visible;
+    }
+    hr {
+      border: none;
+      border-top: 1px solid #1a1a1a;
+      height: 1px;
+      margin: 1em 0;
+    }
+    table {
+      margin: 1em 0;
+      border-collapse: collapse;
+      width: 100%;
+      overflow-x: auto;
+      display: block;
+      font-variant-numeric: lining-nums tabular-nums;
+    }
+    table caption {
+      margin-bottom: 0.75em;
+    }
+    tbody {
+      margin-top: 0.5em;
+      border-top: 1px solid #1a1a1a;
+      border-bottom: 1px solid #1a1a1a;
+    }
+    th {
+      border-top: 1px solid #1a1a1a;
+      padding: 0.25em 0.5em 0.25em 0.5em;
+    }
+    td {
+      padding: 0.125em 0.5em 0.25em 0.5em;
+    }
+    header {
+      margin-bottom: 4em;
+      text-align: center;
+    }
+    #TOC li {
+      list-style: none;
+    }
+    #TOC ul {
+      padding-left: 1.3em;
+    }
+    #TOC > ul {
+      padding-left: 0;
+    }
+    #TOC a:not(:hover) {
+      text-decoration: none;
+    }
+    span.smallcaps{font-variant: small-caps;}
+    div.columns{display: flex; gap: 1.5em;}
+    div.column{flex: auto;}
+    @media screen {
+    div.columns{gap: min(4vw, 1.5em);}
+    div.column{overflow-x: auto;}
+    }
+    div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+    /* The extra [class] is a hack that increases specificity enough to
+       override a similar rule in reveal.js */
+    ul.task-list[class]{list-style: none;}
+    ul.task-list li input[type="checkbox"] {
+      font-size: inherit;
+      width: 0.8em;
+      margin: 0 0.8em 0.2em -1.6em;
+      vertical-align: middle;
+    }
+  </style>
+</head>
+<body>
+<header id="title-block-header">
+<h1 class="title">Status_Summary</h1>
+</header>
+<h1 id="codegraph-status-summary">CodeGraph — Status Summary</h1>
+<table>
+<colgroup>
+<col style="width: 50%" />
+<col style="width: 50%" />
+</colgroup>
+<thead>
+<tr>
+<th>Field</th>
+<th>Value</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Revision</td>
+<td>2</td>
+</tr>
+<tr>
+<td>Created</td>
+<td>2026-05-21</td>
+</tr>
+<tr>
+<td>Last modified</td>
+<td>2026-10-05T09:59:56Z</td>
+</tr>
+<tr>
+<td>Status</td>
+<td>active</td>
+</tr>
+<tr>
+<td>Status summary</td>
+<td>Operator-readable digest derived from <code>Status.md</code> per
+§11.4.53. Tracks the most-recent codegraph npm version, the date of the
+last update + sync run, and the running PASS/FAIL totals across all
+consuming projects’ validate runs. R2 (2026-10-05, currency check): the
+“Current state” table’s placeholders were stale — <code>Status.md</code>
+has carried real entries since 2026-05-21 — populated from the live
+ledger; “Recent significant events” filled in, including the §11.4.275
+EXTENSION history backfilled into <code>Status.md</code> the same day;
+the <code>### Semgrep SAST</code> section is flagged as describing a
+REPEALED mandate (§11.4.166 was repealed by operator decision
+2026-06-22, one day after that section’s own “Last Checked: 2026-06-21”
+dates) and is CodeGraph-unrelated content that does not belong in this
+doc — left in place as a historical record per §11.4.11, not removed,
+since removal was outside this currency check’s scope.</td>
+</tr>
+<tr>
+<td>Issues</td>
+<td>none</td>
+</tr>
+<tr>
+<td>Issues summary</td>
+<td>—</td>
+</tr>
+<tr>
+<td>Fixed</td>
+<td>(n/a — derived doc)</td>
+</tr>
+<tr>
+<td>Continuation</td>
+<td>regenerated by <code>cherald docs sync</code> per §11.4.12 +
+§11.4.53 (when that command lands per HRD-037). Until then,
+manually-curated.</td>
+</tr>
+</tbody>
+</table>
+<h2 id="current-state">Current state</h2>
+<table>
+<colgroup>
+<col style="width: 33%" />
+<col style="width: 33%" />
+<col style="width: 33%" />
+</colgroup>
+<thead>
+<tr>
+<th>Metric</th>
+<th>Value</th>
+<th>Source</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>codegraph package</td>
+<td><code>@colbymchenry/codegraph</code></td>
+<td>npm</td>
+</tr>
+<tr>
+<td>Last-observed installed version</td>
+<td><code>1.6.0</code> (upgrade to <code>1.6.1</code> has repeatedly
+FAILED the post-update verification per §107/§11.4, see 2026-09-29
+entries in <code>Status.md</code>)</td>
+<td><code>Status.md</code> ledger</td>
+</tr>
+<tr>
+<td>Last update timestamp (UTC)</td>
+<td><code>2026-09-01T17:18:59Z</code> (last SUCCESSFUL version check at
+<code>1.6.0</code>; the 2026-09-29 <code>1.6.1</code> attempts all
+failed and rolled back)</td>
+<td><code>Status.md</code> ledger</td>
+</tr>
+<tr>
+<td>Last sync timestamp (UTC)</td>
+<td>not tracked as a distinct event class in <code>Status.md</code> to
+date — the ledger records npm-version checks/updates only; no separate
+<code>codegraph_sync.sh</code> entry has been appended</td>
+<td><code>Status.md</code> ledger</td>
+</tr>
+<tr>
+<td>Last validate result</td>
+<td>not tracked as a distinct event class in <code>Status.md</code> to
+date</td>
+<td><code>Status.md</code> ledger</td>
+</tr>
+<tr>
+<td>Open CodeGraph HRDs</td>
+<td>(per consuming project; see project’s
+<code>docs/Issues.md</code>)</td>
+<td>—</td>
+</tr>
+</tbody>
+</table>
+<h2 id="cadence-compliance-per-11.4.80">Cadence compliance (per
+§11.4.80)</h2>
+<p>Per-project cadence audit:</p>
+<table>
+<colgroup>
+<col style="width: 20%" />
+<col style="width: 20%" />
+<col style="width: 20%" />
+<col style="width: 20%" />
+<col style="width: 20%" />
+</colgroup>
+<thead>
+<tr>
+<th>Project</th>
+<th>Last update</th>
+<th>Last sync</th>
+<th>Last validate</th>
+<th>§11.4.80 compliance (weekly floor)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Herald</td>
+<td><code>(populated on first codegraph_update.sh run)</code></td>
+<td><code>(populated)</code></td>
+<td><code>(populated)</code></td>
+<td>TBD</td>
+</tr>
+<tr>
+<td>(other consuming projects appended here)</td>
+<td>—</td>
+<td>—</td>
+<td>—</td>
+<td>—</td>
+</tr>
+</tbody>
+</table>
+<h3 id="semgrep-sast">Semgrep SAST</h3>
+<table>
+<thead>
+<tr>
+<th>Component</th>
+<th>Status</th>
+<th>Last Checked</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>semgrep installed on PATH</td>
+<td>PASS</td>
+<td>2026-06-21</td>
+</tr>
+<tr>
+<td>Known-vuln detection (eval injection)</td>
+<td>PASS</td>
+<td>2026-06-21</td>
+</tr>
+<tr>
+<td>Registry connectivity</td>
+<td>PASS</td>
+<td>2026-06-21</td>
+</tr>
+<tr>
+<td>Pre-commit hook (git: staged files scan)</td>
+<td>CREATED</td>
+<td>2026-06-21</td>
+</tr>
+<tr>
+<td>Pre-push gate (–error blocks findings)</td>
+<td>CONFIGURED</td>
+<td>2026-06-21</td>
+</tr>
+<tr>
+<td>MCP agent integration</td>
+<td>PENDING</td>
+<td>—</td>
+</tr>
+<tr>
+<td>All consuming projects wired</td>
+<td>PENDING</td>
+<td>—</td>
+</tr>
+</tbody>
+</table>
+<h2 id="recent-significant-events">Recent significant events</h2>
+<p>(summary of <code>Status.md</code>’s most-impactful recent entries,
+newest first; see <code>Status.md</code> itself for the full append-only
+ledger)</p>
+<ol type="1">
+<li><strong>2026-10-05 — §11.4.275 EXTENSION history
+backfilled.</strong> Two 2026-09-25 rounds of real CodeGraph/Lumen work
+(host-adaptive V8 heap budget fixing a bulk-index OOM; the §11.4.275(D)
+deterministic benchmark, recall 9/11; a heap-ceiling correction from an
+invented 64 GiB cap to the real §12.6 <code>MemTotal*60/100</code>
+bound; and CodeGraph’s <code>.mcp.json</code> registration via a new
+<code>--no-watch</code>-hardened wrapper after a stray-daemon/DB-lock
+forensic incident) had landed in <code>Constitution.md</code> but were
+never appended to this ledger — now recorded, full detail + commit
+hashes in <code>Status.md</code>’s <code>## 2026-10-05</code>
+entry.</li>
+<li><strong>2026-09-29 (×5, 14:46–15:27Z) — repeated
+<code>1.6.0 → 1.6.1</code> update FAILURES, all correctly
+caught.</strong> Every attempt’s post-update version check reported a
+mismatch (npm exited 0 while the installed version stayed
+<code>1.6.0</code>) and <code>codegraph_update.sh</code> refused to
+report success — a working anti-bluff catch (§11.4 / §107 legend), not a
+tooling regression; <code>1.6.0</code> remains the last-known-good
+installed version.</li>
+<li><strong>2026-09-01 through 2026-08-31 — routine <code>1.6.0</code>
+version checks, all no-op</strong> (already at latest at time of
+check).</li>
+<li><strong>2026-07-17T14:46:51Z — codegraph updated
+<code>1.2.0 → 1.4.1</code></strong> via
+<code>npm install -g @colbymchenry/codegraph@1.4.1</code>, followed by a
+clean no-op check 11 minutes later.</li>
+<li><strong>2026-05-21T05:38–05:40Z — the ledger’s founding
+incident.</strong> An <code>0.6.8 → 0.8.0</code> update was first caught
+as a bluff (npm exit 0, installed version <code>unknown</code>), then
+<code>0.8.0</code> was found genuinely non-functional on Node 25.x (a V8
+WASM JIT engine-range bug) and rolled back to <code>0.6.8</code>, with a
+follow-up HRD (<code>ENV-CODEGRAPH-NODE25</code>) opened to track when a
+later version becomes safe.</li>
+</ol>
+<p><strong>PASS/FAIL running total (from the ledger above, counted
+directly — <code>grep -c "^## 2026-" Status.md</code> = 51 event headers
+total, one of which is the non-numeric 2026-10-05 extension-history
+backfill entry, so 50 npm-version-check-class events;
+<code>grep -c "FAILED\|rolled back"</code> = 8):</strong> FAIL/rollback
+events = 3 at the 2026-05-21 founding incident (2 bluff-caught
+<code>FAILED</code> checks + 1 <code>rolled back</code> entry) + 5
+repeated <code>1.6.0 → 1.6.1</code> bluff-caught <code>FAILED</code>
+attempts (2026-09-29) = 8; successful update/no-op events = the
+remaining 42 of the 50 npm-event entries. This is a count of
+NPM-version-check outcomes only — it is NOT a <code>validate</code>-run
+PASS/FAIL total, since no distinct <code>validate</code> event class has
+been appended to the ledger to date (see “Current state” table
+above).</p>
+</body>
+</html>

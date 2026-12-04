@@ -1,0 +1,781 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml">
+<head>
+  <meta charset="utf-8" />
+  <meta name="generator" content="pandoc 3.11" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes" />
+  <title>Fixed_Summary</title>
+  <style>
+    /* Default styles provided by pandoc.
+    ** See https://pandoc.org/MANUAL.html#variables-for-html for config info.
+    */
+    html {
+      color: #1a1a1a;
+      background-color: #fdfdfd;
+    }
+    body {
+      margin: 0 auto;
+      max-width: 36em;
+      padding-left: 50px;
+      padding-right: 50px;
+      padding-top: 50px;
+      padding-bottom: 50px;
+      hyphens: auto;
+      overflow-wrap: break-word;
+      text-rendering: optimizeLegibility;
+      font-kerning: normal;
+    }
+    @media (max-width: 600px) {
+      body {
+        font-size: 0.9em;
+        padding: 12px;
+      }
+      h1 {
+        font-size: 1.8em;
+      }
+    }
+    @media print {
+      html {
+        background-color: white;
+      }
+      body {
+        background-color: transparent;
+        color: black;
+      }
+      p, h2, h3 {
+        orphans: 3;
+        widows: 3;
+      }
+      h2, h3, h4 {
+        page-break-after: avoid;
+      }
+    }
+    p {
+      margin: 1em 0;
+    }
+    a {
+      color: #1a1a1a;
+    }
+    a:visited {
+      color: #1a1a1a;
+    }
+    img {
+      max-width: 100%;
+    }
+    svg {
+      height: auto;
+      max-width: 100%;
+    }
+    h1, h2, h3, h4, h5, h6 {
+      margin-top: 1.4em;
+    }
+    h5, h6 {
+      font-size: 1em;
+      font-style: italic;
+    }
+    h6 {
+      font-weight: normal;
+    }
+    ol, ul {
+      padding-left: 1.7em;
+      margin-top: 1em;
+    }
+    li > ol, li > ul {
+      margin-top: 0;
+    }
+    blockquote {
+      margin: 1em 0 1em 1.7em;
+      padding-left: 1em;
+      border-left: 2px solid #e6e6e6;
+      color: #606060;
+    }
+    code {
+      white-space: pre-wrap;
+      font-family: Menlo, Monaco, Consolas, 'Lucida Console', monospace;
+      font-size: 85%;
+      margin: 0;
+      hyphens: manual;
+    }
+    pre {
+      margin: 1em 0;
+      overflow: auto;
+    }
+    pre code {
+      padding: 0;
+      overflow: visible;
+      overflow-wrap: normal;
+    }
+    .sourceCode {
+     background-color: transparent;
+     overflow: visible;
+    }
+    hr {
+      border: none;
+      border-top: 1px solid #1a1a1a;
+      height: 1px;
+      margin: 1em 0;
+    }
+    table {
+      margin: 1em 0;
+      border-collapse: collapse;
+      width: 100%;
+      overflow-x: auto;
+      display: block;
+      font-variant-numeric: lining-nums tabular-nums;
+    }
+    table caption {
+      margin-bottom: 0.75em;
+    }
+    tbody {
+      margin-top: 0.5em;
+      border-top: 1px solid #1a1a1a;
+      border-bottom: 1px solid #1a1a1a;
+    }
+    th {
+      border-top: 1px solid #1a1a1a;
+      padding: 0.25em 0.5em 0.25em 0.5em;
+    }
+    td {
+      padding: 0.125em 0.5em 0.25em 0.5em;
+    }
+    header {
+      margin-bottom: 4em;
+      text-align: center;
+    }
+    #TOC li {
+      list-style: none;
+    }
+    #TOC ul {
+      padding-left: 1.3em;
+    }
+    #TOC > ul {
+      padding-left: 0;
+    }
+    #TOC a:not(:hover) {
+      text-decoration: none;
+    }
+    span.smallcaps{font-variant: small-caps;}
+    div.columns{display: flex; gap: 1.5em;}
+    div.column{flex: auto;}
+    @media screen {
+    div.columns{gap: min(4vw, 1.5em);}
+    div.column{overflow-x: auto;}
+    }
+    div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+    /* The extra [class] is a hack that increases specificity enough to
+       override a similar rule in reveal.js */
+    ul.task-list[class]{list-style: none;}
+    ul.task-list li input[type="checkbox"] {
+      font-size: inherit;
+      width: 0.8em;
+      margin: 0 0.8em 0.2em -1.6em;
+      vertical-align: middle;
+    }
+  </style>
+</head>
+<body>
+<header id="title-block-header">
+<h1 class="title">Fixed_Summary</h1>
+</header>
+<h1 id="fixed_summary">Fixed_Summary</h1>
+<p><strong>Revision:</strong> 9 <strong>Last modified:</strong>
+2026-12-03T22:46:12Z</p>
+<p>Closed workable items (current_location = Fixed), regenerated from
+the SQLite single-source-of-truth (§11.4.53).</p>
+<h2 id="counts-by-type-status">Counts by Type × Status</h2>
+<table>
+<thead>
+<tr>
+<th>Type</th>
+<th>Status</th>
+<th>Count</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Bug</td>
+<td>Fixed (→ Fixed.md)</td>
+<td>20</td>
+</tr>
+<tr>
+<td>Bug</td>
+<td>Obsolete (→ Fixed.md)</td>
+<td>1</td>
+</tr>
+<tr>
+<td>Feature</td>
+<td>Implemented (→ Fixed.md)</td>
+<td>3</td>
+</tr>
+<tr>
+<td>Task</td>
+<td>Completed (→ Fixed.md)</td>
+<td>20</td>
+</tr>
+<tr>
+<td>Task</td>
+<td>Obsolete (→ Fixed.md)</td>
+<td>2</td>
+</tr>
+<tr>
+<td><strong>TOTAL</strong></td>
+<td></td>
+<td><strong>46</strong></td>
+</tr>
+</tbody>
+</table>
+<h2 id="items">Items</h2>
+<table>
+<colgroup>
+<col style="width: 12%" />
+<col style="width: 12%" />
+<col style="width: 12%" />
+<col style="width: 12%" />
+<col style="width: 12%" />
+<col style="width: 12%" />
+<col style="width: 12%" />
+<col style="width: 12%" />
+</colgroup>
+<thead>
+<tr>
+<th>#</th>
+<th>Level</th>
+<th>Status</th>
+<th>Type</th>
+<th>Fixed-In Tag(s)</th>
+<th>One-line description</th>
+<th>Reproduction</th>
+<th>Investigation</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>Medium</td>
+<td>Fixed (→ Fixed.md)</td>
+<td>Bug</td>
+<td>—</td>
+<td>CON-023 — test_gate_env_overrides_guarded.sh reports 116 passed / 1
+failed</td>
+<td>UNSET</td>
+<td>UNSET</td>
+</tr>
+<tr>
+<td>2</td>
+<td>Medium</td>
+<td>Completed (→ Fixed.md)</td>
+<td>Task</td>
+<td>—</td>
+<td>CON-083 — parse_mutation.py had no test; its full-suite excluded
+note named the wrong importer and a test that does not cover it</td>
+<td>UNSET</td>
+<td>UNSET</td>
+</tr>
+<tr>
+<td>3</td>
+<td>Medium</td>
+<td>Fixed (→ Fixed.md)</td>
+<td>Bug</td>
+<td>—</td>
+<td>CON-084 — capture_fc_timer_triplet.sh checks the consumer pre-build
+file before refusing the stand-in-only override, so test (H15) fails in
+a standalone clone</td>
+<td>reproduced-host-fixture — REPRODUCED</td>
+<td>root-cause-found-with-evidence</td>
+</tr>
+<tr>
+<td>4</td>
+<td>Medium</td>
+<td>Completed (→ Fixed.md)</td>
+<td>Task</td>
+<td>—</td>
+<td>CON-092 — Fastcycle consumer-data guard: skip per section, not the
+whole test (review F3)</td>
+<td>UNSET</td>
+<td>UNSET</td>
+</tr>
+<tr>
+<td>5</td>
+<td>Medium</td>
+<td>Completed (→ Fixed.md)</td>
+<td>Task</td>
+<td>—</td>
+<td>CON-093 — Nine more fastcycle tests fail on canon alone for missing
+consumer data, not converted (review F13)</td>
+<td>UNSET</td>
+<td>UNSET</td>
+</tr>
+<tr>
+<td>6</td>
+<td>Low</td>
+<td>Completed (→ Fixed.md)</td>
+<td>Task</td>
+<td>—</td>
+<td>CON-097 — 62 fastcycle tests hard-code $ROOT/constitution/, so they
+run only when the canon directory is named constitution (inventory class
+A)</td>
+<td>UNSET</td>
+<td>UNSET</td>
+</tr>
+<tr>
+<td>7</td>
+<td>Medium</td>
+<td>Fixed (→ Fixed.md)</td>
+<td>Bug</td>
+<td>—</td>
+<td>CON-099 — Eleven fastcycle tests show behaviour mismatches that need
+a root cause (inventory class C)</td>
+<td>reproduced-host-fixture — REPRODUCED</td>
+<td>root-cause-found-with-evidence</td>
+</tr>
+<tr>
+<td>8</td>
+<td>medium</td>
+<td>Fixed (→ Fixed.md)</td>
+<td>Bug</td>
+<td>—</td>
+<td>CON-116 — review_record_genuine.sh used a bash array while sourced
+by /bin/sh tests (dash syntax error)</td>
+<td>reproduced-host-fixture — REPRODUCED</td>
+<td>root-cause-found-with-evidence</td>
+</tr>
+<tr>
+<td>9</td>
+<td>medium</td>
+<td>Fixed (→ Fixed.md)</td>
+<td>Bug</td>
+<td>—</td>
+<td>CON-117 — multitrack ruler suite discovered zero tests on a
+standalone canon, and leaked RED_MODE=0 into redpin’s children</td>
+<td>reproduced-host-fixture — REPRODUCED</td>
+<td>root-cause-found-with-evidence</td>
+</tr>
+<tr>
+<td>10</td>
+<td>medium</td>
+<td>Fixed (→ Fixed.md)</td>
+<td>Bug</td>
+<td>—</td>
+<td>CON-118 — persistent-launch test read a present systemd user bus as
+absent under a clean environment and exited 2</td>
+<td>reproduced-host-fixture — REPRODUCED</td>
+<td>root-cause-found-with-evidence</td>
+</tr>
+<tr>
+<td>11</td>
+<td>low</td>
+<td>Fixed (→ Fixed.md)</td>
+<td>Bug</td>
+<td>—</td>
+<td>CON-119 — fc_supervisor_unit spy socket bound a full path and failed
+with AF_UNIX path too long under a deep TMPDIR</td>
+<td>reproduced-host-fixture — REPRODUCED</td>
+<td>root-cause-found-with-evidence</td>
+</tr>
+<tr>
+<td>12</td>
+<td>medium</td>
+<td>Fixed (→ Fixed.md)</td>
+<td>Bug</td>
+<td>—</td>
+<td>CON-120 — select_sample.py lost the retroactive_state tri-state
+(unparseable history) when f77a7851 replaced the file from a held
+snapshot</td>
+<td>reproduced-host-fixture — REPRODUCED</td>
+<td>root-cause-found-with-evidence</td>
+</tr>
+<tr>
+<td>13</td>
+<td>medium</td>
+<td>Fixed (→ Fixed.md)</td>
+<td>Bug</td>
+<td>—</td>
+<td>CON-121 — env-read census reported
+cm_github_issues_source_anchor_wired.sh:334 eval as UNCOVERED since
+090e8062</td>
+<td>reproduced-host-fixture — REPRODUCED</td>
+<td>root-cause-found-with-evidence</td>
+</tr>
+<tr>
+<td>14</td>
+<td>high</td>
+<td>Fixed (→ Fixed.md)</td>
+<td>Bug</td>
+<td>—</td>
+<td>CON-122 — skill-activation liveness probe read a live session as
+dead under pipefail, so a skill another session held could be
+stripped</td>
+<td>reproduced-host-fixture — REPRODUCED</td>
+<td>root-cause-found-with-evidence</td>
+</tr>
+<tr>
+<td>15</td>
+<td>Medium</td>
+<td>Fixed (→ Fixed.md)</td>
+<td>Bug</td>
+<td>—</td>
+<td>CON-127 — test_round8_git_env CM-2/CM-3 fail: fixture copy lacks
+.gitignore, hook leaves scripts/deps_manifest/<strong>pycache</strong>
+untracked</td>
+<td>reproduced-host-fixture — REPRODUCED</td>
+<td>root-cause-found-with-evidence</td>
+</tr>
+<tr>
+<td>16</td>
+<td>low</td>
+<td>Fixed (→ Fixed.md)</td>
+<td>Bug</td>
+<td>—</td>
+<td>CON-129 — test_reopen_rate_red.sh needle #2 needed the sqlite3 CLI
+and the vendored DB path, so it failed (rc 1) in a clean environment
+while calling it a SKIP</td>
+<td>reproduced-host-fixture — REPRODUCED</td>
+<td>root-cause-found-with-evidence</td>
+</tr>
+<tr>
+<td>17</td>
+<td>medium</td>
+<td>Fixed (→ Fixed.md)</td>
+<td>Bug</td>
+<td>—</td>
+<td>CON-144 — Env-read gate CM-GATE-ENV-READS-ALLOWLISTED fails on main:
+BLK read-before-assign in the PR-delivery and release-gate anchor-wired
+gates</td>
+<td>reproduced-host-fixture — REPRODUCED</td>
+<td>root-cause-found-with-evidence</td>
+</tr>
+<tr>
+<td>18</td>
+<td>High</td>
+<td>Fixed (→ Fixed.md)</td>
+<td>Bug</td>
+<td>—</td>
+<td>CON-146 — custody_sweep.py: stash patch from git stash show -p is
+garbled on git 2.53.0, so every stash land is refused</td>
+<td>reproduced-live — REPRODUCED</td>
+<td>root-cause-found-with-evidence</td>
+</tr>
+<tr>
+<td>19</td>
+<td>Low</td>
+<td>Completed (→ Fixed.md)</td>
+<td>Task</td>
+<td>—</td>
+<td>CON-159 — CON-158 census wording overstates coverage: every decision
+point matched by the closed operator list, not every decision point</td>
+<td>reproduced-host-fixture — REPRODUCED</td>
+<td>root-cause-found-with-evidence</td>
+</tr>
+<tr>
+<td>20</td>
+<td>Low</td>
+<td>Completed (→ Fixed.md)</td>
+<td>Task</td>
+<td>—</td>
+<td>CON-160 — EP2V does not pin stash_index_unpatched True vs None and
+no fixture makes git fail (reviewer mutants Y12, Y14 survive)</td>
+<td>reproduced-host-fixture — REPRODUCED</td>
+<td>root-cause-found-with-evidence</td>
+</tr>
+<tr>
+<td>21</td>
+<td>Low</td>
+<td>Completed (→ Fixed.md)</td>
+<td>Task</td>
+<td>—</td>
+<td>CON-161 — host_report probe_thread_headroom arithmetic and
+thr-is-None guard have no canon-runnable test (reviewer mutants Y4, Y5,
+Y6 survive)</td>
+<td>reproduced-host-fixture — REPRODUCED</td>
+<td>root-cause-found-with-evidence</td>
+</tr>
+<tr>
+<td>22</td>
+<td>Low</td>
+<td>Completed (→ Fixed.md)</td>
+<td>Task</td>
+<td>—</td>
+<td>CON-162 — fsfix6 review nits: census timeout kill misses timeout’s
+process groups, ledger KILLED-key staleness, porcelain git diff in
+stash_index_unpatched, vehicle items left Queued</td>
+<td>reproduced-host-fixture — REPRODUCED</td>
+<td>root-cause-found-with-evidence</td>
+</tr>
+<tr>
+<td>23</td>
+<td>Low</td>
+<td>Obsolete (→ Fixed.md)</td>
+<td>Task</td>
+<td>—</td>
+<td>CON-172 — Operator question: should the codegraph_safe.sh writer
+default (fkidx1,resolve1) follow the CON-147 Option A runner default
+(fkidx1,resolve1,resolve2)? (review I6-2)</td>
+<td>UNSET</td>
+<td>UNSET</td>
+</tr>
+<tr>
+<td>24</td>
+<td>Low</td>
+<td>Completed (→ Fixed.md)</td>
+<td>Task</td>
+<td>—</td>
+<td>CON-213 — Link CON-172 to CON-211 (same review question I6-2) and
+close CON-172 once the operator decision record is confirmed (cg117
+review M1)</td>
+<td>UNSET</td>
+<td>UNSET</td>
+</tr>
+<tr>
+<td>25</td>
+<td>Low</td>
+<td>Fixed (→ Fixed.md)</td>
+<td>Bug</td>
+<td>—</td>
+<td>CON-216 — CON-161 follow-up: pin reason=unmeasured when
+FC_GUARD_THREADS is unset and ps fails (reviewer mutant RD
+survives)</td>
+<td>reproduced-host-fixture — REPRODUCED</td>
+<td>root-cause-found-with-evidence</td>
+</tr>
+<tr>
+<td>26</td>
+<td>Low</td>
+<td>Completed (→ Fixed.md)</td>
+<td>Task</td>
+<td>—</td>
+<td>CON-217 — CON-162 follow-up: pin the section 11.4.263 refusal of
+kill_session for sid 0, 1, negative and non-int (reviewer mutant RG
+survives)</td>
+<td>reproduced-host-fixture — REPRODUCED</td>
+<td>root-cause-found-with-evidence</td>
+</tr>
+<tr>
+<td>27</td>
+<td>Low</td>
+<td>Completed (→ Fixed.md)</td>
+<td>Task</td>
+<td>—</td>
+<td>CON-218 — CON-162 follow-up: test the STALE-on-KILLED wiring in
+main() of the decision-mutant census (reviewer mutant RI survives)</td>
+<td>reproduced-host-fixture — REPRODUCED</td>
+<td>root-cause-found-with-evidence</td>
+</tr>
+<tr>
+<td>28</td>
+<td>Low</td>
+<td>Completed (→ Fixed.md)</td>
+<td>Task</td>
+<td>—</td>
+<td>CON-219 — CON-159 follow-up: the census wording guard only matches
+the three historical phrases (reviewer mutant RH survives)</td>
+<td>reproduced-host-fixture — REPRODUCED</td>
+<td>root-cause-found-with-evidence</td>
+</tr>
+<tr>
+<td>29</td>
+<td>Low</td>
+<td>Completed (→ Fixed.md)</td>
+<td>Task</td>
+<td>—</td>
+<td>CON-220 — CON-162 follow-up: decide whether a ledger key whose
+mutant is KILLED-TIMEOUT is flagged STALE</td>
+<td>reproduced-host-fixture — REPRODUCED</td>
+<td>root-cause-found-with-evidence</td>
+</tr>
+<tr>
+<td>30</td>
+<td>Low</td>
+<td>Completed (→ Fixed.md)</td>
+<td>Task</td>
+<td>—</td>
+<td>CON-236 — Full-suite mutation harness runs a duplicate mutant id
+twice instead of refusing it</td>
+<td>reproduced-host-fixture — REPRODUCED</td>
+<td>root-cause-found-with-evidence</td>
+</tr>
+<tr>
+<td>31</td>
+<td>Low</td>
+<td>Obsolete (→ Fixed.md)</td>
+<td>Task</td>
+<td>—</td>
+<td>CON-243 — CON-222 follow-up: run_all.sh counts the new exit 77 of
+the helper test as FAIL and has no tier awareness for the heavy L29
+test</td>
+<td>UNSET</td>
+<td>UNSET</td>
+</tr>
+<tr>
+<td>32</td>
+<td>Medium</td>
+<td>Fixed (→ Fixed.md)</td>
+<td>Bug</td>
+<td>—</td>
+<td>CON-255 — fc_timer_run keeps a caller’s ignored INT/QUIT only for
+the ‘SIGINT’ trap -p spelling; posix mode prints ‘INT’ (review
+R2-F1)</td>
+<td>UNSET</td>
+<td>UNSET</td>
+</tr>
+<tr>
+<td>33</td>
+<td>Medium</td>
+<td>Completed (→ Fixed.md)</td>
+<td>Task</td>
+<td>—</td>
+<td>CON-256 — store tier: no case kills reviewer mutant RVM-B
+(ledger_path dropped from _store_tier’s paths) (review R2-F2)</td>
+<td>UNSET</td>
+<td>UNSET</td>
+</tr>
+<tr>
+<td>34</td>
+<td>Medium</td>
+<td>Fixed (→ Fixed.md)</td>
+<td>Bug</td>
+<td>—</td>
+<td>CON-257 — review_record suites that skip proof legs print NOTE
+SKIPPED and exit 0, read as PASS (review R2-F3)</td>
+<td>UNSET</td>
+<td>UNSET</td>
+</tr>
+<tr>
+<td>35</td>
+<td>Low</td>
+<td>Completed (→ Fixed.md)</td>
+<td>Task</td>
+<td>—</td>
+<td>CON-258 — fc_timer mutation FTM-3 is killed by the SigIgn check only
+on bash 5.2: record it (review R2-F4)</td>
+<td>UNSET</td>
+<td>UNSET</td>
+</tr>
+<tr>
+<td>36</td>
+<td>Low</td>
+<td>Completed (→ Fixed.md)</td>
+<td>Task</td>
+<td>—</td>
+<td>CON-259 — sweep red test: no HUP/INT exit case, no N_ROWS != N_TODO
+refusal case; two suites missing from SUITES (review R2-F5)</td>
+<td>UNSET</td>
+<td>UNSET</td>
+</tr>
+<tr>
+<td>37</td>
+<td>Low</td>
+<td>Completed (→ Fixed.md)</td>
+<td>Task</td>
+<td>—</td>
+<td>CON-260 — dispatch stamp: reviewer mutant DSM-B (policy precedence
+swapped) survives all five suites (review R2-F6)</td>
+<td>UNSET</td>
+<td>UNSET</td>
+</tr>
+<tr>
+<td>38</td>
+<td>Medium</td>
+<td>Fixed (→ Fixed.md)</td>
+<td>Bug</td>
+<td>—</td>
+<td>CON-514 — render_release_entry.py retest verdict vocabulary
+(PASS-FULL, PARTIAL-TOPOLOGY, FAIL, NOT RUN) differs from
+run_full_suite.sh’s, so a true result can only be written as a wrong
+word (rehearsal B-M1)</td>
+<td>reproduced-host-fixture — REPRODUCED</td>
+<td>root-cause-found-with-evidence</td>
+</tr>
+<tr>
+<td>39</td>
+<td>High</td>
+<td>Fixed (→ Fixed.md)</td>
+<td>Bug</td>
+<td>—</td>
+<td>CON-515 — tag_and_release.sh gitea leg passes no –token-var, so the
+m3w token is sent to whatever https host a gitea spec names (codeberg
+included) (rehearsal B-M2)</td>
+<td>reproduced-host-fixture — REPRODUCED</td>
+<td>root-cause-found-with-evidence</td>
+</tr>
+<tr>
+<td>40</td>
+<td>Medium</td>
+<td>Obsolete (→ Fixed.md)</td>
+<td>Bug</td>
+<td>—</td>
+<td>CON-549 — run_all.sh counts rc 77 (SKIP) as FAIL while
+run_full_suite.sh reports SKIP (lander item C-2)</td>
+<td>none — UNREPRODUCED</td>
+<td>not-started</td>
+</tr>
+<tr>
+<td>41</td>
+<td>High</td>
+<td>Implemented (→ Fixed.md)</td>
+<td>Feature</td>
+<td>—</td>
+<td>CON-612 — Convergence program: pre-build and every later delivery
+step converge in about one run; delivery cycle of 2 to 3 days per
+deployment</td>
+<td>UNSET</td>
+<td>UNSET</td>
+</tr>
+<tr>
+<td>42</td>
+<td>Medium</td>
+<td>Implemented (→ Fixed.md)</td>
+<td>Feature</td>
+<td>—</td>
+<td>CON-613 — Real-time pull-request and Issue event watch across every
+supported forge</td>
+<td>UNSET</td>
+<td>UNSET</td>
+</tr>
+<tr>
+<td>43</td>
+<td>Medium</td>
+<td>Implemented (→ Fixed.md)</td>
+<td>Feature</td>
+<td>—</td>
+<td>CON-614 — Toolkit aliases as one system: cluster of Claude Toolkit
+aliases, Kimi Code and llmctl integration, and honest alias labels</td>
+<td>UNSET</td>
+<td>UNSET</td>
+</tr>
+<tr>
+<td>44</td>
+<td>—</td>
+<td>Completed (→ Fixed.md)</td>
+<td>Task</td>
+<td>—</td>
+<td>CON-630 — Record the duplicate badge tool in the discovery-channel
+ledger from the verifier seam</td>
+<td>UNSET</td>
+<td>UNSET</td>
+</tr>
+<tr>
+<td>45</td>
+<td>—</td>
+<td>Fixed (→ Fixed.md)</td>
+<td>Bug</td>
+<td>—</td>
+<td>CON-631 — env-read census is still red for two gates after CON-121
+was fixed</td>
+<td>UNSET</td>
+<td>UNSET</td>
+</tr>
+<tr>
+<td>46</td>
+<td>—</td>
+<td>Completed (→ Fixed.md)</td>
+<td>Task</td>
+<td>—</td>
+<td>CON-633 — Agent-label switch: the two guide updates lost in the
+reset are owed (11.4.18 doc sync)</td>
+<td>UNSET</td>
+<td>UNSET</td>
+</tr>
+</tbody>
+</table>
+</body>
+</html>

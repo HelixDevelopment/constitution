@@ -1,0 +1,942 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml">
+<head>
+  <meta charset="utf-8" />
+  <meta name="generator" content="pandoc 3.11" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes" />
+  <title>CONTINUATION</title>
+  <style>
+    /* Default styles provided by pandoc.
+    ** See https://pandoc.org/MANUAL.html#variables-for-html for config info.
+    */
+    html {
+      color: #1a1a1a;
+      background-color: #fdfdfd;
+    }
+    body {
+      margin: 0 auto;
+      max-width: 36em;
+      padding-left: 50px;
+      padding-right: 50px;
+      padding-top: 50px;
+      padding-bottom: 50px;
+      hyphens: auto;
+      overflow-wrap: break-word;
+      text-rendering: optimizeLegibility;
+      font-kerning: normal;
+    }
+    @media (max-width: 600px) {
+      body {
+        font-size: 0.9em;
+        padding: 12px;
+      }
+      h1 {
+        font-size: 1.8em;
+      }
+    }
+    @media print {
+      html {
+        background-color: white;
+      }
+      body {
+        background-color: transparent;
+        color: black;
+      }
+      p, h2, h3 {
+        orphans: 3;
+        widows: 3;
+      }
+      h2, h3, h4 {
+        page-break-after: avoid;
+      }
+    }
+    p {
+      margin: 1em 0;
+    }
+    a {
+      color: #1a1a1a;
+    }
+    a:visited {
+      color: #1a1a1a;
+    }
+    img {
+      max-width: 100%;
+    }
+    svg {
+      height: auto;
+      max-width: 100%;
+    }
+    h1, h2, h3, h4, h5, h6 {
+      margin-top: 1.4em;
+    }
+    h5, h6 {
+      font-size: 1em;
+      font-style: italic;
+    }
+    h6 {
+      font-weight: normal;
+    }
+    ol, ul {
+      padding-left: 1.7em;
+      margin-top: 1em;
+    }
+    li > ol, li > ul {
+      margin-top: 0;
+    }
+    blockquote {
+      margin: 1em 0 1em 1.7em;
+      padding-left: 1em;
+      border-left: 2px solid #e6e6e6;
+      color: #606060;
+    }
+    code {
+      white-space: pre-wrap;
+      font-family: Menlo, Monaco, Consolas, 'Lucida Console', monospace;
+      font-size: 85%;
+      margin: 0;
+      hyphens: manual;
+    }
+    pre {
+      margin: 1em 0;
+      overflow: auto;
+    }
+    pre code {
+      padding: 0;
+      overflow: visible;
+      overflow-wrap: normal;
+    }
+    .sourceCode {
+     background-color: transparent;
+     overflow: visible;
+    }
+    hr {
+      border: none;
+      border-top: 1px solid #1a1a1a;
+      height: 1px;
+      margin: 1em 0;
+    }
+    table {
+      margin: 1em 0;
+      border-collapse: collapse;
+      width: 100%;
+      overflow-x: auto;
+      display: block;
+      font-variant-numeric: lining-nums tabular-nums;
+    }
+    table caption {
+      margin-bottom: 0.75em;
+    }
+    tbody {
+      margin-top: 0.5em;
+      border-top: 1px solid #1a1a1a;
+      border-bottom: 1px solid #1a1a1a;
+    }
+    th {
+      border-top: 1px solid #1a1a1a;
+      padding: 0.25em 0.5em 0.25em 0.5em;
+    }
+    td {
+      padding: 0.125em 0.5em 0.25em 0.5em;
+    }
+    header {
+      margin-bottom: 4em;
+      text-align: center;
+    }
+    #TOC li {
+      list-style: none;
+    }
+    #TOC ul {
+      padding-left: 1.3em;
+    }
+    #TOC > ul {
+      padding-left: 0;
+    }
+    #TOC a:not(:hover) {
+      text-decoration: none;
+    }
+    span.smallcaps{font-variant: small-caps;}
+    div.columns{display: flex; gap: 1.5em;}
+    div.column{flex: auto;}
+    @media screen {
+    div.columns{gap: min(4vw, 1.5em);}
+    div.column{overflow-x: auto;}
+    }
+    div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+    /* The extra [class] is a hack that increases specificity enough to
+       override a similar rule in reveal.js */
+    ul.task-list[class]{list-style: none;}
+    ul.task-list li input[type="checkbox"] {
+      font-size: inherit;
+      width: 0.8em;
+      margin: 0 0.8em 0.2em -1.6em;
+      vertical-align: middle;
+    }
+    /* CSS for syntax highlighting */
+    html { -webkit-text-size-adjust: 100%; }
+    pre > code.sourceCode { white-space: pre; position: relative; }
+    pre > code.sourceCode > span { display: inline-block; line-height: 1.25; }
+    pre > code.sourceCode > span:empty { height: 1.2em; }
+    .sourceCode { overflow: visible; }
+    code.sourceCode > span { color: inherit; text-decoration: inherit; }
+    div.sourceCode { margin: 1em 0; }
+    pre.sourceCode { margin: 0; }
+    @media screen {
+    div.sourceCode { overflow: auto; }
+    }
+    @media print {
+    pre > code.sourceCode { white-space: pre-wrap; }
+    pre > code.sourceCode > span { text-indent: -5em; padding-left: 5em; }
+    }
+    pre.numberSource code
+      { counter-reset: source-line 0; }
+    pre.numberSource code > span
+      { position: relative; left: -4em; counter-increment: source-line; }
+    pre.numberSource code > span > a:first-child::before
+      { content: counter(source-line);
+        position: relative; left: -1em; text-align: right; vertical-align: baseline;
+        border: none; display: inline-block;
+        -webkit-touch-callout: none; -webkit-user-select: none;
+        -khtml-user-select: none; -moz-user-select: none;
+        -ms-user-select: none; user-select: none;
+        padding: 0 4px; width: 4em;
+        color: #aaaaaa;
+      }
+    pre.numberSource { margin-left: 3em; border-left: 1px solid #aaaaaa;  padding-left: 4px; }
+    div.sourceCode
+      {   }
+    @media screen {
+    pre > code.sourceCode > span > a:first-child::before { text-decoration: underline; }
+    }
+    code span.al { color: #ff0000; font-weight: bold; } /* Alert */
+    code span.an { color: #60a0b0; font-weight: bold; font-style: italic; } /* Annotation */
+    code span.at { color: #7d9029; } /* Attribute */
+    code span.bn { color: #40a070; } /* BaseN */
+    code span.bu { color: #008000; } /* BuiltIn */
+    code span.cf { color: #007020; font-weight: bold; } /* ControlFlow */
+    code span.ch { color: #4070a0; } /* Char */
+    code span.cn { color: #880000; } /* Constant */
+    code span.co { color: #60a0b0; font-style: italic; } /* Comment */
+    code span.cv { color: #60a0b0; font-weight: bold; font-style: italic; } /* CommentVar */
+    code span.do { color: #ba2121; font-style: italic; } /* Documentation */
+    code span.dt { color: #902000; } /* DataType */
+    code span.dv { color: #40a070; } /* DecVal */
+    code span.er { color: #ff0000; font-weight: bold; } /* Error */
+    code span.ex { } /* Extension */
+    code span.fl { color: #40a070; } /* Float */
+    code span.fu { color: #06287e; } /* Function */
+    code span.im { color: #008000; font-weight: bold; } /* Import */
+    code span.in { color: #60a0b0; font-weight: bold; font-style: italic; } /* Information */
+    code span.kw { color: #007020; font-weight: bold; } /* Keyword */
+    code span.op { color: #666666; } /* Operator */
+    code span.ot { color: #007020; } /* Other */
+    code span.pp { color: #bc7a00; } /* Preprocessor */
+    code span.sc { color: #4070a0; } /* SpecialChar */
+    code span.ss { color: #bb6688; } /* SpecialString */
+    code span.st { color: #4070a0; } /* String */
+    code span.va { color: #19177c; } /* Variable */
+    code span.vs { color: #4070a0; } /* VerbatimString */
+    code span.wa { color: #60a0b0; font-weight: bold; font-style: italic; } /* Warning */
+  </style>
+</head>
+<body>
+<header id="title-block-header">
+<h1 class="title">CONTINUATION</h1>
+</header>
+<h1
+id="continuation-resume-point-for-a-fresh-session-type-just-continue">CONTINUATION
+— resume point for a fresh session (type just:
+<code>continue</code>)</h1>
+<table>
+<colgroup>
+<col style="width: 50%" />
+<col style="width: 50%" />
+</colgroup>
+<thead>
+<tr>
+<th>Field</th>
+<th>Value</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Revision</td>
+<td>10</td>
+</tr>
+<tr>
+<td>Last modified</td>
+<td>2026-12-04T12:36:00Z</td>
+</tr>
+<tr>
+<td>Status</td>
+<td>active</td>
+</tr>
+<tr>
+<td>Mandates</td>
+<td>§12.10 continuation, §11.4.131 session-resumption</td>
+</tr>
+<tr>
+<td>Supersedes</td>
+<td>Revision 7 header (2026-12-03 22:29 UTC), whose <code>main</code>
+claim (<code>101ea690</code>) was 166 commits behind HEAD when this
+revision was written</td>
+</tr>
+</tbody>
+</table>
+<h2 id="read-this-first">READ THIS FIRST</h2>
+<p><strong>Every fact in CURRENT STATE was measured with the command
+printed beside it, at 2026-12-04T12:33Z.</strong> Everything under
+HISTORY is a dated record kept for the decision trail; a commit hash
+quoted there is that cycle’s hash and <strong>must not</strong> be
+treated as the current tree. If this file and
+<code>git rev-parse HEAD</code> disagree, the command wins (§11.4.6) —
+and this file is then stale and must be regenerated, not trusted.</p>
+<p>This header was written by hand during a full rewrite of this
+document. <code>scripts/doc_revision_bump.sh</code> exists (a §11.4.44
+forwarder to <code>scripts/testing/doc_revision_bump.sh</code>) and
+recognises this table form; it was deliberately <strong>not</strong> run
+afterwards, because it would fight the timestamp written above.</p>
+<h2 id="current-state">CURRENT STATE</h2>
+<table>
+<colgroup>
+<col style="width: 33%" />
+<col style="width: 33%" />
+<col style="width: 33%" />
+</colgroup>
+<thead>
+<tr>
+<th>Fact</th>
+<th>Value</th>
+<th>Command that produced it</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Branch</td>
+<td><code>main</code></td>
+<td><code>git branch --show-current</code></td>
+</tr>
+<tr>
+<td>HEAD</td>
+<td><code>d00e1eab2e00b86f9a380f246348ee8e7f5bde57</code></td>
+<td><code>git rev-parse HEAD</code></td>
+</tr>
+<tr>
+<td>HEAD (short)</td>
+<td><code>d00e1eab</code></td>
+<td><code>git rev-parse --short HEAD</code></td>
+</tr>
+<tr>
+<td>Newest tags</td>
+<td><code>v1.0.0</code>, <code>helixconstitution-v73.6</code>,
+<code>helixconstitution-v73.5</code>,
+<code>helixconstitution-v73.4</code>,
+<code>helixconstitution-v73.3</code></td>
+<td><code>git tag --sort=-v:refname \| head -5</code></td>
+</tr>
+<tr>
+<td>Latest release</td>
+<td><code>helixconstitution-v73.6</code> — annotated tag object
+<code>94be1545</code>, tagging commit <code>553e82cc</code></td>
+<td><code>git cat-file -t helixconstitution-v73.6</code>,
+<code>git rev-parse 'helixconstitution-v73.6^{commit}'</code>,
+<code>git show-ref --tags</code></td>
+</tr>
+<tr>
+<td>Open release candidate</td>
+<td><code>helixconstitution-v73.7</code> (cycle opened by
+<code>df372fc9</code>)</td>
+<td><code>git log --oneline -25</code></td>
+</tr>
+</tbody>
+</table>
+<h3 id="release-state-of-helixconstitution-v73.6">Release state of
+<code>helixconstitution-v73.6</code></h3>
+<p>Two independent readings are given because they answer different
+questions: what the release engine recorded when it published, and what
+the platform answers <strong>now</strong> to a read-only request from
+this host. The second is stronger; it is also subject to authentication,
+which is stated where it applies.</p>
+<table>
+<colgroup>
+<col style="width: 33%" />
+<col style="width: 33%" />
+<col style="width: 33%" />
+</colgroup>
+<thead>
+<tr>
+<th>Target</th>
+<th>Recorded at release</th>
+<th>Re-checked 2026-12-04T12:33Z (read-only)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>github:HelixDevelopment/constitution</code></td>
+<td>PASS (<code>gh</code>), <code>22c7aed0</code></td>
+<td><strong>200</strong> —
+<code>curl -sL https://api.github.com/repos/HelixDevelopment/constitution/releases/tags/helixconstitution-v73.6</code></td>
+</tr>
+<tr>
+<td><code>github:HelixDevelopment/HelixConstitution</code> (old
+name)</td>
+<td>PASS (<code>gh</code>), <code>22c7aed0</code></td>
+<td><strong>200</strong> via the API’s own redirect to repository id
+<code>1238419173</code></td>
+</tr>
+<tr>
+<td><code>github:vasic-digital/HelixConstitution</code></td>
+<td>PASS (<code>gh</code>), <code>22c7aed0</code></td>
+<td><strong>404</strong> unauthenticated <strong>and</strong> 404 with
+the org token → <code>UNCONFIRMED:</code> whether the release exists
+there or the repository moved/was renamed</td>
+</tr>
+<tr>
+<td><code>gitlab:helixdevelopment1/helixconstitution</code></td>
+<td>PASS (HTTP 201), <code>df372fc9</code></td>
+<td><strong>200</strong></td>
+</tr>
+<tr>
+<td><code>gitlab:vasic-digital/HelixConstitution</code></td>
+<td>PASS (HTTP 201), <code>df372fc9</code></td>
+<td><strong>200</strong></td>
+</tr>
+<tr>
+<td><code>codeberg</code>
+(<code>HelixDevelopment/constitution</code>)</td>
+<td>PASS (HTTP 201), <code>df372fc9</code></td>
+<td><strong>200</strong></td>
+</tr>
+<tr>
+<td><code>m3w</code> (<code>git.m3w.org/Helix/constitution</code>)</td>
+<td>PASS (HTTP 201), <code>df372fc9</code></td>
+<td><strong>403</strong> unauthenticated — the forge requires auth for
+its API, so the current state is <code>UNCONFIRMED:</code> from
+here</td>
+</tr>
+<tr>
+<td><code>gitflic:helixdevelopment/helixconstitution</code></td>
+<td>FAIL 422 at <code>12:20:27Z</code>, then <strong>PASS (HTTP
+200)</strong> at <code>12:22:40Z</code> after the payload fix
+(<code>a5979c27</code>)</td>
+<td><strong>403</strong> unauthenticated — <code>UNCONFIRMED:</code>
+from here, but the engine’s own 200 is recorded</td>
+</tr>
+<tr>
+<td><code>gitverse:helixdevelopment/HelixConstitution</code></td>
+<td>FAIL — gateway refusal</td>
+<td><strong>415</strong> re-measured today, unauthenticated:
+<code>curl https://api.gitverse.ru/repos/helixdevelopment/HelixConstitution/releases/tags/helixconstitution-v73.6</code>.
+The <code>d00e1eab</code> commit message records 415 to every request
+shape, with and without credentials — <strong>not a token
+problem</strong></td>
+</tr>
+</tbody>
+</table>
+<p>Recorded evidence lives in
+<code>docs/qa/releases/helixconstitution-v73.6.md</code> and in the
+publish-evidence commits <code>df372fc9</code>, <code>22c7aed0</code>,
+<code>6a52e411</code>, <code>a5979c27</code> (the report was rewritten
+once per attempt, so its HEAD version shows only the last
+<code>--publish-only</code> run against GitFlic — the per-attempt states
+above are read from each commit’s own copy of that file).</p>
+<h3 id="what-the-last-cycles-actually-did-git-log---oneline--25">What
+the last cycles actually did (<code>git log --oneline -25</code>)</h3>
+<ol type="1">
+<li><strong>The release engine was built, reviewed and then proven by
+releasing.</strong> <code>b1d54317</code> landed one command for every
+project — a project-agnostic engine
+(<code>scripts/release/release_all.sh</code>) behind a per-project shim
+(<code>scripts/release.sh</code>, a symlink), plus the
+<code>/release</code> command, the interactive consent gate that lists
+every platform before it publishes, and fallbacks for absent
+<code>gh</code>/<code>glab</code>. <code>cfefe817</code> closed a full
+independent review: one blocking, six important, eight minor findings.
+<code>43be4afb</code>, <code>4fc7b895</code> (<code>--platforms</code>
+filter and <code>--publish-only</code>, so one platform can be
+re-published without cutting a new tag), <code>fc5d5bb7</code> (real
+GitFlic publishing against <code>api.gitflic.ru</code>),
+<code>bce69b4c</code> (GitVerse implemented to its real contract),
+<code>5456f1c5</code> (the tagger requires the tag heading first —
+CHANGELOG surgery as a tested tool) and <code>afdc785b</code> (the
+PREPARE phase called tools with flags they do not take — found by
+running it) followed.</li>
+<li><strong><code>helixconstitution-v73.6</code> was then released for
+real and the real run found four publisher defects no dry run had
+shown</strong> — <code>d00e1eab</code>: GitHub’s 125 000-character
+release-body limit (bodies now capped at 100 000 with a pointer to the
+CHANGELOG), GitHub’s 307 redirect on the renamed repository (curl now
+follows redirects), a GitFlic payload file that was silently EMPTY
+because a hardcoded <code>/tmp</code> path survived an earlier edit
+(written via stdout now), GitFlic’s own <code>description</code> cap
+(8000 characters, measured), and a GitVerse 422 that was being
+mis-reported as “already exists” (now only 409, or a 422 whose body says
+already/exists, is a skip). Also <code>PUSH_REMOTES</code>: URL
+comparison cannot detect a GitHub rename. The engine reports
+<code>RELEASE PARTIAL</code> while any platform fails — never
+<code>COMPLETE</code>.</li>
+<li><strong>Earlier in the same stretch</strong>: <code>73db7ecc</code>
+paired <code>CM-ESCAPE-RATCHET</code> with a real mutation test and
+stopped the suite from failing on harness noise; <code>57265650</code>
+filed CON-637; <code>3f5eede4</code> released
+<code>helixconstitution-v73.5</code> as a PROVISIONAL pre-release with
+that status stated in its changelog; <code>73f42154</code> recorded the
+measured v73.5 publication.</li>
+</ol>
+<h3 id="outstanding-work-counted-not-remembered">Outstanding work —
+counted, not remembered</h3>
+<table>
+<colgroup>
+<col style="width: 33%" />
+<col style="width: 33%" />
+<col style="width: 33%" />
+</colgroup>
+<thead>
+<tr>
+<th>Source</th>
+<th>Count</th>
+<th>Command</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>docs/Issues.md</code> items</td>
+<td><strong>556</strong></td>
+<td><code>grep -c '^## ' docs/Issues.md</code></td>
+</tr>
+<tr>
+<td>— <code>Queued</code></td>
+<td><strong>495</strong></td>
+<td><code>grep '^\*\*Status:\*\*' docs/Issues.md \| sed 's/.*Status:\*\* *//' \| sort \| uniq -c</code></td>
+</tr>
+<tr>
+<td>— <code>In progress</code></td>
+<td><strong>41</strong></td>
+<td>same</td>
+</tr>
+<tr>
+<td>— <code>Ready for testing</code></td>
+<td><strong>18</strong></td>
+<td>same</td>
+</tr>
+<tr>
+<td>— <code>Operator-blocked</code></td>
+<td><strong>2</strong></td>
+<td>same</td>
+</tr>
+<tr>
+<td><code>docs/Fixed.md</code> closed items</td>
+<td><strong>46</strong></td>
+<td><code>grep -c '^## ' docs/Fixed.md</code></td>
+</tr>
+</tbody>
+</table>
+<p><code>docs/jev/MASTER_TODO.md</code> is <strong>Revision 1,
+2026-12-01</strong> — the older Jev activation plan (“the decision layer
+is actively used (TypeSafe primary), calibrated, reported,
+token-saving”). Its two <code>Backlog</code> tables are <strong>empty at
+HEAD</strong> and its <code>Log</code> holds one 2026-12-01 line plus
+the 2026-12-04 cycle narrative, whose worktree rows
+(<code>feat/setup-sh</code>, <code>feat/update-sh</code>,
+<code>task/j09b-resolver-parity</code>) are recorded as landed elsewhere
+in the log. So MASTER_TODO contributes no countable backlog; the live
+backlog is <code>docs/Issues.md</code>. <code>UNCONFIRMED:</code>
+whether the M-series goal in that file is still the active one.</p>
+<h3 id="known-blockers-stated-honestly">Known blockers (stated
+honestly)</h3>
+<ul>
+<li><strong>GitVerse</strong> refuses every publish request at its
+gateway with HTTP 415, re-measured today. Not a token problem (the
+release commit records the same 415 with and without credentials). The
+platform is reported as a FAIL in every release report until its gateway
+accepts the request shape.</li>
+<li><strong>Two <code>Operator-blocked</code> items</strong>, both
+waiting on a rostered human, not on an agent: <code>CON-091</code> (two
+orphan reference copies under <code>scripts/fastcycle/lib/</code>
+diverge from the copies the test uses — awaiting operator decision O2)
+and <code>CON-263</code> (accept two excluded-lock rows).</li>
+<li><strong><code>REVIEW-OWED</code> reviews are still owed.</strong>
+<code>git log -80 --format='%B' | grep -c REVIEW-OWED</code> =
+<strong>12</strong>. The HISTORY sections record why (decision D20
+banned the claude-native aliases that §11.4.209 requires for Opus-xhigh
+review); <strong><code>UNCONFIRMED:</code> whether D20 is still in
+force</strong> — confirm with the operator before concluding reviews can
+or cannot run.</li>
+<li><strong>GitHub organisation token policy.</strong> A read-only
+<code>gh api</code> call against the <code>HelixDevelopment</code>
+organisation returns HTTP <strong>403</strong>: “forbids access via a
+fine-grained personal access tokens if the token’s lifetime is greater
+than 366 days”. Unauthenticated reads of public endpoints work (200
+above); <code>gh</code>-mediated work does not until the token lifetime
+is shortened or a classic token is installed.</li>
+<li><strong>Host at write time</strong> (<code>df -h /</code>,
+<code>free -g</code>, <code>nproc</code>): <code>/</code> 1.8 T with
+<strong>440 G free (75% used)</strong>, <strong>16</strong> cores,
+<strong>12 G</strong> memory available of 30 G. Disk-heavy suites run
+one at a time.</li>
+</ul>
+<h2
+id="resumption-checklist-run-these-before-acting-on-anything-above">RESUMPTION
+CHECKLIST — run these before acting on anything above</h2>
+<div class="sourceCode" id="cb1"><pre
+class="sourceCode bash"><code class="sourceCode bash"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="bu">cd</span> /home/milosvasic/Projects/constitution</span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a><span class="fu">git</span> fetch <span class="at">--all</span> <span class="at">--prune</span>                                   <span class="co"># §11.4.37: fetch before any edit</span></span>
+<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a><span class="fu">git</span> log <span class="at">--oneline</span> HEAD..@{u}                              <span class="co"># empty = no upstream work to integrate</span></span>
+<span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a><span class="fu">git</span> rev-parse HEAD <span class="kw">&amp;&amp;</span> <span class="fu">git</span> branch <span class="at">--show-current</span></span>
+<span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a><span class="fu">git</span> tag <span class="at">--sort</span><span class="op">=</span>-v:refname <span class="kw">|</span> <span class="fu">head</span> <span class="at">-3</span></span>
+<span id="cb1-6"><a href="#cb1-6" aria-hidden="true" tabindex="-1"></a><span class="fu">bash</span> scripts/run_full_suite.sh <span class="at">--verify-manifest</span>          <span class="co"># must print RESULT: MANIFEST-OK</span></span>
+<span id="cb1-7"><a href="#cb1-7" aria-hidden="true" tabindex="-1"></a><span class="fu">bash</span> scripts/release.sh <span class="at">--help</span>                            <span class="co"># the supported release path and every flag</span></span>
+<span id="cb1-8"><a href="#cb1-8" aria-hidden="true" tabindex="-1"></a><span class="fu">grep</span> <span class="st">&#39;^\*\*Status:\*\*&#39;</span> docs/Issues.md <span class="kw">|</span> <span class="fu">sed</span> <span class="st">&#39;s/.*Status:\*\* *//&#39;</span> <span class="kw">|</span> <span class="fu">sort</span> <span class="kw">|</span> <span class="fu">uniq</span> <span class="at">-c</span></span></code></pre></div>
+<p>Last measured state of that suite check (2026-12-04T12:31Z):
+<code>census: go/entry=5 js/entry=1 js/excluded=5 py/entry=32 py/excluded=49 py/fixture=22 py/member=37 runall/entry=12 sh/entry=435 sh/excluded=34 sh/fixture=118 sh/member=383 total=1133</code>
+then <strong><code>RESULT: MANIFEST-OK</code></strong>. It does
+<strong>not</strong> refuse on an excluded-set diff any more; the
+roster-accept step the older revisions describe is no longer the blocker
+(see <code>docs/qa/release-runbook.md</code>).</p>
+<hr />
+<h2
+id="history-dated-records-kept-for-the-decision-trail-not-current-state">HISTORY
+— dated records, kept for the decision trail, NOT current state</h2>
+<blockquote>
+<p>Everything below this line was written during earlier cycles. The
+hashes, counts and blocker lists in it are that cycle’s, not today’s.
+Read it for <em>why</em> decisions were taken (D17–D27, the alias ban,
+the toolkit snapshot), never for <em>what is true now</em>.</p>
+</blockquote>
+<h2 id="history-revision-7-body-2026-12-03-2229-utc-superseded">HISTORY
+— Revision 7 body (2026-12-03 22:29 UTC; superseded)</h2>
+<h3 id="restart-note-read-first">RESTART NOTE (read first)</h3>
+<p>The Pi extension
+<code>~/.pi/agent/extensions/pi-constitution.ts</code> was FIXED on
+2026-12-03 ~16:40 and is byte-identical to
+<code>plugins/pi-constitution/pi-constitution.ts</code> (md5
+<code>77d0da36…</code>). A Pi session started BEFORE that time runs the
+OLD in-memory module and still shows the false “Constitution submodule
+missing … Proceed anyway (risking governance drift)?” prompt.
+<strong>Restart Pi; the correct line afterwards is
+<code>Constitution: self (canonical root at /home/milosvasic/Projects/constitution)</code>
+with no prompt.</strong> Evidence:
+<code>plugins/pi-constitution/detect.test.mjs</code> = 11/11 PASS,
+including case <code>i</code> that reproduces the exact production
+failure (git probe returns null → state must stay <code>self</code>,
+<code>gitRootSource=.git-entry</code>).</p>
+<h3 id="operator-constraint-in-force">OPERATOR CONSTRAINT IN FORCE</h3>
+<p><strong>D20 (verbatim):</strong> “Do not trigger or use any of Claude
+Toolkit claude native aliases (claude1, claude2, claude3, claude4,
+claude5) since we are using them now heavily on different project(s)
+!!!” — all such workers were terminated 16:04;
+<code>~/.cache/jev-safety/{run_worker,launch}.sh</code> are renamed
+<code>*.DISABLED-claude-aliases-forbidden</code>. Consequence: the
+mandatory independent Opus/Sonnet reviews (§11.4.209) CANNOT run until
+the operator lifts the ban or quota frees (claude1 was at 0.96 seven-day
+utilization, reset ≈ 2026-12-08 05:00 UTC). Items needing a review park
+as REVIEW-OWED — never reported done.</p>
+<h3 id="state-at-write-time-rev-7">State at write time (rev 7)</h3>
+<ul>
+<li><code>main</code> = <strong>101ea690</strong>, ff-landed, and
+<strong>all 9 upstreams read CURRENT</strong>
+(<code>scripts/sync/push_all_upstreams.sh --apply</code> →
+<code>RESULT: every upstream carries the sha -- exit 0</code>). Upstream
+PR #51 (<code>docs/requests/constitution_requests.md</code>, items
+CON-600..628) is merged in; <code>docs/workable_items.db</code> resolved
+to the upstream copy (593 items, integrity ok, max CON-628).</li>
+<li>Landed that cycle (4 commits + merge, all PROVISIONAL-labelled):
+<ol type="1">
+<li><code>3f70f795</code> temp-hygiene (CON-616/617/622) — subshell-safe
+registration, <code>$BASHPID</code> re-raise, caller-trap chaining,
+three-part leak oracle, sweep guard.</li>
+<li><code>1d8d6088</code> Jev bundle round-2 fixes (CON-600/602/604/607)
+— one calibration-state schema + contract test, shared row selection,
+bounded hook path, honest live test, rank precedence, OpenRouter
+key/base guard, unguarded <code>rm -rf</code> loop in
+<code>tests/jev/lib_assert.sh</code>.</li>
+<li><code>c862ed32</code> governance self-detection (CON-624) —
+extension + shared resolver + runtime-derived pointer +
+<code>pi_ran</code> crash-vs-timeout + manifest gate refuses a
+non-roster acceptor.</li>
+<li><code>75677692</code> cycle docs (DECISIONS D17..D21, MASTER_TODO
+wave results).</li>
+</ol></li>
+<li>Worktrees (NOT landed at that time; their own branches):
+<code>~/.cache/claude-tmp/wt-setup</code> (<code>feat/setup-sh</code>,
+round-4 commits) and <code>wt-update</code>
+(<code>feat/update-sh</code>, round-3 commits).
+<code>wt-basegates</code> (<code>fix/base-gates</code>) was
+GO-with-follow-ups from round 1.</li>
+<li><code>submodules/claude_toolkit</code>: 48 uncommitted paths (J-09b
+resolver + the MCP raw-state-to-hosted parity fix T2, RED→GREEN 52/0
+verified by the killed worker before it stopped). <strong>Not committed,
+not reviewed, pointer unchanged.</strong> Snapshot exists at
+<code>/mnt/DATA7TB/helix-work/evidence/toolkit-wip2-*.tgz</code>.</li>
+</ul>
+<h3 id="in-flight-at-write-time-rev-7">In flight at write time (rev
+7)</h3>
+<ol type="1">
+<li>Suite-manifest regeneration + <code>--verify-manifest</code> +
+<code>CM-FULL-SUITE-MANIFEST-COMPLETE</code> (writes only
+<code>config/full_suite_manifest.tsv</code>).</li>
+<li>tmp-leak ROUND 4 structural fix (S-1…S-6, renamed-interpreter
+blindness, guard-SIGKILL, T1 precision, RM-D) in
+<code>scripts/lib/tmp_run_dir.sh</code> + <code>tests/lib/*</code>.</li>
+<li><code>update.sh</code> round-3 verification (R2-1 assume-unchanged
+data loss; R2-2 fail-open walk) in <code>wt-update</code>.</li>
+<li><code>setup.sh</code> round-4 verification (C1 critical rollback
+data loss; I1 identity on incoming content; I2 dangling marker; I3
+orphan gitlink; I4 codegraph false “finished”) in
+<code>wt-setup</code>.</li>
+</ol>
+<h3 id="owed-at-write-time-rev-7-in-priority-order">Owed at write time
+(rev 7), in priority order</h3>
+<ol type="1">
+<li>Collect the four agents’ evidence; commit the manifest change;
+commit the tmp-leak round 4; land the two worktrees only after their
+verification passes.</li>
+<li><strong>Commit the claude_toolkit J-09b work</strong> (48 paths)
+once a review is possible — or commit it as a PROVISIONAL branch commit
+purely to stop loss, without landing it on its <code>main</code>.</li>
+<li>Reviews owed (§11.4.209 blocked by D20): bundle round 2, tmp-leak
+round 4/5, base-gates round 3, update round 4, setup round 5, toolkit
+J-09b round 1.</li>
+<li>Then: J-15 (<code>update.sh</code>/<code>setup.sh</code> post-update
+codegraph+lumen SYNC, user-space pinned installs,
+<code>HELIX_WORK_DIR</code>/<code>HELIX_TOOLS_DIR</code> path
+configuration per D17), live acceptance on a COPY of
+<code>/mnt/DATA1TB/projects/naked_but</code>, §11.4.40 full-suite
+retest, then the release tag <code>helixconstitution-v73.5</code>
+(decimal carry from v73.4) with the provisional labelling of
+§11.4.290(G).</li>
+<li>Backlog then: 593 workable items — 492 Queued, 57 In progress, 30
+Ready for testing.</li>
+</ol>
+<h3 id="host-facts-rev-7">Host facts (rev 7)</h3>
+<p><code>/</code> was at 100% (893M free) at 11:12 and at ~70% (≈470G
+free) at 17:00 that day after the reclamation pass; all agent working
+data lived under <code>/mnt/DATA7TB/helix-work/</code>. Host load ~66
+during the cycle (Lumen bulk index kept running by D13). Disk-heavy
+suites must run one at a time.</p>
+<h2
+id="history-rev-7-addendum-2026-12-03-1810-utc-state-after-the-verification-wave">HISTORY
+— REV 7 ADDENDUM, 2026-12-03 18:10 UTC (state after the verification
+wave)</h2>
+<ul>
+<li><code>main</code> = <strong>669614e9</strong>, all 9 upstreams
+CURRENT
+(<code>RESULT: every upstream carries the sha -- exit 0</code>).</li>
+<li>Also landed since rev 6: <code>6dc28dc7</code> manifest census
+1079→1114 rows (+35, −0, 0 dup, guide resynced); <code>6d62aa1b</code>
+pi-constitution detection now uses <code>node:fs</code> instead of
+<code>pi.exec("test"/"grep"/"readlink")</code> (a gated/failed probe
+used to produce the false “submodule missing” prompt);
+<code>669614e9</code> temp-hygiene round-4 test precision (no_leak 8/0,
+sweep guard 66/0).</li>
+<li><code>--verify-manifest</code> then exited 3 on ONE problem only:
+the excluded-set lock diff (<code>tests/jev_live/lib.sh</code>,
+<code>tests/jev_live/run_matrix.sh</code>,
+<code>tests/pi-constitution/lib.sh</code>). Accepting an excluded-set
+change is a <strong>rostered human</strong> act (§11.4.240 / D5) and was
+deliberately NOT forged. <em>(No longer the state of the tool — see
+CURRENT STATE.)</em></li>
+<li><strong><code>setup.sh</code> round-4 VERIFIED (independent agent,
+machine evidence)</strong>: C1 PASS (a bad <code>--ref</code> now
+refuses BEFORE <code>git submodule add</code>, so the pre-existing
+repo’s committed + uncommitted files survive; exit 3,
+<code>.gitmodules</code> absent), I1 PASS (foreign content never has its
+script executed; exit 3 and undone), I2 PASS (a block whose
+<code>@</code> pointer dangles is replaced), I3 PASS (standalone clone
+updated but its gitlink NOT staged), I4 PASS-with-residual
+(<code>--wait</code>, honest “not verified”, no concurrent lumen index;
+residual: no capability probe of the writer’s <code>--wait</code>, and
+the failure message omits exits 2/4). Suite
+<code>tests/install/test_setup_script.sh</code> = 570 PASS / 2 FAIL on
+BOTH runs; both failures are t22 running the REAL hook installer, whose
+<code>post_update_hook.sh</code> fails three gates that already fail in
+that worktree (<code>CM-HELIX-DEPS-MANIFEST-PRESENT</code> BLIND,
+<code>CM-PR-DELIVERY-ACCOUNT-NAME-FREE</code> at
+<code>CHANGELOG.md:17</code>,
+<code>CM-FULL-SUITE-MANIFEST-COMPLETE</code>); round 4 touched none of
+them
+(<code>git diff --name-only 17f2f9a0..HEAD -- scripts/gates config/full_suite_manifest.tsv CHANGELOG.md</code>
+→ 0 lines). Setup correctly reports FAILED/exit 5.</li>
+<li><strong>claude_toolkit</strong>: J-09b committed on branch
+<code>task/j09b-resolver-parity</code> (<strong>a49fba1</strong>, 48
+files) to stop loss; the parent gitlink is deliberately NOT bumped (the
+commit is not on the toolkit’s <code>main</code> and must not be pointed
+at until it lands there).</li>
+<li><strong>Known workaround, remove after restart</strong>:
+<code>submodules/constitution/</code> exists as an EMPTY placeholder
+(only <code>README.md</code>, locally ignored via
+<code>.git/info/exclude</code>) so the OLD in-memory extension in an
+already-running Pi session stops prompting. It holds no checkout and no
+governance files. Delete it once every session runs the fixed extension:
+<code>rm -rf "${PWD:?}/submodules/constitution"</code>.</li>
+</ul>
+<h2
+id="history-rev-8-2026-12-03-1920-utc-autonomous-overnight-mode-operator-afk">HISTORY
+— REV 8, 2026-12-03 19:20 UTC (autonomous overnight mode, operator
+AFK)</h2>
+<p><code>main</code> = <strong>d610a578</strong>, all 9 upstreams
+CURRENT. Nothing uncommitted except two test files owned by a running
+agent (<code>scripts/fastcycle/tests/test_consumer_required_*.sh</code>
+— the harness-precondition fixer).</p>
+<h3 id="landed-since-rev-7">Landed since rev 7</h3>
+<ul>
+<li><code>54132152</code> <strong>toolkit J-09b pinned</strong> —
+submodule <code>main</code> = <code>0f2101c</code>, verified identical
+on all FOUR of its upstreams; the change is the one shared endpoint/key
+resolution contract + MCP skeleton parity.</li>
+<li><code>dc04a773</code> <strong>base gates landed</strong>
+(account-name-free, manifest census 1114) including
+<code>69c16f5f</code> census rows for that day’s new tests + guide
+resync; pushed after the agent’s merge (it had not published).</li>
+<li><code>a06ba5f9</code> <strong>summary generators</strong>
+(§11.4.12/.53/.60) + <code>sync_issues_docs.sh</code> + 13/13
+tests.</li>
+<li><code>e85aaee1</code> + <code>d3158063</code> <strong>12 workable
+items closed</strong> with evidence (9 Tasks, 3 Bugs with full §11.4.294
+records; the engine refused the Bug closures twice until
+<code>env</code>+<code>signature</code> were real). Ready-for-testing
+30→18.</li>
+<li><code>d610a578</code> <strong>D17 wired into a real
+consumer</strong> — <code>generate_summaries.sh</code> now resolves the
+work root via <code>helix_work_dir.sh</code> when <code>TMPDIR</code> is
+unset (proved with <code>env -u TMPDIR … --check</code> rc 0).</li>
+</ul>
+<h3 id="owed-at-rev-8-in-priority-order">Owed at rev 8, in priority
+order</h3>
+<ol type="1">
+<li><code>a85bc807</code> setup.sh review+merge was STILL RUNNING (91+
+min; the 570-test suite on a loaded host). Its verification already
+stood: C1 data-loss guard PASS, I1/I2/I3 PASS, I4 PASS with 2
+residuals.</li>
+<li><code>4f585ccc</code> update.sh review+merge (R2-1/R2-2 verified
+PASS; RM1/RM5/RM6 killed) — awaiting its verdict.</li>
+<li><code>7ce76d25</code> harness precondition → unblocks CON-183,
+CON-184, CON-224.</li>
+<li><code>42f712a1</code> CON-627 (2 gates with no seam) + CON-628 (4
+UNCONFIRMED rows) — docs only.</li>
+<li><code>05a90371</code> toolkit skeleton-parity FAIL-CLOSED (a mutant
+leaked raw state to a hosted origin while green).</li>
+<li><code>68496b83</code> CON-618 label switch, <strong>default
+OFF</strong> so the canon shape is untouched; flipping needs an operator
+amendment to §11.4.182 ext (8) — a proposal doc is part of that
+deliverable.</li>
+<li>Then: §11.4.40 full-suite retest →
+<code>helixconstitution-v73.5</code>.</li>
+</ol>
+<h3 id="needed-the-operator-at-rev-8-as-recorded-then">Needed the
+OPERATOR at rev 8 (as recorded then)</h3>
+<ul>
+<li><code>gh</code> PR creation blocked org-wide by the
+fine-grained-token lifetime policy (&gt;366 d) → every landing records
+<code>PR OWED</code>. Unblock: shorten that token, or install a classic
+token.</li>
+<li>Rostered <code>--accept-excluded-change &lt;id&gt;</code> for the 3
+helper files (excluded-set lock).</li>
+<li>CON-615: §12.9 is cited 4× in <code>Constitution.md</code> with NO
+heading — authoring the missing rule is an operator act; only a proposal
+may be produced autonomously.</li>
+<li>CON-602/606/613/614/625/626 per the intake report’s “Needs the
+OPERATOR” list.</li>
+</ul>
+<h2
+id="history-rev-9-2026-12-04-0040-utc-overnight-cycle-second-stretch">HISTORY
+— REV 9, 2026-12-04 00:40 UTC (overnight cycle, second stretch)</h2>
+<p><code>main</code> = <strong>4c46a50e</strong>, <strong>all 9
+upstreams CURRENT</strong>. Backlog: <strong>598 items</strong>,
+<code>validate: OK</code>. Nothing uncommitted except work owned by
+three running agents (two bug-audit batches and the env-read/ledger
+job).</p>
+<h3 id="landed-since-rev-8-the-release-was-then-code-complete">Landed
+since rev 8 — the release was then code-complete</h3>
+<ul>
+<li><strong>The bootstrap trio is done and on
+<code>main</code></strong>: <code>scripts/update.sh</code>
+(<code>f0fcc609</code>), <code>scripts/setup.sh</code> +
+<code>scripts/install.sh</code> (<code>7503b594</code>). Both reviews
+reproduced a data-loss defect first: update.sh destroyed an uncommitted
+edit to an <code>assume-unchanged</code> file while printing “local
+changes kept”; setup.sh deleted a pre-existing repository (committed AND
+untracked files) on a bad <code>--ref</code>. Proofs:
+<code>docs/qa/update-rev3/</code>,
+<code>docs/qa/setup-rev4/</code>.</li>
+<li><code>90747ade</code> <strong>sync_issues_docs stage 1 was
+dead</strong> — it called
+<code>workable-items sync db-to-md --out-dir</code>, a flag that
+subcommand does not have, so the whole §11.4.12/.53/.60 chain never
+reached the summaries. Fixed, plus a contract guard that asks the REAL
+binary (a stubbed engine cannot catch a flag-contract defect), mutation
+killed.</li>
+<li><code>f281d0f3</code> README <strong>doc-link table</strong>
+generated from each document’s own revision header (§11.4.57/.212).</li>
+<li><code>4c46a50e</code> <strong>§11.4.44 headers on Issues.md and
+Fixed.md</strong> — parser-safe and generator-preserved (both proved on
+copies first). <code>update_readme_doc_links.sh --check</code> became rc
+0 for the first time.</li>
+<li><code>0bde982a</code> <strong>CON-618 model-segment switch, DEFAULT
+OFF</strong> (canon shape untouched; flipping is an operator
+amendment).</li>
+<li><code>fa638396</code> <strong>my duplicate badge tool
+deleted</strong> and its premise retracted (D25) —
+<code>scripts/badges/compute_badges.sh</code> already existed and is
+what <code>CM-BADGE-SELF-VALIDATED</code> validates.</li>
+<li><code>5f5f4c54</code>…<code>276b7137</code>
+<strong><code>doc_revision_bump.sh</code></strong> (the §11.4.44 script
+the canon names and this repo never had), the <strong>§11.4.261
+zero-findings sweep + ratchet</strong> (was “artifact missing”, now
+PASS), the <strong>engine CON-313</strong> evidence-chain fix, and the
+canonical <strong>badge-computer metric test</strong> (52/0, lethal
+mutant).</li>
+<li><code>3f23df86</code> setup.sh residuals; <code>3b277436</code>
+fastcycle mutation precondition (full sweep <strong>46/46 killed,
+RC=0</strong>).</li>
+<li><code>5d31d82d</code> <strong>v73.5 changelog</strong> (142 commits,
+grouped, with a corrections/limits section); <code>6ba254e6</code>
+nine-item bug audit (<strong>7 closed</strong>, 2 held at
+Ready-for-testing because §11.4.292 forbids VERIFIED closure on an
+unreproduced record); <code>2a79f0be</code> CON-633 guides;
+<code>51236ecf</code> <strong>release runbook</strong>;
+<code>3c259eeb</code> <strong>D27</strong>; <code>a6d18248</code>
+MASTER_TODO state.</li>
+<li>Decisions <strong>D22–D27</strong> recorded, including D26: a
+<code>git reset --hard</code> destroyed uncommitted work and made a
+commit message describe work its tree no longer contained — now banned
+on a dirty tree, and commit messages go through
+<code>-F &lt;file&gt;</code> because backticks in a double-quoted
+<code>-m</code> have bitten this repo twice.</li>
+</ul>
+<h3 id="gate-state-at-rev-9">Gate state at rev 9</h3>
+<p>badge self-validated PASS · zero-findings sweep PASS · zero-findings
+ratchet PASS (1311 = ceiling, zero headroom — so that night’s work had
+to not add findings) · gate-ledger ratchet PASS (391 unimplemented &lt;
+394) · escape ratchet honest
+<code>BASELINE SKIP operator_decision_pending</code> · manifest down to
+the <strong>excluded-set lock only</strong> · <code>tests/update</code>
+full scenario sweep <strong>UNCONFIRMED</strong> (did not finish inside
+a 1 500 s bound on this host) · §11.4.40 heavy retest <strong>NOT
+RUN</strong>.</p>
+<h3
+id="release-v73.5-as-it-then-stood-three-operator-acts-docsqarelease-runbook.md">Release
+v73.5 as it then stood: three operator acts
+(<code>docs/qa/release-runbook.md</code>)</h3>
+<ol type="1">
+<li><code>bash scripts/run_full_suite.sh --verify-manifest --accept-excluded-change &lt;rostered-id&gt;</code>
+— the suite then REFUSED to start until a rostered human accepted the
+excluded set. <em>(Superseded: <code>--verify-manifest</code> answers
+<code>RESULT: MANIFEST-OK</code> today; see CURRENT STATE.)</em></li>
+<li><code>TMPDIR=/tmp bash scripts/run_full_suite.sh --include-heavy</code>
+— the §11.4.40 retest (TMPDIR choice justified by D27: 17 ms vs 277 ms
+for a trivial SQLite WAL write, and &gt;300 s blocks in the engine tests
+on that mount).</li>
+<li><code>bash scripts/tag_and_release.sh helixconstitution-v73.5</code>
+then push with <code>--tags</code>. No manual badge edit is needed: the
+badge computer reads the version from the tag. <em>(Superseded as the
+supported path by <code>scripts/release.sh</code>; see
+<code>docs/qa/release-runbook.md</code>.)</em></li>
+</ol>
+<h3 id="still-owed-to-the-operator-at-rev-9">Still owed to the operator
+at rev 9</h3>
+<p>PR creation (fine-grained-token lifetime, org-wide), the §11.4.209
+independent reviews (D20 bans the aliases), CON-629 (escape-ratchet
+ceiling), CON-630 (verifier-seam ledger row), CON-615 (the §12.9 text
+has no heading).</p>
+</body>
+</html>

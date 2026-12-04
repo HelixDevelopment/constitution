@@ -2,52 +2,192 @@
 
 | Field | Value |
 |---|---|
-| Revision | 7 |
-| Written | 2026-12-03 22:29 UTC |
+| Revision | 10 |
+| Last modified | 2026-12-04T12:36:00Z |
 | Status | active |
 | Mandates | §12.10 continuation, §11.4.131 session-resumption |
+| Supersedes | Revision 7 header (2026-12-03 22:29 UTC), whose `main` claim (`101ea690`) was 166 commits behind HEAD when this revision was written |
 
-## RESTART NOTE (read first)
+## READ THIS FIRST
+
+**Every fact in CURRENT STATE was measured with the command printed beside it, at
+2026-12-04T12:33Z.** Everything under HISTORY is a dated record kept for the decision trail; a commit
+hash quoted there is that cycle's hash and **must not** be treated as the current tree. If this file and
+`git rev-parse HEAD` disagree, the command wins (§11.4.6) — and this file is then stale and must be
+regenerated, not trusted.
+
+This header was written by hand during a full rewrite of this document. `scripts/doc_revision_bump.sh`
+exists (a §11.4.44 forwarder to `scripts/testing/doc_revision_bump.sh`) and recognises this table form; it
+was deliberately **not** run afterwards, because it would fight the timestamp written above.
+
+## CURRENT STATE
+
+| Fact | Value | Command that produced it |
+|---|---|---|
+| Branch | `main` | `git branch --show-current` |
+| HEAD | `d00e1eab2e00b86f9a380f246348ee8e7f5bde57` | `git rev-parse HEAD` |
+| HEAD (short) | `d00e1eab` | `git rev-parse --short HEAD` |
+| Newest tags | `v1.0.0`, `helixconstitution-v73.6`, `helixconstitution-v73.5`, `helixconstitution-v73.4`, `helixconstitution-v73.3` | `git tag --sort=-v:refname \| head -5` |
+| Latest release | `helixconstitution-v73.6` — annotated tag object `94be1545`, tagging commit `553e82cc` | `git cat-file -t helixconstitution-v73.6`, `git rev-parse 'helixconstitution-v73.6^{commit}'`, `git show-ref --tags` |
+| Open release candidate | `helixconstitution-v73.7` (cycle opened by `df372fc9`) | `git log --oneline -25` |
+
+### Release state of `helixconstitution-v73.6`
+
+Two independent readings are given because they answer different questions: what the release engine
+recorded when it published, and what the platform answers **now** to a read-only request from this host.
+The second is stronger; it is also subject to authentication, which is stated where it applies.
+
+| Target | Recorded at release | Re-checked 2026-12-04T12:33Z (read-only) |
+|---|---|---|
+| `github:HelixDevelopment/constitution` | PASS (`gh`), `22c7aed0` | **200** — `curl -sL https://api.github.com/repos/HelixDevelopment/constitution/releases/tags/helixconstitution-v73.6` |
+| `github:HelixDevelopment/HelixConstitution` (old name) | PASS (`gh`), `22c7aed0` | **200** via the API's own redirect to repository id `1238419173` |
+| `github:vasic-digital/HelixConstitution` | PASS (`gh`), `22c7aed0` | **404** unauthenticated **and** 404 with the org token → `UNCONFIRMED:` whether the release exists there or the repository moved/was renamed |
+| `gitlab:helixdevelopment1/helixconstitution` | PASS (HTTP 201), `df372fc9` | **200** |
+| `gitlab:vasic-digital/HelixConstitution` | PASS (HTTP 201), `df372fc9` | **200** |
+| `codeberg` (`HelixDevelopment/constitution`) | PASS (HTTP 201), `df372fc9` | **200** |
+| `m3w` (`git.m3w.org/Helix/constitution`) | PASS (HTTP 201), `df372fc9` | **403** unauthenticated — the forge requires auth for its API, so the current state is `UNCONFIRMED:` from here |
+| `gitflic:helixdevelopment/helixconstitution` | FAIL 422 at `12:20:27Z`, then **PASS (HTTP 200)** at `12:22:40Z` after the payload fix (`a5979c27`) | **403** unauthenticated — `UNCONFIRMED:` from here, but the engine's own 200 is recorded |
+| `gitverse:helixdevelopment/HelixConstitution` | FAIL — gateway refusal | **415** re-measured today, unauthenticated: `curl https://api.gitverse.ru/repos/helixdevelopment/HelixConstitution/releases/tags/helixconstitution-v73.6`. The `d00e1eab` commit message records 415 to every request shape, with and without credentials — **not a token problem** |
+
+Recorded evidence lives in `docs/qa/releases/helixconstitution-v73.6.md` and in the publish-evidence
+commits `df372fc9`, `22c7aed0`, `6a52e411`, `a5979c27` (the report was rewritten once per attempt, so its
+HEAD version shows only the last `--publish-only` run against GitFlic — the per-attempt states above are
+read from each commit's own copy of that file).
+
+### What the last cycles actually did (`git log --oneline -25`)
+
+1. **The release engine was built, reviewed and then proven by releasing.** `b1d54317` landed one command
+   for every project — a project-agnostic engine (`scripts/release/release_all.sh`) behind a per-project
+   shim (`scripts/release.sh`, a symlink), plus the `/release` command, the interactive consent gate that
+   lists every platform before it publishes, and fallbacks for absent `gh`/`glab`. `cfefe817` closed a full
+   independent review: one blocking, six important, eight minor findings. `43be4afb`, `4fc7b895`
+   (`--platforms` filter and `--publish-only`, so one platform can be re-published without cutting a new
+   tag), `fc5d5bb7` (real GitFlic publishing against `api.gitflic.ru`), `bce69b4c` (GitVerse implemented to
+   its real contract), `5456f1c5` (the tagger requires the tag heading first — CHANGELOG surgery as a
+   tested tool) and `afdc785b` (the PREPARE phase called tools with flags they do not take — found by
+   running it) followed.
+2. **`helixconstitution-v73.6` was then released for real and the real run found four publisher defects no
+   dry run had shown** — `d00e1eab`: GitHub's 125 000-character release-body limit (bodies now capped at
+   100 000 with a pointer to the CHANGELOG), GitHub's 307 redirect on the renamed repository (curl now
+   follows redirects), a GitFlic payload file that was silently EMPTY because a hardcoded `/tmp` path
+   survived an earlier edit (written via stdout now), GitFlic's own `description` cap (8000 characters,
+   measured), and a GitVerse 422 that was being mis-reported as "already exists" (now only 409, or a 422
+   whose body says already/exists, is a skip). Also `PUSH_REMOTES`: URL comparison cannot detect a GitHub
+   rename. The engine reports `RELEASE PARTIAL` while any platform fails — never `COMPLETE`.
+3. **Earlier in the same stretch**: `73db7ecc` paired `CM-ESCAPE-RATCHET` with a real mutation test and
+   stopped the suite from failing on harness noise; `57265650` filed CON-637; `3f5eede4` released
+   `helixconstitution-v73.5` as a PROVISIONAL pre-release with that status stated in its changelog;
+   `73f42154` recorded the measured v73.5 publication.
+
+### Outstanding work — counted, not remembered
+
+| Source | Count | Command |
+|---|---|---|
+| `docs/Issues.md` items | **556** | `grep -c '^## ' docs/Issues.md` |
+| — `Queued` | **495** | `grep '^\*\*Status:\*\*' docs/Issues.md \| sed 's/.*Status:\*\* *//' \| sort \| uniq -c` |
+| — `In progress` | **41** | same |
+| — `Ready for testing` | **18** | same |
+| — `Operator-blocked` | **2** | same |
+| `docs/Fixed.md` closed items | **46** | `grep -c '^## ' docs/Fixed.md` |
+
+`docs/jev/MASTER_TODO.md` is **Revision 1, 2026-12-01** — the older Jev activation plan ("the decision layer
+is actively used (TypeSafe primary), calibrated, reported, token-saving"). Its two `Backlog` tables are
+**empty at HEAD** and its `Log` holds one 2026-12-01 line plus the 2026-12-04 cycle narrative, whose
+worktree rows (`feat/setup-sh`, `feat/update-sh`, `task/j09b-resolver-parity`) are recorded as landed
+elsewhere in the log. So MASTER_TODO contributes no countable backlog; the live backlog is `docs/Issues.md`.
+`UNCONFIRMED:` whether the M-series goal in that file is still the active one.
+
+### Known blockers (stated honestly)
+
+- **GitVerse** refuses every publish request at its gateway with HTTP 415, re-measured today. Not a token
+  problem (the release commit records the same 415 with and without credentials). The platform is reported
+  as a FAIL in every release report until its gateway accepts the request shape.
+- **Two `Operator-blocked` items**, both waiting on a rostered human, not on an agent:
+  `CON-091` (two orphan reference copies under `scripts/fastcycle/lib/` diverge from the copies the test
+  uses — awaiting operator decision O2) and `CON-263` (accept two excluded-lock rows).
+- **`REVIEW-OWED` reviews are still owed.** `git log -80 --format='%B' | grep -c REVIEW-OWED` = **12**.
+  The HISTORY sections record why (decision D20 banned the claude-native aliases that §11.4.209 requires
+  for Opus-xhigh review); **`UNCONFIRMED:` whether D20 is still in force** — confirm with the operator
+  before concluding reviews can or cannot run.
+- **GitHub organisation token policy.** A read-only `gh api` call against the `HelixDevelopment`
+  organisation returns HTTP **403**: "forbids access via a fine-grained personal access tokens if the
+  token's lifetime is greater than 366 days". Unauthenticated reads of public endpoints work (200 above);
+  `gh`-mediated work does not until the token lifetime is shortened or a classic token is installed.
+- **Host at write time** (`df -h /`, `free -g`, `nproc`): `/` 1.8 T with **440 G free (75% used)**,
+  **16** cores, **12 G** memory available of 30 G. Disk-heavy suites run one at a time.
+
+## RESUMPTION CHECKLIST — run these before acting on anything above
+
+```bash
+cd /home/milosvasic/Projects/constitution
+git fetch --all --prune                                   # §11.4.37: fetch before any edit
+git log --oneline HEAD..@{u}                              # empty = no upstream work to integrate
+git rev-parse HEAD && git branch --show-current
+git tag --sort=-v:refname | head -3
+bash scripts/run_full_suite.sh --verify-manifest          # must print RESULT: MANIFEST-OK
+bash scripts/release.sh --help                            # the supported release path and every flag
+grep '^\*\*Status:\*\*' docs/Issues.md | sed 's/.*Status:\*\* *//' | sort | uniq -c
+```
+
+Last measured state of that suite check (2026-12-04T12:31Z):
+`census: go/entry=5 js/entry=1 js/excluded=5 py/entry=32 py/excluded=49 py/fixture=22 py/member=37
+runall/entry=12 sh/entry=435 sh/excluded=34 sh/fixture=118 sh/member=383 total=1133` then
+**`RESULT: MANIFEST-OK`**. It does **not** refuse on an excluded-set diff any more; the roster-accept step
+the older revisions describe is no longer the blocker (see `docs/qa/release-runbook.md`).
+
+---
+
+## HISTORY — dated records, kept for the decision trail, NOT current state
+
+> Everything below this line was written during earlier cycles. The hashes, counts and blocker lists in it
+> are that cycle's, not today's. Read it for *why* decisions were taken (D17–D27, the alias ban, the
+> toolkit snapshot), never for *what is true now*.
+
+## HISTORY — Revision 7 body (2026-12-03 22:29 UTC; superseded)
+
+### RESTART NOTE (read first)
 The Pi extension `~/.pi/agent/extensions/pi-constitution.ts` was FIXED on 2026-12-03 ~16:40 and is byte-identical to `plugins/pi-constitution/pi-constitution.ts` (md5 `77d0da36…`). A Pi session started BEFORE that time runs the OLD in-memory module and still shows the false "Constitution submodule missing … Proceed anyway (risking governance drift)?" prompt. **Restart Pi; the correct line afterwards is `Constitution: self (canonical root at /home/milosvasic/Projects/constitution)` with no prompt.** Evidence: `plugins/pi-constitution/detect.test.mjs` = 11/11 PASS, including case `i` that reproduces the exact production failure (git probe returns null → state must stay `self`, `gitRootSource=.git-entry`).
 
-## OPERATOR CONSTRAINT IN FORCE
+### OPERATOR CONSTRAINT IN FORCE
 **D20 (verbatim):** "Do not trigger or use any of Claude Toolkit claude native aliases (claude1, claude2, claude3, claude4, claude5) since we are using them now heavily on different project(s) !!!" — all such workers were terminated 16:04; `~/.cache/jev-safety/{run_worker,launch}.sh` are renamed `*.DISABLED-claude-aliases-forbidden`. Consequence: the mandatory independent Opus/Sonnet reviews (§11.4.209) CANNOT run until the operator lifts the ban or quota frees (claude1 was at 0.96 seven-day utilization, reset ≈ 2026-12-08 05:00 UTC). Items needing a review park as REVIEW-OWED — never reported done.
 
-## State at write time (re-verify, do not trust)
+### State at write time (rev 7)
 - `main` = **101ea690**, ff-landed, and **all 9 upstreams read CURRENT** (`scripts/sync/push_all_upstreams.sh --apply` → `RESULT: every upstream carries the sha -- exit 0`). Upstream PR #51 (`docs/requests/constitution_requests.md`, items CON-600..628) is merged in; `docs/workable_items.db` resolved to the upstream copy (593 items, integrity ok, max CON-628).
-- Landed this cycle (4 commits + merge, all PROVISIONAL-labelled):
+- Landed that cycle (4 commits + merge, all PROVISIONAL-labelled):
   1. `3f70f795` temp-hygiene (CON-616/617/622) — subshell-safe registration, `$BASHPID` re-raise, caller-trap chaining, three-part leak oracle, sweep guard.
   2. `1d8d6088` Jev bundle round-2 fixes (CON-600/602/604/607) — one calibration-state schema + contract test, shared row selection, bounded hook path, honest live test, rank precedence, OpenRouter key/base guard, unguarded `rm -rf` loop in `tests/jev/lib_assert.sh`.
   3. `c862ed32` governance self-detection (CON-624) — extension + shared resolver + runtime-derived pointer + `pi_ran` crash-vs-timeout + manifest gate refuses a non-roster acceptor.
   4. `75677692` cycle docs (DECISIONS D17..D21, MASTER_TODO wave results).
-- Worktrees (NOT landed; their own branches): `~/.cache/claude-tmp/wt-setup` (`feat/setup-sh`, round-4 commits) and `wt-update` (`feat/update-sh`, round-3 commits). `wt-basegates` (`fix/base-gates`) is GO-with-follow-ups from round 1 and its follow-up fixes are inside `c862ed32`.
-- `submodules/claude_toolkit`: 48 uncommitted paths (J-09b resolver + the MCP raw-state-to-hosted parity fix T2, RED→GREEN 52/0 verified by the killed worker before it stopped). **Not committed, not reviewed, pointer unchanged.** This is the largest outstanding risk of loss — snapshot exists at `/mnt/DATA7TB/helix-work/evidence/toolkit-wip2-*.tgz`.
+- Worktrees (NOT landed at that time; their own branches): `~/.cache/claude-tmp/wt-setup` (`feat/setup-sh`, round-4 commits) and `wt-update` (`feat/update-sh`, round-3 commits). `wt-basegates` (`fix/base-gates`) was GO-with-follow-ups from round 1.
+- `submodules/claude_toolkit`: 48 uncommitted paths (J-09b resolver + the MCP raw-state-to-hosted parity fix T2, RED→GREEN 52/0 verified by the killed worker before it stopped). **Not committed, not reviewed, pointer unchanged.** Snapshot exists at `/mnt/DATA7TB/helix-work/evidence/toolkit-wip2-*.tgz`.
 
-## In flight at write time (Pi subagents, no claude aliases)
+### In flight at write time (rev 7)
 1. Suite-manifest regeneration + `--verify-manifest` + `CM-FULL-SUITE-MANIFEST-COMPLETE` (writes only `config/full_suite_manifest.tsv`).
 2. tmp-leak ROUND 4 structural fix (S-1…S-6, renamed-interpreter blindness, guard-SIGKILL, T1 precision, RM-D) in `scripts/lib/tmp_run_dir.sh` + `tests/lib/*`.
 3. `update.sh` round-3 verification (R2-1 assume-unchanged data loss; R2-2 fail-open walk) in `wt-update`.
 4. `setup.sh` round-4 verification (C1 critical rollback data loss; I1 identity on incoming content; I2 dangling marker; I3 orphan gitlink; I4 codegraph false "finished") in `wt-setup`.
 
-## Owed, in priority order
+### Owed at write time (rev 7), in priority order
 1. Collect the four agents' evidence; commit the manifest change; commit the tmp-leak round 4; land the two worktrees only after their verification passes.
 2. **Commit the claude_toolkit J-09b work** (48 paths) once a review is possible — or commit it as a PROVISIONAL branch commit purely to stop loss, without landing it on its `main`.
 3. Reviews owed (§11.4.209 blocked by D20): bundle round 2, tmp-leak round 4/5, base-gates round 3, update round 4, setup round 5, toolkit J-09b round 1.
-4. Then: J-15 (`update.sh`/`setup.sh` post-update codegraph+lumen SYNC, user-space pinned installs, `HELIX_WORK_DIR`/`HELIX_TOOLS_DIR` path configuration per D17), live acceptance on a COPY of `/mnt/DATA1TB/projects/naked_but`, §11.4.40 full-suite retest, then the release tag `helixconstitution-v73.5` (decimal carry from v73.4) with the provisional/provisional-eligible labelling of §11.4.290(G).
-5. Backlog: 593 workable items — 492 Queued, 57 In progress, 30 Ready for testing. The 30 Ready-for-testing are the cheapest closure candidates once a review substrate exists.
+4. Then: J-15 (`update.sh`/`setup.sh` post-update codegraph+lumen SYNC, user-space pinned installs, `HELIX_WORK_DIR`/`HELIX_TOOLS_DIR` path configuration per D17), live acceptance on a COPY of `/mnt/DATA1TB/projects/naked_but`, §11.4.40 full-suite retest, then the release tag `helixconstitution-v73.5` (decimal carry from v73.4) with the provisional labelling of §11.4.290(G).
+5. Backlog then: 593 workable items — 492 Queued, 57 In progress, 30 Ready for testing.
 
-## Host facts
-`/` was at 100% (893M free) at 11:12 and is at ~70% (≈470G free) at 17:00 after the reclamation pass; all agent working data lives under `/mnt/DATA7TB/helix-work/`. Host load ~66 during the cycle (Lumen bulk index kept running by D13). Disk-heavy suites must run one at a time.
+### Host facts (rev 7)
+`/` was at 100% (893M free) at 11:12 and at ~70% (≈470G free) at 17:00 that day after the reclamation pass; all agent working data lived under `/mnt/DATA7TB/helix-work/`. Host load ~66 during the cycle (Lumen bulk index kept running by D13). Disk-heavy suites must run one at a time.
 
-## REV 7 ADDENDUM — 2026-12-03 18:10 UTC (state after the verification wave)
+## HISTORY — REV 7 ADDENDUM, 2026-12-03 18:10 UTC (state after the verification wave)
+
 - `main` = **669614e9**, all 9 upstreams CURRENT (`RESULT: every upstream carries the sha -- exit 0`).
 - Also landed since rev 6: `6dc28dc7` manifest census 1079→1114 rows (+35, −0, 0 dup, guide resynced);
   `6d62aa1b` pi-constitution detection now uses `node:fs` instead of `pi.exec("test"/"grep"/"readlink")`
   (a gated/failed probe used to produce the false "submodule missing" prompt);
   `669614e9` temp-hygiene round-4 test precision (no_leak 8/0, sweep guard 66/0).
-- `--verify-manifest` now exits 3 on ONE problem only: the excluded-set lock diff
+- `--verify-manifest` then exited 3 on ONE problem only: the excluded-set lock diff
   (`tests/jev_live/lib.sh`, `tests/jev_live/run_matrix.sh`, `tests/pi-constitution/lib.sh`).
   Accepting an excluded-set change is a **rostered human** act (§11.4.240 / D5) and was deliberately NOT forged.
+  *(No longer the state of the tool — see CURRENT STATE.)*
 - **`setup.sh` round-4 VERIFIED (independent agent, machine evidence)**: C1 PASS (a bad `--ref`
   now refuses BEFORE `git submodule add`, so the pre-existing repo's committed + uncommitted files
   survive; exit 3, `.gitmodules` absent), I1 PASS (foreign content never has its script executed;
@@ -67,24 +207,25 @@ The Pi extension `~/.pi/agent/extensions/pi-constitution.ts` was FIXED on 2026-1
   in an already-running Pi session stops prompting. It holds no checkout and no governance files. Delete it
   once every session runs the fixed extension: `rm -rf "${PWD:?}/submodules/constitution"`.
 
-## REV 8 — 2026-12-03 19:20 UTC (autonomous overnight mode, operator AFK)
-`main` = **d610a578**, all 9 upstreams CURRENT. Nothing is uncommitted except two test files owned by a
+## HISTORY — REV 8, 2026-12-03 19:20 UTC (autonomous overnight mode, operator AFK)
+
+`main` = **d610a578**, all 9 upstreams CURRENT. Nothing uncommitted except two test files owned by a
 running agent (`scripts/fastcycle/tests/test_consumer_required_*.sh` — the harness-precondition fixer).
 
 ### Landed since rev 7
 - `54132152` **toolkit J-09b pinned** — submodule `main` = `0f2101c`, verified identical on all FOUR of its
   upstreams; the change is the one shared endpoint/key resolution contract + MCP skeleton parity.
 - `dc04a773` **base gates landed** (account-name-free, manifest census 1114) including `69c16f5f` census rows
-  for today's new tests + guide resync; I pushed it after the agent's merge (it had not published).
+  for that day's new tests + guide resync; pushed after the agent's merge (it had not published).
 - `a06ba5f9` **summary generators** (§11.4.12/.53/.60) + `sync_issues_docs.sh` + 13/13 tests.
 - `e85aaee1` + `d3158063` **12 workable items closed** with evidence (9 Tasks, 3 Bugs with full §11.4.294
   records; the engine refused the Bug closures twice until `env`+`signature` were real). Ready-for-testing 30→18.
 - `d610a578` **D17 wired into a real consumer** — `generate_summaries.sh` now resolves the work root via
   `helix_work_dir.sh` when `TMPDIR` is unset (proved with `env -u TMPDIR … --check` rc 0).
 
-### Owed, in priority order
-1. `a85bc807` setup.sh review+merge is STILL RUNNING (91+ min; the 570-test suite on a loaded host). Its
-   verification already stands: C1 data-loss guard PASS, I1/I2/I3 PASS, I4 PASS with 2 residuals.
+### Owed at rev 8, in priority order
+1. `a85bc807` setup.sh review+merge was STILL RUNNING (91+ min; the 570-test suite on a loaded host). Its
+   verification already stood: C1 data-loss guard PASS, I1/I2/I3 PASS, I4 PASS with 2 residuals.
 2. `4f585ccc` update.sh review+merge (R2-1/R2-2 verified PASS; RM1/RM5/RM6 killed) — awaiting its verdict.
 3. `7ce76d25` harness precondition → unblocks CON-183, CON-184, CON-224.
 4. `42f712a1` CON-627 (2 gates with no seam) + CON-628 (4 UNCONFIRMED rows) — docs only.
@@ -93,7 +234,7 @@ running agent (`scripts/fastcycle/tests/test_consumer_required_*.sh` — the har
    operator amendment to §11.4.182 ext (8) — a proposal doc is part of that deliverable.
 7. Then: §11.4.40 full-suite retest → `helixconstitution-v73.5`.
 
-### Needs the OPERATOR (unchanged)
+### Needed the OPERATOR at rev 8 (as recorded then)
 - `gh` PR creation blocked org-wide by the fine-grained-token lifetime policy (>366 d) → every landing records
   `PR OWED`. Unblock: shorten that token, or install a classic token.
 - Rostered `--accept-excluded-change <id>` for the 3 helper files (excluded-set lock).
@@ -101,11 +242,12 @@ running agent (`scripts/fastcycle/tests/test_consumer_required_*.sh` — the har
   operator act; only a proposal may be produced autonomously.
 - CON-602/606/613/614/625/626 per the intake report's "Needs the OPERATOR" list.
 
-## REV 9 — 2026-12-04 00:40 UTC (overnight cycle, second stretch)
+## HISTORY — REV 9, 2026-12-04 00:40 UTC (overnight cycle, second stretch)
+
 `main` = **4c46a50e**, **all 9 upstreams CURRENT**. Backlog: **598 items**, `validate: OK`. Nothing
 uncommitted except work owned by three running agents (two bug-audit batches and the env-read/ledger job).
 
-### Landed since rev 8 — the release is now code-complete
+### Landed since rev 8 — the release was then code-complete
 - **The bootstrap trio is done and on `main`**: `scripts/update.sh` (`f0fcc609`), `scripts/setup.sh` +
   `scripts/install.sh` (`7503b594`). Both reviews reproduced a data-loss defect first: update.sh destroyed an
   uncommitted edit to an `assume-unchanged` file while printing "local changes kept"; setup.sh deleted a
@@ -116,7 +258,7 @@ uncommitted except work owned by three running agents (two bug-audit batches and
   contract guard that asks the REAL binary (a stubbed engine cannot catch a flag-contract defect), mutation killed.
 - `f281d0f3` README **doc-link table** generated from each document's own revision header (§11.4.57/.212).
 - `4c46a50e` **§11.4.44 headers on Issues.md and Fixed.md** — parser-safe and generator-preserved (both proved on
-  copies first). `update_readme_doc_links.sh --check` is now rc 0 for the first time.
+  copies first). `update_readme_doc_links.sh --check` became rc 0 for the first time.
 - `0bde982a` **CON-618 model-segment switch, DEFAULT OFF** (canon shape untouched; flipping is an operator amendment).
 - `fa638396` **my duplicate badge tool deleted** and its premise retracted (D25) — `scripts/badges/compute_badges.sh`
   already existed and is what `CM-BADGE-SELF-VALIDATED` validates.
@@ -128,25 +270,27 @@ uncommitted except work owned by three running agents (two bug-audit batches and
   bug audit (**7 closed**, 2 held at Ready-for-testing because §11.4.292 forbids VERIFIED closure on an
   unreproduced record); `2a79f0be` CON-633 guides; `51236ecf` **release runbook**; `3c259eeb` **D27**; `a6d18248`
   MASTER_TODO state.
-- Decisions **D22–D27** recorded, including D26: my `git reset --hard` destroyed uncommitted work and made a
+- Decisions **D22–D27** recorded, including D26: a `git reset --hard` destroyed uncommitted work and made a
   commit message describe work its tree no longer contained — now banned on a dirty tree, and commit messages
   go through `-F <file>` because backticks in a double-quoted `-m` have bitten this repo twice.
 
-### Gate state
+### Gate state at rev 9
 badge self-validated PASS · zero-findings sweep PASS · zero-findings ratchet PASS (1311 = ceiling, zero headroom
-— so tonight's work must not add findings) · gate-ledger ratchet PASS (391 unimplemented < 394) · escape ratchet
-honest `BASELINE SKIP operator_decision_pending` · manifest down to the **excluded-set lock only** ·
-`tests/update` full scenario sweep **UNCONFIRMED** (does not finish inside a 1 500 s bound on this host) ·
+— so that night's work had to not add findings) · gate-ledger ratchet PASS (391 unimplemented < 394) · escape
+ratchet honest `BASELINE SKIP operator_decision_pending` · manifest down to the **excluded-set lock only** ·
+`tests/update` full scenario sweep **UNCONFIRMED** (did not finish inside a 1 500 s bound on this host) ·
 §11.4.40 heavy retest **NOT RUN**.
 
-### Release v73.5: three operator acts, in order (`docs/qa/release-runbook.md`)
-1. `bash scripts/run_full_suite.sh --verify-manifest --accept-excluded-change <rostered-id>` — the suite
-   REFUSES to start until a rostered human accepts the excluded set; forging it is the bluff the lock prevents.
+### Release v73.5 as it then stood: three operator acts (`docs/qa/release-runbook.md`)
+1. `bash scripts/run_full_suite.sh --verify-manifest --accept-excluded-change <rostered-id>` — the suite then
+   REFUSED to start until a rostered human accepted the excluded set.
+   *(Superseded: `--verify-manifest` answers `RESULT: MANIFEST-OK` today; see CURRENT STATE.)*
 2. `TMPDIR=/tmp bash scripts/run_full_suite.sh --include-heavy` — the §11.4.40 retest (TMPDIR choice justified
    by D27: 17 ms vs 277 ms for a trivial SQLite WAL write, and >300 s blocks in the engine tests on that mount).
 3. `bash scripts/tag_and_release.sh helixconstitution-v73.5` then push with `--tags`. No manual badge edit is
-   needed: the badge computer reads the version from the tag.
+   needed: the badge computer reads the version from the tag. *(Superseded as the supported path by
+   `scripts/release.sh`; see `docs/qa/release-runbook.md`.)*
 
-### Still owed to the operator
+### Still owed to the operator at rev 9
 PR creation (fine-grained-token lifetime, org-wide), the §11.4.209 independent reviews (D20 bans the aliases),
 CON-629 (escape-ratchet ceiling), CON-630 (verifier-seam ledger row), CON-615 (the §12.9 text has no heading).

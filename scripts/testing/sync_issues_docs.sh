@@ -16,12 +16,15 @@
 #                     and docs/Fixed.md from the database.
 #   2. SUMMARIES   -- scripts/testing/generate_summaries.sh regenerates
 #                     docs/Issues_Summary.md and docs/Fixed_Summary.md.
-#   3. FORMATS     -- the .html/.pdf/.docx siblings, produced ONLY through the
-#                     engine's own gated exporter (`export`, which honours the
-#                     one formats-export switch). This stage NEVER fakes an
-#                     export: when the switch is off or pandoc/weasyprint are
-#                     absent it prints an explicit honest line and the run
-#                     still exits 0 with the .md files in place (§11.4.6).
+#   3. FORMATS     -- every §11.4.60 documentation class exported to .html + .pdf
+#                     by scripts/testing/export_docs_formats.sh (the ONE exporter
+#                     for all eight classes -- the engine's own `export` covers
+#                     only the four tracker docs). That exporter owns the ONE
+#                     formats-export switch and never fakes a sibling: switch OFF
+#                     => exit 3 (UNVERIFIED), tools absent => exit 4. THIS stage
+#                     reports exactly what happened: EXPORTED <n> (it wrote
+#                     files), CHECK PASS <n>, or SKIPPED with a reason. It never
+#                     prints SKIPPED for a run that produced siblings.
 #
 # Usage
 # -----
@@ -30,11 +33,12 @@
 #                                       [--docs-dir <path>] [--quiet]
 #
 #   --check          pass the staleness check through (writes nothing; exit 1
-#                    when any summary is stale). Implies --skip-trackers and
-#                    --skip-formats because a check must not mutate anything.
+#                    when any summary OR any HTML/PDF sibling is stale, exit 7
+#                    when the formats legs cannot be verified). Implies
+#                    --skip-trackers because a check must not mutate anything.
 #   --skip-trackers  do not run stage 1 (leaves docs/Issues.md, docs/Fixed.md
 #                    untouched -- use when another owner is mid-write).
-#   --skip-formats   do not run stage 3.
+#   --skip-formats   do not run stage 3 (explicit operator opt-out).
 #   --db, --docs-dir, --quiet   forwarded to the stages.
 #   -h|--help        this text.
 #
@@ -62,11 +66,14 @@
 #   docs/scripts/sync_issues_docs.md.
 #
 # Exit codes
-#   0 success (including an honest formats skip)   1 stale (--check only)
+#   0 success (including an honest formats SKIP)   1 stale (--check only)
 #   2 usage / missing binary   3 stage 1 failed   4 stage 2 failed
 #   5 missing input   6 stage 3 failed
+#   7 formats UNVERIFIED (--check only: the switch is OFF or the exporter's
+#     toolchain is absent, so the .html/.pdf legs were NOT verified -- a run that
+#     cannot verify must not report the compliance the unverified stage implied)
 #
-# Last verified: 2026-12-03
+# Last verified: 2026-12-04
 
 set -euo pipefail
 
@@ -100,7 +107,6 @@ while [ $# -gt 0 ]; do
         --check)
             DO_CHECK=1
             SKIP_TRACKERS=1
-            SKIP_FORMATS=1
             ;;
         --skip-trackers) SKIP_TRACKERS=1 ;;
         --skip-formats) SKIP_FORMATS=1 ;;
@@ -185,49 +191,63 @@ case "$stage2_rc" in
     *) die 4 "stage 2 (generate_summaries.sh) failed (rc=$stage2_rc)" ;;
 esac
 
-# --- stage 3: gated formats export -----------------------------------------
+# --- stage 3: formats export (all eight §11.4.60 classes) --------------------
+EXPORTER="${SCRIPT_DIR}/export_docs_formats.sh"
+
 if [ "$SKIP_FORMATS" -eq 1 ]; then
-    log "stage 3/3 formats: SKIPPED"
+    log "stage 3/3 formats: SKIPPED (--skip-formats) -- no .html/.pdf sibling was produced or checked by this run."
     exit 0
 fi
 
-switch_answer=""
-if [ -f "${ROOT_DIR}/scripts/formats_export_lib.sh" ]; then
+if [ ! -x "$EXPORTER" ]; then
+    log "stage 3/3 formats: SKIPPED (exporter missing: ${EXPORTER}) -- no .html/.pdf sibling was produced or checked."
+    [ "$DO_CHECK" -eq 1 ] && die 7 "stage 3: formats UNVERIFIED (exporter missing)"
+    exit 0
+fi
+
+if [ "$DO_CHECK" -eq 1 ]; then
+    # --check is read-only: the exporter compares mtimes and writes nothing.
+    log "stage 3/3 formats: --check (read-only parity check, writes nothing)"
     set +e
-    switch_answer="$(
-        # shellcheck source=/dev/null
-        . "${ROOT_DIR}/scripts/formats_export_lib.sh" >/dev/null 2>&1 && formats_export_resolve 2>/dev/null
-    )"
+    if [ "$QUIET" -eq 1 ]; then
+        "$EXPORTER" --check --root "$ROOT_DIR" --quiet
+    else
+        "$EXPORTER" --check --root "$ROOT_DIR"
+    fi
+    stage3_rc=$?
     set -e
-fi
-switch_state="${switch_answer%% *}"
-[ -n "$switch_state" ] || switch_state="0"
-switch_source="${switch_answer#* }"
-[ "$switch_source" != "$switch_answer" ] || switch_source="unresolved"
-
-missing_tools=""
-for tool in pandoc weasyprint; do
-    command -v "$tool" >/dev/null 2>&1 || missing_tools="${missing_tools}${missing_tools:+, }${tool}"
-done
-
-if [ "$switch_state" != "1" ]; then
-    log "stage 3/3 formats: EXPORT STEP SKIPPED -- formats switch is OFF (source: ${switch_source})."
-    log "  The .md documents above are canonical and complete; no .html/.pdf/.docx was produced and none was faked."
-    log "  Enable with DOCS_EXPORT=1, docs/context/doc_export.policy (enabled=1), or config/formats_export.conf."
+    case "$stage3_rc" in
+        0) log "stage 3/3 formats: CHECK PASS -- every class instance has fresh .html + .pdf siblings" ;;
+        1) die 1 "stage 3: HTML/PDF siblings are MISSING or STALE versus their .md (run without --check to regenerate)" ;;
+        3) die 7 "stage 3: formats UNVERIFIED -- the formats-export switch is OFF, so the .html/.pdf legs were NOT checked (this is not a PASS)" ;;
+        4) die 7 "stage 3: formats UNVERIFIED -- pandoc/weasyprint absent, so the .html/.pdf legs were NOT checked" ;;
+        *) die 6 "stage 3 (formats check) failed (rc=$stage3_rc)" ;;
+    esac
     exit 0
 fi
 
-if [ -n "$missing_tools" ]; then
-    log "stage 3/3 formats: EXPORT STEP ABSENT -- switch is ON (source: ${switch_source}) but these tools are not on PATH: ${missing_tools}."
-    log "  No .html/.pdf sibling was produced; nothing was faked. Install the tools, then re-run."
-    exit 0
+log "stage 3/3 formats: exporting every §11.4.60 class to .html + .pdf"
+set +e
+if [ "$QUIET" -eq 1 ]; then
+    stage3_out="$("$EXPORTER" --root "$ROOT_DIR" --quiet 2>&1)"
+else
+    stage3_out="$("$EXPORTER" --root "$ROOT_DIR" 2>&1)"
 fi
-
-log "stage 3/3 formats: export with siblings (switch ON, source: ${switch_source})"
-if ! out="$("$ENGINE" export --db "$DB_PATH" --out-dir "$DOCS_DIR" --formats 2>&1)"; then
-    printf '%s\n' "$out" >&2
-    die 6 "stage 3 (formats export) failed"
-fi
-[ "$QUIET" -eq 1 ] || printf '%s\n' "$out" | sed 's/^/sync_issues_docs:   /'
+stage3_rc=$?
+set -e
+[ "$QUIET" -eq 1 ] || printf '%s\n' "$stage3_out" | sed 's/^/sync_issues_docs:   /'
+case "$stage3_rc" in
+    0)
+        # Report what actually happened: the exporter's own PASS line carries the
+        # exported count, so this stage never claims SKIPPED after writing files.
+        written_line="$(printf '%s\n' "$stage3_out" | grep -E 'export_docs_formats: PASS' | tail -n 1)"
+        log "stage 3/3 formats: EXPORTED (${written_line:-see exporter output above})"
+        ;;
+    3) log "stage 3/3 formats: SKIPPED (UNVERIFIED) -- formats-export switch is OFF; no .html/.pdf was produced, and none was faked."
+       log "  Enable with DOCS_EXPORT=1 or a line 'enabled=1' in docs/context/doc_export.policy." ;;
+    4) log "stage 3/3 formats: SKIPPED (UNVERIFIED) -- pandoc and/or weasyprint are not on PATH; no .html/.pdf was produced, and none was faked." ;;
+    *) printf '%s\n' "$stage3_out" >&2
+       die 6 "stage 3 (formats export) failed (rc=$stage3_rc)" ;;
+esac
 
 exit 0

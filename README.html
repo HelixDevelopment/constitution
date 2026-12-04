@@ -1,0 +1,2297 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml">
+<head>
+  <meta charset="utf-8" />
+  <meta name="generator" content="pandoc 3.11" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes" />
+  <title>README</title>
+  <style>
+    /* Default styles provided by pandoc.
+    ** See https://pandoc.org/MANUAL.html#variables-for-html for config info.
+    */
+    html {
+      color: #1a1a1a;
+      background-color: #fdfdfd;
+    }
+    body {
+      margin: 0 auto;
+      max-width: 36em;
+      padding-left: 50px;
+      padding-right: 50px;
+      padding-top: 50px;
+      padding-bottom: 50px;
+      hyphens: auto;
+      overflow-wrap: break-word;
+      text-rendering: optimizeLegibility;
+      font-kerning: normal;
+    }
+    @media (max-width: 600px) {
+      body {
+        font-size: 0.9em;
+        padding: 12px;
+      }
+      h1 {
+        font-size: 1.8em;
+      }
+    }
+    @media print {
+      html {
+        background-color: white;
+      }
+      body {
+        background-color: transparent;
+        color: black;
+      }
+      p, h2, h3 {
+        orphans: 3;
+        widows: 3;
+      }
+      h2, h3, h4 {
+        page-break-after: avoid;
+      }
+    }
+    p {
+      margin: 1em 0;
+    }
+    a {
+      color: #1a1a1a;
+    }
+    a:visited {
+      color: #1a1a1a;
+    }
+    img {
+      max-width: 100%;
+    }
+    svg {
+      height: auto;
+      max-width: 100%;
+    }
+    h1, h2, h3, h4, h5, h6 {
+      margin-top: 1.4em;
+    }
+    h5, h6 {
+      font-size: 1em;
+      font-style: italic;
+    }
+    h6 {
+      font-weight: normal;
+    }
+    ol, ul {
+      padding-left: 1.7em;
+      margin-top: 1em;
+    }
+    li > ol, li > ul {
+      margin-top: 0;
+    }
+    blockquote {
+      margin: 1em 0 1em 1.7em;
+      padding-left: 1em;
+      border-left: 2px solid #e6e6e6;
+      color: #606060;
+    }
+    code {
+      white-space: pre-wrap;
+      font-family: Menlo, Monaco, Consolas, 'Lucida Console', monospace;
+      font-size: 85%;
+      margin: 0;
+      hyphens: manual;
+    }
+    pre {
+      margin: 1em 0;
+      overflow: auto;
+    }
+    pre code {
+      padding: 0;
+      overflow: visible;
+      overflow-wrap: normal;
+    }
+    .sourceCode {
+     background-color: transparent;
+     overflow: visible;
+    }
+    hr {
+      border: none;
+      border-top: 1px solid #1a1a1a;
+      height: 1px;
+      margin: 1em 0;
+    }
+    table {
+      margin: 1em 0;
+      border-collapse: collapse;
+      width: 100%;
+      overflow-x: auto;
+      display: block;
+      font-variant-numeric: lining-nums tabular-nums;
+    }
+    table caption {
+      margin-bottom: 0.75em;
+    }
+    tbody {
+      margin-top: 0.5em;
+      border-top: 1px solid #1a1a1a;
+      border-bottom: 1px solid #1a1a1a;
+    }
+    th {
+      border-top: 1px solid #1a1a1a;
+      padding: 0.25em 0.5em 0.25em 0.5em;
+    }
+    td {
+      padding: 0.125em 0.5em 0.25em 0.5em;
+    }
+    header {
+      margin-bottom: 4em;
+      text-align: center;
+    }
+    #TOC li {
+      list-style: none;
+    }
+    #TOC ul {
+      padding-left: 1.3em;
+    }
+    #TOC > ul {
+      padding-left: 0;
+    }
+    #TOC a:not(:hover) {
+      text-decoration: none;
+    }
+    span.smallcaps{font-variant: small-caps;}
+    div.columns{display: flex; gap: 1.5em;}
+    div.column{flex: auto;}
+    @media screen {
+    div.columns{gap: min(4vw, 1.5em);}
+    div.column{overflow-x: auto;}
+    }
+    div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+    /* The extra [class] is a hack that increases specificity enough to
+       override a similar rule in reveal.js */
+    ul.task-list[class]{list-style: none;}
+    ul.task-list li input[type="checkbox"] {
+      font-size: inherit;
+      width: 0.8em;
+      margin: 0 0.8em 0.2em -1.6em;
+      vertical-align: middle;
+    }
+    /* CSS for syntax highlighting */
+    html { -webkit-text-size-adjust: 100%; }
+    pre > code.sourceCode { white-space: pre; position: relative; }
+    pre > code.sourceCode > span { display: inline-block; line-height: 1.25; }
+    pre > code.sourceCode > span:empty { height: 1.2em; }
+    .sourceCode { overflow: visible; }
+    code.sourceCode > span { color: inherit; text-decoration: inherit; }
+    div.sourceCode { margin: 1em 0; }
+    pre.sourceCode { margin: 0; }
+    @media screen {
+    div.sourceCode { overflow: auto; }
+    }
+    @media print {
+    pre > code.sourceCode { white-space: pre-wrap; }
+    pre > code.sourceCode > span { text-indent: -5em; padding-left: 5em; }
+    }
+    pre.numberSource code
+      { counter-reset: source-line 0; }
+    pre.numberSource code > span
+      { position: relative; left: -4em; counter-increment: source-line; }
+    pre.numberSource code > span > a:first-child::before
+      { content: counter(source-line);
+        position: relative; left: -1em; text-align: right; vertical-align: baseline;
+        border: none; display: inline-block;
+        -webkit-touch-callout: none; -webkit-user-select: none;
+        -khtml-user-select: none; -moz-user-select: none;
+        -ms-user-select: none; user-select: none;
+        padding: 0 4px; width: 4em;
+        color: #aaaaaa;
+      }
+    pre.numberSource { margin-left: 3em; border-left: 1px solid #aaaaaa;  padding-left: 4px; }
+    div.sourceCode
+      {   }
+    @media screen {
+    pre > code.sourceCode > span > a:first-child::before { text-decoration: underline; }
+    }
+    code span.al { color: #ff0000; font-weight: bold; } /* Alert */
+    code span.an { color: #60a0b0; font-weight: bold; font-style: italic; } /* Annotation */
+    code span.at { color: #7d9029; } /* Attribute */
+    code span.bn { color: #40a070; } /* BaseN */
+    code span.bu { color: #008000; } /* BuiltIn */
+    code span.cf { color: #007020; font-weight: bold; } /* ControlFlow */
+    code span.ch { color: #4070a0; } /* Char */
+    code span.cn { color: #880000; } /* Constant */
+    code span.co { color: #60a0b0; font-style: italic; } /* Comment */
+    code span.cv { color: #60a0b0; font-weight: bold; font-style: italic; } /* CommentVar */
+    code span.do { color: #ba2121; font-style: italic; } /* Documentation */
+    code span.dt { color: #902000; } /* DataType */
+    code span.dv { color: #40a070; } /* DecVal */
+    code span.er { color: #ff0000; font-weight: bold; } /* Error */
+    code span.ex { } /* Extension */
+    code span.fl { color: #40a070; } /* Float */
+    code span.fu { color: #06287e; } /* Function */
+    code span.im { color: #008000; font-weight: bold; } /* Import */
+    code span.in { color: #60a0b0; font-weight: bold; font-style: italic; } /* Information */
+    code span.kw { color: #007020; font-weight: bold; } /* Keyword */
+    code span.op { color: #666666; } /* Operator */
+    code span.ot { color: #007020; } /* Other */
+    code span.pp { color: #bc7a00; } /* Preprocessor */
+    code span.sc { color: #4070a0; } /* SpecialChar */
+    code span.ss { color: #bb6688; } /* SpecialString */
+    code span.st { color: #4070a0; } /* String */
+    code span.va { color: #19177c; } /* Variable */
+    code span.vs { color: #4070a0; } /* VerbatimString */
+    code span.wa { color: #60a0b0; font-weight: bold; font-style: italic; } /* Warning */
+  </style>
+</head>
+<body>
+<header id="title-block-header">
+<h1 class="title">README</h1>
+</header>
+<h1 id="helix-constitution">Helix Constitution</h1>
+<p><img
+src="https://img.shields.io/badge/version-v73.6-amber?color=ffbf00"
+alt="Version" /> <img
+src="https://img.shields.io/badge/anchors-311-green" alt="Anchors" />
+<img src="https://img.shields.io/badge/groups-12-green" alt="Groups" />
+<img src="https://img.shields.io/badge/gates-204%2F204_paired-green"
+alt="Gates" /> <img
+src="https://img.shields.io/badge/mutation__tests-210-green"
+alt="Mutation" /> <img
+src="https://img.shields.io/badge/progressive-311_rules-green"
+alt="Progressive" /> <img
+src="https://img.shields.io/badge/submodules-27%2F27_linked-green"
+alt="Submodules" /> <img
+src="https://img.shields.io/badge/twins-0%2F7_current-red"
+alt="Twins" /> <img
+src="https://img.shields.io/badge/readiness-blocked-red"
+alt="Readiness" /> <a
+href="https://deepwiki.com/HelixDevelopment/constitution"><img
+src="https://deepwiki.com/badge.svg" alt="Ask DeepWiki" /></a></p>
+<p align="center">
+<img src="assets/helix-seal-512.png" alt="Helix Constitution seal" width="200">
+</p>
+<h2 id="install-update-with-one-command">Install / update with one
+command</h2>
+<h3 id="quick-install-with-setup.sh-curl-one-liner">Quick install with
+setup.sh (curl one-liner)</h3>
+<p>Inside your git project (add <code>--init-git</code> to let it run
+<code>git init</code>):</p>
+<div class="sourceCode" id="cb1"><pre
+class="sourceCode bash"><code class="sourceCode bash"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="ex">curl</span> <span class="at">-fsSL</span> https://raw.githubusercontent.com/HelixDevelopment/HelixConstitution/main/scripts/setup.sh <span class="kw">|</span> <span class="fu">bash</span></span></code></pre></div>
+<p>It adds the constitution as the submodule
+<code>submodules/constitution</code> (or updates it, never overriding an
+ahead or diverged checkout), initialises the mandatory nested
+submodules, wires the hooks, creates or extends <code>CLAUDE.md</code>,
+<code>AGENTS.md</code>, <code>QWEN.md</code> and <code>GEMINI.md</code>
+with an inheritance block at the top (your text is kept), verifies the
+result and only then runs <code>codegraph</code> and <code>lumen</code>
+indexing when installed. It never commits or pushes; a second run
+changes nothing. Preview with <code>bash -s -- --dry-run</code>. Guide,
+flags, exit codes and rollback: <a
+href="docs/guides/setup_script.md">docs/guides/setup_script.md</a>.
+UNCONFIRMED: the raw URL above is derived from
+<code>upstreams/github.sh</code> and serves this script only once the
+change is merged and pushed; no live fetch was made.</p>
+<p>This one-liner downloads from GitHub only. If GitHub raw is blocked
+for you, use one of the <code>install_constitution.sh</code> snippets
+below (GitLab, GitFlic, GitVerse), or save <code>setup.sh</code> and
+pass <code>--repo-url &lt;mirror&gt;</code>. Details, exit codes and
+troubleshooting: <a href="docs/guides/setup_script.md">setup script
+guide</a>.</p>
+<blockquote>
+<p><strong>Availability.</strong> The raw URLs below and the installer’s
+default <code>--ref</code> (newest <code>helixconstitution-v*</code>
+tag) work once the <code>helixconstitution-v73</code> release is pushed
+and tagged (released 2026-10-31). The minimum supported ref is the
+release-1 tag <code>helixconstitution-v73</code>: older tags such as
+<code>helixconstitution-v72.2</code> predate the installer,
+<code>latest.md</code> and the decisions wizard. The only “predates”
+refusal in <code>install_constitution.sh</code> is in the agent step (a
+run with an agent on a ref without
+<code>docs/prompts/setup/latest.md</code> ends with exit 3 “this
+constitution version predates it”); a run with <code>--agent none</code>
+does not read <code>latest.md</code>, so whether it succeeds on an old
+ref beyond that is UNCONFIRMED.</p>
+</blockquote>
+<p>Run inside a git project. The installer adds the constitution as a
+git submodule at <code>submodules/constitution</code> (the standard
+layout; the legacy <code>./constitution</code> layout stays supported),
+never pushes, and backs up every file it changes under
+<code>.constitution-install-backup/&lt;timestamp&gt;/</code>. One
+snippet per upstream, exactly as
+<code>bash scripts/install_constitution.sh --print-snippets</code>
+prints them (the first is the default upstream, <code>github</code>; the
+rest are <code>gitlab</code>, <code>gitlab-vasic</code>,
+<code>gitflic</code>, <code>gitverse</code>):</p>
+<div class="sourceCode" id="cb2"><pre
+class="sourceCode bash"><code class="sourceCode bash"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="ex">curl</span> <span class="at">-fsSL</span> <span class="st">&#39;https://raw.githubusercontent.com/HelixDevelopment/HelixConstitution/main/scripts/install_constitution.sh&#39;</span> <span class="kw">|</span> <span class="fu">bash</span></span>
+<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a><span class="ex">curl</span> <span class="at">-fsSL</span> <span class="st">&#39;https://gitlab.com/helixdevelopment1/helixconstitution/-/raw/main/scripts/install_constitution.sh&#39;</span> <span class="kw">|</span> <span class="fu">bash</span></span>
+<span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a><span class="ex">curl</span> <span class="at">-fsSL</span> <span class="st">&#39;https://gitlab.com/vasic-digital/HelixConstitution/-/raw/main/scripts/install_constitution.sh&#39;</span> <span class="kw">|</span> <span class="fu">bash</span></span>
+<span id="cb2-4"><a href="#cb2-4" aria-hidden="true" tabindex="-1"></a><span class="ex">curl</span> <span class="at">-fsSL</span> <span class="st">&#39;https://gitflic.ru/project/helixdevelopment/helixconstitution/blob/raw?file=scripts/install_constitution.sh&amp;branch=main&#39;</span> <span class="kw">|</span> <span class="fu">bash</span></span>
+<span id="cb2-5"><a href="#cb2-5" aria-hidden="true" tabindex="-1"></a><span class="ex">curl</span> <span class="at">-fsSL</span> <span class="st">&#39;https://gitverse.ru/api/repos/helixdevelopment/HelixConstitution/raw/branch/main/scripts/install_constitution.sh&#39;</span> <span class="kw">|</span> <span class="fu">bash</span></span></code></pre></div>
+<div class="sourceCode" id="cb3"><pre
+class="sourceCode bash"><code class="sourceCode bash"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a><span class="co"># pass flags after &quot;bash -s --&quot;</span></span>
+<span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a><span class="ex">curl</span> <span class="at">-fsSL</span> <span class="st">&#39;https://raw.githubusercontent.com/HelixDevelopment/HelixConstitution/main/scripts/install_constitution.sh&#39;</span> <span class="kw">|</span> <span class="fu">bash</span> <span class="at">-s</span> <span class="at">--</span> <span class="at">--upstream</span> gitlab <span class="at">--ref</span> helixconstitution-v73</span>
+<span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-4"><a href="#cb3-4" aria-hidden="true" tabindex="-1"></a><span class="co"># non-interactive, no agent (CI friendly)</span></span>
+<span id="cb3-5"><a href="#cb3-5" aria-hidden="true" tabindex="-1"></a><span class="ex">curl</span> <span class="at">-fsSL</span> <span class="st">&#39;https://raw.githubusercontent.com/HelixDevelopment/HelixConstitution/main/scripts/install_constitution.sh&#39;</span> <span class="kw">|</span> <span class="fu">bash</span> <span class="at">-s</span> <span class="at">--</span> <span class="at">--non-interactive</span> <span class="at">--agent</span> none <span class="at">--report-json</span> install_report.json</span>
+<span id="cb3-6"><a href="#cb3-6" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-7"><a href="#cb3-7" aria-hidden="true" tabindex="-1"></a><span class="co"># inspect before you run: download, read, preview, then run</span></span>
+<span id="cb3-8"><a href="#cb3-8" aria-hidden="true" tabindex="-1"></a><span class="ex">curl</span> <span class="at">-fsSL</span> <span class="st">&#39;https://raw.githubusercontent.com/HelixDevelopment/HelixConstitution/main/scripts/install_constitution.sh&#39;</span> <span class="at">-o</span> install_constitution.sh</span>
+<span id="cb3-9"><a href="#cb3-9" aria-hidden="true" tabindex="-1"></a><span class="fu">less</span> install_constitution.sh</span>
+<span id="cb3-10"><a href="#cb3-10" aria-hidden="true" tabindex="-1"></a><span class="fu">bash</span> install_constitution.sh <span class="at">--dry-run</span></span>
+<span id="cb3-11"><a href="#cb3-11" aria-hidden="true" tabindex="-1"></a><span class="fu">bash</span> install_constitution.sh</span>
+<span id="cb3-12"><a href="#cb3-12" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-13"><a href="#cb3-13" aria-hidden="true" tabindex="-1"></a><span class="co"># update an installed constitution (fast-forward only; exit 0 updated or already current, 1 hook or checkout failed, 2 usage, 3 blocked; --check still runs git fetch, it is not offline)</span></span>
+<span id="cb3-14"><a href="#cb3-14" aria-hidden="true" tabindex="-1"></a><span class="fu">bash</span> submodules/constitution/scripts/update_constitution.sh <span class="at">--check</span></span>
+<span id="cb3-15"><a href="#cb3-15" aria-hidden="true" tabindex="-1"></a><span class="fu">bash</span> submodules/constitution/scripts/update_constitution.sh</span>
+<span id="cb3-16"><a href="#cb3-16" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-17"><a href="#cb3-17" aria-hidden="true" tabindex="-1"></a><span class="co"># update an installed constitution WITH local work: recursive, rebase-based, never pushes (exit 0 ok, 1 failed, 2 usage, 3 conflict, 4 locked, 130 interrupted; see the guide)</span></span>
+<span id="cb3-18"><a href="#cb3-18" aria-hidden="true" tabindex="-1"></a><span class="fu">bash</span> submodules/constitution/scripts/update.sh <span class="at">--root</span> submodules/constitution <span class="at">--dry-run</span></span>
+<span id="cb3-19"><a href="#cb3-19" aria-hidden="true" tabindex="-1"></a><span class="fu">bash</span> submodules/constitution/scripts/update.sh <span class="at">--root</span> submodules/constitution</span></code></pre></div>
+<p>Requirements: bash 4.4 or newer and git (a core tool missing is exit
+3). The constitution is cloned blobless (full history and tags, file
+contents on demand; a server without partial-clone support gets a full
+clone). The installer refuses (exit 3) to install into the constitution
+repository itself; a project that only USES the constitution and has its
+own <code>Constitution.md</code> passes
+<code>--not-constitution-repo</code>.</p>
+<p>Trust model: <code>curl | bash</code> runs whatever the URL serves,
+so read it first (the “inspect before you run” route above). The
+installer never pushes and never force-pushes, runs git with a sanitised
+environment (inherited <code>GIT_*</code> variables such as
+<code>GIT_SSH_COMMAND</code> are dropped; ssh is always
+<code>ssh -o BatchMode=yes -o ConnectTimeout=10</code>, so keys and
+ports belong in <code>~/.ssh/config</code>), prints URLs with
+credentials removed and every query value as <code>REDACTED</code>, and
+never uses a URL that carries a password or token. After installation,
+the git hooks that <code>setup.sh</code> installs run the constitution’s
+<code>scripts/post_update_hook.sh</code> of the newly checked-out commit
+automatically (fetched code), but only when that commit is reachable
+from the submodule’s upstream default branch and is not a downgrade. Opt
+out with <code>git config constitution.autoPropagate false</code> or
+<code>CONSTITUTION_AUTO_PROPAGATE=off</code>; <code>setup.sh</code>
+refuses to write into a machine-wide hooks directory unless you pass
+<code>--allow-global-hooks-path</code>. Details: <a
+href="docs/diagrams/trust_model.md">trust model diagram</a>.</p>
+<p>Honest limits (§11.4.6):</p>
+<ul>
+<li>Upstreams: the installer knows six (<code>github</code> default,
+<code>gitlab</code>, <code>gitlab-vasic</code>, <code>gitflic</code>,
+<code>gitverse</code>, <code>github-vasic</code>).
+<code>github-vasic</code> has no raw-URL snippet (the raw URL returned
+404 when checked; it remains a clone fallback). The <code>m3w</code>
+Gitea (<code>git.m3w.org</code>) is a private upstream reached over SSH
+only; it has no anonymous curl snippet and is not an installer upstream.
+Release tags that the installer and updater pick by default are
+<code>helixconstitution-vN(.N)*</code> only; pre-release tags such as
+<code>-rc1</code> are never chosen.</li>
+<li>Agents: <code>claude</code>, <code>claudeN</code> and provider
+aliases run with <code>acceptEdits</code> plus a deny list (web tools,
+<code>git push</code> forms; enforcement by <code>claude</code> not
+checked live: UNCONFIRMED). <code>kimi</code>, <code>opencode</code> and
+<code>pi</code> run with their own default permissions and need
+<code>--allow-unrestricted-agent</code> when non-interactive (otherwise
+exit 3).</li>
+<li>Agent driving is only unit-class tested (no live agent run was made
+for this documentation). Running the setup prompt through a provider
+alias, <code>kimi</code>, <code>opencode</code> or <code>pi</code> is
+UNCONFIRMED. For <code>opencode</code> and <code>pi</code> the installer
+can only judge success by exit code (it ends with exit 6, “agent ran but
+its success is UNVERIFIED”); follow-ups need session resume, which only
+the Claude family supports. <code>--agent none</code> (the default) uses
+no agent.</li>
+<li>The installer and its docs were reconciled against the scripts’
+<code>--help</code> output and source, not against a live end-to-end
+install on a clean project; treat the first run on a real project as
+unverified and start with <code>--dry-run</code>.</li>
+</ul>
+<p>Manual route (no script): give your AI agent the prompt in <a
+href="docs/prompts/setup/latest.md"><code>docs/prompts/setup/latest.md</code></a>.</p>
+<p>Decisions wizard CLI:
+<code>bash submodules/constitution/scripts/decisions/constitution_decisions.sh --help</code>
+(writes only <code>.constitution/decisions.yml</code> and a managed
+block in existing agent docs; locked rules cannot be weakened).
+Extensions engine:
+<code>submodules/constitution/scripts/constitution_ext/constitution_ext.sh --help</code>
+(experimental, dormant, not independently GO’d: rounds 10 and 11 fixes
+landed, round 11 fixes and the round 12 A3 staging-pid fix (c252eed)
+pending independent re-review). The <code>/constitution</code> command
+is implemented
+(<code>scripts/constitution_cmd/constitution_cmd.sh</code>, skill
+<code>skills/constitution</code>, registry row
+<code>CONSTITUTION</code>, generated shims for claude, gemini, qwen and
+codex; <code>install_cli_agent_plugins.sh</code> (run by the post-update
+hook; setup.sh invocation UNCONFIRMED) wires only those four, opencode,
+kimi and pi are not wired); <code>/constitution extensions ...</code>
+delegates to the engine. Guide: <a
+href="docs/guides/constitution_command_guide.md">constitution
+command</a>.</p>
+<p>Docs: <a href="docs/guides/quick_start.md">quick start</a> · <a
+href="docs/guides/update_script.md">updating with <code>update.sh</code>
+(rebase, recursive)</a> · <a
+href="docs/guides/installer_user_guide.md">user guide</a> · <a
+href="docs/manuals/installer_manual.md">manual</a> · <a
+href="docs/faq/installer_faq.md">FAQ</a> · <a
+href="docs/guides/troubleshooting_guide.md">troubleshooting</a> · <a
+href="docs/guides/setup_prompt_versioning_guide.md">prompt
+versioning</a> · extensions: <a
+href="docs/guides/extensions_guide.md">guide</a>, <a
+href="docs/manuals/extensions_manual.md">manual</a>, <a
+href="docs/faq/extensions_faq.md">FAQ</a>, <a
+href="docs/tutorials/07_installing_an_extension.md">tutorial 07</a> ·
+decisions wizard: <a
+href="docs/guides/decisions_wizard_guide.md">guide</a>, <a
+href="docs/faq/decisions_wizard_faq.md">FAQ</a>, <a
+href="docs/tutorials/08_decisions_wizard.md">tutorial 08</a> ·
+tutorials: <a href="docs/tutorials/01_new_project.md">01 new
+project</a>, <a
+href="docs/tutorials/02_existing_project_legacy_migration.md">02 legacy
+migration</a>, <a href="docs/tutorials/03_update_to_latest.md">03
+update</a>, <a href="docs/tutorials/04_non_interactive_ci.md">04
+non-interactive CI</a>, <a
+href="docs/tutorials/05_choosing_agents_and_aliases.md">05 agents and
+aliases</a>, <a
+href="docs/tutorials/06_recovering_from_a_failed_run.md">06
+recovering</a> · diagrams: <a
+href="docs/diagrams/architecture.md">architecture</a>, <a
+href="docs/diagrams/installer_flow.md">installer flow</a>, <a
+href="docs/diagrams/update_flow.md">update flow</a>, <a
+href="docs/diagrams/trust_model.md">trust model</a>, <a
+href="docs/diagrams/mode_detection.md">mode detection</a>, <a
+href="docs/diagrams/agent_selection_sequence.md">agent sequence</a>, <a
+href="docs/diagrams/layout_before_after.md">layout before/after</a>, <a
+href="docs/diagrams/prompt_rotation_state.md">prompt rotation</a>, <a
+href="docs/diagrams/safety_backup_model.md">safety and backup</a>, <a
+href="docs/diagrams/extension_lifecycle.md">extension lifecycle</a>, <a
+href="docs/diagrams/decision_flow.md">decision flow</a> · release
+publishing: <a href="docs/guides/release_publishing_guide.md">guide</a>
+· provisional verification lines (§11.4.290): <a
+href="docs/guides/provisional_verification_line_guide.md">guide</a> ·
+design plans: <a href="docs/design/decisions_wizard_plan.md">decisions
+wizard</a>, <a
+href="docs/design/constitution_extensions_plan.md">extensions</a>, <a
+href="docs/design/constitution_command_wiring_plan.md">/constitution
+command wiring</a> · <a href="docs/design/known_failures_v73.md">known
+full-suite failures carried into v73</a> · <a
+href="docs/guides/full_suite_runner_guide.md">full-suite runner</a> · <a
+href="docs/design/canon_self_scan_triage_2026_10_31.md">canon self-scan
+triage</a>.</p>
+<table>
+<colgroup>
+<col style="width: 50%" />
+<col style="width: 50%" />
+</colgroup>
+<thead>
+<tr>
+<th>Field</th>
+<th>Value</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Revision</td>
+<td>25</td>
+</tr>
+<tr>
+<td>Created</td>
+<td>2026-05-14</td>
+</tr>
+<tr>
+<td>Last modified</td>
+<td>2026-11-25T09:00:00Z</td>
+</tr>
+<tr>
+<td>Status</td>
+<td>active</td>
+</tr>
+<tr>
+<td>Status summary</td>
+<td>R25 2026-11-25 (unreleased): the highest anchor, indexed-anchor,
+per-group and progressive counts now name §11.4.300 and 311 (they still
+named §11.4.299 and 309/310), after the issue-sync review fixes and the
+§11.4.300(H) carve-out from the §11.4.296 scope ruling; R24 2026-11-16
+(unreleased): the security hardening scripts link now notes that the
+history secret scan reads the stored objects and lists replace refs
+(CON-425, PROVISIONAL); R23 2026-11-11 (unreleased): the relayed
+operator-decisions record
+<code>docs/operator_decisions/2026-11-11_relayed_decisions.md</code>
+linked from the Contents table (§11.4.212, no orphan; reachability
+checked for every file under docs/operator_decisions/); R22 2026-11-03
+(unreleased): §11.4.293 scope discipline and image no-worse proof added;
+facts, group, clause and release tables and the badge row re-measured;
+R21 2026-11-03 (unreleased): §11.4.292 reproduce first added; facts,
+group, clause and release tables and the badge row re-measured; R20
+2026-10-31 (unreleased): upstream v72.2 merged in (facts and release
+tables taken from upstream); R19 2026-10-31 (unreleased): examples use
+the release-1 tag v73, Availability note, release publishing guide
+linked; R18 2026-10-31 (unreleased): all
+installer/updater/decisions/rotate/gitea flags re-checked against the
+scripts’ <code>--help</code>; design plans linked (link-reachability
+check: no orphan under docs/); R17 2026-10-30 (unreleased):
+decisions-wizard docs reconciled with the landed script,
+unrestricted-agent and no-push facts added, extensions status stated
+(engine only); R16 2026-10-29 (unreleased): installer section moved to
+the top and reconciled with the final scripts (snippets as
+<code>--print-snippets</code> prints them, honest limits stated); R13
+2026-10-29 (unreleased): added the one-command installer section and
+installer docs (specified, not yet verified); latest tag fact corrected
+to v72.1; older entry: R12 2026-10-27 (unreleased): upstream v72 merged
+on top of the v71 merge; new anchor §11.4.290 (optimistic done with
+parallel background verification: PROVISIONAL-DONE vs VERIFIED-DONE,
+automatic non-silent reopen), renumbered from our local 11.4.287 because
+v72 owns §11.4.287 to §11.4.289; facts table and badge row re-measured;
+the carriers’ Status summary cells moved to docs/amendment-log/
+(docs/scripts/status_summary_archive.md). Prior: R9 2026-10-27: new
+anchor §11.4.290 (optimistic done with parallel background verification:
+PROVISIONAL-DONE vs VERIFIED-DONE, automatic non-silent reopen, honest
+release labelling) with its gate
+<code>CM-PROVISIONAL-DONE-ANCHOR-WIRED</code>, a README section and
+state diagram; the Facts table, group table and badge row re-measured
+from the index (the old figures were stale). Prior: Merge 2026-10-26:
+upstream v71 (Jev decision layer §11.4.279–286) merged with the
+Markdown-only amendment (<code>formats_export</code> flag, shipped
+false; upstream format twins dropped). Prior: R11 refresh (2026-10-26,
+unreleased, fix round 3 of the v72 change set): the facts table
+re-measured from the repository (canon revision 81, line and byte
+counts, shell-script count, submodule count, latest tag
+<code>helixconstitution-v71</code>); §11.4.289(D) restated so that only
+an imitation of the service, not an incidental property of a live one,
+disqualifies live evidence. Prior: R10 refresh (2026-10-26, unreleased):
+§11.4.289 no stubs or mocks for LIVE and deterministic driven testing
+added (operator mandate 2026-10-26); §11.4.27(A) gains a pointer; index
+299 anchors in 12 groups. Prior: R9 refresh (2026-10-26, unreleased):
+§11.4.288 all work on <code>main</code>, recursively, added (operator
+mandate 2026-10-26); §11.4.167(C) and §11.4.195(B)/(C) amended in place;
+index 298 anchors in 12 groups; group table re-read from
+<code>constitution_index.yaml</code> (it had fallen 10 anchors behind).
+Prior: R8 refresh (2026-10-23, unreleased — next tag
+<code>helixconstitution-v71</code>, tag and hash filled at tag time):
+the decision layer (Jev) added — anchors §11.4.279–§11.4.286, a
+dedicated README section with a flow diagram, and updated
+dependency/tooling tables; the badge row is NOT hand-edited and must be
+recomputed with <code>scripts/badges/compute_badges.sh</code>. Earlier:
+Universal engineering constitution shared by every project that includes
+this repository as a Git submodule. R7 refresh (2026-10-19, release
+<code>helixconstitution-v70</code>): every figure on this page is
+computed from the repository, not typed — see “Facts at a glance” and
+<code>scripts/badges/compute_badges.sh</code>. The canon
+(<code>Constitution.md</code>, revision 76) defines anchors through
+§11.4.278; this release adds the progressive-disclosure layer
+(<code>progressive/</code>), the independent audit + remediation of the
+optimization packs, the §11.4.141 M2–M9 token-efficiency measures,
+§11.4.277 / §11.4.278 with the vendored <code>llmctl</code>, the
+SIGPIPE-class gate hardening and the README quality-badge computer
+(§11.4.259 applied to this repository). The authoritative per-round
+history stays in <code>Constitution.md</code>’s own header and in
+<code>CHANGELOG.md</code>; this page is a point-in-time pointer and the
+badge row says honestly when it is stale. The rendered twins of the
+governance files (<code>.html</code> / <code>.pdf</code> /
+<code>.docx</code>) are NOT regenerated in this release and are declared
+PENDING upstream regeneration (amber <code>Twins</code> badge).</td>
+</tr>
+<tr>
+<td>Issues</td>
+<td>none</td>
+</tr>
+<tr>
+<td>Issues summary</td>
+<td>—</td>
+</tr>
+<tr>
+<td>Fixed</td>
+<td>initial creation (R1, 2026-05-14); README overhaul +
+recent-additions refresh (R2, 2026-05-20); revision-header +
+recent-anchor-coverage refresh (R3, 2026-07-23); (R4, 2026-07-23 —
+§11.4.226/§11.4.227 harvest round); (R5, 2026-10-05 — closing the
+§11.4.227→§11.4.276 staleness gap); (R6, 2026-10-13 — §11.4.277 /
+§11.4.278, llmctl vendored); (R7, 2026-10-19 — exhaustive rewrite
+against the live repository state, badge row, progressive-disclosure
+layer, dependency table, release process); (R8, 2026-10-21 — §11.4.31
+dependency-manifest section, engine, gate and documentation links);
+(R11, 2026-10-26 — measured facts refresh); (R9, 2026-10-27 — §11.4.290,
+figures re-measured, badge row recomputed); (R12, 2026-10-27 — v72
+merged on top, facts table and badge row re-measured, history entries
+restored); (R13, 2026-10-28 — §11.4.291, facts re-measured); (R14,
+2026-10-30 — release v72.2)</td>
+</tr>
+<tr>
+<td>Fixed summary</td>
+<td>—</td>
+</tr>
+<tr>
+<td>Continuation</td>
+<td>—</td>
+</tr>
+</tbody>
+</table>
+<blockquote>
+<p>The universal engineering constitution shared by every project that
+includes this repository as a Git submodule.</p>
+</blockquote>
+<h2 id="what-this-is">What this is</h2>
+<p>This repository contains the <strong>universal,
+project-agnostic</strong> rules, constraints, conventions and tooling
+that every Helix project (and any other project that opts in) inherits
+automatically. Project-specific rules live in the consuming project’s
+own <code>Constitution.md</code> / <code>CLAUDE.md</code> /
+<code>AGENTS.md</code> / <code>QWEN.md</code> / <code>GEMINI.md</code>
+and <strong>extend</strong> what is in here.</p>
+<p>The model is three-layer (top-to-bottom evaluation, project overrides
+universal when conflicts are explicit):</p>
+<ol type="1">
+<li><strong>Base layer (this submodule)</strong> — universal rules: the
+anti-bluff covenant (§11.4), data safety (§9), host safety (§12), test
+coverage, commit/push discipline, credentials handling (§11.4.10),
+documentation discipline (§11.4.65), submodule-catalogue-first discovery
+(§11.4.74), containers-submodule mandate (§11.4.76), release/QA gates,
+and the machinery (gates, validators, engines) that makes those rules
+mechanically checkable.</li>
+<li><strong>Project layer</strong> — the project root
+<code>Constitution.md</code> / <code>CLAUDE.md</code> /
+<code>AGENTS.md</code> / <code>QWEN.md</code> / <code>GEMINI.md</code>:
+domain-specific rules, hardware-specific constraints, service-specific
+configuration.</li>
+<li><strong>Subdirectory layer (optional)</strong> —
+<code>&lt;subdir&gt;/CLAUDE.md</code> for module-local overrides. CLI
+agents (Claude Code, Codex, Cursor, OpenCode, Qwen Code, Kimi CLI,
+Crush) merge these by walking up from the working directory.</li>
+</ol>
+<h2 id="facts-at-a-glance">Facts at a glance</h2>
+<p>Every number below is computed from this repository at the commit
+this README ships in. Re-derive the machine-derived ones with
+<code>bash scripts/badges/compute_badges.sh --facts</code>.</p>
+<table>
+<colgroup>
+<col style="width: 33%" />
+<col style="width: 33%" />
+<col style="width: 33%" />
+</colgroup>
+<thead>
+<tr>
+<th>Fact</th>
+<th>Value</th>
+<th>Source of truth</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Latest release tag</td>
+<td><code>helixconstitution-v72.2</code> (2026-10-30; previous:
+<code>helixconstitution-v72.1</code>, 2026-10-28;
+<code>helixconstitution-v72</code>, 2026-10-27;
+<code>helixconstitution-v71</code>, 2026-10-23;
+<code>helixconstitution-v70</code>, 2026-10-19;
+<code>helixconstitution-v69</code>, 2026-10-05)</td>
+<td><code>git tag</code>, <code>CHANGELOG.md</code></td>
+</tr>
+<tr>
+<td>Canon</td>
+<td><code>Constitution.md</code>, revision 96, 13,092 lines, 2,243,968
+bytes</td>
+<td><code>wc</code>, document header</td>
+</tr>
+<tr>
+<td>Indexed anchors</td>
+<td><strong>311</strong>, in <strong>12</strong> groups</td>
+<td><code>constitution_index.yaml</code></td>
+</tr>
+<tr>
+<td>Highest anchor number</td>
+<td>§11.4.300 (§11.4.300 workable items mirrored one way to the Issues
+of every declared upstream as a default-OFF mechanism, database truth,
+visibility follows the owning repository, an undetermined or unproven
+leg UNCONFIRMED, engine-created footer-marked mirror issues carved out
+of the §11.4.296 scope ruling; §11.4.299 merged is not delivered until
+fast-forward pushed to every declared upstream and read back per
+upstream, a partial push is a defect, a blocked push is reported and
+never bypassed; §11.4.298 release gate per product: a deployable build
+is deployed or tagged only after a full live run of every existing test
+on connected hardware of its product and a no-worse comparison, closed
+gate state RELEASABLE / BLOCKED-NO-HARDWARE / BLOCKED-NO-BASELINE /
+REFUSED-REGRESSED; §11.4.297 pull-request delivery: a declared mode, one
+task branch and one pull request per task id at a time, configured
+reviewers requested and read back and never named in the constitution, a
+self-review and merge by the author agent unless a human merge gate is
+configured, landing only by fast-forward or merge commit, read-back and
+retirement, evidence resolvable from the head tree, submodule pull
+request before the pin bump with mirror parity, enforcement words;
+§11.4.296 GitHub Issues as a source of workable items: declared
+interval, one tracker item per issue, content-hash re-check, guarded
+status write-back, no issue creation or export, fail-closed evidence
+gate; §11.4.295 substitute app, same verdict; §11.4.294 reproduction and
+investigation states as item fields; §11.4.293 scope discipline and
+image no-worse proof: Roadmap-Item trailers, closed out-of-scope
+reasons, per-test image comparison; §11.4.292 reproduce first: live
+reproduction record before any fix, UNREPRODUCED cap; §11.4.291
+capacity-aware decision-model placement; §11.4.290 optimistic done with
+parallel background verification: PROVISIONAL-DONE vs VERIFIED-DONE;
+§11.4.289 no stubs or mocks as evidence, live testing only; §11.4.288
+all work on <code>main</code>, recursively; §11.4.287 destructive-path
+safeguard; §11.4.279–§11.4.286 decision layer (Jev); §11.4.277 llmctl
+model validation gate; §11.4.278 HelixQA UI QA with Vision eyes —
+PROPOSED, evidence pending)</td>
+<td><code>Constitution.md</code></td>
+</tr>
+<tr>
+<td>Progressive rules</td>
+<td><strong>311</strong> rule files generated from the canon (311
+indexed anchors; the counts are equal but the sets differ: 5 indexed
+anchors without a rule file (§1.1, §2.1, §11.4.10.A, §11.4.184(I),
+§11.4.184(J)) and 5 rule files without an indexed anchor (§8, §9, §10,
+§11, §12); recorded discrepancies:
+<code>progressive/EVIDENCE/DISCREPANCIES.md</code>)</td>
+<td><code>progressive/catalog.json</code></td>
+</tr>
+<tr>
+<td>Governance mirrors</td>
+<td><code>CLAUDE.md</code> rev 98, <code>AGENTS.md</code> rev 95,
+<code>QWEN.md</code> rev 92, <code>GEMINI.md</code> rev 66 (kept in
+lockstep per §11.4.157)</td>
+<td>document headers</td>
+</tr>
+<tr>
+<td>Mechanism gates</td>
+<td><strong>195</strong> <code>cm_*</code> gates in
+<code>scripts/gates/</code>, <strong>195</strong> with a paired mutation
+test or outside self-test; <strong>199</strong> mutation tests in
+total</td>
+<td><code>compute_badges.sh --facts</code></td>
+</tr>
+<tr>
+<td>Propagation gates</td>
+<td><strong>109</strong> <code>cm_covenant_114_*_propagation.sh</code>
+gates</td>
+<td><code>ls scripts/gates</code></td>
+</tr>
+<tr>
+<td>Shell scripts</td>
+<td>1,033 <code>*.sh</code> under <code>scripts/</code></td>
+<td><code>find</code></td>
+</tr>
+<tr>
+<td>Submodules</td>
+<td><strong>27</strong> declared, <strong>27</strong> recorded gitlinks
+(10 own-org, 17 third-party, by remote organisation)</td>
+<td><code>.gitmodules</code>, <code>git ls-files -s</code></td>
+</tr>
+<tr>
+<td>Remotes</td>
+<td>6 upstreams (GitHub ×2, GitLab ×2, GitFlic, GitVerse)</td>
+<td><code>git remote -v</code></td>
+</tr>
+<tr>
+<td>Index freshness</td>
+<td>the index and the progressive catalog both carry the canon’s SHA-256
+(<code>83db7436…</code>, <code>cm_constitution_index_fresh.sh</code>,
+<code>progressive/generate_split.py --check</code>)</td>
+<td><code>cm_constitution_index_fresh.sh</code></td>
+</tr>
+</tbody>
+</table>
+<h2 id="anchor-catalogue-by-group">Anchor catalogue by group</h2>
+<p>The canon is large (about 516,000 tokens), so it is also published as
+12 topical groups — one Markdown file per group under
+<code>groups/</code>, listed in <code>constitution_index.yaml</code>
+with an anchor count each. The counts below are the index’s own.</p>
+<table>
+<colgroup>
+<col style="width: 30%" />
+<col style="width: 40%" />
+<col style="width: 30%" />
+</colgroup>
+<thead>
+<tr>
+<th>Group</th>
+<th style="text-align: right;">Anchors</th>
+<th>File</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>anti-bluff-and-evidence</td>
+<td style="text-align: right;">35</td>
+<td><code>groups/anti-bluff-and-evidence.md</code></td>
+</tr>
+<tr>
+<td>code-review-and-quality</td>
+<td style="text-align: right;">12</td>
+<td><code>groups/code-review-and-quality.md</code></td>
+</tr>
+<tr>
+<td>design-system-and-ui</td>
+<td style="text-align: right;">11</td>
+<td><code>groups/design-system-and-ui.md</code></td>
+</tr>
+<tr>
+<td>documentation-and-export</td>
+<td style="text-align: right;">27</td>
+<td><code>groups/documentation-and-export.md</code></td>
+</tr>
+<tr>
+<td>git-and-data-safety</td>
+<td style="text-align: right;">27</td>
+<td><code>groups/git-and-data-safety.md</code></td>
+</tr>
+<tr>
+<td>governance-and-constitution-meta</td>
+<td style="text-align: right;">41</td>
+<td><code>groups/governance-and-constitution-meta.md</code></td>
+</tr>
+<tr>
+<td>host-and-resource-safety</td>
+<td style="text-align: right;">23</td>
+<td><code>groups/host-and-resource-safety.md</code></td>
+</tr>
+<tr>
+<td>multi-track-and-parallelism</td>
+<td style="text-align: right;">13</td>
+<td><code>groups/multi-track-and-parallelism.md</code></td>
+</tr>
+<tr>
+<td>project-lifecycle-and-release</td>
+<td style="text-align: right;">54</td>
+<td><code>groups/project-lifecycle-and-release.md</code></td>
+</tr>
+<tr>
+<td>testing-and-tdd</td>
+<td style="text-align: right;">43</td>
+<td><code>groups/testing-and-tdd.md</code></td>
+</tr>
+<tr>
+<td>translation-and-localization</td>
+<td style="text-align: right;">3</td>
+<td><code>groups/translation-and-localization.md</code></td>
+</tr>
+<tr>
+<td>workable-items-and-tracking</td>
+<td style="text-align: right;">22</td>
+<td><code>groups/workable-items-and-tracking.md</code></td>
+</tr>
+<tr>
+<td><strong>Total</strong></td>
+<td style="text-align: right;"><strong>311</strong></td>
+<td><code>constitution_index.yaml</code></td>
+</tr>
+</tbody>
+</table>
+<p>Foundational clauses a reader meets first (each carries its verbatim
+operator mandate in a forensic-anchor block inside
+<code>Constitution.md</code>):</p>
+<table>
+<colgroup>
+<col style="width: 50%" />
+<col style="width: 50%" />
+</colgroup>
+<thead>
+<tr>
+<th>Clause</th>
+<th>Topic</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>§11.4 / §11.4.1–§11.4.16</td>
+<td>Anti-bluff covenant: positive captured evidence, FAIL-bluffs equally
+forbidden, no-guessing (§11.4.6), credentials (§11.4.10), item
+status/type tracking</td>
+</tr>
+<tr>
+<td>§9 / §9.2</td>
+<td>Absolute data safety: hardlinked backup before any destructive
+operation, rollback never forward</td>
+</tr>
+<tr>
+<td>§11.4.73</td>
+<td>Main-specification versioning: primary V&lt;N&gt; axis plus Revision
+secondary axis</td>
+</tr>
+<tr>
+<td>§11.4.74</td>
+<td>Submodule-catalogue-first discovery, extend-don’t-reimplement
+(<code>submodules-catalogue.md</code>)</td>
+</tr>
+<tr>
+<td>§11.4.75</td>
+<td>Mechanical enforcement without exception (five-layer git-hook
+discipline)</td>
+</tr>
+<tr>
+<td>§11.4.76 / §11.4.161</td>
+<td>Containers-submodule mandate, rootless container runtime</td>
+</tr>
+<tr>
+<td>§11.4.78–§11.4.80, §11.4.275</td>
+<td>CodeGraph and Lumen code-index mandates, indexing-efficiency gate,
+agent/subagent accessibility</td>
+</tr>
+<tr>
+<td>§11.4.141</td>
+<td>Token-efficiency mandate (extended in place with measures M2–M9 in
+this release)</td>
+</tr>
+<tr>
+<td>§11.4.187 / §11.4.196 / §11.4.198</td>
+<td>Automatic multi-track ruler orchestration, native-alias-first
+priority, always-on default mechanisms</td>
+</tr>
+<tr>
+<td>§11.4.209 / §11.4.211 / §11.4.231</td>
+<td>Review and merge-conflict substrate pins (Opus <code>xhigh</code>,
+sanctioned Sonnet fallback), nano-precision model-tier selection</td>
+</tr>
+<tr>
+<td>§11.4.224</td>
+<td>Test-first for all work, with the coverage floor as
+necessary-never-sufficient</td>
+</tr>
+<tr>
+<td>§11.4.259</td>
+<td>README quality-badge row — applied to this very page (see the top of
+it)</td>
+</tr>
+<tr>
+<td>§11.4.276</td>
+<td>Review-round budget: at most 7 rounds, with a binding structural
+round at round 3</td>
+</tr>
+<tr>
+<td>§11.4.277 / §11.4.278</td>
+<td>llmctl model validation gate; HelixQA UI QA with Vision eyes
+(PROPOSED)</td>
+</tr>
+<tr>
+<td>§11.4.290</td>
+<td>Optimistic done with parallel background verification:
+PROVISIONAL-DONE vs VERIFIED-DONE, automatic non-silent reopen, honest
+release labelling — see “Optimistic done with background verification”
+below</td>
+</tr>
+<tr>
+<td>§11.4.291</td>
+<td>Capacity-aware decision-model placement: a local decision model only
+when it fits the live host load (with a host reserve), otherwise visible
+recorded fallback to the hosted endpoint or a reasoned absence; llmctl
+started and stopped on demand, never enabled by the constitution</td>
+</tr>
+<tr>
+<td>§11.4.292</td>
+<td>Reproduce first: every issue being fixed is reproduced LIVE before
+any cause hypothesis is acted on or any fix is written; a
+closed-vocabulary <code>Reproduction:</code> record (exact command, RED
+evidence, build, target, symptom signature); GREEN on the same command
+and signature; root cause proven; deterministic live coverage test;
+under blocked reproduction a fix lands only as PROVISIONAL-DONE labelled
+UNREPRODUCED</td>
+</tr>
+<tr>
+<td>§11.4.293</td>
+<td>Scope discipline and image no-worse proof: all work serves
+main-Roadmap items inside the fixed issue’s codebase context; every
+commit names its item (<code>Roadmap-Item:</code>) and every
+out-of-scope path carries a reason from a closed list of four; every
+flashing image is LIVE-compared test by test with the previously flashed
+image on the same board, harness, suite and command; closed verdict
+<code>NO-WORSE-PROVEN</code> / <code>REGRESSED</code> /
+<code>INCOMPARABLE-BASELINE-MISSING</code>; a baseline PASS that is
+INCONCLUSIVE, SKIPPED or absent is a regression; every bug-fixing image
+is more stable</td>
+</tr>
+<tr>
+<td>§11.4.279–§11.4.286</td>
+<td>Decision layer (Jev): detection-first, per-agent installation,
+bootstrap wizard, instance utilization, token-reduction proof,
+pre-ladder routing (amends §11.4.231), shadow-first auto-tuning,
+<code>llmctl</code> / <code>claude_toolkit</code> dependency submodules
+— see “Decision layer (Jev)” below</td>
+</tr>
+<tr>
+<td>§12 / §12.6 / §12.12</td>
+<td>Host-session safety: 60 % memory ceiling, thread-limit headroom</td>
+</tr>
+</tbody>
+</table>
+<h2 id="progressive-disclosure-layer-progressive">Progressive-disclosure
+layer (<code>progressive/</code>)</h2>
+<p>Loading the whole canon into every agent turn is the measured root
+cause of repeated token exhaustion in consuming projects. The
+<code>progressive/</code> tree splits the canon deterministically so an
+agent loads a lean core and pulls individual rules on demand.
+<code>Constitution.md</code> itself is untouched: every existing reader
+keeps working.</p>
+<table>
+<colgroup>
+<col style="width: 33%" />
+<col style="width: 33%" />
+<col style="width: 33%" />
+</colgroup>
+<thead>
+<tr>
+<th>Piece</th>
+<th>Path</th>
+<th>Measured</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Lean core</td>
+<td><code>progressive/core.md</code></td>
+<td>999 tokens (budget 3,000)</td>
+</tr>
+<tr>
+<td>Catalog (id, title, one-line description, tags, path)</td>
+<td><code>progressive/catalog.json</code></td>
+<td>21,052 tokens, 4.1 % of the 516,424-token monolith</td>
+</tr>
+<tr>
+<td>Rule files, one per anchor</td>
+<td><code>progressive/rules/&lt;id&gt;.md</code></td>
+<td>289 files; largest is §11.4.230 at 20,442 tokens</td>
+</tr>
+<tr>
+<td>Digests and line ranges</td>
+<td><code>progressive/rules_manifest.json</code></td>
+<td>read only by <code>verify</code> and the validators</td>
+</tr>
+<tr>
+<td>Splitter</td>
+<td><code>progressive/generate_split.py</code></td>
+<td>byte-reproducible</td>
+</tr>
+<tr>
+<td>MCP server (stdio, local, offline)</td>
+<td><code>progressive/mcp_server.py</code></td>
+<td>tools <code>search_constitution</code>, <code>load_rule</code>,
+<code>list_anchors</code>, <code>verify_anchor</code>, with per-call
+accounting</td>
+</tr>
+<tr>
+<td>Surfaces</td>
+<td><code>progressive/surfaces/</code></td>
+<td>skill and plugin <code>helix-constitution</code>,
+<code>mcp.json.template</code>, double-load guard</td>
+</tr>
+<tr>
+<td>Validators</td>
+<td><code>progressive/validate_{structure,behavior,tokens,submodule,evidence}.py</code></td>
+<td>see “Verification” below</td>
+</tr>
+<tr>
+<td>Mutation matrix</td>
+<td><code>progressive/mutation_matrix.py</code></td>
+<td>20 of 20 mutations killed
+(<code>EVIDENCE/MUTATIONS.json</code>)</td>
+</tr>
+<tr>
+<td>Token harness</td>
+<td><code>progressive/token_harness.py</code></td>
+<td>real provider measurement, below</td>
+</tr>
+<tr>
+<td>Evidence</td>
+<td><code>progressive/EVIDENCE/</code></td>
+<td>structure, behavior, tokens, mutations, anchors, risk register,
+discrepancies</td>
+</tr>
+</tbody>
+</table>
+<p>Real provider measurement (Claude Code 2.1.303, model
+<code>sonnet</code>, 24 frozen prompts, corpus SHA-256
+<code>5566abcc…</code>): the progressive arm used 1,274,168 tokens
+against 7,168,066 for the monolithic arm — a ratio of
+<strong>0.178</strong> — at a measured cost of 0.6981 USD against 2.2808
+USD, with 24 of 24 answers correct on the progressive arm against 22 of
+24 on the monolith (<code>progressive/EVIDENCE/TOKENS_AFTER.json</code>,
+<code>TOKENS_BEFORE.json</code>). One host, one model, one corpus: these
+are measurements, not guarantees.</p>
+<p><code>HELIX_CONSTITUTION_MODE</code> selects the behaviour:
+<code>progressive</code> (default: core plus on-demand rules),
+<code>dual</code> (core plus full text available) or
+<code>monolith</code> (the exact pre-optimization behaviour — emergency
+rollback, no file needs reverting).
+<code>HELIX_CONSTITUTION_PLUGIN=1</code> makes the skill defer to the
+plugin so the tools are never registered twice.</p>
+<p>Open items, recorded in <code>progressive/HANDOFF.md</code> and
+<code>progressive/EVIDENCE/DISCREPANCIES.md</code> rather than glossed
+over: the literal “catalog at most 5,000 tokens” target is not met (the
+ids plus one-line descriptions alone measure 6,034 tokens); an AOSP
+sandbox comparison needs a real build; an independent fresh-clone
+sign-off is not yet committed; twin governance files reference 20
+anchors the canon only cites, never defines
+(<code>progressive/twin_exceptions.txt</code>).</p>
+<h2 id="decision-layer-jev">Decision layer (Jev)</h2>
+<p>Anchors §11.4.279–§11.4.286 add a typed-decision routing stage in
+front of the model ladder. A judgment that fits a typed decision
+(yes/no, choice, score) is answered by a small decision model (“Jev”:
+hosted via TypeSafe/OpenRouter, or the local <code>llmctl</code> decide
+gateway; Kev, Laya, Verdict and Strands profiles are the other decision
+profiles) instead of a chat model, so only generative work spends
+traditional-LLM tokens. The §11.4.231 ladder itself is unchanged. The
+text lives in <code>Constitution.md</code>; the operator documents are
+under <code>docs/jev/</code>.</p>
+<pre class="mermaid"><code>flowchart TD
+    A[Work item or tool call] --&gt; B{Typed decision?}
+    B -- no, generative --&gt; L[Model ladder: sonnet, then opus - section 11.4.231]
+    B -- yes --&gt; D[Detection record: jev-detection.json - 11.4.279]
+    D --&gt; E[Decision endpoints: local llmctl gateway, LAN pins, OpenRouter, TypeSafe - 11.4.282]
+    E --&gt; M{Mode for this question type}
+    M -- shadow: no calibrated threshold --&gt; S[Log to decisions.jsonl, answer from ladder - 11.4.285]
+    M -- enforce: calibrated --&gt; C{Confidence at or above threshold?}
+    C -- yes --&gt; R[Decision served, no LLM tokens]
+    C -- no --&gt; L
+    S --&gt; L
+    R --&gt; T[Token-reduction proof: BEFORE/AFTER harness - 11.4.283]</code></pre>
+<pre class="mermaid"><code>stateDiagram-v2
+    [*] --&gt; Shadow
+    Shadow --&gt; Calibrating: weekly or jev-calibrate --now
+    Calibrating --&gt; Enforce: agreement at or above floor and sample at or above minimum
+    Calibrating --&gt; Shadow: below floor
+    Enforce --&gt; Calibrating: constitution update or decision-model version change</code></pre>
+<table>
+<colgroup>
+<col style="width: 33%" />
+<col style="width: 33%" />
+<col style="width: 33%" />
+</colgroup>
+<thead>
+<tr>
+<th>Concern</th>
+<th>Anchor</th>
+<th>Where it is implemented</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Detect decision models before the first LLM call</td>
+<td>§11.4.279</td>
+<td><code>jev-detection.json</code>, gate
+<code>CM-JEV-DETECTION</code></td>
+</tr>
+<tr>
+<td>Install per agent (hook, MCP, skill, aliases)</td>
+<td>§11.4.280</td>
+<td><code>jev-setup.sh</code>, <code>skills/jev-decision-layer/</code>,
+<code>mcp/templates/jev-decisions.json.tmpl</code>, gate
+<code>CM-JEV-WIRING</code></td>
+</tr>
+<tr>
+<td>Bootstrap wizard, rerun on every constitution update</td>
+<td>§11.4.281</td>
+<td><code>scripts/jev/bootstrap.sh</code>,
+<code>scripts/post_update_hook.sh</code>, gate
+<code>CM-JEV-BOOTSTRAP-IDEMPOTENT</code></td>
+</tr>
+<tr>
+<td>Use all decision instances</td>
+<td>§11.4.282</td>
+<td>capacity in <code>jev-detection.json</code></td>
+</tr>
+<tr>
+<td>Prove token reduction</td>
+<td>§11.4.283</td>
+<td>BEFORE/AFTER harness extension, gate
+<code>CM-JEV-TOKEN-REDUCTION</code></td>
+</tr>
+<tr>
+<td>Pre-ladder routing stage (amends §11.4.231)</td>
+<td>§11.4.284</td>
+<td><code>CM-JEV-WIRING</code> (no decision endpoint in a chat
+config)</td>
+</tr>
+<tr>
+<td>Shadow-first auto-tuning</td>
+<td>§11.4.285</td>
+<td><code>jev-calibrate.sh</code>, <code>jev-thresholds.json</code></td>
+</tr>
+<tr>
+<td><code>llmctl</code> and <code>claude_toolkit</code> as
+submodules</td>
+<td>§11.4.286</td>
+<td><code>helix-deps.yaml</code>, <code>submodules/</code></td>
+</tr>
+</tbody>
+</table>
+<p>Each anchor also has a
+<code>CM-COVENANT-114-&lt;N&gt;-PROPAGATION</code> gate. Whether each of
+these files and gates exists in a given checkout is verified with
+<code>ls scripts/jev scripts/gates | grep -i jev</code>, not by this
+table.</p>
+<h2
+id="optimistic-done-with-background-verification-11.4.290">Optimistic
+done with background verification (§11.4.290)</h2>
+<p>Operator rule of 2026-10-27: mark things done and release ASAP
+versions, but always validate and verify against machine evidence in
+parallel, in the background; when verification finds a problem, reopen
+the item; until it is proved not done, consider it done. §11.4.290 makes
+that rule explicit without weakening the anti-bluff covenant: it adds a
+separately named, separately labelled state, and the words “fixed”,
+“verified” and “passing” stay evidence-gated exactly as before
+(§11.4.123 governs the words, this anchor governs the planning and
+release decisions).</p>
+<pre class="mermaid"><code>stateDiagram-v2
+    [*] --&gt; InProgress
+    InProgress --&gt; ProvisionalDone: implemented and wired, verification job scheduled
+    ProvisionalDone --&gt; VerifiedDone: machine verdict at or above the class floor, matching artifact and target
+    ProvisionalDone --&gt; Reopened: contrary evidence (automatic, never silent)
+    ProvisionalDone --&gt; ProvisionalDone: job overdue, labelled OVERDUE, neither promoted nor demoted
+    VerifiedDone --&gt; Reopened: later contrary evidence
+    Reopened --&gt; InProgress</code></pre>
+<table>
+<colgroup>
+<col style="width: 25%" />
+<col style="width: 25%" />
+<col style="width: 25%" />
+<col style="width: 25%" />
+</colgroup>
+<thead>
+<tr>
+<th>State</th>
+<th>Counts as done for planning, roadmap, release scope</th>
+<th>May be called verified / fixed / passing</th>
+<th>Carried by</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>PROVISIONAL-DONE</code></td>
+<td>yes</td>
+<td>never</td>
+<td>Status <code>Ready for testing</code> or <code>In testing</code>
+plus a <code>**Verification:** provisional</code> line</td>
+</tr>
+<tr>
+<td><code>VERIFIED-DONE</code></td>
+<td>yes</td>
+<td>yes</td>
+<td>the §11.4.33 closure value</td>
+</tr>
+<tr>
+<td><code>REOPENED</code></td>
+<td>no</td>
+<td>no</td>
+<td>Status <code>Reopened</code> plus <code>Reopened-Details</code></td>
+</tr>
+</tbody>
+</table>
+<p>Reports state the two populations separately (“V verified + P
+provisional (O overdue)”, never a bare “N done”). A release may ship on
+provisional work in provisional-eligible classes (data, default dev and
+pre-release) and its changelog lists VERIFIED, PROVISIONAL (pending job,
+target, due, command), REOPENED and OVERDUE separately. The tracker’s
+Status set is a closed schema value, which is why the state rides on the
+<code>Verification:</code> line and not on a new Status word. Gate
+<code>CM-PROVISIONAL-DONE-ANCHOR-WIRED</code>
+(<code>scripts/gates/cm_provisional_done_anchor_wired.sh</code>, paired
+mutation test beside it, run on every pull by
+<code>scripts/post_update_hook.sh</code>) proves the rule is present and
+cross-referenced in the canon, the four mirrors, the lifecycle skill and
+the generated index and catalog. It does not prove that a consuming
+project’s tracker carries the line, schedules the job or executes the
+reopen; that item-level seam is each consumer’s own tracked work.</p>
+<h2 id="token-and-speed-machinery">Token and speed machinery</h2>
+<table>
+<colgroup>
+<col style="width: 33%" />
+<col style="width: 33%" />
+<col style="width: 33%" />
+</colgroup>
+<thead>
+<tr>
+<th>Piece</th>
+<th>Path</th>
+<th>Purpose</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Token-efficiency library</td>
+<td><code>scripts/token_efficiency/</code></td>
+<td>context compactor, scoped reads, shared library (tests in
+<code>tests/token_efficiency/</code>)</td>
+</tr>
+<tr>
+<td>Action registry</td>
+<td><code>actions/registry.yaml</code></td>
+<td>the 19 registered prefix actions (<code>BACKGROUND</code>,
+<code>REMINDER</code>, <code>CRITICAL</code>, <code>IMPORTANT</code>,
+<code>NOTE</code>, <code>BUG</code>, <code>TASK</code>,
+<code>ISSUE</code>, <code>FEATURE</code> and ten sub-system
+shortcuts)</td>
+</tr>
+<tr>
+<td>Subagent tiering</td>
+<td><code>actions/subagent_tiering.yaml</code>,
+<code>scripts/subagent_tier.sh</code></td>
+<td>lightest-capable model tier per task (§11.4.231)</td>
+</tr>
+<tr>
+<td>Terse output guidance</td>
+<td><code>actions/terse_output_guidance.md</code></td>
+<td>short-form agent output</td>
+</tr>
+<tr>
+<td>Accounting</td>
+<td><code>scripts/token_accounting.sh</code></td>
+<td>per-call token accounting</td>
+</tr>
+<tr>
+<td>Prompt caching</td>
+<td><code>scripts/enable_prompt_caching_check.sh</code></td>
+<td>cache-warm check for the core</td>
+</tr>
+<tr>
+<td>Fast-cycle machinery</td>
+<td><code>scripts/fastcycle/</code></td>
+<td>review-record gates, sampling boundary matrix, timing and golden
+evidence</td>
+</tr>
+</tbody>
+</table>
+<h2 id="credential-scanning">Credential scanning</h2>
+<p>The scanner library lives here:
+<code>scripts/hooks/credential_scan_lib.sh</code> (with its
+carrier-strip rules, the latest being #36 and #37 — the synthetic-PEM
+and reserved-documentation-TLD false positives) and the suites
+<code>test_credential_scan_lib.sh</code>,
+<code>test_credential_scan_lib_akia_literal_free.sh</code> and
+<code>test_credential_scan_lib_subsuite_mutation_test.sh</code>. Whether
+a consumer runs the scan on every commit is the consumer’s decision: the
+reference consumer (ATMOSphere) made it <strong>opt-in</strong> by
+operator mandate (2026-10-17) through a shared switch,
+<code>ATMOSPHERE_CREDSCAN=1</code>, which is a consumer mechanism and
+not part of this repository. The rule itself is unchanged and universal:
+§11.4.10 forbids committing secrets, and a skipped scan is always
+announced, never silent.</p>
+<h2 id="dependency-submodules">Dependency submodules</h2>
+<p>The constitution is a hub (the §11.4.28(C) depth-1 carve-out): it
+hosts 27 submodules under <code>submodules/</code>. Ten are own-org and
+are declared in <code>helix-deps.yaml</code> (§11.4.31); seventeen are
+third-party skill, tool and reference repositories pinned read-only.
+Pins below are the recorded gitlinks.</p>
+<p>Own-org (declared in <code>helix-deps.yaml</code>):</p>
+<table>
+<colgroup>
+<col style="width: 25%" />
+<col style="width: 25%" />
+<col style="width: 25%" />
+<col style="width: 25%" />
+</colgroup>
+<thead>
+<tr>
+<th>Submodule</th>
+<th>Remote</th>
+<th>Pin</th>
+<th>Role</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>docs_chain</code></td>
+<td><code>vasic-digital/docs_chain</code></td>
+<td><code>8e0abe0</code> (tag <code>helixcode-v1.1.0</code> + 12)</td>
+<td>§11.4.106 documentation-and-database sync/verify engine</td>
+</tr>
+<tr>
+<td><code>continuum</code></td>
+<td><code>vasic-digital/continuum</code></td>
+<td><code>4639347</code></td>
+<td>§11.4.207 instant multi-stream resume engine</td>
+</tr>
+<tr>
+<td><code>anti_bluff</code></td>
+<td><code>vasic-digital/anti_bluff</code></td>
+<td><code>d060d08</code></td>
+<td>shared anti-bluff verification primitives (§11.4)</td>
+</tr>
+<tr>
+<td><code>session_orchestrator</code></td>
+<td><code>vasic-digital/session_orchestrator</code></td>
+<td><code>78b77bb</code></td>
+<td>§11.4.187 multi-track ruler substrate</td>
+</tr>
+<tr>
+<td><code>token_optimizer</code></td>
+<td><code>vasic-digital/token_optimizer</code></td>
+<td><code>2002db5</code></td>
+<td>§11.4.141 token-optimization engine</td>
+</tr>
+<tr>
+<td><code>helix_perf_cache</code></td>
+<td><code>HelixDevelopment/helix_perf_cache</code></td>
+<td><code>6adcfb2</code></td>
+<td>shared build/test result cache with fingerprint invalidation</td>
+</tr>
+<tr>
+<td><code>llmctl</code></td>
+<td><code>vasic-digital/llmctl</code></td>
+<td><code>f42bad6</code> (main, describe
+<code>helixconstitution-v70-68-gf42bad6</code>)</td>
+<td>§11.4.277 model manager and validation gate; §11.4.286
+decision-layer dependency — nests no own-org repository (resolves the
+canon, <code>containers</code> and <code>superspec</code> via
+<code>lib/resolve_deps.sh</code>); depth-1 only, <strong>never</strong>
+initialised recursively because it nests third-party
+<code>llama.cpp</code> and <code>colibri</code>
+(<code>recursive_init: false</code>, checked by
+<code>CM-LLMCTL-SUBMODULE-NONRECURSIVE</code> and
+<code>CM-HUB-ENGINE-NO-OWNORG-NESTING</code>)</td>
+</tr>
+<tr>
+<td><code>containers</code></td>
+<td><code>vasic-digital/Containers</code></td>
+<td><code>919ad1e</code> (main, describe
+<code>helixcode-v1.1.0-159-g919ad1e</code>)</td>
+<td>§11.4.76 / §11.4.161 rootless container orchestration layer,
+provided flat so engines resolve it instead of nesting it</td>
+</tr>
+<tr>
+<td><code>claude_toolkit</code></td>
+<td><code>vasic-digital/claude_toolkit</code></td>
+<td><code>adae02d</code> (tag <code>claude_toolkit-1.32.0</code>)</td>
+<td>multi-alias / provider toolkit (§11.4.196 / §11.4.198); §11.4.286
+decision-layer dependency — nests no own-org repository (resolves the
+canon, <code>containers</code>, <code>challenges</code>,
+<code>LLMsVerifier</code> and <code>claude-code-router</code> flat via
+<code>scripts/resolve_deps.sh</code>) and ships its own
+<code>helix-deps.yaml</code>; depth-1 only, <strong>never</strong>
+initialised recursively because it nests the third-party Go toolchain
+(<code>submodules/go</code>) (<code>recursive_init: false</code>,
+checked by <code>CM-HUB-ENGINE-NO-OWNORG-NESTING</code>)</td>
+</tr>
+<tr>
+<td><code>design-toolkit</code></td>
+<td><code>vasic-digital/design-toolkit</code></td>
+<td><code>4ddc964</code> (tag <code>v0.2.2</code> + 14)</td>
+<td>§11.4.162 OpenDesign design-token and brand-contract engine</td>
+</tr>
+</tbody>
+</table>
+<p>Third-party (pinned, not modified here):
+<code>agentic-validation</code> (Tyler-R-Kendrick/agentic_validation),
+<code>claude-video</code> (bradautomates/claude-video,
+<code>v0.3.2</code>), <code>donespec</code> (xryv/DoneSpec,
+<code>v1.0.0</code> + 1), <code>mcp-audio-tweaker</code>
+(DeveloperZo/mcp-audio-tweaker), <code>MVT</code> (rdkcentral/MVT,
+<code>v2.9.0</code> + 177, with its own nested <code>js_mse_eme</code>),
+<code>polyscreen-mcp</code> (Zyzto/polyscreen-mcp, <code>v0.9.0</code> +
+1), <code>repo-proof</code> (Gary06868/repo-proof), <code>repo-qa</code>
+(okwinds/skills-runtime-sdk, <code>v0.1.12</code> + 9),
+<code>skill-doctor</code> (KalarisLabs/Skill-Doctor, <code>v0.1.0</code>
++ 16), <code>verfix</code> (verfix-dev/verfix, <code>v0.2.1</code> +
+78), <code>verification</code> (ArcBlock/agent-skills),
+<code>verify</code> (KeyValueSoftwareSystems/maestro),
+<code>video-quality-mcp</code> (hlpsxc/video-quality-mcp),
+<code>watch-skill</code> (oxbshw/watch-skill,
+<code>deepwatch-v0.1.4</code>) and <code>wave-dpctf</code>
+(cta-wave/device-observation-framework, <code>v2.1.0</code> + 9), plus
+<code>superspec</code> (WangX0111/superspec, <code>v1.0.2</code>, MIT)
+and <code>open_design</code> (nexu-io/open-design, Apache-2.0, the
+§11.4.162 reference checkout), both declared in
+<code>helix-deps.yaml</code> with <code>third_party: true</code>.</p>
+<p><code>submodules-catalogue.md</code> is the separate inventory of
+every owned-by-us repository under <code>vasic-digital</code> and
+<code>HelixDevelopment</code> (§11.4.74), categorised into capability
+groups.</p>
+<h3 id="dependency-manifests-11.4.31">Dependency manifests
+(§11.4.31)</h3>
+<p>Every own-org repository — your project root, every repository under
+<code>&lt;root&gt;/submodules/</code>, the <code>constitution</code> hub
+and every repository under
+<code>&lt;root&gt;/constitution/submodules/</code> — carries a tracked
+<code>helix-deps.yaml</code>. One engine checks and generates them, by
+reference from this submodule:</p>
+<div class="sourceCode" id="cb7"><pre
+class="sourceCode bash"><code class="sourceCode bash"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a><span class="fu">bash</span> submodules/constitution/scripts/deps_manifest/verify_helix_deps_manifests.sh <span class="at">--root</span> .            <span class="co"># check the whole tree (standard layout)</span></span>
+<span id="cb7-2"><a href="#cb7-2" aria-hidden="true" tabindex="-1"></a><span class="fu">bash</span> submodules/constitution/scripts/deps_manifest/verify_helix_deps_manifests.sh <span class="at">--scaffold</span> . <span class="at">--write</span> <span class="co"># first manifest for a new project</span></span>
+<span id="cb7-3"><a href="#cb7-3" aria-hidden="true" tabindex="-1"></a><span class="co"># legacy layout: the same scripts under constitution/scripts/deps_manifest/</span></span></code></pre></div>
+<p>The gate <code>CM-HELIX-DEPS-MANIFEST-PRESENT</code>
+(<code>scripts/gates/cm_helix_deps_manifest_present.sh</code>) runs it
+on every pull. Documentation: <a
+href="docs/guides/dependency_manifest_user_guide.md">user guide</a> · <a
+href="docs/manuals/dependency_manifest_manual.md">manual</a> · <a
+href="docs/faq/dependency_manifest_faq.md">FAQ</a>.</p>
+<h3 id="keeping-every-upstream-current">Keeping every upstream
+current</h3>
+<p><code>scripts/sync/sync_all_upstreams.sh</code> fetches every remote
+of the project and of every submodule at every depth, reports ahead /
+behind / diverged / unreachable state and the pin state of every
+submodule, and with <code>--apply</code> integrates by fast-forward only
+(never push, commit, rebase, reset or force). A fetch never deletes a
+ref or a tag, no repository hook or fsmonitor runs, and a git call that
+gives no answer is never read as “absent” or “clean”: the run is
+<code>BLIND</code> (exit 6), or <code>INCONCLUSIVE</code> (exit 5) when
+a call only ran out of time, and the repository concerned is not
+written. Every write first re-reads the state it depends on, a pin you
+staged is never replaced (<code>gitlink-staged:&lt;path&gt;</code>,
+attention), and a stop signal ends in a report
+(<code>INTERRUPTED</code>, exit 8). Every run writes JSON and TSV
+evidence.</p>
+<div class="sourceCode" id="cb8"><pre
+class="sourceCode bash"><code class="sourceCode bash"><span id="cb8-1"><a href="#cb8-1" aria-hidden="true" tabindex="-1"></a><span class="fu">bash</span> submodules/constitution/scripts/sync/sync_all_upstreams.sh <span class="at">--check</span>            <span class="co"># fetch + report, change nothing</span></span>
+<span id="cb8-2"><a href="#cb8-2" aria-hidden="true" tabindex="-1"></a><span class="fu">bash</span> submodules/constitution/scripts/sync/sync_all_upstreams.sh <span class="at">--apply</span> <span class="at">--interactive</span>  <span class="co"># ask, then fast-forward</span></span>
+<span id="cb8-3"><a href="#cb8-3" aria-hidden="true" tabindex="-1"></a><span class="fu">bash</span> submodules/constitution/scripts/setup.sh <span class="at">--sync-upstreams</span><span class="op">=</span>ask                   <span class="co"># during first-time setup</span></span></code></pre></div>
+<p>The gate <code>CM-SYNC-UPSTREAMS-FF-ONLY</code>
+(<code>scripts/gates/cm_sync_upstreams_ff_only.sh</code>) holds the
+engine to its allow-list; <code>post_update_hook.sh</code> runs a
+read-only check after every pull. Documentation: <a
+href="docs/guides/sync_upstreams_user_guide.md">user guide</a> · <a
+href="docs/manuals/sync_upstreams_manual.md">manual</a> · <a
+href="docs/faq/sync_upstreams_faq.md">FAQ</a> · <a
+href="docs/design/sync_all_upstreams_design.md">design</a>.</p>
+<h2 id="tooling-map">Tooling map</h2>
+<table>
+<colgroup>
+<col style="width: 50%" />
+<col style="width: 50%" />
+</colgroup>
+<thead>
+<tr>
+<th>Path</th>
+<th>Contents</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>scripts/gates/</code></td>
+<td>170 mechanism gates (measured 2026-10-28 with
+<code>compute_badges.sh --facts</code>), 102 of them anchor-propagation
+gates, each with a paired mutation test or an outside self-test; the
+gate ledger, deferral and ratchet data files;
+<code>lib_badge_row.sh</code>, <code>lib_doc_manifest.sh</code> and
+other shared libraries</td>
+</tr>
+<tr>
+<td><code>scripts/anchors/</code></td>
+<td>anchor library, <code>constitution_generate.py</code> (regenerates
+<code>constitution_index.yaml</code> and the groups), link check, wiring
+audit</td>
+</tr>
+<tr>
+<td><code>scripts/hooks/</code></td>
+<td>PreToolUse guards (forbidden commands, branch consistency, track
+labels, work-track binding, evidence-store writes, destructive paths —
+§11.4.287, shipped but not registered in any user settings) and the
+credential scanner</td>
+</tr>
+<tr>
+<td><code>scripts/multitrack/</code></td>
+<td>the §11.4.187 ruler: up/down, claim registry, device lock, fallback
+monitor, supervisor, host budget</td>
+</tr>
+<tr>
+<td><code>scripts/codegraph/</code>, <code>scripts/lumen/</code></td>
+<td>the single-writer CodeGraph entry, scope renderer and guard, index
+watchdog; Lumen scope generator and benchmark</td>
+</tr>
+<tr>
+<td><code>scripts/workable-items/</code>,
+<code>scripts/reporting/</code></td>
+<td>the workable-items engine and the <code>ISSUE</code> /
+<code>BUG</code> / <code>TASK</code> / <code>FEATURE</code> reporting
+engine</td>
+</tr>
+<tr>
+<td><code>scripts/fastcycle/</code></td>
+<td>fast-development-cycle gates, review records, timing, sampling</td>
+</tr>
+<tr>
+<td><code>scripts/skill_activation/</code></td>
+<td>on-demand skill activation (§11.4.272)</td>
+</tr>
+<tr>
+<td><code>scripts/translation/</code>, <code>scripts/render/</code></td>
+<td>the HelixTranslate pipeline wrappers and the governance-twin
+renderer (<code>render-governance-twins.sh</code>)</td>
+</tr>
+<tr>
+<td><code>scripts/jev/</code></td>
+<td>the decision-layer wizard and tools (§11.4.279–§11.4.286):
+<code>bootstrap.sh</code>, <code>jev-setup.sh</code>,
+<code>jev-gate.sh</code>, <code>jev-calibrate.sh</code>,
+<code>jev-stats.sh</code></td>
+</tr>
+<tr>
+<td><code>scripts/badges/</code></td>
+<td><code>compute_badges.sh</code> — the README badge computer (this
+page)</td>
+</tr>
+<tr>
+<td><code>scripts/doc_integrity/</code></td>
+<td>cross-document consistency validator (§11.4.186)</td>
+</tr>
+<tr>
+<td><code>skills/</code></td>
+<td><code>action-prefix-system</code>, <code>media-validator</code>,
+<code>multitrack</code>, <code>reporting-workable-items</code>,
+<code>scheduled-work-queue</code>, <code>session-sync</code>,
+<code>skill-catalog</code>, <code>workable-item-lifecycle</code>,
+<code>jev-decision-layer</code></td>
+</tr>
+<tr>
+<td><code>plugins/</code></td>
+<td><code>helix</code> (prefix commands),
+<code>scheduled-work</code></td>
+</tr>
+<tr>
+<td><code>mcp/</code></td>
+<td>MCP server definitions (<code>media-validator-mcp.json</code>,
+<code>scheduled-work-mcp.json</code>;
+<code>templates/jev-decisions.json.tmpl</code> is a render template, not
+a live config)</td>
+</tr>
+<tr>
+<td><code>templates/</code></td>
+<td>templates for project Constitution / CLAUDE / AGENTS / QWEN files
+and the starting <code>helix-deps.yaml</code> (§11.4.31)</td>
+</tr>
+<tr>
+<td><code>docs/</code></td>
+<td>guides (shell-instrument footguns, <a
+href="docs/guides/dependency_manifest_user_guide.md">dependency
+manifests</a>, <a
+href="docs/guides/destructive_path_safeguard.md">destructive-path
+safeguard</a>), <a
+href="docs/manuals/dependency_manifest_manual.md">manifest manual</a>,
+<a href="docs/manuals/destructive_path_safeguard_manual.md">safeguard
+manual</a>, <a href="docs/faq/dependency_manifest_faq.md">manifest
+FAQ</a>, <a href="docs/faq/destructive_path_safeguard_faq.md">safeguard
+FAQ</a>, <a href="docs/guides/credscan_user_guide.md">credscan guide</a>
+/ <a href="docs/manuals/credscan_manual.md">manual</a> / <a
+href="docs/faq/credscan_faq.md">FAQ</a>, <a
+href="docs/guides/intake_lint_guide.md">intake lint guide</a>, <a
+href="docs/guides/sonarqube_registry_auth_guide.md">SonarQube registry
+auth guide</a> / <a
+href="docs/manuals/sonarqube_registry_auth_manual.md">manual</a> / <a
+href="docs/faq/sonarqube_registry_auth_faq.md">FAQ</a>, <a
+href="docs/guides/pr_delivery_landing_guide.md">pull-request delivery
+landing guide</a> (§11.4.297, PROVISIONAL), <a
+href="docs/guides/security_hardening_scripts.md">security hardening
+scripts</a> (the history secret scan reads the stored objects and lists
+<code>refs/replace/*</code> as findings, CON-425), <a
+href="docs/guides/sync_upstreams_user_guide.md">upstream-sync guide</a>
+/ <a href="docs/manuals/sync_upstreams_manual.md">manual</a> / <a
+href="docs/faq/sync_upstreams_faq.md">FAQ</a>, agent guardrails, actions
+manual set, CodeGraph status, owed-gate register, research corpora</td>
+</tr>
+<tr>
+<td><code>scripts/deps_manifest/</code></td>
+<td>the §11.4.31 manifest verifier + skeleton generator
+(<code>verify_helix_deps_manifests.sh</code>)</td>
+</tr>
+<tr>
+<td><code>scripts/audit/</code></td>
+<td>the §11.4.261 zero-findings audit sweep (<a
+href="docs/scripts/zero_findings_sweep.md">guide</a>, checked-in <a
+href="docs/findings/zero_findings_ledger.jsonl">ledger</a> and <a
+href="docs/findings/zero_findings_ratchet.tsv">ratchet</a>; ten closed
+classes, <code>--selftest</code> proves each detector fires)</td>
+</tr>
+</tbody>
+</table>
+<h2 id="how-to-consume">How to consume</h2>
+<h3 id="add-the-submodule">1. Add the submodule</h3>
+<div class="sourceCode" id="cb9"><pre
+class="sourceCode bash"><code class="sourceCode bash"><span id="cb9-1"><a href="#cb9-1" aria-hidden="true" tabindex="-1"></a><span class="fu">git</span> submodule add git@github.com:HelixDevelopment/HelixConstitution.git submodules/constitution</span>
+<span id="cb9-2"><a href="#cb9-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-3"><a href="#cb9-3" aria-hidden="true" tabindex="-1"></a><span class="co"># Pin to a release tag for reproducibility (recommended)</span></span>
+<span id="cb9-4"><a href="#cb9-4" aria-hidden="true" tabindex="-1"></a><span class="bu">cd</span> submodules/constitution</span>
+<span id="cb9-5"><a href="#cb9-5" aria-hidden="true" tabindex="-1"></a><span class="fu">git</span> checkout helixconstitution-v73</span>
+<span id="cb9-6"><a href="#cb9-6" aria-hidden="true" tabindex="-1"></a><span class="bu">cd</span> ../..</span>
+<span id="cb9-7"><a href="#cb9-7" aria-hidden="true" tabindex="-1"></a><span class="fu">git</span> add submodules/constitution</span>
+<span id="cb9-8"><a href="#cb9-8" aria-hidden="true" tabindex="-1"></a><span class="fu">git</span> commit <span class="at">-m</span> <span class="st">&quot;chore: add Helix Constitution submodule pinned to helixconstitution-v73&quot;</span></span></code></pre></div>
+<p>The <code>submodules/constitution</code> path is the standard; an
+existing <code>./constitution</code> layout remains supported. Or use
+the <a href="#install--update-with-one-command">one-command
+installer</a>.</p>
+<p>When teammates clone your project:</p>
+<div class="sourceCode" id="cb10"><pre
+class="sourceCode bash"><code class="sourceCode bash"><span id="cb10-1"><a href="#cb10-1" aria-hidden="true" tabindex="-1"></a><span class="fu">git</span> clone <span class="at">--recurse-submodules</span> <span class="op">&lt;</span>your-project-url<span class="op">&gt;</span></span>
+<span id="cb10-2"><a href="#cb10-2" aria-hidden="true" tabindex="-1"></a><span class="co"># or if already cloned:</span></span>
+<span id="cb10-3"><a href="#cb10-3" aria-hidden="true" tabindex="-1"></a><span class="fu">git</span> submodule update <span class="at">--init</span> <span class="at">--recursive</span></span></code></pre></div>
+<p><code>submodules/llmctl</code> and
+<code>submodules/claude_toolkit</code> are the exceptions
+(<code>recursive_init: false</code> in <code>helix-deps.yaml</code>):
+initialise them one level deep only
+(<code>git submodule update --init submodules/llmctl submodules/claude_toolkit</code>),
+never with <code>--recursive</code>. llmctl no longer vendors this
+constitution (it resolves it, <code>containers</code> and
+<code>superspec</code> via <code>lib/resolve_deps.sh</code>), but it
+nests the third-party <code>llama.cpp</code> and <code>colibri</code>,
+which are never initialised recursively. claude_toolkit (pin
+<code>1f6dad3</code>) no longer nests any own-org repository either — it
+resolves this constitution and its siblings flat via
+<code>scripts/resolve_deps.sh</code> and ships a tracked
+<code>helix-deps.yaml</code> — but it nests the third-party Go toolchain
+(<code>submodules/go</code>), which is never initialised recursively.
+Measured 2026-10-22: <code>CM-HUB-ENGINE-NO-OWNORG-NESTING</code> and
+<code>CM-HELIX-DEPS-MANIFEST-PRESENT</code> both PASS for every
+engine.</p>
+<h3 id="wire-the-inheritance">2. Wire the inheritance</h3>
+<p>Add a clearly-marked pointer at the top of your project’s root
+<code>CLAUDE.md</code> (standard layout: the submodule lives at
+<code>submodules/constitution</code>):</p>
+<div class="sourceCode" id="cb11"><pre
+class="sourceCode markdown"><code class="sourceCode markdown"><span id="cb11-1"><a href="#cb11-1" aria-hidden="true" tabindex="-1"></a><span class="fu">## INHERITED FROM submodules/constitution/CLAUDE.md</span></span>
+<span id="cb11-2"><a href="#cb11-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb11-3"><a href="#cb11-3" aria-hidden="true" tabindex="-1"></a>All rules in <span class="in">`submodules/constitution/CLAUDE.md`</span> (and the</span>
+<span id="cb11-4"><a href="#cb11-4" aria-hidden="true" tabindex="-1"></a><span class="in">`submodules/constitution/Constitution.md`</span> it references) apply</span>
+<span id="cb11-5"><a href="#cb11-5" aria-hidden="true" tabindex="-1"></a>unconditionally. Project-specific rules below extend them; they never</span>
+<span id="cb11-6"><a href="#cb11-6" aria-hidden="true" tabindex="-1"></a>weaken them.</span>
+<span id="cb11-7"><a href="#cb11-7" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb11-8"><a href="#cb11-8" aria-hidden="true" tabindex="-1"></a>@submodules/constitution/CLAUDE.md</span></code></pre></div>
+<p>Same for <code>AGENTS.md</code> (any AI-agent tooling),
+<code>QWEN.md</code> and <code>GEMINI.md</code>:</p>
+<div class="sourceCode" id="cb12"><pre
+class="sourceCode markdown"><code class="sourceCode markdown"><span id="cb12-1"><a href="#cb12-1" aria-hidden="true" tabindex="-1"></a><span class="at">&gt; Base agent rules: </span><span class="in">`submodules/constitution/AGENTS.md`</span><span class="at"> — READ IT FIRST.</span></span>
+<span id="cb12-2"><a href="#cb12-2" aria-hidden="true" tabindex="-1"></a><span class="at">&gt; The base file is authoritative for any topic not covered here.</span></span></code></pre></div>
+<p>And for your project Constitution:</p>
+<div class="sourceCode" id="cb13"><pre
+class="sourceCode markdown"><code class="sourceCode markdown"><span id="cb13-1"><a href="#cb13-1" aria-hidden="true" tabindex="-1"></a>This constitution **extends** the Helix Universal Constitution at</span>
+<span id="cb13-2"><a href="#cb13-2" aria-hidden="true" tabindex="-1"></a><span class="in">`submodules/constitution/Constitution.md`</span>. All clauses there apply unless</span>
+<span id="cb13-3"><a href="#cb13-3" aria-hidden="true" tabindex="-1"></a>explicitly overridden below with an explicit <span class="in">`Override §X.Y`</span></span>
+<span id="cb13-4"><a href="#cb13-4" aria-hidden="true" tabindex="-1"></a>section.</span></code></pre></div>
+<p>Projects still on the legacy layout (submodule at
+<code>./constitution</code>) use the same text with
+<code>constitution/...</code> in place of
+<code>submodules/constitution/...</code>.</p>
+<h3 id="keep-always-loaded-context-small">3. Keep always-loaded context
+small</h3>
+<p>Do not paste the canon into the files your agents load every turn —
+the measured cost of doing so is the reason the progressive layer
+exists. Keep the always-loaded files small, point at the rules, and let
+agents pull them on demand: <code>progressive/core.md</code> plus the
+MCP server (<code>progressive/surfaces/mcp.json.template</code>), or the
+<code>helix-constitution</code> skill and plugin. §11.4.141 (M2–M9)
+states the budget rules; the consumer enforces its own byte budget.</p>
+<h3 id="set-up-the-multi-upstream-push">4. Set up the multi-upstream
+push</h3>
+<p>From the <strong>constitution submodule’s</strong> root
+directory:</p>
+<div class="sourceCode" id="cb14"><pre
+class="sourceCode bash"><code class="sourceCode bash"><span id="cb14-1"><a href="#cb14-1" aria-hidden="true" tabindex="-1"></a><span class="bu">cd</span> constitution</span>
+<span id="cb14-2"><a href="#cb14-2" aria-hidden="true" tabindex="-1"></a><span class="fu">bash</span> install_upstreams.sh</span></code></pre></div>
+<p>This reads every <code>upstreams/*.sh</code> declaration and
+configures matching git remotes locally, so a single
+<code>git push origin</code> reaches every provider.</p>
+<h3 id="verify-inheritance-with-an-automated-test">5. Verify inheritance
+with an automated test</h3>
+<p>Every consuming project should ship a test that verifies the
+constitution submodule is present, at the expected pinned revision, and
+that the project’s <code>CLAUDE.md</code> / <code>AGENTS.md</code> /
+<code>QWEN.md</code> / <code>Constitution.md</code> all reference it
+(the reference implementations are the ATMOSphere project’s
+<code>test_constitution_inheritance.sh</code> and the Herald project’s
+<code>tests/test_constitution_inheritance.sh</code>; this repository’s
+<code>meta_test_inheritance.sh</code> proves the gate catches a deletion
+of the §11.4 anchor). A consumer that records the pinned commit in a
+<code>.constitution-pin</code> file must re-record it after every bump —
+<code>progressive/validate_submodule.py</code> compares that file with
+this repository’s <code>HEAD</code>.</p>
+<h2 id="multi-upstream-topology">Multi-upstream topology</h2>
+<p>This repository is published to six remotes; <code>origin</code> is
+configured with one fetch URL (GitHub) and six push URLs, so
+<code>git push origin &lt;branch&gt;</code> fans out to all of them.</p>
+<table>
+<colgroup>
+<col style="width: 50%" />
+<col style="width: 50%" />
+</colgroup>
+<thead>
+<tr>
+<th>Remote</th>
+<th>URL</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>github</code> (primary, <code>origin</code> fetch)</td>
+<td><code>git@github.com:HelixDevelopment/HelixConstitution.git</code></td>
+</tr>
+<tr>
+<td><code>vasicdigitalgithub</code></td>
+<td><code>git@github.com:vasic-digital/HelixConstitution.git</code></td>
+</tr>
+<tr>
+<td><code>gitlab</code></td>
+<td><code>git@gitlab.com:helixdevelopment1/helixconstitution.git</code></td>
+</tr>
+<tr>
+<td><code>vasicdigitalgitlab</code></td>
+<td><code>git@gitlab.com:vasic-digital/HelixConstitution.git</code></td>
+</tr>
+<tr>
+<td><code>gitflic</code> (also <code>upstream</code>)</td>
+<td><code>git@gitflic.ru:helixdevelopment/helixconstitution.git</code></td>
+</tr>
+<tr>
+<td><code>gitverse</code></td>
+<td><code>git@gitverse.ru:helixdevelopment/HelixConstitution.git</code></td>
+</tr>
+</tbody>
+</table>
+<p>Every commit and every tag MUST reach all six; never force-push
+(§11.4.113).</p>
+<h2 id="verification">Verification</h2>
+<div class="sourceCode" id="cb15"><pre
+class="sourceCode bash"><code class="sourceCode bash"><span id="cb15-1"><a href="#cb15-1" aria-hidden="true" tabindex="-1"></a><span class="co"># Machine-derived facts and badge row (this page)</span></span>
+<span id="cb15-2"><a href="#cb15-2" aria-hidden="true" tabindex="-1"></a><span class="fu">bash</span> scripts/badges/compute_badges.sh <span class="at">--facts</span></span>
+<span id="cb15-3"><a href="#cb15-3" aria-hidden="true" tabindex="-1"></a><span class="fu">bash</span> scripts/badges/compute_badges.sh <span class="at">--check</span>      <span class="co"># README badge row == computed row</span></span>
+<span id="cb15-4"><a href="#cb15-4" aria-hidden="true" tabindex="-1"></a><span class="fu">bash</span> scripts/badges/compute_badges.sh <span class="at">--selftest</span>   <span class="co"># golden-good / golden-bad / negative-control</span></span>
+<span id="cb15-5"><a href="#cb15-5" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb15-6"><a href="#cb15-6" aria-hidden="true" tabindex="-1"></a><span class="co"># README quality-badge family (§11.4.259)</span></span>
+<span id="cb15-7"><a href="#cb15-7" aria-hidden="true" tabindex="-1"></a><span class="fu">bash</span> scripts/gates/cm_readme_badge_row_at_top.sh <span class="at">--root</span> .</span>
+<span id="cb15-8"><a href="#cb15-8" aria-hidden="true" tabindex="-1"></a><span class="fu">bash</span> scripts/gates/cm_badge_closed_color_vocabulary.sh <span class="at">--root</span> .</span>
+<span id="cb15-9"><a href="#cb15-9" aria-hidden="true" tabindex="-1"></a><span class="fu">bash</span> scripts/gates/cm_badge_machine_derived_source.sh <span class="at">--root</span> .</span>
+<span id="cb15-10"><a href="#cb15-10" aria-hidden="true" tabindex="-1"></a><span class="fu">bash</span> scripts/gates/cm_badge_self_validated.sh <span class="at">--root</span> .</span>
+<span id="cb15-11"><a href="#cb15-11" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb15-12"><a href="#cb15-12" aria-hidden="true" tabindex="-1"></a><span class="co"># Index and progressive layer</span></span>
+<span id="cb15-13"><a href="#cb15-13" aria-hidden="true" tabindex="-1"></a><span class="fu">bash</span> scripts/gates/cm_constitution_index_fresh.sh <span class="at">--root</span> .</span>
+<span id="cb15-14"><a href="#cb15-14" aria-hidden="true" tabindex="-1"></a><span class="ex">python3</span> <span class="at">-I</span> progressive/validate_structure.py</span>
+<span id="cb15-15"><a href="#cb15-15" aria-hidden="true" tabindex="-1"></a><span class="ex">python3</span> <span class="at">-I</span> progressive/validate_behavior.py</span>
+<span id="cb15-16"><a href="#cb15-16" aria-hidden="true" tabindex="-1"></a><span class="ex">python3</span> <span class="at">-I</span> progressive/validate_tokens.py      <span class="co"># UNCONFIRMED (exit 3) without a live provider measurement</span></span>
+<span id="cb15-17"><a href="#cb15-17" aria-hidden="true" tabindex="-1"></a><span class="ex">python3</span> <span class="at">-I</span> progressive/validate_submodule.py   <span class="co"># needs the consumer&#39;s .constitution-pin</span></span>
+<span id="cb15-18"><a href="#cb15-18" aria-hidden="true" tabindex="-1"></a><span class="ex">python3</span> <span class="at">-I</span> progressive/validate_evidence.py</span></code></pre></div>
+<p>Exit codes follow the gate convention: 0 pass, 1 fail, 2 blind (a
+source of truth could not be read — never a pass), 3 unconfirmed. The
+provenance of every badge is declared in
+<code>docs/BADGES.md</code>.</p>
+<h2 id="versioning-and-releases">Versioning and releases</h2>
+<p>Releases are tagged <code>helixconstitution-vNN</code> (annotated,
+project-prefixed per §11.4.151) and published to all six remotes. The
+release notes live in <code>CHANGELOG.md</code>, newest first; each tag
+also has a GitHub release on both GitHub repositories and a GitLab
+release on both GitLab repositories. Consuming projects pin a specific
+tag and upgrade deliberately. The older <code>v1.0.0</code> (2026-07-24)
+and <code>helixcode-v1.1.0</code> tags are kept for history.</p>
+<table>
+<colgroup>
+<col style="width: 33%" />
+<col style="width: 33%" />
+<col style="width: 33%" />
+</colgroup>
+<thead>
+<tr>
+<th>Tag</th>
+<th>Date</th>
+<th>Notes</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>(unreleased, no tag)</td>
+<td>2026-10-27</td>
+<td>§11.4.290 optimistic done with parallel background verification,
+merged on top of v72; see the top entry of
+<code>CHANGELOG.md</code></td>
+</tr>
+<tr>
+<td>(unreleased, no tag)</td>
+<td>2026-10-28</td>
+<td>§11.4.291 capacity-aware decision-model placement; see the top entry
+of <code>CHANGELOG.md</code></td>
+</tr>
+<tr>
+<td>(unreleased, no tag)</td>
+<td>2026-11-03</td>
+<td>§11.4.292 reproduce first; see the top entry of
+<code>CHANGELOG.md</code></td>
+</tr>
+<tr>
+<td>(unreleased, no tag)</td>
+<td>2026-11-03</td>
+<td>§11.4.293 scope discipline and image no-worse proof; see the top
+entry of <code>CHANGELOG.md</code></td>
+</tr>
+<tr>
+<td><code>helixconstitution-v72.2</code></td>
+<td>2026-10-30</td>
+<td>§11.4.291 capacity-aware decision-model placement, §11.4.230(F)
+continuous release train, §11.4.276(G) five-round review cap, llmctl
+v3.4.0</td>
+</tr>
+<tr>
+<td><code>helixconstitution-v72.1</code></td>
+<td>2026-10-28</td>
+<td>§11.4.290 optimistic done with parallel background verification
+(merged on top of v72), credscan, hub engine pins, propagation-family
+fixes</td>
+</tr>
+<tr>
+<td><code>helixconstitution-v72</code></td>
+<td>2026-10-27</td>
+<td>destructive-path safeguard §11.4.287, all work on <code>main</code>
+§11.4.288, no stubs or mocks as evidence §11.4.289, Jev hardening</td>
+</tr>
+<tr>
+<td><code>helixconstitution-v71</code></td>
+<td>2026-10-23</td>
+<td>decision layer (Jev) §11.4.279–§11.4.286, label-sync, mandatory
+<code>helix-deps.yaml</code>, hub-engine resolution</td>
+</tr>
+<tr>
+<td><code>helixconstitution-v70</code></td>
+<td>2026-10-19</td>
+<td>progressive-disclosure layer, optimization audit and remediation,
+§11.4.141 M2–M9, §11.4.277 / §11.4.278 and llmctl, gate hardening,
+README badge computer</td>
+</tr>
+<tr>
+<td><code>helixconstitution-v69</code></td>
+<td>2026-10-05</td>
+<td>process-safety, release-engineering, anti-slop and
+review-round-budget round (14 anchors, 19 extensions)</td>
+</tr>
+<tr>
+<td><code>helixconstitution-v68</code></td>
+<td>2026-08-18</td>
+<td>monolithic amendment round (22 anchors, 5 extensions)</td>
+</tr>
+</tbody>
+</table>
+<p>Per §11.4.73, consuming projects that maintain a main specification
+document follow the two-axis rule: primary <code>V&lt;N&gt;</code> for
+major rewrites, secondary <code>Revision N</code> (in the metadata
+table) for additive changes within a primary version.</p>
+<h2 id="contents">Contents</h2>
+<table>
+<colgroup>
+<col style="width: 50%" />
+<col style="width: 50%" />
+</colgroup>
+<thead>
+<tr>
+<th>File or directory</th>
+<th>Purpose</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>Constitution.md</code></td>
+<td><strong>The canonical universal constitution.</strong> All clauses
+are project-agnostic.</td>
+</tr>
+<tr>
+<td><code>CLAUDE.md</code>, <code>AGENTS.md</code>,
+<code>QWEN.md</code>, <code>GEMINI.md</code></td>
+<td>Per-agent views of the constitution, kept in lockstep
+(§11.4.157).</td>
+</tr>
+<tr>
+<td><code>CLAUDE_ANCHORS_FULL.md</code></td>
+<td>Full anchor text for Claude Code.</td>
+</tr>
+<tr>
+<td><code>constitution_index.yaml</code>, <code>groups/</code></td>
+<td>Generated anchor index and the 12 topical group files.</td>
+</tr>
+<tr>
+<td><code>progressive/</code></td>
+<td>The progressive-disclosure layer (see above).</td>
+</tr>
+<tr>
+<td><code>CHANGELOG.md</code></td>
+<td>Release notes and version log.</td>
+</tr>
+<tr>
+<td><code>helix-deps.yaml</code></td>
+<td>Own-org dependency manifest (§11.4.31); every own-org repository
+carries one, checked by
+<code>scripts/deps_manifest/verify_helix_deps_manifests.sh</code>.</td>
+</tr>
+<tr>
+<td><code>submodules/</code>, <code>submodules-catalogue.md</code></td>
+<td>Dependency submodules and the owned-repository inventory.</td>
+</tr>
+<tr>
+<td><code>scripts/</code>, <code>tests/</code>, <code>skills/</code>,
+<code>plugins/</code>, <code>mcp/</code>, <code>actions/</code>,
+<code>config/</code></td>
+<td>Tooling, tests, skills, plugins, MCP definitions, prefix-action
+registry, gate configuration.</td>
+</tr>
+<tr>
+<td><code>docs/</code></td>
+<td>Guides (incl. the <a
+href="docs/guides/dependency_manifest_user_guide.md">dependency-manifest
+guide</a> and the <a
+href="docs/guides/destructive_path_safeguard.md">destructive-path
+safeguard</a> guide), manuals (<a
+href="docs/manuals/dependency_manifest_manual.md">dependency
+manifest</a>, <a
+href="docs/manuals/destructive_path_safeguard_manual.md">destructive-path
+safeguard</a>), FAQs (<a
+href="docs/faq/dependency_manifest_faq.md">dependency manifest</a>, <a
+href="docs/faq/destructive_path_safeguard_faq.md">destructive-path
+safeguard</a>, <a href="docs/faq/credscan_faq.md">credscan</a>);
+credscan <a href="docs/guides/credscan_user_guide.md">guide</a> and <a
+href="docs/manuals/credscan_manual.md">manual</a>; SonarQube registry
+auth <a href="docs/guides/sonarqube_registry_auth_guide.md">guide</a>,
+<a href="docs/manuals/sonarqube_registry_auth_manual.md">manual</a>, <a
+href="docs/faq/sonarqube_registry_auth_faq.md">FAQ</a>; upstream sync <a
+href="docs/guides/sync_upstreams_user_guide.md">guide</a>, <a
+href="docs/manuals/sync_upstreams_manual.md">manual</a> and <a
+href="docs/faq/sync_upstreams_faq.md">FAQ</a>, research, actions manual
+set, CodeGraph status, owed-gate register, <code>BADGES.md</code>.</td>
+</tr>
+<tr>
+<td><code>templates/</code></td>
+<td>Templates for project-specific Constitution / CLAUDE / AGENTS / QWEN
+files and <code>helix-deps.yaml.template</code> (§11.4.31).</td>
+</tr>
+<tr>
+<td><code>upstreams/</code>, <code>install_upstreams.sh</code></td>
+<td>One <code>.sh</code> declaration per upstream remote and the
+installer.</td>
+</tr>
+<tr>
+<td><code>find_constitution.sh</code>,
+<code>meta_test_inheritance.sh</code></td>
+<td>Locate this submodule from any nesting depth; sentinel test for the
+inheritance gate.</td>
+</tr>
+<tr>
+<td><code>docs/jev/</code></td>
+<td>The decision-layer (Jev) operator documents.</td>
+</tr>
+<tr>
+<td><code>docs/operator_decisions/</code></td>
+<td>Records of operator decisions relayed to the conductor (not
+verbatim): <a
+href="docs/operator_decisions/2026-11-11_relayed_decisions.md">2026-11-11
+relayed decisions</a>; <a
+href="docs/operator_decisions/2026-11-16_release_landing.md">2026-11-16
+release landing</a> (PROVISIONAL).</td>
+</tr>
+<tr>
+<td><code>docs/requests/</code></td>
+<td>Change requests to this repository from consuming projects, each
+with its status and tracker item: <a
+href="docs/requests/constitution_requests.md">consumer Constitution
+change requests</a> (backlog, CON-600).</td>
+</tr>
+<tr>
+<td><code>LICENSE</code></td>
+<td>Apache License 2.0, governing the constitution text itself.</td>
+</tr>
+</tbody>
+</table>
+<p>Agents work only with Markdown (operator order 2026-10-26): the
+<code>.html</code> / <code>.pdf</code> / <code>.docx</code> siblings of
+the Markdown files are generated twins, they are never hand-edited, and
+they are produced only when the <code>formats_export</code> switch
+(<code>config/formats_export.conf</code>, shipped <code>false</code>) is
+enabled (<code>DOCS_EXPORT=1</code>, or <code>enabled=1</code> in a
+consuming repository’s <code>docs/context/doc_export.policy</code>), by
+<code>scripts/render/render-governance-twins.sh</code>. With the switch
+off the <code>Twins</code> badge is gray (“markdown only”) and no twin
+is produced, demanded or checked; with it on, a stale or missing twin
+turns the badge amber (declared pending in the
+<code>Constitution.md</code> header) or red.</p>
+<h2 id="contributing">Contributing</h2>
+<p>Universal status has to be <strong>earned</strong>, not assumed.
+Project-specific content does NOT belong here. When in doubt, classify a
+rule as project-specific and keep it in the consuming project’s own
+Constitution.</p>
+<p>A rule is <strong>universal</strong> only if ALL are true:</p>
+<ol type="1">
+<li>It would be true for at least 3 unrelated projects across different
+domains.</li>
+<li>It does not reference a specific service / schema / port / topic /
+table / vendor / hardware unique to one project.</li>
+<li>It encodes a <em>policy</em> or <em>principle</em>, not a
+<em>configuration value</em>.</li>
+<li>Removing it from any consuming project would be just as wrong as
+removing it from any other.</li>
+</ol>
+<p>A rule is <strong>project-specific</strong> if any are true:</p>
+<ul>
+<li>Mentions a specific service, package, topic, table, ML model,
+protocol version, hardware, or vendor.</li>
+<li>Encodes a numeric threshold tuned for one codebase (coverage %,
+latency SLOs, retry counts).</li>
+<li>Describes a workaround for a bug or quirk in a dependency this
+project uses.</li>
+</ul>
+<p>A rule that lands without its enforcing seam is, by §11.4.227, a rule
+only in words: gate code is a separate work item, and the gate ledger
+(<code>scripts/gates/gate_ledger_baseline.txt</code>, deferrals in
+<code>gate_ledger_deferrals.tsv</code>) counts the debt and may only
+shrink.</p>
+<h2 id="license">License</h2>
+<p>Apache License 2.0 — see <code>LICENSE</code>.</p>
+<!-- doc-link-section:begin -->
+<h2 id="tracked-items-status-documents">Tracked-Items + Status
+Documents</h2>
+<p>Every tracked-items and status document, with the revision literal
+read out of its own header (§11.4.44 — never from mtime or the commit
+log). Generated by
+<code>scripts/testing/update_readme_doc_links.sh</code> (§11.4.57); do
+not hand edit these rows. The HTML/PDF columns show <code>—</code> where
+that sibling has not been produced, rather than implying it exists
+(§11.4.60 keeps the three formats in sync when export is enabled).</p>
+<table style="width:100%;">
+<colgroup>
+<col style="width: 16%" />
+<col style="width: 16%" />
+<col style="width: 16%" />
+<col style="width: 16%" />
+<col style="width: 16%" />
+<col style="width: 16%" />
+</colgroup>
+<thead>
+<tr>
+<th>Document</th>
+<th>Last modified</th>
+<th>Revision</th>
+<th>Markdown</th>
+<th>HTML</th>
+<th>PDF</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Issues</td>
+<td>2026-12-03T22:26:54Z</td>
+<td>1</td>
+<td><a href="docs/Issues.md">md</a></td>
+<td>—</td>
+<td>—</td>
+</tr>
+<tr>
+<td>Issues_Summary</td>
+<td>2026-12-04T00:28:10Z</td>
+<td>14</td>
+<td><a href="docs/Issues_Summary.md">md</a></td>
+<td>—</td>
+<td>—</td>
+</tr>
+<tr>
+<td>Fixed</td>
+<td>2026-12-03T22:26:54Z</td>
+<td>1</td>
+<td><a href="docs/Fixed.md">md</a></td>
+<td>—</td>
+<td>—</td>
+</tr>
+<tr>
+<td>Fixed_Summary</td>
+<td>2026-12-03T22:46:12Z</td>
+<td>9</td>
+<td><a href="docs/Fixed_Summary.md">md</a></td>
+<td>—</td>
+<td>—</td>
+</tr>
+<tr>
+<td>CONTINUATION</td>
+<td>2026-12-03 22:29 UTC</td>
+<td>7</td>
+<td><a href="docs/CONTINUATION.md">md</a></td>
+<td>—</td>
+<td>—</td>
+</tr>
+<tr>
+<td>codegraph/Status</td>
+<td>2026-10-05T09:59:56Z</td>
+<td>3</td>
+<td><a href="docs/codegraph/Status.md">md</a></td>
+<td>—</td>
+<td>—</td>
+</tr>
+<tr>
+<td>codegraph/Status_Summary</td>
+<td>2026-10-05T09:59:56Z</td>
+<td>2</td>
+<td><a href="docs/codegraph/Status_Summary.md">md</a></td>
+<td>—</td>
+<td>—</td>
+</tr>
+</tbody>
+</table>
+<!-- doc-link-section:end -->
+<h2 id="documentation-map">Documentation Map</h2>
+<p>Every document is reachable from here (§11.4.212 — no orphan docs).
+Start with the map, not with <code>find</code>.</p>
+<table>
+<colgroup>
+<col style="width: 50%" />
+<col style="width: 50%" />
+</colgroup>
+<thead>
+<tr>
+<th>Audience</th>
+<th>Start here</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Anyone resuming work</td>
+<td><a href="docs/CONTINUATION.md">CONTINUATION</a> — the single
+resumption file; then <a href="docs/jev/MASTER_TODO.md">MASTER_TODO</a>
+and <a href="docs/jev/WORK_LOG.md">WORK_LOG</a></td>
+</tr>
+<tr>
+<td>Releasing</td>
+<td><a href="docs/guides/releasing_a_project.md">releasing a project</a>
+(the task walkthrough), <a href="docs/qa/release-runbook.md">release
+runbook</a> (the three operator acts), <a
+href="docs/qa/release-readiness.md">release readiness</a> (per-gate
+evidence), <a href="CHANGELOG.md">CHANGELOG</a></td>
+</tr>
+<tr>
+<td>Decisions &amp; constraints</td>
+<td><a href="docs/jev/DECISIONS.md">DECISIONS</a> — D17–D27 cover
+storage, alias ban, the budget history and my own recorded incidents; <a
+href="docs/operator_decisions/">operator decisions</a></td>
+</tr>
+<tr>
+<td>Scripts</td>
+<td><a href="docs/scripts/">script guides</a> — one guide per script,
+§11.4.18; <a
+href="docs/scripts/release_all.md"><code>release_all</code></a>, <a
+href="docs/scripts/ensure_release_shim.md"><code>ensure_release_shim</code></a>,
+<a
+href="docs/scripts/update_readme_doc_links.md"><code>update_readme_doc_links</code></a>,
+<a
+href="docs/scripts/compute_badges.md"><code>compute_badges</code></a>,
+<a
+href="docs/scripts/zero_findings_sweep.md"><code>zero_findings_sweep</code></a>,
+<a
+href="docs/scripts/doc_revision_bump.md"><code>doc_revision_bump</code></a></td>
+</tr>
+<tr>
+<td>Guides &amp; manuals</td>
+<td><a href="docs/guides/">guides</a>, <a
+href="docs/manuals/">manuals</a>, <a href="docs/faq/">FAQ</a></td>
+</tr>
+<tr>
+<td>Evidence</td>
+<td><a href="docs/qa/">QA evidence</a> — per-cycle proofs, e.g. the <a
+href="docs/qa/bug-audit-2026-12-03/VERIFICATION.md">nine-item bug
+audit</a>, <a href="docs/qa/update-rev3/VERIFICATION.md">update.sh</a>
+and <a href="docs/qa/setup-rev4/VERIFICATION.md">setup.sh</a>
+reviews</td>
+</tr>
+<tr>
+<td>Gates</td>
+<td><a href="docs/gate_coverage_11_4_239_262.md">gate coverage</a>, <a
+href="docs/owed_gate_implementations.md">owed gates</a>, <a
+href="scripts/gates/gate_ledger_deferrals.tsv">gate ledger
+deferrals</a></td>
+</tr>
+<tr>
+<td>Findings &amp; requests</td>
+<td><a href="docs/findings/">findings</a>, <a
+href="docs/requests/discovery_channel.jsonl">discovery-channel
+ledger</a>, <a href="docs/requests/">requests</a></td>
+</tr>
+<tr>
+<td>Research &amp; design</td>
+<td><a href="docs/research/">research</a>, <a
+href="docs/design/">design</a>, <a href="docs/proposals/">proposals</a>,
+<a href="docs/diagrams/">diagrams</a></td>
+</tr>
+<tr>
+<td>Troubleshooting</td>
+<td><a href="docs/jev/troubleshooting.md">troubleshooting</a> —
+including the two separate producers of the
+<code>lumen exited with status 1</code> warning</td>
+</tr>
+</tbody>
+</table>
+</body>
+</html>

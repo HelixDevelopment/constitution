@@ -33,7 +33,11 @@ check() { if [ "$2" = "$3" ]; then ok "$1"; else bad "$1 (expected [$3], got [$2
 mkfix() { # dir [tag]
     local d="$1" tag="${2:-helixconstitution-v73.5}"
     mkdir -p "$d/scripts/release" "$d/scripts/badges" "$d/scripts/testing" "$d/scripts/sync" "$d/docs/qa" "$d/config"
-    cp "$SRC" "$d/scripts/release/release_all.sh"; chmod +x "$d/scripts/release/release_all.sh"
+    # copy the WHOLE release directory: the engine now delegates CHANGELOG surgery to changelog_edit.py, and
+    # a fixture with only the engine silently loses that step (which is exactly how this test caught it).
+    cp "$REPO"/scripts/release/*.sh "$REPO"/scripts/release/*.py "$d/scripts/release/" 2>/dev/null || true
+    cp "$SRC" "$d/scripts/release/release_all.sh"
+    chmod +x "$d"/scripts/release/*.sh 2>/dev/null || true
     # stubs the script calls: they must exist, and they must be honest about being no-ops
     printf '#!/usr/bin/env bash\nexit 0\n' >"$d/scripts/sync/push_all_upstreams.sh"
     printf '#!/usr/bin/env bash\necho "![]()"\nexit 0\n' >"$d/scripts/badges/compute_badges.sh"

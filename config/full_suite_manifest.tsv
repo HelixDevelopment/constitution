@@ -583,6 +583,7 @@ scripts/gates/cm_decisions_wizard_safety_mutation_test.sh	sh	member	heavy	-	test
 scripts/gates/cm_dependency_adoption_admitted_mutation_test.sh	sh	entry	heavy	sh	-	auto
 scripts/gates/cm_dependency_register_verdicts_mutation_test.sh	sh	entry	heavy	sh	-	auto
 scripts/gates/cm_diagram_embedded_not_orphan_mutation_test.sh	sh	entry	heavy	bash	-	auto
+scripts/gates/cm_docs_composite_sync_mutation_test.sh	sh	entry	heavy	bash	-	auto
 scripts/gates/cm_escape_ratchet_mutation_test.sh	sh	entry	heavy	bash	-	auto
 scripts/gates/cm_escape_ratchet_selftest.sh	sh	entry	default	sh	-	auto
 scripts/gates/cm_every_finding_closed_or_tracked_mutation_test.sh	sh	entry	heavy	bash	-	auto
@@ -1109,6 +1110,7 @@ tests/sync/test_security.sh	sh	member	default	-	tests/sync/run_all.sh	auto: run 
 tests/sync/test_ui.sh	sh	member	default	-	tests/sync/run_all.sh	auto: run by tests/sync/run_all.sh
 tests/sync/test_unit.py	py	member	default	-	tests/sync/run_all.sh	auto: run by tests/sync/run_all.sh
 tests/test_cli_agent_plugins.sh	sh	entry	default	bash	-	auto
+tests/test_export_docs_formats.sh	sh	entry	default	bash	-	auto
 tests/test_full_suite_manifest_gate_git_env.sh	sh	entry	default	bash	-	auto
 tests/test_git_env_census_differential.sh	sh	entry	default	bash	-	auto
 tests/test_git_env_class.sh	sh	entry	default	bash	-	auto
@@ -1120,6 +1122,7 @@ tests/test_run_full_suite_go.sh	sh	entry	default	bash	-	auto
 tests/test_run_full_suite_go_mutations.sh	sh	entry	heavy	bash	-	auto
 tests/test_run_full_suite_mutations.sh	sh	entry	heavy	bash	-	auto
 tests/test_run_full_suite_mutations_table.sh	sh	entry	heavy	bash	-	auto
+tests/test_type_coverage.sh	sh	entry	default	bash	-	auto
 tests/test_verify_helix_deps_manifests.sh	sh	entry	default	bash	-	auto
 tests/testing/test_compute_badges.sh	sh	entry	default	bash	-	auto
 tests/testing/test_doc_revision_bump.sh	sh	entry	default	bash	-	auto
