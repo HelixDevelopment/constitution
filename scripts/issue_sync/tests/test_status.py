@@ -1,3 +1,31 @@
+"""Unit tests of the offline pending-change report.
+
+Purpose:
+  Pins that the offline status counts a never-synced item as pending, counts an item
+  whose content hash moved as pending, stays quiet when every leg already matches, and
+  prints item ids ONLY when asked. It is the pre-commit hook's contract, so a false
+  "nothing pending" would defeat the hook.
+
+Usage:
+  `python3 -m unittest discover -s scripts/issue_sync/tests -p 'test_status.py'`. No
+  options.
+
+Inputs:
+  The doubles and fixtures in `issue_sync.tests_support`.
+
+Outputs:
+  `unittest`'s report; exit 0 on success.
+
+Side-effects:
+  Temporary DB files only; no network.
+
+Dependencies:
+  `issue_sync.cli`, `issue_sync.offline_status`, `issue_sync.tests_support`.
+
+Cross-references:
+  docs/scripts/test_status.md; docs/scripts/offline_status.md; Constitution.md
+  11.4.300(E).
+"""
 import io, os, sys, unittest
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", ".."))
 from issue_sync import cli, offline_status

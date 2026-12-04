@@ -1,4 +1,36 @@
-"""Facade, inbound (C7) and reconcile tests over an in-memory GitHub-shaped transport (proves THIS tool's logic only, anchor 11.4.289)."""
+"""Facade, inbound (C7) and reconcile tests over an in-memory GitHub-shaped transport (proves THIS tool's logic only, anchor 11.4.289).
+
+Facade, inbound (C7) and reconcile tests over an in-memory GitHub-shaped transport.
+
+Purpose:
+  Exercises the whole bidirectional chain against a double: the facade's subcommands and
+  their three-valued exits, that a Docs Chain stage refuses `--apply`/`--write`, that
+  inbound text is quoted as inert data inside a fence long enough to contain it, that a
+  withheld secret never reaches a proposal, that conflict capture preserves the
+  tracker's version before the DB wins, and that reconcile distinguishes `db-ahead` from
+  `tracker-edited`. It proves THIS tool's logic only (anchor 11.4.289).
+
+Usage:
+  `python3 -m unittest discover -s scripts/issue_sync/tests_pipeline -p 'test_pipeline.py'`.
+  No options.
+
+Inputs:
+  `FakeGH2`, `mkdb`, `applycfg`, `cfgfile`, `PROVEN`.
+
+Outputs:
+  `unittest`'s report; exit 0 on success.
+
+Side-effects:
+  Temporary DB files, config files, git repositories and proposal directories.
+
+Dependencies:
+  `issue_sync.pipeline`, `.inbound`, `.prove_pipeline`, `.tests_support`,
+  `.tests_support_inbound`.
+
+Cross-references:
+  docs/scripts/test_pipeline.md; docs/scripts/pipeline.md; docs/scripts/inbound.md;
+  Constitution.md 11.4.289, 11.4.300 and 11.4.106.
+"""
 import io, json, os, re, sys, tempfile, unittest
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", ".."))
 from issue_sync import pipeline, inbound, prove_pipeline

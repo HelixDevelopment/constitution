@@ -2,7 +2,40 @@
 """--prove-failure for the facade (anchor 11.4.300, section 1.1): CHECKS are assertions over the REAL pipeline/inbound code driven through an
 in-memory tracker double (tool logic, never evidence about a host, anchor 11.4.289). The control run must pass every check; each MUTATION
 re-implements one defect (an outbound leak, an inbound instruction-following render, a silently applied conflict, a printed token, ...) by patching
-the real module, and the proof passes only when that mutation makes its named check FAIL. Exit 0 only when the control is green AND every mutation is caught."""
+the real module, and the proof passes only when that mutation makes its named check FAIL. Exit 0 only when the control is green AND every mutation is caught.
+
+--prove-failure for the facade: the §1.1 mutation proof of the pipeline and inbound code.
+
+Purpose:
+  CHECKS are assertions over the REAL `pipeline`/`inbound` code driven through an
+  in-memory tracker double; each MUTATION re-implements one defect -- an outbound leak,
+  an inbound instruction-following render, a silently applied conflict, a printed token
+  -- by patching the real module, and the proof passes only when that mutation makes its
+  named check FAIL. Without the mutation arm the checks would be decoration.
+
+Usage:
+  `python3 -m issue_sync.prove_pipeline` (also reachable from the facade as
+  `--prove-failure`). No arguments, no options.
+
+Inputs:
+  None from the command line; it builds its own throwaway DB, config and tracker double,
+  and sets `GITHUB_TOKEN` only inside the token test.
+
+Outputs:
+  One line per check and per mutation, then a PASS/FAIL summary. Exit 0 only when the
+  control run passes every check AND every mutation is caught.
+
+Side-effects:
+  Temporary directories and SQLite files only. No network, no real repository, no host.
+
+Dependencies:
+  `cli`, `engine`, `inbound`, `payload`, `pipeline` and the doubles in `tests_support`
+  and `tests_support_inbound`; `unittest.mock` for the mutation arm.
+
+Cross-references:
+  docs/scripts/prove_pipeline.md; docs/scripts/tests_support_inbound.md;
+  docs/scripts/pipeline.md; Constitution.md 1.1, 11.4.289, 11.4.10.
+"""
 import contextlib
 import io
 import os

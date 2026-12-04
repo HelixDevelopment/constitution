@@ -1,4 +1,39 @@
-"""Test doubles shared by the unit tests and prove_failure (tool-logic only, anchor 11.4.289)."""
+"""Test doubles shared by the unit tests and prove_failure (tool-logic only, anchor 11.4.289).
+
+Test doubles shared by the unit tests and prove_failure (tool-logic only, anchor 11.4.289).
+
+Purpose:
+  One place for the in-memory tracker doubles and the throwaway fixtures, so every test
+  file and `prove_failure` share the SAME double rather than each growing its own. These
+  doubles prove what this package's own logic does with a given answer; they are not
+  evidence that any real host behaves the same way.
+
+Usage:
+  Library, imported by the tests and by `prove_failure`; no CLI. `FakeGitHub(private=
+  False, fail_after=None)` and `FakeGitLab(visibility="public",
+  fail_visibility=False)` are callables shaped like `HttpTransport`; `mkdb(rows,
+  subs=())` builds a throwaway DB with the real schema; `cfgfile(text)` writes a
+  throwaway config; `applycfg(extra="")` writes an `apply` config inside a throwaway git
+  repository whose `apply_decision` is a real tracked file; `PROVEN` is the pair of
+  hosts the DOUBLES treat as write-proven.
+
+Inputs:
+  The fixture arguments only.
+
+Outputs:
+  Transport-shaped callables, and paths to the temporary DB and config.
+
+Side-effects:
+  Creates temporary directories, SQLite files and one temporary git repository. Never
+  touches a real repository, a real DB or a host.
+
+Dependencies:
+  Python standard library (`os`, `re`, `sqlite3`, `tempfile`, `subprocess`).
+
+Cross-references:
+  docs/scripts/tests_support.md; docs/scripts/tests_support_inbound.md;
+  docs/scripts/prove_failure.md; Constitution.md 11.4.289 and 11.4.27.
+"""
 import os, re, sqlite3, tempfile
 
 class FakeGitHub:

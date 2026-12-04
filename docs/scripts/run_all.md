@@ -1,102 +1,89 @@
-# mechanical/tests/run_all.sh
+# `run_all.sh` — the test harnesses (three scripts, one name)
+
 **Revision:** 1
-**Last modified:** 2026-12-05T09:00:00Z
+**Last modified:** 2026-12-04T22:40:00Z
 
 ## Overview
-Runs every `scripts/mechanical/tests/test_*.sh` suite, prints one line per suite, and aggregates the counts into a
-combined summary **in the same shape the mechanical tools parse**. Exit `0` only when every suite reported zero
-failures; exit `1` if any suite failed; exit `2` if a suite could not be measured at all.
 
-### Shared basename — a second, unrelated `run_all.sh`
-`docs/scripts/` guides are keyed by **basename**, so this page covers both `run_all.sh` files in the repository.
-The second one is `scripts/anchors/tests/run_all.sh`, which is a different tool with different semantics:
+Three different harnesses carry this basename, and the §11.4.18 ratchet matches a script to its guide by
+**basename**, so this one guide is credited with all three. It documents all three rather than pretending to
+cover one:
 
-| | `scripts/mechanical/tests/run_all.sh` | `scripts/anchors/tests/run_all.sh` |
-|---|---|---|
-| Suites matched | `test_*.sh` | `test_*.py` **and** `test_*.sh` |
-| Runner | `bash <suite>` | `python3` for `.py`, `bash` for `.sh` |
-| Output | one table line per suite + `ALL SUITES:` summary | `=== <name> ===` per suite + `ran N test file(s)` |
-| Summary shape | parseable by `mech_parse_summary` | not parseable — a plain count line |
-| Zero suites matched | (loop simply does not run; see below) | **exit 2**, `FATAL: zero test files matched — the harness is blind, this is NOT a pass` |
-| Exit on failure | `1` | `1` |
-| Aggregates counts | yes (`TOTAL_P`/`TOTAL_F`) | no — it only tracks pass/fail per file |
+| Script | Suite it runs | Zero-match behaviour |
+| --- | --- | --- |
+| `scripts/anchors/tests/run_all.sh` | the anchors suite (`test_*.py` and `test_*.sh`) | exit `2` |
+| `scripts/fastcycle/tests/run_all.sh` | the fastcycle suite (`test_*.sh`) | exit `1` |
+| `scripts/mechanical/tests/run_all.sh` | the mechanical-tools suites (`test_*.sh`) | exit `2` |
 
-Both refuse to let a blind run look like a pass; they express it differently. The anchors side detects it as
-"zero test files matched"; the mechanical side detects it through the parse step, because a suite that produced no
-parseable summary is `UNMEASURED` and forces exit `2`.
+All three exist because a suite of standalone scripts needs something to iterate it, and all three refuse to
+treat an empty match as a pass. They differ in the details below, which is why one guide describing "the
+harness" would be wrong.
 
-## Prerequisites
-- `bash`, `mktemp`, and the seven suite files beside this script.
-- `scripts/mechanical/lib/mech_common.sh`, which it sources for `mech_parse_summary` and the exit vocabulary.
+## `scripts/anchors/tests/run_all.sh`
 
-## Usage examples
-```bash
-# the whole mechanical library
-bash scripts/mechanical/tests/run_all.sh
-
-# the anchors test harness (different tool, same basename)
-bash scripts/anchors/tests/run_all.sh
+```
+bash scripts/anchors/tests/run_all.sh      # no arguments, no options
 ```
 
-Neither takes arguments.
+Runs every `test_*.py` (under `python3`) and `test_*.sh` (under `bash`) beside it, from any cwd — each test
+resolves the canon from its own location through `_paths.py`. Prints a `=== <name> ===` banner per file, a
+`FAIL: <name>` line per failure, then `ran N test file(s)`.
 
-## Exit codes
-| Code | Meaning |
-|---|---|
-| `0` | every suite produced a parseable summary and **zero** total failures |
-| `1` | at least one suite failed (the combined summary prints `<f> failed, <p> passed`) |
-| `2` | **instrument failure** — a suite produced no parseable summary, so at least one suite could not be measured |
+**Exit:** `0` all passed; `1` at least one failed; `2` **zero** test files matched. `set -uo pipefail` is
+deliberate — the harness keeps going after a failure so one red file does not hide the rest, while still
+taking a non-zero status seriously.
 
-## Edge cases
-- **A suite with no parseable summary is `UNMEASURED`, not a pass.** The line reads
-  `test_x.sh rc=<n> UNMEASURED (log: …)` and the run ends with
-  `INSTRUMENT FAILURE: a suite produced no parseable summary`. This is the whole point of the tool: a suite that
-  crashed before printing a summary must not contribute zero failures to the total.
-- **Logs are written to a `mktemp -d` directory and removed on the success path only.** An `UNMEASURED` run keeps
-  them and prints the directory, so the failure is diagnosable. Do not rely on the logs existing after a green run.
-- **On a failing suite the runner re-prints that suite's `Failures:` block** (`sed -n '/^Failures:/,$p'`), so the
-  detail appears inline without opening the log.
-- **Aggregation is by summary line, not by suite exit code.** A suite that exits non-zero while printing
-  `0 failed` would be tabulated from its printed counts; `rc=` is printed beside the counts precisely so the
-  discrepancy is visible to a reader.
-- **The `anchors` sibling treats an empty suite set as a hard failure.** If every `test_*` file were renamed, that
-  harness exits `2` rather than reporting success — the `BLIND`-vs-`PASS` distinction in the smallest possible form.
+## `scripts/fastcycle/tests/run_all.sh`
 
-## Internal behaviour
-Mechanical side:
-1. `source ../lib/mech_common.sh`.
-2. For each `test_*.sh`: `bash <suite> > <log> 2>&1`, capturing `rc`.
-3. `mech_parse_summary <log>` → `<passed> <failed>`, accumulated into totals; unparseable → `UNMEASURED=1`.
-4. Print the per-suite line; on failures, print the suite's `Failures:` block.
-5. `UNMEASURED` → print the log directory and `exit 2`; otherwise print `ALL SUITES: <p> passed, 0 failed` and exit
-   `0`, or `ALL SUITES: <f> failed, <p> passed` and exit `1`.
-
-Anchors side:
-1. For each `test_*.py` and `test_*.sh`, print `=== <basename> ===` and run it with the matching interpreter.
-2. Any non-zero suite sets `fail=1` and prints `FAIL: <basename>`.
-3. `ran == 0` → `exit 2`. Otherwise print `ran N test file(s)` and `exit $fail`.
-
-## Related scripts
-- `scripts/mechanical/lib/mech_common.sh` — the parser and the exit vocabulary.
-- `scripts/mechanical/tests/lib/assert.sh` — the assertion helpers every mechanical suite sources.
-- `scripts/mechanical/suite_fanout.sh` — a superset for arbitrary suites, with baseline deltas.
-- `scripts/anchors/tests/run_all.sh` — the same-basename sibling documented above.
-- `Constitution.md` §11.4.201, §11.4.273.
-
-## Last verified
-2026-12-05T09:00:00Z — `bash scripts/mechanical/tests/run_all.sh` → exit `0`:
-
-```text
-test_anchor_census.sh            rc=0     34 passed    0 failed
-test_await_condition.sh          rc=0     26 passed    0 failed
-test_census_query.sh             rc=0     31 passed    0 failed
-test_mech_common.sh              rc=0     17 passed    0 failed
-test_mutation_harness.sh         rc=0     40 passed    0 failed
-test_residue_scan.sh             rc=0     39 passed    0 failed
-test_suite_fanout.sh             rc=0     27 passed    0 failed
-
-ALL SUITES: 214 passed, 0 failed
+```
+sh scripts/fastcycle/tests/run_all.sh [tests_dir]     # default: this script's directory
 ```
 
-`bash scripts/anchors/tests/run_all.sh` was **not** executed in this pass — **UNCONFIRMED** for the anchors side; its
-contract above is read from its source.
+POSIX `sh`, one optional positional argument. It is by far the most careful of the three:
+
+- Each test runs under the interpreter its own shebang names (`bash` / `sh`, default `sh`), under
+  `timeout -k` with a per-test bound.
+- `FASTCYCLE_TEST_TIMEOUT` (default 240) sets the default bound and must be a positive integer of at most six
+  digits — GNU `timeout 0` DISABLES the bound, so a bad value exits `2` rather than running unbounded.
+- A test file may carry ONE header line `# fastcycle-timeout-s: N` in its first 10 lines to override its own
+  bound. A line that starts `#` + optional spaces + `fastcycle-timeout-s` but does not match that exact shape,
+  or a second such line, is MALFORMED: the harness names the file and exits `2` BEFORE running anything,
+  because a bound that silently fails to apply would read as a load-dependent false failure.
+- A HUP/INT/TERM to the runner sends TERM to the running test's `timeout` (which forwards to the test's whole
+  group and KILLs after 2 s), waits up to 3 s, then KILLs the group and exits `2`. It works even when the
+  signal lands between the fork of the test and the shell recording its pid, and no group id ≤ 1 is ever
+  signalled (§11.4.263).
+- Recursion is capped by `FASTCYCLE_RUN_ALL_DEPTH` (max 2), because a test in this suite invokes the harness
+  again with temporary directories.
+
+**Exit:** `0` all passed; `1` any failure or zero tests matched (refusing to pass vacuously); `77` no failure
+but at least one member exited `77` — an honest SKIP, printed as `SKIP` and counted on its own line, neither a
+PASS nor a FAIL (§11.4.3 / §11.4.69); `2` a usage or config error, or a signal received while running.
+
+## `scripts/mechanical/tests/run_all.sh`
+
+```
+bash scripts/mechanical/tests/run_all.sh     # no arguments, no options
+```
+
+Runs each `test_*.sh` beside it, capturing its log, and AGGREGATES the per-suite counts through
+`mech_parse_summary` from `../lib/mech_common.sh` — this harness reports totals, not just a per-file verdict.
+Prints one line per suite (`rc=… <p> passed <f> failed`) and the failing tail of any suite with failures.
+
+**Exit:** `0` every suite reported zero failures; `1` at least one suite failed; `2` a suite produced no
+parseable summary at all. That third case is the important one: `UNMEASURED` means the instrument could not
+read the result, and it prints `INSTRUMENT FAILURE` with the log directory instead of counting the suite as
+clean.
+
+## BLIND vs PASS
+
+This is the whole point of all three, and each expresses it differently: anchors exits `2` on an empty glob
+(the harness itself is blind); fastcycle exits `1` on an empty glob and reserves `77` for a member's honest
+SKIP so a skip is never silently counted as a pass; mechanical exits `2` when a suite's summary cannot be
+parsed, so an unreadable result is never read as success. None of the three can report a clean run while
+blind.
+
+## Related documents
+
+`docs/scripts/_paths.md`, `docs/scripts/check_deps.md`, `docs/scripts/test_anchor_lib.md`,
+`docs/scripts/test_cwd_independence.md`, `Constitution.md` §11.4.201(6), §11.4.263, §11.4.3, §11.4.69.

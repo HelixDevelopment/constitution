@@ -1,5 +1,40 @@
 """Workable-items DB access (anchor 11.4.93 DB is truth). Read-only on items; writes only the sync-state table issue_sync_map, created on demand
-(IF NOT EXISTS, lossless; the consumer's own store may bump schema_version separately). Items collapse by atm_id: an open (Issues) row wins over a Fixed row."""
+(IF NOT EXISTS, lossless; the consumer's own store may bump schema_version separately). Items collapse by atm_id: an open (Issues) row wins over a Fixed row.
+
+Workable-items DB access (anchor 11.4.93: the DB is truth).
+
+Purpose:
+  The only module that opens the workable-items database. Items are read-only; the one
+  table it may write is its own `issue_sync_map`, created on demand with
+  `CREATE TABLE IF NOT EXISTS` (lossless -- the consumer's own store may bump
+  `schema_version` separately). Items collapse by `atm_id`, and an open (Issues) row
+  wins over a Fixed row for the same id.
+
+Usage:
+  Library; no CLI. `open_db(path, write=False)` returns a `sqlite3` connection with
+  `Row` rows; `load_items(con)`, `load_sub_projects(con)`, `ensure_map(con)`,
+  `load_rendered(con, tracker)`, `record(con, ...)`, `rendered_sha(issue)`.
+
+Inputs:
+  A DB path, and for `record` the leg identity, the issue returned by the adapter, the
+  content hash and a UTC timestamp.
+
+Outputs:
+  Item rows; `(prefix -> url, third-party prefixes, parent prefixes, table_present)`
+  from `load_sub_projects`; `{atm_id: rendered_sha}` from `load_rendered`.
+
+Side-effects:
+  A missing DB is an ERROR, never created here. `ensure_map` and `record` write, and
+  only in `apply`. Only a MISSING `sub_projects` table is tolerated; any other error
+  propagates so routing can never fail open.
+
+Dependencies:
+  Python standard library (`sqlite3`, `pathlib`).
+
+Cross-references:
+  docs/scripts/store.md; docs/scripts/issue_sync.md; docs/scripts/offline_status.md;
+  Constitution.md 11.4.93, 11.4.300(E).
+"""
 import sqlite3
 
 MAP_DDL = """CREATE TABLE IF NOT EXISTS issue_sync_map (

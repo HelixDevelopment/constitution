@@ -1,7 +1,41 @@
 #!/usr/bin/env python3
 """--prove-failure for the verifier (anchor 11.4.300(E), section 1.1): builds an in-sync mirror over an in-memory GitHub-shaped tracker, asserts the
 control verdict is 0, then applies each mutation and asserts the verdict flips to its expected non-zero code. Exit 0 only when the control is green
-AND every mutation is caught. Tests THIS tool's logic with a test double (anchor 11.4.289); it is not evidence about any host."""
+AND every mutation is caught. Tests THIS tool's logic with a test double (anchor 11.4.289); it is not evidence about any host.
+
+--prove-failure for the verifier: the §1.1 mutation proof of THIS tool's logic.
+
+Purpose:
+  Builds an in-sync mirror over an in-memory GitHub-shaped tracker, asserts the control
+  verdict is 0, then applies one mutation per case and asserts the verdict flips to its
+  expected non-zero code. It exists so "the verifier catches a defect" is a measured
+  fact instead of a claim. It tests this package's own logic against a test double and
+  is NOT evidence about any real host (anchor 11.4.289).
+
+Usage:
+  `python3 -m issue_sync.prove_failure`. No arguments, no options.
+
+Inputs:
+  None from the command line. Everything it needs -- the fixed item rows, the throwaway
+  DB, the throwaway git-backed `apply` config and the fake transports -- it builds
+  itself.
+
+Outputs:
+  One `OK  ` / `FAIL` line per case, then `PROVE-FAILURE: PASS|FAIL (N cases)`. Exit 0
+  only when the control is green AND every mutation is caught.
+
+Side-effects:
+  Creates temporary directories and SQLite files, and initialises a temporary git
+  repository for the `apply_decision` fixture. Touches no real repository and no host.
+
+Dependencies:
+  `cli`, and the doubles in `tests_support` (`FakeGitHub`, `FakeGitLab`, `mkdb`,
+  `cfgfile`, `applycfg`, `PROVEN`).
+
+Cross-references:
+  docs/scripts/prove_failure.md; docs/scripts/tests_support.md;
+  Constitution.md 1.1, 11.4.289 and 11.4.115.
+"""
 import io
 import json
 import os

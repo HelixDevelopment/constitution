@@ -1,3 +1,17 @@
+# test_query_us2.py — US2's queryable-metadata tests.
+# Purpose: asserts that the generated index is QUERYABLE: every anchor carries its
+#   classification, its propagation gate and its cross-references, the enum values come
+#   from the closed set (universal / project-specific / mixed), and a bold-markdown
+#   `**Classification:**` line whose value does not follow the label immediately still
+#   resolves to the right value.
+# Usage: python3 scripts/anchors/tests/test_query_us2.py — no arguments.
+# Inputs: the canonical Constitution.md, the real generator, PyYAML.
+# Outputs: PASS/FAIL lines per assertion.
+# Side-effects: temporary directories only.
+# Dependencies: constitution_generate.py; _paths.py; PyYAML.
+# Cross-references: docs/scripts/test_query_us2.md; docs/scripts/constitution_generate.md;
+#   docs/scripts/anchor_lib.md.
+# Exit codes: 0 all assertions held; 1 one failed.
 # constitution/scripts/anchors/tests/test_query_us2.py
 import os as _ge_os  # git-env-hermetic: clear the caller's repository-locating git variables first (list = CL_GIT_SCRUB_VARS of scripts/lib/constitution_layout.sh; checked by scripts/validation/git_env_class_census.py)
 for _ge_v in "GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_NAMESPACE GIT_SHALLOW_FILE GIT_GRAFT_FILE GIT_REPLACE_REF_BASE GIT_NO_REPLACE_OBJECTS GIT_QUARANTINE_PATH GIT_INTERNAL_SUPER_PREFIX".split(): _ge_os.environ.pop(_ge_v, None)

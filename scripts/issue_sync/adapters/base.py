@@ -1,5 +1,44 @@
 """Adapter contract (anchor 11.4.300(C),(G)). Normalised issue: {number, url, title, body, state: open|closed, labels: [str]}.
-Capability flags are per host; a verb whose behaviour is unverified is False and the leg is reported UNCONFIRMED, never in sync."""
+Capability flags are per host; a verb whose behaviour is unverified is False and the leg is reported UNCONFIRMED, never in sync.
+
+Adapter contract and the real HTTPS transport (anchor 11.4.300(C),(G)).
+
+Purpose:
+  Defines what an adapter must answer -- the normalised issue
+  `{number, url, title, body, state: open|closed, labels: [str]}` -- the per-provider
+  capability flags, and `HttpTransport`, the only place in the package that puts a
+  token on the wire. A verb whose behaviour has not been proven on a live create plus
+  read-back is False, so the leg is reported UNCONFIRMED rather than called in sync.
+
+Usage:
+  Library, no CLI and no arguments of its own. Construct an adapter with
+  `Adapter(transport, api_base=None, proven=False)`; `proven=True` enables the class's
+  `write_capabilities`, so only hosts listed in `config/forge/issue_sync_proven.tsv`
+  can write. `HttpTransport(token, min_interval=1.0, max_retries=4, timeout=30,
+  auth_header=None)` is a callable `(method, url, headers, body) -> (status, headers,
+  json)`.
+
+Inputs:
+  A token resolved by variable NAME upstream; an `https://` URL; a JSON-serialisable
+  body. `auth_header` lets a provider swap the scheme (GitFlic uses `token`).
+
+Outputs:
+  `(status, headers, parsed_json_or_None)`, or an `AdapterError` carrying a short
+  `code` (`non_https_refused`, `redirect_refused`, `malformed_body`,
+  `network_ambiguous_write`, `rate_limited`, `unexpected_status_<n>`).
+
+Side-effects:
+  Network I/O only. A redirect is REFUSED rather than followed, so the auth header can
+  only ever reach the origin named in `hosts.tsv`. A POST is never blind-retried when
+  the failure could have happened after the bytes left.
+
+Dependencies:
+  Python standard library (`urllib`, `socket`, `email.utils`, `json`).
+
+Cross-references:
+  docs/scripts/base.md; docs/scripts/issue_sync.md; Constitution.md 11.4.300(C),
+  11.4.300(G), 11.4.10 and 11.4.289.
+"""
 import json
 import time
 import email.utils

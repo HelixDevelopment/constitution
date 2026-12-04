@@ -1,4 +1,39 @@
-"""Redaction gate (anchor 11.4.300(D)): scans an outgoing payload; findings carry field and kind only, never the matched text."""
+"""Redaction gate (anchor 11.4.300(D)): scans an outgoing payload; findings carry field and kind only, never the matched text.
+
+Redaction gate for outgoing text (anchor 11.4.300(D)). Findings carry field and kind only, never the matched text.
+
+Purpose:
+  The last thing between the database and a public tracker. A payload is normalised
+  (NFKC, zero-width and format characters removed) so a homoglyph or an invisible
+  joiner cannot hide a secret shape, then scanned against a fixed pattern set --
+  forge tokens, cloud keys, private keys, bearer values, JWT/Stripe/Google/SendGrid/
+  npm/LLM keys, URL credentials, emails, phone numbers -- and against the item's own
+  private text through k-word shingle fingerprints.
+
+Usage:
+  Library; no CLI. `normalise(text)`, `fingerprints(corpus, k=7)`,
+  `scan(payload, fingerprint_set=None, k=7)`, and `_words(text)` (the word normaliser
+  the private-text comparison shares with `payload`).
+
+Inputs:
+  A mapping of field name to string, plus an optional set of shingle hashes. Non-string
+  field values are skipped rather than coerced.
+
+Outputs:
+  A list of `{"field": ..., "kind": ...}` hits, where `kind` names the class
+  (`github-token`, `private-key`, `email`, `private-corpus`, ...). The matched TEXT is
+  deliberately not returned, so a finding can be logged safely.
+
+Side-effects:
+  None: pure functions, no I/O.
+
+Dependencies:
+  Python standard library (`hashlib`, `re`, `unicodedata`).
+
+Cross-references:
+  docs/scripts/redact.md; docs/scripts/payload.md; Constitution.md 11.4.300(D),
+  11.4.10 and 11.4.268.
+"""
 import hashlib
 import re
 import unicodedata

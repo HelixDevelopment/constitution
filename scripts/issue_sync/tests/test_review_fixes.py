@@ -1,5 +1,37 @@
 """Regression tests for the independent-review findings on the issue-sync engine (anchor 11.4.300). Test doubles prove THIS tool's logic only
-(anchor 11.4.289); nothing here is evidence about any host."""
+(anchor 11.4.289); nothing here is evidence about any host.
+
+Regression tests for the independent-review findings on the issue-sync engine.
+
+Purpose:
+  Every finding raised by an independent review of this engine is pinned here as a
+  named case, so it cannot silently return: the config that must be refused, the
+  evidence file that proves nothing, the conflict that must not be silently applied,
+  the HTTP retry rule that must not blind-retry a create, the routing that must not
+  send a private item to a public tracker, the id that is refused when it cannot be
+  keyed. Test doubles prove THIS tool's logic only (anchor 11.4.289).
+
+Usage:
+  `python3 -m unittest discover -s scripts/issue_sync/tests -p 'test_review_fixes.py'`.
+  No options.
+
+Inputs:
+  The doubles and fixtures in `issue_sync.tests_support`.
+
+Outputs:
+  `unittest`'s report; exit 0 on success.
+
+Side-effects:
+  Temporary DB files, config files and one temporary git repository.
+
+Dependencies:
+  Almost the whole package: `cli`, `config`, `credentials`, `engine`, `mode`,
+  `payload`, `redact`, `registry`, `store`, `visibility`, `adapters.*`.
+
+Cross-references:
+  docs/scripts/test_review_fixes.md; docs/scripts/issue_sync.md; Constitution.md
+  11.4.268, 11.4.142 and 11.4.289.
+"""
 import io, json, os, re, sqlite3, subprocess, sys, tempfile, unittest
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", ".."))
 from issue_sync import cli, config, credentials, engine, mode, payload, redact, registry, store, visibility as vis

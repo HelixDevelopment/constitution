@@ -1,5 +1,36 @@
 """Test double for the inbound/pipeline tests (tool logic only, anchor 11.4.289: it proves THIS tool's logic, never any host's behaviour).
-FakeGH2 is the FakeGitHub transport plus the two read shapes inbound needs: issue comments and assignees."""
+FakeGH2 is the FakeGitHub transport plus the two read shapes inbound needs: issue comments and assignees.
+
+Test double for the inbound and pipeline tests (tool logic only, anchor 11.4.289).
+
+Purpose:
+  `FakeGH2` is `FakeGitHub` plus the two read shapes inbound needs -- issue comments and
+  assignees -- so the intake path can be exercised without a host. It proves THIS
+  tool's logic and never any host's behaviour.
+
+Usage:
+  Library, imported by `tests_pipeline/test_pipeline.py` and `prove_pipeline`; no CLI.
+  `FakeGH2(*args, **kwargs)` takes `FakeGitHub`'s arguments, and
+  `add_human(title, body="", labels=(), assignees=(), comments=(), state="open")`
+  plants a human-authored issue and returns its number.
+
+Inputs:
+  The fixture arguments and the planted issues.
+
+Outputs:
+  The `FakeGitHub` transport shape, extended: a comments listing per issue and
+  `assignees` in the normalised issue.
+
+Side-effects:
+  In-memory only.
+
+Dependencies:
+  `issue_sync.tests_support.FakeGitHub`; Python standard library (`re`).
+
+Cross-references:
+  docs/scripts/tests_support_inbound.md; docs/scripts/tests_support.md;
+  docs/scripts/inbound.md; Constitution.md 11.4.289 and 11.4.296.
+"""
 import re
 
 from .tests_support import FakeGitHub

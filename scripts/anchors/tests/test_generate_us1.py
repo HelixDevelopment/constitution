@@ -1,3 +1,16 @@
+# test_generate_us1.py — US1's sample-anchor round-trip test.
+# Purpose: generates the index into a temporary directory and asserts that a SAMPLE of
+#   anchors (the first ten) round-trips byte-identically, with the same ids, groups and
+#   bodies as the source. It is the story-level acceptance check for "the generator does
+#   not corrupt the text it moves".
+# Usage: python3 scripts/anchors/tests/test_generate_us1.py — no arguments.
+# Inputs: the canonical Constitution.md and the real generator.
+# Outputs: PASS/FAIL lines naming the anchor ids compared.
+# Side-effects: temporary directories only.
+# Dependencies: anchor_lib (to read the source anchor set); constitution_generate.py; _paths.py.
+# Cross-references: docs/scripts/test_generate_us1.md; docs/scripts/test_generate_us1_full.md
+#   (the same check over ALL anchors); docs/scripts/constitution_generate.md.
+# Exit codes: 0 passed; 1 failed.
 # constitution/scripts/anchors/tests/test_generate_us1.py
 import sys, os, subprocess, tempfile
 from _paths import SRC, CANON  # noqa: E402

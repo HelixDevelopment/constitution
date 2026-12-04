@@ -1,3 +1,18 @@
+# test_generate_us3.py — US3's generate/check behaviour tests.
+# Purpose: exercises the generator's two subcommands and its failure contracts: that
+#   `generate` produces the expected group files and index, that `check` reports drift on
+#   a stale index, that a malformed heading exits 2 and writes NO output, that an
+#   unclassified anchor exits 3, and that a hand-edited index is distinguished from an
+#   ordinary stale one (exit 4 versus exit 1).
+# Usage: python3 scripts/anchors/tests/test_generate_us3.py — no arguments.
+# Inputs: the canonical Constitution.md and the real generator; some cases write a
+#   deliberately malformed corpus into a temporary directory.
+# Outputs: PASS/FAIL lines per case.
+# Side-effects: temporary directories only; never the real groups dir or index.
+# Dependencies: constitution_generate.py; _paths.py; PyYAML.
+# Cross-references: docs/scripts/test_generate_us3.md; docs/scripts/constitution_generate.md;
+#   specs/003-reorganize-constitution-yaml/contracts/generator-cli.md.
+# Exit codes: 0 all cases passed; 1 a case failed.
 # constitution/scripts/anchors/tests/test_generate_us3.py
 import os as _ge_os  # git-env-hermetic: clear the caller's repository-locating git variables first (list = CL_GIT_SCRUB_VARS of scripts/lib/constitution_layout.sh; checked by scripts/validation/git_env_class_census.py)
 for _ge_v in "GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_NAMESPACE GIT_SHALLOW_FILE GIT_GRAFT_FILE GIT_REPLACE_REF_BASE GIT_NO_REPLACE_OBJECTS GIT_QUARANTINE_PATH GIT_INTERNAL_SUPER_PREFIX".split(): _ge_os.environ.pop(_ge_v, None)

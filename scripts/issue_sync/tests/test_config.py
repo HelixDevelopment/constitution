@@ -1,3 +1,32 @@
+"""Unit tests of the .workable-items-sync.yaml loader and validator.
+
+Purpose:
+  Pins the fail-closed reading of the declaration: a missing file is default-OFF with
+  no errors, a duplicate key is refused, `enabled: yes` stays a STRING and is therefore a
+  validation error rather than a silent ON, an unknown key is refused, a
+  `token_vars` entry holding a value instead of a NAME is refused, `interval_hours`
+  outside 1..24 is refused, and `mode: apply` without a tracked, relative
+  `apply_decision` is refused.
+
+Usage:
+  `python3 -m unittest discover -s scripts/issue_sync/tests -p 'test_config.py'`. No
+  options, no arguments.
+
+Inputs:
+  Temporary YAML files written by the tests themselves.
+
+Outputs:
+  `unittest`'s report; exit 0 on success.
+
+Side-effects:
+  Temporary files only.
+
+Dependencies:
+  `issue_sync.config`, `unittest`.
+
+Cross-references:
+  docs/scripts/test_config.md; docs/scripts/config.md; Constitution.md 11.4.300(A).
+"""
 import os, tempfile, unittest, sys
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", ".."))
 from issue_sync import config
