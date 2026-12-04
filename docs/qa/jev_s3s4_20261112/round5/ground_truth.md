@@ -1,5 +1,8 @@
 # Round 5 ground truth: the `llmctl capacity --json` answer (§11.4.276(B))
 
+**Revision:** 1
+**Last modified:** 2026-12-04T16:17:32Z
+
 | Field | Value |
 |---|---|
 | Item | CON-299, round 5 of R_max 5 (structural round, §11.4.276(E)) |

@@ -1,5 +1,8 @@
 # Independent review: fix227 round 8 (CON-234), head 4c80482c
 
+**Revision:** 1
+**Last modified:** 2026-12-04T16:17:32Z
+
 | Field | Value |
 |---|---|
 | Reviewer | Independent subagent, model Claude Opus 5.5 (`claude-opus-5-5`). The reasoning effort cannot be read on this dispatch path (§11.4.231(F.2)), so no effort level is claimed. |

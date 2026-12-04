@@ -1,5 +1,8 @@
 # CON-423 r3: class definition and member inventory (written before the code change)
 
+**Revision:** 1
+**Last modified:** 2026-12-04T16:17:32Z
+
 | Field | Value |
 |---|---|
 | Item | CON-423 (placeholder id; the Jev r12 bundle mints the same ids, the lander re-mints) |

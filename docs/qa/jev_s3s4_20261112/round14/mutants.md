@@ -1,5 +1,8 @@
 # Round 14 mutants
 
+**Revision:** 1
+**Last modified:** 2026-12-04T16:17:32Z
+
 One exact substitution per mutant (`tools/mkmut.py.txt`, `tools/mut14.txt`), generated from the final producer and
 census; each mutant runs its suites in order and stops at the first suite with a failure (`tools/mutrun.sh.txt`,
 `tools/cmutrun.sh.txt`, `tools/chain14.sh.txt`). Raw summary: `runs/mut_summary.txt`; every run: `runs/mut_*.txt`

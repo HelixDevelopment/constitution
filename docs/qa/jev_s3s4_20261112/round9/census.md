@@ -1,5 +1,8 @@
 # Round 9 census: "a mark, lease or stamp held across several bounded calls, or a clock read before a wait"
 
+**Revision:** 1
+**Last modified:** 2026-12-04T16:17:32Z
+
 | Field | Value |
 |---|---|
 | Finding | R8-1 (review of 3bd53782), class enumeration per §11.4.276(C) |

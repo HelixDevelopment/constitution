@@ -1,5 +1,8 @@
 # Independent re-review, CON-046 round 3 (vehicle/con046)
 
+**Revision:** 1
+**Last modified:** 2026-12-04T16:17:32Z
+
 | Field | Value |
 |---|---|
 | Reviewed head | 0b79d0c0d44d9422f8fd6e2f1f8dd2616e11850a (parent 4402ae8 = merge of main 8e496db) |

@@ -1,5 +1,8 @@
 # Separate note (review R7-G, outside this vehicle; nothing changed here)
 
+**Revision:** 1
+**Last modified:** 2026-12-04T16:17:32Z
+
 `helix-deps.yaml` line 92 records llmctl `ref: 3877467  # pinned sha = the recorded gitlink`, but the recorded gitlink
 is `391d8177`. The round-7 reviewer measured (read-only) that 3877467 is an ancestor of 391d8177, 10 commits apart,
 with `lib/` and `bin/` identical. The comment is therefore false and the ref is stale; the README sentence

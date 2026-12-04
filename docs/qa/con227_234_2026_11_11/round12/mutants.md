@@ -1,5 +1,8 @@
 # Mutants of round 12
 
+**Revision:** 1
+**Last modified:** 2026-12-04T16:17:32Z
+
 Each mutant is an `mp` line of `tests/release/test_release_tooling_mutations.sh`: it counts as killed only when
 its suite fails AND a FAIL line matches the regex in the third column (the property it targets). Run one by one
 with `--only NAME` on the round-12 tree (`mutants_targeted_r12.tsv`; `run_targeted.sh` in the fixer's scratch

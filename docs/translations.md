@@ -1,5 +1,8 @@
 # Translations — Mandatory HelixTranslate Standard (§11.4.133)
 
+**Revision:** 1
+**Last modified:** 2026-12-04T16:17:32Z
+
 This document summarizes the inherited translation mandate, the canonical pipeline,
 and the validation workflow in human-readable form. The authoritative source is
 **Constitution.md §11.4.133**; this is a digest, not a substitute.

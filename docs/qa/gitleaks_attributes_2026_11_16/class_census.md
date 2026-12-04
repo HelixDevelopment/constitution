@@ -1,5 +1,8 @@
 # Class census: read-time hiding of git history from secret scanners (2026-11-16)
 
+**Revision:** 1
+**Last modified:** 2026-12-04T16:17:32Z
+
 Scope (§11.4.276(C)): every script under `scripts/` that scans git history or file
 content for secrets. The class is "something git applies while READING makes a secret
 invisible to the scanner, and the scan still exits as if it were clean".

@@ -1,5 +1,8 @@
 # Independent re-review, round 3: vehicle/census-safe (head 2e5f352)
 
+**Revision:** 1
+**Last modified:** 2026-12-04T16:17:32Z
+
 | Field | Value |
 |---|---|
 | Reviewer | review subagent, Claude Opus 5.5 (claude-opus-5-5); effort cannot be set or read on this dispatch path (11.4.231(F.2)), so no effort is claimed |

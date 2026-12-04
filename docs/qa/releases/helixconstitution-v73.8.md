@@ -1,5 +1,8 @@
 # Release helixconstitution-v73.8
 
+**Revision:** 1
+**Last modified:** 2026-12-04T16:17:32Z
+
 - project: `constitution`
 - class: `release`
 - released: 2026-12-04T14:12:03Z

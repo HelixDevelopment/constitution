@@ -1,5 +1,8 @@
 # Independent review: tracker-intake vehicle (head 1a307322 on base 02c10935)
 
+**Revision:** 1
+**Last modified:** 2026-12-04T16:17:32Z
+
 Reviewer: fresh independent subagent, Opus 5.5 (effort not settable or readable on this dispatch path; §11.4.231(F.2), so no effort is claimed). Live checkout untouched. Work dir: `revti.9LAo/` under the scratchpad, clone named `constitution`, built from `secr3.UYVh/c` (02c10935 is an ancestor; checked) plus the bundle. Engine built from the head tree (`go build ./cmd/workable-items`). Everything ran with nice 10, one step at a time.
 
 ## Verdict: NO-GO (two important data findings, both cheap to fix through the engine)

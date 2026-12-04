@@ -1,4 +1,8 @@
 # Jev activation — DECISIONS (autonomous, 2026-12-01 overnight)
+
+**Revision:** 1
+**Last modified:** 2026-12-04T16:17:32Z
+
 Targets are the MASTER_TODO.md backlog (J-01..J-14, U-01, S-01, U-02).
 | # | Decision | Reason |
 |---|----------|--------|

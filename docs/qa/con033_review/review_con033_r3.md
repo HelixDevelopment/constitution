@@ -1,5 +1,8 @@
 # Independent review: vehicle/con033 (CON-033), round 3 of at most 5 (delta review)
 
+**Revision:** 1
+**Last modified:** 2026-12-04T16:17:32Z
+
 | Field | Value |
 |---|---|
 | Subject | bundle `con033_r3.bundle` (`git bundle verify`: "is okay"), head `2ba4fed38edde0ff7816e957b7d536562a910069` (`refs/heads/vehicle/con033`); delta `b3cecf7c..2ba4fed3` (3 commits, 23 files, +1169 / -389); full range `main..vehicle/con033` is 16 commits on base `9eea893` |

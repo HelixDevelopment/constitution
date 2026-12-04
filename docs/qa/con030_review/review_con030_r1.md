@@ -1,5 +1,8 @@
 # Independent review: CON-030 vehicle (round 1 of max 5)
 
+**Revision:** 1
+**Last modified:** 2026-12-04T16:17:32Z
+
 | Field | Value |
 |---|---|
 | Reviewed | vehicle/con030 head da9d4253c40a75ea1c4d2d2b8176933221616150 (parent ef18fea), from con030.bundle |

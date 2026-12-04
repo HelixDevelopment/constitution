@@ -1,5 +1,8 @@
 # CON-423 r5: class definition, the closed grammar, and the member inventory
 
+**Revision:** 1
+**Last modified:** 2026-12-04T16:17:32Z
+
 | Field | Value |
 |---|---|
 | Item | CON-423 of the r4 bundle; on this vehicle CON-PENDING-rehearsal (main took CON-423 to CON-442 meanwhile; the lander re-mints) |

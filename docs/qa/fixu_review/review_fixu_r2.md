@@ -1,5 +1,8 @@
 # Independent review of fixu fix round 2 (§11.4.209 / §11.4.142)
 
+**Revision:** 1
+**Last modified:** 2026-12-04T16:17:32Z
+
 | Field | Value |
 |---|---|
 | Reviewed | bundle `scratchpad/fixu2/fixu2.bundle`, head `351fe27726db57f1f27652a0d99de46a051049cd`, 12 commits on `270e4867` (base `bdc3ac43`) |

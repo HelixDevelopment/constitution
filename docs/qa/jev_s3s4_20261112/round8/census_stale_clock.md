@@ -1,5 +1,8 @@
 # Census: a time or age field stamped from a stale clock (round 8, 2026-11-14)
 
+**Revision:** 1
+**Last modified:** 2026-12-04T16:17:32Z
+
 Class (from review R7-A): a script reads the clock once into a global at process start and later writes that value
 into an age-bearing field, or judges an age with it, after work that may take long (a slow llmctl call, a lock wait,
 a probe). The field then claims a time that is already past.

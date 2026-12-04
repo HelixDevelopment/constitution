@@ -1,5 +1,8 @@
 # Independent review: GitLab pre-release leg of scripts/release/tag_and_release.sh (bundle head ed50c71e)
 
+**Revision:** 1
+**Last modified:** 2026-12-04T16:17:32Z
+
 Reviewer: Claude Opus 5.5 (subagent). I did not write this change. Effort: UNCONFIRMED (the dispatch path does not report it, §11.4.231(F.2)).
 Date: 2026-11-12. Bundle sha256 2cf628684ef269b98ac76cd5d699b8da7b5c4d37ff05d8945db89c471c49e35e: matches. One commit, ed50c71e, on base 02c10935.
 Prerequisite objects came read-only through alternates from scratch clones. The live checkout was not touched. Nothing was pushed, nothing was written to a forge, and no live call was made.

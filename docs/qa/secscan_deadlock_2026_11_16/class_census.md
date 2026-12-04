@@ -1,5 +1,8 @@
 # Class census: a process feeds a child's stdin in full before draining its stdout
 
+**Revision:** 1
+**Last modified:** 2026-12-04T16:17:32Z
+
 Date: 2026-11-16. Tree: clone of origin main at bbdf4ac1 (scripts/ only, §11.4.276(C)).
 
 Instrument (rerunnable from the repository root):

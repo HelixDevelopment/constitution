@@ -1,5 +1,8 @@
 # Helix Constitution Submodule — Reusable Porting Prompt
 
+**Revision:** 1
+**Last modified:** 2026-12-04T16:17:32Z
+
 Copy-paste this into any CLI agent (Claude Code, Cursor, Aider, Codex,
 Gemini CLI, future LLMs) at the **root of any project** to set up the
 shared Helix Constitution submodule and port universal rules into it.

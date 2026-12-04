@@ -1,5 +1,8 @@
 # Independent review: landing commit e389b069 (CON-402 gitenv vehicle onto main e90d4aea)
 
+**Revision:** 1
+**Last modified:** 2026-12-04T16:17:32Z
+
 | Field | Value |
 |---|---|
 | Reviewer | independent review subagent, model Claude Opus 5.5 (claude-opus-5-5); effort UNKNOWN (not reported on this dispatch path) |

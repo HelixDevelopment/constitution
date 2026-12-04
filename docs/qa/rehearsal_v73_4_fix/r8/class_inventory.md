@@ -1,5 +1,8 @@
 # CON-PENDINGpvl8 round 8: class inventory of "what the checker reads differs from what a reader shows"
 
+**Revision:** 1
+**Last modified:** 2026-12-04T16:17:32Z
+
 | Field | Value |
 |---|---|
 | Revision | 1 |

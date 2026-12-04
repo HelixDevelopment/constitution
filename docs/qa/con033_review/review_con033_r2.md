@@ -1,5 +1,8 @@
 # Independent review: vehicle/con033 (CON-033), round 2 of at most 5
 
+**Revision:** 1
+**Last modified:** 2026-12-04T16:17:32Z
+
 | Field | Value |
 |---|---|
 | Reviewed range | `origin/main..vehicle/con033`, head `dd8bd9ca4af5ce558fb8d05fb835095ef6c3c7be` (contains main `ecfe432`) |

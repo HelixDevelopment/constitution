@@ -1,5 +1,8 @@
 # Review: fixu round 3, CON-099 slice only (§11.4.209 independent re-review)
 
+**Revision:** 1
+**Last modified:** 2026-12-04T16:17:32Z
+
 | Field | Value |
 |---|---|
 | Date | 2026-11-06 |

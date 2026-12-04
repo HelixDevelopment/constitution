@@ -1,5 +1,8 @@
 # Independent review: gitenv-class vehicle, round 4 merged onto main (whole vehicle)
 
+**Revision:** 1
+**Last modified:** 2026-12-04T16:17:32Z
+
 | Field | Value |
 |---|---|
 | Reviewer | fresh independent subagent, model Opus; effort could not be set or read on the Agent dispatch path (§11.4.231(F.2)), UNKNOWN, not claimed as xhigh |

@@ -1,5 +1,8 @@
 # Round 12 mutants, jev-place.sh
 
+**Revision:** 1
+**Last modified:** 2026-12-04T16:17:32Z
+
 | Field | Value |
 |---|---|
 | Builder | `tools/mkmut12.py.txt`: the reviewer's `mkmut_rev.py` (X mutants, unchanged) plus my own Y mutants. Each mutant is a full copy of the tree with one exact substitution, and every substitution matched exactly once |

@@ -1,5 +1,8 @@
 # CON-030 independent review, round 4 (section 11.4.209 / 11.4.142)
 
+**Revision:** 1
+**Last modified:** 2026-12-04T16:17:32Z
+
 | Field | Value |
 |---|---|
 | Item | CON-030 (full-suite runner: submodule paths cut out of `git submodule status` text, widened in round 3 to the class of in-band keys, sentinels, delimiters, line splitting and framing in the engine); round 4 = structural round (section 11.4.276(E)(3)) |

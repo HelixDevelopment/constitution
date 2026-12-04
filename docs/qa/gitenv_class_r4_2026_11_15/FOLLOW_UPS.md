@@ -1,5 +1,8 @@
 # Follow-ups (round 4, gitenv class)
 
+**Revision:** 1
+**Last modified:** 2026-12-04T16:17:32Z
+
 | # | Item | Why it is open |
 |---|---|---|
 | F1 | RESOLVED (merge_main/): origin/main merged twice (464cd498, then 584c287e) with merges only | Six plus one conflicts resolved with both sides kept; 17 main-only members scrubbed, 51 justified rows; census PASS with tracked=accounted=6113 and unclassified=0; two merge regressions found and fixed (test_timeout_tty.sh trailing-comment reachability, X15 STALE). See merge_main/README.md. |

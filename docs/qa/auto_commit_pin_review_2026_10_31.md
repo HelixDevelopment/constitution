@@ -1,5 +1,8 @@
 # Auto-commit pin review, 2026-10-31
 
+**Revision:** 1
+**Last modified:** 2026-12-04T16:17:32Z
+
 | Field | Value |
 |---|---|
 | Scope | constitution `dcb3307`, llmctl `a1bf949`, claude_toolkit `25c4803` (all titled "Auto-commit <epoch>") |

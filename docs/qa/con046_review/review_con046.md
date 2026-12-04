@@ -1,5 +1,8 @@
 # Independent review: vehicle/con046 (CM-SUBMODULE-PIN-NOT-DOWNGRADED)
 
+**Revision:** 1
+**Last modified:** 2026-12-04T16:17:32Z
+
 | Field | Value |
 |---|---|
 | Reviewed | bundle con046.bundle, head 8afca2f070cf1e83f4dfd8639d245bf881c21ffd, base feacc507 |

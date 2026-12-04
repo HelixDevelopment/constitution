@@ -1,5 +1,8 @@
 # redpin vehicle report (class: default-tier test builds its RED artifact from `git show HEAD:`)
 
+**Revision:** 1
+**Last modified:** 2026-12-04T16:17:32Z
+
 - Vehicle: branch `vehicle/redpin` from main `8e496db`, in clone `/home/milosvasic/.cache/claude-tmp/redpin.dbLTap/repo` (the real repo was not edited)
 - Head: `2ca4d1b47f0391888b02ff052e4c47d237a95672` (one commit on top of 8e496db)
 - Bundle: `/home/milosvasic/.cache/claude-tmp/claude-1000/-home-milosvasic-Projects-constitution/013b6b97-2330-9750-4ee5-95de77324e46/redpin.bundle`, sha256 `cc4d30561be7ceb3b4d40358f0ea06f71a0100690819e6874fa40e901c714f59`, range `8e496db..vehicle/redpin`, head `refs/heads/vehicle/redpin`

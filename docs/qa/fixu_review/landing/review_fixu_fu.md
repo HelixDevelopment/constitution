@@ -1,5 +1,8 @@
 # Independent review: fixu landing follow-ups 65383536 (CON-186..CON-188) on main 9cd7cacd
 
+**Revision:** 1
+**Last modified:** 2026-12-04T16:17:32Z
+
 Reviewer: independent subagent, not the author (§11.4.142 / §11.4.209). Model: Opus 5.5 according to the harness.
 Effort: not reported to me and not verifiable (§11.4.231(F.2)).
 Method: fresh clone of `git@github.com:HelixDevelopment/HelixConstitution.git` (origin/main = 9cd7cacd) in my own

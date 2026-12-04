@@ -1,5 +1,8 @@
 # README badge provenance
 
+**Revision:** 1
+**Last modified:** 2026-12-04T16:17:32Z
+
 Every badge in the top-of-file row of `README.md` is computed, never
 typed (§11.4.259(C)). The computer is `scripts/badges/compute_badges.sh`;
 run it with `--print` for the row, `--facts` for the inputs, `--check` to

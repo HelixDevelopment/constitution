@@ -1,5 +1,8 @@
 # CON-030 round 4: author report (structural round, review r3 H1 to H6)
 
+**Revision:** 1
+**Last modified:** 2026-12-04T16:17:32Z
+
 | Field | Value |
 |---|---|
 | Item | CON-030 (parent of CON-070, CON-108, CON-109) |

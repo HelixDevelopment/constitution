@@ -1,5 +1,8 @@
 # CON-402 audit fallout, round 3: follow-up items and honest boundaries
 
+**Revision:** 1
+**Last modified:** 2026-12-04T16:17:32Z
+
 Status: PROVISIONAL. Every item below is a placeholder for the tracker (no id minted here). Evidence class:
 gate-logic (hermetic tests of a census and of test layers), not a live product run. This file supersedes
 `../con402_fallout_r2/followups.md` for FU-1, FU-2 and FU-5; FU-3 and FU-4 are carried over unchanged.

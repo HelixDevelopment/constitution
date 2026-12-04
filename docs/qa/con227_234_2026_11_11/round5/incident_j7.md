@@ -1,5 +1,8 @@
 # Incident J7: an unscoped `pkill` in the round-4 fixer's session
 
+**Revision:** 1
+**Last modified:** 2026-12-04T16:17:32Z
+
 | Field | Value |
 |---|---|
 | Found by | the conductor; recorded as finding J7 of the round-4 review (`scratchpad/review_fix227_r4.md`, section J7) |

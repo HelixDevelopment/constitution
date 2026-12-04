@@ -1,5 +1,8 @@
 # CON-030 independent review, round 3 (section 11.4.209 / 11.4.142)
 
+**Revision:** 1
+**Last modified:** 2026-12-04T16:17:32Z
+
 | Field | Value |
 |---|---|
 | Item | CON-030 (full-suite runner: submodule paths cut out of `git submodule status` text), round 3 = the structural round of section 11.4.276(E)(3) |

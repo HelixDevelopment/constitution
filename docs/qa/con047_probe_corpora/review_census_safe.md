@@ -1,5 +1,8 @@
 # Independent review: vehicle/census-safe (cb31e32..dbe1b65)
 
+**Revision:** 1
+**Last modified:** 2026-12-04T16:17:32Z
+
 | Field | Value |
 |---|---|
 | Reviewer | independent subagent, Claude Opus 5.5 (claude-opus-5-5); effort not settable or readable on this dispatch path, so no effort is claimed (11.4.231(F.2)) |

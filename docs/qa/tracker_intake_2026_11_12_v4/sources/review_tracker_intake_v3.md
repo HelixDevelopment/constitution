@@ -1,5 +1,8 @@
 # Independent review: tracker-intake vehicle, round 3
 
+**Revision:** 1
+**Last modified:** 2026-12-04T16:17:32Z
+
 | Field | Value |
 |---|---|
 | Reviewer | fresh independent reviewer (§11.4.142 / §11.4.209 / §11.4.194(6)(d)); Opus 5.5; reasoning effort not settable or readable on this dispatch path (§11.4.231(F.2)), so no effort is claimed |

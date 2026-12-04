@@ -1,5 +1,8 @@
 # Follow-up register, round 2 (drafts of tracked items)
 
+**Revision:** 1
+**Last modified:** 2026-12-04T16:17:32Z
+
 | Field | Value |
 |---|---|
 | Revision | 2 (round 3: R2-F4, R2-F5 and the fastcycle temporary-directory leak added) |

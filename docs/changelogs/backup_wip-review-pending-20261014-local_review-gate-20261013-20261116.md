@@ -1,7 +1,7 @@
 # Release log — backup/wip-review-pending-20261014-local_review-gate-20261013-20261116
 
 **Revision:** 1
-**Last modified:** 2026-10-09T20:25:53+05:00
+**Last modified:** 2026-10-09T15:25:53Z
 
 > Generated from git history by `scripts/release/release_changelog.py` — never typed by hand.
 

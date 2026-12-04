@@ -1,5 +1,8 @@
 # Operator-supplied material #2 — "5 game changers" (2026-07-22)
 
+**Revision:** 1
+**Last modified:** 2026-12-04T16:17:32Z
+
 Source: third-party AI transcript supplied by the operator as research material.
 **STATUS: UNVERIFIED CLAIMS.** Material #1 from the same source proved ~2/3 accurate,
 ~1/3 confabulated (fabricated CLI commands, a deprecated package, a package whose source

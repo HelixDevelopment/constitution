@@ -1,5 +1,8 @@
 # Multiforge round 4: independent spot-check review
 
+**Revision:** 1
+**Last modified:** 2026-12-04T16:17:32Z
+
 | Field | Value |
 |---|---|
 | Scope | Spot-check of the round-4 commit only (1243455c..380ad64a), under the operator's §11.4.276(E)(3) decision (spot-check, then land) |

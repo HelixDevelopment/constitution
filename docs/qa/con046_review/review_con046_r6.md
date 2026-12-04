@@ -1,5 +1,8 @@
 # CON-046 review, round 6 of 6 (operator-extended budget; R_max reached): vehicle/con046 at 349f9a12
 
+**Revision:** 1
+**Last modified:** 2026-12-04T16:17:32Z
+
 | Field | Value |
 |---|---|
 | Reviewer | independent (not the author); Opus; §11.4.142 / §11.4.209 / §11.4.194(6)(d) |

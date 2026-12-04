@@ -1,5 +1,8 @@
 # Tracked item draft: CON-PENDING-CLOCK-BOOTSTRAP (no id minted)
 
+**Revision:** 1
+**Last modified:** 2026-12-04T16:17:32Z
+
 - Type: Bug (low). Status: Queued. Reproduction: none — UNREPRODUCED. Investigation: root-cause-unconfirmed.
 - `scripts/jev/bootstrap.sh:134` and `scripts/jev/jev-calibrate.sh:56` read the clock once at process start and
   stamp `generated_at`, `probed_at`, `pending_at`, `first_created` and `calibrated_at` with it after long work

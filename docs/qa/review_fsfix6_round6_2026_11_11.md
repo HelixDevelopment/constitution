@@ -1,5 +1,8 @@
 # Independent §11.4.142 / §11.4.209 review: fsfix6 bundle (round 6 of CON-146 / CON-147 / CON-158)
 
+**Revision:** 1
+**Last modified:** 2026-12-04T16:17:32Z
+
 | Field | Value |
 |---|---|
 | Bundle | `fsfix6.bundle`, sha256 `b1d7279c99022ff839b18853f5b10514215763bafc99a6140139b69d63b9e347` (measured, matches) |

@@ -1,5 +1,8 @@
 # DRAFT COPY (evidence only, CON-417, 2026-11-15) — operator override in the §11.4.271 waiver shape for helixconstitution-v73.4
 
+**Revision:** 1
+**Last modified:** 2026-12-04T16:17:32Z
+
 NOT RECORDED. This is a corrected COPY of the scratch draft `waiver_v734.draft.md`, kept in this evidence pack
 only. It is not a waiver, records nothing and authorises nothing. Changed against the draft: section "What it
 relaxes" is now "What it overrides", and it no longer says that (L1), (L6) or (L7) "ride open" under a waiver.

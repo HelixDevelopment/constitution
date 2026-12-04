@@ -1,5 +1,8 @@
 # land_vehicle.sh round 6: tracker-id newness (class B, R5-B, R5-A2, R5-A1)
 
+**Revision:** 1
+**Last modified:** 2026-12-04T16:17:32Z
+
 Status: PROVISIONAL. Evidence class: gate logic only (§11.4.289 clause C(2)).
 
 ## The finding

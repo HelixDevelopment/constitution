@@ -1,5 +1,8 @@
 # CON-046 review, structural round CON-108 (round 1 of a fresh budget; 7th review overall): uncommitted working tree
 
+**Revision:** 1
+**Last modified:** 2026-12-04T16:17:32Z
+
 | Field | Value |
 |---|---|
 | Subject | **No new bundle exists.** The structural agent left its work UNCOMMITTED in the scratch clone `S/con046r7.M4TsIX/repo` (branch `vehicle/con046r7`, HEAD `bdc3ac43`; the index still holds the round-6 files, the working tree holds the round-7 files). I froze the four files (section 1). The last bundle reviewed is `con046_r6.bundle`, head `349f9a124bce64dbe294a4129772ed68740d8ad4`, sha256 `227f9c1d2b80c7d57534d190cef5d88df61b6ef0c47de7696cf5de8b85e49cfa` (round 6) |

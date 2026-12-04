@@ -1,5 +1,8 @@
 # Claims Audit — helixconstitution-v73.5 preparation
 
+**Revision:** 1
+**Last modified:** 2026-12-04T16:17:32Z
+
 **Audited commit:** `97e7edadd38200d8ab1f1992ed6c1196323521ca` (HEAD at audit time)
 **Auditor substrate:** `fcm-nvidia/nvidia/nemotron-3-ultra-550b-a55b` (per D28)
 

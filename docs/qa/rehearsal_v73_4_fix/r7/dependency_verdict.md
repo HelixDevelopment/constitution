@@ -1,5 +1,8 @@
 # Dependency-existence verdict: markdown-it-py (CON-423 r7, section 11.4.270)
 
+**Revision:** 1
+**Last modified:** 2026-12-04T16:17:32Z
+
 | Field | Value |
 |---|---|
 | Revision | 1 |

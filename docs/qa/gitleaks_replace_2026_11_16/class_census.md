@@ -1,5 +1,8 @@
 # CON-435 class census (§11.4.276(C)): scripts that run a secret scanner or scan git history
 
+**Revision:** 1
+**Last modified:** 2026-12-04T16:17:32Z
+
 Measured 2026-11-16 on a clone of origin main cb7008c4, with `git grep` over
 `scripts/` (tracked files only).
 

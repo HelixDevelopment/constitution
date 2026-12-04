@@ -1,5 +1,8 @@
 # CON-425 class census: git calls that could follow replace refs (§11.4.276(C))
 
+**Revision:** 1
+**Last modified:** 2026-12-04T16:17:32Z
+
 Class: a git call that reads objects or walks history and honours
 `refs/replace/*`, so a scanned secret can be shown as a clean object.
 Measured 2026-11-16 by `census_git_calls.sh.txt` (output `census_git_calls.txt`)

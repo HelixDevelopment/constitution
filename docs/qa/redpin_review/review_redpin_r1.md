@@ -1,5 +1,8 @@
 # Independent review: vehicle/redpin, round 1 of 5
 
+**Revision:** 1
+**Last modified:** 2026-12-04T16:17:32Z
+
 | Field | Value |
 |---|---|
 | Subject | vehicle/redpin head `2ca4d1b47f0391888b02ff052e4c47d237a95672`, one commit on main `8e496db76bf4b8570b0b14db55fd94468260884b` |

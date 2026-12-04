@@ -1,5 +1,8 @@
 # CON-030 independent review, round 5 (section 11.4.142 / 11.4.209)
 
+**Revision:** 1
+**Last modified:** 2026-12-04T16:17:32Z
+
 | Field | Value |
 |---|---|
 | Item | CON-030 (full-suite runner), round 5; follow-up items CON-070, CON-146, CON-147, CON-148 |

@@ -1,5 +1,8 @@
 # Independent review: vehicle/con033 (CON-033), review round 7 (structural round past R_max, operator decision 2026-11-11)
 
+**Revision:** 1
+**Last modified:** 2026-12-04T16:17:32Z
+
 | Field | Value |
 |---|---|
 | Bundle | con033_r7.bundle, sha256 848dc279bcfa50995c35509aa8deb1a456344b2dfce2f1583c7e32f440e93727 (matches); ref `refs/heads/vehicle/con033` = f020d1ca (R6-N1 closed: the ref is named); prerequisites 2e8cfb90, 27dcf518, fc57ad0c present in my clone |
