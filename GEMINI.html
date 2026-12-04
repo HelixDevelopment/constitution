@@ -489,6 +489,22 @@ retired before the item counts done; the claim, label, track and
 device-lock mechanics here apply unchanged to work on <code>main</code>.
 A per-track worktree or clone is a vehicle under §11.4.288(B). Where
 this anchor and §11.4.288 differ, §11.4.288 governs.</p>
+<p><strong>§12.9 — Free-space floor, scratch byte budget, no clones in
+scratch (User mandate, 2026-11-08).</strong> §12 bounds four INDEPENDENT
+host-exhaustion axes and they MUST be checked independently because a
+host can have abundant RAM, free threads and a full disk at the same
+time: §12.6 memory, §12.11 build parallelism, §12.12 threads/processes,
+and <strong>§12.9 DISK</strong>. Any reference to a “§12.9 free-space
+minimum” means this section. Before any operation writing substantial
+bytes (build, export, download, large git op, index build) the procedure
+MUST measure free space on the volume that will RECEIVE them and REFUSE
+to start below the declared floor; every scratch/temp/work area MUST
+carry a declared byte budget, checked at the same seam (over-budget is a
+REFUSAL, not a scrolling warning); and a <code>git clone</code> or
+<code>git worktree</code> inside a scratch area is FORBIDDEN (use the
+sanctioned work-data location or a verified copy-on-write clone).
+Mechanism: <code>scripts/lib/storage_budget.sh</code>; gate
+<code>CM-STORAGE-FLOOR-AND-SCRATCH-BUDGET</code>.</p>
 <p><strong>§12.11 — Maximal dynamic resource utilization for
 containerized builds (User mandate, 2026-07-03).</strong> The
 containerized build path (its OWN cgroup + own MemoryMax → OOM-kills

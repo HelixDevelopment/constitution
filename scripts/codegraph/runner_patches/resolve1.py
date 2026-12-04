@@ -45,16 +45,12 @@ GAF_NEW = """            getAllFiles: () => {
                 }
                 return this.helixAllFilesMemo;
             },"""
-CLEAR_ANCHOR = """        this.knownFiles = null;
+CLEAR_ANCHOR = """        this.cachesWarmed = false;"""
+CLEAR_NEW = """        this.helixAllFilesMemo = null; // helix-resolve1
         this.cachesWarmed = false;"""
-CLEAR_NEW = """        this.knownFiles = null;
-        this.helixAllFilesMemo = null; // helix-resolve1
-        this.cachesWarmed = false;"""
-INIT_ANCHOR = """    initialize() {
-        this.frameworks = (0, frameworks_1.detectFrameworks)(this.context);"""
-INIT_NEW = """    initialize() {
-        this.helixAllFilesMemo = null; // helix-resolve1: detect() must see the current file set
-        this.frameworks = (0, frameworks_1.detectFrameworks)(this.context);"""
+INIT_ANCHOR = """        this.frameworks = frameworks"""
+INIT_NEW = """        this.helixAllFilesMemo = null; // helix-resolve1: detect() must see the current file set
+        this.frameworks = frameworks"""
 
 
 # --- vue.js resolveComponent: derive the .vue subset ONCE per file-list identity ----------
@@ -66,10 +62,7 @@ INIT_NEW = """    initialize() {
 # (and every downstream tie-break) is element-for-element what stock computed.
 VUE = "lib/dist/resolution/frameworks/vue.js"
 VUE_MARK = "helixVueSubsetCache"
-VUE_FN_ANCHOR = """/**
- * Resolve a Vue component reference to its .vue file
- */
-function resolveComponent(name, fromFile, context) {"""
+VUE_FN_ANCHOR = """function resolveComponent(name, fromFile, context) {"""
 VUE_FN_NEW = """// helix-resolve1 (constitution/scripts/codegraph/runner_patches/resolve1.py): the .vue subset
 // of the (identity-stable, per-generation) file list, derived once, list order preserved.
 const helixVueSubsetCache = new WeakMap();
@@ -81,22 +74,13 @@ function helixVueFiles(all) {
     }
     return sub;
 }
-/**
- * Resolve a Vue component reference to its .vue file
- */
 function resolveComponent(name, fromFile, context) {"""
 VUE_LOOP_ANCHOR = """    for (const file of context.getAllFiles()) {
         if (!file.endsWith('.vue'))
-            continue;
-        const fileName = file.split(/[/\\\\]/).pop() || '';
-        if (fileName.replace(/\\.vue$/, '') === name)
-            matches.push(file);
-    }"""
+            continue;"""
 VUE_LOOP_NEW = """    for (const file of helixVueFiles(context.getAllFiles())) { // helix-resolve1
-        const fileName = file.split(/[/\\\\]/).pop() || '';
-        if (fileName.replace(/\\.vue$/, '') === name)
-            matches.push(file);
-    }"""
+        if (!file.endsWith('.vue'))
+            continue;"""
 
 
 def plan(view):
