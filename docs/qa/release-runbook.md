@@ -2,8 +2,8 @@
 
 | Field | Value |
 |---|---|
-| Revision | 3 |
-| Last modified | 2026-12-04T12:38:00Z |
+| Revision | 4 |
+| Last modified | 2026-12-04T21:38:39Z |
 | Status | active |
 | Applies to | every release of this repository; last released tag `helixconstitution-v73.6` (tag object `94be1545`, commit `553e82cc`), open candidate `helixconstitution-v73.7` |
 | Corrects | Revision 2, which told the operator the full suite was blocked by an excluded-set act. It is not. |
@@ -157,6 +157,8 @@ comparison cannot detect a GitHub rename.
 1. **CON-629 — the §11.4.238 escape-ratchet initial ceiling.** The ledger records the real defects found outside
    the automated seams. `CM-ESCAPE-RATCHET` answers `BASELINE SKIP operator_decision_pending` because it refuses
    to invent a gating metric (§11.4.201(8)). Name a ceiling, or authorise the first cycle's measured count as it.
+   The measured evidence for that choice — what the metric counts, the current values, and why no number changes
+   today's verdict — is in [the escape-ratchet baseline decision evidence](escape_ratchet_baseline_decision.md).
 2. **CON-630 — the verifier-seam ledger row** for the duplicate-badge-tool escape. `CM-ESCAPE-RATCHET` correctly
    refuses a row whose author is its producer, so it needs a verifier.
 

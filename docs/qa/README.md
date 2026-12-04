@@ -7,9 +7,10 @@ H1, read from the file itself; nothing here is invented.
 
 Captured QA and review evidence: verification runs, review rounds, mutant tables and per-run logs.
 
-**296 documents.**
+**299 documents listed.**
 
 - [Auto-commit pin review, 2026-10-31](auto_commit_pin_review_2026_10_31.md)
+- [Escape-ratchet baseline — the evidence for the one operator decision (CON-629 / CON-642)](escape_ratchet_baseline_decision.md)
 - [Release readiness — helixconstitution-v73.5 (next tag)](release-readiness.md)
 - [Release runbook](release-runbook.md)
 - [Independent review, full-suite fix vehicle, round 8 (sections 11.4.142 / 11.4.209)](review_cgs8_round8_2026_11_11.md)
