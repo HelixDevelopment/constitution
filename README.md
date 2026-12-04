@@ -459,7 +459,7 @@ its allow-list; `post_update_hook.sh` runs a read-only check after every pull. D
 | `plugins/` | `helix` (prefix commands), `scheduled-work` |
 | `mcp/` | MCP server definitions (`media-validator-mcp.json`, `scheduled-work-mcp.json`; `templates/jev-decisions.json.tmpl` is a render template, not a live config) |
 | `templates/` | templates for project Constitution / CLAUDE / AGENTS / QWEN files and the starting `helix-deps.yaml` (§11.4.31) |
-| `docs/` | guides (shell-instrument footguns, [dependency manifests](docs/guides/dependency_manifest_user_guide.md), [destructive-path safeguard](docs/guides/destructive_path_safeguard.md)), [manifest manual](docs/manuals/dependency_manifest_manual.md), [safeguard manual](docs/manuals/destructive_path_safeguard_manual.md), [manifest FAQ](docs/faq/dependency_manifest_faq.md), [safeguard FAQ](docs/faq/destructive_path_safeguard_faq.md), [credscan guide](docs/guides/credscan_user_guide.md) / [manual](docs/manuals/credscan_manual.md) / [FAQ](docs/faq/credscan_faq.md), [intake lint guide](docs/guides/intake_lint_guide.md), [SonarQube registry auth guide](docs/guides/sonarqube_registry_auth_guide.md) / [manual](docs/manuals/sonarqube_registry_auth_manual.md) / [FAQ](docs/faq/sonarqube_registry_auth_faq.md), [pull-request delivery landing guide](docs/guides/pr_delivery_landing_guide.md) (§11.4.297, PROVISIONAL), [security hardening scripts](docs/guides/security_hardening_scripts.md) (the history secret scan reads the stored objects and lists `refs/replace/*` as findings, CON-425), [upstream-sync guide](docs/guides/sync_upstreams_user_guide.md) / [manual](docs/manuals/sync_upstreams_manual.md) / [FAQ](docs/faq/sync_upstreams_faq.md), agent guardrails, actions manual set, CodeGraph status, owed-gate register, research corpora |
+| `docs/` | the documentation tree, grouped by audience in the Documentation Map below: [manuals](docs/manuals/README.md), [guides](docs/guides/README.md), [FAQs](docs/faq/README.md), [diagrams](docs/diagrams/README.md), [script guides](docs/scripts/README.md), [QA evidence](docs/qa/README.md), [changelogs](docs/changelogs/README.md), [research corpora](docs/research/README.md), plus [agent guardrails](docs/AGENT_GUARDRAILS.md), the [owed-gate register](docs/owed_gate_implementations.md) and the [actions manual set](docs/actions/README.md) |
 | `scripts/deps_manifest/` | the §11.4.31 manifest verifier + skeleton generator (`verify_helix_deps_manifests.sh`) |
 | `scripts/audit/` | the §11.4.261 zero-findings audit sweep ([guide](docs/scripts/zero_findings_sweep.md), checked-in [ledger](docs/findings/zero_findings_ledger.jsonl) and [ratchet](docs/findings/zero_findings_ratchet.tsv); ten closed classes, `--selftest` proves each detector fires) |
 
@@ -659,7 +659,7 @@ within a primary version.
 | `helix-deps.yaml` | Own-org dependency manifest (§11.4.31); every own-org repository carries one, checked by `scripts/deps_manifest/verify_helix_deps_manifests.sh`. |
 | `submodules/`, `submodules-catalogue.md` | Dependency submodules and the owned-repository inventory. |
 | `scripts/`, `tests/`, `skills/`, `plugins/`, `mcp/`, `actions/`, `config/` | Tooling, tests, skills, plugins, MCP definitions, prefix-action registry, gate configuration. |
-| `docs/` | Guides (incl. the [dependency-manifest guide](docs/guides/dependency_manifest_user_guide.md) and the [destructive-path safeguard](docs/guides/destructive_path_safeguard.md) guide), manuals ([dependency manifest](docs/manuals/dependency_manifest_manual.md), [destructive-path safeguard](docs/manuals/destructive_path_safeguard_manual.md)), FAQs ([dependency manifest](docs/faq/dependency_manifest_faq.md), [destructive-path safeguard](docs/faq/destructive_path_safeguard_faq.md), [credscan](docs/faq/credscan_faq.md)); credscan [guide](docs/guides/credscan_user_guide.md) and [manual](docs/manuals/credscan_manual.md); SonarQube registry auth [guide](docs/guides/sonarqube_registry_auth_guide.md), [manual](docs/manuals/sonarqube_registry_auth_manual.md), [FAQ](docs/faq/sonarqube_registry_auth_faq.md); upstream sync [guide](docs/guides/sync_upstreams_user_guide.md), [manual](docs/manuals/sync_upstreams_manual.md) and [FAQ](docs/faq/sync_upstreams_faq.md), research, actions manual set, CodeGraph status, owed-gate register, `BADGES.md`. |
+| `docs/` | The documentation tree; its Documentation Map below groups every document by audience — [manuals](docs/manuals/README.md), [guides](docs/guides/README.md), [FAQs](docs/faq/README.md), [diagrams](docs/diagrams/README.md), [script guides](docs/scripts/README.md), [QA evidence](docs/qa/README.md), [research corpora](docs/research/README.md), plus [agent guardrails](docs/AGENT_GUARDRAILS.md), the [owed-gate register](docs/owed_gate_implementations.md), the [actions manual set](docs/actions/README.md) and [BADGES.md](docs/BADGES.md). |
 | `templates/` | Templates for project-specific Constitution / CLAUDE / AGENTS / QWEN files and `helix-deps.yaml.template` (§11.4.31). |
 | `upstreams/`, `install_upstreams.sh` | One `.sh` declaration per upstream remote and the installer. |
 | `find_constitution.sh`, `meta_test_inheritance.sh` | Locate this submodule from any nesting depth; sentinel test for the inheritance gate. |
@@ -725,9 +725,9 @@ implying it exists (§11.4.60 keeps the three formats in sync when export is ena
 | Document | Last modified | Revision | Markdown | HTML | PDF |
 |---|---|---|---|---|---|
 | Issues | 2026-12-03T22:26:54Z | 1 | [md](docs/Issues.md) | [html](docs/Issues.html) | [pdf](docs/Issues.pdf) |
-| Issues_Summary | 2026-12-04T16:31:01Z | 19 | [md](docs/Issues_Summary.md) | [html](docs/Issues_Summary.html) | [pdf](docs/Issues_Summary.pdf) |
+| Issues_Summary | 2026-12-04T17:56:10Z | 21 | [md](docs/Issues_Summary.md) | [html](docs/Issues_Summary.html) | [pdf](docs/Issues_Summary.pdf) |
 | Fixed | 2026-12-03T22:26:54Z | 1 | [md](docs/Fixed.md) | [html](docs/Fixed.html) | [pdf](docs/Fixed.pdf) |
-| Fixed_Summary | 2026-12-04T16:19:08Z | 12 | [md](docs/Fixed_Summary.md) | [html](docs/Fixed_Summary.html) | [pdf](docs/Fixed_Summary.pdf) |
+| Fixed_Summary | 2026-12-04T17:58:38Z | 15 | [md](docs/Fixed_Summary.md) | [html](docs/Fixed_Summary.html) | [pdf](docs/Fixed_Summary.pdf) |
 | CONTINUATION | 2026-12-04T14:02:38Z | 11 | [md](docs/CONTINUATION.md) | [html](docs/CONTINUATION.html) | [pdf](docs/CONTINUATION.pdf) |
 | codegraph/Status | 2026-10-05T09:59:56Z | 3 | [md](docs/codegraph/Status.md) | [html](docs/codegraph/Status.html) | [pdf](docs/codegraph/Status.pdf) |
 | codegraph/Status_Summary | 2026-10-05T09:59:56Z | 2 | [md](docs/codegraph/Status_Summary.md) | [html](docs/codegraph/Status_Summary.html) | [pdf](docs/codegraph/Status_Summary.pdf) |
@@ -736,18 +736,116 @@ implying it exists (§11.4.60 keeps the three formats in sync when export is ena
 
 ## Documentation Map
 
-Every document is reachable from here (§11.4.212 — no orphan docs). Start with the map, not with `find`.
+Every project document is reachable from here (§11.4.212 — no document may be an orphan), grouped by
+**audience** rather than by file path (§11.4.59). Start with this map, not with `find`.
+
+This map is **hand maintained**. The `Tracked-Items + Status Documents` table above is **generated**
+(§11.4.57) and is the tracker ledger — one row per tracker and status document, with the revision
+literal read out of that document's own header — not a general index. Reachability is measured, never
+assumed: `python3 scripts/testing/doc_reachability_report.py --check` walks the links out of this file
+to a fixpoint and exits non-zero naming every document it cannot reach.
+
+### Start here, by audience
 
 | Audience | Start here |
 |---|---|
-| Anyone resuming work | [CONTINUATION](docs/CONTINUATION.md) — the single resumption file; then [MASTER_TODO](docs/jev/MASTER_TODO.md) and [WORK_LOG](docs/jev/WORK_LOG.md) |
-| Releasing | [releasing a project](docs/guides/releasing_a_project.md) (the task walkthrough), [release runbook](docs/qa/release-runbook.md) (the three operator acts), [release readiness](docs/qa/release-readiness.md) (per-gate evidence), [CHANGELOG](CHANGELOG.md) |
-| Decisions & constraints | [DECISIONS](docs/jev/DECISIONS.md) — D17–D27 cover storage, alias ban, the budget history and my own recorded incidents; [operator decisions](docs/operator_decisions/) |
-| Scripts | [script guides](docs/scripts/) — one guide per script, §11.4.18; [`release_all`](docs/scripts/release_all.md), [`ensure_release_shim`](docs/scripts/ensure_release_shim.md), [`update_readme_doc_links`](docs/scripts/update_readme_doc_links.md), [`compute_badges`](docs/scripts/compute_badges.md), [`zero_findings_sweep`](docs/scripts/zero_findings_sweep.md), [`doc_revision_bump`](docs/scripts/doc_revision_bump.md) |
-| Guides & manuals | [guides](docs/guides/), [manuals](docs/manuals/), [FAQ](docs/faq/) |
-| Evidence | [QA evidence](docs/qa/) — per-cycle proofs, e.g. the [nine-item bug audit](docs/qa/bug-audit-2026-12-03/VERIFICATION.md), [update.sh](docs/qa/update-rev3/VERIFICATION.md) and [setup.sh](docs/qa/setup-rev4/VERIFICATION.md) reviews |
-| Gates | [gate coverage](docs/gate_coverage_11_4_239_262.md), [owed gates](docs/owed_gate_implementations.md), [gate ledger deferrals](scripts/gates/gate_ledger_deferrals.tsv) |
-| Findings & requests | [findings](docs/findings/), [discovery-channel ledger](docs/requests/discovery_channel.jsonl), [requests](docs/requests/) |
-| Research & design | [research](docs/research/), [design](docs/design/), [proposals](docs/proposals/), [diagrams](docs/diagrams/) |
-| Troubleshooting | [troubleshooting](docs/jev/troubleshooting.md) — including the two separate producers of the `lumen exited with status 1` warning |
+| **Governance rules** — everyone, first | [Constitution.md](Constitution.md) (the canonical universal clauses), the lockstep per-agent views [AGENTS](AGENTS.md) / [CLAUDE](CLAUDE.md) / [QWEN](QWEN.md) / [GEMINI](GEMINI.md) (§11.4.157), the [progressive-disclosure layer](progressive/) (§11.4.141), the [anchor groups](groups/) and [constitution_index.yaml](constitution_index.yaml) |
+| **End user / operator** — installing, updating, running it | [quick start](docs/guides/quick_start.md) → [installer manual](docs/manuals/installer_manual.md) · [guide](docs/guides/installer_user_guide.md) · [FAQ](docs/faq/installer_faq.md); then [setup.sh](docs/guides/setup_script.md), [update.sh](docs/guides/update_script.md), the [constitution command](docs/guides/constitution_command_guide.md), the [decisions wizard](docs/guides/decisions_wizard_guide.md) and [troubleshooting](docs/jev/troubleshooting.md) |
+| **Developer** — building on or extending it | [gate system](docs/manuals/gate_system_manual.md) · [guide](docs/guides/gate_system_guide.md) · [FAQ](docs/faq/gate_system_faq.md), [extensions](docs/manuals/extensions_manual.md), [workable-items engine](docs/manuals/workable_items_manual.md), [CodeGraph tooling](docs/manuals/codegraph_tooling_manual.md), [Lumen](docs/manuals/lumen_manual.md), the tooling map above, and the [shell-instrument footgun checklist](docs/guides/shell_instrument_footguns.md) (§11.4.201(12)) |
+| **QA / reviewer** | [QA evidence index](docs/qa/README.md), [release readiness](docs/qa/release-readiness.md), [gate coverage §11.4.239–§11.4.262](docs/gate_coverage_11_4_239_262.md), [owed gate implementations](docs/owed_gate_implementations.md), the [full-suite runner](docs/guides/full_suite_runner_guide.md) and [intake lint](docs/guides/intake_lint_guide.md) guides, [gate coverage ledger and deferrals](scripts/gates/gate_ledger_deferrals.tsv) |
+| **Agent / conductor** | [AGENT_GUARDRAILS](docs/AGENT_GUARDRAILS.md), [CONTINUATION](docs/CONTINUATION.md), [MASTER_TODO](docs/jev/MASTER_TODO.md), [WORK_LOG](docs/jev/WORK_LOG.md), [multitrack](docs/manuals/multitrack_manual.md), [LLM alias health](docs/manuals/llm_alias_health_manual.md), [token efficiency](docs/manuals/token_efficiency_manual.md), [requests from consumers](docs/requests/) |
+| **Releasing** | [releasing a project](docs/guides/releasing_a_project.md) (the task walkthrough), [release publishing](docs/guides/release_publishing_guide.md), [multiforge release](docs/guides/multiforge_release_guide.md), [release runbook](docs/qa/release-runbook.md) (the three operator acts), [release readiness](docs/qa/release-readiness.md) (per-gate evidence), the [release cut procedure](docs/release/), [CHANGELOG](CHANGELOG.md) and its [per-release index](docs/changelogs/README.md) |
+| **Resuming a session** | [CONTINUATION](docs/CONTINUATION.md) — the single resumption file (§12.10) — then [MASTER_TODO](docs/jev/MASTER_TODO.md), [WORK_LOG](docs/jev/WORK_LOG.md) and the [recorded decisions](docs/jev/DECISIONS.md) (D17–D27: storage, alias ban, budget history, recorded incidents) |
+| **Decisions, findings, research** | [DECISIONS](docs/jev/DECISIONS.md), [operator decisions](docs/operator_decisions/README.md), [findings](docs/findings/), the [discovery-channel ledger](docs/requests/discovery_channel.jsonl), [research](docs/research/README.md), [design](docs/design/), [proposals](docs/proposals/) |
+
+### Per-component documentation (§11.4.257)
+
+Every subsystem carries the manual + guide + FAQ trio. Each class also has its own index:
+[manuals](docs/manuals/README.md) · [guides](docs/guides/README.md) · [FAQs](docs/faq/README.md).
+Read the **manual** to understand a component, the **guide** to perform a task with it, and the **FAQ**
+when it does not behave as documented.
+
+| Component | Manual | Guide | FAQ |
+|---|---|---|---|
+| Gate system (pre-build gates, ledger, ratchet) | [manual](docs/manuals/gate_system_manual.md) | [guide](docs/guides/gate_system_guide.md) | [FAQ](docs/faq/gate_system_faq.md) |
+| Installer, updater, setup wizard | [manual](docs/manuals/installer_manual.md) | [guide](docs/guides/installer_user_guide.md) | [FAQ](docs/faq/installer_faq.md) |
+| CodeGraph tooling and its MCP surface | [manual](docs/manuals/codegraph_tooling_manual.md) | [guide](docs/guides/codegraph_tooling_guide.md) | [FAQ](docs/faq/codegraph_tooling_faq.md) |
+| Lumen semantic index | [manual](docs/manuals/lumen_manual.md) | [guide](docs/guides/lumen_guide.md) | [FAQ](docs/faq/lumen_faq.md) |
+| Release engine | [manual](docs/manuals/release_engine_manual.md) | [guide](docs/guides/release_publishing_guide.md) | [FAQ](docs/faq/release_engine_faq.md) |
+| Forge tool and git-host adapters | [manual](docs/manuals/forge_tool_manual.md) | [supported providers](docs/guides/supported_git_providers.md) | [FAQ](docs/faq/forge_tool_faq.md) |
+| Issue sync (§11.4.296, GitHub Issues to tracker) | [manual](docs/manuals/issue_sync_manual.md) | [guide](docs/guides/issue_sync_guide.md) | [FAQ](docs/faq/issue_sync_faq.md) |
+| Workable-items tracker (§11.4.93) | [manual](docs/manuals/workable_items_manual.md) | [guide](docs/guides/workable_items_guide.md) | [FAQ](docs/faq/workable_items_faq.md) |
+| Multitrack ruler (§11.4.187) | [manual](docs/manuals/multitrack_manual.md) | [guide](docs/guides/multitrack_guide.md) | [FAQ](docs/faq/multitrack_faq.md) |
+| LLM alias health and native-first priority (§11.4.196) | [manual](docs/manuals/llm_alias_health_manual.md) | [guide](docs/guides/llm_alias_health_guide.md) | [FAQ](docs/faq/llm_alias_health_faq.md) |
+| Token efficiency (§11.4.141) | [manual](docs/manuals/token_efficiency_manual.md) | [guide](docs/guides/token_efficiency_guide.md) | [FAQ](docs/faq/token_efficiency_faq.md) |
+| Security scanners | [manual](docs/manuals/security_scanners_manual.md) | [guide](docs/guides/security_scanners_guide.md) | [FAQ](docs/faq/security_scanners_faq.md) |
+| Credential scanning (§11.4.10) | [manual](docs/manuals/credscan_manual.md) | [guide](docs/guides/credscan_user_guide.md) | [FAQ](docs/faq/credscan_faq.md) |
+| SonarQube registry authentication | [manual](docs/manuals/sonarqube_registry_auth_manual.md) | [guide](docs/guides/sonarqube_registry_auth_guide.md) | [FAQ](docs/faq/sonarqube_registry_auth_faq.md) |
+| Destructive-path safeguard (§11.4.287) | [manual](docs/manuals/destructive_path_safeguard_manual.md) | [guide](docs/guides/destructive_path_safeguard.md) | [FAQ](docs/faq/destructive_path_safeguard_faq.md) |
+| Dependency manifests (§11.4.31) | [manual](docs/manuals/dependency_manifest_manual.md) | [guide](docs/guides/dependency_manifest_user_guide.md) | [FAQ](docs/faq/dependency_manifest_faq.md) |
+| Upstream sync and parity | [manual](docs/manuals/sync_upstreams_manual.md) | [guide](docs/guides/sync_upstreams_user_guide.md) | [FAQ](docs/faq/sync_upstreams_faq.md) |
+| Extensions: skills, MCP, per-platform wiring (§11.4.228) | [manual](docs/manuals/extensions_manual.md) | [guide](docs/guides/extensions_guide.md) | [FAQ](docs/faq/extensions_faq.md) |
+| DeepWiki badge and its census | [manual](docs/manuals/deepwiki_badge_manual.md) | [guide](docs/guides/deepwiki_badge.md) | [FAQ](docs/faq/deepwiki_badge_faq.md) |
+
+### Diagrams (§11.4.258)
+
+The diagram set lives in [docs/diagrams/](docs/diagrams/README.md) and covers the four canonical
+classes: the [architecture](docs/diagrams/architecture.md) (services, ports, deployment topology), the
+[data flow](docs/diagrams/data_flow.md) (how information moves between components, stores and outside
+systems), the [lifecycles](docs/diagrams/lifecycles.md) (state machines and sequences for workable
+items, long-ops, sessions, agents, deploys and builds) and the
+[decision flow](docs/diagrams/decision_flow.md) (how a request becomes an action). Supporting views:
+[trust model](docs/diagrams/trust_model.md), [safety and backup model](docs/diagrams/safety_backup_model.md),
+[extension lifecycle](docs/diagrams/extension_lifecycle.md), [installer flow](docs/diagrams/installer_flow.md),
+[update flow](docs/diagrams/update_flow.md), [mode detection](docs/diagrams/mode_detection.md),
+[prompt rotation state](docs/diagrams/prompt_rotation_state.md),
+[layout before/after](docs/diagrams/layout_before_after.md) and the
+[agent selection sequence](docs/diagrams/agent_selection_sequence.md).
+
+### Script guides (§11.4.18)
+
+`docs/scripts/` holds one companion guide per `scripts/**` tool — 134 of them at this revision — and
+[docs/scripts/README.md](docs/scripts/README.md) is their index, grouped by area. Start there rather
+than with `find`. Reached most often directly: [`release_all`](docs/scripts/release_all.md),
+[`ensure_release_shim`](docs/scripts/ensure_release_shim.md),
+[`update_readme_doc_links`](docs/scripts/update_readme_doc_links.md),
+[`compute_badges`](docs/scripts/compute_badges.md),
+[`zero_findings_sweep`](docs/scripts/zero_findings_sweep.md) and
+[`doc_revision_bump`](docs/scripts/doc_revision_bump.md).
+
+#### Guides the index does not list yet
+
+The index is hand maintained and has fallen behind: the guides below exist and are reachable here, but
+none has its row in `docs/scripts/README.md` yet. Each is owed a row (§11.4.18, debt measured with
+`python3 scripts/testing/doc_reachability_report.py --report`), and until those rows land this table is
+their only path from the entry point.
+
+| Area | Guides |
+|---|---|
+| Upstream sync and parity (`scripts/sync/`) | [`sync_all_upstreams`](docs/scripts/sync_all_upstreams.md), [`push_all_upstreams`](docs/scripts/push_all_upstreams.md), [`verify_upstream_parity`](docs/scripts/verify_upstream_parity.md), [`verify_constitution_latest`](docs/scripts/verify_constitution_latest.md), [`sync_step_lib`](docs/scripts/sync_step_lib.md), [`fixture_lib`](docs/scripts/fixture_lib.md), [`inproc_driver`](docs/scripts/inproc_driver.md), [`race_git_shim`](docs/scripts/race_git_shim.md), [`robustness_checks`](docs/scripts/robustness_checks.md) |
+| Git-host adapters (`scripts/forge/`) | [`forge`](docs/scripts/forge.md), [`common`](docs/scripts/common.md), [`credentials`](docs/scripts/credentials.md), [`http`](docs/scripts/http.md), [`live_probe`](docs/scripts/live_probe.md), [`github`](docs/scripts/github.md), [`gitlab`](docs/scripts/gitlab.md), [`gitea`](docs/scripts/gitea.md), [`gitflic`](docs/scripts/gitflic.md), [`gitverse`](docs/scripts/gitverse.md) |
+| Shared libraries (`scripts/lib/`) | [`constitution_layout`](docs/scripts/constitution_layout.md), [`default_scan_root`](docs/scripts/default_scan_root.md), [`doc_class_set`](docs/scripts/doc_class_set.md), [`gate_env_override`](docs/scripts/gate_env_override.md), [`hook_install`](docs/scripts/hook_install.md), [`protected_paths`](docs/scripts/protected_paths.md), [`safe_rm`](docs/scripts/safe_rm.md), [`setup_prompt_extract`](docs/scripts/setup_prompt_extract.md), [`third_party_prune`](docs/scripts/third_party_prune.md), [`tmp_run_dir`](docs/scripts/tmp_run_dir.md), [`user_bus_env`](docs/scripts/user_bus_env.md) |
+| Testing and export tooling (`scripts/testing/`) | [`update_readme_badges`](docs/scripts/update_readme_badges.md), [`validate_export_html`](docs/scripts/validate_export_html.md), [`escape_unknown_html_tags`](docs/scripts/escape_unknown_html_tags.md), [`test_doc_header_scaffold`](docs/scripts/test_doc_header_scaffold.md), [`test_generate_summaries`](docs/scripts/test_generate_summaries.md) |
+
+### Evidence (§11.4.5 / §11.4.262)
+
+Captured run artefacts live under [docs/qa/](docs/qa/README.md), one directory per cycle, each with its
+own `VERIFICATION.md`: RED on the pre-fix artefact, GREEN at HEAD, the target it ran on and the scope of
+what that run does and does not prove. Recent examples: the [nine-item bug
+audit](docs/qa/bug-audit-2026-12-03/VERIFICATION.md), the
+[update.sh](docs/qa/update-rev3/VERIFICATION.md) and [setup.sh](docs/qa/setup-rev4/VERIFICATION.md)
+reviews, and the [claim-audit review round of 2026-12-04](docs/qa/reviews-2026-12-04/C-claims-audit.md).
+Badge provenance is in [docs/BADGES.md](docs/BADGES.md).
+
+### Tracker, status and release documents
+
+The generated `Tracked-Items + Status Documents` table above is the authoritative pointer to the
+tracker set — Issues, Issues_Summary, Fixed, Fixed_Summary, CONTINUATION and every per-domain
+Status / Status_Summary pair — each row carrying the document's own revision literal and its
+`.md` / `.html` / `.pdf` links. The full map of the `docs/` tree is [docs/README.md](docs/README.md).
+
+### Troubleshooting
+
+[troubleshooting](docs/jev/troubleshooting.md) — including the two separate producers of the
+`lumen exited with status 1` warning.
 
