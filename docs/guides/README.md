@@ -10,7 +10,7 @@ H1, read from the file itself; nothing here is invented.
 
 Operator and developer guides: task-oriented walkthroughs for a specific workflow.
 
-**37 documents.**
+**41 documents.**
 
 - [The /constitution command family](constitution_command_guide.md)
 - [CodeGraph Tooling Guide — task by task](codegraph_tooling_guide.md)
@@ -26,22 +26,29 @@ Operator and developer guides: task-oriented walkthroughs for a specific workflo
 - [Installer User Guide - one-command install and update](installer_user_guide.md)
 - [Intake lint guide — `intake_lint.py` for a batch of workable items](intake_lint_guide.md)
 - [Issue Sync Guide — turning the mirror on, checking drift, and fixing it](issue_sync_guide.md)
+- [llm-alias-health Guide — task by task](llm_alias_health_guide.md)
 - [Lumen Semantic Index — Task Guide](lumen_guide.md)
 - [Multi-forge release guide (scripts/forge/forge.sh)](multiforge_release_guide.md)
 - [Multitrack Ruler — Task Guide](multitrack_guide.md)
+- [Pull-request delivery engine — operator guide](pr_delivery_engine_guide.md)
 - [Pull-Request Delivery Landing Guide](pr_delivery_landing_guide.md)
 - [Provisional verification lines - User Guide](provisional_verification_line_guide.md)
 - [Quick Start - install the constitution in one page](quick_start.md)
 - [Release publishing guide](release_publishing_guide.md)
 - [Releasing a project that incorporates the Constitution](releasing_a_project.md)
 - [Re-mint guide — `remint_ids.py`: land a vehicle's tracker changes, three-way](remint_ids_guide.md)
+- [Reporting Directives Guide — file one report and end up with a tracked, synced, evidenced item](reporting_directives_guide.md)
 - [Security hardening scripts - branch protection, Actions inventory, history secret scan](security_hardening_scripts.md)
+- [Security Scanners Guide — task by task](security_scanners_guide.md)
 - [Setup Prompt Versioning Guide](setup_prompt_versioning_guide.md)
 - [Setup Script Guide - one-line bootstrap with scripts/setup.sh](setup_script.md)
 - [Shell-Instrument Footguns — the §11.4.201(12) control-needle checklist](shell_instrument_footguns.md)
+- [Skill Activation Guide — shrink a session's skill surface, and prove it shrank](skill_activation_guide.md)
 - [SonarQube registry authentication - User Guide](sonarqube_registry_auth_guide.md)
 - [Supported git providers for the release engine](supported_git_providers.md)
 - [Sync-all-upstreams user guide — keep a project and every submodule current, fast-forward only](sync_upstreams_user_guide.md)
+- [Token Efficiency Guide — task by task](token_efficiency_guide.md)
+- [Translation Pipeline Guide — translate a file with the HelixTranslate engine, then prove it](translation_pipeline_guide.md)
 - [Troubleshooting Guide - installer, updater, hooks, extensions](troubleshooting_guide.md)
 - [update.sh user guide — rebase-based recursive update of the constitution and all its submodules](update_script.md)
 - [Validation Guide — running the verification harness and proving it is not a bluff](validation_guide.md)
