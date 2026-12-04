@@ -17903,6 +17903,73 @@ while it is worked down (§11.4.135/.224(E) pattern); (3) prioritise by
 anchor unblocked, not by file count. This is NOT closed by the sweep:
 the 1283 guides remain owed and must be worked down, never silently
 declared done (§11.4.197).</p>
+<h2
+id="con-255-fc_timer_run-keeps-a-callers-ignored-intquit-only-for-the-sigint-trap--p-spelling-posix-mode-prints-int-review-r2-f1">CON-255
+— fc_timer_run keeps a caller’s ignored INT/QUIT only for the ‘SIGINT’
+trap -p spelling; posix mode prints ‘INT’ (review R2-F1)</h2>
+<p><strong>Status:</strong> Reopened <strong>Type:</strong> Bug
+<strong>Reopened-Details:</strong> By: AI On: 2026-12-04 Reason:
+captured-evidence-contradicts Evidence:
+docs/qa/repro-gate-unset-2026-12-04/VERIFICATION.md
+<strong>Evidence:</strong> docs/qa/con033_review/review_con033_r3.md
+<strong>Severity:</strong> Medium <strong>Created-By:</strong>
+Claude</p>
+<p>Parent: CON-033 (vehicle/con033). Id history (section 11.4.214):
+minted in vehicle/con033 as CON-098, re-minted at the merge of main
+bdc3ac43 as CON-114 (main owned CON-092..CON-107), re-minted again at
+the merge of main 90efceb8 as CON-122 (main owns up to CON-115); old to
+new map: CON-098 -&gt; CON-114 -&gt; CON-122. Re-minted again at the
+merge of main 2e8cfb90 as CON-152 (main owns up to CON-145); old to new
+map: CON-122 -&gt; CON-152. Re-minted again at the merge of main
+27dcf518 as CON-169 (main owns up to CON-162); old to new map: CON-152
+-&gt; CON-169. Re-minted again at the merge of main fc57ad0c as CON-200
+(main owns up to CON-193); old to new map: CON-169 -&gt; CON-200.
+Re-minted again at the merge of main b20736f8 as CON-255 (main owns up
+to CON-248); old to new map: CON-200 -&gt; CON-255.</p>
+<p>fc_timer_run compared $(trap -p INT) with “trap – ’’ SIGINT” only. In
+posix mode bash prints “trap – ’’ INT”, so a caller’s ignore was reset.
+Source: independent review round 2 of vehicle/con033
+(scratchpad/review_con033_r2.md, verdict GO-with-follow-ups, section
+11.4.276(G.2)). Parent: CON-033 (Roadmap-Item of the CON-033 landing;
+parent_atm_id stays NULL because the engine sets it only for CON-033-NNN
+child ids, the same convention as CON-058).</p>
+<p><strong>Affected scope / file-scope manifest:</strong>
+scripts/fastcycle/timing/fc_timer.sh (fc_timer_run),
+fc_timer_selftest.sh, fc_timer_selftest_mutations.sh</p>
+<h2
+id="con-257-review_record-suites-that-skip-proof-legs-print-note-skipped-and-exit-0-read-as-pass-review-r2-f3">CON-257
+— review_record suites that skip proof legs print NOTE SKIPPED and exit
+0, read as PASS (review R2-F3)</h2>
+<p><strong>Status:</strong> Reopened <strong>Type:</strong> Bug
+<strong>Reopened-Details:</strong> By: AI On: 2026-12-04 Reason:
+captured-evidence-contradicts Evidence:
+docs/qa/repro-gate-unset-2026-12-04/VERIFICATION.md
+<strong>Evidence:</strong> docs/qa/con033_review/review_con033_r3.md
+<strong>Severity:</strong> Medium <strong>Created-By:</strong>
+Claude</p>
+<p>Parent: CON-033 (vehicle/con033). Id history (section 11.4.214):
+minted in vehicle/con033 as CON-100, re-minted at the merge of main
+bdc3ac43 as CON-116 (main owned CON-092..CON-107), re-minted again at
+the merge of main 90efceb8 as CON-124 (main owns up to CON-115); old to
+new map: CON-100 -&gt; CON-116 -&gt; CON-124. Re-minted again at the
+merge of main 2e8cfb90 as CON-154 (main owns up to CON-145); old to new
+map: CON-124 -&gt; CON-154. Re-minted again at the merge of main
+27dcf518 as CON-171 (main owns up to CON-162); old to new map: CON-154
+-&gt; CON-171. Re-minted again at the merge of main fc57ad0c as CON-202
+(main owns up to CON-193); old to new map: CON-171 -&gt; CON-202.
+Re-minted again at the merge of main b20736f8 as CON-257 (main owns up
+to CON-248); old to new map: CON-202 -&gt; CON-257.</p>
+<p>Constitution 11.4.3 and 11.4.289(E): a suite whose proof legs did not
+run is not a PASS. This is what hid R2-F2. Source: independent review
+round 2 of vehicle/con033 (scratchpad/review_con033_r2.md, verdict
+GO-with-follow-ups, section 11.4.276(G.2)). Parent: CON-033
+(Roadmap-Item of the CON-033 landing; parent_atm_id stays NULL because
+the engine sets it only for CON-033-NNN child ids, the same convention
+as CON-058).</p>
+<p><strong>Affected scope / file-scope manifest:</strong> the r2/r3/r4
+regression suites, test_review_record_subclause_cases.sh,
+test_review_record_backfill_evidence_r2_regression.sh, the mutation
+runner, the sub-clause sweep</p>
 <section id="footnotes" class="footnotes footnotes-end-of-document"
 role="doc-endnotes">
 <hr />

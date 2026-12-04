@@ -7542,3 +7542,35 @@ All merges to main (this repo and every consumer) go through a provider PR/MR: p
 
 MEASURED 2026-12-04 by an independent audit. §11.4.18: of 1353 scripts, only 56 (4%) have BOTH an in-source doc block and docs/scripts/<name>.md; 1283 have no companion guide (738 non-test, 545 test), 316 have neither. In-source headers are good (gates 407/436), so the gap is the EXTERNAL guide. §11.4.44: 452 in-scope docs miss the Revision/Last-modified pair (docs/qa 285/293, research 33, guides 27/29, diagrams 11, jev 11, faq 9, manuals 9, tutorials 8) and 29 are malformed (28 changelogs use +HH:MM instead of Z). §11.4.212: 461 orphans, 176 excluding docs/qa; the single largest cause is a missing docs/scripts/README.md index (63 orphans, one file). §11.4.257: manual/guide/FAQ trios missing for the gate system, codegraph, tracker, multitrack, lumen. §11.4.258: data-flow diagram class entirely absent. PLAN: (1) mechanical sweep for the index + headers (in flight); (2) add a monotone-decreasing ratchet so the companion-guide count cannot grow while it is worked down (§11.4.135/.224(E) pattern); (3) prioritise by anchor unblocked, not by file count. This is NOT closed by the sweep: the 1283 guides remain owed and must be worked down, never silently declared done (§11.4.197).
 
+## CON-255 — fc_timer_run keeps a caller's ignored INT/QUIT only for the 'SIGINT' trap -p spelling; posix mode prints 'INT' (review R2-F1)
+
+**Status:** Reopened
+**Type:** Bug
+**Reopened-Details:** By: AI On: 2026-12-04 Reason: captured-evidence-contradicts Evidence: docs/qa/repro-gate-unset-2026-12-04/VERIFICATION.md
+**Evidence:** docs/qa/con033_review/review_con033_r3.md
+**Severity:** Medium
+**Created-By:** Claude
+
+Parent: CON-033 (vehicle/con033). Id history (section 11.4.214): minted in vehicle/con033 as CON-098, re-minted at the merge of main bdc3ac43 as CON-114 (main owned CON-092..CON-107), re-minted again at the merge of main 90efceb8 as CON-122 (main owns up to CON-115); old to new map: CON-098 -> CON-114 -> CON-122. Re-minted again at the merge of main 2e8cfb90 as CON-152 (main owns up to CON-145); old to new map: CON-122 -> CON-152. Re-minted again at the merge of main 27dcf518 as CON-169 (main owns up to CON-162); old to new map: CON-152 -> CON-169. Re-minted again at the merge of main fc57ad0c as CON-200 (main owns up to CON-193); old to new map: CON-169 -> CON-200. Re-minted again at the merge of main b20736f8 as CON-255 (main owns up to CON-248); old to new map: CON-200 -> CON-255.
+
+fc_timer_run compared $(trap -p INT) with "trap -- '' SIGINT" only. In posix mode bash prints "trap -- '' INT", so a caller's ignore was reset. Source: independent review round 2 of vehicle/con033 (scratchpad/review_con033_r2.md, verdict GO-with-follow-ups, section 11.4.276(G.2)). Parent: CON-033 (Roadmap-Item of the CON-033 landing; parent_atm_id stays NULL because the engine sets it only for CON-033-NNN child ids, the same convention as CON-058).
+
+**Affected scope / file-scope manifest:**
+scripts/fastcycle/timing/fc_timer.sh (fc_timer_run), fc_timer_selftest.sh, fc_timer_selftest_mutations.sh
+
+## CON-257 — review_record suites that skip proof legs print NOTE SKIPPED and exit 0, read as PASS (review R2-F3)
+
+**Status:** Reopened
+**Type:** Bug
+**Reopened-Details:** By: AI On: 2026-12-04 Reason: captured-evidence-contradicts Evidence: docs/qa/repro-gate-unset-2026-12-04/VERIFICATION.md
+**Evidence:** docs/qa/con033_review/review_con033_r3.md
+**Severity:** Medium
+**Created-By:** Claude
+
+Parent: CON-033 (vehicle/con033). Id history (section 11.4.214): minted in vehicle/con033 as CON-100, re-minted at the merge of main bdc3ac43 as CON-116 (main owned CON-092..CON-107), re-minted again at the merge of main 90efceb8 as CON-124 (main owns up to CON-115); old to new map: CON-100 -> CON-116 -> CON-124. Re-minted again at the merge of main 2e8cfb90 as CON-154 (main owns up to CON-145); old to new map: CON-124 -> CON-154. Re-minted again at the merge of main 27dcf518 as CON-171 (main owns up to CON-162); old to new map: CON-154 -> CON-171. Re-minted again at the merge of main fc57ad0c as CON-202 (main owns up to CON-193); old to new map: CON-171 -> CON-202. Re-minted again at the merge of main b20736f8 as CON-257 (main owns up to CON-248); old to new map: CON-202 -> CON-257.
+
+Constitution 11.4.3 and 11.4.289(E): a suite whose proof legs did not run is not a PASS. This is what hid R2-F2. Source: independent review round 2 of vehicle/con033 (scratchpad/review_con033_r2.md, verdict GO-with-follow-ups, section 11.4.276(G.2)). Parent: CON-033 (Roadmap-Item of the CON-033 landing; parent_atm_id stays NULL because the engine sets it only for CON-033-NNN child ids, the same convention as CON-058).
+
+**Affected scope / file-scope manifest:**
+the r2/r3/r4 regression suites, test_review_record_subclause_cases.sh, test_review_record_backfill_evidence_r2_regression.sh, the mutation runner, the sub-clause sweep
+

@@ -2,8 +2,8 @@
 
 | Field | Value |
 |---|---|
-| Revision | 11 |
-| Last modified | 2026-12-04T14:02:38Z |
+| Revision | 12 |
+| Last modified | 2026-12-04T21:41:24Z |
 | Status | active |
 | Mandates | §12.10 continuation, §11.4.131 session-resumption |
 | Supersedes | Revision 7 header (2026-12-03 22:29 UTC), whose `main` claim (`101ea690`) was 166 commits behind HEAD when this revision was written |
@@ -83,12 +83,18 @@ read from each commit's own copy of that file).
 
 | Source | Count | Command |
 |---|---|---|
-| `docs/Issues.md` items | **556** | `grep -c '^## ' docs/Issues.md` |
-| — `Queued` | **495** | `grep '^\*\*Status:\*\*' docs/Issues.md \| sed 's/.*Status:\*\* *//' \| sort \| uniq -c` |
+| `docs/Issues.md` items | **553** | `grep -c '^## ' docs/Issues.md` |
+| — `Queued` | **492** | `grep '^\*\*Status:\*\*' docs/Issues.md \| sed 's/.*Status:\*\* *//' \| sort \| uniq -c` |
 | — `In progress` | **41** | same |
-| — `Ready for testing` | **18** | same |
+| — `Ready for testing` | **16** | same |
+| — `Reopened` | **2** | same (CON-255, CON-257 — demoted 2026-12-04, see HISTORY) |
 | — `Operator-blocked` | **2** | same |
-| `docs/Fixed.md` closed items | **46** | `grep -c '^## ' docs/Fixed.md` |
+| `docs/Fixed.md` closed items | **52** | `grep -c '^## ' docs/Fixed.md` |
+
+Measured 2026-12-04T21:45Z, after the §11.4.294 remediation recorded in the newest HISTORY entry (it moved
+two Bug items out of `Fixed.md` back to `Reopened`). The previous revision's numbers for `Issues.md` (556) and
+`Fixed.md` (46) did not match the tree at HEAD either — that drift predates this cycle and is not claimed fixed
+here beyond restating the measured counts.
 
 `docs/jev/MASTER_TODO.md` is **Revision 1, 2026-12-01** — the older Jev activation plan ("the decision layer
 is actively used (TypeSafe primary), calibrated, reported, token-saving"). Its two `Backlog` tables are
@@ -142,6 +148,41 @@ the older revisions describe is no longer the blocker (see `docs/qa/release-runb
 > Everything below this line was written during earlier cycles. The hashes, counts and blocker lists in it
 > are that cycle's, not today's. Read it for *why* decisions were taken (D17–D27, the alias ban, the
 > toolkit snapshot), never for *what is true now*.
+
+## HISTORY — REV 12, 2026-12-04 21:45 UTC (§11.4.294 reproduction-state remediation)
+
+An independent audit reported that six Bug items sat closed as fixed with `reproduction_state = UNSET`. The list
+was re-derived rather than trusted, and the scope was checked against the rule before anything was changed:
+§11.4.294(E) scopes the two state fields to a defect, and the engine agrees (`states.go` `closureReproProblems`
+scopes C2 to `Type == "Bug"`). So the nineteen Feature/Task rows also carrying `UNSET` are compliant and were
+left alone — demoting them would have been an over-correction.
+
+`validate` passed ON THE GAP, and that is the finding worth keeping: the closure gate is armed
+(`meta.repro_gate_armed_at = 2026-12-04T16:16:36Z`) but exactly these six rows sit in `repro_gate_exemptions`
+frozen at the same instant. The grandfathering that protects work closed before the gate existed is the same
+mechanism that made this defect invisible.
+
+Two dispositions, decided from evidence that exists, never by inventing it:
+
+| Item | Disposition | Why |
+|---|---|---|
+| CON-023 | kept closed, state recorded | RED `116 passed / 1 failed` in the item; GREEN `117 passed, 0 failed` re-run on this tree |
+| CON-631 | kept closed, state recorded | RED `uncovered=2` FAIL and GREEN `uncovered=0` PASS both captured; re-run now, `needle=ok` |
+| CON-636 | kept closed, state recorded | T17 GREEN re-run and the suite's `result_sha256` is byte-identical to the recorded value; M15 still kills the blind probe |
+| CON-637 | kept closed, state recorded | RED refusal JSON captured; S1/S4/S6 PASS re-run now, S6 proving S2 can still fail |
+| CON-255 | **demoted to `Reopened`** | the fix appears present (`fc_timer.sh` lines 789-799 accept both spellings) but NO captured RED exists |
+| CON-257 | **demoted to `Reopened`** | no artefact, no commit, no in-source record of the fix — nothing supports the closure |
+
+All four recorded items are `reproduced-host-fixture` on a `host-only` surface. None is a live-device
+observation, so none was recorded as `reproduced-live`. Evidence: `docs/qa/repro-gate-unset-2026-12-04/VERIFICATION.md`
+plus each item's own artefact.
+
+After the change: `validate` OK (605 items), and `SELECT count(*) ... type='Bug' AND status LIKE '%Fixed.md%' AND
+reproduction_state='UNSET'` returns **0**. `scripts/testing/sync_issues_docs.sh` regenerated the trackers and
+exported all four §11.4.60 classes.
+
+The two demotions are NOT claims that the defects are broken again. They say the closure was unsupported, which
+is all the evidence supports.
 
 ## HISTORY — Revision 7 body (2026-12-03 22:29 UTC; superseded)
 
