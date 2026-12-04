@@ -1,7 +1,7 @@
 # fk_index_patch — guide
 
-**Revision:** 10
-**Last modified:** 2026-12-04T12:11:25Z
+**Revision:** 11
+**Last modified:** 2026-12-04T12:17:54Z
 
 Revision 6 note (2026-11-11, CON-211): `codegraph_safe.sh` no longer carries its own patch list; its
 default `default` passes no `--patches`, so the writer and this tool share ONE default, the registry default

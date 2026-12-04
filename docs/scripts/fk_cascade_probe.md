@@ -1,7 +1,7 @@
 # fk_cascade_probe — guide
 
-**Revision:** 5
-**Last modified:** 2026-12-04T12:11:25Z
+**Revision:** 6
+**Last modified:** 2026-12-04T12:17:50Z
 
 Source: `constitution/scripts/codegraph/fk_cascade_probe.py` (288 lines). Citations below are `fk_cascade_probe.py:<line>`.
 Tests: `scripts/codegraph/tests/test_fk_cascade_probe.py` (42 tests). Paired mutation harness:

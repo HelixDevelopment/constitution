@@ -1,7 +1,7 @@
 # codegraph_mcp.sh — guide
 
-**Revision:** 5
-**Last modified:** 2026-12-04T12:11:22Z
+**Revision:** 6
+**Last modified:** 2026-12-04T12:17:43Z
 
 Source: `constitution/scripts/codegraph/codegraph_mcp.sh` (140 lines).
 Tests: `constitution/scripts/codegraph/tests/test_codegraph_mcp.sh` (cases W1-W9) and its mutation harness

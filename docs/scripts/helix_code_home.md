@@ -1,7 +1,7 @@
 # helix_code_home.sh — Companion Guide
 
-**Revision:** 5
-**Last modified:** 2026-12-04T12:11:27Z
+**Revision:** 6
+**Last modified:** 2026-12-04T12:17:56Z
 
 ## Overview
 

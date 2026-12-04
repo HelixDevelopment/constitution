@@ -1,7 +1,7 @@
 # gate_helix_code_home_resolves.sh — Gate Guide
 
-**Revision:** 5
-**Last modified:** 2026-12-04T12:11:26Z
+**Revision:** 6
+**Last modified:** 2026-12-04T12:17:54Z
 
 ## Overview
 

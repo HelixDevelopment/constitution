@@ -1,7 +1,7 @@
 # datafrag1 (runner patch) — guide
 
-**Revision:** 6
-**Last modified:** 2026-12-04T12:11:24Z
+**Revision:** 7
+**Last modified:** 2026-12-04T12:17:47Z
 
 Revision 2 note: since 2026-11-05 (CON-164, operator decision Option A) this patch is also out of
 `fk_index_patch.py`'s own default set (`UNTESTED` in `runner_patches/__init__.py`); it is applied only when named
