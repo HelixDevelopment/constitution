@@ -1,3 +1,8 @@
+# Independent review: `scripts/setup.sh` (2026-12-04)
+
+**Revision:** 1
+**Last modified:** 2026-12-04T18:19:30Z
+
 VERDICT: GO
 
 ## Findings

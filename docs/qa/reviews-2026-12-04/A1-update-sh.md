@@ -1,3 +1,8 @@
+# Independent review: `scripts/update.sh` (2026-12-04)
+
+**Revision:** 1
+**Last modified:** 2026-12-04T18:19:30Z
+
 VERDICT: GO
 
 Scope reviewed: `scripts/update.sh` (1842 lines) — the rebase-based, recursive constitution/submodule updater. Read in full (header + 9 slices). Strictly read-only; all git-behaviour claims verified against throwaway `mktemp -d` fixtures under `/tmp`, never against this repository. git version 2.53.0.

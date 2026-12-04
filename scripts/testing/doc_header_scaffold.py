@@ -51,7 +51,26 @@
 #   IN-scope documents, 30 of them raw captured diffs under `docs/qa/**`) has no such position.
 #   Fabricating an H1, or dropping the header above the content, would both violate the canonical
 #   format, so the file is left untouched and named as a refusal under §11.4.201(4)
-#   (conservative-safe default on an unresolvable signal).
+#   (conservative-safe default on an unresolvable signal). THAT RESIDUE IS NOW RESOLVED, and none of
+#   it by inventing a title: 2 documents were real documents missing only an H1 and were repaired,
+#   and the other 32 are fragment, generator or template output, or hash-pinned captures whose bytes
+#   may not change, each recorded with its reason in the exemption list described below.
+#
+#   DECISION — THE NO-H1 REFUSAL HAS ONE DECLARED EXEMPTION LIST, AND NOTHING ELSE. A refusal is
+#   honest but invisible debt: the same 32 documents were refused on every run with no record of
+#   WHY each one is outside the canon's reach, so nobody could tell a genuine fragment from a
+#   document somebody forgot to title. The repair is NOT to invent an H1 and NOT a blanket rule —
+#   it is a CLOSED, PER-DOCUMENT, JUSTIFIED list the tool reads:
+#   `doc_header_scaffold_exemptions.tsv`, three TAB-separated columns per row (repo-relative
+#   path, a reason from a closed set, a justification that says WHY). The fence (`§11.4.224(E)`
+#   style, matching `config/git_env_class_exemptions.tsv`): a row may only legitimise a document
+#   that really is `refused-noh1`; a row for an absent document, for a document that has an H1
+#   (fixable), or for one already compliant is STALE and counts as debt, so an exemption can never
+#   outlive its justification. No globs, no directory prefixes, no absolute paths, no duplicate
+#   rows, and a reason outside the closed set is a CONFIGURATION ERROR (exit 2) — an unreadable or
+#   malformed list FAILS CLOSED and exempts nothing, never "everything". An ABSENT list is not an
+#   error: a consumer project that ships none simply has zero exemptions, which is the reusable
+#   default and leaves the refusal visible.
 #
 #   DECISION — THE CREATED TIMESTAMP IS THE CURRENT UTC INSTANT, NOT A SYNTHETIC CONSTANT.
 #   The field's meaning is "the last date and time when the document was modified". Creating
@@ -88,24 +107,36 @@
 #     --timestamp ISO  override the creation instant (must be `YYYY-MM-DDTHH:MM:SSZ`);
 #                      default: the current UTC instant
 #     --root DIR       project root (default: the directory two levels above this script)
+#     --exemptions F   the no-H1 exemption list (default: `doc_header_scaffold_exemptions.tsv`
+#                      next to this script). Absent = zero exemptions; unreadable or malformed =
+#                      a configuration error, exit 2, nothing exempted.
 #     --quiet          suppress the per-file detail; print only the summary
 #     -h, --help       print this header
 #
 # Inputs
 #   The tracked `*.md` files under `<root>/docs/` — the canon's IN-scope set, minus the OUT-scope
-#   basenames listed above. Nothing else is read, no network, no git.
+#   basenames listed above. Plus the exemption list (see `--exemptions`), whose rows carry exactly
+#   three TAB-separated fields: repo-relative path, reason from the closed set
+#   `{machine-consumed-prompt, machine-consumed-template, generated-fragment,
+#   captured-evidence-fragment, hash-pinned-evidence}`, and a justification of at least 20
+#   characters. `#` comments and blank lines are ignored. No network, no git.
 #
 # Outputs
 #   One line per document that is not already compliant — `CREATE`, `NORMALIZE`, `REFUSE-noh1`,
-#   `SKIP-exempt` — then a summary carrying the six counts (total scanned, ok, created,
-#   normalised, refused-no-h1, date-only) and the final verdict banner. `--quiet` prints only
-#   the summary. Exit code is the contract, not the wording:
+#   `EXEMPT-noh1`, `SKIP-generated`, `STALE-EXEMPT` — then a summary carrying the counts (total
+#   scanned, ok, created, normalised, refused-no-h1, exempt-no-h1, stale-exempt, date-only) and
+#   the final verdict banner. `--quiet` prints only the summary. Exit code is the contract, not
+#   the wording:
 #
-#     0  every IN-scope document satisfies the mandate (in --check mode: nothing to do)
-#     1  debt remains: at least one document still lacks a header (--check) or a refusal made a
-#        repair impossible (either mode). Refusals are ALWAYS non-zero — a document this script
-#        cannot repair is owed work, not a pass.
-#     2  usage error: unknown flag, bad --timestamp, or a --root that is not a directory.
+#     0  every IN-scope document satisfies the mandate or is covered by a valid exemption (in
+#        --check mode: nothing to do)
+#     1  debt remains: at least one document still lacks a header (--check), a refusal made a
+#        repair impossible (either mode), or an exemption row is STALE. Refusals and stale rows
+#        are ALWAYS non-zero — a document this script cannot repair, and a row whose justification
+#        no longer holds, are both owed work, not a pass.
+#     2  usage error or configuration error: unknown flag, bad --timestamp, a --root that is not a
+#        directory, or an exemption list that cannot be read or has a malformed row. On a
+#        configuration error NOTHING is exempted (fail closed).
 #
 # Side-effects
 #   --apply rewrites files in place, atomically (temp file in the same directory, mode bits
@@ -122,6 +153,8 @@
 #
 # Cross-references
 #   docs/scripts/doc_header_scaffold.md   (external user guide, §11.4.18)
+#   scripts/testing/doc_header_scaffold_exemptions.tsv  (the closed, justified no-H1 exemption list)
+#   scripts/testing/tests/test_doc_header_scaffold.sh   (behavioural + fence test, 51 assertions)
 #   scripts/testing/doc_revision_bump.sh  (the ONE bump mechanism; this script does not bump)
 #   docs/scripts/doc_revision_bump.md     (that tool's user guide)
 #   §11.4.44 (the mandate + its IN/OUT scope), §11.4.6 (no fabrication of a timestamp),
@@ -159,6 +192,39 @@ GENERATED_MARKER = re.compile(
     r"(?im)^[>\s\*|_-]*(?:auto-?generated|generated\s+(?:at|on|by)\b[^\n]{0,80}?\d{4}-\d{2}-\d{2})"
 )
 
+# --- the no-H1 exemption fence ---------------------------------------------------------------
+# The list ships next to this script so it is inherited with the tool. A consumer project that
+# has no such file simply has zero exemptions: the absent-file case is the reusable default, and
+# it keeps the refusal visible rather than inventing a pass. A present file that cannot be READ,
+# or that contains one malformed row, is a CONFIGURATION ERROR (exit 2) with nothing exempted.
+EXEMPTIONS_BASENAME = "doc_header_scaffold_exemptions.tsv"
+
+# Closed reason set. A row's reason says WHY the document is outside §11.4.44's reach; an
+# invented reason is rejected, so the list cannot grow a reason nobody reviewed.
+EXEMPT_REASONS = {
+    "machine-consumed-prompt":
+        "a tool reads this file as an instruction body (and parses a YAML front matter header), "
+        "so a heading or a revision block would be injected into what its consumer sees",
+    "machine-consumed-template":
+        "a generator reads this file as a template whose leading bytes are structural, so adding "
+        "a heading would change or corrupt the generated output",
+    "generated-fragment":
+        "an in-tree generator emits this file verbatim and its output format carries no H1 by "
+        "construction; editing it would be overwritten or would break the generator contract",
+    "captured-evidence-fragment":
+        "a raw captured excerpt, table or snapshot of a run, saved as evidence; a title would be "
+        "a title the evidence never had",
+    "hash-pinned-evidence":
+        "a captured evidence artefact whose bytes are recorded by sha256 in a sibling README or "
+        "SHA256SUMS; editing it would break that recorded hash",
+}
+
+# Rejected path shapes: a pattern, a directory prefix or an absolute path would let one row cover
+# documents nobody justified, which is the blanket exemption this fence exists to make impossible.
+EXEMPT_PATH_FORBIDDEN_CHARS = set("*?[]{}\\")
+EXEMPT_JUSTIFICATION_MIN = 20
+
+
 REV_BOLD = re.compile(r"^\s*\*\*Revision:\*\*\s*(\d+)\s*$", re.M)
 LM_BOLD = re.compile(r"^\s*\*\*Last modified:\*\*\s*(.+?)\s*$", re.M)
 REV_TABLE = re.compile(r"^\|\s*Revision\s*\|\s*(\d+)\s*\|", re.M)
@@ -173,6 +239,73 @@ DATE_ONLY = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 # the body of a long report. 40 lines is the window `doc_revision_bump.sh` uses and documents
 # (measured there: the first Revision line is at line 6 at worst across 277 documents).
 HEADER_WINDOW = 40
+
+
+def load_exemptions(path):
+    """Read the no-H1 exemption list. Return (rows, errors).
+
+    `rows` maps a repo-relative path to (reason, justification); it is an empty dict when the file
+    is absent (a consumer with no list has zero exemptions). `errors` is a non-empty list when the
+    file is present but unreadable or holds any malformed row, and the caller MUST then fail closed
+    (exit 2, nothing exempted) rather than proceed with a partial list.
+    """
+    rows = {}
+    if not os.path.exists(path):
+        return rows, []
+    try:
+        with open(path, encoding="utf-8") as fh:
+            text = fh.read()
+    except OSError as exc:
+        return {}, [f"cannot read {path}: {exc}"]
+    except UnicodeDecodeError as exc:
+        return {}, [f"cannot decode {path} as UTF-8: {exc}"]
+
+    errors = []
+    for n, line in enumerate(text.splitlines(), 1):
+        if not line.strip() or line.lstrip().startswith("#"):
+            continue
+        parts = line.split("\t")
+        if len(parts) != 3:
+            errors.append(
+                f"line {n}: expected 3 TAB-separated fields (path, reason, justification), "
+                f"got {len(parts)}")
+            continue
+        rel, reason, why = parts[0].strip(), parts[1].strip(), parts[2].strip()
+        if not rel:
+            errors.append(f"line {n}: empty path")
+            continue
+        if rel.startswith("/") or os.path.isabs(rel) or (len(rel) > 1 and rel[1] == ":"):
+            errors.append(f"line {n}: {rel!r} is not a repo-relative path")
+            continue
+        if rel.endswith("/"):
+            errors.append(
+                f"line {n}: {rel!r} is a directory prefix; an exemption names ONE document, "
+                "never a blanket")
+            continue
+        if EXEMPT_PATH_FORBIDDEN_CHARS.intersection(rel):
+            errors.append(
+                f"line {n}: {rel!r} contains a pattern character; an exemption names ONE "
+                "document, never a glob")
+            continue
+        if ".." in rel.split("/"):
+            errors.append(f"line {n}: {rel!r} escapes the project root")
+            continue
+        if reason not in EXEMPT_REASONS:
+            errors.append(
+                f"line {n}: reason {reason!r} is not in the closed set "
+                f"({', '.join(sorted(EXEMPT_REASONS))})")
+            continue
+        if len(why) < EXEMPT_JUSTIFICATION_MIN:
+            errors.append(
+                f"line {n}: justification for {rel!r} is {len(why)} chars; at least "
+                f"{EXEMPT_JUSTIFICATION_MIN} are required, and it must say WHY the document is "
+                "outside §11.4.44's reach")
+            continue
+        if rel in rows:
+            errors.append(f"line {n}: {rel!r} already has a row (one row per document)")
+            continue
+        rows[rel] = (reason, why)
+    return rows, errors
 
 
 class Doc:
@@ -317,6 +450,8 @@ def main(argv):
     ap = argparse.ArgumentParser(add_help=False)
     ap.add_argument("--root", default=os.path.dirname(os.path.dirname(os.path.dirname(
         os.path.abspath(__file__)))))
+    ap.add_argument("--exemptions", default=os.path.join(
+        os.path.dirname(os.path.abspath(__file__)), EXEMPTIONS_BASENAME))
     ap.add_argument("--check", action="store_true")
     ap.add_argument("--apply", action="store_true")
     ap.add_argument("--normalize", action="store_true")
@@ -354,10 +489,22 @@ def main(argv):
     else:
         timestamp = _dt.datetime.now(_dt.UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
 
+    # Fail closed: a present-but-broken list exempts NOTHING and stops the run, so a typo can
+    # never turn into a silent pass over documents nobody justified.
+    exemptions, ex_errors = load_exemptions(args.exemptions)
+    if ex_errors:
+        for err in ex_errors:
+            sys.stderr.write(f"doc_header_scaffold: exemption configuration error: {err}\n")
+        sys.stderr.write(
+            "doc_header_scaffold: FAIL CLOSED — nothing is exempted; fix "
+            f"{args.exemptions} (see docs/scripts/doc_header_scaffold.md)\n")
+        return 2
+
+    used_exemptions = set()
     docs = walk_scope(args.root)
     counts = {"ok": 0, "ok-annotated": 0, "ok-date-only": 0, "missing": 0,
-              "offset": 0, "refused-noh1": 0, "unreadable": 0,
-              "created": 0, "normalised": 0, "generated-exempt": 0}
+              "offset": 0, "refused-noh1": 0, "exempt-noh1": 0, "stale-exempt": 0,
+              "unreadable": 0, "created": 0, "normalised": 0, "generated-exempt": 0}
 
     for doc in docs:
         if doc.state == "unreadable":
@@ -381,6 +528,13 @@ def main(argv):
             continue
 
         if state == "refused-noh1":
+            if doc.rel in exemptions:
+                reason, why = exemptions[doc.rel]
+                used_exemptions.add(doc.rel)
+                counts["exempt-noh1"] += 1
+                if not args.quiet:
+                    print(f"EXEMPT-noh1\t{doc.rel}\t{reason}: {why}")
+                continue
             counts["refused-noh1"] += 1
             if not args.quiet:
                 print(f"REFUSE-noh1\t{doc.rel}\tno H1 to carry the header (§11.4.44)")
@@ -415,15 +569,38 @@ def main(argv):
                 print(f"OFFSET\t{doc.rel}\t{detail}")
             continue
 
+    # The fence. A row that covered no refusal — the document is absent, or it has an H1 and is
+    # therefore fixable, or it is already compliant — is STALE: an exemption may not outlive its
+    # justification, so it is reported by name and counted as debt.
+    for rel in sorted(set(exemptions) - used_exemptions):
+        counts["stale-exempt"] += 1
+        if not args.quiet:
+            print(f"STALE-EXEMPT\t{rel}\trow covers no refused-noh1 document "
+                  "(absent, fixable, or already compliant): remove or correct the row")
+
+    # A header this run CREATED is no longer a missing header. Without this subtraction `--apply`
+    # returned 1 after a successful repair, which contradicts its own exit contract (1 = a refusal
+    # or an unfixable document, not "I just fixed it") and is the §11.4.201(1) false-positive class:
+    # a tool that reports FAIL on a clean state. Measured 2026-12-04 by
+    # tests/test_doc_header_scaffold.sh T1c before the fix; `--check` accounting is unchanged.
+    if apply_mode:
+        counts["missing"] -= counts["created"]
+
     total = len(docs)
     compliant = counts["ok"] + counts["ok-annotated"] + counts["ok-date-only"]
-    debt = counts["missing"] + counts["offset"] + counts["refused-noh1"] + counts["unreadable"]
+    # In an --apply run the headers this run wrote ARE compliant at the end of the run; without
+    # this the same-run summary undercounts compliance by `created` and disagrees with the very
+    # next --check over the tree it just repaired. Reporting only ("created" still names them).
+    compliant += counts["created"]
+    debt = (counts["missing"] + counts["offset"] + counts["refused-noh1"]
+            + counts["unreadable"] + counts["stale-exempt"])
     print(
         f"SUMMARY total={total} compliant={compliant} "
         f"(ok={counts['ok']} annotated={counts['ok-annotated']} "
         f"date-only={counts['ok-date-only']}) "
         f"missing={counts['missing']} offset={counts['offset']} "
-        f"refused-noh1={counts['refused-noh1']} unreadable={counts['unreadable']} "
+        f"refused-noh1={counts['refused-noh1']} exempt-noh1={counts['exempt-noh1']} "
+        f"stale-exempt={counts['stale-exempt']} unreadable={counts['unreadable']} "
         f"generated-exempt={counts['generated-exempt']} "
         f"created={counts['created']} normalised={counts['normalised']}"
     )
