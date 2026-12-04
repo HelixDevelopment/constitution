@@ -5,7 +5,8 @@ GitLab REST v4 issues adapter.
 Purpose:
   Builds GitLab's requests (the project is addressed by URL-encoded path, the issue
   identity is the `iid`, and list paging is by the `x-next-page` header) and normalises
-  the answers. `can_list` is a proven read verb; writes are declared in
+  the answers. `can_list` is a proven read verb
+  writes are declared in
   `write_capabilities` and enabled only for a proven host.
 
 Usage:
@@ -23,11 +24,15 @@ Side-effects:
   HTTP only, through the supplied transport.
 
 Dependencies:
-  `issue_sync.adapters.base`; the GitLab v4 project and issue endpoints.
+  `issue_sync.adapters.base`
+  the GitLab v4 project and issue endpoints.
 
 Cross-references:
-  docs/scripts/issue_sync.md; docs/scripts/base.md; docs/scripts/visibility.md
-  (GitLab nested-group URLs); Constitution.md 11.4.300(C).
+  docs/scripts/issue_sync.md
+  docs/scripts/base.md
+  docs/scripts/visibility.md
+  (GitLab nested-group URLs)
+  Constitution.md 11.4.300(C).
 """
 import urllib.parse
 

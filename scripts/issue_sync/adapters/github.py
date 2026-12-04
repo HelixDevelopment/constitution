@@ -4,7 +4,8 @@ GitHub REST v3 issues adapter.
 
 Purpose:
   Builds GitHub's issue requests and normalises its answers into the contract shape.
-  `can_list` and `list_comments` are read verbs proven by a read-only probe; every
+  `can_list` and `list_comments` are read verbs proven by a read-only probe
+  every
   write verb is declared in `write_capabilities` and is enabled only for a host listed
   as proven, so an unproven GitHub leg can never be written to.
 
@@ -18,17 +19,21 @@ Inputs:
   label list, issue number or target state.
 
 Outputs:
-  The normalised issue dict; `repo_info`'s `{exists, private, issues_enabled}`;
+  The normalised issue dict
+  `repo_info`'s `{exists, private, issues_enabled}`;
   `list_comments`'s list of `{id, body}` comment records; or an `AdapterError`.
 
 Side-effects:
   HTTP only, through the supplied transport.
 
 Dependencies:
-  `issue_sync.adapters.base`; the GitHub REST v3 issues endpoints.
+  `issue_sync.adapters.base`
+  the GitHub REST v3 issues endpoints.
 
 Cross-references:
-  docs/scripts/issue_sync.md; docs/scripts/base.md; Constitution.md 11.4.300(C) and
+  docs/scripts/issue_sync.md
+  docs/scripts/base.md
+  Constitution.md 11.4.300(C) and
   11.4.296 (GitHub Issues as a source of workable items).
 """
 from .base import Adapter, AdapterError

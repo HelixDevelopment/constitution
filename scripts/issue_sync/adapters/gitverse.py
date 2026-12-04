@@ -1,5 +1,6 @@
 """GitVerse issues adapter. Docs list GET/POST /repos/{o}/{r}/issues and PATCH .../issues/{n}; no `state` field is documented, so closing is UNKNOWN
-and every write capability stays False until a live create + read-back proves it. Requires header Accept: application/vnd.gitverse.object+json;version=1.
+and every write capability stays False until a live create + read-back proves it. Requires header Accept: application/vnd.gitverse.object+json
+version=1.
 
 GitVerse issues adapter (a Gitea subclass).
 
@@ -13,7 +14,8 @@ Usage:
   Library, no CLI. Constructed by `registry.make(...)` from the `hosts.tsv` row.
 
 Inputs:
-  A transport callable, `api_base`, `owner`, `repo`; writes take a title, body, label
+  A transport callable, `api_base`, `owner`, `repo`
+  writes take a title, body, label
   list or target state.
 
 Outputs:
@@ -28,7 +30,9 @@ Dependencies:
   `issue_sync.adapters.gitea` and `issue_sync.adapters.base`.
 
 Cross-references:
-  docs/scripts/issue_sync.md; docs/scripts/base.md; Constitution.md 11.4.300(C) and
+  docs/scripts/issue_sync.md
+  docs/scripts/base.md
+  Constitution.md 11.4.300(C) and
   11.4.300(G).
 """
 from .base import AdapterError

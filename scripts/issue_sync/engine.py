@@ -1,18 +1,21 @@
 """Sync engine (anchor 11.4.300(B),(C),(D),(E)): plan / apply / verify. DB -> tracker, one way. Pure given adapters; dry-run default.
-Identity: title prefix '[ID] ' plus hidden footer '<!-- workable-item: ID | sha256: HASH -->'; the issue number is never the identity.
+Identity: title prefix '[ID] ' plus hidden footer '<!-- workable-item: ID | sha256: HASH -->'
+the issue number is never the identity.
 
 Sync engine (anchor 11.4.300(B),(C),(D),(E)): plan, apply and verify, DB to tracker, one way.
 
 Purpose:
   Decides, per leg, what would have to change and then optionally executes only those
   writes. Identity is the title prefix `[ID] ` plus the hidden footer
-  `<!-- workable-item: ID | sha256: HASH -->`; the issue NUMBER is never the identity,
+  `<!-- workable-item: ID | sha256: HASH -->`
+  the issue NUMBER is never the identity,
   so a re-run is idempotent and a deleted issue is re-created rather than renumbered.
   A human-made issue whose title merely starts with `[ID]` is reported as an anomaly
   and never adopted or overwritten.
 
 Usage:
-  Library; no CLI. The pieces are `plan_leg(items, leg, owner_vis, owner_repo, issues,
+  Library
+  no CLI. The pieces are `plan_leg(items, leg, owner_vis, owner_repo, issues,
   ...)` -> action list, `apply_leg(items, leg, actions, ..., apply=False)` -> the same
   list marked done/dry/error, and `verify_leg(...)` -> `(rc, findings)` with 1 drift,
   2 cannot determine, 0 in sync. Dry-run is the default: `apply=False` performs no write.
@@ -25,10 +28,13 @@ Inputs:
 
 Outputs:
   Actions of op `create update close reopen noop blocked unconfirmed duplicate orphan
-  anomaly`; the counts and reasons the CLI prints; a three-valued verdict.
+  anomaly`
+  the counts and reasons the CLI prints
+  a three-valued verdict.
 
 Side-effects:
-  Writes only inside `apply_leg` with `apply=True`, and only through the adapter; a
+  Writes only inside `apply_leg` with `apply=True`, and only through the adapter
+  a
   write is re-gated through the redaction check immediately before it runs.
 
 Dependencies:
@@ -36,8 +42,11 @@ Dependencies:
   the adapters.
 
 Cross-references:
-  docs/scripts/issue_sync.md; docs/scripts/payload.md; docs/scripts/visibility.md;
-  docs/scripts/store.md; Constitution.md 11.4.300(B)-(E).
+  docs/scripts/issue_sync.md
+  docs/scripts/payload.md
+  docs/scripts/visibility.md
+  docs/scripts/store.md
+  Constitution.md 11.4.300(B)-(E).
 """
 import re
 
@@ -123,7 +132,8 @@ class Leg:
 def plan_leg(items, leg, owner_vis, owner_repo, issues, fingerprint_set=None, known_ids=None, declared_mirror=False):
     """Return a list of actions for one leg. Action: {op, item, number?, reason?}. ops: create update close reopen noop
     blocked unconfirmed duplicate orphan anomaly. `issues` is the leg's full issue listing (state=all). `known_ids` = every item id this
-    repository owns (default: the ids in `items`); a filtered run (--only-open/--limit) passes the unfiltered set so out-of-scope items'
+    repository owns (default: the ids in `items`)
+    a filtered run (--only-open/--limit) passes the unfiltered set so out-of-scope items'
     issues are not reported as orphans."""
     if issues is None:     # the leg's issues cannot be listed: nothing may be planned from an assumed-empty listing
         r = leg.unconfirmed_reason(["can_list"]) or "capability-unverified:can_list"
@@ -184,7 +194,8 @@ def plan_leg(items, leg, owner_vis, owner_repo, issues, fingerprint_set=None, kn
 
 def apply_leg(items, leg, actions, doc_path_for=lambda it: None, on_done=None, apply=False, fingerprint_set=None):
     """Execute create/update/close/reopen actions. Dry-run (apply=False) performs NO write and returns the same list marked dry. Resumable:
-    each action is idempotent through the footer key; on_done(action, issue) checkpoints the map after every successful write."""
+    each action is idempotent through the footer key
+    on_done(action, issue) checkpoints the map after every successful write."""
     by_id = {i["atm_id"]: i for i in items}
     out = []
     for a in actions:

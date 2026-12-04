@@ -43,6 +43,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from pathlib import Path
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", ".."))
 from issue_sync import cli, config, engine, mode, payload, redact, registry
@@ -94,19 +95,19 @@ class TestB1CapabilitiesUnconfirmed(unittest.TestCase):
     def test_proven_row_needs_existing_evidence_file(self):
         d = tempfile.mkdtemp()
         t = os.path.join(d, "p.tsv")
-        open(t, "w").write("github.com\tdocs/qa/none.txt\ngitlab.com\n")
+        Path(t).write_text("github.com\tdocs/qa/none.txt\ngitlab.com\n", encoding="utf-8")
         self.assertEqual(registry.load_proven(t, root=d), set())
         os.makedirs(os.path.join(d, "docs/qa"))
-        open(os.path.join(d, "docs/qa/none.txt"), "w").write("a read-only probe, no write")
+        Path(os.path.join(d, "docs/qa/none.txt")).write_text("a read-only probe, no write", encoding="utf-8")
         self.assertEqual(registry.load_proven(t, root=d), set())            # an existing file without the recorded create+read-back marker proves nothing
-        open(os.path.join(d, "docs/qa/none.txt"), "w").write("notes\n" + registry.EVIDENCE_MARKER + " gitlab.com 2026-11-25\n")
+        Path(os.path.join(d, "docs/qa/none.txt")).write_text("notes\n" + registry.EVIDENCE_MARKER + " gitlab.com 2026-11-25\n", encoding="utf-8")
         self.assertEqual(registry.load_proven(t, root=d), set())            # a marker line for ANOTHER host proves nothing for this one
-        open(os.path.join(d, "docs/qa/none.txt"), "w").write("notes\n" + registry.EVIDENCE_MARKER + " github.com 2026-11-25\n")
+        Path(os.path.join(d, "docs/qa/none.txt")).write_text("notes\n" + registry.EVIDENCE_MARKER + " github.com 2026-11-25\n", encoding="utf-8")
         self.assertEqual(registry.load_proven(t, root=d), {"github.com"})
-        open(t, "w").write("unknown.example\tdocs/qa/none.txt\n")
+        Path(t).write_text("unknown.example\tdocs/qa/none.txt\n", encoding="utf-8")
         self.assertEqual(registry.load_proven(t, root=d), set())            # host must be a declared forge host
-        open(t, "w").write("github.com\tdocs/qa/none.txt\n")
-        open(t, "w").write("github.com\t../outside.txt\n")
+        Path(t).write_text("github.com\tdocs/qa/none.txt\n", encoding="utf-8")
+        Path(t).write_text("github.com\t../outside.txt\n", encoding="utf-8")
         self.assertEqual(registry.load_proven(t, root=d), set())
     def test_github_leg_is_unconfirmed_and_apply_writes_nothing_by_default(self):
         f = FakeGitHub()
@@ -130,11 +131,11 @@ class TestB2ApplyDecision(unittest.TestCase):
         subprocess.run(["git", "init", "-q", d], check=True)
         if create:
             os.makedirs(os.path.dirname(os.path.join(d, create)), exist_ok=True)
-            open(os.path.join(d, create), "w").write("decision\n")
+            Path(os.path.join(d, create)).write_text("decision\n", encoding="utf-8")
             if track:
                 subprocess.run(["git", "-C", d, "add", create], check=True)
         p = os.path.join(d, ".workable-items-sync.yaml")
-        open(p, "w").write(f"enabled: true\nmode: apply\napply_decision: {decision}\n")
+        Path(p).write_text(f"enabled: true\nmode: apply\napply_decision: {decision}\n", encoding="utf-8")
         return p
     def attempt(self, cfg):
         f = FakeGitHub()
@@ -170,11 +171,11 @@ class TestB2ApplyDecision(unittest.TestCase):
         d = tempfile.mkdtemp()
         subprocess.run(["git", "init", "-q", d], check=True)
         outside = os.path.join(tempfile.mkdtemp(), "x.md")
-        open(outside, "w").write("x")
+        Path(outside).write_text("x", encoding="utf-8")
         os.symlink(outside, os.path.join(d, "d.md"))
         subprocess.run(["git", "-C", d, "add", "d.md"], check=True)
         p = os.path.join(d, ".workable-items-sync.yaml")
-        open(p, "w").write("enabled: true\nmode: apply\napply_decision: d.md\n")
+        Path(p).write_text("enabled: true\nmode: apply\napply_decision: d.md\n", encoding="utf-8")
         rc, _out, f = self.attempt(p)
         self.assertEqual((rc, f.writes), (2, 0))
 
@@ -212,7 +213,7 @@ class TestB3RoutingFailsClosed(unittest.TestCase):
 class TestB4VisibilityLevels(unittest.TestCase):
     def test_gitlab_internal_and_unknown_are_undetermined_not_private(self):
         for v in ("internal", "weird", None):
-            body = {"issues_access_level": "enabled"}; 
+            body = {"issues_access_level": "enabled"}
             if v:
                 body["visibility"] = v
             self.assertIsNone(GitLab(lambda *a, b=body: (200, {}, b)).repo_info("o", "r")["private"], v)
@@ -269,7 +270,7 @@ class TestR4PrivateCorpusLive(unittest.TestCase):
     ROW = [("A-1", "Bug", "Queued", "note we will acquire the competitor in march after the board vote ok", "", "d", None, None, "Issues")]
     def corpus(self):
         p = os.path.join(tempfile.mkdtemp(), "c.txt")
-        open(p, "w").write(self.CORPUS)
+        Path(p).write_text(self.CORPUS, encoding="utf-8")
         return p
     def test_plan_apply_verify_block_a_corpus_overlap(self):
         c = self.corpus()
@@ -296,7 +297,7 @@ class TestR4PrivateCorpusLive(unittest.TestCase):
         rc, out = go(base("plan", db, cfgfile(), "--private-corpus", "/nonexistent/c.txt"), f)
         self.assertEqual((rc, f.calls), (2, []))
         e = os.path.join(tempfile.mkdtemp(), "e.txt")
-        open(e, "w").write("short")
+        Path(e).write_text("short", encoding="utf-8")
         rc, _out = go(base("plan", db, cfgfile(), "--private-corpus", e), f)
         self.assertEqual((rc, f.calls), (2, []))
     def test_item_own_forensic_anchor_overlap_blocks_the_title(self):
@@ -339,10 +340,10 @@ class TestR5MalformedBody(unittest.TestCase):
             def read(self): return b"<html>gateway</html>"
             def __enter__(self): return self
             def __exit__(self, *a): return False
-        class O:
+        class FakeOpener:
             def open(self, req, timeout=None): return R()
         t = HttpTransport("tok", min_interval=0, sleep=lambda s: None)
-        t._opener = O()
+        t._opener = FakeOpener()
         with self.assertRaises(AdapterError) as c:
             t("POST", "https://api.github.com/x", {}, {"a": 1})
         self.assertEqual(c.exception.code, "malformed_body")
@@ -364,7 +365,7 @@ class TestR6UnkeyedTitleMatch(unittest.TestCase):
         db = mkdb(ROWS[:1])
         go(base("apply", db, applycfg(), "--apply"), f)
         f.issues.insert(0, {"number": 0, "title": "[A-1] decoy", "body": "x", "state": "open", "labels": []})
-        idx = engine.index_issues([engine_issue for engine_issue in [dict(i, labels=[]) for i in f.issues]])
+        idx = engine.index_issues([dict(i, labels=[]) for i in f.issues])
         self.assertTrue(engine.FOOTER.search(idx["A-1"][0]["body"]))
 
 
@@ -470,6 +471,8 @@ if __name__ == "__main__":
 
 class TestGeneratedPublicSummary(unittest.TestCase):
     """Operator decision 2026-11-25: issue text is a GENERATED public summary; no DB description or body is ever mirrored."""
+    # Deliberately secret-shaped: this is the value the redactor must be seen to catch. Renaming it to
+    # something innocuous would weaken the test that exists because a secret once leaked.
     SECRET_DESC = "UNIQUE-DB-DESCRIPTION-MARKER should never be mirrored anywhere in a tracker"
     ROWS = [("A-1", "Bug", "Queued", "first title", "High", SECRET_DESC, "Q", "BODYTEXT-MARKER body", "Issues")]
     def test_db_description_and_body_are_never_sent(self):
@@ -515,7 +518,8 @@ class TestGeneratedPublicSummary(unittest.TestCase):
         self.assertEqual(rc, 0)
         self.assertNotIn("ghp_", json.dumps(f.issues))
     def test_real_shaped_umbrella_rows_route_unblocked_and_private_prefixes_never_sent(self):
-        body = lambda t: "## {} - {}\n\n**Status:** Queued\n\nWHAT - the question put to the operator was: {}\n".format("VSC-1", t, t)
+        def body(t):
+            return "## {} - {}\n\n**Status:** Queued\n\nWHAT - the question put to the operator was: {}\n".format("VSC-1", t, t)
         t1 = "operator decision 2026-09-07 #3 - Only 5 of 42 areas carry a test"
         rows = [("VSC-1", "Task", "Queued", t1, "", "WHAT - " + t1, "docs/OPERATOR-DECISIONS.md row 3", body(t1), "Issues"),
                 ("VSC-2", "Task", "Queued", "second title", "", "d", None, "b", "Issues"),

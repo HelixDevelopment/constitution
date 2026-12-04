@@ -1,5 +1,6 @@
 """Offline pending-change report (no network): compares each item's current content hash with issue_sync_map. Used by the pre-commit hook.
-pending = item not mapped on a recorded leg, or its mapped hash differs. Counts only; ids are listed only when --ids is given.
+pending = item not mapped on a recorded leg, or its mapped hash differs. Counts only
+ids are listed only when --ids is given.
 
 Offline pending-change report: no network, counts and optionally ids.
 
@@ -11,7 +12,8 @@ Purpose:
 
 Usage:
   `python3 -m issue_sync.offline_status [DB] [--ids]` (default DB
-  `docs/workable_items.db`). `--ids` is the only option; without it, counts only.
+  `docs/workable_items.db`). `--ids` is the only option
+  without it, counts only.
 
 Inputs:
   The DB path and, when called as a library, `status(db_path, ids=False, items=None)`.
@@ -27,7 +29,9 @@ Dependencies:
   `payload` (the content hash), `store` (item load, read-only open).
 
 Cross-references:
-  docs/scripts/offline_status.md; docs/scripts/store.md; docs/scripts/issue_sync.md;
+  docs/scripts/offline_status.md
+  docs/scripts/store.md
+  docs/scripts/issue_sync.md
   Constitution.md 11.4.300(E).
 """
 import sys

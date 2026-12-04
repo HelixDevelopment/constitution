@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """--prove-failure for the facade (anchor 11.4.300, section 1.1): CHECKS are assertions over the REAL pipeline/inbound code driven through an
-in-memory tracker double (tool logic, never evidence about a host, anchor 11.4.289). The control run must pass every check; each MUTATION
+in-memory tracker double (tool logic, never evidence about a host, anchor 11.4.289). The control run must pass every check
+each MUTATION
 re-implements one defect (an outbound leak, an inbound instruction-following render, a silently applied conflict, a printed token, ...) by patching
 the real module, and the proof passes only when that mutation makes its named check FAIL. Exit 0 only when the control is green AND every mutation is caught.
 
@@ -8,7 +9,8 @@ the real module, and the proof passes only when that mutation makes its named ch
 
 Purpose:
   CHECKS are assertions over the REAL `pipeline`/`inbound` code driven through an
-  in-memory tracker double; each MUTATION re-implements one defect -- an outbound leak,
+  in-memory tracker double
+  each MUTATION re-implements one defect -- an outbound leak,
   an inbound instruction-following render, a silently applied conflict, a printed token
   -- by patching the real module, and the proof passes only when that mutation makes its
   named check FAIL. Without the mutation arm the checks would be decoration.
@@ -18,7 +20,8 @@ Usage:
   `--prove-failure`). No arguments, no options.
 
 Inputs:
-  None from the command line; it builds its own throwaway DB, config and tracker double,
+  None from the command line
+  it builds its own throwaway DB, config and tracker double,
   and sets `GITHUB_TOKEN` only inside the token test.
 
 Outputs:
@@ -30,11 +33,14 @@ Side-effects:
 
 Dependencies:
   `cli`, `engine`, `inbound`, `payload`, `pipeline` and the doubles in `tests_support`
-  and `tests_support_inbound`; `unittest.mock` for the mutation arm.
+  and `tests_support_inbound`
+  `unittest.mock` for the mutation arm.
 
 Cross-references:
-  docs/scripts/prove_pipeline.md; docs/scripts/tests_support_inbound.md;
-  docs/scripts/pipeline.md; Constitution.md 1.1, 11.4.289, 11.4.10.
+  docs/scripts/prove_pipeline.md
+  docs/scripts/tests_support_inbound.md
+  docs/scripts/pipeline.md
+  Constitution.md 1.1, 11.4.289, 11.4.10.
 """
 import contextlib
 import io
@@ -43,6 +49,7 @@ import re
 import sqlite3
 import sys
 import tempfile
+from pathlib import Path
 from unittest import mock
 
 from . import cli, engine, inbound, pipeline
@@ -170,10 +177,10 @@ def chk_reviewed_proposal_kept():
     d = tempfile.mkdtemp()
     _go("pull", f, db, c, "--write", "--out-dir", d)
     p = os.path.join(d, os.listdir(d)[0])
-    s = open(p).read().replace(inbound.STATUS_OPEN, "REJECTED")
-    open(p, "w").write(s)
+    s = Path(p).read_text(encoding="utf-8").replace(inbound.STATUS_OPEN, "REJECTED")
+    Path(p).write_text(s, encoding="utf-8")
     _go("pull", f, db, c, "--write", "--out-dir", d)
-    return open(p).read() == s and len(os.listdir(d)) == 1
+    return Path(p).read_text(encoding="utf-8") == s and len(os.listdir(d)) == 1
 
 
 def chk_path_confined():
@@ -208,7 +215,9 @@ def chk_guard_holds_with_json():
 def chk_db_moved_and_edited_is_conflict():
     f, db, c = _synced()
     f.issues[0]["title"] = "[A-1] HUMAN-EDIT"
-    k = sqlite3.connect(db); k.execute("update items set title='first v2' where atm_id='A-1'"); k.commit()
+    k = sqlite3.connect(db)
+    k.execute("update items set title='first v2' where atm_id='A-1'")
+    k.commit()
     d = tempfile.mkdtemp()
     rc, _ = _go("apply", f, db, c, "--apply", "--out-dir", d)
     return rc == 1 and f.issues[0]["title"] == "[A-1] HUMAN-EDIT"
@@ -237,7 +246,9 @@ def chk_label_state_edit_with_db_moved_is_conflict():
     f, db, c = _synced()
     f.issues[0]["labels"] = f.issues[0]["labels"] + ["human-label"]
     f.issues[0]["state"] = "closed"
-    k = sqlite3.connect(db); k.execute("update items set title='first v2' where atm_id='A-1'"); k.commit()
+    k = sqlite3.connect(db)
+    k.execute("update items set title='first v2' where atm_id='A-1'")
+    k.commit()
     rc, _ = _go("apply", f, db, c, "--apply", "--out-dir", tempfile.mkdtemp())
     return rc == 1 and "human-label" in f.issues[0]["labels"]
 
@@ -253,7 +264,9 @@ def chk_direct_cli_apply_guarded():
 
 def chk_interrupted_apply_resumes():
     f, db, c = _synced()
-    k = sqlite3.connect(db); k.execute("update items set status='Fixed (→ Fixed.md)', current_location='Fixed' where atm_id='A-1'"); k.commit()
+    k = sqlite3.connect(db)
+    k.execute("update items set status='Fixed (→ Fixed.md)', current_location='Fixed' where atm_id='A-1'")
+    k.commit()
     f.fail_after = f.writes + 1                          # the update lands, the close fails
     _go("apply", f, db, c, "--apply", "--out-dir", tempfile.mkdtemp())
     f.fail_after = None
@@ -274,7 +287,8 @@ def chk_truncated_capture_not_accepted():
     f.issues[0]["title"] = "[A-1] HUMAN-EDIT"
     d = tempfile.mkdtemp()
     _go("pull", f, db, c, "--write", "--out-dir", d)
-    p = os.path.join(d, os.listdir(d)[0]); t = open(p).read()
+    p = os.path.join(d, os.listdir(d)[0])
+    t = Path(p).read_text(encoding="utf-8")
     open(p, "w").write(t[:t.index("sha256 |") + 90])      # a half-written proposal that already carries the hash
     rc, _ = _go("apply", f, db, c, "--apply", "--out-dir", d)
     return rc == 1 and f.issues[0]["title"] == "[A-1] HUMAN-EDIT"
@@ -293,7 +307,9 @@ def chk_lossy_capture_needs_ack():
 def chk_stage_refuses_abbreviated_write():
     f, db, c = _synced()
     f.add_human("t", "b")
-    root = tempfile.mkdtemp(); d = os.path.join(root, "p"); outf = os.path.join(root, "o.md")
+    root = tempfile.mkdtemp()
+    d = os.path.join(root, "p")
+    outf = os.path.join(root, "o.md")
     ok = True
     for flag in ("--wri", "--wr", "--w", "--appl", "--ap", "--write", "--apply"):
         rc = pipeline.main(["db", outf, "--docs-chain-exec", "stage", "inbound", "--db", db, "--config", c, "--target", OR, "--owner-repo", OR, flag, "--out-dir", d],
@@ -418,7 +434,7 @@ def _unsafe_write(props, out_dir, write):                                       
     for p in props:
         path = os.path.join(out_dir, inbound.proposal_filename(p))
         os.makedirs(os.path.dirname(path), exist_ok=True)
-        open(path, "w").write(inbound.render_proposal(p))
+        Path(path).write_text(inbound.render_proposal(p), encoding="utf-8")
     return {"new": [], "kept": []}
 
 def _blind_reconcile(items, leg, owner_vis, owner_repo, issues, fps=None, known_ids=None, rendered=None, dm=False):          # M10: a tracker edit is classed as ordinary DB-ahead drift (no conflict)
@@ -457,7 +473,7 @@ def _footer_key_patch():
 def _tail_existing(out_dir, rec):                                                                     # M22: completeness judged by the file TAIL (a reviewer note breaks it)
     p = os.path.join(out_dir, inbound.proposal_filename(rec))
     try:
-        return p if open(p).read().rstrip().endswith("(text sha256 {}).".format(rec["sha"])) else None
+        return p if Path(p).read_text(encoding="utf-8").rstrip().endswith("(text sha256 {}).".format(rec["sha"])) else None
     except OSError:
         return None
 

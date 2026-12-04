@@ -9,12 +9,17 @@ Purpose:
   evidence that any real host behaves the same way.
 
 Usage:
-  Library, imported by the tests and by `prove_failure`; no CLI. `FakeGitHub(private=
+  Library, imported by the tests and by `prove_failure`
+  no CLI. `FakeGitHub(private=
   False, fail_after=None)` and `FakeGitLab(visibility="public",
-  fail_visibility=False)` are callables shaped like `HttpTransport`; `mkdb(rows,
-  subs=())` builds a throwaway DB with the real schema; `cfgfile(text)` writes a
-  throwaway config; `applycfg(extra="")` writes an `apply` config inside a throwaway git
-  repository whose `apply_decision` is a real tracked file; `PROVEN` is the pair of
+  fail_visibility=False)` are callables shaped like `HttpTransport`
+  `mkdb(rows,
+  subs=())` builds a throwaway DB with the real schema
+  `cfgfile(text)` writes a
+  throwaway config
+  `applycfg(extra="")` writes an `apply` config inside a throwaway git
+  repository whose `apply_decision` is a real tracked file
+  `PROVEN` is the pair of
   hosts the DOUBLES treat as write-proven.
 
 Inputs:
@@ -31,20 +36,26 @@ Dependencies:
   Python standard library (`os`, `re`, `sqlite3`, `tempfile`, `subprocess`).
 
 Cross-references:
-  docs/scripts/tests_support.md; docs/scripts/tests_support_inbound.md;
-  docs/scripts/prove_failure.md; Constitution.md 11.4.289 and 11.4.27.
+  docs/scripts/tests_support.md
+  docs/scripts/tests_support_inbound.md
+  docs/scripts/prove_failure.md
+  Constitution.md 11.4.289 and 11.4.27.
 """
 import os
 import re
 import sqlite3
 import tempfile
+from pathlib import Path
 
 
 class FakeGitHub:
     """Stateful transport emulating the GitHub REST subset the adapter uses."""
     def __init__(self, private=False, fail_after=None):
         self.issues, self.n, self.calls, self.private, self.fail_after, self.writes = [], 0, [], private, fail_after, 0
-    def __call__(self, m, url, h, body):
+    # Deliberately wide: a fake answers 200, 201, 404, 429 and 502, and the payload is a dict on the
+    # happy path and None on an error path. Narrowing this to the happy path is what turned every
+    # subclass override into an incompatible one.
+    def __call__(self, m, url, h, body) -> "tuple[int, dict, object]":
         self.calls.append((m, url))
         path = url.split("api.github.com")[1]
         if m == "GET" and re.fullmatch(r"/repos/[^/]+/[^/]+", path):
@@ -57,27 +68,38 @@ class FakeGitHub:
         if m == "POST":
             self.n += 1
             i = {"number": self.n, "title": body["title"], "body": body["body"], "state": "open", "labels": body["labels"]}
-            self.issues.append(i); return 201, {}, self._j(i)
+            self.issues.append(i)
+            return 201, {}, self._j(i)
         if m == "PATCH":
             i = next(x for x in self.issues if x["number"] == int(path.rsplit("/", 1)[1]))
             for k in ("title", "body", "labels"):
-                if k in body: i[k] = body[k]
-            if "state" in body: i["state"] = body["state"]
+                if k in body:
+                    i[k] = body[k]
+            if "state" in body:
+                i["state"] = body["state"]
             return 200, {}, self._j(i)
         return 404, {}, None
     @staticmethod
     def _j(i): return {"number": i["number"], "html_url": "https://github.com/o/r/issues/%d" % i["number"], "title": i["title"], "body": i["body"], "state": i["state"], "labels": [{"name": l} for l in i["labels"]]}
 
 def mkdb(rows, subs=()):
-    d = tempfile.mkdtemp(); p = os.path.join(d, "w.db"); c = sqlite3.connect(p)
+    d = tempfile.mkdtemp()
+    p = os.path.join(d, "w.db")
+    c = sqlite3.connect(p)
     c.execute("CREATE TABLE items (atm_id,type,status,title,severity,description,forensic_anchor,body_md,current_location)")
     c.execute("CREATE TABLE sub_projects (prefix,path,class,ratified,url,note,synced_at)")
-    for r in rows: c.execute("INSERT INTO items VALUES (?,?,?,?,?,?,?,?,?)", r)
-    for s in subs: c.execute("INSERT INTO sub_projects VALUES (?,?,?,?,?,?,?)", s)
-    c.commit(); c.close(); return p
+    for r in rows:
+        c.execute("INSERT INTO items VALUES (?,?,?,?,?,?,?,?,?)", r)
+    for s in subs:
+        c.execute("INSERT INTO sub_projects VALUES (?,?,?,?,?,?,?)", s)
+    c.commit()
+    c.close()
+    return p
 
 def cfgfile(text="enabled: true\nmode: dry-run\n"):
-    p = os.path.join(tempfile.mkdtemp(), "c.yaml"); open(p, "w").write(text); return p
+    p = os.path.join(tempfile.mkdtemp(), "c.yaml")
+    Path(p).write_text(text, encoding="utf-8")
+    return p
 
 
 PROVEN = {"github.com", "gitlab.com"}   # hosts treated as write-proven by the TEST DOUBLES only; the shipped issue_sync_proven.tsv is empty
@@ -90,7 +112,7 @@ def applycfg(extra=""):
     open(os.path.join(d, "d.md"), "w").write("recorded operator decision (test fixture)\n")
     subprocess.run(["git", "-C", d, "add", "d.md"], check=True)
     p = os.path.join(d, ".workable-items-sync.yaml")
-    open(p, "w").write("enabled: true\nmode: apply\napply_decision: d.md\n" + extra)
+    Path(p).write_text("enabled: true\nmode: apply\napply_decision: d.md\n" + extra, encoding="utf-8")
     return p
 
 class FakeGitLab:
@@ -110,7 +132,8 @@ class FakeGitLab:
         self.writes += 1
         if m == "POST":
             i = {"iid": len(self.issues) + 1, "title": body["title"], "description": body["description"], "state": "opened", "labels": body["labels"].split(",")}
-            self.issues.append(i); return 201, {}, self._j(i)
+            self.issues.append(i)
+            return 201, {}, self._j(i)
         return 404, {}, None
     @staticmethod
     def _j(i): return dict(i, web_url="https://gitlab.com/o/r/-/issues/%d" % i["iid"])

@@ -8,11 +8,13 @@ Purpose:
   Answers one question for a hook or a script -- is the mirror off, in dry-run, in
   apply, or invalid -- through `config.load`, never by grepping YAML. A hook that
   greps for `enabled: true` disagrees with the engine on quoting, comments, duplicate
-  keys and YAML 1.1 booleans; this module cannot.
+  keys and YAML 1.1 booleans
+  this module cannot.
 
 Usage:
   `python3 -m issue_sync.mode [PATH]` (default `.workable-items-sync.yaml`). One
-  optional positional argument; no options.
+  optional positional argument
+  no options.
 
 Inputs:
   The config path.
@@ -27,7 +29,9 @@ Dependencies:
   `issue_sync.config`.
 
 Cross-references:
-  docs/scripts/mode.md; docs/scripts/config.md; Constitution.md 11.4.300(A). Exit 0 for
+  docs/scripts/mode.md
+  docs/scripts/config.md
+  Constitution.md 11.4.300(A). Exit 0 for
   off/dry-run/apply, exit 2 for invalid -- an invalid declaration is never ON.
 """
 import sys

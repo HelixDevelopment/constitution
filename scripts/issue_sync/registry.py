@@ -10,16 +10,20 @@ Purpose:
   hard-coded as trusted. An unknown host yields `None`: nothing is guessed.
 
 Usage:
-  Library; no CLI. `load_hosts(path)`, `load_proven(path, root)`, `make(host,
+  Library
+  no CLI. `load_hosts(path)`, `load_proven(path, root)`, `make(host,
   transport_factory, hosts=None, proven=())`, `transport_auth(host, hosts=None)`.
 
 Inputs:
-  The two TSV files; a `transport_factory(token_vars, host) -> transport`; an optional
+  The two TSV files
+  a `transport_factory(token_vars, host) -> transport`
+  an optional
   pre-loaded host map and provenance set.
 
 Outputs:
   `make` -> an adapter instance, or `None` for an unknown host. `load_proven` -> the
-  set of hosts whose write verbs are proven; a missing file, a row without evidence, or
+  set of hosts whose write verbs are proven
+  a missing file, a row without evidence, or
   an evidence path outside the root proves nothing. `transport_auth` -> the adapter
   class's own auth-header builder, or `None` for the default Bearer.
 
@@ -27,10 +31,13 @@ Side-effects:
   Reads two TSV files. No network, no writes.
 
 Dependencies:
-  `adapters.github`, `.gitlab`, `.gitea`, `.gitverse`, `.gitflic`; the two TSVs.
+  `adapters.github`, `.gitlab`, `.gitea`, `.gitverse`, `.gitflic`
+  the two TSVs.
 
 Cross-references:
-  docs/scripts/registry.md; docs/scripts/base.md; docs/scripts/issue_sync.md;
+  docs/scripts/registry.md
+  docs/scripts/base.md
+  docs/scripts/issue_sync.md
   Constitution.md 11.4.300(C), 11.4.300(G), 11.4.296.
 """
 import os
@@ -65,7 +72,8 @@ EVIDENCE_MARKER = "LIVE-CREATE-READBACK-RECORDED"
 
 def _has_readback(path, host):
     """The evidence file must say, in a line of its own that starts with the marker and NAMES the host, that a live create AND a read-back were
-    recorded for that host (a read-only probe does not; a marker for another host does not)."""
+    recorded for that host (a read-only probe does not
+    a marker for another host does not)."""
     try:
         with open(path, errors="replace") as f:
             return any(l.startswith(EVIDENCE_MARKER) and host in l.split()[1:] for l in (x.strip() for x in f))

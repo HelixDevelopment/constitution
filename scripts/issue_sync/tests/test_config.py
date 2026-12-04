@@ -41,7 +41,8 @@ from issue_sync import config
 def load(text):
     d = tempfile.mkdtemp()
     p = os.path.join(d, ".workable-items-sync.yaml")
-    open(p, "w").write(text)
+    with open(p, "w", encoding="utf-8") as fh:
+        fh.write(text)
     return config.load(p)
 
 class T(unittest.TestCase):

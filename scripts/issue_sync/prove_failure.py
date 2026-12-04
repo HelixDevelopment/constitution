@@ -33,7 +33,8 @@ Dependencies:
   `cfgfile`, `applycfg`, `PROVEN`).
 
 Cross-references:
-  docs/scripts/prove_failure.md; docs/scripts/tests_support.md;
+  docs/scripts/prove_failure.md
+  docs/scripts/tests_support.md
   Constitution.md 1.1, 11.4.289 and 11.4.115.
 """
 import io
@@ -119,18 +120,23 @@ def main():
               conf=cfgfile("enabled: true\nmode: apply\napply_decision: docs/NOPE.md\n"))
     # a DB without routing data and with several prefixes must route NOTHING (never the whole DB to the owner)
     rowsx = ROWS + [("WSP-1", "Task", "Queued", "priv", "", "private item description here ok", None, None, "Issues")]
-    dbx = mkdb(rowsx); sqlite3.connect(dbx).execute("DROP TABLE sub_projects").connection.commit()
-    fx = FakeGitHub(); rcx = cli.run(["apply", "--apply", "--db", dbx, "--config", cfg, "--target", "github.com/o/r", "--owner-repo", "github.com/o/r"],
+    dbx = mkdb(rowsx)
+    sqlite3.connect(dbx).execute("DROP TABLE sub_projects").connection.commit()
+    fx = FakeGitHub()
+    rcx = cli.run(["apply", "--apply", "--db", dbx, "--config", cfg, "--target", "github.com/o/r", "--owner-repo", "github.com/o/r"],
                                      proven_hosts=PROVEN, transport_factory=lambda v, h: fx, out=io.StringIO())
     results.append(("routing data missing, several prefixes", 2, rcx, rcx == 2 and not fx.issues))
     # host answers 429 to everything -> could not determine, not a pass
     class Always429(FakeGitHub):
-        def __call__(self, m, u, h, b): return 429, {}, None
-    results.append(("host 429 for every call", 2, _run(db, cfg, Always429()), None)); results[-1] = results[-1][:3] + (results[-1][2] == 2,)
+        def __call__(self, m, u, h, b) -> "tuple[int, dict, object]":
+            return 429, {}, None
+    results.append(("host 429 for every call", 2, _run(db, cfg, Always429()), None))
+    results[-1] = results[-1][:3] + (results[-1][2] == 2,)
     # no token: unauthenticated private repo answers 404 -> repo-absent -> never a pass
     class NoAuth(FakeGitHub):
         def __call__(self, m, u, h, b): return 404, {}, None
-    results.append(("token unset (repo invisible)", 2, _run(db, cfg, NoAuth()), None)); results[-1] = results[-1][:3] + (results[-1][2] == 2,)
+    results.append(("token unset (repo invisible)", 2, _run(db, cfg, NoAuth()), None))
+    results[-1] = results[-1][:3] + (results[-1][2] == 2,)
     # a private-prefix item must never be written to the public owner's tracker (routing by sub_projects)
     rows3 = ROWS + [("WSP-1", "Task", "Queued", "priv", "", "private item description here ok", None, None, "Issues")]
     subs = [("WSP", "workshop", "owned", "operator", "git@github.com:o/workshop.git", "", "x")]
@@ -140,14 +146,15 @@ def main():
     results.append(("private-prefix item routed to public tracker", 0, 1 if leaked else 0, not leaked))
     # the DB description and body are NEVER mirrored: a marker planted in both must not reach the tracker (catches a mutant that sends them)
     rowsd = [("D-1", "Bug", "Queued", "marker title", "", "DESCRIPTION-MARKER-XYZ text", "Q", "BODY-MARKER-XYZ text", "Issues")]
-    fd = FakeGitHub(); rcd = _run(mkdb(rowsd), cfg, fd, cmd="apply", extra=["--apply"])
+    fd = FakeGitHub()
+    rcd = _run(mkdb(rowsd), cfg, fd, cmd="apply", extra=["--apply"])
     sent = json.dumps(fd.issues)
     results.append(("DB description/body never sent (generated summary only)", 0, rcd, rcd == 0 and len(fd.issues) == 1 and "MARKER-XYZ" not in sent))
     bad = 0
     for name, exp, rc, ok in results:
-        print("%s %-55s expected rc %s got rc %s" % ("OK  " if ok else "FAIL", name, exp, rc))
+        print(f"{'OK  ' if ok else 'FAIL'} {name:<55} expected rc {exp} got rc {rc}")
         bad += 0 if ok else 1
-    print("PROVE-FAILURE: %s (%d cases)" % ("PASS" if not bad else "FAIL", len(results)))
+    print(f"PROVE-FAILURE: {'PASS' if not bad else 'FAIL'} ({len(results)} cases)")
     return 1 if bad else 0
 
 

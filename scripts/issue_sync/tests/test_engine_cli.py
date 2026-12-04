@@ -185,7 +185,7 @@ class TestCli(unittest.TestCase):
         self.assertIn("not-owning-repo", out)
     def test_declared_mirror_never_lets_private_reach_public(self):
         class Split(FakeGitHub):
-            def __call__(self, m, url, h, body):
+            def __call__(self, m, url, h, body) -> "tuple[int, dict, object]":
                 self.private = "/repos/o/r" in url and "/issues" not in url        # owner private, mirror public
                 return super().__call__(m, url, h, body)
         f = Split()
@@ -194,7 +194,7 @@ class TestCli(unittest.TestCase):
         self.assertEqual(f.writes, 0)
     def test_undetermined_visibility_blocks(self):
         class NoPriv(FakeGitHub):
-            def __call__(self, m, url, h, body):
+            def __call__(self, m, url, h, body) -> "tuple[int, dict, object]":
                 if m == "GET" and re.search(r"/repos/[^/]+/[^/]+$", url):
                     return 200, {}, {"has_issues": True}
                 return super().__call__(m, url, h, body)
@@ -227,7 +227,7 @@ class TestCli(unittest.TestCase):
         self.assertEqual(rc, 2)
     def test_gitea_unproven_leg_is_unconfirmed_never_in_sync(self):
         class G(FakeGitHub):
-            def __call__(self, m, url, h, body):
+            def __call__(self, m, url, h, body) -> "tuple[int, dict, object]":
                 if "codeberg.org" in url:
                     if m == "GET" and re.search(r"/repos/[^/]+/[^/]+$", url):
                         return 200, {}, {"private": False, "has_issues": True}
@@ -268,7 +268,8 @@ class TestRouting(unittest.TestCase):
             rc = cli.run(["verify", "--db", mkdb(ROWS), "--config", cfgfile(), "--target", "github.com/o/r", "--owner-repo", "github.com/o/r"], proven_hosts=PROVEN, transport_factory=lambda v, h: f, out=out)
             self.assertEqual(rc, 2)
             self.assertEqual(f.writes, 0)
-        finally: GitHub.capabilities = old
+        finally:
+            GitHub.capabilities = old
     def test_subprojects_problems_never_fail_open(self):
         c = applycfg()
         def go(db):

@@ -6,7 +6,8 @@ Purpose:
   Marks `issue_sync.adapters` as a package. Each adapter module in this directory
   builds provider requests (pure, no I/O) and normalises provider responses into the
   one normalised issue shape `{number, url, title, body, state, labels}` that the
-  engine understands; a transport object passed in by the caller performs the I/O.
+  engine understands
+  a transport object passed in by the caller performs the I/O.
 
 Usage:
   `from issue_sync.adapters.github import GitHub` (and the siblings). No arguments and
@@ -26,6 +27,8 @@ Dependencies:
   Python 3 standard library. Each adapter module imports `issue_sync.adapters.base`.
 
 Cross-references:
-  docs/scripts/base.md; docs/scripts/__init__.md; documents the contract in
+  docs/scripts/base.md
+  docs/scripts/__init__.md
+  documents the contract in
   Constitution.md 11.4.300(C) and 11.4.300(G).
 """

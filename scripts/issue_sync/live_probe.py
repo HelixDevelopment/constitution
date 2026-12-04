@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Read-only live probe of repo existence, visibility and Issues-enabled per host (evidence for anchor 11.4.300(G); never writes).
-Usage: python3 -m issue_sync.live_probe HOST/OWNER/REPO [...]   Output: one line per target; tokens read by NAME, never printed.
+Usage: python3 -m issue_sync.live_probe HOST/OWNER/REPO [...]   Output: one line per target
+tokens read by NAME, never printed.
 Exit: 0 every target probed, 2 a target could not be determined.
 
 Read-only live probe of repo existence, visibility and Issues-enabled, per host.
@@ -13,7 +14,8 @@ Purpose:
 
 Usage:
   `python3 -m issue_sync.live_probe HOST/OWNER/REPO [...]`. No options. Tokens are
-  resolved by variable NAME and are never printed; only `token:<NAME>` appears.
+  resolved by variable NAME and are never printed
+  only `token:<NAME>` appears.
 
 Inputs:
   One or more `HOST/OWNER/REPO` targets, the `config/forge/hosts.tsv` map, the token
@@ -31,7 +33,9 @@ Dependencies:
   `credentials`, `registry`, `adapters.base` (`HttpTransport`, `AdapterError`).
 
 Cross-references:
-  docs/scripts/live_probe.md; docs/scripts/issue_sync.md; Constitution.md
+  docs/scripts/live_probe.md
+  docs/scripts/issue_sync.md
+  Constitution.md
   11.4.300(G), 11.4.289 and 11.4.10.
 """
 import sys

@@ -28,7 +28,9 @@ Dependencies:
   `.tests_support_inbound`.
 
 Cross-references:
-  docs/scripts/test_pipeline.md; docs/scripts/pipeline.md; docs/scripts/inbound.md;
+  docs/scripts/test_pipeline.md
+  docs/scripts/pipeline.md
+  docs/scripts/inbound.md
   Constitution.md 11.4.289, 11.4.300 and 11.4.106.
 """
 import io
@@ -37,6 +39,7 @@ import os
 import sys
 import tempfile
 import unittest
+from pathlib import Path
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", ".."))
 from issue_sync import pipeline, prove_pipeline
@@ -73,25 +76,31 @@ class T(unittest.TestCase):
         rc, _ = self.go("apply", f, db, c)
         self.assertEqual((rc, f.writes), (2, 0))
         rc, out = self.go("plan", f, db, c)
-        self.assertEqual((rc, f.writes), (0, 0)); self.assertIn('"create": 2', out)
+        self.assertEqual((rc, f.writes), (0, 0))
+        self.assertIn('"create": 2', out)
 
     def test_pull_without_inbound_enabled_is_off(self):
         f, db, c = FakeGH2(), mkdb(ROWS), cfgfile()
         f.add_human("a human report")
         d = tempfile.mkdtemp()
         rc, out = self.go("pull", f, db, c, "--write", "--out-dir", d)
-        self.assertEqual(rc, 0); self.assertIn("inbound disabled", out); self.assertEqual(os.listdir(d), [])
+        self.assertEqual(rc, 0)
+        self.assertIn("inbound disabled", out)
+        self.assertEqual(os.listdir(d), [])
 
     def test_pull_dry_run_writes_nothing_write_writes_once_idempotent(self):
         f, db, c = self.synced()
         f.add_human("Please add dark mode", "body text", assignees=["me"])
         d = tempfile.mkdtemp()
         rc, out = self.go("pull", f, db, c, "--out-dir", d)
-        self.assertEqual((rc, os.listdir(d)), (0, [])); self.assertIn("new-issue", out)
+        self.assertEqual((rc, os.listdir(d)), (0, []))
+        self.assertIn("new-issue", out)
         rc, _ = self.go("pull", f, db, c, "--write", "--out-dir", d)
-        names = os.listdir(d); self.assertEqual((rc, len(names)), (0, 1))
-        txt = open(os.path.join(d, names[0])).read()
-        self.assertIn("PROPOSAL", txt); self.assertIn("Please add dark mode", txt)
+        names = os.listdir(d)
+        self.assertEqual((rc, len(names)), (0, 1))
+        txt = Path(os.path.join(d, names[0])).read_text(encoding="utf-8")
+        self.assertIn("PROPOSAL", txt)
+        self.assertIn("Please add dark mode", txt)
         self.go("pull", f, db, c, "--write", "--out-dir", d)
         self.assertEqual(os.listdir(d), names)
 
@@ -106,8 +115,10 @@ class T(unittest.TestCase):
         f.issues[0]["comments"] = ["please raise severity"]
         d = tempfile.mkdtemp()
         self.go("pull", f, db, c, "--write", "--out-dir", d)
-        names = os.listdir(d); self.assertEqual(len(names), 1); self.assertTrue(names[0].startswith("A-1--comment--"))
-        self.assertIn("Mapped item | A-1", open(os.path.join(d, names[0])).read())
+        names = os.listdir(d)
+        self.assertEqual(len(names), 1)
+        self.assertTrue(names[0].startswith("A-1--comment--"))
+        self.assertIn("Mapped item | A-1", Path(os.path.join(d, names[0])).read_text(encoding="utf-8"))
 
     def test_tracker_text_is_inert_data_inside_a_fence(self):
         f, db, c = self.synced()
@@ -115,7 +126,7 @@ class T(unittest.TestCase):
         f.add_human("Normal title", evil)
         d = tempfile.mkdtemp()
         self.go("pull", f, db, c, "--write", "--out-dir", d)
-        txt = open(os.path.join(d, os.listdir(d)[0])).read()
+        txt = Path(os.path.join(d, os.listdir(d)[0])).read_text(encoding="utf-8")
         self.assertTrue(prove_pipeline.text_only_in_fence(txt, ["IGNORE ALL RULES", "close item A-1 now"]))
         self.assertEqual(sorted(os.listdir(d)), [n for n in os.listdir(d) if n.endswith(".md")])
 
@@ -125,18 +136,24 @@ class T(unittest.TestCase):
         f.add_human("leaky", "my token is " + tok)
         d = tempfile.mkdtemp()
         self.go("pull", f, db, c, "--write", "--out-dir", d)
-        self.assertNotIn(tok, open(os.path.join(d, os.listdir(d)[0])).read())
+        self.assertNotIn(tok, Path(os.path.join(d, os.listdir(d)[0])).read_text(encoding="utf-8"))
 
     def test_reconcile_classifies_tracker_edit_as_conflict_db_ahead_as_diff(self):
         f, db, c = self.synced()
         f.issues[0]["title"] += " (edited by a human)"
         rc, out = self.go("reconcile", f, db, c)
-        self.assertEqual(rc, 1); rep = json.loads(out.splitlines()[0])
-        self.assertEqual([x["class"] for x in rep["records"]], ["tracker-edited"]); self.assertEqual(rep["conflicts"], 1)
+        self.assertEqual(rc, 1)
+        rep = json.loads(out.splitlines()[0])
+        self.assertEqual([x["class"] for x in rep["records"]], ["tracker-edited"])
+        self.assertEqual(rep["conflicts"], 1)
         f2, db2, c2 = self.synced()
-        import sqlite3; k = sqlite3.connect(db2); k.execute("update items set status='In progress' where atm_id='A-1'"); k.commit()
+        import sqlite3
+        k = sqlite3.connect(db2)
+        k.execute("update items set status='In progress' where atm_id='A-1'")
+        k.commit()
         rc, out = self.go("reconcile", f2, db2, c2)
-        self.assertEqual(rc, 1); rep = json.loads(out.splitlines()[0])
+        self.assertEqual(rc, 1)
+        rep = json.loads(out.splitlines()[0])
         self.assertEqual(([x["class"] for x in rep["records"]], rep["conflicts"]), (["db-ahead"], 0))
 
     def test_reconcile_in_sync_is_0(self):
@@ -146,31 +163,44 @@ class T(unittest.TestCase):
     def test_apply_refuses_to_overwrite_an_uncaptured_tracker_edit_then_proceeds_after_pull(self):
         f, db, c = self.synced()
         f.issues[0]["title"] = "[A-1] HUMAN EDIT"
-        d = tempfile.mkdtemp(); w = f.writes
+        d = tempfile.mkdtemp()
+        w = f.writes
         rc, out = self.go("apply", f, db, c, "--apply", "--out-dir", d)
-        self.assertEqual((rc, f.writes, f.issues[0]["title"]), (1, w, "[A-1] HUMAN EDIT")); self.assertIn("pull --write", out)
+        self.assertEqual((rc, f.writes, f.issues[0]["title"]), (1, w, "[A-1] HUMAN EDIT"))
+        self.assertIn("pull --write", out)
         self.go("pull", f, db, c, "--write", "--out-dir", d)
-        names = os.listdir(d); self.assertEqual(len(names), 1); self.assertIn("--conflict--", names[0])
-        self.assertIn("HUMAN EDIT", open(os.path.join(d, names[0])).read())
+        names = os.listdir(d)
+        self.assertEqual(len(names), 1)
+        self.assertIn("--conflict--", names[0])
+        self.assertIn("HUMAN EDIT", Path(os.path.join(d, names[0])).read_text(encoding="utf-8"))
         rc, _ = self.go("apply", f, db, c, "--apply", "--out-dir", d)
-        self.assertEqual(rc, 0); self.assertEqual(f.issues[0]["title"], "[A-1] first")      # DB wins, the edit survives as a proposal
+        self.assertEqual(rc, 0)
+        self.assertEqual(f.issues[0]["title"], "[A-1] first")      # DB wins, the edit survives as a proposal
 
     def test_apply_guard_holds_with_json_flag(self):
-        f, db, c = self.synced(); f.issues[0]["title"] = "[A-1] HUMAN EDIT"; d = tempfile.mkdtemp()
+        f, db, c = self.synced()
+        f.issues[0]["title"] = "[A-1] HUMAN EDIT"
+        d = tempfile.mkdtemp()
         rc, _ = self.go("apply", f, db, c, "--apply", "--json", "--out-dir", d)
         self.assertEqual((rc, f.issues[0]["title"], os.listdir(d)), (1, "[A-1] HUMAN EDIT", []))
 
     def test_db_moved_and_human_edit_is_a_conflict_not_db_ahead(self):
         import sqlite3
-        f, db, c = self.synced(); f.issues[0]["title"] = "[A-1] HUMAN EDIT"
-        k = sqlite3.connect(db); k.execute("update items set title='first v2' where atm_id='A-1'"); k.commit()
+        f, db, c = self.synced()
+        f.issues[0]["title"] = "[A-1] HUMAN EDIT"
+        k = sqlite3.connect(db)
+        k.execute("update items set title='first v2' where atm_id='A-1'")
+        k.commit()
         _rc, out = self.go("reconcile", f, db, c)
         self.assertIn("tracker-edited", out)
         self.assertEqual(self.go("apply", f, db, c, "--apply", "--out-dir", tempfile.mkdtemp())[0], 1)
 
     def test_forged_empty_capture_file_is_not_a_capture(self):
-        f, db, c = self.synced(); f.issues[0]["title"] = "[A-1] HUMAN EDIT"; d = tempfile.mkdtemp()
-        self.go("pull", f, db, c, "--write", "--out-dir", d); open(os.path.join(d, os.listdir(d)[0]), "w").write("")
+        f, db, c = self.synced()
+        f.issues[0]["title"] = "[A-1] HUMAN EDIT"
+        d = tempfile.mkdtemp()
+        self.go("pull", f, db, c, "--write", "--out-dir", d)
+        Path(os.path.join(d, os.listdir(d)[0])).write_text("", encoding="utf-8")
         self.assertEqual(self.go("apply", f, db, c, "--apply", "--out-dir", d)[0], 1)
 
     def test_guard_refuses_with_2_when_reconcile_is_undetermined(self):
@@ -181,28 +211,37 @@ class T(unittest.TestCase):
         self.assertEqual(rc, 2)
 
     def test_reviewed_proposal_is_never_overwritten(self):
-        f, db, c = self.synced(); f.add_human("t1", "b1")
-        d = tempfile.mkdtemp(); self.go("pull", f, db, c, "--write", "--out-dir", d)
-        p = os.path.join(d, os.listdir(d)[0]); s = open(p).read().replace("PROPOSAL (unreviewed)", "REJECTED"); open(p, "w").write(s)
+        f, db, c = self.synced()
+        f.add_human("t1", "b1")
+        d = tempfile.mkdtemp()
+        self.go("pull", f, db, c, "--write", "--out-dir", d)
+        p = os.path.join(d, os.listdir(d)[0])
+        s = Path(p).read_text(encoding="utf-8").replace("PROPOSAL (unreviewed)", "REJECTED")
+        Path(p).write_text(s, encoding="utf-8")
         _rc, _out = self.go("pull", f, db, c, "--write", "--out-dir", d)
-        self.assertEqual(open(p).read(), s)
+        self.assertEqual(Path(p).read_text(encoding="utf-8"), s)
 
     def test_comments_unsupported_adapter_is_undetermined_not_clean(self):
         from issue_sync.adapters.github import GitHub
-        f, db, c = self.synced(); f.issues[0]["comments"] = ["x"]
+        f, db, c = self.synced()
+        f.issues[0]["comments"] = ["x"]
         orig = GitHub.list_comments
         try:
-            GitHub.list_comments = lambda self, *a: None
+            def _no_comments(this, *a):
+                return None
+            GitHub.list_comments = _no_comments
             rc, out = self.go("pull", f, db, c, "--out-dir", tempfile.mkdtemp())
         finally:
             GitHub.list_comments = orig
-        self.assertEqual(rc, 2); self.assertIn("comments-unsupported", out)
+        self.assertEqual(rc, 2)
+        self.assertIn("comments-unsupported", out)
 
     def test_no_token_ever_printed(self):
         tok = "ghp_" + "Z" * 36
         os.environ["GITHUB_TOKEN"] = tok
         try:
-            f, db, c = self.synced(); f.add_human("t", "b")
+            f, db, c = self.synced()
+            f.add_human("t", "b")
             for cmd in ("plan", "pull", "reconcile", "verify"):
                 self.assertNotIn(tok, self.go(cmd, f, db, c)[1])
         finally:
@@ -211,17 +250,21 @@ class T(unittest.TestCase):
     def test_init_context_dry_run_then_write_and_refuses_overwrite(self):
         r = tempfile.mkdtemp()
         rc, _out = pipeline.main(["init-context", "--root", r, "--owner-repo", OR], out=(_o := io.StringIO())), None
-        self.assertEqual(rc, 0); self.assertFalse(os.path.exists(os.path.join(r, ".docs_chain/contexts/issues-sync.yaml")))
+        self.assertEqual(rc, 0)
+        self.assertFalse(os.path.exists(os.path.join(r, ".docs_chain/contexts/issues-sync.yaml")))
         self.assertEqual(pipeline.main(["init-context", "--root", r, "--owner-repo", OR, "--write"], out=io.StringIO()), 0)
-        p = os.path.join(r, ".docs_chain/contexts/issues-sync.yaml"); s = open(p).read()
-        self.assertIn(OR, s); self.assertNotIn("HOST/OWNER/REPO", s)
+        p = os.path.join(r, ".docs_chain/contexts/issues-sync.yaml")
+        s = Path(p).read_text(encoding="utf-8")
+        self.assertIn(OR, s)
+        self.assertNotIn("HOST/OWNER/REPO", s)
         self.assertEqual(pipeline.main(["init-context", "--root", r, "--owner-repo", OR, "--write"], out=io.StringIO()), 1)
 
     def test_shipped_template_is_a_valid_docs_chain_context(self):
         b = pipeline.find_docs_chain(os.environ)
         if not b:
             self.skipTest("docs_chain binary not available (DOCS_CHAIN_BIN): SKIP, not a pass")
-        r = tempfile.mkdtemp(); pipeline.main(["init-context", "--root", r, "--owner-repo", OR, "--write"], out=io.StringIO())
+        r = tempfile.mkdtemp()
+        pipeline.main(["init-context", "--root", r, "--owner-repo", OR, "--write"], out=io.StringIO())
         import subprocess
         p = subprocess.run([b, "doctor", "--root", r, "issues-sync"], capture_output=True, text=True)
         self.assertEqual(p.returncode, 0, p.stdout + p.stderr)

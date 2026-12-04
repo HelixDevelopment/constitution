@@ -1,7 +1,9 @@
 """The issues-sync FACADE (anchor 11.4.300; operator decision 2026-11-25): ONE entry point for the whole bidirectional pipeline, bound to the
 Docs Chain context `issues-sync`. Subcommands: plan, apply (outbound), pull (inbound proposals), reconcile (DB vs tracker), verify, run
 (the whole chain), init-context, stage (internal: a Docs Chain exec transform).
-Policy: the workable-items DB wins; inbound is reviewable PROPOSAL files; a conflicting tracker edit is reported and is never applied or overwritten
+Policy: the workable-items DB wins
+inbound is reviewable PROPOSAL files
+a conflicting tracker edit is reported and is never applied or overwritten
 until its text is preserved as a proposal. Dry-run is the default everywhere. Three-valued exit: 0 ok, 1 drift/conflict/refused, 2 cannot determine
 (never a pass). Tokens are read by variable NAME elsewhere (credentials.py) and are never printed here."""
 import argparse
@@ -11,6 +13,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+from pathlib import Path
 
 from . import cli, credentials
 
@@ -57,7 +60,8 @@ def _capture(argv, **kw):
 
 def cmd_apply(rest, out, kw):
     """Outbound apply. The tracker-edit guard lives in cli.run itself (inbound.apply_guard), so EVERY entry point (this facade, issue_sync.sh, the
-    post-merge hook) inherits it; nothing here can skip it."""
+    post-merge hook) inherits it
+    nothing here can skip it."""
     return cli.run(["apply"] + rest, out=out, **kw)
 
 
@@ -67,7 +71,7 @@ def cmd_init_context(args, out):
     ap.add_argument("--owner-repo", help="HOST/OWNER/REPO substituted for the placeholder in the template (owner and the single default target)")
     ap.add_argument("--write", action="store_true", help="write .docs_chain/contexts/issues-sync.yaml (default: print what would be written)")
     a = ap.parse_args(args)
-    text = open(TEMPLATE).read()
+    text = Path(TEMPLATE).read_text(encoding="utf-8")
     if a.owner_repo:
         text = text.replace("HOST/OWNER/REPO", a.owner_repo)
     dest = os.path.join(a.root, ".docs_chain", "contexts", CONTEXT_NAME + ".yaml")
@@ -99,7 +103,8 @@ def forbidden_stage_opts(opts):
 
 def cmd_stage(rest, out_path, out, kw):
     """A Docs Chain exec transform. Writes ONLY the staged output file. Tool failure is exit 3-class (rc 1 here); a three-valued verdict of the
-    tracker side is recorded IN the report and the stage still exits 0, so one unreachable tracker never rolls the whole chain back; `run` ends with the real verdict."""
+    tracker side is recorded IN the report and the stage still exits 0, so one unreachable tracker never rolls the whole chain back
+    `run` ends with the real verdict."""
     if not rest:
         print("stage: name required", file=sys.stderr)
         return 2
@@ -170,10 +175,12 @@ def cmd_run(args, out, kw):
             return 2 if (label == "doctor" or p.returncode != 1) else 1
     if a.write:
         r, t = _capture(["pull", "--write"] + rest, **kw)
-        print("pull --write: rc %d" % r, file=out); print(t.rstrip(), file=out)
+        print("pull --write: rc %d" % r, file=out)
+        print(t.rstrip(), file=out)
         rc = max(rc, r)
     r, t = _capture(["verify"] + rest, **kw)
-    print("verify: rc %d" % r, file=out); print(t.rstrip(), file=out)
+    print("verify: rc %d" % r, file=out)
+    print(t.rstrip(), file=out)
     return 1 if (r == 1 or rc == 1) else max(r, rc)
 
 

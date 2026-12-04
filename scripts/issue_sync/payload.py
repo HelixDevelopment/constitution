@@ -4,15 +4,19 @@ Mirrored-field allowlist, canonical content hash, and the pre-write gate (anchor
 
 Purpose:
   Decides exactly what may leave the repository. Only `atm_id`, `type`, `status`,
-  `title` and `severity` are ever sent; `description` is sent but GENERATED from a
+  `title` and `severity` are ever sent
+  `description` is sent but GENERATED from a
   fixed template, so the DB's own description and body text are never mirrored. The
   item's private fields are fingerprinted so a verbatim run of them cannot reappear in
   an outgoing field, the title above all, and every outgoing string is secret-scanned.
 
 Usage:
-  Library; no CLI. `prepare(item, fingerprint_set=None, k=7)` is the gate;
-  `build(item)` builds the payload; `content_hash(payload)` is the canonical hash that
-  the hidden footer carries; `own_private_fingerprints(item, k=7)` is the per-item
+  Library
+  no CLI. `prepare(item, fingerprint_set=None, k=7)` is the gate
+  `build(item)` builds the payload
+  `content_hash(payload)` is the canonical hash that
+  the hidden footer carries
+  `own_private_fingerprints(item, k=7)` is the per-item
   private shingle set.
 
 Inputs:
@@ -31,7 +35,9 @@ Dependencies:
   `issue_sync.redact` (normalisation, fingerprints, the pattern scan).
 
 Cross-references:
-  docs/scripts/payload.md; docs/scripts/redact.md; docs/scripts/issue_sync.md;
+  docs/scripts/payload.md
+  docs/scripts/redact.md
+  docs/scripts/issue_sync.md
   Constitution.md 11.4.300(D), 11.4.10 and 11.4.268. Stated residual: a title that is
   itself exactly a private body sentence is indistinguishable from a restated heading.
 """

@@ -1,12 +1,14 @@
 """Workable-items Issues mirror (anchor 11.4.300). Pure-stdlib plus PyYAML. See docs/manuals/issue_sync_manual.md.
 
-Workable-items Issues mirror (anchor 11.4.300); the package root.
+Workable-items Issues mirror (anchor 11.4.300)
+the package root.
 
 Purpose:
   Names the `issue_sync` package: the default-OFF engine that mirrors workable items
   from the SQLite workable-items DB into the Issues of every declared upstream, and
   that turns tracker-side edits into reviewable proposal files. Importing this module
-  has no side effects and pulls in nothing else; every submodule is imported by the
+  has no side effects and pulls in nothing else
+  every submodule is imported by the
   caller that needs it.
 
 Usage:
@@ -25,9 +27,12 @@ Side-effects:
   None. Importing this module opens no database, reads no config and touches no network.
 
 Dependencies:
-  Python 3 standard library; PyYAML is needed only by `config`.
+  Python 3 standard library
+  PyYAML is needed only by `config`.
 
 Cross-references:
-  docs/manuals/issue_sync_manual.md; docs/scripts/__init__.md;
-  Constitution.md 11.4.300; docs/scripts/issues_sync_pipeline.md.
+  docs/manuals/issue_sync_manual.md
+  docs/scripts/__init__.md
+  Constitution.md 11.4.300
+  docs/scripts/issues_sync_pipeline.md.
 """

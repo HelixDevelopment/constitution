@@ -10,7 +10,9 @@ Purpose:
   means the mechanism is OFF (default-OFF), never an error.
 
 Usage:
-  Library; no CLI. `load(path)` -> `(config, errors)`; `validate(raw)` -> the same pair
+  Library
+  no CLI. `load(path)` -> `(config, errors)`
+  `validate(raw)` -> the same pair
   from an already-parsed mapping. `mode.py` and the CLI both go through this loader, so
   a hook and the engine can never disagree about what a config says.
 
@@ -21,18 +23,24 @@ Inputs:
 
 Outputs:
   The merged config (defaults filled in) plus a list of error strings. `enabled` is a
-  real boolean; `mode` is `dry-run` or `apply`; `interval_hours` is 1..24;
-  `visibility_policy` must be `owning-repo`; `token_vars` holds variable NAMES only.
+  real boolean
+  `mode` is `dry-run` or `apply`
+  `interval_hours` is 1..24
+  `visibility_policy` must be `owning-repo`
+  `token_vars` holds variable NAMES only.
 
 Side-effects:
   Reads one file. Never writes, never contacts a host, never prints.
 
 Dependencies:
-  PyYAML through a private `SafeLoader` subclass; `issue_sync.redact` (a token value
+  PyYAML through a private `SafeLoader` subclass
+  `issue_sync.redact` (a token value
   pasted where a host name belongs is caught).
 
 Cross-references:
-  docs/scripts/config.md; docs/scripts/mode.md; docs/scripts/issue_sync.md;
+  docs/scripts/config.md
+  docs/scripts/mode.md
+  docs/scripts/issue_sync.md
   Constitution.md 11.4.300(A), 11.4.300(H).
 """
 import re

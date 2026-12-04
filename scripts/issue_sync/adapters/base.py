@@ -1,5 +1,6 @@
 """Adapter contract (anchor 11.4.300(C),(G)). Normalised issue: {number, url, title, body, state: open|closed, labels: [str]}.
-Capability flags are per host; a verb whose behaviour is unverified is False and the leg is reported UNCONFIRMED, never in sync.
+Capability flags are per host
+a verb whose behaviour is unverified is False and the leg is reported UNCONFIRMED, never in sync.
 
 Adapter contract and the real HTTPS transport (anchor 11.4.300(C),(G)).
 
@@ -12,14 +13,17 @@ Purpose:
 
 Usage:
   Library, no CLI and no arguments of its own. Construct an adapter with
-  `Adapter(transport, api_base=None, proven=False)`; `proven=True` enables the class's
+  `Adapter(transport, api_base=None, proven=False)`
+  `proven=True` enables the class's
   `write_capabilities`, so only hosts listed in `config/forge/issue_sync_proven.tsv`
   can write. `HttpTransport(token, min_interval=1.0, max_retries=4, timeout=30,
   auth_header=None)` is a callable `(method, url, headers, body) -> (status, headers,
   json)`.
 
 Inputs:
-  A token resolved by variable NAME upstream; an `https://` URL; a JSON-serialisable
+  A token resolved by variable NAME upstream
+  an `https://` URL
+  a JSON-serialisable
   body. `auth_header` lets a provider swap the scheme (GitFlic uses `token`).
 
 Outputs:
@@ -36,7 +40,9 @@ Dependencies:
   Python standard library (`urllib`, `socket`, `email.utils`, `json`).
 
 Cross-references:
-  docs/scripts/base.md; docs/scripts/issue_sync.md; Constitution.md 11.4.300(C),
+  docs/scripts/base.md
+  docs/scripts/issue_sync.md
+  Constitution.md 11.4.300(C),
   11.4.300(G), 11.4.10 and 11.4.289.
 """
 import email.utils
@@ -45,6 +51,7 @@ import socket
 import time
 import urllib.error
 import urllib.request
+from typing import Protocol
 
 KEY_PREFIX = "["  # titles are '[ID] text'
 
@@ -53,6 +60,14 @@ class AdapterError(Exception):
     def __init__(self, code, status=None):
         super().__init__(code)
         self.code, self.status = code, status
+
+
+class _Opener(Protocol):
+    """Anything that can open a prepared request. The transport needs only this, which is why the tests may
+    inject a duck-typed double without a cast: naming `OpenerDirector` here made every fake an incompatible
+    assignment."""
+
+    def open(self, req, timeout=None) -> object: ...
 
 
 class _NoRedirect(urllib.request.HTTPRedirectHandler):
@@ -86,7 +101,7 @@ class HttpTransport:
             self.auth_header = auth_header
         self._token, self.min_interval, self.max_retries, self._sleep, self.timeout = token, min_interval, max_retries, sleep, timeout
         self._last = 0.0
-        self._opener = urllib.request.build_opener(_NoRedirect)
+        self._opener: _Opener = urllib.request.build_opener(_NoRedirect)
 
     def __call__(self, method, url, headers, body):
         if not url.startswith("https://"):
@@ -101,7 +116,7 @@ class HttpTransport:
                 h.update(self.auth_header(self._token))
             if not url.startswith("https://"):     # re-asserted per attempt, immediately before the Request: nothing non-https is ever opened
                 raise AdapterError("non_https_refused")
-            req = urllib.request.Request(url, data=data, method=method, headers=h)   # noqa: S310 - safe: the scheme is asserted https on the line above and again at entry to this call; Request is the only way to carry method+headers together
+            req = urllib.request.Request(url, data=data, method=method, headers=h)
             self._last = time.monotonic()
             try:
                 with self._opener.open(req, timeout=self.timeout) as r:

@@ -6,15 +6,18 @@ Gitea / Forgejo (m3w, Codeberg) issues adapter.
 
 Purpose:
   Builds Gitea's REST requests and normalises its answers. Reads (`can_list`) are
-  proven; every write verb is declared in `write_capabilities` but stays disabled
+  proven
+  every write verb is declared in `write_capabilities` but stays disabled
   unless the host is `proven`, so an unproven Gitea leg is reported UNCONFIRMED
   instead of being called in sync.
 
 Usage:
   Library, no CLI. `registry.make(host, transport_factory)` constructs it from the row
-  in `config/forge/hosts.tsv`; the class is not meant to be instantiated directly by a
+  in `config/forge/hosts.tsv`
+  the class is not meant to be instantiated directly by a
   caller. `repo_info`, `list_issues`, `create_issue`, `update_issue` and `set_state`
-  follow the contract in `adapters/base.py`; `_need(cap)` raises
+  follow the contract in `adapters/base.py`
+  `_need(cap)` raises
   `capability_unverified:<cap>` before a disabled verb can be attempted.
 
 Inputs:
@@ -29,10 +32,13 @@ Side-effects:
   HTTP only, and only through the transport it was given.
 
 Dependencies:
-  `issue_sync.adapters.base`; provider documented at the `api_base` in `hosts.tsv`.
+  `issue_sync.adapters.base`
+  provider documented at the `api_base` in `hosts.tsv`.
 
 Cross-references:
-  docs/scripts/issue_sync.md; docs/scripts/base.md; Constitution.md 11.4.300(C).
+  docs/scripts/issue_sync.md
+  docs/scripts/base.md
+  Constitution.md 11.4.300(C).
 """
 from .base import Adapter, AdapterError
 

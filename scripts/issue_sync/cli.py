@@ -18,7 +18,8 @@ Usage:
   [--target HOST/OWNER/REPO ...] [--db-repo HOST/OWNER/REPO] [--private-corpus FILE ...]
   [--apply] [--only-open] [--limit N] [--json] [--ack-lossy-capture] [--write]
   [--out-dir DIR]`. `--target` and `--owner-repo` are required for every command except
-  `status`. Exit 0 ok, 1 drift/refused/failure, 2 cannot determine (never a pass); a
+  `status`. Exit 0 ok, 1 drift/refused/failure, 2 cannot determine (never a pass)
+  a
   missing or disabled config prints `disabled (default OFF)` and exits 0.
 
 Inputs:
@@ -32,16 +33,21 @@ Outputs:
   the exit code. Never a token value, never an item id beside a reason.
 
 Side-effects:
-  Writes to the tracker only in `apply` mode; writes the `issue_sync_map` table and, in
+  Writes to the tracker only in `apply` mode
+  writes the `issue_sync_map` table and, in
   `pull --write`, proposal files. Reads the DB read-only otherwise.
 
 Dependencies:
   `config`, `credentials`, `redact`, `registry`, `store`, `engine`, `inbound`,
-  `visibility`, `offline_status`, `adapters.*`; PyYAML for the config.
+  `visibility`, `offline_status`, `adapters.*`
+  PyYAML for the config.
 
 Cross-references:
-  docs/scripts/issue_sync.md; docs/scripts/config.md; docs/scripts/engine.md;
-  docs/scripts/visibility.md; Constitution.md 11.4.300, 11.4.293, 11.4.10.
+  docs/scripts/issue_sync.md
+  docs/scripts/config.md
+  docs/scripts/engine.md
+  docs/scripts/visibility.md
+  Constitution.md 11.4.300, 11.4.293, 11.4.10.
 """
 import argparse
 import datetime
@@ -82,7 +88,8 @@ def _transport_factory(token_vars, host):
 
 def _decision_problem(cfg_path, decision):
     """None when `decision` (the config's apply_decision) is an existing, non-empty, git-TRACKED regular file inside the repository that holds the
-    config; else a short reason. A string in a YAML file is not a recorded operator decision."""
+    config
+    else a short reason. A string in a YAML file is not a recorded operator decision."""
     base = os.path.dirname(os.path.abspath(cfg_path))
     try:
         top = subprocess.run(["git", "-C", base, "rev-parse", "--show-toplevel"], capture_output=True, text=True, timeout=30)
@@ -183,7 +190,8 @@ def run(argv, transport_factory=_transport_factory, out=sys.stdout, proven_hosts
         else:
             unroutable += 1
             continue
-        if o is not None and o[1:] == owner_repo[1:]:
+        o_tail = o[1:] if o is not None else None
+        if o_tail is not None and o_tail == owner_repo[1:]:
             routed.append(i)
         else:
             foreign += 1

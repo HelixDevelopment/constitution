@@ -9,7 +9,8 @@ Purpose:
   tool's logic and never any host's behaviour.
 
 Usage:
-  Library, imported by `tests_pipeline/test_pipeline.py` and `prove_pipeline`; no CLI.
+  Library, imported by `tests_pipeline/test_pipeline.py` and `prove_pipeline`
+  no CLI.
   `FakeGH2(*args, **kwargs)` takes `FakeGitHub`'s arguments, and
   `add_human(title, body="", labels=(), assignees=(), comments=(), state="open")`
   plants a human-authored issue and returns its number.
@@ -25,11 +26,14 @@ Side-effects:
   In-memory only.
 
 Dependencies:
-  `issue_sync.tests_support.FakeGitHub`; Python standard library (`re`).
+  `issue_sync.tests_support.FakeGitHub`
+  Python standard library (`re`).
 
 Cross-references:
-  docs/scripts/tests_support_inbound.md; docs/scripts/tests_support.md;
-  docs/scripts/inbound.md; Constitution.md 11.4.289 and 11.4.296.
+  docs/scripts/tests_support_inbound.md
+  docs/scripts/tests_support.md
+  docs/scripts/inbound.md
+  Constitution.md 11.4.289 and 11.4.296.
 """
 import re
 

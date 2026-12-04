@@ -1,8 +1,10 @@
 """Token lookup by variable NAME (anchor 11.4.300; credentials rules of scripts/forge/lib/credentials.sh): process environment first,
 then the operator keys file PARSED (never sourced), refused unless a regular non-symlink file owned by this user with no group/other bits.
-A value is returned to the caller only; nothing here prints, logs or formats a value.
+A value is returned to the caller only
+nothing here prints, logs or formats a value.
 
-Token lookup by variable NAME (anchor 11.4.300; the credentials rules of scripts/forge/lib/credentials.sh).
+Token lookup by variable NAME (anchor 11.4.300
+the credentials rules of scripts/forge/lib/credentials.sh).
 
 Purpose:
   Returns a token to its caller and to nobody else. The process environment is read
@@ -11,7 +13,8 @@ Purpose:
   other permission bits. Nothing in this module prints, logs or formats a value.
 
 Usage:
-  Library; no CLI, no arguments from the command line. `resolve(names, env=None,
+  Library
+  no CLI, no arguments from the command line. `resolve(names, env=None,
   keys_file=None)` -> `(state, name, value)` with `state` in `found | absent |
   invalid`. The keys file defaults to `$FORGE_KEYS_FILE`, else `~/api_keys.sh`.
 
@@ -32,7 +35,8 @@ Dependencies:
   Python standard library only.
 
 Cross-references:
-  docs/scripts/credentials.md (the shell sibling); docs/scripts/issue_sync.md;
+  docs/scripts/credentials.md (the shell sibling)
+  docs/scripts/issue_sync.md
   Constitution.md 11.4.10 and 11.4.300(H).
 """
 import os

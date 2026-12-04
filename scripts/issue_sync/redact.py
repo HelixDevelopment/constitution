@@ -11,7 +11,8 @@ Purpose:
   private text through k-word shingle fingerprints.
 
 Usage:
-  Library; no CLI. `normalise(text)`, `fingerprints(corpus, k=7)`,
+  Library
+  no CLI. `normalise(text)`, `fingerprints(corpus, k=7)`,
   `scan(payload, fingerprint_set=None, k=7)`, and `_words(text)` (the word normaliser
   the private-text comparison shares with `payload`).
 
@@ -31,7 +32,9 @@ Dependencies:
   Python standard library (`hashlib`, `re`, `unicodedata`).
 
 Cross-references:
-  docs/scripts/redact.md; docs/scripts/payload.md; Constitution.md 11.4.300(D),
+  docs/scripts/redact.md
+  docs/scripts/payload.md
+  Constitution.md 11.4.300(D),
   11.4.10 and 11.4.268.
 """
 import hashlib

@@ -6,14 +6,17 @@ Purpose:
   Decides whether an item owned by one repository may be written to a given tracker.
   Only the owning repository's own trackers are allowed -- on any host, matched by
   owner and repository name -- both visibilities must be DETERMINED, and a private item
-  never reaches a public tracker. Undetermined visibility BLOCKS; it never defaults to
+  never reaches a public tracker. Undetermined visibility BLOCKS
+  it never defaults to
   public.
 
 Usage:
-  Library; no CLI. `canonical_repo(url)` -> `(host, owner, repo)` or `None`;
+  Library
+  no CLI. `canonical_repo(url)` -> `(host, owner, repo)` or `None`
   `resolve(probe, repo=None)` -> `public | private | undetermined`;
   `allowed_target(owner_repo, target_repo, owner_vis, target_vis)` -> `(ok, reason)`;
-  `owning_repo(atm_id, sub_projects, db_repo=None)`; `is_third_party(atm_id, prefixes)`.
+  `owning_repo(atm_id, sub_projects, db_repo=None)`
+  `is_third_party(atm_id, prefixes)`.
 
 Inputs:
   Repository URLs in scp-like or URL form (`git@host:org/repo.git`,
@@ -33,7 +36,9 @@ Dependencies:
   Python standard library (`re`).
 
 Cross-references:
-  docs/scripts/visibility.md; docs/scripts/issue_sync.md; docs/scripts/engine.md;
+  docs/scripts/visibility.md
+  docs/scripts/issue_sync.md
+  docs/scripts/engine.md
   Constitution.md 11.4.300(D), 11.4.300(H).
 """
 import re
@@ -74,7 +79,8 @@ def resolve(probe, repo=None):
 def allowed_target(owner_repo, target_repo, owner_vis, target_vis):
     """May an item owned by owner_repo be written to target_repo? Returns (ok, reason).
     Only the owning repository's own trackers (any host mirror of it: same owner/repo name) are allowed; both
-    visibilities must be determined; a private item never reaches a public tracker."""
+    visibilities must be determined
+    a private item never reaches a public tracker."""
     if owner_vis == "undetermined" or target_vis == "undetermined" or owner_vis not in ("public", "private") or target_vis not in ("public", "private"):
         return False, "visibility-undetermined"
     if owner_repo is None or target_repo is None or tuple(owner_repo[1:]) != tuple(target_repo[1:]):

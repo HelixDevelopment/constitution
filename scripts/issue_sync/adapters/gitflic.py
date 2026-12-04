@@ -3,7 +3,8 @@ GET /project/{o}/{p}/issue (HAL page: page/size params, `_embedded.issueModelLis
 There is NO separate close verb: closing is the same PUT /edit with `status.id` CLOSED (cancelled) or COMPLETED, reopening is OPEN.
 Auth is `Authorization: token <t>` (a Bearer header answers 403). Create and edit need `assignedUsers: []` in the body (422 without it).
 Labels are addressed by id on this host, so label writes are NOT used (can_label stays False). Every write verb stays UNCONFIRMED until a
-recorded live create + read-back lists the host in config/forge/issue_sync_proven.tsv; `proven=True` is passed only by a caller holding it."""
+recorded live create + read-back lists the host in config/forge/issue_sync_proven.tsv
+`proven=True` is passed only by a caller holding it."""
 from .base import Adapter, AdapterError
 
 _OPEN = ("OPEN", "IN_PROGRESS")
