@@ -1,7 +1,7 @@
 # Issues_Summary
 
-**Revision:** 14
-**Last modified:** 2026-12-04T00:28:10Z
+**Revision:** 15
+**Last modified:** 2026-12-04T15:00:23Z
 
 Open workable items (current_location = Issues), regenerated from the SQLite single-source-of-truth (§11.4.12).
 
@@ -16,9 +16,9 @@ Open workable items (current_location = Issues), regenerated from the SQLite sin
 | Feature | Queued | 14 |
 | Task | In progress | 21 |
 | Task | Operator-blocked | 2 |
-| Task | Queued | 353 |
+| Task | Queued | 352 |
 | Task | Ready for testing | 15 |
-| **TOTAL** | | **556** |
+| **TOTAL** | | **555** |
 
 ## Items
 
@@ -560,7 +560,6 @@ Open workable items (current_location = Issues), regenerated from the SQLite sin
 | CON-609 | Task | Queued | Medium | Documentation, help and autocompletion for every Constitution command; the command prompts live in this repository | UNSET | UNSET |
 | CON-610 | Feature | Queued | High | Heartbeat as a root mechanism: minimal, event- and callback-driven, still detecting stuck work | UNSET | UNSET |
 | CON-611 | Feature | Queued | High | Detect endless working loops (runs that never complete or complete after days) in every consuming project, before and during execution | UNSET | UNSET |
-| CON-615 | Task | Queued | Medium | Universal storage-safety and never-stuck rules (free-space floors, scratch byte budgets, no full clones in scratch, waiting for background jobs) | UNSET | UNSET |
 | CON-616 | Feature | Queued | Medium | Ship nothing unverified: release quality gate against the union of recent releases, with a coverage matrix | UNSET | UNSET |
 | CON-617 | Feature | Queued | Medium | Release progress document mechanism: one generated, always-current progress document per upcoming release | UNSET | UNSET |
 | CON-618 | Feature | Queued | High | Agent labels print model names only when a switch is on (AGENT_LABEL_MODEL_NAMES, default off) | UNSET | UNSET |

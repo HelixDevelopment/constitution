@@ -2523,5 +2523,36 @@ class open in exactly one member, line 433 (CON-140); the next fix of
 this slice is round 4 of at most 5 and must close that class, not only
 that line. The other ten tests of this item are untouched. Stays
 open.</p>
+<h2
+id="con-615-universal-storage-safety-and-never-stuck-rules-free-space-floors-scratch-byte-budgets-no-full-clones-in-scratch-waiting-for-background-jobs">CON-615
+— Universal storage-safety and never-stuck rules (free-space floors,
+scratch byte budgets, no full clones in scratch, waiting for background
+jobs)</h2>
+<p><strong>Status:</strong> Completed (→ Fixed.md)
+<strong>Type:</strong> Task <strong>Severity:</strong> Medium
+<strong>Created-By:</strong> Conductor</p>
+<p><strong>Reported-Via:</strong> §11.4.202 reporting directive
+<code>task</code> on 2026-12-03T15:17:08Z <strong>Reported-By:</strong>
+Conductor</p>
+<p><strong>What (the report, verbatim):</strong> Sources:
+R-2026-11-08-152018 “keep on following these guidelines so we never get
+trashed or stuck! extend the constitution properly for full reusability”
+and the operator order of the same day on storage root causes. State on
+main: section 12 host-session safety (memory ceiling, thread headroom)
+exists and Constitution.md refers to a section 12.9 free-space minimum;
+the consumer’s own rules (free-space floors per volume, a byte budget
+per scratch area, no full clone or worktree in scratch, wait for
+background jobs and hand back once) live only in the consumer’s
+CLAUDE.md section 1 rule 11 and its host_session_safety library. Needs:
+repository change (project-agnostic text, no consumer paths). Parent /
+links: umbrella CON-600 (consumer Constitution-request backlog,
+docs/requests/constitution_requests.md).</p>
+<p><strong>Affected scope / file-scope manifest:</strong> section 12
+text and carriers, a reusable library, docs.</p>
+<p><strong>Reproduction / context:</strong> No byte-budget or
+no-full-clone rule found on main.</p>
+<p><strong>Acceptance criteria:</strong> The rules are in the root,
+project-agnostic, with a reusable check library and paired mutants; the
+consumer replaces its copy with a pointer.</p>
 </body>
 </html>

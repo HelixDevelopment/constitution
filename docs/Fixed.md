@@ -810,3 +810,28 @@ fixu round 3 (2026-11-06), test_precheck_slicer_red.sh only (review F099-2, F099
 
 fixu round 3 re-review (2026-11-06, docs/qa/fixu_review/review_fixu_r3.md, landed 2026-11-10): F099-2 and F099-3 closed, verdict GO-with-follow-ups, every open finding minor-class (section 11.4.276(G.2)). Follow-ups: CON-140 (F099-4, the parse leg is still a carrier match), CON-141 (F099-5, F099-6, N099-1, N099-3, harness strength), CON-142 (F099-8, N099-2, N099-4, harness SIGTERM leak), CON-143 (F099-7, the C2a FAIL message). Verdict change (F099-7): under the full-suite runner default isolation (no XDG_RUNTIME_DIR, no bus) test_precheck_slicer_red.sh and test_precheck_slicer_c2a_mutants.sh FAIL since ec047648, because the shellcheck leg is now reported BLIND instead of passed by the config echo; the cause is CON-125, and with the bus variables passed through (--env-extra XDG_RUNTIME_DIR --env-extra DBUS_SESSION_BUS_ADDRESS) both PASS. Round count (section 11.4.276(E)(1), N099-6): this slice has used 3 review rounds; the fixer recorded no round-3 convergence assessment. The reviewer's class inventory (review section 6) found the carrier class open in exactly one member, line 433 (CON-140); the next fix of this slice is round 4 of at most 5 and must close that class, not only that line. The other ten tests of this item are untouched. Stays open.
 
+## CON-615 — Universal storage-safety and never-stuck rules (free-space floors, scratch byte budgets, no full clones in scratch, waiting for background jobs)
+
+**Status:** Completed (→ Fixed.md)
+**Type:** Task
+**Severity:** Medium
+**Created-By:** Conductor
+
+**Reported-Via:** §11.4.202 reporting directive `task` on 2026-12-03T15:17:08Z
+**Reported-By:** Conductor
+
+**What (the report, verbatim):**
+Sources: R-2026-11-08-152018 "keep on following these guidelines so we never get trashed or stuck! extend the constitution properly for full reusability" and the operator order of the same day on storage root causes.
+State on main: section 12 host-session safety (memory ceiling, thread headroom) exists and Constitution.md refers to a section 12.9 free-space minimum; the consumer's own rules (free-space floors per volume, a byte budget per scratch area, no full clone or worktree in scratch, wait for background jobs and hand back once) live only in the consumer's CLAUDE.md section 1 rule 11 and its host_session_safety library.
+Needs: repository change (project-agnostic text, no consumer paths).
+Parent / links: umbrella CON-600 (consumer Constitution-request backlog, docs/requests/constitution_requests.md).
+
+**Affected scope / file-scope manifest:**
+section 12 text and carriers, a reusable library, docs.
+
+**Reproduction / context:**
+No byte-budget or no-full-clone rule found on main.
+
+**Acceptance criteria:**
+The rules are in the root, project-agnostic, with a reusable check library and paired mutants; the consumer replaces its copy with a pointer.
+

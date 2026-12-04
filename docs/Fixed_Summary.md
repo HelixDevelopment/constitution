@@ -1,7 +1,7 @@
 # Fixed_Summary
 
-**Revision:** 9
-**Last modified:** 2026-12-03T22:46:12Z
+**Revision:** 10
+**Last modified:** 2026-12-04T15:00:24Z
 
 Closed workable items (current_location = Fixed), regenerated from the SQLite single-source-of-truth (§11.4.53).
 
@@ -12,9 +12,9 @@ Closed workable items (current_location = Fixed), regenerated from the SQLite si
 | Bug | Fixed (→ Fixed.md) | 20 |
 | Bug | Obsolete (→ Fixed.md) | 1 |
 | Feature | Implemented (→ Fixed.md) | 3 |
-| Task | Completed (→ Fixed.md) | 20 |
+| Task | Completed (→ Fixed.md) | 21 |
 | Task | Obsolete (→ Fixed.md) | 2 |
-| **TOTAL** | | **46** |
+| **TOTAL** | | **47** |
 
 ## Items
 
@@ -63,6 +63,7 @@ Closed workable items (current_location = Fixed), regenerated from the SQLite si
 | 41 | High | Implemented (→ Fixed.md) | Feature | — | CON-612 — Convergence program: pre-build and every later delivery step converge in about one run; delivery cycle of 2 to 3 days per deployment | UNSET | UNSET |
 | 42 | Medium | Implemented (→ Fixed.md) | Feature | — | CON-613 — Real-time pull-request and Issue event watch across every supported forge | UNSET | UNSET |
 | 43 | Medium | Implemented (→ Fixed.md) | Feature | — | CON-614 — Toolkit aliases as one system: cluster of Claude Toolkit aliases, Kimi Code and llmctl integration, and honest alias labels | UNSET | UNSET |
-| 44 | — | Completed (→ Fixed.md) | Task | — | CON-630 — Record the duplicate badge tool in the discovery-channel ledger from the verifier seam | UNSET | UNSET |
-| 45 | — | Fixed (→ Fixed.md) | Bug | — | CON-631 — env-read census is still red for two gates after CON-121 was fixed | UNSET | UNSET |
-| 46 | — | Completed (→ Fixed.md) | Task | — | CON-633 — Agent-label switch: the two guide updates lost in the reset are owed (11.4.18 doc sync) | UNSET | UNSET |
+| 44 | Medium | Completed (→ Fixed.md) | Task | — | CON-615 — Universal storage-safety and never-stuck rules (free-space floors, scratch byte budgets, no full clones in scratch, waiting for background jobs) | UNSET | UNSET |
+| 45 | — | Completed (→ Fixed.md) | Task | — | CON-630 — Record the duplicate badge tool in the discovery-channel ledger from the verifier seam | UNSET | UNSET |
+| 46 | — | Fixed (→ Fixed.md) | Bug | — | CON-631 — env-read census is still red for two gates after CON-121 was fixed | UNSET | UNSET |
+| 47 | — | Completed (→ Fixed.md) | Task | — | CON-633 — Agent-label switch: the two guide updates lost in the reset are owed (11.4.18 doc sync) | UNSET | UNSET |

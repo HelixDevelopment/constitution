@@ -7223,38 +7223,6 @@ No anchor or gate on main names endless-loop or non-converging-run detection.
 **Acceptance criteria:**
 A generic detector warns before a run predicted to exceed its budget and fails a run that exceeds it, proven live on a fixture loop and on a real long run, with paired mutants.
 
-## CON-615 — Universal storage-safety and never-stuck rules (free-space floors, scratch byte budgets, no full clones in scratch, waiting for background jobs)
-
-**Status:** In progress
-**Type:** Task
-**Severity:** Medium
-**Created-By:** Conductor
-
-**Reported-Via:** §11.4.202 reporting directive `task` on 2026-12-03T15:17:08Z
-**Reported-By:** Conductor
-
-**What (the report, verbatim):**
-Sources: R-2026-11-08-152018 "keep on following these guidelines so we never get trashed or stuck! extend the constitution properly for full reusability" and the operator order of the same day on storage root causes.
-State on main: section 12 host-session safety (memory ceiling, thread headroom) exists and Constitution.md refers to a section 12.9 free-space minimum; the consumer's own rules (free-space floors per volume, a byte budget per scratch area, no full clone or worktree in scratch, wait for background jobs and hand back once) live only in the consumer's CLAUDE.md section 1 rule 11 and its host_session_safety library.
-Needs: repository change (project-agnostic text, no consumer paths).
-Parent / links: umbrella CON-600 (consumer Constitution-request backlog, docs/requests/constitution_requests.md).
-
-**Affected scope / file-scope manifest:**
-section 12 text and carriers, a reusable library, docs.
-
-**Reproduction / context:**
-No byte-budget or no-full-clone rule found on main.
-
-**Progress (repository side complete, consumer side OWED):**
-1. `Constitution.md` now carries normative **§12.9 Free-space floor, scratch byte budget, no clones in scratch, and one wait** (inserted between §12.6 and §12.10), stating the four rules, declaring every floor/budget as consumer DATA (§11.4.35) or a measured quantity with no universal number, and fixing the dangling `§12.9` citation by defining what §12.9 is. §12.7 / §12.8 remain dangling references outside this item's scope.
-2. `scripts/lib/storage_budget.sh` — project-agnostic library (no project path, home dir or project name) implementing the floor, the byte budget and the no-clone-in-scratch checks with a four-code contract `0 OK / 1 VIOLATED / 2 CONFIG / 3 CANNOT-DETERMINE`, where `3` is never read as satisfied.
-3. `tests/lib/test_storage_budget.sh` — 52 assertions, observed RED before the library existed (`pass=0 fail=1`, then `pass=21 fail=26` against a no-op stub) and GREEN after (`pass=52 fail=0`, exit 0); the no-op mutation still kills the suite (`pass=25 fail=27`), so the assertions are load-bearing.
-4. `docs/scripts/storage_budget.md` — the §11.4.18 companion guide.
-Still owed: the consumer replaces its own CLAUDE.md rule and host_session_safety copy with a pointer; `CM-COVENANT-12-9-PROPAGATION` + `CM-STORAGE-FLOOR-AND-SCRATCH-BUDGET` gate code; registration of those two gates as deferrals in `scripts/gates/gate_ledger_deferrals.tsv`; the §12.9 Table-of-contents entry (the ToC is already stale for §12.11/§12.12); and registering `tests/lib/test_storage_budget.sh` in `config/full_suite_manifest.tsv` so it runs in the full suite.
-
-**Acceptance criteria:**
-The rules are in the root, project-agnostic, with a reusable check library and paired mutants; the consumer replaces its copy with a pointer.
-
 ## CON-616 — Ship nothing unverified: release quality gate against the union of recent releases, with a coverage matrix
 
 **Status:** Queued
