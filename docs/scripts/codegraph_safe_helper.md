@@ -1,7 +1,7 @@
 # codegraph_safe_helper — guide
 
-**Revision:** 1
-**Last modified:** 2026-09-24T19:12:21Z
+**Revision:** 2
+**Last modified:** 2026-12-04T11:45:34Z
 
 Source: `constitution/scripts/codegraph/codegraph_safe_helper.py` (446 lines).
 Citations below are `codegraph_safe_helper.py:<line>`.

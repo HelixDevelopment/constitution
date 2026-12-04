@@ -1,7 +1,7 @@
 # codegraph_mcp_health — guide
 
-**Revision:** 3
-**Last modified:** 2026-10-27T11:40:00Z
+**Revision:** 4
+**Last modified:** 2026-12-04T11:45:33Z
 
 Source: `constitution/scripts/codegraph/codegraph_mcp_health.py` (696 lines), gate wrapper
 `constitution/scripts/gates/cm_codegraph_mcp_health.sh` (65 lines), paired mutation test

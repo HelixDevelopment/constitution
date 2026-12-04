@@ -1,7 +1,7 @@
 # gen_lumenignore.py — guide
 
-**Revision:** 1
-**Last modified:** 2026-09-26T13:36:00Z
+**Revision:** 2
+**Last modified:** 2026-12-04T11:45:37Z
 
 Source: `constitution/scripts/lumen/gen_lumenignore.py` (93 lines).
 Tests: `constitution/scripts/lumen/tests/test_gen_lumenignore.sh` (uses `tests/fake_ollama.py`).

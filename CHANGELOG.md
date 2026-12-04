@@ -262,7 +262,7 @@ helixconstitution-v73.5 is the next candidate; no version tool records it in thi
 4. The §11.4.288 refs above are landed or retired.
 5. The tag name (v73.5 or v74) is an operator choice; the FINAL heading carries no `PROVISIONAL`.
 
-## Unreleased — 2026-11-17 — workable-items engine: one fence-aware definition of an item's own lines; fenced headings and table rows mint no item (CON-456, round 6)
+## helixconstitution-v73.6 — 2026-12-04 — PROVISIONAL pre-release
 
 **Status of this entry: UNRELEASED; PROVISIONAL (§11.4.290), not VERIFIED-DONE; evidence class gate-logic and host-only; not independently reviewed after round 6 (§11.4.142).**
 
@@ -271,7 +271,6 @@ helixconstitution-v73.5 is the next candidate; no version tool records it in thi
 - **Evidence** (`docs/qa/engine_idgrammar_2026_11_17/r6/`): two identical `go test` runs (1134 pass, 0 fail, 6 skip); real-tracker copy FAILS=0; builds byte-equal.
 - **Owed.** Mutants N8, N9, N15, N19, N20 survived the copy-based run (N8 probably equivalent) and six mutants did not compile as written; see the r6 README section 3.
 
-## Unreleased — 2026-11-17 — workable-items engine: body writers patch the stored body in place and change only the lines they own; leaving Operator-blocked removes the block record (CON-456, round 5, structural)
 
 **Status of this entry: UNRELEASED; PROVISIONAL (§11.4.290), not VERIFIED-DONE; evidence class gate-logic and host-only (§11.4.289(C)(2)): host tests, the engine on scratch copies of the tracker database and a class sweep; round 5 (structural, §11.4.276(E)(2)) after a NO-GO review, not yet independently reviewed again (§11.4.142).**
 
@@ -281,7 +280,6 @@ helixconstitution-v73.5 is the next candidate; no version tool records it in thi
 - **Evidence** (`docs/qa/engine_idgrammar_2026_11_17/r5/`, `SHA256SUMS`): two identical `go test` runs (1038 pass, 0 fail, 6 skip); mutants (RM1, RM3, RM4, RM6 and M2 KILLED; OM7 and OM8 recorded equivalent); proseloss 0 bytes lost (main control 314,118); id-grammar sweep LOSS 0 (main control 13); real-tracker copy FAILS=0 (main control 2); gates.
 - **Not changed.** The parser reads `Unblock-Choices` from prose and fenced lines; `update --type` on a closed item is not checked against the Type/Status rule; `sh -n` on the two anchor-wired gates. All pre-existing on main; follow-ups in the evidence README.
 
-## Unreleased — 2026-11-17 — workable-items engine: `update --description`, `block` and `close` keep the engine-written detail lines, `close` removes the block record, the Bug state gates read the operative flags (CON-456, round 4)
 
 **Status of this entry: UNRELEASED; PROVISIONAL (§11.4.290), not VERIFIED-DONE; evidence class gate-logic and host-only (§11.4.289(C)(2)): host tests, the engine on scratch copies of the tracker database and a class sweep; round 4 after a NO-GO review, not yet independently reviewed again (§11.4.142).**
 
@@ -291,7 +289,6 @@ helixconstitution-v73.5 is the next candidate; no version tool records it in thi
 - **Evidence** (`docs/qa/engine_idgrammar_2026_11_17/r4/`, `SHA256SUMS`): see its README for the go test runs, the mutants (reviewer and own), the class sweep and the real-tracker cycles.
 - **Not changed.** The stored description after adoption, a stale block row edited by hand in the database, validate's evidence-path resolution against the working directory and the `Candidate-Duplicate-Of` line on `update --description` are follow-ups (see the evidence README).
 
-## Unreleased — 2026-11-17 — workable-items engine and `report_item.sh`: a Bug report mints again, `obsolete-details` checks its values, `add --prefix` refuses an id counter overflow, `md-to-db` keeps the stored block details (CON-456, round 3)
 
 **Status of this entry: UNRELEASED; PROVISIONAL (§11.4.290), not VERIFIED-DONE; evidence class gate-logic and host-only (§11.4.289(C)(2)): host tests, a real `report_item.sh` run and scratch copies of the tracker database; round 3 after a NO-GO review, not yet independently reviewed again (§11.4.142).**
 
@@ -301,7 +298,6 @@ helixconstitution-v73.5 is the next candidate; no version tool records it in thi
 - **Evidence** (`docs/qa/engine_idgrammar_2026_11_17/r3/`, `SHA256SUMS`): see its README for the go test runs, the mutants, the `report_item.sh` end-to-end runs, the caller scan, the class sweep and the real-tracker cycles.
 - **Not changed.** A Bug minted through `intake-match --apply` has no state records (the same on main). The 279 re-derived descriptions and the 17 cleared `parent_atm_id` values (CON-396) are the same as on main.
 
-## Unreleased — 2026-11-17 — workable-items engine: every item writer and `sync md-to-db` judge the whole item before writing, and `md-to-db` writes both documents in one transaction (CON-456, round 2)
 
 **Status of this entry: UNRELEASED; PROVISIONAL (§11.4.290), not VERIFIED-DONE; evidence class gate-logic and unit (§11.4.289(C)(2)): host tests and scratch copies of the tracker database only; round 2 after a NO-GO review, not yet independently reviewed again (§11.4.142).**
 
@@ -320,7 +316,6 @@ helixconstitution-v73.5 is the next candidate; no version tool records it in thi
 - **Known limits, not changed here.** `md-to-db` re-derives the description column from the body (279 of 491 items change on the first cycle, 0 on the second). `parent_atm_id`, `destination`, `logic_group` and `session_ref` are not carried by the Markdown: the first `md-to-db` clears `parent_atm_id` on 17 items (the sub-tasks of CON-033) on both engines (filing it as its own item is recommended). The sub-task child id `ATM-025-001` still does not round-trip and `subtaskAddCmd` is still not gated (it is not reachable from the command line).
 - **Tracker.** CON-456 is `In progress` (as in round 1), with the round-1 reproduction and investigation records; its description and root cause gain round 2. `repair-bodies` writes the Severity line into the stored bodies of CON-266, CON-267 and CON-268.
 
-## Unreleased — 2026-11-16 — workable-items engine: one id grammar; `add` refuses ids the trackers cannot carry, `validate` and `sync md-to-db` report silent drops (CON-456)
 
 **Status of this entry: UNRELEASED; PROVISIONAL (§11.4.290), not VERIFIED-DONE; evidence class gate-logic and unit (§11.4.289): host tests and scratch copies of the committed tracker database only; not yet independently reviewed (§11.4.142).**
 
@@ -329,7 +324,6 @@ helixconstitution-v73.5 is the next candidate; no version tool records it in thi
 - **Known defect kept and pinned, not fixed.** A sub-task child of a canonical parent (`ATM-025-001`, `subtaskAddCmd`, not dispatched by the command line) does not round-trip; `validate` now reports it (`TestIDGrammar_KnownDefect_CanonicalParentChildID`). The child id grammar is an operator decision. Two status-sync tests moved to the round-trippable parent `BG` (`BG-001`); five fixture ids with a second hyphen (`T026-…`, `T035-…`) became one-hyphen ids.
 - **Tracker.** CON-456 (filed from the CON-435 review) moves to `In progress` with its reproduction and investigation records.
 - **Tests.** Evidence: `docs/qa/engine_idgrammar_2026_11_16/` (`SHA256SUMS`). The GREEN class sweep used the same `repro.sh` command with the fixed engine, three times, with identical table sha256 `6f5b4e3c…`. Of 33 rows, 13 are accepted and each round-trips with `diff` 0; 20 are refused before any write (`add` exit 1, no row; `subtask_child` is not a command-line verb, as before). New `idgrammar_test.go`: the class table through the real CLI, prefix-allocated ids, refusal text, renderer and parser agreement, the validate and md-to-db guards, a golden-FALSE check over every id in `docs/workable_items.db`, and a property test (seed 20261116, 4000 generated ids, 364 accepted, all round-trip). Full engine `go test ./...` ran twice: 423 of 423 top-level PASS, 0 FAIL, identical verdict hash `cae60906…`. Paired mutation run: 22 mutants; 20 KILLED; M13 and M18 survive. Those two make the Fixed tracker use the Issues parser; a probe of 200 000 generated ids found no id on which the two parsers disagree, so they are recorded as equivalent. The mutant runner is kept outside the repository (its name would need an operator-accepted `excluded` row in the full-suite manifest); its results and sha256 are in the evidence directory. On a copy of the real tracker at origin main `3e5e7e7d`, the fixed engine `validate` reports OK for 450 items, `diff` reports in sync, and an `md-to-db` round trip keeps all 450. The fastcycle suites that use the engine (`test_select_sample_r5_regression.sh`, `test_shipped_workable_items_us3_red.sh`, `test_2nd_display_triage_red.sh`), run through the fixture consumer layout of `tests/lib/make_fixture_tracker.sh`, give the same verdict lines on the base tree and on the fixed tree. The one `select_sample` NOT ok (S13: its control mutants change no pair in the fixture data) and the triage suite's missing consumer evidence are present on the base too; they are not caused by this change and are not fixed here. The tracked binaries were rebuilt with go1.26.4 and the recorded flags; the same toolchain reproduces the previous tracked hash `e048a077…` from the base source, so the new hash `c9884871…` is a source change only. `bin/.source.sha256` was re-recorded.
-## Unreleased — 2026-11-17 — Jev S3/S4 round 14 (CON-PENDINGjev1, CON-PENDINGjev6, structural): fixes for the independent review of `9442791d` (NO-GO, R13-B1, R13-F1 to R13-F7, R13-N1 to R13-N3) and the §11.4.291 refinement-note amendment (operator decision (1)); gate-logic evidence only, PROVISIONAL
 **Status of this entry: UNRELEASED; PROVISIONAL (§11.4.290), not VERIFIED-DONE; evidence class gate-logic (§11.4.289(C)(2)), stub llmctl. The code and the §11.4.291 amendment both owe their own independent §11.4.209 review.**
 - Base and ids: the round-13 vehicle is merged (not rebased) onto `main` at `ebd8818c`. `main` holds other items under CON-423 to CON-428, so `main`'s workable-items database is taken and the vehicle's six items are cited by the placeholders CON-PENDINGjev1 to CON-PENDINGjev6 (old CON-423 to CON-428, in that order) until the lander re-mints them through the engine; `docs/qa/jev_s3s4_20261112/round14/landing/vehicle_items_before_merge.md` keeps their rendered text and the mapping.
 - R13-B1 (CON-PENDINGjev6, host-safety): a starter SIGKILLed while its bounded `llmctl start` was in flight left the start running; another process judged the dead starter's intent at once, saw no unit, removed the intent and dropped the set, and the orphaned start then brought the unit up with no set, no lease, no owed stop and no intent. Reproduced first with the reviewer's sweep (`round14/runs/RED_sweep_r13head.txt`, 2 failures at order X with the kill during the start); fixed structurally:
@@ -345,7 +339,6 @@ helixconstitution-v73.5 is the next candidate; no version tool records it in thi
 - Mutants: `docs/qa/jev_s3s4_20261112/round14/mutants.md` (the fixer's M1 to M11, the adopted R01 to R08, the reviewer's V01 to V20 and the census W22 to W36, with every survivor and the argument for it).
 - Evidence: `docs/qa/jev_s3s4_20261112/round14/`.
 
-## Unreleased — 2026-11-16 — pull-request delivery declared for this repository (`config/delivery.conf`, landing guide), §11.4.297(D)(6) author-only reviewer list, and the account-name gate reads SQLite cells, refuses symlinked or misplaced configurations and scans the index and changed path names
 
 **Status of this entry: UNRELEASED; PROVISIONAL (§11.4.290), not VERIFIED-DONE; evidence class gate-logic and unit (§11.4.289(C)(2)); round 3 of the vehicle. The §11.4.297(D)(6) amendment text has NOT had its own independent §11.4.209 review yet.** Items: CON-496, CON-497, CON-498 (placeholders; the lander re-mints them, since main already holds CON-423 to CON-434, which earlier commits of this vehicle cite).
 
@@ -364,7 +357,6 @@ helixconstitution-v73.5 is the next candidate; no version tool records it in thi
 - `config/git_env_class_exemptions.tsv`: three `pinned-fixture` rows for the round-1 evidence tools of this vehicle.
 - Evidence: `docs/qa/pr_delivery_decision_20261116/r3/`.
 
-## Unreleased — 2026-11-16 — Jev S3/S4 round 13 (CON-PENDINGjev1, CON-PENDINGjev6, structural): fixes for the independent review of `c0455825` (NO-GO, R12-B1 to R12-B3, R12-M1 to R12-M3, R12-N1, R12-N2); gate-logic evidence only, PROVISIONAL
 
 - Base: the round-12 vehicle is merged (not rebased) onto `main` at `bbdf4ac1`. Ids CON-PENDINGjev1 to CON-PENDINGjev6 are kept.
 - R12-B1 (CON-PENDINGjev6, the R12-F1 finding): reproduced first with the reviewer's experiment (`round13/runs/repro_r12b1_merged_head.txt`). The consequence is worse than round 12 said: when the starter is killed between its start and its record, the adopted unit runs with no set, no lease and no owed stop (`running=[decide-a] sets={}` after the cleanup). Fixed in `scripts/jev/jev-place.sh` by a START INTENT (`.start_intents[<profile>]`), written in the same registry write as the starting mark and removed only by that start's own record. Adoption skips a profile with an intent, a second start is refused while one exists, and every observation recovers the intent of a dead starter: the set is made constitution-started, or, when no set exists and the unit runs, a constitution-started set with an owed stop is created. `tests/jev/test_s4_round13.sh` R13-1 ships the experiment (RED on the round-12 producer, GREEN at the head) and R13-2 covers the intent on crafted registries. CON-PENDINGjev6 is updated through the engine (reproduced-host-fixture, root-cause-found-with-evidence; In progress).
@@ -374,7 +366,6 @@ helixconstitution-v73.5 is the next candidate; no version tool records it in thi
 - R12-N1, R12-N2: `round12/README.md` now names the first final r12 run (61/1) and corrects the account of R12-F1's crash consequence. The §11.4.291 note in `Constitution.md` (which calls R12-F1 an open window) is NOT edited in this round; that is left as an open question for the operator. `Constitution.md` Revision stays 97 (`main` 96).
 - Mutants: the reviewer's R01 to R08 and RCTRL, CMR1 to CMR4, plus my own F11 to F1B, F15b and CF1 to CF5. Results and the two equivalence arguments (F15, CMR4) are in `round13/mutants.md`.
 
-## Unreleased — 2026-11-16 — Jev S3/S4 round 12 (CON-PENDINGjev1): fixes for the independent review of `a1eeb0d7` (NO-GO, R11-A to R11-G) and the round-12 landing merge; gate-logic evidence only, PROVISIONAL
 
 - Landing: `main` (`09d3ad2f`) is merged into the vehicle. `main` had minted CON-412 to CON-422 for other items, so the five Jev items are minted again through the engine as CON-PENDINGjev1 (Jev S3/S4), CON-PENDINGjev2 (O6-1), CON-PENDINGjev3 (CLOCK-BOOTSTRAP), CON-PENDINGjev4 (MONO-FALLBACK) and CON-PENDINGjev5 (DEPS-LLMCTL-REF) (`docs/qa/jev_s3s4_20261112/round12/landing/`). `docs/Issues.md` and `docs/Issues_Summary.md` are regenerated by the engine. Commit trailers and the frozen evidence of earlier rounds are not rewritten.
 - `Constitution.md` Revision: 97. `main` has 96; the value 98 was set on the vehicle and never landed (review R11-E).
@@ -385,7 +376,6 @@ helixconstitution-v73.5 is the next candidate; no version tool records it in thi
 - R11-F: a three-process model check, `tests/jev/test_s4_round12_mc.sh` R12-10, runs 60 interleavings. In every order a running unit is held or owed a stop, and after the cleanup no unit and no set is left. **Finding R12-F1 (open, not fixed):** in 2 of the 60 orders (`starCA`, `straCA`), a third acquire adopts as operator-started a unit whose set the disposer deleted after a slow start returned and before that start was recorded. The adoption list is pinned as a characterisation row and is NOT claimed as a pass. The §11.4.291 refinement note names it, and it is filed through the engine as CON-PENDINGjev6 (Bug, UNREPRODUCED).
 - Mutants: the reviewer's 13 plus 13 of my own; results and equivalence arguments are in `round12/mutants.md`.
 
-## Unreleased — 2026-11-15 — Jev S3/S4 round 11 (CON-PENDINGjev1): fixes for the independent review of `aaa2b3b0` (NO-GO, R10-1 to R10-4, N-1 to N-3) and the round-11 landing merges; gate-logic evidence only, PROVISIONAL
 
 - Landing (R10-2): `main` was merged three times. On `bcac0882` (commit `45c3769a`) and on `e90d4aea` (commit `f6fced12`) the five Jev items were minted as CON-401 to CON-405 and CON-402 to CON-406; neither landed, because `main` minted those numbers for other items. The third merge (`f67d926c`, commit `d3e9c47c`) took `main`'s database again and minted the five through the engine as CON-412 to CON-416 (read back and replayable: `docs/qa/jev_s3s4_20261112/round11/landing/`) (never landed: `main` then minted CON-412 to CON-422 for other items; round 12 re-minted the five as CON-PENDINGjev1 to CON-PENDINGjev5 on `09d3ad2f`). `docs/Issues.md` and `docs/Issues_Summary.md` are regenerated by `workable-items export`; `diff` reports 381 items in sync. Jev id mentions are moved to CON-412 to CON-416; (round 12 moved them again, to CON-PENDINGjev1 to CON-PENDINGjev5) `main`'s own CON-401 to CON-411 are not touched; commit trailers are not rewritten (mapping note in the landing README).
 - git-env census of `f67d926c` on the merged tree: the canonical scrub line is added to `scripts/jev/jev-place.sh` (it runs `git rev-parse --show-toplevel`) and two Jev tests; seven exemption rows cover hashed Jev evidence copies; `rc` and `ls` are census data extensions. Census PASS (members 639, unscrubbed 0); `tests/test_git_env_class.sh` passed 142, failed 0, skipped 1.
@@ -395,13 +385,11 @@ helixconstitution-v73.5 is the next candidate; no version tool records it in thi
 - N-1: the round-10 census counted 19 lines as call sites; it is 15 call sites, 1 definition and 3 comments (correction in `round10/census.md`). N-2: the round-4 CHANGELOG mapping note pointer was corrected (`45c3769a`). N-3: the three loopback tests fail under the review runner because its guard refuses `curl` (rc 126), not because the network is missing; with `curl` allowed they pass 31/0, 39/0 and 40/0 (`round11/loopback_*.txt`).
 - The §11.4.291 refinement note (Constitution.md, regenerated into `groups/host-and-resource-safety.md` and `constitution_index.yaml`) names the round-11 rule and the limit of the round-11 census.
 
-## Unreleased — 2026-11-15 — Landing merge of `main` (`2031bc05`) into the Jev S3/S4 vehicle; Jev item minted (vehicle database; superseded, see the round-11 landing entry above)
 
 - Merged with no conflict marker and no dropped file: `scripts/post_update_hook.sh` keeps main's CON-314 runner (`trap '' TTIN TTOU` plus `timeout`) with the vehicle's `--default-on`; `scripts/gates/cm_jev_detection.sh` is the vehicle's file with main's `_run` line; CHANGELOG is the date-ordered union; `Constitution.md` Revision 98.
 - Minted through the workable-items engine (PWD = the repository root, `--prefix CON`; the DB is never hand-edited). The round-10 mint gave the ids CON-388 to CON-392 on the vehicle database; that database was not landed, `main` then minted CON-388 to CON-400 for other items, and the round-11 landing re-minted these five on `main`'s database: first on `bcac0882` (ids CON-401 to CON-405, never landed), then on `e90d4aea` (ids CON-402 to CON-406, never landed; `main` had minted CON-401 for the security scripts item), then on `f67d926c`, where `main` had minted CON-402 to CON-411 for other items. The ids below are the ones on `f67d926c`: CON-412 Jev S3/S4 (Task, In progress), CON-413 O6-1 (Bug, UNREPRODUCED / not-started), CON-414 CLOCK-BOOTSTRAP (Bug, UNREPRODUCED / root-cause-unconfirmed), CON-415 MONO-FALLBACK (Task), CON-416 DEPS-LLMCTL-REF (Task). Round 12 re-minted them on `09d3ad2f` as CON-PENDINGjev1 to CON-PENDINGjev5 in the same order (`round12/landing/`). `docs/Issues.md` and `docs/Issues_Summary.md` were NOT regenerated at round 10 (review finding R10-2: the commit said they were); the round-11 landing regenerates them through `workable-items export --no-formats`.
 - Id mapping note: on this vehicle the trailers `Roadmap-Item: CON-PENDING-JEV-CONSTITUTION` (`dc654757`), `CON-299` (rounds 1 to 7 prose, rounds 4 to 7 trailers) and `CON-PENDING-JEV` (rounds 8 to 10) all mean CON-PENDINGjev1. On `main`, CON-299 is the land_vehicle lander. The draft ids `CON-PENDING-O6-1`, `CON-PENDING-CLOCK-BOOTSTRAP`, `CON-PENDING-MONO-FALLBACK` and `CON-PENDING-DEPS-LLMCTL-REF` map to CON-PENDINGjev2 to CON-PENDINGjev5. Commit trailers and the frozen round evidence files are not rewritten; Jev headings in this file and the Jev QA README are.
 
-## Unreleased — 2026-11-15 — Jev S3/S4 round 10 (CON-PENDINGjev1, structural): fixes for the independent review of `911c5b9a` (NO-GO, R9-1 to R9-9); gate-logic evidence only, PROVISIONAL
 
 - R9-1 (host safety): `finish_start_locked` wrote the lease set from a start result with no ownership check, so a lease another session took while the start ran was dropped and a model could be orphaned. One rule now covers every result: `set_view` reads the claim on the writer's mark (pid AND pid start time), the other holders' leases and the other mark, and `rule_sole` lets a result delete or replace a set, or write a mark on it, only when the claim is ours or gone and nobody else holds or marks it; otherwise only this acquire's own lease is dropped and the set is kept, `pending`, for its holders. `finish_stop_locked` uses the same helper. New results `handed` and `failed_kept`; an acquire never re-adopts a set it tried to start. Census of every result-writing site: `docs/qa/jev_s3s4_20261112/round10/census.md`.
 - R9-2 to R9-5: the reviewer survivors R9-10, R9-11, R9-04 and R9-02 are killed (P116, P119, P118, P117) and kept as permanent mutants. R9-6: `age_of` no longer gives a negative age (a monotonic time ahead of the reader falls through to wall time; a future wall `at` is expired), P120. R9-7: `plan_locked` reaps before the gateway write, P121.
@@ -410,7 +398,6 @@ helixconstitution-v73.5 is the next candidate; no version tool records it in thi
 - New suite `tests/jev/test_s4_round10.sh` (P115 to P123): RED 18 failures on `911c5b9a`; GREEN 50 / 0 ×3 (identical normalised verdicts), 52 / 0 with P123. Regression on the round-10 producer: round 9 70 / 0, round 8 47 / 0, round 7 157 / 0, round 6 183 / 0, placement 266 / 0.
 - Mutants: 28 (CTRL, R9-01 to R9-13, M10-01 to M10-14): 26 killed, R9-03 equivalent, CTRL survives (`docs/qa/jev_s3s4_20261112/round10/mutants.md`).
 
-## Unreleased — 2026-11-15 — Jev S3/S4 round 9 (CON-PENDINGjev1, structural): fixes for the independent review of `3bd53782` (NO-GO, R8-1 to R8-8); gate-logic evidence only, PROVISIONAL
 
 - R8-1 (host safety, the class of R7-A in a second place): a stopping mark written when the stops were planned covered several stops run one after another, so a later set's mark aged through the earlier stops and an observer could clear a LIVE stopper's mark. `scripts/jev/jev-place.sh` now writes each mark under the lock immediately before the one bounded `llmctl` call it covers (`stop_turn` / `arm_stop_locked`, the set judged again at its own turn; a stop no longer owed is not run and the reason is logged); `plan_locked` and `release_locked` only list the stops.
 - R8-2: a stop never deletes a set that holds a lease or carries another process's mark (`finish_stop_locked`, ownership by pid and pid start time; the set is kept with `stopped_while_held`). A lease is not aged out while a live mark names its holder, and every registry write of an acquire refreshes the holder's heartbeat; a dead pid is never kept.
@@ -420,7 +407,6 @@ helixconstitution-v73.5 is the next candidate; no version tool records it in thi
 - R8-7: the round-8 shellcheck note is corrected in the round-9 README. R8-8: `Constitution.md` Revision 97. The §11.4.291 refinement note (Constitution.md and `groups/host-and-resource-safety.md`, byte-equal) names round 9 and no longer reads as a claim that the class is closed.
 - Known blocker for the lander: `main` minted CON-299 for another item; this vehicle's rounds 4 to 7 used CON-299 (§11.4.54); `main` is not merged into the vehicle here. (Resolved at landing: the Jev item is CON-PENDINGjev1; see the landing entry.)
 
-## Unreleased — 2026-11-15 — CON-312 installer SIGPIPE under pipefail: no pipe into an early-exit reader at any decision
 
 **Status of this entry: UNRELEASED; PROVISIONAL (§11.4.290), not VERIFIED-DONE; evidence class gate-logic and unit (§11.4.289); independent review round 2 GO-with-follow-ups (`review_installer_sigpipe_r2.md`, sha256 66c4b476a7efa8ff60046fd174c74392f8123528a0679ddf53a1756ec7d95997).**
 
@@ -429,14 +415,12 @@ helixconstitution-v73.5 is the next candidate; no version tool records it in thi
 - New `tests/install/test_sigpipe.sh` (PASS 67 / FAIL 0, 3 of 3 runs); `test_lock.sh` stale-poll race and `test_round8.sh` chaos-loop hardening (the F9 race stays UNREPRODUCED).
 - Evidence: `docs/qa/installer_sigpipe_2026_11_13/`. Squash of vehicle head 2e397cba; the unreviewed intermediate commits are not carried.
 
-## Unreleased — 2026-11-14 — Jev S3/S4 round 8 (CON-PENDINGjev1): fixes for the independent review of `c811d0cd` (NO-GO, R7-A to R7-G); gate-logic evidence only, PROVISIONAL
 
 - R7-A (host safety): `scripts/jev/jev-place.sh` read the clock once at process start, so a starting mark set late in a long acquire carried an old `at` and an observer could clear a LIVE starter's mark (then release its lease and stop the model during its start, or let a second session start another model). `with_lock` now reads the clock after it takes the lock, so every age-bearing field is stamped when it is written. Test-only clock seam `JEV_NOW_FILE` (advanced by the stub llmctl). The round-7 entry's sentence on the mark lifetime held only for a mark set at the start of its acquire.
 - New suite `tests/jev/test_s4_round8.sh` (P91 to P98): the reviewer's two clock probes scaled down (RED 19 failures on `c811d0cd`, GREEN 47 / 0), the advancing-clock rows, and rows killing the reviewer mutants OWN01, OWN02, OWN03, OWN07, OWN10, OWN12 (P95 uses a crafted state, defence in depth).
 - Standing mutants: 110 (round-7 set rebuilt, OWN01 to OWN12, five clock mutants): 106 killed, 4 equivalent, 0 survivors (`docs/qa/jev_s3s4_20261112/round8/mutants.md`).
 - R7-B: the §11.4.291 canon refinement note gains one dated clause (flagged for the independent review; the Revision header is left to the lander), and the FAQ, troubleshooting and governance guide say the mark's age counts from its own `at`. R7-D: a tracked-item draft for O6-1. R7-G: a separate note on the stale llmctl ref in `helix-deps.yaml`. A control-needled census of the stale-clock class found two fail-closed sites outside this item (draft item).
 
-## Unreleased — 2026-11-13 — CON-PENDINGjev1 Jev S3/S4 round 7 (structural, past R_max 5 under the standing operator decision of 2026-11-11): fixes for the independent review of `eb29803b` (NO-GO, NF-1 to NF-3, T6-1, T6-2, observation O6-1, nits N6-a to N6-e)
 
 - Why a round 7: the standing operator decision of 2026-11-11 (rounds past `R_max` = 5 continue until GO, each with a fresh structural fixer and a fresh reviewer) is the §11.4.276(E)(3) decision for this item. Classes first (`docs/qa/jev_s3s4_20261112/round7/inventory.md`: every row of the (C) contract table, every path from a capacity read to `llmctl start`, every place a mark is cleared), then RED, then the fixes.
 - NF-1 (the whole (C) contract table): `scripts/jev/jev-place.sh` checks every row of the canon table, held as data (22 rows), plus llmctl's `measurement.critical_inputs_unreadable`; an absent field, a `null` where a value is required or a wrong type makes the whole answer `undetermined` with the field named, and nothing is started. P72 has one absent and one wrong-type case per field.
@@ -449,7 +433,6 @@ helixconstitution-v73.5 is the next candidate; no version tool records it in thi
 - Found during the round: the new stub comment cited §11.4.277(E) without its llmctl meaning and `test_anchor_renumber_integrity.sh` failed in `run_all` of the first pass A (comment-only fix `f8d36417`); FAQ question 23 said the capacity source is not vendored (dated correction, revision 5); mutant NM02 (the plan's own reap changes the registry after the capacity read) survived the round-7 and round-6 suites and was killed by the placement suite only indirectly, so P89 was added (`735d0069`; its commit message overstates the earlier survival, corrected in the round-7 README); mutant NM05 was first killed by a control row of P75b and was then shown to fail both P75b behaviour rows; mutant NM07 (a failed or refused start tried again by the same acquire) looped and was caught only by the runner's timeout, so P90 was added and every wait on a background `jev-place` in `test_s4_round7.sh` is bounded (`waitb`, `d62b42ac`); mutant NM14 (verdict type check removed) survived because the P72 needle `verdict` also matched a later check, so the per-profile needles now name the contract phrase; mutant CT04 (the contract-table row `host` removed) changed only the reason, so the P72 host cases now require the `host` row named before its first field (`0685ab31`).
 - Evidence (gate-logic class only, stub llmctl, §11.4.289(C)(2); nothing live): RED pass 75 / fail 82 on the round-6 producer, GREEN pass 157 / fail 0 (twice) on the final tree; 93 mutants: 3 equivalent, 90 killed, 0 survivors; both final suite passes clean (`run_all` ran 37, failed 0 in each, tree unchanged, 0 fake key values printed). Pack: `docs/qa/jev_s3s4_20261112/round7/`.
 
-## Unreleased — 2026-11-13 — CON-PENDINGjev1 Jev S3/S4 round 6 (structural, past R_max 5 under the standing operator decision of 2026-11-11): fixes for the independent review of `5a9e72be` (NO-GO, R5-1 to R5-14, nits N5-2 and N5-3, surviving reviewer mutant RM13)
 
 - Why a round 6: the standing operator decision recorded on 2026-11-11 says review rounds past `R_max` = 5 continue until GO, each with a fresh structural fixer and a fresh reviewer; that decision is the §11.4.276(E)(3) operator decision for this item. Class inventory first (`docs/qa/jev_s3s4_20261112/round6/inventory.md`), then RED, then the fixes.
 - R5-1 (no start after a start): after a successful `llmctl start` whose record step cannot take the lease lock, the start loop ends ("lease held, start recorded late", rc 0); a second candidate is started only on a FRESH `llmctl capacity` answer read after the first model is resident, and only when that answer still says `fits` / `fits_with_reduced_threads`; `mark_start_locked` refuses while any set, this process's own included, is starting or stopping.
@@ -463,7 +446,6 @@ helixconstitution-v73.5 is the next candidate; no version tool records it in thi
 - Numbers (gate-logic, hermetic, stub llmctl): RED of the final `test_s4_round6.sh` on the round-5 producer 96 pass / 87 fail; GREEN 183 / 0 in both suite passes; `test_s4_placement.sh` 265 / 0, `test_jev_status_health.sh` 110 / 0, `test_tab_fields.sh` 15 / 0, `test_no_real_tools.sh` 11 / 0, `run_all.sh` 36 suites 0 failed, gate pairs and the four gate mutation tests PASS, in both passes; mutants 29 killed, 2 proven equivalent (RM09, OM13), 0 survivors (`round6/mutants/table.md`); verify-manifest MANIFEST-OK, index fresh PASS, ledger ratchet PASS (394 / 394).
 - Honest boundaries: no session calls `acquire` / `heartbeat` / `release` today; the (D) re-evaluation cadence, the drain before the last stop and the (D)(2) hold window are not built; whether routing through the per-user cache is lease-gated in the claude_toolkit is UNCONFIRMED. No tracked item for the session-side integration was filed in this round (the live tracker was not touched); that is owed to the lander. Every result of this round is gate-logic class (§11.4.289(C)(2)): stub llmctl, stub curl, fixture records; nothing live was captured.
 
-## Unreleased — 2026-11-13 — CON-PENDINGjev1 Jev S3/S4 round 5 (structural, last round of R_max 5): fixes for the independent review of `da7d97da` (NO-GO, R4-1 to R4-5, nits N1 and N2, surviving mutants R4M2 and R4M12)
 
 - Ground truth first (§11.4.276(B)): the llmctl capacity answer was re-derived from the pinned llmctl source (`docs/qa/jev_s3s4_20261112/round5/ground_truth.md`): unit status only `ok` or `degraded`, pressure reasons on every unit, a running profile has verdict `running` and `threads` 0, `measurement.ok:false` means undetermined, exits 75 / 3 / 0. The round-4 stub and producer modelled a shape llmctl never emits.
 - R4-2: the stub `tests/jev/fixtures/bin-place/llmctl` builds the real shape (plus `PLACE_GONE` for a crashed unit); `jev-place.sh` classifies each candidate into one instance state (`ok`, `degraded`, `absent`, `unknown`) judged by its own unit. S4 P1 to P48 against the real-shape stub: RED 205 / 48 on `da7d97da`.
@@ -480,7 +462,6 @@ helixconstitution-v73.5 is the next candidate; no version tool records it in thi
 - R2-7 is still left to the lander (`dc654757` placeholder trailer); every round-5 commit carries `Roadmap-Item: CON-299` (maps to CON-PENDINGjev1).
 - Out of scope, follow-up text in the round-5 README: the class-U rule of the destructive-path guard refused two Writes of the S4 test whose `eval` and sandbox delete sat in different functions (G1; the guard was not changed).
 
-## Unreleased — 2026-11-13 — CON-PENDINGjev1 Jev S3/S4 round 4: fixes for the independent review of `1c9277b9` (NO-GO, R3-1 to R3-4, surviving mutants Y2, Y7, Y11)
 
 - R3-1 `jev-place.sh`: `acquire` evaluates every existing set. A lease-less set this producer started whose unit is not `running`/`active` or whose verdict is not a fit is stopped (bounded), dropped with its cache entry and not restarted by the same acquire; a failed disposal stop keeps `{stop_owed, stop_failed}` and is retried. A set with a live lease, and a set this producer did not start, is never stopped; a reap alone never stops a model (§11.4.291(J)). Tests P33 to P37 (P36 kills Y7).
 - R3-2 `CM-JEV-BOOTSTRAP-IDEMPOTENT` is hermetic: every bootstrap run is `env -i` with a whitelist, a stub-only PATH plus recording refusal guards for network and real tools, `JEV_HOSTED_PROBE=0` and absent `JEV_LLMCTL_BIN` / `JEV_TOOLKIT_BIN`; clause 5 fails on any guard call, and its control needle runs on the same PATH, so a PATH that lets a real tool through is reported blind (rc 2). `bootstrap.sh` honours `JEV_LLMCTL_BIN` / `JEV_TOOLKIT_BIN` (only candidate; non-executable means absent), `cm_jev_detection.sh` honours `JEV_LLMCTL_BIN` in test mode under the temp root. Tests: `tests/jev/test_gate_bootstrap_hermetic.sh` (fake keys and no keys), S3 H12 (kills Y2) and H13, mutations H and I of the gate's mutation test.
@@ -491,7 +472,6 @@ helixconstitution-v73.5 is the next candidate; no version tool records it in thi
 - Final checks: `tests/jev/run_all.sh` ran 34, failed 0 (rc 0, on 7c7ec0c); `test_gate_pairs.sh` PASS with no keys and with fake keys; the four Jev gate mutation tests PASS; `--verify-manifest` MANIFEST-OK (909 rows); gate ledger ratchet PASS (394/394).
 - R2-7 is still left to the lander: `dc654757` carries the placeholder trailer `CON-PENDING-JEV-CONSTITUTION`. It is not re-committed: its trailer stays as written, and the mapping note of round 10 (above) maps the placeholder trailers to the minted id. No history is rewritten. Every round-4 commit carries `Roadmap-Item: CON-299` (maps to CON-PENDINGjev1).
 
-## Unreleased — 2026-11-13 — workable-items engine: `close` and `sync md-to-db` keep `items.created_at` (CON-339), and `restore-created-at` repairs rows the defect rewrote; restore plan for CON-243 and CON-308 as data
 
 **Status of this entry: UNRELEASED; implemented and tested on host fixtures and on copies of committed tracker databases only (gate-logic / unit class, §11.4.289(C)(2)); PROVISIONAL, not VERIFIED-DONE; not yet independently reviewed (§11.4.142). The restore plan was NOT applied to the real tracker; the lander applies it.** Operator decision 2026-11-13 (interactive): add the engine-side restore path now.
 
@@ -509,7 +489,6 @@ helixconstitution-v73.5 is the next candidate; no version tool records it in thi
 
 
 
-## Unreleased — 2026-11-12 — sync every upstream of a project tree, fast-forward only (`scripts/sync/`), wired into `setup.sh` (interactive and non-interactive) and `post_update_hook.sh` (read-only check)
 
 **Status of this entry: UNRELEASED; implemented and tested on host fixtures only (real git against real bare repositories in scratch directories, no network, no forge); not VERIFIED-DONE; pending independent review (CON-PENDING-SYNC-UPSTREAMS). Independent review round 1 of `1752be71`: NO-GO (1 critical, 5 important, 7 minor, 3 nit). Independent review round 2: NO-GO (findings I-1 to I-4, S-1, m-1 to m-5, n-1 to n-6), fixed in round 3 (a structural round, §11.4.276(E)). Independent review round 3: NO-GO (F1, F2, F4, F5, F8, F9 important; F3, F6 minor; F7 nit); the round-4 fixes below (a structural round past `R_max`; rounds continue until GO, operator decision 2026-11-11) were reviewed in round 4: NO-GO (RV4-1 to RV4-9 important, RV4-10 to RV4-15 minor). The round-5 fixes (a structural round by a fresh fixer, §11.4.276(E)) are PROVISIONAL and have not been reviewed yet.** Operator order 2026-11-12 22:26 (relayed): regularly fetch and pull from all upstreams and all submodules recursively, and build that into every first-time init / setup mechanism, with tests of every supported type.
 
@@ -698,7 +677,6 @@ against a forge.
   directories have no retention; `tests/install/test_lock.sh` reclaim race; behaviour against real forges is
   UNCONFIRMED.
 
-## Unreleased — 2026-11-12 — CON-PENDINGjev1 Jev S3/S4 round 3: fixes for the independent review of `c2489197` (NO-GO, R2-1 to R2-7, nits, surviving mutants X1, X6, X7, X16, X19)
 
 - R2-1 `bootstrap.sh`: the stage-3 probe signature is recomputed from the record the stage writes and the stage key is re-stamped, so the second run on a fresh state is a byte-stable no-change (§11.4.281); signature rows use `\x1f`, because `read` collapsed empty TAB fields and silently dropped every local health row (the cause of X1). Tests H10, H11.
 - R2-2 `jev-place.sh`: a failed start whose cleanup stop also fails keeps an owned set (`start_failed`, `stop_failed`); it is never joined or adopted, the stop is retried on the next acquire and on release. Test P27.
@@ -710,7 +688,6 @@ against a forge.
 - R2-7 is left to the lander: `dc654757` carries a placeholder trailer; it is not re-committed, and the round-10 mapping note maps the placeholder trailers to the minted id (no history rewrite).
 - Mutants: 42 (the reviewer's 20, X1 to X19 and X11b, plus 22 new), 41 killed, 1 equivalent (N4, justified). Evidence: `docs/qa/jev_s3s4_20261112/round3/`. All gate-logic class (stub llmctl and curl, §11.4.289(C)(2)); nothing live was re-captured.
 
-## Unreleased — 2026-11-12 — CON-PENDINGjev1 Jev S3/S4 round 2: fixes for the independent review of `dc654757` (NO-GO, F1 to F8 and the surviving mutants RM5, RM11, RM12, RM15)
 
 - F1 `bootstrap.sh`: the stage-3 idempotency key now carries a probe signature (probe outcome per endpoint), so a 402 to 200 or 200 to 402 change re-runs the stage instead of replaying the old record; in-stage probes are memoized per run; the comment that claimed `jev-status.sh` re-probes was false and is replaced.
 - F2 `jev-place.sh`: a failed or timed-out `llmctl stop` (bounded by the start/stop timeout, not the read timeout) keeps the lease set and its stop mark, records `stop_failed {at, rc}`, writes the event `stop_failed` and exits 6; the next release retries.
@@ -722,7 +699,6 @@ against a forge.
 - F7 tests that kill RM5, RM11, RM12 and RM15; F8 docs: no failover is shown live, and re-probing happens on the next bootstrap run.
 - `tests/jev/run_all.sh` fails a test that leaves a fixture server of THIS checkout running (exact argv match, killed by pid); the four tests that leaked are fixed. The process enumeration uses `find`, not a `/proc/[0-9]*` glob, which the full-suite manifest modeller expanded on disk until its step budget ran out.
 
-## Unreleased — 2026-11-12 — CON-PENDINGjev1 Jev S3/S4: honest bootstrap exit codes (2xx-only reachability, exit 5 for "detected, not wired" and "no usable endpoint"), default-on wiring under the operator decision of 2026-11-12, the capacity-gated placement producer `scripts/jev/jev-place.sh`, per-(endpoint, model) calibration and the `jev-status.sh` control view
 
 **Status of this entry: UNRELEASED; implemented and tested on host fixtures; live runs partly shown; not VERIFIED-DONE; independent review pending (CON-PENDINGjev1, In progress; carried as CON-299 on the vehicle).**
 
@@ -748,7 +724,6 @@ against a forge.
 - `llmctl-llama@decide-kev-08b` is left `failed` and `llmctl-onnx@decide-nli` was found `failed`; no `daemon-reload` or `reset-failed` was run.
 - `jev-place.sh` was written before its test (TDD order not kept for the first version; the two later fixes were RED first).
 
-## Unreleased — 2026-11-12 — SonarQube registry authentication (§11.4.184(J), extension): `scripts/sonarqube/registry_login.sh`, called before the compose pull
 
 **Status of this entry: UNRELEASED; implemented and tested on host fixtures only (fake engine, unit-class §11.4.289(C)(2)); PROVISIONAL, not VERIFIED-DONE; Opus round-1 review was NO-GO, this is the round-2 fix set, plus round-3 fixes (no secret expansion under xtrace in `sq_registry_login_auto`, registry-host charset check on plain login, helper-only `DOCKER_AUTH_CONFIG` as SKIP, `verify` loads and masks env-file secrets), round-4 fix: `DOCKER_AUTH_CONFIG` is SKIP only when it parses and holds helper / identity-token entries only, every other shape (not JSON, no `auths`, wrong types, mistyped key, empty, bad base64) is exit 2; round-5 fix (class-level): set-up-but-unusable credentials are exit 2, never SKIP (partial user/password/registry, user with helper-only config, env file loaded yielding nothing usable); classifier rejects tab/newline/CR in host or auth value and never prints a traceback; round-5 extension cycle by delegated safest-choice, user away (review I-1, one extension cycle for that finding only): user and password are validated separately after decoding and on the plain path (empty, whitespace-only or control character is exit 2), kept in arrays instead of tab-joined `IFS` reads, passed as `--username=VALUE`, trailing newline and NUL not lost silently, `--registry` alone is exit 2, and reviewer mutants N1/N7 are adopted into the wiring test; not yet re-reviewed (§11.4.142).**
 
@@ -758,7 +733,6 @@ against a forge.
 - Not done: the `CLAUDE.md`/`AGENTS.md`/`QWEN.md`/`GEMINI.md` compact carriers carry no (J) copy; no real-registry run exists.
 - Full-suite manifest (2026-11-13, CON-411, recurrence of CON-086): the three test files above were committed (ff539dc8) without manifest rows, so `bash scripts/run_full_suite.sh --verify-manifest` on main bd0036bd ended `RESULT: MANIFEST-MISMATCH (3 problem(s); nothing was run)`. Rows regenerated with `--generate-manifest --write` (the row set gains exactly those three rows plus one row for the new mutation test below, 905 rows; the generator also moved three existing rows into sort order, a move only) and the census line with `--sync-guide`. New gate `scripts/gates/cm_full_suite_manifest_complete.sh` (CM-FULL-SUITE-MANIFEST-COMPLETE) runs the runner's `--verify-manifest` with a control needle, is run by `scripts/post_update_hook.sh` step 5b on every pull, and has a paired mutation test; it reports at the pull seam and does not block a commit. Round 2 (the round-1 independent review was NO-GO; PROVISIONAL, independent review of round 2 pending): the gate and its mutation test clear the caller's repository-locating git variables first, so an ambient `GIT_DIR` or `GIT_INDEX_FILE` (a commit hook passes them) can no longer send the needle's `git add`/`commit` into another repository (F8; new sentinel test `tests/test_full_suite_manifest_gate_git_env.sh`, one more manifest row, 906 rows); the gate reads the inspected repository with `git status --porcelain=v1 -z`, never `git diff --quiet`, which rewrote the index of a stat-dirty repository even with `--no-optional-locks` (F9, found in this round's draft); a runner refusal of the committed manifest (duplicated row, wrong column count) is FAIL with the runner's own words (F1); HEAD is judged through a clean export with HEAD's own runner, uncommitted changes only give a NOTE (F3); the control needle covers missing row, stale row, unaccepted excluded set, stale guide block and a duplicated row (F5). The same ambient-variable class was probed in `cm_agent_type_label.sh` (writes commits into the repository `GIT_DIR` names) and in the seed block of `cm_anchor_record_complete.sh`; reported, not changed here. Evidence: `docs/qa/manifest_sonarqube_2026_11_13/` and its `round2/`.
 
-## Unreleased — 2026-11-11 — v73.4 release-tooling review follow-ups CON-227 to CON-234: surviving mutants killed, derive_release_facts fails closed, gitea exit 3 split, renderer refuses unrendered status/severity values, waiver and FINAL-QA wording
 
 **Status of this entry: UNRELEASED; implemented and tested on host fixtures only; no independent review yet; not PROVISIONAL-DONE and not VERIFIED-DONE (§11.4.290).** Vehicle `vehicle/fix227` on `24bdca78`. Evidence: `docs/qa/con227_234_2026_11_11/` (RED on the unfixed scripts of `24bdca78` and on the reviewer mutants, GREEN on this vehicle, the mutation run, the n-1 recount).
 
@@ -786,7 +760,6 @@ against a forge.
 - Nothing was pushed, tagged or released. The full suite was not run (host load).
 
 
-## Unreleased — 2026-11-11 — v73.4 release preparation: the CM-KILLPG-PGID-GUARD regression fixed (7 unguarded sites on `fc57ad0c`), the PROVISIONAL Version-badge rule made case-insensitive, and a mechanical, resumable release cut (`scripts/release/`)
 
 **Status of this entry: UNRELEASED; implemented and tested on host fixtures only; not VERIFIED-DONE (CON-226, Ready for testing, PROVISIONAL-DONE per §11.4.290).** Independent review of `ec58c0ae` (2026-11-11): GO-with-follow-ups, 0 critical, 0 important, 9 minor, 5 nit (`docs/qa/review_rel734c_2026_11_11.md`); follow-ups CON-227 to CON-234. Landed on `main` by merging `main` `72a4bebb` into the vehicle; at landing one new process-group signal text site from `main` (`scripts/validation/test_enumerate_decision_mutants_r2_regression.sh:94`, a mutant replacement string) got the audited `# killpg-gate:allow` marker. Built on vehicle `vehicle/rel734` from `main` at `fc57ad0c`, after the independent review of the first v73.4 release commit (`e3a55a44`, NO-GO: I-1 to I-4).
 
@@ -801,7 +774,6 @@ against a forge.
 - `gh` and `glab` are stubs in the release tests (unit class, §11.4.289(C)); no real platform release has been made with the script.
 - The two vehicle commits carry no `Roadmap-Item:` trailer and no item was registered before the work (review m-8, §11.4.293(A)); they were not rewritten (§11.4.113). The item CON-226 was registered at landing and the landing merge commit carries `Roadmap-Item: CON-226`.
 
-## Unreleased — 2026-11-07 — ATM-1809 follow-ups of audit 2 of §11.4.297 / §11.4.298 (head `4076904d`, verdict GO-with-follow-ups): text pins in both anchor-wired gates, the account-name gate's look-alike, filler, NUL and empty-list gaps closed, and four wording fixes (the `generated-regeneration` reading stated as an interpretation, the two admitted waits, one open pull request per task id at a time, the reviewer refusal and the kept submodule branch)
 
 **Status of this entry: UNRELEASED; implemented on host evidence only; not VERIFIED-DONE; not accepted.** No tag exists for it. A follow-up series on top of `4076904d` (the head of the §11.4.297 / §11.4.298 pull request), prepared in a scratch clone with no remote (nothing was pushed from it), then applied with `git am --3way` on upstream `main` `d374d535` (the merge of PR 5, whose tree is the tree of `4076904d`: every applied commit has the tree of its scratch commit, the tip tree is `ab48aa1f`, no conflict) on branch `task/ATM-1809-pr-delivery-audit2-followups`, and delivered by the pull request of that branch. Its five content commits are the stable keys by subject: the account-name gate (F7), the `generated-regeneration` interpretation (F10), the two admitted waits (F11), the wording residuals (F12), the text pins (F1); this entry is the sixth. Later commits fix the blocking findings of audit 3 (`e3a7e6b7` B1; `a9784ca7` and `09e5c2a2` B2) and of its re-audit (`adbdd013` R1, with `78bd4adb` for its minor finding BW1), and two bring this entry up to date (`4738d01d` and the commit that carries this sentence). Driver: independent audit 2 of `4076904d` (2026-11-07), verdict GO-with-follow-ups; its minor-class findings in the head are F1, F7, F10, F11 and F12 (its F2 to F6, F8 and F9 lie outside this repository, F13 in the pull-request body). **No independent review of this series had run when this entry was first written. An independent audit of the applied series (audit 3, head `e0046ef6`, 2026-11-07 UTC) returned NO-GO with two blocking findings, B1 and B2, fixed by `e3a7e6b7`, `a9784ca7` and `09e5c2a2` (see "Audit 3" below). A re-audit of `4738d01d` returned NO-GO with one blocking finding, R1, fixed by `adbdd013`. The head that is merged is audited again before the merge; that GO and its findings are recorded in the delivering pull request, not here.**
 
@@ -847,7 +819,6 @@ against a forge.
 - Host evidence only. The delivering pull request, its self-review, its CI flag and its merge are recorded on the platform and in the consuming project's evidence, not in this entry; the merge read-back and the pushes to the mirrors happen after this text is fixed and are not claimed here.
 - The skeleton still over-reports short accounts that hold an i or an l, because i and l match each other: FAIL lines over the corpus, `d374d535` / now, for an account of the letters l and i: 0 / 296 (roman numerals, labels of a letter and a digit, contractions); l and o: 2 / 47; i and o: 42 / 48. This is the safe direction stated in the gate's honest boundary; a consumer with such an account would see a red gate.
 
-## Unreleased — 2026-11-07 — §11.4.297 pull-request delivery (a declared mode: one task branch and one pull request per task id, configured reviewers requested and read back and never named in the constitution, a self-review and merge by the author agent unless a human merge gate is configured, landing only by fast-forward or merge commit, read back and retired, evidence resolvable from the head tree, submodule pull request before the pin bump with mirror parity read back, enforcement words) with the explicit reconciliation with §11.4.288; and §11.4.298 release gate per product (a full LIVE run of every existing test on connected target hardware of the product before any deployment or tag, a closed four-value gate state)
 
 **Status of this entry: UNRELEASED; implemented on host evidence only; not VERIFIED-DONE; not accepted.** No tag exists for it. Prepared in a scratch clone (shared object store, every push URL set to `dead://`) on branch `task/ATM-1809-pr-delivery-rules` from upstream `main` `6dd9eca4` (merge of PR 3); two content commits (`c87745de` §11.4.297, `2d783401` §11.4.298), the entry (`3220f22d`), two commits that fix the findings of an independent audit (`c0ab2055` canon and wired gates, `78269020` account-name gate), the merge of the moved upstream `main` `e5fed962` (PR 4; `50c602fe`) and this update of the entry; nothing was pushed. The commit ids are those of the scratch branch and change if the series is applied elsewhere; the subjects are the stable keys. **An independent audit of `3220f22d` returned NO-GO; its findings and their fixes are listed under "Audit fixes" below. The fixed tip has not been audited again.** (Pointer added by the follow-up entry above: that sentence and "nothing was pushed" are corrected there; audit 2 of `4076904d` ran on 2026-11-07, verdict GO-with-follow-ups.) Drivers, each relayed by the conductor of a consuming project on 2026-11-07, identifiers UNCONFIRMED: (1) an operator order: every pull-request rule that project had adopted at project level is carried into the root constitution, fully decoupled and reusable, except the account names of assignees and reviewers; (2) an operator rule: the agent that creates a pull request self-reviews it (real review comments in the pull request) and then merges it, the reviewer account names staying project configuration; (3) an operator note (17:13): an image or build is deployed or tagged only after full deterministic LIVE testing on connected target hardware and a proven no-worse comparison, per product, a product without hardware or baseline being BLOCKED. The consuming project's recorded conflict between its pull-request delivery decision and §11.4.288 (its precedence register calls it C-19) is the conflict §11.4.297(A) resolves.
 
@@ -902,7 +873,6 @@ against a forge.
 - Found and not changed (outside this change): the existing `cm_github_issues_source_anchor_wired_mutation_test.sh` ends `ERROR (unparsed_fail_signal)` under the full-suite runner at base `6dd9eca4` (its label "control needle fails" is read as a fail signal although the test exits 0); the new mutation tests avoid that word. The README facts "Shell scripts 924" and the index-freshness sha `aecd9948…` were already stale at base and are left as they were.
 - That no other change takes §11.4.297, §11.4.298 or `OWED-GATE-182` to `OWED-GATE-185` before this one lands is UNCONFIRMED.
 
-## Unreleased — 2026-11-07 — ATM-1809 hardening of the work-to-track guard test after the review of PR 3: TMPDIR is resolved to an existing physical directory (relative, missing and unusable values handled), the hook's track derivation from the cwd is covered, and every refusal of the suite names its own cause
 
 **Status of this entry: UNRELEASED; implemented on host evidence only; not VERIFIED-DONE; not accepted.** No tag exists for it. Prepared in a scratch clone (every push URL set to `dead://`) on branch `task/ATM-1809-guard-test-hardening-2` from upstream `main` `6dd9eca4` (the merge of PR 3; `gh pr view 3`: MERGED 2026-11-07T10:53:09Z by the operator's account, 0 reviews, no review request); one code commit plus this entry; the worker pushed nothing. The commit ids are those of the scratch branch and change if the series is applied elsewhere; the subject is the stable key. **No independent review of this change has run.** Driver: the independent read-only review of PR 3 (`/mnt/track4/t1_review_prs_20261107/REVIEW.md`, findings F1 to F4; its F5 is the first correction below).
 
@@ -941,7 +911,6 @@ against a forge.
 - The consumer's launcher still exports a TMPDIR under `/mnt/track<N>`; the suite no longer depends on it, the launcher is out of this repository.
 
 
-## Unreleased — 2026-11-07 — ATM-1809 hermetic test of the work-to-track guard: `test_guard_work_track_binding.sh` no longer fails two ALLOW cases when TMPDIR sits under `/mnt/track<N>`, and refuses to run when its fixture premise is false
 
 **Status of this entry: UNRELEASED; implemented on host evidence only; not VERIFIED-DONE; not accepted.** No tag exists for it. Prepared in a scratch clone (shared object store, every push URL set to `dead://`) on branch `task/ATM-1809-guard-test-tmpdir` from upstream `main` `85281b59` (merge of PR 2); one code commit (`b4de1298`) plus this entry; nothing was pushed. The commit ids are those of the scratch branch and change if the series is applied elsewhere; the subject is the stable key. **No independent review of this change has run.** Driver: the consuming repository's pre-build run r11 (2026-11-06) exported a TMPDIR under `/mnt/track4/` and the suite below reported 43 PASS, 2 FAIL while the hook behaved as designed.
 
@@ -967,7 +936,6 @@ against a forge.
 - Stale text seen and left alone: `docs/scripts/guard-work-track-binding.md` still says "34 cases" (the suite has 45), and `progressive/EVIDENCE/PREFLIGHT_MANIFEST.json` holds a sha256 for this test (`f04e0e85...`) that already differed from the file at base (`210014a2...`); no script in this repository reads that manifest entry, and it was not touched.
 - The consumer's launcher still exports a TMPDIR under `/mnt/track<N>`; this change makes the suite independent of it and does not alter the launcher (out of this repository).
 
-## Unreleased — 2026-11-06 — ATM-1809 follow-ups of the two gate fixes (review round 2, non-blocking): CM-KILLPG-PGID-GUARD no longer ends in SKIP for a symlinked or prune-named root, lists only real exclusions, and has its would-scan gap covered; CM-MULTITRACK-ENGINE-IN-CONSTITUTION reads env's split-string forms and prints a python error as one line; the two SQLite sidecars that an Auto-commit put in the tree are removed and ignored
 
 **Status of this entry: UNRELEASED; implemented on host evidence only; not VERIFIED-DONE; not accepted.** No tag exists for it. Prepared in a scratch clone (shared object store, every push URL set to `dead://`) on branch `task/ATM-1809-gate-followups` from upstream `main` `44a04d43`; one commit per finding; nothing was pushed. The findings are the non-blocking follow-ups of independent review round 2 of the gate fixes landed by PR 1 (merge `a462a257`), as relayed by the conductor; the review text is not in this repository (UNCONFIRMED: its exact wording and verdict). The commit ids below are those of the scratch branch and change when the series is applied elsewhere; the subjects are the stable key. No independent review of this change has run.
 
@@ -997,7 +965,6 @@ against a forge.
 - Behaviour change to announce: a scan root that a prune list matches, and a symlinked root, used to end in SKIP (exit 0) and now give exit 2 and a scan. A consumer whose checkout directory is named like a default entry (`build`, `out`, `dist`, `vendor`, ...) was getting an unread SKIP and now gets exit 2. UNCONFIRMED: whether any consumer is in that case.
 - Still as before and out of this change (listed in the previous entry): `--exclude --quiet` takes `--quiet` as the value; `python2` still matches `python[0-9]`; `KILLPG_GUARD_EXCLUDE` and `KILLPG_GUARD_EXT` (test-mode overrides) iterate their words unquoted; the pre-check pack constants (`check_affected_gates`, `check_touched_gate_mutations`). The previous entry's line "round 2 review is pending" is superseded by the review that produced these follow-ups.
 
-## Unreleased — 2026-11-06 — gate fixes for two consumer reds: CM-MULTITRACK-ENGINE-IN-CONSTITUTION reads a python-declaring engine script with python's own grammar; CM-KILLPG-PGID-GUARD gets an explicit, printed `--exclude` flag
 
 **Status of this entry: UNRELEASED; implemented on host evidence only; not VERIFIED-DONE; not accepted.** No tag exists for it. **Independent review round 1 (Opus, xhigh) on `bdc3ac430b01..055890524306` returned NO-GO** (1 HIGH, 2 MEDIUM, 1 LOW-MEDIUM, 2 LOW, 1 INFO); findings 1 to 6 are addressed by the commits `a968ac806` (killpg gate) and `627eb9678` (engine gate) below, finding 7 is recorded under UNCONFIRMED; **round 2 review is pending** and no GO exists. Prepared in a scratch clone at `b939266a13a3` (the pin of the consuming repository) and re-applied on upstream `main` `bdc3ac430b01`; the two code commits apply cleanly on both bases and produce the same gate verdicts on both. Driver: the consuming repository's pre-build run r10 (2026-11-06) failed the rows `CM-MULTITRACK-ENGINE-IN-CONSTITUTION` and `CM-KILLPG-PGID-GUARD`, and both causes sit in the gates shipped here.
 
@@ -1032,7 +999,6 @@ against a forge.
 - A consumer that left a tree out through `KILLPG_GUARD_EXCLUDE` must move to `--exclude`; the variable is ignored outside test mode, as before.
 - UNCONFIRMED: whether a tracker item (CON-nnn) is to be registered for this change.
 
-## Unreleased — 2026-11-05 — §11.4.296 GitHub Issues are a source of workable items (the issues assigned to a declared account are imported on a declared interval, one tracker item per issue, re-checked by content hash, answered by a guarded status write-back and proven by a fail-closed gate; GitHub to tracker only)
 
 **Status of this entry: UNRELEASED; the change is PROVISIONAL-DONE (§11.4.290 labelling), not VERIFIED-DONE.** No tag exists for it. It was prepared in a scratch copy of the constitution at `cb31e32a1a06` (the pin of the consuming repository) by worker GH-RULES of effort BG-20261105-GITHUB-ISSUES-SYNC, on the operator order of 2026-11-05 22:18 +05 and the scope ruling of 22:24 +05 (quoted in the anchor). The push to the remotes and the move of the consuming repository's gitlink are separate steps that the conductor makes.
 
@@ -1062,7 +1028,6 @@ against a forge.
 - The item-level gate `CM-GITHUB-ISSUES-SYNC-EVIDENCE` is a deferral, implemented by the consuming project (`scripts/testing/gate_github_issues_sync.sh` of that project proves the rule from a snapshot, a read-only copy of the tracker and run records); this constitution does not claim it.
 - No independent §11.4.209 review has run on this change.
 
-## Unreleased — 2026-11-05 — CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT: frozen-evidence exclusion list (CON-043); baseline 64 -> 0 entries
 
 **Status: UNRELEASED, PROVISIONAL-DONE (§11.4.290), not VERIFIED-DONE; independent review round 2 of max 5: GO-with-follow-ups (§11.4.276(G)), follow-ups CON-049 to CON-053.** The 64 baseline entries were the whole content of 3 archived P1 RED-evidence files in the llmctl submodule (`n_tests.py` 29, `test_d16_d32.py` 20, `test_defects_d01_d15.py` 15). New `config/oracle_frozen_evidence_exclusions.tsv` (TAB: literal path, class from the closed set `frozen-red-evidence`, git blob id as the file's owning repository computes it, reason; required header `# ceiling: N`, currently 3) and a gate change: a listed file whose current blob id equals the recorded one is not scanned; any other state VOIDS the entry (file scanned again and the gate FAILs, even with baseline slack); globs, absolute or `..` paths, unknown classes, bad blob ids, duplicates, a missing ceiling are BLIND (rc 2); more entries than the ceiling FAILs; `--strict` ignores the list; the verdict line gains `excluded=`, `voided=`, `exclusion_entries=`. `config/oracle_ratchet_baseline.txt` now holds 0 entries. New `tests/gates/test_oracle_frozen_exclusions.sh` (paired mutations, plus a part B that proves on the real tree that no runner executes the 3 files). Not changed: the frozen files, the llmctl submodule.
 
@@ -1070,11 +1035,9 @@ Fix round 2 (independent review round 1 NO-GO, §11.4.276(G)): the RED step of `
 
 Fix round 2b (commit f8a45db): an explicit or default `--exclusions` path that is not a regular file (a missing path, a directory, a FIFO, a dangling symlink, `/dev/null`) now means "no list" instead of BLIND, so `--exclusions /dev/null` is the documented way to scan without exclusions (the control used by the RED proof: FAIL, ratchet total=64). This only disables exclusions, so the gate scans more files, never fewer; a symlink to the real list is followed. The reviewer confirmed it on the real tree for every non-regular shape. Diagnosis of a typo'd explicit path is tracked as CON-052.
 
-## Unreleased — 2026-11-04 — extension-engine ownership redesign, WAVE 1: wiring ledger library, per-root reference file, inventory/adopt/backup/rollback (foundation only; not wired)
 
 **Status: UNRELEASED, PROVISIONAL-DONE (§11.4.290), not VERIFIED-DONE; no independent review yet.** New `scripts/constitution_ext/wiring_ledger.py` (standard library only) implements design sections 5.1 to 5.3 and 9: tracked ledger `.constitution/wiring.json`, locally HMAC-signed `extensions.state/wiring.local.json` (reusing the engine's per-checkout key), ownership classification (`ours` / `diverged` / `other-checkout` / `consumer-owned` / `absent`) by root binding plus fingerprint, `record` / `forget` / `rebind`, read-only `inventory`, `adopt` (adopts nothing unless `--adopt all-matching` or `--only`, decision D6), `backup` with a signed manifest and `rollback`, and the flock-protected reference file `extensions/_installed/<id>.refs` (decision D5). NOT yet called by the installer, post-update hook or `ext_engine.py` (later waves); no shipped behaviour changes. Tests: `tests/extensions/test_wiring_ledger.sh` (real files, links, flock contention, scratch HOME) and paired mutations `test_wiring_ledger_mutations.sh`; guide section added to `docs/guides/extensions_guide.md`.
 
-## Unreleased — 2026-11-04 — workable-items engine: reproduction and investigation state columns (schema v8), `states import` / `states freeze`, validator and render support (the engine side of §11.4.294(A), (C), (D), (F), (H))
 
 **Status of this entry: UNRELEASED; the change is PROVISIONAL-DONE (§11.4.290 labelling), not VERIFIED-DONE.** No tag exists for it. It was prepared in a scratch clone (patch `constitution_workable_items_states.patch`, 21 files) and landed here as its own commit on top of the §11.4.294 / §11.4.295 anchors commit, on the upstream `main` tip `820a902`; the push to the remotes is a separate step. Host evidence only: no consumer database was opened by this landing, and the consumer's own tracker database is still at schema v7 until the new binary first opens it.
 
@@ -1100,7 +1063,6 @@ Fix round 2b (commit f8a45db): an explicit or default `--exclusions` path that i
 - The defaults stay `UNSET`; no item was assessed; the closure gate stays unarmed; the tracker mirror (§11.4.294(I)) and the derived-document columns (§11.4.294(H)) are consumer work (OWED-GATE-178 / OWED-GATE-179).
 - No independent §11.4.209 review has run on this change.
 
-## Unreleased — 2026-11-03 — §11.4.295 substitute app, same verdict (a geo-restricted content test is recorded as GEO_RESTRICTED and re-run with a substitute app under the same pass/fail criteria)
 
 **Status of this entry: UNRELEASED; the change is PROVISIONAL-DONE (§11.4.290 labelling), not VERIFIED-DONE.** No tag exists for it. It was prepared in a scratch clone of the constitution (branch `t1-const-text-20261103`) on top of the §11.4.294 change of the same scratch clone, then landed on the upstream `main` tip `820a902` together with it (branch `t1-landing-20261104`); the push to the remotes is a separate step. The rule is implemented and wired at the canon level (anchor, four carriers, index, groups, progressive split, gate, mutation test, propagation wrappers, seam binding, post-update hook); the item-level seam is the registered deferral `OWED-GATE-180`. The anchor number is the next free number after §11.4.294 in the scratch tree and is UNCONFIRMED against a concurrent landing elsewhere. No independent §11.4.209 review has run on this change yet.
 
@@ -1145,7 +1107,6 @@ All commands ran from the constitution root of the scratch clone, on the staged 
 - The gate proves the RULE is present, complete and wired; it does not prove that any test probes first, that any substitute chain is declared, that the criteria hashes are equal or that a substituted run exercised the same platform path (OWED-GATE-180).
 - The control probe bounds, and does not eliminate, the chance that a refusal is a defect rather than a region rule (§11.4.118).
 
-## Unreleased — 2026-11-03 — §11.4.294 reproduction and investigation states as workable-item fields (two closed vocabularies, lifecycle transition gates, reopen on a regressed reproduction, derived documents and the tracker mirror quote the parent item)
 
 **Status of this entry: UNRELEASED; the change is PROVISIONAL-DONE (§11.4.290 labelling), not VERIFIED-DONE.** No tag exists for it. It was prepared in a scratch clone of the constitution (branch `t1-const-text-20261103`) on top of the §11.4.293 commit `c5f51cb5`, then landed on the upstream `main` tip `820a902` (the v73.3 content, the speckit-bridge N1-N5 follow-up, the baseline_replay trusted-parent work, the runner-canon fixes and the deterministic full-suite runner; the 3-way overlap was `CHANGELOG.md` and `README.md` (the badge row, regenerated, against the earlier upstream tip; a different `README.md` line against the full-suite runner commit, merged without conflict), and no anchor, group or generated file moved upstream) in a second scratch clone (branch `t1-landing-20261104`); the push to the remotes is a separate step. The rule is implemented and wired at the canon level (anchor, four carriers, index, groups, progressive split, item template, both workable-item skills, gate, mutation test, propagation wrappers, seam binding, post-update hook); the three item-level seams are the registered deferrals `OWED-GATE-177`, `OWED-GATE-178` and `OWED-GATE-179`. The anchor number is the next free number in the scratch tree (no `11.4.294` in `main`, in the remote-tracking `remote_main` or in this tree before the change); it is UNCONFIRMED against a concurrent landing elsewhere. No independent §11.4.209 review has run on this change yet.
 
@@ -1236,7 +1197,6 @@ All commands ran from the constitution root of the scratch clone, on the staged 
 - Pending review and not part of this release: vehicle `agentlabel` (`fd34b84`), the `atm1220` carry, and the `atm1217` replacement (in progress).
 - Carried from v73.2: oracle baseline debt (321 functions in 19 own-org submodule files), extension engine ownership redesign D1-D6, `wave-dpctf` / `video-quality-mcp` licence ask.
 
-## Unreleased — 2026-10-15 — Agent-type label definitions T<N>-<branch>-<model>-<effort> (§11.4.182 / §11.4.231(F) extension, BG-20261015-0022)
 
 - **Extension, not a new anchor (§11.4.227):** §11.4.182 EXTENSION clause (8) and §11.4.231 clause (F.5) (Constitution.md + CLAUDE/AGENTS/QWEN/GEMINI.md, byte-identical lockstep) - the work-stream label is baked into the generated agent TYPE name so track/branch/model/effort show in the agents list, and the definition SETS model and effort (corrected 2026-11-03: an Agent call's own `model` / `effort` parameters override the frontmatter, so the definition does not enforce them; the hook flags a call whose parameters differ from the type name).
 - **Tooling:** `scripts/multitrack/gen_agent_label_defs.sh` (deterministic, idempotent, refuses to overwrite hand-made/hand-edited files, `--check`/`--dry-run`/`--classify`), `agent_label_colors.tsv` (data), `agent_label_frontmatter_check.py` (strict independent validator), `install_agent_label_defs.sh` (tracks from `config/multitrack/<host>.yaml` + current checkout; prunes only stale generated files), wired into `scripts/post_update_hook.sh` (STEP 4f, every pull, DRY-RUN by default, writes only with `AGENT_LABEL_DEFS_AUTOWIRE=apply`, non-fatal).
@@ -1297,7 +1257,6 @@ All commands ran from the constitution root of the scratch clone, on the staged 
 - Deferred to v73.3: extension engine ownership redesign D1-D6; oracle annotations for the 321 submodule functions; refresh of the deployed destructive-path guard copy; `wave-dpctf` / `video-quality-mcp` licence ask.
 - Not confirmed this session: `tests/gates/test_gate_env_census_closure.sh` was started and did not finish within the tool timeout; its result is UNKNOWN.
 
-## Unreleased — 2026-11-03 — §11.4.293 scope discipline and image no-worse proof (Roadmap-Item trailers, closed out-of-scope reasons, per-test image comparison against the previously flashed image)
 
 **Status of this entry: UNRELEASED; the change is PROVISIONAL-DONE (§11.4.290 labelling), not VERIFIED-DONE.** No tag exists for it. It was committed in a scratch clone of the constitution (branch `work`) on top of the §11.4.292 commit and was not pushed. The rule is implemented and wired at the canon level (anchor, four carriers, index, groups, progressive split, lifecycle skill, gate, mutation test, propagation wrappers, seam binding, post-update hook); the two item-level seams are the registered deferrals `OWED-GATE-175` and `OWED-GATE-176`. No independent §11.4.209 review has run on this change yet.
 
@@ -1344,7 +1303,6 @@ All commands ran from the constitution root of the scratch clone, on the staged 
 - A no-worse verdict is bounded by the suite: a defect no test exercises is invisible to it (§11.4.118).
 - Open question recorded for the consuming project: a project rule that treats a geo-restricted content test as "never a failure" meets clause (C), where a baseline-PASS test that is SKIPPED on the new image is `baseline-pass-lost`; the constitution does not decide that project rule.
 
-## Unreleased — 2026-11-03 — §11.4.292 reproduce first (live reproduction record before any fix, RED/GREEN on one command and signature, UNREPRODUCED cap)
 
 **Status of this entry: UNRELEASED; the change is PROVISIONAL-DONE (§11.4.290 labelling), not VERIFIED-DONE.** No tag exists for it. It was committed in a scratch clone of the constitution (branch `work`) and was not pushed. The rule is implemented and wired at the canon level (anchor, four carriers, index, groups, progressive split, item template, two skills, gate, mutation test, propagation wrappers, seam binding, post-update hook); the item-level seam that checks real items is the registered deferral `OWED-GATE-174`. No independent §11.4.209 review has run on this change yet.
 
@@ -1530,7 +1488,6 @@ All commands ran from the constitution root of the scratch clone, on the staged 
 5. **LOW** — No generated twins (Markdown-only base).
 6. **MEDIUM** — Pre-existing full-suite failures, tracked as follow-ups for v72.3. The §11.4.40 run of this release: 179 of 220 entries exit 0; covenant gates 104/104 and mutations 101/101. The other 41 fail identically (same exit code, same failure text) at the pre-release base `a5cee41`; this release adds none. Real canon defects: `CM-KILLPG-PGID-GUARD` (an unguarded `os.killpg()` call); `CM-DANGEROUS-COMBINATION-FAIL-CLOSED` (an exception handler whose body is only `pass`); `CM-CLI-AGENT-PLUGINS-WIRED` (`skills/scheduled-work-queue/register.sh` is mode 100644, and `scripts/post_update_hook.sh` never calls `install_action_plugins`; its mutation test fails its golden-good copy for the same reason); `tests/test_cli_agent_plugins.sh` (an installed skill is a copy, not a symlink); `CM-ORACLE-STRATEGY-NAMED-AND-INDEPENDENT` (`scripts/anchors/tests/test_query_us2.py` lacks oracle-strategy annotations); `scripts/anchors/tests` (24 of 61 pytest cases fail once pytest and PyYAML are present). Not root-caused one by one: `CM-INSTRUMENT-TRAP-SCAN` (BLIND), `CM-CONTROL-NEEDLE-REQUIRED`, `CM-CONTINUUM-RESUME-ENGINE-PRESENT`, `CM-RULE-BINDS-TO-SEAM`, `CM-UNREFERENCED-GATE-BOUND-OR-RETIRED`, `CM-MUTATION-SCORE-ON-DIFF`, `CM-GIT-HOOKS-INSTALLED`, the `CM-OPENDESIGN-UI-SYSTEM` mutation test, `CM-CODEGRAPH-MCP-HEALTH` and its mutation test, and nine `tests/jev` scripts that appear to read the host toolkit MCP configuration (UNCONFIRMED). Gates that need a consumer layout or consumer data and fail in a standalone canon checkout: bridge-layer presence, canonical-root clarity, escape ratchet, dependency-register verdicts, mechanism-observed-refusing, the zero-findings sweep and ratchet, version-increment-on-deploy (SKIP), healthcheck ports, first-refusal, the two Jev detection and token-reduction gates, nested-markdown-fence leak. The host has no pytest; it was run through `uv run --with pytest`.
 
-## Unreleased — 2026-10-30 — §11.4.230(F) continuous release train and §11.4.276(G) five-round review cap with minor findings carried to the next iteration
 
 **Status of this entry: released in `helixconstitution-v72.2`** (see that entry above). Rounds 1 and 2 of the independent §11.4.209 review returned NO-GO; their fixes are listed under "Review round 1 fixes" and "Review round 2 fixes" below; round 3 returned GO.
 
@@ -1547,7 +1504,6 @@ All commands ran from the constitution root of the scratch clone, on the staged 
 - **Carriers:** the full §11.4.230 block (heading and new clause (F), process note now naming (G) as next free letter) is identical in `CLAUDE.md` (revision 88), `AGENTS.md` (85), `QWEN.md` (82), `GEMINI.md` (56); the compact §11.4.276 entry gains one amendment sentence; `Constitution.md` revision 85. The `Status summary` cells were not touched.
 - **Generated:** `constitution_index.yaml`, `groups/*.md`, `progressive/catalog.json`, `progressive/rules/11.4.126.md`, `11.4.230.md`, `11.4.276.md` and `progressive/rules_manifest.json` regenerated from `Constitution.md`. README not updated (facts and badge row not re-measured in this change).
 
-## Unreleased — 2026-10-28 — §11.4.291 capacity-aware decision-model placement (local only when it fits, visible fallback to hosted, on-demand llmctl, never `enable`)
 
 **Status of this entry: released in `helixconstitution-v72.2`** (see that entry above). Independent §11.4.209 review rounds 2, 3 and 4 are recorded below; the last recorded round (4) returned NO-GO (minor) and was fixed.
 
@@ -1622,7 +1578,6 @@ All commands ran from the constitution root of the scratch clone, on the staged 
 8. **LOW** — `post_update_hook.sh` run against a consumer root without `helix-deps.yaml` fails by design (§11.4.31); run it with `PROJECT_ROOT` set.
 9. **TRIVIAL** — The first covenant-suite run in the release work was invalidated by an external `timeout` kill (carrier tempfile removed) and repeated unkilled; the recorded counts are from the unkilled runs.
 
-## Unreleased — 2026-10-28 (second) — landing change set on top of v72: Markdown-only amendment (formats_export OFF), dispatch-tier guard, v71/v72 merge, claude_toolkit re-pin
 
 **Status of this entry: UNRELEASED.** No tag exists for it; the newest tag is `helixconstitution-v72`. It records, in one place, every change in the range `origin/main..HEAD` that earlier entries did not describe. Items already described by the entries below (the §11.4.290 anchor, the review-round-1 fixes) are only cross-referenced here.
 
@@ -1665,7 +1620,6 @@ All commands ran from the constitution root of the scratch clone, on the staged 
 - The unpublished intermediate commits of this range recorded nested pins that are on no remote (round-2 finding R2-F4); the final tip records only published pins. Publishing the three nested twin-deletion commits as tags is an operator decision.
 - Failures that exist at v72 in the same environment (evidence files, the hooks map, oracle annotations) were not changed by this range: 330 of the 331 gate scripts shared with v72 return the same exit code at the tip (measured at 511b3a4); the one that differs is the timing-dependent `test_render.sh` G10b/G10c flake, which reproduces at v72.
 
-## Unreleased — 2026-10-28 — review round 1 fixes for the 11.4.290 landing
 
 **Status of this entry: UNRELEASED.** Local commits only; nothing tagged or pushed.
 
@@ -1680,7 +1634,6 @@ All commands ran from the constitution root of the scratch clone, on the staged 
 - `scripts/jev/bootstrap.sh`: the summary mode defaults to `shadow` again (`jev_env_get` exits 0 with empty output, so `|| echo shadow` never ran).
 - README: the R9 status-summary entry, the 2026-10-26 Markdown-only merge entry and the Fixed R9 row restored; `test_query_us2.py`: v72's comment lines restored.
 
-## Unreleased — 2026-10-27 — §11.4.290 optimistic done with parallel background verification (PROVISIONAL-DONE vs VERIFIED-DONE)
 
 **Status of this entry: UNRELEASED.** No tag exists for it; the newest tag is `helixconstitution-v72`. This entry is the local landing on top of the v72 merge: the anchor was drafted as 11.4.287 and renumbered to **11.4.290** because v72 owns §11.4.287 to §11.4.289 (the same gate files that v72 ships under the 287 name are untouched; ours are named 290). Nothing here is tagged or pushed by this change set. Until a tag exists the README version badge reads "unreleased" (amber) by construction, because `scripts/badges/compute_badges.sh` derives it from the first heading of this file.
 
@@ -1779,7 +1732,6 @@ All commands ran from the constitution root of the scratch clone, on the staged 
 
 - None beyond the above.
 
-## Unreleased — 2026-10-27 (second) — fix round 6 for the v72 change set (independent review r5)
 
 Not tagged, not committed. A further independent review is still owed.
 
@@ -1793,7 +1745,6 @@ Not tagged, not committed. A further independent review is still owed.
 - Tests added test-first: RED 28 passed / 24 failed on the round-5 guard (quick runner), GREEN after the fixes. Reviewer mutants R2, R4, R5, R6, R7 killed; R8 (`pushd -N` rotation matched by `[+]` only) survives as an EQUIVALENT mutant, because a bare `pushd -1` already marks the directory LOST through the no-argument branch. Own mutants of the new code (bare cd keeps cwd, proc alias off, trap cd ignored at either walker, unknown-option scan off) all killed.
 - Measured: `test_guard_bypasses.py` 2429 passed, 0 failed; `test_guard_destructive_paths.sh` 65/0; `test_safe_rm.sh` 267/0.
 
-## Unreleased — 2026-10-27 — fix round 5 for the v72 change set (independent review r4)
 
 Not tagged, not committed. A further independent review is still owed.
 
@@ -1806,7 +1757,6 @@ Not tagged, not committed. A further independent review is still owed.
 - Spelling battery re-run: 75 destructive blocked, 75 benign allowed, 0 violations (list unchanged, output `docs/qa/destructive_path_spelling_battery_output.txt`).
 - Tests: `test_guard_bypasses.py` 2374 passed, 0 failed.
 
-## Unreleased — 2026-10-26 (fifth) — fix round 4 for the v72 change set (independent review r3, structural round)
 
 Not tagged, not committed. A further independent review is still owed.
 
@@ -1818,7 +1768,6 @@ Not tagged, not committed. A further independent review is still owed.
 - Nits: N1 OWED-GATE-161 golden-FALSE now names the test-booted real container/gateway on loopback case; N2 whitespace; N3 `scripts/jev/bootstrap.sh` header accounts for `set -euo pipefail` exits; N4 guard docstring corrected for the non-JSON payload; N7 README index-freshness SHA re-verified.
 - Tests: `test_guard_bypasses.py` 1132 passed, 0 failed (1078 plus 54 new); `test_guard_destructive_paths.sh` 65/0; `test_safe_rm.sh` 267/0.
 
-## Unreleased — 2026-10-26 (fourth) — fix round 3 for the v72 change set (independent review r2: NO-GO 0/1/4/1)
 
 Not tagged, not committed. A round-4 independent review is still owed.
 
@@ -1829,7 +1778,6 @@ Not tagged, not committed. A round-4 independent review is still owed.
 - N1 `scripts/jev/bootstrap.sh`: a hosted endpoint whose key came from the process environment is labelled `source: environment`, not `api-keys-file`; regression block K16 added; `docs/jev/bootstrap-reference.md` updated.
 - F5 `README.md`: facts table re-measured (canon revision 81, 12,524 lines, 2,171,213 bytes, 853 shell scripts, 27 submodules, latest tag `helixconstitution-v71`); revision 13.
 
-## Unreleased — 2026-10-26 (third) — fix round 1 for the v72 change set (independent review r1: NO-GO 1/4/6/4)
 
 Not tagged, not committed. A round-2 independent review is still owed.
 
@@ -1841,7 +1789,6 @@ Not tagged, not committed. A round-2 independent review is still owed.
 - The `GUARD_R7_UV_OFF` switch is removed; the rule is a constant (finding 11).
 - README counts refreshed from `compute_badges.sh --facts` (finding 8); canonical §11.4.195 table rows marked as amended by §11.4.288(C.5) and precedence notes added to §11.4.181 and §11.4.188 (finding 9); stale `§11.4.167(I)` history references annotated, Revision 80 note, e2e test class note (finding 12).
 
-## Unreleased — 2026-10-26 (second) — §11.4.289 no stubs or mocks for LIVE and deterministic driven testing
 
 Not tagged, not committed: applied to the working tree of the `feat/destructive-path-safeguard` clone by a subagent on Sonnet 5.5 (reasoning effort could not be set by the dispatch path).
 
@@ -1849,7 +1796,6 @@ Not tagged, not committed: applied to the working tree of the `feat/destructive-
 - **Gates:** `CM-COVENANT-114-289-PROPAGATION` (generated wrapper plus paired mutation test). `CM-NO-STUB-IN-LIVE-EVIDENCE`, `CM-LIVE-EVIDENCE-HAS-REAL-TARGET-FIELDS`, `CM-LIVE-DEPENDENCY-ABSENT-IS-SKIP-NOT-STUB`, `CM-FIXTURE-SERVER-CLASSIFIED-UNIT` are registered as deferrals `OWED-GATE-161` to `OWED-GATE-164`; the ledger count stays at the 394 baseline. The existing `CM-NO-FAKES-BEYOND-UNIT-TESTS` is not re-minted.
 - `Constitution.md` and the four mirrors get a revision bump; `scripts/anchors/anchor_lib.py` (289 in `anti-bluff-and-evidence`), `constitution_index.yaml` and `groups/` regenerated (299 anchors in 12 groups), README rows, `docs/owed_gate_implementations.md` (R13). Generated html/pdf/docx twins not regenerated (honestly stale, §11.4.106(E)).
 
-## Unreleased — 2026-10-26 — §11.4.288 all work on `main`, recursively
 
 Not tagged, not committed: applied to the working tree of the `feat/destructive-path-safeguard` clone by a subagent on Opus (reasoning effort could not be set or read through the Agent-tool dispatch path, §11.4.231(F.2)); the §11.4.209 independent review is pending.
 
@@ -1872,7 +1818,6 @@ Not tagged, not committed: applied to the working tree of the `feat/destructive-
 
 - (Done in the fix round below: the in-place edits of §11.4.230(D.1) and §11.4.191.) Earlier owed text: in-place edits of §11.4.230(D.1) and §11.4.191 (§11.4.288(C.6) governs where they conflict meanwhile); the `progressive/` rule layer and the generated html/pdf/docx twins are stale (§11.4.106(E)).
 
-## Unreleased — 2026-10-24 — §11.4.287 destructive-path safeguard
 
 Not tagged. The port is committed locally on the `feat/destructive-path-safeguard` branch as `43e13af`; the review follow-up fixes described below are uncommitted (staged or in the working tree).
 
@@ -2315,3 +2260,6 @@ harvest, design-methodology round, and tooling hardening.
   `context_compactor`) per §11.4.18.
 - Pandoc twins regenerated for Rev 54 (§11.4.216–223 amendment).
 - BG-QUALITY-ROOTCAUSE Phase 4 deliverables documented.
+
+## Unreleased — 2026-12-04 — development toward helixconstitution-v73.7
+

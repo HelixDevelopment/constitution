@@ -1,7 +1,7 @@
 # install_cli_agent_plugins.sh
 
-**Revision:** 2
-**Last modified:** 2026-07-14T22:05:00Z
+**Revision:** 3
+**Last modified:** 2026-12-04T11:45:42Z
 **Authority:** constitution §11.4.140 (action-prefix system) + §11.4.164 (post-update auto-propagation) + §11.4.75 (mechanical enforcement) + §11.4.201 (a guard must assert the real condition)
 **Maintainer:** constitution submodule (inherited by reference per §11.4.177 / §11.4.28(B))
 **Scope:** §11.4.18 companion doc for `constitution/scripts/install_cli_agent_plugins.sh`

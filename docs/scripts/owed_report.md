@@ -1,7 +1,7 @@
 # owed_report — guide
 
-**Revision:** 1
-**Last modified:** 2026-09-24T19:08:01Z
+**Revision:** 2
+**Last modified:** 2026-12-04T11:45:43Z
 
 Source: `constitution/scripts/codegraph/owed_report.py` (130 lines).
 Citations below are `owed_report.py:<line>`.

@@ -1,7 +1,7 @@
 # `scripts/post_update_hook.sh`
 
-**Revision:** 1
-**Last modified:** 2026-07-15T03:20:00Z
+**Revision:** 2
+**Last modified:** 2026-12-04T11:45:43Z
 **Authority:** §11.4.164 (post-update auto-propagation) · §11.4.140 (action directives) · §11.4.28 / §11.4.80 (inherit by reference)
 
 ## Overview

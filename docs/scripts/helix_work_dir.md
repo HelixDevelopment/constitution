@@ -2,8 +2,8 @@
 
 | Field | Value |
 |---|---|
-| Revision | 1 |
-| Last modified | 2026-12-03T18:40:00Z |
+| Revision | 2 |
+| Last modified | 2026-12-04T11:45:40Z |
 | Purpose | One resolved place for large, disposable work data so nothing lands on `/` |
 | Applies to | every Helix script that writes scratch, logs, evidence or temp dirs |
 

@@ -1,7 +1,7 @@
 # resolve2 (runner patch) — guide
 
-**Revision:** 2
-**Last modified:** 2026-11-06T12:30:00Z
+**Revision:** 3
+**Last modified:** 2026-12-04T11:45:44Z
 
 Revision 2 note (2026-11-06, CON-211): resolve2 is now in the default set of the writer
 `codegraph_safe.sh` too (the writer uses the registry default, runner key `<version>-fkidx1-resolve1-resolve2`).
