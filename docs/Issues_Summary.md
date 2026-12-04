@@ -1,7 +1,7 @@
 # Issues_Summary
 
-**Revision:** 13
-**Last modified:** 2026-12-04T00:25:47Z
+**Revision:** 14
+**Last modified:** 2026-12-04T00:28:10Z
 
 Open workable items (current_location = Issues), regenerated from the SQLite single-source-of-truth (§11.4.12).
 
@@ -10,7 +10,7 @@ Open workable items (current_location = Issues), regenerated from the SQLite sin
 | Type | Status | Count |
 |---|---|---|
 | Bug | In progress | 19 |
-| Bug | Queued | 127 |
+| Bug | Queued | 128 |
 | Bug | Ready for testing | 3 |
 | Feature | In progress | 1 |
 | Feature | Queued | 14 |
@@ -18,7 +18,7 @@ Open workable items (current_location = Issues), regenerated from the SQLite sin
 | Task | Operator-blocked | 2 |
 | Task | Queued | 353 |
 | Task | Ready for testing | 15 |
-| **TOTAL** | | **555** |
+| **TOTAL** | | **556** |
 
 ## Items
 
@@ -579,3 +579,4 @@ Open workable items (current_location = Issues), regenerated from the SQLite sin
 | CON-634 | Bug | Queued | — | Severity minor. Independent review of update.sh (substrate deepseek-v4-pro, verdict GO) found scripts/update.sh:1210 ap_drop is a check-then-drop TOCTOU: 'git rev-parse --verify refs/stash' then 'git stash drop' are two processes, so a concurrent 'git stash' (the user, or a second update.sh on another root sharing this submodule - the flock is per-root only) that pushes an entry between them makes 'stash drop' remove THAT entry while ap_drop returns 0 as if ours was dropped; ours then silently stays in the list. Reproduction in a scratch repo: s=$(git stash create), then from a second shell 'git stash push -m other' in the same milliseconds, then 'git stash drop' - the other entry vanishes. Source already documents this as 'G2, not closed' and explains git has no atomic single-entry delete ('update-ref -d refs/stash <old>' would delete the whole list). Effect is cross-process stash-entry loss, recoverable via 'git fsck --unreachable' until 'git gc'. Fix direction: narrow the window (resolve our sha to an index via 'stash list --format=%H', drop that index, then verify our sha is gone) and, if still present, report it rather than claim success. | UNSET | UNSET |
 | CON-635 | Task | Queued | — | Severity nit (two findings). (F2) scripts/update.sh:345,358,920 - the 'rm -rf -- ${t:?}' guards sit inside case patterns of the form "${TMPDIR:-/tmp}"/update-sh-*.*, so a TMPDIR whose resolved name contains a glob metacharacter (*, ?, [) breaks the prefix match and the run/worktree dir is never reaped (leak). Never a wrongful delete, because of the :? guard and the literal-prefix shape. Fix: match on basename and compare the resolved parent separately. Reproduction: mkdir '/tmp/upd[1]'; TMPDIR='/tmp/upd[1]' bash update.sh --dry-run --root <scratch>; observe update-sh-run.* and update-sh-wt.* survive. (F3) scripts/update.sh:1040,1078 - expect=$(g merge-tree ...) falls back to empty on ANY non-zero exit, and the later refusal message attributes it to 'would drop manual changes made inside a local merge commit'; when merge-tree failed for a non-conflict reason (unreadable object) while rebase succeeded, the message names the wrong cause. Conservative outcome (update refused, no data loss), a wording-honesty defect. Fix: distinguish a conflict exit from any other non-zero and name the real cause. | UNSET | UNSET |
 | CON-636 | Bug | Queued | — | Severity important for release gating. The full-suite run at 97e7edad reported: scripts/codegraph/tests/test_codegraph_mcp.sh FAIL (W1 'wrapper serves a real read-only MCP session' raises json.JSONDecodeError: Expecting value: line 1 column 1 - the wrapper returns nothing when there is no prepared codegraph DB in the copied tree; W3 and W4 cascade), test_codegraph_mcp_mutations.sh FAIL (same subject), and run_scope_tests.sh FAIL on T17 only ('scan mode is reported: git on the pristine runner, walk_fallback:ENOBUFS' - git's listing overflowed the buffer under a loaded host, so the fallback was taken and the assertion rejected it). These are TOPOLOGY failures, not product defects: the tests need a topology they do not declare. Per section 11.4.69 a test whose topology is absent must report SKIP with a closed reason code (topology_unsupported / hardware_not_present), never FAIL; and T17 must accept a documented fallback reason rather than demanding the git path when git itself reports ENOBUFS. Until fixed, the full suite can never be green on a pristine checkout, which blocks every production tag. | UNSET | UNSET |
+| CON-637 | Bug | Queued | — | Severity important - blocks the codegraph MCP suite. Reproduced 2026-12-04 on main: bash scripts/codegraph/tests/test_codegraph_mcp.sh -> W1 FAIL with err='codegraph_mcp: cannot provide the read-only runner (no fallback to the PATH codegraph): {"status": "REFUSED", "reason": "mcpro1: anchor 'daemonOptOutSet -> always direct' occurs 0x in lib/dist/mcp/index.js (expected exactly 1) - upstream shape changed, re-derive the patch"}'. So the wrapper refuses correctly (fail-closed, no PATH fallback - that part works), but the vendored codegraph upstream changed shape and our mcpro1 receipt no longer matches, which makes every W1/W3/W4-style case and both MCP mutation suites fail. Second effect: run_scope_tests.sh fails T17 only, with walk_fallback:ENOBUFS (git's listing overflowed the buffer under a loaded host) - the case demands the git scan path and does not accept a documented fallback reason. Work needed: re-derive the mcpro1 patch against the current upstream (section 11.4.79/11.4.80 runner-patch discipline: a patch without its own RED->GREEN plus paired mutation never touches a live index), and let T17 accept a documented fallback reason. Until then the full suite cannot be green on a clean checkout. | UNSET | UNSET |
