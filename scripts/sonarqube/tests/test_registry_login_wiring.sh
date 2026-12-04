@@ -3,6 +3,17 @@
 # login runs BEFORE the compose pull in `sonarqube_container.sh up` (the only image pull
 # in scripts/sonarqube) and fails closed / SKIPs honestly. Fake podman; no network, no
 # registry, no real credentials. Override REGISTRY_WIRING_SQ_DIR to test a mutated copy.
+#
+# Purpose      : prove the CALL-SITE ordering and the fail-closed mapping, not authentication.
+# Usage        : bash test_registry_login_wiring.sh   [REGISTRY_WIRING_SQ_DIR=<mutated copy>]
+# Inputs       : none; the env file and the fake runtime are built in a temp workspace.
+# Outputs      : `ok <assertion>` / `FAIL <assertion>` lines on stdout.
+# Exit         : 0 all pass (or the topology SKIP), 1 any failure, 2 mktemp failure.
+# Side-effects : one mktemp -d workspace (fake podman, private HOME/XDG dirs), removed on exit.
+# Dependencies : bash, python3, base64, coreutils (reached through a private PATH of symlinks).
+# Cross-ref    : scripts/sonarqube/sonarqube_container.sh, scripts/sonarqube/registry_login.sh,
+#                scripts/sonarqube/tests/test_registry_login_mutation_test.sh,
+#                docs/scripts/test_registry_login_wiring.md.
 set -u
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 SQ="${REGISTRY_WIRING_SQ_DIR:-${HERE}/..}"
