@@ -52,6 +52,17 @@
 # VERDICTS  PASS | FAIL | SKIP(reason) | TIMEOUT | ERROR | SKIPPED-heavy | NOT-RUN.
 #   TIMEOUT only from the runner's own timer; 124/137/signal deaths are ERROR. rc 77 is
 #   SKIP; a node/bats unit with no such runner installed is SKIP runner_not_installed.
+#   TOPOLOGY-ABSENT units: a unit whose REQUIRED topology is absent (a device, a mount, a network
+#   path, a prepared index/DB, a credential, an optional external tool) reports SKIP with a code
+#   from the closed section 11.4.69 set -- geo_restricted, operator_attended, hardware_not_present,
+#   topology_unsupported, network_unreachable_external, feature_disabled_by_config,
+#   artifact_not_yet_built -- never FAIL: a FAIL there makes a green full suite impossible on a
+#   clean host and trains people to ignore red. The unit prints `SKIP reason=<code>` as its last
+#   non-empty line and exits 77 (that is the ONLY way in: any other non-zero status is FAIL). The
+#   runner does not police the code, so the unit validates it against the closed set itself and
+#   carries a self-check proving that a skip never hides a real failure (section 11.4.201); see
+#   the guide's "Topology the units need" section and the t_skip precedent in
+#   scripts/codegraph/tests/lib_test.sh.
 #   A go-test unit ALWAYS runs. A FAIL (rc 1, output complete, no vendor/, run with the
 #   runner's GOPROXY=off + GOFLAGS=-mod=readonly) whose every output line is in the closed
 #   "needs network" grammar (go: downloading / module lookup disabled by GOPROXY=off /

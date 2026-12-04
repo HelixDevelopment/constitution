@@ -12,7 +12,12 @@
 # Outputs:  one PASS/FAIL line per case + a total; exit 0 iff all passed
 # Side-effects: all fixtures live in a mktemp -d removed by a trap
 # Dependencies: bash, git, python3, mktemp
-# Cross-references: docs/scripts/release_all.md, §11.4.151, §11.4.230(F.4), §11.4.224, §1.1
+# Topology:    NONE beyond those tools. The suite is hermetic: it clears the release token variables itself
+#              and hands each publish-PLAN assertion its own fake tokens, so the verdict is the same with and
+#              without credentials in the host environment (before 2026-12-04 it was PASS 72/0 with the host's
+#              tokens and PASS 68 / FAIL 4 under the full-suite runner's clean environment — a §11.4.6 defect:
+#              the verdict changed with an ambient variable). Nothing here skips.
+# Cross-references: docs/scripts/release_all.md, §11.4.151, §11.4.230(F.4), §11.4.224, §11.4.69, §1.1
 set -uo pipefail
 
 REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
@@ -23,6 +28,18 @@ W="$(mktemp -d "${TMPDIR:-/tmp}/release-all-test.XXXXXX")" || exit 1
 trap 'rm -rf "${W:?}"' EXIT
 # A test must never be able to reach a real release platform. An empty HOME hides ~/api_keys.sh, so every
 # publisher reports SKIP (absent token) instead of creating a release on a live repository.
+# The AMBIENT environment must not decide the verdict either (§11.4.6): a host that happens to export
+# GITFLIC_TOKEN would flip four of these cases from FAIL to PASS (measured 2026-12-04: adhoc probe with the
+# host environment -> PASS 72/0; the full-suite runner's clean environment -> PASS 68 FAIL 4, each one a
+# platform the script had skipped for its absent token). So the credential variables are cleared here, and
+# each plan-shape assertion is handed its OWN obviously-fake tokens explicitly: the suite is hermetic and
+# reports the same verdict on every host, with no skip and no credential dependency left.
+for _tv in GITHUB_TOKEN_PR_WRITE GITHUB_TOKEN GITLAB_TOKEN CODEBERG_GITEA_TOKEN M3W_GITEA_TOKEN M3W_TOKEN GITFLIC_TOKEN GITVERSE_TOKEN; do unset "$_tv"; done; unset _tv
+# Fixture tokens for the assertions that inspect the PUBLISH PLAN: the script records SKIP "<VAR> absent"
+# for a platform whose token variable is unset, so with none set the plan carries no line to assert on.
+# The values are obviously fake, no --yes is ever passed where these are used, and the plans are printed,
+# never issued (the only --yes fixtures point at 127.0.0.1:9, a closed port).
+FT='GITHUB_TOKEN_PR_WRITE=fixture-token GITHUB_TOKEN=fixture-token GITLAB_TOKEN=fixture-token CODEBERG_GITEA_TOKEN=fixture-token M3W_GITEA_TOKEN=fixture-token GITFLIC_TOKEN=fixture-token GITVERSE_TOKEN=fixture-token'
 export HOME="$W/home"; mkdir -p "$HOME"
 PASS=0; FAIL=0
 ok()  { PASS=$((PASS+1)); printf 'PASS %s\n' "$1"; }
@@ -203,7 +220,7 @@ FM2="$(mktemp -d "${TMPDIR:-/tmp}/rel-mut-filter.XXXXXX")"
 cp -a "$F2/." "$FM2/" 2>/dev/null || true
 if perl -0pi -e 's/want_platform\(\) \{[^}]*\}/want_platform() { return 0; }/' "$FM2/scripts/release/release_all.sh" \
    && grep -q 'want_platform() { return 0; }' "$FM2/scripts/release/release_all.sh"; then
-    got="$(cd "$FM2" && bash scripts/release/release_all.sh --platforms github 2>&1 | grep -cE 'codeberg\.org/api|gitlab\.com/api')"
+    got="$(cd "$FM2" && env $FT bash scripts/release/release_all.sh --platforms github 2>&1 | grep -cE 'codeberg\.org/api|gitlab\.com/api')"
     if [ "${got:-0}" -gt 0 ]; then
         ok "mutant killed: with the guard neutered, --platforms github leaks the other platforms"
     else
@@ -219,7 +236,7 @@ fi
 # auth scheme are the parts that were WRONG for a long time (a Bearer header is rejected with 403 by
 # api.gitflic.ru; the Gitea shape 302s). A behavioural test cannot reach the network, so it pins the
 # shape instead and the live run in docs/scripts/release_all.md carries the behavioural proof.
-out="$(cd "$F2" && bash scripts/release/release_all.sh --publish-only --platforms gitflic 2>&1)"
+out="$(cd "$F2" && env $FT bash scripts/release/release_all.sh --publish-only --platforms gitflic 2>&1)"
 case "$out" in
     *"api.gitflic.ru/project/helixdevelopment/helixconstitution/release"*)
         ok "gitflic plan targets api.gitflic.ru (the real API host), not gitflic.ru" ;;
@@ -247,7 +264,7 @@ fi
 
 
 # ---- GitVerse: GitHub-compatible contract, gateway refusal recorded honestly ---
-out="$(cd "$F2" && bash scripts/release/release_all.sh --publish-only --platforms gitverse 2>&1)"
+out="$(cd "$F2" && env $FT bash scripts/release/release_all.sh --publish-only --platforms gitverse 2>&1)"
 case "$out" in
     *"api.gitverse.ru/repos/helixdevelopment/HelixConstitution/releases"*)
         ok "gitverse plan targets api.gitverse.ru/repos/.../releases (its documented contract)" ;;

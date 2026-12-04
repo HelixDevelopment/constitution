@@ -1,7 +1,7 @@
 # gen_lumenignore.py — guide
 
-**Revision:** 9
-**Last modified:** 2026-12-04T14:04:07Z
+**Revision:** 10
+**Last modified:** 2026-12-04T17:17:48Z
 
 Source: `constitution/scripts/lumen/gen_lumenignore.py` (93 lines).
 Tests: `constitution/scripts/lumen/tests/test_gen_lumenignore.sh` (uses `tests/fake_ollama.py`).
@@ -24,8 +24,12 @@ sorted, de-duplicated, no timestamps, with the sha256 of the scope file in a hea
 - `python3` (standard library only: `argparse`, `hashlib`, `json`, `os`, `sys`, lines 19-23).
 - A repository directory to inspect and a scope file in JSON.
 - To run the test: the Lumen binary (`$LUMEN_BIN`, default the newest `lumen-linux-amd64` under
-  `~/.claude-shared/plugins/cache/claude-plugins-official/lumen/`), otherwise the test prints `SKIP` and exits 2
-  (`tests/test_gen_lumenignore.sh:9`).
+  `~/.claude-shared/plugins/cache/claude-plugins-official/lumen/`). The binary is the test's required TOPOLOGY:
+  without it the test reports `SKIP` with the closed §11.4.69 code `hardware_not_present` on its last line
+  (`SKIP reason=hardware_not_present`) and exits **77**, never `FAIL` (section 11.4.69; the same code the codegraph
+  suites use for "node is not on PATH", CON-636). The suite validates the code against the closed set itself, so an
+  invented code is a harness defect reported as a FAIL. `LUMENIGNORE_TEST_TOPO_FORCE=absent` forces that path for
+  the self-check (`tests/test_gen_lumenignore.sh`).
 
 ## Usage
 
