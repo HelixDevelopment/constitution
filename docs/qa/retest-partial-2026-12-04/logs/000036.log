@@ -1,0 +1,8 @@
+workdir /tmp/fsr_home.o5uu7t8_/tmp/cg_safe_tests/mcpro1shape.qWC5Sn
+RESULT S1 PASS mcpro1 builds against the installed upstream (receipt names the -mcpro1 runner and the detected shape)
+RESULT S2 PASS the built runner carries every read-only guarantee (source shapes + daemon opt-out forced true at runtime)
+RESULT S3 PASS an already-patched tree is refused (rc 2, marker guard) instead of double-patching
+RESULT S4 PASS an upstream where the daemon opt-out declaration is gone is REFUSED (rc 2), never silently skipped
+RESULT S5 PASS the built runner refuses 'index' (exit 78, names READ-ONLY) and answers '--version' (exit 0)
+RESULT S6 PASS removing a single read-only guarantee from the patch module makes S2 FAIL (paired §1.1, 2 mutants)
+SUMMARY cases=6 failed=0

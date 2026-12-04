@@ -1,0 +1,13 @@
+workdir /tmp/fsr_home.hrilo05m/tmp/cg_safe_tests/cgmcp.zUJOvJ
+topology ok -
+RESULT W1 PASS wrapper serves a real read-only MCP session (pinned allowlist honoured, query answered, DB unchanged, no daemon)
+RESULT W2 PASS project without an index is refused (exit 3), nothing is created
+RESULT W3 PASS refuses while a process holds the DB open for writing (control: proceeds after it exits)
+RESULT W4 PASS lock holder judged by live /proc cmdline, not lock age (refuse ancient+live codegraph; allow live non-codegraph, dead)
+RESULT W5 PASS no fallback to the PATH codegraph when the mcpro1 runner cannot be provided (stub never runs, exit 5)
+RESULT W6 PASS index/sync/uninit/init are refused (exit 2) before any runner is resolved
+RESULT W7 PASS the dry-run plan pins all 8 environment variables
+RESULT W8 PASS a writer runner is refused (exit 5, receipt says not mcpro1); a valid mcpro1 runner is accepted
+RESULT W9 PASS a live read-only MCP session does not make a second start refuse (readers never block readers)
+RESULT W10 PASS absent topology SKIPs with a closed reason (exit 0, never PASS) while a product failure still FAILs (exit 1)
+SUMMARY cases=10 failed=0

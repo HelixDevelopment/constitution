@@ -1,0 +1,45 @@
+== real tool: behaviour ==
+  PASS  archive + verify + independent lossless proof + newest-first order + rotation (0 failing sub-checks)
+  PASS  only 3 carrier lines change (Revision, Last modified, Status summary): 6 diff lines
+  PASS  --bump-revision incremented Revision 3 -> 4
+  PASS  body below the first heading (incl. the look-alike row) is untouched
+  PASS  second run on a compact cell is a no-op (rc 0, 'already compact', carrier and archive byte-identical)
+== real tool: refusals ==
+  PASS  two Status summary rows in the preamble -> rc 2, no archive written
+  PASS  the only Status summary row sits below the first heading -> rc 2, no archive written
+  PASS  the row does not end with ' |' -> rc 2, no archive written
+  PASS  the newest entry is empty -> rc 2, no archive written
+  PASS  no older entries to archive -> rc 2, no archive written
+  PASS  an existing archive without the entry markers is refused (rc 2) and left untouched
+== paired mutants: each broken copy of the tool must fail the core scenario ==
+  PASS  mutant drop_last_entry killed (3 failing sub-check(s))
+  PASS  mutant append_not_prepend killed (1 failing sub-check(s))
+  PASS  mutant no_pointer killed (4 failing sub-check(s))
+  PASS  mutant keep_everything killed (7 failing sub-check(s))
+  PASS  mutant lose_marker_space killed (7 failing sub-check(s))
+== independent rebuild helper (tests/independent_lossless_rebuild.py: no import of the tool) ==
+  PASS  helper: golden-good LOSSLESS + figures-only + 6 negatives rc 1 + 2 usage/format errors rc 2 (0 failing sub-checks)
+  PASS  helper mutant always_lossless killed (1 failing sub-check(s))
+  PASS  helper mutant join_without_space killed (1 failing sub-check(s))
+  PASS  helper mutant figures_unchecked killed (2 failing sub-check(s))
+  PASS  helper mutant other_lines_ignored killed (1 failing sub-check(s))
+== real carriers: QWEN.md and GEMINI.md of this checkout (job 2) ==
+  PASS  real QWEN.md: verify passes (status_summary_archive verify: PASS QWEN.md -> status-summary-qwen.md (63 entries, 135253 bytes, sha)
+  PASS  real QWEN.md: independent figure re-computation (no tool import) passes
+  PASS  real QWEN.md: the §11.4.290 anchor block-start occurs exactly once and not in the preamble (preamble hits 0, block-starts 1)
+  PASS  real QWEN.md: re-running archive is a no-op (rc 0, 'already compact', byte-identical)
+  PASS  real QWEN.md: mutant corrupt killed by verify (rc 1: status_summary_archive verify: FAIL archive header figure 'sha256 of moved text' is c86107)
+  PASS  real QWEN.md: mutant noarchive killed by verify (rc 1: status_summary_archive verify: FAIL archive /tmp/fsr_home.94nodhn_/tmp/tmp.MmzRN0VXaY/rcm_)
+  PASS  real QWEN.md: mutant nopointer killed by verify (rc 1: status_summary_archive verify: FAIL cell carries no 'Older entries of this cell' pointer t)
+  PASS  real QWEN.md: mutant reinline killed by verify (rc 1: status_summary_archive verify: FAIL cell is not compact: older entries (' Prior: ' / ' Pri)
+  PASS  real QWEN.md: mutant inline killed by verify (rc 1: status_summary_archive verify: FAIL cell is not compact: older entries (' Prior: ' / ' Pri)
+  PASS  real GEMINI.md: verify passes (status_summary_archive verify: PASS GEMINI.md -> status-summary-gemini.md (46 entries, 116339 bytes,)
+  PASS  real GEMINI.md: independent figure re-computation (no tool import) passes
+  PASS  real GEMINI.md: the §11.4.290 anchor block-start occurs exactly once and not in the preamble (preamble hits 0, block-starts 1)
+  PASS  real GEMINI.md: re-running archive is a no-op (rc 0, 'already compact', byte-identical)
+  PASS  real GEMINI.md: mutant corrupt killed by verify (rc 1: status_summary_archive verify: FAIL archive header figure 'sha256 of moved text' is 205b83)
+  PASS  real GEMINI.md: mutant noarchive killed by verify (rc 1: status_summary_archive verify: FAIL archive /tmp/fsr_home.94nodhn_/tmp/tmp.MmzRN0VXaY/rcm_)
+  PASS  real GEMINI.md: mutant nopointer killed by verify (rc 1: status_summary_archive verify: FAIL cell carries no 'Older entries of this cell' pointer t)
+  PASS  real GEMINI.md: mutant reinline killed by verify (rc 1: status_summary_archive verify: FAIL cell is not compact: older entries (' Prior: ' / ' Pri)
+  PASS  real GEMINI.md: mutant inline killed by verify (rc 1: status_summary_archive verify: FAIL cell is not compact: older entries (' Prior: ' / ' Pri)
+== RESULT: 39 passed, 0 failed ==

@@ -1,0 +1,39 @@
+RESULT T01 PASS render deterministic; third-party roots (incl. nested) excluded; own-org not; provenance + block
+RESULT T02 PASS render fails closed (exit 3) on unparsable scope and on an unclassifiable gitlink
+RESULT T03 PASS RED: un-scoped fixture -> guard exit 1 with third-party/secret/qa/negation/stale violations
+RESULT T04 PASS GREEN: rendered fixture -> guard exit 0; build/ re-included; own-org in; third-party out
+RESULT T05 PASS --check: fresh=0; edited config=1; block not last=1; block missing=1
+RESULT T06 PASS stale render (scope.yaml edited, not re-rendered) -> guard exit 1 stale_render
+RESULT T07 PASS golden-false: compliant unchanged fixture PASSes twice with identical report
+RESULT T08 PASS blind forbidden-class regex (positive needle unmatched) -> guard exit 4
+RESULT T09 PASS enumeration control needle absent -> guard exit 4
+RESULT T10 PASS own-org submodule excluded -> guard exit 1 own_org_empty
+RESULT T11 PASS enumerated count outside tolerance -> guard exit 1 count_out_of_tolerance
+RESULT T12 PASS --print-count prints exactly the integer count on stdout
+RESULT T13 PASS --contract-only on the installed runner -> exit 0 with all contract checks ok
+RESULT T14 PASS render refuses an exclusion voided by a later negation (exit 3, names both); carve-out pair in safe order renders
+RESULT T15 PASS include_patterns: nested-.gitignore'd source absent without it, enumerated with it (config `include` rendered); empty include target -> violation
+RESULT T16 PASS render fails closed (exit 3) on an unknown top-level scope key, naming it
+RESULT T17 PASS scan mode is reported and MEASURED: pristine in the documented set, walk_fallback:<ENOBUFS|ENOMEM> when the listing cannot fit the buffer, git when it can
+SUMMARY cases=17 fail=0
+RESULT M0 PASS golden-false: unmutated tools -> T03/T04/T06/T07/T08/T10/T11/T13/T14/T15/T16/T17 (the cases the mutants rely on) all PASS
+RESULT M1 PASS remove third-party derivation in the renderer -> T04 (GREEN) FAILs
+RESULT M1g PASS remove the guard's third-party-files check -> T03 (RED detection) FAILs
+RESULT M2 PASS drop the .gitignore negation lines -> T04 re-include check FAILs
+RESULT M3 PASS runner copy reads a different config filename -> T13 contract drift detected (T13 FAILs)
+RESULT M3b PASS runner copy ignores the `exclude` key -> T13 contract drift detected (T13 FAILs)
+RESULT M4 PASS strip the control needle -> T08 (blind regex) FAILs
+RESULT M5 PASS remove the stale-render check -> T06 FAILs
+RESULT M6 PASS remove the exclusion-order lint call -> T14 FAILs
+RESULT M7 PASS lint treats every voided exclusion as re-asserted -> T14 FAILs
+RESULT M8 PASS remove the guard's forbidden-class check -> T03 FAILs
+RESULT M9 PASS remove the negation-target-empty check -> T03 FAILs
+RESULT M10 PASS remove the own-org-empty check -> T10 FAILs
+RESULT M11 PASS remove the count-tolerance check -> T11 FAILs
+RESULT M12 PASS stop rendering the include patterns -> T15 FAILs
+RESULT M13 PASS accept unknown top-level scope keys -> T16 FAILs
+RESULT M14 PASS remove the include-target-empty check -> T15 FAILs
+RESULT M15 PASS scan-mode probe never sees the listing throw -> T17 FAILs
+SUMMARY mutations=18 fail=0
+ITERATION 1 cases_rc=0 mutations_rc=0 result_sha256=319bfb773ecf225759a53167a5e1a61288e94997226b0f5be85bfb0651c2423d
+DETERMINISM iterations=1 first_sha256=319bfb773ecf225759a53167a5e1a61288e94997226b0f5be85bfb0651c2423d verdict=PASS

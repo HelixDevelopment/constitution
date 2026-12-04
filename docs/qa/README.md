@@ -26,6 +26,10 @@ Captured QA and review evidence: verification runs, review rounds, mutant tables
 
 - [Verification evidence — nine long-lived Bug items audited in the 2026-12-03 overnight cycle](bug-audit-2026-12-03/VERIFICATION.md)
 
+## `retest-partial-2026-12-04/`
+
+- [Partial §11.4.40 retest — stopped deliberately, and why](retest-partial-2026-12-04/VERIFICATION.md)
+
 ## `repro-gate-unset-2026-12-04/`
 
 - [Verification evidence — six Bug items closed with reproduction_state UNSET](repro-gate-unset-2026-12-04/VERIFICATION.md)

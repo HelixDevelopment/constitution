@@ -1,0 +1,17 @@
+test_01_discovers_exactly_the_governed_tools (__main__.T.test_01_discovers_exactly_the_governed_tools) ... ok
+test_02_test_by_name_and_by_exact_content_reference (__main__.T.test_02_test_by_name_and_by_exact_content_reference) ... ok
+test_03_substring_and_fixture_mentions_do_not_count_as_tests (__main__.T.test_03_substring_and_fixture_mentions_do_not_count_as_tests) ... ok
+test_04_guide_attribution (__main__.T.test_04_guide_attribution) ... ok
+test_05_owed_lists_are_exact (__main__.T.test_05_owed_lists_are_exact) ... ok
+test_06_default_is_informational_strict_blocks (__main__.T.test_06_default_is_informational_strict_blocks) ... ok
+test_07_strict_passes_when_nothing_is_owed (__main__.T.test_07_strict_passes_when_nothing_is_owed) ... ok
+test_08_blind_root_refuses_instead_of_reporting_nothing_owed (__main__.T.test_08_blind_root_refuses_instead_of_reporting_nothing_owed) ... ok
+test_09_missing_root_refuses (__main__.T.test_09_missing_root_refuses) ... ok
+test_10_deterministic_output (__main__.T.test_10_deterministic_output) ... ok
+test_11_pycache_pyc_and_data_files_never_listed (__main__.T.test_11_pycache_pyc_and_data_files_never_listed) ... ok
+test_12_text_report_names_every_owed_tool_and_its_missing_parts (__main__.T.test_12_text_report_names_every_owed_tool_and_its_missing_parts) ... ok
+
+----------------------------------------------------------------------
+Ran 12 tests in 1.272s
+
+OK

@@ -1,0 +1,9 @@
+test_resolve2_mutate.py — the single-edit mutants of runner_patches/resolve2.py.
+
+Purpose   Give test_resolve2_mutations.sh a data table it can list and apply without
+          shell escaping. Each mutant edits EXACTLY ONE place of a COPY of resolve2.py.
+Usage     test_resolve2_mutate.py --list                    -> "<id>\t<expected-red-cases>" lines
+          test_resolve2_mutate.py --apply <id> <resolve2.py>  (edits the given file in place)
+Exit      0 ok; 3 anchor does not occur exactly once (fail loud: a mutant that silently
+          applies nothing would be a bluff); 2 usage
+Cross     test_resolve2_mutations.sh, ../runner_patches/resolve2.py

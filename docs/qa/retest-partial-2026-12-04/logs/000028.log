@@ -1,0 +1,96 @@
+workdir /tmp/fsr_home.lwu7et29/tmp/cg_safe_tests/cgpf.8oc4CC
+RESULT F1 PASS correct wiring => exit 0 with P1,P2,P4,P5,P6 PASS
+RESULT F2 PASS stock codegraph command is refused (P1 FAIL names codegraph_mcp.sh)
+RESULT F3 PASS no codegraph server declared (the measured gap) => P1 FAIL 'not declared'
+RESULT F4 PASS writer subcommand in args => P1 FAIL
+RESULT F5 PASS stock-codegraph settings hook => P3 FAIL; clean settings => P3 PASS
+RESULT F6 PASS a non-mcpro1 (writer) runner => P4 FAIL
+RESULT F7 PASS live writer on the project index => exit 0 with P6 WARN (by design), never FAIL
+RESULT F8 PASS fixture cannot be built => P5 FAIL (a query is never claimed answered)
+RESULT F9 PASS a second server entry launching the stock codegraph => P2 FAIL naming it
+RESULT F10 PASS runner passes the receipt but its session fails => P4 PASS + P5 FAIL (receipt is not proof of working)
+cp: error copying '/tmp/fsr_home.lwu7et29/tmp/cg_safe_tests/cgpf.8oc4CC/runners/1.6.4-mcpro1/bin/../lib/kernel/codegraph-kernel.node' to '/tmp/fsr_home.lwu7et29/tmp/cg_safe_tests/cgpf.8oc4CC/f11/wolfrunner/lib/kernel/codegraph-kernel.node': Disk quota exceeded
+cp: error copying '/tmp/fsr_home.lwu7et29/tmp/cg_safe_tests/cgpf.8oc4CC/runners/1.6.4-mcpro1/bin/../node' to '/tmp/fsr_home.lwu7et29/tmp/cg_safe_tests/cgpf.8oc4CC/f11/wolfrunner/node': Disk quota exceeded
+cp: error copying '/tmp/fsr_home.lwu7et29/tmp/cg_safe_tests/cgpf.8oc4CC/runners/1.6.4-mcpro1/bin/../package.json' to '/tmp/fsr_home.lwu7et29/tmp/cg_safe_tests/cgpf.8oc4CC/f11/wolfrunner/package.json': Disk quota exceeded
+cp: error copying '/tmp/fsr_home.lwu7et29/tmp/cg_safe_tests/cgpf.8oc4CC/runners/1.6.4-mcpro1/bin/../RUNNER_RECEIPT.json' to '/tmp/fsr_home.lwu7et29/tmp/cg_safe_tests/cgpf.8oc4CC/f11/wolfrunner/RUNNER_RECEIPT.json': Disk quota exceeded
+RESULT F11 FAIL receipt-valid runner dir launching the STOCK writer server => P4 PASS but P5 FAIL on the fd modes (the check that catches a wolf in receipt clothing)
+  detail[F11]: rc=1 out=PREFLIGHT P5 FAIL fixture could not be created with /home/milosvasic/.nvm/versions/node/v26.8.1/lib/node_modul|
+cp: error writing '/tmp/fsr_home.lwu7et29/tmp/cg_safe_tests/cgpf.8oc4CC/f12/fake/codegraph_mcp.sh': Disk quota exceeded
+fixture init failed
+scripts/codegraph/tests/test_codegraph_mcp_preflight.sh: line 43: printf: write error: Disk quota exceeded
+RESULT F12 FAIL codegraph_mcp.sh copy without the tooling beside it => P1 FAIL 'not a genuine copy'
+  detail[F12]: rc=1 p1=PREFLIGHT P1 FAIL .mcp.json is not valid JSON: Expecting value: line 1 column 1 (char 0)
+fixture init failed
+scripts/codegraph/tests/test_codegraph_mcp_preflight.sh: line 43: printf: write error: Disk quota exceeded
+scripts/codegraph/tests/test_codegraph_mcp_preflight.sh: line 135: printf: write error: Disk quota exceeded
+scripts/codegraph/tests/test_codegraph_mcp_preflight.sh: line 136: printf: write error: Disk quota exceeded
+scripts/codegraph/tests/test_codegraph_mcp_preflight.sh: line 137: printf: write error: Disk quota exceeded
+scripts/codegraph/tests/test_codegraph_mcp_preflight.sh: line 138: printf: write error: Disk quota exceeded
+RESULT F13 FAIL user-scope stock codegraph (~/.claude.json mcpServers / $CLAUDE_CONFIG_DIR projects.*) => P7 FAIL, secrets redacted; wrapper-only => P7 PASS; invalid JSON => P7 FAIL
+  detail[F13]: needle=1 a=1/1/leak1 b=1/1 g=1/1 e=1/0 p7a=PREFLIGHT P7 FAIL /tmp/fsr_home.lwu7et29/tmp/cg_safe_tests/cgpf.8oc4CC/f13/h1/.claude.json is not valid JSON (Expecting 
+scripts/codegraph/tests/test_codegraph_mcp_preflight.sh: line 153: printf: write error: Disk quota exceeded
+fixture init failed
+scripts/codegraph/tests/test_codegraph_mcp_preflight.sh: line 43: printf: write error: Disk quota exceeded
+fixture init failed
+scripts/codegraph/tests/test_codegraph_mcp_preflight.sh: line 43: printf: write error: Disk quota exceeded
+fixture init failed
+scripts/codegraph/tests/test_codegraph_mcp_preflight.sh: line 43: printf: write error: Disk quota exceeded
+fixture init failed
+scripts/codegraph/tests/test_codegraph_mcp_preflight.sh: line 43: printf: write error: Disk quota exceeded
+fixture init failed
+scripts/codegraph/tests/test_codegraph_mcp_preflight.sh: line 43: printf: write error: Disk quota exceeded
+fixture init failed
+scripts/codegraph/tests/test_codegraph_mcp_preflight.sh: line 43: printf: write error: Disk quota exceeded
+RESULT F14 FAIL node dist/bin/codegraph.js | bash -c | npx @colbymchenry/codegraph | env | shim script => P2 FAIL each; unrelated node server => P2 PASS
+  detail[F14]: res=ppppp ctrl=1
+scripts/codegraph/tests/test_codegraph_mcp_preflight.sh: line 172: printf: write error: Disk quota exceeded
+scripts/codegraph/tests/test_codegraph_mcp_preflight.sh: line 173: printf: write error: Disk quota exceeded
+scripts/codegraph/tests/test_codegraph_mcp_preflight.sh: line 173: printf: write error: Disk quota exceeded
+fixture init failed
+scripts/codegraph/tests/test_codegraph_mcp_preflight.sh: line 43: printf: write error: Disk quota exceeded
+fixture init failed
+scripts/codegraph/tests/test_codegraph_mcp_preflight.sh: line 43: printf: write error: Disk quota exceeded
+fixture init failed
+scripts/codegraph/tests/test_codegraph_mcp_preflight.sh: line 43: printf: write error: Disk quota exceeded
+fixture init failed
+scripts/codegraph/tests/test_codegraph_mcp_preflight.sh: line 43: printf: write error: Disk quota exceeded
+fixture init failed
+scripts/codegraph/tests/test_codegraph_mcp_preflight.sh: line 43: printf: write error: Disk quota exceeded
+fixture init failed
+scripts/codegraph/tests/test_codegraph_mcp_preflight.sh: line 43: printf: write error: Disk quota exceeded
+fixture init failed
+scripts/codegraph/tests/test_codegraph_mcp_preflight.sh: line 43: printf: write error: Disk quota exceeded
+RESULT F15 FAIL mention-only entries, the sanctioned wrapper as a 2nd entry, a codegraph-free shim and a shim cycle => P2 PASS and exit 0
+  detail[F15]: res=FFFFFFF (p = correctly not flagged, F = false positive)
+fixture init failed
+scripts/codegraph/tests/test_codegraph_mcp_preflight.sh: line 43: printf: write error: Disk quota exceeded
+scripts/codegraph/tests/test_codegraph_mcp_preflight.sh: line 192: printf: write error: Disk quota exceeded
+scripts/codegraph/tests/test_codegraph_mcp_preflight.sh: line 193: printf: write error: Disk quota exceeded
+scripts/codegraph/tests/test_codegraph_mcp_preflight.sh: line 194: printf: write error: Disk quota exceeded
+RESULT F16 FAIL settings mcpServers: node codegraph.js and env-wrapped codegraph => P3 FAIL; an unrelated node server => P3 PASS
+  detail[F16]: node=1/1 env=1/1 ok=1/1
+fixture init failed
+scripts/codegraph/tests/test_codegraph_mcp_preflight.sh: line 43: printf: write error: Disk quota exceeded
+scripts/codegraph/tests/test_codegraph_mcp_preflight.sh: line 206: printf: write error: Disk quota exceeded
+scripts/codegraph/tests/test_codegraph_mcp_preflight.sh: line 207: printf: write error: Disk quota exceeded
+scripts/codegraph/tests/test_codegraph_mcp_preflight.sh: line 208: printf: write error: Disk quota exceeded
+RESULT F17 FAIL user-scope: url-typed 'codegraph' => P7 FAIL (not the wrapper); stock via bash -c under another name => P7 FAIL; junk shapes => P7 PASS, no traceback
+  detail[F17]: a=1/1 b=1/1 c=1/1/trace1
+scripts/codegraph/tests/test_codegraph_mcp_preflight.sh: line 219: printf: write error: Disk quota exceeded
+scripts/codegraph/tests/test_codegraph_mcp_preflight.sh: line 220: printf: write error: Disk quota exceeded
+scripts/codegraph/tests/test_codegraph_mcp_preflight.sh: line 221: printf: write error: Disk quota exceeded
+fixture init failed
+scripts/codegraph/tests/test_codegraph_mcp_preflight.sh: line 43: printf: write error: Disk quota exceeded
+fixture init failed
+scripts/codegraph/tests/test_codegraph_mcp_preflight.sh: line 43: printf: write error: Disk quota exceeded
+fixture init failed
+scripts/codegraph/tests/test_codegraph_mcp_preflight.sh: line 43: printf: write error: Disk quota exceeded
+fixture init failed
+scripts/codegraph/tests/test_codegraph_mcp_preflight.sh: line 43: printf: write error: Disk quota exceeded
+fixture init failed
+scripts/codegraph/tests/test_codegraph_mcp_preflight.sh: line 43: printf: write error: Disk quota exceeded
+scripts/codegraph/tests/test_codegraph_mcp_preflight.sh: line 233: printf: write error: Disk quota exceeded
+scripts/codegraph/tests/test_codegraph_mcp_preflight.sh: line 234: printf: write error: Disk quota exceeded
+RESULT F18 FAIL here-doc/comment mentions => not flagged; stock after a here-doc and a not-on-disk codegraph.js => P2 FAIL; hook mentioning codegraph => P3 PASS, absolute-path codegraph hook => P3 FAIL
+  detail[F18]: res=pppp hook_mention=1/1 hook_abs=1/1
+SUMMARY cases=18 failed=8

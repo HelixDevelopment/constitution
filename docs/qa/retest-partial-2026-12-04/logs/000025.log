@@ -1,0 +1,92 @@
+RESULT S01 PASS bare codegraph
+RESULT S02 PASS absolute path to a codegraph binary name
+RESULT S03 PASS codegraph.js named directly
+RESULT S04 PASS symlink resolving to codegraph.js
+RESULT S10 PASS env VAR=1
+RESULT S11 PASS env -u NAME VAR=1
+RESULT S12 PASS env -S 'string'
+RESULT S13 PASS env --split-string=...
+RESULT S14 PASS exec
+RESULT S15 PASS nohup
+RESULT S16 PASS timeout DURATION
+RESULT S17 PASS timeout -s SIG -k T DURATION
+RESULT S18 PASS nice -n 5
+RESULT S19 PASS sudo -u USER
+RESULT S1A PASS eight nested env wrappers (peeling is not depth-limited)
+RESULT S1B PASS stdbuf -oL
+RESULT S20 PASS bash -c plain
+RESULT S21 PASS sh -lc exec
+RESULT S22 PASS bash -c with VAR=val prefix
+RESULT S23 PASS bash -c after cd &&
+RESULT S24 PASS bash -c in a pipeline
+RESULT S25 PASS bash -c in a subshell
+RESULT S26 PASS bash -c inside if/then
+RESULT S27 PASS bash -c after a here-document
+RESULT S28 PASS bash -c after a redirection
+RESULT S29 PASS bash -c with env wrapper inside
+RESULT S2A PASS dash script path run through a shell (file without shebang)
+RESULT S30 PASS node codegraph.js
+RESULT S31 PASS node script inside the stock package
+RESULT S32 PASS node -r PRELOAD codegraph.js
+RESULT S33 PASS node --require PRELOAD codegraph.js
+RESULT S34 PASS node20 codegraph.js
+RESULT S35 PASS nodejs codegraph.js
+RESULT S36 PASS bun codegraph.js
+RESULT S40 PASS npx -y @colbymchenry/codegraph
+RESULT S41 PASS npx with a version suffix
+RESULT S42 PASS npx --package=...
+RESULT S43 PASS npx -p ...
+RESULT S44 PASS npx -c 'codegraph serve'
+RESULT S45 PASS npm exec
+RESULT S46 PASS pnpm dlx
+RESULT S47 PASS yarn dlx
+RESULT S48 PASS bunx
+RESULT S49 PASS bun x
+RESULT S4A PASS pnpx
+RESULT S4B PASS npx codegraph (bare bin name: refused as the conservative default, UNCONFIRMED which npm package it names)
+RESULT S50 PASS sh shim that execs codegraph
+RESULT S51 PASS env-bash shim with set -e
+RESULT S52 PASS shim that execs another shim that execs codegraph
+RESULT W01 PASS genuine codegraph_mcp.sh
+RESULT W02 PASS genuine codegraph_mcp.sh behind env
+RESULT W03 PASS genuine codegraph_mcp.sh behind bash
+RESULT W04 PASS codegraph_mcp.sh without fk_index_patch.py beside it is NOT the wrapper
+RESULT O01 PASS echo
+RESULT O02 PASS unrelated node server
+RESULT O03 PASS node codegraph-viewer.js (name contains codegraph)
+RESULT O04 PASS npx @other/codegraph-ui
+RESULT O05 PASS npx @colbymchenry/other
+RESULT O06 PASS bash -c grep codegraph
+RESULT O07 PASS bash -c echo of a quoted string
+RESULT O08 PASS env with a VALUE mentioning codegraph
+RESULT O09 PASS bash -c here-document body is data
+RESULT O0A PASS bash -c here-doc <<- with quoted delimiter and tab-indented end
+RESULT O0B PASS bash -c here-string is data
+RESULT O0C PASS bash -c comment mention
+RESULT O0D PASS bash -c variable assignment only
+RESULT O0E PASS command -v codegraph is a lookup
+RESULT O0F PASS shim whose body only looks codegraph up (command -v / type / which)
+RESULT O10 PASS shim without codegraph
+RESULT O11 PASS shim cycle terminates
+RESULT O12 PASS non-shell script (python) is not read as shell
+RESULT O13 PASS shim larger than the read cap is not read (documented boundary)
+RESULT O14 PASS missing target that is not named codegraph
+RESULT O15 PASS directory as command
+RESULT O16 PASS env with nothing to run
+RESULT O17 PASS timeout with nothing to run
+RESULT M01 PASS command is an int
+RESULT M02 PASS command is None
+RESULT M03 PASS command is empty
+RESULT M04 PASS args is a string
+RESULT M05 PASS args holds a non-string
+RESULT M06 PASS args is None
+RESULT M07 PASS unbalanced quote in -c string
+RESULT M08 PASS bash -c with no string
+RESULT H01 PASS hook: absolute-path codegraph
+RESULT H02 PASS hook: echo mentioning codegraph
+RESULT H03 PASS hook: wrapper
+RESULT H04 PASS hook: empty
+RESULT D01 PASS detail text never carries an argument/env value and each secret-bearing entry is still classified stock
+RESULT C01 PASS CLI prints '<kind>\t<detail>' and exits 0 (rc=0 out="stock\tcommand word 'codegraph'\n")
+RESULT C02 PASS CLI without a command exits 2 (rc=2)
+SUMMARY cases=91 failed=0

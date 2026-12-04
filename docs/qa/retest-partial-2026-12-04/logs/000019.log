@@ -1,0 +1,21 @@
+== pristine computer + shipped conf ==
+  ok   OFF_CLEAN
+  ok   OFF_STALE
+  ok   DEFAULT
+  ok   ON_STALE
+  ok   ON_UNTRACKED
+  ok   ON_MISSING
+  ok   ON_CURRENT
+  ok   BLIND
+  ok   NEEDLE
+== paired mutations (each must make a case fail) ==
+  ok   M1_off_branch_removed caught by {OFF_CLEAN OFF_STALE DEFAULT}
+  ok   M2_twins_probed_when_off caught by {OFF_STALE}
+  ok   M3_stale_cmp_inverted caught by {ON_STALE ON_UNTRACKED ON_CURRENT}
+  ok   M4_absent_twin_rule_gone caught by {ON_MISSING}
+  ok   M5_blind_return_removed caught by {BLIND}
+  ok   M6_gray_moves_gauge caught by {OFF_CLEAN OFF_STALE}
+  ok   M7_shipped_default_true caught by {OFF_CLEAN DEFAULT}
+
+twins_badge_formats_switch: PASS=16 FAIL=0
+RESULT: PASS

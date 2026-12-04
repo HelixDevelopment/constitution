@@ -1,0 +1,14 @@
+== real parser: /home/milosvasic/Projects/constitution/scripts/catalog-engine/tests/../lib/parse_gate.py
+  PASS  all golden + refusal + CLI checks hold on the real parser
+  PASS  documented exemption (FILE --exempt LIST) silences the blind-spot guard
+  PASS  mutant killed: remove the F2 wrapper-call recognition (the original ATM-1473 defect)  [caught by: selftest golden-assertions refusal-oneliner-swallow refusal-unterminated-quote ]
+  PASS  mutant killed: break the positional-binding recognition (no wrapper is ever detected)  [caught by: selftest golden-assertions cli-unrecognised-exit0-on-golden refusal-oneliner-swallow refusal-unterminated-quote cli-wrapper-ids ]
+  PASS  mutant killed: drop the one-line-definition guard (a one-liner swallows the next wrapper)  [caught by: golden-assertions cli-unrecognised-exit0-on-golden cli-wrapper-ids ]
+  PASS  mutant killed: disable the unrecognised-call-form guard (a new helper shape would be silently dropped)  [caught by: selftest refusal-label-not-first cli-unrecognised-exit1 ]
+  PASS  mutant killed: never derive the description argument (every wrapper description lost)  [caught by: selftest golden-assertions ]
+  PASS  mutant killed: F3 ignores the dedup set (a verdict line would duplicate/shadow an F1/F2 record)  [caught by: golden-assertions ]
+  PASS  mutant killed: drop continuation-line joining (a call whose id is on the next line is lost)  [caught by: selftest golden-assertions cli-wrapper-ids ]
+  PASS  mutant killed: drop the unclosed-body sibling stop (an unclosed function leaks its binding into the next one)  [caught by: refusal-unclosed-leak ]
+
+RESULT: 10 passed, 0 failed
+OK

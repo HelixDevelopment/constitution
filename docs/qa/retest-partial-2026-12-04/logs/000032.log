@@ -1,0 +1,51 @@
+GOLDEN PASS
+CONTROL unmodified-copy PASS (the copy path is really exercised)
+CONTROL dead-variant KILLED (the TOOL knob redirects the suite)
+MUTANT M01 KILLED FK column no longer required to be LEFTMOST in the index
+MUTANT M02 KILLED index no longer required to be on the FK-child table
+MUTANT M03 KILLED dropped indexes ignored (every candidate survives every window)
+MUTANT M04 KILLED parse window no longer enters the edge window
+MUTANT M05 KILLED ref window no longer enters the edge window
+MUTANT M06 KILLED edge window emptied
+MUTANT M07 KILLED verdict ignores the ref window
+MUTANT M08 KILLED verdict ignores the parse window
+MUTANT M09 KILLED measured layer never contributes to the verdict
+MUTANT M10 KILLED exit code always 0 on an evaluated run
+MUTANT M11 KILLED verdict label swapped (HAZARD<->SAFE)
+MUTANT M12 KILLED CANNOT_EVALUATE exits 1 instead of 2
+MUTANT M13 KILLED unexpected exception NOT fail-closed (exit 0)
+MUTANT M14 KILLED FK clause matching made case-sensitive
+MUTANT M15 KILLED index statement matching made case-sensitive
+MUTANT M16 KILLED index column order suffix (DESC) no longer stripped
+MUTANT M17 KILLED --dist no longer takes precedence over `npm root -g`
+MUTANT M18 KILLED default-dist scan accepts a platform package without db/index.js
+MUTANT M19 KILLED missing @colbymchenry/codegraph install not detected
+MUTANT M20 KILLED empty bulk list accepted
+MUTANT M21 KILLED absent bulk list not detected
+MUTANT M22 KILLED schema with no FK to nodes(id) accepted
+MUTANT M23 KILLED scaled-DB shape guard removed
+MUTANT M24 KILLED shape guard also rejects NOT NULL columns that have a default
+MUTANT M25 KILLED shape guard also rejects NOT NULL PRIMARY KEY columns
+MUTANT M26 KILLED triggers no longer dropped before the bulk inserts
+MUTANT M27 KILLED stale scratch DB no longer removed before building
+MUTANT M28 KILLED scratch DB left behind after a successful measured run
+MUTANT M29 KILLED temp scratch dir never removed
+MUTANT M30 KILLED caller-supplied --work-dir deleted too
+MUTANT M31 KILLED median replaced by the maximum
+MUTANT M32 KILLED hazard comparison inverted (median < threshold)
+MUTANT M33 KILLED only one REPLACE pick timed instead of three
+MUTANT M34 KILLED ref window not measured
+MUTANT M35 KILLED INSERT OR REPLACE replaced by INSERT OR IGNORE (no delete, no cascade)
+MUTANT M36 KILLED PRAGMA foreign_keys=ON turned OFF for the timed connection
+MUTANT M37 KILLED surviving indexes not actually recreated in the measured DB (list still reported)
+MUTANT M38 KILLED no surviving index chosen per served FK column
+MUTANT M39 KILLED static-only run emits a (fake) measured section
+MUTANT M40 KILLED JSON document never printed to stdout
+MUTANT M41 KILLED --json-out file written empty
+MUTANT M42 KILLED dist not echoed into the document
+MUTANT M43 KILLED echoed threshold hard-coded
+MUTANT M44 KILLED default threshold changed
+MUTANT M45 KILLED static window verdict never flags a hazard
+REAL-TOOL sha256 unchanged (8e830baec137823d5aba7e9fe356a79c309f7abcc7c3044de063b1be033b0e02)
+TALLY mutants killed=45 of 45
+ALL MUTANTS KILLED — test_fk_cascade_probe.py is load-bearing

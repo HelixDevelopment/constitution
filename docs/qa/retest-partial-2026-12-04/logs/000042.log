@@ -1,0 +1,5 @@
+ok   baseline: unmutated copies pass (SUMMARY pass=22 fail=0 skip=0)
+killed N1a (2 failing case(s): P2i: a planted directory symlink is NOT reused (status=REUSED);P5: a forced P3b skip exits 77 with a counted reason line (rc=1, last='SUMMARY pass=19 fail=1 skip=1 (fai;)
+killed N1b (2 failing case(s): P2j: a retargeted shipped symlink is NOT reused (shipped=True, status=REUSED, target='/etc/hostname');P5: a forced P3b skip exits 77 with a counted reason line (rc=1, last='SUMMARY pass=19 fail=1 skip=1 (fai;)
+killed N1c (1 failing case(s): P5: a forced P3b skip exits 77 with a counted reason line (rc=0, last='SUMMARY pass=20 fail=0 skip=1 (ski;)
+SUMMARY mutants=3 killed=3 survivors=0 not_applicable=0

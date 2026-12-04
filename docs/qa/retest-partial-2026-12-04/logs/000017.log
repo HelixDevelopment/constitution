@@ -1,0 +1,64 @@
+=== test_anchor_lib.py ===
+PASS
+=== test_bare_numbered_heading_form.py ===
+PASS test_attempted_bare_opener_without_a_title_fails_loud
+PASS test_bare_form_does_not_depend_on_a_parent_section_heading
+PASS test_bare_ids_and_276_classify_into_a_group
+PASS test_bare_numbered_heading_opens_an_anchor
+PASS test_every_cited_numbered_heading_in_the_real_corpus_is_indexed
+PASS test_lookalikes_never_open_an_anchor
+PASS test_parser_agrees_with_the_oracle_on_the_real_corpus
+7/7 passed
+=== test_cwd_independence.py ===
+PASS test_canon_root_and_unrelated_cwd
+PASS test_consumer_shaped_root
+PASS test_deleted_cwd_chaos
+PASS test_determinism_idempotency_performance
+PASS test_hostile_cwd_names
+PASS test_mutation_cwd_relative_source_is_caught
+6/6 passed
+=== test_generate_minors.py ===
+PASS
+=== test_generate_us1_full.py ===
+PASS
+=== test_generate_us1.py ===
+PASS
+=== test_generate_us3.py ===
+PASS
+=== test_link_check.py ===
+generated: 312 anchors across 12 groups
+generated: 312 anchors across 12 groups
+generated: 312 anchors across 12 groups
+PASS
+=== test_query_us2.py ===
+generated: 312 anchors across 12 groups
+generated: 2 anchors across 2 groups
+generated: 312 anchors across 12 groups
+generated: 312 anchors across 12 groups
+synthetic project-specific oracle PASS: 1 == 1 == 1
+independent cross-check PASS: 0 == 0
+PASS
+=== test_regeneration_matches_committed.py ===
+PASS test_committed_output_equals_a_fresh_regeneration
+PASS test_comparator_catches_a_changed_byte
+PASS test_g5_moving_an_anchor_between_groups_is_caught
+PASS test_known_limitation_atm_1130_anchor_body_crosses_section_headings
+PASS test_known_limitation_atm_1130_real_corpus_2_1_absorbs_sections_3_to_7
+5/5 passed
+=== test_translation_anchor_citations.py ===
+PASS golden-bad: translation sense flagged
+PASS golden-bad: per-language review flagged
+PASS golden-FALSE carrier: action-prefix sense not flagged
+PASS golden-FALSE carrier: token-efficiency sense not flagged
+PASS golden-FALSE carrier: re-mint note exempt
+PASS no stale translation-sense 140/141 citation in Constitution.md
+PASS no stale translation-sense 140/141 citation in CLAUDE.md
+PASS no stale translation-sense 140/141 citation in AGENTS.md
+PASS no stale translation-sense 140/141 citation in QWEN.md
+PASS no stale translation-sense 140/141 citation in GEMINI.md
+PASS no stale translation-sense 140/141 citation in docs/translations.md
+=== test_wiring_audit_us4.py ===
+generated: 312 anchors across 12 groups
+generated: 312 anchors across 12 groups
+PASS
+ran 12 test file(s)

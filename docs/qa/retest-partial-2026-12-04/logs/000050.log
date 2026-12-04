@@ -1,0 +1,8 @@
+GOLDEN PASS
+MUTANT M1 KILLED credential-content class allowlist disabled (env_file/keystore could be excepted)
+MUTANT M2 KILLED exact-path/glob-pattern guard disabled (a pattern would be accepted as an exception)
+MUTANT M3 KILLED exceptions silently ignored (loaded but never subtracted from hits)
+MUTANT M4 KILLED verdict always PASS regardless of remaining hits (the whole scope check goes vacuous)
+MUTANT M5 KILLED malformed exceptions line silently tolerated instead of refused
+MUTANT M6 KILLED missing exceptions file no longer treated as empty (breaks 2-arg backward-compat call)
+MUTANT M7 KILLED excepted-hit intersection dropped (a typo/unrelated exception line silently counts anyway)

@@ -1,0 +1,11 @@
+RESULT G1 PASS --self-test: finds planted violations, does not flag codegraph_safe.sh
+RESULT G2 PASS direct stock 'codegraph index' in a script -> exit 1 with file:line
+RESULT G3 PASS 'codegraph … || true' masking -> exit 1
+RESULT G4 PASS carrier: mention inside a comment line -> not flagged (exit 0)
+RESULT G5 PASS markdown: fenced command flagged; prose mention not flagged
+RESULT G6 PASS npx form and python argv-list form are flagged
+RESULT G7 PASS launcher copy is content-clean (0); a violating file NAMED codegraph_safe.sh elsewhere is flagged (1)
+RESULT G8 PASS inline allow marker needs a reason; with a reason the line is exempt
+RESULT G9 FAIL real constitution/scripts tree (after the legacy fix) is clean
+  detail[G9]: rc=1 out=codegraph/tests/test_mcpro1_shape.sh:159: direct-stock-init-index: ( cd "$W/s5proj" && "$DST/bin/codegraph" index >/dev/null 2>"$W/s5.err" ); I=$? GUARD FAIL files=1582 offenders=1
+SUMMARY cases=9 failed=1

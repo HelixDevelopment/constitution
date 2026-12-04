@@ -1,0 +1,9 @@
+GOLDEN PASS
+MUTANT M1 KILLED leading boundary dropped (substring counts as a test reference)
+MUTANT M2 KILLED filename trailing boundary dropped (.bak / .jsx counted)
+MUTANT M3 KILLED fixtures/ counted as tests
+MUTANT M4 KILLED guide always considered present
+MUTANT M5 KILLED --strict never blocks
+MUTANT M6 KILLED blind scan accepted (no refusal on zero tools)
+MUTANT M7 KILLED runner patches not discovered
+MUTANT M8 KILLED test-name rule loosened to any prefix

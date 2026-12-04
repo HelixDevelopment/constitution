@@ -1,0 +1,10 @@
+workdir /tmp/fsr_home.qrioyyk1/tmp/cg_safe_tests/datafrag1shape.Ge0d1v
+RESULT S1 PASS datafrag1 builds against the installed upstream (receipt CREATED, key ends -datafrag1, a shape was detected)
+RESULT S2 PASS the built artifact carries the classifier at both call sites and is valid JS
+RESULT S3 PASS RUNTIME bulk path (indexAll): fragment+NUL files become skip rows, declarations/small/normal files do not
+RESULT S4 PASS RUNTIME single-file path (indexFiles -> indexFileWithContent, no parse timeout) does the same
+RESULT S5 PASS control: STOCK records no skip code for the same NUL file (the behaviour is datafrag1's, not upstream's)
+RESULT S6 PASS an upstream with neither known shape is REFUSED (rc 2, both shapes named), never silently skipped
+RESULT S7 PASS an already-patched tree is refused (rc 2, marker guard) instead of double-patching
+RESULT S8 PASS dropping the shape-C branch refuses the build, and disabling either classifier half fails S3/S4 (paired §1.1, 3 mutants)
+SUMMARY cases=8 failed=0

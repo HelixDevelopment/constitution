@@ -1,0 +1,57 @@
+full-suite runner  sha=0d4a01e0201c tree=249a2779f56b ctx=b3474a28180f491c mode=full out=/home/milosvasic/.cache/full_suite_runner/constitution-0d4a01e0201c-249a2779f56b
+census: go/entry=5 js/entry=1 js/excluded=5 py/entry=33 py/excluded=49 py/fixture=23 py/member=37 runall/entry=12 sh/entry=464 sh/excluded=35 sh/fixture=121 sh/member=384 total=1169
+topology: layout=standalone submodules=32 gaps=0
+identity: head=0d4a01e0201c subs=86f777fdeea7a66e dirty=clean
+[1/703] PASS docs/qa/engine_created_at_2026_11_13/round2/test_apply_restore_plan.sh 15.5s
+[2/703] PASS docs/qa/tracker_intake_2026_11_16_v10/tools/leak_scan_mutations.py 15.7s
+[3/703] PASS docs/qa/tracker_intake_2026_11_16_v10/tools/leak_scan_test.py 0.2s
+[4/703] PASS docs/qa/tracker_intake_2026_11_16_v11/tools/leak_scan_mutations.py 22.7s
+[5/703] PASS docs/qa/tracker_intake_2026_11_16_v11/tools/leak_scan_test.py 0.4s
+[6/703] PASS docs/research/quality/solutions/poc/sol01_status_custody/test_sol01.sh 0.3s
+[7/703] PASS docs/research/quality/solutions/poc/sol02_verdict_coverage/test_sol02.sh 1.2s
+[8/703] PASS docs/research/quality/solutions/poc/sol03_needled_measurement/test_sol03.sh 0.1s
+[9/703] PASS docs/research/quality/solutions/poc/sol04_evidence_class/test_sol04.sh 0.2s
+[10/703] PASS docs/research/quality/solutions/poc/sol05_gate_ledger/test_sol05.sh 0.4s
+[11/703] PASS docs/research/quality/solutions/poc/sol06_anchor_integrity/test_sol06.sh 0.4s
+[12/703] PASS docs/research/quality/solutions/poc/sol07_intake_dedup/test_sol07.sh 0.2s
+[13/703] PASS docs/research/quality/solutions/poc/sol08_scope_coverage/test_sol08.sh 0.3s
+[14/703] PASS docs/research/quality/solutions/poc/sol09_detection_pressure/test_sol09.sh 0.1s
+[15/703] PASS docs/research/quality/solutions/poc/sol10_mu_layer/test_sol10.sh 0.2s
+[16/703] PASS plugins/pi-constitution/detect.test.mjs 0.1s
+[17/703] PASS scripts/amendment_log/tests/test_status_summary_archive.sh 9.2s
+[18/703] PASS scripts/anchors/tests/run_all.sh 283.9s
+[19/703] PASS scripts/badges/test_static_badges.sh 62.1s
+[20/703] PASS scripts/badges/test_twins_badge_formats_switch.sh 10.3s
+[21/703] PASS scripts/catalog-engine/tests/test_parse_gate_wrappers.sh 7.5s
+[22/703] PASS scripts/catalog-engine/tests/test_parse_mutation.sh 1.3s
+[23/703] PASS scripts/codegraph/tests/lib_test.sh 0.0s
+[24/703] PASS scripts/codegraph/tests/run_scope_tests.sh 109.4s
+[25/703] PASS scripts/codegraph/tests/test_bulk_classify_mutations.sh 272.2s
+[26/703] PASS scripts/codegraph/tests/test_codegraph_launch_class.py 0.2s
+[27/703] PASS scripts/codegraph/tests/test_codegraph_mcp.sh 31.9s
+[28/703] FAIL (rc_1) scripts/codegraph/tests/test_codegraph_mcp_mutations.sh 44.9s
+[29/703] FAIL (rc_1) scripts/codegraph/tests/test_codegraph_mcp_preflight.sh 72.7s
+[30/703] FAIL (rc_1) scripts/codegraph/tests/test_codegraph_mcp_preflight_mutations.sh 81.7s
+[31/703] PASS scripts/codegraph/tests/test_datafrag1_shape.sh 8.1s
+[32/703] PASS scripts/codegraph/tests/test_fk_cascade_probe.py 15.3s
+[33/703] PASS scripts/codegraph/tests/test_fk_cascade_probe_mutations.sh 573.0s
+[34/703] FAIL (rc_1) scripts/codegraph/tests/test_guard.sh 3.4s
+[35/703] PASS scripts/codegraph/tests/test_mcp_readonly.sh 46.9s leaked=2
+[36/703] FAIL (rc_1) scripts/codegraph/tests/test_mcp_readonly_mutations.sh 61.7s leaked=2
+[37/703] PASS scripts/codegraph/tests/test_mcpro1_shape.sh 3.2s
+[38/703] FAIL (rc_2) scripts/codegraph/tests/test_memfloor_mutate.py 0.0s
+[39/703] PASS scripts/codegraph/tests/test_memfloor_mutations.sh 287.2s
+[40/703] PASS scripts/codegraph/tests/test_owed_report.py 1.4s
+[41/703] PASS scripts/codegraph/tests/test_owed_report_mutations.sh 12.3s
+[42/703] PASS scripts/codegraph/tests/test_patch_machinery.py 6.1s
+[43/703] PASS scripts/codegraph/tests/test_patch_machinery_mutations.sh 24.0s
+[44/703] FAIL (rc_1) scripts/codegraph/tests/test_resolve1.sh 22.5s
+[45/703] FAIL (rc_2) scripts/codegraph/tests/test_resolve1_mutate.py 0.0s
+[46/703] FAIL (rc_1) scripts/codegraph/tests/test_resolve1_mutations.sh 27.3s
+[47/703] PASS scripts/codegraph/tests/test_resolve2.sh 4.6s
+[48/703] FAIL (rc_2) scripts/codegraph/tests/test_resolve2_mutate.py 0.0s
+[49/703] FAIL (rc_1) scripts/codegraph/tests/test_resolve2_mutations.sh 12.2s
+[50/703] PASS scripts/codegraph/tests/test_scope_exceptions.py 0.7s
+[51/703] PASS scripts/codegraph/tests/test_scope_exceptions_mutations.sh 6.6s
+[52/703] FAIL (rc_1) scripts/codegraph/tests/test_tripwire.sh 4.4s leaked=2
+INTERRUPTED: stopping; the summary below is partial

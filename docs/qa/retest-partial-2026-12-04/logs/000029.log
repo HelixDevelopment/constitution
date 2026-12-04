@@ -1,0 +1,14 @@
+RESULT F1 PASS correct wiring => exit 0 with P1,P2,P4,P5,P6 PASS
+RESULT F2 PASS stock codegraph command is refused (P1 FAIL names codegraph_mcp.sh)
+RESULT F3 PASS no codegraph server declared (the measured gap) => P1 FAIL 'not declared'
+RESULT F4 PASS writer subcommand in args => P1 FAIL
+RESULT F5 PASS stock-codegraph settings hook => P3 FAIL; clean settings => P3 PASS
+RESULT F6 PASS a non-mcpro1 (writer) runner => P4 FAIL
+RESULT F7 PASS live writer on the project index => exit 0 with P6 WARN (by design), never FAIL
+RESULT F8 PASS fixture cannot be built => P5 FAIL (a query is never claimed answered)
+RESULT F9 PASS a second server entry launching the stock codegraph => P2 FAIL naming it
+RESULT F10 PASS runner passes the receipt but its session fails => P4 PASS + P5 FAIL (receipt is not
+RESULT F11 FAIL receipt-valid runner dir launching the STOCK writer server => P4 PASS but P5 FAIL on
+RESULT F12 FAIL codegraph_mcp.sh copy without the tooling beside it => P1 FAIL 'not a genuine copy'
+RESULT F13 FAIL user-scope stock codegraph (~/.claude.json mcpServers / $CLAUDE_CONFIG_DIR projects.
+BASELINE FAILED (rc=1) — mutation result would be meaningless

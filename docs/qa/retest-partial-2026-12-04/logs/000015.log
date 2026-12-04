@@ -1,0 +1,13 @@
+PASS a/self: repo root detects as self and emits no warning :: pi-constitution: state=self path=/home/milosvasic/Projects/constitution | Constitution: self (canonical root at /home/milosvasic/Projects/constitution) | evidence git-root=true anchor-lines=2971 index=true
+PASS b/submodule: consumer with bound submodule triad :: pi-constitution: state=submodule:/tmp/fsr_home.t6ew_lk5/tmp/pi-constitution-detect-uZWO6i/consumer-submodule/submodules/constitution path=/tmp/fsr_home.t6ew_lk5/tmp/pi-constitution-detect-uZWO6i/consumer-submodule/submodules/constitution
+PASS c/missing: empty project keeps the historical warning wording :: Constitution submodule not found at /tmp/fsr_home.t6ew_lk5/tmp/pi-constitution-detect-uZWO6i/consumer-empty/submodules/constitution. Run: git submodule update --init submodules/constitution
+PASS d/not-self-no-git: triad + index without being a git root :: state=missing rootTriad=true isGitRoot=false
+PASS d2/not-self-lone-file: only Constitution.md present :: state=missing rootTriad=false
+PASS e/legacy: consumer binding constitution/ (legacy layout) :: pi-constitution: state=legacy:/tmp/fsr_home.t6ew_lk5/tmp/pi-constitution-detect-uZWO6i/consumer-legacy/constitution path=/tmp/fsr_home.t6ew_lk5/tmp/pi-constitution-detect-uZWO6i/consumer-legacy/constitution
+PASS e2/preference: submodule layout preferred over legacy :: both present -> submodule:/tmp/fsr_home.t6ew_lk5/tmp/pi-constitution-detect-uZWO6i/consumer-both/submodules/constitution
+PASS f/veto: consumer git root with root triad + big canon-like file is NOT self :: state=submodule:/tmp/fsr_home.t6ew_lk5/tmp/pi-constitution-detect-uZWO6i/consumer-bigtriad/submodules/constitution anchorCount=900 (binding veto held)
+PASS g/not-self-subdir: triad in a subdirectory of a git repo :: toplevel=/tmp/fsr_home.t6ew_lk5/tmp/pi-constitution-detect-uZWO6i/repo-with-subdir isGitRoot=false state=missing
+PASS h/copies-in-step: plugin copy and user-level copy share the predicate :: SKIP (no user-level copy on this host)
+PASS i/self-with-broken-git-probe: .git entry rescues self detection :: state=self gitRootSource=.git-entry
+
+11/11 passed

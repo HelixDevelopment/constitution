@@ -1,0 +1,14 @@
+workdir /tmp/fsr_home.3ap1aeo9/tmp/cg_safe_tests/resolve1.K1G0XQ
+DIST=/tmp/fsr_home.3ap1aeo9/tmp/cg_safe_tests/resolve1.K1G0XQ/pkg_resolve1
+probe {"n":334,"same":true,"frozen":true,"order_ok":true,"after_insert_len":334,"after_clear_len":335,"has_new_after_clear":true,"new_array_after_clear":true,"vue_before":false,"vue_after_init":true}
+RESULT R1 PASS one frozen ORDER BY path array per generation
+RESULT R2 PASS clearCaches() invalidates the file list
+RESULT R3 PASS initialize() re-detects frameworks against the current file set
+probe-vue {"vue":true,"n":336,"vue_scan_1st":336,"vue_scan_2nd":1,"vue_resolve_ok":true,"vue_scan_after_add":338,"vue_new_found":true}
+RESULT R5 FAIL vue .vue subset derived once per file-list identity
+  detail[R5]: {"vue":true,"n":336,"vue_scan_1st":336,"vue_scan_2nd":1,"vue_resolve_ok":true,"vue_scan_after_add":338,"vue_new_found":true}
+RESULT R5b PASS a .vue file added after clearCaches() is found (subset not stale)
+RESULT R4 PASS getAllFilePaths queries independent of #refs (<= 12)
+RESULT R6 PASS edge dump identical to stock (mixed, vue present)
+RESULT R7 PASS edge dump identical to stock (mixed, no vue)
+SUMMARY cases=8 failed=1
