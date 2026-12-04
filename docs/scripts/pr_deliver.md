@@ -1,11 +1,13 @@
 # pr_deliver.sh — guide
 
-**Revision:** 1
+**Revision:** 2
 **Last modified:** 2026-12-04
 
 Engine: `scripts/pr/pr_deliver.sh`. Libraries: `scripts/pr/lib/{common,config,journal,lock,provider,provider_github,provider_rest,preflight,steps}.sh`.
 Declaration it reads: `config/delivery.conf` (§11.4.297(A)). Operator guide: `docs/guides/pr_delivery_engine_guide.md`.
-Tests: `scripts/pr/selftest.sh` (279 assertions) and `scripts/pr/selftest_mutations.sh` (24 mutants).
+Reference manual: `docs/manuals/pr_delivery_engine_manual.md`. Task guide:
+`docs/guides/pr_delivery_task_guide.md`. FAQ: `docs/faq/pr_delivery_faq.md`.
+Tests: `scripts/pr/selftest.sh` (279 assertions) and `scripts/pr/selftest_mutations.sh` (8 mutants, 24 assertions).
 
 ## Why
 
@@ -175,7 +177,8 @@ the stranded pull request this engine exists to prevent. So:
 ## Evidence
 
 `scripts/pr/selftest.sh` — 279 assertions, 0 failures (config 43, preflight 77, lifecycle 76, recovery 45,
-edge cases 38). `scripts/pr/selftest_mutations.sh` — 24 assertions, 0 failures: every mutant is killed.
+edge cases 38). `scripts/pr/selftest_mutations.sh` — 8 mutants across 24 assertions, 0 failures: every mutant
+is killed.
 The suites are fully hermetic: `gh`, `glab` and `curl` are replay shims driven by JSON scenarios and the
 "provider" repository is a local bare repository reached through a `url.<path>.insteadOf` rewrite, so no socket
 is opened and no account is used.

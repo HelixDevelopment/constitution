@@ -1,10 +1,11 @@
-# pr_selftest.sh — guide
+# selftest.sh — guide
 
-**Revision:** 1
-**Last modified:** 2026-12-04
+**Revision:** 2
+**Last modified:** 2026-12-04T21:12:28Z
 
-Script: `scripts/pr/selftest.sh`. Companion: `scripts/pr/selftest_mutations.sh`. Engine guide:
-`docs/scripts/pr_deliver.md`, operator guide: `docs/guides/pr_delivery_engine_guide.md`.
+Script: `scripts/pr/selftest.sh`. Companion: [`selftest_mutations.sh`](selftest_mutations.md). Engine guide:
+[`pr_deliver.md`](pr_deliver.md), manual: `docs/manuals/pr_delivery_engine_manual.md`, task guide:
+`docs/guides/pr_delivery_task_guide.md`.
 
 ## Overview
 
@@ -44,7 +45,9 @@ $ bash scripts/pr/selftest.sh --help                # the in-source block
   never be mistaken for a pass.
 * A suite that crashes before printing its summary is reported with `0 passed, 1 failed` — an unreadable result
   is never read as a pass (§11.4.201(6)).
-* `--quiet` still runs every suite twice-free: it captures the output once and prints only the summary lines.
+* `--quiet` does not re-run anything: each suite runs exactly ONCE, its output is captured once and then both
+  printed and parsed. Running a suite twice (once to display, once to parse) doubled the wall clock and
+  re-ran stateful cases for no gain.
 
 ## Internal behaviour
 
@@ -55,8 +58,9 @@ push or pull request.
 
 ## Related scripts
 
-* `scripts/pr/selftest_mutations.sh` — the paired mutation test (section 1.1) of the same engine.
-* `scripts/pr/pr_deliver.sh` — the engine under test.
+* [`selftest_mutations.sh`](selftest_mutations.md) — the paired mutation test (§1.1) of the same engine.
+* [`pr_deliver.md`](pr_deliver.md) — the engine under test and its contract.
+* [`steps.md`](steps.md) / [`preflight.md`](preflight.md) — the code the lifecycle and preflight suites exercise.
 * `tests/forge/test_*.sh` — the same harness shape, applied to the release tool.
 
 ## Last verified

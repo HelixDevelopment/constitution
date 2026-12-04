@@ -1,7 +1,7 @@
 # Guides — index
 
-**Revision:** 1
-**Last modified:** 2026-12-04T18:17:23Z
+**Revision:** 2
+**Last modified:** 2026-12-04T21:12:30Z
 
 Index of every Markdown document under `docs/guides/`. This file exists so that no document below is
 an orphan: `README.md` links a directory, and a directory link resolves to its `README.md`
@@ -10,7 +10,7 @@ H1, read from the file itself; nothing here is invented.
 
 Operator and developer guides: task-oriented walkthroughs for a specific workflow.
 
-**37 documents.**
+**39 documents.**
 
 - [The /constitution command family](constitution_command_guide.md)
 - [CodeGraph Tooling Guide — task by task](codegraph_tooling_guide.md)
@@ -29,7 +29,9 @@ Operator and developer guides: task-oriented walkthroughs for a specific workflo
 - [Lumen Semantic Index — Task Guide](lumen_guide.md)
 - [Multi-forge release guide (scripts/forge/forge.sh)](multiforge_release_guide.md)
 - [Multitrack Ruler — Task Guide](multitrack_guide.md)
+- [Pull-Request Delivery Engine — operator guide (wiring, recovery)](pr_delivery_engine_guide.md)
 - [Pull-Request Delivery Landing Guide](pr_delivery_landing_guide.md)
+- [Task guide — deliver a change as a pull request](pr_delivery_task_guide.md)
 - [Provisional verification lines - User Guide](provisional_verification_line_guide.md)
 - [Quick Start - install the constitution in one page](quick_start.md)
 - [Release publishing guide](release_publishing_guide.md)

@@ -1,10 +1,11 @@
-# pr_selftest_mutations.sh — guide
+# selftest_mutations.sh — guide
 
-**Revision:** 1
-**Last modified:** 2026-12-04
+**Revision:** 2
+**Last modified:** 2026-12-04T21:12:29Z
 
 Script: `scripts/pr/selftest_mutations.sh`. Case file: `tests/pr/test_pr_mutations.sh`. Companion:
-`scripts/pr/selftest.sh`. Operator guide: `docs/guides/pr_delivery_engine_guide.md`.
+[`selftest.sh`](selftest.md). Engine guide: [`pr_deliver.md`](pr_deliver.md), manual:
+`docs/manuals/pr_delivery_engine_manual.md`.
 
 ## Overview
 
@@ -42,6 +43,10 @@ $ bash scripts/pr/selftest_mutations.sh --help
 | M5 | the parity proof before retirement is dropped | a branch is never retired with parity unproven |
 | M6 | the created pull request's head is not read back | `create` does not believe its own report |
 | M7 | an uninventoried reason code is emitted | the reason vocabulary is closed and checked statically |
+| M8 | — (no mutant: a CONTROL NEEDLE) | the fixture really is being read: a value only the replay scenario carries reaches the output |
+
+Eight mutants across 24 assertions. M8 is deliberately not a mutation: without it, a suite in which the
+fixtures silently stopped answering would look like a suite in which every mutant was killed.
 
 ## Edge cases
 
@@ -60,8 +65,9 @@ through `pt_run` with `PT_UNDER_TEST` pointing at the mutant. Nothing outside `$
 
 ## Related scripts
 
-* `scripts/pr/selftest.sh` — the honest-path suites.
-* `scripts/pr/pr_deliver.sh` — the engine under test.
+* [`selftest.sh`](selftest.md) — the honest-path suites.
+* [`pr_deliver.md`](pr_deliver.md) — the engine under test.
+* [`steps.md`](steps.md) — the state machine M1–M6 target.
 * `scripts/gates/*_mutation_test.sh` — the same discipline applied to the repository's gates.
 
 ## Last verified

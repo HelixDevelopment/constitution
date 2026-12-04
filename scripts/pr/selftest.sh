@@ -30,12 +30,13 @@
 #   bash >= 4, git, python3 (the replay shims), and the real coreutils the suites use. No network.
 #
 # Cross-references
-#   docs/scripts/pr_selftest.md, docs/guides/pr_delivery_engine_guide.md, scripts/pr/selftest_mutations.sh,
+#   docs/scripts/selftest.md, docs/manuals/pr_delivery_engine_manual.md, docs/guides/pr_delivery_task_guide.md,
+#   scripts/pr/selftest_mutations.sh,
 #   11.4.18 (this block), 11.4.50 (determinism), 11.4.289(C)(2) (the shims are gate-logic doubles).
 #
 # Classification: universal (11.4.17) -- no project literal.
 #
-# Last verified: 2026-12-04 (see docs/scripts/pr_selftest.md for the recorded counts).
+# Last verified: 2026-12-04 (see docs/scripts/selftest.md for the recorded counts).
 
 set -u
 PR_SELF_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"

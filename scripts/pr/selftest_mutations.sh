@@ -25,12 +25,13 @@
 #   bash >= 4, git, python3.
 #
 # Cross-references
-#   docs/scripts/pr_selftest_mutations.md, docs/guides/pr_delivery_engine_guide.md, scripts/pr/selftest.sh,
+#   docs/scripts/selftest_mutations.md, docs/manuals/pr_delivery_engine_manual.md,
+#   docs/guides/pr_delivery_task_guide.md, scripts/pr/selftest.sh,
 #   1.1 (mutation-paired gates), 11.4.18, 11.4.289(C)(2).
 #
 # Classification: universal (11.4.17) -- no project literal.
 #
-# Last verified: 2026-12-04 (see docs/scripts/pr_selftest_mutations.md for the recorded counts).
+# Last verified: 2026-12-04 (see docs/scripts/selftest_mutations.md for the recorded counts).
 
 set -u
 PR_SELF_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"

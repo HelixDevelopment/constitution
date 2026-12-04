@@ -1,7 +1,7 @@
 # Manuals — index
 
-**Revision:** 1
-**Last modified:** 2026-12-04T18:17:23Z
+**Revision:** 2
+**Last modified:** 2026-12-04T21:12:30Z
 
 Index of every Markdown document under `docs/manuals/`. This file exists so that no document below is
 an orphan: `README.md` links a directory, and a directory link resolves to its `README.md`
@@ -10,7 +10,7 @@ H1, read from the file itself; nothing here is invented.
 
 Operator manuals for a specific subsystem.
 
-**21 documents.**
+**22 documents.**
 
 - [CodeGraph Tooling Manual — `scripts/codegraph/`](codegraph_tooling_manual.md)
 - [credscan Manual - classes, exit codes, files, limits](credscan_manual.md)
@@ -26,6 +26,7 @@ Operator manuals for a specific subsystem.
 - [LLM alias health manual — `scripts/llm-alias-health/` (probes, verdicts, exit codes)](llm_alias_health_manual.md)
 - [Lumen Semantic Index — User Manual](lumen_manual.md)
 - [Multitrack Ruler — User Manual](multitrack_manual.md)
+- [Pull-Request Delivery Engine Manual — contract, phases, exit codes, reason codes, configuration](pr_delivery_engine_manual.md)
 - [Release Engine Manual — `scripts/release/` (eight phases, publishing reality, evidence)](release_engine_manual.md)
 - [Security Scanners Manual — trivy, gitleaks, hawkscan, zap orchestration](security_scanners_manual.md)
 - [SonarQube registry authentication - Manual](sonarqube_registry_auth_manual.md)

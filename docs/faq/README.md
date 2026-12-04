@@ -1,7 +1,7 @@
 # FAQ — index
 
-**Revision:** 1
-**Last modified:** 2026-12-04T18:17:23Z
+**Revision:** 2
+**Last modified:** 2026-12-04T21:12:30Z
 
 Index of every Markdown document under `docs/faq/`. This file exists so that no document below is an
 orphan: `README.md` links a directory, and a directory link resolves to its `README.md`
@@ -15,7 +15,7 @@ themselves cross-reference the pair.
 The whole `docs/` tree is mapped in [`../README.md`](../README.md) — the map that makes the document
 areas the root `README.md` does not link reachable.
 
-**19 documents.**
+**20 documents.**
 
 - [CodeGraph Tooling FAQ](codegraph_tooling_faq.md)
 - [credscan FAQ](credscan_faq.md)
@@ -31,6 +31,7 @@ areas the root `README.md` does not link reachable.
 - [Issue Sync FAQ](issue_sync_faq.md)
 - [Lumen Semantic Index — FAQ](lumen_faq.md)
 - [Multitrack Ruler — FAQ](multitrack_faq.md)
+- [Pull-Request Delivery Engine FAQ](pr_delivery_faq.md)
 - [Release Engine FAQ](release_engine_faq.md)
 - [SonarQube registry authentication - FAQ](sonarqube_registry_auth_faq.md)
 - [Sync-all-upstreams FAQ](sync_upstreams_faq.md)
