@@ -73,7 +73,7 @@ class TestAdapters(unittest.TestCase):
         a.set_state("o", "r", 7, "open")
         self.assertEqual([c[2] for c in f.calls], [{"state": "closed", "state_reason": "completed"}, {"state": "closed", "state_reason": "not_planned"}, {"state": "open", "state_reason": "reopened"}])
     def test_github_list_skips_pull_requests_and_pages(self):
-        page1 = [dict(GH, number=i) for i in range(100)]
+        page1: list[dict] = [dict(GH, number=i) for i in range(100)]
         page1[3] = dict(page1[3], pull_request={})
         f = Fake((200, {}, page1), (200, {}, [dict(GH, number=500)]))
         out = GitHub(f).list_issues("o", "r")
@@ -106,7 +106,7 @@ class TestAdapters(unittest.TestCase):
         self.assertFalse(GitLab(Fake((200, {}, {"visibility": "public"}))).repo_info("o", "r")["private"])
         self.assertIsNone(GitLab(Fake((200, {}, {}))).repo_info("o", "r")["private"])
     def test_gitea_writes_refused_until_proven(self):
-        a = Gitea(Fake()); 
+        a = Gitea(Fake())
         for fn in (lambda: a.create_issue("o", "r", "t", "b", []), lambda: a.update_issue("o", "r", 1, "t", "b", []), lambda: a.set_state("o", "r", 1, "closed")):
             with self.assertRaises(AdapterError) as c:
                 fn()
@@ -154,7 +154,8 @@ class TestAdapters(unittest.TestCase):
         GitFlic(f3, proven=True).set_state("o", "r", 3, "closed", not_planned=True)
         self.assertEqual(f3.calls[1][2]["status"], {"id": "CLOSED"})
     def test_gitflic_list_pages_and_repo_info(self):
-        page = lambda n, tp: {"_embedded": {"issueModelList": [{"localId": n, "title": "t", "description": None, "status": {"id": "IN_PROGRESS"}, "labels": []}]}, "page": {"totalPages": tp}}
+        def page(n, tp):
+            return {"_embedded": {"issueModelList": [{"localId": n, "title": "t", "description": None, "status": {"id": "IN_PROGRESS"}, "labels": []}]}, "page": {"totalPages": tp}}
         out = GitFlic(Fake((200, {}, page(1, 2)), (200, {}, page(2, 2)))).list_issues("o", "r")
         self.assertEqual([i["number"] for i in out], [1, 2])
         self.assertEqual(out[0]["state"], "open")
@@ -256,9 +257,9 @@ class TestCredentials(unittest.TestCase):
         self.assertEqual(cr.resolve(["AAA_TOKEN"], env={}, keys_file=p)[0], "absent")
     def test_symlink_refused(self):
         p = self.kf('AAA_TOKEN=filevalue12345\n')
-        l = p + ".lnk"
-        os.symlink(p, l)
-        self.assertEqual(cr.resolve(["AAA_TOKEN"], env={}, keys_file=l)[0], "absent")
+        lnk = p + ".lnk"
+        os.symlink(p, lnk)
+        self.assertEqual(cr.resolve(["AAA_TOKEN"], env={}, keys_file=lnk)[0], "absent")
     def test_placeholder_and_invalid(self):
         self.assertEqual(cr.resolve(["T"], env={"T": "changeme-please"}, keys_file="/nonexistent")[0], "absent")
         self.assertEqual(cr.resolve(["T"], env={"T": "abc def ghi jkl"}, keys_file="/nonexistent"), ("invalid", "T", None))
