@@ -44,9 +44,9 @@ docs/research/quality/solutions/poc/sol07_intake_dedup/test_sol07.sh	sh	entry	de
 docs/research/quality/solutions/poc/sol08_scope_coverage/test_sol08.sh	sh	entry	default	bash	-	auto
 docs/research/quality/solutions/poc/sol09_detection_pressure/test_sol09.sh	sh	entry	default	bash	-	auto
 docs/research/quality/solutions/poc/sol10_mu_layer/test_sol10.sh	sh	entry	default	bash	-	auto
-meta_test_inheritance.sh	sh	entry	heavy	bash	-	auto
+meta_test_inheritance.sh	sh	excluded	-	-	-	reason: tool: meta-test harness invoked as `meta_test_inheritance.sh <project-gate-cmd>`; a bare run prints usage and exits 2, so it is a tool, not a standalone test
 plugins/pi-constitution/detect.test.mjs	js	entry	default	node	-	auto
-progressive/mutation_matrix.py	py	entry	heavy	python3	-	auto
+progressive/mutation_matrix.py	py	excluded	-	-	-	reason: tool: requires <parent>/.constitution-pin (a consuming-project layout) and reads the parent project; a standalone checkout has no such pin, so it cannot run as an isolated suite entry
 scripts/amendment_log/tests/independent_lossless_rebuild.py	py	excluded	-	-	-	reason: library: library used by the amendment_log status-summary tests; not a test entry point
 scripts/amendment_log/tests/test_status_summary_archive.sh	sh	entry	default	bash	-	auto
 scripts/anchors/tests/_paths.py	py	excluded	-	-	-	reason: library: path-setup module imported by the anchors python tests
@@ -80,7 +80,7 @@ scripts/codegraph/tests/run_scope_tests.sh	sh	entry	default	bash	-	auto
 scripts/codegraph/tests/t_scope_cases.py	py	excluded	-	-	-	reason: data: case data module used by run_scope_tests.sh
 scripts/codegraph/tests/t_scope_fixture.py	py	excluded	-	-	-	reason: library: fixture builder imported by t_scope_cases.py, which run_scope_tests.sh runs directly and t_scope_mutations.py runs against each mutant
 scripts/codegraph/tests/t_scope_mutations.py	py	member	heavy	-	scripts/codegraph/tests/run_scope_tests.sh	run by run_scope_tests.sh
-scripts/codegraph/tests/test_bulk_classify_mutate.py	py	member	heavy	-	scripts/codegraph/tests/test_bulk_classify_mutations.sh	auto: run by scripts/codegraph/tests/test_bulk_classify_mutations.sh
+scripts/codegraph/tests/test_bulk_classify_mutate.py	py	excluded	-	-	-	override: reason: tool: driven as `test_bulk_classify_mutate.py --list | --apply <id> <copy-dir>`; a bare run prints usage, so it is a mutation driver, not a standalone test
 scripts/codegraph/tests/test_bulk_classify_mutations.sh	sh	entry	heavy	bash	-	auto
 scripts/codegraph/tests/test_codegraph_launch_class.py	py	entry	default	python3	-	auto
 scripts/codegraph/tests/test_codegraph_mcp.sh	sh	entry	default	bash	-	auto

@@ -14,6 +14,7 @@
 # accepted 2026-11-17T21:59:48Z accepted_by=i@mvasic.ru set=5850e0be4ca030ab rows=81 chain=b31be11093c66a29
 # accepted 2026-12-02T13:07:02Z accepted_by=i@mvasic.ru set=45614b1ef870d59b rows=82 chain=de252456a3c9a2e6
 # accepted 2026-12-03T22:53:40Z accepted_by=i@mvasic.ru set=31afa0d5aa8ba191 rows=85 chain=76e7805fb03617cc
+# accepted 2026-12-04T00:21:33Z accepted_by=i@mvasic.ru set=ae9331b04f9efd78 rows=88 chain=790ea3e1556f174f
 docs/qa/land_vehicle_r4_2026_11_13/tools/mutants_r4.py	63c38a93d87363bb
 docs/qa/land_vehicle_r4_2026_11_13/tools/reviewer_mutants_r4.py	0837ba36a0a34a88
 docs/qa/land_vehicle_r5_2026_11_13/tools/edit_tests_r5.py	b2f4fc376f1c395c
@@ -29,12 +30,15 @@ docs/qa/tracker_intake_2026_11_15_v8/tools/leak_scan_test.py	e5817990669de103
 docs/qa/tracker_intake_2026_11_15_v9/tools/leak_scan_mutations.py	e5817990669de103
 docs/qa/tracker_intake_2026_11_15_v9/tools/leak_scan_test.py	e5817990669de103
 docs/qa/tracker_intake_2026_11_16_v10/probes/rev_mutants_v9_reviewer.py	12476cb9eabc385a
+meta_test_inheritance.sh	8c6f1be97a75ecb6
+progressive/mutation_matrix.py	f83dcf2952f3a795
 scripts/amendment_log/tests/independent_lossless_rebuild.py	1ff98c08ece1bf81
 scripts/anchors/tests/_paths.py	c1eceac5bf69b0ff
 scripts/catalog-engine/lib/parse_mutation.py	e82605554384010c
 scripts/codegraph/tests/cg_fp.py	8ac877e8f7c8f721
 scripts/codegraph/tests/t_scope_cases.py	47d68f9231739abf
 scripts/codegraph/tests/t_scope_fixture.py	dac07dce47f07b84
+scripts/codegraph/tests/test_bulk_classify_mutate.py	29f43c6787499432
 scripts/codegraph/tests/test_resolve1_count_hook.js	10d45558666d878f
 scripts/codegraph/tests/test_resolve1_drive.js	551beea20356d3fc
 scripts/codegraph/tests/test_resolve1_dump.py	b936cad3425d32bc

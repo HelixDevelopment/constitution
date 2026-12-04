@@ -156,3 +156,37 @@ Cycle regression sweep over the tooling this cycle added — all green:
 `test_update_readme_doc_links.sh` 24/0 · `test_compute_badges.sh` 52/0 · `test_doc_revision_bump.sh` 111/0 ·
 `test_sync_issues_docs_flags.sh` 6/0 · `test_zero_findings_sweep.sh` 21/0 · `test_guard_agent_type_label.sh` 44/0 ·
 `test_gen_agent_label_defs.sh` 105/0 · `test_install_agent_label_defs.sh` 316/0.
+
+## Amendment 2 — 2026-12-04 01:20 UTC (claims audit results applied)
+
+An independent claims auditor (substrate: fcm-nvidia/nemotron-3-ultra-550b, per D28) returned **NO-GO** on two
+points. Both are now resolved rather than argued with:
+
+1. **`CM-ESCAPE-RATCHET` had NO paired mutation test** — a §1.1 violation, exactly the "gate nobody has watched
+   fail" bluff the anchor forbids. `scripts/gates/cm_escape_ratchet_mutation_test.sh` now exists: 4 golden-good /
+   golden-FALSE cases and 5 violation-class mutations (malformed row, self-authored row, unjustified `none`,
+   ratchet increase, missing ledger) plus a META-mutation that disables the self-attestation comparison and
+   requires the case to stop failing. Result: **PASS=10 FAIL=0**.
+2. **This table's `--verify-manifest` row was out of date** — it said "2 problems, one cause". The operator
+   accepted the excluded-set lock, and after three tool-vs-test reclassifications (`meta_test_inheritance.sh`,
+   `progressive/mutation_matrix.py`, `test_bulk_classify_mutate.py` — all require arguments and were wrongly
+   registered as standalone tests) it now reads **`RESULT: MANIFEST-OK`**.
+
+Also corrected from the same audit's evidence: the tracker line below says 598 items; the live count at audit
+time was 600 and is 601 after filing CON-636. The count moves; the invariant `validate: OK` is what holds.
+
+### The full-suite retest: two runs, neither green, both diagnosed
+
+| run | tree | outcome |
+|---|---|---|
+| 1 | `bedef1f8` | FAILED — *"identity changed during the run"*: **I committed while it ran** (my own D28 commit). Self-inflicted; the runner was right to refuse. |
+| 2 | `97e7edad` | FAILED — *"identity changed during the run after test_codegraph_mcp_preflight.sh"*: something **staged `.claude/settings.local.json`** into the index. `.claude/` had zero tracked files, so it is personal agent state; it is now gitignored (§11.4.30). |
+
+Both failures are the runner's identity guard working as designed, not product defects. What the second run did
+establish, before it was stopped: 32 tests executed, 26 PASS, 6 FAIL, and the failures are now classified —
+three were tools miscategorised as tests (excluded with written reasons) and three are topology-dependent
+codegraph suites that demand a prepared DB/index instead of reporting `SKIP (topology_unsupported)` per §11.4.69
+(filed as **CON-636**).
+
+**Therefore: a production tag is NOT justified tonight.** The retest has not completed on a stable tree, and
+§11.4.40 requires exactly that. The next attempt should be a single uninterrupted run on an untouched checkout.
