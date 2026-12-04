@@ -1,7 +1,7 @@
 # lumen_verify.sh — guide
 
-**Revision:** 7
-**Last modified:** 2026-12-04T13:04:26Z
+**Revision:** 8
+**Last modified:** 2026-12-04T13:07:45Z
 
 Source: `constitution/scripts/lumen/lumen_verify.sh` (109 lines: a bash wrapper, lines 1-50, and an embedded Python program,
 lines 50-108).

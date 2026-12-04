@@ -1,7 +1,7 @@
 # codegraph_scope_guard.py — guide
 
-**Revision:** 7
-**Last modified:** 2026-12-04T13:04:20Z
+**Revision:** 8
+**Last modified:** 2026-12-04T13:07:37Z
 
 Source: `constitution/scripts/codegraph/codegraph_scope_guard.py` (433 lines).
 Tests: `constitution/scripts/codegraph/tests/run_scope_tests.sh`, which runs `t_scope_cases.py` (cases T01-T17) and

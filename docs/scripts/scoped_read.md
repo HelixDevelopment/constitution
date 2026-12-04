@@ -1,7 +1,7 @@
 # scoped_read.sh — Companion Guide
 
-**Revision:** 7
-**Last modified:** 2026-12-04T13:04:29Z
+**Revision:** 8
+**Last modified:** 2026-12-04T13:07:47Z
 
 ## Overview
 

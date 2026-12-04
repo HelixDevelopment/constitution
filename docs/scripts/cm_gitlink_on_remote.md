@@ -1,6 +1,6 @@
 # cm_gitlink_on_remote — guide
 
-**Revision:** 8
+**Revision:** 9
 **Last modified:** 2026-12-04
 
 Gate `scripts/gates/cm_gitlink_on_remote.sh` (CM-GITLINK-ON-REMOTE), paired mutation test `scripts/gates/cm_gitlink_on_remote_mutation_test.sh`.

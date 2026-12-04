@@ -1,7 +1,7 @@
 # codegraph_mcp_probe — guide
 
-**Revision:** 7
-**Last modified:** 2026-12-04T13:04:18Z
+**Revision:** 8
+**Last modified:** 2026-12-04T13:07:35Z
 
 Source: `constitution/scripts/codegraph/codegraph_mcp_probe.py` (211 lines).
 Citations below are `codegraph_mcp_probe.py:<line>`.

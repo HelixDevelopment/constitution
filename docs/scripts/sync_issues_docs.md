@@ -1,7 +1,7 @@
 # testing / sync_issues_docs.sh
 
-**Revision:** 9
-**Last modified:** 2026-12-04T13:04:30Z
+**Revision:** 10
+**Last modified:** 2026-12-04T13:07:50Z
 
 ## Overview
 

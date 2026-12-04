@@ -1,7 +1,7 @@
 # mcpro1 (runner patch) — guide
 
-**Revision:** 8
-**Last modified:** 2026-12-04T13:04:27Z
+**Revision:** 9
+**Last modified:** 2026-12-04T13:07:45Z
 
 Source: `constitution/scripts/codegraph/runner_patches/mcpro1.py` (233 lines). A **module driven by
 `fk_index_patch.py`**, not a command. Citations are `mcpro1.py:<line>` unless another file is named (Revision 2 added shape B, see below; the shape-A line citations in the
