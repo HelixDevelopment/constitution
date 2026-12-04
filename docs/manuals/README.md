@@ -10,7 +10,7 @@ H1, read from the file itself; nothing here is invented.
 
 Operator manuals for a specific subsystem.
 
-**16 documents.**
+**21 documents.**
 
 - [CodeGraph Tooling Manual — `scripts/codegraph/`](codegraph_tooling_manual.md)
 - [credscan Manual - classes, exit codes, files, limits](credscan_manual.md)
@@ -20,11 +20,16 @@ Operator manuals for a specific subsystem.
 - [Extensions Manual - commands, layout, rules, limits](extensions_manual.md)
 - [forge tool manual: commands, outputs, reasons, exit codes, files](forge_tool_manual.md)
 - [Gate System Manual — `scripts/gates/` (gates, registries, ledger, mutation pairs)](gate_system_manual.md)
+- [Hooks Manual — `scripts/hooks/` (PreToolUse guards, git-native hooks, exit contracts)](hooks_manual.md)
 - [Installer Manual - flags, exit codes, environment, files](installer_manual.md)
 - [issue_sync manual: the workable-items Issues mirror (anchor 11.4.300)](issue_sync_manual.md)
+- [LLM alias health manual — `scripts/llm-alias-health/` (probes, verdicts, exit codes)](llm_alias_health_manual.md)
 - [Lumen Semantic Index — User Manual](lumen_manual.md)
 - [Multitrack Ruler — User Manual](multitrack_manual.md)
 - [Release Engine Manual — `scripts/release/` (eight phases, publishing reality, evidence)](release_engine_manual.md)
+- [Security Scanners Manual — trivy, gitleaks, hawkscan, zap orchestration](security_scanners_manual.md)
 - [SonarQube registry authentication - Manual](sonarqube_registry_auth_manual.md)
 - [Sync-all-upstreams manual — `scripts/sync/sync_all_upstreams.sh`](sync_upstreams_manual.md)
+- [Token Efficiency Manual — §11.4.141 measurement harness](token_efficiency_manual.md)
+- [Validation Harness Manual — `scripts/validation/` (verification run, paired mutation, PVL checker)](validation_harness_manual.md)
 - [Workable-Item Tracker — User Manual](workable_items_manual.md)
