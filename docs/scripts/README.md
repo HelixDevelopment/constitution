@@ -1,7 +1,7 @@
 # Script guides — index (§11.4.18 companion docs)
 
-**Revision:** 3
-**Last modified:** 2026-12-04T21:12:29Z
+**Revision:** 4
+**Last modified:** 2026-12-04T21:47:40Z
 
 Index of every `docs/scripts/*.md` companion guide. Each `scripts/**` tool a governed project runs
 carries one in-source documentation block **and** one guide here (§11.4.18). This file is the entry
@@ -32,7 +32,8 @@ state.
 | Installation, update and setup | 7 |
 | Coordination | 1 |
 | Pull-request delivery engine (§11.4.297) | 10 |
-| **Total guides indexed** | **155** |
+| Third-party scanner and engine connectors | 35 |
+| **Total guides indexed** | **190** |
 
 Every guide under `docs/scripts/` is listed below; the audit script
 `scripts/testing/doc_reachability_report.py` is what verifies that no guide here is an orphan (§11.4.212).
@@ -304,6 +305,52 @@ The component's manual, task guide and FAQ sit beside these script guides:
 [policy steps](../guides/pr_delivery_landing_guide.md).
 
 ---
+
+## Third-party scanner and engine connectors
+
+The external-tool and engine CONNECTOR directories, taken whole: the security-scanner
+integrations (`trivy`, `zap`, `hawkscan`, `gitleaks`, `sonarqube`), the security scripts that
+mutate forge state or scan a whole repository (`security`), the translation engines
+(`translation`) and the semantic-index engine and its tests (`lumen`). Each description below is
+the guide's own `## Overview` opening.
+
+| Guide | What it does |
+| --- | --- |
+| [trivy_lib](trivy_lib.md) | Shared helpers for the Trivy (filesystem vulnerability scanner) integration. |
+| [trivy_run_scan](trivy_run_scan.md) | Runs a real `trivy <type>` scan against the invocation project and captures the REAL findings as sink-side evidence: `findings.json` (Trivy's own JSON) plus a Markdown report, both under `<root>/qa-results/trivy/<UTC stamp>/`. |
+| [trivy_install_check](trivy_install_check.md) | Proves the Trivy CLI is installed and runnable BEFORE any scan is attempted, and records the observed version as evidence. |
+| [zap_lib](zap_lib.md) | Shared helpers for the OWASP ZAP integration. |
+| [zap_run_scan](zap_run_scan.md) | Runs ZAP's own `zap-baseline.py` inside the official container image against `ZAP_TARGET` — a one-shot rootless-podman run with `--network host` — and captures the real alerts as evidence (`zap-report.json`, `zap-report.html`, `zap.log`, plus a Markdown report). |
+| [zap_install_check](zap_install_check.md) | Proves the LOCAL prerequisites for the ZAP integration are met before any scan: rootless podman on `PATH` and the ZAP image present or pullable. |
+| [hawkscan_lib](hawkscan_lib.md) | Shared helpers for the HawkScan (StackHawk DAST) integration. |
+| [hawkscan_run_scan](hawkscan_run_scan.md) | Runs a real HawkScan (StackHawk) DAST scan through StackHawk's backend, or FAILS OPEN with a loud warning when the operator-only account setup is incomplete. |
+| [hawkscan_install_check](hawkscan_install_check.md) | Reports whether the LOCAL prerequisites for HawkScan are met (a container runtime, and the image cached or pullable) and then reports — WITHOUT failing — the state of the operator-only StackHawk account setup. |
+| [gitleaks_lib](gitleaks_lib.md) | Shared helpers for the gitleaks (secrets-in-history) integration. |
+| [gitleaks_run_scan](gitleaks_run_scan.md) | Scans the invocation project's FULL git history for secrets with `gitleaks detect`, and captures the real findings as evidence. |
+| [gitleaks_install_check](gitleaks_install_check.md) | Proves the gitleaks CLI is installed and answers before any scan is attempted, and records the observed version as evidence. |
+| [sonarqube_lib](sonarqube_lib.md) | Shared helpers for the SonarQube integration: config resolvers, a host-readiness preflight, tool presence, server-status probes, the evidence-directory layout, and the automatic registry login that must happen before the compose stack pulls its images. |
+| [sonarqube_container](sonarqube_container.md) | Controls the singleton SonarQube Community Build + PostgreSQL stack through rootless `podman-compose` on the declarative compose file in `./compose`. |
+| [sonarqube_run_scan](sonarqube_run_scan.md) | Analyses the invocation project with `sonar-scanner`, waits for the server-side Compute-Engine task to finish, then pulls the ACTUAL findings (issues, measures, quality gate) back from the SonarQube Web API into a captured-evidence directory. |
+| [sonarqube_install_check](sonarqube_install_check.md) | Proves the SonarScanner CLI is installed and runnable before any analysis is attempted, and additionally reports the supporting toolchain (podman, a compose runtime, curl) and the host Elasticsearch readiness. |
+| [registry_login](registry_login.md) | Non-interactive container-registry authentication for scans that pull images, for either podman or docker, without a human and without a secret reaching argv, stdout, stderr or a log. |
+| [test_registry_login](test_registry_login.md) | UNIT-CLASS gate-logic test of `registry_login.sh`: it proves the script's own DECISIONS, not that a real registry login works. |
+| [test_registry_login_mutation_test](test_registry_login_mutation_test.md) | The paired mutation test that proves the registry-login suites are load-bearing rather than decorative. |
+| [test_registry_login_wiring](test_registry_login_wiring.md) | UNIT-CLASS test of the CALL SITE rather than the login script: it proves that `sonarqube_container.sh up` runs the registry login BEFORE the compose pull (the only image pull in `scripts/sonarqube/`), and that a refused or rejected login stops the command instead of letting an unauthenticated pull proceed. |
+| [translate-pipeline](translate-pipeline.md) | Translates one Markdown file into Russian (`ru`) or Serbian (`sr`) with the HelixTranslate `unified-translator` engine, in one of two modes: **plain** (translate the whole file) or **article** (`--article`: keep the YAML frontmatter BYTE-IDENTICAL and translate only the body after the closing `---`). |
+| [review_translation](review_translation.md) | An INDEPENDENT per-language translation reviewer. |
+| [review-translations](review-translations.md) | Batch driver for the independent translation reviewer: for each translated article under `<site-root>/_article_src/<lang>/`, it runs `review_translation.py` against the English source of the same slug and appends one row per article to a Markdown report, then prints a PASS/FAIL/ERROR total. |
+| [render-articles](render-articles.md) | Renders article Markdown sources into standalone HTML fragments for a site's "Read more" modal. |
+| [fake_ollama](fake_ollama.md) | A minimal Ollama stand-in for the Lumen tests. |
+| [test_gen_lumenignore](test_gen_lumenignore.md) | Black-box test of `gen_lumenignore.py` that validates the generator THROUGH THE REAL LUMEN WALKER: it builds a fixture repository, generates a `.lumenignore` from a scope file, runs `lumen index` against the stub embedder, and then asserts the EXACT set of files Lumen actually indexed. |
+| [test_lumen_verify](test_lumen_verify.md) | Hermetic test of `lumen_verify.sh` using a STUB `lumen` binary, so no real index, no embedder and no network are involved. |
+| [credscan](credscan.md) | A COUNTS-ONLY credential-shape scanner with a baseline ratchet. |
+| [credscan_hook](credscan_hook.md) | A counts-only Claude Code hook that inspects an event's text for credential shapes and either BLOCKS the prompt (high-confidence classes, `UserPromptSubmit`, `block` mode) or adds a warning as `additionalContext`. |
+| [credscan_check_timer](credscan_check_timer.md) | The unattended, low-priority ratchet check. |
+| [install_timer](install_timer.md) | Idempotent installer for the credscan `systemd --user` timer. |
+| [test_credscan](test_credscan.md) | The test-first suite for `credscan.py` and `credscan_hook.py`, driven through the REAL CLI invocation path (`subprocess.run([sys.executable, "-I", …])` for the scanner, the hook fed JSON on stdin) rather than by importing internals — so argument parsing, exit codes, stdin handling and file permissions are all under test. |
+| [forge_branch_protect](forge_branch_protect.md) | Blocks force-push and deletion of ONE branch (default `main`) on the forges that host this project, and nothing else. |
+| [github_actions_inventory_disable](github_actions_inventory_disable.md) | Inventories GitHub Actions across the own orgs and — only on an explicit, heavily guarded request — disables Actions for an EXPLICIT, PINNED list of 9 repositories. |
+| [history_secret_scan](history_secret_scan.md) | A read-only full-history secret scan of ONE repository across ALL of its remotes, with control needles planted INSIDE the scanned mirror. |
 
 ## Adding a guide
 
