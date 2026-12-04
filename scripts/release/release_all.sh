@@ -688,7 +688,13 @@ else
         [ "$ALLOW_DIRTY" -eq 1 ] || [ -z "$(git status --porcelain)" ] \
             || die 1 "tree is dirty at tag time — commit or pass --allow-dirty"
         if [ -x "$PROJECT_ROOT/scripts/release/tag_and_release.sh" ]; then
-            bash "$PROJECT_ROOT/scripts/release/tag_and_release.sh" --tag "$TAG" --yes \
+            # One remote NAME per distinct push URL: several names can point at the same repository, and the
+            # tagger would otherwise push the same atomic pair twice for no benefit.
+            _remotes="$(git remote -v | awk '$3=="(push)"{print $1"\t"$2}' \
+                        | awk -F'\t' '!seen[$2]++{print $1}' | tr '\n' ' ')"
+            _cls=""; [ "$CLASS" = prerelease ] && _cls="--prerelease"
+            bash "$PROJECT_ROOT/scripts/release/tag_and_release.sh" \
+                --tag "$TAG" --sha "$(git rev-parse HEAD)" --remotes "$_remotes" $_cls --message "$TAG" \
                 || die 1 "tagging failed — see the tagger output above"
         else
             git tag -a "$TAG" -m "$TAG" || die 1 "git tag failed"

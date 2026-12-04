@@ -47,6 +47,10 @@ STUB
 R1="$W/r1"; mkfix "$R1"
 out="$(bash "$R1/scripts/testing/update_readme_badges.sh" --root "$R1" 2>&1)"; rc=$?
 check "the writer exits 0" "$rc" "0"
+case "$out" in
+    *"badge row updated"*) ok "the writer reports that it updated the row" ;;
+    *) bad "the writer did not report its outcome" ;;
+esac
 case "$(cat "$R1/README.md")" in
     *"version-v9.9-amber"*) ok "the badge row was replaced with the computed one" ;;
     *) bad "the badge row was not replaced" ;;
