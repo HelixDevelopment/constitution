@@ -873,7 +873,9 @@ else
     # a durable per-release log document (§11.4.41: docs/changelogs/<tag>.md), generated not typed
     if [ -f "$SCRIPT_DIR/release_changelog.py" ]; then
         if [ "$DO_IT" -eq 1 ]; then
-            if python3 "$SCRIPT_DIR/release_changelog.py" "$PROJECT_ROOT" "$TAG" \
+            # PREPARE runs BEFORE the tag is created, so describe HEAD while still naming the tag — and the
+            # document then rides INSIDE the release commit instead of being written after publication.
+            if python3 "$SCRIPT_DIR/release_changelog.py" "$PROJECT_ROOT" "$TAG" --rev HEAD \
                     --out-dir "$PROJECT_ROOT/docs/changelogs" >/dev/null 2>&1; then
                 say "release log written: docs/changelogs/$TAG.md"
             else

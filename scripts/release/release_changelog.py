@@ -54,9 +54,16 @@ def tag_exists(repo, tag):
     return git(repo, "rev-parse", "-q", "--verify", f"refs/tags/{tag}", check=False).strip() != ""
 
 
-def previous_tag(repo, tag):
-    """The nearest ancestor tag that is not the tag itself (works for a first release too)."""
-    out = git(repo, "describe", "--abbrev=0", "--tags", f"{tag}^", check=False).strip()
+def previous_tag(repo, end, tag):
+    """The nearest ancestor tag that is not the tag being documented.
+
+    When documenting a tag from HEAD *after* the tag was created, `describe <end>^` resolves to that very
+    tag, which yields a one-commit "release". Step back past it (measured 2026-12-04: v73.8's log claimed
+    "previous release: v73.8" and a range of 1 commit).
+    """
+    out = git(repo, "describe", "--abbrev=0", "--tags", f"{end}^", check=False).strip()
+    if out and out == tag:
+        out = git(repo, "describe", "--abbrev=0", "--tags", f"{out}^", check=False).strip()
     return out or None
 
 
@@ -89,11 +96,12 @@ def classify(subject):
     return FALLBACK, subject
 
 
-def build(repo, tag):
-    commit = git(repo, "rev-parse", f"{tag}^{{commit}}").strip()
-    date = git(repo, "log", "-1", "--format=%aI", tag).strip()
-    prev = previous_tag(repo, tag)
-    rng = f"{prev}..{tag}" if prev else tag
+def build(repo, tag, rev=None):
+    end = rev or tag
+    commit = git(repo, "rev-parse", f"{end}^{{commit}}").strip()
+    date = git(repo, "log", "-1", "--format=%aI", end).strip()
+    prev = previous_tag(repo, end, tag)
+    rng = f"{prev}..{end}" if prev else end
     commits = parse_commits(repo, rng)
     stat = git(repo, "diff", "--shortstat", f"{prev}..{tag}" if prev else f"{tag}^!", check=False).strip()
 
@@ -120,6 +128,8 @@ def build(repo, tag):
     lines.append(f"| Commits in range | {len(commits)} |")
     if stat:
         lines.append(f"| Footprint | {stat} |")
+    if rev and rev != tag:
+        lines.append(f"| Generated from | `{rev}` (the tag did not exist yet at generation time) |")
     lines.append("")
 
     if not commits:
@@ -177,10 +187,14 @@ def main(argv):
     repo, tag = argv[1], argv[2]
     out_dir = None
     to_stdout = False
+    rev = None
     i = 3
     while i < len(argv):
         if argv[i] == "--out-dir" and i + 1 < len(argv):
             out_dir = argv[i + 1]
+            i += 2
+        elif argv[i] == "--rev" and i + 1 < len(argv):
+            rev = argv[i + 1]
             i += 2
         elif argv[i] == "--print":
             to_stdout = True
@@ -192,10 +206,10 @@ def main(argv):
         print(f"release_changelog: not a directory: {repo}", file=sys.stderr)
         return 2
     try:
-        if not tag_exists(repo, tag):
-            print(f"release_changelog: no such tag: {tag}", file=sys.stderr)
+        if not tag_exists(repo, tag) and not rev:
+            print(f"release_changelog: no such tag: {tag} (pass --rev to document a commit before the tag exists)", file=sys.stderr)
             return 1
-        body = build(repo, tag)
+        body = build(repo, tag, rev)
     except RuntimeError as exc:
         print(f"release_changelog: {exc}", file=sys.stderr)
         return 2
