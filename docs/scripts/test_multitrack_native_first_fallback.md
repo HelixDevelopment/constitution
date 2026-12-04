@@ -1,0 +1,73 @@
+# test_multitrack_native_first_fallback.sh
+
+**Revision:** 1
+**Last modified:** 2026-12-04T17:00:00Z
+**Authority:** constitution §11.4.196 / §11.4.111 / §11.4.115 / §1.1
+**Scope:** §11.4.18 companion doc for `constitution/scripts/multitrack/test_multitrack_native_first_fallback.sh`
+
+## Overview
+
+Proves that `_next_available_alias` in
+[`multitrack_alias_orchestrator.sh`](multitrack_alias_orchestrator.md) selects a
+**native** alias whenever ANY non-cooled native exists — regardless of roster file
+order — and drops to a provider only when every native is cooled or excluded.
+
+The load-bearing invariant is the **class partition** (`for class in native
+provider`), not roster position. A reordered config must not be able to promote a
+provider over a healthy native.
+
+## Prerequisites
+
+- POSIX `sh`, `bash`, `sed`, `awk`, `mkdir`, `date`.
+- Fully hermetic: isolated `MT_ALIAS_DIR` per scenario, a temp tracks-only config,
+  injected `MT_ALIAS_ROSTER`. No live registry, no rebind side effect, no network.
+
+## How to run
+
+```text
+RED_MODE=1 sh test_multitrack_native_first_fallback.sh   # RED (the default)
+RED_MODE=0 sh test_multitrack_native_first_fallback.sh   # GREEN
+```
+
+## What each mode proves
+
+- **RED (`1`)** — runs the native-first scenario against a MUTATED copy whose class
+  order is flipped to `provider native` (the exact pre-fix defect) and asserts a
+  PROVIDER wins while a native is healthy. A RED that fails to reproduce is a FAIL.
+- **GREEN (`0`)** — asserts a native wins on the real orchestrator; asserts the
+  provider-fallback scenario (all natives cooled + the limiter excluded) resolves
+  to the first provider; and re-runs the §1.1 mutation self-check so the GREEN run
+  itself proves the guard catches the negation.
+
+## Exit codes and evidence
+
+| Code | Meaning |
+| --- | --- |
+| `0` | the selected role's assertions hold |
+| `1` | a FAIL |
+| `2` | harness setup error |
+
+Evidence (exit codes + captured orchestrator output per scenario) under
+`qa-results/multitrack_native_first_resume/<UTC>/`.
+
+## Edge cases and failure modes
+
+- **The roster is injected, so this proves SELECTION, not live quota.** Real
+  per-subscription limit behaviour needs live tokens (an operator-scheduled
+  acceptance window) and is deliberately out of scope.
+- The mutation marker `>>MT_ALIAS_MUT_NATIVE_FIRST` must survive refactors of the
+  orchestrator, or the RED leg silently degrades into a no-op mutation — which
+  would make the RED assertion vacuously true.
+- Deterministic (§11.4.50); no live registry or rebind side effect is created.
+
+## Related scripts
+
+- [`multitrack_alias_orchestrator.sh`](multitrack_alias_orchestrator.md) —
+  `_next_available_alias`.
+- [`test_multitrack_alias_priority_limits.sh`](test_multitrack_alias_priority_limits.md)
+  — the limit-class / promote-on-recovery half.
+
+## Last verified
+
+2026-12-04 — the RED/GREEN split, the mutation marker name and the exit codes
+re-read from the working tree.
