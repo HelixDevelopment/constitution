@@ -215,5 +215,24 @@ else
     bad "gitflic payload does not derive the title from the tag — a long title gets 422"
 fi
 
+
+# ---- GitVerse: GitHub-compatible contract, gateway refusal recorded honestly ---
+out="$(cd "$F2" && bash scripts/release/release_all.sh --publish-only --platforms gitverse 2>&1)"
+case "$out" in
+    *"api.gitverse.ru/repos/helixdevelopment/HelixConstitution/releases"*)
+        ok "gitverse plan targets api.gitverse.ru/repos/.../releases (its documented contract)" ;;
+    *) bad "gitverse plan does not target the documented endpoint" ;;
+esac
+if grep -q 'Authorization: Bearer \$GITVERSE_TOKEN' scripts/release/release_all.sh; then
+    ok "gitverse uses Bearer (its API is GitHub-compatible, not Gitea)"
+else
+    bad "gitverse auth scheme is not Bearer"
+fi
+if grep -q '415) rec "gitverse" FAIL "HTTP 415 UNSUPPORTED_MEDIA_TYPE' scripts/release/release_all.sh; then
+    ok "gitverse reports the observed 415 gateway refusal verbatim instead of a vague FAIL"
+else
+    bad "gitverse does not report the 415 gateway refusal explicitly"
+fi
+
 printf '\ntotal: PASS=%d FAIL=%d\n' "$PASS" "$FAIL"
 [ "$FAIL" -eq 0 ] && { printf 'RESULT: PASS\n'; exit 0; } || { printf 'RESULT: FAIL\n'; exit 1; }

@@ -325,6 +325,42 @@ rec() { # rec <platform> <PASS|SKIP|FAIL> <detail>
     case "$2" in PASS) PUBLISHED="$PUBLISHED$1 "; ;; FAIL) FAILS=$((FAILS+1)) ;; SKIP) SKIPS=$((SKIPS+1)) ;; esac
 }
 
+# GitVerse is NOT Gitea-shaped on its current API. Facts measured 2026-12-04 from its own docs
+# (gitverse.ru/docs/developers/public-api/): the API host is api.gitverse.ru, it is GitHub-COMPATIBLE
+# (Authorization: Bearer, /repos/{owner}/{repo}/releases, tag_name/name/body/prerelease) and paths carry
+# NO /api/v1 prefix. The service currently answers 415 UNSUPPORTED_MEDIA_TYPE to every request from this
+# host — GET and POST alike, with and without credentials, with Content-Type/Accept set and with a browser
+# User-Agent — while its own docs site answers 200. That is a gateway-level refusal, NOT a token problem,
+# so the call is implemented to the documented contract and its real answer is reported verbatim: it will
+# start publishing the moment the gateway stops refusing, with no code change.
+publish_gitverse() { # owner repo
+    local owner="$1" repo="$2"
+    [ -n "${GITVERSE_TOKEN:-}" ] || { rec "gitverse" SKIP "GITVERSE_TOKEN absent"; return; }
+    local payload="/tmp/gitverse_payload_$TAG.json"
+    python3 - "$TAG" "$TITLE" "$NOTES" "$payload" "$CLASS" <<'PY'
+import json, sys
+tag, title, notes, out, cls = sys.argv[1:6]
+json.dump({"tag_name": tag, "name": title, "body": open(notes).read(),
+           "prerelease": cls == 'prerelease'}, open(out, 'w'))
+PY
+    if [ "$DO_IT" -eq 1 ]; then
+        local code
+        code="$(curl -sS -o /tmp/gitverse_release.json -w '%{http_code}' -X POST \
+            -H "Authorization: Bearer $GITVERSE_TOKEN" -H 'Accept: application/json' \
+            -H 'Content-Type: application/json' --data-binary "@$payload" \
+            "https://api.gitverse.ru/repos/$owner/$repo/releases")"
+        case "$code" in
+            200|201) rec "gitverse" PASS "(HTTP $code)" ;;
+            409|422) rec "gitverse" SKIP "already exists (HTTP $code)" ;;
+            415) rec "gitverse" FAIL "HTTP 415 UNSUPPORTED_MEDIA_TYPE — the API gateway refuses this host for every request shape (not a token problem); see docs/scripts/release_all.md" ;;
+            401|403) rec "gitverse" FAIL "HTTP $code — token rejected" ;;
+            *) rec "gitverse" FAIL "HTTP $code: $(head -c 160 /tmp/gitverse_release.json | tr -d '\n')" ;;
+        esac
+    else
+        say "[dry-run] POST https://api.gitverse.ru/repos/$owner/$repo/releases (GITVERSE_TOKEN=***)"
+    fi
+}
+
 # GitFlic is NOT Gitea-shaped. Facts measured 2026-12-04 against the live service and its own docs
 # (docs.gitflic.ru/latest/api/): the API host is api.gitflic.ru, the auth scheme is
 # `Authorization: token <t>` (a Bearer header is rejected with 403 AuthenticationException), paths carry
@@ -444,7 +480,7 @@ if [ "$PUBLISH" -eq 1 ]; then
     want_platform gitlab   && { publish_gitlab "helixdevelopment1%2Fhelixconstitution"; publish_gitlab "vasic-digital%2FHelixConstitution"; }
     want_platform codeberg && publish_gitea "codeberg" "https://codeberg.org" "HelixDevelopment/constitution" "CODEBERG_GITEA_TOKEN"
     want_platform m3w      && publish_gitea "m3w" "https://git.m3w.org" "Helix/constitution" "M3W_GITEA_TOKEN"
-    want_platform gitverse && publish_gitea "gitverse" "https://gitverse.ru" "helixdevelopment/HelixConstitution" "GITVERSE_TOKEN"
+    want_platform gitverse && publish_gitverse "helixdevelopment" "HelixConstitution"
     want_platform gitflic  && publish_gitflic "helixdevelopment" "helixconstitution"
 else
     rec "all-platforms" SKIP "--no-publish"

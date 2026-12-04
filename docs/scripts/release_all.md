@@ -100,10 +100,16 @@ some platform failed · `2` usage/environment error.
 - **Re-running the publish for a tag that already exists.** Every platform answers "already exists"
   (GitHub `422`, GitLab/Gitea `409`) and is reported `SKIP — idempotent re-run`, not `FAIL`. Publishing is
   therefore safe to repeat after a partial failure; only the missing platforms need re-running.
-- **GitVerse is rate-limited from this host, not unauthorised.** Probed directly: `429` with an HTML
-  anti-bot stub ("Заглушка для анонимных пользователей … при срабатывании rate limiter") **with and
-  without** an `Authorization` header, browser user-agent included. Replacing that token changes nothing
-  until the egress is unblocked.
+- **GitVerse: correct contract implemented, but its gateway refuses this host.** Measured 2026-12-04 from
+  its own docs (`gitverse.ru/docs/developers/public-api/`): the API host is **`api.gitverse.ru`**, it is
+  **GitHub-compatible** — `Authorization: Bearer <t>`, `POST /repos/{owner}/{repo}/releases` with
+  `tag_name`/`name`/`body`/`prerelease`, **no `/api/v1` prefix** (that shape returns
+  `400 VALIDATION_ERROR`). With the documented shape the service answers
+  **`415 UNSUPPORTED_MEDIA_TYPE` to every request** — GET and POST, with and without credentials, with
+  `Content-Type`/`Accept` set and a browser User-Agent — while `gitverse.ru` itself answers `200` for docs.
+  That is a gateway-level refusal, **not a token problem**, so the call is implemented to the contract and
+  the real answer is reported verbatim; it will publish the moment the gateway stops refusing, with no code
+  change. (The older `gitverse.ru` host serves a `429` anti-bot stub, equally independent of the token.)
 - **GitFlic is not Gitea-shaped** — its real contract, measured 2026-12-04 against the live service and
   `docs.gitflic.ru/latest/api/`:
   - API host is **`api.gitflic.ru`** (NOT `gitflic.ru`, where every path answers `302`/`404`);
@@ -142,6 +148,10 @@ how many failures occurred.
   labelling), §11.4.299 (parity), §2.1 (all upstreams), §11.4.10 (credentials).
 
 ## Last verified
+
+2026-12-04 (fourth pass) — `tests/release/test_release_all.sh` → `total: PASS=35 FAIL=0`, adding the
+GitVerse contract (documented endpoint, Bearer scheme, explicit 415 reporting). Live `--platforms gitverse`
+→ `gitverse: FAIL HTTP 415 UNSUPPORTED_MEDIA_TYPE` — recorded as the gateway refusal it is.
 
 2026-12-04 (third pass) — `tests/release/test_release_all.sh` → `total: PASS=32 FAIL=0`, adding the
 GitFlic contract (plan targets `api.gitflic.ru`, publish is wired not a stub, the `token` auth scheme,
