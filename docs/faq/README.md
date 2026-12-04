@@ -1,0 +1,36 @@
+# FAQ — index
+
+**Revision:** 1
+**Last modified:** 2026-12-04T18:17:23Z
+
+Index of every Markdown document under `docs/faq/`. This file exists so that no document below is an
+orphan: `README.md` links a directory, and a directory link resolves to its `README.md`
+(§11.4.212 — no document may be unreachable from the README). Titles are each document's own
+H1, read from the file itself; nothing here is invented.
+
+Frequently asked questions for a specific subsystem. Each entry sits beside that subsystem's manual
+(`docs/manuals/`) and task guide (`docs/guides/`) and carries the same subject in its H1; the FAQ files
+themselves cross-reference the pair.
+
+The whole `docs/` tree is mapped in [`../README.md`](../README.md) — the map that makes the document
+areas the root `README.md` does not link reachable.
+
+**17 documents.**
+
+- [CodeGraph Tooling FAQ](codegraph_tooling_faq.md)
+- [credscan FAQ](credscan_faq.md)
+- [Decisions Wizard FAQ](decisions_wizard_faq.md)
+- [DeepWiki Badge FAQ](deepwiki_badge_faq.md)
+- [Dependency Manifest FAQ — `helix-deps.yaml`](dependency_manifest_faq.md)
+- [Destructive-Path Safeguard FAQ](destructive_path_safeguard_faq.md)
+- [Extensions FAQ](extensions_faq.md)
+- [forge tool FAQ](forge_tool_faq.md)
+- [Gate System FAQ](gate_system_faq.md)
+- [Installer FAQ](installer_faq.md)
+- [Issue Sync FAQ](issue_sync_faq.md)
+- [Lumen Semantic Index — FAQ](lumen_faq.md)
+- [Multitrack Ruler — FAQ](multitrack_faq.md)
+- [Release Engine FAQ](release_engine_faq.md)
+- [SonarQube registry authentication - FAQ](sonarqube_registry_auth_faq.md)
+- [Sync-all-upstreams FAQ](sync_upstreams_faq.md)
+- [Workable-Item Tracker — FAQ](workable_items_faq.md)

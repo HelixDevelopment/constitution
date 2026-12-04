@@ -4,6 +4,7 @@
 |---|---|
 | Document | `docs/label-sync/README.md` |
 | Revision | 5 (2026-10-15) |
+| Last modified | 2026-12-04T18:17:23Z |
 | Anchors | §11.4.182, §11.4.116, §11.4.233, §11.4.18 |
 
 Real-time label + alias synchronisation for every stream, agent, subagent,
@@ -66,3 +67,17 @@ streams. The statusLine / terminal-title / shell / tmux / `labelrun` / live-watc
 RENDERERS are documented in [`RENDERERS.md`](RENDERERS.md). The review-2 fix
 round (findings, fix commits, RED evidence, mutants) is in
 [`REVIEW-FIXES.md`](REVIEW-FIXES.md).
+
+## Documents in this directory
+
+Index of every Markdown document under `docs/label-sync/` (§11.4.212 — no document in the area may be
+unreachable). Each description is the document's own H1.
+
+| Document | What it holds |
+|---|---|
+| [ADAPTERS.md](ADAPTERS.md) | label-sync CLI-agent adapters |
+| [CONTRACT.md](CONTRACT.md) | label-sync data contract |
+| [HOOKS.md](HOOKS.md) | label-sync hooks and wiring |
+| [MCP.md](MCP.md) | label-sync MCP server (`label-mcp`) |
+| [RENDERERS.md](RENDERERS.md) | label-sync renderers |
+| [REVIEW-FIXES.md](REVIEW-FIXES.md) | label-sync — review-2 fix round |

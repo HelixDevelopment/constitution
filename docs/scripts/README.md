@@ -1,5 +1,8 @@
 # Script guides — index (§11.4.18 companion docs)
 
+**Revision:** 1
+**Last modified:** 2026-12-04T18:17:23Z
+
 Index of every `docs/scripts/*.md` companion guide. Each `scripts/**` tool a governed project runs
 carries one in-source documentation block **and** one guide here (§11.4.18). This file is the entry
 point that makes those guides reachable: `README.md` links the `docs/scripts/` directory, and a
@@ -12,23 +15,24 @@ state.
 
 | Area | Guides |
 |---|---|
-| Gates and pre-build checks | 7 |
+| Gates and pre-build checks | 10 |
 | CodeGraph — sanctioned entry points and MCP | 12 |
-| CodeGraph — scope, watch, Lumen and owed-work | 6 |
-| CodeGraph — version-keyed runner patches | 6 |
-| Release and versioning | 4 |
-| Documentation sync, exports and badges | 12 |
-| DeepWiki badge | 4 |
+| CodeGraph — scope, watch, Lumen and owed-work | 12 |
+| CodeGraph — consumer-project update and sync | 3 |
+| Release and versioning | 8 |
+| Documentation sync, exports and badges | 14 |
+| DeepWiki badge | 6 |
 | Multi-track binding, labels and guard hooks | 7 |
-| Reporting and feature scheduling | 2 |
-| Agent CLI plugins and prefix commands | 2 |
+| Reporting and feature scheduling | 5 |
+| Agent CLI plugins and prefix commands | 3 |
 | HelixCode integration | 3 |
-| Token-efficiency and host-safety libraries | 4 |
+| Token-efficiency and host-safety libraries | 8 |
+| Installation, update and setup | 7 |
 | Coordination | 1 |
-| **Total (existing guides)** | **69** |
+| **Total guides indexed** | **99** |
 
-(`doc_header_scaffold.md`, in the documentation-sync group below, is the one guide added by this pass,
-which brings the tree to 70.)
+Every guide under `docs/scripts/` is listed below; the audit script
+`scripts/testing/doc_reachability_report.py` is what verifies that no guide here is an orphan (§11.4.212).
 
 ---
 
@@ -40,8 +44,11 @@ which brings the tree to 70.)
 | [cm_covenant_12_9_propagation](cm_covenant_12_9_propagation.md) | Enforces that the DISK axis of §12 travels whole into the governance carriers (`CM-COVENANT-12-9-PROPAGATION`). |
 | [cm_docs_composite_sync](cm_docs_composite_sync.md) | The §11.4.60 composite-sync gate: it asserts that every §11.4.60 documentation class instance carries `.html` and `.pdf` siblings no older than its `.md`. |
 | [cm_gitlink_on_remote](cm_gitlink_on_remote.md) | Gate `CM-GITLINK-ON-REMOTE`, with its paired mutation test. |
+| [cm_script_docs_ratchet](cm_script_docs_ratchet.md) | The §11.4.18 documentation-debt ratchet: enumerates every `scripts/**` tool, decides whether it carries its in-source block and its `docs/scripts/` guide, and holds the shortfall against a checked-in baseline that may only come down. |
+| [cm_script_docs_ratchet_mutation_test](cm_script_docs_ratchet_mutation_test.md) | The paired §1.1 mutation test for `CM-SCRIPT-DOCS-RATCHET`: it proves the ratchet can actually refuse, and that it is genuinely load-bearing rather than decorative. |
 | [cm_storage_floor_and_scratch_budget](cm_storage_floor_and_scratch_budget.md) | Proves that the §12.9 DISK guard — `scripts/lib/storage_budget.sh` — is not only present but actually refuses. |
 | [gate_helix_code_home_resolves](gate_helix_code_home_resolves.md) | Pre-build gate `CM-HELIX-CODE-HOME-RESOLVES`: verifies the HelixCode home resolver exists, is parse-clean, and its companion doc is present. |
+| [run_full_suite](run_full_suite.md) | The §11.4.40 full-suite retest runner: every test entry point of the repository, outside submodule paths, that the manifest `config/full_suite_manifest.tsv` declares. |
 | [zero_findings_sweep](zero_findings_sweep.md) | The §11.4.261 mechanical zero-findings audit sweep, iterating the closed ten-class finding vocabulary over the repository. |
 
 ## CodeGraph — sanctioned entry points and MCP
@@ -85,12 +92,24 @@ Each of these patches a private copy of one CodeGraph release; none edits the sh
 | [resolve1](resolve1.md) | Removes the per-call `SELECT path FROM files ORDER BY path` full-table read in the reference resolver. |
 | [resolve2](resolve2.md) | Fixes the Swift/ObjC framework stage doing an unbounded `getNodesByKind('method')` filter. |
 
+## CodeGraph — consumer-project update and sync
+
+| Guide | What it does |
+|---|---|
+| [codegraph_update](codegraph_update.md) | The §11.4.80 regular-update automation: compares the locally-installed `@colbymchenry/codegraph` against npm's latest and installs the newer one, on the host, not in the project. |
+| [codegraph_sync](codegraph_sync.md) | The §11.4.80 sync automation for a consuming project: runs the canonical sync sequence after an update and writes an evidence ledger. |
+| [codegraph_update_and_resync](codegraph_update_and_resync.md) | The operator's one-shot: pull, refresh the CodeGraph index, commit, push — the whole local cycle in one command. |
+
 ## Release and versioning
 
 | Guide | What it does |
 |---|---|
 | [release_all](release_all.md) | The ONE command that takes a git work tree from "uncommitted work" to "released, published on every platform we can reach, next version opened". |
+| [release](release.md) | The one command that releases a project — any project that incorporates the Helix Constitution, and the Constitution itself: it commits pending work, prepares and validates the release, and publishes it. |
 | [release_changelog](release_changelog.md) | Generates the change log for one release tag from git history, so the document is verifiable and re-derivable by anyone instead of written from memory. |
+| [release_prefix](release_prefix.md) | Resolves the project's release and tag prefix — the `<PREFIX>` in `<PREFIX>-<version>` (§11.4.151) — as the single source of truth for that naming. |
+| [release_tag](release_tag.md) | Creates one annotated tag named `<PREFIX>-<version>`, with the prefix taken only from `release_prefix.sh`; no prefix literal lives in this file. |
+| [release_publish_gitea](release_publish_gitea.md) | Publishes (creates or updates) a Gitea/Forgejo release for an existing git tag, through the Gitea REST API. |
 | [ensure_release_shim](ensure_release_shim.md) | Gives a project its `scripts/release.sh` — a symlink to the Constitution's release engine, which forwards every argument. |
 | [sync_governance_twins](sync_governance_twins.md) | Regenerates the `.html` + `.pdf` twins of the six root governance documents. |
 
@@ -110,6 +129,8 @@ Each of these patches a private copy of one CodeGraph release; none edits the sh
 | [verify_readme_badge_images](verify_readme_badge_images.md) | Verifies that every badge image referenced by `README.md` is something a browser can actually render. |
 | [verify_readme_logo](verify_readme_logo.md) | Deterministic visual validation of the README seal. |
 | [post_update_hook](post_update_hook.md) | The §11.4.164 auto-propagation seam that runs after a constitution pull. |
+| [formats_export_lib](formats_export_lib.md) | One shared reader of the "formats export" switch, so every exporter and every sibling-parity gate in a consuming repository agree on whether the Markdown exports are on. |
+| [doc_reachability_report](doc_reachability_report.md) | Measures §11.4.212 reachability: walks the Markdown links outward from `README.md` to a fixpoint and reports every in-scope document no chain of links reaches. |
 
 ## DeepWiki badge
 
@@ -119,6 +140,8 @@ Each of these patches a private copy of one CodeGraph release; none edits the sh
 | [deepwiki_py](deepwiki_py.md) | The engine behind the badge: a verified indexing oracle plus an idempotent, byte-conservative README writer. |
 | [test_deepwiki](test_deepwiki.md) | Entry point for the badge engine's deterministic, hermetic test suite — the command a gate, a reviewer or an operator runs to prove the engine still decides correctly after a change. |
 | [mutation_test_deepwiki](mutation_test_deepwiki.md) | The paired mutation test proving the badge engine's own suite can actually fail (§1.1). |
+| [test_deepwiki_hook_wiring](test_deepwiki_hook_wiring.md) | Proves the DeepWiki badge sync is wired into the constitution-pull seam, not merely present as an engine nobody invokes, and that the wiring is safe for a consumer project. |
+| [mutation_test_deepwiki_hook_wiring](mutation_test_deepwiki_hook_wiring.md) | The paired mutation for the hook wiring: three single-point mutations to a copy of `post_update_hook.sh`, each of which the wiring test must catch. |
 
 ## Multi-track binding, labels and guard hooks
 
@@ -138,6 +161,9 @@ Each of these patches a private copy of one CodeGraph release; none edits the sh
 |---|---|
 | [report_item](report_item.md) | Turns a plain-language `ISSUE` / `BUG` / `TASK` report into a real, fully-populated, fully-synced workable item (§11.4.202). |
 | [schedule_feature_research](schedule_feature_research.md) | Turns a plain-language FEATURE description into a SCHEDULED — never synchronously executed — deep research and planning item (§11.4.213). |
+| [issue_sync](issue_sync.md) | The entry point of the workable-items Issues mirror (§11.4.300): mirrors items from the project's SQLite database into the Issues of the declared tracker repositories, one issue per item. |
+| [issues_sync_pipeline](issues_sync_pipeline.md) | The facade of the bidirectional workable-items and Issues pipeline (§11.4.300), bound to the Docs Chain context `issues-sync`. |
+| [verify_issues_sync](verify_issues_sync.md) | The read-only verifier of the workable-items Issues mirror (§11.4.300(E)): whether the tracker mirror actually matches the database. |
 
 ## Agent CLI plugins and prefix commands
 
@@ -145,6 +171,7 @@ Each of these patches a private copy of one CodeGraph release; none edits the sh
 |---|---|
 | [install_cli_agent_plugins](install_cli_agent_plugins.md) | The one idempotent command that makes the constitution's CLI-agent action directives and Agent Skills load out of the box in a consuming project. |
 | [generate_agent_prefix_commands](generate_agent_prefix_commands.md) | Turns `actions/registry.yaml` — the single source of truth — into the LAYER-2 slash commands for every supported CLI agent. |
+| [action_prefix_lib](action_prefix_lib.md) | The shared library of the universal `ACTION_NAME ::` prompt-prefix system (§11.4.140): the pure, agent-agnostic engine three consumers reuse. |
 
 ## HelixCode integration
 
@@ -162,6 +189,22 @@ Each of these patches a private copy of one CodeGraph release; none edits the sh
 | [token_efficiency_lib](token_efficiency_lib.md) | §11.4.141 M5+M6 implementation. |
 | [scoped_read](scoped_read.md) | §11.4.141 M4 implementation. |
 | [context_compactor](context_compactor.md) | §11.4.141 M7 implementation. |
+| [enable_prompt_caching_check](enable_prompt_caching_check.md) | §11.4.141 Measure M1: confirms the governance-prefix prompt cache is warm, from `cache_read_input_tokens` on the governance-bearing turns. |
+| [filter_prompt_history](filter_prompt_history.md) | Searches every Claude Code prompt executed for the project and saves the matches, as full multi-line prompts, to a Markdown report. |
+| [subagent_tier](subagent_tier.md) | §11.4.141 Measure M2: reads `actions/subagent_tiering.yaml`, prints a task class's model tier, and enforces the bright line. |
+| [token_accounting](token_accounting.md) | The §11.4.141 token-efficiency measurement harness: reads the authoritative Anthropic `usage` object rather than estimating. |
+
+## Installation, update and setup
+
+| Guide | What it does |
+|---|---|
+| [install](install.md) | A ~90-line forwarder, so the "pipe the download into bash" install convention keeps working; not an installer in its own right. |
+| [install_constitution](install_constitution.md) | The full installer: adds or updates the Helix Constitution in a project as a git submodule at `submodules/constitution`. |
+| [install_action_prefix](install_action_prefix.md) | Idempotent installer that wires the universal `ACTION_NAME ::` prompt-prefix system (§11.4.140) into a consuming project. |
+| [setup](setup.md) | Two programs in one file, chosen by where it runs: hook mode inside an installed constitution checkout, and the one-line project bootstrap. |
+| [portable_symlink_lib](portable_symlink_lib.md) | Relocation-proof symlink creation: the stored target is relative to the link's own location, so a link committed on one machine keeps resolving on every other. |
+| [update](update.md) | The rebase-based, recursive update of a constitution checkout and every submodule below it, at every depth. |
+| [update_constitution](update_constitution.md) | The risk-free, fast-forward-only update of the constitution submodule inside a consuming project. |
 
 ## Coordination
 
