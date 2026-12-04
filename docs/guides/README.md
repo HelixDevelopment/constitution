@@ -54,6 +54,11 @@ Operator and developer guides: task-oriented walkthroughs for a specific workflo
 - [Validation Guide — running the verification harness and proving it is not a bluff](validation_guide.md)
 - [Workable-Item Tracker — Task Guide](workable_items_guide.md)
 
+- [llm-alias-health Guide — task by task](llm_alias_health_guide.md)
+- [Pull-request delivery engine — operator guide](pr_delivery_engine_guide.md)
+- [Security Scanners Guide — task by task](security_scanners_guide.md)
+- [Token Efficiency Guide — task by task](token_efficiency_guide.md)
+
 ## `action_prefix_system/`
 
 - [Action-Prefix System — Diagrams](action_prefix_system/DIAGRAMS.md)
