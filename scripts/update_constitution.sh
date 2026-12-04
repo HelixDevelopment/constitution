@@ -679,5 +679,11 @@ if [ "$COMMIT" = 1 ]; then
 else
   say "gitlink staged in the project; review and commit it yourself (never pushed by this script)"
 fi
+# §11.4.177: keep the project's release shim pointed at THIS version's engine. Non-fatal, and visible:
+# a shim left pointing at a stale engine is worse than none, because it looks installed.
+_shim_helper="$(cd -P "$(dirname "${BASH_SOURCE[0]}")" 2>/dev/null && pwd)/release/ensure_release_shim.sh"
+if [ -x "$_shim_helper" ]; then
+    bash "$_shim_helper" "$ROOT" || say "WARNING: release shim not updated; re-run: bash $_shim_helper $ROOT"
+fi
 [ "$rc" = 0 ] || exit 1
 exit 0

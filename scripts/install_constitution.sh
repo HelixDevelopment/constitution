@@ -2312,6 +2312,13 @@ main() {
     hi_say "the constitution step is done; the agent step is UNVERIFIED (exit 6). The installer never pushes."
     exit 6
   fi
+  # §11.4.177: give the project its release shim so it can release itself with `scripts/release.sh`.
+  # A failure here is reported and NEVER fails an otherwise successful install (the shim is convenience
+  # wiring, not install correctness), and the message names the exact command to re-run.
+  _shim_helper="$(cd -P "$(dirname "${BASH_SOURCE[0]}")" 2>/dev/null && pwd)/release/ensure_release_shim.sh"
+  if [ -x "$_shim_helper" ]; then
+      bash "$_shim_helper" "$O_ROOT" || hi_warn "release shim not installed; re-run: bash $_shim_helper $O_ROOT"
+  fi
   hi_finish success 0
   hi_say "done. The installer never pushes; review 'git status' and push yourself when ready."
   exit 0

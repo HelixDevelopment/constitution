@@ -1736,6 +1736,12 @@ if [ "$HOOK_ERRORS" -ne 0 ] || [ "$PU_RC" -ne 0 ] || [ "$SYNC_RC" -ne 0 ]; then
   exit 1
 fi
 
+# §11.4.177: every project this setup touches gets its release shim. Non-fatal; the reason is printed.
+_shim_helper="$SCRIPT_DIR/release/ensure_release_shim.sh"
+if [ -x "$_shim_helper" ]; then
+    bash "$_shim_helper" "$PROJECT_ROOT" || info "WARNING: release shim not installed; re-run: bash $_shim_helper $PROJECT_ROOT"
+fi
+
 info ""
 info "Constitution setup complete."
 info "Hooks installed. Re-run after every constitution submodule update."

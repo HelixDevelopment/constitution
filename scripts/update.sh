@@ -1832,6 +1832,12 @@ main() {
     fi
   fi
 
+  # §11.4.177: keep the release shim current in the project this update just touched. Non-fatal.
+  local _shim_helper
+  _shim_helper="$(cd -P "$(dirname "${BASH_SOURCE[0]}")" 2>/dev/null && pwd)/release/ensure_release_shim.sh"
+  if [ -x "$_shim_helper" ]; then
+      bash "$_shim_helper" "${ROOT:-$PWD}" --quiet || printf 'WARNING: release shim not updated; re-run: bash %s %s\n' "$_shim_helper" "${ROOT:-$PWD}" >&2
+  fi
   print_summary
   [ "$INTERRUPTED" = 1 ] && return 130
   [ "$UPD_C_CF" -gt 0 ] && return 3

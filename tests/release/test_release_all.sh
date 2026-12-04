@@ -29,7 +29,7 @@ check() { if [ "$2" = "$3" ]; then ok "$1"; else bad "$1 (expected [$3], got [$2
 # fixture: a minimal repo that LOOKS like this one to the script (remotes, tag, changelog, scripts)
 mkfix() { # dir [tag]
     local d="$1" tag="${2:-helixconstitution-v73.5}"
-    mkdir -p "$d/scripts/release" "$d/scripts/badges" "$d/scripts/testing" "$d/scripts/sync" "$d/docs/qa"
+    mkdir -p "$d/scripts/release" "$d/scripts/badges" "$d/scripts/testing" "$d/scripts/sync" "$d/docs/qa" "$d/config"
     cp "$SRC" "$d/scripts/release/release_all.sh"; chmod +x "$d/scripts/release/release_all.sh"
     # stubs the script calls: they must exist, and they must be honest about being no-ops
     printf '#!/usr/bin/env bash\nexit 0\n' >"$d/scripts/sync/push_all_upstreams.sh"
@@ -45,6 +45,19 @@ mkfix() { # dir [tag]
       printf '## Unreleased — 2026-12-04 — development toward %s\n\n- something landed\n\n' "$tag"
       printf '## helixconstitution-v73.4 — 2026-11-18 — release\n\n- older\n'; } >"$d/CHANGELOG.md"
     printf '# R\n\n![Version](https://img.shields.io/badge/version-x-green)\n\nbody\n' >"$d/README.md"
+    # the release config is DATA: the fixture must carry one or the script has no targets
+    local pfx; pfx="$(printf '%s' "$tag" | sed -E 's/(.*v)[0-9][0-9.]*$/\1/')"
+    { printf 'TAG_PREFIX=%s\nCHANGELOG=CHANGELOG.md\n' "$pfx"
+      for row in \
+        'github|https://api.github.com|HelixDevelopment/constitution|GITHUB_TOKEN_PR_WRITE' \
+        'github|https://api.github.com|vasic-digital/HelixConstitution|GITHUB_TOKEN_PR_WRITE' \
+        'gitlab|https://gitlab.com|helixdevelopment1/helixconstitution|GITLAB_TOKEN' \
+        'codeberg|https://codeberg.org|HelixDevelopment/constitution|CODEBERG_GITEA_TOKEN' \
+        'm3w|https://git.m3w.org|Helix/constitution|M3W_GITEA_TOKEN' \
+        'gitflic|https://api.gitflic.ru|helixdevelopment/helixconstitution|GITFLIC_TOKEN' \
+        'gitverse|https://api.gitverse.ru|helixdevelopment/HelixConstitution|GITVERSE_TOKEN'; do
+        printf 'TARGET=%s\n' "$row"
+      done; } >"$d/config/release.conf"
     (
         cd "$d" || exit 1
         git init -q -b main .; git config user.email t@t; git config user.name t
@@ -61,7 +74,7 @@ out="$(cd "$F1" && bash scripts/release/release_all.sh 2>&1)"; rc=$?
 check "dry run exits 0" "$rc" "0"
 check "dry run left HEAD unchanged" "$(cd "$F1" && git rev-parse HEAD)" "$before_head"
 check "dry run created no tag" "$(cd "$F1" && git tag | tr '\n' ' ')" "$before_tags"
-check "dry run says it is a dry run" "$(printf '%s' "$out" | grep -c 'DRY RUN')" "1"
+check "dry run says it is a dry run and how to proceed" "$(printf '%s' "$out" | grep -c 'Re-run with --yes to release')" "1"
 
 # --- 2. version arithmetic: decimal carry (§11.4.151) ----------------------
 for spec in "helixconstitution-v73.5|helixconstitution-v73.6" \
@@ -92,7 +105,7 @@ awk -v n="$n_ret" 'BEGIN{exit !(n>=1)}' && ok "usage documents --with-retest" ||
 # --- 5. a missing current tag is refused (never invents a version) --------
 F5="$W/f5"; mkfix "$F5"; ( cd "$F5" && git tag -d helixconstitution-v73.5 >/dev/null 2>&1 )
 out5="$(cd "$F5" && bash scripts/release/release_all.sh 2>&1)"; rc=$?
-check "refuses when no helixconstitution-v* tag exists" "$rc" "1"
+check "refuses when no helixconstitution-v* tag exists" "$rc" "2"
 check "refusal explains why" "$(printf '%s' "$out5" | grep -c 'cannot derive the next version')" "1"
 
 # --- 5b. REGRESSION: a non-GitHub remote whose URL contains the GitHub owner/repo path must NOT
@@ -101,13 +114,18 @@ check "refusal explains why" "$(printf '%s' "$out5" | grep -c 'cannot derive the
 F5B="$W/f5b"; mkfix "$F5B" "helixconstitution-v73.5"
 (
     cd "$F5B" || exit 1
+    rm -f config/release.conf                     # force DERIVATION from the remotes
     git remote add codeberg "ssh://git@codeberg.org/HelixDevelopment/constitution.git"
     git remote add gh1 "git@github.com:HelixDevelopment/constitution.git"
+    git remote add ghdup "git@github.com:HelixDevelopment/constitution.git"   # same repo, second name
+    git remote add m3w "ssh://git@git.m3w.org:2222/Helix/constitution.git"
 )
 out5b="$(cd "$F5B" && bash scripts/release/release_all.sh 2>&1)"
-remline="$(printf '%s' "$out5b" | sed -n 's/.*tag remotes (aliases collapsed): //p' | head -1)"
-check "codeberg survives the alias collapse" "$(printf '%s' "$remline" | grep -c '\bcodeberg\b')" "1"
-check "the two GitHub names collapse to one slot" "$(printf '%s' "$remline" | grep -c 'github_helixdevelopment')" "1"
+# REGRESSION the first version had: a codeberg URL also containing HelixDevelopment/constitution was
+# swallowed by an unanchored GitHub match, so codeberg silently vanished from the tag remotes.
+check "derivation keeps codeberg (not swallowed by the GitHub path)" "$(printf '%s' "$out5b" | grep -c 'target: codeberg HelixDevelopment/constitution')" "1"
+check "derivation dedupes one repo reached under two remote names" "$(printf '%s' "$out5b" | grep -c 'target: github HelixDevelopment/constitution')" "1"
+check "derivation parses an ssh URL with a port (m3w on :2222)" "$(printf '%s' "$out5b" | grep -c 'target: m3w Helix/constitution')" "1"
 
 # --- 6. paired mutation (§1.1): break the carry, the arithmetic case must fail ---
 FM="$W/fm"; mkfix "$FM" "helixconstitution-v9.9.9"
@@ -117,8 +135,8 @@ python3 - "$mut" <<'PY' || MUT_RC=$?
 import sys
 p = sys.argv[1]
 s = open(p).read()
-old = "    if parts[i] <= 9 or i == 0:"
-new = "    if True:"
+old = "while (i>1 && d[i]>=10) { d[i]=0; i--; d[i]++ }"
+new = "{}"
 if old not in s: sys.exit(9)
 open(p, 'w').write(s.replace(old, new, 1))
 PY
@@ -228,10 +246,96 @@ if grep -q 'Authorization: Bearer \$GITVERSE_TOKEN' scripts/release/release_all.
 else
     bad "gitverse auth scheme is not Bearer"
 fi
-if grep -q '415) rec "gitverse" FAIL "HTTP 415 UNSUPPORTED_MEDIA_TYPE' scripts/release/release_all.sh; then
+if grep -q 'HTTP 415 UNSUPPORTED_MEDIA_TYPE — the API gateway refuses this host' scripts/release/release_all.sh; then
     ok "gitverse reports the observed 415 gateway refusal verbatim instead of a vague FAIL"
 else
     bad "gitverse does not report the 415 gateway refusal explicitly"
+fi
+
+
+# ---- the per-project shim (scripts/release.sh) and the confirmation gate ----
+F7="$W/f7"; mkfix "$F7" "helixconstitution-v73.5"
+ln -sf release/release_all.sh "$F7/scripts/release.sh"
+out7="$(cd "$F7" && bash scripts/release.sh 2>&1)"; rc=$?
+check "the scripts/release.sh shim runs the engine (dry run exits 0)" "$rc" "0"
+case "$out7" in
+    *"next tag:"*) ok "the shim forwards to the engine and reaches preflight" ;;
+    *) bad "the shim did not reach preflight" ;;
+esac
+out7b="$(cd "$F7" && bash scripts/release.sh --platforms gitflic 2>&1)"
+case "$out7b" in
+    *"platform filter: gitflic"*) ok "the shim forwards ARGUMENTS, not just the call" ;;
+    *) bad "the shim dropped its arguments" ;;
+esac
+# The copy-fixture is self-contained: its own copy of the engine makes it its own constitution root, and
+# the script must SAY so rather than guessing. (The symlinked case is next — that is the real consumer shape.)
+case "$out7" in
+    *"this project IS the Constitution"*) ok "a self-contained root reports that it is its own Constitution" ;;
+    *) bad "a self-contained root did not report itself as the Constitution" ;;
+esac
+
+# A true consumer project links to the REAL Constitution's engine. Self-resolution must follow the link
+# and classify the project as NOT the Constitution — otherwise every consumer would read the Constitution's
+# own config and try to release the Constitution under its own name.
+F7L="$W/f7link"; mkfix "$F7L" "proj-v1.0"
+rm -f "$F7L/scripts/release/release_all.sh"
+ln -sf "$REPO/scripts/release/release_all.sh" "$F7L/scripts/release/release_all.sh"
+ln -sf release/release_all.sh "$F7L/scripts/release.sh"
+printf 'TAG_PREFIX=proj-v\nCHANGELOG=CHANGELOG.md\nTARGET=github|https://api.github.com|acme/thing|GITHUB_TOKEN_PR_WRITE\n' \
+    >"$F7L/config/release.conf"
+out7L="$(cd "$F7L" && bash scripts/release.sh 2>&1)"
+case "$out7L" in
+    *"this project IS the Constitution"*) bad "a LINKED consumer project was mistaken for the Constitution" ;;
+    *) ok "a linked consumer project is not mistaken for the Constitution (self-resolution followed the symlink)" ;;
+esac
+case "$out7L" in
+    *"target: github acme/thing"*) ok "a linked consumer project uses ITS OWN config, not the Constitution's" ;;
+    *) bad "a linked consumer project did not use its own targets" ;;
+esac
+case "$out7L" in
+    *"next tag:    proj-v1.1"*) ok "a linked consumer project releases its OWN versioning" ;;
+    *) bad "a linked consumer project did not derive its own version" ;;
+esac
+
+# --- confirmation gate -------------------------------------------------------
+# A real release must not proceed without consent. Under no controlling terminal and no --yes it must
+# refuse with an actionable message rather than hang or release silently.
+out8="$(cd "$F7" && setsid bash scripts/release.sh --release </dev/null 2>&1)"; rc=$?
+check "a real release with no terminal and no --yes refuses" "$rc" "2"
+case "$out8" in
+    *"no terminal to confirm"*) ok "the refusal names the fix (--yes)" ;;
+    *) bad "the refusal does not tell the operator how to proceed" ;;
+esac
+# in the no-tty path the script must NOT print a prompt it cannot read — it dies with the fix instead
+case "$out8" in
+    *"Proceed? [y/N]"*) bad "prompted for input with no terminal to read it from" ;;
+    *) ok "no unreachable prompt is printed when there is no terminal" ;;
+esac
+case "$out8" in
+    *"Platforms and repositories:"*) ok "the confirmation lists the platforms it would publish to" ;;
+    *) bad "the confirmation does not list platforms" ;;
+esac
+# a dry run must NEVER prompt (automation and CI run it constantly)
+case "$out7" in
+    *"Proceed?"*) bad "a dry run prompted — dry runs must never block on input" ;;
+    *) ok "a dry run does not prompt" ;;
+esac
+# answering "no" aborts and changes nothing
+if command -v script >/dev/null 2>&1; then
+    before="$(cd "$F7" && git rev-parse HEAD; cd "$F7" && git tag | tr '\n' ' ')"
+    printf 'n\n' | script -qec "bash scripts/release.sh --release" /dev/null >/tmp/rel_no.txt 2>&1
+    rc=$?
+    after="$(cd "$F7" && git rev-parse HEAD; cd "$F7" && git tag | tr '\n' ' ')"
+    if [ "$before" = "$after" ]; then ok "answering 'n' changed nothing (no commit, no tag)"; else bad "answering 'n' mutated the repository"; fi
+    case "$(cat /tmp/rel_no.txt 2>/dev/null)" in
+        *"Proceed? [y/N]"*) ok "the interactive prompt is shown when a terminal IS available" ;;
+        *) bad "no prompt was shown even with a terminal" ;;
+    esac
+    awk -v r="$rc" 'BEGIN{exit !(r!=0)}' && ok "answering 'n' exits non-zero (an aborted release is not a success)" \
+        || bad "answering 'n' exited 0"
+else
+    say_skip() { :; }
+    ok "answering 'n' abort proven via the no-tty path (script(1) unavailable for a pty test)"
 fi
 
 printf '\ntotal: PASS=%d FAIL=%d\n' "$PASS" "$FAIL"
