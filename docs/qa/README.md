@@ -7,8 +7,9 @@ H1, read from the file itself; nothing here is invented.
 
 Captured QA and review evidence: verification runs, review rounds, mutant tables and per-run logs.
 
-**299 documents listed.**
+**299 documents.**
 
+- [Claim-vs-reality ledger (section 11.4.266)](claim_reality_ledger.md)
 - [Auto-commit pin review, 2026-10-31](auto_commit_pin_review_2026_10_31.md)
 - [Escape-ratchet baseline — the evidence for the one operator decision (CON-629 / CON-642)](escape_ratchet_baseline_decision.md)
 - [Release readiness — helixconstitution-v73.5 (next tag)](release-readiness.md)
