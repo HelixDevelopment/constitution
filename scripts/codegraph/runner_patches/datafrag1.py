@@ -20,6 +20,16 @@ code, so the file stays IN the index (constitution §11.4.78) and the vendor's
 healZeroNodeRows keeps it (zero nodes WITH errors = deliberate skip marker).
 Both extraction paths are patched: the bulk parse loop (index/init) and
 indexFileWithContent (sync / single-file re-index).
+
+Two upstream SHAPES are supported, dispatched by anchor counts (never by version string):
+  * shape A/B (<= 1.6.2) — the module declares its own `const MAX_FILE_SIZE = 1024 * 1024;`;
+    the classifier is inserted there and re-declares that constant it replaces.
+  * shape C (>= 1.6.4, measured 2026-12-04) — the limit MOVED to lib/dist/file-limits.js:44
+    (`exports.MAX_SOURCE_FILE_SIZE_BYTES = 1024 * 1024;`) and is reached through
+    `const file_limits_1 = require("../file-limits");`; the classifier is inserted after that
+    require and declares no limit of its own. Both behavioural anchors were unchanged.
+Test: tests/test_datafrag1_shape.sh (8 cases — build, artifact, RUNTIME on both extraction
+paths, stock control, two fail-closed shape refusals, three paired §1.1 mutants).
 """
 from .common import NotNeeded, PatchPlan, Refuse
 
@@ -27,13 +37,26 @@ PATCH_ID = "datafrag1"
 SUMMARY = "store data-fragment / NUL-binary source files as skip rows (no parse, no timeout)"
 EXTRACT = "lib/dist/extraction/index.js"
 
+# ---- shape A/B: CodeGraph <= 1.6.2 --------------------------------------------------------------
 CONST_ANCHOR = "const MAX_FILE_SIZE = 1024 * 1024;"
+# ---- shape C: CodeGraph >= 1.6.4 (measured 2026-12-04 on the installed v1.6.4) -------------------
+# 1.6.4 moved the file-size limit into its own module so the shape-A/B constant is gone:
+#   lib/dist/file-limits.js:44   exports.MAX_SOURCE_FILE_SIZE_BYTES = 1024 * 1024;
+# and extraction/index.js now reaches it through a require (line 75):
+#   const file_limits_1 = require("../file-limits");
+#   ...if (stats.size > file_limits_1.MAX_SOURCE_FILE_SIZE_BYTES) {   (lines 1698, 1975)
+# `const MAX_FILE_SIZE` therefore occurs 0x and the shape-A/B helper insertion point cannot be
+# used. Both BEHAVIOURAL anchors of this patch (the bulk loop's `await feed(...)` at line 1713 and
+# indexFileWithContent's `extractFromSource(...)` at line 2003) are UNCHANGED in 1.6.4, so only the
+# helper's insertion point moves. The shape-C helper does NOT re-declare the limit any more:
+# nothing in this module declares or reads a local MAX_FILE_SIZE, so re-declaring it would be dead
+# code (and, if upstream re-introduced that name, a duplicate-declaration syntax error).
+HELPER_ANCHOR_C = 'const file_limits_1 = require("../file-limits");'
 BULK_ANCHOR = "                await feed(filePath, content, stats);"
 SINGLE_ANCHOR = ("        const result = (0, tree_sitter_1.extractFromSource)"
                  "(relativePath, content, language, frameworkNames);")
 
-HELPER = r'''const MAX_FILE_SIZE = 1024 * 1024;
-// helix-datafrag1 (constitution/scripts/codegraph/runner_patches/datafrag1.py)
+_HELPER_BODY = r'''// helix-datafrag1 (constitution/scripts/codegraph/runner_patches/datafrag1.py)
 const __HELIX_DF_EXT = /\.(h|c|cc|cpp|hpp|inc|cxx|hxx)$/;
 const __HELIX_DF_MIN_BYTES = 200 * 1024;
 const __HELIX_DF_WINDOW = 20000;
@@ -75,6 +98,11 @@ function __helixDataFragClassify(filePath, content, size) {
     return null;
 }'''
 
+# shape A/B: the helper REPLACES the vendor's `const MAX_FILE_SIZE` line, so it re-declares it.
+HELPER = "const MAX_FILE_SIZE = 1024 * 1024;\n" + _HELPER_BODY
+# shape C: inserted after the file-limits require; declares no limit of its own (see above).
+HELPER_C = HELPER_ANCHOR_C + "\n" + _HELPER_BODY
+
 BULK_NEW = r'''                const __hdf = __helixDataFragClassify(filePath, content, stats.size); // helix-datafrag1
                 if (__hdf) {
                     await storeResult(filePath, content, stats, {
@@ -111,10 +139,25 @@ def plan(view):
         raise NotNeeded("extraction/index.js already records data_fragment_skipped / binary_content_skipped")
     if "cooperative_yield_1.createYielder" not in text:
         raise Refuse("datafrag1: extraction/index.js no longer references cooperative_yield_1.createYielder")
+    # Shape dispatch, decided by anchors that must occur EXACTLY once (never by version string):
+    # shape A/B declares its own limit; shape C requires it from lib/dist/file-limits.js.
+    n_const = text.count(CONST_ANCHOR)
+    n_req = text.count(HELPER_ANCHOR_C)
+    shape_c = n_const == 0 and n_req == 1
+    if not shape_c and n_const != 1:
+        raise Refuse(f"datafrag1: neither shape A/B ('const MAX_FILE_SIZE', {n_const}x) nor shape C "
+                     f"('{HELPER_ANCHOR_C}', {n_req}x) occurs exactly once in {EXTRACT} "
+                     f"\u2014 upstream shape changed, re-derive the patch")
     p = PatchPlan(PATCH_ID)
-    p.replace_once(view, EXTRACT, CONST_ANCHOR, HELPER, "const MAX_FILE_SIZE")
+    if shape_c:
+        p.replace_once(view, EXTRACT, HELPER_ANCHOR_C, HELPER_C, "file-limits require (shape C)")
+    else:
+        p.replace_once(view, EXTRACT, CONST_ANCHOR, HELPER, "const MAX_FILE_SIZE")
     p.replace_once(view, EXTRACT, BULK_ANCHOR, BULK_NEW, "bulk loop: await feed(...)")
     p.replace_once(view, EXTRACT, SINGLE_ANCHOR, SINGLE_NEW, "indexFileWithContent: extractFromSource(...)")
-    p.detail = {"extensions": "h|c|cc|cpp|hpp|inc|cxx|hxx", "min_bytes": 200 * 1024, "window_chars": 20000,
+    p.detail = {"shape": ("C (>=1.6.4: size limit read from lib/dist/file-limits.js; classifier inserted after "
+                           "the file-limits require)") if shape_c else (
+                               "A/B (<=1.6.2: classifier replaces the module's own MAX_FILE_SIZE constant)"),
+                "extensions": "h|c|cc|cpp|hpp|inc|cxx|hxx", "min_bytes": 200 * 1024, "window_chars": 20000,
                 "codes": ["data_fragment_skipped", "binary_content_skipped"]}
     return p
