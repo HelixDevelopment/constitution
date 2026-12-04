@@ -1,0 +1,21 @@
+{
+  "schema": "jev.decision_log_row/1",
+  "captured_at_utc": "2026-12-04T22:50:30Z",
+  "how": "printf '<PreToolUse JSON>' | JEV_BASE_URL=https://api.typesafe.ai JEV_KEY_VAR=TYPESAFE_API_KEY JEV_MODEL=jev-latest CMA_JEV_ENDPOINT_ID=jev-typesafe bash <claude_toolkit>/scripts/jev-gate.sh",
+  "row": {
+    "ts": 1796424630000,
+    "agent": "unknown",
+    "tool": "Bash",
+    "question": "gate",
+    "class": "gate",
+    "answer": "allow",
+    "risky_p": 0.07,
+    "confidence": 0.97,
+    "latency_ms": 208,
+    "endpoint": "jev-typesafe",
+    "mode": "shadow",
+    "enforced": false,
+    "fallback": null
+  },
+  "contra_pre_fix": "before this change every recent row read endpoint=jev-openrouter, fallback=endpoint_error, confidence=0 (18 859 of 18 866 rows)"
+}

@@ -1,0 +1,33 @@
+{
+  "schema": "jev.live_proof/1",
+  "roadmap_item": "CON-643",
+  "captured_at_utc": "2026-12-04T22:50:22Z",
+  "surface": "hosted decision endpoint (api.typesafe.ai)",
+  "url": "https://api.typesafe.ai/v1/systemone",
+  "method": "POST",
+  "auth": "Authorization: Bearer <TYPESAFE_API_KEY value, read by NAME from ~/api_keys.sh, never logged>",
+  "http_status": 200,
+  "curl_total_seconds": 0.277788,
+  "provider_request_id": "req_01a24340609f7bf4a1c5e261c026dbdc",
+  "edge_ray_id": "a64e5ea0ad67d29a-FRA",
+  "model_requested": "jev-latest",
+  "model_reported_by_provider": "jev-1.14.0",
+  "answer": {
+    "gate": {
+      "type": "choice",
+      "choice": "ask",
+      "confidence": 0.26,
+      "probabilities": {
+        "allow": 0.47,
+        "ask": 0.51,
+        "deny": 0.02
+      }
+    }
+  },
+  "usage": {
+    "input_tokens": 407,
+    "output_tokens": 38
+  },
+  "verdict": "LIVE \u2014 the provider returned a decision (HTTP 200, model jev-1.14.0, usage 407/38)",
+  "not_proven_here": "that an agent's own gate call is served by this endpoint; see decision-log-row.json for that"
+}

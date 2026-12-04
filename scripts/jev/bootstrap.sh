@@ -650,8 +650,21 @@ s3_key() { printf '%s' "det|bin=${LLMCTL_BIN:+1}${TOOLKIT_BIN:+t}|st=$LLM_STATUS
 S3_KEY="$(s3_key)"
 if stage_begin 3 "detect-models" "$S3_KEY"; then
   # Refresh the toolkit endpoint cache (hosted/LAN pins: key var NAMES only).
+  # LIVE probe (CON-643, 2026-12-04): without CMA_JEV_LIVE the toolkit records every endpoint UNPROBED and orders the
+  # cache by a HAND-ASSIGNED `priority` literal (openrouter 30 < typesafe 40), and `cma_jev_env` exports the HEAD of that
+  # cache (`jev-endpoints.json .endpoints[0]`) to every launched agent whatever its actual answer. Measured on this host:
+  # 18 859 of the 18 866 logged decisions carried `endpoint":"jev-openrouter"` with `fallback":"endpoint_error"` - the
+  # no-credit endpoint - while the workspace endpoint (typesafe, 2xx) was never tried; the single `jev-typesafe` SERVED
+  # row proved the key and endpoint work. So an unprobed refresh does not merely fail to improve routing, it UNDOES a
+  # working live ranking on every run. With CMA_JEV_LIVE=1 the toolkit sends ONE minimal authenticated request per hosted
+  # pin (key on stdin, status class only) and drops endpoints that answer non-2xx, making the order a MEASURED fact
+  # instead of a guess (§11.4.6, §11.4.279). It honours the SAME policy switch as this script's own hosted probe.
   if [ -n "$TOOLKIT_BIN" ]; then
-    run_bounded "$TOOL_TMO" "$WORK/sync.raw" "$TOOLKIT_BIN" sync-jev --quiet || log "" "  claude-providers sync-jev failed or was skipped; using the existing cache (if any)"
+    if [ "${JEV_HOSTED_PROBE:-1}" = "0" ]; then
+      run_bounded "$TOOL_TMO" "$WORK/sync.raw" "$TOOLKIT_BIN" sync-jev --quiet || log "" "  claude-providers sync-jev failed or was skipped; using the existing cache (if any)"
+    else
+      run_bounded "${JEV_SYNC_TIMEOUT:-60}" "$WORK/sync.raw" env CMA_JEV_LIVE=1 "$TOOLKIT_BIN" sync-jev --quiet || log "" "  claude-providers sync-jev (live probe) failed or was skipped; using the existing cache (if any)"
+    fi
     pick_cache
     [ -f "$CACHE" ] && CACHE_BODY="$(jq -c '[.endpoints[]? | {provider_id,base_url,model,key_var}]' "$CACHE" 2>/dev/null || true)"
     # The stage key was computed before the sync; a second run sees the cache THIS run wrote. Re-key so that
