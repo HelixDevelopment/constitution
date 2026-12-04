@@ -583,6 +583,7 @@ scripts/gates/cm_decisions_wizard_safety_mutation_test.sh	sh	member	heavy	-	test
 scripts/gates/cm_dependency_adoption_admitted_mutation_test.sh	sh	entry	heavy	sh	-	auto
 scripts/gates/cm_dependency_register_verdicts_mutation_test.sh	sh	entry	heavy	sh	-	auto
 scripts/gates/cm_diagram_embedded_not_orphan_mutation_test.sh	sh	entry	heavy	bash	-	auto
+scripts/gates/cm_escape_ratchet_mutation_test.sh	sh	entry	heavy	bash	-	auto
 scripts/gates/cm_escape_ratchet_selftest.sh	sh	entry	default	sh	-	auto
 scripts/gates/cm_every_finding_closed_or_tracked_mutation_test.sh	sh	entry	heavy	bash	-	auto
 scripts/gates/cm_evidence_analyzer_self_validated_mutation_test.sh	sh	entry	heavy	bash	-	auto
@@ -1065,6 +1066,7 @@ tests/release/test_pr_landing_check.sh	sh	entry	default	bash	-	auto
 tests/release/test_provisional_verification_lines.sh	sh	entry	default	bash	-	auto
 tests/release/test_publish_gitea.sh	sh	entry	default	bash	-	auto
 tests/release/test_redact_cut.sh	sh	entry	default	bash	-	auto
+tests/release/test_release_all.sh	sh	entry	default	bash	-	auto
 tests/release/test_release_template_delivery_paragraph.sh	sh	entry	default	bash	-	auto
 tests/release/test_release_template_delivery_paragraph_mutants.sh	sh	entry	heavy	bash	-	auto
 tests/release/test_release_tooling_mutations.sh	sh	entry	heavy	bash	-	auto
