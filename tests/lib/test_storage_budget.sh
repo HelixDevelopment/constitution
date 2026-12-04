@@ -185,6 +185,43 @@ used="$( storage_dir_bytes "$SB/absent-scratch" )"; rc=$?
 rc_is "T7 storage_dir_bytes on a missing dir returns 0, no crash" "$rc" 0
 eq "T7 missing dir usage is 0" "${used:-unset}" "0"
 
+# ------------------------------- T7b a PARTIAL du is not a measurement (review 2026-12-04 B3)
+# A `du` that prints a plausible integer for the part it could read and then exits non-zero is EXACTLY
+# what a permission-denied subtree produces. Taking stdout alone turns "cannot measure 20 MiB" into
+# "2 MiB used", so a tree 5.5x over its budget reads as "within budget" (§11.4.201(6) FALSE-NULL).
+FB_DU="$SB/fakebin-du"; mkdir -p "$FB_DU"
+{ printf '#!/bin/sh\n'; printf 'echo 4096\n'; printf 'exit 1\n'; } > "$FB_DU/du"; chmod 755 "$FB_DU/du"
+out="$( PATH="$FB_DU:$PATH" storage_dir_bytes "$SCRATCH" 2>"$SB/t7b.err" )"; rc=$?
+rc_is "T7b a partial du -> exit 3 (cannot determine), never 0" "$rc" 3
+if [ -z "$out" ]; then ok "T7b a partial du emits nothing on stdout (a partial total is not a run value)"
+else nok "T7b a partial du printed [$out] on stdout"; fi
+if [ -s "$SB/t7b.err" ]; then ok "T7b a partial du explains itself on stderr"
+else nok "T7b a partial du printed no stderr diagnostic"; fi
+PATH="$FB_DU:$PATH" storage_check_budget "$SCRATCH" 10485760 >/dev/null 2>&1; rc=$?
+rc_is "T7b check_budget with a partial du -> exit 3, never 'within budget'" "$rc" 3
+
+# T7c the REAL shape: a mode-000 subtree. Root ignores permissions, so this case is an honest SKIP
+# there rather than a fabricated pass (§11.4.3).
+if [ "$(id -u)" -eq 0 ]; then
+    printf 'skip T7c (honest, §11.4.3): euid 0 ignores permissions, so no unreadable subtree can be built\n'
+else
+    PART="$SB/scratch-partial"; mkdir -p "$PART/visible" "$PART/secret"
+    dd if=/dev/zero of="$PART/visible/blob" bs=1024 count=2048 status=none 2>/dev/null \
+        || dd if=/dev/zero of="$PART/visible/blob" bs=1024 count=2048 2>/dev/null
+    dd if=/dev/zero of="$PART/secret/blob" bs=1024 count=20480 status=none 2>/dev/null \
+        || dd if=/dev/zero of="$PART/secret/blob" bs=1024 count=20480 2>/dev/null
+    chmod 000 "$PART/secret"
+    storage_dir_bytes "$PART" >/dev/null 2>&1; rc=$?
+    rc_is "T7c a mode-000 subtree makes the du total PARTIAL -> exit 3" "$rc" 3
+    storage_check_budget "$PART" 4194304 >/dev/null 2>&1; rc=$?
+    rc_is "T7c check_budget with a mode-000 subtree -> exit 3 (never 'within budget')" "$rc" 3
+    chmod 755 "$PART/secret"
+    used2="$( storage_dir_bytes "$PART" )"; rc=$?
+    rc_is "T7c the same tree, readable again -> exit 0 with the FULL total" "$rc" 0
+    if [ "${used2:-0}" -ge 23068672 ] 2>/dev/null; then ok "T7c the full total covers both subtrees (2MiB + 20MiB = $used2)"
+    else nok "T7c the full total misses the 20MiB subtree (got [$used2])"; fi
+fi
+
 # -------------------------------------------- T8 no full clone inside scratch
 CLEAN="$SB/scratch-clean"; mkdir -p "$CLEAN/work/tree/sub"
 storage_check_no_clone "$CLEAN" >/dev/null 2>&1; rc=$?
@@ -208,6 +245,31 @@ storage_check_no_clone "$CLEAN" "$CLEAN/work/tree" >/dev/null 2>&1; rc=$?
 rc_is "T8 explicit candidate that is not a clone -> exit 0" "$rc" 0
 storage_check_no_clone "$SB/absent-scratch" >/dev/null 2>&1; rc=$?
 rc_is "T8 missing scratch root holds no clones -> exit 0" "$rc" 0
+
+# ------------------------- T8b "could not look" is not "clean" (review 2026-12-04 B2)
+# find exits non-zero when it could not walk part of the tree; its silence about the part it never saw
+# proves nothing, so the answer is 3. §12.9's own text forbids collapsing 3 into 0.
+FB_FIND="$SB/fakebin-find"; mkdir -p "$FB_FIND"
+{ printf '#!/bin/sh\n'; printf 'exit 1\n'; } > "$FB_FIND/find"; chmod 755 "$FB_FIND/find"
+PATH="$FB_FIND:$PATH" storage_check_no_clone "$CLEAN" >/dev/null 2>&1; rc=$?
+rc_is "T8b a failing find -> exit 3 (cannot determine), never 0" "$rc" 3
+if [ "$(id -u)" -eq 0 ]; then
+    printf 'skip T8c/T8d (honest, §11.4.3): euid 0 ignores permissions, so no unreadable subtree can be built\n'
+else
+    UNREAD="$SB/scratch-unreadable"; mkdir -p "$UNREAD/repo/.git"
+    chmod 000 "$UNREAD/repo"
+    storage_check_no_clone "$UNREAD" >/dev/null 2>&1; rc=$?
+    rc_is "T8c an unreadable subtree -> exit 3 (cannot determine), never 0" "$rc" 3
+    chmod 755 "$UNREAD/repo"
+    storage_check_no_clone "$UNREAD" >/dev/null 2>&1; rc=$?
+    rc_is "T8c control: the same tree readable is a caught clone -> exit 1" "$rc" 1
+    chmod 000 "$UNREAD/repo"
+    storage_check_no_clone "$CLEAN" "$UNREAD/repo" >/dev/null 2>&1; rc=$?
+    rc_is "T8d an unreadable CANDIDATE path -> exit 3, never 0" "$rc" 3
+    chmod 755 "$UNREAD/repo"
+    storage_check_no_clone "$CLEAN" "$UNREAD/absent" >/dev/null 2>&1; rc=$?
+    rc_is "T8d control: an ABSENT candidate is not a clone -> exit 0" "$rc" 0
+fi
 
 # ------------------------------------- T9 the contract itself (values + symbols)
 eq "T9 documented exit code for OK"        "${STORAGE_OK:-unset}"      "0"

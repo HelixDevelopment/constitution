@@ -57,8 +57,10 @@
 #   STORAGE_USAGE   = 2  usage / configuration error (missing argument, no floor
 #                        declared, non-integer or out-of-range value)
 #   STORAGE_UNKNOWN = 3  cannot determine (no existing ancestor to measure, df/du
-#                        failed). NEVER a pass: §11.4.201(4) conservative-safe
-#                        default — a caller that cannot measure MUST refuse.
+#                        failed, du saw only PART of the tree, or the clone scan
+#                        could not complete). NEVER a pass: §11.4.201(4)
+#                        conservative-safe default — a caller that cannot measure
+#                        MUST refuse.
 #   A caller MUST treat 2 and 3 as "not satisfied". Treating a non-zero as OK, or
 #   folding 3 into 0, is the §11.4.201 FALSE-NULL bluff this contract prevents.
 #
@@ -159,15 +161,44 @@ storage_volume_total_bytes() {
 # A DIR that does not exist holds 0 bytes — that is a fact, not a missing
 # measurement, so it returns 0 rather than 3 (§11.4.201(1): a refusal on an
 # absent scratch area would be a false positive).
+#
+# A PARTIAL du is not a measurement. `du` exits non-zero when it could not read
+# part of the tree (a mode-000 subdirectory, a file that vanished mid-scan) and
+# still prints an integer for what it did read. Taking only stdout therefore
+# turns "could not measure 20 MiB of this scratch area" into "this scratch area
+# is 2 MiB" — a FALSE-NULL that reads a 5.5x-over-budget tree as within budget
+# (§11.4.201(6), §11.4.273). The `raw=...; rc=$?` form below is deliberate: a
+# `du | awk | tr` pipeline reports the status of `tr`, never of `du`
+# (§11.4.273(g)), so the exit status is captured from du itself on its own line.
 storage_dir_bytes() {
-    local dir="${1:-}" v
+    local dir="${1:-}" raw v rc
     [ -n "$dir" ] || { _storage_diag "storage_dir_bytes: directory argument required"; return "$STORAGE_USAGE"; }
     [ -e "$dir" ] || { printf '0\n'; return 0; }
-    v="$( du -s --block-size=1 -- "$dir" 2>/dev/null | awk 'NR==1{print $1}' | tr -d '[:space:]' )"
-    if _storage_is_uint "$v"; then printf '%s\n' "$v"; return 0; fi
-    v="$( du -sk -- "$dir" 2>/dev/null | awk 'NR==1{print $1}' | tr -d '[:space:]' )"
+
+    # GNU dialect: exact bytes.
+    raw="$( du -s --block-size=1 -- "$dir" 2>/dev/null )"; rc=$?
+    if [ "$rc" -ne 0 ] && [ -n "$raw" ]; then
+        _storage_diag "storage_dir_bytes: du could not read all of '$dir' (du exit $rc) — a partial total is never a measurement"
+        return "$STORAGE_UNKNOWN"
+    fi
+    if [ "$rc" -eq 0 ]; then
+        v="$( printf '%s\n' "$raw" | awk 'NR==1{print $1}' | tr -d '[:space:]' )"
+        if _storage_is_uint "$v"; then printf '%s\n' "$v"; return 0; fi
+        _storage_diag "storage_dir_bytes: du produced no usable total for '$dir' — cannot determine its usage"
+        return "$STORAGE_UNKNOWN"
+    fi
+
+    # Non-zero with NO output: this `du` does not support the GNU option form, so
+    # fall back to POSIX 1024-byte blocks. Any non-zero status here is a failed or
+    # partial measurement, and neither is a total.
+    raw="$( du -sk -- "$dir" 2>/dev/null )"; rc=$?
+    if [ "$rc" -ne 0 ]; then
+        _storage_diag "storage_dir_bytes: du could not measure '$dir' (du exit $rc) — cannot determine its usage"
+        return "$STORAGE_UNKNOWN"
+    fi
+    v="$( printf '%s\n' "$raw" | awk 'NR==1{print $1}' | tr -d '[:space:]' )"
     if _storage_is_uint "$v"; then printf '%s\n' "$(( v * 1024 ))"; return 0; fi
-    _storage_diag "storage_dir_bytes: du could not measure '$dir' — cannot determine its usage"
+    _storage_diag "storage_dir_bytes: du produced no usable total for '$dir' — cannot determine its usage"
     return "$STORAGE_UNKNOWN"
 }
 
@@ -245,8 +276,14 @@ _storage_is_clone_root() {
 # With no CANDIDATE the whole SCRATCH_ROOT is scanned (bounded by
 # STORAGE_SCRATCH_SCAN_DEPTH); with CANDIDATEs only those paths are judged.
 # Offending paths are printed on stdout so the refusal is actionable.
+#
+# "Could not look" is NOT "clean". A `find` that exits non-zero could not walk
+# part of the tree (an unreadable subdirectory), so its silence about the part it
+# never saw proves nothing: the answer is 3 (cannot determine), never 0. §12.9's
+# own text forbids collapsing 3 into 0, so the scan status is captured and a
+# non-zero status is a refusal-to-answer, not a pass (§11.4.201(4)).
 storage_check_no_clone() {
-    local root="${1:-}" depth="${STORAGE_SCRATCH_SCAN_DEPTH:-2}" p found=0
+    local root="${1:-}" depth="${STORAGE_SCRATCH_SCAN_DEPTH:-2}" p found=0 scan="" src=0
     [ -n "$root" ] || { _storage_diag "storage_check_no_clone: scratch root argument required"; return "$STORAGE_USAGE"; }
     _storage_is_uint "$depth" || { _storage_diag "STORAGE_SCRATCH_SCAN_DEPTH must be a non-negative integer (got '$depth')"; return "$STORAGE_USAGE"; }
     shift || true
@@ -254,16 +291,28 @@ storage_check_no_clone() {
     if [ "$#" -gt 0 ]; then
         for p in "$@"; do
             [ -n "$p" ] || continue
-            if _storage_is_clone_root "$p"; then printf '%s\n' "$p"; found=1; fi
+            if _storage_is_clone_root "$p"; then printf '%s\n' "$p"; found=1; continue; fi
+            # _storage_is_clone_root answers "not a clone" both when the path is
+            # genuinely clone-free AND when the path cannot be inspected. The
+            # second case is unknown, never clean.
+            if [ -d "$p" ] && { [ ! -r "$p" ] || [ ! -x "$p" ]; }; then
+                _storage_diag "storage_check_no_clone: cannot inspect '$p' (not readable/searchable) — cannot determine whether it is a clone"
+                return "$STORAGE_UNKNOWN"
+            fi
         done
     else
         [ -d "$root" ] || { _storage_say "scratch root '$root' does not exist yet: it holds no clone"; return "$STORAGE_OK"; }
+        scan="$( find "$root" -maxdepth "$depth" -name .git -print 2>/dev/null )"; src=$?
+        if [ "$src" -ne 0 ]; then
+            _storage_diag "storage_check_no_clone: find could not complete the scan of '$root' (find exit $src) — cannot determine whether a clone lives there"
+            return "$STORAGE_UNKNOWN"
+        fi
         while IFS= read -r p; do
             [ -n "$p" ] || continue
             printf '%s\n' "$p"
             found=1
         done <<EOF
-$( find "$root" -maxdepth "$depth" -name .git -print 2>/dev/null | while IFS= read -r g; do dirname -- "$g"; done | sort -u )
+$( printf '%s\n' "$scan" | while IFS= read -r g; do [ -n "$g" ] || continue; dirname -- "$g"; done | sort -u )
 EOF
     fi
 
