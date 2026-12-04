@@ -188,5 +188,32 @@ else
     bad "could not apply the filter mutation (anchor moved) — filter adequacy is UNCONFIRMED"
 fi
 
+
+# ---- GitFlic: the facts that took a live investigation are pinned here ---------
+# These are contract assertions on the script's own source, deliberately, because the endpoint and the
+# auth scheme are the parts that were WRONG for a long time (a Bearer header is rejected with 403 by
+# api.gitflic.ru; the Gitea shape 302s). A behavioural test cannot reach the network, so it pins the
+# shape instead and the live run in docs/scripts/release_all.md carries the behavioural proof.
+out="$(cd "$F2" && bash scripts/release/release_all.sh --publish-only --platforms gitflic 2>&1)"
+case "$out" in
+    *"api.gitflic.ru/project/helixdevelopment/helixconstitution/release"*)
+        ok "gitflic plan targets api.gitflic.ru (the real API host), not gitflic.ru" ;;
+    *) bad "gitflic plan does not target api.gitflic.ru" ;;
+esac
+case "$out" in
+    *"[dry-run] POST https://api.gitflic.ru"*) ok "gitflic publish is wired, not a SKIP stub" ;;
+    *) bad "gitflic publish is not wired into the plan" ;;
+esac
+if grep -q 'Authorization: token \$GITFLIC_TOKEN' scripts/release/release_all.sh; then
+    ok "gitflic uses the 'token' auth scheme (Bearer is rejected with 403 by the service)"
+else
+    bad "gitflic auth scheme is not 'Authorization: token' — Bearer will be rejected"
+fi
+if grep -q '"title": tag' scripts/release/release_all.sh; then
+    ok "gitflic payload uses the tag as title (the service caps title length: 422 at 48 chars)"
+else
+    bad "gitflic payload does not derive the title from the tag — a long title gets 422"
+fi
+
 printf '\ntotal: PASS=%d FAIL=%d\n' "$PASS" "$FAIL"
 [ "$FAIL" -eq 0 ] && { printf 'RESULT: PASS\n'; exit 0; } || { printf 'RESULT: FAIL\n'; exit 1; }

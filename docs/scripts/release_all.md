@@ -104,8 +104,19 @@ some platform failed · `2` usage/environment error.
   anti-bot stub ("Заглушка для анонимных пользователей … при срабатывании rate limiter") **with and
   without** an `Authorization` header, browser user-agent included. Replacing that token changes nothing
   until the egress is unblocked.
-- **GitFlic is not Gitea-shaped.** `/api/project` answers `302` and `/api/v1/*` answers JSON `404`, so the
-  Gitea call cannot work; the script reports `SKIP` and never fabricates a release there.
+- **GitFlic is not Gitea-shaped** — its real contract, measured 2026-12-04 against the live service and
+  `docs.gitflic.ru/latest/api/`:
+  - API host is **`api.gitflic.ru`** (NOT `gitflic.ru`, where every path answers `302`/`404`);
+  - auth is **`Authorization: token <token>`** — a `Bearer` header is rejected with
+    `403 AuthenticationException`, and the whole `api.gitflic.ru` host is auth-gated, so it answers `403`
+    even for `/` without one;
+  - paths carry **no `/api/v1` prefix**: a release is
+    `POST /project/{owner}/{project}/release` with `{title, tagName, description, preRelease}`
+    (`tagName` is required — omitting it yields `500 NotReadablePropertyException`);
+  - **`title` is length-capped** (a 48-character title returns `422 error.release.title.length`), so the
+    script sends the tag name as the title;
+  - a duplicate returns `409`/`422`/`500` with an "already exists" body, which the script reports as
+    `SKIP`, never `FAIL`.
 - **Re-running after a partial failure.** The tag exists, so the run refuses to reuse it (§11.4.151). Re-publish
   the missing platform directly with the command in `docs/qa/releases/<tag>.md`.
 
@@ -131,6 +142,13 @@ how many failures occurred.
   labelling), §11.4.299 (parity), §2.1 (all upstreams), §11.4.10 (credentials).
 
 ## Last verified
+
+2026-12-04 (third pass) — `tests/release/test_release_all.sh` → `total: PASS=32 FAIL=0`, adding the
+GitFlic contract (plan targets `api.gitflic.ru`, publish is wired not a stub, the `token` auth scheme,
+the tag-as-title rule). Live: `--publish-only --platforms gitflic` created
+`helixconstitution-v73.5` on GitFlic at commit `3f5eede4` with the full 9,188-character changelog body
+(`preRelease=true`, release id `7c54e3bb-7009-4217-9395-69853793d62a`), and a second run reported
+`SKIP already exists (HTTP 409)` with exit `0`.
 
 2026-12-04 (second pass) — `bash tests/release/test_release_all.sh` → `total: PASS=28 FAIL=0`, adding the
 `--platforms` filter (unknown name refused, filter actually suppresses non-selected calls), `--publish-only`

@@ -325,6 +325,46 @@ rec() { # rec <platform> <PASS|SKIP|FAIL> <detail>
     case "$2" in PASS) PUBLISHED="$PUBLISHED$1 "; ;; FAIL) FAILS=$((FAILS+1)) ;; SKIP) SKIPS=$((SKIPS+1)) ;; esac
 }
 
+# GitFlic is NOT Gitea-shaped. Facts measured 2026-12-04 against the live service and its own docs
+# (docs.gitflic.ru/latest/api/): the API host is api.gitflic.ru, the auth scheme is
+# `Authorization: token <t>` (a Bearer header is rejected with 403 AuthenticationException), paths carry
+# NO /api/v1 prefix, and a release is POST /project/{owner}/{project}/release with a body of
+# {title, tagName, description, preRelease}. Two service quirks are handled rather than rediscovered:
+#   * `title` is length-limited (422 error.release.title.length at 48 chars) -> the tag name is used,
+#     which is short by construction;
+#   * a missing required field returns 500 NotReadablePropertyException instead of 400 -> any 5xx is
+#     reported FAIL with the body, never retried blindly.
+publish_gitflic() { # owner project
+    local owner="$1" proj="$2"
+    [ -n "${GITFLIC_TOKEN:-}" ] || { rec "gitflic" SKIP "GITFLIC_TOKEN absent"; return; }
+    local payload="/tmp/gitflic_payload_$TAG.json"
+    python3 - "$TAG" "$NOTES" "$payload" "$CLASS" <<'PY'
+import json, sys
+tag, notes, out, cls = sys.argv[1:5]
+json.dump({"title": tag, "tagName": tag, "description": open(notes).read(),
+           "preRelease": cls == 'prerelease'}, open(out, 'w'))
+PY
+    if [ "$DO_IT" -eq 1 ]; then
+        local code
+        code="$(curl -sS -o /tmp/gitflic_release.json -w '%{http_code}' -X POST \
+            -H "Authorization: token $GITFLIC_TOKEN" -H 'Content-Type: application/json' \
+            --data-binary "@$payload" \
+            "https://api.gitflic.ru/project/$owner/$proj/release")"
+        case "$code" in
+            200|201) rec "gitflic" PASS "(HTTP $code)" ;;
+            422|409|500) if grep -qi 'already\|exist\|duplicate' /tmp/gitflic_release.json; then
+                             rec "gitflic" SKIP "already exists (HTTP $code)"
+                         else
+                             rec "gitflic" FAIL "HTTP $code: $(head -c 160 /tmp/gitflic_release.json | tr -d '\n')"
+                         fi ;;
+            403) rec "gitflic" FAIL "HTTP 403 (token rejected: the service expects 'Authorization: token <t>')" ;;
+            *)   rec "gitflic" FAIL "HTTP $code: $(head -c 160 /tmp/gitflic_release.json | tr -d '\n')" ;;
+        esac
+    else
+        say "[dry-run] POST https://api.gitflic.ru/project/$owner/$proj/release (GITFLIC_TOKEN=***)"
+    fi
+}
+
 publish_github() { # repo
     local repo="$1" tok="${GITHUB_TOKEN_PR_WRITE:-${GITHUB_TOKEN:-}}"
     [ -n "$tok" ] || { rec "github:$repo" SKIP "no token"; return; }
@@ -405,8 +445,7 @@ if [ "$PUBLISH" -eq 1 ]; then
     want_platform codeberg && publish_gitea "codeberg" "https://codeberg.org" "HelixDevelopment/constitution" "CODEBERG_GITEA_TOKEN"
     want_platform m3w      && publish_gitea "m3w" "https://git.m3w.org" "Helix/constitution" "M3W_GITEA_TOKEN"
     want_platform gitverse && publish_gitea "gitverse" "https://gitverse.ru" "helixdevelopment/HelixConstitution" "GITVERSE_TOKEN"
-    # GitFlic is not a Gitea API: it answers 302 on the Gitea shape, so it is reported, never faked
-    want_platform gitflic  && rec "gitflic" SKIP "not a Gitea API (302 on the Gitea shape); publish through its own documented flow"
+    want_platform gitflic  && publish_gitflic "helixdevelopment" "helixconstitution"
 else
     rec "all-platforms" SKIP "--no-publish"
 fi
