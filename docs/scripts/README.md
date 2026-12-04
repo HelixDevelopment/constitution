@@ -1,7 +1,7 @@
 # Script guides — index (§11.4.18 companion docs)
 
-**Revision:** 4
-**Last modified:** 2026-12-04T21:47:40Z
+**Revision:** 5
+**Last modified:** 2026-12-04T22:11:21Z
 
 Index of every `docs/scripts/*.md` companion guide. Each `scripts/**` tool a governed project runs
 carries one in-source documentation block **and** one guide here (§11.4.18). This file is the entry
@@ -33,7 +33,10 @@ state.
 | Coordination | 1 |
 | Pull-request delivery engine (§11.4.297) | 10 |
 | Third-party scanner and engine connectors | 35 |
-| **Total guides indexed** | **190** |
+| Mechanical-work tools (§11.4.274) | 16 |
+| Test-catalog engine | 12 |
+| Dependency-manifest verification (§11.4.31) | 6 |
+| **Total guides indexed** | **223** |
 
 Every guide under `docs/scripts/` is listed below; the audit script
 `scripts/testing/doc_reachability_report.py` is what verifies that no guide here is an orphan (§11.4.212).
@@ -351,6 +354,66 @@ the guide's own `## Overview` opening.
 | [forge_branch_protect](forge_branch_protect.md) | Blocks force-push and deletion of ONE branch (default `main`) on the forges that host this project, and nothing else. |
 | [github_actions_inventory_disable](github_actions_inventory_disable.md) | Inventories GitHub Actions across the own orgs and — only on an explicit, heavily guarded request — disables Actions for an EXPLICIT, PINNED list of 9 repositories. |
 | [history_secret_scan](history_secret_scan.md) | A read-only full-history secret scan of ONE repository across ALL of its remotes, with control needles planted INSIDE the scanned mirror. |
+
+## Mechanical-work tools (§11.4.274)
+
+The deterministic, decision-free loops an agent would otherwise perform one tool call at a time. Each
+shares the same three-fact exit vocabulary (`0` ran and matched / `1` ran and found something / `2`
+could not run), and each refuses to let "could not look" read as "found nothing".
+
+| Guide | Summary |
+|---|---|
+| [anchor_census](anchor_census.md) | Counts governance anchors across N carrier files, verifies each id opens exactly one block per carrier, and verifies the carriers hold the same set. |
+| [await_condition](await_condition.md) | Waits until a condition holds, with a hard ceiling, and reports WHICH outcome the wait ended on — a timeout can never read as success. |
+| [census_query](census_query.md) | Runs a counting query that proves it can see: a positive needle it MUST find and a negative needle it MUST NOT, both mandatory, or no count is emitted. |
+| [mech_common](mech_common.md) | The shared shell library every mechanical tool sources: exit-code vocabulary, ANSI stripping, order-independent summary parsing, and tree fingerprinting. |
+| [mutation_harness](mutation_harness.md) | Applies one named mutation to a scratch copy of a tree, runs one suite, reports the counts, restores, and proves the source tree is byte-identical. |
+| [residue_scan](residue_scan.md) | Scans a tree for paired-mutation residue without drowning in the self-references that make a naive scan useless. |
+| [suite_fanout](suite_fanout.md) | Runs N named test suites, tabulates exit code and pass/fail counts, and reports only the deltas against a recorded baseline. |
+| [assert](assert.md) | The assertion helpers used by the mechanical test suites — deliberately self-contained so the tools' tests depend on no consumer harness. |
+| [run_all](run_all.md) | Runs every mechanical test suite and aggregates the counts in the shape the tools themselves parse (also covers the same-basename `scripts/anchors/tests/run_all.sh`). |
+| [test_anchor_census](test_anchor_census.md) | Tests for `anchor_census.sh`, carrying both control needles and a dedicated false-null case. |
+| [test_await_condition](test_await_condition.md) | Tests for `await_condition.sh`, organised around the property that a TIMEOUT can never be read as success. |
+| [test_census_query](test_census_query.md) | Tests for `census_query.sh`, pinning the out-of-scope positive control and the single-needle-for-a-set traps. |
+| [test_mech_common](test_mech_common.md) | Tests for `lib/mech_common.sh`, including the two REAL sed/locale defects that left the ANSI strip a silent no-op. |
+| [test_mutation_harness](test_mutation_harness.md) | Tests for `mutation_harness.sh`, organised around the failure paths where a mutation loop bluffs. |
+| [test_residue_scan](test_residue_scan.md) | Tests for `residue_scan.sh`; control needles are the point, and the self-reference case runs against the real tool directory. |
+| [test_suite_fanout](test_suite_fanout.md) | Tests for `suite_fanout.sh`, covering the cases where a fan-out lies — unmeasurable and vanished suites. |
+
+## Test-catalog engine
+
+The universal catalog engine and its derivation modules. Every field is DERIVED from source text or git
+history, never authored; roots and taxonomy are injected at runtime, so the engine carries no
+consumer-project literal (§11.4.28).
+
+| Guide | Summary |
+|---|---|
+| [generate_catalog](generate_catalog.md) | The universal TEST CATALOG engine entry point: scans injected test roots and emits `catalog.json` plus a hierarchical Markdown catalog and a self-contained HTML page. |
+| [scan](scan.md) | Walks the injected test roots, dispatches each file to its per-type parser, and annotates dates, version, cluster and component. |
+| [parse_gate](parse_gate.md) | Parses a pre-build gate file into one record per `CM-*` gate, recognising all three gate-registration forms structurally rather than only the literal banner. |
+| [parse_mutation](parse_mutation.md) | Parses the §1.1 paired-mutation file into one record per mutation block, carrying the gate each mutation pairs with. |
+| [parse_shell](parse_shell.md) | Parses a shell test script into a structured record — name, description, step list and source markers — every field derived, never authored. |
+| [parse_helixqa](parse_helixqa.md) | Parses a HelixQA test-bank YAML into one record per test_case, scoped to the project-owned banks only. |
+| [derive](derive.md) | Derives cluster and component from a PROJECT-injected taxonomy; the engine knows no clusters, and an unmatched record becomes `uncategorised` rather than a guess. |
+| [gitmeta](gitmeta.md) | Derives created/updated dates per file from ONE `git log --name-status` pass, rather than a per-file `--follow` walk. |
+| [render](render.md) | Renders records into a hierarchical Markdown catalog and a self-contained offline HTML page with no CDN and no server. |
+| [validate_catalog](validate_catalog.md) | Self-validation of the catalog deriver against both golden fixtures, so a deriver that passes its golden-bad is caught rather than trusted. |
+| [test_parse_gate_wrappers](test_parse_gate_wrappers.md) | Behaviour plus paired-mutation test of the three gate-registration forms, with an optional mode that asserts coverage against a real gate file. |
+| [test_parse_mutation](test_parse_mutation.md) | Behaviour plus paired-mutation test of `parse_mutation.py`, added because a manifest row claimed a coverage that did not exist. |
+
+## Dependency-manifest verification (§11.4.31)
+
+Every own-org repository must carry a tracked, well-formed `helix-deps.yaml`. These tools verify that, and
+give bash consumers ONE structural reader instead of hand-written line parsers that duplicate keys, quoted
+keys and `key :` spacing all fooled.
+
+| Guide | Summary |
+|---|---|
+| [verify_helix_deps_manifests](verify_helix_deps_manifests.md) | The canonical verifier and skeleton generator: walks the root, its submodules and the hub's, and reports one verdict per repository. |
+| [helix_deps_manifest](helix_deps_manifest.md) | The engine behind the verifier — the tree walk, the schema rules and the scaffold heuristics — so exactly one implementation exists. |
+| [helix_deps_tsv](helix_deps_tsv.md) | The ONE structural manifest reader for bash consumers, emitting one US-separated record per dep (also covers the sourced `helix_deps_tsv.sh` wrapper). |
+| [helix_deps_field](helix_deps_field.md) | Reads named fields of one named dep through the same strict loader, including fields the TSV reader does not emit. |
+| [override_guard](override_guard.md) | Production-safe test-override resolution: an override is honoured only in test mode AND only under the temp root, so a stray variable cannot swap the parser. |
 
 ## Adding a guide
 
