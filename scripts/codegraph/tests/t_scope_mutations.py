@@ -35,7 +35,7 @@ RESULTS = []
 TOOL_FILES = ["scope_render.py", "codegraph_scope_guard.py", "scope_enumerate.js"]
 
 
-def check(mid, desc, ok, detail=""):
+def check(mid, desc, ok, detail: object = ""):   # `detail` is diagnostic payload: call sites pass tuples/lists and it is str()-ed below
     RESULTS.append((mid, bool(ok)))
     print(f"RESULT {mid} {'PASS' if ok else 'FAIL'} {desc}")
     if not ok:
@@ -212,9 +212,12 @@ if want("M14"):
     check("M14", "remove the include-target-empty check -> T15 FAILs", n == 1 and rc != 0 and " FAIL " in line, tail)
 
 if want("M15"):
+    # the probe identifies the runner's tracked-file listing by ARGV SHAPE (`ls-files` + `-s`); make that never
+    # match and the probe can no longer see the listing throw, so the reported mode becomes a constant `git`
+    # and T17 (which requires walk_fallback:<cause> when the buffer cannot fit the listing) must FAIL.
     d, n = mutated_tools("m15", "scope_enumerate.js",
-                         "a === 'ls-files -z -s --recurse-submodules'",
-                         "a === 'ls-files-mutated-never-matches'")
+                         "parts.includes('-s')",
+                         "parts.includes('-s-mutated-never-matches')")
     rc, line, tail = run_case("T17", tool_dir=d, tag="m15") if n == 1 else (0, "", "anchor count=%d" % n)
     check("M15", "scan-mode probe never sees the listing throw -> T17 FAILs", n == 1 and rc != 0 and " FAIL " in line, tail)
 

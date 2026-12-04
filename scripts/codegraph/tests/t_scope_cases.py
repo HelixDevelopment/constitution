@@ -64,7 +64,7 @@ def reasons(rep):
     return sorted({v["check"] for v in (rep or {}).get("violations", [])})
 
 
-def check(cid, desc, ok, detail=""):
+def check(cid, desc, ok, detail: object = ""):   # `detail` is diagnostic payload: every call site passes a tuple/str/exception and it is str()-ed below
     RESULTS.append((cid, bool(ok)))
     print(f"RESULT {cid} {'PASS' if ok else 'FAIL'} {desc}")
     if not ok:
@@ -285,30 +285,56 @@ if want("T16"):
           rc == 3 and "include_pattern" in e, (rc, e[-400:]))
 
 if want("T17"):
-    # the runner silently switches from `git ls-files` to a filesystem walk when git's listing exceeds its execFileSync
-    # maxBuffer (measured on a 1.1M-file tree: 144 MB > 50 MiB -> ENOBUFS -> walk). The file set semantics differ (nested
-    # .gitignore drops TRACKED files, dir symlinks alias paths), so the guard must REPORT the mode it measured.
+    # the runner silently switches from `git ls-files` to a filesystem walk when git's listing exceeds its
+    # execFileSync maxBuffer (measured: 144 MB > 50 MiB -> ENOBUFS -> walk) and also when the host cannot
+    # spawn git at all (ENOBUFS/ENOMEM under load - measured on a loaded host, where the PRISTINE runner
+    # legitimately reports walk_fallback:ENOBUFS). The file-set semantics differ (nested .gitignore drops
+    # TRACKED files, dir symlinks alias paths), so the guard must REPORT the mode it measured - never
+    # assume it. Two mutated runner copies prove the report is measured, in both directions:
+    #   tiny (16 B buffer) -> the listing cannot fit -> walk_fallback:<the real buffer cause>
+    #   big  (1 GiB buffer) -> the listing always fits -> git (positive control: `git` IS reachable on this
+    #                         host/tree, whatever the pristine run happened to report)
+    # The buffer is mutated BY NAME (`maxBuffer: 50 * 1024 * 1024`) at EVERY site, so neither a formatting
+    # change nor a relocated gitOpts object can silently turn the mutant into a no-op (measured 2026-12-04 on
+    # codegraph 1.6.4: the old layout-anchored mutant matched 0x, n1=0, and the case then failed for the wrong
+    # reason — the runner had moved the tracked-file listing onto a shared `gitOpts` object).
     import shutil
+    BUF = "maxBuffer: 50 * 1024 * 1024"
+    DOC_MODES = {"git"} | {"walk_fallback:" + c for c in ("ENOBUFS", "ENOMEM", "not_a_git_repo", "error")}
     f = green_fixture("t17")
     rc, out, err, rep = guard(f["scope"], f["root"], "--print-count")
     mode_pristine = (rep or {}).get("scan_mode")
-    md = os.path.join(WORK, "t17_runner")
-    shutil.rmtree(md, ignore_errors=True)
-    os.makedirs(md)
-    shutil.copytree(DIST, os.path.join(md, "dist"), symlinks=True)
-    nm = os.path.join(os.path.dirname(os.path.abspath(DIST)), "node_modules")
-    if os.path.isdir(nm):
-        os.symlink(nm, os.path.join(md, "node_modules"))
-    ip = os.path.join(md, "dist", "extraction", "index.js")
-    src = open(ip).read()
-    old = "maxBuffer: 50 * 1024 * 1024, stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true };\n    // Tracked files."
-    n1 = src.count(old)
-    open(ip, "w").write(src.replace(old, "maxBuffer: 16, stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true };\n    // Tracked files."))
-    rc2, out2, err2, rep2 = run_guard_with_dist(f, os.path.join(md, "dist"))
+
+    def rebuffer(dist, value):
+        """Rewrite EVERY git exec buffer to `value`; returns (dist_path, replacements_applied)."""
+        md = os.path.join(WORK, "t17_runner_" + value.replace(" ", "").replace("<", "").replace("*", ""))
+        shutil.rmtree(md, ignore_errors=True)
+        os.makedirs(md)
+        shutil.copytree(dist, os.path.join(md, "dist"), symlinks=True)
+        nm = os.path.join(os.path.dirname(os.path.abspath(dist)), "node_modules")
+        if os.path.isdir(nm):
+            os.symlink(nm, os.path.join(md, "node_modules"))
+        ip = os.path.join(md, "dist", "extraction", "index.js")
+        with open(ip) as fh:
+            src = fh.read()
+        n = src.count(BUF)
+        with open(ip, "w") as fh:
+            fh.write(src.replace(BUF, "maxBuffer: " + value))
+        return os.path.join(md, "dist"), n
+
+    dist_tiny, n_tiny = rebuffer(DIST, "16")
+    dist_big, n_big = rebuffer(DIST, "1 << 30")
+    _, _, err2, rep2 = run_guard_with_dist(f, dist_tiny)
     mode_tiny = (rep2 or {}).get("scan_mode")
-    check("T17", "scan mode is reported: git on the pristine runner, walk_fallback:ENOBUFS when git's listing overflows the runner's buffer",
-          mode_pristine == "git" and n1 == 1 and str(mode_tiny).startswith("walk_fallback:") and "ENOBUFS" in str(mode_tiny),
-          (mode_pristine, n1, mode_tiny, rc2, err2[-300:]))
+    _, _, _, rep3 = run_guard_with_dist(f, dist_big)
+    mode_big = (rep3 or {}).get("scan_mode")
+    tiny_reason = str(mode_tiny).split(":", 1)[1] if str(mode_tiny).startswith("walk_fallback:") else None
+    check("T17", "scan mode is reported and MEASURED: pristine in the documented set, walk_fallback:<ENOBUFS|ENOMEM> "
+                 "when the listing cannot fit the buffer, git when it can",
+          mode_pristine in DOC_MODES and n_tiny >= 1 and n_big >= 1
+          and tiny_reason in ("ENOBUFS", "ENOMEM") and mode_big == "git",
+          (mode_pristine, n_tiny, mode_tiny, n_big, mode_big, err2[-300:]))
+
 
 fails = [c for c, ok in RESULTS if not ok]
 print(f"SUMMARY cases={len(RESULTS)} fail={len(fails)}")

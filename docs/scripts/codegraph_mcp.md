@@ -1,10 +1,10 @@
 # codegraph_mcp.sh — guide
 
-**Revision:** 9
-**Last modified:** 2026-12-04T14:04:00Z
+**Revision:** 10
+**Last modified:** 2026-12-04T15:12:30Z
 
 Source: `constitution/scripts/codegraph/codegraph_mcp.sh` (140 lines).
-Tests: `constitution/scripts/codegraph/tests/test_codegraph_mcp.sh` (cases W1-W9) and its mutation harness
+Tests: `constitution/scripts/codegraph/tests/test_codegraph_mcp.sh` (cases W1-W10) and its mutation harness
 `test_codegraph_mcp_mutations.sh`.
 Citations below are `codegraph_mcp.sh:<line>` unless another file is named.
 
@@ -195,14 +195,27 @@ guarantees that this runner, and no other, is what starts.
 | [codegraph_mcp_probe](codegraph_mcp_probe.md) | MCP client used by the tests to prove read-only behaviour; reads descriptor modes from `/proc` |
 | `codegraph_safe.sh` | The writer entry point: index/sync/init belong there, not here (line 45) |
 | [owed_report](owed_report.md) | Reports whether this tool has tests and a guide |
-| `tests/test_codegraph_mcp.sh` | Cases W1-W9 |
+| `tests/test_codegraph_mcp.sh` | Cases W1-W10 (W1-W9 behaviour, W10 the SKIP/FAIL split) |
+
+## Cases whose topology is absent (CON-636, 2026-12-04)
+
+Cases that need a PREPARED codegraph DB/index (`W1 W3 W4 W7 W8 W9`) first probe that topology once, independently of
+the code under test (`node` present, the stock package present, `mkfx` producing `.codegraph/codegraph.db`). When it is
+absent they print `RESULT <id> SKIP <description> reason=<code>` with a CLOSED section 11.4.69 code
+(`topology_unsupported`, or `hardware_not_present` for a missing `node`), are counted separately in
+`SUMMARY ... passed=N skipped=M`, and never make the suite red: a FAIL there made the suite impossible to green on a
+clean checkout and blocked every release. A SKIP is never counted as a PASS, and it never hides a real defect - a
+failure of the wrapper or the runner patch has the topology present, so it still FAILS (proved by W10, which re-runs
+this suite twice on itself: forced-absent topology must SKIP with exit 0, a deliberately broken wrapper must FAIL with
+exit 1).
 
 ## Last verified
 
 2026-09-26T12:55:57Z (source lines quoted above were read on that date).
 
 - Ran `TMPDIR=<scratch> bash tests/test_codegraph_mcp.sh` (fixtures and a runner cache created under the scratch
-  `TMPDIR`; the repository's real `.codegraph` was never opened): `W1`-`W9` all `PASS`, `SUMMARY cases=9 failed=0`.
+  `TMPDIR`; the repository's real `.codegraph` was never opened): `W1`-`W10` all `PASS`, `SUMMARY cases=10 failed=0`
+  (CON-636/CON-637, 2026-12-04; `topology ok` was reported, i.e. the suite ran its real assertions rather than SKIPping).
 - Ran the safe invocations in the examples table (help, usage errors, no-index and missing-directory refusals,
   dry-run on a scratch fixture, bad pinned runner).
 - Counted leftover `cg_mcp_err.*` files in the scratch `TMPDIR` after the suite: 2 (the two servers started by W1

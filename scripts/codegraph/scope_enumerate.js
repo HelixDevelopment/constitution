@@ -94,13 +94,13 @@ function loadRunner() {
   } catch (e) {
     die(3, 'runner not loadable from ' + DIST + ': ' + e.message);
   }
-  try { ignoreLib = require(require.resolve('ignore', { paths: [DIST] })); } catch (e) { ignoreLib = null; }
+  try { ignoreLib = require(require.resolve('ignore', { paths: [DIST] })); } catch { ignoreLib = null; }
   return { pc, ex, grammars, ignoreLib };
 }
 
 function runnerVersion() {
   for (const p of [path.join(DIST, '..', 'package.json'), path.join(DIST, 'package.json')]) {
-    try { return JSON.parse(fs.readFileSync(p, 'utf8')).version || null; } catch (e) { /* next */ }
+    try { return JSON.parse(fs.readFileSync(p, 'utf8')).version || null; } catch { /* next */ }
   }
   return null;
 }
@@ -119,9 +119,9 @@ function censusRoots(ROOT, roots, pc, grammars) {
   for (const r of roots) {
     const dir = path.join(ROOT, r);
     let top = null;
-    try { top = fs.realpathSync(git(dir, ['rev-parse', '--show-toplevel']).trim()); } catch (e) { top = null; }
+    try { top = fs.realpathSync(git(dir, ['rev-parse', '--show-toplevel']).trim()); } catch { top = null; }
     let real = null;
-    try { real = fs.realpathSync(dir); } catch (e) { real = null; }
+    try { real = fs.realpathSync(dir); } catch { real = null; }
     if (!top || !real || top !== real) { out[r] = { checked_out: false, tracked_source: 0 }; continue; }
     const list = git(dir, ['ls-files', '-z']).split('\0').filter(Boolean);
     out[r] = { checked_out: true, tracked_source: list.filter((p) => grammars.isSourceFile(p, overrides)).length };
@@ -134,15 +134,20 @@ function modeEnumerate() {
   if (!opts.root || !opts.out) die(3, 'enumerate needs --root and --out');
   installOverlay(opts.root);
   const { pc, ex, grammars } = loadRunner();
-  // scan-mode probe: the runner CATCHES a throw from `git ls-files -z -s --recurse-submodules` (measured: ENOBUFS when the
-  // listing exceeds its 50 MiB execFileSync buffer) and silently falls back to a filesystem walk — observe it, never guess.
+  // scan-mode probe: the runner CATCHES a throw from its TRACKED-FILES listing `git ls-files ... -s ...` (measured:
+  // ENOBUFS when the listing exceeds its 50 MiB execFileSync buffer, and ENOBUFS/ENOMEM when the host cannot spawn
+  // git at all) and silently falls back to a filesystem walk — observe it, never guess. Matched by ARGV SHAPE
+  // (`ls-files` + `-s`), not by an exact argv string: upstream added `-t` in codegraph 1.6.4, which made an exact
+  // match dead and turned the reported mode into a constant `git` (measured 2026-12-04; T17/RED).
   let scanMode = 'git';  // §1.1-anchor:scan_mode_probe
   const cp = require('child_process');
   const realExec = cp.execFileSync;
   cp.execFileSync = function (cmd, args) {
     try { return realExec.apply(this, arguments); } catch (e) {
       const a = Array.isArray(args) ? args.join(' ') : '';
-      if (cmd === 'git' && scanMode === 'git' && (a === 'ls-files -z -s --recurse-submodules' || a.startsWith('rev-parse --show-toplevel'))) {
+      const parts = Array.isArray(args) ? args : [];
+      const isTrackedListing = parts[0] === 'ls-files' && parts.includes('-s');
+      if (cmd === 'git' && scanMode === 'git' && (isTrackedListing || a.startsWith('rev-parse --show-toplevel'))) {
         scanMode = 'walk_fallback:' + (a.startsWith('rev-parse') ? 'not_a_git_repo' : (e.code || 'error'));
       }
       throw e;
