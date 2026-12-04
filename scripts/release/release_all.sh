@@ -640,21 +640,34 @@ else
     else
         say "no $CHANGELOG_REL — release notes will be derived from git log"
     fi
-    [ -x "$PROJECT_ROOT/scripts/testing/sync_issues_docs.sh" ] && prep_step "issues/fixed summaries" bash "$PROJECT_ROOT/scripts/testing/sync_issues_docs.sh" || true
-    [ -x "$PROJECT_ROOT/scripts/testing/update_readme_doc_links.sh" ] && prep_step "README doc links" bash "$PROJECT_ROOT/scripts/testing/update_readme_doc_links.sh" || true
-    if [ -x "$PROJECT_ROOT/scripts/testing/update_readme_badges.sh" ]; then
-        prep_step "README badges" bash "$PROJECT_ROOT/scripts/testing/update_readme_badges.sh" --root "$PROJECT_ROOT" --quiet
-    fi
-    if [ -x "$PROJECT_ROOT/scripts/run_full_suite.sh" ]; then
-        prep_step "suite manifest" bash "$PROJECT_ROOT/scripts/run_full_suite.sh" --generate-manifest --write
-        # the guide quotes the census block; without this the very next validation step fails
-        prep_step "runner guide census" bash "$PROJECT_ROOT/scripts/run_full_suite.sh" --sync-guide
-    fi
+    # ORDER MATTERS. Every step that MUTATES a §11.4.60 document must run before the export pass, and the
+    # badge writer must run after it: the Twins badge counts fresh .html/.pdf siblings, so writing badges
+    # before the exports (or bumping revision headers after them) publishes a stale badge row — measured:
+    # "twins-0/7_current" while the README said 1/7, which made tag_and_release.sh refuse the tag.
     if [ -d "$PROJECT_ROOT/docs/scripts" ] && [ -f "$PROJECT_ROOT/scripts/doc_revision_bump.sh" ]; then
         for doc in "$PROJECT_ROOT"/docs/scripts/*.md; do
             [ -f "$doc" ] || continue
             prep_step "revision header $(basename "$doc")" bash "$PROJECT_ROOT/scripts/doc_revision_bump.sh" "$doc"
         done
+    fi
+    if [ -x "$PROJECT_ROOT/scripts/testing/sync_issues_docs.sh" ]; then
+        # trackers + summaries only; the exports are regenerated once, below, after every .md writer has run
+        prep_step "issues/fixed summaries" bash "$PROJECT_ROOT/scripts/testing/sync_issues_docs.sh" --skip-formats
+    fi
+    [ -x "$PROJECT_ROOT/scripts/testing/update_readme_doc_links.sh" ] && prep_step "README doc links" bash "$PROJECT_ROOT/scripts/testing/update_readme_doc_links.sh" || true
+    if [ -x "$PROJECT_ROOT/scripts/run_full_suite.sh" ]; then
+        prep_step "suite manifest" bash "$PROJECT_ROOT/scripts/run_full_suite.sh" --generate-manifest --write
+        prep_step "runner guide census" bash "$PROJECT_ROOT/scripts/run_full_suite.sh" --sync-guide
+    fi
+    # one final export pass, now that nothing will change a .md again
+    if [ -x "$PROJECT_ROOT/scripts/testing/export_docs_formats.sh" ]; then
+        prep_step "html + pdf exports" bash "$PROJECT_ROOT/scripts/testing/export_docs_formats.sh" --root "$PROJECT_ROOT"
+    elif [ -x "$PROJECT_ROOT/scripts/testing/sync_issues_docs.sh" ]; then
+        prep_step "html + pdf exports" bash "$PROJECT_ROOT/scripts/testing/sync_issues_docs.sh" --skip-trackers
+    fi
+    # badges LAST: they summarise the whole tree, including export freshness
+    if [ -x "$PROJECT_ROOT/scripts/testing/update_readme_badges.sh" ]; then
+        prep_step "README badges" bash "$PROJECT_ROOT/scripts/testing/update_readme_badges.sh" --root "$PROJECT_ROOT" --quiet
     fi
 
     log "4/8 VALIDATE"
