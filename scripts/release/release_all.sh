@@ -375,6 +375,15 @@ $( [ -n "$prev" ] && git log --pretty='- %s' "$prev..HEAD" 2>/dev/null || git lo
         ''|'_Nochangelogsectionfoundforthistag._')
             die 1 "release notes are empty or a placeholder — refusing to publish a blank release body for $TAG" ;;
     esac
+    # A platform will refuse an oversized body (GitHub: HTTP 422 "body is too long", limit 125000). Cap it
+    # and say where the rest lives — an honest truncation beats a failed publish with no release at all.
+    local limit=100000
+    if [ "$(printf '%s' "$body" | wc -c)" -gt "$limit" ]; then
+        body="$(printf '%s' "$body" | head -c "$limit")
+
+_Release notes truncated at ${limit} characters. The full entry is in \`$CHANGELOG_REL\`._"
+        say "release notes truncated to ${limit} characters (the platform limits the body)"
+    fi
     printf '%s (%s) — released %s\n\n%s\n' "$TAG" "$CLASS" "$(date -u +%Y-%m-%d)" "$body" >"$NOTES"
 }
 
@@ -404,7 +413,7 @@ print(json.dumps({"tag_name": tag, "name": tag, "body": open(notes).read(),
                   "prerelease": cls == 'prerelease', "draft": False}))
 PY
 )"
-        code="$(printf '%s' "$body" | curl -sS -o "$RUN_TMP"/gh_rest.json -w '%{http_code}' -X POST \
+        code="$(printf '%s' "$body" | curl -sS -L -o "$RUN_TMP"/gh_rest.json -w '%{http_code}' -X POST \
             -H "Authorization: Bearer $tok" -H 'Accept: application/vnd.github+json' \
             -H 'Content-Type: application/json' --data-binary @- \
             "${base%/}/repos/$slot/releases")"
@@ -499,11 +508,15 @@ publish_gitflic() { # base slot owner/project tokenvar
     [ -n "$tok" ] || { rec "gitflic:$slot" SKIP "$var absent"; return; }
     if [ "$DO_IT" -eq 1 ]; then
         make_notes
-        python3 - "$TAG" "$NOTES" "$CLASS" >"$RUN_TMP"/gitflic_payload.json <<'PY'
+        python3 - "$TAG" "$NOTES" "$CLASS" <<'PY' >"$RUN_TMP"/gitflic_payload.json
 import json, sys
 tag, notes, cls = sys.argv[1], sys.argv[2], sys.argv[3]
-json.dump({"title": tag, "tagName": tag, "description": open(notes).read(),
-           "preRelease": cls == 'prerelease'}, open('"$RUN_TMP"/gitflic_payload.json', 'w'))
+LIMIT = 8000          # measured 2026-12-04: 9188 bytes accepted, 282067 rejected with a 422 on "description"
+body = open(notes).read()
+if len(body) > LIMIT:
+    body = body[:LIMIT] + "\n\n_Notes truncated; the full entry is in the repository CHANGELOG._"
+print(json.dumps({"title": tag, "tagName": tag, "description": body,
+                  "preRelease": cls == 'prerelease'}))
 PY
         local code
         code="$(curl -sS -o "$RUN_TMP"/gitflic_release.json -w '%{http_code}' -X POST \
@@ -548,7 +561,12 @@ PY
             "https://api.gitverse.ru/repos/$slot/releases")"
         case "$code" in
             200|201) rec "gitverse:$slot" PASS "(HTTP $code)" ;;
-            409|422) rec "gitverse:$slot" SKIP "already exists (HTTP $code)" ;;
+            409) rec "gitverse:$slot" SKIP "already exists (HTTP $code)" ;;
+            422) if grep -qi 'already\|exist' "$RUN_TMP"/gitverse_release.json; then
+                     rec "gitverse:$slot" SKIP "already exists (HTTP $code)"
+                 else
+                     rec "gitverse:$slot" FAIL "HTTP $code: $(head -c 160 "$RUN_TMP"/gitverse_release.json | tr -d '\n')"
+                 fi ;;
             415) rec "gitverse:$slot" FAIL "HTTP 415 UNSUPPORTED_MEDIA_TYPE — the API gateway refuses this host for every request shape (not a token problem); see docs/scripts/release_all.md" ;;
             401|403) rec "gitverse:$slot" FAIL "HTTP $code: $(head -c 160 "$RUN_TMP"/gitverse_release.json | tr -d '\n')" ;;
             *) rec "gitverse:$slot" FAIL "HTTP $code: $(head -c 160 "$RUN_TMP"/gitverse_release.json | tr -d '\n')" ;;
