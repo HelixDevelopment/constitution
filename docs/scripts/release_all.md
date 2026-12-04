@@ -2,8 +2,8 @@
 
 | Field | Value |
 |---|---|
-| Revision | 15 |
-| Last modified | 2026-12-04T14:04:15Z |
+| Revision | 16 |
+| Last modified | 2026-12-04T21:19:13Z |
 | Status | active |
 | Authority | Tool documentation; no new anchor. §11.4.151 (version naming), §11.4.230(F) (release train), §11.4.290 (provisional labelling), §11.4.299 (upstream parity), §11.4.10 (credentials), §11.4.18, §11.4.44 govern. |
 | Scope | Any project that incorporates the Constitution, and the Constitution itself. |
@@ -45,7 +45,7 @@ stopped.
 | 1 | `PREFLIGHT` | reports the project, whether it is the Constitution, the current tag, the derived next tag, the release tag and class, the config file, the number of distinct repository URLs, every target annotated `[will publish]` or `[SKIP — <VAR> absent]`, a `publishable targets: N of M` summary, the platform filter, and each token **present/absent by variable NAME**; checks `git`, `curl`, `python3`; notes when `gh` is absent | not inside a git work tree (2); unknown argument (2); unknown platform name (2); unreadable `--conf` file (2); unknown config key (2); a `TARGET` row with an unknown platform or no owner/repo slot (2); no version tag to derive a prefix from (2); no tag matching the prefix (2); a tag whose remainder is not a version (2); a missing required tool (2); `--publish-only` naming a tag that does not exist locally (2); an explicit `--tag` that already exists (1); no release targets at all (2) |
 | 2 | `COMMIT pending work` | commits anything uncommitted so the tag is cut from a clean tree (a clean tree is a no-op, not an error) | a failing `git add`/`git commit` (1) |
 | 3 | `PREPARE release artifacts` | promotes the changelog's `## Unreleased` heading to `## <tag> — <date> — PROVISIONAL pre-release` (or `— release` for `--production`) and appends a fresh `## Unreleased … development toward <next>` heading; bumps the revision header of every `docs/scripts/*.md` via `scripts/doc_revision_bump.sh`; then runs whichever of the project's tooling exists — `scripts/testing/sync_issues_docs.sh --skip-formats`, `scripts/testing/update_readme_doc_links.sh`, `scripts/run_full_suite.sh --generate-manifest --write`, `scripts/run_full_suite.sh --sync-guide`, one `scripts/testing/export_docs_formats.sh --root` pass (falling back to `sync_issues_docs.sh --skip-trackers`) — **then writes the release log document** `docs/changelogs/<tag>.md` (§11.4.41) from git history via `release_changelog.py --out-dir`, and finally `scripts/testing/update_readme_badges.sh`. The order is deliberate: every step that mutates a §11.4.60 document runs before the export pass, and the badge writer runs last because the twins badge counts fresh `.html`/`.pdf` siblings | nothing — a preparation step that fails prints `WARNING` with the last line of its log and the run continues (the release-log step included) |
-| 4 | `VALIDATE` | `compute_badges.sh --check` and `run_full_suite.sh --verify-manifest` when those scripts exist; with `--with-retest` also `run_full_suite.sh --include-heavy` (the §11.4.40 heavy suite) | **any validation failure aborts the run before the tag** (1), naming `/tmp/val_*.log` |
+| 4 | `VALIDATE` | `compute_badges.sh --check` and `run_full_suite.sh --verify-manifest` when those scripts exist; with `--with-retest` also `run_full_suite.sh --include-heavy` (the §11.4.40 heavy suite), which on success **records** `docs/qa/release-evidence/retest-latest.json` naming the retested commit. A `--production` run then additionally requires **both** evidence halves (see the `--production` row below) | **any validation failure aborts the run before the tag** (1), naming `/tmp/val_*.log`; so does absent or stale FULL-release evidence |
 | 5 | `COMMIT + PUSH the prepared release` | commits the prepared work, then pushes through `scripts/sync/push_all_upstreams.sh --apply` (falling back to `git push --all`) | a failing release commit (1); a failing `push_all_upstreams.sh` (1) — a release whose commits are not on every upstream is not released (§11.4.299) |
 | 6 | `TAG <tag>` | delegates to `scripts/release/tag_and_release.sh --tag <tag> --yes` when present, else `git tag -a` plus a push of the tag to `origin` | a dirty tree at tag time unless `--allow-dirty` (1); a failing tagger (1) |
 | 7 | `PUBLISH platform releases` | one `PASS`/`SKIP`/`FAIL` line per target, in config/remote order, filtered by `--platforms` | nothing — a platform `FAIL` is recorded and the run continues, because the tag is already public |
@@ -128,8 +128,8 @@ identically. Inside this repository the symlink is `scripts/release.sh -> releas
 | `--yes`, `-y` | real release without asking (implies `--release`) — for automation and for `/release --yes` |
 | `--dry-run` | print every action, change nothing (the default when no consent flag is given) |
 | `--tag TAG` | release an explicit tag instead of the derived next version; refused (exit 1) if the tag already exists |
-| `--with-retest` | run the heavy full-suite retest (`run_full_suite.sh --include-heavy`) as the validation gate (§11.4.40) |
-| `--production` | label the release a full release (`CLASS=release`) |
+| `--with-retest` | run the heavy full-suite retest (`run_full_suite.sh --include-heavy`) as the validation gate (§11.4.40); on success it records `docs/qa/release-evidence/retest-latest.json` for the retested commit, which is one of the two prerequisites of `--production` |
+| `--production` | label the release a FULL release (`CLASS=release`). **Gated**, not merely a label: refused unless this tree carries a §11.4.40 retest record AND a human §11.4.185 manual-QA record, both naming an ancestor commit since which only generated documents have changed |
 | `--prerelease` | label the release a provisional pre-release (the default) |
 | `--no-publish` | skip phase 7 (commit, tag and handover only) |
 | `--platforms "LIST"` | restrict the target list to a subset: `github gitlab codeberg m3w gitverse gitflic bitbucket azuredevops codecommit gitee`, or `all` (default). Targets not selected are not contacted at all. An unknown name is refused (exit 2) with the known set named. Every accepted name is documented in "Supported Git providers — all ten" |
@@ -635,8 +635,19 @@ the release object exists on the service.
   instead of a `400`); `title` is length-capped (a 48-character title returns
   `422 error.release.title.length`), so the tag name is sent as the title; a duplicate returns
   `409`/`422`/`500` with an "already exists" body and is reported `SKIP`.
-- **`--production` is a label, not a gate.** The script cannot prove production readiness; it records  the class in the changelog heading and in the report. `--with-retest` is what actually runs the
-  heavy suite, and a red suite aborts at phase 4 — the honest outcome, not a bug.
+- **`--production` IS a gate — this changed.** It used to be a label only, and the consequence is in this
+  repository's history: v73.5, v73.6, v73.7 and v73.8 shipped labelled FULL while the §11.4.40 retest they
+  imply (CON-381) was still `Queued`. Four unbacked labels. The engine now refuses `--production` without both
+  halves recorded in `docs/qa/release-evidence/`:
+  - `retest-latest.json` — written **by the engine** after `--include-heavy` passes;
+  - `manual-qa-latest.confirmed` — written **by a human**, never by the engine, because §11.4.185 is a human
+    judgement and a script that writes it would be certifying itself.
+  Both name a commit that must be an ancestor of HEAD, and the diff since then must touch only generated
+  documents (`docs/`, `CHANGELOG.md`, `README.*`, `VERSION`, `Stats.*`, `LICENSE`). A change to code makes the
+  evidence **stale**, and the refusal names the offending file. The keys are commit ids, not tree ids, because
+  phase 2 commits pending work *before* phase 4 validates — a pre-run tree id cannot survive a run.
+  When you cannot prove it, use `--prerelease`: a PROVISIONAL tag is honest, and it is what those four
+  releases should have used.
 - **Handover uses `NEXT_TAG`, which is derived from the newest existing tag.** After a run with an
   explicit `--tag` that is *lower* than the newest tag, the handover heading can name a version that
   is not the released tag plus one. Pass `--tag` only when you mean to depart from the derived

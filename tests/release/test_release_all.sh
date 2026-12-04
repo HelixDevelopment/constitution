@@ -491,5 +491,70 @@ case "$out14" in
     *) bad "an invalid token variable name produced no explanation" ;;
 esac
 
+# --- N. a FULL label is a CLAIM, gated on §11.4.40 + §11.4.185 evidence ----------
+# Before this gate existed --production set the label and nothing else, which is how v73.8 shipped FULL
+# while the retest it implies (CON-381) was still Queued. Evidence is keyed on the RETESTED COMMIT and
+# accepted only while nothing but generated documents has changed since — because phase 2 of the engine
+# commits pending work BEFORE phase 4 validates, so a pre-run tree id cannot survive a run.
+FN="$W/fn"; mkfix "$FN" helixconstitution-v73.9
+ev="$FN/docs/qa/release-evidence"
+run_full() { (cd "$FN" && bash scripts/release/release_all.sh --production --yes --no-publish 2>&1); }
+
+fn_tags_before="$(cd "$FN" && git tag | sort | tr '\n' ' ')"
+outN1="$(run_full)"; rcN1=$?
+check "FULL label is REFUSED when neither half of the evidence exists" "$rcN1" "1"
+case "$outN1" in *"REFUSING the FULL"*) ok "the refusal names the claim it will not make" ;;
+                *) bad "the FULL refusal did not name what it refuses" ;; esac
+case "$outN1" in *"11.4.40 retest evidence ABSENT"*) ok "the refusal names the missing retest half" ;;
+                *) bad "the refusal did not name the missing retest evidence" ;; esac
+case "$outN1" in *"11.4.185 manual-QA confirmation ABSENT"*) ok "the refusal names the missing manual-QA half" ;;
+                *) bad "the refusal did not name the missing manual-QA confirmation" ;; esac
+check "the refusal created no NEW tag" "$(cd "$FN" && git tag | sort | tr '\n' ' ')" "$fn_tags_before"
+
+# retest half only -> still refused, and it must point at the HALF that is missing
+mkdir -p "$ev"
+printf '{"commit":"%s","rc":0,"at":"2026-12-04T00:00:00Z","suite":"run_full_suite.sh --include-heavy"}\n' \
+    "$(cd "$FN" && git rev-parse HEAD)" >"$ev/retest-latest.json"
+outN2="$(run_full)"; rcN2=$?
+check "FULL label is REFUSED with the retest recorded but no human QA" "$rcN2" "1"
+case "$outN2" in *"11.4.185 manual-QA confirmation ABSENT"*) ok "with retest present the refusal points at the QA half" ;;
+                *) bad "with retest present the refusal did not point at the QA half" ;; esac
+case "$outN2" in *"11.4.40 retest evidence ABSENT"*) bad "the gate still complained about the retest that IS recorded" ;;
+                *) ok "the gate does not complain about a retest that is recorded" ;; esac
+
+# both halves, same commit -> the evidence gate stops refusing
+printf 'reviewer: operator@example\ncommit: %s\ndate: 2026-12-04T00:00:00Z\nwhat: fixture end-to-end\n' \
+    "$(cd "$FN" && git rev-parse HEAD)" >"$ev/manual-qa-latest.confirmed"
+outN3="$(run_full)"; rcN3=$?
+case "$outN3" in *"REFUSING the FULL"*) bad "the evidence gate still refused with BOTH halves recorded" ;;
+                *) check "with both halves recorded the release completes (rc)" "$rcN3" "0" ;; esac
+
+# CODE changed after the retest -> the evidence is STALE and must be refused
+printf '\n# a real code change\n' >>"$FN/scripts/release/extra_helper.sh"
+(cd "$FN" && git add -A && git commit -qm "code change after retest") >/dev/null 2>&1
+outN4="$(run_full)"; rcN4=$?
+check "evidence is refused as STALE after a CODE change" "$rcN4" "1"
+case "$outN4" in *"retest is STALE"*) ok "the stale retest is named as stale, not merely absent" ;;
+                *) bad "a stale retest was not reported as stale" ;; esac
+case "$outN4" in *"extra_helper.sh"*) ok "the refusal names the code file that invalidated the evidence" ;;
+                *) bad "the refusal did not name the code file that invalidated the evidence" ;; esac
+
+# re-record at the new commit, then change ONLY a generated doc -> must still be accepted
+printf '{"commit":"%s","rc":0,"at":"2026-12-04T01:00:00Z","suite":"run_full_suite.sh --include-heavy"}\n' \
+    "$(cd "$FN" && git rev-parse HEAD)" >"$ev/retest-latest.json"
+printf 'reviewer: operator@example\ncommit: %s\ndate: 2026-12-04T01:00:00Z\nwhat: fixture\n' \
+    "$(cd "$FN" && git rev-parse HEAD)" >"$ev/manual-qa-latest.confirmed"
+printf '\nmore generated notes\n' >>"$FN/docs/qa/notes.md"
+(cd "$FN" && git add -A && git commit -qm "docs only after retest") >/dev/null 2>&1
+outN5="$(run_full)"; rcN5=$?
+case "$outN5" in *"REFUSING the FULL"*) bad "a GENERATED-doc-only change voided the evidence (it must not)" ;;
+                *) check "a generated-doc-only change keeps the evidence valid (rc)" "$rcN5" "0" ;; esac
+
+# --prerelease makes no such claim and must never be asked for this evidence
+FP2="$W/fp2"; mkfix "$FP2" helixconstitution-v73.9
+outN6="$(cd "$FP2" && bash scripts/release/release_all.sh --prerelease --yes --no-publish 2>&1)"; rcN6=$?
+case "$outN6" in *"REFUSING the FULL"*) bad "--prerelease was refused for missing FULL evidence (it claims no such thing)" ;;
+                *) check "--prerelease completes without FULL evidence" "$rcN6" "0" ;; esac
+
 printf '\ntotal: PASS=%d FAIL=%d\n' "$PASS" "$FAIL"
 [ "$FAIL" -eq 0 ] && { printf 'RESULT: PASS\n'; exit 0; } || { printf 'RESULT: FAIL\n'; exit 1; }

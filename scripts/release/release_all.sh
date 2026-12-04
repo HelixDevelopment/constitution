@@ -15,9 +15,17 @@
 #             --yes | -y        perform a real release without asking (automation; implies --release)
 #             --dry-run         print every action, change nothing (DEFAULT when no --yes is given)
 #             --tag TAG         release an explicit tag instead of the derived next version
-#             --with-retest     run the heavy full-suite retest as the validation gate (§11.4.40)
-#             --production      label the release a full release (default: provisional pre-release)
-#             --prerelease      label the release a provisional pre-release (default)
+#             --with-retest     run the heavy full-suite retest as the validation gate (§11.4.40); on
+#                               success it RECORDS that evidence for this exact tree, which is one of
+#                               the two prerequisites of a --production label
+#             --production      label the release a FULL release. This is a CLAIM and it is GATED: the
+#                               engine refuses it unless this tree carries BOTH a §11.4.40 retest record
+#                               (docs/qa/release-evidence/retest-<tree>.json, written by --with-retest
+#                               on success) AND a human §11.4.185 manual-QA record
+#                               (docs/qa/release-evidence/manual-qa-<tree>.confirmed). Absence blocks
+#                               exactly as a FAIL does (§11.4.236). The engine never writes the QA record.
+#             --prerelease      label the release a provisional pre-release (default, and the honest
+#                               label whenever the retest or the manual QA is not recorded)
 #             --no-publish      skip platform releases (commit + tag + handover only)
 #             --platforms "<p> ...|all"  where <p> ∈ github gitlab codeberg m3w gitverse gitflic
 #                               bitbucket azuredevops codecommit gitee      (default: all)
@@ -298,6 +306,115 @@ fi
 tok_state() { # varname -> present|absent
     local v="$1"
     if [ -n "${!v:-}" ]; then echo present; else echo absent; fi
+}
+
+# ---------------------------------------------------------------- release evidence (§11.4.40 / §11.4.185 / §11.4.236 / §11.4.290)
+# A FULL ("release") label is a CLAIM: that the complete §11.4.40 suite passed on THIS tree, and that
+# §11.4.185 manual QA confirmed a build of THIS tree. The engine previously derived that label from a
+# command-line flag and nothing else — which is how v73.8 could ship labelled FULL while the retest it
+# implies was still Queued (CON-381, owed since v73.4). A label the engine cannot back is a bluff, so
+# the absence of a verdict now blocks exactly as a FAIL does (§11.4.236: absence blocks as FAIL).
+RELEASE_EVIDENCE_DIR="$PROJECT_ROOT/docs/qa/release-evidence"
+RETEST_EVIDENCE="$RELEASE_EVIDENCE_DIR/retest-latest.json"
+QA_EVIDENCE="$RELEASE_EVIDENCE_DIR/manual-qa-latest.confirmed"
+
+# Evidence is keyed on the COMMIT that was retested, NOT on HEAD^{tree}. This is deliberate and was forced
+# by measurement: phase 2 of this engine commits pending work BEFORE phase 4 validates, so a tree id
+# captured before a run does not survive the run. A commit id does. "Retested this commit" plus "nothing
+# but generated documents has changed since" is the honest claim, and it is decidable.
+#
+# A change under any of these paths is a change to the CODE the retest covered; it voids the evidence.
+GENERATED_PATH_RE='^(docs/|CHANGELOG\.md$|README\.(md|html|pdf)$|VERSION$|Stats\.(md|html|pdf)$|LICENSE$)'
+head_commit() { git -C "$PROJECT_ROOT" rev-parse HEAD 2>/dev/null || echo unknown; }
+
+# non_generated_changes SINCE_COMMIT -> prints the changed paths that are NOT generated docs
+non_generated_changes() {
+    local since="$1"
+    git -C "$PROJECT_ROOT" diff --name-only "$since"..HEAD 2>/dev/null \
+        | grep -vE "$GENERATED_PATH_RE" || true
+}
+
+# evidence_commit FILE KEY -> prints the commit recorded in FILE, or nothing
+evidence_commit() {
+    local f="$1" key="$2"
+    [ -f "$f" ] || return 0
+    sed -n "s/.*\"\?${key}\"\?[[:space:]]*[:=][[:space:]]*\"\?\([0-9a-f]\{7,40\}\)\"\?.*/\1/p" "$f" | head -1
+}
+
+record_retest_pass() { # called ONLY after run_full_suite.sh --include-heavy exited 0
+    mkdir -p "$RELEASE_EVIDENCE_DIR" || die 1 "cannot create $RELEASE_EVIDENCE_DIR"
+    printf '{"commit":"%s","rc":0,"at":"%s","suite":"run_full_suite.sh --include-heavy"}\n' \
+        "$(head_commit)" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" >"$RETEST_EVIDENCE" \
+        || die 1 "cannot write retest evidence $RETEST_EVIDENCE"
+    say "recorded §11.4.40 retest evidence: ${RETEST_EVIDENCE#$PROJECT_ROOT/} (commit $(head_commit))"
+}
+
+require_full_release_evidence() {
+    local missing=0 c changed
+    # --- half 1: §11.4.40 the complete suite passed on a commit we still carry ---
+    if [ ! -f "$RETEST_EVIDENCE" ] || ! grep -q '"rc":0' "$RETEST_EVIDENCE" 2>/dev/null; then
+        say "§11.4.40 retest evidence ABSENT"
+        say "  expected ${RETEST_EVIDENCE#$PROJECT_ROOT/} (written by --with-retest on success)"
+        missing=1
+    else
+        c="$(evidence_commit "$RETEST_EVIDENCE" commit)"
+        if [ -z "$c" ] || ! git -C "$PROJECT_ROOT" merge-base --is-ancestor "$c" HEAD 2>/dev/null; then
+            say "§11.4.40 retest evidence names commit '${c:-<none>}', which is not an ancestor of HEAD"
+            missing=1
+        else
+            changed="$(non_generated_changes "$c")"
+            if [ -n "$changed" ]; then
+                say "§11.4.40 retest is STALE: the code changed since it ran on $c"
+                printf '%s\n' "$changed" | head -10 | sed 's/^/      /'
+                missing=1
+            fi
+        fi
+    fi
+    # --- half 2: §11.4.185 a human confirmed a build end-to-end ---
+    if [ ! -f "$QA_EVIDENCE" ]; then
+        say "§11.4.185 manual-QA confirmation ABSENT"
+        say "  expected ${QA_EVIDENCE#$PROJECT_ROOT/} (written by a HUMAN, never by this engine)"
+        missing=1
+    else
+        c="$(evidence_commit "$QA_EVIDENCE" commit)"
+        if [ -z "$c" ] || ! git -C "$PROJECT_ROOT" merge-base --is-ancestor "$c" HEAD 2>/dev/null; then
+            say "§11.4.185 manual-QA record names commit '${c:-<none>}', which is not an ancestor of HEAD"
+            missing=1
+        else
+            changed="$(non_generated_changes "$c")"
+            if [ -n "$changed" ]; then
+                say "§11.4.185 manual QA is STALE: the code changed since it was confirmed on $c"
+                printf '%s\n' "$changed" | head -10 | sed 's/^/      /'
+                missing=1
+            fi
+        fi
+    fi
+    [ "$missing" -eq 0 ] && return 0
+    cat >&2 <<EOF
+
+release: REFUSING the FULL ("release") label.
+
+  A FULL label asserts two things that are not yet true for this tree:
+    * §11.4.40  the complete suite passed on a commit we still carry (only generated docs may change after)
+    * §11.4.185 a human confirmed a build of that same code end-to-end
+
+  Absence of a verdict blocks exactly as a FAIL does (§11.4.236). Two honest options:
+
+    1. prove it         bash scripts/release/release_all.sh --with-retest --yes
+       records ${RETEST_EVIDENCE#$PROJECT_ROOT/}; the human half below is still required
+
+    2. do not claim it  bash scripts/release/release_all.sh --prerelease ...
+       A PROVISIONAL label is truthful. v73.5, v73.6, v73.7 and v73.8 shipped FULL while their
+       §11.4.40 retest (CON-381) was still Queued — do not make it five.
+
+  A human records the manual-QA half (this engine must never write it):
+       mkdir -p ${RELEASE_EVIDENCE_DIR#$PROJECT_ROOT/}
+       printf 'reviewer: <id>\ncommit: %s\ndate: %s\nwhat: <build + flows tested>\n' \\
+           "\$(git rev-parse HEAD)" "\$(date -u +%Y-%m-%dT%H:%M:%SZ)" \\
+           > ${QA_EVIDENCE#$PROJECT_ROOT/}
+
+EOF
+    die 1 "FULL release refused: §11.4.40/§11.4.185 evidence absent or stale (use --prerelease for an honest provisional tag, or --with-retest to produce the retest half)"
 }
 
 # ---------------------------------------------------------------- phase 1: preflight
@@ -903,10 +1020,19 @@ else
         fi
         if [ "$WITH_RETEST" -eq 1 ] && [ -x "$PROJECT_ROOT/scripts/run_full_suite.sh" ]; then
             say "heavy retest (§11.4.40) — this takes hours"
-            bash "$PROJECT_ROOT/scripts/run_full_suite.sh" --include-heavy >"$RUN_TMP"/val_retest.log 2>&1 \
-                && say "full retest: ok" || { say "full retest: FAILED"; tail -5 "$RUN_TMP"/val_retest.log 2>/dev/null | sed 's/^/      /'; validate_fail=1; }
+            if bash "$PROJECT_ROOT/scripts/run_full_suite.sh" --include-heavy >"$RUN_TMP"/val_retest.log 2>&1; then
+                say "full retest: ok"
+                record_retest_pass
+            else
+                say "full retest: FAILED"; tail -5 "$RUN_TMP"/val_retest.log 2>/dev/null | sed 's/^/      /'; validate_fail=1
+            fi
         fi
         [ "$validate_fail" -eq 0 ] || die 1 "validation failed — refusing to tag (the failing step printed its own output above)"
+        # A FULL label needs BOTH halves of evidence for THIS tree. Checked AFTER validation so the
+        # message reports what is actually missing rather than what a flag asked for.
+        if [ "$CLASS" = "release" ]; then
+            require_full_release_evidence
+        fi
     else
         say "[dry-run] badge --check, manifest --verify$( [ "$WITH_RETEST" -eq 1 ] && printf ', heavy retest' )"
     fi
