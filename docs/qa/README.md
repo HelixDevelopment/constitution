@@ -1,5 +1,8 @@
 # QA evidence — index
 
+**Revision:** 2
+**Last modified:** 2026-12-04T23:24:34Z
+
 Index of every Markdown document under `docs/qa/`. This file exists so that no document below is
 an orphan: `README.md` links a directory, and a directory link resolves to its `README.md`
 (§11.4.212 — no document may be unreachable from the README). Titles are each document's own
@@ -7,7 +10,7 @@ H1, read from the file itself; nothing here is invented.
 
 Captured QA and review evidence: verification runs, review rounds, mutant tables and per-run logs.
 
-**299 documents.**
+**300 documents.**
 
 - [Claim-vs-reality ledger (section 11.4.266)](claim_reality_ledger.md)
 - [Auto-commit pin review, 2026-10-31](auto_commit_pin_review_2026_10_31.md)
@@ -794,3 +797,4 @@ Captured QA and review evidence: verification runs, review rounds, mutant tables
 ## `verification_jobs_2026_11_16/landing_main_03e6645e/`
 
 - [**`verification_jobs_2026_11_16/landing_main_03e6645e/`** — PR #23 landing on main 03e6645e (lander, 2026-11-17; PROVISIONAL)](verification_jobs_2026_11_16/landing_main_03e6645e/README.md)
+- [TOON evaluation — prompt-payload token savings (CON-645)](toon_evaluation_2026-12-04/README.md)
