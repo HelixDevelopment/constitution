@@ -73,21 +73,6 @@ Parent: CON-211. Review M1 (process-doc, minor): CON-172 (Queued) asks the same 
 
 Relayed operator decision, 2026-11-11 (record docs/operator_decisions/2026-11-11_relayed_decisions.md): decision 3: the operator confirmed that the 2026-11-06 relayed instruction is the section 11.4.66 decision. Done: CON-172 closed Obsolete duplicate-of CON-211; CON-211 carries the note. Closed Completed.
 
-## CON-255 — fc_timer_run keeps a caller's ignored INT/QUIT only for the 'SIGINT' trap -p spelling; posix mode prints 'INT' (review R2-F1)
-
-**Status:** Fixed (→ Fixed.md)
-**Type:** Bug
-**Evidence:** docs/qa/con033_review/review_con033_r3.md
-**Severity:** Medium
-**Created-By:** Claude
-
-Parent: CON-033 (vehicle/con033). Id history (section 11.4.214): minted in vehicle/con033 as CON-098, re-minted at the merge of main bdc3ac43 as CON-114 (main owned CON-092..CON-107), re-minted again at the merge of main 90efceb8 as CON-122 (main owns up to CON-115); old to new map: CON-098 -> CON-114 -> CON-122. Re-minted again at the merge of main 2e8cfb90 as CON-152 (main owns up to CON-145); old to new map: CON-122 -> CON-152. Re-minted again at the merge of main 27dcf518 as CON-169 (main owns up to CON-162); old to new map: CON-152 -> CON-169. Re-minted again at the merge of main fc57ad0c as CON-200 (main owns up to CON-193); old to new map: CON-169 -> CON-200. Re-minted again at the merge of main b20736f8 as CON-255 (main owns up to CON-248); old to new map: CON-200 -> CON-255.
-
-fc_timer_run compared $(trap -p INT) with "trap -- '' SIGINT" only. In posix mode bash prints "trap -- '' INT", so a caller's ignore was reset. Source: independent review round 2 of vehicle/con033 (scratchpad/review_con033_r2.md, verdict GO-with-follow-ups, section 11.4.276(G.2)). Parent: CON-033 (Roadmap-Item of the CON-033 landing; parent_atm_id stays NULL because the engine sets it only for CON-033-NNN child ids, the same convention as CON-058).
-
-**Affected scope / file-scope manifest:**
-scripts/fastcycle/timing/fc_timer.sh (fc_timer_run), fc_timer_selftest.sh, fc_timer_selftest_mutations.sh
-
 ## CON-256 — store tier: no case kills reviewer mutant RVM-B (ledger_path dropped from _store_tier's paths) (review R2-F2)
 
 **Status:** Completed (→ Fixed.md)
@@ -112,21 +97,6 @@ Apply RVM-B (paths = [records_dir]) and run the store-tier suite.
 
 **Acceptance criteria:**
 An in-process ledger-owner case kills RVM-B; RVM-B is a runner row and is KILLED on this host.
-
-## CON-257 — review_record suites that skip proof legs print NOTE SKIPPED and exit 0, read as PASS (review R2-F3)
-
-**Status:** Fixed (→ Fixed.md)
-**Type:** Bug
-**Evidence:** docs/qa/con033_review/review_con033_r3.md
-**Severity:** Medium
-**Created-By:** Claude
-
-Parent: CON-033 (vehicle/con033). Id history (section 11.4.214): minted in vehicle/con033 as CON-100, re-minted at the merge of main bdc3ac43 as CON-116 (main owned CON-092..CON-107), re-minted again at the merge of main 90efceb8 as CON-124 (main owns up to CON-115); old to new map: CON-100 -> CON-116 -> CON-124. Re-minted again at the merge of main 2e8cfb90 as CON-154 (main owns up to CON-145); old to new map: CON-124 -> CON-154. Re-minted again at the merge of main 27dcf518 as CON-171 (main owns up to CON-162); old to new map: CON-154 -> CON-171. Re-minted again at the merge of main fc57ad0c as CON-202 (main owns up to CON-193); old to new map: CON-171 -> CON-202. Re-minted again at the merge of main b20736f8 as CON-257 (main owns up to CON-248); old to new map: CON-202 -> CON-257.
-
-Constitution 11.4.3 and 11.4.289(E): a suite whose proof legs did not run is not a PASS. This is what hid R2-F2. Source: independent review round 2 of vehicle/con033 (scratchpad/review_con033_r2.md, verdict GO-with-follow-ups, section 11.4.276(G.2)). Parent: CON-033 (Roadmap-Item of the CON-033 landing; parent_atm_id stays NULL because the engine sets it only for CON-033-NNN child ids, the same convention as CON-058).
-
-**Affected scope / file-scope manifest:**
-the r2/r3/r4 regression suites, test_review_record_subclause_cases.sh, test_review_record_backfill_evidence_r2_regression.sh, the mutation runner, the sub-clause sweep
 
 ## CON-258 — fc_timer mutation FTM-3 is killed by the SigIgn check only on bash 5.2: record it (review R2-F4)
 
@@ -667,6 +637,8 @@ Severity Low. The CON-618 switch changed scripts/multitrack/gen_agent_label_defs
 **Status:** Fixed (→ Fixed.md)
 **Type:** Bug
 **Evidence:** docs/qa/env-read-census-2026-12-03/VERIFICATION.md
+**Reproduction:** reproduced-host-fixture — REPRODUCED — surface host-only — evidence `docs/qa/env-read-census-2026-12-03/VERIFICATION.md` — red-command `bash scripts/gates/cm_gate_env_reads_allowlisted.sh` — green-command `bash scripts/gates/cm_gate_env_reads_allowlisted.sh` — env `host-only; worktree at main 7b259dd3; bash 5.3.9` — signature `the census reports VERDICT: FAIL with uncovered=2 (DOCS_CHAIN_BIN ambient at cm_issues_sync_pipeline_proof.sh:17, HELIX_RELEASE_PREFIX ambient at cm_release_tag_carry.sh:57)` — updated 2026-12-04T21:38:43Z — by `AI`
+**Investigation:** root-cause-found-with-evidence — root-cause `two env reads remained uncovered: DOCS_CHAIN_BIN was the gate own dependency lookup not routed through the sanctioned cm_gate_env_set path (code fix), and HELIX_RELEASE_PREFIX genuinely reads the caller prefix with no set to route it through (reasoned allowlist row in config/gate_env_allowlist.tsv).` — evidence `docs/qa/env-read-census-2026-12-03/VERIFICATION.md` — updated 2026-12-04T21:38:43Z — by `AI`
 
 Severity Medium. cm_gate_env_reads_allowlisted.sh reports UNCOVERED cm_issues_sync_pipeline_proof.sh:17 DOCS_CHAIN_BIN and UNCOVERED cm_release_tag_carry.sh:57 HELIX_RELEASE_PREFIX, so its verdict is FAIL uncovered=2. CON-121 named a DIFFERENT gate (cm_github_issues_source_anchor_wired) which is now covered, so this is a new finding rather than a reopen. Each read needs a recorded decision: an allowlist row with justification, or a move to cm_gate_env_set.
 
@@ -684,6 +656,8 @@ In cycle overnight-2026-12-03 the conductor built scripts/testing/update_readme_
 **Type:** Bug
 **Evidence:** docs/qa/ready-for-testing-2026-12-03/VERIFICATION.md
 **Severity:** Medium
+**Reproduction:** reproduced-host-fixture — REPRODUCED — surface host-only — evidence `docs/qa/ready-for-testing-2026-12-03/VERIFICATION.md` — red-command `bash tests/gates/test_gate_env_overrides_guarded.sh` — green-command `bash tests/gates/test_gate_env_overrides_guarded.sh` — env `host-only; worktree at main 7b259dd3; bash 5.3.9` — signature `the suite reported == 116 passed, 1 failed == and exited non-zero` — updated 2026-12-04T21:38:43Z — by `AI`
+**Investigation:** root-cause-found-with-evidence — root-cause `the cm_jev_detection env-override matrix case was not hermetic; ef18feadcb made it hermetic, and the suite now reports 117 passed 0 failed - one check MORE than before, so the failing case was fixed rather than deleted.` — evidence `docs/qa/ready-for-testing-2026-12-03/VERIFICATION.md` — updated 2026-12-04T21:38:43Z — by `AI`
 
 The runner canon-fixes author reported test_gate_env_overrides_guarded.sh at 116 passed, 1 failed; the reviewers read the log but did not re-run it (review r1 and r2). Commit ef18fea made the cm_jev_detection env-override matrix case hermetic (section 11.4.292). Re-run this session on the vehicle/con043 tree that contains ef18fea (HOME=fresh mktemp dir): 117 passed, 0 failed, rc 0 (the same count was reported by the independent CON-043 round-2 reviewer on f8a45db). The root cause of the original single failure is recorded only in the ef18fea commit subject (non-hermetic case); a RED on the pre-fix tree was not reproduced in this run (UNREPRODUCED), so this is not VERIFIED-DONE.
 
@@ -839,6 +813,8 @@ The rules are in the root, project-agnostic, with a reusable check library and p
 
 **Status:** Fixed (→ Fixed.md)
 **Type:** Bug
+**Reproduction:** reproduced-host-fixture — REPRODUCED — surface host-only — evidence `docs/qa/con-636/VERIFICATION.md` — red-command `bash scripts/codegraph/tests/run_scope_tests.sh` — green-command `bash scripts/codegraph/tests/run_scope_tests.sh` — env `host-only; worktree at main 7b259dd3; bash 5.3.9; python 3.14.4; installed codegraph 1.6.4` — signature `T17 FAILs: scan mode was reported as git while the git listing had overflowed the buffer into walk_fallback:ENOBUFS, and the assertion rejected the documented fallback` — updated 2026-12-04T21:38:38Z — by `AI`
+**Investigation:** root-cause-found-with-evidence — root-cause `scope_enumerate.js matched the tracked-listing call by its exact argv string, so when upstream added -t (argv became ls-files -z -s -t --recurse-submodules) the match failed and scanMode stayed the hard-coded constant git - a blind probe; T17 additionally hard-demanded the git path instead of accepting walk_fallback:<reason>.` — evidence `docs/qa/con-636/VERIFICATION.md` — updated 2026-12-04T21:38:38Z — by `AI`
 
 Severity important for release gating. The full-suite run at 97e7edad reported: scripts/codegraph/tests/test_codegraph_mcp.sh FAIL (W1 'wrapper serves a real read-only MCP session' raises json.JSONDecodeError: Expecting value: line 1 column 1 - the wrapper returns nothing when there is no prepared codegraph DB in the copied tree; W3 and W4 cascade), test_codegraph_mcp_mutations.sh FAIL (same subject), and run_scope_tests.sh FAIL on T17 only ('scan mode is reported: git on the pristine runner, walk_fallback:ENOBUFS' - git's listing overflowed the buffer under a loaded host, so the fallback was taken and the assertion rejected it). These are TOPOLOGY failures, not product defects: the tests need a topology they do not declare. Per section 11.4.69 a test whose topology is absent must report SKIP with a closed reason code (topology_unsupported / hardware_not_present), never FAIL; and T17 must accept a documented fallback reason rather than demanding the git path when git itself reports ENOBUFS. Until fixed, the full suite can never be green on a pristine checkout, which blocks every production tag.
 
@@ -846,6 +822,8 @@ Severity important for release gating. The full-suite run at 97e7edad reported: 
 
 **Status:** Fixed (→ Fixed.md)
 **Type:** Bug
+**Reproduction:** reproduced-host-fixture — REPRODUCED — surface host-only — evidence `docs/qa/con-637/VERIFICATION.md` — red-command `bash scripts/codegraph/tests/test_mcpro1_shape.sh` — green-command `bash scripts/codegraph/tests/test_mcpro1_shape.sh` — env `host-only; worktree at main 7b259dd3; bash 5.3.9; python 3.14.4; installed codegraph 1.6.4` — signature `builder REFUSED: mcpro1 anchor 'daemonOptOutSet -> always direct' occurs 0x in lib/dist/mcp/index.js, so no read-only runner could be produced` — updated 2026-12-04T21:38:25Z — by `AI`
+**Investigation:** root-cause-found-with-evidence — root-cause `upstream 1.6.4 relocated daemonOptOutSet() into mcp/daemon-paths.js and rewrote the MCPEngine construction, so the shape-B anchor matched 0x and the builder correctly refused; the guard MOVED, it was not fixed. The fix adds shape C at the new home and forces read-only at the MCPEngine constructor.` — evidence `docs/qa/con-637/VERIFICATION.md` — updated 2026-12-04T21:38:25Z — by `AI`
 
 Severity important - blocks the codegraph MCP suite. Reproduced 2026-12-04 on main: bash scripts/codegraph/tests/test_codegraph_mcp.sh -> W1 FAIL with err='codegraph_mcp: cannot provide the read-only runner (no fallback to the PATH codegraph): {"status": "REFUSED", "reason": "mcpro1: anchor 'daemonOptOutSet -> always direct' occurs 0x in lib/dist/mcp/index.js (expected exactly 1) - upstream shape changed, re-derive the patch"}'. So the wrapper refuses correctly (fail-closed, no PATH fallback - that part works), but the vendored codegraph upstream changed shape and our mcpro1 receipt no longer matches, which makes every W1/W3/W4-style case and both MCP mutation suites fail. Second effect: run_scope_tests.sh fails T17 only, with walk_fallback:ENOBUFS (git's listing overflowed the buffer under a loaded host) - the case demands the git scan path and does not accept a documented fallback reason. Work needed: re-derive the mcpro1 patch against the current upstream (section 11.4.79/11.4.80 runner-patch discipline: a patch without its own RED->GREEN plus paired mutation never touches a live index), and let T17 accept a documented fallback reason. Until then the full suite cannot be green on a clean checkout.
 

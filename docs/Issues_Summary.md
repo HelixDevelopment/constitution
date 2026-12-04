@@ -1,7 +1,7 @@
 # Issues_Summary
 
-**Revision:** 22
-**Last modified:** 2026-12-04T18:58:29Z
+**Revision:** 23
+**Last modified:** 2026-12-04T21:39:08Z
 
 Open workable items (current_location = Issues), regenerated from the SQLite single-source-of-truth (§11.4.12).
 
@@ -12,13 +12,14 @@ Open workable items (current_location = Issues), regenerated from the SQLite sin
 | Bug | In progress | 19 |
 | Bug | Queued | 126 |
 | Bug | Ready for testing | 1 |
+| Bug | Reopened | 2 |
 | Feature | In progress | 1 |
 | Feature | Queued | 16 |
 | Task | In progress | 21 |
 | Task | Operator-blocked | 2 |
 | Task | Queued | 350 |
 | Task | Ready for testing | 15 |
-| **TOTAL** | | **551** |
+| **TOTAL** | | **553** |
 
 ## Items
 
@@ -229,6 +230,8 @@ Open workable items (current_location = Issues), regenerated from the SQLite sin
 | CON-252 | Bug | Queued | Medium | SPECKIT004 diagrams: mmd-08 and mmd-09 images missing on main | UNSET | UNSET |
 | CON-253 | Task | Queued | Low | kedge gitlink removal: operator ratification (section 11.4.122) | UNSET | UNSET |
 | CON-254 | Bug | Queued | Medium | select_sample: stale mutation anchor SS_N3_negative_gap_retroactive | UNSET | UNSET |
+| CON-255 | Bug | Reopened | Medium | fc_timer_run keeps a caller's ignored INT/QUIT only for the 'SIGINT' trap -p spelling; posix mode prints 'INT' (review R2-F1) | UNSET | UNSET |
+| CON-257 | Bug | Reopened | Medium | review_record suites that skip proof legs print NOTE SKIPPED and exit 0, read as PASS (review R2-F3) | UNSET | UNSET |
 | CON-261 | Bug | Queued | Medium | test_review_record_backfill_evidence_r2_regression.sh exits 2 when run as sh (its shebang), on main 9eea893 too | UNSET | UNSET |
 | CON-262 | Task | In progress | Low | Wider SKIP class: suites and runners that print SKIP but exit 0, and run_all.sh labels exit 77 FAIL | UNSET | UNSET |
 | CON-263 | Task | Operator-blocked | Low | CON-033 round 4: accept two excluded-lock rows (review_record_guard_analyzer.py, sweep_review_record_subclauses.sh) | UNSET | UNSET |

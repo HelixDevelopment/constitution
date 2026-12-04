@@ -260,11 +260,11 @@ id="continuation-resume-point-for-a-fresh-session-type-just-continue">CONTINUATI
 <tbody>
 <tr>
 <td>Revision</td>
-<td>11</td>
+<td>12</td>
 </tr>
 <tr>
 <td>Last modified</td>
-<td>2026-12-04T14:02:38Z</td>
+<td>2026-12-04T21:41:24Z</td>
 </tr>
 <tr>
 <td>Status</td>
@@ -500,12 +500,12 @@ counted, not remembered</h3>
 <tbody>
 <tr>
 <td><code>docs/Issues.md</code> items</td>
-<td><strong>556</strong></td>
+<td><strong>553</strong></td>
 <td><code>grep -c '^## ' docs/Issues.md</code></td>
 </tr>
 <tr>
 <td>— <code>Queued</code></td>
-<td><strong>495</strong></td>
+<td><strong>492</strong></td>
 <td><code>grep '^\*\*Status:\*\*' docs/Issues.md \| sed 's/.*Status:\*\* *//' \| sort \| uniq -c</code></td>
 </tr>
 <tr>
@@ -515,8 +515,13 @@ counted, not remembered</h3>
 </tr>
 <tr>
 <td>— <code>Ready for testing</code></td>
-<td><strong>18</strong></td>
+<td><strong>16</strong></td>
 <td>same</td>
+</tr>
+<tr>
+<td>— <code>Reopened</code></td>
+<td><strong>2</strong></td>
+<td>same (CON-255, CON-257 — demoted 2026-12-04, see HISTORY)</td>
 </tr>
 <tr>
 <td>— <code>Operator-blocked</code></td>
@@ -525,11 +530,18 @@ counted, not remembered</h3>
 </tr>
 <tr>
 <td><code>docs/Fixed.md</code> closed items</td>
-<td><strong>46</strong></td>
+<td><strong>52</strong></td>
 <td><code>grep -c '^## ' docs/Fixed.md</code></td>
 </tr>
 </tbody>
 </table>
+<p>Measured 2026-12-04T21:45Z, after the §11.4.294 remediation recorded
+in the newest HISTORY entry (it moved two Bug items out of
+<code>Fixed.md</code> back to <code>Reopened</code>). The previous
+revision’s numbers for <code>Issues.md</code> (556) and
+<code>Fixed.md</code> (46) did not match the tree at HEAD either — that
+drift predates this cycle and is not claimed fixed here beyond restating
+the measured counts.</p>
 <p><code>docs/jev/MASTER_TODO.md</code> is <strong>Revision 1,
 2026-12-01</strong> — the older Jev activation plan (“the decision layer
 is actively used (TypeSafe primary), calibrated, reported,
@@ -602,6 +614,94 @@ hashes, counts and blocker lists in it are that cycle’s, not today’s.
 Read it for <em>why</em> decisions were taken (D17–D27, the alias ban,
 the toolkit snapshot), never for <em>what is true now</em>.</p>
 </blockquote>
+<h2
+id="history-rev-12-2026-12-04-2145-utc-11.4.294-reproduction-state-remediation">HISTORY
+— REV 12, 2026-12-04 21:45 UTC (§11.4.294 reproduction-state
+remediation)</h2>
+<p>An independent audit reported that six Bug items sat closed as fixed
+with <code>reproduction_state = UNSET</code>. The list was re-derived
+rather than trusted, and the scope was checked against the rule before
+anything was changed: §11.4.294(E) scopes the two state fields to a
+defect, and the engine agrees (<code>states.go</code>
+<code>closureReproProblems</code> scopes C2 to
+<code>Type == "Bug"</code>). So the nineteen Feature/Task rows also
+carrying <code>UNSET</code> are compliant and were left alone — demoting
+them would have been an over-correction.</p>
+<p><code>validate</code> passed ON THE GAP, and that is the finding
+worth keeping: the closure gate is armed
+(<code>meta.repro_gate_armed_at = 2026-12-04T16:16:36Z</code>) but
+exactly these six rows sit in <code>repro_gate_exemptions</code> frozen
+at the same instant. The grandfathering that protects work closed before
+the gate existed is the same mechanism that made this defect
+invisible.</p>
+<p>Two dispositions, decided from evidence that exists, never by
+inventing it:</p>
+<table>
+<colgroup>
+<col style="width: 33%" />
+<col style="width: 33%" />
+<col style="width: 33%" />
+</colgroup>
+<thead>
+<tr>
+<th>Item</th>
+<th>Disposition</th>
+<th>Why</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>CON-023</td>
+<td>kept closed, state recorded</td>
+<td>RED <code>116 passed / 1 failed</code> in the item; GREEN
+<code>117 passed, 0 failed</code> re-run on this tree</td>
+</tr>
+<tr>
+<td>CON-631</td>
+<td>kept closed, state recorded</td>
+<td>RED <code>uncovered=2</code> FAIL and GREEN <code>uncovered=0</code>
+PASS both captured; re-run now, <code>needle=ok</code></td>
+</tr>
+<tr>
+<td>CON-636</td>
+<td>kept closed, state recorded</td>
+<td>T17 GREEN re-run and the suite’s <code>result_sha256</code> is
+byte-identical to the recorded value; M15 still kills the blind
+probe</td>
+</tr>
+<tr>
+<td>CON-637</td>
+<td>kept closed, state recorded</td>
+<td>RED refusal JSON captured; S1/S4/S6 PASS re-run now, S6 proving S2
+can still fail</td>
+</tr>
+<tr>
+<td>CON-255</td>
+<td><strong>demoted to <code>Reopened</code></strong></td>
+<td>the fix appears present (<code>fc_timer.sh</code> lines 789-799
+accept both spellings) but NO captured RED exists</td>
+</tr>
+<tr>
+<td>CON-257</td>
+<td><strong>demoted to <code>Reopened</code></strong></td>
+<td>no artefact, no commit, no in-source record of the fix — nothing
+supports the closure</td>
+</tr>
+</tbody>
+</table>
+<p>All four recorded items are <code>reproduced-host-fixture</code> on a
+<code>host-only</code> surface. None is a live-device observation, so
+none was recorded as <code>reproduced-live</code>. Evidence:
+<code>docs/qa/repro-gate-unset-2026-12-04/VERIFICATION.md</code> plus
+each item’s own artefact.</p>
+<p>After the change: <code>validate</code> OK (605 items), and
+<code>SELECT count(*) ... type='Bug' AND status LIKE '%Fixed.md%' AND reproduction_state='UNSET'</code>
+returns <strong>0</strong>.
+<code>scripts/testing/sync_issues_docs.sh</code> regenerated the
+trackers and exported all four §11.4.60 classes.</p>
+<p>The two demotions are NOT claims that the defects are broken again.
+They say the closure was unsupported, which is all the evidence
+supports.</p>
 <h2 id="history-revision-7-body-2026-12-03-2229-utc-superseded">HISTORY
 — Revision 7 body (2026-12-03 22:29 UTC; superseded)</h2>
 <h3 id="restart-note-read-first">RESTART NOTE (read first)</h3>
