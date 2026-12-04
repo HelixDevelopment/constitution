@@ -2,8 +2,8 @@
 
 | Field | Value |
 |---|---|
-| Revision | 17 |
-| Last modified | 2026-12-04T21:39:20Z |
+| Revision | 19 |
+| Last modified | 2026-12-04T22:12:26Z |
 | Status | active |
 | Authority | Tool documentation; no new anchor. §11.4.151 (version naming), §11.4.230(F) (release train), §11.4.290 (provisional labelling), §11.4.299 (upstream parity), §11.4.10 (credentials), §11.4.18, §11.4.44 govern. |
 | Scope | Any project that incorporates the Constitution, and the Constitution itself. |
@@ -48,7 +48,7 @@ stopped.
 | 4 | `VALIDATE` | `compute_badges.sh --check` and `run_full_suite.sh --verify-manifest` when those scripts exist; with `--with-retest` also `run_full_suite.sh --include-heavy` (the §11.4.40 heavy suite), which on success **records** `docs/qa/release-evidence/retest-latest.json` naming the retested commit. A `--production` run then additionally requires **both** evidence halves (see the `--production` row below) | **any validation failure aborts the run before the tag** (1), naming `/tmp/val_*.log`; so does absent or stale FULL-release evidence |
 | 5 | `COMMIT + PUSH the prepared release` | commits the prepared work, then pushes through `scripts/sync/push_all_upstreams.sh --apply` (falling back to `git push --all`) | a failing release commit (1); a failing `push_all_upstreams.sh` (1) — a release whose commits are not on every upstream is not released (§11.4.299) |
 | 6 | `TAG <tag>` | delegates to `scripts/release/tag_and_release.sh --tag <tag> --yes` when present, else `git tag -a` plus a push of the tag to `origin` | a dirty tree at tag time unless `--allow-dirty` (1); a failing tagger (1) |
-| 7 | `PUBLISH platform releases` | one `PASS`/`SKIP`/`FAIL` line per target, in config/remote order, filtered by `--platforms` | nothing — a platform `FAIL` is recorded and the run continues, because the tag is already public |
+| 7 | `PUBLISH platform releases` | one `PASS`/`SKIP`/`UNCONFIRMED`/`FAIL` line per target, in config/remote order, filtered by `--platforms`. Every successful create is **read back** before it may be called `PASS` (see "Publish read-back" below) | nothing — a platform `FAIL` is recorded and the run continues, because the tag is already public |
 | 8 | `HANDOVER — open the next development cycle` | ensures the `## Unreleased … development toward <next>` heading exists, commits it, pushes it again | nothing — a failed handover push prints `WARNING` |
 
 `--publish-only` replaces phases 2–6 with a single `SKIPPED` line and skips phase 8 as well.
@@ -276,8 +276,9 @@ not configured is simply not a target.
   no platform release does. The exit code reflects only real failures — a platform `FAIL`, a failed
   validation, a failed push, or an abort.
 - **A run that publishes nothing says so, twice.** The summary block is always
-  `published: N   skipped: N   failures: N` plus `evidence:  docs/qa/releases/<tag>.md`; when the
-  published count is zero and the skipped count is not, the completion line becomes
+  `published: N   skipped: N   unconfirmed: N   failures: N` plus
+  `evidence:  docs/qa/releases/<tag>.md`; when the published count is zero and the skipped count is not,
+  the completion line becomes
   `RELEASE COMPLETE — <tag> (tagged and pushed)` followed by the notice
   `NOTHING PUBLISHED — <k> configured target(s) were skipped (no credential, or the provider` / `needs
   other tooling). The TAG exists on every upstream; no platform release was created.` So
@@ -288,6 +289,10 @@ not configured is simply not a target.
   with the same shape prints the two preflight notice lines instead: `NOTE: no configured platform has
   a usable credential — this run will TAG and open the next cycle` and `but will NOT publish a platform
   release. Add a token to ~/api_keys.sh to change that.`
+- **`UNCONFIRMED` is counted and named, never folded into `published`.** When any target ends
+  unconfirmed, the summary adds `NOT PROVEN PUBLISHED on N platform(s): <targets>` and one line saying
+  the create was accepted but the release could not be read back. `published:` counts only verified
+  releases; `unconfirmed:` is its own column, and the evidence report records the verdict per target.
 - **CodeCommit is decided by tooling, not by a token.** A `codecommit` target is counted publishable
   only when the `aws` CLI answers `command -v aws`; the token check is overridden for that platform,
   so the annotation still reads `[SKIP — AWS_PROFILE absent]` even when `AWS_PROFILE` is set and only
@@ -446,6 +451,76 @@ than 100000 characters is truncated with `_Release notes truncated at 100000 cha
 is in `<CHANGELOG>`._` rather than failing the publish (GitHub refuses over 125000). GitFlic caps the
 body at 8000 characters and Gitee at 60000, each appending its own truncation note.
 
+## Publish read-back — the create is a CLAIM, not proof
+
+A `200`/`201` from a create call means the provider **accepted the write**. It does not mean a
+user-visible release now exists. Three real releases answer a success status and are not releases at
+all:
+
+- a **DRAFT** — created, invisible to every reader, indistinguishable from "released" in the status
+  code (and on GitHub invisible even to the by-tag read API);
+- a release created at a **different tag** than the one just pushed;
+- a release whose **body the provider dropped or replaced**.
+
+The same is true of the `gh` CLI: `gh release create` exits `0` for a draft and for `--repo` pointing
+at a repository whose release carries nothing useful. Reporting `PASS` on the exit status alone is the
+success-without-confirmation bluff (§11.4, §11.4.1, §11.4.201(2): a false-negative PASS is a bluff),
+so **every create is read back and compared with what was claimed** before the run calls it published:
+
+| Checked | Fails when |
+|---|---|
+| existence at the tag | the release is not readable at `releases/tags/<tag>` even though the create returned a success status — the create produced nothing |
+| exact tag match | the provider reports any other tag — a different tag is a different release |
+| not a draft | `draft: true` — a draft is not released, whatever the status code said |
+| body present | the stored body is empty or whitespace only — what was published is not what was written |
+| body length | the stored body is under half, or over twice-plus-4 KiB, of what was sent — the provider ate or replaced it |
+| pre-release flag | the provider reports `prerelease`/`preRelease` contradicting the release class (where the provider carries the flag) |
+
+The verdicts are therefore:
+
+- **`PASS`** — created **and** read back with every applicable check passing. The detail names what was
+  actually verified, e.g. `read back: tag, not-a-draft, body 1092/1092 bytes, pre-release flag`.
+- **`FAIL`** — the provider refused, **or the read-back contradicted the claim**.
+- **`UNCONFIRMED`** — the create was accepted but the read-back **could not be performed**: no read
+  endpoint, an unreadable response, a provider that reports no such field, or an ambiguous answer. The
+  release is **not proven**; it is never reported as `PASS`, and it never counts as a failure either.
+- **`SKIP`** — unchanged: nothing was attempted, or nothing needed doing (token absent, already exists).
+
+### Which providers can be read back
+
+| Provider | Read-back | Verdict it can reach |
+|---|---|---|
+| `github` (`gh` **and** REST) | `GET /repos/<slot>/releases/tags/<tag>`; a `404` is followed by the release list (`?per_page=100`) because a GitHub **draft is invisible to the by-tag read** (a fact measured in `scripts/forge/providers/github.sh`) | `PASS` / `FAIL` / `UNCONFIRMED` |
+| `gitlab` | `GET /api/v4/projects/<enc>/releases/<tag>` (no pre-release flag exists, so that part of the claim is not made) | `PASS` / `FAIL` / `UNCONFIRMED` |
+| `codeberg`, `m3w` (Gitea/Forgejo) | `GET /api/v1/repos/<slot>/releases/tags/<tag>`; a `404` is disambiguated against the repository's `has_releases`, because a repository with the Releases unit off answers `404` for every `/releases` URL (Codeberg ships it off) | `PASS` / `FAIL` / `UNCONFIRMED` |
+| `gitverse` | `GET /repos/<slot>/releases/tags/<tag>`, then the release list. Measured: both answer `404` even for a repository that exists, and that state cannot be told apart from "no release yet" | `PASS` / `FAIL` / **mostly `UNCONFIRMED`** |
+| `gitflic` | no get-by-tag exists: the release list is paged (`?page=N&size=50`, capped at 20 pages) and matched on `tagName`; the list row carries **no description**, so the body is only verified if `GET /project/<slot>/release/<id>` answers — an endpoint this project has **not** measured | `PASS` / `FAIL` / `UNCONFIRMED` (the body check usually lands here) |
+| `gitee` | Gitea-shaped reads are attempted (`releases/tags/<tag>`, then the list) but **Gitee's release read endpoints are unmeasured in this project** | `PASS` / `FAIL` / **`UNCONFIRMED`** whenever neither read answers `200` |
+| `bitbucket`, `azuredevops`, `codecommit` | **nothing to read back**: these providers have no release object at all. The publisher verifies the **TAG** (and says so in the detail), which is the whole deliverable there | `PASS` (tag verified) / `FAIL` |
+
+### Honest boundary
+
+- **`UNCONFIRMED` is not a soft `PASS`.** It is the honest statement "the provider accepted the write
+  and we could not verify it". It is counted separately, named in the summary line
+  `NOT PROVEN PUBLISHED on N platform(s): …`, and the evidence report records it as its own result.
+- **An `UNCONFIRMED` platform does not fail the run** (exit stays `0`): the tag is published and nothing
+  was refused. A `FAIL` still exits `1`. If your policy is "no unverified publish", gate on the
+  summary line rather than on the exit code — the engine will not pretend to have verified something it
+  could not.
+- **Read-back proves the object, not the software.** It cannot tell whether the release body is *true*,
+  whether the tag's commit is the one you meant to ship (that is `scripts/release/tag_and_release.sh`
+  and §11.4.200's verify-after-write), or whether the release is any good. Those stay separate gates.
+- **Gitee and GitFlic's by-id read are unproven against the live services.** Where they answer, they are
+  believed for the fields they carry; where they do not, the verdict is `UNCONFIRMED`, never a guess.
+- **A page cap is not absence.** GitFlic's release list is paged at most 20 deep (the service allows 500
+  requests/hour, so the bound is deliberate); reaching the cap without a match is `UNCONFIRMED`, never a
+  claimed absence — a false FAIL is as much a bluff as a false PASS (§11.4.201(1)).
+- **Retries are bounded.** A read-back that gets *no HTTP answer at all* is retried (default 2 attempts,
+  1 s apart) because a provider may need a moment before a fresh object is readable; an answered
+  status is never retried, so a genuine `404` is reported at once. Tune with `RELEASE_READBACK_TRIES`
+  and `RELEASE_READBACK_DELAY` (both are validated: a non-numeric value falls back to the default).
+- **A dry run reads nothing back.** Every read-back sits inside the same `DO_IT` gate as the write.
+
 ## Platform contracts
 
 Each publisher reports one line, `  <target>: PASS|SKIP|FAIL <detail>`, and every result is repeated
@@ -454,26 +529,33 @@ in the evidence report. No publisher fakes a result: a `FAIL` always carries the
 
 | Platform | Endpoint and auth | Payload | Result mapping |
 |---|---|---|---|
-| `github` | `GH_TOKEN=<tok> gh release create <tag> --repo <slot> --title <tag> --notes-file <notes> [--prerelease]`; fallback `POST https://api.github.com/repos/<slot>/releases` with `Authorization: Bearer`, `Accept: application/vnd.github+json` | `{tag_name, name, body, prerelease, draft:false}` | `200`/`201` PASS (`(gh)` or `(REST)`); `422`/`409` whose body contains `already_exists` → SKIP (idempotent re-run), otherwise FAIL; `401`/`403` and everything else FAIL |
-| `gitlab` | `POST https://gitlab.com/api/v4/projects/<slot with / → %2F>/releases` with `PRIVATE-TOKEN` | `{name, tag_name, description}` | `200`/`201` PASS; `409` SKIP; `400` whose body says `already exists` → SKIP, otherwise FAIL; everything else FAIL |
-| `codeberg`, `m3w` (Gitea family) | `POST <base>/api/v1/repos/<slot>/releases` with `Authorization: token` | `{tag_name, name, body, prerelease}` | `200`/`201` PASS; `409` SKIP; `403` FAIL; everything else FAIL |
-| `gitflic` | `POST https://api.gitflic.ru/project/<slot>/release` with `Authorization: token` (a `Bearer` header is rejected `403`; there is no `/api/v1` prefix) | `{title, tagName, description, preRelease}` | `200`/`201` PASS; `422`/`409`/`500` whose body mentions already/exist/duplicate → SKIP; `403` FAIL with the auth-scheme note; everything else FAIL |
-| `gitverse` | `POST https://api.gitverse.ru/repos/<slot>/releases` with `Authorization: Bearer` and the REQUIRED `Accept: application/vnd.gitverse.object+json;version=1` (GitHub-compatible shape, no `/api/v1` prefix). Before posting, `GET .../releases/tags/<tag>` is probed with the same `Accept`; `200` there means the release already exists and the row is `SKIP` without a POST | `{tag_name, name, body, prerelease}` | `200`/`201` PASS; probe `200` or `409` SKIP; `422` whose body says the request body must not be empty is GitVerse's duplicate-tag signature and is re-probed before the verdict (re-probe `200` SKIP, otherwise FAIL naming it a real payload rejection); `415` FAIL because the required media type was not accepted; `401`/`403` FAIL; everything else FAIL |
+| `github` | `GH_TOKEN=<tok> gh release create <tag> --repo <slot> --title <tag> --notes-file <notes> [--prerelease]`; fallback `POST https://api.github.com/repos/<slot>/releases` with `Authorization: Bearer`, `Accept: application/vnd.github+json` | `{tag_name, name, body, prerelease, draft:false}` | `200`/`201` → **read back** (by-tag, then the release list for a draft), then `PASS`/`FAIL`/`UNCONFIRMED`; `gh` exit `0` is treated exactly the same way — the `(gh)` verdict comes from the read-back, not from the exit status; `422`/`409` whose body contains `already_exists` → SKIP (idempotent re-run), otherwise FAIL; `401`/`403` and everything else FAIL |
+| `gitlab` | `POST https://gitlab.com/api/v4/projects/<slot with / → %2F>/releases` with `PRIVATE-TOKEN` | `{name, tag_name, description}` | `200`/`201` → **read back** (`GET …/releases/<tag>`; GitLab has no pre-release flag, so that check is `n/a`), then `PASS`/`FAIL`/`UNCONFIRMED`; `409` SKIP; `400` whose body says `already exists` → SKIP, otherwise FAIL; everything else FAIL |
+| `codeberg`, `m3w` (Gitea family) | `POST <base>/api/v1/repos/<slot>/releases` with `Authorization: token` | `{tag_name, name, body, prerelease}` | `200`/`201` → **read back** (`releases/tags/<tag>`, disambiguated against the repo's `has_releases` on a `404`), then `PASS`/`FAIL`/`UNCONFIRMED`; `409` SKIP; `403` FAIL; everything else FAIL |
+| `gitflic` | `POST https://api.gitflic.ru/project/<slot>/release` with `Authorization: token` (a `Bearer` header is rejected `403`; there is no `/api/v1` prefix) | `{title, tagName, description, preRelease}` | `200`/`201` → **read back** (paged release list matched on `tagName`, then `GET …/release/<id>` for the description), then `PASS`/`FAIL`/`UNCONFIRMED`; `422`/`409`/`500` whose body mentions already/exist/duplicate → SKIP; `403` FAIL with the auth-scheme note; everything else FAIL |
+| `gitverse` | `POST https://api.gitverse.ru/repos/<slot>/releases` with `Authorization: Bearer` and the REQUIRED `Accept: application/vnd.gitverse.object+json;version=1` (GitHub-compatible shape, no `/api/v1` prefix). Before posting, `GET .../releases/tags/<tag>` is probed with the same `Accept`; `200` there means the release already exists and the row is `SKIP` without a POST | `{tag_name, name, body, prerelease}` | `200`/`201` → **read back** (by-tag, then the list), then `PASS`/`FAIL`/`UNCONFIRMED`; probe `200` or `409` SKIP; `422` whose body says the request body must not be empty is GitVerse's duplicate-tag signature and is re-probed before the verdict (re-probe `200` SKIP, otherwise FAIL naming it a real payload rejection); `415` FAIL because the required media type was not accepted; `401`/`403` FAIL; everything else FAIL |
 | `bitbucket` | **no release object.** `GET https://api.bitbucket.org/2.0/repositories/<slot>/refs/tags/<tag>` with `Authorization: Bearer`, then `POST .../downloads` with `-F "files=@<notes>;filename=<tag>.md"` (notes attachment is best effort and reported separately) | none — nothing is created | tag probe `200` → PASS `tag present (Bitbucket has no release objects; tag verified)`; `404` → FAIL `the tag is not on Bitbucket — the git push did not land`; `401`/`403` FAIL naming the access-token scope (`repository:write`); notes upload `200`/`201` prints `<target> notes uploaded as a download`, any other code prints `notes NOT uploaded (HTTP <n>) — the tag is still published` and does NOT change the verdict |
 | `azuredevops` | **no release object** (Azure Releases live in Pipelines). `GET https://dev.azure.com/<org>/<project>/_apis/git/repositories/<repo>/refs?filter=tags/<tag>&api-version=7.0` with HTTP Basic `-u ":<PAT>"` | none — nothing is created | `200` whose body contains `refs/tags/<tag>` → PASS `tag present (Azure Repos has no release objects; tag verified)`; `200` without the ref → FAIL `the tag is not in Azure Repos (API reachable, ref absent)`; `401`/`403` FAIL naming the PAT scope (`Code (Read & Write)`); a slot that is not `org/project/repo` → SKIP naming the required shape; everything else FAIL |
 | `codecommit` | **no release object**; not an HTTP-token service. `aws codecommit get-repository --repository-name <repo>` then `aws codecommit list-tags-for-resource --resource-arn <arn>` (SigV4 through the CLI's own credential chain) | none — nothing is created | `aws` absent → SKIP `the aws CLI is not installed — CodeCommit needs SigV4 (aws codecommit list-tags-for-resource)`; unresolvable repository → FAIL carrying the CLI's error; tag listed → PASS `tag present (CodeCommit has no release objects; tag verified)`; tag absent → FAIL `the tag is not on CodeCommit …` |
-| `gitee` | `POST <base>/repos/<slot>/releases?access_token=<token>` — the credential is a QUERY parameter, not a header (base default `https://gitee.com/api/v5`) | `{tag_name, name, body, prerelease}`, body capped at 60000 characters with a truncation note | `200`/`201` PASS; `400`/`409`/`422` whose body matches the duplicate test → SKIP; `401`/`403` FAIL naming the `projects` scope; everything else FAIL. Measured caveat 2026-12-04: the duplicate test does not match as written, so a duplicate response is reported FAIL — see the Gitee bullet under Edge cases |
+| `gitee` | `POST <base>/repos/<slot>/releases?access_token=<token>` — the credential is a QUERY parameter, not a header (base default `https://gitee.com/api/v5`) | `{tag_name, name, body, prerelease}`, body capped at 60000 characters with a truncation note | `200`/`201` → **read back** (`releases/tags/<tag>`, then the list; both are UNMEASURED here, so most read-backs end `UNCONFIRMED`), then `PASS`/`FAIL`/`UNCONFIRMED`; `400`/`409`/`422` whose body matches the duplicate test → SKIP; `401`/`403` FAIL naming the `projects` scope; everything else FAIL. Measured caveat 2026-12-04: the duplicate test does not match as written, so a duplicate response is reported FAIL — see the Gitee bullet under Edge cases |
 
-What the three verdicts mean:
+What the four verdicts mean:
 
-- **PASS** — the platform answered with a success status for this exact tag. On `bitbucket`,
+- **PASS** — the platform answered with a success status for this exact tag **and the release was read
+  back and matched the claim** (present at the tag, tag exact, not a draft, body present and the length
+  sent, pre-release flag as the class says where the provider has the flag). On `bitbucket`,
   `azuredevops` and `codecommit` it means the tag was verified there because the provider has no
-  release object to create; those three `PASS` details say exactly that.
+  release object to create — those three `PASS` details say exactly that, and nothing is read back
+  because there is nothing to read.
 - **SKIP** — nothing was attempted or nothing needed doing, and the reason is printed: `<VAR> absent`
   (the token is not in the environment), or `already exists` (an idempotent re-run; this is a
   success-shaped outcome and never counts as a failure).
-- **FAIL** — the platform refused. The captured body travels with the line. A release with any FAIL
-  exits `1` and is described as **PARTIAL**, never as complete.
+- **UNCONFIRMED** — the create was accepted but the provider could not be read back, so publication
+  there is **not proven**. Named in the summary as `NOT PROVEN PUBLISHED on N platform(s): …` and
+  counted separately. Never a `PASS`, and never a failure (see "Publish read-back").
+- **FAIL** — the platform refused, **or the read-back contradicted the claim** (a draft, a wrong tag, an
+  empty or truncated body, a pre-release flag that does not match the class). The captured body travels
+  with the line. A release with any FAIL exits `1` and is described as **PARTIAL**, never as complete.
 
 Absent tokens are `SKIP`, not `FAIL`: a missing credential is a configuration fact, not a failed
 attempt. `--no-publish` prints `publishing disabled (--no-publish)` and publishes nothing.
@@ -506,8 +588,8 @@ attempt. `--no-publish` prints `publishing disabled (--no-publish)` and publishe
 
 | Code | Meaning |
 |---|---|
-| `0` | release complete, or a clean dry run |
-| `1` | aborted (operator said no, an existing tag, a dirty tree at tag time), validation failed, a push failed, or the release is PARTIAL because at least one platform failed |
+| `0` | release complete, or a clean dry run. An `UNCONFIRMED` platform does **not** change this: the tag is published and nothing was refused — but the summary names it as `NOT PROVEN PUBLISHED`, so gate on that line if your policy is stricter than the exit code |
+| `1` | aborted (operator said no, an existing tag, a dirty tree at tag time), validation failed, a push failed, or the release is PARTIAL because at least one platform failed — including a platform whose read-back contradicted the claim |
 | `2` | usage or environment error: unknown argument or platform, unreadable or invalid config, no tag to derive from, no release targets, a missing required tool, no terminal to confirm on, no answer to the prompt |
 
 ## Evidence report
@@ -584,15 +666,19 @@ A consumer with no `config/release.conf` and no supported remote is an environme
 - **Idempotent re-publish.** GitHub `422`/`409` (`already_exists`), GitLab `409`/`400`, Gitea `409`,
   GitFlic `422`/`409`/`500` and GitVerse's probe/`409` are reported as `SKIP`, never `FAIL`. Gitee is
   the exception — see the Gitee bullet below.
+- **A `2xx` (or a `gh` exit `0`) is not a published release.** Every create is read back and compared
+  with the claim; a draft, a wrong tag, an empty body or a body far shorter than what was sent is a
+  `FAIL`, and a read-back that cannot be performed is `UNCONFIRMED` (never `PASS`). See "Publish
+  read-back" above for the checks and for which providers cannot be read back at all.
 - **Bitbucket Cloud, Azure Repos and AWS CodeCommit have NO release object.** Publish there means
   "verify the tag landed and say so", and the result line says exactly that:
   `tag present (Bitbucket has no release objects; tag verified)`,
   `tag present (Azure Repos has no release objects; tag verified)`,
   `tag present (CodeCommit has no release objects; tag verified)`. Reporting `PASS` there is NOT a
-  claim that a release was created; the notes live in the repo changelog and, on Bitbucket only, also
-  as an uploaded download (best effort, reported separately, and never able to turn the verdict into
-  a `FAIL`). A `404` from Bitbucket's tag probe is the useful failure it looks like —
-  `the tag is not on Bitbucket — the git push did not land`.
+  claim that a release was created — and there is nothing to read back, so no read-back is attempted; the
+  notes live in the repo changelog and, on Bitbucket only, also as an uploaded download (best effort,
+  reported separately, and never able to turn the verdict into a `FAIL`). A `404` from Bitbucket's tag
+  probe is the useful failure it looks like — `the tag is not on Bitbucket — the git push did not land`.
 - **CodeCommit needs the `aws` CLI, not a token.** It authenticates with SigV4 through the `aws`
   command; the engine skips with `the aws CLI is not installed — CodeCommit needs SigV4 (aws codecommit
   list-tags-for-resource)` when the tool is absent, and a preflight target still prints
@@ -688,16 +774,27 @@ the release object exists on the service.
 
 ## Last verified
 
-2026-12-04 — `bash tests/release/test_release_all.sh` → `total: PASS=51 FAIL=0`, covering: the
-eight-phase contract, project identity from `git rev-parse --show-toplevel`, a self-contained root
-reporting that it is its own Constitution, a linked consumer not being mistaken for the Constitution
-(and using its own config and its own versioning), tag derivation scoped by prefix with the remainder
-validated, the four decimal-carry shapes, existing-tag and missing-tag refusals, remote-URL parsing
-for the scp / ssh / https forms, alias collapse, the `--platforms` filter with unknown-name refusal,
-`--publish-only` (existing-tag default, phases 2–6 and 8 skipped, non-existent tag refused), the
-GitHub / GitLab / Gitea / GitFlic / GitVerse contracts, the three confirmation outcomes (`n` changes
-nothing and exits non-zero, an empty answer, no terminal refusing while naming `--yes`), a dry run
-not prompting, the interactive prompt when a terminal exists, and paired mutations.
+2026-12-04 — `bash tests/release/test_release_all.sh` → `total: PASS=126 FAIL=0` (it was `97` before the
+publish read-back landed; the 29 new assertions are the read-back cases). Covering: the eight-phase
+contract, project identity from `git rev-parse --show-toplevel`, a self-contained root reporting that it
+is its own Constitution, a linked consumer not being mistaken for the Constitution (and using its own
+config and its own versioning), tag derivation scoped by prefix with the remainder validated, the four
+decimal-carry shapes, existing-tag and missing-tag refusals, remote-URL parsing for the scp / ssh /
+https forms, alias collapse, the `--platforms` filter with unknown-name refusal, `--publish-only`
+(existing-tag default, phases 2–6 and 8 skipped, non-existent tag refused), the GitHub / GitLab / Gitea
+/ GitFlic / GitVerse contracts, the three confirmation outcomes (`n` changes nothing and exits non-zero,
+an empty answer, no terminal refusing while naming `--yes`), a dry run not prompting, the interactive
+prompt when a terminal exists, and paired mutations.
+
+The read-back cases drive the real engine against a stub forge (a `curl` and a `gh` on `PATH`, no
+network), and assert: a matching read-back is the only path to `PASS`; a **draft** is refused **both**
+when the by-tag read reports it and when it is hidden from that read and only visible on the release
+list; a wrong tag, an empty body and a truncated body are each refused; an unperformable read-back is
+`UNCONFIRMED` and the summary counts and NAMES it; an absent release after an accepted create is a
+`FAIL`; `gh` exiting `0` on a draft is a `FAIL` (the exact defect a release preflight found); GitLab,
+Gitea (`has_releases=false`), GitVerse (ambiguous 404s), GitFlic's 20-page cap and Gitee (unmeasured endpoints) each reach the
+honest verdict for their shape; a dry run performs no read-back at all; and a **paired mutation** that
+removes the read-back makes the draft case report `PASS` again, which the suite rejects.
 
 `bash tests/release/test_ensure_release_shim.sh` → `total: PASS=22 FAIL=0` (see
 `docs/scripts/ensure_release_shim.md`).

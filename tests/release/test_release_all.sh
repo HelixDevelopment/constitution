@@ -295,6 +295,370 @@ else
 fi
 
 
+# ============================================================================
+# P. publish READ-BACK: a 2xx (or a `gh` exit 0) is a CLAIM, not proof
+# ============================================================================
+# The defect these cases close: a publisher reported PASS on the create's own status, so a DRAFT (invisible to
+# every reader), a release created at a DIFFERENT tag, and a release whose body the provider dropped all
+# reported PASS — success-without-confirmation (§11.4 / §11.4.1 / §11.4.201(2)). Each case below drives a REAL
+# fixture through the REAL engine against a STUB forge, so the assertion is behavioural: a `curl` on PATH
+# answers from a scenario file and ECHOES the body it was sent, and a `gh` on PATH exits with whatever the
+# case says. No network is touched: every base URL is a `.invalid` host that only the stub ever sees.
+RBTAG=helixconstitution-v73.5
+STUBROOT="$W/readback"; mkdir -p "$STUBROOT/bin" "$STUBROOT/state"
+cat >"$STUBROOT/bin/curl" <<'STUBCURL'
+#!/usr/bin/env python3
+# stub `curl`: answers like a forge whose behaviour the scenario file declares, echoing the sent body.
+import json, os, sys
+
+args = sys.argv[1:]
+out = None
+method = 'GET'
+url = ''
+data = None
+i = 0
+while i < len(args):
+    a = args[i]
+    if a == '-o':
+        out = args[i + 1]; i += 2; continue
+    if a == '-X':
+        method = args[i + 1]; i += 2; continue
+    if a in ('-w', '-H', '--max-time', '--connect-timeout', '-u'):
+        i += 2; continue
+    if a == '-L':
+        i += 1; continue
+    if a == '--data-binary':
+        v = args[i + 1]; i += 2
+        if v.startswith('@') and os.path.exists(v[1:]):
+            data = v[1:]
+        continue
+    if a.startswith('-'):
+        i += 1; continue
+    url = a
+    i += 1
+
+state = os.environ['STUB_STATE']
+scen = {}
+sp = os.environ.get('STUB_SCENARIO', '')
+if sp and os.path.exists(sp):
+    scen = json.load(open(sp))
+tag = os.environ['STUB_TAG']
+
+
+def body_of(path):
+    if not path or not os.path.exists(path):
+        return None
+    if path == os.path.join(state, 'notes_path'):
+        target = open(path, encoding='utf-8', errors='replace').read().strip()
+        return open(target, encoding='utf-8', errors='replace').read() if os.path.exists(target) else None
+    try:
+        doc = json.load(open(path))
+    except Exception:
+        return None
+    for k in ('body', 'description'):
+        if isinstance(doc.get(k), str):
+            return doc[k]
+    return None
+
+
+def sent_body():
+    for cand in (data, os.path.join(state, 'notes_path'), os.path.join(state, 'last_payload')):
+        b = body_of(cand)
+        if b is not None:
+            return b
+    return 'body the stub provider received'
+
+
+def emit(code, obj):
+    if out:
+        open(out, 'w').write(json.dumps(obj) if not isinstance(obj, str) else obj)
+    sys.stdout.write(str(code))
+    sys.exit(0)
+
+
+if method == 'POST':
+    if data:
+        open(os.path.join(state, 'last_payload'), 'w').write(open(data).read())
+    emit(scen.get('post_code', '201'), {'id': 7})
+
+body = sent_body()
+echo = {
+    'id': 7, 'tag_name': tag, 'tagName': tag, 'name': tag, 'title': tag,
+    'body': body, 'description': body,
+    'draft': False, 'prerelease': True, 'preRelease': True,
+}
+
+
+def merged(over):
+    o = dict(echo)
+    o.update(over or {})
+    return o
+
+
+# a provider may answer the FIRST by-tag read differently from later ones (GitVerse: the pre-create probe
+# 404s while the read-back after the create sees the object).
+COUNTER = os.path.join(state, 'read_count')
+try:
+    n = int(open(COUNTER).read().strip() or 0)
+except Exception:
+    n = 0
+n += 1
+open(COUNTER, 'w').write(str(n))
+
+if '/release/' in url and url.rstrip('/').rsplit('/', 1)[-1].isdigit():
+    emit(scen.get('detail_code', '200'), merged(scen.get('detail_body')))
+if 'page=' in url or 'per_page=' in url:
+    emit(scen.get('list_code', '200'), scen.get('list_body', []))
+if '/releases' not in url:
+    repo = {'full_name': 'acme/thing', 'has_releases': True}
+    repo.update(scen.get('repo_body') or {})
+    emit(scen.get('repo_code', '200'), repo)
+if '/releases/tags/' in url and n == 1 and 'first_read_code' in scen:
+    emit(scen['first_read_code'], merged(scen.get('first_read_body')))
+emit(scen.get('read_code', '200'), merged(scen.get('read_body')))
+STUBCURL
+cat >"$STUBROOT/bin/gh" <<'STUBGH'
+#!/usr/bin/env bash
+# stub `gh`: records the notes file it was handed, then exits as the case says (0 = "gh says success").
+prev=""
+for a in "$@"; do
+    [ "$prev" = "--notes-file" ] && printf '%s' "$a" >"$STUB_STATE/notes_path"
+    prev="$a"
+done
+exit "${STUB_GH_EXIT:-0}"
+STUBGH
+chmod +x "$STUBROOT/bin/curl" "$STUBROOT/bin/gh"
+
+rbfix() { # dir TARGET-row -> a fixture with exactly that one target
+    # NOTE the name: mkfix's own loop assigns to a variable called `row` WITHOUT declaring it local, so bash's
+    # dynamic scoping would overwrite a caller variable of that name (measured: the target row silently became
+    # the last platform mkfix wrote). `target_row` is not a name mkfix touches.
+    local d="$1" target_row="$2"
+    rm -rf "$d"; mkfix "$d" "$RBTAG"
+    printf 'TAG_PREFIX=helixconstitution-v\nCHANGELOG=CHANGELOG.md\nTARGET=%s\n' "$target_row" >"$d/config/release.conf"
+    ( cd "$d" && git add -A && git commit -qm cfg ) >/dev/null 2>&1
+}
+rbrun() { # fixture scenario-json [gh exit] -> the engine's output
+    local fix="$1" sc="$2" ghrc="${3:-1}"
+    printf '%s' "$sc" >"$STUBROOT/state/scenario.json"
+    rm -f "$STUBROOT/state/read_count" "$STUBROOT/state/notes_path" "$STUBROOT/state/last_payload"
+    ( cd "$fix" && PATH="$STUBROOT/bin:$PATH" STUB_STATE="$STUBROOT/state" \
+        STUB_SCENARIO="$STUBROOT/state/scenario.json" STUB_TAG="$RBTAG" STUB_TOKEN=fake-token \
+        STUB_GH_TOKEN=fake-token STUB_GH_EXIT="$ghrc" \
+        bash scripts/release/release_all.sh --publish-only --yes 2>&1 )
+}
+
+RBG="$W/rb-gh"; rbfix "$RBG" 'github|https://api.stub.invalid|acme/thing|STUB_GH_TOKEN'
+
+# a matching read-back is the ONLY way to PASS
+out="$(rbrun "$RBG" '{}' 1)"
+case "$out" in
+    *"github:acme/thing: PASS"*"read back: tag, not-a-draft"*) ok "github: a matching read-back is what earns PASS (and the detail names what was read)" ;;
+    *) bad "github: a matching read-back did not produce a verified PASS: $(printf '%s' "$out" | grep -c 'github:') line(s)" ;;
+esac
+
+# THE case: a DRAFT is invisible to users, so a create that produced one is NOT a release
+out="$(rbrun "$RBG" '{"read_body":{"draft":true}}' 1)"
+case "$out" in
+    *"github:acme/thing: FAIL"*DRAFT*) ok "github: a DRAFT is caught and refused (it is invisible to users)" ;;
+    *"github:acme/thing: PASS"*) bad "github: a DRAFT reported PASS — a draft is not a published release" ;;
+    *) bad "github: a DRAFT was not refused" ;;
+esac
+
+# a release created at a DIFFERENT tag is a different release
+out="$(rbrun "$RBG" '{"read_body":{"tag_name":"helixconstitution-v99.9","tagName":"helixconstitution-v99.9"}}' 1)"
+case "$out" in
+    *"github:acme/thing: FAIL"*"tag mismatch"*) ok "github: a release at the WRONG tag is caught and refused" ;;
+    *) bad "github: a wrong-tag read-back was not refused" ;;
+esac
+
+# a body the provider dropped means what was published is not what was written
+out="$(rbrun "$RBG" '{"read_body":{"body":"","description":""}}' 1)"
+case "$out" in
+    *"github:acme/thing: FAIL"*"body is EMPTY"*) ok "github: an EMPTY body on an accepted create is caught and refused" ;;
+    *) bad "github: an empty read-back body was not refused" ;;
+esac
+
+out="$(rbrun "$RBG" '{"read_body":{"body":"one line","description":"one line"}}' 1)"
+case "$out" in
+    *"github:acme/thing: FAIL"*"body length is off"*) ok "github: a body far shorter than what was sent is caught and refused" ;;
+    *) bad "github: a truncated read-back body was not refused" ;;
+esac
+
+# a read-back that CANNOT be performed is UNCONFIRMED — never PASS, and never a fabricated detail
+out="$(rbrun "$RBG" '{"read_code":500}' 1)"
+case "$out" in
+    *"github:acme/thing: UNCONFIRMED"*) ok "github: an unperformable read-back reports UNCONFIRMED, not PASS" ;;
+    *"github:acme/thing: PASS"*) bad "github: an unperformable read-back invented a PASS" ;;
+    *) bad "github: an unperformable read-back produced no verdict" ;;
+esac
+case "$out" in
+    *"unconfirmed: 1"*) ok "the run summary counts UNCONFIRMED separately from published" ;;
+    *) bad "the run summary does not distinguish UNCONFIRMED (it looks like a plain success)" ;;
+esac
+case "$out" in
+    *"NOT PROVEN PUBLISHED on 1 platform(s): github:acme/thing"*) ok "the summary NAMES the unconfirmed platform instead of implying it was published" ;;
+    *) bad "the summary does not name the unconfirmed platform" ;;
+esac
+
+# the create was accepted but nothing is readable at the tag: the create produced nothing
+out="$(rbrun "$RBG" '{"read_code":404}' 1)"
+case "$out" in
+    *"github:acme/thing: FAIL"*"no release is readable"*) ok "github: a create whose release is ABSENT on read-back is a FAIL, not a PASS" ;;
+    *) bad "github: an absent release after a successful create was not a FAIL" ;;
+esac
+
+# a GitHub DRAFT is invisible to the by-tag read, so the 404 must NOT be read as "absent": the draft is found
+# on the release list and refused as a draft
+out="$(rbrun "$RBG" '{"read_code":404,"list_body":[{"tag_name":"helixconstitution-v73.5","draft":true,"body":"sent body"}]}' 1)"
+case "$out" in
+    *"github:acme/thing: FAIL"*DRAFT*) ok "github: a DRAFT hidden from the by-tag read is still found (via the release list) and refused" ;;
+    *) bad "github: a draft invisible to the by-tag read was reported as a plain success or a plain absence" ;;
+esac
+
+# ---- the `gh` leg: exit 0 is a claim too (this is the exact defect the release preflight found) ----
+out="$(rbrun "$RBG" '{}' 0)"
+case "$out" in
+    *"github:acme/thing: PASS (gh) read back:"*) ok "github/gh: a successful gh create is PASSED only after a read-back" ;;
+    *) bad "github/gh: the gh leg did not read the release back" ;;
+esac
+out="$(rbrun "$RBG" '{"read_body":{"draft":true}}' 0)"
+case "$out" in
+    *"github:acme/thing: FAIL (gh)"*DRAFT*) ok "github/gh: gh exiting 0 on a DRAFT is refused (exit status alone is no longer a PASS)" ;;
+    *"github:acme/thing: PASS (gh)"*) bad "github/gh: gh exited 0 on a DRAFT and the engine reported PASS (the original defect)" ;;
+    *) bad "github/gh: a draft created through gh was not refused" ;;
+esac
+
+# ---- gitlab: no pre-release flag to check, and the description is the body ----
+RBL="$W/rb-gl"; rbfix "$RBL" 'gitlab|https://api.stub.invalid|acme/thing|STUB_TOKEN'
+out="$(rbrun "$RBL" '{"read_body":{"description":""}}' 1)"
+case "$out" in
+    *"gitlab:acme/thing: FAIL"*"body is EMPTY"*) ok "gitlab: an empty description on an accepted create is caught and refused" ;;
+    *) bad "gitlab: an empty read-back description was not refused" ;;
+esac
+out="$(rbrun "$RBL" '{"read_code":404}' 1)"
+case "$out" in
+    *"gitlab:acme/thing: FAIL"*"no release is readable"*) ok "gitlab: an absent release after a successful create is a FAIL" ;;
+    *) bad "gitlab: an absent release was not a FAIL" ;;
+esac
+out="$(rbrun "$RBL" '{}' 1)"
+case "$out" in
+    *"gitlab:acme/thing: PASS"*"read back: tag, body"*) ok "gitlab: a matching read-back is PASSED (no pre-release claim is made or checked)" ;;
+    *) bad "gitlab: a matching read-back did not PASS" ;;
+esac
+
+# ---- Gitea family (codeberg/m3w) ----
+RBC="$W/rb-cb"; rbfix "$RBC" 'codeberg|https://cb.stub.invalid|acme/thing|STUB_TOKEN'
+out="$(rbrun "$RBC" '{"read_body":{"draft":true}}' 1)"
+case "$out" in
+    *"codeberg: FAIL"*DRAFT*) ok "codeberg: a DRAFT is caught and refused" ;;
+    *) bad "codeberg: a draft was not refused" ;;
+esac
+# a repository whose Releases unit is off answers 404 for every /releases URL: that is a configuration fact,
+# not a proven absence, so it must be UNCONFIRMED rather than a false FAIL (§11.4.201(1))
+out="$(rbrun "$RBC" '{"read_code":404,"repo_body":{"has_releases":false}}' 1)"
+case "$out" in
+    *"codeberg: UNCONFIRMED"*"has_releases=false"*) ok "codeberg: releases disabled is UNCONFIRMED, never a proven absence and never a PASS" ;;
+    *) bad "codeberg: a disabled Releases unit was not reported honestly" ;;
+esac
+out="$(rbrun "$RBC" '{"read_code":404,"repo_body":{"has_releases":true}}' 1)"
+case "$out" in
+    *"codeberg: FAIL"*"no release is readable"*) ok "codeberg: with releases enabled, an absent release after a create is a FAIL" ;;
+    *) bad "codeberg: an absent release was not a FAIL" ;;
+esac
+
+# ---- GitVerse: its release LIST 404s for a real repository (measured), so absence cannot be proven ----
+RBV="$W/rb-gv"; rbfix "$RBV" 'gitverse|https://api.stub.invalid|acme/thing|STUB_TOKEN'
+out="$(rbrun "$RBV" '{"first_read_code":404,"read_code":404,"list_code":404}' 1)"
+case "$out" in
+    *"gitverse:acme/thing: UNCONFIRMED"*"cannot be told apart"*) ok "gitverse: the measured ambiguity is UNCONFIRMED, not PASS and not a guessed absence" ;;
+    *) bad "gitverse: the ambiguous read-back was not reported honestly" ;;
+esac
+out="$(rbrun "$RBV" '{"first_read_code":404,"read_body":{"prerelease":false,"preRelease":false}}' 1)"
+case "$out" in
+    *"gitverse:acme/thing: FAIL"*"pre-release flag mismatch"*) ok "gitverse: a release whose pre-release flag contradicts the class is refused" ;;
+    *) bad "gitverse: a pre-release flag mismatch was not caught" ;;
+esac
+out="$(rbrun "$RBV" '{"first_read_code":404}' 1)"
+case "$out" in
+    *"gitverse:acme/thing: PASS"*"pre-release flag"*) ok "gitverse: a matching read-back is PASSED (the pre-create probe 404 is not mistaken for the read-back)" ;;
+    *) bad "gitverse: a matching read-back did not PASS" ;;
+esac
+
+# ---- Gitee: its release READ endpoints are unmeasured here, so it says so rather than guessing ----
+RBGEE="$W/rb-gee"; rbfix "$RBGEE" 'gitee|https://api.stub.invalid|acme/thing|STUB_TOKEN'
+out="$(rbrun "$RBGEE" '{"read_code":404,"list_code":404}' 1)"
+case "$out" in
+    *"gitee:acme/thing: UNCONFIRMED"*unmeasured*) ok "gitee: an unmeasured read endpoint is reported UNCONFIRMED, naming the reason" ;;
+    *) bad "gitee: an unmeasured read endpoint was reported as a verdict it had not earned" ;;
+esac
+out="$(rbrun "$RBGEE" '{"read_body":{"body":""}}' 1)"
+case "$out" in
+    *"gitee:acme/thing: FAIL"*"body is EMPTY"*) ok "gitee: an empty body on an accepted create is caught and refused" ;;
+    *) bad "gitee: an empty read-back body was not refused" ;;
+esac
+
+# ---- GitFlic: no get-by-tag; the paged list carries no description ----
+RBF="$W/rb-gf"; rbfix "$RBF" 'gitflic|https://api.stub.invalid|acme/thing|STUB_TOKEN'
+GFLIST='{"_embedded":{"releaseTagModelList":[{"id":7,"tagName":"helixconstitution-v73.5","preRelease":true}]},"page":{"number":0,"totalPages":1}}'
+out="$(rbrun "$RBF" "{\"list_body\":$GFLIST}" 1)"
+case "$out" in
+    *"gitflic:acme/thing: PASS"*"read back: tag"*"body"*) ok "gitflic: the paged list finds the release and the by-id read verifies the body" ;;
+    *) bad "gitflic: a found release was not verified" ;;
+esac
+out="$(rbrun "$RBF" "{\"list_body\":$GFLIST,\"detail_code\":404}" 1)"
+case "$out" in
+    *"gitflic:acme/thing: UNCONFIRMED"*"NOT verifiable: body"*) ok "gitflic: an unreadable description is UNCONFIRMED (existence/tag/flag verified, body stated unverified)" ;;
+    *) bad "gitflic: an unreadable description was given a verdict it had not earned" ;;
+esac
+out="$(rbrun "$RBF" '{"list_body":{"_embedded":{"releaseTagModelList":[]},"page":{"number":0,"totalPages":1}}}' 1)"
+case "$out" in
+    *"gitflic:acme/thing: FAIL"*"no release for tag"*) ok "gitflic: a create whose release is absent from the paged list is a FAIL" ;;
+    *) bad "gitflic: an absent release was not a FAIL" ;;
+esac
+
+# a page CAP is not absence: GitFlic rate-limits to 500 requests/hour, so the 20-page bound exists on purpose and
+# hitting it proves nothing about absence (§11.4.201(1) — a false FAIL is as much a bluff as a false PASS)
+out="$(rbrun "$RBF" '{"list_body":{"_embedded":{"releaseTagModelList":[]},"page":{"number":0,"totalPages":99}}}' 1)"
+case "$out" in
+    *"gitflic:acme/thing: UNCONFIRMED"*"paged to the 20-page cap"*) ok "gitflic: hitting the page cap is UNCONFIRMED, not a claimed absence" ;;
+    *) bad "gitflic: the page cap was read as a proven absence" ;;
+esac
+
+# ---- a dry run must never read anything back (the write gate is untouched) ----
+outPAD="$(cd "$F7" && PATH="$STUBROOT/bin:$PATH" STUB_STATE="$STUBROOT/state" STUB_SCENARIO="$STUBROOT/state/scenario.json" STUB_TAG="$RBTAG" bash scripts/release/release_all.sh --platforms github 2>&1)"
+case "$outPAD" in
+    *"read back"*) bad "a DRY RUN performed a read-back (a dry run must contact nothing)" ;;
+    *) ok "a dry run performs no read-back (every write and every confirmation stays gated on --yes)" ;;
+esac
+
+# ---- paired mutation (§1.1): a publisher that reports PASS on the create status ALONE must be caught ----
+FMP="$W/rb-mutant"; rbfix "$FMP" 'github|https://api.stub.invalid|acme/thing|STUB_GH_TOKEN'
+MUTP_RC=0
+python3 - "$FMP/scripts/release/release_all.sh" <<'PY' 2>/dev/null || MUTP_RC=$?
+import sys
+p = sys.argv[1]
+s = open(p).read()
+old = """            201|200) RB_FETCHED=0
+                     rb_fetch_github \"$base\" \"$slot\" \"$tok\"
+                     [ \"$RB_FETCHED\" -eq 1 ] && read_back github \"$RUN_TMP/rb.json\" \"$RUN_TMP\"/gh_payload.json json
+                     rec \"github:$slot\" \"$RB_VERDICT\" \"(REST) $RB_DETAIL\" ;;"""
+# the pre-fix shape: PASS on the create's own status, with the read-back gone
+new = """            201|200) rec \"github:$slot\" PASS \"(REST)\" ;;"""
+if old not in s:
+    sys.exit(9)
+open(p, 'w').write(s.replace(old, new, 1))
+PY
+if [ "$MUTP_RC" -eq 0 ]; then
+    out="$(rbrun "$FMP" '{"read_body":{"draft":true}}' 1)"
+    case "$out" in
+        *"github:acme/thing: PASS"*) ok "mutant killed: with the read-back removed the DRAFT reports PASS again, which the case above rejects" ;;
+        *) bad "mutant NOT killed: the pre-fix publisher did not reproduce the defect" ;;
+    esac
+else
+    bad "could not apply the read-back mutation (anchor moved) — read-back adequacy is UNCONFIRMED"
+fi
+
 # ---- the per-project shim (scripts/release.sh) and the confirmation gate ----
 F7="$W/f7"; mkfix "$F7" "helixconstitution-v73.5"
 ln -sf release/release_all.sh "$F7/scripts/release.sh"

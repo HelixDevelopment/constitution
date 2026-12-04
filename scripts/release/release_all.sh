@@ -43,13 +43,25 @@
 #
 # Inputs:   the git work tree of the project it is invoked in; an optional config/release.conf;
 #           ~/api_keys.sh (tokens read by VARIABLE NAME only, never printed)
-# Outputs:  one PASS/SKIP/FAIL line per platform; an evidence report at docs/qa/releases/<tag>.md
+# Outputs:  one PASS/SKIP/UNCONFIRMED/FAIL line per platform, then the run summary
+#             PASS         the release was created AND read back: present at the tag, tag matches, not a draft,
+#                          body present and the length sent, pre-release flag as the class says (where the
+#                          provider has the flag)
+#             SKIP         nothing was attempted or nothing needed doing (token absent, already exists); never a
+#                          failure
+#             UNCONFIRMED  the create was ACCEPTED but the provider could not be read back, so publication there
+#                          is NOT proven — never reported as PASS (§11.4.6)
+#             FAIL         the provider refused, or the read-back contradicted the claim
+#           an evidence report at docs/qa/releases/<tag>.md
 # Side-effects: commits, pushes to every upstream, creates and pushes a tag, creates platform releases,
-#           commits the next-cycle changelog entry. A dry run does NONE of these.
+#           commits the next-cycle changelog entry. A dry run does NONE of these and reads nothing back.
 # Exit:     0 complete (or a clean dry run) · 1 aborted or partially published · 2 usage/environment error
+#           An UNCONFIRMED platform does not fail the run (the tag IS published and nothing was refused): it is
+#           named in the summary as NOT PROVEN PUBLISHED instead.
 # Dependencies: git, curl, python3; gh optional (GitHub falls back to REST). GitLab always uses REST.
 # Cross-references: docs/scripts/release_all.md, §11.4.151, §11.4.230(F), §11.4.290, §11.4.299, §2.1,
-#           §11.4.10, §11.4.18, §11.4.224, §1.1
+#           §11.4.10, §11.4.18, §11.4.224, §11.4.201(2) (a false-negative PASS is a bluff: this is why every
+#           create is read back), §11.4.6, scripts/forge/providers/*.sh (the measured read endpoints), §1.1
 set -uo pipefail
 
 # ---------------------------------------------------------------- self-resolution (symlink-safe)
@@ -590,6 +602,364 @@ _Release notes truncated at ${limit} characters. The full entry is in \`$CHANGEL
     printf '%s (%s) — released %s\n\n%s\n' "$TAG" "$CLASS" "$(date -u +%Y-%m-%d)" "$body" >"$NOTES"
 }
 
+# ---------------------------------------------------------------- publish READ-BACK
+# A successful create is a CLAIM, not proof. `gh release create` exits 0, and every REST/GitLab/Gitea/
+# GitFlic/GitVerse/Gitee path answers 200/201, for a release that is a DRAFT (invisible to every reader),
+# for one created at a DIFFERENT tag, and for one whose body the provider silently dropped. Reporting PASS
+# on the status alone is exactly the success-without-confirmation bluff §11.4 / §11.4.1 forbid, so every
+# create is READ BACK and compared with what was claimed (§11.4.201(2): a false-negative PASS is a bluff):
+#
+#   * the release is readable at the tag that was just created (absent ⇒ FAIL, the create produced nothing);
+#   * its tag matches EXACTLY (a different tag is a different release);
+#   * it is NOT a draft (a draft is not released, whatever the status code said);
+#   * its body is non-empty and within a tolerant band of what was sent (a provider that ate the body, or
+#     replaced it, published something we did not write);
+#   * where the provider carries the flag, its pre-release flag matches the release class.
+#
+# When the read-back cannot be PERFORMED — endpoint absent, provider ambiguous, response unparseable, the
+# provider reports no such field — the verdict is UNCONFIRMED, never PASS: absence of proof is not proof
+# (§11.4.6), and an invented PASS here is the very defect this block exists to remove.
+#
+# The endpoints are the ones already measured by this repository in scripts/forge/providers/*.sh (same APIs,
+# same project), reused rather than re-derived; that file is also where the GitHub draft-invisibility fact
+# comes from. Bounded, opt-in retries exist because a provider may need a moment before a freshly created
+# object is readable: one read would turn propagation lag into a false FAIL (§11.4.201(1)).
+RB_TRIES="${RELEASE_READBACK_TRIES:-2}"; case "$RB_TRIES" in ''|*[!0-9]*|0) RB_TRIES=2 ;; esac
+RB_DELAY="${RELEASE_READBACK_DELAY:-1}"; case "$RB_DELAY" in ''|*[!0-9]*) RB_DELAY=1 ;; esac
+RB_VERDICT=""     # PASS | FAIL | UNCONFIRMED, set by read_back / the rb_fetch_* helpers
+RB_DETAIL=""      # the detail that travels with it
+RB_FETCHED=0       # 1 only when a release object is sitting in $RUN_TMP/rb.json ready to be judged
+RB_PRE=no          # yes | no | na — what the release class claims about the pre-release flag
+
+rb_curl() { # out-file url [curl args...] -> the HTTP status, or an empty string when no answer arrived
+    local out="$1" url="$2"; shift 2
+    curl -sS -o "$out" -w '%{http_code}' --max-time 30 "$@" "$url" 2>/dev/null
+}
+
+rb_get_json() { # out-file url [args...] -> the last HTTP status (retried only when NO answer arrived)
+    local out="$1" url="$2"; shift 2
+    local code="" i
+    for ((i = 1; i <= RB_TRIES; i++)); do
+        code="$(rb_curl "$out" "$url" "$@")"
+        [ -n "$code" ] && break
+        [ "$i" -lt "$RB_TRIES" ] && sleep "$RB_DELAY"
+    done
+    printf '%s' "$code"
+}
+
+read_back() { # provider readback-json payload-file payload-kind(json|text) -> RB_VERDICT/RB_DETAIL
+    local prov="$1" rbf="$2" pl="$3" kind="${4:-json}" out
+    RB_VERDICT=UNCONFIRMED; RB_DETAIL="the read-back was not performed"
+    if [ ! -s "$rbf" ]; then
+        RB_DETAIL="the read-back returned no response body, so nothing could be checked"
+        return 0
+    fi
+    out="$(python3 - "$prov" "$rbf" "$pl" "$kind" "$TAG" "$RB_PRE" <<'PY'
+import json, sys
+prov, rb_path, payload_path, kind, tag, pre = sys.argv[1:7]
+# field names per provider, taken from the measured provider contracts (scripts/forge/providers/*.sh):
+# (tag field, body field, draft field, pre-release field). None = the provider has no such field.
+FIELDS = {
+    'github':   ('tag_name', 'body',        'draft', 'prerelease'),
+    'gitea':    ('tag_name', 'body',        'draft', 'prerelease'),
+    'gitverse': ('tag_name', 'body',        'draft', 'prerelease'),
+    'gitee':    ('tag_name', 'body',        'draft', 'prerelease'),
+    'gitlab':   ('tag_name', 'description', None,    None),
+    'gitflic':  ('tagName',  'description', None,    'preRelease'),
+}
+tagf, bodyf, draftf, pref = FIELDS[prov]
+
+
+def load(path):
+    with open(path, 'rb') as fh:
+        return json.loads(fh.read().decode('utf-8', 'replace'))
+
+
+try:
+    rb = load(rb_path)
+except Exception:
+    sys.stdout.write('UNCONFIRMED\tthe read-back response is not JSON, so nothing in it can be checked')
+    raise SystemExit
+if not isinstance(rb, dict):
+    sys.stdout.write('UNCONFIRMED\tthe read-back response is not a release object')
+    raise SystemExit
+if tagf not in rb:
+    sys.stdout.write('UNCONFIRMED\tthe read-back response carries no release object '
+                     '(no %s field), so it can neither confirm nor refute the claim' % tagf)
+    raise SystemExit
+
+# How many bytes of body were actually SENT: the payload's own body field, or the notes file for the `gh`
+# leg. A body we cannot measure makes the length check unverifiable — it never silently passes.
+sent = None
+try:
+    if kind == 'text':
+        with open(payload_path, 'rb') as fh:
+            sent = len(fh.read())
+    else:
+        sent = len(load(payload_path).get(bodyf) or '')
+except Exception:
+    sent = None
+
+verified, unverified, fails = [], [], []
+
+got_tag = rb.get(tagf)
+if got_tag != tag:
+    fails.append('tag mismatch: sent %r, the provider reports %r' % (tag, got_tag))
+else:
+    verified.append('tag')
+
+if draftf:
+    draft = rb.get(draftf)
+    if draft is True:
+        fails.append('the release is a DRAFT — invisible to users until it is published, so it is not released')
+    elif draft is False:
+        verified.append('not-a-draft')
+    else:
+        unverified.append('draft state (no %s field in the response)' % draftf)
+
+body = rb.get(bodyf)
+if not isinstance(body, str):
+    unverified.append('body (no %s field in the response)' % bodyf)
+elif body.strip() == '':
+    fails.append('the release body is EMPTY — the release that was published is not the one that was sent')
+elif sent is not None and (len(body) < sent * 0.5 or len(body) > sent * 2 + 4096):
+    fails.append('body length is off: sent %d bytes, read back %d' % (sent, len(body)))
+elif sent is not None:
+    verified.append('body %d/%d bytes' % (len(body), sent))
+else:
+    unverified.append('body length (what was sent could not be measured)')
+
+if pref:
+    flag = rb.get(pref)
+    if pre == 'na':
+        unverified.append('pre-release flag (this provider has no such flag)')
+    elif flag is None:
+        unverified.append('pre-release flag (no %s field in the response)' % pref)
+    elif bool(flag) is not (pre == 'yes'):
+        fails.append('pre-release flag mismatch: the class is %s, the provider reports %s'
+                     % ('prerelease' if pre == 'yes' else 'release',
+                        'prerelease' if flag else 'release'))
+    else:
+        verified.append('pre-release flag')
+
+if fails:
+    sys.stdout.write('FAIL\t' + '; '.join(fails))
+elif unverified:
+    sys.stdout.write('UNCONFIRMED\tverified %s; NOT verifiable: %s'
+                     % (', '.join(verified) or 'nothing', ', '.join(unverified)))
+else:
+    sys.stdout.write('PASS\tread back: %s' % ', '.join(verified))
+PY
+)" || out=""
+    case "$out" in
+        PASS$'\t'*|FAIL$'\t'*|UNCONFIRMED$'\t'*)
+            RB_VERDICT="${out%%$'\t'*}"; RB_DETAIL="${out#*$'\t'}" ;;
+        *)
+            RB_VERDICT=UNCONFIRMED
+            RB_DETAIL="the read-back verdict could not be computed (the response is not a release object)" ;;
+    esac
+    return 0
+}
+
+# ---- per-provider read-back fetchers: they only FETCH (and decide whether fetching is possible at all);
+# the judging is read_back's job, so every provider is held to the same claims.
+rb_fetch_github() { # base slot token
+    local base="${1%/}" slot="$2" tok="$3" code lcode found
+    code="$(rb_get_json "$RUN_TMP/rb.json" "$base/repos/$slot/releases/tags/$TAG" \
+        -H "Authorization: Bearer $tok" -H 'Accept: application/vnd.github+json')"
+    case "$code" in
+        200) RB_FETCHED=1; return 0 ;;
+        404) ;;                                  # absent — or a DRAFT, which is invisible here
+        '')  RB_VERDICT=UNCONFIRMED; RB_DETAIL="the read-back GET got no HTTP answer (the create may have landed)"; return 0 ;;
+        *)   RB_VERDICT=UNCONFIRMED; RB_DETAIL="the read-back GET answered HTTP $code"; return 0 ;;
+    esac
+    # A DRAFT is invisible to GET /releases/tags/<tag> (measured: scripts/forge/providers/github.sh), so the
+    # 404 above is NOT proof of absence. Search the first page of the release list for a draft of THIS tag; a
+    # draft found becomes the object under test and the judge fails it for being a draft.
+    lcode="$(rb_get_json "$RUN_TMP/rb_list.json" "$base/repos/$slot/releases?per_page=100" \
+        -H "Authorization: Bearer $tok" -H 'Accept: application/vnd.github+json')"
+    if [ "$lcode" = 200 ]; then
+        found="$(python3 - "$RUN_TMP/rb_list.json" "$TAG" "$RUN_TMP/rb.json" <<'PY'
+import json, sys
+src, tag, dst = sys.argv[1], sys.argv[2], sys.argv[3]
+try:
+    items = json.load(open(src))
+except Exception:
+    raise SystemExit(0)
+if isinstance(items, list):
+    hit = next((it for it in items if isinstance(it, dict) and it.get('tag_name') == tag
+                and it.get('draft') is True), None)
+    if hit is not None:
+        json.dump(hit, open(dst, 'w'))
+        print('draft')
+PY
+)"
+        if [ "$found" = draft ]; then RB_FETCHED=1; return 0; fi
+        RB_VERDICT=FAIL
+        RB_DETAIL="the create succeeded, but no release is readable at releases/tags/$TAG (HTTP 404) and no draft of that tag is on the first page of the release list — the create did not produce a readable release"
+        return 0
+    fi
+    RB_VERDICT=UNCONFIRMED
+    RB_DETAIL="the by-tag read-back answered HTTP 404 (where a GitHub DRAFT is invisible) and the release list answered HTTP ${lcode:-no answer}, so absence could not be proven"
+    return 0
+}
+
+rb_fetch_gitlab() { # base encoded-project token
+    local code
+    code="$(rb_get_json "$RUN_TMP/rb.json" "${1%/}/api/v4/projects/$2/releases/$TAG" -H "PRIVATE-TOKEN: $3")"
+    case "$code" in
+        200) RB_FETCHED=1 ;;
+        404) RB_VERDICT=FAIL; RB_DETAIL="the create succeeded, but no release is readable at projects/$2/releases/$TAG (HTTP 404)" ;;
+        '')  RB_VERDICT=UNCONFIRMED; RB_DETAIL="the read-back GET got no HTTP answer (the create may have landed)" ;;
+        *)   RB_VERDICT=UNCONFIRMED; RB_DETAIL="the read-back GET answered HTTP $code" ;;
+    esac
+    return 0
+}
+
+rb_fetch_gitea() { # base slot token
+    local code rcode
+    code="$(rb_get_json "$RUN_TMP/rb.json" "${1%/}/api/v1/repos/$2/releases/tags/$TAG" -H "Authorization: token $3")"
+    case "$code" in
+        200) RB_FETCHED=1 ;;
+        404) # Gitea/Forgejo answers 404 for EVERY /releases URL while the repository's Releases unit is off
+             # (Codeberg ships it off), which is a configuration fact — not a proven absence (§11.4.201(1)).
+             rcode="$(rb_get_json "$RUN_TMP/rb_repo.json" "${1%/}/api/v1/repos/$2" -H "Authorization: token $3")"
+             if [ "$rcode" = 200 ] && grep -q '"has_releases"[[:space:]]*:[[:space:]]*false' "$RUN_TMP/rb_repo.json"; then
+                 RB_VERDICT=UNCONFIRMED
+                 RB_DETAIL="the repository reports has_releases=false, so no release can be read back (the create returned a success status anyway)"
+             else
+                 RB_VERDICT=FAIL
+                 RB_DETAIL="the create succeeded, but no release is readable at releases/tags/$TAG (HTTP 404)"
+             fi ;;
+        '')  RB_VERDICT=UNCONFIRMED; RB_DETAIL="the read-back GET got no HTTP answer (the create may have landed)" ;;
+        *)   RB_VERDICT=UNCONFIRMED; RB_DETAIL="the read-back GET answered HTTP $code" ;;
+    esac
+    return 0
+}
+
+rb_fetch_gitverse() { # base slot token
+    local acc='application/vnd.gitverse.object+json;version=1' code lcode
+    code="$(rb_get_json "$RUN_TMP/rb.json" "${1%/}/repos/$2/releases/tags/$TAG" \
+        -H "Authorization: Bearer $3" -H "Accept: $acc")"
+    case "$code" in
+        200) RB_FETCHED=1; return 0 ;;
+        404) ;;
+        '')  RB_VERDICT=UNCONFIRMED; RB_DETAIL="the read-back GET got no HTTP answer (the create may have landed)"; return 0 ;;
+        *)   RB_VERDICT=UNCONFIRMED; RB_DETAIL="the read-back GET answered HTTP $code"; return 0 ;;
+    esac
+    lcode="$(rb_get_json "$RUN_TMP/rb_list.json" "${1%/}/repos/$2/releases?per_page=1" \
+        -H "Authorization: Bearer $3" -H "Accept: $acc")"
+    case "$lcode" in
+        200) RB_VERDICT=FAIL
+             RB_DETAIL="the create succeeded, but no release is readable at releases/tags/$TAG (HTTP 404) while the release list IS readable — the release is absent" ;;
+        404) RB_VERDICT=UNCONFIRMED
+             RB_DETAIL="GitVerse answers 404 for the by-tag read AND for the release list (measured ambiguity: that state cannot be told apart from 'no release yet'), so the create could not be confirmed" ;;
+        *)   RB_VERDICT=UNCONFIRMED; RB_DETAIL="the release list answered HTTP ${lcode:-no answer}, so absence could not be proven" ;;
+    esac
+    return 0
+}
+
+rb_fetch_gitee() { # base slot token
+    # Gitee is Gitea-shaped but authenticates with a query parameter. Its release READ endpoints are NOT
+    # measured by this project, so a read-back that cannot be performed is reported UNCONFIRMED — a guess
+    # about what a 404 there means would be exactly the invention this block forbids.
+    local q="access_token=$3" code lcode
+    code="$(rb_get_json "$RUN_TMP/rb.json" "${1%/}/repos/$2/releases/tags/$TAG?$q")"
+    case "$code" in
+        200) RB_FETCHED=1; return 0 ;;
+        404) ;;
+        '')  RB_VERDICT=UNCONFIRMED; RB_DETAIL="the read-back GET got no HTTP answer (the create may have landed)"; return 0 ;;
+        *)   RB_VERDICT=UNCONFIRMED; RB_DETAIL="the read-back GET answered HTTP $code"; return 0 ;;
+    esac
+    lcode="$(rb_get_json "$RUN_TMP/rb_list.json" "${1%/}/repos/$2/releases?per_page=1&$q")"
+    case "$lcode" in
+        200) RB_VERDICT=FAIL
+             RB_DETAIL="the create succeeded, but no release is readable at releases/tags/$TAG (HTTP 404) while the release list IS readable — the release is absent" ;;
+        *)   RB_VERDICT=UNCONFIRMED
+             RB_DETAIL="Gitee's release read endpoints are unmeasured in this project: the create was accepted, but neither read path answered 200, so publication could not be confirmed" ;;
+    esac
+    return 0
+}
+
+rb_fetch_gitflic() { # base slot token
+    # GitFlic has NO get-by-tag: the release list is paged through and matched on tagName (measured:
+    # scripts/forge/providers/gitflic.sh, whose page cap is reused here — gitflic.ru allows 500 requests/hour).
+    local base="${1%/}" slot="$2" tok="$3" p code found id capped=0
+    for ((p = 0; p < 20; p++)); do
+        code="$(rb_get_json "$RUN_TMP/rb_page.json" "$base/project/$slot/release?page=$p&size=50" \
+            -H "Authorization: token $tok")"
+        [ "$code" = 200 ] || break
+        found="$(python3 - "$RUN_TMP/rb_page.json" "$TAG" "$RUN_TMP/rb.json" <<'PY'
+import json, sys
+src, tag, dst = sys.argv[1], sys.argv[2], sys.argv[3]
+try:
+    doc = json.load(open(src))
+except Exception:
+    raise SystemExit(0)
+rows = ((doc.get('_embedded') or {}).get('releaseTagModelList')) or []
+hit = next((r for r in rows if isinstance(r, dict) and r.get('tagName') == tag), None)
+if hit is not None:
+    json.dump(hit, open(dst, 'w'))
+    print('found')
+    raise SystemExit
+page = doc.get('page') or {}
+num, total = page.get('number'), page.get('totalPages')
+if isinstance(num, int) and isinstance(total, int) and num + 1 >= total:
+    print('last')
+PY
+)"
+        case "$found" in
+            found) RB_FETCHED=1; break ;;
+            last)  capped=0; break ;;
+            *)     [ "$p" -lt 19 ] && capped=1 ;;
+        esac
+    done
+    if [ "$RB_FETCHED" -eq 0 ]; then
+        if [ "$capped" -eq 1 ]; then
+            # Hitting the page cap is NOT absence (gitflic.ru allows 500 requests/hour, so the cap exists on
+            # purpose). This is the same distinction scripts/forge/providers/gitflic.sh draws with
+            # readback_page_cap — never a proven absence (§11.4.201(1)).
+            RB_VERDICT=UNCONFIRMED
+            RB_DETAIL="the release list was paged to the 20-page cap without a match for tag $TAG, so absence could not be proven"
+            return 0
+        fi
+        case "$code" in
+            200) RB_VERDICT=FAIL
+                 RB_DETAIL="the create succeeded, but no release for tag $TAG appears in GitFlic's paged release list" ;;
+            '')  RB_VERDICT=UNCONFIRMED; RB_DETAIL="the read-back list request got no HTTP answer (the create may have landed)" ;;
+            404) RB_VERDICT=UNCONFIRMED; RB_DETAIL="GitFlic answered 404 for its paged release list (endpoint assumption unmeasured), so the create could not be confirmed" ;;
+            *)   RB_VERDICT=UNCONFIRMED; RB_DETAIL="the read-back list answered HTTP $code" ;;
+        esac
+        return 0
+    fi
+    # The list row carries no description, so fetch the full object by id: without it the body claim stays
+    # UNVERIFIED, which read_back reports as UNCONFIRMED rather than inventing a PASS.
+    id="$(python3 - "$RUN_TMP/rb.json" <<'PY'
+import json, sys
+v = json.load(open(sys.argv[1])).get('id')
+print(v if isinstance(v, int) or (isinstance(v, str) and v.isdigit()) else '')
+PY
+)"
+    if [ -n "$id" ]; then
+        case "$id" in *[!0-9]*) id="" ;; esac
+    fi
+    if [ -n "$id" ]; then
+        code="$(rb_get_json "$RUN_TMP/rb_detail.json" "$base/project/$slot/release/$id" -H "Authorization: token $tok")"
+        if [ "$code" = 200 ] && python3 - "$RUN_TMP/rb_detail.json" <<'PY'
+import json, sys
+try:
+    doc = json.load(open(sys.argv[1]))
+except Exception:
+    raise SystemExit(1)
+raise SystemExit(0 if isinstance(doc, dict) and isinstance(doc.get('description'), str) else 1)
+PY
+        then
+            cp "$RUN_TMP/rb_detail.json" "$RUN_TMP/rb.json"
+        fi
+    fi
+    return 0
+}
+
 # ---------------------------------------------------------------- GitHub (gh, then REST fallback)
 publish_github() { # base slot tokenvar
     local base="${1:-https://api.github.com}" slot="$2" var="${3:-GITHUB_TOKEN_PR_WRITE}" tok used_gh=0
@@ -599,29 +969,38 @@ publish_github() { # base slot tokenvar
     [ -n "$tok" ] || { rec "github:$slot" SKIP "GITHUB_TOKEN_PR_WRITE/GITHUB_TOKEN absent"; return; }
     if [ "$DO_IT" -eq 1 ]; then
         make_notes
+        RB_PRE=no; [ "$CLASS" = prerelease ] && RB_PRE=yes
         if command -v gh >/dev/null; then
             if GH_TOKEN="$tok" gh release create "$TAG" --repo "$slot" --title "$TAG" \
                    --notes-file "$NOTES" $( [ "$CLASS" = prerelease ] && printf '%s' '--prerelease' ) \
                    >"$RUN_TMP"/gh_release.log 2>&1; then
-                rec "github:$slot" PASS "(gh)"; return
+                # `gh` exiting 0 is a CLAIM: a DRAFT, a release at a different tag and a release whose body it
+                # dropped all exit 0. Read the release back and report what the API actually says.
+                RB_FETCHED=0
+                rb_fetch_github "$base" "$slot" "$tok"
+                [ "$RB_FETCHED" -eq 1 ] && read_back github "$RUN_TMP/rb.json" "$NOTES" text
+                rec "github:$slot" "$RB_VERDICT" "(gh) $RB_DETAIL"
+                return
             fi
             used_gh=1
         fi
         # REST fallback — same act, same result, no CLI dependency (§11.4.27 no-fake: it is the real API)
-        local code body
-        body="$(python3 - "$TAG" "$NOTES" "$CLASS" <<'PY'
+        local code
+        python3 - "$TAG" "$NOTES" "$CLASS" >"$RUN_TMP"/gh_payload.json <<'PY'
 import json, sys
 tag, notes, cls = sys.argv[1], sys.argv[2], sys.argv[3]
 sys.stdout.write(json.dumps({"tag_name": tag, "name": tag, "body": open(notes).read(),
                   "prerelease": cls == 'prerelease', "draft": False}))
 PY
-)"
-        code="$(printf '%s' "$body" | curl -sS -L -o "$RUN_TMP"/gh_rest.json -w '%{http_code}' -X POST \
+        code="$(curl -sS -L -o "$RUN_TMP"/gh_rest.json -w '%{http_code}' -X POST \
             -H "Authorization: Bearer $tok" -H 'Accept: application/vnd.github+json' \
-            -H 'Content-Type: application/json' --data-binary @- \
+            -H 'Content-Type: application/json' --data-binary @"$RUN_TMP"/gh_payload.json \
             "${base%/}/repos/$slot/releases")"
         case "$code" in
-            201|200) rec "github:$slot" PASS "(REST)" ;;
+            201|200) RB_FETCHED=0
+                     rb_fetch_github "$base" "$slot" "$tok"
+                     [ "$RB_FETCHED" -eq 1 ] && read_back github "$RUN_TMP/rb.json" "$RUN_TMP"/gh_payload.json json
+                     rec "github:$slot" "$RB_VERDICT" "(REST) $RB_DETAIL" ;;
             422|409) if grep -qi 'already_exists' "$RUN_TMP"/gh_rest.json; then
                          rec "github:$slot" SKIP "already exists (HTTP $code) — idempotent re-run"
                      else
@@ -655,7 +1034,11 @@ PY
             --data-binary @"$RUN_TMP"/gl_payload.json \
             "${base%/}/api/v4/projects/$enc/releases")"
         case "$code" in
-            201|200) rec "gitlab:$slot" PASS "(HTTP $code)" ;;
+            201|200) # GitLab releases carry NO pre-release flag, so that part of the claim is not made here
+                     RB_PRE=na; RB_FETCHED=0
+                     rb_fetch_gitlab "$base" "$enc" "$tok"
+                     [ "$RB_FETCHED" -eq 1 ] && read_back gitlab "$RUN_TMP/rb.json" "$RUN_TMP"/gl_payload.json json
+                     rec "gitlab:$slot" "$RB_VERDICT" "$RB_DETAIL" ;;
             409)     rec "gitlab:$slot" SKIP "already exists (409)" ;;
             400)     if grep -qi 'already exists' "$RUN_TMP"/gl_resp.json; then
                          rec "gitlab:$slot" SKIP "already exists (400)"
@@ -691,7 +1074,11 @@ PY
             -H "Authorization: token $tok" -H 'Content-Type: application/json' \
             --data-binary @"$RUN_TMP"/gitea_payload.json "$base/api/v1/repos/$slot/releases")"
         case "$code" in
-            201|200) rec "$name" PASS "(HTTP $code)" ;;
+            201|200) RB_PRE=no; [ "$CLASS" = prerelease ] && RB_PRE=yes
+                     RB_FETCHED=0
+                     rb_fetch_gitea "$base" "$slot" "$tok"
+                     [ "$RB_FETCHED" -eq 1 ] && read_back gitea "$RUN_TMP/rb.json" "$RUN_TMP"/gitea_payload.json json
+                     rec "$name" "$RB_VERDICT" "$RB_DETAIL" ;;
             409)     rec "$name" SKIP "already exists (409)" ;;
             403)     rec "$name" FAIL "HTTP 403: $(head -c 160 "$RUN_TMP"/gitea_resp.json | tr -d '\n')" ;;
             *)       rec "$name" FAIL "HTTP $code: $(head -c 160 "$RUN_TMP"/gitea_resp.json | tr -d '\n')" ;;
@@ -727,7 +1114,11 @@ PY
             --data-binary @"$RUN_TMP"/gitflic_payload.json \
             "${base%/}/project/$slot/release")"
         case "$code" in
-            200|201) rec "gitflic:$slot" PASS "(HTTP $code)" ;;
+            200|201) RB_PRE=no; [ "$CLASS" = prerelease ] && RB_PRE=yes
+                     RB_FETCHED=0
+                     rb_fetch_gitflic "$base" "$slot" "$tok"
+                     [ "$RB_FETCHED" -eq 1 ] && read_back gitflic "$RUN_TMP/rb.json" "$RUN_TMP"/gitflic_payload.json json
+                     rec "gitflic:$slot" "$RB_VERDICT" "$RB_DETAIL" ;;
             422|409|500) if grep -qi 'already\|exist\|duplicate' "$RUN_TMP"/gitflic_release.json; then
                              rec "gitflic:$slot" SKIP "already exists (HTTP $code)"
                          else
@@ -784,7 +1175,11 @@ PY
             -H "Authorization: Bearer $tok" -H "Accept: $acc" \
             -H 'Content-Type: application/json' --data-binary @"$RUN_TMP"/gitverse_payload.json "$url")"
         case "$code" in
-            200|201) rec "gitverse:$slot" PASS "(HTTP $code)" ;;
+            200|201) RB_PRE=no; [ "$CLASS" = prerelease ] && RB_PRE=yes
+                     RB_FETCHED=0
+                     rb_fetch_gitverse "$base" "$slot" "$tok"
+                     [ "$RB_FETCHED" -eq 1 ] && read_back gitverse "$RUN_TMP/rb.json" "$RUN_TMP"/gitverse_payload.json json
+                     rec "gitverse:$slot" "$RB_VERDICT" "$RB_DETAIL" ;;
             409) rec "gitverse:$slot" SKIP "already exists (409)" ;;
             422) if grep -qi 'must not be empty' "$RUN_TMP"/gitverse_release.json; then
                      # the duplicate-tag signature: re-probe so the verdict rests on evidence, not a guess
@@ -926,7 +1321,11 @@ PY
             -H 'Content-Type: application/json' --data-binary @"$RUN_TMP"/gitee_payload.json \
             "${base%/}/repos/$slot/releases?access_token=$tok")"
         case "$code" in
-            200|201) rec "gitee:$slot" PASS "(HTTP $code)" ;;
+            200|201) RB_PRE=no; [ "$CLASS" = prerelease ] && RB_PRE=yes
+                     RB_FETCHED=0
+                     rb_fetch_gitee "$base" "$slot" "$tok"
+                     [ "$RB_FETCHED" -eq 1 ] && read_back gitee "$RUN_TMP/rb.json" "$RUN_TMP"/gitee_payload.json json
+                     rec "gitee:$slot" "$RB_VERDICT" "$RB_DETAIL" ;;
             400|409|422) if grep -qi 'already\\|exist' "$RUN_TMP"/gitee_release.json; then
                              rec "gitee:$slot" SKIP "already exists (HTTP $code)"
                          else
@@ -1159,9 +1558,21 @@ fi
 # handover regression test, not by inspection.
 [ "$DO_IT" -eq 1 ] && { mkdir -p "$PROJECT_ROOT/docs/qa/releases" 2>/dev/null || true; }
 REPORT="$PROJECT_ROOT/docs/qa/releases/${TAG}.md"
-npass=0; nskip=0; nfail=0
+npass=0; nskip=0; nfail=0; nunconf=0
 for r in "${PLAT_RESULT[@]:-}"; do
-    case "${r%%|*}" in PASS) npass=$((npass+1)) ;; SKIP) nskip=$((nskip+1)) ;; FAIL) nfail=$((nfail+1)) ;; esac
+    case "${r%%|*}" in
+        PASS) npass=$((npass+1)) ;;
+        SKIP) nskip=$((nskip+1)) ;;
+        FAIL) nfail=$((nfail+1)) ;;
+        UNCONFIRMED) nunconf=$((nunconf+1)) ;;
+    esac
+done
+# The UNCONFIRMED targets by name: they are NOT proven published, so the summary must name them rather than
+# let a count imply success (§11.4.6).
+unconf_names=""
+i=0; while [ "$i" -lt "${#PLAT_ORDER[@]}" ]; do
+    [ "${PLAT_RESULT[$i]%%|*}" = UNCONFIRMED ] && unconf_names="$unconf_names ${PLAT_ORDER[$i]}"
+    i=$((i+1))
 done
 if [ "$DO_IT" -eq 1 ]; then
     {
@@ -1169,7 +1580,9 @@ if [ "$DO_IT" -eq 1 ]; then
         printf -- '- project: `%s`\n' "$PROJECT_NAME"
         printf -- '- class: `%s`\n' "$CLASS"
         printf -- '- released: %s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)"
-        printf -- '- commit: `%s`\n\n' "$(git rev-parse HEAD)"
+        printf -- '- commit: `%s`\n' "$(git rev-parse HEAD)"
+        printf -- '- platform results: %d verified, %d unconfirmed, %d skipped, %d failed\n\n' \
+            "$npass" "$nunconf" "$nskip" "$nfail"
         printf '## Platforms\n\n| target | result | detail |\n|---|---|---|\n'
         i=0
         while [ "$i" -lt "${#PLAT_ORDER[@]}" ]; do
@@ -1219,19 +1632,25 @@ else
     fi
 fi
 
-printf '\n  published: %d   skipped: %d   failures: %d\n' "$npass" "$nskip" "$nfail"
+printf '\n  published: %d   skipped: %d   unconfirmed: %d   failures: %d\n' "$npass" "$nskip" "$nunconf" "$nfail"
 [ "$DO_IT" -eq 1 ] && printf '  evidence:  %s\n' "$REPORT"
 if [ "$DO_IT" -eq 0 ]; then
     printf '\nDRY RUN — nothing was committed, tagged or published. Re-run with --yes to release.\n'
     exit 0
 fi
 if [ "$nfail" -eq 0 ] && [ "$PUSH_INCOMPLETE" -eq 0 ]; then
-    if [ "$npass" -eq 0 ] && [ "$nskip" -gt 0 ]; then
+    if [ "$npass" -eq 0 ] && [ "$nunconf" -eq 0 ] && [ "$nskip" -gt 0 ]; then
         printf '\nRELEASE COMPLETE — %s (tagged and pushed)\n' "$TAG"
         printf 'NOTHING PUBLISHED — %d configured target(s) were skipped (no credential, or the provider\n' "$nskip"
         printf 'needs other tooling). The TAG exists on every upstream; no platform release was created.\n'
     else
         printf '\nRELEASE COMPLETE — %s\n' "$TAG"
+    fi
+    if [ "$nunconf" -gt 0 ]; then
+        # An UNCONFIRMED platform is not a failure and not a success: the create was accepted, but the provider
+        # could not be read back, so publication there is UNPROVEN. Said plainly, never folded into the PASS count.
+        printf '  NOT PROVEN PUBLISHED on %d platform(s):%s\n' "$nunconf" "$unconf_names"
+        printf '  Their create was accepted but the release could not be read back (see each line above).\n'
     fi
     exit 0
 fi
