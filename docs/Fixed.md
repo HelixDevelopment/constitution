@@ -849,3 +849,35 @@ Severity important for release gating. The full-suite run at 97e7edad reported: 
 
 Severity important - blocks the codegraph MCP suite. Reproduced 2026-12-04 on main: bash scripts/codegraph/tests/test_codegraph_mcp.sh -> W1 FAIL with err='codegraph_mcp: cannot provide the read-only runner (no fallback to the PATH codegraph): {"status": "REFUSED", "reason": "mcpro1: anchor 'daemonOptOutSet -> always direct' occurs 0x in lib/dist/mcp/index.js (expected exactly 1) - upstream shape changed, re-derive the patch"}'. So the wrapper refuses correctly (fail-closed, no PATH fallback - that part works), but the vendored codegraph upstream changed shape and our mcpro1 receipt no longer matches, which makes every W1/W3/W4-style case and both MCP mutation suites fail. Second effect: run_scope_tests.sh fails T17 only, with walk_fallback:ENOBUFS (git's listing overflowed the buffer under a loaded host) - the case demands the git scan path and does not accept a documented fallback reason. Work needed: re-derive the mcpro1 patch against the current upstream (section 11.4.79/11.4.80 runner-patch discipline: a patch without its own RED->GREEN plus paired mutation never touches a live index), and let T17 accept a documented fallback reason. Until then the full suite cannot be green on a clean checkout.
 
+## CON-599 — Two ratchet gates FAIL for missing consumer data: CM-ZERO-FINDINGS-MONOTONE-RATCHET (no docs/findings/zero_findings_ratchet.tsv) and the escape ratchet (no docs/requests/discovery_channel.jsonl)
+
+**Status:** Completed (→ Fixed.md)
+**Type:** Task
+**Severity:** Medium
+
+**What:** at the v73.4 cut (2026-11-18) bash scripts/gates/cm_zero_findings_monotone_ratchet.sh exits 1 with reason=RATCHET_SNAPSHOT_MISSING (docs/findings/zero_findings_ratchet.tsv, the section 11.4.261(C) brownfield ceiling) and bash scripts/gates/cm_escape_ratchet.sh exits 2 with "ledger not readable: docs/requests/discovery_channel.jsonl" (section 11.4.238). Neither file has ever been tracked (git log --all on both paths is empty).
+
+**Affected scope / file-scope manifest:**
+docs/findings/zero_findings_ratchet.tsv, docs/requests/discovery_channel.jsonl, scripts/gates/cm_zero_findings_monotone_ratchet.sh, scripts/gates/cm_escape_ratchet.sh
+
+**Reproduction / context:**
+Run the two commands on a fresh clone of main; found by the v73.4 release cut agent in a scratch clone outside the repository.
+
+**Acceptance criteria:**
+The brownfield snapshot is recorded by operator decision (section 11.4.66, section 11.4.224(E) adoption fence) and the discovery-channel ledger is created, or the gates are recorded as not applicable with a reason; both gates exit 0 on main. Not fixed in v73.4; listed among its known gaps.
+
+Parent / links: none
+
+## CON-379 — v73.4 wrap-up: README.md and docs/CONTINUATION.md are stale (badge row, latest tag, remotes, pin table, release table, rev 3 of 2026-11-05)
+
+**Status:** Completed (→ Fixed.md)
+**Type:** Task
+**Severity:** Medium
+**Created-By:** Claude Opus 5.5 (filing subagent)
+
+What: the wrap-up audit lists stale README facts (latest tag says v72.2, remote count, script count 924 vs 1012, submodule pin table, release table rows) and a CONTINUATION at revision 3 that predates the 2026-11-11 decisions. Scope: README.md, docs/CONTINUATION.md. Reproduction: not applicable (documentation). Acceptance: both re-derived from measured facts at the v73.4 cut, README linking CONTINUATION (section 11.4.212). Source: session-74ce2b36 scratchpad (outside the repository)/wrapup_drift_audit.md sha256 2da39da4ee53c1fda37fc341d512e06aff0c5776d03f8dac8c2b2d12c1a82f14; session-74ce2b36 scratchpad (outside the repository)/release_survey.md sha256 2297f3fcd8723bc6cda30e9c37a5f69290132a12ec0c48aecb3856cd802a775e. Split of approved FU-89 (umbrella, important).
+
+Link (section 11.4.214, open original, link only; 2026-11-16): audit F6 found the README badge row stale (anchors 309/308, gates 195/194, mutation 199/198; 22 of 76 first-parent commits since v73.3). Symptom repaired by 1c248515; the landing seam (land_vehicle.sh publish step 6b runs compute_badges.sh --check) landed with merge 6c743898; the pull-request path is CON-443. Source: pre-release regression audit of main 09d3ad2f, /mnt/DATA1TB/claude-work/scratch/audit.YfaTde/out/AUDIT_FINDINGS_2026-11-16.md outside the repository (sha256 726e4a0867c5c37dec72fbf45f7e2526bcc08721c478d5d450166d49b92a9c6d).
+
+Link (section 11.4.214, open original, link only; 2026-11-17, release prep): docs/CONTINUATION.md at main 60177435 is still revision 3 written 2026-11-05, and its 'In-flight vehicles' table lists the vehicles of that day (for example CON-030 round 3), none of the 2026-11-16 vehicles; the v73.4 wrap-up regenerates it (cut-day checklist step 15). Source: v73.4 release-prep draft /mnt/DATA1TB/claude-work/scratch/relprep.GRc4vl/draft (outside the repository; SHA256SUMS sha256 c3096ff57234aff26af53012e320278e71d978077aab97cd5bbcba5f5c27f709, all entries verified OK by the lander 2026-11-17), read at main 60177435.
+

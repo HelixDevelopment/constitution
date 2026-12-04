@@ -10156,47 +10156,6 @@ repository)/review_fix216.md. Approved list FU-86 remainder: F1, F3, F4,
 F5 and F6 are already CON-241, CON-242, CON-243, CON-244 and
 CON-245.</p>
 <h2
-id="con-379-v73.4-wrap-up-readme.md-and-docscontinuation.md-are-stale-badge-row-latest-tag-remotes-pin-table-release-table-rev-3-of-2026-11-05">CON-379
-— v73.4 wrap-up: README.md and docs/CONTINUATION.md are stale (badge
-row, latest tag, remotes, pin table, release table, rev 3 of
-2026-11-05)</h2>
-<p><strong>Status:</strong> Queued <strong>Type:</strong> Task
-<strong>Severity:</strong> Medium <strong>Created-By:</strong> Claude
-Opus 5.5 (filing subagent)</p>
-<p>What: the wrap-up audit lists stale README facts (latest tag says
-v72.2, remote count, script count 924 vs 1012, submodule pin table,
-release table rows) and a CONTINUATION at revision 3 that predates the
-2026-11-11 decisions. Scope: README.md, docs/CONTINUATION.md.
-Reproduction: not applicable (documentation). Acceptance: both
-re-derived from measured facts at the v73.4 cut, README linking
-CONTINUATION (section 11.4.212). Source: session-74ce2b36 scratchpad
-(outside the repository)/wrapup_drift_audit.md sha256
-2da39da4ee53c1fda37fc341d512e06aff0c5776d03f8dac8c2b2d12c1a82f14;
-session-74ce2b36 scratchpad (outside the repository)/release_survey.md
-sha256 2297f3fcd8723bc6cda30e9c37a5f69290132a12ec0c48aecb3856cd802a775e.
-Split of approved FU-89 (umbrella, important).</p>
-<p>Link (section 11.4.214, open original, link only; 2026-11-16): audit
-F6 found the README badge row stale (anchors 309/308, gates 195/194,
-mutation 199/198; 22 of 76 first-parent commits since v73.3). Symptom
-repaired by 1c248515; the landing seam (land_vehicle.sh publish step 6b
-runs compute_badges.sh –check) landed with merge 6c743898; the
-pull-request path is CON-443. Source: pre-release regression audit of
-main 09d3ad2f,
-/mnt/DATA1TB/claude-work/scratch/audit.YfaTde/out/AUDIT_FINDINGS_2026-11-16.md
-outside the repository (sha256
-726e4a0867c5c37dec72fbf45f7e2526bcc08721c478d5d450166d49b92a9c6d).</p>
-<p>Link (section 11.4.214, open original, link only; 2026-11-17, release
-prep): docs/CONTINUATION.md at main 60177435 is still revision 3 written
-2026-11-05, and its ‘In-flight vehicles’ table lists the vehicles of
-that day (for example CON-030 round 3), none of the 2026-11-16 vehicles;
-the v73.4 wrap-up regenerates it (cut-day checklist step 15). Source:
-v73.4 release-prep draft
-/mnt/DATA1TB/claude-work/scratch/relprep.GRc4vl/draft (outside the
-repository; SHA256SUMS sha256
-c3096ff57234aff26af53012e320278e71d978077aab97cd5bbcba5f5c27f709, all
-entries verified OK by the lander 2026-11-17), read at main
-60177435.</p>
-<h2
 id="con-380-v73.4-wrap-up-changelog-first-heading-and-release-record-for-the-cut-tag_and_release-preflight-requires-the-heading">CON-380
 — v73.4 wrap-up: CHANGELOG first heading and release record for the cut
 (tag_and_release preflight requires the heading)</h2>
@@ -17190,25 +17149,6 @@ PR #20 merged PROVISIONAL after a NO-GO in review round 14; the findings are not
 
 At the PR #18 landing CON-266, CON-267 and CON-268 had severity Low and no Severity body line; the export added the line and diff reported 18-byte body differences. repair-bodies fixed the three. Decide whether the exporter or the body is canonical and make add/update keep them consistent; regression test. PROVISIONAL, gate-logic. Source: lander follow-ups of the 2026-11-17 merge-all landing (operator decision 2026-11-17: merge all PRs PROVISIONAL, file the unresolved findings).
 
-## CON-599 — Two ratchet gates FAIL for missing consumer data: CM-ZERO-FINDINGS-MONOTONE-RATCHET (no docs/findings/zero_findings_ratchet.tsv) and the escape ratchet (no docs/requests/discovery_channel.jsonl)
-
-**Status:** Queued
-**Type:** Task
-**Severity:** Medium
-
-**What:** at the v73.4 cut (2026-11-18) bash scripts/gates/cm_zero_findings_monotone_ratchet.sh exits 1 with reason=RATCHET_SNAPSHOT_MISSING (docs/findings/zero_findings_ratchet.tsv, the section 11.4.261(C) brownfield ceiling) and bash scripts/gates/cm_escape_ratchet.sh exits 2 with "ledger not readable: docs/requests/discovery_channel.jsonl" (section 11.4.238). Neither file has ever been tracked (git log --all on both paths is empty).
-
-**Affected scope / file-scope manifest:**
-docs/findings/zero_findings_ratchet.tsv, docs/requests/discovery_channel.jsonl, scripts/gates/cm_zero_findings_monotone_ratchet.sh, scripts/gates/cm_escape_ratchet.sh
-
-**Reproduction / context:**
-Run the two commands on a fresh clone of main; found by the v73.4 release cut agent in a scratch clone outside the repository.
-
-**Acceptance criteria:**
-The brownfield snapshot is recorded by operator decision (section 11.4.66, section 11.4.224(E) adoption fence) and the discovery-channel ledger is created, or the gates are recorded as not applicable with a reason; both gates exit 0 on main. Not fixed in v73.4; listed among its known gaps.
-
-Parent / links: none
-
 ## CON-600 — Consumer Constitution change requests: tracked backlog document and one workable item per open request
 
 **Status:** Queued
@@ -18051,6 +17991,31 @@ configured; otherwise the verified review comment is the recorded
 approval, stated plainly. Providers: gh where usable, glab/REST where
 not; preflight reports IMPOSSIBLE honestly rather than stranding a
 PR.</p>
+<h2
+id="con-640-documentation-debt-1283-scripts-lack-a-docsscripts-companion-guide-452-docs-lack-a-revision-header-461-docs-orphaned-from-readme">CON-640
+— Documentation debt: 1283 scripts lack a docs/scripts companion guide,
+452 docs lack a revision header, 461 docs orphaned from README</h2>
+<p><strong>Status:</strong> Queued <strong>Type:</strong> Task
+<strong>Severity:</strong> high <strong>Created-By:</strong>
+Conductor</p>
+<p>MEASURED 2026-12-04 by an independent audit. §11.4.18: of 1353
+scripts, only 56 (4%) have BOTH an in-source doc block and
+docs/scripts/&lt;name&gt;.md; 1283 have no companion guide (738 non-test, 545
+test), 316 have neither. In-source headers are good (gates 407/436), so
+the gap is the EXTERNAL guide. §11.4.44: 452 in-scope docs miss the
+Revision/Last-modified pair (docs/qa 285/293, research 33, guides 27/29,
+diagrams 11, jev 11, faq 9, manuals 9, tutorials 8) and 29 are malformed
+(28 changelogs use +HH:MM instead of Z). §11.4.212: 461 orphans, 176
+excluding docs/qa; the single largest cause is a missing
+docs/scripts/README.md index (63 orphans, one file). §11.4.257:
+manual/guide/FAQ trios missing for the gate system, codegraph, tracker,
+multitrack, lumen. §11.4.258: data-flow diagram class entirely absent.
+PLAN: (1) mechanical sweep for the index + headers (in flight); (2) add
+a monotone-decreasing ratchet so the companion-guide count cannot grow
+while it is worked down (§11.4.135/.224(E) pattern); (3) prioritise by
+anchor unblocked, not by file count. This is NOT closed by the sweep:
+the 1283 guides remain owed and must be worked down, never silently
+declared done (§11.4.197).</p>
 <section id="footnotes" class="footnotes footnotes-end-of-document"
 role="doc-endnotes">
 <hr />

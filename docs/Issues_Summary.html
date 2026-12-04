@@ -178,8 +178,8 @@
 <h1 class="title">Issues_Summary</h1>
 </header>
 <h1 id="issues_summary">Issues_Summary</h1>
-<p><strong>Revision:</strong> 17 <strong>Last modified:</strong>
-2026-12-04T15:52:57Z</p>
+<p><strong>Revision:</strong> 18 <strong>Last modified:</strong>
+2026-12-04T16:19:08Z</p>
 <p>Open workable items (current_location = Issues), regenerated from the
 SQLite single-source-of-truth (§11.4.12).</p>
 <h2 id="counts-by-type-status">Counts by Type × Status</h2>
@@ -230,7 +230,7 @@ SQLite single-source-of-truth (§11.4.12).</p>
 <tr>
 <td>Task</td>
 <td>Queued</td>
-<td>352</td>
+<td>351</td>
 </tr>
 <tr>
 <td>Task</td>
@@ -240,7 +240,7 @@ SQLite single-source-of-truth (§11.4.12).</p>
 <tr>
 <td><strong>TOTAL</strong></td>
 <td></td>
-<td><strong>555</strong></td>
+<td><strong>554</strong></td>
 </tr>
 </tbody>
 </table>
@@ -3233,17 +3233,6 @@ defect was fixed)</td>
 <td>UNSET</td>
 </tr>
 <tr>
-<td>CON-379</td>
-<td>Task</td>
-<td>Queued</td>
-<td>Medium</td>
-<td>v73.4 wrap-up: README.md and docs/CONTINUATION.md are stale (badge
-row, latest tag, remotes, pin table, release table, rev 3 of
-2026-11-05)</td>
-<td>UNSET</td>
-<td>UNSET</td>
-</tr>
-<tr>
 <td>CON-380</td>
 <td>Task</td>
 <td>In progress</td>
@@ -4782,10 +4771,6 @@ fe8aad96) | UNSET | UNSET |
 | CON-598 | Task | Queued | Low | workable-items r6 export renders
 **Severity:** from the column, so a body without the line fails diff
 until repair-bodies | UNSET | UNSET |
-| CON-599 | Task | Queued | Medium | Two ratchet gates FAIL for missing
-consumer data: CM-ZERO-FINDINGS-MONOTONE-RATCHET (no
-docs/findings/zero_findings_ratchet.tsv) and the escape ratchet (no
-docs/requests/discovery_channel.jsonl) | UNSET | UNSET |
 | CON-600 | Task | Queued | High | Consumer Constitution change
 requests: tracked backlog document and one workable item per open
 request | UNSET | UNSET |
@@ -4941,6 +4926,32 @@ configured; otherwise the verified review comment is the recorded
 approval, stated plainly. Providers: gh where usable, glab/REST where
 not; preflight reports IMPOSSIBLE honestly rather than stranding a
 PR.</td>
+<td>UNSET</td>
+<td>UNSET</td>
+</tr>
+<tr>
+<td>CON-640</td>
+<td>Task</td>
+<td>Queued</td>
+<td>high</td>
+<td>MEASURED 2026-12-04 by an independent audit. §11.4.18: of 1353
+scripts, only 56 (4%) have BOTH an in-source doc block and
+docs/scripts/&lt;name&gt;.md; 1283 have no companion guide (738 non-test, 545
+test), 316 have neither. In-source headers are good (gates 407/436), so
+the gap is the EXTERNAL guide. §11.4.44: 452 in-scope docs miss the
+Revision/Last-modified pair (docs/qa 285/293, research 33, guides 27/29,
+diagrams 11, jev 11, faq 9, manuals 9, tutorials 8) and 29 are malformed
+(28 changelogs use +HH:MM instead of Z). §11.4.212: 461 orphans, 176
+excluding docs/qa; the single largest cause is a missing
+docs/scripts/README.md index (63 orphans, one file). §11.4.257:
+manual/guide/FAQ trios missing for the gate system, codegraph, tracker,
+multitrack, lumen. §11.4.258: data-flow diagram class entirely absent.
+PLAN: (1) mechanical sweep for the index + headers (in flight); (2) add
+a monotone-decreasing ratchet so the companion-guide count cannot grow
+while it is worked down (§11.4.135/.224(E) pattern); (3) prioritise by
+anchor unblocked, not by file count. This is NOT closed by the sweep:
+the 1283 guides remain owed and must be worked down, never silently
+declared done (§11.4.197).</td>
 <td>UNSET</td>
 <td>UNSET</td>
 </tr>

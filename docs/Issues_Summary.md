@@ -1,7 +1,7 @@
 # Issues_Summary
 
-**Revision:** 17
-**Last modified:** 2026-12-04T15:52:57Z
+**Revision:** 18
+**Last modified:** 2026-12-04T16:19:08Z
 
 Open workable items (current_location = Issues), regenerated from the SQLite single-source-of-truth (§11.4.12).
 
@@ -16,9 +16,9 @@ Open workable items (current_location = Issues), regenerated from the SQLite sin
 | Feature | Queued | 16 |
 | Task | In progress | 21 |
 | Task | Operator-blocked | 2 |
-| Task | Queued | 352 |
+| Task | Queued | 351 |
 | Task | Ready for testing | 15 |
-| **TOTAL** | | **555** |
+| **TOTAL** | | **554** |
 
 ## Items
 
@@ -330,7 +330,6 @@ Open workable items (current_location = Issues), regenerated from the SQLite sin
 | CON-376 | Task | Queued | Low | Retest C-5/C-7: traceability and temp-dir leaks of test_check_deps (leaked=6) and repo_verify (leaked=2) | UNSET | UNSET |
 | CON-377 | Task | Queued | Low | CON-030 merge 66ad6efe follow-ups: M1 run the mutation table on the merged engine, M2 CHANGELOG entry and re-mint map, N1-N3 | UNSET | UNSET |
 | CON-378 | Task | Queued | Low | fix216 follow-ups F2 (CON-185 Verification line expects rc 0 where rc 77 is now by design) and F7 (CON-216 is Type Task although a source defect was fixed) | UNSET | UNSET |
-| CON-379 | Task | Queued | Medium | v73.4 wrap-up: README.md and docs/CONTINUATION.md are stale (badge row, latest tag, remotes, pin table, release table, rev 3 of 2026-11-05) | UNSET | UNSET |
 | CON-380 | Task | In progress | Medium | v73.4 wrap-up: CHANGELOG first heading and release record for the cut (tag_and_release preflight requires the heading) | UNSET | UNSET |
 | CON-381 | Task | Queued | Medium | v73.4: the section 11.4.40 --include-heavy retest and section 11.4.185 confirmation of the v73.4 candidate are owed (retest not yet run on the cut) | UNSET | UNSET |
 | CON-382 | Task | In progress | Medium | v73.4 waiver: record the section 11.4.271 waiver (authoriser, expiry, source) and fix the draft wording 'relaxes (L7)' | UNSET | UNSET |
@@ -547,7 +546,6 @@ Open workable items (current_location = Issues), regenerated from the SQLite sin
 | CON-596 | Task | Queued | Low | Release tests: pin the Unicode version for the pvl floors; fix the redirect order at test_tag_and_release.sh:706 (PR #17 r4 P4/P6) | UNSET | UNSET |
 | CON-597 | Task | Queued | Medium | Jev decision-layer vehicle: register the round-14 NO-GO findings (PR #20 merged PROVISIONAL at fe8aad96) | UNSET | UNSET |
 | CON-598 | Task | Queued | Low | workable-items r6 export renders **Severity:** from the column, so a body without the line fails diff until repair-bodies | UNSET | UNSET |
-| CON-599 | Task | Queued | Medium | Two ratchet gates FAIL for missing consumer data: CM-ZERO-FINDINGS-MONOTONE-RATCHET (no docs/findings/zero_findings_ratchet.tsv) and the escape ratchet (no docs/requests/discovery_channel.jsonl) | UNSET | UNSET |
 | CON-600 | Task | Queued | High | Consumer Constitution change requests: tracked backlog document and one workable item per open request | UNSET | UNSET |
 | CON-601 | Task | Queued | Medium | Mirror the consumer-request items to the Issues of every declared upstream (section 11.4.300 is default OFF here) | UNSET | UNSET |
 | CON-602 | Feature | Queued | High | Agent concurrency cap engine derived from the Constitution: max/default/min sets, environment override, automatic fallback, inherited by consumers | UNSET | UNSET |
@@ -579,3 +577,4 @@ Open workable items (current_location = Issues), regenerated from the SQLite sin
 | CON-635 | Task | Queued | — | Severity nit (two findings). (F2) scripts/update.sh:345,358,920 - the 'rm -rf -- ${t:?}' guards sit inside case patterns of the form "${TMPDIR:-/tmp}"/update-sh-*.*, so a TMPDIR whose resolved name contains a glob metacharacter (*, ?, [) breaks the prefix match and the run/worktree dir is never reaped (leak). Never a wrongful delete, because of the :? guard and the literal-prefix shape. Fix: match on basename and compare the resolved parent separately. Reproduction: mkdir '/tmp/upd[1]'; TMPDIR='/tmp/upd[1]' bash update.sh --dry-run --root <scratch>; observe update-sh-run.* and update-sh-wt.* survive. (F3) scripts/update.sh:1040,1078 - expect=$(g merge-tree ...) falls back to empty on ANY non-zero exit, and the later refusal message attributes it to 'would drop manual changes made inside a local merge commit'; when merge-tree failed for a non-conflict reason (unreadable object) while rebase succeeded, the message names the wrong cause. Conservative outcome (update refused, no data loss), a wording-honesty defect. Fix: distinguish a conflict exit from any other non-zero and name the real cause. | UNSET | UNSET |
 | CON-638 | Feature | Queued | high | Constitution setup/pull and periodic actions insert the Ask DeepWiki badge into a consumer's main README, pointing at that project's own DeepWiki URL, ONLY when the main repo or one of its declared upstreams is verified indexed via the DeepWiki MCP endpoint (the web UI is bot-gated and cannot discriminate). Badge IMAGE is shields.io so it renders; detection 'cannot determine' is an honest SKIP, never a negative verdict. | UNSET | UNSET |
 | CON-639 | Feature | Queued | high | All merges to main (this repo and every consumer) go through a provider PR/MR: preflight proves create+review+merge are possible BEFORE anything is created, an independent reviewer agent posts a machine-checked verdict that is read back from the provider, then the author agent merges and the branch is deleted only after the merge is confirmed. Self-approval is hard-blocked on GitHub (422, measured), so an APPROVE event is used only when a distinct approver identity is configured; otherwise the verified review comment is the recorded approval, stated plainly. Providers: gh where usable, glab/REST where not; preflight reports IMPOSSIBLE honestly rather than stranding a PR. | UNSET | UNSET |
+| CON-640 | Task | Queued | high | MEASURED 2026-12-04 by an independent audit. §11.4.18: of 1353 scripts, only 56 (4%) have BOTH an in-source doc block and docs/scripts/<name>.md; 1283 have no companion guide (738 non-test, 545 test), 316 have neither. In-source headers are good (gates 407/436), so the gap is the EXTERNAL guide. §11.4.44: 452 in-scope docs miss the Revision/Last-modified pair (docs/qa 285/293, research 33, guides 27/29, diagrams 11, jev 11, faq 9, manuals 9, tutorials 8) and 29 are malformed (28 changelogs use +HH:MM instead of Z). §11.4.212: 461 orphans, 176 excluding docs/qa; the single largest cause is a missing docs/scripts/README.md index (63 orphans, one file). §11.4.257: manual/guide/FAQ trios missing for the gate system, codegraph, tracker, multitrack, lumen. §11.4.258: data-flow diagram class entirely absent. PLAN: (1) mechanical sweep for the index + headers (in flight); (2) add a monotone-decreasing ratchet so the companion-guide count cannot grow while it is worked down (§11.4.135/.224(E) pattern); (3) prioritise by anchor unblocked, not by file count. This is NOT closed by the sweep: the 1283 guides remain owed and must be worked down, never silently declared done (§11.4.197). | UNSET | UNSET |
