@@ -1,7 +1,7 @@
 # codegraph_launch_class.py — guide
 
-**Revision:** 4
-**Last modified:** 2026-12-04T12:05:24Z
+**Revision:** 5
+**Last modified:** 2026-12-04T12:11:21Z
 
 Source: `constitution/scripts/codegraph/codegraph_launch_class.py` (476 lines, Python 3 standard library only).
 Tests: `constitution/scripts/codegraph/tests/test_codegraph_launch_class.py` (91 table cases) and, through the preflight,

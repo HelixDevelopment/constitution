@@ -1,7 +1,7 @@
 # fkidx1 (runner patch) — guide
 
-**Revision:** 5
-**Last modified:** 2026-12-04T12:05:32Z
+**Revision:** 6
+**Last modified:** 2026-12-04T12:11:25Z
 
 Source: `constitution/scripts/codegraph/runner_patches/fkidx1.py` (107 lines). It is a **module driven by
 `fk_index_patch.py`**, not a command: nothing in it is run directly. Citations are `fkidx1.py:<line>` unless

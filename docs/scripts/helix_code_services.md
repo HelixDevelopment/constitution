@@ -1,7 +1,7 @@
 # helix_code_services.md — Services Guide
 
-**Revision:** 5
-**Last modified:** 2026-12-04T12:05:41Z
+**Revision:** 6
+**Last modified:** 2026-12-04T12:11:27Z
 
 ## Overview
 

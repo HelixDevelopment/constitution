@@ -1,7 +1,7 @@
 # codegraph_mcp_preflight.sh — guide
 
-**Revision:** 5
-**Last modified:** 2026-12-04T12:05:25Z
+**Revision:** 6
+**Last modified:** 2026-12-04T12:11:22Z
 
 Source: `constitution/scripts/codegraph/codegraph_mcp_preflight.sh` (255 lines) and, since Revision 2, the launch-target
 classifier `constitution/scripts/codegraph/codegraph_launch_class.py` (see [codegraph_launch_class](codegraph_launch_class.md)).
