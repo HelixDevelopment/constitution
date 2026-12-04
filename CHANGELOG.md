@@ -1,6 +1,37 @@
 # Changelog — HelixDevelopment/HelixConstitution
 
 
+#### Release publishing read-back — 2026-12-04 (not a release): a 2xx is a claim, and `UNCONFIRMED` now exists for it (CON-381)
+
+- **The defect:** `scripts/release/release_all.sh` reported `PASS` for a platform release on the create's own
+  status — `gh release create` exiting `0`, or a `200`/`201` from the REST/GitLab/Gitea/GitFlic/GitVerse/Gitee
+  paths — with **no post-create read-back**. A *draft* (invisible to every reader), a release created at a
+  *different tag*, and a release whose *body the provider dropped* all therefore reported `PASS`. That is the
+  success-without-confirmation bluff (§11.4, §11.4.1, §11.4.201(2)).
+- **The fix:** every create is now read back and compared with the claim — present at the tag, tag exact, not a
+  draft, body non-empty and within a tolerant band of what was sent, pre-release flag matching the class where
+  the provider carries it. The read endpoints are the ones already measured in `scripts/forge/providers/*.sh`
+  (including the GitHub fact that a draft is invisible to the by-tag read, so a `404` there is followed by the
+  release list). GitFlic has no get-by-tag: its list is paged and matched on `tagName`, and the body is only
+  verified through the by-id read.
+- **A fourth verdict, because a third would be a lie:** `UNCONFIRMED` — the create was accepted and the
+  provider could not be read back. Counted separately (`published/skipped/unconfirmed/failures`), named in the
+  summary as `NOT PROVEN PUBLISHED on N platform(s): …`, recorded in the evidence report, and never a `PASS`.
+  It does not fail the run (the tag is published and nothing was refused); a `FAIL` still exits `1`.
+- **Unchanged on purpose:** `SKIP` for a missing token (§11.4.35 partial-provider safety), `FAIL` for a real
+  failure, every write and every read gated on `DO_IT` (a dry run contacts nothing), and Bitbucket / Azure
+  Repos / AWS CodeCommit, which have no release object — they verify the **tag** and their detail lines say so.
+- **Honest gaps, stated:** GitFlic's by-id read and Gitee's release read endpoints are **unmeasured** in this
+  repository, so those paths report `UNCONFIRMED` rather than a verdict they have not earned; GitVerse answers
+  `404` for both reads on a real repository, so it will usually be `UNCONFIRMED` too. A read-back proves the
+  object, not that the release body is true or that the tag's commit is the intended one.
+- **Tests:** `tests/release/test_release_all.sh` → `total: PASS=126 FAIL=0` (was `97`), driving the real engine
+  against a stub forge on `PATH` (a `curl` and a `gh`, no network) that echoes the sent body and can return a
+  draft, a wrong tag, an empty body, a truncated body, an unreadable response or an absent release; plus a
+  paired §1.1 mutation that removes the read-back and makes the draft case report `PASS` again. Docs:
+  `docs/scripts/release_all.md` § "Publish read-back" and `docs/guides/supported_git_providers.md` per-provider
+  "What PASS means", both in the same commit (§11.4.18).
+
 #### Jev activation documentation — 2026-12-02 (not a release): ranking, failover, status reporting, calibration timers
 
 - Docs only (J-08, synced 2026-12-02): the Jev ranking is TypeSafe 5 > OpenRouter 8 > local llmctl 10 > LAN 20 (J-01), replacing local 10 > LAN 20 > OpenRouter 30 > TypeSafe 40. The claude_toolkit gate cascades by rank and classifies hop failures (402 `out_of_credits`, 429, 401/403, 5xx, timeout, unreachable, no valid answer) with a self-recovering endpoint cooldown (402: 5m/15m/1h/6h) (J-02); hosted answers stay shadow-only and hosted endpoints receive only an allowlist skeleton of the tool input. All toolkit code is in the toolkit working tree under review; evidence is GATE-LOGIC, no live failover run is claimed. In this repository: `scripts/jev/jev-banner.sh` (session banner, periodic line, change alerts), `jev-report.sh` (daily report), `jev-status.sh` credits (OpenRouter exact, TypeSafe usage only) (J-05), `jev-calibrate-schedule.sh` with `scripts/jev/systemd/*` (daily, weekly, sample-size trigger; J-04) and `scripts/jev/hooks/*`. The calibration and report timers and the banner hooks are NOT installed: the schedulers are dry-run by default and `--apply` waits for review. Root causes RC1..RC5 and the operator decisions are in `docs/jev/troubleshooting.md`. Workable items CON-600..607 (all still `Queued` in the database): `docs/jev/WORKABLE_ITEMS_2026_12_01.md`.

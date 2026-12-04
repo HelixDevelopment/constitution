@@ -1,7 +1,7 @@
 # Supported git providers for the release engine
 
-**Revision:** 1
-**Last modified:** 2026-12-04T13:31:36Z
+**Revision:** 2
+**Last modified:** 2026-12-04T22:09:51Z
 
 | Field | Value |
 |---|---|
@@ -117,10 +117,16 @@ TARGET=github|https://api.github.com|HelixDevelopment/HelixConstitution|GITHUB_T
 - **Required permission** — the token must be able to create a release on that repository.
   `UNCONFIRMED:` the code names no scope string; it only reports the API's answer (a `401`/`403` is
   published verbatim as `FAIL "HTTP <code>: <body>"`).
-- **What PASS means** — a real release object exists. Two paths, same act: `gh release create "$TAG"
-  --repo "$slot" --title "$TAG" --notes-file "$NOTES"` with `GH_TOKEN` in the environment, reported
-  `PASS "(gh)"`; if `gh` is absent or fails, the REST fallback `POST {base}/repos/{slot}/releases`
-  (`Authorization: Bearer`, `Accept: application/vnd.github+json`) reported `PASS "(REST)"`.
+- **What PASS means** — a real release object exists **and was read back**: after the create, the engine
+  re-reads `GET {base}/repos/{slot}/releases/tags/{TAG}` and refuses the `PASS` if the release is absent,
+  is a **draft**, sits at a different tag, or carries an empty/truncated body. A `404` by tag is followed
+  by the release list (`?per_page=100`) because a GitHub draft is invisible to the by-tag read. Two
+  create paths, same act: `gh release create "$TAG" --repo "$slot" --title "$TAG" --notes-file
+  "$NOTES"` with `GH_TOKEN` in the environment — the verdict reads `PASS "(gh)"` only when the read-back
+  agreed, never because `gh` exited `0`; if `gh` is absent or fails, the REST fallback
+  `POST {base}/repos/{slot}/releases` (`Authorization: Bearer`, `Accept: application/vnd.github+json`)
+  is read back the same way and reported `PASS "(REST)"`. A read-back that cannot be performed is
+  `UNCONFIRMED`, never `PASS`.
 - **Idempotent re-run** — `422`/`409` whose body contains `already_exists` is reported
   `SKIP "already exists (HTTP <code>) — idempotent re-run"`, not a failure.
 - **Notes limit** — the notes body is capped at 100000 characters with a truncation footnote, because the
@@ -137,7 +143,10 @@ TARGET=gitlab|https://gitlab.com|HelixDevelopment/HelixConstitution|GITLAB_TOKEN
 - **Token** — `GITLAB_TOKEN`, sent as the `PRIVATE-TOKEN` header.
 - **Required permission** — must be able to create a release on the project.
   `UNCONFIRMED:` no scope string appears in the code.
-- **What PASS means** — a real GitLab release object: `POST {base}/api/v4/projects/{enc}/releases`,
+- **What PASS means** — a real GitLab release object **that was read back**: after the create the engine
+  re-reads `GET {base}/api/v4/projects/{enc}/releases/{TAG}` and refuses the `PASS` when the release is
+  absent or the tag does not match. GitLab has no pre-release flag, so that part of the claim is simply
+  not made here (and not checked). The create is `POST {base}/api/v4/projects/{enc}/releases`,
   where `enc` is the slot with `/` percent-encoded (`sed 's|/|%2F|g'`). Payload keys are exactly
   `name`, `tag_name`, `description` — there is **no** `prerelease` field on this provider's payload.
 - **Idempotent re-run** — `409` is `SKIP "already exists (409)"`; `400` is a SKIP only when the body says
@@ -159,8 +168,14 @@ TARGET=m3w|https://git.m3w.org|Helix/constitution|M3W_GITEA_TOKEN
 - **Required permission** — `UNCONFIRMED:` no scope string in the code; a `403` is reported with the body.
   Note the publisher first rejects an unusable variable *name*:
   `SKIP "token variable name '<var>' is not a valid identifier"` — the name must match `[A-Za-z0-9_]+`.
-- **What PASS means** — a real release object on the Gitea/Forgejo instance:
-  `POST {base}/api/v1/repos/{slot}/releases` with `tag_name`, `name`, `body`, `prerelease`.
+- **What PASS means** — a real release object on the Gitea/Forgejo instance **that was read back**:
+  `POST {base}/api/v1/repos/{slot}/releases` with `tag_name`, `name`, `body`, `prerelease`, then
+  `GET {base}/api/v1/repos/{slot}/releases/tags/{TAG}` to confirm the release is present at that tag, is
+  not a draft, carries the body that was sent and the pre-release flag the class claims. A `404` on that
+  read is disambiguated against the repository's `has_releases`: a repository whose Releases unit is off
+  (Codeberg ships it off) answers `404` for every `/releases` URL, so that state is reported
+  `UNCONFIRMED` — a configuration fact, not a proven absence — while a `404` with releases enabled is a
+  `FAIL`.
 - **Idempotent re-run** — `409` is `SKIP "already exists (409)"`.
 - **Auto-detected hosts** — `codeberg.org`; `git.m3w.org`. Both are derived with their Gitea token names.
 
@@ -179,8 +194,11 @@ TARGET=gitverse|https://api.gitverse.ru|owner/repo|GITVERSE_TOKEN
   `FAIL "HTTP 415 — the required 'Accept: application/vnd.gitverse.object+json;version=1' was not accepted"`
   rather than as a network problem.
 - **Required permission** — `UNCONFIRMED:` no scope string in the code.
-- **What PASS means** — a real release object: `POST {base}/repos/{slot}/releases` with `tag_name`,
-  `name`, `body`, `prerelease`.
+- **What PASS means** — a release object that was read back through `GET
+  {base}/repos/{slot}/releases/tags/{TAG}`, then the release list. Measured: on GitVerse BOTH of those
+  answer `404` for a repository that exists, and that state cannot be told apart from "no release yet",
+  so a GitVerse row very often ends `UNCONFIRMED` — the honest verdict, never a `PASS`. The create is
+  `POST {base}/repos/{slot}/releases` with `tag_name`, `name`, `body`, `prerelease`.
 - **Idempotent re-run** — probed first: `GET {base}/repos/{slot}/releases/tags/{TAG}` returning `200`
   short-circuits to `SKIP "already exists (probe: GET .../releases/tags/<tag> = 200)"`. A `422` whose body
   says `must not be empty` is the service's duplicate-tag signature; the publisher re-probes and only
@@ -199,18 +217,23 @@ TARGET=gitflic|https://api.gitflic.ru|owner/project|GITFLIC_TOKEN
   `403`**, which the publisher reports as
   `FAIL "HTTP 403 (token rejected: the service expects 'Authorization: token <t>')"`.
 - **Required permission** — `UNCONFIRMED:` no scope string in the code.
-- **What PASS means** — a real release object, with quirks the code documents from measurement:
+- **What PASS means** — a release object, with quirks the code documents from measurement: the create is
   `POST https://api.gitflic.ru/project/{slot}/release` (there is **no** `/api/v1` prefix) with
   `title`, `tagName`, `description`, `preRelease`. The title is length-capped, so the title is set to the
   tag itself; the description is truncated at 8000 characters with a footnote; a missing required field
-  comes back as `500 NotReadablePropertyException` rather than `400`.
+  comes back as `500 NotReadablePropertyException` rather than `400`. **The read-back is partial by
+  nature**: GitFlic has no get-by-tag, so the engine pages its release list (`?page=N&size=50`, capped at
+  20 pages) and matches `tagName`; that row carries **no description**, so the body is verified only if
+  `GET /project/{slot}/release/{id}` answers. When it does not, the verdict is `UNCONFIRMED` naming the
+  unverified body — existence, tag and `preRelease` are confirmed, the body is not.
 - **Idempotent re-run** — `422`/`409`/`500` count as SKIP only when the body matches
   `already|exist|duplicate`, otherwise FAIL.
-- **Caveat from the code** — the request header is built from `$GITFLIC_TOKEN` literally
-  (`-H "Authorization: token $GITFLIC_TOKEN"`) while the presence check uses the configured `TOKEN_VAR`.
-  So with this publisher the token must live in **`GITFLIC_TOKEN`**; a renamed variable would pass the
-  check and still send an empty header. The endpoint URL is likewise hardcoded rather than taken from
-  `api-base`.
+- **Caveat removed (corrected 2026-12-04, read-back revision)** — an earlier revision of this guide said
+  the header was built from a literal `$GITFLIC_TOKEN` and that the endpoint ignored `api-base`. Both are
+  now false in the code: the header is `-H "Authorization: token $tok"` where `tok` is resolved from the
+  configured `TOKEN_VAR` (falling back to `GITFLIC_TOKEN` only for the default), and the URL is
+  `${base%/}/project/$slot/release`, so a self-hosted GitFlic or a renamed variable works. Both facts are
+  pinned by `tests/release/test_release_all.sh`, which fails if either regresses.
 
 ### Bitbucket Cloud — no release object
 
@@ -290,8 +313,11 @@ TARGET=gitee|https://gitee.com/api/v5|owner/repo|GITEE_TOKEN
   (`${base}/repos/$slot/releases?access_token=$tok`), not as a header.
 - **Required permission** — the code names it in its 401/403 branch:
   `FAIL "HTTP <code>: token rejected (needs projects scope)"`.
-- **What PASS means** — a real release object, with `tag_name`, `name`, `body`, `prerelease`; the body is
-  truncated at 60000 characters with a footnote.
+- **What PASS means** — a release object that was read back (`releases/tags/{TAG}`, then the release
+  list), with `tag_name`, `name`, `body`, `prerelease`; the body is truncated at 60000 characters with a
+  footnote. **Gitee's release READ endpoints are unmeasured in this project**, so a read-back that cannot
+  be performed is reported `UNCONFIRMED` naming that fact — never a guessed `PASS`, and never a guessed
+  `FAIL`.
 - **Idempotent re-run** — `400`/`409`/`422` with a body matching `already|exist` is SKIP, otherwise FAIL.
 
 ## Partial configuration — the common case
@@ -382,12 +408,24 @@ The pattern is uniform; follow it rather than inventing a second mechanism.
   GitVerse record measurements dated 2026-12-04, including the GitVerse `Accept` media type and the
   GitFlic `Bearer`-rejected `403`); those are the code's own record, attributed to the code, not a claim
   of this guide.
+- **Every create is read back, and the read-back has its own measured provenance.** The read endpoints
+  the engine uses are the ones already measured in `scripts/forge/providers/*.sh` (by-tag reads for
+  GitHub / Gitea / GitVerse / Gitee, project-scoped for GitLab, a paged list for GitFlic, plus the
+  GitHub fact that a **draft is invisible to the by-tag read**). The engine reuses that knowledge rather
+  than re-deriving it. What it does with it — the checks, the tolerance and the verdicts — is documented
+  in `docs/scripts/release_all.md` § "Publish read-back".
+- **Four verdicts, and only one of them claims a release exists.** `PASS` means created **and** read back
+  and matching. `UNCONFIRMED` means the create was accepted and could not be verified — **not** a soft
+  PASS, counted and named separately. `SKIP` means nothing was attempted or nothing needed doing. `FAIL`
+  means refused **or contradicted by the read-back**.
 - The evidence a real run produces is written by the engine itself to `docs/qa/releases/<tag>.md`
-  (a `Platforms` table of target / result / detail, with PASS, SKIP and FAIL counts), so a run leaves
-  per-target proof rather than a summary sentence.
+  (a `Platforms` table of target / result / detail, a `platform results: V verified, U unconfirmed,
+  S skipped, F failed` line, and the per-target verdicts), so a run leaves per-target proof rather than
+  a summary sentence.
 - Bitbucket, Azure Repos and CodeCommit cannot be tested for "release object created" because no such
   object exists there. Their PASS means **the tag is published and readable through the API** — a weaker,
-  and honestly stated, claim than the seven providers that do create releases.
+  and honestly stated, claim than the seven providers that do create releases. There is nothing to read
+  back on those three, so no read-back is attempted, and their detail line says so.
 
 ## Cross-references
 
