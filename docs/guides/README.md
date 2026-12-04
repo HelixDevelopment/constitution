@@ -60,6 +60,7 @@ Operator and developer guides: task-oriented walkthroughs for a specific workflo
 - [Security Scanners Guide — task by task](security_scanners_guide.md)
 - [Token Efficiency Guide — task by task](token_efficiency_guide.md)
 
+- [Agent extensions installer](agent_extensions_installer.md)
 ## `action_prefix_system/`
 
 - [Action-Prefix System — Diagrams](action_prefix_system/DIAGRAMS.md)

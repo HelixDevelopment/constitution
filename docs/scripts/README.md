@@ -162,6 +162,7 @@ Each of these patches a private copy of one CodeGraph release; none edits the sh
 | [multitrack_work_binding](multitrack_work_binding.md) | The shared, project-agnostic resolver answering whether a changed-file set or ticket belongs to a logic-group whose canonical branch differs from the current one. |
 | [guard-work-track-binding](guard-work-track-binding.md) | The PREVENTIVE layer of §11.4.191 — a PreToolUse guard hook. |
 | [gen_agent_label_defs](gen_agent_label_defs.md) | Generates the agent-type definitions that carry the §11.4.182 label in the type name, because the agents list renders only the type and its progress. |
+| [install_agent_extensions](install_agent_extensions.md) | The one idempotent seam that wires this repository's extensions into every detected coding agent; refuses to clobber a real file, idempotent, --dry-run/--off. |
 | [install_agent_label_defs](install_agent_label_defs.md) | Derives the project's (track, branch) set and runs the generator for each into `<project>/.claude/agents/`. |
 | [guard-forbidden-commands](guard-forbidden-commands.md) | A Claude Code PreToolUse guard hook — the anti-forgetting mechanical enforcement floor of §11.4.109. |
 

@@ -798,3 +798,12 @@ Captured QA and review evidence: verification runs, review rounds, mutant tables
 
 - [**`verification_jobs_2026_11_16/landing_main_03e6645e/`** — PR #23 landing on main 03e6645e (lander, 2026-11-17; PROVISIONAL)](verification_jobs_2026_11_16/landing_main_03e6645e/README.md)
 - [TOON evaluation — prompt-payload token savings (CON-645)](toon_evaluation_2026-12-04/README.md)
+
+## `jev_live_2026-12-04/`
+
+- [Jev decision layer — live proof](jev_live_2026-12-04/README.md)
+
+## Jev wiring audit
+
+- [Per-platform decision-layer wiring audit](jev_wiring_audit_2026_12_04.md)
+

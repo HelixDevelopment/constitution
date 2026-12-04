@@ -145,3 +145,8 @@ tests/toon/run_all.sh
 
 Roadmap item: **CON-645**. Module guide: `docs/scripts/toon_payload.md`. Harness guide:
 `docs/scripts/measure_toon_savings.md`. Suite guide: `docs/scripts/run_all_toon_tests.md`.
+
+## Measured token tables
+
+- [cl100k_base counts](evidence/table_cl100k.md)
+- [o200k_base counts](evidence/table_o200k.md)
