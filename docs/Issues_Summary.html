@@ -178,8 +178,8 @@
 <h1 class="title">Issues_Summary</h1>
 </header>
 <h1 id="issues_summary">Issues_Summary</h1>
-<p><strong>Revision:</strong> 18 <strong>Last modified:</strong>
-2026-12-04T16:19:08Z</p>
+<p><strong>Revision:</strong> 19 <strong>Last modified:</strong>
+2026-12-04T16:31:01Z</p>
 <p>Open workable items (current_location = Issues), regenerated from the
 SQLite single-source-of-truth (§11.4.12).</p>
 <h2 id="counts-by-type-status">Counts by Type × Status</h2>
@@ -2715,8 +2715,17 @@ after the signal</td>
 <td>Bug</td>
 <td>Ready for testing</td>
 <td>Medium</td>
-<td>Installer SIGPIPE under pipefail: a pipe into an early-exit reader
-(grep -q) reads a match as no match</td>
+<td>Installer SIGPIPE behaviour under set -o pipefail. LIVE HOST-ONLY
+RUN NOW GREEN 2026-12-04: tests/install/test_sigpipe.sh -&gt; sigpipe:
+PASS 67 FAIL 0 (evidence docs/qa/con-312/VERIFICATION.md +
+sigpipe-run.log). The earlier 60s rc=124 bound was a timeout, not a
+verdict. NOT promoted to VERIFIED-DONE: §11.4.292/§11.4.115(F) require a
+prior RED observed on the PRE-FIX artifact, and that historical capture
+is not available in this session, so the reproduction record cannot be
+completed truthfully. The armed reproduction gate correctly refuses the
+VERIFIED closure. Remaining step: supply the original pre-fix RED
+capture, or re-run RED against the pre-fix artifact if it can be
+reconstructed.</td>
 <td>reproduced-host-fixture — UNREPRODUCED (missing env)</td>
 <td>root-cause-found-with-evidence</td>
 </tr>

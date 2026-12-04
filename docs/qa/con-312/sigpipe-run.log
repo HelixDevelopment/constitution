@@ -1,0 +1,14 @@
+=== test_sigpipe.sh ===
+  ok   SHELLOPTS=noglob inherited: the same skills are linked (class b)
+  ok   read-only .claude/skills: exit 1, every failure counted and warned, nothing linked
+# 8. behavioural paired mutants (each must misread a case above)
+  ok   mutant Z-reads-before-only: the after-only Z case misreads
+  ok   mutant Z-pipe: a large before-only Z case misreads (SIGPIPE under pipefail)
+  ok   mutant Z-pipe: flagged by the static scan
+  ok   mutant Z-here-string: the Z case misreads with no temporary file
+  ok   mutant Z-here-string: flagged by the static scan
+  ok   mutant loop-here-string: unchanged marks read as a push with no temporary file
+  ok   mutant loop-here-string: flagged by the static scan
+  ok   mutant no-reset: 6 (flag, environment) pairs differ from a clean run
+sigpipe: PASS 67 FAIL 0
+RC=0
