@@ -1,0 +1,3 @@
+01 shadow stream: 80 rows
+02 calibrate rc=0
+03 thresholds: {"gate":{"n":40,"agreement":0.9500,"threshold":0.9,"promoted":true,"mode":"enforce","label_errors":0},"risky":{"n":40,"agreement":0.5000,"threshold":null,"promoted":false,"mode":"shadow","label_errors":0}}

@@ -34,8 +34,8 @@ STATE="$(jev_state_dir)"
 UDIR="${JEV_SYSTEMD_USER_DIR:-${XDG_CONFIG_HOME:-$(jev_home)/.config}/systemd/user}"
 SYSTEMCTL="${JEV_SYSTEMCTL:-systemctl}"
 MARK="# managed-by: jev-calibrate-schedule.sh"
-TIMERS="jev-calibrate.timer jev-calibrate-weekly.timer jev-calibrate-trigger.timer"
-UNITS="jev-calibrate.service jev-calibrate.timer jev-calibrate-weekly.service jev-calibrate-weekly.timer jev-calibrate-trigger.service jev-calibrate-trigger.timer"
+TIMERS="jev-calibrate.timer jev-calibrate-weekly.timer jev-calibrate-trigger.timer jev-calibrate-stale.timer"
+UNITS="jev-calibrate.service jev-calibrate.timer jev-calibrate-weekly.service jev-calibrate-weekly.timer jev-calibrate-trigger.service jev-calibrate-trigger.timer jev-calibrate-stale.service jev-calibrate-stale.timer"
 
 unit_text() { # unit_text <unit> — the template scripts/jev/systemd/<unit>.in with @SELF_DIR@ replaced
   local t="$HERE/systemd/$1.in"
@@ -70,12 +70,26 @@ new_samples() { # count of calibratable sample rows newer than the status waterm
 }
 
 do_run() {
-  local kind="$1" reason n trig="${JEV_CALIBRATE_TRIGGER_N:-200}" args=(--now)
-  case "$kind" in daily|weekly|trigger) ;; *) echo "jev-calibrate-schedule: unknown run kind: $kind" >&2; exit 2 ;; esac
+  local kind="$1" reason n cur rec trig="${JEV_CALIBRATE_TRIGGER_N:-200}" args=(--now)
+  case "$kind" in daily|weekly|trigger|stale) ;; *) echo "jev-calibrate-schedule: unknown run kind: $kind" >&2; exit 2 ;; esac
   if reason="$(host_busy)"; then log "skip kind=$kind reason=host-busy($reason)"; echo "jev-calibrate-schedule: skipped ($reason)"; exit 0; fi
   if [ "$kind" = trigger ]; then
     n="$(new_samples)"
     if [ "${n:-0}" -lt "$trig" ]; then log "skip kind=trigger reason=below-threshold(new=$n<$trig)"; echo "jev-calibrate-schedule: $n new samples < $trig"; exit 0; fi
+  fi
+  if [ "$kind" = stale ]; then
+    # §11.4.285: a constitution update or a decision-model version change invalidates a calibration. The calibrator
+    # records what it was earned against (inputs_fingerprint); when the live value differs - or nothing has ever been
+    # calibrated - the run happens even with ZERO new decision rows. An unchanged fingerprint SKIPS (a recalibration
+    # nobody needed is noise, and this is the guard that keeps the trigger honest in both directions).
+    cur="$(jev_inputs_fingerprint)"
+    rec="$(jq -r '.inputs_fingerprint // ""' "$STATE/jev-calibration-status.json" 2>/dev/null || true)"
+    if [ -n "$rec" ] && [ "$rec" = "$cur" ]; then
+      log "skip kind=stale reason=inputs-unchanged($cur)"
+      echo "jev-calibrate-schedule: inputs-unchanged ($cur); no recalibration needed"
+      exit 0
+    fi
+    log "run kind=stale reason=inputs-changed(was=${rec:-none} now=$cur)"
   fi
   [ "$kind" != weekly ] || args+=(--sample "${JEV_CALIBRATE_WEEKLY_SAMPLE:-200}")
   log "run kind=$kind"
@@ -128,7 +142,8 @@ while [ $# -gt 0 ]; do
     --apply) APPLY=1; shift ;;
     --uninstall) MODE=uninstall; shift ;;
     --status) MODE=status; shift ;;
-    --run) [ $# -ge 2 ] || { echo "jev-calibrate-schedule: --run needs daily|weekly|trigger" >&2; exit 2; }; MODE=run; RUNKIND="$2"; shift 2 ;;
+    --run) [ $# -ge 2 ] || { echo "jev-calibrate-schedule: --run needs daily|weekly|trigger|stale" >&2; exit 2; }; MODE=run; RUNKIND="$2"; shift 2 ;;
+    --print-fingerprint) MODE=printfp; shift ;;
     --help|-h) sed -n '2,/^set -euo/p' "$0" | sed '$d; s/^# \{0,1\}//' >&2; exit 0 ;;
     *) echo "jev-calibrate-schedule: unknown argument: $1" >&2; exit 2 ;;
   esac
@@ -138,5 +153,6 @@ case "$MODE" in
   install) do_install "$APPLY" ;;
   uninstall) do_uninstall "$APPLY" ;;
   run) do_run "$RUNKIND" ;;
+  printfp) jev_inputs_fingerprint; echo ;;
   status) for u in $UNITS; do [ -f "$UDIR/$u" ] && echo "installed: $u" || echo "absent: $u"; done ;;
 esac

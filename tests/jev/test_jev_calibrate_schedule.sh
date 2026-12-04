@@ -30,9 +30,9 @@ assert_contains "$T/o" "would write" "T1 dry-run says what it would do"
 
 bash "$SCH" --apply >"$T/o" 2>&1; rc=$?
 assert_rc 0 "$rc" "T2 --apply rc 0"
-assert_eq 6 "$(ls "$T/units" | wc -l)" "T2 six unit files written"
+assert_eq 8 "$(ls "$T/units" | wc -l)" "T2 eight unit files written (4 services + 4 timers, incl. the §11.4.285 stale trigger)"
 assert_eq 0 "$(grep -vc '^--user ' "$STUB_LOG/sctl.log")" "T2 every systemctl call is --user scope"
-assert_eq 3 "$(grep -c '^--user enable --now jev-calibrate.*timer' "$STUB_LOG/sctl.log")" "T2 three timers enabled"
+assert_eq 4 "$(grep -c '^--user enable --now jev-calibrate.*timer' "$STUB_LOG/sctl.log")" "T2 four timers enabled (daily, weekly, sample-trigger, stale-inputs)"
 assert_contains "$T/units/jev-calibrate.service" "Nice=19" "T7 Nice=19"
 assert_contains "$T/units/jev-calibrate.service" "IOSchedulingClass=idle" "T7 idle IO class"
 assert_contains "$T/units/jev-calibrate.service" "$REPO/scripts/jev/jev-calibrate-schedule.sh --run daily" "T7 ExecStart points at this checkout"
@@ -45,7 +45,7 @@ assert_contains "$T/o" "unchanged:" "T3 reports unchanged"
 echo "foreign" > "$T/units/other.service"
 echo "# not ours" > "$T/units/jev-calibrate-weekly.timer.keep"
 bash "$SCH" --uninstall >"$T/o" 2>&1
-assert_eq 8 "$(ls "$T/units" | wc -l)" "T4 uninstall dry-run removes nothing"
+assert_eq 10 "$(ls "$T/units" | wc -l)" "T4 uninstall dry-run removes nothing (8 managed + 2 foreign)"
 bash "$SCH" --uninstall --apply >"$T/o" 2>&1
 assert_file_exists "$T/units/other.service" "T4 foreign unit untouched"
 assert_file_absent "$T/units/jev-calibrate.timer" "T4 our unit removed"
