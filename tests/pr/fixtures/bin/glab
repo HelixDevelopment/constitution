@@ -1,0 +1,4 @@
+#!/usr/bin/env bash
+# tests/pr/fixtures/bin/glab -- hermetic replay shim: answers from the JSON scenario, never from a provider.
+# CLASS (section 11.4.289(C)(2)): gate-logic / unit test support. Placed first on PATH by tests/pr/lib.sh.
+exec python3 -I "$(dirname "$0")/../prfixture.py" "glab" "$@"

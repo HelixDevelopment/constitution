@@ -1,0 +1,40 @@
+{
+  "rules": [
+    {
+      "match": "--version",
+      "stdout": "gh version 2.98.0 (2026-08-20)",
+      "exit": 0
+    },
+    {
+      "match": "--jq .full_name",
+      "stdout": "owner/repo",
+      "exit": 0
+    },
+    {
+      "match": "api user",
+      "stdout": "author-agent",
+      "exit": 0
+    },
+    {
+      "match": "pr list",
+      "stdout": "",
+      "exit": 0
+    },
+    {
+      "match": "archived=",
+      "stdout": "archived=false default_branch=main allow_merge_commit=true allow_squash_merge=false allow_rebase_merge=false delete_branch_on_merge=false push=true admin=true",
+      "exit": 0
+    },
+    {
+      "match": "rules/branches/",
+      "exit": 0,
+      "stdout": "rule=pull_request approvals=0 contexts=\nrule=required_status_checks approvals=0 contexts=ci/build,ci/test"
+    }
+  ],
+  "fallback": {
+    "exit": 1,
+    "stdout": "",
+    "stderr": "gh: not found in this scenario"
+  },
+  "_about": "Branch protection requires status checks with no proven producer: preflight must REFUSE status_checks_unrunnable naming the contexts, because such a pull request hangs forever."
+}

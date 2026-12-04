@@ -1,0 +1,3 @@
+# tests/pr — the replay shims are Python; a bytecode cache is a build artefact and is never tracked (§11.4.30).
+__pycache__/
+*.pyc

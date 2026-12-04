@@ -1,0 +1,50 @@
+{
+  "rules": [
+    {
+      "match": "--version",
+      "stdout": "gh version 2.98.0 (2026-08-20)",
+      "exit": 0
+    },
+    {
+      "match": "api user",
+      "stdout": "author-agent",
+      "exit": 0
+    },
+    {
+      "match": "rules/branches/",
+      "stdout": "rule=deletion approvals=0 contexts=",
+      "exit": 0
+    },
+    {
+      "match": "archived=",
+      "stdout": "archived=false default_branch=main allow_merge_commit=true allow_squash_merge=false allow_rebase_merge=false delete_branch_on_merge=false push=true admin=true",
+      "exit": 0
+    },
+    {
+      "match": "--jq .full_name",
+      "when_env_set": "GITHUB_TOKEN",
+      "exit": 1,
+      "stderr": "gh: The 'owner' organization forbids access via a fine-grained personal access tokens if the token's lifetime is greater than 366 days. (HTTP 403)"
+    },
+    {
+      "match": "--jq .full_name",
+      "when_env_unset": "GITHUB_TOKEN",
+      "stdout": "owner/repo",
+      "exit": 0
+    },
+    {
+      "match": "pr list",
+      "stdout": "",
+      "exit": 0
+    }
+  ],
+  "fallback": {
+    "exit": 1,
+    "stdout": "",
+    "stderr": "gh: not found in this scenario"
+  },
+  "env_echo": [
+    "GITHUB_TOKEN"
+  ],
+  "_about": "The MEASURED token hazard: the ambient GITHUB_TOKEN is refused by the owning organisation (403) while the keyring credential of the same account answers. The engine must try every candidate and record WHICH ONE answered. Preflight must still answer READY, from the keyring credential."
+}

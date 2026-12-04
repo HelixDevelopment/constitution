@@ -1,0 +1,40 @@
+{
+  "rules": [
+    {
+      "match": "--version",
+      "stdout": "gh version 2.98.0 (2026-08-20)",
+      "exit": 0
+    },
+    {
+      "match": "--jq .full_name",
+      "stdout": "owner/repo",
+      "exit": 0
+    },
+    {
+      "match": "api user",
+      "stdout": "author-agent",
+      "exit": 0
+    },
+    {
+      "match": "rules/branches/",
+      "stdout": "rule=deletion approvals=0 contexts=",
+      "exit": 0
+    },
+    {
+      "match": "pr list",
+      "stdout": "",
+      "exit": 0
+    },
+    {
+      "match": "archived=",
+      "exit": 0,
+      "stdout": "archived=false default_branch=main allow_merge_commit=true allow_squash_merge=false allow_rebase_merge=false delete_branch_on_merge=false push=false admin=false"
+    }
+  ],
+  "fallback": {
+    "exit": 1,
+    "stdout": "",
+    "stderr": "gh: not found in this scenario"
+  },
+  "_about": "The credential answers but carries no push right: preflight must REFUSE with credentials_no_merge_right, because a pull request it cannot merge is exactly the stranded pull request the flow forbids."
+}

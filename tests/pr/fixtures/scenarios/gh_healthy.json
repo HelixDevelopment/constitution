@@ -1,0 +1,43 @@
+{
+  "rules": [
+    {
+      "match": "--version",
+      "stdout": "gh version 2.98.0 (2026-08-20)",
+      "exit": 0
+    },
+    {
+      "match": "--jq .full_name",
+      "stdout": "owner/repo",
+      "exit": 0
+    },
+    {
+      "match": "api user",
+      "stdout": "author-agent",
+      "exit": 0
+    },
+    {
+      "match": "rules/branches/",
+      "stdout": "rule=deletion approvals=0 contexts=",
+      "exit": 0
+    },
+    {
+      "match": "archived=",
+      "stdout": "archived=false default_branch=main allow_merge_commit=true allow_squash_merge=false allow_rebase_merge=false delete_branch_on_merge=false push=true admin=true",
+      "exit": 0
+    },
+    {
+      "match": "pr list",
+      "stdout": "",
+      "exit": 0
+    }
+  ],
+  "fallback": {
+    "exit": 1,
+    "stdout": "",
+    "stderr": "gh: not found in this scenario"
+  },
+  "env_echo": [
+    "GITHUB_TOKEN"
+  ],
+  "_about": "A healthy GitHub repository: gh answers --version, the credential answers the repo probe, main carries only deletion/non-fast-forward rules, and no pull request exists for the task branch. Preflight must answer READY."
+}

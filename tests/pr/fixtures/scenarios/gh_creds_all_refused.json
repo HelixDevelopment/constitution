@@ -1,0 +1,28 @@
+{
+  "rules": [
+    {
+      "match": "--version",
+      "stdout": "gh version 2.98.0 (2026-08-20)",
+      "exit": 0
+    },
+    {
+      "match": "api user",
+      "stdout": "author-agent",
+      "exit": 0
+    },
+    {
+      "match": "--jq .full_name",
+      "exit": 1,
+      "stderr": "gh: The 'owner' organization forbids access via a fine-grained personal access tokens (HTTP 403)"
+    }
+  ],
+  "fallback": {
+    "exit": 1,
+    "stdout": "",
+    "stderr": "gh: not found in this scenario"
+  },
+  "env_echo": [
+    "GITHUB_TOKEN"
+  ],
+  "_about": "Every credential candidate is refused: preflight must REFUSE with credentials_refused and create nothing."
+}

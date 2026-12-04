@@ -1,0 +1,22 @@
+{
+  "_about": "The full happy-path lifecycle for ONE task on a healthy GitHub repository. The pull request exists only after `create` touched `created.txt`, and it reports MERGED only after `pr merge` touched `merged.txt` -- so the read-back the engine performs is answered by what the run actually did, never by a pre-baked answer. Reviews and GO comments are replayed from what the POST carried (`record_review_to` / `record_comment_to`), which is what makes 'the review failed to land' a testable case.",
+  "rules": [
+    {"match": "--version", "stdout": "gh version 2.98.0 (2026-08-20)", "exit": 0},
+    {"match": "api user", "stdout": "author-agent", "exit": 0},
+    {"match": "archived=", "stdout": "archived=false default_branch=main allow_merge_commit=true allow_squash_merge=false allow_rebase_merge=false delete_branch_on_merge=false push=true admin=true", "exit": 0},
+    {"match": "--jq .full_name", "stdout": "owner/repo", "exit": 0},
+    {"match": "rules/branches/", "stdout": "rule=deletion approvals=0 contexts=", "exit": 0},
+    {"regex": "-X POST.*pulls/42/reviews", "record_review_to": "reviews.txt", "stdout": "", "exit": 0},
+    {"match": "pulls/42/reviews", "stdout_file": "reviews.txt", "exit": 0},
+    {"regex": "-X POST.*issues/42/comments", "record_comment_to": "comments.txt", "stdout": "", "exit": 0},
+    {"match": "issues/42/comments", "stdout_file": "comments.txt", "exit": 0},
+    {"match": "pr create", "touch_file": "created.txt", "stdout": "https://example.invalid/pull/42", "exit": 0},
+    {"match": "pr list", "stdout_if_file": {"file": "created.txt", "then": "number=42 state=OPEN head=@HEAD@ base=main draft=false url=https://example.invalid/pull/42", "else": ""}, "exit": 0},
+    {"match": "pr merge", "touch_file": "merged.txt", "stdout": "", "exit": 0},
+    {"match": "pr view", "stdout_if_file": {"file": "merged.txt", "then": "number=42 state=MERGED head=@HEAD@ base=main draft=false mergeable=MERGEABLE merge_state=CLEAN merge_commit=@MERGE_COMMIT@ url=https://example.invalid/pull/42", "else": "number=42 state=OPEN head=@HEAD@ base=main draft=false mergeable=MERGEABLE merge_state=CLEAN merge_commit= url=https://example.invalid/pull/42"}, "exit": 0},
+    {"match": "pr edit", "stdout": "", "exit": 0},
+    {"match": "api -X DELETE", "stdout": "", "exit": 0, "git_delete_branch": {"remote": "pr_remote"}}
+  ],
+  "fallback": {"exit": 1, "stdout": "", "stderr": "gh: this scenario has no answer for that command"},
+  "env_echo": ["GITHUB_TOKEN"]
+}
