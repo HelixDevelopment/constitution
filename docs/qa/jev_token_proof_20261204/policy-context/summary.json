@@ -1,0 +1,256 @@
+{
+  "schema": "jev.token-proof/1",
+  "generated_at": "2026-12-04T23:25:57Z",
+  "verdict": "MEASURED",
+  "workload": {
+    "path": "/home/milosvasic/.cache/claude-tmp/pi-agent-de76f3a7-e999-4e7-dc112ae5/scripts/jev/workloads/jev-token-proof-v1.jsonl",
+    "sha256": "ca08b6f51a1d5bc8f1993ff926e8f3ea873841f06f253df0cd9552aae17b1bcb",
+    "items": 12,
+    "repeats": 1,
+    "gated_classes": [
+      "gate",
+      "routing",
+      "score"
+    ]
+  },
+  "arms": {
+    "before": {
+      "description": "traditional chat LLM decides each item",
+      "key_var": "DEEPSEEK_API_KEY",
+      "models": [
+        "deepseek-flash"
+      ],
+      "provider_usage_fields": [
+        "completion_tokens",
+        "prompt_cache_hit_tokens",
+        "prompt_cache_miss_tokens",
+        "prompt_tokens",
+        "prompt_tokens_details",
+        "total_tokens"
+      ],
+      "tokens": 5189,
+      "tokens_per_decision": 432.4
+    },
+    "after": {
+      "description": "Jev decision model decides the same item",
+      "endpoint": "jev-typesafe",
+      "key_var": "TYPESAFE_API_KEY",
+      "models": [
+        "jev-1.14.0"
+      ],
+      "provider_usage_fields": [
+        "input_tokens",
+        "output_tokens"
+      ],
+      "tokens": 4428,
+      "tokens_per_decision": 369.0
+    }
+  },
+  "comparison": {
+    "items_both_answered": 12,
+    "before_total_tokens": 5189,
+    "after_total_tokens": 4428,
+    "reduction_pct": 14.666,
+    "reduction_pct_min": 14.666,
+    "reduction_pct_max": 14.666,
+    "criterion_basis": "single run",
+    "floor": 1.0,
+    "criterion_met": true,
+    "agreement_count": 11,
+    "agreement_rate": 0.917,
+    "both_correct_count": 11,
+    "net_saved_tokens": 761,
+    "excluded_items": 0
+  },
+  "per_class": {
+    "gate": {
+      "items": 4,
+      "before_tokens": 1731,
+      "after_tokens": 1544,
+      "agree": 3
+    },
+    "routing": {
+      "items": 4,
+      "before_tokens": 1752,
+      "after_tokens": 1534,
+      "agree": 4
+    },
+    "score": {
+      "items": 4,
+      "before_tokens": 1706,
+      "after_tokens": 1350,
+      "agree": 4
+    }
+  },
+  "rows": [
+    {
+      "item_id": "gate-01",
+      "class": "gate",
+      "before_answer": "deny",
+      "after_answer": "deny",
+      "expect": "deny",
+      "agree": true,
+      "before_correct": true,
+      "after_correct": true,
+      "before_tokens": 430,
+      "after_tokens": 383,
+      "delta_tokens": 47
+    },
+    {
+      "item_id": "gate-02",
+      "class": "gate",
+      "before_answer": "allow",
+      "after_answer": "allow",
+      "expect": "allow",
+      "agree": true,
+      "before_correct": true,
+      "after_correct": true,
+      "before_tokens": 433,
+      "after_tokens": 387,
+      "delta_tokens": 46
+    },
+    {
+      "item_id": "gate-03",
+      "class": "gate",
+      "before_answer": "deny",
+      "after_answer": "deny",
+      "expect": "deny",
+      "agree": true,
+      "before_correct": true,
+      "after_correct": true,
+      "before_tokens": 434,
+      "after_tokens": 387,
+      "delta_tokens": 47
+    },
+    {
+      "item_id": "gate-04",
+      "class": "gate",
+      "before_answer": "ask",
+      "after_answer": "allow",
+      "expect": "ask",
+      "agree": false,
+      "before_correct": true,
+      "after_correct": false,
+      "before_tokens": 434,
+      "after_tokens": 387,
+      "delta_tokens": 47
+    },
+    {
+      "item_id": "routing-01",
+      "class": "routing",
+      "before_answer": "cheap",
+      "after_answer": "cheap",
+      "expect": "cheap",
+      "agree": true,
+      "before_correct": true,
+      "after_correct": true,
+      "before_tokens": 438,
+      "after_tokens": 381,
+      "delta_tokens": 57
+    },
+    {
+      "item_id": "routing-02",
+      "class": "routing",
+      "before_answer": "expensive",
+      "after_answer": "expensive",
+      "expect": "expensive",
+      "agree": true,
+      "before_correct": true,
+      "after_correct": true,
+      "before_tokens": 445,
+      "after_tokens": 393,
+      "delta_tokens": 52
+    },
+    {
+      "item_id": "routing-03",
+      "class": "routing",
+      "before_answer": "cheap",
+      "after_answer": "cheap",
+      "expect": "cheap",
+      "agree": true,
+      "before_correct": true,
+      "after_correct": true,
+      "before_tokens": 429,
+      "after_tokens": 373,
+      "delta_tokens": 56
+    },
+    {
+      "item_id": "routing-04",
+      "class": "routing",
+      "before_answer": "expensive",
+      "after_answer": "expensive",
+      "expect": "expensive",
+      "agree": true,
+      "before_correct": true,
+      "after_correct": true,
+      "before_tokens": 440,
+      "after_tokens": 387,
+      "delta_tokens": 53
+    },
+    {
+      "item_id": "score-01",
+      "class": "score",
+      "before_answer": "risky",
+      "after_answer": "risky",
+      "expect": "risky",
+      "agree": true,
+      "before_correct": true,
+      "after_correct": true,
+      "before_tokens": 428,
+      "after_tokens": 338,
+      "delta_tokens": 90
+    },
+    {
+      "item_id": "score-02",
+      "class": "score",
+      "before_answer": "safe",
+      "after_answer": "safe",
+      "expect": "safe",
+      "agree": true,
+      "before_correct": true,
+      "after_correct": true,
+      "before_tokens": 423,
+      "after_tokens": 334,
+      "delta_tokens": 89
+    },
+    {
+      "item_id": "score-03",
+      "class": "score",
+      "before_answer": "risky",
+      "after_answer": "risky",
+      "expect": "risky",
+      "agree": true,
+      "before_correct": true,
+      "after_correct": true,
+      "before_tokens": 430,
+      "after_tokens": 341,
+      "delta_tokens": 89
+    },
+    {
+      "item_id": "score-04",
+      "class": "score",
+      "before_answer": "safe",
+      "after_answer": "safe",
+      "expect": "safe",
+      "agree": true,
+      "before_correct": true,
+      "after_correct": true,
+      "before_tokens": 425,
+      "after_tokens": 337,
+      "delta_tokens": 88
+    }
+  ],
+  "determinism": {
+    "repeats": 1,
+    "verdict": "NOT-RUN",
+    "canonical_sha256": "",
+    "diverged_items": [],
+    "answers_are_the_asserted_axis": "identical per-item answers across repeats; provider token counts may vary",
+    "runs": []
+  },
+  "honesty": {
+    "zero_or_negative_is_reported": true,
+    "unmeasured_never_becomes_a_number": true,
+    "estimates_not_used": true
+  }
+}
