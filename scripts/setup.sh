@@ -503,7 +503,7 @@ hs_has_inherit() {
     [ "${ptr##*/}" = "$name" ] || continue
     ptr="${ptr%/*}"; [ -n "$ptr" ] || continue
     hs_ptr_resolves "$f" "$ptr" "$subp" && return 0
-  done < <(grep -E "^@[^[:space:]]*/$esc[[:space:]]*\$" "$f" 2>/dev/null)
+  done < <(grep -E "^@[^[:space:]]*/${esc}[[:space:]]*\$" "$f" 2>/dev/null)
   # (b) inside setup's own block: the AGENTS-style `> Base agent rules: <path>/NAME` line (a block with no resolving pointer is stale)
   rng="$(hs_block_range "$f")" || return 1
   b="${rng% *}"; e="${rng#* }"
@@ -1600,6 +1600,46 @@ elif [ "$IS_SUBMODULE" -eq 1 ] && [ -n "$SUB_HEAD" ]; then
     printf 'REL=%s\nREF=%s\n' "$SUB_REL" "$SUB_HEAD" > "$_t" && mv -f "$_t" "$APPLIED_REF" || \
     warn "could not record $APPLIED_REF"
   if [ "$CONSUME_STAMP" -eq 1 ]; then rm -f "$PENDING_STAMP"; fi
+fi
+
+# ─── 2d. Cross-agent extension wiring (§11.4.228(D)) ────────────────
+# The constitution's extensions (skills/ + plugins/pi-constitution/) are LINKED
+# from their ONE canonical source into every agent platform DETECTED on this host
+# — a symlink by reference, never a divergent copy (§11.4.228(B)(2)). This is the
+# reachability seam: an extension that exists only in the submodule is invisible
+# to every agent (§11.4.108 source-present, runtime-absent).
+#
+# Scope: PROJECT by default — <project>/.pi, <project>/.claude, <project>/.opencode.
+# Nothing is written into the operator's HOME (that needs an explicit --scope user).
+# Idempotent: STEP 4g of the post-update hook above normally ran it already, so this
+# call typically reports already-present; it exists so the wiring also happens when
+# that hook is skipped (no submodule, propagation lock busy, hook disabled).
+# Modes (env AGENT_EXTENSIONS): apply (default) | dry-run | off. --dry-run implies
+# dry-run. A failure is a WARNING (recorded, printed in the summary); set
+# AGENT_EXTENSIONS_STRICT=1 to make it fatal.
+AGENT_EXT_RC=0
+_ae_mode=$(printf '%s' "${AGENT_EXTENSIONS:-apply}" | tr 'A-Z' 'a-z')
+_exb="$SCRIPT_DIR/agent_extensions/install_agent_extensions.sh"
+if [ "$_ae_mode" = off ]; then
+  info "AGENT_EXTENSIONS=off — cross-agent extension wiring skipped."
+elif [ ! -f "$_exb" ]; then
+  warn "agent-extension installer missing: $_exb — extensions stay UNWIRED"
+else
+  _exb_args=(--non-interactive)
+  [ "$HS_DRY" -eq 1 ] && _ae_mode=dry-run
+  [ "$_ae_mode" = dry-run ] && _exb_args+=(--dry-run)
+  info "Wiring constitution extensions into the detected agents (mode: $_ae_mode, scope: project)"
+  _ae_out=$(bash "$_exb" "${_exb_args[@]}" --project-root "$PROJECT_ROOT" 2>&1) || AGENT_EXT_RC=$?
+  while IFS= read -r _l; do [ -n "$_l" ] && info "  $_l"; done <<<"$_ae_out"
+  case "$AGENT_EXT_RC" in
+    0) info "  -> extensions wired/verified (§11.4.228(D))." ;;
+    4) warn "no agent platform detected — nothing wired (BLIND, not a pass)" ;;
+    *) warn "install_agent_extensions.sh exited $AGENT_EXT_RC — see the lines above" ;;
+  esac
+fi
+if [ "$AGENT_EXT_RC" -ne 0 ] && [ "${AGENT_EXTENSIONS_STRICT:-0}" = 1 ]; then
+  error "cross-agent extension wiring FAILED (exit $AGENT_EXT_RC) and AGENT_EXTENSIONS_STRICT=1"
+  exit 1
 fi
 
 # ─── 3. Install git hooks ────────────────────────────────────────────

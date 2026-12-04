@@ -908,6 +908,53 @@ install_label_sync_adapters() {
 }
 
 # ============================================================================
+# STEP 4g — cross-agent extension wiring (§11.4.228(D))
+# ============================================================================
+# §11.4.228(A)1/(B)/(D): the constitution's extensions (the skills in skills/
+# and the Pi extension in plugins/pi-constitution/) are LINKED from their ONE
+# canonical source into every agent platform DETECTED on this host — a symlink by
+# reference, never a divergent copy (B)(2). This is the seam that closes the
+# source-present/runtime-absent gap the anchor itself records (§11.4.108).
+# Idempotent by construction: the installer compares each link with its canonical
+# target and reports already-present, so running it on every pull costs a stat
+# per (extension × platform) and changes nothing. PROJECT scope by default: it
+# writes into <project>/.pi, <project>/.claude and <project>/.opencode, never into
+# the operator's HOME (that needs an explicit --scope user).
+# Modes (env AGENT_EXTENSIONS): apply (default) | dry-run | off.
+# It never returns non-zero (house rule for this hook: a broken step must not
+# abort the remaining steps); every problem becomes a WARNING in the summary
+# (§11.4.201: never fail-silent), and `detected=0` (exit 4, BLIND) is reported as
+# such — a host with no agent is not a pass.
+install_agent_extensions() {
+    header "STEP 4g: cross-agent extension wiring (§11.4.228(D))"
+    local inst="${CONST_DIR}/scripts/agent_extensions/install_agent_extensions.sh"
+    if [ ! -f "$inst" ]; then
+        warn "agent-extension installer missing: $inst — extensions stay UNWIRED"
+        WARNINGS+=("install_agent_extensions.sh missing — extensions not wired to any agent")
+        return 0
+    fi
+    local mode out rc=0
+    mode=$(printf '%s' "${AGENT_EXTENSIONS:-apply}" | tr 'A-Z' 'a-z')
+    case "$mode" in
+        off) info "AGENT_EXTENSIONS=off — cross-agent extension wiring skipped."; return 0 ;;
+        apply) set -- --non-interactive ;;
+        dry-run) set -- --dry-run --non-interactive ;;
+        *) warn "unknown AGENT_EXTENSIONS='$mode' — treating as dry-run."; mode=dry-run; set -- --dry-run --non-interactive ;;
+    esac
+    info "Running: install_agent_extensions.sh $* --project-root $PROJECT_ROOT  (mode: $mode)"
+    out="$(bash "$inst" "$@" --project-root "$PROJECT_ROOT" 2>&1)" || rc=$?
+    while IFS= read -r line; do [ -n "$line" ] && info "  $line"; done <<<"$out"
+    case "$rc" in
+        0) info "  -> extensions wired/verified (§11.4.228(D))." ;;
+        4) warn "no agent platform detected — nothing wired (BLIND, not a pass)."
+           WARNINGS+=("agent extensions: no platform detected (DETECTION_UNSUPPORTED for all)") ;;
+        *) warn "install_agent_extensions.sh exited $rc — see lines above."
+           WARNINGS+=("install_agent_extensions.sh exited $rc") ;;
+    esac
+    return 0
+}
+
+# ============================================================================
 # STEP 4e — Jev decision-layer bootstrap trigger (§11.4.281(C))
 # ============================================================================
 # Fires scripts/jev/bootstrap.sh when a Jev-relevant file changed (CHANGED_JEV).
@@ -1442,6 +1489,9 @@ main() {
         info "No relevant changes detected. Nothing to propagate."
         # default-on (standing order 2026-11-12): a real decision key keeps STEP 4e running on every pull
         if jev__real_key_present; then run_step install_jev_bootstrap; fi
+        # STEP 4g runs even on a no-change pull: a platform may have been installed
+        # on this host SINCE the last pull, and the wiring is idempotent.
+        run_step install_agent_extensions
         if [ "$(arr_len ERRORS)" -gt 0 ]; then
             report_summary
             return $?
@@ -1456,6 +1506,7 @@ main() {
     run_step install_action_plugins
     run_step install_label_sync
     run_step install_label_sync_adapters
+    run_step install_agent_extensions
     run_step install_jev_bootstrap
     run_step validate_scripts
     report_summary
