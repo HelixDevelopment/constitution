@@ -17559,7 +17559,7 @@ id="con-615-universal-storage-safety-and-never-stuck-rules-free-space-floors-scr
 — Universal storage-safety and never-stuck rules (free-space floors,
 scratch byte budgets, no full clones in scratch, waiting for background
 jobs)</h2>
-<p><strong>Status:</strong> Queued <strong>Type:</strong> Task
+<p><strong>Status:</strong> In progress <strong>Type:</strong> Task
 <strong>Severity:</strong> Medium <strong>Created-By:</strong>
 Conductor</p>
 <p><strong>Reported-Via:</strong> §11.4.202 reporting directive
@@ -17582,6 +17582,35 @@ docs/requests/constitution_requests.md).</p>
 text and carriers, a reusable library, docs.</p>
 <p><strong>Reproduction / context:</strong> No byte-budget or
 no-full-clone rule found on main.</p>
+<p><strong>Progress (repository side complete, consumer side
+OWED):</strong> 1. <code>Constitution.md</code> now carries normative
+<strong>§12.9 Free-space floor, scratch byte budget, no clones in
+scratch, and one wait</strong> (inserted between §12.6 and §12.10),
+stating the four rules, declaring every floor/budget as consumer DATA
+(§11.4.35) or a measured quantity with no universal number, and fixing
+the dangling <code>§12.9</code> citation by defining what §12.9 is.
+§12.7 / §12.8 remain dangling references outside this item’s scope. 2.
+<code>scripts/lib/storage_budget.sh</code> — project-agnostic library
+(no project path, home dir or project name) implementing the floor, the
+byte budget and the no-clone-in-scratch checks with a four-code contract
+<code>0 OK / 1 VIOLATED / 2 CONFIG / 3 CANNOT-DETERMINE</code>, where
+<code>3</code> is never read as satisfied. 3.
+<code>tests/lib/test_storage_budget.sh</code> — 52 assertions, observed
+RED before the library existed (<code>pass=0 fail=1</code>, then
+<code>pass=21 fail=26</code> against a no-op stub) and GREEN after
+(<code>pass=52 fail=0</code>, exit 0); the no-op mutation still kills
+the suite (<code>pass=25 fail=27</code>), so the assertions are
+load-bearing. 4. <code>docs/scripts/storage_budget.md</code> — the
+§11.4.18 companion guide. Still owed: the consumer replaces its own
+CLAUDE.md rule and host_session_safety copy with a pointer;
+<code>CM-COVENANT-12-9-PROPAGATION</code> +
+<code>CM-STORAGE-FLOOR-AND-SCRATCH-BUDGET</code> gate code; registration
+of those two gates as deferrals in
+<code>scripts/gates/gate_ledger_deferrals.tsv</code>; the §12.9
+Table-of-contents entry (the ToC is already stale for §12.11/§12.12);
+and registering <code>tests/lib/test_storage_budget.sh</code> in
+<code>config/full_suite_manifest.tsv</code> so it runs in the full
+suite.</p>
 <p><strong>Acceptance criteria:</strong> The rules are in the root,
 project-agnostic, with a reusable check library and paired mutants; the
 consumer replaces its copy with a pointer.</p>
