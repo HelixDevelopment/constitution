@@ -434,6 +434,9 @@ emit_json() {
     local line
     for line in "${RESULTS[@]}"; do
         printf '%s\n' "$line"
+    # shellcheck disable=SC2034  # the next argument is an embedded PYTHON program, not shell; shellcheck
+    # parses it as shell and reports its loop variables as unused. The directive is scoped to this one line
+    # and names the reason rather than silencing the rule for the file.
     done | python3 -c '
 import json, sys
 out = []
