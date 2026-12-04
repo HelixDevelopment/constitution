@@ -1131,6 +1131,7 @@ tests/test_verify_helix_deps_manifests.sh	sh	entry	default	bash	-	auto
 tests/testing/test_compute_badges.sh	sh	entry	default	bash	-	auto
 tests/testing/test_doc_revision_bump.sh	sh	entry	default	bash	-	auto
 tests/testing/test_sync_issues_docs_flags.sh	sh	entry	default	bash	-	auto
+tests/testing/test_sync_readme_export.sh	sh	entry	default	bash	-	auto
 tests/testing/test_update_readme_badges.sh	sh	entry	default	bash	-	auto
 tests/testing/test_update_readme_doc_links.sh	sh	entry	default	bash	-	auto
 tests/token_efficiency/meta_test_token_efficiency.sh	sh	entry	heavy	bash	-	auto

@@ -2,8 +2,8 @@
 
 | Field | Value |
 |---|---|
-| Revision | 10 |
-| Last modified | 2026-12-04T12:36:00Z |
+| Revision | 11 |
+| Last modified | 2026-12-04T14:02:38Z |
 | Status | active |
 | Mandates | §12.10 continuation, §11.4.131 session-resumption |
 | Supersedes | Revision 7 header (2026-12-03 22:29 UTC), whose `main` claim (`101ea690`) was 166 commits behind HEAD when this revision was written |
@@ -11,7 +11,7 @@
 ## READ THIS FIRST
 
 **Every fact in CURRENT STATE was measured with the command printed beside it, at
-2026-12-04T12:33Z.** Everything under HISTORY is a dated record kept for the decision trail; a commit
+2026-12-04T14:02:38Z.** Everything under HISTORY is a dated record kept for the decision trail; a commit
 hash quoted there is that cycle's hash and **must not** be treated as the current tree. If this file and
 `git rev-parse HEAD` disagree, the command wins (§11.4.6) — and this file is then stale and must be
 regenerated, not trusted.
@@ -25,9 +25,9 @@ was deliberately **not** run afterwards, because it would fight the timestamp wr
 | Fact | Value | Command that produced it |
 |---|---|---|
 | Branch | `main` | `git branch --show-current` |
-| HEAD | `d00e1eab2e00b86f9a380f246348ee8e7f5bde57` | `git rev-parse HEAD` |
-| HEAD (short) | `d00e1eab` | `git rev-parse --short HEAD` |
-| Newest tags | `v1.0.0`, `helixconstitution-v73.6`, `helixconstitution-v73.5`, `helixconstitution-v73.4`, `helixconstitution-v73.3` | `git tag --sort=-v:refname \| head -5` |
+| HEAD | `1f59f176412aa81a1e15916e0dcb38406bb60cd7` | `git rev-parse HEAD` |
+| HEAD (short) | `1f59f176` | `git rev-parse --short HEAD` |
+| Newest tags | `v1.0.0`, `helixconstitution-v73.7`, `helixconstitution-v73.6`, `helixconstitution-v73.5`, `helixconstitution-v73.4` | `git tag --sort=-v:refname \| head -5` |
 | Latest release | `helixconstitution-v73.6` — annotated tag object `94be1545`, tagging commit `553e82cc` | `git cat-file -t helixconstitution-v73.6`, `git rev-parse 'helixconstitution-v73.6^{commit}'`, `git show-ref --tags` |
 | Open release candidate | `helixconstitution-v73.7` (cycle opened by `df372fc9`) | `git log --oneline -25` |
 

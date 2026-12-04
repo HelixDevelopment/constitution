@@ -2,8 +2,8 @@
 
 | Field | Value |
 |---|---|
-| Revision | 11 |
-| Last modified | 2026-12-04T14:20:41Z |
+| Revision | 14 |
+| Last modified | 2026-12-04T13:59:01Z |
 | Status | active |
 | Authority | Tool documentation; no new anchor. §11.4.151 (version naming), §11.4.230(F) (release train), §11.4.290 (provisional labelling), §11.4.299 (upstream parity), §11.4.10 (credentials), §11.4.18, §11.4.44 govern. |
 | Scope | Any project that incorporates the Constitution, and the Constitution itself. |
@@ -44,7 +44,7 @@ stopped.
 |---|---|---|---|
 | 1 | `PREFLIGHT` | reports the project, whether it is the Constitution, the current tag, the derived next tag, the release tag and class, the config file, the number of distinct repository URLs, every target annotated `[will publish]` or `[SKIP — <VAR> absent]`, a `publishable targets: N of M` summary, the platform filter, and each token **present/absent by variable NAME**; checks `git`, `curl`, `python3`; notes when `gh` is absent | not inside a git work tree (2); unknown argument (2); unknown platform name (2); unreadable `--conf` file (2); unknown config key (2); a `TARGET` row with an unknown platform or no owner/repo slot (2); no version tag to derive a prefix from (2); no tag matching the prefix (2); a tag whose remainder is not a version (2); a missing required tool (2); `--publish-only` naming a tag that does not exist locally (2); an explicit `--tag` that already exists (1); no release targets at all (2) |
 | 2 | `COMMIT pending work` | commits anything uncommitted so the tag is cut from a clean tree (a clean tree is a no-op, not an error) | a failing `git add`/`git commit` (1) |
-| 3 | `PREPARE release artifacts` | promotes the changelog's `## Unreleased` heading to `## <tag> — <date> — PROVISIONAL pre-release` (or `— release` for `--production`), appends a fresh `## Unreleased … development toward <next>` heading, then runs whichever of the project's tooling exists: `scripts/testing/sync_issues_docs.sh`, `scripts/testing/update_readme_doc_links.sh`, `scripts/badges/compute_badges.sh --write`, `scripts/run_full_suite.sh --generate-manifest --write` — each gated on that script being **executable** — and `scripts/doc_revision_bump.sh` (gated only on the file existing) per `docs/scripts/*.md` | nothing — a preparation step that fails prints `WARNING` with the last line of its log and the run continues |
+| 3 | `PREPARE release artifacts` | promotes the changelog's `## Unreleased` heading to `## <tag> — <date> — PROVISIONAL pre-release` (or `— release` for `--production`) and appends a fresh `## Unreleased … development toward <next>` heading; bumps the revision header of every `docs/scripts/*.md` via `scripts/doc_revision_bump.sh`; then runs whichever of the project's tooling exists — `scripts/testing/sync_issues_docs.sh --skip-formats`, `scripts/testing/update_readme_doc_links.sh`, `scripts/run_full_suite.sh --generate-manifest --write`, `scripts/run_full_suite.sh --sync-guide`, one `scripts/testing/export_docs_formats.sh --root` pass (falling back to `sync_issues_docs.sh --skip-trackers`) — **then writes the release log document** `docs/changelogs/<tag>.md` (§11.4.41) from git history via `release_changelog.py --out-dir`, and finally `scripts/testing/update_readme_badges.sh`. The order is deliberate: every step that mutates a §11.4.60 document runs before the export pass, and the badge writer runs last because the twins badge counts fresh `.html`/`.pdf` siblings | nothing — a preparation step that fails prints `WARNING` with the last line of its log and the run continues (the release-log step included) |
 | 4 | `VALIDATE` | `compute_badges.sh --check` and `run_full_suite.sh --verify-manifest` when those scripts exist; with `--with-retest` also `run_full_suite.sh --include-heavy` (the §11.4.40 heavy suite) | **any validation failure aborts the run before the tag** (1), naming `/tmp/val_*.log` |
 | 5 | `COMMIT + PUSH the prepared release` | commits the prepared work, then pushes through `scripts/sync/push_all_upstreams.sh --apply` (falling back to `git push --all`) | a failing release commit (1); a failing `push_all_upstreams.sh` (1) — a release whose commits are not on every upstream is not released (§11.4.299) |
 | 6 | `TAG <tag>` | delegates to `scripts/release/tag_and_release.sh --tag <tag> --yes` when present, else `git tag -a` plus a push of the tag to `origin` | a dirty tree at tag time unless `--allow-dirty` (1); a failing tagger (1) |
@@ -69,7 +69,9 @@ stopped.
 - Optional, and used only when present and executable: `scripts/release/tag_and_release.sh`,
   `scripts/sync/push_all_upstreams.sh`, `scripts/badges/compute_badges.sh`,
   `scripts/run_full_suite.sh`, `scripts/testing/sync_issues_docs.sh`,
-  `scripts/testing/update_readme_doc_links.sh`. `scripts/doc_revision_bump.sh` only has to exist
+  `scripts/testing/update_readme_doc_links.sh`, `scripts/testing/export_docs_formats.sh`,
+  `scripts/testing/update_readme_badges.sh`, and `scripts/release/release_changelog.py` (the
+  exhaustive release-log generator). `scripts/doc_revision_bump.sh` only has to exist
   (not be executable) to be used. The default path in each case is the plain `git`/`gh`/`curl`
   equivalent named in that phase.
 
@@ -130,7 +132,7 @@ identically. Inside this repository the symlink is `scripts/release.sh -> releas
 | `--production` | label the release a full release (`CLASS=release`) |
 | `--prerelease` | label the release a provisional pre-release (the default) |
 | `--no-publish` | skip phase 7 (commit, tag and handover only) |
-| `--platforms "LIST"` | restrict the target list to a subset: `github gitlab codeberg m3w gitverse gitflic bitbucket azuredevops codecommit gitee`, or `all` (default). Targets not selected are not contacted at all. An unknown name is refused (exit 2) with the known set named |
+| `--platforms "LIST"` | restrict the target list to a subset: `github gitlab codeberg m3w gitverse gitflic bitbucket azuredevops codecommit gitee`, or `all` (default). Targets not selected are not contacted at all. An unknown name is refused (exit 2) with the known set named. Every accepted name is documented in "Supported Git providers — all ten" |
 | `--publish-only` | publish an EXISTING tag: no commit, no new tag, no handover |
 | `--allow-dirty` | permit an uncommitted tree at tag time (off by default) |
 | `--conf FILE` | read target/tag configuration from `FILE` instead of `<project>/config/release.conf` |
@@ -277,8 +279,11 @@ not configured is simply not a target.
   published count is zero and the skipped count is not, the completion line becomes
   `RELEASE COMPLETE — <tag> (tagged and pushed)` followed by the notice
   `NOTHING PUBLISHED — <k> configured target(s) were skipped (no credential, or the provider` / `needs
-  other tooling). The TAG exists on every upstream; no platform release was created.` A bare
-  `RELEASE COMPLETE` therefore always means the tag *and* at least one platform release. A dry run
+  other tooling). The TAG exists on every upstream; no platform release was created.` So
+  `RELEASE COMPLETE — <tag> (tagged and pushed)` always means zero publishes, and a bare
+  `RELEASE COMPLETE — <tag>` means at least one platform `PASS` — with one honest exception:
+  `--no-publish`, or a `--platforms` filter that matches no configured target, has published and
+  skipped zero targets and therefore also prints the bare line. A dry run
   with the same shape prints the two preflight notice lines instead: `NOTE: no configured platform has
   a usable credential — this run will TAG and open the next cycle` and `but will NOT publish a platform
   release. Add a token to ~/api_keys.sh to change that.`
@@ -309,12 +314,12 @@ PLATFORM_SET="github gitlab codeberg m3w gitverse gitflic bitbucket azuredevops 
 unknown platform '<name>' (known: <the set>, or 'all')
 ```
 
-"Release object" below is the point of the table. Six platforms have a first-class release object the
-engine can create. **Four do not** — Bitbucket Cloud, Azure Repos, AWS CodeCommit and (for releases)
-the release endpoints Gitee exposes are the four listed, of which the first three have no release
-object at all; there `publish` means "verify the tag landed and report that", never "create a
-release". Those publishers say so in their own result line, so a `PASS` there can never be misread as
-a created release.
+"Release object" below is the point of the table. **Seven** of the ten platforms have a first-class
+release object the engine can create (`github`, `gitlab`, `codeberg`, `m3w`, `gitverse`, `gitflic`,
+`gitee`). **Three have none** — Bitbucket Cloud, Azure Repos and AWS CodeCommit — and there `publish`
+means "verify the tag landed and report that", never "create a release". Those three publishers say so
+in their own result line (`tag present (<provider> has no release objects; tag verified)`), so a
+`PASS` there can never be misread as a created release.
 
 | `--platforms` name | Git host(s) auto-detected | API base | Auth scheme | Token variable | Release object? | What "publish" means |
 |---|---|---|---|---|---|---|
@@ -336,7 +341,6 @@ Honest boundary on the four new providers (`bitbucket`, `azuredevops`, `codecomm
 but has no per-provider case for these four. What IS verified live (2026-12-04) is their derivation
 from remotes and their preflight `SKIP` annotation — see the host-map evidence above and
 `tests/release/test_partial_providers.sh`.
-
 
 ## Tag derivation and the decimal-carry rule
 
@@ -405,6 +409,42 @@ asking. The three outcomes are distinct:
 only reachable when a real run was requested, so `--release` with no `--yes` prompts and a bare
 invocation does not.
 
+## Exhaustive release logs (mechanical, not typed)
+
+Two behaviours make the release log exhaustive. Both are in the engine, both are gated on the generator
+file existing, and both were added because a hand-written log had already shipped short.
+
+1. **The release body is GENERATED from the git commit range.** In phase 7 `make_notes` first calls
+   `python3 scripts/release/release_changelog.py "$PROJECT_ROOT" "$TAG" --print` and uses its output as
+   the body, printing `release notes generated from git history (<n> bytes)`. Only when the generator
+   is absent, or returns nothing, does it fall back to scraping the changelog section, and only when
+   that also yields nothing to a raw `### Changes` list from `git log`. The generator emits the tag,
+   commit, date and previous release; totals for commits / files / insertions / deletions; commits
+   grouped by conventional-commit type; an appendix listing every commit in the range; and a
+   Verification section naming the commands that re-derive the document. Measured 2026-12-04:
+   `python3 scripts/release/release_changelog.py . helixconstitution-v73.7 --print` produced 2795 bytes
+   for a 9-commit range, and a live publish run in a scratch repository reported
+   `release notes generated from git history (1459 bytes)` with the generated document captured from
+   the request body.
+2. **`docs/changelogs/<tag>.md` is written during PREPARE (phase 3), not left to a human.** The same
+   generator is invoked with `--out-dir "$PROJECT_ROOT/docs/changelogs"` and the run reports
+   `release log written: docs/changelogs/<tag>.md`; a failure there is
+   `release log: WARNING (generator failed; the release continues)` — a warning, never a silent skip
+   and never a fabricated document.
+
+Why this is mechanical now: the generator's own header records that the `v73.7` release shipped a
+**49-byte "log"** — a heading and nothing else — while `docs/changelogs/` was empty. That absence is
+visible in this repository's history: `docs/changelogs/helixconstitution-v73.6.md` and
+`docs/changelogs/helixconstitution-v73.7.md` were both first added in the commit that introduced the
+generator (`git log --diff-filter=A` names one commit for both), so before it there was no per-release
+log document for those tags at all. A log written from memory is a §11.4.6 bluff risk; one derived from
+`git log` is verifiable and re-derivable by anyone.
+
+Guards that did not change: an empty or placeholder body still aborts with exit `1`, and a body longer
+than 100000 characters is truncated with `_Release notes truncated at 100000 characters. The full entry
+is in `<CHANGELOG>`._` rather than failing the publish (GitHub refuses over 125000). GitFlic caps the
+body at 8000 characters and Gitee at 60000, each appending its own truncation note.
+
 ## Platform contracts
 
 Each publisher reports one line, `  <target>: PASS|SKIP|FAIL <detail>`, and every result is repeated
@@ -418,10 +458,16 @@ in the evidence report. No publisher fakes a result: a `FAIL` always carries the
 | `codeberg`, `m3w` (Gitea family) | `POST <base>/api/v1/repos/<slot>/releases` with `Authorization: token` | `{tag_name, name, body, prerelease}` | `200`/`201` PASS; `409` SKIP; `403` FAIL; everything else FAIL |
 | `gitflic` | `POST https://api.gitflic.ru/project/<slot>/release` with `Authorization: token` (a `Bearer` header is rejected `403`; there is no `/api/v1` prefix) | `{title, tagName, description, preRelease}` | `200`/`201` PASS; `422`/`409`/`500` whose body mentions already/exist/duplicate → SKIP; `403` FAIL with the auth-scheme note; everything else FAIL |
 | `gitverse` | `POST https://api.gitverse.ru/repos/<slot>/releases` with `Authorization: Bearer` and the REQUIRED `Accept: application/vnd.gitverse.object+json;version=1` (GitHub-compatible shape, no `/api/v1` prefix). Before posting, `GET .../releases/tags/<tag>` is probed with the same `Accept`; `200` there means the release already exists and the row is `SKIP` without a POST | `{tag_name, name, body, prerelease}` | `200`/`201` PASS; probe `200` or `409` SKIP; `422` whose body says the request body must not be empty is GitVerse's duplicate-tag signature and is re-probed before the verdict (re-probe `200` SKIP, otherwise FAIL naming it a real payload rejection); `415` FAIL because the required media type was not accepted; `401`/`403` FAIL; everything else FAIL |
+| `bitbucket` | **no release object.** `GET https://api.bitbucket.org/2.0/repositories/<slot>/refs/tags/<tag>` with `Authorization: Bearer`, then `POST .../downloads` with `-F "files=@<notes>;filename=<tag>.md"` (notes attachment is best effort and reported separately) | none — nothing is created | tag probe `200` → PASS `tag present (Bitbucket has no release objects; tag verified)`; `404` → FAIL `the tag is not on Bitbucket — the git push did not land`; `401`/`403` FAIL naming the access-token scope (`repository:write`); notes upload `200`/`201` prints `<target> notes uploaded as a download`, any other code prints `notes NOT uploaded (HTTP <n>) — the tag is still published` and does NOT change the verdict |
+| `azuredevops` | **no release object** (Azure Releases live in Pipelines). `GET https://dev.azure.com/<org>/<project>/_apis/git/repositories/<repo>/refs?filter=tags/<tag>&api-version=7.0` with HTTP Basic `-u ":<PAT>"` | none — nothing is created | `200` whose body contains `refs/tags/<tag>` → PASS `tag present (Azure Repos has no release objects; tag verified)`; `200` without the ref → FAIL `the tag is not in Azure Repos (API reachable, ref absent)`; `401`/`403` FAIL naming the PAT scope (`Code (Read & Write)`); a slot that is not `org/project/repo` → SKIP naming the required shape; everything else FAIL |
+| `codecommit` | **no release object**; not an HTTP-token service. `aws codecommit get-repository --repository-name <repo>` then `aws codecommit list-tags-for-resource --resource-arn <arn>` (SigV4 through the CLI's own credential chain) | none — nothing is created | `aws` absent → SKIP `the aws CLI is not installed — CodeCommit needs SigV4 (aws codecommit list-tags-for-resource)`; unresolvable repository → FAIL carrying the CLI's error; tag listed → PASS `tag present (CodeCommit has no release objects; tag verified)`; tag absent → FAIL `the tag is not on CodeCommit …` |
+| `gitee` | `POST <base>/repos/<slot>/releases?access_token=<token>` — the credential is a QUERY parameter, not a header (base default `https://gitee.com/api/v5`) | `{tag_name, name, body, prerelease}`, body capped at 60000 characters with a truncation note | `200`/`201` PASS; `400`/`409`/`422` whose body matches the duplicate test → SKIP; `401`/`403` FAIL naming the `projects` scope; everything else FAIL. Measured caveat 2026-12-04: the duplicate test does not match as written, so a duplicate response is reported FAIL — see the Gitee bullet under Edge cases |
 
 What the three verdicts mean:
 
-- **PASS** — the platform answered with a success status for this exact tag.
+- **PASS** — the platform answered with a success status for this exact tag. On `bitbucket`,
+  `azuredevops` and `codecommit` it means the tag was verified there because the provider has no
+  release object to create; those three `PASS` details say exactly that.
 - **SKIP** — nothing was attempted or nothing needed doing, and the reason is printed: `<VAR> absent`
   (the token is not in the environment), or `already exists` (an idempotent re-run; this is a
   success-shaped outcome and never counts as a failure).
@@ -439,11 +485,14 @@ attempt. `--no-publish` prints `publishing disabled (--no-publish)` and publishe
 - **GitLab**: REST only. `glab` is referenced in a preflight note and in a section comment but is
   never executed.
 - **Gitea family**: one publisher for both `codeberg` and `m3w`.
-- **Notes**: the release body is the tag's section of the changelog, located as the first `## ` line
-  that contains the tag or starts with `## Unreleased`, up to the next `## `. With no changelog the
-  body is derived from `git log` since the previous tag (or the last 20 commits). An empty body is
-  refused — `release notes are empty — refusing to publish a blank release` (exit 1). Payloads are
-  written to `/tmp` files and sent with `curl --data-binary @file`, so quoting cannot be mangled.
+- **Notes**: the release body is **generated from the git commit range** by
+  `scripts/release/release_changelog.py` (see "Exhaustive release logs" below); the tag's section of
+  the changelog is the fallback, located as the first `## ` line that contains the tag or starts with
+  `## Unreleased`, up to the next `## `. With neither a generator nor a changelog section the body is
+  derived from `git log` since the previous tag (or the last 20 commits). An empty or placeholder body
+  is refused — `release notes are empty or a placeholder — refusing to publish a blank release body
+  for <tag>` (exit 1). Payloads are written to a per-run temp directory and sent with
+  `curl --data-binary @file`, so quoting cannot be mangled.
 - **Pushing**: `scripts/sync/push_all_upstreams.sh --apply` is the sanctioned path and its failure
   aborts the run (§11.4.299: a release whose commits are not on every upstream is not released).
   Without that script the fallback is `git push --all`, and a failure there is a `WARNING` rather
@@ -531,8 +580,37 @@ A consumer with no `config/release.conf` and no supported remote is an environme
 - **Re-running after a partial failure.** The tag exists, so a plain re-run refuses to reuse it. Use
   `--publish-only --yes --platforms <the ones that failed>`; existing releases report `SKIP
   already exists`, so repeating is safe.
-- **Idempotent re-publish.** GitHub `422`/`409` (`already_exists`), GitLab `409`/`400`, Gitea `409`
-  and GitFlic `422`/`409`/`500` are all reported as `SKIP`, never `FAIL`.
+- **Idempotent re-publish.** GitHub `422`/`409` (`already_exists`), GitLab `409`/`400`, Gitea `409`,
+  GitFlic `422`/`409`/`500` and GitVerse's probe/`409` are reported as `SKIP`, never `FAIL`. Gitee is
+  the exception — see the Gitee bullet below.
+- **Bitbucket Cloud, Azure Repos and AWS CodeCommit have NO release object.** Publish there means
+  "verify the tag landed and say so", and the result line says exactly that:
+  `tag present (Bitbucket has no release objects; tag verified)`,
+  `tag present (Azure Repos has no release objects; tag verified)`,
+  `tag present (CodeCommit has no release objects; tag verified)`. Reporting `PASS` there is NOT a
+  claim that a release was created; the notes live in the repo changelog and, on Bitbucket only, also
+  as an uploaded download (best effort, reported separately, and never able to turn the verdict into
+  a `FAIL`). A `404` from Bitbucket's tag probe is the useful failure it looks like —
+  `the tag is not on Bitbucket — the git push did not land`.
+- **CodeCommit needs the `aws` CLI, not a token.** It authenticates with SigV4 through the `aws`
+  command; the engine skips with `the aws CLI is not installed — CodeCommit needs SigV4 (aws codecommit
+  list-tags-for-resource)` when the tool is absent, and a preflight target still prints
+  `[SKIP — AWS_PROFILE absent]` because the token test is the one that gets overridden. Nothing is
+  faked to make it look attempted.
+- **Azure DevOps slots are `org/project/repo`.** A remote that normalises to two path segments is
+  reported `slot must be org/project/repo (git@ssh.dev.azure.com:v3/<org>/<project>/<repo>)` as a
+  `SKIP`, not a `FAIL`, because the configuration is incomplete rather than the provider refusing.
+  The PAT is sent as HTTP Basic with an empty user (`curl -u ":<PAT>"`) and needs
+  `Code (Read & Write)`.
+- **Gitee authenticates with an `access_token` QUERY parameter.** The request is
+  `POST <base>/repos/<slot>/releases?access_token=<token>` — no `Authorization` header — because the
+  service takes the credential in the query string. Its body is capped at 60000 characters with a
+  truncation note. Measured caveat 2026-12-04: the duplicate test in that publisher is written
+  `grep -qi 'already\\|exist'` (a double backslash) where the GitFlic publisher uses
+  `'already\|exist'`; with a control needle, a plain `'exist'` pattern matches `already exists` but
+  neither of those two forms matches it, so a duplicate-tag response on Gitee is reported `FAIL`
+  instead of `SKIP`. This page states what the code does; a re-run against Gitee therefore needs
+  `--platforms` filtering rather than relying on `already exists` being tolerated.
 - **GitVerse requires its custom media type on EVERY request.** The API host is `api.gitverse.ru`,
 authentication is `Authorization: Bearer <token>`, there is no `/api/v1` prefix, and every request
 MUST send `Accept: application/vnd.gitverse.object+json;version=1`. Release creation is
@@ -557,8 +635,7 @@ the release object exists on the service.
   instead of a `400`); `title` is length-capped (a 48-character title returns
   `422 error.release.title.length`), so the tag name is sent as the title; a duplicate returns
   `409`/`422`/`500` with an "already exists" body and is reported `SKIP`.
-- **`--production` is a label, not a gate.** The script cannot prove production readiness; it records
-  the class in the changelog heading and in the report. `--with-retest` is what actually runs the
+- **`--production` is a label, not a gate.** The script cannot prove production readiness; it records  the class in the changelog heading and in the report. `--with-retest` is what actually runs the
   heavy suite, and a red suite aborts at phase 4 — the honest outcome, not a bug.
 - **Handover uses `NEXT_TAG`, which is derived from the newest existing tag.** After a run with an
   explicit `--tag` that is *lower* than the newest tag, the handover heading can name a version that
@@ -632,3 +709,33 @@ The GitVerse media-type contract and the partial-provider behaviour were re-veri
   from the preflight entirely (`publishable targets: 1 of 1`) rather than reporting it `SKIP`;
   `--platforms "githbu"` (a deliberately misspelled name) exited `2` naming the accepted set; a dry
   run left `git status --porcelain` empty and created no `docs/qa/releases/` directory.
+
+Re-verified 2026-12-04 for THIS revision, against engine HEAD `1f59f176`:
+
+- `bash tests/release/test_partial_providers.sh` → `TOTAL: 59 passed, 0 failed`. This suite forces
+  `HOME` to an empty fixture directory AND unsets every provider token (both, because the engine reads
+  the process environment, not only `~/api_keys.sh`), and its case `P0` asserts that isolation before
+  any other case runs, so the suite cannot reach the network.
+- `bash tests/release/test_release_changelog.sh` → `total: PASS=55 FAIL=0`, including its mutations
+  (e.g. a truncated range is CAUGHT: 15 assertions fail, suite exit 1).
+- Derivation of the four new providers from remotes, re-run at this HEAD in a scratch repository whose
+  only remotes were `bitbucket.org`, `gitee.com`, the two Azure shapes and a CodeCommit URL, with every
+  token unset: five `target:` lines with the slots shown in the host map above
+  (`bitbucket myws/myrepo`, `gitee myorg/myrepo4`, `azuredevops myorg2/myproj2/myrepo2`,
+  `azuredevops myorg/myproj/myrepo`, `codecommit myrepo3`),
+  `publishable targets: 0 of 5 (the rest are skipped, not failures)`, exit `0`, nothing written.
+- Notes generation, observed end to end in a scratch repository with a stub `curl` capturing the
+  request body: the run reported `release notes generated from git history (1459 bytes)` and the
+  captured payload carried the full generated document (headings, totals, per-type groups, full commit
+  list) — so the published body is the generated one, not the changelog scrape and not the `git log`
+  fallback.
+- `gitee` duplicate detection: with a control needle, `printf 'already exists' | grep -qi 'exist'`
+  matches while the engine's own pattern (`grep -qi 'already\\|exist'`, a double backslash) matches
+  neither that string nor a literal `already\|exist`. That is why the Gitee row above says a duplicate
+  arrives as `FAIL`, not the `SKIP` the GitFlic publisher produces with `'already\|exist'`. The engine
+  is owned by another workstream; this page records the measured behaviour rather than an aspiration.
+
+What is NOT verified: none of `bitbucket`, `azuredevops`, `codecommit` or `gitee` has been exercised
+against its live API from this repository — no such target is configured here and no credential for
+them is present. Their publishers are `implemented to the provider's documented contract; not
+exercised live here`, and their `PASS` paths remain `UNCONFIRMED:` until a live run exists.
