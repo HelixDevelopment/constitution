@@ -45,6 +45,7 @@ Every guide under `docs/scripts/` is listed below; the audit script
 |---|---|
 | [catalog_engine_parse_gate](catalog_engine_parse_gate.md) | Turns a project's pre-build verification script into one test-catalog record per `CM-*` gate, and exposes the same recognition to other tools so that no two consumers can disagree about which gates exist. |
 | [cm_covenant_12_9_propagation](cm_covenant_12_9_propagation.md) | Enforces that the DISK axis of §12 travels whole into the governance carriers (`CM-COVENANT-12-9-PROPAGATION`). |
+| [make_fixture_tracker](make_fixture_tracker.md) | Builds a real workable-items SQLite tracker inside a throw-away consumer-shaped fixture project, for fastcycle tests that read `<ROOT>/docs/workable_items.db`. |
 | [cm_doc_reachability](cm_doc_reachability.md) | The §11.4.212 reachability gate: every in-scope document must be reachable from `README.md`, and a blind instrument reports BLIND, never `orphans=0`. |
 | [cm_doc_reachability_mutation_test](cm_doc_reachability_mutation_test.md) | The paired §1.1 mutation test for the reachability gate: plants an orphan, empties the corpus, deletes the start document, and mutates the gate itself. |
 | [cm_docs_composite_sync](cm_docs_composite_sync.md) | The §11.4.60 composite-sync gate: it asserts that every §11.4.60 documentation class instance carries `.html` and `.pdf` siblings no older than its `.md`. |
