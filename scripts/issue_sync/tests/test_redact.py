@@ -24,7 +24,9 @@ Dependencies:
   `issue_sync.redact`, `issue_sync.payload`.
 
 Cross-references:
-  docs/scripts/test_redact.md; docs/scripts/redact.md; docs/scripts/payload.md;
+  docs/scripts/test_redact.md
+  docs/scripts/redact.md
+  docs/scripts/payload.md
   Constitution.md 11.4.300(D) and 11.4.10.
 """
 import os
@@ -80,18 +82,26 @@ class T(unittest.TestCase):
         self.assertEqual(set(pl), {"atm_id", "type", "status", "title", "severity", "description"})
         self.assertNotIn("SECRET", repr(pl))
     def test_payload_requires_id(self):
-        with self.assertRaises(ValueError): p.build({"title": "x"})
+        with self.assertRaises(ValueError):
+            p.build({"title": "x"})
     def test_hash_stable_and_sensitive(self):
         a = {"atm_id": "A-1", "type": "Task", "status": "Queued", "title": "t", "severity": "", "description": "d"}
         self.assertEqual(p.content_hash(p.build(a)), p.content_hash(p.build(dict(a))))
-        b = dict(a); b["status"] = "Completed"
+        b = dict(a)
+        b["status"] = "Completed"
         self.assertNotEqual(p.content_hash(p.build(a)), p.content_hash(p.build(b)))
-        c = dict(a); c["body_md"] = "ignored"
+        c = dict(a)
+        c["body_md"] = "ignored"
         self.assertEqual(p.content_hash(p.build(a)), p.content_hash(p.build(c)))
     def test_gate_blocks_on_hit(self):
         item = {"atm_id": "A-2", "type": "Task", "status": "Queued", "title": "token ghp_" + "q"*36, "severity": "", "description": "d"}
         res = p.prepare(item)
-        self.assertEqual(res["verdict"], "BLOCKED"); self.assertEqual(res["item"], "A-2"); self.assertNotIn("qqqq", repr(res))
-        ok = p.prepare({**item, "title": "fine"}); self.assertEqual(ok["verdict"], "OK"); self.assertIn("hash", ok)
+        self.assertEqual(res["verdict"], "BLOCKED")
+        self.assertEqual(res["item"], "A-2")
+        self.assertNotIn("qqqq", repr(res))
+        ok = p.prepare({**item, "title": "fine"})
+        self.assertEqual(ok["verdict"], "OK")
+        self.assertIn("hash", ok)
 
-if __name__ == "__main__": unittest.main()
+if __name__ == "__main__":
+    unittest.main()
