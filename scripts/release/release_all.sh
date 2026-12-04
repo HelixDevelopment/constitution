@@ -623,8 +623,14 @@ else
     fi
     [ -x "$PROJECT_ROOT/scripts/testing/sync_issues_docs.sh" ] && prep_step "issues/fixed summaries" bash "$PROJECT_ROOT/scripts/testing/sync_issues_docs.sh" || true
     [ -x "$PROJECT_ROOT/scripts/testing/update_readme_doc_links.sh" ] && prep_step "README doc links" bash "$PROJECT_ROOT/scripts/testing/update_readme_doc_links.sh" || true
-    [ -x "$PROJECT_ROOT/scripts/badges/compute_badges.sh" ] && prep_step "README badges" bash "$PROJECT_ROOT/scripts/badges/compute_badges.sh" --write || true
-    [ -x "$PROJECT_ROOT/scripts/run_full_suite.sh" ] && prep_step "suite manifest" bash "$PROJECT_ROOT/scripts/run_full_suite.sh" --generate-manifest --write || true
+    if [ -x "$PROJECT_ROOT/scripts/testing/update_readme_badges.sh" ]; then
+        prep_step "README badges" bash "$PROJECT_ROOT/scripts/testing/update_readme_badges.sh" --root "$PROJECT_ROOT" --quiet
+    fi
+    if [ -x "$PROJECT_ROOT/scripts/run_full_suite.sh" ]; then
+        prep_step "suite manifest" bash "$PROJECT_ROOT/scripts/run_full_suite.sh" --generate-manifest --write
+        # the guide quotes the census block; without this the very next validation step fails
+        prep_step "runner guide census" bash "$PROJECT_ROOT/scripts/run_full_suite.sh" --sync-guide
+    fi
     if [ -d "$PROJECT_ROOT/docs/scripts" ] && [ -f "$PROJECT_ROOT/scripts/doc_revision_bump.sh" ]; then
         for doc in "$PROJECT_ROOT"/docs/scripts/*.md; do
             [ -f "$doc" ] || continue
