@@ -1,6 +1,40 @@
 """Token lookup by variable NAME (anchor 11.4.300; credentials rules of scripts/forge/lib/credentials.sh): process environment first,
 then the operator keys file PARSED (never sourced), refused unless a regular non-symlink file owned by this user with no group/other bits.
-A value is returned to the caller only; nothing here prints, logs or formats a value."""
+A value is returned to the caller only; nothing here prints, logs or formats a value.
+
+Token lookup by variable NAME (anchor 11.4.300; the credentials rules of scripts/forge/lib/credentials.sh).
+
+Purpose:
+  Returns a token to its caller and to nobody else. The process environment is read
+  first, then the operator keys file is PARSED (never sourced), and the file is
+  refused unless it is a regular, non-symlink file owned by this user with no group or
+  other permission bits. Nothing in this module prints, logs or formats a value.
+
+Usage:
+  Library; no CLI, no arguments from the command line. `resolve(names, env=None,
+  keys_file=None)` -> `(state, name, value)` with `state` in `found | absent |
+  invalid`. The keys file defaults to `$FORGE_KEYS_FILE`, else `~/api_keys.sh`.
+
+Inputs:
+  An ordered list of candidate variable NAMES (from `hosts.tsv` through
+  `config/forge/hosts.tsv`'s fourth column), an optional environment mapping and an
+  optional keys-file path.
+
+Outputs:
+  `found` with the name that matched and the value, `absent` when nothing usable was
+  present, or `invalid` when a value was present but does not look like a token.
+
+Side-effects:
+  Reads (never executes) the keys file. A placeholder-looking or single-character-class
+  value is treated as absent rather than used.
+
+Dependencies:
+  Python standard library only.
+
+Cross-references:
+  docs/scripts/credentials.md (the shell sibling); docs/scripts/issue_sync.md;
+  Constitution.md 11.4.10 and 11.4.300(H).
+"""
 import os
 import re
 import stat

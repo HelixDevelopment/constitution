@@ -1,3 +1,13 @@
+# test_generate_minors.py — regression pins for deferred Minor findings N-1, N-2, N-5.
+# Purpose: keeps three minor generator findings closed. Each runs the REAL generator into
+#   a hermetic temporary directory, so the pins survive a change to the canonical corpus.
+# Usage: python3 scripts/anchors/tests/test_generate_minors.py — no arguments.
+# Inputs: the canonical Constitution.md and the real generator script.
+# Outputs: PASS/FAIL lines.
+# Side-effects: temporary directories only; the repository is never written.
+# Dependencies: constitution_generate.py; _paths.py; PyYAML.
+# Cross-references: docs/scripts/test_generate_minors.md; docs/scripts/constitution_generate.md.
+# Exit codes: 0 all pins held; 1 a pin failed.
 # constitution/scripts/anchors/tests/test_generate_minors.py
 # Regression tests for deferred Minor findings N-1, N-2, N-5 (hermetic temp dirs;
 # run from the parent repo root like test_generate_us3.py).

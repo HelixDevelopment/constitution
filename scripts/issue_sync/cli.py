@@ -2,7 +2,47 @@
 """issue_sync CLI (anchor 11.4.300). Subcommands: plan (dry-run, default), apply (--apply required to write), verify (0/1/2), status.
 All three-valued: 0 in sync / done, 1 drift / failure, 2 cannot determine (never a pass). A missing or disabled config exits 0 with 'disabled' (default OFF).
 Targets: --target HOST/OWNER/REPO (repeatable). Tokens are read by variable NAME (credentials.py), never printed.
-Visibility of the owning repo is resolved live from the target's repo_info; undetermined blocks."""
+Visibility of the owning repo is resolved live from the target's repo_info; undetermined blocks.
+
+issue_sync CLI (anchor 11.4.300): plan, apply, verify, status, reconcile, pull.
+
+Purpose:
+  The argument surface of the mirror. `plan` is the dry-run default, `apply` writes
+  only with `--apply` AND `mode: apply` AND a git-tracked `apply_decision` file,
+  `verify` and `reconcile` read only, `pull` writes proposal files only with `--write`,
+  and `status` is the offline pending-change count. This module also carries the
+  routing rules: an item is written only to the tracker of the repository that OWNS it.
+
+Usage:
+  `python3 -m issue_sync.cli <cmd> [--config PATH] [--db PATH] --owner-repo HOST/OWNER/REPO
+  [--target HOST/OWNER/REPO ...] [--db-repo HOST/OWNER/REPO] [--private-corpus FILE ...]
+  [--apply] [--only-open] [--limit N] [--json] [--ack-lossy-capture] [--write]
+  [--out-dir DIR]`. `--target` and `--owner-repo` are required for every command except
+  `status`. Exit 0 ok, 1 drift/refused/failure, 2 cannot determine (never a pass); a
+  missing or disabled config prints `disabled (default OFF)` and exits 0.
+
+Inputs:
+  The `.workable-items-sync.yaml` declaration, the workable-items SQLite DB, the
+  `config/forge/hosts.tsv` host map, the `config/forge/issue_sync_proven.tsv` write
+  proof, tokens resolved by variable NAME, and optional `--private-corpus` files whose
+  k-word shingles must never leave.
+
+Outputs:
+  One JSON object per leg on stdout (`counts`, `reasons`, `findings`, `verdict`), and
+  the exit code. Never a token value, never an item id beside a reason.
+
+Side-effects:
+  Writes to the tracker only in `apply` mode; writes the `issue_sync_map` table and, in
+  `pull --write`, proposal files. Reads the DB read-only otherwise.
+
+Dependencies:
+  `config`, `credentials`, `redact`, `registry`, `store`, `engine`, `inbound`,
+  `visibility`, `offline_status`, `adapters.*`; PyYAML for the config.
+
+Cross-references:
+  docs/scripts/issue_sync.md; docs/scripts/config.md; docs/scripts/engine.md;
+  docs/scripts/visibility.md; Constitution.md 11.4.300, 11.4.293, 11.4.10.
+"""
 import argparse
 import sqlite3
 import datetime

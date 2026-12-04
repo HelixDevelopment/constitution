@@ -1,5 +1,36 @@
 """GitVerse issues adapter. Docs list GET/POST /repos/{o}/{r}/issues and PATCH .../issues/{n}; no `state` field is documented, so closing is UNKNOWN
-and every write capability stays False until a live create + read-back proves it. Requires header Accept: application/vnd.gitverse.object+json;version=1."""
+and every write capability stays False until a live create + read-back proves it. Requires header Accept: application/vnd.gitverse.object+json;version=1.
+
+GitVerse issues adapter (a Gitea subclass).
+
+Purpose:
+  Reuses the Gitea request shapes on GitVerse's `api_base` and overrides the two
+  points where GitVerse differs: pagination in `list_issues`, and the fact that
+  closing and reopening are UNDOCUMENTED, so `can_close` and `can_reopen` are forced
+  False even when the host is proven.
+
+Usage:
+  Library, no CLI. Constructed by `registry.make(...)` from the `hosts.tsv` row.
+
+Inputs:
+  A transport callable, `api_base`, `owner`, `repo`; writes take a title, body, label
+  list or target state.
+
+Outputs:
+  The normalised issue dict, `repo_info`'s `{exists, private, issues_enabled}`, or an
+  `AdapterError` -- including `capability_unverified:can_close` / `:can_reopen`, which
+  is the honest answer when a close is requested on this provider.
+
+Side-effects:
+  HTTP only, through the supplied transport.
+
+Dependencies:
+  `issue_sync.adapters.gitea` and `issue_sync.adapters.base`.
+
+Cross-references:
+  docs/scripts/issue_sync.md; docs/scripts/base.md; Constitution.md 11.4.300(C) and
+  11.4.300(G).
+"""
 from .base import AdapterError
 from .gitea import Gitea
 

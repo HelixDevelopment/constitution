@@ -2,6 +2,41 @@
 """constitution_link_check.py — verify every §-citation in a corpus of files
 resolves against constitution_index.yaml. See
 specs/003-reorganize-constitution-yaml/contracts/link-checker-cli.md.
+
+Purpose:
+  Verifies that every §-citation in a corpus of Markdown files resolves to a real
+  anchor in constitution_index.yaml. This is what keeps a cross-reference from rotting
+  into a pointer at nothing.
+
+Usage:
+  `python3 scripts/anchors/constitution_link_check.py --index PATH
+  --corpus PATH [PATH ...] [--selftest]`
+  `--index` and `--corpus` are required; `--corpus` takes one or more files or
+  directories (a directory is walked recursively for `*.md`). `--selftest` runs the
+  instrument's own golden fixtures first and exits 2 when they do not hold.
+
+Inputs:
+  The generated index and the files to scan.
+
+Outputs:
+  One `UNRESOLVED: §<id> in <path>:<line>` line per unresolved citation, then a count,
+  or `all citations resolved`.
+
+Side-effects:
+  Reads only. Never writes, never regenerates the index.
+
+Dependencies:
+  `constitution_index.yaml`, PyYAML, and `anchor_lib`'s extraction contract (the index
+  is the source of the known ids).
+
+Cross-references:
+  docs/scripts/constitution_link_check.md, docs/scripts/anchor_lib.md,
+  specs/003-reorganize-constitution-yaml/contracts/link-checker-cli.md (L-001/L-004/
+  L-005/L-006).
+
+Exit codes:
+  0 every citation resolved; 1 unresolved citations were found; 2 the self-test
+  fixtures did not hold (the instrument is blind, so its silence means nothing).
 """
 import argparse, glob, os, re, sys
 import yaml

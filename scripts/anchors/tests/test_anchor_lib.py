@@ -1,3 +1,17 @@
+# test_anchor_lib.py — the anchor parser and metadata tests.
+# Purpose: pins `anchor_lib.extract_anchors`, `MalformedHeadingError` and
+#   `derive_metadata` against the REAL canon file, including the opener forms that were
+#   each added because the parser previously missed them (the `### §` form, the `- §` and
+#   `**§` citation forms, and the bare numbered `### N.M` heading). It also pins the
+#   metadata fields — classification, propagation gate, cross-references — whose first
+#   regexes failed on 51% and 98.8% of real anchors.
+# Usage: python3 scripts/anchors/tests/test_anchor_lib.py — no arguments, no options.
+# Inputs: the canonical Constitution.md, resolved from this file's location.
+# Outputs: PASS/FAIL lines and a failure count.
+# Side-effects: none; temporary files only where a fixture needs one.
+# Dependencies: anchor_lib; _paths.py.
+# Cross-references: docs/scripts/test_anchor_lib.md; docs/scripts/anchor_lib.md.
+# Exit codes: 0 all checks passed; 1 at least one failed.
 import os as _ge_os  # git-env-hermetic: clear the caller's repository-locating git variables first (list = CL_GIT_SCRUB_VARS of scripts/lib/constitution_layout.sh; checked by scripts/validation/git_env_class_census.py)
 for _ge_v in "GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_NAMESPACE GIT_SHALLOW_FILE GIT_GRAFT_FILE GIT_REPLACE_REF_BASE GIT_NO_REPLACE_OBJECTS GIT_QUARANTINE_PATH GIT_INTERNAL_SUPER_PREFIX".split(): _ge_os.environ.pop(_ge_v, None)
 import sys, os

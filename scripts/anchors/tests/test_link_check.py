@@ -1,3 +1,15 @@
+# test_link_check.py — the citation-resolution tests.
+# Purpose: pins the link checker's answers: a resolvable citation passes, an unresolved
+#   one fails with `file:line`, a parenthesised sub-anchor id (`§11.4.184(I)`) resolves to
+#   the FULL id rather than being truncated to its parent, and only the §11.4.M family is
+#   in scope, so a citation to another numbering family is not falsely reported.
+# Usage: python3 scripts/anchors/tests/test_link_check.py — no arguments.
+# Inputs: the real generator (to build a throwaway index) and small temporary corpora.
+# Outputs: PASS/FAIL lines per case.
+# Side-effects: temporary directories only.
+# Dependencies: constitution_generate.py; constitution_link_check.py; _paths.py; PyYAML.
+# Cross-references: docs/scripts/test_link_check.md; docs/scripts/constitution_link_check.md.
+# Exit codes: 0 all cases passed; 1 a case failed.
 # constitution/scripts/anchors/tests/test_link_check.py
 import subprocess, tempfile, os, sys
 from _paths import SRC, CANON  # noqa: E402

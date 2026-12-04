@@ -1,4 +1,38 @@
-"""Host map -> adapter (reads config/forge/hosts.tsv, the DATA that decides which origin receives which token variable)."""
+"""Host map -> adapter (reads config/forge/hosts.tsv, the DATA that decides which origin receives which token variable).
+
+Host map to adapter: reads config/forge/hosts.tsv, the DATA that decides which origin receives which token variable.
+
+Purpose:
+  Turns a host name into a constructed adapter, and decides whether that host may
+  WRITE. Two data files carry the decisions -- `config/forge/hosts.tsv` (provider
+  class, `api_base`, token variable names) and `config/forge/issue_sync_proven.tsv`
+  (which hosts have a recorded live create plus read-back) -- so a provider is never
+  hard-coded as trusted. An unknown host yields `None`: nothing is guessed.
+
+Usage:
+  Library; no CLI. `load_hosts(path)`, `load_proven(path, root)`, `make(host,
+  transport_factory, hosts=None, proven=())`, `transport_auth(host, hosts=None)`.
+
+Inputs:
+  The two TSV files; a `transport_factory(token_vars, host) -> transport`; an optional
+  pre-loaded host map and provenance set.
+
+Outputs:
+  `make` -> an adapter instance, or `None` for an unknown host. `load_proven` -> the
+  set of hosts whose write verbs are proven; a missing file, a row without evidence, or
+  an evidence path outside the root proves nothing. `transport_auth` -> the adapter
+  class's own auth-header builder, or `None` for the default Bearer.
+
+Side-effects:
+  Reads two TSV files. No network, no writes.
+
+Dependencies:
+  `adapters.github`, `.gitlab`, `.gitea`, `.gitverse`, `.gitflic`; the two TSVs.
+
+Cross-references:
+  docs/scripts/registry.md; docs/scripts/base.md; docs/scripts/issue_sync.md;
+  Constitution.md 11.4.300(C), 11.4.300(G), 11.4.296.
+"""
 import os
 from .adapters.github import GitHub
 from .adapters.gitlab import GitLab

@@ -1,4 +1,41 @@
-"""Visibility resolution and the owning-repo routing rule (anchor 11.4.300(D)). Undetermined visibility BLOCKS; never defaults to public."""
+"""Visibility resolution and the owning-repo routing rule (anchor 11.4.300(D)). Undetermined visibility BLOCKS; never defaults to public.
+
+Visibility resolution and the owning-repo routing rule (anchor 11.4.300(D)).
+
+Purpose:
+  Decides whether an item owned by one repository may be written to a given tracker.
+  Only the owning repository's own trackers are allowed -- on any host, matched by
+  owner and repository name -- both visibilities must be DETERMINED, and a private item
+  never reaches a public tracker. Undetermined visibility BLOCKS; it never defaults to
+  public.
+
+Usage:
+  Library; no CLI. `canonical_repo(url)` -> `(host, owner, repo)` or `None`;
+  `resolve(probe, repo=None)` -> `public | private | undetermined`;
+  `allowed_target(owner_repo, target_repo, owner_vis, target_vis)` -> `(ok, reason)`;
+  `owning_repo(atm_id, sub_projects, db_repo=None)`; `is_third_party(atm_id, prefixes)`.
+
+Inputs:
+  Repository URLs in scp-like or URL form (`git@host:org/repo.git`,
+  `https://host/org/repo`), GitLab issue web paths (`group/proj/-/issues`), a live
+  `probe` callable returning `{"private": bool}`, and the prefix routing map.
+
+Outputs:
+  Reasons from a closed set: `ok`, `visibility-undetermined`, `not-owning-repo`,
+  `private-to-public`. `canonical_repo` returns `None` for anything that is not a repo
+  URL, so a malformed argument blocks rather than matching something by accident.
+
+Side-effects:
+  `resolve` calls the caller's `probe` (which may do I/O); nothing else touches the
+  network or disk.
+
+Dependencies:
+  Python standard library (`re`).
+
+Cross-references:
+  docs/scripts/visibility.md; docs/scripts/issue_sync.md; docs/scripts/engine.md;
+  Constitution.md 11.4.300(D), 11.4.300(H).
+"""
 import re
 
 _SCP = re.compile(r"^(?:[\w.-]+@)?([\w.-]+):(?!//)/?(.+)$")

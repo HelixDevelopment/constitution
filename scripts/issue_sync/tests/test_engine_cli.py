@@ -1,4 +1,35 @@
-"""Engine and CLI logic tests over an in-memory GitHub-shaped transport (proves THIS tool's logic only, anchor 11.4.289)."""
+"""Engine and CLI logic tests over an in-memory GitHub-shaped transport (proves THIS tool's logic only, anchor 11.4.289).
+
+Engine and CLI logic tests over an in-memory GitHub-shaped transport.
+
+Purpose:
+  Exercises the decision path end to end against a fake host: what `plan` would create
+  or update, that dry-run performs NO write, that `apply` is idempotent through the
+  footer key, that a human-edited title is reported instead of overwritten, that the
+  redaction canary blocks a write, that routing refuses an item the repository does not
+  own, and that the exit codes stay three-valued. It proves THIS tool's logic only
+  (anchor 11.4.289).
+
+Usage:
+  `python3 -m unittest discover -s scripts/issue_sync/tests -p 'test_engine_cli.py'`. No
+  options.
+
+Inputs:
+  The doubles and fixtures from `issue_sync.tests_support`.
+
+Outputs:
+  `unittest`'s report; exit 0 on success.
+
+Side-effects:
+  Temporary DB files and a temporary git repository for the apply config.
+
+Dependencies:
+  `issue_sync.cli`, `.engine`, `.store`, `.tests_support`.
+
+Cross-references:
+  docs/scripts/test_engine_cli.md; docs/scripts/engine.md; docs/scripts/cli.md;
+  Constitution.md 11.4.289 and 11.4.300.
+"""
 import io, json, os, re, sqlite3, sys, tempfile, unittest
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", ".."))
 from issue_sync import cli, engine, store

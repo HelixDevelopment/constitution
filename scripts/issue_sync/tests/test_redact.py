@@ -1,3 +1,32 @@
+"""Unit tests of the redaction gate and the mirrored-field allowlist.
+
+Purpose:
+  Pins what may and may not leave the repository: each secret shape is detected, the
+  matched TEXT never appears in a finding, a zero-width or homoglyph-masked secret is
+  still caught after normalisation, the allowlist sends only `atm_id`, `type`, `status`,
+  `title` and `severity` plus the GENERATED description, and a verbatim run of a private
+  field inside the title blocks the item.
+
+Usage:
+  `python3 -m unittest discover -s scripts/issue_sync/tests -p 'test_redact.py'`. No
+  options.
+
+Inputs:
+  Inline fixtures only.
+
+Outputs:
+  `unittest`'s report; exit 0 on success.
+
+Side-effects:
+  None: pure-function tests.
+
+Dependencies:
+  `issue_sync.redact`, `issue_sync.payload`.
+
+Cross-references:
+  docs/scripts/test_redact.md; docs/scripts/redact.md; docs/scripts/payload.md;
+  Constitution.md 11.4.300(D) and 11.4.10.
+"""
 import os, unittest, sys
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", ".."))
 from issue_sync import redact as r, payload as p

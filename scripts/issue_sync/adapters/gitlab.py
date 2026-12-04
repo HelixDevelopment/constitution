@@ -1,4 +1,34 @@
-"""GitLab REST v4 issues adapter. Project addressed by URL-encoded path; issue identity is iid; close/reopen via state_event."""
+"""GitLab REST v4 issues adapter. Project addressed by URL-encoded path; issue identity is iid; close/reopen via state_event.
+
+GitLab REST v4 issues adapter.
+
+Purpose:
+  Builds GitLab's requests (the project is addressed by URL-encoded path, the issue
+  identity is the `iid`, and list paging is by the `x-next-page` header) and normalises
+  the answers. `can_list` is a proven read verb; writes are declared in
+  `write_capabilities` and enabled only for a proven host.
+
+Usage:
+  Library, no CLI. Constructed by `registry.make(...)`, never by hand in normal use.
+
+Inputs:
+  A transport callable, `api_base`, `owner`, `repo`, and for writes a title, body,
+  label list, `iid` or target state.
+
+Outputs:
+  The normalised issue dict, `repo_info`'s `{exists, private, issues_enabled}` (the
+  `visibility` field decides private/public), or an `AdapterError`.
+
+Side-effects:
+  HTTP only, through the supplied transport.
+
+Dependencies:
+  `issue_sync.adapters.base`; the GitLab v4 project and issue endpoints.
+
+Cross-references:
+  docs/scripts/issue_sync.md; docs/scripts/base.md; docs/scripts/visibility.md
+  (GitLab nested-group URLs); Constitution.md 11.4.300(C).
+"""
 import urllib.parse
 from .base import Adapter, AdapterError
 

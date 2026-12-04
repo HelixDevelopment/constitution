@@ -2,6 +2,48 @@
 """constitution_generate.py — generate/verify constitution/groups/*.md +
 constitution_index.yaml from constitution/Constitution.md.
 See specs/003-reorganize-constitution-yaml/contracts/generator-cli.md.
+
+Purpose:
+  The generator/verifier for the machine-readable constitution index. `generate`
+  parses the canonical Constitution.md through `anchor_lib`, writes one grouped
+  Markdown file per anchor group, and writes constitution_index.yaml; `check` runs the
+  same generation into a TEMPORARY directory and compares it with the committed
+  artefacts, so a committed index that no longer matches the source is caught rather
+  than trusted.
+
+Usage:
+  `python3 scripts/anchors/constitution_generate.py generate --source PATH
+  --groups-dir DIR --index-out FILE`
+  `python3 scripts/anchors/constitution_generate.py check --source PATH
+  --groups-dir DIR --index-out FILE`
+  Both subcommands require all three options; there are no optional flags.
+
+Inputs:
+  The canonical `Constitution.md`, the target groups directory and the index path.
+
+Outputs:
+  `generate` writes the group files and the YAML index. `check` writes only into a
+  temporary directory and reports drift.
+
+Side-effects:
+  `generate` writes the real paths, but only after a full successful build: it writes
+  to a sibling scratch location and moves the result into place, so a failure part-way
+  through never leaves a partial index or half-written groups. `check` writes nothing
+  in the tree.
+
+Dependencies:
+  `anchor_lib` (the single parser), PyYAML, and git only to record the source commit.
+
+Cross-references:
+  docs/scripts/constitution_generate.md, docs/scripts/anchor_lib.md,
+  specs/003-reorganize-constitution-yaml/contracts/generator-cli.md (G-002/G-004/G-005).
+
+Exit codes (from the contract's own table):
+  0 both subcommands succeeded; 1 drift detected (`check` only); 2 a malformed heading;
+  3 an unclassified anchor; 4 a hand-edit divergence (`check` only: the source is
+  byte-identical yet the committed output differs from what `generate` would produce,
+  which is a tamper signal and not ordinary staleness); 5 missing PyYAML;
+  6 I/O or an unusable path. Exit 2/3/6 leave NO output file.
 """
 import os as _ge_os  # git-env-hermetic: clear the caller's repository-locating git variables first (list = CL_GIT_SCRUB_VARS of scripts/lib/constitution_layout.sh; checked by scripts/validation/git_env_class_census.py)
 for _ge_v in "GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_NAMESPACE GIT_SHALLOW_FILE GIT_GRAFT_FILE GIT_REPLACE_REF_BASE GIT_NO_REPLACE_OBJECTS GIT_QUARANTINE_PATH GIT_INTERNAL_SUPER_PREFIX".split(): _ge_os.environ.pop(_ge_v, None)

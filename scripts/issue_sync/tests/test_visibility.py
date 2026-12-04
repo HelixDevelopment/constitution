@@ -1,3 +1,32 @@
+"""Unit tests of visibility resolution and the owning-repo routing rule.
+
+Purpose:
+  Pins the routing rule that keeps a private item off a public tracker: canonical repo
+  parsing for scp-like URLs, `https://` URLs and GitLab issue web paths (including
+  nested groups), that a flat-namespace path with extra segments is NOT a repo, that a
+  failing probe is `undetermined` rather than a guess, and that `allowed_target` refuses
+  `not-owning-repo`, `private-to-public` and both undetermined cases.
+
+Usage:
+  `python3 -m unittest discover -s scripts/issue_sync/tests -p 'test_visibility.py'`. No
+  options.
+
+Inputs:
+  Inline fixtures only.
+
+Outputs:
+  `unittest`'s report; exit 0 on success.
+
+Side-effects:
+  None: pure-function tests.
+
+Dependencies:
+  `issue_sync.visibility`.
+
+Cross-references:
+  docs/scripts/test_visibility.md; docs/scripts/visibility.md; Constitution.md
+  11.4.300(D) and 11.4.10.
+"""
 import os, unittest, sys
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", ".."))
 from issue_sync import visibility as v

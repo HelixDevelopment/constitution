@@ -1,5 +1,40 @@
 """Config loader and validator for .workable-items-sync.yaml (anchor 11.4.300(A)). Fail-closed: any problem is an error string;
-a missing file means the mechanism is OFF (default-OFF), never an error."""
+a missing file means the mechanism is OFF (default-OFF), never an error.
+
+Config loader and validator for .workable-items-sync.yaml (anchor 11.4.300(A)).
+
+Purpose:
+  Reads the one declaration that turns the mirror on and safe, and REFUSES anything it
+  cannot read unambiguously. Fail-closed by construction: every problem becomes an
+  error string, an invalid declaration is never an enabled one, and a missing file
+  means the mechanism is OFF (default-OFF), never an error.
+
+Usage:
+  Library; no CLI. `load(path)` -> `(config, errors)`; `validate(raw)` -> the same pair
+  from an already-parsed mapping. `mode.py` and the CLI both go through this loader, so
+  a hook and the engine can never disagree about what a config says.
+
+Inputs:
+  A path to a YAML file whose keys are exactly `enabled`, `scope`, `mode`, `trackers`,
+  `visibility_policy`, `interval_hours`, `mirrors`, `inbound`, `docs_chain`,
+  `token_vars` and `apply_decision`.
+
+Outputs:
+  The merged config (defaults filled in) plus a list of error strings. `enabled` is a
+  real boolean; `mode` is `dry-run` or `apply`; `interval_hours` is 1..24;
+  `visibility_policy` must be `owning-repo`; `token_vars` holds variable NAMES only.
+
+Side-effects:
+  Reads one file. Never writes, never contacts a host, never prints.
+
+Dependencies:
+  PyYAML through a private `SafeLoader` subclass; `issue_sync.redact` (a token value
+  pasted where a host name belongs is caught).
+
+Cross-references:
+  docs/scripts/config.md; docs/scripts/mode.md; docs/scripts/issue_sync.md;
+  Constitution.md 11.4.300(A), 11.4.300(H).
+"""
 import re
 import yaml
 from . import redact

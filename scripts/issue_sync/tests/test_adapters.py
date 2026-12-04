@@ -1,5 +1,36 @@
 """Offline logic tests of request shapes and response normalisation. A fake transport proves only THIS tool's own logic (anchor 11.4.289);
-host behaviour is proven by the recorded live read-only probe evidence, not here."""
+host behaviour is proven by the recorded live read-only probe evidence, not here.
+
+Offline logic tests of adapter request shapes and response normalisation.
+
+Purpose:
+  Asserts what each adapter BUILDS and how it reads what comes back: the request path
+  and body per provider, the normalised issue shape, the refusal of a non-HTTPS URL, the
+  refusal of a redirect, `network_ambiguous_write` on a POST that may have landed, the
+  Retry-After handling, and the capability gating that keeps an unproven host
+  read-only. A fake transport proves only THIS tool's own logic (anchor 11.4.289).
+
+Usage:
+  `python3 -m unittest discover -s scripts/issue_sync/tests -p 'test_adapters.py'`, or
+  through the package's own test runner. No options.
+
+Inputs:
+  Nothing external: every transport is a hand-written fake and every key file is a
+  temporary file created by the test.
+
+Outputs:
+  `unittest`'s own report; exit 0 when every case passes.
+
+Side-effects:
+  Temporary files only. No network, no host, no real repository.
+
+Dependencies:
+  `issue_sync.credentials`, `issue_sync.registry`, `issue_sync.adapters.*`.
+
+Cross-references:
+  docs/scripts/test_adapters.md; docs/scripts/base.md; Constitution.md 11.4.289,
+  11.4.27 and 11.4.10.
+"""
 import os, stat, sys, tempfile, unittest
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", ".."))
 from issue_sync import credentials as cr, registry

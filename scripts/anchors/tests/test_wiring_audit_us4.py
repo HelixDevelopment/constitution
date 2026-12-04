@@ -1,3 +1,17 @@
+# test_wiring_audit_us4.py — US4's wiring-gap report tests.
+# Purpose: pins the audit's two halves: its standing control needles (a POSITIVE control
+#   that must be classified as wired and a NEGATIVE control that must be reported
+#   missing — a report that cannot name a known gap is not a report), and the shape of
+#   the emitted report.
+# Usage: python3 scripts/anchors/tests/test_wiring_audit_us4.py — no arguments.
+# Inputs: the real generator (for a throwaway index), the real audit, a temporary
+#   consumer-shaped root, and PyYAML.
+# Outputs: PASS/FAIL lines per case.
+# Side-effects: temporary directories only.
+# Dependencies: constitution_generate.py; constitution_wiring_audit.py; _paths.py; PyYAML.
+# Cross-references: docs/scripts/test_wiring_audit_us4.md;
+#   docs/scripts/constitution_wiring_audit.md.
+# Exit codes: 0 all cases passed; 1 a case failed.
 # constitution/scripts/anchors/tests/test_wiring_audit_us4.py
 import subprocess, tempfile, os, sys, yaml
 from _paths import SRC, CANON  # noqa: E402
