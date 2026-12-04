@@ -2,14 +2,14 @@
 
 - project: `constitution`
 - class: `prerelease`
-- released: 2026-12-04T13:50:42Z
-- commit: `fbc3ea39babd5e251bb6f869ed4d963a16e1a382`
+- released: 2026-12-04T13:53:59Z
+- commit: `e4a40f9e4e48fa7484421e2cf38ff14631beb622`
 
 ## Platforms
 
 | target | result | detail |
 |---|---|---|
-| gitverse:helixdevelopment/HelixConstitution | FAIL | HTTP 422 and the tag does NOT exist on GitVerse — a real payload rejection: {    "error": {        "code": "VALIDATION_ERROR",        "documentation_url": "https://gitverse.ru/docs/developers/public-api",        "message": "Request  |
+| gitverse:helixdevelopment/HelixConstitution | SKIP | already exists (probe: GET .../releases/tags/helixconstitution-v73.7 = 200) |
 
 ## Next candidate
 
