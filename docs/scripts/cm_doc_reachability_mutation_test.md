@@ -16,7 +16,7 @@ external service, no ambient credentials.
 ## Usage examples
 
 ```bash
-bash tests/gates/cm_doc_reachability_mutation_test.sh
+bash scripts/gates/cm_doc_reachability_mutation_test.sh
 ```
 
 Prints one `ok` / `NOT ok` line per assertion, then `RESULT: PASS n passed, m failed`. Exit `0` when all

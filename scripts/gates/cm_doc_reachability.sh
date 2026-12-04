@@ -66,7 +66,7 @@
 #   §11.4.258  diagram coverage (those docs are in this scope too)
 #   scripts/testing/doc_reachability_report.py — the instrument
 #   docs/scripts/cm_doc_reachability.md — the companion guide
-#   tests/gates/cm_doc_reachability_mutation_test.sh — the paired §1.1 mutation
+#   scripts/gates/cm_doc_reachability_mutation_test.sh — the paired §1.1 mutation
 set -uo pipefail
 
 GATE="CM-DOC-REACHABILITY"

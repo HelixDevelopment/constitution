@@ -61,7 +61,7 @@ adding 93 individual links.
 ## Related scripts
 
 - `scripts/testing/doc_reachability_report.py` — the instrument.
-- `tests/gates/cm_doc_reachability_mutation_test.sh` — paired §1.1 mutation test.
+- `scripts/gates/cm_doc_reachability_mutation_test.sh` — paired §1.1 mutation test.
 - `scripts/gates/cm_docs_composite_sync.sh` — the sibling documentation gate (§11.4.60).
 
 ## Last verified
