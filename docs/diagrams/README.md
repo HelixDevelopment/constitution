@@ -1,7 +1,7 @@
 # Diagrams — index
 
-**Revision:** 1
-**Last modified:** 2026-12-04T18:17:23Z
+**Revision:** 2
+**Last modified:** 2026-12-04T19:52:34Z
 
 Index of every Markdown document under `docs/diagrams/`. This file exists so that no document below is
 an orphan: `README.md` links a directory, and a directory link resolves to its `README.md`
@@ -13,7 +13,7 @@ sequences, each rendered as an in-repo Mermaid block so it stays diffable (§11.
 names the view it draws; the opening prose, where a file has any, names the source of truth the diagram
 is read from.
 
-**13 documents.**
+**15 documents.**
 
 - [Agent selection and headless run](agent_selection_sequence.md)
 - [Architecture overview](architecture.md)
@@ -25,6 +25,8 @@ is read from.
 - [Lifecycles and sequences](lifecycles.md)
 - [Mode detection (ADD, UPDATE, LEGACY)](mode_detection.md)
 - [Prompt rotation (Setup prompt rotation)](prompt_rotation_state.md)
+- [Release pipeline — eight phases and the publish fan-out](release_pipeline.md)
 - [Safety and backup model](safety_backup_model.md)
 - [Trust model](trust_model.md)
 - [Update flow](update_flow.md)
+- [Workable-item mirror to external trackers — plan, guard, apply, verify, inbound](tracker_mirror_sequence.md)
