@@ -7858,21 +7858,6 @@ mention), then link them or correct the R18 sentence in the README
 Status summary. Acceptance: census (census.py) reports 0 unreached under
 the chosen definition, or the R18 claim is corrected.</p>
 <h2
-id="con-270-readme-link-review-f2-no-gate-cm-readme-doc-entrypoint-complete-silent-gate-debt-section-11.4.227a">CON-270
-— README-link review F2: no gate CM-README-DOC-ENTRYPOINT-COMPLETE
-(silent gate debt, section 11.4.227(A))</h2>
-<p><strong>Status:</strong> Queued <strong>Type:</strong> Task
-<strong>Severity:</strong> Low <strong>Created-By:</strong> Claude</p>
-<p>F2, minor, test-instrumentation. No shipped gate enforces 11.4.212
-README reachability; CM-README-DOC-ENTRYPOINT-COMPLETE is named in the
-corpus but neither implemented nor a registered deferral. Register a
-deferral in scripts/gates/gate_ledger_deferrals.tsv and
-docs/owed_gate_implementations.md, or implement it, seeded from the
-reviewer’s census script (scratchpad review_tools/census.py) and its
-four mutants. Acceptance: the name is implemented or registered; if
-implemented, a paired mutation test fails when a doc becomes
-unreachable.</p>
-<h2
 id="con-271-readme-link-review-f3-commits-carry-roadmap-item-none-doc-only-which-is-not-an-item-id-section-11.4.293a">CON-271
 — README-link review F3: commits carry ‘Roadmap-Item: none-doc-only’,
 which is not an item id (section 11.4.293(A))</h2>

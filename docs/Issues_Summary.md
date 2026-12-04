@@ -1,7 +1,7 @@
 # Issues_Summary
 
-**Revision:** 21
-**Last modified:** 2026-12-04T17:56:10Z
+**Revision:** 22
+**Last modified:** 2026-12-04T18:58:29Z
 
 Open workable items (current_location = Issues), regenerated from the SQLite single-source-of-truth (§11.4.12).
 
@@ -16,9 +16,9 @@ Open workable items (current_location = Issues), regenerated from the SQLite sin
 | Feature | Queued | 16 |
 | Task | In progress | 21 |
 | Task | Operator-blocked | 2 |
-| Task | Queued | 351 |
+| Task | Queued | 350 |
 | Task | Ready for testing | 15 |
-| **TOTAL** | | **552** |
+| **TOTAL** | | **551** |
 
 ## Items
 
@@ -238,7 +238,6 @@ Open workable items (current_location = Issues), regenerated from the SQLite sin
 | CON-267 | Task | Queued | Low | CON-033 R7-M2: self-test RED for mutate_tier_legs.py (a planted survivor must make it exit 1; a generator that drops mutation kinds must be noticed) | UNSET | UNSET |
 | CON-268 | Task | Queued | Low | CON-033 R7-N1: mutate_tier_legs.py --keys must compute equivalence-key staleness against the full enumeration, not the filtered list | UNSET | UNSET |
 | CON-269 | Task | Queued | Low | README-link review F1: 164 docs/*.md are not linked from README, contradicting the R18 'no orphan under docs/' claim (section 11.4.212) | UNSET | UNSET |
-| CON-270 | Task | Queued | Low | README-link review F2: no gate CM-README-DOC-ENTRYPOINT-COMPLETE (silent gate debt, section 11.4.227(A)) | UNSET | UNSET |
 | CON-271 | Task | Queued | Low | README-link review F3: commits carry 'Roadmap-Item: none-doc-only', which is not an item id (section 11.4.293(A)) | UNSET | UNSET |
 | CON-272 | Task | Queued | Low | README-link review F4: README Fixed header cell lists revisions only up to R14 (R15 to R23 missing) | UNSET | UNSET |
 | CON-290 | Bug | Queued | Medium | full-suite runner: tree_state hashes ignored files in the root only, so an ignored write inside a submodule is not detected (CON-030 review r3 H4) | UNSET | UNSET |

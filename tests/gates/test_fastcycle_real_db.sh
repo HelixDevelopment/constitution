@@ -18,13 +18,47 @@
 #                     replaced by garbage bytes -> the suites MUST then FAIL
 #                     and S5/S6 must report NOT ok.
 #   Usage        : bash tests/gates/test_fastcycle_real_db.sh
-#   Exit         : 0 all assertions held; 1 any failed; 2 prerequisite missing
-#                  (go, sqlite3 -- honest SKIP, never a pass).
+#                  FASTCYCLE_REDB_TEST_TOPO_FORCE=absent  force the absent-topology path (M1 self-check)
+#                  FIXTURE_OVERRIDE=<file>                use another fixture builder (M2 self-check)
+#   Exit         : 0 all assertions held; 1 any failed; 77 SKIP carrying a closed section 11.4.69
+#                  reason code (last line `SKIP reason=<code>`).
 #   Duration     : a few minutes (the select_sample suite runs its own mutations).
+#
+# TOPOLOGY (§11.4.69): the suite builds the fixture tracker with `go` and reads the fixture DB with
+# the `sqlite3` CLI, so those two binaries are its required topology. When either is absent nothing
+# about the fastcycle suites has been disproved, and a FAIL there makes a green full suite impossible
+# on a clean host -- which either blocks every release or trains people to ignore red. An absent
+# external tool is `hardware_not_present`, the same code the lumen and codegraph suites use for an
+# absent binary (CON-636 precedent). A SKIP never hides a real failure: the M1/M2 self-check below
+# proves both directions (removing the skip logic makes M1 fail; a broken fixture builder with the
+# topology PRESENT still exits 1), and every real assertion runs whenever the topology IS present.
 set -u
 HERE="$(cd "$(dirname "$0")" && pwd)"
 REPO="$(cd "$HERE/../.." && pwd)"
-command -v go >/dev/null 2>&1 && command -v sqlite3 >/dev/null 2>&1 || { echo "SKIP: go or sqlite3 missing (not a pass)"; exit 2; }
+# ---- required topology, measured ONCE, independently of the code under test -----------------------
+TOPO=ok; TOPO_WHY=""
+if [ "${FASTCYCLE_REDB_TEST_TOPO_FORCE:-}" = absent ]; then
+    TOPO=hardware_not_present; TOPO_WHY="FASTCYCLE_REDB_TEST_TOPO_FORCE=absent (test hook: exercise the absent-topology path)"
+else
+    MISSING=""
+    command -v go >/dev/null 2>&1 || MISSING="$MISSING go"
+    command -v sqlite3 >/dev/null 2>&1 || MISSING="$MISSING sqlite3"
+    if [ -n "$MISSING" ]; then TOPO=hardware_not_present; TOPO_WHY="required tool(s) not on PATH:${MISSING}"; fi
+fi
+if [ "$TOPO" != ok ]; then
+    # Fail-closed on the reason code itself (the scripts/codegraph/tests/lib_test.sh t_skip precedent):
+    # a code outside the closed section 11.4.69 set is a HARNESS defect, reported as a FAIL, so no
+    # invented reason -- and no blanket skip that keeps the code "ok" -- can ever look legitimate.
+    case "$TOPO" in
+        geo_restricted|operator_attended|hardware_not_present|topology_unsupported|\
+        network_unreachable_external|feature_disabled_by_config|artifact_not_yet_built) ;;
+        *) echo "FAIL: SKIP refused: reason '${TOPO}' is outside the closed section 11.4.69 set" >&2; exit 1 ;;
+    esac
+    # rc 77 is the full-suite runner's SKIP verdict; its last non-empty output line carries the reason.
+    echo "SKIP: the fastcycle real-DB suites cannot be exercised: ${TOPO_WHY}"
+    echo "SKIP reason=${TOPO}"
+    exit 77
+fi
 fail=0
 ok()  { echo "ok   $*"; }
 bad() { echo "NOT ok $*"; fail=1; }
@@ -32,7 +66,8 @@ FIX="$(mktemp -d)"
 cleanup() { [ -n "${FIX:-}" ] && [ -d "$FIX" ] && rm -rf "${FIX:?}"; }
 trap cleanup EXIT
 FX="$FIX/p"
-DB="$(nice -n 15 bash "$REPO/tests/lib/make_fixture_tracker.sh" "$FX" 2>"$FIX/mk.err")" || { cat "$FIX/mk.err"; bad "fixture build failed"; exit 1; }
+MK="${FIXTURE_OVERRIDE:-$REPO/tests/lib/make_fixture_tracker.sh}"
+DB="$(nice -n 15 bash "$MK" "$FX" 2>"$FIX/mk.err")" || { cat "$FIX/mk.err"; bad "fixture build failed"; exit 1; }
 [ "$DB" = "$FX/docs/workable_items.db" ] && [ -s "$DB" ] || { bad "helper printed unexpected DB path: $DB"; exit 1; }
 nitems=$(sqlite3 "$DB" 'select count(*) from items'); nhist=$(sqlite3 "$DB" 'select count(*) from item_history')
 echo "EVIDENCE db=$DB items=$nitems item_history=$nhist"
@@ -74,5 +109,35 @@ mutate() { # $1 name, $2 sql-or-garbage mode
 echo "=== paired mutations ==="
 mutate empty empty
 mutate garbage garbage
+
+# ---- §1.1 paired mutation: the SKIP/FAIL split is load-bearing ------------------------------------
+# This suite now SKIPs when its topology is absent, so the SKIP must never become a way to hide a real
+# failure. Prove BOTH directions by re-running this suite on itself (recursion guarded by
+# FASTCYCLE_REDB_TEST_SELFTEST=1):
+#   M1  topology forced ABSENT      -> "SKIP reason=hardware_not_present", exit 77, and NEVER a PASS.
+#       Reverting the skip logic (the old exit 2) makes M1 fail: that is the mutation.
+#   M2  topology PRESENT, fixture builder BROKEN -> exit 1, never a SKIP (a skip never swallows it).
+if [ "${FASTCYCLE_REDB_TEST_SELFTEST:-0}" = 1 ]; then
+    echo "SKIP: M1/M2 self-checks (this run IS the child of a self-check; FASTCYCLE_REDB_TEST_SELFTEST=1)"
+else
+    SELF="$HERE/$(basename "$0")"
+    out1="$(FASTCYCLE_REDB_TEST_SELFTEST=1 FASTCYCLE_REDB_TEST_TOPO_FORCE=absent bash "$SELF" 2>&1)"; r1=$?
+    printf '%s\n' "$out1" | grep -q 'SKIP reason=hardware_not_present' && a1=0 || a1=1
+    [ "$r1" -eq 77 ] && a2=0 || a2=1
+    printf '%s\n' "$out1" | grep -q 'RESULT: PASS' && a3=1 || a3=0     # a SKIP must never read as a PASS
+    BROKEN="$FIX/broken_fixture.sh"
+    printf '#!/bin/sh\n# broken fixture builder for the M2 self-check: it prints nothing and fails, so the\n# suite must report a FAILURE (exit 1), never a SKIP, with the topology PRESENT.\necho "broken builder: no DB produced" >&2\nexit 1\n' > "$BROKEN"
+    chmod +x "$BROKEN"
+    out2="$(FASTCYCLE_REDB_TEST_SELFTEST=1 FIXTURE_OVERRIDE="$BROKEN" bash "$SELF" 2>&1)"; r2=$?
+    printf '%s\n' "$out2" | grep -q 'SKIP reason=' && b1=1 || b1=0
+    [ "$r2" -eq 1 ] && b2=0 || b2=1
+    t=$((a1 + a2 + a3 + b1 + b2))
+    if [ "$t" -eq 0 ]; then
+        ok "absent topology SKIPs with a closed reason (exit 77, never PASS) while a broken fixture builder still FAILs (exit 1, never a SKIP)"
+    else
+        bad "SKIP/FAIL split not load-bearing (skip_line=$a1 exit77=$a2 not_pass=$a3 no_skip_on_broken=$b1 exit1=$b2)"
+    fi
+fi
+
 [ "$fail" = 0 ] && echo "RESULT: PASS" || echo "RESULT: FAIL"
 exit "$fail"

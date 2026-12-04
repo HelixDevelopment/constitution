@@ -2782,5 +2782,21 @@ docs/qa/installer_sigpipe_2026_11_13/. Status PROVISIONAL (section
 11.4.290); evidence class gate-logic and unit (section 11.4.289).
 Installer SIGPIPE r2 follow-ups F2 and F6 filed as CON-389 and CON-390
 (F1, F3, F4, F5 are CON-363 to CON-366).</p>
+<h2
+id="con-270-readme-link-review-f2-no-gate-cm-readme-doc-entrypoint-complete-silent-gate-debt-section-11.4.227a">CON-270
+— README-link review F2: no gate CM-README-DOC-ENTRYPOINT-COMPLETE
+(silent gate debt, section 11.4.227(A))</h2>
+<p><strong>Status:</strong> Completed (→ Fixed.md)
+<strong>Type:</strong> Task <strong>Severity:</strong> Low
+<strong>Created-By:</strong> Claude</p>
+<p>F2, minor, test-instrumentation. No shipped gate enforces 11.4.212
+README reachability; CM-README-DOC-ENTRYPOINT-COMPLETE is named in the
+corpus but neither implemented nor a registered deferral. Register a
+deferral in scripts/gates/gate_ledger_deferrals.tsv and
+docs/owed_gate_implementations.md, or implement it, seeded from the
+reviewer’s census script (scratchpad review_tools/census.py) and its
+four mutants. Acceptance: the name is implemented or registered; if
+implemented, a paired mutation test fails when a doc becomes
+unreachable.</p>
 </body>
 </html>
