@@ -1,7 +1,7 @@
 # FAQ — index
 
-**Revision:** 2
-**Last modified:** 2026-12-04T21:12:30Z
+**Revision:** 3
+**Last modified:** 2026-12-04T22:17:37Z
 
 Index of every Markdown document under `docs/faq/`. This file exists so that no document below is an
 orphan: `README.md` links a directory, and a directory link resolves to its `README.md`
@@ -15,23 +15,28 @@ themselves cross-reference the pair.
 The whole `docs/` tree is mapped in [`../README.md`](../README.md) — the map that makes the document
 areas the root `README.md` does not link reachable.
 
-**27 documents.**
+**32 documents.**
 
+- [Badge Row FAQ — real questions about the computed README badges](badge_row_faq.md)
 - [CodeGraph Tooling FAQ](codegraph_tooling_faq.md)
+- [Constitution Command FAQ — real questions about `/constitution`](constitution_command_faq.md)
 - [credscan FAQ](credscan_faq.md)
 - [Decisions Wizard FAQ](decisions_wizard_faq.md)
 - [DeepWiki Badge FAQ](deepwiki_badge_faq.md)
 - [Dependency Manifest FAQ — `helix-deps.yaml`](dependency_manifest_faq.md)
 - [Destructive-Path Safeguard FAQ](destructive_path_safeguard_faq.md)
 - [Extensions FAQ](extensions_faq.md)
+- [Feature Research Engine FAQ — real questions about §11.4.213 scheduling](feature_research_engine_faq.md)
 - [forge tool FAQ](forge_tool_faq.md)
 - [Full-Suite Runner FAQ — what exit 8/9/10/11 mean, why a test is not in the census, and why a SKIP is not a failure](full_suite_runner_faq.md)
 - [Gate System FAQ](gate_system_faq.md)
+- [Governance Anchor Tooling FAQ — real questions about `scripts/anchors/`](governance_anchor_tooling_faq.md)
 - [Hooks FAQ — real questions about the PreToolUse guards](hooks_faq.md)
 - [Installer FAQ](installer_faq.md)
 - [Issue Sync FAQ](issue_sync_faq.md)
 - [llm-alias-health FAQ](llm_alias_health_faq.md)
 - [Lumen Semantic Index — FAQ](lumen_faq.md)
+- [Mechanical Tools FAQ — real questions about `scripts/mechanical/`](mechanical_tools_faq.md)
 - [Multitrack Ruler — FAQ](multitrack_faq.md)
 - [Pull-Request Delivery Engine FAQ](pr_delivery_faq.md)
 - [Release Engine FAQ](release_engine_faq.md)
