@@ -65,7 +65,7 @@ one finding added the missing §1.1 paired mutation test for `CM-ESCAPE-RATCHET`
 meta-mutation proving the check load-bearing), the other corrected a stale readiness row. The §11.4.209
 Opus-xhigh gate remains **OWED** — the claude-native aliases stay forbidden by D20.
 
-**Platform releases.** GitLab release published via the API. **GitHub release is BLOCKED** by an organisation
+**Platform releases (measured after the tag).** GitLab release published and verified on BOTH projects (`helixdevelopment1/helixconstitution` and `vasic-digital/HelixConstitution`, HTTP 201 then 200, marked pre-release). Tag `4e168d2a257cddb0997bd29c54e28267f207e3e3` verified present on all eight distinct upstreams. **GitHub release is BLOCKED** by an organisation
 policy, not by our tooling: `403 — the 'HelixDevelopment' organization forbids access via a fine-grained personal
 access tokens if the token's lifetime is greater than 366 days`. Remedy is one operator action: shorten that
 token at https://github.com/settings/personal-access-tokens/23895343 (or install a classic token), then
