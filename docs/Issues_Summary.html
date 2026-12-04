@@ -178,8 +178,8 @@
 <h1 class="title">Issues_Summary</h1>
 </header>
 <h1 id="issues_summary">Issues_Summary</h1>
-<p><strong>Revision:</strong> 16 <strong>Last modified:</strong>
-2026-12-04T15:37:32Z</p>
+<p><strong>Revision:</strong> 17 <strong>Last modified:</strong>
+2026-12-04T15:52:57Z</p>
 <p>Open workable items (current_location = Issues), regenerated from the
 SQLite single-source-of-truth (§11.4.12).</p>
 <h2 id="counts-by-type-status">Counts by Type × Status</h2>
@@ -215,7 +215,7 @@ SQLite single-source-of-truth (§11.4.12).</p>
 <tr>
 <td>Feature</td>
 <td>Queued</td>
-<td>14</td>
+<td>16</td>
 </tr>
 <tr>
 <td>Task</td>
@@ -240,7 +240,7 @@ SQLite single-source-of-truth (§11.4.12).</p>
 <tr>
 <td><strong>TOTAL</strong></td>
 <td></td>
-<td><strong>553</strong></td>
+<td><strong>555</strong></td>
 </tr>
 </tbody>
 </table>
@@ -4907,6 +4907,40 @@ a local merge commit’; when merge-tree failed for a non-conflict reason
 cause. Conservative outcome (update refused, no data loss), a
 wording-honesty defect. Fix: distinguish a conflict exit from any other
 non-zero and name the real cause.</td>
+<td>UNSET</td>
+<td>UNSET</td>
+</tr>
+<tr>
+<td>CON-638</td>
+<td>Feature</td>
+<td>Queued</td>
+<td>high</td>
+<td>Constitution setup/pull and periodic actions insert the Ask DeepWiki
+badge into a consumer’s main README, pointing at that project’s own
+DeepWiki URL, ONLY when the main repo or one of its declared upstreams
+is verified indexed via the DeepWiki MCP endpoint (the web UI is
+bot-gated and cannot discriminate). Badge IMAGE is shields.io so it
+renders; detection ‘cannot determine’ is an honest SKIP, never a
+negative verdict.</td>
+<td>UNSET</td>
+<td>UNSET</td>
+</tr>
+<tr>
+<td>CON-639</td>
+<td>Feature</td>
+<td>Queued</td>
+<td>high</td>
+<td>All merges to main (this repo and every consumer) go through a
+provider PR/MR: preflight proves create+review+merge are possible BEFORE
+anything is created, an independent reviewer agent posts a
+machine-checked verdict that is read back from the provider, then the
+author agent merges and the branch is deleted only after the merge is
+confirmed. Self-approval is hard-blocked on GitHub (422, measured), so
+an APPROVE event is used only when a distinct approver identity is
+configured; otherwise the verified review comment is the recorded
+approval, stated plainly. Providers: gh where usable, glab/REST where
+not; preflight reports IMPOSSIBLE honestly rather than stranding a
+PR.</td>
 <td>UNSET</td>
 <td>UNSET</td>
 </tr>

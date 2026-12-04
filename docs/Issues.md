@@ -7578,3 +7578,21 @@ Severity minor. Independent review of update.sh (substrate deepseek-v4-pro, verd
 
 Severity nit (two findings). (F2) scripts/update.sh:345,358,920 - the 'rm -rf -- ${t:?}' guards sit inside case patterns of the form "${TMPDIR:-/tmp}"/update-sh-*.*, so a TMPDIR whose resolved name contains a glob metacharacter (*, ?, [) breaks the prefix match and the run/worktree dir is never reaped (leak). Never a wrongful delete, because of the :? guard and the literal-prefix shape. Fix: match on basename and compare the resolved parent separately. Reproduction: mkdir '/tmp/upd[1]'; TMPDIR='/tmp/upd[1]' bash update.sh --dry-run --root <scratch>; observe update-sh-run.* and update-sh-wt.* survive. (F3) scripts/update.sh:1040,1078 - expect=$(g merge-tree ...) falls back to empty on ANY non-zero exit, and the later refusal message attributes it to 'would drop manual changes made inside a local merge commit'; when merge-tree failed for a non-conflict reason (unreadable object) while rebase succeeded, the message names the wrong cause. Conservative outcome (update refused, no data loss), a wording-honesty defect. Fix: distinguish a conflict exit from any other non-zero and name the real cause.
 
+## CON-638 — DeepWiki 'Ask DeepWiki' badge auto-inserted for every Constitution consumer, only when the repo is verified indexed
+
+**Status:** Queued
+**Type:** Feature
+**Severity:** high
+**Created-By:** Conductor
+
+Constitution setup/pull and periodic actions insert the Ask DeepWiki badge into a consumer's main README, pointing at that project's own DeepWiki URL, ONLY when the main repo or one of its declared upstreams is verified indexed via the DeepWiki MCP endpoint (the web UI is bot-gated and cannot discriminate). Badge IMAGE is shields.io so it renders; detection 'cannot determine' is an honest SKIP, never a negative verdict.
+
+## CON-639 — Mandatory PR-driven delivery flow with independent agent review, honouring 'never a stuck PR'
+
+**Status:** Queued
+**Type:** Feature
+**Severity:** high
+**Created-By:** Conductor
+
+All merges to main (this repo and every consumer) go through a provider PR/MR: preflight proves create+review+merge are possible BEFORE anything is created, an independent reviewer agent posts a machine-checked verdict that is read back from the provider, then the author agent merges and the branch is deleted only after the merge is confirmed. Self-approval is hard-blocked on GitHub (422, measured), so an APPROVE event is used only when a distinct approver identity is configured; otherwise the verified review comment is the recorded approval, stated plainly. Providers: gh where usable, glab/REST where not; preflight reports IMPOSSIBLE honestly rather than stranding a PR.
+

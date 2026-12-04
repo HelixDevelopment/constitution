@@ -1,7 +1,7 @@
 # Issues_Summary
 
-**Revision:** 16
-**Last modified:** 2026-12-04T15:37:32Z
+**Revision:** 17
+**Last modified:** 2026-12-04T15:52:57Z
 
 Open workable items (current_location = Issues), regenerated from the SQLite single-source-of-truth (§11.4.12).
 
@@ -13,12 +13,12 @@ Open workable items (current_location = Issues), regenerated from the SQLite sin
 | Bug | Queued | 126 |
 | Bug | Ready for testing | 3 |
 | Feature | In progress | 1 |
-| Feature | Queued | 14 |
+| Feature | Queued | 16 |
 | Task | In progress | 21 |
 | Task | Operator-blocked | 2 |
 | Task | Queued | 352 |
 | Task | Ready for testing | 15 |
-| **TOTAL** | | **553** |
+| **TOTAL** | | **555** |
 
 ## Items
 
@@ -577,3 +577,5 @@ Open workable items (current_location = Issues), regenerated from the SQLite sin
 | CON-632 | Bug | Queued | — | Go engine tests block over 300s when TMPDIR is on the D17 mount, 9.5s on /tmp | UNSET | UNSET |
 | CON-634 | Bug | Queued | — | Severity minor. Independent review of update.sh (substrate deepseek-v4-pro, verdict GO) found scripts/update.sh:1210 ap_drop is a check-then-drop TOCTOU: 'git rev-parse --verify refs/stash' then 'git stash drop' are two processes, so a concurrent 'git stash' (the user, or a second update.sh on another root sharing this submodule - the flock is per-root only) that pushes an entry between them makes 'stash drop' remove THAT entry while ap_drop returns 0 as if ours was dropped; ours then silently stays in the list. Reproduction in a scratch repo: s=$(git stash create), then from a second shell 'git stash push -m other' in the same milliseconds, then 'git stash drop' - the other entry vanishes. Source already documents this as 'G2, not closed' and explains git has no atomic single-entry delete ('update-ref -d refs/stash <old>' would delete the whole list). Effect is cross-process stash-entry loss, recoverable via 'git fsck --unreachable' until 'git gc'. Fix direction: narrow the window (resolve our sha to an index via 'stash list --format=%H', drop that index, then verify our sha is gone) and, if still present, report it rather than claim success. | UNSET | UNSET |
 | CON-635 | Task | Queued | — | Severity nit (two findings). (F2) scripts/update.sh:345,358,920 - the 'rm -rf -- ${t:?}' guards sit inside case patterns of the form "${TMPDIR:-/tmp}"/update-sh-*.*, so a TMPDIR whose resolved name contains a glob metacharacter (*, ?, [) breaks the prefix match and the run/worktree dir is never reaped (leak). Never a wrongful delete, because of the :? guard and the literal-prefix shape. Fix: match on basename and compare the resolved parent separately. Reproduction: mkdir '/tmp/upd[1]'; TMPDIR='/tmp/upd[1]' bash update.sh --dry-run --root <scratch>; observe update-sh-run.* and update-sh-wt.* survive. (F3) scripts/update.sh:1040,1078 - expect=$(g merge-tree ...) falls back to empty on ANY non-zero exit, and the later refusal message attributes it to 'would drop manual changes made inside a local merge commit'; when merge-tree failed for a non-conflict reason (unreadable object) while rebase succeeded, the message names the wrong cause. Conservative outcome (update refused, no data loss), a wording-honesty defect. Fix: distinguish a conflict exit from any other non-zero and name the real cause. | UNSET | UNSET |
+| CON-638 | Feature | Queued | high | Constitution setup/pull and periodic actions insert the Ask DeepWiki badge into a consumer's main README, pointing at that project's own DeepWiki URL, ONLY when the main repo or one of its declared upstreams is verified indexed via the DeepWiki MCP endpoint (the web UI is bot-gated and cannot discriminate). Badge IMAGE is shields.io so it renders; detection 'cannot determine' is an honest SKIP, never a negative verdict. | UNSET | UNSET |
+| CON-639 | Feature | Queued | high | All merges to main (this repo and every consumer) go through a provider PR/MR: preflight proves create+review+merge are possible BEFORE anything is created, an independent reviewer agent posts a machine-checked verdict that is read back from the provider, then the author agent merges and the branch is deleted only after the merge is confirmed. Self-approval is hard-blocked on GitHub (422, measured), so an APPROVE event is used only when a distinct approver identity is configured; otherwise the verified review comment is the recorded approval, stated plainly. Providers: gh where usable, glab/REST where not; preflight reports IMPOSSIBLE honestly rather than stranding a PR. | UNSET | UNSET |

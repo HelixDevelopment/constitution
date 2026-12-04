@@ -18019,6 +18019,38 @@ a local merge commit’; when merge-tree failed for a non-conflict reason
 cause. Conservative outcome (update refused, no data loss), a
 wording-honesty defect. Fix: distinguish a conflict exit from any other
 non-zero and name the real cause.</p>
+<h2
+id="con-638-deepwiki-ask-deepwiki-badge-auto-inserted-for-every-constitution-consumer-only-when-the-repo-is-verified-indexed">CON-638
+— DeepWiki ‘Ask DeepWiki’ badge auto-inserted for every Constitution
+consumer, only when the repo is verified indexed</h2>
+<p><strong>Status:</strong> Queued <strong>Type:</strong> Feature
+<strong>Severity:</strong> high <strong>Created-By:</strong>
+Conductor</p>
+<p>Constitution setup/pull and periodic actions insert the Ask DeepWiki
+badge into a consumer’s main README, pointing at that project’s own
+DeepWiki URL, ONLY when the main repo or one of its declared upstreams
+is verified indexed via the DeepWiki MCP endpoint (the web UI is
+bot-gated and cannot discriminate). Badge IMAGE is shields.io so it
+renders; detection ‘cannot determine’ is an honest SKIP, never a
+negative verdict.</p>
+<h2
+id="con-639-mandatory-pr-driven-delivery-flow-with-independent-agent-review-honouring-never-a-stuck-pr">CON-639
+— Mandatory PR-driven delivery flow with independent agent review,
+honouring ‘never a stuck PR’</h2>
+<p><strong>Status:</strong> Queued <strong>Type:</strong> Feature
+<strong>Severity:</strong> high <strong>Created-By:</strong>
+Conductor</p>
+<p>All merges to main (this repo and every consumer) go through a
+provider PR/MR: preflight proves create+review+merge are possible BEFORE
+anything is created, an independent reviewer agent posts a
+machine-checked verdict that is read back from the provider, then the
+author agent merges and the branch is deleted only after the merge is
+confirmed. Self-approval is hard-blocked on GitHub (422, measured), so
+an APPROVE event is used only when a distinct approver identity is
+configured; otherwise the verified review comment is the recorded
+approval, stated plainly. Providers: gh where usable, glab/REST where
+not; preflight reports IMPOSSIBLE honestly rather than stranding a
+PR.</p>
 <section id="footnotes" class="footnotes footnotes-end-of-document"
 role="doc-endnotes">
 <hr />
