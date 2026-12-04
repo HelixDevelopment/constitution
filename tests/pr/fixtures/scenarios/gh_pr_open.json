@@ -1,0 +1,45 @@
+{
+  "rules": [
+    {
+      "match": "--version",
+      "stdout": "gh version 2.98.0 (2026-08-20)",
+      "exit": 0
+    },
+    {
+      "match": "--jq .full_name",
+      "stdout": "owner/repo",
+      "exit": 0
+    },
+    {
+      "match": "api user",
+      "stdout": "author-agent",
+      "exit": 0
+    },
+    {
+      "match": "archived=",
+      "stdout": "archived=false default_branch=main allow_merge_commit=true allow_squash_merge=false allow_rebase_merge=false delete_branch_on_merge=false push=true admin=true",
+      "exit": 0
+    },
+    {
+      "match": "rules/branches/",
+      "exit": 0,
+      "stdout": "rule=deletion approvals=0 contexts="
+    },
+    {
+      "match": "pr list",
+      "exit": 0,
+      "stdout": "number=7 state=OPEN head=1111111111111111111111111111111111111111 base=main draft=false url=https://example.invalid/pull/7"
+    },
+    {
+      "match": "pr view",
+      "exit": 0,
+      "stdout": "number=7 state=OPEN head=1111111111111111111111111111111111111111 base=main draft=false mergeable=MERGEABLE merge_state=CLEAN merge_commit= url=https://example.invalid/pull/7"
+    }
+  ],
+  "fallback": {
+    "exit": 1,
+    "stdout": "",
+    "stderr": "gh: not found in this scenario"
+  },
+  "_about": "An open pull request already exists for the task branch and reports MERGEABLE: preflight must PASS and record it as adoptable (the resume path), never refuse and never open a second one."
+}
