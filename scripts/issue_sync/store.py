@@ -46,7 +46,6 @@ Cross-references:
 """
 import sqlite3
 
-
 FIELDS = "atm_id, type, status, title, severity, description, current_location, forensic_anchor, body_md"
 
 
