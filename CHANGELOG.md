@@ -38,6 +38,10 @@
 - Pin bumps: `submodules/claude_toolkit` 718cd256 -> 7e88cde (it dropped the stale challenges/containers/superspec gitlinks, so `git submodule status --recursive` works again) and `submodules/containers` 5ea870a5 -> d71b6205 (upstream main tip). All four `helix-deps.yaml` refs were stale against the old gitlinks and now match the recorded gitlinks: claude_toolkit (25c4803 -> 7e88cde), containers (1d8274c -> d71b6205), llmctl (3877467 -> 391d8177) and llama.cpp (1537a0a -> 2bc46baa).
 - §11.4.288 amendment note: landing on `main` is complete only when the landed tip is contained in `main` of every upstream in the declared upstream set of every own repository touched (including pin-bump commits); MIRROR-LAG / UNREACHABLE reporting, bounded retry, escalation, removal only by recorded operator decision. Deferral `OWED-GATE-186` (`CM-LANDING-ALL-UPSTREAMS-READBACK`) registered, not implemented. Carriers CLAUDE.md, AGENTS.md, QWEN.md, GEMINI.md in lockstep.
 
+## helixconstitution-v73.8 — 2026-12-04 — release
+
+## Unreleased — 2026-12-04 — development toward helixconstitution-v73.9
+
 ## helixconstitution-v73.7 — 2026-12-04 — release
 
 
@@ -67,8 +71,6 @@ Footprint: 99 files changed, 34832 insertions(+), 314 deletions(-)
 - **release**: helixconstitution-v73.7 (`c666d6d0de`)
 
 Exhaustive per-commit log: [`docs/changelogs/helixconstitution-v73.7.md`](changelogs/helixconstitution-v73.7.md).
-
-## Unreleased — 2026-12-04 — development toward helixconstitution-v73.8
 
 ## helixconstitution-v73.6 — 2026-12-04 — PROVISIONAL pre-release
 

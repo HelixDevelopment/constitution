@@ -1,7 +1,7 @@
 # scripts/testing/sync_readme_export.sh
 
-**Revision:** 1
-**Last modified:** 2026-12-04T13:51:47Z
+**Revision:** 2
+**Last modified:** 2026-12-04T14:04:20Z
 
 ## Overview
 

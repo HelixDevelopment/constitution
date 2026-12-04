@@ -1,7 +1,7 @@
 # testing / export_docs_formats.sh
 
-**Revision:** 3
-**Last modified:** 2026-12-04T13:07:40Z
+**Revision:** 4
+**Last modified:** 2026-12-04T14:04:05Z
 
 ## Overview
 

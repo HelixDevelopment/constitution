@@ -1,7 +1,7 @@
 # track_branch_label.sh — §11.4.182 track+branch+alias+model+effort work-stream label
 
-**Revision:** 9
-**Last modified:** 2026-12-04T13:07:51Z
+**Revision:** 10
+**Last modified:** 2026-12-04T14:04:24Z
 **Authority:** constitution submodule §11.4.182 (Track+branch work-stream identity label + the 2026-07-26 `<model>`/`<effort>` EXTENSION) · §11.4.231 clause (F) (effort-tier) · §11.4.178 (track-qualified identity) · §11.4.177 (inherited-by-reference) · §11.4.6 (no-guessing / honest boundary)
 **Classification:** universal (§11.4.17)
 

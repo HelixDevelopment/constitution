@@ -2,9 +2,9 @@
 
 | Field | Value |
 |---|---|
-| Revision | 8 |
+| Revision | 9 |
 | Created | 2026-07-15 |
-| Last modified | 2026-12-04T13:07:46Z |
+| Last modified | 2026-12-04T14:04:16Z |
 | Status | active |
 | Script | `constitution/scripts/reporting/report_item.sh` |
 | Authority | `constitution/Constitution.md` §11.4.202 |
