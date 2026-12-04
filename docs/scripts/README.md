@@ -28,12 +28,12 @@ state.
 | Reporting and feature scheduling | 5 |
 | Agent CLI plugins and prefix commands | 3 |
 | HelixCode integration | 3 |
-| Token-efficiency and host-safety libraries | 8 |
+| Token-efficiency and host-safety libraries | 9 |
 | Installation, update and setup | 7 |
 | Coordination | 1 |
 | Pull-request delivery engine (§11.4.297) | 10 |
 | Third-party scanner and engine connectors | 35 |
-| **Total guides indexed** | **190** |
+| **Total guides indexed** | **191** |
 
 Every guide under `docs/scripts/` is listed below; the audit script
 `scripts/testing/doc_reachability_report.py` is what verifies that no guide here is an orphan (§11.4.212).
@@ -258,6 +258,7 @@ Each of these patches a private copy of one CodeGraph release; none edits the sh
 | [filter_prompt_history](filter_prompt_history.md) | Searches every Claude Code prompt executed for the project and saves the matches, as full multi-line prompts, to a Markdown report. |
 | [subagent_tier](subagent_tier.md) | §11.4.141 Measure M2: reads `actions/subagent_tiering.yaml`, prints a task class's model tier, and enforces the bright line. |
 | [token_accounting](token_accounting.md) | The §11.4.141 token-efficiency measurement harness: reads the authoritative Anthropic `usage` object rather than estimating. |
+| [jev-token-proof](jev-token-proof.md) | The §11.4.283 measured BEFORE/AFTER decision-layer token proof: one frozen workload, two arms, the providers' own `usage` fields, and evidence in the shape gate `CM-JEV-TOKEN-REDUCTION` reads. |
 
 ## Installation, update and setup
 
