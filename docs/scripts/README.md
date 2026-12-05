@@ -1,7 +1,7 @@
 # Script guides — index (§11.4.18 companion docs)
 
-**Revision:** 10
-**Last modified:** 2026-12-05T08:36:08Z
+**Revision:** 11
+**Last modified:** 2026-12-05T09:19:53Z
 
 Index of every `docs/scripts/*.md` companion guide. Each `scripts/**` tool a governed project runs
 carries one in-source documentation block **and** one guide here (§11.4.18). This file is the entry
@@ -503,6 +503,8 @@ add it, rather than leaving the question open.
 - [cm_evidence_analyzer_self_validated.sh](cm_evidence_analyzer_self_validated.md)
 - [cm_faq_from_real_questions.sh](cm_faq_from_real_questions.md)
 - [cm_feature_directive.sh](cm_feature_directive.md)
+- [cm_firebase_review_cadence.sh](cm_firebase_review_cadence.md)
+- [cm_firebase_review_cadence_mutation_test.sh](cm_firebase_review_cadence_mutation_test.md)
 - [cm_first_refusal_observed.sh](cm_first_refusal_observed.md)
 - [cm_full_suite_manifest_complete.sh](cm_full_suite_manifest_complete.md)
 - [cm_gate_env_reads_allowlisted.sh](cm_gate_env_reads_allowlisted.md)
@@ -565,6 +567,8 @@ add it, rather than leaving the question open.
 - [cm_submodule_pin_not_downgraded_sites.py](cm_submodule_pin_not_downgraded_sites.md)
 - [cm_unreferenced_gate_bound_or_retired.sh](cm_unreferenced_gate_bound_or_retired.md)
 - [cm_version_increment_on_deploy.sh](cm_version_increment_on_deploy.md)
+- [cm_waiver_rostered_expiry_tracked.sh](cm_waiver_rostered_expiry_tracked.md)
+- [cm_waiver_rostered_expiry_tracked_mutation_test.sh](cm_waiver_rostered_expiry_tracked_mutation_test.md)
 - [cm_wizard_ui_block_consistent.sh — the gate that runs `sync_wizard_ui_block.sh --check`](cm_wizard_ui_block_consistent.md)
 - [cm_zero_findings_audit_sweep.sh](cm_zero_findings_audit_sweep.md)
 - [cm_zero_findings_monotone_ratchet.sh](cm_zero_findings_monotone_ratchet.md)
@@ -577,6 +581,7 @@ add it, rather than leaving the question open.
 - [constitution_link_check.py — verify every §-citation resolves](constitution_link_check.md)
 - [constitution_wiring_audit.py — the per-anchor wiring-gap report](constitution_wiring_audit.md)
 - [credentials.sh (scripts/forge/lib)](credentials.md)
+- [critical_blocker_gate.sh — the §11.4.271 waiver classifier](critical_blocker_gate.md)
 - [cycle_report.py](cycle_report.md)
 - [dec23_key_ref.py](dec23_key_ref.md)
 - [default_scan_root.sh](default_scan_root.md)
@@ -644,6 +649,7 @@ add it, rather than leaving the question open.
 - [repo_verify.py](repo_verify.md)
 - [hooks/request_history_append.sh](request_history_append.md)
 - [review_record.py](review_record.md)
+- [review_round.sh — the §11.4.47 Firebase review pass](review_round.md)
 - [robustness_checks.py](robustness_checks.md)
 - [run_all_toon_tests.sh (tests/toon/run_all.sh)](run_all_toon_tests.md)
 - [tests/run_all.sh — run every anchors test in one pass](run_all.md)
