@@ -1,0 +1,17 @@
+{
+  "mcpServers": {
+    "codegraph": {
+      "description": "CodeGraph index, READ-ONLY (§11.4.80(4), §11.4.175). The command is the sanctioned wrapper scripts/codegraph/codegraph_mcp.sh, never a stock `codegraph serve --mcp`: stock serve WRITES the index from a file watcher and daemonizes past its parent, which is the measured configuration that collided with an in-flight bulk `sync` ('database is locked', ~85 min of indexing lost, 2026-09-25). The wrapper always execs `<receipt-verified mcpro1 runner> serve --mcp --no-watch`, refuses to start while a LIVE writer holds the database, and pins the environment (no daemon/watcher/update-check/telemetry/prompt-hook). It never creates an index: with no .codegraph/codegraph.db it exits 3 and says so.",
+      "type": "stdio",
+      "command": "bash",
+      "args": [
+        "${CLAUDE_PROJECT_DIR:-.}/scripts/codegraph/codegraph_mcp.sh",
+        "serve",
+        "--mcp",
+        "--no-watch"
+      ],
+      "env": {},
+      "alwaysLoad": false
+    }
+  }
+}

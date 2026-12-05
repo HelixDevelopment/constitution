@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Revision | 5 |
+| Revision | 6 |
 | Created | 2026-11-02 |
 | Last modified | 2026-12-05 |
 | Status | draft |
@@ -59,6 +59,7 @@ flowchart LR
 | pi-constitution | plugin (Pi extension, schema pi.extension.v1) | `plugins/pi-constitution/ + plugin.json + pi-constitution.ts` | git@github.com:HelixDevelopment/constitution.git | ecfb6339 | `plugins/pi-constitution/pi-constitution.ts` (session_start audit + tool_call guard + pi-constitution-doctor tool); verified via `pi-constitution-doctor` on HEAD ecfb6339 |
 | pi-context-pruner | plugin (Pi extension, schema pi.extension.v1) | `plugins/pi-context-pruner/ + plugin.json + pi-context-pruner.ts` | git@github.com:HelixDevelopment/constitution.git | the landing commit of this revision; re-measure with `git log -1 --format=%h -- plugins/pi-context-pruner` | `plugins/pi-context-pruner/prune.test.mjs` (14/14 executed, 3/3 determinism runs identical), `tests/extensions/test_pi_context_pruner_mutation.sh` (4/4 mutants killed); registered in `tests/extensions/run_all.sh` |
 | label-sync (MCP) | MCP server | `mcp/label-sync-mcp.json -> scripts/label-sync/mcp/label-mcp.sh` | git@github.com:HelixDevelopment/constitution.git | 47353b6 | `scripts/label-sync/mcp/prove_mcp_mutations.sh` |
+| codegraph (MCP) | MCP server | `mcp/codegraph-mcp.json -> scripts/codegraph/codegraph_mcp.sh` (project `.mcp.json` registers the same wrapper) | git@github.com:HelixDevelopment/constitution.git | the landing commit of this revision; re-measure with `git log -1 --format=%h -- mcp/codegraph-mcp.json` | `scripts/codegraph/tests/test_mcp_serve_readonly_argv.sh` (7/7 incl. 2 killed mutants), `scripts/gates/cm_codegraph_single_writer.sh` + `cm_codegraph_single_writer_mutation_test.sh` (12/12) |
 | media-validator (MCP) | MCP server | `mcp/media-validator-mcp.json -> skills/media-validator/media-validator.sh` | git@github.com:HelixDevelopment/constitution.git | 0a6aea9 | none |
 | scheduled-work (MCP) | MCP server | `mcp/scheduled-work-mcp.json -> scripts/scheduled-work-engine/bin/scheduled-work` | git@github.com:HelixDevelopment/constitution.git | 2c338a4 | `scripts/scheduled-work-engine/test/integration_test.go`, `scripts/scheduled-work-engine/test/live_smoke.sh` |
 | jev-decisions (MCP template) | MCP template | `mcp/templates/jev-decisions.json.tmpl` | git@github.com:HelixDevelopment/constitution.git | 62047d9 | `tests/jev/test_mcp_register_hardening.sh` |

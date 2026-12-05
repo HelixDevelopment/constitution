@@ -13,8 +13,13 @@
 #                   lock file's PID alive with a codegraph command line read from /proc), never by
 #                   lock-file age (§11.4.201: a lock older than 2 min is not proof of a dead writer);
 #                3. pins the environment (no daemon/watcher/update-check/telemetry/prompt-hook, query
-#                   pool off, the full 8-tool set exposed) and execs the server (stdout = MCP channel).
-# Usage        codegraph_mcp.sh [--project DIR] [--dry-run] [serve] [--mcp]
+#                   pool off, the full 8-tool set exposed) and execs the server (stdout = MCP channel);
+#                4. passes `--no-watch` ON THE ARGV it execs (SERVE_FLAGS, one definition shared by the
+#                   exec and the --dry-run plan). The env pin alone is not the proof: the argv is what a
+#                   /proc/<pid>/cmdline readback can verify, and it is the flag the upstream CLI documents
+#                   for exactly this (no file watcher => no auto-sync => no write). A caller that declares
+#                   `args=[serve,--mcp,--no-watch]` is accepted too (idempotent, never doubled).
+# Usage        codegraph_mcp.sh [--project DIR] [--dry-run] [serve] [--mcp] [--no-watch]
 #                --project DIR   project root holding .codegraph/codegraph.db (default: $CODEGRAPH_MCP_PROJECT, then $PWD)
 #                --dry-run       do every check, print one JSON verdict line + the ENV/EXEC plan, do NOT exec
 #              `serve --mcp` are accepted (so an MCP client may declare  command=codegraph_mcp.sh args=[serve,--mcp]);
@@ -24,6 +29,8 @@
 #              HELIX_CODEGRAPH_MCP_RUNNER  pin an explicit runner bin (its receipt is STILL verified: must be exactly mcpro1)
 # Outputs      stdout: only the MCP JSON-RPC stream (or the --dry-run plan); refusals go to stderr.
 #              Exit: 0 ok / 2 usage / 3 no index / 4 live writer / 5 runner missing or not a valid mcpro1 runner
+#              The exec'd argv is ALWAYS `<runner> serve --mcp --no-watch` (SERVE_FLAGS) — asserted by
+#              tests/test_codegraph_mcp.sh W11 and by the CM-CODEGRAPH-MCP-REGISTRATION-READONLY gate.
 # Side effects builds the mcpro1 runner into the runner cache the first time (never touches the project);
 #              NEVER writes inside the project's .codegraph/.
 # Dependencies bash, python3, a codegraph 1.6.x package (only to BUILD the runner)
@@ -40,7 +47,7 @@ while [ $# -gt 0 ]; do
         --project) [ $# -ge 2 ] || die 2 "--project needs a directory"; PROJECT="$2"; shift 2 ;;
         --project=*) PROJECT="${1#--project=}"; shift ;;
         --dry-run) DRY=1; shift ;;
-        serve|--mcp) shift ;;
+        serve|--mcp|--no-watch) shift ;;   # a client may forward the read-only flags; they are already always on (SERVE_FLAGS)
         -h|--help) sed -n '2,32p' "${BASH_SOURCE[0]}"; exit 0 ;;
         *) die 2 "refusing '$1': this entry point only serves MCP read-only (index/sync/init/uninit belong to the writer runner)" ;;
     esac
@@ -124,6 +131,10 @@ if [ "$WRITERS" != "[]" ]; then
 fi
 
 # ---- pinned environment + exec -------------------------------------------------------------------
+# The ONE definition of the server argv. Both the --dry-run plan (so a test/operator can read the exact
+# argv without starting a server) and the exec below consume this array, so "the argv contains --no-watch"
+# is true by construction and cannot drift between what is printed and what is run.
+SERVE_FLAGS=(serve --mcp --no-watch)
 declare -a PINNED=(
     CODEGRAPH_NO_DAEMON=1 CODEGRAPH_NO_WATCH=1 CODEGRAPH_NO_UPDATE_CHECK=1 DO_NOT_TRACK=1 CODEGRAPH_TELEMETRY=0
     CODEGRAPH_NO_PROMPT_HOOK=1 CODEGRAPH_QUERY_POOL_SIZE=0
@@ -132,9 +143,9 @@ declare -a PINNED=(
 if [ "$DRY" -eq 1 ]; then
     printf '{"ok": true, "project": "%s", "runner": "%s", "runner_key": "%s", "writers": []}\n' "$PROJECT" "$RUNNER" "$RKEY"
     for kv in "${PINNED[@]}"; do echo "ENV $kv"; done
-    echo "EXEC $RUNNER serve --mcp (cwd $PROJECT)"
+    echo "EXEC $RUNNER ${SERVE_FLAGS[*]} (cwd $PROJECT)"
     exit 0
 fi
 for kv in "${PINNED[@]}"; do export "$kv"; done
 cd "$PROJECT" || die 3 "cannot enter $PROJECT"
-exec "$RUNNER" serve --mcp
+exec "$RUNNER" "${SERVE_FLAGS[@]}"

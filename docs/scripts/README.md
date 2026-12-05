@@ -1,7 +1,7 @@
 # Script guides — index (§11.4.18 companion docs)
 
-**Revision:** 6
-**Last modified:** 2026-12-04T23:24:21Z
+**Revision:** 8
+**Last modified:** 2026-12-05T00:51:27Z
 
 Index of every `docs/scripts/*.md` companion guide. Each `scripts/**` tool a governed project runs
 carries one in-source documentation block **and** one guide here (§11.4.18). This file is the entry
@@ -69,6 +69,7 @@ Every guide under `docs/scripts/` is listed below; the audit script
 | [codegraph_safe_helper](codegraph_safe_helper.md) | Read-only, deterministic measurements that the launcher `codegraph_safe.sh` needs and that are awkward in POSIX shell. |
 | [codegraph_guard](codegraph_guard.md) | Mechanical gate `CM-CODEGRAPH-SAFE-INDEX-PATH`. |
 | [codegraph_launch_class](codegraph_launch_class.md) | Decides, from the `command` and `args` of an MCP server entry, what the entry LAUNCHES. |
+| [repoint_mcp_registrations](repoint_mcp_registrations.md) | Moves every LIVE agent-platform codegraph MCP registration onto the read-only wrapper (dry run by default; `--apply` writes). |
 | [codegraph_mcp](codegraph_mcp.md) | The only sanctioned way to start a CodeGraph MCP server. |
 | [codegraph_mcp_health](codegraph_mcp_health.md) | A dependency-free probe answering, with captured evidence and never from configuration alone, whether an agent platform that spawns this project's declared `codegraph` MCP server will work. |
 | [codegraph_mcp_preflight](codegraph_mcp_preflight.md) | A pre-flight check answering, with evidence and without touching the project's index, "can an agent safely use the CodeGraph MCP server here?". |
@@ -107,7 +108,7 @@ Each of these patches a private copy of one CodeGraph release; none edits the sh
 | Guide | What it does |
 |---|---|
 | [codegraph_update](codegraph_update.md) | The §11.4.80 regular-update automation: compares the locally-installed `@colbymchenry/codegraph` against npm's latest and installs the newer one, on the host, not in the project. |
-| [codegraph_sync](codegraph_sync.md) | The §11.4.80 sync automation for a consuming project: runs the canonical sync sequence after an update and writes an evidence ledger. |
+| [codegraph_sync](codegraph_sync.md) | **RETIRED 2026-12-05 (CON-654)** — the script was DELETED: it was a second writer of the CodeGraph index beside `codegraph_safe.sh`. This page only redirects to the sanctioned path and records how the class stays closed. |
 | [codegraph_update_and_resync](codegraph_update_and_resync.md) | The operator's one-shot: pull, refresh the CodeGraph index, commit, push — the whole local cycle in one command. |
 
 ## Release and versioning
@@ -447,6 +448,7 @@ is not listed here is an orphan (§11.4.212) — this index is what makes it rea
 - [cm_chain_integrity_detects_alteration.sh](cm_chain_integrity_detects_alteration.md)
 - [cm_cli_agent_plugins_wired.sh](cm_cli_agent_plugins_wired.md)
 - [cm_codegraph_mcp_health.sh](cm_codegraph_mcp_health.md)
+- [cm_codegraph_single_writer.sh](cm_codegraph_single_writer.md)
 - [cm_constitution_index_fresh.sh](cm_constitution_index_fresh.md)
 - [cm_continuum_resume_engine_present.sh](cm_continuum_resume_engine_present.md)
 - [cm_control_needle_required.sh](cm_control_needle_required.md)

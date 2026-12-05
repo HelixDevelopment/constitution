@@ -1,7 +1,7 @@
 # CodeGraph Tooling FAQ
 
-**Revision:** 1
-**Last modified:** 2026-12-04T17:42:04Z
+**Revision:** 2
+**Last modified:** 2026-12-05T00:45:16Z
 
 | Field | Value |
 |---|---|
@@ -154,6 +154,16 @@ They are test-only, and they can only make a resource look **scarcer**: free byt
 become `min(measured, override)`, threads used becomes `max(measured, override)`. You cannot fake
 headroom with them. That asymmetry is deliberate.
 
+### May a second script `sync` the same index?
+
+No. **Exactly one writer exists** — `scripts/codegraph/codegraph_safe.sh` — and
+`CM-CODEGRAPH-SINGLE-WRITER` (`scripts/gates/cm_codegraph_single_writer.sh`) keeps that set closed.
+`scripts/codegraph_sync.sh` used to run stock `codegraph sync .` beside it (through a variable, so a
+literal-only scanner never saw it); it was **deleted 2026-12-05 (CON-654)**. Two concurrent syncs of one
+database is exactly the shape that produced `database is locked` and lost ~85 minutes of indexing.
+The gate censuses every shape of a write invocation — literal, `npx`, indirect `${CG} sync .`, and the
+python argv list — and prints `writers_observed=1 writers_allowed=1` as its closed-set proof.
+
 ## The read-only MCP server
 
 ### Why not `codegraph serve --mcp` directly?
@@ -168,6 +178,25 @@ exists.
 By **evidence, never by lock age**: a process holding `codegraph.db` open for writing, or the lock
 file's PID alive with a codegraph command line read from `/proc`. The stock two-minute rule is
 precisely the bug this replaces.
+
+### My host config still registers `codegraph serve --mcp`. How do I fix it?
+
+Run the audit, which never modifies anything and names each offending entry:
+
+```bash
+bash scripts/gates/cm_codegraph_single_writer.sh --host-configs
+```
+
+The fix per platform is the same shape — point the entry at the wrapper instead of the stock binary:
+
+```json
+{"command": "bash", "args": ["<repo>/scripts/codegraph/codegraph_mcp.sh", "serve", "--mcp", "--no-watch"]}
+```
+
+On this repository both inheritable declarations already do that: the project `.mcp.json` and the
+installable `mcp/codegraph-mcp.json` template. `--no-watch` **without** the wrapper is not a fix — the
+gate reports it as `stock-binary-not-wrapper`, because the flag buys none of the wrapper's live-writer
+refusal, receipt-pinned runner verification or environment pinning.
 
 ### `--dry-run` returned `"ok": true`. Is the server safe to leave running?
 

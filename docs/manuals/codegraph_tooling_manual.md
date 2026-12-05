@@ -1,7 +1,7 @@
 # CodeGraph Tooling Manual — `scripts/codegraph/`
 
-**Revision:** 1
-**Last modified:** 2026-12-04T17:42:04Z
+**Revision:** 2
+**Last modified:** 2026-12-05T00:45:16Z
 
 | Field | Value |
 |---|---|
@@ -123,10 +123,15 @@ alive" is not progress (§11.4.232(C), §11.4.201(6)).
 | `tests/` | 53 entries: shape tests, scope tests, mutation suites, fixtures |
 
 Two top-level wrappers live one directory up and are also part of this system:
-`scripts/codegraph_sync.sh` (status → `sync .` → status → project validate, appending to the ledger)
-and `scripts/codegraph_update.sh` (npm version check + update, exit `0`/`1`/`2`), plus
+`scripts/codegraph_update.sh` (npm version check + update, exit `0`/`1`/`2`) and
 `scripts/codegraph_update_and_resync.sh` (pull → refresh index → commit → push, using `--wait` so a
 detached bulk run's real result becomes the script's exit status).
+
+`scripts/codegraph_sync.sh` **was deleted on 2026-12-05 (CON-654)**: it ran stock `codegraph sync .`
+(through a variable, `${CG} sync .`) beside the sanctioned writer, so it was a second writer of the same
+index. Its jobs are covered by `codegraph_safe.sh` and `codegraph_update_and_resync.sh`, and
+`CM-CODEGRAPH-SINGLE-WRITER` (`scripts/gates/cm_codegraph_single_writer.sh`) now keeps the writer set
+closed — see `docs/scripts/codegraph_sync.md` for the retirement note.
 
 ## 4. `codegraph_safe.sh` — the only writer entry
 
@@ -403,7 +408,7 @@ SUMMARY fail=3 warn=0
 | `${HELIX_CODEGRAPH_RUNNER_DIR:-$HOME/.cache/helix/codegraph_runner}/<runner key>/` | `fk_index_patch.py` | the private runner + `RUNNER_RECEIPT.json` |
 | `scripts/codegraph/scope.example.yaml` | template | the scope DATA shape; the effective scope is **generated** from it |
 | `scripts/codegraph/scope_baseline.txt`, `scope_exceptions.txt` | data | the scope classes and the narrow exceptions — **data**, not scope |
-| `docs/codegraph/Status.md` | `codegraph_sync.sh`, `codegraph_update.sh`, `codegraph_safe.sh` | the append-only ledger (when the file exists; absent → SKIP-with-reason) |
+| `docs/codegraph/Status.md` | `codegraph_update.sh`, `codegraph_safe.sh` | the append-only ledger (when the file exists; absent → SKIP-with-reason) |
 | `~/.claude.json`, `$CLAUDE_CONFIG_DIR/.claude.json` | the agent platform | the user-scope MCP server registrations the preflight's P7 reads |
 
 ## 10. Honest limits
@@ -459,7 +464,6 @@ SUMMARY fail=3 warn=0
 | `index_watch.py --project D [--once] [--stall-min M]` | progress-proven monitor | appends `STALL_` lines |
 | `disk_tripwire.sh --pid P --dir D --min-gib N --log F` | SIGSTOP before the volume fills | `0` · `2` · `3` · `10` |
 | `owed_report.py [--root DIR] [--strict] [--json]` | which tooling owes tests or a guide | `0` · `1` · `3` · `2` |
-| `scripts/codegraph_sync.sh [<project>]` | status → `sync .` → status → project validate, appended to the ledger | see the script |
 | `scripts/codegraph_update.sh` | npm version check + update | `0` · `1` · `2` |
 | `scripts/codegraph_update_and_resync.sh` | pull → refresh index (`--wait`) → commit → push | the writer's exit status |
 
