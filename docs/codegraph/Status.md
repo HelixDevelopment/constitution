@@ -2,9 +2,9 @@
 
 | Field | Value |
 |---|---|
-| Revision | 3 |
+| Revision | 5 |
 | Created | 2026-05-21 |
-| Last modified | 2026-10-05T09:59:56Z |
+| Last modified | 2026-12-05T08:53:42Z |
 | Status | active |
 | Status summary | Append-only ledger of every CodeGraph-related event across the constitution submodule's consuming projects: npm updates, sync runs, index regenerations, validate runs, HRDs opened/closed against CodeGraph. Per Universal §11.4.80 + §11.4.65 (multi-format export). Both `scripts/codegraph_update.sh` and `scripts/codegraph_sync.sh` append here automatically. R2 (2026-05-22): replaced project-specific `§107` anchor references with the universal `§11.4` covenant anchor to keep this submodule fully decoupled per §11.4.28. R3 (2026-10-05, currency check): backfilled the §11.4.275 EXTENSION history (both 2026-09-25 rounds — the host-adaptive V8 heap-budget fix + §11.4.275(D) benchmark run, and the heap-ceiling correction + CodeGraph MCP wiring + the `serve --mcp` stray-daemon forensic incident) that had landed in `Constitution.md` but was never appended to this ledger; see the `## 2026-10-05` entry below. A handful of earlier `§107` legend entries (2026-09-29) pre-date R2's rename and are left verbatim as the historical record they are. |
 | Issues | none |
@@ -22,6 +22,16 @@
 Per §11.4.80, every consuming project MUST run `codegraph_update.sh` at least weekly and `codegraph_sync.sh` after every update + on every meaningful source-change cadence (varies by project). Cadence floor: weekly. Cadence ceiling: per-CI-run.
 
 The scripts append entries below automatically; manual entries are also acceptable when an operator runs the commands directly.
+
+## Plain-language summary
+
+Eight of the entries in this record describe a failure or a rollback, and every one of those was caught by the update tool itself rather than discovered later by a person. That is the point of the record, and the reason the update and quiet-check entries around them can be trusted. Counts and dates on the rest of this page are computed from the record itself rather than written by hand, so they cannot drift away from it.
+
+The founding incident is worth remembering. On 21 May 2026 an update from 0.6.8 to 0.8.0 first reported success while the installed version stayed unknown, and then 0.8.0 turned out not to work at all on the then-current Node 25 runtime. It was rolled back to 0.6.8 within the same session and a hardening item was opened to decide when a later version is safe again.
+
+The 29 September 2026 failures had the same shape five times in a row: the installer reported success while the installed version had not moved. Each attempt was refused rather than recorded as done, so version 1.6.0 stayed the known-good install until a genuine update arrived.
+
+What this means for the teams depending on the index: the entries below record what actually happened, including the failures. A quiet stretch of entries means the checker ran and found nothing to do, not that the checking stopped.
 
 ## Event ledger
 

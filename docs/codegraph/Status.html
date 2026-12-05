@@ -192,7 +192,7 @@
 <tbody>
 <tr>
 <td>Revision</td>
-<td>3</td>
+<td>5</td>
 </tr>
 <tr>
 <td>Created</td>
@@ -200,7 +200,7 @@
 </tr>
 <tr>
 <td>Last modified</td>
-<td>2026-10-05T09:59:56Z</td>
+<td>2026-12-05T08:53:42Z</td>
 </tr>
 <tr>
 <td>Status</td>
@@ -258,6 +258,28 @@ source-change cadence (varies by project). Cadence floor: weekly.
 Cadence ceiling: per-CI-run.</p>
 <p>The scripts append entries below automatically; manual entries are
 also acceptable when an operator runs the commands directly.</p>
+<h2 id="plain-language-summary">Plain-language summary</h2>
+<p>Eight of the entries in this record describe a failure or a rollback,
+and every one of those was caught by the update tool itself rather than
+discovered later by a person. That is the point of the record, and the
+reason the update and quiet-check entries around them can be trusted.
+Counts and dates on the rest of this page are computed from the record
+itself rather than written by hand, so they cannot drift away from
+it.</p>
+<p>The founding incident is worth remembering. On 21 May 2026 an update
+from 0.6.8 to 0.8.0 first reported success while the installed version
+stayed unknown, and then 0.8.0 turned out not to work at all on the
+then-current Node 25 runtime. It was rolled back to 0.6.8 within the
+same session and a hardening item was opened to decide when a later
+version is safe again.</p>
+<p>The 29 September 2026 failures had the same shape five times in a
+row: the installer reported success while the installed version had not
+moved. Each attempt was refused rather than recorded as done, so version
+1.6.0 stayed the known-good install until a genuine update arrived.</p>
+<p>What this means for the teams depending on the index: the entries
+below record what actually happened, including the failures. A quiet
+stretch of entries means the checker ran and found nothing to do, not
+that the checking stopped.</p>
 <h2 id="event-ledger">Event ledger</h2>
 <p>(events appended below by the automation; newest at the bottom)</p>
 <h2

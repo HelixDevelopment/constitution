@@ -51,14 +51,14 @@ instances at all — deliberately NOT 0) · `64` usage error.
 * **SAME mtime is compliant.** The invariant is "not older", not "strictly
   newer" — a golden-FALSE case in the mutation test stops the gate demanding
   spurious regenerations.
-* **A stale `Status_Summary.md` is a WARN, not a FAIL.** §11.4.56 requires the
-  summary to be no older than its `Status.md`, but this repository has no in-tree
-  summary generator (`scripts/testing/generate_status_summary.sh` does not exist;
-  `scripts/codegraph_sync.sh` APPENDS to `docs/codegraph/Status.md` and never
-  regenerates its summary). A check whose remedy does not exist cannot be a FAIL
-  without being a false-positive refusal, so it is surfaced on every run with
-  its reason and turning it into a FAIL is owed work that lands WITH the
-  generator (`docs/notes/export-toolchain.md`).
+* **A stale `Status_Summary.md` is a FAIL (since 2026-12-05).** §11.4.56 requires
+  the summary to be no older than its `Status.md`. Until 2026-12-05 this leg was a
+  WARN, honestly labelled: this repository had NO in-tree summary generator, so a
+  FAIL would have refused a defect whose remedy did not exist (the §11.4.201(1)
+  false-positive refusal a gate must never be).
+  `scripts/testing/generate_status_summary.sh` now exists (it closes the F1 row of
+  `docs/qa/mandated_artefact_audit_2026-12-05/AUDIT.md`), so a stale summary is a
+  `SUMMARY-STALE` FAIL and the message names the command that fixes it.
 * **Read-only.** The gate never exports, never touches an mtime; it only
   compares. Regeneration is `scripts/testing/export_docs_formats.sh`.
 
@@ -68,16 +68,18 @@ instances at all — deliberately NOT 0) · `64` usage error.
 2. If the switch is not ON → announced skip, exit 2.
 3. For each class instance: report MISSING (no `.html` / no `.pdf`) and STALE
    (`[ sibling -ot md ]`).
-4. Walk `docs/**/Status.md` and compare each existing `Status_Summary.md` — WARN
-   when stale.
+4. Walk `docs/**/Status.md` and compare each existing `Status_Summary.md` —
+   `SUMMARY-STALE` FAIL when it is older than its `Status.md`, naming
+   `scripts/testing/generate_status_summary.sh` as the remedy.
 5. Print the fleet summary, then `✅ PASS` (exit 0) or `❌ FAIL` (exit 1) naming
    the violation count.
 
 ## Related scripts
 
 * `scripts/gates/cm_docs_composite_sync_mutation_test.sh` — §1.1 paired
-  mutation: 5 mutations (backdated HTML, backdated PDF, missing HTML, missing
-  PDF, backdated nested `Status.html`) MUST FAIL, and 3 golden-FALSE/unverified
+  mutation: 6 mutations (backdated HTML, backdated PDF, missing HTML, missing
+  PDF, backdated nested `Status.html`, and a backdated `Status_Summary.md` whose
+  message must name its remedy) MUST FAIL, and 3 golden-FALSE/unverified
   cases (same-mtime, switch OFF, empty tree) MUST NOT report PASS.
 * `scripts/testing/export_docs_formats.sh` — produces what this gate checks.
 * `scripts/lib/doc_class_set.sh`, `scripts/formats_export_lib.sh` — the shared
@@ -86,5 +88,7 @@ instances at all — deliberately NOT 0) · `64` usage error.
 
 ## Last verified
 
-2026-12-04 — PASS on this repository (9 checks, 1 WARN for the un-regenerable
-`docs/codegraph/Status_Summary.md`); paired mutation test 9/9 PASS.
+2026-12-05 — PASS on this repository (9 checks, 0 violations) after
+`scripts/testing/generate_status_summary.sh docs/codegraph/Status.md` regenerated the
+previously un-regenerable `docs/codegraph/Status_Summary.md`; paired mutation test
+10/10 PASS, including the new `SUMMARY-STALE` case and its remedy-naming assertion.

@@ -136,12 +136,13 @@ external validator's classes, and **714 → 0** by the in-tree walk, with
 
 ## 5. Owed (honest gaps, tracked for the operator)
 
-1. **No §11.4.56 summary generator in tree.** `scripts/testing/generate_status_summary.sh`
-   does not exist, and `scripts/codegraph_sync.sh` only APPENDS to
-   `docs/codegraph/Status.md`. Consequently `docs/codegraph/Status_Summary.md`
-   (2026-10-23) is older than its `Status.md` (2026-11-24). The composite gate
-   reports this as a **WARN**, not a FAIL, because the remedy does not exist
-   here; it becomes a FAIL once the generator lands.
+1. **The §11.4.56 summary generator has LANDED (2026-12-05).**
+   `scripts/testing/generate_status_summary.sh` (+ its engine `.py`) now regenerates a
+   `Status_Summary.md` from its `Status.md` in the two-audience form §11.4.56 mandates, and exports
+   the `.html` + `.pdf` siblings through `export_docs_formats.sh`. `docs/codegraph/Status_Summary.md`
+   was regenerated with it, so the composite gate's `SUMMARY-STALE` leg became a **FAIL** (it had
+   been a WARN precisely because the remedy did not exist). Paired test:
+   `tests/testing/test_generate_status_summary.sh`. See `docs/scripts/generate_status_summary.md`.
 2. **The engine's own exporter still has the converter defect.**
    `workable-items export --formats` uses the same `-f markdown-yaml_metadata_block`
    reader without the sanitizer, so any sibling it produces would carry the same
