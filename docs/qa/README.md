@@ -10,12 +10,13 @@ H1, read from the file itself; nothing here is invented.
 
 Captured QA and review evidence: verification runs, review rounds, mutant tables and per-run logs.
 
-**323 documents.** (counting rule: `git ls-tree -r --name-only HEAD -- docs/qa | grep -c '\.md$'` — every
+**324 documents.** (counting rule: `git ls-tree -r --name-only HEAD -- docs/qa | grep -c '\.md$'` — every
 `.md` under `docs/qa/`, including the per-directory `README.md` files; of these, 100 are such README.md
-files, leaving 214 content documents. Re-measured after this audit's addition, which is why the figure
+files, leaving 215 content documents. Re-measured after this audit's addition, which is why the figure
 moved from the previously stated, unreproducible 300 — CON-653 / SC-16.)
 
 - [Claim-vs-reality ledger (section 11.4.266)](claim_reality_ledger.md)
+- [Mandated-artefact audit, 2026-12-05 (section 11.4.227 — existence, wiring and freshness of every mandated artefact; CON-671)](mandated_artefact_audit_2026-12-05/AUDIT.md)
 - [Auto-commit pin review, 2026-10-31](auto_commit_pin_review_2026_10_31.md)
 - [Escape-ratchet baseline — the evidence for the one operator decision (CON-629 / CON-642)](escape_ratchet_baseline_decision.md)
 - [Release readiness — helixconstitution-v73.5 (next tag)](release-readiness.md)
