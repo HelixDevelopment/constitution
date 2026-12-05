@@ -18,9 +18,14 @@
 set -uo pipefail
 here="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)"
 failed=()
-for s in test_ui test_banner test_setup_integration test_mutations; do
-  printf '=== %s\n' "$s"
-  if bash "$here/$s.sh"; then printf '=== %s OK\n' "$s"; else failed+=("$s"); printf '=== %s FAILED\n' "$s"; fi
-done
+# Invoked EXPLICITLY with a literal `bash <path>` per suite, not through a loop
+# over a name list. The manifest census (config/full_suite_manifest.tsv) proves
+# coverage by parsing this file for a literal invocation; a loop variable is
+# invisible to that parse, which makes the members unverifiable and the suite
+# refuse to run (§11.4.40). Four explicit lines buy machine-verifiable coverage.
+if bash "$here/test_ui.sh"; then printf '=== test_ui OK\n'; else failed+=(test_ui); printf '=== test_ui FAILED\n'; fi
+if bash "$here/test_banner.sh"; then printf '=== test_banner OK\n'; else failed+=(test_banner); printf '=== test_banner FAILED\n'; fi
+if bash "$here/test_setup_integration.sh"; then printf '=== test_setup_integration OK\n'; else failed+=(test_setup_integration); printf '=== test_setup_integration FAILED\n'; fi
+if bash "$here/test_mutations.sh"; then printf '=== test_mutations OK\n'; else failed+=(test_mutations); printf '=== test_mutations FAILED\n'; fi
 if [ "${#failed[@]}" -eq 0 ]; then printf 'RUN_ALL: PASS\n'; exit 0; fi
 printf 'RUN_ALL: FAIL (%s)\n' "${failed[*]}"; exit 1
