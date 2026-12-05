@@ -56,20 +56,20 @@ if mode == "rc0_nofile":
     sys.exit(0)
 if mode == "crash_after_empty":
     write([]); sys.stderr.write("fatal: error\n"); sys.exit(126)
-bare = subprocess.run(["git", "-C", target, "rev-parse", "--is-bare-repository"], capture_output=True, text=True).stdout.strip() == "true"
+bare = subprocess.run(["git", "-C", target, "rev-parse", "--is-bare-repository"], capture_output=True, text=True, check=False).stdout.strip() == "true"
 if mode == "allblind" or (mode == "blind_bare" and bare):
     write([]); sys.exit(0)
 if mode == "tip_only":
     pat = re.compile(r"ghp_[A-Za-z0-9]{36}")
     found = []
-    refs = subprocess.run(["git", "-C", target, "for-each-ref", "--format=%(objectname)"], capture_output=True, text=True).stdout.split()
+    refs = subprocess.run(["git", "-C", target, "for-each-ref", "--format=%(objectname)"], capture_output=True, text=True, check=False).stdout.split()
     for c in refs:
-        ls = subprocess.run(["git", "-C", target, "ls-tree", "-r", c], capture_output=True, text=True).stdout
+        ls = subprocess.run(["git", "-C", target, "ls-tree", "-r", c], capture_output=True, text=True, check=False).stdout
         for row in ls.splitlines():
             meta, path = row.split("\t", 1)
             if meta.split()[1] != "blob":
                 continue
-            body = subprocess.run(["git", "-C", target, "cat-file", "blob", meta.split()[2]], capture_output=True, text=True).stdout
+            body = subprocess.run(["git", "-C", target, "cat-file", "blob", meta.split()[2]], capture_output=True, text=True, check=False).stdout
             for k, l in enumerate(body.splitlines(), 1):
                 if pat.search(l):
                     found.append({"RuleID": "github-pat", "File": path, "StartLine": k, "Commit": c,
@@ -79,7 +79,7 @@ if mode == "tip_only":
 words = shlex.split(opts)
 strip = os.environ.get("FAKE_GITLEAKS_STRIP", "").split()
 words = [w for w in words if w not in strip]
-log = subprocess.run(["git", "-C", target, "log", "-p", "-U0"] + words, capture_output=True, text=True, errors="replace")
+log = subprocess.run(["git", "-C", target, "log", "-p", "-U0"] + words, capture_output=True, text=True, errors="replace", check=False)
 if log.returncode != 0:
     sys.stderr.write(log.stderr); sys.exit(126)
 pat = re.compile(r"ghp_[A-Za-z0-9]{36}")

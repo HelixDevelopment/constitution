@@ -63,7 +63,7 @@ MUTANTS = [
 def run(test, sweep, env):
     e = dict(env, REMINT_BRANCH_SWEEP=sweep)
     p = subprocess.run(["bash", test], env=e, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
-                       timeout=600)
+                       timeout=600, check=False)
     fails = [x for x in p.stdout.splitlines() if x.startswith("FAIL")]
     res = [x for x in p.stdout.splitlines() if x.startswith("RESULT")]
     return p.returncode, fails, (res[-1] if res else "")

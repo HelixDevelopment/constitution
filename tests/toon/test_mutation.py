@@ -209,7 +209,7 @@ def run_suite(suite: str, module_dir: Path | None) -> subprocess.CompletedProces
         timeout=600,
         env=env,
         cwd=str(HERE),
-    )
+    check=False, )
 
 
 def run_probe(module_dir: Path, scratch: Path, ledger: Path) -> subprocess.CompletedProcess:
@@ -225,7 +225,7 @@ def run_probe(module_dir: Path, scratch: Path, ledger: Path) -> subprocess.Compl
         timeout=600,
         env=env,
         cwd=str(HERE),
-    )
+    check=False, )
 
 
 def main(argv: list[str]) -> int:

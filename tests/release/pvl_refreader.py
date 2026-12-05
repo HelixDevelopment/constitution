@@ -56,7 +56,7 @@ def _strong(c):
 def pandoc_lines(exe, body):
     """The number of top-level verification Para/Plain blocks and level-1/2 headers pandoc shows (as a list of '?')."""
     p = subprocess.run([exe, "-f", "commonmark", "-t", "json"], input=body, capture_output=True, text=True,
-                       timeout=60)
+                       timeout=60, check=False)
     if p.returncode != 0:
         raise RuntimeError(p.stderr[:200])
     n = 0

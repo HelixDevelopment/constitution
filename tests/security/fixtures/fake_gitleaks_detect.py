@@ -54,7 +54,7 @@ if opts is None or os.environ.get("FAKE_GLD_IGNORE_LOGOPTS") == "1":
 else:
     strip = os.environ.get("FAKE_GLD_STRIP", "").split()
     words = [w for w in opts.split() if w not in strip]
-p = subprocess.run(["git", "-C", src, "log", "-p", "-U0"] + words, capture_output=True, text=True, errors="replace")
+p = subprocess.run(["git", "-C", src, "log", "-p", "-U0"] + words, capture_output=True, text=True, errors="replace", check=False)
 if p.returncode != 0 or p.stderr:
     sys.stderr.write("fake gitleaks detect: stderr is not empty\n")
     if rep:
