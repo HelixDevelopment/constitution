@@ -1548,8 +1548,10 @@ def lint_items(sel, all_items, prefix, require_dup, repo_root=None, exists=None,
     exists(rel) decides PATH-MISSING (default: the path exists under repo_root); fs gives the
     evidence-file checks of STATE-EVIDENCE (default: RepoFS(repo_root) when repo_root is set)."""
     if repo_root and exists is None:
-        def exists(rel):
+        def _default_exists(rel):
             return os.path.exists(os.path.join(repo_root, rel))
+
+        exists = _default_exists
     if repo_root and fs is None and repo_root != "<needle>":
         fs = RepoFS(repo_root)
     rendered = rendered or {}

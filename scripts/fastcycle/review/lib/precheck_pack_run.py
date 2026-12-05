@@ -1248,6 +1248,25 @@ def _finding_keys(comments):
                   for c in comments)
 
 
+def _make_lint(remaining, timeout, flag, mem_cap):
+    """Build the per-file shellcheck callback: `lint(data)` -> (comments|None, error|None, timed_out).
+    Built by a factory rather than by a `def` inside the file loop: a closure defined in a loop whose
+    defaults capture a loop-local budget has no type an analyser can determine, while a factory's return
+    type is worked out once, outside the loop."""
+
+    def lint(data, _timeout=timeout, _flag=flag):
+        left = remaining()
+        if left <= 0:
+            return None, f"the per-batch shellcheck time budget ({DEFAULT_TOTAL_BUDGET}s) is exhausted", True
+        t = min(_timeout, left)
+        com, er, to, _el = _run_shellcheck(_flag, data, t, mem_cap)
+        if to and t < _timeout:
+            er = f"{er} (clipped by the per-batch {DEFAULT_TOTAL_BUDGET}s budget)"
+        return com, er, to
+
+    return lint
+
+
 def _differential_lint(flag, cdata, lint):
     """F1 + F8: the parity oracle. `lint(data)` -> (comments|None, error|None, timed_out). Returns
     (comments, error, timed_out, facts): `comments` are the ORIGINAL file's findings; `facts` holds the
@@ -1763,16 +1782,7 @@ def check_shellcheck(root, scope, baseline=None, head_sha=None, batch=None, ctx=
         timeout = ex_timeout if row else sc_timeout
         flag, flag_src = _shell_dialect(cdata, rel)
         dialects.append({"file": rel, "dialect": flag, "source": flag_src})
-
-        def lint(data, _timeout=timeout, _flag=flag):
-            left = remaining()
-            if left <= 0:
-                return None, f"the per-batch shellcheck time budget ({DEFAULT_TOTAL_BUDGET}s) is exhausted", True
-            t = min(_timeout, left)
-            com, er, to, _el = _run_shellcheck(_flag, data, t, mem_cap)
-            if to and t < _timeout:
-                er = f"{er} (clipped by the per-batch {DEFAULT_TOTAL_BUDGET}s budget)"
-            return com, er, to
+        lint = _make_lint(remaining, timeout, flag, mem_cap)
 
         # timings are deliberately NOT evidence: the body must stay deterministic (C-003)
         if big:

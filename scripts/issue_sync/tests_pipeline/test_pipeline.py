@@ -272,7 +272,10 @@ class T(unittest.TestCase):
         self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
 
     def test_stage_split_of_docs_chain_argv(self):
-        ins, out, rest = pipeline.split_exec_argv(["/t/in1", "/t/in2", "/t/out", "--docs-chain-exec", "stage", "verify", "--db", "x"])
+        res = pipeline.split_exec_argv(["/t/in1", "/t/in2", "/t/out", "--docs-chain-exec", "stage", "verify", "--db", "x"])
+        if res is None:  # `--docs-chain-exec` is present, so None would be a real defect, not a skip
+            self.fail("split_exec_argv returned None although --docs-chain-exec was supplied")
+        ins, out, rest = res
         self.assertEqual((ins, out, rest), (["/t/in1", "/t/in2"], "/t/out", ["stage", "verify", "--db", "x"]))
         self.assertIsNone(pipeline.split_exec_argv(["plan", "--db", "x"]))
 
