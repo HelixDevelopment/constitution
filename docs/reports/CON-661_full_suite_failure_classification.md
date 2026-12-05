@@ -1,7 +1,7 @@
 # CON-661 — full-suite failure classification (evidence report)
 
-**Revision:** 2
-**Last modified:** 2026-12-05T03:35:00Z
+**Revision:** 3
+**Last modified:** 2026-12-05T03:51:39Z
 
 **Date:** 2026-12-05
 **Scope:** every unit in `config/full_suite_manifest.tsv` (default tier) re-run on this host, each failure
@@ -192,6 +192,17 @@ failure depends on whether `toon_format` is a declared prerequisite: a blanket f
 39 legitimately-passing degradation cases, so the honest fix is per-case tagging in the six files. Not done here —
 a blanket `|| skip` is exactly what CON-661 forbids.
 
+### D16 (not fixed — performance budgets that fail under host load, needs each owner)
+Two units fail ONLY on a wall-clock budget while their assertions pass:
+`scripts/hooks/test_guard_destructive_paths.sh` — 1 failure of its whole suite,
+`FAIL [perf: 8000 chained functions] expected rc=0 within 6s, got rc=0 in 7.5s` (the guard's own verdict was
+rc=0, i.e. correct, and only the budget missed); and `scripts/label-sync/render/tests/test_render.sh` —
+`FAIL A4 statusline latency -- avg 107ms`. Both reproduce on a host at load ~33 (another agent's work plus this
+classification sweep) and neither is a behaviour defect. The fix pattern is the one applied to D6/U23 — express
+the budget relative to a measured baseline, or SKIP on a measured load condition as
+`tests/scaling/test_parallel_scaling.sh` does — but picking the new budget belongs to each script's owner; a
+number invented here would be a guess (§11.4.6). Not fixed.
+
 ### KNOWN, not failures
 `tests/gates/test_gate_env_census_jq_regions.sh` (rc 3, 5 KNOWN-FAIL cases K1-K5 -> CON-047) and
 `tests/gates/test_gate_env_census_closure.sh` are rows in `config/full_suite_known_failures.tsv`; the real runner
@@ -200,15 +211,16 @@ they are excluded here.
 
 ## 2. Classes, counts
 
-| class                                        | units                                                                                      |
-|----------------------------------------------|--------------------------------------------------------------------------------------------|
-| (a) real defect in code under test           | D1, D2 fixed (code); D5 fixed (gate allowlist); D10 fixed (doc headers); open: D7 mutation survivor, D11 orphan docs, D12 stale README badges |
-| (b) missing prerequisite -> SKIP-with-reason | D3 + D8 fixed (4 units, `topology_unsupported` / `hardware_not_present`); D9 fixed (`artifact_not_yet_built`); open: D15 (toon_format) |
+| class                                        | units                                                                                                                                                                              |
+|----------------------------------------------|------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| (a) real defect in code under test           | D1, D2 fixed (code); D5 fixed (gate allowlist); D10 fixed (doc headers); open: D7 mutation survivor, D11 orphan docs, D12 stale README badges                                      |
+| (b) missing prerequisite -> SKIP-with-reason | D3 + D8 fixed (4 units, `topology_unsupported` / `hardware_not_present`); D9 fixed (`artifact_not_yet_built`); open: D15 (toon_format)                                             |
 | (c) non-determinism / host noise             | 2 harness artefacts disproven (fc_timer x8, measured); D6 fixed (U23, measured 1 FAIL / 1 PASS on one tree, N=3 PASS after the fix); PDF export non-determinism reported (D4 note) |
-| (d) broken test                              | D2 (missing marker), D3 + D8 (SKIP emission shape), D9 (prerequisite asserted as a failure) |
-| UNCONFIRMED                                  | D13 (pi-constitution `cli`: real cause not reproducible) |
-| KNOWN rows (not failures)                    | 2 |
-| long-by-design, not finished                 | 5 (D14) |
+| (d) broken test                              | D2 (missing marker), D3 + D8 (SKIP emission shape), D9 (prerequisite asserted as a failure)                                                                                        |
+| UNCONFIRMED                                  | D13 (pi-constitution `cli`: real cause not reproducible)                                                                                                                           |
+| (c) open — load-sensitive budgets            | D16 (2 units, timing-only failures, budgets are the owners\' call)                                                                                                                 |
+| KNOWN rows (not failures)                    | 2                                                                                                                                                                                  |
+| long-by-design, not finished                 | 5 (D14)                                                                                                                                                                            |
 
 Closed reason codes used: **`topology_unsupported`** only.
 
