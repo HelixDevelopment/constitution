@@ -254,7 +254,7 @@ def main(argv):
         die("facts the template does not render (a value new at cut time; extend the template): {}".format(", ".join(unrendered)), 3)
     if draft:
         lines = out.split("\n")
-        at = next((i + 1 for i, l in enumerate(lines) if l.startswith("## ")), 0)
+        at = next((i + 1 for i, item in enumerate(lines) if item.startswith("## ")), 0)
         lines.insert(at, DRAFT_MARK)
         out = "\n".join(lines)
         sys.stderr.write("render_release_entry: DRAFT render (placeholders allowed; tag_and_release.sh refuses it)\n")

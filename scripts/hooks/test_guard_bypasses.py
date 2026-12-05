@@ -27,7 +27,8 @@ import typing
 # scripts/validation/git_env_class_census.py recognises as HERMETIC, and a list
 # literal or a two-line body makes the census report this file UNSCRUBBED (measured).
 # SIM905 is therefore suppressed here deliberately, not overlooked.
-for _ge_v in "GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_NAMESPACE GIT_SHALLOW_FILE GIT_GRAFT_FILE GIT_REPLACE_REF_BASE GIT_NO_REPLACE_OBJECTS GIT_QUARANTINE_PATH GIT_INTERNAL_SUPER_PREFIX".split(): _ge_os.environ.pop(_ge_v, None)  # noqa: SIM905 — census-mandated form
+for _ge_v in "GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_NAMESPACE GIT_SHALLOW_FILE GIT_GRAFT_FILE GIT_REPLACE_REF_BASE GIT_NO_REPLACE_OBJECTS GIT_QUARANTINE_PATH GIT_INTERNAL_SUPER_PREFIX".split():    # noqa: SIM905 — census-mandated form
+    _ge_os.environ.pop(_ge_v, None)
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 GUARD = os.environ.get("GUARD", os.path.join(HERE, "guard-destructive-paths.py"))
@@ -332,14 +333,18 @@ for lbl, g in [("brace echo exit", '[ -n "$W" ] || { echo "will exit"; }'),
     check(2, "R4 fake guard: " + lbl, 'W="$2"\n' + g + TAIL)
 check(0, "R4 golden-false: if -z multi-statement then", 'W="$2"\nif [ -z "$W" ]; then echo no; exit 1; fi' + TAIL)
 big = "".join(f"y{i}=$((x << s))\n" for i in range(1000)) + 'T=$(mktemp -d)\n' + RM + ' ' + RF + ' "$T/x"\n'
-t0 = time.time(); rc = run("Bash", "command", big); dt = time.time() - t0
+t0 = time.time()
+rc = run("Bash", "command", big)
+dt = time.time() - t0
 if rc == 0 and dt < 5:
     passed += 1
 else:
     failed += 1
     print(f"FAIL [R4 ReDoS budget: 1000 '<<' arithmetic lines] rc={rc} took {dt:.1f}s")
 big2 = "<<a\n" * 4000 + 'T=$(mktemp -d)\n' + RM + ' ' + RF + ' "$T/x"\n'
-t0 = time.time(); rc = run("Bash", "command", big2); dt = time.time() - t0
+t0 = time.time()
+rc = run("Bash", "command", big2)
+dt = time.time() - t0
 if dt < 5:
     passed += 1
 else:
@@ -348,7 +353,8 @@ else:
 
 # ---- R5: statement-level guard recognition (no free-text regex) ----
 Q = chr(34)
-def wtail(g): return 'W="$2"\n' + g + TAIL
+def wtail(g):
+    return 'W="$2"\n' + g + TAIL
 for lbl, g in [("redirect to stderr in brace", '[ -n "$W" ] || { echo "no W" >&2; exit 1; }'),
                ("printf with $ in brace", '[ -n "$W" ] || { printf "%s\\n" "$0: no W" >&2; exit 1; }'),
                ("multi-line brace", '[ -n "$W" ] || {\n  echo no >&2\n  exit 1\n}'),
@@ -371,7 +377,9 @@ for lbl, g in [("quoted statement with separator", 'echo "a;[ -n $W ] || exit 1"
 
 for k in (24, 40):
     body = '[ -n "$W" ] || { ' + ('a  ;  ' * k) + '}'
-    t0 = time.time(); rc = run("Bash", "command", wtail(body)); dt = time.time() - t0
+    t0 = time.time()
+    rc = run("Bash", "command", wtail(body))
+    dt = time.time() - t0
     if rc == 2 and dt < 5:
         passed += 1
     else:
@@ -399,7 +407,9 @@ check(2, "R6 |& continuation to a shell", "echo '" + RM + " " + RF + " /ho" + "m
 check(0, "R6 golden-false: heredoc into cat only", "cat <<E |\nhello\nE\nwc -l")
 
 body = "".join(f'v{i}="$1"\n' for i in range(3000)) + 'T=$(mktemp -d)\n' + RM + ' ' + RF + ' "$T/x"\n'
-t0 = time.time(); rc = run("Bash", "command", body); dt = time.time() - t0
+t0 = time.time()
+rc = run("Bash", "command", body)
+dt = time.time() - t0
 if dt < 15:
     passed += 1
 else:

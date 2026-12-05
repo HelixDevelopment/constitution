@@ -22,7 +22,7 @@ spec = importlib.util.spec_from_file_location("sync_engine", ENGINE)
 E = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(E)
 SHA = "a" * 40
-O = SHA + "^{commit}"  # the exact object name of SHA (review round 12)
+total = SHA + "^{commit}"  # the exact object name of SHA (review round 12)
 
 
 def fake_runner(result):
@@ -93,15 +93,15 @@ class AllowList(unittest.TestCase):
         self.assertEqual(E.check_git_args(["rev-parse", "--show-toplevel"]), ("rev-parse", "--show-toplevel"))
 
     def test_writes_exact(self):
-        self.ok("merge", "--ff-only", O)
-        self.bad("merge", O)
+        self.ok("merge", "--ff-only", total)
+        self.bad("merge", total)
         for flag in ("--ff", "--no-ff", "--squash", "--commit", "--no-commit"):  # R1 shape: --ff is not --ff-only
-            self.bad("merge", flag, O)
-        self.bad("merge", "--ff-only", "-s", "ours", O)
+            self.bad("merge", flag, total)
+        self.bad("merge", "--ff-only", "-s", "ours", total)
         self.bad("merge", "--ff-only", "origin/main")
-        self.ok("checkout", "--quiet", "--detach", O)
-        self.bad("checkout", "-f", O)
-        self.bad("checkout", "--quiet", "--detach", "--force", O)
+        self.ok("checkout", "--quiet", "--detach", total)
+        self.bad("checkout", "-f", total)
+        self.bad("checkout", "--quiet", "--detach", "--force", total)
         self.bad("checkout", "--quiet", "--detach", "main")
         self.ok("add", "--", "libs/a")
         self.bad("add", "-A")
@@ -274,7 +274,8 @@ class Classification(unittest.TestCase):
 
     def test_pick_newest_linear(self):
         order = ["a", "b", "c"]
-        anc = lambda x, y: order.index(x) <= order.index(y)
+        def anc(x, y):
+            return order.index(x) <= order.index(y)
         self.assertEqual(E.pick_newest(["a", "c", "b"], anc), "c")
         self.assertEqual(E.pick_newest(["b"], anc), "b")
         self.assertIsNone(E.pick_newest([], anc))
@@ -1034,7 +1035,7 @@ class RoundFive(unittest.TestCase):
             kind = F.proc_run_git(fake, d, ["status"], {"PATH": "/usr/bin:/bin"}, 30, 1)[0]
             self.assertEqual(kind, "interrupted")
             self.assertLess(F.time.monotonic() - t0, 2.5)
-            kind, code = F.proc_run_git(fake, d, ["merge", "--ff-only", O], {"PATH": "/usr/bin:/bin"}, 30, 0)[:2]
+            kind, code = F.proc_run_git(fake, d, ["merge", "--ff-only", total], {"PATH": "/usr/bin:/bin"}, 30, 0)[:2]
             self.assertEqual((kind, code), ("exit", 0))  # a write runs to its end
             r = F.Runner(fake, 10, F.time.monotonic() + 600)
             res = r.run(d, ["status"], ok=(0,))
@@ -1144,9 +1145,9 @@ class RoundSix(unittest.TestCase):  # review round 6 (RV5-1 .. RV5-7)
 
     def test_write_has_its_own_limit_not_the_deadline(self):  # RV5-1: a write never gets min(timeout, deadline)
         F, r, seen = self.limits_runner(2)
-        res = r.run("/r", ["merge", "--ff-only", O], ok=(0,), write=True, token=live_token(self, F, r))
+        res = r.run("/r", ["merge", "--ff-only", total], ok=(0,), write=True, token=live_token(self, F, r))
         self.assertTrue(res.answered)
-        self.assertEqual(seen[-1], (("merge", "--ff-only", O), 1234, 0))
+        self.assertEqual(seen[-1], (("merge", "--ff-only", total), 1234, 0))
 
     def test_no_process_starts_after_a_second_signal(self):  # RR39 (round 6): a final read is refused BEFORE spawn
         F, r, seen = self.limits_runner(10)
@@ -1160,7 +1161,7 @@ class RoundSix(unittest.TestCase):  # review round 6 (RV5-1 .. RV5-7)
 
     def test_write_never_starts_after_the_deadline(self):
         F, r, seen = self.limits_runner(-1)
-        res = r.run("/r", ["merge", "--ff-only", O], ok=(0,), write=True, token=live_token(self, F, r))
+        res = r.run("/r", ["merge", "--ff-only", total], ok=(0,), write=True, token=live_token(self, F, r))
         self.assertEqual((res.answered, res.why, seen), (False, "deadline", []))
 
     def test_second_half_of_a_write_and_final_reads_run_after_the_deadline(self):
@@ -1182,7 +1183,7 @@ class RoundSix(unittest.TestCase):  # review round 6 (RV5-1 .. RV5-7)
         F = fresh_engine("sync_engine_r6_wk")
         F.proc_run_git = lambda *a, **k: ("timeout", None, "", "timeout after 3s; ended by SIGTERM")
         r = F.Runner("/nonexistent/git", 7, F.time.monotonic() + 600, 3)
-        res = r.run("/r", ["merge", "--ff-only", O], ok=(0, 1, 128), write=True, token=live_token(self, F, r))
+        res = r.run("/r", ["merge", "--ff-only", total], ok=(0, 1, 128), write=True, token=live_token(self, F, r))
         self.assertEqual((res.answered, res.why), (False, "write-killed"))
         self.assertEqual(r.unresolved_for("/r"), [])  # never an unknown state: the write's end is known
         res = r.run("/r", ["remote"], ok=(0,))  # a READ timeout stays a no-answer (control)
@@ -1356,7 +1357,7 @@ class RoundSeven(unittest.TestCase):  # review round 7 (RV6-1 .. RV6-3)
                             F.HARD_STOP.set()
                         tok = live_token(self, F, r)
                         pred = r.write_refused_now(final=final)
-                        res = r.run("/r", ["merge", "--ff-only", O], ok=(0,), write=True, final=final, token=tok)
+                        res = r.run("/r", ["merge", "--ff-only", total], ok=(0,), write=True, final=final, token=tok)
                         self.assertEqual(pred, not res.started, (stop, hard, left, final))
                         self.assertEqual(pred, seen == [], (stop, hard, left, final))
 
@@ -1369,7 +1370,7 @@ class RoundSeven(unittest.TestCase):  # review round 7 (RV6-1 .. RV6-3)
         for kind, code, started in (("not-runnable", None, False), ("exit", 0, True), ("exit", 5, True),
                                     ("signal", 9, True), ("timeout", None, True), ("output-too-large", None, True)):
             F.proc_run_git = lambda *a, _k=kind, _c=code, **kw: (_k, _c, "", "")
-            res = r.run("/r", ["merge", "--ff-only", O], ok=(0, 1, 128), write=True, token=live_token(self, F, r))
+            res = r.run("/r", ["merge", "--ff-only", total], ok=(0, 1, 128), write=True, token=live_token(self, F, r))
             self.assertEqual(res.started, started, kind)
         F.STOP_REQUESTED.set()
         self.assertFalse(r.run("/r", ["remote"], ok=(0,)).started)  # interrupted before spawn
@@ -1688,7 +1689,8 @@ class RoundNine(unittest.TestCase):  # review round 9: the path access layer and
 
     def test_lock_sets_follow_the_measured_ground_truth(self):
         g = self.d
-        labels = lambda sub, common=None, branch="main": [n for n, _ in E.lock_paths(g, common or g, branch, sub)]
+        def labels(sub, common=None, branch="main"):
+            return [n for n, _ in E.lock_paths(g, common or g, branch, sub)]
         self.assertEqual(labels("merge"), ["index.lock", "HEAD.lock", "ORIG_HEAD.lock", "AUTO_MERGE.lock",
                                            "packed-refs.lock", "refs/heads/main.lock", "reftable/tables.list.lock"])
         self.assertEqual(labels("checkout"), ["index.lock", "HEAD.lock", "AUTO_MERGE.lock", "packed-refs.lock",
@@ -2246,7 +2248,8 @@ class RoundThirteen(unittest.TestCase):  # review round 13 (RV12-1 .. RV12-8)
 
     def test_stage_pin_is_verified_on_the_index(self):  # RV12-2: exactly one entry may change, to the target
         A, B, L = SHA, "b" * 40, "c" * 40
-        ent = lambda m, s, p, st="0": f"{m} {s} {st}\t{p}\0"
+        def ent(m, s, p, st="0"):
+            return f"{m} {s} {st}\t{p}\0"
         base = ent("160000", A, "lib[1]") + ent("160000", A, "lib1") + ent("100644", A, "README")
         exact = ent("160000", B, "lib[1]") + ent("160000", A, "lib1") + ent("100644", A, "README")
         self.assertEqual(self.verify(base, exact), ("exact", []))
@@ -2266,7 +2269,8 @@ class RoundThirteen(unittest.TestCase):  # review round 13 (RV12-1 .. RV12-8)
 
     def test_stage_pin_conflict_stages_are_distinct_entries(self):  # RV13-4 (reviewer mutant RV13H)
         A, B = SHA, "b" * 40
-        ent = lambda m, s, p, st="0": f"{m} {s} {st}\t{p}\0"
+        def ent(m, s, p, st="0"):
+            return f"{m} {s} {st}\t{p}\0"
         base = ent("100644", A, "X") + ent("160000", A, "lib[1]")
         # X turned into a conflict: stage 1 B, stage 3 A (the stage-0 entry gone); collapsing the stages onto 0 would
         # read the LAST one (A) as the unchanged stage-0 entry and miss the change
@@ -2277,7 +2281,8 @@ class RoundThirteen(unittest.TestCase):  # review round 13 (RV12-1 .. RV12-8)
 
     def test_stage_pin_other_entries_are_recorded_with_a_restore_command(self):  # RV13-1
         A, B, L = SHA, "b" * 40, "c" * 40
-        ent = lambda m, s, p: f"{m} {s} 0\t{p}\0"
+        def ent(m, s, p):
+            return f"{m} {s} 0\t{p}\0"
         base = ent("160000", A, "LIB") + ent("160000", L, "lib") + ent("100644", A, "new file")
         after = ent("160000", B, "LIB") + ent("160000", B, "lib") + ent("100644", A, "new file")
         detail = []

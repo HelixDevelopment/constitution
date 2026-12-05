@@ -81,7 +81,8 @@ def main(argv):
             with open(path, encoding="utf-8") as _fh:
                 text = _fh.read()
             for anchor, repl in edits:
-                anchor = anchor.replace("\\n", "\n"); repl = repl.replace("\\n", "\n")
+                anchor = anchor.replace("\\n", "\n")
+                repl = repl.replace("\\n", "\n")
                 n = text.count(anchor)
                 if n != 1:
                     sys.stderr.write(f"anchor occurs {n:d}x in {SAFE}: {anchor[:90]!r}\n")

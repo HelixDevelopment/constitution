@@ -211,7 +211,8 @@ C-005 mandates every tool's self-validation triple do).
 """
 import os as _ge_os  # git-env-hermetic: clear the caller's repository-locating git variables first (list = CL_GIT_SCRUB_VARS of scripts/lib/constitution_layout.sh; checked by scripts/validation/git_env_class_census.py)
 
-for _ge_v in "GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_NAMESPACE GIT_SHALLOW_FILE GIT_GRAFT_FILE GIT_REPLACE_REF_BASE GIT_NO_REPLACE_OBJECTS GIT_QUARANTINE_PATH GIT_INTERNAL_SUPER_PREFIX".split(): _ge_os.environ.pop(_ge_v, None)  # noqa: SIM905 (canonical git-env hermetic scrub line; git_env_class_census.py matches this exact .split() form)
+for _ge_v in "GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_NAMESPACE GIT_SHALLOW_FILE GIT_GRAFT_FILE GIT_REPLACE_REF_BASE GIT_NO_REPLACE_OBJECTS GIT_QUARANTINE_PATH GIT_INTERNAL_SUPER_PREFIX".split():    # noqa: SIM905 (canonical git-env hermetic scrub line; git_env_class_census.py matches this exact .split() form)
+    _ge_os.environ.pop(_ge_v, None)
 import hashlib
 import json
 import os
@@ -771,10 +772,14 @@ def _git_unquote(tok):
         if ch == b"\\" and i + 1 < len(body):
             nx = body[i + 1:i + 2]
             if nx in _C_ESCAPES:
-                out.append(_C_ESCAPES[nx]); i += 2; continue
+                out.append(_C_ESCAPES[nx])
+                i += 2
+                continue
             octal = body[i + 1:i + 4]
             if len(octal) == 3 and all(48 <= c <= 55 for c in octal):
-                out.append(int(octal, 8) & 0xFF); i += 4; continue
+                out.append(int(octal, 8) & 0xFF)
+                i += 4
+                continue
         out += ch
         i += 1
     return bytes(out)

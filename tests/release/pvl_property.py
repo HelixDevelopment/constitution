@@ -91,7 +91,8 @@ def sentence(r):
     tpool = ["host", "repo checkout", "scratch clone"] + ["remote " + x for x in V["remotes"]] + [
         "{} {}".format(*t) for t in sorted(F.TARGETS)]
     target = ", ".join(r.sample(tpool, k=r.randint(1, 3)))
-    hexv = lambda: "".join(r.choice("0123456789abcdef") for _ in range(r.randint(7, 40)))
+    def hexv():
+        return "".join(r.choice("0123456789abcdef") for _ in range(r.randint(7, 40)))
     apool = ["main", "main@" + hexv(), "commit " + hexv(), "merge " + hexv(), "tag v%d.%d" % (r.randint(0, 99), r.randint(0, 9))]
     artifact = ", ".join(r.sample(apool, k=r.randint(1, 2)))
     d = F.CREATED + datetime.timedelta(days=r.randint(0, (F.TODAY - F.CREATED).days + F.WINDOW))

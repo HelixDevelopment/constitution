@@ -93,9 +93,11 @@ def bash_ansi_c(s):
     while i < len(s):
         c = s[i]
         if c == "\\" and i + 1 < len(s) and s[i + 1] in _ESC:
-            out.append(_ESC[s[i + 1]]); i += 2
+            out.append(_ESC[s[i + 1]])
+            i += 2
         else:
-            out.append(c); i += 1
+            out.append(c)
+            i += 1
     return "".join(out)
 
 
@@ -111,7 +113,8 @@ def load_cleanup():
         groups, cur = {}, None
         for path, lit in toks:
             if path:
-                cur = path; groups.setdefault(cur, [])
+                cur = path
+                groups.setdefault(cur, [])
             elif cur is not None:
                 groups[cur].append(lit)
         for rel, lits in groups.items():

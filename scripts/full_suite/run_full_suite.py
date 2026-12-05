@@ -1939,10 +1939,10 @@ def marker_ignorable(c):
             or any(lo <= o <= hi for lo, hi in DEFAULT_IGNORABLE))
 
 
-def marker_norm(l):
+def marker_norm(entry):
     """l with every marker_ignorable character removed, anywhere in the line: the text the near-marker test compares
     (CON-030 round 7, review r6 G3; round 6 removed only leading white space and Cf)."""
-    return "".join(c for c in l if not marker_ignorable(c))
+    return "".join(c for c in entry if not marker_ignorable(c))
 
 
 GUIDE_MARK_NORM = (marker_norm(GUIDE_BEGIN), marker_norm(GUIDE_END))
@@ -1966,9 +1966,9 @@ def guide_parse(root):
     if not os.path.isfile(p):
         return None, None, None, None
     lines = gov_lines(p)
-    begins = [n for n, l in lines if l == GUIDE_BEGIN]
-    ends = [n for n, l in lines if l == GUIDE_END]
-    near = [n for n, l in lines if l not in (GUIDE_BEGIN, GUIDE_END) and marker_norm(l).startswith(GUIDE_MARK_NORM)]
+    begins = [n for n, entry in lines if entry == GUIDE_BEGIN]
+    ends = [n for n, entry in lines if entry == GUIDE_END]
+    near = [n for n, entry in lines if entry not in (GUIDE_BEGIN, GUIDE_END) and marker_norm(entry).startswith(GUIDE_MARK_NORM)]
     if near:
         return lines, None, None, (f"{GUIDE_REL}: line(s) {near} start with a census marker but are not exactly one (white space, an "
                                    f"invisible or ignorable character, or text in or around it); a marker line must be exactly {GUIDE_BEGIN} or {GUIDE_END}, "
@@ -2013,7 +2013,7 @@ def guide_check(root, rows, fix=False):
     if a is None:
         return None
     want = [guide_block(rows)]
-    if [l for n, l in lines if a < n < b] == want:
+    if [entry for n, entry in lines if a < n < b] == want:
         return None
     if fix:
         gp = os.path.join(root, GUIDE_REL)
@@ -2324,7 +2324,7 @@ def known_sub_paths(root):
 def status_lines(stdout):
     """The lines of `git submodule status` output, split on "\\n" only (review r1 F2: str.splitlines() also splits on
     CR, FF, VT, FS, GS, RS, NEL, LS and PS, which git allows in a path). Empty lines are dropped."""
-    return [l for l in os.fsdecode(stdout).split("\n") if l]
+    return [entry for entry in os.fsdecode(stdout).split("\n") if entry]
 
 
 def parse_sub_status(line, known):
@@ -2413,8 +2413,8 @@ def tree_ident(root):
     head_s = head.stdout.decode(errors="replace").strip() if head.returncode == 0 else "nogit"
     sub = subprocess.run(["git", "-C", root, "submodule", "status", "--recursive"], stdout=subprocess.PIPE,
                          stderr=subprocess.DEVNULL)
-    subs = hashlib.sha256(b"\n".join(sorted(l.strip().encode() for l in sub.stdout.decode(errors="replace")  # io: not-gov (git submodule output)
-                                              .splitlines() if l.strip()))).hexdigest()[:16] \
+    subs = hashlib.sha256(b"\n".join(sorted(entry.strip().encode() for entry in sub.stdout.decode(errors="replace")  # io: not-gov (git submodule output)
+                                              .splitlines() if entry.strip()))).hexdigest()[:16] \
         if sub.returncode == 0 else "unknown"
     st = subprocess.run(["git", "-C", root, "status", "--porcelain=v1", "--untracked-files=all",
                          "--ignore-submodules=none"], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
@@ -2422,8 +2422,8 @@ def tree_ident(root):
                          'o=$(git status --porcelain=v1 --untracked-files=all --ignore-submodules=none) || exit 1; '
                          '[ -z "$o" ] || printf "%s\\n" "$o" | sed "s|^|$displaypath: |"'],
                         stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
-    dirty = [l for l in st.stdout.decode(errors="replace").splitlines() if l.strip()]  # io: not-gov (git status output)
-    dirty += ["(in submodule) " + l for l in fe.stdout.decode(errors="replace").splitlines() if l.strip()]  # io: not-gov (git status output)
+    dirty = [entry for entry in st.stdout.decode(errors="replace").splitlines() if entry.strip()]  # io: not-gov (git status output)
+    dirty += ["(in submodule) " + entry for entry in fe.stdout.decode(errors="replace").splitlines() if entry.strip()]  # io: not-gov (git status output)
     if st.returncode != 0 or fe.returncode != 0 or head.returncode != 0:
         dirty.append(f"git status failed (rc {st.returncode} / {fe.returncode}): the tree state is unknown")
         dh = "unknown"
@@ -2546,7 +2546,8 @@ def ident_diff(a, b):
     fb = [(("head", p), v) for p, v in b.heads] + [(("status",), b.status), (("gen",), b.gen)]
     if [k for k, _v in fa] != [k for k, _v in fb]:
         return f"the two identities list different fields ({len(fa)} / {len(fb)})"
-    show = lambda v: "?" if v is None else v[:12]
+    def show(v):
+        return "?" if v is None else v[:12]
     return ", ".join(f"{ident_label(k)} {show(va)} -> {show(vb)}"
                      for (k, va), (_k, vb) in zip(fa, fb) if va != vb or vb is None)
 
@@ -2760,15 +2761,15 @@ def norm_lines(text, resid=None):
     a fail word that a progress update painted over is still a fail signal."""
     res = []
     for raw in text.split("\n"):
-        l = raw.rstrip("\r")
+        entry = raw.rstrip("\r")
         over = ""
-        if "\r" in l:
-            over, l = l.rsplit("\r", 1)
-        l = CTRL.sub("", ESC.sub("", l)).rstrip()
-        if l.strip():
+        if "\r" in entry:
+            over, entry = entry.rsplit("\r", 1)
+        entry = CTRL.sub("", ESC.sub("", entry)).rstrip()
+        if entry.strip():
             if resid is not None and over and FAILTOK.search(CTRL.sub("", ESC.sub("", over.replace("\r", " ")))):
                 resid.add(len(res))
-            res.append(l)
+            res.append(entry)
     return res
 
 
@@ -2904,8 +2905,8 @@ def judge_exit0(text, kind):
     resid = set()
     lines = norm_lines(text, resid)
     if kind == "go-test":
-        oks = sum(1 for l in lines if re.match(r"^ok\s", l))
-        fails = sum(1 for l in lines if re.match(r"^(FAIL|--- FAIL)\b", l))
+        oks = sum(1 for entry in lines if re.match(r"^ok\s", entry))
+        fails = sum(1 for entry in lines if re.match(r"^(FAIL|--- FAIL)\b", entry))
         if fails:
             return "FAIL", "go_test_reports_failure", "summary", {"p": oks, "f": fails}
         if oks == 0:
@@ -2914,7 +2915,7 @@ def judge_exit0(text, kind):
     win = lines[-WIN:]
     off = len(lines) - len(win)
     rw = {i - off for i in resid if i >= off}
-    cls = [classify(l) for l in win]
+    cls = [classify(entry) for entry in win]
     if any(k == "tapfail" for k, _ in cls):
         return "FAIL", "tap_not_ok", "summary", None
     if any(k == "headfail" for k, _ in cls):
@@ -2951,7 +2952,7 @@ def judge(rc, timed_out, text, runner):
     if rc == 0:
         return judge_exit0(text, runner)
     if rc == 77:
-        lines = [l for l in text.splitlines() if l.strip()]  # io: not-gov (suite output)
+        lines = [entry for entry in text.splitlines() if entry.strip()]  # io: not-gov (suite output)
         r = re.search(r"reason[= ]([A-Za-z0-9_]+)", lines[-1]) if lines else None
         return "SKIP", (r.group(1) if r else "suite_reported_skip"), "exit-code", None
     if rc in (124, 137):
@@ -3782,9 +3783,9 @@ def main(argv):
     summ.extend(lines)
     with open(os.path.join(outdir, "summary.txt"), "w") as fh:  # io: write
         # one escaping function for every line of the evidence file and of stdout (review r3 H3)
-        fh.write("".join(esc_out(l) + "\n" for l in summ))
-    for l in summ:
-        out(l)
+        fh.write("".join(esc_out(entry) + "\n" for entry in summ))
+    for entry in summ:
+        out(entry)
     tail = (f'SKIP={cats["SKIP"]} exit-code-only-PASS={exit_only} KNOWN={known_n} NONDETERMINISTIC={nondet}; {len(ex)} excluded (listed in summary.txt); {ident}')
     nf = " -- not a section 11.4.40 full retest"
     if id_changed:

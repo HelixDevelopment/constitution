@@ -81,7 +81,7 @@ class FakeGitHub:
             return 200, {}, self._j(i)
         return 404, {}, None
     @staticmethod
-    def _j(i): return {"number": i["number"], "html_url": f"https://github.com/o/r/issues/{i['number']}", "title": i["title"], "body": i["body"], "state": i["state"], "labels": [{"name": l} for l in i["labels"]]}
+    def _j(i): return {"number": i["number"], "html_url": f"https://github.com/o/r/issues/{i['number']}", "title": i["title"], "body": i["body"], "state": i["state"], "labels": [{"name": item} for item in i["labels"]]}
 
 def mkdb(rows, subs=()):
     d = tempfile.mkdtemp()

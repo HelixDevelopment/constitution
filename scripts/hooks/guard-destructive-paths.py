@@ -1142,7 +1142,8 @@ def shnorm(words):
     out = [words[0]]
     for x in words[1:]:
         if x == "--":
-            out.append(x); continue
+            out.append(x)
+            continue
         m = re.match(r"^(--command|--session-command)=(.*)$", x, re.DOTALL)
         if m:
             out += ["-c", m.group(2)]
@@ -1204,7 +1205,8 @@ def take_wrapper_options(base, w):
         if t == "--":
             return ev, w[i + 1:], True
         if t == "-" and base == "env":
-            ev.append(("-i", None)); i += 1
+            ev.append(("-i", None))
+            i += 1
             continue
         if len(t) < 2 or t[0] != "-":
             break
@@ -1221,7 +1223,8 @@ def take_wrapper_options(base, w):
             if eq:
                 ev.append(("--" + full, val))
             elif spec["longs"][full] and i < n:
-                ev.append(("--" + full, w[i])); i += 1
+                ev.append(("--" + full, w[i]))
+                i += 1
             else:
                 ev.append(("--" + full, None))
             continue
@@ -1233,7 +1236,8 @@ def take_wrapper_options(base, w):
                 if rest:
                     ev.append(("-" + ch, rest))
                 elif i < n:
-                    ev.append(("-" + ch, w[i])); i += 1
+                    ev.append(("-" + ch, w[i]))
+                    i += 1
                 else:
                     ev.append(("-" + ch, None))
                 break
@@ -1242,9 +1246,11 @@ def take_wrapper_options(base, w):
                 ev.append(("-" + ch, rest or None))
                 break
             if ch in spec["flags"] or (spec.get("digits") and ch.isdigit()):
-                ev.append(("-" + ch, None)); j += 1
+                ev.append(("-" + ch, None))
+                j += 1
                 continue
-            ev.append(("?" if strict else "-" + ch, "-" + ch if strict else None)); j += 1
+            ev.append(("?" if strict else "-" + ch, "-" + ch if strict else None))
+            j += 1
     return ev, w[i:], False
 
 
@@ -1373,21 +1379,26 @@ def inert_stripped(text):
     while i < n:
         c = text[i]
         if c == "\\" and i + 1 < n:
-            out.append(text[i:i + 2]); i += 2; continue
+            out.append(text[i:i + 2])
+            i += 2
+            continue
         if not dq and c == "$" and text.startswith("$'", i):
             i = ansic_end(text, i)
-            out.append("$''"); continue
+            out.append("$''")
+            continue
         if not dq and c == "'":
             j = text.find("'", i + 1)
             i = n if j < 0 else j + 1
-            out.append("''"); continue
+            out.append("''")
+            continue
         if c == '"':
             dq = not dq
         elif c == "#" and not dq and (i == 0 or text[i - 1] in " \t\n;&|("):
             j = text.find("\n", i)
             i = n if j < 0 else j
             continue
-        out.append(c); i += 1
+        out.append(c)
+        i += 1
     return "".join(out)
 
 
@@ -3581,26 +3592,26 @@ def make_lines(body, just=False):
     out = []
     for line in body.split("\n"):
         if line[:1] == "\t" or (just and line[:1] == " " and line.strip()):
-            l = line.strip()
-            l = re.sub(r"^[@\-+]+", "", l)
-            l = l.replace("$(RM)", "rm -f").replace("${RM}", "rm -f").replace("$$", "$")
-            l = re.sub(r"\$\(([A-Za-z_][\w-]*)\)", r"${\1}", l)
-            out.append(l)
+            item = line.strip()
+            item = re.sub(r"^[@\-+]+", "", item)
+            item = item.replace("$(RM)", "rm -f").replace("${RM}", "rm -f").replace("$$", "$")
+            item = re.sub(r"\$\(([A-Za-z_][\w-]*)\)", r"${\1}", item)
+            out.append(item)
     return "\n".join(out)
 
 
 def yaml_lines(body):
     out = []
     for line in body.split("\n"):
-        l = line.strip()
-        l = re.sub(r"^-\s+", "", l)
-        l = re.sub(r"^(?:run|script|command|cmd|shell|before_script|after_script)\s*:\s*", "", l)
-        l = l.strip()
-        if len(l) > 1 and l[0] == l[-1] and l[0] in "'\"":
-            l = l[1:-1]
-        if l in ("|", ">", "|-", ">-"):
+        item = line.strip()
+        item = re.sub(r"^-\s+", "", item)
+        item = re.sub(r"^(?:run|script|command|cmd|shell|before_script|after_script)\s*:\s*", "", item)
+        item = item.strip()
+        if len(item) > 1 and item[0] == item[-1] and item[0] in "'\"":
+            item = item[1:-1]
+        if item in ("|", ">", "|-", ">-"):
             continue
-        out.append(l)
+        out.append(item)
     return "\n".join(out)
 
 
@@ -3616,7 +3627,7 @@ def script_text(path, body, head="", extless_is_script=False):
     if kind == "yaml":
         return yaml_lines(body)
     if kind == "docker":
-        return "\n".join(re.sub(r"^\s*RUN\s+", "", l) for l in body.split("\n") if re.match(r"\s*RUN\s", l))
+        return "\n".join(re.sub(r"^\s*RUN\s+", "", item) for item in body.split("\n") if re.match(r"\s*RUN\s", item))
     return None
 
 

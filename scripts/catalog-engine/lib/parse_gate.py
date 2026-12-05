@@ -406,8 +406,8 @@ def wrapper_call_ids(lines):
 def verdict_line_ids(lines):
     """Sorted distinct gate ids that appear ONLY through `log_pass|log_fail
     "CM-X:` (F3) — i.e. not through an F1 banner."""
-    f1 = {m.group(1) for m in (_RE_GATE_DEF.search(l) for l in lines) if m}
-    f3 = {m.group(1) for m in (_RE_LOG_VERDICT.search(l) for l in lines) if m}
+    f1 = {m.group(1) for m in (_RE_GATE_DEF.search(item) for item in lines) if m}
+    f3 = {m.group(1) for m in (_RE_LOG_VERDICT.search(item) for item in lines) if m}
     return sorted(f3 - f1)
 
 
@@ -422,7 +422,7 @@ def unrecognised_call_forms(lines, exempt=()):
     "teach this engine the form or exempt the ident" — never "ignore".
     """
     wrappers = detect_gate_wrappers(lines)
-    defined = {m.group(2) for m in (_RE_FN_OPEN.match(l) for l in lines) if m}
+    defined = {m.group(2) for m in (_RE_FN_OPEN.match(item) for item in lines) if m}
     exempt = set(exempt)
     out = []
     for idx, ident, gid, _, _ in _calls(lines):

@@ -444,7 +444,7 @@ class Foreign:
         return n in self.nums or any(lo <= n <= hi for lo, hi in self.spans)
 
     def any_in(self, lo, hi):
-        return any(lo <= n <= hi for n in self.nums) or any(not (h < lo or l > hi) for l, h in self.spans)
+        return any(lo <= n <= hi for n in self.nums) or any(not (h < lo or item > hi) for item, h in self.spans)
 
 
 # Ids are ASCII digits ([0-9]): Python's \d also matches fullwidth and other Unicode digits, and int()
@@ -1168,8 +1168,10 @@ def make_plan(a):
         # round 9 (F3) and round 10 (R9-6): landing-time duplicate checks against target items the vehicle
         # never saw; the rules are dup_rule_errors, which verify applies to the plan's rows again
         rows_in = [(f"--dup-resolution line {n}: ", vid, tid, verdict, reason) for n, vid, tid, verdict, reason in (read_dup_resolution(a.dup_resolution) if a.dup_resolution else [])]
-        dl_count = lambda vid: len(DUP_LINE.findall(norm(V[vid][0]["description"]))) if len(V.get(vid, [])) == 1 else 0
-        t_text = lambda tid: "\n".join(norm(T[tid][0][c]) for c in TEXT_REWRITE) if len(T.get(tid, [])) == 1 else ""
+        def dl_count(vid):
+            return len(DUP_LINE.findall(norm(V[vid][0]["description"]))) if len(V.get(vid, [])) == 1 else 0
+        def t_text(tid):
+            return "\n".join(norm(T[tid][0][c]) for c in TEXT_REWRITE) if len(T.get(tid, [])) == 1 else ""
         errs = dup_rule_errors(rows_in, set(T), set(minted_new.values()), sup, dl_count, t_text)
         for e in errs:
             refuse(e)
@@ -1445,7 +1447,7 @@ def v_text_rules(text, m, fset, prefix):
             return f"range {r.group(0)!r} is a short form"
         if lo > hi:
             return f"range {r.group(0)!r} is reverse"
-        if any(a <= n <= b for n in nums) or any(not (h < a or l > b) for l, h in spans):
+        if any(a <= n <= b for n in nums) or any(not (h < a or item > b) for item, h in spans):
             return f"range {r.group(0)!r} mixes foreign and moved ids"
         if len(inside) != b - a + 1:
             return f"range {r.group(0)!r} is partly moved"
@@ -1690,7 +1692,8 @@ def cmd_verify(a):
         nums_t, spans_t = v_foreign_numbers([norm(T[i][0][c]) for c in TEXT_REWRITE], prefix, plan.get("foreign_extra") or [])
         v_names = {x.group(0) for r_ in V.get(i, []) for c in TEXT_REWRITE for x in vtok.finditer(norm(r_[c]))}
         meant = {x for x in t_names if inv.get(x) in v_names}
-        t_foreign = lambda x: num(x) in nums_t or any(lo <= num(x) <= hi for lo, hi in spans_t)
+        def t_foreign(x):
+            return num(x) in nums_t or any(lo <= num(x) <= hi for lo, hi in spans_t)
         need = {x for x in t_names if x != i and not t_foreign(x) and (
             sup.get(x) == i
             or (x not in meant and ((x in own and m.get(x) != x) or (x not in T and x in minted_vals))))}
@@ -1748,9 +1751,11 @@ def cmd_verify(a):
             bad.append(f"a --dup-resolution row of the plan does not parse: {row!r}")
             continue
         rows_ok.append((f"plan dup-resolution row {row[0]}/{row[1]}: ", row[0], row[1], row[2], row[3]))
-    dl_count = lambda vid: len(re.findall(r"(?m)^Duplicate check \(section 11\.4\.214\):", norm(V[vid][0]["description"]))) \
-        if len(V.get(vid, [])) == 1 else 0
-    t_text = lambda tid: "\n".join(norm(T[tid][0][c]) for c in TEXT_REWRITE) if len(T.get(tid, [])) == 1 else ""
+    def dl_count(vid):
+        return len(re.findall(r"(?m)^Duplicate check \(section 11\.4\.214\):", norm(V[vid][0]["description"]))) \
+            if len(V.get(vid, [])) == 1 else 0
+    def t_text(tid):
+        return "\n".join(norm(T[tid][0][c]) for c in TEXT_REWRITE) if len(T.get(tid, [])) == 1 else ""
     bad.extend(dup_rule_errors(rows_ok, set(T), set(minted), sup, dl_count, t_text))
     decided = {(r_[1], r_[2]) for r_ in rows_ok} | set(sup.items())
     for vid, tid, name in shared_path_pairs(V, T, own, m, sup, prefix):

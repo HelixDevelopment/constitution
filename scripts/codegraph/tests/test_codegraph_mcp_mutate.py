@@ -19,14 +19,16 @@ MUT = {
     "X7": ([(F, '''        *) die 2 "refusing '$1': this entry point only serves MCP read-only (index/sync/init/uninit belong to the writer runner)" ;;''', '        *) shift ;;')], "W6"),
 }
 if len(sys.argv) != 3 or sys.argv[1] not in MUT:
-    sys.stderr.write("usage: test_codegraph_mcp_mutate.py <{}> <copy-dir>\n".format("|".join(MUT))); sys.exit(2)
+    sys.stderr.write("usage: test_codegraph_mcp_mutate.py <{}> <copy-dir>\n".format("|".join(MUT)))
+    sys.exit(2)
 edits, expect = MUT[sys.argv[1]]
 for rel, old, new in edits:
     path = sys.argv[2].rstrip("/") + "/" + rel
     with open(path, encoding="utf-8") as _fh:
         text = _fh.read()
     if text.count(old) != 1:
-        sys.stderr.write(f"anchor occurs {text.count(old):d}x in {rel}: {old[:70]!r}\n"); sys.exit(2)
+        sys.stderr.write(f"anchor occurs {text.count(old):d}x in {rel}: {old[:70]!r}\n")
+        sys.exit(2)
     with open(path, "w", encoding="utf-8") as _fh:
         _fh.write(text.replace(old, new, 1))
 print(expect)

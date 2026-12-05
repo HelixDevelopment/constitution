@@ -74,7 +74,8 @@ pattern (no __init__.py anywhere under constitution/scripts/fastcycle/).
 """
 import os as _ge_os  # git-env-hermetic: clear the caller's repository-locating git variables first (list = CL_GIT_SCRUB_VARS of scripts/lib/constitution_layout.sh; checked by scripts/validation/git_env_class_census.py)
 
-for _ge_v in "GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_NAMESPACE GIT_SHALLOW_FILE GIT_GRAFT_FILE GIT_REPLACE_REF_BASE GIT_NO_REPLACE_OBJECTS GIT_QUARANTINE_PATH GIT_INTERNAL_SUPER_PREFIX".split(): _ge_os.environ.pop(_ge_v, None)  # noqa: SIM905 (canonical git-env hermetic scrub line; git_env_class_census.py matches this exact .split() form)
+for _ge_v in "GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_NAMESPACE GIT_SHALLOW_FILE GIT_GRAFT_FILE GIT_REPLACE_REF_BASE GIT_NO_REPLACE_OBJECTS GIT_QUARANTINE_PATH GIT_INTERNAL_SUPER_PREFIX".split():    # noqa: SIM905 (canonical git-env hermetic scrub line; git_env_class_census.py matches this exact .split() form)
+    _ge_os.environ.pop(_ge_v, None)
 import argparse
 import errno
 import hashlib
@@ -1180,7 +1181,7 @@ def probe_job_cap():
     if rc != 0 or out is None:
         return {"enforced": False, "reason": "probe_failed", "note": (err or "").strip()[:200],
                 "requested_n": PROBE_N}
-    lines = [l for l in out.strip().splitlines() if l.strip()]
+    lines = [item for item in out.strip().splitlines() if item.strip()]
     try:
         j = int(lines[-1]) if lines else None
     except ValueError:
@@ -1253,13 +1254,13 @@ def measure_cpu_throttle_telemetry(quiet_s=0.2, load_s=0.2):
 def measure_swap_pagein_rate():
     try:
         with open("/proc/vmstat", encoding="utf-8") as fh:
-            before = {parts[0]: int(parts[1]) for parts in (l.split() for l in fh) if len(parts) == 2}
+            before = {parts[0]: int(parts[1]) for parts in (item.split() for item in fh) if len(parts) == 2}
     except (OSError, ValueError):
         return unmeasured("proc_vmstat_unavailable")
     time.sleep(0.1)
     try:
         with open("/proc/vmstat", encoding="utf-8") as fh:
-            after = {parts[0]: int(parts[1]) for parts in (l.split() for l in fh) if len(parts) == 2}
+            after = {parts[0]: int(parts[1]) for parts in (item.split() for item in fh) if len(parts) == 2}
     except (OSError, ValueError):
         return unmeasured("proc_vmstat_unavailable")
     return {"pswpin_delta": after.get("pswpin", 0) - before.get("pswpin", 0),
@@ -1335,7 +1336,7 @@ def _read_free_kb(volume_path):
     rc, out, _err = run_cmd(["df", "-k", "--output=avail", volume_path], timeout=30)
     if rc != 0 or out is None:
         return None
-    lines = [l for l in out.strip().splitlines() if l.strip()]
+    lines = [item for item in out.strip().splitlines() if item.strip()]
     if len(lines) < 2:
         return None
     try:
@@ -1407,10 +1408,10 @@ def build_arg_parser():
     c.add_argument("--out", required=True)
     c.add_argument("--apply", action="store_true")
 
-    l = sub.add_parser("limits")
-    l.add_argument("--speedup", required=True)
-    l.add_argument("--phase", required=True, choices=("before", "after"))
-    l.add_argument("--out", required=True)
+    item = sub.add_parser("limits")
+    item.add_argument("--speedup", required=True)
+    item.add_argument("--phase", required=True, choices=("before", "after"))
+    item.add_argument("--out", required=True)
 
     ld = sub.add_parser("limits-diff")
     ld.add_argument("--before", required=True)

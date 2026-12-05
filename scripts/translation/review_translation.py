@@ -33,7 +33,7 @@ PROVIDERS = {
 def strip_frontmatter(t):
     if t.startswith("---"):
         lines = t.split("\n")
-        fences = [i for i, l in enumerate(lines) if l.strip() == "---"]
+        fences = [i for i, item in enumerate(lines) if item.strip() == "---"]
         if len(fences) >= 2:
             return "\n".join(lines[fences[1] + 1:]).strip()
     return t
@@ -56,12 +56,14 @@ def main():
         src, tr = strip_frontmatter(src), strip_frontmatter(tr)
     langname = LANG_NAMES.get(a.lang, a.lang)
     if a.provider not in PROVIDERS:
-        print(json.dumps({"verdict": "ERROR", "error": "unknown provider " + a.provider})); sys.exit(2)
+        print(json.dumps({"verdict": "ERROR", "error": "unknown provider " + a.provider}))
+        sys.exit(2)
     url, keyenv, default_model = PROVIDERS[a.provider]
     model = a.model or default_model
     key = os.environ.get(keyenv, "")
     if not key:
-        print(json.dumps({"verdict": "ERROR", "error": "missing " + keyenv})); sys.exit(2)
+        print(json.dumps({"verdict": "ERROR", "error": "missing " + keyenv}))
+        sys.exit(2)
 
     system = (
         f"You are a professional NATIVE {langname} linguistic reviewer, fully INDEPENDENT from whoever produced the translation. "
@@ -88,16 +90,21 @@ def main():
     resp, last_err = None, ""
     for attempt in range(4):
         try:
-            resp = json.load(urllib.request.urlopen(req, timeout=120)); break
+            resp = json.load(urllib.request.urlopen(req, timeout=120))
+            break
         except urllib.error.HTTPError as e:
             last_err = "HTTP {}: {}".format(e.code, e.read()[:160].decode("utf-8", "ignore"))
             if e.code in (429, 500, 502, 503, 529):
-                time.sleep(8 * (attempt + 1)); continue
+                time.sleep(8 * (attempt + 1))
+                continue
             break
         except Exception as e:
-            last_err = str(e)[:160]; time.sleep(5 * (attempt + 1)); continue
+            last_err = str(e)[:160]
+            time.sleep(5 * (attempt + 1))
+            continue
     if resp is None:
-        print(json.dumps({"verdict": "ERROR", "error": last_err})); sys.exit(2)
+        print(json.dumps({"verdict": "ERROR", "error": last_err}))
+        sys.exit(2)
 
     if a.provider == "cohere":
         content = resp["message"]["content"][0]["text"].strip()

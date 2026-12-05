@@ -11,10 +11,12 @@ import time
 mode, portfile = sys.argv[1], sys.argv[2]
 
 class H(http.server.BaseHTTPRequestHandler):
-    def log_message(self, *a): pass
+    def log_message(self, *a):
+        pass
     def do_POST(self):
         n = int(self.headers.get("Content-Length") or 0)
-        if n: self.rfile.read(n)
+        if n:
+            self.rfile.read(n)
         if mode == "stall":
             time.sleep(120)
             return

@@ -26,7 +26,8 @@ Usage:
 Exit: 0 written; 3 a provider run failed (nothing written).
 """
 import os as _ge_os  # git-env-hermetic: clear the caller's repository-locating git variables first (list = CL_GIT_SCRUB_VARS of scripts/lib/constitution_layout.sh; checked by scripts/validation/git_env_class_census.py)
-for _ge_v in "GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_NAMESPACE GIT_SHALLOW_FILE GIT_GRAFT_FILE GIT_REPLACE_REF_BASE GIT_NO_REPLACE_OBJECTS GIT_QUARANTINE_PATH GIT_INTERNAL_SUPER_PREFIX".split(): _ge_os.environ.pop(_ge_v, None)
+for _ge_v in "GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_NAMESPACE GIT_SHALLOW_FILE GIT_GRAFT_FILE GIT_REPLACE_REF_BASE GIT_NO_REPLACE_OBJECTS GIT_QUARANTINE_PATH GIT_INTERNAL_SUPER_PREFIX".split():
+    _ge_os.environ.pop(_ge_v, None)
 import concurrent.futures as cf
 import hashlib
 import json
@@ -152,7 +153,8 @@ def cmd_run():
     meta = {"corpus_sha256": sha256(CORPUS), "claude_version": subprocess.run(["claude", "--version"], capture_output=True, text=True).stdout.strip()}
     ratio = out["after"]["total"] / out["before"]["total"]
     for name, fn in (("before", "TOKENS_BEFORE.json"), ("after", "TOKENS_AFTER.json")):
-        d = dict(out[name]); d.update(meta)
+        d = dict(out[name])
+        d.update(meta)
         (EV / fn).write_text(json.dumps(d, indent=1, sort_keys=True) + "\n", encoding="utf-8")
     print(f"aggregate AFTER/BEFORE = {ratio:.4f}; answers correct before={out['before']['correct']} after={out['after']['correct']}")
 
@@ -162,15 +164,18 @@ def cmd_cache_proof():
     the governance text must collapse the cache reuse of the second identical run."""
     work = Path(tempfile.mkdtemp(prefix="th_cp_"))
     try:
-        (work / "w").mkdir(); subprocess.run(["git", "init", "-q"], cwd=work / "w", check=True)
+        (work / "w").mkdir()
+        subprocess.run(["git", "init", "-q"], cwd=work / "w", check=True)
         base = (PROG / "core.md").read_text(encoding="utf-8") + "\n\n" + (PROG / "catalog.json").read_text(encoding="utf-8")
         P = "Reply with the single word: ok"
 
         def two(label, make):
             res = []
             for i in range(2):
-                f = work / f"{label}{i}.md"; f.write_text(make(i), encoding="utf-8")
-                d = claude_turn(P, f, work / "w"); u = d["usage"]
+                f = work / f"{label}{i}.md"
+                f.write_text(make(i), encoding="utf-8")
+                d = claude_turn(P, f, work / "w")
+                u = d["usage"]
                 t = u["input_tokens"] + u["cache_read_input_tokens"] + u["cache_creation_input_tokens"]
                 res.append({"cache_read": u["cache_read_input_tokens"], "cache_creation": u["cache_creation_input_tokens"],
                             "prompt_total": t, "reuse_ratio": round(u["cache_read_input_tokens"] / t, 4)})
@@ -178,7 +183,8 @@ def cmd_cache_proof():
         stable = two("stable", lambda i: base)
         volatile = two("volatile", lambda i: f"run-token {os.urandom(8).hex()}-{i}\n" + base)
     except Exception as e:
-        print(f"token_harness: cache proof failed — UNCONFIRMED, nothing written: {e}", file=sys.stderr); sys.exit(3)
+        print(f"token_harness: cache proof failed — UNCONFIRMED, nothing written: {e}", file=sys.stderr)
+        sys.exit(3)
     finally:
         shutil.rmtree(work, ignore_errors=True)
     collapsed = volatile[1]["reuse_ratio"] < 0.5 * stable[1]["reuse_ratio"]

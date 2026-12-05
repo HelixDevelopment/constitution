@@ -500,7 +500,7 @@ class Measured(Base):
     # oracle: SPECIFIED (synthetic dist fixtures built by the test with hand-stated expected verdicts and exit codes)
     def test_47_required_table_missing_after_schema_load(self):
         # no unresolved_refs table (and no index on it): edges FKs remain, so the static layer evaluates fine
-        idx = "\n".join(l for l in IDX.splitlines() if "unresolved_refs" not in l) + "\n"
+        idx = "\n".join(item for item in IDX.splitlines() if "unresolved_refs" not in item) + "\n"
         dist = self.dist(schema=NODES + EDGES + FILES + idx, ref=["idx_edges_source_kind"], parse=SAFE_PARSE[:1])
         self.assertEqual(self.run_ok(0, "--dist", dist, "--static-only")["verdict"], "SAFE")
         doc = self.run_ok(2, "--dist", dist, *SMALL)
@@ -547,7 +547,7 @@ class Measured(Base):
         made = []
         if os.path.exists(rec):
             with open(rec, encoding="utf-8") as f:
-                made = [l for l in f.read().splitlines() if l]
+                made = [item for item in f.read().splitlines() if item]
         return p, made
 
     # oracle: SPECIFIED (synthetic dist fixtures built by the test with hand-stated expected verdicts and exit codes)

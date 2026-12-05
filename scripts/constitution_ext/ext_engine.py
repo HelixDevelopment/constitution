@@ -68,7 +68,8 @@ Security invariants (each has a test in tests/extensions/ and a paired mutation 
 """
 import os as _ge_os  # git-env-hermetic: clear the caller's repository-locating git variables first (list = CL_GIT_SCRUB_VARS of scripts/lib/constitution_layout.sh; checked by scripts/validation/git_env_class_census.py)
 
-for _ge_v in "GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_NAMESPACE GIT_SHALLOW_FILE GIT_GRAFT_FILE GIT_REPLACE_REF_BASE GIT_NO_REPLACE_OBJECTS GIT_QUARANTINE_PATH GIT_INTERNAL_SUPER_PREFIX".split(): _ge_os.environ.pop(_ge_v, None)  # noqa: SIM905 — the census requires this exact one-line canonical scrub shape
+for _ge_v in "GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_NAMESPACE GIT_SHALLOW_FILE GIT_GRAFT_FILE GIT_REPLACE_REF_BASE GIT_NO_REPLACE_OBJECTS GIT_QUARANTINE_PATH GIT_INTERNAL_SUPER_PREFIX".split():    # noqa: SIM905 — the census requires this exact one-line canonical scrub shape
+    _ge_os.environ.pop(_ge_v, None)
 import fcntl
 import hashlib
 import hmac
@@ -2041,7 +2042,8 @@ class Engine:
         cat = self.read_catalog()
         if not cat:
             return None
-        core = lambda v: v.split("+", 1)[0] if isinstance(v, str) else v
+        def core(v):
+            return v.split("+", 1)[0] if isinstance(v, str) else v
         for r in cat.get("revoked") or []:  # RULE:R9-revocation
             if r.get("id") != ext_id:
                 continue
@@ -3626,8 +3628,8 @@ class Engine:
                 ex = g.stdout.strip()
                 ex = ex if os.path.isabs(ex) else os.path.join(self.root, ex)
                 try:
-                    has = any(l.strip().endswith("extensions/_installed/")
-                              for l in _read_nofollow(ex, 1 << 20, ex).splitlines()) if os.path.lexists(ex) else False
+                    has = any(item.strip().endswith("extensions/_installed/")
+                              for item in _read_nofollow(ex, 1 << 20, ex).splitlines()) if os.path.lexists(ex) else False
                 except EngineError:
                     has = False
                 add("git-exclude", has, ex)

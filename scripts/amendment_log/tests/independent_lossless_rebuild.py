@@ -55,7 +55,7 @@ def read(path) -> str:
 
 
 def preamble_cell_index(lines, label):
-    end = next((i for i, l in enumerate(lines) if l.startswith("## ")), len(lines))
+    end = next((i for i, item in enumerate(lines) if item.startswith("## ")), len(lines))
     idx = [i for i in range(end) if lines[i].startswith(CELL)]
     if len(idx) != 1:
         die("%s: %d Status summary rows before the first heading (need exactly 1)" % (label, len(idx)))

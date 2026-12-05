@@ -21,16 +21,25 @@ i = 0
 while i < len(a):
     x = a[i]
     if x == "-X":
-        m = a[i + 1]; i += 2; continue
+        m = a[i + 1]
+        i += 2
+        continue
     if x == "--jq":
-        jq = a[i + 1]; i += 2; continue
+        jq = a[i + 1]
+        i += 2
+        continue
     if x in ("-F", "-f"):
-        fields.append(a[i + 1]); i += 2; continue
+        fields.append(a[i + 1])
+        i += 2
+        continue
     if x == "--hostname":
-        i += 2; continue
+        i += 2
+        continue
     if x == "--paginate":
-        i += 1; continue
-    path = x; i += 1
+        i += 1
+        continue
+    path = x
+    i += 1
 sp = os.environ["FAKE_GH_STATE"]
 st = json.load(open(sp))
 with open(os.path.join(os.environ["SEC_TEST_LOG"], "gh_calls.log"), "a") as f:

@@ -379,7 +379,8 @@ def entry_matches(dep, url, path):
         return True
     nm = dep.get("name")
     base = os.path.basename(path.rstrip("/"))
-    canon = lambda s: s.lower().replace("-", "_")
+    def canon(s):
+        return s.lower().replace("-", "_")
     return isinstance(nm, str) and canon(nm) == canon(base)
 
 
@@ -764,30 +765,42 @@ def main(argv):
         while i < len(argv):
             a = argv[i]
             if a == "--root":
-                mode, root = mode or "verify", argv[i + 1]; i += 2
+                mode, root = mode or "verify", argv[i + 1]
+                i += 2
             elif a == "--own-orgs":
-                orgs = argv[i + 1]; i += 2
+                orgs = argv[i + 1]
+                i += 2
             elif a == "--validate-file":
-                mode, target = "validate", argv[i + 1]; i += 2
+                mode, target = "validate", argv[i + 1]
+                i += 2
             elif a == "--scaffold":
-                mode, target = "scaffold", argv[i + 1]; i += 2
+                mode, target = "scaffold", argv[i + 1]
+                i += 2
             elif a == "--write":
-                write = True; i += 1
+                write = True
+                i += 1
             elif a == "--selftest":
-                mode = "selftest"; i += 1
+                mode = "selftest"
+                i += 1
             elif a in ("-h", "--help"):
-                out.write(__doc__ + "\n" + USAGE + "\n"); return EXIT_PASS
+                out.write(__doc__ + "\n" + USAGE + "\n")
+                return EXIT_PASS
             else:
-                err.write(f"unknown argument {a!r}\n{USAGE}\n"); return EXIT_USAGE
+                err.write(f"unknown argument {a!r}\n{USAGE}\n")
+                return EXIT_USAGE
     except IndexError:
-        err.write(f"missing value for {argv[i]}\n{USAGE}\n"); return EXIT_USAGE
+        err.write(f"missing value for {argv[i]}\n{USAGE}\n")
+        return EXIT_USAGE
     own = {o.strip().lower() for o in orgs.split(",") if o.strip()}
     if mode is None:
-        err.write(f"no mode given (usage: --root <project-root> is required)\n{USAGE}\n"); return EXIT_USAGE
+        err.write(f"no mode given (usage: --root <project-root> is required)\n{USAGE}\n")
+        return EXIT_USAGE
     if write and mode != "scaffold":
-        err.write(f"--write is only valid with --scaffold\n{USAGE}\n"); return EXIT_USAGE
+        err.write(f"--write is only valid with --scaffold\n{USAGE}\n")
+        return EXIT_USAGE
     if not own and mode != "selftest":
-        err.write("empty own-org list\n"); return EXIT_USAGE
+        err.write("empty own-org list\n")
+        return EXIT_USAGE
     if mode == "selftest":
         return selftest(out)
     if not needles_ok(own or {"vasic-digital"}):
@@ -800,11 +813,14 @@ def main(argv):
         try:
             text = open(target, encoding="utf-8").read()
         except (OSError, UnicodeDecodeError) as exc:
-            out.write(f"BLIND\t{target}\tfile\tunreadable: {exc}\n"); return EXIT_BLIND
+            out.write(f"BLIND\t{target}\tfile\tunreadable: {exc}\n")
+            return EXIT_BLIND
         _, errs = validate_text(text, own)
         if errs:
-            out.write("FAIL\t{}\tfile\t{}\n".format(target, "; ".join(errs))); return EXIT_FAIL
-        out.write(f"PASS\t{target}\tfile\twell-formed helix-deps.yaml\n"); return EXIT_PASS
+            out.write("FAIL\t{}\tfile\t{}\n".format(target, "; ".join(errs)))
+            return EXIT_FAIL
+        out.write(f"PASS\t{target}\tfile\twell-formed helix-deps.yaml\n")
+        return EXIT_PASS
     return verify(root, own, out)
 
 

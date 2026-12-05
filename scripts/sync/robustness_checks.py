@@ -37,7 +37,8 @@ import tempfile
 import threading
 import time
 
-for _ge_v in "GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_NAMESPACE GIT_SHALLOW_FILE GIT_GRAFT_FILE GIT_REPLACE_REF_BASE GIT_NO_REPLACE_OBJECTS GIT_QUARANTINE_PATH GIT_INTERNAL_SUPER_PREFIX".split(): _ge_os.environ.pop(_ge_v, None)  # noqa: SIM905 - the census gate accepts this scrub only in the "...".split() shape (git_env_class_census.py py_top_scrub)
+for _ge_v in "GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_NAMESPACE GIT_SHALLOW_FILE GIT_GRAFT_FILE GIT_REPLACE_REF_BASE GIT_NO_REPLACE_OBJECTS GIT_QUARANTINE_PATH GIT_INTERNAL_SUPER_PREFIX".split():    # noqa: SIM905 - the census gate accepts this scrub only in the "...".split() shape (git_env_class_census.py py_top_scrub)
+    _ge_os.environ.pop(_ge_v, None)
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.abspath(os.path.join(HERE, "..", ".."))
@@ -389,12 +390,12 @@ def c_no_new_call_after_stop(box):
     log = box.p("calls.log")
     rc, _so, _se, rep, _ = box.run("--check", "--jobs", "1", "--root", work, "--quiet", path_prefix=box.shim(),
                                  env=race_env(box, "sigterm-parent", "fetch@" + work, work, SXR_LOG=log))
-    lines = [l.split("\t") for l in read_text(log).splitlines()] if os.path.exists(log) else []
-    before = [l for l in lines if len(l) == 3 and l[2] == "before"]
-    after = [l for l in lines if len(l) == 3 and l[2] == "after"]
+    lines = [item.split("\t") for item in read_text(log).splitlines()] if os.path.exists(log) else []
+    before = [item for item in lines if len(item) == 3 and item[2] == "before"]
+    after = [item for item in lines if len(item) == 3 and item[2] == "after"]
     ok("no_new_call.control_trigger_seen", ["fetch", os.path.realpath(work), "before"] in lines, lines[:6])
     ok("no_new_call.control_interrupted", rc == 8 and (rep or {}).get("verdict") == "INTERRUPTED", f"rc={rc}")
-    started = [l for l in after if l[0] not in ("rev-parse", "symbolic-ref")]
+    started = [item for item in after if item[0] not in ("rev-parse", "symbolic-ref")]
     ok("no_new_call.only_final_reads_after_stop", not started, started[:6])
     # a call started after the stop is killed at once (its process group), usually before the shim can even log
     # it: the engine's own count of started calls (git_calls) must equal the calls the shim saw. A --check run
@@ -416,7 +417,7 @@ def c_final_read_capped_after_stop(box):
                                  env=race_env(box, "sigterm-parent", "fetch@" + work, work, SXR_LOG=log,
                                               SXR_HANG_AFTER="rev-parse:45"))
     dt = time.monotonic() - t
-    after = [l.split("\t")[0] for l in read_text(log).splitlines() if l.endswith("\tafter")] \
+    after = [item.split("\t")[0] for item in read_text(log).splitlines() if item.endswith("\tafter")] \
         if os.path.exists(log) else []
     root = rec(rep, ".")
     ok("final_cap.control_interrupted", rc == 8 and (rep or {}).get("verdict") == "INTERRUPTED", f"rc={rc}")

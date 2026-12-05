@@ -56,7 +56,8 @@ import threading
 import time
 
 import os as _ge_os  # git-env-hermetic: clear the caller's repository-locating git variables first (list = CL_GIT_SCRUB_VARS of scripts/lib/constitution_layout.sh; checked by scripts/validation/git_env_class_census.py)
-for _ge_v in "GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_NAMESPACE GIT_SHALLOW_FILE GIT_GRAFT_FILE GIT_REPLACE_REF_BASE GIT_NO_REPLACE_OBJECTS GIT_QUARANTINE_PATH GIT_INTERNAL_SUPER_PREFIX".split(): _ge_os.environ.pop(_ge_v, None)  # noqa: SIM905 - the census gate accepts this scrub only in the "...".split() shape (git_env_class_census.py py_top_scrub)
+for _ge_v in "GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_NAMESPACE GIT_SHALLOW_FILE GIT_GRAFT_FILE GIT_REPLACE_REF_BASE GIT_NO_REPLACE_OBJECTS GIT_QUARANTINE_PATH GIT_INTERNAL_SUPER_PREFIX".split():    # noqa: SIM905 - the census gate accepts this scrub only in the "...".split() shape (git_env_class_census.py py_top_scrub)
+    _ge_os.environ.pop(_ge_v, None)
 
 SCHEMA = "helix.sync_upstreams/1"
 EXIT_OK, EXIT_FAIL, EXIT_USAGE, EXIT_BEHIND, EXIT_ATTENTION = 0, 1, 2, 3, 4
@@ -1499,7 +1500,7 @@ def fetch_repo(r, repo, tags):
         rem["fetch_rc"] = res.rc
         if res.rc != 0:
             rem["fetch_failure"] = classify_fetch_failure(res.rc, res.err)
-            lines = [l for l in redact(res.err).splitlines() if l.strip()]
+            lines = [item for item in redact(res.err).splitlines() if item.strip()]
             rem["fetch_error"] = lines[-1][:300] if lines else f"git exit {res.rc}"
             if rem["fetch_failure"] != "tag-rejected":
                 rem["fetch"] = "failed"

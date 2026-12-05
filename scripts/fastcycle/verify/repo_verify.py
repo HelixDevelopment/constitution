@@ -133,7 +133,8 @@ from the sibling lib/fc_common.py (C-002), same wiring pattern as plan_struct_ch
 """
 import os as _ge_os  # git-env-hermetic: clear the caller's repository-locating git variables first (list = CL_GIT_SCRUB_VARS of scripts/lib/constitution_layout.sh; checked by scripts/validation/git_env_class_census.py)
 
-for _ge_v in "GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_NAMESPACE GIT_SHALLOW_FILE GIT_GRAFT_FILE GIT_REPLACE_REF_BASE GIT_NO_REPLACE_OBJECTS GIT_QUARANTINE_PATH GIT_INTERNAL_SUPER_PREFIX".split(): _ge_os.environ.pop(_ge_v, None)  # noqa: SIM905 (canonical git-env hermetic scrub line; git_env_class_census.py matches this exact .split() form)
+for _ge_v in "GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_NAMESPACE GIT_SHALLOW_FILE GIT_GRAFT_FILE GIT_REPLACE_REF_BASE GIT_NO_REPLACE_OBJECTS GIT_QUARANTINE_PATH GIT_INTERNAL_SUPER_PREFIX".split():    # noqa: SIM905 (canonical git-env hermetic scrub line; git_env_class_census.py matches this exact .split() form)
+    _ge_os.environ.pop(_ge_v, None)
 import argparse
 import contextlib
 import difflib
@@ -530,7 +531,7 @@ def list_remotes(repo_path, timeout_s=10):
     rc, out, _err = _run(["git", "remote"], repo_path, timeout_s)
     if rc != 0:
         return []
-    return sorted(l.strip() for l in out.splitlines() if l.strip())
+    return sorted(item.strip() for item in out.splitlines() if item.strip())
 
 
 def _remote_url(repo_path, name, timeout_s=10):
@@ -558,7 +559,7 @@ def _push_urls(repo_path, name, timeout_s=10):
     rc, out, _err = _run(["git", "remote", "get-url", "--push", "--all", "--", name], repo_path, timeout_s)
     if rc != 0:
         return []
-    return sorted({l.strip() for l in out.splitlines() if l.strip()})
+    return sorted({item.strip() for item in out.splitlines() if item.strip()})
 
 
 def _git_objects_dir(repo_path, timeout_s=10):

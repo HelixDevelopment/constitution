@@ -11,7 +11,8 @@ A missing consumer pin is UNCONFIRMED (exit 3), never a pass.
 """
 from __future__ import annotations
 import os as _ge_os  # git-env-hermetic: clear the caller's repository-locating git variables first (list = CL_GIT_SCRUB_VARS of scripts/lib/constitution_layout.sh; checked by scripts/validation/git_env_class_census.py)
-for _ge_v in "GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_NAMESPACE GIT_SHALLOW_FILE GIT_GRAFT_FILE GIT_REPLACE_REF_BASE GIT_NO_REPLACE_OBJECTS GIT_QUARANTINE_PATH GIT_INTERNAL_SUPER_PREFIX".split(): _ge_os.environ.pop(_ge_v, None)
+for _ge_v in "GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_NAMESPACE GIT_SHALLOW_FILE GIT_GRAFT_FILE GIT_REPLACE_REF_BASE GIT_NO_REPLACE_OBJECTS GIT_QUARANTINE_PATH GIT_INTERNAL_SUPER_PREFIX".split():
+    _ge_os.environ.pop(_ge_v, None)
 
 import json
 import re
@@ -59,7 +60,7 @@ def main() -> int:
         rc = 0
     else:
         rc, st = sh(["git", "submodule", "status", "--recursive"])
-    uninit = [l.split()[1] for l in st.splitlines() if l.startswith("-")]
+    uninit = [item.split()[1] for item in st.splitlines() if item.startswith("-")]
     # The invariant is "no PHANTOM/orphan gitlink": an uninitialised path that is
     # NOT declared in .gitmodules can never be fetched (a dead pointer). A
     # declared-but-uninitialised optional tooling submodule is a recorded state,

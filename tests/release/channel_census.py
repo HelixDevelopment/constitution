@@ -91,8 +91,8 @@ def scan(path):
     library (a name starting with rc_ or _rc_) that is not analysed here is a call, not an invocation, as before."""
     g = Gate([path]).run()
     base = os.path.basename(path)   # round 13: the library a script sources is read with it; its sites are its own
-    out = [(n, l, p, hashlib.sha256(norm.encode()).hexdigest()[:8], norm, via)
-           for n, l, p, via, _cls, norm in g.sites if n == base and not p.startswith(("rc_", "_rc_"))]
+    out = [(n, item, p, hashlib.sha256(norm.encode()).hexdigest()[:8], norm, via)
+           for n, item, p, via, _cls, norm in g.sites if n == base and not p.startswith(("rc_", "_rc_"))]
     return sorted(out, key=lambda x: x[1])
 
 
@@ -103,26 +103,26 @@ def parse_errors(path):
 def secret_lines(path):
     name = path.rsplit("/", 1)[-1]
     out = []
-    for i, l in enumerate(open(path).read().split("\n"), 1):
-        t = l.strip()
+    for i, item in enumerate(open(path).read().split("\n"), 1):
+        t = item.strip()
         if not t or t.startswith("#"):
             continue
-        if SECRET.search(blank_comments(l)):
-            norm = " ".join(l.split())
+        if SECRET.search(blank_comments(item)):
+            norm = " ".join(item.split())
             out.append((name, i, hashlib.sha256(norm.encode()).hexdigest()[:8], norm))
     return out
 
 
-def blank_comments(l):
-    return re.sub(r'(^|\s)#\s.*$', r'\1', l)
+def blank_comments(item):
+    return re.sub(r'(^|\s)#\s.*$', r'\1', item)
 
 
 def read_table(path):
     rows, bad = [], []
-    for n, l in enumerate(open(path).read().split("\n"), 1):
-        if not l.strip() or l.startswith("#"):
+    for n, item in enumerate(open(path).read().split("\n"), 1):
+        if not item.strip() or item.startswith("#"):
             continue
-        f = l.split("\t")
+        f = item.split("\t")
         if len(f) != len(COLS):
             bad.append(f"table line {n}: {len(f)} fields, want {len(COLS)}")
             continue
@@ -171,8 +171,8 @@ def lint(table, scripts):
     for s in scripts:
         lines = open(s).read().split("\n")
         # round 7: the first command after loading the helper is rc_env_clean (the positive environment)
-        lock = next((i for i, l in enumerate(lines, 1) if re.match(r"rc_env_clean\s", l)), None)
-        if lock is None and any(l.strip().startswith(". ") and "redact_cut.sh" in l for l in lines):
+        lock = next((i for i, item in enumerate(lines, 1) if re.match(r"rc_env_clean\s", item)), None)
+        if lock is None and any(item.strip().startswith(". ") and "redact_cut.sh" in item for item in lines):
             findings.append("{} loads redact_cut.sh but never calls rc_env_clean".format(s.rsplit("/", 1)[-1]))
         if lock is not None:
             for a, i, c, k, norm in invocations(s):
@@ -1562,14 +1562,14 @@ def sha(text):
     return hashlib.sha256(text.encode("utf-8", "surrogateescape")).hexdigest()
 
 
-def norm_line(l):
-    return " ".join(l.split())
+def norm_line(item):
+    return " ".join(item.split())
 
 
-def line_keys(l):
+def line_keys(item):
     """(key8, sha16) of one line: key8 is the census key of the whitespace-normalised line, sha16 is the first 16
     hex digits of sha256 of the exact bytes (so a change in white space alone is a changed line too)"""
-    return sha(norm_line(l))[:8], sha(l)[:16]
+    return sha(norm_line(item))[:8], sha(item)[:16]
 
 
 class Unit:
@@ -2220,10 +2220,10 @@ def read_pin(path):
     except OSError as e:
         pin["bad"].append(f"the pin table cannot be read: {e.strerror}")
         return pin
-    for n, l in enumerate(text.split("\n"), 1):
-        if not l or l.startswith("#"):
+    for n, item in enumerate(text.split("\n"), 1):
+        if not item or item.startswith("#"):
             continue
-        f = l.split("\t")
+        f = item.split("\t")
         try:
             if f[0] == "F" and len(f) == 4:
                 pin["F"][f[1]] = (f[2], int(f[3]))
@@ -2249,8 +2249,8 @@ def build_pin(g):
     rows = []
     for u in sorted(g.units.values(), key=lambda x: x.name):
         rows.append(("F", u.name, sha(u.text), str(len(u.lines))))
-        for i, l in enumerate(u.lines, 1):
-            k8, s16 = line_keys(l)
+        for i, item in enumerate(u.lines, 1):
+            k8, s16 = line_keys(item)
             rows.append(("L", u.name, str(i), k8, s16))
     for name, line, prog, via, cls, norm in sorted(g.sites, key=lambda x: (x[0], x[1], x[2], x[3])):
         rows.append(("S", name, str(line), prog, via or "-", cls, sha(norm)[:8]))
@@ -2288,7 +2288,7 @@ def check_pin(pin, g):
             old = pin["L"].get((name, i))
             if new != old:
                 out.append(f'PIN {name}:{i} line key {new[0] if new else "(none)"}, pinned {old[0] if old else "(none)"}')
-    got = {(n, l, p, v or "", c, sha(norm)[:8]) for n, l, p, v, c, norm in g.sites}
+    got = {(n, item, p, v or "", c, sha(norm)[:8]) for n, item, p, v, c, norm in g.sites}
     for s in sorted(got - pin["S"]):
         out.append(f'PIN a site that is not on the pin: {s[0]}:{s[1]} {s[2]} via {s[3] or "-"} class {s[4]} key {s[5]}')
     for s in sorted(pin["S"] - got):
@@ -2353,8 +2353,8 @@ def pin_regen(pin_path, scripts):
 def pin_diff(pin_path, scripts):
     """the rows the pin would gain (+) and lose (-): line keys, sites, programs and names, never script text"""
     try:
-        old = {tuple(l.split("\t")) for l in open(pin_path, encoding="utf-8").read().split("\n")
-               if l and not l.startswith("#")}
+        old = {tuple(item.split("\t")) for item in open(pin_path, encoding="utf-8").read().split("\n")
+               if item and not item.startswith("#")}
     except OSError as e:
         print(f"BLIND: the pin table cannot be read: {e.strerror}")
         return 2

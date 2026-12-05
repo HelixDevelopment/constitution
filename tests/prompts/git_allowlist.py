@@ -231,17 +231,17 @@ def selected_lines(path, mode):
     text = open(path, encoding="utf-8").read().split("\n")
     if mode == "prompt":
         out, st = [], 0
-        for l in text:
-            if st == 0 and re.match(r"^## PROMPT\s*$", l):
+        for item in text:
+            if st == 0 and re.match(r"^## PROMPT\s*$", item):
                 st = 1
                 continue
-            if st == 1 and re.match(r"^(```+|~~~+)", l):
+            if st == 1 and re.match(r"^(```+|~~~+)", item):
                 st = 2
                 continue
-            if st == 2 and re.match(r"^(```+|~~~+)\s*$", l):
+            if st == 2 and re.match(r"^(```+|~~~+)\s*$", item):
                 break
             if st == 2:
-                out.append(l)
+                out.append(item)
         text = out
     return text
 
@@ -327,8 +327,8 @@ def units(path, mode):
     code, prose = [], []
     inblk, i, n, blkid, prev_open = False, 0, len(text), "", False
     while i < n:
-        l = text[i]
-        s = l.strip()
+        item = text[i]
+        s = item.strip()
         if re.match(r"^# [A-Z0-9]+-BEGIN$", s):
             prev_open = False
             inblk = True

@@ -218,7 +218,8 @@ M = {
 
 def main(argv):
     if len(argv) >= 2 and argv[1] == "--list":
-        print("\n".join(M)); return 0
+        print("\n".join(M))
+        return 0
     if len(argv) == 3 and argv[1] == "--check":
         bad = 0
         for name, (f, old, _new, _why) in M.items():
@@ -233,15 +234,19 @@ def main(argv):
     if len(argv) == 4 and argv[1] == "--apply":
         name, root = argv[2], argv[3]
         if name not in M:
-            print("unknown mutant " + name); return 2
+            print("unknown mutant " + name)
+            return 2
         f, old, new, _why = M[name]
         p = root + "/" + f
         s = open(p).read()
         if s.count(old) != 1:
-            print(f"NOT-APPLIED: literal occurs {s.count(old)} time(s) in {f}"); return 1
+            print(f"NOT-APPLIED: literal occurs {s.count(old)} time(s) in {f}")
+            return 1
         open(p, "w").write(s.replace(old, new, 1))
-        print(f); return 0
-    print("usage: hook_mutants.py --list | --check ROOT | --apply NAME ROOT"); return 2
+        print(f)
+        return 0
+    print("usage: hook_mutants.py --list | --check ROOT | --apply NAME ROOT")
+    return 2
 
 
 if __name__ == "__main__":
