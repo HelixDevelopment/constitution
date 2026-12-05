@@ -271,6 +271,6 @@ has a flag (`--scope`, `--agent-extensions`, `--token-efficiency`,
 
 * `docs/scripts/wizard_ui.md` — the output convention.
 * `docs/scripts/gen_logo_ascii.md` — the art generator.
-* `docs/scripts/sync_wizard_ui_block.sh.md` — keeping the embedded copy honest.
+* `docs/scripts/sync_wizard_ui_block.md` — keeping the embedded copy honest.
 
 Last verified: 2026-12-05 — `bash tests/wizard_ui/run_all.sh`.
