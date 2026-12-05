@@ -314,13 +314,21 @@ covenant_propagation_main() {
     # no-argument run from a directory whose parent held an unreadable subtree exited 1 silently);
     # without `set -e` the same error would have audited a partial set. Either way the carrier set
     # is incomplete, so the honest verdict is BLIND (rc 2) with the reason (§11.4.201(7)(b)).
+    #
+    # `*/.claude` is pruned deliberately. Agent worktrees live under .claude/worktrees/
+    # as FULL repo copies, and a carrier scan that walks into one finds a stale copy of
+    # the governance files that lacks every recently-added anchor. Measured 2026-12-05: a
+    # single leftover .claude/worktrees/con690-tests-lint/ turned both the 302 and 304
+    # propagation gates RED with four phantom MISSING carriers, while the real carriers
+    # were correct. That is a false-positive refusal (§11.4.201(1)) whose cause is a
+    # build-side directory, not a governance defect. Worktrees are not governance carriers.
     local _cpe_found="" _cpe_frc=0
     _cpe_found="$(find "$root" \
         \( -path '*/node_modules' -o -path '*/.git' -o -path '*/out' \
            -o -path '*/build' -o -path '*/dist' -o -path '*/prebuilts' \
            -o -path '*/external' -o -path '*/vendor' -o -path '*/target' \
            -o -path '*/examples' -o -path '*/example' -o -path '*/samples' \
-           -o -path '*/testdata' -o -path '*/fixtures' \
+           -o -path '*/testdata' -o -path '*/fixtures' -o -path '*/.claude' \
            ${excl_prune[@]+"${excl_prune[@]}"} \) -prune \
         -o \( -type f \( -name 'CLAUDE.md' -o -name 'AGENTS.md' \
            -o -name 'QWEN.md' -o -name 'GEMINI.md' \) -print \) 2>/dev/null)" || _cpe_frc=$?
