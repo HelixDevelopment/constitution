@@ -829,3 +829,7 @@ moved from the previously stated, unreproducible 300 — CON-653 / SC-16.)
 - [Compression-proxy evaluation: Tokan immature, Tailspin does not exist](proxy_eval_2026_12_05/README.md)
 - [Integration guidance](proxy_eval_2026_12_05/INTEGRATION.md)
 - [Manifest](proxy_eval_2026_12_05/MANIFEST.md)
+
+## `http3_brotli_2026-12-04/`
+
+- [Measured HTTP/3 + Brotli + Zstandard capability matrix](http3_brotli_2026-12-04/README.md)

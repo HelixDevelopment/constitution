@@ -653,3 +653,10 @@ is not listed here is an orphan (§11.4.212) — this index is what makes it rea
 
 - [test_transport_chaos](test_transport_chaos.md)
 - [test_transport_chaos mutation](test_transport_chaos_mutation.md)
+
+## Transport and encoding
+
+- [capability_matrix](capability_matrix.md)
+- [h3_probe](h3_probe.md)
+- [lib_encoding](lib_encoding.md)
+- [py_encoding](py_encoding.md)
