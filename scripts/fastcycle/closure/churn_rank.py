@@ -366,6 +366,11 @@ def _main_impl(argv):
     if err:
         print(f"churn_rank: {err}", file=sys.stderr)
         return 2
+    if comps is None:
+        # _validate_components returns (None, err) on failure, and err is checked above.
+        # A static analyser cannot connect the two, so state it: no comps means nothing
+        # to rank, and silently continuing with None would crash further down.
+        return 2
     if not isinstance(roots_doc, dict) or not all(
             isinstance(k, str) and isinstance(v, str) for k, v in roots_doc.items()):
         print("churn_rank: --repo-roots must be a JSON object mapping string alias -> string path",
@@ -376,7 +381,19 @@ def _main_impl(argv):
     # "paths" (it returns an error otherwise), but a static analyser cannot follow
     # that guarantee across the call, so it reads c["paths"] as possibly None. Say it
     # explicitly: the default is unreachable, and it makes the invariant local.
-    used_aliases = sorted({p["repo"] for c in comps for p in (c.get("paths") or [])})
+    # _validate_components guarantees every comp has a non-empty list at "paths" (it
+    # returns an error otherwise), but that guarantee does not survive the call as a
+    # TYPE fact, so an analyser reads the value as possibly None. Narrow it here
+    # explicitly rather than asserting the analyser's blindness away: the check is
+    # cheap and it states the invariant exactly where it is relied on.
+    _alias_set = set()
+    for _c in comps:
+        _paths = _c.get("paths")
+        if not isinstance(_paths, list):
+            continue  # unreachable: _validate_components rejects this shape
+        for _p in _paths:
+            _alias_set.add(_p["repo"])
+    used_aliases = sorted(_alias_set)
     missing_aliases = [alias for alias in used_aliases if alias not in roots_doc]
     if missing_aliases:
         print("churn_rank: --repo-roots is missing alias(es) referenced by --components-file: {}".format(", ".join(missing_aliases)), file=sys.stderr)

@@ -585,8 +585,18 @@ def main():
             print("_enumerate_impl.py: determinism check FAILED (body_hash differs between two runs)", file=sys.stderr)
             sys.exit(1)
 
-    with open(args.out, "w", encoding="utf-8") as fh:
-        json.dump(doc, fh, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+    try:
+        with open(args.out, "w", encoding="utf-8") as fh:
+            json.dump(doc, fh, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+    except OSError as exc:
+        # A missing directory, a full disk or a permission problem used to escape as a
+        # raw traceback. Name the file and the reason instead: the caller needs to know
+        # WHICH path it could not write, and a traceback buries that.
+        print(
+            f"_enumerate_impl.py: cannot write --out {args.out!r}: {exc}",
+            file=sys.stderr,
+        )
+        sys.exit(2)
 
     if degraded:
         # §11.4.201(6): a partial enumeration is written (every source
