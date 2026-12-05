@@ -869,3 +869,8 @@ NOT follow the `4 = SKIP` convention.
 | [suite_verdict_set_check](suite_verdict_set_check.md) | Given a suite's captured stdout and its exit code, asserts that the suite's reporting channel agrees with its exit status. |
 | [test_289_clause_d_not_overbroad](test_289_clause_d_not_overbroad.md) | A two-sided guard on §11.4.289 clause (D) (a live-labelled result must carry machine fields proving a real target). |
 | [test_wiring_sweep_precondition](test_wiring_sweep_precondition.md) | A behaviour test (not a static check) for the *wiring-sweep precondition* predicate. |
+
+## Link hygiene
+
+- [cm_tracked_symlink_not_absolute](cm_tracked_symlink_not_absolute.md)
+- [cm_tracked_symlink_not_absolute_mutation_test](cm_tracked_symlink_not_absolute_mutation_test.md)
