@@ -37,6 +37,7 @@ import os
 import sys
 import tempfile
 import unittest
+from typing import ClassVar
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", ".."))
 from issue_sync import credentials as cr
@@ -221,7 +222,7 @@ class TestTransport(unittest.TestCase):
         import urllib.error
         class R:
             status = 200
-            headers = {}
+            headers: ClassVar[dict] = {}
             def read(self): return b"{}"
             def __enter__(self): return self
             def __exit__(self, *a): return False

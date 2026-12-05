@@ -51,9 +51,9 @@ import unittest
 from typing import Any, cast
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", ".."))
-from issue_sync.adapters import base  # noqa: E402  (the path above must be set first)
+from issue_sync.adapters import base
 
-TOKEN = "fixture-" + "token-chaos-0123456789"   # noqa: S105 - a fixture literal, never a real credential
+TOKEN = "fixture-" + "token-chaos-0123456789"
 _STATE: dict[str, Any] = {"dir": None, "cert": None, "key": None}
 
 
@@ -93,7 +93,7 @@ class _Handler(http.server.BaseHTTPRequestHandler):
     """Answers the step the test declared for THIS hit, so a retry is visible as a second hit."""
     protocol_version = "HTTP/1.1"
 
-    def log_message(self, format, *args):   # noqa: A002 - the base class names it `format`; stderr noise is not evidence
+    def log_message(self, format, *args):
         pass
 
     def _serve(self):

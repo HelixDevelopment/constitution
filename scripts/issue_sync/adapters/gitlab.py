@@ -35,6 +35,7 @@ Cross-references:
   Constitution.md 11.4.300(C).
 """
 import urllib.parse
+from typing import ClassVar
 
 from .base import Adapter, AdapterError
 
@@ -43,8 +44,8 @@ class GitLab(Adapter):
     provider = "gitlab"
     api_base = "https://gitlab.com/api/v4"
     # Reads proven by the read-only probe; writes UNCONFIRMED until proven (see GitHub adapter and issue_sync_proven.tsv).
-    capabilities = {"can_list": True, "can_create": False, "can_update": False, "can_close": False, "can_reopen": False, "can_label": False, "not_planned": False}
-    write_capabilities = {"can_create": True, "can_update": True, "can_close": True, "can_reopen": True, "can_label": True}
+    capabilities = {"can_list": True, "can_create": False, "can_update": False, "can_close": False, "can_reopen": False, "can_label": False, "not_planned": False}  # noqa: RUF012 — copy-on-init template, never mutated in place
+    write_capabilities: ClassVar[dict] = {"can_create": True, "can_update": True, "can_close": True, "can_reopen": True, "can_label": True}
     auth_header = staticmethod(lambda t: {"PRIVATE-TOKEN": t})
 
     @staticmethod

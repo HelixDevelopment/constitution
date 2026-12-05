@@ -69,7 +69,7 @@ def resolve(probe, repo=None):
     """probe(repo) -> {'private': bool} read from the live provider answer, or None. Anything else is undetermined."""
     try:
         ans = probe(repo)
-    except Exception:  # a failing probe is a could-not-determine, never a guess
+    except Exception:  # noqa: BLE001 — a failing probe is a could-not-determine, never a guess
         return "undetermined"
     if not isinstance(ans, dict) or not isinstance(ans.get("private"), bool):
         return "undetermined"

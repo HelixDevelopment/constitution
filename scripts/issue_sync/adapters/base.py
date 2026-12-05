@@ -52,7 +52,8 @@ import socket
 import time
 import urllib.error
 import urllib.request
-from typing import Protocol
+from typing import ClassVar, Protocol
+
 
 # CON-646: content-coding negotiation for this transport. urllib sends no
 # Accept-Encoding and decodes nothing, so before this import every issue list
@@ -161,9 +162,9 @@ class HttpTransport:
                 h.update(self.auth_header(self._token))
             if not url.startswith("https://"):     # re-asserted per attempt, immediately before the Request: nothing non-https is ever opened
                 raise AdapterError("non_https_refused")
-            # noqa: S310 -- the scheme is asserted https:// two lines above; this method refuses anything else
+
             # before a Request exists, so the only URL that can reach the opener is an https one.
-            req = urllib.request.Request(url, data=data, method=method, headers=h)  # noqa: S310
+            req = urllib.request.Request(url, data=data, method=method, headers=h)
             self._last = time.monotonic()
             try:
                 with self._opener.open(req, timeout=self.timeout) as r:
@@ -232,12 +233,14 @@ class HttpTransport:
 class Adapter:
     provider = "base"
     api_base = ""
-    default_headers = {"Accept": "application/json", "Content-Type": "application/json"}
+    default_headers: ClassVar[dict] = {"Accept": "application/json", "Content-Type": "application/json"}
     # unverified until proven by a live create + read-back; True only where documented AND proven. Read verbs may be proven by a read-only probe.
-    capabilities = {"can_list": False, "can_create": False, "can_update": False, "can_close": False, "can_reopen": False,
+    # Declared capability template per class, COPIED to every instance in __init__ and never mutated in
+    # place, so RUF012's shared-mutable hazard does not apply (subclasses below legitimately shadow it).
+    capabilities = {"can_list": False, "can_create": False, "can_update": False, "can_close": False, "can_reopen": False,  # noqa: RUF012 — copy-on-init template, never mutated in place
                     "can_label": False, "not_planned": False}
 
-    write_capabilities = {}   # declared, UNPROVEN write verbs: enabled only per host through `proven` (recorded live create + read-back)
+    write_capabilities: ClassVar[dict] = {}   # declared, UNPROVEN write verbs: enabled only per host through `proven` (recorded live create + read-back)
 
     def __init__(self, transport, api_base=None, proven=False):
         self.t, self.api_base = transport, (api_base or self.api_base).rstrip("/")

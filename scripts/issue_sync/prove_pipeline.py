@@ -45,6 +45,7 @@ Cross-references:
 import contextlib
 import io
 import os
+import pathlib
 import re
 import sqlite3
 import sys
@@ -72,7 +73,7 @@ def text_only_in_fence(text, needles):
         if not inside and m:
             inside, fence = True, m.group(1)
             continue
-        if inside and re.fullmatch(r"`{%d,}" % len(fence), line.strip()):
+        if inside and re.fullmatch(rf"`{{{len(fence)},}}", line.strip()):
             inside = False
             continue
         if not inside:
@@ -130,7 +131,7 @@ def chk_conflict_preserved_then_db_wins():
     d = tempfile.mkdtemp()
     _go("pull", f, db, c, "--write", "--out-dir", d)
     rc, _ = _go("apply", f, db, c, "--apply", "--out-dir", d)
-    kept = [n for n in os.listdir(d) if "--conflict--" in n and "HUMAN-EDIT" in open(os.path.join(d, n)).read()]
+    kept = [n for n in os.listdir(d) if "--conflict--" in n and "HUMAN-EDIT" in pathlib.Path(d, n).read_text()]
     return rc == 0 and f.issues[0]["title"] == "[A-1] first" and len(kept) == 1
 
 
@@ -229,7 +230,7 @@ def chk_forged_capture_not_accepted():
     d = tempfile.mkdtemp()
     _go("pull", f, db, c, "--write", "--out-dir", d)
     n = os.listdir(d)[0]
-    open(os.path.join(d, n), "w").write("")            # a stale/empty file with the right name is not a capture
+    pathlib.Path(d, n).write_text("")            # a stale/empty file with the right name is not a capture
     rc, _ = _go("apply", f, db, c, "--apply", "--out-dir", d)
     return rc == 1 and f.issues[0]["title"] == "[A-1] HUMAN-EDIT"
 
@@ -289,7 +290,7 @@ def chk_truncated_capture_not_accepted():
     _go("pull", f, db, c, "--write", "--out-dir", d)
     p = os.path.join(d, os.listdir(d)[0])
     t = Path(p).read_text(encoding="utf-8")
-    open(p, "w").write(t[:t.index("sha256 |") + 90])      # a half-written proposal that already carries the hash
+    pathlib.Path(p).write_text(t[:t.index("sha256 |") + 90])      # a half-written proposal that already carries the hash
     rc, _ = _go("apply", f, db, c, "--apply", "--out-dir", d)
     return rc == 1 and f.issues[0]["title"] == "[A-1] HUMAN-EDIT"
 
@@ -324,7 +325,8 @@ def chk_annotated_proposal_still_captured():
     d = tempfile.mkdtemp()
     _go("pull", f, db, c, "--write", "--out-dir", d)
     p = os.path.join(d, os.listdir(d)[0])
-    open(p, "a").write("\nReviewer note: looks fine\n")
+    with pathlib.Path(p).open("a") as fh:
+        fh.write("\nReviewer note: looks fine\n")
     rc, _ = _go("apply", f, db, c, "--apply", "--out-dir", d)
     return rc == 0
 
@@ -367,7 +369,7 @@ def chk_surrogate_text_is_not_a_crash():
         r1, _ = _go("reconcile", f, db, c)
         r2, _ = _go("pull", f, db, c, "--write", "--out-dir", d)
         r3, _ = _go("apply", f, db, c, "--apply", "--out-dir", d)
-    except Exception:
+    except Exception:  # noqa: BLE001 — a crashing case is a FAIL below, never a crash that would fake a pass
         return False
     return r1 in (1, 2) and r2 == 0 and r3 in (0, 1, 2) and any(n.startswith("NEW--") for n in os.listdir(d)) and not any(n.endswith(".tmp") or ".tmp" in n for n in os.listdir(d))
 
@@ -527,7 +529,8 @@ def _run(fn):
     try:
         with contextlib.redirect_stderr(io.StringIO()):
             return bool(fn())
-    except Exception:                      # a crashing check is a failed check, never a pass
+    except Exception:                      # noqa: BLE001 — a crashing check is a failed check, never a pass
+        return False
         return False
 
 
@@ -535,16 +538,16 @@ def main(out=sys.stdout):
     bad = 0
     for name, fn in CHECKS:
         ok = _run(fn)
-        print("%s CONTROL %-52s" % ("OK  " if ok else "FAIL", name), file=out)
+        print(f"{('OK  ' if ok else 'FAIL')} CONTROL {name:<52}", file=out)
         bad += 0 if ok else 1
     for mname, target, patches in MUTATIONS:
         with contextlib.ExitStack() as st:
             for p in patches:
                 st.enter_context(p)
             survived = _run(CHECK[target])
-        print("%s MUTATION %-60s -> check %r %s" % ("OK  " if not survived else "FAIL", mname, target, "FAILED as required" if not survived else "STILL PASSED (mutation survived)"), file=out)
+        print(f"{('OK  ' if not survived else 'FAIL')} MUTATION {mname:<60} -> check {target!r} " + ("FAILED as required" if not survived else "STILL PASSED (mutation survived)"), file=out)
         bad += 1 if survived else 0
-    print("PROVE-FAILURE (pipeline): %s (%d controls, %d mutations)" % ("PASS" if not bad else "FAIL", len(CHECKS), len(MUTATIONS)), file=out)
+    print(f"PROVE-FAILURE (pipeline): {('PASS' if not bad else 'FAIL')} ({len(CHECKS)} controls, {len(MUTATIONS)} mutations)", file=out)
     return 1 if bad else 0
 
 

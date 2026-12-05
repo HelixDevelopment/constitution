@@ -45,7 +45,7 @@ def status(db_path, ids=False, items=None):
     items = store.load_items(con) if items is None else items
     try:
         rows = con.execute("SELECT atm_id, tracker, content_hash FROM issue_sync_map").fetchall()
-    except Exception:
+    except Exception:  # noqa: BLE001 — a missing/unreadable map table is simply no mapping yet, never a crash
         rows = []
     legs = sorted({r["tracker"] for r in rows})
     mapped = {}
