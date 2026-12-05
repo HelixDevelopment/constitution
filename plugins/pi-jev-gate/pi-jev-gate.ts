@@ -69,6 +69,8 @@ import { createHash } from "node:crypto"
 import { request as httpRequest } from "node:http"
 import { request as httpsRequest } from "node:https"
 import { homedir } from "node:os"
+import { dirname } from "node:path"
+import { fileURLToPath } from "node:url"
 
 const PLUGIN_NAME = "pi-jev-gate"
 const PLUGIN_VERSION = "1.0.0"
@@ -775,6 +777,26 @@ function originOf(url) {
   return m ? m[1] : ""
 }
 
+// The SHIPPED pin file is the operator's own declaration of which origin may
+// receive which key variable. It is read from $CLAUDE_TOOLKIT_DIR when that is
+// set, and otherwise from the constitution checkout this plugin ships inside.
+// CON-705 (measured 2026-12-05): with CLAUDE_TOOLKIT_DIR unset the candidate list
+// was EMPTY, so no shipped pin was ever read, every hosted origin was refused with
+// `endpoint_origin_not_approved`, and 4 875 logged decisions never left the host.
+// A pin lookup that silently resolves to nothing is the defect, not a strict gate.
+function shippedPinFiles() {
+  const out = []
+  const envDir = process.env.CLAUDE_TOOLKIT_DIR || ""
+  if (envDir) out.push(`${envDir}/scripts/providers/jev.json`, `${envDir}/providers/jev.json`)
+  try {
+    const root = dirname(dirname(dirname(fileURLToPath(import.meta.url))))
+    out.push(`${root}/submodules/claude_toolkit/scripts/providers/jev.json`)
+  } catch {
+    /* import.meta unavailable: the env-configured candidates above still apply */
+  }
+  return out.filter((p) => p.startsWith("/"))
+}
+
 function keyIsPinned(origin, keyVar) {
   if (!origin || !keyVar) return false
   // Loopback keeps the key on this machine: always allowed.
@@ -784,12 +806,7 @@ function keyIsPinned(origin, keyVar) {
     const [o, v] = pair.split("=")
     if (o === origin && v === keyVar) return true
   }
-  // The SHIPPED pin only (never an env/cache-supplied file).
-  const pinsCandidates = [
-    `${process.env.CLAUDE_TOOLKIT_DIR || ""}/scripts/providers/jev.json`,
-    `${process.env.CLAUDE_TOOLKIT_DIR || ""}/providers/jev.json`,
-  ].filter((p) => p.startsWith("/"))
-  for (const pins of pinsCandidates) {
+  for (const pins of shippedPinFiles()) {
     if (!existsSync(pins)) continue
     try {
       const doc = JSON.parse(readFileSync(pins, "utf8"))
@@ -826,7 +843,7 @@ function curlLikeReasonFor(status) {
 // function's own returned `url`, never the caller's string. HTTP redirects are
 // never followed (node:http/https do not follow them), so a 30x can never move
 // this request, or the bearer on it, to another origin.
-function resolveEndpointTarget(raw: string): { ok: true; url: string } | { ok: false; reason: string } {
+function resolveEndpointTarget(raw: string, keyVar = ""): { ok: true; url: string } | { ok: false; reason: string } {
   let parsed: URL
   try {
     parsed = new URL(String(raw || ""))
@@ -840,11 +857,15 @@ function resolveEndpointTarget(raw: string): { ok: true; url: string } | { ok: f
   if (/[\\%\s]/.test(parsed.host)) return { ok: false, reason: "endpoint_authority_ambiguous" }
   if (parsed.port !== "" && !/^[0-9]+$/.test(parsed.port)) return { ok: false, reason: "endpoint_port_malformed" }
   if (!jevgHostIsLocal(parsed.href)) {
-    const trusted = (process.env.CMA_JEV_TRUSTED_ORIGINS || "")
-      .split(/\s+/)
-      .filter(Boolean)
-      .map((pair) => pair.split("=")[0])
-    if (!trusted.includes(`${parsed.protocol}//${parsed.host}`)) {
+    // ONE authority (§11.4.201(1)). An origin is approved for this request iff the
+    // SHIPPED pin names it for THIS key variable — the same check that decides
+    // whether the bearer may be sent at all (keyIsPinned, which also honours
+    // CMA_JEV_TRUSTED_ORIGINS). CON-705 (measured 2026-12-05): this guard consulted
+    // CMA_JEV_TRUSTED_ORIGINS ALONE while keyIsPinned consulted the pin file too, so
+    // a pin-approved endpoint was refused by the outer check and no decision was
+    // ever sent. A refusal that duplicates a stricter copy of an approval it cannot
+    // see is a false-positive refusal, exactly as forbidden as a false pass.
+    if (!keyIsPinned(`${parsed.protocol}//${parsed.host}`, keyVar)) {
       return { ok: false, reason: "endpoint_origin_not_approved" }
     }
   }
@@ -952,16 +973,17 @@ function postJson(
 }
 
 async function askEndpoint(ep, request, timeoutMs, outerSignal) {
-  const target = resolveEndpointTarget(ep.requestUrl)
+  // The key variable is resolved BEFORE the URL guard, because the guard's decision
+  // for a hosted origin depends on it (resolveEndpointTarget -> keyIsPinned).
+  const keyVar = String(ep.requestUrl || "").startsWith("https://") ? keyVarForEndpoint(ep) : ""
+  const target = resolveEndpointTarget(ep.requestUrl, keyVar)
   if (!target.ok) return { ok: false, reason: target.reason, httpStatus: null }
   const destination = target.url
   const headers: Record<string, string> = { "Content-Type": "application/json" }
   const isHttps = destination.startsWith("https://")
-  let keyVar = ""
   if (isHttps) {
     // A bearer is only ever sent over https, and only to an origin this process
     // can attest (§11.4.10). Plain-http endpoints (a loopback gateway) need none.
-    keyVar = keyVarForEndpoint(ep)
     const origin = originOf(destination)
     if (!keyVar) {
       clearTimeout(timer)
