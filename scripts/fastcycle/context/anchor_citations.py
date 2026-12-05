@@ -404,7 +404,9 @@ def index_generated_from(anchor_index_path):
     """The index's `generated_from` block as {"source": path|None, "source_sha256": hex|None}."""
     found = {"source": None, "source_sha256": None}
     text, err = _read_text_strict(anchor_index_path)
-    if text is None or err:  # not-an-error-site: load_live_anchor_ids already read this file strictly (E_INDEX_READ); an empty result here fails closed downstream (E_INDEX_NO_CONSTITUTION / E_INDEX_NO_SHA)
+    if err:  # not-an-error-site: load_live_anchor_ids already read this file strictly (E_INDEX_READ); an empty result here fails closed downstream (E_INDEX_NO_CONSTITUTION / E_INDEX_NO_SHA)
+        return found
+    if text is None:  # unreachable: `_read_text_strict` pairs (None, reason); fail closed if that ever changes
         return found
     inside = False
     for line in text.split("\n"):
@@ -580,9 +582,11 @@ def scan_commits(repo, item_id, live_ids, stats, as_of=None, tally=None):
             # R2-06 scope rescue: a conventional-commit scope that names ONLY this item
             # (`docs(ATM-277/§11.4.149): ... ATM-734 ...`) says which item its own anchors belong to.
             scope_m = _CONV_SCOPE_RE.match(subject)
-            scope_text = scope_m.group(1) if scope_m is not None else None
-            scope_ok = scope_text is not None and {i.upper() for i in (family_re.findall(scope_text) if family_re else [])} == {item_key}
-            if scope_ok and scope_text is not None and not subject_line_credited:
+            # Group 1 as a plain `str` ("" when the subject is not a conventional-commit
+            # scope), so the rescue below reads it without a second None test.
+            scope_text = scope_m.group(1) if scope_m is not None else ""
+            scope_ok = scope_m is not None and {i.upper() for i in (family_re.findall(scope_text) if family_re else [])} == {item_key}
+            if scope_ok and not subject_line_credited:
                 got = _anchors_in(scope_text, live_ids, tally)
                 citations.extend((anchor_id, "commit", sha) for anchor_id in got)
                 stats["scope_rescued"] += len(got)
@@ -744,11 +748,13 @@ def scan_closure_fixed_md(repo, item_id, live_ids, tally=None):
     if not os.path.lexists(path):
         return []
     text, err = _read_text_strict(path)
-    # `_read_text_strict` returns (text, None) or (None, reason): test BOTH halves so
-    # the narrowing to `str` here is provable, and a reader that ever returned
-    # (None, None) would still raise instead of reaching `.split()`.
-    if text is None or err:
+    if err:
         raise SourceError(_site("E_FIXED_READ", f"cannot read {err}"))
+    # `_read_text_strict` pairs (text, None) with (None, reason), so `text` is not None
+    # here; guard it anyway so a reader that ever broke that contract raises a named
+    # E_FIXED_READ instead of an AttributeError from the `.split()` below.
+    if text is None:
+        raise SourceError(_site("E_FIXED_READ", "the reader returned no text and no reason"))
     bracket_re = re.compile(rf"\[{re.escape(item_id)}\]", re.IGNORECASE)
     bare_re = re.compile(rf"^#{{2,3}}\s+{re.escape(item_id)}\b", re.IGNORECASE)
     sections = []

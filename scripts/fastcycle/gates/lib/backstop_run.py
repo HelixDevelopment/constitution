@@ -289,14 +289,19 @@ def run_direct(gates, change_id, out_path, jobs, host_guard_path):
 
     clamped_jobs, guard_reason = clamp_jobs(max(1, jobs), host_guard_path)
 
-    results = [None] * len(gates)
+    by_index: dict[int, dict] = {}
     with concurrent.futures.ThreadPoolExecutor(max_workers=clamped_jobs) as pool:
         futs = {
             pool.submit(run_gate, gid, script, evidence_dir): i
             for i, (gid, script) in enumerate(gates)
         }
         for fut in concurrent.futures.as_completed(futs):
-            results[futs[fut]] = fut.result()
+            by_index[futs[fut]] = fut.result()
+    # Every submitted gate must have produced a result: a short dict would otherwise be
+    # indexed into a `None` slot and fail later with an unnamed TypeError inside `sort`.
+    if len(by_index) != len(gates):
+        raise RuntimeError(f"backstop_run: internal error -- {len(by_index)} of {len(gates)} gates produced a result")
+    results = [by_index[i] for i in range(len(gates))]
     results.sort(key=lambda r: r["gate_id"])
 
     total = len(results)

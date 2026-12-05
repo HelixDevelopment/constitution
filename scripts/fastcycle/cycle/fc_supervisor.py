@@ -1499,6 +1499,8 @@ def _report_prepare_at(dfd, fc_common, out, schema, body_json, code):
     if not (0 <= code <= 255):
         return 4
     spec = importlib.util.spec_from_file_location("fc_common_for_report", fc_common)
+    if spec is None or spec.loader is None:
+        return 4
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
     body = mod.strict_loads(body_json)

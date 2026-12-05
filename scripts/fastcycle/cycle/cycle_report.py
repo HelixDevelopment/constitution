@@ -269,6 +269,8 @@ def _load_sibling(name, path):
     what = os.path.relpath(path, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
     try:
         spec = importlib.util.spec_from_file_location(name, path)
+        if spec is None or spec.loader is None:
+            raise ImportError(f"no import spec/loader for {name} at {path}")
         module = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(module)
     except Exception as exc:  # noqa: BLE001 -- FileNotFoundError, SyntaxError, a failing import inside it

@@ -1046,10 +1046,10 @@ def _sh_read_as_bash(path):
 
 def sh_census(path):
     text, gate = _sh_read_as_bash(path)
-    # Both halves of the reader's (text, []) | (None, problems) contract: a text that
-    # came back None is refused here, so the `split` below provably sees a `str`.
-    if text is None or gate:                              # fail-closed: nothing of the file is censused
+    if gate:                                              # fail-closed: nothing of the file is censused
         return [(os.path.basename(path), no, "<top>", "<file text>", "VIOLATION", why) for no, why in gate], set()
+    if text is None:                                      # unreachable: _sh_read_as_bash pairs (None, problems)
+        return [], set()
     raw_lines = text.split("\n")
     lines, ge_lines = _git_env_scrub_sh(raw_lines)
     cmds, funcs, extents = sh_commands(lines)
@@ -2365,6 +2365,10 @@ def main(argv):
         print("| file | line | function | operation | verdict | reason |")
         print("|---|---|---|---|---|---|")
         for r in rows:
+            # A row's reason cell is None for a row with no reason (the census emits
+            # non-VIOLATION rows too): normalise it to "" here so the escaping below
+            # reads a str, instead of `--markdown` raising AttributeError on such a row.
+            r = (r[0], r[1], r[2], r[3], r[4], r[5] or "")
             cell = r[5].replace("|", "\\|")
             print(f"| {r[0]} | {int(r[1])} | `{r[2]}` | `{r[3]}` | {r[4]} | {cell} |")
     else:

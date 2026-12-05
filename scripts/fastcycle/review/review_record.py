@@ -1211,6 +1211,11 @@ def cmd_record(a):
         if err:
             print(f"review_record: --verdict-file {err}", file=sys.stderr)
             return 2
+        # `_validated_binding` pairs (binding, None) with (None, reason): fail closed on a
+        # None binding too, so every `binding[...]` below provably reads a mapping.
+        if binding is None:
+            print("review_record: --verdict-file produced no binding and no reason", file=sys.stderr)
+            return 2
         b_changes = batch.get("changes")
         # guard: G-R-BATCH-CHANGES-OK
         b_ok_changes = (isinstance(b_changes, list) and all(isinstance(c, str) for c in b_changes)
@@ -1649,6 +1654,10 @@ def _admit_live(rec, path, records_root):
     # guard: G-A-BINDING-PRESENT
     if err:
         return None, f"verdict evidence {err}"
+    # `_validated_binding` pairs (binding, None) with (None, reason): fail closed on a
+    # None binding too, so every `binding[...]` below provably reads a mapping.
+    if binding is None:
+        return None, "verdict evidence produced no binding and no reason"
     actual_reviewer, err = _validated_reviewer(ev)
     # guard: G-A-REVIEWER-WELLFORMED
     if err:

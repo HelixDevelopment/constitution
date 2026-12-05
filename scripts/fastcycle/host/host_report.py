@@ -993,7 +993,10 @@ def cmd_cleanup(args):
         post_addr = content_address(backup_path)
     except OSError as exc:
         post_addr_error = f"{type(exc).__name__}: {exc}"
-    reverified = (post_addr is not None and post_addr == pre_addr == marker.get("content_address"))
+    # `marker` may be None (no readable backup marker): bind its recorded address once
+    # so a missing marker is an honest non-reverification, never an AttributeError.
+    marker_addr = marker.get("content_address") if marker is not None else None
+    reverified = (post_addr is not None and post_addr == pre_addr == marker_addr)
     action["executed"] = True
     action["backup_reverified"] = reverified
     if post_addr_error is not None:
@@ -1002,7 +1005,7 @@ def cmd_cleanup(args):
     if not reverified:
         print("host_report: cleanup executed but backup did NOT re-verify afterward "
               "(pre={} post={} recorded={}{})".format(
-                  pre_addr, post_addr, marker.get("content_address"),
+                  pre_addr, post_addr, marker_addr,
                   (f" error={post_addr_error}") if post_addr_error else ""),
               file=sys.stderr)
         return EXIT_FINDING
