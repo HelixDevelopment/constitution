@@ -1,0 +1,13 @@
+=== REAL DATA BLOCKER (measured 2026-12-04T23:08:31Z)
+decisions.jsonl: 208657 rows, 54M
+calibratable rows via the shared selector: 0
+rows carrying criteria:      0
+rows carrying state_text:    0
+rows carrying label_hint:    0
+distinct question values:    gate 
+calibration-samples.jsonl present: NO
+jev-thresholds.json present: NO
+
+=== CONTROL NEEDLE (§11.4.201(7)(b) / §11.4.273): the same selector on a stream that DOES carry the fields
+synthetic stream calibratable rows: 80  (needle present => the 0 above is a real absence, not a blind instrument)
+synthetic rows carrying criteria:   80

@@ -1,0 +1,4 @@
+jev-calibrate report (calibrated_at=1700000000 floor=0.90 min_sample=30 sample=50)
+  sampling: deterministic sorted-ts every-k-th; rows skipped as uncalibratable: 0 of 80
+  - gate: n=40 agreement=0.9500 recommended_threshold=0.9 promoted=true
+  - risky: n=40 agreement=0.5000 recommended_threshold=null promoted=false (no-confidence-bin-meets-floor (0.90))

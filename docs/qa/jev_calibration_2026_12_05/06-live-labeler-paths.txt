@@ -1,0 +1,9 @@
+=== LIVE LABELER AVAILABILITY (each path measured, names only, no key values)
+1 native claude alias:  UNAVAILABLE: login expired
+2 provider deepseek:    UNAVAILABLE: needs the ccr gateway (not built)
+3 provider xiaomi:      UNAVAILABLE: alias verification failed
+5 local chat model:     usable: qwen2.5:3b-instruct-q4_K_M
+4 openrouter chat:      UNAVAILABLE: 402 insufficient credits
+=> LIVE external-labeler leg: SKIPPED with recorded preconditions (§11.4.3): no independent chat model is reachable on this host.
+   The loop WIRING, promotion, floor, demotion and determinism are proven with the deterministic reference labeler
+   (§11.4.289(C)(2) gate-logic class). That proves the LOOP; it proves NOTHING about a real model's agreement.

@@ -1,0 +1,12 @@
+# managed-by: jev-calibrate-schedule.sh
+[Unit]
+Description=Jev recalibration when the constitution or the decision model changed (§11.4.285), host-load gated
+
+[Service]
+Type=oneshot
+Nice=19
+IOSchedulingClass=idle
+CPUSchedulingPolicy=idle
+CPUWeight=10
+TimeoutStartSec=3600
+ExecStart=/usr/bin/env bash @SELF_DIR@/jev-calibrate-schedule.sh --run stale

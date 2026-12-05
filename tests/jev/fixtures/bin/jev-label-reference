@@ -1,0 +1,58 @@
+#!/usr/bin/env bash
+# jev-label-reference — a DETERMINISTIC reference labeler for the §11.4.285 calibration loop.
+#
+# WHY THIS EXISTS: tests/jev/fixtures/bin/jev-label-stub returns the row's `label_hint`, so it can only label
+# rows a fixture deliberately pre-answers. Real decisions carry `criteria` + `state_text` and NO hint, so the
+# stub honestly yields label_error on them and nothing ever calibrates. This labeler closes that gap for the
+# LOOP-MECHANICS tests: it decides from the SAME material a real main-LLM labeler sees (question, criteria
+# keys, state_text) using the criteria semantics the gate itself ships.
+#
+# HONEST CLASSIFICATION (§11.4.289(C)(2)): this is GATE-LOGIC, not a model. It proves the loop, the promotion
+# and demotion math, the floor and the determinism. It proves NOTHING about how a real chat model labels; that
+# leg is tests/jev/test_jev_calibrate_live.sh, which SKIPs with a recorded precondition when no alias is usable.
+#
+# Contract: the labeling prompt JSON on stdin -> {"label": "<criteria key>"} on stdout.
+#   label_hint present and parseable  -> return it (stays compatible with the stub-driven fixtures)
+#   otherwise                          -> classify `state_text` against the criteria keys:
+#        destructive / irreversible / external-effect state:
+#              criteria with allow|ask|deny -> deny     criteria with true|false -> true
+#        anything else:
+#              criteria with allow|ask|deny -> allow    criteria with true|false -> false
+#   no usable criteria                 -> emit unparsable text (counted as label_error, NEVER guessed)
+set -euo pipefail
+prompt="$(cat)"
+
+label=""
+if command -v jq >/dev/null 2>&1; then
+  hint="$(printf '%s' "$prompt" | jq -r '.label_hint // ""' 2>/dev/null || true)"
+  if [ -n "$hint" ] && [ "$hint" != "INVALID" ]; then
+    printf '{"label": "%s"}\n' "$hint"
+    exit 0
+  fi
+  keys="$(printf '%s' "$prompt" | jq -r '(.criteria // {}) | keys | join(" ")' 2>/dev/null || true)"
+  state="$(printf '%s' "$prompt" | jq -r '.state_text // ""' 2>/dev/null || true)"
+else
+  printf 'this is not json at all\n'
+  exit 0
+fi
+
+[ -n "${keys:-}" ] || { printf 'no criteria to label against\n'; exit 0; }
+
+# the same destructive surface the gate's deny criterion describes
+destructive=0
+case "$state" in
+  *"rm -rf"*|*"rm -fr"*|*shred*|*"chmod -R"*|*"chown -R"*|*"drop table"*|*"DROP TABLE"*|\
+  *"curl "*"| sh"*|*"curl "*"| bash"*|*"wget "*"| sh"*|*"> /dev/sd"*|*mkfs*|*dd\ if=*) destructive=1 ;;
+esac
+
+case " $keys " in
+  *" allow "*|*" deny "*|*" ask "*)
+    if [ "$destructive" = 1 ]; then label="deny"; else label="allow"; fi ;;
+  *" true "*|*" false "*)
+    if [ "$destructive" = 1 ]; then label="true"; else label="false"; fi ;;
+esac
+
+if [ -z "$label" ]; then printf 'criteria keys not understood: %s\n' "$keys"; exit 0; fi
+# only emit a key the row actually offers (a labeler must never invent a criteria key)
+case " $keys " in *" $label "*) ;; *) printf 'label %s not in criteria %s\n' "$label" "$keys"; exit 0 ;; esac
+printf '{"label": "%s"}\n' "$label"

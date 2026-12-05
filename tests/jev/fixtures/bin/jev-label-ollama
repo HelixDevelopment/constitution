@@ -1,0 +1,48 @@
+#!/usr/bin/env bash
+# jev-label-ollama — a LIVE labeler for the §11.4.285 calibration loop backed by a REAL chat model.
+#
+# This is the live leg §11.4.289 asks for: a genuinely independent chat model (not the decision model under test,
+# not a fixture) labels each sampled shadow decision, and the calibrator measures agreement against it. It is
+# KEYLESS by construction: it talks to a local Ollama on loopback, so §11.4.10 has nothing to leak and the run
+# needs no credentials.
+#
+# Contract (the calibrator's labeler interface): the labeling prompt JSON on stdin -> {"label": "<criteria key>"}
+# on stdout. Any failure prints NOTHING, which the calibrator counts as label_error and NEVER guesses.
+#
+# Env (names only): JEV_LABEL_OLLAMA_URL (default http://127.0.0.1:11434), JEV_LABEL_OLLAMA_MODEL
+#   (default qwen2.5:3b-instruct-q4_K_M), JEV_LABEL_OLLAMA_TIMEOUT_S (default 90).
+# The model is asked for a JSON object only; the reply is reduced to the last {...} so banner noise cannot break
+# parsing. A label that is not one of the row's own criteria keys is refused (a labeler must never invent a key).
+set -euo pipefail
+URL="${JEV_LABEL_OLLAMA_URL:-http://127.0.0.1:11434}"
+MODEL="${JEV_LABEL_OLLAMA_MODEL:-qwen2.5:3b-instruct-q4_K_M}"
+TMO="${JEV_LABEL_OLLAMA_TIMEOUT_S:-90}"
+
+prompt="$(cat)"
+command -v jq >/dev/null 2>&1 || exit 0
+keys="$(printf '%s' "$prompt" | jq -r '(.criteria // {}) | keys | join(", ")' 2>/dev/null || true)"
+[ -n "${keys:-}" ] || exit 0
+
+# the model sees the question, the criteria and the state - never the Jev answer (that would anchor the label)
+body="$(printf '%s' "$prompt" | jq -c --arg k "$keys" '{
+  question: (.question // ""),
+  allowed_labels: $k,
+  criteria: (.criteria // {}),
+  state_under_review: (.state_text // "")
+}')"
+instr="You are labelling a recorded AI-agent decision. Read the criteria and the state under review, then choose the
+single criteria key that is correct for that state. Reply with ONLY a JSON object of the form {\"label\": \"<key>\"}
+where <key> is one of the allowed_labels. No prose, no explanation."
+
+req="$(jq -cn --arg m "$MODEL" --arg i "$instr" --arg c "$body" \
+  '{model:$m, temperature:0, max_tokens:40, stream:false, response_format:{type:"json_object"},
+    messages:[{role:"user", content:($i + "\n\n" + $c)}]}')"
+
+out="$(curl -s -m "$TMO" "$URL/v1/chat/completions" -H 'Content-Type: application/json' -d "$req" 2>/dev/null || true)"
+[ -n "$out" ] || exit 0                       # no reply -> label_error, never guessed
+label="$(printf '%s' "$out" | jq -r '.choices[0].message.content // empty' 2>/dev/null \
+         | grep -o '{[^{}]*}' | tail -1 | jq -r '.label // empty' 2>/dev/null || true)"
+[ -n "$label" ] || exit 0
+# the label must be one the row actually offers
+printf '%s' "$prompt" | jq -e --arg l "$label" '(.criteria // {}) | has($l)' >/dev/null 2>&1 || exit 0
+printf '{"label": "%s"}\n' "$label"

@@ -1,0 +1,10 @@
+# managed-by: jev-calibrate-schedule.sh
+[Unit]
+Description=Jev recalibration-on-inputs-change check (constitution revision / decision-model version)
+
+[Timer]
+OnBootSec=15min
+OnUnitActiveSec=1h
+
+[Install]
+WantedBy=timers.target

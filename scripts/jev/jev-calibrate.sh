@@ -115,6 +115,9 @@ command -v jq >/dev/null 2>&1 || { echo "jev-calibrate: jq is required (JSON par
 DECISIONS="$JEV_STATE_DIR/decisions.jsonl"
 SAMPLES="$JEV_STATE_DIR/calibration-samples.jsonl"
 STATUS="$JEV_STATE_DIR/jev-calibration-status.json"
+# §11.4.285: the identity of what this calibration was EARNED against (constitution revision + decision-model id).
+# Recorded in the status file so jev-calibrate-schedule.sh --run stale can force a recalibration when either moves.
+INPUTS_FP="$(jev_inputs_fingerprint)"
 INTERVAL_S="${JEV_CALIBRATE_INTERVAL_S:-86400}"; TRIGGER_N="${JEV_CALIBRATE_TRIGGER_N:-200}"
 case "$INTERVAL_S$TRIGGER_N" in ''|*[!0-9]*) echo "jev-calibrate: JEV_CALIBRATE_INTERVAL_S / JEV_CALIBRATE_TRIGGER_N must be integers" >&2; exit 2 ;; esac
 
@@ -125,10 +128,11 @@ write_status() {
   jq -cn --argjson now "$NOW" --arg result "$1" --argjson floor "$FLOOR" --argjson min "$MIN_SAMPLE" \
         --argjson total "$2" --argjson cal "$3" --argjson skip "$4" --argjson pt "$5" --arg dem "$6" \
         --argjson wm "$7" --argjson interval "$INTERVAL_S" --argjson trig "$TRIGGER_N" \
+        --arg fp "${INPUTS_FP:-unknown}" \
     '{version:1, last_run_ts:$now, result:$result, floor:$floor, min_sample:$min,
       rows:{total:$total, calibratable:$cal, skipped_uncalibratable:$skip}, per_type:$pt,
       demoted:($dem | split(" ") | map(select(length>0))), samples_watermark_ts:$wm,
-      next_due_ts:($now+$interval), trigger_n:$trig}' | jev_write_atomic "$STATUS"
+      next_due_ts:($now+$interval), trigger_n:$trig, inputs_fingerprint:$fp}' | jev_write_atomic "$STATUS"
   chmod 600 "$STATUS" 2>/dev/null || true
 }
 prev_wm() { jq -r '.samples_watermark_ts // 0' "$STATUS" 2>/dev/null || echo 0; }

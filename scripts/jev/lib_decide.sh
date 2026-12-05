@@ -100,6 +100,33 @@ jev_evidence_dir() { jev_abs "${JEV_EVIDENCE_DIR:-$(jev_state_dir)/evidence}"; }
 jev_detection_file() { jev_abs "${JEV_DETECTION_FILE:-$(jev_evidence_dir)/jev-detection.json}"; }
 jev_thresholds_candidates() { printf '%s\n' "$(jev_config_dir)/jev-thresholds.json" "$(jev_evidence_dir)/jev-thresholds.json"; }
 jev_decisions_file() { printf '%s/decisions.jsonl' "$(jev_state_dir)"; }
+
+# ---- jev_inputs_fingerprint: WHAT a calibration was earned against (§11.4.285) --------------------------------
+# §11.4.285 makes a constitution update and a decision-model version change TRIGGERS for recalibration: thresholds
+# tuned against one model build are not evidence about another, and a changed governance corpus can change what a
+# sampling/labelling pass means. This is the ONE definition of those inputs. jev-calibrate.sh RECORDS it in the
+# status file; jev-calibrate-schedule.sh --run stale compares the live value against the recorded one and forces a
+# run when they differ. An input that cannot be resolved is named honestly (`nogit` / `unknown`), never guessed, and
+# the fingerprint never carries key material (only a git sha and a model id).
+jev_constitution_sha() {
+  local d
+  d="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." 2>/dev/null && pwd)" || { printf 'nogit'; return 0; }
+  git -C "$d" rev-parse --short=12 HEAD 2>/dev/null || printf 'nogit'
+}
+jev_decision_model_id() {
+  local f m=""
+  f="$(jev_detection_file)"
+  if [ -s "$f" ] && command -v jq >/dev/null 2>&1; then
+    # prefer a QUALIFYING local decision model; fall back to any recorded model id
+    m="$(jq -r '[.endpoints[]? | select((.model // "") != "") | .model] | (.[0] // empty)' "$f" 2>/dev/null || true)"
+    [ -n "$m" ] || m="$(jq -r '.model // empty' "$f" 2>/dev/null || true)"
+  fi
+  [ -n "$m" ] || m="${JEV_MODEL:-}"
+  printf '%s' "${m:-unknown}"
+}
+jev_inputs_fingerprint() {
+  printf 'constitution=%s;decision_model=%s' "$(jev_constitution_sha)" "$(jev_decision_model_id)"
+}
 jev_bootstrap_home() { jev_abs "${JEV_BOOTSTRAP_HOME:-$(jev_home)/.local/share/helix}"; }
 jev_toolkit_dir() { jev_abs "${CLAUDE_TOOLKIT_DIR:-$(jev_bootstrap_home)/claude_toolkit}"; }
 jev_cma_share_dir() { printf '%s/.local/share/claude-multi-account' "$(jev_home)"; }
