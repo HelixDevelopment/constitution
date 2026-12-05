@@ -1,7 +1,7 @@
 # Step 1 — the post-install git hooks actually run
 
-**Revision:** 1
-**Last modified:** 2026-12-05T15:30:00Z
+**Revision:** 2
+**Last modified:** 2026-12-05T15:29:58Z
 
 Consumer: `/mnt/DATA1TB/projects/llm_catalog` (constitution at `submodules/constitution`, HEAD `52248269f22d`).
 All commands run in the consumer. Raw captures: `raw/01*.log`.

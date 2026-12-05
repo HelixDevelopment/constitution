@@ -1,7 +1,7 @@
 # Step 4 — the release engine refuses safely
 
-**Revision:** 1
-**Last modified:** 2026-12-05T15:33:00Z
+**Revision:** 2
+**Last modified:** 2026-12-05T15:29:59Z
 
 Raw captures: `raw/04*.log`. **`--yes` was never passed at any point.**
 

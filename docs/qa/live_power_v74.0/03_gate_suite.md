@@ -1,7 +1,7 @@
 # Step 3 — the gate suite runs in the consumer
 
-**Revision:** 1
-**Last modified:** 2026-12-05T15:32:00Z
+**Revision:** 2
+**Last modified:** 2026-12-05T15:29:59Z
 
 Raw captures: `raw/03*.log`. Every gate was invoked from the consumer's own constitution copy
 (`submodules/constitution/scripts/gates/`), with cwd = the consumer root.

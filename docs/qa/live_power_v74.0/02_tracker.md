@@ -1,7 +1,7 @@
 # Step 2 — the tracker works in the consumer
 
-**Revision:** 1
-**Last modified:** 2026-12-05T15:31:00Z
+**Revision:** 2
+**Last modified:** 2026-12-05T15:29:59Z
 
 Raw captures: `raw/02*.log`.
 

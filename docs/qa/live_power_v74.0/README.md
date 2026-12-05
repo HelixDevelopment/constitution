@@ -1,7 +1,7 @@
 # Live power-feature validation — v74.0, against a real consumer
 
-**Revision:** 1
-**Last modified:** 2026-12-05T15:38:00Z
+**Revision:** 2
+**Last modified:** 2026-12-05T15:30:01Z
 
 **Roadmap-Item:** CON-694 · **Branch:** `feat/live-power-v74-qa-evidence`
 

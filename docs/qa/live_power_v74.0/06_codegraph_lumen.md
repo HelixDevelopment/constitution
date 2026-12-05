@@ -1,7 +1,7 @@
 # Step 6 — CodeGraph / Lumen reachability in the consumer
 
-**Revision:** 1
-**Last modified:** 2026-12-05T15:35:00Z
+**Revision:** 2
+**Last modified:** 2026-12-05T15:30:00Z
 
 Raw captures: `raw/06*.log`, `raw/06b_mcp_tools_list.json`.
 

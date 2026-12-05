@@ -1,7 +1,7 @@
 # QA evidence — index
 
-**Revision:** 4
-**Last modified:** 2026-12-05T00:21:32Z
+**Revision:** 5
+**Last modified:** 2026-12-05T15:30:02Z
 
 Index of every Markdown document under `docs/qa/`. This file exists so that no document below is
 an orphan: `README.md` links a directory, and a directory link resolves to its `README.md`
@@ -10,10 +10,12 @@ H1, read from the file itself; nothing here is invented.
 
 Captured QA and review evidence: verification runs, review rounds, mutant tables and per-run logs.
 
-**324 documents.** (counting rule: `git ls-tree -r --name-only HEAD -- docs/qa | grep -c '\.md$'` — every
-`.md` under `docs/qa/`, including the per-directory `README.md` files; of these, 100 are such README.md
-files, leaving 215 content documents. Re-measured after this audit's addition, which is why the figure
-moved from the previously stated, unreproducible 300 — CON-653 / SC-16.)
+**332 documents.** (counting rule: `git ls-tree -r --name-only HEAD -- docs/qa | grep -c '\.md$'` — every
+`.md` under `docs/qa/`, including the per-directory `README.md` files; of these, 104 are such README.md
+files, leaving 228 content documents. Re-measured after the `live_power_v74.0/` addition (CON-694,
+which added 8 `.md` files); the 324 previously stated here measured 324 against the HEAD tree at
+`52248269f22d` and 100 README.md files — that README-count was itself 3 low, corrected to 104 here
+against the same rule.)
 
 - [Claim-vs-reality ledger (section 11.4.266)](claim_reality_ledger.md)
 - [Mandated-artefact audit, 2026-12-05 (section 11.4.227 — existence, wiring and freshness of every mandated artefact; CON-671)](mandated_artefact_audit_2026-12-05/AUDIT.md)
@@ -462,6 +464,17 @@ moved from the previously stated, unreproducible 300 — CON-653 / SC-16.)
 - [land_vehicle.sh round 6: shell startup and option channels (class C, R5-C)](land_vehicle_r6_2026_11_14/env_census.md)
 - [land_vehicle.sh round 6: own mutants](land_vehicle_r6_2026_11_14/mutant_table.md)
 - [land_vehicle.sh round 6: tracker-id newness (class B, R5-B, R5-A2, R5-A1)](land_vehicle_r6_2026_11_14/newness_census.md)
+
+## `live_power_v74.0/`
+
+- [**`live_power_v74.0/`** — Live power-feature validation against a real consumer (CON-694)](live_power_v74.0/README.md)
+- [Step 1 — the post-install git hooks actually run](live_power_v74.0/01_git_hooks.md)
+- [Step 2 — the tracker works in the consumer](live_power_v74.0/02_tracker.md)
+- [Step 3 — the gate suite runs in the consumer](live_power_v74.0/03_gate_suite.md)
+- [Step 4 — the release engine refuses safely](live_power_v74.0/04_release_dry_run.md)
+- [Step 5 — the destructive-path guard still protects](live_power_v74.0/05_destructive_path_guard.md)
+- [Step 6 — CodeGraph / Lumen reachability in the consumer](live_power_v74.0/06_codegraph_lumen.md)
+- [Step 7 — `update_constitution.sh --check` in the consumer](live_power_v74.0/07_update_check.md)
 
 ## `logo-2026-12-04/`
 

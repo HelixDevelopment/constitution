@@ -1,7 +1,7 @@
 # Step 5 — the destructive-path guard still protects (sandbox only)
 
-**Revision:** 1
-**Last modified:** 2026-12-05T15:34:00Z
+**Revision:** 2
+**Last modified:** 2026-12-05T15:30:00Z
 
 Raw captures: `raw/05*.log`. Library under test:
 `submodules/constitution/scripts/lib/safe_rm.sh`, sha256 `47458c7f…30947c72`.
