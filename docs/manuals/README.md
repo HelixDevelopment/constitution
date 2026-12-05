@@ -1,7 +1,7 @@
 # Manuals — index
 
-**Revision:** 3
-**Last modified:** 2026-12-04T22:17:37Z
+**Revision:** 4
+**Last modified:** 2026-12-05T01:06:29Z
 
 Index of every Markdown document under `docs/manuals/`. This file exists so that no document below is
 an orphan: `README.md` links a directory, and a directory link resolves to its `README.md`
@@ -10,7 +10,7 @@ H1, read from the file itself; nothing here is invented.
 
 Operator manuals for a specific subsystem.
 
-**33 documents.**
+**32 documents.**
 
 - [Badge Row Manual — `scripts/badges/`](badge_row_manual.md)
 - [CodeGraph Tooling Manual — `scripts/codegraph/`](codegraph_tooling_manual.md)
@@ -36,7 +36,6 @@ Operator manuals for a specific subsystem.
 - [Pull-Request Delivery Engine Manual — contract, phases, exit codes, reason codes, configuration](pr_delivery_engine_manual.md)
 - [Release Engine Manual — `scripts/release/` (eight phases, publishing reality, evidence)](release_engine_manual.md)
 - [Reporting Directives Manual — `scripts/reporting/` (`ISSUE`/`BUG`/`TASK` intake, config schema, exit codes)](reporting_directives_manual.md)
-- [README Badge Row Manual — `scripts/badges/`](badge_row_manual.md)
 - [Security Scanners Manual — trivy, gitleaks, hawkscan, zap orchestration](security_scanners_manual.md)
 - [Skill Activation Manual — `scripts/skill_activation/` (commands, manifest, claims, budget gate, exit codes)](skill_activation_manual.md)
 - [SonarQube registry authentication - Manual](sonarqube_registry_auth_manual.md)

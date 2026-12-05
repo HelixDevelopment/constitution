@@ -1,7 +1,7 @@
 # FAQ — index
 
-**Revision:** 3
-**Last modified:** 2026-12-04T22:17:37Z
+**Revision:** 4
+**Last modified:** 2026-12-05T01:03:59Z
 
 Index of every Markdown document under `docs/faq/`. This file exists so that no document below is an
 orphan: `README.md` links a directory, and a directory link resolves to its `README.md`
@@ -15,7 +15,7 @@ themselves cross-reference the pair.
 The whole `docs/` tree is mapped in [`../README.md`](../README.md) — the map that makes the document
 areas the root `README.md` does not link reachable.
 
-**32 documents.**
+**33 documents.**
 
 - [Badge Row FAQ — real questions about the computed README badges](badge_row_faq.md)
 - [CodeGraph Tooling FAQ](codegraph_tooling_faq.md)
@@ -49,3 +49,4 @@ areas the root `README.md` does not link reachable.
 - [Translation Pipeline FAQ — engine missing, exit 3 in article mode, `ERROR` from the reviewer, and why a green exit is not a translation](translation_pipeline_faq.md)
 - [Validation FAQ — questions real users ask about the verification harness](validation_faq.md)
 - [Workable-Item Tracker — FAQ](workable_items_faq.md)
+- [Work-data root and storage floor FAQ — why nothing stopped the disk filling, and why exit 3 is never a pass](work_data_and_storage_faq.md)

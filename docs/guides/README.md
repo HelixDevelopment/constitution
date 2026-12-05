@@ -1,7 +1,7 @@
 # Guides — index
 
-**Revision:** 2
-**Last modified:** 2026-12-04T21:12:30Z
+**Revision:** 5
+**Last modified:** 2026-12-05T01:07:33Z
 
 Index of every Markdown document under `docs/guides/`. This file exists so that no document below is
 an orphan: `README.md` links a directory, and a directory link resolves to its `README.md`
@@ -10,9 +10,10 @@ H1, read from the file itself; nothing here is invented.
 
 Operator and developer guides: task-oriented walkthroughs for a specific workflow.
 
-**42 documents.**
+**50 documents.**
 
 - [The /constitution command family](constitution_command_guide.md)
+- [Badge Row Guide — task by task](badge_row_guide.md)
 - [CodeGraph Tooling Guide — task by task](codegraph_tooling_guide.md)
 - [credscan User Guide - counts-only credential-shape ratchet](credscan_user_guide.md)
 - [Decisions Wizard Guide](decisions_wizard_guide.md)
@@ -20,7 +21,9 @@ Operator and developer guides: task-oriented walkthroughs for a specific workflo
 - [Dependency Manifest User Guide — `helix-deps.yaml` in every own-org repository](dependency_manifest_user_guide.md)
 - [Destructive-Path Safeguard — keep an empty variable from deleting a home directory](destructive_path_safeguard.md)
 - [Extensions Guide - installing and managing constitution extensions](extensions_guide.md)
+- [Feature Research Engine Guide — task by task](feature_research_engine_guide.md)
 - [Full-suite retest runner (§11.4.40)](full_suite_runner_guide.md)
+- [Governance Anchor Tooling Guide — task by task](governance_anchor_tooling_guide.md)
 - [Gate System Guide — task by task](gate_system_guide.md)
 - [Hooks Guide — getting a guard to allow your work, and knowing which one blocked you](hooks_guide.md)
 - [Installer User Guide - one-command install and update](installer_user_guide.md)
@@ -30,7 +33,7 @@ Operator and developer guides: task-oriented walkthroughs for a specific workflo
 - [Lumen Semantic Index — Task Guide](lumen_guide.md)
 - [Multi-forge release guide (scripts/forge/forge.sh)](multiforge_release_guide.md)
 - [Multitrack Ruler — Task Guide](multitrack_guide.md)
-- [Pull-Request Delivery Engine — operator guide (wiring, recovery)](pr_delivery_engine_guide.md)
+- [Pull-request delivery engine — operator guide](pr_delivery_engine_guide.md)
 - [Pull-Request Delivery Landing Guide](pr_delivery_landing_guide.md)
 - [Task guide — deliver a change as a pull request](pr_delivery_task_guide.md)
 - [Provisional verification lines - User Guide](provisional_verification_line_guide.md)
@@ -38,7 +41,7 @@ Operator and developer guides: task-oriented walkthroughs for a specific workflo
 - [Release publishing guide](release_publishing_guide.md)
 - [Releasing a project that incorporates the Constitution](releasing_a_project.md)
 - [Re-mint guide — `remint_ids.py`: land a vehicle's tracker changes, three-way](remint_ids_guide.md)
-- [Reporting Directives Guide — file one report and end up with a tracked, synced, evidenced item](reporting_directives_guide.md)
+- [Reporting Guide — file one report and end up with a tracked, synced, evidenced item](reporting_directives_guide.md)
 - [Security hardening scripts - branch protection, Actions inventory, history secret scan](security_hardening_scripts.md)
 - [Security Scanners Guide — task by task](security_scanners_guide.md)
 - [Setup Prompt Versioning Guide](setup_prompt_versioning_guide.md)
@@ -53,14 +56,10 @@ Operator and developer guides: task-oriented walkthroughs for a specific workflo
 - [Troubleshooting Guide - installer, updater, hooks, extensions](troubleshooting_guide.md)
 - [update.sh user guide — rebase-based recursive update of the constitution and all its submodules](update_script.md)
 - [Validation Guide — running the verification harness and proving it is not a bluff](validation_guide.md)
+- [Work-data root and storage floor — task guide](work_data_and_storage_guide.md)
 - [Workable-Item Tracker — Task Guide](workable_items_guide.md)
 
-- [llm-alias-health Guide — task by task](llm_alias_health_guide.md)
-- [Pull-request delivery engine — operator guide](pr_delivery_engine_guide.md)
-- [Security Scanners Guide — task by task](security_scanners_guide.md)
-- [Token Efficiency Guide — task by task](token_efficiency_guide.md)
-
-- [Agent extensions installer](agent_extensions_installer.md)
+- [Agent-extension installer — operator guide](agent_extensions_installer.md)
 ## `action_prefix_system/`
 
 - [Action-Prefix System — Diagrams](action_prefix_system/DIAGRAMS.md)
