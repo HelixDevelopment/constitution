@@ -367,7 +367,7 @@ def chk_surrogate_text_is_not_a_crash():
         r1, _ = _go("reconcile", f, db, c)
         r2, _ = _go("pull", f, db, c, "--write", "--out-dir", d)
         r3, _ = _go("apply", f, db, c, "--apply", "--out-dir", d)
-    except Exception:
+    except Exception:  # noqa: BLE001 — a crashing case is a FAIL below, never a crash that would fake a pass
         return False
     return r1 in (1, 2) and r2 == 0 and r3 in (0, 1, 2) and any(n.startswith("NEW--") for n in os.listdir(d)) and not any(n.endswith(".tmp") or ".tmp" in n for n in os.listdir(d))
 
@@ -527,7 +527,8 @@ def _run(fn):
     try:
         with contextlib.redirect_stderr(io.StringIO()):
             return bool(fn())
-    except Exception:                      # a crashing check is a failed check, never a pass
+    except Exception:                      # noqa: BLE001 — a crashing check is a failed check, never a pass
+        return False
         return False
 
 

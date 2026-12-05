@@ -118,7 +118,7 @@ def cmd_stage(rest, out_path, out, kw):
         try:
             try:
                 p = subprocess.run([a.workable_items_bin, "sync", "db-to-md", "--db", a.db, "--out-issues", os.path.join(d, "I.md"), "--out-fixed", os.path.join(d, "F.md")],
-                                   capture_output=True, text=True)
+                                   capture_output=True, text=True, check=False)
             except OSError as e:
                 print(f"stage {name}: cannot run workable-items ({type(e).__name__})", file=sys.stderr)
                 return 2
@@ -165,7 +165,7 @@ def cmd_run(args, out, kw):
     rc = 0
     for label, cmd in steps:
         try:
-            p = subprocess.run(cmd, capture_output=True, text=True)
+            p = subprocess.run(cmd, capture_output=True, text=True, check=False)
         except OSError as e:
             print(f"cannot determine: docs_chain could not run ({type(e).__name__})", file=out)
             return 2

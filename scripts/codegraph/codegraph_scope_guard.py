@@ -102,7 +102,7 @@ def node_bridge(args):
     node = os.environ.get("SCOPE_NODE") or shutil.which("node")
     if not node:
         raise GuardError("node not found on PATH")
-    p = subprocess.run([node, ENUM_JS] + args, capture_output=True, text=True)
+    p = subprocess.run([node, ENUM_JS] + args, capture_output=True, text=True, check=False)
     last = p.stdout.strip().splitlines()[-1] if p.stdout.strip() else ""
     try:
         j = json.loads(last)
@@ -315,7 +315,7 @@ def untracked_ignored_under(root, negations):
             out[pat] = "unmeasured_non_literal_pattern"
             continue
         p = subprocess.run(["git", "-C", root, "ls-files", "-z", "-o", "-i", "--exclude-standard", "--", pat.strip("/")],
-                           capture_output=True)
+                           capture_output=True, check=False)
         out[pat] = len([x for x in p.stdout.split(b"\0") if x]) if p.returncode == 0 else "git_error"
     return out
 
@@ -400,7 +400,7 @@ def main(argv=None):
             if (cfg2, block2) != (cfg_text, block):
                 report["violations"].append({"check": "render_nondeterministic"})
             a.dry_run_dir = dry_run_prepare(a, scope, cfg_text, block, cfg_name, root, d)
-        files, roots = evaluate(a, scope, d, cfg_name, cfg_text, block, dist, work, report)
+        _files, _roots = evaluate(a, scope, d, cfg_name, cfg_text, block, dist, work, report)
         if a.dry_run_dir:
             report["reinclude_untracked_ignored"] = untracked_ignored_under(root, list(scope.get("reinclude_negations") or []))
             if a.explain:

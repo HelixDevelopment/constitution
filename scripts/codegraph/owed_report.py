@@ -21,7 +21,11 @@ Definitions (all boundaries are exact, so a substring can never count — §11.4
                non-identifier characters
   guide        docs/scripts/<stem>.md (or <name>.md)
 """
-import argparse, json, os, re, sys
+import argparse
+import json
+import os
+import re
+import sys
 
 CODE_EXT = (".sh", ".py", ".js")
 TEST_EXT = (".sh", ".py", ".js", ".bats")

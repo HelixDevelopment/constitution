@@ -167,7 +167,7 @@ def sample(proj, prev, stall_min):
     alive = bool(cmd and "codegraph" in cmd)
     db = db_stats(proj)
     log = latest_log(proj)
-    prog, phase, log_mtime = log_progress(log)
+    prog, phase, _log_mtime = log_progress(log)
     io = proc_io(pid) if alive else {}
     cpu = thread_cpu(pid) if alive else {}
     cur = {"t": now, "pid": pid, "alive": alive, "db": db, "log": log, "phase": phase,

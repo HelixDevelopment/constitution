@@ -154,7 +154,7 @@ def effective_cmd(srv):
 
 def run(cmd, cwd=None, timeout=60, env=None):
     try:
-        p = subprocess.run(cmd, cwd=cwd, capture_output=True, text=True, timeout=timeout, env=env)
+        p = subprocess.run(cmd, cwd=cwd, capture_output=True, text=True, timeout=timeout, env=env, check=False)
         return p.returncode, p.stdout, p.stderr
     except subprocess.TimeoutExpired:
         return 124, "", f"timeout after {timeout}s"
@@ -231,7 +231,7 @@ def check_runner(cmd, project, heal, hlog):
     if not os.path.isfile(w):
         say("H3", "FAIL", f"wrapper path in .mcp.json does not exist: {w}")
         return "fail"
-    rc, so, se = run(["bash", w, "--dry-run"], cwd=project, timeout=300)
+    rc, _so, se = run(["bash", w, "--dry-run"], cwd=project, timeout=300)
     if rc == 0:
         say("H3", "PASS", "wrapper --dry-run resolves a receipt-valid read-only runner")
         return "ok"
@@ -605,7 +605,7 @@ def check_index(project):
         return
     try:
         c = sqlite3.connect(f"file:{db}?mode=ro", uri=True, timeout=5)
-        meta = dict((k, v) for k, v, *_ in c.execute("select key,value,updated_at from project_metadata"))
+        meta = {k: v for k, v, *_ in c.execute("select key,value,updated_at from project_metadata")}
         sv = c.execute("select max(version) from schema_versions").fetchone()[0]
         c.close()
     except sqlite3.Error as e:
@@ -616,8 +616,8 @@ def check_index(project):
         sys.path.insert(0, HERE)
         import fk_index_patch
         src = fk_index_patch.default_src()
-    except Exception:
-        pass
+    except Exception:  # noqa: BLE001 — any import/parse failure simply leaves the schema UNKNOWN below, never a guess
+        src = None
     cur = installed_schema(src) if src else None
     notes = ["index_state={}".format(meta.get("index_state")), "synthesis_pending={}".format(meta.get("synthesis_pending")),
              f"db schema v{sv}", f"installed schema v{cur}" if cur else "installed schema unknown"]

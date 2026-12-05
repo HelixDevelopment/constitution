@@ -52,7 +52,7 @@ import socket
 import time
 import urllib.error
 import urllib.request
-from typing import Protocol
+from typing import ClassVar, Protocol
 
 
 # CON-646: content-coding negotiation for this transport. urllib sends no
@@ -233,12 +233,14 @@ class HttpTransport:
 class Adapter:
     provider = "base"
     api_base = ""
-    default_headers = {"Accept": "application/json", "Content-Type": "application/json"}
+    default_headers: ClassVar[dict] = {"Accept": "application/json", "Content-Type": "application/json"}
     # unverified until proven by a live create + read-back; True only where documented AND proven. Read verbs may be proven by a read-only probe.
-    capabilities = {"can_list": False, "can_create": False, "can_update": False, "can_close": False, "can_reopen": False,
+    # Declared capability template per class, COPIED to every instance in __init__ and never mutated in
+    # place, so RUF012's shared-mutable hazard does not apply (subclasses below legitimately shadow it).
+    capabilities = {"can_list": False, "can_create": False, "can_update": False, "can_close": False, "can_reopen": False,  # noqa: RUF012 — copy-on-init template, never mutated in place
                     "can_label": False, "not_planned": False}
 
-    write_capabilities = {}   # declared, UNPROVEN write verbs: enabled only per host through `proven` (recorded live create + read-back)
+    write_capabilities: ClassVar[dict] = {}   # declared, UNPROVEN write verbs: enabled only per host through `proven` (recorded live create + read-back)
 
     def __init__(self, transport, api_base=None, proven=False):
         self.t, self.api_base = transport, (api_base or self.api_base).rstrip("/")

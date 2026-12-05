@@ -5,6 +5,8 @@ Auth is `Authorization: token <t>` (a Bearer header answers 403). Create and edi
 Labels are addressed by id on this host, so label writes are NOT used (can_label stays False). Every write verb stays UNCONFIRMED until a
 recorded live create + read-back lists the host in config/forge/issue_sync_proven.tsv
 `proven=True` is passed only by a caller holding it."""
+from typing import ClassVar
+
 from .base import Adapter, AdapterError
 
 _OPEN = ("OPEN", "IN_PROGRESS")
@@ -13,10 +15,10 @@ _OPEN = ("OPEN", "IN_PROGRESS")
 class GitFlic(Adapter):
     provider = "gitflic"
     api_base = "https://api.gitflic.ru"
-    default_headers = {"Accept": "application/json", "Content-Type": "application/json"}
+    default_headers: ClassVar[dict] = {"Accept": "application/json", "Content-Type": "application/json"}
     transport_auth = staticmethod(lambda t: {"Authorization": "token " + t})
-    capabilities = dict(Adapter.capabilities, can_list=True)       # list proven by a read-only probe; writes only through `proven`
-    write_capabilities = {"can_create": True, "can_update": True, "can_close": True, "can_reopen": True}   # not_planned stays False: CLOSED is not live-proven
+    capabilities = dict(Adapter.capabilities, can_list=True)       # noqa: RUF012 — copy-on-init template, never mutated in place
+    write_capabilities: ClassVar[dict] = {"can_create": True, "can_update": True, "can_close": True, "can_reopen": True}   # not_planned stays False: CLOSED is not live-proven
 
     @staticmethod
     def norm(j, owner, repo):
