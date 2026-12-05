@@ -307,6 +307,37 @@ if not analysed:
     sys.stderr.write("census parsed ZERO python files under %s\n" % scripts_dir)
     sys.exit(3)
 
+# ── PLANTED CONTROL, run through THIS classifier (§11.4.273 / §11.4.201(7)(b)) ──
+# The needle must share the certified query's LOAD-BEARING FEATURES, so this
+# feeds a known-unguarded and a known-guarded `open()` through the very same
+# Census/classify code path the real census uses. A probe that re-implemented the
+# match (the first draft did) proves nothing: it stayed green while the real
+# classifier was hollowed out — caught by this gate's own mutation test, case M10.
+_PROBE = '''
+def _needle_positive(p):
+    with open(p, "rb") as fh:
+        return fh.read()
+
+
+def _needle_negative(p):
+    try:
+        with open(p, "rb") as fh:
+            return fh.read()
+    except OSError:
+        return None
+'''
+_pc = Census()
+_pc.visit(ast.parse(_PROBE))
+_pos = [s for s in _pc.sites if s[2] is False]
+_neg = [s for s in _pc.sites if s[2] is True]
+if not (len(_pos) == 1 and _pos[0][1] == "open" and len(_neg) == 1 and _neg[0][1] == "open"):
+    sys.stderr.write(
+        "planted control probe did not resolve to exactly one unguarded and one "
+        "guarded open() (got pos=%r neg=%r); the classifier is blind and its count "
+        "means nothing\n" % (_pos, _neg)
+    )
+    sys.exit(4)
+
 unguarded = [s for s in sites if not s[3]]
 guarded = [s for s in sites if s[3]]
 
@@ -354,12 +385,20 @@ PY
 
 census_py "$root" "$tmp_dir"
 census_rc=$?
+if [ "$census_rc" -eq 4 ]; then
+    echo "${GATE}: BLIND — the planted control probe was NOT detected by the census classifier; the instrument is blind and its count means nothing (a clean tree and a blind census both print zero, §11.4.273 / §11.4.201(7)(b))" >&2
+    exit 2
+fi
 if [ "$census_rc" -ne 0 ]; then
     echo "${GATE}: BLIND — the AST census did not complete (rc=${census_rc}); no count can be trusted from a partial pass (§11.4.201(6))" >&2
     exit 2
 fi
 
-for f in total.txt guarded.txt pop.txt dirs.tsv; do
+# NOTE: dirs.tsv / kinds.tsv are deliberately NOT required to be non-empty — a
+# tree with ZERO unguarded calls legitimately produces neither, and treating that
+# as BLIND would be a §11.4.201(1) false-positive refusal against the cleanest
+# possible tree (caught by this gate's own mutation harness, case M1b).
+for f in total.txt guarded.txt pop.txt; do
     [ -s "${tmp_dir}/${f}" ] || { echo "${GATE}: BLIND — census produced no '${f}'; an empty instrument is the false-null this gate refuses" >&2; exit 2; }
 done
 
@@ -379,49 +418,10 @@ if [ -f "${root}/${needle_rel}" ] && grep -Fxq "$needle_rel" "${tmp_dir}/sighted
     needle_state="present"
 fi
 
-# C2 (DECISIVE, planted positive + planted negative): a known-unguarded call fed
-# through the SAME analyser MUST be reported unguarded, and a known-guarded call
-# MUST be reported guarded. This is what distinguishes "the tree is clean" from
-# "the census is blind" — no count of the real tree can do that on its own.
-probe_dir="${tmp_dir}/probe"
-mkdir -p "${probe_dir}"
-cat > "${probe_dir}/probe.py" <<'PYPROBE'
-def _needle_positive(p):
-    with open(p, "rb") as fh:
-        return fh.read()
-
-
-def _needle_negative(p):
-    try:
-        with open(p, "rb") as fh:
-            return fh.read()
-    except OSError:
-        return None
-PYPROBE
-python3 - "${probe_dir}/probe.py" <<'PY'
-import ast, sys
-src = open(sys.argv[1], "rb").read()
-tree = ast.parse(src)
-found = []
-for fn in ast.walk(tree):
-    if isinstance(fn, ast.FunctionDef):
-        sites = [n.lineno for n in ast.walk(fn)
-                 if isinstance(n, ast.Call) and isinstance(n.func, ast.Name) and n.func.id == "open"]
-        tried = any(isinstance(n, ast.Try) for n in ast.walk(fn))
-        found.append((fn.name, len(sites), tried))
-pos = [f for f in found if f[0] == "_needle_positive"]
-neg = [f for f in found if f[0] == "_needle_negative"]
-ok = (len(pos) == 1 and pos[0][1] == 1 and not pos[0][2]
-      and len(neg) == 1 and neg[0][1] == 1 and neg[0][2])
-if not ok:
-    print("PROBE_RESULT ok=False pos=%r neg=%r" % (pos, neg))
-sys.exit(0 if ok else 1)
-PY
-probe_rc=$?
-if [ "$probe_rc" -ne 0 ]; then
-    echo "${GATE}: BLIND — the planted control probe did not resolve to the expected unguarded/guarded pair; the instrument is blind and its count means nothing (a clean tree and a blind census both print zero)" >&2
-    exit 2
-fi
+# C2 (DECISIVE, planted positive + planted negative) runs INSIDE the census engine
+# above, through the real classifier, and BLINDs the gate when it fails. It is not
+# repeated here: a second, separately-written check would be a parallel
+# implementation that could pass while the census was hollowed out.
 
 # ── Baseline emission (seeding / regeneration) ─────────────────────────────
 measured_on="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
