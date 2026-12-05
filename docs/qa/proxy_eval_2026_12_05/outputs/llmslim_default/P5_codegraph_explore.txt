@@ -1,0 +1,621 @@
+**Exploration: how does the reporting directive engine parse actions**
+
+Found 136 symbols across 8 files.
+
+**Blast radius — what depends on these (update/verify before editing)**
+
+- `parse` (scripts/full_suite/run_full_suite.py:700) — 4 callers in `scripts/full_suite/run_full_suite.py`; tested via callers: `scripts/fastcycle/tests/fixtures/resume_revalidate/_pinned/handoff_pre_r6_fix.py`, `scripts/fastcycle/tests/fixtures/resume_revalidate/_pinned/handoff_pre_r4i1_fix.py` +5
+- `parse` (scripts/constitution_ext/wiring_ledger.py:903) — 1 caller in `scripts/constitution_ext/wiring_ledger.py`; no tests found within 3 caller hops
+- `report` (scripts/workable-items/remint_ids.py:1902) — 1 caller in `scripts/workable-items/remint_ids.py`; no tests found within 3 caller hops
+- `report` (docs/qa/tracker_intake_2026_11_12_v5/tools/range_scan.py:112) — 1 caller in `docs/qa/tracker_intake_2026_11_12_v5/tools/range_scan.py`; no tests found within 3 caller hops
+- `report` (docs/qa/tracker_intake_2026_11_12_v5/tools/leak_scan.py:134) — 1 caller in `docs/qa/tracker_intake_2026_11_12_v5/tools/leak_scan.py`; no tests found within 3 caller hops
+
+**Relationships**
+
+**calls:**
+- parse → lex
+- parse → parse_list
+- model → parse
+- interpret_file → parse
+- exec_argv → parse
+- cmdsub → parse
+- lex → add
+- lex → _expansion
+- lex → flush
+- lex → _skip_dq
+- ... and 140 more
+
+**instantiates:**
+- parse → P
+- lex → ShParseError
+- parse_list → _Bg
+- parse_list → ShParseError
+- run → Refused
+- run → Usage
+- run → Ledger
+- run → Refs
+- cmd_verify → Blind
+
+**references:**
+- lex → ASSIGN
+- lex → OPS2
+- run → READING
+- run → MUTATING
+- cmd_verify → same_text
+- cmd_verify → num
+- patterns → DASH
+- scan_text → READ_SET
+- scan_text → LIST_SET
+- main → SECRET
+- ... and 22 more
+
+**Source Code**
+
+> The code below is the **verbatim, current on-disk source** of these files — re-read from disk on this call and line-numbered, byte-for-byte identical to what the Read tool returns. It is NOT a summary, outline, or stale cache. Treat each block as a Read you have already performed: do not Read a file shown here.
+
+**`scripts/full_suite/run_full_suite.py`** — peek(calls), ShParseError(instantiates), parse_command(calls), run_list(calls), ShParseError(class), ASSIGN(variable), OPS2(variable), _match_close(function), _skip_dq(calls), _expansion(function), +30 more
+
+```python
+477	        return self.t[self.i] if self.i < len(self.t) else None
+478	
+479	    def word_is(self, tok, *vals):
+480	        return tok is not None and tok[0] == "W" and lit_text(tok[1]) in vals and \
+481	            all(sg[0] == "lit" and not sg[2] for sg in tok[1])
+482	
+483	    def skip_nl(self):
+484	        while self.peek() is not None and self.peek()[0] == "OP" and self.peek()[1] in ("\n", ";"):
+485	            self.i += 1
+486	
+487	    def expect_word(self, *vals):
+488	        self.skip_nl()
+489	        tok = self.peek()
+490	        if not self.word_is(tok, *vals):
+491	            raise ShParseError("expected %s, got %r" % ("/".join(vals), tok))
+492	        self.i += 1
+493	
+494	    def parse_list(self, stops):
+495	        items = []
+496	        while True:
+497	            self.skip_nl()
+498	            tok = self.peek()
+499	            if tok is None:
+500	                if stops:
+501	                    raise ShParseError("unexpected end of script (wanted %s)" % "/".join(sorted(stops)))
+502	                return items
+503	            if tok[0] == "W" and self.word_is(tok, *stops):
+504	                return items
+505	            if tok[0] == "OP" and tok[1] in stops:
+506	                return items
+507	            if tok[0] == "OP" and tok[1] in (")", ";;", ";&") and tok[1] not in stops:
+508	                raise ShParseError("unexpected %r" % tok[1])
+509	            items.append(self.parse_andor(stops))
+510	            tok = self.peek()
+511	            if tok is not None and tok[0] == "OP" and tok[1] in (";", "\n", "&"):
+512	                if tok[1] == "&":
+513	                    items[-1] = _Bg(items[-1])
+514	                self.i += 1
+515	
+516	    def parse_andor(self, stops):
+517	        parts = [(None, self.parse_pipeline(stops))]
+
+... (gap: parse_pipeline (scripts/full_suite/run_full_suite.py:528), trailing (scripts/full_suite/run_full_suite.py:541), parse_command (scripts/full_suite/run_full_suite.py:549)) ...
+
+697	        return ("simple", words, arrs, procs)
+698	
+699	
+700	def parse(text):
+701	    return P(lex(text)).parse_list(set())
+702	
+703	
+704	# ----------------------------------------------------------------------------- interpreter
+
+... (gap) ...
+
+1367	            return None
+1368	        raise ShParseError("unknown node %r" % k)
+1369	
+1370	    def interpret_file(self, rel, definite):
+1371	        with open(os.path.join(self.root, rel), errors="replace") as fh:  # io: not-gov (a python test's source, parsed)
+1372	            ast = parse(fh.read())
+1373	        self.depth += 1
+1374	        try:
+1375	            self.run_list(ast, definite)
+1376	        except _Stop as e:
+1377	            if e.kind not in ("exit", "return"):
+1378	                raise
+1379	        finally:
+1380	            self.depth -= 1
+1381	
+1382	
+1383	def _strip(b, op, pat):
+
+... (gap) ...
+
+1402	    return b
+1403	
+1404	
+1405	def model(root, rel, args):
+1406	    """Interpret `rel` (relative to `root`) with positional `args`; return the Model."""
+1407	    m = Model(root, rel, args)
+1408	    with open(m.script, errors="replace") as fh:  # io: not-gov (a runall script's source, parsed as shell)
+1409	        text = fh.read()
+1410	    if re.match(r"^#![^\n]*\s-[A-Za-z]*e", text):
+1411	        m.errexit = True
+1412	    ast = parse(text)
+1413	    try:
+1414	        m.run_list(ast, True)
+1415	    except _Stop:
+1416	        pass
+1417	    m.invoked.pop(rel, None)
+1418	    return m
+1419	
+1420	# =============================================================================== runner engine
+1421	import collections
+```
+
+**`docs/qa/tracker_intake_2026_11_14_v6/tools/leak_scan.py`** — LINT(variable), lint_kinds(calls), lint_kinds(function), SECRET(variable), identity(calls), identity(function), main(function), scan_line(calls), report(calls), db_values(calls), +7 more
+
+```python
+72	            ("user-name", re.compile(r"(?<![A-Za-z0-9])" + re.escape(user) + r"(?![A-Za-z0-9])"))]
+73	
+74	
+75	def scan_line(text, kinds):
+76	    for kind, rx in kinds:
+77	        for m in rx.finditer(text):
+78	            yield kind, m.group(0)
+79	
+80	
+81	def needles(ident):
+
+... (gap) ...
+
+93	        "auth-header": "Authorization: Basic " + "Zm9vOmJhcg==",
+94	    }
+95	    for kind, text in fake.items():
+96	        if kind.split("-json")[0] not in {k for k, _ in scan_line(text, SECRET)}:
+97	            return "the fake %s was not found" % kind
+98	    home = os.environ["HOME"].rstrip("/")
+99	    user = os.path.basename(home)
+100	    for kind, text in (("home-path", home + "/x"), ("home-fragment", "a-home-" + user + "-b"),
+101	                       ("user-name", "by " + user + ".")):
+102	        if kind not in {k for k, _ in scan_line(text, ident)}:
+103	            return "the %s needle was not found" % kind
+104	    if list(scan_line("a plain line with password and token words, no value", SECRET + ident)):
+105	        return "a plain line was reported"
+106	    return ""
+107	
+108	
+109	def show(kind, match):
+110	    if kind in ("home-path", "home-fragment", "user-name"):
+111	        return "kind=%s" % kind
+112	    return "kind=%s len=%d" % (kind, len(match))  # round-8 review N6: no character of the match
+113	
+114	
+115	def db_values(path):
+
+... (gap: main (docs/qa/tracker_intake_2026_11_14_v6/tools/leak_scan.py:130)) ...
+
+159	    hits = {"secret": 0, "identity": 0, "pre": 0}
+160	    binary = 0
+161	
+162	    def report(src, where, text, base_text=None):
+163	        seen = set()  # one hit per matched text: the lint's patterns overlap this file's own kinds
+164	        for kind, m in scan_line(text, kinds):
+165	            if m in seen:
+166	                continue
+167	            seen.add(m)
+168	            if base_text is not None and m in base_text:
+169	                hits["pre"] += 1
+170	                continue
+171	            hits["identity" if kind in ("home-path", "home-fragment", "user-name") else "secret"] += 1
+172	            print("HIT %s %s %s" % (src, where, show(kind, m)))
+173	
+174	    if a.diff:
+175	        try:
+```
+
+**`docs/qa/tracker_intake_2026_11_14_v7/tools/leak_scan.py`** — LINT(variable), lint_kinds(calls), lint_kinds(function), SECRET(variable), identity(calls), identity(function), main(function), scan_line(calls), report(calls), db_values(calls), +7 more
+
+```python
+74	            ("user-name", re.compile(r"(?<![A-Za-z0-9])" + re.escape(user) + r"(?![A-Za-z0-9])"))]
+75	
+76	
+77	def scan_line(text, kinds):
+78	    # read in the NFKC form, as the lint reads a surface (round 7, F1): a full-width colon or equals
+79	    # sign, or full-width letters, read as ASCII
+80	    text = unicodedata.normalize("NFKC", text)
+81	    for kind, rx in kinds:
+82	        for m in rx.finditer(text):
+83	            yield kind, m.group(0)
+84	
+85	
+86	def needles(ident):
+
+... (gap) ...
+
+98	        "auth-header": "Authorization: Basic " + "Zm9vOmJhcg==",
+99	    }
+100	    for kind, text in fake.items():
+101	        if kind.split("-json")[0] not in {k for k, _ in scan_line(text, SECRET)}:
+102	            return "the fake %s was not found" % kind
+103	    home = os.environ["HOME"].rstrip("/")
+104	    user = os.path.basename(home)
+105	    for kind, text in (("home-path", home + "/x"), ("home-fragment", "a-home-" + user + "-b"),
+106	                       ("user-name", "by " + user + ".")):
+107	        if kind not in {k for k, _ in scan_line(text, ident)}:
+108	            return "the %s needle was not found" % kind
+109	    # the full-width form of a fake assignment (U+FF1D for "="): found only when the line is read in NFKC
+110	    if "lint:password-assign-unquoted" not in {k for k, _ in scan_line("DB_PASS" + "WORD\uff1dfakevalue1", SECRET)}:
+111	        return "the full-width needle was not found"
+112	    if list(scan_line("a plain line with password and token words, no value", SECRET + ident)):
+113	        return "a plain line was reported"
+114	    return ""
+115	
+116	
+117	def show(kind, match):
+118	    if kind in ("home-path", "home-fragment", "user-name"):
+119	        return "kind=%s" % kind
+120	    return "kind=%s len=%d" % (kind, len(match))  # round-8 review N6: no character of the match
+121	
+122	
+123	def db_values(path):
+
+... (gap) ...
+
+145	    if not (a.diff or a.file or a.db):
+146	        ap.print_usage(sys.stderr)
+147	        return 2
+148	    ident = identity()
+149	    if ident is None:
+150	        print("control needle FAILED: $HOME gives no user name")
+151	        return 3
+
+... (gap) ...
+
+167	    hits = {"secret": 0, "identity": 0, "pre": 0}
+168	    binary = 0
+169	
+170	    def report(src, where, text, base_text=None):
+171	        seen = set()  # one hit per matched text: the lint's patterns overlap this file's own kinds
+172	        for kind, m in scan_line(text, kinds):
+173	            if m in seen:
+174	                continue
+175	            seen.add(m)
+176	            if base_text is not None and m in base_text:
+177	                hits["pre"] += 1
+178	                continue
+179	            hits["identity" if kind in ("home-path", "home-fragment", "user-name") else "secret"] += 1
+```
+
+**`docs/qa/tracker_intake_2026_11_12_v5/tools/leak_scan.py`** — SECRET(variable), identity(calls), identity(function), main(function), scan_line(calls), report(calls), db_values(calls), db_values(function), needles(calls), needles(function), +4 more
+
+```python
+54	            ("user-name", re.compile(r"(?<![A-Za-z0-9])" + re.escape(user) + r"(?![A-Za-z0-9])"))]
+55	
+56	
+57	def scan_line(text, kinds):
+58	    for kind, rx in kinds:
+59	        for m in rx.finditer(text):
+60	            yield kind, m.group(0)
+61	
+62	
+63	def needles(ident):
+
+... (gap) ...
+
+74	        "auth-header": "Authorization: Basic " + "Zm9vOmJhcg==",
+75	    }
+76	    for kind, text in fake.items():
+77	        if kind not in {k for k, _ in scan_line(text, SECRET)}:
+78	            return "the fake %s was not found" % kind
+79	    home = os.environ["HOME"].rstrip("/")
+80	    user = os.path.basename(home)
+81	    for kind, text in (("home-path", home + "/x"), ("home-fragment", "a-home-" + user + "-b"),
+82	                       ("user-name", "by " + user + ".")):
+83	        if kind not in {k for k, _ in scan_line(text, ident)}:
+84	            return "the %s needle was not found" % kind
+85	    if list(scan_line("a plain line with password and token words, no value", SECRET + ident)):
+86	        return "a plain line was reported"
+87	    return ""
+88	
+89	
+90	def show(kind, match):
+91	    if kind in ("home-path", "home-fragment", "user-name"):
+92	        return "kind=%s" % kind
+93	    return "kind=%s len=%d" % (kind, len(match))  # round-8 review N6: no character of the match
+94	
+95	
+96	def db_values(path):
+
+... (gap: main (docs/qa/tracker_intake_2026_11_12_v5/tools/leak_scan.py:111)) ...
+
+118	    if not (a.diff or a.file or a.db):
+119	        ap.print_usage(sys.stderr)
+120	        return 2
+121	    ident = identity()
+122	    if ident is None:
+123	        print("control needle FAILED: $HOME gives no user name")
+124	        return 3
+
+... (gap) ...
+
+131	    hits = {"secret": 0, "identity": 0, "pre": 0}
+132	    binary = 0
+133	
+134	    def report(src, where, text, base_text=None):
+135	        for kind, m in scan_line(text, kinds):
+136	            if base_text is not None and m in base_text:
+137	                hits["pre"] += 1
+138	                continue
+139	            hits["identity" if kind in ("home-path", "home-fragment", "user-name") else "secret"] += 1
+140	            print("HIT %s %s %s" % (src, where, show(kind, m)))
+141	
+142	    if a.diff:
+143	        try:
+```
+
+**`scripts/constitution_ext/wiring_ledger.py`** — calls(calls), clean(calls), Refused(instantiates), safe_rel(calls), Refused(class), Usage(class), Usage(instantiates), clean(function), safe_rel(function), json_nav(function), +36 more
+
+```python
+722	        for r in self.load() if os.path.lexists(self.led) else []:
+723	            if r["id"] not in backed and r["kind"] == "symlink":
+724	                try:
+725	                    if self.classify_row(r, local) == "ours":
+726	                        ours_new[r["path"]] = r
+727	                except Refused:
+728	                    pass
+
+... (gap) ...
+
+900	
+901	
+902	# ── CLI ──────────────────────────────────────────────────────────────────────
+903	def parse(argv):
+904	    o = {"only": [], "path": []}
+905	    pos = []
+906	    i = 0
+907	    multi = ("only", "path")
+908	    while i < len(argv):
+909	        a = argv[i]
+910	        if a.startswith("--"):
+911	            k = a[2:].replace("-", "_")
+912	            if i + 1 >= len(argv):
+913	                raise SystemExit(usage("option %s needs a value" % a))
+914	            v = argv[i + 1]
+915	            if k in multi:
+916	                o[k].append(v)
+917	            else:
+918	                o[k] = v
+919	            i += 2
+920	        else:
+921	            pos.append(a)
+922	            i += 1
+923	    return o, pos
+924	
+925	
+926	def usage(msg):
+927	    sys.stderr.write("wiring_ledger.py: %s\n(see the module docstring for the command list)\n" % msg)
+928	    return 2
+929	
+930	
+931	MUTATING = ("record", "forget", "rebind", "adopt", "backup", "rollback")
+932	READING = ("status", "inventory", "check", "classify")   # SHARED project-dir lock: never read mid-write
+933	
+934	
+935	def main(argv):
+936	    o, pos = parse(argv)
+937	    if len(pos) < 1 or "project" not in o or "root" not in o:
+938	        return usage("need --project, --root and a command")
+939	    cmd = pos[0]
+940	    try:
+941	        out = run(cmd, o, pos[1:])
+942	    except Refused as ex:
+943	        sys.stderr.write("refused: %s\n" % clean(ex))
+944	        return 3
+945	    except Usage as ex:
+946	        return usage(clean(ex))
+947	    except (OSError, ValueError) as ex:                  # includes UnicodeError; never a traceback
+948	        sys.stderr.write("refused: %s\n" % clean(getattr(ex, "strerror", None) or ex))
+949	        return 3
+950	    if out is None:
+951	        return usage("unknown command %r" % clean(cmd))
+952	    sys.stdout.write(json.dumps(out, indent=1, sort_keys=True) + "\n")
+953	    if cmd == "check" and not out.get("ok"):  # RULE:W-check-rc
+954	        return 1
+955	    return 0
+956	
+957	
+958	def run(cmd, o, rest):
+```
+
+**`docs/qa/tracker_intake_2026_11_15_v8/tools/leak_scan.py`** — value_ok(calls), clean(calls), db_values(calls), clean(function), unescape(calls), unescape(function), WORD(variable), FILLER(variable), QUOTED(variable), DELIM(variable), +24 more
+
+```python
+65	            except ValueError:
+66	                return s
+67	        return {"n": "\n", "t": "\t", "r": "\r"}.get(s[1], s[1])
+68	    return re.sub(r"\\u[0-9A-Fa-f]{4}|\\.", rep, t)
+69	
+70	
+71	def views(text):
+72	    base = clean(text)
+73	    out = [base]
+74	    for v in (unescape(base), urllib.parse.unquote(base), unescape(urllib.parse.unquote(base))):
+75	        v = clean(v)
+
+... (gap) ...
+
+141	PGPASS = re.compile(r"(?m)^[^:\s]+:(?:\d+|\*):[^:\s]+:[^:\s]+:(\S+)$")
+142	
+143	
+144	def scan_line(text):
+145	    seen = set()
+146	    for t in views(text):
+147	        found = []
+148	        for kind, rx in VENDOR:
+149	            found += [(kind, m.group(0)) for m in rx.finditer(t)]
+150	        for m in URL.finditer(t):
+151	            pw = m.group(2)
+152	            if len(pw) >= 6 and not pw.startswith(("$", "{")) and not re.fullmatch(r"(?i)x+|\*+|port", pw):
+153	                if not re.fullmatch(r"\d+/?.*", pw) or re.fullmatch(r"\d{6,}", pw):
+154	                    found.append(("url-cred", pw))
+155	        for m in SHORT_FLAG.finditer(t):
+156	            v = m.group(2)
+157	            if m.group(1) in ("-u", "--user"):
+158	                v = v.split(":", 1)[1] if ":" in v else ""
+159	            if value_ok(v):
+160	                found.append(("short-flag", v))
+161	        found += [("pgpass", m.group(1)) for m in PGPASS.finditer(t) if value_ok(m.group(1))]
+162	        found += list(window_hits(t))
+163	        for kind, s in found:
+164	            if (kind, s) not in seen:
+165	                seen.add((kind, s))
+166	                yield kind, s
+167	
+168	
+169	def identity():
+
+... (gap) ...
+
+176	            ("user-name", re.compile(r"(?<![A-Za-z0-9])" + re.escape(user) + r"(?![A-Za-z0-9])"))]
+177	
+178	
+179	def ident_hits(text, ident):
+180	    for kind, rx in ident:
+181	        for m in rx.finditer(text):
+182	            yield kind, m.group(0)
+183	
+184	
+185	def needles(ident):
+
+... (gap: db_values (docs/qa/tracker_intake_2026_11_15_v8/tools/leak_scan.py:216), main (docs/qa/tracker_intake_2026_11_15_v8/tools/leak_scan.py:231)) ...
+
+251	    hits = {"secret": 0, "identity": 0, "pre": 0}
+252	    binary = 0
+253	
+254	    def report(src, where, text, base_text=None):
+255	        seen = set()
+256	        for kind, m in list(scan_line(text)) + list(ident_hits(text, ident)):
+257	            if m in seen:
+258	                continue
+259	            seen.add(m)
+260	            if base_text is not None and m in base_text:
+261	                hits["pre"] += 1
+262	                continue
+263	            hits["identity" if kind in ("home-path", "home-fragment", "user-name") else "secret"] += 1
+264	            print("HIT %s %s kind=%s len=%d" % (src, where, kind, len(m)))
+265	
+266	    if a.diff:
+267	        try:
+```
+
+**`docs/qa/tracker_intake_2026_11_12_v5/tools/range_scan.py`** — scan_text(calls), DASH(variable), READ_SET(variable), LIST_SET(variable), patterns(calls), patterns(function), scan_text(function), selfcheck(calls), selfcheck(function), names_moved(calls), +8 more
+
+```python
+93	    return ""
+94	
+95	
+96	def names_moved(s, prefix, moved):
+97	    if moved is None:
+98	        return False
+99	    lo, hi = moved
+100	    return any(lo <= int(d) <= hi for d in re.findall(r"(?<![\w-])" + re.escape(prefix) + r"-([0-9]+)\b", s))
+101	
+102	
+103	def label(where, k, s):
+104	    """a hit with its location: `where: text` (an unlisted pair keeps its connector beside it)"""
+105	    return (s[0], "%s: %s" % (where, s[1])) if k == "unlisted" else "%s: %s" % (where, s)
+106	
+107	
+108	def hit_text(k, s):
+109	    return s[1] if k == "unlisted" else s
+110	
+111	
+112	def report(name, found, out, prefix, moved):
+113	    n = {k: len(v) for k, v in found.items()}
+114	    for k in list(found):
+115	        n[k + "_moved"] = sum(1 for s in found[k] if names_moved(hit_text(k, s).split(": ", 1)[-1], prefix, moved))
+116	    out.append("source %s: cross_line=%d unlisted_pairs=%d open_forms=%d cross_line_moved=%d "
+117	               "unlisted_pairs_moved=%d open_forms_moved=%d" % (
+118	                   name, n["cross_line"], n["unlisted"], n["open_forms"], n["cross_line_moved"],
+119	                   n["unlisted_moved"], n["open_forms_moved"]))
+120	    table = {}
+121	    for conn, s in found["unlisted"]:
+122	        hits, mv = table.get(conn, (0, 0))
+123	        table[conn] = (hits + 1, mv + (1 if names_moved(s.split(": ", 1)[-1], prefix, moved) else 0))
+124	    out.append("  connectors outside the read set: %d distinct (connector, hits, hits naming a moved id; top 25)"
+125	               % len(table))
+126	    for conn, (hits, mv) in sorted(table.items(), key=lambda x: (-x[1][0], x[0]))[:25]:
+127	        out.append("    %r %d %d" % (conn, hits, mv))
+128	    for k in ("cross_line", "open_forms", "unlisted"):
+129	        seen = {}
+130	        for s in found[k]:
+131	            if k == "unlisted" and re.search(r"\w", s[0]):
+132	                continue  # word connectors: the table above; listed in full only for signs
+133	            seen[hit_text(k, s)] = seen.get(hit_text(k, s), 0) + 1
+134	        mv = sorted(x for x in seen if names_moved(x.split(": ", 1)[-1], prefix, moved))
+135	        for s in mv[:15]:
+136	            out.append("  %s NAMES A MOVED ID x%d: %r" % ("sign_pair" if k == "unlisted" else k, seen[s], s))
+137	        if len(mv) > 15:
+138	            out.append("  %s NAMES A MOVED ID: %d more distinct hits not listed" % (
+139	                "sign_pair" if k == "unlisted" else k, len(mv) - 15))
+140	    return n
+141	
+142	
+143	def main(argv):
+```
+
+**`scripts/workable-items/remint_ids.py`** — norm(calls), land(calls), Blind(instantiates), v_foreign_numbers(calls), num(calls), same_text(calls), instantiates(instantiates), table_rows(calls), report(calls), fset_for(calls), +44 more
+
+```python
+1482	
+1483	def verify_needles():
+1484	    m = {"P-5": "P-21", "P-6": "P-22", "P-7": "P-23"}
+1485	    f = v_foreign_numbers(["Foreign ids (other tracker): P-6"], "P", [])
+1486	    cases = [
+1487	        ("P-5 and P-6", "P-21 and P-6", f, True),        # P-6 foreign stays
+1488	        ("P-5 and P-6", "P-21 and P-22", f, False),      # foreign re-pointed: must be caught (R3-2 needle)
+
+... (gap) ...
+
+1504	    cases2 = [("see P-5 to P-6", "see P-21 to P-30", ({0}, []), False)]  # moved ids that land apart
+1505	    for mm, cs in ((m, cases), (m2, cases2)):
+1506	        for want, got, fset, ok in cs:
+1507	            if (v_compare(want, got, mm, fset, "P") is None) != ok:
+1508	                return "needle %r -> %r expected %s" % (want, got, "match" if ok else "mismatch")
+1509	    return None
+1510	
+1511	
+1512	# verify's partition of the item columns into landing units; a column outside it would go uncompared
+1513	V_UNITS = (["atm_id"] + UPDATE_COLS + REFUSED_COLS + LIFECYCLE + [c for _, cols in BLOCKS for c in cols]
+1514	           + [c for n, _ in BLOCKS for c in STAMPS[n]] + ["body_md", "created_at", "last_modified"])
+1515	
+1516	
+1517	def cmd_verify(a):
+1518	    needle = verify_needles()
+1519	    if needle:
+1520	        raise Blind("verify control needle failed: %s" % needle)
+1521	    if sorted(V_UNITS) != sorted(ITEM_COLUMNS) or len(set(V_UNITS)) != len(V_UNITS):
+1522	        raise Blind("verify's landing units do not partition the item columns: %s" % sorted(set(V_UNITS) ^ set(ITEM_COLUMNS)))
+1523	    plan = load_plan(a.plan)
+
+... (gap) ...
+
+1899	        known.append("%s: lifecycle history rows vehicle %d, landed %d (history is not carried; M-14)" % (new, life_v, life_r))
+1900	
+1901	
+1902	def report(bad, known, n, mode):
+1903	    for k in known:
+1904	        print("KNOWN " + k)
+1905	    for b in bad:
+1906	        print("MISMATCH " + b)
+1907	    print("RESULT: %s mode=%s items=%d mismatches=%d known=%d" % ("PASS" if not bad else "FAIL", mode, n, len(bad), len(known)))
+1908	    return 1 if bad else 0
+1909	
+1910	
+1911	# ---------------------------------------------------------------- text files
+```
+
+
+---
+> **Verbatim source for 8 files is included above — treat it as already Read.** Some sections were trimmed for size; gap markers and file headers name what was elided. For those, or anything under "Not shown above", make ANOTHER codegraph_explore with those exact names instead of reading the files — it returns their source with line numbers.

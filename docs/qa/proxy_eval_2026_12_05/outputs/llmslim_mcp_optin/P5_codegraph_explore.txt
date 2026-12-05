@@ -1,0 +1,179 @@
+[LLMSlim shortened this tool output from 7,181 to about 2,523 tokens, keeping errors and the lines most related to the call. Run a narrower command to see more.]
+**Exploration: how does the reporting directive engine parse actions**
+Found 136 symbols across 8 files.
+... [19 lines omitted]
+**instantiates:**
+- parse → P
+- lex → ShParseError
+- parse_list → _Bg
+- parse_list → ShParseError
+- run → Refused
+- run → Usage
+... [16 lines omitted]
+> The code below is the **verbatim, current on-disk source** of these files — re-read from disk on this call and line-numbered, byte-for-byte identical to what the Read tool returns. It is NOT a summary, outline, or stale cache. Treat each block as a Read you have already performed: do not Read a file shown here.
+**`scripts/full_suite/run_full_suite.py`** — peek(calls), ShParseError(instantiates), parse_command(calls), run_list(calls), ShParseError(class), ASSIGN(variable), OPS2(variable), _match_close(function), _skip_dq(calls), _expansion(function), +30 more
+```python
+... [12 lines omitted]
+489	        tok = self.peek()
+490	        if not self.word_is(tok, *vals):
+491	            raise ShParseError("expected %s, got %r" % ("/".join(vals), tok))
+492	        self.i += 1
+493	
+... [5 lines omitted]
+499	            if tok is None:
+500	                if stops:
+501	                    raise ShParseError("unexpected end of script (wanted %s)" % "/".join(sorted(stops)))
+502	                return items
+503	            if tok[0] == "W" and self.word_is(tok, *stops):
+... [2 lines omitted]
+506	                return items
+507	            if tok[0] == "OP" and tok[1] in (")", ";;", ";&") and tok[1] not in stops:
+508	                raise ShParseError("unexpected %r" % tok[1])
+509	            items.append(self.parse_andor(stops))
+510	            tok = self.peek()
+... [17 lines omitted]
+1367	            return None
+1368	        raise ShParseError("unknown node %r" % k)
+1369	
+1370	    def interpret_file(self, rel, definite):
+1371	        with open(os.path.join(self.root, rel), errors="replace") as fh:  # io: not-gov (a python test's source, parsed)
+1372	            ast = parse(fh.read())
+1373	        self.depth += 1
+... [15 lines omitted]
+1406	    """Interpret `rel` (relative to `root`) with positional `args`; return the Model."""
+1407	    m = Model(root, rel, args)
+1408	    with open(m.script, errors="replace") as fh:  # io: not-gov (a runall script's source, parsed as shell)
+1409	        text = fh.read()
+1410	    if re.match(r"^#![^\n]*\s-[A-Za-z]*e", text):
+... [27 lines omitted]
+95	    for kind, text in fake.items():
+96	        if kind.split("-json")[0] not in {k for k, _ in scan_line(text, SECRET)}:
+97	            return "the fake %s was not found" % kind
+98	    home = os.environ["HOME"].rstrip("/")
+99	    user = os.path.basename(home)
+... [1 lines omitted]
+101	                       ("user-name", "by " + user + ".")):
+102	        if kind not in {k for k, _ in scan_line(text, ident)}:
+103	            return "the %s needle was not found" % kind
+104	    if list(scan_line("a plain line with password and token words, no value", SECRET + ident)):
+105	        return "a plain line was reported"
+... [47 lines omitted]
+100	    for kind, text in fake.items():
+101	        if kind.split("-json")[0] not in {k for k, _ in scan_line(text, SECRET)}:
+102	            return "the fake %s was not found" % kind
+103	    home = os.environ["HOME"].rstrip("/")
+104	    user = os.path.basename(home)
+... [1 lines omitted]
+106	                       ("user-name", "by " + user + ".")):
+107	        if kind not in {k for k, _ in scan_line(text, ident)}:
+108	            return "the %s needle was not found" % kind
+109	    # the full-width form of a fake assignment (U+FF1D for "="): found only when the line is read in NFKC
+110	    if "lint:password-assign-unquoted" not in {k for k, _ in scan_line("DB_PASS" + "WORD\uff1dfakevalue1", SECRET)}:
+111	        return "the full-width needle was not found"
+112	    if list(scan_line("a plain line with password and token words, no value", SECRET + ident)):
+113	        return "a plain line was reported"
+... [14 lines omitted]
+148	    ident = identity()
+149	    if ident is None:
+150	        print("control needle FAILED: $HOME gives no user name")
+151	        return 3
+... [30 lines omitted]
+76	    for kind, text in fake.items():
+77	        if kind not in {k for k, _ in scan_line(text, SECRET)}:
+78	            return "the fake %s was not found" % kind
+79	    home = os.environ["HOME"].rstrip("/")
+80	    user = os.path.basename(home)
+... [1 lines omitted]
+82	                       ("user-name", "by " + user + ".")):
+83	        if kind not in {k for k, _ in scan_line(text, ident)}:
+84	            return "the %s needle was not found" % kind
+85	    if list(scan_line("a plain line with password and token words, no value", SECRET + ident)):
+86	        return "a plain line was reported"
+... [14 lines omitted]
+121	    ident = identity()
+122	    if ident is None:
+123	        print("control needle FAILED: $HOME gives no user name")
+124	        return 3
+... [70 lines omitted]
+945	    except Usage as ex:
+946	        return usage(clean(ex))
+947	    except (OSError, ValueError) as ex:                  # includes UnicodeError; never a traceback
+948	        sys.stderr.write("refused: %s\n" % clean(getattr(ex, "strerror", None) or ex))
+949	        return 3
+950	    if out is None:
+... [10 lines omitted]
+```python
+65	            except ValueError:
+66	                return s
+67	        return {"n": "\n", "t": "\t", "r": "\r"}.get(s[1], s[1])
+... [67 lines omitted]
+```
+... [29 lines omitted]
+120	    table = {}
+... [4 lines omitted]
+125	               % len(table))
+... [2 lines omitted]
+128	    for k in ("cross_line", "open_forms", "unlisted"):
+129	        seen = {}
+130	        for s in found[k]:
+131	            if k == "unlisted" and re.search(r"\w", s[0]):
+132	                continue  # word connectors: the table above; listed in full only for signs
+133	            seen[hit_text(k, s)] = seen.get(hit_text(k, s), 0) + 1
+134	        mv = sorted(x for x in seen if names_moved(x.split(": ", 1)[-1], prefix, moved))
+135	        for s in mv[:15]:
+136	            out.append("  %s NAMES A MOVED ID x%d: %r" % ("sign_pair" if k == "unlisted" else k, seen[s], s))
+137	        if len(mv) > 15:
+138	            out.append("  %s NAMES A MOVED ID: %d more distinct hits not listed" % (
+139	                "sign_pair" if k == "unlisted" else k, len(mv) - 15))
+140	    return n
+141	
+142	
+143	def main(argv):
+```
+**`scripts/workable-items/remint_ids.py`** — norm(calls), land(calls), Blind(instantiates), v_foreign_numbers(calls), num(calls), same_text(calls), instantiates(instantiates), table_rows(calls), report(calls), fset_for(calls), +44 more
+```python
+1482	
+1483	def verify_needles():
+1484	    m = {"P-5": "P-21", "P-6": "P-22", "P-7": "P-23"}
+1485	    f = v_foreign_numbers(["Foreign ids (other tracker): P-6"], "P", [])
+1486	    cases = [
+1487	        ("P-5 and P-6", "P-21 and P-6", f, True),        # P-6 foreign stays
+1488	        ("P-5 and P-6", "P-21 and P-22", f, False),      # foreign re-pointed: must be caught (R3-2 needle)
+... (gap) ...
+1504	    cases2 = [("see P-5 to P-6", "see P-21 to P-30", ({0}, []), False)]  # moved ids that land apart
+1505	    for mm, cs in ((m, cases), (m2, cases2)):
+1506	        for want, got, fset, ok in cs:
+1507	            if (v_compare(want, got, mm, fset, "P") is None) != ok:
+1508	                return "needle %r -> %r expected %s" % (want, got, "match" if ok else "mismatch")
+1509	    return None
+1510	
+1511	
+1512	# verify's partition of the item columns into landing units; a column outside it would go uncompared
+1513	V_UNITS = (["atm_id"] + UPDATE_COLS + REFUSED_COLS + LIFECYCLE + [c for _, cols in BLOCKS for c in cols]
+1514	           + [c for n, _ in BLOCKS for c in STAMPS[n]] + ["body_md", "created_at", "last_modified"])
+1515	
+1516	
+1517	def cmd_verify(a):
+1518	    needle = verify_needles()
+1519	    if needle:
+1520	        raise Blind("verify control needle failed: %s" % needle)
+1521	    if sorted(V_UNITS) != sorted(ITEM_COLUMNS) or len(set(V_UNITS)) != len(V_UNITS):
+1522	        raise Blind("verify's landing units do not partition the item columns: %s" % sorted(set(V_UNITS) ^ set(ITEM_COLUMNS)))
+1523	    plan = load_plan(a.plan)
+... (gap) ...
+1899	        known.append("%s: lifecycle history rows vehicle %d, landed %d (history is not carried; M-14)" % (new, life_v, life_r))
+1900	
+1901	
+1902	def report(bad, known, n, mode):
+1903	    for k in known:
+1904	        print("KNOWN " + k)
+1905	    for b in bad:
+1906	        print("MISMATCH " + b)
+1907	    print("RESULT: %s mode=%s items=%d mismatches=%d known=%d" % ("PASS" if not bad else "FAIL", mode, n, len(bad), len(known)))
+1908	    return 1 if bad else 0
+1909	
+1910	
+1911	# ---------------------------------------------------------------- text files
+```
+---
+> **Verbatim source for 8 files is included above — treat it as already Read.** Some sections were trimmed for size; gap markers and file headers name what was elided. For those, or anything under "Not shown above", make ANOTHER codegraph_explore with those exact names instead of reading the files — it returns their source with line numbers.

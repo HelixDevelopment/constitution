@@ -1,0 +1,61 @@
+### RUN cm_badge_self_validated
+CM-BADGE-SELF-VALIDATED: OK badge-computer='/home/milosvasic/.cache/claude-tmp/pi-agent-da7b2465-a872-434-e1d31cbb/scripts/badges/compute_badges.sh' is executable
+CM-BADGE-SELF-VALIDATED: OK badge-computer source names fixture class 'golden-good'
+CM-BADGE-SELF-VALIDATED: OK badge-computer source names fixture class 'golden-bad'
+CM-BADGE-SELF-VALIDATED: OK badge-computer source names fixture class 'negative-control'
+CM-BADGE-SELF-VALIDATED: OK badge-computer '--selftest' exited 0
+CM-BADGE-SELF-VALIDATED: SUMMARY badge-computer=/home/milosvasic/.cache/claude-tmp/pi-agent-da7b2465-a872-434-e1d31cbb/scripts/badges/compute_badges.sh fail=0
+CM-BADGE-SELF-VALIDATED: PASS — badge-computer is executable, names all three fixture classes, and its selftest exits 0 (§11.4.259)
+### rc=0
+### RUN cm_control_needle_required
+CN-VERDICT	CNR-A0-EVALUATOR-PRESENT	PASS	the E4 control-needle evaluator is present and its API loaded: /home/milosvasic/.cache/claude-tmp/pi-agent-da7b2465-a872-434-e1d31cbb/scripts/gates/lib/control_needle.sh
+CN-VERDICT	CNR-A1-NEEDLED-ZERO-ACCEPTED	PASS	a zero certified by a hitting, class-matched needle is ACCEPTED as a real absence: SIGHTED needle_hits=4 query_class_match=true needle=control_needle_ABSENT|known-present
+CN-VERDICT	CNR-A2-UNNEEDLED-ZERO-REFUSED	PASS	a zero with no recorded hit count is REFUSED: BLIND needle_hits ABSENT — an absent hit count is never read as a hit
+CN-VERDICT	CNR-A3-BLIND-NEEDLE-DISTINCT	PASS	a needle that found nothing is REFUSED with a reason distinct from the absent-needle one: BLIND needle_hits=0 — the instrument did not find what it was told is present, so its zero for the query says NOTHING
+CN-VERDICT	CNR-A4-SAME-PATH-CLAUSE	PASS	FR-005's same-path clause holds in both directions: identical command certifies, different command does not
+CN-VERDICT	CNR-A5-WIRED-AT-SEAM	BLIND	the acceptance seam is unreadable at /home/milosvasic/.cache/claude-tmp/pi-agent-da7b2465-a872-434-e1d31cbb/scripts/lib/critical_blocker_gate.sh — the wiring question is UNDECIDED, and undecided is never reported as wired
+CN-SUMMARY	CM-CONTROL-NEEDLE-REQUIRED	PASS=5 FAIL=0 BLIND=1 SKIP=0
+### rc=1
+### RUN cm_codegraph_mcp_health
+HEALTH H1 FAIL no .mcp.json at /home/milosvasic/.cache/claude-tmp/pi-agent-da7b2465-a872-434-e1d31cbb/.mcp.json
+HEALTH H2 PASS installed 1.6.4 (/home/milosvasic/.local/bin/codegraph); no pin declared (WARN-free, but a pin makes drift a FAIL)
+HEALTH H4 PASS no lock / writer.pid / daemon.pid / daemon.sock present
+HEALTH H5 PASS WAL 0 MiB (warn >= 1024 MiB, fail >= 20 GiB), db 0.1 GiB
+HEALTH H6 PASS 0 daemon watchdog kill(s) in the last 24h
+HEALTH H6 PASS 0 kernel OOM kill(s) of a node/codegraph process in the last 24h
+HEALTH H7 WARN user-scope stock codegraph server(s) (spawn a writer + daemon, no read-only guarantee): /home/milosvasic/.claude.json [user/codegraph]: codegraph serve --mcp
+HEALTH H8 FAIL no declared server to round-trip
+HEALTH H9 PASS index_state=complete; synthesis_pending=0; db schema v16; installed schema v16
+SUMMARY fail=2 warn=1
+❌ CM-CODEGRAPH-MCP-HEALTH: FAIL
+### rc=1
+### RUN cm_constitution_index_fresh
+check: no drift
+CM-CONSTITUTION-INDEX-FRESH: PASS -- the index and groups match a fresh generation from Constitution.md
+### rc=0
+### RUN cm_helix_deps_manifest_present
+PASS	.	root	tracked, well-formed helix-deps.yaml
+BLIND	submodules/token_optimizer	leaf	own-org repository not checked out (git submodule update --init -- submodules/token_optimizer); cannot verify
+BLIND	submodules/session_orchestrator	leaf	own-org repository not checked out (git submodule update --init -- submodules/session_orchestrator); cannot verify
+BLIND	submodules/continuum	leaf	own-org repository not checked out (git submodule update --init -- submodules/continuum); cannot verify
+... [cdm: 18 lines elided] ...
+BLIND	submodules/design-toolkit	leaf	own-org repository not checked out (git submodule update --init -- submodules/design-toolkit); cannot verify
+BLIND	submodules/llmctl	leaf	own-org repository not checked out (git submodule update --init -- submodules/llmctl); cannot verify
+SKIP(third_party)	submodules/open_design	leaf	nexu-io/open-design is not in the own-org list; no manifest required
+BLIND	submodules/claude_toolkit	leaf	own-org repository not checked out (git submodule update --init -- submodules/claude_toolkit); cannot verify
+BLIND	submodules/containers	leaf	own-org repository not checked out (git submodule update --init -- submodules/containers); cannot verify
+SKIP(third_party)	submodules/superspec	leaf	WangX0111/superspec is not in the own-org list; no manifest required
+VERDICT: BLIND (pass=1 fail=0 blind=10 skip_third_party=17 known=0)
+⚠ CM-HELIX-DEPS-MANIFEST-PRESENT: BLIND (exit 2) — something could not be verified (see BLIND lines); this is not a PASS
+### rc=2
+### RUN cm_chain_integrity_detects_alteration
+CN-VERDICT	CHAIN-A0-VERIFIER-BUILDS	BLIND	verifier build rc=1, corpus generation rc=1 — nothing was executed. build: go: go.mod file not found in current directory or any parent directory; see 'go help modules'  gen: main.go:8:2: github.com/vasic-digital/continuum@v0.0.0 (replaced by /home/milosvasic/.cache/claude-tmp/pi-agent-da7b2465-a872-434-e1d31cbb/submodules/continuum): reading ../../pi-agent-da7b2465-a872-434-e1d31cbb/submodules/continuum/go.mod: open /home/milosvasic/.cache/claude-tmp/pi-agent-da7b2465-a872-434-e1d31cbb/submodules/continuum/go.mod: no such file or directory 
+CN-VERDICT	CHAIN-A1-MUTATION-DETECTED	BLIND	the verifier or corpus could not be produced, so no verdict was observed
+CN-VERDICT	CHAIN-A2-DELETION-DETECTED	BLIND	the verifier or corpus could not be produced, so no verdict was observed
+CN-VERDICT	CHAIN-A3-REORDER-DETECTED	BLIND	the verifier or corpus could not be produced, so no verdict was observed
+CN-VERDICT	CHAIN-A4-UNWALKABLE-REFUSES	BLIND	the verifier or corpus could not be produced, so no verdict was observed
+CN-VERDICT	CHAIN-A5-ABSENT-STORE-REFUSES	BLIND	the verifier or corpus could not be produced, so no verdict was observed
+CN-VERDICT	CHAIN-A6-HEALTHY-PASSES	BLIND	the verifier or corpus could not be produced, so no verdict was observed
+CN-VERDICT	CHAIN-A7-DOCUMENTED-LIMITS-PASS-CHAIN-ALONE	BLIND	the verifier or corpus could not be produced, so no verdict was observed
+CN-SUMMARY	CM-CHAIN-INTEGRITY-DETECTS-ALTERATION	PASS=0 FAIL=0 BLIND=8 SKIP=0
+### rc=1

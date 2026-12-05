@@ -1,0 +1,230 @@
+{
+  "table": [
+    {
+      "payload": "P1 gate run log",
+      "file": "P1_gate_run.log",
+      "producer_tool": "Bash",
+      "orig_tokens": 2483,
+      "tokan_tokens": 1911,
+      "tokan_save_pct": 23.0,
+      "tokan_lossless": "4/4",
+      "tokan_probes": {
+        "all rc markers": {
+          "ok": true,
+          "note": "6/6 rc markers"
+        },
+        "all SUMMARY lines": {
+          "ok": true,
+          "note": "4/4 SUMMARY lines"
+        },
+        "all FAIL lines": {
+          "ok": true,
+          "note": "6/6 FAIL lines"
+        },
+        "line count recoverable": {
+          "ok": true,
+          "note": "count recoverable via an explicit marker"
+        }
+      },
+      "llmslim_tokens": 1034,
+      "llmslim_save_pct": 58.4,
+      "llmslim_lossless": "3/4",
+      "llmslim_probes": {
+        "all rc markers": {
+          "ok": false,
+          "note": "4/6 rc markers; lost e.g. ['### rc=0', '### rc=0']"
+        },
+        "all SUMMARY lines": {
+          "ok": true,
+          "note": "4/4 SUMMARY lines"
+        },
+        "all FAIL lines": {
+          "ok": true,
+          "note": "6/6 FAIL lines"
+        },
+        "line count recoverable": {
+          "ok": true,
+          "note": "count recoverable via an explicit marker"
+        }
+      },
+      "llmslim_action": "compressed 2483->1034t"
+    },
+    {
+      "payload": "P2 captured RED test log",
+      "file": "P2_red_test_log.txt",
+      "producer_tool": "Bash",
+      "orig_tokens": 2065,
+      "tokan_tokens": 831,
+      "tokan_save_pct": 59.8,
+      "tokan_lossless": "1/2",
+      "tokan_probes": {
+        "all failure lines": {
+          "ok": false,
+          "note": "9/28 failure lines; lost e.g. ['  FAIL submodule on branch: reason kept-on-branch:follow-pin (expected [True] got [False])', '  FAIL broken gitfile: exit 6 (expected [6] got [0])', '  FAIL broken gitfile: verdict BLIND (missing [RESULT: BLIND exit=6])']"
+        },
+        "line count recoverable": {
+          "ok": true,
+          "note": "count recoverable via an explicit marker"
+        }
+      },
+      "llmslim_tokens": 1027,
+      "llmslim_save_pct": 50.3,
+      "llmslim_lossless": "2/2",
+      "llmslim_probes": {
+        "all failure lines": {
+          "ok": true,
+          "note": "28/28 failure lines"
+        },
+        "line count recoverable": {
+          "ok": true,
+          "note": "count recoverable via an explicit marker"
+        }
+      },
+      "llmslim_action": "compressed 2065->1027t"
+    },
+    {
+      "payload": "P3 go-test verdict log",
+      "file": "P3_gotest_verdicts.txt",
+      "producer_tool": "Bash",
+      "orig_tokens": 31244,
+      "tokan_tokens": 1839,
+      "tokan_save_pct": 94.1,
+      "tokan_lossless": "2/2",
+      "tokan_probes": {
+        "test names (first 80)": {
+          "ok": true,
+          "note": "80/80 test names"
+        },
+        "line count recoverable": {
+          "ok": true,
+          "note": "count recoverable via an explicit marker"
+        }
+      },
+      "llmslim_tokens": 10994,
+      "llmslim_save_pct": 64.8,
+      "llmslim_lossless": "2/2",
+      "llmslim_probes": {
+        "test names (first 80)": {
+          "ok": true,
+          "note": "80/80 test names"
+        },
+        "line count recoverable": {
+          "ok": true,
+          "note": "count recoverable via an explicit marker"
+        }
+      },
+      "llmslim_action": "compressed 31244->10994t"
+    },
+    {
+      "payload": "P4 findings ledger",
+      "file": "P4_findings_ledger.jsonl",
+      "producer_tool": "Read",
+      "orig_tokens": 101883,
+      "tokan_tokens": 5262,
+      "tokan_save_pct": 94.8,
+      "tokan_lossless": "1/2",
+      "tokan_probes": {
+        "all finding_ids": {
+          "ok": false,
+          "note": "60/1311 finding_ids; lost e.g. ['ZF-0041', 'ZF-0042', 'ZF-0043']"
+        },
+        "line count recoverable": {
+          "ok": true,
+          "note": "count recoverable via an explicit marker"
+        }
+      },
+      "llmslim_tokens": 101883,
+      "llmslim_save_pct": 0.0,
+      "llmslim_lossless": "2/2",
+      "llmslim_probes": {
+        "all finding_ids": {
+          "ok": true,
+          "note": "1311/1311 finding_ids"
+        },
+        "line count recoverable": {
+          "ok": true,
+          "note": "count recoverable"
+        }
+      },
+      "llmslim_action": "SKIPPED (tool not on the compressible list)"
+    },
+    {
+      "payload": "P5 CodeGraph explore",
+      "file": "P5_codegraph_explore.txt",
+      "producer_tool": "mcp__codegraph__codegraph_explore",
+      "orig_tokens": 7181,
+      "tokan_tokens": 741,
+      "tokan_save_pct": 89.7,
+      "tokan_lossless": "1/2",
+      "tokan_probes": {
+        "all symbols": {
+          "ok": null,
+          "note": "INVALID: extractor found 0 symbols"
+        },
+        "all paths": {
+          "ok": false,
+          "note": "8/11 paths; lost e.g. ['docs/qa/tracker_intake_2026_11_14_v6/tools/leak_scan.py', 'docs/qa/tracker_intake_2026_11_14_v7/tools/leak_scan.py', 'docs/qa/tracker_intake_2026_11_15_v8/tools/leak_scan.py']"
+        },
+        "Blast radius section": {
+          "ok": true,
+          "note": "present"
+        }
+      },
+      "llmslim_tokens": 7181,
+      "llmslim_save_pct": 0.0,
+      "llmslim_lossless": "2/2",
+      "llmslim_probes": {
+        "all symbols": {
+          "ok": null,
+          "note": "INVALID: extractor found 0 symbols"
+        },
+        "all paths": {
+          "ok": true,
+          "note": "11/11 paths"
+        },
+        "Blast radius section": {
+          "ok": true,
+          "note": "present"
+        }
+      },
+      "llmslim_action": "SKIPPED (tool not on the compressible list)"
+    },
+    {
+      "payload": "P6 source file read",
+      "file": "P6_source_read_db.go",
+      "producer_tool": "Read",
+      "orig_tokens": 15535,
+      "tokan_tokens": 510,
+      "tokan_save_pct": 96.7,
+      "tokan_lossless": "0/2",
+      "tokan_probes": {
+        "byte-identical": {
+          "ok": false,
+          "note": "DIFFERS 59468->1820 chars"
+        },
+        "line count identical": {
+          "ok": false,
+          "note": "61/1310 lines"
+        }
+      },
+      "llmslim_tokens": 15535,
+      "llmslim_save_pct": 0.0,
+      "llmslim_lossless": "2/2",
+      "llmslim_probes": {
+        "byte-identical": {
+          "ok": true,
+          "note": "byte-identical"
+        },
+        "line count identical": {
+          "ok": true,
+          "note": "1310/1310 lines"
+        }
+      },
+      "llmslim_action": "SKIPPED (tool not on the compressible list)"
+    }
+  ],
+  "tool_def_overhead": 7100,
+  "saved_llmslim": 22737,
+  "saved_tokan": 149297,
+  "p3_net_per_request": 13150
+}

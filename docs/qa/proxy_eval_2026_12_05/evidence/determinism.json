@@ -1,0 +1,164 @@
+{
+  "tokan|P1_gate_run.log": {
+    "identical": true,
+    "orig_tokens": 2483,
+    "tokens": [
+      1911,
+      1911,
+      1911
+    ]
+  },
+  "llmslim_default|P1_gate_run.log": {
+    "identical": true,
+    "orig_tokens": 2483,
+    "tokens": [
+      1034,
+      1034,
+      1034
+    ]
+  },
+  "llmslim_mcp_optin|P1_gate_run.log": {
+    "identical": true,
+    "orig_tokens": 2483,
+    "tokens": [
+      1034,
+      1034,
+      1034
+    ]
+  },
+  "tokan|P2_red_test_log.txt": {
+    "identical": true,
+    "orig_tokens": 2065,
+    "tokens": [
+      831,
+      831,
+      831
+    ]
+  },
+  "llmslim_default|P2_red_test_log.txt": {
+    "identical": true,
+    "orig_tokens": 2065,
+    "tokens": [
+      1027,
+      1027,
+      1027
+    ]
+  },
+  "llmslim_mcp_optin|P2_red_test_log.txt": {
+    "identical": true,
+    "orig_tokens": 2065,
+    "tokens": [
+      1027,
+      1027,
+      1027
+    ]
+  },
+  "tokan|P3_gotest_verdicts.txt": {
+    "identical": true,
+    "orig_tokens": 31244,
+    "tokens": [
+      1839,
+      1839,
+      1839
+    ]
+  },
+  "llmslim_default|P3_gotest_verdicts.txt": {
+    "identical": true,
+    "orig_tokens": 31244,
+    "tokens": [
+      10994,
+      10994,
+      10994
+    ]
+  },
+  "llmslim_mcp_optin|P3_gotest_verdicts.txt": {
+    "identical": true,
+    "orig_tokens": 31244,
+    "tokens": [
+      10994,
+      10994,
+      10994
+    ]
+  },
+  "tokan|P4_findings_ledger.jsonl": {
+    "identical": true,
+    "orig_tokens": 101883,
+    "tokens": [
+      5262,
+      5262,
+      5262
+    ]
+  },
+  "llmslim_default|P4_findings_ledger.jsonl": {
+    "identical": true,
+    "orig_tokens": 101883,
+    "tokens": [
+      101883,
+      101883,
+      101883
+    ]
+  },
+  "llmslim_mcp_optin|P4_findings_ledger.jsonl": {
+    "identical": true,
+    "orig_tokens": 101883,
+    "tokens": [
+      101883,
+      101883,
+      101883
+    ]
+  },
+  "tokan|P5_codegraph_explore.txt": {
+    "identical": true,
+    "orig_tokens": 7181,
+    "tokens": [
+      741,
+      741,
+      741
+    ]
+  },
+  "llmslim_default|P5_codegraph_explore.txt": {
+    "identical": true,
+    "orig_tokens": 7181,
+    "tokens": [
+      7181,
+      7181,
+      7181
+    ]
+  },
+  "llmslim_mcp_optin|P5_codegraph_explore.txt": {
+    "identical": true,
+    "orig_tokens": 7181,
+    "tokens": [
+      2564,
+      2564,
+      2564
+    ]
+  },
+  "tokan|P6_source_read_db.go": {
+    "identical": true,
+    "orig_tokens": 15535,
+    "tokens": [
+      510,
+      510,
+      510
+    ]
+  },
+  "llmslim_default|P6_source_read_db.go": {
+    "identical": true,
+    "orig_tokens": 15535,
+    "tokens": [
+      15535,
+      15535,
+      15535
+    ]
+  },
+  "llmslim_mcp_optin|P6_source_read_db.go": {
+    "identical": true,
+    "orig_tokens": 15535,
+    "tokens": [
+      15535,
+      15535,
+      15535
+    ]
+  }
+}

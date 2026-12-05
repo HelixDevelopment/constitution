@@ -1,0 +1,4 @@
+# transient proxy state produced by tools/cache_probe.py — never committed (§11.4.30)
+*.db
+*.sqlite
+*.sqlite-*

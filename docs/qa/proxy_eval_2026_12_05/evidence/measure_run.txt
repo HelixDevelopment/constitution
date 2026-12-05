@@ -1,0 +1,21 @@
+payload                    producer tool                           orig |   tokan   save lossless | llmslim   save lossless
+--------------------------------------------------------------------------------------------------------------------------------
+P1 gate run log            Bash                                    2483 |    1911  23.0% 4/     4 |    1034  58.4% 3/     4
+      LOST: all rc markers -> 4/6 rc markers; lost e.g. ['### rc=0', '### rc=0']
+P2 captured RED test log   Bash                                    2065 |     831  59.8% 1/     2 |    1027  50.3% 2/     2
+      LOST: all failure lines -> 9/28 failure lines; lost e.g. ['  FAIL submodule on branch: reason kept-on-branch:follow-pin (expected [True] got [False])', '  FAIL broken gitfile: exit 6 (expected [6] got [0])', '  FAIL broken gitfile: verdict BLIND (missing [RESULT: BLIND exit=6])']
+P3 go-test verdict log     Bash                                   31244 |    1839  94.1% 2/     2 |   10994  64.8% 2/     2
+P4 findings ledger         Read                                  101883 |    5262  94.8% 1/     2 |  101883   0.0% 2/     2
+      LOST: all finding_ids -> 60/1311 finding_ids; lost e.g. ['ZF-0041', 'ZF-0042', 'ZF-0043']
+P5 CodeGraph explore       mcp__codegraph__codegraph_explore       7181 |     741  89.7% 1/     2 |    7181   0.0% 2/     2
+      LOST: all paths -> 8/11 paths; lost e.g. ['docs/qa/tracker_intake_2026_11_14_v6/tools/leak_scan.py', 'docs/qa/tracker_intake_2026_11_14_v7/tools/leak_scan.py', 'docs/qa/tracker_intake_2026_11_15_v8/tools/leak_scan.py']
+P6 source file read        Read                                   15535 |     510  96.7% 0/     2 |   15535   0.0% 2/     2
+      LOST: byte-identical -> DIFFERS 59468->1820 chars
+      LOST: line count identical -> 61/1310 lines
+
+break-even vs the ~7100-token/request tool-definition overhead
+  tokens saved once across all 6 payloads: llmslim 22737, tokan 149297
+  one large build log kept compressed in history: +20250 saved/request => net +13150/request
+  a session with no Bash log at all:             -7100/request (LOSS)
+
+wrote evidence/table_final.json

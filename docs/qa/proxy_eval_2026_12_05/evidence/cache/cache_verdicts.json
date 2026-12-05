@@ -1,0 +1,38 @@
+{
+  "relay_control": {
+    "label": "CONTROL: no proxy (relay)",
+    "verdict": "PREFIX-STABLE",
+    "messages_compared": 3,
+    "turn1_prefix_tokens": 32326,
+    "turn2_prefix_tokens": 32326,
+    "first_differing_message_index": null,
+    "note": "byte-identical prefix"
+  },
+  "tokan": {
+    "label": "TOKAN proxy",
+    "verdict": "PREFIX-STABLE",
+    "messages_compared": 3,
+    "turn1_prefix_tokens": 32326,
+    "turn2_prefix_tokens": 32326,
+    "first_differing_message_index": null,
+    "note": "byte-identical prefix"
+  },
+  "llmslim_persistent": {
+    "label": "LLMSLIM (same persistent store)",
+    "verdict": "PREFIX-STABLE",
+    "messages_compared": 3,
+    "turn1_prefix_tokens": 11055,
+    "turn2_prefix_tokens": 11055,
+    "first_differing_message_index": null,
+    "note": "byte-identical prefix"
+  },
+  "llmslim_fresh_store": {
+    "label": "LLMSLIM (FRESH store on turn 2 = restart/wipe)",
+    "verdict": "PREFIX-STABLE",
+    "messages_compared": 3,
+    "turn1_prefix_tokens": 11055,
+    "turn2_prefix_tokens": 11055,
+    "first_differing_message_index": null,
+    "note": "byte-identical prefix"
+  }
+}
