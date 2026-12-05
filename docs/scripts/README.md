@@ -41,7 +41,7 @@ state.
 **Revision:** 10
 **Last modified:** 2026-12-05T06:00:00Z
 | Agent-stack posture (§11.4.252, CON-656) | 5 |
-| **Total guides indexed** | **432** |
+| **Total guides indexed** | **469** |
 
 Every guide under `docs/scripts/` is listed below; the audit script
 `scripts/testing/doc_reachability_report.py` is what verifies that no guide here is an orphan (§11.4.212).
@@ -1119,3 +1119,40 @@ and the divergence is reported as a finding rather than documented as normal.
 | [cm_scope_and_image_noworse_anchor_wired_mutation_test](cm_scope_and_image_noworse_anchor_wired_mutation_test.md) | §11.4.293 wiring with all seven closed-vocabulary values (three verdicts, four out-of-scope reasons) and both deferral rows. |
 | [cm_setup_prompt_latest_present_mutation_test](cm_setup_prompt_latest_present_mutation_test.md) | Numeric history ordering (TEN-PLUS), the LEGACY mention-vs-instruct distinction, the installer-agreeing fence rule, and a real-repo verdict printed at the end. |
 | [cm_state_fields_anchor_wired_mutation_test](cm_state_fields_anchor_wired_mutation_test.md) | §11.4.294 wiring: all nine transition rows, both six-value vocabularies, the item template and both skills. |
+| [cm_storage_floor_and_scratch_budget_mutation_test](cm_storage_floor_and_scratch_budget_mutation_test.md) | The stub-that-always-returns-0 case that a presence-only gate would still pass, plus eight reviewer mutants that all survived the previous gate. |
+| [cm_submodule_pin_not_downgraded_mutation_test](cm_submodule_pin_not_downgraded_mutation_test.md) | Eleven review rounds: parallel mutant jobs, MUT_ONLY for diagnosis only, date-skew jobs declared INCONCLUSIVE never killed, and a control-needled site table. |
+| [cm_subsystem_shortcuts_mutation_test](cm_subsystem_shortcuts_mutation_test.md) | M4 keeps the WIRING call present while neutering the lookup, so only a runtime check can catch it. |
+| [cm_sync_upstreams_ff_only_mutation_test](cm_sync_upstreams_ff_only_mutation_test.md) | The git choke point cannot be bypassed: verb classification, spawn containment, killpg guards, import aliasing, and REFUSE-ALL as its own control needle. |
+| [cm_test_mock_pid_explicit_int_mutation_test](cm_test_mock_pid_explicit_int_mutation_test.md) | The BOB-126 mock-pid shape must fail, the fix idiom must pass in both assignment forms, and a never-read pid must not be flagged. |
+| [cm_track_branch_label_mutation_test](cm_track_branch_label_mutation_test.md) | A format-only label hook must fail, because alias validation is what blocks a stale alias while a different one is live. |
+| [cm_unchallenged_capability_blocks_release_mutation_test](cm_unchallenged_capability_blocks_release_mutation_test.md) | The fingerprint cannot be borrowed from a neighbouring challenge's row or from an inert comment. |
+| [cm_unreferenced_gate_bound_or_retired_mutation_test](cm_unreferenced_gate_bound_or_retired_mutation_test.md) | A retirement citation is what stops delete-names-to-lower-the-count, proven by a source mutant that neutralises the check. |
+| [cm_upstream_parity_mutation_test](cm_upstream_parity_mutation_test.md) | BEHIND, DIVERGED, UNREACHABLE and empty must all stop being a pass, with L4/L5 separating a confirmed fault from cannot-determine. |
+| [cm_user_manual_per_component_mutation_test](cm_user_manual_per_component_mutation_test.md) | An honestly-tracked INCOMPLETE manual still fails, and a zero-byte manual is not a manual. |
+| [cm_version_increment_on_deploy_mutation_test](cm_version_increment_on_deploy_mutation_test.md) | The widest exit contract in the directory: gate verdicts PASS/FAIL/ERROR/UNDECLARED/SKIP on 0/1/2/3/4, plus the positional-digit carry grammar. |
+| [cm_zero_findings_audit_sweep_mutation_test](cm_zero_findings_audit_sweep_mutation_test.md) | Eleven sub-cases whose T11 records the gate's honest boundary: a class named only in a comment still counts as covering it. |
+| [cm_zero_findings_monotone_ratchet_mutation_test](cm_zero_findings_monotone_ratchet_mutation_test.md) | The invariant is <=, not <: a live count exactly equal to its ceiling must pass, and a deleted snapshot is a FAIL, never BLIND. |
+| [covenant_propagation_engine_compact_mutation_test](covenant_propagation_engine_compact_mutation_test.md) | Seven engine mutants (ME1-ME7) against the compact-index PASS path and the level-two block boundary, plus a negative control that must flip nothing. |
+| [covenant_propagation_suite_accounting_mutation_test](covenant_propagation_suite_accounting_mutation_test.md) | The archetypal two-mutation false PASS: RM1 alone is invisible, RM1+ME1 printed 0 non-zero with rc 0 while the engine self-test failed. |
+| [scanner_gate_false_positive_repairs_mutation_test](scanner_gate_false_positive_repairs_mutation_test.md) | Each repaired false positive is re-introduced in a private copy and the repair suite must fail, with an unmutated golden-TRUE control. |
+| [suite_verdict_set_check_mutation_test](suite_verdict_set_check_mutation_test.md) | A rule must not exist without a fixture and a mutant of its own, and the test fails when the checker grows a rule id the table does not list. |
+| [chain_control_needle](chain_control_needle.md) | The live control-needle layer: a null is not evidence until a class-matched needle proves the instrument could see, with the three measured anchoring/ERE-dialect/pipeline traps named. |
+| [control_needle](control_needle.md) | The recorded E4 control evaluator: cn_record verbatim versus cn_record_live deriving query_class_match, and an evaluate that prints SIGHTED or BLIND with rc 0 or 1. |
+| [covenant_propagation_engine](covenant_propagation_engine.md) | The single engine behind all 111 CM-COVENANT-114-N-PROPAGATION gates, with the 2026-12-05 measurement of the whole family (110 pass, one DIVERGENT). |
+| [covenant_propagation_mutation_engine](covenant_propagation_mutation_engine.md) | The shared §1.1 harness for those 111 gates, including the ANCHOR-BOUNDARY decoy that stops a substring matcher from scoring a meaningless zero. |
+| [dependency_register](dependency_register.md) | The three-axis register (verdict, capability_status, gap_mapping) and why a name match alone resolves AMBIGUOUS. |
+| [execution_record](execution_record.md) | The flight recorder for executed commands: digest before truncation, exit_status never defaulted, streams outside version control. |
+| [gate_mutation_harness](gate_mutation_harness.md) | The shared §1.1 driver: baseline, named flip, surgical guard, restore, and a sha256 proof the tracked file was never touched. |
+| [independence_tier](independence_tier.md) | Measures the tier ACHIEVED on this host, and refuses to report instance if its own /etc/passwd control needle cannot see. |
+| [instrument_trap_scan](instrument_trap_scan.md) | The five measured instrument-trap matchers, each a clean confident wrong answer that crashes nowhere, and deliberately no suppression knob. |
+| [pointer_carrier](pointer_carrier.md) | The fence-aware §11.4.35 pointer predicate that closed 48 false MISSING lines caused by two drifting inline copies. |
+| [seam_tier_table](seam_tier_table.md) | Exact-match seam-to-tier lookup and the deliberate asymmetry: an unknown floor fails closed, an unknown tier fails open. |
+| [shell_mutation_engine](shell_mutation_engine.md) | Original-work shell mutation engine whose sentinel mutant makes a zero earned, with the control-needled adoption check that justified building it. |
+| [wiring_sweep_precondition](wiring_sweep_precondition.md) | One predicate answering whether the sweep ran for the current tree state, and the scope boundary that refuses to stub the adopting gate. |
+| [cm_mermaid_renders_mutation_test](cm_mermaid_renders_mutation_test.md) | A Mermaid block that does not parse must be caught, because reachability and orphan checks read links and never renderability. |
+| [gate_env_census](gate_env_census.md) | The static census of ambient environment reads in gate scripts, covering indirect and aliased forms, and mutated by the gate's own M7-M12 so instrument blindness is observable. |
+| [nested_fence_detector](nested_fence_detector.md) | The promoted merge of two independently-authored fence audits that agreed on 0 findings over the same 18-file corpus, carrying four signatures including the character-mismatch class. |
+| [p_decide_oneway](p_decide_oneway.md) | A round-7 probe whose self-killing git wrapper makes the decide line fail one-way, showing that a missing back member exits 0 on a real downgrade. |
+| [p_graph_missing](p_graph_missing.md) | A commit-graph-shaped incomplete object store where git returns 1 instead of 128, so an undecidable history reads as a decision. |
+| [p_rv7_fresh](p_rv7_fresh.md) | Three gate members the suite never drove with a distinguishing input, including the trailing-space authoriser that the leading-space fixtures all miss. |
+| [p_safedir](p_safedir.md) | The safe.directory keep-list proven with git's own GIT_TEST_ASSUME_DIFFERENT_OWNER switch, so no second user is needed to build the shape. |
