@@ -1,0 +1,3 @@
+=== same DB, validate run from the CONSTITUTION root (control) ===
+validate: OK — 616 items, all invariants satisfied
+exit: 0

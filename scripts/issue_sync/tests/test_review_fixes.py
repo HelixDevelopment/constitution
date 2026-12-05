@@ -44,6 +44,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from typing import ClassVar
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", ".."))
 from issue_sync import cli, config, engine, mode, payload, redact, registry
@@ -181,7 +182,7 @@ class TestB2ApplyDecision(unittest.TestCase):
 
 
 class TestB3RoutingFailsClosed(unittest.TestCase):
-    PRIV = [("VSC-1", "Task", "Queued", "pub", "", "public item description here ok", None, None, "Issues"),
+    PRIV: ClassVar[list] = [("VSC-1", "Task", "Queued", "pub", "", "public item description here ok", None, None, "Issues"),
             ("WSP-1", "Task", "Queued", "priv", "", "private item description here ok", None, None, "Issues"),
             ("AII-1", "Task", "Queued", "priv2", "", "another private description ok", None, None, "Issues")]
     def titles(self, db):
@@ -267,7 +268,7 @@ class TestR3EmptyVerifyIsNotAPass(unittest.TestCase):
 
 class TestR4PrivateCorpusLive(unittest.TestCase):
     CORPUS = "the private roadmap says we will acquire the competitor in march after the board vote and then announce it"
-    ROW = [("A-1", "Bug", "Queued", "note we will acquire the competitor in march after the board vote ok", "", "d", None, None, "Issues")]
+    ROW: ClassVar[list] = [("A-1", "Bug", "Queued", "note we will acquire the competitor in march after the board vote ok", "", "d", None, None, "Issues")]
     def corpus(self):
         p = os.path.join(tempfile.mkdtemp(), "c.txt")
         Path(p).write_text(self.CORPUS, encoding="utf-8")
@@ -294,7 +295,7 @@ class TestR4PrivateCorpusLive(unittest.TestCase):
     def test_unreadable_or_empty_corpus_fails_closed(self):
         f = FakeGitHub()
         db = mkdb(self.ROW)
-        rc, out = go(base("plan", db, cfgfile(), "--private-corpus", "/nonexistent/c.txt"), f)
+        rc, _out = go(base("plan", db, cfgfile(), "--private-corpus", "/nonexistent/c.txt"), f)
         self.assertEqual((rc, f.calls), (2, []))
         e = os.path.join(tempfile.mkdtemp(), "e.txt")
         Path(e).write_text("short", encoding="utf-8")
@@ -336,7 +337,7 @@ class TestR5MalformedBody(unittest.TestCase):
     def test_2xx_with_non_json_body_is_adapter_error(self):
         class R:
             status = 201
-            headers = {}
+            headers: ClassVar[dict] = {}
             def read(self): return b"<html>gateway</html>"
             def __enter__(self): return self
             def __exit__(self, *a): return False
@@ -474,7 +475,7 @@ class TestGeneratedPublicSummary(unittest.TestCase):
     # Deliberately secret-shaped: this is the value the redactor must be seen to catch. Renaming it to
     # something innocuous would weaken the test that exists because a secret once leaked.
     SECRET_DESC = "UNIQUE-DB-DESCRIPTION-MARKER should never be mirrored anywhere in a tracker"
-    ROWS = [("A-1", "Bug", "Queued", "first title", "High", SECRET_DESC, "Q", "BODYTEXT-MARKER body", "Issues")]
+    ROWS: ClassVar[list] = [("A-1", "Bug", "Queued", "first title", "High", SECRET_DESC, "Q", "BODYTEXT-MARKER body", "Issues")]
     def test_db_description_and_body_are_never_sent(self):
         f = FakeGitHub()
         go(base("apply", mkdb(self.ROWS), applycfg(), "--apply"), f)

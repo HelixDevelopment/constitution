@@ -50,7 +50,7 @@ import fnmatch
 import hashlib
 import json
 import os
-import re
+import pathlib
 import sqlite3
 import sys
 import time
@@ -61,7 +61,7 @@ BULK_READ_BLOCKERS = {"init", "index", "sync"}    # a read is refused only while
 
 def argv_of(pid):
     try:
-        raw = open(f"/proc/{pid}/cmdline", "rb").read()
+        raw = pathlib.Path(f"/proc/{pid}/cmdline").read_bytes()
     except OSError:
         return None
     return [a.decode("utf-8", "replace") for a in raw.split(b"\0") if a != b""]
@@ -315,7 +315,7 @@ def cmd_verify(args):
 # ---------------------------------------------------------------- scope proof
 def load_baseline(path):
     rules = []
-    for ln in open(path, encoding="utf-8"):
+    for ln in pathlib.Path(path).read_text(encoding="utf-8").splitlines():
         ln = ln.strip()
         if not ln or ln.startswith("#"):
             continue
@@ -478,9 +478,9 @@ def cmd_receipt(args):
         return 2
     rdir, stock_ver = args
     try:
-        rc = json.load(open(os.path.join(rdir, "RUNNER_RECEIPT.json")))
+        rc = json.loads(pathlib.Path(rdir, "RUNNER_RECEIPT.json").read_text())
         dbjs = os.path.join(rdir, "lib", "dist", "db", "index.js")
-        sha = hashlib.sha256(open(dbjs, "rb").read()).hexdigest()
+        sha = hashlib.sha256(pathlib.Path(dbjs).read_bytes()).hexdigest()
     except (OSError, ValueError) as e:
         print(f"RECEIPT FAIL unreadable: {e}")
         return 1

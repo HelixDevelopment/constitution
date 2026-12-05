@@ -21,7 +21,11 @@ Definitions (all boundaries are exact, so a substring can never count — §11.4
                non-identifier characters
   guide        docs/scripts/<stem>.md (or <name>.md)
 """
-import argparse, json, os, re, sys
+import argparse
+import json
+import os
+import re
+import sys
 
 CODE_EXT = (".sh", ".py", ".js")
 TEST_EXT = (".sh", ".py", ".js", ".bats")
@@ -118,11 +122,11 @@ def main():
         print(json.dumps({"root": os.path.abspath(root), "tools": rows, "owed_count": len(owed_rows)}, indent=1, sort_keys=True))
     else:
         w = max(len(r["path"]) for r in rows)
-        print("%-*s  %-12s %-6s %-6s" % (w, "TOOL", "KIND", "TESTS", "GUIDE"))
+        print(f"{'TOOL':<{w}}  {'KIND':<12} {'TESTS':<6} {'GUIDE':<6}")
         for r in rows:
-            print("%-*s  %-12s %-6s %-6s%s" % (w, r["path"], r["kind"], "yes" if r["tested"] else "NO", "yes" if r["guide"] else "NO",
-                                             ("  OWED: " + ", ".join(r["owed"])) if r["owed"] else ""))
-        print("owed: %d of %d tool(s)" % (len(owed_rows), len(rows)))
+            print(f"{r['path']:<{w}}  {r['kind']:<12} {('yes' if r['tested'] else 'NO'):<6} {('yes' if r['guide'] else 'NO'):<6}"
+                  + (("  OWED: " + ", ".join(r["owed"])) if r["owed"] else ""))
+        print(f"owed: {len(owed_rows)} of {len(rows)} tool(s)")
     return 1 if (a.strict and owed_rows) else 0
 
 

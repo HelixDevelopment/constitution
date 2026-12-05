@@ -1,6 +1,42 @@
 # Changelog — HelixDevelopment/HelixConstitution
 
 
+#### PreToolUse guards are now REGISTERED, and the registration is proved to fire — 2026-12-05 (not a release): six shipped guards, wired to nothing, in a consumer with no settings file at all (CON-698)
+
+- **The defect (measured against the real consumer `/mnt/DATA1TB/projects/llm_catalog`):** `scripts/hooks/` ships six
+  PreToolUse guards — including §11.4.287's destructive-path guard, whose forensic anchor is a real `rm -rf "$HOME"`
+  that destroyed a home directory — and **no installer registered any of them**. The consumer had no
+  `.claude/settings.json` at all, so every guard was inert there. §11.4.287 names the failure in its own text:
+  *"The hook is shipped, not registered: it protects nothing until the operator registers it."*
+- **The fix (one new seam, no new gate names):** `install_agent_extensions.sh` gains a fourth axis, `hooks`
+  (`wire_hooks`), driven by two DATA files. `hooks.tsv` records each platform's hook mechanism and a verified verdict —
+  Claude Code `SUPPORTED`, Gemini/Qwen `UNVERIFIED` (documented, never exercised here → deliberately NOT wired),
+  Pi/OpenCode/Kilo/Codex/Crush/Aider `UNSUPPORTED` with the mechanism each actually has. `guard_hooks.tsv` records each
+  guard with the probe its registered command must refuse. The merge is done by the new
+  `agent_extensions/agent_ext_hooks_config.py`: entry ownership keyed by a marker inside the command, idempotent,
+  foreign hooks preserved AND re-verified after the write, atomic write with one backup per distinct content, and
+  `--remove` as a real rollback. Registered by default: `guard-destructive-paths.py`
+  (`Bash|Write|Edit|MultiEdit`, probe `rm -rf "$HOME"`) and `guard-forbidden-commands.sh` (`Bash`, probe
+  `git push --force origin main`). The four registry-dependent guards are declared but carry no probe, so `--guards all`
+  still refuses them — an unobservable block is not written.
+- **Registration is verified, never asserted:** after the merge the installer RUNS the registered command as the
+  platform would (`CLAUDE_PROJECT_DIR` set, project as cwd, PreToolUse payload on stdin), requires exit 2 **with the
+  guard's own reason** (a bare 2 is rejected: `python3: can't open file` also exits 2), then requires a benign command
+  to exit 0 (§11.4.201(1)). Anything else is reported `failed`.
+- **The proof:** `tests/extensions/test_guard_hooks_registration.sh` — 40 assertions in a fixture consumer whose
+  constitution sits at `<project>/submodules/constitution`: no settings file → setup registers both guards in the
+  portable `$CLAUDE_PROJECT_DIR` form → the class-P probe is refused with the guard's reason (and the same text inside a
+  Write payload) → a benign Bash and Write call are allowed → a second run is byte-identical with no extra backup → an
+  operator's `env`, `model`, `PostToolUse` and its own `PreToolUse` entry survive the merge and the guard still fires →
+  an unparsable settings file is refused and left untouched → a probe-less guard is refused with its reason → an
+  UNVERIFIED platform gets no file invented → `--dry-run` writes nothing → `--remove` rolls back. Paired §1.1
+  mutations (`..._mutation.sh`): 7 mutants (dead axis, no-op guard, misrouted command, refusal reported as success,
+  foreign entries discarded, idempotence removed, unverified platform wired) — **7/7 killed**, baseline green.
+- **Honest boundaries:** the live `claude` binary dispatch was NOT exercised — the attempt on the build host failed at
+  authentication (`this login reached its time limit`), so that verification is owed and operator-attended; nothing is
+  claimed about it. Pi/OpenCode hooks need an extension/plugin module, Gemini/Qwen need one verified probe: all four are
+  reported `unsupported`/`UNVERIFIED` with their reasons rather than being written as config that looks like protection.
+
 #### Fallback and error-handling proof — 2026-12-05 (not a release): two transport error identities were documented but unreachable, and the ranking guard had no test (CON-643)
 
 - **The defect (issue-sync transport):** `docs/scripts/base.md` promised that "after the retries are spent the error

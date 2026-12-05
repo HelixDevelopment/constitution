@@ -47,6 +47,7 @@ import argparse
 import glob
 import json
 import os
+import pathlib
 import re
 import sqlite3
 import sys
@@ -88,7 +89,7 @@ def real_cmdline(pid):
 def proc_io(pid):
     d = {}
     try:
-        for ln in open(f"/proc/{pid}/io"):
+        for ln in pathlib.Path(f"/proc/{pid}/io").read_text().splitlines():
             k, v = ln.split(":")
             d[k.strip()] = int(v)
     except OSError:
@@ -101,7 +102,7 @@ def thread_cpu(pid):
     try:
         for t in os.listdir(f"/proc/{pid}/task"):
             try:
-                s = open(f"/proc/{pid}/task/{t}/stat").read()
+                s = pathlib.Path(f"/proc/{pid}/task/{t}/stat").read_text()
                 comm = s[s.index("(") + 1:s.rindex(")")]
                 f = s[s.rindex(")") + 2:].split()
                 out[t] = (comm, int(f[11]) + int(f[12]))
@@ -167,7 +168,7 @@ def sample(proj, prev, stall_min):
     alive = bool(cmd and "codegraph" in cmd)
     db = db_stats(proj)
     log = latest_log(proj)
-    prog, phase, log_mtime = log_progress(log)
+    prog, phase, _log_mtime = log_progress(log)
     io = proc_io(pid) if alive else {}
     cpu = thread_cpu(pid) if alive else {}
     cur = {"t": now, "pid": pid, "alive": alive, "db": db, "log": log, "phase": phase,
@@ -247,7 +248,7 @@ def main():
 
     def save(s):
         tmp = state_path + ".tmp"
-        json.dump(s, open(tmp, "w"))
+        pathlib.Path(tmp).write_text(json.dumps(s))
         os.replace(tmp, state_path)
 
     def code(s):
@@ -265,7 +266,7 @@ def main():
         if not a.quiet:
             print(summary(s), flush=True)
         if a.json_out:
-            json.dump(s, open(a.json_out, "w"), indent=2)
+            pathlib.Path(a.json_out).write_text(json.dumps(s, indent=2))
         if a.once or s["verdict"] == "NOT_RUNNING":
             return code(s)
         prev = s

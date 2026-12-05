@@ -1,0 +1,9 @@
+=== 2b: add then validate (SCRATCH copy in /tmp; the live DB is never mutated) ===
+scratch: /tmp/lpv74/scratch.db sha256 007921a16bc6f6aa5cf04fb9adac161a5ada355ef43d6020272f5497e423e28c
+--- add Task/normal ---
+add: created CON-652 (Task, status=Queued) in Issues
+add exit: 0
+--- validate after add ---
+validate: OK — 617 items, all invariants satisfied
+--- live DB unchanged? ---
+live sha256 now: 007921a16bc6f6aa5cf04fb9adac161a5ada355ef43d6020272f5497e423e28c

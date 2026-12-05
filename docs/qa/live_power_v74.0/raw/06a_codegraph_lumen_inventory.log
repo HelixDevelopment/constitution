@@ -1,0 +1,27 @@
+=== STEP 6: CodeGraph + Lumen reachability in the consumer ===
+date: 2026-12-05T15:15:21Z
+--- consumer .mcp.json ---
+{
+  "mcpServers": {
+    "codegraph": {
+      "command": "/mnt/DATA1TB/projects/llm_catalog/submodules/constitution/scripts/codegraph/codegraph_mcp_serve.sh",
+      "args": []
+    }
+  }
+}
+--- wrapper present? ---
+-rwxrwxr-x 1 milosvasic milosvasic 6740 Dec  5 15:23 /mnt/DATA1TB/projects/llm_catalog/submodules/constitution/scripts/codegraph/codegraph_mcp_serve.sh
+--- does it pass --no-watch unconditionally? ---
+14:#     * `--no-watch`        ALWAYS passed, never optional — no auto-sync, so the
+46:#   Writes NOTHING: no index write (that is --no-watch), no lock, no temp file,
+101:# The read-only flag set is a CONTRACT, not a default: a missing --no-watch turns
+105:ARGS=(serve --mcp --no-watch --no-telemetry --path "$PROJECT")
+--- consumer codegraph index ---
+total 223268
+drwxrwxr-x  3 milosvasic milosvasic      4096 Dec  5 15:32 .
+drwxrwxr-x 25 milosvasic milosvasic      4096 Dec  5 15:31 ..
+-rw-rw-r--  1 milosvasic milosvasic       229 Dec  4 09:42 .gitignore
+-rw-rw-r--  1 milosvasic milosvasic         0 Dec  5 15:31 .helix_index.flock
+-rw-r--r--  1 milosvasic milosvasic 228573184 Dec  5 15:32 codegraph.db
+--- codegraph binary ---
+/home/milosvasic/.local/bin/codegraph

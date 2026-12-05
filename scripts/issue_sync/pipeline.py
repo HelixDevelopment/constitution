@@ -76,7 +76,7 @@ def cmd_init_context(args, out):
         text = text.replace("HOST/OWNER/REPO", a.owner_repo)
     dest = os.path.join(a.root, ".docs_chain", "contexts", CONTEXT_NAME + ".yaml")
     if not a.write:
-        print("dry-run: would write %s (%d bytes); add --write" % (dest, len(text)), file=out)
+        print(f"dry-run: would write {dest} ({len(text)} bytes); add --write", file=out)
         return 0
     if os.path.exists(dest):
         print(f"refused: {dest} exists; edit it by hand (never overwritten)", file=out)
@@ -118,7 +118,7 @@ def cmd_stage(rest, out_path, out, kw):
         try:
             try:
                 p = subprocess.run([a.workable_items_bin, "sync", "db-to-md", "--db", a.db, "--out-issues", os.path.join(d, "I.md"), "--out-fixed", os.path.join(d, "F.md")],
-                                   capture_output=True, text=True)
+                                   capture_output=True, text=True, check=False)
             except OSError as e:
                 print(f"stage {name}: cannot run workable-items ({type(e).__name__})", file=sys.stderr)
                 return 2
@@ -165,21 +165,21 @@ def cmd_run(args, out, kw):
     rc = 0
     for label, cmd in steps:
         try:
-            p = subprocess.run(cmd, capture_output=True, text=True)
+            p = subprocess.run(cmd, capture_output=True, text=True, check=False)
         except OSError as e:
             print(f"cannot determine: docs_chain could not run ({type(e).__name__})", file=out)
             return 2
-        print("docs_chain %s: rc %d" % (label, p.returncode), file=out)
+        print(f"docs_chain {label}: rc {p.returncode}", file=out)
         if p.returncode != 0:         # doctor: invalid context (cannot proceed, 2); verify/sync: rc 1 stale/failed chain (1), others (cannot determine) 2
             print((p.stdout + p.stderr).strip()[-1500:], file=out)
             return 2 if (label == "doctor" or p.returncode != 1) else 1
     if a.write:
         r, t = _capture(["pull", "--write"] + rest, **kw)
-        print("pull --write: rc %d" % r, file=out)
+        print(f"pull --write: rc {r}", file=out)
         print(t.rstrip(), file=out)
         rc = max(rc, r)
     r, t = _capture(["verify"] + rest, **kw)
-    print("verify: rc %d" % r, file=out)
+    print(f"verify: rc {r}", file=out)
     print(t.rstrip(), file=out)
     return 1 if (r == 1 or rc == 1) else max(r, rc)
 

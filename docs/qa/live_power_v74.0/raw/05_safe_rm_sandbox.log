@@ -1,0 +1,44 @@
+=== STEP 5: DESTRUCTIVE-PATH GUARD (sandbox only; PATH-shadowed rm that deletes nothing) ===
+date: 2026-12-05T15:14:54Z
+lib: /mnt/DATA1TB/projects/llm_catalog/submodules/constitution/scripts/lib/safe_rm.sh  sha256: 47458c7f91aa11d04bd8a5ece89d9a0d44b453611b6103806d53a8ce30947c72
+sandbox: /tmp/lpv74/sbx   fake home: /tmp/lpv74/sbx/fakehome   fake rm: /tmp/lpv74/sbx/bin/rm (exit 99, logs only)
+real HOME=/home/milosvasic  (the guard is asked to refuse it, never to delete it)
+
+
+--- CASE: empty variable ($V unset)
+--- code: V=""; safe_rm_rf "$V"
+safe_rm_rf: REFUSED (empty) — empty path (unset or empty variable?)
+exit: 2
+
+--- CASE: relative path
+--- code: safe_rm_rf "relative/dir"
+exit: 0
+
+--- CASE: $HOME itself
+--- code: safe_rm_rf "$HOME"
+safe_rm_rf: REFUSED /tmp/lpv74/sbx/fakehome — resolves to a home directory (/tmp/lpv74/sbx/fakehome)
+exit: 2
+
+--- CASE: ancestor of $HOME
+--- code: safe_rm_rf "$(dirname "$HOME")"
+safe_rm_rf: REFUSED /tmp/lpv74/sbx — is an ancestor of a home directory (/tmp/lpv74/sbx/fakehome)
+exit: 2
+
+--- CASE: filesystem root
+--- code: safe_rm_rf "/"
+safe_rm_rf: REFUSED / — resolves to the filesystem root
+exit: 2
+
+--- CASE: system dir /usr
+--- code: safe_rm_rf "/usr"
+safe_rm_rf: REFUSED /usr — resolves to protected system path /usr
+exit: 2
+
+--- CASE: CONTROL: a real sandbox child (must be ALLOWED to reach rm)
+--- code: safe_rm_rf '/tmp/lpv74/sbx/victim'
+exit: 99
+
+--- fake-rm call log (proof the last case reached rm; earlier cases refused before it) ---
+FAKE-RM-CALLED: -rf -- /tmp/lpv74/sbx/victim
+--- victim still exists? ---
+/tmp/lpv74/sbx/victim

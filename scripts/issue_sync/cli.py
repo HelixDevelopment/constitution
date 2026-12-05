@@ -92,14 +92,14 @@ def _decision_problem(cfg_path, decision):
     else a short reason. A string in a YAML file is not a recorded operator decision."""
     base = os.path.dirname(os.path.abspath(cfg_path))
     try:
-        top = subprocess.run(["git", "-C", base, "rev-parse", "--show-toplevel"], capture_output=True, text=True, timeout=30)
+        top = subprocess.run(["git", "-C", base, "rev-parse", "--show-toplevel"], capture_output=True, text=True, timeout=30, check=False)
         if top.returncode != 0:
             return "config is not inside a git repository"
         top = os.path.realpath(top.stdout.strip())
         p = os.path.realpath(os.path.join(top, decision))
         if not p.startswith(top + os.sep) or not os.path.isfile(p) or os.path.getsize(p) == 0:
             return "file missing, empty or outside the repository"
-        tr = subprocess.run(["git", "-C", top, "ls-files", "--error-unmatch", "--", os.path.relpath(p, top)], capture_output=True, timeout=30)
+        tr = subprocess.run(["git", "-C", top, "ls-files", "--error-unmatch", "--", os.path.relpath(p, top)], capture_output=True, timeout=30, check=False)
         return None if tr.returncode == 0 else "file is not tracked by git"
     except (OSError, subprocess.SubprocessError):
         return "could not verify the decision file"
@@ -244,7 +244,7 @@ def run(argv, transport_factory=_transport_factory, out=sys.stdout, proven_hosts
                 rmap = {}
             try:
                 r, rep = inbound.run_leg(a.cmd, items, leg, owner_vis, owner_repo, issues, fps, all_ids, cfg, od, a.write, rmap, is_decl(leg))
-            except Exception as e:       # untrusted tracker text must never turn 'cannot determine' (2) into a crash
+            except Exception as e:       # noqa: BLE001 — untrusted tracker text must never turn 'cannot determine' (2) into a crash
                 r, rep = 2, {"leg": leg.id, "verdict": "UNDETERMINED", "reason": f"unexpected-{type(e).__name__}"}
             report.append(rep)
             rc = 1 if (r == 1 or rc == 1) else max(rc, r)
@@ -258,7 +258,7 @@ def run(argv, transport_factory=_transport_factory, out=sys.stdout, proven_hosts
             od = a.out_dir or os.path.join(os.path.dirname(os.path.abspath(a.config)), inbound.PROPOSAL_DIR)
             try:
                 bad = inbound.apply_guard(items, leg, owner_vis, owner_repo, issues, fps, all_ids, rmap, od, a.ack_lossy_capture, is_decl(leg)) if issues is not None else []
-            except Exception as e:       # fail closed: a guard that cannot decide stops the write
+            except Exception as e:       # noqa: BLE001 — fail closed: a guard that cannot decide stops the write
                 report.append({"leg": leg.id, "verdict": "UNDETERMINED", "reason": f"guard-unexpected-{type(e).__name__}"})
                 rc = 1 if rc == 1 else 2
                 continue

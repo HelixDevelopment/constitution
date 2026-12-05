@@ -1,0 +1,12 @@
+=== 9: are the PreToolUse guards registered in the consumer? (§11.4.287 'shipped, not registered') ===
+date: 2026-12-05T15:25:14Z
+--- .claude/ contents ---
+.
+..
+skills
+--- any settings file anywhere in the consumer ---
+--- guard scripts present in the constitution copy (shipped) ---
+guard-destructive-paths.py
+guard-forbidden-commands.sh
+guard-track-branch-label.sh
+--- is any guard referenced by a settings file? ---

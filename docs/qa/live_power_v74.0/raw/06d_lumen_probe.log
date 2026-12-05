@@ -1,0 +1,40 @@
+=== 6d: lumen CLI probe (consumer cwd) ===
+date: 2026-12-05T15:15:58Z
+--- lumen --help (head) ---
+Local semantic code search for AI agents
+
+Usage:
+  lumen [command]
+
+Available Commands:
+  clean       Remove unused or orphaned lumen indexes
+  completion  Generate the autocompletion script for the specified shell
+  help        Help about any command
+  hook        Hook handlers for AI coding agent integration
+  index       Index a project for semantic search
+  search      Search an indexed project for semantically similar code
+--- lumen status in consumer ---
+Error: unknown command "status" for "lumen"
+Run 'lumen --help' for usage.
+exit: 0
+--- constitution lumen_mcp.sh contract ---
+#!/usr/bin/env bash
+# ============================================================================
+# lumen_mcp.sh — the ONLY sanctioned entry point for a Lumen semantic-search MCP server
+# ============================================================================
+# Purpose      Start the Lumen MCP server for ONE resolved project root so any agent/subagent
+#              (Claude Code, Pi, OpenCode, Codex) can run semantic queries without depending on
+#              the cwd its client happened to launch it from, and without an agent having to know
+#              the TUI-only `lumen` command shape.
+#              WHY THIS EXISTS (§11.4.6, measured): `lumen stdio` takes NO project argument — it
+#              resolves the project from the process cwd. An MCP client may launch a stdio server
+#              from any directory (Claude Code sets CLAUDE_PROJECT_DIR, Pi launches from cwd,
+#              OpenCode launches from the workspace root, a subagent may run from a subdirectory),
+#              so a bare `lumen stdio` registration silently searches the WRONG index — or none —
+#              for every client that does not happen to use the project root as cwd. This wrapper
+#              makes the project explicit and identical for every client.
+# Usage        lumen_mcp.sh [--project DIR] [--dry-run]
+#                --project DIR   project root to serve (default: resolved, see Resolution below)
+#                --dry-run       print one JSON verdict line and the exec plan, do not serve
+#              Any other argument is refused (exit 2): this entry point only serves.
+# Resolution   Client-agnostic, first candidate that is an indexed project wins — never a guess

@@ -74,7 +74,7 @@ MUTATIONS = [
 def run_suite(scripts_dir):
     """Run the chaos suite from `scripts_dir` (its own sys.path trick resolves `issue_sync` from there)."""
     p = subprocess.run([sys.executable, os.path.join(scripts_dir, "issue_sync", "tests", SUITE)],
-                       cwd=scripts_dir, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=600)
+                       cwd=scripts_dir, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=600, check=False)
     return p.returncode, p.stdout.decode("utf-8", "replace")
 
 

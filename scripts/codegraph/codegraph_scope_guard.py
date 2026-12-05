@@ -45,7 +45,9 @@
 #              constitution §11.4.10 / §11.4.78 / §11.4.79 / §11.4.201 / §11.4.273
 # ============================================================================
 import os as _ge_os  # git-env-hermetic: clear the caller's repository-locating git variables first (list = CL_GIT_SCRUB_VARS of scripts/lib/constitution_layout.sh; checked by scripts/validation/git_env_class_census.py)
-for _ge_v in "GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_NAMESPACE GIT_SHALLOW_FILE GIT_GRAFT_FILE GIT_REPLACE_REF_BASE GIT_NO_REPLACE_OBJECTS GIT_QUARANTINE_PATH GIT_INTERNAL_SUPER_PREFIX".split(): _ge_os.environ.pop(_ge_v, None)
+import pathlib
+
+for _ge_v in ["GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_PREFIX", "GIT_COMMON_DIR", "GIT_OBJECT_DIRECTORY", "GIT_ALTERNATE_OBJECT_DIRECTORIES", "GIT_NAMESPACE", "GIT_SHALLOW_FILE", "GIT_GRAFT_FILE", "GIT_REPLACE_REF_BASE", "GIT_NO_REPLACE_OBJECTS", "GIT_QUARANTINE_PATH", "GIT_INTERNAL_SUPER_PREFIX"]: _ge_os.environ.pop(_ge_v, None)
 import argparse
 import glob
 import json
@@ -58,7 +60,7 @@ import tempfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
-import scope_render as sr  # noqa: E402  (sibling module; mutation copies keep both in one dir)
+import scope_render as sr
 
 ENUM_JS = os.path.join(HERE, "scope_enumerate.js")
 NEEDLE_CHECK = True  # §1.1-anchor:control_needle
@@ -101,7 +103,7 @@ def node_bridge(args):
     node = os.environ.get("SCOPE_NODE") or shutil.which("node")
     if not node:
         raise GuardError("node not found on PATH")
-    p = subprocess.run([node, ENUM_JS] + args, capture_output=True, text=True)
+    p = subprocess.run([node, ENUM_JS] + args, capture_output=True, text=True, check=False)
     last = p.stdout.strip().splitlines()[-1] if p.stdout.strip() else ""
     try:
         j = json.loads(last)
@@ -299,7 +301,7 @@ def dry_run_prepare(a, scope, cfg_text, block, cfg_name, root, d):
     with open(os.path.join(dd, "gitignore.block"), "w", encoding="utf-8") as f:
         f.write(block)
     gp = os.path.join(root, ".gitignore")
-    existing = open(gp, encoding="utf-8").read() if os.path.exists(gp) else ""
+    existing = pathlib.Path(gp).read_text(encoding="utf-8") if os.path.exists(gp) else ""
     with open(os.path.join(dd, "gitignore.overlay"), "w", encoding="utf-8") as f:
         f.write(sr.splice_gitignore(existing, block))
     return dd
@@ -314,7 +316,7 @@ def untracked_ignored_under(root, negations):
             out[pat] = "unmeasured_non_literal_pattern"
             continue
         p = subprocess.run(["git", "-C", root, "ls-files", "-z", "-o", "-i", "--exclude-standard", "--", pat.strip("/")],
-                           capture_output=True)
+                           capture_output=True, check=False)
         out[pat] = len([x for x in p.stdout.split(b"\0") if x]) if p.returncode == 0 else "git_error"
     return out
 
@@ -399,7 +401,7 @@ def main(argv=None):
             if (cfg2, block2) != (cfg_text, block):
                 report["violations"].append({"check": "render_nondeterministic"})
             a.dry_run_dir = dry_run_prepare(a, scope, cfg_text, block, cfg_name, root, d)
-        files, roots = evaluate(a, scope, d, cfg_name, cfg_text, block, dist, work, report)
+        _files, _roots = evaluate(a, scope, d, cfg_name, cfg_text, block, dist, work, report)
         if a.dry_run_dir:
             report["reinclude_untracked_ignored"] = untracked_ignored_under(root, list(scope.get("reinclude_negations") or []))
             if a.explain:
@@ -426,8 +428,8 @@ def main(argv=None):
         rc = 1
     else:
         rc = 0
-    print("scope_guard: %s count=%d violations=%s" % ("PASS" if rc == 0 else "FAIL(rc=%d)" % rc, report["count"], checks or "none"),
-          file=sys.stderr)
+    verdict = "PASS" if rc == 0 else f"FAIL(rc={rc})"
+    print(f"scope_guard: {verdict} count={report['count']} violations={checks or 'none'}", file=sys.stderr)
     return finish(rc)
 
 

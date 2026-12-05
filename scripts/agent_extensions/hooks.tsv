@@ -1,0 +1,68 @@
+# scripts/agent_extensions/hooks.tsv — where each CLI coding agent accepts a
+# PreToolUse (tool-call) HOOK, and whether this repository has VERIFIED that
+# mechanism. DATA behind the `hooks` axis of install_agent_extensions.sh
+# (§11.4.35 consumer DATA, §11.4.6 no guessing, §11.4.280 honest coverage).
+#
+# ── Why this file exists ────────────────────────────────────────────────────
+#   MEASURED DEFECT (2026-12): this repository ships six PreToolUse guards
+#   (scripts/hooks/guard-*.{py,sh}) — including §11.4.287's destructive-path
+#   guard, whose forensic anchor is a real `rm -rf "$HOME"` that destroyed a home
+#   directory — and NO installer registered any of them anywhere. A consuming
+#   project (`/mnt/DATA1TB/projects/llm_catalog`) had no settings file at all,
+#   so every guard was inert there. §11.4.287 states the failure mode in its own
+#   text: "The hook is shipped, not registered: it protects nothing until the
+#   operator registers it."
+#
+#   A guard is only worth what its INVOCATION PATH is worth. So each row below
+#   records the mechanism this repository could actually verify, and a platform
+#   whose hook shape is not verified here says UNVERIFIED rather than being
+#   wired with a plausible-looking block that would protect nothing.
+#
+# ── Schema (TAB separated, one row per platform; `#` = comment) ─────────────
+#   1  platform_id     matches platforms.tsv `platform_id`, so both data files
+#                      describe the same detected platforms
+#   2  mechanism       settings-hooks-json  a JSON settings file with a
+#                                           hooks.<event>[].{matcher,hooks[]}
+#                                           block the platform executes
+#                      extension-ts        hooks are TypeScript extension modules
+#                      plugin-js           hooks are JavaScript plugin modules
+#                      none                no tool-call interception at all
+#   3  project_config  project-root-relative settings file ("-" = no project
+#                      scope for this mechanism)
+#   4  user_config     home-relative settings file ("-" = no user scope; a
+#                      leading `~` reads from --home)
+#   5  event           the hook event key the platform dispatches
+#                      (PreToolUse, or "-" when the mechanism is not a settings
+#                      hook)
+#   6  status          SUPPORTED    the mechanism is verified in this repository
+#                                   AND the invocation path is exercised by
+#                                   tests/extensions/test_guard_hooks_registration.sh
+#                      UNVERIFIED   a settings-hook mechanism is DOCUMENTED by the
+#                                   vendor but this repository has not exercised
+#                                   it end to end. NOT wired: a registered block
+#                                   we cannot prove fires is worse than none,
+#                                   because it reports protection it does not
+#                                   provide (§11.4.6 / §11.4.280).
+#                      UNSUPPORTED  the platform has no settings-hook mechanism
+#                                   (col 7 says what it has instead)
+#   7  evidence        why this row says what it says — the measured source,
+#                      or the structural reason no setting exists
+#
+# ── Cross-references ────────────────────────────────────────────────────────
+#   guard_hooks.tsv (WHICH guards are registered), platforms.tsv (detection),
+#   docs/guides/guard_hook_registration.md, docs/extensions/EXTENSIONS_CATALOG.md,
+#   §11.4.287, §11.4.280, §11.4.228(D), §11.4.201.
+# Classification: universal (§11.4.17).
+#
+# platform_id	mechanism	project_config	user_config	event	status	evidence
+claude	settings-hooks-json	.claude/settings.json	~/.claude/settings.json	PreToolUse	SUPPORTED	VERIFIED in this repository: scripts/label-sync/install_label_sync.sh merges SessionStart/UserPromptSubmit/PreToolUse/SubagentStart/SubagentStop/Stop/SessionEnd blocks into exactly this file shape, and scripts/hooks/* implement the documented PreToolUse contract (JSON on stdin, exit 2 = block). tests/extensions/test_guard_hooks_registration.sh drives the registered command line with a real payload and asserts the block/allow pair.
+pi	extension-ts	-	-	-	UNSUPPORTED	docs/extensions.md (pi 1.7.0) "tool_call" can block, but it is a TypeScript EXTENSION MODULE (pi.on("tool_call", ...)), and docs/settings.md carries no hooks key: there is no declarative settings-hook file to register an entry in. Wiring the guards here needs a Pi extension that shells out to the guard — tracked work, not a settings write.
+opencode	plugin-js	-	-	-	UNSUPPORTED	hooks are JavaScript plugins (tool.execute.before) declared in the `plugin` array of opencode.json — a plugin MODULE, not a settings hook entry. No JSON block can register a guard; writing one would be config that does nothing.
+kilo	plugin-js	-	-	-	UNSUPPORTED	OpenCode-derived harness (the CLI reports process_role=opencode): same plugin-module mechanism as opencode, no settings hook entry.
+kimi	extension-ts	-	-	-	UNSUPPORTED	kimi-code loads directive/extension modules; measured in scripts/label-sync/adapters/install_adapters.sh as a non-hook integration (the label adapter writes an instruction block, not a hook). No PreToolUse settings entry verified.
+codex	none	-	-	-	UNSUPPORTED	no tool-call hook surface: scripts/label-sync/adapters/install_adapters.sh wires codex through config.toml instructions/notify only. Nothing a guard could be registered on.
+crush	none	-	-	-	UNSUPPORTED	same as codex: an instructions/config integration with no pre-tool-call interception point.
+aider	none	-	-	-	UNSUPPORTED	no pre-tool-call home; aider is driven by its own edit loop with no hook configuration.
+cursor	none	-	-	-	UNSUPPORTED	not a CLI agent in this repository's detection set; no hook configuration is documented or measured here.
+gemini	settings-hooks-json	.gemini/settings.json	~/.gemini/settings.json	PreToolUse	UNVERIFIED	vendor documentation describes a BeforeTool hook in .gemini/settings.json, and scripts/label-sync/adapters/install_adapters.sh marks its gemini hooks support UNCONFIRMED. This repository has never exercised the dispatch end to end, so no entry is written (§11.4.6). Registering it is one verified probe away, and that probe is tracked work.
+qwen	settings-hooks-json	.qwen/settings.json	~/.qwen/settings.json	PreToolUse	UNVERIFIED	same as gemini (qwen-code is a Gemini-CLI lineage harness): a settings hook file is documented, marked UNCONFIRMED in install_adapters.sh, and never exercised here. Not wired.

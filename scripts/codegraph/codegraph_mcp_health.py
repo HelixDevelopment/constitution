@@ -51,6 +51,7 @@
 #              constitution §11.4.80(4) / §11.4.201 / §11.4.232 / §11.4.263 / §11.4.273 / §9.2
 # ============================================================================
 import os as _ge_os  # git-env-hermetic: clear the caller's repository-locating git variables first (list = CL_GIT_SCRUB_VARS of scripts/lib/constitution_layout.sh; checked by scripts/validation/git_env_class_census.py)
+import pathlib
 
 for _ge_v in ["GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_PREFIX", "GIT_COMMON_DIR", "GIT_OBJECT_DIRECTORY", "GIT_ALTERNATE_OBJECT_DIRECTORIES", "GIT_NAMESPACE", "GIT_SHALLOW_FILE", "GIT_GRAFT_FILE", "GIT_REPLACE_REF_BASE", "GIT_NO_REPLACE_OBJECTS", "GIT_QUARANTINE_PATH", "GIT_INTERNAL_SUPER_PREFIX"]:
     _ge_os.environ.pop(_ge_v, None)
@@ -94,7 +95,7 @@ def heal_say(action, status, text, log=None):
 # ---- process identity (real /proc cmdline, never a substring match on a carrier) -------------------------------------------
 def proc_argv(pid):
     try:
-        with open("/proc/%d/cmdline" % pid, "rb") as f:
+        with open(f"/proc/{pid}/cmdline", "rb") as f:
             raw = f.read()
     except OSError:
         return None
@@ -119,7 +120,7 @@ def holder_state(pid):
 
 def read_pid_file(path):
     try:
-        txt = open(path).read().strip()
+        txt = pathlib.Path(path).read_text().strip()
     except OSError:
         return None, None
     try:
@@ -137,7 +138,7 @@ def read_pid_file(path):
 # ---- inputs ---------------------------------------------------------------------------------------------------------------
 def load_server(mcp_json):
     try:
-        data = json.load(open(mcp_json))
+        data = json.loads(pathlib.Path(mcp_json).read_text())
     except FileNotFoundError:
         return None, f"no .mcp.json at {mcp_json}"
     except ValueError as e:
@@ -154,7 +155,7 @@ def effective_cmd(srv):
 
 def run(cmd, cwd=None, timeout=60, env=None):
     try:
-        p = subprocess.run(cmd, cwd=cwd, capture_output=True, text=True, timeout=timeout, env=env)
+        p = subprocess.run(cmd, cwd=cwd, capture_output=True, text=True, timeout=timeout, env=env, check=False)
         return p.returncode, p.stdout, p.stderr
     except subprocess.TimeoutExpired:
         return 124, "", f"timeout after {timeout}s"
@@ -186,7 +187,7 @@ def check_version(project, expect, pin_file):
     if not expect:
         pf = pin_file or os.path.join(project, "config", "index", "codegraph.pin")
         if os.path.isfile(pf):
-            for line in open(pf):
+            for line in pathlib.Path(pf).read_text().splitlines():
                 line = line.strip()
                 if line and not line.startswith("#"):
                     m = re.match(r"^version\s*=\s*(\S+)$", line)
@@ -209,8 +210,8 @@ def check_version(project, expect, pin_file):
     if expect and eff != expect:
         say("H2", "FAIL", f"installed {eff} (first on PATH: {eff_path}) != pinned {expect}")
     elif len(distinct) > 1:
-        say("H2", "WARN", "PATH carries %d codegraph installs with versions %s (first wins: %s %s) — PATH-order dependent%s"
-            % (len(vers), distinct, eff_path, eff, f"; pin {expect} matches the first" if expect else ""))
+        say("H2", "WARN", f"PATH carries {len(vers)} codegraph installs with versions {distinct} (first wins: {eff_path} {eff}) — PATH-order dependent"
+            + (f"; pin {expect} matches the first" if expect else ""))
     else:
         say("H2", "PASS", "installed {} ({}){}".format(eff, eff_path, " == pin" if expect else "; no pin declared (WARN-free, but a pin makes drift a FAIL)"))
     return eff
@@ -231,7 +232,7 @@ def check_runner(cmd, project, heal, hlog):
     if not os.path.isfile(w):
         say("H3", "FAIL", f"wrapper path in .mcp.json does not exist: {w}")
         return "fail"
-    rc, so, se = run(["bash", w, "--dry-run"], cwd=project, timeout=300)
+    rc, _so, se = run(["bash", w, "--dry-run"], cwd=project, timeout=300)
     if rc == 0:
         say("H3", "PASS", "wrapper --dry-run resolves a receipt-valid read-only runner")
         return "ok"
@@ -256,7 +257,7 @@ def check_runner(cmd, project, heal, hlog):
     if heal and drift:
         heal_say("A3", "REFUSED", "NEEDS-PATCH-UPDATE: the runner patch does not apply to the installed version (upstream shape drift); "
                  "the stock server is never substituted", hlog)
-    say("H3", "FAIL", "wrapper cannot provide a read-only runner (rc=%d): %s" % (rc, first))
+    say("H3", "FAIL", f"wrapper cannot provide a read-only runner (rc={rc}): {first}")
     return "fail"
 
 
@@ -292,7 +293,7 @@ def check_state(project, heal, hlog, wedge_s):
     if sock_present and not daemon_alive:
         stale.append(("daemon.sock", os.path.join(cg, "daemon.sock"), None, "dead"))
     if live_codegraph:
-        say("H4", "PASS", "live codegraph holder(s): {} (the read-only wrapper refuses to start while a writer lives — by design)".format(", ".join("%s=pid %d" % (n, pid) for n, pid, _ in live_codegraph)))
+        say("H4", "PASS", "live codegraph holder(s): {} (the read-only wrapper refuses to start while a writer lives — by design)".format(", ".join(f"{n}=pid {pid}" for n, pid, _ in live_codegraph)))
     if stale:
         say("H4", "WARN", "stale state file(s): {}".format(", ".join("{} (holder {} {})".format(n, pid if pid else "-", st) for n, _, pid, st in stale)))
         if heal:
@@ -312,7 +313,7 @@ def check_state(project, heal, hlog, wedge_s):
             started = obj.get("startedAt")
             age = (time.time() - started / 1000.0) if isinstance(started, (int, float)) else None
             if age is not None and age > wedge_s:
-                say("H4", "WARN", "daemon pid %d is not ready after %ds (wedge suspect)" % (pid, int(age)))
+                say("H4", "WARN", f"daemon pid {pid} is not ready after {int(age)}s (wedge suspect)")
                 if heal:
                     kill_wedged(pid, hlog)
 
@@ -326,11 +327,11 @@ def kill_wedged(pid, hlog):
     for _ in range(15):
         time.sleep(1)
         if holder_state(pid) == "dead":
-            heal_say("A4", "DONE", "SIGTERM stopped wedged codegraph daemon pid %d" % pid, hlog)
+            heal_say("A4", "DONE", f"SIGTERM stopped wedged codegraph daemon pid {pid}", hlog)
             return
     if holder_state(pid) == "codegraph":
         os.kill(pid, signal.SIGKILL)
-        heal_say("A4", "DONE", "SIGKILL after 15s stopped wedged codegraph daemon pid %d" % pid, hlog)
+        heal_say("A4", "DONE", f"SIGKILL after 15s stopped wedged codegraph daemon pid {pid}", hlog)
 
 
 def holders_of_db(db):
@@ -342,7 +343,7 @@ def holders_of_db(db):
     for pid in pids:
         if pid == me:
             continue
-        fddir = "/proc/%d/fd" % pid
+        fddir = f"/proc/{pid}/fd"
         try:
             for fd in os.listdir(fddir):
                 try:
@@ -370,7 +371,7 @@ def check_wal(project, heal, hlog, warn_mb, fail_gib):
         status = "WARN"
     else:
         status = "PASS"
-    say("H5", status, "WAL %.0f MiB (warn >= %d MiB, fail >= %d GiB), db %.1f GiB" % (mb, warn_mb, fail_gib, os.path.getsize(db) / 1073741824.0))
+    say("H5", status, f"WAL {mb:.0f} MiB (warn >= {warn_mb} MiB, fail >= {fail_gib} GiB), db {os.path.getsize(db) / 1073741824.0:.1f} GiB")
     if heal and status in ("WARN", "FAIL"):
         h = holders_of_db(db)
         if h is None:
@@ -391,7 +392,7 @@ def check_wal(project, heal, hlog, warn_mb, fail_gib):
                 r = c.execute("PRAGMA wal_checkpoint(TRUNCATE)").fetchone()
                 c.close()
                 after = os.path.getsize(wal) if os.path.isfile(wal) else 0
-                heal_say("A2", "DONE" if after < sz else "SKIP", "wal_checkpoint(TRUNCATE) %s: WAL %d -> %d bytes" % (r, sz, after), hlog)
+                heal_say("A2", "DONE" if after < sz else "SKIP", f"wal_checkpoint(TRUNCATE) {r}: WAL {sz} -> {after} bytes", hlog)
             except sqlite3.Error as e:
                 heal_say("A2", "REFUSED", f"checkpoint failed: {e}", hlog)
             finally:
@@ -405,24 +406,24 @@ def check_evidence(project, window_h):
     kills = 0
     if os.path.isfile(log):
         pat = re.compile(r"^\[(\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d)(?:\.\d+)?Z\].*Main thread unresponsive")
-        for line in open(log, errors="replace"):
+        for line in pathlib.Path(log).read_text(errors="replace").splitlines():
             m = pat.match(line)
             if m:
                 t = time.mktime(time.strptime(m.group(1), "%Y-%m-%dT%H:%M:%S")) - time.timezone
                 if now - t <= window_h * 3600:
                     kills += 1
     if kills >= 3:
-        say("H6", "WARN", "%d daemon watchdog kills in the last %dh (a stock `serve --mcp` daemon is wedging in a loop)" % (kills, window_h))
+        say("H6", "WARN", f"{kills} daemon watchdog kills in the last {window_h}h (a stock `serve --mcp` daemon is wedging in a loop)")
     else:
-        say("H6", "PASS", "%d daemon watchdog kill(s) in the last %dh" % (kills, window_h))
+        say("H6", "PASS", f"{kills} daemon watchdog kill(s) in the last {window_h}h")
     rc, so, _ = run(["journalctl", "-k", "--no-pager", "-q", "-n", "1"], timeout=20)
     if rc != 0 or not so.strip():
         say("H6", "SKIP", "kernel journal not readable (no OOM evidence either way — not a PASS)")
         return
-    rc, so, _ = run(["journalctl", "-k", "--no-pager", "-q", "--since", "-%dh" % window_h], timeout=60)
+    rc, so, _ = run(["journalctl", "-k", "--no-pager", "-q", "--since", f"-{window_h}h"], timeout=60)
     n = len(re.findall(r"Killed process \d+ \((?:node|codegraph)\)", so))
-    say("H6", "WARN" if n else "PASS", "%d kernel OOM kill(s) of a node/codegraph process in the last %dh%s"
-        % (n, window_h, " (attribution to CodeGraph is not established by this check)" if n else ""))
+    say("H6", "WARN" if n else "PASS", f"{n} kernel OOM kill(s) of a node/codegraph process in the last {window_h}h"
+        + (" (attribution to CodeGraph is not established by this check)" if n else ""))
 
 
 def check_user_scope():
@@ -432,7 +433,7 @@ def check_user_scope():
     bad = []
     for f in dict.fromkeys(files):
         try:
-            data = json.load(open(f))
+            data = json.loads(pathlib.Path(f).read_text())
         except (OSError, ValueError):
             continue
         scopes = [("user", data.get("mcpServers") or {})]
@@ -562,7 +563,7 @@ def check_roundtrip(cmd, project, t_init, t_list, t_call, probe_symbol):
         return
     t_l = time.time() - t0
     ok, text = call_tool(s, 3, "codegraph_status", {}, t_call)
-    detail = "initialize %.1fs, tools/list %.1fs (%d tools)" % (t_i, t_l, len(tools))
+    detail = f"initialize {t_i:.1f}s, tools/list {t_l:.1f}s ({len(tools)} tools)"
     status, msg = "PASS", ""
     if ok is None:
         status, msg = "FAIL", f"codegraph_status gave no answer ({text})"
@@ -570,7 +571,7 @@ def check_roundtrip(cmd, project, t_init, t_list, t_call, probe_symbol):
         status, msg = "FAIL", f"codegraph_status returned isError or empty text: {text[:160]}"
     elif probe_symbol:
         ok2, t2 = call_tool(s, 4, "codegraph_search", {"query": probe_symbol}, t_call)
-        neg = "zz_cg_health_absent_%d" % os.getpid()
+        neg = f"zz_cg_health_absent_{os.getpid()}"
         ok3, t3 = call_tool(s, 5, "codegraph_search", {"query": neg}, t_call)
         hit = re.compile(r"Search Results \((\d+) found\)")
         m2, m3 = hit.search(t2 or ""), hit.search(t3 or "")
@@ -591,7 +592,7 @@ def check_roundtrip(cmd, project, t_init, t_list, t_call, probe_symbol):
 
 def installed_schema(src):
     try:
-        t = open(os.path.join(src, "lib", "dist", "db", "migrations.js"), errors="replace").read()
+        t = pathlib.Path(src, "lib", "dist", "db", "migrations.js").read_text(errors="replace")
     except OSError:
         return None
     m = re.search(r"CURRENT_SCHEMA_VERSION\s*=\s*(\d+)", t)
@@ -605,7 +606,7 @@ def check_index(project):
         return
     try:
         c = sqlite3.connect(f"file:{db}?mode=ro", uri=True, timeout=5)
-        meta = dict((k, v) for k, v, *_ in c.execute("select key,value,updated_at from project_metadata"))
+        meta = {k: v for k, v, *_ in c.execute("select key,value,updated_at from project_metadata")}
         sv = c.execute("select max(version) from schema_versions").fetchone()[0]
         c.close()
     except sqlite3.Error as e:
@@ -616,8 +617,8 @@ def check_index(project):
         sys.path.insert(0, HERE)
         import fk_index_patch
         src = fk_index_patch.default_src()
-    except Exception:
-        pass
+    except Exception:  # noqa: BLE001 — any import/parse failure simply leaves the schema UNKNOWN below, never a guess
+        src = None
     cur = installed_schema(src) if src else None
     notes = ["index_state={}".format(meta.get("index_state")), "synthesis_pending={}".format(meta.get("synthesis_pending")),
              f"db schema v{sv}", f"installed schema v{cur}" if cur else "installed schema unknown"]
@@ -694,11 +695,11 @@ def main():
 
     one_pass(a.heal)
     if a.heal and HEALS:
-        print("HEAL re-checking after %d action(s)" % len(HEALS))
+        print(f"HEAL re-checking after {len(HEALS)} action(s)")
         one_pass(False)
     fails = sum(1 for r in RESULTS if r[1] == "FAIL")
     warns = sum(1 for r in RESULTS if r[1] == "WARN")
-    print("SUMMARY fail=%d warn=%d" % (fails, warns))
+    print(f"SUMMARY fail={fails} warn={warns}")
     if a.json:
         print(json.dumps({"project": project, "fail": fails, "warn": warns, "results": RESULTS, "heals": HEALS}))
     if fails:

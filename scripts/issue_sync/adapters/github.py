@@ -36,17 +36,19 @@ Cross-references:
   Constitution.md 11.4.300(C) and
   11.4.296 (GitHub Issues as a source of workable items).
 """
+from typing import ClassVar
+
 from .base import Adapter, AdapterError
 
 
 class GitHub(Adapter):
     provider = "github"
     api_base = "https://api.github.com"
-    default_headers = {"Accept": "application/vnd.github+json", "Content-Type": "application/json", "X-GitHub-Api-Version": "2022-11-28"}
+    default_headers: ClassVar[dict] = {"Accept": "application/vnd.github+json", "Content-Type": "application/json", "X-GitHub-Api-Version": "2022-11-28"}
     # Reads are proven by the recorded read-only live probe; every write verb is UNCONFIRMED until a recorded live create + read-back
     # lists this host in config/forge/issue_sync_proven.tsv (then `proven=True` enables write_capabilities).
-    capabilities = {"can_list": True, "can_create": False, "can_update": False, "can_close": False, "can_reopen": False, "can_label": False, "not_planned": False}
-    write_capabilities = {"can_create": True, "can_update": True, "can_close": True, "can_reopen": True, "can_label": True, "not_planned": True}
+    capabilities = {"can_list": True, "can_create": False, "can_update": False, "can_close": False, "can_reopen": False, "can_label": False, "not_planned": False}  # noqa: RUF012 — copy-on-init template, never mutated in place
+    write_capabilities: ClassVar[dict] = {"can_create": True, "can_update": True, "can_close": True, "can_reopen": True, "can_label": True, "not_planned": True}
 
     @staticmethod
     def norm(j):

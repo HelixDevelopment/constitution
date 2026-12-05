@@ -86,10 +86,18 @@ import time
 
 sys.dont_write_bytecode = True  # never litter the tracked tree with __pycache__
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import runner_patches  # noqa: E402
-from runner_patches.common import FileView, NotNeeded, Refuse  # noqa: E402,F401
-from runner_patches.fkidx1 import (  # noqa: E402,F401  (legacy re-exports)
-    FK_RE, IDX_RE, LIST_RE, TABLE_RE, compute_patch, derive_keep_set, parse_lists, patch_text)
+import runner_patches
+from runner_patches.common import FileView, NotNeeded, Refuse
+from runner_patches.fkidx1 import (  # noqa: F401  (legacy re-exports)
+    FK_RE,
+    IDX_RE,
+    LIST_RE,
+    TABLE_RE,
+    compute_patch,
+    derive_keep_set,
+    parse_lists,
+    patch_text,
+)
 
 PATCH_ID = "fkidx1"  # legacy constant: the original (and first) patch id
 RECEIPT_SCHEMA = 2
