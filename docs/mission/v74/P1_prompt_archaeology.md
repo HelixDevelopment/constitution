@@ -143,9 +143,9 @@ cited line; the citation is the requirement's own source.
 | ID | Requirement | Source | Date | Status | Evidence / remainder |
 |---|---|---|---|---|---|
 | 045 | J-02 gate classifies 402/429/5xx/auth and cascades with per-endpoint cooldown | `docs/jev/MASTER_TODO.md:28` | 2026-12-01 | `unfinished` | Row state = `queued`. |
-| 046 | J-04 calibrator + systemd timers (daily, weekly, sample-size trigger) | `docs/requests/constitution_requests.md:30` | 2026-12-01 | `partial` | Row state = `PARTIAL`: "timers never installed/fired on real systemd (--apply needed after review)". |
-| 047 | J-07 live test harness, 10+ test types, machine evidence | `docs/requests/constitution_requests.md:33` | 2026-12-01 | `partial` | Row = `DONE-pending-rerun` with named OPENs (`BEFORE arm of token benchmark UNCONFIRMED`). |
-| 048 | J-09 independent Opus-xhigh review of the hotfix | `docs/requests/constitution_requests.md:35` | 2026-12-01 | `unfinished` | Row = "STOPPED at R_max 5 (NO-GO r5) — operator decision D8 owed"; `docs/jev/DECISIONS.md:16` records D8 as pending. |
+| 046 | J-04 calibrator + systemd timers (daily, weekly, sample-size trigger) | `docs/jev/MASTER_TODO.md:30` | 2026-12-01 | `partial` | Row state = `PARTIAL`: "timers never installed/fired on real systemd (--apply needed after review)". |
+| 047 | J-07 live test harness, 10+ test types, machine evidence | `docs/jev/MASTER_TODO.md:33` | 2026-12-01 | `partial` | Row = `DONE-pending-rerun` with named OPENs (`BEFORE arm of token benchmark UNCONFIRMED`). |
+| 048 | J-09 independent Opus-xhigh review of the hotfix | `docs/jev/MASTER_TODO.md:35` | 2026-12-01 | `unfinished` | Row = "STOPPED at R_max 5 (NO-GO r5) — operator decision D8 owed"; `docs/jev/DECISIONS.md:16` records D8 as pending. |
 | 049 | J-11/J-10 bundle + hotfix PR → merge → PROVISIONAL pre-release → push to all upstreams | `docs/jev/MASTER_TODO.md:36`, `docs/jev/MASTER_TODO.md:39` | 2026-12-01 | `unfinished` | Both rows "blocked on J-09" / "blocked". |
 | 050 | J-12 rotate/cap `decisions.jsonl`; ambient `JEV_MODEL`/`JEV_CA_FILE` hazard | `docs/jev/MASTER_TODO.md:38` | 2026-12-01 | `unfinished` | Row state = `queued` (`docs/jev/MASTER_TODO.md:38`); the J-12 rotation was still an open item in the 2026-12-02 bundle audit (`docs/jev/WORK_LOG.md:27`). |
 | 051 | U-02 exhaustive independent review of setup/update, PRs, merge, final release | `docs/jev/MASTER_TODO.md:57` | 2026-12-01 | `partial` | Scripts landed (`scripts/setup.sh`, `scripts/update.sh`; `docs/CONTINUATION.md:292` commits `f0fcc609`/`7503b594`); the review pin stays owed (see 002). |
@@ -254,8 +254,9 @@ These are archaeology results, not opinions; both were measured in this pass.
 ## 7. Anti-bluff notes on this document
 
 * Every `path:line` in §4 was opened in this session (Read, `grep -n`, `sqlite3 -readonly`, or `jq` over the `.jsonl`).
-  **Mechanical check of this document's own citations:** the file carries **80 distinct `path:line` citations**; a loop expanded
+  **Mechanical check of this document's own citations:** the file carries **114 distinct `path:line` citations**; a loop expanded
   `~`, tested each path and compared the cited line against the file's line count, and it reports **0 MISSING, 0 OUT-OF-RANGE**.
+  A citation in this file is therefore always resolvable to a real line, which is the property the census was built to prove.
   Existence claims (`EXISTS`) come from a loop that tested each named path; no artefact path in the table is inferred.
 * **Control needle (§11.4.273).** The census instrument for this file was "does the cited artefact exist and does it say
   what the row claims". Positive control: `Constitution.md:13388` resolves to the §11.4.301 heading (found). Negative

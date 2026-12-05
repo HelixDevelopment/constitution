@@ -59,7 +59,13 @@
 #   bash constitution/scripts/extensions/validate_bridge.sh \
 #       [--root <repo-root>] [--report-file <probe-report.json>] [--quiet]
 #
-#   --root         repo root (defaults to three levels above this script).
+#   --root         repo root. DEFAULT (no flag) = scripts/lib/default_scan_root.sh: the consumer
+#                  superproject when this canon is a git submodule, else THIS canon repository. The
+#                  older literal "$SELF_DIR/../../.." assumed the submodule layout and resolved, on a
+#                  standalone checkout, to the workspace directory HOLDING the repository — no
+#                  .git/.specify/.claude — and reported a confident 0/7 against a directory
+#                  containing no project (measured 2026-12-05; the same validator at the real
+#                  consumer root reported 4/7).
 #   --report-file  use this probe report.json instead of running a fresh
 #                  probe_bridge_layers.sh invocation (used by this script's
 #                  own paired-mutation test to inject a sandboxed/synthetic
@@ -104,7 +110,7 @@
 #   (paired mutation: validate_bridge_mutation_test.sh).
 #
 # Classification: project-specific (HXC-159 Bridge investigation).
-# Last verified: 2026-09-22
+# Last verified: 2026-12-05
 set -u
 
 for _ge_v in GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_NAMESPACE GIT_SHALLOW_FILE GIT_GRAFT_FILE GIT_REPLACE_REF_BASE GIT_NO_REPLACE_OBJECTS GIT_QUARANTINE_PATH GIT_INTERNAL_SUPER_PREFIX; do unset "$_ge_v"; done; unset _ge_v  # git-env-hermetic: clear the caller's repository-locating git variables first (list = CL_GIT_SCRUB_VARS of scripts/lib/constitution_layout.sh; checked by scripts/validation/git_env_class_census.py)
@@ -295,11 +301,17 @@ else
 fi
 
 # ── check 8 — llama.cpp RPC backend health-check (L7) ───────────────────────
-RPC_BUILT=$(find "$ROOT" -maxdepth 6 -path "*build*" -iname "rpc-server" -type f -executable 2>/dev/null | head -1)
+# SEARCH DEPTH: the llama.cpp this repo actually vendors is
+# submodules/llmctl/submodules/llama.cpp, whose binary lands at build/bin/rpc-server — SEVEN path
+# components below the repo root. A `-maxdepth 6` search cannot reach it, so this check reported
+# "not running" for a binary that was present and running: a measurement that can never see the
+# real artifact is a FALSE NULL, not a finding (§11.4.273). Depth 10 covers that path with headroom;
+# measured cost of the wider walk on this tree: 0.13s -> 0.23s.
+RPC_BUILT=$(find "$ROOT" -maxdepth 10 -path "*build*" -iname "rpc-server" -type f -executable 2>/dev/null | head -1)
 if [ -n "$RPC_BUILT" ] && pgrep -f "$(basename "$RPC_BUILT")" >/dev/null 2>&1; then
 	record 8 "llama.cpp RPC backend health-check" "PASS" "rpc-server executable found at $RPC_BUILT and a matching process is running"
 else
-	record 8 "llama.cpp RPC backend health-check" "FAIL" "rpc-server ${RPC_BUILT:+found at $RPC_BUILT but }not running (L7 measured PARTIAL by the probe — the -DGGML_RPC=ON build flag is documented but the binary has not been built on this host; tracked as a separate follow-on item per spec.md §7, out of scope for this installer/validator pair)"
+	record 8 "llama.cpp RPC backend health-check" "FAIL" "rpc-server ${RPC_BUILT:+found at $RPC_BUILT but }not running (L7 measured PARTIAL by the probe — the -DGGML_RPC=ON build flag is documented but the binary has not been built on this host; the vendored source exists at submodules/llmctl/submodules/llama.cpp, so the build is a real provisioning step, not missing software; tracked as a separate follow-on item per spec.md §7, out of scope for this installer/validator pair)"
 fi
 
 # ── verdict + evidence — assembled from the JSONL records file (one real

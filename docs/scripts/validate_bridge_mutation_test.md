@@ -1,7 +1,7 @@
 # validate_bridge_mutation_test.sh — paired §1.1 mutation for `validate_bridge.sh` check 6
 
-**Revision:** 1
-**Last modified:** 2026-12-05T09:20:00Z
+**Revision:** 3
+**Last modified:** 2026-12-05T22:12:09Z
 
 ## Overview
 
@@ -36,12 +36,31 @@ those three does not hold; `2` when the sandbox itself cannot be built.
 
 ## Edge cases
 
+**Three cases guard the INSTRUMENT, not the extensions.** Beyond the paired §1.1 mutation on check 6,
+the suite pins three measurement defects found on 2026-12-05, each observed RED before it was fixed:
+
+- `DEFAULT-ROOT` — run with no `--root` from a foreign cwd, the validator must resolve to a root that
+truly holds a project (VCS plus project scaffolding). Before the fix it resolved to the workspace
+directory holding the repository and printed a confident `0/7` against nothing.
+- `check-8 DEPTH` — a running `rpc-server` planted at the real vendored path
+(`…/llama.cpp/build/bin/`, seven components deep) must make check 8 PASS. Before the fix the
+`-maxdepth 6` search could not reach it and the check reported "not running" for a live binary.
+- `SKILL INTEGRITY` — a skill directory whose `SKILL.md` does not resolve is a broken skill: offered to
+an agent, unable to load. The sandbox half plants a dangling link and requires it to be reported; the
+real half requires every existing skill directory in this repo to resolve. This one was found by
+walking into it (see below), not by inspection.
+
+All three are false nulls or false greens: a measurement that cannot see reported as a finding, or a
+capability reported present while its loader is broken.
+
 **The whole mutation runs inside a `mktemp -d` sandbox with a fake `specify`.** Nothing in the real
 `.specify/` is uninstalled, which is what makes the mutation safe to run on a developer machine and
 in CI. The fake binary answers `extension list` and the registration-state queries check 6 consults.
 
-**An end-to-end run against the real repo root is included as well.** It shows the honest 5/7 result
-this validator produces on the measured host, so a reader can see the sandboxed proof and the live
+**An end-to-end run against the real repo root is included as well.** It shows the honest 4/7 result
+this validator produces at the canon root on the measured host (checks 2–5 PASS; 6 superb, 7 the LLM
+gateway and 8 the llama.cpp RPC backend are genuinely absent), so a reader can see the sandboxed proof
+and the live
 score side by side. When the real root has no `.specify/` that leg reports the environment reason and
 does not silently count as a pass.
 
@@ -64,4 +83,4 @@ visible).
 
 ## Last verified
 
-2026-09-22.
+2026-12-05.

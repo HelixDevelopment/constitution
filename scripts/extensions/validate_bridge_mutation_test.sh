@@ -43,7 +43,25 @@
 #   validator: validate_bridge.sh (T-B2.03) · §1.1 · §11.4.84
 #
 # Classification: project-specific (HXC-159 Bridge investigation).
-# Last verified: 2026-09-22
+#   DEFAULT-ROOT   with no --root, launched from a FOREIGN cwd, the validator
+#                  must resolve to a root that genuinely holds a project (VCS +
+#                  project scaffolding), never to a bare parent directory — the
+#                  2026-12-05 false 0/7, where the resolved root contained no
+#                  project and every check was measured against nothing.
+#   CHECK-8 DEPTH  a running rpc-server planted at the real vendored path
+#                  (submodules/llmctl/submodules/llama.cpp/build/bin/, seven
+#                  components deep) must make check 8 PASS; at the original
+#                  -maxdepth 6 the search could not reach it and reported
+#                  "not running" for a live binary (a false null).
+#   SKILL INTEGRITY a skill DIRECTORY whose SKILL.md does not resolve is a broken
+#                  skill — offered to an agent, unable to load. Found the hard way on
+#                  2026-12-05: registering superspec by REFERENCE (symlink to the pinned
+#                  submodule) instead of the CLI's copy left five generated
+#                  `speckit-superspec-*` shims dangling while check 5 still said PASS.
+#                  The sandbox half proves the assertion discriminates; the real half
+#                  asserts every existing skill directory in this repo resolves.
+#
+# Last verified: 2026-12-05
 set -u
 
 NAME="validate_bridge.sh L4-uninstall mutation"
@@ -211,6 +229,63 @@ fi
 
 unset SPECIFY_BIN FAKE_SPECIFY_STATE
 
+# ── CHECK-8 SEARCH DEPTH — the only llama.cpp this repo can produce sits at
+#    submodules/llmctl/submodules/llama.cpp/build/bin/rpc-server (confirmed: the vendored third-party
+#    checkout), i.e. SEVEN path components below the repo root. A `-maxdepth 6` search can never reach
+#    it, so check 8 reported "rpc-server not running" for a binary that WAS present and running — a
+#    FALSE NULL (§11.4.273: a zero read as absence when the instrument could not see). The fixture
+#    below plants exactly that binary at exactly that depth and starts a real process whose command
+#    line carries the basename, so the ONLY thing that can decide the verdict is the search depth.
+S8="$TMP/sandbox8"
+mkdir -p "$S8/submodules/llmctl/submodules/llama.cpp/build/bin" "$S8/qa-results"
+printf '#!/bin/sh\nexit 0\n' > "$S8/submodules/llmctl/submodules/llama.cpp/build/bin/rpc-server"
+chmod +x "$S8/submodules/llmctl/submodules/llama.cpp/build/bin/rpc-server"
+make_report "$S8/report.json"
+bash -c 'exec -a rpc-server sleep 60' &
+RPC_PID=$!
+sleep 1
+( cd "$S8" && bash "$VALIDATOR" --root "$S8" --report-file "$S8/report.json" >"$S8/out" 2>&1 )
+V=$(get_check_verdict "$S8" 8)
+kill "$RPC_PID" 2>/dev/null || true   # single exact PID only, never a pgid (§11.4.263)
+wait "$RPC_PID" 2>/dev/null || true
+if [ "$V" = "PASS" ]; then
+	ok "check-8 DEPTH: a running rpc-server at …/llama.cpp/build/bin/ (depth 7) is FOUND -> check 8 PASSes"
+else
+	bad "check-8 DEPTH: a running rpc-server at depth 7 was NOT found (check 8 got '$V') — the search depth, not the binary's presence, decided the verdict; output:"; sed 's/^/         /' "$S8/out" >&2
+fi
+
+# ── SKILL INTEGRITY — a skill DIRECTORY that exists while its SKILL.md does not resolve is a broken
+#    skill, which is worse than an absent one: an agent is offered a capability that cannot load.
+#    Measured 2026-12-05: registering superspec by REFERENCE (a symlink to the pinned submodule)
+#    instead of the CLI's 14 MB copy left the five CLI-generated `speckit-superspec-*` shims dangling,
+#    and check 5 still reported PASS — the validator could not see it. This case asserts the class:
+#    a sandbox with a deliberately dangling skill MUST be reported (proves the assertion discriminates),
+#    then every skill directory that really exists in this repo MUST resolve.
+skills_unresolved() {  # skills_unresolved <skills-dir> — prints the count of dirs whose SKILL.md does not resolve
+	local dir="$1" n=0 s
+	[ -d "$dir" ] || { echo 0; return; }
+	for s in "$dir"/*; do
+		[ -d "$s" ] || continue
+		[ -e "$s/SKILL.md" ] || n=$((n + 1))
+	done
+	echo "$n"
+}
+SD="$TMP/skills-sandbox"
+mkdir -p "$SD/good" "$SD/broken"
+echo "---" > "$SD/good/SKILL.md"
+ln -s "$SD/does-not-exist/SKILL.md" "$SD/broken/SKILL.md"
+if [ "$(skills_unresolved "$SD")" = "1" ]; then
+	ok "SKILL INTEGRITY: the assertion discriminates — 1 dangling of 2 in the sandbox is reported"
+else
+	bad "SKILL INTEGRITY: the assertion did NOT report the deliberately dangling sandbox skill — it cannot guard anything"
+fi
+REAL_UNRESOLVED=$(skills_unresolved "$CANON/.claude/skills")   # 0 when no skill dirs exist at all
+if [ "$REAL_UNRESOLVED" = "0" ]; then
+	ok "SKILL INTEGRITY: every skill directory under .claude/skills resolves (no broken skill shims)"
+else
+	bad "SKILL INTEGRITY: $REAL_UNRESOLVED skill director(ies) under .claude/skills have a SKILL.md that does not resolve — a broken skill is worse than an absent one"
+fi
+
 # ── DEFAULT-ROOT (§11.4.273 measurement integrity) — with NO --root, launched from a FOREIGN
 #    cwd, the validator must still measure a directory that actually CONTAINS the project: this
 #    canon repository at its root, or (when this canon is a submodule) its consumer superproject.
@@ -239,7 +314,7 @@ fi
 
 # ── verdict ──────────────────────────────────────────────────────────────────
 if [ "$FAILS" -eq 0 ]; then
-	say "== $NAME: PASS (6/6 cases) =="
+	say "== $NAME: PASS (8/8 cases) =="
 	exit 0
 fi
 printf '== %s: FAIL (%s failing case(s)) ==\n' "$NAME" "$FAILS" >&2

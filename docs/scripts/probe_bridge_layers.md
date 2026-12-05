@@ -1,7 +1,7 @@
 # probe_bridge_layers.sh — HXC-159 Bridge layer-presence probe (7 layers, four-value verdicts)
 
-**Revision:** 1
-**Last modified:** 2026-12-05T09:12:00Z
+**Revision:** 2
+**Last modified:** 2026-12-05T22:09:59Z
 
 ## Overview
 
@@ -38,6 +38,12 @@ directory and overwrites nothing.
 
 ## Edge cases
 
+**The default root is a PROJECT, never a guess at the layout.** With no `--root` the probe takes its
+root from `scripts/lib/default_scan_root.sh` — the consumer superproject when this canon is a
+submodule, else this canon repository — the same contract `validate_bridge.sh` uses. Deriving it as a
+literal "three levels up" made a standalone canon checkout probe the workspace directory holding the
+repository, which contains no project at all; every layer then reads as absent for the wrong reason.
+
 **Every verdict traces to a captured raw file.** Each sub-probe writes three siblings under `raw/`:
 `L<N>_<probe>.cmd` (the exact command string), `.out` (full stdout+stderr) and `.exit` (its exit
 code). The verdict rules read those files only — the probe never re-runs a command to "double-check"
@@ -73,4 +79,4 @@ classifies the dependencies this probe looks for).
 
 ## Last verified
 
-2026-09-22.
+2026-12-05.

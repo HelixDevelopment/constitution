@@ -1,7 +1,7 @@
 # validate_bridge.sh — HXC-159 Bridge self-validation (7 evaluable checks, honest score)
 
-**Revision:** 1
-**Last modified:** 2026-12-05T09:14:00Z
+**Revision:** 2
+**Last modified:** 2026-12-05T22:09:59Z
 
 ## Overview
 
@@ -43,9 +43,25 @@ like a PASS.
 
 ## Edge cases
 
+**The default root is a PROJECT, never a guess at the layout.** With no `--root`, the root comes from
+`scripts/lib/default_scan_root.sh`: the consumer superproject when this canon is checked out as a
+submodule, otherwise this canon repository itself. The previous literal "three levels above
+`scripts/extensions`" assumed the submodule layout unconditionally, so a standalone canon checkout
+resolved to the **workspace directory holding the repository** — no `.git`, no `.specify`, no
+`.claude`, no skills — and reported a confident `0/7` against a directory containing no project
+(measured 2026-12-05; the identical validator against the real consumer root reported `4/7`). A root
+carrying no VCS and no project scaffolding is now also announced on stderr, so a null can never be
+presented as a finding.
+
 **A check that cannot run is a FAIL.** This is the conservative default, and it is why the exit code
 alone is not a sufficient report: the per-check JSON distinguishes `FAIL` from `DROPPED` from
 `PASS`, and a consumer that only reads the exit code loses that distinction.
+
+**Check 8 searches deep enough to see the binary it is about.** The llama.cpp this repo vendors
+lives at `submodules/llmctl/submodules/llama.cpp`, whose binary lands at `build/bin/rpc-server` —
+seven components below the repo root. The search depth is 10 for that reason: at the original depth
+of 6 the check could not reach the real path and reported "not running" for a binary that was
+present and running, which is a false null rather than a finding.
 
 **Per-check records are appended as JSONL, one object per line.** The record list is not assembled by
 string-gluing bash arrays into a JSON array: multi-line command-substitution output concatenates
@@ -74,4 +90,4 @@ validator is the self-validation for).
 
 ## Last verified
 
-2026-09-22.
+2026-12-05.

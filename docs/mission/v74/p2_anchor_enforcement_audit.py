@@ -192,15 +192,58 @@ def reverse_axis(ledger, impl_dir):
     return rev
 
 
+DECL_RE = re.compile(r"(?i)\bgate(s)?\b")
+NON_DECL_RE = re.compile(r"(?i)^\s*(\*\*)?(composes|classification|cross-references)")
+
+
+def own_gates(body):
+    """Gate tokens the anchor DECLARES, not ones it merely cites.
+
+    A token mentioned on a `Composes` / `Classification` paragraph is a
+    cross-reference to another anchor's gate; counting it as this anchor's
+    enforcement is the false-PASS this audit exists to avoid (forensic FACT:
+    §11.4.16's own gate `CM-ITEM-TYPE-TRACKING` is unledgered, while a composed
+    `CM-DOCS-EXPORT-SYNC` would otherwise have promoted the anchor to ENFORCED).
+    """
+    paragraphs, cur = [], []
+    for line in body.split("\n"):
+        if line.strip():
+            cur.append(line)
+        elif cur:
+            paragraphs.append(cur)
+            cur = []
+    if cur:
+        paragraphs.append(cur)
+    declared = set()
+    for para in paragraphs:
+        # Sentence granularity, not paragraph: an anchor routinely declares one
+        # gate in the same paragraph that also lists the anchors it composes, and
+        # paragraph-level exclusion would discard the declaration with it.
+        for sentence in re.split(r"(?<=[.;])\s+", " ".join(para)):
+            if NON_DECL_RE.match(sentence):
+                continue
+            if DECL_RE.search(sentence):
+                declared.update(GATE_RE.findall(sentence))
+    return declared
+
+
 def classify(blocks, ledger, rev):
     rows = []
     for num, blk in blocks.items():
         body = "\n".join(blk["lines"])
-        tokens = list(OrderedDict.fromkeys(GATE_RE.findall(body)))
+        all_tokens = list(OrderedDict.fromkeys(GATE_RE.findall(body)))
+        declared = own_gates(body)
+        # UPPER BOUND: any gate the block mentions.
+        tokens = all_tokens
+        # STRICT reading: only gates the block DECLARES (declaration sentence).
+        strict = [t for t in all_tokens if t in declared]
         impl = [t for t in tokens if ledger.get(t, ("", ""))[0] == "IMPLEMENTED"]
         defer = [t for t in tokens if ledger.get(t, ("", ""))[0] == "DEFERRED"]
+        s_impl = [t for t in strict if ledger.get(t, ("", ""))[0] == "IMPLEMENTED"]
+        s_defer = [t for t in strict if ledger.get(t, ("", ""))[0] == "DEFERRED"]
         behaviour = [g for g in impl if gate_kind(g) == "MECHANISM"]
         text_only = [g for g in impl if gate_kind(g) != "MECHANISM"]
+        beh_strict = [g for g in s_impl if gate_kind(g) == "MECHANISM"]
         cited = sorted(g for g in rev.get(num, ()) if gate_kind(g) == "MECHANISM")
         if behaviour:
             state = "ENFORCED"
@@ -212,9 +255,19 @@ def classify(blocks, ledger, rev):
             state = "CITED-ONLY"
         else:
             state = "SILENT-DEBT"
+        if beh_strict:
+            strict_state = "ENFORCED"
+        elif [g for g in s_impl if gate_kind(g) != "MECHANISM"]:
+            strict_state = "TEXT-INTEGRITY-ONLY"
+        elif s_defer:
+            strict_state = "DEFERRED"
+        else:
+            strict_state = "NOT-DECLARED"
         rows.append(
             {
                 "num": num,
+                "strict_state": strict_state,
+                "beh_strict": beh_strict,
                 "title": blk["title"],
                 "lineno": blk["lineno"],
                 "state": state,
@@ -223,7 +276,7 @@ def classify(blocks, ledger, rev):
                 "defer": defer,
                 "cited": cited,
                 "size": len(body),
-                "ntokens": len(tokens),
+                "ntokens": len(all_tokens),
             }
         )
     return rows
@@ -329,6 +382,68 @@ def load_top_rules():
     ]
 
 
+def wrapped_tokens(text):
+    """Reconstruct gate identifiers split across a line break.
+
+    The ledger's tokenizer is `grep -ohE 'CM-[A-Z0-9][A-Z0-9-]*'`, which stops at a
+    newline. A gate name wrapped across two lines is therefore parsed as two
+    fragments and never enters the ledger's denominator — a §11.4.201(6)
+    false-null in the counting instrument itself. This rebuilds the real names so
+    the blind spot can be measured instead of assumed away.
+    """
+    lines = text.split("\n")
+    out = []
+    for idx, line in enumerate(lines[:-1]):
+        tail = re.search(r"(CM-[A-Z0-9][A-Z0-9-]*-)\s*$", line)
+        if not tail:
+            continue
+        head = re.match(r"[^A-Za-z0-9]*([A-Z0-9][A-Z0-9-]*)", lines[idx + 1])
+        if head:
+            out.append(tail.group(1) + head.group(1))
+    return sorted(set(out))
+
+
+def mirror_ledger_gap(root, ledger):
+    """Gates named only in the mirrors — the ledger's own blind spot.
+
+    The ledger enumerates tokens from Constitution.md alone, so a gate named only
+    in CLAUDE/AGENTS/QWEN/GEMINI never enters its denominator. This measures that
+    population and separates line-wrap truncations (a mirror-integrity defect)
+    from complete gate names the canonical file never states.
+    """
+    canon = slurp(os.path.join(root, "Constitution.md")) or ""
+    canon_tokens = set(GATE_RE.findall(canon))
+    mirror_dir = root
+    mirror_text = []
+    for name in ("AGENTS.md", "CLAUDE.md", "QWEN.md", "GEMINI.md"):
+        text = slurp(os.path.join(mirror_dir, name))
+        if text is not None:
+            mirror_text.append(text)
+    joined = "\n".join(mirror_text)
+    mirror_tokens = set(GATE_RE.findall(joined))
+    only = sorted(mirror_tokens - canon_tokens)
+    wrapped, real, wrappers = [], [], {}
+    gate_dir = os.path.join(root, "scripts", "gates")
+    for token in only:
+        # a line-wrap truncation continues on the next line with a '-'
+        if re.search(re.escape(token) + r"-\s*$", joined, re.MULTILINE):
+            wrapped.append(token)
+            continue
+        real.append(token)
+        candidate = token.lower().replace("-", "_") + ".sh"
+        path = os.path.join(gate_dir, candidate)
+        if os.access(path, os.R_OK):
+            wrappers[token] = candidate
+    return {
+        "all": only,
+        "line_wrapped": wrapped,
+        "real": real,
+        "wrappers": wrappers,
+        "mirror_tokens": len(mirror_tokens),
+        "canon_tokens": len(canon_tokens),
+    }
+
+
 def main():
     here = os.path.dirname(os.path.abspath(__file__))
     root = os.path.abspath(os.path.join(here, "..", "..", ".."))
@@ -413,6 +528,14 @@ def main():
             + "; ".join(n + "=" + ("ok" if r else "FAIL") for n, r in needles)
         )
 
+    existing = slurp(args.out) or ""
+    rev_match = re.search(r"\*\*Revision:\*\*\s*(\d+)", existing)
+    lm_match = re.search(r"\*\*Last modified:\*\*\s*(\S+)", existing)
+
+    mirror_gap = mirror_ledger_gap(root, ledger)
+    wrapped = wrapped_tokens(corpus)
+    wrapped_unledgered = [t for t in wrapped if t not in ledger]
+
     total_defer_rows = sum(defer_multiplicity[g] for g in defer_multiplicity)
     bulk = sum(c for _, c in defer_multiplicity.most_common(2))
     top_two = defer_multiplicity.most_common(2)
@@ -449,12 +572,13 @@ def main():
 
     with open(args.tsv, "w", encoding="utf-8") as fh:
         fh.write(
-            "anchor\tstate\tgate_or_deferral_id\tevidence_path\tnamed_tokens\ttitle\n"
+            "anchor\tstate\tstrict_state\tgate_or_deferral_id\tevidence_path\tnamed_tokens\ttitle\n"
         )
         fh.writelines("\t".join(
                     [
                         "§11.4." + row["num"],
                         row["state"],
+                        row["strict_state"],
                         ids(row),
                         evidence(row),
                         str(row["ntokens"]),
@@ -481,6 +605,11 @@ def main():
             bulk=bulk,
             top_two=top_two,
             behaviour_count=behaviour_count,
+            existing_revision=rev_match.group(1) if rev_match else "1",
+            existing_lastmod=lm_match.group(1) if lm_match else "2026-12-05T00:00:00Z",
+            mirror_gap=mirror_gap,
+            wrapped=wrapped,
+            wrapped_unledgered=wrapped_unledgered,
         )
     os.replace(tmp, args.out)
 
@@ -530,7 +659,13 @@ def write_report(fh, **kw):
     total = len(rows)
 
     w("# v74 / P2 — Anchor-to-Enforcement Gap\n\n")
-    w("**Revision:** 1\n**Last modified:** 2026-12-05T00:00:00Z\n\n")
+    w(
+        "**Revision:** "
+        + kw["existing_revision"]
+        + "\n**Last modified:** "
+        + kw["existing_lastmod"]
+        + "\n\n"
+    )
     w(
         "> Scope: for every covenant anchor, does ENFORCING CODE exist, or is the anchor\n"
         "> prose-only? Generated by `docs/mission/v74/p2_anchor_enforcement_audit.py`;\n"
@@ -592,6 +727,23 @@ def write_report(fh, **kw):
         w("| " + state + " | " + meanings[state] + " | " + str(counts.get(state, 0)) + " |\n")
     w("| **total** | | **" + str(total) + "** |\n\n")
 
+    strict_counts = Counter(r["strict_state"] for r in rows)
+    w(
+        "**Measured band.** The primary column counts every gate the block MENTIONS (an\n"
+        "upper bound on enforcement). The stricter reading counts only gates the block\n"
+        "DECLARES in a declaration sentence, never one it merely names while listing what it\n"
+        "composes: **"
+        + str(strict_counts.get("ENFORCED", 0))
+        + "** anchors are ENFORCED under that reading versus **"
+        + str(counts.get("ENFORCED", 0))
+        + "** on the\n"
+        "mention reading, and **"
+        + str(strict_counts.get("NOT-DECLARED", 0))
+        + "** anchors declare no gate of their own at all. The\n"
+        "truth for each anchor lies between the two columns, and both are in the table;\n"
+        "neither is presented as exact.\n\n"
+    )
+
     w("### The two numbers that matter\n\n")
     w(
         "1. **"
@@ -618,13 +770,16 @@ def write_report(fh, **kw):
     )
 
     w("## Per-anchor classification\n\n")
-    w("| Anchor | State | Gate / deferral id | Evidence path |\n|---|---|---|---|\n")
+    w("| Anchor | State | Strict state | Gate / deferral id | Evidence path |\n"
+      "|---|---|---|---|---|\n")
     for row in sorted(rows, key=lambda r: int(r["num"].split(".")[0])):
         w(
             "| §11.4."
             + row["num"]
             + " | "
             + row["state"]
+            + " | "
+            + row["strict_state"]
             + " | "
             + ids(row)
             + " | `"
@@ -688,6 +843,89 @@ def write_report(fh, **kw):
         + str(counts.get("DEFERRED", 0))
         + " are deferred outright. Reading the green ledger as\n"
         "   \"the corpus is enforced\" is a §11.4 PASS-bluff at the governance layer.\n\n"
+    )
+
+    mirror_gap = kw["mirror_gap"]
+    wrapped = kw["wrapped"]
+    wrapped_unledgered = kw["wrapped_unledgered"]
+    w("## Line-wrapped gate names are invisible to the ledger\n\n")
+    w(
+        "The ledger's tokenizer (`grep -ohE 'CM-[A-Z0-9][A-Z0-9-]*'`) stops at a newline, so a\n"
+        "gate name the governance text wraps across two lines is parsed as two fragments and\n"
+        "never enters the denominator. Rebuilding the wrapped names from the canonical file:\n\n"
+    )
+    w(
+        "- Wrapped gate names reconstructed: **"
+        + str(len(wrapped))
+        + "** — "
+        + ", ".join("`" + t + "`" for t in wrapped)
+        + ".\n"
+    )
+    w(
+        "- Of those, **"
+        + str(len(wrapped_unledgered))
+        + "** are absent from the ledger entirely (neither IMPLEMENTED nor DEFERRED):\n"
+        + "\n".join("  `" + t + "`" for t in wrapped_unledgered)
+        + ".\n"
+    )
+    w(
+        "- Those are named gates carrying **no custody and no visibility**: the ratchet\n"
+        "  cannot fail on them, cannot count them, and cannot notice their removal. The fix\n"
+        "  is at the instrument, not the text — the tokenizer must join a wrapped identifier\n"
+        "  before it enumerates, and a §11.4.201(7)(b) control needle (a deliberately wrapped\n"
+        "  gate name that MUST be found) belongs in `gate_ledger.sh selfcheck`. The\n"
+        "  reconstruction above joins a single-line wrap only; a name wrapped over three\n"
+        "  or more lines is still missed, so these counts are a FLOOR, not a total.\n\n"
+    )
+
+    w("## Ledger coverage hole: gates named only in the mirrors\n\n")
+    w(
+        "The §11.4.227(A) ledger enumerates `CM-*` tokens from **`Constitution.md` only**.\n"
+        "A gate named in the four mirrors but absent from the canonical file therefore never\n"
+        "enters the denominator, and the ratchet cannot see it at all. Measured here:\n\n"
+    )
+    w(
+        "- Tokens in the mirrors: **"
+        + str(mirror_gap["mirror_tokens"])
+        + "**; in the canonical corpus: **"
+        + str(mirror_gap["canon_tokens"])
+        + "**.\n"
+    )
+    w(
+        "- Mirror-only tokens: **"
+        + str(len(mirror_gap["all"]))
+        + "** — "
+        + ", ".join("`" + t + "`" for t in mirror_gap["all"])
+        + ".\n"
+    )
+    w(
+        "- Of those, **"
+        + str(len(mirror_gap["line_wrapped"]))
+        + " are line-wrap truncations** of longer identifiers inside the mirrors' blockquote\n"
+        "  lines (a wrapped identifier is unsearchable, so it is a measurement-integrity defect\n"
+        "  in its own right, not a missing gate).\n"
+    )
+    w(
+        "- The remaining **"
+        + str(len(mirror_gap["real"]))
+        + "** are complete gate names the mirrors assert and the canonical file never states:\n"
+        + "\n".join(
+            "  `"
+            + t
+            + "` — wrapper `scripts/gates/"
+            + mirror_gap["wrappers"].get(t, "MISSING")
+            + "`"
+            + (" (present)" if t in mirror_gap["wrappers"] else " (ABSENT)")
+            for t in mirror_gap["real"]
+        )
+        + ".\n"
+    )
+    w(
+        "- **Corrected reading (§11.4.6).** These are *implemented* gates that are *unledgered*,\n"
+        "  not missing gates: the wrappers exist and self-name their token. The defect is the\n"
+        "  other way round — delete one of those wrappers tomorrow and this ledger stays green,\n"
+        "  because the name never entered its denominator. §11.4.227(B) lockstep integrity has\n"
+        "  the same blind spot for the same reason.\n\n"
     )
 
     w("## Honest boundary (§11.4.6)\n\n")
