@@ -39,6 +39,7 @@ stdlib only.
 CLI: review_record_guard_analyzer.py list TOOL        (TSV of sub-clauses)
      review_record_guard_analyzer.py mutate TOOL ID OUT (write one mutant)
 """
+
 import ast
 import hashlib
 import json
@@ -65,7 +66,12 @@ def reachable(tree):
             continue
         seen.add(name)
         for n in ast.walk(funcs[name]):
-            if isinstance(n, ast.Name) and isinstance(n.ctx, ast.Load) and n.id in funcs and n.id not in seen:
+            if (
+                isinstance(n, ast.Name)
+                and isinstance(n.ctx, ast.Load)
+                and n.id in funcs
+                and n.id not in seen
+            ):
                 todo.append(n.id)
     return sorted(seen)
 
@@ -75,8 +81,11 @@ def _is_boolish(expr):
         return True
     if isinstance(expr, ast.UnaryOp) and isinstance(expr.op, ast.Not):
         return True
-    return (isinstance(expr, ast.Call) and isinstance(expr.func, ast.Name)
-            and expr.func.id in BOOL_CALLS)
+    return (
+        isinstance(expr, ast.Call)
+        and isinstance(expr.func, ast.Name)
+        and expr.func.id in BOOL_CALLS
+    )
 
 
 def _parents(root):
@@ -109,13 +118,22 @@ def constructs(tree, fn_names):
                 out.append((fn, "ifexp", _enclosing_stmt(n, par).lineno, n, n.test))
             elif isinstance(n, ast.comprehension):
                 for cond in n.ifs:
-                    out.append((fn, "filter", _enclosing_stmt(cond, par).lineno, cond, cond))
+                    out.append(
+                        (fn, "filter", _enclosing_stmt(cond, par).lineno, cond, cond)
+                    )
             elif isinstance(n, ast.ExceptHandler):
                 out.append((fn, "except", n.lineno, n, None))
-            elif isinstance(n, ast.Return) and n.value is not None and _is_boolish(n.value):
+            elif (
+                isinstance(n, ast.Return)
+                and n.value is not None
+                and _is_boolish(n.value)
+            ):
                 out.append((fn, "boolreturn", n.lineno, n, n.value))
-            elif isinstance(n, (ast.Assign, ast.AnnAssign, ast.AugAssign)) and n.value is not None \
-                    and _is_boolish(n.value):
+            elif (
+                isinstance(n, (ast.Assign, ast.AnnAssign, ast.AugAssign))
+                and n.value is not None
+                and _is_boolish(n.value)
+            ):
                 out.append((fn, "boolassign", n.lineno, n, n.value))
     return out
 
@@ -169,12 +187,27 @@ def subclauses(src):
         if kind == "except":
             par = _parents(funcs[fn])
             body = node.body
-            reraise = len(body) == 1 and isinstance(body[0], ast.Raise) and body[0].exc is None
-            repl = ("continue" if _in_loop(node, par) else "pass") if reraise else "raise"
+            reraise = (
+                len(body) == 1
+                and isinstance(body[0], ast.Raise)
+                and body[0].exc is None
+            )
+            repl = (
+                ("continue" if _in_loop(node, par) else "pass") if reraise else "raise"
+            )
             mode = "block" if body[0].lineno > node.lineno else "stmt"
-            cands.append((body[0].lineno, body[0].col_offset, body[-1].end_lineno, body[-1].end_col_offset,
-                          "except:" + (ast.unparse(node.type) if node.type is not None else "*"),
-                          repl, mode))
+            cands.append(
+                (
+                    body[0].lineno,
+                    body[0].col_offset,
+                    body[-1].end_lineno,
+                    body[-1].end_col_offset,
+                    "except:"
+                    + (ast.unparse(node.type) if node.type is not None else "*"),
+                    repl,
+                    mode,
+                )
+            )
         else:
             boolops = [b for b in ast.walk(expr) if isinstance(b, ast.BoolOp)]
             for b in boolops:
@@ -182,22 +215,51 @@ def subclauses(src):
                     if isinstance(operand, ast.BoolOp):
                         continue
                     repl = "True" if isinstance(b.op, ast.And) else "False"
-                    cands.append((operand.lineno, operand.col_offset, operand.end_lineno, operand.end_col_offset,
-                                  ast.unparse(operand), repl, "expr"))
+                    cands.append(
+                        (
+                            operand.lineno,
+                            operand.col_offset,
+                            operand.end_lineno,
+                            operand.end_col_offset,
+                            ast.unparse(operand),
+                            repl,
+                            "expr",
+                        )
+                    )
             if not isinstance(_strip_not(expr), ast.BoolOp):
                 if kind in ("if", "while", "assert", "filter"):
                     repl = "False"
                 else:
                     repl = f"(not ({ast.unparse(expr)}))"
-                cands.append((expr.lineno, expr.col_offset, expr.end_lineno, expr.end_col_offset,
-                              ast.unparse(expr), repl, "expr"))
+                cands.append(
+                    (
+                        expr.lineno,
+                        expr.col_offset,
+                        expr.end_lineno,
+                        expr.end_col_offset,
+                        ast.unparse(expr),
+                        repl,
+                        "expr",
+                    )
+                )
         cands.sort()
         for c in cands:
             k = per_guard.get(gid, 0) + 1
             per_guard[gid] = k
-            rows.append({"id": f"{gid}#{int(k)}", "guard": gid, "fn": fn, "kind": kind, "line": anchor,
-                         "leaf": " ".join(c[4].split()), "start": [c[0], c[1]], "end": [c[2], c[3]],
-                         "repl": c[5], "mode": c[6]})
+            rows.append(
+                {
+                    "id": f"{gid}#{int(k)}",
+                    "guard": gid,
+                    "fn": fn,
+                    "kind": kind,
+                    "line": anchor,
+                    "leaf": " ".join(c[4].split()),
+                    "start": [c[0], c[1]],
+                    "end": [c[2], c[3]],
+                    "repl": c[5],
+                    "mode": c[6],
+                }
+            )
     return rows
 
 
@@ -208,12 +270,15 @@ def mutate(src, row):
     (sl, sc), (el, ec) = row["start"], row["end"]
     if row["mode"] == "block":
         indent = lines[sl - 1][:sc]
-        new = lines[:sl - 1] + [indent + row["repl"] + "\n"] + lines[el:]
+        new = lines[: sl - 1] + [indent + row["repl"] + "\n"] + lines[el:]
     else:
         # character offsets on (1-based line, 0-based UTF-8 byte column) -> str index
         def idx(line, col):
-            prefix = "".join(lines[:line - 1])
-            return len(prefix) + len(lines[line - 1].encode("utf-8")[:col].decode("utf-8"))
+            prefix = "".join(lines[: line - 1])
+            return len(prefix) + len(
+                lines[line - 1].encode("utf-8")[:col].decode("utf-8")
+            )
+
         text = "".join(lines)
         a, b = idx(sl, sc), idx(el, ec)
         wrapped = row["repl"] if row["mode"] == "stmt" else "(" + row["repl"] + ")"
@@ -232,7 +297,11 @@ def main(argv):
         with open(argv[1], encoding="utf-8") as _fc_fh:
             src = _fc_fh.read()
         for r in subclauses(src):
-            print("\t".join([r["id"], r["fn"], r["kind"], str(r["line"]), r["leaf"], r["repl"]]))
+            print(
+                "\t".join(
+                    [r["id"], r["fn"], r["kind"], str(r["line"]), r["leaf"], r["repl"]]
+                )
+            )
         return 0
     if len(argv) == 4 and argv[0] == "mutate":
         with open(argv[1], encoding="utf-8") as _fc_fh:
