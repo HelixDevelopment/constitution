@@ -266,7 +266,9 @@ class T(unittest.TestCase):
         r = tempfile.mkdtemp()
         pipeline.main(["init-context", "--root", r, "--owner-repo", OR, "--write"], out=io.StringIO())
         import subprocess
-        p = subprocess.run([b, "doctor", "--root", r, "issues-sync"], capture_output=True, text=True)
+        p = subprocess.run(
+            [b, "doctor", "--root", r, "issues-sync"],
+            capture_output=True, text=True, check=False)
         self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
 
     def test_stage_split_of_docs_chain_argv(self):
