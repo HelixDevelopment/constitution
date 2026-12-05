@@ -137,7 +137,8 @@ Side effects: none; reads the tree through `git ls-files` run with the class cle
 Dependencies: python3 (3.8+), git. Classification: universal (§11.4.17).
 """
 import os as _ge_os  # git-env-hermetic: clear the caller's repository-locating git variables first (list = CL_GIT_SCRUB_VARS of scripts/lib/constitution_layout.sh; checked by scripts/validation/git_env_class_census.py)
-for _ge_v in "GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_NAMESPACE GIT_SHALLOW_FILE GIT_GRAFT_FILE GIT_REPLACE_REF_BASE GIT_NO_REPLACE_OBJECTS GIT_QUARANTINE_PATH GIT_INTERNAL_SUPER_PREFIX".split(): _ge_os.environ.pop(_ge_v, None)
+
+for _ge_v in "GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_NAMESPACE GIT_SHALLOW_FILE GIT_GRAFT_FILE GIT_REPLACE_REF_BASE GIT_NO_REPLACE_OBJECTS GIT_QUARANTINE_PATH GIT_INTERNAL_SUPER_PREFIX".split(): _ge_os.environ.pop(_ge_v, None)  # noqa: SIM905 - py_top_scrub accepts the canonical scrub only in this "...".split() shape
 import ast
 import io
 import os
@@ -245,8 +246,8 @@ def hidden_mention_problem(lang, text):
         for no, l in enumerate(text.split("\n", 2)[:2], 1):
             m = PY_COOKIE.match(l)
             if m and m.group(1).lower().replace("_", "-") not in PY_COOKIE_OK:
-                return no, ("a Python coding cookie `%s` in line %d: the interpreter decodes the file with it, this census with "
-                            "UTF-8; only utf-8 / ascii are modelled, fail-closed (CON-450 r5)" % (m.group(1), no))
+                return no, (f"a Python coding cookie `{m.group(1)}` in line {no}: the interpreter decodes the file with it, "
+                            "this census with UTF-8; only utf-8 / ascii are modelled, fail-closed (CON-450 r5)")
     return None
 
 
@@ -320,10 +321,9 @@ def reading_problem(lang, text):
         for col, ch in enumerate(l, 1):
             o = ord(ch)
             if (ch != "\t" and o < 0x20) or o == 0x7f or (pre and not _ok_char(ch, ascii_only=not com)):
-                return no, ("column %d holds U+%04X (%s, %s)%s: bash and this census read it differently; not "
-                            "modelled, fail-closed (CON-450 r4)" % (col, o, unicodedata.name(ch, "unnamed"),
-                                                                    unicodedata.category(ch),
-                                                                    " in the preamble" if pre else ""))
+                return no, (f"column {col} holds U+{o:04X} ({unicodedata.name(ch, 'unnamed')}, "
+                            f"{unicodedata.category(ch)}){' in the preamble' if pre else ''}: bash and this census "
+                            "read it differently; not modelled, fail-closed (CON-450 r4)")
         if rest and not _ok_char(rest[0]) and rest[0] != "\ufffd":
             return no, ("the first character after the blanks is U+{:04X} ({}, {}): blank to Python, a word to bash; not "
                         "modelled, fail-closed (CON-450 r4)".format(ord(rest[0]), unicodedata.name(rest[0], "unnamed"),
@@ -656,21 +656,21 @@ def entry_function_problem(text, canon):
             continue
         last = i
         if MENTION.search(l):
-            return "the top level (outside every function) mentions git at line %d: %s" % (i, l.strip()[:100])
+            return f"the top level (outside every function) mentions git at line {i}: {l.strip()[:100]}"
         if SOURCE_RE.search(l):
-            return "the top level sources a file at line %d (its code would run before the entry function's clear)" % i
+            return f"the top level sources a file at line {i} (its code would run before the entry function's clear)"
     if not last:
         return "no top-level statement calls an entry function"
     m = ENTRY_CALL.match(tl[last - 1])
     if not m or m.group(1) not in funcs:
-        return "the last top-level statement (line %d) is not a call of a function of this file" % last
+        return f"the last top-level statement (line {last}) is not a call of a function of this file"
     entry = m.group(1)
     gitfuncs = {n for n, (_s, _e, body) in funcs.items() if MENTION.search(body)}
     toptext = "\n".join(tl)
     for n in sorted(gitfuncs - {entry}):
         if re.search(r"(?<![\w-])" + re.escape(n) + r"\b", toptext):
             return f"function {n}, called at top level, mentions git (it runs before the entry function's clear)"
-    s, e, body = funcs[entry]
+    s, _e, body = funcs[entry]
     lines = body.split("\n")
     at = list_clear_at(body, canon)
     if not at:
@@ -679,10 +679,10 @@ def entry_function_problem(text, canon):
         if k == 1:
             l = re.sub(r"^\s*(?:function\s+)?\w+\s*\(\)\s*\{?", "", l)
         if MENTION.search(l):
-            return "line %d of the entry function %s mentions git before the clear" % (s + k - 1, entry)
+            return f"line {s + k - 1} of the entry function {entry} mentions git before the clear"
         for n in sorted(gitfuncs - {entry}):
             if re.search(r"(?<![\w-])" + re.escape(n) + r"\b", l):
-                return "line %d of the entry function %s calls %s, which mentions git, before the clear" % (s + k - 1, entry, n)
+                return f"line {s + k - 1} of the entry function {entry} calls {n}, which mentions git, before the clear"
     return None
 
 
@@ -928,7 +928,7 @@ def limit_hits(lang, text, code):
 def top_level(code, funcs):
     """The code with every shell function body blanked (same numbering)."""
     out = list(code)
-    for _n, (s, e, _b) in funcs.items():
+    for s, e, _b in funcs.values():
         for r in range(s, e + 1):
             out[r - 1] = ""
     return out
@@ -963,7 +963,7 @@ def judge(lang, text, canon):
             return None, 0, "", []
         return "UNSCRUBBED", ws[0][0], "Go: " + ws[0][1][:150], ws
     if lang.startswith("other:"):
-        return "NOSCRUB", mline, "language %s has no canonical scrub form; mentions git at line %d" % (lang[6:], mline), ws
+        return "NOSCRUB", mline, f"language {lang[6:]} has no canonical scrub form; mentions git at line {mline}", ws
     covered_ranges = [(s, e) for n, (s, e, _b) in funcs.items() if wraps.get(n)]
     top = None
     lib = None
@@ -973,16 +973,16 @@ def judge(lang, text, canon):
             for i, l in enumerate(raw, 1):
                 m = CANON_SH_ANY.match(l)
                 if m and not any(s <= i <= e for s, e in covered_ranges):
-                    return "UNSCRUBBED", i, "canonical scrub line at line %d is not effective (not at column 0 in the preamble: inside a block, a function or after other code)" % i, ws
+                    return "UNSCRUBBED", i, f"canonical scrub line at line {i} is not effective (not at column 0 in the preamble: inside a block, a function or after other code)", ws
     elif lang == "py":
         top = py_top_scrub(text, canon)
         if top is not None and top[1] is None:
-            return "UNSCRUBBED", top[0], "python scrub at line %d is not effective (other top-level statements than a docstring and imports come before it)" % top[0], ws
+            return "UNSCRUBBED", top[0], f"python scrub at line {top[0]} is not effective (other top-level statements than a docstring and imports come before it)", ws
         if top is None and re.search(r"^\s*for _ge_v in ", text, re.MULTILINE):
             m = re.search(r"^\s*for _ge_v in ", text, re.MULTILINE)
             at = text[:m.start()].count("\n") + 1
             if code[at - 1].strip():
-                return "UNSCRUBBED", at, "python scrub at line %d is not effective (not the top-level `_ge_os.environ.pop` form)" % at, ws
+                return "UNSCRUBBED", at, f"python scrub at line {at} is not effective (not the top-level `_ge_os.environ.pop` form)", ws
     elif lang == "js":
         top = js_top_scrub(raw)
         if top is None and "_ge_v" in text:
@@ -1000,7 +1000,7 @@ def judge(lang, text, canon):
         if top is not None:
             if top[0] < line:
                 continue
-            return "UNSCRUBBED", line, "canonical scrub at line %d comes after the first git write at line %d" % (top[0], line), ws
+            return "UNSCRUBBED", line, f"canonical scrub at line {top[0]} comes after the first git write at line {line}", ws
         if lib is not None:
             continue
         if via is not None and wraps.get(via):
@@ -1012,14 +1012,14 @@ def judge(lang, text, canon):
         return "UNSCRUBBED", line, f"no file-level scrub; git write: {src[:150]}", ws
     lh = limit_hits(lang, text, code)
     if lh:
-        return "UNSCRUBBED", lh[0][0], "the scrub at line %d clears the discovery limit %s (a caller's fence; never scrubbed)" % lh[0], ws
+        return "UNSCRUBBED", lh[0][0], f"the scrub at line {lh[0][0]} clears the discovery limit {lh[0][1]} (a caller's fence; never scrubbed)", ws
     if top is not None:
-        return "HERMETIC", top[0], "canonical scrub at line %d" % top[0], ws
+        return "HERMETIC", top[0], f"canonical scrub at line {top[0]}", ws
     if lib is not None:
         return "HERMETIC", mline, lib, ws
     if ws:
         return "WRAPPER", ws[0][0], "no file-level scrub; every detected write goes through a scrubbed wrapper", ws
-    return "NOSCRUB", mline, "mentions git (first at line %d) and has no file-level scrub" % mline, ws
+    return "NOSCRUB", mline, f"mentions git (first at line {mline}) and has no file-level scrub", ws
 
 
 # A line that only prints text (echo/printf, no pipe, substitution, eval, `;` or `&`-chain) runs no git;
@@ -1335,7 +1335,8 @@ def main(argv):
 
     lib = os.path.join(root, "scripts", "lib", "constitution_layout.sh")
     try:
-        m = re.search(r'^CL_GIT_SCRUB_VARS="([^"]+)"', open(lib, encoding="utf-8").read(), re.MULTILINE)
+        with open(lib, encoding="utf-8") as f:
+            m = re.search(r'^CL_GIT_SCRUB_VARS="([^"]+)"', f.read(), re.MULTILINE)
     except OSError as e:
         return blind(f"cannot read the canonical list in {lib}: {e}")
     if not m or "GIT_DIR" not in m.group(1).split() or "GIT_INDEX_FILE" not in m.group(1).split():
@@ -1349,7 +1350,7 @@ def main(argv):
         return blind("control needle: " + "; ".join(bad))
 
     # round 4 (R4-1): the whole tracked tree, with the index mode of every entry (gitlink, symlink, executable bit)
-    p = subprocess.run(["git", "-C", root, "ls-files", "-z", "-s"], capture_output=True, env=git_env(canon))
+    p = subprocess.run(["git", "-C", root, "ls-files", "-z", "-s"], capture_output=True, env=git_env(canon), check=False)
     if p.returncode != 0:
         return blind("git ls-files failed in {}: {}".format(root, p.stderr.decode("utf-8", "replace").strip()))
     entries = []
@@ -1371,27 +1372,29 @@ def main(argv):
     exact = {}
     prefixes = {}
     if os.path.exists(exf):
-        for n, raw in enumerate(open(exf, encoding="utf-8").read().split("\n"), 1):
+        with open(exf, encoding="utf-8") as f:
+            exf_text = f.read()
+        for n, raw in enumerate(exf_text.split("\n"), 1):
             if not raw.strip() or raw.startswith("#"):
                 continue
             cols = raw.split("\t")
             if len(cols) != 3 or cols[1] not in REASONS or not cols[2].strip():
-                problems.append("exemption line %d is malformed (want <path>TAB<reason>TAB<justification>, reason one of %s)" % (n, ",".join(sorted(REASONS))))
+                problems.append(f"exemption line {n} is malformed (want <path>TAB<reason>TAB<justification>, reason one of {','.join(sorted(REASONS))})")
                 continue
             path, reason, just = cols
             if path.endswith("/"):
                 if reason != "fixture-tree" or "/fixtures/" not in "/" + path:
-                    problems.append("exemption line %d: a prefix row (path ending in /) must have reason fixture-tree and lie under a fixtures/ directory" % n)
+                    problems.append(f"exemption line {n}: a prefix row (path ending in /) must have reason fixture-tree and lie under a fixtures/ directory")
                     continue
                 if path in prefixes:
-                    problems.append("exemption line %d repeats %s" % (n, path))
+                    problems.append(f"exemption line {n} repeats {path}")
                 prefixes[path] = (reason, just, path)
             else:
                 if reason == "fixture-tree":
-                    problems.append("exemption line %d: reason fixture-tree needs a prefix row (path ending in /)" % n)
+                    problems.append(f"exemption line {n}: reason fixture-tree needs a prefix row (path ending in /)")
                     continue
                 if path in exact:
-                    problems.append("exemption line %d repeats %s" % (n, path))
+                    problems.append(f"exemption line {n} repeats {path}")
                 exact[path] = (reason, just, "")
 
     used = set()
@@ -1415,7 +1418,8 @@ def main(argv):
             problems.append(f"tracked file {f} is absent from the working tree (cannot be judged)")
             continue
         try:
-            b = open(path, "rb").read()
+            with open(path, "rb") as fh:  # `f` is the tracked path in this loop
+                b = fh.read()
         except OSError as e:
             inv["absent"] += 1
             problems.append(f"cannot read {f}: {e}")
@@ -1489,8 +1493,8 @@ def main(argv):
             r = status_of.get(f)
             if r is not None and (r[0] == "HERMETIC" or (r[0] == "EXEMPT" and reasons.get(f) in ("sourced-library", "entry-function-scrub"))):
                 continue
-            msg = ("sources the sourced-library %s, which runs git outside a scrubbing wrapper (line %d: %s); a file "
-                   "that sources it must scrub at file level (R4-2)" % (lib_, lline, lsrc[:80]))
+            msg = (f"sources the sourced-library {lib_}, which runs git outside a scrubbing wrapper "
+                   f"(line {lline}: {lsrc[:80]}); a file that sources it must scrub at file level (R4-2)")
             if r is None:
                 rows.append(["UNSCRUBBED", "sh", f, 1, msg])
                 status_of[f] = rows[-1]
@@ -1499,10 +1503,11 @@ def main(argv):
             break
     universe = sum(langs.values())
     accounted = sum(v for k, v in inv.items() if k != "tracked")
-    inventory = ("inventory: tracked=%d accounted=%d universe=%d (%s) gitlink=%d symlink=%d binary=%d data=%d "
-                 "unclassified=%d absent=%d members=%d non_members=%d") % (
-        inv["tracked"], accounted, universe, " ".join("%s=%d" % kv for kv in sorted(langs.items())), inv["gitlink"],
-        inv["symlink"], inv["binary"], inv["data"], inv["unclassified"], inv["absent"], len(rows), universe - len(rows))
+    inventory = (f"inventory: tracked={inv['tracked']} accounted={accounted} universe={universe} "
+                 f"({' '.join(f'{k}={v}' for k, v in sorted(langs.items()))}) gitlink={inv['gitlink']} "
+                 f"symlink={inv['symlink']} binary={inv['binary']} data={inv['data']} "
+                 f"unclassified={inv['unclassified']} absent={inv['absent']} members={len(rows)} "
+                 f"non_members={universe - len(rows)}")
     if accounted != inv["tracked"] or universe != inv["code"]:
         return blind(f"closed-world accounting does not add up: {inventory}")
     if universe == 0:
@@ -1512,22 +1517,22 @@ def main(argv):
 
     if tsv:
         for r in sorted(rows, key=lambda r: r[2]):
-            print("%s\t%s\t%s\t%d\t%s" % tuple(r))
+            print("{}\t{}\t{}\t{}\t{}".format(*tuple(r)))
     counts = {}
     for r in rows:
         counts[r[0]] = counts.get(r[0], 0) + 1
     for r in sorted(rows, key=lambda r: r[2]):
         if r[0] == "UNSCRUBBED":
-            problems.append("UNSCRUBBED %s (line %d): %s" % (r[2], r[3], r[4]))
-    summary = "members=%d hermetic=%d exempt=%d unscrubbed=%d" % (
-        len(rows), counts.get("HERMETIC", 0), counts.get("EXEMPT", 0), counts.get("UNSCRUBBED", 0))
+            problems.append(f"UNSCRUBBED {r[2]} (line {r[3]}): {r[4]}")
+    summary = (f"members={len(rows)} hermetic={counts.get('HERMETIC', 0)} "
+               f"exempt={counts.get('EXEMPT', 0)} unscrubbed={counts.get('UNSCRUBBED', 0)}")
     print(f"{TOOL}: {inventory}")
     if problems:
         for pr in problems:
             print(f"{TOOL}: FAIL - {pr}")
         print(f"{TOOL}: FAIL - {summary}")
         return 1
-    print("%s: control needles seen (%d samples)" % (TOOL, ncases))
+    print(f"{TOOL}: control needles seen ({ncases} samples)")
     print(f"{TOOL}: PASS - {summary}")
     return 0
 
