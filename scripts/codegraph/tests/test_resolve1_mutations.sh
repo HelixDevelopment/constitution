@@ -18,6 +18,9 @@
 # Side effects copies the tooling under $TMPDIR; never edits the real tree
 # Dependencies bash, python3, test_resolve1.sh (+ helpers), test_resolve1_mutate.py
 # Cross-refs   ../runner_patches/resolve1.py, test_resolve1.sh
+#              The mutant table is listed once into a file whose exit status is CHECKED before the loop runs
+#              (a failed lister used to leave zero mutants and report `SUMMARY cases=0 failed=0`, and the
+#              discarded status made the full suite plan a standalone unit for a tool that needs arguments).
 # ============================================================================
 set -u
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -47,6 +50,20 @@ if t_want GOLD; then
     t_check GOLD "unmutated tooling stays GREEN (golden-false)" $? "exit=$rc $(grep -E '^SUMMARY' "$W/GOLD.log")"
 fi
 
+# The mutant table is listed ONCE into a file whose exit status is CHECKED before the loop runs. It used to be a
+# process substitution (`done < <(python3 ... --list)`), which discards the lister's status in two ways that both
+# bite (§11.4.201(7)(b) — an instrument's silence read as data): a lister that FAILED left the loop with zero
+# mutants and the run reported `SUMMARY cases=0 failed=0`, a PASS that proves nothing; and the discarded status
+# made the full-suite runner treat this member as one whose verdict is thrown away, so it planned a STANDALONE
+# unit for a tool that only runs with --list/--apply (bare run: usage, rc=2, a false FAIL). Consuming the status
+# here closes both: the table is real or the run fails loudly, and no invocation is left unconsumed.
+if ! python3 "$HERE/test_resolve1_mutate.py" --list > "$W/mutants.tsv" 2> "$W/mutants.err"; then
+    t_bad LIST "the mutant table lists (its status is consumed, never discarded)" \
+        "$(head -c 200 "$W/mutants.err")"
+fi
+if [ ! -s "$W/mutants.tsv" ]; then
+    t_bad LIST "the mutant table is not empty (zero mutants would make this run vacuous)" "size=0"
+fi
 while IFS=$'\t' read -r mid red; do
     t_want "$mid" || continue
     copy="$W/copy_$mid"; make_copy "$copy"
@@ -60,5 +77,5 @@ while IFS=$'\t' read -r mid red; do
     done
     [ "$rc" = "1" ] && [ -z "$missing" ]
     t_check "$mid" "mutant KILLED (named test(s) $red turn RED)" $? "exit=$rc not-red:[${missing# }]"
-done < <(python3 "$HERE/test_resolve1_mutate.py" --list)
+done < "$W/mutants.tsv"
 t_finish

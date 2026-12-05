@@ -50,6 +50,10 @@ PROBE="$CG_DIR/codegraph_mcp_probe.py"
 FP="$HERE/cg_fp.py"
 W="$(t_workdir mcp_ro)"
 echo "workdir $W"
+# Last-line cleanup (§11.4.232): whatever this run started under $W is stopped on EVERY exit path, so a case that
+# dies early (or an assertion that exits) cannot leave a detached stock server behind. kill_daemon() handles the
+# per-case teardown; this trap covers the paths no case reaches.
+trap 't_kill_cg_servers "$W" >/dev/null 2>&1; t_workdir_cleanup' EXIT
 
 resolve_stock_bin() {
     # STOCK_BIN: the installed launcher (independent of the patch under test).
@@ -249,11 +253,25 @@ misuse_check() {
     [ "$(cat "$W/$cmd.ro.rc")" -ne 0 ] && grep -q 'helix-mcpro1' "$W/$cmd.ro.out"; local S2=$?   # refused, and says why
     t_check "$id" "RO runner REFUSES 'codegraph $cmd' (DB + planted lock untouched, non-zero exit naming helix-mcpro1; control: stock performs it)" $((C1 + C2 + S1 + S2)) "ctrl_db=$C1 ctrl_lock=$C2 ro_untouched=$S1 ro_refused=$S2 ro_rc=$(cat "$W/$cmd.ro.rc") ro_out=$(head -c 160 "$W/$cmd.ro.out" | tr '\n' ' ')"
 }
+# Side effects (updated 2026-12-05) starts real MCP servers; every one is stopped by kill_daemon() (pid file
+#              when present, then an argv-identity sweep that also takes the detached server's watchdog child), and
+#              an EXIT trap sweeps anything left under $W — the two stock controls used to leak a server each.
 kill_daemon() {
-    local pf="$1/.codegraph/daemon.pid" dp
-    [ -f "$pf" ] || return 0
-    dp="$(tr -dc 0-9 < "$pf")"
-    [ -n "$dp" ] && [ -r "/proc/$dp/cmdline" ] && tr '\0' ' ' < "/proc/$dp/cmdline" | grep -q -- '--mcp' && kill "$dp" 2>/dev/null
+    # kill_daemon <proj> — stop any server this fixture started. The pid file is a FAST PATH only, never the
+    # evidence: stock `serve --mcp` DETACHES with CODEGRAPH_NO_DAEMON=0 and UNLINKS daemon.pid, so the file is
+    # already gone while the server still runs (the test's own R11 note measured that). The identity sweep in
+    # t_kill_cg_servers() kills by real argv (`--path` inside this project) and also takes the server's
+    # wedged-process watchdog child, which survives its parent. Measured leak it closes: R11 + R14 each left a
+    # stock server and a watchdog alive past the unit (full-suite `leaked=2`).
+    local proj="$1"
+    local pf="$proj/.codegraph/daemon.pid" dp
+    if [ -f "$pf" ]; then
+        dp="$(tr -dc 0-9 < "$pf")"
+        if [ -n "$dp" ] && [ -r "/proc/$dp/cmdline" ] && tr '\0' ' ' < "/proc/$dp/cmdline" | grep -q -- '--mcp'; then
+            kill "$dp" 2>/dev/null
+        fi
+    fi
+    t_kill_cg_servers "$proj" > /dev/null
     return 0
 }
 
@@ -318,7 +336,7 @@ if t_want R14; then build_ro
         python3 "$PROBE" --bin "$bin" --project "$proj" --stderr-file "$W/r14.err.$$" --hold 6 --list-only \
             --env CODEGRAPH_NO_DAEMON=1 --env CODEGRAPH_NO_WATCH=1 >/dev/null 2>&1 &
         local ppid=$!
-        for i in $(seq 1 28); do
+        for ((i = 0; i < 28; i++)); do
             if [ -e "$proj/.codegraph/writer.pid" ] || [ -e "$proj/.codegraph/daemon.pid" ] || [ -e "$proj/.codegraph/daemon.sock" ]; then seen=1; break; fi
             kill -0 "$ppid" 2>/dev/null || break
             sleep 0.25

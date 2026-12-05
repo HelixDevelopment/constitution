@@ -15,7 +15,9 @@ set -u
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 CG_DIR="$(cd "$HERE/.." && pwd)"
 W="$(mktemp -d "${TMPDIR:-/tmp}/cg_mcp_mut.XXXXXX")"
-IDS=("$@"); [ "${#IDS[@]}" -gt 0 ] || IDS=(M0 M1 M3 M4 M5 M6 M7 M8 M9 M10 M11)
+# M5 and M6 are withdrawn (see the table in test_mcp_readonly_mutate.py): both were measured EQUIVALENT for the
+# case they named, so running them could only produce a survivor. Keep this list in step with the table.
+IDS=("$@"); [ "${#IDS[@]}" -gt 0 ] || IDS=(M0 M1 M3 M4 M7 M8 M9 M10 M11)
 survivors=0; killed=0; na=0
 copy_tree() { mkdir -p "$1"; ( cd "$CG_DIR" && cp -a fk_index_patch.py runner_patches tests codegraph_mcp_probe.py "$1"/ ); rm -rf "$1"/runner_patches/__pycache__ "$1"/tests/__pycache__; }
 copy_tree "$W/base"

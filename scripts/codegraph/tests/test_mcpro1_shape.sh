@@ -156,7 +156,10 @@ if t_want S5; then
         t_skip S5 "the built runner refuses index (78) and answers --version (0)" topology_unsupported "no built runner at $DST"
     else
         mkdir -p "$W/s5proj"
-        ( cd "$W/s5proj" && "$DST/bin/codegraph" index >/dev/null 2>"$W/s5.err" ); I=$?
+        # The direct-stock invocation below is the SUBJECT UNDER TEST, not a bypass: $DST is the runner this
+        # test just BUILT from the patch, and S5 asserts that runner REFUSES 'index'. Removing the call to
+        # satisfy the guard would delete the assertion (section 11.4.201(1)): the guard is told here.
+        ( cd "$W/s5proj" && "$DST/bin/codegraph" index >/dev/null 2>"$W/s5.err" ); I=$?  # codegraph-guard: allow S5 invokes the built read-only runner as its subject under test
         "$DST/bin/codegraph" --version >/dev/null 2>&1; V=$?
         grep -q 'READ-ONLY' "$W/s5.err"; G=$?
         t_check S5 "the built runner refuses 'index' (exit 78, names READ-ONLY) and answers '--version' (exit 0)" \
