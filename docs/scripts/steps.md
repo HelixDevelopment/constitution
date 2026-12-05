@@ -1,7 +1,7 @@
 # steps.sh — guide
 
-**Revision:** 1
-**Last modified:** 2026-12-04T00:00:00Z
+**Revision:** 2
+**Last modified:** 2026-12-05T01:12:42Z
 
 State machine: `scripts/pr/lib/steps.sh` (sourced by `scripts/pr/pr_deliver.sh`; never executed on its own).
 Engine guide: `docs/scripts/pr_deliver.md`. Manual: `docs/manuals/pr_delivery_engine_manual.md`.
@@ -80,6 +80,16 @@ src/a.sh:12: minor: an example finding
   conflict is `BLOCKED pr_conflicts:<base>`, with the merge aborted so the tree is left as it was.
 - **A review must name the CURRENT head.** `review_head_mismatch:<a>_vs_<b>` refuses a verdict produced for a
   head that has since moved.
+- **A review by the pull request's AUTHOR is refused before anything is written.** `--reviewer` is compared with
+  the author the provider reports (`author=` on the view, the acting identity when a provider reports nothing);
+  equality is `REFUSED reviewer_is_author:<name>` for a comment and for an event, and under `--dry-run` too. The
+  step prints the comparison it made (`INDEPENDENCE: reviewer=<r> author=<a> (distinct)`). This is §11.4.240
+  producer != verifier, and the measured platform constraint: GitHub answers 422 "Review Can not approve your own
+  pull request". `review --dry-run` prints `DRY-RUN-PAYLOAD-BEGIN` … `DRY-RUN-PAYLOAD-END` with the exact marker
+  and body, and posts nothing.
+- **A self-authored PASS never counts toward the merge quorum.** `merge` counts distinct reviewers excluding the
+  author, discloses the excluded records (`CONDITION: self_reviews_ignored=<n> (author=<a>)`), and refuses a merge
+  whose only PASS verdicts are the author's as `review_not_independent:<author>` — not as a bare quorum shortfall.
 - **The review POST's exit code is not the proof.** The verdict is accepted only when the provider lists a
   review carrying the reviewer and the findings digest (`review_not_landed:<reviewer>` otherwise).
 - **An APPROVE event is not the gate.** Under `approval_mode=approve-event` the engine refuses with

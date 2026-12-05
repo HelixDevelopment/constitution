@@ -10,7 +10,7 @@
 #
 # Usage
 #   scripts/pr/selftest.sh [--suite NAME] [--quiet]
-#     --suite NAME   run one suite (config | preflight | lifecycle | recovery | edge_cases)
+#     --suite NAME   run one suite (config | preflight | lifecycle | recovery | edge_cases | independence)
 #     --quiet        print only the totals
 #   -h | --help      this text
 #
@@ -41,7 +41,7 @@
 set -u
 PR_SELF_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
 PR_ROOT="$(cd "$PR_SELF_DIR/../.." && pwd -P)"
-SUITES="config preflight lifecycle recovery edge_cases"
+SUITES="config preflight lifecycle recovery edge_cases independence"
 QUIET=0
 ONLY=""
 

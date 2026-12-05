@@ -83,8 +83,8 @@ prv_github_pr_list_head() {
 
 prv_github_pr_view() {
   _pr_gh_api pr view "$1" -R "$PR_REPO_SLUG" \
-    --json number,state,headRefOid,baseRefName,isDraft,mergeable,mergeStateStatus,mergeCommit,url,headRepositoryOwner --jq \
-    '"number=\(.number) state=\(.state) head=\(.headRefOid) base=\(.baseRefName) draft=\(.isDraft) mergeable=\(.mergeable) merge_state=\(.mergeStateStatus) merge_commit=\(.mergeCommit.oid // "") url=\(.url) head_owner=\(.headRepositoryOwner.login // "")"'
+    --json number,state,headRefOid,baseRefName,isDraft,mergeable,mergeStateStatus,mergeCommit,url,headRepositoryOwner,author --jq \
+    '"number=\(.number) state=\(.state) head=\(.headRefOid) base=\(.baseRefName) draft=\(.isDraft) mergeable=\(.mergeable) merge_state=\(.mergeStateStatus) merge_commit=\(.mergeCommit.oid // "") url=\(.url) head_owner=\(.headRepositoryOwner.login // "") author=\(.author.login // "")"'
 }
 
 # prv_github_pr_create HEAD BASE TITLE BODY_FILE -> the created pull request number on stdout

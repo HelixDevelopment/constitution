@@ -115,7 +115,7 @@ prv_gitlab_pr_view() {
     "number=\(.iid) state=\((.state // "") | ascii_upcase) head=\(.sha // "") base=\(.target_branch // "") draft=\(.draft // false) " +
     "mergeable=\(if (.detailed_merge_status // .merge_status // "") == "mergeable" then "MERGEABLE" elif (.detailed_merge_status // .merge_status // "") == "cannot_be_merged" then "CONFLICTING" else "UNKNOWN" end) " +
     "merge_state=\(.detailed_merge_status // .merge_status // "") merge_commit=\(.merge_commit_sha // .squash_commit_sha // "") " +
-    "url=\(.web_url // "") head_owner="'
+    "url=\(.web_url // "") head_owner= author=\(.author.username // "")"'
 }
 
 prv_gitlab_pr_create() {
@@ -253,7 +253,7 @@ prv_gitea_pr_view() {
     "head=\(.head.sha // "") base=\(.base.ref // "") draft=\(.draft // false) " +
     "mergeable=\(if .mergeable then "MERGEABLE" else "CONFLICTING" end) " +
     "merge_state=\(if .mergeable then "clean" else "dirty" end) merge_commit=\(.merge_commit_sha // "") url=\(.html_url // "") " +
-    "head_owner=\(.head.repo.owner.login // "")'
+    "head_owner=\(.head.repo.owner.login // "") author=\(.user.login // "")'
 }
 
 prv_gitea_pr_create() {

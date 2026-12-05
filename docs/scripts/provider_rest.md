@@ -1,7 +1,7 @@
 # provider_rest.sh — guide
 
-**Revision:** 1
-**Last modified:** 2026-12-04T00:00:00Z
+**Revision:** 2
+**Last modified:** 2026-12-05T01:12:43Z
 
 Adapter: `scripts/pr/lib/provider_rest.sh` (sourced by `scripts/pr/lib/provider.sh`; never executed on its
 own). Engine guide: `docs/scripts/pr_deliver.md`. Manual:
@@ -61,7 +61,8 @@ pr_rest_call GET "/projects/owner%2Frepo" >/dev/null; echo "HTTP $PR_LAST_HTTP"
   `merge_status`, so `lib/steps.sh` sees the same `MERGED` / `MERGEABLE` / `CONFLICTING` / `UNKNOWN` values it
   sees from GitHub. `UNKNOWN` is what makes the merge step poll, then report `mergeability_unknown`.
 - **`head_owner` is empty for GitLab**, so the fork refusal cannot fire there: the engine makes no claim it
-  cannot support.
+  cannot support. `author=` is reported (`.author.username`), which is what `review`/`merge` use for the
+  author != reviewer invariant (§11.4.240).
 
 ## Internal behaviour
 
@@ -73,7 +74,7 @@ pr_rest_call GET "/projects/owner%2Frepo" >/dev/null; echo "HTTP $PR_LAST_HTTP"
 - `prv_<provider>_<verb>` functions are looked up by `pr_adapter` in `lib/provider.sh`; a verb a provider does
   not implement is `provider_unimplemented:<provider>:<verb>` (exit 3), never a silent no-op.
 - Both adapters build their records with `jq -r` so the shape is stable: `number= state= head= base= draft=
-  mergeable= merge_state= merge_commit= url= head_owner=`.
+  mergeable= merge_state= merge_commit= url= head_owner= author=`.
 
 ## HONEST BOUNDARY (§11.4.6)
 

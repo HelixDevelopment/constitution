@@ -1,13 +1,13 @@
 # pr_deliver.sh — guide
 
-**Revision:** 2
-**Last modified:** 2026-12-04
+**Revision:** 3
+**Last modified:** 2026-12-05
 
 Engine: `scripts/pr/pr_deliver.sh`. Libraries: `scripts/pr/lib/{common,config,journal,lock,provider,provider_github,provider_rest,preflight,steps}.sh`.
 Declaration it reads: `config/delivery.conf` (§11.4.297(A)). Operator guide: `docs/guides/pr_delivery_engine_guide.md`.
 Reference manual: `docs/manuals/pr_delivery_engine_manual.md`. Task guide:
 `docs/guides/pr_delivery_task_guide.md`. FAQ: `docs/faq/pr_delivery_faq.md`.
-Tests: `scripts/pr/selftest.sh` (279 assertions) and `scripts/pr/selftest_mutations.sh` (8 mutants, 24 assertions).
+Tests: `scripts/pr/selftest.sh` (323 assertions) and `scripts/pr/selftest_mutations.sh` (11 mutants, 36 assertions).
 
 ## Why
 
@@ -55,7 +55,7 @@ any state → refused | blocked | failed        (terminal for that run; `recover
 pr_deliver.sh preflight [--task ID]
 pr_deliver.sh create    --task ID [--slug S] [--message M] [--roadmap-item ID]... [--multi-task-reason R]
                         [--no-commit]
-pr_deliver.sh review    --task ID --verdict-file F --reviewer NAME [--substrate S] [--no-post-go]
+pr_deliver.sh review    --task ID --verdict-file F --reviewer NAME [--substrate S] [--no-post-go] [--dry-run]
 pr_deliver.sh merge     --task ID [--no-cleanup] [--dry-run]
 pr_deliver.sh status    [--task ID]
 pr_deliver.sh recover   [--task ID] [--all]
@@ -94,6 +94,25 @@ PR-GO|v=1|head=<sha>|reviews=<n>|reviewers=<a,b>|substrate=<s>
 
 Both are re-read from the provider before they are believed.
 
+### The author ≠ reviewer invariant (§11.4.240 producer ≠ verifier)
+
+The engine protects one invariant on two independent layers, because either layer alone can be defeated:
+
+1. **`review` refuses a self-review before writing anything.** `--reviewer` is compared with the pull request's
+author as the provider reports it (`author=` on the view; the acting identity when a provider reports nothing).
+Equality is refused with `reviewer_is_author:<name>` — for a comment and for an event, and in `--dry-run` too —
+because a platform refuses an author's own approving review (measured: GitHub `422`, see below) and a
+self-review recorded as an independent verdict would be the self-certification the engine exists to stop.
+The output states the comparison it made: `INDEPENDENCE: reviewer=<r> author=<a> (distinct)`.
+2. **`merge` never counts a self-authored PASS toward the quorum.** A `PR-VERDICT` whose `reviewer=` equals the
+author is counted separately and the count is disclosed (`CONDITION: self_reviews_ignored=<n> (author=<a>)`);
+when the only PASS verdicts on record are the author's, the merge is refused with
+`review_not_independent:<author>` rather than reported as merely short of quorum.
+
+`--dry-run` on `review` prints the exact marker and body the provider would receive
+(`DRY-RUN-PAYLOAD-BEGIN` … `DRY-RUN-PAYLOAD-END`), the call it would make, and posts nothing. It is a rehearsal
+of the real decision: every refusal above still fires under `--dry-run`.
+
 ## Exit codes (closed set)
 
 | Code | Word | Meaning |
@@ -126,7 +145,8 @@ success. A consumer may parse stdout alone.
 `pr_create_unverified:head`, `pr_absent:<branch>`, `pr_not_adopted:<n>`, `pr_is_draft:<n>`,
 `duplicate_pr:<branch>`, `base_mismatch:<n>`, `fork_pr_unsupported:<owner>`, `review_absent`,
 `review_incomplete:verdict_file`, `review_failed:<reviewer>`, `review_head_mismatch:<a>_vs_<b>`,
-`review_quorum_unmet:<n>/<min>`, `review_digest_mismatch`, `review_not_landed:<reviewer>`, `review_timeout`,
+`review_quorum_unmet:<n>/<min>`, `review_not_independent:<author>`, `reviewer_is_author:<name>`,
+`review_digest_mismatch`, `review_not_landed:<reviewer>`, `review_timeout`,
 `go_record_absent:<head>`, `go_record_head_mismatch`, `self_approval_impossible:<me>`,
 `approval_identity_absent`, `approval_not_landed:<detail>`, `head_moved:<a>_to_<b>`,
 `mergeability_unknown:waited_<n>s`, `pr_conflicts:<detail>`, `merge_rejected:<provider text>`,
@@ -151,7 +171,8 @@ the stranded pull request this engine exists to prevent. So:
 
 * `approval_mode=review-comment` (default): the recorded, read-back **review comment** of an independent
   reviewer agent is the approval the merge gate consumes. This is advisory and agent-enforced, **not**
-  platform-enforced, and nothing here claims otherwise.
+  platform-enforced, and nothing here claims otherwise. The independence of that reviewer is enforced by the
+  two layers described above (`reviewer_is_author` at `review`, the self-review exclusion at `merge`).
 * `approval_mode=approve-event`: an APPROVE event is attempted, and only then; it requires `pr_approvers` naming
   an account distinct from `pr_assignees`, and the engine refuses with `self_approval_impossible:<me>` if the
   authenticated identity is the author. Config validation refuses the combination up front
@@ -176,8 +197,8 @@ the stranded pull request this engine exists to prevent. So:
 
 ## Evidence
 
-`scripts/pr/selftest.sh` — 279 assertions, 0 failures (config 43, preflight 77, lifecycle 76, recovery 45,
-edge cases 38). `scripts/pr/selftest_mutations.sh` — 8 mutants across 24 assertions, 0 failures: every mutant
+`scripts/pr/selftest.sh` — 323 assertions, 0 failures (config 43, preflight 77, lifecycle 76, recovery 45,
+edge cases 38, independence 44). `scripts/pr/selftest_mutations.sh` — 11 mutants across 36 assertions, 0 failures: every mutant
 is killed.
 The suites are fully hermetic: `gh`, `glab` and `curl` are replay shims driven by JSON scenarios and the
 "provider" repository is a local bare repository reached through a `url.<path>.insteadOf` rewrite, so no socket

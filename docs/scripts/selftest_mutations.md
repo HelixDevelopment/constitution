@@ -1,7 +1,7 @@
 # selftest_mutations.sh — guide
 
-**Revision:** 2
-**Last modified:** 2026-12-04T21:12:29Z
+**Revision:** 3
+**Last modified:** 2026-12-05T01:11:01Z
 
 Script: `scripts/pr/selftest_mutations.sh`. Case file: `tests/pr/test_pr_mutations.sh`. Companion:
 [`selftest.sh`](selftest.md). Engine guide: [`pr_deliver.md`](pr_deliver.md), manual:
@@ -23,7 +23,7 @@ built as throwaway copies under `$TMPDIR`.
 
 ```console
 $ bash scripts/pr/selftest_mutations.sh
-test_pr_mutations: 24 passed, 0 failed
+test_pr_mutations: 36 passed, 0 failed
 RESULT: PASS (every mutant was killed)
 ```
 
@@ -43,9 +43,12 @@ $ bash scripts/pr/selftest_mutations.sh --help
 | M5 | the parity proof before retirement is dropped | a branch is never retired with parity unproven |
 | M6 | the created pull request's head is not read back | `create` does not believe its own report |
 | M7 | an uninventoried reason code is emitted | the reason vocabulary is closed and checked statically |
+| M9 | the `reviewer_is_author` independence check is dropped from `review` | a review by the pull request's own author is refused, never recorded as independent |
+| M10 | `merge` counts every PASS verdict instead of the independent ones | a self-review never satisfies the merge quorum |
+| M11 | the `--dry-run` guard is dropped from `review` | a dry run shows the payload and posts nothing |
 | M8 | — (no mutant: a CONTROL NEEDLE) | the fixture really is being read: a value only the replay scenario carries reaches the output |
 
-Eight mutants across 24 assertions. M8 is deliberately not a mutation: without it, a suite in which the
+Eleven mutants across 36 assertions. M8 is deliberately not a mutation: without it, a suite in which the
 fixtures silently stopped answering would look like a suite in which every mutant was killed.
 
 ## Edge cases

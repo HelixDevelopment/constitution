@@ -1,7 +1,7 @@
 # Pull-request delivery engine manual — contract, phases, exit codes, reason codes, configuration
 
-**Revision:** 1
-**Last modified:** 2026-12-04T00:00:00Z
+**Revision:** 2
+**Last modified:** 2026-12-05T01:07:52Z
 
 | Field | Value |
 |---|---|
@@ -150,7 +150,7 @@ silent. The paired mutation M7 asserts exactly that.
 | task and tree | `task_already_in_flight:<b>`, `stale_branch:<b>`, `multi_branch_for_task:<id>`, `task_branch_absent:<b>`, `tree_not_quiescent:<d>`, `tree_detached`, `no_changes_to_deliver` |
 | commit and push | `roadmap_item_absent`, `roadmap_item_annotated:<id>`, `multi_task_reason_absent`, `push_rejected:<b>`, `push_readback_mismatch:<a>_vs_<b>` |
 | pull request | `pr_create_failed:<text>`, `pr_create_unverified:head`, `pr_absent:<b>`, `pr_not_adopted:<n>`, `pr_is_draft:<n>`, `duplicate_pr:<b>`, `base_mismatch:<n>`, `fork_pr_unsupported:<owner>` |
-| review | `review_absent`, `review_incomplete:verdict_file`, `review_failed:<r>`, `review_head_mismatch:<a>_vs_<b>`, `review_quorum_unmet:<n>/<min>`, `review_digest_mismatch`, `review_not_landed:<r>`, `review_timeout`, `review_fanout_below_min` |
+| review | `review_absent`, `review_incomplete:verdict_file`, `review_failed:<r>`, `review_head_mismatch:<a>_vs_<b>`, `review_quorum_unmet:<n>/<min>`, `review_not_independent:<author>`, `reviewer_is_author:<name>`, `review_digest_mismatch`, `review_not_landed:<r>`, `review_timeout`, `review_fanout_below_min` |
 | approval and GO | `go_record_absent:<head>`, `go_record_head_mismatch`, `self_approval_impossible:<me>`, `approval_identity_absent`, `approval_not_landed:<detail>` |
 | merge and landing | `head_moved:<a>_to_<b>`, `mergeability_unknown:waited_<n>s`, `pr_conflicts:<detail>`, `merge_rejected:<text>`, `merge_not_confirmed:<detail>`, `landing_form_unexpected:<mc>` |
 | parity and retirement | `parity_incomplete`, `mirror_lag:<detail>`, `unreachable_upstream:<detail>` |
@@ -178,11 +178,12 @@ suite preflight    77 passed, 0 failed
 suite lifecycle    76 passed, 0 failed
 suite recovery     45 passed, 0 failed
 suite edge_cases   38 passed, 0 failed
-TOTAL: 279 passed, 0 failed
+suite independence 44 passed, 0 failed
+TOTAL: 323 passed, 0 failed
 RESULT: PASS
 
 $ bash scripts/pr/selftest_mutations.sh --quiet
-test_pr_mutations: 24 passed, 0 failed
+test_pr_mutations: 36 passed, 0 failed
 RESULT: PASS (every mutant was killed)
 ```
 
