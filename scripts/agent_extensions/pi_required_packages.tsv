@@ -1,0 +1,71 @@
+# scripts/agent_extensions/pi_required_packages.tsv — the DECLARED Pi package set
+# every host running Pi for this project must carry (§11.4.304, §11.4.228(A),
+# §11.4.280). DATA, never code (§11.4.35): a consumer with a different required
+# set overrides the file, it never edits the engine
+# (HELIX_PI_REQUIRED_PACKAGES_FILE).
+#
+# ── Why this file exists (§11.4.6, §11.4.205) ───────────────────────────────
+#   The Pi `packages` array in ~/.pi/agent/settings.json is a CONFIG seam owned
+#   by the pi CLI (`pi install` / `pi remove`). A package that is missing from it
+#   degrades SILENTLY: nothing fails, the capability is simply absent, and the
+#   operator rediscovers the defect from its symptom. The concrete instance is
+#   the working spinner (`pi-spinner-cpu` below): with it, pi redraws the whole
+#   transcript 12 times a second while the agent works, which on a large session
+#   takes ~40% of a CPU core (fullscreen) or ~18% (regular) and makes the session
+#   appear STUCK; the extension removes the spinner and the same session costs
+#   4–6%. Nothing recorded that, and `scripts/setup.sh` / `scripts/update.sh`
+#   left a fresh host without it.
+#
+# ── Schema (TAB separated; `#` = comment) ───────────────────────────────────
+#   1 source        the `packages` entry verbatim (`npm:<name>`, or a path)
+#   2 requirement   required | alternate
+#                     required  — the group MUST be satisfied on every Pi host
+#                     alternate — never independently required; counts ONLY as an
+#                                 alternative satisfier of its group
+#   3 satisfies     the capability group this row satisfies. A group is satisfied
+#                   when AT LEAST ONE of its rows is installed, so two packages
+#                   that remedy the same defect are never both forced onto a host
+#                   (that is the §11.4.228 duplicate rule, not a wish list).
+#   4 defect_ref    the defect id this group exists to prevent. Referenced by the
+#                   §11.4.304 anchor; the evidence for each is in the reason.
+#   5 reason        non-empty, human, and it names the MEASURED evidence.
+#
+# ── Measured evidence for pi-spinner-cpu (read from the packages themselves,
+#    on this host, 2026-12-05; §11.4.6 — a reason cites what can be re-read) ───
+#   `@pi-plugins/no-spinner` 0.1.0 package.json description: "stops the working
+#   spinner from redrawing the screen 12 times a second"; its README "Why":
+#   "Pi redraws the screen for every spinner frame, 12 times a second, and each
+#   redraw renders the transcript again. In a long session that takes a large
+#   share of a CPU core for as long as pi works: about 40% in fullscreen mode and
+#   18% in regular mode, compared with 4 to 6% without the spinner."
+#   Its README "Notes" states the honest boundaries: interactive terminal mode
+#   only, and pi still redraws once a second while a bash/codemode tool runs.
+#   `pi-static-working-indicator` 0.1.1 description: "Replace Pi's animated
+#   working spinner with a static dot, so long sessions stop re-rendering while
+#   the agent waits" — the same defect, a narrower remedy.
+#
+# ── There is NO supported environment-variable switch (researched, §11.4.6) ──
+#   `pi --help` on pi 1.8.0 names no spinner/animation option, and no
+#   `PI_NO_SPINNER`-style variable appears in the CLI help, in the extension's
+#   own documentation, or in ~/.pi/agent/settings.json. A supported env-var
+#   switch COULD NOT be confirmed, so none is invented: `pi install` of a
+#   declared package is the only documented route (§11.4.304(B)).
+#
+# ── The duplicate decision, recorded (2026-12-05, §11.4.227) ────────────────
+#   Both spinner remedies are registered on this host. `@pi-plugins/no-spinner`
+#   is AUTHORITATIVE (it removes the spinner outright, and it is the option the
+#   operator adopted); `pi-static-working-indicator` is the narrower alternate
+#   and is declared `superseded-by:` in host_pi_packages.tsv with CON-704 as its
+#   removal ticket, because keeping both leaves no single source of truth for
+#   this remedy. Removal is an OPERATOR action on the live host (`pi remove …`,
+#   §11.4.287/§11.4.10 — no agent edits the operator's ~/.pi).
+#
+# ── Cross-references ────────────────────────────────────────────────────────
+#   §11.4.304 (the anchor), §11.4.228(A) (per-platform compatibility declaration),
+#   §11.4.280 (per-agent installation), §11.4.3 (SKIP-with-reason),
+#   §11.4.201 (empty is BLIND, never clean), host_pi_packages.tsv (the whole
+#   `packages` surface), install_pi_required_packages.sh (the engine).
+#
+# source	requirement	satisfies	defect_ref	reason
+npm:@pi-plugins/no-spinner	required	working-indicator	pi-spinner-cpu	removes the working spinner: pi otherwise redraws the whole transcript 12x/s while the agent works, ~40% of a core fullscreen / ~18% regular vs 4-6% without it (upstream package.json description + README "Why", re-readable on any host)
+npm:pi-static-working-indicator	alternate	working-indicator	pi-spinner-cpu	alternate remedy for the same defect (static dot instead of the animation); never independently required — at least one member of the working-indicator group must be present, never both by force

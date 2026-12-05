@@ -66,6 +66,11 @@
 #        to PLAN only (--dry-run), so this step writes nothing. A wiring failure is a WARNING, never a failed
 #        update: an agent that could not be wired must not block a repository update. Set
 #        AGENT_EXTENSIONS_STRICT=1 to make it fatal, or AGENT_EXTENSIONS=off to skip it.
+#        That call ALSO re-asserts the DECLARED Pi package set (§11.4.304) by delegating to
+#        install_pi_required_packages.sh, because an UPDATE is exactly where a package is
+#        dropped or superseded and a missing one degrades SILENTLY (the working spinner costs
+#        ~40% of a core and the session looks STUCK). Repaired drift is reported on the
+#        PI-PKG lines; neither a repair nor an unsatisfied set fails the update.
 #   It NEVER pushes, never forces, never deletes a branch, and takes no network action other than
 #   `git fetch` (and `git submodule update --init` for a submodule that is not checked out yet). It never undoes
 #   history: nothing is written to a branch before the result is verified. Nested submodules are initialised only
@@ -1906,6 +1911,16 @@ main() {
         4) warn "update.sh: no agent platform detected — nothing wired (BLIND, not a pass)" ;;
         *) warn "update.sh: install_agent_extensions.sh exited $_ae_rc — see the lines above" ;;
       esac
+      # §11.4.304: an UPDATE can DROP or supersede a Pi package, and a missing
+      # package degrades silently (the working spinner returns and the session
+      # looks STUCK). The installer re-asserts the declared set on every pass; the
+      # re-assertion and any drift it found are reported here explicitly.
+      if printf '%s\n' "$_ae_out" | grep -q 'PI-PKG.*RESULT.*[[:space:]]installed[[:space:]]'; then
+        warn "update.sh: Pi extension DRIFT detected and REPAIRED after the update (§11.4.304) — see the PI-PKG lines above"
+      fi
+      if printf '%s\n' "$_ae_out" | grep -q 'PI-PKG.*VERDICT:SKIP'; then
+        warn "update.sh: Pi extension set is NOT satisfied after the update — run: bash $cdir/scripts/agent_extensions/install_pi_required_packages.sh  (§11.4.304)"
+      fi
     fi
   fi
   if [ "$_ae_rc" -ne 0 ] && [ "${AGENT_EXTENSIONS_STRICT:-0}" = 1 ]; then

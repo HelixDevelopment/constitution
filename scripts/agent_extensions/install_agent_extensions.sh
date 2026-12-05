@@ -24,6 +24,15 @@
 #        source in this repository — a SYMLINK by reference, never a divergent
 #        copy (§11.4.228(B)(2) / §11.4.28 / §11.4.177).
 #     3. APPLY, or plan only (--dry-run), or do nothing at all (--off).
+#     3b. ASSERT the DECLARED Pi package set (§11.4.304) by DELEGATING to
+#        install_pi_required_packages.sh. The Pi `packages` array in
+#        <home>/.pi/agent/settings.json is owned by the pi CLI, so this installer
+#        never edits it (the "no config files" invariant stays true); the
+#        delegated engine installs what is missing and re-verifies BOTH surfaces
+#        (settings.json AND `pi list`). A missing package degrades SILENTLY — the
+#        named instance is the working spinner (~40% of a core, session looks
+#        STUCK) — so it is asserted on every pass. Report-only here: a skip is a
+#        recorded SKIP (§11.4.3), never a failure of this installer.
 #     4. SELF-VALIDATE every link it created or found (§11.4.200 verify-after-
 #        write): the link resolves, its target exists, and a skill link still
 #        carries SKILL.md. A link that does not verify is reported FAILED — the
@@ -1056,6 +1065,42 @@ for i in "${!P_IDS[@]}"; do
         record "$pid" plugin delegated "${P_PLUGIN[$i]} — the platform's own plugin seam owns this; never reimplemented here (§11.4.177)"
     fi
 done
+
+# ── the DECLARED Pi package set (§11.4.304) ─────────────────────────────────
+# The Pi `packages` array in <home>/.pi/agent/settings.json is a CONFIG seam
+# owned by the pi CLI, so this installer does not edit it (the "no config files"
+# invariant above stays true): it DELEGATES to the engine that owns exactly that
+# seam, which detects what the declared set is missing, installs it through
+# `pi install`, and re-verifies BOTH surfaces (settings.json AND `pi list`).
+# Why it must run on every pass: a missing package degrades SILENTLY — nothing
+# fails, the capability is simply absent. The concrete instance is the working
+# spinner, which costs ~40% of a CPU core and makes a session look STUCK
+# (§11.4.304). A failed fetch is the engine's SKIP (exit 3), never a failure of
+# this installer (§11.4.3).
+_pp_wanted=0
+if [ -z "$WANTED" ]; then
+    _pp_wanted=1
+else
+    case "$WANTED" in *",pi,"*) _pp_wanted=1 ;; esac
+fi
+if [ "$_pp_wanted" -eq 1 ] && [ -f "$SELF_DIR/install_pi_required_packages.sh" ]; then
+    _pp_args=(--home "$HOME_DIR" --non-interactive --quiet)
+    [ "$MODE" = dry-run ] && _pp_args+=(--check)
+    _pp_out=$(bash "$SELF_DIR/install_pi_required_packages.sh" "${_pp_args[@]}" </dev/null 2>&1)
+    _pp_rc=$?
+    while IFS= read -r _pp_l; do
+        [ -n "$_pp_l" ] || continue
+        printf 'PI-PKG\t%s\n' "$_pp_l" >&2
+    done <<<"$_pp_out"
+    case "$_pp_rc" in
+        0) record pi pi-required-packages delegated "declared set satisfied (§11.4.304)" ;;
+        3) record pi pi-required-packages skipped "declared set NOT satisfied — recorded as SKIP, never a pass (§11.4.3); run install_pi_required_packages.sh to repair" ;;
+        5) record pi pi-required-packages unsupported "no pi CLI under $HOME_DIR — the requirement is latent here (§11.4.96)" ;;
+        *) record pi pi-required-packages unsupported "declared-set engine exited $_pp_rc (BLIND/unreadable surface) — nothing claimed" ;;
+    esac
+else
+    record pi pi-required-packages skipped "declared-set engine absent beside this installer ($SELF_DIR/install_pi_required_packages.sh)"
+fi
 
 # ── report ──────────────────────────────────────────────────────────────────
 emit_json() {

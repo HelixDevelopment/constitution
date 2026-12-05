@@ -1,7 +1,7 @@
 # update.sh
 
-**Revision:** 2
-**Last modified:** 2026-12-05T00:08:01Z
+**Revision:** 3
+**Last modified:** 2026-12-05T19:09:47Z
 
 ## Overview
 
@@ -166,6 +166,17 @@ Step 8 is also driven by environment DATA:
 |---|---|
 | `AGENT_EXTENSIONS` | `apply` (default) · `dry-run` · `off` |
 | `AGENT_EXTENSIONS_STRICT` | `1` = a wiring failure fails the update instead of warning |
+
+## The DECLARED Pi package set (§11.4.304)
+
+The agent-extension step of `update.sh` also re-asserts the DECLARED Pi package set on every pass by delegating to `install_pi_required_packages.sh` (through
+`scripts/agent_extensions/install_agent_extensions.sh`). Why unconditionally: a missing package degrades **silently**, and an
+update is exactly where drift happens (a package can be dropped, renamed or superseded). The named
+instance is the working spinner — pi redraws the whole transcript 12×/s while the agent works (~40% of a CPU core
+fullscreen, ~18% regular, versus 4–6% without it), so a long session looks STUCK instead of busy.
+
+`update.sh` prints any `PI-PKG` drift it found: a repaired package is announced, and an unsatisfied set is surfaced with the
+one command that fixes it. Neither is fatal (§11.4.3).
 
 ## Related scripts
 
