@@ -318,8 +318,8 @@ recorded one.
 Side-effects: `record`/`backfill` write --out (atomic: temp file in the
 same directory + os.replace). Python stdlib only.
 """
-import os as _ge_os  # git-env-hermetic: clear the caller's repository-locating git variables first (list = CL_GIT_SCRUB_VARS of scripts/lib/constitution_layout.sh; checked by scripts/validation/git_env_class_census.py)
-for _ge_v in "GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_NAMESPACE GIT_SHALLOW_FILE GIT_GRAFT_FILE GIT_REPLACE_REF_BASE GIT_NO_REPLACE_OBJECTS GIT_QUARANTINE_PATH GIT_INTERNAL_SUPER_PREFIX".split(): _ge_os.environ.pop(_ge_v, None)
+import os as _ge_os  # git-env-hermetic: clear the caller's repository-locating git variables first (list = CL_GIT_SCRUB_VARS of scripts/lib/constitution_layout.sh; checked by scripts/validation/git_env_class_census.py)  # noqa: I001 -- this exact source text is a mutation-test target; it must stay byte-identical
+for _ge_v in "GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_NAMESPACE GIT_SHALLOW_FILE GIT_GRAFT_FILE GIT_REPLACE_REF_BASE GIT_NO_REPLACE_OBJECTS GIT_QUARANTINE_PATH GIT_INTERNAL_SUPER_PREFIX".split(): _ge_os.environ.pop(_ge_v, None)  # noqa: SIM905 -- the git-env hermetic scrub line must keep this exact ".split()" form: scripts/validation/git_env_class_census.py accepts HERMETIC only in that shape, and a list literal reads as UNSCRUBBED (measured in CON-674)
 import argparse
 import datetime
 import errno
@@ -421,7 +421,7 @@ def _write_record(body, out_path):
     doc["schema"] = SCHEMA
     try:
         doc["body_hash"] = _body_hash_of(doc)
-        doc["run_meta"] = {"written_at": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")}
+        doc["run_meta"] = {"written_at": datetime.datetime.now(datetime.UTC).strftime("%Y-%m-%dT%H:%M:%SZ")}
         data = (_canon(doc) + "\n").encode("utf-8")
     # guard: G-W-ENCODE
     except (UnicodeEncodeError, ValueError) as exc:
@@ -2386,7 +2386,7 @@ def main(argv):
     table = {"record": cmd_record, "backfill": cmd_backfill, "gate": cmd_gate}
     try:
         return table[a.cmd_name](a)
-    except Exception as exc:  # C-001: an internal error is never a finding (1) -- BLIND (4)
+    except Exception as exc:  # C-001: an internal error is never a finding (1) -- BLIND (4)  # noqa: BLE001 -- top-level dispatch boundary (C-001): an internal error is reported BLIND, never a finding
         print(f"review_record: internal error: {type(exc).__name__}: {exc}", file=sys.stderr)
         return 4
 

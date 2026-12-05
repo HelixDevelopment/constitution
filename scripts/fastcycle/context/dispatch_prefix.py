@@ -153,8 +153,7 @@ import tempfile
 _TOKENS_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "tokens")
 if _TOKENS_DIR not in sys.path:
     sys.path.insert(0, _TOKENS_DIR)
-import transcript_ingest  # noqa: E402  (path-inserted import, see above)
-
+import transcript_ingest  # noqa: E402, RUF100  (path-inserted import, see above)
 
 EXIT_OK = 0
 EXIT_FINDING = 1

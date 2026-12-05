@@ -120,7 +120,6 @@ import hashlib
 import json
 import os
 import re
-import subprocess
 import sys
 import tempfile
 
@@ -137,7 +136,8 @@ EXIT_BLIND = 4
 _HERE = os.path.dirname(os.path.abspath(__file__))
 if _HERE not in sys.path:
     sys.path.insert(0, _HERE)
-import gate_audit as _gate_audit  # noqa: E402 -- sibling module, single source of
+import gate_audit as _gate_audit  # noqa: E402, RUF100 -- sibling module, single source of
+
 # truth for "can this gate body ever fail" (FAIL_SIGNAL_RE) and the
 # `<script> <target>` execution convention (run_gate), never duplicated.
 
@@ -150,7 +150,7 @@ import gate_audit as _gate_audit  # noqa: E402 -- sibling module, single source 
 _LIB_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "lib")
 if _LIB_DIR not in sys.path:
     sys.path.insert(0, _LIB_DIR)
-import fc_common  # noqa: E402  (path-inserted import, see above)
+import fc_common  # noqa: E402, RUF100  (path-inserted import, see above)
 
 
 def canonical_json(obj):
@@ -953,7 +953,7 @@ def cmd_compare(args):
     )
 
     if args.determinism_check:
-        result2, rc2 = compute_comparison(
+        result2, _rc2 = compute_comparison(
             cfg, root, args.old, args.new, corpus, args.workdir,
             independent_seed_defects=independent_seed_defects,
             independent_base_tree=independent_base_tree,

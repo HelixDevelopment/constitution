@@ -131,8 +131,8 @@ already present locally beforehand.
 Stdlib only (matches lib/fc_common.py's own convention); imports canon/body_hash_of/cmd_emit
 from the sibling lib/fc_common.py (C-002), same wiring pattern as plan_struct_check.py.
 """
-import os as _ge_os  # git-env-hermetic: clear the caller's repository-locating git variables first (list = CL_GIT_SCRUB_VARS of scripts/lib/constitution_layout.sh; checked by scripts/validation/git_env_class_census.py)
-for _ge_v in "GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_NAMESPACE GIT_SHALLOW_FILE GIT_GRAFT_FILE GIT_REPLACE_REF_BASE GIT_NO_REPLACE_OBJECTS GIT_QUARANTINE_PATH GIT_INTERNAL_SUPER_PREFIX".split(): _ge_os.environ.pop(_ge_v, None)
+import os as _ge_os  # git-env-hermetic: clear the caller's repository-locating git variables first (list = CL_GIT_SCRUB_VARS of scripts/lib/constitution_layout.sh; checked by scripts/validation/git_env_class_census.py)  # noqa: I001 -- this exact source text is a mutation-test target; it must stay byte-identical
+for _ge_v in "GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_NAMESPACE GIT_SHALLOW_FILE GIT_GRAFT_FILE GIT_REPLACE_REF_BASE GIT_NO_REPLACE_OBJECTS GIT_QUARANTINE_PATH GIT_INTERNAL_SUPER_PREFIX".split(): _ge_os.environ.pop(_ge_v, None)  # noqa: SIM905 -- the git-env hermetic scrub line must keep this exact ".split()" form: scripts/validation/git_env_class_census.py accepts HERMETIC only in that shape, and a list literal reads as UNSCRUBBED (measured in CON-674)
 import argparse
 import contextlib
 import difflib
@@ -153,7 +153,7 @@ import tempfile
 _LIB_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "lib")
 if _LIB_DIR not in sys.path:
     sys.path.insert(0, _LIB_DIR)
-import fc_common  # noqa: E402  (path-inserted import, see above)
+import fc_common  # noqa: E402, RUF100  (path-inserted import, see above)
 
 SCHEMA = "verify-recursive/v1"
 
@@ -557,7 +557,7 @@ def _push_urls(repo_path, name, timeout_s=10):
     rc, out, _err = _run(["git", "remote", "get-url", "--push", "--all", "--", name], repo_path, timeout_s)
     if rc != 0:
         return []
-    return sorted(set(l.strip() for l in out.splitlines() if l.strip()))
+    return sorted({l.strip() for l in out.splitlines() if l.strip()})
 
 
 def _git_objects_dir(repo_path, timeout_s=10):
@@ -1555,7 +1555,7 @@ def read_remotes_config(path):
     if not all(isinstance(n, str) for n in names):
         raise RemotesConfigError(
             f"--remotes-config {path!r}: every entry in 'required_remotes' must be a string")
-    return sorted(set(n for n in names if n.strip()))
+    return sorted({n for n in names if n.strip()})
 
 
 def verify_recursive(root, timeout_s, required_remotes=()):
@@ -1768,7 +1768,7 @@ def main(argv):
         if a.determinism_check:
             return _run_determinism_check(a)
         return _run_once(a)
-    except Exception as exc:  # C-001: an internal error is never a finding (1) -- BLIND (4)
+    except Exception as exc:  # C-001: an internal error is never a finding (1) -- BLIND (4)  # noqa: BLE001 -- top-level dispatch boundary (C-001): an internal error is reported BLIND, never a finding
         print(f"repo_verify: internal error: {type(exc).__name__}: {exc}", file=sys.stderr)
         return 4
 

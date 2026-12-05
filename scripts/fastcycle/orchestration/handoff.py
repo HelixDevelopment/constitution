@@ -357,9 +357,8 @@ correctly implement it, never because one delegates to the other.
 
 Stdlib only. Python 3.
 """
-import os as _ge_os  # git-env-hermetic: clear the caller's repository-locating git variables first (list = CL_GIT_SCRUB_VARS of scripts/lib/constitution_layout.sh; checked by scripts/validation/git_env_class_census.py)
-for _ge_v in "GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_NAMESPACE GIT_SHALLOW_FILE GIT_GRAFT_FILE GIT_REPLACE_REF_BASE GIT_NO_REPLACE_OBJECTS GIT_QUARANTINE_PATH GIT_INTERNAL_SUPER_PREFIX".split(): _ge_os.environ.pop(_ge_v, None)
-import argparse
+import os as _ge_os  # git-env-hermetic: clear the caller's repository-locating git variables first (list = CL_GIT_SCRUB_VARS of scripts/lib/constitution_layout.sh; checked by scripts/validation/git_env_class_census.py)  # noqa: I001 -- this exact source text is a mutation-test target; it must stay byte-identical
+for _ge_v in "GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_NAMESPACE GIT_SHALLOW_FILE GIT_GRAFT_FILE GIT_REPLACE_REF_BASE GIT_NO_REPLACE_OBJECTS GIT_QUARANTINE_PATH GIT_INTERNAL_SUPER_PREFIX".split(): _ge_os.environ.pop(_ge_v, None)  # noqa: SIM905 -- the git-env hermetic scrub line must keep this exact ".split()" form: scripts/validation/git_env_class_census.py accepts HERMETIC only in that shape, and a list literal reads as UNSCRUBBED (measured in CON-674)
 import datetime
 import hashlib
 import json
@@ -377,8 +376,9 @@ import tempfile
 _LIB_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "lib")
 if _LIB_DIR not in sys.path:
     sys.path.insert(0, _LIB_DIR)
-import fc_common  # noqa: E402  (path-inserted import, see above)
-import fc_entry  # noqa: E402  (T140 Round 10 review: the ONE shared CLI-entry
+import fc_common  # noqa: E402, RUF100  (path-inserted import, see above)
+import fc_entry  # noqa: E402, RUF100  (T140 Round 10 review: the ONE shared CLI-entry
+
 # primitive -- emit_result/diag channel split, FcArgumentParser, run_cli_main,
 # safe_str, scan_argv_for_out, invalidate_stale_out -- see fc_entry.py's own
 # module docstring; replaces this file's own former per-tool copies of every
@@ -458,7 +458,7 @@ def content_address(path):
 
 
 def _now_iso():
-    return datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    return datetime.datetime.now(datetime.UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
 def _hostname():
@@ -538,7 +538,7 @@ def _write_report_or_usage_error(tool_label, out_path, body, schema, include_run
     error path."""
     try:
         write_report_atomic(out_path, body, schema, include_run_meta=include_run_meta)
-    except Exception as exc:
+    except Exception as exc:  # noqa: BLE001 -- best-effort --out write; reported on stderr and exit USAGE
         diag(f"handoff: {tool_label} -- cannot write --out {out_path}: {exc}", file=sys.stderr)
         return EXIT_USAGE
     return None
@@ -1970,7 +1970,7 @@ def _write_dispatch_internal_error_doc(out_path, subcommand, exc):
     body = {"subcommand": subcommand, "internal_error": {"class": type(exc).__name__, "detail": safe_str(exc)}}
     try:
         write_report_atomic(out_path, body, SCHEMA_INTERNAL_ERROR, include_run_meta=True)
-    except Exception:
+    except Exception:  # noqa: BLE001 -- best-effort internal-error document write; the real verdict is already on stderr
         pass
 
 
@@ -2003,7 +2003,7 @@ def main(argv):
         # body), so this boundary is diagnostic-message-only.
         try:
             return run_determinism_check(argv)
-        except Exception as exc:
+        except Exception as exc:  # noqa: BLE001 -- deliberate boundary: the failure is reported and the tool exits non-zero
             diag(f"handoff: --determinism-check raised an uncaught {type(exc).__name__}: {safe_str(exc)} -- this is a genuinely "
                   "unanticipated case; treat as unsafe/unverified until independently, manually "
                   "re-verified", file=sys.stderr)
@@ -2038,7 +2038,7 @@ def main(argv):
         args = build_arg_parser().parse_args(argv)
         cmd_name = args.cmd_name
         return table[cmd_name](args)
-    except Exception as exc:
+    except Exception as exc:  # noqa: BLE001 -- deliberate boundary: the failure is reported and the tool exits non-zero
         # T140 Round 7 review, the ONE top-level dispatch boundary wrapping
         # EVERY subcommand this file dispatches to (see
         # _write_dispatch_internal_error_doc's own docstring immediately

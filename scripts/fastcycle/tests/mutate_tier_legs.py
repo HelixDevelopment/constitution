@@ -164,7 +164,7 @@ class Gen(ast.NodeVisitor):
 
     def visit_UnaryOp(self, node):
         if isinstance(node.op, ast.Not):
-            a, b = self.pos(node)
+            a, b = self.pos(node)  # noqa: RUF059 -- this exact source text is a mutation-test target; it must stay byte-identical
             oa = self.pos(node.operand)[0]
             self.add("not", a, oa, "")
         self.generic_visit(node)
@@ -339,7 +339,7 @@ def build_mirror(d, srcfile):
 
 def run_suite(d, t):
     try:
-        p = subprocess.run(["bash", os.path.join(d, "tests", t)], stdout=subprocess.DEVNULL,
+        p = subprocess.run(["bash", os.path.join(d, "tests", t)], stdout=subprocess.DEVNULL,  # noqa: PLW1510 -- this exact source text is a mutation-test target; it must stay byte-identical
                            stderr=subprocess.DEVNULL, timeout=300)
         return p.returncode
     except subprocess.TimeoutExpired:

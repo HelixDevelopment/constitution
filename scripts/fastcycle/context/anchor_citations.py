@@ -181,8 +181,8 @@ the canonical body; on mismatch nothing is written, exit 1, unified diff on stde
 
 Side-effects: writes --out via fc_common.py's atomic emit path. Python stdlib only.
 """
-import os as _ge_os  # git-env-hermetic: clear the caller's repository-locating git variables first (list = CL_GIT_SCRUB_VARS of scripts/lib/constitution_layout.sh; checked by scripts/validation/git_env_class_census.py)
-for _ge_v in "GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_NAMESPACE GIT_SHALLOW_FILE GIT_GRAFT_FILE GIT_REPLACE_REF_BASE GIT_NO_REPLACE_OBJECTS GIT_QUARANTINE_PATH GIT_INTERNAL_SUPER_PREFIX".split(): _ge_os.environ.pop(_ge_v, None)
+import os as _ge_os  # git-env-hermetic: clear the caller's repository-locating git variables first (list = CL_GIT_SCRUB_VARS of scripts/lib/constitution_layout.sh; checked by scripts/validation/git_env_class_census.py)  # noqa: I001 -- this exact source text is a mutation-test target; it must stay byte-identical
+for _ge_v in "GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_NAMESPACE GIT_SHALLOW_FILE GIT_GRAFT_FILE GIT_REPLACE_REF_BASE GIT_NO_REPLACE_OBJECTS GIT_QUARANTINE_PATH GIT_INTERNAL_SUPER_PREFIX".split(): _ge_os.environ.pop(_ge_v, None)  # noqa: SIM905 -- the git-env hermetic scrub line must keep this exact ".split()" form: scripts/validation/git_env_class_census.py accepts HERMETIC only in that shape, and a list literal reads as UNSCRUBBED (measured in CON-674)
 import argparse
 import datetime
 import difflib
@@ -198,7 +198,7 @@ import urllib.parse
 _HERE = os.path.dirname(os.path.abspath(__file__))
 _FC_DIR = os.path.dirname(_HERE)  # constitution/scripts/fastcycle
 sys.path.insert(0, os.path.join(_FC_DIR, "lib"))
-import fc_common  # noqa: E402  (sibling module; shared C-001..C-004 conventions)
+import fc_common  # noqa: E402, RUF100  (sibling module; shared C-001..C-004 conventions)
 
 SCHEMA = "anchor_citations/v3"
 SOURCE_CLASSES = ("commit", "diary", "review", "closure")
@@ -900,7 +900,7 @@ _AS_OF_UNBOUNDED_SOURCES = ("diary", "review", "closure")
 def _valid_item_id(item_id):
     if not item_id or item_id != item_id.strip() or any(ch.isspace() for ch in item_id):
         return False
-    return True
+    return True  # noqa: SIM103 -- this exact source text is a mutation-test target; it must stay byte-identical
 
 
 def _main_impl(argv):

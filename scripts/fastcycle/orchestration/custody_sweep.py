@@ -209,9 +209,8 @@ T129's test file's own from-scratch `derive_verdict` Python function
 tests/fixtures/custody_sweep/ in the `selftest` subcommand, exactly as
 C-005 mandates every tool's self-validation triple do).
 """
-import os as _ge_os  # git-env-hermetic: clear the caller's repository-locating git variables first (list = CL_GIT_SCRUB_VARS of scripts/lib/constitution_layout.sh; checked by scripts/validation/git_env_class_census.py)
-for _ge_v in "GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_NAMESPACE GIT_SHALLOW_FILE GIT_GRAFT_FILE GIT_REPLACE_REF_BASE GIT_NO_REPLACE_OBJECTS GIT_QUARANTINE_PATH GIT_INTERNAL_SUPER_PREFIX".split(): _ge_os.environ.pop(_ge_v, None)
-import argparse
+import os as _ge_os  # git-env-hermetic: clear the caller's repository-locating git variables first (list = CL_GIT_SCRUB_VARS of scripts/lib/constitution_layout.sh; checked by scripts/validation/git_env_class_census.py)  # noqa: I001 -- this exact source text is a mutation-test target; it must stay byte-identical
+for _ge_v in "GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_NAMESPACE GIT_SHALLOW_FILE GIT_GRAFT_FILE GIT_REPLACE_REF_BASE GIT_NO_REPLACE_OBJECTS GIT_QUARANTINE_PATH GIT_INTERNAL_SUPER_PREFIX".split(): _ge_os.environ.pop(_ge_v, None)  # noqa: SIM905 -- the git-env hermetic scrub line must keep this exact ".split()" form: scripts/validation/git_env_class_census.py accepts HERMETIC only in that shape, and a list literal reads as UNSCRUBBED (measured in CON-674)
 import hashlib
 import json
 import os
@@ -230,8 +229,9 @@ import tempfile
 _LIB_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "lib")
 if _LIB_DIR not in sys.path:
     sys.path.insert(0, _LIB_DIR)
-import fc_common  # noqa: E402  (path-inserted import, see above)
-import fc_entry  # noqa: E402  (T140 Round 10 review: the ONE shared CLI-entry
+import fc_common  # noqa: E402, RUF100  (path-inserted import, see above)
+import fc_entry  # noqa: E402, RUF100  (T140 Round 10 review: the ONE shared CLI-entry
+
 # primitive -- emit_result/diag channel split, FcArgumentParser, run_cli_main,
 # safe_str, scan_argv_for_out, invalidate_stale_out -- see fc_entry.py's own
 # module docstring; replaces this file's own former per-tool copies of every
@@ -2203,7 +2203,7 @@ def cmd_inventory(a):
     def _isolated(kind, entry_id, build):
         try:
             return build()
-        except Exception as exc:
+        except Exception as exc:  # noqa: BLE001 -- per-record isolation: the failure is returned as an unmeasured entry, never swallowed
             return {
                 "entry_kind": kind,
                 "entry_id": entry_id,
@@ -2243,7 +2243,7 @@ def cmd_inventory(a):
     # missing/not writable/a permissions error) used to crash this
     # subcommand uncaught with no honest verdict at all.
     try:
-        doc, text = write_doc(a.out, SCHEMA_INVENTORY, body, run_meta())
+        _doc, text = write_doc(a.out, SCHEMA_INVENTORY, body, run_meta())
     except OSError as exc:
         diag(f"custody_sweep inventory: cannot write --out {a.out}: {exc}", file=sys.stderr)
         return 2
@@ -2263,7 +2263,7 @@ def cmd_inventory(a):
         return 0
     try:
         emit_result(text.rstrip("\n"))
-    except Exception as exc:
+    except Exception as exc:  # noqa: BLE001 -- stdout is this invocation's only delivery channel; reported and exit non-zero
         diag("custody_sweep inventory: cannot deliver the inventory verdict to stdout "
              "(--out was not given, so stdout is this invocation's ONLY delivery channel): "
              f"{type(exc).__name__}: {safe_str(exc)}", file=sys.stderr)
@@ -2455,7 +2455,7 @@ def cmd_propose(a):
     # T140 Round 6 review finding R6-I2's sibling fix applied here too --
     # see cmd_inventory's own identical comment above.
     try:
-        doc, text = write_doc(a.out, SCHEMA_PROPOSE, body, run_meta())
+        _doc, text = write_doc(a.out, SCHEMA_PROPOSE, body, run_meta())
     except OSError as exc:
         diag(f"custody_sweep propose: cannot write --out {a.out}: {exc}", file=sys.stderr)
         return 2
@@ -2470,7 +2470,7 @@ def cmd_propose(a):
         return 0
     try:
         emit_result(text.rstrip("\n"))
-    except Exception as exc:
+    except Exception as exc:  # noqa: BLE001 -- stdout is this invocation's only delivery channel; reported and exit non-zero
         diag("custody_sweep propose: cannot deliver the proposal verdict to stdout "
              "(--out was not given, so stdout is this invocation's ONLY delivery channel): "
              f"{type(exc).__name__}: {safe_str(exc)}", file=sys.stderr)
@@ -2578,7 +2578,7 @@ def cmd_verify_proposal(a):
     # T140 Round 6 review finding R6-I2's sibling fix applied here too --
     # see cmd_inventory's own identical comment above.
     try:
-        doc, text = write_doc(a.out, SCHEMA_VERIFY, body, run_meta())
+        _doc, text = write_doc(a.out, SCHEMA_VERIFY, body, run_meta())
     except OSError as exc:
         diag(f"custody_sweep verify-proposal: cannot write --out {a.out}: {exc}", file=sys.stderr)
         return 2
@@ -2593,7 +2593,7 @@ def cmd_verify_proposal(a):
         # omits the verdict text entirely.
         try:
             emit_result(text.rstrip("\n"))
-        except Exception as exc:
+        except Exception as exc:  # noqa: BLE001 -- stdout is this invocation's only delivery channel; reported and exit non-zero
             diag("custody_sweep verify-proposal: cannot deliver the verify-proposal verdict to "
                  "stdout (--out was not given, so stdout is this invocation's ONLY delivery "
                  f"channel): {type(exc).__name__}: {safe_str(exc)}", file=sys.stderr)
@@ -2992,7 +2992,7 @@ def _write_dispatch_internal_error_doc(out_path, subcommand, exc):
     }
     try:
         write_doc(out_path, SCHEMA_INTERNAL_ERROR, body, run_meta())
-    except Exception:
+    except Exception:  # noqa: BLE001 -- best-effort internal-error document write; the real verdict is already on stderr
         pass
 
 
@@ -3019,7 +3019,7 @@ def main(argv):
         # immediately inside `run_determinism_check` itself.
         try:
             return run_determinism_check(argv)
-        except Exception as exc:
+        except Exception as exc:  # noqa: BLE001 -- deliberate boundary: the failure is reported and the tool exits non-zero
             diag(f"custody_sweep.py: --determinism-check raised an uncaught {type(exc).__name__}: {safe_str(exc)} -- this is a "
                   "genuinely unanticipated case; treat as unsafe/unverified until independently, "
                   "manually re-verified", file=sys.stderr)
@@ -3112,7 +3112,7 @@ def main(argv):
         _write_dispatch_internal_error_doc(out_path, subcommand, exc)
         diag(f"custody_sweep.py: {safe_str(exc)}", file=sys.stderr)
         return 2
-    except Exception as exc:
+    except Exception as exc:  # noqa: BLE001 -- deliberate boundary: the failure is reported and the tool exits non-zero
         # T140 Round 7 review, the ONE top-level dispatch boundary wrapping
         # EVERY subcommand this file dispatches to (see
         # _write_dispatch_internal_error_doc's own docstring immediately

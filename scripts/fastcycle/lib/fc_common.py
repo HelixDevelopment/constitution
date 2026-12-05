@@ -33,14 +33,14 @@ Exit:    0 ok, 1 finding, 2 usage/config/unparseable input, 3 self-test failed (
          64 lowercase hex chars (upper/mixed case, padded, short, long, non-hex are MALFORMED = 2, never a mismatch 1). run_meta never affects the hash. Without --verify: prints the hash.
 Side-effects: emit writes --out (except code 3). Python stdlib only.
 """
-import os as _ge_os  # git-env-hermetic: clear the caller's repository-locating git variables first (list = CL_GIT_SCRUB_VARS of scripts/lib/constitution_layout.sh; checked by scripts/validation/git_env_class_census.py)
-for _ge_v in "GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_NAMESPACE GIT_SHALLOW_FILE GIT_GRAFT_FILE GIT_REPLACE_REF_BASE GIT_NO_REPLACE_OBJECTS GIT_QUARANTINE_PATH GIT_INTERNAL_SUPER_PREFIX".split(): _ge_os.environ.pop(_ge_v, None)
+import os as _ge_os  # git-env-hermetic: clear the caller's repository-locating git variables first (list = CL_GIT_SCRUB_VARS of scripts/lib/constitution_layout.sh; checked by scripts/validation/git_env_class_census.py)  # noqa: I001 -- this exact source text is a mutation-test target; it must stay byte-identical
+for _ge_v in "GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_NAMESPACE GIT_SHALLOW_FILE GIT_GRAFT_FILE GIT_REPLACE_REF_BASE GIT_NO_REPLACE_OBJECTS GIT_QUARANTINE_PATH GIT_INTERNAL_SUPER_PREFIX".split(): _ge_os.environ.pop(_ge_v, None)  # noqa: SIM905 -- the git-env hermetic scrub line must keep this exact ".split()" form: scripts/validation/git_env_class_census.py accepts HERMETIC only in that shape, and a list literal reads as UNSCRUBBED (measured in CON-674)
 import argparse
 import datetime
+import difflib
 import errno
 import hashlib
 import json
-import difflib
 import os
 import re
 import shlex
@@ -433,7 +433,7 @@ def device_sandbox_namespace_available(force_probe=False):
             "    print('DEVICE_SANDBOX_PROBE:BLOCKED:' + str(e))\n"
         ) % port
         try:
-            probe = subprocess.run(
+            probe = subprocess.run(  # noqa: PLW1510 -- this exact source text is a mutation-test target; it must stay byte-identical
                 _BWRAP_BASE_ARGV + ["--", sys.executable, "-c", probe_py],
                 timeout=10, env={"PATH": _DEVICE_SANDBOX_SAFE_PATH},
                 stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True,
@@ -1775,7 +1775,7 @@ def main(argv):
              "determinism-check": cmd_determinism, "require-as-of": cmd_as_of}
     try:
         return table[a.cmd_name](a)
-    except Exception as exc:  # C-001: an internal error is never a finding (1)
+    except Exception as exc:  # C-001: an internal error is never a finding (1)  # noqa: BLE001 -- top-level dispatch boundary (C-001): an internal error is reported BLIND, never a finding
         print(f"fc_common: internal error: {type(exc).__name__}: {exc}", file=sys.stderr)
         return EXIT_INTERNAL
 

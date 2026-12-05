@@ -97,8 +97,8 @@ Shell (a lexer, _ShLex):
 Output: one census row per operation (file, line, kind, verdict, reason) -- --markdown prints the table the
 CONVERGENCE document embeds -- and a SUMMARY line. Exit 0 no violation, 1 at least one, 2 usage / unreadable input.
 --self-test prints the forms the census recognises and refuses (its own needles; [R13CENSUS-self])."""
-import os as _ge_os  # git-env-hermetic: clear the caller's repository-locating git variables first (list = CL_GIT_SCRUB_VARS of scripts/lib/constitution_layout.sh; checked by scripts/validation/git_env_class_census.py)
-for _ge_v in "GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_NAMESPACE GIT_SHALLOW_FILE GIT_GRAFT_FILE GIT_REPLACE_REF_BASE GIT_NO_REPLACE_OBJECTS GIT_QUARANTINE_PATH GIT_INTERNAL_SUPER_PREFIX".split(): _ge_os.environ.pop(_ge_v, None)
+import os as _ge_os  # git-env-hermetic: clear the caller's repository-locating git variables first (list = CL_GIT_SCRUB_VARS of scripts/lib/constitution_layout.sh; checked by scripts/validation/git_env_class_census.py)  # noqa: I001 -- this exact source text is a mutation-test target; it must stay byte-identical
+for _ge_v in "GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_NAMESPACE GIT_SHALLOW_FILE GIT_GRAFT_FILE GIT_REPLACE_REF_BASE GIT_NO_REPLACE_OBJECTS GIT_QUARANTINE_PATH GIT_INTERNAL_SUPER_PREFIX".split(): _ge_os.environ.pop(_ge_v, None)  # noqa: SIM905 -- the git-env hermetic scrub line must keep this exact ".split()" form: scripts/validation/git_env_class_census.py accepts HERMETIC only in that shape, and a list literal reads as UNSCRUBBED (measured in CON-674)
 import ast
 import io
 import os
@@ -399,7 +399,7 @@ def py_census(path):
             k = LAMBDA_PROVERS[n.func.id]
             if len(n.args) > k and isinstance(n.args[k], ast.Lambda):
                 lambda_ok.add(id(n.args[k]))
-    routed_open = set()                             # id() of os.open calls whose dir_fd is proved
+    routed_open = set()                             # id() of os.open calls whose dir_fd is proved  # noqa: F841 -- this exact source text is a mutation-test target; it must stay byte-identical
 
     def name_proved(sc, name, seen):
         key = (id(sc) if sc else 0, name)
@@ -1006,8 +1006,8 @@ def _sh_read_as_bash(path):
     try:
         text = data.decode("utf-8")
     except UnicodeDecodeError as e:
-        return None, [(data[:e.start].count(b"\n") + 1, f"the file is not valid UTF-8 (byte 0x{data[e.start]:02x}): outside the census's "
-                       "modelled character set (fail-closed, _sh_read_as_bash)")]
+        return None, [(data[:e.start].count(b"\n") + 1, (f"the file is not valid UTF-8 (byte 0x{data[e.start]:02x}): outside the census's "
+                       "modelled character set (fail-closed, _sh_read_as_bash)"))]  # noqa: ISC004 -- this exact source text is a mutation-test target; it must stay byte-identical
     probs = []
     hd_end, hd_quoted, hd_open = None, False, 0
     for no, raw in enumerate(text.split("\n"), 1):
@@ -1181,8 +1181,8 @@ def sh_census(path):
                      "names (fail-closed, _git_env_scrub_sh_blockers)" % (ge_blockers[0][1], ge_blockers[0][0])))
     for no in ge_lines:                             # CON-402: one row per desugared scrub line (visible, not silent)
         rows.append((os.path.basename(path), no, func_at(extents, no), "for _ge_v ... unset", "EXEMPT",
-                     "the CON-402 file-level git-env scrub: read as `unset <literal NAMEs>`, each NAME checked by the "
-                     "rules below (_git_env_scrub_sh)"))
+                     ("the CON-402 file-level git-env scrub: read as `unset <literal NAMEs>`, each NAME checked by the "
+                     "rules below (_git_env_scrub_sh)")))  # noqa: ISC004 -- this exact source text is a mutation-test target; it must stay byte-identical
 
     def tag_at(no):
         raw = lines[no - 1] if no - 1 < len(lines) else ""
@@ -1199,7 +1199,7 @@ def sh_census(path):
         tag = tag_at(no)
         u = _unq(w)
         if u == "/dev/null":
-            return ("TAGGED", "devnull") if tag == "devnull" or True else None
+            return ("TAGGED", "devnull") if tag == "devnull" or True else None  # noqa: SIM222 -- this exact source text is a mutation-test target; it must stay byte-identical
         if read and re.match(r"^/proc/[A-Za-z0-9_/]+$", u) and ".." not in u:
             return "TAGGED", f"procfs: kernel-owned ({u})"
         if tag == "msg":

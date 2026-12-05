@@ -119,8 +119,8 @@ Decoupling (11.4.28/11.4.177): this file carries no project literal
 beyond its own house-pattern paths; every repo/path/commit value is a
 caller-supplied argument.
 """
-import os as _ge_os  # git-env-hermetic: clear the caller's repository-locating git variables first (list = CL_GIT_SCRUB_VARS of scripts/lib/constitution_layout.sh; checked by scripts/validation/git_env_class_census.py)
-for _ge_v in "GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_NAMESPACE GIT_SHALLOW_FILE GIT_GRAFT_FILE GIT_REPLACE_REF_BASE GIT_NO_REPLACE_OBJECTS GIT_QUARANTINE_PATH GIT_INTERNAL_SUPER_PREFIX".split(): _ge_os.environ.pop(_ge_v, None)
+import os as _ge_os  # git-env-hermetic: clear the caller's repository-locating git variables first (list = CL_GIT_SCRUB_VARS of scripts/lib/constitution_layout.sh; checked by scripts/validation/git_env_class_census.py)  # noqa: I001 -- this exact source text is a mutation-test target; it must stay byte-identical
+for _ge_v in "GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_NAMESPACE GIT_SHALLOW_FILE GIT_GRAFT_FILE GIT_REPLACE_REF_BASE GIT_NO_REPLACE_OBJECTS GIT_QUARANTINE_PATH GIT_INTERNAL_SUPER_PREFIX".split(): _ge_os.environ.pop(_ge_v, None)  # noqa: SIM905 -- the git-env hermetic scrub line must keep this exact ".split()" form: scripts/validation/git_env_class_census.py accepts HERMETIC only in that shape, and a list literal reads as UNSCRUBBED (measured in CON-674)
 import argparse
 import hashlib
 import json
@@ -135,8 +135,16 @@ _HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, _HERE)
 # F13: the diff argv, git env, canonical JSON, body_hash and gate_version are ONE
 # definition shared with the gate (lib/precheck_common.py) -- never a copy.
-from precheck_common import (CANONICAL_EXCEPTIONS_REL, EMPTY_TREE, _DIFF_PIN, _body_hash_of, _canon,  # noqa: E402
-                             _change_diff_argv, _git_env, gate_version as _gate_version)
+from precheck_common import (  # noqa: E402, RUF100
+    _DIFF_PIN,
+    CANONICAL_EXCEPTIONS_REL,
+    EMPTY_TREE,
+    _body_hash_of,
+    _canon,
+    _change_diff_argv,
+    _git_env,
+)
+from precheck_common import gate_version as _gate_version
 
 
 def _read_path_list(path):
@@ -582,8 +590,8 @@ def cmd_snapshot_manifest(a):
     strings when they hold a character a plain line cannot carry."""
     paths = _read_path_list(a.paths_file)
     repo_name = os.path.basename(os.path.realpath(a.repo))
-    lines = [f"# working-tree (uncommitted) snapshot frozen into unreferenced commit {a.head} on base {a.base}; "
-             "md5 of each snapshotted file as frozen"]
+    lines = [(f"# working-tree (uncommitted) snapshot frozen into unreferenced commit {a.head} on base {a.base}; "
+             "md5 of each snapshotted file as frozen")]
     for rel in paths:
         st_h, blob = _head_blob(a.repo, a.head, rel)
         st_b, _bb = _head_blob(a.repo, a.base, rel)
@@ -955,7 +963,7 @@ def main(argv):
 
     try:
         return a.func(a)
-    except Exception as exc:  # an internal error is never a finding -- refuse honestly
+    except Exception as exc:  # an internal error is never a finding -- refuse honestly  # noqa: BLE001 -- top-level dispatch boundary (C-001): an internal error is reported BLIND, never a finding
         print(f"precheck_pack_build: internal error: {type(exc).__name__}: {exc}", file=sys.stderr)
         return 2
 

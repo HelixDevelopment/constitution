@@ -145,13 +145,12 @@ Dependencies: bash (baseline_replay.sh's own subprocess), python3 (stdlib
 only), git, sqlite3 (via python3's built-in sqlite3 module -- same
 open_db_readonly access pattern as select_sample.py).
 """
-import os as _ge_os  # git-env-hermetic: clear the caller's repository-locating git variables first (list = CL_GIT_SCRUB_VARS of scripts/lib/constitution_layout.sh; checked by scripts/validation/git_env_class_census.py)
-for _ge_v in "GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_NAMESPACE GIT_SHALLOW_FILE GIT_GRAFT_FILE GIT_REPLACE_REF_BASE GIT_NO_REPLACE_OBJECTS GIT_QUARANTINE_PATH GIT_INTERNAL_SUPER_PREFIX".split(): _ge_os.environ.pop(_ge_v, None)
+import os as _ge_os  # git-env-hermetic: clear the caller's repository-locating git variables first (list = CL_GIT_SCRUB_VARS of scripts/lib/constitution_layout.sh; checked by scripts/validation/git_env_class_census.py)  # noqa: I001 -- this exact source text is a mutation-test target; it must stay byte-identical
+for _ge_v in "GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_NAMESPACE GIT_SHALLOW_FILE GIT_GRAFT_FILE GIT_REPLACE_REF_BASE GIT_NO_REPLACE_OBJECTS GIT_QUARANTINE_PATH GIT_INTERNAL_SUPER_PREFIX".split(): _ge_os.environ.pop(_ge_v, None)  # noqa: SIM905 -- the git-env hermetic scrub line must keep this exact ".split()" form: scripts/validation/git_env_class_census.py accepts HERMETIC only in that shape, and a list literal reads as UNSCRUBBED (measured in CON-674)
 import argparse
 import datetime
 import json
 import os
-import re
 import sqlite3
 import statistics
 import subprocess
@@ -161,7 +160,7 @@ import tempfile
 _LIB_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "lib")
 if _LIB_DIR not in sys.path:
     sys.path.insert(0, _LIB_DIR)
-import fc_common  # noqa: E402
+import fc_common  # noqa: E402, RUF100
 
 canon = fc_common.canon
 body_hash_of = fc_common.body_hash_of
@@ -462,11 +461,11 @@ def protocol_assessment(a, items, eligible_ids, per_item_replay, overall_measure
     and exited 0. "Met" now requires >= REPLAY_FULL_RUNS measured (PASS, plausible)
     cold AND warm runs for EVERY duration-eligible item."""
     if not items:
-        return ("UNMEASURED: the sample holds zero items, so this baseline measures nothing; DEC-36 is "
-                "not met by this run.", 4)
+        return (("UNMEASURED: the sample holds zero items, so this baseline measures nothing; DEC-36 is "
+                "not met by this run."), 4)
     if a.skip_gate_replay:
-        return ("Gate-window replay skipped (--skip-gate-replay): no gate run was measured in this "
-                "document; DEC-36 is not met by this run (dry run: freeze + reopen + token baseline only).",
+        return (("Gate-window replay skipped (--skip-gate-replay): no gate run was measured in this "
+                "document; DEC-36 is not met by this run (dry run: freeze + reopen + token baseline only)."),
                 None)
     if overall_measured == 0:
         return ("UNMEASURED: no gate run was measured -- 0 PASS runs at or above the plausibility floor "
@@ -719,7 +718,7 @@ def main(argv):
     doc["schema"] = SCHEMA
     doc["body_hash"] = body_hash_of(doc)
     doc["run_meta"] = {"tool": "collect_baseline.py", "generated_at": datetime.datetime.now(
-        datetime.timezone.utc).isoformat()}
+        datetime.UTC).isoformat()}
 
     out_path = os.path.join(a.out_dir, "baseline.json")
     atomic_write_json(doc, out_path)

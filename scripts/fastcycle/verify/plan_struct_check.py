@@ -592,8 +592,8 @@ Output (C-002): schema "plan-struct-triple/v1". Body: {"plan", "tasks", "contrac
 "in_scope_tasks" (sorted list of every plan task id this run held to the CT-5 bar),
 "in_scope_task_count", "violations": [{"code", ...fields}]}.
 """
-import os as _ge_os  # git-env-hermetic: clear the caller's repository-locating git variables first (list = CL_GIT_SCRUB_VARS of scripts/lib/constitution_layout.sh; checked by scripts/validation/git_env_class_census.py)
-for _ge_v in "GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_NAMESPACE GIT_SHALLOW_FILE GIT_GRAFT_FILE GIT_REPLACE_REF_BASE GIT_NO_REPLACE_OBJECTS GIT_QUARANTINE_PATH GIT_INTERNAL_SUPER_PREFIX".split(): _ge_os.environ.pop(_ge_v, None)
+import os as _ge_os  # git-env-hermetic: clear the caller's repository-locating git variables first (list = CL_GIT_SCRUB_VARS of scripts/lib/constitution_layout.sh; checked by scripts/validation/git_env_class_census.py)  # noqa: I001 -- this exact source text is a mutation-test target; it must stay byte-identical
+for _ge_v in "GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_NAMESPACE GIT_SHALLOW_FILE GIT_GRAFT_FILE GIT_REPLACE_REF_BASE GIT_NO_REPLACE_OBJECTS GIT_QUARANTINE_PATH GIT_INTERNAL_SUPER_PREFIX".split(): _ge_os.environ.pop(_ge_v, None)  # noqa: SIM905 -- the git-env hermetic scrub line must keep this exact ".split()" form: scripts/validation/git_env_class_census.py accepts HERMETIC only in that shape, and a list literal reads as UNSCRUBBED (measured in CON-674)
 import argparse
 import bisect
 import difflib
@@ -612,7 +612,7 @@ import sys
 _LIB_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "lib")
 if _LIB_DIR not in sys.path:
     sys.path.insert(0, _LIB_DIR)
-import fc_common  # noqa: E402  (path-inserted import, see above)
+import fc_common  # noqa: E402, RUF100  (path-inserted import, see above)
 
 SCHEMA = "plan-struct-causes/v1"
 SCHEMA_LANDING = "plan-struct-landing/v1"
@@ -2271,8 +2271,8 @@ def self_check_rule_diff():
         ("M-R5-3", "adding a setext underline directly under an existing paragraph",
          head5 + "The rule MUST hold.\n",
          head5 + "The rule MUST hold.\n---\n", "SUBSTANTIVE"),
-        ("I-R5F-1", "inserting a column-0 blockquote between a parent bullet and its nested "
-         "child (the quote terminates the list, so the child is no longer nested)",
+        ("I-R5F-1", ("inserting a column-0 blockquote between a parent bullet and its nested "
+         "child (the quote terminates the list, so the child is no longer nested)"),
          head5 + "- (A) Gates MUST refuse unverified claims.\n"
                  "  - Exception: applies ONLY in test fixtures.\n",
          head5 + "- (A) Gates MUST refuse unverified claims.\n\n> Note: see elsewhere.\n\n"
@@ -2348,7 +2348,7 @@ def cmd_rule_diff(a):
         # form) rather than a bare "<sha>:Constitution.md" (a top-level-only tree path) -- robust
         # to `constitution_dir` being a sub-directory of the repository `git -C` actually
         # resolves to, rather than assuming it is always the repo's own top level.
-        proc = subprocess.run(
+        proc = subprocess.run(  # noqa: PLW1510 -- this exact source text is a mutation-test target; it must stay byte-identical
             ["git", "-C", constitution_dir, "show", f"{a.base}:./Constitution.md"],
             capture_output=True, text=True, timeout=60)
     except (OSError, subprocess.SubprocessError) as exc:
@@ -2993,25 +2993,25 @@ def self_check_research():
 
     research_checks = [
         (_has_research("uncited_recommendation", "DEC-NEEDLE-UNCITED"), True,
-         "a referenced decision with a known-uncited (TBD) Source did NOT produce "
-         "uncited_recommendation via the production violation function (review round 3, M-3)"),
+         ("a referenced decision with a known-uncited (TBD) Source did NOT produce "
+         "uncited_recommendation via the production violation function (review round 3, M-3)")),
         (_has_research("uncited_recommendation", "DEC-NEEDLE-CITED"), False,
-         "a referenced decision with a known-cited Source WRONGLY produced uncited_recommendation "
+         ("a referenced decision with a known-cited Source WRONGLY produced uncited_recommendation "
          "via the production violation function (review round 3, M-3, false positive, "
-         "constitution 11.4.201(1))"),
+         "constitution 11.4.201(1))")),
         (_has_research("uncited_recommendation", "DEC-NEEDLE-SELFREF"), True,
-         "a referenced decision whose ENTIRE Source is its own circular self-reference did NOT "
+         ("a referenced decision whose ENTIRE Source is its own circular self-reference did NOT "
          "produce uncited_recommendation via the production violation function (review round 3, "
-         "M-3)"),
+         "M-3)")),
         (_has_research("dangling_decision_reference", "DEC-NEEDLE-DANGLING"), True,
-         "the synthetic dangling id planted above did NOT produce dangling_decision_reference via "
-         "the production violation function (review round 3, M-3)"),
+         ("the synthetic dangling id planted above did NOT produce dangling_decision_reference via "
+         "the production violation function (review round 3, M-3)")),
         (any(v["code"] == "insufficient_research_passes" and v.get("count") == 2
              for v in violations), True,
-         "the synthetic 2-row (< 3) research-pass-log table did NOT produce "
+         ("the synthetic 2-row (< 3) research-pass-log table did NOT produce "
          "insufficient_research_passes via the production violation function (review round 3, "
          "M-3) -- catches a mutated `if pass_count < 3:` threshold check that a parallel "
-         "reimplementation in the self-check itself would never exercise"),
+         "reimplementation in the self-check itself would never exercise")),
     ]
     for actual, expected, msg in research_checks:
         if actual != expected:
@@ -4249,16 +4249,16 @@ def self_check_plan():
         (_has("no_rollback", "T-NEEDLE-GOOD"), False,
          "known-present Rollback on T-NEEDLE-GOOD WRONGLY produced no_rollback"),
         (_has("no_rollback", "T-NEEDLE-BLANKROLLBACK"), True,
-         "a Rollback field PRESENT but BLANK (review round 1, I3's second mutation) did NOT "
-         "produce no_rollback"),
+         ("a Rollback field PRESENT but BLANK (review round 1, I3's second mutation) did NOT "
+         "produce no_rollback")),
         (_has("removes_cause_unknown_id", "RC-NEEDLE-UNKNOWN"), True,
-         "a Removes field naming a cause id absent from the causes list (review round 1, B2/P2) "
-         "did NOT produce removes_cause_unknown_id"),
+         ("a Removes field naming a cause id absent from the causes list (review round 1, B2/P2) "
+         "did NOT produce removes_cause_unknown_id")),
         (_has("no_removes_cause", "T-NEEDLE-NOFIELDS"), True,
          "a task with a wholly-blank Removes/measures field did NOT produce no_removes_cause"),
         (_has("no_serves_field", "T-NEEDLE-NOFIELDS"), True,
-         "a task with ONLY a Rollback field (review round 1, B2/P1) did NOT produce "
-         "no_serves_field"),
+         ("a task with ONLY a Rollback field (review round 1, B2/P1) did NOT produce "
+         "no_serves_field")),
         (_has("no_expected_saving", "T-NEEDLE-NOFIELDS"), True,
          "a task with no Expected-saving field did NOT produce no_expected_saving"),
         (_has("no_protecting_tests", "T-NEEDLE-NOFIELDS"), True,
@@ -4268,11 +4268,11 @@ def self_check_plan():
         (_has("orphan_requirement", "SC-NEEDLE-PLACEHOLDER"), True,
          "a placeholder-shaped Tasks cell (review round 1, I4) did NOT produce orphan_requirement"),
         (_has("orphan_requirement", "SC-NEEDLE-GHOST-TASK"), True,
-         "a Tasks cell naming a NONEXISTENT task id (review round 1, I4) did NOT produce "
-         "orphan_requirement"),
+         ("a Tasks cell naming a NONEXISTENT task id (review round 1, I4) did NOT produce "
+         "orphan_requirement")),
         (_has("orphan_requirement", "SC-NEEDLE-MISMATCH"), True,
-         "a Tasks cell naming a real task that does NOT actually Serve this requirement (review "
-         "round 1, I4) did NOT produce orphan_requirement"),
+         ("a Tasks cell naming a real task that does NOT actually Serve this requirement (review "
+         "round 1, I4) did NOT produce orphan_requirement")),
         (_has("orphan_requirement", "SC-NEEDLE-COVERED"), False,
          "a genuinely-covered row WRONGLY produced orphan_requirement"),
         (_has("orphan_requirement", "SC-NEEDLE-BOLD"), False,
@@ -4280,64 +4280,64 @@ def self_check_plan():
         (_has("orphan_requirement", "FR-NEEDLE-MULTI-A"), False,
          "a genuinely-covered comma-joined-cell id WRONGLY produced orphan_requirement"),
         (_has("orphan_requirement", "SC-NEEDLE-AFTER-MALFORMED"), True,
-         "the genuine orphan row placed AFTER the malformed row (review round 1, I4's own core "
-         "reproduction) did NOT produce orphan_requirement -- a later row was silently dropped"),
+         ("the genuine orphan row placed AFTER the malformed row (review round 1, I4's own core "
+         "reproduction) did NOT produce orphan_requirement -- a later row was silently dropped")),
         (any(v["code"] == "table_row_unparseable" for v in violations), True,
          "the deliberately malformed table row did NOT produce table_row_unparseable"),
         (_has("orphan_requirement", "FR-NEEDLE-ORPHAN"), True,
          "a scope-declared-but-unserved FR id did NOT produce orphan_requirement"),
         (_has("orphan_requirement", "FR-NEEDLE-SPEC-ORPHAN"), True,
-         "a spec.md-fixed-set FR id with no covering task anywhere (review round 1, B2/P7) did "
-         "NOT produce orphan_requirement"),
+         ("a spec.md-fixed-set FR id with no covering task anywhere (review round 1, B2/P7) did "
+         "NOT produce orphan_requirement")),
         (_has("orphan_requirement", "FR-NEEDLE-SPEC-COVERED"), False,
          "a genuinely-served spec.md-fixed-set FR id WRONGLY produced orphan_requirement"),
         (_has("confirmed_unmeasured_no_permanent_gap", "RC-NEEDLE-NOGAP"), True,
-         "a CONFIRMED/UNMEASURED cause with NO per-cause gap marker (review round 1, B1) did NOT "
-         "produce confirmed_unmeasured_no_permanent_gap"),
+         ("a CONFIRMED/UNMEASURED cause with NO per-cause gap marker (review round 1, B1) did NOT "
+         "produce confirmed_unmeasured_no_permanent_gap")),
         (_has("confirmed_unmeasured_no_permanent_gap", "RC-NEEDLE-GAPPED"), False,
-         "a CONFIRMED/UNMEASURED cause WITH its own genuine per-cause gap marker (review round 1, "
-         "B1) WRONGLY produced confirmed_unmeasured_no_permanent_gap"),
+         ("a CONFIRMED/UNMEASURED cause WITH its own genuine per-cause gap marker (review round 1, "
+         "B1) WRONGLY produced confirmed_unmeasured_no_permanent_gap")),
         (_has("confirmed_unmeasured_no_permanent_gap", "RC-NEEDLE-GOOD"), False,
-         "a genuinely-measured CONFIRMED cause WRONGLY produced confirmed_unmeasured_no_"
-         "permanent_gap"),
+         ("a genuinely-measured CONFIRMED cause WRONGLY produced confirmed_unmeasured_no_"
+         "permanent_gap")),
         # review round 2 (I-A): the orphan-cause check's own closed class tuple (CONFIRMED,
         # UNDETERMINED) previously had NO needle in either direction anywhere in this self-check --
         # RC-NEEDLE-ORPHAN-UNDETERMINED below is the CRITICAL one, catching the round-1 reviewer's
         # own reproduction of dropping "UNDETERMINED" from that tuple, which otherwise survives
         # both this self-check AND the full test suite untouched.
         (_has("orphan_cause", "RC-NEEDLE-ORPHAN-CONFIRMED"), True,
-         "a CONFIRMED cause named nowhere in any task's Removes/measures field did NOT produce "
-         "orphan_cause (review round 2, I-A)"),
+         ("a CONFIRMED cause named nowhere in any task's Removes/measures field did NOT produce "
+         "orphan_cause (review round 2, I-A)")),
         (_has("orphan_cause", "RC-NEEDLE-ORPHAN-UNDETERMINED"), True,
-         "an UNDETERMINED cause named nowhere in any task's Removes/measures field did NOT "
+         ("an UNDETERMINED cause named nowhere in any task's Removes/measures field did NOT "
          "produce orphan_cause -- this is the exact needle that catches dropping 'UNDETERMINED' "
          "from the orphan-cause class tuple (review round 2, I-A, the critical previously-"
-         "unguarded mutation)"),
+         "unguarded mutation)")),
         (_has("orphan_cause", "RC-NEEDLE-ORPHAN-REFUTED"), False,
-         "a REFUTED cause named nowhere in any task's Removes/measures field WRONGLY produced "
+         ("a REFUTED cause named nowhere in any task's Removes/measures field WRONGLY produced "
          "orphan_cause -- REFUTED causes are deliberately out of scope for this check (review "
-         "round 2, I-A negative control, false positive, constitution 11.4.201(1))"),
+         "round 2, I-A negative control, false positive, constitution 11.4.201(1))")),
         (_has("orphan_cause", "RC-NEEDLE-GOOD"), False,
-         "a genuinely-mentioned CONFIRMED cause WRONGLY produced orphan_cause (review round 2, "
-         "I-A positive-coverage control)"),
+         ("a genuinely-mentioned CONFIRMED cause WRONGLY produced orphan_cause (review round 2, "
+         "I-A positive-coverage control)")),
         # review round 2 (I-A): `removes_cause_unknown_id` previously had ONLY a positive
         # (known-bad-id) needle -- a real, KNOWN-good cause id in a Removes field must NOT ALSO
         # fire it (this is the exact needle that catches `if rc_id not in known_cause_ids:`
         # mutated to `if True:`, which previously survived untouched).
         (_has("removes_cause_unknown_id", "RC-NEEDLE-GOOD"), False,
-         "a real, known cause id present in a task's Removes/measures field WRONGLY produced "
+         ("a real, known cause id present in a task's Removes/measures field WRONGLY produced "
          "removes_cause_unknown_id (review round 2, I-A, false positive, constitution "
-         "11.4.201(1))"),
+         "11.4.201(1))")),
         # review round 2 (Minor-7): a non-blank Removes/measures field naming NO RC- id at all.
         (_has("removes_cause_names_no_id", "T-NEEDLE-PROSEONLY"), True,
-         "a non-blank Removes/measures field naming NO RC- id at all did NOT produce "
-         "removes_cause_names_no_id (review round 2, Minor-7)"),
+         ("a non-blank Removes/measures field naming NO RC- id at all did NOT produce "
+         "removes_cause_names_no_id (review round 2, Minor-7)")),
         (_has("removes_cause_names_no_id", "T-NEEDLE-GOOD"), False,
-         "a Removes/measures field that DOES name a real RC- id WRONGLY produced "
-         "removes_cause_names_no_id"),
+         ("a Removes/measures field that DOES name a real RC- id WRONGLY produced "
+         "removes_cause_names_no_id")),
         (_has("no_removes_cause", "T-NEEDLE-PROSEONLY"), False,
-         "a Removes/measures field that is non-blank (prose-only) WRONGLY produced "
-         "no_removes_cause"),
+         ("a Removes/measures field that is non-blank (prose-only) WRONGLY produced "
+         "no_removes_cause")),
     ]
     for actual, expected, msg in checks:
         if actual != expected:
@@ -5198,7 +5198,7 @@ def main(argv):
              "research": cmd_research, "plan": cmd_plan, "triple": cmd_triple}
     try:
         return table[a.cmd_name](a)
-    except Exception as exc:  # C-001: an internal error is never a finding (1) -- BLIND (4)
+    except Exception as exc:  # C-001: an internal error is never a finding (1) -- BLIND (4)  # noqa: BLE001 -- top-level dispatch boundary (C-001): an internal error is reported BLIND, never a finding
         print(f"plan_struct_check: internal error: {type(exc).__name__}: {exc}", file=sys.stderr)
         return 4
 

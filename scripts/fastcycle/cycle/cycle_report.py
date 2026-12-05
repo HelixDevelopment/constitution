@@ -182,14 +182,13 @@ Contract-clause coverage in THIS implementation (honest boundary, §11.4.6):
 Stdlib only (Python >= 3.8, matching lib/fc_common.py's own convention);
 imports `canon`/`body_hash_of` from the sibling lib/fc_common.py (C-002).
 """
-import os as _ge_os  # git-env-hermetic: clear the caller's repository-locating git variables first (list = CL_GIT_SCRUB_VARS of scripts/lib/constitution_layout.sh; checked by scripts/validation/git_env_class_census.py)
-for _ge_v in "GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_NAMESPACE GIT_SHALLOW_FILE GIT_GRAFT_FILE GIT_REPLACE_REF_BASE GIT_NO_REPLACE_OBJECTS GIT_QUARANTINE_PATH GIT_INTERNAL_SUPER_PREFIX".split(): _ge_os.environ.pop(_ge_v, None)
+import os as _ge_os  # git-env-hermetic: clear the caller's repository-locating git variables first (list = CL_GIT_SCRUB_VARS of scripts/lib/constitution_layout.sh; checked by scripts/validation/git_env_class_census.py)  # noqa: I001 -- this exact source text is a mutation-test target; it must stay byte-identical
+for _ge_v in "GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_NAMESPACE GIT_SHALLOW_FILE GIT_GRAFT_FILE GIT_REPLACE_REF_BASE GIT_NO_REPLACE_OBJECTS GIT_QUARANTINE_PATH GIT_INTERNAL_SUPER_PREFIX".split(): _ge_os.environ.pop(_ge_v, None)  # noqa: SIM905 -- the git-env hermetic scrub line must keep this exact ".split()" form: scripts/validation/git_env_class_census.py accepts HERMETIC only in that shape, and a list literal reads as UNSCRUBBED (measured in CON-674)
 import argparse
 import datetime
 import json
 import os
 import re
-import sqlite3
 import statistics
 import subprocess
 import sys
@@ -241,7 +240,7 @@ def _require_api(module, what):
 
 
 try:
-    import fc_common  # noqa: E402  (path-inserted import, see above)
+    import fc_common  # noqa: E402, RUF100  (path-inserted import, see above)
 except Exception as _exc:  # noqa: BLE001 -- any load failure is BLIND
     _blind_load_failure("lib/fc_common.py", _exc)
 _require_api(fc_common, "lib/fc_common.py")
@@ -257,7 +256,7 @@ body_hash_of = fc_common.body_hash_of
 # divided every reopened record by the sampled closures and counted reopens
 # over all history). A missing or broken sibling is BLIND (exit 4, V3-4), never a silent
 # fallback to a second copy.
-import importlib.util  # noqa: E402
+import importlib.util  # noqa: E402, RUF100
 
 _REOPEN_RATE_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "closure", "reopen_rate.py")
 
@@ -471,7 +470,7 @@ def cutoff_end_of(as_of):
     """First instant after the as-of day (exclusive upper bound), UTC."""
     return datetime.datetime.combine(
         datetime.date.fromisoformat(as_of) + datetime.timedelta(days=1),
-        datetime.time(0, 0), tzinfo=datetime.timezone.utc)
+        datetime.time(0, 0), tzinfo=datetime.UTC)
 
 
 def _after_cutoff(author_iso, committer_iso, cutoff_end):
@@ -596,7 +595,7 @@ def flag_date_only_resolution(history):
     for row in history:
         try:
             created_date = date_of(row["created_at"])
-        except Exception:
+        except Exception:  # noqa: BLE001 -- an unparsable created_at row is skipped; the flag is advisory, not a verdict
             continue
         on_date = row.get("on_date")
         if on_date and created_date and on_date != created_date:

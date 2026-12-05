@@ -236,9 +236,9 @@ and exits 137 (marker stopped). run -- the command's exit code
 125 on an internal error, a lost status (status_lost) or a failed control needle
 (probe_failed).
 """
-import os as _ge_os  # git-env-hermetic: clear the caller's repository-locating git variables first (list = CL_GIT_SCRUB_VARS of scripts/lib/constitution_layout.sh; checked by scripts/validation/git_env_class_census.py)
-for _ge_v in "GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_NAMESPACE GIT_SHALLOW_FILE GIT_GRAFT_FILE GIT_REPLACE_REF_BASE GIT_NO_REPLACE_OBJECTS GIT_QUARANTINE_PATH GIT_INTERNAL_SUPER_PREFIX".split(): _ge_os.environ.pop(_ge_v, None)
-import _signal as _early_sig   # builtin C module: installing the handler costs no Python-level import (N6)
+import os as _ge_os  # git-env-hermetic: clear the caller's repository-locating git variables first (list = CL_GIT_SCRUB_VARS of scripts/lib/constitution_layout.sh; checked by scripts/validation/git_env_class_census.py)  # noqa: I001 -- this exact source text is a mutation-test target; it must stay byte-identical
+for _ge_v in "GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_NAMESPACE GIT_SHALLOW_FILE GIT_GRAFT_FILE GIT_REPLACE_REF_BASE GIT_NO_REPLACE_OBJECTS GIT_QUARANTINE_PATH GIT_INTERNAL_SUPER_PREFIX".split(): _ge_os.environ.pop(_ge_v, None)  # noqa: SIM905 -- the git-env hermetic scrub line must keep this exact ".split()" form: scripts/validation/git_env_class_census.py accepts HERMETIC only in that shape, and a list literal reads as UNSCRUBBED (measured in CON-674)
+import _signal as _early_sig  # builtin C module: installing the handler costs no Python-level import (N6)
 
 _EARLY = []                   # a SIGINT received before Stop exists (moved into Stop.sig below)
 
@@ -254,8 +254,8 @@ if __name__ == "__main__" and _early_sig.getsignal(_early_sig.SIGINT) is not _ea
     # 3 of 40 runs still printed a KeyboardInterrupt traceback from inside that import.
     _early_sig.signal(_early_sig.SIGINT, _early_record)
 
-import os                     # noqa: E402
-import signal                 # noqa: E402
+import os  # noqa: E402, RUF100
+import signal  # noqa: E402, RUF100
 
 
 def _repair_std_fds():
@@ -331,12 +331,12 @@ if __name__ == "__main__" and signal.getsignal(signal.SIGINT) is not signal.SIG_
 if _EARLY and not Stop.sig:
     Stop.sig = _EARLY[0]
 
-import ctypes            # noqa: E402 -- after the early SIGINT handler on purpose (N6)
-import select            # noqa: E402
-import stat as _st       # noqa: E402
-import subprocess        # noqa: E402
-import sys               # noqa: E402
-import time              # noqa: E402
+import ctypes  # noqa: E402, RUF100 -- after the early SIGINT handler on purpose (N6)
+import select  # noqa: E402, RUF100
+import stat as _st  # noqa: E402, RUF100
+import subprocess  # noqa: E402, RUF100
+import sys  # noqa: E402, RUF100
+import time  # noqa: E402, RUF100
 
 PR_SET_PDEATHSIG = 1
 PR_SET_NAME = 15
@@ -771,7 +771,7 @@ def spawn(argv, env, entry_mask, cwd=None, marker=None, own_group=False):
             except OSError:
                 _mark(marker, "exec_failed")
                 os._exit(127)
-        except BaseException:  # never return into the parent's code in the child
+        except BaseException:  # never return into the parent's code in the child  # noqa: BLE001 -- post-fork child: an exception must never return into the parent's code
             os._exit(127)
     signal.pthread_sigmask(signal.SIG_SETMASK, old)
     return pid
@@ -2187,7 +2187,7 @@ def cmd_main(a):
     entry_mask = int(a.entry_sigign, 16)
     _prctl(PR_SET_CHILD_SUBREAPER, 1)
     _install_stop(entry_mask)
-    old = signal.pthread_sigmask(signal.SIG_BLOCK, STOP_SIGS)
+    old = signal.pthread_sigmask(signal.SIG_BLOCK, STOP_SIGS)  # noqa: F841 -- this exact source text is a mutation-test target; it must stay byte-identical
     _take_locks(a)          # fds stay open (and locked) until this process exits
     try:
         tmpdir = mkdtemp_path(a.tmp_parent, "fc_baseline_replay.")   # refused under an untrusted parent (round 12)

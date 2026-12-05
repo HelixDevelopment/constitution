@@ -132,8 +132,8 @@ review/slicer.py each keep locally, per review_record.py's own stated
 "no cross-file runtime dependency" policy applied consistently across
 this whole tool family).
 """
-import os as _ge_os  # git-env-hermetic: clear the caller's repository-locating git variables first (list = CL_GIT_SCRUB_VARS of scripts/lib/constitution_layout.sh; checked by scripts/validation/git_env_class_census.py)
-for _ge_v in "GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_NAMESPACE GIT_SHALLOW_FILE GIT_GRAFT_FILE GIT_REPLACE_REF_BASE GIT_NO_REPLACE_OBJECTS GIT_QUARANTINE_PATH GIT_INTERNAL_SUPER_PREFIX".split(): _ge_os.environ.pop(_ge_v, None)
+import os as _ge_os  # git-env-hermetic: clear the caller's repository-locating git variables first (list = CL_GIT_SCRUB_VARS of scripts/lib/constitution_layout.sh; checked by scripts/validation/git_env_class_census.py)  # noqa: I001 -- this exact source text is a mutation-test target; it must stay byte-identical
+for _ge_v in "GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_NAMESPACE GIT_SHALLOW_FILE GIT_GRAFT_FILE GIT_REPLACE_REF_BASE GIT_NO_REPLACE_OBJECTS GIT_QUARANTINE_PATH GIT_INTERNAL_SUPER_PREFIX".split(): _ge_os.environ.pop(_ge_v, None)  # noqa: SIM905 -- the git-env hermetic scrub line must keep this exact ".split()" form: scripts/validation/git_env_class_census.py accepts HERMETIC only in that shape, and a list literal reads as UNSCRUBBED (measured in CON-674)
 import argparse
 import datetime
 import fcntl
@@ -149,8 +149,16 @@ import tempfile
 import time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from precheck_common import (CANONICAL_EXCEPTIONS_REL, EMPTY_TREE, _DIFF_PIN, _body_hash_of,  # noqa: E402  F13
-                             _canon, _change_diff_argv, _git_env, gate_version as _common_gate_version)
+from precheck_common import (  # noqa: E402, RUF100  F13
+    _DIFF_PIN,
+    CANONICAL_EXCEPTIONS_REL,
+    EMPTY_TREE,
+    _body_hash_of,
+    _canon,
+    _change_diff_argv,
+    _git_env,
+)
+from precheck_common import gate_version as _common_gate_version
 
 SCHEMA = "precheck/v1"
 _SKIP_DIRS = (".git", "__pycache__")
@@ -190,7 +198,7 @@ def _write(body, out_path):
     doc["schema"] = SCHEMA
     try:
         doc["body_hash"] = _body_hash_of(doc)
-        doc["run_meta"] = {"written_at": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")}
+        doc["run_meta"] = {"written_at": datetime.datetime.now(datetime.UTC).strftime("%Y-%m-%dT%H:%M:%SZ")}
         data = (_canon(doc) + "\n").encode("utf-8")
     except (UnicodeEncodeError, ValueError) as exc:
         print(f"precheck_pack: body not encodable: {exc}", file=sys.stderr)
@@ -1094,7 +1102,7 @@ def _lock_path():
     return os.path.join(base, "helix-precheck-shellcheck-large-%d.lock" % os.getuid())
 
 
-class _LargeLintLock(object):
+class _LargeLintLock:
     """Exclusive host-wide flock serialising large / legacy-exception lints."""
 
     def __init__(self, wait_s):
@@ -2374,7 +2382,7 @@ def main(argv):
 
     try:
         return cmd_run(a)
-    except Exception as exc:  # C-001: an internal error is never a finding -- refuse honestly
+    except Exception as exc:  # C-001: an internal error is never a finding -- refuse honestly  # noqa: BLE001 -- top-level dispatch boundary (C-001): an internal error is reported BLIND, never a finding
         print(f"precheck_pack: internal error: {type(exc).__name__}: {exc}", file=sys.stderr)
         return 2
 

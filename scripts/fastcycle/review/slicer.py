@@ -267,7 +267,7 @@ def _finalize_doc(body):
     doc = dict(body)
     doc["schema"] = SCHEMA
     doc["body_hash"] = _body_hash_of(doc)
-    doc["run_meta"] = {"written_at": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")}
+    doc["run_meta"] = {"written_at": datetime.datetime.now(datetime.UTC).strftime("%Y-%m-%dT%H:%M:%SZ")}
     return doc
 
 

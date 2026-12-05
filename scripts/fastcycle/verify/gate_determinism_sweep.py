@@ -103,7 +103,7 @@ import sys
 _LIB_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "lib")
 if _LIB_DIR not in sys.path:
     sys.path.insert(0, _LIB_DIR)
-import fc_common  # noqa: E402  (path-inserted import, see above)
+import fc_common  # noqa: E402, RUF100  (path-inserted import, see above)
 
 SCHEMA = "gate-determinism-sweep/v1"
 
@@ -189,7 +189,7 @@ def run_gate(fccommon_path, gate):
     launch and the exit-code -> verdict fold documented in VERDICT_BY_FC_EXIT."""
     argv = [sys.executable, fccommon_path, "determinism-check", "--"] + gate["cmd"]
     try:
-        proc = subprocess.run(argv, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+        proc = subprocess.run(argv, capture_output=True, text=True)
     except OSError as exc:
         # The determinism-check subprocess itself could not even be launched (e.g.
         # the resolved python3 interpreter vanished mid-run) -- no honest verdict

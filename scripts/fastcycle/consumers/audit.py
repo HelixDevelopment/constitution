@@ -75,8 +75,8 @@ or any write); a remote-only project is read via the GitHub Contents API
 inspection for) and is currently unused when the GitHub API alone
 suffices, which it does for every measurement CA-011 currently defines.
 """
-import os as _ge_os  # git-env-hermetic: clear the caller's repository-locating git variables first (list = CL_GIT_SCRUB_VARS of scripts/lib/constitution_layout.sh; checked by scripts/validation/git_env_class_census.py)
-for _ge_v in "GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_NAMESPACE GIT_SHALLOW_FILE GIT_GRAFT_FILE GIT_REPLACE_REF_BASE GIT_NO_REPLACE_OBJECTS GIT_QUARANTINE_PATH GIT_INTERNAL_SUPER_PREFIX".split(): _ge_os.environ.pop(_ge_v, None)
+import os as _ge_os  # git-env-hermetic: clear the caller's repository-locating git variables first (list = CL_GIT_SCRUB_VARS of scripts/lib/constitution_layout.sh; checked by scripts/validation/git_env_class_census.py)  # noqa: I001 -- this exact source text is a mutation-test target; it must stay byte-identical
+for _ge_v in "GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_NAMESPACE GIT_SHALLOW_FILE GIT_GRAFT_FILE GIT_REPLACE_REF_BASE GIT_NO_REPLACE_OBJECTS GIT_QUARANTINE_PATH GIT_INTERNAL_SUPER_PREFIX".split(): _ge_os.environ.pop(_ge_v, None)  # noqa: SIM905 -- the git-env hermetic scrub line must keep this exact ".split()" form: scripts/validation/git_env_class_census.py accepts HERMETIC only in that shape, and a list literal reads as UNSCRUBBED (measured in CON-674)
 import argparse
 import glob
 import hashlib
@@ -88,7 +88,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 try:
-    from _layout import LAYOUT_RELS, local_gitlink, scrub_git_env  # noqa: E402  (the ONE layout list)
+    from _layout import LAYOUT_RELS, local_gitlink, scrub_git_env  # noqa: E402, RUF100  (the ONE layout list)
 except ImportError:
     # Only when this file runs as a lone scratch copy (the guard-viability
     # mutants of scripts/fastcycle/tests/test_consumer_audit_red.sh copy
@@ -184,7 +184,7 @@ def measure_behind(const_root, gitlink):
 
 def gh_contents(project_id, path):
     try:
-        proc = subprocess.run(
+        proc = subprocess.run(  # noqa: PLW1510 -- this exact source text is a mutation-test target; it must stay byte-identical
             ["gh", "api", f"repos/{project_id}/contents/{path}"],
             capture_output=True, text=True, timeout=20,
         )

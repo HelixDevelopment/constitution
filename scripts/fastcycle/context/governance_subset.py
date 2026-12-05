@@ -148,8 +148,8 @@ function. The two independently re-implement contract clauses
 GS-001..GS-004 from the SAME public wording -- agreement between them is
 the proof, not a shared implementation.
 """
-import os as _ge_os  # git-env-hermetic: clear the caller's repository-locating git variables first (list = CL_GIT_SCRUB_VARS of scripts/lib/constitution_layout.sh; checked by scripts/validation/git_env_class_census.py)
-for _ge_v in "GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_NAMESPACE GIT_SHALLOW_FILE GIT_GRAFT_FILE GIT_REPLACE_REF_BASE GIT_NO_REPLACE_OBJECTS GIT_QUARANTINE_PATH GIT_INTERNAL_SUPER_PREFIX".split(): _ge_os.environ.pop(_ge_v, None)
+import os as _ge_os  # git-env-hermetic: clear the caller's repository-locating git variables first (list = CL_GIT_SCRUB_VARS of scripts/lib/constitution_layout.sh; checked by scripts/validation/git_env_class_census.py)  # noqa: I001 -- this exact source text is a mutation-test target; it must stay byte-identical
+for _ge_v in "GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_NAMESPACE GIT_SHALLOW_FILE GIT_GRAFT_FILE GIT_REPLACE_REF_BASE GIT_NO_REPLACE_OBJECTS GIT_QUARANTINE_PATH GIT_INTERNAL_SUPER_PREFIX".split(): _ge_os.environ.pop(_ge_v, None)  # noqa: SIM905 -- the git-env hermetic scrub line must keep this exact ".split()" form: scripts/validation/git_env_class_census.py accepts HERMETIC only in that shape, and a list literal reads as UNSCRUBBED (measured in CON-674)
 import argparse
 import hashlib
 import json
@@ -170,7 +170,7 @@ import urllib.parse
 _LIB_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "lib")
 if _LIB_DIR not in sys.path:
     sys.path.insert(0, _LIB_DIR)
-import fc_common  # noqa: E402
+import fc_common  # noqa: E402, RUF100
 
 canon = fc_common.canon
 body_hash_of = fc_common.body_hash_of
@@ -188,7 +188,7 @@ body_hash_of = fc_common.body_hash_of
 _ANCHOR_LIB_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "anchors")
 if _ANCHOR_LIB_DIR not in sys.path:
     sys.path.insert(0, _ANCHOR_LIB_DIR)
-import anchor_lib  # noqa: E402
+import anchor_lib  # noqa: E402, RUF100
 
 SCHEMA_SELECTION = "governance-subset-selection/v1"
 SCHEMA_MEASURE = "governance-subset-measure/v1"
@@ -446,7 +446,7 @@ def resolve_touched_path_classes(repo, diff_range, path_class_map_path):
         raise ValueError(f"--diff must be '<base>..<head>', got {diff_range!r}")
     with open(path_class_map_path, encoding="utf-8") as fh:
         pcm = json.load(fh)
-    proc = subprocess.run(
+    proc = subprocess.run(  # noqa: PLW1510 -- this exact source text is a mutation-test target; it must stay byte-identical
         ["git", "-C", repo, "diff", "--name-only", f"{base}..{head}"],
         capture_output=True, text=True, timeout=30,
     )

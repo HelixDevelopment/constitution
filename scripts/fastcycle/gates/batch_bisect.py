@@ -143,8 +143,6 @@ import json
 import os
 import re
 import shutil
-import signal
-import subprocess
 import sys
 import tempfile
 
@@ -157,7 +155,7 @@ import tempfile
 _LIB_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "lib")
 if _LIB_DIR not in sys.path:
     sys.path.insert(0, _LIB_DIR)
-import fc_common  # noqa: E402  (path-inserted import, see above)
+import fc_common  # noqa: E402, RUF100  (path-inserted import, see above)
 
 canon = fc_common.canon
 body_hash_of = fc_common.body_hash_of
@@ -352,7 +350,7 @@ def run_gate_on_tree(gate_path, tree_dir):
     return ("PASS" if result.returncode == 0 else "FAIL"), result.returncode
 
 
-class GateRunner(object):
+class GateRunner:
     """Owns the base_tree/patches/gate paths + a running gate_invocations
     counter (result.json's own transparency field: how many gate runs the
     bisection actually cost, proving the halving shortcut is genuinely

@@ -353,8 +353,8 @@ import json
 import math
 import os
 import re
-import subprocess
 import sqlite3
+import subprocess
 import sys
 from pathlib import Path
 
@@ -1504,7 +1504,7 @@ def _process_record(conn, filepath, lineno, rec, dispatch_map, counts, final_sta
         if not _is_record_level_db_error(exc):
             raise
         reason = f"error:{type(exc).__name__}"
-    except Exception as exc:  # one record's failure never aborts the run
+    except Exception as exc:  # one record's failure never aborts the run  # noqa: BLE001 -- one record's failure never aborts the run; the reason is recorded on the record
         reason = f"error:{type(exc).__name__}"
     else:
         counts["turns"] += 1
@@ -1638,8 +1638,8 @@ def cmd_report(args):
     groups = {}
     for grp, status, it, ot, crt, cct, total in rows:
         groups.setdefault(grp, []).append(
-            dict(status=status, input=it, output=ot, cache_read=crt,
-                 cache_creation=cct, total=total)
+            {"status": status, "input": it, "output": ot, "cache_read": crt,
+                 "cache_creation": cct, "total": total}
         )
     print(f"# transcript_ingest usage report — grouped by {args.group_by}")
     print("# db=%s  rows=%d  groups=%d" % (args.db, len(rows), len(groups)))

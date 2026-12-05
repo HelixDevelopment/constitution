@@ -156,7 +156,7 @@ def diag(*args, **kwargs):
     try:
         _real_print(*args, **kwargs)
         stream.flush()
-    except Exception:
+    except Exception:  # noqa: BLE001 -- best-effort diagnostic / str() fallback: never contributes to a verdict
         pass
 
 
@@ -174,7 +174,7 @@ def safe_str(exc):
     on failure."""
     try:
         return str(exc)
-    except Exception:
+    except Exception:  # noqa: BLE001 -- best-effort diagnostic / str() fallback: never contributes to a verdict
         return f"<{type(exc).__name__}: str() raised>"
 
 
@@ -404,7 +404,7 @@ def run_cli_main(main_fn, argv):
             # defense-in-depth for a non-argparse SystemExit(str) some
             # future code path might someday raise.
             rc = 2
-    except Exception as exc:
+    except Exception as exc:  # noqa: BLE001 -- deliberate boundary: the failure is reported and the tool exits non-zero
         diag("{}: an uncaught {} escaped the top-level dispatch entirely: {} -- this is a genuinely "
              "unanticipated case no individual tool-level fix enumerated; treat as "
              "unsafe/unverified until independently, manually re-verified".format(os.path.basename(sys.argv[0]) if sys.argv else "fastcycle", type(exc).__name__, safe_str(exc)),
@@ -416,11 +416,11 @@ def run_cli_main(main_fn, argv):
         rc = 2
     try:
         sys.stdout.flush()
-    except Exception:
+    except Exception:  # noqa: BLE001 -- deliberate boundary: the failure is reported and the tool exits non-zero
         pass
     try:
         sys.stderr.flush()
-    except Exception:
+    except Exception:  # noqa: BLE001 -- deliberate boundary: the failure is reported and the tool exits non-zero
         pass
     os._exit(rc)
 

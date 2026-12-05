@@ -196,7 +196,6 @@ document -- never silently read as "deterministic").
 
 Stdlib only. Python 3.
 """
-import argparse
 import datetime
 import hashlib
 import json
@@ -225,8 +224,9 @@ except ImportError:  # pragma: no cover - Python < 3.9 fallback, not expected on
 _LIB_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "lib")
 if _LIB_DIR not in sys.path:
     sys.path.insert(0, _LIB_DIR)
-import fc_common  # noqa: E402  (path-inserted import, see above)
-import fc_entry  # noqa: E402  (T140 Round 10 review: the ONE shared CLI-entry
+import fc_common  # noqa: E402, RUF100  (path-inserted import, see above)
+import fc_entry  # noqa: E402, RUF100  (T140 Round 10 review: the ONE shared CLI-entry
+
 # primitive -- emit_result/diag channel split, FcArgumentParser, run_cli_main,
 # safe_str, scan_argv_for_out, invalidate_stale_out -- see fc_entry.py's own
 # module docstring; replaces this file's own former per-tool copies of every
@@ -376,7 +376,7 @@ def _format_resets_at(reset_match):
         )
         dt = dt.replace(tzinfo=zoneinfo.ZoneInfo(tz_name))
         return dt.isoformat()
-    except Exception:
+    except Exception:  # noqa: BLE001 -- best-effort resets_at reformat; falls back to the caller's naive ISO string
         return naive_iso
 
 
@@ -1020,7 +1020,7 @@ def _write_dispatch_internal_error_doc(out_path, subcommand, exc):
     body = {"subcommand": subcommand, "internal_error": {"class": type(exc).__name__, "detail": safe_str(exc)}}
     try:
         write_class_doc_atomic(out_path, body)
-    except Exception:
+    except Exception:  # noqa: BLE001 -- best-effort internal-error document write; the real verdict is already on stderr
         pass
 
 
@@ -1042,7 +1042,7 @@ def main(argv):
         # body), so this boundary is diagnostic-message-only.
         try:
             return run_determinism_check(argv)
-        except Exception as exc:
+        except Exception as exc:  # noqa: BLE001 -- deliberate boundary: the failure is reported and the tool exits non-zero
             diag(f"limit_class: --determinism-check raised an uncaught {type(exc).__name__}: {safe_str(exc)} -- this is a "
                   "genuinely unanticipated case; treat as unsafe/unverified until independently, "
                   "manually re-verified", file=sys.stderr)
@@ -1085,7 +1085,7 @@ def main(argv):
             # bare-Exception widening immediately below (SystemExit is
             # not a subclass of Exception) -- re-raised unchanged.
             raise
-        except Exception as exc:
+        except Exception as exc:  # noqa: BLE001 -- deliberate boundary: the failure is reported and the tool exits non-zero
             # T140 Round 7 review, the ONE top-level dispatch boundary
             # wrapping EVERY subcommand this file dispatches to (see
             # _write_dispatch_internal_error_doc's own docstring
@@ -1174,7 +1174,7 @@ def main(argv):
         # by re-raising it unchanged rather than reinterpreting it --
         # unaffected by the bare-Exception widening immediately below.
         raise
-    except Exception as exc:
+    except Exception as exc:  # noqa: BLE001 -- deliberate boundary: the failure is reported and the tool exits non-zero
         # Same top-level dispatch boundary as `place` above, for
         # `classify` -- T140 Round 8 review finding R8-I1, identically
         # widened (see the `place` branch's own comment immediately

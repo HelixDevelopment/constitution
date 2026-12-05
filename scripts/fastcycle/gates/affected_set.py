@@ -75,8 +75,8 @@ per-gate inclusion signal) -- confirmed self-consistent against
 as_bad_stale_map, whose planted-wrong content_hash is wrong even at
 <base> (independent of what changed in this particular diff).
 """
-import os as _ge_os  # git-env-hermetic: clear the caller's repository-locating git variables first (list = CL_GIT_SCRUB_VARS of scripts/lib/constitution_layout.sh; checked by scripts/validation/git_env_class_census.py)
-for _ge_v in "GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_NAMESPACE GIT_SHALLOW_FILE GIT_GRAFT_FILE GIT_REPLACE_REF_BASE GIT_NO_REPLACE_OBJECTS GIT_QUARANTINE_PATH GIT_INTERNAL_SUPER_PREFIX".split(): _ge_os.environ.pop(_ge_v, None)
+import os as _ge_os  # git-env-hermetic: clear the caller's repository-locating git variables first (list = CL_GIT_SCRUB_VARS of scripts/lib/constitution_layout.sh; checked by scripts/validation/git_env_class_census.py)  # noqa: I001 -- this exact source text is a mutation-test target; it must stay byte-identical
+for _ge_v in "GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_NAMESPACE GIT_SHALLOW_FILE GIT_GRAFT_FILE GIT_REPLACE_REF_BASE GIT_NO_REPLACE_OBJECTS GIT_QUARANTINE_PATH GIT_INTERNAL_SUPER_PREFIX".split(): _ge_os.environ.pop(_ge_v, None)  # noqa: SIM905 -- the git-env hermetic scrub line must keep this exact ".split()" form: scripts/validation/git_env_class_census.py accepts HERMETIC only in that shape, and a list literal reads as UNSCRUBBED (measured in CON-674)
 import argparse
 import hashlib
 import json
@@ -135,7 +135,7 @@ def git_diff_paths(repo, base, head):
         return None
     if out.returncode != 0:
         return None
-    paths = set(p for p in out.stdout.splitlines() if p)
+    paths = {p for p in out.stdout.splitlines() if p}
 
     if head == "WORKTREE":
         untracked_cmd = ["git", "-C", repo, "ls-files", "--others", "--exclude-standard"]
@@ -145,7 +145,7 @@ def git_diff_paths(repo, base, head):
             return None
         if untracked_out.returncode != 0:
             return None
-        paths |= set(p for p in untracked_out.stdout.splitlines() if p)
+        paths |= {p for p in untracked_out.stdout.splitlines() if p}
 
     return sorted(paths)
 

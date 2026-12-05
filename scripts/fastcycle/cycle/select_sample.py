@@ -186,8 +186,8 @@ Dependencies: Python stdlib only (argparse, datetime, json, os, re,
 sqlite3, subprocess, sys, tempfile), matching every sibling $FC tool.
 Imports canon/body_hash_of from the sibling lib/fc_common.py (C-002).
 """
-import os as _ge_os  # git-env-hermetic: clear the caller's repository-locating git variables first (list = CL_GIT_SCRUB_VARS of scripts/lib/constitution_layout.sh; checked by scripts/validation/git_env_class_census.py)
-for _ge_v in "GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_NAMESPACE GIT_SHALLOW_FILE GIT_GRAFT_FILE GIT_REPLACE_REF_BASE GIT_NO_REPLACE_OBJECTS GIT_QUARANTINE_PATH GIT_INTERNAL_SUPER_PREFIX".split(): _ge_os.environ.pop(_ge_v, None)
+import os as _ge_os  # git-env-hermetic: clear the caller's repository-locating git variables first (list = CL_GIT_SCRUB_VARS of scripts/lib/constitution_layout.sh; checked by scripts/validation/git_env_class_census.py)  # noqa: I001 -- this exact source text is a mutation-test target; it must stay byte-identical
+for _ge_v in "GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_NAMESPACE GIT_SHALLOW_FILE GIT_GRAFT_FILE GIT_REPLACE_REF_BASE GIT_NO_REPLACE_OBJECTS GIT_QUARANTINE_PATH GIT_INTERNAL_SUPER_PREFIX".split(): _ge_os.environ.pop(_ge_v, None)  # noqa: SIM905 -- the git-env hermetic scrub line must keep this exact ".split()" form: scripts/validation/git_env_class_census.py accepts HERMETIC only in that shape, and a list literal reads as UNSCRUBBED (measured in CON-674)
 import argparse
 import datetime
 import json
@@ -210,10 +210,10 @@ if _LIB_DIR not in sys.path:
 # function (renamed/removed -- the refactor-drift case) is BLIND too, not an
 # AttributeError exit 1 at first use.
 try:
-    import fc_common  # noqa: E402  (path-inserted import, matches cycle_report.py's own convention)
+    import fc_common  # noqa: E402, RUF100  (path-inserted import, matches cycle_report.py's own convention)
     canon = fc_common.canon  # V4-4
     body_hash_of = fc_common.body_hash_of  # V4-4
-except Exception as _exc:  # noqa: BLE001 -- any load failure (ImportError, SyntaxError, AttributeError ...) is BLIND
+except Exception as _exc:  # (was `# noqa: BLE001 -- any load failure (ImportError, SyntaxError, AttributeError ...) is BLIND` -- noqa removed: the rule does not fire on this line)
     if __name__ == "__main__":
         print(f"select_sample: BLIND: could not load lib/fc_common.py ({type(_exc).__name__}: {_exc}) -- no honest selection "
               "is possible (C-001 exit 4)", file=sys.stderr)
@@ -273,7 +273,7 @@ def parse_iso(value):
         v = v.replace(" ", "T") + "+00:00"
     dt = datetime.datetime.fromisoformat(v)
     if dt.tzinfo is None:
-        dt = dt.replace(tzinfo=datetime.timezone.utc)
+        dt = dt.replace(tzinfo=datetime.UTC)
     return dt
 
 
