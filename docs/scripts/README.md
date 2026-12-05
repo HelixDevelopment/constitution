@@ -2,6 +2,7 @@
 
 **Revision:** 8
 **Last modified:** 2026-12-05T00:51:27Z
+**Last modified:** 2026-12-05T01:18:17Z
 
 Index of every `docs/scripts/*.md` companion guide. Each `scripts/**` tool a governed project runs
 carries one in-source documentation block **and** one guide here (§11.4.18). This file is the entry
@@ -435,6 +436,8 @@ is not listed here is an orphan (§11.4.212) — this index is what makes it rea
 - [bincache.sh](bincache.md)
 - [check_deps.sh — the PyYAML prerequisite check](check_deps.md)
 - [cli.py](cli.md)
+- [cm_agent_extension_surface_complete.sh](cm_agent_extension_surface_complete.md)
+- [cm_agent_extension_surface_complete_mutation_test.sh](cm_agent_extension_surface_complete_mutation_test.md)
 - [cm_agent_type_label.sh](cm_agent_type_label.md)
 - [cm_anchor_detects_tail_truncation.sh](cm_anchor_detects_tail_truncation.md)
 - [cm_anchor_record_complete.sh](cm_anchor_record_complete.md)
@@ -622,6 +625,8 @@ is not listed here is an orphan (§11.4.212) — this index is what makes it rea
 - [tests/test_engine_cli.py — engine and CLI logic tests](test_engine_cli.md)
 - [tests/test_generate_minors.py — regression pins for N-1, N-2, N-5](test_generate_minors.md)
 - [test_generate_summaries.sh](test_generate_summaries.md)
+- [test_transport_chaos.py](test_transport_chaos.md)
+- [test_transport_chaos_mutation.py](test_transport_chaos_mutation.md)
 - [tests/test_generate_us1.py — the sample-anchor round-trip](test_generate_us1.md)
 - [tests/test_generate_us1_full.py — the round-trip over ALL anchors](test_generate_us1_full.md)
 - [tests/test_generate_us3.py — the generator's behaviour and failure contracts](test_generate_us3.md)

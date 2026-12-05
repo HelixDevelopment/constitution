@@ -194,6 +194,16 @@ HOME_DIR=$(cd -- "$HOME_DIR" 2>/dev/null && pwd -P) || die_usage "home is not a 
 # ── results ─────────────────────────────────────────────────────────────────
 RESULTS=()
 N_INSTALLED=0; N_ALREADY=0; N_RELINKED=0; N_UNSUPPORTED=0; N_FAILED=0; N_DETECTED=0
+# The counters are DISJOINT, and each one moves only in its own arm of record()
+# (§11.4.201(8): a metric nobody increments is decoration, not evidence — audit
+# SC-08 measured `relinked=0` on a run that had just rewritten eleven links).
+# Definitions, so a consumer of SUMMARY reads what it thinks it reads:
+#   installed  a link this run CREATED (or would create, under --dry-run)
+#   relinked   a link this run REWROTE because it pointed elsewhere (or would)
+#   already    a link that was already correct
+#   delegated  the platform's wiring was delegated to another mechanism
+#   skipped    the row did not apply to this platform
+#   unsupported / failed  as named
 N_DELEGATED=0; N_SKIPPED=0
 FAIL=0
 
@@ -201,9 +211,10 @@ record() { # record <platform> <extension> <status> <detail>
     RESULTS+=("$1"$'\t'"$2"$'\t'"$3"$'\t'"$4")
     case "$3" in
         installed)        N_INSTALLED=$((N_INSTALLED + 1)) ;;
-        relinked)         N_INSTALLED=$((N_INSTALLED + 1)) ;;
+        relinked)         N_RELINKED=$((N_RELINKED + 1)) ;;
         already-present)  N_ALREADY=$((N_ALREADY + 1)) ;;
-        would-install|would-relink) N_INSTALLED=$((N_INSTALLED + 1)) ;;
+        would-install)    N_INSTALLED=$((N_INSTALLED + 1)) ;;
+        would-relink)     N_RELINKED=$((N_RELINKED + 1)) ;;
         delegated)        N_DELEGATED=$((N_DELEGATED + 1)) ;;
         skipped)          N_SKIPPED=$((N_SKIPPED + 1)) ;;
         unsupported|detection-unsupported) N_UNSUPPORTED=$((N_UNSUPPORTED + 1)) ;;

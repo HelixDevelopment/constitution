@@ -1229,10 +1229,15 @@ validate_hub_structure() {
     # cm_pr_delivery_account_name_free.sh (§11.4.297(D)), which reads the consumer's reviewer accounts from
     # <hub>/config/delivery.conf and <hub>/../config/delivery.conf at run time and scans the hub's rule corpus for them (exit 3 SKIP when none is declared); and
     # cm_release_gate_anchor_wired.sh (§11.4.298), which inspects the hub's canon, mirrors and generated rule files; and
+    # cm_agent_extension_surface_complete.sh (§11.4.228(A)(4)/(D), §11.4.280), which inventories the Pi extension
+    # surface of THIS host — every entry of ~/.pi/agent/extensions classified (managed symlink vs declared external),
+    # every registered Pi package declared, no two live implementations of one capability, and every capability cell
+    # declared REACHABLE re-verified against the config the platform actually loads. Its exit 5 is PENDING (a recorded,
+    # tracked debt with an operator removal outstanding) and is reported as such — never as a pass and never as SKIP; and
     # cm_full_suite_manifest_complete.sh (§11.4.40 runner manifest), which runs the hub's own
     # `scripts/run_full_suite.sh --verify-manifest` against the hub: a pulled main whose test files have no manifest rows
     # (the bd0036bd incident, and CON-086 before it) is reported here instead of at the next full-suite run.
-    for gate in cm_hub_engine_no_ownorg_nesting.sh cm_llmctl_submodule_nonrecursive.sh cm_helix_deps_manifest_present.sh cm_provisional_done_anchor_wired.sh cm_repro_first_anchor_wired.sh cm_scope_and_image_noworse_anchor_wired.sh cm_state_fields_anchor_wired.sh cm_geo_substitute_anchor_wired.sh cm_github_issues_source_anchor_wired.sh cm_pr_delivery_anchor_wired.sh cm_pr_delivery_account_name_free.sh cm_release_gate_anchor_wired.sh cm_full_suite_manifest_complete.sh; do
+    for gate in cm_hub_engine_no_ownorg_nesting.sh cm_llmctl_submodule_nonrecursive.sh cm_helix_deps_manifest_present.sh cm_provisional_done_anchor_wired.sh cm_repro_first_anchor_wired.sh cm_scope_and_image_noworse_anchor_wired.sh cm_state_fields_anchor_wired.sh cm_geo_substitute_anchor_wired.sh cm_github_issues_source_anchor_wired.sh cm_pr_delivery_anchor_wired.sh cm_pr_delivery_account_name_free.sh cm_release_gate_anchor_wired.sh cm_agent_extension_surface_complete.sh cm_full_suite_manifest_complete.sh; do
         groot="$CONST_DIR"
         case "$gate" in
             cm_hub_engine_no_ownorg_nesting.sh)   tok="CM-HUB-ENGINE-NO-OWNORG-NESTING" ;;
@@ -1247,6 +1252,7 @@ validate_hub_structure() {
             cm_pr_delivery_anchor_wired.sh)       tok="CM-PR-DELIVERY-ANCHOR-WIRED" ;;
             cm_pr_delivery_account_name_free.sh)  tok="CM-PR-DELIVERY-ACCOUNT-NAME-FREE" ;;
             cm_release_gate_anchor_wired.sh)      tok="CM-RELEASE-GATE-ANCHOR-WIRED" ;;
+            cm_agent_extension_surface_complete.sh) tok="CM-AGENT-EXTENSION-SURFACE-COMPLETE" ;;
             cm_full_suite_manifest_complete.sh)   tok="CM-FULL-SUITE-MANIFEST-COMPLETE" ;;
         esac
         if [ ! -f "$CONST_DIR/scripts/gates/$gate" ]; then
@@ -1257,6 +1263,7 @@ validate_hub_structure() {
             0) info "$tok: PASS" ;;
             1) error "$tok: FAIL"; ERRORS+=("$tok: FAIL (see its output above)") ;;
             3) warn "$tok: SKIP (nothing inspected — not a PASS)"; WARNINGS+=("$tok: SKIP (nothing inspected)") ;;
+            5) warn "$tok: PENDING (recorded tracked debt, operator action outstanding — not a PASS)"; WARNINGS+=("$tok: PENDING (operator action owed)") ;;
             *) warn "$tok: BLIND (rc=$rc)"; WARNINGS+=("$tok: BLIND (rc=$rc)") ;;
         esac
     done

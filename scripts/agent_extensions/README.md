@@ -2,9 +2,9 @@
 
 | Field | Value |
 |---|---|
-| Revision | 1 |
+| Revision | 2 |
 | Created | 2026-12-04 |
-| Last modified | 2026-12-04 |
+| Last modified | 2026-12-05T00:00:00Z |
 | Status | active |
 | Status summary | Installer + data tables land here. Wiring is verified at FILE level (each symlink resolves to its canonical source); platform RUNTIME load is not probed for any platform, so every catalogue cell stays CONFIG-ONLY, never SUPPORTED. |
 | Authority | §11.4.228 (A)-(D) / §11.4.280 / §11.4.272 / §11.4.201 / §11.4.289 / §11.4.177 |
@@ -63,6 +63,33 @@ Override the data with `HELIX_AGENT_PLATFORMS_FILE` / `HELIX_AGENT_EXTENSIONS_FI
 
 `0` pass (or `--off`/`--list`) · `1` a link failed or conflicted · `2` usage /
 unreadable data / no-TTY · `4` BLIND (no platform detected).
+
+## The host surface inventory (added 2026-12-05, CON-657)
+
+The installer can only own what it can symlink. The rest of
+`~/.pi/agent/extensions/` — and the whole `packages` array of
+`~/.pi/agent/settings.json` — is other people's surface, so it is DECLARED here
+rather than assumed:
+
+| File | Declares |
+|---|---|
+| `extensions.tsv` | the registry: which extensions this repository ships, their canonical source and per-platform status |
+| `host_pi_extensions.tsv` | every entry of the Pi extension directory: `managed-symlink` (ours) / `external-file` / `external-config-data`, each external row naming its owner and a reason |
+| `host_pi_packages.tsv` | every registered Pi package, with an EVIDENCED capability (or `-` for not assessed) and an implementation role (`authoritative` / `superseded-by:<source>`) |
+| `capabilities.tsv` | the capability x platform reachability matrix, with a re-runnable check per `REACHABLE` cell |
+
+Enforced by `scripts/gates/cm_agent_extension_surface_complete.sh`: an
+UNEXPLAINED entry is a FAIL; a managed entry that is not a verified symlink is a
+FAIL; two LIVE implementations of one capability are a FAIL, or PENDING (exit 5)
+when the duplicate is a recorded decision with a removal ticket. Capability cells
+that cannot be reached are printed as `GAP` lines.
+
+Counter change in the same revision: `relinked=` now moves (it was structurally
+pinned at 0 — audit SC-08), and the five SUMMARY counters are disjoint.
+
+Docs: `docs/scripts/cm_agent_extension_surface_complete.md`,
+`docs/manuals/agent_extensions_manual.md`, `docs/faq/agent_extensions_faq.md`,
+`docs/extensions/EXTENSIONS_CATALOG.md`.
 
 ## Honest gaps (tracked, not hidden)
 

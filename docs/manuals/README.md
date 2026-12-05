@@ -10,8 +10,9 @@ H1, read from the file itself; nothing here is invented.
 
 Operator manuals for a specific subsystem.
 
-**33 documents.**
+**34 documents.**
 
+- [Agent Extensions Manual — installed Pi extensions, management classes, capability x platform matrix](agent_extensions_manual.md)
 - [Badge Row Manual — `scripts/badges/`](badge_row_manual.md)
 - [CodeGraph Tooling Manual — `scripts/codegraph/`](codegraph_tooling_manual.md)
 - [Constitution Command Manual — `scripts/constitution_cmd/`](constitution_command_manual.md)

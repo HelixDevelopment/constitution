@@ -1,0 +1,86 @@
+# scripts/agent_extensions/host_pi_packages.tsv — the inventory of Pi PACKAGES
+# registered in ~/.pi/agent/settings.json (`packages`), with the management class
+# and, where a capability is EVIDENCED, the capability + its implementation role.
+#
+# ── Why this file exists (§11.4.6, §11.4.227 extend-don't-duplicate) ────────
+#   The extension DIRECTORY is only one of the two surfaces through which Pi
+#   loads extensions; the other is the `packages` array, which the pi CLI owns
+#   (`pi install` / `pi remove`). Nothing in this repository inventoried it, so a
+#   second implementation of a capability could sit beside the first and no seam
+#   would notice — which is exactly what happened: BOTH `pi-subagents` 0.90.0 and
+#   `@tintinweb/pi-subagents` 0.26.3 are registered and loaded
+#   (audit SC-11, 2026-12-05). This file makes the surface declarable and the
+#   duplicate detectable.
+#
+# ── Schema (TAB separated, `#` = comment) ───────────────────────────────────
+#   1 source           the `packages` entry verbatim (npm:<name> or a path)
+#   2 capability       the capability it provides, or `-` when NOT ASSESSED.
+#                      A capability is assessed ONLY from measured evidence (its
+#                      own package.json description/keywords verified on disk, or
+#                      observed tool names); `-` never means "none".
+#   3 role             external | authoritative | superseded-by:<source>
+#   4 removal_ticket   a tracked item id when a superseded package is still
+#                      registered and its removal is owed, else `-`
+#   5 reason           non-empty, human
+#
+# ── The duplicate rule (what the gate enforces) ─────────────────────────────
+#   Packages sharing one capability are implementations of the SAME thing. At
+#   most one may be `authoritative`; every other one must be
+#   `superseded-by:<authoritative source>`. While a superseded package is still
+#   registered, the gate reports PENDING (exit 3 — never PASS) and names the
+#   removal; a duplicate with NO recorded decision is FAIL (exit 1).
+#
+# ── DECISION RECORDED 2026-12-05 (SC-11, evidence in the reason column) ─────
+#   authoritative = `pi-subagents` 0.90.0
+#     * it is the delegation family the constitution's own harness is written
+#       against: tests/pi-constitution/lib.sh:234 filters its `[pi-subagents]`
+#       output tag, and the agent-dispatch guidance in this repository names its
+#       tools (`subagents_enable`, `subagent`, `workflow`);
+#     * its surface is the broader one: single-agent delegation, scripted
+#       multi-agent workflows, tiers, resume/steer, background runs, worktrees;
+#   superseded = `@tintinweb/pi-subagents` 0.26.3
+#     * a Claude-Code-compatibility delegation layer (`Agent` +
+#       `SubagentWorkflow`) whose purpose overlaps; keeping both leaves no single
+#       source of truth for delegation semantics (audit SC-11).
+#   Removal is an OPERATOR action on the live host (`pi remove …`); it is
+#   recorded here with its ticket so the gate cannot report a clean surface while
+#   two implementations are loaded.
+#
+# ── Cross-references ────────────────────────────────────────────────────────
+#   docs/extensions/EXTENSIONS_CATALOG.md (the human table + the SC-11/SC-07/SC-13
+#   dispositions) · scripts/gates/cm_agent_extension_surface_complete.sh ·
+#   §11.4.228(A)(4), §11.4.280, §11.4.201, §11.4.290 (provisional never = verified).
+# Classification: universal (§11.4.17) — consumer-owned DATA per §11.4.35.
+#
+# source	capability	role	removal_ticket	reason
+npm:pi-subagents	delegation	authoritative	-	authoritative delegation implementation (0.90.0): the family this repository's own harness and agent-dispatch guidance are written against; broader surface (workflows, tiers, resume/steer, background, worktrees)
+npm:@tintinweb/pi-subagents	delegation	superseded-by:npm:pi-subagents	CON-657	superseded (0.26.3): Claude-Code-compatibility delegation layer overlapping pi-subagents; removal owed by the operator on the live host (`pi remove npm:@tintinweb/pi-subagents`)
+npm:pi-lmstudio	-	external	-	third-party: operator-installed pi package registered by the pi loader; not this repository's code
+npm:pi-model-customize	-	external	-	third-party: operator-installed pi package; it READS the config data scripts/agent_extensions/host_pi_extensions.tsv classes as external-config-data
+npm:pi-compaction-control	-	external	-	third-party: operator-installed pi package registered by the pi loader; not this repository's code
+npm:pi-opencode-free	-	external	-	third-party: operator-installed pi package registered by the pi loader; not this repository's code
+npm:free-pi-cli	-	external	-	third-party: operator-installed pi package registered by the pi loader; not this repository's code
+npm:pi-zero	-	external	-	third-party: operator-installed pi package registered by the pi loader; not this repository's code
+npm:pi-free	-	external	-	third-party: operator-installed pi package registered by the pi loader; not this repository's code
+../../../../mnt/DATA7TB/repos/free-coding-models/packages/fcm-pi	-	external	-	third-party: locally-vendored package installed from a filesystem path; not this repository's code
+npm:@henryqw/pi-codegraph	codegraph-index	external	-	third-party: the Pi route to the CodeGraph index (capability evidenced by the package's own description); not this repository's code
+npm:@tsubus/pi-superpowers	-	external	-	third-party: operator-installed pi package registered by the pi loader; not this repository's code
+npm:pi-mcp-adapter	mcp	external	-	third-party: the ACTIVE Pi MCP loader (capability evidenced by the package's own description); it is the mechanism that makes ~/.pi/agent/mcp.json servers reachable while the builtin mcp extension is disabled by `-builtin:mcp`
+npm:pi-web-access	web-access	external	-	third-party: the Pi route to the web tools (capability evidenced by the package's own description); not this repository's code
+npm:pi-lens	code-intelligence	external	-	third-party: the Pi route to LSP/ast-grep tools (capability evidenced by the package's own description); not this repository's code
+npm:pi-better-sandbox	-	external	-	third-party: operator-installed pi package registered by the pi loader; not this repository's code
+npm:pi-agent-extensions	-	external	-	third-party: an unrelated extension collection (not this repository despite the similar name); not this repository's code
+npm:@vigolium/piolium	-	external	-	third-party: operator-installed pi package registered by the pi loader; not this repository's code
+npm:context-mode	-	external	-	third-party: operator-installed pi package registered by the pi loader; not this repository's code
+npm:@juicesharp/rpiv-ask-user-question	-	external	-	third-party: operator-installed pi package registered by the pi loader; not this repository's code
+npm:pi-loop-mode	-	external	-	third-party: operator-installed pi package registered by the pi loader; not this repository's code
+npm:@dumbmice/pi-todo-loop	-	external	-	third-party: operator-installed pi package registered by the pi loader; not this repository's code
+npm:@narumitw/pi-goal	-	external	-	third-party: operator-installed pi package registered by the pi loader; not this repository's code
+npm:pi-work-all-day	-	external	-	third-party: operator-installed pi package registered by the pi loader; not this repository's code
+npm:@latent-variable/pi-auto-continue	-	external	-	third-party: operator-installed pi package registered by the pi loader; not this repository's code
+npm:@tmustier/pi-ralph-wiggum	-	external	-	third-party: operator-installed pi package registered by the pi loader; not this repository's code
+npm:pi-long-task	-	external	-	third-party: operator-installed pi package registered by the pi loader; not this repository's code
+npm:pi-error-retry	-	external	-	third-party: operator-installed pi package registered by the pi loader; not this repository's code
+npm:@henryqw/pi-task-models	-	external	-	third-party: operator-installed pi package registered by the pi loader; not this repository's code
+npm:@henryqw/pi-auto-compact	-	external	-	third-party: operator-installed pi package registered by the pi loader; not this repository's code
+npm:@narumitw/pi-auto-thinking	-	external	-	third-party: operator-installed pi package registered by the pi loader; not this repository's code

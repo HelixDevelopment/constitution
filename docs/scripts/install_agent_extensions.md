@@ -1,7 +1,7 @@
 # install_agent_extensions.sh — wire this repository's extensions into every agent on the host
 
-**Revision:** 1
-**Last modified:** 2026-12-05T01:00:00Z
+**Revision:** 2
+**Last modified:** 2026-12-05T01:08:36Z
 
 ## Overview
 
@@ -57,3 +57,30 @@ SINGLE canonical source in this repository — symlink by reference, never a div
 2026-12-05 — project scope: `installed=35 already=0 failed=0`; user scope: `installed=2 already=33 failed=0`
 after converting two real files to symlinks. Both `pi-constitution.ts` and `pi-jev-gate.ts` confirmed as symlinks
 into `plugins/`.
+
+## The SUMMARY counters (SC-08)
+
+Five DISJOINT counters; each moves only in its own arm of `record()`:
+
+| Counter | Counts |
+| --- | --- |
+| `installed` | links this run CREATED (or would create, under `--dry-run`) |
+| `relinked` | links this run REWROTE because they pointed elsewhere (or would) |
+| `already` | links that were already correct |
+| `unsupported` / `failed` | as named |
+
+Before 2026-12-05 a `relinked` result was folded into `installed` and `N_RELINKED`
+was never incremented, so `relinked=` was structurally pinned at 0 (audit SC-08) —
+a metric that cannot move is not evidence. `tests/extensions/test_relinked_counter.sh`
+proves the counter moves on a forced relink (`relinked=1 installed=0`) and returns to
+0 on a no-op; its paired mutation restores the pre-fix mapping and is killed.
+
+## What the installer does NOT manage
+
+`~/.pi/agent/extensions/` also holds files owned by other tools (on the build host
+`rtk.ts`, written by the `rtk` CLI, and `pi-model-customize.json`, config data for a
+registered package). Those are declared `external-file` / `external-config-data` in
+`scripts/agent_extensions/host_pi_extensions.tsv` and are never symlinked or
+overwritten here. The gate that enforces that every entry is either managed or
+declared is `docs/scripts/cm_agent_extension_surface_complete.md`; the operator
+reference is `docs/manuals/agent_extensions_manual.md`.
