@@ -456,6 +456,7 @@ scripts/fastcycle/tokens/test_dispatch_stamp_r7_matrix.sh	sh	entry	default	bash	
 scripts/gates/cm_agent_type_label_mutation_test.sh	sh	entry	heavy	bash	-	auto
 scripts/gates/cm_anchor_detects_tail_truncation_mutation_test.sh	sh	entry	heavy	bash	-	auto
 scripts/gates/cm_anchor_record_complete_mutation_test.sh	sh	entry	heavy	bash	-	auto
+scripts/gates/cm_agent_extension_surface_complete_mutation_test.sh	sh	entry	heavy	bash	-	auto
 scripts/gates/cm_badge_closed_color_vocabulary_mutation_test.sh	sh	entry	heavy	bash	-	auto
 scripts/gates/cm_badge_machine_derived_source_mutation_test.sh	sh	entry	heavy	bash	-	auto
 scripts/gates/cm_badge_self_validated_mutation_test.sh	sh	entry	heavy	bash	-	auto
@@ -825,6 +826,7 @@ tests/docs/test_no_dead_methodology_link.sh	sh	entry	default	bash	-	auto
 tests/extensions/fixtures/hooks-fixture/hooks/session_start.sh	sh	fixture	-	-	-	fixture path (not a test entry point)
 tests/extensions/lib.sh	sh	excluded	-	-	-	reason: helper: sourced by tests/extensions/test_attacks.sh
 tests/extensions/run_all.sh	runall	entry	default	runall-quick	-	override: --quick drops exactly its heavy members (verified by the manifest check)
+tests/extensions/test_agent_extension_surface.sh	sh	member	default	-	tests/extensions/run_all.sh	auto: run by tests/extensions/run_all.sh
 tests/extensions/test_attacks.sh	sh	member	default	-	tests/extensions/run_all.sh	auto: run by tests/extensions/run_all.sh
 tests/extensions/test_chaos.sh	sh	member	heavy	-	tests/extensions/run_all.sh	auto: run by tests/extensions/run_all.sh
 tests/extensions/test_cli.sh	sh	member	default	-	tests/extensions/run_all.sh	auto: run by tests/extensions/run_all.sh
@@ -835,6 +837,8 @@ tests/extensions/test_mutations.sh	sh	member	heavy	-	tests/extensions/run_all.sh
 tests/extensions/test_ownership_e01.sh	sh	member	default	-	tests/extensions/run_all.sh	auto: run by tests/extensions/run_all.sh
 tests/extensions/test_ownership_e01_mutations.sh	sh	member	heavy	-	tests/extensions/run_all.sh	auto: run by tests/extensions/run_all.sh
 tests/extensions/test_provenance.sh	sh	member	default	-	tests/extensions/run_all.sh	auto: run by tests/extensions/run_all.sh
+tests/extensions/test_relinked_counter.sh	sh	member	default	-	tests/extensions/run_all.sh	auto: run by tests/extensions/run_all.sh
+tests/extensions/test_relinked_counter_mutation.sh	sh	member	heavy	-	tests/extensions/run_all.sh	auto: run by tests/extensions/run_all.sh
 tests/extensions/test_reviewfix.sh	sh	member	default	-	tests/extensions/run_all.sh	auto: run by tests/extensions/run_all.sh
 tests/extensions/test_round10.sh	sh	member	default	-	tests/extensions/run_all.sh	auto: run by tests/extensions/run_all.sh
 tests/extensions/test_round11.sh	sh	member	default	-	tests/extensions/run_all.sh	auto: run by tests/extensions/run_all.sh

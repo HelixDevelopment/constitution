@@ -15,8 +15,9 @@ themselves cross-reference the pair.
 The whole `docs/` tree is mapped in [`../README.md`](../README.md) — the map that makes the document
 areas the root `README.md` does not link reachable.
 
-**32 documents.**
+**33 documents.**
 
+- [Agent Extensions FAQ — installed Pi extensions, management class, duplicates](agent_extensions_faq.md)
 - [Badge Row FAQ — real questions about the computed README badges](badge_row_faq.md)
 - [CodeGraph Tooling FAQ](codegraph_tooling_faq.md)
 - [Constitution Command FAQ — real questions about `/constitution`](constitution_command_faq.md)

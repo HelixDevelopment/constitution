@@ -1,10 +1,10 @@
 # Agent-extension installer — operator guide
 
 | Field | Value |
-|---|---|
-| Revision | 2 |
+| --- | --- |
+| Revision | 3 |
 | Created | 2026-12-04 |
-| Last modified | 2026-12-04 |
+| Last modified | 2026-12-05 |
 | Status | active |
 | Authority | §11.4.228 (A)-(D), §11.4.280, §11.4.272, §11.4.201, §11.4.18, §11.4.289 |
 | Last verified | 2026-12-04 — installer exercised against `mktemp -d` fixture homes (12 assertions + 3 paired mutants), and `--list`/`--dry-run` against the real host home (read-only) |
@@ -71,7 +71,7 @@ SUMMARY detected=3 installed=24 already=0 relinked=0 unsupported=7 failed=0 mode
 ```
 
 | Status | Meaning |
-|---|---|
+| --- | --- |
 | `installed` | the link was created and then re-read and verified |
 | `relinked` | an existing link pointed elsewhere; it was replaced and verified |
 | `already-present` | the link already pointed at the canonical source — nothing written |
@@ -87,7 +87,7 @@ never a pass).
 ## Edge cases and what the installer does
 
 | Situation | Behaviour |
-|---|---|
+| --- | --- |
 | Second run | every row `already-present`, zero writes, byte-identical tree (asserted) |
 | A hand-made directory where a link belongs | `failed` with `CONFLICT`, the directory is **not** touched, exit 1 |
 | A skill link whose target lost `SKILL.md` | `failed` (verify-after-write) |
@@ -135,6 +135,55 @@ recursive remover; §11.4.287 class). Say so and it becomes a tracked item.
 - Extension declarations that are missing for a skill in the tree produce a
   `WARN declaration-missing` on stderr and the skill is still wired (§11.4.228(B)(3)
   UNCATALOGUED is tracked, not a reason to leave an agent blind).
+
+## The host surface the installer does NOT own (and the gate that says so)
+
+The installer can only manage what it can symlink. `~/.pi/agent/extensions/` also
+contains files owned by other tools — on this host `rtk.ts` (written by the
+`rtk` CLI) and `pi-model-customize.json` (config data for a registered package).
+Those are NOT the installer's to touch: symlinking or replacing them breaks their
+owner's update path.
+
+So the surface is declared instead of assumed:
+
+| Declaration | What it classifies |
+| --- | --- |
+| `scripts/agent_extensions/host_pi_extensions.tsv` | every entry of the extension directory: `managed-symlink` (ours) / `external-file` / `external-config-data`, each external row naming its owner and a reason |
+| `scripts/agent_extensions/host_pi_packages.tsv` | every `packages` entry of `~/.pi/agent/settings.json`, with an evidenced capability (or `-`) and an implementation role |
+| `scripts/agent_extensions/capabilities.tsv` | the capability x platform reachability matrix, with a re-runnable mechanism per `REACHABLE` cell |
+
+The gate `scripts/gates/cm_agent_extension_surface_complete.sh` enforces three
+things at once: an UNEXPLAINED entry in the extension directory is a FAIL, a
+managed entry that is not a verified symlink to its canonical source is a FAIL,
+and two LIVE implementations of one capability are a FAIL (or PENDING, exit 5,
+when the duplicate is a recorded decision with a removal ticket — never a pass).
+A capability cell that cannot be reached is printed as a `GAP` line, not hidden.
+
+Run it after wiring:
+
+```bash
+bash scripts/agent_extensions/install_agent_extensions.sh --scope user --non-interactive
+bash scripts/gates/cm_agent_extension_surface_complete.sh      # 0 PASS / 1 FAIL / 5 PENDING / 4 BLIND
+```
+
+Full contract: `docs/scripts/cm_agent_extension_surface_complete.md`. Operator
+manual: `docs/manuals/agent_extensions_manual.md`. FAQ: `docs/faq/agent_extensions_faq.md`.
+
+## Counter semantics in the SUMMARY line (SC-08)
+
+`record()` keeps five DISJOINT counters, and each moves only in its own arm:
+
+| Counter | Counts | Was |
+| --- | --- | --- |
+| `installed` | links this run CREATED (or would create, under `--dry-run`) | also counted relinks (SC-08 defect) |
+| `relinked` | links this run REWROTE because they pointed elsewhere (or would) | never incremented — always `relinked=0` |
+| `already` | links that were already correct | unchanged |
+| `unsupported` / `failed` | as named | unchanged |
+
+A run that rewrites a stale link now reports `relinked=1 installed=0`; a no-op run
+reports `relinked=0 installed=0`. Proven by
+`tests/extensions/test_relinked_counter.sh` and its paired mutation (restores the
+pre-fix mapping; killed by the counter's own case).
 
 ## Related
 

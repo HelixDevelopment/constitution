@@ -1,0 +1,73 @@
+# scripts/agent_extensions/capabilities.tsv — the capability × platform
+# REACHABILITY matrix, with a machine-checkable mechanism per REACHABLE cell.
+#
+# ── Why this file exists (§11.4.275(A), §11.4.280, §11.4.201) ───────────────
+#   A capability that is "installed somewhere" is not a capability any given
+#   agent can use. The audit of 2026-12-05 (SC-07) measured the result: on the
+#   primary review platform (Claude Code) Lumen is not wired at all, and on the
+#   platform where it IS declared (Pi) the audit read the disabled builtin `mcp`
+#   extension as a disabled loader. This file turns the capability matrix into
+#   DATA and gives every REACHABLE cell a mechanism the gate re-verifies against
+#   the live config, so the matrix cannot drift into an over-claim.
+#
+# ── Schema (TAB separated, `#` = comment) ──────────────────────────────────
+#   1 capability  lumen | codegraph | jev
+#   2 platform    pi | claude | opencode | gemini | qwen | codex | cursor | kimi
+#   3 status      REACHABLE     a check below must ALL resolve on the live host
+#                 UNREACHABLE   measured absent; the evidence says what was read
+#                 UNKNOWN       honestly undetermined — never read as reachable
+#   4 checks      comma-separated, empty (`-`) for a non-REACHABLE row:
+#                   json-key:<path>:<dotted.path>      key exists
+#                   json-arr:<path>:<dotted.path>=<v>  array contains <v>
+#                   pkg:<packages entry>               registered in pi settings
+#                   ext:<entry>                        in the Pi extensions dir
+#                   file:<path>                        file exists
+#                 `~` = the home passed to the gate (`--home`).
+#   5 evidence    where the cell was MEASURED. For a non-REACHABLE row: what was
+#                 read and what it contained. Never a guess (§11.4.6).
+#
+# ── Measured 2026-12-05 (read-only, on the build host) ─────────────────────
+#   The three REACHABLE-mechanism families and every UNREACHABLE cell were read
+#   from the config file the platform actually loads — not from a sibling
+#   backup, not from the audit document. Two corrections to SC-07 came out of
+#   that measurement and are recorded in the catalogue:
+#     (1) Pi reaches ALL THREE capabilities, so SC-07's headline ("no single
+#         platform can reach all three") is REFUTED for Pi;
+#     (2) the `-builtin:mcp` entry does not disable MCP reachability in
+#         practice, because `npm:pi-mcp-adapter` is registered and is the active
+#         loader — the builtin is disabled, the adapter is not. Lumen from Pi is
+#         additionally observed live: this session's tool surface carries
+#         `mcp__ory_lumen`.
+#   The residual gap is distribution, not a single missing loader: Claude Code
+#   has no Lumen, opencode has neither CodeGraph nor Lumen, Gemini has CodeGraph
+#   only, Qwen has none. Those gaps are enumerated, not hidden (§11.4.280).
+#
+# ── Honest boundary ────────────────────────────────────────────────────────
+#   A REACHABLE cell proves the DECLARED mechanism resolves — a server entry
+#   exists and its loader package is registered. It does not by itself prove a
+#   tool call succeeds; where such live evidence exists it is named in the
+#   evidence column. A non-REACHABLE cell is a recorded gap, never a failure of
+#   this repository: adding the mechanism is the platform owner's action, and the
+#   apply commands are in docs/extensions/EXTENSIONS_CATALOG.md.
+#
+# ── Cross-references ───────────────────────────────────────────────────────
+#   scripts/gates/cm_agent_extension_surface_complete.sh ·
+#   docs/extensions/EXTENSIONS_CATALOG.md · §11.4.275, §11.4.280, §11.4.201.
+# Classification: universal (§11.4.17) — consumer-owned DATA per §11.4.35.
+#
+# capability	platform	status	checks	evidence
+lumen	pi	REACHABLE	json-key:~/.pi/agent/mcp.json:mcpServers.ory-lumen,pkg:npm:pi-mcp-adapter	measured 2026-12-05: mcp.json declares mcpServers.ory-lumen; npm:pi-mcp-adapter is registered as the active MCP loader; the session tool surface carries mcp__ory_lumen (live tool-call route)
+lumen	claude	UNREACHABLE	-	measured 2026-12-05: ~/.claude.json mcpServers = codegraph, headroom; ~/.claude/.mcp.json mcpServers = jev — no lumen entry anywhere under ~/.claude
+lumen	opencode	UNREACHABLE	-	measured 2026-12-05: ~/.config/opencode/opencode.json has 21 mcp entries, none lumen/ory-lumen
+lumen	gemini	UNREACHABLE	-	measured 2026-12-05: ~/.gemini/settings.json mcpServers = codegraph only
+lumen	qwen	UNREACHABLE	-	measured 2026-12-05: ~/.qwen/settings.json has no mcpServers key
+codegraph	pi	REACHABLE	pkg:npm:@henryqw/pi-codegraph	measured 2026-12-05: npm:@henryqw/pi-codegraph is registered in ~/.pi/agent/settings.json packages
+codegraph	claude	REACHABLE	json-key:~/.claude.json:mcpServers.codegraph	measured 2026-12-05: ~/.claude.json declares mcpServers.codegraph
+codegraph	opencode	UNREACHABLE	-	measured 2026-12-05: none of the 21 mcp entries in opencode.json is codegraph; the second config opencode.jsonc carries a different schema (audit SC-06) and is not the loader's
+codegraph	gemini	REACHABLE	json-key:~/.gemini/settings.json:mcpServers.codegraph	measured 2026-12-05: ~/.gemini/settings.json declares mcpServers.codegraph
+codegraph	qwen	UNREACHABLE	-	measured 2026-12-05: ~/.qwen/settings.json has no mcpServers key
+jev	pi	REACHABLE	ext:pi-jev-gate.ts	measured 2026-12-05: the managed symlink ~/.pi/agent/extensions/pi-jev-gate.ts resolves to plugins/pi-jev-gate/pi-jev-gate.ts
+jev	claude	REACHABLE	json-key:~/.claude/.mcp.json:mcpServers.jev	measured 2026-12-05: ~/.claude/.mcp.json declares mcpServers.jev and ~/.claude/settings.json carries a Jev PreToolUse hook
+jev	opencode	REACHABLE	json-key:~/.config/opencode/opencode.json:mcp.jev,file:~/.config/opencode/plugins/jev-gate.js	measured 2026-12-05: opencode.json mcp.jev present and the plugin file is listed in its `plugin` array
+jev	gemini	UNREACHABLE	-	measured 2026-12-05: ~/.gemini/settings.json mcpServers = codegraph only
+jev	qwen	UNREACHABLE	-	measured 2026-12-05: ~/.qwen/settings.json has no mcpServers key
