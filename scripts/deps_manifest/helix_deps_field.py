@@ -37,7 +37,7 @@ def main(argv):
         return 3
     try:
         import helix_deps_manifest as hm
-    except Exception as exc:
+    except Exception as exc:  # noqa: BLE001 — any failure to load the sibling parser is a reasoned exit 3, never a traceback
         print(f"helix_deps_field: cannot import parser: {exc}", file=sys.stderr)
         return 3
     if hm.yaml is None:
@@ -50,7 +50,7 @@ def main(argv):
             print("helix_deps_field: manifest larger than 1 MiB", file=sys.stderr)
             return 4
         text = raw.decode("utf-8")
-    except Exception as exc:
+    except Exception as exc:  # noqa: BLE001 — read+decode share one reasoned exit 4; the caller must never see a traceback
         print(f"helix_deps_field: unreadable: {exc}", file=sys.stderr)
         return 4
     doc, err = hm.load_manifest_text(text)
@@ -69,7 +69,7 @@ def main(argv):
     hits = []
     for i, d in enumerate(deps):
         if not isinstance(d, dict):
-            print("helix_deps_field: deps[%d] is not a mapping" % i, file=sys.stderr)
+            print(f"helix_deps_field: deps[{i}] is not a mapping", file=sys.stderr)
             return 6
         n = d.get("name", "")
         if isinstance(n, str) and n.strip() == argv[2]:
@@ -77,7 +77,7 @@ def main(argv):
     if not hits:
         return 9
     if len(hits) > 1:
-        print("helix_deps_field: %d deps named %r (ambiguous)" % (len(hits), argv[2]), file=sys.stderr)
+        print(f"helix_deps_field: {len(hits)} deps named {argv[2]!r} (ambiguous)", file=sys.stderr)
         return 6
     vals = []
     for f in argv[3:]:

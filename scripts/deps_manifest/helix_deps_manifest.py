@@ -34,7 +34,8 @@ Dependencies: python3 (stdlib) + PyYAML, git. No network. Read-only except --sca
 Classification: universal (11.4.17); no project literal (11.4.28 / 11.4.177): the project root is an argument.
 """
 import os as _ge_os  # git-env-hermetic: clear the caller's repository-locating git variables first (list = CL_GIT_SCRUB_VARS of scripts/lib/constitution_layout.sh; checked by scripts/validation/git_env_class_census.py)
-for _ge_v in "GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_NAMESPACE GIT_SHALLOW_FILE GIT_GRAFT_FILE GIT_REPLACE_REF_BASE GIT_NO_REPLACE_OBJECTS GIT_QUARANTINE_PATH GIT_INTERNAL_SUPER_PREFIX".split(): _ge_os.environ.pop(_ge_v, None)
+
+for _ge_v in "GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_NAMESPACE GIT_SHALLOW_FILE GIT_GRAFT_FILE GIT_REPLACE_REF_BASE GIT_NO_REPLACE_OBJECTS GIT_QUARANTINE_PATH GIT_INTERNAL_SUPER_PREFIX".split(): _ge_os.environ.pop(_ge_v, None)  # noqa: SIM905 — the census requires this exact one-line canonical scrub shape
 import os
 import re
 import subprocess
@@ -43,7 +44,7 @@ import tempfile
 
 try:
     import yaml
-except Exception:  # pragma: no cover - reported as BLIND by the caller
+except Exception:  # pragma: no cover - reported as BLIND by the caller  # noqa: BLE001 - any import failure must degrade to yaml=None (BLIND), never crash the verifier
     yaml = None
 
 EXIT_PASS, EXIT_FAIL, EXIT_BLIND, EXIT_USAGE = 0, 1, 2, 64
@@ -210,12 +211,12 @@ def validate_doc(doc, own_orgs):
         else:
             names, urls = set(), set()
             for i, e in enumerate(deps):
-                tag = "deps[%d]" % i
+                tag = f"deps[{i}]"
                 if not isinstance(e, dict):
                     errs.append(f"{tag} is not a mapping")
                     continue
                 if isinstance(e.get("name"), str):
-                    tag = "deps[%d] (%s)" % (i, e["name"])
+                    tag = f"deps[{i}] ({e['name']})"
                 for k in e:
                     if k not in DEP_REQUIRED and k not in DEP_OPTIONAL:
                         errs.append(f"{tag}: unknown key '{k}'")
@@ -300,7 +301,8 @@ def git_env(extra=None):
 
 def git(args, cwd=None):
     try:
-        r = subprocess.run(["git"] + args, cwd=cwd, env=git_env(), stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+        # check=False is deliberate: the caller asserts on r.returncode (a non-zero rc is a verdict, not a crash)
+        r = subprocess.run(["git"] + args, cwd=cwd, env=git_env(), capture_output=True, text=True, check=False)
         return r.returncode, r.stdout
     except OSError:
         return 127, ""
@@ -313,7 +315,8 @@ def gitmodules(repo):
     if not os.path.exists(f):
         return [], None
     try:
-        raw = open(f, encoding="utf-8", errors="replace").read()
+        with open(f, encoding="utf-8", errors="replace") as fh:
+            raw = fh.read()
     except OSError as exc:
         return [], f"cannot read {f}: {exc}"
     headers = len(re.findall(r'^\s*\[submodule\s+"', raw, re.MULTILINE))
@@ -326,7 +329,7 @@ def gitmodules(repo):
         if m:
             (paths if m.group(2) == "path" else urls)[m.group(1)] = m.group(3).strip()
     if len(paths) != headers:
-        return [], "%s: %d [submodule] headers but %d parsed paths (parser blind)" % (f, headers, len(paths))
+        return [], f"{f}: {headers} [submodule] headers but {len(paths)} parsed paths (parser blind)"
     return [(n, paths[n], urls.get(n, "")) for n in paths], None
 
 
@@ -365,8 +368,8 @@ class Report:
             v, rc = "BLIND", EXIT_BLIND
         else:
             v, rc = "PASS", EXIT_PASS
-        self.out.write("VERDICT: %s (pass=%d fail=%d blind=%d skip_third_party=%d known=%d)\n" % (
-            v, c["PASS"], c["FAIL"], c["BLIND"], c["SKIP(third_party)"], c["KNOWN"]))
+        self.out.write(f"VERDICT: {v} (pass={c['PASS']} fail={c['FAIL']} blind={c['BLIND']} "
+                       f"skip_third_party={c['SKIP(third_party)']} known={c['KNOWN']})\n")
         return rc
 
 
@@ -407,7 +410,7 @@ def is_hub_path(root, path):
 def collect(root):
     """-> (list of repo records, list of blind notes). A record: dict(label, dir, role, url, parent)."""
     recs, notes = [], []
-    recs.append(dict(label=".", dir=root, role="root", url="", parent=None))
+    recs.append({"label": ".", "dir": root, "role": "root", "url": "", "parent": None})
     hubs = [(".", root, None)]
     ents, blind = gitmodules(root)
     if blind:
@@ -416,7 +419,7 @@ def collect(root):
     for _, path, url in ents:
         role = "hub" if is_hub_path(root, path) else "leaf"
         lab = os.path.normpath(path)
-        recs.append(dict(label=lab, dir=os.path.join(root, path), role=role, url=url, parent="."))
+        recs.append({"label": lab, "dir": os.path.join(root, path), "role": role, "url": url, "parent": "."})
         seen.add(lab)
         if role == "hub":
             hubs.append((lab, os.path.join(root, path), "."))
@@ -424,7 +427,7 @@ def collect(root):
         hrel = os.path.normpath(hrel)
         hd = os.path.join(root, hrel)
         if hrel not in seen and is_checkout(hd):
-            recs.append(dict(label=hrel, dir=hd, role="hub", url=origin_url(hd), parent="."))
+            recs.append({"label": hrel, "dir": hd, "role": "hub", "url": origin_url(hd), "parent": "."})
             seen.add(hrel)
             hubs.append((hrel, hd, "."))
     for hlabel, hdir, _ in hubs[1:]:
@@ -435,7 +438,7 @@ def collect(root):
             notes.append((hlabel, hblind))
         for _, path, url in hents:
             lab = os.path.normpath(os.path.join(hlabel, path))
-            recs.append(dict(label=lab, dir=os.path.join(hdir, path), role="leaf", url=url, parent=hlabel))
+            recs.append({"label": lab, "dir": os.path.join(hdir, path), "role": "leaf", "url": url, "parent": hlabel})
             seen.add(lab)
     bases = [("submodules", ".")] + [(os.path.join(h, "submodules"), h) for h, _, _ in hubs[1:]]
     for base, parent in bases:
@@ -447,7 +450,7 @@ def collect(root):
             d = os.path.join(bdir, nm)
             if lab in seen or not is_checkout(d):
                 continue
-            recs.append(dict(label=lab, dir=d, role="leaf", url=origin_url(d), parent=parent, undeclared=True))
+            recs.append({"label": lab, "dir": d, "role": "leaf", "url": origin_url(d), "parent": parent, "undeclared": True})
             seen.add(lab)
     return recs, notes
 
@@ -467,7 +470,8 @@ def verify(root, own_orgs, out):
         mf = os.path.join(r["dir"], "helix-deps.yaml")
         if os.path.isfile(mf):
             try:
-                docs[r["label"]] = load_manifest_text(open(mf, encoding="utf-8").read())[0]
+                with open(mf, encoding="utf-8") as fh:
+                    docs[r["label"]] = load_manifest_text(fh.read())[0]
             except (OSError, UnicodeDecodeError):
                 docs[r["label"]] = None
     resolved = {}  # label -> absolute remote URL, the base for that repository's own relative .gitmodules URLs
@@ -500,7 +504,8 @@ def verify(root, own_orgs, out):
             if not is_tracked(d, "helix-deps.yaml"):
                 reasons.append("helix-deps.yaml present but not tracked by git (git add it; 11.4.215)")
             try:
-                doc, errs = validate_text(open(mf, encoding="utf-8").read(), own_orgs)
+                with open(mf, encoding="utf-8") as fh:
+                    doc, errs = validate_text(fh.read(), own_orgs)
             except (OSError, UnicodeDecodeError) as exc:
                 doc, errs = None, [f"cannot read helix-deps.yaml: {exc}"]
             reasons += errs
@@ -587,7 +592,9 @@ def scaffold_text(d, own_orgs):
     toks = own_tokens(own_orgs)
     gomod = os.path.join(d, "go.mod")
     if os.path.isfile(gomod):
-        for line in open(gomod, encoding="utf-8", errors="replace"):
+        with open(gomod, encoding="utf-8", errors="replace") as fh:
+            gomod_lines = fh.readlines()
+        for line in gomod_lines:
             m = re.match(r"^\s*(?:require\s+)?([A-Za-z0-9._~/-]+)\s+(v[0-9][^\s]*)", line)
             if not m or m.group(1) in ("module", "go"):
                 continue
@@ -602,7 +609,8 @@ def scaffold_text(d, own_orgs):
     if os.path.isfile(pkg):
         import json
         try:
-            pj = json.load(open(pkg, encoding="utf-8"))
+            with open(pkg, encoding="utf-8") as fh:
+                pj = json.load(fh)
         except (OSError, ValueError) as exc:
             pj = {}
             comments.append(f"# NOTE: package.json unreadable ({exc})")
@@ -700,7 +708,7 @@ def selftest(out):
                  ("git@h:o/r.git", "", "git@h:o/r.git"), ("../../../x.git", "git@h:o/e.git", None),
                  ("../x.git", "", None), ("../x.git", "../rel.git", None)]
     results.append(("relative-urls", all(resolve_url(u, b) == want for u, b, want in rel_cases)))
-    env = git_env(dict(GIT_AUTHOR_NAME="t", GIT_AUTHOR_EMAIL="t@t", GIT_COMMITTER_NAME="t", GIT_COMMITTER_EMAIL="t@t"))
+    env = git_env({"GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@t", "GIT_COMMITTER_NAME": "t", "GIT_COMMITTER_EMAIL": "t@t"})
 
     def g(args, cwd):
         subprocess.run(["git"] + args, cwd=cwd, env=env, check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
@@ -709,9 +717,11 @@ def selftest(out):
         os.makedirs(d, exist_ok=True)
         g(["init", "-q"], d)
         if manifest is not None:
-            open(os.path.join(d, "helix-deps.yaml"), "w").write(manifest)
+            with open(os.path.join(d, "helix-deps.yaml"), "w") as fh:
+                fh.write(manifest)
             g(["add", "helix-deps.yaml"], d)
-        open(os.path.join(d, "f"), "w").write("x")
+        with open(os.path.join(d, "f"), "w") as fh:
+            fh.write("x")
         g(["add", "f"], d)
         g(["commit", "-q", "-m", "i"], d)
 
@@ -731,7 +741,8 @@ def selftest(out):
                     '[submodule "submodules/tp"]\n\tpath = submodules/tp\n\turl = git@github.com:someone/tp.git\n')
             if extra_own:
                 mods += '[submodule "submodules/b"]\n\tpath = submodules/b\n\turl = git@github.com:vasic-digital/b.git\n'
-            open(os.path.join(r, ".gitmodules"), "w").write(mods)
+            with open(os.path.join(r, ".gitmodules"), "w") as fh:
+                fh.write(mods)
             return r
 
         cases = [("golden-good", tree("good", empty), EXIT_PASS, "SKIP(third_party)\tsubmodules/tp"),
@@ -745,7 +756,7 @@ def selftest(out):
     for label, ok in results:
         out.write("{}\t{}\n".format("ok " if ok else "BAD", label))
     passed = sum(1 for _, ok in results if ok)
-    out.write("SELFTEST %s (%d/%d)\n" % ("PASS" if passed == len(results) else "FAIL", passed, len(results)))
+    out.write(f"SELFTEST {'PASS' if passed == len(results) else 'FAIL'} ({passed}/{len(results)})\n")
     return EXIT_PASS if passed == len(results) else EXIT_FAIL
 
 
@@ -797,7 +808,8 @@ def main(argv):
         return scaffold(target, write, own, out, err)
     if mode == "validate":
         try:
-            text = open(target, encoding="utf-8").read()
+            with open(target, encoding="utf-8") as fh:
+                text = fh.read()
         except (OSError, UnicodeDecodeError) as exc:
             out.write(f"BLIND\t{target}\tfile\tunreadable: {exc}\n"); return EXIT_BLIND
         _, errs = validate_text(text, own)

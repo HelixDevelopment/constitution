@@ -23,12 +23,14 @@ an inherited constitution (--inherits) and is never the HOME directory unless --
 Exit codes: 0 ok, 1 internal, 2 usage/no TTY, 3 precondition, 4 refused, 5 lock busy.
 """
 import os as _ge_os  # git-env-hermetic: clear the caller's repository-locating git variables first (list = CL_GIT_SCRUB_VARS of scripts/lib/constitution_layout.sh; checked by scripts/validation/git_env_class_census.py)
-for _ge_v in "GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_NAMESPACE GIT_SHALLOW_FILE GIT_GRAFT_FILE GIT_REPLACE_REF_BASE GIT_NO_REPLACE_OBJECTS GIT_QUARANTINE_PATH GIT_INTERNAL_SUPER_PREFIX".split(): _ge_os.environ.pop(_ge_v, None)
+
+for _ge_v in "GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_NAMESPACE GIT_SHALLOW_FILE GIT_GRAFT_FILE GIT_REPLACE_REF_BASE GIT_NO_REPLACE_OBJECTS GIT_QUARANTINE_PATH GIT_INTERNAL_SUPER_PREFIX".split(): _ge_os.environ.pop(_ge_v, None)  # noqa: SIM905 — the census requires this exact one-line canonical scrub shape
 import argparse
 import datetime
 import fcntl
 import hashlib
 import json
+import math
 import os
 import pwd
 import re
@@ -37,7 +39,6 @@ import shutil
 import stat
 import subprocess
 import sys
-import tempfile
 import time
 import unicodedata
 
@@ -287,7 +288,7 @@ def report_internal(name):
         name = "Exception"
     try:
         emit_err(f"constitution_decisions: internal error ({name})")
-    except BaseException:  # the stream itself may be gone (closed pipe, memory exhausted): nothing more to say
+    except BaseException:  # noqa: BLE001, S110 — the stream itself may be gone (closed pipe, memory exhausted): nothing more to say
         pass
     return 1
 
@@ -405,7 +406,7 @@ _FLOAT_RE = re.compile(r"[+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]{
 def _num(key, v, kind, extra):
     try:
         if isinstance(v, bool):
-            raise ValueError
+            raise TypeError
         if isinstance(v, str):
             v = v.strip()
             if not (_INT_RE if kind in ("int", "nint") else _FLOAT_RE).fullmatch(v):
@@ -415,7 +416,7 @@ def _num(key, v, kind, extra):
             raise ValueError
     except (TypeError, ValueError, OverflowError):
         raise Refused(f"{key_label(key)} expects a number")
-    if n != n or n < extra["min"] or n > extra["max"]:
+    if math.isnan(n) or n < extra["min"] or n > extra["max"]:
         raise Refused("{} must be between {} and {} ({})".format(key_label(key), extra["min"], extra["max"], extra["anchor"]))
     return n
 
@@ -602,7 +603,7 @@ def load_yaml_text(text, where):
         raise Precondition("PyYAML (python3-yaml) is required")
     try:
         data = yaml.safe_load(text)
-    except Exception:
+    except Exception:  # noqa: BLE001 — any loader failure is a reasoned refusal naming the file, never a traceback
         raise Refused(f"{where} is not valid YAML")
     return data
 
@@ -842,7 +843,7 @@ class Project:
         except (IsADirectoryError, NotADirectoryError):
             return []
         if len(raw) > MAX_READ:
-            raise Refused(".gitmodules is larger than %d characters; not touched" % MAX_READ)
+            raise Refused(f".gitmodules is larger than {MAX_READ} characters; not touched")
         return [os.path.realpath(os.path.join(self.root, m))
                 for m in gitmodules_paths(raw.decode("utf-8", "surrogateescape"))]
 
@@ -1017,7 +1018,7 @@ def read_text(p, where=None):
     except NotADirectoryError:
         raise Precondition(f"{label}: a parent path is not a directory")
     if len(t) > MAX_READ:
-        raise Refused("%s is larger than %d characters; not touched" % (label, MAX_READ))
+        raise Refused(f"{label} is larger than {MAX_READ} characters; not touched")
     return t
 
 
@@ -1128,8 +1129,8 @@ def preflight(targets, rel):
             if not stat.S_ISREG(st.st_mode):
                 raise Precondition(f"{rel(path)} is not a regular file; refused")
             if st.st_nlink > 1:
-                raise Precondition("%s has %d hard links; replacing it would split them (refused; copy it to a "
-                                   "single file first)" % (rel(path), st.st_nlink))
+                raise Precondition(f"{rel(path)} has {st.st_nlink} hard links; replacing it would split them (refused; "
+                                   "copy it to a single file first)")
             if not os.access(path, os.W_OK):
                 raise Precondition(f"{rel(path)} is read-only; refused (make it writable to let the wizard update it)")
     for d, size in need.items():
@@ -1191,13 +1192,13 @@ def render_block(inherits, decisions):
         f"{inherits}/scripts/decisions/constitution_decisions.sh"
     out = [BEGIN + " (managed by constitution_decisions.sh; text inside is regenerated) -->",
            "## Decision-model choices (local overrides)", "",
-           f"This project inherits from {inherits} (§11.4.35). Locked constitution rules cannot be weakened by these "
-           "decisions; the other decisions choose among options the constitution permits. Source of truth: "
-           f"`.constitution/decisions.yml`; change it with `{tool_rel}`.", ""]
+           (f"This project inherits from {inherits} (§11.4.35). Locked constitution rules cannot be weakened by these "
+            "decisions; the other decisions choose among options the constitution permits. Source of truth: "
+            f"`.constitution/decisions.yml`; change it with `{tool_rel}`."), ""]
     if decisions.get("layer.mode") == "off":
-        out += ["`layer.mode: off` means no enforcement and no bootstrap command printed by the wizard. It "
-                "conflicts with §11.4.279(E) (a present key MUST be served in shadow; no separate enablement "
-                "flag) and stands only until an operator waiver is recorded.", ""]
+        out += [("`layer.mode: off` means no enforcement and no bootstrap command printed by the wizard. It "
+                 "conflicts with §11.4.279(E) (a present key MUST be served in shadow; no separate enablement "
+                 "flag) and stands only until an operator waiver is recorded."), ""]
     if decisions:
         out.append("Local overrides:")
         for k in sorted(decisions):
@@ -1266,8 +1267,8 @@ def apply_block(text, block, where):
     b, e, open_fence = scan_markers(lines)
     if not b and not e:
         if open_fence is not None:
-            raise Refused("%s ends inside an unclosed code fence (opened on line %d); a block appended there would "
-                          "be code. Close the fence, then re-run; not touched" % (where, open_fence + 1))
+            raise Refused(f"{where} ends inside an unclosed code fence (opened on line {open_fence + 1}); a block "
+                          "appended there would be code. Close the fence, then re-run; not touched")
         sep = "" if text.endswith("\n") or text == "" else nl
         lead = nl if text.strip() else ""
         out = text + sep + lead + block
@@ -1466,7 +1467,7 @@ def print_bootstrap(eff, inherits, prefix):
 
 def run_readonly(cmd, timeout=30):
     try:
-        r = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=timeout,
+        r = subprocess.run(cmd, capture_output=True, timeout=timeout,
                            stdin=subprocess.DEVNULL, check=False)
         return r.returncode, r.stdout.decode("utf-8", "replace")
     except (OSError, subprocess.TimeoutExpired) as exc:
@@ -1516,7 +1517,7 @@ def show(eff, src, conflicts, as_json, proj, external_edit, contradictions=()):
         return
     emit_out(f"Decisions for {safe_text(proj.root)} (inherits from {proj.inherits()})")
     for k in sorted(eff):
-        emit_out("  %-40s %-28s [%s]" % (k, yval(eff[k]), src.get(k, "project")))
+        emit_out(f"  {k:<40} {yval(eff[k]):<28} [{src.get(k, 'project')}]")
     for c in conflicts:
         emit_out("  conflict: {} user={} project={} (project wins)".format(c["key"], yval(c["user"]), yval(c["project"])))
     for m in contradictions:
@@ -1529,8 +1530,8 @@ def interactive(cur):
     try:
         # errors=surrogateescape: an answer with bytes that are not UTF-8 is read (as lone surrogates) and refused as an
         # invalid answer by _ask_all instead of raising UnicodeDecodeError out of readline (round-6 I-1)
-        tty_in = open("/dev/tty", "r", encoding="utf-8", errors="surrogateescape")
-        tty_out = open("/dev/tty", "w", encoding="utf-8", errors="backslashreplace")
+        tty_in = open("/dev/tty", "r", encoding="utf-8", errors="surrogateescape")  # noqa: SIM115 — closed in the `finally` below; the try/except must wrap the open() so an absent tty is a reasoned refusal
+        tty_out = open("/dev/tty", "w", encoding="utf-8", errors="backslashreplace")  # noqa: SIM115 — closed in the `finally` below; same try/except reason as tty_in
     except OSError:
         raise Usage("no TTY: run with --non-interactive, --set, --answers or --show")
     try:
@@ -1643,10 +1644,10 @@ def do_check(proj, st, extra_docs):
                   "re-run the wizard or remove the block)".format(",".join(orphan)))
             return 4
     if warn:
-        emit_err("check: not clean (%d contradiction(s); the override file and the managed blocks themselves match)"
-              % len(st.contradictions))
+        emit_err(f"check: not clean ({len(st.contradictions)} contradiction(s); the override file and the managed "
+                  "blocks themselves match)")
         return warn
-    emit_out("check: OK (%d override(s))" % len(st.project))
+    emit_out(f"check: OK ({len(st.project)} override(s))")
     return 0
 
 
@@ -1663,7 +1664,7 @@ def _stamp():
         v = os.environ.get("CONSTITUTION_DECISIONS_TEST_STAMP", "")
         if re.fullmatch(r"\d{8}T\d{6}Z", v):
             return v
-    return datetime.datetime.now(datetime.timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+    return datetime.datetime.now(datetime.timezone.utc).strftime("%Y%m%dT%H%M%SZ")  # noqa: UP017 — the launcher only requires python3, so the 3.8-compatible spelling stays (datetime.UTC needs 3.11)
 
 
 def next_slot(base, rx):
@@ -1682,7 +1683,7 @@ def next_slot(base, rx):
 
 
 def slot_name(slot, suffix):
-    return "{}-decisions{}{}".format(slot[0], "" if slot[1] == 1 else "-%d" % slot[1], suffix)
+    return "{}-decisions{}{}".format(slot[0], "" if slot[1] == 1 else f"-{slot[1]}", suffix)
 
 
 def open_base(base):
@@ -1938,7 +1939,7 @@ def flush_outcome(rc):
         return report_internal(type(exc).__name__) if rc == 0 else rc
     except OSError as exc:
         return report_exception(exc) if rc == 0 else rc
-    except Exception as exc:  # e.g. ValueError on a closed stream object: same one-line report, never a traceback
+    except Exception as exc:  # noqa: BLE001 — e.g. ValueError on a closed stream object: same one-line report, never a traceback
         _silence_stdout()
         return report_internal(type(exc).__name__) if rc == 0 else rc
     return rc
@@ -1964,7 +1965,7 @@ def run_cli(argv):
         except BrokenPipeError as exc:
             _silence_stdout()
             rc = report_internal(type(exc).__name__)
-        except Exception as exc:  # the catch-all: UnicodeError, RecursionError, MemoryError, OverflowError, ValueError, KeyError...
+        except Exception as exc:  # noqa: BLE001 — the catch-all: UnicodeError, RecursionError, MemoryError, OverflowError, ValueError, KeyError...
             rc = report_internal(type(exc).__name__)
     except SystemExit as exc:
         ok = exc.code in (None, 0)

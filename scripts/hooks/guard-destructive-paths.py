@@ -98,7 +98,8 @@ review round 1 (finding 11): the anchor has no escape hatch, so the class-V unkn
 has no environment switch; the paired mutation test turns it off by editing a copy of this file.
 """
 import os as _ge_os  # git-env-hermetic: clear the caller's repository-locating git variables first (list = CL_GIT_SCRUB_VARS of scripts/lib/constitution_layout.sh; checked by scripts/validation/git_env_class_census.py)
-for _ge_v in "GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_NAMESPACE GIT_SHALLOW_FILE GIT_GRAFT_FILE GIT_REPLACE_REF_BASE GIT_NO_REPLACE_OBJECTS GIT_QUARANTINE_PATH GIT_INTERNAL_SUPER_PREFIX".split(): _ge_os.environ.pop(_ge_v, None)
+
+for _ge_v in "GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_NAMESPACE GIT_SHALLOW_FILE GIT_GRAFT_FILE GIT_REPLACE_REF_BASE GIT_NO_REPLACE_OBJECTS GIT_QUARANTINE_PATH GIT_INTERNAL_SUPER_PREFIX".split(): _ge_os.environ.pop(_ge_v, None)  # noqa: SIM905 — the census requires this exact one-line canonical scrub shape
 import fnmatch
 import functools
 import json
@@ -915,7 +916,7 @@ def decode_ansic(s):
     def rep(m):
         try:
             val = m.group(1).encode("latin-1", "backslashreplace").decode("unicode_escape")
-        except Exception:
+        except Exception:  # noqa: BLE001 — only exit 2 blocks a PreToolUse hook; a crash here would let the command through, so the breadth is the fail-closed choice
             val = m.group(1)
         return shlex.quote(val)
     return _ANSI_RE.sub(rep, s)
@@ -987,7 +988,7 @@ def _ph(body):
     if k is None:
         k = _SUBST_IDS[body] = len(_SUBST)
         _SUBST.append(body)
-    return "\0E%d\0" % k
+    return f"\0E{k}\0"
 
 
 def subst_placeholders(s):
@@ -1062,7 +1063,7 @@ def subst_placeholders(s):
 
 
 _LONG_RUN = 512
-_LONG_RUN_RE = re.compile(r"[^\s'\"\\\x02\x03]{%d,}" % _LONG_RUN)
+_LONG_RUN_RE = re.compile(rf"[^\s'\"\\\x02\x03]{{{_LONG_RUN},}}")
 _LONG_PH_RE = re.compile(r"\x02(\d+)\x03")
 
 
@@ -1084,7 +1085,7 @@ def _words_of_cached(seg):
 
         def _keep(m):
             longs.append(m.group(0))
-            return "\x02%d\x03" % (len(longs) - 1)
+            return f"\x02{len(longs) - 1}\x03"
         s = _LONG_RUN_RE.sub(_keep, s)
     try:
         raw = shlex.split(s, posix=True, comments=False)
@@ -1456,12 +1457,10 @@ def guarded_vars(text):
         if kind == "n" and form != "[[" and name == "@":
             continue  # "$@" with no arguments expands to nothing: `[ -n ]` is TRUE
         nxt_sep = segs[i + 1][1].strip()
-        if kind == "n" and nxt_sep == "||" and _leaves(segs, i + 1):
+        if kind == "n" and nxt_sep == "||" and _leaves(segs, i + 1) or kind == "z" and (nxt_sep == "&&" and _leaves(segs, i + 1)
+                              or _plain_seps(segs[i + 1][1]) and re.match(r"^\s*if\b", segs[i][0])
+                              and segs[i + 1][0].strip().startswith("then") and _leaves(segs, i + 1)):
             names.add(name)
-        elif kind == "z":
-            if nxt_sep == "&&" and _leaves(segs, i + 1) or _plain_seps(segs[i + 1][1]) and re.match(r"^\s*if\b", segs[i][0]) \
-                    and segs[i + 1][0].strip().startswith("then") and _leaves(segs, i + 1):
-                names.add(name)
     return frozenset(names)
 
 
@@ -1638,7 +1637,7 @@ def _param(inner, env, ctx, lvl):
         if f == "E":
             try:
                 return s.encode("latin-1", "backslashreplace").decode("unicode_escape")
-            except Exception:
+            except Exception:  # noqa: BLE001 — a decode failure must degrade to the raw value, never crash the hook (a crash allows the command)
                 return CV
         return CV
     return mk or CV
@@ -1823,7 +1822,7 @@ def _cmd_output(body, env, ctx, lvl):
             p = _plain(cwd).rstrip("/") + "/" + p
         try:
             return os.path.realpath(p)
-        except Exception:
+        except Exception:  # noqa: BLE001 — degrade to a lexical normpath; any raise would crash the hook and allow the command
             return posixpath.normpath(p)
     return CV
 
@@ -2536,9 +2535,8 @@ class State:
             if flag in ("-name", "-iname"):
                 if not any(_match(n, pat, ci) for n in names):
                     return True
-            elif flag in ("-path", "-ipath", "-wholename", "-iwholename"):
-                if not any(_match(f, pat, ci) for f in fulls):
-                    return True
+            elif flag in ("-path", "-ipath", "-wholename", "-iwholename") and not any(_match(f, pat, ci) for f in fulls):
+                return True
         return False
 
     def loop_value(self, vals):
@@ -2766,7 +2764,7 @@ def _fb_glob_can_name_verb(head):
     base = head.rsplit("/", 1)[-1] or head
     try:
         return any(fnmatch.fnmatchcase(v, base) for v in _FB_VERBS)
-    except Exception:
+    except Exception:  # noqa: BLE001 — a matching failure is treated as destructive (True = block); narrowing could let it escape as a crash
         return True
 
 
@@ -2781,7 +2779,7 @@ def fallback_scan(text, st, why):
     such a flag is class U, which only a '# guardrails:allow' marker on the first line can allow."""
     try:
         _fallback(text, st, 0, [0], why)
-    except Exception as exc:
+    except Exception as exc:  # noqa: BLE001 — the degraded check itself must report X (block), never propagate
         st.add("X", f"{why}, and the degraded check itself failed ({type(exc).__name__}: {exc}) — the text cannot be inspected")
 
 
@@ -2835,7 +2833,7 @@ def _fb_statements(text, st, why):
         chars += len(t)
         try:
             segs, heredocs, _comments, problems = segment(t)
-        except Exception:
+        except Exception:  # noqa: BLE001 — a tokenizer bug becomes a class-X finding (block); propagating would allow the command
             segs, heredocs, problems = None, [], ["tokenizer failure"]
         if problems or segs is None:
             if destructive_text(t):
@@ -2888,7 +2886,7 @@ def _fallback(text, st, depth, work, why):
         work[0] += len(s)
         try:
             words = words_of(s)
-        except Exception:
+        except Exception:  # noqa: BLE001 — degrade to a naive split; the command is still inspected, never allowed through
             words = s.split()
         while words and (words[0] in _FB_SKIP_WORDS or words[0][:1] in "({"):
             first = words[0].lstrip("({")
@@ -3016,7 +3014,7 @@ def _fallback(text, st, depth, work, why):
                 local.cwd = UV      # a trap body runs in this shell and can move it before a later command
         try:
             res = delete_targets(w)
-        except Exception:
+        except Exception:  # noqa: BLE001 — an unparsable recursive/forced delete is class X (block) per the branch below
             res = None
             if destructive_text(s) and force:
                 st.add("X", f"{why}; a recursive or forced delete could not be parsed: {unph(s)[:120]}")
@@ -3106,14 +3104,19 @@ def analyse(text, st, depth=0):
         _FRAMES[0] -= 1
 
 
+# Shells and shell-like launchers that execute their stdin or argument as code (a heredoc body or `-c`
+# text). Module-level because `starts_shell` closes over it: a function-scope literal would be re-bound
+# on every `_analyse` call and a closure over it is B023 (a stale-binding hazard by construction).
+_SHELLISH = ("bash", "sh", "zsh", "dash", "ksh", "source", ".", "su", "eval")
+
+
 def _analyse(text, st, depth, root):
     text = text.replace("\\\n", "")
     _budget["chars"] += len(text)
     if _over_budget():
         raise _BudgetExhausted()
     if depth > MAX_DEPTH or _FRAMES[0] > MAX_FRAMES:
-        fallback_scan(text, st, "nesting deeper than %d levels cannot be fully analysed"
-                      % (MAX_DEPTH if depth > MAX_DEPTH else MAX_FRAMES))
+        fallback_scan(text, st, f"nesting deeper than {MAX_DEPTH if depth > MAX_DEPTH else MAX_FRAMES} levels cannot be fully analysed")
         return
     segs, heredocs, comments, problems = segment(text)
     if problems and destructive_text(text):
@@ -3502,7 +3505,6 @@ def _analyse(text, st, depth, root):
             for inner in balanced_subst(body):
                 analyse(inner, st.child(inner), depth)
         writes_file = ">" in seg_text or head == "tee"
-        shellish = ("bash", "sh", "zsh", "dash", "ksh", "source", ".", "su", "eval")
 
         def starts_shell(t):
             ws = words_of(t)
@@ -3513,11 +3515,11 @@ def _analyse(text, st, depth, root):
                 return True
             sw2 = strip_wrappers(ws)
             h2 = os.path.basename(sw2[0]) if sw2 else ""
-            if h2 in shellish:
+            if h2 in _SHELLISH:
                 return True
-            return h2 == "xargs" and any(os.path.basename(x) in shellish for x in sw2[1:])
+            return h2 == "xargs" and any(os.path.basename(x) in _SHELLISH for x in sw2[1:])
 
-        feeds_shell = head in shellish or starts_shell(seg_text) or any(starts_shell(t) for t in stages)
+        feeds_shell = head in _SHELLISH or starts_shell(seg_text) or any(starts_shell(t) for t in stages)
         if not feeds_shell and head in st.funcs:
             feeds_shell = any(starts_shell(pc) for pc in re.split(r"[;&|\n{}]+", st.funcs[head]))
         if not feeds_shell:
@@ -3690,8 +3692,9 @@ def run(payload):
         except _BudgetExhausted:
             _budget["hit"] = True
             fallback_scan(t, State(t, findings=findings, markers=[]),
-                          "the analysis budget ran out (%d characters of work, %d function expansions, or the %gs clock)" % (MAX_WORK_CHARS, MAX_FUNC_EXPANSIONS, _budget["secs"]))
-        except Exception as exc:  # an analysis bug must never allow an uninspected command
+                          f"the analysis budget ran out ({MAX_WORK_CHARS} characters of work, "
+                          f"{MAX_FUNC_EXPANSIONS} function expansions, or the {_budget['secs']}s clock)")
+        except Exception as exc:  # noqa: BLE001 — an analysis bug must never allow an uninspected command
             findings.append(("X", f"internal failure in the guard ({type(exc).__name__}: {exc}) — the command was not fully inspected; blocked (fail closed)"))
             fallback_scan(t, State(t, findings=findings, markers=[]), "the full analysis failed")
     if not findings:
@@ -3723,7 +3726,7 @@ def raw_candidates(raw):
         val = m.group(2)
         try:
             val = json.loads('"' + val + '"')
-        except Exception:
+        except ValueError:  # invalid JSON escape in a tolerant-scan value: fall back to the manual unescape below
             val = val.replace("\\n", "\n").replace('\\"', '"').replace("\\\\", "\\")
         out.append((m.group(1), val))
     return out
@@ -3742,7 +3745,7 @@ def raw_scan(raw):
         try:
             if run(payload) == 2:
                 return 2
-        except Exception:
+        except Exception:  # noqa: BLE001 — any failure here must return 2 (block); a crash would allow the command
             return 2
     return 0
 
@@ -3751,7 +3754,7 @@ def main():
     raw = sys.stdin.read()
     try:
         payload = json.loads(raw)
-    except Exception:
+    except ValueError:  # not valid JSON: fall through to the raw-text scan below (never a silent allow)
         if raw_scan(raw) == 2:
             print("guard-destructive-paths: BLOCKED — the payload is not valid JSON, but a destructive command is visible in its raw text (§11.4.287; unparsable input is otherwise allowed because the guard cannot know the intent)", file=sys.stderr)
             return 2
@@ -3759,7 +3762,7 @@ def main():
         return 0
     try:
         return run(payload)
-    except Exception as exc:  # fail closed: an uninspected command is never allowed
+    except Exception as exc:  # noqa: BLE001 — fail closed: an uninspected command is never allowed
         print(f"guard-destructive-paths: ERROR — internal failure ({type(exc).__name__}: {exc}); BLOCKED, the command could not be inspected (fail closed)", file=sys.stderr)
         return 2
 
