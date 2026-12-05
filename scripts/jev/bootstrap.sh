@@ -946,14 +946,38 @@ MAIN_ALIAS="$(jev_env_get "$ENV_FILE" MAIN_LLM_ALIAS || true)"
 S6_KEY="cal|$MODE|alias=$MAIN_ALIAS|thr=$([ -f "$JEV_CONFIG_DIR/jev-thresholds.json" ] && echo 1 || echo 0)"
 if stage_begin 6 "calibrate-shadow" "$S6_KEY"; then
   calib="$SCRIPT_DIR/jev-calibrate.sh"
-  if [ "$MODE" = "enforce" ] && [ ! -f "$JEV_CONFIG_DIR/jev-thresholds.json" ] && [ -n "$MAIN_ALIAS" ] && [ -f "$calib" ]; then
-    cal_rc=0
-    bash "$calib" --now --alias "$MAIN_ALIAS" >&2 || cal_rc=$?
-    if [ "$cal_rc" = "0" ]; then stage_commit 6 "calibrate-shadow" "ok ran-calibration"
-    else add_pending "calibration rc $cal_rc (see jev-calibrate.sh output)"; stage_taint "calibrate-shadow"; stage_commit 6 "calibrate-shadow" "incomplete calibration-rc=$cal_rc"; fi
+  sched="$SCRIPT_DIR/jev-calibrate-schedule.sh"
+
+  # OPERATOR MANDATE (repeated): calibration and tuning MUST be fully automatic,
+  # always, with no user involvement, out of the box. Installing the timers is what
+  # makes it automatic - and it must happen in SHADOW mode too, because shadow
+  # calibration is exactly what produces the thresholds that later permit enforcement.
+  # Previously this ran only when MODE=enforce, so the default install never scheduled
+  # anything and the layer sat in shadow with no thresholds forever.
+  sched_rc=0
+  if [ -f "$sched" ]; then
+    # Idempotent: the installer is safe to re-run and reports what it manages.
+    bash "$sched" --apply >&2 || sched_rc=$?
   else
-    log "" "  shadow mode: decisions are logged to $JEV_STATE_DIR/decisions.jsonl; enforcement requires calibrated thresholds"
-    stage_commit 6 "calibrate-shadow" "ok shadow"
+    sched_rc=127
+  fi
+
+  cal_rc=0
+  if [ -f "$calib" ] && [ -n "$MAIN_ALIAS" ]; then
+    bash "$calib" --now --alias "$MAIN_ALIAS" >&2 || cal_rc=$?
+  else
+    # No main alias yet: the timers will calibrate as soon as one exists, so this is a
+    # pending condition rather than a failure of the automatic path.
+    cal_rc=0
+  fi
+
+  if [ "$sched_rc" = "0" ] && [ "$cal_rc" = "0" ]; then
+    stage_commit 6 "calibrate-shadow" "ok automatic-calibration-scheduled"
+  else
+    [ "$sched_rc" != "0" ] && add_pending "calibration timers rc $sched_rc (see jev-calibrate-schedule.sh output)"
+    [ "$cal_rc" != "0" ] && add_pending "calibration rc $cal_rc (see jev-calibrate.sh output)"
+    stage_taint "calibrate-shadow"
+    stage_commit 6 "calibrate-shadow" "incomplete sched-rc=$sched_rc cal-rc=$cal_rc"
   fi
 fi
 
