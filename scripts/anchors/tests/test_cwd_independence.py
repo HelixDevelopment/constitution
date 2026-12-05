@@ -26,12 +26,12 @@ PROBES = ["test_generate_minors.py", "test_wiring_audit_us4.py"]
 def _run(script, cwd, tests_dir=HERE):
     env = dict(os.environ, CONSTITUTION_JEV_HOOK="off")
     return subprocess.run([sys.executable, os.path.join(tests_dir, script)],
-                          cwd=cwd, capture_output=True, text=True, env=env, timeout=300)
+                          cwd=cwd, capture_output=True, text=True, env=env, timeout=300, check=False)
 
 
 def _git_state():
     r = subprocess.run(["git", "-C", CANON, "status", "--porcelain", "--", "scripts/anchors", "groups"],
-                       capture_output=True, text=True)
+                       capture_output=True, text=True, check=False)
     return r.stdout
 
 
@@ -77,7 +77,7 @@ def test_deleted_cwd_chaos():
             f"r=subprocess.run([sys.executable,{os.path.join(HERE, PROBES[0])!r}],capture_output=True,text=True);"
             f"sys.exit(r.returncode)")
     r = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True,
-                       env=dict(os.environ, CONSTITUTION_JEV_HOOK="off"))
+                       env=dict(os.environ, CONSTITUTION_JEV_HOOK="off"), check=False)
     shutil.rmtree(base, ignore_errors=True)
     assert r.returncode in (0, 1), r.stderr[-400:]  # clean pass or loud fail, never a crash/hang
 

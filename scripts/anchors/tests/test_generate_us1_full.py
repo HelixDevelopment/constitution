@@ -30,7 +30,7 @@ def test_all_anchors_byte_identical_after_generate():
             ["python3", GEN, "generate",
              "--source", SRC,
              "--groups-dir", groups_dir, "--index-out", index_out],
-            capture_output=True, text=True,
+            capture_output=True, check=False, text=True,
         )
         assert result.returncode == 0, result.stderr
 

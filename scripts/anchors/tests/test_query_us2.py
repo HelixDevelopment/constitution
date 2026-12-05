@@ -33,7 +33,7 @@ def test_every_anchor_has_classification_and_explicit_gate_key():
         index_out = os.path.join(tmp, "index.yaml")
         r = subprocess.run(["python3", GEN, "generate", "--source", SRC,
                              "--groups-dir", groups_dir, "--index-out", index_out],
-                            capture_output=True, text=True)
+                            capture_output=True, check=False, text=True)
         assert r.returncode == 0, r.stderr
         with open(index_out) as f:
             idx = yaml.safe_load(f)
@@ -219,7 +219,7 @@ def test_project_specific_classification_is_detected_via_synthetic_fixture():
         # test below).
         grep_count = int(subprocess.run(
             ["grep", "-icE", r"Classification:\**\s*project-specific", synthetic_src],
-            capture_output=True, text=True,
+            capture_output=True, check=False, text=True,
         ).stdout.strip() or "0")
 
         assert generator_count == 1, f"expected exactly 1 project-specific anchor in the synthetic fixture, got {generator_count}"
@@ -262,7 +262,7 @@ def test_project_specific_count_matches_an_independently_derived_manual_count():
         # exactly 0 against the real corpus (no false positive introduced).
         grep_count = int(subprocess.run(
             ["grep", "-icE", r"Classification:\**\s*project-specific", SRC],
-            capture_output=True, text=True,
+            capture_output=True, check=False, text=True,
         ).stdout.strip() or "0")
         assert generator_count == grep_count, (
             f"generator reports {generator_count} project-specific anchors, "

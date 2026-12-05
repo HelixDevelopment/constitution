@@ -38,7 +38,7 @@ def test_sample_anchors_byte_identical_after_generate():
             ["python3", GEN, "generate",
              "--source", SRC,
              "--groups-dir", groups_dir, "--index-out", index_out],
-            capture_output=True, text=True,
+            capture_output=True, check=False, text=True,
         )
         assert result.returncode == 0, result.stderr
 
@@ -100,7 +100,7 @@ def test_duplicate_anchor_id_exits_3_naming_the_duplicate():
             ["python3", GEN, "generate", "--source", broken,
              "--groups-dir", os.path.join(tmp, "out_groups"),
              "--index-out", os.path.join(tmp, "out_index.yaml")],
-            capture_output=True, text=True,
+            capture_output=True, check=False, text=True,
         )
         assert r.returncode == 3, f"expected exit 3, got {r.returncode}: {r.stderr}"
         assert "11.4.209" in r.stderr, "exit code alone is not enough — FR-005 requires naming the duplicate"

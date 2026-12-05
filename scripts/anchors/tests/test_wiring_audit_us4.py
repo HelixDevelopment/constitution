@@ -33,7 +33,7 @@ def test_control_needles_pass_selftest():
         report = os.path.join(tmp, "wiring_gap_report.md")
         r = subprocess.run(["python3", AUDIT, "--index", index_out, "--consumer-root", CANON,
                              "--report", report, "--selftest"],
-                            capture_output=True, text=True)
+                            capture_output=True, text=True, check=False)
         assert r.returncode == 0, r.stdout + r.stderr
         with open(report) as f:
             text = f.read()
@@ -125,7 +125,7 @@ def test_selftest_failure_refuses_to_write_report():
         report = os.path.join(tmp, "report.md")
         r = subprocess.run(["python3", AUDIT, "--index", index_out, "--consumer-root", empty_root,
                              "--report", report, "--selftest"],
-                            capture_output=True, text=True)
+                            capture_output=True, text=True, check=False)
         assert r.returncode == 1, "an empty consumer root cannot resolve §11.4.230 — MUST refuse"
         assert not os.path.exists(report), "no report written on a failed control-needle"
 

@@ -46,7 +46,7 @@ _PROVENANCE_RE = re.compile(r"^(generated_at: |  commit: )")
 
 def _index_lines(path):
     with open(path, encoding="utf-8") as fh:
-        return [l for l in fh.read().split("\n") if not _PROVENANCE_RE.match(l)]
+        return [line for line in fh.read().split("\n") if not _PROVENANCE_RE.match(line)]
 
 
 def _md_files(d):
@@ -65,9 +65,11 @@ def compare(groups_a, index_a, groups_b, index_b):
                 diffs.append(f"groups/{n} differs")
     la, lb = _index_lines(index_a), _index_lines(index_b)
     if la != lb:
-        first = next((i for i, (x, y) in enumerate(zip(la, lb)) if x != y), min(len(la), len(lb)))
-        diffs.append("constitution_index.yaml differs from line %d: %r vs %r"
-                     % (first + 1, la[first] if first < len(la) else None, lb[first] if first < len(lb) else None))
+        first = next((i for i, (x, y) in enumerate(zip(la, lb, strict=False)) if x != y), min(len(la), len(lb)))
+        diffs.append(
+            f"constitution_index.yaml differs from line {first + 1}: "
+            f"{la[first] if first < len(la) else None!r} vs {lb[first] if first < len(lb) else None!r}"
+        )
     return diffs
 
 
@@ -76,8 +78,8 @@ def _generate(anchors_dir, out_dir):
     index = os.path.join(out_dir, "constitution_index.yaml")
     p = subprocess.run([sys.executable, os.path.join(anchors_dir, "constitution_generate.py"), "generate",
                         "--source", CORPUS, "--groups-dir", groups, "--index-out", index],
-                       capture_output=True, text=True, timeout=300)
-    assert p.returncode == 0, "generate exited %d: %s" % (p.returncode, p.stderr[-800:])
+                       capture_output=True, text=True, timeout=300, check=False)
+    assert p.returncode == 0, f"generate exited {p.returncode}: {p.stderr[-800:]}"
     return groups, index
 
 
@@ -121,7 +123,7 @@ def test_g5_moving_an_anchor_between_groups_is_caught():
         with open(lib, encoding="utf-8") as fh:
             text = fh.read()
         target = '"1.1": "testing-and-tdd",'
-        assert text.count(target) == 1, "G5 target occurs %d times" % text.count(target)
+        assert text.count(target) == 1, f"G5 target occurs {text.count(target)} times"
         with open(lib, "w", encoding="utf-8") as fh:
             fh.write(text.replace(target, '"1.1": "git-and-data-safety",'))
         groups, index = _generate(mut, os.path.join(tmp, "out"))

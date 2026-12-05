@@ -166,7 +166,7 @@ def test_every_cited_numbered_heading_in_the_real_corpus_is_indexed():
 def test_parser_agrees_with_the_oracle_on_the_real_corpus():
     with open(CORPUS, encoding="utf-8") as f:
         text = f.read()
-    heading_ids, cited = _real_heading_ids_cited_as_anchors(text)
+    _heading_ids, cited = _real_heading_ids_cited_as_anchors(text)
     parsed = {a["id"] for a in extract_anchors(text)}
     missing = sorted(cited - parsed)
     assert not missing, f"parser misses cited numbered headings: {missing}"

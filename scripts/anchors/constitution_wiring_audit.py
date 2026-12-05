@@ -120,7 +120,7 @@ def _build_gate_index(consumer_root: str, gate_names: set) -> dict:
     alternation = "|".join(re.escape(g) for g in sorted(gate_names))
     phase1 = subprocess.run(
         ["grep", "-rIlE"] + exclude_flags + [alternation, consumer_root],
-        capture_output=True, text=True,
+        capture_output=True, check=False, text=True,
     )
     candidate_files = [
         path for path in phase1.stdout.splitlines()
@@ -134,7 +134,7 @@ def _build_gate_index(consumer_root: str, gate_names: set) -> dict:
     for path in candidate_files:
         phase2 = subprocess.run(
             ["grep", "-lE", alternation, path],
-            capture_output=True, text=True,
+            capture_output=True, check=False, text=True,
         )
         if phase2.returncode != 0:
             continue

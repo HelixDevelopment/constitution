@@ -142,8 +142,7 @@ def audit_file(path):
     if mermaid_opens != mermaid_closes:
         findings.append({
             'sig': 'S4', 'line': 0,
-            'text': 'mermaid fence openers=%d closed=%d'
-                    % (mermaid_opens, mermaid_closes),
+            'text': f'mermaid fence openers={mermaid_opens} closed={mermaid_closes}',
         })
     return findings
 

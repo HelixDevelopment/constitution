@@ -27,7 +27,7 @@ from _paths import SRC  # noqa: E402, RUF100
 GEN = os.path.join(os.path.dirname(__file__), "..", "constitution_generate.py")
 
 def _run(args):
-    return subprocess.run(["python3", GEN] + args, capture_output=True, text=True)
+    return subprocess.run(["python3", GEN] + args, capture_output=True, text=True, check=False)
 
 # oracle: INVARIANT (two check runs agree)
 def test_determinism_two_check_runs_agree():
