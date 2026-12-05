@@ -2,9 +2,9 @@
 
 | Field | Value |
 |---|---|
-| Revision | 5 |
+| Revision | 6 |
 | Created | 2026-10-23 |
-| Last modified | 2026-10-27T09:00:00Z |
+| Last modified | 2026-12-05T16:32:03Z |
 | Status | active |
 | Status summary | How to register and use the PreToolUse guard `scripts/hooks/guard-destructive-paths.py` and the runtime helper `scripts/lib/safe_rm.sh`, what they block, what they cannot see, and how to test them. |
 | Authority | Constitution §11.4.287. The canonical text in `Constitution.md` wins over this guide. |
@@ -43,7 +43,11 @@ A variable counts as guarded by `${VAR:?msg}`, by a `[ -n "$VAR" ] || exit` test
 
 ## 3. Register the guard
 
-The guard reads the Claude Code hook JSON on stdin; exit 0 allows, exit 2 blocks and prints the reason. Add it to the consumer's `settings.json` (shown, not applied by the constitution; editing a user's settings needs that user's consent):
+The guard reads the Claude Code hook JSON on stdin; exit 0 allows, exit 2 blocks and prints the reason.
+
+**It is registered FOR you.** `scripts/setup.sh` in a consuming project — and every constitution pull, through `scripts/post_update_hook.sh` STEP 4g — runs `scripts/agent_extensions/install_agent_extensions.sh`, whose `hooks` axis writes the entry into `<project>/.claude/settings.json` for every agent whose hook mechanism this repository has verified, then RUNS the registered command with a probe and refuses to report success unless the refusal is observed. Full mechanism, per-platform verdicts and the manual check: [guard-hook registration](guard_hook_registration.md). Measured reason this matters: the guard was shipped for weeks and registered NOWHERE, and a real consumer had no settings file at all, so this guard protected nothing there.
+
+The JSON below is the shape that gets written, kept here as the reference for a hand-installed guard (a platform without an installer seam, or a host where the operator prefers to edit the file personally — editing a user's settings needs that user's consent):
 
 ```json
 {
@@ -60,7 +64,7 @@ The guard reads the Claude Code hook JSON on stdin; exit 0 allows, exit 2 blocks
 }
 ```
 
-Check it is live with a probe that must exit 2: pipe `{"tool_name":"Bash","tool_input":{"command":"<recursive delete of /home>"}}` into the command above.
+Check it is live with a probe that must exit 2: pipe `{"tool_name":"Bash","tool_input":{"command":"<recursive delete of /home>"}}` into the command above, and check a benign command still exits 0.
 
 ## 4. Use the runtime helper
 

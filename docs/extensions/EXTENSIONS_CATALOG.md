@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Revision | 9 |
+| Revision | 10 |
 | Created | 2026-11-02 |
 | Last modified | 2026-12-05 |
 | Status | draft |
@@ -104,7 +104,7 @@ The link rules, in one place:
   an absolute target, and such a link always lives outside any repository.
 
 What it does, per §11.4.228(D): detects platforms from their own config dirs/CLIs
-(DATA: `scripts/agent_extensions/platforms.tsv`), wires each of THREE INDEPENDENT
+(DATA: `scripts/agent_extensions/platforms.tsv`), wires each of FOUR INDEPENDENT
 mechanism axes from a single canonical source, verifies every write by re-reading
 it (§11.4.200), and reports `installed | already-present | relinked |
 would-install | would-relink | unsupported | detection-unsupported | delegated |
@@ -221,6 +221,54 @@ on every gate run rather than left implicit (§11.4.280).
 | SC-08 | FIXED: `record()` now increments `N_RELINKED` and no longer folds a relink into `N_INSTALLED`; the five counters are disjoint. `tests/extensions/test_relinked_counter.sh` (15 assertions) proves the counter moves on a forced relink and returns to 0 on a no-op; its paired mutation restores the pre-fix mapping and is killed by the counter's own case. |
 | SC-11 | DECIDED + RECORDED (see above). Removal is an operator action; the gate refuses to report a clean surface until it happens. |
 | SC-13 | REPORTED, not touched: `~/.config/opencode/service.json` holds a plaintext password, mode 0600, outside any repository; no git exposure found. Recommendation: move the value to a variable read by name (§11.4.10) and rotate it if it ever left the host. The value is deliberately not reproduced. |
+
+## The HOOKS axis — PreToolUse guard registration (§11.4.287, added 2026-12-05)
+
+The fourth axis, and the one that closes a MEASURED defect: six PreToolUse guards
+were shipped in `scripts/hooks/` and **registered nowhere**, so a real consumer
+(`/mnt/DATA1TB/projects/llm_catalog`) had no `.claude/settings.json` at all and
+`rm -rf "$HOME"` — the command §11.4.287's forensic anchor records as destroying
+a home directory — was unguarded there. §11.4.287 states the failure itself:
+*"The hook is shipped, not registered: it protects nothing until the operator
+registers it."*
+
+Two DATA files, like the other axes:
+
+| File | Declares |
+|---|---|
+| `scripts/agent_extensions/hooks.tsv` | per platform: the hook MECHANISM and a verification verdict — `SUPPORTED` (verified here, invocation path exercised by tests), `UNVERIFIED` (vendor-documented, never exercised here → **not wired**), `UNSUPPORTED` (no settings-hook mechanism; the row says what the platform has instead) |
+| `scripts/agent_extensions/guard_hooks.tsv` | per guard: script, interpreter, matcher, default on/off, and the **probe the registered command must refuse** |
+
+Measured per-platform verdicts (2026-12-05):
+
+| Platform | Mechanism | Verdict |
+|---|---|---|
+| Claude Code | `hooks.PreToolUse` in `.claude/settings.json` | SUPPORTED |
+| Pi | TypeScript extension (`pi.on("tool_call")`) | UNSUPPORTED — no settings key exists |
+| OpenCode / Kilo | JS plugin (`tool.execute.before`) | UNSUPPORTED — a module, not a hook entry |
+| Gemini / Qwen | `BeforeTool` in settings | UNVERIFIED — documented, never exercised here; not wired |
+| Codex / Crush / Aider / Cursor | none | UNSUPPORTED |
+
+Registered by default: `guard-destructive-paths.py` (matcher
+`Bash|Write|Edit|MultiEdit`, probe `rm -rf "$HOME"`) and
+`guard-forbidden-commands.sh` (matcher `Bash`, probe `git push --force origin
+main`). The four registry-dependent guards are declared but carry no probe, so
+`--guards all` still refuses them: a guard whose refusal cannot be observed is
+config that looks like protection and provides none.
+
+**Registration is verified, not asserted.** After the merge the installer runs the
+registered command as the platform would (payload on stdin, `CLAUDE_PROJECT_DIR`
+set), requires exit 2 **with the guard's own reason**, then requires a benign
+command to exit 0 (§11.4.201(1)). A bare exit 2 is rejected because
+`python3: can't open file` also exits 2. Merge tool:
+`scripts/agent_extensions/agent_ext_hooks_config.py` (keyed by marker, idempotent,
+preserves and re-verifies every foreign hook).
+
+Evidence: `tests/extensions/test_guard_hooks_registration.sh` (40 assertions:
+created → blocked probe with reason → benign allowed → byte-identical re-run →
+operator merge preserved → invalid JSON refused → rollback) and
+`tests/extensions/test_guard_hooks_registration_mutation.sh` (7 mutants, 7
+killed). Guide: [guard-hook registration](../guides/guard_hook_registration.md).
 
 ## Per-platform compatibility matrix
 

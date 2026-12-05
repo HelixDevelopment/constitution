@@ -15,8 +15,11 @@
 #        The detection table is DATA: scripts/agent_extensions/platforms.tsv.
 #        Three INDEPENDENT mechanism axes are wired per platform, because a
 #        platform can support any subset: SKILLS (a SKILL.md directory), MCP
-#        CONFIG (a server entry in the platform's own config file) and
-#        INSTRUCTIONS (a marked block in the platform's instruction file).
+#        CONFIG (a server entry in the platform's own config file),
+#        INSTRUCTIONS (a marked block in the platform's instruction file) and
+#        HOOKS (a PreToolUse guard entry in the platform's settings file).
+#        Every axis is DATA-driven: platforms.tsv, extensions.tsv, hooks.tsv
+#        and guard_hooks.tsv.
 #     2. PLAN a link per (extension × detected platform) from a SINGLE canonical
 #        source in this repository — a SYMLINK by reference, never a divergent
 #        copy (§11.4.228(B)(2) / §11.4.28 / §11.4.177).
@@ -26,12 +29,22 @@
 #        carries SKILL.md. A link that does not verify is reported FAILED — the
 #        installer never reports a success it did not observe.
 #
-#   It never writes into a platform CONFIG FILE. It only creates/updates SYMLINKS
-#   inside extension directories, and it REFUSES to replace a real directory or
-#   file that it did not create. Config-file seams (Claude Code's plugin
-#   marketplace install, OpenCode's plugin entry, the MCP registrations) stay
-#   with their existing owners and are reported here as delegated, never
-#   duplicated (§11.4.177 extend-don't-reimplement).
+#   It creates/updates SYMLINKS inside extension directories, and it REFUSES to
+#   replace a real directory or file that it did not create. Config-file seams
+#   are DELEGATED to their existing single owner and never duplicated
+#   (§11.4.177 extend-don't-reimplement): Claude Code's plugin marketplace, the
+#   MCP registrations (agent_ext_mcp_config.py) and — the hooks axis — the
+#   PreToolUse guard entries, merged by agent_ext_hooks_config.py.
+#
+#   THE HOOKS AXIS is the fix for a MEASURED defect (§11.4.287): this repository
+#   SHIPPED six PreToolUse guards (destructive-path, forbidden-command, …) and
+#   registered them NOWHERE, so a consumer with no settings file had zero
+#   protection. wire_hooks() registers them for every platform whose hook
+#   mechanism this repository has VERIFIED (hooks.tsv carries the verdict per
+#   platform: SUPPORTED / UNVERIFIED / UNSUPPORTED) and, before reporting
+#   success, RUNS the registered command with a probe payload and observes the
+#   refusal. A guard whose block cannot be observed is reported `unsupported`
+#   with the reason — never written as a block that looks like protection.
 #
 # ── Usage ────────────────────────────────────────────────────────────────────
 #   bash scripts/agent_extensions/install_agent_extensions.sh [OPTIONS]
@@ -47,7 +60,14 @@
 #     --dry-run            plan and report; write nothing
 #     --no-mcp             skip the MCP axis (register no server)
 #     --no-instructions    skip the instruction axis (append no marked block)
-#     --only AXES          comma list of axes to wire: skills,mcp,instructions
+#     --no-hooks           skip the HOOKS axis (register no PreToolUse guard)
+#     --guards WHICH       which guards the hooks axis registers: `default`
+#                          (guard_hooks.tsv rows marked `on`; the default),
+#                          `all` (every declared guard), `none`, or a comma list
+#                          of guard ids. A guard with no verification probe in
+#                          guard_hooks.tsv is REFUSED with that reason even
+#                          under `all` — an unobservable block is not written.
+#     --only AXES          comma list of axes to wire: skills,mcp,instructions,hooks
 #     --off                do nothing at all (exit 0). Also via
 #                          HELIX_AGENT_EXTENSIONS=off — the setup/post-update
 #                          opt-out
@@ -78,6 +98,15 @@
 #   scripts/agent_extensions/extensions.tsv  per-extension compatibility
 #                                            declaration
 #                                            (override: HELIX_AGENT_EXTENSIONS_FILE)
+#   scripts/agent_extensions/hooks.tsv       per-platform HOOK mechanism + its
+#                                            verification verdict
+#                                            (override: HELIX_AGENT_HOOKS_FILE)
+#   scripts/agent_extensions/guard_hooks.tsv WHICH guards to register, with the
+#                                            probe each one must refuse
+#                                            (override: HELIX_GUARD_HOOKS_FILE)
+#   scripts/agent_extensions/agent_ext_hooks_config.py  the hook-entry merge
+#                                            helper (the single owner of the
+#                                            hooks.<event> entries it writes)
 #   scripts/agent_extensions/agent_ext_mcp_config.py  the MCP merge helper
 #   scripts/codegraph/codegraph_mcp_serve.sh the read-only MCP server the entries
 #                                            launch (never `codegraph serve` raw)
@@ -158,6 +187,8 @@ SELF_DIR=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P) || exit 2
 REPO_DIR=$(cd -- "$SELF_DIR/../.." && pwd -P) || exit 2
 PLATFORMS_FILE=${HELIX_AGENT_PLATFORMS_FILE:-$SELF_DIR/platforms.tsv}
 EXTENSIONS_FILE=${HELIX_AGENT_EXTENSIONS_FILE:-$SELF_DIR/extensions.tsv}
+HOOKS_FILE=${HELIX_AGENT_HOOKS_FILE:-$SELF_DIR/hooks.tsv}
+GUARD_HOOKS_FILE=${HELIX_GUARD_HOOKS_FILE:-$SELF_DIR/guard_hooks.tsv}
 
 # The ONE relative-link mechanism (§11.4.251: reuse, never a second copy of
 # the relative-path rule). Sourced from the constitution root so this script
@@ -183,7 +214,8 @@ CONSENT=0
 PLATFORMS_FILTER=auto
 ONLY_EXT=""
 FIXTURE_MODE=0
-AXES=skills,mcp,instructions
+GUARDS_SELECT=default
+AXES=skills,mcp,instructions,hooks
 
 usage() { sed -n '2,80p' "$0" | sed 's/^# \{0,1\}//'; }
 
@@ -198,6 +230,8 @@ while [ $# -gt 0 ]; do
         --dry-run)      MODE=dry-run; shift ;;
         --no-mcp)       AXES=${AXES//mcp/}; shift ;;
         --no-instructions) AXES=${AXES//instructions/}; shift ;;
+        --no-hooks)     AXES=${AXES//hooks/}; shift ;;
+        --guards)       GUARDS_SELECT=${2:-}; [ -n "$GUARDS_SELECT" ] || die_usage "--guards needs a value"; shift 2 ;;
         --only)         AXES=${2:-}; [ -n "$AXES" ] || die_usage "--only needs a value"; shift 2 ;;
         --off)          OFF=1; shift ;;
         --list)         LIST_ONLY=1; shift ;;
@@ -220,6 +254,10 @@ esac
 [ -n "$HOME_DIR" ] || die_usage "cannot determine the home directory (\$HOME is empty; pass --home DIR)"
 [ -r "$PLATFORMS_FILE" ] || die_usage "platform table not readable: $PLATFORMS_FILE"
 [ -r "$EXTENSIONS_FILE" ] || die_usage "extension declaration not readable: $EXTENSIONS_FILE"
+case ",${AXES}," in *",hooks,"*)
+    [ -r "$HOOKS_FILE" ] || die_usage "hook mechanism table not readable: $HOOKS_FILE"
+    [ -r "$GUARD_HOOKS_FILE" ] || die_usage "guard hook declaration not readable: $GUARD_HOOKS_FILE"
+esac
 
 if [ "$OFF" -eq 1 ]; then
     if [ "$JSON" -eq 1 ]; then
@@ -366,7 +404,7 @@ ae_contained_in_project() {
 #                                               would be silently ignored.
 link_one() {
     local kind=$1 pid=$2 ext=$3 src=$4 base=$5 declared=$6
-    local name=$ext target cur want wrc err
+    local name=$ext target cur want wrc
     case "$kind" in
         pi-extension) name=$(basename -- "$src") ;;
     esac
@@ -603,6 +641,169 @@ wire_instructions() { # wire_instructions <platform-index>
     fi
 }
 
+# ── axis C2: PreToolUse GUARD registration (§11.4.287) ──────────────────────
+# The defect this axis closes, measured 2026-12: six guards SHIPPED, none
+# registered, so a consumer with no settings file had ZERO protection — and
+# §11.4.287's own forensic anchor is a real `rm -rf "$HOME"` that destroyed a
+# home directory. Registration is a CLAIM, so the axis never reports one it did
+# not observe: after the merge it RUNS the registered command with a probe
+# payload and requires the refusal (exit 2) and the benign counterpart (exit 0).
+HOOKS_HELPER="$SELF_DIR/agent_ext_hooks_config.py"
+
+# The registered command. In PROJECT scope the constitution usually lives
+# INSIDE the project (a submodule), so the command is written with the
+# platform's own $CLAUDE_PROJECT_DIR indirection and keeps working at any
+# checkout path (§11.4.111 / the same rule install_label_sync.sh applies).
+# USER scope is shared by every project, so only an absolute path can work there.
+guard_command() { # guard_command <interpreter> <repo-relative-script>
+    local interp=$1 rel=$2 abs="$REPO_DIR/$2"
+    case "$interp" in
+        python3) local runner='python3' ;;
+        bash)    local runner='bash' ;;
+        *) printf '%s' "" ; return 0 ;;
+    esac
+    if [ "$SCOPE" = project ]; then
+        case "$REPO_DIR" in
+            "$PROJECT_ROOT"/*)
+                printf '%s "$CLAUDE_PROJECT_DIR/%s"' "$runner" "${REPO_DIR#"$PROJECT_ROOT"/}/$rel"
+                return 0 ;;
+        esac
+    fi
+    printf '%s "%s"' "$runner" "$abs"
+}
+
+# probe <command-with-portable-prefix> <tool> <text> — run a registered command
+# the way the platform runs it and print "<rc><TAB><first stderr line>".
+guard_probe() { # guard_probe <command> <tool> <text>
+    local cmd=$1 tool=$2 text=$3 payload out rc
+    cmd=${cmd//\$CLAUDE_PROJECT_DIR/$PROJECT_ROOT}
+    # shellcheck disable=SC2016  # the -c script is single-quoted on purpose: its
+    # sys.argv references must reach python unexpanded by this shell.
+    payload=$(python3 -c 'import json,sys
+print(json.dumps({"tool_name": sys.argv[1], "tool_input": ({"command": sys.argv[2]} if sys.argv[1] == "Bash" else {"file_path": "probe.sh", "content": sys.argv[2]}), "cwd": sys.argv[3]}))' "$tool" "$text" "$PROJECT_ROOT" 2>/dev/null) || { printf '99\tprobe payload could not be built'; return 0; }
+    out=$(printf '%s' "$payload" | eval "$cmd" 2>&1 >/dev/null); rc=$?
+    printf '%s\t%s' "$rc" "$(printf '%s' "$out" | head -1 | cut -c1-240)"
+}
+
+# Selected guards: `default` = the rows marked `on`; `all` = every row; `none` =
+# none; otherwise a comma list of ids. A row with no probe is refused below.
+guard_selected() { # guard_selected <guard-id> <default-column>
+    case "$GUARDS_SELECT" in
+        none) return 1 ;;
+        all)  return 0 ;;
+        default) [ "$2" = on ] && return 0; return 1 ;;
+        *) case ",${GUARDS_SELECT//[[:space:]]/}," in *",$1,"*) return 0 ;; esac; return 1 ;;
+    esac
+}
+
+wire_hooks() { # wire_hooks <platform-index>
+    local i=$1 pid=${P_IDS[$1]} mech="" pcfg="" ucfg="" hstatus="" hev="" found=0
+    local j gid gscript ginterp gmatcher gev gdefault gtool gblock greason rel path
+    local out status detail cmd probe rc why
+
+    for j in "${!H_IDS[@]}"; do
+        if [ "${H_IDS[$j]}" = "$pid" ]; then
+            found=1
+            mech=${H_MECH[$j]}; pcfg=${H_PCFG[$j]}; ucfg=${H_UCFG[$j]}
+            hstatus=${H_STATUS[$j]}; hev=${H_EVID[$j]}
+        fi
+    done
+    if [ "$found" -eq 0 ]; then
+        record "$pid" hook-mechanism unsupported "no row for $pid in $HOOKS_FILE — the hook mechanism is unmeasured, so nothing is registered (§11.4.6)"
+        return 0
+    fi
+    if [ "$hstatus" = UNSUPPORTED ] || [ "$mech" != settings-hooks-json ]; then
+        record "$pid" hook-mechanism unsupported "$mech: $hev"
+        return 0
+    fi
+    if [ "$hstatus" = UNVERIFIED ]; then
+        record "$pid" hook-mechanism unsupported "settings hooks UNVERIFIED in this repository ($hev) — no entry written, because a block we cannot prove fires reports protection it does not provide (§11.4.6/§11.4.280)"
+        return 0
+    fi
+    rel=$pcfg; [ "$SCOPE" = user ] && rel=$ucfg
+    if [ "$rel" = "-" ] || [ -z "$rel" ]; then
+        record "$pid" hook-mechanism unsupported "no $SCOPE-scope hook settings file for $pid"
+        return 0
+    fi
+    if [ ! -f "$HOOKS_HELPER" ]; then
+        record "$pid" hook-mechanism failed "hook merge helper missing: $HOOKS_HELPER"
+        return 0
+    fi
+    if ! command -v python3 >/dev/null 2>&1; then
+        record "$pid" hook-mechanism unsupported "python3 absent: the hook merge cannot run (no invented JSON)"
+        return 0
+    fi
+    path=$(scope_path "$rel" "$SCOPE")
+    hook_args=()
+    [ "$MODE" = dry-run ] && hook_args+=(--dry-run)
+
+    for j in "${!G_IDS[@]}"; do
+        gid=${G_IDS[$j]}; gscript=${G_SCRIPT[$j]}; ginterp=${G_INTERP[$j]}
+        gmatcher=${G_MATCHER[$j]}; gev=${G_EVENT[$j]}; gdefault=${G_DEFAULT[$j]}
+        gtool=${G_TOOL[$j]}; gblock=${G_BLOCK[$j]}; greason=${G_REASON[$j]}
+        guard_selected "$gid" "$gdefault" || continue
+        if [ ! -f "$REPO_DIR/$gscript" ]; then
+            record "$pid" "guard-$gid" failed "guard script missing: $gscript"
+            continue
+        fi
+        if [ "$gblock" = "-" ] || [ -z "$gblock" ] || [ "$gtool" = "-" ]; then
+            record "$pid" "guard-$gid" unsupported "no verification probe declared in $GUARD_HOOKS_FILE — not registered: an unobservable block looks like protection and provides none (§11.4.287/§11.4.6). $greason"
+            continue
+        fi
+        cmd=$(guard_command "$ginterp" "$gscript")
+        if [ -z "$cmd" ]; then
+            record "$pid" "guard-$gid" unsupported "unknown interpreter '$ginterp' — cannot build a runnable command"
+            continue
+        fi
+        out=$(python3 "$HOOKS_HELPER" --file "$path" --event "$gev" --matcher "$gmatcher" \
+            --command "$cmd" --marker "$(basename -- "$gscript")" "${hook_args[@]}" 2>&1) || true
+        status=$(printf '%s\n' "$out" | awk -F'\t' '$1=="STATUS"{print $2; exit}')
+        detail=$(printf '%s\n' "$out" | awk -F'\t' '$1=="STATUS"{print $3; exit}')
+        case "$status" in
+            created)       status=installed ;;
+            updated)       status=relinked ;;
+            unchanged)     status=already-present ;;
+            would-created) status=would-install ;;
+            would-updated) status=would-relink ;;
+            skip)          status=unsupported ;;
+            installed|already-present|relinked|would-install|would-relink|absent|unsupported) : ;;
+            invalid|conflict|failed|"")
+                record "$pid" "guard-$gid" failed "${detail:-no STATUS line from the hook merge helper: $(printf '%s' "$out" | head -c 300)}"
+                continue ;;
+            *)
+                record "$pid" "guard-$gid" failed "unexpected hook merge status '$status': $detail"
+                continue ;;
+        esac
+
+        # VERIFY THE INVOCATION PATH (§11.4.200/§11.4.287): run the exact command
+        # the platform will run, once with a text the guard must REFUSE and once
+        # with a benign text it must ALLOW (§11.4.201(1) false-positive guard).
+        # A refusal we cannot observe is reported, never assumed.
+        if [ "$MODE" = dry-run ] || [ "$status" = absent ] || [ "$status" = unsupported ]; then
+            record "$pid" "guard-$gid" "$status" "$detail"
+            continue
+        fi
+        probe=$(guard_probe "$cmd" "$gtool" "$gblock")
+        rc=${probe%%$'\t'*}; why=${probe#*$'\t'}
+        if [ "$rc" != 2 ]; then
+            record "$pid" "guard-$gid" failed "the entry was written but the registered command did NOT block the probe (rc=$rc, expected 2) — NOT protection: ${why:-no output}"
+            continue
+        fi
+        local benign_out benign_rc
+        if [ "$gtool" = Bash ]; then
+            benign_out=$(guard_probe "$cmd" Bash 'ls -la')
+        else
+            benign_out=$(guard_probe "$cmd" "$gtool" '# a benign note')
+        fi
+        benign_rc=${benign_out%%$'\t'*}
+        if [ "$benign_rc" != 0 ]; then
+            record "$pid" "guard-$gid" failed "the registered guard REFUSED a benign $gtool call (rc=$benign_rc, expected 0) — a false-positive refusal blocks real work (§11.4.201(1)): ${benign_out#*$'\t'}"
+            continue
+        fi
+        record "$pid" "guard-$gid" "$status" "$detail; probe: $gtool refused with rc=2 (${why:-blocked}), benign call allowed with rc=0"
+    done
+}
+
 # ── detection table ─────────────────────────────────────────────────────────
 # Read into parallel arrays so --list and the wiring pass share one measurement.
 P_IDS=(); P_CLI=(); P_DIRS=(); P_MECH=(); P_PSK=(); P_USK=(); P_PEXT=(); P_UEXT=(); P_EV=()
@@ -615,6 +816,30 @@ while IFS=$'\t' read -r _id _cli _dirs _mech _psk _usk _pext _uext _ev _pmcp _um
     P_INSTR+=("${_instr:--}"); P_PLUGIN+=("${_plugin:--}")
 done < "$PLATFORMS_FILE"
 [ "${#P_IDS[@]}" -gt 0 ] || die_usage "no platform rows in $PLATFORMS_FILE"
+
+# The hook mechanism per platform (+ its verification verdict) and the guards to
+# register with the probe each one must refuse. Read once, used by wire_hooks.
+H_IDS=(); H_MECH=(); H_PCFG=(); H_UCFG=(); H_EVENT=(); H_STATUS=(); H_EVID=()
+if [ -r "$HOOKS_FILE" ]; then
+    while IFS=$'\t' read -r _hid _hmech _hpcfg _hucfg _hevent _hstatus _hevid; do
+        case "$_hid" in ''|'#'*) continue ;; esac
+        H_IDS+=("$_hid"); H_MECH+=("${_hmech:--}"); H_PCFG+=("${_hpcfg:--}")
+        H_UCFG+=("${_hucfg:--}"); H_EVENT+=("${_hevent:-PreToolUse}")
+        H_STATUS+=("${_hstatus:-UNSUPPORTED}"); H_EVID+=("${_hevid:-no evidence recorded}")
+    done < "$HOOKS_FILE"
+fi
+
+G_IDS=(); G_SCRIPT=(); G_INTERP=(); G_MATCHER=(); G_EVENT=(); G_DEFAULT=()
+G_TOOL=(); G_BLOCK=(); G_REASON=()
+if [ -r "$GUARD_HOOKS_FILE" ]; then
+    while IFS=$'\t' read -r _gid _gscript _ginterp _gmatcher _gevent _gdefault _gtool _gblock _greason; do
+        case "$_gid" in ''|'#'*) continue ;; esac
+        G_IDS+=("$_gid"); G_SCRIPT+=("$_gscript"); G_INTERP+=("${_ginterp:-bash}")
+        G_MATCHER+=("${_gmatcher:-*}"); G_EVENT+=("${_gevent:-PreToolUse}")
+        G_DEFAULT+=("${_gdefault:-off}"); G_TOOL+=("${_gtool:--}")
+        G_BLOCK+=("${_gblock:--}"); G_REASON+=("${_greason:-}")
+    done < "$GUARD_HOOKS_FILE"
+fi
 
 # detect_one <index> — sets DETECTED (0/1) and DETECT_HOW.
 DETECTED=0; DETECT_HOW=""
@@ -826,6 +1051,7 @@ for i in "${!P_IDS[@]}"; do
 
     if has_axis mcp; then wire_mcp "$i"; fi
     if has_axis instructions; then wire_instructions "$i"; fi
+    if has_axis hooks; then wire_hooks "$i"; fi
     if [ "${P_PLUGIN[$i]}" != "-" ] && [ -n "${P_PLUGIN[$i]}" ]; then
         record "$pid" plugin delegated "${P_PLUGIN[$i]} — the platform's own plugin seam owns this; never reimplemented here (§11.4.177)"
     fi

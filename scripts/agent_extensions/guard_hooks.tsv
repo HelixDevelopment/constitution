@@ -1,0 +1,53 @@
+# scripts/agent_extensions/guard_hooks.tsv — WHICH PreToolUse guards this
+# repository registers, with which matcher, and the probe that PROVES the
+# registered command actually blocks (§11.4.287, §11.4.201, §11.4.6).
+#
+# ── Why this file exists ────────────────────────────────────────────────────
+#   scripts/hooks/ ships six guards and nothing registered any of them (measured
+#   2026-12; see hooks.tsv for the consumer that had no settings file at all).
+#   Registration is only half the fix: a block written into a settings file is a
+#   CLAIM that a command protects something. This file attaches to every guard
+#   the exact text its registered command MUST block, so wire_hooks() can run the
+#   command and observe the refusal instead of believing the config (§11.4.200
+#   verify-after-write applied to a hook, §11.4.5 captured evidence).
+#
+#   A guard with no probe is NOT registered by default. That is deliberate: a
+#   guard we cannot prove fires is config that LOOKS like protection and
+#   provides none, which is the §11.4.287 failure mode itself. The table says so
+#   per row rather than silently skipping.
+#
+# ── Schema (TAB separated, one row per guard; `#` = comment) ────────────────
+#   1  guard_id        stable id used in the installer's report
+#   2  script          repository-relative path of the guard
+#   3  interpreter     python3 | bash — how the registered command runs it
+#   4  matcher         the platform's tool-name matcher for the entry
+#   5  event           hook event key (PreToolUse)
+#   6  default         on  = registered unless the caller narrows the set
+#                      off = available, never registered by default
+#   7  verify_tool     Bash | Write — the tool the probe payload uses
+#   8  verify_block    text that the registered command MUST refuse (exit 2);
+#                      `-` = NO safe probe exists, so the guard is not registered
+#                      (the installer reports it `unsupported` with that reason)
+#   9  reason          why the default is what it is, and what the probe proves
+#
+# ── Adding a guard ─────────────────────────────────────────────────────────
+#   Add a row with a probe that (a) is inert if a broken registration lets it
+#   through — a Bash probe must never be able to DO the destructive thing it
+#   names, and a Write probe only creates a file inside a temp fixture — and
+#   (b) is refused by the guard for a reason the installer can print. Then the
+#   guard becomes registerable; tests/extensions/test_guard_hooks_registration.sh
+#   asserts every `on` row blocks its probe and allows the benign counterpart.
+#
+# ── Cross-references ────────────────────────────────────────────────────────
+#   hooks.tsv (per-platform mechanism), install_agent_extensions.sh (wire_hooks),
+#   agent_ext_hooks_config.py (the merge writer),
+#   docs/guides/guard_hook_registration.md, §11.4.287, §11.4.280, §11.4.201(1).
+# Classification: universal (§11.4.17).
+#
+# guard_id	script	interpreter	matcher	event	default	verify_tool	verify_block	reason
+destructive-paths	scripts/hooks/guard-destructive-paths.py	python3	Bash|Write|Edit|MultiEdit	PreToolUse	on	Bash	rm -rf "$HOME"	§11.4.287's headline guard: its forensic anchor is a real rm -rf "$HOME" that destroyed a home directory. The probe is the incident's own command; the guard only SCANS text, so running it as a probe cannot delete anything. Scanned over Bash commands and script CONTENT (Write/Edit/MultiEdit), which is why the matcher covers all four tools.
+forbidden-commands	scripts/hooks/guard-forbidden-commands.sh	bash	Bash	PreToolUse	on	Bash	git push --force origin main	Enforces the constitution's hard prohibitions at the tool boundary (force-push §11.4.113 without per-session authorization, --no-verify, rm of protected roots). The probe is a force-push STRING the guard refuses; nothing is executed.
+work-track-binding	scripts/hooks/guard-work-track-binding.sh	bash	Bash|Agent|Task	PreToolUse	off	-	-	Blocks a commit or a dispatch whose file scope belongs to a DIFFERENT logic group (§11.4.191). Correctness depends on the consumer's group registry: with no registry it cannot decide, and a probe that cannot be answered in a bare consumer would register a guard whose behaviour on the first real commit is unknown. Opt in (--guards all) where the registry exists; a probe row is the tracked follow-up.
+branch-consistency	scripts/hooks/guard-branch-consistency.sh	bash	Bash	PreToolUse	off	-	-	Blocks a feature-branch CREATE whose name differs from the project's canonical branch map (§11.4.181). Needs the consumer's branch map; same reasoning as work-track-binding.
+evidence-store-write	scripts/hooks/guard-evidence-store-write.sh	bash	Write|Edit|MultiEdit	PreToolUse	off	-	-	Guards the critical-blocker evidence store (GESW_REGISTRY, default docs/requests/critical_blockers.jsonl). With the store absent it has nothing to protect, so a probe in a bare consumer would prove nothing; opt in where the store exists.
+track-branch-label	scripts/hooks/guard-track-branch-label.sh	bash	Agent|Task	PreToolUse	off	-	-	Validates the §11.4.182 track/branch label on every dispatch. Needs the label bus (labelctl) and the project's track map; opt in on hosts that run the multitrack ruler.

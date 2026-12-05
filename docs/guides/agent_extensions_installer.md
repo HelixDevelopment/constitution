@@ -2,9 +2,7 @@
 
 | Field | Value |
 |---|---|
-| --- | --- |
-| Revision | 4 |
-| Revision | 3 |
+| Revision | 5 |
 | Created | 2026-12-04 |
 | Last modified | 2026-12-05 |
 | Status | active |
@@ -51,7 +49,17 @@ bash scripts/agent_extensions/install_agent_extensions.sh --scope user --non-int
 # 5. Opt out
 bash scripts/agent_extensions/install_agent_extensions.sh --off
 HELIX_AGENT_EXTENSIONS=off bash scripts/agent_extensions/install_agent_extensions.sh
+
+# 6. Guards only, with a narrower guard set
+bash scripts/agent_extensions/install_agent_extensions.sh --only hooks --non-interactive \
+     --project-root /path/to/project
+bash scripts/agent_extensions/install_agent_extensions.sh --guards destructive-paths --non-interactive \
+     --project-root /path/to/project
 ```
+
+Axes: `skills,mcp,instructions,hooks` (`--no-mcp`, `--no-instructions`,
+`--no-hooks`, or `--only <list>` to narrow). `--guards default|all|none|<ids>`
+selects which PreToolUse guards the hooks axis registers.
 
 It also runs automatically:
 
@@ -172,19 +180,19 @@ recursive remover; §11.4.287 class). Say so and it becomes a tracked item.
 
 ## Per-platform wiring (measured 2026-12-05)
 
-Three INDEPENDENT axes are wired per detected platform, because a platform
+Four INDEPENDENT axes are wired per detected platform, because a platform
 supports any subset of them. Collapsing them into one "mechanism" verdict is what
 previously reported five installed agents as unwireable.
-| Platform | skills → | MCP config ← | instructions |
-| --- | --- | --- | --- |
-| pi | `.pi/skills`, `~/.pi/agent/skills` | `.pi/mcp.json`, `~/.pi/agent/mcp.json` (json) | `AGENTS.md` |
-| claude | `.claude/skills`, `~/.claude/skills` | `.mcp.json` (json); **user scope delegated** to `claude mcp add --scope user` | `CLAUDE.md` |
-| opencode | `.opencode/skills`, `~/.opencode/skills` | `opencode.json`, `~/.config/opencode/opencode.json` (jsonc) | `AGENTS.md` |
-| kilo | `.agents/skills` | `~/.config/kilo/kilo.jsonc` (jsonc) | `AGENTS.md` |
-| kimi | `.agents/skills`, `~/.kimi-code/skills` | `~/.kimi-code/config.toml` (toml) | `AGENTS.md` |
-| codex | `.agents/skills`, `~/.codex/skills` | `~/.codex/config.toml` (toml) | `AGENTS.md` |
-| qwen | `.agents/skills` | `~/.qwen/settings.json` (json) | `AGENTS.md` |
-| gemini | — (skills axis UNPROBED, binary absent) | `~/.gemini/settings.json` (json) | `GEMINI.md` |
+| Platform | skills → | MCP config ← | instructions | PreToolUse hooks |
+| --- | --- | --- | --- | --- |
+| pi | `.pi/skills`, `~/.pi/agent/skills` | `.pi/mcp.json`, `~/.pi/agent/mcp.json` (json) | `AGENTS.md` | UNSUPPORTED (TypeScript extension only) |
+| claude | `.claude/skills`, `~/.claude/skills` | `.mcp.json` (json); **user scope delegated** to `claude mcp add --scope user` | `CLAUDE.md` | **SUPPORTED** — `.claude/settings.json` / `~/.claude/settings.json` |
+| opencode | `.opencode/skills`, `~/.opencode/skills` | `opencode.json`, `~/.config/opencode/opencode.json` (jsonc) | `AGENTS.md` | UNSUPPORTED (JS plugin module) |
+| kilo | `.agents/skills` | `~/.config/kilo/kilo.jsonc` (jsonc) | `AGENTS.md` | UNSUPPORTED (JS plugin module) |
+| kimi | `.agents/skills`, `~/.kimi-code/skills` | `~/.kimi-code/config.toml` (toml) | `AGENTS.md` | UNSUPPORTED |
+| codex | `.agents/skills`, `~/.codex/skills` | `~/.codex/config.toml` (toml) | `AGENTS.md` | UNSUPPORTED |
+| qwen | `.agents/skills` | `~/.qwen/settings.json` (json) | `AGENTS.md` | UNVERIFIED (documented `BeforeTool`, never exercised here → not wired) |
+| gemini | — (skills axis UNPROBED, binary absent) | `~/.gemini/settings.json` (json) | `GEMINI.md` | UNVERIFIED (same) |
 `.agents/skills` is the cross-agent Agent Skills location: pi's own
 `docs/skills.md` names it, and `qwen skills list` was run on this host and
 resolved all 954 skills from it.
