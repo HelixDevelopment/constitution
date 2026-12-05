@@ -1551,8 +1551,7 @@ def err(msg):
 class GovLineError(Exception):
     """A governance-file line that holds a LINE_BREAKERS character (other than the CR of a CRLF line end)."""
     def __init__(self, path, n, c):
-        Exception.__init__(self, "%s line %d holds the character %s, which a governance file may not hold (a "
-                           "reader that splits on it would see another line than git shows)" % (path, n, char_name(c)))
+        Exception.__init__(self, f"{path} line {n} holds the character {char_name(c)}, which a governance file may not hold (a reader that splits on it would see another line than git shows)")
 
 
 def gov_lines(path):
@@ -1758,7 +1757,7 @@ def rm_tree(path, scratch):
     p = subprocess.run(["bash", "-c", '. "$1" || exit 2; safe_rm_rf "$2"', "_", SAFE_RM, real], env=env,
                        stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
     if p.returncode != 0:
-        err("WARN: could not remove %s (safe_rm_rf rc=%d): %s" % (real, p.returncode, p.stderr.decode(errors="replace").strip()))
+        err(f'WARN: could not remove {real} (safe_rm_rf rc={p.returncode}): {p.stderr.decode(errors="replace").strip()}')
 
 
 # ----------------------------------------------------------------------------- manifest
@@ -1877,7 +1876,7 @@ def generate(root, existing):
         heavy = [x for x in rows.values() if x[2] == "member" and x[5] == r and x[3] == "heavy"]
         if heavy:
             rows[r][4] = "runall-members"
-            rows[r][6] = "auto: invokes %d heavy member(s)" % len(heavy)
+            rows[r][6] = f"auto: invokes {len(heavy)} heavy member(s)"
     for m in sorted(set(mm for mm in (go_module(root, g) for g in gofiles) if mm is not None)):
         # a *_test.go outside every module gives None and no row; the old `"?" + path` marker also dropped a real
         # module whose directory name starts with `?` (CON-030 round 3 class)
@@ -1901,9 +1900,9 @@ def read_manifest(path):
             continue
         cols = line.split("\t")
         if len(cols) != 7:
-            raise Fatal(3, "manifest line %d: want 7 TAB columns, got %d" % (n, len(cols)))
+            raise Fatal(3, f"manifest line {n}: want 7 TAB columns, got {len(cols)}")
         if cols[0] in seen:
-            raise Fatal(3, "manifest line %d: duplicate path %s" % (n, cols[0]))
+            raise Fatal(3, f"manifest line {n}: duplicate path {cols[0]}")
         seen.add(cols[0])
         rows.append(cols)
     return rows
@@ -1914,7 +1913,7 @@ def census_line(rows):
     for r in rows:
         k = f"{r[1]}/{r[2]}"
         cls_counts[k] = cls_counts.get(k, 0) + 1
-    return "census: " + " ".join("%s=%d" % (k, cls_counts[k]) for k in sorted(cls_counts)) + " total=%d" % len(rows)
+    return "census: " + " ".join(f"{k}={cls_counts[k]}" for k in sorted(cls_counts)) + f" total={len(rows)}"
 
 
 def guide_block(rows):
@@ -1993,7 +1992,7 @@ def replace_lines(p, a, b, want):
         raw = fh.read().split(b"\n")
     eol = b"\r" if raw[a - 1].endswith(b"\r") else b""
     data = b"\n".join(raw[:a] + [w.encode("utf-8") + eol for w in want] + raw[b - 1:])
-    tmp = p + ".tmp.%d" % os.getpid()
+    tmp = p + f".tmp.{os.getpid()}"
     with open(tmp, "wb") as fh:  # io: write
         fh.write(data)
     os.chmod(tmp, mode)
@@ -2244,8 +2243,7 @@ def excl_check(lock_path, rows):
     lk = read_excl_lock(lock_path)
     if lk is None:
         if ex:
-            return ["excluded set (%d row(s)) is not accepted: %s is absent; review the rows and run "
-                    "--verify-manifest --accept-excluded-change <reviewer>" % (len(ex), lock_path)]
+            return [f"excluded set ({len(ex)} row(s)) is not accepted: {lock_path} is absent; review the rows and run --verify-manifest --accept-excluded-change <reviewer>"]
         return []
     body, last, acc = lk
     if os.path.islink(lock_path):
@@ -2283,9 +2281,8 @@ def excl_accept(root, lock_path, rows, who, roster_path):
     if mm and mm.group(5):
         prev = mm.group(5)
     ts, seth = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), excl_set_hash(body)
-    acc.append("# accepted %s accepted_by=%s set=%s rows=%d chain=%s" % (ts, who, seth, len(body),
-                                                                       acc_chain(prev, ts, who, seth, len(body))))
-    tmp = lock_path + ".tmp.%d" % os.getpid()
+    acc.append(f"# accepted {ts} accepted_by={who} set={seth} rows={len(body)} chain={acc_chain(prev, ts, who, seth, len(body))}")
+    tmp = lock_path + f".tmp.{os.getpid()}"
     with open(tmp, "w") as fh:  # io: write
         fh.write(f"# {EXCL_LOCK} -- reviewed set of excluded rows of the full-suite manifest (path TAB sha256-16 of the note).\n"
                  "# --verify-manifest refuses any difference; a reviewer accepts a change with\n"
@@ -2400,7 +2397,7 @@ def topology(root):
             gaps.append(f"submodule {shown(path)}: recorded commit {sha[:12]} is not in its object store")
     if p.returncode != 0:
         msg = p.stderr.decode(errors="replace").strip().splitlines()  # io: not-gov (git stderr)
-        gaps.append("git submodule status failed (rc %d): %s" % (p.returncode, msg[-1] if msg else ""))
+        gaps.append(f'git submodule status failed (rc {p.returncode}): {msg[-1] if msg else ""}')
     return layout, n, gaps
 
 
@@ -2427,7 +2424,7 @@ def tree_ident(root):
     dirty = [l for l in st.stdout.decode(errors="replace").splitlines() if l.strip()]  # io: not-gov (git status output)
     dirty += ["(in submodule) " + l for l in fe.stdout.decode(errors="replace").splitlines() if l.strip()]  # io: not-gov (git status output)
     if st.returncode != 0 or fe.returncode != 0 or head.returncode != 0:
-        dirty.append("git status failed (rc %d / %d): the tree state is unknown" % (st.returncode, fe.returncode))
+        dirty.append(f"git status failed (rc {st.returncode} / {fe.returncode}): the tree state is unknown")
         dh = "unknown"
     elif dirty:
         h = hashlib.sha256("\n".join(dirty).encode())
@@ -2547,7 +2544,7 @@ def ident_diff(a, b):
     fa = [(("head", p), v) for p, v in a.heads] + [(("status",), a.status), (("gen",), a.gen)]
     fb = [(("head", p), v) for p, v in b.heads] + [(("status",), b.status), (("gen",), b.gen)]
     if [k for k, _v in fa] != [k for k, _v in fb]:
-        return "the two identities list different fields (%d / %d)" % (len(fa), len(fb))
+        return f"the two identities list different fields ({len(fa)} / {len(fb)})"
     show = lambda v: "?" if v is None else v[:12]
     return ", ".join(f"{ident_label(k)} {show(va)} -> {show(vb)}"
                      for (k, va), (_k, vb) in zip(fa, fb) if va != vb or vb is None)
@@ -2574,7 +2571,7 @@ def discarded_members(root, rows, heavy_mode):
 
 
 def write_manifest(path, rows):
-    tmp = path + ".tmp.%d" % os.getpid()
+    tmp = path + f".tmp.{os.getpid()}"
     with open(tmp, "w") as fh:  # io: write
         fh.write(MANIFEST_HEADER)
         fh.writelines("\t".join(c.replace("\t", " ") for c in r) + "\n" for r in rows)
@@ -2949,7 +2946,7 @@ def judge(rc, timed_out, text, runner):
     if timed_out:
         return "TIMEOUT", "per_unit_timeout_reached", "runner-timer", None
     if rc < 0:
-        return "ERROR", "killed_by_signal_%d" % -rc, "exit-code", None
+        return "ERROR", f"killed_by_signal_{-rc}", "exit-code", None
     if rc == 0:
         return judge_exit0(text, runner)
     if rc == 77:
@@ -2957,12 +2954,12 @@ def judge(rc, timed_out, text, runner):
         r = re.search(r"reason[= ]([A-Za-z0-9_]+)", lines[-1]) if lines else None
         return "SKIP", (r.group(1) if r else "suite_reported_skip"), "exit-code", None
     if rc in (124, 137):
-        return "ERROR", "rc_%d_without_runner_timeout" % rc, "exit-code", None
+        return "ERROR", f"rc_{rc}_without_runner_timeout", "exit-code", None
     if rc >= 128:
-        return "ERROR", "killed_by_signal_%d" % (rc - 128), "exit-code", None
+        return "ERROR", f"killed_by_signal_{rc - 128}", "exit-code", None
     if rc in (126, 127):
-        return "ERROR", "exec_failed_rc_%d" % rc, "exit-code", None
-    return "FAIL", "rc_%d" % rc, "exit-code", None
+        return "ERROR", f"exec_failed_rc_{rc}", "exit-code", None
+    return "FAIL", f"rc_{rc}", "exit-code", None
 
 
 # ----------------------------------------------------------------------------- execution
@@ -2987,7 +2984,7 @@ def reap_token(token):
             if pid <= 1 or pid == os.getpid():
                 continue
             try:
-                with open("/proc/%d/environ" % pid, "rb") as fh:  # io: not-gov (/proc environ)
+                with open(f"/proc/{pid}/environ", "rb") as fh:  # io: not-gov (/proc environ)
                     env = fh.read()
             except OSError:
                 continue
@@ -3157,8 +3154,7 @@ def run_unit(u, tmo, log, scratch, extras, gomodcache, cap):
                 if len(tail) > TAIL_BYTES:
                     del tail[:-TAIL_BYTES]
             if overflow:
-                note = ("\n[full-suite runner: log capped at %d bytes; output beyond the cap was read and dropped]\n"
-                        % cap).encode()
+                note = (f"\n[full-suite runner: log capped at {cap} bytes; output beyond the cap was read and dropped]\n").encode()
                 fh.write(note)
                 h.update(note)
         rc = proc.wait()
@@ -3211,8 +3207,7 @@ class Results:
             data = fh.read()
         if data and not data.endswith(b"\n"):
             cut = data.rfind(b"\n") + 1
-            err("WARN: torn last line in %s dropped (%d bytes; an interrupted write left no complete record)"
-                % (path, len(data) - cut))
+            err(f"WARN: torn last line in {path} dropped ({len(data) - cut} bytes; an interrupted write left no complete record)")
             data = data[:cut]
             with open(path, "r+b") as fh:  # io: write
                 fh.truncate(cut)
@@ -3221,16 +3216,15 @@ class Results:
             try:
                 o = json.loads(raw.decode("utf-8"))
             except (ValueError, UnicodeDecodeError):
-                raise Fatal(2, "results integrity: %s line %d is not JSON" % (path, n + 1))
+                raise Fatal(2, f"results integrity: {path} line {n + 1} is not JSON")
             if not valid_record(o):
-                raise Fatal(2, "results integrity: %s line %d is not a valid %s record" % (path, n + 1, SCHEMA))
+                raise Fatal(2, f"results integrity: {path} line {n + 1} is not a valid {SCHEMA} record")
             want_prev = GENESIS if self.last is None else line_hash(self.last)
             if o["seq"] != n or o["prev"] != want_prev:
-                raise Fatal(2, "results integrity: %s line %d breaks the hash chain (seq %r, want %d)"
-                            % (path, n + 1, o["seq"], n))
+                raise Fatal(2, f'results integrity: {path} line {n + 1} breaks the hash chain (seq {o["seq"]!r}, want {n})')
             if o["log"]:
                 if o["log"] in logs:
-                    raise Fatal(2, "results integrity: %s line %d reuses log %s" % (path, n + 1, o["log"]))
+                    raise Fatal(2, f'results integrity: {path} line {n + 1} reuses log {o["log"]}')
                 logs.add(o["log"])
             self.recs.append(o)
             self.last = raw
@@ -3298,10 +3292,9 @@ def load_known(path):
             continue
         c = line.split("\t")
         if len(c) != 4 or not c[0] or not c[1] or not c[2]:
-            raise Fatal(2, "known-failures %s line %d: want 4 TAB columns path, signature, tracked_id, note (first three non-empty)"
-                        % (path, n))
+            raise Fatal(2, f"known-failures {path} line {n}: want 4 TAB columns path, signature, tracked_id, note (first three non-empty)")
         rows.append(c)
-    return rows, "%d open row(s)" % len(rows)
+    return rows, f"{len(rows)} open row(s)"
 
 
 TRACKED_RE = re.compile(r"\[tracked ([^\]\s]+)\]")
@@ -3366,9 +3359,9 @@ def check_known_open(known, db):
         else:
             out(f"open  {tid}  {p}  ({r[0]})")
     if stale:
-        out("RESULT: KNOWN-STALE (%d stale row(s) of %d)" % (stale, len(rows)))
+        out(f"RESULT: KNOWN-STALE ({stale} stale row(s) of {len(rows)})")
         return 1
-    out("RESULT: KNOWN-OPEN (%d row(s), every tracked item open)" % len(rows))
+    out(f"RESULT: KNOWN-OPEN ({len(rows)} row(s), every tracked item open)")
     return 0
 
 
@@ -3523,13 +3516,12 @@ def main(argv):
             # review r4 K12: a manifest without a census file would be reported as written while it is not complete
             for c in cprobs:
                 err("MANIFEST: " + c)
-            out("RESULT: MANIFEST-NOT-GENERATED (%d census problem(s); nothing was %s)"
-                % (len(cprobs), "written" if write else "printed"))
+            out(f'RESULT: MANIFEST-NOT-GENERATED ({len(cprobs)} census problem(s); nothing was {"written" if write else "printed"})')
             return 3
         if write:
             os.makedirs(os.path.dirname(manifest), exist_ok=True)
             write_manifest(manifest, rows)
-            out("wrote %s (%d rows)" % (manifest, len(rows)))
+            out(f"wrote {manifest} ({len(rows)} rows)")
         else:
             sys.stdout.write(MANIFEST_HEADER)
             for r in rows:
@@ -3558,7 +3550,7 @@ def main(argv):
     eprobs = excl_check(lock_path, rows)
     if accept and not probs and eprobs:
         excl_accept(root, lock_path, rows, accept, roster_path)
-        out("accepted the excluded set (%d row(s)) as %s in %s" % (len(excluded_rows(rows)), accept, lock_path))
+        out(f"accepted the excluded set ({len(excluded_rows(rows))} row(s)) as {accept} in {lock_path}")
         eprobs = excl_check(lock_path, rows)
     probs = probs + eprobs
     if verify_only and not probs:
@@ -3574,7 +3566,7 @@ def main(argv):
         for p in probs:
             err("MANIFEST: " + p)
         out(cline)
-        out("RESULT: MANIFEST-MISMATCH (%d problem(s); nothing was run)" % len(probs))
+        out(f"RESULT: MANIFEST-MISMATCH ({len(probs)} problem(s); nothing was run)")
         return 3
     excl_who = excl_unaccepted(root, lock_path, rows, roster_path)
     if verify_only:
@@ -3589,19 +3581,16 @@ def main(argv):
         out(cline)
         for u in units:
             out("{} {}{}".format("RUN" if u["run"] else "SKIPPED-heavy", u["id"], "" if u["run"] else "  ({})".format(u["why"])))
-        out("units=%d run=%d skipped_heavy=%d mode=%s" % (len(units), sum(u["run"] for u in units),
-                                                          sum(not u["run"] for u in units), "full" if heavy else "default"))
+        out(f'units={len(units)} run={sum(u["run"] for u in units)} skipped_heavy={sum(not u["run"] for u in units)} mode={"full" if heavy else "default"}')
         return 0
 
     layout, nsub, gaps = topology(root)
-    topo_line = "topology: layout=%s submodules=%d gaps=%d%s" % (layout, nsub, len(gaps), " (allowed)" if gaps and allow_topo else "")
+    topo_line = f'topology: layout={layout} submodules={nsub} gaps={len(gaps)}{" (allowed)" if gaps and allow_topo else ""}'
     if gaps and not allow_topo:
         for g in gaps:
             err("TOPOLOGY: " + g)
         out(topo_line)
-        out("RESULT: REFUSED-TOPOLOGY (%d gap(s); nothing was run). Prepare a full checkout "
-            "(git clone --reference <existing> <url> && git submodule update --init --recursive), or pass "
-            "--allow-topology-gaps for a PARTIAL-TOPOLOGY run" % len(gaps))
+        out(f"RESULT: REFUSED-TOPOLOGY ({len(gaps)} gap(s); nothing was run). Prepare a full checkout (git clone --reference <existing> <url> && git submodule update --init --recursive), or pass --allow-topology-gaps for a PARTIAL-TOPOLOGY run")
         return 9
     sha = git(root, "rev-parse", "HEAD", check=False).strip() or "nogit"
     tree = tree_state(root)
@@ -3658,7 +3647,7 @@ def main(argv):
             if not u["run"]:
                 if not any(key_ok(o, u) and o["verdict"] == "SKIPPED-heavy" for o in res.recs):
                     emit(u, "SKIPPED-heavy", u["why"], "plan", 0, 0, 0, [], None, "", "")
-                out("[%d/%d] SKIPPED-heavy %s  (%s)" % (n, total, u["id"], u["why"]))
+                out(f'[{n}/{total}] SKIPPED-heavy {u["id"]}  ({u["why"]})')
                 continue
             if only and not rx.search(u["id"]):
                 continue
@@ -3666,11 +3655,11 @@ def main(argv):
             if prior:
                 lv = prior[-1]["verdict"]
                 if not (rerun and lv != "PASS"):
-                    out("[%d/%d] resumed %s (%s)" % (n, total, u["id"], lv))
+                    out(f'[{n}/{total}] resumed {u["id"]} ({lv})')
                     continue
             if u["runner"] in ("node", "bats") and shutil.which(u["runner"], path=unit_env_path()) is None:
                 emit(u, "SKIP", "runner_not_installed", "runner-absent", 0, 0, 0, [], None, "", "")
-                out("[%d/%d] SKIP (runner_not_installed: %s) %s" % (n, total, u["runner"], u["id"]))
+                out(f'[{n}/{total}] SKIP (runner_not_installed: {u["runner"]}) {u["id"]}')
                 continue
             qid = quick_ident(root, subs0)
             if qid != qid0 or ident_unknown(qid):
@@ -3679,7 +3668,7 @@ def main(argv):
                 break
             t = tmo * 2 if u["runner"] in ("go-test",) or u["path"].endswith("run_all.sh") else tmo
             u["tmo"] = t
-            logrel = "logs/%06d.log" % len(res.recs)
+            logrel = f"logs/{len(res.recs):06d}.log"
             rc, timed_out, secs, leaked, env_names, tail, overflow, logsha, go_env = run_unit(
                 u, t, os.path.join(outdir, logrel), scratch, extras, gomodcache, cap_mb << 20)
             if overflow and not timed_out:
@@ -3697,16 +3686,13 @@ def main(argv):
                     # network_unreachable_external: Go itself said it had to reach the network (module proxy or
                     # checksum database), which the runner's GOPROXY=off makes unreachable. A SKIP is never a PASS.
                     verdict, reason, source, counts = "SKIP", "network_unreachable_external", "go-test-output", None
-                    out("[%d/%d] note: go_test_needs_network: %s (GOPROXY=off by runner policy; prepare the module "
-                        "cache: `go -C %s mod download`, see the guide) %s"
-                        % (n, total, " ".join(fetch) or "(module not named by go)", u["path"], u["id"]))
+                    out(f'[{n}/{total}] note: go_test_needs_network: {" ".join(fetch) or "(module not named by go)"} (GOPROXY=off by runner policy; prepare the module cache: `go -C {u["path"]} mod download`, see the guide) {u["id"]}')
                 elif vendored and go_test_needs_network(rc, tail, complete, go_env, False) is not None:
-                    out("[%d/%d] note: vendor/ present: the runner's GOFLAGS=-mod=readonly does not use vendor/; with "
+                    out(f"[{n}/{total}] note: vendor/ present: the runner's GOFLAGS=-mod=readonly does not use vendor/; with "
                         "vendor/modules.txt the module is in the repository, without it plain `go test` fails with "
-                        "inconsistent vendoring; not reclassified %s" % (n, total, u["id"]))
+                        f"inconsistent vendoring; not reclassified {u['id']}")
             emit(u, verdict, reason, source, rc, secs, leaked, env_names, counts, logrel, logsha)
-            out("[%d/%d] %s%s %s %ss%s" % (n, total, verdict, f" ({reason})" if reason else "", u["id"], secs,
-                                            " leaked=%d" % leaked if leaked else ""))
+            out(f'[{n}/{total}] {verdict}{f" ({reason})" if reason else ""} {u["id"]} {secs}s{f" leaked={leaked}" if leaked else ""}')
             qid = quick_ident(root, subs0)  # RULE:C02-after-unit
             if qid != qid0 or ident_unknown(qid):  # review r4 K5: on a QuickIdent, unknown is None, never "?"
                 id_changed = "after unit {}: {}".format(u["id"], ident_diff(qid0, qid))
@@ -3756,7 +3742,7 @@ def main(argv):
             nd = " [NONDETERMINISTIC: {}]".format("/".join(r["verdict"] for r in mine)) if flip else ""
             lines.append("{}{}{}{}  {}  ({}) {}".format(v, tag, src, nd, u["id"], o["reason"], o["log"]))
     if sum(cats.values()) != total:
-        raise Fatal(2, "internal: category counts %d != units %d" % (sum(cats.values()), total))
+        raise Fatal(2, f"internal: category counts {sum(cats.values())} != units {total}")
     tree_end = tree_state(root)
     if not id_changed:
         qid = quick_ident(root, subs0)
@@ -3765,26 +3751,22 @@ def main(argv):
             id_changed = f"at the end of the run: {ident_diff(qid0, qid)}"
         elif ident_end != ident:
             id_changed = f"at the end of the run: {ident} -> {ident_end}"
-    summ = [f"full-suite summary  sha={sha} tree={tree} ctx={ctx} mode={mode} root={root}",
-            cline,
-            "units=%d (run in this mode=%d, heavy not run=%d); known-failures table: %s (%s)"
-            % (total, sum(u["run"] for u in units), sum(not u["run"] for u in units), known_state, known)]
+    summ = [f"full-suite summary  sha={sha} tree={tree} ctx={ctx} mode={mode} root={root}", cline, f'units={total} (run in this mode={sum(u["run"] for u in units)}, heavy not run={sum(not u["run"] for u in units)}); known-failures table: {known_state} ({known})']
     for v in VERDICTS:
-        summ.append("%-14s %d" % (v, cats[v]))
-    summ.append("PASS with verdict_source=exit-code-only (no suite summary recognised): %d" % exit_only)
-    summ.append("KNOWN (failing, matched to an open row of the CURRENT table): %d" % known_n)
-    summ.append("NONDETERMINISTIC (records of one key disagree; the worst verdict counts): %d" % nondet)
-    summ.append("leaked processes killed after their unit: %d" % leaks)
+        summ.append(f"{v:<14} {cats[v]}")
+    summ.append(f"PASS with verdict_source=exit-code-only (no suite summary recognised): {exit_only}")
+    summ.append(f"KNOWN (failing, matched to an open row of the CURRENT table): {known_n}")
+    summ.append(f"NONDETERMINISTIC (records of one key disagree; the worst verdict counts): {nondet}")
+    summ.append(f"leaked processes killed after their unit: {leaks}")
     summ.append(topo_line)
     for g in gaps:
         summ.append("TOPOLOGY GAP (allowed): " + g)
     summ.append(f"identity of the code that ran: {ident}")
     for d_ in dirty:
         summ.append("DIRTY (differs from HEAD / the recorded submodule commits): " + d_)
-    summ.append("members also run alone because their covering script discards their exit status: %d"
-                % sum(1 for u in units if u.get("alone")))
+    summ.append(f'members also run alone because their covering script discards their exit status: {sum(1 for u in units if u.get("alone"))}')
     ex = excluded_rows(rows)
-    summ.append("EXCLUDED (manifest rows never run; reviewed set pinned by %s): %d" % (lock_path, len(ex)))
+    summ.append(f"EXCLUDED (manifest rows never run; reviewed set pinned by {lock_path}): {len(ex)}")
     for p_, note in ex:
         summ.append(f"EXCLUDED  {p_}  ({note})")
     if ex:
@@ -3802,42 +3784,37 @@ def main(argv):
         fh.write("".join(esc_out(l) + "\n" for l in summ))
     for l in summ:
         out(l)
-    tail = ("SKIP=%d exit-code-only-PASS=%d KNOWN=%d NONDETERMINISTIC=%d; %d excluded (listed in summary.txt); %s"
-            % (cats["SKIP"], exit_only, known_n, nondet, len(ex), ident))
+    tail = (f'SKIP={cats["SKIP"]} exit-code-only-PASS={exit_only} KNOWN={known_n} NONDETERMINISTIC={nondet}; {len(ex)} excluded (listed in summary.txt); {ident}')
     nf = " -- not a section 11.4.40 full retest"
     if id_changed:
         out("RESULT: FAIL ({}identity changed during the run {}; {})".format("repository tree changed during the run; " if tree_end != tree else "", id_changed, tail))
         return 1
     if bad:
-        out("RESULT: FAIL (%d unexplained FAIL/TIMEOUT/ERROR/NONDETERMINISTIC; %s)" % (bad, tail))
+        out(f"RESULT: FAIL ({bad} unexplained FAIL/TIMEOUT/ERROR/NONDETERMINISTIC; {tail})")
         return 1
     if tree_end != tree:
         out(f"RESULT: FAIL (repository tree changed during the run; {tail})")
         return 1
     if gaps:
-        out("RESULT: PARTIAL-TOPOLOGY (%d topology gap(s) allowed by --allow-topology-gaps; %s)%s" % (len(gaps), tail, nf))
+        out(f"RESULT: PARTIAL-TOPOLOGY ({len(gaps)} topology gap(s) allowed by --allow-topology-gaps; {tail}){nf}")
         return 8
     if interrupted or cats["NOT-RUN"]:
-        out("RESULT: PARTIAL-NOT-RUN (%d unit(s) not run%s; %s)%s"
-            % (cats["NOT-RUN"], ", interrupted" if interrupted else "", tail, nf))
+        out(f'RESULT: PARTIAL-NOT-RUN ({cats["NOT-RUN"]} unit(s) not run{", interrupted" if interrupted else ""}; {tail}){nf}')
         return 4
     if cats["SKIPPED-heavy"]:
-        out("RESULT: PARTIAL-DEFAULT-SET (%d heavy unit(s) NOT run; %s)%s; run with --include-heavy"
-            % (cats["SKIPPED-heavy"], tail, nf))
+        out(f'RESULT: PARTIAL-DEFAULT-SET ({cats["SKIPPED-heavy"]} heavy unit(s) NOT run; {tail}){nf}; run with --include-heavy')
         return 5
     if cats["SKIP"]:
-        out("RESULT: PARTIAL-SKIPS (%d unit(s) SKIPPED, listed in summary.txt; %s)%s" % (cats["SKIP"], tail, nf))
+        out(f'RESULT: PARTIAL-SKIPS ({cats["SKIP"]} unit(s) SKIPPED, listed in summary.txt; {tail}){nf}')
         return 6
     if dirty:
-        out("RESULT: PARTIAL-DIRTY-TREE (%d difference(s) from HEAD / the recorded submodule commits, listed in "
-            "summary.txt: the code that ran is not the commit; %s)%s" % (len(dirty), tail, nf))
+        out(f"RESULT: PARTIAL-DIRTY-TREE ({len(dirty)} difference(s) from HEAD / the recorded submodule commits, listed in summary.txt: the code that ran is not the commit; {tail}){nf}")
         return 10
     if excl_who:
         out(f"RESULT: PARTIAL-EXCLUSIONS-UNACCEPTED ({excl_who}; {tail}){nf}")
         return 11
     if known_n:
-        out("RESULT: PASS-FULL-WITH-KNOWN (every unit run, none skipped; %d FAIL/TIMEOUT/ERROR matched to open rows of "
-            "the known-failures table; %s)%s" % (known_n, tail, nf))
+        out(f"RESULT: PASS-FULL-WITH-KNOWN (every unit run, none skipped; {known_n} FAIL/TIMEOUT/ERROR matched to open rows of the known-failures table; {tail}){nf}")
         return 7
     out(f"RESULT: PASS-FULL (every unit run, none skipped, no unexplained FAIL/TIMEOUT/ERROR; {tail})")
     return 0
