@@ -1,7 +1,7 @@
 # QA evidence — index
 
-**Revision:** 2
-**Last modified:** 2026-12-04T23:24:34Z
+**Revision:** 4
+**Last modified:** 2026-12-05T00:21:32Z
 
 Index of every Markdown document under `docs/qa/`. This file exists so that no document below is
 an orphan: `README.md` links a directory, and a directory link resolves to its `README.md`
@@ -10,7 +10,10 @@ H1, read from the file itself; nothing here is invented.
 
 Captured QA and review evidence: verification runs, review rounds, mutant tables and per-run logs.
 
-**300 documents.**
+**314 documents.** (counting rule: `git ls-tree -r --name-only HEAD -- docs/qa | grep -c '\.md$'` — every
+`.md` under `docs/qa/`, including the per-directory `README.md` files; of these, 100 are such README.md
+files, leaving 214 content documents. Re-measured after this audit's addition, which is why the figure
+moved from the previously stated, unreproducible 300 — CON-653 / SC-16.)
 
 - [Claim-vs-reality ledger (section 11.4.266)](claim_reality_ledger.md)
 - [Auto-commit pin review, 2026-10-31](auto_commit_pin_review_2026_10_31.md)
@@ -36,6 +39,10 @@ Captured QA and review evidence: verification runs, review rounds, mutant tables
 ## `repro-gate-unset-2026-12-04/`
 
 - [Verification evidence — six Bug items closed with reproduction_state UNSET](repro-gate-unset-2026-12-04/VERIFICATION.md)
+
+## `stack_conflict_audit_2026_12_05/`
+
+- [Agent / extension / tooling stack conflict audit — read-only adversarial audit, 16 findings + 6 cleared (CON-653)](stack_conflict_audit_2026_12_05/AUDIT.md)
 
 ## `con-270/`
 
