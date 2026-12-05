@@ -163,9 +163,8 @@ def _target(v, ctx):
             return False
         if m.group("r") and not _under(ctx["root"], "upstreams/" + m.group("r") + ".sh", True):
             return False
-        if m.group("k"):
-            if ctx["targets"] is None or (m.group("k"), m.group("i")) not in ctx["targets"]:
-                return False
+        if m.group("k") and (ctx["targets"] is None or (m.group("k"), m.group("i")) not in ctx["targets"]):
+            return False
     return True
 
 
@@ -236,7 +235,7 @@ def _selftest(work):
         if accepts(b, fx):
             wrong += 1
             print(f"ORACLE-SELFTEST-WRONG accepted {b!r}")
-    print("ORACLE-SELFTEST good=1 bad=%d wrong=%d" % (len(bad), wrong))
+    print(f"ORACLE-SELFTEST good=1 bad={len(bad):d} wrong={wrong:d}")
     return 0 if wrong == 0 else 1
 
 

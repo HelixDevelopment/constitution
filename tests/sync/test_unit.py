@@ -13,7 +13,7 @@ import sys
 import unittest
 from typing import Any
 
-for _ge_v in "GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_NAMESPACE GIT_SHALLOW_FILE GIT_GRAFT_FILE GIT_REPLACE_REF_BASE GIT_NO_REPLACE_OBJECTS GIT_QUARANTINE_PATH GIT_INTERNAL_SUPER_PREFIX".split(): _ge_os.environ.pop(_ge_v, None)
+for _ge_v in "GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_NAMESPACE GIT_SHALLOW_FILE GIT_GRAFT_FILE GIT_REPLACE_REF_BASE GIT_NO_REPLACE_OBJECTS GIT_QUARANTINE_PATH GIT_INTERNAL_SUPER_PREFIX".split(): _ge_os.environ.pop(_ge_v, None)  # noqa: SIM905 -- the `.split()` call IS the canonical scrub form git_env_class_census.py detects via AST; a list literal reads as UNSCRUBBED
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ENGINE = os.environ.get("SYNC_ENGINE_PY") or os.path.join(HERE, "..", "..", "scripts", "sync", "sync_all_upstreams.py")
@@ -914,7 +914,7 @@ class LongSecrets(unittest.TestCase):  # review round 3, F9 / X05: no fixed-widt
 
     def test_redact_url_whole_value(self):
         self.assertEqual(E.redact_url("https://u:p\nq@host/r"), "https://host/r")
-        self.assertEqual(E.redact_url("https://u:%s@host/r" % ("z" * 5000)), "https://host/r")
+        self.assertEqual(E.redact_url(f'https://u:{"z" * 5000}@host/r'), "https://host/r")
         self.assertEqual(E.redact_url("git@host:o/r.git"), "git@host:o/r.git")
 
     def test_report_keys(self):
@@ -1093,7 +1093,7 @@ class RoundFive(unittest.TestCase):
 
     def test_parent_head_tree_changed_blocks(self):  # RV4-2: a commit in the parent moved the gitlink
         _r, c, writes = self.integrate_with(
-            lambda repo, a: ("exit", 0, "160000 commit %s\tlibs/a\0" % ("d" * 40), "")
+            lambda repo, a: ("exit", 0, f'160000 commit {"d" * 40}\tlibs/a\x00', "")
             if a[:4] == ["ls-tree", "-r", "-z", "HEAD"] else None)
         self.assertEqual(writes, [])
         self.assertIn("blocked:parent-index-changed", json.dumps(c.rec["actions"]))
@@ -2309,5 +2309,5 @@ class RoundThirteen(unittest.TestCase):  # review round 13 (RV12-1 .. RV12-8)
 if __name__ == "__main__":
     r = unittest.main(exit=False, verbosity=1).result
     n, f, s = r.testsRun, len(r.failures) + len(r.errors), len(r.skipped)
-    print("sync-unit: PASS %d FAIL %d SKIP %d" % (n - f - s, f, s))
+    print(f"sync-unit: PASS {n - f - s:d} FAIL {f:d} SKIP {s:d}")
     sys.exit(0 if f == 0 and s == 0 and n > 0 else 1)  # a skipped test is never a pass

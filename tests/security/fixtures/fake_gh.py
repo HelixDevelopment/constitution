@@ -32,7 +32,8 @@ while i < len(a):
         i += 1; continue
     path = x; i += 1
 sp = os.environ["FAKE_GH_STATE"]
-st = json.load(open(sp))
+with open(sp) as _fh:
+    st = json.load(_fh)
 with open(os.path.join(os.environ["SEC_TEST_LOG"], "gh_calls.log"), "a") as f:
     f.write("{} {} {}\n".format(m, path, " ".join(fields)))
 k = m + " " + path
@@ -49,7 +50,8 @@ if m == "PUT" and path.endswith("/actions/permissions") and "enabled=false" in f
         g = "GET " + path
         if g in st and st[g][0] == 0 and isinstance(st[g][1], dict):
             st[g][1]["enabled"] = False
-            json.dump(st, open(sp, "w"))
+            with open(sp, "w") as _fh:
+                json.dump(st, _fh)
 out = json.dumps(body)
 if jq:
     out = subprocess.run(["jq", "-r", jq], input=out, capture_output=True, text=True, check=False).stdout.rstrip("\n")

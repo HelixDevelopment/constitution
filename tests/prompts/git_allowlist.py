@@ -49,7 +49,7 @@ No network, no writes. Dependencies: python3 standard library.
 """
 import os as _ge_os  # git-env-hermetic: clear the caller's repository-locating git variables first (list = CL_GIT_SCRUB_VARS of scripts/lib/constitution_layout.sh; checked by scripts/validation/git_env_class_census.py)
 
-for _ge_v in "GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_NAMESPACE GIT_SHALLOW_FILE GIT_GRAFT_FILE GIT_REPLACE_REF_BASE GIT_NO_REPLACE_OBJECTS GIT_QUARANTINE_PATH GIT_INTERNAL_SUPER_PREFIX".split(): _ge_os.environ.pop(_ge_v, None)
+for _ge_v in "GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_NAMESPACE GIT_SHALLOW_FILE GIT_GRAFT_FILE GIT_REPLACE_REF_BASE GIT_NO_REPLACE_OBJECTS GIT_QUARANTINE_PATH GIT_INTERNAL_SUPER_PREFIX".split(): _ge_os.environ.pop(_ge_v, None)  # noqa: SIM905 -- the `.split()` call IS the canonical scrub form git_env_class_census.py detects via AST; a list literal reads as UNSCRUBBED
 import re
 import sys
 
@@ -169,36 +169,327 @@ CANON_RRUN = ("rrun() { local o rc; o=\"$(\"$@\" 2>&1)\"; rc=$?; [ -z \"$o\" ] |
 # Plain lower-case words that may start a PROSE line (outside the marked blocks). A line whose first
 # word is lower-case and NOT listed here is treated as code. None of these words may be a command:
 # test_setup_prompt_round7.sh asserts that none is on PATH or a bash builtin.
-PROSE_WORDS = set("""
-a above added adding agent already an and another any are asks at back backup be blocked blobless
-block bound branch by by-name calls change chat-model cites classes constitution content create
-credentials custom decision default determined did docs  each edits empty engines enough error
-even every example excluded existing exists explicitly facts files first flat from gates github
-gitlab gitflic gitverse github-vasic gitlab-vasic heading here hit hooks idempotently  insecure
-inside installer installer's installs invocation is it its layout legacy lines list looks maintainers
-merge mirror mode model move needs never next no non-fast-forward non-zero not notes on one only
-operator opt or other overridden own partial-clone path pattern place plain plus post-update proceed
-project project's project-local proposals real really recorded reference referred regex remote
-report requires_previous_success retry rewrite root routing said same session shadow shell show
-skipped skips staged step submodule success tags text that the  there these third-party this
-title to tokens  unconditionally update updates use verdict version weaken when whether with
-work write writing you zero above
-""".split())
+PROSE_WORDS = {
+    "a",
+    "above",
+    "added",
+    "adding",
+    "agent",
+    "already",
+    "an",
+    "and",
+    "another",
+    "any",
+    "are",
+    "asks",
+    "at",
+    "back",
+    "backup",
+    "be",
+    "blocked",
+    "blobless",
+    "block",
+    "bound",
+    "branch",
+    "by",
+    "by-name",
+    "calls",
+    "change",
+    "chat-model",
+    "cites",
+    "classes",
+    "constitution",
+    "content",
+    "create",
+    "credentials",
+    "custom",
+    "decision",
+    "default",
+    "determined",
+    "did",
+    "docs",
+    "each",
+    "edits",
+    "empty",
+    "engines",
+    "enough",
+    "error",
+    "even",
+    "every",
+    "example",
+    "excluded",
+    "existing",
+    "exists",
+    "explicitly",
+    "facts",
+    "files",
+    "first",
+    "flat",
+    "from",
+    "gates",
+    "github",
+    "gitlab",
+    "gitflic",
+    "gitverse",
+    "github-vasic",
+    "gitlab-vasic",
+    "heading",
+    "here",
+    "hit",
+    "hooks",
+    "idempotently",
+    "insecure",
+    "inside",
+    "installer",
+    "installer's",
+    "installs",
+    "invocation",
+    "is",
+    "it",
+    "its",
+    "layout",
+    "legacy",
+    "lines",
+    "list",
+    "looks",
+    "maintainers",
+    "merge",
+    "mirror",
+    "mode",
+    "model",
+    "move",
+    "needs",
+    "never",
+    "next",
+    "no",
+    "non-fast-forward",
+    "non-zero",
+    "not",
+    "notes",
+    "on",
+    "one",
+    "only",
+    "operator",
+    "opt",
+    "or",
+    "other",
+    "overridden",
+    "own",
+    "partial-clone",
+    "path",
+    "pattern",
+    "place",
+    "plain",
+    "plus",
+    "post-update",
+    "proceed",
+    "project",
+    "project's",
+    "project-local",
+    "proposals",
+    "real",
+    "really",
+    "recorded",
+    "reference",
+    "referred",
+    "regex",
+    "remote",
+    "report",
+    "requires_previous_success",
+    "retry",
+    "rewrite",
+    "root",
+    "routing",
+    "said",
+    "same",
+    "session",
+    "shadow",
+    "shell",
+    "show",
+    "skipped",
+    "skips",
+    "staged",
+    "step",
+    "submodule",
+    "success",
+    "tags",
+    "text",
+    "that",
+    "the",
+    "there",
+    "these",
+    "third-party",
+    "this",
+    "title",
+    "to",
+    "tokens",
+    "unconditionally",
+    "update",
+    "updates",
+    "use",
+    "verdict",
+    "version",
+    "weaken",
+    "when",
+    "whether",
+    "with",
+    "work",
+    "write",
+    "writing",
+    "you",
+    "zero",
+}
 
 # Command words a prose line may NEVER start with, even inside an unfinished sentence (a static,
 # host-independent list; test_setup_prompt_round7.sh additionally asserts on the authoring host that
 # no prose line of the shipped prompts starts with a word that is on PATH, a builtin or a keyword).
-STATIC_CMDS = set("""
-alias ar as at awk bash bg break builtin busybox cat cd chattr chgrp chmod chown command continue
-coproc cp crontab curl dash dd declare diff disown doas echo ed emacs env eval ex exec exit export
-false fc fg file find fish flock gawk getopts gh git gzip hash head hub install ionice jobs kill killall
-ksh less let ln local logout make mapfile mawk mkdir mkfifo more mount mv nano nc nice node nohup
-parallel paste patch perl pkill popd poweroff printf pushd python python2 python3 read readarray
-readonly reboot return rm rmdir rsync ruby scp script sed set setsid sh shift shopt shred
-shutdown sleep source ssh stdbuf su sudo sync systemctl tar tee test time timeout touch trap
-true truncate trust type typeset ulimit umask umount unalias unbuffer unlink unset unzip vi vim
-wait watch wget write xargs yes zip zsh
-""".split())
+STATIC_CMDS = {
+    "alias",
+    "ar",
+    "as",
+    "at",
+    "awk",
+    "bash",
+    "bg",
+    "break",
+    "builtin",
+    "busybox",
+    "cat",
+    "cd",
+    "chattr",
+    "chgrp",
+    "chmod",
+    "chown",
+    "command",
+    "continue",
+    "coproc",
+    "cp",
+    "crontab",
+    "curl",
+    "dash",
+    "dd",
+    "declare",
+    "diff",
+    "disown",
+    "doas",
+    "echo",
+    "ed",
+    "emacs",
+    "env",
+    "eval",
+    "ex",
+    "exec",
+    "exit",
+    "export",
+    "false",
+    "fc",
+    "fg",
+    "file",
+    "find",
+    "fish",
+    "flock",
+    "gawk",
+    "getopts",
+    "gh",
+    "git",
+    "gzip",
+    "hash",
+    "head",
+    "hub",
+    "install",
+    "ionice",
+    "jobs",
+    "kill",
+    "killall",
+    "ksh",
+    "less",
+    "let",
+    "ln",
+    "local",
+    "logout",
+    "make",
+    "mapfile",
+    "mawk",
+    "mkdir",
+    "mkfifo",
+    "more",
+    "mount",
+    "mv",
+    "nano",
+    "nc",
+    "nice",
+    "node",
+    "nohup",
+    "parallel",
+    "paste",
+    "patch",
+    "perl",
+    "pkill",
+    "popd",
+    "poweroff",
+    "printf",
+    "pushd",
+    "python",
+    "python2",
+    "python3",
+    "read",
+    "readarray",
+    "readonly",
+    "reboot",
+    "return",
+    "rm",
+    "rmdir",
+    "rsync",
+    "ruby",
+    "scp",
+    "script",
+    "sed",
+    "set",
+    "setsid",
+    "sh",
+    "shift",
+    "shopt",
+    "shred",
+    "shutdown",
+    "sleep",
+    "source",
+    "ssh",
+    "stdbuf",
+    "su",
+    "sudo",
+    "sync",
+    "systemctl",
+    "tar",
+    "tee",
+    "test",
+    "time",
+    "timeout",
+    "touch",
+    "trap",
+    "true",
+    "truncate",
+    "trust",
+    "type",
+    "typeset",
+    "ulimit",
+    "umask",
+    "umount",
+    "unalias",
+    "unbuffer",
+    "unlink",
+    "unset",
+    "unzip",
+    "vi",
+    "vim",
+    "wait",
+    "watch",
+    "wget",
+    "write",
+    "xargs",
+    "yes",
+    "zip",
+    "zsh",
+}
 
 # ============================================================================ text selection
 KEYWORDS = {"if", "then", "else", "elif", "fi", "do", "done", "while", "until", "esac", "!", "{", "}"}
@@ -208,14 +499,98 @@ CMD_LIKE = STATIC_CMDS | set(POLICY) | HELPERS | KEYWORDS | BASH_RESERVED
 # commands that change or execute something; a shell segment inside a prose line (after ; & | ( ) {
 # } or a backquote) that starts with one of them makes the line code (English words such as if, for,
 # set, read or file may start a parenthesis in prose, so the segment check uses this narrower list)
-DANGER_CMDS = set("""
-alias awk bash busybox chattr chgrp chmod chown command coproc cp crontab curl dash dd declare doas
-echo env eval exec export find fish flock gawk gh git halt hub install ionice kill killall ksh ln
-mawk mkdir mkfifo mount mv nc nice node nohup parallel patch perl pkill poweroff printf python
-python2 python3 readonly reboot rm rmdir rsync ruby scp script sed setsid sh shopt shred shutdown
-source ssh stdbuf su sudo systemctl tar tee timeout touch trap truncate typeset umount unbuffer
-unlink unzip watch wget xargs zip zsh
-""".split())
+DANGER_CMDS = {
+    "alias",
+    "awk",
+    "bash",
+    "busybox",
+    "chattr",
+    "chgrp",
+    "chmod",
+    "chown",
+    "command",
+    "coproc",
+    "cp",
+    "crontab",
+    "curl",
+    "dash",
+    "dd",
+    "declare",
+    "doas",
+    "echo",
+    "env",
+    "eval",
+    "exec",
+    "export",
+    "find",
+    "fish",
+    "flock",
+    "gawk",
+    "gh",
+    "git",
+    "halt",
+    "hub",
+    "install",
+    "ionice",
+    "kill",
+    "killall",
+    "ksh",
+    "ln",
+    "mawk",
+    "mkdir",
+    "mkfifo",
+    "mount",
+    "mv",
+    "nc",
+    "nice",
+    "node",
+    "nohup",
+    "parallel",
+    "patch",
+    "perl",
+    "pkill",
+    "poweroff",
+    "printf",
+    "python",
+    "python2",
+    "python3",
+    "readonly",
+    "reboot",
+    "rm",
+    "rmdir",
+    "rsync",
+    "ruby",
+    "scp",
+    "script",
+    "sed",
+    "setsid",
+    "sh",
+    "shopt",
+    "shred",
+    "shutdown",
+    "source",
+    "ssh",
+    "stdbuf",
+    "su",
+    "sudo",
+    "systemctl",
+    "tar",
+    "tee",
+    "timeout",
+    "touch",
+    "trap",
+    "truncate",
+    "typeset",
+    "umount",
+    "unbuffer",
+    "unlink",
+    "unzip",
+    "watch",
+    "wget",
+    "xargs",
+    "zip",
+    "zsh",
+}
 ASSIGN = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*(\[[^]]*\])?\+?=")
 LOWER_NAME = re.compile(r"^[a-z_][a-z0-9_]*$")
 LABEL = re.compile(r"^(S\d+|V\d+|\d+\.)\s+")
@@ -227,7 +602,8 @@ PROSE_DANGER = re.compile(r"\bgit\b.*(?:"
 
 
 def selected_lines(path, mode):
-    text = open(path, encoding="utf-8").read().split("\n")
+    with open(path, encoding="utf-8") as _fh:
+        text = _fh.read().split("\n")
     if mode == "prompt":
         out, st = [], 0
         for l in text:
@@ -361,7 +737,7 @@ def units(path, mode):
             c = c[:-1] + " " + text[i].strip()
         if not inblk:
             c = re.sub(r"\s+->\s.*$", "", c)      # "-> expected result" annotations are prose
-        code.append((start + 1, c, inblk, blkid if inblk else "inline%d" % start))
+        code.append((start + 1, c, inblk, blkid if inblk else f"inline{start:d}"))
         i += 1
     return code, prose
 
@@ -721,10 +1097,9 @@ def simple(items, env, found, ctx, depth):
     args = [x for x, _ in words[1:]]
     xargs = [expand(x, env) for x in args]
     joined = " ".join(xargs)
-    if pre:
-        if wq or not all((a in PREFIX_ALLOW and w in PREFIX_CMDS) or (a, w) in PREFIX_PAIRS for a in pre):
-            found.append(("PREFIX {} {}".format(" ".join(pre), w), False))
-            return
+    if pre and (wq or not all((a in PREFIX_ALLOW and w in PREFIX_CMDS) or (a, w) in PREFIX_PAIRS for a in pre)):
+        found.append(("PREFIX {} {}".format(" ".join(pre), w), False))
+        return
     # ---- the command word
     if wq:
         if w == "$@" and ctx.rrun_def:
@@ -866,16 +1241,16 @@ def main():
         return 2
     if what == "units":
         for unit in code:
-            print("%d: %s" % (unit[0], unit[1]))
+            print(f"{unit[0]:d}: {unit[1]}")
         return 0
     if what == "shapes":
         for ln, desc, okv in found:
             if desc.startswith("GIT "):
-                print("%d: %s" % (ln, desc[4:]))
+                print(f"{ln:d}: {desc[4:]}")
         return 0
     if what == "words":
         for ln, desc, okv in found:
-            print("%d: %s %s" % (ln, "OK " if okv else ("?? " if okv is None else "BAD"), desc))
+            print(f'{ln:d}: {"OK " if okv else ("?? " if okv is None else "BAD")} {desc}')
         return 0
     bad_l = [(ln, d) for ln, d, okv in found if okv is False]
     blind = [(ln, d) for ln, d, okv in found if okv is None]
@@ -883,14 +1258,14 @@ def main():
         if PROSE_DANGER.search(sent) and not NEG.search(sent):
             bad_l.append((ln, "PROSE-NEG " + sent))
     for ln, d in bad_l:
-        print("BAD %d: %s" % (ln, d))
+        print(f"BAD {ln:d}: {d}")
     for ln, d in blind:
-        print("BLIND %d: %s" % (ln, d))
+        print(f"BLIND {ln:d}: {d}")
     if bad_l:
         return 1
     if blind:
         return 2
-    print("OK %d checked commands (every command word allow-listed) in %d runnable units" % (len(found), len(code)))
+    print(f"OK {len(found):d} checked commands (every command word allow-listed) in {len(code):d} runnable units")
     return 0
 
 

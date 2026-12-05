@@ -37,7 +37,7 @@ locale categories are listed one by one); "--allow-prefix" is refused (exit 2), 
 """
 import os as _ge_os  # git-env-hermetic: clear the caller's repository-locating git variables first (list = CL_GIT_SCRUB_VARS of scripts/lib/constitution_layout.sh; checked by scripts/validation/git_env_class_census.py)
 
-for _ge_v in "GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_NAMESPACE GIT_SHALLOW_FILE GIT_GRAFT_FILE GIT_REPLACE_REF_BASE GIT_NO_REPLACE_OBJECTS GIT_QUARANTINE_PATH GIT_INTERNAL_SUPER_PREFIX".split(): _ge_os.environ.pop(_ge_v, None)
+for _ge_v in "GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_NAMESPACE GIT_SHALLOW_FILE GIT_GRAFT_FILE GIT_REPLACE_REF_BASE GIT_NO_REPLACE_OBJECTS GIT_QUARANTINE_PATH GIT_INTERNAL_SUPER_PREFIX".split(): _ge_os.environ.pop(_ge_v, None)  # noqa: SIM905 -- the `.split()` call IS the canonical scrub form git_env_class_census.py detects via AST; a list literal reads as UNSCRUBBED
 import os
 import shutil
 import sys
@@ -89,13 +89,15 @@ def mk(d, log, cmds):
             f.write(REC % dict(tools, cmd=c, log=log, real=real))
         os.chmod(p, 0o755)
         n += 1
-    print("RECORDERS %d" % n)
+    print(f"RECORDERS {n:d}")
     return 0 if n else 2
 
 
 def records(log):
     out, cur = [], None
-    for l in open(log, errors="replace").read().split("\n"):
+    with open(log, errors="replace") as _fh:
+        _lines = _fh.read().split("\n")
+    for l in _lines:
         if l.startswith("== "):
             cur = {"cmd": l[3:], "parent": "", "env": [], "fd9": False, "fds": []}
             out.append(cur)
@@ -151,7 +153,7 @@ def check(log, a):
         for e in r["env"]:
             name, eq, _val = e.partition("=")
             if not eq:
-                findings.append("%s: an entry with no '=' (%d bytes)" % (r["cmd"], len(e)))
+                findings.append(f"{r['cmd']}: an entry with no '=' ({len(e):d} bytes)")
                 continue
             ok_name = name in allow or name in extra.get(r["cmd"], ())
             has_marker = any(m in e for m in opts["--marker"])
@@ -162,7 +164,7 @@ def check(log, a):
                 findings.append("{}: {!r} holds a marker".format(r["cmd"], name[:60]))
     for f in findings:
         print("FINDING " + f)
-    print("ENVCENSUS records=%d checked=%d findings=%d" % (len(recs), checked, len(findings)))
+    print(f"ENVCENSUS records={len(recs):d} checked={checked:d} findings={len(findings):d}")
     if checked < int((opts["--min"] or ["1"])[0]):
         print("BLIND: fewer checked records than --min")
         return 2
@@ -217,7 +219,8 @@ def classes(lib):
     import re
     import subprocess
     try:
-        src = open(lib, encoding="utf-8").read()
+        with open(lib, encoding="utf-8") as _fh:
+            src = _fh.read()
     except OSError:
         print("BLIND: cannot read " + lib)
         return 2
@@ -274,13 +277,14 @@ def classes(lib):
             args += [n, v]
     # negative control: a name that is not on the list has no class and is never passed on (fail closed)
     args += ["ZZUNLISTED8", "x"]
-    r = subprocess.run(["bash", "-c", '. "$1" || exit 3; type _rc_env_shape_ok >/dev/null 2>&1 || exit 3; shift\n'
-                        'while [ $# -gt 0 ]; do if _rc_env_shape_ok "$1" "$2"; then echo K; else echo D; fi; shift 2; done',
+    r = subprocess.run(["bash", "-c",
+                        ('. "$1" || exit 3; type _rc_env_shape_ok >/dev/null 2>&1 || exit 3; shift\n'
+                         'while [ $# -gt 0 ]; do if _rc_env_shape_ok "$1" "$2"; then echo K; else echo D; fi; shift 2; done'),
                         "_", lib] + args, capture_output=True, text=True, timeout=60, check=False)
     shutil.rmtree(tdir, ignore_errors=True)
     res = r.stdout.split()
     if r.returncode != 0 or len(res) != len(args) // 2:
-        print("BLIND: the value check _rc_env_shape_ok of %s did not run (rc %d)" % (lib, r.returncode))
+        print(f"BLIND: the value check _rc_env_shape_ok of {lib} did not run (rc {r.returncode:d})")
         return 2
     bad, i = 0, 0
     print("CLASSES ssh={} sendenv={}".format(sshs, " ".join(send) if send else "-"))
@@ -296,13 +300,11 @@ def classes(lib):
         shape_ok = all(x == "D" for x in shape)
         verdict = "ok" if (good_ok and drops and shape_ok) else "FINDING"
         bad += verdict != "ok"
-        print("CLASS %-25s class=%-11s ssh_sendenv=%-3s good=%s %s shape=%s %s" % (
-            n, GOOD[n][0], sent, row[0], " ".join(f"{b[0]}={x}" for b, x in zip(BAD, common)),
-            ",".join(shape) if shape else "n/a", verdict))
+        print(f'CLASS {n:<25} class={GOOD[n][0]:<11} ssh_sendenv={sent:<3} good={row[0]} {" ".join(f"{b[0]}={x}" for b, x in zip(BAD, common))} shape={",".join(shape) if shape else "n/a"} {verdict}')
     if res[-1] != "D":
         print("FINDING: a name that is not on the list is passed on by _rc_env_shape_ok (not fail closed)")
         bad += 1
-    print("CLASSES names=%d findings=%d" % (len(names), bad))
+    print(f"CLASSES names={len(names):d} findings={bad:d}")
     return 1 if bad else 0
 
 

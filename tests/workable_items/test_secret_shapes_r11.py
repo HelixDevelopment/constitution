@@ -131,7 +131,7 @@ def main(argv):
         else:
             ok += 1
             print(f"PASS r11 negative {lb}")
-    print("RESULT: pass=%d fail=%d rows=%d" % (ok, bad, ok + bad))
+    print(f"RESULT: pass={ok:d} fail={bad:d} rows={ok + bad:d}")
     return 1 if bad else 0
 
 

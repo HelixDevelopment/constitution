@@ -44,7 +44,8 @@ def main():
     if len(sys.argv) < 2:
         print(__doc__)
         return 64
-    src = open(sys.argv[1], encoding="utf-8").read().splitlines()
+    with open(sys.argv[1], encoding="utf-8") as _fh:
+        src = _fh.read().splitlines()
     func = None
     fdef = re.compile(r"^([a-z_][a-z0-9_]*)\(\)\s*\{")
     occ = {"comment": [], "definition": [], "call": []}
@@ -92,8 +93,7 @@ def main():
         print(json.dumps({"occurrences": occ, "per_function": per, "uncategorised": uncat}, indent=1, sort_keys=True))
         return 1 if uncat else 0
     print("needle: OK (definition line {}; finish_stop_locked calls {})".format(occ["definition"], per["finish_stop_locked"]["leases_save"]))
-    print("leases_save token lines: %d = %d call sites + %d definition + %d comment lines"
-          % (sum(len(v) for v in occ.values()), len(occ["call"]), len(occ["definition"]), len(occ["comment"])))
+    print(f'leases_save token lines: {sum(len(v) for v in occ.values()):d} = {len(occ["call"]):d} call sites + {len(occ["definition"]):d} definition + {len(occ["comment"]):d} comment lines')
     cols = ["leases_save", "delete_set", "replace_set", "add_lease", "remove_lease", "clear_leases", "refresh_lease", "read_only"]
     print("function | " + " | ".join(cols))
     for f in sorted(per, key=lambda x: min(min(v) for v in per[x].values())):

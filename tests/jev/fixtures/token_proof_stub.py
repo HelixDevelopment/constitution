@@ -34,7 +34,7 @@ VARY = {"n": 0}
 def first_label(q):
     criteria = q.get("criteria") or {}
     if isinstance(criteria, dict) and criteria:
-        return list(criteria.keys())[0]
+        return next(iter(criteria))
     return "true"
 
 
@@ -74,7 +74,8 @@ class Handler(BaseHTTPRequestHandler):
         n = int(self.headers.get("Content-Length") or 0)
         try:
             req = json.loads(self.rfile.read(n) or b"{}")
-        except Exception:
+        except (ValueError, TypeError):
+            # a malformed body is answered 400 (JSONDecodeError subclasses ValueError); nothing is swallowed
             self._send(400, {"error": "bad json"})
             return
         if MODE == "slow":

@@ -11,7 +11,7 @@ The engine directory may be overridden with CONSTITUTION_EXT_DIR (mutation tests
 """
 import os as _ge_os  # git-env-hermetic: clear the caller's repository-locating git variables first (list = CL_GIT_SCRUB_VARS of scripts/lib/constitution_layout.sh; checked by scripts/validation/git_env_class_census.py)
 
-for _ge_v in "GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_NAMESPACE GIT_SHALLOW_FILE GIT_GRAFT_FILE GIT_REPLACE_REF_BASE GIT_NO_REPLACE_OBJECTS GIT_QUARANTINE_PATH GIT_INTERNAL_SUPER_PREFIX".split(): _ge_os.environ.pop(_ge_v, None)
+for _ge_v in "GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_NAMESPACE GIT_SHALLOW_FILE GIT_GRAFT_FILE GIT_REPLACE_REF_BASE GIT_NO_REPLACE_OBJECTS GIT_QUARANTINE_PATH GIT_INTERNAL_SUPER_PREFIX".split(): _ge_os.environ.pop(_ge_v, None)  # noqa: SIM905 -- the `.split()` call IS the canonical scrub form git_env_class_census.py detects via AST; a list literal reads as UNSCRUBBED
 import hashlib
 import json
 import os
@@ -161,7 +161,7 @@ class YamlParse(unittest.TestCase):
 
     # oracle: SPECIFIED (expected outcome is hand-written from the policy or review finding, not read back from the engine)
     def test_reject_depth(self):
-        s = "".join("  " * i + "k%d:\n" % i for i in range(40)) + "  " * 40 + "v: 1\n"
+        s = "".join("  " * i + f"k{i:d}:\n" for i in range(40)) + "  " * 40 + "v: 1\n"
         self.bad(s, "depth")
 
     # oracle: SPECIFIED (expected outcome is hand-written from the policy or review finding, not read back from the engine)
@@ -424,8 +424,8 @@ class Hardening(unittest.TestCase):
         with self.assertRaises(ext_yaml.YamlError):
             ext_yaml.dump({"a": "x\u2028y"})
         with self.assertRaises(ext_yaml.YamlError):
-            ext_yaml.parse("a: %s\n" % ("9" * 19))
-        self.assertEqual(ext_yaml.parse("a: %s\n" % ("9" * 18)), {"a": int("9" * 18)})
+            ext_yaml.parse(f'a: {"9" * 19}\n')
+        self.assertEqual(ext_yaml.parse(f'a: {"9" * 18}\n'), {"a": int("9" * 18)})
 
     # oracle: DERIVED (PyYAML safe_load is an independent reference parser)
     def test_yaml_pyyaml_differential(self):
@@ -1269,7 +1269,7 @@ class Round5Engine(unittest.TestCase):
         _link, snap = self._wired_claude()
         e = self.eng()
         e.acquire(False, mutating=True)
-        w = [x for x in e.read_wiring() if x["agent"] == "claude"][0]
+        w = next(x for x in e.read_wiring() if x["agent"] == "claude")
         w = dict(w, sha256="0" * 64, _src=snap)
         with self.assertRaises(ext_engine.EngineError) as cm:
             e._ensure_snapshot(w)
@@ -1429,7 +1429,7 @@ class Round6(unittest.TestCase):
     """Review round 5 findings (structural round 6): the staged single read (I2), secrets in MCP files, the whole
     tree bound for hook/MCP extensions, the R22 allow-list, the shared-root journal and the minors. The engine is
     the real one (in-process for the race seam, through the CLI where the exit code matters)."""
-    setUp, tearDown, eng = EngineAdd.setUp, EngineAdd.tearDown, EngineAdd.eng
+    setUp, eng = EngineAdd.setUp, EngineAdd.eng
 
     def tearDown(self):
         ext_engine.RACE_HOOK = None
@@ -1476,7 +1476,12 @@ class Round6(unittest.TestCase):
             self.eng().cmd_wire("hello-fixture", ["claude", "opencode"], None)
         self.assertEqual(hits, ["wire:before-copy"], "the race seam did not run (the test proves nothing)")
         self.assertEqual(cm.exception.code, ext_engine.EXIT_VERIFY)
-        self.assertEqual([p for p in self.snaps() if "!{" in open(p, errors="replace").read()], [])
+        _leaked = []
+        for _p in self.snaps():
+            with open(_p, errors="replace") as _fh:
+                if "!{" in _fh.read():
+                    _leaked.append(_p)
+        self.assertEqual(_leaked, [])
         self.assertFalse(os.path.lexists(os.path.join(self.proj, ".claude", "skills", "hello-fixture")))
         self.assertFalse(os.path.lexists(os.path.join(self.proj, ".opencode")))
 
@@ -2139,7 +2144,6 @@ class Round7(unittest.TestCase):
     # oracle: SPECIFIED (expected outcome is hand-written from the policy or review finding, not read back from the engine)
     def test_rm1_rm5_in_tree_means_real_files_of_the_right_type(self):
         files = {"bin/srv": b"#!/bin/sh\n", "bin/dir/f": b"x\n"}
-        base = {"commands/c/SKILL.md": b"hi\n", "server.js": b"//\n"}
         t, _m = self.tree({"mcpServers": {}}, files=files)
         os.symlink("server.js", os.path.join(t, "lnk.js"))
         os.symlink("bin", os.path.join(t, "lnkdir"))
@@ -2218,8 +2222,12 @@ class Round7(unittest.TestCase):
             for n in sorted(fns + dns):
                 p = os.path.join(dp, n)
                 st = os.lstat(p)
-                out[os.path.relpath(p, top)] = (st.st_mode, st.st_size, hashlib.sha256(open(p, "rb").read()).hexdigest()
-                                                if os.path.isfile(p) and not os.path.islink(p) else "")
+                if os.path.isfile(p) and not os.path.islink(p):
+                    with open(p, "rb") as _fh:
+                        _digest = hashlib.sha256(_fh.read()).hexdigest()
+                else:
+                    _digest = ""
+                out[os.path.relpath(p, top)] = (st.st_mode, st.st_size, _digest)
         return out
 
     # oracle: SPECIFIED (expected outcome is hand-written from the policy or review finding, not read back from the engine)
@@ -2312,7 +2320,8 @@ class Round7(unittest.TestCase):
     def test_copy_tree_refuses_symlinked_directories_and_files(self):
         src = os.path.join(self.d, "src")
         os.makedirs(os.path.join(src, "real"))
-        open(os.path.join(src, "real", "f"), "w").write("x")
+        with open(os.path.join(src, "real", "f"), "w") as _fh:
+            _fh.write("x")
         os.symlink("real", os.path.join(src, "lnk"))
         with self.assertRaises(ext_engine.EngineError) as cm:
             ext_engine._copy_tree(src, os.path.join(self.d, "dst"), False)
@@ -2328,7 +2337,8 @@ class Round7(unittest.TestCase):
         src = os.path.join(self.d, "bsrc")
         os.makedirs(os.path.join(src, "a", "b", "c"))
         for i in range(6):
-            open(os.path.join(src, f"f{i}"), "w").write("x" * 10)
+            with open(os.path.join(src, f"f{i}"), "w") as _fh:
+                _fh.write("x" * 10)
         saved = ext_engine.MAX_FILES, ext_engine.MAX_TREE_DEPTH, ext_engine.MAX_TREE_BYTES, ext_engine.MAX_DIRS, ext_engine.MAX_FILE_BYTES
         try:
             for attr, val in (("MAX_FILES", 5), ("MAX_TREE_DEPTH", 2), ("MAX_TREE_BYTES", 30), ("MAX_DIRS", 2),
@@ -2546,7 +2556,7 @@ class Round9(unittest.TestCase):
             return orig(path, text, *a, **kw)
         e.write_atomic = spy
         e.cmd_remove("hello-fixture")
-        j = [x for x in seen if x.get("op") == "remove"][0]
+        j = next(x for x in seen if x.get("op") == "remove")
         self.assertIsInstance(j.get("ident"), list)
         self.assertEqual(len(j["ident"]), 3)
 
@@ -2684,7 +2694,11 @@ class Round9(unittest.TestCase):
             ext_engine._copy_tree(src, dst, False)
         self.assertEqual(hits, ["copy-before-open"], "the race seam did not run (the test proves nothing)")
         copied = os.path.join(dst, "a.txt")
-        self.assertFalse(os.path.exists(copied) and "TOPSECRET" in open(copied).read())
+        _leaked = False
+        if os.path.exists(copied):
+            with open(copied) as _fh:
+                _leaked = "TOPSECRET" in _fh.read()
+        self.assertFalse(_leaked)
 
     # oracle: SPECIFIED (expected outcome is hand-written from the policy or review finding, not read back from the engine)
     def test_s2_extra_link_to_the_same_file_added_after_lstat_is_refused(self):  # reviewer mutant M6
@@ -2777,13 +2791,10 @@ class Round9(unittest.TestCase):
             calls = []
 
             def hook(stage):
-                if stage == "copy-chunk" and not calls and False:
-                    pass
-                if stage == "copy-chunk":
-                    if os.path.getsize(big) == 500 and not calls:
-                        calls.append(1)
-                        with open(big, "ab") as f:
-                            f.write(b"b" * 1500)
+                if stage == "copy-chunk" and os.path.getsize(big) == 500 and not calls:
+                    calls.append(1)
+                    with open(big, "ab") as f:
+                        f.write(b"b" * 1500)
             ext_engine.RACE_HOOK = hook
             ext_engine._copy_tree(src, os.path.join(self.d, "t1d"), False)
             self.assertEqual(os.path.getsize(os.path.join(self.d, "t1d", "f1.bin")), 2000)

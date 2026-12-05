@@ -55,10 +55,10 @@ for f in F.ORDER + ("note",):
         dt, _ = timed(m.check_line, L, ctx)
         worst, n = max(worst, dt), n + 1
         if dt > limit:
-            print("SLOW %-8s %-8s len=%d %.3fs" % (f, k, len(L), dt))
+            print(f"SLOW {f:<8} {k:<8} len={len(L):d} {dt:.3f}s")
 big = F.line(checks="x" + " " * 40000 + "y")
 dt, parts = timed(m.SEP.split, big)
-print("split40k %.4fs parts=%d" % (dt, len(parts)))
+print(f"split40k {dt:.4f}s parts={len(parts):d}")
 worst, n = max(worst, dt), n + 1
 dt, r = timed(m.field_problem, "job", "bash tests/t.sh" + " --fast" * 6000, None, ctx)
 print("field40k {:.4f}s {}".format(dt, (r or "accepted")[:60]))
@@ -67,5 +67,5 @@ body = ("```\nx\n```\n<!--\nx\n-->\n> q\n\n" * 2500) + F.line()
 dt, r = timed(m.check_body, body, None, ctx)
 print("body20k {:.4f}s {}".format(dt, (r or "accepted")[:60]))
 worst, n = max(worst, dt), n + 1
-print("TIMING cases=%d worst=%.3fs limit=%.2fs %s" % (n, worst, limit, "OK" if worst <= limit else "SLOW"))
+print(f'TIMING cases={n:d} worst={worst:.3f}s limit={limit:.2f}s {"OK" if worst <= limit else "SLOW"}')
 sys.exit(0 if worst <= limit else 1)

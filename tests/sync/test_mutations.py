@@ -32,7 +32,7 @@ import sys
 import tempfile
 import time
 
-for _ge_v in "GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_NAMESPACE GIT_SHALLOW_FILE GIT_GRAFT_FILE GIT_REPLACE_REF_BASE GIT_NO_REPLACE_OBJECTS GIT_QUARANTINE_PATH GIT_INTERNAL_SUPER_PREFIX".split(): _ge_os.environ.pop(_ge_v, None)
+for _ge_v in "GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_NAMESPACE GIT_SHALLOW_FILE GIT_GRAFT_FILE GIT_REPLACE_REF_BASE GIT_NO_REPLACE_OBJECTS GIT_QUARANTINE_PATH GIT_INTERNAL_SUPER_PREFIX".split(): _ge_os.environ.pop(_ge_v, None)  # noqa: SIM905 -- the `.split()` call IS the canonical scrub form git_env_class_census.py detects via AST; a list literal reads as UNSCRUBBED
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.abspath(os.path.join(HERE, "..", ".."))
@@ -141,7 +141,8 @@ MUTANTS = [
     # reads a string holding the whole call as an unguarded call and still reports it on this line after printing
     # its audited allow marker as ALLOWED (measured 2026-11-13; the same text failed the gate at the base commit). The value is
     # the same string; the engine's own call stays guarded (pgid > 1).
-    ('M32', 'timeout does not kill the process group', 'os.kill' 'pg(pgid, sig)', 'pass', ['unit', 'chaos']),
+    ('M32', 'timeout does not kill the process group',
+     ('os.kill' 'pg(pgid, sig)'), 'pass', ['unit', 'chaos']),
     ('M33', 'failed fetch not reported unreachable',
      'if rem.get("fetch") in ("failed", "timeout", "no-answer"):',
      'if False:', ['unit', 'chaos']),
@@ -1330,7 +1331,8 @@ def main(argv):
         if bad:
             print(f"ERROR {m[0]} names unknown suites {bad}")
             return 1
-    src = open(ENGINE, encoding="utf-8").read()
+    with open(ENGINE, encoding="utf-8") as _fh:
+        src = _fh.read()
     scratch = tempfile.mkdtemp(prefix="sync_mut.", dir=os.environ.get("TMPDIR") or None)
     killed, survivors, errors, rows = 0, [], [], []
     try:
@@ -1342,13 +1344,14 @@ def main(argv):
             elif mode == "no-gate":
                 suites = [x for x in suites if x != "gate"]
             if src.count(old) != 1:
-                errors.append("%s: anchor occurs %d times" % (mid, src.count(old)))
-                print("ERROR %s anchor occurs %d times" % (mid, src.count(old)))
+                errors.append(f"{mid}: anchor occurs {src.count(old):d} times")
+                print(f"ERROR {mid} anchor occurs {src.count(old):d} times")
                 continue
             d = os.path.join(scratch, mid)
             sd = os.path.join(d, "scripts", "sync")
             os.makedirs(sd)
-            open(os.path.join(sd, "sync_all_upstreams.py"), "w", encoding="utf-8").write(src.replace(old, new))
+            with open(os.path.join(sd, "sync_all_upstreams.py"), "w", encoding="utf-8") as _fh:
+                _fh.write(src.replace(old, new))
             shutil.copy(WRAPPER, os.path.join(sd, "sync_all_upstreams.sh"))
             env = dict(os.environ, SYNC_ENGINE_PY=os.path.join(sd, "sync_all_upstreams.py"),
                        SX_ENGINE=os.path.join(sd, "sync_all_upstreams.sh"))
@@ -1372,7 +1375,8 @@ def main(argv):
                 verdict = "SURVIVED"
                 survivors.append(mid)
             rows.append((mid, verdict, by, f"{dur:.1f}", what))
-            print("%-4s %-10s by %-12s %6ss  %s" % rows[-1], flush=True)
+            _dur = f"{dur:.1f}"
+            print(f"{mid:<4} {verdict:<10} by {by:<12} {_dur:>6}s  {what}", flush=True)
     finally:
         shutil.rmtree(scratch, ignore_errors=True)   # scratch made by mkdtemp above, under $TMPDIR
     total = len(rows)
@@ -1381,8 +1385,7 @@ def main(argv):
         if missing:
             errors.append(f"unknown ids {missing}")
             print(f"ERROR unknown mutant ids {missing}")
-    print("sync-mutations (%s): mutants %d killed %d equivalent %d survived %d harness-errors %d"
-          % (mode, total, killed, sum(1 for r in rows if r[1] == "EQUIVALENT"), len(survivors), len(errors)))
+    print(f'sync-mutations ({mode}): mutants {total:d} killed {killed:d} equivalent {sum(1 for r in rows if r[1] == "EQUIVALENT"):d} survived {len(survivors):d} harness-errors {len(errors):d}')
     if survivors:
         print("survivors: " + ",".join(survivors))
     return 0 if not survivors and not errors and total > 0 else 1

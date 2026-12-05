@@ -81,18 +81,19 @@ def main():
     sweep = os.path.join(here, "remint_branch_sweep.py")
     test = os.path.join(here, "test_remint_branch_sweep.sh")
     try:
-        src = open(sweep, encoding="utf-8").read()
+        with open(sweep, encoding="utf-8") as _fh:
+            src = _fh.read()
     except OSError as e:
         print(f"setup: {e}", file=sys.stderr)
         return 2
     for mid, _, old, _ in MUTANTS:
         if src.count(old) != 1:
-            print("setup: %s: the string to replace occurs %d times" % (mid, src.count(old)), file=sys.stderr)
+            print(f"setup: {mid}: the string to replace occurs {src.count(old):d} times", file=sys.stderr)
             return 2
     env = dict(os.environ)
     rc, fails, res = run(test, sweep, env)
     if rc != 0:
-        print("FAIL control: the unmutated sweep does not pass its test: rc=%d %s" % (rc, res))
+        print(f"FAIL control: the unmutated sweep does not pass its test: rc={rc:d} {res}")
         return 1
     print(f"PASS control: the unmutated sweep passes its test ({res})")
     bad = 0
@@ -109,9 +110,8 @@ def main():
                     print(f"KILLED {mid} ({what}): {fails[0][5:140]}")
                 else:
                     bad += 1
-                    print("SURVIVED %s (%s): rc=%d %s" % (mid, what, mrc, res))
-    print("RESULT: mutants=%d killed=%d survived=%d %s" % (len(MUTANTS), len(MUTANTS) - bad, bad,
-                                                          "PASS" if not bad else "FAIL"))
+                    print(f"SURVIVED {mid} ({what}): rc={mrc:d} {res}")
+    print(f'RESULT: mutants={len(MUTANTS):d} killed={len(MUTANTS) - bad:d} survived={bad:d} {"PASS" if not bad else "FAIL"}')
     return 1 if bad else 0
 
 

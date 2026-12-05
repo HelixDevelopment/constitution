@@ -103,11 +103,10 @@ def inventory(src):
         except SyntaxError:
             back = ""
         if back != ast.dump(e):
-            raise SetupError("the span of the condition at line %d does not parse back to it: %r"
-                             % (e.lineno, text[:80]))
+            raise SetupError(f"the span of the condition at line {e.lineno:d} does not parse back to it: {text[:80]!r}")
         base = "{}|{}|{}".format(top, kind, " ".join(text.split()))
         seen[base] = seen.get(base, 0) + 1
-        key = "%s#%d" % (base, seen[base])
+        key = f"{base}#{seen[base]:d}"
         for value in ("True", "False"):
             found.append((key + "=" + value, e.lineno, s, t, text, value))
 
@@ -115,7 +114,7 @@ def inventory(src):
         for ch in ast.iter_child_nodes(node):
             if isinstance(ch, (ast.If, ast.While)):
                 if isinstance(ch, ast.While) and isinstance(ch.test, ast.Constant) and ch.test.value is True:
-                    skipped.append("%s|while|True (line %d)" % (top, ch.lineno))
+                    skipped.append(f"{top}|while|True (line {ch.lineno:d})")
                 else:
                     add(top, "if" if isinstance(ch, ast.If) else "while", ch.test)
             elif isinstance(ch, ast.IfExp):
@@ -135,13 +134,15 @@ def read_register():
     reg = {}
     if not os.path.isfile(REGISTER):
         return reg
-    for ln, line in enumerate(open(REGISTER, encoding="utf-8"), 1):
+    with open(REGISTER, encoding="utf-8") as _fh:
+        _lines = _fh.read().splitlines()
+    for ln, line in enumerate(_lines, 1):
         line = line.rstrip("\n")
         if not line or line.startswith("#"):
             continue
         parts = line.split("\t")
         if len(parts) != 2 or not parts[1].strip():
-            raise SetupError("%s line %d: want <key>TAB<reason>" % (REGISTER, ln))
+            raise SetupError(f"{REGISTER} line {ln:d}: want <key>TAB<reason>")
         reg[parts[0]] = parts[1]
     return reg
 
@@ -176,7 +177,7 @@ def control(src, work, timeout):
     rc, out = run_suite(path, timeout)
     if rc != 0:
         raise SetupError("the unmutated source does not pass the suite ({}): {}".format(
-            "no result in %d s" % timeout if rc is None else "rc=%d" % rc, " | ".join(out.splitlines()[-2:])[:200]))
+            f"no result in {timeout:d} s" if rc is None else f"rc={rc:d}", " | ".join(out.splitlines()[-2:])[:200]))
 
 
 def run_one(m, src, work, timeout):
@@ -188,13 +189,13 @@ def run_one(m, src, work, timeout):
         return key, line, "SETUP", f"does not compile: {str(e).splitlines()[-1][:120]}"
     rc, out = run_suite(path, timeout)
     if rc is None:
-        return key, line, "TIMEOUT", "the suite did not finish in %d s" % timeout
+        return key, line, "TIMEOUT", f"the suite did not finish in {timeout:d} s"
     fails = [x for x in out.splitlines() if x.startswith("FAIL")]
     if rc == 1 and fails:
         return key, line, "KILLED", fails[0][5:125]
     if rc == 0:
         return key, line, "SURVIVED", ""
-    return key, line, "SETUP", "suite rc=%d %s" % (rc, " | ".join(out.splitlines()[-2:])[:160])
+    return key, line, "SETUP", f'suite rc={rc:d} {" | ".join(out.splitlines()[-2:])[:160]}'
 
 
 def main():
@@ -220,10 +221,10 @@ def main():
         raise SetupError(f"{SRC} does not parse: {e}")
     if a.list:
         for key, line, s, t, text, value in muts:
-            print("%s\tline %d" % (key, line))
+            print(f"{key}\tline {line:d}")
         for k in skipped:
             print(f"SKIPPED\t{k}")
-        print("INVENTORY: mutants=%d branch-points=%d skipped=%d" % (len(muts), len(muts) // 2, len(skipped)))
+        print(f"INVENTORY: mutants={len(muts):d} branch-points={len(muts) // 2:d} skipped={len(skipped):d}")
         return 0
     reg = read_register()
     keys = {m[0] for m in muts}
@@ -255,19 +256,17 @@ def main():
             if verdict == "SURVIVED" and key in reg:
                 verdict, detail = "EQUIVALENT", reg[key]
             rows.append((key, line, verdict, detail))
-            print("%s\t%d\t%s\t%s" % (key, line, verdict, detail), flush=True)
+            print(f"{key}\t{line:d}\t{verdict}\t{detail}", flush=True)
     if a.out:
         with open(a.out, "w", encoding="utf-8") as f:
-            f.writelines("%s\t%d\t%s\t%s\n" % r for r in rows)
+            f.writelines(f"{_k}\t{_n:d}\t{_v}\t{_d}\n" for _k, _n, _v, _d in rows)
     tally = {}
     for r in rows:
         tally[r[2]] = tally.get(r[2], 0) + 1
     for k in stale:
         print(f"STALE-REGISTER\t{k}")
     bad = tally.get("SURVIVED", 0) + tally.get("SETUP", 0) + (len(stale) if not want else 0)
-    print("RESULT: mutants=%d %s skipped=%d stale-register=%d %s" % (
-        len(rows), " ".join("%s=%d" % kv for kv in sorted(tally.items())), len(skipped), len(stale),
-        "PASS" if not bad else "FAIL"))
+    print(f'RESULT: mutants={len(rows):d} {" ".join(f"{_k}={_v:d}" for _k, _v in sorted(tally.items()))} skipped={len(skipped):d} stale-register={len(stale):d} {"PASS" if not bad else "FAIL"}')
     return 1 if bad else 0
 
 

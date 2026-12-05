@@ -148,11 +148,11 @@ def api(box, work):
         return 1
     if "FAIL CON-810 Ready for testing: field 'job' names the item itself (CON-810), not a job" not in p.stdout:
         return 1
-    if "CHECKED items=%d provisional_status=%d ok=1 fail=%d" % (len(others) + len(bodies), len(bodies),
-                                                               len(want)) not in p.stdout:
+    if f"CHECKED items={len(others) + len(bodies):d} provisional_status={len(bodies):d} ok=1 fail={len(want):d}" not in p.stdout:
         return 1
     # every look-alike of the render's map (an independent copy) is named in the refusal reason
-    src = open(os.path.join(box, RENDER), encoding="utf-8").read()
+    with open(os.path.join(box, RENDER), encoding="utf-8") as _fh:
+        src = _fh.read()
     rmap = None
     for n in ast.parse(src).body:
         if isinstance(n, ast.Assign) and any(getattr(t, "id", "") == "CONFUSABLES" for t in n.targets):
@@ -435,7 +435,7 @@ def api_r8(box, work, F, fx):
     p = subprocess.run(ck + [rdb], capture_output=True, text=True, timeout=120, check=False)
     out = p.stdout.splitlines()
     n = len(bodies) + len(statuses)
-    if p.returncode != 1 or "CHECKED items=%d provisional_status=%d ok=1 fail=%d" % (n + 1, n, n - 1) not in out:
+    if p.returncode != 1 or f"CHECKED items={n + 1:d} provisional_status={n:d} ok=1 fail={n - 1:d}" not in out:
         return 1
     for k, _, why in bodies + statuses:
         hit = [ln for ln in out if ln.startswith(f"FAIL {k} ")]
@@ -472,7 +472,7 @@ def api_r8(box, work, F, fx):
     cw.commit()
     cw.execute("pragma wal_autocheckpoint=0")
     for k in range(40):
-        cw.execute("insert into items values (?,?,?,?)", ("CON-%d" % (5000 + k), "Queued", "y" * 300, "2026-11-01"))
+        cw.execute("insert into items values (?,?,?,?)", (f"CON-{5000 + k:d}", "Queued", "y" * 300, "2026-11-01"))
     cw.commit()
     try:
         s0, s1 = os.path.getsize(w), os.path.getsize(w + "-wal")
@@ -520,7 +520,7 @@ def api_r8(box, work, F, fx):
     ch.execute("create table items (atm_id text primary key, status text, body_md text, created_at text)")
     ch.execute("begin")
     for k in range(400):
-        ch.execute("insert into items values (?,?,?,?)", ("CON-%d" % (6000 + k), "Queued", "z" * 300, "2026-11-01"))
+        ch.execute("insert into items values (?,?,?,?)", (f"CON-{6000 + k:d}", "Queued", "z" * 300, "2026-11-01"))
     ch.execute("commit")
     ch.execute("pragma cache_size=1")
     ch.execute("begin")
@@ -655,17 +655,19 @@ def main(argv):
     muts = own_mutants(repo) + reviewer_mutants(repo)
     retired_bad = 0
     for mid, rel, old, why in equivalent_mutants(repo):
-        n = open(os.path.join(repo, rel), encoding="utf-8").read().count(old)
+        with open(os.path.join(repo, rel), encoding="utf-8") as _fh:
+            n = _fh.read().count(old)
         if n != 1:
             retired_bad += 1
-            print("MUT-EQUIVALENT-FAIL %s: the old text occurs %d times in %s (the row is stale)" % (mid, n, rel))
+            print(f"MUT-EQUIVALENT-FAIL {mid}: the old text occurs {n:d} times in {rel} (the row is stale)")
         else:
             print(f"MUT-EQUIVALENT {mid}: applies, not killed, reported as equivalent: {why}")
     for mid, rel, old in retired_mutants(repo):
-        n = open(os.path.join(repo, rel), encoding="utf-8").read().count(old)
+        with open(os.path.join(repo, rel), encoding="utf-8") as _fh:
+            n = _fh.read().count(old)
         if n:
             retired_bad += 1
-            print("MUT-RETIRED-FAIL %s: the old text occurs %d times in %s (reinstate the mutant)" % (mid, n, rel))
+            print(f"MUT-RETIRED-FAIL {mid}: the old text occurs {n:d} times in {rel} (reinstate the mutant)")
         else:
             print(f"MUT-RETIRED {mid}: old text occurs 0 times in {rel}")
     # control: the unmutated copy passes every kill harness (else a kill proves nothing)
@@ -694,10 +696,11 @@ def main(argv):
         os.makedirs(scratch)
         sandbox(repo, box)
         path = os.path.join(box, rel)
-        src = open(path, encoding="utf-8").read()
+        with open(path, encoding="utf-8") as _fh:
+            src = _fh.read()
         if src.count(old) != 1:
             napp += 1
-            print("MUT %s NOT-APPLIED (%s: old text occurs %d times)" % (mid, rel, src.count(old)))
+            print(f"MUT {mid} NOT-APPLIED ({rel}: old text occurs {src.count(old):d} times)")
             continue
         with open(path, "w", encoding="utf-8") as fh:
             fh.write(src.replace(old, new, 1))
@@ -716,14 +719,12 @@ def main(argv):
                 by = (h, rc)
         if by:
             killed += 1
-            print("MUT %s KILLED by %s (rc %d)" % (mid, by[0], by[1]))
+            print(f"MUT {mid} KILLED by {by[0]} (rc {by[1]:d})")
         else:
             survived += 1
             print(f"MUT {mid} SURVIVED")
         shutil.rmtree(base)
-    print("MUTATE total=%d killed=%d survived=%d not_applied=%d retired=%d equivalent=%d retired_fail=%d" % (
-        killed + survived + napp, killed, survived, napp, len(retired_mutants(repo)), len(equivalent_mutants(repo)),
-        retired_bad))
+    print(f"MUTATE total={killed + survived + napp:d} killed={killed:d} survived={survived:d} not_applied={napp:d} retired={len(retired_mutants(repo)):d} equivalent={len(equivalent_mutants(repo)):d} retired_fail={retired_bad:d}")
     return 0 if survived == napp == retired_bad == 0 else 1
 
 

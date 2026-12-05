@@ -99,7 +99,7 @@ for _name, _value in ROUNDTRIP_CASES:
         # The encoding must also be a fixpoint: decoding then re-encoding yields the same bytes, so a
         # canonical form exists and nothing about the value is order- or representation-unstable.
         h.check(f"fixpoint:{_name}", T.to_toon(T.from_toon(_text)) == _text)
-    except Exception as exc:
+    except Exception as exc:  # noqa: BLE001 -- any exception is an honest FAIL via h.crash(), never swallowed
         h.crash(f"lossless:{_name}", exc)
 
 # Delimiters change the separator, never the data.
@@ -107,7 +107,7 @@ for _mode in ("comma", "tab", "pipe"):
     try:
         _text = T.to_toon({"rows": [{"a": 1, "b": "x,y\tz|w"}]}, delimiter=_mode)
         h.eq(f"lossless:delimiter-{_mode}", T.from_toon(_text), {"rows": [{"a": 1, "b": "x,y\tz|w"}]})
-    except Exception as exc:
+    except Exception as exc:  # noqa: BLE001 -- any exception is an honest FAIL via h.crash(), never swallowed
         h.crash(f"lossless:delimiter-{_mode}", exc)
 
 # --------------------------------------------------------------------------------------------------
@@ -120,7 +120,7 @@ try:
     for _name, _value in ROUNDTRIP_CASES:
         try:
             h.eq(f"conformance:{_name}", T.to_toon(_value), _official.dumps(_value, delimiter=","))
-        except Exception as exc:
+        except Exception as exc:  # noqa: BLE001 -- any exception is an honest FAIL via h.crash(), never swallowed
             h.crash(f"conformance:{_name}", exc)
     h.eq(
         "conformance:delimiter-tab",
@@ -145,7 +145,7 @@ for _name, _value in (
         h.eq(f"degrade:{_name}:reason", _rec.reason, "unsupported_shape")
         h.check(f"degrade:{_name}:refusal-named", bool(_rec.refusal), f"refusal={_rec.refusal!r}")
         h.eq(f"degrade:{_name}:usable", json.loads(_rec.text), json.loads(json.dumps(_value)))
-    except Exception as exc:
+    except Exception as exc:  # noqa: BLE001 -- any exception is an honest FAIL via h.crash(), never swallowed
         h.crash(f"degrade:{_name}", exc)
 
 # Nothing can represent these losslessly: the refusal must escape (never a corrupt fallback).
@@ -186,7 +186,7 @@ for _bad in ("unsupported_type", "nope", ""):
 # A TOON record carries no fallback reason and is accepted without one.
 try:
     h.eq("record:toon-without-reason", T.Encoded("a: 1", "toon").fmt, "toon")
-except Exception as exc:
+except Exception as exc:  # noqa: BLE001 -- any exception is an honest FAIL via h.crash(), never swallowed
     h.crash("record:toon-without-reason", exc)
 
 # ... and one that claims a fallback reason is refused, so a TOON payload can never masquerade as JSON.

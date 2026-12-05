@@ -22,7 +22,8 @@ import sys
 import time
 from http.server import BaseHTTPRequestHandler, HTTPServer
 
-SCEN = json.load(open(sys.argv[1], encoding="utf-8"))
+with open(sys.argv[1], encoding="utf-8") as _fh:
+    SCEN = json.load(_fh)
 PORTFILE = sys.argv[2]
 LOGFILE = sys.argv[3]
 COUNTS = {}
@@ -62,7 +63,7 @@ class H(BaseHTTPRequestHandler):
         b = r.get("body", "")
         text = (b if isinstance(b, str) else json.dumps(b))
         # "@SELF@" in a body becomes this server's own origin (for same-origin redirect answers)
-        text = text.replace("@SELF@", "http://127.0.0.1:%d" % self.server.server_address[1])
+        text = text.replace("@SELF@", f"http://127.0.0.1:{self.server.server_address[1]:d}")
         data = text.encode("utf-8")
         self.send_response(int(r.get("status", 200)))
         hdrs = r.get("headers", {})

@@ -30,7 +30,7 @@ import pvl_oracle  # noqa: E402
 V = F.VOCAB
 POOL = ([chr(c) for c in range(0x20, 0x7F)] + ["—", "–", " ", "\u200b", "⁠", "е", "а",
         "ѕ", "ο", "－", "　", " ", "\u001c", "\t", "\r", "é", "\U0001F170", "ㅤ",
-        "﻿", "‮"])
+        "\ufeff", "\u202e"])
 
 
 def sentence(r):
@@ -79,11 +79,11 @@ def sentence(r):
         terms = []
         for k in keys:
             if k == "rc":
-                terms.append("rc=%d" % r.choice((0, 1, 255)))
+                terms.append(f"rc={r.choice((0, 1, 255)):d}")
             elif k == "verdict":
                 terms.append("verdict=" + r.choice(("PASS", "FAIL", "BLIND", "SKIP")))
             else:
-                terms.append("%s=%d" % (k, r.choice((0, 1, 3, 120))))
+                terms.append(f"{k}={r.choice((0, 1, 3, 120)):d}")
         results.append(subj + " " + " ".join(terms))
     checks = "; ".join(dict.fromkeys(results))
     layer = " plus ".join(r.sample(["user-visible", "runtime", "artifact", "source", "host-only", "live-target",
@@ -92,14 +92,14 @@ def sentence(r):
         "{} {}".format(*t) for t in sorted(F.TARGETS)]
     target = ", ".join(r.sample(tpool, k=r.randint(1, 3)))
     hexv = lambda: "".join(r.choice("0123456789abcdef") for _ in range(r.randint(7, 40)))
-    apool = ["main", "main@" + hexv(), "commit " + hexv(), "merge " + hexv(), "tag v%d.%d" % (r.randint(0, 99), r.randint(0, 9))]
+    apool = ["main", "main@" + hexv(), "commit " + hexv(), "merge " + hexv(), f"tag v{r.randint(0, 99):d}.{r.randint(0, 9):d}"]
     artifact = ", ".join(r.sample(apool, k=r.randint(1, 2)))
     d = F.CREATED + datetime.timedelta(days=r.randint(0, (F.TODAY - F.CREATED).days + F.WINDOW))
     due = d.isoformat()
     if r.random() < 0.3:
-        due += "T%02d:%02d" % (r.randint(0, 23), r.randint(0, 59))
+        due += f"T{r.randint(0, 23):02d}:{r.randint(0, 59):02d}"
         if r.random() < 0.5:
-            due += ":%02d" % r.randint(0, 59)
+            due += f":{r.randint(0, 59):02d}"
         if r.random() < 0.5:
             due += r.choice(("Z", "+01:00", "-05:30", "+23:59"))
     sep = r.choice((" -- ", " — "))
@@ -143,8 +143,8 @@ def perturb(r, s):
         return s[:j] + s[j].swapcase() + s[j + 1:]
     words = s.split(" ")
     j = r.randrange(len(words))
-    pool = sum(V["options"].values(), []) + sum(V["selectors"].values(), []) + sum(V["words"].values(), []) + \
-        sorted(V["scripts"]) + V["paths"] + V["trackers"] + ["host", "main", "pass=1", "rc=0", "plus", "CON-778"]
+    pool = ([w for grp in (V["options"], V["selectors"], V["words"]) for vals in grp.values() for w in vals]
+            + sorted(V["scripts"]) + V["paths"] + V["trackers"] + ["host", "main", "pass=1", "rc=0", "plus", "CON-778"])
     words[j] = r.choice(pool)
     return " ".join(words)
 
@@ -193,8 +193,7 @@ def main(argv):
             else:
                 o_only += 1
                 show(f"PROP-FAIL oracle accepts, checker refuses ({m.check_line(t, ctx)}): {t[:200]!r}")
-    print("PROPERTY seed=%d sentences=%d perturbed=%d agree=%d agree_accepted=%d checker_only=%d oracle_only=%d "
-          "sentences_refused=%d" % (seed, n, perturbed, agree, both_accept, c_only, o_only, refused))
+    print(f"PROPERTY seed={seed:d} sentences={n:d} perturbed={perturbed:d} agree={agree:d} agree_accepted={both_accept:d} checker_only={c_only:d} oracle_only={o_only:d} sentences_refused={refused:d}")
     return 0 if c_only == o_only == refused == 0 else 1
 
 

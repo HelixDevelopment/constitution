@@ -136,7 +136,7 @@ def main(argv):
         else:
             bad += 1
             print(f"FAIL {cid} {desc}")
-    print("RESULT: pass=%d fail=%d" % (ok, bad))
+    print(f"RESULT: pass={ok:d} fail={bad:d}")
     return 1 if bad else 0
 
 

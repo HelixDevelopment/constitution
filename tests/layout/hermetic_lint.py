@@ -42,7 +42,7 @@ Usage: hermetic_lint.py TESTS_DIR -> prints `<relpath>:<line> <kind>` per findin
 """
 import os as _ge_os  # git-env-hermetic: clear the caller's repository-locating git variables first (list = CL_GIT_SCRUB_VARS of scripts/lib/constitution_layout.sh; checked by scripts/validation/git_env_class_census.py)
 
-for _ge_v in "GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_NAMESPACE GIT_SHALLOW_FILE GIT_GRAFT_FILE GIT_REPLACE_REF_BASE GIT_NO_REPLACE_OBJECTS GIT_QUARANTINE_PATH GIT_INTERNAL_SUPER_PREFIX".split(): _ge_os.environ.pop(_ge_v, None)
+for _ge_v in "GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_NAMESPACE GIT_SHALLOW_FILE GIT_GRAFT_FILE GIT_REPLACE_REF_BASE GIT_NO_REPLACE_OBJECTS GIT_QUARANTINE_PATH GIT_INTERNAL_SUPER_PREFIX".split(): _ge_os.environ.pop(_ge_v, None)  # noqa: SIM905 -- the `.split()` call IS the canonical scrub form git_env_class_census.py detects via AST; a list literal reads as UNSCRUBBED
 import os
 import re
 import shlex
@@ -170,7 +170,8 @@ def head_var(word):
 
 
 def scan(path):
-    text = open(path, errors="replace").read()
+    with open(path, errors="replace") as _fh:
+        text = _fh.read()
     lines = logical_lines(text)
     assigned = {}  # var -> list of values (shlex words, used for held paths)
     raw = {}  # var -> list of raw values (used to decide REAL)
@@ -332,11 +333,11 @@ def main():
             rel = os.path.relpath(p, root)
             finds, exempt, unparsed = scan(p)
             for n, k in sorted(set(finds)):
-                print("%s:%d %s" % (rel, n, k))
+                print(f"{rel}:{n:d} {k}")
             for n in unparsed:
-                print("%s:%d UNPARSED" % (rel, n))
+                print(f"{rel}:{n:d} UNPARSED")
             for n, r in sorted(set(exempt)):
-                print("EXEMPT %s:%d %s" % (rel, n, r))
+                print(f"EXEMPT {rel}:{n:d} {r}")
     return 0
 
 

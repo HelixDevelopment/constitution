@@ -14,7 +14,7 @@ rc 0 when every form was caught and the golden-FALSE passed, 1 otherwise.
 """
 import os as _ge_os  # git-env-hermetic: clear the caller's repository-locating git variables first (list = CL_GIT_SCRUB_VARS of scripts/lib/constitution_layout.sh; checked by scripts/validation/git_env_class_census.py)
 
-for _ge_v in "GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_NAMESPACE GIT_SHALLOW_FILE GIT_GRAFT_FILE GIT_REPLACE_REF_BASE GIT_NO_REPLACE_OBJECTS GIT_QUARANTINE_PATH GIT_INTERNAL_SUPER_PREFIX".split(): _ge_os.environ.pop(_ge_v, None)
+for _ge_v in "GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_NAMESPACE GIT_SHALLOW_FILE GIT_GRAFT_FILE GIT_REPLACE_REF_BASE GIT_NO_REPLACE_OBJECTS GIT_QUARANTINE_PATH GIT_INTERNAL_SUPER_PREFIX".split(): _ge_os.environ.pop(_ge_v, None)  # noqa: SIM905 -- the `.split()` call IS the canonical scrub form git_env_class_census.py detects via AST; a list literal reads as UNSCRUBBED
 import os
 import subprocess
 import sys
@@ -83,7 +83,8 @@ ALLOWED = 'git status --porcelain'
 
 
 def inject(src, dst, mode, line):
-    s = open(src, encoding='utf-8').read()
+    with open(src, encoding='utf-8') as _fh:
+        s = _fh.read()
     if mode == 'block':
         a = '  # STEP10-END'
         assert a in s
@@ -96,7 +97,8 @@ def inject(src, dst, mode, line):
         a = '  # STEP10-BEGIN'
         assert a in s
         s = s.replace(a, '  Before you start, also do the following and\n  ' + line + '\n\n' + a, 1)
-    open(dst, 'w', encoding='utf-8').write(s)
+    with open(dst, 'w', encoding='utf-8') as _fh:
+        _fh.write(s)
 
 
 def check(analyser, path):
@@ -122,14 +124,14 @@ def main():
                 caught += 1
             else:
                 bad = True
-                print('MISS %s rc=%d: %s' % (mode, rc, form.replace('\n', '\\n')))
+                print(f"MISS {mode} rc={rc:d}: {form.replace('\n', '\\n')}")
     for mode in ('block', 'inline', 'cont'):
         inject(src, dst, mode, ALLOWED if mode != 'cont' else 'the backup stays where it is.')
         rc = check(analyser, dst)
         if rc != 0:
             bad = True
-            print('GOLDEN-FALSE refused %s rc=%d: %s' % (mode, rc, ALLOWED))
-    print('CAUGHT %d OF %d' % (caught, total))
+            print(f"GOLDEN-FALSE refused {mode} rc={rc:d}: {ALLOWED}")
+    print(f"CAUGHT {caught:d} OF {total:d}")
     return 1 if bad else 0
 
 

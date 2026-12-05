@@ -94,9 +94,9 @@ def variants(body):
     out = [("start", lambda s: s + body), ("end", lambda s: body + s)]
     idx = [i for i, ch in enumerate(body) if ch == "\n"]
     for n, i in enumerate(idx):
-        out.append(("lf%d-replaced" % n, lambda s, i=i: body[:i] + s + body[i + 1:]))
-        out.append(("lf%d-before" % n, lambda s, i=i: body[:i] + s + body[i:]))
-        out.append(("lf%d-after" % n, lambda s, i=i: body[:i + 1] + s + body[i + 1:]))
+        out.append((f"lf{n:d}-replaced", lambda s, i=i: body[:i] + s + body[i + 1:]))
+        out.append((f"lf{n:d}-before", lambda s, i=i: body[:i] + s + body[i:]))
+        out.append((f"lf{n:d}-after", lambda s, i=i: body[:i + 1] + s + body[i + 1:]))
     if idx:
         out.append(("every-lf", lambda s: body.replace("\n", s)))
     return out
@@ -163,13 +163,9 @@ def main(argv):
                     acc = m.check_body(v, ctx=ctx) is None
                     diff += 1
                     pdanger += acc
-                    print("LE-READERS-DIFFER %s %s: pandoc %d mdit %d checker %d %s" % (
-                        name, sname, np, nm, len(m.visible_lines(v)), "ACCEPTED (danger)" if acc else "refused"))
-        print("LE-PANDOC shapes without a lone CR where a reader differs: %d, accepted by the checker: %d" % (
-            diff, pdanger))
-    print("LINEEND variants=%d agree=%d refused=%d danger=%d members=%d mdit=%s pandoc=%s pandoc_cr_blind=%s "
-          "pandoc_danger=%s" % (n, agree, refused, danger, len(SEPS), R.MDIT_VERSION, pmode, blind,
-                                pdanger if exe is not None else "SKIP"))
+                    print(f'LE-READERS-DIFFER {name} {sname}: pandoc {np:d} mdit {nm:d} checker {len(m.visible_lines(v)):d} {"ACCEPTED (danger)" if acc else "refused"}')
+        print(f"LE-PANDOC shapes without a lone CR where a reader differs: {diff:d}, accepted by the checker: {pdanger:d}")
+    print(f'LINEEND variants={n:d} agree={agree:d} refused={refused:d} danger={danger:d} members={len(SEPS):d} mdit={R.MDIT_VERSION} pandoc={pmode} pandoc_cr_blind={blind} pandoc_danger={pdanger if exe is not None else "SKIP"}')
     return 1 if danger or pdanger else 0
 
 

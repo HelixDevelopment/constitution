@@ -203,7 +203,7 @@ def main(argv):
             con.execute("insert into items values (?, ?, ?, ?)", (k, st, f"## [{k}] fixture", "2026-11-01T00:00:00Z"))
     ids = {}
     for n, (cid, ln, _, _) in enumerate(CASES):
-        aid = "GRD-%d" % (n + 1)
+        aid = f"GRD-{n + 1:d}"
         ids[aid] = cid
         con.execute("insert into items values (?, ?, ?, ?)",
                     (aid, "Ready for testing", f"## [{aid}] case\n\n{ln}\n", "2026-11-01T09:30:00Z"))
@@ -212,7 +212,7 @@ def main(argv):
     p = subprocess.run([sys.executable, "-I", os.path.abspath(checker), "--root", fx["root"], "--today", "2026-11-16", db],
                        capture_output=True, text=True, cwd=work, check=False)
     if not re.search(r"^CHECKED items=\d+ ", p.stdout, re.MULTILINE):
-        print("GRID-BLIND the command line run gave no CHECKED line (rc %d): %s" % (p.returncode, p.stdout[-300:]))
+        print(f"GRID-BLIND the command line run gave no CHECKED line (rc {p.returncode:d}): {p.stdout[-300:]}")
         return 2
     failed = set(re.findall(r"^FAIL (GRD-\d+) ", p.stdout, re.MULTILINE))
     cm = 0
@@ -221,8 +221,7 @@ def main(argv):
             cm += 1
             print(f"CLI-FAIL {aid} ({cid}): command line {aid in failed}, check_line {api[cid]}")
     n_all = len(CASES) + len(NOREG)
-    print("GRID cases=%d refused=%d accepted=%d mismatches=%d cli_mismatches=%d oracle_mismatches=%d" % (
-        n_all, refused + 1, n_all - refused - 1, mism, cm, om))
+    print(f"GRID cases={n_all:d} refused={refused + 1:d} accepted={n_all - refused - 1:d} mismatches={mism:d} cli_mismatches={cm:d} oracle_mismatches={om:d}")
     return 0 if mism == cm == om == 0 else 1
 
 

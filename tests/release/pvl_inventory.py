@@ -100,7 +100,7 @@ def main(argv):
             judge("G01", ln, want, f"{f}={v!r}")
             if want:
                 g01_ok.append(f"{f}={v!r}")
-    print("G01-ACCEPTED %d %s" % (len(g01_ok), "; ".join(g01_ok)))
+    print(f'G01-ACCEPTED {len(g01_ok):d} {"; ".join(g01_ok)}')
     # G02 every code point in the middle of every field; G03 in the middle of a note
     for c in range(0x110000):
         ch = chr(c)
@@ -193,8 +193,8 @@ def main(argv):
         total += n
         bad += k
         empty |= n == 0
-        print("CLASS %s members=%d mismatches=%d %s" % (cid, n, k, title))
-    print("INVENTORY classes=%d members=%d mismatches=%d code_points=%d" % (len(CLASSES), total, bad, 0x110000))
+        print(f"CLASS {cid} members={n:d} mismatches={k:d} {title}")
+    print(f"INVENTORY classes={len(CLASSES):d} members={total:d} mismatches={bad:d} code_points={0x110000:d}")
     return 0 if bad == 0 and not empty else 1
 
 

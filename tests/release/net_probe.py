@@ -23,7 +23,7 @@ Usage:
 """
 import os as _ge_os  # git-env-hermetic: clear the caller's repository-locating git variables first (list = CL_GIT_SCRUB_VARS of scripts/lib/constitution_layout.sh; checked by scripts/validation/git_env_class_census.py)
 
-for _ge_v in "GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_NAMESPACE GIT_SHALLOW_FILE GIT_GRAFT_FILE GIT_REPLACE_REF_BASE GIT_NO_REPLACE_OBJECTS GIT_QUARANTINE_PATH GIT_INTERNAL_SUPER_PREFIX".split(): _ge_os.environ.pop(_ge_v, None)
+for _ge_v in "GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_NAMESPACE GIT_SHALLOW_FILE GIT_GRAFT_FILE GIT_REPLACE_REF_BASE GIT_NO_REPLACE_OBJECTS GIT_QUARANTINE_PATH GIT_INTERNAL_SUPER_PREFIX".split(): _ge_os.environ.pop(_ge_v, None)  # noqa: SIM905 -- the `.split()` call IS the canonical scrub form git_env_class_census.py detects via AST; a list literal reads as UNSCRUBBED
 import base64
 import json
 import os
@@ -54,7 +54,8 @@ def listener(mode, rec):
                 if not b:
                     break
                 data += b
-        except Exception:
+        except OSError:
+            # a peer that timed out or reset mid-head: the bytes read so far still drive the 401 path below
             pass
         auth = None
         for line in data.split(b"\r\n"):
@@ -73,7 +74,8 @@ def listener(mode, rec):
         while True:
             try:
                 c, _ = s.accept()
-            except Exception:
+            except OSError:
+                # teardown closed the listening socket (EBADF) -- the accept thread has nothing left to serve
                 return
             threading.Thread(target=serve, args=(c,), daemon=True).start()
 
@@ -87,16 +89,21 @@ def procs():
         if not q.isdigit():
             continue
         try:
-            st = open(f"/proc/{q}/stat").read()
+            with open(f"/proc/{q}/stat") as _fh:
+                st = _fh.read()
             rest = st[st.rindex(")") + 2:].split()
             ppid, pgid = int(rest[1]), int(rest[2])
-            argv = open(f"/proc/{q}/cmdline", "rb").read().split(b"\0")
+            with open(f"/proc/{q}/cmdline", "rb") as _fh:
+                argv = _fh.read().split(b"\0")
             try:
-                env = open(f"/proc/{q}/environ", "rb").read().split(b"\0")
-            except Exception:
+                with open(f"/proc/{q}/environ", "rb") as _fh:
+                    env = _fh.read().split(b"\0")
+            except OSError:
+                # EACCES on another user's /proc entry: the environment is simply not observable
                 env = None
             out[int(q)] = (ppid, pgid, argv, env)
-        except Exception:
+        except (OSError, ValueError, IndexError):
+            # the process exited between listdir and the read: ENOENT, or a stat/cmdline that no longer parses
             pass
     return out
 
@@ -151,12 +158,14 @@ def main():
     for d in leftover:
         try:
             os.kill(d, signal.SIGKILL)
-        except Exception:
+        except OSError:
+            # the leftover exited between the /proc scan and the kill: nothing left to reap
             pass
     s.close()
-    json.dump({"rc": rc, "elapsed": elapsed, "port": port, "samples": list(samples.values()),
-               "auth_header": rec.get("auth_header"), "leftover": leftover,
-               "output": b"".join(out_chunks).decode("utf-8", "replace")}, open(outjson, "w"))
+    with open(outjson, "w") as _fh:
+        json.dump({"rc": rc, "elapsed": elapsed, "port": port, "samples": list(samples.values()),
+                   "auth_header": rec.get("auth_header"), "leftover": leftover,
+                   "output": b"".join(out_chunks).decode("utf-8", "replace")}, _fh)
 
 
 def basic(user, pw):

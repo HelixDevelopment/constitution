@@ -61,8 +61,8 @@ REVIEWER_F1 = [
     ("NU_caps_after", "@\n\nVERIFICATIOΝ:" + FAKE),
     ("NU_caps_bold", "@\n\n**VERIFICATIOΝ:**" + FAKE),
     ("NU_caps_before", "**VERIFICATIOΝ:**" + FAKE + "\n@\n"),
-    ("NU_mathbold", "@\n\n\U0001d415\U0001d404\U0001d411\U0001d408\U0001d405\U0001d408\U0001d402\U0001d400"
-                    "\U0001d413\U0001d408\U0001d40e\U0001d6b4: provisional -- job: FAKE\n"),
+    ("NU_mathbold", ("@\n\n\U0001d415\U0001d404\U0001d411\U0001d408\U0001d405\U0001d408\U0001d402\U0001d400"
+                     "\U0001d413\U0001d408\U0001d40e\U0001d6b4: provisional -- job: FAKE\n")),
     ("visarga_colon", "@\n\nVerificationः job: FAKE -- checks: FAKE pass=999\n"),
     ("visarga_bold", "@\n\n**Verificationः** job: FAKE -- checks: FAKE pass=999\n"),
     ("gujarati_visarga", "@\n\nVerificationઃ job: FAKE -- checks: FAKE pass=999\n"),
@@ -122,7 +122,7 @@ def f1(m, ctx, line):
         if not has(r, "outside THE BODY ALPHABET") and not has(r, "bidi control") and not has(r, "CR that is not"):
             bad.append(f"U+{ord(ch):04X}")
     case("F1-sample", not bad and len(sample) > 3000 and len(keys) > 0,
-         "sampled=%d keys=%d accepted=%s" % (len(sample), len(keys), " ".join(bad[:20])))
+         f'sampled={len(sample):d} keys={len(keys):d} accepted={" ".join(bad[:20])}')
     # a numeric reference read as CommonMark reads it, not as html.unescape (which drops a noncharacter and reads
     # &#x97; as windows-1252): the enumeration of every code point written as &#xHEX; found 68 accepted (r10 run 1)
     for ref in ("&#x7F;", "&#xFDD0;", "&#xFFFF;", "&#x10FFFF;", "&#x97;", "&#151;", "&#0;", "&#xD800;", "&#x110000;"):
@@ -161,7 +161,7 @@ def f3(m, ctx, line):
     # a second copy shown only as text (a quote: no heading id attribute), so only the text check can see it
     got = m.confirm(line + "\n\n> " + line + "\n", rest)
     case("F3-RV9M07-text", len(got) == 1 and got[0].startswith("label:"), str(got))
-    r = m.check_body(line + "\n\nfoo ⁧bar⁩ baz\n", ctx=ctx)
+    r = m.check_body(line + "\n\nfoo \u2067bar\u2069 baz\n", ctx=ctx)
     case("F3-RV9M08", has(r, "bidi control U+2067"), str(r))
     r = m.check_body("a " * 300 + "\n\n" + line + "\n", ctx=ctx)
     case("F3-RV9M09", has(r, "with no white space between them"), str(r))
@@ -254,7 +254,7 @@ def f2(m, F, fx, ck, work, line):
         case("F2-docfail-" + k, any(ln.startswith(f"DOC-FAIL {k} Queued:") for ln in out), "")
     case("F2-docfail-raw", any(ln.startswith("DOC-FAIL Issues segment 100:") for ln in out), "")
     case("F2-verdict", p.returncode == 1 and "VERDICT: FAIL" in out and "Traceback" not in p.stdout + p.stderr and
-         "DOCUMENT documents=2 segments=13 real=2 other_fail=3" in out, "rc=%d %s" % (p.returncode, out[-4:]))
+         "DOCUMENT documents=2 segments=13 real=2 other_fail=3" in out, f"rc={p.returncode:d} {out[-4:]}")
     # a segment that names a missing item: the document cannot be built (BLIND)
     con = sqlite3.connect(db)
     con.execute("insert into doc_segments values ('Fixed', 999, 'item', 'CON-999', '', null)")
@@ -337,7 +337,7 @@ def main(argv):
         except Exception as exc:  # noqa: BLE001 -- a checker without a round 10 name fails the rest of that part
             case(name + "-crash", False, f"{exc.__class__.__name__}: {exc}")
     n, ok = len(RESULTS), sum(RESULTS)
-    print("R10 cases=%d pass=%d fail=%d" % (n, ok, n - ok))
+    print(f"R10 cases={n:d} pass={ok:d} fail={n - ok:d}")
     return 0 if ok == n else 1
 
 

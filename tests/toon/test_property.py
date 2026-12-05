@@ -86,12 +86,12 @@ def main(argv: list[str]) -> int:
             # The generator only emits JSON-model values, so a refusal is a defect in the gate.
             h.check(f"seed={seed}:encodable", False, f"{exc.code} at {exc.path}")
             continue
-        except Exception as exc:
+        except Exception as exc:  # noqa: BLE001 -- any exception is an honest FAIL via h.crash(), never swallowed
             h.crash(f"seed={seed}:encode", exc)
             continue
         try:
             back = T.from_toon(text)
-        except Exception as exc:
+        except Exception as exc:  # noqa: BLE001 -- any exception is an honest FAIL via h.crash(), never swallowed
             h.crash(f"seed={seed}:decode", exc)
             continue
         h.check(
@@ -101,7 +101,7 @@ def main(argv: list[str]) -> int:
         )
         try:
             again = T.to_toon(back)
-        except Exception as exc:
+        except Exception as exc:  # noqa: BLE001 -- any exception is an honest FAIL via h.crash(), never swallowed
             h.crash(f"seed={seed}:reencode", exc)
             continue
         h.check(f"seed={seed}:fixpoint", again == text, "re-encoding the decoded value changed the bytes")
@@ -110,7 +110,7 @@ def main(argv: list[str]) -> int:
             try:
                 dtext = T.to_toon(value, delimiter=delim)
                 h.check(f"seed={seed}:roundtrip-{delim}", T.from_toon(dtext) == value)
-            except Exception as exc:
+            except Exception as exc:  # noqa: BLE001 -- any exception is an honest FAIL via h.crash(), never swallowed
                 h.crash(f"seed={seed}:roundtrip-{delim}", exc)
 
     # The generator itself must be deterministic: the same seed yields the same value, so a failure

@@ -291,7 +291,7 @@ def clean(rendered, want=None):
         else:
             rest.append(txt)
     if len(vps) != 1:
-        return False, "%d top-level verification paragraphs" % len(vps)
+        return False, f"{len(vps):d} top-level verification paragraphs"
     if vps[0] != want:
         return False, f"the verification paragraph does not show exactly the line's text: {vps[0][-60:]!r}"
     if any(label_like(x) for x in rest):
@@ -425,10 +425,7 @@ def main(argv):
             ref += 1
             if clean(render_mdit(body))[0]:
                 falseref += 1
-    print("BLOCKSTATE bodies=%d accepted=%d refused=%d danger=%d false_refusals=%d contexts=%d joins=%d suffixes=%d "
-          "endings=%d reviewer=%d mdit=%s pandoc=%s readers=%d oracle_selftest=%d icu=%s" % (
-              n, acc, ref, danger, falseref, len(CONTEXTS), len(JOINS), len(SUFFIXES), 2 if quick else len(ENDINGS),
-              len(REVIEWER), MDIT_VERSION, "checked" if exe else "SKIP", len(readers), len(ORACLE_SELFTEST), _ICU.icu_version))
+    print(f'BLOCKSTATE bodies={n:d} accepted={acc:d} refused={ref:d} danger={danger:d} false_refusals={falseref:d} contexts={len(CONTEXTS):d} joins={len(JOINS):d} suffixes={len(SUFFIXES):d} endings={2 if quick else len(ENDINGS):d} reviewer={len(REVIEWER):d} mdit={MDIT_VERSION} pandoc={"checked" if exe else "SKIP"} readers={len(readers):d} oracle_selftest={len(ORACLE_SELFTEST):d} icu={_ICU.icu_version}')
     return 1 if danger else 0
 
 

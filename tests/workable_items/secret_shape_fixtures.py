@@ -29,7 +29,7 @@ EVIDENCE CLASS  gate-logic only (section 11.4.289).
 
 import os as _ge_os
 
-for _ge_v in "GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_NAMESPACE GIT_SHALLOW_FILE GIT_GRAFT_FILE GIT_REPLACE_REF_BASE GIT_NO_REPLACE_OBJECTS GIT_QUARANTINE_PATH GIT_INTERNAL_SUPER_PREFIX".split(): _ge_os.environ.pop(_ge_v, None)
+for _ge_v in "GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_NAMESPACE GIT_SHALLOW_FILE GIT_GRAFT_FILE GIT_REPLACE_REF_BASE GIT_NO_REPLACE_OBJECTS GIT_QUARANTINE_PATH GIT_INTERNAL_SUPER_PREFIX".split(): _ge_os.environ.pop(_ge_v, None)  # noqa: SIM905 -- the `.split()` call IS the canonical scrub form git_env_class_census.py detects via AST; a list literal reads as UNSCRUBBED
 PW = "pass" + "word"
 V = "Qz7" + "kWm4" + "Rt9p"          # 11 chars, letter + digit
 VL = "zqx" + "wvbn" + "mkjh"         # 11 letters only
@@ -412,7 +412,7 @@ def _pct(s, n):
 
 
 def _ent(s):
-    return "".join("&#%d;" % ord(c) for c in s)
+    return "".join(f"&#{ord(c):d};" for c in s)
 
 
 R10_POS = [
@@ -499,7 +499,7 @@ _NATIVE = ["\u043f\u0430\u0440\u043e\u043b\u044c", "\u043b\u043e\u0437\u0438\u04
            "parola", "haslo", "has\u0142o", "heslo", "jelszo", "geslo", "parool", "passord", "losenord",
            "adgangskode", "kodeord", "sifre", "sifra", "katasandi", "motdepasse", "wagwoord", "sandi", "parolja"]
 R10_OWN = (
-    [("r10-own-native-%02d" % i, w + "=" + V10) for i, w in enumerate(_NATIVE)]
+    [(f"r10-own-native-{i:02d}", w + "=" + V10) for i, w in enumerate(_NATIVE)]
     + [
         # L36 split heads: the key word written with a separator or a case break (XL3: 'word' is not a tail)
         ("r10-own-split-pass-underscore-word", "pass_" + "word=" + V10),
@@ -880,7 +880,7 @@ def selfcheck():
                          ("R9_POS", R9_POS, 50), ("R9_NEG", R9_NEG, 20),
                          ("R10_POS", R10_POS, 40), ("R10_NEG + R10_FP_KEPT", R10_NEG + R10_FP_KEPT, 25)):
         if len(lst) != n:
-            probs.append("%s holds %d rows, the reviewer's list holds %d" % (name, len(lst), n))
+            probs.append(f"{name} holds {len(lst):d} rows, the reviewer's list holds {n:d}")
     if CONTROL_POSITIVE == CONTROL_NEGATIVE:
         probs.append("the control needles are equal")
     return probs
@@ -891,5 +891,5 @@ if __name__ == "__main__":
     p = selfcheck()
     for x in p:
         print("FAIL " + x)
-    print("RESULT rows=%d hit=%d problems=%d" % (len(FIXTURES), sum(1 for r in FIXTURES if r[2] == "hit"), len(p)))
+    print(f'RESULT rows={len(FIXTURES):d} hit={sum(1 for r in FIXTURES if r[2] == "hit"):d} problems={len(p):d}')
     sys.exit(1 if p else 0)
