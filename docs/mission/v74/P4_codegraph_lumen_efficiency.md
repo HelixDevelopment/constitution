@@ -1,7 +1,7 @@
 # v74 P4 — CodeGraph + Lumen maximal-efficiency audit: freshness, MCP wiring, and a measured reduction with its wrong-answer list
 
-**Revision:** 1
-**Last modified:** 2026-12-06T00:00:00Z
+**Revision:** 2
+**Last modified:** 2026-12-05T23:32:31Z
 
 Mission phase: P4 (code-index maximal efficiency). This document measures the CURRENT state of both
 code indexes, verifies that the MCP registrations actually resolve and answer, and reports a
@@ -79,8 +79,8 @@ if the v1.6.2→v1.6.4 extraction improvement is wanted (the tool asks for it ex
 php 2. **`.sh` count in the index: 0.**
 
 This is not a scope misconfiguration. The vendor's grammar table
-(`@colbymchenry/codegraph-linux-x64/lib/dist/extraction/grammars.js`) enumerates 68 extensions —
-`.py .go .js .ts .java .rb .rs .php .kt .c .cpp .cs .swift .scala .lua .nl .tf .vue .xml .yaml` … —
+(`@colbymchenry/codegraph-linux-x64/lib/dist/extraction/grammars.js`) enumerates **75** extensions —
+`.py .go .js .ts .java .rb .rs .php .kt .c .cpp .cs .swift .scala .lua .nix .tf .vue .xml .yaml` … —
 and **contains no `.sh`, and the strings `bash`, `shell`, `zsh` occur zero times**. Shell cannot be
 indexed at any scope setting.
 

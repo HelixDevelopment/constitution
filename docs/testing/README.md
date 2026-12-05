@@ -10,3 +10,5 @@ Test-type coverage and testing methodology notes.
 **1 documents.**
 
 - [tests/test_type_coverage.sh — user guide (§11.4.18)](test_type_coverage.md)
+| [test_retrieval_benchmark.md](test_retrieval_benchmark.md) | doc |
+| [test_ux.md](test_ux.md) | doc |
