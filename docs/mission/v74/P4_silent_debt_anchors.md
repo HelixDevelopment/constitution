@@ -1,7 +1,7 @@
 # v74 / P4 — the 19 silent-debt anchors
 
-**Revision:** 2
-**Last modified:** 2026-12-05T22:46:01Z
+**Revision:** 3
+**Last modified:** 2026-12-05T22:54:34Z
 
 > Scope: the v74 P2 audit (`P2_anchor_enforcement_gap.md`, class `SILENT-DEBT`)
 > measured 19 anchors that declare a rule with **no gate token named, no
@@ -140,6 +140,30 @@ which already carry 402 of the 584 registry rows).
    8 of the 19 anchors, because its `cited` channel reads only gate scripts and
    not `CONST-NNN` audits or Python tools. The map is the corrected record; P2's
    text is left as measured.
+5. **`docs/mission/README.md` carries `Revision: 3` without the bold `**Revision:**`
+   markers**, so `scripts/doc_revision_bump.sh` refuses it
+   (`no §11.4.44 Revision header within the first 40 lines`). Spotted while adding
+   this document's index row; the header shape is owned by another stream and is
+   reported rather than rewritten here.
+6. **`docs/scripts/README.md` carried a duplicated `**Last modified:**` line**
+   (`2026-12-05T09:19:53Z` and `2026-12-05T08:15:10Z`), which made the §11.4.44
+   revision bumper refuse it as ambiguous. Repaired in this change — the stale
+   line was removed and the revision bumped to 12 — because the duplicate blocked
+   recording this change's index edit, not because the file was the target of
+   the pass.
+7. **`CM-DOC-REACHABILITY` still reports 6 orphans**, all from a concurrent
+   work-stream (`docs/scripts/apply_custody_schema.md`, `docs/scripts/custody_schema.md`,
+   `docs/scripts/custody_sweep_mutation_test.md`, `docs/scripts/cm_status_custody_sweep.md`,
+   `docs/mission/v74/P4_doc_obligations.md`, `docs/mission/v74/P4_guard_custody.md`).
+   None of this pass's five documents is an orphan after the index rows added here
+   (11 orphans before, 6 after; the 5 that disappeared are this pass's).
+8. **`CM-SCRIPT-DOCS-RATCHET` fails in the shared working tree** (`current=21
+   baseline=19`) on two UNTRACKED scripts from that same stream
+   (`scripts/custody/custody_sweep_mutation_test.sh`,
+   `scripts/gates/cm_status_custody_sweep.sh`), which carry no guide. With only
+   this pass applied the ratchet reports `current=19 baseline=19 delta=0
+   failures=0` — this change adds NO §11.4.18 debt (each of its four scripts
+   ships a guide and an in-source block).
 
 ## Regenerate rather than trust (§11.4.6, §11.4.274)
 

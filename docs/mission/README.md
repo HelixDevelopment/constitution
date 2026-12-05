@@ -1,7 +1,7 @@
 # Mission Records
 
-Revision: 3
-Last modified: 2026-12-05T23:30:00Z
+Revision: 4
+Last modified: 2026-12-06T00:00:00Z
 
 Mission tracking. Every phase artefact is indexed here so none is an orphan (§11.4.212).
 
@@ -14,7 +14,10 @@ Mission tracking. Every phase artefact is indexed here so none is an orphan (§1
 | [P2_danger_zones.md](v74/P2_danger_zones.md) | v74 mission artefact |
 | [P2_test_type_coverage.md](v74/P2_test_type_coverage.md) | v74 mission artefact |
 | [P3_bridge_repair.md](v74/P3_bridge_repair.md) | v74 mission artefact |
+| [P4_danger_zones_remediation.md](v74/P4_danger_zones_remediation.md) | v74 mission artefact |
+| [P4_doc_obligations.md](v74/P4_doc_obligations.md) | v74 mission artefact |
+| [P4_guard_custody.md](v74/P4_guard_custody.md) | v74 mission artefact |
 | [P4_jev_calibration.md](v74/P4_jev_calibration.md) | v74 mission artefact |
+| [P4_silent_debt_anchors.md](v74/P4_silent_debt_anchors.md) | v74 mission artefact |
 | [P5_doc_materials_audit.md](v74/P5_doc_materials_audit.md) | v74 mission artefact |
-| [P4_silent_debt_anchors.md](v74/P4_silent_debt_anchors.md) | v74 mission artefact — the 19 anchor-level silent-debt anchors, decided (mapped / implemented / deferred) and enforced by `cm_anchor_seam_coverage.sh` |
 | [P7_llm_catalog_integration_plan.md](v74/P7_llm_catalog_integration_plan.md) | v74 mission artefact |

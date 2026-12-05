@@ -22,15 +22,24 @@ it with a **per-site** test (commit `ee17deea`, `fix(audit): make the danger-zon
 per-SITE — it was blind to 84% of the corpus`): each finding's own line is judged, and only
 `safe_rm_rf` or `${VAR:?}` on that line is accepted as a guard.
 
-The immediately-revealed backlog was **210 `danger_zone` findings**: 102 production
-(`scripts/`), 107 test, 1 `docs/qa`.
+The immediately-revealed backlog was **210 `danger_zone` findings**, split by top-level
+directory as measured in this session — not taken on report: **181 under `scripts/`,
+28 under `tests/`, 1 under `docs/qa`**. (The coordinator's brief quoted 102 production /
+107 test / 1 docs; that split does not reproduce against the file paths in the ledger
+under any definition I tried — by directory it is 181/28/1, and by “`scripts/` minus
+`test_*` and `/tests/`” it is 81 production / 128 test / 1 docs. The by-directory figures
+above are the ones this report stands behind.)
 
-Reproduced first-hand for this report against `HEAD = ee17deea`:
+Reproduced first-hand. The **baseline** run was against `HEAD = ee17deea`; the
+**after** run happened after a parallel track had already committed this session's edits
+together with its own work, so the corpus *totals* are not comparable across the two runs
+(other classes moved independently). The `danger_zone` figures are comparable because the
+210-row input set is fixed by file path and line:
 
 | run | command | danger_zone |
 |---|---|---|
-| baseline | `bash scripts/audit/zero_findings_sweep.sh` | **210** (corpus total 1952) |
-| after remediation | `bash scripts/audit/zero_findings_sweep.sh` | **170** |
+| baseline (at `ee17deea`) | `bash scripts/audit/zero_findings_sweep.sh` | **210** (corpus total 1952) |
+| after remediation | `bash scripts/audit/zero_findings_sweep.sh` | **170** (of the 210-site baseline set; a 171st live row was added afterwards by a concurrent track — see §4.1) |
 | instrument self-check | `bash scripts/audit/zero_findings_sweep.sh --selftest` | `golden-good=OK golden-bad=OK negative-control=OK (bad_findings=10, classes_detected=10/10)` |
 
 ## 2. The triage rule — what is actually dangerous
@@ -149,6 +158,14 @@ that file is the *safe* control), and `scripts/fastcycle/tests/lib/golden_triple
 (stand-in fixture body).
 
 ### 4.1 Per-site table
+
+**One site appeared after this session's baseline and is therefore counted separately.**
+A concurrent track landed `scripts/custody/custody_sweep_mutation_test.sh` while the
+remediation was in flight; its line 103 `cleanup() { rm -rf "$TMP"; }` is the same
+benign-by-construction shape as the 115 `MKTEMP` rows below (`TMP="$(mktemp -d …)"` at
+line 101, bare suffix-free target). It is **not** in the 170-row table, which is fixed to
+the 210-row baseline set; it is recorded here so the 171st live sweep row is not a
+mystery. Final live sweep: `danger_zone` **171** = 170 baseline remainders + this row.
 
 | # | site | target expression | triage class | why it is not dangerous |
 |---:|---|---|---|---|
