@@ -165,7 +165,7 @@ def api(box, work):
     spec.loader.exec_module(m)
     for ch, asc in rmap.items():
         r = m.note_problem("x" + ch)
-        if not r or ("a look-alike of %s" % asc) not in r:
+        if not r or (f"a look-alike of {asc}") not in r:
             return 1
     return api_r6(box, work, F, fx, db)
 
@@ -178,7 +178,7 @@ def api_r6(box, work, F, fx, db):
     if not os.path.lexists(link):
         os.symlink(fx["root"], link)
     p = subprocess.run(ck + ["--root", link, db], capture_output=True, text=True)
-    if "ROOT: %s" % fx["root"] not in p.stdout.splitlines():
+    if "ROOT: {}".format(fx["root"]) not in p.stdout.splitlines():
         return 1
     good = "x\n\n" + F.line()
     rows = [("CON-901", "Ready for testing", good, 20261101), ("CON-902", "Ready for testing", good.encode(), "2026-11-01"),
@@ -357,7 +357,7 @@ def api_r7(box, work, F, fx, db):
                    ("CON-958", "does not start at column 0"), ("CON-961", "label in another source line"),
                    ("CON-962", "label in another source line"), ("CON-963", "raw HTML"),
                    ("CON-964", "THE LINE ALPHABET")):
-        if not any(ln.startswith("FAIL %s " % k) and why in ln for ln in p.stdout.splitlines()):
+        if not any(ln.startswith(f"FAIL {k} ") and why in ln for ln in p.stdout.splitlines()):
             return 1
     # the parser missing or untested: the module refuses every body, the command line is BLIND (fail closed)
     m.MAX_DB_BYTES = 1 << 30
@@ -439,7 +439,7 @@ def api_r8(box, work, F, fx):
     if p.returncode != 1 or "CHECKED items=%d provisional_status=%d ok=1 fail=%d" % (n + 1, n, n - 1) not in out:
         return 1
     for k, _, why in bodies + statuses:
-        hit = [ln for ln in out if ln.startswith("FAIL %s " % k)]
+        hit = [ln for ln in out if ln.startswith(f"FAIL {k} ")]
         if (why is None and hit) or (why is not None and not any(why in ln for ln in hit)):
             return 1
     spec = importlib.util.spec_from_file_location("pvl_api_r8", os.path.join(box, CHECKER))
@@ -661,14 +661,14 @@ def main(argv):
             retired_bad += 1
             print("MUT-EQUIVALENT-FAIL %s: the old text occurs %d times in %s (the row is stale)" % (mid, n, rel))
         else:
-            print("MUT-EQUIVALENT %s: applies, not killed, reported as equivalent: %s" % (mid, why))
+            print(f"MUT-EQUIVALENT {mid}: applies, not killed, reported as equivalent: {why}")
     for mid, rel, old in retired_mutants(repo):
         n = open(os.path.join(repo, rel), encoding="utf-8").read().count(old)
         if n:
             retired_bad += 1
             print("MUT-RETIRED-FAIL %s: the old text occurs %d times in %s (reinstate the mutant)" % (mid, n, rel))
         else:
-            print("MUT-RETIRED %s: old text occurs 0 times in %s" % (mid, rel))
+            print(f"MUT-RETIRED {mid}: old text occurs 0 times in {rel}")
     # control: the unmutated copy passes every kill harness (else a kill proves nothing)
     base = os.path.join(work, "_control")
     if os.path.exists(base):
@@ -681,9 +681,9 @@ def main(argv):
     shutil.rmtree(base)
     bad = [h for h, rc in rcs if rc]
     if bad:
-        print("MUTATE-BLIND the unmutated copy fails: %s" % ", ".join(bad))
+        print("MUTATE-BLIND the unmutated copy fails: {}".format(", ".join(bad)))
         return 2
-    print("MUT-CONTROL unmutated copy passes api %s" % " ".join(KILLERS))
+    print("MUT-CONTROL unmutated copy passes api {}".format(" ".join(KILLERS)))
     killed = survived = napp = 0
     for mid, rel, old, new in muts:
         if only and mid not in only:
@@ -720,7 +720,7 @@ def main(argv):
             print("MUT %s KILLED by %s (rc %d)" % (mid, by[0], by[1]))
         else:
             survived += 1
-            print("MUT %s SURVIVED" % mid)
+            print(f"MUT {mid} SURVIVED")
         shutil.rmtree(base)
     print("MUTATE total=%d killed=%d survived=%d not_applied=%d retired=%d equivalent=%d retired_fail=%d" % (
         killed + survived + napp, killed, survived, napp, len(retired_mutants(repo)), len(equivalent_mutants(repo)),

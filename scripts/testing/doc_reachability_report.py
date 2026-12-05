@@ -421,12 +421,12 @@ def main(argv=None):
         print(f"ORPHANS               {len(orphans)}")
         print(f"edges resolved        {edge_count}")
         if orphans and not args.quiet:
-            print("")
+            print()
             print("orphans per directory:")
             for d, items in sorted(by_dir.items(), key=lambda kv: (-len(kv[1]), kv[0])):
                 print(f"  {len(items):5d}  {d}/")
         if orphans and (args.report or args.list_orphans) and not args.quiet:
-            print("")
+            print()
             print("orphan documents:")
             for o in orphans:
                 print(f"  {o}")

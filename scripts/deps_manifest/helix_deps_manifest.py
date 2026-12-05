@@ -57,8 +57,8 @@ DEP_OPTIONAL = ("path", "recursive_init", "third_party", "licence")
 TH_KEYS = ("recursive", "conflict_resolution")
 LAYOUTS = ("flat", "grouped", "hub")
 BOOLS = ("true", "false")
-PLACEHOLDER_RE = re.compile(r"^\s*(UNKNOWN|TODO|TBD|FIXME)\b", re.I)
-HUB_NAME_RE = re.compile(r"^(helixconstitution|constitution)$", re.I)
+PLACEHOLDER_RE = re.compile(r"^\s*(UNKNOWN|TODO|TBD|FIXME)\b", re.IGNORECASE)
+HUB_NAME_RE = re.compile(r"^(helixconstitution|constitution)$", re.IGNORECASE)
 USAGE = """usage:
   verify_helix_deps_manifests.sh --root <project-root> [--own-orgs org1,org2]
   verify_helix_deps_manifests.sh --validate-file <helix-deps.yaml> [--own-orgs ...]
@@ -80,7 +80,7 @@ if yaml is not None:
                 if key in seen:
                     raise yaml.constructor.ConstructorError(
                         "while constructing a mapping", node.start_mark,
-                        "found duplicate key %r" % (key,), key_node.start_mark)
+                        f"found duplicate key {key!r}", key_node.start_mark)
                 seen.append(key)
             return yaml.BaseLoader.construct_mapping(self, node, deep=deep)
 
@@ -122,7 +122,7 @@ def url_parts(url):
 
 def is_relative_url(url):
     u = (url or "").strip()
-    return u.startswith("./") or u.startswith("../")
+    return u.startswith(("./", "../"))
 
 
 def resolve_url(url, base):
@@ -154,12 +154,12 @@ def resolve_url(url, base):
 
 def norm_key(url):
     p = url_parts(url)
-    return ("%s/%s" % (p[1], p[2])).lower() if p else None
+    return (f"{p[1]}/{p[2]}").lower() if p else None
 
 
 def to_ssh(url):
     p = url_parts(url)
-    return "git@%s:%s/%s.git" % p if p else None
+    return "git@{}:{}/{}.git".format(*p) if p else None
 
 
 def is_own(org, own_orgs):
@@ -179,12 +179,12 @@ def validate_doc(doc, own_orgs):
         return ["top level is not a mapping"]
     for k in doc:
         if k not in TOP_REQUIRED and k not in TOP_OPTIONAL:
-            errs.append("unknown key '%s' at top level" % k)
+            errs.append(f"unknown key '{k}' at top level")
     for k in TOP_REQUIRED:
         if k not in doc:
-            errs.append("missing required top-level key '%s'" % k)
+            errs.append(f"missing required top-level key '{k}'")
     if "schema_version" in doc and doc["schema_version"] != "1":
-        errs.append("schema_version must be 1 (got %r)" % (doc["schema_version"],))
+        errs.append("schema_version must be 1 (got {!r})".format(doc["schema_version"]))
     if "language_specific_subtree" in doc and doc["language_specific_subtree"] not in BOOLS:
         errs.append("language_specific_subtree must be true|false")
     if "ssh_url" in doc and not (isinstance(doc["ssh_url"], str) and SSH_RE.match(doc["ssh_url"])):
@@ -198,7 +198,7 @@ def validate_doc(doc, own_orgs):
         else:
             for k in th:
                 if k not in TH_KEYS:
-                    errs.append("unknown key '%s' in transitive_handling" % k)
+                    errs.append(f"unknown key '{k}' in transitive_handling")
             if th.get("recursive") not in BOOLS:
                 errs.append("transitive_handling.recursive must be true|false")
             if th.get("conflict_resolution") != "operator-required":
@@ -212,61 +212,61 @@ def validate_doc(doc, own_orgs):
             for i, e in enumerate(deps):
                 tag = "deps[%d]" % i
                 if not isinstance(e, dict):
-                    errs.append("%s is not a mapping" % tag)
+                    errs.append(f"{tag} is not a mapping")
                     continue
                 if isinstance(e.get("name"), str):
                     tag = "deps[%d] (%s)" % (i, e["name"])
                 for k in e:
                     if k not in DEP_REQUIRED and k not in DEP_OPTIONAL:
-                        errs.append("%s: unknown key '%s'" % (tag, k))
+                        errs.append(f"{tag}: unknown key '{k}'")
                 for k in DEP_REQUIRED:
                     v = e.get(k)
                     if not isinstance(v, str) or not v.strip():
-                        errs.append("%s: missing or empty '%s'" % (tag, k))
+                        errs.append(f"{tag}: missing or empty '{k}'")
                 name, url = e.get("name"), e.get("ssh_url")
                 if isinstance(name, str) and name.strip():
                     if not NAME_RE.match(name):
-                        errs.append("%s: name is not a plain identifier" % tag)
+                        errs.append(f"{tag}: name is not a plain identifier")
                     if name.lower() in names:
-                        errs.append("%s: duplicate name" % tag)
+                        errs.append(f"{tag}: duplicate name")
                     names.add(name.lower())
                 if isinstance(url, str) and url.strip():
                     if not SSH_RE.match(url):
-                        errs.append("%s: ssh_url must be git@host:org/repo.git (SSH only, got %s)" % (tag, url))
+                        errs.append(f"{tag}: ssh_url must be git@host:org/repo.git (SSH only, got {url})")
                     else:
                         key = norm_key(url)
                         if key in urls:
-                            errs.append("%s: duplicate ssh_url" % tag)
+                            errs.append(f"{tag}: duplicate ssh_url")
                         urls.add(key)
                 ref = e.get("ref")
                 if isinstance(ref, str) and ref.strip():
                     if re.search(r"\s", ref.strip()):
-                        errs.append("%s: ref contains whitespace" % tag)
+                        errs.append(f"{tag}: ref contains whitespace")
                     if PLACEHOLDER_RE.match(ref):
-                        errs.append("%s: placeholder ref '%s' (pin a real tag or commit)" % (tag, ref))
+                        errs.append(f"{tag}: placeholder ref '{ref}' (pin a real tag or commit)")
                 why = e.get("why")
                 if isinstance(why, str) and PLACEHOLDER_RE.match(why):
-                    errs.append("%s: placeholder why '%s' (write the real reason, 11.4.6)" % (tag, why.strip()))
+                    errs.append(f"{tag}: placeholder why '{why.strip()}' (write the real reason, 11.4.6)")
                 lay = e.get("layout")
                 if isinstance(lay, str) and lay.strip() and lay not in LAYOUTS:
-                    errs.append("%s: layout must be one of %s (got %s)" % (tag, "|".join(LAYOUTS), lay))
+                    errs.append("{}: layout must be one of {} (got {})".format(tag, "|".join(LAYOUTS), lay))
                 for b in ("recursive_init", "third_party"):
                     if b in e and e[b] not in BOOLS:
-                        errs.append("%s: %s must be true|false" % (tag, b))
+                        errs.append(f"{tag}: {b} must be true|false")
                 if "path" in e:
                     pv = e["path"]
                     if not isinstance(pv, str) or not pv.strip() or pv.startswith("/") or ".." in pv.split("/"):
-                        errs.append("%s: path must be a relative path inside the repository" % tag)
+                        errs.append(f"{tag}: path must be a relative path inside the repository")
                 third = e.get("third_party") == "true"
                 p = url_parts(url) if isinstance(url, str) else None
                 if p and SSH_RE.match(url):
                     own = is_own(p[1], own_orgs)
                     if own and third:
-                        errs.append("%s: third_party: true contradicts own-org ssh_url (%s)" % (tag, p[1]))
+                        errs.append(f"{tag}: third_party: true contradicts own-org ssh_url ({p[1]})")
                     if not own and not third:
-                        errs.append("%s: ssh_url org '%s' is not own-org; mark the entry third_party: true (with licence)" % (tag, p[1]))
+                        errs.append(f"{tag}: ssh_url org '{p[1]}' is not own-org; mark the entry third_party: true (with licence)")
                 if third and not (isinstance(e.get("licence"), str) and e["licence"].strip()):
-                    errs.append("%s: third_party: true requires a licence" % tag)
+                    errs.append(f"{tag}: third_party: true requires a licence")
     return errs
 
 
@@ -315,11 +315,11 @@ def gitmodules(repo):
     try:
         raw = open(f, encoding="utf-8", errors="replace").read()
     except OSError as exc:
-        return [], "cannot read %s: %s" % (f, exc)
-    headers = len(re.findall(r'^\s*\[submodule\s+"', raw, re.M))
+        return [], f"cannot read {f}: {exc}"
+    headers = len(re.findall(r'^\s*\[submodule\s+"', raw, re.MULTILINE))
     rc, out = git(["config", "-f", f, "--get-regexp", r"^submodule\..*\.(path|url)$"])
     if rc not in (0, 1):
-        return [], "git cannot parse %s" % f
+        return [], f"git cannot parse {f}"
     paths, urls = {}, {}
     for line in out.splitlines():
         m = re.match(r"^submodule\.(.*)\.(path|url) (.*)$", line)
@@ -355,7 +355,7 @@ class Report:
 
     def add(self, status, label, role, detail):
         self.counts[status] += 1
-        self.out.write("%s\t%s\t%s\t%s\n" % (status, label, role, detail))
+        self.out.write(f"{status}\t{label}\t{role}\t{detail}\n")
 
     def verdict(self):
         c = self.counts
@@ -479,30 +479,30 @@ def verify(root, own_orgs, out):
         p = url_parts(url)
         if role != "root":
             if url is None:
-                rep.add("BLIND", lab, role, "relative submodule URL %r cannot be resolved: the parent repository has no "
-                        "parseable remote URL to resolve it against; cannot decide own-org vs third-party" % raw)
+                rep.add("BLIND", lab, role, f"relative submodule URL {raw!r} cannot be resolved: the parent repository has no "
+                        "parseable remote URL to resolve it against; cannot decide own-org vs third-party")
                 continue
             if not p:
-                rep.add("BLIND", lab, role, "remote URL unknown or unparseable (%r); cannot decide own-org vs third-party" % url)
+                rep.add("BLIND", lab, role, f"remote URL unknown or unparseable ({url!r}); cannot decide own-org vs third-party")
                 continue
             if not is_own(p[1], own_orgs) and not is_hub_name(url):
-                rep.add("SKIP(third_party)", lab, role, "%s/%s is not in the own-org list; no manifest required" % (p[1], p[2]))
+                rep.add("SKIP(third_party)", lab, role, f"{p[1]}/{p[2]} is not in the own-org list; no manifest required")
                 continue
         if not is_checkout(d):
-            rep.add("BLIND", lab, role, "own-org repository not checked out (git submodule update --init -- %s); cannot verify" % lab)
+            rep.add("BLIND", lab, role, f"own-org repository not checked out (git submodule update --init -- {lab}); cannot verify")
             continue
         reasons = []
         mf = os.path.join(d, "helix-deps.yaml")
         doc = None
         if not os.path.isfile(mf):
-            reasons.append("helix-deps.yaml missing at the repository root (generate a skeleton with --scaffold %s)" % lab)
+            reasons.append(f"helix-deps.yaml missing at the repository root (generate a skeleton with --scaffold {lab})")
         else:
             if not is_tracked(d, "helix-deps.yaml"):
                 reasons.append("helix-deps.yaml present but not tracked by git (git add it; 11.4.215)")
             try:
                 doc, errs = validate_text(open(mf, encoding="utf-8").read(), own_orgs)
             except (OSError, UnicodeDecodeError) as exc:
-                doc, errs = None, ["cannot read helix-deps.yaml: %s" % exc]
+                doc, errs = None, [f"cannot read helix-deps.yaml: {exc}"]
             reasons += errs
         ents, blind = gitmodules(d)
         if blind:
@@ -510,8 +510,8 @@ def verify(root, own_orgs, out):
         unresolved = [(pth, u) for _, pth, u in ents if resolve_url(u, url) is None]
         ents = [(n, pth, resolve_url(u, url)) for n, pth, u in ents if resolve_url(u, url) is not None]
         if unresolved and role != "root":
-            rep.add("BLIND", lab, role, "relative nested submodule URL(s) %s cannot be resolved against %r; cannot "
-                    "decide own-org vs third-party" % (", ".join("%s (%s)" % x for x in unresolved), url))
+            rep.add("BLIND", lab, role, "relative nested submodule URL(s) {} cannot be resolved against {!r}; cannot "
+                    "decide own-org vs third-party".format(", ".join("{} ({})".format(*x) for x in unresolved), url))
         own_ents = [(n, pth, u) for n, pth, u in ents if (url_parts(u) and is_own(url_parts(u)[1], own_orgs)) or is_hub_name(u)]
         known = []
         if role in ("root", "hub"):
@@ -521,19 +521,19 @@ def verify(root, own_orgs, out):
                     continue  # the hub is inherited by reference, never listed as a dependency
                 if not any(isinstance(x, dict) and isinstance(x.get("ssh_url"), str) and norm_key(x["ssh_url"]) == norm_key(u)
                            for x in deps):
-                    reasons.append("undeclared own-org submodule %s (%s): add a deps entry for it" % (pth, u))
+                    reasons.append(f"undeclared own-org submodule {pth} ({u}): add a deps entry for it")
         elif own_ents:
-            nested = ", ".join("%s (%s)" % (pth, u) for _, pth, u in own_ents)
+            nested = ", ".join(f"{pth} ({u})" for _, pth, u in own_ents)
             if parent_marks_nonrecursive(docs.get(r.get("parent")), url, lab):
-                known.append("nests own-org/hub submodule(s) %s; the parent entry carries recursive_init: false, "
-                              "debt tracked by CM-HUB-ENGINE-NO-OWNORG-NESTING (11.4.28(C))" % nested)
+                known.append(f"nests own-org/hub submodule(s) {nested}; the parent entry carries recursive_init: false, "
+                              "debt tracked by CM-HUB-ENGINE-NO-OWNORG-NESTING (11.4.28(C))")
             else:
-                reasons.append("nests own-org/hub submodule(s) %s; forbidden by 11.4.28(C) (resolve them via the hub instead)" % nested)
+                reasons.append(f"nests own-org/hub submodule(s) {nested}; forbidden by 11.4.28(C) (resolve them via the hub instead)")
         if reasons:
             rep.add("FAIL", lab, role, "; ".join(reasons))
         else:
             extra = " (checked-out directory not declared in .gitmodules)" if r.get("undeclared") else ""
-            rep.add("PASS", lab, role, "tracked, well-formed helix-deps.yaml%s" % extra)
+            rep.add("PASS", lab, role, f"tracked, well-formed helix-deps.yaml{extra}")
             for k in known:
                 rep.add("KNOWN", lab, role, k)
     return rep.verdict()
@@ -566,17 +566,16 @@ def scaffold_text(d, own_orgs):
 
     ents, blind = gitmodules(d)
     if blind:
-        comments.append("# NOTE: %s" % blind)
+        comments.append(f"# NOTE: {blind}")
     base = origin_url(d)
     for _, path, raw in ents:
         url = resolve_url(raw, base)
         p = url_parts(url)
         if not p:
-            comments.append("# NOTE: .gitmodules entry %s has an unparseable or unresolvable URL %r - add it manually if own-org"
-                            % (path, raw))
+            comments.append(f"# NOTE: .gitmodules entry {path} has an unparseable or unresolvable URL {raw!r} - add it manually if own-org")
             continue
         if is_hub_path(d, path) or is_hub_name(url):
-            comments.append("# NOTE: %s is the constitution hub - inherited by reference, never listed here" % path)
+            comments.append(f"# NOTE: {path} is the constitution hub - inherited by reference, never listed here")
             continue
         if not is_own(p[1], own_orgs):
             continue
@@ -584,7 +583,7 @@ def scaffold_text(d, own_orgs):
         m = re.match(r"^160000 ([0-9a-f]{7,40}) ", out) if rc == 0 else None
         ref = m.group(1)[:7] if m else "UNKNOWN-pin-me"
         add(snake(os.path.basename(path.rstrip("/"))), url, ref,
-            "grouped" if path.startswith("submodules/") else "flat", ".gitmodules %s" % path)
+            "grouped" if path.startswith("submodules/") else "flat", f".gitmodules {path}")
     toks = own_tokens(own_orgs)
     gomod = os.path.join(d, "go.mod")
     if os.path.isfile(gomod):
@@ -595,10 +594,10 @@ def scaffold_text(d, own_orgs):
             mod, ver = m.group(1), m.group(2)
             g = re.match(r"^github\.com/([^/]+)/([^/]+)", mod)
             if g and is_own(g.group(1), own_orgs):
-                add(snake(g.group(2)), "git@github.com:%s/%s.git" % (g.group(1), g.group(2)), ver, "grouped", "go.mod %s" % mod)
+                add(snake(g.group(2)), f"git@github.com:{g.group(1)}/{g.group(2)}.git", ver, "grouped", f"go.mod {mod}")
             elif not g and any(t in mod.lower() for t in toks):
-                comments.append("# NOTE: go.mod requires %s %s - not mappable to a repository URL; "
-                                "add its entry by hand if it is an own-org dependency (UNKNOWN)" % (mod, ver))
+                comments.append(f"# NOTE: go.mod requires {mod} {ver} - not mappable to a repository URL; "
+                                "add its entry by hand if it is an own-org dependency (UNKNOWN)")
     pkg = os.path.join(d, "package.json")
     if os.path.isfile(pkg):
         import json
@@ -606,7 +605,7 @@ def scaffold_text(d, own_orgs):
             pj = json.load(open(pkg, encoding="utf-8"))
         except (OSError, ValueError) as exc:
             pj = {}
-            comments.append("# NOTE: package.json unreadable (%s)" % exc)
+            comments.append(f"# NOTE: package.json unreadable ({exc})")
         for sec in ("dependencies", "devDependencies", "peerDependencies", "optionalDependencies"):
             for nm, spec in (pj.get(sec) or {}).items():
                 spec = str(spec)
@@ -614,11 +613,11 @@ def scaffold_text(d, own_orgs):
                      or re.match(r"^(?:git\+)?(?:ssh://git@|https://|git@)github\.com[:/]([^/]+)/([^#]+?)(?:\.git)?(?:#(.+))?$", spec)
                      or re.match(r"^([A-Za-z0-9_.-]+)/([A-Za-z0-9_.-]+?)(?:#(.+))?$", spec))
                 if m and is_own(m.group(1), own_orgs):
-                    add(snake(m.group(2)), "git@github.com:%s/%s.git" % (m.group(1), m.group(2)), m.group(3) or "UNKNOWN-pin-me",
-                        "grouped", "package.json %s %s" % (sec, nm))
+                    add(snake(m.group(2)), f"git@github.com:{m.group(1)}/{m.group(2)}.git", m.group(3) or "UNKNOWN-pin-me",
+                        "grouped", f"package.json {sec} {nm}")
                 elif nm.startswith("@") and any(t in nm.lower() for t in toks):
-                    comments.append("# NOTE: package.json %s %s@%s is a registry package; add its repository by hand "
-                                    "if it is an own-org dependency (UNKNOWN)" % (sec, nm, spec))
+                    comments.append(f"# NOTE: package.json {sec} {nm}@{spec} is a registry package; add its repository by hand "
+                                    "if it is an own-org dependency (UNKNOWN)")
     lines = ["# helix-deps.yaml - constitution 11.4.31 Submodule-Dependency Manifest",
              "# GENERATED SKELETON by verify_helix_deps_manifests.sh --scaffold. Every 'why' (and any",
              "# UNKNOWN-pin-me ref) is a placeholder the verifier REJECTS until a human writes the real value",
@@ -631,11 +630,11 @@ def scaffold_text(d, own_orgs):
     else:
         lines.append("deps:")
         for name, url, ref, layout, source in entries:
-            lines += ["  - name: %s" % name,
-                      "    ssh_url: %s" % url,
-                      "    ref: %s" % ref,
-                      '    why: "UNKNOWN: describe why this repository depends on %s (found in %s)"' % (name, source),
-                      "    layout: %s" % layout,
+            lines += [f"  - name: {name}",
+                      f"    ssh_url: {url}",
+                      f"    ref: {ref}",
+                      f'    why: "UNKNOWN: describe why this repository depends on {name} (found in {source})"',
+                      f"    layout: {layout}",
                       ""]
     lines += ["", "transitive_handling:", "  recursive: true", "  conflict_resolution: operator-required",
               "", "language_specific_subtree: false", ""]
@@ -644,11 +643,11 @@ def scaffold_text(d, own_orgs):
 
 def scaffold(d, write, own_orgs, out, err):
     if not os.path.isdir(d):
-        err.write("BLIND: %s is not a readable directory\n" % d)
+        err.write(f"BLIND: {d} is not a readable directory\n")
         return EXIT_BLIND
     target = os.path.join(d, "helix-deps.yaml")
     if write and os.path.exists(target):
-        err.write("REFUSED: %s already exists; --scaffold never overwrites (edit it, or validate it with --validate-file)\n" % target)
+        err.write(f"REFUSED: {target} already exists; --scaffold never overwrites (edit it, or validate it with --validate-file)\n")
         return EXIT_FAIL
     text = scaffold_text(d, own_orgs)
     if not write:
@@ -659,10 +658,10 @@ def scaffold(d, write, own_orgs, out, err):
         fh.write(text)
     if os.path.exists(target):  # lost a race: still never overwrite
         os.unlink(tmpf)
-        err.write("REFUSED: %s appeared while writing; not overwritten\n" % target)
+        err.write(f"REFUSED: {target} appeared while writing; not overwritten\n")
         return EXIT_FAIL
     os.rename(tmpf, target)
-    out.write("wrote %s (untracked: fill every placeholder, validate, then git add it)\n" % target)
+    out.write(f"wrote {target} (untracked: fill every placeholder, validate, then git add it)\n")
     return EXIT_PASS
 
 
@@ -744,7 +743,7 @@ def selftest(out):
             ok = rc == want_rc and want_line in buf.getvalue() and "PASS\tsubmodules/tp" not in buf.getvalue()
             results.append((label, ok))
     for label, ok in results:
-        out.write("%s\t%s\n" % ("ok " if ok else "BAD", label))
+        out.write("{}\t{}\n".format("ok " if ok else "BAD", label))
     passed = sum(1 for _, ok in results if ok)
     out.write("SELFTEST %s (%d/%d)\n" % ("PASS" if passed == len(results) else "FAIL", passed, len(results)))
     return EXIT_PASS if passed == len(results) else EXIT_FAIL
@@ -778,14 +777,14 @@ def main(argv):
             elif a in ("-h", "--help"):
                 out.write(__doc__ + "\n" + USAGE + "\n"); return EXIT_PASS
             else:
-                err.write("unknown argument %r\n%s\n" % (a, USAGE)); return EXIT_USAGE
+                err.write(f"unknown argument {a!r}\n{USAGE}\n"); return EXIT_USAGE
     except IndexError:
-        err.write("missing value for %s\n%s\n" % (argv[i], USAGE)); return EXIT_USAGE
+        err.write(f"missing value for {argv[i]}\n{USAGE}\n"); return EXIT_USAGE
     own = {o.strip().lower() for o in orgs.split(",") if o.strip()}
     if mode is None:
-        err.write("no mode given (usage: --root <project-root> is required)\n%s\n" % USAGE); return EXIT_USAGE
+        err.write(f"no mode given (usage: --root <project-root> is required)\n{USAGE}\n"); return EXIT_USAGE
     if write and mode != "scaffold":
-        err.write("--write is only valid with --scaffold\n%s\n" % USAGE); return EXIT_USAGE
+        err.write(f"--write is only valid with --scaffold\n{USAGE}\n"); return EXIT_USAGE
     if not own and mode != "selftest":
         err.write("empty own-org list\n"); return EXIT_USAGE
     if mode == "selftest":
@@ -800,11 +799,11 @@ def main(argv):
         try:
             text = open(target, encoding="utf-8").read()
         except (OSError, UnicodeDecodeError) as exc:
-            out.write("BLIND\t%s\tfile\tunreadable: %s\n" % (target, exc)); return EXIT_BLIND
+            out.write(f"BLIND\t{target}\tfile\tunreadable: {exc}\n"); return EXIT_BLIND
         _, errs = validate_text(text, own)
         if errs:
-            out.write("FAIL\t%s\tfile\t%s\n" % (target, "; ".join(errs))); return EXIT_FAIL
-        out.write("PASS\t%s\tfile\twell-formed helix-deps.yaml\n" % target); return EXIT_PASS
+            out.write("FAIL\t{}\tfile\t{}\n".format(target, "; ".join(errs))); return EXIT_FAIL
+        out.write(f"PASS\t{target}\tfile\twell-formed helix-deps.yaml\n"); return EXIT_PASS
     return verify(root, own, out)
 
 

@@ -35,10 +35,10 @@ def _badge(val):
 def render_markdown(records, meta):
     tree = _group(records)
     lines = [
-        "# Test Catalog — %s" % meta.get("title", "tests"),
+        "# Test Catalog — {}".format(meta.get("title", "tests")),
         "",
         "**Revision:** 1  ",
-        "**Last modified:** %s  " % meta.get("generated_at", ""),
+        "**Last modified:** {}  ".format(meta.get("generated_at", "")),
         "**Records:** %d  " % len(records),
         "**Bluff-proofed:** %d  " % sum(1 for r in records if r["bluff_proofed"]),
         "**Physical-evidence:** %d  " % sum(
@@ -49,20 +49,20 @@ def render_markdown(records, meta):
         "",
     ]
     for typ in sorted(tree):
-        lines.append("## %s" % typ)
+        lines.append(f"## {typ}")
         lines.append("")
         for cluster in sorted(tree[typ]):
-            lines.append("### %s" % cluster)
+            lines.append(f"### {cluster}")
             lines.append("")
             for comp in sorted(tree[typ][cluster]):
-                lines.append("#### %s" % comp)
+                lines.append(f"#### {comp}")
                 lines.append("")
                 lines.append("| Test | Bluff | Phys | Feature | Ver | Updated | "
                              "ATM |")
                 lines.append("|---|:--:|:--:|---|---|---|---|")
                 for r in sorted(tree[typ][cluster][comp], key=lambda x: x["id"]):
                     lines.append(
-                        "| `%s` | %s | %s | %s | %s | %s | %s |" % (
+                        "| `{}` | {} | {} | {} | {} | {} | {} |".format(
                             r["id"], _badge(r["bluff_proofed"]),
                             _badge(r["physical_evidence"]),
                             r.get("feature_class") or "—",

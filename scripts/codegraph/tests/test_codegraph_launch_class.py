@@ -46,11 +46,11 @@ FAKE_WRAP = mk("fake/codegraph_mcp.sh", "#!/bin/sh\nexec true\n")
 # shims
 SH_EXEC = mk("shim/exec_cg", "#!/bin/sh\nexec codegraph serve --mcp \"$@\"\n")
 SH_ENV = mk("shim/exec_cg_env", "#!/usr/bin/env bash\nset -e\ncodegraph serve --mcp\n")
-SH_NESTED = mk("shim/outer", "#!/bin/sh\nexec %s \"$@\"\n" % SH_EXEC)
+SH_NESTED = mk("shim/outer", f"#!/bin/sh\nexec {SH_EXEC} \"$@\"\n")
 SH_PLAIN = mk("shim/plain", "#!/bin/sh\necho hello\n")
 SH_PROBE = mk("shim/probe", "#!/bin/sh\nif command -v codegraph >/dev/null 2>&1; then echo have; fi\ntype codegraph || true\nwhich codegraph\n")
-SH_CYC_A = mk("shim/cyc_a", "#!/bin/sh\nexec %s/shim/cyc_b \"$@\"\n" % W)
-SH_CYC_B = mk("shim/cyc_b", "#!/bin/sh\nexec %s/shim/cyc_a \"$@\"\n" % W)
+SH_CYC_A = mk("shim/cyc_a", f"#!/bin/sh\nexec {W}/shim/cyc_b \"$@\"\n")
+SH_CYC_B = mk("shim/cyc_b", f"#!/bin/sh\nexec {W}/shim/cyc_a \"$@\"\n")
 PY_SCRIPT = mk("shim/py_tool", "#!/usr/bin/env python3\nprint('codegraph serve')\n")
 BIG = mk("shim/big", "#!/bin/sh\n" + "# pad\n" * 60000 + "exec codegraph serve\n")
 SHELL_FILE = mk("shim/as_arg.sh", "codegraph serve --mcp\n", 0o644)           # no shebang: only a shell invocation runs it as shell
@@ -158,47 +158,47 @@ for cid, desc, cmd, args, want in CASES:
     try:
         kind, detail = L.classify(cmd, args, W)
         ok = (kind == want)
-        note = "" if ok else " (got %s: %s)" % (kind, detail)
+        note = "" if ok else f" (got {kind}: {detail})"
     except Exception as e:  # a raise is a failure of the never-raises contract
-        ok, note = False, " (raised %s: %s)" % (type(e).__name__, str(e)[:80])
+        ok, note = False, f" (raised {type(e).__name__}: {str(e)[:80]})"
     fails += 0 if ok else 1
-    print("RESULT %s %s %s%s" % (cid, "PASS" if ok else "FAIL", desc, note))
+    print("RESULT {} {} {}{}".format(cid, "PASS" if ok else "FAIL", desc, note))
 
 # classify_shell (settings-file hook command strings)
 for cid, desc, text, want in [
     ("H01", "hook: absolute-path codegraph", "/opt/cg/bin/codegraph prompt-hook", "stock"),
     ("H02", "hook: echo mentioning codegraph", 'echo "see the codegraph docs"', "other"),
-    ("H03", "hook: wrapper", "%s serve --mcp" % GOOD_WRAP, "wrapper"),
+    ("H03", "hook: wrapper", f"{GOOD_WRAP} serve --mcp", "wrapper"),
     ("H04", "hook: empty", "   ", "other"),
 ]:
     kind, detail = L.classify_shell(text, W)
     ok = (kind == want)
     fails += 0 if ok else 1
-    print("RESULT %s %s %s%s" % (cid, "PASS" if ok else "FAIL", desc, "" if ok else " (got %s: %s)" % (kind, detail)))
+    print("RESULT {} {} {}{}".format(cid, "PASS" if ok else "FAIL", desc, "" if ok else f" (got {kind}: {detail})"))
 
 # the detail text never carries an argument/env value (a secret passed as an argument must not reach a report)
 SECRET = "SECRETNEEDLE_ARG_789"
 leaks = []
 for cmd, args in [("codegraph", ["serve", "--api-key", SECRET]), ("env", ["TOKEN=" + SECRET, "codegraph"]),
-                  ("bash", ["-c", "TOKEN=%s codegraph serve --key %s" % (SECRET, SECRET)]), ("node", [STOCK_JS, "--token", SECRET]),
+                  ("bash", ["-c", f"TOKEN={SECRET} codegraph serve --key {SECRET}"]), ("node", [STOCK_JS, "--token", SECRET]),
                   ("npx", ["@colbymchenry/codegraph", "--token=" + SECRET])]:
     kind, detail = L.classify(cmd, args, W)
     if kind != "stock" or SECRET in detail:
         leaks.append((cmd, kind, detail))
 ok = not leaks
 fails += 0 if ok else 1
-print("RESULT D01 %s detail text never carries an argument/env value and each secret-bearing entry is still classified stock%s" % ("PASS" if ok else "FAIL", "" if ok else " %r" % leaks))
+print("RESULT D01 {} detail text never carries an argument/env value and each secret-bearing entry is still classified stock{}".format("PASS" if ok else "FAIL", "" if ok else f" {leaks!r}"))
 
 # CLI contract
 import subprocess  # noqa: E402
 r = subprocess.run([sys.executable, "-I", "-B", os.path.join(CG_DIR, "codegraph_launch_class.py"), "--", "env", "A=1", "codegraph", "serve"], capture_output=True, text=True)
 ok = r.returncode == 0 and r.stdout.startswith("stock\t")
 fails += 0 if ok else 1
-print("RESULT C01 %s CLI prints '<kind>\\t<detail>' and exits 0 (rc=%s out=%r)" % ("PASS" if ok else "FAIL", r.returncode, r.stdout[:60]))
+print("RESULT C01 {} CLI prints '<kind>\\t<detail>' and exits 0 (rc={} out={!r})".format("PASS" if ok else "FAIL", r.returncode, r.stdout[:60]))
 r = subprocess.run([sys.executable, "-I", "-B", os.path.join(CG_DIR, "codegraph_launch_class.py")], capture_output=True, text=True)
 ok = r.returncode == 2
 fails += 0 if ok else 1
-print("RESULT C02 %s CLI without a command exits 2 (rc=%s)" % ("PASS" if ok else "FAIL", r.returncode))
+print("RESULT C02 {} CLI without a command exits 2 (rc={})".format("PASS" if ok else "FAIL", r.returncode))
 
 shutil.rmtree(W, ignore_errors=True)
 print("SUMMARY cases=%d failed=%d" % (len(CASES) + 4 + 1 + 2, fails))

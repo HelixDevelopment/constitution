@@ -125,7 +125,7 @@ runpy.run_path(os.environ["FKP_TOOL"], run_name="__main__")
 
 def bulk_js(parse, ref, edge, extra=""):
     def lst(name, items):
-        return "    static %s = [\n%s\n    ];\n" % (name, "\n".join("        '%s'," % i for i in items))
+        return "    static {} = [\n{}\n    ];\n".format(name, "\n".join(f"        '{i}'," for i in items))
 
     return ("class DatabaseConnection {\n" + lst("BULK_PARSE_INDEX_NAMES", parse) + lst("BULK_REF_INDEX_NAMES", ref)
             + lst("BULK_EDGE_INDEX_NAMES", edge) + extra + "}\n")
@@ -177,7 +177,7 @@ class Base(unittest.TestCase):
     def run_ok(self, rc, *args, quiet=True, **kw):
         """Run, assert the exit code, stderr silence and a single parseable JSON doc on stdout; return the doc."""
         p = self.run_tool(*args, **kw)
-        self.assertEqual(p.returncode, rc, "exit code: stdout=%r stderr=%r" % (p.stdout[:600], p.stderr[:600]))
+        self.assertEqual(p.returncode, rc, f"exit code: stdout={p.stdout[:600]!r} stderr={p.stderr[:600]!r}")
         if quiet:
             self.assertEqual(p.stderr, "", "stderr must be silent on a normal/evaluated run")
         doc = json.loads(p.stdout)  # a second concatenated document or stray text would raise here

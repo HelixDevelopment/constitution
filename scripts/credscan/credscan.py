@@ -284,22 +284,22 @@ def main(argv):
         print("--baseline required", file=sys.stderr); return 2
     missing = [r for r in roots if not os.path.exists(r)]
     if not roots or missing:
-        for r in missing: print("root does not exist: %s (a zero over a missing root is not evidence)" % r, file=sys.stderr)
+        for r in missing: print(f"root does not exist: {r} (a zero over a missing root is not evidence)", file=sys.stderr)
         if not roots: print("no roots to scan (none given and no default root exists)", file=sys.stderr)
         write_status(a.status_file, "roots_missing", 2); return 2
     if a.cmd == "check" and not os.path.exists(a.baseline):
-        print("baseline missing: %s (refusing to create one unattended)" % a.baseline, file=sys.stderr)
+        print(f"baseline missing: {a.baseline} (refusing to create one unattended)", file=sys.stderr)
         write_status(a.status_file, "baseline_missing", 2); return 2
     res = run_scan(roots, a.cache)
     c = res["control"]
     if not (c["positive_seen"] and c["negative_clean"]):
-        print("BLIND: control needle failed (%s); result is not evidence" % json.dumps(c), file=sys.stderr)
+        print(f"BLIND: control needle failed ({json.dumps(c)}); result is not evidence", file=sys.stderr)
         write_status(a.status_file, "blind", 3, res); return 3
     if a.cmd == "scan":
         if a.json: print(json.dumps(res, indent=1))
         else:
             for f in res["files"]:
-                print("%s\t%s" % (f["path"], ",".join("%s=%d" % kv for kv in sorted(f["counts"].items()))))
+                print("{}\t{}".format(f["path"], ",".join("%s=%d" % kv for kv in sorted(f["counts"].items()))))
             sk = res["skipped"]
             if sum(sk.values()): print("SKIPPED\tbinary=%d\toversize=%d\tspecial=%d\tunreadable=%d\tdangling=%d" % (sk["binary"], sk["oversize"], sk["special"], sk["unreadable"], sk["dangling"]))
             print("TOTAL\t%d" % res["total"])
@@ -361,7 +361,7 @@ def guarded(argv):
     except SystemExit:
         raise
     except BaseException as e:   # noqa: BLE001 - last line of defence for unattended runs
-        print("credscan: internal error (%s)" % type(e).__name__, file=sys.stderr)
+        print(f"credscan: internal error ({type(e).__name__})", file=sys.stderr)
         for i, v in enumerate(argv):
             tgt = argv[i + 1] if v == "--status-file" and i + 1 < len(argv) else (v.split("=", 1)[1] if v.startswith("--status-file=") else None)
             if tgt:

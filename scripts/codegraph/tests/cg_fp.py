@@ -25,7 +25,7 @@ import sys
 
 
 def _ro(db):
-    return sqlite3.connect("file:%s?mode=ro" % db, uri=True)
+    return sqlite3.connect(f"file:{db}?mode=ro", uri=True)
 
 
 def fp(proj):
@@ -50,7 +50,7 @@ def fp(proj):
         for t in tables:
             h.update(("T:" + t).encode())
             # WITHOUT ROWID tables have no rowid column: fetch everything and sort by repr (deterministic)
-            for r in sorted(repr(row) for row in con.execute('select * from "%s"' % t)):
+            for r in sorted(repr(row) for row in con.execute(f'select * from "{t}"')):
                 h.update(r.encode())
         print("logical %s tables=%d" % (h.hexdigest()[:16], len(tables)))
         print("indexes " + ",".join(sorted(r[1] for r in masters if r[0] == "index")))
@@ -64,7 +64,7 @@ def dropidx(proj, names):
         sys.exit(2)
     con = sqlite3.connect(db)
     for n in names:
-        con.execute('drop index if exists "%s"' % n)
+        con.execute(f'drop index if exists "{n}"')
     con.commit()
     con.close()
 

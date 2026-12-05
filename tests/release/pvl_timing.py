@@ -61,11 +61,11 @@ dt, parts = timed(m.SEP.split, big)
 print("split40k %.4fs parts=%d" % (dt, len(parts)))
 worst, n = max(worst, dt), n + 1
 dt, r = timed(m.field_problem, "job", "bash tests/t.sh" + " --fast" * 6000, None, ctx)
-print("field40k %.4fs %s" % (dt, (r or "accepted")[:60]))
+print("field40k {:.4f}s {}".format(dt, (r or "accepted")[:60]))
 worst, n = max(worst, dt), n + 1
 body = ("```\nx\n```\n<!--\nx\n-->\n> q\n\n" * 2500) + F.line()
 dt, r = timed(m.check_body, body, None, ctx)
-print("body20k %.4fs %s" % (dt, (r or "accepted")[:60]))
+print("body20k {:.4f}s {}".format(dt, (r or "accepted")[:60]))
 worst, n = max(worst, dt), n + 1
 print("TIMING cases=%d worst=%.3fs limit=%.2fs %s" % (n, worst, limit, "OK" if worst <= limit else "SLOW"))
 sys.exit(0 if worst <= limit else 1)

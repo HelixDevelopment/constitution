@@ -45,8 +45,8 @@ def contracts(C):
         ("K1-b64-colon", "base64 of a colon assignment is decoded", lambda: hit("x " + b64(PW + ":" + V) + " y")),
         ("K1-b64-run16", "a base64 run of exactly 16 characters is decoded", lambda: len(b64("pw=" + "Kq7Zx9w!A")) == 16 and hit("x " + b64("pw=" + "Kq7Zx9w!A") + " y")),
         ("K1-fixpoint", "five percent layers are decoded", lambda: hit(_pct(PW + "=" + V, 5))),
-        ("K1-brace-escape", "\\u{70} escapes are decoded", lambda: hit("".join("\\u{%x}" % ord(c) for c in PW) + "=" + V)),
-        ("K1-long-escape", "\\U00000070 escapes are decoded", lambda: hit("".join("\\U%08x" % ord(c) for c in PW) + "=" + V)),
+        ("K1-brace-escape", "\\u{70} escapes are decoded", lambda: hit("".join(f"\\u{{{ord(c):x}}}" for c in PW) + "=" + V)),
+        ("K1-long-escape", "\\U00000070 escapes are decoded", lambda: hit("".join(f"\\U{ord(c):08x}" for c in PW) + "=" + V)),
         ("K1-join-amp", "literals joined by & are joined", lambda: hit(PW + '="' + V[:5] + '" & "' + V[5:] + '"')),
         ("K1-join-tilde", "literals joined by ~ are joined", lambda: hit(PW + '="' + V[:5] + '" ~ "' + V[5:] + '"')),
         ("K1-layer-view", "a single-decoder view keeps a hit the full fixpoint over-decodes (percent key, base64-looking value)",
@@ -107,7 +107,7 @@ def contracts(C):
 
 def _pct(s, n):
     """n percent layers: every character encoded once, then the % sign encoded n-1 more times."""
-    s = "".join("%%%02X" % ord(c) for c in s)
+    s = "".join(f"%{ord(c):02X}" for c in s)
     for _ in range(n - 1):
         s = s.replace("%", "%25")
     return s
@@ -118,7 +118,7 @@ def main(argv):
     try:
         C = load(path)
     except Exception as e:  # noqa: BLE001 - any load failure is a usage error of this oracle
-        print("LOAD ERROR: %s" % type(e).__name__)
+        print(f"LOAD ERROR: {type(e).__name__}")
         return 2
     if not C.hits(PW + "=" + V) or C.hits("a plain line with password and token words, no value"):
         print("BLIND: a control needle failed")
@@ -129,13 +129,13 @@ def main(argv):
             good = bool(fn())
         except Exception as e:  # noqa: BLE001 - a crash breaks the contract
             good = False
-            desc += " (raised %s)" % type(e).__name__
+            desc += f" (raised {type(e).__name__})"
         if good:
             ok += 1
-            print("PASS %s %s" % (cid, desc))
+            print(f"PASS {cid} {desc}")
         else:
             bad += 1
-            print("FAIL %s %s" % (cid, desc))
+            print(f"FAIL {cid} {desc}")
     print("RESULT: pass=%d fail=%d" % (ok, bad))
     return 1 if bad else 0
 

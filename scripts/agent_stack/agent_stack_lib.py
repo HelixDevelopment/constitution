@@ -89,7 +89,7 @@ class Finding:
     fix     : the concrete corrective action (and, where one exists, the command)
     """
 
-    __slots__ = ("status", "rule", "platform", "path", "key", "detail", "fix", "kind")
+    __slots__ = ("detail", "fix", "key", "kind", "path", "platform", "rule", "status")
 
     def __init__(self, status, rule, platform, path, key, detail, fix="", kind=""):
         self.status = status
@@ -204,7 +204,7 @@ def resolve(cell, home, root):
 
 
 # ── config loading ──────────────────────────────────────────────────────────
-_BLOCK_COMMENT_RE = re.compile(r"/\*.*?\*/", re.S)
+_BLOCK_COMMENT_RE = re.compile(r"/\*.*?\*/", re.DOTALL)
 _TRAILING_COMMA_RE = re.compile(r",(\s*[}\]])")
 
 
@@ -244,7 +244,7 @@ class LoadedFile:
     data  : the parsed object (only when state == 'ok')
     """
 
-    __slots__ = ("path", "state", "data", "detail")
+    __slots__ = ("data", "detail", "path", "state")
 
     def __init__(self, path, state, data=None, detail=""):
         self.path = path
@@ -1017,7 +1017,7 @@ def analyze(policy_rows, home, root, projects=None, constitution_root=None):
             continue
 
         if row.kind == KIND_HOOK_EMITTER:
-            emitter = row["file"][len(REPO_PREFIX):] if row["file"].startswith(REPO_PREFIX) else row["file"]
+            emitter = row["file"].removeprefix(REPO_PREFIX)
             for path in [os.path.join(constitution_root, emitter)]:
                 status, detail = evaluate_hook_emitter(path, row["key"])
                 findings.append(

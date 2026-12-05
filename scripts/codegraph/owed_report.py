@@ -79,7 +79,7 @@ def token_re(token, is_filename):
 
 def name_matches(test_file, stem):
     b = os.path.basename(test_file)
-    pat = r"^(?:test_%s(?:_mutate|_mutations)?|t_%s)\.(?:sh|py|js|bats)$" % (re.escape(stem), re.escape(stem))
+    pat = rf"^(?:test_{re.escape(stem)}(?:_mutate|_mutations)?|t_{re.escape(stem)})\.(?:sh|py|js|bats)$"
     return re.match(pat, b) is not None
 
 
@@ -92,10 +92,10 @@ def main():
     a = ap.parse_args()
     root = a.root
     if not os.path.isdir(root):
-        refuse("root is not a directory: %s" % root)
+        refuse(f"root is not a directory: {root}")
     tools = discover(root)
     if not tools:
-        refuse("no governed indexing tool discovered under %s (scripts/codegraph, scripts/lumen) — refusing to report 'nothing owed' from a blind scan" % root)
+        refuse(f"no governed indexing tool discovered under {root} (scripts/codegraph, scripts/lumen) — refusing to report 'nothing owed' from a blind scan")
 
     tests_cache, rows = {}, []
     for rel, kind, tooldir in tools:
@@ -106,7 +106,7 @@ def main():
         rx = token_re(stem if kind == "runner_patch" else name, kind != "runner_patch")
         hits = sorted({tp for tp, text in tests_cache[tooldir] if name_matches(tp, stem) or rx.search(text)})
         guide = None
-        for cand in ("docs/scripts/%s.md" % stem, "docs/scripts/%s.md" % name):
+        for cand in (f"docs/scripts/{stem}.md", f"docs/scripts/{name}.md"):
             if os.path.isfile(os.path.join(root, cand)):
                 guide = cand
                 break

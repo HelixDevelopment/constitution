@@ -336,7 +336,7 @@ def match_rules(rule_table, item):
     referenced = set()
     for rule in rule_table["rules"]:
         for key in rule["match"]:
-            field = key[:-4] if key.endswith("_any") else key
+            field = key.removesuffix("_any")
             if field in unresolved:
                 referenced.add(field)
         if rule_matches(rule["match"], item):
@@ -382,7 +382,7 @@ def load_item_record(path):
     ci = doc.get("classification_inputs")
     if not isinstance(ci, dict):
         raise ValueError(
-            "--item-record %r has no object 'classification_inputs' field" % path
+            f"--item-record {path!r} has no object 'classification_inputs' field"
         )
     return doc.get("item_id"), ci
 
@@ -399,12 +399,12 @@ def resolve_item_from_db(repo, item_id):
     columns)."""
     db_path = os.path.join(repo, "docs", "workable_items.db")
     if not os.path.isfile(db_path):
-        return None, "workable_items.db absent at %s" % db_path
+        return None, f"workable_items.db absent at {db_path}"
     try:
-        uri = "file:%s?mode=ro" % urllib.parse.quote(os.path.abspath(db_path))
+        uri = f"file:{urllib.parse.quote(os.path.abspath(db_path))}?mode=ro"
         conn = sqlite3.connect(uri, uri=True, timeout=5)
     except sqlite3.Error as exc:
-        return None, "cannot open %s: %s" % (db_path, exc)
+        return None, f"cannot open {db_path}: {exc}"
     try:
         try:
             cur = conn.cursor()
@@ -414,7 +414,7 @@ def resolve_item_from_db(repo, item_id):
             )
             row = cur.fetchone()
         except sqlite3.Error as exc:
-            return None, "query failed against %s: %s" % (db_path, exc)
+            return None, f"query failed against {db_path}: {exc}"
     finally:
         conn.close()
     if row is None:
@@ -443,11 +443,11 @@ def resolve_touched_path_classes(repo, diff_range, path_class_map_path):
         return []
     base, sep, head = diff_range.partition("..")
     if not sep or not base or not head:
-        raise ValueError("--diff must be '<base>..<head>', got %r" % diff_range)
+        raise ValueError(f"--diff must be '<base>..<head>', got {diff_range!r}")
     with open(path_class_map_path, encoding="utf-8") as fh:
         pcm = json.load(fh)
     proc = subprocess.run(
-        ["git", "-C", repo, "diff", "--name-only", "%s..%s" % (base, head)],
+        ["git", "-C", repo, "diff", "--name-only", f"{base}..{head}"],
         capture_output=True, text=True, timeout=30,
     )
     if proc.returncode != 0:
@@ -496,16 +496,14 @@ def cmd_select(args):
         with open(args.config, encoding="utf-8") as fh:
             rule_table = json.load(fh)
     except (OSError, json.JSONDecodeError) as exc:
-        print("governance_subset select: --config %r unreadable or not valid JSON: %s"
-              % (args.config, exc), file=sys.stderr)
+        print(f"governance_subset select: --config {args.config!r} unreadable or not valid JSON: {exc}", file=sys.stderr)
         return 2
 
     if args.item_record:
         try:
             item_id_from_record, item = load_item_record(args.item_record)
         except (OSError, json.JSONDecodeError, ValueError) as exc:
-            print("governance_subset select: --item-record %r unreadable: %s"
-                  % (args.item_record, exc), file=sys.stderr)
+            print(f"governance_subset select: --item-record {args.item_record!r} unreadable: {exc}", file=sys.stderr)
             return 2
         item_id = args.item or item_id_from_record
     else:
@@ -516,12 +514,12 @@ def cmd_select(args):
             return 2
         db_item, diagnostic = resolve_item_from_db(args.repo, args.item)
         if db_item is None and diagnostic is not None:
-            print("governance_subset select: cannot read the tracker: %s" % diagnostic,
+            print(f"governance_subset select: cannot read the tracker: {diagnostic}",
                   file=sys.stderr)
             return 4
         if db_item is None:
-            print("governance_subset select: item %r not found in docs/workable_items.db "
-                  "and no --item-record was given" % args.item, file=sys.stderr)
+            print(f"governance_subset select: item {args.item!r} not found in docs/workable_items.db "
+                  "and no --item-record was given", file=sys.stderr)
             return 4
         if not args.diff or not args.path_class_map:
             # No diff evidence => touched_path_classes is UNKNOWN, not
@@ -535,7 +533,7 @@ def cmd_select(args):
             )
         except (OSError, json.JSONDecodeError, ValueError, RuntimeError) as exc:
             print("governance_subset select: cannot resolve --diff touched-path "
-                  "classes: %s" % exc, file=sys.stderr)
+                  f"classes: {exc}", file=sys.stderr)
             return 2
         item = db_item
         item_id = args.item
@@ -548,7 +546,7 @@ def cmd_select(args):
         with open(args.index, encoding="utf-8") as fh:
             index_text = fh.read()
     except OSError as exc:
-        print("governance_subset select: --index %r unreadable: %s" % (args.index, exc),
+        print(f"governance_subset select: --index {args.index!r} unreadable: {exc}",
               file=sys.stderr)
         return 4
     live_ids, location_of = load_index(args.index)
@@ -556,7 +554,7 @@ def cmd_select(args):
     try:
         selected, fallback, matched = derive_selection(item, rule_table, live_ids, index_text)
     except RuntimeError as exc:
-        print("governance_subset select: %s" % exc, file=sys.stderr)
+        print(f"governance_subset select: {exc}", file=sys.stderr)
         return 4
 
     # Defensive integrity check: every anchor the rule table asked for
@@ -565,8 +563,8 @@ def cmd_select(args):
     # error, not a runtime-unreadable condition).
     off_index = sorted(set(selected) - live_ids)
     if off_index:
-        print("governance_subset select: rule table --config %r references anchor "
-              "id(s) absent from --index %r: %s" % (args.config, args.index, off_index),
+        print(f"governance_subset select: rule table --config {args.config!r} references anchor "
+              f"id(s) absent from --index {args.index!r}: {off_index}",
               file=sys.stderr)
         return 2
 
@@ -581,8 +579,8 @@ def cmd_select(args):
     missing_bodies = sorted(set(selected) - set(bodies))
     if missing_bodies:
         print("governance_subset select: could not locate the source body for "
-              "anchor id(s) %s under --index %r (body unreadable, not merely "
-              "id-absent)" % (missing_bodies, args.index), file=sys.stderr)
+              f"anchor id(s) {missing_bodies} under --index {args.index!r} (body unreadable, not merely "
+              "id-absent)", file=sys.stderr)
         return 4
     rendered_bytes = sum(len(b["body"].encode("utf-8")) for b in bodies.values())
 
@@ -618,21 +616,19 @@ def cmd_render(args):
         with open(args.selection, encoding="utf-8") as fh:
             selection = json.load(fh)
     except (OSError, json.JSONDecodeError) as exc:
-        print("governance_subset render: --selection %r unreadable: %s"
-              % (args.selection, exc), file=sys.stderr)
+        print(f"governance_subset render: --selection {args.selection!r} unreadable: {exc}", file=sys.stderr)
         return 4
     try:
         with open(args.index, encoding="utf-8") as fh:
             index_text = fh.read()
     except OSError as exc:
-        print("governance_subset render: --index %r unreadable: %s" % (args.index, exc),
+        print(f"governance_subset render: --index {args.index!r} unreadable: {exc}",
               file=sys.stderr)
         return 4
     _, location_of = load_index(args.index)
     selected = sorted(selection.get("selected_anchors") or [])
     if not selected:
-        print("governance_subset render: --selection %r has an empty selected_anchors"
-              % args.selection, file=sys.stderr)
+        print(f"governance_subset render: --selection {args.selection!r} has an empty selected_anchors", file=sys.stderr)
         return 2
 
     repo = args.repo or os.path.dirname(os.path.dirname(os.path.abspath(args.index)))
@@ -640,7 +636,7 @@ def cmd_render(args):
     missing = sorted(set(selected) - set(bodies))
     if missing:
         print("governance_subset render: could not locate the source body for "
-              "anchor id(s) %s" % missing, file=sys.stderr)
+              f"anchor id(s) {missing}", file=sys.stderr)
         return 4
 
     parts = []
@@ -651,7 +647,7 @@ def cmd_render(args):
         h = hashlib.sha256(b.encode("utf-8")).hexdigest()
         hash_of[aid] = h
         per_anchor_hashes.append({"id": aid, "body_sha256": h, "location": bodies[aid]["location"]})
-        parts.append("<!-- anchor:%s body_sha256:%s -->\n%s\n" % (aid, h, b))
+        parts.append(f"<!-- anchor:{aid} body_sha256:{h} -->\n{b}\n")
     rendered_body = "\n".join(parts)
     content_address = hashlib.sha256(rendered_body.encode("utf-8")).hexdigest()
 
@@ -663,7 +659,7 @@ def cmd_render(args):
         "anchors": per_anchor_hashes,
         "content_address": content_address,
     }
-    doc = "<!-- %s -->\n\n%s" % (canon(manifest), rendered_body)
+    doc = f"<!-- {canon(manifest)} -->\n\n{rendered_body}"
 
     out_dir = os.path.dirname(os.path.abspath(args.out)) or "."
     os.makedirs(out_dir, exist_ok=True)
@@ -685,12 +681,12 @@ def cmd_render(args):
         written = fh.read()
     non_identical = []
     for aid in selected:
-        marker = "<!-- anchor:%s body_sha256:%s -->\n" % (aid, hash_of[aid])
+        marker = f"<!-- anchor:{aid} body_sha256:{hash_of[aid]} -->\n"
         if marker not in written:
             non_identical.append(aid)
     if non_identical:
         print("governance_subset render: rendered anchor(s) not byte-identical to "
-              "source after write: %s" % non_identical, file=sys.stderr)
+              f"source after write: {non_identical}", file=sys.stderr)
         return 1
 
     print("governance_subset render: wrote %d anchors (%d bytes) to %s, "
@@ -711,19 +707,17 @@ def cmd_measure(args):
         with open(args.selection, encoding="utf-8") as fh:
             selection = json.load(fh)
     except (OSError, json.JSONDecodeError) as exc:
-        print("governance_subset measure: --selection %r unreadable: %s"
-              % (args.selection, exc), file=sys.stderr)
+        print(f"governance_subset measure: --selection {args.selection!r} unreadable: {exc}", file=sys.stderr)
         return 4
     try:
         with open(args.usage, encoding="utf-8") as fh:
             usage_doc = json.load(fh)
     except (OSError, json.JSONDecodeError) as exc:
-        print("governance_subset measure: --usage %r unreadable: %s"
-              % (args.usage, exc), file=sys.stderr)
+        print(f"governance_subset measure: --usage {args.usage!r} unreadable: {exc}", file=sys.stderr)
         return 4
 
     if not isinstance(usage_doc, dict):
-        print("governance_subset measure: --usage %r is not a JSON object" % args.usage,
+        print(f"governance_subset measure: --usage {args.usage!r} is not a JSON object",
               file=sys.stderr)
         return 4
     values = {k: usage_doc.get(k) for k in _USAGE_FIELDS}
@@ -732,8 +726,8 @@ def cmd_measure(args):
     if bad:
         # T121 finding G4: a non-integer token count previously crashed
         # sum() with a traceback. Refused, never coerced.
-        print("governance_subset measure: --usage %r has non-integer/negative "
-              "token field(s) %s" % (args.usage, sorted(bad)), file=sys.stderr)
+        print(f"governance_subset measure: --usage {args.usage!r} has non-integer/negative "
+              f"token field(s) {sorted(bad)}", file=sys.stderr)
         return 4
     measured = [v for v in values.values() if v is not None]
     missing_fields = sorted(k for k, v in values.items() if v is None)
@@ -775,7 +769,7 @@ def cmd_measure(args):
     usage_block = dict(values)
     usage_block["status"] = status
     if status == "UNMEASURED":
-        usage_block["missing_instrument"] = "transcript usage block absent from --usage %r" % args.usage
+        usage_block["missing_instrument"] = f"transcript usage block absent from --usage {args.usage!r}"
     elif status == "PARTIAL":
         usage_block["missing_fields"] = missing_fields
     usage_block["total_measured_tokens"] = total
@@ -790,8 +784,7 @@ def cmd_measure(args):
         "within_bound": within_bound,
     }
     write_report(args.out, body, _run_meta())
-    print("governance_subset measure: item=%s status=%s total=%s bound=%s within_bound=%s"
-          % (body["item_id"], status, total, bound_tok, within_bound))
+    print("governance_subset measure: item={} status={} total={} bound={} within_bound={}".format(body["item_id"], status, total, bound_tok, within_bound))
     if bound_tok is not None and within_bound is False:
         return 1
     return 0
@@ -805,8 +798,7 @@ def cmd_verify(args):
         with open(args.selection, encoding="utf-8") as fh:
             selection = json.load(fh)
     except (OSError, json.JSONDecodeError) as exc:
-        print("governance_subset verify: --selection %r unreadable: %s"
-              % (args.selection, exc), file=sys.stderr)
+        print(f"governance_subset verify: --selection {args.selection!r} unreadable: {exc}", file=sys.stderr)
         return 4
 
     config_path = args.config or selection.get("rule_table_path")
@@ -820,14 +812,14 @@ def cmd_verify(args):
         with open(config_path, encoding="utf-8") as fh:
             rule_table = json.load(fh)
     except (OSError, json.JSONDecodeError) as exc:
-        print("governance_subset verify: rule table %r unreadable: %s" % (config_path, exc),
+        print(f"governance_subset verify: rule table {config_path!r} unreadable: {exc}",
               file=sys.stderr)
         return 2
 
     item = selection.get("classification_inputs")
     if not isinstance(item, dict):
-        print("governance_subset verify: --selection %r has no object "
-              "'classification_inputs' field to re-derive from" % args.selection,
+        print(f"governance_subset verify: --selection {args.selection!r} has no object "
+              "'classification_inputs' field to re-derive from",
               file=sys.stderr)
         return 2
     recorded_selected = sorted(selection.get("selected_anchors") or [])
@@ -848,7 +840,7 @@ def cmd_verify(args):
             with open(index_path, encoding="utf-8") as fh:
                 pass
         except OSError as exc:
-            print("governance_subset verify: --index %r unreadable: %s" % (index_path, exc),
+            print(f"governance_subset verify: --index {index_path!r} unreadable: {exc}",
                   file=sys.stderr)
             return 4
         live_ids, _ = load_index(index_path)
@@ -861,8 +853,7 @@ def cmd_verify(args):
               "(%d anchors)" % (args.selection, len(derived_selected)))
         return 0
 
-    print("governance_subset verify: WRONG SUBSET in %r -- missing=%s extra=%s"
-          % (args.selection, missing, extra), file=sys.stderr)
+    print(f"governance_subset verify: WRONG SUBSET in {args.selection!r} -- missing={missing} extra={extra}", file=sys.stderr)
     return 1
 
 
@@ -911,10 +902,9 @@ def run_determinism_check(cmd, argv, timeout_s=120):
                 with open(out_i, encoding="utf-8") as fh:
                     results.append(json.load(fh).get("body_hash"))
     if results[0] is None or results[0] != results[1]:
-        print("governance_subset %s: nondeterministic: run1=%s run2=%s"
-              % (cmd, results[0], results[1]), file=sys.stderr)
+        print(f"governance_subset {cmd}: nondeterministic: run1={results[0]} run2={results[1]}", file=sys.stderr)
         return 1
-    print("governance_subset %s: deterministic (%s)" % (cmd, results[0]))
+    print(f"governance_subset {cmd}: deterministic ({results[0]})")
     return 0
 
 
@@ -979,7 +969,7 @@ def main(argv):
         return cmd_measure(args)
     if cmd == "verify":
         return cmd_verify(args)
-    print("governance_subset.py: unknown subcommand %r" % cmd, file=sys.stderr)
+    print(f"governance_subset.py: unknown subcommand {cmd!r}", file=sys.stderr)
     return 2
 
 

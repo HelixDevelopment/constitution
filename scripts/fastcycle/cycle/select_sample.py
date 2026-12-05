@@ -215,8 +215,8 @@ try:
     body_hash_of = fc_common.body_hash_of  # V4-4
 except Exception as _exc:  # noqa: BLE001 -- any load failure (ImportError, SyntaxError, AttributeError ...) is BLIND
     if __name__ == "__main__":
-        print("select_sample: BLIND: could not load lib/fc_common.py (%s: %s) -- no honest selection "
-              "is possible (C-001 exit 4)" % (type(_exc).__name__, _exc), file=sys.stderr)
+        print(f"select_sample: BLIND: could not load lib/fc_common.py ({type(_exc).__name__}: {_exc}) -- no honest selection "
+              "is possible (C-001 exit 4)", file=sys.stderr)
         sys.exit(4)
     raise
 
@@ -255,12 +255,12 @@ def require_as_of(as_of):
         print("select_sample: --as-of YYYY-MM-DD is required (no default to today, C-003)", file=sys.stderr)
         return False
     if not re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}", as_of):
-        print("select_sample: --as-of must be YYYY-MM-DD, got %r" % as_of, file=sys.stderr)
+        print(f"select_sample: --as-of must be YYYY-MM-DD, got {as_of!r}", file=sys.stderr)
         return False
     try:
         datetime.date.fromisoformat(as_of)
     except ValueError:
-        print("select_sample: --as-of is not a valid calendar date: %r" % as_of, file=sys.stderr)
+        print(f"select_sample: --as-of is not a valid calendar date: {as_of!r}", file=sys.stderr)
         return False
     return True
 
@@ -287,7 +287,7 @@ def open_db_readonly(path):
     if not os.path.isfile(path):
         return None
     try:
-        uri = "file:%s?mode=ro" % path
+        uri = f"file:{path}?mode=ro"
         conn = sqlite3.connect(uri, uri=True)
         conn.execute("SELECT 1").fetchone()
         return conn
@@ -430,10 +430,10 @@ def resolve_needle(conn, present_id, present_event, present_date, fabricated_id,
         return {"source": "default-postdates-as-of", "present_id": d_id, "present_event": d_ev,
                 "present_on_date": default_date,
                 "fabricated_id": fabricated_id or DEFAULT_FABRICATED_ID,
-                "why": "no closure row is dated <= --as-of %s to derive a needle from" % as_of}
+                "why": f"no closure row is dated <= --as-of {as_of} to derive a needle from"}
     return {"source": "derived-at-as-of", "present_id": row[0], "present_event": row[1],
             "present_on_date": row[2], "fabricated_id": fabricated_id or DEFAULT_FABRICATED_ID,
-            "why": "default needle row %s %s/%s postdates --as-of %s" % (d_id, d_ev, default_date, as_of)}
+            "why": f"default needle row {d_id} {d_ev}/{default_date} postdates --as-of {as_of}"}
 
 
 def run_needle(conn, present_id, present_event, present_date, fabricated_id):
@@ -446,13 +446,12 @@ def run_needle(conn, present_id, present_event, present_date, fabricated_id):
     cur = conn.execute("SELECT atm_id FROM items WHERE atm_id = ?", (fabricated_id,))
     found_fabricated = cur.fetchone() is not None
     if found_present and not found_fabricated:
-        return True, "needle ok: %s %s/%s present, %s absent" % (
-            present_id, present_event, present_date, fabricated_id)
+        return True, f"needle ok: {present_id} {present_event}/{present_date} present, {fabricated_id} absent"
     problems = []
     if not found_present:
-        problems.append("known-present %s %s/%s NOT FOUND" % (present_id, present_event, present_date))
+        problems.append(f"known-present {present_id} {present_event}/{present_date} NOT FOUND")
     if found_fabricated:
-        problems.append("fabricated id %s WAS FOUND (false match)" % fabricated_id)
+        problems.append(f"fabricated id {fabricated_id} WAS FOUND (false match)")
     return False, "needle FAILED: " + "; ".join(problems)
 
 
@@ -648,15 +647,15 @@ def select_population(type_of, history_by_id, window, min_per_type, bulk_thresho
     reason_by_id = {}
     for t in ITEM_TYPES:
         for atm_id in listed_by_type[t]:
-            reason_by_id[atm_id] = "listed-excluded-%s" % t.lower()
+            reason_by_id[atm_id] = f"listed-excluded-{t.lower()}"
         for atm_id in picked_by_type[t]:
-            reason_by_id[atm_id] = "sampled-%s" % t.lower()
+            reason_by_id[atm_id] = f"sampled-{t.lower()}"
     for atm_id in reopened_ids:
         reason_by_id[atm_id] = "reopened-in-window"
     if take_all:
         # every candidate is in the report, closure-in-window or not
         for atm_id in type_of:
-            reason_by_id.setdefault(atm_id, "sampled-%s" % type_of[atm_id].lower())
+            reason_by_id.setdefault(atm_id, f"sampled-{type_of[atm_id].lower()}")
 
     items = []
     for atm_id in sorted(reason_by_id):
@@ -706,9 +705,9 @@ def render_md(doc):
     lines = ["# Baseline Sample Selection", ""]
     if doc.get("state") == "NO_DATA_IN_WINDOW":
         w = doc["window"]
-        lines.append("no data in window [%s, %s]" % (w["from"], w["to"]))
+        lines.append("no data in window [{}, {}]".format(w["from"], w["to"]))
         return "\n".join(lines) + "\n"
-    lines.append("as_of: %s" % doc.get("as_of"))
+    lines.append("as_of: {}".format(doc.get("as_of")))
     lines.append("window: %s .. %s (%d days)" % (doc["window"]["from"], doc["window"]["to"], doc["window_days"]))
     lines.append("")
     for t in ITEM_TYPES:
@@ -720,8 +719,8 @@ def render_md(doc):
     lines.append("- reopened-in-window: %d" % len(doc.get("reopened_in_window", [])))
     lines.append("")
     for it in doc.get("items", []):
-        excl = " [EXCLUDED FROM DURATION: %s]" % it["exclusion_reason"] if it["excluded_from_duration"] else ""
-        lines.append("- %s (%s) %s%s" % (it["item_id"], it["type"], it["selection_reason"], excl))
+        excl = " [EXCLUDED FROM DURATION: {}]".format(it["exclusion_reason"]) if it["excluded_from_duration"] else ""
+        lines.append("- {} ({}) {}{}".format(it["item_id"], it["type"], it["selection_reason"], excl))
     return "\n".join(lines) + "\n"
 
 
@@ -794,14 +793,14 @@ def run_determinism_check(argv, args, repo_root):
             runs.append(doc.get("body_hash"))
             docs.append(doc)
     if runs[0] is None or runs[0] != runs[1]:
-        print("select_sample: nondeterministic: run1=%s run2=%s" % (runs[0], runs[1]), file=sys.stderr)
+        print(f"select_sample: nondeterministic: run1={runs[0]} run2={runs[1]}", file=sys.stderr)
         return 1
     body = {k: v for k, v in docs[0].items() if k not in ("schema", "body_hash", "run_meta")}
     doc = write_report(args.out, body, docs[0].get("run_meta", {}))
     if args.md:
         with open(args.md, "w", encoding="utf-8") as fh:
             fh.write(render_md(doc))
-    print("select_sample: deterministic (body_hash=%s)" % runs[0])
+    print(f"select_sample: deterministic (body_hash={runs[0]})")
     return 0
 
 
@@ -811,10 +810,10 @@ def main(argv):
     if not require_as_of(args.as_of):
         return 2
     if args.window_days <= 0:
-        print("select_sample: --window-days must be a positive integer, got %r" % args.window_days, file=sys.stderr)
+        print(f"select_sample: --window-days must be a positive integer, got {args.window_days!r}", file=sys.stderr)
         return 2
     if args.min_per_type <= 0:
-        print("select_sample: --min-per-type must be a positive integer, got %r" % args.min_per_type, file=sys.stderr)
+        print(f"select_sample: --min-per-type must be a positive integer, got {args.min_per_type!r}", file=sys.stderr)
         return 2
 
     repo_root = os.path.abspath(args.repo_root) if args.repo_root else default_repo_root()
@@ -825,14 +824,14 @@ def main(argv):
 
     conn = open_db_readonly(db_path)
     if conn is None:
-        print("select_sample: tracker DB unreadable at %s" % db_path, file=sys.stderr)
+        print(f"select_sample: tracker DB unreadable at {db_path}", file=sys.stderr)
         return 4
 
     needle = resolve_needle(conn, args.needle_present_id, args.needle_fixed_event,
                             args.needle_fixed_on_date, args.needle_fabricated_id, args.as_of)
     ok, detail = run_needle(conn, needle["present_id"], needle["present_event"],
                             needle["present_on_date"], needle["fabricated_id"])
-    print("select_sample: %s (needle source: %s)" % (detail, needle["source"]), file=sys.stderr)
+    print("select_sample: {} (needle source: {})".format(detail, needle["source"]), file=sys.stderr)
     if not ok:
         return 3
 
@@ -853,7 +852,7 @@ def main(argv):
         if args.md:
             with open(args.md, "w", encoding="utf-8") as fh:
                 fh.write(render_md(doc))
-        print("select_sample: no data in window [%s, %s]" % (window["from"], window["to"]))
+        print("select_sample: no data in window [{}, {}]".format(window["from"], window["to"]))
         return 0
 
     body = {

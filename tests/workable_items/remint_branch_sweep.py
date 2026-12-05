@@ -105,7 +105,7 @@ def inventory(src):
         if back != ast.dump(e):
             raise SetupError("the span of the condition at line %d does not parse back to it: %r"
                              % (e.lineno, text[:80]))
-        base = "%s|%s|%s" % (top, kind, " ".join(text.split()))
+        base = "{}|{}|{}".format(top, kind, " ".join(text.split()))
         seen[base] = seen.get(base, 0) + 1
         key = "%s#%d" % (base, seen[base])
         for value in ("True", "False"):
@@ -175,7 +175,7 @@ def control(src, work, timeout):
     _, path = write_copy(work, src)
     rc, out = run_suite(path, timeout)
     if rc != 0:
-        raise SetupError("the unmutated source does not pass the suite (%s): %s" % (
+        raise SetupError("the unmutated source does not pass the suite ({}): {}".format(
             "no result in %d s" % timeout if rc is None else "rc=%d" % rc, " | ".join(out.splitlines()[-2:])[:200]))
 
 
@@ -185,7 +185,7 @@ def run_one(m, src, work, timeout):
     try:
         py_compile.compile(path, doraise=True, cfile=os.path.join(d, "c.pyc"))
     except py_compile.PyCompileError as e:
-        return key, line, "SETUP", "does not compile: %s" % str(e).splitlines()[-1][:120]
+        return key, line, "SETUP", f"does not compile: {str(e).splitlines()[-1][:120]}"
     rc, out = run_suite(path, timeout)
     if rc is None:
         return key, line, "TIMEOUT", "the suite did not finish in %d s" % timeout
@@ -213,16 +213,16 @@ def main():
         with open(SRC, encoding="utf-8") as f:
             src = f.read()
     except (OSError, UnicodeDecodeError) as e:
-        raise SetupError("cannot read %s: %s" % (SRC, e))
+        raise SetupError(f"cannot read {SRC}: {e}")
     try:
         muts, skipped = inventory(src)
     except SyntaxError as e:
-        raise SetupError("%s does not parse: %s" % (SRC, e))
+        raise SetupError(f"{SRC} does not parse: {e}")
     if a.list:
         for key, line, s, t, text, value in muts:
             print("%s\tline %d" % (key, line))
         for k in skipped:
-            print("SKIPPED\t%s" % k)
+            print(f"SKIPPED\t{k}")
         print("INVENTORY: mutants=%d branch-points=%d skipped=%d" % (len(muts), len(muts) // 2, len(skipped)))
         return 0
     reg = read_register()
@@ -238,15 +238,15 @@ def main():
                     if k:
                         want.add(k)
         except OSError as e:
-            print("setup: --only-file: %s" % e, file=sys.stderr)
+            print(f"setup: --only-file: {e}", file=sys.stderr)
             return 2
     if want:
         sel = [m for m in muts if m[0] in want]
         if len(sel) != len(want):
-            print("setup: --only names keys that are not in the inventory: %s" % sorted(want - keys), file=sys.stderr)
+            print(f"setup: --only names keys that are not in the inventory: {sorted(want - keys)}", file=sys.stderr)
             return 2
     if not os.path.isfile(SUITE):
-        raise SetupError("the suite is missing: %s" % SUITE)
+        raise SetupError(f"the suite is missing: {SUITE}")
     rows = []
     with tempfile.TemporaryDirectory(prefix="remint_sweep.") as work, cf.ThreadPoolExecutor(max_workers=a.jobs) as ex:
         control(src, work, a.timeout)
@@ -258,13 +258,12 @@ def main():
             print("%s\t%d\t%s\t%s" % (key, line, verdict, detail), flush=True)
     if a.out:
         with open(a.out, "w", encoding="utf-8") as f:
-            for r in rows:
-                f.write("%s\t%d\t%s\t%s\n" % r)
+            f.writelines("%s\t%d\t%s\t%s\n" % r for r in rows)
     tally = {}
     for r in rows:
         tally[r[2]] = tally.get(r[2], 0) + 1
     for k in stale:
-        print("STALE-REGISTER\t%s" % k)
+        print(f"STALE-REGISTER\t{k}")
     bad = tally.get("SURVIVED", 0) + tally.get("SETUP", 0) + (len(stale) if not want else 0)
     print("RESULT: mutants=%d %s skipped=%d stale-register=%d %s" % (
         len(rows), " ".join("%s=%d" % kv for kv in sorted(tally.items())), len(skipped), len(stale),
@@ -276,5 +275,5 @@ if __name__ == "__main__":
     try:
         sys.exit(main())
     except SetupError as err:
-        print("setup: %s" % err, file=sys.stderr)
+        print(f"setup: {err}", file=sys.stderr)
         sys.exit(2)

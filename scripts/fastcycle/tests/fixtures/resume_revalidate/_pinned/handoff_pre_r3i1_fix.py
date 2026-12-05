@@ -378,9 +378,9 @@ def _json_list_arg(text, name):
     try:
         val = json.loads(text)
     except ValueError as exc:
-        return None, "bad JSON for %s: %s" % (name, exc)
+        return None, f"bad JSON for {name}: {exc}"
     if not isinstance(val, list):
-        return None, "%s must be a JSON list" % name
+        return None, f"{name} must be a JSON list"
     return val, None
 
 
@@ -392,15 +392,15 @@ def cmd_write(a):
 
     pending, err = _json_list_arg(a.pending_json, "--pending-json")
     if err:
-        print("handoff: %s" % err, file=sys.stderr)
+        print(f"handoff: {err}", file=sys.stderr)
         return EXIT_USAGE
     external_deps, err = _json_list_arg(a.external_deps_json, "--external-deps-json")
     if err:
-        print("handoff: %s" % err, file=sys.stderr)
+        print(f"handoff: {err}", file=sys.stderr)
         return EXIT_USAGE
     effects_performed, err = _json_list_arg(a.effects_performed_json, "--effects-performed-json")
     if err:
-        print("handoff: %s" % err, file=sys.stderr)
+        print(f"handoff: {err}", file=sys.stderr)
         return EXIT_USAGE
 
     # partial_artefacts: bare declared paths, content addresses COMPUTED here
@@ -412,7 +412,7 @@ def cmd_write(a):
         full = os.path.join(base_dir, rel)
         if not os.path.isfile(full):
             print("handoff: write refused -- declared --partial-artefacts path does not "
-                  "exist: %s (resolved: %s)" % (rel, full), file=sys.stderr)
+                  f"exist: {rel} (resolved: {full})", file=sys.stderr)
             return EXIT_FINDING
         partial_artefacts.append({"path": rel, "content_address": content_address(full)})
 
@@ -455,8 +455,7 @@ def cmd_write(a):
     }
     write_report_atomic(a.out, report_body, SCHEMA_WRITE, include_run_meta=True)
 
-    print("handoff: write wrote %s (handoff_id=%s, item_id=%s, phase=%s)"
-          % (a.handoff, handoff_id, a.item_id, a.phase))
+    print(f"handoff: write wrote {a.handoff} (handoff_id={handoff_id}, item_id={a.item_id}, phase={a.phase})")
     return EXIT_OK
 
 
@@ -466,13 +465,13 @@ def cmd_write(a):
 # ---------------------------------------------------------------------------
 def cmd_validate(a):
     if not os.path.isfile(a.handoff):
-        print("handoff: --handoff not found: %s" % a.handoff, file=sys.stderr)
+        print(f"handoff: --handoff not found: {a.handoff}", file=sys.stderr)
         return EXIT_USAGE
     try:
         with open(a.handoff, encoding="utf-8") as fh:
             doc = json.load(fh)
     except (OSError, ValueError) as exc:
-        print("handoff: cannot read --handoff: %s" % exc, file=sys.stderr)
+        print(f"handoff: cannot read --handoff: {exc}", file=sys.stderr)
         return EXIT_USAGE
     if not isinstance(doc, dict):
         print("handoff: --handoff is not a JSON object", file=sys.stderr)
@@ -499,21 +498,20 @@ def cmd_validate(a):
         path = art.get("path") if isinstance(art, dict) else None
         full = os.path.join(base_dir, path) if path else None
         if not full or not os.path.isfile(full):
-            mismatches.append("partial_artefact:%s:missing" % path)
+            mismatches.append(f"partial_artefact:{path}:missing")
             continue
         live_ca = content_address(full)
         if live_ca != art.get("content_address"):
-            mismatches.append("partial_artefact:%s" % path)
+            mismatches.append(f"partial_artefact:{path}")
 
     outcome = "INVALID" if mismatches else "VALID"
     body = {"outcome": outcome, "mismatches": mismatches}
     write_report_atomic(a.out, body, SCHEMA_VALIDATE, include_run_meta=True)
 
     if outcome == "VALID":
-        print("handoff: validate VALID %s" % a.handoff)
+        print(f"handoff: validate VALID {a.handoff}")
         return EXIT_OK
-    print("handoff: validate INVALID %s -- mismatches: %s"
-          % (a.handoff, ", ".join(mismatches)), file=sys.stderr)
+    print("handoff: validate INVALID {} -- mismatches: {}".format(a.handoff, ", ".join(mismatches)), file=sys.stderr)
     return EXIT_FINDING
 
 
@@ -553,13 +551,13 @@ def _merkle_over_dir(root):
 
 def cmd_resume_check(a):
     if not os.path.isfile(a.handoff):
-        print("handoff: --handoff not found: %s" % a.handoff, file=sys.stderr)
+        print(f"handoff: --handoff not found: {a.handoff}", file=sys.stderr)
         return EXIT_USAGE
     try:
         with open(a.handoff, encoding="utf-8") as fh:
             doc = json.load(fh)
     except (OSError, ValueError) as exc:
-        print("handoff: cannot read --handoff: %s" % exc, file=sys.stderr)
+        print(f"handoff: cannot read --handoff: {exc}", file=sys.stderr)
         return EXIT_USAGE
     if not isinstance(doc, dict):
         print("handoff: --handoff is not a JSON object", file=sys.stderr)
@@ -581,14 +579,14 @@ def cmd_resume_check(a):
         if established_at is not None and written_at is not None and established_at > written_at:
             reasons.append({
                 "class": "inconsistent-internal-state",
-                "detail": ("verified fact %s established_at %s is AFTER the handoff's "
-                           "own written_at %s (causally impossible -- the record cannot "
-                           "be trusted)") % (v.get("ref_id"), established_at, written_at),
+                "detail": ("verified fact {} established_at {} is AFTER the handoff's "
+                           "own written_at {} (causally impossible -- the record cannot "
+                           "be trusted)").format(v.get("ref_id"), established_at, written_at),
             })
     if doc.get("phase") in TERMINAL_PHASES and doc.get("pending"):
         reasons.append({
             "class": "inconsistent-internal-state",
-            "detail": "phase %s is terminal but pending is non-empty" % doc.get("phase"),
+            "detail": "phase {} is terminal but pending is non-empty".format(doc.get("phase")),
         })
 
     # (2) STALE EXTERNAL DEPENDENCY: an external_dep's live content_address
@@ -621,20 +619,20 @@ def cmd_resume_check(a):
         if not isinstance(dep, dict):
             reasons.append({
                 "class": "malformed-external-dependency",
-                "detail": ("external_deps entry is not a JSON object (got %r) -- DEC-34 "
+                "detail": (f"external_deps entry is not a JSON object (got {dep!r}) -- DEC-34 "
                            "requires every dependency be re-hashed, and a non-dict entry "
                            "cannot be re-hashed or identified; treat as unsafe until "
-                           "independently, manually re-verified") % (dep,),
+                           "independently, manually re-verified"),
             })
             continue
         kind = dep.get("kind")
         if not isinstance(kind, str) or not kind:
             reasons.append({
                 "class": "malformed-external-dependency",
-                "detail": ("external dep %s has a missing or malformed `kind` field (got %r) "
+                "detail": ("external dep {} has a missing or malformed `kind` field (got {!r}) "
                            "-- DEC-34 requires every dependency be re-hashed, and this tool "
                            "cannot re-hash a dependency whose kind it cannot read; treat as "
-                           "unsafe until independently, manually re-verified") % (
+                           "unsafe until independently, manually re-verified").format(
                                dep.get("locator"), kind),
             })
             for ref_id in (dep.get("affects_verified") or []):
@@ -647,7 +645,7 @@ def cmd_resume_check(a):
             if live_hash != recorded:
                 reasons.append({
                     "class": "stale-external-dependency",
-                    "detail": "external dep %s content_address changed: recorded=%s live=%s" % (
+                    "detail": "external dep {} content_address changed: recorded={} live={}".format(
                         dep.get("locator"), recorded, live_hash),
                 })
                 for ref_id in (dep.get("affects_verified") or []):
@@ -655,9 +653,9 @@ def cmd_resume_check(a):
         else:
             reasons.append({
                 "class": "unverifiable-external-dependency",
-                "detail": ("external dep %s has unrecognized dependency kind: %s -- this tool "
+                "detail": ("external dep {} has unrecognized dependency kind: {} -- this tool "
                            "cannot re-hash it, so it cannot be confirmed unchanged; treat as "
-                           "unsafe until independently, manually re-verified") % (
+                           "unsafe until independently, manually re-verified").format(
                                dep.get("locator"), kind),
             })
             for ref_id in (dep.get("affects_verified") or []):
@@ -672,8 +670,8 @@ def cmd_resume_check(a):
         if any(k in text for k in ND_KEYWORDS):
             reasons.append({
                 "class": "nondeterministic-replay",
-                "detail": ("pending step %r depends on a nondeterministic source and "
-                           "must not be blindly replayed") % step.get("step"),
+                "detail": ("pending step {!r} depends on a nondeterministic source and "
+                           "must not be blindly replayed").format(step.get("step")),
             })
 
     # (4) UNRECORDED EXTERNAL EFFECT: a real effect happened (per an
@@ -730,22 +728,21 @@ def cmd_resume_check(a):
             reasons.append({
                 "class": "unreadable-ground-truth",
                 "detail": ("ground_truth_effects.json exists but could not be read or "
-                           "parsed as JSON (%s) -- this tool has no confirmed-readable "
+                           f"parsed as JSON ({exc}) -- this tool has no confirmed-readable "
                            "independent ground-truth source, which is a DIFFERENT, weaker "
                            "claim than 'no ground truth effects exist'; treat as unsafe "
                            "until the file is repaired or an independent source is "
-                           "supplied") % (exc,),
+                           "supplied"),
             })
         else:
             if not isinstance(parsed, list):
                 reasons.append({
                     "class": "unreadable-ground-truth",
                     "detail": ("ground_truth_effects.json top-level value is not a JSON "
-                               "list (got %s) -- this tool cannot enumerate ground-truth "
+                               f"list (got {type(parsed).__name__}) -- this tool cannot enumerate ground-truth "
                                "effects from it, which is a DIFFERENT, weaker claim than "
                                "'no ground truth effects exist'; treat as unsafe until the "
-                               "file is repaired or an independent source is supplied") % (
-                                   type(parsed).__name__,),
+                               "file is repaired or an independent source is supplied"),
                 })
             else:
                 ground_truth = parsed
@@ -757,9 +754,9 @@ def cmd_resume_check(a):
                 if e.get("id") not in recorded_ids:
                     reasons.append({
                         "class": "unrecorded-external-effect",
-                        "detail": ("effect %s:%s genuinely occurred but is absent from "
+                        "detail": ("effect {}:{} genuinely occurred but is absent from "
                                    "effects_performed -- resume must not risk repeating "
-                                   "it") % (e.get("kind"), e.get("id")),
+                                   "it").format(e.get("kind"), e.get("id")),
                     })
     elif effects_performed:
         reasons.append({
@@ -798,7 +795,7 @@ def cmd_resume_check(a):
             skipped = PHASE_ORDER[i_last + 1:i_cur]
             reasons.append({
                 "class": "inconsistent-transition",
-                "detail": "phase jumped from %s to %s, skipping %s with no verified evidence for those phases" % (
+                "detail": "phase jumped from {} to {}, skipping {} with no verified evidence for those phases".format(
                     last_verified_phase, cur_phase, ", ".join(skipped)),
             })
 
@@ -815,7 +812,7 @@ def cmd_resume_check(a):
     write_report_atomic(a.out, body, SCHEMA_RESUME_CHECK, include_run_meta=True)
 
     if safe:
-        print("handoff: resume-check SAFE %s (handoff_id=%s)" % (a.handoff, doc.get("handoff_id")))
+        print("handoff: resume-check SAFE {} (handoff_id={})".format(a.handoff, doc.get("handoff_id")))
         return EXIT_OK
     print("handoff: resume-check UNSAFE %s -- %d reason(s): %s"
           % (a.handoff, len(reasons), ", ".join(sorted({r["class"] for r in reasons}))), file=sys.stderr)
@@ -876,9 +873,9 @@ def run_determinism_check(argv, timeout_s=120):
             with open(out_i, encoding="utf-8") as fh:
                 runs.append(json.load(fh).get("body_hash"))
     if runs[0] is None or runs[0] != runs[1]:
-        print("handoff: nondeterministic: run1=%s run2=%s" % (runs[0], runs[1]), file=sys.stderr)
+        print(f"handoff: nondeterministic: run1={runs[0]} run2={runs[1]}", file=sys.stderr)
         return 1
-    print("handoff: deterministic (body_hash=%s)" % runs[0])
+    print(f"handoff: deterministic (body_hash={runs[0]})")
     return 0
 
 

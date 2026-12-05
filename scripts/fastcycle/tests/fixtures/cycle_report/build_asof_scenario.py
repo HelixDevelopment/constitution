@@ -138,15 +138,15 @@ for n, hh in (("501", "10"), ("502", "11"), ("503", "12")):
     aid = "ATM-" + n
     HISTORY += [
         (aid, "Opened", "User", "2026-06-10", None, None, "2026-06-10 08:00:00"),
-        (aid, "Completed", "AI", "2026-07-05", None, "qa/t%s/x.log" % n, "2026-07-05 %s:00:00" % hh),
-        (aid, "Reopened", "User", "2026-09-02", "manual-testing-detected", None, "2026-09-02 %s:00:00" % hh),
-        (aid, "Completed", "AI", "2026-09-28", None, "qa/bulk/%s.log" % n, "2026-09-28 %s:00:00" % hh),
+        (aid, "Completed", "AI", "2026-07-05", None, f"qa/t{n}/x.log", f"2026-07-05 {hh}:00:00"),
+        (aid, "Reopened", "User", "2026-09-02", "manual-testing-detected", None, f"2026-09-02 {hh}:00:00"),
+        (aid, "Completed", "AI", "2026-09-28", None, f"qa/bulk/{n}.log", f"2026-09-28 {hh}:00:00"),
     ]
 for n, hh in (("601", "10"), ("602", "11"), ("603", "12")):
     aid = "ATM-" + n
     HISTORY += [
         (aid, "Opened", "User", "2026-06-11", None, None, "2026-06-11 08:00:00"),
-        (aid, "Completed", "AI", "2026-07-20", None, "qa/realbulk/%s.log" % n, "2026-07-20 %s:00:00" % hh),
+        (aid, "Completed", "AI", "2026-07-20", None, f"qa/realbulk/{n}.log", f"2026-07-20 {hh}:00:00"),
     ]
 HISTORY += [
     ("ATM-700", "Opened", "User", "2026-08-01", None, None, "2026-08-01 10:00:00"),
@@ -311,7 +311,7 @@ def matrix_cells():
         return "ATM-%d" % n[0]
 
     def opened(day="2026-03-01", t="08:00:00"):
-        return ("Opened", "User", day, None, None, "%s %s" % (day, t))
+        return ("Opened", "User", day, None, None, f"{day} {t}")
 
     def item(t, rows=None, late=None, commits=None, rounds=None, aid=None):
         return {"atm_id": aid or new_id(), "type": t, "rows": rows or [], "late_rows": late or [],
@@ -331,10 +331,10 @@ def matrix_cells():
                         closure_ev = CLOSURE_ROTATION[(i // 3) % 3]
                         if ev == "closure":
                             rows = [opened(),
-                                    (closure_ev, "AI", on_date, None, "qa/m/%s/x.log" % aid, created)]
+                                    (closure_ev, "AI", on_date, None, f"qa/m/{aid}/x.log", created)]
                         else:
                             rows = [opened(),
-                                    (closure_ev, "AI", "2026-03-15", None, "qa/m/%s/x.log" % aid,
+                                    (closure_ev, "AI", "2026-03-15", None, f"qa/m/{aid}/x.log",
                                      "2026-03-15 10:00:00"),
                                     ("Reopened", "User", on_date, "manual-testing-detected", None, created)]
                         cells.append({"cell_id": "window/%s/%s/%+d/%s/created%+d" % (ev, bound, off, fmt, shift),
@@ -352,10 +352,10 @@ def matrix_cells():
         for off in SECOND_OFFSETS:
             for tz in COMMIT_TZ:
                 aid = new_id()
-                rows = [opened(), ("Fixed", "AI", "2026-04-30", None, "qa/m/%s/x.log" % aid, "2026-04-30 10:00:00")]
-                base = ("fix %s base" % aid, _instant(-36000, "Z"), _instant(-32400, "Z"))
+                rows = [opened(), ("Fixed", "AI", "2026-04-30", None, f"qa/m/{aid}/x.log", "2026-04-30 10:00:00")]
+                base = (f"fix {aid} base", _instant(-36000, "Z"), _instant(-32400, "Z"))
                 varied, other = _instant(off, tz), _instant(-7200, "Z")
-                cell_commit = ("fix %s cell" % aid,) + ((varied, other) if who == "author" else (other, varied))
+                cell_commit = (f"fix {aid} cell",) + ((varied, other) if who == "author" else (other, varied))
                 cells.append({"cell_id": "commit/%s/%+ds/%s" % (who, off, tz), "kind": "commit",
                               "dims": {"who": who, "offset_seconds": off, "tz": tz},
                               "items": [item("Bug", rows, commits=[base, cell_commit], aid=aid)]})
@@ -365,7 +365,7 @@ def matrix_cells():
     for who, off in REVIEW_KINDS:
         for tz in REVIEW_TZ:
             aid = new_id()
-            rows = [opened(), ("Fixed", "AI", "2026-04-30", None, "qa/m/%s/x.log" % aid, "2026-04-30 10:00:00")]
+            rows = [opened(), ("Fixed", "AI", "2026-04-30", None, f"qa/m/{aid}/x.log", "2026-04-30 10:00:00")]
             base = (_instant(-36000, "Z"), _instant(-32400, "Z"), 1)
             if who == "end":
                 cell_round = (_instant(-3600, "Z"), _instant(off, tz), 10)
@@ -373,7 +373,7 @@ def matrix_cells():
                 cell_round = (_instant(off, tz), _instant(-1800, "Z"), 10)
             else:                  # straddles the cutoff
                 cell_round = (_instant(-3600, tz), _instant(3600, tz), 10)
-            cid = "review/%s/%+ds/%s" % (who, off, tz) if off is not None else "review/straddle/%s" % tz
+            cid = "review/%s/%+ds/%s" % (who, off, tz) if off is not None else f"review/straddle/{tz}"
             cells.append({"cell_id": cid, "kind": "review", "dims": {"who": who, "offset_seconds": off, "tz": tz},
                           "items": [item("Task", rows, rounds=[base, cell_round], aid=aid)]})
 
@@ -384,23 +384,23 @@ def matrix_cells():
             # first closure 20 s after Opened, the TERMINAL one days later
             it = item("Feature")
             it["rows"] = [opened("2026-04-25", "10:00:00"),
-                          ("Implemented", "AI", "2026-04-25", None, "qa/m/%s/a.log" % it["atm_id"], "2026-04-25 10:00:20"),
+                          ("Implemented", "AI", "2026-04-25", None, "qa/m/{}/a.log".format(it["atm_id"]), "2026-04-25 10:00:20"),
                           ("Reopened", "User", "2026-04-28", "manual-testing-detected", None, "2026-04-28 10:00:00"),
-                          ("Implemented", "AI", "2026-05-02", None, "qa/m/%s/b.log" % it["atm_id"], "2026-05-02 10:00:00")]
+                          ("Implemented", "AI", "2026-05-02", None, "qa/m/{}/b.log".format(it["atm_id"]), "2026-05-02 10:00:00")]
             items.append(it)
         elif cid == "retro_terminal_is_retro":
             # first closure row written BEFORE Opened (negative gap), the
             # terminal one 30 s after Opened
             it = item("Bug")
             it["rows"] = [opened("2026-04-26", "10:00:00"),
-                          ("Fixed", "AI", "2026-04-22", None, "qa/m/%s/a.log" % it["atm_id"], "2026-04-22 10:00:00"),
-                          ("Fixed", "AI", "2026-04-26", None, "qa/m/%s/b.log" % it["atm_id"], "2026-04-26 10:00:30")]
+                          ("Fixed", "AI", "2026-04-22", None, "qa/m/{}/a.log".format(it["atm_id"]), "2026-04-22 10:00:00"),
+                          ("Fixed", "AI", "2026-04-26", None, "qa/m/{}/b.log".format(it["atm_id"]), "2026-04-26 10:00:30")]
             items.append(it)
         elif cid == "bulk_latest_shared":
             for k in range(3):
                 it = item("Task")
                 it["rows"] = [opened(),
-                              ("Completed", "AI", "2026-04-22", None, "qa/m/%s/x.log" % it["atm_id"], "2026-04-22 1%d:00:00" % k),
+                              ("Completed", "AI", "2026-04-22", None, "qa/m/{}/x.log".format(it["atm_id"]), "2026-04-22 1%d:00:00" % k),
                               ("Completed", "AI", "2026-05-05", None, "qa/m/bulklatest/%d.log" % k, "2026-05-05 1%d:00:00" % k)]
                 items.append(it)
         elif cid == "bulk_first_shared":
@@ -408,12 +408,12 @@ def matrix_cells():
                 it = item("Task")
                 it["rows"] = [opened(),
                               ("Completed", "AI", "2026-04-23", None, "qa/m/bulkfirst/%d.log" % k, "2026-04-23 1%d:00:00" % k),
-                              ("Completed", "AI", "2026-05-06", None, "qa/m/%s/x.log" % it["atm_id"], "2026-05-06 1%d:00:00" % k)]
+                              ("Completed", "AI", "2026-05-06", None, "qa/m/{}/x.log".format(it["atm_id"]), "2026-05-06 1%d:00:00" % k)]
                 items.append(it)
         elif cid == "pop_retro_reopen_only":
             it = item("Bug")
             it["rows"] = [opened("2026-03-10", "10:00:00"),
-                          ("Fixed", "AI", "2026-03-10", None, "qa/m/%s/x.log" % it["atm_id"], "2026-03-10 10:00:20"),
+                          ("Fixed", "AI", "2026-03-10", None, "qa/m/{}/x.log".format(it["atm_id"]), "2026-03-10 10:00:20"),
                           ("Reopened", "User", "2026-05-01", "manual-testing-detected", None, "2026-05-01 10:00:00")]
             items.append(it)
         elif cid == "pop_bulk_reopen_only":
@@ -449,10 +449,10 @@ def matrix_cells():
             # closure row is appended LATE (higher row id) although Y's atm_id
             # sorts lower -- row id, not atm_id, breaks the tie.
             x, y, z = item("Bug"), item("Bug"), item("Bug")
-            x["rows"] = [opened(), ("Fixed", "AI", "2026-05-10", None, "qa/m/%s/x.log" % x["atm_id"], "2026-05-23 12:00:00")]
+            x["rows"] = [opened(), ("Fixed", "AI", "2026-05-10", None, "qa/m/{}/x.log".format(x["atm_id"]), "2026-05-23 12:00:00")]
             y["rows"] = [opened()]
-            y["late_rows"] = [("Fixed", "AI", "2026-05-10", None, "qa/m/%s/x.log" % y["atm_id"], "2026-05-23 11:00:00")]
-            z["rows"] = [opened(), ("Fixed", "AI", "2026-05-10", None, "qa/m/%s/x.log" % z["atm_id"], "2026-05-23 11:00:00")]
+            y["late_rows"] = [("Fixed", "AI", "2026-05-10", None, "qa/m/{}/x.log".format(y["atm_id"]), "2026-05-23 11:00:00")]
+            z["rows"] = [opened(), ("Fixed", "AI", "2026-05-10", None, "qa/m/{}/x.log".format(z["atm_id"]), "2026-05-23 11:00:00")]
             items += [x, y, z]
         elif cid == "needle_seq_vs_created":
             # The derived needle is the as-of-day closure with the highest row
@@ -460,13 +460,13 @@ def matrix_cells():
             # than other as-of-day closures.
             it = item("Feature")
             it["rows"] = [opened()]
-            it["late_rows"] = [("Implemented", "AI", M_AS_OF, None, "qa/m/%s/x.log" % it["atm_id"], "2026-05-17 10:00:00")]
+            it["late_rows"] = [("Implemented", "AI", M_AS_OF, None, "qa/m/{}/x.log".format(it["atm_id"]), "2026-05-17 10:00:00")]
             items.append(it)
         elif cid == "event_noise":
             # In-window rows that are NOT closures (Updated, Obsolete): not a
             # candidate (its only closure predates the window).
             it = item("Task")
-            it["rows"] = [opened(), ("Fixed", "AI", "2026-03-20", None, "qa/m/%s/x.log" % it["atm_id"], "2026-03-20 10:00:00"),
+            it["rows"] = [opened(), ("Fixed", "AI", "2026-03-20", None, "qa/m/{}/x.log".format(it["atm_id"]), "2026-03-20 10:00:00"),
                           ("Updated", "AI", "2026-04-25", None, None, "2026-04-25 10:00:00"),
                           ("Obsolete", "User", "2026-05-01", "duplicate", None, "2026-05-01 10:00:00")]
             items.append(it)
@@ -476,7 +476,7 @@ def matrix_cells():
             for k, closed_at in enumerate(("10:00:00", "10:00:59", "10:01:00", "09:59:59")):
                 it = item("Feature")
                 it["rows"] = [opened("2026-05-11", "10:00:00"),
-                              ("Implemented", "AI", "2026-05-11", None, "qa/m/%s/x.log" % it["atm_id"],
+                              ("Implemented", "AI", "2026-05-11", None, "qa/m/{}/x.log".format(it["atm_id"]),
                                "2026-05-11 " + closed_at)]
                 items.append(it)
         elif cid == "reopen_block_created_axis":
@@ -484,9 +484,9 @@ def matrix_cells():
             # Reopened row's created_at day OUTSIDE the window (written a day
             # late / a day early) -- the reopen numerator's key field.
             a, b = item("Bug"), item("Bug")
-            a["rows"] = [opened(), ("Fixed", "AI", "2026-04-25", None, "qa/m/%s/x.log" % a["atm_id"], "2026-04-25 10:00:00"),
+            a["rows"] = [opened(), ("Fixed", "AI", "2026-04-25", None, "qa/m/{}/x.log".format(a["atm_id"]), "2026-04-25 10:00:00"),
                          ("Reopened", "User", M_AS_OF, "manual-testing-detected", None, "2026-05-21 10:00:00")]
-            b["rows"] = [opened(), ("Fixed", "AI", "2026-04-20", None, "qa/m/%s/x.log" % b["atm_id"], "2026-04-20 09:00:00"),
+            b["rows"] = [opened(), ("Fixed", "AI", "2026-04-20", None, "qa/m/{}/x.log".format(b["atm_id"]), "2026-04-20 09:00:00"),
                          ("Reopened", "User", "2026-04-20", "manual-testing-detected", None, "2026-04-19 10:00:00")]
             items += [a, b]
         elif cid == "dedup_key_by_reason":
@@ -495,7 +495,7 @@ def matrix_cells():
             # in `created_at`, are distinct events; the last row is an exact
             # duplicate of the first Reopened row (removed).
             it = item("Bug")
-            it["rows"] = [opened(), ("Fixed", "AI", "2026-04-24", None, "qa/m/%s/x.log" % it["atm_id"], "2026-04-24 10:00:00"),
+            it["rows"] = [opened(), ("Fixed", "AI", "2026-04-24", None, "qa/m/{}/x.log".format(it["atm_id"]), "2026-04-24 10:00:00"),
                           ("Reopened", "User", "2026-04-26", "manual-testing-detected", None, "2026-04-26 10:00:00"),
                           ("Reopened", "AI", "2026-04-26", "manual-testing-detected", None, "2026-04-26 10:00:00"),
                           ("Reopened", "User", "2026-04-26", "gate-detected", None, "2026-04-26 10:00:00"),

@@ -91,16 +91,16 @@ def main():
     if "--json" in sys.argv:
         print(json.dumps({"occurrences": occ, "per_function": per, "uncategorised": uncat}, indent=1, sort_keys=True))
         return 1 if uncat else 0
-    print("needle: OK (definition line %s; finish_stop_locked calls %s)" % (occ["definition"], per["finish_stop_locked"]["leases_save"]))
+    print("needle: OK (definition line {}; finish_stop_locked calls {})".format(occ["definition"], per["finish_stop_locked"]["leases_save"]))
     print("leases_save token lines: %d = %d call sites + %d definition + %d comment lines"
           % (sum(len(v) for v in occ.values()), len(occ["call"]), len(occ["definition"]), len(occ["comment"])))
     cols = ["leases_save", "delete_set", "replace_set", "add_lease", "remove_lease", "clear_leases", "refresh_lease", "read_only"]
     print("function | " + " | ".join(cols))
     for f in sorted(per, key=lambda x: min(min(v) for v in per[x].values())):
         d = per[f]
-        print("%s | %s" % (f, " | ".join(str(d.get(c, [])) for c in cols)))
+        print("{} | {}".format(f, " | ".join(str(d.get(c, [])) for c in cols)))
     if uncat:
-        print("UNCATEGORISED lease-write or map_values lines: %s" % uncat)
+        print(f"UNCATEGORISED lease-write or map_values lines: {uncat}")
         return 1
     print("closed world: every lease-write and map_values line is categorised")
     return 0

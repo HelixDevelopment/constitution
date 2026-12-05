@@ -218,7 +218,7 @@ unlink unzip watch wget xargs zip zsh
 ASSIGN = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*(\[[^]]*\])?\+?=")
 LOWER_NAME = re.compile(r"^[a-z_][a-z0-9_]*$")
 LABEL = re.compile(r"^(S\d+|V\d+|\d+\.)\s+")
-NEG = re.compile(r"\b(never|no|not|don't|do not|forbidden|refuse[sd]?|without)\b", re.I)
+NEG = re.compile(r"\b(never|no|not|don't|do not|forbidden|refuse[sd]?|without)\b", re.IGNORECASE)
 PROSE_DANGER = re.compile(r"\bgit\b.*(?:"
     r"--force|--force-with-lease|\brebase\b|reset\s+--hard|--no-verify|update\s+[^.]*--recursive|"
     r"clean\s+-[a-z]*f|push\s+--delete|branch\s+-D|checkout\s+-f|--mirror|stash\s+(drop|clear)|"
@@ -693,7 +693,7 @@ def simple(items, env, found, ctx, depth):
                     continue
                 v = expand(tgt[1], env)
                 ok = (t == ">&" and re.fullmatch(r"\d", v)) or v in REDIR_OUT_ALLOW or v.startswith("<(")
-                found.append(("REDIR %s %s" % (t, v), bool(ok)))
+                found.append((f"REDIR {t} {v}", bool(ok)))
             continue
         words.append((t, q))
         k += 1
@@ -722,14 +722,14 @@ def simple(items, env, found, ctx, depth):
     joined = " ".join(xargs)
     if pre:
         if wq or not all((a in PREFIX_ALLOW and w in PREFIX_CMDS) or (a, w) in PREFIX_PAIRS for a in pre):
-            found.append(("PREFIX %s %s" % (" ".join(pre), w), False))
+            found.append(("PREFIX {} {}".format(" ".join(pre), w), False))
             return
     # ---- the command word
     if wq:
         if w == "$@" and ctx.rrun_def:
             found.append(("RRUN-DEF $@", True))
             return
-        found.append(("QUOTED-WORD %s" % w, False))
+        found.append((f"QUOTED-WORD {w}", False))
         return
     if "$" in w or "`" in w or "/" in w or w not in POLICY:
         if w == "$@" and ctx.rrun_def:
@@ -761,7 +761,7 @@ def simple(items, env, found, ctx, depth):
                 set_var(env, name, a.split("=", 1)[1])
             else:
                 env.pop(name, None)
-        found.append(("%s %s" % (w.upper(), joined), okk))
+        found.append((f"{w.upper()} {joined}", okk))
         return
     if w == "for":
         name = args[0] if args else ""
@@ -785,9 +785,9 @@ def simple(items, env, found, ctx, depth):
         if w == "rm":
             found.append(("RM: " + joined, bool(RM_ALLOW.fullmatch(joined))))
         else:
-            found.append(("%s %s" % (w, joined), bool(ARG_RULES_RE[w].fullmatch(joined))))
+            found.append((f"{w} {joined}", bool(ARG_RULES_RE[w].fullmatch(joined))))
         return
-    found.append(("%s %s" % (w, joined), bool(re.fullmatch(rule, joined))))
+    found.append((f"{w} {joined}", bool(re.fullmatch(rule, joined))))
 
 
 def git_shape(args):
@@ -795,7 +795,7 @@ def git_shape(args):
     while a and a[0].startswith("-") and a[0] != "--version":
         if a[0] == "-C" and len(a) > 1:
             if a[1] not in GIT_C_DIRS:
-                return ("<git -C outside the project: %s> %s" % (a[1], " ".join(a[2:])), "")
+                return ("<git -C outside the project: {}> {}".format(a[1], " ".join(a[2:])), "")
             a = a[2:]
             continue
         return ("<global option " + a[0] + "> " + " ".join(a[1:]), "")
@@ -811,7 +811,7 @@ def verdict(shape):
     sub = parts[0] if parts else ""
     if sub == "push":
         refspecs = [x for x in parts[1:] if not x.startswith("-")]
-        if any(x.startswith("+") or x.startswith(":") or x.endswith(":") for x in refspecs):
+        if any(x.startswith(("+", ":")) or x.endswith(":") for x in refspecs):
             return False
     return any(r.fullmatch(shape) for r in GIT_ALLOW_RE)
 

@@ -160,7 +160,7 @@ PROTECTED_PATH_SUFFIXES = (
 
 
 def _die(prefix, msg, code=EXIT_USAGE):
-    sys.stderr.write("gate_runner_shard %s: %s\n" % (prefix, msg))
+    sys.stderr.write(f"gate_runner_shard {prefix}: {msg}\n")
     sys.exit(code)
 
 
@@ -174,15 +174,15 @@ def _is_protected(path):
 
 def _load_manifest(path, cmd):
     if not os.path.isfile(path):
-        _die(cmd, "--manifest file not found: %s" % path)
+        _die(cmd, f"--manifest file not found: {path}")
     try:
         with open(path, "r", encoding="utf-8") as fh:
             manifest = json.load(fh)
     except (OSError, json.JSONDecodeError) as exc:
-        _die(cmd, "cannot parse --manifest %s: %s" % (path, exc))
+        _die(cmd, f"cannot parse --manifest {path}: {exc}")
     gates = manifest.get("gates")
     if not isinstance(gates, list) or not gates:
-        _die(cmd, "%s declares no gates" % path)
+        _die(cmd, f"{path} declares no gates")
     return manifest, gates
 
 
@@ -342,7 +342,7 @@ def cmd_plan(a):
 
 def cmd_run_shard(a):
     if not os.path.isfile(a.shard_file):
-        _die("run-shard", "--shard-file not found: %s" % a.shard_file)
+        _die("run-shard", f"--shard-file not found: {a.shard_file}")
     with open(a.shard_file, "r", encoding="utf-8") as fh:
         shard_doc = json.load(fh)
 
@@ -353,7 +353,7 @@ def cmd_run_shard(a):
         script_path = resolve_script(a.manifest, g["script"])
         if script_path is None:
             errors[name] = "gate script not found (tried manifest-dir-relative and " \
-                            "sibling _shared/gates/-relative resolution): %s" % g["script"]
+                            "sibling _shared/gates/-relative resolution): {}".format(g["script"])
             continue
         cmd = ["sh", script_path] + [str(x) for x in g.get("args", [])]
         # T085 Round 5 (R4-I2): via the shared reaped runner -- the
@@ -364,9 +364,9 @@ def cmd_run_shard(a):
         # isolation (the pre-fix state here) cannot provide that.
         result = fc_common.run_gate_reaped(cmd, timeout_s=GATE_TIMEOUT_SECONDS, text=False)
         if result.timed_out:
-            errors[name] = "gate run timed out after %ss" % GATE_TIMEOUT_SECONDS
+            errors[name] = f"gate run timed out after {GATE_TIMEOUT_SECONDS}s"
         elif result.error is not None:
-            errors[name] = "gate run failed: %s" % result.error
+            errors[name] = f"gate run failed: {result.error}"
         else:
             verdicts[name] = "PASS" if result.returncode == 0 else "FAIL"
 
@@ -385,7 +385,7 @@ def cmd_run_shard(a):
 def cmd_finalize(a):
     plan_path = os.path.join(a.result_dir, "plan.json")
     if not os.path.isfile(plan_path):
-        _die("finalize", "no plan.json under --result-dir %s" % a.result_dir)
+        _die("finalize", f"no plan.json under --result-dir {a.result_dir}")
     with open(plan_path, "r", encoding="utf-8") as fh:
         plan_doc = json.load(fh)
 
@@ -408,17 +408,17 @@ def cmd_finalize(a):
     if missing:
         sys.stderr.write(
             "gate_runner_shard finalize: the run could not complete -- the "
-            "following gate(s) never produced a verdict: %s\n" % ", ".join(missing)
+            "following gate(s) never produced a verdict: {}\n".format(", ".join(missing))
         )
         return EXIT_USAGE
 
     for s in shard_summaries:
         print(json.dumps(s, sort_keys=True))
 
-    lines = sorted("%s:%s" % (n, v) for n, v in verdict_set.items())
+    lines = sorted(f"{n}:{v}" for n, v in verdict_set.items())
     canonical = "\n".join(lines)
     digest = hashlib.sha256(canonical.encode("utf-8")).hexdigest()
-    print("VERDICT-SET %s %s" % (digest, " ".join(lines)))
+    print("VERDICT-SET {} {}".format(digest, " ".join(lines)))
     return EXIT_OK
 
 

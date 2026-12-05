@@ -175,7 +175,7 @@ def safe_str(exc):
     try:
         return str(exc)
     except Exception:
-        return "<%s: str() raised>" % type(exc).__name__
+        return f"<{type(exc).__name__}: str() raised>"
 
 
 def scan_argv_for_out(argv, flag="--out"):
@@ -405,10 +405,9 @@ def run_cli_main(main_fn, argv):
             # future code path might someday raise.
             rc = 2
     except Exception as exc:
-        diag("%s: an uncaught %s escaped the top-level dispatch entirely: %s -- this is a genuinely "
+        diag("{}: an uncaught {} escaped the top-level dispatch entirely: {} -- this is a genuinely "
              "unanticipated case no individual tool-level fix enumerated; treat as "
-             "unsafe/unverified until independently, manually re-verified"
-             % (os.path.basename(sys.argv[0]) if sys.argv else "fastcycle", type(exc).__name__, safe_str(exc)),
+             "unsafe/unverified until independently, manually re-verified".format(os.path.basename(sys.argv[0]) if sys.argv else "fastcycle", type(exc).__name__, safe_str(exc)),
              file=sys.stderr)
         rc = 2
     if rc is None:

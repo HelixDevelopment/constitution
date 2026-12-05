@@ -774,12 +774,11 @@ def parse_register_counts(text):
         value = cells[2].strip().strip("*").strip()
         if label not in CLASS_MEMBERS and label != _COUNTS_LABEL_TOTAL:
             problems.append({"code": "counts_row_malformed", "line_no": line_no, "line": line,
-                             "reason": "label %r is not exactly one of %s or %s"
-                                       % (label, "/".join(CLASS_MEMBERS), _COUNTS_LABEL_TOTAL)})
+                             "reason": "label {!r} is not exactly one of {} or {}".format(label, "/".join(CLASS_MEMBERS), _COUNTS_LABEL_TOTAL)})
             continue
         if not value.isdigit():
             problems.append({"code": "counts_row_malformed", "line_no": line_no, "line": line,
-                             "reason": "Rows cell %r is not a plain integer" % value})
+                             "reason": f"Rows cell {value!r} is not a plain integer"})
             continue
         if label in seen:
             problems.append({"code": "counts_class_duplicate", "class": label})
@@ -878,7 +877,7 @@ def check_causes(rows, counts, post_a11, operator_causes):
     # (g) the six operator-listed causes must all be present ("configured list", PARTIAL, opt-in)
     if operator_causes:
         origins_seen = " ".join(row["origin"] for row in rows)
-        missing = [tok for tok in operator_causes if not re.search(r"\b%s\b" % re.escape(tok), origins_seen)]
+        missing = [tok for tok in operator_causes if not re.search(rf"\b{re.escape(tok)}\b", origins_seen)]
         if missing:
             violations.append({"code": "operator_causes_missing", "tokens": sorted(missing)})
 
@@ -893,30 +892,30 @@ def _violation_stderr_line(v):
         return "malformed row (expected %d '|'-separated parts, found %d): %s" % (
             _ROW_PARTS, v["parts"], who)
     if code == "no_class":
-        return "no class: %s" % v["row"]
+        return "no class: {}".format(v["row"])
     if code == "orphan_cause":
-        return "orphan cause (no task in 'Removed / measured by'): %s" % v["row"]
+        return "orphan cause (no task in 'Removed / measured by'): {}".format(v["row"])
     if code == "undetermined_no_settling":
-        return "UNDETERMINED row has no settling_evidence: %s" % v["row"]
+        return "UNDETERMINED row has no settling_evidence: {}".format(v["row"])
     if code == "measured_share_missing":
-        return "CONFIRMED row has no measured_share after --post-a11: %s" % v["row"]
+        return "CONFIRMED row has no measured_share after --post-a11: {}".format(v["row"])
     if code == "count_mismatch":
         return "%s:stated=%d,actual=%d" % (v["class"], v["stated"], v["actual"])
     if code == "operator_causes_missing":
-        return "operator-listed cause(s) not found in any row's Origin cell: %s" % ",".join(v["tokens"])
+        return "operator-listed cause(s) not found in any row's Origin cell: {}".format(",".join(v["tokens"]))
     if code == "duplicate_row_id":
-        return "duplicate RC id in §2.1: %s" % v["row"]
+        return "duplicate RC id in §2.1: {}".format(v["row"])
     if code == "count_ids_mismatch":
-        return "§2.2 %s row ids differ from §2.1: listed but not %s %s; %s but not listed %s" % (
+        return "§2.2 {} row ids differ from §2.1: listed but not {} {}; {} but not listed {}".format(
             v["class"], v["class"], v["listed_not_in_class"], v["class"], v["in_class_not_listed"])
     if code == "counts_table_missing":
-        return "§2.2 register-counts table missing (%s)" % v["reason"]
+        return "§2.2 register-counts table missing ({})".format(v["reason"])
     if code == "counts_row_malformed":
         return "§2.2 counts row malformed, line %d (%s): %s" % (v["line_no"], v["reason"], v["line"])
     if code == "counts_class_duplicate":
-        return "§2.2 counts table has more than one row for %s" % v["class"]
+        return "§2.2 counts table has more than one row for {}".format(v["class"])
     if code == "counts_class_missing":
-        return "§2.2 counts table has no row for %s" % v["class"]
+        return "§2.2 counts table has no row for {}".format(v["class"])
     if code == "counts_total_missing":
         return "§2.2 counts table has no Total row"
     return str(v)  # pragma: no cover - defensive, every emitted code is one of the above
@@ -952,19 +951,19 @@ def self_check():
     rows, malformed = parse_register_rows(_SELF_CHECK_DOC)
     if malformed:
         return ("self-check FAILED: the synthetic control-needle fixture itself produced "
-                 "unexpected malformed_row finding(s) -- it must parse cleanly: %r" % malformed)
+                 f"unexpected malformed_row finding(s) -- it must parse cleanly: {malformed!r}")
     by_id = {r["id"]: r for r in rows}
     good = by_id.get("RC-NEEDLE-GOOD")
     bad = by_id.get("RC-NEEDLE-BAD")
     if good is None or bad is None:
         return "self-check FAILED: could not even parse the synthetic control-needle rows (%d rows found, expected 2)" % len(rows)
     if bad["last"]:
-        return "self-check FAILED: the synthetic control-needle parser did not read RC-NEEDLE-BAD's last cell as blank (got %r)" % bad["last"]
+        return "self-check FAILED: the synthetic control-needle parser did not read RC-NEEDLE-BAD's last cell as blank (got {!r})".format(bad["last"])
     if not good["last"]:
         return "self-check FAILED: the synthetic control-needle parser wrongly read RC-NEEDLE-GOOD's last cell as blank"
     counts = parse_register_counts(_SELF_CHECK_DOC)
     if counts["problems"]:
-        return "self-check FAILED: the synthetic §2.2 table did not read cleanly: %r" % counts["problems"]
+        return "self-check FAILED: the synthetic §2.2 table did not read cleanly: {!r}".format(counts["problems"])
     _, violations = check_causes(rows, counts, post_a11=False, operator_causes=None)
     bad_flagged = any(v["code"] == "orphan_cause" and v["row"] == "RC-NEEDLE-BAD" for v in violations)
     good_flagged = any(v["code"] == "orphan_cause" and v["row"] == "RC-NEEDLE-GOOD" for v in violations)
@@ -973,7 +972,7 @@ def self_check():
     if good_flagged:
         return "self-check FAILED: known-non-orphan RC-NEEDLE-GOOD was WRONGLY flagged as orphan_cause (false positive, constitution 11.4.201(1))"
     if any(v["code"].startswith("count") for v in violations):
-        return "self-check FAILED: the consistent synthetic §2.2 table was flagged: %r" % violations
+        return f"self-check FAILED: the consistent synthetic §2.2 table was flagged: {violations!r}"
     # R8 F6 needles: the §2.2 count check must be able to fail. A wrong class count, a wrong Total
     # and a label that is not exactly upper-case must each be reported, never skipped.
     for label, old, new, code in (
@@ -984,7 +983,7 @@ def self_check():
         c = parse_register_counts(doc)
         _, v2 = check_causes(rows, c, post_a11=False, operator_causes=None)
         if not any(v["code"] == code for v in c["problems"] + v2):
-            return "self-check FAILED: a %s in §2.2 was NOT reported as %s" % (label, code)
+            return f"self-check FAILED: a {label} in §2.2 was NOT reported as {code}"
     return None
 
 
@@ -998,13 +997,13 @@ def _read_doc(path, flag="--doc"):
         with open(path, encoding="utf-8") as fh:
             return fh.read(), None
     except (OSError, UnicodeDecodeError) as exc:
-        return None, "cannot read %s %s: %s" % (flag, path, exc)
+        return None, f"cannot read {flag} {path}: {exc}"
 
 
 def cmd_causes(a):
     self_check_err = self_check()
     if self_check_err:
-        print("plan_struct_check: %s" % self_check_err, file=sys.stderr)
+        print(f"plan_struct_check: {self_check_err}", file=sys.stderr)
         return 3
 
     operator_causes = None
@@ -1013,13 +1012,13 @@ def cmd_causes(a):
 
     text, err = _read_doc(a.doc, "--doc")
     if err:
-        print("plan_struct_check: BLIND -- %s" % err, file=sys.stderr)
+        print(f"plan_struct_check: BLIND -- {err}", file=sys.stderr)
         return 4
 
     rows, malformed = parse_register_rows(text)
     if not rows and not malformed:
-        print("plan_struct_check: BLIND -- --doc %s has zero parseable '| RC-' register rows "
-              "(no honest register to check)" % a.doc, file=sys.stderr)
+        print(f"plan_struct_check: BLIND -- --doc {a.doc} has zero parseable '| RC-' register rows "
+              "(no honest register to check)", file=sys.stderr)
         return 4
 
     counts = parse_register_counts(text)
@@ -1029,7 +1028,7 @@ def cmd_causes(a):
     violations = malformed + counts["problems"] + violations
 
     for v in violations:
-        print("plan_struct_check: %s" % _violation_stderr_line(v), file=sys.stderr)
+        print(f"plan_struct_check: {_violation_stderr_line(v)}", file=sys.stderr)
 
     body = {
         "doc": a.doc,
@@ -1284,7 +1283,7 @@ def extract_cm_tokens(text):
 
 
 def _bare_anchor_num(anchor):
-    return anchor[len("11.4."):] if anchor.startswith("11.4.") else anchor
+    return anchor.removeprefix("11.4.")
 
 
 def _full_anchor(anchor):
@@ -1330,7 +1329,7 @@ def run_gate_ledger(gate_ledger_path, impl_dir, deferrals_tsv, corpus_files):
     try:
         proc = subprocess.run(cmd, capture_output=True, text=True, timeout=180)
     except (OSError, subprocess.SubprocessError) as exc:
-        return None, "cannot run gate_ledger.sh generate: %s: %s" % (type(exc).__name__, exc)
+        return None, f"cannot run gate_ledger.sh generate: {type(exc).__name__}: {exc}"
     if proc.returncode != 0:
         return None, "gate_ledger.sh generate exited %d (BLIND) -- stderr: %s" % (
             proc.returncode, proc.stderr.strip())
@@ -1352,7 +1351,7 @@ def run_propagation_gate(wrapper_path, consumer_root):
         proc = subprocess.run(["bash", wrapper_path, "--root", consumer_root, "--quiet"],
                                capture_output=True, text=True, timeout=180)
     except (OSError, subprocess.SubprocessError) as exc:
-        return None, "cannot run %s: %s: %s" % (wrapper_path, type(exc).__name__, exc)
+        return None, f"cannot run {wrapper_path}: {type(exc).__name__}: {exc}"
     return proc.returncode, None
 
 
@@ -1459,40 +1458,39 @@ def self_check_landing():
     bold_form_blocks = blocks.get("904")
     if not prefix_decoy_blocks or len(prefix_decoy_blocks) != 1:
         return ("self-check FAILED: landing anchor-block extractor did not find exactly one "
-                 "block for the numeric-prefix decoy anchor 90 (got %r) -- a digit-run "
-                 "prefix-match bug would either merge it into 900 or drop it entirely"
-                 % blocks.get("90"))
+                 "block for the numeric-prefix decoy anchor 90 (got {!r}) -- a digit-run "
+                 "prefix-match bug would either merge it into 900 or drop it entirely".format(blocks.get("90")))
     if not needle_blocks or len(needle_blocks) != 1:
         return ("self-check FAILED: landing anchor-block extractor did not find exactly one "
-                 "block for the synthetic needle anchor 900 (got %r) -- the embedded citation-"
+                 "block for the synthetic needle anchor 900 (got {!r}) -- the embedded citation-"
                  "bullet and sub-clause-heading DECOYS may have wrongly split anchor 900's own "
-                 "block (B1, constitution 11.4.201(7)(a))" % blocks.get("900"))
+                 "block (B1, constitution 11.4.201(7)(a))".format(blocks.get("900")))
     if not sibling_blocks or len(sibling_blocks) != 1:
         return ("self-check FAILED: landing anchor-block extractor did not find exactly one "
-                 "block for the synthetic sibling anchor 901 (got %r) -- the mid-body citation "
+                 "block for the synthetic sibling anchor 901 (got {!r}) -- the mid-body citation "
                  "bullet naming 901 from inside anchor 900's own block may have been wrongly "
                  "treated as anchor 901's real block-start (B1, constitution 11.4.201(7)(a)), or "
                  "(NB1, review round 3) its own dotted child 901.A may have been wrongly merged "
-                 "into this same key" % blocks.get("901"))
+                 "into this same key".format(blocks.get("901")))
     if not dotted_blocks or len(dotted_blocks) != 1:
         return ("self-check FAILED (NB1, review round 3): landing anchor-block extractor did "
-                 "not find exactly one block for the DOTTED sub-anchor 901.A (got %r) -- a "
+                 "not find exactly one block for the DOTTED sub-anchor 901.A (got {!r}) -- a "
                  "dotted anchor's own capture group must include its full suffix, never "
-                 "truncate to the bare parent number" % blocks.get("901.A"))
+                 "truncate to the bare parent number".format(blocks.get("901.A")))
     if not h3_boundary_blocks or len(h3_boundary_blocks) != 1:
         return ("self-check FAILED (NB2, review round 3): landing anchor-block extractor did "
                  "not find exactly one block for the H3-non-anchor-boundary needle anchor 902 "
-                 "(got %r)" % blocks.get("902"))
+                 "(got {!r})".format(blocks.get("902")))
     if not toplevel_boundary_blocks or len(toplevel_boundary_blocks) != 1:
         return ("self-check FAILED (NB2, review round 3): landing anchor-block extractor did "
                  "not find exactly one block for the top-level-section-boundary needle anchor "
-                 "903 (got %r)" % blocks.get("903"))
+                 "903 (got {!r})".format(blocks.get("903")))
     if not bold_form_blocks or len(bold_form_blocks) != 1:
         return ("self-check FAILED (NI3(a), review round 3): landing anchor-block extractor "
                  "did not find exactly one block for the GENUINE bold-paragraph-form needle "
-                 "anchor 904 (got %r) -- every OTHER needle in this fixture exercises the H3 "
+                 "anchor 904 (got {!r}) -- every OTHER needle in this fixture exercises the H3 "
                  "form only; this needle proves the bold-form alternative of "
-                 "_ANCHOR_BLOCK_START_RE is itself genuinely recognised" % blocks.get("904"))
+                 "_ANCHOR_BLOCK_START_RE is itself genuinely recognised".format(blocks.get("904")))
     if "CM-SELFCHECK-LANDING-NEEDLE" not in extract_cm_tokens(needle_blocks[0]):
         return ("self-check FAILED: landing CM-token extractor did not find the known-present "
                  "needle token inside the synthetic anchor 900's own block")
@@ -1553,21 +1551,19 @@ def self_check_landing():
             or "CM-SELFCHECK-H3-SUBCLAUSE-NEEDLE" not in extract_cm_tokens(subclause_parent[0])):
         return ("self-check FAILED (M-R4-2, fix round 4): an H3-form sub-clause heading "
                 "'### §11.4.905(I) — ...' was treated as a new block-start or a block boundary "
-                "(got %r) -- its content must stay inside parent anchor 905's single block"
-                % subclause_parent)
+                f"(got {subclause_parent!r}) -- its content must stay inside parent anchor 905's single block")
     if (not letter_blocks or len(letter_blocks) != 1
             or "CM-SELFCHECK-LETTER-SUFFIX-NEEDLE" not in extract_cm_tokens(letter_blocks[0])
             or "CM-SELFCHECK-LETTER-SUFFIX-NEEDLE" in extract_cm_tokens(subclause_parent[0])):
         return ("self-check FAILED (M-R4-2, fix round 4): a letter-suffixed heading "
-                "'### §11.4.905A' was not keyed as its own distinct anchor '905A' (got %r)"
-                % letter_blocks)
+                f"'### §11.4.905A' was not keyed as its own distinct anchor '905A' (got {letter_blocks!r})")
     return None
 
 
 def cmd_landing(a):
     self_check_err = self_check_landing()
     if self_check_err:
-        print("plan_struct_check: %s" % self_check_err, file=sys.stderr)
+        print(f"plan_struct_check: {self_check_err}", file=sys.stderr)
         return 3
 
     anchors = [t.strip() for t in a.anchors.split(",") if t.strip()]
@@ -1580,19 +1576,19 @@ def cmd_landing(a):
     corpus_path = os.path.join(constitution_dir, "Constitution.md")
     text, err = _read_doc(corpus_path)
     if err:
-        print("plan_struct_check: BLIND -- %s" % err, file=sys.stderr)
+        print(f"plan_struct_check: BLIND -- {err}", file=sys.stderr)
         return 4
 
     blocks = parse_anchor_blocks(text)
     if not blocks:
-        print("plan_struct_check: BLIND -- %s has zero parseable anchor blocks (no honest "
-              "corpus to check)" % corpus_path, file=sys.stderr)
+        print(f"plan_struct_check: BLIND -- {corpus_path} has zero parseable anchor blocks (no honest "
+              "corpus to check)", file=sys.stderr)
         return 4
 
     gate_ledger_path = os.path.join(constitution_dir, "scripts", "gates", "gate_ledger.sh")
     if not os.path.isfile(gate_ledger_path):
-        print("plan_struct_check: BLIND -- gate_ledger.sh not found at %s (the existing "
-              "§11.4.227(A) mechanism this check invokes, never reimplements)" % gate_ledger_path,
+        print(f"plan_struct_check: BLIND -- gate_ledger.sh not found at {gate_ledger_path} (the existing "
+              "§11.4.227(A) mechanism this check invokes, never reimplements)",
               file=sys.stderr)
         return 4
     impl_dir = os.path.join(constitution_dir, "scripts")
@@ -1600,7 +1596,7 @@ def cmd_landing(a):
 
     ledger, ledger_err = run_gate_ledger(gate_ledger_path, impl_dir, deferrals_tsv, [corpus_path])
     if ledger_err:
-        print("plan_struct_check: BLIND -- %s" % ledger_err, file=sys.stderr)
+        print(f"plan_struct_check: BLIND -- {ledger_err}", file=sys.stderr)
         return 4
 
     anchors_pack = os.path.join(constitution_dir, "scripts", "gates", "covenant_propagation_anchors.tsv")
@@ -1674,7 +1670,7 @@ def cmd_landing(a):
                                 "propagation": prop_result})
 
     for v in violations:
-        print("plan_struct_check: landing: %s" % v, file=sys.stderr)
+        print(f"plan_struct_check: landing: {v}", file=sys.stderr)
 
     body = {
         "constitution": a.constitution,
@@ -1814,7 +1810,7 @@ _BLOCKQUOTE_RE = re.compile(r"^ {0,3}>")
 def _dequote(line):
     """Removes ONE blockquote level (`>` plus one optional following space) from `line`."""
     s = line.lstrip()[1:]
-    return s[1:] if s.startswith(" ") else s
+    return s.removeprefix(" ")
 
 
 def _parse_units(lines):
@@ -2154,7 +2150,7 @@ def self_check_rule_diff():
     if classify_diff(before, after_ws) != "STRUCTURAL":
         return ("self-check FAILED: rule-diff classifier did not classify a pure "
                  "trailing-whitespace reflow (no wording changed) as STRUCTURAL (I3, review "
-                 "round 1) -- got %r" % classify_diff(before, after_ws))
+                 f"round 1) -- got {classify_diff(before, after_ws)!r}")
     if classify_diff(before, before) != "UNCHANGED":
         return ("self-check FAILED: rule-diff classifier wrongly classified an identical "
                  "before/after pair as changed (false positive, constitution 11.4.201(1))")
@@ -2174,9 +2170,8 @@ def self_check_rule_diff():
     if classify_diff(wrap_before, wrap_notinsert) != "SUBSTANTIVE":
         return ("self-check FAILED (NI2, review round 3): rule-diff classifier did not classify "
                  "a single 'NOT' line inserted BETWEEN the two existing lines of a hard-wrapped "
-                 "sentence (inverting its meaning) as SUBSTANTIVE -- got %r (a false-negative "
-                 "ADDITIVE here would mean a meaning-inverting rule change goes undetected)"
-                 % classify_diff(wrap_before, wrap_notinsert))
+                 f"sentence (inverting its meaning) as SUBSTANTIVE -- got {classify_diff(wrap_before, wrap_notinsert)!r} (a false-negative "
+                 "ADDITIVE here would mean a meaning-inverting rule change goes undetected)")
 
     # NI2 needle (ii): the SAME paragraph purely re-wrapped -- identical words, a different
     # line-break point, nothing else changed -- must be STRUCTURAL, never a false-positive
@@ -2189,8 +2184,8 @@ def self_check_rule_diff():
     if classify_diff(wrap_before, wrap_rewrapped) != "STRUCTURAL":
         return ("self-check FAILED (NI2, review round 3): rule-diff classifier did not classify "
                  "a pure paragraph RE-WRAP (identical words, different line-break point) as "
-                 "STRUCTURAL -- got %r (a false-positive SUBSTANTIVE here would flag ordinary "
-                 "reflow as a rule-substance change)" % classify_diff(wrap_before, wrap_rewrapped))
+                 f"STRUCTURAL -- got {classify_diff(wrap_before, wrap_rewrapped)!r} (a false-positive SUBSTANTIVE here would flag ordinary "
+                 "reflow as a rule-substance change)")
 
     # NI2 needle (iii), bonus (same defect class): a blank line REMOVED between two otherwise-
     # unchanged paragraphs (merging them, no wording changed) must ALSO be STRUCTURAL.
@@ -2209,8 +2204,7 @@ def self_check_rule_diff():
     if classify_diff(boundary_before, boundary_merged) != "STRUCTURAL":
         return ("self-check FAILED (NI2, review round 3): rule-diff classifier did not classify "
                  "a blank line REMOVED between two otherwise-unchanged paragraphs (a "
-                 "paragraph-boundary reflow, no wording changed) as STRUCTURAL -- got %r"
-                 % classify_diff(boundary_before, boundary_merged))
+                 f"paragraph-boundary reflow, no wording changed) as STRUCTURAL -- got {classify_diff(boundary_before, boundary_merged)!r}")
 
     # FIX ROUND 4 needles -- the independent review round 4's OWN exact repro shapes. I-R4-2: a
     # real structural edit that ALSO involves whitespace must NOT be absorbed as STRUCTURAL.
@@ -2239,8 +2233,8 @@ def self_check_rule_diff():
     for finding, what, nb, na, want in r4_needles:
         got = classify_diff(nb, na)
         if got != want:
-            return ("self-check FAILED (%s, fix round 4): rule-diff classifier classified %s "
-                    "as %r, expected %r" % (finding, what, got, want))
+            return (f"self-check FAILED ({finding}, fix round 4): rule-diff classifier classified {what} "
+                    f"as {got!r}, expected {want!r}")
 
     # FIX ROUND 5 needles. I-R5-1 (end-to-end through parse_anchor_blocks(), so BOTH halves of
     # the fix are exercised): a new anchor inserted between an existing anchor's text and its own
@@ -2257,7 +2251,7 @@ def self_check_rule_diff():
     if got != "UNCHANGED":
         return ("self-check FAILED (I-R5-1, fix round 5): an anchor whose trailing '---' "
                 "separator moved into a newly-inserted following anchor (its own text byte-"
-                "unchanged) classified %r, expected 'UNCHANGED'" % got)
+                f"unchanged) classified {got!r}, expected 'UNCHANGED'")
     head5 = "### §11.4.908 -- rule-diff self-check fix-round-5 needle anchor (synthetic)\n\n"
     r5_needles = (
         ("I-R5-1", "removing a mid-body thematic break between two unchanged paragraphs",
@@ -2288,8 +2282,8 @@ def self_check_rule_diff():
     for finding, what, nb, na, want in r5_needles:
         got = classify_diff(nb, na)
         if got != want:
-            return ("self-check FAILED (%s, fix round 5): rule-diff classifier classified %s "
-                    "as %r, expected %r" % (finding, what, got, want))
+            return (f"self-check FAILED ({finding}, fix round 5): rule-diff classifier classified {what} "
+                    f"as {got!r}, expected {want!r}")
     return None
 
 
@@ -2339,14 +2333,14 @@ def _pair_occurrences(b_list, a_list):
 def cmd_rule_diff(a):
     self_check_err = self_check_rule_diff()
     if self_check_err:
-        print("plan_struct_check: %s" % self_check_err, file=sys.stderr)
+        print(f"plan_struct_check: {self_check_err}", file=sys.stderr)
         return 3
 
     constitution_dir = a.constitution.rstrip("/") or "/"
     corpus_path = os.path.join(constitution_dir, "Constitution.md")
     after_text, after_err = _read_doc(corpus_path)
     if after_err:
-        print("plan_struct_check: BLIND -- %s" % after_err, file=sys.stderr)
+        print(f"plan_struct_check: BLIND -- {after_err}", file=sys.stderr)
         return 4
 
     try:
@@ -2356,10 +2350,10 @@ def cmd_rule_diff(a):
         # to `constitution_dir` being a sub-directory of the repository `git -C` actually
         # resolves to, rather than assuming it is always the repo's own top level.
         proc = subprocess.run(
-            ["git", "-C", constitution_dir, "show", "%s:./Constitution.md" % a.base],
+            ["git", "-C", constitution_dir, "show", f"{a.base}:./Constitution.md"],
             capture_output=True, text=True, timeout=60)
     except (OSError, subprocess.SubprocessError) as exc:
-        print("plan_struct_check: BLIND -- cannot run git show: %s: %s" % (type(exc).__name__, exc),
+        print(f"plan_struct_check: BLIND -- cannot run git show: {type(exc).__name__}: {exc}",
               file=sys.stderr)
         return 4
     if proc.returncode != 0:
@@ -2371,8 +2365,8 @@ def cmd_rule_diff(a):
     before_blocks = parse_anchor_blocks(before_text)
     after_blocks = parse_anchor_blocks(after_text)
     if not before_blocks and not after_blocks:
-        print("plan_struct_check: BLIND -- zero parseable anchor blocks in both --base %s and "
-              "the current %s (no honest corpus to diff)" % (a.base, corpus_path), file=sys.stderr)
+        print(f"plan_struct_check: BLIND -- zero parseable anchor blocks in both --base {a.base} and "
+              f"the current {corpus_path} (no honest corpus to diff)", file=sys.stderr)
         return 4
 
     # I4 remediation (independent review round 1): SC-C-005 requires exemption to be backed by "a
@@ -2387,18 +2381,17 @@ def cmd_rule_diff(a):
             if not tok:
                 continue
             if "=" not in tok:
-                print("plan_struct_check: usage error -- --operator-decisions entry %r is not "
+                print(f"plan_struct_check: usage error -- --operator-decisions entry {tok!r} is not "
                       "in '<anchor>=<decision-record-reference>' form (SC-C-005 requires a "
-                      "referenced operator decision record, never a bare anchor number)" % tok,
+                      "referenced operator decision record, never a bare anchor number)",
                       file=sys.stderr)
                 return 2
             anchor_part, _, ref_part = tok.partition("=")
             anchor_part = anchor_part.strip()
             ref_part = ref_part.strip()
             if not anchor_part or not ref_part:
-                print("plan_struct_check: usage error -- --operator-decisions entry %r must "
-                      "name both a non-empty anchor and a non-empty decision-record reference"
-                      % tok, file=sys.stderr)
+                print(f"plan_struct_check: usage error -- --operator-decisions entry {tok!r} must "
+                      "name both a non-empty anchor and a non-empty decision-record reference", file=sys.stderr)
                 return 2
             operator_decisions[_bare_anchor_num(anchor_part)] = ref_part
 
@@ -2489,7 +2482,7 @@ def cmd_rule_diff(a):
             violations.append({"code": "anchor_removed", "anchor": full})
 
     for v in violations:
-        print("plan_struct_check: rule-diff: %s" % v, file=sys.stderr)
+        print(f"plan_struct_check: rule-diff: {v}", file=sys.stderr)
 
     body = {
         "constitution": a.constitution,
@@ -2816,7 +2809,7 @@ def self_check_research():
     expected_dec_ids = {"DEC-NEEDLE-CITED", "DEC-NEEDLE-UNCITED", "DEC-NEEDLE-SELFREF"}
     if set(decisions) != expected_dec_ids:
         return ("self-check FAILED: decision-log parser did not find exactly the 3 synthetic "
-                 "control-needle entries (got %r)" % sorted(decisions))
+                 f"control-needle entries (got {sorted(decisions)!r})")
     if not is_cited(decisions["DEC-NEEDLE-CITED"], dec_id="DEC-NEEDLE-CITED"):
         return ("self-check FAILED: known-cited synthetic Source line was WRONGLY classified as "
                  "uncited")
@@ -2870,8 +2863,8 @@ def self_check_research():
                 # exercises the digit-shape floor rule rather than the ordinary filler-word check).
                 "hi", "go"):
         if is_cited(bad):
-            return ("self-check FAILED: known-uncited placeholder variant %r was WRONGLY "
-                     "classified as cited (false negative, constitution 11.4.201(1))" % bad)
+            return (f"self-check FAILED: known-uncited placeholder variant {bad!r} was WRONGLY "
+                     "classified as cited (false negative, constitution 11.4.201(1))")
     # ... and the positive control: a real internal-governance-style citation (the SAME shape as
     # DEC-38's own real Source text, this module's long-standing example) must still be
     # recognised as genuinely cited -- proving the expanded vocabulary does not over-reject.
@@ -2898,9 +2891,9 @@ def self_check_research():
             # merely an all-lowercase special case.
             "vide DEC-01", "qv DEC-01", "see Dec-01"):
         if is_cited(bad_circular, dec_id="DEC-01"):
-            return ("self-check FAILED: %r on DEC-01's own Source field (a circular "
+            return (f"self-check FAILED: {bad_circular!r} on DEC-01's own Source field (a circular "
                      "self-reference) was WRONGLY classified as cited (false negative, "
-                     "constitution 11.4.201(1))" % bad_circular)
+                     "constitution 11.4.201(1))")
     # ... and its own positive control (review round 3, I-1): a field citing its own id ALONGSIDE
     # genuine additional content must still be recognised as genuinely cited -- proving the
     # circular-self-reference detection does not over-reject a real citation merely because it
@@ -2923,11 +2916,11 @@ def self_check_research():
     # needle.
     for letter, compound in (("T", "see-T"), ("B", "see-B"), ("D", "see-D")):
         if is_cited(compound):
-            return ("self-check FAILED: %r (an all-filler hyphenated compound pairing the "
-                     "already-proven filler word 'see' with the letter %r) was WRONGLY classified "
-                     "as cited -- this is the individual load-bearing needle for %r in "
+            return (f"self-check FAILED: {compound!r} (an all-filler hyphenated compound pairing the "
+                     f"already-proven filler word 'see' with the letter {letter!r}) was WRONGLY classified "
+                     f"as cited -- this is the individual load-bearing needle for {letter!r} in "
                      "`_FILLER_WORDS` (fix round 4, Minor-1, false negative, constitution "
-                     "11.4.201(1))" % (compound, letter, letter))
+                     "11.4.201(1))")
 
     # FIX ROUND 4 (IMP-3, item 4): the raised, digit-shaped 2-character floor must NOT over-reject
     # a genuinely short-but-valid reference -- "R1" (the reviewer's own exact reproduction, a
@@ -2949,10 +2942,10 @@ def self_check_research():
     # exact reproductions) must all still be recognised as genuinely cited.
     for good_section_ref in ("per §3", "ref §2", "see §4"):
         if not is_cited(good_section_ref):
-            return ("self-check FAILED: %r -- a genuine short section/paragraph-reference citation "
+            return (f"self-check FAILED: {good_section_ref!r} -- a genuine short section/paragraph-reference citation "
                      "-- was WRONGLY classified as uncited (fix round 4, Minor-6 positive control, "
                      "false positive over-rejection, a regression the round-3 REF/PER filler-word "
-                     "additions introduced)" % good_section_ref)
+                     "additions introduced)")
 
     # FIX (T179 fix-loop, IMPORTANT-2, review round 5): a BARE section/paragraph mark with NOTHING
     # resembling an actual reference following it must NOT, by itself, satisfy the minimum-content
@@ -2964,24 +2957,23 @@ def self_check_research():
             "see § TBD", "per § TODO", "§ citation needed", "see ¶ tbd", "see §tbd",
             "§ to be determined", "see §"):
         if is_cited(bad_bare_mark):
-            return ("self-check FAILED: %r -- a section/paragraph mark with NO real reference "
+            return (f"self-check FAILED: {bad_bare_mark!r} -- a section/paragraph mark with NO real reference "
                      "following it -- was WRONGLY classified as cited (T179 fix-loop IMPORTANT-2, "
-                     "false negative, constitution 11.4.201(1))" % bad_bare_mark)
+                     "false negative, constitution 11.4.201(1))")
     # ... and re-assert the positive controls directly alongside the new negative controls: a real
     # reference digit immediately following the mark must still be recognised as genuinely cited,
     # proving the fix narrows the bare-mark bypass without regressing the case it was built for.
     for good_section_ref_2 in ("per §3", "ref §2", "see §4"):
         if not is_cited(good_section_ref_2):
-            return ("self-check FAILED: %r -- a genuine short section/paragraph-reference citation "
+            return (f"self-check FAILED: {good_section_ref_2!r} -- a genuine short section/paragraph-reference citation "
                      "-- was WRONGLY classified as uncited (T179 fix-loop IMPORTANT-2 positive "
-                     "control, false positive over-rejection)" % good_section_ref_2)
+                     "control, false positive over-rejection)")
 
     rec_ids = parse_plan_recommendation_ids(_SELF_CHECK_RESEARCH_PLAN)
     expected_rec_ids = expected_dec_ids | {"DEC-NEEDLE-DANGLING"}
     if rec_ids != expected_rec_ids:
         return ("self-check FAILED: plan-recommendation-id extractor did not find all 4 synthetic "
-                 "DEC ids (3 real + 1 dangling) in the synthetic Origin field (got %r)"
-                 % sorted(rec_ids))
+                 f"DEC ids (3 real + 1 dangling) in the synthetic Origin field (got {sorted(rec_ids)!r})")
     pass_count = count_research_passes(_SELF_CHECK_RESEARCH_DOC)
     if pass_count != 2:
         return ("self-check FAILED: research-pass-log counter miscounted the synthetic 2-row "
@@ -2997,7 +2989,7 @@ def self_check_research():
     if dangling_ids != ["DEC-NEEDLE-DANGLING"]:
         return ("self-check FAILED: dangling-decision-reference detection (via the SAME production "
                  "function `cmd_research` itself calls) did not find exactly the one synthetic "
-                 "dangling id planted above (got %r) -- review round 1, I2" % dangling_ids)
+                 f"dangling id planted above (got {dangling_ids!r}) -- review round 1, I2")
 
     def _has_research(code, decision):
         return any(v["code"] == code and v.get("decision") == decision for v in violations)
@@ -3026,12 +3018,12 @@ def self_check_research():
     ]
     for actual, expected, msg in research_checks:
         if actual != expected:
-            return "self-check FAILED: %s" % msg
+            return f"self-check FAILED: {msg}"
 
     if {d["id"] for d in decisions_out} != expected_dec_ids:
         return ("self-check FAILED: the production violation function's own `decisions_out` "
-                 "field did not report all 3 synthetic decision ids (got %r) -- review round 3, "
-                 "M-3" % sorted(d["id"] for d in decisions_out))
+                 "field did not report all 3 synthetic decision ids (got {!r}) -- review round 3, "
+                 "M-3".format(sorted(d["id"] for d in decisions_out)))
 
     # FIX ROUND 4 (IMP-1): the `pass_count < 3` threshold itself had NO boundary needle anywhere
     # in this self-check -- the fixture's own real pass_count is always exactly 2 (comfortably
@@ -3059,23 +3051,23 @@ def self_check_research():
 def cmd_research(a):
     self_check_err = self_check_research()
     if self_check_err:
-        print("plan_struct_check: %s" % self_check_err, file=sys.stderr)
+        print(f"plan_struct_check: {self_check_err}", file=sys.stderr)
         return 3
 
     log_text, err = _read_doc(a.log, "--log")
     if err:
-        print("plan_struct_check: BLIND -- %s" % err, file=sys.stderr)
+        print(f"plan_struct_check: BLIND -- {err}", file=sys.stderr)
         return 4
     plan_text, err = _read_doc(a.plan, "--plan")
     if err:
-        print("plan_struct_check: BLIND -- %s" % err, file=sys.stderr)
+        print(f"plan_struct_check: BLIND -- {err}", file=sys.stderr)
         return 4
 
     decisions = parse_decision_log(log_text)
     pass_count = count_research_passes(log_text)
     if not decisions and pass_count == 0:
-        print("plan_struct_check: BLIND -- --log %s has zero parseable decision-log entries and "
-              "zero research-pass-log rows (no honest research document to check)" % a.log,
+        print(f"plan_struct_check: BLIND -- --log {a.log} has zero parseable decision-log entries and "
+              "zero research-pass-log rows (no honest research document to check)",
               file=sys.stderr)
         return 4
 
@@ -3102,7 +3094,7 @@ def cmd_research(a):
         decisions, recommendation_ids, pass_count)
 
     for v in violations:
-        print("plan_struct_check: research: %s" % v, file=sys.stderr)
+        print(f"plan_struct_check: research: {v}", file=sys.stderr)
 
     body = {
         "log": a.log,
@@ -3689,7 +3681,7 @@ def _row_is_covered(rid, cell, tasks_by_id):
         tb = tasks_by_id.get(tid)
         if tb is None:
             continue
-        if re.search(r"\b%s\b" % re.escape(rid), tb["serves"]):
+        if re.search(rf"\b{re.escape(rid)}\b", tb["serves"]):
             return True
     return False
 
@@ -3898,15 +3890,13 @@ def compute_plan_violations(task_blocks, causes_list, req_table, unparseable_row
             continue
         if cause.get("class") in ("CONFIRMED", "UNDETERMINED"):
             rid = cause.get("id")
-            if rid and not re.search(r"\b%s\b" % re.escape(rid), removes_all):
+            if rid and not re.search(rf"\b{re.escape(rid)}\b", removes_all):
                 violations.append({"code": "orphan_cause", "row": rid})
 
     # (c) bipartite orphan-requirement -- THREE independent discovery paths (see module docstring
     # / parse_requirements_table / parse_scope_declared_ids / parse_spec_requirement_ids)
     for rid, cell in sorted(req_table.items()):
-        if _tasks_cell_is_orphan(cell):
-            violations.append({"code": "orphan_requirement", "id": rid, "source": "table"})
-        elif not _row_is_covered(rid, cell, tasks_by_id):
+        if _tasks_cell_is_orphan(cell) or not _row_is_covered(rid, cell, tasks_by_id):
             violations.append({"code": "orphan_requirement", "id": rid, "source": "table"})
 
     for line in unparseable_rows:
@@ -3915,13 +3905,13 @@ def compute_plan_violations(task_blocks, causes_list, req_table, unparseable_row
     for rid in sorted(declared_ids):
         if rid in req_table:
             continue  # already adjudicated by path 1 above -- avoid double-reporting one id
-        if not re.search(r"\b%s\b" % re.escape(rid), serves_all):
+        if not re.search(rf"\b{re.escape(rid)}\b", serves_all):
             violations.append({"code": "orphan_requirement", "id": rid, "source": "scope_preamble"})
 
     for rid in sorted(spec_ids):
         if rid in req_table or rid in declared_ids:
             continue  # already adjudicated by path 1/2 above -- avoid double-reporting one id
-        if not re.search(r"\b%s\b" % re.escape(rid), serves_all):
+        if not re.search(rf"\b{re.escape(rid)}\b", serves_all):
             violations.append({"code": "orphan_requirement", "id": rid, "source": "spec_fixed_set"})
 
     # (d) size floor: plan + supporting documents >= 30 pages-equivalent (words / 500)
@@ -4155,7 +4145,7 @@ def self_check_plan():
                           "T-NEEDLE-BLANKROLLBACK", "T-NEEDLE-GAPPED", "T-NEEDLE-PROSEONLY"}
     if set(by_id) != expected_task_ids:
         return ("self-check FAILED: task-block parser did not find exactly the 6 synthetic "
-                 "needle task blocks (got %r)" % sorted(by_id))
+                 f"needle task blocks (got {sorted(by_id)!r})")
     if not by_id["T-NEEDLE-GOOD"]["has_rollback"]:
         return ("self-check FAILED: known-present Rollback field on T-NEEDLE-GOOD was WRONGLY "
                  "read as absent")
@@ -4184,25 +4174,23 @@ def self_check_plan():
     req_table, unparseable = parse_requirements_table(_SELF_CHECK_PLAN_DOC)
     if req_table.get("SC-NEEDLE-ORPHAN") != "":
         return ("self-check FAILED: requirements-table parser did not read SC-NEEDLE-ORPHAN's "
-                 "Tasks cell as blank (got %r)" % req_table.get("SC-NEEDLE-ORPHAN", "MISSING"))
+                 "Tasks cell as blank (got {!r})".format(req_table.get("SC-NEEDLE-ORPHAN", "MISSING")))
     if not req_table.get("SC-NEEDLE-COVERED"):
         return ("self-check FAILED: requirements-table parser did not read SC-NEEDLE-COVERED's "
                  "Tasks cell as non-blank (false positive on the orphan check, constitution "
                  "11.4.201(1))")
     if req_table.get("SC-NEEDLE-BOLD") != "T-NEEDLE-GOOD":
         return ("self-check FAILED: a bold-wrapped id cell ('**SC-NEEDLE-BOLD**') was NOT "
-                 "correctly unwrapped/extracted (review round 1, I4) (got %r)"
-                 % req_table.get("SC-NEEDLE-BOLD", "MISSING"))
+                 "correctly unwrapped/extracted (review round 1, I4) (got {!r})".format(req_table.get("SC-NEEDLE-BOLD", "MISSING")))
     if req_table.get("FR-NEEDLE-MULTI-A") != "T-NEEDLE-GOOD" \
             or req_table.get("FR-NEEDLE-MULTI-B") != "T-NEEDLE-GOOD":
         return ("self-check FAILED: a comma-joined multi-id cell ('FR-NEEDLE-MULTI-A, "
                  "FR-NEEDLE-MULTI-B') did NOT contribute BOTH ids to the parsed table (review "
-                 "round 1, I4) (got A=%r B=%r)" % (req_table.get("FR-NEEDLE-MULTI-A"),
+                 "round 1, I4) (got A={!r} B={!r})".format(req_table.get("FR-NEEDLE-MULTI-A"),
                                                      req_table.get("FR-NEEDLE-MULTI-B")))
     if len(unparseable) != 1 or "SC-NEEDLE-MALFORMED-ROW-NO-CLOSING-PIPE" not in unparseable[0]:
         return ("self-check FAILED: the deliberately malformed row (no closing '|') was not "
-                 "reported as exactly one `unparseable` entry (review round 1, I4) (got %r)"
-                 % unparseable)
+                 f"reported as exactly one `unparseable` entry (review round 1, I4) (got {unparseable!r})")
     if "SC-NEEDLE-AFTER-MALFORMED" not in req_table:
         return ("self-check FAILED: the genuine table row placed AFTER the malformed row was "
                  "NOT found at all -- the parser silently stopped scanning at the malformed row "
@@ -4213,7 +4201,7 @@ def self_check_plan():
     declared = parse_scope_declared_ids(_SELF_CHECK_PLAN_DOC)
     if declared != {"FR-NEEDLE-ORPHAN", "FR-NEEDLE-COVERED"}:
         return ("self-check FAILED: scope-declaration-line parser did not find both synthetic FR "
-                 "ids (got %r)" % sorted(declared))
+                 f"ids (got {sorted(declared)!r})")
     if re.search(r"\bFR-NEEDLE-ORPHAN\b", serves_all):
         return ("self-check FAILED: FR-NEEDLE-ORPHAN unexpectedly found in Serves text -- the "
                  "synthetic fixture itself is broken")
@@ -4224,7 +4212,7 @@ def self_check_plan():
     spec_ids = parse_spec_requirement_ids(_SELF_CHECK_PLAN_SPEC_DOC)
     if spec_ids != {"FR-NEEDLE-SPEC-COVERED", "FR-NEEDLE-SPEC-ORPHAN"}:
         return ("self-check FAILED: spec.md-header id extractor did not find both synthetic FR "
-                 "ids (review round 1, B2/P7) (got %r)" % sorted(spec_ids))
+                 f"ids (review round 1, B2/P7) (got {sorted(spec_ids)!r})")
 
     # review round 1 (B1): per-cause gap-marker scoping, including the negation control. (Note:
     # `has_permanent_gap_marker(_SELF_CHECK_PLAN_DOC)` is expected to be TRUE here -- the fixture
@@ -4234,7 +4222,7 @@ def self_check_plan():
     if gap_ids != {"RC-NEEDLE-GAPPED"}:
         return ("self-check FAILED: per-cause permanent-gap-marker detector did not find EXACTLY "
                  "{RC-NEEDLE-GAPPED} (review round 1, B1 -- reproduction (a): two CONFIRMED/"
-                 "UNMEASURED causes, only one with a genuine per-row note) (got %r)" % gap_ids)
+                 f"UNMEASURED causes, only one with a genuine per-row note) (got {gap_ids!r})")
     if permanent_gap_cause_ids(_SELF_CHECK_PLAN_NEGATION_DOC):
         return ("self-check FAILED: a NEGATION sentence ('There is no permanent gap recorded.') "
                  "was WRONGLY read as a genuine per-cause marker (review round 1, B1 -- "
@@ -4358,7 +4346,7 @@ def self_check_plan():
     ]
     for actual, expected, msg in checks:
         if actual != expected:
-            return "self-check FAILED: %s (constitution 11.4.201(1) if a false positive)" % msg
+            return f"self-check FAILED: {msg} (constitution 11.4.201(1) if a false positive)"
 
     # M3: a non-string measured_share must be a clean, named finding, never an unhandled crash.
     bad_type_causes = [{"id": "RC-NEEDLE-BADTYPE", "class": "CONFIRMED", "measured_share": 12}]
@@ -4383,9 +4371,9 @@ def self_check_plan():
             {}, [], set(), set(), set(), 100, 1.0)
         if not any(v["code"] == "confirmed_unmeasured_no_permanent_gap"
                    and v.get("row") == "RC-NEEDLE-EMPTYSHARE" for v in v_share):
-            return ("self-check FAILED: a CONFIRMED cause with measured_share=%r did NOT produce "
+            return (f"self-check FAILED: a CONFIRMED cause with measured_share={bad_share!r} did NOT produce "
                      "confirmed_unmeasured_no_permanent_gap (review round 3, I-2/M-5, false "
-                     "negative, constitution 11.4.201(1))" % (bad_share,))
+                     "negative, constitution 11.4.201(1))")
 
     # FIX ROUND 4 (Minor-5): a LEADING-whitespace "UNMEASURED" value, and a common placeholder
     # value that never literally starts with the word "UNMEASURED", must BOTH still produce
@@ -4396,9 +4384,9 @@ def self_check_plan():
             {}, [], set(), set(), set(), 100, 1.0)
         if not any(v["code"] == "confirmed_unmeasured_no_permanent_gap"
                    and v.get("row") == "RC-NEEDLE-BADSHARE2" for v in v_share_2):
-            return ("self-check FAILED: a CONFIRMED cause with measured_share=%r did NOT produce "
+            return (f"self-check FAILED: a CONFIRMED cause with measured_share={bad_share_2!r} did NOT produce "
                      "confirmed_unmeasured_no_permanent_gap (fix round 4, Minor-5, false negative, "
-                     "constitution 11.4.201(1))" % (bad_share_2,))
+                     "constitution 11.4.201(1))")
     # ... and its own positive control: a genuine, non-placeholder measured_share value must NOT be
     # swept up by the newly-added `_is_placeholder_text` branch -- proving it does not over-reject.
     v_share_good = compute_plan_violations(
@@ -4426,9 +4414,8 @@ def self_check_plan():
         if any(v["code"] == "confirmed_unmeasured_no_permanent_gap"
                and v.get("row") == "RC-NEEDLE-DIGITSHARE" for v in v_share_digit):
             return ("self-check FAILED: a CONFIRMED cause with a genuine single-digit "
-                     "measured_share=%r WRONGLY produced confirmed_unmeasured_no_permanent_gap "
-                     "(T179 fix-loop IMPORTANT-1, false positive, constitution 11.4.201(1))"
-                     % (good_digit_share,))
+                     f"measured_share={good_digit_share!r} WRONGLY produced confirmed_unmeasured_no_permanent_gap "
+                     "(T179 fix-loop IMPORTANT-1, false positive, constitution 11.4.201(1))")
     # ... and the negative control: a genuine no-digit placeholder must STILL fire the finding --
     # proving the digit gate narrows the placeholder branch precisely, without disabling it
     # entirely for values that carry no digit at all (the existing "TBD"/"—"/"n/a"/"?" loop above
@@ -4441,9 +4428,9 @@ def self_check_plan():
         if not any(v["code"] == "confirmed_unmeasured_no_permanent_gap"
                    and v.get("row") == "RC-NEEDLE-NODIGITSHARE" for v in v_share_nodigit):
             return ("self-check FAILED: a CONFIRMED cause with a genuine no-digit placeholder "
-                     "measured_share=%r did NOT produce confirmed_unmeasured_no_permanent_gap "
+                     f"measured_share={bad_no_digit_share!r} did NOT produce confirmed_unmeasured_no_permanent_gap "
                      "(T179 fix-loop IMPORTANT-1 negative control, false negative, constitution "
-                     "11.4.201(1))" % (bad_no_digit_share,))
+                     "11.4.201(1))")
 
     # review round 2 (I-A): `below_size_threshold` had NO exercising needle anywhere in this
     # self-check -- the fixture's own real word count is always far below the 15000-word/30-page-
@@ -4508,12 +4495,11 @@ def self_check_plan():
         return ("self-check FAILED: a traceability table header carrying an EXTRA trailing "
                  "column ('| Requirement | Tasks | Notes |') was not recognised as a genuine "
                  "requirements table at all -- a real row under it (SC-NEEDLE-EXTRACOL-COVERED) "
-                 "was invisible (review round 2, Borderline-Important) (got %r)"
-                 % extra_table.get("SC-NEEDLE-EXTRACOL-COVERED", "MISSING"))
+                 "was invisible (review round 2, Borderline-Important) (got {!r})".format(extra_table.get("SC-NEEDLE-EXTRACOL-COVERED", "MISSING")))
     if extra_table.get("SC-NEEDLE-EXTRACOL-ORPHAN") != "":
         return ("self-check FAILED: an orphan row (blank Tasks cell) under an extra-column table "
                  "header was not correctly read as blank (review round 2, Borderline-Important) "
-                 "(got %r)" % extra_table.get("SC-NEEDLE-EXTRACOL-ORPHAN", "MISSING"))
+                 "(got {!r})".format(extra_table.get("SC-NEEDLE-EXTRACOL-ORPHAN", "MISSING")))
     if "SC-NEEDLE-SECOND-TABLE-ROW" not in extra_table:
         return ("self-check FAILED: a SECOND '| Requirement | Tasks |' table appearing later in "
                  "the SAME document was never discovered at all -- the parser's early `break` on "
@@ -4521,8 +4507,7 @@ def self_check_plan():
                  "round 2, Borderline-Important)")
     if extra_unparseable:
         return ("self-check FAILED: the extra-column/multi-table fixture's own genuinely "
-                 "well-formed rows were WRONGLY reported as unparseable (got %r)"
-                 % extra_unparseable)
+                 f"well-formed rows were WRONGLY reported as unparseable (got {extra_unparseable!r})")
 
     # review round 3 (M-1): a standard GFM column-alignment separator row (":---|:---:") must be
     # recognised as the table's OWN separator row, never mistaken for a malformed data row.
@@ -4530,11 +4515,11 @@ def self_check_plan():
     if gfm_table.get("SC-NEEDLE-GFMALIGN-COVERED") != "T-Z":
         return ("self-check FAILED: a genuine data row following a GFM column-alignment "
                  "separator row (':---|:---:') was not found in the parsed table (review round 3, "
-                 "M-1) (got %r)" % gfm_table.get("SC-NEEDLE-GFMALIGN-COVERED", "MISSING"))
+                 "M-1) (got {!r})".format(gfm_table.get("SC-NEEDLE-GFMALIGN-COVERED", "MISSING")))
     if gfm_unparseable:
         return ("self-check FAILED: a standard GFM column-alignment separator row (':---|:---:') "
                  "was WRONGLY reported as table_row_unparseable (review round 3, M-1, false "
-                 "positive, constitution 11.4.201(1)) (got %r)" % gfm_unparseable)
+                 f"positive, constitution 11.4.201(1)) (got {gfm_unparseable!r})")
 
     # FIX ROUND 4 (Minor-4): a separator row carrying TRAILING whitespace after its own closing "|"
     # must be recognised as the table's own separator, never mistaken for a malformed data row.
@@ -4542,11 +4527,11 @@ def self_check_plan():
     if ws_table.get("SC-NEEDLE-TRAILINGWS-COVERED") != "T-W1":
         return ("self-check FAILED: a genuine data row following a separator row with TRAILING "
                  "whitespace ('|---|---| ') was not found in the parsed table (fix round 4, "
-                 "Minor-4) (got %r)" % ws_table.get("SC-NEEDLE-TRAILINGWS-COVERED", "MISSING"))
+                 "Minor-4) (got {!r})".format(ws_table.get("SC-NEEDLE-TRAILINGWS-COVERED", "MISSING")))
     if ws_unparseable:
         return ("self-check FAILED: a separator row with TRAILING whitespace ('|---|---| ') was "
                  "WRONGLY reported as table_row_unparseable (fix round 4, Minor-4, false positive, "
-                 "constitution 11.4.201(1)) (got %r)" % ws_unparseable)
+                 f"constitution 11.4.201(1)) (got {ws_unparseable!r})")
 
     # FIX ROUND 4 (Minor-4): a separator row carrying LEADING indentation before its own opening
     # "|" must likewise be recognised as the table's own separator.
@@ -4554,11 +4539,11 @@ def self_check_plan():
     if indent_table.get("SC-NEEDLE-INDENTEDSEP-COVERED") != "T-W2":
         return ("self-check FAILED: a genuine data row following a separator row with LEADING "
                  "indentation ('  |:---|:---:|') was not found in the parsed table (fix round 4, "
-                 "Minor-4) (got %r)" % indent_table.get("SC-NEEDLE-INDENTEDSEP-COVERED", "MISSING"))
+                 "Minor-4) (got {!r})".format(indent_table.get("SC-NEEDLE-INDENTEDSEP-COVERED", "MISSING")))
     if indent_unparseable:
         return ("self-check FAILED: a separator row with LEADING indentation ('  |:---|:---:|') "
                  "was WRONGLY reported as table_row_unparseable (fix round 4, Minor-4, false "
-                 "positive, constitution 11.4.201(1)) (got %r)" % indent_unparseable)
+                 f"positive, constitution 11.4.201(1)) (got {indent_unparseable!r})")
 
     # FIX ROUND 4 (Minor-3): `_merge_req_tables` -- via the SAME production function `cmd_plan`
     # itself calls -- must be orphan-if-EITHER-side-orphan, never last-occurrence-wins.
@@ -4574,8 +4559,7 @@ def self_check_plan():
     if not _tasks_cell_is_orphan(merged_a.get("SC-NEEDLE-MERGE-A", "T-NEEDLE-MERGE-GOOD")):
         return ("self-check FAILED: `_merge_req_tables` let a genuinely-covering `--tasks` row "
                  "silently MASK a blank/orphan `--plan` row for the SAME id (fix round 4, Minor-3, "
-                 "false negative, constitution 11.4.201(1)) (got %r)"
-                 % merged_a.get("SC-NEEDLE-MERGE-A"))
+                 "false negative, constitution 11.4.201(1)) (got {!r})".format(merged_a.get("SC-NEEDLE-MERGE-A")))
     # (b) the REVERSE -- --plan's own row genuinely covers the id, --tasks' own row for the SAME id
     # is BLANK (orphan) -- the merged result must STILL be orphan.
     merged_b = _merge_req_tables(
@@ -4584,7 +4568,7 @@ def self_check_plan():
         return ("self-check FAILED: `_merge_req_tables` did NOT treat an id as orphan when "
                  "`--tasks`' own row for it was blank, even though `--plan`'s own row genuinely "
                  "covered it (fix round 4, Minor-3, false negative, constitution 11.4.201(1)) "
-                 "(got %r)" % merged_b.get("SC-NEEDLE-MERGE-B"))
+                 "(got {!r})".format(merged_b.get("SC-NEEDLE-MERGE-B")))
     # ... and its own positive control: when BOTH documents' own rows genuinely cover the SAME id,
     # the merged result must NOT be orphan.
     merged_c = _merge_req_tables(
@@ -4595,8 +4579,7 @@ def self_check_plan():
                                     merge_tasks_by_id):
         return ("self-check FAILED: `_merge_req_tables` WRONGLY treated an id as orphan when BOTH "
                  "`--plan` and `--tasks` genuinely covered it (fix round 4, Minor-3 positive "
-                 "control, false positive, constitution 11.4.201(1)) (got %r)"
-                 % merged_c.get("SC-NEEDLE-MERGE-C"))
+                 "control, false positive, constitution 11.4.201(1)) (got {!r})".format(merged_c.get("SC-NEEDLE-MERGE-C")))
 
     return None
 
@@ -4604,40 +4587,40 @@ def self_check_plan():
 def cmd_plan(a):
     self_check_err = self_check_plan()
     if self_check_err:
-        print("plan_struct_check: %s" % self_check_err, file=sys.stderr)
+        print(f"plan_struct_check: {self_check_err}", file=sys.stderr)
         return 3
 
     plan_text, err = _read_doc(a.plan, "--plan")
     if err:
-        print("plan_struct_check: BLIND -- %s" % err, file=sys.stderr)
+        print(f"plan_struct_check: BLIND -- {err}", file=sys.stderr)
         return 4
     tasks_text = None
     if a.tasks:
         tasks_text, err = _read_doc(a.tasks, "--tasks")
         if err:
-            print("plan_struct_check: BLIND -- %s" % err, file=sys.stderr)
+            print(f"plan_struct_check: BLIND -- {err}", file=sys.stderr)
             return 4
     causes_text, err = _read_doc(a.causes, "--causes")
     if err:
-        print("plan_struct_check: BLIND -- %s" % err, file=sys.stderr)
+        print(f"plan_struct_check: BLIND -- {err}", file=sys.stderr)
         return 4
     try:
         causes_doc = json.loads(causes_text)
     except ValueError as exc:
-        print("plan_struct_check: BLIND -- --causes %s is not valid JSON: %s" % (a.causes, exc),
+        print(f"plan_struct_check: BLIND -- --causes {a.causes} is not valid JSON: {exc}",
               file=sys.stderr)
         return 4
     causes_list = causes_doc.get("causes") if isinstance(causes_doc, dict) else None
     if not isinstance(causes_list, list):
-        print("plan_struct_check: BLIND -- --causes %s has no top-level 'causes' array (not a "
-              "real plan_struct_check.py causes output)" % a.causes, file=sys.stderr)
+        print(f"plan_struct_check: BLIND -- --causes {a.causes} has no top-level 'causes' array (not a "
+              "real plan_struct_check.py causes output)", file=sys.stderr)
         return 4
 
     spec_text = None
     if getattr(a, "spec", None):
         spec_text, err = _read_doc(a.spec, "--spec")
         if err:
-            print("plan_struct_check: BLIND -- %s" % err, file=sys.stderr)
+            print(f"plan_struct_check: BLIND -- {err}", file=sys.stderr)
             return 4
 
     combined_text = plan_text + ("\n" + tasks_text if tasks_text else "")
@@ -4645,8 +4628,8 @@ def cmd_plan(a):
     if tasks_text:
         task_blocks += parse_task_blocks(tasks_text)
     if not task_blocks:
-        print("plan_struct_check: BLIND -- --plan %s (and --tasks, if given) has zero parseable "
-              "'#### T-' task blocks (no honest plan to check)" % a.plan, file=sys.stderr)
+        print(f"plan_struct_check: BLIND -- --plan {a.plan} (and --tasks, if given) has zero parseable "
+              "'#### T-' task blocks (no honest plan to check)", file=sys.stderr)
         return 4
 
     req_table, unparseable = parse_requirements_table(plan_text)
@@ -4676,7 +4659,7 @@ def cmd_plan(a):
                                           declared_ids, spec_ids, gap_ids, words, pages_equivalent)
 
     for v in violations:
-        print("plan_struct_check: plan: %s" % v, file=sys.stderr)
+        print(f"plan_struct_check: plan: {v}", file=sys.stderr)
 
     body = {
         "plan": a.plan,
@@ -4935,11 +4918,11 @@ def self_check_triple():
     range_expanded = _expand_task_id_cell("T-F01..T-F05")
     if range_expanded != ["T-F01", "T-F02", "T-F03", "T-F04", "T-F05"]:
         return ("self-check FAILED: _expand_task_id_cell('T-F01..T-F05') did not expand to the "
-                 "5 individual ids (got %r)" % (range_expanded,))
+                 f"5 individual ids (got {range_expanded!r})")
     plain = _expand_task_id_cell("T-A09, T-A10, T-D06")
     if plain != ["T-A09", "T-A10", "T-D06"]:
         return ("self-check FAILED: _expand_task_id_cell on a plain comma-separated cell did not "
-                 "round-trip (got %r)" % (plain,))
+                 f"round-trip (got {plain!r})")
 
     tm_doc = ("### Tool map (contract -> plan file -> plan task)\n\n"
               "| Contract | Tool | Plan tasks |\n"
@@ -4950,7 +4933,7 @@ def self_check_triple():
     tm_rows = parse_tool_map(tm_doc)
     if tm_rows != [{"contract": "needle-contract", "tool": "`$FC/x.py`",
                     "tasks": ["T-X01", "T-X02"]}]:
-        return "self-check FAILED: parse_tool_map misparsed the synthetic needle table (got %r)" % (tm_rows,)
+        return f"self-check FAILED: parse_tool_map misparsed the synthetic needle table (got {tm_rows!r})"
     if parse_tool_map("no tool map heading here at all") != []:
         return "self-check FAILED: parse_tool_map did not return [] when no heading is present"
 
@@ -4960,11 +4943,11 @@ def self_check_triple():
     red_map = parse_red_test_task_map(red_doc)
     if red_map.get("T-X01") != ["tests/test_needle_red.sh"]:
         return ("self-check FAILED: parse_red_test_task_map did not map T-X01 to its singular "
-                 "RED test (got %r)" % (red_map.get("T-X01"),))
+                 "RED test (got {!r})".format(red_map.get("T-X01")))
     if (red_map.get("T-X02") != ["tests/test_needle2_red.sh"]
             or red_map.get("T-X03") != ["tests/test_needle2_red.sh"]):
         return ("self-check FAILED: parse_red_test_task_map did not map a plural 'RED tests' "
-                 "line naming 2 plan tasks to BOTH of them (got %r)" % (red_map,))
+                 f"line naming 2 plan tasks to BOTH of them (got {red_map!r})")
 
     if _svt_classes_present("a golden-GOOD run; GOLDEN_BAD case; NEGCTRL check") != _SVT_ALL_CLASSES:
         return "self-check FAILED: _svt_classes_present is not case/separator-insensitive over all 3 classes"
@@ -5027,7 +5010,7 @@ def self_check_triple():
             and bad_v[0]["missing"] == ["negative-control"]):
         return ("self-check FAILED: a triple missing exactly its negative-control member "
                  "(T-NEEDLE-BAD) was not flagged triple_incomplete with missing=['negative-control'] "
-                 "(got %r)" % (bad_v,))
+                 f"(got {bad_v!r})")
     if not any(v["code"] == "triple_test_file_missing" and v["task"] == "T-NEEDLE-NOTEST"
                for v in violations):
         return "self-check FAILED: a task with ZERO red-test entries (T-NEEDLE-NOTEST) was not flagged triple_test_file_missing"
@@ -5050,33 +5033,33 @@ def self_check_triple():
 def cmd_triple(a):
     self_check_err = self_check_triple()
     if self_check_err:
-        print("plan_struct_check: %s" % self_check_err, file=sys.stderr)
+        print(f"plan_struct_check: {self_check_err}", file=sys.stderr)
         return 3
 
     plan_text, err = _read_doc(a.plan, "--plan")
     if err:
-        print("plan_struct_check: BLIND -- %s" % err, file=sys.stderr)
+        print(f"plan_struct_check: BLIND -- {err}", file=sys.stderr)
         return 4
     tasks_text, err = _read_doc(a.tasks, "--tasks")
     if err:
-        print("plan_struct_check: BLIND -- %s" % err, file=sys.stderr)
+        print(f"plan_struct_check: BLIND -- {err}", file=sys.stderr)
         return 4
     cc_path = os.path.join(a.contracts, "common-conventions.md")
     cc_text, err = _read_doc(cc_path, "--contracts")
     if err:
-        print("plan_struct_check: BLIND -- %s" % err, file=sys.stderr)
+        print(f"plan_struct_check: BLIND -- {err}", file=sys.stderr)
         return 4
 
     known_task_ids = {tb["id"] for tb in parse_task_blocks(plan_text)}
     if not known_task_ids:
-        print("plan_struct_check: BLIND -- --plan %s has zero parseable '#### T-' task blocks "
-              "(no honest plan to check)" % a.plan, file=sys.stderr)
+        print(f"plan_struct_check: BLIND -- --plan {a.plan} has zero parseable '#### T-' task blocks "
+              "(no honest plan to check)", file=sys.stderr)
         return 4
 
     tool_map_rows = parse_tool_map(cc_text)
     if not tool_map_rows:
-        print("plan_struct_check: BLIND -- %s has no parseable '### Tool map' table (cannot "
-              "decide CT-5 scope)" % cc_path, file=sys.stderr)
+        print(f"plan_struct_check: BLIND -- {cc_path} has no parseable '### Tool map' table (cannot "
+              "decide CT-5 scope)", file=sys.stderr)
         return 4
 
     red_test_map = parse_red_test_task_map(tasks_text)
@@ -5107,7 +5090,7 @@ def cmd_triple(a):
         test_file_classes)
 
     for v in violations:
-        print("plan_struct_check: triple: %s" % v, file=sys.stderr)
+        print(f"plan_struct_check: triple: {v}", file=sys.stderr)
 
     body = {
         "plan": a.plan,
@@ -5221,7 +5204,7 @@ def main(argv):
     try:
         return table[a.cmd_name](a)
     except Exception as exc:  # C-001: an internal error is never a finding (1) -- BLIND (4)
-        print("plan_struct_check: internal error: %s: %s" % (type(exc).__name__, exc), file=sys.stderr)
+        print(f"plan_struct_check: internal error: {type(exc).__name__}: {exc}", file=sys.stderr)
         return 4
 
 

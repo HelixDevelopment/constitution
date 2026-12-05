@@ -186,7 +186,7 @@ def parse_shell_file(path, type_root):
     code_lines = []
     for ln in lines:
         s = ln.lstrip()
-        if s.startswith("#") or s.startswith("#!"):
+        if s.startswith(("#", "#!")):
             continue
         # strip a trailing inline comment (best-effort; not quote-aware, but
         # marker tokens never legitimately live inside a trailing # comment)
@@ -248,7 +248,7 @@ def parse_shell_file(path, type_root):
 
     # atm_id (first occurrence)
     matm = _RE_ATM.search(text)
-    atm_id = "ATM-%s" % matm.group(1) if matm else None
+    atm_id = f"ATM-{matm.group(1)}" if matm else None
 
     # version (header vN.N token in the title/description line)
     version = None

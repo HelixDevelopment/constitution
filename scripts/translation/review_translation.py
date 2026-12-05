@@ -64,16 +64,16 @@ def main():
         print(json.dumps({"verdict": "ERROR", "error": "missing " + keyenv})); sys.exit(2)
 
     system = (
-        "You are a professional NATIVE %s linguistic reviewer, fully INDEPENDENT from whoever produced the translation. "
-        "Rigorously compare the English SOURCE and the %s TRANSLATION and judge: accuracy/fidelity, fluency/naturalness, "
-        "completeness (nothing omitted or invented), correct script & orthography for %s, and that NO English text was left "
+        f"You are a professional NATIVE {langname} linguistic reviewer, fully INDEPENDENT from whoever produced the translation. "
+        f"Rigorously compare the English SOURCE and the {langname} TRANSLATION and judge: accuracy/fidelity, fluency/naturalness, "
+        f"completeness (nothing omitted or invented), correct script & orthography for {langname}, and that NO English text was left "
         "untranslated (proper nouns, brand names, code, and URLs may legitimately remain). "
         "Respond with STRICT MINIFIED JSON only and nothing else: "
         '{"verdict":"PASS|FAIL","accuracy":1-5,"fluency":1-5,"completeness":1-5,"script_ok":true|false,'
         '"untranslated_leftovers":true|false,"issues":["short issue"]}. '
         "verdict=PASS only if accuracy>=4 AND fluency>=4 AND completeness>=4 AND script_ok AND not untranslated_leftovers."
-    ) % (langname, langname, langname)
-    user = "SOURCE (English):\n%s\n\n---\nTRANSLATION (%s):\n%s" % (src[:12000], langname, tr[:12000])
+    )
+    user = f"SOURCE (English):\n{src[:12000]}\n\n---\nTRANSLATION ({langname}):\n{tr[:12000]}"
 
     payload = json.dumps({
         "model": model, "temperature": 0,
@@ -90,7 +90,7 @@ def main():
         try:
             resp = json.load(urllib.request.urlopen(req, timeout=120)); break
         except urllib.error.HTTPError as e:
-            last_err = "HTTP %s: %s" % (e.code, e.read()[:160].decode("utf-8", "ignore"))
+            last_err = "HTTP {}: {}".format(e.code, e.read()[:160].decode("utf-8", "ignore"))
             if e.code in (429, 500, 502, 503, 529):
                 time.sleep(8 * (attempt + 1)); continue
             break
@@ -103,7 +103,7 @@ def main():
         content = resp["message"]["content"][0]["text"].strip()
     else:
         content = resp["choices"][0]["message"]["content"].strip()
-    m = re.search(r"\{.*\}", content, re.S)
+    m = re.search(r"\{.*\}", content, re.DOTALL)
     data = json.loads(m.group(0)) if m else {"verdict": "ERROR", "raw": content[:300]}
     data.update({"_lang": a.lang, "_provider": a.provider, "_model": model, "_translated": a.translated})
     out = json.dumps(data, ensure_ascii=False)

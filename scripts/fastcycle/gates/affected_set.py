@@ -153,7 +153,7 @@ def git_diff_paths(repo, base, head):
 def git_show_bytes(repo, ref, path):
     """Returns the raw bytes of <path> at <ref>, or None if unreadable
     (a gate script that does not exist at base, or a repo/ref error)."""
-    cmd = ["git", "-C", repo, "show", "%s:%s" % (ref, path)]
+    cmd = ["git", "-C", repo, "show", f"{ref}:{path}"]
     try:
         out = subprocess.run(cmd, capture_output=True, timeout=30)
     except (OSError, subprocess.TimeoutExpired):
@@ -174,7 +174,7 @@ def main(argv):
         with open(a.map, "r", encoding="utf-8") as fh:
             gate_map = json.load(fh)
     except (OSError, json.JSONDecodeError) as exc:
-        sys.stderr.write("affected_set: cannot read/parse --map %s: %s\n" % (a.map, exc))
+        sys.stderr.write(f"affected_set: cannot read/parse --map {a.map}: {exc}\n")
         sys.exit(2)
 
     gates = gate_map.get("gates", {})
@@ -193,7 +193,7 @@ def main(argv):
     stale_gate = None
     for gate_id in all_gate_ids:
         entry = gates[gate_id]
-        script_path = "gates/%s.sh" % gate_id
+        script_path = f"gates/{gate_id}.sh"
         real_bytes = git_show_bytes(a.repo, a.base, script_path)
         if real_bytes is None:
             stale_gate = gate_id
@@ -216,7 +216,7 @@ def main(argv):
     #     observed_inputs; the first UNMAPPED changed path triggers the
     #     fallback (first-encountered, sorted order, so the result is
     #     deterministic across repeated runs -- as_determinism).
-    self_paths = {"gates/%s.sh" % gid for gid in all_gate_ids}
+    self_paths = {f"gates/{gid}.sh" for gid in all_gate_ids}
     mapped_paths = set(self_paths)
     for gate_id in all_gate_ids:
         mapped_paths.update(gates[gate_id].get("observed_inputs", []))
@@ -233,13 +233,13 @@ def main(argv):
 
     if not determinable:
         if diff_unreadable:
-            reason = "affected-set undeterminable: diff could not be computed (base=%s head=%s)" % (a.base, a.head)
+            reason = f"affected-set undeterminable: diff could not be computed (base={a.base} head={a.head})"
         elif unmapped_path is not None:
-            reason = "affected-set undeterminable: %s" % unmapped_path
+            reason = f"affected-set undeterminable: {unmapped_path}"
         elif unsound_gate is not None:
-            reason = "affected-set undeterminable: gate %s is INPUTS_UNSOUND (undeclared_reads present)" % unsound_gate
+            reason = f"affected-set undeterminable: gate {unsound_gate} is INPUTS_UNSOUND (undeclared_reads present)"
         else:
-            reason = "affected-set undeterminable: map entry for gate %s does not match its script's real content at base %s (AS-003 stale map)" % (stale_gate, a.base)
+            reason = f"affected-set undeterminable: map entry for gate {stale_gate} does not match its script's real content at base {a.base} (AS-003 stale map)"
         result = {
             "determinable": False,
             "members": all_gate_ids,
@@ -250,7 +250,7 @@ def main(argv):
     else:
         members = set()
         for gate_id in all_gate_ids:
-            if ("gates/%s.sh" % gate_id) in changed_set:
+            if (f"gates/{gate_id}.sh") in changed_set:
                 members.add(gate_id)
         for gate_id in all_gate_ids:
             if gate_id in members:
@@ -270,7 +270,7 @@ def main(argv):
             for gate_id in all_gate_ids:
                 if gates[gate_id].get("layer") == "docs":
                     continue
-                if ("gates/%s.sh" % gate_id) in changed_set:
+                if (f"gates/{gate_id}.sh") in changed_set:
                     touches_non_doc = True
                     break
                 if set(gates[gate_id].get("observed_inputs", [])) & changed_set:
@@ -305,7 +305,7 @@ def main(argv):
             json.dump(result, fh, sort_keys=True, indent=2)
             fh.write("\n")
     except OSError as exc:
-        sys.stderr.write("affected_set: cannot write --out %s: %s\n" % (a.out, exc))
+        sys.stderr.write(f"affected_set: cannot write --out {a.out}: {exc}\n")
         sys.exit(2)
 
     sys.exit(exit_code)

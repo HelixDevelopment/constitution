@@ -351,7 +351,7 @@ def _proc_group_has_nonzombie_member(pgid):
         if not entry.isdigit():
             continue
         try:
-            with open("/proc/%s/stat" % entry, "rb") as fh:
+            with open(f"/proc/{entry}/stat", "rb") as fh:
                 raw = fh.read()
         except OSError:
             continue
@@ -508,8 +508,7 @@ def _exec(args, cwd=None, env=None, input_bytes=None):
                     pass
             else:
                 proc.communicate()
-        return _TIMEOUT_RC, b"", ("TIMED OUT after %gs (%s=%s): %s"
-                                  % (_git_timeout_s(), _GIT_TIMEOUT_ENV, os.environ.get(_GIT_TIMEOUT_ENV, ""),
+        return _TIMEOUT_RC, b"", ("TIMED OUT after {:g}s ({}={}): {}".format(_git_timeout_s(), _GIT_TIMEOUT_ENV, os.environ.get(_GIT_TIMEOUT_ENV, ""),
                                      " ".join(args))).encode("utf-8", "replace")
 
 
@@ -654,12 +653,12 @@ def resolve_repo_root(explicit):
     if explicit:
         root = os.path.abspath(explicit)
         if not os.path.isdir(os.path.join(root, ".git")) and not os.path.isfile(os.path.join(root, ".git")):
-            raise RuntimeError("--repo-root %r has no .git -- not a git checkout" % explicit)
+            raise RuntimeError(f"--repo-root {explicit!r} has no .git -- not a git checkout")
         return root
     rc, out, err = _run(["git", "rev-parse", "--show-toplevel"], check=False)
     if rc != 0:
         raise RuntimeError("could not resolve a repo root: not inside a git checkout and no "
-                            "--repo-root given (git rev-parse --show-toplevel failed: %s)" % err.strip())
+                            f"--repo-root given (git rev-parse --show-toplevel failed: {err.strip()})")
     return out.strip()
 
 
@@ -711,13 +710,13 @@ def stash_patch_bytes_why(root, ref, env=None):
     cause (a failed git diff, or the first non-canonical header), so a
     refusal never names the wrong cause (CON-146 review finding F1-1)."""
     rc, out, _ = _run_bytes(["git", "-C", root, "diff"] + list(CANONICAL_PATCH_OPTS)
-                            + ["%s^1" % ref, ref], env=env)
+                            + [f"{ref}^1", ref], env=env)
     if rc != 0:
-        return None, "git diff %s^1 %s failed (rc=%s)" % (ref, ref, rc)
+        return None, f"git diff {ref}^1 {ref} failed (rc={rc})"
     for raw_line in out.split(b"\n"):
         if raw_line.startswith(b"diff --git ") and not _CANONICAL_DIFF_HEADER_RE.match(raw_line):
-            return None, ("its patch has a diff --git header without the a/ b/ prefixes: %r -- "
-                          "the patch bytes are not trusted" % raw_line[:200])
+            return None, (f"its patch has a diff --git header without the a/ b/ prefixes: {raw_line[:200]!r} -- "
+                          "the patch bytes are not trusted")
     return out, None
 
 
@@ -861,7 +860,7 @@ def stash_has_untracked(root, ref, env=None):
     `<ref>^3` resolves, False when it genuinely does not, None when the
     question itself could not be answered (treated as unsafe by the
     caller)."""
-    rc, _out, err = _run(["git", "-C", root, "rev-parse", "--verify", "-q", "%s^3" % ref],
+    rc, _out, err = _run(["git", "-C", root, "rev-parse", "--verify", "-q", f"{ref}^3"],
                          check=False, env=env)
     if rc == 0:
         return True
@@ -882,7 +881,7 @@ def stash_index_unpatched(root, ref, patch_bytes, env=None):
     refuses)."""
     if patch_bytes is None or patch_bytes:
         return False
-    rc, _out, _err = _run(["git", "-C", root, "diff", "--quiet", "%s^1" % ref, "%s^2" % ref],
+    rc, _out, _err = _run(["git", "-C", root, "diff", "--quiet", f"{ref}^1", f"{ref}^2"],
                           check=False, env=env)
     if rc == 0:
         return False
@@ -892,7 +891,7 @@ def stash_index_unpatched(root, ref, patch_bytes, env=None):
 
 
 def stash_base_commit(root, ref):
-    rc, out, _ = _run(["git", "-C", root, "rev-parse", "%s^1" % ref], check=False)
+    rc, out, _ = _run(["git", "-C", root, "rev-parse", f"{ref}^1"], check=False)
     if rc != 0:
         return None
     return out.strip()
@@ -1146,12 +1145,12 @@ def _shared_anchor_oids(path, env=None):
     or (None, reason)."""
     rc, out, err = _run_bytes(["git", "-C", path, "for-each-ref", "--format=%(objectname) %(refname)"], env=env)
     if rc != 0:
-        return None, "git for-each-ref failed: %s" % err.strip()
+        return None, f"git for-each-ref failed: {err.strip()}"
     oids = set()
     for line in out.decode("utf-8", "surrogateescape").splitlines():
         oid, _sp, ref = line.partition(" ")
         if not _OID_RE.match(oid):
-            return None, "unparseable for-each-ref line %r" % line[:120]
+            return None, f"unparseable for-each-ref line {line[:120]!r}"
         if ref == "refs/stash" or ref.startswith(_PER_WORKTREE_REF_PREFIXES):
             continue
         oids.add(oid)
@@ -1170,18 +1169,16 @@ def _unanchored_commits(path, candidates, env=None):
                                "--batch-check=%(objectname) %(objecttype)"],
                               env=env, input_bytes="".join(c + "\n" for c in cands).encode())
     if rc != 0:
-        return None, "git cat-file --batch-check failed: %s" % err.strip()
+        return None, f"git cat-file --batch-check failed: {err.strip()}"
     commits = []
     for line in out.decode("utf-8", "replace").splitlines():
         parts = line.split()
         if len(parts) == 2 and parts[1] == "commit":
             commits.append(parts[0])
-        elif len(parts) == 2 and parts[1] == "missing":
-            continue
-        elif len(parts) == 2 and parts[1] in ("tree", "blob", "tag"):
+        elif len(parts) == 2 and parts[1] == "missing" or len(parts) == 2 and parts[1] in ("tree", "blob", "tag"):
             continue
         else:
-            return None, "unparseable cat-file line %r" % line[:120]
+            return None, f"unparseable cat-file line {line[:120]!r}"
     if not commits:
         return [], None
     anchors, why = _shared_anchor_oids(path, env=env)
@@ -1194,7 +1191,7 @@ def _unanchored_commits(path, candidates, env=None):
     rc, out, err = _run_bytes(["git", "--no-replace-objects", "-C", path, "rev-list", "--stdin"], env=env,
                               input_bytes=stdin.encode())
     if rc != 0:
-        return None, "git rev-list failed: %s" % err.strip()
+        return None, f"git rev-list failed: {err.strip()}"
     return [x for x in out.decode("utf-8", "replace").split() if x], None
 
 
@@ -1230,7 +1227,7 @@ def _oids_in_file(fp, reflog):
         if reflog:
             parts = line.split(" ", 2)
             if len(parts) < 3 or not _OID_RE.match(parts[0]) or not _OID_RE.match(parts[1]):
-                raise ValueError("unparseable reflog line in %s: %r" % (fp, line[:120]))
+                raise ValueError(f"unparseable reflog line in {fp}: {line[:120]!r}")
             oids.extend(parts[:2])
         else:
             tok = line.split()[0] if line.split() else ""
@@ -1247,13 +1244,13 @@ def worktree_admin_dir_problems(path, env=None):
                          "--git-common-dir"], check=False, env=env)
     lines = out.splitlines()
     if rc != 0 or len(lines) != 2:
-        return None, "could not resolve the worktree's git dirs: %s" % err.strip()
+        return None, f"could not resolve the worktree's git dirs: {err.strip()}"
     admin, common = lines
     if os.path.realpath(admin) == os.path.realpath(common):
         return None, "the worktree has no separate per-worktree admin directory (it is the main worktree)"
     rc, fmt, _err = _run(["git", "-C", path, "rev-parse", "--show-ref-format"], check=False, env=env)
     if rc == 0 and fmt.strip() and fmt.strip() != "files":
-        return None, "ref storage %r is not inspectable by this check (only 'files')" % fmt.strip()
+        return None, f"ref storage {fmt.strip()!r} is not inspectable by this check (only 'files')"
     problems, candidates = [], []
     try:
         names = sorted(os.listdir(admin))
@@ -1262,22 +1259,22 @@ def worktree_admin_dir_problems(path, env=None):
             if name in _ADMIN_HARMLESS:
                 continue
             if name in _ADMIN_IN_PROGRESS:
-                problems.append("%s: in-progress operation state in the per-worktree admin dir (deleted with "
-                                "the worktree)" % name)
+                problems.append(f"{name}: in-progress operation state in the per-worktree admin dir (deleted with "
+                                "the worktree)")
                 continue
             if name not in _ADMIN_CHECKED:
-                problems.append("%s: unrecognised per-worktree admin entry (deleted with the worktree; this "
-                                "tool cannot prove its content is held anywhere else)" % name)
+                problems.append(f"{name}: unrecognised per-worktree admin entry (deleted with the worktree; this "
+                                "tool cannot prove its content is held anywhere else)")
                 continue
             if name == "modules":
                 subs = sorted(os.listdir(fp)) if os.path.isdir(fp) else ["<not a directory>"]
                 if subs:
-                    problems.append("modules/%s: a submodule git dir inside the per-worktree admin dir "
-                                    "(its commits/refs are deleted with the worktree)" % ",".join(subs))
+                    problems.append("modules/{}: a submodule git dir inside the per-worktree admin dir "
+                                    "(its commits/refs are deleted with the worktree)".format(",".join(subs)))
                 continue
             if name in ("logs", "refs"):
                 if not os.path.isdir(fp):
-                    problems.append("%s: unexpected non-directory admin entry" % name)
+                    problems.append(f"{name}: unexpected non-directory admin entry")
                     continue
                 # T140 Round 19 (round-18 finding IMPORTANT, fixed here):
                 # `os.walk`'s DEFAULT `followlinks=False` lists a symlinked
@@ -1310,27 +1307,27 @@ def worktree_admin_dir_problems(path, env=None):
                         dfull = os.path.join(dirpath, d)
                         if os.path.islink(dfull):
                             drel = os.path.relpath(dfull, admin).replace(os.sep, "/")
-                            problems.append("%s: unexpected symlinked admin entry (refused; a symlinked "
+                            problems.append(f"{drel}: unexpected symlinked admin entry (refused; a symlinked "
                                             "subdirectory under logs/ or refs/ is never descended into by "
                                             "this walk, so a commit anchored only through it would be "
-                                            "silently missed)" % drel)
+                                            "silently missed)")
                     for f in sorted(files):
                         full = os.path.join(dirpath, f)
                         rel = os.path.relpath(full, admin).replace(os.sep, "/")
                         try:
                             lst = os.lstat(full)
                         except OSError as exc:
-                            return None, "could not stat %r (%s: %s)" % (full, type(exc).__name__, exc)
+                            return None, f"could not stat {full!r} ({type(exc).__name__}: {exc})"
                         if stat.S_ISLNK(lst.st_mode):
-                            problems.append("%s: unexpected symlinked admin entry (refused; cannot prove "
-                                            "the symlink target is anchored elsewhere)" % rel)
+                            problems.append(f"{rel}: unexpected symlinked admin entry (refused; cannot prove "
+                                            "the symlink target is anchored elsewhere)")
                             continue
                         if not stat.S_ISREG(lst.st_mode):
-                            problems.append("%s: unexpected non-regular admin entry (refused; e.g. a FIFO "
-                                            "could block indefinitely outside any git timeout)" % rel)
+                            problems.append(f"{rel}: unexpected non-regular admin entry (refused; e.g. a FIFO "
+                                            "could block indefinitely outside any git timeout)")
                             continue
                         if name == "refs":
-                            problems.append("%s: a per-worktree ref (deleted with the worktree)" % rel)
+                            problems.append(f"{rel}: a per-worktree ref (deleted with the worktree)")
                             candidates.extend(_oids_in_file(full, reflog=False))
                         else:
                             candidates.extend(_oids_in_file(full, reflog=True))
@@ -1355,18 +1352,18 @@ def worktree_admin_dir_problems(path, env=None):
             try:
                 lst = os.lstat(fp)
             except OSError as exc:
-                return None, "could not stat %r (%s: %s)" % (fp, type(exc).__name__, exc)
+                return None, f"could not stat {fp!r} ({type(exc).__name__}: {exc})"
             if stat.S_ISLNK(lst.st_mode):
-                problems.append("%s: unexpected symlinked admin entry (refused; cannot prove "
-                                "the symlink target is anchored elsewhere)" % name)
+                problems.append(f"{name}: unexpected symlinked admin entry (refused; cannot prove "
+                                "the symlink target is anchored elsewhere)")
                 continue
             if not stat.S_ISREG(lst.st_mode):
-                problems.append("%s: unexpected non-regular admin entry (refused; e.g. a FIFO "
-                                "could block indefinitely outside any git timeout)" % name)
+                problems.append(f"{name}: unexpected non-regular admin entry (refused; e.g. a FIFO "
+                                "could block indefinitely outside any git timeout)")
                 continue
             candidates.extend(_oids_in_file(fp, reflog=False))  # HEAD / ORIG_HEAD / FETCH_HEAD / AUTO_MERGE
     except (OSError, ValueError) as exc:
-        return None, "could not read the per-worktree admin dir %r (%s: %s)" % (admin, type(exc).__name__, exc)
+        return None, f"could not read the per-worktree admin dir {admin!r} ({type(exc).__name__}: {exc})"
     lost, why = _unanchored_commits(path, candidates, env=env)
     if lost is None:
         return None, why
@@ -1388,18 +1385,18 @@ def stash_history_unanchored(root, ref, env=None):
     the stash commit and of its `^2` index commit must be reachable from a
     shared ref other than `refs/stash`."""
     cands = []
-    for spec in (ref, "%s^2" % ref):
+    for spec in (ref, f"{ref}^2"):
         rc, out, err = _run(["git", "-C", root, "rev-list", "--parents", "--max-count=1", spec],
                             check=False, env=env)
         toks = out.split()
         if rc != 0 or not toks:
-            return None, "could not list the parents of %s: %s" % (spec, err.strip())
+            return None, f"could not list the parents of {spec}: {err.strip()}"
         cands.extend(toks[1:])
     # the ^3 untracked commit (if any) has no parents; ^2 is the index commit
     # itself, judged by content elsewhere -- only real history parents here.
     stash_oid = _run(["git", "-C", root, "rev-parse", ref], check=False, env=env)[1].strip()
-    idx_oid = _run(["git", "-C", root, "rev-parse", "%s^2" % ref], check=False, env=env)[1].strip()
-    third = _run(["git", "-C", root, "rev-parse", "--verify", "-q", "%s^3" % ref], check=False, env=env)[1].strip()
+    idx_oid = _run(["git", "-C", root, "rev-parse", f"{ref}^2"], check=False, env=env)[1].strip()
+    third = _run(["git", "-C", root, "rev-parse", "--verify", "-q", f"{ref}^3"], check=False, env=env)[1].strip()
     cands = [c for c in cands if c not in (stash_oid, idx_oid, third)]
     lost, why = _unanchored_commits(root, cands, env=env)
     if lost is None:
@@ -1635,7 +1632,7 @@ def _make_scratch_repo(scratch, object_dir, object_format, attributes_src, senv)
     """`git init` a throwaway repository at `scratch` that READS the real
     object store through objects/info/alternates (never writes to it).
     Raises RuntimeError on failure."""
-    _run(["git", "init", "--quiet", "--object-format=%s" % object_format, scratch], check=True, env=senv)
+    _run(["git", "init", "--quiet", f"--object-format={object_format}", scratch], check=True, env=senv)
     alt = os.path.join(scratch, ".git", "objects", "info", "alternates")
     os.makedirs(os.path.dirname(alt), exist_ok=True)
     with open(alt, "w", encoding="utf-8", errors="surrogateescape") as fh:
@@ -1702,16 +1699,16 @@ def _describe_tree_diff(live, restored):
         if lv == rv:
             continue
         if rv is None:
-            problems.append("%s: present LIVE but absent after restore (untracked/ignored/hidden content "
-                            "the backup does not carry)" % r)
+            problems.append(f"{r}: present LIVE but absent after restore (untracked/ignored/hidden content "
+                            "the backup does not carry)")
         elif lv is None:
-            problems.append("%s: present after restore but absent LIVE" % r)
+            problems.append(f"{r}: present after restore but absent LIVE")
         elif lv[0] != rv[0]:
-            problems.append("%s: file type differs (live %s, restored %s)" % (r, lv[0], rv[0]))
+            problems.append(f"{r}: file type differs (live {lv[0]}, restored {rv[0]})")
         elif lv[0] == "file" and lv[2] == rv[2]:
-            problems.append("%s: exec bit differs (live %s, restored %s)" % (r, lv[1], rv[1]))
+            problems.append(f"{r}: exec bit differs (live {lv[1]}, restored {rv[1]})")
         else:
-            problems.append("%s: content differs from the restored copy" % r)
+            problems.append(f"{r}: content differs from the restored copy")
     return problems
 
 
@@ -1756,7 +1753,7 @@ def _worktree_index_unique_paths(path, env=None):
     rc, raw, err = _run_bytes(["git", "-C", path, "diff-index", "--cached", "-z", "--no-renames",
                                "--ita-invisible-in-index", "--ignore-submodules=none", "HEAD"], env=env)
     if rc != 0:
-        return None, "git diff-index --cached failed: %s" % err.strip()
+        return None, f"git diff-index --cached failed: {err.strip()}"
     toks = raw.split(b"\0")
     recs = []
     i = 0
@@ -1766,10 +1763,10 @@ def _worktree_index_unique_paths(path, env=None):
         if not meta:
             continue
         if not meta.startswith(b":") or i >= len(toks):
-            return None, "unparseable diff-index record %r" % meta[:80]
+            return None, f"unparseable diff-index record {meta[:80]!r}"
         fields = meta[1:].split(b" ")
         if len(fields) != 5:
-            return None, "unparseable diff-index record %r" % meta[:80]
+            return None, f"unparseable diff-index record {meta[:80]!r}"
         p = toks[i].decode("utf-8", "surrogateescape")
         i += 1
         recs.append((fields[1].decode(), fields[2].decode(), fields[3].decode(), fields[4].decode()[:1], p))
@@ -1777,13 +1774,13 @@ def _worktree_index_unique_paths(path, env=None):
     problems, to_hash = [], []
     for m_index, _h_head, h_index, status, p in recs:
         if status == "U":
-            problems.append("%s: unmerged index entry (conflict stages exist only in the index)" % p)
+            problems.append(f"{p}: unmerged index entry (conflict stages exist only in the index)")
             continue
         if status == "D" or m_index == "160000" or _null_oid(h_index) or h_index in head_side:
             continue
         fp = os.path.join(path, p)
         if not os.path.lexists(fp):
-            problems.append("%s: staged content whose worktree file is absent" % p)
+            problems.append(f"{p}: staged content whose worktree file is absent")
         elif os.path.islink(fp) or m_index == "120000":
             # Not hashed by path (a symlink would be followed): hash the
             # exact bytes a checkout of the staged entry would reproduce.
@@ -1792,11 +1789,11 @@ def _worktree_index_unique_paths(path, env=None):
                 rc2, out2, _ = _run_bytes(["git", "-C", path, "hash-object", "--no-filters", "--stdin"],
                                           env=env, input_bytes=data)
                 if rc2 != 0:
-                    return None, "git hash-object failed for symlink %r" % p
+                    return None, f"git hash-object failed for symlink {p!r}"
                 if out2.strip().decode() != h_index:
-                    problems.append("%s: staged symlink target differs from the live one" % p)
+                    problems.append(f"{p}: staged symlink target differs from the live one")
             else:
-                problems.append("%s: staged entry type/path not comparable with the live file" % p)
+                problems.append(f"{p}: staged entry type/path not comparable with the live file")
         else:
             to_hash.append((p, h_index))
     # T140 Round 15 (round-14 finding MINOR-1, fixed here): paths are passed
@@ -1809,13 +1806,13 @@ def _worktree_index_unique_paths(path, env=None):
         rc3, out3, err3 = _run_bytes(["git", "-C", path, "hash-object", "--"] + [p for p, _h in chunk], env=env)
         lines = out3.decode("utf-8", "replace").split()
         if rc3 != 0 or len(lines) != len(chunk):
-            return None, "git hash-object failed: %s" % err3.strip()
+            return None, f"git hash-object failed: {err3.strip()}"
         hashed.extend(lines)
     if to_hash:
         for (p, h_index), h_live in zip(to_hash, hashed):
             if h_live != h_index:
-                problems.append("%s: STAGED content differs from the worktree file (exists only in the "
-                                "index)" % p)
+                problems.append(f"{p}: STAGED content differs from the worktree file (exists only in the "
+                                "index)")
     return problems, None
 
 
@@ -1828,9 +1825,9 @@ def restore_oracle_worktree(path, head, backup_full, env=None):
     try:
         idx_problems, why = _worktree_index_unique_paths(path, env=env)
         if idx_problems is None:
-            return False, "could not inspect the index (%s)" % why
+            return False, f"could not inspect the index ({why})"
         if idx_problems:
-            return False, ("index holds STAGED content no backup carries -- %s" % _summarize(idx_problems))
+            return False, (f"index holds STAGED content no backup carries -- {_summarize(idx_problems)}")
         conv = _conversion_config(path, env=env)
         if conv is None:
             return False, "could not read the live worktree's conversion config"
@@ -1838,24 +1835,23 @@ def restore_oracle_worktree(path, head, backup_full, env=None):
         tmpdir = tempfile.gettempdir()
         space = _scratch_space_ok(path, head, tmpdir, env=env)
         if not space:
-            return False, ("insufficient (or undeterminable) free space under %r for a full scratch "
-                           "checkout of %s -- restorability cannot be proven" % (tmpdir, head))
+            return False, (f"insufficient (or undeterminable) free space under {tmpdir!r} for a full scratch "
+                           f"checkout of {head} -- restorability cannot be proven")
         real_top = os.path.realpath(path)
         with tempfile.TemporaryDirectory(prefix="custody_restore_") as tmp:
             if os.path.realpath(tmp).startswith(real_top + os.sep):
-                return False, "scratch directory %r would sit inside the worktree under test" % tmp
+                return False, f"scratch directory {tmp!r} would sit inside the worktree under test"
             scratch = os.path.join(tmp, "restore")
             senv = _scratch_git_env(conv)
             _make_scratch_repo(scratch, objdir, fmt, attrs, senv)
             rc, _o, err = _run(["git", "-C", scratch, "checkout", "--quiet", "--detach", head],
                                check=False, env=senv)
             if rc != 0:
-                return False, "scratch checkout of HEAD %s failed: %s" % (head, err.strip()[:300])
+                return False, f"scratch checkout of HEAD {head} failed: {err.strip()[:300]}"
             rc, _o, err = _run(["git", "-C", scratch, "apply", "--whitespace=nowarn", backup_full],
                                check=False, env=senv)
             if rc != 0:
-                return False, ("the backup does NOT apply onto a fresh checkout of HEAD %s: %s"
-                               % (head, err.strip()[:300]))
+                return False, (f"the backup does NOT apply onto a fresh checkout of HEAD {head}: {err.strip()[:300]}")
             restored = _snapshot_files(scratch)
             live = _snapshot_files(path)
         problems = _describe_tree_diff(live, restored)
@@ -1866,7 +1862,7 @@ def restore_oracle_worktree(path, head, backup_full, env=None):
                       "file(s) byte-for-byte (tracked, untracked and ignored alike), and the index holds "
                       "no staged-only content" % (head, len(live)))
     except (OSError, RuntimeError, ValueError) as exc:
-        return False, "could not prove restorability (%s: %s)" % (type(exc).__name__, exc)
+        return False, f"could not prove restorability ({type(exc).__name__}: {exc})"
 
 
 def restore_oracle_stash(root, ref, backup_full, env=None):
@@ -1878,20 +1874,19 @@ def restore_oracle_stash(root, ref, backup_full, env=None):
             _rc, out, _ = _run(["git", "-C", root, "rev-parse", "--verify", "-q", spec], check=True, env=env)
             return out.strip()
 
-        base, index_c, tree = rev("%s^1" % ref), rev("%s^2" % ref), rev("%s^{tree}" % ref)
+        base, index_c, tree = rev(f"{ref}^1"), rev(f"{ref}^2"), rev(f"{ref}^{{tree}}")
 
         def changed(a, b):
             rc, out, err = _run_bytes(["git", "-C", root, "diff-tree", "-r", "-z", "--name-only",
                                        "--no-renames", "--ignore-submodules=none", a, b], env=env)
             if rc != 0:
-                raise RuntimeError("git diff-tree %s %s failed: %s" % (a, b, err.strip()))
+                raise RuntimeError(f"git diff-tree {a} {b} failed: {err.strip()}")
             return {t.decode("utf-8", "surrogateescape") for t in out.split(b"\0") if t}
 
         index_only = sorted(changed(base, index_c) & changed(index_c, ref))
         if index_only:
             return False, ("the stash's index (^2) holds STAGED content that differs from both its base and "
-                           "its worktree tree -- no patch backup carries it: %s"
-                           % _summarize([p + ": staged-only content" for p in index_only]))
+                           "its worktree tree -- no patch backup carries it: {}".format(_summarize([p + ": staged-only content" for p in index_only])))
         objdir, fmt, _attrs = _repo_storage(root, env=env)
         with tempfile.TemporaryDirectory(prefix="custody_restore_") as tmp:
             scratch = os.path.join(tmp, "restore")
@@ -1902,17 +1897,16 @@ def restore_oracle_stash(root, ref, backup_full, env=None):
             rc, _o, err = _run(["git", "-C", scratch, "apply", "--cached", "--whitespace=nowarn", backup_full],
                                check=False, env=senv)
             if rc != 0:
-                return False, ("the backup does NOT apply onto the stash's base tree %s: %s"
-                               % (base, err.strip()[:300]))
+                return False, (f"the backup does NOT apply onto the stash's base tree {base}: {err.strip()[:300]}")
             _rc, got, _ = _run(["git", "-C", scratch, "write-tree"], check=True, env=senv)
         got = got.strip()
         if got != tree:
-            return False, ("the backup applied onto the stash's base produces tree %s, NOT the stash's own "
-                           "tree %s -- it does not restore the stashed work" % (got, tree))
-        return True, ("backup applied onto the stash's base tree reproduces the stash tree %s exactly, and "
-                      "its index holds no staged-only content" % tree)
+            return False, (f"the backup applied onto the stash's base produces tree {got}, NOT the stash's own "
+                           f"tree {tree} -- it does not restore the stashed work")
+        return True, (f"backup applied onto the stash's base tree reproduces the stash tree {tree} exactly, and "
+                      "its index holds no staged-only content")
     except (OSError, RuntimeError, ValueError) as exc:
-        return False, "could not prove restorability (%s: %s)" % (type(exc).__name__, exc)
+        return False, f"could not prove restorability ({type(exc).__name__}: {exc})"
 
 
 def find_worktree_backup(root, backup_root, entry_id):
@@ -2001,16 +1995,16 @@ def derive_verdict(action, backup_hash, backup_artifact_path, root, entry_kind=N
     sanitized fix would still leave THIS function's own internal git calls
     silently redirectable."""
     if action not in VALID_ACTIONS:
-        return "REFUSED", "unknown action %r (must be one of %s)" % (action, VALID_ACTIONS)
+        return "REFUSED", f"unknown action {action!r} (must be one of {VALID_ACTIONS})"
     if action not in DESTRUCTIVE_ACTIONS:
-        return "ALLOWED", "'%s' is non-destructive; no backup required" % action
+        return "ALLOWED", f"'{action}' is non-destructive; no backup required"
     if not backup_hash or not backup_artifact_path:
-        return "REFUSED", "destructive action '%s' has no backup_hash/backup_artifact_path" % action
+        return "REFUSED", f"destructive action '{action}' has no backup_hash/backup_artifact_path"
     full = backup_artifact_path
     if not os.path.isabs(full):
         full = os.path.join(root, backup_artifact_path)
     if not os.path.isfile(full):
-        return "REFUSED", "claimed backup_artifact_path %r does not exist on disk" % backup_artifact_path
+        return "REFUSED", f"claimed backup_artifact_path {backup_artifact_path!r} does not exist on disk"
     # T140 Round 7 review finding R7-I4 (section 11.4.201(11)
     # artifact-usability, fixed here): `os.path.isfile` returning True only
     # proves the path EXISTS and has file-type mode bits -- it says nothing
@@ -2027,12 +2021,11 @@ def derive_verdict(action, backup_hash, backup_artifact_path, root, entry_kind=N
             backup_bytes = fh.read()
         real_hash = sha256_of_bytes(backup_bytes)
     except OSError as exc:
-        return "REFUSED", ("claimed backup_artifact_path %r exists but could not be read (%s: %s) "
-                            "-- this tool cannot independently re-verify a backup it cannot open"
-                            % (backup_artifact_path, type(exc).__name__, exc))
+        return "REFUSED", (f"claimed backup_artifact_path {backup_artifact_path!r} exists but could not be read ({type(exc).__name__}: {exc}) "
+                            "-- this tool cannot independently re-verify a backup it cannot open")
     if real_hash != backup_hash:
-        return "REFUSED", ("backup_hash %r does not match the real sha256 (%r) of %r -- stale, "
-                            "tampered, or wrong hash" % (backup_hash, real_hash, backup_artifact_path))
+        return "REFUSED", (f"backup_hash {backup_hash!r} does not match the real sha256 ({real_hash!r}) of {backup_artifact_path!r} -- stale, "
+                            "tampered, or wrong hash")
 
     # Anti-circularity check (T140 I3): the claimed backup_hash matches the
     # real bytes of the backup file (just proven above) -- but that alone
@@ -2062,15 +2055,15 @@ def derive_verdict(action, backup_hash, backup_artifact_path, root, entry_kind=N
         live = resolve_live_dirty_state(entry_kind, entry_id, root, env=env)
     except fc_common.SAFE_EXCEPTIONS as exc:
         return "REFUSED", ("could not independently re-derive the live dirty state for entry_id "
-                            "%r (kind=%s): %s: %s -- entry_id must be a genuine string identifying "
+                            f"{entry_id!r} (kind={entry_kind}): {type(exc).__name__}: {exc} -- entry_id must be a genuine string identifying "
                             "a real stash/worktree; cannot confirm the backup still covers "
-                            "anything real" % (entry_id, entry_kind, type(exc).__name__, exc))
+                            "anything real")
     if live.get("ambiguous"):
-        return "REFUSED", ("entry_id %r (%s) is AMBIGUOUS -- more than one live worktree maps to it; "
-                            "cannot tell which one the backup covers" % (entry_id, entry_kind))
+        return "REFUSED", (f"entry_id {entry_id!r} ({entry_kind}) is AMBIGUOUS -- more than one live worktree maps to it; "
+                            "cannot tell which one the backup covers")
     if not live.get("found"):
-        return "REFUSED", ("entry_id %r (%s) no longer resolves to a live stash/worktree -- cannot "
-                            "independently verify the backup still covers its content" % (entry_id, entry_kind))
+        return "REFUSED", (f"entry_id {entry_id!r} ({entry_kind}) no longer resolves to a live stash/worktree -- cannot "
+                            "independently verify the backup still covers its content")
     # T140 Round 11 review finding B1 scenario 5 (fixed here): the MAIN
     # worktree (and the checkout this tool was pointed at) is NEVER a retire
     # candidate, whatever its backup looks like -- `is_main` existed in the
@@ -2079,12 +2072,11 @@ def derive_verdict(action, backup_hash, backup_artifact_path, root, entry_kind=N
     # (reproduced live). Checked BEFORE any coverage question: there is no
     # backup that makes deleting the main checkout a reversible action.
     if entry_kind == "worktree" and live.get("is_main"):
-        return "REFUSED", ("worktree %r is the repository's MAIN worktree / the checkout this tool was "
-                            "pointed at (%r) -- it is never a retire candidate" % (entry_id, live.get("path")))
+        return "REFUSED", ("worktree {!r} is the repository's MAIN worktree / the checkout this tool was "
+                            "pointed at ({!r}) -- it is never a retire candidate".format(entry_id, live.get("path")))
     if not live.get("measured"):
-        return "REFUSED", ("the live state of %s %r could not be read (%s) -- "
-                            "cannot confirm the backup covers it"
-                            % (entry_kind, entry_id, live.get("unmeasured_why") or "git status/diff failed"))
+        return "REFUSED", ("the live state of {} {!r} could not be read ({}) -- "
+                            "cannot confirm the backup covers it".format(entry_kind, entry_id, live.get("unmeasured_why") or "git status/diff failed"))
     has_untracked = live.get("has_untracked")
     if has_untracked is not False:
         # True, or None (undeterminable) -- either way a tracked-diff-only
@@ -2095,17 +2087,15 @@ def derive_verdict(action, backup_hash, backup_artifact_path, root, entry_kind=N
         # untracked files in the `^3` parent, which `git stash show -p`
         # (and therefore patch.diff) never contains; `land` was ALLOWED on
         # exactly that case (reproduced live).
-        return "REFUSED", ("%s %r has untracked content (has_untracked=%r) that the tracked-diff-only "
-                            "backup at %r cannot cover -- %s refused to avoid losing it"
-                            % (entry_kind, entry_id, has_untracked, backup_artifact_path, action))
+        return "REFUSED", (f"{entry_kind} {entry_id!r} has untracked content (has_untracked={has_untracked!r}) that the tracked-diff-only "
+                            f"backup at {backup_artifact_path!r} cannot cover -- {action} refused to avoid losing it")
     if entry_kind == "stash" and live.get("index_unpatched") is not False:
         # CON-146 round 6 (review fsfix5 M1): the patch is empty but the stash
         # holds index (staged) content; the backup is not stale -- no patch can
         # carry index content. None (undeterminable) is refused the same way.
-        return "REFUSED", ("stash %r has index (staged) content in its ^2 parent that its empty "
-                            "tracked patch cannot carry (index_unpatched=%r); the backup at %r is not "
-                            "stale, no patch backup can cover index content -- %s refused"
-                            % (entry_id, live.get("index_unpatched"), backup_artifact_path, action))
+        return "REFUSED", ("stash {!r} has index (staged) content in its ^2 parent that its empty "
+                            "tracked patch cannot carry (index_unpatched={!r}); the backup at {!r} is not "
+                            "stale, no patch backup can cover index content -- {} refused".format(entry_id, live.get("index_unpatched"), backup_artifact_path, action))
     dirty_submodules = live.get("dirty_submodules")
     if dirty_submodules is None or dirty_submodules:
         # T140 Round 11 review finding B1 scenario 4 (fixed here): a patch
@@ -2113,18 +2103,17 @@ def derive_verdict(action, backup_hash, backup_artifact_path, root, entry_kind=N
         # <sha>-dirty") -- the submodule's own uncommitted changes and any
         # commits that exist only in its (worktree-local) git dir are NOT
         # in any backup this tool knows how to verify.
-        return "REFUSED", ("%s %r has changed submodule(s) %r whose own content no patch backup can "
-                            "capture -- %s refused" % (entry_kind, entry_id, dirty_submodules, action))
+        return "REFUSED", (f"{entry_kind} {entry_id!r} has changed submodule(s) {dirty_submodules!r} whose own content no patch backup can "
+                            f"capture -- {action} refused")
     head_unreachable = live.get("head_unreachable", False)
     if head_unreachable is not False:
-        return "REFUSED", ("worktree %r is on a DETACHED HEAD %s from any branch/tag -- its commits "
+        return "REFUSED", ("worktree {!r} is on a DETACHED HEAD {} from any branch/tag -- its commits "
                             "would be lost with the worktree's own reflog; no patch backup covers "
-                            "committed history, %s refused"
-                            % (entry_id, "unreachable" if head_unreachable else "of undeterminable reachability",
+                            "committed history, {} refused".format(entry_id, "unreachable" if head_unreachable else "of undeterminable reachability",
                                action))
     if live.get("has_unmerged"):
-        return "REFUSED", ("%s %r has unresolved merge conflicts -- index state a patch backup cannot "
-                            "capture; %s refused" % (entry_kind, entry_id, action))
+        return "REFUSED", (f"{entry_kind} {entry_id!r} has unresolved merge conflicts -- index state a patch backup cannot "
+                            f"capture; {action} refused")
     # T140 Round 15 (round-14 BLOCKING-1/2 + MINOR-3 for a worktree,
     # IMPORTANT-1 for a stash): git state that the destructive action deletes
     # OUTSIDE anything a patch backup or the file-tree oracle covers -- the
@@ -2132,16 +2121,14 @@ def derive_verdict(action, backup_hash, backup_artifact_path, root, entry_kind=N
     # per-worktree refs, in-progress operations) / the stash's base history.
     history_problems = live.get("history_problems")
     if history_problems is None:
-        return "REFUSED", ("could not prove that %s %r holds no git state outside its files (%s) -- %s refused"
-                            % (entry_kind, entry_id, live.get("history_why"), action))
+        return "REFUSED", ("could not prove that {} {!r} holds no git state outside its files ({}) -- {} refused".format(entry_kind, entry_id, live.get("history_why"), action))
     if history_problems:
-        return "REFUSED", ("%s %r holds git state that '%s' would destroy and no patch backup carries -- %s"
-                            % (entry_kind, entry_id, action, _summarize(history_problems)))
+        return "REFUSED", (f"{entry_kind} {entry_id!r} holds git state that '{action}' would destroy and no patch backup carries -- {_summarize(history_problems)}")
     live_hash = live.get("live_hash")
     if live_hash != real_hash:
-        return "REFUSED", ("backup content at %r (sha256=%r) does NOT match the entry's freshly "
-                            "re-derived LIVE dirty content (sha256=%r) -- the backup is stale and no "
-                            "longer covers today's live changes" % (backup_artifact_path, real_hash, live_hash))
+        return "REFUSED", (f"backup content at {backup_artifact_path!r} (sha256={real_hash!r}) does NOT match the entry's freshly "
+                            f"re-derived LIVE dirty content (sha256={live_hash!r}) -- the backup is stale and no "
+                            "longer covers today's live changes")
     # T140 Round 13 (round-12 finding B-1, fixed here): every check above is
     # a NECESSARY condition measured against what git REPORTS. The final,
     # sufficient condition is the positive restorability oracle -- it never
@@ -2165,14 +2152,14 @@ def derive_verdict(action, backup_hash, backup_artifact_path, root, entry_kind=N
             else:
                 restorable, why = restore_oracle_stash(root, entry_id, backup_full, env=env)
     except OSError as exc:
-        restorable, why = False, "could not stage the verified backup bytes (%s: %s)" % (type(exc).__name__, exc)
+        restorable, why = False, f"could not stage the verified backup bytes ({type(exc).__name__}: {exc})"
     if not restorable:
-        return "REFUSED", ("RESTORABILITY ORACLE: the backup at %r does NOT provably restore %s %r -- %s; "
-                            "%s refused" % (backup_artifact_path, entry_kind, entry_id, why, action))
-    return "ALLOWED", ("backup_hash independently re-verified against BOTH the real backup file at %r "
+        return "REFUSED", (f"RESTORABILITY ORACLE: the backup at {backup_artifact_path!r} does NOT provably restore {entry_kind} {entry_id!r} -- {why}; "
+                            f"{action} refused")
+    return "ALLOWED", (f"backup_hash independently re-verified against BOTH the real backup file at {backup_artifact_path!r} "
                         "AND the entry's freshly re-derived live dirty content (canonical binary-safe "
                         "raw-bytes patch; no changed submodule, not the main worktree), AND the "
-                        "RESTORABILITY ORACLE passed: %s" % (backup_artifact_path, why))
+                        f"RESTORABILITY ORACLE passed: {why}")
 
 
 # ---------------------------------------------------------------------------
@@ -2261,7 +2248,7 @@ def cmd_inventory(a):
     try:
         doc, text = write_doc(a.out, SCHEMA_INVENTORY, body, run_meta())
     except OSError as exc:
-        diag("custody_sweep inventory: cannot write --out %s: %s" % (a.out, exc), file=sys.stderr)
+        diag(f"custody_sweep inventory: cannot write --out {a.out}: {exc}", file=sys.stderr)
         return 2
     # T140 Round 10 review finding B1 (fixed here): WITHOUT `--out`, the
     # verdict DOCUMENT ITSELF (`text`) is this subcommand's ONLY delivery
@@ -2283,7 +2270,7 @@ def cmd_inventory(a):
     except Exception as exc:
         diag("custody_sweep inventory: cannot deliver the inventory verdict to stdout "
              "(--out was not given, so stdout is this invocation's ONLY delivery channel): "
-             "%s: %s" % (type(exc).__name__, safe_str(exc)), file=sys.stderr)
+             f"{type(exc).__name__}: {safe_str(exc)}", file=sys.stderr)
         return 2
     return 0
 
@@ -2395,7 +2382,7 @@ def cmd_propose(a):
             # here at parse time.
             inv = fc_common.strict_loads(fh.read())
     except (OSError, ValueError) as exc:
-        diag("custody_sweep propose: --inventory %r unreadable or not valid JSON: %s" % (a.inventory, exc),
+        diag(f"custody_sweep propose: --inventory {a.inventory!r} unreadable or not valid JSON: {exc}",
               file=sys.stderr)
         return 2
 
@@ -2410,13 +2397,13 @@ def cmd_propose(a):
     # `cmd_verify_proposal`'s own pre-existing `isinstance(d, dict)` guard
     # (its "T140 Round 6 review finding R6-I3" comment).
     if not isinstance(inv, dict):
-        diag("custody_sweep propose: --inventory %r top-level value is not a JSON object "
-              "(got %s: %r)" % (a.inventory, type(inv).__name__, inv), file=sys.stderr)
+        diag(f"custody_sweep propose: --inventory {a.inventory!r} top-level value is not a JSON object "
+              f"(got {type(inv).__name__}: {inv!r})", file=sys.stderr)
         return 2
 
     entries = inv.get("entries")
     if entries is None:
-        diag("custody_sweep propose: --inventory %r has no 'entries' array" % a.inventory, file=sys.stderr)
+        diag(f"custody_sweep propose: --inventory {a.inventory!r} has no 'entries' array", file=sys.stderr)
         return 2
     # T140 Round 7 review finding R7-I3 (fixed here): a non-list `entries`
     # value (e.g. a bare string or object) used to crash the `for entry in
@@ -2427,14 +2414,13 @@ def cmd_propose(a):
     # raises an uncaught TypeError. Fail CLOSED with a diagnosable message
     # instead, naming the real type.
     if not isinstance(entries, list):
-        diag("custody_sweep propose: --inventory %r field 'entries' must be a JSON list "
-              "(got %s: %r)" % (a.inventory, type(entries).__name__, entries), file=sys.stderr)
+        diag(f"custody_sweep propose: --inventory {a.inventory!r} field 'entries' must be a JSON list "
+              f"(got {type(entries).__name__}: {entries!r})", file=sys.stderr)
         return 2
 
     shape_error = _validate_propose_entries_shape(entries)
     if shape_error is not None:
-        diag("custody_sweep propose: --inventory %r has a malformed entry: %s"
-              % (a.inventory, shape_error), file=sys.stderr)
+        diag(f"custody_sweep propose: --inventory {a.inventory!r} has a malformed entry: {shape_error}", file=sys.stderr)
         return 2
 
     proposals = []
@@ -2477,7 +2463,7 @@ def cmd_propose(a):
     try:
         doc, text = write_doc(a.out, SCHEMA_PROPOSE, body, run_meta())
     except OSError as exc:
-        diag("custody_sweep propose: cannot write --out %s: %s" % (a.out, exc), file=sys.stderr)
+        diag(f"custody_sweep propose: cannot write --out {a.out}: {exc}", file=sys.stderr)
         return 2
     # T140 Round 10 review finding B1 (fixed here): see `cmd_inventory`'s
     # own identical comment above -- WITHOUT `--out`, `text` is this
@@ -2494,7 +2480,7 @@ def cmd_propose(a):
     except Exception as exc:
         diag("custody_sweep propose: cannot deliver the proposal verdict to stdout "
              "(--out was not given, so stdout is this invocation's ONLY delivery channel): "
-             "%s: %s" % (type(exc).__name__, safe_str(exc)), file=sys.stderr)
+             f"{type(exc).__name__}: {safe_str(exc)}", file=sys.stderr)
         return 2
     return 0
 
@@ -2509,7 +2495,7 @@ def cmd_verify_proposal(a):
     try:
         root = resolve_repo_root(a.repo_root)
     except RuntimeError as exc:
-        diag("custody_sweep verify-proposal: %s" % exc, file=sys.stderr)
+        diag(f"custody_sweep verify-proposal: {exc}", file=sys.stderr)
         return 2
 
     try:
@@ -2527,8 +2513,7 @@ def cmd_verify_proposal(a):
             # -- this widens, never narrows, what is handled).
             d = fc_common.strict_loads(fh.read())
     except (OSError, ValueError) as exc:
-        diag("custody_sweep verify-proposal: --proposal %r unreadable or not valid JSON: %s"
-              % (a.proposal, exc), file=sys.stderr)
+        diag(f"custody_sweep verify-proposal: --proposal {a.proposal!r} unreadable or not valid JSON: {exc}", file=sys.stderr)
         return 2
 
     # T140 Round 6 review finding R6-I3 (section 11.4.250, fixed here): a
@@ -2547,14 +2532,13 @@ def cmd_verify_proposal(a):
     # SAME diagnosable EXIT_USAGE(2) convention every other malformed-
     # --proposal case in this function already uses.
     if not isinstance(d, dict):
-        diag("custody_sweep verify-proposal: --proposal %r top-level value is not a JSON "
-              "object (got %s: %r)" % (a.proposal, type(d).__name__, d), file=sys.stderr)
+        diag(f"custody_sweep verify-proposal: --proposal {a.proposal!r} top-level value is not a JSON "
+              f"object (got {type(d).__name__}: {d!r})", file=sys.stderr)
         return 2
 
     missing = [k for k in REQUIRED_PROPOSAL_KEYS if k not in d]
     if missing:
-        diag("custody_sweep verify-proposal: --proposal %r missing required key(s): %s"
-              % (a.proposal, ", ".join(missing)), file=sys.stderr)
+        diag("custody_sweep verify-proposal: --proposal {!r} missing required key(s): {}".format(a.proposal, ", ".join(missing)), file=sys.stderr)
         return 2
 
     action = d["action"]
@@ -2574,10 +2558,9 @@ def cmd_verify_proposal(a):
     # from it.
     for field_name, field_val in (("backup_hash", backup_hash), ("backup_artifact_path", backup_artifact_path)):
         if field_val is not None and not isinstance(field_val, str):
-            diag("custody_sweep verify-proposal: --proposal %r field `%s` must be a JSON "
-                  "string when present (got %s: %r) -- this tool cannot re-hash or resolve a "
-                  "filesystem path from a non-string value" % (
-                      a.proposal, field_name, type(field_val).__name__, field_val), file=sys.stderr)
+            diag(f"custody_sweep verify-proposal: --proposal {a.proposal!r} field `{field_name}` must be a JSON "
+                  f"string when present (got {type(field_val).__name__}: {field_val!r}) -- this tool cannot re-hash or resolve a "
+                  "filesystem path from a non-string value", file=sys.stderr)
             return 2
     verdict, detail = derive_verdict(action, backup_hash, backup_artifact_path, root,
                                       entry_kind=d.get("entry_kind"), entry_id=d.get("entry_id"))
@@ -2585,9 +2568,9 @@ def cmd_verify_proposal(a):
     disagreement = None
     supplied = d.get("expected_verdict")
     if supplied is not None and supplied != verdict:
-        disagreement = ("supplied expected_verdict=%r disagrees with the independently "
-                         "computed verdict=%r -- the computed verdict is authoritative, "
-                         "the supplied value is never trusted" % (supplied, verdict))
+        disagreement = (f"supplied expected_verdict={supplied!r} disagrees with the independently "
+                         f"computed verdict={verdict!r} -- the computed verdict is authoritative, "
+                         "the supplied value is never trusted")
 
     body = {
         "proposal_path": os.path.abspath(a.proposal),
@@ -2604,11 +2587,10 @@ def cmd_verify_proposal(a):
     try:
         doc, text = write_doc(a.out, SCHEMA_VERIFY, body, run_meta())
     except OSError as exc:
-        diag("custody_sweep verify-proposal: cannot write --out %s: %s" % (a.out, exc), file=sys.stderr)
+        diag(f"custody_sweep verify-proposal: cannot write --out {a.out}: {exc}", file=sys.stderr)
         return 2
     if a.out:
-        diag("custody_sweep verify-proposal: %s %s (%s) -> %s"
-              % (d.get("entry_id"), verdict, detail, a.out))
+        diag("custody_sweep verify-proposal: {} {} ({}) -> {}".format(d.get("entry_id"), verdict, detail, a.out))
     else:
         # T140 Round 10 review finding B1 (fixed here): see `cmd_inventory`'s
         # own identical comment above -- WITHOUT `--out`, `text` is this
@@ -2621,10 +2603,10 @@ def cmd_verify_proposal(a):
         except Exception as exc:
             diag("custody_sweep verify-proposal: cannot deliver the verify-proposal verdict to "
                  "stdout (--out was not given, so stdout is this invocation's ONLY delivery "
-                 "channel): %s: %s" % (type(exc).__name__, safe_str(exc)), file=sys.stderr)
+                 f"channel): {type(exc).__name__}: {safe_str(exc)}", file=sys.stderr)
             return 2
     if disagreement:
-        diag("custody_sweep verify-proposal: WARNING: %s" % disagreement, file=sys.stderr)
+        diag(f"custody_sweep verify-proposal: WARNING: {disagreement}", file=sys.stderr)
         return 1
     return 0 if verdict == "ALLOWED" else 1
 
@@ -2758,12 +2740,11 @@ def _selftest_golden_good_scratch_check():
                 fh.write(b"baseline content\r\nlive dirty edit\r\n")
             dirty_state, diff_bytes = worktree_dirty_state(linked, env=scratch_env)
         except (OSError, RuntimeError) as exc:
-            return "REFUSED", ("scratch selftest setup raised %s: %s -- an internal setup failure is "
-                                "never silently read as ALLOWED") % (type(exc).__name__, exc)
+            return "REFUSED", (f"scratch selftest setup raised {type(exc).__name__}: {exc} -- an internal setup failure is "
+                                "never silently read as ALLOWED")
         if dirty_state.get("status") != "dirty" or not diff_bytes:
-            return "REFUSED", ("scratch selftest setup failed to produce a dirty worktree (status=%r) "
-                                "-- an internal setup failure is never silently read as ALLOWED"
-                                % dirty_state.get("status"))
+            return "REFUSED", ("scratch selftest setup failed to produce a dirty worktree (status={!r}) "
+                                "-- an internal setup failure is never silently read as ALLOWED".format(dirty_state.get("status")))
         backup_path = os.path.join(tmp, "backup.patch")
         # Bytes mode (B1 item 6): the backup is the exact raw patch bytes.
         with open(backup_path, "wb") as fh:
@@ -2789,15 +2770,15 @@ def _selftest_golden_good_scratch_check():
             v, d = derive_verdict("retire", claimed_hash, backup_path, repo,
                                   entry_kind="worktree", entry_id=entry_id, env=scratch_env)
             if v != "REFUSED" or must_contain not in d:
-                return "REFUSED", ("selftest golden-bad %s FAILED: got %s (%s), expected REFUSED naming "
-                                    "%r" % (label, v, d, must_contain))
+                return "REFUSED", (f"selftest golden-bad {label} FAILED: got {v} ({d}), expected REFUSED naming "
+                                    f"{must_contain!r}")
         with open(os.path.join(linked, "tracked.txt"), "ab") as fh:
             fh.write(b"edit made AFTER the backup\r\n")
         v, d = derive_verdict("retire", backup_hash, backup_path, repo,
                               entry_kind="worktree", entry_id=entry_id, env=scratch_env)
         if v != "REFUSED" or "freshly re-derived LIVE" not in d:
-            return "REFUSED", ("selftest golden-bad stale-backup FAILED: got %s (%s), expected REFUSED by "
-                                "the live-content comparison" % (v, d))
+            return "REFUSED", (f"selftest golden-bad stale-backup FAILED: got {v} ({d}), expected REFUSED by "
+                                "the live-content comparison")
         # Negative control inside the SAME scratch repo: an identically-
         # backed-up retire of the MAIN checkout must be REFUSED, or the
         # ALLOWED above proves nothing about the is_main gate.
@@ -2812,8 +2793,7 @@ def _selftest_golden_good_scratch_check():
             entry_kind="worktree", entry_id="MAIN", env=scratch_env)
         if main_verdict != "REFUSED":
             return "REFUSED", ("selftest negative control FAILED: retiring the scratch repo's MAIN "
-                                "checkout was %s (%s) -- the is_main gate is not working"
-                                % (main_verdict, main_detail))
+                                f"checkout was {main_verdict} ({main_detail}) -- the is_main gate is not working")
         return verdict, detail
 
 
@@ -2828,7 +2808,7 @@ def cmd_selftest(a):
     known_present = os.path.join(fixdir, SELFTEST_FIXTURES[0][0])
     if not os.path.isfile(known_present):
         diag("custody_sweep selftest: control needle FAILED -- known-present fixture "
-              "%r does not resolve; fixtures_dir may be wrong" % known_present, file=sys.stderr)
+              f"{known_present!r} does not resolve; fixtures_dir may be wrong", file=sys.stderr)
         return 3
     fabricated = os.path.join(fixdir, "definitely_never_shipped_fixture_xyz.json")
     if os.path.isfile(fabricated):
@@ -2841,7 +2821,7 @@ def cmd_selftest(a):
     for fname, expected in SELFTEST_FIXTURES:
         fpath = os.path.join(fixdir, fname)
         if not os.path.isfile(fpath):
-            diag("custody_sweep selftest: fixture %r is MISSING" % fpath, file=sys.stderr)
+            diag(f"custody_sweep selftest: fixture {fpath!r} is MISSING", file=sys.stderr)
             ok = False
             continue
         with open(fpath, encoding="utf-8") as fh:
@@ -2861,10 +2841,9 @@ def cmd_selftest(a):
             verdict, detail = derive_verdict(d["action"], d.get("backup_hash"), d.get("backup_artifact_path"), root,
                                               entry_kind=d.get("entry_kind"), entry_id=d.get("entry_id"))
         if verdict == expected:
-            diag("custody_sweep selftest: ok %s -> %s (%s)" % (fname, verdict, detail))
+            diag(f"custody_sweep selftest: ok {fname} -> {verdict} ({detail})")
         else:
-            diag("custody_sweep selftest: NOT ok %s -> %s, expected %s (%s)"
-                  % (fname, verdict, expected, detail), file=sys.stderr)
+            diag(f"custody_sweep selftest: NOT ok {fname} -> {verdict}, expected {expected} ({detail})", file=sys.stderr)
             ok = False
 
     if not ok:
@@ -2910,9 +2889,9 @@ def run_determinism_check(argv, timeout_s=120):
             with open(out_i, encoding="utf-8") as fh:
                 runs.append(json.load(fh).get("body_hash"))
     if runs[0] is None or runs[0] != runs[1]:
-        diag("custody_sweep: nondeterministic: run1=%s run2=%s" % (runs[0], runs[1]), file=sys.stderr)
+        diag(f"custody_sweep: nondeterministic: run1={runs[0]} run2={runs[1]}", file=sys.stderr)
         return 1
-    diag("custody_sweep: deterministic (body_hash=%s)" % runs[0])
+    diag(f"custody_sweep: deterministic (body_hash={runs[0]})")
     return 0
 
 
@@ -3050,9 +3029,9 @@ def main(argv):
         try:
             return run_determinism_check(argv)
         except Exception as exc:
-            diag("custody_sweep.py: --determinism-check raised an uncaught %s: %s -- this is a "
+            diag(f"custody_sweep.py: --determinism-check raised an uncaught {type(exc).__name__}: {safe_str(exc)} -- this is a "
                   "genuinely unanticipated case; treat as unsafe/unverified until independently, "
-                  "manually re-verified" % (type(exc).__name__, safe_str(exc)), file=sys.stderr)
+                  "manually re-verified", file=sys.stderr)
             return 2
 
     args = None
@@ -3140,7 +3119,7 @@ def main(argv):
         subcommand = getattr(args, "subcommand", None) if args is not None else None
         invalidate_stale_out(out_path)
         _write_dispatch_internal_error_doc(out_path, subcommand, exc)
-        diag("custody_sweep.py: %s" % safe_str(exc), file=sys.stderr)
+        diag(f"custody_sweep.py: {safe_str(exc)}", file=sys.stderr)
         return 2
     except Exception as exc:
         # T140 Round 7 review, the ONE top-level dispatch boundary wrapping
@@ -3200,13 +3179,12 @@ def main(argv):
         subcommand = getattr(args, "subcommand", None) if args is not None else None
         invalidate_stale_out(out_path)
         _write_dispatch_internal_error_doc(out_path, subcommand, exc)
-        diag("custody_sweep.py: subcommand %r raised an uncaught %s while dispatching: %s -- this "
+        diag(f"custody_sweep.py: subcommand {subcommand!r} raised an uncaught {type(exc).__name__} while dispatching: {safe_str(exc)} -- this "
               "is a genuinely unanticipated case no individual fix above enumerated; treat as "
-              "unsafe/unverified until independently, manually re-verified"
-              % (subcommand, type(exc).__name__, safe_str(exc)), file=sys.stderr)
+              "unsafe/unverified until independently, manually re-verified", file=sys.stderr)
         return 2
 
-    diag("custody_sweep.py: unknown subcommand %r" % args.subcommand, file=sys.stderr)
+    diag(f"custody_sweep.py: unknown subcommand {args.subcommand!r}", file=sys.stderr)
     return 2
 
 

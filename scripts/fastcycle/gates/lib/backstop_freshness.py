@@ -185,17 +185,17 @@ def main(argv):
     a = build_parser().parse_args(argv[1:])
 
     if not os.path.isfile(a.registry):
-        sys.stderr.write("backstop_freshness: --registry not found: %s\n" % a.registry)
+        sys.stderr.write(f"backstop_freshness: --registry not found: {a.registry}\n")
         return EXIT_USAGE
     try:
         guards = load_registry(a.registry)
     except (OSError, json.JSONDecodeError) as exc:
-        sys.stderr.write("backstop_freshness: cannot read/parse --registry: %s\n" % exc)
+        sys.stderr.write(f"backstop_freshness: cannot read/parse --registry: {exc}\n")
         return EXIT_USAGE
     try:
         topology_scope = load_topology_scope(a.topology_in_scope)
     except OSError as exc:
-        sys.stderr.write("backstop_freshness: cannot read --topology-in-scope file: %s\n" % exc)
+        sys.stderr.write(f"backstop_freshness: cannot read --topology-in-scope file: {exc}\n")
         return EXIT_USAGE
 
     out_dir = os.path.dirname(os.path.abspath(a.out))
@@ -217,15 +217,15 @@ def main(argv):
             fh.write(canonical_json(result))
             fh.write("\n")
         sys.stderr.write(
-            "backstop_freshness: BLIND -- registry %s is empty, no pressure is "
-            "computable over nothing (SOL-09 section 2 point 4)\n" % a.registry
+            f"backstop_freshness: BLIND -- registry {a.registry} is empty, no pressure is "
+            "computable over nothing (SOL-09 section 2 point 4)\n"
         )
         return EXIT_BLIND
 
     try:
         result, _ordered = _result_body(guards, a.fingerprint, topology_scope)
     except (KeyError, ValueError, TypeError) as exc:
-        sys.stderr.write("backstop_freshness: malformed registry entry: %s\n" % exc)
+        sys.stderr.write(f"backstop_freshness: malformed registry entry: {exc}\n")
         return EXIT_USAGE
 
     if a.determinism_check:
@@ -233,8 +233,7 @@ def main(argv):
         if result["body_hash"] != result2["body_hash"]:
             sys.stderr.write(
                 "backstop_freshness: --determinism-check FAILED: two consecutive "
-                "runs produced different bodies (%s != %s)\n"
-                % (result["body_hash"], result2["body_hash"])
+                "runs produced different bodies ({} != {})\n".format(result["body_hash"], result2["body_hash"])
             )
             return EXIT_FINDING
 

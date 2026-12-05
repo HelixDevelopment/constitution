@@ -111,7 +111,7 @@ def main(argv):
         m = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(m)
     except Exception as exc:  # noqa: BLE001
-        print("LINEEND-BLIND cannot load the checker: %s" % exc)
+        print(f"LINEEND-BLIND cannot load the checker: {exc}")
         return 2
     if R.MDIT_VERSION is None:
         print("LINEEND-BLIND markdown-it-py is not importable: the lone-CR class has no reference reader here")
@@ -144,8 +144,7 @@ def main(argv):
                     agree += 1
                 elif m.check_body(v, ctx=ctx) is None:
                     danger += 1
-                    print("LE-DANGER %s %s %s: checker %r mdit %r" % (name, place, sname, [x[:40] for x in cm],
-                                                                    [x[:40] for x in ref]))
+                    print(f"LE-DANGER {name} {place} {sname}: checker {[x[:40] for x in cm]!r} mdit {[x[:40] for x in ref]!r}")
                 else:
                     refused += 1
     exe = None if "--no-pandoc" in argv else shutil.which("pandoc")

@@ -47,11 +47,11 @@ class Scan(unittest.TestCase):
         for kind, cls in [("github","github"),("github_pat","github"),("gitlab","gitlab"),("sk","sk"),("jev","jev_gateway"),("bearer","bearer"),("aws","aws")]:
             with self.subTest(kind=kind):
                 v = fake(kind); self.vals.append(v)
-                self.w("a_%s.jsonl" % kind, ['{"text": "out: %s done"}' % v])
+                self.w(f"a_{kind}.jsonl", [f'{{"text": "out: {v} done"}}'])
                 r = self.scan()
                 self.assertEqual(r.returncode, 0, r.stderr)
                 d = json.loads(r.stdout)
-                total = sum(f["counts"].get(cls, 0) for f in d["files"] if f["path"].endswith("a_%s.jsonl" % kind))
+                total = sum(f["counts"].get(cls, 0) for f in d["files"] if f["path"].endswith(f"a_{kind}.jsonl"))
                 self.assertEqual(total, 1, (kind, d))
                 self.assertNoValue(r)
     # oracle: SPECIFIED (synthetic credential-shaped inputs built from fragments with hand-stated expected counts and exit codes)
@@ -459,7 +459,7 @@ class Round3(unittest.TestCase):
         self.assertEqual(r.returncode, 4); self.assertEqual(self.state()["state"], "error")
     # oracle: INVARIANT (worst-case buffer product stays under the stated memory bound)
     def test_I1_streaming_buffers_bounded_by_unit_memory(self):
-        out = subprocess.run([sys.executable, "-I", "-c", "import sys;sys.path.insert(0,%r);import credscan;print(credscan.CHUNK, credscan.MAX_UNBROKEN)" % os.path.join(HERE, "..")],
+        out = subprocess.run([sys.executable, "-I", "-c", "import sys;sys.path.insert(0,{!r});import credscan;print(credscan.CHUNK, credscan.MAX_UNBROKEN)".format(os.path.join(HERE, ".."))],
                              capture_output=True, text=True).stdout.split()
         chunk, unbroken = int(out[0]), int(out[1])
         # worst-case working set ~ (carry + chunk) * a few copies must stay far below MemoryMax=1G
@@ -510,9 +510,9 @@ class Round4(unittest.TestCase):
         p = os.path.join(self.t, "big.jsonl")
         with open(p, "w") as f:
             line = "x" * 1023 + "\n"
-            for i in range(8 * 1024 - 1): f.write(line)          # ~8 MiB, then an odd-length line so the chunk cut falls mid-line
+            f.writelines(line for i in range(8 * 1024 - 1))          # ~8 MiB, then an odd-length line so the chunk cut falls mid-line
             f.write("y" * 500 + " pre " + v1 + " post\n")
-            for i in range(12 * 1024): f.write(line)
+            f.writelines(line for i in range(12 * 1024))
             f.write(v2)              # last line has NO trailing newline
         r = run(SCAN, "scan", "--root", self.t, "--json")
         d = json.loads(r.stdout)
@@ -578,7 +578,7 @@ class Round4(unittest.TestCase):
         for extra in ("", "\n# changed logic\n"):
             d = tempfile.mkdtemp(prefix="credscan_v."); src = open(SCAN).read() + extra
             open(os.path.join(d, "credscan.py"), "w").write(src)
-            outs.append(subprocess.run([sys.executable, "-I", "-c", "import sys;sys.path.insert(0,%r);import credscan;print(credscan._version())" % d], capture_output=True, text=True).stdout)
+            outs.append(subprocess.run([sys.executable, "-I", "-c", f"import sys;sys.path.insert(0,{d!r});import credscan;print(credscan._version())"], capture_output=True, text=True).stdout)
         self.assertNotEqual(outs[0], outs[1])
     # oracle: SPECIFIED (synthetic credential-shaped inputs built from fragments with hand-stated expected counts and exit codes)
     def test_malformed_cache_entry_is_a_miss_not_an_error(self):

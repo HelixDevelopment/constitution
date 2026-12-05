@@ -185,12 +185,12 @@ MAX_SCRIPT_BYTES = 4 * 1024 * 1024
 PREFIX = "**Verification:** provisional"
 SECTION = " (section 11.4.290)"
 SEP = re.compile(" (?:--|—) ")
-FIELD_PART = re.compile(r"(job|checks|layer|target|artifact|due|note)(?:: | )(.*)\Z", re.S)
+FIELD_PART = re.compile(r"(job|checks|layer|target|artifact|due|note)(?:: | )(.*)\Z", re.DOTALL)
 DEFAULT_WINDOW = 60
 
 # grammar atoms (ASCII only; every pattern is used with fullmatch)
 PART = r"[A-Za-z0-9_.+-]+"
-PATH_RE = re.compile(r"%s(?:/%s)*" % (PART, PART))
+PATH_RE = re.compile(rf"{PART}(?:/{PART})*")
 INT_RE = re.compile(r"0|[1-9][0-9]{0,9}")
 OPTION_RE = re.compile(r"(-[A-Za-z]|--[a-z][a-z0-9-]*)(?:=(.+))?")
 SELECTOR_RE = re.compile(r"(?=[^0-9]*[0-9])[A-Za-z][A-Za-z0-9_.-]{0,63}")
@@ -207,8 +207,7 @@ TARGET_KINDS = ("board", "device", "container", "vm", "runner")
 REMOTE_RE = re.compile(r"remote ([a-z0-9_]{1,64})")
 KIND_RE = re.compile(r"(board|device|container|vm|runner) ([A-Za-z0-9][A-Za-z0-9._:-]{0,63})")
 HEX = r"[0-9a-f]{7,64}"
-ATERM_RE = re.compile(r"main|main@%s|commit %s|merge %s|tag (?=[^0-9]*[0-9])[A-Za-z0-9][A-Za-z0-9._-]{0,63}" % (
-    HEX, HEX, HEX))
+ATERM_RE = re.compile(rf"main|main@{HEX}|commit {HEX}|merge {HEX}|tag (?=[^0-9]*[0-9])[A-Za-z0-9][A-Za-z0-9._-]{{0,63}}")
 DUE_RE = re.compile(r"([0-9]{4})-([0-9]{2})-([0-9]{2})"
                     r"(?:T([0-9]{2}):([0-9]{2})(?::([0-9]{2}))?(Z|[+-][0-9]{2}:[0-9]{2})?)?")
 PRINTABLE = re.compile(r"[\x20-\x7e]*")
@@ -244,7 +243,7 @@ try:
 except Exception as _exc:  # noqa: BLE001 -- reported as BLIND by main() and as a refusal by check_body()
     _MarkdownIt = None
     MDIT_VERSION = None
-    _MDIT_ERROR = "%s: %s" % (_exc.__class__.__name__, str(_exc)[:120])
+    _MDIT_ERROR = f"{_exc.__class__.__name__}: {str(_exc)[:120]}"
 _MD = {}
 _PANDOC = []
 MAX_BODY = 64 * 1024  # 4.9 times the longest real body (13433, 2026-11-17); pandoc needs ~17 s per MiB
@@ -347,9 +346,9 @@ def _pandoc_version():
                 if version is None:
                     problem = "pandoc --version does not name a version"
             except (OSError, subprocess.SubprocessError) as exc:
-                problem = "pandoc cannot be run (%s)" % exc.__class__.__name__
+                problem = f"pandoc cannot be run ({exc.__class__.__name__})"
         if problem is None and version not in PANDOC_TESTED:
-            problem = "pandoc %s is not a tested version (%s)" % (version, ", ".join(PANDOC_TESTED))
+            problem = "pandoc {} is not a tested version ({})".format(version, ", ".join(PANDOC_TESTED))
         _PANDOC.append((path, version, problem))
     return _PANDOC[0]
 
@@ -358,14 +357,14 @@ def reader_problem():
     """None when both readers are a tested version and the reading table is intact; else the reason (the run is
     BLIND)."""
     if _MarkdownIt is None:
-        return "markdown-it-py cannot be imported (%s)" % _MDIT_ERROR
+        return f"markdown-it-py cannot be imported ({_MDIT_ERROR})"
     if MDIT_VERSION not in MDIT_TESTED:
-        return "markdown-it-py %s is not a tested version (%s)" % (MDIT_VERSION, ", ".join(MDIT_TESTED))
+        return "markdown-it-py {} is not a tested version ({})".format(MDIT_VERSION, ", ".join(MDIT_TESTED))
     pp = _pandoc_version()[2]
     if pp is not None:
         return pp
     if _reading()[2] is not None:
-        return "the reading table is not intact (%s)" % _reading()[2]
+        return f"the reading table is not intact ({_reading()[2]})"
     return None
 
 
@@ -409,14 +408,14 @@ def _reading():
                     if ln.startswith("#"):
                         continue
                     if f[0] == "D" and len(f) == 3:
-                        ranges.append("%s-%s" % (re.escape(chr(int(f[1], 16))), re.escape(chr(int(f[2], 16)))))
+                        ranges.append(f"{re.escape(chr(int(f[1], 16)))}-{re.escape(chr(int(f[2], 16)))}")
                     elif f[0] == "R" and len(f) == 3:
                         rmap[int(f[1], 16)] = "".join(chr(int(x, 16)) for x in f[2].split(" ") if x)
                     else:
                         raise ValueError(ln[:40])
-                drop = re.compile("[%s]" % "".join(ranges))
+                drop = re.compile("[{}]".format("".join(ranges)))
             except ValueError as exc:
-                drop, rmap, problem = None, None, "a line cannot be read: %s" % exc
+                drop, rmap, problem = None, None, f"a line cannot be read: {exc}"
         _READING.append((drop, rmap, problem))
     return _READING[0]
 
@@ -488,7 +487,7 @@ def outside_alphabet(s, extra):
 
 
 def describe_char(ch):
-    return "U+%04X %s (%s)" % (ord(ch), unicodedata.name(ch, "unnamed"), unicodedata.category(ch))
+    return "U+{:04X} {} ({})".format(ord(ch), unicodedata.name(ch, "unnamed"), unicodedata.category(ch))
 
 
 def body_problem(body, lines):
@@ -505,23 +504,22 @@ def body_problem(body, lines):
         return "line-end: a CR that is not followed by LF (readers disagree on it)"
     decoded = html.unescape(body)
     for ch in sorted(set(decoded) & BIDI_CONTROLS):
-        return "bidi: U+%04X %s" % (ord(ch), unicodedata.name(ch, "unnamed"))
+        return "bidi: U+{:04X} {}".format(ord(ch), unicodedata.name(ch, "unnamed"))
     for ref in NUM_REF.finditer(body):
         cp = int(ref.group(1), 16) if ref.group(1) else int(ref.group(2))
         ch = chr(cp) if 0 < cp <= 0x10FFFF and not 0xD800 <= cp <= 0xDFFF else "\ufffd"
         if outside_alphabet(ch, BODY_EXTRA) is not None:
-            return "char: the body holds the character reference %s, %s, outside THE BODY ALPHABET" % (
-                ref.group(0), describe_char(ch))
+            return f"char: the body holds the character reference {ref.group(0)}, {describe_char(ch)}, outside THE BODY ALPHABET"
     bad = outside_alphabet(decoded, BODY_EXTRA)
     if bad is not None:
-        return "char: the body holds %s, outside THE BODY ALPHABET" % describe_char(bad)
+        return f"char: the body holds {describe_char(bad)}, outside THE BODY ALPHABET"
     for j, ln in enumerate(lines):
         if DIV_FENCE.match(ln):
             return "div: line %d starts a pandoc fenced div" % (j + 1)
     if not TAG_START.search(body):
         return None
     if REF_DEF.search(body):
-        return "raw-html: %r with a link reference definition in the body" % TAG_START.search(body).group(0)
+        return f"raw-html: {TAG_START.search(body).group(0)!r} with a link reference definition in the body"
     in_fence = False
     for j, ln in enumerate(lines):
         if FENCE_LIKE.match(ln):
@@ -538,7 +536,7 @@ def body_problem(body, lines):
         elif not in_fence and TAG_START.search(ln):
             return "raw-html: %r on line %d (outside a ``` fence)" % (ln[TAG_START.search(ln).start():][:30], j + 1)
     if in_fence:
-        return "raw-html: %r with a ``` fence that is not closed" % TAG_START.search(body).group(0)
+        return f"raw-html: {TAG_START.search(body).group(0)!r} with a ``` fence that is not closed"
     return None
 
 
@@ -553,13 +551,13 @@ def _output(h, reader):
         text.append(html.unescape(h[pos:m.start()]))
         t = OUT_TAG.match(h, m.start())
         if t is None:
-            raise ReaderError("%s writes %r, which is not a tag of THE READER OUTPUT" % (reader, h[m.start():][:30]))
+            raise ReaderError(f"{reader} writes {h[m.start():][:30]!r}, which is not a tag of THE READER OUTPUT")
         close, name, at = t.group(1), t.group(2), t.group(3)
         if name not in OUT_TAGS:
-            raise ReaderError("%s writes <%s>, which is not a tag of THE READER OUTPUT" % (reader, name))
+            raise ReaderError(f"{reader} writes <{name}>, which is not a tag of THE READER OUTPUT")
         for an, av in OUT_ATTR.findall(at):
             if an not in OUT_ATTRS or (an == "style" and not OUT_STYLE.fullmatch(html.unescape(av))):
-                raise ReaderError("%s writes the attribute %s=%r" % (reader, an, av[:30]))
+                raise ReaderError(f"{reader} writes the attribute {an}={av[:30]!r}")
             if name == "img" and an == "alt":
                 text.append(html.unescape(av))
             else:
@@ -642,18 +640,17 @@ def confirm(body, rest):
         try:
             paras, text, attrs = _output(render(body + "\n\n" + probe + "\n", r), r)
         except (ReaderError, OSError, subprocess.SubprocessError, UnicodeDecodeError) as exc:
-            return ["reader: %s" % (exc if isinstance(exc, ReaderError) else "%s: %s" % (r, exc.__class__.__name__))]
+            return ["reader: %s" % (exc if isinstance(exc, ReaderError) else f"{r}: {exc.__class__.__name__}")]
         if paras.count(probe) != 1:
-            return ["open: %s does not show a paragraph that follows the body as a paragraph of its own" % r]
+            return [f"open: {r} does not show a paragraph that follows the body as a paragraph of its own"]
         if paras.count(want) != 1:
-            return ["exact: %s does not show the line as a paragraph of its own, exactly as written" % r]
+            return [f"exact: {r} does not show the line as a paragraph of its own, exactly as written"]
         bad = outside_alphabet(text + "".join(attrs), SHOWN_EXTRA)
         if bad is not None:
-            return ["shown: %s shows %s, outside THE BODY ALPHABET and pandoc's smart characters" % (
-                r, describe_char(bad))]
+            return [f"shown: {r} shows {describe_char(bad)}, outside THE BODY ALPHABET and pandoc's smart characters"]
         shown = text.replace("Verification:" + shown_rest, "", 1)
         if near_label(shown) or any(near_label(a) for a in attrs):
-            return ["label: %s shows the label elsewhere" % r]
+            return [f"label: {r} shows the label elsewhere"]
     return []
 
 
@@ -695,7 +692,7 @@ def top_paragraphs(h):
         if name in HTML_VOID or attrs.rstrip().endswith("/"):
             continue
         if name in HTML_RAWTEXT:
-            e = re.compile(r"</%s[ \t\n\r/>]" % name, re.I).search(h, pos)
+            e = re.compile(rf"</{name}[ \t\n\r/>]", re.IGNORECASE).search(h, pos)
             if e is None:
                 return out
             pos = h.find(">", e.start()) + 1 or len(h)
@@ -718,7 +715,7 @@ def line_alphabet_problem(rest):
         if ch == "—" and rest[i - 1:i] == " " and rest[i + 1:i + 2] == " ":
             continue
         if not LINE_CHARS.fullmatch(ch):
-            return ["alphabet: the line holds %r (U+%04X) after its label, outside THE LINE ALPHABET" % (ch, ord(ch))]
+            return [f"alphabet: the line holds {ch!r} (U+{ord(ch):04X}) after its label, outside THE LINE ALPHABET"]
         if ch == "_" and not (rest[i - 1:i].isascii() and rest[i - 1:i].isalnum() and rest[i + 1:i + 2].isascii()
                               and rest[i + 1:i + 2].isalnum()):
             return ["alphabet: an underscore at column %d is not between two letters or digits" % (
@@ -741,8 +738,8 @@ def char_reason(v, where):
         if not (" " <= ch <= "~"):
             o = ord(ch)
             name = unicodedata.name(ch, "unnamed")
-            extra = ", a look-alike of %s" % CONFUSABLES[ch] if ch in CONFUSABLES else ""
-            return "holds U+%04X %s outside the ASCII grammar of %s%s" % (o, name, where, extra)
+            extra = f", a look-alike of {CONFUSABLES[ch]}" if ch in CONFUSABLES else ""
+            return f"holds U+{o:04X} {name} outside the ASCII grammar of {where}{extra}"
     return None
 
 
@@ -785,7 +782,7 @@ class Context:
         return self._text[real]
 
     def occurs(self, real, word):
-        return re.search(r"(?<![A-Za-z0-9_.-])%s(?![A-Za-z0-9_.-])" % re.escape(word), self.text(real)) is not None
+        return re.search(rf"(?<![A-Za-z0-9_.-]){re.escape(word)}(?![A-Za-z0-9_.-])", self.text(real)) is not None
 
 
 def val_ok(ctx, script, v):
@@ -798,11 +795,11 @@ def job_problem(v, ctx):
     if ID_RE.fullmatch(v):
         st = ctx.items.get(v)
         if v == ctx.item_id:
-            return "names the item itself (%s), not a job" % v
+            return f"names the item itself ({v}), not a job"
         if st is None:
-            return "names %s, which is not an item of this database" % v
+            return f"names {v}, which is not an item of this database"
         if st not in OPEN_STATUSES:
-            return "names %s, whose Status %s is not an open job (%s)" % (v, st, ", ".join(OPEN_STATUSES))
+            return "names {}, whose Status {} is not an open job ({})".format(v, st, ", ".join(OPEN_STATUSES))
         ctx.subjects.add(v)
         return None
     if ctx.root is None:
@@ -810,43 +807,43 @@ def job_problem(v, ctx):
     for inv in v.split("; "):
         toks = inv.split(" ")
         if "" in toks:
-            return "holds an empty word (two spaces, or a space at an edge): %r" % inv[:60]
+            return f"holds an empty word (two spaces, or a space at an edge): {inv[:60]!r}"
         env = []
         while toks and ENV_RE.fullmatch(toks[0]):
             env.append(toks.pop(0))
         if not toks or toks[0] not in RUNNERS:
-            return "does not start an invocation with a runner (%s, then a script): %r" % (
-                ", ".join(("bash", "sh", "python3", "python3 -I")), inv[:60])
+            return "does not start an invocation with a runner ({}, then a script): {!r}".format(
+                "bash, sh, python3, python3 -I", inv[:60])
         runner = toks.pop(0)
         if runner == "python3" and toks[:1] == ["-I"]:
             toks.pop(0)
         if not toks:
-            return "names no script after %s" % runner
+            return f"names no script after {runner}"
         script = toks.pop(0)
         real = ctx.resolve(script, True)
         if not real:
-            return "names a script that is not a regular file under the root: %s" % script[:80]
+            return f"names a script that is not a regular file under the root: {script[:80]}"
         if not script.endswith(RUNNERS[runner]):
-            return "runs %s with %s, which does not end %s" % (runner, script[:80], " or ".join(RUNNERS[runner]))
+            return "runs {} with {}, which does not end {}".format(runner, script[:80], " or ".join(RUNNERS[runner]))
         ctx.subjects.add(script)
         for e in env:
             name, val = ENV_RE.fullmatch(e).groups()
             if not ctx.occurs(real, name) or not val_ok(ctx, real, val):
-                return "sets %s, which %s does not use with that value" % (e[:60], script[:60])
+                return f"sets {e[:60]}, which {script[:60]} does not use with that value"
         for a in toks:
             if INT_RE.fullmatch(a):
                 continue
             if a.startswith("-"):
                 m = OPTION_RE.fullmatch(a)
                 if not m or not ctx.occurs(real, m.group(1)) or (m.group(2) is not None and not val_ok(ctx, real, m.group(2))):
-                    return "passes %s, which is not an option of %s" % (a[:60], script[:60])
+                    return f"passes {a[:60]}, which is not an option of {script[:60]}"
                 continue
             if ctx.resolve(a, False):
                 continue
             if "/" in a or a.startswith("."):
-                return "passes the path %s, which does not exist under the root" % a[:80]
+                return f"passes the path {a[:80]}, which does not exist under the root"
             if not (SELECTOR_RE.fullmatch(a) and ctx.occurs(real, a)):
-                return "passes %s, which is not an integer, an option, a path or a selector %s names" % (a[:60], script[:60])
+                return f"passes {a[:60]}, which is not an integer, an option, a path or a selector {script[:60]} names"
             ctx.subjects.add(a)
     return None
 
@@ -856,27 +853,27 @@ def checks_problem(v, ctx):
     for res in v.split("; "):
         toks = res.split(" ")
         if "" in toks:
-            return "holds an empty word: %r" % res[:60]
+            return f"holds an empty word: {res[:60]!r}"
         if len(toks) < 2:
-            return "has a result with no outcome: %r (SUBJECT KEY=VALUE ...)" % res[:60]
+            return f"has a result with no outcome: {res[:60]!r} (SUBJECT KEY=VALUE ...)"
         if toks[0] not in subjects:
-            return "names %s, which is not a script or selector of the job" % toks[0][:80]
+            return f"names {toks[0][:80]}, which is not a script or selector of the job"
         keys = set()
         for t in toks[1:]:
             m = TERM_RE.fullmatch(t)
             if not m:
-                return "has %s, which is not KEY=VALUE with KEY in pass fail skip killed survived rc verdict" % t[:60]
+                return f"has {t[:60]}, which is not KEY=VALUE with KEY in pass fail skip killed survived rc verdict"
             k, val = m.groups()
             if k in keys:
-                return "repeats %s in one result" % k
+                return f"repeats {k} in one result"
             keys.add(k)
             if k == "verdict":
                 if val not in VERDICTS:
-                    return "has verdict=%s (one of %s)" % (val[:20], ", ".join(VERDICTS))
+                    return "has verdict={} (one of {})".format(val[:20], ", ".join(VERDICTS))
             elif not INT_RE.fullmatch(val) or (k == "rc" and int(val) > 255):
-                return "has %s=%s, which is not a count%s" % (k, val[:20], " 0..255" if k == "rc" else "")
+                return "has {}={}, which is not a count{}".format(k, val[:20], " 0..255" if k == "rc" else "")
         if not keys & set(COUNT_KEYS):
-            return "has a result with no count (one of %s)" % ", ".join(COUNT_KEYS)
+            return "has a result with no count (one of {})".format(", ".join(COUNT_KEYS))
     return None
 
 
@@ -884,7 +881,7 @@ def layer_problem(v, ctx):
     words = v.split(" plus ")
     for w in words:
         if w not in LAYER_VOCAB:
-            return "has %r, which is not one of %s" % (w[:40], ", ".join(LAYER_VOCAB))
+            return "has {!r}, which is not one of {}".format(w[:40], ", ".join(LAYER_VOCAB))
     if len(set(words)) != len(words):
         return "names a layer twice"
     return None
@@ -897,17 +894,17 @@ def target_problem(v, ctx):
             continue
         m = REMOTE_RE.fullmatch(t)
         if m:
-            if not ctx.resolve("upstreams/%s.sh" % m.group(1), True):
-                return "names remote %s, which has no upstreams/%s.sh under the root" % (m.group(1), m.group(1))
+            if not ctx.resolve(f"upstreams/{m.group(1)}.sh", True):
+                return f"names remote {m.group(1)}, which has no upstreams/{m.group(1)}.sh under the root"
             continue
         m = KIND_RE.fullmatch(t)
         if m:
             if ctx.targets is None:
-                return "names %s, but there is no target registry to resolve it" % t[:60]
+                return f"names {t[:60]}, but there is no target registry to resolve it"
             if (m.group(1), m.group(2)) not in ctx.targets:
-                return "names %s, which is not in the target registry" % t[:60]
+                return f"names {t[:60]}, which is not in the target registry"
             continue
-        return "has %r, which is not a target term (%s, remote NAME, %s ID)" % (
+        return "has {!r}, which is not a target term ({}, remote NAME, {} ID)".format(
             t[:40], ", ".join(TARGET_FIXED), "|".join(TARGET_KINDS))
     if len(set(terms)) != len(terms):
         return "names a target twice"
@@ -918,7 +915,7 @@ def artifact_problem(v, ctx):
     terms = v.split(", ")
     for t in terms:
         if not ATERM_RE.fullmatch(t):
-            return "has %r, which is not main, main@HEX, commit HEX, merge HEX or tag TAG" % t[:40]
+            return f"has {t[:40]!r}, which is not main, main@HEX, commit HEX, merge HEX or tag TAG"
     if len(set(terms)) != len(terms):
         return "names an artifact twice"
     return None
@@ -927,7 +924,7 @@ def artifact_problem(v, ctx):
 def due_problem(v, ctx):
     m = DUE_RE.fullmatch(v)
     if not m:
-        return "is not YYYY-MM-DD[THH:MM[:SS][Z|+HH:MM]]: %r" % v[:40]
+        return f"is not YYYY-MM-DD[THH:MM[:SS][Z|+HH:MM]]: {v[:40]!r}"
     try:
         d = datetime.date(int(m.group(1)), int(m.group(2)), int(m.group(3)))
         if m.group(4) is not None:
@@ -939,11 +936,11 @@ def due_problem(v, ctx):
                     off not in (None, "Z") and (int(off[1:3]) > 23 or int(off[4:6]) > 59)):
                 raise ValueError(v)
     except ValueError:
-        return "is not a real date and time: %s" % v[:40]
+        return f"is not a real date and time: {v[:40]}"
     if ctx.created is None:
         return "cannot be checked: the item has no created date"
     if d < ctx.created:
-        return "is %s, before the item was created (%s)" % (d, ctx.created)
+        return f"is {d}, before the item was created ({ctx.created})"
     last = ctx.today + datetime.timedelta(days=ctx.window)
     if d > last:
         return "is %s, after today plus the window (%s, %d days)" % (d, last, ctx.window)
@@ -975,33 +972,32 @@ def check_line(line, ctx):
     if len(line) > MAX_LINE:
         return "the verification line is longer than %d characters (%d)" % (MAX_LINE, len(line))
     if not line.startswith(PREFIX):
-        return "the line does not start with %r" % PREFIX
+        return f"the line does not start with {PREFIX!r}"
     rest = line[len(PREFIX):]
-    if rest.startswith(SECTION):
-        rest = rest[len(SECTION):]
+    rest = rest.removeprefix(SECTION)
     parts = SEP.split(rest, maxsplit=7)
     if parts[0] != "":
-        return "text between the prefix and the first field: %r" % parts[0][:60]
+        return f"text between the prefix and the first field: {parts[0][:60]!r}"
     parts = parts[1:]
     names, values = [], []
     for p in parts:
         m = FIELD_PART.match(p)
         if not m:
-            return "a part is not NAME: VALUE or NAME VALUE: %r" % p[:60]
+            return f"a part is not NAME: VALUE or NAME VALUE: {p[:60]!r}"
         names.append(m.group(1))
         values.append(m.group(2))
     if names[:6] != list(FIELDS):
-        return "the fields are not job, checks, layer, target, artifact, due in that order: %s" % ", ".join(names)
+        return "the fields are not job, checks, layer, target, artifact, due in that order: {}".format(", ".join(names))
     if len(names) == 7 and names[6] != "note":
-        return "a part after due is not a note: %s" % names[6]
+        return f"a part after due is not a note: {names[6]}"
     for k, v in zip(FIELDS, values):
         problem = field_problem(k, v, ctx=ctx)
         if problem:
-            return "field '%s' %s" % (k, problem)
+            return f"field '{k}' {problem}"
     if len(names) == 7:
         problem = note_problem(values[6])
         if problem:
-            return "field 'note' %s" % problem
+            return f"field 'note' {problem}"
     return None
 
 
@@ -1010,10 +1006,10 @@ def check_body(body, root=None, ctx=None):
     if ctx is None:
         ctx = Context(root)
     if not isinstance(body, str):
-        return "the body is not text (%s)" % type(body).__name__
+        return f"the body is not text ({type(body).__name__})"
     rp = reader_problem()
     if rp:
-        return "a reader is unavailable: %s" % rp
+        return f"a reader is unavailable: {rp}"
     if len(body) > MAX_BODY:
         return "the body is longer than %d characters (%d)" % (MAX_BODY, len(body))
     lines, problems = scan(body)
@@ -1066,11 +1062,11 @@ def build_documents(con):
             elif kind == "item":
                 k = (name, a, rep or "section")
                 if k not in body:
-                    raise DocError("document %s segment %s names item %s [%s], which is not in it" % (
+                    raise DocError("document {} segment {} names item {} [{}], which is not in it".format(
                         name, seq, a, rep or "section"))
                 segs.append(((a, rep or "section"), a, body[k][0], body[k][1]))
             else:
-                raise DocError("document %s segment %s has kind %r" % (name, seq, kind))
+                raise DocError(f"document {name} segment {seq} has kind {kind!r}")
         docs.append((name, True, segs))
     return docs
 
@@ -1101,7 +1097,7 @@ def _render_all(text, timeout):
             except subprocess.TimeoutExpired:
                 raise ReaderError("%s took more than %d s on the document" % (r, timeout)) from None
             except (OSError, subprocess.SubprocessError, UnicodeDecodeError) as exc:
-                raise ReaderError("%s: %s" % (r, exc.__class__.__name__)) from None
+                raise ReaderError(f"{r}: {exc.__class__.__name__}") from None
     return out
 
 
@@ -1131,7 +1127,7 @@ def check_document(name, real, segs, lines):
         else:
             why = structure_problem(text)
         if why:
-            fails[key] = "in document %s the item is not read: %s" % (name, why)
+            fails[key] = f"in document {name} the item is not read: {why}"
         else:
             active.append((key, text))
     mib = 1024 * 1024
@@ -1146,7 +1142,7 @@ def check_document(name, real, segs, lines):
         try:
             outs = _render_all(doc, timeout)
         except ReaderError as exc:
-            return fails, "document %s cannot be read: %s" % (name, exc)
+            return fails, f"document {name} cannot be read: {exc}"
         # each reader's first probe not shown: the reader read every segment before it closed, so that segment itself
         # leaves a construct open in that reader (a later segment of another reader is judged by that reader alone)
         first = {}
@@ -1159,10 +1155,9 @@ def check_document(name, real, segs, lines):
         if not first:
             break
         for n in sorted(first, reverse=True):
-            fails[active[n][0]] = ("in document %s, %s does not show the paragraph after this item as a paragraph of "
+            fails[active[n][0]] = (f"in document {name}, {first[n]} does not show the paragraph after this item as a paragraph of "
                                    "its own: the item leaves a construct open at its end (an unclosed fence, comment, "
-                                   "HTML block or raw HTML element) that hides or changes what follows it; close it" % (
-                                       name, first[n]))
+                                   "HTML block or raw HTML element) that hides or changes what follows it; close it")
             del active[n]
         base = min(first)
     if not real:
@@ -1175,7 +1170,7 @@ def check_document(name, real, segs, lines):
     try:
         outs = _render_all(doc, timeout)
     except ReaderError as exc:
-        return fails, "document %s cannot be read: %s" % (name, exc)
+        return fails, f"document {name} cannot be read: {exc}"
     for r in READERS:
         paras = top_paragraphs(outs[r])
         for key, ln in sorted(want.items()):
@@ -1243,12 +1238,12 @@ def load_targets(path):
         with open(path, "rb") as fh:
             text = fh.read().decode("utf-8")
     except (OSError, UnicodeDecodeError) as exc:
-        raise RegistryError("%s (%s)" % (path, exc.__class__.__name__)) from None
+        raise RegistryError(f"{path} ({exc.__class__.__name__})") from None
     for ln in LINE_END.split(text):  # the line endings text mode read before (universal newlines)
         if not ln or ln.startswith("#"):
             continue
         k, _, i = ln.partition("\t")
-        if k in TARGET_KINDS and KIND_RE.fullmatch("%s %s" % (k, i)):
+        if k in TARGET_KINDS and KIND_RE.fullmatch(f"{k} {i}"):
             out.add((k, i))
     return out
 
@@ -1329,14 +1324,14 @@ def status_key(st):
 
 
 def blind(msg):
-    print("BLIND %s" % msg)
+    print(f"BLIND {msg}")
     print("VERDICT: BLIND")
     return 2
 
 
 def usage(msg):
-    sys.stderr.write("check_provisional_verification_lines.py: %s\nusage: check_provisional_verification_lines.py "
-                     "[--root DIR] [--targets FILE] [--today YYYY-MM-DD] [--due-window-days N] [DB]\n" % msg)
+    sys.stderr.write(f"check_provisional_verification_lines.py: {msg}\nusage: check_provisional_verification_lines.py "
+                     "[--root DIR] [--targets FILE] [--today YYYY-MM-DD] [--due-window-days N] [DB]\n")
     return 64
 
 
@@ -1348,42 +1343,42 @@ def main(argv):
         a = args.pop(0)
         if a in opts:
             if not args:
-                return usage("%s needs a value" % a)
+                return usage(f"{a} needs a value")
             opts[a] = args.pop(0)
         elif a.startswith("-") or db is not None:
-            return usage("unexpected argument %s" % a)
+            return usage(f"unexpected argument {a}")
         else:
             db = a
     db = db or "docs/workable_items.db"
     if not os.path.isdir(opts["--root"]):
-        return usage("--root %s is not a directory" % opts["--root"])
+        return usage("--root {} is not a directory".format(opts["--root"]))
     today = None
     if opts["--today"] is not None:
         today = parse_date(opts["--today"])
         if today is None or opts["--today"] != str(today):
-            return usage("--today %s is not a date" % opts["--today"])
+            return usage("--today {} is not a date".format(opts["--today"]))
     w = opts["--due-window-days"]
     if not INT_RE.fullmatch(w) or int(w) > 3650:
-        return usage("--due-window-days %s is not 0..3650" % w)
+        return usage(f"--due-window-days {w} is not 0..3650")
     root = os.path.realpath(os.path.abspath(opts["--root"]))
     try:
         targets = load_targets(opts["--targets"] or os.path.join(root, "config", "verification_targets.tsv"))
     except RegistryError as exc:
-        return blind("the target registry cannot be read as UTF-8 text: %s" % exc)
+        return blind(f"the target registry cannot be read as UTF-8 text: {exc}")
     rp = reader_problem()
     if rp:
-        return blind("a reader is unavailable: %s" % rp)
+        return blind(f"a reader is unavailable: {rp}")
     if not os.path.exists(db):
         return blind("the database cannot be read (no such file)")
     with tempfile.TemporaryDirectory(prefix="pvl_db.") as tmp:
         try:
             copy = snapshot_db(os.path.abspath(db), tmp)
         except NotRegular as exc:
-            return blind("the database cannot be read: %s is not a regular file" % exc)
+            return blind(f"the database cannot be read: {exc} is not a regular file")
         except OverflowError as exc:
             return blind("the database cannot be read: the copy passed %d bytes at %s" % (MAX_DB_BYTES, exc))
         except OSError as exc:
-            return blind("the database cannot be read (%s)" % exc.__class__.__name__)
+            return blind(f"the database cannot be read ({exc.__class__.__name__})")
         if copy is None:
             return blind("the database changed during five copies; it cannot be read consistently")
         try:
@@ -1393,15 +1388,14 @@ def main(argv):
                 cols = [r[1] for r in con.execute("pragma table_info(items)")]
                 created_col = "created_at" if "created_at" in cols else "NULL"
                 items = dict(con.execute("select atm_id, status from items").fetchall())
-                allrows = con.execute("select atm_id, status, body_md, %s from items order by atm_id"
-                                      % created_col).fetchall()
+                allrows = con.execute(f"select atm_id, status, body_md, {created_col} from items order by atm_id").fetchall()
                 docs = build_documents(con)
             finally:
                 con.close()
         except sqlite3.Error as exc:
-            return blind("the database cannot be read (%s)" % exc.__class__.__name__)
+            return blind(f"the database cannot be read ({exc.__class__.__name__})")
         except DocError as exc:
-            return blind("the tracker's document cannot be built: %s" % exc)
+            return blind(f"the tracker's document cannot be built: {exc}")
     if total == 0:
         return blind("the items table holds no items")
     rows = [r for r in allrows if status_key(r[1]) in PROVISIONAL_KEYS]
@@ -1409,9 +1403,9 @@ def main(argv):
     for atm_id, status, body, created in rows:
         exact = PROVISIONAL_KEYS[status_key(status)]
         if status != exact:
-            reason = "the Status %r is not written exactly as %r (it reads as a provisional status)" % (status, exact)
+            reason = f"the Status {status!r} is not written exactly as {exact!r} (it reads as a provisional status)"
         elif created is not None and not isinstance(created, str):
-            reason = "the created date is not text (%s)" % type(created).__name__
+            reason = f"the created date is not text ({type(created).__name__})"
         else:
             ctx = Context(root, items, atm_id, parse_date(created), today, int(w), targets)
             reason = check_body(body, ctx=ctx)
@@ -1432,19 +1426,19 @@ def main(argv):
             if a in reasons:
                 reasons[a] = reasons[a] or dfails[key]
             elif a is None:
-                doc_fail.append("DOC-FAIL %s segment %s: %s" % (name, key[1], dfails[key]))
+                doc_fail.append(f"DOC-FAIL {name} segment {key[1]}: {dfails[key]}")
             else:
-                doc_fail.append("DOC-FAIL %s %s: %s" % (a, st, dfails[key]))
+                doc_fail.append(f"DOC-FAIL {a} {st}: {dfails[key]}")
     fails = 0
     for atm_id, status, _body, _created in rows:
         if reasons[atm_id]:
             fails += 1
-            print("FAIL %s %s: %s" % (atm_id, status, reasons[atm_id]))
+            print(f"FAIL {atm_id} {status}: {reasons[atm_id]}")
     for ln in doc_fail:
         print(ln)
     ctx = Context(root, today=today)
-    print("ROOT: %s" % root)
-    print("TODAY: %s window=%sd" % (ctx.today, w))
+    print(f"ROOT: {root}")
+    print(f"TODAY: {ctx.today} window={w}d")
     print("CHECKED items=%d provisional_status=%d ok=%d fail=%d" % (total, len(rows), len(rows) - fails, fails))
     print("DOCUMENT documents=%d segments=%d real=%d other_fail=%d" % (
         len(docs), nseg, sum(1 for d in docs if d[1]), len(doc_fail)))
@@ -1458,7 +1452,7 @@ def run(argv):
     try:
         return main(argv)
     except Exception as exc:  # noqa: BLE001
-        return blind("internal error %s: %s" % (exc.__class__.__name__, str(exc)[:200]))
+        return blind(f"internal error {exc.__class__.__name__}: {str(exc)[:200]}")
 
 
 # THE READING TABLE (round 8): how a person reads a character, built from ICU by scripts/validation/pvl_reading_table.py

@@ -266,9 +266,9 @@ def _dq_prefix(text):
 # ---------------------------------------------------------------------------
 def _make_record(gate_id, desc, lineno, basename, type_root, form, quality, how):
     matm = _RE_ATM.search(desc)
-    atm_id = "ATM-%s" % matm.group(1) if matm else None
+    atm_id = f"ATM-{matm.group(1)}" if matm else None
     mfix = _RE_FIX.search(desc)
-    fix_ref = "Fix #%s" % mfix.group(1) if mfix else None
+    fix_ref = f"Fix #{mfix.group(1)}" if mfix else None
     msec = _RE_SECTION.search(desc)
     section_ref = ("§" + msec.group(1)) if msec else None
     mfeat = _RE_FEATURE.search(desc.lower())
@@ -276,7 +276,7 @@ def _make_record(gate_id, desc, lineno, basename, type_root, form, quality, how)
 
     # step_by_step for a gate = the single check it performs (the banner).
     steps = [{
-        "what": "pre-build assert: %s" % desc if desc else "pre-build gate",
+        "what": f"pre-build assert: {desc}" if desc else "pre-build gate",
         "how": how, "achieved": "", "result": "",
         "source": "gate-definition-line",
     }]
@@ -287,7 +287,7 @@ def _make_record(gate_id, desc, lineno, basename, type_root, form, quality, how)
 
     return {
         "id": gate_id,
-        "name": "%s — %s" % (gate_id, desc) if desc else gate_id,
+        "name": f"{gate_id} — {desc}" if desc else gate_id,
         "type": type_root,                  # "pre-build-gate"
         "subtypes": ["pre_build_gate"],
         "description": desc,
@@ -359,8 +359,8 @@ def parse_gate_lines(lines, basename, type_root):
                 if len(args) >= info["desc_idx"]:
                     desc = args[info["desc_idx"] - 1].strip()
             rec = _make_record(gate_id, desc, idx + 1, basename, type_root,
-                               "wrapper-call:%s" % ident, "wrapper-arg",
-                               "%s wrapper banner + check" % ident)
+                               f"wrapper-call:{ident}", "wrapper-arg",
+                               f"{ident} wrapper banner + check")
             seen[gate_id] = rec
             records.append(rec)
 
@@ -534,7 +534,7 @@ def main(argv):
     if mode == "--selftest":
         ok, checks = selftest()
         for name, passed in checks:
-            print("  [%s] %s" % ("PASS" if passed else "FAIL", name))
+            print("  [{}] {}".format("PASS" if passed else "FAIL", name))
         print("VERDICT: %s" % ("GREEN" if ok else "RED"))
         return 0 if ok else 1
     if len(argv) < 2 or mode not in ("--wrapper-ids", "--verdict-ids",
@@ -542,7 +542,7 @@ def main(argv):
         return _usage()
     path = argv[1]
     if not os.path.isfile(path):
-        sys.stderr.write("parse_gate: file not found: %s\n" % path)
+        sys.stderr.write(f"parse_gate: file not found: {path}\n")
         return 2
     lines = _read_lines(path)
     if mode == "--wrapper-ids":

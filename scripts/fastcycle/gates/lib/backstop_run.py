@@ -196,7 +196,7 @@ def compose_gate_runner(gate_runner_path, gates, change_id, out_path, workdir):
     try:
         proc = subprocess.run(cmd, capture_output=True, text=True, timeout=None)
     except OSError as exc:
-        sys.stderr.write("backstop_run: could not invoke gate_runner.sh (%s) -- falling back to direct execution\n" % exc)
+        sys.stderr.write(f"backstop_run: could not invoke gate_runner.sh ({exc}) -- falling back to direct execution\n")
         return False, None
 
     if proc.stdout:
@@ -217,7 +217,7 @@ def clamp_jobs(requested, host_guard_path):
     host_guard.sh cannot be found or run -- an honest degrade, never a
     guessed cap (SS11.4.6). Returns (clamped_n, reason)."""
     if not host_guard_path or not os.path.isfile(host_guard_path):
-        return 1, "host_guard.sh not found at %s -- serialising (safest default)" % host_guard_path
+        return 1, f"host_guard.sh not found at {host_guard_path} -- serialising (safest default)"
     # T085 Round 5 (R4-I2): via the shared reaped runner.
     result = fc_common.run_gate_reaped(
         ["sh", host_guard_path, str(requested), "--kind", "jobs"], timeout_s=30,
@@ -256,8 +256,8 @@ def run_gate(gid, script, evidence_dir):
     result = fc_common.run_gate_reaped(["sh", script], timeout_s=GATE_TIMEOUT_S)
     if result.timed_out or result.error is not None:
         rc = None
-        reason = result.error if result.error is not None else "timed out after %ss" % GATE_TIMEOUT_S
-        captured = "backstop_run: could not execute %s: %s\n" % (script, reason)
+        reason = result.error if result.error is not None else f"timed out after {GATE_TIMEOUT_S}s"
+        captured = f"backstop_run: could not execute {script}: {reason}\n"
     else:
         rc = result.returncode
         captured = (result.stdout or "") + (result.stderr or "")
@@ -270,7 +270,7 @@ def run_gate(gid, script, evidence_dir):
     else:
         verdict = "FAIL"
 
-    evidence_rel = "%s.log" % gid
+    evidence_rel = f"{gid}.log"
     evidence_path = os.path.join(evidence_dir, evidence_rel)
     with open(evidence_path, "w", encoding="utf-8") as fh:
         fh.write(captured)
@@ -360,22 +360,22 @@ def main(argv):
     a = build_parser().parse_args(argv[1:])
 
     if not os.path.isfile(a.config):
-        sys.stderr.write("backstop_run: --config not found: %s\n" % a.config)
+        sys.stderr.write(f"backstop_run: --config not found: {a.config}\n")
         return EXIT_USAGE
     if not os.path.isfile(a.manifest):
-        sys.stderr.write("backstop_run: --manifest not found: %s\n" % a.manifest)
+        sys.stderr.write(f"backstop_run: --manifest not found: {a.manifest}\n")
         return EXIT_USAGE
 
     try:
         change_id, gates = load_manifest(a.manifest)
     except (OSError, json.JSONDecodeError, KeyError) as exc:
-        sys.stderr.write("backstop_run: cannot read/parse --manifest: %s\n" % exc)
+        sys.stderr.write(f"backstop_run: cannot read/parse --manifest: {exc}\n")
         return EXIT_USAGE
 
     if not gates:
         sys.stderr.write(
-            "backstop_run: --manifest %s names zero gates -- no honest verdict "
-            "is possible over nothing\n" % a.manifest
+            f"backstop_run: --manifest {a.manifest} names zero gates -- no honest verdict "
+            "is possible over nothing\n"
         )
         return EXIT_BLIND
 

@@ -83,7 +83,7 @@ def main():
     try:
         src = open(sweep, encoding="utf-8").read()
     except OSError as e:
-        print("setup: %s" % e, file=sys.stderr)
+        print(f"setup: {e}", file=sys.stderr)
         return 2
     for mid, _, old, _ in MUTANTS:
         if src.count(old) != 1:
@@ -94,7 +94,7 @@ def main():
     if rc != 0:
         print("FAIL control: the unmutated sweep does not pass its test: rc=%d %s" % (rc, res))
         return 1
-    print("PASS control: the unmutated sweep passes its test (%s)" % res)
+    print(f"PASS control: the unmutated sweep passes its test ({res})")
     bad = 0
     with tempfile.TemporaryDirectory(prefix="sweep_mut.") as work:
         def one(m):
@@ -106,7 +106,7 @@ def main():
         with cf.ThreadPoolExecutor(max_workers=jobs) as ex:
             for mid, what, mrc, fails, res in ex.map(one, MUTANTS):
                 if mrc == 1 and fails:
-                    print("KILLED %s (%s): %s" % (mid, what, fails[0][5:140]))
+                    print(f"KILLED {mid} ({what}): {fails[0][5:140]}")
                 else:
                     bad += 1
                     print("SURVIVED %s (%s): rc=%d %s" % (mid, what, mrc, res))

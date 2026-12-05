@@ -288,12 +288,12 @@ def _format_resets_at(reset_match):
     the naive string rather than crashing the whole classification."""
     date_s, time_s, sec_s, tz_name = reset_match.groups()
     sec_s = sec_s or "00"
-    naive_iso = "%sT%s:%s" % (date_s, time_s, sec_s)
+    naive_iso = f"{date_s}T{time_s}:{sec_s}"
     if not tz_name or zoneinfo is None:
         return naive_iso
     try:
         dt = datetime.datetime.strptime(
-            "%s %s:%s" % (date_s, time_s, sec_s), "%Y-%m-%d %H:%M:%S"
+            f"{date_s} {time_s}:{sec_s}", "%Y-%m-%d %H:%M:%S"
         )
         dt = dt.replace(tzinfo=zoneinfo.ZoneInfo(tz_name))
         return dt.isoformat()
@@ -372,7 +372,7 @@ def cmd_classify(a):
             file=sys.stderr,
         )
         return EXIT_UNPARSEABLE
-    print("limit_class: classified as %s (resets_at=%s)" % (cls, body["resets_at"]))
+    print("limit_class: classified as {} (resets_at={})".format(cls, body["resets_at"]))
     return EXIT_OK
 
 
@@ -500,18 +500,15 @@ def _validate_placement_fixture_shape(fx):
     (a MISSING field is left to the existing KeyError path, exactly as
     before -- this function checks TYPE, never PRESENCE)."""
     if not isinstance(fx, dict):
-        return "--fixture top-level value is not a JSON object (got %s: %r)" % (
-            type(fx).__name__, fx)
+        return f"--fixture top-level value is not a JSON object (got {type(fx).__name__}: {fx!r})"
     if "live_agents" in fx:
         live_agents = fx["live_agents"]
         if not isinstance(live_agents, int):
-            return "field `live_agents` must be a JSON integer (got %s: %r)" % (
-                type(live_agents).__name__, live_agents)
+            return f"field `live_agents` must be a JSON integer (got {type(live_agents).__name__}: {live_agents!r})"
     if "aliases" in fx:
         aliases = fx["aliases"]
         if not isinstance(aliases, list):
-            return "field `aliases` must be a JSON list (got %s: %r)" % (
-                type(aliases).__name__, aliases)
+            return f"field `aliases` must be a JSON list (got {type(aliases).__name__}: {aliases!r})"
         for i, entry in enumerate(aliases):
             if not isinstance(entry, dict):
                 return "aliases[%d] is not a JSON object (got %s: %r)" % (
@@ -525,7 +522,7 @@ def cmd_place(a):
             fx = json.load(fh)
     except (OSError, ValueError) as exc:
         print(
-            "limit_class place: cannot read/parse --fixture %s: %s" % (a.fixture, exc),
+            f"limit_class place: cannot read/parse --fixture {a.fixture}: {exc}",
             file=sys.stderr,
         )
         return EXIT_USAGE
@@ -533,8 +530,7 @@ def cmd_place(a):
     shape_error = _validate_placement_fixture_shape(fx)
     if shape_error is not None:
         print(
-            "limit_class place: fixture %s has a malformed field: %s"
-            % (a.fixture, shape_error),
+            f"limit_class place: fixture {a.fixture} has a malformed field: {shape_error}",
             file=sys.stderr,
         )
         return EXIT_USAGE
@@ -543,8 +539,7 @@ def cmd_place(a):
         body = derive_placement(fx)
     except KeyError as exc:
         print(
-            "limit_class place: fixture %s is missing a required field: %s"
-            % (a.fixture, exc),
+            f"limit_class place: fixture {a.fixture} is missing a required field: {exc}",
             file=sys.stderr,
         )
         return EXIT_USAGE
@@ -557,8 +552,8 @@ def cmd_place(a):
         # never an uncaught crash landing on EXIT_PLACE_REFUSED's own
         # exit code.
         print(
-            "limit_class place: fixture %s raised an unanticipated %s while "
-            "placing: %s" % (a.fixture, type(exc).__name__, exc),
+            f"limit_class place: fixture {a.fixture} raised an unanticipated {type(exc).__name__} while "
+            f"placing: {exc}",
             file=sys.stderr,
         )
         return EXIT_USAGE
@@ -567,7 +562,7 @@ def cmd_place(a):
 
     if body["refused"]:
         print(
-            "limit_class place: refused -- %s" % body["refusal_reason"],
+            "limit_class place: refused -- {}".format(body["refusal_reason"]),
             file=sys.stderr,
         )
         return EXIT_PLACE_REFUSED
@@ -666,10 +661,10 @@ def run_determinism_check(argv, timeout_s=120):
             with open(out_i, "rb") as fh:
                 hashes.append(hashlib.sha256(fh.read()).hexdigest())
     if hashes[0] != hashes[1]:
-        print("limit_class: nondeterministic: run1=%s run2=%s" % (hashes[0], hashes[1]),
+        print(f"limit_class: nondeterministic: run1={hashes[0]} run2={hashes[1]}",
               file=sys.stderr)
         return 1
-    print("limit_class: deterministic (out_sha256=%s)" % hashes[0])
+    print(f"limit_class: deterministic (out_sha256={hashes[0]})")
     return 0
 
 

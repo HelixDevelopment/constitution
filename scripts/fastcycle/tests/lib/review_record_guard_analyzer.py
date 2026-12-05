@@ -188,7 +188,7 @@ def subclauses(src):
                 if kind in ("if", "while", "assert", "filter"):
                     repl = "False"
                 else:
-                    repl = "(not (%s))" % ast.unparse(expr)
+                    repl = f"(not ({ast.unparse(expr)}))"
                 cands.append((expr.lineno, expr.col_offset, expr.end_lineno, expr.end_col_offset,
                               ast.unparse(expr), repl, "expr"))
         cands.sort()
@@ -237,12 +237,12 @@ def main(argv):
         src = open(argv[1], encoding="utf-8").read()
         rows = {r["id"]: r for r in subclauses(src)}
         if argv[2] not in rows:
-            print("unknown sub-clause %s" % argv[2], file=sys.stderr)
+            print(f"unknown sub-clause {argv[2]}", file=sys.stderr)
             return 2
         try:
             out = mutate(src, rows[argv[2]])
         except (SyntaxError, ValueError) as exc:
-            print("mutant does not parse: %s" % exc, file=sys.stderr)
+            print(f"mutant does not parse: {exc}", file=sys.stderr)
             return 3
         open(argv[3], "w", encoding="utf-8").write(out)
         return 0

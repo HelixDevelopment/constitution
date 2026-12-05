@@ -40,7 +40,7 @@ RESULTS = []
 
 def case(name, ok, detail=""):
     RESULTS.append(ok)
-    print("R10 %s %s %s" % (name, "PASS" if ok else "FAIL", detail[:300].replace("\n", "\\n")), flush=True)
+    print("R10 {} {} {}".format(name, "PASS" if ok else "FAIL", detail[:300].replace("\n", "\\n")), flush=True)
 
 
 def has(r, why):
@@ -92,7 +92,7 @@ REVIEWER_F4 = {  # the reviewer's slow bodies (tools/dos.py, N = 60000), each be
     "bang_brackets": "![ " * (N // 3),
     "brace": "{ a } [ " * (N // 8),
     "pipes": ("| a " * 100 + "|\n") + ("|---" * 100 + "|\n") + ("| b " * 100 + "|\n") * 140,
-    "list_nest": "".join("  " * i + "- x\n" for i in range(0, 200)),
+    "list_nest": "".join("  " * i + "- x\n" for i in range(200)),
 }
 
 
@@ -120,7 +120,7 @@ def f1(m, ctx, line):
     for ch in sample:
         r = m.check_body("x\n\n" + line + "\n\na" + ch + "b\n", ctx=ctx)
         if not has(r, "outside THE BODY ALPHABET") and not has(r, "bidi control") and not has(r, "CR that is not"):
-            bad.append("U+%04X" % ord(ch))
+            bad.append(f"U+{ord(ch):04X}")
     case("F1-sample", not bad and len(sample) > 3000 and len(keys) > 0,
          "sampled=%d keys=%d accepted=%s" % (len(sample), len(keys), " ".join(bad[:20])))
     # a numeric reference read as CommonMark reads it, not as html.unescape (which drops a noncharacter and reads
@@ -138,7 +138,7 @@ def f1(m, ctx, line):
     for ch in sorted(m.BODY_EXTRA | m.SHOWN_EXTRA):
         f = m.fold(ch)
         if unicodedata.category(ch)[0] in "LMC" or any(c.isalnum() or c == ":" for c in f):
-            props.append("U+%04X" % ord(ch))
+            props.append(f"U+{ord(ch):04X}")
     case("F1-extra-property", not props and len(m.BODY_EXTRA) == 4, " ".join(props))
     r = m.check_body("x\n\n" + line + "\n\nok :smile: ok\n", ctx=ctx)
     case("F1-shown-emoji", has(r, "pandoc gfm shows U+1F604"), str(r))
@@ -176,7 +176,7 @@ def f4(m, ctx, line):
         dt = time.time() - t
         # list_nest is bounded by its length (200 levels by indentation, read in 0.1 s) and refused by a reader rule
         want = r is not None if name == "list_nest" else has(r, "the body is not read")
-        case("F4-" + name, want and dt < 2.0, "%.2fs %s" % (dt, r))
+        case("F4-" + name, want and dt < 2.0, f"{dt:.2f}s {r}")
     r = m.check_body("> " * (m.MAX_DEPTH + 1) + "x\n\n" + line + "\n", ctx=ctx)
     case("F4-depth", has(r, "container markers"), str(r))
     r = m.check_body("> " * m.MAX_DEPTH + "x\n\n" + line + "\n", ctx=ctx)
@@ -204,7 +204,7 @@ def schema(con):
 
 
 def f2(m, F, fx, ck, work, line):
-    good = lambda k: "## %s — item\n\n" % k + line + "\n\n"  # noqa: E731
+    good = lambda k: f"## {k} — item\n\n" + line + "\n\n"  # noqa: E731
     items = [  # (id, status, body); every item is in document Issues in this order
         ("CON-901", "Ready for testing", "## CON-901 — a\n\n" + line + "\n\n```\n"),         # D1
         ("CON-902", "Ready for testing", good("CON-902")),
@@ -244,14 +244,14 @@ def f2(m, F, fx, ck, work, line):
     out = p.stdout.splitlines()
 
     def fail_of(k):
-        return [ln for ln in out if ln.startswith("FAIL %s " % k)]
+        return [ln for ln in out if ln.startswith(f"FAIL {k} ")]
     for k, why in (("CON-901", "leaves a construct open at its end"), ("CON-911", "leaves a construct open at its end"),
                    ("CON-920", "shows the verification line as a paragraph of its own 0 times")):  # SHOWN: setext
         case("F2-refused-" + k, any(why in ln for ln in fail_of(k)), str(fail_of(k)))
     for k in ("CON-902", "CON-904", "CON-906", "CON-912", "CON-913"):
         case("F2-accepted-" + k, not fail_of(k), str(fail_of(k)))
     for k in ("CON-903", "CON-905"):
-        case("F2-docfail-" + k, any(ln.startswith("DOC-FAIL %s Queued:" % k) for ln in out), "")
+        case("F2-docfail-" + k, any(ln.startswith(f"DOC-FAIL {k} Queued:") for ln in out), "")
     case("F2-docfail-raw", any(ln.startswith("DOC-FAIL Issues segment 100:") for ln in out), "")
     case("F2-verdict", p.returncode == 1 and "VERDICT: FAIL" in out and "Traceback" not in p.stdout + p.stderr and
          "DOCUMENT documents=2 segments=13 real=2 other_fail=3" in out, "rc=%d %s" % (p.returncode, out[-4:]))
@@ -324,7 +324,7 @@ def main(argv):
     m = load(ckpath)
     rp = m.reader_problem()
     if rp:
-        print("R10 SETUP a reader is unavailable: %s" % rp)
+        print(f"R10 SETUP a reader is unavailable: {rp}")
         return 2
     ctx = F.checker_ctx(m, fx)
     line = F.line()
@@ -335,7 +335,7 @@ def main(argv):
         try:
             run()
         except Exception as exc:  # noqa: BLE001 -- a checker without a round 10 name fails the rest of that part
-            case(name + "-crash", False, "%s: %s" % (exc.__class__.__name__, exc))
+            case(name + "-crash", False, f"{exc.__class__.__name__}: {exc}")
     n, ok = len(RESULTS), sum(RESULTS)
     print("R10 cases=%d pass=%d fail=%d" % (n, ok, n - ok))
     return 0 if ok == n else 1

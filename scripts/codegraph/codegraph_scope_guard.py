@@ -83,7 +83,7 @@ def resolve_dist(explicit, scope):
         if cand:
             if dist_ok(cand):
                 return os.path.abspath(cand)
-            raise GuardError("%s=%r is not a runner lib/dist (needs extraction/index.js + project-config.js)" % (label, cand))
+            raise GuardError(f"{label}={cand!r} is not a runner lib/dist (needs extraction/index.js + project-config.js)")
     exe = shutil.which("codegraph")
     if exe:
         base = os.path.dirname(os.path.realpath(exe))
@@ -154,11 +154,11 @@ def load_guard_sections(scope):
     classes = []
     for c in fcs:
         if not isinstance(c, dict) or not all(isinstance(c.get(k), str) and c.get(k) for k in ("name", "regex", "positive", "negative")):
-            raise GuardError("forbidden_classes entries need name/regex/positive/negative strings: %r" % (c,))
+            raise GuardError(f"forbidden_classes entries need name/regex/positive/negative strings: {c!r}")
         try:
             rx = re.compile(c["regex"])
         except re.error as e:
-            raise GuardError("forbidden class %s: bad regex: %s" % (c["name"], e))
+            raise GuardError("forbidden class {}: bad regex: {}".format(c["name"], e))
         classes.append((c["name"], rx, c["positive"], c["negative"]))
     ctl = scope.get("enumeration_controls") or {}
     present = list(ctl.get("present") or [])
@@ -189,7 +189,7 @@ def evaluate(a, scope, d, cfg_name, cfg_text, block, dist, work, report):
                  "--overlay-gitignore", os.path.join(a.dry_run_dir, "gitignore.overlay")]
     rc, j, err = node_bridge(args)
     if rc != 0 or not j or not j.get("ok") or not os.path.isfile(enum_file):
-        raise GuardError("enumeration failed (rc=%s): %s" % (rc, (j or {}).get("error") or err[-300:]))
+        raise GuardError("enumeration failed (rc={}): {}".format(rc, (j or {}).get("error") or err[-300:]))
     with open(enum_file, encoding="utf-8") as f:
         files = [ln for ln in f.read().split("\n") if ln]
     report["count"] = len(files)
@@ -203,25 +203,25 @@ def evaluate(a, scope, d, cfg_name, cfg_text, block, dist, work, report):
     if NEEDLE_CHECK:
         for name, rx, pos, neg in classes:
             ok = bool(rx.search(pos)) and not rx.search(neg)
-            controls.append({"name": "forbidden_class:%s" % name, "ok": ok})
+            controls.append({"name": f"forbidden_class:{name}", "ok": ok})
             if not ok:
-                violations.append({"check": "control_needle", "what": "forbidden_class:%s" % name,
-                                   "detail": "positive needle %r must match and negative needle %r must not" % (pos, neg)})
+                violations.append({"check": "control_needle", "what": f"forbidden_class:{name}",
+                                   "detail": f"positive needle {pos!r} must match and negative needle {neg!r} must not"})
         fset = set(files)
         if not files:
             violations.append({"check": "control_needle", "what": "enumeration_empty",
                                "detail": "the runner enumerated zero files: the instrument is blind, every zero below is void"})
         for p in present:
             ok = p in fset
-            controls.append({"name": "present:%s" % p, "ok": ok})
+            controls.append({"name": f"present:{p}", "ok": ok})
             if not ok:
-                violations.append({"check": "control_needle", "what": "present:%s" % p,
+                violations.append({"check": "control_needle", "what": f"present:{p}",
                                    "detail": "control path is not enumerated"})
         for p in fabricated:
             ok = p not in fset
-            controls.append({"name": "fabricated:%s" % p, "ok": ok})
+            controls.append({"name": f"fabricated:{p}", "ok": ok})
             if not ok:
-                violations.append({"check": "control_needle", "what": "fabricated:%s" % p,
+                violations.append({"check": "control_needle", "what": f"fabricated:{p}",
                                    "detail": "a fabricated path was enumerated: the instrument invents files"})
 
     # --- stale render (on-disk files != the render of the current scope + .gitmodules) ---
@@ -364,11 +364,11 @@ def main(argv=None):
             raise GuardError("--scope and --root are required")
         root = os.path.abspath(a.root)
         if not os.path.isdir(root):
-            raise GuardError("root is not a directory: %s" % root)
+            raise GuardError(f"root is not a directory: {root}")
         work = os.path.abspath(a.work) if a.work else tempfile.mkdtemp(prefix="scope_guard_")
         for label, path in (("--work", work), ("--dry-run-dir", a.dry_run_dir)):
             if path and inside(root, path):
-                raise GuardError("%s %s is inside the project root %s: the guard never writes into the project" % (label, path, root))
+                raise GuardError(f"{label} {path} is inside the project root {root}: the guard never writes into the project")
         os.makedirs(work, exist_ok=True)
         report["mode"] = "contract_only" if a.contract_only else ("dry_run" if a.dry_run_dir else "check")
         report["root"] = root
@@ -380,7 +380,7 @@ def main(argv=None):
         os.makedirs(cdir)
         rc, cj, cerr = node_bridge(["contract", "--dist", dist, "--work", cdir, "--config-filename", cfg_name_early])
         if cj is None or "checks" not in cj:
-            raise GuardError("runner contract probe failed to run (rc=%s): %s" % (rc, cerr[-300:]))
+            raise GuardError(f"runner contract probe failed to run (rc={rc}): {cerr[-300:]}")
         report["contract"] = {"ok": bool(cj.get("ok")), "checks": cj["checks"],
                               "runner_version": cj.get("runner_version")}
         if rc != 0 or not cj.get("ok"):
@@ -409,11 +409,11 @@ def main(argv=None):
                                             "--overlay-config", os.path.join(a.dry_run_dir, cfg_name),
                                             "--overlay-gitignore", os.path.join(a.dry_run_dir, "gitignore.overlay")])
                 if rc != 0 or not xj or not xj.get("ok"):
-                    raise GuardError("explain failed (rc=%s): %s" % (rc, (xj or {}).get("error") or xerr[-300:]))
+                    raise GuardError("explain failed (rc={}): {}".format(rc, (xj or {}).get("error") or xerr[-300:]))
                 report["explain"] = {"tracked_source": xj["tracked_source"], "dropped": xj["dropped"], "groups": xj["groups"],
                                      "file": ex_out}
     except (GuardError, sr.ScopeError) as e:
-        print("scope_guard: FAIL-CLOSED: %s" % e, file=sys.stderr)
+        print(f"scope_guard: FAIL-CLOSED: {e}", file=sys.stderr)
         report["error"] = str(e)
         return finish(3)
 

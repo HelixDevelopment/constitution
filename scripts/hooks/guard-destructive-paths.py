@@ -262,7 +262,7 @@ _LONG_C = {"--command", "--session-command"}
 STDIN_SHELLS = {"bash", "sh", "zsh", "dash", "ksh"}
 DECLARERS = {"export", "local", "declare", "readonly", "typeset"}
 MARKER_RE = re.compile(r"^#\s*guardrails:allow\s+(\S.*)$")
-ASSIGN_RE = re.compile(r"^([A-Za-z_]\w*)(\+?)=(.*)$", re.S)
+ASSIGN_RE = re.compile(r"^([A-Za-z_]\w*)(\+?)=(.*)$", re.DOTALL)
 VAR_RE = re.compile(r"\$(?:\{([^}]*)\}|([A-Za-z_]\w*|[0-9]|[@*#?!$-]))")
 GLOB_RE = re.compile(r"[*?\[]")
 RECUR_FLAG_RE = re.compile(r"-[A-Za-z]*(?:rf|fr|Rf|fR)[A-Za-z]*|--recursive|--force")
@@ -647,7 +647,7 @@ def segment(text):
                         break
                     body.append(line)
                 if not found:
-                    problems.append("unterminated heredoc <<%s" % delim)
+                    problems.append(f"unterminated heredoc <<{delim}")
                 if not embedded:
                     heredocs.append([owner, "\n".join(body), quoted])
             pending = []
@@ -892,7 +892,7 @@ ARM_RE = re.compile(r"^\s*[\w*?\[\]|.\-'\"]+\)\s+")
 FUNC_RE = re.compile(r"^\s*(?:function\s+)?[A-Za-z_][\w:.-]*\s*\(\)\s*")
 FUNCKW_RE = re.compile(r"^\s*function\s+[A-Za-z_][\w:.-]*\s*")
 LEAD_RE = re.compile(r"^\s*(?:\(+|\{\s|\}\s*|!\s|(?:if|then|else|elif|do|while|until|fi|done|esac)\b\s*)")
-_ANSI_RE = re.compile(r"\$'((?:[^'\\]|\\.)*)'", re.S)
+_ANSI_RE = re.compile(r"\$'((?:[^'\\]|\\.)*)'", re.DOTALL)
 _ARRAY_RE = re.compile(r"(?<![\w$])([A-Za-z_]\w*)=\(([^()]*)\)")
 _IFS_RE = re.compile(r"\$\{IFS\}|\$IFS(?![A-Za-z0-9_])")
 
@@ -970,9 +970,7 @@ def mark_unquoted(s):
             sq = True
         elif c == '"':
             dq = True
-        elif c == "$" and i + 1 < n and (s[i + 1].isalnum() or s[i + 1] in "_{@*"):
-            out.append(_UNQ_MARK)
-        elif c == "\0" and s.startswith("\0E", i):
+        elif c == "$" and i + 1 < n and (s[i + 1].isalnum() or s[i + 1] in "_{@*") or c == "\0" and s.startswith("\0E", i):
             out.append(_UNQ_MARK)
         out.append(c)
         i += 1
@@ -1144,16 +1142,16 @@ def shnorm(words):
     for x in words[1:]:
         if x == "--":
             out.append(x); continue
-        m = re.match(r"^(--command|--session-command)=(.*)$", x, re.S)
+        m = re.match(r"^(--command|--session-command)=(.*)$", x, re.DOTALL)
         if m:
             out += ["-c", m.group(2)]
         elif x in _LONG_C:
             out.append("-c")
         elif base in _C_ATTACHED and len(x) > 2 and x.startswith("-c") and not x.startswith("--"):
             out += ["-c", x[2:]]
-        elif base in _C_ATTACHED and re.match(r"^-[A-Za-z]+c.+$", x, re.S) and not x.startswith("--"):
+        elif base in _C_ATTACHED and re.match(r"^-[A-Za-z]+c.+$", x, re.DOTALL) and not x.startswith("--"):
             # a cluster of flag letters ending in `c` with the string attached (`script -qcSTR`)
-            m = re.match(r"^(-[A-Za-z]+)c(.+)$", x, re.S)
+            m = re.match(r"^(-[A-Za-z]+)c(.+)$", x, re.DOTALL)
             out += [m.group(1), "-c", m.group(2)]
         else:
             out.append(x)
@@ -1461,9 +1459,7 @@ def guarded_vars(text):
         if kind == "n" and nxt_sep == "||" and _leaves(segs, i + 1):
             names.add(name)
         elif kind == "z":
-            if nxt_sep == "&&" and _leaves(segs, i + 1):
-                names.add(name)
-            elif _plain_seps(segs[i + 1][1]) and re.match(r"^\s*if\b", segs[i][0]) \
+            if nxt_sep == "&&" and _leaves(segs, i + 1) or _plain_seps(segs[i + 1][1]) and re.match(r"^\s*if\b", segs[i][0]) \
                     and segs[i + 1][0].strip().startswith("then") and _leaves(segs, i + 1):
                 names.add(name)
     return frozenset(names)
@@ -1517,20 +1513,20 @@ def _plain(s):
 
 def _glob_rx(pat):
     rx = fnmatch.translate(pat)
-    return rx[:-2] if rx.endswith("\\Z") else rx
+    return rx.removesuffix("\\Z")
 
 
 def _trim(s, op, pat):
     """${v#p} ${v##p} ${v%p} ${v%%p}: shell pattern removal, smallest or largest match."""
     n = len(s)
     if op == "#":
-        rng = (s[i:] for i in range(0, n + 1) if fnmatch.fnmatchcase(s[:i], pat))
+        rng = (s[i:] for i in range(n + 1) if fnmatch.fnmatchcase(s[:i], pat))
     elif op == "##":
         rng = (s[i:] for i in range(n, -1, -1) if fnmatch.fnmatchcase(s[:i], pat))
     elif op == "%":
         rng = (s[:i] for i in range(n, -1, -1) if fnmatch.fnmatchcase(s[i:], pat))
     else:
-        rng = (s[:i] for i in range(0, n + 1) if fnmatch.fnmatchcase(s[i:], pat))
+        rng = (s[:i] for i in range(n + 1) if fnmatch.fnmatchcase(s[i:], pat))
     return next(rng, s)
 
 
@@ -1555,7 +1551,7 @@ def _param(inner, env, ctx, lvl):
         return "1"                                   # a length is a number, never a path
     if inner.startswith("!"):
         return TV                                    # indirect expansion: any variable's value
-    mm = re.match(r"([A-Za-z_]\w*|[0-9]+|[@*#?!$-])(?:\[([^\]]*)\])?(.*)$", inner, re.S)
+    mm = re.match(r"([A-Za-z_]\w*|[0-9]+|[@*#?!$-])(?:\[([^\]]*)\])?(.*)$", inner, re.DOTALL)
     if not mm:
         return UV
     name, idx, op = mm.group(1), mm.group(2), mm.group(3)
@@ -1573,7 +1569,7 @@ def _param(inner, env, ctx, lvl):
         return base
     if op[:2] in (":?",) or op[:1] == "?":
         return SV if (base == "" or strongest(base)) else base
-    dm = re.match(r"(:?[-=])(.*)$", op, re.S)
+    dm = re.match(r"(:?[-=])(.*)$", op, re.DOTALL)
     if dm:
         dflt = expand(dm.group(2), env, ctx, lvl)
         if dflt and base in (UV, TV, CV, ""):
@@ -1582,7 +1578,7 @@ def _param(inner, env, ctx, lvl):
                 env[name] = dflt  # `${X:=v}` / `${X=v}` ASSIGNS: later uses of $X see the default
             return dflt
         return base
-    if op.startswith(":+") or op.startswith("+"):
+    if op.startswith((":+", "+")):
         word = op[2:] if op.startswith(":+") else op[1:]
         return UV + expand(word, env, ctx, lvl)
     mk = strongest(base)
@@ -1597,7 +1593,7 @@ def _param(inner, env, ctx, lvl):
             return s[start:]
         ln = int(sm.group(2))
         return s[start:start + ln] if ln >= 0 else s[start:len(s) + ln]
-    tm = re.match(r"(##|#|%%|%)(.*)$", op, re.S)
+    tm = re.match(r"(##|#|%%|%)(.*)$", op, re.DOTALL)
     if tm:
         pat = expand(tm.group(2), env, ctx, lvl)
         if mk or strongest(pat):
@@ -1617,14 +1613,14 @@ def _param(inner, env, ctx, lvl):
         s = _plain(base)[:4096]
         try:
             if mode == "#":
-                return re.sub("^(?:%s)" % rx, lambda m: rep, s, count=1)
+                return re.sub(f"^(?:{rx})", lambda m: rep, s, count=1)
             if mode == "%":
-                m2 = re.search("(?:%s)$" % rx, s)
+                m2 = re.search(f"(?:{rx})$", s)
                 return s[:m2.start()] + rep if m2 else s
             return re.sub(rx, lambda m: rep, s, count=0 if mode == "/" else 1)
         except re.error:
             return CV
-    cm = re.fullmatch(r"(\^\^|\^|,,|,|~~|~).*", op, re.S)
+    cm = re.fullmatch(r"(\^\^|\^|,,|,|~~|~).*", op, re.DOTALL)
     if cm:
         return mk or _case(_plain(base), cm.group(1))
     am = re.fullmatch(r"@([A-Za-z])", op)
@@ -1844,7 +1840,7 @@ def expand(tok, env, ctx, _lvl=0):
 
 
 def tilde(tgt, cwd=None):
-    m = re.match(r"~([^/]*)(.*)$", tgt, re.S)
+    m = re.match(r"~([^/]*)(.*)$", tgt, re.DOTALL)
     if not m:
         return tgt
     name, rest = m.group(1), m.group(2)
@@ -1931,7 +1927,7 @@ def lost_cwd(cwd):
 
 
 def resolve_path(s, cwd):
-    if not (s.startswith("/") or s.startswith(HOMEVAR)):
+    if not (s.startswith(("/", HOMEVAR))):
         if cwd is None or (isinstance(cwd, str) and any(m in cwd for m in MARKERS)):
             return s
         s = cwd.rstrip("/") + "/" + s
@@ -2021,14 +2017,14 @@ def protected_reason(t):
     if t in ("/", "/*", "/.*", "/."):
         return "the filesystem root"
     rh = real_home()
-    if (t.startswith("/") or t.startswith(HOMEVAR)) and GLOB_RE.search(t):
+    if (t.startswith(("/", HOMEVAR))) and GLOB_RE.search(t):
         probe = rh + t[len(HOMEVAR):] if t.startswith(HOMEVAR) else t
         prot = protected_paths(rh)
         for pat in (probe, strip_tail(probe)):
             if GLOB_RE.search(pat):
                 for p in sorted(prot):
                     if fnmatch.fnmatchcase(p, pat):
-                        return "a glob that can match a protected path (%s)" % p
+                        return f"a glob that can match a protected path ({p})"
     t = strip_tail(t)
     if t == "":
         return "the filesystem root"
@@ -2043,14 +2039,14 @@ def protected_reason(t):
         rest = t[len(HOMEVAR) + 1:]
         first = rest.split("/")[0]
         if "/" not in rest and (first in HOME_CHILDREN or first.startswith(HOME_CHILD_PREFIXES) or first in ("*", ".*")):
-            return "a protected directory under the home directory (%s)" % first
+            return f"a protected directory under the home directory ({first})"
         return None
     if t in SYSTEM_DIRS:
-        return "a system directory (%s)" % t
+        return f"a system directory ({t})"
     if t in home_ancestors(rh):
-        return "an ancestor of the home directory (%s)" % t
+        return f"an ancestor of the home directory ({t})"
     if BLOCKDEV_RE.fullmatch(t):
-        return "a raw block device (%s)" % t
+        return f"a raw block device ({t})"
     if re.fullmatch(r"/home/[^/]+", t) or re.fullmatch(r"/Users/[^/]+", t):
         return "a user's home directory"
     return None
@@ -2074,7 +2070,7 @@ def lost_cwd_reason(s, kind):
         pc = [c for c in p.split("/") if c]
         if len(comps) <= len(pc) and all(fnmatch.fnmatchcase(pc[len(pc) - len(comps) + i], comps[i])
                                          for i in range(len(comps))):
-            return "a protected path (%s)" % p
+            return f"a protected path ({p})"
     return None
 
 
@@ -2204,7 +2200,7 @@ def xargs_split(args):
         if a in ("-I", "-J") and i + 1 < len(args):
             repl = args[i + 1]
             i += 2
-        elif (a.startswith("-I") or a.startswith("-J")) and len(a) > 2:
+        elif (a.startswith(("-I", "-J"))) and len(a) > 2:
             repl = a[2:]
             i += 1
         elif a == "-i" or a.startswith("--replace"):
@@ -2312,7 +2308,7 @@ def delete_targets(words, pipe=None):
                     recursive = True
                 continue
             tgts.append(a)
-        return ("%s -r" % cmd, tgts, {}) if recursive else None
+        return (f"{cmd} -r", tgts, {}) if recursive else None
     if cmd in OWNERSHIP_CMDS:
         rec, mode_done, pos, end = False, False, [], False
         for a in args:
@@ -2364,7 +2360,7 @@ def delete_targets(words, pipe=None):
                         break
         if not deletes:
             if own:
-                return "find -exec %s" % own, (paths or ["."]), {"find": info, "shell_strings": strings}
+                return f"find -exec {own}", (paths or ["."]), {"find": info, "shell_strings": strings}
             return None
         return "find -delete", (paths or ["."]), {"find": info, "shell_strings": strings}
     if cmd == "rsync":
@@ -2573,7 +2569,7 @@ class State:
             home_taint = home_taint or CV in hv
             if home_taint:
                 if not only_p:
-                    self.add("H", "HOME is reassigned from an expansion that can be empty or tainted, then %s deletes %s — if the expansion is empty HOME becomes a real directory such as /home" % (kind, tgt))
+                    self.add("H", f"HOME is reassigned from an expansion that can be empty or tainted, then {kind} deletes {tgt} — if the expansion is empty HOME becomes a real directory such as /home")
                 return
         expanded = expand(tilde(tgt, self.cwd), env, self)
         for piece in expanded.split(ARRAY_SEP):
@@ -2582,21 +2578,21 @@ class State:
     def _check_expanded(self, kind, tgt, s, filt, only_p):
         if TV in s:  # MUT-V
             if not only_p:
-                self.add("V", "%s deletes %s but it derives from an unguarded positional parameter, input read at run time (read/mapfile) or an indirect expansion — an empty or wrong value makes the target wrong; use ${VAR:?}" % (kind, tgt))
+                self.add("V", f"{kind} deletes {tgt} but it derives from an unguarded positional parameter, input read at run time (read/mapfile) or an indirect expansion — an empty or wrong value makes the target wrong; use ${{VAR:?}}")
             return
         if SV in s:
             if not re.search(r"(?:^|/)\.\.(?:/|$)", s):
                 return
             # a safe prefix followed by '..' can land anywhere (even on a sibling of the prefix)
             if not only_p:
-                self.add("V", "%s deletes %s: a '..' component after a guarded or temporary prefix can leave that prefix's subtree" % (kind, tgt))
+                self.add("V", f"{kind} deletes {tgt}: a '..' component after a guarded or temporary prefix can leave that prefix's subtree")
             return
         if UV in s or CV in s:
             u = s.replace(UV, "").replace(CV, "")
-            if u and (u.startswith("/") or u.startswith(HOMEVAR)):
+            if u and (u.startswith(("/", HOMEVAR))):
                 why = protected_reason(self.link_resolve(resolve_path(u, None)))
                 if why and not only_p:
-                    self.add("V", "%s deletes %s; if the unknown/empty expansion in it is empty the target is %s — use ${VAR:?} or safe_rm_rf" % (kind, tgt, why))
+                    self.add("V", f"{kind} deletes {tgt}; if the unknown/empty expansion in it is empty the target is {why} — use ${{VAR:?}} or safe_rm_rf")
                 return
             whole = u in ("", "*", ".*", ".", "./")
             if UV in s and CV not in s and whole and not only_p and R7_UNKNOWN_RECURSIVE and kind.startswith(RECURSIVE_DELETE_KINDS) and never_assigned_target(tgt):
@@ -2604,33 +2600,33 @@ class State:
                 # unset or computed variable) can be empty or anything, `/` and `$HOME` included
                 if filt is not None and not filt["unsafe"] and any(idx < filt["action_idx"] for _f, _p, idx in filt["names"]):
                     return
-                self.add("V", "%s deletes %s: the whole target is a value the guard cannot know (unset, empty or computed) — if it is empty or wrong a protected path is deleted; guard it with ${VAR:?} or compute it from a literal" % (kind, tgt))
+                self.add("V", f"{kind} deletes {tgt}: the whole target is a value the guard cannot know (unset, empty or computed) — if it is empty or wrong a protected path is deleted; guard it with ${{VAR:?}} or compute it from a literal")
                 return
             if CV in s and whole and not only_p:
                 if filt is not None and not filt["unsafe"] and any(idx < filt["action_idx"] for _f, _p, idx in filt["names"]):
                     return
-                self.add("V", "%s deletes %s: the whole target is the output of a command the guard cannot compute — it can be any path, including a protected one; compute it into a guarded variable (${VAR:?}) first" % (kind, tgt))
+                self.add("V", f"{kind} deletes {tgt}: the whole target is the output of a command the guard cannot compute — it can be any path, including a protected one; compute it into a guarded variable (${{VAR:?}}) first")
             return
-        if lost_cwd(self.cwd) and not only_p and not (s.startswith("/") or s.startswith(HOMEVAR)):
+        if lost_cwd(self.cwd) and not only_p and not (s.startswith(("/", HOMEVAR))):
             why = lost_cwd_reason(s, kind)
             if why:
-                self.add("V", "%s deletes %s: the working directory is not known here (a cd, popd, CDPATH lookup or "
-                         "wrapper moved it somewhere the guard cannot resolve) and this relative target can name %s "
+                self.add("V", f"{kind} deletes {tgt}: the working directory is not known here (a cd, popd, CDPATH lookup or "
+                         f"wrapper moved it somewhere the guard cannot resolve) and this relative target can name {why} "
                          "from there — cd to a literal directory first, guard the cd with ${VAR:?}, or use an "
-                         "absolute path" % (kind, tgt, why))
+                         "absolute path")
                 return
         pa = proc_alias(s) if s.startswith("/") else None
         if pa is not None and pa[0] == "cwd" and not only_p:
             # /proc/<pid>/cwd is that process's working directory: not the shell's, so it is a LOST directory
             why = lost_cwd_reason(pa[1] or ".", kind)
             if why:
-                self.add("V", "%s deletes %s: /proc/<pid>/cwd is a working directory the guard cannot name and this "
-                         "target can name %s from there — use a literal directory" % (kind, tgt, why))
+                self.add("V", f"{kind} deletes {tgt}: /proc/<pid>/cwd is a working directory the guard cannot name and this "
+                         f"target can name {why} from there — use a literal directory")
                 return
         path = self.link_resolve(resolve_path(s, self.cwd))
         if glob_below_protected_child(path):
             if not only_p:
-                self.add("V", "%s deletes the contents of a protected home directory (%s) in bulk — overridable with a reasoned '# guardrails:allow' marker" % (kind, tgt))
+                self.add("V", f"{kind} deletes the contents of a protected home directory ({tgt}) in bulk — overridable with a reasoned '# guardrails:allow' marker")
             return
         why = protected_reason(path)
         if not why:
@@ -2640,7 +2636,7 @@ class State:
         if why:
             if filt is not None and self.find_ok(path, filt):
                 return
-            self.add("P", "%s targets %s (%s)" % (kind, why, tgt))
+            self.add("P", f"{kind} targets {why} ({tgt})")
 
 
 READ_ARG_OPTS = {"read": set("dnNptui"), "mapfile": set("dnOsuCc"), "readarray": set("dnOsuCc")}
@@ -2786,7 +2782,7 @@ def fallback_scan(text, st, why):
     try:
         _fallback(text, st, 0, [0], why)
     except Exception as exc:
-        st.add("X", "%s, and the degraded check itself failed (%s: %s) — the text cannot be inspected" % (why, type(exc).__name__, exc))
+        st.add("X", f"{why}, and the degraded check itself failed ({type(exc).__name__}: {exc}) — the text cannot be inspected")
 
 
 def _fb_expand(tok, env, local, work):
@@ -2843,7 +2839,7 @@ def _fb_statements(text, st, why):
             segs, heredocs, problems = None, [], ["tokenizer failure"]
         if problems or segs is None:
             if destructive_text(t):
-                st.add("X", "%s; the command cannot be parsed reliably (%s) and it contains a destructive command" % (why, "; ".join(sorted(set(problems)))))
+                st.add("X", "{}; the command cannot be parsed reliably ({}) and it contains a destructive command".format(why, "; ".join(sorted(set(problems)))))
             out.extend(_STMT_SPLIT_RE.split(t))
             continue
         for seg_text, _sep in segs:
@@ -2851,13 +2847,13 @@ def _fb_statements(text, st, why):
             todo.extend(balanced_subst(seg_text))
         for owner, body, quoted, stages in heredocs:
             otext = " ".join([owner] + list(stages))
-            if any(re.search(r"(?<![\w.-])%s(?![\w.-])" % re.escape(x), otext) for x in _SHELLISH) or ">" in otext or "tee" in otext:
+            if any(re.search(rf"(?<![\w.-]){re.escape(x)}(?![\w.-])", otext) for x in _SHELLISH) or ">" in otext or "tee" in otext:
                 todo.append(body)
             elif not quoted:
                 todo.extend(balanced_subst(body))
     if todo and (destructive_text(text) or any(destructive_text(t) for t in todo[:200])):
         # a pending body is a substring of `text` (a backtick body is unescaped, hence the extra look)
-        st.add("X", "%s; the degraded check reached its statement limit on text that contains a destructive command" % why)
+        st.add("X", f"{why}; the degraded check reached its statement limit on text that contains a destructive command")
     return out
 
 
@@ -2872,19 +2868,19 @@ def _fallback(text, st, depth, work, why):
         v = _fb_expand(s, env, local, work)
         if strongest(v):
             if destructive_text(text) or destructive_text(unph(s)):
-                st.add("U", "%s; a shell would run %s, whose value the guard cannot read, in text that contains a destructive command" % (why, unph(s).strip()))
+                st.add("U", f"{why}; a shell would run {unph(s).strip()}, whose value the guard cannot read, in text that contains a destructive command")
             return
         v = unph(v)
         if depth >= MAX_FALLBACK_DEPTH:
             if destructive_text(v):
-                st.add("X", "%s; a string run by eval or sh -c is nested too deeply to inspect and contains a destructive command" % why)
+                st.add("X", f"{why}; a string run by eval or sh -c is nested too deeply to inspect and contains a destructive command")
             return
         _fallback(v, State(v, dict(env), local.cwd, findings=st.findings, markers=[], funcs=st.funcs, links=st.links), depth + 1, work, why)
 
     for raw in _fb_statements(text, st, why):
         if work[0] > MAX_FALLBACK_WORK:
             if destructive_text(text):
-                st.add("X", "%s, and the degraded check reached its own work limit on text that contains a destructive command" % why)
+                st.add("X", f"{why}, and the degraded check reached its own work limit on text that contains a destructive command")
             return
         s = _FN_HEAD_RE.sub("", raw.strip())
         if not s or s.startswith("#"):
@@ -3000,9 +2996,9 @@ def _fallback(text, st, depth, work, why):
             # command word next to a destructive word alone is uncertain, so class U (a marker can
             # allow it). Review round 4 B2-r4: '$0' in awk text was a non-overridable X.
             if force or _fb_protected_arg(args, env, local, work):
-                st.add("X", "%s; in the text the guard could not fully analyse, the command word %s cannot be resolved and is used with a recursive/force flag or a protected path" % (why, unph(w[0])))
+                st.add("X", f"{why}; in the text the guard could not fully analyse, the command word {unph(w[0])} cannot be resolved and is used with a recursive/force flag or a protected path")
             elif destructive_text(unph(" ".join(w))):
-                st.add("U", "%s; in the text the guard could not fully analyse, the command word %s cannot be resolved and is used with a destructive command" % (why, unph(w[0])))
+                st.add("U", f"{why}; in the text the guard could not fully analyse, the command word {unph(w[0])} cannot be resolved and is used with a destructive command")
             continue
         if base == "eval":
             run_str(" ".join(args))
@@ -3023,7 +3019,7 @@ def _fallback(text, st, depth, work, why):
         except Exception:
             res = None
             if destructive_text(s) and force:
-                st.add("X", "%s; a recursive or forced delete could not be parsed: %s" % (why, unph(s)[:120]))
+                st.add("X", f"{why}; a recursive or forced delete could not be parsed: {unph(s)[:120]}")
         if not res:
             continue
         kind, targets, extra = res
@@ -3031,16 +3027,16 @@ def _fallback(text, st, depth, work, why):
             run_str(ss)
         hard = force or kind.startswith("git clean") or extra.get("find") is not None
         if extra.get("unknown_input"):
-            found.append(("V", "%s reads its targets from input the guard cannot inspect" % kind))
+            found.append(("V", f"{kind} reads its targets from input the guard cannot inspect"))
         for tgt in targets:
             local.check_target(kind, tgt, env, extra.get("find"))
         for cls, msg in found:
             if cls == "P":
                 st.add("P", msg)
             elif hard:
-                st.add("X", "%s; %s — recursive or forced, so not overridable" % (why, msg))
+                st.add("X", f"{why}; {msg} — recursive or forced, so not overridable")
             else:
-                st.add("U", "%s; %s" % (why, msg))
+                st.add("U", f"{why}; {msg}")
         del found[:]
 
 
@@ -3059,7 +3055,7 @@ def new_cwd(raw, env, st):
         return None
     if GLOB_RE.search(s):
         return UV
-    absolute = s.startswith("/") or s.startswith(HOMEVAR)
+    absolute = s.startswith(("/", HOMEVAR))
     pa = proc_alias(s) if s.startswith("/") else None
     if pa is not None and pa[0] == "cwd":
         return UV  # /proc/<pid>/cwd is a working directory the guard cannot name
@@ -3121,7 +3117,7 @@ def _analyse(text, st, depth, root):
         return
     segs, heredocs, comments, problems = segment(text)
     if problems and destructive_text(text):
-        st.add("X", "the command cannot be parsed reliably (%s) and it contains a destructive command" % "; ".join(sorted(set(problems))))
+        st.add("X", "the command cannot be parsed reliably ({}) and it contains a destructive command".format("; ".join(sorted(set(problems)))))
     if root:
         for c, nested in comments:
             if nested:
@@ -3162,7 +3158,7 @@ def _analyse(text, st, depth, root):
                     st.cwd = ch.cwd
             elif TV in s2 or UV in s2 or CV in s2:
                 if DESTRUCT_RE.search(st.ctx):
-                    st.add("U", "a shell would run %s, whose value the guard cannot read, in a command that also contains a destructive command" % unph(s).strip())
+                    st.add("U", f"a shell would run {unph(s).strip()}, whose value the guard cannot read, in a command that also contains a destructive command")
                 if adopt:
                     st.cwd = UV
             elif adopt:
@@ -3230,7 +3226,7 @@ def _analyse(text, st, depth, root):
             return resolve_head(strip_wrappers(parts + w[1:]), env, n + 1) if parts else w
         # a guarded (${X:?}) command word is non-empty but still unknown: it can name a delete
         if any(RECUR_FLAG_RE.fullmatch(a) for a in w[1:]) or arg_protected(w[1:], env):
-            st.add("V", "the command word %s is an expansion the guard cannot resolve, used with recursive/force flags or a protected path — it may be a destructive command; use a literal command" % unph(head))
+            st.add("V", f"the command word {unph(head)} is an expansion the guard cannot resolve, used with recursive/force flags or a protected path — it may be a destructive command; use a literal command")
             return w
         if mk == SV:
             return w
@@ -3447,7 +3443,7 @@ def _analyse(text, st, depth, root):
                         if lit:
                             st.check_target("rm -r", lit.group(2), env, None, False)
                         else:
-                            st.add("V", "inline %s code deletes a tree whose path (%s) is computed at run time — the guard cannot know it; delete a literal, guarded path instead" % (base, arg[:60]))
+                            st.add("V", f"inline {base} code deletes a tree whose path ({arg[:60]}) is computed at run time — the guard cannot know it; delete a literal, guarded path instead")
                     break
         pipe = prev if sep in ("|", "|&") else None
         if base == "xargs":
@@ -3458,7 +3454,7 @@ def _analyse(text, st, depth, root):
             for s in extra.get("shell_strings", []):
                 run_string(s, env)
             if extra.get("unknown_input"):
-                st.add("V", "%s reads its targets from input the guard cannot inspect — pass explicit, guarded paths" % kind)
+                st.add("V", f"{kind} reads its targets from input the guard cannot inspect — pass explicit, guarded paths")
             for tgt in targets:
                 st.check_target(kind, tgt, env, extra.get("find"), kind == "mv")
         if base == "find":
@@ -3654,7 +3650,7 @@ def run(payload):
     if tool == "Bash":
         cmd = ti.get("command", "")
         if not isinstance(cmd, str):
-            print("guardrails: BLOCKED — §11.4.287 class X: the command is not a string (%s), so it cannot be inspected (fail closed)" % type(cmd).__name__, file=sys.stderr)
+            print(f"guardrails: BLOCKED — §11.4.287 class X: the command is not a string ({type(cmd).__name__}), so it cannot be inspected (fail closed)", file=sys.stderr)
             return 2
         texts.append(cmd)
     elif tool in ("Write", "Edit", "MultiEdit"):
@@ -3663,7 +3659,7 @@ def run(payload):
         if tool == "MultiEdit":
             body = "\n".join(str(e.get("new_string", "")) for e in ti.get("edits", []) or [])
         if not isinstance(body, str):
-            print("guardrails: BLOCKED — §11.4.287 class X: the content is not a string (%s), so it cannot be inspected (fail closed)" % type(body).__name__, file=sys.stderr)
+            print(f"guardrails: BLOCKED — §11.4.287 class X: the content is not a string ({type(body).__name__}), so it cannot be inspected (fail closed)", file=sys.stderr)
             return 2
         head = ""
         if tool in ("Edit", "MultiEdit"):
@@ -3696,7 +3692,7 @@ def run(payload):
             fallback_scan(t, State(t, findings=findings, markers=[]),
                           "the analysis budget ran out (%d characters of work, %d function expansions, or the %gs clock)" % (MAX_WORK_CHARS, MAX_FUNC_EXPANSIONS, _budget["secs"]))
         except Exception as exc:  # an analysis bug must never allow an uninspected command
-            findings.append(("X", "internal failure in the guard (%s: %s) — the command was not fully inspected; blocked (fail closed)" % (type(exc).__name__, exc)))
+            findings.append(("X", f"internal failure in the guard ({type(exc).__name__}: {exc}) — the command was not fully inspected; blocked (fail closed)"))
             fallback_scan(t, State(t, findings=findings, markers=[]), "the full analysis failed")
     if not findings:
         return 0
@@ -3707,15 +3703,15 @@ def run(payload):
     hard = ("P", "X")
     blocking = [f for f in findings if f[0] in hard or marker is None]
     for cls, msg in findings:
-        tag = "BLOCKED" if (cls in hard or marker is None) else "WARNING (allowed by '# guardrails:allow %s')" % marker
-        print("guardrails: %s — §11.4.287 class %s: %s" % (tag, cls, msg), file=sys.stderr)
+        tag = "BLOCKED" if (cls in hard or marker is None) else f"WARNING (allowed by '# guardrails:allow {marker}')"
+        print(f"guardrails: {tag} — §11.4.287 class {cls}: {msg}", file=sys.stderr)
     if blocking:
         print("Use scripts/lib/safe_rm.sh (safe_rm_rf), guard variables with ${VAR:?}, and never reassign HOME from an expansion that can be empty. Classes P and X are not overridable.", file=sys.stderr)
         return 2
     return 0
 
 
-_RAW_FIELD_RE = re.compile(r'"(command|content|new_string)"\s*:\s*"((?:[^"\\]|\\.)*)', re.S)
+_RAW_FIELD_RE = re.compile(r'"(command|content|new_string)"\s*:\s*"((?:[^"\\]|\\.)*)', re.DOTALL)
 
 
 def raw_candidates(raw):
@@ -3764,7 +3760,7 @@ def main():
     try:
         return run(payload)
     except Exception as exc:  # fail closed: an uninspected command is never allowed
-        print("guard-destructive-paths: ERROR — internal failure (%s: %s); BLOCKED, the command could not be inspected (fail closed)" % (type(exc).__name__, exc), file=sys.stderr)
+        print(f"guard-destructive-paths: ERROR — internal failure ({type(exc).__name__}: {exc}); BLOCKED, the command could not be inspected (fail closed)", file=sys.stderr)
         return 2
 
 

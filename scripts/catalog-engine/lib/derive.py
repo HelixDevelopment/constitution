@@ -76,7 +76,7 @@ class Taxonomy:
         toks = comp.split("_")
         if len(toks) > 4:
             comp = "_".join(toks[:4])
-        return "%s/%s" % (cluster, comp) if cluster != "uncategorised" else comp
+        return f"{cluster}/{comp}" if cluster != "uncategorised" else comp
 
 
 def load_taxonomy(path):

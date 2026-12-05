@@ -27,13 +27,13 @@ LINE = re.compile(
     + SEP + r"target" + FIELD + r"(?P<target>.*?)"
     + SEP + r"artifact" + FIELD + r"(?P<artifact>.*?)"
     + SEP + r"due" + FIELD + r"(?P<due>[^ ]*)"
-    + r"(?:" + SEP + r"note" + FIELD + r"(?P<note>.*))?", re.S)
+    + r"(?:" + SEP + r"note" + FIELD + r"(?P<note>.*))?", re.DOTALL)
 
 P = r"[A-Za-z0-9_.+-]+"
-PATH = r"%s(?:/%s)*" % (P, P)
+PATH = rf"{P}(?:/{P})*"
 INT = r"(?:0|[1-9][0-9]{0,9})"
 WORD = r"[A-Za-z0-9_.:/+-]{1,64}"
-INVOC = re.compile(r"(?P<env>(?:[A-Z_][A-Z0-9_]{0,63}=\S+ )*)(?P<run>bash|sh|python3 -I|python3) (?P<script>%s)(?P<args>(?: \S+)*)" % PATH)
+INVOC = re.compile(rf"(?P<env>(?:[A-Z_][A-Z0-9_]{{0,63}}=\S+ )*)(?P<run>bash|sh|python3 -I|python3) (?P<script>{PATH})(?P<args>(?: \S+)*)")
 TRACKER = re.compile(r"[A-Z][A-Z0-9]{1,15}-[0-9]{1,9}")
 RESULT = re.compile(r"(?P<subj>\S+)(?P<terms>(?: (?:pass|fail|skip|killed|survived|rc|verdict)=\S+)+)")
 LAYERS = {"user-visible", "runtime", "artifact", "source", "host-only", "live-target", "gate-logic"}
@@ -235,7 +235,7 @@ def _selftest(work):
     for b in bad:
         if accepts(b, fx):
             wrong += 1
-            print("ORACLE-SELFTEST-WRONG accepted %r" % b)
+            print(f"ORACLE-SELFTEST-WRONG accepted {b!r}")
     print("ORACLE-SELFTEST good=1 bad=%d wrong=%d" % (len(bad), wrong))
     return 0 if wrong == 0 else 1
 

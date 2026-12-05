@@ -367,12 +367,12 @@ def _format_resets_at(reset_match):
     the naive string rather than crashing the whole classification."""
     date_s, time_s, sec_s, tz_name = reset_match.groups()
     sec_s = sec_s or "00"
-    naive_iso = "%sT%s:%s" % (date_s, time_s, sec_s)
+    naive_iso = f"{date_s}T{time_s}:{sec_s}"
     if not tz_name or zoneinfo is None:
         return naive_iso
     try:
         dt = datetime.datetime.strptime(
-            "%s %s:%s" % (date_s, time_s, sec_s), "%Y-%m-%d %H:%M:%S"
+            f"{date_s} {time_s}:{sec_s}", "%Y-%m-%d %H:%M:%S"
         )
         dt = dt.replace(tzinfo=zoneinfo.ZoneInfo(tz_name))
         return dt.isoformat()
@@ -489,7 +489,7 @@ def cmd_classify(a):
         # sibling fastcycle orchestration tool now ORs onto its own
         # write-site except-clauses, never a file-specific one-off).
         diag(
-            "limit_class: cannot write --out %s: %s" % (a.out, exc),
+            f"limit_class: cannot write --out {a.out}: {exc}",
             file=sys.stderr,
         )
         return EXIT_USAGE
@@ -500,7 +500,7 @@ def cmd_classify(a):
             file=sys.stderr,
         )
         return EXIT_UNPARSEABLE
-    diag("limit_class: classified as %s (resets_at=%s)" % (cls, body["resets_at"]))
+    diag("limit_class: classified as {} (resets_at={})".format(cls, body["resets_at"]))
     return EXIT_OK
 
 
@@ -645,8 +645,7 @@ def _validate_placement_fixture_shape(fx):
     (a MISSING field is left to the existing KeyError path, exactly as
     before -- this function checks TYPE, never PRESENCE)."""
     if not isinstance(fx, dict):
-        return "--fixture top-level value is not a JSON object (got %s: %r)" % (
-            type(fx).__name__, fx)
+        return f"--fixture top-level value is not a JSON object (got {type(fx).__name__}: {fx!r})"
     if "live_agents" in fx:
         live_agents = fx["live_agents"]
         # T140 Round 6 review finding R6-I2 (section 11.4.250, fixed here):
@@ -661,8 +660,7 @@ def _validate_placement_fixture_shape(fx):
         # `fc_common.is_strict_nonneg_int` (shared, section 11.4.227) rejects
         # both: a genuine bool, and any negative integer.
         if not fc_common.is_strict_nonneg_int(live_agents):
-            return "field `live_agents` must be a non-negative JSON integer (got %s: %r)" % (
-                type(live_agents).__name__, live_agents)
+            return f"field `live_agents` must be a non-negative JSON integer (got {type(live_agents).__name__}: {live_agents!r})"
         # T140 Round 7 review finding M3 (see MAX_LIVE_AGENTS's own
         # module-level comment above for the full rationale): a genuine,
         # non-negative integer that is simply ABSURDLY large (e.g. 10**12)
@@ -678,8 +676,7 @@ def _validate_placement_fixture_shape(fx):
     if "aliases" in fx:
         aliases = fx["aliases"]
         if not isinstance(aliases, list):
-            return "field `aliases` must be a JSON list (got %s: %r)" % (
-                type(aliases).__name__, aliases)
+            return f"field `aliases` must be a JSON list (got {type(aliases).__name__}: {aliases!r})"
         # T140 Round 7 review finding R7-I2 (section 11.4.250, fixed here):
         # `derive_placement` below fails OPEN (not merely crashes) on
         # duplicate or type-colliding `alias` values -- e.g. two entries
@@ -770,7 +767,7 @@ def cmd_place(a):
             fx = fc_common.strict_loads(fh.read())
     except (OSError, ValueError) as exc:
         diag(
-            "limit_class place: cannot read/parse --fixture %s: %s" % (a.fixture, exc),
+            f"limit_class place: cannot read/parse --fixture {a.fixture}: {exc}",
             file=sys.stderr,
         )
         return EXIT_USAGE
@@ -778,8 +775,7 @@ def cmd_place(a):
     shape_error = _validate_placement_fixture_shape(fx)
     if shape_error is not None:
         diag(
-            "limit_class place: fixture %s has a malformed field: %s"
-            % (a.fixture, shape_error),
+            f"limit_class place: fixture {a.fixture} has a malformed field: {shape_error}",
             file=sys.stderr,
         )
         return EXIT_USAGE
@@ -788,8 +784,7 @@ def cmd_place(a):
         body = derive_placement(fx)
     except KeyError as exc:
         diag(
-            "limit_class place: fixture %s is missing a required field: %s"
-            % (a.fixture, exc),
+            f"limit_class place: fixture {a.fixture} is missing a required field: {exc}",
             file=sys.stderr,
         )
         return EXIT_USAGE
@@ -815,8 +810,8 @@ def cmd_place(a):
         # narrower except-clauses, never a fourth independently-guessed one
         # (section 11.4.227).
         diag(
-            "limit_class place: fixture %s raised an unanticipated %s while "
-            "placing: %s" % (a.fixture, type(exc).__name__, exc),
+            f"limit_class place: fixture {a.fixture} raised an unanticipated {type(exc).__name__} while "
+            f"placing: {exc}",
             file=sys.stderr,
         )
         return EXIT_USAGE
@@ -850,14 +845,14 @@ def cmd_place(a):
         # this write -- ever runs, closing the currently-reachable path to
         # this TypeError at its source).
         diag(
-            "limit_class place: cannot write --out %s: %s" % (a.out, exc),
+            f"limit_class place: cannot write --out {a.out}: {exc}",
             file=sys.stderr,
         )
         return EXIT_USAGE
 
     if body["refused"]:
         diag(
-            "limit_class place: refused -- %s" % body["refusal_reason"],
+            "limit_class place: refused -- {}".format(body["refusal_reason"]),
             file=sys.stderr,
         )
         return EXIT_PLACE_REFUSED
@@ -981,10 +976,10 @@ def run_determinism_check(argv, timeout_s=120):
             with open(out_i, "rb") as fh:
                 hashes.append(hashlib.sha256(fh.read()).hexdigest())
     if hashes[0] != hashes[1]:
-        diag("limit_class: nondeterministic: run1=%s run2=%s" % (hashes[0], hashes[1]),
+        diag(f"limit_class: nondeterministic: run1={hashes[0]} run2={hashes[1]}",
               file=sys.stderr)
         return 1
-    diag("limit_class: deterministic (out_sha256=%s)" % hashes[0])
+    diag(f"limit_class: deterministic (out_sha256={hashes[0]})")
     return 0
 
 
@@ -1048,9 +1043,9 @@ def main(argv):
         try:
             return run_determinism_check(argv)
         except Exception as exc:
-            diag("limit_class: --determinism-check raised an uncaught %s: %s -- this is a "
+            diag(f"limit_class: --determinism-check raised an uncaught {type(exc).__name__}: {safe_str(exc)} -- this is a "
                   "genuinely unanticipated case; treat as unsafe/unverified until independently, "
-                  "manually re-verified" % (type(exc).__name__, safe_str(exc)), file=sys.stderr)
+                  "manually re-verified", file=sys.stderr)
             return EXIT_USAGE
 
     # T136: dispatch to `place` on the literal leading token "place",
@@ -1143,10 +1138,9 @@ def main(argv):
             fixture_label = getattr(place_args, "fixture", "?") if place_args is not None else "?"
             invalidate_stale_out(out_path)
             _write_dispatch_internal_error_doc(out_path, "place", exc)
-            diag("limit_class place: fixture %s raised an uncaught %s while dispatching: %s -- "
+            diag(f"limit_class place: fixture {fixture_label} raised an uncaught {type(exc).__name__} while dispatching: {safe_str(exc)} -- "
                   "this is a genuinely unanticipated case no individual fix above enumerated; "
-                  "treat as unsafe/unverified until independently, manually re-verified"
-                  % (fixture_label, type(exc).__name__, safe_str(exc)), file=sys.stderr)
+                  "treat as unsafe/unverified until independently, manually re-verified", file=sys.stderr)
             return EXIT_USAGE
 
     args = None
@@ -1198,10 +1192,9 @@ def main(argv):
         out_path = getattr(args, "out", None) if args is not None else scan_argv_for_out(argv)
         invalidate_stale_out(out_path)
         _write_dispatch_internal_error_doc(out_path, "classify", exc)
-        diag("limit_class: classify raised an uncaught %s while dispatching: %s -- this is a "
+        diag(f"limit_class: classify raised an uncaught {type(exc).__name__} while dispatching: {safe_str(exc)} -- this is a "
               "genuinely unanticipated case no individual fix above enumerated; treat as "
-              "unsafe/unverified until independently, manually re-verified"
-              % (type(exc).__name__, safe_str(exc)), file=sys.stderr)
+              "unsafe/unverified until independently, manually re-verified", file=sys.stderr)
         return EXIT_USAGE
 
 

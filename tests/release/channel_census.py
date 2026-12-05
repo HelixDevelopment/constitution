@@ -172,7 +172,7 @@ def lint(table, scripts):
         # round 7: the first command after loading the helper is rc_env_clean (the positive environment)
         lock = next((i for i, l in enumerate(lines, 1) if re.match(r"rc_env_clean\s", l)), None)
         if lock is None and any(l.strip().startswith(". ") and "redact_cut.sh" in l for l in lines):
-            findings.append("%s loads redact_cut.sh but never calls rc_env_clean" % s.rsplit("/", 1)[-1])
+            findings.append("{} loads redact_cut.sh but never calls rc_env_clean".format(s.rsplit("/", 1)[-1]))
         if lock is not None:
             for a, i, c, k, norm in invocations(s):
                 if i < lock:
@@ -333,16 +333,16 @@ def arith_check(text):
     while i < len(text):
         m = ARITH_TOK.match(text, i)
         if not m:
-            return "the character %r (an assignment, a subscript, a quote or a substitution)" % text[i], names
+            return f"the character {text[i]!r} (an assignment, a subscript, a quote or a substitution)", names
         tok = m.group()
         if tok in ("+", "-") and prev == tok:
-            return "%s%s (an increment assigns)" % (tok, tok), names
+            return f"{tok}{tok} (an increment assigns)", names
         if tok in ("<", ">") and text[m.end():m.end() + 1] == tok:
-            return "%s%s (a shift; <<= and >>= assign)" % (tok, tok), names
+            return f"{tok}{tok} (a shift; <<= and >>= assign)", names
         if tok[:1] in LETTERS or "$" in tok:   # a name, $name, ${name} or N#$name: its value is evaluated
             nm = re.search(r'[A-Za-z_][A-Za-z0-9_]*(?=\}?\Z)', tok)
             if nm is None:   # round 13: a name the grammar cannot read is refused (fail closed)
-                return "a name the gate cannot read: %s" % tok[:20], names
+                return f"a name the gate cannot read: {tok[:20]}", names
             names.append(nm.group())
         prev = tok
         i = m.end()
@@ -388,14 +388,14 @@ def param_check(inner, script):
         op = ""
     if bang:
         if (script, name) not in INDIRECT_OK or subs:
-            return "an indirect expansion of %s (only the validated names of INDIRECT_OK)" % name, arr, subs, offs
+            return f"an indirect expansion of {name} (only the validated names of INDIRECT_OK)", arr, subs, offs
         if op not in INDIRECT_OPS:
-            return "the operator %s on an indirect expansion" % op, arr, subs, offs
+            return f"the operator {op} on an indirect expansion", arr, subs, offs
         return None, arr, subs, offs
     if op not in PARAM_OPS:
-        return "the operator %s (:= and = assign; @, / and the others are not on the list)" % op, arr, subs, offs
+        return f"the operator {op} (:= and = assign; @, / and the others are not on the list)", arr, subs, offs
     if op in (",,", "^^") and rest != op:
-        return "a pattern after %s" % op, arr, subs, offs
+        return f"a pattern after {op}", arr, subs, offs
     if op == ":":
         offs.extend(rest[1:].split(":"))
     return None, arr, subs, offs
@@ -423,13 +423,13 @@ def cond_check(toks):
             pos[0] += 1
             return None
         if w.lit and re.match(r'-[A-Za-z]+\Z', w.sval) and not isword(q, COND_BINARY):
-            return "the operator %s" % w.sval
+            return f"the operator {w.sval}"
         if q is not None and isword(q, COND_BINARY):
             op = q[1].sval
             pos[0] += 1
             r = peek()
             if (op == "=~") != (r is not None and r[0] == "re") or (op != "=~" and not isword(r)):
-                return "%s without a right operand" % op
+                return f"{op} without a right operand"
             pos[0] += 1
             return None
         if q is not None and isword(q):
@@ -474,13 +474,13 @@ class ParseError(Exception):
 class Word(object):
     """one shell word: raw text; lit (plain unquoted characters only); sval (its value after quote removal, None
     when it holds an expansion); tail (the static text after its last expansion); dyn (holds an expansion)"""
-    __slots__ = ("raw", "lit", "sval", "tail", "dyn", "line")
+    __slots__ = ("dyn", "line", "lit", "raw", "sval", "tail")
 
 
 class Cmd(object):
     """one simple command (or the redirections of a compound command): assignments, words, redirections; stmt is
     the number of the top-level statement it runs in (round 13: the order of definitions and calls)"""
-    __slots__ = ("line", "func", "assigns", "words", "redirs", "heredocs", "stmt", "cmpd", "depth")
+    __slots__ = ("assigns", "cmpd", "depth", "func", "heredocs", "line", "redirs", "stmt", "words")
 
     def __init__(self, line, func, stmt=0, depth=0):
         self.line, self.func, self.stmt, self.depth = line, func, stmt, depth
@@ -490,7 +490,7 @@ class Cmd(object):
 
 class Shared(object):
     """what the parser of a script and its child parsers (substitutions) record together"""
-    __slots__ = ("cmds", "problems", "funcdefs", "stmt", "arith_names", "sub_names", "writes", "subs", "fdnames")
+    __slots__ = ("arith_names", "cmds", "fdnames", "funcdefs", "problems", "stmt", "sub_names", "subs", "writes")
 
     def __init__(self):
         self.cmds, self.problems, self.funcdefs, self.stmt = [], [], [], 0
@@ -539,7 +539,7 @@ class Parser(object):
 
     def refuse(self, i, what):
         """a construct outside the closed feature set (round 13, A1): a finding, never read as something else"""
-        self.problem(i, "unmodelled construct, refused: %s" % what)
+        self.problem(i, f"unmodelled construct, refused: {what}")
 
     def sh_write(self, i, name, how, value=None):
         self.sh.writes.append((self.line(i), self.func, name, how, value))
@@ -558,7 +558,7 @@ class Parser(object):
         self.parse_list(set(), "")
         self.skip_ws_nl()
         if self.i < self.n:
-            self.err("unexpected %r" % self.t[self.i])
+            self.err(f"unexpected {self.t[self.i]!r}")
         if self.heredocs:
             self.err("here-document without a body")
 
@@ -596,7 +596,7 @@ class Parser(object):
             start, body = self.i, []
             while True:
                 if self.i >= self.n:
-                    self.err("here-document %r ended by the end of the file" % delim)
+                    self.err(f"here-document {delim!r} ended by the end of the file")
                 j = self.t.find("\n", self.i)
                 j = self.n if j < 0 else j
                 ln = self.t[self.i:j]
@@ -632,7 +632,7 @@ class Parser(object):
             if t.startswith(";;", self.i) or t.startswith(";&", self.i):
                 return
             if c in ";)":
-                self.err("unexpected %r" % c)
+                self.err(f"unexpected {c!r}")
             if self.peek_word() in stop_words:
                 return
             if self.depth == 0:
@@ -653,12 +653,10 @@ class Parser(object):
                 if t.startswith(";;", self.i) or t.startswith(";&", self.i):
                     return
                 self.i += 1
-            elif c in stop_chars:
-                return
-            elif self.peek_word() in stop_words:
+            elif c in stop_chars or self.peek_word() in stop_words:
                 return
             else:
-                self.err("unexpected %r" % c)
+                self.err(f"unexpected {c!r}")
 
     def parse_andor(self):
         self.parse_pipeline()
@@ -704,7 +702,7 @@ class Parser(object):
     def expect(self, kw):
         self.skip_ws_nl()
         if self.peek_word() != kw:
-            self.err("expected %r" % kw)
+            self.err(f"expected {kw!r}")
         self.i += len(kw)
 
     def parse_command(self):
@@ -716,7 +714,7 @@ class Parser(object):
         if w == "function":
             self.refuse(i, "the function keyword (a definition is NAME() { ... } at the top level)")
         if w in ("until", "select", "coproc"):
-            self.refuse(i, "%s" % w)
+            self.refuse(i, f"{w}")
         if w in ("for", "select") and re.match(r'[a-z]+[ \t]*\(\(', t[i:i + 12]):
             self.refuse(i, "for (( ... )) (an arithmetic loop)")
         if w in ("if", "while", "until", "for", "select", "case", "{", "[[") or (i < self.n and t[i] == "("):
@@ -733,7 +731,7 @@ class Parser(object):
             self.parse_command()
             return
         elif w in RESERVED and w not in ("!", "time"):
-            self.err("unexpected reserved word %r" % w)
+            self.err(f"unexpected reserved word {w!r}")
         else:
             self.simple()
             return
@@ -900,7 +898,7 @@ class Parser(object):
             for term in (";;&", ";;", ";&"):
                 if t.startswith(term, self.i):
                     if term != ";;":
-                        self.refuse(self.i, "the case terminator %s (it falls through to the next pattern)" % term)
+                        self.refuse(self.i, f"the case terminator {term} (it falls through to the next pattern)")
                     self.i += len(term)
                     break
 
@@ -945,7 +943,7 @@ class Parser(object):
                     self.i += 1
                 continue
             if c in ";&|":
-                self.err("%r inside [[ ]]" % c)
+                self.err(f"{c!r} inside [[ ]]")
             if toks and toks[-1][0] == "w" and toks[-1][1].lit and toks[-1][1].sval == "=~":
                 self.cond_regex()
                 toks.append(("re", None))
@@ -953,7 +951,7 @@ class Parser(object):
             toks.append(("w", self.read_word()))
         why = cond_check(toks)
         if why:
-            self.refuse(start, "[[ ]] outside the closed grammar: %s" % why)
+            self.refuse(start, f"[[ ]] outside the closed grammar: {why}")
 
     def cond_regex(self):
         """the regular expression after =~ : up to white space outside parentheses (bash reads | and ( ) as part of
@@ -994,7 +992,7 @@ class Parser(object):
                 self.backtick()
                 continue
             elif c in ";&<>":
-                self.refuse(self.i, "%r in a =~ regular expression" % c)
+                self.refuse(self.i, f"{c!r} in a =~ regular expression")
             self.i += 1
         if self.i == start or depth:
             self.err("=~ without a complete regular expression")
@@ -1041,7 +1039,7 @@ class Parser(object):
                 cmd.assigns.append(w)
                 continue
             if not cmd.words and not cmd.assigns and not cmd.redirs and w.lit and w.sval in RESERVED:
-                self.err("unexpected reserved word %r" % w.sval)
+                self.err(f"unexpected reserved word {w.sval!r}")
             cmd.words.append(w)
 
     def array_elems(self):
@@ -1076,9 +1074,9 @@ class Parser(object):
         cmd.redirs.append((fd, op, w))
         # round 13 (A5): a closed set of redirection operators, file descriptors and static targets
         if op not in REDIR_OK:
-            self.refuse(start, "the redirection operator %s" % op)
+            self.refuse(start, f"the redirection operator {op}")
         if fd not in REDIR_FDS:
-            self.refuse(start, "a redirection of file descriptor %s" % fd)
+            self.refuse(start, f"a redirection of file descriptor {fd}")
         if op in ("<<", "<<-"):
             if w.sval is None:
                 self.err("a here-document delimiter with an expansion")
@@ -1090,7 +1088,7 @@ class Parser(object):
             if m and w.raw.count('"') in (0, 2):
                 self.sh.fdnames.append((self.line(start), self.func, m.group(1)))
             elif w.sval is None or not re.match(r'([0-9]+|-)\Z', w.sval):
-                self.refuse(start, "a %s target that is not a literal file descriptor (a name opens a file)" % op)
+                self.refuse(start, f"a {op} target that is not a literal file descriptor (a name opens a file)")
         elif "/dev/" in target and target != "/dev/null":
             self.refuse(start, "a redirection to a device file other than /dev/null (/dev/tcp and /dev/udp open a "
                                "network connection)")
@@ -1309,7 +1307,7 @@ class Parser(object):
         self.parse_list(set(), ")")
         self.skip_ws_nl()
         if self.i >= self.n or self.t[self.i] != ")":
-            self.err("missing ) of %s" % what)
+            self.err(f"missing ) of {what}")
         self.i += 1
 
     def param(self, in_dq):
@@ -1351,7 +1349,7 @@ class Parser(object):
                 self.i += 1
                 why, arr, subs, offs = param_check(inner, self.script)
                 if why:
-                    self.refuse(start, "${%s}: %s" % (inner[:30], why))
+                    self.refuse(start, f"${{{inner[:30]}}}: {why}")
                 for text in subs:
                     self.sh.subs.append((self.line(start), self.func, arr, text))
                 for text in offs:
@@ -1365,7 +1363,7 @@ class Parser(object):
         the names it reads are recorded (the gate checks what is assigned to them)"""
         why, names = arith_check(text)
         if why:
-            self.refuse(i, "arithmetic outside the closed grammar: %s" % why)
+            self.refuse(i, f"arithmetic outside the closed grammar: {why}")
         for nm in names:
             if arr is None:
                 self.sh.arith_names.add((self.func, nm))
@@ -1552,11 +1550,11 @@ def sed_runs(sc):
             while i < n and sc[i] in "gpiImM" + DIGITS:
                 i += 1
             if i < n and sc[i] in "ewW":
-                return "the s///%s flag (it runs a command or writes a file)" % sc[i]
+                return f"the s///{sc[i]} flag (it runs a command or writes a file)"
             continue
         if c in "erRwWv":
-            return "the %s command (it runs a command or opens a file)" % c
-        return "a sed command the gate does not know (%r)" % c
+            return f"the {c} command (it runs a command or opens a file)"
+        return f"a sed command the gate does not know ({c!r})"
     return None
 
 
@@ -1576,7 +1574,7 @@ def line_keys(l):
 
 class Unit(object):
     """one file the gate reads: a script given on the command line or a library one of them sources"""
-    __slots__ = ("name", "path", "p", "lines", "text", "srcs", "lib", "assoc", "wsubs")
+    __slots__ = ("assoc", "lib", "lines", "name", "p", "path", "srcs", "text", "wsubs")
 
     def __init__(self, path):
         self.path, self.name = path, os.path.basename(path)
@@ -1637,7 +1635,7 @@ class Gate(object):
         try:
             u = Unit(path)
         except OSError as e:
-            self.findings.append("parse error (the gate refuses what it cannot read): %s: %s" % (path, e.strerror))
+            self.findings.append(f"parse error (the gate refuses what it cannot read): {path}: {e.strerror}")
             return None
         self.units[rp] = u
         p = Parser(u.text, u.name)
@@ -1645,7 +1643,7 @@ class Gate(object):
         try:
             p.parse_all()
         except ParseError as e:
-            self.findings.append("parse error (the gate refuses what it cannot read): %s" % e)
+            self.findings.append(f"parse error (the gate refuses what it cannot read): {e}")
         # the action strings of trap commands are read here, into the same record, at the statement of the trap
         k = 0
         while k < len(p.cmds):
@@ -1663,7 +1661,7 @@ class Gate(object):
                 try:
                     tp.parse_all()
                 except ParseError as e:
-                    self.findings.append("parse error in a trap action (the gate refuses what it cannot read): %s" % e)
+                    self.findings.append(f"parse error in a trap action (the gate refuses what it cannot read): {e}")
                 for c2 in p.cmds[n0:]:
                     c2.stmt, c2.depth = c.stmt, max(c2.depth, 1)
         return u
@@ -1723,7 +1721,7 @@ class Gate(object):
         # sha256 of the normalised line), never by its text, so a literal on a refused line is not copied into the
         # evidence. The message names the offending word or option where it has one.
         key = line_keys(u.lines[line - 1])[0] if 0 < line <= len(u.lines) else "-"
-        f = "%s | key=%s" % (msg, key)
+        f = f"{msg} | key={key}"
         if f not in self.findings:
             self.findings.append(f)
 
@@ -1798,7 +1796,7 @@ class Gate(object):
                 todo.extend(body.get(g, ()))
                 if g in defs and defs[g] >= k:
                     self.find("a function called before its definition (bash would run a program or a builtin of "
-                              "that name): %s:%d %s%s" % (u.name, c.line, g, "" if g == f else " (through %s)" % f),
+                              "that name): %s:%d %s%s" % (u.name, c.line, g, "" if g == f else f" (through {f})"),
                               u, c.line)
         # every process: the names declared with declare -A (their subscripts are not arithmetic)
         assoc = set()
@@ -1861,7 +1859,7 @@ class Gate(object):
             return "a value read at run time"
         s = val.sval
         if s is not None:
-            return None if re.match(r'-?[0-9]*\Z', s) else "the static value %r" % s[:20]
+            return None if re.match(r'-?[0-9]*\Z', s) else f"the static value {s[:20]!r}"
         if re.match(r'"?\$\(\((?:[^()]|\([^()]*\))*\)\)"?\Z', val.raw) or re.match(
                 r'"?\$\{#[A-Za-z_][A-Za-z0-9_]*\}"?\Z', val.raw):
             return None
@@ -2004,7 +2002,7 @@ class Gate(object):
                 bad("without a closing ]")
             for w in args[:-1]:
                 if w.sval is not None and w.sval.startswith("-") and len(w.sval) > 1 and w.sval not in TEST_OPS:
-                    bad("with the operator %s (not on TEST_OPS; -v evaluates a subscript)" % w.sval)
+                    bad(f"with the operator {w.sval} (not on TEST_OPS; -v evaluates a subscript)")
         elif s == "command":
             if not (len(args) == 2 and sv[0] == "-v"):
                 bad("other than command -v NAME")
@@ -2041,7 +2039,7 @@ class Gate(object):
                 elif sv[j] == "-d" and j + 1 < len(args):
                     j += 2
                 else:
-                    bad("with the option %s (only -r and -d)" % sv[j])
+                    bad(f"with the option {sv[j]} (only -r and -d)")
                     return
                 continue
             for w in args[j:]:
@@ -2057,14 +2055,14 @@ class Gate(object):
                 bad("with a format that is not a static string, or with an option (-v writes a name)")
         elif s == "set":
             if not args or any(x not in SET_ARGS for x in sv):
-                bad("other than %s" % " ".join(sorted(SET_ARGS)))
+                bad("other than {}".format(" ".join(sorted(SET_ARGS))))
         elif s == "shopt":
             if sv != ["-s", "execfail"]:
                 bad("other than shopt -s execfail")
         elif s == "trap":
             if len(args) < 2 or sv[0] is None or any(x not in TRAP_SIGNALS for x in sv[1:]):
-                bad("other than trap ACTION SIGNAL... with a static action and a signal of %s" % ", ".join(
-                    sorted(TRAP_SIGNALS)))
+                bad("other than trap ACTION SIGNAL... with a static action and a signal of {}".format(", ".join(
+                    sorted(TRAP_SIGNALS))))
         elif s == "unset":
             if sv[:1] == ["-v"]:
                 for w in args[1:]:
@@ -2086,7 +2084,7 @@ class Gate(object):
                 elif sv[j] == "-a" and j + 1 < len(args):
                     j += 2
                 else:
-                    bad("with the option %s" % sv[j])
+                    bad(f"with the option {sv[j]}")
                     return
             if j == len(args):
                 if j:
@@ -2151,7 +2149,7 @@ class Gate(object):
         h = sha(text)
         self.progs.append((kind, h, u.name, line))
         if self.pin is not None and not self.regen and (kind, h) not in self.pin["P"]:
-            return "a %s program that is not on the whitelist of the pin (sha256 %s)" % (kind, h[:16])
+            return f"a {kind} program that is not on the whitelist of the pin (sha256 {h[:16]})"
         return None
 
     def prog_check(self, u, line, prog, args):
@@ -2164,7 +2162,7 @@ class Gate(object):
                     return "an option or a program the gate cannot read"
                 if s in ("-F", "-v"):
                     if j + 1 >= len(args):
-                        return "%s without a value" % s
+                        return f"{s} without a value"
                     val = args[j + 1]
                     if s == "-F" and val.sval is None:
                         return "a field separator the gate cannot read"
@@ -2182,7 +2180,7 @@ class Gate(object):
                     j += 1
                     continue
                 if s.startswith("-") and s != "-":
-                    return "the option %s (only -F and -v; -f, -e, -E, -i, -l and the long options load text)" % s
+                    return f"the option {s} (only -F and -v; -f, -e, -E, -i, -l and the long options load text)"
                 break
             if j >= len(args):
                 return "no program"
@@ -2193,7 +2191,7 @@ class Gate(object):
                 return why
             for w in args[j + 1:]:
                 if w.sval is not None and ("inet" in w.sval or re.match(r'[A-Za-z_][A-Za-z0-9_]*=', w.sval)):
-                    return "the operand %r (an assignment operand or a /inet special file)" % w.sval[:30]
+                    return f"the operand {w.sval[:30]!r} (an assignment operand or a /inet special file)"
             return None
         if prog == "sed":
             j = 0
@@ -2211,7 +2209,7 @@ class Gate(object):
                 return "-safe is not the first argument (an option that takes a value can swallow a later -safe)"
             for x in sv[1:]:
                 if x is not None and x.startswith("-") and x not in SQLITE_OPTS:
-                    return "the option %s (not on SQLITE_OPTS)" % x
+                    return f"the option {x} (not on SQLITE_OPTS)"
             return None
         return None
 
@@ -2236,7 +2234,7 @@ def read_pin(path):
     try:
         text = open(path, encoding="utf-8").read()
     except OSError as e:
-        pin["bad"].append("the pin table cannot be read: %s" % e.strerror)
+        pin["bad"].append(f"the pin table cannot be read: {e.strerror}")
         return pin
     for n, l in enumerate(text.split("\n"), 1):
         if not l or l.startswith("#"):
@@ -2292,9 +2290,9 @@ def check_pin(pin, g):
     out = list(pin["bad"])
     have = {u.name: u for u in g.units.values()}
     for name in sorted(set(have) - set(pin["F"])):
-        out.append("PIN a file that is not on the pin: %s" % name)
+        out.append(f"PIN a file that is not on the pin: {name}")
     for name in sorted(set(pin["F"]) - set(have)):
-        out.append("PIN a file of the pin that was not given or loaded: %s" % name)
+        out.append(f"PIN a file of the pin that was not given or loaded: {name}")
     for name in sorted(set(have) & set(pin["F"])):
         u = have[name]
         h, nl = pin["F"][name]
@@ -2358,7 +2356,7 @@ def pin_regen(pin_path, scripts):
     bad = list(g.findings)
     for name in sorted(g.names):
         if is_danger(name) and name != "IFS":
-            bad.append("a name of DANGER_NAMES would be pinned: %s" % name)
+            bad.append(f"a name of DANGER_NAMES would be pinned: {name}")
     if not g.sites:
         bad.append("BLIND: no invocation found")
     if bad:
@@ -2368,8 +2366,7 @@ def pin_regen(pin_path, scripts):
     rows = build_pin(g)
     with open(pin_path, "w", encoding="utf-8") as fh:
         fh.write(PIN_HEADER)
-        for r in rows:
-            fh.write("\t".join(r) + "\n")
+        fh.writelines("\t".join(r) + "\n" for r in rows)
     print("PIN-REGEN rows=%d files=%d sites=%d programs=%d names=%d" % (
         len(rows), sum(1 for r in rows if r[0] == "F"), sum(1 for r in rows if r[0] == "S"),
         sum(1 for r in rows if r[0] == "P"), sum(1 for r in rows if r[0] == "N")))
@@ -2382,7 +2379,7 @@ def pin_diff(pin_path, scripts):
         old = {tuple(l.split("\t")) for l in open(pin_path, encoding="utf-8").read().split("\n")
                if l and not l.startswith("#")}
     except OSError as e:
-        print("BLIND: the pin table cannot be read: %s" % e.strerror)
+        print(f"BLIND: the pin table cannot be read: {e.strerror}")
         return 2
     g = Gate(scripts, pin=None, regen=True).run()
     new = set(build_pin(g))

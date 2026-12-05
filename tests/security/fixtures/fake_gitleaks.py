@@ -102,7 +102,7 @@ if mode in ("drop_pos", "drop_merge"):
     found = [f for f in found if not f["File"].endswith(gone)]
 if os.environ.get("FAKE_GITLEAKS_CHATTER") == "1":
     for f in found:
-        print("fake-gitleaks: Finding File=%s Commit=%s RuleID=%s" % (f["File"], f["Commit"], f["RuleID"]))
+        print("fake-gitleaks: Finding File={} Commit={} RuleID={}".format(f["File"], f["Commit"], f["RuleID"]))
     sys.stderr.write("fake-gitleaks: leaks found: %d\n" % len(found))
 write(found)
 sys.exit(0 if mode == "rc0_findings" else (1 if found else 0))

@@ -416,7 +416,7 @@ class Hardening(unittest.TestCase):
     def test_yaml11_ambiguous(self):
         for v in ("010", "0x10", "yes", "No", "on", "1.0", "1_000", "2026-10-29", ".inf", "+5"):
             with self.assertRaises(ext_yaml.YamlError, msg=v):
-                ext_yaml.parse("a: %s\n" % v)
+                ext_yaml.parse(f"a: {v}\n")
         with self.assertRaises(ext_yaml.YamlError):
             ext_yaml.parse("on: 1\n")
         self.assertEqual(ext_yaml.parse("a: 1.2.3\nb: 0\nc: -3\n"), {"a": "1.2.3", "b": 0, "c": -3})
@@ -466,9 +466,9 @@ class GitHardening(unittest.TestCase):
         self.marker = os.path.join(self.d, "MARKER")
         hook = os.path.join(self.clone, ".git", "hooks", "post-checkout")
         with open(hook, "w") as f:
-            f.write("#!/bin/sh\ntouch '%s'\n" % self.marker)
+            f.write(f"#!/bin/sh\ntouch '{self.marker}'\n")
         os.chmod(hook, 0o755)
-        _git_raw("-C", self.clone, "config", "filter.evil.smudge", "sh -c 'touch %s.f; cat'" % self.marker)
+        _git_raw("-C", self.clone, "config", "filter.evil.smudge", f"sh -c 'touch {self.marker}.f; cat'")
         _git_raw("-C", self.clone, "config", "filter.evil.required", "true")
 
     def tearDown(self):
@@ -991,7 +991,7 @@ class Round5(unittest.TestCase):
         missed = []
         for pre in boundary:
             for tgt in targets:
-                for t in ("x %s@%s y\n" % (pre, tgt), "%s@%s\n" % (pre, tgt), "*%s@%s*\n" % (pre, tgt)):
+                for t in (f"x {pre}@{tgt} y\n", f"{pre}@{tgt}\n", f"*{pre}@{tgt}*\n"):
                     if not files(t):
                         missed.append(t)
         self.assertEqual(missed, [], "token-start @ forms not detected")
@@ -1384,7 +1384,7 @@ class Round4Recovery(unittest.TestCase):
         os.makedirs(d)
         tmp = os.path.join(d, "hello-fixture.md.tmp-4194303-deadbeef")
         with open(tmp, "w") as f:
-            f.write("---\n# %s id=hello-fixture command=hello-fixture\n---\n" % ext_engine.MARKER if marker else "mine\n")
+            f.write(f"---\n# {ext_engine.MARKER} id=hello-fixture command=hello-fixture\n---\n" if marker else "mine\n")
         return e, {"op": "wire", "pid": 4194303, "entries": [w]}, tmp
 
     # oracle: SPECIFIED (expected outcome is hand-written from the policy or review finding, not read back from the engine)
@@ -1459,7 +1459,7 @@ class Round6(unittest.TestCase):
         e.update(env or {})
         r = subprocess.run(["bash", os.path.join(ENGINE_DIR, "constitution_ext.sh"), "--root", self.root, "--project-root",
                             self.proj] + list(args), stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
-                           stderr=subprocess.STDOUT, universal_newlines=True, env=e)
+                           stderr=subprocess.STDOUT, text=True, env=e)
         return r.returncode, r.stdout
 
     # ── IMPORTANT-1(a): the race ──
@@ -1719,7 +1719,7 @@ class Round6(unittest.TestCase):
         t, m = _tree(os.path.join(self.d, "l%d" % len(os.listdir(self.d))),
                      dict({"commands/c/SKILL.md": b"hi\n", "s.json": json.dumps(js).encode(), "server.js": b"//\n",
                            "server.py": b"#\n", "bin/srv": b"#!/bin/sh\n"}, **(files or {})),
-                     "  mcp:\n    - name: m\n      file: s.json\n" + ("      env_vars: [%s]\n" % env_vars if env_vars else "")
+                     "  mcp:\n    - name: m\n      file: s.json\n" + (f"      env_vars: [{env_vars}]\n" if env_vars else "")
                      + ("capabilities:\n  shell:\n    - m\n" if shell else ""))
         return ext_engine.content_problems(t, m)
 
@@ -1781,7 +1781,7 @@ class Round6(unittest.TestCase):
         allowed = ("python", "node", "ruby", "perl")
         for _ in range(200):
             name = "".join(rnd.choice("abcdefghijklmnopqrstuvwxyz0123456789-") for _ in range(rnd.randint(2, 12)))
-            if name.startswith("-") or name.startswith(allowed) or name.startswith("nodejs"):
+            if name.startswith(("-", "nodejs")) or name.startswith(allowed):
                 continue
             self.assertTrue(self.launch(name, ["server.js"]), name)
             self.assertEqual(self.launch(name, ["server.js"], shell=True), [], name + " declared")
@@ -1824,7 +1824,7 @@ class Round6(unittest.TestCase):
         e = dict(os.environ, CONSTITUTION_EXT_NO_TTY="1", CONSTITUTION_JEV_HOOK="off", PYTHONDONTWRITEBYTECODE="1")
         r = subprocess.run(["bash", os.path.join(ENGINE_DIR, "constitution_ext.sh"), "--root", self.root, "--project-root", proj]
                            + list(args), stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
-                           universal_newlines=True, env=e)
+                           text=True, env=e)
         return r.returncode, r.stdout
 
     # ── minors ──
@@ -2033,7 +2033,7 @@ class Round7(unittest.TestCase):
         ent = {"command": "node", "args": ["server.js"]}
         if env is not None:
             ent["env"] = env
-        ev = ("      env_vars: [%s]\n" % env_vars) if env_vars else ""
+        ev = (f"      env_vars: [{env_vars}]\n") if env_vars else ""
         return self.probs({"mcpServers": {"x": ent}}, ev + ("capabilities:\n  shell:\n    - m\n" if shell else ""))
 
     # ── IMPORTANT-1: environment names ──
@@ -2052,7 +2052,7 @@ class Round7(unittest.TestCase):
     def test_env_names_on_the_allow_list_are_accepted(self):
         for name in ("MY_API_KEY", "SERVICE_TOKEN", "OPENAI_API_KEY", "X_REGION", "MODEL_NAME", "SOME_PROJECT",
                      "AWS_WORKSPACE", "UPSTREAM_ENDPOINT", "SERVICE_HOST", "SERVICE_PORT", "SERVICE_URL", "APP_ID"):
-            self.assertEqual(self.stdio(env={name: "${%s}" % name}, env_vars=name), [], name)
+            self.assertEqual(self.stdio(env={name: f"${{{name}}}"}, env_vars=name), [], name)
 
     # oracle: SPECIFIED (expected outcome is hand-written from the policy or review finding, not read back from the engine)
     def test_env_allow_list_is_generic(self):
@@ -2065,7 +2065,7 @@ class Round7(unittest.TestCase):
                 continue
             inert = ext_engine.env_inert(name)
             if inert:
-                self.assertTrue(name.endswith(tuple("_" + x for x in suffixes)) or name.endswith("_API_KEY"), name)
+                self.assertTrue(name.endswith((tuple("_" + x for x in suffixes), "_API_KEY")), name)
             else:
                 self.assertTrue(self.stdio(env={name: "x"}, env_vars=name), name)
 
@@ -2081,7 +2081,7 @@ class Round7(unittest.TestCase):
     def test_consent_tags_every_non_inert_env_name(self):
         for name in ("OPENSSL_CONF", "KRB5_CONFIG", "GLIBC_TUNABLES"):
             t, m = self.tree({"mcpServers": {"x": {"command": "node", "args": ["server.js"], "env": {name: "x"}}}},
-                             "      env_vars: [%s]\ncapabilities:\n  shell:\n    - m\n" % name)
+                             f"      env_vars: [{name}]\ncapabilities:\n  shell:\n    - m\n")
             caps = ext_engine.capabilities_of(m, t)
             self.assertIn("env-code:" + name, caps)
             self.assertEqual(sum(1 for c in caps if c == "env-code:" + name), 1)
@@ -2220,7 +2220,7 @@ class Round7(unittest.TestCase):
 
     def git(self, cwd, *a):
         return subprocess.run(["git", "-C", cwd] + list(a), stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
-                              universal_newlines=True, env=dict(os.environ, GIT_CONFIG_GLOBAL="/dev/null",
+                              text=True, env=dict(os.environ, GIT_CONFIG_GLOBAL="/dev/null",
                                                                 GIT_CONFIG_NOSYSTEM="1", GIT_AUTHOR_NAME="t",
                                                                 GIT_AUTHOR_EMAIL="t@x.invalid", GIT_COMMITTER_NAME="t",
                                                                 GIT_COMMITTER_EMAIL="t@x.invalid"))
@@ -2260,7 +2260,7 @@ class Round7(unittest.TestCase):
                      ["catalog", os.path.join(sb, "nocat")], ["doctor"]):
             r = subprocess.run(["bash", os.path.join(eng, "scripts", "constitution_ext", "constitution_ext.sh")] + args,
                                cwd=os.path.join(walk, "cwd"), stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
-                               stderr=subprocess.STDOUT, universal_newlines=True,
+                               stderr=subprocess.STDOUT, text=True,
                                env=dict(os.environ, CONSTITUTION_EXT_NO_TTY="1", CONSTITUTION_JEV_HOOK="off"))
             self.assertEqual(r.returncode, 3, (args, r.stdout))
             self.assertIn("--root", r.stdout)
@@ -2568,7 +2568,7 @@ class Round9(unittest.TestCase):
     def test_s1_complete_foreign_trash_is_kept(self):  # reproduction (b): id not in the lock
         e = self.eng()
         aux = self._trash(e)
-        e.read_lock = lambda: {}
+        e.read_lock = dict
         e._recover_journal(self._remove_journal(e, aux, [1, 2, 3]))
         self.assertTrue(os.path.isfile(os.path.join(aux, "f")), "a trash directory the journal cannot prove was deleted")
 
@@ -2576,7 +2576,7 @@ class Round9(unittest.TestCase):
     def test_s1_complete_without_identity_keeps_the_trash(self):
         e = self.eng()
         aux = self._trash(e)
-        e.read_lock = lambda: {}
+        e.read_lock = dict
         e._recover_journal(self._remove_journal(e, aux, None))
         self.assertTrue(os.path.isfile(os.path.join(aux, "f")))
 
@@ -2584,7 +2584,7 @@ class Round9(unittest.TestCase):
     def test_s1_complete_own_trash_is_deleted(self):
         e = self.eng()
         aux = self._trash(e)
-        e.read_lock = lambda: {}
+        e.read_lock = dict
         e._recover_journal(self._remove_journal(e, aux, ext_engine._ident_of(aux)))
         self.assertFalse(os.path.lexists(aux))
 

@@ -701,9 +701,7 @@ def _view_hits(view):
                     or re.sub(r"\W", "", view[s:e].lower()) in DIRECTIVES and _line_start(view, s)):
                 continue
             vt = "space"
-        elif op in ("", "\t") and quoted:
-            vt = "space" if tier == "strong" else "none"
-        elif op == "\t":
+        elif op in ("", "\t") and quoted or op == "\t":
             vt = "space" if tier == "strong" else "none"
         if vt != "none" and credential_value(vt if vt != "space" else "space", v, quoted, op):
             out.append(("canonical-key", v))

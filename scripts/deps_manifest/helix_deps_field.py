@@ -38,7 +38,7 @@ def main(argv):
     try:
         import helix_deps_manifest as hm
     except Exception as exc:
-        print("helix_deps_field: cannot import parser: %s" % exc, file=sys.stderr)
+        print(f"helix_deps_field: cannot import parser: {exc}", file=sys.stderr)
         return 3
     if hm.yaml is None:
         print("helix_deps_field: PyYAML unavailable", file=sys.stderr)
@@ -51,11 +51,11 @@ def main(argv):
             return 4
         text = raw.decode("utf-8")
     except Exception as exc:
-        print("helix_deps_field: unreadable: %s" % exc, file=sys.stderr)
+        print(f"helix_deps_field: unreadable: {exc}", file=sys.stderr)
         return 4
     doc, err = hm.load_manifest_text(text)
     if err:
-        print("helix_deps_field: %s" % err, file=sys.stderr)
+        print(f"helix_deps_field: {err}", file=sys.stderr)
         return 4
     if not isinstance(doc, dict):
         print("helix_deps_field: top level is not a mapping", file=sys.stderr)
@@ -83,7 +83,7 @@ def main(argv):
     for f in argv[3:]:
         v = hits[0].get(f, "")
         if not isinstance(v, str) or _bad_value(v):
-            print("helix_deps_field: %s.%s has an unusable value" % (argv[2], f), file=sys.stderr)
+            print(f"helix_deps_field: {argv[2]}.{f} has an unusable value", file=sys.stderr)
             return 6
         vals.append(v.strip())
     sys.stdout.write(US.join(vals) + "\n")

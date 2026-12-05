@@ -49,7 +49,7 @@ def main(argv):
         import secret_shape_fixtures as fx
         mod = load(argv[1])
     except Exception as exc:  # noqa: BLE001 - any load failure is a setup error
-        print("setup: cannot load: %s" % type(exc).__name__, file=sys.stderr)
+        print(f"setup: cannot load: {type(exc).__name__}", file=sys.stderr)
         return 2
 
     if not rules_of(mod, fx.CONTROL_POSITIVE) or rules_of(mod, fx.CONTROL_NEGATIVE):
@@ -62,16 +62,16 @@ def main(argv):
         if want == "hit":
             exp = tuple(sorted(fx.EXPECT_RULES[label]))
             good = got == exp
-            why = "" if good else " (got %s, want %s)" % (",".join(got) or "none", ",".join(exp))
+            why = "" if good else " (got {}, want {})".format(",".join(got) or "none", ",".join(exp))
         else:
             good = not got
-            why = "" if good else " (got %s, want none; %s)" % (",".join(got), detail)
+            why = "" if good else " (got {}, want none; {})".format(",".join(got), detail)
         if good:
             passed += 1
-            print("PASS shape %s" % label)
+            print(f"PASS shape {label}")
         else:
             failed += 1
-            print("FAIL shape %s%s" % (label, why))
+            print(f"FAIL shape {label}{why}")
             if failfast:
                 print("RESULT: pass=%d fail=%d rows=%d (stopped at the first failure)" % (passed, failed, len(fx.FIXTURES)))
                 return 1
@@ -86,10 +86,10 @@ def main(argv):
     for name in keyed:
         if name in reached:
             passed += 1
-            print("PASS rule reached %s" % name)
+            print(f"PASS rule reached {name}")
         else:
             failed += 1
-            print("FAIL rule reached %s: no hit row reports it" % name)
+            print(f"FAIL rule reached {name}: no hit row reports it")
             if failfast:
                 break
     print("RESULT: pass=%d fail=%d rows=%d" % (passed, failed, len(fx.FIXTURES)))

@@ -209,12 +209,12 @@ def resolve_repo_root(explicit):
     if explicit:
         root = os.path.abspath(explicit)
         if not os.path.isdir(os.path.join(root, ".git")) and not os.path.isfile(os.path.join(root, ".git")):
-            raise RuntimeError("--repo-root %r has no .git -- not a git checkout" % explicit)
+            raise RuntimeError(f"--repo-root {explicit!r} has no .git -- not a git checkout")
         return root
     rc, out, err = _run(["git", "rev-parse", "--show-toplevel"], check=False)
     if rc != 0:
         raise RuntimeError("could not resolve a repo root: not inside a git checkout and no "
-                            "--repo-root given (git rev-parse --show-toplevel failed: %s)" % err.strip())
+                            f"--repo-root given (git rev-parse --show-toplevel failed: {err.strip()})")
     return out.strip()
 
 
@@ -265,7 +265,7 @@ def stash_files_touched(root, ref):
 
 
 def stash_base_commit(root, ref):
-    rc, out, _ = _run(["git", "-C", root, "rev-parse", "%s^1" % ref], check=False)
+    rc, out, _ = _run(["git", "-C", root, "rev-parse", f"{ref}^1"], check=False)
     if rc != 0:
         return None
     return out.strip()
@@ -487,21 +487,21 @@ def derive_verdict(action, backup_hash, backup_artifact_path, root, entry_kind=N
     so this anti-circularity check applies uniformly everywhere a
     destructive verdict can be minted, per T140 finding I3."""
     if action not in VALID_ACTIONS:
-        return "REFUSED", "unknown action %r (must be one of %s)" % (action, VALID_ACTIONS)
+        return "REFUSED", f"unknown action {action!r} (must be one of {VALID_ACTIONS})"
     if action not in DESTRUCTIVE_ACTIONS:
-        return "ALLOWED", "'%s' is non-destructive; no backup required" % action
+        return "ALLOWED", f"'{action}' is non-destructive; no backup required"
     if not backup_hash or not backup_artifact_path:
-        return "REFUSED", "destructive action '%s' has no backup_hash/backup_artifact_path" % action
+        return "REFUSED", f"destructive action '{action}' has no backup_hash/backup_artifact_path"
     full = backup_artifact_path
     if not os.path.isabs(full):
         full = os.path.join(root, backup_artifact_path)
     if not os.path.isfile(full):
-        return "REFUSED", "claimed backup_artifact_path %r does not exist on disk" % backup_artifact_path
+        return "REFUSED", f"claimed backup_artifact_path {backup_artifact_path!r} does not exist on disk"
     with open(full, "rb") as fh:
         real_hash = sha256_of_bytes(fh.read())
     if real_hash != backup_hash:
-        return "REFUSED", ("backup_hash %r does not match the real sha256 (%r) of %r -- stale, "
-                            "tampered, or wrong hash" % (backup_hash, real_hash, backup_artifact_path))
+        return "REFUSED", (f"backup_hash {backup_hash!r} does not match the real sha256 ({real_hash!r}) of {backup_artifact_path!r} -- stale, "
+                            "tampered, or wrong hash")
 
     # Anti-circularity check (T140 I3): the claimed backup_hash matches the
     # real bytes of the backup file (just proven above) -- but that alone
@@ -513,22 +513,20 @@ def derive_verdict(action, backup_hash, backup_artifact_path, root, entry_kind=N
                             "supplied to re-derive the live dirty state against")
     live_hash, has_untracked, found = resolve_live_dirty_state(entry_kind, entry_id, root)
     if not found:
-        return "REFUSED", ("entry_id %r (%s) no longer resolves to a live stash/worktree -- cannot "
-                            "independently verify the backup still covers its content" % (entry_id, entry_kind))
+        return "REFUSED", (f"entry_id {entry_id!r} ({entry_kind}) no longer resolves to a live stash/worktree -- cannot "
+                            "independently verify the backup still covers its content")
     if entry_kind == "worktree" and has_untracked is not False:
         # has_untracked is True, or None (undeterminable) -- either way the
         # tracked-only backup layout (BACKUP LAYOUT above) cannot possibly
         # cover untracked content, so it is never silently ignored.
-        return "REFUSED", ("worktree %r has untracked content (has_untracked=%r) that the tracked-diff-"
-                            "only backup at %r cannot cover -- retire refused to avoid losing it"
-                            % (entry_id, has_untracked, backup_artifact_path))
+        return "REFUSED", (f"worktree {entry_id!r} has untracked content (has_untracked={has_untracked!r}) that the tracked-diff-"
+                            f"only backup at {backup_artifact_path!r} cannot cover -- retire refused to avoid losing it")
     if live_hash != real_hash:
-        return "REFUSED", ("backup content at %r (sha256=%r) does NOT match the entry's freshly "
-                            "re-derived LIVE dirty content (sha256=%r) -- the backup is stale and no "
-                            "longer covers today's live changes" % (backup_artifact_path, real_hash, live_hash))
-    return "ALLOWED", ("backup_hash independently re-verified against BOTH the real backup file at %r "
-                        "AND the entry's freshly re-derived live dirty content (no untracked content)"
-                        % backup_artifact_path)
+        return "REFUSED", (f"backup content at {backup_artifact_path!r} (sha256={real_hash!r}) does NOT match the entry's freshly "
+                            f"re-derived LIVE dirty content (sha256={live_hash!r}) -- the backup is stale and no "
+                            "longer covers today's live changes")
+    return "ALLOWED", (f"backup_hash independently re-verified against BOTH the real backup file at {backup_artifact_path!r} "
+                        "AND the entry's freshly re-derived live dirty content (no untracked content)")
 
 
 # ---------------------------------------------------------------------------
@@ -618,12 +616,12 @@ def cmd_propose(a):
         try:
             inv = json.load(fh)
         except json.JSONDecodeError as exc:
-            print("custody_sweep propose: --inventory %r is not valid JSON: %s" % (a.inventory, exc),
+            print(f"custody_sweep propose: --inventory {a.inventory!r} is not valid JSON: {exc}",
                   file=sys.stderr)
             return 2
     entries = inv.get("entries")
     if entries is None:
-        print("custody_sweep propose: --inventory %r has no 'entries' array" % a.inventory, file=sys.stderr)
+        print(f"custody_sweep propose: --inventory {a.inventory!r} has no 'entries' array", file=sys.stderr)
         return 2
 
     proposals = []
@@ -678,21 +676,19 @@ def cmd_verify_proposal(a):
     try:
         root = resolve_repo_root(a.repo_root)
     except RuntimeError as exc:
-        print("custody_sweep verify-proposal: %s" % exc, file=sys.stderr)
+        print(f"custody_sweep verify-proposal: {exc}", file=sys.stderr)
         return 2
 
     try:
         with open(a.proposal, encoding="utf-8") as fh:
             d = json.load(fh)
     except (OSError, json.JSONDecodeError) as exc:
-        print("custody_sweep verify-proposal: --proposal %r unreadable or not valid JSON: %s"
-              % (a.proposal, exc), file=sys.stderr)
+        print(f"custody_sweep verify-proposal: --proposal {a.proposal!r} unreadable or not valid JSON: {exc}", file=sys.stderr)
         return 2
 
     missing = [k for k in REQUIRED_PROPOSAL_KEYS if k not in d]
     if missing:
-        print("custody_sweep verify-proposal: --proposal %r missing required key(s): %s"
-              % (a.proposal, ", ".join(missing)), file=sys.stderr)
+        print("custody_sweep verify-proposal: --proposal {!r} missing required key(s): {}".format(a.proposal, ", ".join(missing)), file=sys.stderr)
         return 2
 
     action = d["action"]
@@ -704,9 +700,9 @@ def cmd_verify_proposal(a):
     disagreement = None
     supplied = d.get("expected_verdict")
     if supplied is not None and supplied != verdict:
-        disagreement = ("supplied expected_verdict=%r disagrees with the independently "
-                         "computed verdict=%r -- the computed verdict is authoritative, "
-                         "the supplied value is never trusted" % (supplied, verdict))
+        disagreement = (f"supplied expected_verdict={supplied!r} disagrees with the independently "
+                         f"computed verdict={verdict!r} -- the computed verdict is authoritative, "
+                         "the supplied value is never trusted")
 
     body = {
         "proposal_path": os.path.abspath(a.proposal),
@@ -720,12 +716,11 @@ def cmd_verify_proposal(a):
     }
     doc, text = write_doc(a.out, SCHEMA_VERIFY, body, run_meta())
     if a.out:
-        print("custody_sweep verify-proposal: %s %s (%s) -> %s"
-              % (d.get("entry_id"), verdict, detail, a.out))
+        print("custody_sweep verify-proposal: {} {} ({}) -> {}".format(d.get("entry_id"), verdict, detail, a.out))
     else:
         print(text.rstrip("\n"))
     if disagreement:
-        print("custody_sweep verify-proposal: WARNING: %s" % disagreement, file=sys.stderr)
+        print(f"custody_sweep verify-proposal: WARNING: {disagreement}", file=sys.stderr)
         return 1
     return 0 if verdict == "ALLOWED" else 1
 
@@ -759,7 +754,7 @@ def cmd_selftest(a):
     known_present = os.path.join(fixdir, SELFTEST_FIXTURES[0][0])
     if not os.path.isfile(known_present):
         print("custody_sweep selftest: control needle FAILED -- known-present fixture "
-              "%r does not resolve; fixtures_dir may be wrong" % known_present, file=sys.stderr)
+              f"{known_present!r} does not resolve; fixtures_dir may be wrong", file=sys.stderr)
         return 3
     fabricated = os.path.join(fixdir, "definitely_never_shipped_fixture_xyz.json")
     if os.path.isfile(fabricated):
@@ -772,7 +767,7 @@ def cmd_selftest(a):
     for fname, expected in SELFTEST_FIXTURES:
         fpath = os.path.join(fixdir, fname)
         if not os.path.isfile(fpath):
-            print("custody_sweep selftest: fixture %r is MISSING" % fpath, file=sys.stderr)
+            print(f"custody_sweep selftest: fixture {fpath!r} is MISSING", file=sys.stderr)
             ok = False
             continue
         with open(fpath, encoding="utf-8") as fh:
@@ -780,10 +775,9 @@ def cmd_selftest(a):
         verdict, detail = derive_verdict(d["action"], d.get("backup_hash"), d.get("backup_artifact_path"), root,
                                           entry_kind=d.get("entry_kind"), entry_id=d.get("entry_id"))
         if verdict == expected:
-            print("custody_sweep selftest: ok %s -> %s (%s)" % (fname, verdict, detail))
+            print(f"custody_sweep selftest: ok {fname} -> {verdict} ({detail})")
         else:
-            print("custody_sweep selftest: NOT ok %s -> %s, expected %s (%s)"
-                  % (fname, verdict, expected, detail), file=sys.stderr)
+            print(f"custody_sweep selftest: NOT ok {fname} -> {verdict}, expected {expected} ({detail})", file=sys.stderr)
             ok = False
 
     if not ok:
@@ -826,9 +820,9 @@ def run_determinism_check(argv, timeout_s=120):
             with open(out_i, encoding="utf-8") as fh:
                 runs.append(json.load(fh).get("body_hash"))
     if runs[0] is None or runs[0] != runs[1]:
-        print("custody_sweep: nondeterministic: run1=%s run2=%s" % (runs[0], runs[1]), file=sys.stderr)
+        print(f"custody_sweep: nondeterministic: run1={runs[0]} run2={runs[1]}", file=sys.stderr)
         return 1
-    print("custody_sweep: deterministic (body_hash=%s)" % runs[0])
+    print(f"custody_sweep: deterministic (body_hash={runs[0]})")
     return 0
 
 
@@ -883,10 +877,10 @@ def main(argv):
         if args.subcommand == "selftest":
             return cmd_selftest(args)
     except RuntimeError as exc:
-        print("custody_sweep.py: %s" % exc, file=sys.stderr)
+        print(f"custody_sweep.py: {exc}", file=sys.stderr)
         return 2
 
-    print("custody_sweep.py: unknown subcommand %r" % args.subcommand, file=sys.stderr)
+    print(f"custody_sweep.py: unknown subcommand {args.subcommand!r}", file=sys.stderr)
     return 2
 
 

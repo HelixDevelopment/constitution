@@ -162,9 +162,9 @@ def _refuse_dangerous_delete_target(raw_value, resolved_path, label):
     """
     stripped = (raw_value or "").strip()
     if stripped in _DANGEROUS_RAW_SCRATCH_VALUES:
-        return "%s is the literal dangerous value %r" % (label, raw_value)
+        return f"{label} is the literal dangerous value {raw_value!r}"
     if not resolved_path or not str(resolved_path).strip():
-        return "%s resolves to an empty/unset path" % label
+        return f"{label} resolves to an empty/unset path"
     real = os.path.realpath(resolved_path)
     repo_real = os.path.realpath(REPO_ROOT)
     try:
@@ -172,12 +172,12 @@ def _refuse_dangerous_delete_target(raw_value, resolved_path, label):
     except OSError:
         home_real = None
     if real == "/":
-        return "%s resolves to the filesystem root (/) -- refusing to delete" % label
+        return f"{label} resolves to the filesystem root (/) -- refusing to delete"
     if home_real is not None and real == home_real:
-        return "%s resolves to the user's home directory (%r) -- refusing to delete" % (label, real)
+        return f"{label} resolves to the user's home directory ({real!r}) -- refusing to delete"
     if real == repo_real or repo_real.startswith(real + os.sep):
-        return ("%s resolves to %r, which is the repository root or an ANCESTOR of it (%r) "
-                "-- refusing to delete" % (label, real, repo_real))
+        return (f"{label} resolves to {real!r}, which is the repository root or an ANCESTOR of it ({repo_real!r}) "
+                "-- refusing to delete")
     return None
 
 
@@ -225,7 +225,7 @@ def _backup_symlinks_into_target(backup_path, target_path):
     resolving into the target's tree.
     """
     if os.path.islink(backup_path):
-        return "backup_path %r is itself a symlink" % (backup_path,)
+        return f"backup_path {backup_path!r} is itself a symlink"
     if not os.path.isdir(backup_path):
         return None
     target_real = os.path.realpath(target_path) if os.path.exists(target_path) else None
@@ -239,7 +239,7 @@ def _backup_symlinks_into_target(backup_path, target_path):
             except OSError:
                 continue
             if target_real is not None and (real == target_real or real.startswith(target_real + os.sep)):
-                return "backup entry %r is a symlink resolving into the target tree (%r)" % (p, real)
+                return f"backup entry {p!r} is a symlink resolving into the target tree ({real!r})"
     return None
 
 
@@ -270,7 +270,7 @@ def require(node, *keys):
     cur = node
     for k in keys:
         if not isinstance(cur, dict) or k not in cur:
-            raise ConfigError("config missing key: %s" % ".".join(str(x) for x in keys))
+            raise ConfigError("config missing key: {}".format(".".join(str(x) for x in keys)))
         cur = cur[k]
     return cur
 
@@ -283,7 +283,7 @@ def load_config(path):
         with open(path, encoding="utf-8") as fh:
             cfg = yaml.safe_load(fh)
     except (OSError, yaml.YAMLError) as exc:
-        print("host_report: --config %r unreadable or not valid YAML: %s" % (path, exc), file=sys.stderr)
+        print(f"host_report: --config {path!r} unreadable or not valid YAML: {exc}", file=sys.stderr)
         return None
     if not isinstance(cfg, dict):
         print("host_report: --config must be a YAML mapping", file=sys.stderr)
@@ -406,7 +406,7 @@ def content_address(path):
                 rel = os.path.relpath(dp, path)
                 entries.append(("SYMLINK_DIR:" + rel, os.readlink(dp)))
     entries.sort()
-    manifest = "\n".join("%s\0%s" % e for e in entries)
+    manifest = "\n".join("{}\0{}".format(*e) for e in entries)
     return hashlib.sha256(manifest.encode("utf-8")).hexdigest()
 
 
@@ -435,7 +435,7 @@ def path_is_live(path):
         return None
     for pid in pids:
         try:
-            cwd = os.readlink("/proc/%s/cwd" % pid)
+            cwd = os.readlink(f"/proc/{pid}/cwd")
         except OSError:
             continue
         if cwd == target or cwd.startswith(target + os.sep):
@@ -488,7 +488,7 @@ def _valid_measurement(entry):
         if not ev.get("output_path"):
             return False, "evidence.output_path missing"
         return True, ""
-    return False, "value must be a number or the literal 'UNMEASURED', got %r" % (v,)
+    return False, f"value must be a number or the literal 'UNMEASURED', got {v!r}"
 
 
 def validate_attribution_doc(doc):
@@ -559,7 +559,7 @@ def _probe_root_presence(path):
     except PermissionError:
         return "permission_denied"
     except OSError as exc:
-        return "unexpected_error:%s" % (errno.errorcode.get(exc.errno, exc.errno),)
+        return f"unexpected_error:{errno.errorcode.get(exc.errno, exc.errno)}"
 
 
 def measure_absent_root(path, evidence_dir, idx, tag):
@@ -585,14 +585,14 @@ def measure_absent_root(path, evidence_dir, idx, tag):
     """
     probe = _probe_root_presence(path)
     rc, out, err = run_cmd(["stat", path], timeout=10)
-    content = "cmd: %r\nrc: %r\nstdout:\n%s\nstderr:\n%s\n" % (["stat", path], rc, out or "", err or "")
+    content = "cmd: {!r}\nrc: {!r}\nstdout:\n{}\nstderr:\n{}\n".format(["stat", path], rc, out or "", err or "")
     out_path = _write_evidence(evidence_dir, "%s_absent_%d.log" % (tag, idx), content)
     cmd = ["stat", path]
 
     if probe == "permission_denied":
         return unmeasured("root_unreadable_permission_denied")
     if probe.startswith("unexpected_error:"):
-        return unmeasured("root_probe_%s" % probe)
+        return unmeasured(f"root_probe_{probe}")
     # probe == "present": lstat succeeded (e.g. a permission-denied
     # PARENT that this specific path's own permissions don't reproduce, or
     # a race where the path appeared between the caller's own presence
@@ -609,8 +609,7 @@ def measure_absent_root(path, evidence_dir, idx, tag):
     # absence -- honestly UNMEASURED, never a false zero.
     stderr_confirms_absent = rc not in (0, None) and any(m in (err or "") for m in _ABSENT_STAT_STDERR_MARKERS)
     if not stderr_confirms_absent:
-        return unmeasured("root_absence_unconfirmed_by_external_stat: rc=%r stderr=%r"
-                           % (rc, (err or "").strip()[:200]))
+        return unmeasured("root_absence_unconfirmed_by_external_stat: rc={!r} stderr={!r}".format(rc, (err or "").strip()[:200]))
     return measured(0, cmd, out_path, sha256_file(out_path))
 
 
@@ -619,7 +618,7 @@ def measure_apparent_bytes(path, evidence_dir, idx):
         return measure_absent_root(path, evidence_dir, idx, "apparent")
     rc, out, err = run_cmd(["du", "--apparent-size", "-sb", path], timeout=120)
     if rc != 0 or out is None:
-        return unmeasured("du_apparent_size_failed: %s" % (err or "").strip()[:200])
+        return unmeasured("du_apparent_size_failed: {}".format((err or "").strip()[:200]))
     try:
         n = int(out.split()[0])
     except (ValueError, IndexError):
@@ -639,7 +638,7 @@ def measure_exclusive_bytes(path, evidence_dir, idx):
     _sync()
     rc, out, err = run_cmd(["btrfs", "filesystem", "du", "-s", "--raw", path], timeout=180)
     if rc != 0 or out is None:
-        u = unmeasured("btrfs_filesystem_du_failed: %s" % (err or "").strip()[:200])
+        u = unmeasured("btrfs_filesystem_du_failed: {}".format((err or "").strip()[:200]))
         return u, dict(u)
     parsed = _parse_btrfs_du(out)
     if parsed is None:
@@ -675,11 +674,11 @@ def run_needle(needle_parent_dir, evidence_dir):
     parent_reason = _refuse_dangerous_delete_target(needle_parent_dir, needle_parent_dir,
                                                       "needle scratch parent (post-resolve re-check)")
     if parent_reason:
-        return None, "unsafe_needle_scratch_parent: %s" % parent_reason
+        return None, f"unsafe_needle_scratch_parent: {parent_reason}"
     try:
         os.makedirs(needle_parent_dir, exist_ok=True)
     except OSError as exc:
-        return None, "needle_scratch_parent_uncreatable: %s" % exc
+        return None, f"needle_scratch_parent_uncreatable: {exc}"
     needle_dir = tempfile.mkdtemp(prefix="needle-", dir=needle_parent_dir)
     try:
         orig = os.path.join(needle_dir, "unshared.bin")
@@ -690,7 +689,7 @@ def run_needle(needle_parent_dir, evidence_dir):
         _sync()
         rc, out, err = run_cmd(["btrfs", "filesystem", "du", "-s", "--raw", orig], timeout=60)
         if rc != 0 or out is None:
-            return None, "btrfs_filesystem_du_failed(unshared): %s" % (err or "").strip()[:200]
+            return None, "btrfs_filesystem_du_failed(unshared): {}".format((err or "").strip()[:200])
         parsed = _parse_btrfs_du(out)
         if parsed is None:
             return None, "btrfs_filesystem_du_unparseable(unshared)"
@@ -701,11 +700,11 @@ def run_needle(needle_parent_dir, evidence_dir):
         copy = os.path.join(needle_dir, "reflinked.bin")
         rc2, _out2, err2 = run_cmd(["cp", "--reflink=always", orig, copy], timeout=60)
         if rc2 != 0:
-            return None, "reflink_unsupported: %s" % (err2 or "").strip()[:200]
+            return None, "reflink_unsupported: {}".format((err2 or "").strip()[:200])
         _sync()
         rc3, out3, err3 = run_cmd(["btrfs", "filesystem", "du", "-s", "--raw", copy], timeout=60)
         if rc3 != 0 or out3 is None:
-            return None, "btrfs_filesystem_du_failed(copy): %s" % (err3 or "").strip()[:200]
+            return None, "btrfs_filesystem_du_failed(copy): {}".format((err3 or "").strip()[:200])
         parsed3 = _parse_btrfs_du(out3)
         if parsed3 is None:
             return None, "btrfs_filesystem_du_unparseable(copy)"
@@ -714,11 +713,9 @@ def run_needle(needle_parent_dir, evidence_dir):
         r_sha = sha256_file(r_ev_path)
 
         if u_total != NEEDLE_KNOWN_SIZE or u_excl != NEEDLE_KNOWN_SIZE:
-            return None, ("needle_mismatch_unshared: total=%r exclusive=%r expected=%r"
-                           % (u_total, u_excl, NEEDLE_KNOWN_SIZE))
+            return None, (f"needle_mismatch_unshared: total={u_total!r} exclusive={u_excl!r} expected={NEEDLE_KNOWN_SIZE!r}")
         if r_total != NEEDLE_KNOWN_SIZE or r_excl > NEEDLE_TOLERANCE_BYTES:
-            return None, ("needle_mismatch_reflinked: total=%r exclusive=%r expected_total=%r tolerance=%r"
-                           % (r_total, r_excl, NEEDLE_KNOWN_SIZE, NEEDLE_TOLERANCE_BYTES))
+            return None, (f"needle_mismatch_reflinked: total={r_total!r} exclusive={r_excl!r} expected_total={NEEDLE_KNOWN_SIZE!r} tolerance={NEEDLE_TOLERANCE_BYTES!r}")
 
         u_cmd = ["btrfs", "filesystem", "du", "-s", "--raw", orig]
         r_cmd = ["btrfs", "filesystem", "du", "-s", "--raw", copy]
@@ -770,7 +767,7 @@ def cmd_attribute(args):
         hardlink_mirror_roots = require(host_cfg, "hardlink_mirror_roots")
         needle_scratch_dir = require(host_cfg, "needle_scratch_dir")
     except ConfigError as exc:
-        print("host_report: %s" % exc, file=sys.stderr)
+        print(f"host_report: {exc}", file=sys.stderr)
         return EXIT_USAGE
 
     run_id = "attribute_%d_%d" % (int(time.time()), os.getpid())
@@ -785,14 +782,14 @@ def cmd_attribute(args):
     scratch_reason = _refuse_dangerous_delete_target(needle_scratch_dir, needle_parent,
                                                        "host.needle_scratch_dir")
     if scratch_reason:
-        print("host_report: attribute: refusing unsafe needle_scratch_dir: %s" % scratch_reason,
+        print(f"host_report: attribute: refusing unsafe needle_scratch_dir: {scratch_reason}",
               file=sys.stderr)
         return EXIT_USAGE
 
     needle, needle_err = run_needle(needle_parent, evidence_dir)
     if needle is None:
-        print("host_report: attribute needle FAILED: %s -- exclusive-bytes instrument not "
-              "trustworthy this run" % needle_err, file=sys.stderr)
+        print(f"host_report: attribute needle FAILED: {needle_err} -- exclusive-bytes instrument not "
+              "trustworthy this run", file=sys.stderr)
         return EXIT_NEEDLE
 
     consumers = []
@@ -862,7 +859,7 @@ def cmd_attribute(args):
     ok, why = validate_attribution_doc(dict(body, schema=SCHEMA_ATTRIBUTE))
     if not ok:
         print("host_report: internal error: attribution doc failed its own schema "
-              "validation: %s" % why, file=sys.stderr)
+              f"validation: {why}", file=sys.stderr)
         return EXIT_BLIND
     write_doc(args.out, SCHEMA_ATTRIBUTE, body, run_meta={"host": _hostname()})
     if any_unmeasured[0]:
@@ -947,7 +944,7 @@ def cmd_cleanup(args):
                 # (pre-fix) follow the symlinks and read the target's own
                 # live bytes, making the "backup" trivially hash identical
                 # to the target it was meant to protect.
-                reasons.append("backup_contains_symlink_into_target: %s" % symlink_reason)
+                reasons.append(f"backup_contains_symlink_into_target: {symlink_reason}")
             else:
                 _cleanup_check_content_addresses(marker, target, backup_path, reasons)
 
@@ -966,12 +963,12 @@ def cmd_cleanup(args):
 
     if reasons:
         write_doc(args.out, SCHEMA_CLEANUP, action, run_meta={"host": _hostname()})
-        print("host_report: cleanup refused for %r: %s" % (target, ", ".join(reasons)), file=sys.stderr)
+        print("host_report: cleanup refused for {!r}: {}".format(target, ", ".join(reasons)), file=sys.stderr)
         return EXIT_FINDING
 
     if not args.apply:
         action["executed"] = False
-        action["plan"] = ("dry-run: would remove %r after backup at %r re-verifies" % (target, backup_path))
+        action["plan"] = (f"dry-run: would remove {target!r} after backup at {backup_path!r} re-verifies")
         write_doc(args.out, SCHEMA_CLEANUP, action, run_meta={"host": _hostname()})
         return EXIT_OK
 
@@ -994,7 +991,7 @@ def cmd_cleanup(args):
     try:
         post_addr = content_address(backup_path)
     except OSError as exc:
-        post_addr_error = "%s: %s" % (type(exc).__name__, exc)
+        post_addr_error = f"{type(exc).__name__}: {exc}"
     reverified = (post_addr is not None and post_addr == pre_addr == marker.get("content_address"))
     action["executed"] = True
     action["backup_reverified"] = reverified
@@ -1003,9 +1000,9 @@ def cmd_cleanup(args):
     write_doc(args.out, SCHEMA_CLEANUP, action, run_meta={"host": _hostname()})
     if not reverified:
         print("host_report: cleanup executed but backup did NOT re-verify afterward "
-              "(pre=%s post=%s recorded=%s%s)" % (
+              "(pre={} post={} recorded={}{})".format(
                   pre_addr, post_addr, marker.get("content_address"),
-                  (" error=%s" % post_addr_error) if post_addr_error else ""),
+                  (f" error={post_addr_error}") if post_addr_error else ""),
               file=sys.stderr)
         return EXIT_FINDING
     return EXIT_OK
@@ -1299,7 +1296,7 @@ def cmd_limits(args):
     write_doc(args.out, SCHEMA_LIMITS, body, run_meta={"host": _hostname()})
     not_enforced = [name for name, row in limits.items() if row.get("enforced") is False]
     if not_enforced:
-        print("host_report: limits NOT enforced: %s" % ", ".join(not_enforced), file=sys.stderr)
+        print("host_report: limits NOT enforced: {}".format(", ".join(not_enforced)), file=sys.stderr)
         return EXIT_FINDING
     return EXIT_OK
 
@@ -1319,7 +1316,7 @@ def cmd_limits_diff(args):
             if not isinstance(a_row, dict) or a_row.get("enforced") is not True:
                 weakened.append(name)
     if weakened:
-        print("host_report: limits-diff: WEAKENED after speed-up: %s" % ", ".join(weakened))
+        print("host_report: limits-diff: WEAKENED after speed-up: {}".format(", ".join(weakened)))
         return EXIT_FINDING
     print("host_report: limits-diff: no limit weakened")
     return EXIT_OK
@@ -1357,7 +1354,7 @@ def cmd_floor(args):
         floors_gib = require(disk_floor, "floors_gib")
         codegraph_safe_script = require(disk_floor, "codegraph_safe_script")
     except ConfigError as exc:
-        print("host_report: %s" % exc, file=sys.stderr)
+        print(f"host_report: {exc}", file=sys.stderr)
         return EXIT_USAGE
     if not isinstance(floors_gib, dict) or not floors_gib:
         print("host_report: host.disk_floor.floors_gib must be a non-empty mapping", file=sys.stderr)
@@ -1365,7 +1362,7 @@ def cmd_floor(args):
 
     free_kb = _read_free_kb(_resolve(volume_path))
     if free_kb is None:
-        print("host_report: floor: could not measure free space on %r" % volume_path, file=sys.stderr)
+        print(f"host_report: floor: could not measure free space on {volume_path!r}", file=sys.stderr)
         return EXIT_BLIND
     free_gib = free_kb / 1024 / 1024
     largest_name = max(floors_gib, key=lambda k: floors_gib[k])
@@ -1379,16 +1376,15 @@ def cmd_floor(args):
         "margin_gib": margin_gib, "alert": alert,
         "wal_checkpoint_proposal": {
             "operator_confirmed": False,
-            "mechanism": "reuse %s's existing --tripwire-min-gib/--tripwire-interval tripwire "
+            "mechanism": f"reuse {codegraph_safe_script}'s existing --tripwire-min-gib/--tripwire-interval tripwire "
                          "as a periodic WAL-checkpoint policy on the CodeGraph DB (no new "
-                         "mechanism invented, memory card 2026-09-24b)" % codegraph_safe_script,
+                         "mechanism invented, memory card 2026-09-24b)",
             "codegraph_safe_script": codegraph_safe_script,
         },
     }
     write_doc(args.out, SCHEMA_FLOOR, body, run_meta={"host": _hostname()})
     if alert:
-        print("host_report: floor ALERT: %.2f GiB free < %.2f GiB largest floor (%s), margin %.2f GiB"
-              % (free_gib, largest_floor_gib, largest_name, margin_gib), file=sys.stderr)
+        print(f"host_report: floor ALERT: {free_gib:.2f} GiB free < {largest_floor_gib:.2f} GiB largest floor ({largest_name}), margin {margin_gib:.2f} GiB", file=sys.stderr)
         return EXIT_FINDING
     return EXIT_OK
 
@@ -1439,7 +1435,7 @@ def main(argv):
     try:
         return table[args.cmd_name](args)
     except Exception as exc:  # C-001: an internal error is never a finding (1)
-        print("host_report: internal error: %s: %s" % (type(exc).__name__, exc), file=sys.stderr)
+        print(f"host_report: internal error: {type(exc).__name__}: {exc}", file=sys.stderr)
         return EXIT_BLIND
 
 

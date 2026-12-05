@@ -215,12 +215,12 @@ class _Walk(html.parser.HTMLParser):
 
     def handle_starttag(self, tag, attrs):
         if tag not in GEN_TAGS:
-            self.bad.append("element <%s>" % tag)
+            self.bad.append(f"element <{tag}>")
         for k, v in attrs:
             if k not in GEN_ATTRS:
-                self.bad.append("attribute %s on <%s>" % (k, tag))
+                self.bad.append(f"attribute {k} on <{tag}>")
             elif k == "style" and not re.fullmatch(r"text-align: (left|right|center);?", v or ""):
-                self.bad.append("style %r on <%s>" % (v, tag))
+                self.bad.append(f"style {v!r} on <{tag}>")
             if v:
                 self.other.append(v)
         if not self.stack:
@@ -280,7 +280,7 @@ def clean(rendered, want=None):
     w.feed(rendered)
     w.close()
     if w.bad:
-        return False, "raw HTML: %s" % ", ".join(sorted(set(w.bad)))[:120]
+        return False, "raw HTML: {}".format(", ".join(sorted(set(w.bad)))[:120])
     vps, rest = [], list(w.other)
     for tag, texts, kids in w.top:
         txt = "".join(texts)
@@ -293,7 +293,7 @@ def clean(rendered, want=None):
     if len(vps) != 1:
         return False, "%d top-level verification paragraphs" % len(vps)
     if vps[0] != want:
-        return False, "the verification paragraph does not show exactly the line's text: %r" % vps[0][-60:]
+        return False, f"the verification paragraph does not show exactly the line's text: {vps[0][-60:]!r}"
     if any(label_like(x) for x in rest):
         return False, "the label reads elsewhere in the document"
     return True, ""
@@ -338,11 +338,11 @@ ORACLE_SELFTEST = [
 def oracle_selftest():
     """None when every check of clean() fires on its own needle with its own reason and the clean page passes."""
     if not clean(_P)[0]:
-        return "the clean page %r is not clean: %s" % (_P[:40], clean(_P)[1])
+        return f"the clean page {_P[:40]!r} is not clean: {clean(_P)[1]}"
     for name, page, want in ORACLE_SELFTEST:
         ok, why = clean(page)
         if ok or not why.startswith(want):
-            return "check %s: got %r, want a reason starting %r" % (name, why[:80], want)
+            return f"check {name}: got {why[:80]!r}, want a reason starting {want!r}"
     return None
 
 
@@ -353,11 +353,11 @@ def bodies(quick):
             for sn, suf in SUFFIXES:
                 b = ctx + j + G + suf
                 for en, e in ends:
-                    yield "%s/%s/%s/%s" % (cn, jn, sn, en), b.replace("\n", e)
+                    yield f"{cn}/{jn}/{sn}/{en}", b.replace("\n", e)
     for rn, shape in REVIEWER:
         b = shape.replace("@", G)
         for en, e in ends:
-            yield "%s/%s" % (rn, en), b.replace("\n", e)
+            yield f"{rn}/{en}", b.replace("\n", e)
 
 
 def main(argv):
@@ -370,17 +370,17 @@ def main(argv):
         m = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(m)
     except Exception as exc:  # noqa: BLE001
-        print("BLOCKSTATE-BLIND cannot load the checker: %s" % exc)
+        print(f"BLOCKSTATE-BLIND cannot load the checker: {exc}")
         return 2
     if _MD is None:
         print("BLOCKSTATE-BLIND markdown-it-py is not importable: no reference reader")
         return 2
     if _ICU is None:
-        print("BLOCKSTATE-BLIND the reference reading (ICU) cannot be loaded: %s" % _ICU_ERROR)
+        print(f"BLOCKSTATE-BLIND the reference reading (ICU) cannot be loaded: {_ICU_ERROR}")
         return 2
     st = oracle_selftest()
     if st:
-        print("BLOCKSTATE-BLIND the oracle's self-test failed: %s" % st)
+        print(f"BLOCKSTATE-BLIND the oracle's self-test failed: {st}")
         return 2
     exe = None if ("--no-pandoc" in argv or quick) else shutil.which("pandoc")
     readers = [("mdit", render_mdit)]
@@ -394,7 +394,7 @@ def main(argv):
     for rn, r in readers:
         w = wants.get(rn)
         if not clean(r(NEEDLE_CLEAN), w)[0] or any(clean(r(d), w)[0] for d in NEEDLE_DIRTY):
-            print("BLOCKSTATE-BLIND the oracle failed a control needle in %s" % rn)
+            print(f"BLOCKSTATE-BLIND the oracle failed a control needle in {rn}")
             return 2
     if clean(render_mdit(CR_NEEDLE))[0]:
         print("BLOCKSTATE-BLIND markdown-it does not see the lone CR needle")
@@ -419,7 +419,7 @@ def main(argv):
                 ok, why = clean(r(body), wants.get(rn))
                 if not ok:
                     danger += 1
-                    print("BS-DANGER %s %s: %s" % (name, rn, why))
+                    print(f"BS-DANGER {name} {rn}: {why}")
                     break
         else:
             ref += 1

@@ -191,10 +191,10 @@ def _refuse_review():
     tier, effort = _designated_review_tier_effort()
     if tier and effort:
         pin_note = (
-            "reviews stay pinned at the designated review tier (%s/%s, "
+            f"reviews stay pinned at the designated review tier ({tier}/{effort}, "
             "review_record.py DESIGNATED_TIER/DESIGNATED_EFFORT) exclusively "
             "through review_record.py's own RB-004 refusal, never assigned "
-            "any tier by this router" % (tier, effort)
+            "any tier by this router"
         )
     else:
         pin_note = (
@@ -209,7 +209,7 @@ def _refuse_review():
             "review-class task; hard-excluded from tier routing (FR-023, "
             "plan T-E06 'reviews are hard-excluded'; "
             "contracts/common-conventions.md 'Designated review tier' term: "
-            "'never lowered or routed (T-C11, T-E06)'); %s" % pin_note
+            f"'never lowered or routed (T-C11, T-E06)'); {pin_note}"
         ),
         "route_sequence": [],
         "escalations": 0,
@@ -233,14 +233,13 @@ def _route_default(fx, ladder):
     default_tier = fx.get("default_tier", CONSTITUTION_DEFAULT_TIER)
     if default_tier != CONSTITUTION_DEFAULT_TIER:
         raise ValueError(
-            "default_tier %r overrides the constitution 11.4.231(A) default "
-            "working tier %r; the no-verifier safety-net branch never routes "
-            "anywhere else" % (default_tier, CONSTITUTION_DEFAULT_TIER)
+            f"default_tier {default_tier!r} overrides the constitution 11.4.231(A) default "
+            f"working tier {CONSTITUTION_DEFAULT_TIER!r}; the no-verifier safety-net branch never routes "
+            "anywhere else"
         )
     if default_tier not in ladder:
         raise ValueError(
-            "default_tier %r is not a rung on this fixture's own ladder %r"
-            % (default_tier, ladder)
+            f"default_tier {default_tier!r} is not a rung on this fixture's own ladder {ladder!r}"
         )
     return {
         "refused": False,
@@ -261,8 +260,7 @@ def _route_escalation(fx, ladder):
         raise ValueError("deterministic-verifier fixture is missing 'min_fitting_tier'")
     if fx["min_fitting_tier"] not in ladder:
         raise ValueError(
-            "min_fitting_tier %r is not a rung on this fixture's own ladder %r"
-            % (fx["min_fitting_tier"], ladder)
+            "min_fitting_tier {!r} is not a rung on this fixture's own ladder {!r}".format(fx["min_fitting_tier"], ladder)
         )
     attempts = fx.get("attempts") or []
     if not attempts:
@@ -275,13 +273,12 @@ def _route_escalation(fx, ladder):
         tier = attempt.get("tier")
         if tier not in ladder:
             raise ValueError(
-                "attempt tier %r is not a rung on this fixture's own ladder %r"
-                % (tier, ladder)
+                f"attempt tier {tier!r} is not a rung on this fixture's own ladder {ladder!r}"
             )
         if ladder.index(tier) != cur_idx:
             raise ValueError(
-                "attempt tier %r is not the current ladder rung %r -- "
-                "escalation skipped a rung" % (tier, ladder[cur_idx])
+                f"attempt tier {tier!r} is not the current ladder rung {ladder[cur_idx]!r} -- "
+                "escalation skipped a rung"
             )
         seq.append(tier)
         if attempt.get("verifier_result") == "pass":
@@ -304,10 +301,9 @@ def _route_escalation(fx, ladder):
                 "refused": True,
                 "refusal_reason": (
                     "ladder exhausted -- every rung's verifier failed "
-                    "(attempted %s), including the top rung %r; this tool "
+                    f"(attempted {seq}), including the top rung {ladder[-1]!r}; this tool "
                     "does not fabricate a final_tier that never actually "
                     "passed its verifier (section 11.4 anti-bluff covenant)"
-                    % (seq, ladder[-1])
                 ),
                 "route_sequence": seq,
                 "escalations": escalations,
@@ -340,9 +336,9 @@ def derive_route(fx):
     for flag in ("is_review_class", "has_deterministic_verifier"):
         if not isinstance(fx.get(flag), bool):
             raise ValueError(
-                "fixture document must carry an explicit boolean %r (got %r) -- "
+                f"fixture document must carry an explicit boolean {flag!r} (got {fx.get(flag)!r}) -- "
                 "routing class is never inferred from an absent or non-bool "
-                "flag (fail closed, section 11.4.252)" % (flag, fx.get(flag))
+                "flag (fail closed, section 11.4.252)"
             )
 
     if fx["is_review_class"]:
@@ -388,13 +384,13 @@ def write_doc_atomic(out_path, body):
 # ---------------------------------------------------------------------------
 def cmd_route(a):
     if not os.path.isfile(a.fixture):
-        print("tier_route: --fixture not found: %s" % a.fixture, file=sys.stderr)
+        print(f"tier_route: --fixture not found: {a.fixture}", file=sys.stderr)
         return EXIT_USAGE
     try:
         with open(a.fixture, encoding="utf-8") as fh:
             fx = json.load(fh)
     except (OSError, ValueError) as exc:
-        print("tier_route: cannot read --fixture: %s" % exc, file=sys.stderr)
+        print(f"tier_route: cannot read --fixture: {exc}", file=sys.stderr)
         return EXIT_USAGE
     if not isinstance(fx, dict):
         print("tier_route: --fixture is not a JSON object", file=sys.stderr)
@@ -403,7 +399,7 @@ def cmd_route(a):
     try:
         result = derive_route(fx)
     except ValueError as exc:
-        print("tier_route: malformed --fixture document: %s" % exc, file=sys.stderr)
+        print(f"tier_route: malformed --fixture document: {exc}", file=sys.stderr)
         return EXIT_USAGE
 
     body = {
@@ -418,8 +414,7 @@ def cmd_route(a):
     write_doc_atomic(a.out, body)
 
     if result["refused"]:
-        print("tier_route: route REFUSED (%s) -- %s"
-              % (fx.get("task_id"), result["refusal_reason"]), file=sys.stderr)
+        print("tier_route: route REFUSED ({}) -- {}".format(fx.get("task_id"), result["refusal_reason"]), file=sys.stderr)
         return EXIT_FINDING
     print("tier_route: route %s -> final_tier=%s (escalations=%d)"
           % (fx.get("task_id"), result["final_tier"], result["escalations"]))

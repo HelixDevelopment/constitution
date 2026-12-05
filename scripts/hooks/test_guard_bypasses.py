@@ -6,16 +6,28 @@ in Python and fed to the guard on stdin as JSON: no shell, no heredoc, nothing h
 can execute a payload. Trigger tokens are assembled from fragments so this file's
 own text is inert if it is ever scanned by a hook.
 """
-import os as _ge_os  # git-env-hermetic: clear the caller's repository-locating git variables first (list = CL_GIT_SCRUB_VARS of scripts/lib/constitution_layout.sh; checked by scripts/validation/git_env_class_census.py)
-
-for _ge_v in ["GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_PREFIX", "GIT_COMMON_DIR", "GIT_OBJECT_DIRECTORY", "GIT_ALTERNATE_OBJECT_DIRECTORIES", "GIT_NAMESPACE", "GIT_SHALLOW_FILE", "GIT_GRAFT_FILE", "GIT_REPLACE_REF_BASE", "GIT_NO_REPLACE_OBJECTS", "GIT_QUARANTINE_PATH", "GIT_INTERNAL_SUPER_PREFIX"]: _ge_os.environ.pop(_ge_v, None)
+import contextlib
+import fnmatch
+import importlib.util
+import io as _io
 import json
 import os
+import os as _ge_os  # git-env-hermetic: clear the caller's repository-locating git variables first (list = CL_GIT_SCRUB_VARS of scripts/lib/constitution_layout.sh; checked by scripts/validation/git_env_class_census.py)
+import pwd
 import resource
+import shlex as _shlex
 import subprocess
 import sys
 import tempfile
 import time
+import typing
+
+# git-env-hermetic: this scrub MUST stay a top-level ONE-LINER over the canonical
+# variable list, in its `.split()` form — that exact shape is what
+# scripts/validation/git_env_class_census.py recognises as HERMETIC, and a list
+# literal or a two-line body makes the census report this file UNSCRUBBED (measured).
+# SIM905 is therefore suppressed here deliberately, not overlooked.
+for _ge_v in "GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_NAMESPACE GIT_SHALLOW_FILE GIT_GRAFT_FILE GIT_REPLACE_REF_BASE GIT_NO_REPLACE_OBJECTS GIT_QUARANTINE_PATH GIT_INTERNAL_SUPER_PREFIX".split(): _ge_os.environ.pop(_ge_v, None)  # noqa: SIM905 — census-mandated form
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 GUARD = os.environ.get("GUARD", os.path.join(HERE, "guard-destructive-paths.py"))
@@ -39,7 +51,7 @@ def check(exp, label, text, tool="Bash", field="command"):
         passed += 1
     else:
         failed += 1
-        print("FAIL [%s] expected rc=%d got rc=%d" % (label, exp, rc))
+        print(f"FAIL [{label}] expected rc={exp} got rc={rc}")
 
 
 # ---- B1: keywords, grouping, function bodies, traps, combined -c flags ----
@@ -114,8 +126,6 @@ check(0, "tmp child", f"{RM} {RF} /tmp/scratch-ok/a")
 # =====================================================================
 # Review round 2 (NO-GO findings 1-15). Every payload is built here in Python.
 # =====================================================================
-import pwd
-import shlex as _shlex
 
 ME = pwd.getpwuid(os.getuid()).pw_name
 DEL = f"{RM} {RF} {HM}"          # the canonical protected delete
@@ -245,7 +255,7 @@ def wr(exp, label, path, content):
         passed += 1
     else:
         failed += 1
-        print("FAIL [%s] expected rc=%d got rc=%d" % (label, exp, rc))
+        print(f"FAIL [{label}] expected rc={exp} got rc={rc}")
 
 wr(2, "F15 Makefile recipe", "/tmp/scratch-ok/Makefile", f"clean:\n\t{DEL}\n")
 wr(2, "F15 .mk include", "/tmp/scratch-ok/rules.mk", f"clean:\n\t@{DEL}\n")
@@ -270,7 +280,7 @@ try:
             passed += 1
         else:
             failed += 1
-            print("FAIL [F15/M4 %s on a .sh] expected rc=2 got rc=%d" % (tool, rc))
+            print(f"FAIL [F15/M4 {tool} on a .sh] expected rc=2 got rc={rc}")
 finally:
     import shutil
     real = os.path.realpath(SANDBOX)
@@ -321,13 +331,13 @@ for lbl, g in [("brace echo exit", '[ -n "$W" ] || { echo "will exit"; }'),
                ("guard as echo argument", 'echo [ -n "$W" ] || exit 1')]:
     check(2, "R4 fake guard: " + lbl, 'W="$2"\n' + g + TAIL)
 check(0, "R4 golden-false: if -z multi-statement then", 'W="$2"\nif [ -z "$W" ]; then echo no; exit 1; fi' + TAIL)
-big = "".join("y%d=$((x << s))\n" % i for i in range(1000)) + 'T=$(mktemp -d)\n' + RM + ' ' + RF + ' "$T/x"\n'
+big = "".join(f"y{i}=$((x << s))\n" for i in range(1000)) + 'T=$(mktemp -d)\n' + RM + ' ' + RF + ' "$T/x"\n'
 t0 = time.time(); rc = run("Bash", "command", big); dt = time.time() - t0
 if rc == 0 and dt < 5:
     passed += 1
 else:
     failed += 1
-    print("FAIL [R4 ReDoS budget: 1000 '<<' arithmetic lines] rc=%d took %.1fs" % (rc, dt))
+    print(f"FAIL [R4 ReDoS budget: 1000 '<<' arithmetic lines] rc={rc} took {dt:.1f}s")
 big2 = "<<a\n" * 4000 + 'T=$(mktemp -d)\n' + RM + ' ' + RF + ' "$T/x"\n'
 t0 = time.time(); rc = run("Bash", "command", big2); dt = time.time() - t0
 if dt < 5:
@@ -358,16 +368,15 @@ for lbl, g in [("quoted statement with separator", 'echo "a;[ -n $W ] || exit 1"
                ("exit=1 assignment", '[ -n "$W" ] || exit=1'),
                ("exit-handler word", '[ -n "$W" ] || exit-handler')]:
     check(2, "R5 fake guard: " + lbl, wtail(g))
-import time as _t
 
 for k in (24, 40):
     body = '[ -n "$W" ] || { ' + ('a  ;  ' * k) + '}'
-    t0 = _t.time(); rc = run("Bash", "command", wtail(body)); dt = _t.time() - t0
+    t0 = time.time(); rc = run("Bash", "command", wtail(body)); dt = time.time() - t0
     if rc == 2 and dt < 5:
         passed += 1
     else:
         failed += 1
-        print("FAIL [R5 ReDoS budget k=%d] rc=%d took %.1fs" % (k, rc, dt))
+        print(f"FAIL [R5 ReDoS budget k={k}] rc={rc} took {dt:.1f}s")
 
 # ---- R6: pre-exit statements must be harmless; quoting; ${V?}; die; heredoc/continuation ----
 DELW = RM + ' ' + RF + ' "$W/' + 'ho' + 'me"'
@@ -388,10 +397,9 @@ for lbl, g in [("[[ -n $W ]] unquoted", '[[ -n $W ]] || exit 1'),
 check(2, "R6 heredoc after trailing pipe feeds a shell", "cat <<E |\n" + RM + " " + RF + " /ho" + "me\nE\nsh")
 check(2, "R6 |& continuation to a shell", "echo '" + RM + " " + RF + " /ho" + "me' |&\nsh")
 check(0, "R6 golden-false: heredoc into cat only", "cat <<E |\nhello\nE\nwc -l")
-import time as _t2
 
-body = "".join('v%d="$1"\n' % i for i in range(3000)) + 'T=$(mktemp -d)\n' + RM + ' ' + RF + ' "$T/x"\n'
-t0 = _t2.time(); rc = run("Bash", "command", body); dt = _t2.time() - t0
+body = "".join(f'v{i}="$1"\n' for i in range(3000)) + 'T=$(mktemp -d)\n' + RM + ' ' + RF + ' "$T/x"\n'
+t0 = time.time(); rc = run("Bash", "command", body); dt = time.time() - t0
 if dt < 15:
     passed += 1
 else:
@@ -453,13 +461,23 @@ check(0, "R4 golden-false: harmless long block closer heredoc", "{ cat; " + "; "
 
 # ---- list/guard consistency: every protected_paths.list entry is blocked by the guard ----
 LIST = os.path.join(HERE, "..", "lib", "protected_paths.list")
+
+
+def list_entries():
+    """The non-comment entries of protected_paths.list, read through a context manager.
+
+    Both consumers below (the per-entry block test and the F3 superset test) walk the
+    same entries, so the read lives here once; `for line in open(...)` leaked the file
+    handle (SIM115). A missing list yields [] and each caller gates on its existence —
+    it is never silently treated as an entry-less list that happens to pass.
+    """
+    with open(LIST, encoding="utf-8") as fh:
+        return [ln.strip() for ln in fh if ln.strip() and not ln.strip().startswith("#")]
+
+
 if os.path.exists(LIST):
     n_entries = 0
-    with open(LIST, encoding="utf-8") as _fh:
-     for line in _fh:
-        e = line.strip()
-        if not e or e.startswith("#"):
-            continue
+    for e in list_entries():
         n_entries += 1
         tgt = e if e.startswith("/") else os.path.expanduser("~") + "/" + e[2:]
         check(2, "list entry blocked by guard: " + e, RM + " " + RF + " " + tgt.replace("*", "x"))
@@ -507,7 +525,7 @@ def check_class(label, text, want_rc, want_cls, want_not_cls=None):
         passed += 1
     else:
         failed += 1
-        print("FAIL [%s] rc=%d err=%r" % (label, rc, err[:200]))
+        print(f"FAIL [{label}] rc={rc} err={err[:200]!r}")
 
 MKR = "# guardrails:allow cache cleanup\n"
 for child in (".cache", ".config", ".local"):
@@ -526,24 +544,20 @@ for g in ("~/*", "~/.*", "~/.cl*", "~/.ss?", "~/.c*", "~/.config", "~/.cache", "
 check_class("F2 glob first component stays P", f"{RM} {RF} ~/.c*/*", 2, "P")
 
 # ---- R7 F3: the guard's own protected set is a SUPERSET of protected_paths.list ----
-import fnmatch
-import importlib.util
 
 _spec = importlib.util.spec_from_file_location("guard_under_test", GUARD)
 if _spec is None or _spec.loader is None:
-    # Fail LOUD, never silently: a guard that cannot be loaded makes every assertion
-    # below vacuous, and a vacuous pass is exactly the failure mode this file exists
-    # to catch (§11.4.201(7): a blind instrument and a clean result both read zero).
-    raise SystemExit(f"FATAL: cannot load the guard under test from {GUARD!r}")
+    # Fail closed, and say why. This harness does not merely execute the guard: it
+    # imports it and asserts on SYSTEM_DIRS / HOME_CHILDREN / fallback_scan / main
+    # below, so a guard that cannot be resolved or loaded means NO assertion in this
+    # file could be trusted. Skipping would turn "the guard is missing" into a clean
+    # run — the exact fail-open shape this suite exists to catch (§11.4.287, §11.4.6).
+    sys.exit(f"guard bypass tests: CANNOT LOAD the guard under test: {GUARD}")
 _g = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(_g)
 if os.path.exists(LIST):
     missing = []
-    with open(LIST, encoding="utf-8") as _fh:
-     for line in _fh:
-        e = line.strip()
-        if not e or e.startswith("#"):
-            continue
+    for e in list_entries():
         if e.startswith("/"):
             if e not in _g.SYSTEM_DIRS:
                 missing.append(e)
@@ -588,7 +602,7 @@ def check_edit(exp, label, tool, **ti):
         passed += 1
     else:
         failed += 1
-        print("FAIL [%s] expected rc=%d got rc=%d" % (label, exp, p.returncode))
+        print(f"FAIL [{label}] expected rc={exp} got rc={p.returncode}")
 
 
 _r2 = tempfile.mkdtemp(prefix="r2.", dir=os.environ.get("TMPDIR") or None)
@@ -703,25 +717,25 @@ def timed_check(exp, label, text, limit, env=None):
         passed += 1
     else:
         failed += 1
-        print("FAIL [%s] expected rc=%d within %.1fs of CPU, got rc=%d cpu=%.2fs wall=%.2fs (hang bound %.0fs)"
-              % (label, exp, limit, rc, cpu, wall, hang_limit))
+        print(f"FAIL [{label}] expected rc={exp} within {limit:.1f}s of CPU, got rc={rc} "
+              f"cpu={cpu:.2f}s wall={wall:.2f}s (hang bound {hang_limit:.0f}s)")
 
 
 # many heredoc openers on ONE line: words_of() used to run once per opener over the whole line
-timed_check(0, "perf: 1000 heredocs on one line", "cat " + " ".join("<<E%d" % i for i in range(1000)) + "\n"
-            + "".join("b\nE%d\n" % i for i in range(1000)), 6)
+timed_check(0, "perf: 1000 heredocs on one line", "cat " + " ".join(f"<<E{i}" for i in range(1000)) + "\n"
+            + "".join(f"b\nE{i}\n" for i in range(1000)), 6)
 # a long chain of function definitions: State.child() used to re-join the whole text every time
-timed_check(0, "perf: 8000 chained functions", "\n".join("f%d() { f%d; }" % (i, i + 1) for i in range(8000)), 6)
+timed_check(0, "perf: 8000 chained functions", "\n".join(f"f{i}() {{ f{i + 1}; }}" for i in range(8000)), 6)
 # functions calling TWO later functions: exponential expansion, bounded by MAX_FUNC_EXPANSIONS
-_mut = "\n".join("f%d() { f%d; f%d; }" % (i, (i + 1) % 4000, (i + 2) % 4000) for i in range(4000))
+_mut = "\n".join(f"f{i}() {{ f{(i + 1) % 4000}; f{(i + 2) % 4000}; }}" for i in range(4000))
 timed_check(0, "perf: mutually calling functions, no destructive verb", _mut, 8)
-_mut_rm = "\n".join("f%d() { f%d; f%d; %s %s /tmp/work/build_x; }" % (i, (i + 1) % 4000, (i + 2) % 4000, RM, RF) for i in range(4000)) + "\nf0"
+_mut_rm = "\n".join(f"f{i}() {{ f{(i + 1) % 4000}; f{(i + 2) % 4000}; {RM} {RF} /tmp/work/build_x; }}" for i in range(4000)) + "\nf0"
 timed_check(0, "perf: mutually calling functions that delete a literal scratch path: the degraded check allows it", _mut_rm, 8)
-_mut_rm_arg = "\n".join("f%d() { f%d; f%d; %s %s \"$1\"; }" % (i, (i + 1) % 4000, (i + 2) % 4000, RM, RF) for i in range(4000)) + "\nf0 /home"
+_mut_rm_arg = "\n".join(f'f{i}() {{ f{(i + 1) % 4000}; f{(i + 2) % 4000}; {RM} {RF} "$1"; }}' for i in range(4000)) + "\nf0 /home"
 timed_check(2, "perf: mutually calling functions that force-delete their argument: fails closed once the budget runs out", _mut_rm_arg, 8)
 timed_check(0, "perf: 200 KB of $(", "$(" * 100000, 8)
 timed_check(0, "perf: 200 KB of $((", "$((" * 66666, 8)
-timed_check(0, "perf: 5000 lines", "\n".join("echo line %d; ls -l /tmp" % i for i in range(5000)), 6)
+timed_check(0, "perf: 5000 lines", "\n".join(f"echo line {i}; ls -l /tmp" for i in range(5000)), 6)
 timed_check(0, "perf: 200 KB single line", "echo " + "a" * 200000, 6)
 timed_check(0, "perf: 200 KB of semicolons", ";" * 200000, 6)
 timed_check(0, "perf: 20000-deep nested substitution", "echo " + "$(echo " * 20000 + "x" + ")" * 20000, 8)
@@ -763,7 +777,7 @@ def r2(exp, label, text, env=None, tool="Bash", path=None, limit=None):
     else:
         failed += 1
         r2_fail += 1
-        print("FAIL [R2 %s] expected rc=%d got rc=%d (%.2fs)" % (label, exp, rc, dt))
+        print(f"FAIL [R2 {label}] expected rc={exp} got rc={rc} ({dt:.2f}s)")
 
 
 _V = f"{RF} {HM}"  # the arguments of the incident delete
@@ -847,7 +861,7 @@ r2(0, "GF bash -c of a substitution, no delete", 'bash -c "$(cat setup.sh)"')
 # -- budget path: exhaustion must fail closed when the uninspected text can hide a delete --
 _PAD = ": " + "a" * 700000 + "\n"
 _PADC = "# " + "a" * 700000 + "\n"
-_LINES = "".join("echo line%d\n" % i for i in range(60000))
+_LINES = "".join(f"echo line{i}\n" for i in range(60000))
 r2(2, "B pad + var-split verb", _PAD + f"a=r;b=m;$a$b {RF} {SRV}", limit=10)
 r2(2, "B pad comment + var-split verb", _PADC + f"a=r;b=m;$a$b {RF} {SRV}", limit=10)
 r2(2, "B pad + printf verb", _PAD + f"$(printf '\\x72\\x6d') {RF} {SRV}", limit=10)
@@ -929,7 +943,7 @@ for i, body in enumerate([f"x=command; $x; {RM} {RF} {HM}", f"x=sudo; $x\n{RM} {
                           f"x=time; $x && {RM} {RF} {HM}", f"x='nice -n 5'; $x; {RM} {RF} {HM}",
                           f"$(echo time); {RM} {RF} {HM}", f"a=(env); ${{a[@]}}; {RM} {RF} {HM}",
                           f"W=builtin; $W; {RM} {RF} /"]):
-    r3(2, "B2 empty command word %d" % i, body)
+    r3(2, f"B2 empty command word {i}", body)
 r3(0, "B2 empty command word alone", "x=; $x; echo ok")
 # discriminators found by the round-3 own mutants (each case fails if its fix is removed)
 r3(0, "B2 wrapper-only command word, nothing deletes (no internal-error block)", "x=command; $x; echo ok")
@@ -944,8 +958,6 @@ r3(2, "clock clamp control: GUARD_TIME_BUDGET=0 still shortens the clock (class 
    f"# guardrails:allow t\n{RM} -r \"$(cat f)\"", env={"GUARD_TIME_BUDGET": "0"})
 
 # crash trigger: force the full analysis to raise; the fallback must still find class P
-import contextlib
-import io as _io
 
 
 def _inproc(text, patch=None):
@@ -993,14 +1005,22 @@ else:
     r3_fail += 1
     print(f"FAIL [R3 analysis and fallback both crash: still blocked] rc={rc}")
 # main(): an exception escaping run() blocks (fail closed), it never returns 0
-_saved_run, _saved_stdin = _g.run, sys.stdin
+# Monkeypatch the dynamically loaded guard's `run`. The guard is imported at run time,
+# so a static analyser cannot see its attributes and `_g.run = ...` is a type error on
+# `types.ModuleType`. `_mod` is therefore an explicitly `Any`-typed alias of the SAME
+# module object: the patch is deliberate, typed and visible — not an ignore — and the
+# restore in `finally` below keeps the failure path intact.
+_mod: typing.Any = _g
+_saved_stdin = sys.stdin
+_saved_run = _mod.run
 try:
-    _g.run = _boom
+    _mod.run = _boom
     sys.stdin = _io.StringIO(json.dumps({"tool_name": "Bash", "tool_input": {"command": "ls"}}))
     with contextlib.redirect_stderr(_io.StringIO()):
         rc = _g.main()
 finally:
-    _g.run, sys.stdin = _saved_run, _saved_stdin
+    _mod.run = _saved_run
+    sys.stdin = _saved_stdin
 if rc == 2:
     passed += 1
     r3_pass += 1
@@ -1016,8 +1036,8 @@ for rel in _REAL:
     fp = os.path.join(_ROOT, rel)
     if not os.path.exists(fp):
         continue
-    with open(fp, encoding="utf-8", errors="replace") as _bfh:
-        body = _bfh.read()
+    with open(fp, encoding="utf-8", errors="replace") as _fh:
+        body = _fh.read()
     head, _, rest = body.partition("\n")
     # line-1 marker: these files hold only overridable findings, so a real run MUST allow them
     ti = {"file_path": fp, "content": head + "\n" + MK1 + rest}
@@ -1108,8 +1128,8 @@ for rel in _R4_REAL:
         r4_fail += 1
         print(f"FAIL [R4 negative control missing {rel}]")
         continue
-    with open(fp, encoding="utf-8", errors="replace") as _bfh:
-        body = _bfh.read()
+    with open(fp, encoding="utf-8", errors="replace") as _fh:
+        body = _fh.read()
     head, _, rest = body.partition("\n")
     r4(0, f"negative control {rel} (with marker)", head + "\n" + MK1 + rest, tool="Write")
 print(f"round-4 section: pass={r4_pass} fail={r4_fail}")
@@ -1211,10 +1231,10 @@ _R6_OK = [
     ("double-quoted brace in a double-quoted ${:-}", f'X="${{U:-"}}"}}"; {RM} -f /tmp/r6-e'),
     ("nested ${...} with quotes", f'X="${{A:-"${{B//"\'"/x}}"}}"; {RM} -f /tmp/r6-g'),
 ]
-for _lab, _t in _R6_OK:
-    r6(0, _lab, _t, unwanted="class X")
+for _lab, _txt in _R6_OK:
+    r6(0, _lab, _txt, unwanted="class X")
     # the same line, then a delete of HOME: the analysis must still reach the later statement
-    r6(2, _lab + ", then rm -rf HOME is still class P", _t + f'\n{RM} {RF} "$HOME"', want="class P")
+    r6(2, _lab + ", then rm -rf HOME is still class P", _txt + f'\n{RM} {RF} "$HOME"', want="class P")
 # golden-FALSE of the fix itself: unbalanced text stays class X, and a substitution inside ${...}
 # is still analysed (the verbatim copy is limited to spans with no $( / backtick / <( / >( )
 r6(2, "unbalanced quote inside ${...} is still X", f'X="${{Y//"\'"/x"; {RM} -f /tmp/r6-f', want="cannot be parsed reliably")
@@ -1275,9 +1295,9 @@ def r7(exp, label, text, home=R7_HOME, cwd=None, want=None, unwanted=None, tool=
 
 
 # -- item 1: the payload `cwd` resolves relative, `./*` and `..` targets --
-for _t, _l in [("./*", "dot-slash-star"), (".", "dot"), ("*", "bare star"), ("Projects", "protected child"),
-               ("../../..", "dotdot above home"), ("./", "dot-slash"), ("\"$PWD\"", "PWD")]:
-    r7(2, f"cwd=HOME: {RM} {RF} {_t}" + " (" + _l + ")", f"{RM} {RF} {_t}", cwd=R7_HOME, want="class P")
+for _tp, _l in [("./*", "dot-slash-star"), (".", "dot"), ("*", "bare star"), ("Projects", "protected child"),
+                 ("../../..", "dotdot above home"), ("./", "dot-slash"), ("\"$PWD\"", "PWD")]:
+    r7(2, f"cwd=HOME: {RM} {RF} {_tp}" + " (" + _l + ")", f"{RM} {RF} {_tp}", cwd=R7_HOME, want="class P")
 r7(2, "cwd=HOME: find . -delete", "find . -delete", cwd=R7_HOME, want="class P")
 r7(2, "cwd=HOME: git clean -fdx", "git clean -fdx", cwd=R7_HOME, want="class P")
 r7(2, "cwd=HOME: marker cannot override", MK1 + f"{RM} {RF} ./*", cwd=R7_HOME, want="class P")
@@ -1403,21 +1423,21 @@ if p.returncode == 2 and "class X" in p.stderr and "not a string" in p.stderr:
     passed += 1
 else:
     failed += 1
-    print("FAIL [non-string command blocks as class X] rc=%d stderr=%r" % (p.returncode, p.stderr[:120]))
+    print(f"FAIL [non-string command blocks as class X] rc={p.returncode} stderr={p.stderr[:120]!r}")
 p = subprocess.run([sys.executable, "-I", GUARD], input=json.dumps({"tool_name": "Write", "tool_input": {"file_path": "/tmp/x.sh", "content": ["a"]}}),
                    capture_output=True, text=True, check=False)
 if p.returncode == 2 and "class X" in p.stderr and "not a string" in p.stderr:
     passed += 1
 else:
     failed += 1
-    print("FAIL [non-string Write content blocks as class X] rc=%d stderr=%r" % (p.returncode, p.stderr[:120]))
+    print(f"FAIL [non-string Write content blocks as class X] rc={p.returncode} stderr={p.stderr[:120]!r}")
 # a payload that is not JSON at all stays warn-and-allow (documented honest limit)
 p = subprocess.run([sys.executable, "-I", GUARD], input="not json", capture_output=True, text=True, check=False)
 if p.returncode == 0 and p.stderr.strip():
     passed += 1
 else:
     failed += 1
-    print("FAIL [non-JSON payload warns and allows] rc=%d stderr=%r" % (p.returncode, p.stderr[:120]))
+    print(f"FAIL [non-JSON payload warns and allows] rc={p.returncode} stderr={p.stderr[:120]!r}")
 
 # ---- review round 2, F3: the option SPELLING class of the shell-string runners and wrappers ----
 # (short, long, `--opt=value`, attached `-cSTR`, separate argument, `--`); data built from fragments so this
@@ -1472,7 +1492,7 @@ for label, text, exp in [
         passed += 1
     else:
         failed += 1
-        print("FAIL [F4 %s] expected rc=%d got rc=%d stderr=%r" % (label, exp, p.returncode, p.stderr[:100]))
+        print(f"FAIL [F4 {label}] expected rc={exp} got rc={p.returncode} stderr={p.stderr[:100]!r}")
 
 # ---- review round 3 / fix round 4: the effective working directory is STATE, not a table of spellings ----
 # Rule under test: a construct that changes the working directory to a place the guard cannot name leaves the
@@ -1494,7 +1514,7 @@ def checkc(exp, label, text, cwd=SAFE_CWD):
         passed += 1
     else:
         failed += 1
-        print("FAIL [R4 %s] expected rc=%d got rc=%d %r" % (label, exp, rc, err[:100]))
+        print(f"FAIL [R4 {label}] expected rc={exp} got rc={rc} {err[:100]!r}")
 
 
 def h(rel):  # a relative target that names a protected directory from `/`
@@ -1834,7 +1854,7 @@ for _label, _txt, _blocked in (
         failed += 1
         print(f"FAIL [R6 M2 fallback walk: {_label}] findings={_f!r}")
 
-print("G5 table-driven cases: %d" % G5_CASES)
+print(f"G5 table-driven cases: {G5_CASES}")
 
 print(f"guard bypass tests: pass={passed} fail={failed}")
 sys.exit(1 if failed else 0)

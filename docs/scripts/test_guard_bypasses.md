@@ -1,9 +1,9 @@
 # test_guard_bypasses — guide
 
-**Revision:** 2
-**Last modified:** 2026-12-05T08:25:27Z
+**Revision:** 3
+**Last modified:** 2026-12-05T10:21:21Z
 
-Source: `constitution/scripts/hooks/test_guard_bypasses.py` (1802 lines).
+Source: `constitution/scripts/hooks/test_guard_bypasses.py` (1860 lines).
 Tests under test: [`guard-destructive-paths`](guard-destructive-paths.md).
 
 ## Overview
@@ -84,6 +84,34 @@ hang is still caught, because it is unbounded in CPU as well as in wall time.
 Build payload dicts → serialise to JSON → run the guard as a subprocess with the payload on stdin →
 compare `returncode` against the case's expected status → print per-case lines → aggregate.
 
+## Three decisions a future editor must not undo (CON-674)
+
+1. **The git-env scrub stays a top-level one-liner over a `.split()` list.**
+   `scripts/validation/git_env_class_census.py` recognises HERMETIC only in that exact shape.
+   Measured 2026-12-05: rewriting it as a list literal, or splitting the body onto its own line,
+   makes the census report this file `UNSCRUBBED` — so the line carries a reasoned
+   `# noqa: SIM905` and is deliberately not reformatted. This is why the file is not
+   `SIM905`-clean while every other rule is.
+
+2. **Every `subprocess.run` here passes `check=False` explicitly.** The suite asserts on
+   `p.returncode` / `p.stderr` itself and turns a mismatch into a counted `FAIL` line. `check=True`
+   would raise instead, converting a clean per-case failure report into a traceback and hiding
+   every case after it.
+
+3. **A guard that cannot be imported aborts the run with a message.** The suite imports the guard
+   (`SYSTEM_DIRS`, `HOME_CHILDREN`, `fallback_scan`, `main`) as well as executing it, so an
+   unresolvable `spec_from_file_location` means no assertion here could be trusted. It exits
+   non-zero naming the path rather than skipping the import-dependent cases, because a skip would
+   turn "the guard is missing" into a clean run — the fail-open shape the suite exists to catch.
+
+## How the cleanup was proven behaviour-preserving
+
+CON-674 rewrote 1,089 `%`-formatting sites and 19 `subprocess.run` calls. Rather than trusting the
+fixers, every payload string the suite hands the guard was intercepted (`subprocess.run` wrapper),
+SHA-256'd with `mktemp` paths normalised, and compared before vs after: **2,429 payloads, 0
+differences**, with `pass=2429 fail=0` and `G5 table-driven cases: 1146` identical on both sides.
+Re-run that comparison after any future bulk edit of this file.
+
 ## Related scripts
 
 - [`test_guard_destructive_paths`](test_guard_destructive_paths.md) — the shell suite for the same
@@ -94,4 +122,6 @@ compare `returncode` against the case's expected status → print per-case lines
 
 ## Last verified date
 
-2026-12-05 — docstring, construction rules and case classes read at this revision. Not executed.
+2026-12-05 — docstring, construction rules and case classes read at this revision. Suite executed:
+`pass=2429 fail=0`, `G5 table-driven cases: 1146`, exit 0; payload-to-payload identity verified
+against the pre-CON-674 revision (2,429 payloads, 0 differences).

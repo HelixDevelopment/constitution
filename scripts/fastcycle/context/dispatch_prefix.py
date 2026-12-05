@@ -167,12 +167,12 @@ def _read_bytes(path, label):
     human-readable string on failure and data is None; on success error
     is None. Never raises — every caller decides its own exit code."""
     if not os.path.isfile(path):
-        return None, "%s not found: %s" % (label, path)
+        return None, f"{label} not found: {path}"
     try:
         with open(path, "rb") as fh:
             return fh.read(), None
     except OSError as exc:
-        return None, "cannot read %s %s: %s" % (label, path, exc)
+        return None, f"cannot read {label} {path}: {exc}"
 
 
 def write_bytes_atomic(out_path, data):
@@ -243,8 +243,8 @@ def _check_and_record_class(class_id, prefix_bytes, state_dir):
             record = json.load(fh)
     except (OSError, ValueError) as exc:
         return False, (
-            "cannot read existing class-state record %s: %s — refusing to "
-            "silently overwrite it (fix or remove it by hand)" % (state_path, exc)
+            f"cannot read existing class-state record {state_path}: {exc} — refusing to "
+            "silently overwrite it (fix or remove it by hand)"
         )
 
     if record.get("prefix_sha256") == digest:
@@ -276,15 +276,15 @@ def _check_and_record_class(class_id, prefix_bytes, state_dir):
 def cmd_compose(args):
     core, err = _read_bytes(args.core, "--core")
     if err:
-        print("dispatch_prefix: %s" % err, file=sys.stderr)
+        print(f"dispatch_prefix: {err}", file=sys.stderr)
         return EXIT_USAGE
     subset, err = _read_bytes(args.subset, "--subset")
     if err:
-        print("dispatch_prefix: %s" % err, file=sys.stderr)
+        print(f"dispatch_prefix: {err}", file=sys.stderr)
         return EXIT_USAGE
     per_item, err = _read_bytes(args.per_item, "--per-item")
     if err:
-        print("dispatch_prefix: %s" % err, file=sys.stderr)
+        print(f"dispatch_prefix: {err}", file=sys.stderr)
         return EXIT_USAGE
 
     # bullet 1: the mandatory [core][subset][per-item] order — never
@@ -298,14 +298,14 @@ def cmd_compose(args):
         )
         ok, msg = _check_and_record_class(args.class_id, prefix, state_dir)
         if not ok:
-            print("dispatch_prefix: %s" % msg, file=sys.stderr)
+            print(f"dispatch_prefix: {msg}", file=sys.stderr)
             return EXIT_FINDING
-        print("dispatch_prefix: class-id %s: %s" % (args.class_id, msg))
+        print(f"dispatch_prefix: class-id {args.class_id}: {msg}")
 
     try:
         write_bytes_atomic(args.out, composed)
     except OSError as exc:
-        print("dispatch_prefix: cannot write --out %s: %s" % (args.out, exc), file=sys.stderr)
+        print(f"dispatch_prefix: cannot write --out {args.out}: {exc}", file=sys.stderr)
         return EXIT_USAGE
 
     print(
@@ -341,11 +341,11 @@ def cmd_verify_class(args):
     for i, (core_path, subset_path) in enumerate(zip(cores, subsets)):
         core, err = _read_bytes(core_path, "--core[%d]" % i)
         if err:
-            print("dispatch_prefix: %s" % err, file=sys.stderr)
+            print(f"dispatch_prefix: {err}", file=sys.stderr)
             return EXIT_USAGE
         subset, err = _read_bytes(subset_path, "--subset[%d]" % i)
         if err:
-            print("dispatch_prefix: %s" % err, file=sys.stderr)
+            print(f"dispatch_prefix: {err}", file=sys.stderr)
             return EXIT_USAGE
         prefixes.append(core + subset)
 
@@ -378,7 +378,7 @@ def cmd_verify_class(args):
 # ---------------------------------------------------------------------------
 def cmd_cache_status(args):
     if not os.path.exists(args.transcript):
-        print("dispatch_prefix: --transcript not found: %s" % args.transcript, file=sys.stderr)
+        print(f"dispatch_prefix: --transcript not found: {args.transcript}", file=sys.stderr)
         return EXIT_USAGE
 
     db_path = args.db if args.db else transcript_ingest.DEFAULT_DB
@@ -395,7 +395,7 @@ def cmd_cache_status(args):
     try:
         conn = transcript_ingest.open_db(db_path)
     except sqlite3.Error as exc:
-        print("dispatch_prefix: cannot open --db %s: %s" % (db_path, exc), file=sys.stderr)
+        print(f"dispatch_prefix: cannot open --db {db_path}: {exc}", file=sys.stderr)
         return EXIT_USAGE
 
     row = conn.execute(
@@ -406,10 +406,9 @@ def cmd_cache_status(args):
 
     if row is None:
         print(
-            "dispatch_prefix: BLIND: --msg-id %r was never found in the ingested "
-            "transcript %s (db=%s) — no honest cache-status verdict is possible "
-            "(distinct from 'found but unmeasured')"
-            % (args.msg_id, args.transcript, db_path),
+            f"dispatch_prefix: BLIND: --msg-id {args.msg_id!r} was never found in the ingested "
+            f"transcript {args.transcript} (db={db_path}) — no honest cache-status verdict is possible "
+            "(distinct from 'found but unmeasured')",
             file=sys.stderr,
         )
         return EXIT_BLIND
@@ -418,21 +417,20 @@ def cmd_cache_status(args):
 
     if usage_status == transcript_ingest.UNMEASURED:
         print(
-            "dispatch_prefix: U-12 LIMITATION RECORDED for msg-id %s: the CLI "
-            "exposed no subagent cache metric for this turn (missing_instrument=%s) "
+            f"dispatch_prefix: U-12 LIMITATION RECORDED for msg-id {args.msg_id}: the CLI "
+            f"exposed no subagent cache metric for this turn (missing_instrument={missing_instrument}) "
             "— per research.md U-12 ('The CLI exposes prompt-cache hit metrics "
             "per subagent — UNCONFIRMED, R5:157'), this is NEITHER a hit NOR a "
             "miss; it is honestly UNMEASURED. status=UNMEASURED"
-            % (args.msg_id, missing_instrument)
         )
         return EXIT_OK
 
     if cache_read is None:
         print(
-            "dispatch_prefix: UNEXPECTED: msg-id %s is usage_status=measured "
+            f"dispatch_prefix: UNEXPECTED: msg-id {args.msg_id} is usage_status=measured "
             "but cache_read_input_tokens is NULL — this contradicts "
             "transcript_ingest.py's own documented invariant; refusing to "
-            "guess a verdict" % args.msg_id,
+            "guess a verdict",
             file=sys.stderr,
         )
         return EXIT_USAGE
@@ -445,9 +443,9 @@ def cmd_cache_status(args):
         )
     else:
         print(
-            "dispatch_prefix: CACHE MISS for msg-id %s: cache_read_input_tokens=0 "
+            f"dispatch_prefix: CACHE MISS for msg-id {args.msg_id}: cache_read_input_tokens=0 "
             "(measured, a genuine captured zero — never NULL) — no cache read "
-            "was served for this dispatch" % args.msg_id
+            "was served for this dispatch"
         )
     return EXIT_OK
 

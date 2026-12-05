@@ -17,10 +17,10 @@ DBJS = "lib/dist/db/index.js"
 SCHEMA = "lib/dist/db/schema.sql"
 QUERIES = "lib/dist/db/queries.js"
 
-TABLE_RE = re.compile(r"CREATE TABLE IF NOT EXISTS\s+(\w+)\s*\((.*?)\n\);", re.S)
-FK_RE = re.compile(r"FOREIGN KEY\s*\(\s*(\w+)\s*\)\s*REFERENCES\s+nodes\s*\(\s*id\s*\)", re.I)
-IDX_RE = re.compile(r"CREATE\s+(UNIQUE\s+)?INDEX\s+IF NOT EXISTS\s+(\w+)\s+ON\s+(\w+)\s*\(([^)]*)\)", re.I)
-LIST_RE = re.compile(r"(static\s+BULK_[A-Z_]+_NAMES\s*=\s*\[)(.*?)(\];)", re.S)
+TABLE_RE = re.compile(r"CREATE TABLE IF NOT EXISTS\s+(\w+)\s*\((.*?)\n\);", re.DOTALL)
+FK_RE = re.compile(r"FOREIGN KEY\s*\(\s*(\w+)\s*\)\s*REFERENCES\s+nodes\s*\(\s*id\s*\)", re.IGNORECASE)
+IDX_RE = re.compile(r"CREATE\s+(UNIQUE\s+)?INDEX\s+IF NOT EXISTS\s+(\w+)\s+ON\s+(\w+)\s*\(([^)]*)\)", re.IGNORECASE)
+LIST_RE = re.compile(r"(static\s+BULK_[A-Z_]+_NAMES\s*=\s*\[)(.*?)(\];)", re.DOTALL)
 
 
 def derive_keep_set(schema):
@@ -87,7 +87,7 @@ def patch_text(dbjs, keep, lists):
         if not holders:
             raise Refuse(f"{name} is in no drop list — derivation inconsistent")
         for lname in holders:
-            pat = re.compile(rf"(static\s+{lname}\s*=\s*\[)(.*?)(\];)", re.S)
+            pat = re.compile(rf"(static\s+{lname}\s*=\s*\[)(.*?)(\];)", re.DOTALL)
             m = pat.search(out)
             body = m.group(2)
             occ = len(re.findall(rf"'{name}'\s*,?", body))

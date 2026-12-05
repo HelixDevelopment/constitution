@@ -347,7 +347,7 @@ class Classification(unittest.TestCase):
         try:
             f = os.path.join(d, "FETCH_HEAD")
             with open(f, "w") as h:
-                h.write("%s\t\tbranch 'main' of /x\n%s\tnot-for-merge\tbranch 'feature/main' of /x\n" % (SHA, SHA))
+                h.write(f"{SHA}\t\tbranch 'main' of /x\n{SHA}\tnot-for-merge\tbranch 'feature/main' of /x\n")
             self.assertEqual(E.fetched_branches(f), {"main", "feature/main"})
             self.assertIsNone(E.fetched_branches(os.path.join(d, "absent")))
             self.assertIsNone(E.fetched_branches("relative/FETCH_HEAD"))
@@ -403,7 +403,7 @@ class Evidence(unittest.TestCase):  # review round 2, n-3
             f.write('{"mine": 1}')
         self.assertFalse(E.evidence_file_ours(j, "json"))
         with open(j, "w") as f:
-            f.write('{\n  "schema": "%s"\n}' % E.SCHEMA)
+            f.write(f'{{\n  "schema": "{E.SCHEMA}"\n}}')
         self.assertTrue(E.evidence_file_ours(j, "json"))
         with open(t, "w") as f:
             f.write("\t".join(E.TSV_COLS) + "\n")
@@ -527,7 +527,7 @@ class KillGroup(unittest.TestCase):  # review round 3, F5 / X04 (§11.4.263): no
         for value in (1, 0, -1, "4242", True, False, None, 4243, 4242.0, 2 ** 70):
             F, calls = self.patched(lambda pid, v=value: v)
             F.proc_kill_group(child, 1)
-            self.assertEqual(calls, [], "getpgid -> %r" % (value,))
+            self.assertEqual(calls, [], f"getpgid -> {value!r}")
 
     def test_pid_one_is_never_signalled(self):
         import types
@@ -744,9 +744,9 @@ class Integrate(unittest.TestCase):  # review round 3, F3: --advance-pins never 
 
         def answer(repo, a):
             if a[:2] == ["ls-files", "-s"]:
-                return "exit", 0, "160000 %s 0\tlibs/a\0" % SHA, ""
+                return "exit", 0, f"160000 {SHA} 0\tlibs/a\0", ""
             if a[:4] == ["ls-tree", "-r", "-z", "HEAD"]:
-                return "exit", 0, "160000 commit %s\tlibs/a\0" % SHA, ""
+                return "exit", 0, f"160000 commit {SHA}\tlibs/a\0", ""
             if a[:1] == ["symbolic-ref"]:
                 b = "main" if repo == "/nonexistent/root" else branch
                 return ("exit", 0, "refs/heads/" + b + "\n", "") if b else ("exit", 1, "", "")
@@ -869,7 +869,7 @@ class LongSecrets(unittest.TestCase):  # review round 3, F9 / X05: no fixed-widt
             self.assertEqual(E.redact(self.LINE % secret), self.CLEAN, n)
             # control needle: a string as long in the PATH (no userinfo) survives intact, so the check above is
             # not met by an engine that blanks long input
-            path = "https://host/%s/r.git" % secret
+            path = f"https://host/{secret}/r.git"
             self.assertEqual(E.redact(path), path, n)
 
     def test_secret_holding_scheme_marks_and_at_signs(self):
@@ -885,8 +885,8 @@ class LongSecrets(unittest.TestCase):  # review round 3, F9 / X05: no fixed-widt
             n = rnd.choice((1, 2, 5, 8, 16, 47, 48, 49, 50, 100, 300, 2000))
             secret = "".join(rnd.choice(alphabet) for _ in range(n))
             for line, clean in ((self.LINE % secret, self.CLEAN),
-                                ("ssh://git:%s@host:22/o/r" % secret, "ssh://host:22/o/r"),
-                                ("a https://h/x\nfetch https://u:%s@h2/y\nb" % secret,
+                                (f"ssh://git:{secret}@host:22/o/r", "ssh://host:22/o/r"),
+                                (f"a https://h/x\nfetch https://u:{secret}@h2/y\nb",
                                  "a https://h/x\nfetch https://h2/y\nb")):
                 self.assertEqual(E.redact(line), clean, (i, secret))
         for clean in (self.CLEAN, "ssh://host:22/o/r", "git@host:o/r.git"):  # control: clean input is untouched
@@ -990,7 +990,7 @@ class RoundFive(unittest.TestCase):
         d = tempfile.mkdtemp(prefix="sync_unit_r5.")
         fake = os.path.join(d, "git")
         with open(fake, "w", encoding="utf-8") as fh:
-            fh.write("#!%s -I\nimport os, sys\n%s\n" % (sys.executable, body))
+            fh.write(f"#!{sys.executable} -I\nimport os, sys\n{body}\n")
         os.chmod(fake, 0o700)
         return d, fake
 
@@ -1762,8 +1762,8 @@ class RoundTen(unittest.TestCase):  # review round 10 (RV9-1 .. RV9-6)
         g = self.d
         for br in ("main", "dev", "feature/x", "a.b-c/d_e"):
             got = dict(E.lock_paths(g, g, br, "merge"))
-            self.assertEqual(got["refs/heads/%s.lock" % br], os.path.join(g, "refs", "heads", *(br + ".lock").split("/")))
-            self.assertEqual([n for n in got if n.startswith("refs/heads/")], ["refs/heads/%s.lock" % br], br)
+            self.assertEqual(got[f"refs/heads/{br}.lock"], os.path.join(g, "refs", "heads", *(br + ".lock").split("/")))
+            self.assertEqual([n for n in got if n.startswith("refs/heads/")], [f"refs/heads/{br}.lock"], br)
         self.assertEqual([n for n, _ in E.lock_paths(g, g, None, "merge") if "refs/heads" in n], [])  # unknown: none
         r = E.Runner("/nonexistent/git", 10, E.time.monotonic() + 600, 4321)
         r.register_site(g, g, "feature/x")
@@ -1830,7 +1830,7 @@ class RoundTen(unittest.TestCase):  # review round 10 (RV9-1 .. RV9-6)
             if not answer:
                 return "signal", 9, "", ""
             if a[:2] == ["ls-files", "-s"] and repo_ == parent.abspath:
-                return "exit", 0, "".join("160000 %s 0\t%s\0" % (s, p) for p, s in links_now.items()), ""
+                return "exit", 0, "".join(f"160000 {s} 0\t{p}\0" for p, s in links_now.items()), ""
             return "exit", 0, "", ""
         r = scripted_runner(answer_)
         return E.write_settled(r, repo, "stage-pin", "b" * 40, E.GitResult(True, rc, "", "", None), None)
@@ -1902,7 +1902,7 @@ class RoundEleven(unittest.TestCase):  # review round 11 (RV10-1 .. RV10-8)
         g = self.d
         for br in ("Dev", "DEV", "Feature/X", "mIxEd/CaSe/Br", "heads/dev", "café"):
             names = [n for n, _ in E.lock_paths(g, g, br, "merge") if n.startswith("refs/heads/")]
-            self.assertEqual(names, ["refs/heads/%s.lock" % br], br)
+            self.assertEqual(names, [f"refs/heads/{br}.lock"], br)
             self.assertEqual(dict(E.lock_paths(g, g, br, "merge"))[names[0]],
                              os.path.join(g, "refs", "heads", *(br + ".lock").split("/")))
             self.assertEqual([n for n in E.in_progress(g, g, br)], [])
@@ -2030,22 +2030,22 @@ class RoundTwelve(unittest.TestCase):  # review round 12 (RV11-1, RV11-2, the ch
         E.commit_present(r, "/r", SHA)
         E.tree_gitlinks(r, "/r", SHA)
         self.assertEqual(seen, [["merge-base", "--is-ancestor", SHA + "^{commit}", "b" * 40 + "^{commit}"],
-                                ["rev-list", "--left-right", "--count", "%s^{commit}...%s^{commit}" % (SHA, "b" * 40), "--"],
+                                ["rev-list", "--left-right", "--count", "{}^{{commit}}...{}^{{commit}}".format(SHA, "b" * 40), "--"],
                                 ["rev-parse", "--verify", "-q", SHA + "^{commit}"],
                                 ["ls-tree", "-r", "-z", SHA + "^{commit}"]])
 
     def test_resolve_ref_exact(self):  # RV11-1: only the EXACT refname counts; children and DWIM never do
         want = "refs/remotes/origin/dev"
         rows = {
-            "exact-commit": ("%s\0\0commit\0%s\0\0\n" % (want, SHA), SHA),
-            "child-only": ("%s/x\0\0commit\0%s\0\0\n" % (want, "c" * 40), None),
-            "child-and-exact": ("%s/x\0\0commit\0%s\0\0\n%s\0\0commit\0%s\0\0\n" % (want, "c" * 40, want, SHA), SHA),
-            "annotated-tag": ("%s\0\0tag\0%s\0commit\0%s\n" % (want, "d" * 40, SHA), SHA),
-            "tag-of-tree": ("%s\0\0tag\0%s\0tree\0%s\n" % (want, "d" * 40, "e" * 40), None),
-            "tree": ("%s\0\0tree\0%s\0\0\n" % (want, "e" * 40), None),
+            "exact-commit": (f"{want}\0\0commit\0{SHA}\0\0\n", SHA),
+            "child-only": ("{}/x\0\0commit\0{}\0\0\n".format(want, "c" * 40), None),
+            "child-and-exact": ("{}/x\0\0commit\0{}\0\0\n{}\0\0commit\0{}\0\0\n".format(want, "c" * 40, want, SHA), SHA),
+            "annotated-tag": ("{}\0\0tag\0{}\0commit\0{}\n".format(want, "d" * 40, SHA), SHA),
+            "tag-of-tree": ("{}\0\0tag\0{}\0tree\0{}\n".format(want, "d" * 40, "e" * 40), None),
+            "tree": ("{}\0\0tree\0{}\0\0\n".format(want, "e" * 40), None),
             # review round 13 (RV12-1): a symbolic ref at the exact name is never the upstream (its id is its target's)
-            "symbolic-to-branch": ("%s\0refs/heads/evil\0commit\0%s\0\0\n" % (want, SHA), None),
-            "symbolic-to-tag": ("%s\0refs/tags/t\0commit\0%s\0\0\n" % (want, SHA), None),
+            "symbolic-to-branch": (f"{want}\0refs/heads/evil\0commit\0{SHA}\0\0\n", None),
+            "symbolic-to-tag": (f"{want}\0refs/tags/t\0commit\0{SHA}\0\0\n", None),
             "absent": ("", None),
         }
         for label, (out, sha) in rows.items():
@@ -2054,9 +2054,9 @@ class RoundTwelve(unittest.TestCase):  # review round 12 (RV11-1, RV11-2, the ch
             self.assertTrue(res.answered, label)
             self.assertEqual(got, sha, label)
             self.assertEqual(r.seen, [("/r", ("for-each-ref", "--format=" + E.FER_EXACT_FORMAT, want))], label)
-        for out in ("%s\0\0commit\0nothex\0\0\n" % want,
-                    "%s\0\0commit\0%s\0\0\n%s\0\0commit\0%s\0\0\n" % (want, SHA, want, "c" * 40),
-                    "garbage\n", "%s\0commit\0%s\0\0\n" % (want, SHA)):  # the last: the 5-field (r12) shape
+        for out in (f"{want}\0\0commit\0nothex\0\0\n",
+                    "{}\0\0commit\0{}\0\0\n{}\0\0commit\0{}\0\0\n".format(want, SHA, want, "c" * 40),
+                    "garbage\n", f"{want}\0commit\0{SHA}\0\0\n"):  # the last: the 5-field (r12) shape
             r = scripted_runner(lambda repo, a, _o=out: ("exit", 0, _o, ""))
             res, got = E.resolve_ref_exact(r, "/r", want)
             self.assertFalse(res.answered, repr(out))  # malformed output is no answer, never "absent"
@@ -2144,7 +2144,7 @@ class RoundThirteen(unittest.TestCase):  # review round 13 (RV12-1 .. RV12-8)
     def test_symbolic_ref_at_the_exact_name_is_not_the_upstream(self):  # RV12-1
         want = "refs/remotes/origin/dev"
         for target in ("refs/heads/evil", "refs/tags/t-evil", "refs/remotes/other/dev"):
-            out = "%s\0%s\0commit\0%s\0\0\n" % (want, target, SHA)
+            out = f"{want}\0{target}\0commit\0{SHA}\0\0\n"
             r = scripted_runner(lambda repo, a, _o=out: ("exit", 0, _o, ""))
             notes = {}
             res, got = E.resolve_ref_exact(r, "/r", want, notes)
@@ -2152,7 +2152,7 @@ class RoundThirteen(unittest.TestCase):  # review round 13 (RV12-1 .. RV12-8)
             self.assertIsNone(got, target)
             self.assertEqual(notes, {"symbolic": target})
         # through evaluate_upstream: no upstream, and the reason names the symbolic ref
-        out = "%s\0refs/heads/evil\0commit\0%s\0\0\n" % (want, SHA)
+        out = f"{want}\0refs/heads/evil\0commit\0{SHA}\0\0\n"
         r = scripted_runner(lambda repo, a: ("exit", 0, out if a[0] == "for-each-ref" else "", ""))
         rec = {"remotes": [{"name": "origin", "_name": "origin", "fetch": "ok"}], "head_before": SHA, "kind": "root",
                "branch": "dev", "initialised": True}
@@ -2163,7 +2163,7 @@ class RoundThirteen(unittest.TestCase):  # review round 13 (RV12-1 .. RV12-8)
         self.assertIn("symbolic-tracking-ref:origin", E.reasons_for(rec, False, "dev"))
         self.assertIn("no-upstream-dev", E.reasons_for(rec, False, "dev"))
         # golden-FALSE: an ordinary (non-symbolic) exact ref is still the upstream, and no symbolic reason
-        out2 = "%s\0\0commit\0%s\0\0\n" % (want, SHA)
+        out2 = f"{want}\0\0commit\0{SHA}\0\0\n"
         r = scripted_runner(lambda repo, a: ("exit", 0, out2 if a[0] == "for-each-ref" else "0\t0\n", ""))
         rec2 = dict(rec, remotes=[{"name": "origin", "_name": "origin", "fetch": "ok"}])
         repo2 = type("Repo", (), {"rec": rec2, "abspath": "/r"})()
@@ -2200,7 +2200,7 @@ class RoundThirteen(unittest.TestCase):  # review round 13 (RV12-1 .. RV12-8)
         # RV13-3 (reviewer mutants RV13A, RV13C): a symbolic line is dropped whatever it points at - a local tag, a
         # local branch, another remote-tracking ref - so the pin is on no remote
         for tgt in ("refs/tags/v1", "refs/heads/local", "refs/remotes/other/x", "refs/remotes/origin/feature"):
-            st, _ = self.pin("refs/remotes/origin/main\0%s\n" % tgt, target=SHA)
+            st, _ = self.pin(f"refs/remotes/origin/main\0{tgt}\n", target=SHA)
             self.assertEqual(st, "not-on-any-remote", tgt)
         # RV13-5: a ref under a remote that is NOT configured is not "on a remote"; under a configured one it is
         st, _ = self.pin("refs/remotes/ghost/x\0\n")
@@ -2244,7 +2244,7 @@ class RoundThirteen(unittest.TestCase):  # review round 13 (RV12-1 .. RV12-8)
 
     def test_stage_pin_is_verified_on_the_index(self):  # RV12-2: exactly one entry may change, to the target
         A, B, L = SHA, "b" * 40, "c" * 40
-        ent = lambda m, s, p, st="0": "%s %s %s\t%s\0" % (m, s, st, p)
+        ent = lambda m, s, p, st="0": f"{m} {s} {st}\t{p}\0"
         base = ent("160000", A, "lib[1]") + ent("160000", A, "lib1") + ent("100644", A, "README")
         exact = ent("160000", B, "lib[1]") + ent("160000", A, "lib1") + ent("100644", A, "README")
         self.assertEqual(self.verify(base, exact), ("exact", []))
@@ -2264,7 +2264,7 @@ class RoundThirteen(unittest.TestCase):  # review round 13 (RV12-1 .. RV12-8)
 
     def test_stage_pin_conflict_stages_are_distinct_entries(self):  # RV13-4 (reviewer mutant RV13H)
         A, B = SHA, "b" * 40
-        ent = lambda m, s, p, st="0": "%s %s %s\t%s\0" % (m, s, st, p)
+        ent = lambda m, s, p, st="0": f"{m} {s} {st}\t{p}\0"
         base = ent("100644", A, "X") + ent("160000", A, "lib[1]")
         # X turned into a conflict: stage 1 B, stage 3 A (the stage-0 entry gone); collapsing the stages onto 0 would
         # read the LAST one (A) as the unchanged stage-0 entry and miss the change
@@ -2275,7 +2275,7 @@ class RoundThirteen(unittest.TestCase):  # review round 13 (RV12-1 .. RV12-8)
 
     def test_stage_pin_other_entries_are_recorded_with_a_restore_command(self):  # RV13-1
         A, B, L = SHA, "b" * 40, "c" * 40
-        ent = lambda m, s, p: "%s %s 0\t%s\0" % (m, s, p)
+        ent = lambda m, s, p: f"{m} {s} 0\t{p}\0"
         base = ent("160000", A, "LIB") + ent("160000", L, "lib") + ent("100644", A, "new file")
         after = ent("160000", B, "LIB") + ent("160000", B, "lib") + ent("100644", A, "new file")
         detail = []
@@ -2284,10 +2284,10 @@ class RoundThirteen(unittest.TestCase):  # review round 13 (RV12-1 .. RV12-8)
         repo.rec.update(path_in_parent="LIB")
         r = scripted_runner(lambda repo_, a: ("exit", 0, after, ""))
         self.assertEqual(E.stage_pin_verified(r, repo, B, base, detail), ("other-entries", ["lib"]))
-        self.assertEqual(detail, [{"path": "lib", "stage": "0", "before": "160000 %s 0" % L,
-                                   "after": "160000 %s 0" % B,
+        self.assertEqual(detail, [{"path": "lib", "stage": "0", "before": f"160000 {L} 0",
+                                   "after": f"160000 {B} 0",
                                    "restore": "git -C /nonexistent/p -c core.ignoreCase=false update-index "
-                                              "--cacheinfo 160000,%s,lib" % L}])
+                                              f"--cacheinfo 160000,{L},lib"}])
         # an entry the add CREATED is removed with 'rm --cached'; a conflict stage has no one-command restore
         self.assertEqual(E.restore_command("/p", "new file", "0", None),
                          "GIT_LITERAL_PATHSPECS=1 git -C /p -c core.ignoreCase=false rm --cached -- 'new file'")
@@ -2300,7 +2300,7 @@ class RoundThirteen(unittest.TestCase):  # review round 13 (RV12-1 .. RV12-8)
         self.assertEqual(detail, [])
 
     def test_index_entries(self):
-        raw = "160000 %s 0\tlib[1]\x00100644 %s 0\ta b\x00" % (SHA, "b" * 40)
+        raw = "160000 {} 0\tlib[1]\x00100644 {} 0\ta b\x00".format(SHA, "b" * 40)
         self.assertEqual(E.index_entries(raw), {("lib[1]", "0"): ("160000", SHA, "0"),
                                                 ("a b", "0"): ("100644", "b" * 40, "0")})
 

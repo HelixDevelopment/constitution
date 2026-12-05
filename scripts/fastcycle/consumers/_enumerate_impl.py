@@ -92,15 +92,15 @@ def load_config(path):
         with open(path, "r", encoding="utf-8") as fh:
             cfg = yaml.safe_load(fh)
     except OSError as exc:
-        print("_enumerate_impl.py: cannot read --config %s: %s" % (path, exc), file=sys.stderr)
+        print(f"_enumerate_impl.py: cannot read --config {path}: {exc}", file=sys.stderr)
         sys.exit(2)
     consumers = (cfg or {}).get("consumers")
     if not consumers:
-        print("_enumerate_impl.py: --config %s has no top-level 'consumers' key" % path, file=sys.stderr)
+        print(f"_enumerate_impl.py: --config {path} has no top-level 'consumers' key", file=sys.stderr)
         sys.exit(2)
     for key in ("github_orgs", "known_consumer", "known_non_consumer", "local_clone_roots"):
         if key not in consumers:
-            print("_enumerate_impl.py: --config %s missing required key consumers.%s" % (path, key), file=sys.stderr)
+            print(f"_enumerate_impl.py: --config {path} missing required key consumers.{key}", file=sys.stderr)
             sys.exit(2)
     return consumers
 
@@ -137,7 +137,7 @@ def gh_repo_list(org):
     returned an EMPTY list, silently dropping that repo."""
     try:
         proc = subprocess.run(
-            ["gh", "api", "orgs/%s/repos" % org, "--paginate", "--jq", ".[].name"],
+            ["gh", "api", f"orgs/{org}/repos", "--paginate", "--jq", ".[].name"],
             capture_output=True, text=True, timeout=120,
         )
     except (OSError, subprocess.TimeoutExpired):
@@ -177,7 +177,7 @@ def gh_probe_submodule(org, repo):
 def _gh_probe_path(org, repo, rel):
     try:
         proc = subprocess.run(
-            ["gh", "api", "repos/%s/%s/contents/%s" % (org, repo, rel)],
+            ["gh", "api", f"repos/{org}/{repo}/contents/{rel}"],
             capture_output=True, text=True, timeout=GH_TIMEOUT_S,
         )
     except (OSError, subprocess.TimeoutExpired):
@@ -213,7 +213,7 @@ def source1_github(orgs):
     for org in orgs:
         repos, status = gh_repo_list(org)
         if status != "ok":
-            degraded.append({"org": org, "reason": "repo-list-%s" % status})
+            degraded.append({"org": org, "reason": f"repo-list-{status}"})
             continue
         any_reachable = True
         if not repos:
@@ -227,10 +227,10 @@ def source1_github(orgs):
                 except Exception:
                     is_sub, pstatus = None, "error"
                 if pstatus != "ok":
-                    degraded.append({"org": org, "repo": repo, "reason": "probe-%s" % pstatus})
+                    degraded.append({"org": org, "repo": repo, "reason": f"probe-{pstatus}"})
                     continue
                 if is_sub:
-                    hits["%s/%s" % (org, repo)] = True
+                    hits[f"{org}/{repo}"] = True
     return hits, any_reachable, degraded
 
 
@@ -321,8 +321,8 @@ def _glab_tree_has_gitlink(pid, parent, leaf):
     while True:
         query = "per_page=%d&page=%d" % (GITLAB_PAGE_SIZE, page)
         if parent:
-            query = "path=%s&%s" % (urllib.parse.quote(parent, safe=""), query)
-        tree, status = glab_json(["api", "projects/%s/repository/tree?%s" % (pid, query)])
+            query = "path={}&{}".format(urllib.parse.quote(parent, safe=""), query)
+        tree, status = glab_json(["api", f"projects/{pid}/repository/tree?{query}"])
         if status == "http_404":
             # page 1: no such directory (normal negative); later page: no more pages
             return False, "ok"
@@ -368,7 +368,7 @@ def source2_gitlab(orgs):
             any_reachable = True  # a genuinely-absent group is a normal negative
             continue
         if status != "ok":
-            degraded.append({"org": org, "reason": "group-list-%s" % status})
+            degraded.append({"org": org, "reason": f"group-list-{status}"})
             continue
         any_reachable = True
         if not projects:
@@ -394,7 +394,7 @@ def source2_gitlab(orgs):
                 parent, _, leaf = rel.rpartition("/")
                 found, tree_status = _glab_tree_has_gitlink(pid, parent, leaf)
                 if tree_status != "ok":
-                    repo_degraded.append({"org": org, "repo": path_with_ns, "reason": "tree-%s" % tree_status})
+                    repo_degraded.append({"org": org, "repo": path_with_ns, "reason": f"tree-{tree_status}"})
                     continue
                 if found:
                     hits[path_with_ns] = True
@@ -462,7 +462,7 @@ def _local_project_id(path):
     m = REMOTE_URL_RE.match(url)
     if not m:
         return None
-    return "%s/%s" % (m.group(1), m.group(2))
+    return f"{m.group(1)}/{m.group(2)}"
 
 
 def _classify_local(path):
@@ -471,7 +471,7 @@ def _classify_local(path):
         return "submodule"
     claude_md = None
     for candidate in ("CLAUDE.md",):
-        p = "%s/%s" % (path, candidate)
+        p = f"{path}/{candidate}"
         try:
             with open(p, "r", encoding="utf-8", errors="replace") as fh:
                 claude_md = fh.read()
@@ -553,10 +553,10 @@ def run_once(cfg):
     known_non_consumer = apply_redirects(cfg["known_non_consumer"], redirects)
     ids = {p["project_id"] for p in projects}
     if known_consumer not in ids:
-        print("_enumerate_impl.py: CA-004 needle failure: known_consumer %s is absent from the enumeration" % known_consumer, file=sys.stderr)
+        print(f"_enumerate_impl.py: CA-004 needle failure: known_consumer {known_consumer} is absent from the enumeration", file=sys.stderr)
         sys.exit(3)
     if known_non_consumer in ids:
-        print("_enumerate_impl.py: CA-004 needle failure: known_non_consumer %s was listed as a consumer" % known_non_consumer, file=sys.stderr)
+        print(f"_enumerate_impl.py: CA-004 needle failure: known_non_consumer {known_non_consumer} was listed as a consumer", file=sys.stderr)
         sys.exit(3)
     return doc, degraded
 
@@ -592,7 +592,7 @@ def main():
             file=sys.stderr,
         )
         for d in degraded:
-            print("  degraded: %s" % json.dumps(d, sort_keys=True), file=sys.stderr)
+            print(f"  degraded: {json.dumps(d, sort_keys=True)}", file=sys.stderr)
         sys.exit(5)
 
     sys.exit(0)

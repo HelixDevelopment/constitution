@@ -288,12 +288,12 @@ def _format_resets_at(reset_match):
     the naive string rather than crashing the whole classification."""
     date_s, time_s, sec_s, tz_name = reset_match.groups()
     sec_s = sec_s or "00"
-    naive_iso = "%sT%s:%s" % (date_s, time_s, sec_s)
+    naive_iso = f"{date_s}T{time_s}:{sec_s}"
     if not tz_name or zoneinfo is None:
         return naive_iso
     try:
         dt = datetime.datetime.strptime(
-            "%s %s:%s" % (date_s, time_s, sec_s), "%Y-%m-%d %H:%M:%S"
+            f"{date_s} {time_s}:{sec_s}", "%Y-%m-%d %H:%M:%S"
         )
         dt = dt.replace(tzinfo=zoneinfo.ZoneInfo(tz_name))
         return dt.isoformat()
@@ -372,7 +372,7 @@ def cmd_classify(a):
             file=sys.stderr,
         )
         return EXIT_UNPARSEABLE
-    print("limit_class: classified as %s (resets_at=%s)" % (cls, body["resets_at"]))
+    print("limit_class: classified as {} (resets_at={})".format(cls, body["resets_at"]))
     return EXIT_OK
 
 
@@ -474,7 +474,7 @@ def cmd_place(a):
             fx = json.load(fh)
     except (OSError, ValueError) as exc:
         print(
-            "limit_class place: cannot read/parse --fixture %s: %s" % (a.fixture, exc),
+            f"limit_class place: cannot read/parse --fixture {a.fixture}: {exc}",
             file=sys.stderr,
         )
         return EXIT_USAGE
@@ -483,8 +483,7 @@ def cmd_place(a):
         body = derive_placement(fx)
     except KeyError as exc:
         print(
-            "limit_class place: fixture %s is missing a required field: %s"
-            % (a.fixture, exc),
+            f"limit_class place: fixture {a.fixture} is missing a required field: {exc}",
             file=sys.stderr,
         )
         return EXIT_USAGE
@@ -493,7 +492,7 @@ def cmd_place(a):
 
     if body["refused"]:
         print(
-            "limit_class place: refused -- %s" % body["refusal_reason"],
+            "limit_class place: refused -- {}".format(body["refusal_reason"]),
             file=sys.stderr,
         )
         return EXIT_PLACE_REFUSED
@@ -592,10 +591,10 @@ def run_determinism_check(argv, timeout_s=120):
             with open(out_i, "rb") as fh:
                 hashes.append(hashlib.sha256(fh.read()).hexdigest())
     if hashes[0] != hashes[1]:
-        print("limit_class: nondeterministic: run1=%s run2=%s" % (hashes[0], hashes[1]),
+        print(f"limit_class: nondeterministic: run1={hashes[0]} run2={hashes[1]}",
               file=sys.stderr)
         return 1
-    print("limit_class: deterministic (out_sha256=%s)" % hashes[0])
+    print(f"limit_class: deterministic (out_sha256={hashes[0]})")
     return 0
 
 

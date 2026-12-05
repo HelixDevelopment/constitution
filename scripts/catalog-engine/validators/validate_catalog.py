@@ -29,7 +29,7 @@ _FIX = os.path.join(_ENGINE, "fixtures")
 
 def _check(name, cond):
     status = "PASS" if cond else "FAIL"
-    print("  [%s] %s" % (status, name))
+    print(f"  [{status}] {name}")
     return cond
 
 

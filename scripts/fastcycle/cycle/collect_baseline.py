@@ -256,7 +256,7 @@ def run_freeze(baseline_replay_bin, item_id, repo_root, db_path, out_path):
     commit, tree = doc.get("commit"), doc.get("tree")
     if commit and commit != "UNMEASURED" and (not tree or tree == "UNMEASURED"):
         doc["harness_error"] = True
-        doc["reason"] = "freeze harness error: commit %s resolved but its tree did not" % commit
+        doc["reason"] = f"freeze harness error: commit {commit} resolved but its tree did not"
     else:
         doc["harness_error"] = False
         doc["reason"] = (doc.get("missing_instrument") or "") if commit == "UNMEASURED" else ""
@@ -299,7 +299,7 @@ def open_db_readonly(path):
     if not os.path.isfile(path):
         return None
     try:
-        uri = "file:%s?mode=ro" % path
+        uri = f"file:{path}?mode=ro"
         conn = sqlite3.connect(uri, uri=True)
         conn.execute("SELECT 1").fetchone()
         return conn
@@ -356,7 +356,7 @@ def db_reopened_after_closure_in_window(conn, frm, to):
 def reopen_baseline(db_path, as_of, window_days):
     conn = open_db_readonly(db_path)
     if conn is None:
-        return {"status": "UNMEASURED", "reason": "tracker DB unreadable at %s" % db_path}
+        return {"status": "UNMEASURED", "reason": f"tracker DB unreadable at {db_path}"}
     to_date = datetime.date.fromisoformat(as_of)
     frm_date = to_date - datetime.timedelta(days=window_days)
     frm, to = frm_date.isoformat(), to_date.isoformat()
@@ -375,7 +375,7 @@ def reopen_baseline(db_path, as_of, window_days):
         n_reopened = matched_by_type.get(itype, 0)
         if n_closed == 0:
             rate = "UNMEASURED"
-            reason = "zero closures of type %s in the window -- no denominator" % itype
+            reason = f"zero closures of type {itype} in the window -- no denominator"
         else:
             rate = round(n_reopened / n_closed, 6)
             reason = None
@@ -403,9 +403,9 @@ def load_fresh_execution(path):
         with open(path, "rb") as fh:
             doc = json.loads(fh.read().decode("utf-8"))
     except (OSError, ValueError, RecursionError) as e:   # ValueError covers JSONDecodeError + UnicodeDecodeError
-        return None, "%s: %s" % (type(e).__name__, str(e)[:200])
+        return None, f"{type(e).__name__}: {str(e)[:200]}"
     if not isinstance(doc, dict):
-        return None, "the document is a JSON %s, not an object" % type(doc).__name__
+        return None, f"the document is a JSON {type(doc).__name__}, not an object"
     return doc, None
 
 
@@ -479,7 +479,7 @@ def protocol_assessment(a, items, eligible_ids, per_item_replay, overall_measure
     for iid in eligible_ids:
         r = replayed.get(iid)
         if r is None:
-            short.append("%s (not replayed)" % iid)
+            short.append(f"{iid} (not replayed)")
             continue
         m = r.get("measured_runs", {})
         if m.get("cold", 0) < REPLAY_FULL_RUNS or m.get("warm", 0) < REPLAY_FULL_RUNS:
@@ -539,15 +539,15 @@ def main(argv):
     # --fresh-execution-json path that does not exist used to be recorded silently
     # as NOT_YET_RECORDED, hiding a typo'd path behind an honest-looking status.
     if a.fresh_execution_json and not os.path.isfile(a.fresh_execution_json):
-        print("collect_baseline: --fresh-execution-json file not found: %s" % a.fresh_execution_json,
+        print(f"collect_baseline: --fresh-execution-json file not found: {a.fresh_execution_json}",
               file=sys.stderr)
         return 2
     fresh_doc = None
     if a.fresh_execution_json:
         fresh_doc, ferr = load_fresh_execution(a.fresh_execution_json)
         if ferr:
-            print("collect_baseline: --fresh-execution-json %s is not a valid JSON object (%s) -- refused before "
-                  "any work" % (a.fresh_execution_json, ferr), file=sys.stderr)
+            print(f"collect_baseline: --fresh-execution-json {a.fresh_execution_json} is not a valid JSON object ({ferr}) -- refused before "
+                  "any work", file=sys.stderr)
             return 2
 
     repo_root = os.path.abspath(a.repo_root)
@@ -568,8 +568,8 @@ def main(argv):
               if not isinstance(it, dict) or not safe_item_id(it.get("item_id"))]
     if unsafe:
         print("collect_baseline: BLIND: the sample holds item id(s) that are not safe to use as output file "
-              "names (a path separator, '..', NUL or whitespace): %r -- refusing before anything is written "
-              "for them" % (unsafe,), file=sys.stderr)
+              f"names (a path separator, '..', NUL or whitespace): {unsafe!r} -- refusing before anything is written "
+              "for them", file=sys.stderr)
         return 4
     if sample.get("state") != "OK" or not items:
         # Recorded in the doc (sample.state) and said aloud: a baseline over zero
@@ -584,7 +584,7 @@ def main(argv):
     harness_errors = []
     for it in items:
         iid = it["item_id"]
-        fpath = os.path.join(freeze_dir, "%s.json" % iid)
+        fpath = os.path.join(freeze_dir, f"{iid}.json")
         freezes[iid] = run_freeze(baseline_replay_bin, iid, repo_root, db_path, fpath)
         if freezes[iid].get("harness_error"):
             harness_errors.append({"item_id": iid, "stage": "freeze", "reason": freezes[iid]["reason"]})
@@ -598,7 +598,7 @@ def main(argv):
         sample_ids = {it["item_id"] for it in items}
         unknown = [i for i in replay_ids if i not in sample_ids]
         if unknown:
-            print("collect_baseline: --replay-item-ids names id(s) not in this sample: %s" % ",".join(unknown),
+            print("collect_baseline: --replay-item-ids names id(s) not in this sample: {}".format(",".join(unknown)),
                   file=sys.stderr)
             return 2
     else:
@@ -614,8 +614,8 @@ def main(argv):
         if iid not in replay_ids:
             per_item_replay.append({"item_id": iid, "type": itype, "replayed": False,
                                      "reason": "not in the reduced-scope replay subset for this run "
-                                               "(excluded_from_duration=%r, or not selected by "
-                                               "--replay-item-ids)" % it.get("excluded_from_duration", False)})
+                                               "(excluded_from_duration={!r}, or not selected by "
+                                               "--replay-item-ids)".format(it.get("excluded_from_duration", False))})
             continue
         fz = freezes.get(iid, {})
         commit, tree = fz.get("commit"), fz.get("tree")
@@ -631,7 +631,7 @@ def main(argv):
             per_item_replay.append({"item_id": iid, "type": itype, "replayed": False,
                                      "reason": "freeze UNMEASURED, no resolvable commit to replay"})
             continue
-        rpath = os.path.join(replay_dir, "%s.json" % iid)
+        rpath = os.path.join(replay_dir, f"{iid}.json")
         rdoc = run_replay(baseline_replay_bin, commit, tree, a.gate_cmd, a.cold_runs, a.warm_runs,
                            repo_root, a.worktree_root, a.timeout_s, rpath, a.min_free_kb,
                            a.min_free_kb_objects)
@@ -679,13 +679,13 @@ def main(argv):
         for phase in ("cold", "warm"):
             vals = pool[phase]
             overall_pool[phase].extend(vals)
-            entry[phase] = {"median_ms": int(round(statistics.median(vals))) if vals else "UNMEASURED",
+            entry[phase] = {"median_ms": round(statistics.median(vals)) if vals else "UNMEASURED",
                              "n_runs": len(vals), "n_excluded_non_pass": pool["excluded"][phase]}
         per_type_medians[itype] = entry
     overall_medians = {}
     for phase in ("cold", "warm"):
         vals = overall_pool[phase]
-        overall_medians[phase] = {"median_ms": int(round(statistics.median(vals))) if vals else "UNMEASURED",
+        overall_medians[phase] = {"median_ms": round(statistics.median(vals)) if vals else "UNMEASURED",
                                    "n_runs": len(vals)}
 
     reopen = reopen_baseline(db_path, a.as_of, a.window_days)
@@ -748,10 +748,10 @@ def main(argv):
     # A run in which any item could not be measured because the HARNESS failed is
     # BLIND (exit 4, C-001), even though the baseline doc is written as evidence.
     if unmeasured_rc is not None:
-        print("collect_baseline: %s" % full_protocol_note, file=sys.stderr)
+        print(f"collect_baseline: {full_protocol_note}", file=sys.stderr)
     if harness_errors:
         print("collect_baseline: BLIND: %d harness error(s): %s" % (
-            len(harness_errors), "; ".join("%s %s" % (h["item_id"], h["stage"]) for h in harness_errors)),
+            len(harness_errors), "; ".join("{} {}".format(h["item_id"], h["stage"]) for h in harness_errors)),
             file=sys.stderr)
         return 4
     if unmeasured_rc is not None:

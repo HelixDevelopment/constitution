@@ -243,8 +243,7 @@ def main(argv):
         with open(input_path, "r", encoding="utf-8") as fh:
             rec = json.load(fh)
     except (OSError, json.JSONDecodeError, UnicodeDecodeError, ValueError, RecursionError) as exc:
-        sys.stderr.write("build_deploy_qa_events: cannot read/parse %s: %s: %s\n"
-                         % (input_path, type(exc).__name__, str(exc)[:200]))
+        sys.stderr.write(f"build_deploy_qa_events: cannot read/parse {input_path}: {type(exc).__name__}: {str(exc)[:200]}\n")
         print("REFUSE build_id=UNKNOWN verdict_INVALID=")
         return 1
 
@@ -264,7 +263,7 @@ def main(argv):
     except (ValueError, RecursionError) as exc:
         # a parsed value that cannot be shown (e.g. nesting deep enough to exhaust the recursion
         # limit while it is escaped): still one REFUSE line, never a traceback
-        sys.stderr.write("build_deploy_qa_events: cannot evaluate %s: %s\n" % (input_path, type(exc).__name__))
+        sys.stderr.write(f"build_deploy_qa_events: cannot evaluate {input_path}: {type(exc).__name__}\n")
         print("REFUSE build_id=UNKNOWN verdict_INVALID=")
         return 1
 

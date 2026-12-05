@@ -165,7 +165,7 @@ def gen_line(i, x, py):
             if rm and kind == '&&':
                 end = o + 4 + rm.end()
                 tail = x[end:]
-                if tail.startswith(' ||') or tail.startswith(';') or tail.startswith(' &&') or tail == '':
+                if tail.startswith((' ||', ';', ' &&')) or tail == '':
                     sub('ANDOR', o, end, '')
         # NEG
         for m in re.finditer(r'(?:^|\s)(?:el)?if (! )', x):
@@ -191,7 +191,7 @@ def gen_line(i, x, py):
                 sub('NORM', m.start(), close + 1, x[m.end():close])  # that one normalize call dropped
         for m in re.finditer(r'\.(casefold|lower|upper)\(\)', x):
             for rep in {'casefold': ['lower'], 'lower': ['casefold'], 'upper': ['casefold']}[m.group(1)]:
-                sub('NORM', m.start(), m.end(), '.%s()' % rep)
+                sub('NORM', m.start(), m.end(), f'.{rep}()')
             if m.group(1) == 'casefold':
                 o = match_paren_back(x, m.start() - 1)
                 if o is not None:
@@ -201,9 +201,8 @@ def gen_line(i, x, py):
                     op = x[st:m.start()]
                     for k in CF_CLASSES:
                         ln, cat, word = k.split('/')
-                        rep = ('"".join(c.lower() if (len(c.casefold())==%s and unicodedata.category(c)=="%s" and '
-                               '(unicodedata.name(c,"?")+" ").split()[0]=="%s") else c.casefold() for c in %s)'
-                               % (ln, cat, word, op))
+                        rep = (f'"".join(c.lower() if (len(c.casefold())=={ln} and unicodedata.category(c)=="{cat}" and '
+                               f'(unicodedata.name(c,"?")+" ").split()[0]=="{word}") else c.casefold() for c in {op})')
                         sub('NORMCLS', st, m.end(), rep)
         for m in re.finditer(r'(?<![\w.])[fe]\(', x):  # round 14: e (the case-preserving skeleton) like f
             close = match_paren(x, m.end() - 1)
@@ -263,8 +262,8 @@ def build(gate):
                 continue
             seen.add((i, after))
             k = (kind, after); occ[k] = occ.get(k, 0) + 1
-            h = hashlib.sha1(('%s\0%s\0%s' % (before, kind, after)).encode('utf-8')).hexdigest()[:10]
-            name = 'gen-%s-%s' % (kind.lower(), h)
+            h = hashlib.sha1((f'{before}\0{kind}\0{after}').encode()).hexdigest()[:10]
+            name = f'gen-{kind.lower()}-{h}'
             mut = lines[:i] + [after] + lines[i + 1:]
             rows.append((name, i + 1, kind, before, after, '\n'.join(mut)))
     return rows

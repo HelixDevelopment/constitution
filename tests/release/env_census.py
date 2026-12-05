@@ -143,10 +143,10 @@ def check(log, a):
             continue
         checked += 1
         if r["fd9"]:
-            findings.append("%s: file descriptor 9 (the state pipe of rc_env_clean) is open" % r["cmd"])
+            findings.append("{}: file descriptor 9 (the state pipe of rc_env_clean) is open".format(r["cmd"]))
         for fd in r["fds"]:
             if fd not in opts["--allow-fd"]:
-                findings.append("%s: file descriptor %s is inherited (not close-on-exec)" % (r["cmd"], fd))
+                findings.append("{}: file descriptor {} is inherited (not close-on-exec)".format(r["cmd"], fd))
         for e in r["env"]:
             name, eq, val = e.partition("=")
             if not eq:
@@ -155,10 +155,10 @@ def check(log, a):
             ok_name = name in allow or name in extra.get(r["cmd"], ())
             has_marker = any(m in e for m in opts["--marker"])
             if not ok_name:
-                findings.append("%s: %r is not on the allow-list%s" % (r["cmd"], name[:60],
+                findings.append("{}: {!r} is not on the allow-list{}".format(r["cmd"], name[:60],
                                                                          " (and holds a marker)" if has_marker else ""))
             elif has_marker and name not in extra.get(r["cmd"], ()):
-                findings.append("%s: %r holds a marker" % (r["cmd"], name[:60]))
+                findings.append("{}: {!r} holds a marker".format(r["cmd"], name[:60]))
     for f in findings:
         print("FINDING " + f)
     print("ENVCENSUS records=%d checked=%d findings=%d" % (len(recs), checked, len(findings)))
@@ -282,7 +282,7 @@ def classes(lib):
         print("BLIND: the value check _rc_env_shape_ok of %s did not run (rc %d)" % (lib, r.returncode))
         return 2
     bad, i = 0, 0
-    print("CLASSES ssh=%s sendenv=%s" % (sshs, " ".join(send) if send else "-"))
+    print("CLASSES ssh={} sendenv={}".format(sshs, " ".join(send) if send else "-"))
     for n, k in zip(names, rows):
         w = 1 + len(BAD) + k
         row = res[i:i + w]
@@ -296,7 +296,7 @@ def classes(lib):
         verdict = "ok" if (good_ok and drops and shape_ok) else "FINDING"
         bad += verdict != "ok"
         print("CLASS %-25s class=%-11s ssh_sendenv=%-3s good=%s %s shape=%s %s" % (
-            n, GOOD[n][0], sent, row[0], " ".join("%s=%s" % (b[0], x) for b, x in zip(BAD, common)),
+            n, GOOD[n][0], sent, row[0], " ".join(f"{b[0]}={x}" for b, x in zip(BAD, common)),
             ",".join(shape) if shape else "n/a", verdict))
     if res[-1] != "D":
         print("FINDING: a name that is not on the list is passed on by _rc_env_shape_ok (not fail closed)")

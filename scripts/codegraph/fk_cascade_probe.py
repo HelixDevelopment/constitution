@@ -66,12 +66,12 @@ import sys
 import tempfile
 import time
 
-TABLE_RE = re.compile(r"CREATE TABLE IF NOT EXISTS\s+(\w+)\s*\((.*?)\n\);", re.S)
-FK_RE = re.compile(r"FOREIGN KEY\s*\(\s*(\w+)\s*\)\s*REFERENCES\s+nodes\s*\(\s*id\s*\)", re.I)
+TABLE_RE = re.compile(r"CREATE TABLE IF NOT EXISTS\s+(\w+)\s*\((.*?)\n\);", re.DOTALL)
+FK_RE = re.compile(r"FOREIGN KEY\s*\(\s*(\w+)\s*\)\s*REFERENCES\s+nodes\s*\(\s*id\s*\)", re.IGNORECASE)
 IDX_RE = re.compile(
-    r"CREATE\s+(UNIQUE\s+)?INDEX\s+IF NOT EXISTS\s+(\w+)\s+ON\s+(\w+)\s*\(([^)]*)\)", re.I
+    r"CREATE\s+(UNIQUE\s+)?INDEX\s+IF NOT EXISTS\s+(\w+)\s+ON\s+(\w+)\s*\(([^)]*)\)", re.IGNORECASE
 )
-LIST_RE = re.compile(r"static\s+(BULK_[A-Z_]+_NAMES)\s*=\s*\[(.*?)\];", re.S)
+LIST_RE = re.compile(r"static\s+(BULK_[A-Z_]+_NAMES)\s*=\s*\[(.*?)\];", re.DOTALL)
 
 
 class CannotEvaluate(Exception):
@@ -199,7 +199,7 @@ def measured_layer(work_dir, schema, idxs, fks, windows, static, args):
     c = build_db(db_path, schema, idxs, args)
     c.close()
     ddl = {}
-    for m in re.finditer(r"CREATE\s+(?:UNIQUE\s+)?INDEX\s+IF NOT EXISTS\s+(\w+)\b[^;]*;", schema, re.I):
+    for m in re.finditer(r"CREATE\s+(?:UNIQUE\s+)?INDEX\s+IF NOT EXISTS\s+(\w+)\b[^;]*;", schema, re.IGNORECASE):
         ddl[m.group(1)] = m.group(0)
     res = {}
     repl = ("insert or replace into nodes(id,kind,name,qualified_name,file_path,language,start_line,end_line,"

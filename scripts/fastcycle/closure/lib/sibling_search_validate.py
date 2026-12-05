@@ -104,19 +104,18 @@ def main(argv):
         with open(path, "r", encoding="utf-8") as handle:
             raw = handle.read()
     except OSError as exc:
-        print("BLIND: cannot read artefact file: %s (%s)" % (path, exc))
+        print(f"BLIND: cannot read artefact file: {path} ({exc})")
         return 4
 
     try:
         doc = json.loads(raw)
     except json.JSONDecodeError as exc:
-        print("BLIND: artefact file is not valid JSON: %s (%s)" % (path, exc))
+        print(f"BLIND: artefact file is not valid JSON: {path} ({exc})")
         return 4
 
     if not isinstance(doc, dict):
         print(
-            "FINDING: artefact root is not a JSON object (got %s)"
-            % type(doc).__name__
+            f"FINDING: artefact root is not a JSON object (got {type(doc).__name__})"
         )
         return 1
 

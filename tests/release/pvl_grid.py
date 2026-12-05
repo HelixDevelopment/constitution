@@ -39,11 +39,11 @@ def f_ok(field, v, cid=None):
     kw = {field: v}
     if field == "job":  # the checks of a job case name the job's first script
         kw["checks"] = re.search(r"tests/[a-z]+\.(?:sh|py)", v).group(0) + " pass=1"
-    ok(cid or "%s:ok:%s" % (field, v), F.line(**kw))
+    ok(cid or f"{field}:ok:{v}", F.line(**kw))
 
 
 def f_rej(field, v, cid=None):
-    rej(cid or "%s:rej:%s" % (field, ascii(v)[1:-1][:60]), F.line(**{field: v}), "field '%s'" % field)
+    rej(cid or f"{field}:rej:{ascii(v)[1:-1][:60]}", F.line(**{field: v}), f"field '{field}'")
 
 
 # ---- job
@@ -62,7 +62,7 @@ for v in ["", "TBD", "TO DO", "none yet", "pending scheduling", "re-run bash tes
           "bash tests/t.sh nodigit", "go test ./...", "make -", "git -x", "bash ../x.sh", "bash /etc/passwd",
           "bash tests/esc.sh", "bash tests/t.sh  --fast", "bash tests/t.sh;python3 tests/p.py", "bash tests/t.sh;",
           "NOPE=1 bash tests/t.sh", "MODE=off bash tests/t.sh", "bash tests/t.sh x/y", "bash tests/t.sh (nightly)",
-          "ｂash tests/t.sh", "bash tests/t.sh​", "bash tests/t.sh --out=nowhere/x", "bash ./tests/t.sh",
+          "ｂash tests/t.sh", "bash tests/t.sh\u200b", "bash tests/t.sh --out=nowhere/x", "bash ./tests/t.sh",
           "bash tests/./t.sh", "bash tests//t.sh", "JOB-42", "JOB-42 nightly", "CON-778", "CON-779", "CON-999",
           "CON-774", "bash", "python3 -I", "bash tests/t.sh 01", "bash tests/t.sh -K",
           "BASH tests/t.sh", "bash\ttests/t.sh", " bash tests/t.sh", "bash tests/t.sh ", "bash tests/t.sh --fast=",
@@ -164,7 +164,7 @@ def main(argv):
     try:
         m = load(checker)
     except Exception as exc:  # noqa: BLE001
-        print("GRID-BLIND cannot load the checker: %s" % exc)
+        print(f"GRID-BLIND cannot load the checker: {exc}")
         return 2
     os.makedirs(work, exist_ok=True)
     fx = F.make_root(work)
@@ -177,21 +177,21 @@ def main(argv):
         refused += got is not None
         good = (got is None) if want == "OK" else (got is not None and why in got)
         if good:
-            print("GRID-PASS %s" % cid)
+            print(f"GRID-PASS {cid}")
         else:
             mism += 1
-            print("GRID-FAIL %s: want %s%s, got %s" % (cid, want, " (%s)" % why if why else "", got))
+            print("GRID-FAIL {}: want {}{}, got {}".format(cid, want, f" ({why})" if why else "", got))
     for cid, ln, want, why in NOREG:
         nctx = m.Context(fx["root"], fx["items"], fx["item_id"], fx["created"], fx["today"], fx["window"], None)
         got = m.check_line(ln, nctx)
         good = (got is None) if want == "OK" else (got is not None and why in got)
-        print("GRID-%s %s%s" % ("PASS" if good else "FAIL", cid, "" if good else ": got %s" % got))
+        print("GRID-{} {}{}".format("PASS" if good else "FAIL", cid, "" if good else f": got {got}"))
         mism += not good
     om = 0
     for cid, ln, _, _ in CASES:
         if pvl_oracle.accepts(ln, fx) != (api[cid] is None):
             om += 1
-            print("ORACLE-FAIL %s: oracle %s, checker %s" % (cid, pvl_oracle.accepts(ln, fx), api[cid]))
+            print(f"ORACLE-FAIL {cid}: oracle {pvl_oracle.accepts(ln, fx)}, checker {api[cid]}")
     # the command line: one item per case, beside the fixture items
     db = os.path.join(work, "grid.db")
     if os.path.exists(db):
@@ -200,26 +200,26 @@ def main(argv):
     con.execute("create table items (atm_id text primary key, status text, body_md text, created_at text)")
     for k, st in fx["items"].items():
         if k != fx["item_id"]:
-            con.execute("insert into items values (?, ?, ?, ?)", (k, st, "## [%s] fixture" % k, "2026-11-01T00:00:00Z"))
+            con.execute("insert into items values (?, ?, ?, ?)", (k, st, f"## [{k}] fixture", "2026-11-01T00:00:00Z"))
     ids = {}
     for n, (cid, ln, _, _) in enumerate(CASES):
         aid = "GRD-%d" % (n + 1)
         ids[aid] = cid
         con.execute("insert into items values (?, ?, ?, ?)",
-                    (aid, "Ready for testing", "## [%s] case\n\n%s\n" % (aid, ln), "2026-11-01T09:30:00Z"))
+                    (aid, "Ready for testing", f"## [{aid}] case\n\n{ln}\n", "2026-11-01T09:30:00Z"))
     con.commit()
     con.close()
     p = subprocess.run([sys.executable, "-I", os.path.abspath(checker), "--root", fx["root"], "--today", "2026-11-16", db],
                        capture_output=True, text=True, cwd=work)
-    if not re.search(r"^CHECKED items=\d+ ", p.stdout, re.M):
+    if not re.search(r"^CHECKED items=\d+ ", p.stdout, re.MULTILINE):
         print("GRID-BLIND the command line run gave no CHECKED line (rc %d): %s" % (p.returncode, p.stdout[-300:]))
         return 2
-    failed = set(re.findall(r"^FAIL (GRD-\d+) ", p.stdout, re.M))
+    failed = set(re.findall(r"^FAIL (GRD-\d+) ", p.stdout, re.MULTILINE))
     cm = 0
     for aid, cid in ids.items():
         if (aid in failed) != (api[cid] is not None):
             cm += 1
-            print("CLI-FAIL %s (%s): command line %s, check_line %s" % (aid, cid, aid in failed, api[cid]))
+            print(f"CLI-FAIL {aid} ({cid}): command line {aid in failed}, check_line {api[cid]}")
     n_all = len(CASES) + len(NOREG)
     print("GRID cases=%d refused=%d accepted=%d mismatches=%d cli_mismatches=%d oracle_mismatches=%d" % (
         n_all, refused + 1, n_all - refused - 1, mism, cm, om))

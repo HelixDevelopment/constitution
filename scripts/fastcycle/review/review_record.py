@@ -425,7 +425,7 @@ def _write_record(body, out_path):
         data = (_canon(doc) + "\n").encode("utf-8")
     # guard: G-W-ENCODE
     except (UnicodeEncodeError, ValueError) as exc:
-        print("review_record: body not encodable: %s" % exc, file=sys.stderr)
+        print(f"review_record: body not encodable: {exc}", file=sys.stderr)
         return 2
     # not-a-guard: dirname(abspath(..)) is never empty; the fallback cannot change a result
     out_dir = os.path.dirname(os.path.abspath(out_path)) or "."
@@ -443,7 +443,7 @@ def _write_record(body, out_path):
             raise
     # guard: G-W-WRITE
     except OSError as exc:
-        print("review_record: cannot write --out: %s" % exc, file=sys.stderr)
+        print(f"review_record: cannot write --out: {exc}", file=sys.stderr)
         return 2
     return 0
 
@@ -461,7 +461,7 @@ def _strict_object(pairs):
     for key, value in pairs:
         # guard: G-J-DUPKEY
         if key in obj:
-            raise _DuplicateKeyError("duplicate JSON key %r" % (key,))
+            raise _DuplicateKeyError(f"duplicate JSON key {key!r}")
         obj[key] = value
     return obj
 
@@ -482,7 +482,7 @@ def _load_json(path, label):
             return json.load(fh, object_pairs_hook=_strict_object), None
     # guard: G-J-LOAD
     except (OSError, ValueError) as exc:
-        return None, "%s: cannot read/parse %s: %s" % (label, path, exc)
+        return None, f"{label}: cannot read/parse {path}: {exc}"
 
 
 def _parse_optional_json(text, name):
@@ -494,7 +494,7 @@ def _parse_optional_json(text, name):
         return json.loads(text)
     # guard: G-PJ-BAD
     except json.JSONDecodeError as exc:
-        print("review_record: bad JSON for %s: %s" % (name, exc), file=sys.stderr)
+        print(f"review_record: bad JSON for {name}: {exc}", file=sys.stderr)
         return _BAD
 
 
@@ -599,8 +599,7 @@ def _validated_finding_layer(finding, label):
     if isinstance(value, str) and value in FINDING_LAYERS:
         return value, None
     return None, (
-        "%s: 'finding_layer' must be one of %s, or absent/null, got %r"
-        % (label, ", ".join(FINDING_LAYERS), value)
+        "{}: 'finding_layer' must be one of {}, or absent/null, got {!r}".format(label, ", ".join(FINDING_LAYERS), value)
     )
 
 
@@ -614,7 +613,7 @@ def _derive_item_id(batch):
         return "UNKNOWN"
     prefix = "logic_group:"
     # not-a-guard: item_id is informational: no exit code or gate decision reads it
-    return related[len(prefix):] if related.startswith(prefix) else related
+    return related.removeprefix(prefix)
 
 
 def _extract_slice_lines(batch):
@@ -639,7 +638,7 @@ def _archive_evidence(src_path, records_root, suffix):
     content never writes a duplicate. Raises OSError on failure; callers
     turn that into exit 2."""
     sha = _sha256_file(src_path)
-    name = "%s%s" % (sha, suffix)
+    name = f"{sha}{suffix}"
     path = os.path.join(records_root, name)
     # guard: G-AR-NEW
     if not os.path.isfile(path):
@@ -693,12 +692,12 @@ def _subid_ranges(files=_SUBID_FILES, nsswitch=_NSSWITCH):
         ns_lines = []
     # guard: G-SUB-NSS-READABLE
     except (OSError, ValueError) as exc:
-        return None, "cannot read %s: %s" % (nsswitch, exc)
+        return None, f"cannot read {nsswitch}: {exc}"
     for raw in ns_lines:
         fields = raw.split("#", 1)[0].split()
         # guard: G-SUB-NSS-FILES-ONLY
         if fields and fields[0] == "subid:" and any(src != "files" for src in fields[1:]):
-            return None, "%s resolves subordinate ids through %s, which this check cannot read" % (
+            return None, "{} resolves subordinate ids through {}, which this check cannot read".format(
                 nsswitch, " ".join(fields[1:]))
     ranges = []
     for path in files:
@@ -710,7 +709,7 @@ def _subid_ranges(files=_SUBID_FILES, nsswitch=_NSSWITCH):
             continue
         # guard: G-SUB-FILE-READABLE
         except (OSError, ValueError) as exc:
-            return None, "cannot read %s: %s" % (path, exc)
+            return None, f"cannot read {path}: {exc}"
         for raw in text.splitlines():
             line = raw.strip()
             # guard: G-SUB-SKIP-BLANK
@@ -719,7 +718,7 @@ def _subid_ranges(files=_SUBID_FILES, nsswitch=_NSSWITCH):
             parts = line.split(":")
             # guard: G-SUB-LINE-WELLFORMED
             if len(parts) != 3 or not parts[1].isdigit() or not parts[2].isdigit():
-                return None, "malformed subordinate-id line in %s: %r" % (path, raw)
+                return None, f"malformed subordinate-id line in {path}: {raw!r}"
             ranges.append((int(parts[1]), int(parts[2])))
     return ranges, None
 
@@ -810,7 +809,7 @@ def _resolution_chain(path):
             hops += 1
             # guard: G-T-LINK-LOOP
             if hops > 40:
-                raise OSError("too many levels of symbolic links: %s" % path)
+                raise OSError(f"too many levels of symbolic links: {path}")
             target = os.readlink(child)
             # guard: G-T-ABS-TARGET
             if target.startswith("/"):
@@ -819,7 +818,7 @@ def _resolution_chain(path):
             continue
         # guard: G-T-CHAIN-DIR
         if not stat.S_ISDIR(st.st_mode) and pending:
-            raise OSError("not a directory: %s" % child)
+            raise OSError(f"not a directory: {child}")
         # guard: G-T-DIR-DESCEND
         if stat.S_ISDIR(st.st_mode):
             cur = child
@@ -829,7 +828,7 @@ def _resolution_chain(path):
         if not pending:
             # guard: G-T-LEAF-TYPE
             if not (stat.S_ISREG(st.st_mode) or stat.S_ISDIR(st.st_mode)):
-                raise OSError("not a regular file or directory: %s" % path)
+                raise OSError(f"not a regular file or directory: {path}")
             return child, st, dirs, edges
     return cur, leaf_st, dirs, edges
 
@@ -851,22 +850,22 @@ def _owner_only_error(chain, owner_uid):
         return "%s is owned by uid %d, not the declared evidence owner %d" % (leaf, leaf_st.st_uid, owner_uid)
     # guard: G-T-LEAF-NO-FOREIGN-WRITE
     if leaf_st.st_mode & _FOREIGN_WRITE:
-        return "%s is group- or other-writable" % leaf
+        return f"{leaf} is group- or other-writable"
     # guard: G-T-LEAF-NO-ACL
     if _has_acl(leaf):
-        return "%s carries a POSIX ACL" % leaf
+        return f"{leaf} carries a POSIX ACL"
     for dpath, dst in sorted(dirs.items()):
         # guard: G-T-DIR-OWNED
         if dst.st_uid not in (owner_uid, 0):
             return "directory %s is owned by uid %d, neither the evidence owner nor root" % (dpath, dst.st_uid)
         # guard: G-T-DIR-NO-ACL
         if _has_acl(dpath):
-            return "directory %s carries a POSIX ACL" % dpath
+            return f"directory {dpath} carries a POSIX ACL"
     for dpath, child_st in edges:
         dst = dirs[dpath]
         # guard: G-T-DIR-FOREIGN-WRITE
         if dst.st_mode & _FOREIGN_WRITE and not (dst.st_mode & stat.S_ISVTX and child_st.st_uid in (owner_uid, 0)):
-            return "directory %s is writable by others and does not protect its entry" % dpath
+            return f"directory {dpath} is writable by others and does not protect its entry"
     return None
 
 
@@ -941,7 +940,7 @@ def _path_tier(paths, producer_uid, owner_uid, runner_uid=None, ranges=None, get
             chain = _resolution_chain(path)
         # guard: G-T-CHAIN-RESOLVES
         except OSError as exc:
-            return "instance", "%s does not resolve: %s" % (path, exc)
+            return "instance", f"{path} does not resolve: {exc}"
         reason = _owner_only_error(chain, owner_uid)
         # guard: G-T-PATH-OWNER-ONLY
         if reason:
@@ -963,7 +962,7 @@ def _store_tier(records_dir, ledger_path, producer_uid, owner_uid, runner_uid=No
         paths.extend(os.path.join(dirpath, n) for n in sorted(dirnames) + sorted(filenames))
     # guard: G-T-STORE-LISTED
     if walk_errors:
-        return "instance", "cannot list %s: %s" % (getattr(walk_errors[0], "filename", records_dir), walk_errors[0])
+        return "instance", "cannot list {}: {}".format(getattr(walk_errors[0], "filename", records_dir), walk_errors[0])
     return _path_tier(paths, producer_uid, owner_uid, runner_uid, ranges, getpw)
 
 
@@ -995,7 +994,7 @@ def _validated_reviewer(verdict_doc):
         val = rv.get(key)
         # guard: G-RV-FIELDS
         if not isinstance(val, str) or not val.strip():
-            return None, "--verdict-file 'reviewer.%s' must be a non-empty string, got %r" % (key, val)
+            return None, f"--verdict-file 'reviewer.{key}' must be a non-empty string, got {val!r}"
     return {"dispatch_id": rv["dispatch_id"].strip(), "model": rv["model"].strip(),
             "effort": rv["effort"].strip()}, None
 
@@ -1012,28 +1011,28 @@ def _validated_binding(doc):
     missing = [k for k in BINDING_FIELDS if k not in doc]
     # guard: G-BD-PRESENT
     if missing:
-        return None, "review binding missing field(s): %s" % ", ".join(missing)
+        return None, "review binding missing field(s): {}".format(", ".join(missing))
     bid = doc.get("batch_id")
     # guard: G-BD-BATCH-SHAPE
     if not isinstance(bid, str) or not bid.strip() or bid != bid.strip():
-        return None, "review binding batch_id must be a non-empty, unpadded string, got %r" % (bid,)
+        return None, f"review binding batch_id must be a non-empty, unpadded string, got {bid!r}"
     cids = doc.get("change_ids")
     # guard: G-BD-CHANGES-SHAPE
     if (not isinstance(cids, list) or not cids
             or any(not isinstance(c, str) or not c.strip() or c != c.strip() for c in cids)):
-        return None, "review binding change_ids must be a non-empty list of non-empty strings, got %r" % (cids,)
+        return None, f"review binding change_ids must be a non-empty list of non-empty strings, got {cids!r}"
     # guard: G-BD-CHANGES-DISTINCT
     if len(set(cids)) != len(cids):
-        return None, "review binding change_ids lists a change twice: %r" % (cids,)
+        return None, f"review binding change_ids lists a change twice: {cids!r}"
     rnd = doc.get("round")
     # guard: G-BD-ROUND
     if not isinstance(rnd, int) or isinstance(rnd, bool) or rnd < 1:
-        return None, "review binding round must be an integer >= 1, got %r" % (rnd,)
+        return None, f"review binding round must be an integer >= 1, got {rnd!r}"
     for key in ("review_base", "review_head"):
         val = doc.get(key)
         # guard: G-BD-COMMIT-SHAPE
         if not isinstance(val, str) or not _COMMIT_RE.fullmatch(val):
-            return None, "review binding %s must be a commit id (7-64 lowercase hex), got %r" % (key, val)
+            return None, f"review binding {key} must be a commit id (7-64 lowercase hex), got {val!r}"
     return {"batch_id": bid, "change_ids": sorted(cids), "round": rnd,
             "review_base": doc["review_base"], "review_head": doc["review_head"]}, None
 
@@ -1057,19 +1056,19 @@ def _validated_slice_verdicts(verdict_doc, slice_ids, verdict, raw_findings):
     for sv in svs:
         # guard: G-SV-ENTRY-OBJECT
         if not isinstance(sv, dict):
-            return None, "--verdict-file slice verdict entry must be an object, got %r" % (sv,)
+            return None, f"--verdict-file slice verdict entry must be an object, got {sv!r}"
         sid = sv.get("slice_id")
         sverd = sv.get("verdict")
         # guard: G-SV-KNOWN-SLICE
         if not isinstance(sid, str) or sid not in slice_ids:
-            return None, "--verdict-file slice verdict names unknown slice %r (batch slices: %s)" % (
+            return None, "--verdict-file slice verdict names unknown slice {!r} (batch slices: {})".format(
                 sid, ", ".join(sorted(slice_ids)) or "<none>")
         # guard: G-SV-ONCE
         if sid in seen:
-            return None, "--verdict-file slice %r has more than one slice verdict" % (sid,)
+            return None, f"--verdict-file slice {sid!r} has more than one slice verdict"
         # guard: G-SV-CLOSED-SET
         if sverd not in ("GO", "NO-GO"):
-            return None, "--verdict-file slice %r verdict must be GO or NO-GO, got %r" % (sid, sverd)
+            return None, f"--verdict-file slice {sid!r} verdict must be GO or NO-GO, got {sverd!r}"
         seen[sid] = sverd
     # guard: G-SV-OVERALL-GO
     if verdict == "GO" and any(v == "NO-GO" for v in seen.values()):
@@ -1081,9 +1080,8 @@ def _validated_slice_verdicts(verdict_doc, slice_ids, verdict, raw_findings):
             layer = f.get("finding_layer")
             # guard: G-SV-GO-SLICE-LAYER
             if layer is None or layer == "source-defect":
-                return None, ("--verdict-file slice %r is GO but holds finding %r with finding_layer %r "
-                              "(an absent layer defaults to source-defect, constitution 11.4.235(D))"
-                              % (sid, f.get("id"), layer))
+                return None, ("--verdict-file slice {!r} is GO but holds finding {!r} with finding_layer {!r} "
+                              "(an absent layer defaults to source-defect, constitution 11.4.235(D))".format(sid, f.get("id"), layer))
     return sorted(({"slice_id": k, "verdict": v} for k, v in seen.items()),
                   key=lambda e: e["slice_id"]), None
 
@@ -1097,7 +1095,7 @@ def cmd_record(a):
     err = _round_budget_error(a.round_budget)
     # guard: G-R-BUDGET-RANGE
     if err:
-        print("review_record: %s" % err, file=sys.stderr)
+        print(f"review_record: {err}", file=sys.stderr)
         return 2
     # guard: G-R-BUDGET-DEFAULT
     budget = a.round_budget if a.round_budget is not None else ROUND_BUDGET_DEFAULT
@@ -1118,16 +1116,15 @@ def cmd_record(a):
     effort_capability_gap = (a.effort == "?")
     # guard: G-R-DESIGNATED-TIER
     if a.tier != DESIGNATED_TIER or (not effort_capability_gap and a.effort != DESIGNATED_EFFORT):
-        print("review_record: refused -- tier must equal the designated review tier (%s) and "
-              "effort must equal %s or the honest capability-gap token '?' "
-              "(constitution 11.4.209 as amended 2026-09-26 / 11.4.231(F.2)), got %s/%s"
-              % (DESIGNATED_TIER, DESIGNATED_EFFORT, a.tier, a.effort), file=sys.stderr)
+        print(f"review_record: refused -- tier must equal the designated review tier ({DESIGNATED_TIER}) and "
+              f"effort must equal {DESIGNATED_EFFORT} or the honest capability-gap token '?' "
+              f"(constitution 11.4.209 as amended 2026-09-26 / 11.4.231(F.2)), got {a.tier}/{a.effort}", file=sys.stderr)
         return 1
 
     batch, err = _load_json(a.batch, "--batch")
     # guard: G-R-BATCH-LOAD
     if err:
-        print("review_record: %s" % err, file=sys.stderr)
+        print(f"review_record: {err}", file=sys.stderr)
         return 2
     # guard: G-R-BATCH-OBJECT
     if not isinstance(batch, dict):
@@ -1137,7 +1134,7 @@ def cmd_record(a):
     verdict_doc, err = _load_json(a.verdict_file, "--verdict-file")
     # guard: G-R-VERDICT-LOAD
     if err:
-        print("review_record: %s" % err, file=sys.stderr)
+        print(f"review_record: {err}", file=sys.stderr)
         return 2
     # guard: G-R-VERDICT-OBJECT
     if not isinstance(verdict_doc, dict):
@@ -1156,8 +1153,7 @@ def cmd_record(a):
     # guard: G-R-VERDICT-CLOSED
     if verdict not in ("GO", "NO-GO"):
         print("review_record: --verdict-file must carry a 'verdict' field of 'GO' or 'NO-GO' "
-              "(the reviewer's own conclusion; never derived from findings), got %r"
-              % (verdict,), file=sys.stderr)
+              f"(the reviewer's own conclusion; never derived from findings), got {verdict!r}", file=sys.stderr)
         return 2
 
     # M1 + R7 M-a + V3 m1: the verdict file's own 'round' is MANDATORY, must be a
@@ -1171,20 +1167,18 @@ def cmd_record(a):
         return 2
     # guard: G-R-VROUND-INT
     if not isinstance(verdict_round, int) or isinstance(verdict_round, bool):
-        print("review_record: --verdict-file 'round' must be an integer, got %r"
-              % (verdict_round,), file=sys.stderr)
+        print(f"review_record: --verdict-file 'round' must be an integer, got {verdict_round!r}", file=sys.stderr)
         return 2
     # guard: G-R-VROUND-MATCH
     if verdict_round != a.round:
-        print("review_record: --round %s does not match --verdict-file's own 'round' %s -- "
-              "refusing rather than silently pick one (constitution 11.4.6)"
-              % (a.round, verdict_round), file=sys.stderr)
+        print(f"review_record: --round {a.round} does not match --verdict-file's own 'round' {verdict_round} -- "
+              "refusing rather than silently pick one (constitution 11.4.6)", file=sys.stderr)
         return 2
 
     reviewer, err = _validated_reviewer(verdict_doc)
     # guard: G-R-REVIEWER-VALID
     if err:
-        print("review_record: %s" % err, file=sys.stderr)
+        print(f"review_record: {err}", file=sys.stderr)
         return 2
     # guard: G-R-PRODUCER-DEFAULT
     producer_id = (a.producer_id or "").strip() or "UNKNOWN"
@@ -1195,15 +1189,14 @@ def cmd_record(a):
         # this invocation is recording -- a mismatch is refused, never reconciled.
         # guard: G-R-REVIEWER-MATCHES-CLI
         if reviewer["model"] != a.tier or reviewer["effort"] != a.effort:
-            print("review_record: refused -- --verdict-file reviewer model/effort %s/%s disagrees "
-                  "with --tier/--effort %s/%s" % (reviewer["model"], reviewer["effort"], a.tier, a.effort),
+            print("review_record: refused -- --verdict-file reviewer model/effort {}/{} disagrees "
+                  "with --tier/--effort {}/{}".format(reviewer["model"], reviewer["effort"], a.tier, a.effort),
                   file=sys.stderr)
             return 1
         # guard: G-R-PRODUCER-NOT-REVIEWER
         if producer_id == reviewer["dispatch_id"]:
-            print("review_record: refused -- --producer-id equals the reviewer dispatch id %r: a "
-                  "producer can never certify its own work (constitution 11.4.240)"
-                  % (producer_id,), file=sys.stderr)
+            print(f"review_record: refused -- --producer-id equals the reviewer dispatch id {producer_id!r}: a "
+                  "producer can never certify its own work (constitution 11.4.240)", file=sys.stderr)
             return 1
     # V3 F1: a reviewer verdict states WHAT it reviewed; it can be recorded only
     # against exactly that batch, change set and (when the batch declares them)
@@ -1218,7 +1211,7 @@ def cmd_record(a):
         binding, err = _validated_binding(verdict_doc)
         # guard: G-R-BINDING-VALID
         if err:
-            print("review_record: --verdict-file %s" % err, file=sys.stderr)
+            print(f"review_record: --verdict-file {err}", file=sys.stderr)
             return 2
         b_changes = batch.get("changes")
         # guard: G-R-BATCH-CHANGES-OK
@@ -1227,31 +1220,30 @@ def cmd_record(a):
         # guard: G-R-BINDING-BATCH
         if (batch.get("batch_id") != binding["batch_id"] or not b_ok_changes
                 or sorted(b_changes) != binding["change_ids"]):
-            print("review_record: refused -- --verdict-file is bound to batch %r changes %s; --batch is "
-                  "%r changes %r: a reviewer verdict covers only what it reviewed (constitution 11.4.240)"
-                  % (binding["batch_id"], binding["change_ids"], batch.get("batch_id"), b_changes),
+            print("review_record: refused -- --verdict-file is bound to batch {!r} changes {}; --batch is "
+                  "{!r} changes {!r}: a reviewer verdict covers only what it reviewed (constitution 11.4.240)".format(binding["batch_id"], binding["change_ids"], batch.get("batch_id"), b_changes),
                   file=sys.stderr)
             return 1
         for key in ("review_base", "review_head"):
             # guard: G-R-BINDING-COMMITS
             if key in batch and batch.get(key) != binding[key]:
-                print("review_record: refused -- --verdict-file %s %r differs from the batch's declared "
-                      "%s %r" % (key, binding[key], key, batch.get(key)), file=sys.stderr)
+                print(f"review_record: refused -- --verdict-file {key} {binding[key]!r} differs from the batch's declared "
+                      f"{key} {batch.get(key)!r}", file=sys.stderr)
                 return 1
 
     findings_out = []
     for finding in raw_findings:
         # guard: G-R-FINDING-SHAPE
         if not isinstance(finding, dict) or "id" not in finding:
-            print("review_record: malformed finding entry (missing 'id'): %r" % (finding,), file=sys.stderr)
+            print(f"review_record: malformed finding entry (missing 'id'): {finding!r}", file=sys.stderr)
             return 2
         # 11.4.235(D): validated BEFORE classify_finding() is even called -- the two are
         # independently computed from disjoint input keys and neither influences the other.
         finding_layer, err = _validated_finding_layer(
-            finding, "--verdict-file finding %r" % (finding.get("id"),))
+            finding, "--verdict-file finding {!r}".format(finding.get("id")))
         # guard: G-R-FINDING-LAYER
         if err:
-            print("review_record: %s" % err, file=sys.stderr)
+            print(f"review_record: {err}", file=sys.stderr)
             return 2
         out_finding = {
             "id": finding["id"],
@@ -1272,13 +1264,12 @@ def cmd_record(a):
         sid = out_finding.get("slice_id")
         # guard: G-R-FINDING-SLICE-KNOWN
         if sid is not None and sid not in slice_ids:
-            print("review_record: --verdict-file finding %r names unknown slice %r"
-                  % (out_finding["id"], sid), file=sys.stderr)
+            print("review_record: --verdict-file finding {!r} names unknown slice {!r}".format(out_finding["id"], sid), file=sys.stderr)
             return 2
     slice_verdicts, err = _validated_slice_verdicts(verdict_doc, slice_ids, verdict, raw_findings)
     # guard: G-R-SLICE-VERDICTS
     if err:
-        print("review_record: %s" % err, file=sys.stderr)
+        print(f"review_record: {err}", file=sys.stderr)
         return 2
 
     tokens = _parse_optional_json(a.tokens, "--tokens")
@@ -1306,7 +1297,7 @@ def cmd_record(a):
         precheck_doc, err = _load_json(precheck_path, "--precheck")
         # guard: G-R-PRECHECK-LOAD
         if err:
-            print("review_record: %s" % err, file=sys.stderr)
+            print(f"review_record: {err}", file=sys.stderr)
             return 2
         precheck_used = True
     markers = already_fixed_markers(precheck_doc)
@@ -1332,7 +1323,7 @@ def cmd_record(a):
             a.verdict_file, records_root, ".verdict-evidence")
     # guard: G-R-ARCHIVE-WRITE
     except OSError as exc:
-        print("review_record: could not archive evidence alongside --out: %s" % exc, file=sys.stderr)
+        print(f"review_record: could not archive evidence alongside --out: {exc}", file=sys.stderr)
         return 2
 
     batch_id = batch.get("batch_id", "UNKNOWN")
@@ -1342,7 +1333,7 @@ def cmd_record(a):
 
     # guard: G-R-BODY
     body = {
-        "review_id": "REV-%s-%s" % (batch_id, a.round),
+        "review_id": f"REV-{batch_id}-{a.round}",
         "batch_id": batch_id,
         "round": a.round,
         "round_budget": budget,
@@ -1414,7 +1405,7 @@ def cmd_backfill(a):
     human auditor, not an input to any decision."""
     spec, err = _load_json(a.input, "--input")
     if err:
-        print("review_record: %s" % err, file=sys.stderr)
+        print(f"review_record: {err}", file=sys.stderr)
         return 2
     if not isinstance(spec, dict):
         print("review_record: --input must be a JSON object", file=sys.stderr)
@@ -1423,7 +1414,7 @@ def cmd_backfill(a):
     required = ("review_id", "batch_id", "round", "verdict", "source_evidence")
     missing = [k for k in required if k not in spec]
     if missing:
-        print("review_record: --input missing required key(s): %s" % ", ".join(missing), file=sys.stderr)
+        print("review_record: --input missing required key(s): {}".format(", ".join(missing)), file=sys.stderr)
         return 2
 
     source_evidence_raw = spec["source_evidence"]
@@ -1457,7 +1448,7 @@ def cmd_backfill(a):
 
     verdict = spec["verdict"]
     if verdict not in ("GO", "NO-GO"):
-        print("review_record: --input 'verdict' must be 'GO' or 'NO-GO', got %r" % (verdict,), file=sys.stderr)
+        print(f"review_record: --input 'verdict' must be 'GO' or 'NO-GO', got {verdict!r}", file=sys.stderr)
         return 2
 
     round_n = spec["round"]
@@ -1466,13 +1457,13 @@ def cmd_backfill(a):
     # one; `bool` is an `int` subclass in Python and must not slip through as a round
     # number.
     if not isinstance(round_n, int) or isinstance(round_n, bool) or round_n < 1:
-        print("review_record: --input 'round' must be an integer >= 1, got %r" % (round_n,), file=sys.stderr)
+        print(f"review_record: --input 'round' must be an integer >= 1, got {round_n!r}", file=sys.stderr)
         return 2
 
     findings_out = []
     for finding in spec.get("findings") or []:
         if not isinstance(finding, dict) or "id" not in finding:
-            print("review_record: malformed backfill finding entry (missing 'id'): %r" % (finding,), file=sys.stderr)
+            print(f"review_record: malformed backfill finding entry (missing 'id'): {finding!r}", file=sys.stderr)
             return 2
         # 11.4.235(D): same optional, validated, independent field as
         # cmd_record() above -- a backfilled row's "finding_layer" is
@@ -1493,9 +1484,9 @@ def cmd_backfill(a):
         # clause's landing date, so this boundary is the --input author's
         # obligation, not one this function enforces.
         finding_layer, err = _validated_finding_layer(
-            finding, "--input finding %r" % (finding.get("id"),))
+            finding, "--input finding {!r}".format(finding.get("id")))
         if err:
-            print("review_record: %s" % err, file=sys.stderr)
+            print(f"review_record: {err}", file=sys.stderr)
             return 2
         out_finding = {
             "id": finding["id"],
@@ -1593,9 +1584,9 @@ def _gate_collect_records(records_dir):
             real = os.path.realpath(path)
             # guard: G-C-CONTAINED
             if os.path.commonpath([root_real, real]) != root_real:
-                failures.append((path, "real path %s lies outside --records" % real))
+                failures.append((path, f"real path {real} lies outside --records"))
                 continue
-            doc, err = _load_json(path, "--records/%s" % os.path.relpath(path, records_dir))
+            doc, err = _load_json(path, f"--records/{os.path.relpath(path, records_dir)}")
             # guard: G-C-PARSE
             if err:
                 failures.append((path, err))
@@ -1608,18 +1599,18 @@ def _gate_collect_records(records_dir):
             missing = [k for k in _GATE_REQUIRED_FIELDS if k not in doc]
             # guard: G-C-REQUIRED
             if missing:
-                failures.append((path, "missing required field(s): %s" % ", ".join(missing)))
+                failures.append((path, "missing required field(s): {}".format(", ".join(missing))))
                 continue
             rnd = doc["round"]
             # guard: G-C-INT-ROUND
             if not isinstance(rnd, int) or isinstance(rnd, bool):
-                failures.append((path, "non-integer round %r" % (rnd,)))
+                failures.append((path, f"non-integer round {rnd!r}"))
                 continue
             records.append((doc, path))
     # guard: G-C-LISTED
     if walk_errors:
         failures.extend((getattr(exc, "filename", None) or records_dir,
-                         "directory cannot be listed (%s): a record hidden in it cannot be ruled out" % exc)
+                         f"directory cannot be listed ({exc}): a record hidden in it cannot be ruled out")
                         for exc in walk_errors)
     return records, failures
 
@@ -1659,11 +1650,11 @@ def _admit_live(rec, path, records_root):
     binding, err = _validated_binding(ev)
     # guard: G-A-BINDING-PRESENT
     if err:
-        return None, "verdict evidence %s" % err
+        return None, f"verdict evidence {err}"
     actual_reviewer, err = _validated_reviewer(ev)
     # guard: G-A-REVIEWER-WELLFORMED
     if err:
-        return None, "verdict evidence %s" % err
+        return None, f"verdict evidence {err}"
     reviewer = actual_reviewer
     # guard: G-A-REVIEWERLESS
     if reviewer is None:
@@ -1682,7 +1673,7 @@ def _admit_live(rec, path, records_root):
         return None, "record batch/changes/commits disagree with the reviewer's review binding"
     # guard: G-A-ROUND-EQUAL
     if binding["round"] != rec["round"]:
-        return None, "verdict evidence round %r disagrees with the record" % (binding["round"],)
+        return None, "verdict evidence round {!r} disagrees with the record".format(binding["round"])
     # guard: G-A-REC-LAYERS
     rec_layers = {str(f.get("id")): f.get("finding_layer") for f in rec.get("findings") or [] if isinstance(f, dict)}
     # guard: G-A-EV-LAYERS
@@ -1712,11 +1703,11 @@ def _admit_backfill(rec, path):
     carried = [k for k in _LIVE_ONLY_FIELDS if k in rec]
     # guard: G-B-NO-LIVE-FIELDS
     if carried:
-        return None, "backfill row carries live-only field(s) %s (a relabelled live record)" % ", ".join(carried)
+        return None, "backfill row carries live-only field(s) {} (a relabelled live record)".format(", ".join(carried))
     cids = rec.get("change_ids")
     # guard: G-B-CHANGES-SHAPE
     if cids != "UNKNOWN" and (not isinstance(cids, list) or any(not isinstance(c, str) for c in cids)):
-        return None, "backfill change_ids must be a list of strings or \"UNKNOWN\", got %r" % (cids,)
+        return None, f"backfill change_ids must be a list of strings or \"UNKNOWN\", got {cids!r}"
     # guard: G-B-CHANGES-DEFAULT
     return {"source": "backfill", "batch_id": rec["batch_id"], "round": rec["round"],
             "change_ids": cids if isinstance(cids, list) else [], "verdict": rec.get("verdict"),
@@ -1732,7 +1723,7 @@ def _admit_record(rec, path, records_root):
         return _admit_live(rec, path, records_root)
     # guard: G-A-SOURCE
     if source != "backfill":
-        return None, "unrecognised record source %r" % (source,)
+        return None, f"unrecognised record source {source!r}"
     return _admit_backfill(rec, path)
 
 
@@ -1757,7 +1748,7 @@ def _orphaned_evidence(records_dir, units):
                 orphans.append(path)
     # guard: G-O-LISTED
     if walk_errors:
-        orphans.extend("%s (directory cannot be listed: %s)" % (getattr(exc, "filename", None) or records_dir, exc)
+        orphans.extend("{} (directory cannot be listed: {})".format(getattr(exc, "filename", None) or records_dir, exc)
                        for exc in walk_errors)
     return orphans
 
@@ -1840,7 +1831,7 @@ def _load_ledger(path):
                 rows.setdefault(row["key"], []).append((event, str(row.get("description", ""))))
     # guard: G-L-UNREADABLE
     except (OSError, ValueError) as exc:
-        return None, "dispatch ledger unreadable: %s" % exc
+        return None, f"dispatch ledger unreadable: {exc}"
     return rows, None
 
 
@@ -1859,20 +1850,20 @@ def _ledger_authenticates(rows, dispatch_id, model, effort):
     (ATM-858 D1, tracked with the production wiring in ATM-1127)."""
     # guard: G-L-HAS-ROWS
     if not rows:
-        return "reviewer dispatch %r has no dispatch-ledger row" % dispatch_id
+        return f"reviewer dispatch {dispatch_id!r} has no dispatch-ledger row"
     events = [ev for ev, _desc in rows]
     # guard: G-L-BAD-SET
     bad = [ev for ev in events if ev not in LEDGER_PASS_EVENTS]
     # guard: G-L-EVENTS-CLOSED
     if bad:
-        return "dispatch-ledger events for %r include %r: only %s dispatches authenticate" % (
+        return "dispatch-ledger events for {!r} include {!r}: only {} dispatches authenticate".format(
             dispatch_id, bad[0], "/".join(LEDGER_PASS_EVENTS))
     # guard: G-L-DISPATCHED
     if "dispatched" not in events:
-        return "dispatch-ledger has no 'dispatched' row for %r" % dispatch_id
+        return f"dispatch-ledger has no 'dispatched' row for {dispatch_id!r}"
     # guard: G-L-LATEST-COMPLETE
     if events[-1] != "complete":
-        return "dispatch-ledger latest event for %r is %r, not 'complete'" % (dispatch_id, events[-1])
+        return f"dispatch-ledger latest event for {dispatch_id!r} is {events[-1]!r}, not 'complete'"
     # guard: G-L-ALL-ROWS
     for _ev, desc in rows:
         labels = _LABEL_RE.findall(desc)
@@ -1882,7 +1873,7 @@ def _ledger_authenticates(rows, dispatch_id, model, effort):
                 dispatch_id, len(labels))
         # guard: G-L-LABEL-MATCH
         if labels[0] != (model, effort):
-            return "dispatch-ledger label for %r does not name %s - %s" % (dispatch_id, model, effort)
+            return f"dispatch-ledger label for {dispatch_id!r} does not name {model} - {effort}"
     return None
 
 
@@ -1911,16 +1902,16 @@ def _verified_evidence_doc(rec, name_key, sha_key, record_path, records_root):
                                           records_root, base_dir)
     # guard: G-A-EVIDENCE-DATA
     if data is None:
-        return None, None, "%s missing or not hash-verifiable" % name_key
+        return None, None, f"{name_key} missing or not hash-verifiable"
     try:
         # guard: G-A-EVIDENCE-STRICT
         doc = json.loads(data.decode("utf-8"), object_pairs_hook=_strict_object)
     # guard: G-A-EVIDENCE-PARSE
     except ValueError as exc:
-        return None, None, "%s does not parse as JSON: %s" % (name_key, exc)
+        return None, None, f"{name_key} does not parse as JSON: {exc}"
     # guard: G-A-EVIDENCE-OBJECT
     if not isinstance(doc, dict):
-        return None, None, "%s does not parse as a JSON object" % name_key
+        return None, None, f"{name_key} does not parse as a JSON object"
     return doc, real, None
 
 
@@ -1947,7 +1938,7 @@ def _gate_batch_qualifies(rec, record_path, records_root, ctx):
     # sources and _gate_change_verdict() routes every backfill unit away first.
     # guard: G-Q-ROUND-BUDGET
     if rec["round"] > ctx["round_budget"]:
-        return False, "round %s exceeds the review-round budget %s (11.4.276)" % (rec["round"], ctx["round_budget"])
+        return False, "round {} exceeds the review-round budget {} (11.4.276)".format(rec["round"], ctx["round_budget"])
     reviewer = rec["reviewer"]
     verdict = rec["verdict"]
     findings = rec["findings"]
@@ -1959,7 +1950,7 @@ def _gate_batch_qualifies(rec, record_path, records_root, ctx):
         return False, "reviewer verdict is not a zero-finding GO"
     # guard: G-Q-DESIGNATED-TIER
     if not (reviewer["model"] == DESIGNATED_TIER and reviewer["effort"] == DESIGNATED_EFFORT):
-        return False, "reviewer tier/effort %s/%s is not %s/%s" % (
+        return False, "reviewer tier/effort {}/{} is not {}/{}".format(
             reviewer["model"], reviewer["effort"], DESIGNATED_TIER, DESIGNATED_EFFORT)
 
     record = rec["rec"]
@@ -1980,7 +1971,7 @@ def _gate_batch_qualifies(rec, record_path, records_root, ctx):
         return False, reason
     # guard: G-Q-DISPATCH-REUSE
     if len(ctx["dispatch_use"].get(reviewer["dispatch_id"], ())) > 1:
-        return False, "reviewer dispatch %r reused for more than one verdict" % reviewer["dispatch_id"]
+        return False, "reviewer dispatch {!r} reused for more than one verdict".format(reviewer["dispatch_id"])
 
     # guard: G-Q-PRECHECK-USED
     if record.get("precheck_used") is not True:
@@ -1993,13 +1984,13 @@ def _gate_batch_qualifies(rec, record_path, records_root, ctx):
             return False, reason
         # guard: G-Q-PRECHECK-SCHEMA
         if pre.get("schema") != PRECHECK_SCHEMA:
-            return False, "archived precheck schema %r is not %s" % (pre.get("schema"), PRECHECK_SCHEMA)
+            return False, "archived precheck schema {!r} is not {}".format(pre.get("schema"), PRECHECK_SCHEMA)
         # guard: G-Q-PRECHECK-ALL-PASS
         if pre.get("all_pass") is not True:
             return False, "archived precheck all_pass is not true"
         # guard: G-Q-PRECHECK-BATCH
         if _batch_key(pre.get("batch_id")) != _batch_key(rec.get("batch_id")):
-            return False, "archived precheck belongs to batch %r" % (pre.get("batch_id"),)
+            return False, "archived precheck belongs to batch {!r}".format(pre.get("batch_id"))
 
     # The slice SET is producer-declared by nature (it comes from the batch the
     # producer authored, and the reviewer's binding does not name slices) --
@@ -2028,7 +2019,7 @@ def _gate_batch_qualifies(rec, record_path, records_root, ctx):
     tier = ctx["tier"]
     # guard: G-Q-SEAM-TIER
     if ctx["seam"] in HIGH_BLAST_SEAMS and tier != "capability":
-        return False, "seam %s requires capability independence, achieved %s (%s) (11.4.240(F))" % (
+        return False, "seam {} requires capability independence, achieved {} ({}) (11.4.240(F))".format(
             ctx["seam"], tier, ctx["tier_reason"])
     return True, tier
 
@@ -2073,14 +2064,13 @@ def _gate_change_verdict(change, by_batch, records_root, ctx):
                 continue
             # guard: G-V-BACKFILL-SUPERSEDED
             if any(rp[0]["round"] > hist["round"] for rp in listing):
-                notes.append("%s: backfilled round %s is superseded by a later live round" % (hist["batch_id"], hist["round"]))
+                notes.append("{}: backfilled round {} is superseded by a later live round".format(hist["batch_id"], hist["round"]))
                 continue
             # guard: G-V-BACKFILL-BLOCKS
             if not (hist["verdict"] == "GO" and not hist["findings"]):
-                blockers.append("%s: backfilled round %s is not a zero-finding GO (history, unresolved)"
-                                % (hist["batch_id"], hist["round"]))
+                blockers.append("{}: backfilled round {} is not a zero-finding GO (history, unresolved)".format(hist["batch_id"], hist["round"]))
             else:
-                notes.append("%s: backfill rows record history only and are never gate coverage" % (hist["batch_id"],))
+                notes.append("{}: backfill rows record history only and are never gate coverage".format(hist["batch_id"]))
         # guard: G-V-NO-LISTING
         if not listing:
             continue
@@ -2096,11 +2086,11 @@ def _gate_change_verdict(change, by_batch, records_root, ctx):
         # guard: G-V-REFUSAL-BLOCKS
         elif not ok:
             # not-a-guard: chooses only the WORDING of a blocker that is appended either way
-            blockers.append("%s: %s" % (bid, detail) if is_latest else
-                            "%s: round %s, the last round listing this change, does not qualify (%s) "
-                            "and a later round dropped it" % (bid, rec["round"], detail))
+            blockers.append(f"{bid}: {detail}" if is_latest else
+                            "{}: round {}, the last round listing this change, does not qualify ({}) "
+                            "and a later round dropped it".format(bid, rec["round"], detail))
         else:
-            notes.append("%s: a later round dropped this change (no coverage from this batch)" % (bid,))
+            notes.append(f"{bid}: a later round dropped this change (no coverage from this batch)")
     return covering, blockers, notes
 
 
@@ -2114,12 +2104,12 @@ def cmd_gate(a):
     err = _round_budget_error(a.round_budget)
     # guard: G-G-BUDGET-RANGE
     if err:
-        print("review_record: %s" % err, file=sys.stderr)
+        print(f"review_record: {err}", file=sys.stderr)
         return 2
 
     # guard: G-G-RECORDS-DIR
     if not os.path.isdir(a.records):
-        print("review_record: gate refused -- --records is not a readable directory: %s" % a.records,
+        print(f"review_record: gate refused -- --records is not a readable directory: {a.records}",
               file=sys.stderr)
         return 4
 
@@ -2136,22 +2126,21 @@ def cmd_gate(a):
     # guard: G-G-ADMISSION
     if failures:
         for path, reason in failures:
-            print("review_record: gate refused -- inadmissible record %s: %s" % (path, reason), file=sys.stderr)
+            print(f"review_record: gate refused -- inadmissible record {path}: {reason}", file=sys.stderr)
         return 4
     orphans = _orphaned_evidence(a.records, [u for u, _p in units])
     # guard: G-G-ORPHANS
     if orphans:
         for path in orphans:
-            print("review_record: gate refused -- orphaned reviewer evidence %s: no admitted record points "
+            print(f"review_record: gate refused -- orphaned reviewer evidence {path}: no admitted record points "
                   "at it (a record was removed, relabelled or re-pointed), or a directory could not be "
-                  "listed" % path, file=sys.stderr)
+                  "listed", file=sys.stderr)
         return 4
     units, conflicts = _gate_same_round_conflicts(units)
     # guard: G-G-CONFLICTS
     if conflicts:
         for (bid, rnd), paths in conflicts:
-            print("review_record: gate refused -- conflicting records for batch %s round %s: %s"
-                  % (bid, rnd, ", ".join(paths)), file=sys.stderr)
+            print("review_record: gate refused -- conflicting records for batch {} round {}: {}".format(bid, rnd, ", ".join(paths)), file=sys.stderr)
         return 4
 
     # Phase 2 -- decision, from evidence-derived unit fields only. The tier is
@@ -2177,10 +2166,9 @@ def cmd_gate(a):
         # guard: G-G-UNCOVERED
         if blockers or not covering:
             uncovered.append(change)
-            print("UNCOVERED %s reason=%s" % (change, "; ".join(blockers or notes) or "no record lists this change"))
+            print("UNCOVERED {} reason={}".format(change, "; ".join(blockers or notes) or "no record lists this change"))
         else:
-            print("COVERED %s batch=%s round=%s independence=%s seam=%s"
-                  % (change, ",".join(str(c[0]) for c in covering),
+            print("COVERED {} batch={} round={} independence={} seam={}".format(change, ",".join(str(c[0]) for c in covering),
                      ",".join(str(c[1]) for c in covering), tier, a.seam))
 
     # guard: G-G-EXIT
@@ -2399,7 +2387,7 @@ def main(argv):
     try:
         return table[a.cmd_name](a)
     except Exception as exc:  # C-001: an internal error is never a finding (1) -- BLIND (4)
-        print("review_record: internal error: %s: %s" % (type(exc).__name__, exc), file=sys.stderr)
+        print(f"review_record: internal error: {type(exc).__name__}: {exc}", file=sys.stderr)
         return 4
 
 

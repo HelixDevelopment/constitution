@@ -131,7 +131,7 @@ def load_config(path):
     printed the reason to stderr) on any usage/config error -- section 11.4.6,
     never guesses a malformed config into something runnable."""
     if not path or not os.path.isfile(path):
-        print("gate_determinism_sweep: config file not found: %s" % path, file=sys.stderr)
+        print(f"gate_determinism_sweep: config file not found: {path}", file=sys.stderr)
         return None
     try:
         import yaml
@@ -142,17 +142,17 @@ def load_config(path):
         with open(path, "r", encoding="utf-8") as fh:
             cfg = yaml.safe_load(fh)
     except yaml.YAMLError as exc:
-        print("gate_determinism_sweep: cannot parse --config as YAML: %s" % exc, file=sys.stderr)
+        print(f"gate_determinism_sweep: cannot parse --config as YAML: {exc}", file=sys.stderr)
         return None
     except OSError as exc:
-        print("gate_determinism_sweep: cannot read --config: %s" % exc, file=sys.stderr)
+        print(f"gate_determinism_sweep: cannot read --config: {exc}", file=sys.stderr)
         return None
     if not isinstance(cfg, dict) or "gates" not in cfg:
-        print("gate_determinism_sweep: %s missing required top-level key 'gates'" % path, file=sys.stderr)
+        print(f"gate_determinism_sweep: {path} missing required top-level key 'gates'", file=sys.stderr)
         return None
     gates = cfg["gates"]
     if not isinstance(gates, list):
-        print("gate_determinism_sweep: 'gates' must be a list, got %s" % type(gates).__name__, file=sys.stderr)
+        print(f"gate_determinism_sweep: 'gates' must be a list, got {type(gates).__name__}", file=sys.stderr)
         return None
     seen_ids = set()
     parsed = []
@@ -195,7 +195,7 @@ def run_gate(fccommon_path, gate):
         # the resolved python3 interpreter vanished mid-run) -- no honest verdict
         # is possible for this gate; never fabricated as a clean DETERMINISTIC.
         return {"gate_id": gate["id"], "verdict": "BLIND", "exit_code": None,
-                "detail": "cannot invoke fc_common.py determinism-check: %s" % exc}
+                "detail": f"cannot invoke fc_common.py determinism-check: {exc}"}
     rc = proc.returncode
     verdict = VERDICT_BY_FC_EXIT.get(rc, "BLIND")
     return {"gate_id": gate["id"], "verdict": verdict, "exit_code": rc,
@@ -217,15 +217,14 @@ def main(argv):
 
     fccommon_path = os.path.join(_LIB_DIR, "fc_common.py")
     if not os.path.isfile(fccommon_path):
-        print("gate_determinism_sweep: cannot resolve sibling lib/fc_common.py at %s" % fccommon_path, file=sys.stderr)
+        print(f"gate_determinism_sweep: cannot resolve sibling lib/fc_common.py at {fccommon_path}", file=sys.stderr)
         return EXIT_USAGE
 
     results = []
     for gate in gates:
         result = run_gate(fccommon_path, gate)
         results.append(result)
-        print("gate_determinism_sweep: %s -> %s (fc_common exit=%s)"
-              % (result["gate_id"], result["verdict"], result["exit_code"]), file=sys.stderr)
+        print("gate_determinism_sweep: {} -> {} (fc_common exit={})".format(result["gate_id"], result["verdict"], result["exit_code"]), file=sys.stderr)
 
     counts = {"DETERMINISTIC": 0, "NONDETERMINISTIC": 0, "BLIND": 0}
     for r in results:
@@ -252,7 +251,7 @@ def main(argv):
         try:
             os.makedirs(out_dir, exist_ok=True)
         except OSError as exc:
-            print("gate_determinism_sweep: cannot create --out directory %s: %s" % (out_dir, exc), file=sys.stderr)
+            print(f"gate_determinism_sweep: cannot create --out directory {out_dir}: {exc}", file=sys.stderr)
             return EXIT_USAGE
 
     ns = argparse.Namespace(schema=SCHEMA, body_json=json.dumps(report), run_meta_json=None,

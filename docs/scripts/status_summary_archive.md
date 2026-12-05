@@ -1,7 +1,7 @@
 # status_summary_archive.py — Companion Guide
 
-**Revision:** 10
-**Last modified:** 2026-12-04T14:04:19Z
+**Revision:** 11
+**Last modified:** 2026-12-05T10:54:21Z
 
 Source: `constitution/scripts/amendment_log/status_summary_archive.py`.
 Test: `constitution/scripts/amendment_log/tests/test_status_summary_archive.sh`.
@@ -128,3 +128,15 @@ the top of the archive, the new text stays as the one-line hook, `Revision` of t
 Constitution §11.4.61(A) (the cell is a one-line hook), §11.4.18 (script documentation), §11.4.224 / §1.1 (test first,
 paired mutation), §11.4.273 (control needles), §11.4.141 / §11.4.198 (token efficiency); parent `docs/context/CONTEXT_BUDGET.md`,
 `docs/scripts/context_footprint.md`.
+
+## Type-honesty fixes (CON-674, 2026-12-05)
+
+Three latent defects were found by the lint pass and fixed without changing behaviour:
+
+- `datetime.now(timezone.utc)` → `datetime.now(UTC)` (same value; the alias form).
+- `n`, `b`, `h` were assigned only on ONE branch and read unconditionally afterwards. Every
+  path that leaves them unset also appends a failure and returns 1, so the read was safe in
+  practice — but nothing said so. They are now initialised to `None` and an `assert` states the
+  invariant the early return already guarantees.
+- `__doc__.split(...)` → `(__doc__ or "").split(...)`. `__doc__` is `None` under `python3 -O`/
+  `-OO`, where the original would have raised `AttributeError` before argument parsing.

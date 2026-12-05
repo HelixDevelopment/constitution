@@ -136,7 +136,7 @@ def dump(obj):
 class Change:
     """One planned edit. `apply` mutates the ALREADY-LOADED document in place."""
 
-    __slots__ = ("path", "rule", "what", "fn")
+    __slots__ = ("fn", "path", "rule", "what")
 
     def __init__(self, path, rule, what, fn):
         self.path = path
@@ -465,7 +465,7 @@ def main(argv):
             f"Re-run with --apply to write."
         )
     if args.print_commands:
-        print("")
+        print()
         print("Apply command (the operator's explicit act):")
         print(
             "  python3 scripts/agent_stack/apply_agent_stack_policy.py --apply --home \"$HOME\" --root ."

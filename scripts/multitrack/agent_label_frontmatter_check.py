@@ -53,7 +53,7 @@ def check(path):
         with open(path, "r", encoding="utf-8") as fh:
             lines = fh.read().split("\n")
     except (OSError, UnicodeDecodeError) as exc:
-        return "unreadable: %s" % exc
+        return f"unreadable: {exc}"
     if not lines or lines[0] != "---":
         return "no frontmatter (first line is not ---)"
     try:
@@ -65,26 +65,26 @@ def check(path):
     for ln in fm:
         m = re.match(r"^([A-Za-z][A-Za-z0-9_]*): (.*)$", ln)
         if not m:
-            return "malformed frontmatter line: %r" % ln
+            return f"malformed frontmatter line: {ln!r}"
         k, v = m.group(1), m.group(2)
         if k not in KEYS:
-            return "unknown key %r" % k
+            return f"unknown key {k!r}"
         if k in kv:
-            return "duplicate key %r" % k
+            return f"duplicate key {k!r}"
         kv[k] = v
     for k in KEYS:
         if k not in kv:
-            return "missing key %r" % k
+            return f"missing key {k!r}"
     try:
         import yaml  # optional cross-check
         parsed = yaml.safe_load("\n".join(fm))
         for k in KEYS:
             if str(parsed.get(k)).strip() != kv[k].strip().strip('"'):
-                return "yaml cross-parse disagrees on %r" % k
+                return f"yaml cross-parse disagrees on {k!r}"
     except ImportError:
         pass
     except Exception as exc:  # yaml present but frontmatter not valid YAML
-        return "yaml parse error: %s" % exc
+        return f"yaml parse error: {exc}"
     name = kv["name"]
     if len(name) > 256 or ":" in name or "/" in name:
         return "name violates length/charset rules"
@@ -98,15 +98,15 @@ def check(path):
         n, br, ef = m.groups()
         mo = None          # the name carries no model segment: the frontmatter says which
     if name + ".md" != os.path.basename(path):
-        return "name %r != file name %r" % (name, os.path.basename(path))
+        return f"name {name!r} != file name {os.path.basename(path)!r}"
     if kv["model"] not in MODELS:
         return f"model {kv['model']!r} not in {MODELS}"
     if mo is not None and kv["model"] != mo:
         return f"model {kv['model']!r} != name segment {mo!r}"
     if kv["effort"] not in EFFORTS or kv["effort"] != ef:
-        return "effort %r not in ladder or != name segment %r" % (kv["effort"], ef)
+        return "effort {!r} not in ladder or != name segment {!r}".format(kv["effort"], ef)
     if kv["color"] not in COLORS:
-        return "color %r not in supported set" % kv["color"]
+        return "color {!r} not in supported set".format(kv["color"])
     d = DESC_RE.match(kv["description"])
     if not d:
         return "description does not begin with the 11.4.182 label text"
@@ -116,7 +116,7 @@ def check(path):
     if dmo != kv["model"]:
         return f"description label model {dmo!r} disagrees with frontmatter model {kv['model']!r}"
     if sanitise(dbr) != br:
-        return "description branch %r does not sanitise to name branch %r" % (dbr, br)
+        return f"description branch {dbr!r} does not sanitise to name branch {br!r}"
     return None
 
 
@@ -128,9 +128,9 @@ def main(argv):
     for p in argv:
         r = check(p)
         if r is None:
-            print("OK %s" % p)
+            print(f"OK {p}")
         else:
-            print("BAD %s: %s" % (p, r))
+            print(f"BAD {p}: {r}")
             rc = 1
     return rc
 

@@ -35,22 +35,23 @@ Classification: universal (Constitution 11.4.17).
 import hashlib
 import re
 import sys
+from typing import NoReturn
 
 CELL = "| Status summary | "
 POINTER = " Older entries of this cell"
 
 
-def die(msg, code=2):
+def die(msg, code=2) -> NoReturn:
     print("independent_lossless_rebuild: " + msg, file=sys.stderr)
     sys.exit(code)
 
 
-def read(path):
+def read(path) -> str:
     try:
         with open(path, encoding="utf-8", newline="") as fh:
             return fh.read()
     except OSError as exc:
-        die("cannot read %s: %s" % (path, exc))
+        die(f"cannot read {path}: {exc}")
 
 
 def preamble_cell_index(lines, label):
@@ -59,7 +60,7 @@ def preamble_cell_index(lines, label):
     if len(idx) != 1:
         die("%s: %d Status summary rows before the first heading (need exactly 1)" % (label, len(idx)))
     if not lines[idx[0]].endswith(" |"):
-        die("%s: the Status summary row does not end with ' |'" % label)
+        die(f"{label}: the Status summary row does not end with ' |'")
     return idx[0]
 
 
@@ -71,13 +72,19 @@ def archive_entries(archive_text):
 
 
 def header_figures(archive_text):
-    try:
-        n = int(re.search(r"^- Entries: (\d+)$", archive_text, re.M).group(1))
-        b = int(re.search(r"^- Bytes of moved text: (\d+)$", archive_text, re.M).group(1))
-        h = re.search(r"^- sha256 of moved text: ([0-9a-f]{64})$", archive_text, re.M).group(1)
-    except AttributeError:
+    """(entries, bytes, sha256) from the archive header.
+
+    Each figure is checked explicitly. `re.search` returns None when a line is
+    absent, and the original code relied on the AttributeError that followed to
+    report "not found" — which turned a missing figure into an untyped crash on
+    any path that was not inside the try. The message below is unchanged.
+    """
+    m_n = re.search(r"^- Entries: (\d+)$", archive_text, re.MULTILINE)
+    m_b = re.search(r"^- Bytes of moved text: (\d+)$", archive_text, re.MULTILINE)
+    m_h = re.search(r"^- sha256 of moved text: ([0-9a-f]{64})$", archive_text, re.MULTILINE)
+    if m_n is None or m_b is None or m_h is None:
         die("archive header figures (Entries / Bytes of moved text / sha256 of moved text) not found")
-    return n, b, h
+    return int(m_n.group(1)), int(m_b.group(1)), m_h.group(1)
 
 
 def sha(text):
@@ -170,13 +177,13 @@ def main(argv):
             if i != ip and a != b:
                 m = re.match(r"\| ([A-Za-z ]+) \|", a)
                 differing.append(m.group(1) if m else "line %d" % (i + 1))
-        rev_pre = re.search(r"^\| Revision \| (\d+) \|$", "\n".join(pre_lines[:60]), re.M)
-        rev_new = re.search(r"^\| Revision \| (\d+) \|$", "\n".join(new_lines[:60]), re.M)
+        rev_pre = re.search(r"^\| Revision \| (\d+) \|$", "\n".join(pre_lines[:60]), re.MULTILINE)
+        rev_new = re.search(r"^\| Revision \| (\d+) \|$", "\n".join(new_lines[:60]), re.MULTILINE)
         rev_ok = True
         if "Revision" in differing:
             rev_ok = bool(rev_pre and rev_new and int(rev_new.group(1)) == int(rev_pre.group(1)) + 1)
         legal = set(differing) <= {"Revision", "Last modified"} and rev_ok
-        print("2. other lines that differ: %s (Revision %s -> %s) -> %s" % (
+        print("2. other lines that differ: {} (Revision {} -> {}) -> {}".format(
             sorted(differing) or "none", rev_pre.group(1) if rev_pre else "?", rev_new.group(1) if rev_new else "?", "OK" if legal else "BAD"))
         ok &= legal
 

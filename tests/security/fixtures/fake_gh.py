@@ -34,14 +34,14 @@ while i < len(a):
 sp = os.environ["FAKE_GH_STATE"]
 st = json.load(open(sp))
 with open(os.path.join(os.environ["SEC_TEST_LOG"], "gh_calls.log"), "a") as f:
-    f.write("%s %s %s\n" % (m, path, " ".join(fields)))
+    f.write("{} {} {}\n".format(m, path, " ".join(fields)))
 k = m + " " + path
 if k not in st:
     sys.stderr.write("gh: Not Found (HTTP 404)\n")
     sys.exit(1)
 rc, body = st[k]
 if rc != 0:
-    sys.stderr.write("gh: error (HTTP %s)\n" % body)
+    sys.stderr.write(f"gh: error (HTTP {body})\n")
     sys.exit(rc)
 if m == "PUT" and path.endswith("/actions/permissions") and "enabled=false" in fields:
     repo = path[len("/repos/"):-len("/actions/permissions")]
