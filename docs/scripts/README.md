@@ -41,7 +41,7 @@ state.
 **Revision:** 10
 **Last modified:** 2026-12-05T06:00:00Z
 | Agent-stack posture (§11.4.252, CON-656) | 5 |
-| **Total guides indexed** | **228** |
+| **Total guides indexed** | **244** |
 
 Every guide under `docs/scripts/` is listed below; the audit script
 `scripts/testing/doc_reachability_report.py` is what verifies that no guide here is an orphan (§11.4.212).
@@ -897,3 +897,31 @@ NOT follow the `4 = SKIP` convention.
 - [retrieval_bench](retrieval_bench.md)
 - [test_lumen_mcp](test_lumen_mcp.md)
 - [test_mcp_project_resolution](test_mcp_project_resolution.md)
+
+## Gate paired-mutation proofs (§1.1)
+
+Every `CM-*` gate carries a paired `*_mutation_test.sh` that plants the defect the gate exists
+to catch and requires the gate to refuse it (§1.1). These guides record each pair's **exit-code
+contract** first, because the single most expensive defect class in this repository was a suite
+that read `PASS 0 / FAIL 5 / PENDING 56` as exit 0 "not blocked". Where a script's codes differ
+from the prevailing `0` pass / `1` fail / `2` environment-or-BLIND convention, the guide says so
+and the divergence is reported as a finding rather than documented as normal.
+
+| Guide | What it proves |
+|---|---|
+| [cm_agent_stack_no_fail_open_mutation_test](cm_agent_stack_no_fail_open_mutation_test.md) | Restores four real agent-stack defects (blind detector, untimed hook emitter, missing `.mcp.json`, deleted analyzer) while leaving every greppable string in place. |
+| [cm_agent_type_label_mutation_test](cm_agent_type_label_mutation_test.md) | The widest mutant set in the tree: generator idempotence, installer root safety, hook enforcement and hermeticity for `CM-AGENT-TYPE-LABEL`. |
+| [cm_anchor_detects_tail_truncation_mutation_test](cm_anchor_detects_tail_truncation_mutation_test.md) | A tail-truncated chain must flip three named assertions to FAIL while the lagging-anchor negative control stays green. Exits `0`/`1`/`4`. |
+| [cm_anchor_record_complete_mutation_test](cm_anchor_record_complete_mutation_test.md) | An unprobed anchor may not record itself mechanism-strong, and a count-less record must be refused. Exits `0`/`1`/`4`. |
+| [cm_badge_closed_color_vocabulary_mutation_test](cm_badge_closed_color_vocabulary_mutation_test.md) | Six sub-cases over the closed badge-colour vocabulary, including the shields.io `brightgreen` decorative variant and a vacuous-PASS guard. |
+| [cm_badge_machine_derived_source_mutation_test](cm_badge_machine_derived_source_mutation_test.md) | A provenance *heading* is not provenance: an emptied `Source:` must fail the badge-sourcing gate. |
+| [cm_badge_self_validated_mutation_test](cm_badge_self_validated_mutation_test.md) | The badge computer must be executable, name all three fixture classes, and pass its own self-test — a failing self-test is refused. |
+| [cm_bridge_layer_presence_mutation_test](cm_bridge_layer_presence_mutation_test.md) | A phase depending on a non-WIRED Bridge layer fails, while a correctly-wired phase in the same mutated file still passes. |
+| [cm_chain_entry_union_rule_mutation_test](cm_chain_entry_union_rule_mutation_test.md) | Strips FR-027's read exclusion in `pkg/chain/union_rule.go` and requires `UNION-A3` and `UNION-A4` to flip while `A0` stays green. |
+| [cm_chain_integrity_detects_alteration_mutation_test](cm_chain_integrity_detects_alteration_mutation_test.md) | Maps the un-walkable-chain branch to PASS and requires `CHAIN-A4` to flip while the sibling REFUSE branch `A5` stays green. |
+| [cm_cli_agent_plugins_wired_mutation_test](cm_cli_agent_plugins_wired_mutation_test.md) | Four regressions of CLI-agent plugin wiring, each asserting the gate names the right invariant. |
+| [cm_codegraph_mcp_health_mutation_test](cm_codegraph_mcp_health_mutation_test.md) | Builds a real stock-writer CodeGraph fixture index and asserts the four-code verdict taxonomy `0`/`1`/`2`/`3` (PASS / FAIL / BLIND / SKIP). |
+| [cm_constitution_index_fresh_mutation_test](cm_constitution_index_fresh_mutation_test.md) | A checksum-fresh group file with edited content must still fail, and an absent `Constitution.md` must exit `2`, never `0`. |
+| [cm_continuum_resume_engine_present_mutation_test](cm_continuum_resume_engine_present_mutation_test.md) | Four structural invariants of the §11.4.207 engine: presence, `go.mod` module line, `deps: []`, and zero project literals. |
+| [cm_gate_env_reads_allowlisted_mutation_test](cm_gate_env_reads_allowlisted_mutation_test.md) | Mutates the gate *and* its census instrument: twelve gate mutants plus the needle checks that prove the scan can still see. |
+| [cm_jev_detection_mutation_test](cm_jev_detection_mutation_test.md) | A fabricated `jev-detection.json` claiming reachable endpoints and submodule provenance must be refused by the probe replay. |
