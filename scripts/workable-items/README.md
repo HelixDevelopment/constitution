@@ -416,6 +416,39 @@ how many unconditional (C1) problems stay reported. A second freeze is refused.
 Until `states freeze` has run against a database, only C1 and the record invariants
 are active.
 
+### Path anchoring: flags vs. stored values (CON-696)
+
+The engine distinguishes two classes of path, and they deliberately do NOT share
+an anchor:
+
+- **CLI flag values** (`--db`, `--out-dir`, `--out-issues`, `--out-fixed`) are
+  typed by a human at a shell and resolve **relative to the invoking shell's
+  `$PWD`** — that is what makes
+  `go run -C <tool-dir> ./cmd/workable-items --db docs/workable_items.db`
+  write into the caller's tree rather than the tool's own source tree (HXC-201).
+- **Values stored in the database** (`item_history.evidence_path`,
+  `items.reproduction_evidence`, `items.investigation_evidence`,
+  `group_paths.path_glob`) are **repo-root-relative** and resolve against the
+  **database's own root**, derived from the database's location: the parent of
+  the directory holding the database when that directory is named `docs` (the
+  documented `<root>/docs/workable_items.db` layout), otherwise the database's
+  own directory. An **absolute** stored path is used as-is.
+
+So a stored path is written relative to the repository root and is read the same
+way, from any working directory: `validate` returns the SAME verdict whether it
+is invoked from the repository root, from a subdirectory, from an unrelated
+directory, or with a relative `--db`. CON-696 fixed this — the anchoring used to
+follow the reader's `$PWD`, so the same database and the same binary reported
+`OK — 616 items` from the repository root and 173 fabricated violations from
+`/tmp`, a §11.4.201(1) false-positive refusal that also buried any genuine
+finding.
+
+A consumer whose database lives outside the `<root>/docs/` layout declares its
+root explicitly with `WORKABLE_ITEMS_EVIDENCE_ROOT` (an absolute directory).
+When neither the override nor a decidable root is available (an in-memory or
+empty `--db`), resolution falls back to the invoking shell's `$PWD` — the
+previous behaviour, never worse.
+
 ### Honest boundaries
 
 - The engine checks that an evidence path EXISTS when a state is written or

@@ -200,7 +200,7 @@ func restoreCreatedAtCmd(args []string) int {
 	}
 
 	evRaw := strings.TrimSpace(*evidence)
-	if err := checkEvidencePath(evRaw); err != nil {
+	if err := checkEvidencePathAt(evidenceRootFor(*dbPath), evRaw); err != nil {
 		return rcaRefuse("EVIDENCE-UNRESOLVED", "%v", err)
 	}
 	evAbs := resolveInvocationRelative(evRaw)

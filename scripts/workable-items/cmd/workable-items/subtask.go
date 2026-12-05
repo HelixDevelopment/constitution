@@ -248,7 +248,7 @@ func subtaskStatusCmd(args []string) int {
 	// terminal status carries the same falsifiability burden as any other
 	// closure, and an unresolvable path recorded on a non-terminal transition
 	// would simply become a violation the moment that sub-task closes.
-	if !requireEvidencePath("subtask-status", *evidence) {
+	if !requireEvidencePath("subtask-status", evidenceRootFor(*dbPath), *evidence) {
 		return exitUsage
 	}
 

@@ -371,7 +371,7 @@ func validateCmd(args []string) int {
 	// Scoped to CLOSED items deliberately (§11.4.201(1) — a guard must assert the
 	// REAL condition and refuse nothing else): the mandate is that a CLOSURE's
 	// evidence resolves. An open item's in-progress note is not a closure claim.
-	if unresolvable, uerr := unresolvableClosureEvidence(db); uerr != nil {
+	if unresolvable, uerr := unresolvableClosureEvidence(db, evidenceRootFor(*dbPath)); uerr != nil {
 		violations = append(violations, fmt.Sprintf("closure-evidence integrity query: %v", uerr))
 	} else {
 		violations = append(violations, unresolvable...)
@@ -394,7 +394,7 @@ func validateCmd(args []string) int {
 	// evidence that resolves, a recorded blocker); the body records agree with
 	// the columns (column↔body, the Status-guard counterpart); and the closure
 	// invariants hold (C1 always; C2/C3 once `states freeze` armed the gate).
-	gateArmed, gerr := statesValidation(db, items, &violations)
+	gateArmed, gerr := statesValidation(db, items, evidenceRootFor(*dbPath), &violations)
 	if gerr != nil {
 		violations = append(violations, fmt.Sprintf("reproduction-state integrity query: %v", gerr))
 	}
@@ -421,9 +421,9 @@ func validateCmd(args []string) int {
 //
 // §1.1 PAIRED-MUTATION SENTINEL: replacing this body with `return true, nil`
 // removes every state invariant; states_cli_test.go then FAILs.
-func statesValidation(db *sql.DB, items []item, violations *[]string) (bool, error) {
+func statesValidation(db *sql.DB, items []item, evidenceRoot string, violations *[]string) (bool, error) {
 	for _, it := range items {
-		for _, p := range stateRecordProblems(it.States, true) {
+		for _, p := range stateRecordProblems(it.States, evidenceRoot) {
 			*violations = append(*violations, fmt.Sprintf("%s [%s/%s]: %s", it.AtmID, it.CurrentLocation, it.repOrDefault(), p))
 		}
 	}
@@ -637,12 +637,16 @@ func typeStatusMismatches(items []item) []string {
 // renamed. See TestClosureEvidence_UpdatedEventOnClosedItem_UnresolvablePath_NoViolation
 // for the RED→GREEN regression guard.
 //
-// Path anchoring reuses resolveInvocationRelative (the HXC-201 mechanism): an
-// absolute path is taken as-is, a relative one is anchored against the INVOKING
-// shell's $PWD rather than this process's cwd — mandatory because `go run -C`
-// relocates the child's cwd into this tool's own source tree, which would make
-// every repo-root-relative evidence path fail and turn this guard into exactly
-// the §11.4.201(1) false-positive refusal it must never become.
+// Path anchoring goes through resolveStoredPath against the DATABASE ROOT
+// (CON-696), never the invoking shell's $PWD and never the process cwd: an
+// absolute path is taken as-is, a relative one is anchored at the repository
+// that owns the database. Anchoring at $PWD made the verdict a function of where
+// the operator stood — `OK — 616 items` from the repo root, 173 fabricated
+// violations from /tmp, same DB and same binary — which was exactly the
+// §11.4.201(1) false-positive refusal this guard must never become. It is still
+// mandatory that a repo-root-relative evidence path RESOLVE (the `go run -C`
+// relocation that motivated the original $PWD mechanism is handled by deriving
+// the root from the database's own location, which `-C` does not move).
 //
 // The message distinguishes the two observed sub-classes so a finding is
 // actionable in one read (§11.4.201(5) — a refusal prints its resolved
@@ -653,7 +657,7 @@ func typeStatusMismatches(items []item) []string {
 // §1.1 PAIRED-MUTATION SENTINEL: replacing this function's body with
 // `return nil, nil` removes the guard; validate_evidence_test.go then FAILs —
 // proving the guard is not a tautology.
-func unresolvableClosureEvidence(db *sql.DB) ([]string, error) {
+func unresolvableClosureEvidence(db *sql.DB, evidenceRoot string) ([]string, error) {
 	rows, err := db.Query(`
 		SELECT h.id, h.atm_id, h.event_type, h.on_date, h.evidence_path
 		FROM item_history h
@@ -679,7 +683,7 @@ func unresolvableClosureEvidence(db *sql.DB) ([]string, error) {
 		if err := rows.Scan(&id, &atmID, &event, &onDate, &evidence); err != nil {
 			return nil, err
 		}
-		if _, statErr := os.Stat(resolveInvocationRelative(evidence)); statErr == nil {
+		if _, statErr := os.Stat(resolveStoredPath(evidenceRoot, evidence)); statErr == nil {
 			continue
 		}
 		kind := "well-formed path, but nothing exists there"

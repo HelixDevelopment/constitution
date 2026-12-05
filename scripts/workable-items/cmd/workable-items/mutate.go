@@ -323,7 +323,7 @@ func updateCmd(args []string) int {
 			fmt.Fprintf(os.Stderr, "update: %v\n", serr)
 			return exitUsage
 		}
-		if probs := stateRecordProblems(next, true); len(probs) > 0 {
+		if probs := stateRecordProblems(next, evidenceRootFor(*dbPath)); len(probs) > 0 {
 			fmt.Fprintf(os.Stderr, "update: refusing — %s\n", strings.Join(probs, "; "))
 			return exitUsage
 		}
@@ -914,7 +914,7 @@ func moveCmd(args []string) int {
 	// SUPPLIED path must resolve, because `move --to Fixed --status <terminal>`
 	// relocates an item INTO the closed set, making its audit row exactly the
 	// kind of closure-evidence row the HXC-217 validator scopes to.
-	if !requireEvidencePath("move", *evidence) {
+	if !requireEvidencePath("move", evidenceRootFor(*dbPath), *evidence) {
 		return exitUsage
 	}
 
@@ -968,7 +968,7 @@ func moveCmd(args []string) int {
 	// same status keeps a grandfather exemption it still holds).
 	if dest == "Fixed" {
 		keep := srcLoc == "Fixed" && newStatus == cur.Status
-		if probs := preventiveClosureCheck(db, *cur, newStatus, keep); len(probs) > 0 {
+		if probs := preventiveClosureCheck(db, *cur, newStatus, keep, evidenceRootFor(*dbPath)); len(probs) > 0 {
 			fmt.Fprintf(os.Stderr, "move: refusing — %s\n", strings.Join(probs, "\n  "))
 			return exitUsage
 		}

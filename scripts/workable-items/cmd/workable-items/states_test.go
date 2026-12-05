@@ -540,7 +540,14 @@ func TestStates_RecordProblems(t *testing.T) {
 		{"bad-time", stateRecord{ReproState: reproUnreproduced, ReproUpdatedAt: "2026-11-03 10:00"}, true, "RFC 3339"},
 	}
 	for _, c := range cases {
-		got := strings.Join(stateRecordProblems(c.r, c.resolve), "; ")
+		// CON-696: the flag selects pure-format mode vs. filesystem resolution;
+		// resolution itself is anchored at the DATABASE ROOT the fixture declared
+		// (newEvidenceRoot), never at the process cwd or $PWD.
+		evidenceRoot := ""
+		if c.resolve {
+			evidenceRoot = root
+		}
+		got := strings.Join(stateRecordProblems(c.r, evidenceRoot), "; ")
 		if c.want == "" && got != "" {
 			t.Errorf("%s: unexpected problems: %s", c.name, got)
 		}
