@@ -323,7 +323,11 @@ def cmd_verify_class(args):
         return EXIT_USAGE
 
     prefixes = []
-    for i, (core_path, subset_path) in enumerate(zip(cores, subsets)):
+    # strict=True: the `len(cores) != len(subsets)` guard above already refuses an unpaired
+    # flag list, and the pairing is positional (--core[i] belongs with --subset[i]); a
+    # truncated `zip` would silently verify only the first N of a longer list and report
+    # the whole class as byte-identical.
+    for i, (core_path, subset_path) in enumerate(zip(cores, subsets, strict=True)):
         core, err = _read_bytes(core_path, f"--core[{int(i)}]")
         if err:
             print(f"dispatch_prefix: {err}", file=sys.stderr)

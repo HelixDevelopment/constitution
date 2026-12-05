@@ -1812,7 +1812,10 @@ def _worktree_index_unique_paths(path, env=None):
             return None, f"git hash-object failed: {err3.strip()}"
         hashed.extend(lines)
     if to_hash:
-        for (p, h_index), h_live in zip(to_hash, hashed):
+        # strict=True: each chunk above is refused unless `len(lines) == len(chunk)`, so
+        # `hashed` holds exactly one hash per entry of `to_hash`. A truncated `zip` would
+        # silently stop comparing the tail and report the index as clean.
+        for (p, h_index), h_live in zip(to_hash, hashed, strict=True):
             if h_live != h_index:
                 problems.append(f"{p}: STAGED content differs from the worktree file (exists only in the "
                                 "index)")

@@ -173,7 +173,11 @@ def main(argv):
         ok = False
     else:
         differing = []
-        for i, (a, b) in enumerate(zip(pre_lines, new_lines)):
+        # strict=True: the branch's own `len(pre_lines) != len(new_lines)` guard already
+        # proved the two lists are the same length, and this check is purely positional
+        # (`pre_lines[i]` vs `new_lines[i]`). A truncated `zip` would report "no other lines
+        # differ" for a real edit, i.e. PASS on a changed carrier -- a silent false PASS.
+        for i, (a, b) in enumerate(zip(pre_lines, new_lines, strict=True)):
             if i != ip and a != b:
                 m = re.match(r"\| ([A-Za-z ]+) \|", a)
                 differing.append(m.group(1) if m else "line %d" % (i + 1))

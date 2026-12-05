@@ -386,7 +386,11 @@ def discover_untrusted_filter_drivers(root, timeout_s):
             toks.pop()
         if len(toks) % 2:
             raise FilterDiscoveryError(f"unparseable config listing in {d}")
-        for scope, kv in zip(toks[0::2], toks[1::2]):
+        # strict=True: the `len(toks) % 2` guard above already refused a listing that is not
+        # scope/value pairs, so both halves are the same length by construction; a truncated
+        # `zip` would silently ignore a trailing `filter.<name>.<driver>` config entry, i.e.
+        # leave a malicious filter driver UN-neutralised.
+        for scope, kv in zip(toks[0::2], toks[1::2], strict=True):
             key = kv.partition("\n")[0]
             if scope in trusted or not key.startswith("filter.") or key.count(".") < 2:
                 continue

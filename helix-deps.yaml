@@ -133,6 +133,19 @@ deps:
     why: "§11.4.162 OpenDesign UI design-system engine — canonical machine-readable design-token source (§11.4.216) + brand contract (§11.4.217) + living design-library catalogue (§11.4.218); consumed by every project that ships a user-facing UI"
     layout: grouped
 
+  # ─── HelixQA — the §11.4.27(B) QA-orchestration engine (added 2026-12-06, mission v74 P4) ──
+  # Own-org, flat (NO nested .gitmodules: `git ls-files .gitmodules` in the checkout is empty), so it
+  # neither nests nor duplicates the canon (§11.4.28(C)). Its own Go module graph composes EIGHT own-org
+  # modules through go.mod `replace ../<name>` directives (see its tracked helix-deps.yaml); those
+  # sibling checkouts are NOT declared here yet, so the Go legs are not buildable in this hub and are
+  # reported SKIP topology_unsupported by tests/helixqa/test_helixqa.sh. Documented in
+  # docs/mission/v74/P4_helixqa_gap.md.
+  - name: helixqa
+    ssh_url: git@github.com:HelixDevelopment/HelixQA.git
+    ref: 618b8b4dc1f4f3cc1198d649c72364ef848caeb6   # pinned sha = the recorded gitlink; origin/main tip (2026-12-06)
+    why: "§11.4.27(B) HelixQA QA-orchestration framework (module digital.vasic.helixqa): the mandated HelixQA test type — autonomous QA sessions, test banks, Vision-driven UI verification (§11.4.278) and anti-bluff scanning; incorporated so the type has a real, runnable entry point instead of an untracked gap"
+    layout: grouped
+
   # ─── Further external (non-own-org) third-party submodules, pinned at the recorded gitlinks (added 2026-11-01) ──
   - name: watch-skill
     ssh_url: git@github.com:oxbshw/watch-skill.git

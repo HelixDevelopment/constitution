@@ -363,7 +363,10 @@ def db_item_history(conn, item_id, as_of):
         (item_id,),
     )
     cols = ("id", "event_type", "by", "on_date", "reason", "evidence_path", "created_at")
-    rows = [dict(zip(cols, row)) for row in cur.fetchall()]
+    # strict=True: `cols` names exactly the seven columns the SELECT above asks for; a
+    # truncated `zip` would hand `history_upto` rows with fields silently missing, and a
+    # missing `event_type` would make a Reopened event invisible to the as-of cut.
+    rows = [dict(zip(cols, row, strict=True)) for row in cur.fetchall()]
     return history_upto(rows, as_of)
 
 

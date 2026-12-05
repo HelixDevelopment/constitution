@@ -28,6 +28,19 @@
 # proof that no parse tree changed). E722 (bare `except`) was already in the
 # default set and is unchanged.
 #
+# B905 (`zip()` without an explicit `strict=`) — DELIBERATELY ADDED (mission v74 P4,
+# CON-315). It was NOT in the 0.17.6 default set, so it was never enforced. It is
+# selected because it catches one real correctness class: `zip()` SILENTLY TRUNCATES
+# to the shorter iterable, so a dict built from `zip(cols, row)` quietly loses the
+# default value of every column that did not arrive, and a comparison loop built over
+# `zip(a, b)` quietly stops comparing — both read as PASS. The 27 pre-existing sites
+# were each decided individually (25 `strict=True`, 2 `strict=False`, 0 restructured);
+# the per-site reasoning is recorded in `docs/mission/v74/P4_b905_standard.md` so a
+# future reader can re-derive any single decision. Do NOT bulk-apply `strict=False`
+# to silence a new finding: `strict=False` is only correct where a shorter iterable is
+# genuinely meaningful AND that intent is provable from the surrounding code (both
+# surviving `strict=False` sites are of exactly that shape; each carries a comment).
+#
 # INTENTIONAL NOQA SITES THIS FILE MUST NOT BE READ AS ASKING TO "FIX"
 # The git-env-hermetic guard — `import os as _ge_os` / `for _ge_v in "GIT_DIR
 # ...".split():  # noqa: SIM905` / `_ge_os.environ.pop(_ge_v, None)` / `import os
@@ -60,6 +73,7 @@ explicit-preview-rules = false
 select = [
     "ASYNC100", "ASYNC105", "ASYNC115", "ASYNC116", "ASYNC210", "ASYNC220", "ASYNC221", "ASYNC222", "ASYNC230", "ASYNC251",
     "B002", "B003", "B004", "B005", "B006", "B008", "B009", "B010", "B012", "B013", "B014", "B015", "B016", "B017", "B018", "B019", "B020", "B021", "B022", "B023", "B025", "B026", "B029", "B030", "B031", "B032", "B033", "B035", "B039",
+    "B905",
     "BLE",
     "C400", "C401", "C402", "C403", "C404", "C405", "C406", "C408", "C409", "C410", "C411", "C413", "C414", "C415", "C417", "C418", "C419",
     "D419",

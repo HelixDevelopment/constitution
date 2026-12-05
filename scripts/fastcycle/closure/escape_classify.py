@@ -176,7 +176,11 @@ def db_reopened_in_window(conn, frm, to):
         (frm, to),
     )
     cols = ("id", "atm_id", "event_type", "by", "on_date", "reason", "evidence_path", "created_at")
-    return [dict(zip(cols, row)) for row in cur.fetchall()]
+    # strict=True: `cols` names exactly the eight columns the SELECT above asks for, so a
+    # mismatch means the SELECT and this tuple drifted. `dict(zip(...))` would then drop
+    # the tail silently and the consumer would read a missing key later (or a `.get()`
+    # would report an empty column) rather than the schema change being raised here.
+    return [dict(zip(cols, row, strict=True)) for row in cur.fetchall()]
 
 
 def db_item_type(conn, item_id):

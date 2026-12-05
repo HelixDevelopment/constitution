@@ -1938,10 +1938,22 @@ hi_verify() { # strict: 1 when only installer-controlled changes are expected
     hi_check inheritance skip
   fi
   hi_status_paths; S_CHANGED=(${S_TMP_PATHS[@]+"${S_TMP_PATHS[@]}"})
-  local unexpected="" q pre
+  local unexpected="" q pre shim=0
+  # §11.4.177: the delegated updater writes the project's release shim (scripts/release.sh) BEFORE this verify
+  # runs, and both the updater and the installer treat that shim as convenience wiring that never fails an
+  # install. A strict run must therefore not call our own shim an unexpected change -- that turned a working
+  # update into exit 5 (verify: status_only_expected_paths FAILED). Excused only when the shim is the SOLE new
+  # entry under scripts/, so a genuine unexpected change sitting next to it still fails.
+  { [ -e "$O_ROOT/scripts/release.sh" ] || [ -L "$O_ROOT/scripts/release.sh" ]; } && shim=1
   for p in ${S_CHANGED[@]+"${S_CHANGED[@]}"}; do
     case "$p" in .gitmodules|"$HI_SUB"|CLAUDE.md|AGENTS.md|GEMINI.md|QWEN.md) continue ;; esac
     case "$p:$S_MANIFEST" in helix-deps.yaml:created|helix-deps.yaml:needs-completion) continue ;; esac
+    if [ "$shim" = 1 ]; then
+      [ "$p" = scripts/release.sh ] && continue
+      # git status collapses a wholly untracked directory and keeps its trailing slash: accept it only when
+      # the shim is the sole entry under scripts/
+      if [ "${p%/}" = scripts ] && [ "$(hi_git --no-optional-locks status --porcelain -uall -- scripts 2>/dev/null | wc -l | tr -d ' ')" = 1 ]; then continue; fi
+    fi
     pre=0; for q in ${S_PRESTATUS[@]+"${S_PRESTATUS[@]}"}; do [ "$q" = "$p" ] && { pre=1; break; }; done
     [ "$pre" = 1 ] || unexpected+="$(hi_term_safe "$p") "
   done

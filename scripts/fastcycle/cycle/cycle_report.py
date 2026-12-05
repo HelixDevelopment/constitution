@@ -576,7 +576,10 @@ def db_item_history(conn, item_id):
         (item_id,),
     )
     cols = ("id", "event_type", "by", "on_date", "reason", "evidence_path", "created_at")
-    return [dict(zip(cols, row)) for row in cur.fetchall()]
+    # strict=True: `cols` names exactly the seven columns the SELECT above asks for; a
+    # truncated `zip` would build a history row with fields silently missing, and the
+    # cycle report would print it as though the event carried no reason/evidence.
+    return [dict(zip(cols, row, strict=True)) for row in cur.fetchall()]
 
 
 def db_item_row(conn, item_id):
@@ -589,7 +592,9 @@ def db_item_row(conn, item_id):
     if not row:
         return None
     cols = ("atm_id", "type", "status", "created_at", "last_modified")
-    return dict(zip(cols, row))
+    # strict=True: `cols` names exactly the five columns the SELECT above asks for; a
+    # schema drift must raise here, not produce a row dict missing its status.
+    return dict(zip(cols, row, strict=True))
 
 
 # ---------------------------------------------------------------------------

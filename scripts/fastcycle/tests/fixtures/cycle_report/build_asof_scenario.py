@@ -597,11 +597,17 @@ def build_matrix(out, mode):
                                "rule_cells": RULE_CELLS},
                 "cells": [{"cell_id": c["cell_id"], "kind": c["kind"], "dims": c["dims"],
                            "items": [{"atm_id": it["atm_id"], "type": it["type"],
-                                      "rows": [dict(zip(cols, r), seq=seq_of[(it["atm_id"], k)])
+                                      # strict=True on all three: the row/commit/round tuples are
+                                      # built to the shapes declared at the top of this file (6, 3
+                                      # and 3 fields) and each is already unpacked to that width
+                                      # above. A wrong-width tuple would otherwise produce a
+                                      # manifest with fields silently missing, and the report under
+                                      # test would be compared against a FICTIONAL fixture.
+                                      "rows": [dict(zip(cols, r, strict=True), seq=seq_of[(it["atm_id"], k)])
                                                for k, r in enumerate(it["rows"] + it["late_rows"])],
-                                      "commits": [dict(zip(("subject", "author_date", "committer_date"), cm))
+                                      "commits": [dict(zip(("subject", "author_date", "committer_date"), cm, strict=True))
                                                   for cm in it["commits"]],
-                                      "rounds": [dict(zip(("started_at", "ended_at", "tokens"), rd))
+                                      "rounds": [dict(zip(("started_at", "ended_at", "tokens"), rd, strict=True))
                                                  for rd in it["rounds"]]}
                                      for it in c["items"]]}
                           for c in cells]}
