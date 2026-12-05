@@ -7761,3 +7761,14 @@ Measured 2026-12-05 on 2cf6ae35. scripts/install.sh documents and implements the
 **Affected scope / file-scope manifest:**
 scripts/install.sh; new sha256 pin file; scripts/setup.sh
 
+## CON-651 — The tracker exporter drops the 11.4.44 revision header from the generated summaries
+
+**Status:** Queued
+**Type:** Bug
+**Severity:** Medium
+
+Measured 2026-12-05 on 2cf6ae35 while landing CON-670. Running the canonical document-sync engine (scripts/reporting/report_item.sh, which invokes the configured sync_command 'scripts/workable-items/bin/workable-items export --db docs/workable_items.db --out-dir docs --no-formats') regenerated docs/Issues_Summary.md and docs/Fixed_Summary.md WITHOUT their §11.4.44 header: the committed versions began '# Issues_Summary' then '**Revision:** 23' and '**Last modified:** 2026-12-04T21:39:08Z' (and '# Fixed_Summary' with Revision 17), and after the export those two lines were gone (git diff HEAD~1 -- docs/Fixed_Summary.md shows exactly '-**Revision:** 17 / -**Last modified:** ...' as the only removals). docs/Issues.md and docs/Fixed.md KEPT their headers, so the defect is specific to the two SUMMARY generators, not to the exporter as a whole. Consequences: §11.4.44 requires every IN-scope tracked Markdown document to carry the header, and §11.4.53/§11.4.19 make these summaries mandatory companions regenerated on every change — so the canonical, mandated path (regenerate from the DB) produces a document that violates a pre-build gate, and the only way to keep the gate green is to hand-author a header the generator will strip again on the next run. scripts/doc_revision_bump.sh cannot repair it either: it FAILS CLOSED with 'no §11.4.44 Revision header within the first 40 lines — nothing written (this script never creates a header)'. Fix: make the summary generation emit the header (revision carried forward and incremented, timestamp set at generation), so that regeneration is idempotent with respect to §11.4.44; add a paired regression test that runs the export twice and asserts the header survives with a rising revision; and add the header assertion to the summary generator's own gate rather than relying on a downstream check. Acceptance: the export, run twice on the same tree, leaves both summaries with a §11.4.44 header and a strictly increasing Revision, and no human hand-edit is needed to keep the pre-build sweep green.
+
+**Affected scope / file-scope manifest:**
+scripts/workable-items (export/summary generator); docs/Issues_Summary.md; docs/Fixed_Summary.md; a paired regression test; the summary gate
+
