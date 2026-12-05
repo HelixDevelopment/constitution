@@ -1,7 +1,7 @@
 # CodeGraph Tooling Guide — task by task
 
-**Revision:** 1
-**Last modified:** 2026-12-04T17:42:04Z
+**Revision:** 2
+**Last modified:** 2026-12-05T00:45:16Z
 
 | Field | Value |
 |---|---|
@@ -581,9 +581,11 @@ An upgrade is where the fix silently vanishes (incident 5). Work in this order.
    bash <constitution>/scripts/codegraph/codegraph_safe.sh --project "$PWD" verify
    ```
 
-5. **Append to the ledger.** `codegraph_update.sh` and `codegraph_sync.sh` append to
-   `docs/codegraph/Status.md` themselves. `codegraph_safe.sh` appends when the file exists and
-   reports SKIP-with-reason when it does not — the run is not failed either way.
+5. **Append to the ledger.** `codegraph_update.sh` appends to `docs/codegraph/Status.md` itself.
+   `codegraph_safe.sh` appends when the file exists and reports SKIP-with-reason when it does not — the
+   run is not failed either way. (`scripts/codegraph_sync.sh` used to do this too; it was **deleted
+   2026-12-05**, because it was a second writer of the index beside `codegraph_safe.sh`. See
+   `docs/scripts/codegraph_sync.md`.)
 
 **Verify:** all four commands green, and the ledger has a new dated entry.
 

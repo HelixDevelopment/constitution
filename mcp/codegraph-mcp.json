@@ -1,0 +1,25 @@
+{
+  "mcpServers": {
+    "codegraph": {
+      "description": "CodeGraph index, READ-ONLY (§11.4.80(4)). Installable template: copy this entry into a platform's MCP config. The command MUST be the sanctioned wrapper scripts/codegraph/codegraph_mcp.sh (execs a receipt-verified mcpro1 runner with `serve --mcp --no-watch`, refuses while a live writer exists, never creates an index) — NEVER `command: \"codegraph\"` with `args: [\"serve\", \"--mcp\"]`, which writes the index from a file watcher and is the measured cause of the 'database is locked' collision with an in-flight bulk sync. Only read-only tools are listed in autoApprove.",
+      "command": "scripts/codegraph/codegraph_mcp.sh",
+      "args": [
+        "serve",
+        "--mcp",
+        "--no-watch"
+      ],
+      "env": {},
+      "disabled": false,
+      "autoApprove": [
+        "explore",
+        "node",
+        "search",
+        "callers",
+        "callees",
+        "impact",
+        "files",
+        "status"
+      ]
+    }
+  }
+}
