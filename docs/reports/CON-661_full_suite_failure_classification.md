@@ -1,7 +1,7 @@
 # CON-661 — full-suite failure classification (evidence report)
 
-**Revision:** 3
-**Last modified:** 2026-12-05T03:51:39Z
+**Revision:** 4
+**Last modified:** 2026-12-05T04:01:10Z
 
 **Date:** 2026-12-05
 **Scope:** every unit in `config/full_suite_manifest.tsv` (default tier) re-run on this host, each failure
@@ -96,7 +96,7 @@ change a decision-layer input from the environment. Every other `scripts/jev/lib
 an allowlist row of kind `product-runtime`; `JEV_MODEL` was simply forgotten. Fix: that row added in the same
 style. Proof: `VERDICT: PASS ... uncovered=0 stale=0 needle=ok`, and C3 in the unit now passes.
 
-### D6 (fixed) — a unit that flips on host noise (§11.4.50 non-determinism)
+### D6 (fixed, but see D16) — a unit that flips on host noise (§11.4.50 non-determinism)
 `scripts/codegraph/tests/test_unit_safe.sh` **U23** produced **FAIL (x9) and PASS (w6) on the SAME tree**
 ("detached launch returns at once with a pids record"): `dt=4` against `[ dt < 4 ]` measured in WHOLE seconds
 against a 4 000 ms stub — zero slack at 1 s granularity. Three successive causes, each measured, each removed:
@@ -104,6 +104,11 @@ whole-second measurement -> milliseconds; a 4 000 ms stub against a 3 000 ms bou
 a measured `dt_ms=3571` launch on a loaded host, which no absolute bound survives -> the bound is now **half the
 stub's sleep** (6 000 ms), which is what the case actually claims (the launch did not wait for the child) and
 still catches a non-detached launch, which would block the full 12 s.
+CAVEAT, measured after the fix: U23 is green N=3, but the SAME unit has another load-sensitive case —
+**U42** ("dbinfo never COUNTs the nodes table ... instant even over a 300M-row view") wraps its probe in
+`timeout 10`, and on a host at load ~33 that timeout is consumed by interpreter startup plus the SQLite open
+(`b=0(124=timeout: full COUNT)`), so the unit still fails under load for a reason that is not the behaviour it
+tests. That case is D16's class, not U23's, and I did not invent a new budget for it.
 
 ### D7 (not fixed — pre-existing mutation survivor, needs the patch owner)
 `scripts/codegraph/tests/test_resolve1_mutations.sh` **M4 FAIL**: mutant M4 removes the memo reset at
@@ -197,7 +202,8 @@ Two units fail ONLY on a wall-clock budget while their assertions pass:
 `scripts/hooks/test_guard_destructive_paths.sh` — 1 failure of its whole suite,
 `FAIL [perf: 8000 chained functions] expected rc=0 within 6s, got rc=0 in 7.5s` (the guard's own verdict was
 rc=0, i.e. correct, and only the budget missed); and `scripts/label-sync/render/tests/test_render.sh` —
-`FAIL A4 statusline latency -- avg 107ms`. Both reproduce on a host at load ~33 (another agent's work plus this
+`FAIL A4 statusline latency -- avg 107ms`; and `scripts/codegraph/tests/test_unit_safe.sh` **U42** (see the
+D6 caveat). All reproduce on a host at load ~33 (another agent's work plus this
 classification sweep) and neither is a behaviour defect. The fix pattern is the one applied to D6/U23 — express
 the budget relative to a measured baseline, or SKIP on a measured load condition as
 `tests/scaling/test_parallel_scaling.sh` does — but picking the new budget belongs to each script's owner; a
