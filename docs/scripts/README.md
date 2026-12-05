@@ -648,3 +648,8 @@ is not listed here is an orphan (§11.4.212) — this index is what makes it rea
 - [verify_constitution_latest.sh](verify_constitution_latest.md)
 - [verify_upstream_parity.sh](verify_upstream_parity.md)
 - [visibility.py](visibility.md)
+
+## Transport chaos tests
+
+- [test_transport_chaos](test_transport_chaos.md)
+- [test_transport_chaos mutation](test_transport_chaos_mutation.md)
