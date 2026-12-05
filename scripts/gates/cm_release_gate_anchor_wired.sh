@@ -185,8 +185,8 @@ CLAUSES=(
 # pinned as its whole paragraph (the lines between two blank lines or headings around the marker line), so a sentence
 # added on the line after the note, or on the line before it, with no blank line between, is pinned text too (audit 3
 # of 2026-11-07, B1: a pin of the marker line alone let a continuation line through).
-PIN_CANON='b7cbd33398e2e6415884de7ea54fcd2b321dcd0c5e444305709370e66feff3dc'       # the §11.4.298 block of Constitution.md
-PIN_CARRIER='217e842b2c2b04cb7711f798b7cbd7061e473abfae94c80b3d7ef4c1a5150ec5'     # the §11.4.298 block of each mirror (CLAUDE.md, AGENTS.md, QWEN.md, GEMINI.md)
+PIN_CANON='2099442a90caba3a4bbb5966d9061f3c1983e6c3e450ed32dacfe31e78e18690'       # the §11.4.298 block of Constitution.md
+PIN_CARRIER='6a0731306da39a2fde6d401e20ab5bddabaf20d23d09953216621c443ca9d32d'     # the §11.4.298 block of each mirror (CLAUDE.md, AGENTS.md, QWEN.md, GEMINI.md)
 PIN_NOTE_293='e9d1cf2e393560c04e5e8873270692ca3364de23acbe1f0b823ae97911eb6724'    # the paragraph of the "Refinement note (2026-11-07, release gate)." of §11.4.293
 PIN_NOTE_HS_289='3085c43727c8a41310e309d66660cfd9e0f7e91d9ee57a2931d1b7f6902d0d68'  # the paragraph of the "Refinement note (2026-12-01, hosted static files)." of §11.4.289
 PIN_NOTE_HS_293='ce0fa795f326186b73265aa52ec30d2f11820db792052a15c1982595e6fdde7e'  # the same note of §11.4.293
