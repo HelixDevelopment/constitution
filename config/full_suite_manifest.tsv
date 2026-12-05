@@ -591,6 +591,7 @@ scripts/gates/cm_covenant_114_297_propagation_mutation_test.sh	sh	entry	heavy	ba
 scripts/gates/cm_covenant_114_298_propagation_mutation_test.sh	sh	entry	heavy	bash	-	auto
 scripts/gates/cm_covenant_114_299_propagation_mutation_test.sh	sh	entry	heavy	bash	-	auto
 scripts/gates/cm_covenant_114_300_propagation_mutation_test.sh	sh	entry	heavy	bash	-	auto
+scripts/gates/cm_covenant_114_301_propagation_mutation_test.sh	sh	entry	heavy	bash	-	auto
 scripts/gates/cm_covenant_12_9_propagation_mutation_test.sh	sh	entry	heavy	bash	-	auto
 scripts/gates/cm_dangerous_combination_fail_closed_mutation_test.sh	sh	entry	heavy	bash	-	auto
 scripts/gates/cm_decisions_override_valid_mutation_test.sh	sh	member	heavy	-	tests/decisions/run_all.sh	auto: run by tests/decisions/run_all.sh
@@ -606,6 +607,7 @@ scripts/gates/cm_every_finding_closed_or_tracked_mutation_test.sh	sh	entry	heavy
 scripts/gates/cm_evidence_analyzer_self_validated_mutation_test.sh	sh	entry	heavy	bash	-	auto
 scripts/gates/cm_faq_from_real_questions_mutation_test.sh	sh	entry	heavy	bash	-	auto
 scripts/gates/cm_feature_directive_mutation_test.sh	sh	entry	heavy	bash	-	auto
+scripts/gates/cm_firebase_review_cadence_mutation_test.sh	sh	entry	heavy	bash	-	auto
 scripts/gates/cm_first_refusal_observed_mutation_test.sh	sh	entry	heavy	bash	-	auto
 scripts/gates/cm_full_suite_manifest_complete_mutation_test.sh	sh	entry	heavy	bash	-	auto
 scripts/gates/cm_gate_env_reads_allowlisted_mutation_test.sh	sh	entry	heavy	bash	-	auto
@@ -651,9 +653,11 @@ scripts/gates/cm_no_narrative_only_pass_mutation_test.sh	sh	entry	heavy	bash	-	a
 scripts/gates/cm_no_nested_markdown_fence_leak_mutation_test.sh	sh	entry	heavy	bash	-	auto
 scripts/gates/cm_opendesign_ui_system_mutation_test.sh	sh	entry	heavy	bash	-	auto
 scripts/gates/cm_oracle_strategy_named_and_independent_mutation_test.sh	sh	entry	heavy	bash	-	auto
+scripts/gates/cm_payg_default_cheap_tier_mutation_test.sh	sh	entry	heavy	bash	-	auto
 scripts/gates/cm_pr_delivery_account_name_free_mutation_test.sh	sh	entry	heavy	bash	-	auto
 scripts/gates/cm_pr_delivery_anchor_wired_mutation_test.sh	sh	entry	heavy	bash	-	auto
 scripts/gates/cm_provisional_done_anchor_wired_mutation_test.sh	sh	entry	heavy	bash	-	auto
+scripts/gates/cm_python_lint_ratchet_mutation_test.sh	sh	entry	heavy	bash	-	auto
 scripts/gates/cm_readme_badge_row_at_top_mutation_test.sh	sh	entry	heavy	bash	-	auto
 scripts/gates/cm_release_gate_anchor_wired_mutation_test.sh	sh	entry	heavy	bash	-	auto
 scripts/gates/cm_release_tag_carry_mutation_test.sh	sh	entry	heavy	bash	-	auto
@@ -678,6 +682,7 @@ scripts/gates/cm_unreferenced_gate_bound_or_retired_mutation_test.sh	sh	entry	he
 scripts/gates/cm_upstream_parity_mutation_test.sh	sh	entry	heavy	bash	-	auto
 scripts/gates/cm_user_manual_per_component_mutation_test.sh	sh	entry	heavy	bash	-	auto
 scripts/gates/cm_version_increment_on_deploy_mutation_test.sh	sh	entry	heavy	bash	-	auto
+scripts/gates/cm_waiver_rostered_expiry_tracked_mutation_test.sh	sh	entry	heavy	bash	-	auto
 scripts/gates/cm_wizard_ui_block_consistent_mutation_test.sh	sh	entry	heavy	bash	-	auto
 scripts/gates/cm_zero_findings_audit_sweep_mutation_test.sh	sh	entry	heavy	bash	-	auto
 scripts/gates/cm_zero_findings_monotone_ratchet_mutation_test.sh	sh	entry	heavy	bash	-	auto
@@ -809,6 +814,8 @@ tests/action_prefix/test_subsystem_shortcuts.sh	sh	entry	default	bash	-	auto
 tests/agent_stack/test_agent_stack_policy.sh	sh	entry	default	bash	-	auto
 tests/agent_stack/test_post_update_wiring_defect.sh	sh	entry	default	bash	-	auto
 tests/audit/test_zero_findings_sweep.sh	sh	entry	default	bash	-	auto
+tests/constitution/test_verify_all_constitution_rules.sh	sh	entry	default	bash	-	auto
+tests/constitution/test_verify_all_constitution_rules_mutation.sh	sh	entry	heavy	bash	-	auto
 tests/constitution_cmd/mutation_test_constitution_cmd.sh	sh	member	heavy	-	tests/constitution_cmd/mutation_test_constitution_cmd_shard_1.sh	override: run in four shards by tests/constitution_cmd/mutation_test_constitution_cmd_shard_1.sh to _4.sh (--shard K/4, one unit each, under the runner's 900 s default; as one unit the whole list reached the limit at 900.1 s with 46 of the 48 mutants killed); covered_by names shard 1 (one entry per row); every shard checks the other three exist and are entries
 tests/constitution_cmd/mutation_test_constitution_cmd_shard_1.sh	sh	entry	heavy	bash	-	auto
 tests/constitution_cmd/mutation_test_constitution_cmd_shard_2.sh	sh	entry	heavy	bash	-	auto
@@ -952,8 +959,7 @@ tests/jev/fixtures/tools/claude_toolkit/scripts/jev-setup.sh	sh	fixture	-	-	-	fi
 tests/jev/fixtures/write_census.py	py	fixture	-	-	-	fixture path (not a test entry point)
 tests/jev/lib_assert.sh	sh	excluded	-	-	-	reason: helper: sourced by tests/jev/test_anchor_renumber_integrity.sh
 tests/jev/lib_token_proof.sh	sh	excluded	-	-	-	reason: helper: sourced by tests/jev/test_token_proof_chaos.sh
-tests/jev/run_all.sh	runall	entry	default	runall-members	-	auto
-tests/jev/run_all.sh	runall	entry	default	runall-members	-	override: runall-whole made the 65 default members one 1800 s unit, which the sweep could only ever truncate (measured 2026-12-05: 23 of 65 members in 1920 s); runall-members runs each member as its own 900 s unit and stops a default entry covering the 2 heavy members (manifest check rule)
+tests/jev/run_all.sh	runall	entry	default	runall-members	-	override: runall-whole made the 65 default members one 18-minute unit; runall-members keeps per-member tiers
 tests/jev/s4_round14_sweep_x_chaos_test.sh	sh	entry	heavy	bash	-	auto
 tests/jev/s4_round14_sweep_y_chaos_test.sh	sh	entry	heavy	bash	-	auto
 tests/jev/s4_round14_sweep_zd_chaos_test.sh	sh	entry	heavy	bash	-	auto
@@ -1206,6 +1212,8 @@ tests/test_type_coverage.sh	sh	entry	default	bash	-	auto
 tests/test_verify_helix_deps_manifests.sh	sh	entry	default	bash	-	auto
 tests/testing/test_compute_badges.sh	sh	entry	default	bash	-	auto
 tests/testing/test_doc_revision_bump.sh	sh	entry	default	bash	-	auto
+tests/testing/test_generate_status_summary.sh	sh	entry	default	bash	-	auto
+tests/testing/test_recent_work_validate.sh	sh	entry	default	bash	-	auto
 tests/testing/test_sync_governance_twins.sh	sh	entry	default	bash	-	auto
 tests/testing/test_sync_issues_docs_flags.sh	sh	entry	default	bash	-	auto
 tests/testing/test_sync_readme_export.sh	sh	entry	default	bash	-	auto
@@ -1235,6 +1243,7 @@ tests/wizard_ui/test_banner.sh	sh	entry	default	bash	-	entry: run directly by th
 tests/wizard_ui/test_mutations.sh	sh	entry	default	bash	-	override: the mutation suite is fast (measured <5s); tier default is intentional, not an oversight
 tests/wizard_ui/test_setup_integration.sh	sh	entry	default	bash	-	entry: run directly by the suite (the aggregate runner is excluded to avoid double-running)
 tests/wizard_ui/test_ui.sh	sh	entry	default	bash	-	entry: run directly by the suite (the aggregate runner is excluded to avoid double-running)
+tests/wizard_ui/test_wizard_ui_preinit_guard.sh	sh	entry	default	bash	-	auto
 tests/workable_items/remint_branch_sweep.py	py	entry	heavy	python3	-	auto
 tests/workable_items/remint_branch_sweep_mutations.py	py	entry	heavy	python3	-	auto
 tests/workable_items/secret_shape_fixtures.py	py	entry	default	python3	-	override: class entry: the shared secret-shape fixture rows; run alone it checks its own invariants (labels once, hit rows with their EXPECT_RULES tuple, miss rows with a reason, the reviewer lists at their verbatim sizes)
@@ -1248,7 +1257,3 @@ tests/workable_items/test_secret_canon.py	py	entry	default	python3	-	auto
 tests/workable_items/test_secret_frontend.py	py	entry	default	python3	-	auto
 tests/workable_items/test_secret_shapes.py	py	entry	default	python3	-	auto
 tests/workable_items/test_secret_shapes_r11.py	py	entry	default	python3	-	auto
-tests/constitution/test_verify_all_constitution_rules.sh	sh	entry	default	bash	-	auto
-tests/constitution/test_verify_all_constitution_rules_mutation.sh	sh	entry	heavy	bash	-	auto
-tests/testing/test_generate_status_summary.sh	sh	entry	default	bash	-	auto
-tests/testing/test_recent_work_validate.sh	sh	entry	default	bash	-	auto
