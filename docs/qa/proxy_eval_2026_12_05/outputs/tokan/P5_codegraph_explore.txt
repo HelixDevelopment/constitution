@@ -1,0 +1,61 @@
+**Exploration: how does the reporting directive engine parse actions**
+
+Found 136 symbols across 8 files.
+
+**Blast radius — what depends on these (update/verify before editing)**
+
+- `parse` (scripts/full_suite/run_full_suite.py:700) — 4 callers in `scripts/full_suite/run_full_suite.py`; tested via callers: `scripts/fastcycle/tests/fixtures/resume_revalidate/_pinned/handoff_pre_r6_fix.py`, `scripts/fastcycle/tests/fixtures/resume_revalidate/_pinned/handoff_pre_r4i1_fix.py` +5
+- `parse` (scripts/constitution_ext/wiring_ledger.py:903) — 1 caller in `scripts/constitution_ext/wiring_ledger.py`; no tests found within 3 caller hops
+- `report` (scripts/workable-items/remint_ids.py:1902) — 1 caller in `scripts/workable-items/remint_ids.py`; no tests found within 3 caller hops
+- `report` (docs/qa/tracker_intake_2026_11_12_v5/tools/range_scan.py:112) — 1 caller in `docs/qa/tracker_intake_2026_11_12_v5/tools/range_scan.py`; no tests found within 3 caller hops
+- `report` (docs/qa/tracker_intake_2026_11_12_v5/tools/leak_scan.py:134) — 1 caller in `docs/qa/tracker_intake_2026_11_12_v5/tools/leak_scan.py`; no tests found within 3 caller hops
+
+**Relationships**
+
+**calls:**
+- parse → lex
+- parse → parse_list
+- model → parse
+- interpret_file → parse
+- exec_argv → parse
+- cmdsub → parse
+- lex → add
+- lex → _expansion
+- lex → flush
+- lex → _skip_dq
+- ... and 140 more
+
+**instantiates:**
+- parse → P
+- lex → ShParseError
+- parse_list → _Bg
+- parse_list → ShParseError
+- run → Refused
+- run → Usage
+- run → Ledger
+- run → Refs
+- cmd_verify → Blind
+
+**references:**
+- lex → ASSIGN
+... [cdm: 561 lines elided] ...
+... (gap) ...
+
+1899	        known.append("%s: lifecycle history rows vehicle %d, landed %d (history is not carried; M-14)" % (new, life_v, life_r))
+1900	
+1901	
+1902	def report(bad, known, n, mode):
+1903	    for k in known:
+1904	        print("KNOWN " + k)
+1905	    for b in bad:
+1906	        print("MISMATCH " + b)
+1907	    print("RESULT: %s mode=%s items=%d mismatches=%d known=%d" % ("PASS" if not bad else "FAIL", mode, n, len(bad), len(known)))
+1908	    return 1 if bad else 0
+1909	
+1910	
+1911	# ---------------------------------------------------------------- text files
+```
+
+
+---
+> **Verbatim source for 8 files is included above — treat it as already Read.** Some sections were trimmed for size; gap markers and file headers name what was elided. For those, or anything under "Not shown above", make ANOTHER codegraph_explore with those exact names instead of reading the files — it returns their source with line numbers.

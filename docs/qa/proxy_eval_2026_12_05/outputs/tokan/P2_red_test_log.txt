@@ -1,0 +1,61 @@
+== sync-integration (sandbox <scratch>/syncfix4.Jiag/tmp/i3c/helix-sync-test.HsU02I)
+  ok   fresh clone: exit 0
+  ok   fresh clone: verdict CURRENT
+  ok   discovery: 4 repositories
+  ok   discovery: nested inner found
+  ok   control needle ok
+  ok   own-org detected for libs/a
+  ok   third-party detected for vendor/t
+  ok   pin at-main for libs/a
+  ok   fetch ran once per remote (4)
+  ok   behind: exit 3
+  ok   behind: verdict
+  ok   root behind by 1
+  ok   libs/a pin behind-main
+  ok   check changed nothing (root)
+  ok   check changed nothing (libs/a)
+  ok   tsv has 5 lines (header + 4)
+  ok   dry-run: exit 3 (refs already fetched)
+  ok   dry-run: no fetch in the shim log
+  ok   dry-run: no change
+  ok   no-fetch: no fetch in the shim log
+  ok   no-fetch: sees only already-fetched refs (behind 1)
+  ok   apply: exit 3 (libs/a pin still behind: not fully current)
+  ok   apply: verdict UPDATES-AVAILABLE
+  ok   apply: root at upstream main
+  ok   apply: root result updated
+  ok   apply: libs/a unchanged without --advance-pins
+  ok   apply: libs/a still reported behind
+  ok   apply: root on branch main still
+  ok   apply: exactly one merge, and it is --ff-only
+  ok   advance-pins: exit 0
+  ok   advance-pins: libs/a at upstream main
+  ok   advance-pins: gitlink staged in root
+  ok   advance-pins: no commit created
+  ok   advance-pins: third-party untouched
+  ok   advance-pins: third-party behind is informational (current)
+  ok   advance-third-party: vendor/t advanced
+  ok   idempotent: exit 0
+  ok   idempotent: root unchanged
+  ok   idempotent: index unchanged
+... [cdm: 89 lines elided] ...
+  ok   follow then blocked: reason unreachable:origin
+  ok   follow then blocked: exit 4
+  FAIL advance-pins, submodule on branch: not moved (expected [b5c169411218e27e6f4cdf37f187bfb273538157] got [165ec59683dedec891157ce1136b4f9fb7a9972a])
+  FAIL advance-pins, submodule on branch: still on topic (expected [topic] got [])
+  FAIL advance-pins, submodule on branch: action recorded (missing [advance-skipped:submodule-on-branch])
+  FAIL advance-pins, submodule on branch: reason kept-on-branch:advance-pin (expected [True] got [False])
+  FAIL advance-pins, submodule on branch: nothing staged (expected [] got [libs/a])
+  FAIL advance-pins, submodule on branch: exit 4 (expected [4] got [0])
+  ok   advance-pins control (detached): starts at the recorded pin
+  ok   advance-pins control (detached): starts detached
+  ok   advance-pins control (detached): advanced
+  ok   advance-pins control (detached): staged
+  ok   follow blocked: the new pin is not present in the child (precondition)
+  ok   follow blocked: the parent moved to the new pin
+  ok   follow blocked: libs/a stays where it was
+  ok   follow blocked: libs/a failed
+  ok   follow blocked: one follow-blocked action
+  ok   follow blocked: exit 1
+  ok   follow blocked: verdict FAILED
+sync-integration: PASS 122 FAIL 25

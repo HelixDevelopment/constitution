@@ -1,0 +1,14 @@
+PASS  llmslim default: Read output is NOT compressible
+PASS  llmslim default: MCP tool output is NOT compressible
+PASS  llmslim default: Bash output IS compressible
+PASS  llmslim default: JSON output is left alone
+PASS  tokan truncates a source-file read (lossy on Read)  [59468 -> 1820 chars]
+PASS  tokan keeps under half of the non-blank source lines  [238/1246 kept]
+PASS  tokan drops most ledger finding_ids  [60/1311 present]
+PASS  tokan drops CodeGraph file paths  [8/11 kept]
+PASS  control: the 'Blast radius' heading IS retained (head region)
+PASS  recorded: llmslim saves 0.0% on the source read  [0.0%]
+PASS  recorded: tokan saves over 90% of the source read (the net-loss case)  [96.7%]
+PASS  recorded: llmslim default skips CodeGraph entirely
+
+0 failure(s)

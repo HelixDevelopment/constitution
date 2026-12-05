@@ -1,0 +1,6 @@
+relay_control          PREFIX-STABLE  byte-identical prefix (msgs=3, first_diff=None)
+tokan                  PREFIX-STABLE  byte-identical prefix (msgs=3, first_diff=None)
+llmslim_persistent     PREFIX-STABLE  byte-identical prefix (msgs=3, first_diff=None)
+llmslim_fresh_store    PREFIX-STABLE  byte-identical prefix (msgs=3, first_diff=None)
+
+control needle (relay must be PREFIX-STABLE): OK

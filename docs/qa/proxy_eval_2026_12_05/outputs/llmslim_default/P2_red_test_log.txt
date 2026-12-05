@@ -1,0 +1,57 @@
+[LLMSlim shortened this tool output from 2,065 to about 988 tokens, keeping errors and the lines most related to the call. Run a narrower command to see more.]
+... [1 lines omitted]
+  ok   fresh clone: exit 0
+  ok   fresh clone: verdict CURRENT
+... [86 lines omitted]
+  ok   submodule on branch: still on topic
+  ok   submodule on branch: reason recorded
+  FAIL submodule on branch: reason kept-on-branch:follow-pin (expected [True] got [False])
+  ok   submodule on main: ff to upstream main
+  ok   submodule on main: exit 4 (parent gitlink modified)
+... [9 lines omitted]
+  ok   main gone upstream: reason upstream-branch-gone:origin
+  ok   main gone upstream: refs/remotes/origin/main kept
+  FAIL broken gitfile: exit 6 (expected [6] got [0])
+  FAIL broken gitfile: verdict BLIND (missing [RESULT: BLIND exit=6])
+  FAIL broken gitfile: libs/a blind (expected [blind] got [not-initialised])
+  FAIL broken gitfile: pin state unreadable (expected [unreadable] got [uninitialised])
+  FAIL broken gitfile: the no-answer is git's exit 128 (expected [True] got [])
+  FAIL broken gitfile: reason pin-unreadable (expected [True] got [False])
+  FAIL broken gitfile: the blind row is printed under --quiet (missing [[sync-upstreams] libs/a                                   blind          ])
+  ok   broken gitfile: the root is current (the control below is about a real current row)
+  ok   broken gitfile: a current row is not printed under --quiet (control)
+  FAIL unknown extension: exit 6 (expected [6] got [0])
+  FAIL unknown extension: libs/a blind (expected [blind] got [not-initialised])
+  FAIL unknown extension: pin state unreadable (expected [unreadable] got [uninitialised])
+  FAIL unknown extension: a no-answer is recorded (expected [True] got [])
+  FAIL unknown extension: the blind row is printed under --quiet (missing [[sync-upstreams] libs/a                                   blind          ])
+  FAIL symlinked submodule: pin state not-a-directory (expected [not-a-directory] got [uninitialised])
+  FAIL symlinked submodule: reason pin-not-a-directory (expected [True] got [False])
+  FAIL symlinked submodule: attention (expected [attention] got [not-initialised])
+  FAIL symlinked submodule: exit 4 (expected [4] got [3])
+  ok   follow then blocked: libs/a at the new pin
+  ok   follow then blocked: it was not there before
+  ok   follow then blocked: followed
+  FAIL follow then blocked: head_after is the real head (expected [b5c169411218e27e6f4cdf37f187bfb273538157] got [55790bb863f0f7c2fd998692b8bc83f952a1f75f])
+  FAIL follow then blocked: moved (expected [True] got [])
+  ok   follow then blocked: attention, never updated
+  ok   follow then blocked: reason unreachable:origin
+  ok   follow then blocked: exit 4
+  FAIL advance-pins, submodule on branch: not moved (expected [b5c169411218e27e6f4cdf37f187bfb273538157] got [165ec59683dedec891157ce1136b4f9fb7a9972a])
+  FAIL advance-pins, submodule on branch: still on topic (expected [topic] got [])
+  FAIL advance-pins, submodule on branch: action recorded (missing [advance-skipped:submodule-on-branch])
+  FAIL advance-pins, submodule on branch: reason kept-on-branch:advance-pin (expected [True] got [False])
+  FAIL advance-pins, submodule on branch: nothing staged (expected [] got [libs/a])
+  FAIL advance-pins, submodule on branch: exit 4 (expected [4] got [0])
+  ok   advance-pins control (detached): starts at the recorded pin
+  ok   advance-pins control (detached): starts detached
+  ok   advance-pins control (detached): advanced
+  ok   advance-pins control (detached): staged
+  ok   follow blocked: the new pin is not present in the child (precondition)
+  ok   follow blocked: the parent moved to the new pin
+  ok   follow blocked: libs/a stays where it was
+  ok   follow blocked: libs/a failed
+  ok   follow blocked: one follow-blocked action
+  ok   follow blocked: exit 1
+  ok   follow blocked: verdict FAILED
+sync-integration: PASS 122 FAIL 25
