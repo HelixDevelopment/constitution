@@ -48,14 +48,14 @@ HOOKREF	scripts/hooks/guard-work-track-binding.sh	<- docs/scripts/guard-track-br
 HOOKREF	scripts/hooks/guard-work-track-binding.sh	<- docs/scripts/guard-work-track-binding.md
 HOOKREF	scripts/hooks/guard-work-track-binding.sh	<- docs/scripts/track_branch_label.md
 SOURCED	scripts/hooks/guard-work-track-binding.sh	<- groups/multi-track-and-parallelism.md
-HOOKREF	scripts/hooks/guard-work-track-binding.sh	<- progressive/EVIDENCE/CONSUMERS.json
+HOOKREF	scripts/hooks/guard-work-track-binding.sh	<- progressive/evidence/CONSUMERS.json
 SOURCED	scripts/hooks/guard-work-track-binding.sh	<- progressive/rules/11.4.191.md
 HOOKREF	scripts/hooks/guard-work-track-binding.sh	<- scripts/fastcycle/tokens/dispatch_stamp.sh
 HOOKREF	scripts/hooks/guard-work-track-binding.sh	<- scripts/fastcycle/tokens/test_dispatch_stamp.sh
 HOOKREF	scripts/hooks/guard-work-track-binding.sh	<- scripts/gates/gate_ledger_deferrals.tsv
 HOOKREF	scripts/hooks/guard-work-track-binding.sh	<- scripts/gates/wiring_seam_files.tsv
 HOOKREF	scripts/hooks/test_credential_scan_lib.sh	<- config/full_suite_manifest.tsv
-HOOKREF	scripts/hooks/test_credential_scan_lib.sh	<- progressive/EVIDENCE/CONSUMERS.json
+HOOKREF	scripts/hooks/test_credential_scan_lib.sh	<- progressive/evidence/CONSUMERS.json
 HOOKREF	scripts/hooks/test_credential_scan_lib.sh	<- scripts/gates/cm_core_scripts_project_literal_free_mutation_test.sh
 HOOKREF	scripts/hooks/test_credential_scan_lib.sh	<- scripts/hooks/credential_scan_lib.sh
 HOOKREF	scripts/hooks/test_guard_branch_consistency.sh	<- config/full_suite_manifest.tsv
@@ -72,7 +72,7 @@ HOOKREF	scripts/hooks/test_guard_destructive_paths.sh	<- groups/host-and-resourc
 HOOKREF	scripts/hooks/test_guard_destructive_paths.sh	<- progressive/rules/11.4.287.md
 HOOKREF	scripts/hooks/test_guard_forbidden_commands.sh	<- config/full_suite_manifest.tsv
 HOOKREF	scripts/hooks/test_guard_forbidden_commands.sh	<- docs/scripts/guard-forbidden-commands.md
-HOOKREF	scripts/hooks/test_guard_forbidden_commands.sh	<- progressive/EVIDENCE/CONSUMERS.json
+HOOKREF	scripts/hooks/test_guard_forbidden_commands.sh	<- progressive/evidence/CONSUMERS.json
 HOOKREF	scripts/hooks/test_guard_forbidden_commands.sh	<- scripts/hooks/guard-forbidden-commands.sh
 HOOKREF	scripts/hooks/test_guard_work_track_binding.sh	<- CHANGELOG.md
 HOOKREF	scripts/hooks/test_guard_work_track_binding.sh	<- config/full_suite_manifest.tsv

@@ -121,7 +121,7 @@ def gen_manifest() -> str:
         "schema_version": 1,
         "scope": "every file under the constitution submodule working tree",
         "excluded": {"dirs": list(MANIFEST_EXCLUDED_DIRS),
-                     "paths": ["progressive/EVIDENCE/"],
+                     "paths": ["progressive/evidence/"],
                      "files": [".git (gitlink file)"],
                      "reason": "EVIDENCE/ records this result; .git is VCS metadata"},
         "file_count": len(files),

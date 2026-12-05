@@ -8,7 +8,7 @@
    ".git (gitlink file)"
   ],
   "paths": [
-   "progressive/EVIDENCE/"
+   "progressive/evidence/"
   ],
   "reason": "EVIDENCE/ records this result; .git is VCS metadata"
  },

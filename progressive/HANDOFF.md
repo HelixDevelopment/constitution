@@ -24,7 +24,7 @@ used and the generated layer is ignored. No file needs to be reverted.
 | per-anchor rules | `constitution/progressive/rules/<id>.md` |
 | generator / validators | `constitution/progressive/*.py` |
 | MCP server | `constitution/progressive/mcp_server.py` |
-| evidence | `constitution/progressive/EVIDENCE/` |
+| evidence | `constitution/progressive/evidence/` |
 | plan / matrix / risks | `constitution/progressive/docs/` |
 
 ## Items still open

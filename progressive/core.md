@@ -65,7 +65,7 @@ canonical source of truth and is never replaced by this core.
 | Prove a rule still matches source | `verify_anchor("§11.4.141")` |
 | The canonical text | `Constitution.md` (never modified by the split) |
 | Optimisation/rollout plan | `progressive/docs/PROGRESSIVE_DISCLOSURE.md` |
-| What was measured and what was not | `progressive/EVIDENCE/` |
+| What was measured and what was not | `progressive/evidence/` |
 
 `HELIX_CONSTITUTION_MODE` selects the delivery mode: `progressive` (default,
 this core + on-demand rules), `dual` (core + full text), `monolith` (the exact

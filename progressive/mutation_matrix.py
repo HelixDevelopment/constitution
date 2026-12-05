@@ -77,7 +77,7 @@ def replace(sandbox: Path, rel: str, text: str) -> None:
     p.write_text(text, encoding="utf-8")
 
 
-EVD_REL = "constitution/progressive/EVIDENCE"
+EVD_REL = "constitution/progressive/evidence"
 
 
 def resync_index(sandbox: Path) -> None:

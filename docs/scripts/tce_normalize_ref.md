@@ -128,4 +128,4 @@ digest = compute_digest("gate.sh")                # -> hex digest of the normali
 → exit `0`. `python3 scripts/fastcycle/lib/tce_normalize_ref.py` with no argument → usage on stderr,
 exit `2`. The unused-copy claim is corroborated by `grep -rn 'fastcycle/lib/tce_normalize_ref'`: the
 only hits outside documentation are a hash row in
-`progressive/EVIDENCE/PREFLIGHT_MANIFEST.json` and the CON-091 tracker entries — no script loads it.
+`progressive/evidence/PREFLIGHT_MANIFEST.json` and the CON-091 tracker entries — no script loads it.

@@ -83,7 +83,7 @@
 - Labeler limit: `scripts/multitrack/track_branch_label.sh` is itself scrubbed,
   so under a caller `GIT_DIR` the label it prints can describe the cwd while the
   guard fallback describes `GIT_DIR`. Tracked as a follow-up.
-- `progressive/EVIDENCE/PREFLIGHT_MANIFEST.json` pins hashes of files this
+- `progressive/evidence/PREFLIGHT_MANIFEST.json` pins hashes of files this
   change touches. It was already stale before this change (see CHANGELOG) and
   no script reads it; it was not regenerated.
 - Merge of origin/main (763726e0) was not cheap: 6 conflicting files and 47

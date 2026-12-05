@@ -131,5 +131,5 @@ cache entry): `verdict`, `mutation_id`.
 2026-12-04 — `python3 -c "import ast;ast.parse(open('scripts/fastcycle/lib/dec23_key_ref.py').read())"`
 → exit `0`. `python3 scripts/fastcycle/lib/dec23_key_ref.py` with no argument → usage on stderr, exit
 `2`. The unused-copy claim is corroborated by `grep -rn 'fastcycle/lib/dec23_key_ref'`: the only hits
-outside documentation are a hash row in `progressive/EVIDENCE/PREFLIGHT_MANIFEST.json` and the CON-091
+outside documentation are a hash row in `progressive/evidence/PREFLIGHT_MANIFEST.json` and the CON-091
 tracker entries — no script loads it.

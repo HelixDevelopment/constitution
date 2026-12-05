@@ -156,5 +156,5 @@ full-tree run on this repository reported
 `SWEEP-RESULT|FAIL|checks=6|pass=3|fail=2|blind=0|skip=1` with two genuine
 pre-existing violations (`.pi-lens-probe-home/latency.log`,
 `.pi-lens-probe-home/sessionstart.log` under CONST-053;
-`progressive/EVIDENCE` under CONST-052) and CONST-051(C) SKIP because no hub
+`progressive/evidence` under CONST-052) and CONST-051(C) SKIP because no hub
 engine is checked out in that checkout.

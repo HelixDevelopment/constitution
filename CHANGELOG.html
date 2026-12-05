@@ -4502,7 +4502,7 @@ not exercised.</li>
 <code>docs/scripts/guard-work-track-binding.md</code> still says “34
 cases” (the suite has 56 now) and does not mention section E or
 <code>GWTB_TRACK_LAYOUT</code>;
-<code>progressive/EVIDENCE/PREFLIGHT_MANIFEST.json</code> holds a sha256
+<code>progressive/evidence/PREFLIGHT_MANIFEST.json</code> holds a sha256
 for this test that differs from the file; no script of this repository
 reads that entry and it was not touched.</li>
 <li>The consumer’s launcher still exports a TMPDIR under
@@ -4631,7 +4631,7 @@ the test is adapted.</li>
 <li>Stale text seen and left alone:
 <code>docs/scripts/guard-work-track-binding.md</code> still says “34
 cases” (the suite has 45), and
-<code>progressive/EVIDENCE/PREFLIGHT_MANIFEST.json</code> holds a sha256
+<code>progressive/evidence/PREFLIGHT_MANIFEST.json</code> holds a sha256
 for this test (<code>f04e0e85...</code>) that already differed from the
 file at base (<code>210014a2...</code>); no script in this repository
 reads that manifest entry, and it was not touched.</li>
@@ -9878,7 +9878,7 @@ pre-optimization behaviour. <code>Constitution.md</code> is
 untouched.</li>
 <li><strong>Real provider token measurement
 (<code>progressive/token_harness.py</code>,
-<code>progressive/EVIDENCE/TOKENS_*.json</code>).</strong> Claude Code
+<code>progressive/evidence/TOKENS_*.json</code>).</strong> Claude Code
 2.1.303, model <code>sonnet</code>, 24 frozen prompts: progressive arm
 1,274,168 tokens against 7,168,066 for the monolithic arm (ratio 0.178),
 0.6981 USD against 2.2808 USD, 24 of 24 answers correct against 22 of
@@ -10047,7 +10047,7 @@ a live provider measurement.
 the consumer must re-record the pin after taking this release.</li>
 <li><strong>The 288-versus-289 anchor figure is a recorded
 discrepancy</strong> (index inventory against progressive catalog),
-documented in <code>progressive/EVIDENCE/DISCREPANCIES.md</code>; the
+documented in <code>progressive/evidence/DISCREPANCIES.md</code>; the
 literal “catalog at most 5,000 tokens” target is not met (the ids plus
 one-line descriptions alone measure 6,034 tokens).</li>
 <li><strong>Not verified by this entry:</strong> byte-for-byte

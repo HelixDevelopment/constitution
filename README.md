@@ -128,7 +128,7 @@ README ships in. Re-derive the machine-derived ones with
 | Canon | `Constitution.md`, revision 96, 13,092 lines, 2,243,968 bytes | `wc`, document header |
 | Indexed anchors | **311**, in **12** groups | `constitution_index.yaml` |
 | Highest anchor number | §11.4.300 (§11.4.300 workable items mirrored one way to the Issues of every declared upstream as a default-OFF mechanism, database truth, visibility follows the owning repository, an undetermined or unproven leg UNCONFIRMED, engine-created footer-marked mirror issues carved out of the §11.4.296 scope ruling; §11.4.299 merged is not delivered until fast-forward pushed to every declared upstream and read back per upstream, a partial push is a defect, a blocked push is reported and never bypassed; §11.4.298 release gate per product: a deployable build is deployed or tagged only after a full live run of every existing test on connected hardware of its product and a no-worse comparison, closed gate state RELEASABLE / BLOCKED-NO-HARDWARE / BLOCKED-NO-BASELINE / REFUSED-REGRESSED; §11.4.297 pull-request delivery: a declared mode, one task branch and one pull request per task id at a time, configured reviewers requested and read back and never named in the constitution, a self-review and merge by the author agent unless a human merge gate is configured, landing only by fast-forward or merge commit, read-back and retirement, evidence resolvable from the head tree, submodule pull request before the pin bump with mirror parity, enforcement words; §11.4.296 GitHub Issues as a source of workable items: declared interval, one tracker item per issue, content-hash re-check, guarded status write-back, no issue creation or export, fail-closed evidence gate; §11.4.295 substitute app, same verdict; §11.4.294 reproduction and investigation states as item fields; §11.4.293 scope discipline and image no-worse proof: Roadmap-Item trailers, closed out-of-scope reasons, per-test image comparison; §11.4.292 reproduce first: live reproduction record before any fix, UNREPRODUCED cap; §11.4.291 capacity-aware decision-model placement; §11.4.290 optimistic done with parallel background verification: PROVISIONAL-DONE vs VERIFIED-DONE; §11.4.289 no stubs or mocks as evidence, live testing only; §11.4.288 all work on `main`, recursively; §11.4.287 destructive-path safeguard; §11.4.279–§11.4.286 decision layer (Jev); §11.4.277 llmctl model validation gate; §11.4.278 HelixQA UI QA with Vision eyes — PROPOSED, evidence pending) | `Constitution.md` |
-| Progressive rules | **311** rule files generated from the canon (311 indexed anchors; the counts are equal but the sets differ: 5 indexed anchors without a rule file (§1.1, §2.1, §11.4.10.A, §11.4.184(I), §11.4.184(J)) and 5 rule files without an indexed anchor (§8, §9, §10, §11, §12); recorded discrepancies: `progressive/EVIDENCE/DISCREPANCIES.md`) | `progressive/catalog.json` |
+| Progressive rules | **311** rule files generated from the canon (311 indexed anchors; the counts are equal but the sets differ: 5 indexed anchors without a rule file (§1.1, §2.1, §11.4.10.A, §11.4.184(I), §11.4.184(J)) and 5 rule files without an indexed anchor (§8, §9, §10, §11, §12); recorded discrepancies: `progressive/evidence/DISCREPANCIES.md`) | `progressive/catalog.json` |
 | Governance mirrors | `CLAUDE.md` rev 98, `AGENTS.md` rev 95, `QWEN.md` rev 92, `GEMINI.md` rev 66 (kept in lockstep per §11.4.157) | document headers |
 | Mechanism gates | **195** `cm_*` gates in `scripts/gates/`, **195** with a paired mutation test or outside self-test; **199** mutation tests in total | `compute_badges.sh --facts` |
 | Propagation gates | **109** `cm_covenant_114_*_propagation.sh` gates | `ls scripts/gates` |
@@ -206,14 +206,14 @@ untouched: every existing reader keeps working.
 | Validators | `progressive/validate_{structure,behavior,tokens,submodule,evidence}.py` | see "Verification" below |
 | Mutation matrix | `progressive/mutation_matrix.py` | 20 of 20 mutations killed (`EVIDENCE/MUTATIONS.json`) |
 | Token harness | `progressive/token_harness.py` | real provider measurement, below |
-| Evidence | `progressive/EVIDENCE/` | structure, behavior, tokens, mutations, anchors, risk register, discrepancies |
+| Evidence | `progressive/evidence/` | structure, behavior, tokens, mutations, anchors, risk register, discrepancies |
 
 Real provider measurement (Claude Code 2.1.303, model `sonnet`, 24
 frozen prompts, corpus SHA-256 `5566abcc…`): the progressive arm used
 1,274,168 tokens against 7,168,066 for the monolithic arm — a ratio of
 **0.178** — at a measured cost of 0.6981 USD against 2.2808 USD, with
 24 of 24 answers correct on the progressive arm against 22 of 24 on the
-monolith (`progressive/EVIDENCE/TOKENS_AFTER.json`,
+monolith (`progressive/evidence/TOKENS_AFTER.json`,
 `TOKENS_BEFORE.json`). One host, one model, one corpus: these are
 measurements, not guarantees.
 
@@ -224,7 +224,7 @@ no file needs reverting). `HELIX_CONSTITUTION_PLUGIN=1` makes the skill
 defer to the plugin so the tools are never registered twice.
 
 Open items, recorded in `progressive/HANDOFF.md` and
-`progressive/EVIDENCE/DISCREPANCIES.md` rather than glossed over: the
+`progressive/evidence/DISCREPANCIES.md` rather than glossed over: the
 literal "catalog at most 5,000 tokens" target is not met (the ids plus
 one-line descriptions alone measure 6,034 tokens); an AOSP sandbox
 comparison needs a real build; an independent fresh-clone sign-off is

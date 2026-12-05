@@ -26,7 +26,7 @@ rewriting `MUTATIONS.json` makes the index stale again):
 
 ```bash
 python3 progressive/gen_evidence.py
-python3 progressive/mutation_matrix.py --evidence progressive/EVIDENCE/MUTATIONS.json
+python3 progressive/mutation_matrix.py --evidence progressive/evidence/MUTATIONS.json
 python3 progressive/gen_evidence.py
 python3 progressive/validate_evidence.py
 python3 progressive/gen_evidence.py --check

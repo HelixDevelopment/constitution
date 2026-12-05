@@ -27,7 +27,7 @@ evidence path. Executed by `progressive/mutation_matrix.py` (20/20 PASS).
 | M-20 | `test_catalog_complete` | drop §11.4.141 from `rules_manifest.json` | mutated FAIL → restored PASS |
 
 Mutations run against a hardlink sandbox of the real tree; the live repository is
-never modified (`progressive/EVIDENCE/MUTATIONS.json`).
+never modified (`progressive/evidence/MUTATIONS.json`).
 
 ```bash
 python3 progressive/validate_structure.py

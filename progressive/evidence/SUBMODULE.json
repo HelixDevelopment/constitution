@@ -16,11 +16,11 @@
    "check": "test_deterministic_tree",
    "status": "FAIL",
    "dirty": [
-    "M progressive/EVIDENCE/DISCREPANCIES.md",
-    " M progressive/EVIDENCE/MUTATIONS.json",
-    " M progressive/EVIDENCE/STRUCTURE.json",
-    " M progressive/EVIDENCE/SUBMODULE.json",
-    " M progressive/EVIDENCE/TOKENS.json"
+    "M progressive/evidence/DISCREPANCIES.md",
+    " M progressive/evidence/MUTATIONS.json",
+    " M progressive/evidence/STRUCTURE.json",
+    " M progressive/evidence/SUBMODULE.json",
+    " M progressive/evidence/TOKENS.json"
    ]
   }
  ]

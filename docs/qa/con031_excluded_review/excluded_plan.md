@@ -42,7 +42,7 @@ rows are tools a default unit runs; none of the 13 note changes removes a file f
 two days after the copies the test uses (`scripts/fastcycle/tests/lib/`, e41f3b27, 2026-09-28). Their
 logic differs (the docstring-stripped AST hashes differ), not only the comments. Nothing loads them: the
 only test that uses a reference copy reads `$HERE/lib/...`, which is `tests/lib`. Their only other mention
-is a file hash in `progressive/EVIDENCE/PREFLIGHT_MANIFEST.json`. The manifest has no row for them,
+is a file hash in `progressive/evidence/PREFLIGHT_MANIFEST.json`. The manifest has no row for them,
 because the census does not match their names. Options: (a) retire them as obsolete (§11.4.90; git
 history keeps them); (b) review both versions, and if the newer one is the correct oracle, point the
 test at it and retire the older copy; (c) keep both and document why. Recommendation: (b) first, then (a)
