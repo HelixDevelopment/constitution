@@ -1469,6 +1469,92 @@ sync_deepwiki_badge() {
 }
 
 # ============================================================================
+# STEP 5e — §11.4.32 post-constitution-pull validation sweep
+# ============================================================================
+# The mandate: "Whenever a consuming project's constitution submodule is fetched +
+# pulled with ANY content change, the consuming project MUST execute a full-project
+# + recursive-submodule validation sweep BEFORE the new constitution HEAD is treated
+# as canonical." This hook IS the pull-time seam, so it is where the sweep runs.
+#
+# Verdict mapping is the sweep's own, honoured verbatim (§11.4.201):
+#   0 PASS          -> info
+#   1 FAIL          -> ERROR (the new HEAD is NOT canonical until these are fixed;
+#                      §11.4.32(4) says each FAIL populates the tracker as
+#                      Status Reopened / Type Bug)
+#   2 BLIND         -> ERROR as well: an undecidable sweep is never a pass, and a
+#                      blind enforcement engine is the defect §11.4.32 exists for.
+#   4 PARTIAL-SKIP  -> WARNING (a topology-absent skip is a partial sweep, not a PASS)
+#
+# Cost control, stated honestly rather than hidden:
+#   CONSTITUTION_RULES_SWEEP=full        (default) every declared check, including
+#                                        the covenant-cascade family (~8 min on the
+#                                        hub's own tree: 113 gates).
+#   CONSTITUTION_RULES_SWEEP=rules-only  the four built-in CONST audits + the
+#                                        CONST-051(C) gate (~35 s). Reported as an
+#                                        explicitly PARTIAL sweep — never a §11.4.32
+#                                        PASS, because the cascade family did not run.
+#   CONSTITUTION_RULES_SWEEP=off         explicit opt-out, WARNed on every pull.
+# An artifact is written to <const dir>/.constitution-rules-sweep.json when the
+# directory is writable, so a verdict can be attached to a tracker item.
+validate_constitution_rules() {
+    header "STEP 5e: Constitution-rules sweep (§11.4.32)"
+    local sweep="$CONST_DIR/scripts/verify-all-constitution-rules.sh"
+    local mode="${CONSTITUTION_RULES_SWEEP:-full}"
+    local out="" rc=0 line
+    case "$mode" in
+        off)
+            warn "§11.4.32 sweep DISABLED via CONSTITUTION_RULES_SWEEP=off — the constitution HEAD is NOT validated (never a PASS)"
+            WARNINGS+=("§11.4.32 sweep: disabled by CONSTITUTION_RULES_SWEEP=off (HEAD unvalidated)")
+            return 0 ;;
+        full|rules-only) ;;
+        *)
+            warn "CONSTITUTION_RULES_SWEEP=$mode is not one of full|rules-only|off — running the FULL sweep"
+            mode="full" ;;
+    esac
+    if [ ! -f "$sweep" ]; then
+        # The engine is missing: that is the CON-671 state this step was added to end.
+        error "§11.4.32 sweep NOT FOUND at $sweep — the enforcement engine is absent (BLIND)"
+        ERRORS+=("§11.4.32 sweep: scripts/verify-all-constitution-rules.sh missing (BLIND)")
+        return 0
+    fi
+    local -a args=(--root "$CONST_DIR" --json-out "$CONST_DIR/.constitution-rules-sweep.json")
+    if [ "$mode" = "rules-only" ]; then
+        args+=(--only CONST-051C-nested-own-org,CONST-053-gitignore,CONST-052-case,CONST-050A-mock-from-production,CONST-035-anti-bluff-smoke)
+    fi
+    out="$(bash "$sweep" "${args[@]}" 2>&1)" || rc=$?
+    while IFS= read -r line; do
+        case "$line" in
+            SWEEP\|*|SWEEP-RESULT\|*|FAIL:\ *|NOT-CHECKED\ *|AUDIT\|*) info "  $line" ;;
+            '') ;;
+        esac
+    done <<< "$out"
+    local counts
+    counts="$(printf '%s\n' "$out" | grep -E '^SWEEP-RESULT\|' | tail -1)"
+    case "$rc" in
+        0)
+            if [ "$mode" = "rules-only" ]; then
+                info "§11.4.32 sweep: PASS on the rules-only subset — PARTIAL (the covenant-cascade family did not run; not a full §11.4.32 PASS)"
+                WARNINGS+=("§11.4.32 sweep: rules-only PARTIAL PASS (cascade family not run)")
+            else
+                info "§11.4.32 sweep: PASS — every declared check ran and passed (${counts#SWEEP-RESULT|})"
+            fi ;;
+        1)
+            error "§11.4.32 sweep: FAIL — a rule gate reports a violation. Per §11.4.32(4) each FAIL is a Reopened/Bug item, and the new HEAD MUST NOT be treated as canonical until resolved."
+            ERRORS+=("§11.4.32 sweep: FAIL (${counts#SWEEP-RESULT|}) — see the FAIL: lines above") ;;
+        2)
+            error "§11.4.32 sweep: BLIND — a check could not be decided, so nothing is proven (${counts#SWEEP-RESULT|})"
+            ERRORS+=("§11.4.32 sweep: BLIND — the enforcement engine could not decide; never a pass") ;;
+        4)
+            warn "§11.4.32 sweep: PARTIAL-SKIP — ${counts#SWEEP-RESULT|} (topology absent, nothing inspected; never a PASS)"
+            WARNINGS+=("§11.4.32 sweep: PARTIAL-SKIP (${counts#SWEEP-RESULT|})") ;;
+        *)
+            error "§11.4.32 sweep: unusable exit $rc — the enforcement engine did not produce a verdict (never a pass)"
+            ERRORS+=("§11.4.32 sweep: exit $rc with no verdict") ;;
+    esac
+    return 0
+}
+
+# ============================================================================
 # STEP 6 — Report summary
 # ============================================================================
 report_summary() {
@@ -1583,6 +1669,7 @@ main() {
     hint_installed_hook_drift
     detect_changes
     run_step validate_hub_structure   # 5b: every pull, changed files or not; isolated like steps 2-5
+    run_step validate_constitution_rules # 5e: §11.4.32 post-pull sweep (CONSTITUTION_RULES_SWEEP=full|rules-only|off)
     run_step check_upstream_sync      # 5c: every pull; read-only --check of the whole tree (CONSTITUTION_SYNC_CHECK)
     run_step sync_deepwiki_badge      # 5d: every pull; README badge sync (DEEPWIKI_BADGE_SYNC, offline by default)
 

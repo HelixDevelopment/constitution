@@ -1247,3 +1247,5 @@ tests/workable_items/test_secret_canon.py	py	entry	default	python3	-	auto
 tests/workable_items/test_secret_frontend.py	py	entry	default	python3	-	auto
 tests/workable_items/test_secret_shapes.py	py	entry	default	python3	-	auto
 tests/workable_items/test_secret_shapes_r11.py	py	entry	default	python3	-	auto
+tests/constitution/test_verify_all_constitution_rules.sh	sh	entry	default	bash	-	auto
+tests/constitution/test_verify_all_constitution_rules_mutation.sh	sh	entry	heavy	bash	-	auto

@@ -63,3 +63,5 @@ docs/qa/**/*.db-journal
 .claude/
 .claude-shared/
 *.local.json
+# §11.4.32 sweep verdict artifact — machine output of a run, not a source (§11.4.30)
+.constitution-rules-sweep.json

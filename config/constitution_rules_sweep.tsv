@@ -1,0 +1,36 @@
+# config/constitution_rules_sweep.tsv — the DECLARED check set of the §11.4.32
+# post-constitution-pull sweep (scripts/verify-all-constitution-rules.sh).
+#
+# Why this file exists: §11.4.32 says the sweep must "re-run the governance-
+# cascade verifier plus every implementable rule gate". A hand-listed set of
+# script names inside the sweep would be a second source of truth that drifts
+# from the tree (§11.4.251). The set is DATA, checked in, reviewed like code,
+# and read by the sweep at run time.
+#
+# Layout (TAB-separated, `#` starts a comment line; blanks ignored):
+#   1 check_id     stable id, printed in every verdict line
+#   2 rule         the anchor / CONST id this check enforces
+#   3 kind         gate    — `runner` is a repo-relative script the sweep executes
+#                  builtin — `runner` is an audit id in scripts/lib/constitution_rule_audits.sh
+#   4 runner       gate script path, or builtin audit id
+#   5 paired_test  the §1.1 paired mutation test proving this check CAN fail
+#                  (`-` only for builtin audits, whose plant is in the sweep's own meta-test)
+#   6 notes        one line of provenance: what is delegated, what is honest-boundaried
+#   7 args         optional, space-separated arguments for a gate runner (`-` = none)
+#
+# Removing a row REMOVES a §11.4.32 obligation — that is a governance edit, not a
+# cleanup, and must cite the anchor change that retires the check.
+#
+# §11.4.32(1) names `scripts/verify-governance-cascade.sh`, which does not exist in
+# this tree (measured 2026-12-05). Its LANDED equivalent is the covenant
+# propagation family batch runner below, which re-runs every anchor's own
+# propagation gate across every carrier. The naming gap is recorded in
+# docs/scripts/verify_all_constitution_rules.md rather than hidden.
+#
+# check_id	rule	kind	runner	paired_test	notes	args
+S11-4-32-1-governance-cascade	§11.4.32(1)	gate	scripts/gates/covenant_propagation_suite.sh	scripts/gates/covenant_propagation_suite_accounting_mutation_test.sh	Landed equivalent of the named-but-absent scripts/verify-governance-cascade.sh: re-runs every CM-COVENANT-114-N-PROPAGATION gate + the engine/suite/verdict-set self-tests. Fast-fails nothing; a divergence FAILs.	gates
+CONST-051C-nested-own-org	§11.4.32(2) / CONST-051(C)	gate	scripts/gates/cm_hub_engine_no_ownorg_nesting.sh	scripts/gates/cm_hub_engine_no_ownorg_nesting_mutation_test.sh	Delegated, already landed. Exit 3 = no hub engine checked out (SKIP, never PASS).	-
+CONST-053-gitignore	§11.4.32(2) / CONST-053 / §11.4.30	builtin	const053_gitignore	-	Built-in (no landed gate existed): forbidden tracked classes vs a justified exception file; needle-paired.	-
+CONST-052-case	§11.4.32(2) / CONST-052 / §11.4.29	builtin	const052_case	-	Built-in: DIRECTORY-name snake_case only; the file-name half is a declared NOT-CHECKED gap (see the lib header).	-
+CONST-050A-mock-from-production	§11.4.32(2) / CONST-050(A) / §11.4.27(A)	builtin	const050a_mock_from_production	-	Built-in: mock/fake load sites in non-test sources; text instrument, dynamic loads not seen.	-
+CONST-035-anti-bluff-smoke	§11.4.32(2) / CONST-035	builtin	const035_antibluff_pairing	-	Built-in: every gate-backed row above must carry an executable paired §1.1 mutation test (§11.4.115(F)).	-
