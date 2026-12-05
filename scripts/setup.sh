@@ -155,6 +155,43 @@
 
 set -euo pipefail
 
+# ── Wizard-state defaults, established at TOP LEVEL ────────────────────────────
+# hs_main() initialises these at line ~1188, but NOT every code path passes through
+# hs_main first: the legacy/bootstrap path reaches the agent-extension wiring with
+# them unset. Under `set -u` that aborts the whole run. Live testing a real consumer
+# hit exactly this with HS_DRY ("line 2155: HS_DRY: unbound variable"), the SAME
+# class as the earlier WU_QUIET abort — a variable defaulted in one path and read in
+# another. Establishing them here makes every path safe regardless of call order
+# (§11.4.201: never depend on an ordering the caller does not promise).
+HS_DRY=0
+HS_DRY_NOINSTALL=0
+HS_COLOR=1
+HS_N=0
+HS_TOTAL=8
+HS_WARNINGS=0
+HS_WARN_LIST=""
+HS_CARRIERS=""
+HS_CARRIER_SRC=""
+HS_CARRIER_NOTE=""
+HS_CARRIER_RESULT=""
+HS_SUBREL=""
+HS_SUB_ABS=""
+HS_SUB_OWN=""
+HS_SUBSTATE=""
+HS_EMPTY_SUBPATH=""
+HS_TMPFILE=""
+HS_SENTINEL=""
+HS_CHILD=""
+HS_ORDERED=""
+HS_VERSION="${HS_VERSION:-}"
+HS_MARK_BEGIN=""
+HS_MARK_END=""
+HS_HTTPS_OPTS=""
+HS_CG_BUSY_NOTE=""
+HS_CG_EXIT_DOC=""
+HS_CG_WAIT=0
+HS_CG_WAIT_NOTE=""
+
 # ══════════════════════════════════════════════════════════════════════════
 # BOOTSTRAP MODE (curl-installable entry point; added 2026-12-01, see header)
 # ══════════════════════════════════════════════════════════════════════════
