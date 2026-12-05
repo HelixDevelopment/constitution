@@ -73,6 +73,30 @@ is real and worth having, but it is not a licence to prefer CodeGraph over grep+
 shell code, where it is measurably wrong a third of the time. The correct operating rule
 for this repository is: **CodeGraph first for Python/Go/TypeScript; grep+read for shell.**
 
+
+## Re-index attempt: refused by the host-safety floor (correctly)
+
+The CodeGraph re-index was started and **refused**, with a precise measured reason:
+
+```
+PREFLIGHT FAIL memory: MemAvailable 25719872 kB < 32 GiB
+heap_mb=12558   heap_cap_mb=18584
+codegraph_safe: host preflight FAILED - bulk index refused (§12.6 / §12.12)
+```
+
+This is the guard doing its job, not a defect. The bulk index needs a 32 GiB
+`MemAvailable` floor; the host currently reports 24.5 GiB available (30 GiB total, 18 GiB
+in buff/cache, load ~11.6). Note that `heap_mb` (12.5 GiB) is *below* `heap_cap_mb`
+(18.6 GiB) — the refusal is the memory floor, not the heap ceiling.
+
+**Consequence, stated honestly:** CodeGraph remains 92 commits stale until the host has
+≥32 GiB available. It is not stale because nobody tried; it is stale because the project's
+own §12.6 safety floor refuses the rebuild under current memory pressure. That is the
+correct trade — a host-safety guard is not something to route around.
+
+To refresh: free memory (drop caches, stop concurrent bulk work) until `MemAvailable`
+exceeds 32 GiB, then re-run `scripts/codegraph/codegraph_safe.sh index`.
+
 ## Follow-ups (tracked, not silently dropped)
 
 1. Start the embedding server so Lumen can index (blocks the 4.6% → useful ratio).
