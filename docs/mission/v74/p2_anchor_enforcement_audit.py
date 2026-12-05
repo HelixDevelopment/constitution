@@ -116,7 +116,11 @@ def parse_blocks(text):
             if m:
                 cur = m.group(1)
                 if cur not in blocks:
-                    blocks[cur] = {"title": m.group(2).strip(), "lineno": lineno, "lines": []}
+                    blocks[cur] = {
+                        "title": m.group(2).strip(),
+                        "lineno": lineno,
+                        "lines": [],
+                    }
                 continue
             if HEADING_RE.match(line):
                 cur = None
@@ -364,7 +368,7 @@ def load_top_rules():
                 "in-bound: `CM-GITHUB-ISSUES-SOURCE-ANCHOR-WIRED` (text) is implemented and the\n"
                 "sync-evidence gate is deferred (`OWED-GATE-181`). Out-bound §11.4.300 has only\n"
                 "that same deferral and **no** propagation gate — the mirror engine ships, but\n"
-                "nothing asserts it ever ran, so \"always in sync\" is unproven by construction.\n"
+                'nothing asserts it ever ran, so "always in sync" is unproven by construction.\n'
             ),
         ),
         (
@@ -474,7 +478,9 @@ def main():
         args.gate_ledger, args.impl_dir, args.deferrals, args.constitution
     )
     if not ledger:
-        blind("the gate ledger produced zero gates — an empty denominator is not a result")
+        blind(
+            "the gate ledger produced zero gates — an empty denominator is not a result"
+        )
     if not any(status == "IMPLEMENTED" for status, _ in ledger.values()):
         blind("zero IMPLEMENTED gates in the ledger — the instrument cannot see")
 
@@ -518,7 +524,8 @@ def main():
         ),
         (
             "positive: §11.4.294 classifies TEXT-INTEGRITY-ONLY (a known text-only anchor)",
-            next((r["state"] for r in rows if r["num"] == "294"), "") == "TEXT-INTEGRITY-ONLY",
+            next((r["state"] for r in rows if r["num"] == "294"), "")
+            == "TEXT-INTEGRITY-ONLY",
         ),
         ("deferral registry parsed to more than zero rows", bool(defr_line)),
     ]
@@ -550,9 +557,7 @@ def main():
                 head += "  (+deferred: " + ", ".join(row["defer"][:2]) + ")"
             return head
         if row["state"] == "DEFERRED":
-            tracked = sorted(
-                {ledger[g][1] for g in row["defer"][:3] if ledger[g][1]}
-            )
+            tracked = sorted({ledger[g][1] for g in row["defer"][:3] if ledger[g][1]})
             return ", ".join(row["defer"][:3]) + " -> " + ", ".join(tracked)
         if row["state"] == "CITED-ONLY":
             return ", ".join(row["cited"][:3])
@@ -564,30 +569,41 @@ def main():
             return "scripts/gates/" + os.path.basename(ledger[gate][1])
         if row["state"] == "DEFERRED":
             gate = row["defer"][0]
-            return "scripts/gates/gate_ledger_deferrals.tsv:" + str(defr_line.get(gate, 0))
+            return "scripts/gates/gate_ledger_deferrals.tsv:" + str(
+                defr_line.get(gate, 0)
+            )
         if row["state"] == "CITED-ONLY":
             gate = row["cited"][0]
-            return "scripts/gates/" + os.path.basename(ledger[gate][1]) + " (cites only)"
+            return (
+                "scripts/gates/" + os.path.basename(ledger[gate][1]) + " (cites only)"
+            )
         return "Constitution.md:" + str(row["lineno"]) + " (no gate, no deferral)"
 
     with open(args.tsv, "w", encoding="utf-8") as fh:
         fh.write(
             "anchor\tstate\tstrict_state\tgate_or_deferral_id\tevidence_path\tnamed_tokens\ttitle\n"
         )
-        fh.writelines("\t".join(
-                    [
-                        "§11.4." + row["num"],
-                        row["state"],
-                        row["strict_state"],
-                        ids(row),
-                        evidence(row),
-                        str(row["ntokens"]),
-                        row["title"][:80],
-                    ]
-                )
-                + "\n" for row in sorted(
-            rows, key=lambda r: (STATE_ORDER.index(r["state"]), int(r["num"].split(".")[0]))
-        ))
+        fh.writelines(
+            "\t".join(
+                [
+                    "§11.4." + row["num"],
+                    row["state"],
+                    row["strict_state"],
+                    ids(row),
+                    evidence(row),
+                    str(row["ntokens"]),
+                    row["title"][:80],
+                ]
+            )
+            + "\n"
+            for row in sorted(
+                rows,
+                key=lambda r: (
+                    STATE_ORDER.index(r["state"]),
+                    int(r["num"].split(".")[0]),
+                ),
+            )
+        )
 
     tmp = args.out + ".tmp"
     with open(tmp, "w", encoding="utf-8") as fh:
@@ -634,9 +650,7 @@ def main():
     )
     print(
         "SILENT_DEBT\t"
-        + ",".join(
-            "§11.4." + r["num"] for r in rows if r["state"] == "SILENT-DEBT"
-        )
+        + ",".join("§11.4." + r["num"] for r in rows if r["state"] == "SILENT-DEBT")
     )
     print("WROTE\t" + args.out)
     return 0
@@ -724,7 +738,15 @@ def write_report(fh, **kw):
         ),
     }
     for state in STATE_ORDER:
-        w("| " + state + " | " + meanings[state] + " | " + str(counts.get(state, 0)) + " |\n")
+        w(
+            "| "
+            + state
+            + " | "
+            + meanings[state]
+            + " | "
+            + str(counts.get(state, 0))
+            + " |\n"
+        )
     w("| **total** | | **" + str(total) + "** |\n\n")
 
     strict_counts = Counter(r["strict_state"] for r in rows)
@@ -770,8 +792,10 @@ def write_report(fh, **kw):
     )
 
     w("## Per-anchor classification\n\n")
-    w("| Anchor | State | Strict state | Gate / deferral id | Evidence path |\n"
-      "|---|---|---|---|---|\n")
+    w(
+        "| Anchor | State | Strict state | Gate / deferral id | Evidence path |\n"
+        "|---|---|---|---|---|\n"
+    )
     for row in sorted(rows, key=lambda r: int(r["num"].split(".")[0])):
         w(
             "| §11.4."
@@ -814,7 +838,7 @@ def write_report(fh, **kw):
         + "/"
         + str(total_defer_rows)
         + " rows. `docs/owed_gate_implementations.md` even titles `OWED-GATE-192`\n"
-        "   \"named gates with no executable seam (266 gates)\" — one tracked id for a whole\n"
+        '   "named gates with no executable seam (266 gates)" — one tracked id for a whole\n'
         "   population, which no single workable item can close.\n"
     )
     w(
@@ -842,7 +866,7 @@ def write_report(fh, **kw):
         "   text-integrity gates and "
         + str(counts.get("DEFERRED", 0))
         + " are deferred outright. Reading the green ledger as\n"
-        "   \"the corpus is enforced\" is a §11.4 PASS-bluff at the governance layer.\n\n"
+        '   "the corpus is enforced" is a §11.4 PASS-bluff at the governance layer.\n\n'
     )
 
     mirror_gap = kw["mirror_gap"]
@@ -942,8 +966,8 @@ def write_report(fh, **kw):
     w(
         "- Enforcement may legitimately live in **non-gate code** (validators, engines, hooks).\n"
         "  Where that is true it is named in the load-bearing section. SILENT-DEBT here means\n"
-        "  exactly \"no CM- gate, no deferral row, and no implemented gate cites the anchor\",\n"
-        "  not \"no code exists anywhere in the project\".\n"
+        '  exactly "no CM- gate, no deferral row, and no implemented gate cites the anchor",\n'
+        '  not "no code exists anywhere in the project".\n'
     )
     w(
         "- Three anchors (§11.4.25, §11.4.39, §11.4.72) additionally have **zero references from\n"
