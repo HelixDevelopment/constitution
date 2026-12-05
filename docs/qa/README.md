@@ -579,6 +579,11 @@ against the same rule.)
 
 - [**`rehearsal_v73_4_fix/r9/`** — CON-PENDINGpvl8 round 9: an allowlist of shapes no reader can hide, confirmed by five readings](rehearsal_v73_4_fix/r9/README.md)
 
+## `release_gate_hosted_static_2026_12_01/`
+
+- [**`release_gate_hosted_static_2026_12_01/`** — Evidence: §11.4.298 clause (H), release gating for hosted static files (ATM-2356)](release_gate_hosted_static_2026_12_01/README.md)
+- [Convergence assessment and structural round: §11.4.298(H) (§11.4.276(E)(1))](release_gate_hosted_static_2026_12_01/convergence_assessment.md)
+
 ## `release_tooling_glpre_reltpl_2026_11_15/`
 
 - [**`release_tooling_glpre_reltpl_2026_11_15/`** — Release tooling: GitLab pre-release marking (glpre) and retest statement key (reltpl), 2026-11-15](release_tooling_glpre_reltpl_2026_11_15/README.md)
