@@ -1,0 +1,160 @@
+# `scripts/verify-all-constitution-rules.sh`
+**Revision:** 1
+**Last modified:** 2026-12-05T08:52:00Z
+
+The §11.4.32 post-constitution-pull validation sweep: it runs every declared rule
+check, aggregates one machine-readable verdict, and refuses to report PASS unless
+every check actually ran. §11.4.32 calls this script "the enforcement engine for
+every other §11.4.x and CONST-NNN rule".
+
+## Overview
+
+CON-672. The anchor named this script and twelve tracked files cited it, but the
+file did not exist (audit: `docs/qa/mandated_artefact_audit_2026-12-05/AUDIT.md`,
+section F1). That is the §11.4.227(A) state the corpus calls worse than nothing:
+a rule reported in force with nothing enforcing it. This script is that engine.
+
+Three design decisions are worth knowing before you read the code.
+
+**The check set is data, not code.** `config/constitution_rules_sweep.tsv`
+declares each check: its id, the rule it enforces, whether it is a delegated
+`gate` or a `builtin` audit, the runner, and the paired §1.1 mutation test. A
+hand-listed set of script names inside the sweep would be a second source of
+truth that drifts from the tree (§11.4.251). Deleting a row retires a §11.4.32
+obligation, so it is a governance edit, never a cleanup.
+
+**A zero is not an answer.** Three instrument probes run before any check
+(§11.4.201(7), §11.4.273): the registry must be readable, well-formed and
+non-empty; a synthetic always-PASS runner must map to PASS and an always-FAIL
+runner to FAIL through the *same* executor the real checks use; and a row
+pointing at a runner that does not exist must map to BLIND. If any probe
+misbehaves the whole sweep is BLIND (exit 2). A sweep that reports PASS because
+it ran zero gates is precisely the failure this anchor exists to prevent, so
+"registry declares zero checks" is BLIND here, never PASS.
+
+**Delegation, not reimplementation.** Two of the six checks are already landed
+gates and are delegated to verbatim — `cm_hub_engine_no_ownorg_nesting.sh` for
+CONST-051(C), and the covenant-propagation family batch runner for the
+governance cascade. The other four had no implementation anywhere in the tree
+when this landed, so they live in `scripts/lib/constitution_rule_audits.sh`.
+
+### The naming gap this does not hide
+
+§11.4.32(1) names `scripts/verify-governance-cascade.sh`. That file does not
+exist in this tree, and neither does a §11.9/CONST-* anchor verifier by any
+other name (measured 2026-12-05). The **landed equivalent** is
+`scripts/gates/covenant_propagation_suite.sh`, which re-runs every anchor's own
+`CM-COVENANT-114-N-PROPAGATION` gate across every carrier — the same cascade, by
+content rather than by that script name. The registry row records the
+substitution; the anchor text still names a path that is absent. Correcting the
+anchor text is a governance edit and is reported to the conductor rather than
+made silently here.
+
+## Prerequisites
+
+- `bash` 4+, coreutils (`timeout`, `mktemp`, `awk`), and `git` (for the HEAD
+  identity in the JSON artifact and for the audits' path enumeration).
+- The registry at `config/constitution_rules_sweep.tsv` and, optionally, an
+  exception file at `config/constitution_rules_sweep_exceptions.tsv`.
+- No network. No device. Nothing is written outside `--json-out`.
+
+## Usage
+
+```bash
+# the mandate: run it after every constitution pull, before the new HEAD is canonical
+scripts/verify-all-constitution-rules.sh
+
+# see the declared scope without paying for the checks (the cascade family is ~7.5 min)
+scripts/verify-all-constitution-rules.sh --list
+
+# the fast subset (~35 s) — a PARTIAL sweep, never a full §11.4.32 PASS
+scripts/verify-all-constitution-rules.sh \
+  --only CONST-051C-nested-own-org,CONST-053-gitignore,CONST-052-case,CONST-050A-mock-from-production,CONST-035-anti-bluff-smoke
+
+# one check, with an evidence artifact for a tracker item
+scripts/verify-all-constitution-rules.sh --only CONST-053-gitignore \
+  --json-out /tmp/sweep.json
+
+# sweep a consumer checkout instead of this tree
+scripts/verify-all-constitution-rules.sh --root /path/to/project
+```
+
+Output is one row per check plus a `SWEEP-RESULT|…` line; every check also emits
+`SWEEP|<id>|<verdict>|<rc>|<rule>`, and the check's own `AUDIT|…`, `NOT-CHECKED`,
+`NOTE` and directed `FAIL: <rule> — <what> at <path>` lines are echoed verbatim
+so nothing a check said is swallowed.
+
+## Exit codes
+
+| Code | Verdict | Meaning |
+|------|---------|---------|
+| 0 | `PASS` | every declared check ran and passed |
+| 1 | `FAIL` | at least one check failed — §11.4.32(3)/(4): each FAIL is a directed entry and a Reopened/Bug tracker item |
+| 2 | `BLIND` | a check could not be decided, or an instrument probe failed; includes an empty registry, an unreadable one, an unresolvable `--only`, and a broken audit configuration. **Never a pass.** |
+| 4 | `PARTIAL-SKIP` | nothing failed, but at least one check was skipped for absent topology (e.g. no hub engine checked out). A partial sweep, never a §11.4.32 PASS. |
+
+A built-in audit's exit 4 (configuration error) maps to BLIND; a delegated
+gate's exit 4 maps to SKIP (the house meaning of 4 for gates). `timeout`'s 124
+and any unexpected status map to FAIL.
+
+## Edge cases
+
+- **Empty registry** → BLIND with the reason named. This is the one case a naive
+  sweep gets dangerously wrong.
+- **Runner absent on disk** → BLIND for that row; availability of a script is not
+  a licence to skip a rule.
+- **Registry header row** is skipped (a registry with a `check_id`/`kind` header
+  must not be read as a malformed data row — that was a real defect caught by the
+  test suite's first run).
+- **`--only` naming an undeclared check** → BLIND, so a typo cannot look like a
+  clean run.
+- **A gate that is not executable** is still run (`bash <file>`), because this
+  repository's convention is exactly that; requiring `+x` would refuse correct
+  behaviour (§11.4.201(1)).
+- **A skipped check never masks a red one**: FAIL outranks BLIND, which outranks
+  PARTIAL-SKIP, in the aggregate.
+
+## Internal behaviour
+
+1. Parse args; resolve `--registry` / `--exceptions` defaults against `--root`.
+2. Probe 1 — registry readable, ≥1 row, every row's kind is `gate` or `builtin`.
+3. Probes 2–3 — execute synthetic PASS / FAIL / absent runners through the real
+   `run_check` + `verdict_of` pair and assert the mapping.
+4. For each declared row (filtered by `--only`): run it with `timeout`, map the
+   exit status, print the row + the check's own lines, accumulate counts.
+5. Aggregate, print `SWEEP-RESULT`, write the JSON artifact when asked, print a
+   per-verdict remediation paragraph.
+
+## Related scripts
+
+- `scripts/lib/constitution_rule_audits.sh` — the four built-in audits.
+- `scripts/gates/covenant_propagation_suite.sh` — the delegated cascade check.
+- `scripts/gates/cm_hub_engine_no_ownorg_nesting.sh` — the delegated CONST-051(C) check.
+- `scripts/post_update_hook.sh` STEP 5e — the wired pull-time invocation.
+- `config/constitution_rules_sweep.tsv`, `config/constitution_rules_sweep_exceptions.tsv`.
+- `tests/constitution/test_verify_all_constitution_rules.sh` (exactness) and
+  `tests/constitution/test_verify_all_constitution_rules_mutation.sh` (the paired
+  §1.1 meta-test that plants a violation per check).
+
+## Honest boundary
+
+The sweep proves that every *declared* check ran and returned its verdict. It does
+not prove that a declared check is a *good* check (that is §11.4.115(F) and each
+gate's own mutation test), that the declared set is *complete* with respect to the
+corpus (a rule with no row is not swept — the registry is the scope and it is
+reviewed like code), or that a PASS means the codebase satisfies the rule's
+intent rather than its letter. Its filters are text instruments: CONST-052 checks
+directory names only, CONST-050(A) does not see dynamically-loaded doubles, and
+CONST-053 classifies by path pattern, not by content. Those limits are printed by
+the audits themselves rather than left implicit.
+
+## Last verified
+
+2026-12-05 — `tests/constitution/test_verify_all_constitution_rules.sh` 36/36,
+`tests/constitution/test_verify_all_constitution_rules_mutation.sh` 17/17; a real
+full-tree run on this repository reported
+`SWEEP-RESULT|FAIL|checks=6|pass=3|fail=2|blind=0|skip=1` with two genuine
+pre-existing violations (`.pi-lens-probe-home/latency.log`,
+`.pi-lens-probe-home/sessionstart.log` under CONST-053;
+`progressive/EVIDENCE` under CONST-052) and CONST-051(C) SKIP because no hub
+engine is checked out in that checkout.
