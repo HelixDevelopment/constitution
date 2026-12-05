@@ -704,6 +704,8 @@ scripts/issue_sync/tests/test_engine_cli.py	py	entry	default	python3	-	auto
 scripts/issue_sync/tests/test_redact.py	py	entry	default	python3	-	auto
 scripts/issue_sync/tests/test_review_fixes.py	py	entry	default	python3	-	auto
 scripts/issue_sync/tests/test_status.py	py	entry	default	python3	-	auto
+scripts/issue_sync/tests/test_transport_chaos.py	py	entry	default	python3	-	override: 19 chaos cases run in ~2.5 s (measured 3 runs); the 'chaos' in the name is the injected fault, not the cost
+scripts/issue_sync/tests/test_transport_chaos_mutation.py	py	entry	heavy	python3	-	auto
 scripts/issue_sync/tests/test_visibility.py	py	entry	default	python3	-	auto
 scripts/issue_sync/tests_pipeline/test_pipeline.py	py	entry	default	python3	-	auto
 scripts/issue_sync/tests_support.py	py	entry	default	python3	-	auto
@@ -936,6 +938,8 @@ tests/jev/test_detection_gate_blind_without_llmctl.sh	sh	member	default	-	tests/
 tests/jev/test_detection_matrix.sh	sh	member	default	-	tests/jev/run_all.sh	auto: run by tests/jev/run_all.sh
 tests/jev/test_detection_producer_gate_e2e.sh	sh	member	default	-	tests/jev/run_all.sh	auto: run by tests/jev/run_all.sh
 tests/jev/test_failopen_and_coverage_gaps.sh	sh	member	default	-	tests/jev/run_all.sh	auto: run by tests/jev/run_all.sh
+tests/jev/test_fallback_chain_ranking.sh	sh	entry	default	bash	-	auto
+tests/jev/test_fallback_chain_ranking_mutation.sh	sh	entry	heavy	bash	-	auto
 tests/jev/test_gate_bootstrap_hermetic.sh	sh	member	default	-	tests/jev/run_all.sh	auto: invoked by tests/jev/run_all.sh
 tests/jev/test_gate_pairs.sh	sh	member	default	-	tests/jev/run_all.sh	auto: run by tests/jev/run_all.sh
 tests/jev/test_hosted_key_discovery.sh	sh	member	default	-	tests/jev/run_all.sh	auto: run by tests/jev/run_all.sh

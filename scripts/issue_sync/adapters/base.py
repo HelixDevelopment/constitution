@@ -46,6 +46,7 @@ Cross-references:
   11.4.300(G), 11.4.10 and 11.4.289.
 """
 import email.utils
+import http.client
 import json
 import socket
 import time
@@ -116,7 +117,9 @@ class HttpTransport:
                 h.update(self.auth_header(self._token))
             if not url.startswith("https://"):     # re-asserted per attempt, immediately before the Request: nothing non-https is ever opened
                 raise AdapterError("non_https_refused")
-            req = urllib.request.Request(url, data=data, method=method, headers=h)
+            # noqa: S310 -- the scheme is asserted https:// two lines above; this method refuses anything else
+            # before a Request exists, so the only URL that can reach the opener is an https one.
+            req = urllib.request.Request(url, data=data, method=method, headers=h)  # noqa: S310
             self._last = time.monotonic()
             try:
                 with self._opener.open(req, timeout=self.timeout) as r:
@@ -129,13 +132,32 @@ class HttpTransport:
                 raw = e.read()
                 if 300 <= e.code < 400:
                     raise AdapterError("redirect_refused", e.code) from e
-                if e.code in (429, 403) and attempt < self.max_retries and (e.code == 429 or e.headers.get("Retry-After")):
-                    self._sleep(retry_after_seconds(e.headers.get("Retry-After"), attempt))
-                    continue
+                if e.code in (429, 403) and (e.code == 429 or e.headers.get("Retry-After")):
+                    if attempt < self.max_retries:
+                        self._sleep(retry_after_seconds(e.headers.get("Retry-After"), attempt))
+                        continue
+                    # The retry budget is spent. A 429 keeps its OWN terminal identity (docs/scripts/base.md:
+                    # "after the retries are spent the error is rate_limited") instead of being handed back as a bare
+                    # status the caller has to re-classify; a 403 carrying Retry-After falls through to the status
+                    # below, because 403 is not rate limiting.
+                    if e.code == 429:
+                        raise AdapterError("rate_limited", 429) from e
                 try:
                     return e.code, dict(e.headers), (json.loads(raw) if raw else None)
                 except ValueError:
                     return e.code, dict(e.headers), None
+            except http.client.HTTPException as e:
+                # A reply that is not HTTP at all (a captive portal, a proxy page) or one that dies mid-body
+                # (IncompleteRead): http.client raises an HTTPException, which is NOT an OSError, so before this clause
+                # it escaped the transport's documented vocabulary as a raw exception and the caller could not tell
+                # what to do with a write that may have landed. A POST may already have created the issue, so it is an
+                # ambiguous write and is never re-sent; a read is safe to retry inside the same budget.
+                if method == "POST":
+                    raise AdapterError("network_ambiguous_write") from e
+                if attempt < self.max_retries:
+                    self._sleep(2 ** attempt)
+                    continue
+                raise AdapterError("network_" + type(e).__name__) from e
             except (urllib.error.URLError, OSError) as e:
                 if method == "POST" and not _pre_send(e):
                     raise AdapterError("network_ambiguous_write") from e   # the issue may already exist: never blind-retry a create
@@ -143,6 +165,9 @@ class HttpTransport:
                     self._sleep(2 ** attempt)
                     continue
                 raise AdapterError("network_" + type(e).__name__) from e
+        # Defensive terminal, NOT the live path: every iteration above returns, raises, or continues only while
+        # attempt < max_retries, so a spent 429 budget exits through the explicit raise in the HTTPError branch. Keep it
+        # so a future edit that introduces a `break` still ends in a named error instead of returning None.
         raise AdapterError("rate_limited", 429)
 
     auth_header = staticmethod(lambda t: {"Authorization": "Bearer " + t})

@@ -2,12 +2,18 @@
 # Stub: claude-providers. `sync-jev [--quiet]` writes the endpoint cache to
 # $CMA_PROVIDERS_DIR/jev-endpoints.json (fields provider_id/base_url/model/
 # key_var) from $FIXTURE_ENDPOINTS when set, else an empty cache.
+# Every call logs its argv AND the probe switch it was launched with, `cma_jev_live=<value>`: the consumer's
+# bootstrap must refresh the ranking with a MEASURED probe (CMA_JEV_LIVE=1, CON-643), and a test can only assert
+# that by reading what the stub was actually given (an empty value means the refresh was UNPROBED).
+# FIXTURE_SYNC_RC=<n>: inject a failing refresh (exit n before the cache is written) so the caller's degradation
+# path can be proven without a network fault.
 set -euo pipefail
 logdir="${STUB_LOG:-/tmp}"
-printf '%s\n' "claude-providers $*" >> "$logdir/claude-providers.log" 2>/dev/null || true
+printf 'claude-providers %s cma_jev_live=%s\n' "$*" "${CMA_JEV_LIVE:-}" >> "$logdir/claude-providers.log" 2>/dev/null || true
 case "${1:-}" in
   --version|version) echo "claude-providers stub 0.0.0-fixture" ;;
   sync-jev)
+    if [ -n "${FIXTURE_SYNC_RC:-}" ]; then echo "stub: sync-jev injected failure rc=$FIXTURE_SYNC_RC" >&2; exit "$FIXTURE_SYNC_RC"; fi
     dir="${CMA_PROVIDERS_DIR:?CMA_PROVIDERS_DIR must be set}"
     mkdir -p "$dir"
     if [ -n "${FIXTURE_ENDPOINTS:-}" ] && [ -f "$FIXTURE_ENDPOINTS" ]; then cp "$FIXTURE_ENDPOINTS" "$dir/jev-endpoints.json"
