@@ -839,3 +839,7 @@ moved from the previously stated, unreproducible 300 — CON-653 / SC-16.)
 - [CodeGraph/Lumen wiring audit and measurements](codegraph_lumen_2026-12-05/README.md)
 - [Apply steps](codegraph_lumen_2026-12-05/APPLY.md)
 - [Measurements](codegraph_lumen_2026-12-05/MEASUREMENTS.md)
+
+## Related indexes
+
+- [Reports (generated analysis, not evidence packs)](../reports/README.md)
