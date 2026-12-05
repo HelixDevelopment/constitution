@@ -372,7 +372,11 @@ def _main_impl(argv):
               file=sys.stderr)
         return 2
 
-    used_aliases = sorted({p["repo"] for c in comps for p in c["paths"]})
+    # `_validate_components` already guarantees every comp has a non-empty list at
+    # "paths" (it returns an error otherwise), but a static analyser cannot follow
+    # that guarantee across the call, so it reads c["paths"] as possibly None. Say it
+    # explicitly: the default is unreachable, and it makes the invariant local.
+    used_aliases = sorted({p["repo"] for c in comps for p in (c.get("paths") or [])})
     missing_aliases = [alias for alias in used_aliases if alias not in roots_doc]
     if missing_aliases:
         print("churn_rank: --repo-roots is missing alias(es) referenced by --components-file: {}".format(", ".join(missing_aliases)), file=sys.stderr)
