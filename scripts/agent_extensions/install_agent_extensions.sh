@@ -13,6 +13,10 @@
 #     1. DETECT the agent platforms that really exist on this host, from their
 #        own configuration directories and CLIs — never from a hardcoded list.
 #        The detection table is DATA: scripts/agent_extensions/platforms.tsv.
+#        Three INDEPENDENT mechanism axes are wired per platform, because a
+#        platform can support any subset: SKILLS (a SKILL.md directory), MCP
+#        CONFIG (a server entry in the platform's own config file) and
+#        INSTRUCTIONS (a marked block in the platform's instruction file).
 #     2. PLAN a link per (extension × detected platform) from a SINGLE canonical
 #        source in this repository — a SYMLINK by reference, never a divergent
 #        copy (§11.4.228(B)(2) / §11.4.28 / §11.4.177).
@@ -41,10 +45,19 @@
 #                          $HOME/XDG_*/the CLIs — the TEST mode: a run with
 #                          --home can never touch the real home
 #     --dry-run            plan and report; write nothing
+#     --no-mcp             skip the MCP axis (register no server)
+#     --no-instructions    skip the instruction axis (append no marked block)
+#     --only AXES          comma list of axes to wire: skills,mcp,instructions
 #     --off                do nothing at all (exit 0). Also via
 #                          HELIX_AGENT_EXTENSIONS=off — the setup/post-update
 #                          opt-out
 #     --list               print the platform detection table and exit 0
+#     --status             report the WIRED state of every axis + the CodeGraph /
+#                          Lumen / SpecKit readiness of --project-root, then exit 0.
+#                          Read-only: writes nothing. Presence only — the real
+#                          verification is lumen_verify.sh and
+#                          scripts/extensions/probe_bridge_layers.sh, which this
+#                          mode NAMES rather than impersonates.
 #     --platforms auto|a,b only these platforms (default: auto = detected)
 #     --non-interactive    consent already given; never prompt
 #     --yes                alias of --non-interactive
@@ -58,6 +71,9 @@
 #   scripts/agent_extensions/extensions.tsv  per-extension compatibility
 #                                            declaration
 #                                            (override: HELIX_AGENT_EXTENSIONS_FILE)
+#   scripts/agent_extensions/agent_ext_mcp_config.py  the MCP merge helper
+#   scripts/codegraph/codegraph_mcp_serve.sh the read-only MCP server the entries
+#                                            launch (never `codegraph serve` raw)
 #   skills/*/SKILL.md, plugins/pi-constitution/pi-constitution.ts   sources
 #   python3 (only for --json; absent => a WARN and TSV output, never a fake)
 #
@@ -65,7 +81,8 @@
 #   stdout, one line per decision (machine-parseable, TAB separated):
 #     RESULT<TAB><platform><TAB><extension><TAB><status><TAB><detail>
 #       status = installed | already-present | relinked | would-install |
-#                would-relink | unsupported | detection-unsupported | failed
+#                would-relink | unsupported | detection-unsupported |
+#                delegated | skipped | failed
 #     SUMMARY<TAB>detected=<n> <TAB>installed=.. already=.. relinked=..
 #             unsupported=.. failed=..
 #   --json replaces both with one JSON array of the same records.
@@ -113,11 +130,13 @@ SCOPE=project
 MODE=apply
 OFF=0
 LIST_ONLY=0
+STATUS_ONLY=0
 JSON=0
 QUIET=0
 CONSENT=0
 PLATFORMS_FILTER=auto
 FIXTURE_MODE=0
+AXES=skills,mcp,instructions
 
 usage() { sed -n '2,80p' "$0" | sed 's/^# \{0,1\}//'; }
 
@@ -130,8 +149,12 @@ while [ $# -gt 0 ]; do
         --scope)        SCOPE=${2:-}; case "$SCOPE" in project|user) ;; *) die_usage "--scope must be project or user" ;; esac; shift 2 ;;
         --home)         HOME_DIR=${2:-}; [ -n "$HOME_DIR" ] || die_usage "--home needs a value"; FIXTURE_MODE=1; shift 2 ;;
         --dry-run)      MODE=dry-run; shift ;;
+        --no-mcp)       AXES=${AXES//mcp/}; shift ;;
+        --no-instructions) AXES=${AXES//instructions/}; shift ;;
+        --only)         AXES=${2:-}; [ -n "$AXES" ] || die_usage "--only needs a value"; shift 2 ;;
         --off)          OFF=1; shift ;;
         --list)         LIST_ONLY=1; shift ;;
+        --status)       STATUS_ONLY=1; shift ;;
         --platforms)    PLATFORMS_FILTER=${2:-auto}; shift 2 ;;
         --non-interactive|--yes) CONSENT=1; shift ;;
         --json)         JSON=1; shift ;;
@@ -171,6 +194,7 @@ HOME_DIR=$(cd -- "$HOME_DIR" 2>/dev/null && pwd -P) || die_usage "home is not a 
 # ── results ─────────────────────────────────────────────────────────────────
 RESULTS=()
 N_INSTALLED=0; N_ALREADY=0; N_RELINKED=0; N_UNSUPPORTED=0; N_FAILED=0; N_DETECTED=0
+N_DELEGATED=0; N_SKIPPED=0
 FAIL=0
 
 record() { # record <platform> <extension> <status> <detail>
@@ -180,6 +204,8 @@ record() { # record <platform> <extension> <status> <detail>
         relinked)         N_INSTALLED=$((N_INSTALLED + 1)) ;;
         already-present)  N_ALREADY=$((N_ALREADY + 1)) ;;
         would-install|would-relink) N_INSTALLED=$((N_INSTALLED + 1)) ;;
+        delegated)        N_DELEGATED=$((N_DELEGATED + 1)) ;;
+        skipped)          N_SKIPPED=$((N_SKIPPED + 1)) ;;
         unsupported|detection-unsupported) N_UNSUPPORTED=$((N_UNSUPPORTED + 1)) ;;
         failed)           N_FAILED=$((N_FAILED + 1)); FAIL=1 ;;
     esac
@@ -296,13 +322,176 @@ link_one() {
     fi
 }
 
+# has_axis <name> — is this mechanism axis selected for this run?
+has_axis() { case ",${AXES}," in *",$1,"*) return 0 ;; esac; return 1; }
+
+# scope_path <project-relative-or-home-relative-value> <project|user>
+#   Resolves a platforms.tsv path column for the active scope. A leading `~` or
+#   `home-rel:` reads from --home, anything else from the project root; a `/`
+#   prefix is taken verbatim.
+scope_path() {
+    local rel=$1 sc=$2
+    case "$rel" in
+        /*) printf '%s' "$rel" ;;
+        '~'/*|home-rel:*) printf '%s' "$(expand_home "$rel")" ;;
+        *)  if [ "$sc" = project ]; then printf '%s/%s' "$PROJECT_ROOT" "$rel"
+            else printf '%s/%s' "$HOME_DIR" "$rel"; fi ;;
+    esac
+}
+
+# ── axis B: MCP server registration ────────────────────────────────────────
+# one MCP entry per detected platform, launched through the READ-ONLY wrapper
+# (never `codegraph serve` raw: that starts a writing file watcher and
+# daemonises, §11.4.80 / the 2026-09-25 incident).
+MCP_HELPER="$SELF_DIR/agent_ext_mcp_config.py"
+MCP_SERVE="$REPO_DIR/scripts/codegraph/codegraph_mcp_serve.sh"
+
+wire_mcp() { # wire_mcp <platform-index>
+    local i=$1 pid=${P_IDS[$1]} rel=${P_PMCP[$1]} fmt=${P_MFMT[$1]} path out status detail
+    [ "$SCOPE" = user ] && rel=${P_UMCP[$i]}
+    if [ "$fmt" = "-" ] || [ "$rel" = "-" ] || [ -z "$rel" ]; then
+        local other=${P_PMCP[$i]}
+        [ "$SCOPE" = project ] || other=${P_UMCP[$i]}
+        if [ "$other" != "-" ] && [ -n "$other" ]; then
+            record "$pid" codegraph unsupported "no $SCOPE-scope MCP config for $pid; the $( [ "$SCOPE" = project ] && echo user || echo project )-scope config exists ($other) — re-run with --scope $( [ "$SCOPE" = project ] && echo user || echo project )"
+        else
+            record "$pid" codegraph unsupported "no MCP config for $pid (${P_EV[$i]})"
+        fi
+        return 0
+    fi
+    if [ ! -f "$MCP_SERVE" ]; then
+        record "$pid" codegraph failed "read-only MCP wrapper missing: $MCP_SERVE"
+        return 0
+    fi
+    if ! command -v codegraph >/dev/null 2>&1 && [ -z "${CODEGRAPH_BIN:-}" ]; then
+        record "$pid" codegraph unsupported "codegraph CLI absent on this host: nothing to register §11.4.280"
+        return 0
+    fi
+    if ! command -v python3 >/dev/null 2>&1; then
+        record "$pid" codegraph unsupported "python3 absent: the MCP config merge cannot run (no invented JSON)"
+        return 0
+    fi
+    path=$(scope_path "$rel" "$SCOPE")
+    local args=(--file "$path" --format "$fmt" --server codegraph --command "$MCP_SERVE")
+    [ "$MODE" = dry-run ] && args+=(--dry-run)
+    out=$(python3 "$MCP_HELPER" "${args[@]}" 2>&1) || true
+    status=$(printf '%s\n' "$out" | awk -F'\t' '$1=="STATUS"{print $2; exit}')
+    detail=$(printf '%s\n' "$out" | awk -F'\t' '$1=="STATUS"{print $3; exit}')
+    case "$status" in
+        installed|already-present|relinked|would-install|would-relink)
+            record "$pid" codegraph "$status" "$detail" ;;
+        unsupported)
+            record "$pid" codegraph unsupported "$detail" ;;
+        failed|"")
+            record "$pid" codegraph failed "${detail:-no STATUS line from the MCP helper: $(printf '%s' "$out" | head -c 300)}" ;;
+        *)
+            record "$pid" codegraph failed "unexpected MCP helper status '$status': ${detail:-}" ;;
+    esac
+}
+
+# ── axis C: the standing instruction block ─────────────────────────────────
+INSTR_BEGIN='<!-- helix-agent-extensions:begin -->'
+INSTR_END='<!-- helix-agent-extensions:end -->'
+
+instr_block() { # the SAME text for every platform — see the idempotency note above
+    cat <<EOF
+$INSTR_BEGIN
+## Structural + semantic code index (Helix Constitution, §11.4.275)
+
+This block is written and verified by scripts/agent_extensions/install_agent_extensions.sh.
+Edit outside the markers; a re-run replaces only what is between them.
+
+- **Structural questions** (who calls X, what breaks if I change Y, where is Z
+  declared, blast radius) — use the \`codegraph\` MCP server FIRST, before grep or
+  reading whole files. It is registered read-only (\`--no-watch\`, no telemetry).
+- **Semantic questions** (what in this tree behaves like X, natural-language
+  search) — use Lumen (MCP tools or the \`lumen\` CLI) before a broad grep.
+- **Never write the index yourself.** Every CodeGraph index operation goes
+  through \`scripts/codegraph/codegraph_safe.sh\`, the single writer entry
+  (§11.4.80): a direct \`codegraph index\`/\`sync\` collides with the writer lock
+  and can destroy an in-flight run.
+- If an index is stale or absent, report it and re-index through the safe entry;
+  never present a stale index as current evidence (§11.4.6).
+$INSTR_END
+EOF
+}
+
+wire_instructions() { # wire_instructions <platform-index>
+    local i=$1 pid=${P_IDS[$1]} name=${P_INSTR[$1]} path tmp cur want
+    if [ "$name" = "-" ] || [ -z "$name" ]; then
+        record "$pid" instructions unsupported "no instruction file for $pid (mechanism unverified; ${P_EV[$i]})"
+        return 0
+    fi
+    path=$(scope_path "$name" "$SCOPE")
+    want=$(instr_block)
+
+    if [ -f "$path" ] && grep -qF "$INSTR_BEGIN" "$path"; then
+        cur=$(awk -v b="$INSTR_BEGIN" -v e="$INSTR_END" '
+            $0==b{f=1} f{print} $0==e{f=0}' "$path")
+        if [ "$cur" = "$want" ]; then
+            record "$pid" instructions already-present "$path carries the current block"
+            return 0
+        fi
+        if [ "$MODE" = dry-run ]; then
+            record "$pid" instructions would-relink "$path carries a stale block"
+            return 0
+        fi
+        tmp="$path.helix-new.$$"
+        if ! awk -v b="$INSTR_BEGIN" -v e="$INSTR_END" -v blk="$want" '
+            $0==b{ if(!done){print blk; done=1}; skip=1; next }
+            skip && $0==e{ skip=0; next }
+            skip{next}
+            {print}
+            END{ if(!done){print ""; print blk} }' "$path" >"$tmp" 2>/dev/null; then
+            rm -f -- "$tmp"
+            record "$pid" instructions failed "could not rewrite the block in $path"
+            return 0
+        fi
+        if ! mv -f -- "$tmp" "$path"; then
+            rm -f -- "$tmp"
+            record "$pid" instructions failed "could not replace $path"
+            return 0
+        fi
+        if grep -qF "$INSTR_BEGIN" "$path" && grep -qF "$INSTR_END" "$path"; then
+            record "$pid" instructions relinked "$path block replaced and verified"
+        else
+            record "$pid" instructions failed "verify-after-write failed: $path lost the block"
+        fi
+        return 0
+    fi
+
+    if [ -e "$path" ] && [ ! -f "$path" ]; then
+        record "$pid" instructions failed "CONFLICT: $path exists and is not a regular file"
+        return 0
+    fi
+    if [ "$MODE" = dry-run ]; then
+        record "$pid" instructions would-install "$path would gain the block"
+        return 0
+    fi
+    if ! { [ -f "$path" ] && [ -s "$path" ] && printf '\n' >>"$path"; } 2>/dev/null; then
+        mkdir -p -- "$(dirname -- "$path")" 2>/dev/null || { record "$pid" instructions failed "cannot create $(dirname -- "$path")"; return 0; }
+    fi
+    if ! printf '%s\n' "$want" >>"$path" 2>/dev/null; then
+        record "$pid" instructions failed "could not append the block to $path"
+        return 0
+    fi
+    if grep -qF "$INSTR_BEGIN" "$path" && grep -qF "$INSTR_END" "$path"; then
+        record "$pid" instructions installed "$path block appended and verified"
+    else
+        record "$pid" instructions failed "verify-after-write failed: $path has no block"
+    fi
+}
+
 # ── detection table ─────────────────────────────────────────────────────────
 # Read into parallel arrays so --list and the wiring pass share one measurement.
 P_IDS=(); P_CLI=(); P_DIRS=(); P_MECH=(); P_PSK=(); P_USK=(); P_PEXT=(); P_UEXT=(); P_EV=()
-while IFS=$'\t' read -r _id _cli _dirs _mech _psk _usk _pext _uext _ev; do
+P_PMCP=(); P_UMCP=(); P_MFMT=(); P_INSTR=(); P_PLUGIN=()
+while IFS=$'\t' read -r _id _cli _dirs _mech _psk _usk _pext _uext _ev _pmcp _umcp _mfmt _instr _plugin; do
     case "$_id" in ''|'#'*) continue ;; esac
     P_IDS+=("$_id"); P_CLI+=("$_cli"); P_DIRS+=("$_dirs"); P_MECH+=("$_mech")
     P_PSK+=("$_psk"); P_USK+=("$_usk"); P_PEXT+=("$_pext"); P_UEXT+=("$_uext"); P_EV+=("$_ev")
+    P_PMCP+=("${_pmcp:--}"); P_UMCP+=("${_umcp:--}"); P_MFMT+=("${_mfmt:--}")
+    P_INSTR+=("${_instr:--}"); P_PLUGIN+=("${_plugin:--}")
 done < "$PLATFORMS_FILE"
 [ "${#P_IDS[@]}" -gt 0 ] || die_usage "no platform rows in $PLATFORMS_FILE"
 
@@ -327,12 +516,80 @@ detect_one() {
 }
 
 if [ "$LIST_ONLY" -eq 1 ]; then
-    printf 'PLATFORM\tDETECTED\tHOW\tMECHANISM\tEVIDENCE\n'
+    # Every axis is listed because a platform can support any subset; a single
+    # "mechanism" column is what made five working agents look unwireable.
+    printf 'PLATFORM\tDETECTED\tHOW\tSKILLS\tMCP\tINSTRUCTIONS\tPLUGIN\tEVIDENCE\n'
     for i in "${!P_IDS[@]}"; do
         detect_one "$i"
-        printf '%s\t%s\t%s\t%s\t%s\n' "${P_IDS[$i]}" \
+        printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "${P_IDS[$i]}" \
             "$([ "$DETECTED" -eq 1 ] && echo yes || echo no)" "${DETECT_HOW:--}" \
-            "${P_MECH[$i]}" "${P_EV[$i]}"
+            "${P_MECH[$i]}" "${P_MFMT[$i]}" "${P_INSTR[$i]}" "${P_PLUGIN[$i]}" "${P_EV[$i]}"
+    done
+    exit 0
+fi
+
+# ── --status: one honest picture of what is actually wired and ready ───────
+if [ "$STATUS_ONLY" -eq 1 ]; then
+    printf 'AXIS\tSTATE\tDETAIL\n'
+    _have() { if command -v "$1" >/dev/null 2>&1; then printf 'present\t%s\n' "$(command -v "$1")"; else printf 'ABSENT\tnot on PATH\n'; fi; }
+    printf 'codegraph.binary\t%s\n' "$(_have codegraph)"
+    if [ -f "$REPO_DIR/scripts/codegraph/codegraph_mcp_serve.sh" ]; then
+        printf 'codegraph.mcp_wrapper\tpresent\t%s (always --no-watch --no-telemetry)\n' "$REPO_DIR/scripts/codegraph/codegraph_mcp_serve.sh"
+    else
+        printf 'codegraph.mcp_wrapper\tABSENT\tno read-only MCP wrapper in this tree\n'
+    fi
+    if [ -d "$PROJECT_ROOT/.codegraph" ]; then
+        printf 'codegraph.index\tpresent\t%s (verify freshness with scripts/codegraph/codegraph_safe.sh verify)\n' "$PROJECT_ROOT/.codegraph"
+    else
+        printf 'codegraph.index\tABSENT\tno index for this project: run scripts/codegraph/codegraph_safe.sh index (the ONE writer)\n'
+    fi
+    printf 'lumen.binary\t%s\n' "$(_have lumen)"
+    _lumen_data=${XDG_DATA_HOME:-$HOME_DIR/.local/share}/lumen
+    if [ -d "$_lumen_data" ]; then
+        printf 'lumen.index\tpresent\t%s (verify with scripts/lumen/lumen_verify.sh; the index is per XDG_DATA_HOME)\n' "$_lumen_data"
+    else
+        printf 'lumen.index\tABSENT\tno Lumen index under %s\n' "$_lumen_data"
+    fi
+    if [ -f "$PROJECT_ROOT/.lumenignore" ]; then
+        printf 'lumen.scope\tpresent\t%s (generated by scripts/lumen/gen_lumenignore.py)\n' "$PROJECT_ROOT/.lumenignore"
+    else
+        printf 'lumen.scope\tABSENT\tno .lumenignore in this project: run scripts/lumen/gen_lumenignore.py\n'
+    fi
+    printf 'speckit.binary\t%s\n' "$(_have specify)"
+    if [ -d "$PROJECT_ROOT/.specify" ]; then
+        printf 'speckit.tree\tpresent\t%s\n' "$PROJECT_ROOT/.specify"
+    else
+        printf 'speckit.tree\tABSENT\tno .specify/ in this project\n'
+    fi
+    if [ -d "$PROJECT_ROOT/.specify/extensions/superb" ] || [ -d "$PROJECT_ROOT/.specify/extensions/superpowers" ]; then
+        printf 'speckit.bridge\tpresent\tSuperpowers bridge registered (verify: scripts/extensions/probe_bridge_layers.sh)\n'
+    else
+        printf 'speckit.bridge\tABSENT\tbridge not registered in this project: run scripts/extensions/install_speckit_superpowers_bridge.sh\n'
+    fi
+    for i in "${!P_IDS[@]}"; do
+        pid=${P_IDS[$i]}
+        detect_one "$i"
+        [ "$DETECTED" -eq 1 ] || continue
+        # Read the FILESYSTEM, never a previous report: a stale claim is the bluff.
+        _sk=ABSENT; _mcp=ABSENT; _instr=ABSENT
+        _skrel=${P_PSK[$i]}; [ "$SCOPE" = user ] && _skrel=${P_USK[$i]}
+        if [ "$_skrel" != "-" ] && [ -n "$_skrel" ]; then
+            _skdir=$(scope_path "$_skrel" "$SCOPE")
+            if [ -d "$_skdir" ] && [ -n "$(find "$_skdir" -maxdepth 1 -name 'constitution' -o -maxdepth 1 -name 'label-sync' 2>/dev/null | head -1)" ]; then
+                _sk=WIRED
+            fi
+        fi
+        _mrel=${P_PMCP[$i]}; [ "$SCOPE" = user ] && _mrel=${P_UMCP[$i]}
+        if [ "$_mrel" != "-" ] && [ -n "$_mrel" ]; then
+            _mfile=$(scope_path "$_mrel" "$SCOPE")
+            [ -f "$_mfile" ] && grep -q 'codegraph' "$_mfile" 2>/dev/null && _mcp=WIRED
+        fi
+        _irel=${P_INSTR[$i]}
+        if [ "$_irel" != "-" ] && [ -n "$_irel" ]; then
+            _ifile=$(scope_path "$_irel" "$SCOPE")
+            [ -f "$_ifile" ] && grep -qF 'helix-agent-extensions:begin' "$_ifile" 2>/dev/null && _instr=WIRED
+        fi
+        printf 'platform.%s\tskills=%s mcp=%s instructions=%s\t%s\n' "$pid" "$_sk" "$_mcp" "$_instr" "${P_EV[$i]}"
     done
     exit 0
 fi
@@ -392,11 +649,13 @@ for i in "${!P_IDS[@]}"; do
     fi
     N_DETECTED=$((N_DETECTED + 1))
 
+    # A platform with NO verified SKILLS mechanism is not "unwireable": the MCP and
+    # instruction axes are independent (that conflation is what hid six working
+    # agents behind one "no verified wiring mechanism" row before). Report the
+    # skills gap per platform and still run the other axes.
     if [ "${P_MECH[$i]}" = none ]; then
-        record "$pid" - unsupported "no verified wiring mechanism: ${P_EV[$i]}"
-        continue
-    fi
-
+        record "$pid" skills unsupported "no verified SKILLS mechanism (MCP/instruction axes still wired): ${P_EV[$i]}"
+    else
     for j in "${!EXT_IDS[@]}"; do
         ext=${EXT_IDS[$j]}; kind=${EXT_KIND[$j]}; src="$REPO_DIR/${EXT_SRC[$j]}"
         declared=$(declared_status "$pid" "${EXT_DECL[$j]}")
@@ -423,6 +682,13 @@ for i in "${!P_IDS[@]}"; do
         esac
         link_one "$kind" "$pid" "$ext" "$src" "$base" "${declared:-UNTESTED}"
     done
+    fi
+
+    if has_axis mcp; then wire_mcp "$i"; fi
+    if has_axis instructions; then wire_instructions "$i"; fi
+    if [ "${P_PLUGIN[$i]}" != "-" ] && [ -n "${P_PLUGIN[$i]}" ]; then
+        record "$pid" plugin delegated "${P_PLUGIN[$i]} — the platform's own plugin seam owns this; never reimplemented here (§11.4.177)"
+    fi
 done
 
 # ── report ──────────────────────────────────────────────────────────────────
@@ -454,12 +720,13 @@ if [ "$JSON" -eq 1 ] && emit_json; then
     :
 else
     for line in "${RESULTS[@]}"; do printf 'RESULT\t%s\n' "$line"; done
-    printf 'SUMMARY\tdetected=%d\tinstalled=%d\talready=%d\trelinked=%d\tunsupported=%d\tfailed=%d\tmode=%s\tscope=%s\n' \
-        "$N_DETECTED" "$N_INSTALLED" "$N_ALREADY" "$N_RELINKED" "$N_UNSUPPORTED" "$N_FAILED" "$MODE" "$SCOPE"
+    printf 'SUMMARY\tdetected=%d\tinstalled=%d\talready=%d\trelinked=%d\tunsupported=%d\tfailed=%d\tdelegated=%d\tskipped=%d\tmode=%s\tscope=%s\n' \
+        "$N_DETECTED" "$N_INSTALLED" "$N_ALREADY" "$N_RELINKED" "$N_UNSUPPORTED" "$N_FAILED" \
+        "$N_DELEGATED" "$N_SKIPPED" "$MODE" "$SCOPE"
 fi
 
 if [ "$QUIET" -eq 0 ]; then
-    printf '%s\n' "install_agent_extensions: detected=$N_DETECTED installed=$N_INSTALLED already-present=$N_ALREADY relinked=$N_RELINKED unsupported=$N_UNSUPPORTED failed=$N_FAILED (mode=$MODE scope=$SCOPE)" >&2
+    printf '%s\n' "install_agent_extensions: detected=$N_DETECTED installed=$N_INSTALLED already-present=$N_ALREADY relinked=$N_RELINKED unsupported=$N_UNSUPPORTED failed=$N_FAILED delegated=$N_DELEGATED skipped=$N_SKIPPED (mode=$MODE scope=$SCOPE axes=$AXES)" >&2
 fi
 
 if [ "$N_DETECTED" -eq 0 ]; then

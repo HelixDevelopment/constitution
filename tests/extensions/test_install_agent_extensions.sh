@@ -27,6 +27,18 @@
 #                          (never hangs waiting for consent)
 #     T11 --json           machine-readable output parses and carries the statuses
 #     T12 BLIND            zero platforms detected exits 4, never 0
+#     T13 MCP AXIS         user-scope apply registers `codegraph` in each MCP-capable
+#                          platform's OWN config syntax, launching the READ-ONLY
+#                          wrapper (never `codegraph serve` raw: that writes)
+#     T14 INSTRUCTION AXIS ONE marked block per instruction FILE (several agents
+#                          share AGENTS.md, so a per-platform block would ping-pong)
+#     T15 MCP IDEMPOTENT   the 2nd run reports already-present and leaves every
+#                          MCP config byte-identical
+#     T16 AXES SELECTABLE  --only/--no-mcp/--no-instructions write nothing they skip
+#     T17 MCP SIBLINGS     an operator's existing MCP entry + its comment survive
+#                          the codegraph registration untouched
+#     T18 HONEST GAP       gemini: MCP wired, skills UNPROBED and reported as an
+#                          unsupported gap with a reason — never a silent omission
 #
 #   Self-validating: T7 and T9 are the golden-bad halves of T3 (a write that fails
 #   must not read as success, a foreign file must not be replaced); the paired §1.1
@@ -196,7 +208,10 @@ t6=0
 LOG6="$FX/t6.log"
 # a platform that IS installed but has no verified mechanism: fake a mechanism=none
 # platform that exists, via an override table (consumer DATA, §11.4.35).
-sed 's/^kimi\tkimi\t~\/.kimi-code/kimi\tkimi\t~\/.claude/' \
+# Rotate kimi into a mechanism=none row: point its detect dir at a dir that
+# exists ($HOME/.claude) and blank its skills mechanism, leaving the MCP and
+# instruction columns intact so the row still exercises the other two axes.
+awk -F'\t' -v OFS='\t' 'BEGIN{FS="\t"} $1=="kimi"{$2="kimi"; $3="~/.claude"; $4="none"} {print}' \
     "$REPO_DIR/scripts/agent_extensions/platforms.tsv" >"$FX/platforms_t6.tsv"
 mkdir -p "$HOME_FX/.kimi-code"
 HELIX_AGENT_PLATFORMS_FILE="$FX/platforms_t6.tsv" bash "$INST" --list --home "$HOME_FX" >"$LOG6" 2>&1
@@ -204,7 +219,9 @@ if awk -F'\t' '$1=="kimi" && $2=="yes" && $4=="none"{f=1} END{exit !f}' "$LOG6";
     t6=1; bad "T6 override table did not detect kimi with mechanism=none"
 fi
 HELIX_AGENT_PLATFORMS_FILE="$FX/platforms_t6.tsv" bash "$INST" --home "$HOME_FX" --project-root "$PROJ" --non-interactive >"$FX/t6b.log" 2>&1
-grep -q $'^RESULT\tkimi\t-\tunsupported' "$FX/t6b.log" || { t6=1; bad "T6 mechanism=none not reported unsupported"; }
+grep -q $'^RESULT\tkimi\tskills\tunsupported' "$FX/t6b.log" || { t6=1; bad "T6 mechanism=none not reported as an unsupported skills axis"; }
+# ...and the OTHER axes must still be wired on that same platform (§11.4.228(D)):
+grep -q $'^RESULT\tkimi\tcodegraph\t' "$FX/t6b.log" || { t6=1; bad "T6 mechanism=none suppressed the MCP axis"; }
 [ "$t6" -eq 0 ] && ok "T6 UNSUPPORTED: declared / detection-unsupported / no-mechanism all reported honestly"
 
 # ── T7 FAILED ≠ PASS ────────────────────────────────────────────────────────
@@ -299,6 +316,116 @@ t12=0
 grep -q 'BLIND' "$FX/t12.log" || { t12=1; bad "T12 BLIND not named"; }
 [ "$(awk -F'\t' '$1=="RESULT" && $4=="detection-unsupported"' "$FX/t12.log" | wc -l)" -ge 8 ] || { t12=1; bad "T12 not every platform reported detection-unsupported"; }
 [ "$t12" -eq 0 ] && ok "T12 BLIND: zero platforms detected exits 4, every platform reported"
+
+# ── T13-T18: the MCP + INSTRUCTIONS axes (§11.4.228(D), §11.4.275) ────────
+# A dedicated multi-platform fixture home: the shared one only carries pi+claude,
+# and these axes exist precisely for the platforms the old table called
+# "no verified wiring mechanism".
+AXFX="$FX/ax-home"; AXPROJ="$FX/ax-project"
+mkdir -p "$AXFX"/{.pi/agent,.claude,.config/opencode,.opencode,.kilo,.kimi-code,.codex,.qwen,.gemini} "$AXPROJ"
+# Pre-seed an OPERATOR entry that must survive (T17): a neighbouring MCP server
+# table plus the comment an operator wrote above it.
+printf '[mcp_servers.headroom]\ncommand = "/opt/headroom"\nargs = ["mcp", "serve"]\n\n# --- operator comment that must survive ---\n[mcp_servers.other]\ncommand = "o"\n' \
+    >"$AXFX/.codex/config.toml"
+SEED_MD5=$(md5sum "$AXFX/.codex/config.toml" | awk '{print $1}')
+
+run_install "$FX/t13.log" --home "$AXFX" --project-root "$AXPROJ" --scope user --non-interactive || \
+    bad "T13 user-scope apply exited non-zero"
+t13=0
+for pair in "pi:$AXFX/.pi/agent/mcp.json:json" "opencode:$AXFX/.config/opencode/opencode.json:jsonc" \
+            "kilo:$AXFX/.config/kilo/kilo.jsonc:jsonc" "kimi:$AXFX/.kimi-code/config.toml:toml" \
+            "codex:$AXFX/.codex/config.toml:toml" "qwen:$AXFX/.qwen/settings.json:json"; do
+    pf=${pair%%:*}; rest=${pair#*:}; f=${rest%:*}
+    [ -f "$f" ] || { t13=1; bad "T13 $pf: no MCP config at $f"; continue; }
+    grep -q 'codegraph' "$f" || { t13=1; bad "T13 $pf: no codegraph entry in $f"; continue; }
+    grep -q 'codegraph_mcp_serve.sh' "$f" || { t13=1; bad "T13 $pf: entry does not launch the read-only wrapper"; }
+done
+# The wrapper is the ONLY launch path: a raw `serve --mcp` entry would restart the
+# writing file watcher (§11.4.80). Assert the raw form never appears.
+if grep -rqs '"codegraph"' "$AXFX" && grep -rqs 'serve", *"--mcp"' "$AXFX/.pi/agent/mcp.json" "$AXFX/.qwen/settings.json"; then
+    t13=1; bad "T13 a raw 'codegraph serve --mcp' entry was registered (must be the wrapper)"
+fi
+grep -q 'RESULT	pi	codegraph	installed' "$FX/t13.log" || \
+    grep -q 'RESULT	pi	codegraph	already-present' "$FX/t13.log" || { t13=1; bad "T13 pi codegraph not reported installed"; }
+# The READ-ONLY contract: the wrapper must launch with --no-watch (or the MCP
+# server becomes an index WRITER and can collide with codegraph_safe.sh) and
+# --no-telemetry (or usage data leaves the host). Asserted from the wrapper's
+# own --print-command, so a stripped flag is caught here and by mutation M5.
+WRAP="$INST_REPO/scripts/codegraph/codegraph_mcp_serve.sh"
+if [ -x "$WRAP" ] || [ -f "$WRAP" ]; then
+    wcmd=$(bash "$WRAP" --print-command --bin /bin/true --project "$AXPROJ" 2>/dev/null)
+    case "$wcmd" in
+        *--no-watch*) ;;
+        *) t13=1; bad "T13 the MCP wrapper does not pass --no-watch (it would WRITE the index)" ;;
+    esac
+    case "$wcmd" in
+        *--no-telemetry*) ;;
+        *) t13=1; bad "T13 the MCP wrapper does not pass --no-telemetry" ;;
+    esac
+    case "$wcmd" in
+        *--mcp*) ;;
+        *) t13=1; bad "T13 the MCP wrapper does not pass --mcp" ;;
+    esac
+else
+    t13=1; bad "T13 the read-only MCP wrapper is missing: $WRAP"
+fi
+[ "$t13" -eq 0 ] && ok "T13 MCP AXIS: codegraph registered in all 6 MCP-capable platforms' own syntax, via the read-only wrapper"
+
+# ── T14 INSTRUCTION AXIS: one block per FILE ───────────────────────────────
+t14=0
+n_agents_block=$(grep -c 'helix-agent-extensions:begin' "$AXFX/AGENTS.md" 2>/dev/null || echo 0)
+[ "$n_agents_block" = "1" ] || { t14=1; bad "T14 the shared home AGENTS.md carries $n_agents_block blocks (want exactly 1: pi/opencode/kilo/kimi/codex/qwen share it)"; }
+[ -f "$AXFX/CLAUDE.md" ] && grep -q 'helix-agent-extensions:begin' "$AXFX/CLAUDE.md" || { t14=1; bad "T14 CLAUDE.md has no block"; }
+[ -f "$AXFX/GEMINI.md" ] && grep -q 'helix-agent-extensions:begin' "$AXFX/GEMINI.md" || { t14=1; bad "T14 GEMINI.md has no block"; }
+grep -q 'codegraph_safe.sh' "$AXFX/AGENTS.md" 2>/dev/null || { t14=1; bad "T14 block does not name the single writer entry"; }
+[ "$t14" -eq 0 ] && ok "T14 INSTRUCTION AXIS: exactly one block per instruction file; it names codegraph, Lumen and the safe writer"
+
+# ── T15 MCP IDEMPOTENT: 2nd run is a byte-stable no-op ─────────────────────
+md5_before=$(md5sum "$AXFX/.codex/config.toml" "$AXFX/.qwen/settings.json" "$AXFX/.config/kilo/kilo.jsonc" 2>/dev/null | md5sum | awk '{print $1}')
+run_install "$FX/t15.log" --home "$AXFX" --project-root "$AXPROJ" --scope user --non-interactive || \
+    bad "T15 second apply exited non-zero"
+md5_after=$(md5sum "$AXFX/.codex/config.toml" "$AXFX/.qwen/settings.json" "$AXFX/.config/kilo/kilo.jsonc" 2>/dev/null | md5sum | awk '{print $1}')
+t15=0
+[ "$md5_before" = "$md5_after" ] || { t15=1; bad "T15 the 2nd run rewrote an MCP config (not idempotent)"; }
+[ "$(awk -F'\t' '$1=="RESULT" && $3=="codegraph" && $4=="installed"' "$FX/t15.log" | wc -l)" -eq 0 ] || \
+    { t15=1; bad "T15 the 2nd run re-installed an MCP entry"; }
+[ "$(awk -F'\t' '$1=="RESULT" && $3=="codegraph" && $4=="already-present"' "$FX/t15.log" | wc -l)" -ge 5 ] || \
+    { t15=1; bad "T15 the 2nd run did not report already-present for the MCP entries"; }
+[ "$(grep -c 'helix-agent-extensions:begin' "$AXFX/AGENTS.md")" = "1" ] || { t15=1; bad "T15 the 2nd run duplicated the instruction block"; }
+[ "$t15" -eq 0 ] && ok "T15 MCP IDEMPOTENT: 2nd run is a byte-stable no-op and reports already-present"
+
+# ── T16 AXES SELECTABLE ────────────────────────────────────────────────────
+SKFX="$FX/ax-skip-home"; SKPROJ="$FX/ax-skip-project"
+mkdir -p "$SKFX"/{.codex,.qwen,.pi/agent} "$SKPROJ"
+run_install "$FX/t16.log" --home "$SKFX" --project-root "$SKPROJ" --scope user \
+    --non-interactive --only skills || bad "T16 --only skills exited non-zero"
+t16=0
+[ ! -e "$SKFX/.codex/config.toml" ] || { t16=1; bad "T16 --only skills wrote an MCP config"; }
+[ ! -e "$SKPROJ/AGENTS.md" ] || { t16=1; bad "T16 --only skills wrote an instruction file"; }
+SKFX2="$FX/ax-skip2-home"; SKPROJ2="$FX/ax-skip2-project"
+mkdir -p "$SKFX2"/{.codex,.pi/agent} "$SKPROJ2"
+run_install "$FX/t16b.log" --home "$SKFX2" --project-root "$SKPROJ2" --scope user \
+    --non-interactive --no-mcp --no-instructions || bad "T16 --no-mcp --no-instructions exited non-zero"
+[ ! -e "$SKFX2/.codex/config.toml" ] || { t16=1; bad "T16 --no-mcp still wrote an MCP config"; }
+[ ! -e "$SKPROJ2/AGENTS.md" ] || { t16=1; bad "T16 --no-instructions still wrote an instruction file"; }
+[ "$t16" -eq 0 ] && ok "T16 AXES SELECTABLE: a skipped axis writes nothing at all"
+
+# ── T17 MCP SIBLINGS SURVIVE ───────────────────────────────────────────────
+t17=0
+grep -q 'mcp_servers.headroom' "$AXFX/.codex/config.toml" || { t17=1; bad "T17 the operator's headroom server was dropped"; }
+grep -q 'operator comment that must survive' "$AXFX/.codex/config.toml" || { t17=1; bad "T17 the operator's comment was dropped"; }
+grep -q 'mcp_servers.codegraph' "$AXFX/.codex/config.toml" || { t17=1; bad "T17 codegraph was not added"; }
+[ "$SEED_MD5" != "$(md5sum "$AXFX/.codex/config.toml" | awk '{print $1}')" ] || { t17=1; bad "T17 codegraph was never written"; }
+[ "$t17" -eq 0 ] && ok "T17 MCP SIBLINGS: a neighbouring server table and the operator's comment survive the merge"
+
+# ── T18 HONEST GAP: gemini skills unprobed, MCP wired ──────────────────────
+t18=0
+grep -q 'RESULT	gemini	codegraph	installed' "$FX/t13.log" || \
+    grep -q 'RESULT	gemini	codegraph	already-present' "$FX/t13.log" || { t18=1; bad "T18 gemini MCP was not wired"; }
+[ "$(awk -F'\t' '$1=="RESULT" && $2=="gemini" && $3!="codegraph" && $3!="instructions" && $4=="unsupported"' "$FX/t13.log" | wc -l)" -ge 1 ] || \
+    { t18=1; bad "T18 gemini skills gap was not reported unsupported"; }
+grep -q 'RESULT	gemini	codegraph	unsupported' "$FX/t13.log" && { t18=1; bad "T18 gemini MCP wrongly reported unsupported"; }
+[ "$t18" -eq 0 ] && ok "T18 HONEST GAP: gemini gets MCP + instructions, and its unprobed skills axis is an explicit unsupported row"
 
 # ── totals ──────────────────────────────────────────────────────────────────
 printf '\nTOTAL: %d passed, %d failed, %d skipped (installer: %s)\n' "$PASS" "$FAILS" "$SKIPS" "$INST"

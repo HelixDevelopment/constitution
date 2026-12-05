@@ -7,51 +7,98 @@
 #   wire; a consuming project with a different layout overrides it with
 #   HELIX_AGENT_PLATFORMS_FILE=/path/to/platforms.tsv.
 #
-# ── Schema (TAB separated, one row per platform; `#` = comment) ──────────────
-#   1 platform_id            stable name used in reports and in extensions.tsv
-#   2 detect_cli             binary that proves the agent is installed ("-" = none)
-#   3 detect_dirs            ";"-separated dirs; existence proves installation;
-#                            "~" = the resolved home, relative to --home
-#   4 mechanism              skills-dir = a SKILL.md directory is loaded from here
-#                            none       = no VERIFIED wiring mechanism exists
-#   5 project_skills_dir     project-root-relative skills dir ("-" = unusable)
-#   6 user_skills_dir        home-relative skills dir ("-" = unusable)
-#   7 project_extension_dir  project-root-relative native-extension dir ("-" = n/a)
-#   8 user_extension_dir     home-relative native-extension dir ("-" = n/a)
-#   9 evidence               where the mechanism was VERIFIED (doc/CLI/config on
-#                            disk). "UNCONFIRMED" = no verified mechanism: the
-#                            installer reports unsupported and writes nothing.
+#   THREE INDEPENDENT MECHANISM AXES. A platform can support one, two or all
+#   three, so they are separate columns, never one "mechanism" verdict:
+#     A. SKILLS      a directory whose subdirectories hold SKILL.md
+#     B. MCP CONFIG  a config file that registers MCP servers
+#     C. INSTRUCTIONS a Markdown file the agent reads as standing instructions
+#   A platform with no skills directory can still get CodeGraph through axis B;
+#   collapsing these into one column is what previously reported five installed
+#   agents as "no verified wiring mechanism" when each had two working axes.
 #
-# ── Provenance of every non-"none" row (measured on the build host) ───────────
-#   pi        docs/extensions.md "Extension Locations" + docs/skills.md "Add it to
-#             Pi" of the installed pi 1.7.0 package; ~/.pi/agent/skills and
-#             ~/.pi/agent/extensions both exist on the host.
-#   claude    ~/.claude/skills is populated on the host; claude 2.1.334 exposes
-#             `claude plugin ...`; the project-scope .claude/skills path is the one
-#             scripts/install_cli_agent_plugins.sh already links into (existing,
-#             tested seam — extended here, never reimplemented, §11.4.177).
-#   opencode  opencode 2.3.2; ~/.opencode/skills exists on the host; the project
-#             .opencode/skills path is the one §11.4.228(D)(2) mandates. Runtime
-#             load of a linked skill is NOT probed (see the catalogue: CONFIG-ONLY).
-#   kimi/qwen/codex/gemini/cursor
-#             config dirs exist on the host, but NO skills/extension directory was
-#             found in any of them, so mechanism=none: the honest answer is
-#             "unsupported (no verified wiring mechanism)", never a guessed path.
-#             Their command shims come from scripts/generate_agent_prefix_commands.sh
-#             (CONFIG-ONLY), which is a different seam.
+# ── Schema (TAB separated, one row per platform; `#` = comment) ──────────────
+#   1  platform_id            stable name used in reports and in extensions.tsv
+#   2  detect_cli             binary that proves the agent is installed ("-" = none)
+#   3  detect_dirs            ";"-separated dirs; existence proves installation;
+#                             "~" = the resolved home, relative to --home
+#   4  skills_mechanism       skills-dir = SKILL.md dirs are loaded from col 5/6
+#                             none       = no VERIFIED skills mechanism
+#   5  project_skills_dir     project-root-relative skills dir ("-" = unusable)
+#   6  user_skills_dir        home-relative skills dir ("-" = unusable)
+#   7  project_extension_dir  project-root-relative native-extension dir ("-" = n/a)
+#   8  user_extension_dir     home-relative native-extension dir ("-" = n/a)
+#   9  evidence               where the mechanism was VERIFIED (the tool's own
+#                             --help/subcommand, or a config file on disk)
+#   10 project_mcp_config     project-root-relative MCP config ("-" = no project scope)
+#   11 user_mcp_config        home-relative MCP config ("-" = no user scope)
+#   12 mcp_format             json | jsonc | toml | -   (the file's own syntax)
+#   13 instructions_file      instruction file name the agent reads
+#                             (AGENTS.md / CLAUDE.md / QWEN.md / GEMINI.md / "-")
+#   14 plugin_cli             the platform's OWN plugin command when it has one
+#                             (delegated, never reimplemented; "-" = none)
+#
+# ── Provenance of every row (measured on the build host, 2026-12) ────────────
+#   Nothing below is inferred from another platform's layout: each row cites the
+#   tool's own CLI output, its own documentation, or a config file that exists on
+#   disk with a working entry in it (§11.4.6). Where a mechanism exists but its
+#   runtime discovery has not been exercised end-to-end, the row says so and
+#   extensions.tsv marks the platform CONFIG-ONLY rather than SUPPORTED.
+#
+#   pi        `pi` docs/extensions.md "Extension Locations", docs/skills.md
+#             "Add it to Pi" (which names ~/.agents/skills and .agents/skills),
+#             docs/mcp.md §"Pi reads user-level servers from ~/.pi/agent/mcp.json
+#             and project servers from .pi/mcp.json"; both dirs exist on the host.
+#   claude    `claude mcp` and `claude plugin` subcommands exist (2.x); ~/.claude/
+#             skills and ~/.claude/plugins/installed_plugins.json exist on the
+#             host; the binary carries `.agents/skills`; project .mcp.json is the
+#             documented project MCP file.
+#   opencode  `opencode mcp` + `opencode plugin` subcommands; ~/.opencode/skills
+#             exists; ~/.config/opencode/opencode.json has an `mcp` object and a
+#             `plugin` array on disk; the binary carries `.agents/skills` and
+#             `reload_skills`.
+#   kilo      `kilo mcp add|list` and `kilo plugin <module>` subcommands; the CLI
+#             reports process_role=opencode (it is an OpenCode-derived harness),
+#             and ~/.config/kilo/kilo.jsonc carries `plugin` and `permission` with
+#             the app.kilo.ai schema; the binary carries one `.agents` literal.
+#             No kilo-specific skills directory literal exists, so the shared
+#             `.agents/skills` location is used and marked CONFIG-ONLY.
+#   kimi      ~/.kimi-code/config.toml contains `[mcp_servers.jev]` (a REAL entry
+#             written by an existing seam) — that is axis B, verified from a live
+#             file; the binary carries `.kimi-code/skills` AND `.agents/skills`,
+#             and `kimi --help` documents auto-discovered user+project skill dirs
+#             plus `--skills-dir`. `kimi mcp` is NOT a subcommand ("unknown
+#             command 'mcp'") — the TOML table is the only MCP seam.
+#   codex     `codex mcp` ("Manage external MCP servers") and `codex plugin`
+#             ("Manage Codex plugins": add/list/marketplace/remove) subcommands;
+#             ~/.codex/config.toml carries a live `[mcp_servers.codegraph]`; the
+#             binary carries `$CODEX_HOME/skills` and `.agents/skills`; the host
+#             has ~/.codex/AGENTS.md as the instruction file.
+#   qwen      `qwen mcp` and `qwen skills|skill` (list/enable/disable/install/
+#             link/uninstall) subcommands; `qwen skills list` was RUN on this host
+#             and resolved every skill from ~/.agents/skills — the strongest
+#             verification of the shared location in this table; ~/.qwen/
+#             settings.json carries the `mcp` object; AGENTS.md/QWEN.md is the
+#             instruction file the fork reads.
+#   gemini    Binary ABSENT on this host, so no runtime probe was possible: axis B
+#             (settings.json `mcpServers`) and axis C (GEMINI.md) are declared
+#             from the live ~/.gemini/settings.json, which already carries a
+#             `codegraph` mcpServers entry, and from ~/.gemini/GEMINI.md existing.
+#             Skills (axis A) is UNPROBED, so skills_mechanism=none and the
+#             installer reports an honest gap for that axis only.
 #
 # ── Cross-references ────────────────────────────────────────────────────────
 #   §11.4.228 (A)-(D), §11.4.280 (honest per-platform coverage gaps),
-#   §11.4.272, §11.4.201, docs/extensions/EXTENSIONS_CATALOG.md,
-#   docs/guides/agent_extensions_installer.md, scripts/agent_extensions/README.md
+#   §11.4.275 (CodeGraph/Lumen reachable to every agent), §11.4.272, §11.4.201,
+#   docs/extensions/EXTENSIONS_CATALOG.md, docs/guides/agent_extensions_installer.md,
+#   scripts/agent_extensions/README.md
 # Classification: universal (§11.4.17).
 #
-# platform	detect_cli	detect_dirs	mechanism	project_skills_dir	user_skills_dir	project_extension_dir	user_extension_dir	evidence
-pi	pi	~/.pi/agent	skills-dir	.pi/skills	.pi/agent/skills	.pi/extensions	.pi/agent/extensions	pi docs/extensions.md "Extension Locations"; docs/skills.md "Add it to Pi"
-claude	claude	~/.claude	skills-dir	.claude/skills	.claude/skills	-	-	~/.claude/skills populated; claude 2.1.334 `claude plugin`; existing installer seam
-opencode	opencode	~/.config/opencode;~/.opencode	skills-dir	.opencode/skills	.opencode/skills	-	-	opencode 2.3.2; ~/.opencode/skills on host; project path per §11.4.228(D)(2)
-kimi	kimi	~/.kimi-code	none	-	-	-	-	UNCONFIRMED: no skills/extension dir found in ~/.kimi-code
-qwen	qwen	~/.qwen	none	-	-	-	-	UNCONFIRMED: no skills/extension dir found in ~/.qwen; commands via actions/generated
-codex	codex	~/.codex	none	-	-	-	-	UNCONFIRMED: no skills dir found in ~/.codex; prompts via actions/generated
-gemini	gemini	~/.gemini	none	-	-	-	-	UNCONFIRMED: no extensions dir found in ~/.gemini; commands via actions/generated
-cursor	-	~/.cursor	none	-	-	-	-	UNCONFIRMED: no verified extension mechanism on disk
+# platform	detect_cli	detect_dirs	skills_mechanism	project_skills_dir	user_skills_dir	project_extension_dir	user_extension_dir	evidence	project_mcp_config	user_mcp_config	mcp_format	instructions_file	plugin_cli
+pi	pi	~/.pi/agent	skills-dir	.pi/skills	.pi/agent/skills	.pi/extensions	.pi/agent/extensions	pi docs/extensions.md "Extension Locations" + docs/skills.md "Add it to Pi" + docs/mcp.md; ~/.pi/agent/{skills,extensions,mcp.json}	.pi/mcp.json	~/.pi/agent/mcp.json	json	AGENTS.md	pi install
+claude	claude	~/.claude	skills-dir	.claude/skills	.claude/skills	-	-	~/.claude/skills + ~/.claude/plugins/installed_plugins.json exist; `claude mcp` + `claude plugin`; binary carries .agents/skills; user-scope MCP is DELEGATED to `claude mcp add --scope user` because ~/.claude.json is Claude's whole state file	.mcp.json	-	json	CLAUDE.md	claude plugin
+opencode	opencode	~/.config/opencode;~/.opencode	skills-dir	.opencode/skills	.opencode/skills	-	-	`opencode mcp` + `opencode plugin`; ~/.config/opencode/opencode.json has mcp{} and plugin[]; ~/.opencode/skills exists; binary carries .agents/skills	opencode.json	~/.config/opencode/opencode.json	jsonc	AGENTS.md	opencode plugin
+kilo	kilo	~/.config/kilo;~/.kilo	skills-dir	.agents/skills	.agents/skills	-	-	`kilo mcp add|list` + `kilo plugin`; process_role=opencode (OpenCode-derived); ~/.config/kilo/kilo.jsonc carries plugin[]; binary has ONE .agents literal, no kilo-specific skills dir => CONFIG-ONLY	-	~/.config/kilo/kilo.jsonc	jsonc	AGENTS.md	kilo plugin
+kimi	kimi	~/.kimi-code	skills-dir	.agents/skills	.kimi-code/skills	-	-	~/.kimi-code/config.toml carries a LIVE [mcp_servers.jev]; `kimi --help` documents auto-discovered user+project skill dirs and --skills-dir; binary carries .kimi-code/skills and .agents/skills; `kimi mcp` is NOT a subcommand	-	~/.kimi-code/config.toml	toml	AGENTS.md	-
+codex	codex	~/.codex	skills-dir	.agents/skills	.codex/skills	-	-	`codex mcp` "Manage external MCP servers" + `codex plugin` add/list/marketplace/remove; ~/.codex/config.toml carries a LIVE [mcp_servers.codegraph]; binary carries $CODEX_HOME/skills and .agents/skills	-	~/.codex/config.toml	toml	AGENTS.md	codex plugin
+qwen	qwen	~/.qwen	skills-dir	.agents/skills	.agents/skills	-	-	`qwen mcp` + `qwen skills list|link|install`; `qwen skills list` was RUN on this host and resolved every skill from ~/.agents/skills (strongest verification of the shared location); ~/.qwen/settings.json carries mcp{}	-	~/.qwen/settings.json	json	AGENTS.md	-
+gemini	gemini	~/.gemini	none	-	-	-	-	Binary ABSENT: no runtime probe. Axis B/C declared from the live ~/.gemini/settings.json (already carries a codegraph mcpServers entry) and ~/.gemini/GEMINI.md; skills axis UNPROBED	-	~/.gemini/settings.json	json	GEMINI.md	gemini extensions
