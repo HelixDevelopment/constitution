@@ -2,11 +2,11 @@
 
 | Field | Value |
 |---|---|
-| Revision | 6 |
+| Revision | 7 |
 | Created | 2026-11-02 |
 | Last modified | 2026-12-05 |
 | Status | draft |
-| Status summary | This revision (2026-12-04) adds the WIRING seam (`scripts/agent_extensions/install_agent_extensions.sh`) that the first catalogue recorded as missing: skills and the Pi extension are now symlinked by reference into every DETECTED platform and file-verified by the installer, and its fixtures + paired mutants ran. It also RE-GRADES the Claude Code skill cells from SUPPORTED to CONFIG-ONLY: the earlier SUPPORTED was a local, weaker definition ("installer code plus a test file exist"), which §11.4.228(A)(1) does not permit — SUPPORTED needs a recorded per-platform liveness probe, and no platform load probe exists. The downgrade is recorded, not hidden. |
+| Status summary | This revision (2026-12-05) closes the FIVE "no verified wiring mechanism" rows. The previous seam collapsed three INDEPENDENT mechanism axes into one column, so kimi/qwen/codex/kilo/gemini were reported unwireable while each had a working MCP config (and, for kimi/qwen/codex/kilo, a skills location). Each axis is now detected, wired and verified separately, and the CodeGraph/Lumen/SpecKit stack has its own measured matrix below. Two stale claims are CORRECTED, not re-worded: "no skills directory was found in ~/.qwen" (qwen resolves every skill from ~/.agents/skills — proven by running `qwen skills list`) and the Codex/Gemini "wires nothing" notes. Earlier: this revision (2026-12-04) adds the WIRING seam (`scripts/agent_extensions/install_agent_extensions.sh`) that the first catalogue recorded as missing: skills and the Pi extension are now symlinked by reference into every DETECTED platform and file-verified by the installer, and its fixtures + paired mutants ran. It also RE-GRADES the Claude Code skill cells from SUPPORTED to CONFIG-ONLY: the earlier SUPPORTED was a local, weaker definition ("installer code plus a test file exist"), which §11.4.228(A)(1) does not permit — SUPPORTED needs a recorded per-platform liveness probe, and no platform load probe exists. The downgrade is recorded, not hidden. |
 | Authority | §11.4.228 (B) provenance and (C) catalogue with per-platform matrix; §11.4.6 no guessing; §11.4.212 README reachability. |
 | Scope | Every extension (skill, MCP, plugin, hook, adapter, LSP) shipped in this repository. Not the extensions of consuming projects. |
 | Issues | none |
@@ -83,38 +83,59 @@ makes the extensions reachable to every agent — the seam §11.4.228's own anch
 records as missing (skills present in the tree, wired into no platform).
 
 What it does, per §11.4.228(D): detects platforms from their own config dirs/CLIs
-(DATA: `scripts/agent_extensions/platforms.tsv`), links each extension from its
-single canonical source by SYMLINK (never a copy), verifies every link after the
-write (§11.4.200), and reports `installed | already-present | relinked |
-unsupported | detection-unsupported | failed`. It never edits a platform config
-file, so it never needs a config backup; the config seams keep their owners
-(`install_cli_agent_plugins.sh` for the Claude plugin marketplace,
-`label-sync/adapters` for agent hooks, the MCP registration seam).
+(DATA: `scripts/agent_extensions/platforms.tsv`), wires each of THREE INDEPENDENT
+mechanism axes from a single canonical source, verifies every write by re-reading
+it (§11.4.200), and reports `installed | already-present | relinked |
+would-install | would-relink | unsupported | detection-unsupported | delegated |
+skipped | failed`.
 
-Measured on the build host, `--dry-run --non-interactive --project-root <repo>`:
+The three axes exist because a platform supports any subset of them, and one
+column could not express that:
+
+| Axis | What it is | How it is wired |
+|---|---|---|
+| **skills** | a directory of `SKILL.md` subdirectories | symlink per skill, by reference (§11.4.228(B)(2)) |
+| **mcp** | the platform's own MCP server config file | `agent_ext_mcp_config.py` merges ONE entry, preserving every other server and comment; `json` / `jsonc` / `toml` per platform |
+| **instructions** | the Markdown file the agent reads as standing instructions | one marked block (`<!-- helix-agent-extensions:begin/end -->`), replaced on a re-run, identical for every platform because several agents share `AGENTS.md` |
+
+Plus one DELEGATED axis: where a platform ships its own plugin command
+(`claude plugin`, `kimi`-style plugin trees, `codex plugin add`, `kilo plugin`,
+`opencode plugin`, `gemini extensions`), the installer reports `delegated` and
+never reimplements it (§11.4.177).
+
+Measured on the build host, `--scope user --non-interactive` (first run, then a
+second run proving the no-op):
 
 ```text
-SUMMARY detected=8 installed=34 already=0 relinked=0 unsupported=7 failed=0 mode=dry-run scope=project
+run 1: detected=8 installed=77 already=16 relinked=0 unsupported=13 failed=0 delegated=5
+run 2: detected=8 installed=0  already=93 relinked=0 unsupported=13 failed=0 delegated=5
 ```
 
-8 platforms detected (pi, claude, opencode, kimi, qwen, codex, gemini, cursor),
-34 links planned (11 skills x pi/claude/opencode + the Pi extension on pi), 7
-honest `unsupported` rows (the Pi-only extension on the 6 non-Pi platforms, plus
-5 platforms with no verified wiring directory). Nothing was written.
+The 13 `unsupported` rows in user scope are exactly the honest gap: gemini's
+skills axis is UNPROBED (binary absent), so its 13 skill links are reported
+`unsupported` while its MCP and instruction axes are wired.
 
 Fixture evidence (§11.4.289 live-class, temp home + temp project; the real
 `~/.pi`, `~/.claude`, `~/.config` were never touched):
-`tests/extensions/test_install_agent_extensions.sh` — 12/12 assertions
+`tests/extensions/test_install_agent_extensions.sh` — **18/18** assertions
 (detection, dry-run writes nothing, install, byte-stable idempotent second run,
 `--off`, three unsupported classes, failed-write reported as failed, user scope,
-conflict refusal, no-TTY exit 2, `--json`, BLIND exit 4);
-`tests/extensions/test_install_agent_extensions_mutation.sh` — 3/3 paired §1.1
-mutants killed by the case that targets them (idempotency → T4, unverified
-success → T7, dead `--off` → T5).
+conflict refusal, no-TTY exit 2, `--json`, BLIND exit 4, MCP axis in all three
+syntaxes, the read-only wrapper contract, one block per instruction file, MCP
+idempotency, axis selection, sibling preservation, the honest gemini gap),
+run 3x with identical results (§11.4.50 determinism);
+`tests/extensions/test_install_agent_extensions_mutation.sh` — **5/5** paired
+§1.1 mutants killed BY THE CASE THAT TARGETS THEM (idempotency → T4, unverified
+success → T7, dead `--off` → T5, MCP-merge-never-idempotent → T15,
+wrapper-writes → T13).
 
-Honest gaps of the seam itself: no `--remove` mode (un-wiring is a manual `rm` of
-a symlink), and no platform runtime-load probe, which is why no cell below claims
-SUPPORTED.
+Honest gaps of the seam itself: no `--remove` mode (un-wiring is a manual `rm`
+of a symlink), and no platform runtime-LOAD probe — so no cell below claims
+SUPPORTED for a skill, which is why every wired skills cell is CONFIG-ONLY.
+`--status` reports presence only (binary on PATH, index/scope/tree present,
+wired axes read back from the filesystem); it NAMES the real verifiers
+(`scripts/lumen/lumen_verify.sh`, `scripts/extensions/probe_bridge_layers.sh`)
+rather than impersonating them.
 
 ## Per-platform compatibility matrix
 
@@ -149,14 +170,64 @@ SUPPORTED.
 Evidence behind the non-UNTESTED cells:
 
 - **Skills, re-graded CONFIG-ONLY on Claude Code, OpenCode and pi (revision 3, 2026-12-04).** Revision 2 called the Claude Code cells SUPPORTED on the strength of installer code plus a test file. §11.4.228(A)(1) defines SUPPORTED as "verified working with a recorded per-platform liveness probe", which does not exist for any platform, so the cells are downgraded, not re-worded. What IS now measured: `scripts/agent_extensions/install_agent_extensions.sh` links each skill from `skills/<name>` into `<project>/.claude/skills/`, `<project>/.opencode/skills/` and `<project>/.pi/skills/` (or the user-scope equivalents under `~/.claude/skills`, `~/.opencode/skills`, `~/.pi/agent/skills`) as SYMLINKS, and re-reads each link after the write: it must still be a symlink, must point at the canonical source, must resolve, and must still carry `SKILL.md`. Evidence: the dry-run SUMMARY above, and 12/12 assertions in `tests/extensions/test_install_agent_extensions.sh` (which includes the idempotent second run and the failed-write case) plus 3/3 killed mutants. **Still absent: a platform load probe** — the agent has never been observed loading a linked skill here, which is exactly why these cells are CONFIG-ONLY.
-- **Gemini CLI / Qwen Code / Kimi skill cells stay UNTESTED.** No skills directory was found in `~/.gemini`, `~/.qwen` or `~/.kimi-code` on the build host, so `platforms.tsv` records `mechanism=none` and the installer reports `unsupported` instead of guessing a path. Absence of a loader here is NOT a claim that these agents cannot load skills.
+- **Gemini CLI / Qwen Code / Kimi skill cells — CORRECTED 2026-12-05.** The previous revision stated that "no skills directory was found in `~/.gemini`, `~/.qwen` or `~/.kimi-code`". That was measured by looking only for that one directory name and is WRONG for two of the three: the Kimi binary carries `.kimi-code/skills` AND `.agents/skills`, and **`qwen skills list` was RUN on this host and resolved all 954 skills from `~/.agents/skills`** — the cross-agent Agent Skills location that pi's own `docs/skills.md` ("Add it to Pi") also names. So Qwen Code and Kimi are CONFIG-ONLY on wired `.agents/skills` links, not UNTESTED, and the installer stopped reporting them unwireable. Gemini stays `UNSUPPORTED` on the skills axis alone, honestly: its binary is ABSENT on this host, so no probe of its skills loader was possible, while its MCP (`settings.json` `mcpServers`) and instruction (`GEMINI.md`) axes ARE wired.
 - helix plugin: Claude Code via the `claude plugin` CLI path in `scripts/install_cli_agent_plugins.sh` (marketplace add + install; `claude` 2.1.334 exposes the subcommands); Gemini and Qwen get generated TOML shims (`actions/generated/gemini`, `actions/generated/qwen`), which `skills/constitution/EXTENSION_SOURCE.yaml` itself records as "liveness UNTESTED". Load unprobed on every platform, hence CONFIG-ONLY. This seam is deliberately NOT duplicated by the new installer (§11.4.177).
 - pi-constitution: pi CONFIG-ONLY — the installer now creates `.pi/extensions/pi-constitution.ts` (project) or `~/.pi/agent/extensions/pi-constitution.ts` (user) as a symlink and verifies it keeps the `.ts` suffix Pi discovers (pi 1.7.0 `docs/extensions.md`: `*.ts`/`*.js` or a directory with `index.ts`). The extension itself previously loaded under Pi when hand-placed and `pi-constitution-doctor` returns a healthy audit; the INSTALLER-created link has not been observed loading. The other five columns are UNSUPPORTED, not UNTESTED, because `pi-constitution.ts` imports `@earendil-works/pi-coding-agent` (`ExtensionAPI`, `isToolCallEventType`) — a structural impossibility outside Pi (§11.4.112).
 - Jev: `skills/jev-decision-layer/register.sh` header lists claude, kimi, opencode and pi as installed targets (opencode and pi with a coverage-gap note / documented fallback), so those are CONFIG-ONLY; the test file `tests/jev/test_mcp_register_hardening.sh` references kimi and opencode. Its `SUPPORTED` cell for Claude Code predates this revision and rests on the weaker basis described above — recorded here as an unresolved inconsistency with §11.4.228(A)(1), not silently corrected (I did not measure it).
 - label-sync adapters: adapter files exist for kimi, opencode, gemini, qwen; `install_label_sync.sh` states opencode/gemini/qwen hooks are UNSUPPORTED by that installer (hooks), the adapters are a separate path, so CONFIG-ONLY.
 - MCP servers: no platform registration code was traced for the three first-party MCP JSON files, so every cell is UNTESTED.
 
-Notes: Codex CLI receives generated prompts (`codex:prompts:md` in the installer) - CONFIG-ONLY, not a requested column; the new installer deliberately wires nothing into Codex because no skills directory exists there. `/constitution` is wired only for claude, gemini, qwen and codex; opencode, kimi and pi are not wired (README, extensions line). Writing a new platform's wiring is DATA: one row in `scripts/agent_extensions/platforms.tsv` (§11.4.35).
+Notes: Codex CLI receives generated prompts (`codex:prompts:md` in the installer) - CONFIG-ONLY, not a requested column. **CORRECTED 2026-12-05:** the previous sentence claimed "the new installer deliberately wires nothing into Codex because no skills directory exists there" — the Codex binary carries `$CODEX_HOME/skills` and `.agents/skills`, and the host already has a live `[mcp_servers.codegraph]` in `~/.codex/config.toml`, so Codex is now wired on all three axes (skills → `.agents/skills` / `~/.codex/skills`, MCP → `config.toml` TOML table, instructions → `AGENTS.md`). `/constitution` is wired only for claude, gemini, qwen and codex; opencode, kimi and pi are not wired (README, extensions line). Writing a new platform's wiring is DATA: one row in `scripts/agent_extensions/platforms.tsv` (§11.4.35).
+
+## The CodeGraph / Lumen / SpecKit stack, per platform (measured 2026-12-05)
+
+This is the matrix for the stack the operator named: **CodeGraph** (structural
+index), **Lumen** (semantic index), **SpecKit + the Superpowers bridge**, and the
+standing instruction that points agents at the two indexes. Every cell is what the
+wiring seam actually wrote and re-read, or the reason it could not.
+
+| Platform | CodeGraph MCP entry | MCP config (its own syntax) | Instruction block | Plugin seam | Lumen reach | SpecKit/bridge |
+|---|---|---|---|---|---|---|
+| pi | WIRED (user `~/.pi/agent/mcp.json`, project `.pi/mcp.json`) | `json` `mcpServers` | `AGENTS.md` | `pi install` (delegated) | `lumen` CLI + own MCP | via `specify` CLI; bridge installer |
+| claude | WIRED (project `.mcp.json`) | `json` `mcpServers` | `CLAUDE.md` | `claude plugin` (delegated) | CLI + own MCP | via `specify` CLI; bridge installer |
+| opencode | WIRED (project `opencode.json`, user `~/.config/opencode/opencode.json`) | `jsonc` `mcp` | `AGENTS.md` | `opencode plugin` (delegated) | CLI | via `specify` CLI |
+| kilo | WIRED (user `~/.config/kilo/kilo.jsonc`) | `jsonc` `mcp` | `AGENTS.md` | `kilo plugin` (delegated) | CLI | via `specify` CLI |
+| kimi | WIRED (user `~/.kimi-code/config.toml`) | `toml` `[mcp_servers.*]` | `AGENTS.md` | plugin tree + `installed.json` (delegated) | CLI | via `specify` CLI |
+| codex | WIRED (user `~/.codex/config.toml`) | `toml` `[mcp_servers.*]` | `AGENTS.md` | `codex plugin add` (delegated) | CLI | via `specify` CLI |
+| qwen | WIRED (user `~/.qwen/settings.json`) | `json` `mcpServers` | `AGENTS.md` | n/a (skills via `qwen skills link`) | CLI | via `specify` CLI |
+| gemini | WIRED (user `~/.gemini/settings.json`) | `json` `mcpServers` | `GEMINI.md` | `gemini extensions` (delegated) | CLI | via `specify` CLI |
+
+How each mechanism was VERIFIED (the tool's own output, never a sibling's layout):
+
+| Platform | Evidence for the MCP + instruction axes |
+|---|---|
+| pi | `docs/mcp.md`: "Pi reads user-level servers from `~/.pi/agent/mcp.json` and project servers from `.pi/mcp.json`" |
+| claude | `claude mcp` + `claude plugin` subcommands; project `.mcp.json` is the documented project file. **User scope is DELIBERATELY DELEGATED**: `~/.claude.json` is Claude's whole state file, so re-serialising it through a JSON merge would reformat 100 KB+ of operator state → use `claude mcp add --scope user` |
+| opencode | `opencode mcp` + `opencode plugin`; a live `opencode.json` carrying an `mcp` object and a `plugin` array |
+| kilo | `kilo mcp add|list` + `kilo plugin`; the CLI reports `process_role=opencode` (OpenCode-derived); live `kilo.jsonc` with the `app.kilo.ai` schema |
+| kimi | a LIVE `[mcp_servers.jev]` table already in `~/.kimi-code/config.toml`; `kimi mcp` is NOT a subcommand ("unknown command 'mcp'") — the TOML table is the only MCP seam |
+| codex | `codex mcp` ("Manage external MCP servers") + `codex plugin` add/list/marketplace/remove; a LIVE `[mcp_servers.codegraph]` in `~/.codex/config.toml` |
+| qwen | `qwen mcp` + `qwen skills list`; a live `~/.qwen/settings.json` with the `mcp` object |
+| gemini | a live `~/.gemini/settings.json` already carrying a `codegraph` `mcpServers` entry, and `~/.gemini/GEMINI.md`. Binary ABSENT → the skills axis stays UNPROBED and is reported `unsupported` |
+
+The MCP entry NEVER launches `codegraph serve --mcp` raw. It launches
+`scripts/codegraph/codegraph_mcp_serve.sh`, which always passes `--no-watch`
+(otherwise the server's file watcher auto-syncs = WRITES the index, colliding
+with `codegraph_safe.sh`; the 2026-09-25 incident cost ~85 minutes of index work
+to "database is locked") and `--no-telemetry`. The write path stays exactly one
+seam: `scripts/codegraph/codegraph_safe.sh` (§11.4.80(5)). The read-only flag set
+is asserted by test T13 and by the paired mutant M5.
+
+Lumen's index is NOT per project: it is per `XDG_DATA_HOME`
+(`~/.local/share/lumen`, 11 GB on this host). `--status` reports its presence and
+`.lumenignore` scope, and names `scripts/lumen/lumen_verify.sh` as the real
+verifier (a live golden-query recall run, not a file-existence claim).
+
+SpecKit: `specify` is on PATH; the installer does NOT run `specify init` (that
+would clobber an existing `.specify/` tree — `install_speckit_superpowers_bridge.sh`
+explicitly refuses to). `.specify/` + the bridge extension are per project, so
+`--status` reports them per project root and names
+`scripts/extensions/probe_bridge_layers.sh` / `validate_bridge.sh` as the verifiers.
 
 ## Evaluated third-party Pi extensions (CON-649, measured 2026-12-04)
 

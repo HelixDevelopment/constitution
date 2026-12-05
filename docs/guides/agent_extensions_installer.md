@@ -2,12 +2,12 @@
 
 | Field | Value |
 |---|---|
-| Revision | 2 |
+| Revision | 3 |
 | Created | 2026-12-04 |
-| Last modified | 2026-12-04 |
+| Last modified | 2026-12-05 |
 | Status | active |
 | Authority | §11.4.228 (A)-(D), §11.4.280, §11.4.272, §11.4.201, §11.4.18, §11.4.289 |
-| Last verified | 2026-12-04 — installer exercised against `mktemp -d` fixture homes (12 assertions + 3 paired mutants), and `--list`/`--dry-run` against the real host home (read-only) |
+| Last verified | 2026-12-05 — installer exercised against `mktemp -d` fixture homes (18 assertions, run 3x identically + 5 paired mutants), and `--list`/`--dry-run`/`--status` against the real host home (read-only) |
 
 ## Overview
 
@@ -135,6 +135,62 @@ recursive remover; §11.4.287 class). Say so and it becomes a tracked item.
 - Extension declarations that are missing for a skill in the tree produce a
   `WARN declaration-missing` on stderr and the skill is still wired (§11.4.228(B)(3)
   UNCATALOGUED is tracked, not a reason to leave an agent blind).
+
+## Per-platform wiring (measured 2026-12-05)
+
+Three INDEPENDENT axes are wired per detected platform, because a platform
+supports any subset of them. Collapsing them into one "mechanism" verdict is what
+previously reported five installed agents as unwireable.
+
+| Platform | skills → | MCP config ← | instructions |
+| --- | --- | --- | --- |
+| pi | `.pi/skills`, `~/.pi/agent/skills` | `.pi/mcp.json`, `~/.pi/agent/mcp.json` (json) | `AGENTS.md` |
+| claude | `.claude/skills`, `~/.claude/skills` | `.mcp.json` (json); **user scope delegated** to `claude mcp add --scope user` | `CLAUDE.md` |
+| opencode | `.opencode/skills`, `~/.opencode/skills` | `opencode.json`, `~/.config/opencode/opencode.json` (jsonc) | `AGENTS.md` |
+| kilo | `.agents/skills` | `~/.config/kilo/kilo.jsonc` (jsonc) | `AGENTS.md` |
+| kimi | `.agents/skills`, `~/.kimi-code/skills` | `~/.kimi-code/config.toml` (toml) | `AGENTS.md` |
+| codex | `.agents/skills`, `~/.codex/skills` | `~/.codex/config.toml` (toml) | `AGENTS.md` |
+| qwen | `.agents/skills` | `~/.qwen/settings.json` (json) | `AGENTS.md` |
+| gemini | — (skills axis UNPROBED, binary absent) | `~/.gemini/settings.json` (json) | `GEMINI.md` |
+
+`.agents/skills` is the cross-agent Agent Skills location: pi's own
+`docs/skills.md` names it, and `qwen skills list` was run on this host and
+resolved all 954 skills from it.
+
+The MCP entry never launches `codegraph serve --mcp` raw — always
+`scripts/codegraph/codegraph_mcp_serve.sh`, which passes `--no-watch` (a watcher
+would WRITE the index and collide with `codegraph_safe.sh`) and `--no-telemetry`.
+
+### Applying it
+
+```bash
+# project scope: skills + MCP + instruction block inside the project
+bash scripts/agent_extensions/install_agent_extensions.sh --project-root "$PWD" --non-interactive
+
+# user scope: the same for the operator's HOME (needed for the MCP-capable
+# platforms whose config lives only in $HOME: kimi, codex, qwen, kilo)
+bash scripts/agent_extensions/install_agent_extensions.sh --project-root "$PWD" --scope user --non-interactive
+
+# what is actually wired right now, plus CodeGraph/Lumen/SpecKit readiness
+bash scripts/agent_extensions/install_agent_extensions.sh --status
+
+# select axes / plan only
+bash scripts/agent_extensions/install_agent_extensions.sh --only mcp --dry-run
+bash scripts/agent_extensions/install_agent_extensions.sh --no-mcp --no-instructions
+```
+
+`--status` reports PRESENCE only (binary on PATH, index/scope/tree present, axes
+read back from the filesystem). The real verifiers it names:
+`scripts/lumen/lumen_verify.sh` (live golden-query recall) and
+`scripts/extensions/probe_bridge_layers.sh` (SpecKit + bridge layers).
+
+### Why a platform can be "unsupported" and still useful
+
+`gemini` is detected but its skills axis is `unsupported` (no binary to probe),
+while its MCP and instruction axes are wired. A row saying
+`no project-scope MCP config for codex; the user-scope config exists — re-run
+with --scope user` is an honest, actionable gap, not a failure: the config
+genuinely lives in `$HOME`.
 
 ## Related
 

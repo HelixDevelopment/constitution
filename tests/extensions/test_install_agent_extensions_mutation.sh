@@ -15,6 +15,12 @@
 #                               is recorded as `installed`
 #                               => T7 (FAILED ≠ PASS) MUST FAIL
 #     M3 --off IGNORED          the --off branch is dead code => T5 MUST FAIL
+#     M4 MCP NEVER IDEMPOTENT    the MCP merge always rewrites the file, even when
+#                               the entry already matches => T15 (byte-stable
+#                               no-op) MUST FAIL
+#     M5 MCP WRAPPER WRITES      --no-watch is stripped from the read-only wrapper,
+#                               turning the MCP server back into an index WRITER
+#                               => T13 (the read-only contract) MUST FAIL
 #
 #   Every mutation is applied to a COPY of the installer inside a tree shaped like
 #   this repository (skills/ and plugins/ are symlinked in), so the mutant runs the
@@ -68,6 +74,11 @@ new_tree() { # new_tree <name> -> prints the installer path inside the tree
     cp "$REPO_DIR/scripts/agent_extensions/platforms.tsv" "$t/scripts/agent_extensions/"
     cp "$REPO_DIR/scripts/agent_extensions/extensions.tsv" "$t/scripts/agent_extensions/"
     cp "$SRC_INST" "$t/scripts/agent_extensions/install_agent_extensions.sh"
+    # The MCP axis needs its merge helper AND the read-only wrapper inside the
+    # mutant tree: the installer resolves both from its own <tree>/scripts.
+    cp "$REPO_DIR/scripts/agent_extensions/agent_ext_mcp_config.py" "$t/scripts/agent_extensions/"
+    mkdir -p "$t/scripts/codegraph"
+    cp "$REPO_DIR/scripts/codegraph/codegraph_mcp_serve.sh" "$t/scripts/codegraph/"
     printf '%s' "$t/scripts/agent_extensions/install_agent_extensions.sh"
 }
 
@@ -160,6 +171,47 @@ else
     printf 'INVALID M3: patch anchor not found (the installer changed; update this mutation)\n'; INVALID=$((INVALID + 1))
 fi
 
-printf '\nTOTAL: %d killed, %d survived, %d invalid (of 3 mutants)\n' "$KILLED" "$SURVIVED" "$INVALID"
+# ── M4 MCP NEVER IDEMPOTENT ─────────────────────────────────────────────────
+M4=$(new_tree m4)
+M4_ROOT=${M4%/scripts/agent_extensions/install_agent_extensions.sh}
+# The anchor carries its preceding statement so it is unique: `if current == want:`
+# appears in BOTH mergers (json and toml) and a two-occurrence patch is refused.
+if patch "$M4_ROOT/scripts/agent_extensions/agent_ext_mcp_config.py" \
+        '    current = container.get(server)
+    if current == want:' '    current = container.get(server)
+    if False and current == want:' 2>"$MUT/m4.patch"; then
+    python3 -m py_compile "$M4_ROOT/scripts/agent_extensions/agent_ext_mcp_config.py" 2>/dev/null || {
+        printf 'FAIL M4 invalid mutant syntax\n'; INVALID=$((INVALID + 1)); }
+    if HELIX_EXT_INSTALLER="$M4" \
+            bash "$SUITE" --quiet >"$MUT/m4.run" 2>&1; then
+        printf 'SURVIVED M4 MCP NEVER IDEMPOTENT: the suite stayed GREEN while every MCP run rewrote the config\n'
+        SURVIVED=$((SURVIVED + 1))
+    else
+        killed_by "$MUT/m4.run" 'T15' 'M4 MCP NEVER IDEMPOTENT'
+    fi
+else
+    printf 'INVALID M4: patch anchor not found (the helper changed; update this mutation)\n'; INVALID=$((INVALID + 1))
+fi
+
+# ── M5 MCP WRAPPER WRITES ──────────────────────────────────────────────────
+M5=$(new_tree m5)
+M5_ROOT=${M5%/scripts/agent_extensions/install_agent_extensions.sh}
+if patch "$M5_ROOT/scripts/codegraph/codegraph_mcp_serve.sh" \
+        'ARGS=(serve --mcp --no-watch --no-telemetry --path "$PROJECT")' \
+        'ARGS=(serve --mcp --no-telemetry --path "$PROJECT")' 2>"$MUT/m5.patch"; then
+    bash -n "$M5_ROOT/scripts/codegraph/codegraph_mcp_serve.sh" || {
+        printf 'FAIL M5 invalid mutant syntax\n'; INVALID=$((INVALID + 1)); }
+    if HELIX_EXT_INSTALLER="$M5" \
+            bash "$SUITE" --quiet >"$MUT/m5.run" 2>&1; then
+        printf 'SURVIVED M5 MCP WRAPPER WRITES: the suite stayed GREEN with --no-watch stripped\n'
+        SURVIVED=$((SURVIVED + 1))
+    else
+        killed_by "$MUT/m5.run" 'T13' 'M5 MCP WRAPPER WRITES'
+    fi
+else
+    printf 'INVALID M5: patch anchor not found (the wrapper changed; update this mutation)\n'; INVALID=$((INVALID + 1))
+fi
+
+printf '\nTOTAL: %d killed, %d survived, %d invalid (of 5 mutants)\n' "$KILLED" "$SURVIVED" "$INVALID"
 [ "$SURVIVED" -eq 0 ] && [ "$INVALID" -eq 0 ] || exit 1
 exit 0
