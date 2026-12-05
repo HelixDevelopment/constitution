@@ -823,3 +823,9 @@ moved from the previously stated, unreproducible 300 — CON-653 / SC-16.)
 
 - [Calibration loop proof — contract and results](jev_calibration_2026_12_05/RESULTS.md)
 - [Calibration contract detail](jev_calibration_2026_12_05/09-contract.md)
+
+## `proxy_eval_2026_12_05/`
+
+- [Compression-proxy evaluation: Tokan immature, Tailspin does not exist](proxy_eval_2026_12_05/README.md)
+- [Integration guidance](proxy_eval_2026_12_05/INTEGRATION.md)
+- [Manifest](proxy_eval_2026_12_05/MANIFEST.md)
