@@ -3,8 +3,19 @@
 Synthetic credential-shaped values are assembled at runtime from pieces so this
 file itself never contains a scannable token (and prints none)."""
 import os as _ge_os  # git-env-hermetic: clear the caller's repository-locating git variables first (list = CL_GIT_SCRUB_VARS of scripts/lib/constitution_layout.sh; checked by scripts/validation/git_env_class_census.py)
-for _ge_v in "GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_NAMESPACE GIT_SHALLOW_FILE GIT_GRAFT_FILE GIT_REPLACE_REF_BASE GIT_NO_REPLACE_OBJECTS GIT_QUARANTINE_PATH GIT_INTERNAL_SUPER_PREFIX".split(): _ge_os.environ.pop(_ge_v, None)
-import json, os, subprocess, sys, tempfile, unittest, random, string, shutil, atexit
+
+for _ge_v in ["GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_PREFIX", "GIT_COMMON_DIR", "GIT_OBJECT_DIRECTORY", "GIT_ALTERNATE_OBJECT_DIRECTORIES", "GIT_NAMESPACE", "GIT_SHALLOW_FILE", "GIT_GRAFT_FILE", "GIT_REPLACE_REF_BASE", "GIT_NO_REPLACE_OBJECTS", "GIT_QUARANTINE_PATH", "GIT_INTERNAL_SUPER_PREFIX"]: _ge_os.environ.pop(_ge_v, None)
+import atexit
+import json
+import os
+import random
+import shutil
+import string
+import subprocess
+import sys
+import tempfile
+import unittest
+
 _SESSION = tempfile.mkdtemp(prefix="credscan_suite.")
 tempfile.tempdir = _SESSION
 def _onerr(fn, path, exc):
@@ -573,7 +584,6 @@ class Round4(unittest.TestCase):
         self.assertEqual(run(SCAN, "check", "--root", self.t, "--baseline", base, "--cache", cache).returncode, 1)
     # oracle: SPECIFIED (synthetic credential-shaped inputs built from fragments with hand-stated expected counts and exit codes)
     def test_cache_invalid_when_source_logic_changes(self):
-        import importlib.util
         outs = []
         for extra in ("", "\n# changed logic\n"):
             d = tempfile.mkdtemp(prefix="credscan_v."); src = open(SCAN).read() + extra
@@ -590,7 +600,8 @@ class Round4(unittest.TestCase):
         self.assertEqual(run(SCAN, "check", "--root", self.t, "--baseline", base, "--cache", cache).returncode, 0)
     # oracle: SPECIFIED (synthetic credential-shaped inputs built from fragments with hand-stated expected counts and exit codes)
     def test_sigterm_checkpoints_cache_progress(self):
-        import signal, time
+        import signal
+        import time
         for i in range(50): open(os.path.join(self.t, f"f{i}.txt"), "w").write("x\n")
         cache = os.path.join(self.t, "c.json")
         slow = tempfile.mkdtemp(prefix="credscan_s."); d = os.path.join(slow, "credscan.py")

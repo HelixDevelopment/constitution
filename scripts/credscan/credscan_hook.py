@@ -5,7 +5,10 @@ CREDSCAN_HOOK_MODE=block (default) | warn.  block applies to UserPromptSubmit an
 for high-confidence classes; everything else warns via additionalContext.
 HONEST LIMIT: the harness cannot redact what is persisted; a block stops the prompt
 reaching the model but the text may still reach local transcript/history (see docs)."""
-import json, os, sys
+import json
+import os
+import sys
+
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 try:
     import credscan

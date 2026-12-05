@@ -19,8 +19,18 @@ Design  : spans are consumed in class priority order so one token counts once;
           directories ARE followed (~/.claude-*/projects are symlinks).
 """
 import os as _ge_os  # git-env-hermetic: clear the caller's repository-locating git variables first (list = CL_GIT_SCRUB_VARS of scripts/lib/constitution_layout.sh; checked by scripts/validation/git_env_class_census.py)
-for _ge_v in "GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_NAMESPACE GIT_SHALLOW_FILE GIT_GRAFT_FILE GIT_REPLACE_REF_BASE GIT_NO_REPLACE_OBJECTS GIT_QUARANTINE_PATH GIT_INTERNAL_SUPER_PREFIX".split(): _ge_os.environ.pop(_ge_v, None)
-import argparse, json, math, os, re, stat, sys, tempfile, random, string
+
+for _ge_v in ["GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_PREFIX", "GIT_COMMON_DIR", "GIT_OBJECT_DIRECTORY", "GIT_ALTERNATE_OBJECT_DIRECTORIES", "GIT_NAMESPACE", "GIT_SHALLOW_FILE", "GIT_GRAFT_FILE", "GIT_REPLACE_REF_BASE", "GIT_NO_REPLACE_OBJECTS", "GIT_QUARANTINE_PATH", "GIT_INTERNAL_SUPER_PREFIX"]: _ge_os.environ.pop(_ge_v, None)
+import argparse
+import json
+import math
+import os
+import random
+import re
+import stat
+import string
+import sys
+import tempfile
 
 CLASSES = ["github", "gitlab", "sk", "aws", "pem", "jev_gateway", "bearer"]  # priority order
 HIGH_CONF = {"github", "gitlab", "sk", "aws", "pem"}
@@ -215,7 +225,8 @@ def run_scan(roots, cache_path=None):
     files, total = [], 0
     skipped = {"binary": 0, "oversize": 0, "special": 0, "unreadable": 0, "dangling": 0}
     roots_unreadable = 0
-    import signal, time
+    import signal
+    import time
     last = [time.monotonic()]
     def checkpoint(final=False):
         if cache_path and scan_cached.fresh:
