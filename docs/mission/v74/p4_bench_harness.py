@@ -22,6 +22,7 @@
 A route is credited only when its answer reproduces the ground-truth file. Reduction is computed
 over BOTH-CORRECT queries only; wrong answers are listed by ID.
 """
+
 import json
 import os
 import re
@@ -30,11 +31,13 @@ import sys
 
 ROOT = subprocess.run(
     ["git", "rev-parse", "--show-toplevel"],
-    capture_output=True, text=True, check=False,
+    capture_output=True,
+    text=True,
+    check=False,
     cwd=os.path.dirname(os.path.abspath(__file__)),
 ).stdout.strip()
 
-READ_CAP = 40          # lines an agent must open to confirm a grep hit
+READ_CAP = 40  # lines an agent must open to confirm a grep hit
 TIMEOUT = 120
 IDX_PATTERN = r"(\S+\.(?:py|go|sh|yaml)):(\d+)"
 INCLUDES = ["--include=*.py", "--include=*.sh", "--include=*.go", "--include=*.yaml"]
@@ -60,7 +63,12 @@ def run(cmd, timeout=TIMEOUT):
     """Run a read-only command; return (rc, stdout). Never raises on failure, timeout or non-zero."""
     try:
         proc = subprocess.run(
-            cmd, cwd=ROOT, capture_output=True, text=True, timeout=timeout, check=False,
+            cmd,
+            cwd=ROOT,
+            capture_output=True,
+            text=True,
+            timeout=timeout,
+            check=False,
         )
         return proc.returncode, proc.stdout
     except subprocess.TimeoutExpired:
@@ -96,8 +104,12 @@ def grep_read_answer(pattern):
             first_file = match.group(1)
             line_no = int(match.group(2))
             _rc2, segment = run(
-                ["sed", "-n", f"{max(1, line_no - 3)},{line_no + READ_CAP}p",
-                 first_file],
+                [
+                    "sed",
+                    "-n",
+                    f"{max(1, line_no - 3)},{line_no + READ_CAP}p",
+                    first_file,
+                ],
             )
             used += len(segment.encode())
             break
@@ -114,7 +126,11 @@ def main():
         truth = grep_ground_truth(pattern)
         raw, refs = codegraph_answer(symbol)
         cg_bytes = len(raw.encode())
-        cg_correct = any(ref.split(":")[0].lstrip("./") in truth for ref in refs) if truth else None
+        cg_correct = (
+            any(ref.split(":")[0].lstrip("./") in truth for ref in refs)
+            if truth
+            else None
+        )
 
         grep_file, gr_bytes = grep_read_answer(pattern)
         gr_correct = (grep_file in truth) if truth else None
@@ -125,14 +141,20 @@ def main():
             both_correct.append((qid, cg_bytes, gr_bytes))
 
         rows.append((qid, klass, symbol, cg_bytes, gr_bytes, cg_correct, gr_correct))
-        detail.append({
-            "id": qid, "class": klass, "symbol": symbol,
-            "ground_truth_files": sorted(truth),
-            "codegraph_refs": refs[:3], "codegraph_bytes": cg_bytes,
-            "codegraph_correct": cg_correct,
-            "grep_first_file": grep_file, "grep_bytes": gr_bytes,
-            "grep_correct": gr_correct,
-        })
+        detail.append(
+            {
+                "id": qid,
+                "class": klass,
+                "symbol": symbol,
+                "ground_truth_files": sorted(truth),
+                "codegraph_refs": refs[:3],
+                "codegraph_bytes": cg_bytes,
+                "codegraph_correct": cg_correct,
+                "grep_first_file": grep_file,
+                "grep_bytes": gr_bytes,
+                "grep_correct": gr_correct,
+            }
+        )
 
     total = len(rows)
     cg_wrong = [row[0] for row in rows if row[5] is False]
@@ -146,34 +168,46 @@ def main():
 
     print("id   class            symbol                 cg_bytes  gr_bytes  cg      gr")
     for row in rows:
-        print(f"{row[0]:<4} {row[1]:<16} {row[2][:22]:<22} {row[3]:>8} {row[4]:>9}  {row[5]!s:<7} {row[6]!s}")
+        print(
+            f"{row[0]:<4} {row[1]:<16} {row[2][:22]:<22} {row[3]:>8} {row[4]:>9}  {row[5]!s:<7} {row[6]!s}"
+        )
     print()
     print("SUMMARY")
     print(f"  queries                : {total}")
     print(f"  codegraph correct      : {ok_codegraph}/{total}")
     print(f"  grep+read correct      : {ok_grep}/{total}")
-    print(f"  BOTH-correct ids       : {len(both_correct)} -> {[item[0] for item in both_correct]}")
-    print(f"  bytes both-correct     : cg={both_cg} gr={both_gr} -> reduction {red_both:.1f}%")
-    print(f"  bytes all queries      : cg={all_cg} gr={all_gr} -> reduction {red_all:.1f}% (NOT evidence)")
+    print(
+        f"  BOTH-correct ids       : {len(both_correct)} -> {[item[0] for item in both_correct]}"
+    )
+    print(
+        f"  bytes both-correct     : cg={both_cg} gr={both_gr} -> reduction {red_both:.1f}%"
+    )
+    print(
+        f"  bytes all queries      : cg={all_cg} gr={all_gr} -> reduction {red_all:.1f}% (NOT evidence)"
+    )
     print("  codegraph WRONG ids    : {}".format(cg_wrong or "none"))
     print("  grep+read WRONG ids    : {}".format(gr_wrong or "none"))
 
     if "--json" in sys.argv:
         out_path = sys.argv[sys.argv.index("--json") + 1]
         with open(out_path, "w", encoding="utf-8") as handle:
-            json.dump({
-                "queries": detail,
-                "n": total,
-                "codegraph_correct": ok_codegraph,
-                "grep_correct": ok_grep,
-                "both_correct_ids": [item[0] for item in both_correct],
-                "bytes_both_codegraph": both_cg,
-                "bytes_both_grep": both_gr,
-                "reduction_both_correct_pct": round(red_both, 1),
-                "reduction_all_queries_pct": round(red_all, 1),
-                "codegraph_wrong_ids": cg_wrong,
-                "grep_wrong_ids": gr_wrong,
-            }, handle, indent=2)
+            json.dump(
+                {
+                    "queries": detail,
+                    "n": total,
+                    "codegraph_correct": ok_codegraph,
+                    "grep_correct": ok_grep,
+                    "both_correct_ids": [item[0] for item in both_correct],
+                    "bytes_both_codegraph": both_cg,
+                    "bytes_both_grep": both_gr,
+                    "reduction_both_correct_pct": round(red_both, 1),
+                    "reduction_all_queries_pct": round(red_all, 1),
+                    "codegraph_wrong_ids": cg_wrong,
+                    "grep_wrong_ids": gr_wrong,
+                },
+                handle,
+                indent=2,
+            )
         print(f"wrote {out_path}")
 
 
