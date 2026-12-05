@@ -79,19 +79,22 @@ def stock_shape(copy_dir):
 
 
 if len(sys.argv) != 3 or sys.argv[1] not in MUT:
-    sys.stderr.write("usage: test_mcp_readonly_mutate.py <{}> <copy-dir>\n".format("|".join(MUT))); sys.exit(2)
+    sys.stderr.write("usage: test_mcp_readonly_mutate.py <{}> <copy-dir>\n".format("|".join(MUT)))
+    sys.exit(2)
 copy_dir = sys.argv[2].rstrip("/")
 variants = MUT[sys.argv[1]]
 shape = "*" if "*" in variants else stock_shape(copy_dir)
 if shape not in variants:
-    sys.stderr.write(f"mutant {sys.argv[1]} has no variant for stock shape {shape} (not applicable)\n"); sys.exit(3)
+    sys.stderr.write(f"mutant {sys.argv[1]} has no variant for stock shape {shape} (not applicable)\n")
+    sys.exit(3)
 edits, expect = variants[shape]
 for rel, old, new in edits:
     path = copy_dir + "/" + rel
     with open(path, encoding="utf-8") as _fh:
         text = _fh.read()
     if text.count(old) != 1:
-        sys.stderr.write(f"anchor occurs {text.count(old):d}x in {rel}: {old[:60]!r}\n"); sys.exit(2)
+        sys.stderr.write(f"anchor occurs {text.count(old):d}x in {rel}: {old[:60]!r}\n")
+        sys.exit(2)
     with open(path, "w", encoding="utf-8") as _fh:
         _fh.write(text.replace(old, new, 1))
 print(expect)

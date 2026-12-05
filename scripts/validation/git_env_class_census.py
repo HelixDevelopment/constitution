@@ -244,8 +244,8 @@ def hidden_mention_problem(lang, text):
         no = text[:text.index("\0")].count("\n") + 1
         return no, "a NUL byte: bash ignores it, so the file runs as another text than this census reads; not modelled, fail-closed (CON-450 r5)"
     if lang == "py":
-        for no, l in enumerate(text.split("\n", 2)[:2], 1):
-            m = PY_COOKIE.match(l)
+        for no, item in enumerate(text.split("\n", 2)[:2], 1):
+            m = PY_COOKIE.match(item)
             if m and m.group(1).lower().replace("_", "-") not in PY_COOKIE_OK:
                 return no, (f"a Python coding cookie `{m.group(1)}` in line {no}: the interpreter decodes the file with it, this census with UTF-8; only utf-8 / ascii are modelled, fail-closed (CON-450 r5)")
     return None
@@ -267,21 +267,21 @@ def _sh_logical(lines):
     out = []
     acc = None
     pending = []
-    for l in lines:
+    for item in lines:
         if pending:
             word, dash = pending[0]
-            out.append((l, False))
-            if (l.lstrip("\t") if dash else l) == word:
+            out.append((item, False))
+            if (item.lstrip("\t") if dash else item) == word:
                 pending.pop(0)
             continue
         if acc is None:
-            if SH_COMMENT_LINE.match(l):
+            if SH_COMMENT_LINE.match(item):
                 out.append(("", False))
                 continue
-            s = strip_sh_comment(l)
+            s = strip_sh_comment(item)
             cont = False
         else:
-            s = strip_sh_comment(acc + l)[len(acc):]
+            s = strip_sh_comment(acc + item)[len(acc):]
             cont = True
         out.append((s, cont))
         if (len(s) - len(s.rstrip("\\"))) % 2 == 1:
@@ -300,8 +300,8 @@ def reading_problem(lang, text):
         return hm
     if lang in ("py", "js"):
         bad = "\r" if lang == "py" else "\r\u2028\u2029"
-        for no, l in enumerate(text.split("\n"), 1):
-            for ch in l:
+        for no, item in enumerate(text.split("\n"), 1):
+            for ch in item:
                 if ch in bad:
                     return no, (f"U+{ord(ch):04X} ends a line for the {lang} interpreter but not for this census (lines split on LF); "
                                 "not modelled, fail-closed (CON-450 r4)")
@@ -309,16 +309,16 @@ def reading_problem(lang, text):
     if lang != "sh":
         return None
     lines = text.split("\n")
-    canon_at = next((i for i, l in enumerate(lines, 1) if CANON_SH_ANY.match(l)), 0)
+    canon_at = next((i for i, item in enumerate(lines, 1) if CANON_SH_ANY.match(item)), 0)
     conts = sh_continued(lines)
-    for no, l in enumerate(lines, 1):
-        if no == 1 and l.startswith("#!") and l not in SH_SHEBANGS:
+    for no, item in enumerate(lines, 1):
+        if no == 1 and item.startswith("#!") and item not in SH_SHEBANGS:
             return no, ("line 1 is a #! line outside the closed set ({}): a file run directly runs its shebang's "
                         "arguments before line 2; not modelled, fail-closed (CON-450 r4)".format(", ".join(SH_SHEBANGS)))
-        com = bool(SH_COMMENT_LINE.match(l)) and not conts[no - 1]
+        com = bool(SH_COMMENT_LINE.match(item)) and not conts[no - 1]
         pre = no <= canon_at
-        rest = l.lstrip(" \t")
-        for col, ch in enumerate(l, 1):
+        rest = item.lstrip(" \t")
+        for col, ch in enumerate(item, 1):
             o = ord(ch)
             if (ch != "\t" and o < 0x20) or o == 0x7f or (pre and not _ok_char(ch, ascii_only=not com)):
                 where = " in the preamble" if pre else ""
@@ -435,9 +435,9 @@ def code_lines(lang, text):
     if lang == "sh":
         return [c for c, _k in _sh_logical(lines)]   # bash's blanks only (r4); continuation- and heredoc-aware (r5)
     if lang in ("go", "js"):
-        return ["" if l.lstrip().startswith("//") else l for l in lines]
+        return ["" if item.lstrip().startswith("//") else item for item in lines]
     if lang != "py":
-        return ["" if l.lstrip().startswith("#") else l for l in lines]
+        return ["" if item.lstrip().startswith("#") else item for item in lines]
     out = list(lines)
     try:
         for tok in tokenize.generate_tokens(io.StringIO(text).readline):
@@ -451,7 +451,7 @@ def code_lines(lang, text):
                 for r in range(node.lineno, node.end_lineno + 1):
                     out[r - 1] = ""
     except (SyntaxError, tokenize.TokenError, ValueError):
-        out = ["" if l.lstrip().startswith("#") else l for l in lines]
+        out = ["" if item.lstrip().startswith("#") else item for item in lines]
     return out
 
 
@@ -652,13 +652,13 @@ def entry_function_problem(text, canon):
     funcs = sh_functions(code)
     tl = top_level(code, funcs)
     last = 0
-    for i, l in enumerate(tl, 1):
-        if not l.strip():
+    for i, item in enumerate(tl, 1):
+        if not item.strip():
             continue
         last = i
-        if MENTION.search(l):
-            return f"the top level (outside every function) mentions git at line {i}: {l.strip()[:100]}"
-        if SOURCE_RE.search(l):
+        if MENTION.search(item):
+            return f"the top level (outside every function) mentions git at line {i}: {item.strip()[:100]}"
+        if SOURCE_RE.search(item):
             return f"the top level sources a file at line {i} (its code would run before the entry function's clear)"
     if not last:
         return "no top-level statement calls an entry function"
@@ -676,21 +676,21 @@ def entry_function_problem(text, canon):
     at = list_clear_at(body, canon)
     if not at:
         return f"the entry function {entry} holds no statement that clears every variable of the list"
-    for k, l in enumerate(lines[:at - 1], 1):
+    for k, item in enumerate(lines[:at - 1], 1):
         if k == 1:
-            l = re.sub(r"^\s*(?:function\s+)?\w+\s*\(\)\s*\{?", "", l)
-        if MENTION.search(l):
+            item = re.sub(r"^\s*(?:function\s+)?\w+\s*\(\)\s*\{?", "", item)
+        if MENTION.search(item):
             return f"line {s + k - 1} of the entry function {entry} mentions git before the clear"
         for n in sorted(gitfuncs - {entry}):
-            if re.search(r"(?<![\w-])" + re.escape(n) + r"\b", l):
+            if re.search(r"(?<![\w-])" + re.escape(n) + r"\b", item):
                 return f"line {s + k - 1} of the entry function {entry} calls {n}, which mentions git, before the clear"
     return None
 
 
 def block_scrubs(body, canon):
     """True iff a function body really clears the class (canonical line, library call, or own scrub)."""
-    for l in body.split("\n"):
-        m = CANON_SH_ANY.match(l)
+    for item in body.split("\n"):
+        m = CANON_SH_ANY.match(item)
         if m and m.group(1).split() == canon:
             return True
     if LIBCALL.search(body) or re.search(r"\bcl__git\b", body):
@@ -704,8 +704,8 @@ def block_scrubs(body, canon):
 def git_vars(code):
     """Names of shell variables/arrays assigned a value that starts with git."""
     out = set()
-    for l in code:
-        for m in SH_VARASSIGN.finditer(l):
+    for item in code:
+        for m in SH_VARASSIGN.finditer(item):
             out.add(m.group(1))
     return out
 
@@ -714,8 +714,8 @@ def py_helpers(code):
     """Names of python functions (also in shell heredocs) whose body runs "git"."""
     out = set()
     n = len(code)
-    for i, l in enumerate(code):
-        m = PY_DEF.match(l)
+    for i, item in enumerate(code):
+        m = PY_DEF.match(item)
         if not m:
             continue
         ind = len(m.group(1))
@@ -858,13 +858,13 @@ def sh_top_scrub(code_raw, code):
 
 def js_top_scrub(raw):
     """(line, words) of the canonical javascript scrub in the preamble, or None."""
-    for i, l in enumerate(raw, 1):
-        if i == 1 and l.startswith("#!"):
+    for i, item in enumerate(raw, 1):
+        if i == 1 and item.startswith("#!"):
             continue
-        m = CANON_JS.match(l)
+        m = CANON_JS.match(item)
         if m:
             return i, m.group(1).split()
-        if not l.strip() or JS_PREAMBLE.match(l):
+        if not item.strip() or JS_PREAMBLE.match(item):
             continue
         return None
     return None
@@ -918,10 +918,10 @@ def limit_hits(lang, text, code):
                     and node.args and isinstance(node.args[0], ast.Constant) and node.args[0].value in LIMIT_VARS:
                 hits.append((node.lineno, node.args[0].value))
     elif lang == "js":
-        for i, l in enumerate(code, 1):
-            if "delete process.env" in l or "_ge_v" in l:
+        for i, item in enumerate(code, 1):
+            if "delete process.env" in item or "_ge_v" in item:
                 for v in LIMIT_VARS:
-                    if v in l:
+                    if v in item:
                         hits.append((i, v))
     return hits
 
@@ -971,8 +971,8 @@ def judge(lang, text, canon):
     if lang == "sh":
         top = sh_top_scrub(raw, code)
         if top is None:
-            for i, l in enumerate(raw, 1):
-                m = CANON_SH_ANY.match(l)
+            for i, item in enumerate(raw, 1):
+                m = CANON_SH_ANY.match(item)
                 if m and not any(s <= i <= e for s, e in covered_ranges):
                     return "UNSCRUBBED", i, f"canonical scrub line at line {i} is not effective (not at column 0 in the preamble: inside a block, a function or after other code)", ws
     elif lang == "py":
@@ -1146,7 +1146,7 @@ def needles(canon):
         ("py _git list arg", "py", 'import subprocess\ndef _git(repo, args):\n    return subprocess.run(["git", "-C", repo] + args)\n_git(r, ["worktree", "prune"])\n', ("no-git-execution", "x", ""), "UNSCRUBBED"),
         ("py helper g, canonical", "py", py_scrub + 'import subprocess\ndef g(*a):\n    return subprocess.run(["git"] + list(a))\ng("init", "-q", "d")\n', None, "HERMETIC"),
         ("py pop->get", "py", '# list = CL_GIT_SCRUB_VARS\n' + py_scrub.replace("environ.pop", "environ.get") + 'import subprocess\nsubprocess.run(["git", "init", d])\n', None, "UNSCRUBBED"),
-        ("py scrub in if", "py", 'if False:\n' + "".join("    " + l + "\n" for l in py_scrub.rstrip("\n").split("\n")) + 'import subprocess\nsubprocess.run(["git", "init", d])\n', None, "UNSCRUBBED"),
+        ("py scrub in if", "py", 'if False:\n' + "".join("    " + item + "\n" for item in py_scrub.rstrip("\n").split("\n")) + 'import subprocess\nsubprocess.run(["git", "init", d])\n', None, "UNSCRUBBED"),
         ("py docstring carrier", "py", f'"""cl_scrub_git_env GIT_SCRUB_VARS {lst}, each os.environ.pop(v)"""\nimport subprocess\nsubprocess.run(["git", "init", d])\n', None, "UNSCRUBBED"),
         ("py scrub after the write", "py", 'import subprocess\nsubprocess.run(["git", "init", d])\n' + py_scrub, None, "UNSCRUBBED"),
         ("py wrapper", "py", 'def git(*a): pass\ngit(repo, "commit", "-m", "x")\n', None, "UNSCRUBBED"),

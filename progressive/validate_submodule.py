@@ -60,7 +60,7 @@ def main() -> int:
         rc = 0
     else:
         rc, st = sh(["git", "submodule", "status", "--recursive"])
-    uninit = [l.split()[1] for l in st.splitlines() if l.startswith("-")]
+    uninit = [item.split()[1] for item in st.splitlines() if item.startswith("-")]
     # The invariant is "no PHANTOM/orphan gitlink": an uninitialised path that is
     # NOT declared in .gitmodules can never be fetched (a dead pointer). A
     # declared-but-uninitialised optional tooling submodule is a recorded state,

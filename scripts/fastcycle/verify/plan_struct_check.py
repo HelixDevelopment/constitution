@@ -594,7 +594,7 @@ Output (C-002): schema "plan-struct-triple/v1". Body: {"plan", "tasks", "contrac
 """
 import os as _ge_os  # git-env-hermetic: clear the caller's repository-locating git variables first (list = CL_GIT_SCRUB_VARS of scripts/lib/constitution_layout.sh; checked by scripts/validation/git_env_class_census.py)
 
-for _ge_v in "GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_NAMESPACE GIT_SHALLOW_FILE GIT_GRAFT_FILE GIT_REPLACE_REF_BASE GIT_NO_REPLACE_OBJECTS GIT_QUARANTINE_PATH GIT_INTERNAL_SUPER_PREFIX".split():  # noqa: SIM905 -- the `.split()` call IS the canonical form scripts/validation/git_env_class_census.py detects (AST: py_top_scrub needs a Call to .split() on a str constant; a list literal silently reads as an ineffective scrub)
+for _ge_v in "GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_NAMESPACE GIT_SHALLOW_FILE GIT_GRAFT_FILE GIT_REPLACE_REF_BASE GIT_NO_REPLACE_OBJECTS GIT_QUARANTINE_PATH GIT_INTERNAL_SUPER_PREFIX".split():    # noqa: SIM905 (canonical git-env hermetic scrub line; git_env_class_census.py matches this exact .split() form)
     _ge_os.environ.pop(_ge_v, None)
 import argparse
 import bisect
@@ -742,7 +742,7 @@ def parse_register_counts(text):
            "problems": []}
     problems = res["problems"]
     lines = text.splitlines()
-    start = next((i for i, l in enumerate(lines) if l.startswith("### 2.2")), None)
+    start = next((i for i, item in enumerate(lines) if item.startswith("### 2.2")), None)
     if start is None:
         problems.append({"code": "counts_table_missing", "reason": "no '### 2.2' heading"})
         return res
@@ -1262,7 +1262,7 @@ def _strip_trailing_separator(lines, start, end):
         e -= 1
     if (e > start + 2 and _BLOCK_THEMATIC_BREAK_RE.match(lines[e - 1].expandtabs(4))
             and not lines[e - 2].strip()):
-        fence_toggles = sum(1 for l in lines[start:e - 1] if _BLOCK_FENCE_RE.match(l))
+        fence_toggles = sum(1 for item in lines[start:e - 1] if _BLOCK_FENCE_RE.match(item))
         if fence_toggles % 2 == 0:
             e -= 1
             while e > start + 1 and not lines[e - 1].strip():
@@ -1719,7 +1719,7 @@ def _join_paragraph_lines(lines):
     remaining whitespace run is collapsed to a single space. Used SOLELY by _split_paragraphs()
     below; the round-4 classifier joins only the CONTINUATION lines of one logical unit (see
     _logical_units()), never a whole paragraph."""
-    return _DIFF_WS_RUN_RE.sub(" ", " ".join(l.strip() for l in lines)).strip()
+    return _DIFF_WS_RUN_RE.sub(" ", " ".join(item.strip() for item in lines)).strip()
 
 
 def _split_paragraphs(text):
@@ -2565,12 +2565,12 @@ def parse_decision_log(text):
     from "field wholly absent" for `is_cited()` below (both classify as uncited, but the raw value
     stays honest in the emitted JSON)."""
     lines = text.splitlines()
-    starts = [(i, m.group(1)) for i, l in enumerate(lines) for m in [_DEC_HEADER_RE.match(l)] if m]
+    starts = [(i, m.group(1)) for i, item in enumerate(lines) for m in [_DEC_HEADER_RE.match(item)] if m]
     out = {}
     for idx, (line_idx, dec_id) in enumerate(starts):
         end = starts[idx + 1][0] if idx + 1 < len(starts) else len(lines)
         body = lines[line_idx:end]
-        src_start = next((i for i, l in enumerate(body) if _SOURCE_FIELD_RE.match(l)), None)
+        src_start = next((i for i, item in enumerate(body) if _SOURCE_FIELD_RE.match(item)), None)
         if src_start is None:
             out[dec_id] = None
             continue
@@ -2702,7 +2702,7 @@ def count_research_passes(text):
     constitution 11.4.240) the RED test's own self-check regex. Verified live against the real
     document to confirm no OTHER numbered table anywhere in research.md accidentally shares this
     shape (constitution 11.4.201(7): a control needle before trusting a count)."""
-    return sum(1 for l in text.splitlines() if _PASS_ROW_RE.match(l))
+    return sum(1 for item in text.splitlines() if _PASS_ROW_RE.match(item))
 
 
 def compute_research_violations(decisions, recommendation_ids, pass_count):
@@ -3542,7 +3542,7 @@ def parse_task_blocks(text):
     `compute_plan_violations` below, now catch; a present-and-blank field is treated the same
     way as wholly absent, defensively)."""
     lines = text.splitlines()
-    starts = [(i, m.group(1)) for i, l in enumerate(lines) for m in [_TASK_BLOCK_START_RE.match(l)] if m]
+    starts = [(i, m.group(1)) for i, item in enumerate(lines) for m in [_TASK_BLOCK_START_RE.match(item)] if m]
     blocks = []
     for idx, (line_idx, tid) in enumerate(starts):
         end = starts[idx + 1][0] if idx + 1 < len(starts) else len(lines)
@@ -3552,20 +3552,20 @@ def parse_task_blocks(text):
         has_rollback = False
         has_expected_saving = False
         has_protecting_tests = False
-        for l in body:
-            m = _REMOVES_FIELD_RE.match(l)
+        for item in body:
+            m = _REMOVES_FIELD_RE.match(item)
             if m:
                 removes += " " + m.group(1)
-            m = _SERVES_FIELD_RE.match(l)
+            m = _SERVES_FIELD_RE.match(item)
             if m:
                 serves += " " + m.group(1)
-            m = _ROLLBACK_FIELD_RE.match(l)
+            m = _ROLLBACK_FIELD_RE.match(item)
             if m and m.group(1).strip():
                 has_rollback = True
-            m = _EXPECTED_SAVING_FIELD_RE.match(l)
+            m = _EXPECTED_SAVING_FIELD_RE.match(item)
             if m and m.group(1).strip():
                 has_expected_saving = True
-            m = _PROTECTING_TESTS_FIELD_RE.match(l)
+            m = _PROTECTING_TESTS_FIELD_RE.match(item)
             if m and m.group(1).strip():
                 has_protecting_tests = True
         blocks.append({"id": tid, "removes": removes, "serves": serves,
@@ -3618,13 +3618,13 @@ def parse_requirements_table(text):
     out = {}
     unparseable = []
     in_table = False
-    for l in lines:
-        if _REQ_TABLE_HEADER_RE.match(l):
+    for item in lines:
+        if _REQ_TABLE_HEADER_RE.match(item):
             in_table = True
             continue
         if not in_table:
             continue
-        if not l.strip().startswith("|"):
+        if not item.strip().startswith("|"):
             # review round 2 (Borderline-Important): THIS occurrence of the table has ended (a
             # blank line, or the next section's own prose/heading) -- but the scan keeps going,
             # never `break`s, so a later, SECOND "| Requirement | Tasks |" header further down the
@@ -3638,16 +3638,16 @@ def parse_requirements_table(text):
         # `table_row_unparseable` (the ORIGINAL `.match(l)` against the raw, unstripped line
         # required the row's own leading "|" to be the line's literal first character and its own
         # trailing "|" to be the line's literal last character).
-        if _TABLE_SEP_ROW_RE.match(l.strip()):
+        if _TABLE_SEP_ROW_RE.match(item.strip()):
             continue
-        m = _TABLE_ROW_GENERIC_RE.match(l)
+        m = _TABLE_ROW_GENERIC_RE.match(item)
         if not m:
-            unparseable.append(l)
+            unparseable.append(item)
             continue
         id_cell, tasks_cell = m.group(1), m.group(2)
         ids = _REQ_ID_CELL_ID_RE.findall(id_cell)
         if not ids:
-            unparseable.append(l)
+            unparseable.append(item)
             continue
         for rid in ids:
             out[rid] = tasks_cell.strip()
@@ -3747,7 +3747,7 @@ def parse_spec_requirement_ids(text):
     file's two discovery paths, both of which only ever look at what the PLAN itself declares --
     never at the actual fixed FR/SC set the SPEC defines). Returns a set; a document with no such
     header line yields an empty set, honestly absent, never guessed."""
-    return {m.group(1) for l in text.splitlines() for m in [_SPEC_REQ_HEADER_RE.match(l)] if m}
+    return {m.group(1) for item in text.splitlines() for m in [_SPEC_REQ_HEADER_RE.match(item)] if m}
 
 
 def has_permanent_gap_marker(text):
@@ -4762,8 +4762,8 @@ def parse_tool_map(text):
     PASS (constitution 11.4.201(6))."""
     lines = text.splitlines()
     heading_idx = None
-    for i, l in enumerate(lines):
-        if _TOOL_MAP_HEADING_RE.match(l):
+    for i, item in enumerate(lines):
+        if _TOOL_MAP_HEADING_RE.match(item):
             heading_idx = i
             break
     if heading_idx is None:
@@ -5135,13 +5135,13 @@ def main(argv):
                          "'plan recommendations' needing a citation; see module docstring).")
     r.add_argument("--out", required=True)
 
-    l = sub.add_parser("landing")
-    l.add_argument("--constitution", required=True,
+    item = sub.add_parser("landing")
+    item.add_argument("--constitution", required=True,
                     help="constitution submodule root (contains Constitution.md and scripts/).")
-    l.add_argument("--anchors", required=True,
+    item.add_argument("--anchors", required=True,
                     help="comma-separated anchor numbers (e.g. 11.4.230,11.4.231 or bare "
                          "230,231) to check per SC-C-004.")
-    l.add_argument("--out", required=True)
+    item.add_argument("--out", required=True)
 
     rd = sub.add_parser("rule-diff")
     rd.add_argument("--constitution", required=True,

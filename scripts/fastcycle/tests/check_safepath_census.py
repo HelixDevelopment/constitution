@@ -99,7 +99,7 @@ CONVERGENCE document embeds -- and a SUMMARY line. Exit 0 no violation, 1 at lea
 --self-test prints the forms the census recognises and refuses (its own needles; [R13CENSUS-self])."""
 import os as _ge_os  # git-env-hermetic: clear the caller's repository-locating git variables first (list = CL_GIT_SCRUB_VARS of scripts/lib/constitution_layout.sh; checked by scripts/validation/git_env_class_census.py)
 
-for _ge_v in "GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_NAMESPACE GIT_SHALLOW_FILE GIT_GRAFT_FILE GIT_REPLACE_REF_BASE GIT_NO_REPLACE_OBJECTS GIT_QUARANTINE_PATH GIT_INTERNAL_SUPER_PREFIX".split():  # noqa: SIM905 -- the `.split()` call IS the canonical form scripts/validation/git_env_class_census.py detects (AST: py_top_scrub needs a Call to .split() on a str constant; a list literal silently reads as an ineffective scrub)
+for _ge_v in "GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_NAMESPACE GIT_SHALLOW_FILE GIT_GRAFT_FILE GIT_REPLACE_REF_BASE GIT_NO_REPLACE_OBJECTS GIT_QUARANTINE_PATH GIT_INTERNAL_SUPER_PREFIX".split():    # noqa: SIM905 (canonical git-env hermetic scrub line; git_env_class_census.py matches this exact .split() form)
     _ge_os.environ.pop(_ge_v, None)
 import ast
 import io
@@ -2305,7 +2305,7 @@ def self_test(sup, br):
                 hits = [r for r in hits if SELF_REASON[text] in r[5]]
             other = [r for r in rows if r[4] == "VIOLATION" and r[1] != at]
             if lang == "sh" and "_ge_v" in text:    # CON-450 round 2: a needle naming _ge_v blocks the desugar of the
-                ge_at = {i for i, l in enumerate(src_sh.split("\n"), 1) if _GE_SH.match(l)}   # file's own scrub line
+                ge_at = {i for i, item in enumerate(src_sh.split("\n"), 1) if _GE_SH.match(item)}   # file's own scrub line
                 ge_rows = [r for r in other if r[1] in ge_at]
                 if [r for r in ge_rows if "NOT desugared" in r[5]]:      # expected there, with the new rule's row
                     other = [r for r in other if r[1] not in ge_at]

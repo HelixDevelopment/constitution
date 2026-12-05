@@ -506,7 +506,7 @@ def selftest():
         '    R1="$(build_root m1)" || { notok "x"; finish; }\n',
         '    [ -n "${W:-}" ] && [ -d "${W}" ] && rm -rf -- "${W:?}"\n',
     ]
-    got = {i: line_mutants(l) for i, l in enumerate(sample)}
+    got = {i: line_mutants(item) for i, item in enumerate(sample)}
     rules = {i: {r for r, _ in v} for i, v in got.items()}
     chk("drop_or_return on '|| return 1'", "drop_or_return" in rules[0])
     chk("drop_trap on a trap line", "drop_trap" in rules[1])
@@ -514,7 +514,7 @@ def selftest():
         sum(1 for r, _ in got[2] if r == "drop_trap_signal") == 3)
     chk("num_bound_shift NF>=4 -> 5 and 3",
         {n.strip() for r, n in got[3] if r == "num_bound_shift"} >= {
-            l.strip() for l in (sample[3].replace("NF >= 4", "NF >= 5"), sample[3].replace("NF >= 4", "NF >= 3"))})
+            item.strip() for item in (sample[3].replace("NF >= 4", "NF >= 5"), sample[3].replace("NF >= 4", "NF >= 3"))})
     chk("drop_redirect on 2>/dev/null", "drop_redirect" in rules[3])
     chk("drop_continue and str_cmp_flip on the skip line", {"drop_continue", "str_cmp_flip"} <= rules[4])
     chk("exit_flip on exit 0", any(n.strip().endswith("exit 1") for r, n in got[5] if r == "exit_flip"))

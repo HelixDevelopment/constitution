@@ -1223,8 +1223,8 @@ def scan_markers(lines):
     round-3 B-A). open_fence is the 0-based line index of a fence still open at the end of the document, else None:
     any text appended after it would be code, invisible to the next scan, so callers refuse instead of appending."""
     b, e, fence, fence_at = [], [], None, None
-    for i, l in enumerate(lines):
-        t = l.rstrip("\r\n")
+    for i, item in enumerate(lines):
+        t = item.rstrip("\r\n")
         if fence is None:
             m = FENCE_OPEN_RE.fullmatch(t)
             if m and not (m.group(2)[0] == "`" and "`" in m.group(3)):

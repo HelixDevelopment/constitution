@@ -222,7 +222,7 @@ def split_code(text, regions=None):
     sq = None         # None | "'" (plain) | "$'" (ANSI-C, honours backslash escapes)
     while i < len(lines):
         line = lines[i]
-        e, l, k = [], [], []
+        e, item, k = [], [], []
         rl = []
         pending = []
         j, n = 0, len(line)
@@ -235,20 +235,39 @@ def split_code(text, regions=None):
             c = line[j]
             if sq:
                 if sq == "$'" and c == "\\" and j + 1 < n:
-                    l.append(line[j:j + 2]); rl.append((owner, line[j:j + 2])); emit("\x03\x03"); j += 2; continue
+                    item.append(line[j:j + 2])
+                    rl.append((owner, line[j:j + 2]))
+                    emit("\x03\x03")
+                    j += 2
+                    continue
                 if c == "'":
-                    rl.append((owner, "\n")); sq = None; emit("\x03")
+                    rl.append((owner, "\n"))
+                    sq = None
+                    emit("\x03")
                 else:
-                    l.append(c); rl.append((owner, c)); emit("\x03")
-                j += 1; continue
+                    item.append(c)
+                    rl.append((owner, c))
+                    emit("\x03")
+                j += 1
+                continue
             top = stack[-1]
             if c == "\\" and j + 1 < n:
-                emit(line[j:j + 2]); j += 2; continue
+                emit(line[j:j + 2])
+                j += 2
+                continue
             if top != "dq":
                 if c == "$" and line.startswith("$'", j):
-                    owner = _region_owner(logical, cont + line[:j]); sq = "$'"; emit("\x02\x03"); j += 2; continue
+                    owner = _region_owner(logical, cont + line[:j])
+                    sq = "$'"
+                    emit("\x02\x03")
+                    j += 2
+                    continue
                 if c == "'":
-                    owner = _region_owner(logical, cont + line[:j]); sq = "'"; emit("\x02"); j += 1; continue
+                    owner = _region_owner(logical, cont + line[:j])
+                    sq = "'"
+                    emit("\x02")
+                    j += 1
+                    continue
                 if c == "#" and (j == 0 or line[j - 1] in " \t;&|()"):
                     break
                 if c == "<" and line.startswith("<<", j) and not line.startswith("<<<", j):
@@ -256,30 +275,51 @@ def split_code(text, regions=None):
                     if m:
                         pending.append((m.group(2), bool(m.group(1)), line.startswith("<<-", j),
                                         _region_owner(logical, cont + line[:j])))
-                        emit(line[j:m.end()]); j = m.end(); continue
+                        emit(line[j:m.end()])
+                        j = m.end()
+                        continue
                 if c == ")" and top in ("cmd", "par"):
-                    stack.pop(); emit(c); j += 1; continue
+                    stack.pop()
+                    emit(c)
+                    j += 1
+                    continue
                 if c == "(":
-                    stack.append("par"); emit(c); j += 1; continue
+                    stack.append("par")
+                    emit(c)
+                    j += 1
+                    continue
                 if c == "`":
                     if top == "bq":
                         stack.pop()
                     else:
                         stack.append("bq")
-                    emit(c); j += 1; continue
+                    emit(c)
+                    j += 1
+                    continue
             else:
                 if c == "`":
-                    stack.append("bq"); emit(c); j += 1; continue
+                    stack.append("bq")
+                    emit(c)
+                    j += 1
+                    continue
             if c == "$" and line.startswith("$(", j) and not line.startswith("$((", j):
-                stack.append("cmd"); emit("$("); j += 2; continue
+                stack.append("cmd")
+                emit("$(")
+                j += 2
+                continue
             if c == '"':
                 if top == "dq":
                     stack.pop()
                 else:
                     stack.append("dq")
-                emit(c); j += 1; continue
-            emit(c); j += 1
-        exp.append("".join(e)); lit.append("".join(l)); code.append("".join(k))
+                emit(c)
+                j += 1
+                continue
+            emit(c)
+            j += 1
+        exp.append("".join(e))
+        lit.append("".join(item))
+        code.append("".join(k))
         if regions is not None:
             regions.append(rl)
         cont = (logical[:-1] + " ") if (not sq and line.endswith("\\") and not line.endswith("\\\\")) else ""
@@ -288,14 +328,19 @@ def split_code(text, regions=None):
             while i < len(lines):
                 body = lines[i]
                 if (body.lstrip("\t") if dash else body) == word:
-                    exp.append(""); lit.append(""); code.append(""); i += 1
+                    exp.append("")
+                    lit.append("")
+                    code.append("")
+                    i += 1
                     if regions is not None:
                         regions.append([])
                     break
                 if quoted:
-                    exp.append(""); lit.append(body)
+                    exp.append("")
+                    lit.append(body)
                 else:
-                    exp.append(body); lit.append(body)
+                    exp.append(body)
+                    lit.append(body)
                 if regions is not None:
                     regions.append([(howner, body)])
                 code.append("")  # heredoc bodies hold no assignments of the gate's own shell
@@ -311,7 +356,8 @@ def var_reads(line):
             rest = line[m.end(2):m.end(2) + 2]
             if m.group(3) or rest.startswith(("*", "@")):
                 continue
-            out.append((m.group(2), False, True)); continue
+            out.append((m.group(2), False, True))
+            continue
         op = m.group(4) or ""
         out.append((m.group(2), op in (":-", "-", ":=", "="), False))
     for m in re.finditer(r"(?<!\\)\$(" + NAME + r")", line):
@@ -328,11 +374,15 @@ def _skip_balanced(s, j, o, c):
     while j < n:
         ch = s[j]
         if ch == "\\":
-            j += 2; continue
+            j += 2
+            continue
         if ch == '"':
-            j = _skip_dq(s, j); continue
+            j = _skip_dq(s, j)
+            continue
         if ch == "'":
-            k = s.find("'", j + 1); j = n if k < 0 else k + 1; continue
+            k = s.find("'", j + 1)
+            j = n if k < 0 else k + 1
+            continue
         if ch == o:
             depth += 1
         elif ch == c:
@@ -344,44 +394,60 @@ def _skip_balanced(s, j, o, c):
 
 
 def _skip_dq(s, j):
-    n = len(s); j += 1
+    n = len(s)
+    j += 1
     while j < n:
         ch = s[j]
         if ch == "\\":
-            j += 2; continue
+            j += 2
+            continue
         if ch == '"':
             return j + 1
         if ch == "$" and s.startswith("$(", j):
-            j = _skip_balanced(s, j + 1, "(", ")"); continue
+            j = _skip_balanced(s, j + 1, "(", ")")
+            continue
         if ch == "$" and s.startswith("${", j):
-            j = _skip_balanced(s, j + 1, "{", "}"); continue
+            j = _skip_balanced(s, j + 1, "{", "}")
+            continue
         if ch == "`":
-            k = s.find("`", j + 1); j = n if k < 0 else k + 1; continue
+            k = s.find("`", j + 1)
+            j = n if k < 0 else k + 1
+            continue
         j += 1
     return n
 
 
 def scan_word(s, i):
     """End index of the shell word starting at s[i] (quote and $()/${} aware; stops at unquoted blank or ; & | < > )."""
-    n = len(s); j = i
+    n = len(s)
+    j = i
     while j < n:
         c = s[j]
         if c == "\\":
-            j += 2; continue
+            j += 2
+            continue
         if c in " \t;&|<>)":
             break
         if c == '"':
-            j = _skip_dq(s, j); continue
+            j = _skip_dq(s, j)
+            continue
         if c == "'":
-            k = s.find("'", j + 1); j = n if k < 0 else k + 1; continue
+            k = s.find("'", j + 1)
+            j = n if k < 0 else k + 1
+            continue
         if c == "$" and s.startswith("$(", j):
-            j = _skip_balanced(s, j + 1, "(", ")"); continue
+            j = _skip_balanced(s, j + 1, "(", ")")
+            continue
         if c == "$" and s.startswith("${", j):
-            j = _skip_balanced(s, j + 1, "{", "}"); continue
+            j = _skip_balanced(s, j + 1, "{", "}")
+            continue
         if c == "`":
-            k = s.find("`", j + 1); j = n if k < 0 else k + 1; continue
+            k = s.find("`", j + 1)
+            j = n if k < 0 else k + 1
+            continue
         if c == "(" and j > 0 and s[j - 1] == "=":
-            j = _skip_balanced(s, j, "(", ")"); continue
+            j = _skip_balanced(s, j, "(", ")")
+            continue
         j += 1
     return j
 
@@ -494,7 +560,8 @@ def assign_table(code_lines, exp_lines):
                 e = scan_word(vals, i)
                 if e == i:
                     break
-                rec(m.group(1), ln, vals[i:e]); i = e
+                rec(m.group(1), ln, vals[i:e])
+                i = e
             names.setdefault(m.group(1), ln)
     return names, values
 
@@ -520,7 +587,8 @@ def assigned_names(code_lines, exp_lines=None):
                 if not t:
                     continue
                 if skip:
-                    skip = False; continue
+                    skip = False
+                    continue
                 if t.startswith("-") and len(t) > 1:
                     if t[-1] in argopt:
                         skip = True
@@ -541,24 +609,45 @@ def _pieces(word):
 
     def flush():
         if buf:
-            out.append(("lit", "".join(buf))); buf.clear()
+            out.append(("lit", "".join(buf)))
+            buf.clear()
     while i < n:
         c = word[i]
         if c == "\\" and i + 1 < n:
-            buf.append(word[i + 1]); i += 2; continue
+            buf.append(word[i + 1])
+            i += 2
+            continue
         if c in "\"'":
-            i += 1; continue
+            i += 1
+            continue
         if c == "$" and word.startswith("$(", i):
-            e = _skip_balanced(word, i + 1, "(", ")"); flush(); out.append(("exp", word[i:e])); i = e; continue
+            e = _skip_balanced(word, i + 1, "(", ")")
+            flush()
+            out.append(("exp", word[i:e]))
+            i = e
+            continue
         if c == "$" and word.startswith("${", i):
-            e = _skip_balanced(word, i + 1, "{", "}"); flush(); out.append(("exp", word[i:e])); i = e; continue
+            e = _skip_balanced(word, i + 1, "{", "}")
+            flush()
+            out.append(("exp", word[i:e]))
+            i = e
+            continue
         if c == "$":
             m = re.compile(NAME).match(word, i + 1)
             if m:
-                flush(); out.append(("exp", word[i:m.end()])); i = m.end(); continue
+                flush()
+                out.append(("exp", word[i:m.end()]))
+                i = m.end()
+                continue
         if c == "`":
-            k = word.find("`", i + 1); e = n if k < 0 else k + 1; flush(); out.append(("exp", word[i:e])); i = e; continue
-        buf.append(c); i += 1
+            k = word.find("`", i + 1)
+            e = n if k < 0 else k + 1
+            flush()
+            out.append(("exp", word[i:e]))
+            i = e
+            continue
+        buf.append(c)
+        i += 1
     flush()
     return out
 
@@ -677,11 +766,13 @@ def resolve_word(word, values, here, root, self_path, depth=0, seen=None):
         for w in values.get(vn, []):
             r = resolve_word(w, values, here, root, self_path, depth + 1, seen)
             if r is not None:
-                out |= r; ok = True
+                out |= r
+                ok = True
         if dflt:
             r = resolve_word(dflt, values, here, root, self_path, depth + 1, seen)
             if r is not None:
-                out |= r; ok = True
+                out |= r
+                ok = True
         return out if ok else None
     return None
 
@@ -721,7 +812,8 @@ def resolve_sources(path, code_lines, exp_lines, root, raw_lines=None):
             if len(cl) == len(line):
                 for em in re.finditer(r"\beval\b", cl):
                     if RE_SRC_EVAL.match(line, em.start()):
-                        unresolved.append((ln, "eval-of-source-string")); break
+                        unresolved.append((ln, "eval-of-source-string"))
+                        break
             for m in RE_SRC_SPLICE.finditer(line):
                 one(ln, "$" + m.group(1))
     return sorted(found), unresolved
@@ -829,7 +921,8 @@ def census(path, root, _seen=None):
             add(m.group(1), "guarded", ln)
         for name, dflt, ind in var_reads(line):
             if ind:
-                add(name, "indirect", ln); continue
+                add(name, "indirect", ln)
+                continue
             if name in SPECIAL or re.fullmatch(r"\d+", name):
                 continue
             a = assigned.get(name)
@@ -851,8 +944,8 @@ def census(path, root, _seen=None):
         rx_alias_dyn = re.compile(r"(?<![\w.])(?:" + al + r")(?:\.get)?\s*[\[(]\s*(?!['\"])")
     ma = "|".join(re.escape(a) for a in sorted(mod_alias))
     rx_os_bare = re.compile(r"(?<![\w.])(?:" + ma + r")\.environ\b(?!\s*(?:\[|\.get\s*\(|\.setdefault\s*\())")
-    for ln, (e, l) in enumerate(zip(exp, lit), 1):
-        for blob in (e, l):
+    for ln, (e, item) in enumerate(zip(exp, lit), 1):
+        for blob in (e, item):
             for rx in RE_ENVAPI:
                 for m in rx.finditer(blob):
                     if m.group(1) not in SPECIAL:
@@ -864,7 +957,7 @@ def census(path, root, _seen=None):
                 for rx in RE_JQ_ENV:
                     for m in rx.finditer(blob):
                         add(m.group(1), "env-api", ln)
-            if has_jq and blob is l:
+            if has_jq and blob is item:
                 # only quoted text that is jq code (see _region_owner); an awk/python program in the same file is not
                 for rx in RE_JQ_ENV_DUMP:
                     if rx.search(jqlit[ln - 1]):
@@ -886,18 +979,18 @@ def census(path, root, _seen=None):
         # whole-environment dumps and eval (command position, shell text; sq text is blanked in e, so also test `l`)
         if RE_ENV_DUMP_ENV.search(e):
             add("<env-dump>", "indirect", ln)
-            for m in RE_ENV_GREP.finditer(e + " " + l):
+            for m in RE_ENV_GREP.finditer(e + " " + item):
                 if m.group(1) not in SPECIAL:
                     add(m.group(1), "env-api", ln)
         if RE_ENV_DUMP_DECL.search(e):
             add("<declare-dump>", "indirect", ln)
-        if RE_PRINTENV_VAR.search(l) or RE_PRINTENV_VAR.search(e):
+        if RE_PRINTENV_VAR.search(item) or RE_PRINTENV_VAR.search(e):
             add("<printenv-var>", "indirect", ln)
         mv = RE_EVAL.search(e)
-        if mv and ("$" in mv.group(1) or "`" in mv.group(1) or "$" in l or "`" in l):
+        if mv and ("$" in mv.group(1) or "`" in mv.group(1) or "$" in item or "`" in item):
             # content-pinned: one pseudo-variable per distinct eval statement (sha256 of the stripped source line),
             # so an allowlist row covers that eval only, never a later one in the same file (CON-121 F113-1)
-            src = raw_lines[ln - 1].strip() if ln <= len(raw_lines) else (e + l).strip()
+            src = raw_lines[ln - 1].strip() if ln <= len(raw_lines) else (e + item).strip()
             add("<eval>#" + hashlib.sha256(src.encode("utf-8")).hexdigest()[:12], "indirect", ln)
     # an env-API read (embedded python/awk) of a variable this file guards through cm_gate_env_set AND re-assigns
     # (export NAME="$guarded") reads the guarded value: covered by the guard, reported as guarded.

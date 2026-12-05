@@ -87,14 +87,16 @@ def census_lines(lines):
             for m in re.finditer(p, y):
                 t = m.group(1) if m.groups() else m.group(0)
                 if k == 'arm':
-                    if ' in ' in t: t = t.split(' in ', 1)[1]
+                    if ' in ' in t:
+                        t = t.split(' in ', 1)[1]
                     t = t.strip()
                 res.append((n, k, t))
     return res
 
 
 def census(gate, hook):
-    g = code_lines(gate, 'set -uo pipefail'); h = code_lines(hook, None)
+    g = code_lines(gate, 'set -uo pipefail')
+    h = code_lines(hook, None)
     return g, h, [('gate',) + r for r in census_lines(g)] + [('hook',) + r for r in census_lines(h)]
 
 
@@ -127,40 +129,56 @@ def lint(mode, gate, hook, table, test, inv, dirs=None, eqok=None):
         bad.append(f'S0 duplicate id {d}')
     # map census sites to (file, line, token) -> count
     want = {}
-    for fil, n, k, t in sites: want[(fil, n, t)] = want.get((fil, n, t), 0) + 1
+    for fil, n, k, t in sites:
+        want[(fil, n, t)] = want.get((fil, n, t), 0) + 1
     got = {}
     for rid, anc, tok, nth, cls, gen, mut, why in rows:
         fil, L = ('hook', h) if rid.startswith('H') else ('gate', g)
         hits = [n for n, x, _ in L if anc in x]
         if len(hits) != 1:
-            bad.append(f'S2 {rid}: anchor occurs on {len(hits)} code lines'); continue
+            bad.append(f'S2 {rid}: anchor occurs on {len(hits)} code lines')
+            continue
         n = hits[0]
-        try: k = int(nth)
-        except ValueError: bad.append(f'S0 {rid}: nth {nth!r}'); continue
+        try:
+            k = int(nth)
+        except ValueError:
+            bad.append(f'S0 {rid}: nth {nth!r}')
+            continue
         if want.get((fil, n, tok), 0) < k:
-            bad.append(f'S1 {rid}: token {tok!r} #{k} is not a census site on {fil} line {n}'); continue
+            bad.append(f'S1 {rid}: token {tok!r} #{k} is not a census site on {fil} line {n}')
+            continue
         got.setdefault((fil, n, tok), set()).add(k)
         ms = [m for m in mut.split(',') if m and m != '-']
         for m in ms:
-            if m not in reg: bad.append(f'S5 {rid}: mutant/proof {m} not registered')
+            if m not in reg:
+                bad.append(f'S5 {rid}: mutant/proof {m} not registered')
         keys = [x for x in gen.split(',') if x and x != '-']
         if cls in DATA:
             if 'nc' in keys:
-                if not re.search(r'not constructible|equivalent', why): bad.append(f'S3 {rid}: nc without a "not constructible" / "equivalent" reason')
+                if not re.search(r'not constructible|equivalent', why):
+                    bad.append(f'S3 {rid}: nc without a "not constructible" / "equivalent" reason')
                 for x in keys:
-                    if x != 'nc' and x not in wantkeys: bad.append(f'S3 {rid}: fixture key {x} not in want')
+                    if x != 'nc' and x not in wantkeys:
+                        bad.append(f'S3 {rid}: fixture key {x} not in want')
             else:
-                if not keys: bad.append(f'S3 {rid}: data row without a fixture key')
+                if not keys:
+                    bad.append(f'S3 {rid}: data row without a fixture key')
                 for x in keys:
-                    if x not in wantkeys: bad.append(f'S3 {rid}: fixture key {x} not in want')
-                if not ms: bad.append(f'S3 {rid}: data row without a mutant or proof')
+                    if x not in wantkeys:
+                        bad.append(f'S3 {rid}: fixture key {x} not in want')
+                if not ms:
+                    bad.append(f'S3 {rid}: data row without a mutant or proof')
         elif cls in INTERNAL:
-            if not keys: bad.append(f'S4 {rid}: internal row without an inventory id')
+            if not keys:
+                bad.append(f'S4 {rid}: internal row without an inventory id')
             for x in keys:
-                if x not in invids: bad.append(f'S4 {rid}: inventory id {x} does not exist')
+                if x not in invids:
+                    bad.append(f'S4 {rid}: inventory id {x} does not exist')
         elif cls in STRUCT:
-            if keys or ms: bad.append(f'S4 {rid}: struct row names fixtures or mutants')
-            if len(why) < 20: bad.append(f'S4 {rid}: struct row without a reason')
+            if keys or ms:
+                bad.append(f'S4 {rid}: struct row names fixtures or mutants')
+            if len(why) < 20:
+                bad.append(f'S4 {rid}: struct row without a reason')
         else:
             bad.append(f'S0 {rid}: class {cls!r}')
     for key, c in sorted(want.items()):
@@ -169,13 +187,15 @@ def lint(mode, gate, hook, table, test, inv, dirs=None, eqok=None):
             bad.append(f'S1 {key[0]} line {key[1]} token {key[2]!r}: {c} site(s), rows for #{sorted(have)}')
     # census needles: known lines and fabricated lines
     def cnt(lines, pat):
-        hit = [r for r in census_lines([l for l in lines if pat in l[1]])]
-        return len(hit) if len([l for l in lines if pat in l[1]]) == 1 else -1
+        hit = [r for r in census_lines([item for item in lines if pat in item[1]])]
+        return len(hit) if len([item for item in lines if pat in item[1]]) == 1 else -1
     nv = [cnt(g, 'NF==7 && $1!~/^#/ && $1""==p""'), cnt(g, 'return 10 if any(i.strip()'), cnt(g, '[ "$bs" = "$basec" ] ||')]
-    if nv != [9, 3, 1]: bad.append(f'NEEDLE known lines {nv} != [9, 3, 1]')
+    if nv != [9, 3, 1]:
+        bad.append(f'NEEDLE known lines {nv} != [9, 3, 1]')
     fab = census_lines([(1, '  [ "$x" = "$y" ] && [[ "$z" =~ ^a$ ]] || exit 1', 'sh'), (2, '  echo "[ a = b ]"', 'sh'),
                         (3, '  for k in $kids; do', 'sh')])
-    if len(fab) != 3: bad.append(f'NEEDLE fabricated lines: {len(fab)} sites != 3')
+    if len(fab) != 3:
+        bad.append(f'NEEDLE fabricated lines: {len(fab)} sites != 3')
     if mode == 'dynamic':
         D = {}
         try:
@@ -193,26 +213,32 @@ def lint(mode, gate, hook, table, test, inv, dirs=None, eqok=None):
         if not D:
             bad.append('DYN BLIND: no mutant directions recorded')
         for rid, anc, tok, nth, cls, gen, mut, why in rows:
-            if cls not in DATA: continue
+            if cls not in DATA:
+                continue
             for m in [m for m in mut.split(',') if m and m != '-']:
-                if m in ok: continue
-                if not D.get(m): bad.append(f'DYN {rid}: mutant {m} was not killed (or did not run)')
+                if m in ok:
+                    continue
+                if not D.get(m):
+                    bad.append(f'DYN {rid}: mutant {m} was not killed (or did not run)')
     print(f'site lint {mode}: sites {sum(want.values())}, rows {len(rows)}, data rows '
           f'{sum(1 for r in rows if r[4] in DATA)}, needles {nv}+({len(fab)}), findings {len(bad)}')
-    for b in bad: print('BAD  site lint ' + b)
+    for b in bad:
+        print('BAD  site lint ' + b)
     return 1 if bad else 0
 
 
 def main(a):
     if len(a) >= 3 and a[0] == 'census':
         _, _, s = census(a[1], a[2])
-        for fil, n, k, t in s: print(f'{fil}:{n}\t{k}\t{t}')
+        for fil, n, k, t in s:
+            print(f'{fil}:{n}\t{k}\t{t}')
         return 0
     if len(a) == 7 and a[:2] == ['lint', 'static']:
         return lint('static', *a[2:])
     if len(a) == 9 and a[:2] == ['lint', 'dynamic']:
         return lint('dynamic', *a[2:])
-    print(__doc__, file=sys.stderr); return 2
+    print(__doc__, file=sys.stderr)
+    return 2
 
 
 if __name__ == '__main__':

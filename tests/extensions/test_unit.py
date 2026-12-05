@@ -981,7 +981,8 @@ class Round5(unittest.TestCase):
     # ── B1: any '@' at a token start followed by a non-space is file injection ──
     # oracle: SPECIFIED (expected outcome is hand-written from the policy or review finding, not read back from the engine)
     def test_b1_at_token_class_enumerated(self):
-        files = lambda t: "files" in ext_engine.agent_constructs(t)
+        def files(t):
+            return "files" in ext_engine.agent_constructs(t)
         # control needles: the instrument must see a known positive and must not see a known negative
         self.assertTrue(files("@.env\n"), "instrument blind: positive control not detected")
         self.assertFalse(files("mail a.b@example.org\n"), "instrument over-matches: e-mail control detected")

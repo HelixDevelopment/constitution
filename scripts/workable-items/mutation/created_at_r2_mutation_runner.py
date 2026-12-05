@@ -539,7 +539,7 @@ def main():
         rc, out = gotest()
         print(f"CONTROL go ({mode})", "PASS" if rc == 0 else "FAIL", flush=True)
         if rc != 0:
-            print("\n".join(l for l in out.splitlines() if "FAIL" in l)[:3000])
+            print("\n".join(item for item in out.splitlines() if "FAIL" in item)[:3000])
             return 3
     if need_sh:
         b = subprocess.run([gobin, "build", "-o", engine, "./cmd/workable-items/"], cwd=mod, capture_output=True, text=True)
@@ -569,9 +569,9 @@ def main():
             print("RESTORE FAILED for", f, flush=True)
             return 4
         if rel.endswith(".sh"):
-            fails = sorted(set(l.split()[1] for l in out.splitlines() if l.startswith("FAIL ")))
+            fails = sorted(set(item.split()[1] for item in out.splitlines() if item.startswith("FAIL ")))
         else:
-            fails = sorted(set(l.strip().split()[2] for l in out.splitlines() if l.strip().startswith("--- FAIL")))
+            fails = sorted(set(item.strip().split()[2] for item in out.splitlines() if item.strip().startswith("--- FAIL")))
         # round 4: the comparison census reads the source text, so it fails on ANY change to a comparison it
         # lists, whether or not the behaviour changed. A mutant failed by the census alone is not killed by a
         # behaviour test: it is reported CENSUS-ONLY and counted like a survivor (it must be EQUIVALENT).

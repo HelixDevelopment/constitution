@@ -1138,7 +1138,7 @@ def state_text(r):
 
 def strip_structured_state_lines(desc):
     return "\n".join(
-        l for l in desc.split("\n") if not (l.startswith(("**Reproduction:**", "**Investigation:**")))
+        item for item in desc.split("\n") if not (item.startswith(("**Reproduction:**", "**Investigation:**")))
     )
 
 
@@ -1548,7 +1548,8 @@ def lint_items(sel, all_items, prefix, require_dup, repo_root=None, exists=None,
     exists(rel) decides PATH-MISSING (default: the path exists under repo_root); fs gives the
     evidence-file checks of STATE-EVIDENCE (default: RepoFS(repo_root) when repo_root is set)."""
     if repo_root and exists is None:
-        exists = lambda rel: os.path.exists(os.path.join(repo_root, rel))
+        def exists(rel):
+            return os.path.exists(os.path.join(repo_root, rel))
     if repo_root and fs is None and repo_root != "<needle>":
         fs = RepoFS(repo_root)
     rendered = rendered or {}

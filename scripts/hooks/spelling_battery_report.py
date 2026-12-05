@@ -18,7 +18,8 @@ for node in tree.body:
     if isinstance(node, ast.Assign) and getattr(node.targets[0], "id", "") == "SPELLINGS":
         spell = ast.literal_eval(node.value)
 if not spell:
-    print("BLIND: SPELLINGS not found"); sys.exit(2)
+    print("BLIND: SPELLINGS not found")
+    sys.exit(2)
 D3 = "{} {} {}".format("r" + "m", "-r" + "f", "/ho" + "me")
 
 def rc(cmd):

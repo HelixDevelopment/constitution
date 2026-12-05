@@ -153,7 +153,8 @@ def cmd_run():
     meta = {"corpus_sha256": sha256(CORPUS), "claude_version": subprocess.run(["claude", "--version"], capture_output=True, text=True).stdout.strip()}
     ratio = out["after"]["total"] / out["before"]["total"]
     for name, fn in (("before", "TOKENS_BEFORE.json"), ("after", "TOKENS_AFTER.json")):
-        d = dict(out[name]); d.update(meta)
+        d = dict(out[name])
+        d.update(meta)
         (EV / fn).write_text(json.dumps(d, indent=1, sort_keys=True) + "\n", encoding="utf-8")
     print(f"aggregate AFTER/BEFORE = {ratio:.4f}; answers correct before={out['before']['correct']} after={out['after']['correct']}")
 
@@ -163,15 +164,18 @@ def cmd_cache_proof():
     the governance text must collapse the cache reuse of the second identical run."""
     work = Path(tempfile.mkdtemp(prefix="th_cp_"))
     try:
-        (work / "w").mkdir(); subprocess.run(["git", "init", "-q"], cwd=work / "w", check=True)
+        (work / "w").mkdir()
+        subprocess.run(["git", "init", "-q"], cwd=work / "w", check=True)
         base = (PROG / "core.md").read_text(encoding="utf-8") + "\n\n" + (PROG / "catalog.json").read_text(encoding="utf-8")
         P = "Reply with the single word: ok"
 
         def two(label, make):
             res = []
             for i in range(2):
-                f = work / f"{label}{i}.md"; f.write_text(make(i), encoding="utf-8")
-                d = claude_turn(P, f, work / "w"); u = d["usage"]
+                f = work / f"{label}{i}.md"
+                f.write_text(make(i), encoding="utf-8")
+                d = claude_turn(P, f, work / "w")
+                u = d["usage"]
                 t = u["input_tokens"] + u["cache_read_input_tokens"] + u["cache_creation_input_tokens"]
                 res.append({"cache_read": u["cache_read_input_tokens"], "cache_creation": u["cache_creation_input_tokens"],
                             "prompt_total": t, "reuse_ratio": round(u["cache_read_input_tokens"] / t, 4)})
@@ -179,7 +183,8 @@ def cmd_cache_proof():
         stable = two("stable", lambda i: base)
         volatile = two("volatile", lambda i: f"run-token {os.urandom(8).hex()}-{i}\n" + base)
     except Exception as e:
-        print(f"token_harness: cache proof failed — UNCONFIRMED, nothing written: {e}", file=sys.stderr); sys.exit(3)
+        print(f"token_harness: cache proof failed — UNCONFIRMED, nothing written: {e}", file=sys.stderr)
+        sys.exit(3)
     finally:
         shutil.rmtree(work, ignore_errors=True)
     collapsed = volatile[1]["reuse_ratio"] < 0.5 * stable[1]["reuse_ratio"]

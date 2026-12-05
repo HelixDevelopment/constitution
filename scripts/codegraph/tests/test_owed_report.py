@@ -50,12 +50,19 @@ class Fx:
     def __init__(self, d):
         self.d = d
         cg = "scripts/codegraph"
-        w(d, cg + "/a_tool.sh"); w(d, cg + "/b_tool.py"); w(d, cg + "/c_tool.js"); w(d, cg + "/d_tool.sh")
-        w(d, cg + "/runner_patches/__init__.py"); w(d, cg + "/runner_patches/common.py")
-        w(d, cg + "/runner_patches/p1.py"); w(d, cg + "/runner_patches/p2.py")
-        w(d, cg + "/scope.example.yaml"); w(d, cg + "/scope_baseline.txt")
+        w(d, cg + "/a_tool.sh")
+        w(d, cg + "/b_tool.py")
+        w(d, cg + "/c_tool.js")
+        w(d, cg + "/d_tool.sh")
+        w(d, cg + "/runner_patches/__init__.py")
+        w(d, cg + "/runner_patches/common.py")
+        w(d, cg + "/runner_patches/p1.py")
+        w(d, cg + "/runner_patches/p2.py")
+        w(d, cg + "/scope.example.yaml")
+        w(d, cg + "/scope_baseline.txt")
         w(d, cg + "/__pycache__/junk.py")
-        w(d, "scripts/lumen/l_tool.py"); w(d, "scripts/lumen/l_two.sh")
+        w(d, "scripts/lumen/l_tool.py")
+        w(d, "scripts/lumen/l_two.sh")
         # tests: a_tool by NAME, b_tool by CONTENT (exact filename), p1 by CONTENT (patch id), l_tool by NAME under lumen/tests
         w(d, cg + "/tests/test_a_tool.sh", "echo run\n")
         w(d, cg + "/tests/misc.py", "subprocess.run(['python3', 'scripts/codegraph/b_tool.py'])\nimport runner_patches\nids = ['p1']\n")
@@ -66,12 +73,15 @@ class Fx:
         w(d, cg + "/tests/test_c_tool_extra.sh", "echo unrelated\n")               # name merely CONTAINS the stem -> must not count
         w(d, cg + "/tests/test_xd_tool.sh", "echo unrelated\n")                    # different tool whose name ends with the stem
         # guides: a_tool + l_tool have one; the stem-only name must be honoured for .md (a_tool.md)
-        w(d, "docs/scripts/a_tool.md"); w(d, "docs/scripts/l_tool.md"); w(d, "docs/scripts/p1.md")
+        w(d, "docs/scripts/a_tool.md")
+        w(d, "docs/scripts/l_tool.md")
+        w(d, "docs/scripts/p1.md")
 
 
 class T(unittest.TestCase):
     def setUp(self):
-        self.d = tempfile.mkdtemp(prefix="owed_test_"); Fx(self.d)
+        self.d = tempfile.mkdtemp(prefix="owed_test_")
+        Fx(self.d)
 
     def tearDown(self):
         subprocess.run(["rm", "-rf", self.d], check=False)
@@ -118,9 +128,11 @@ class T(unittest.TestCase):
 
     # oracle: SPECIFIED (hand-built fixture tree whose owed-tool lists are known by construction)
     def test_06_default_is_informational_strict_blocks(self):
-        r = run(self.d); self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        r = run(self.d)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         self.assertIn("scripts/codegraph/d_tool.sh", r.stdout)
-        s = run(self.d, "--strict"); self.assertEqual(s.returncode, 1, s.stdout + s.stderr)
+        s = run(self.d, "--strict")
+        self.assertEqual(s.returncode, 1, s.stdout + s.stderr)
 
     # oracle: SPECIFIED (hand-built fixture tree whose owed-tool lists are known by construction)
     def test_07_strict_passes_when_nothing_is_owed(self):
@@ -129,26 +141,33 @@ class T(unittest.TestCase):
             w(self.d, f"docs/scripts/{stem}.md")
             w(self.d, ("scripts/lumen/tests/test_%s.sh" if rel.startswith("scripts/lumen/") else "scripts/codegraph/tests/test_%s.sh") % stem)
         w(self.d, "docs/scripts/b_tool.md")
-        s = run(self.d, "--strict"); self.assertEqual(s.returncode, 0, s.stdout + s.stderr)
+        s = run(self.d, "--strict")
+        self.assertEqual(s.returncode, 0, s.stdout + s.stderr)
         self.assertEqual(report(self.d)["owed_count"], 0)
 
     # oracle: SPECIFIED (hand-built fixture tree whose owed-tool lists are known by construction)
     def test_08_blind_root_refuses_instead_of_reporting_nothing_owed(self):
         empty = tempfile.mkdtemp(prefix="owed_empty_")
         try:
-            r = run(empty); self.assertEqual(r.returncode, 3, r.stdout + r.stderr); self.assertIn("REFUSED", r.stderr)
+            r = run(empty)
+            self.assertEqual(r.returncode, 3, r.stdout + r.stderr)
+            self.assertIn("REFUSED", r.stderr)
             self.assertNotIn("owed_count", r.stdout)
         finally:
             subprocess.run(["rm", "-rf", empty], check=False)
 
     # oracle: SPECIFIED (hand-built fixture tree whose owed-tool lists are known by construction)
     def test_09_missing_root_refuses(self):
-        r = run(os.path.join(self.d, "nope")); self.assertEqual(r.returncode, 3, r.stdout + r.stderr); self.assertIn("REFUSED", r.stderr)
+        r = run(os.path.join(self.d, "nope"))
+        self.assertEqual(r.returncode, 3, r.stdout + r.stderr)
+        self.assertIn("REFUSED", r.stderr)
 
     # oracle: INVARIANT (repeated runs produce identical output)
     def test_10_deterministic_output(self):
-        a = run(self.d, "--json").stdout; b = run(self.d, "--json").stdout
-        self.assertEqual(a, b); self.assertEqual(run(self.d).stdout, run(self.d).stdout)
+        a = run(self.d, "--json").stdout
+        b = run(self.d, "--json").stdout
+        self.assertEqual(a, b)
+        self.assertEqual(run(self.d).stdout, run(self.d).stdout)
 
     # oracle: SPECIFIED (hand-built fixture tree whose owed-tool lists are known by construction)
     def test_11_pycache_pyc_and_data_files_never_listed(self):
@@ -160,7 +179,7 @@ class T(unittest.TestCase):
     # oracle: SPECIFIED (hand-built fixture tree whose owed-tool lists are known by construction)
     def test_12_text_report_names_every_owed_tool_and_its_missing_parts(self):
         out = run(self.d).stdout
-        line = [l for l in out.splitlines() if "d_tool.sh" in l]
+        line = [item for item in out.splitlines() if "d_tool.sh" in item]
         self.assertTrue(line and "tests" in line[0] and "guide" in line[0], out)
 
 

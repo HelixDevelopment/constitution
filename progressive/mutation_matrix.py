@@ -65,8 +65,8 @@ def make_sandbox(tmp: Path) -> Path:
     head = subprocess.run(["git", "rev-parse", "HEAD"], cwd=str(sb / "constitution"),
                           capture_output=True, text=True).stdout.strip()
     pin_src = (CONSUMER / ".constitution-pin").read_text(encoding="utf-8")
-    pin_out = "\n".join(("SHA=" + head) if l.startswith("SHA=") else l
-                        for l in pin_src.splitlines()) + "\n"
+    pin_out = "\n".join(("SHA=" + head) if item.startswith("SHA=") else item
+                        for item in pin_src.splitlines()) + "\n"
     (sb / ".constitution-pin").write_text(pin_out, encoding="utf-8")
     # hardlinked files must be replaced, never edited in place, by the mutators
     return sb
@@ -205,7 +205,7 @@ def main() -> int:
         pin = sb / ".constitution-pin"
         pin_orig = pin.read_text(encoding="utf-8")
         replace(sb, ".constitution-pin", "\n".join(
-            ("SHA=" + "0" * 40) if l.startswith("SHA=") else l for l in pin_orig.splitlines()) + "\n")
+            ("SHA=" + "0" * 40) if item.startswith("SHA=") else item for item in pin_orig.splitlines()) + "\n")
         record("M-09", "test_pinned_revision", "advance the submodule pin without a matching HEAD",
                "FAIL" if run_validator(sb, "submodule") == 1 else "PASS",
                "PASS" if (replace(sb, ".constitution-pin", pin_orig) or

@@ -15,24 +15,34 @@ Classification: universal (§11.4.17).
 import json, sys, http.server, socketserver
 calls = {"n": 0}
 class H(http.server.BaseHTTPRequestHandler):
-    def log_message(self, *a): pass
+    def log_message(self, *a):
+        pass
     def do_GET(self):
-        self.send_response(200); self.send_header("content-type","application/json"); self.end_headers()
+        self.send_response(200)
+        self.send_header("content-type","application/json")
+        self.end_headers()
         self.wfile.write(json.dumps({"data":[{"id":"fake-model"}]}).encode())
     def do_POST(self):
-        n = int(self.headers.get("content-length", 0)); body = json.loads(self.rfile.read(n) or b"{}")
+        n = int(self.headers.get("content-length", 0))
+        body = json.loads(self.rfile.read(n) or b"{}")
         has_tool_result = any(m.get("role") == "tool" for m in body.get("messages", []))
-        self.send_response(200); self.send_header("content-type","text/event-stream"); self.end_headers()
+        self.send_response(200)
+        self.send_header("content-type","text/event-stream")
+        self.end_headers()
         def chunk(delta, fin=None):
             c = {"id":"c1","object":"chat.completion.chunk","created":1,"model":"fake-model","choices":[{"index":0,"delta":delta,"finish_reason":fin}]}
-            self.wfile.write(("data: " + json.dumps(c) + "\n\n").encode()); self.wfile.flush()
+            self.wfile.write(("data: " + json.dumps(c) + "\n\n").encode())
+            self.wfile.flush()
         if not has_tool_result and body.get("tools"):
             chunk({"role":"assistant","tool_calls":[{"index":0,"id":"call_1","type":"function","function":{"name":"ls","arguments":json.dumps({"path":"."})}}]})
             chunk({}, "tool_calls")
         else:
-            chunk({"role":"assistant","content":"done"}); chunk({}, "stop")
-        self.wfile.write(b"data: [DONE]\n\n"); self.wfile.flush()
-class S(socketserver.ThreadingMixIn, http.server.HTTPServer): daemon_threads = True
+            chunk({"role":"assistant","content":"done"})
+            chunk({}, "stop")
+        self.wfile.write(b"data: [DONE]\n\n")
+        self.wfile.flush()
+class S(socketserver.ThreadingMixIn, http.server.HTTPServer):
+    daemon_threads = True
 s = S(("127.0.0.1", 0), H)
 print(s.server_address[1], flush=True)
 s.serve_forever()

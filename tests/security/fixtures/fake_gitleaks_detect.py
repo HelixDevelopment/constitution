@@ -35,15 +35,24 @@ i = 1
 while i < len(a):
     x = a[i]
     if x == "--source" and i + 1 < len(a):
-        src = a[i + 1]; i += 2; continue
+        src = a[i + 1]
+        i += 2
+        continue
     if x == "--report-path" and i + 1 < len(a):
-        rep = a[i + 1]; i += 2; continue
+        rep = a[i + 1]
+        i += 2
+        continue
     if x == "--log-opts" and i + 1 < len(a):
-        opts = a[i + 1]; i += 2; continue
+        opts = a[i + 1]
+        i += 2
+        continue
     if x.startswith("--log-opts="):
-        opts = x[len("--log-opts="):]; i += 1; continue
+        opts = x[len("--log-opts="):]
+        i += 1
+        continue
     if x in ("--report-format", "--config") and i + 1 < len(a):
-        i += 2; continue
+        i += 2
+        continue
     i += 1
 log = os.environ.get("FAKE_GL_ENVLOG")
 if log:

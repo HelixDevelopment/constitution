@@ -144,7 +144,7 @@ def run_tests(module_copy):
     p = subprocess.run(["go", "test", "-count=1", "-run", "^TestStates", "./" + PKG + "/"],
                        cwd=module_copy, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                        text=True, timeout=900)
-    failed = [l.strip() for l in p.stdout.splitlines() if l.startswith(("--- FAIL", "FAIL\t"))]
+    failed = [item.strip() for item in p.stdout.splitlines() if item.startswith(("--- FAIL", "FAIL\t"))]
     buildfail = "[build failed]" in p.stdout or "[setup failed]" in p.stdout
     return p.returncode, failed, buildfail, p.stdout
 

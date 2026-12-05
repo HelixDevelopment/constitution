@@ -96,18 +96,18 @@ def mk(d, log, cmds):
 
 def records(log):
     out, cur = [], None
-    for l in open(log, errors="replace").read().split("\n"):
-        if l.startswith("== "):
-            cur = {"cmd": l[3:], "parent": "", "env": [], "fd9": False, "fds": []}
+    for item in open(log, errors="replace").read().split("\n"):
+        if item.startswith("== "):
+            cur = {"cmd": item[3:], "parent": "", "env": [], "fd9": False, "fds": []}
             out.append(cur)
-        elif cur is not None and l.startswith("P "):
-            cur["parent"] = l[2:]
-        elif cur is not None and l == "F 9":
+        elif cur is not None and item.startswith("P "):
+            cur["parent"] = item[2:]
+        elif cur is not None and item == "F 9":
             cur["fd9"] = True
-        elif cur is not None and l.startswith("D "):
-            cur["fds"].append(l[2:])
-        elif cur is not None and l.startswith("E "):
-            cur["env"].append(l[2:])
+        elif cur is not None and item.startswith("D "):
+            cur["fds"].append(item[2:])
+        elif cur is not None and item.startswith("E "):
+            cur["env"].append(item[2:])
     return out
 
 
@@ -239,7 +239,7 @@ def classes(lib):
     try:
         out = subprocess.run(["ssh", "-G", "-o", "SendEnv=ZZNEEDLE8", "release-census.invalid"], capture_output=True,
                              text=True, timeout=20, check=False).stdout
-        send = [l.split(None, 1)[1] for l in out.splitlines() if l.lower().startswith("sendenv ")]
+        send = [item.split(None, 1)[1] for item in out.splitlines() if item.lower().startswith("sendenv ")]
         if "ZZNEEDLE8" not in send:
             print("BLIND: ssh -G does not show a SendEnv pattern given on its command line")
             return 2

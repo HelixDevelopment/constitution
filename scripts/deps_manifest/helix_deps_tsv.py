@@ -84,7 +84,7 @@ def main(argv):
             return 6
         vals.append("1" if tp.strip() == "true" else "0")
         out.append(US.join(vals))
-    sys.stdout.write("".join(l + "\n" for l in out))
+    sys.stdout.write("".join(item + "\n" for item in out))
     return 0
 
 
