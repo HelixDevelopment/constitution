@@ -10,7 +10,7 @@ H1, read from the file itself; nothing here is invented.
 
 Captured QA and review evidence: verification runs, review rounds, mutant tables and per-run logs.
 
-**314 documents.** (counting rule: `git ls-tree -r --name-only HEAD -- docs/qa | grep -c '\.md$'` — every
+**323 documents.** (counting rule: `git ls-tree -r --name-only HEAD -- docs/qa | grep -c '\.md$'` — every
 `.md` under `docs/qa/`, including the per-directory `README.md` files; of these, 100 are such README.md
 files, leaving 214 content documents. Re-measured after this audit's addition, which is why the figure
 moved from the previously stated, unreproducible 300 — CON-653 / SC-16.)
