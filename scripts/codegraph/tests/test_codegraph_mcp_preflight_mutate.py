@@ -9,6 +9,7 @@
 #   Y19-Y21 classifier edge cases: here-document skipping, comment skipping, not-on-disk codegraph.js
 #   Y22-Y23 P3 settings mcpServers check, genuine-wrapper recognition
 import sys
+
 F = "codegraph_mcp_preflight.sh"
 C = "codegraph_launch_class.py"
 MUT = {

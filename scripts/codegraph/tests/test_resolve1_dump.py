@@ -1,6 +1,9 @@
 #!/usr/bin/env python3
 """Canonical sorted dump of resolution results. usage: dump.py <db> <outprefix>"""
-import hashlib, sqlite3, sys
+import hashlib
+import sqlite3
+import sys
+
 db, out = sys.argv[1], sys.argv[2]
 c = sqlite3.connect(f"file:{db}?mode=ro", uri=True)
 edges = c.execute("""SELECT e.source, e.target, e.kind, IFNULL(e.line,''), IFNULL(e.col,''), IFNULL(e.provenance,''), IFNULL(e.metadata,''),

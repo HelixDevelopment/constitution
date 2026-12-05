@@ -16,6 +16,7 @@
 # Cross-refs   t_scope_fixture.py, t_scope_mutations.py, run_scope_tests.sh
 # ============================================================================
 import os as _ge_os  # git-env-hermetic: clear the caller's repository-locating git variables first (list = CL_GIT_SCRUB_VARS of scripts/lib/constitution_layout.sh; checked by scripts/validation/git_env_class_census.py)
+
 for _ge_v in "GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_NAMESPACE GIT_SHALLOW_FILE GIT_GRAFT_FILE GIT_REPLACE_REF_BASE GIT_NO_REPLACE_OBJECTS GIT_QUARANTINE_PATH GIT_INTERNAL_SUPER_PREFIX".split(): _ge_os.environ.pop(_ge_v, None)
 import json
 import os
@@ -26,7 +27,7 @@ import tempfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
-import t_scope_fixture as fx  # noqa: E402
+import t_scope_fixture as fx  # late import by design: sys.path is extended above
 
 TOOL = os.environ.get("SCOPE_TOOL_DIR") or os.path.dirname(HERE)
 DIST = os.environ.get("SCOPE_RUNNER_DIST") or os.environ.get("CODEGRAPH_RUNNER_DIST", "")
@@ -82,7 +83,7 @@ def green_fixture(name):
     f = fx.build(os.path.join(WORK, name))
     rc, o, e = render(f["scope"], f["root"], "--write")
     assert rc == 0, (rc, o, e)
-    rc, out, err, rep = guard(f["scope"], f["root"], "--print-count")
+    rc, out, _err, _rep = guard(f["scope"], f["root"], "--print-count")
     n = out.strip().splitlines()[-1]
     set_count(f["scope"], n)
     rc, o, e = render(f["scope"], f["root"], "--write")

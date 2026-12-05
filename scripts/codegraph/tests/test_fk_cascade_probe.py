@@ -25,13 +25,13 @@ import importlib.util
 import io
 import json
 import os
-import sqlite3
-import time
 import shutil
+import sqlite3
 import stat
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))

@@ -12,13 +12,14 @@
 # ============================================================================
 import os
 import shutil
+import subprocess
 import sys
 import tempfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 CG_DIR = os.environ.get("CG_DIR") or os.path.dirname(HERE)
 sys.path.insert(0, CG_DIR)
-import codegraph_launch_class as L   # noqa: E402
+import codegraph_launch_class as L  # late import by design: sys.path is extended above
 
 W = tempfile.mkdtemp(prefix="cg_launch_class.", dir=os.environ.get("TMPDIR") or None)
 
@@ -159,7 +160,7 @@ for cid, desc, cmd, args, want in CASES:
         kind, detail = L.classify(cmd, args, W)
         ok = (kind == want)
         note = "" if ok else f" (got {kind}: {detail})"
-    except Exception as e:  # a raise is a failure of the never-raises contract
+    except Exception as e:  # noqa: BLE001 — a raise here IS the failure this case asserts (the never-raises contract)
         ok, note = False, f" (raised {type(e).__name__}: {str(e)[:80]})"
     fails += 0 if ok else 1
     print("RESULT {} {} {}{}".format(cid, "PASS" if ok else "FAIL", desc, note))
@@ -190,7 +191,6 @@ fails += 0 if ok else 1
 print("RESULT D01 {} detail text never carries an argument/env value and each secret-bearing entry is still classified stock{}".format("PASS" if ok else "FAIL", "" if ok else f" {leaks!r}"))
 
 # CLI contract
-import subprocess  # noqa: E402
 r = subprocess.run([sys.executable, "-I", "-B", os.path.join(CG_DIR, "codegraph_launch_class.py"), "--", "env", "A=1", "codegraph", "serve"], capture_output=True, text=True)
 ok = r.returncode == 0 and r.stdout.startswith("stock\t")
 fails += 0 if ok else 1

@@ -12,7 +12,12 @@ Side effects creates and removes temp dirs only
 Dependencies python3 (stdlib only)
 Cross-refs   owed_report.py, test_owed_report_mutations.sh, docs/scripts/owed_report.md, constitution §11.4.18 / §11.4.201 / §11.4.224 / §11.4.273
 """
-import json, os, subprocess, sys, tempfile, unittest
+import json
+import os
+import subprocess
+import sys
+import tempfile
+import unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 TOOL = os.environ.get("TOOL", os.path.join(HERE, "..", "owed_report.py"))

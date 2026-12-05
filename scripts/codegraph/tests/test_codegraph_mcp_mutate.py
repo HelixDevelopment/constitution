@@ -2,6 +2,7 @@
 # test_codegraph_mcp_mutate.py <id> <copy-dir> — apply ONE named mutation to codegraph_mcp.sh in a COPY of the tooling.
 # Prints the W-list that must FAIL. Exit 2 on unknown id / anchor not exactly once.
 import sys
+
 F = "codegraph_mcp.sh"
 NOREC = [(F, 'assert rc.get("patch_set") == ["mcpro1"],', 'assert True or rc.get("patch_set") == ["mcpro1"],'),
          (F, 'assert str(rc.get("runner_key", "")).endswith("-mcpro1"),', 'assert True or str(rc.get("runner_key", "")).endswith("-mcpro1"),'),
