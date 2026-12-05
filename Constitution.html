@@ -41177,5 +41177,154 @@ href="Constitution.md"><code>Constitution.md</code></a> §11.4.300.</p>
 <code>--count-unconfirmed-as-synced</code>,
 <code>--skip-issue-readback</code>, <code>--enable-by-default</code>
 flag exists.</strong></p>
+<h3
+id="cost-tier-default-deny-a-pay-as-you-go-provider-alias-defaults-to-its-cheap-model-tier-and-an-expensive-tier-is-reachable-only-through-an-explicit-opt-in-whose-value-is-exactly-1-user-mandate-2026-12-05">§11.4.301
+— Cost-tier default-deny: a pay-as-you-go provider alias defaults to its
+CHEAP model tier, and an expensive tier is reachable ONLY through an
+explicit opt-in whose value is exactly <code>1</code> (User mandate,
+2026-12-05)</h3>
+<p><strong>Forensic anchor — verbatim operator mandate (2026-12-05,
+<code>CRITICAL</code>):</strong></p>
+<blockquote>
+<p>“On platform.deepseek.com an API key named ‘MAIN’ is being used with
+<strong>DeepSeek Pro</strong> (the strongest, most expensive model)
+while <strong>Flash is good enough for our work</strong>. Investigate
+how Pro is being triggered — it may be caused by our Constitution
+project. Then make it a hard constraint of the Constitution that, for
+pay-as-you-go API-key providers, we DEFAULT to FLASH/cheap models; using
+expensive models of any provider MUST require a proper flag set TRUE via
+exported env var or configuration.”</p>
+</blockquote>
+<p><strong>Measured forensic findings (2026-12-05, read-only host
+inspection; commands and counts recorded in the CON-680 evidence
+block).</strong> The <code>deepseek</code> alias itself is CLEAN: its
+provider record carries
+<code>CMA_PROVIDER_MODEL='deepseek-v4-flash'</code>, its router route is
+<code>Models=[deepseek-v4-flash, deepseek-v4-flash]</code> with
+<code>Router.default</code> and <code>Router.background</code> both
+<code>deepseek,deepseek-v4-flash</code>, and its Pi per-alias
+<code>models.json</code> holds the single model
+<code>deepseek-v4-flash</code>. <strong>The Constitution therefore does
+NOT, today, emit <code>deepseek-v4-pro</code> against the DeepSeek
+<code>MAIN</code> key</strong> — that much is proven at every one of the
+three selection paths that can reach <code>api.deepseek.com</code>. What
+the Constitution DOES own is the SYSTEMIC cause of the same symptom on
+every other alias: (a) <code>claude_toolkit</code>’s provider generator
+hardcodes an expensive model as the alias DEFAULT for 15 metered
+aliases, including
+<code>hyper</code>/<code>hyper1</code>/<code>opencode-go1</code>/<code>opencode-go5</code>
+whose strong model is <code>deepseek-v4-pro</code> — so a dashboard
+reading “DeepSeek V4 Pro” is reached through THOSE aliases, not through
+<code>deepseek</code>; (b) two aliases default to
+<code>claude-fable-5</code>, a dispatch tier §11.4.209/§11.4.231 forbid
+outright; (c) <code>cma_run_provider</code> maps
+<code>ANTHROPIC_MODEL</code> <strong>and</strong> the opus/sonnet/fable
+client tiers all to the provider’s STRONG model and only the haiku/fast
+tier to <code>CMA_PROVIDER_FAST_MODEL</code>, so ONE strong
+configuration serves 100% of traffic; (d) the resolver’s strong-model
+tie-break is “highest output cost”, i.e. structurally cost-maximising;
+and (e) the multitrack built-in fallback roster lists provider aliases
+whose defaults are expensive. NOTHING in the corpus gated any of this —
+the gap this anchor closes.</p>
+<p><strong>(A) DEFAULT-DENY ON TIER.</strong> For every pay-as-you-go
+(metered API-key) provider, the DEFAULT working model is the provider’s
+CHEAP tier. An EXPENSIVE tier (a <code>pro</code> / <code>large</code> /
+<code>max</code> / <code>ultra</code> / <code>opus</code> /
+<code>sonnet</code> / <code>reasoning</code> / <code>thinking</code> /
+<code>premium</code> class id, or any id the project’s declared patterns
+classify expensive) is reachable only when
+<code>helix_allow_expensive_models</code> returns true.</p>
+<p><strong>(B) THE OPT-IN IS EXACTLY <code>1</code>, AND EVERYTHING ELSE
+DENIES.</strong> The one opt-in is the exported variable
+<code>HELIX_ALLOW_EXPENSIVE_MODELS</code>. Its value MUST be exactly the
+string <code>1</code>. <code>unset</code>, empty, <code>0</code>,
+<code>2</code>, <code>01</code>, <code>true</code>, <code>TRUE</code>,
+<code>yes</code>, <code>on</code>, <code>false</code>, <code>1</code>
+and <code>1</code> all DENY. This is deliberate: a truthy-looking
+spelling is not consent, and <code>0</code>-means-ON is the classic
+footgun. The rule is implemented ONCE in
+<code>scripts/lib/model_cost_policy.sh</code>
+(<code>helix_allow_expensive_models</code>,
+<code>helix_model_tier</code>,
+<code>helix_expensive_model_permitted</code>,
+<code>helix_resolve_tier_or_die</code>) and every selection site and the
+gate call THAT resolver — never a re-implementation, never an
+<code>if [ "$FLAG" ]</code> inline test.</p>
+<p><strong>(C) ENFORCED WHERE SELECTION HAPPENS, NOT MERELY
+DOCUMENTED.</strong> A policy that lives only in prose does not bind
+(§11.4.205). The gate <code>CM-PAYG-DEFAULT-CHEAP-TIER</code>
+(<code>scripts/gates/cm_payg_default_cheap_tier.sh</code>) reads every
+<code>&lt;providers-dir&gt;/*.env</code>, classifies
+<code>CMA_PROVIDER_MODEL</code>, and FAILs a pay-as-you-go alias whose
+default is PROVEN expensive unless it is either (i) registered in
+<code>scripts/gates/payg_expensive_default_allowlist.tsv</code> with a
+non-empty WRITTEN reason, or (ii) covered by the live
+<code>HELIX_ALLOW_EXPENSIVE_MODELS=1</code> opt-in. An UNCLASSIFIED
+model id is a SEPARATE finding (classification debt), reported and
+counted apart from a proven cost violation (§11.4.6 honest reporting),
+default-denied, and cleared by extending the pattern vocabulary or
+registering the alias.</p>
+<p><strong>(D) <code>fable</code> IS UNCONDITIONAL.</strong> A
+<code>fable</code> default FAILS the gate under ALL conditions — the
+opt-in flag cannot excuse it, the allowlist cannot excuse it — because
+§11.4.209 and §11.4.231 forbid fable as a dispatch tier outright. This
+anchor governs DEFAULT WORKING tiers only and does NOT weaken, narrow,
+or re-open the pinned substrates: every mandatory independent
+code-review still runs on Opus at <code>xhigh</code> (§11.4.209) and
+every main→feature/product/flavor merge-conflict resolution still runs
+on that same pinned substrate (§11.4.211), because a REVIEW is not a
+default working tier and its quality bar is not a cost decision.</p>
+<p><strong>(E) THE GATE MUST NOT BECOME A BLANKET REFUSER.</strong> A
+cheap default PASSES; a genuinely registered subscription exception
+PASSES; a live opt-in PASSES. A gate that refused every alias would
+replace a cost hole with a deadlock (§11.4.201(1)). It reports
+PROVEN-EXPENSIVE, UNCLASSIFIED, REGISTERED and OPT-IN-PERMITTED
+separately, carries positive and negative control needles before any
+clean conclusion (§11.4.201(6)(7), §11.4.273), returns BLIND (2) when
+its own classifier cannot be proven to see both classes, and returns
+SKIP (3) — never PASS — when no alias file exists at all.</p>
+<p><strong>(F) ANTI-BLUFF.</strong> Four-layer coverage: this anchor
+(layer 1) + the pre-build gate <code>CM-PAYG-DEFAULT-CHEAP-TIER</code>
+(layer 2) + the live host census (layer 3, re-run on every constitution
+pull) + the paired §1.1 mutation test
+<code>cm_payg_default_cheap_tier_mutation_test.sh</code> (layer 4),
+which builds its own temporary provider dir and proves 28 discriminating
+cases including
+<code>true</code>/<code>yes</code>/<code>on</code>/<code>0</code>/<code>01</code>/<code>1</code>
+all DENY, fable FAILs even WITH the flag, an unset model FAILs, a
+zero-alias fleet SKIPs, and a broken classifier goes BLIND. Removing the
+flag check, accepting <code>true</code>, or letting fable through MUST
+turn a case red — verified RED before the fix existed.</p>
+<p><strong>(G) APPLICATION IS THE OPERATOR’S ACT.</strong> This anchor
+and its gate change no host configuration. The exact remediation
+commands for each violating alias are produced by the gate itself and
+applied by the operator; a worktree never edits the live provider
+records (§11.4.10, §11.4.287 — and note that the provider records are
+read-only to this rule, which never reads a key VALUE).</p>
+<p>Composes §1.1 / §11.4.6 / §11.4.10 / §11.4.17 / §11.4.28 / §11.4.35 /
+§11.4.196 / §11.4.201 / §11.4.209 / §11.4.227 / §11.4.231 / §11.4.287 /
+§11.4.291 / §11.4.273 / §11.4.289.</p>
+<p>Classification: universal (§11.4.17) — no provider, account, model or
+host literal is normative; the providers directory and the allowlist
+path are consumer DATA (§11.4.35). The default-deny rule itself is not
+configurable.</p>
+<p><strong>Canonical authority:</strong> constitution submodule <a
+href="Constitution.md"><code>Constitution.md</code></a> §11.4.301.</p>
+<p><strong>Propagation gate
+<code>CM-COVENANT-114-301-PROPAGATION</code></strong> (literal
+<code>11.4.301</code> as a block-start, exactly-once per governance
+file, lockstep across carriers) + <strong>implemented mechanism gate
+<code>CM-PAYG-DEFAULT-CHEAP-TIER</code></strong>
+(<code>scripts/gates/cm_payg_default_cheap_tier.sh</code>) + paired §1.1
+mutation test
+(<code>scripts/gates/cm_payg_default_cheap_tier_mutation_test.sh</code>,
+28/28 GREEN). Guide:
+<code>docs/scripts/cm_payg_default_cheap_tier.md</code>.</p>
+<p><strong>Non-compliance is a release blocker. No escape hatch — no
+<code>--allow-expensive-default</code>,
+<code>--flag-truthy-counts</code>, <code>--fable-exception</code>,
+<code>--skip-payg-gate</code>,
+<code>--unclassified-counts-as-cheap</code>,
+<code>--silent-tier-upgrade</code> flag exists.</strong></p>
 </body>
 </html>

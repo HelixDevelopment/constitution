@@ -218,6 +218,16 @@ def extract_anchors(source_text: str, known_ids: "set[str] | None" = None) -> li
     opened_ids: set[str] = set()
 
     def _close(end_line: int) -> None:
+        # Narrowing guard, not a new failure mode (CON-707, disclosed micro-fix):
+        # `current` is `dict | None` (declared line 137) because it starts closed,
+        # and the type checker cannot see that this closure is only ever called
+        # with an anchor open. The invariant is already true for every input the
+        # scan accepted before this line existed — without it the same state raised
+        # `TypeError: 'NoneType' object does not support item assignment` one line
+        # later — so behaviour is unchanged; the assert only states it. Proven
+        # unchanged by regenerating: `constitution_generate.py check` -> "no drift"
+        # and `generate_split.py --check` -> "reproducible" over all 313 anchors.
+        assert current is not None
         current["end_line"] = end_line
         current["body"] = "\n".join(lines[current["start_line"] - 1:end_line])
         anchors.append(current)
@@ -337,7 +347,8 @@ ID_RANGE_GROUPS = [
                                    (154, 155), (174, 174),  # 174 added — T006/T007 283-corpus widening (see report)
                                    (225, 225), (254, 254), (263, 263),
                                    (287, 287),  # 287 added 2026-10-24 — destructive-path safeguard; sibling of 263 (signal-safety) in this group
-                                   (291, 291)]),  # 291 added 2026-10-28 — capacity-aware decision-model placement; sibling of 225 (quota throttling) and §12.6/§12.12
+                                   (291, 291),  # 291 added 2026-10-28 — capacity-aware decision-model placement; sibling of 225 (quota throttling) and §12.6/§12.12
+                                   (301, 301)]),  # 301 added 2026-12-05 — §11.4.301 cost-tier default-deny (a pay-as-you-go provider alias defaults to the cheap model tier, an expensive tier needs an explicit opt-in): the MONEY axis of the same consumption-discipline family as 225 (quota telemetry) and 291 (capacity placement), not a memory rule. Measured before adding: no other group's range and no EXPLICIT_ID_GROUPS key claimed this tail, so no collision is introduced. Its add was the single reason `constitution_generate.py` refused with `FATAL: anchor '11.4.301' matches no group rule` (exit 6) and left constitution_index.yaml + progressive/catalog.json stale against Constitution.md — the state CON-707 was filed against.
     # NOTE (fix round 1): the ORIGINAL (176, 192) single contiguous tuple
     # here silently swallowed several tails that genuinely belong to OTHER
     # groups (177 governance-and-constitution-meta, 179-181/188 git-and-
@@ -440,7 +451,7 @@ def assign_group(anchor_id: str) -> str:
         try:
             tail = int(parts[2])
         except ValueError:
-            raise UnclassifiedAnchorError(anchor_id)
+            raise UnclassifiedAnchorError(anchor_id) from None
         for group_name, ranges in ID_RANGE_GROUPS:
             for lo, hi in ranges:
                 if lo <= tail <= hi:

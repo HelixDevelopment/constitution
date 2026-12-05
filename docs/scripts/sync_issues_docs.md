@@ -1,7 +1,7 @@
 # testing / sync_issues_docs.sh
 
-**Revision:** 11
-**Last modified:** 2026-12-04T14:04:20Z
+**Revision:** 12
+**Last modified:** 2026-12-05T19:30:35Z
 
 ## Overview
 
@@ -13,13 +13,24 @@ existed (a `sync_issues_docs.sh` was expected but absent), which is how the
 committed summaries drifted 581/12 against a database holding 569/24
 open/closed items.
 
-Three stages, in this exact order; any stage failure stops the run:
+Four stages, in this exact order; any stage failure stops the run:
 
 | Stage | Command | Writes |
-|---|---|---|
+| --- | --- | --- |
+| 0. badges | `scripts/testing/update_readme_badges.sh` then `--check` | `README.md`'s badge row |
 | 1. trackers | `workable-items sync db-to-md` | `docs/Issues.md`, `docs/Fixed.md` |
 | 2. summaries | `scripts/testing/generate_summaries.sh` | `docs/Issues_Summary.md`, `docs/Fixed_Summary.md` |
 | 3. formats | `workable-items export --formats` (**gated**) | `.html` / `.pdf` / `.docx` siblings |
+
+Stage 0 exists because the badge row is *derived* and nothing forced it to stay
+derived. Measured 2026-12-05 (CON-707): every derived badge in `README.md` was
+green — including `readiness: ready` — while `scripts/badges/compute_badges.sh`
+computed five of them otherwise, because the source digests in
+`constitution_index.yaml` and `progressive/catalog.json` had gone stale. Stage 0
+refreshes the row from the computer and then **proves the refresh converged**;
+under `--check` it verifies without writing. It runs before stage 3 so the
+exported README twins carry the same row. A tree without `scripts/badges/`
+reports `SKIPPED`, never a silent pass.
 
 Stage 3 never fakes an export. It resolves the one formats-export switch
 (`scripts/formats_export_lib.sh`) and probes for `pandoc` / `weasyprint`; when
@@ -56,9 +67,11 @@ Exit codes: `0` success (including an honest formats skip) · `1` stale
 (`--check` only: a summary OR an HTML/PDF sibling) · `2` usage / missing binary ·
 `3` stage 1 failed · `4` stage 2 failed · `5` missing input · `6` stage 3 failed ·
 `7` formats UNVERIFIED (`--check` only: the switch is OFF or the exporter's
-toolchain is absent, so the `.html`/`.pdf` legs were NOT verified — deliberately
+ toolchain is absent, so the `.html`/`.pdf` legs were NOT verified — deliberately
 not `0`, because a run that could not verify must not inherit the compliance the
-skipped stage implied).
+skipped stage implied) · `8` badge stage failed (stage 0 could not bring
+`README.md`'s badge row into agreement with `compute_badges.sh`, or `--check`
+found it stale).
 
 ## Edge cases
 
