@@ -78,7 +78,7 @@ def parse_mutation_file(path, type_root):
                 proves_fail = True
                 break
         matm = _RE_ATM.search(what)
-        atm_id = "ATM-%s" % matm.group(1) if matm else None
+        atm_id = f"ATM-{matm.group(1)}" if matm else None
         gate_desc = gate_hdr_desc.get(gate_id, "")
 
         steps = [{
@@ -100,9 +100,9 @@ def parse_mutation_file(path, type_root):
             derivation_gaps.append("expect_prebuild_fail-not-found-in-window")
 
         rec = {
-            "id": "%s-mutation" % gate_id,
-            "name": "%s mutation — %s" % (gate_id, what) if what
-                    else "%s mutation" % gate_id,
+            "id": f"{gate_id}-mutation",
+            "name": f"{gate_id} mutation — {what}" if what
+                    else f"{gate_id} mutation",
             "type": type_root,                  # "meta-test-mutation"
             "subtypes": ["paired_mutation"],
             "description": what,

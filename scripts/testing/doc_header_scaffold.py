@@ -225,10 +225,10 @@ EXEMPT_PATH_FORBIDDEN_CHARS = set("*?[]{}\\")
 EXEMPT_JUSTIFICATION_MIN = 20
 
 
-REV_BOLD = re.compile(r"^\s*\*\*Revision:\*\*\s*(\d+)\s*$", re.M)
-LM_BOLD = re.compile(r"^\s*\*\*Last modified:\*\*\s*(.+?)\s*$", re.M)
-REV_TABLE = re.compile(r"^\|\s*Revision\s*\|\s*(\d+)\s*\|", re.M)
-LM_TABLE = re.compile(r"^\|\s*(?:Last modified|Last updated|Written)\s*\|\s*([^|]+?)\s*\|", re.M)
+REV_BOLD = re.compile(r"^\s*\*\*Revision:\*\*\s*(\d+)\s*$", re.MULTILINE)
+LM_BOLD = re.compile(r"^\s*\*\*Last modified:\*\*\s*(.+?)\s*$", re.MULTILINE)
+REV_TABLE = re.compile(r"^\|\s*Revision\s*\|\s*(\d+)\s*\|", re.MULTILINE)
+LM_TABLE = re.compile(r"^\|\s*(?:Last modified|Last updated|Written)\s*\|\s*([^|]+?)\s*\|", re.MULTILINE)
 
 H1 = re.compile(r"^#\s+\S")
 ISO_Z = re.compile(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$")
@@ -309,7 +309,7 @@ def load_exemptions(path):
 
 
 class Doc:
-    __slots__ = ("path", "rel", "text", "state", "detail")
+    __slots__ = ("detail", "path", "rel", "state", "text")
 
     def __init__(self, path, rel, text):
         self.path = path
@@ -468,7 +468,7 @@ def main(argv):
                 if line.startswith("#!"):
                     continue
                 sys.stdout.write(line[2:] if line.startswith("# ") else
-                                 (line[1:] if line.startswith("#") else line))
+                                 (line.removeprefix("#")))
         return 0
 
     apply_mode = args.apply and not args.check

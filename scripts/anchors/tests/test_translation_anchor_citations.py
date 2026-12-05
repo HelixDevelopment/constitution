@@ -17,8 +17,8 @@ sys.path.insert(0, HERE)
 from _paths import CANON  # noqa: E402
 
 CITE = re.compile(r"11\.4\.14[01](?!\d)")
-SENSE = re.compile(r"translat|helixtranslate|per-language|localiz", re.I)
-EXEMPT = re.compile(r"re-?mint|collision|redirect|resolved 2026-08-18|formerly", re.I)
+SENSE = re.compile(r"translat|helixtranslate|per-language|localiz", re.IGNORECASE)
+EXEMPT = re.compile(r"re-?mint|collision|redirect|resolved 2026-08-18|formerly", re.IGNORECASE)
 
 
 def stale_sentences(text):

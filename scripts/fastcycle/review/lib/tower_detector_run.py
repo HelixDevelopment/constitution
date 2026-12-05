@@ -308,7 +308,7 @@ def normalize_symbol(file_path, context):
     cross-language symbol-boundary detection isn't readily available"."""
     context = (context or "").strip()
     if not context:
-        return "FILE:{}".format(file_path)
+        return f"FILE:{file_path}"
     # shell: "name() {" / "function name() {" -- the trailing "{" is
     # REQUIRED (round 2 independent review NEW-5 fix, never optional):
     # an earlier revision made it optional ("\{?"), which meant a bare
@@ -322,26 +322,26 @@ def normalize_symbol(file_path, context):
     # real shell style is same-line "name() {", confirmed empirically).
     m = re.match(r"^(?:function\s+)?([A-Za-z_][\w]*)\s*\(\)\s*\{", context)
     if m:
-        return "{}::{}".format(file_path, m.group(1))
+        return f"{file_path}::{m.group(1)}"
     # python: "def name(" / "class Name"
     m = re.match(r"^def\s+([A-Za-z_][\w]*)\s*\(", context)
     if m:
-        return "{}::{}".format(file_path, m.group(1))
+        return f"{file_path}::{m.group(1)}"
     m = re.match(r"^class\s+([A-Za-z_][\w]*)", context)
     if m:
-        return "{}::{}".format(file_path, m.group(1))
+        return f"{file_path}::{m.group(1)}"
     # go: "func name(" / "func (recv Type) name("
     m = re.match(r"^func\s+(?:\([^)]*\)\s*)?([A-Za-z_][\w]*)\s*\(", context)
     if m:
-        return "{}::{}".format(file_path, m.group(1))
+        return f"{file_path}::{m.group(1)}"
     # rust: "fn name("
     m = re.match(r"^(?:pub\s+)?fn\s+([A-Za-z_][\w]*)\s*[<(]", context)
     if m:
-        return "{}::{}".format(file_path, m.group(1))
+        return f"{file_path}::{m.group(1)}"
     # javascript/typescript: "function name(" / "async function name("
     m = re.match(r"^(?:export\s+)?(?:async\s+)?function\s+([A-Za-z_][\w]*)\s*\(", context)
     if m:
-        return "{}::{}".format(file_path, m.group(1))
+        return f"{file_path}::{m.group(1)}"
     # NO GENERIC FALLBACK (R1-review-I2, round 1 independent review
     # finding, LIVE-REPRODUCED against this repo's own real T177/T048/
     # T085 history): a prior revision accepted "the first identifier-
@@ -366,7 +366,7 @@ def normalize_symbol(file_path, context):
     # fake per-line symbol -- never silently wrong, honestly coarse
     # instead (S11.4.6 / S11.4.201(7)(a): match STRUCTURE, never an
     # arbitrary token that merely LOOKS like an identifier).
-    return "FILE:{}".format(file_path)
+    return f"FILE:{file_path}"
 
 
 def parse_commit_subject(subject):
@@ -422,7 +422,7 @@ def item_token_regex(item_id):
     item", never "exactly commits whose subject spells the scope exactly
     that way")."""
     base = ROUND_SCOPE_RE.sub("", item_id)
-    return re.compile(r"\b{}\b".format(re.escape(base)))
+    return re.compile(rf"\b{re.escape(base)}\b")
 
 
 def parse_diff_hunks(diff_text):
@@ -463,7 +463,7 @@ def parse_diff_hunks(diff_text):
             continue
         if not in_hunk:
             continue
-        if line.startswith("+++") or line.startswith("---"):
+        if line.startswith(("+++", "---")):
             continue
         if line.startswith("+"):
             cur_added.append(line[1:])
@@ -661,7 +661,7 @@ def detect(repo, item=None, rev_range=None, path=None,
         tipping_commit = hits[min_branch_commits - 1]
         fired_at_round = tipping_commit["round"]
         if fired_at_round is None:
-            fired_at_round = "sequential-index-{}".format(min_branch_commits)
+            fired_at_round = f"sequential-index-{min_branch_commits}"
         file_path = symbol.split("::", 1)[0] if "::" in symbol else symbol[len("FILE:"):]
         findings.append(
             {
@@ -673,15 +673,13 @@ def detect(repo, item=None, rev_range=None, path=None,
                 "fired_at_round": fired_at_round,
                 "fired_at_commit": tipping_commit["sha"],
                 "recommendation": (
-                    "S11.4.250 heuristic-tower threshold reached on {}: "
-                    "{} successive branch-adding commits under this item "
-                    "touched this symbol. STOP adding a {}th patch -- "
+                    f"S11.4.250 heuristic-tower threshold reached on {symbol}: "
+                    f"{len(hits)} successive branch-adding commits under this item "
+                    f"touched this symbol. STOP adding a {len(hits) + 1}th patch -- "
                     "invoke superpowers:systematic-debugging / S11.4.102 "
                     "root-cause investigation on this symbol's real "
                     "underlying defect BEFORE writing another compensating "
-                    "branch.".format(
-                        symbol, len(hits), len(hits) + 1
-                    )
+                    "branch."
                 ),
             }
         )
@@ -741,15 +739,13 @@ def main(argv=None):
         "--min-branch-commits",
         type=int,
         default=DEFAULT_MIN_BRANCH_COMMITS,
-        help="flag threshold (default: {})".format(DEFAULT_MIN_BRANCH_COMMITS),
+        help=f"flag threshold (default: {DEFAULT_MIN_BRANCH_COMMITS})",
     )
     parser.add_argument(
         "--refractor-ratio",
         type=float,
         default=DEFAULT_REFRACTOR_RATIO,
-        help="deletion/addition ratio above which a hunk is treated as a refactor, not a compensating patch (default: {})".format(
-            DEFAULT_REFRACTOR_RATIO
-        ),
+        help=f"deletion/addition ratio above which a hunk is treated as a refactor, not a compensating patch (default: {DEFAULT_REFRACTOR_RATIO})",
     )
     parser.add_argument("--out", required=True, help="output report JSON path")
     args = parser.parse_args(argv)
@@ -772,7 +768,7 @@ def main(argv=None):
             refractor_ratio=args.refractor_ratio,
         )
     except GitError as exc:
-        sys.stderr.write("tower_detector_run.py: {}\n".format(exc))
+        sys.stderr.write(f"tower_detector_run.py: {exc}\n")
         return 3
 
     with open(args.out, "w", encoding="utf-8") as fh:

@@ -408,12 +408,12 @@ def require_as_of(as_of):
         print("reopen_rate: --as-of YYYY-MM-DD is required (no default to today)", file=sys.stderr)
         return False
     if not re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}", as_of):
-        print("reopen_rate: --as-of must be YYYY-MM-DD, got %r" % as_of, file=sys.stderr)
+        print(f"reopen_rate: --as-of must be YYYY-MM-DD, got {as_of!r}", file=sys.stderr)
         return False
     try:
         datetime.date.fromisoformat(as_of)
     except ValueError:
-        print("reopen_rate: --as-of is not a valid calendar date: %r" % as_of, file=sys.stderr)
+        print(f"reopen_rate: --as-of is not a valid calendar date: {as_of!r}", file=sys.stderr)
         return False
     return True
 
@@ -455,9 +455,9 @@ def run_determinism_check(argv, timeout_s=120):
             with open(out_i, encoding="utf-8") as fh:
                 runs.append(json.load(fh).get("body_hash"))
     if runs[0] is None or runs[0] != runs[1]:
-        print("reopen_rate: nondeterministic: run1=%s run2=%s" % (runs[0], runs[1]), file=sys.stderr)
+        print(f"reopen_rate: nondeterministic: run1={runs[0]} run2={runs[1]}", file=sys.stderr)
         return 1
-    print("reopen_rate: deterministic (body_hash=%s)" % runs[0])
+    print(f"reopen_rate: deterministic (body_hash={runs[0]})")
     return 0
 
 
@@ -470,7 +470,7 @@ def main(argv):
     if not require_as_of(args.as_of):
         return 2
     if args.window_days <= 0:
-        print("reopen_rate: --window-days must be a positive integer, got %r" % args.window_days,
+        print(f"reopen_rate: --window-days must be a positive integer, got {args.window_days!r}",
               file=sys.stderr)
         return 2
 
@@ -478,8 +478,7 @@ def main(argv):
         with open(args.tracker_export, encoding="utf-8") as fh:
             fx = json.load(fh)
     except (OSError, json.JSONDecodeError) as exc:
-        print("reopen_rate: --tracker-export %r unreadable or not valid JSON: %s"
-              % (args.tracker_export, exc), file=sys.stderr)
+        print(f"reopen_rate: --tracker-export {args.tracker_export!r} unreadable or not valid JSON: {exc}", file=sys.stderr)
         return 2
 
     window = compute_window(args.as_of, args.window_days)
@@ -495,7 +494,7 @@ def main(argv):
     if state == "NO_DATA_IN_WINDOW":
         body = {"as_of": args.as_of, "window": window, "state": "NO_DATA_IN_WINDOW"}
         write_report(args.out, body, run_meta)
-        print("reopen_rate: no data in window [%s, %s]" % (window["from"], window["to"]))
+        print("reopen_rate: no data in window [{}, {}]".format(window["from"], window["to"]))
         return 0
 
     body = {

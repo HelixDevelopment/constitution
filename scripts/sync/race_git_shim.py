@@ -107,7 +107,7 @@ def main(argv):
         mark_ = os.environ.get("SXR_MARK", "")
         when = "after" if mark_ and os.path.exists(mark_) else "before"
         fd = os.open(log, os.O_WRONLY | os.O_CREAT | os.O_APPEND, 0o600)
-        os.write(fd, ("%s\t%s\t%s\n" % (sub or "?", os.path.realpath(repo) if repo else "?", when)).encode())
+        os.write(fd, ("{}\t{}\t{}\n".format(sub or "?", os.path.realpath(repo) if repo else "?", when)).encode())
         os.close(fd)
     hang = os.environ.get("SXR_HANG_AFTER", "")
     if hang and sub and os.environ.get("SXR_MARK") and os.path.exists(os.environ["SXR_MARK"]):

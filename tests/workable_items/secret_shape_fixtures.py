@@ -406,7 +406,7 @@ V10 = "FA" + "KE" + "v4" + "lu3Zq9"      # the round-9 reviewer's value: 12 char
 
 def _pct(s, n):
     for i in range(n):
-        s = "".join("%%%02X" % ord(c) for c in s) if i == 0 else s.replace("%", "%25")
+        s = "".join(f"%{ord(c):02X}" for c in s) if i == 0 else s.replace("%", "%25")
     return s
 
 
@@ -854,27 +854,27 @@ def selfcheck():
     seen = set()
     for lab in labels:
         if lab in seen:
-            probs.append("label twice: %s" % lab)
+            probs.append(f"label twice: {lab}")
         seen.add(lab)
     hits = {}
     for r in FIXTURES:
         if len(r) != 4 or not isinstance(r[1], str) or not r[1]:
-            probs.append("row shape: %s" % r[0])
+            probs.append(f"row shape: {r[0]}")
             continue
         lab, _text, want, detail = r
         if want == "hit":
             hits[lab] = detail
             rules = EXPECT_RULES.get(lab)
             if not isinstance(rules, tuple) or not rules or not all(isinstance(x, str) and x for x in rules):
-                probs.append("hit row without a rule tuple in EXPECT_RULES: %s" % lab)
+                probs.append(f"hit row without a rule tuple in EXPECT_RULES: {lab}")
         elif want == "miss":
             if not isinstance(detail, str) or not detail:
-                probs.append("miss row without a reason: %s" % lab)
+                probs.append(f"miss row without a reason: {lab}")
         else:
-            probs.append("want not hit/miss: %s" % lab)
+            probs.append(f"want not hit/miss: {lab}")
     for lab in EXPECT_RULES:
         if lab not in hits:
-            probs.append("EXPECT_RULES names a label that is not a hit row: %s" % lab)
+            probs.append(f"EXPECT_RULES names a label that is not a hit row: {lab}")
     for name, lst, n in (("RV_POS", RV_POS, 51), ("RV_NEG", RV_NEG, 52), ("RV_BS", RV_BS, 6),
                          ("R9_POS", R9_POS, 50), ("R9_NEG", R9_NEG, 20),
                          ("R10_POS", R10_POS, 40), ("R10_NEG + R10_FP_KEPT", R10_NEG + R10_FP_KEPT, 25)):

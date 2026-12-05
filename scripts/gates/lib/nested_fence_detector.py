@@ -154,7 +154,7 @@ def main(argv):
         report[path] = findings
         total += len(findings)
         for f in findings:
-            print("%s:%s: %s %s" % (path, f['line'], f['sig'], f))
+            print("{}:{}: {} {}".format(path, f['line'], f['sig'], f))
     print(json.dumps({
         'files': len(report),
         'total_findings': total,

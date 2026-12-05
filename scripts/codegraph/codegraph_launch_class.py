@@ -283,7 +283,7 @@ def _classify_file(path, ctx, as_shell=False, interpreter=None):
         # A launch target that is not on disk (yet) is judged by its name: an entry that names codegraph.js still launches the stock
         # codegraph the moment the file appears, so "absent" is not "safe". Any other absent target is not codegraph.
         if os.path.basename(path) in STOCK_NAMES:
-            return _stock("names %s (target file not present)" % os.path.basename(path))
+            return _stock(f"names {os.path.basename(path)} (target file not present)")
         return OTHER
     if not stat.S_ISREG(st.st_mode):
         return OTHER
@@ -292,11 +292,11 @@ def _classify_file(path, ctx, as_shell=False, interpreter=None):
     ctx["seen"].add(real)
     rb = os.path.basename(real)
     if rb in STOCK_NAMES:
-        return _stock("resolves to %s" % rb)
+        return _stock(f"resolves to {rb}")
     if _in_stock_package(real):
-        return _stock("inside the %s package" % STOCK_PKG)
+        return _stock(f"inside the {STOCK_PKG} package")
     if rb == WRAPPER_NAME and os.path.isfile(os.path.join(os.path.dirname(real), WRAPPER_SIBLING)):
-        return ("wrapper", "sanctioned %s" % WRAPPER_NAME)
+        return ("wrapper", f"sanctioned {WRAPPER_NAME}")
     if interpreter is not None or st.st_size > MAX_FILE:
         return OTHER
     try:
@@ -307,7 +307,7 @@ def _classify_file(path, ctx, as_shell=False, interpreter=None):
     if as_shell or _shebang_interp(data) in SHELLS:
         kind, detail = _scan_shell_text(data.decode("utf-8", "replace"), ctx)
         if kind == "stock":
-            return _stock("shim script %s -> %s" % (rb, detail))
+            return _stock(f"shim script {rb} -> {detail}")
         return (kind, detail)
     return OTHER
 
@@ -356,7 +356,7 @@ def _classify_npx(args, ctx):
             if i + 1 < len(args):
                 kind, detail = _scan_shell_text(args[i + 1], ctx)
                 if kind == "stock":
-                    return (kind, "npx -c string: %s" % detail)
+                    return (kind, f"npx -c string: {detail}")
             i += 2
             continue
         if not only_pos and a in NPX_VALUE_OPTS:
@@ -369,7 +369,7 @@ def _classify_npx(args, ctx):
         break
     for spec in pkgs:
         if _pkg_name(spec) in (STOCK_PKG, "codegraph"):
-            return _stock("npx package %s" % STOCK_PKG)
+            return _stock(f"npx package {STOCK_PKG}")
     return OTHER
 
 
@@ -387,7 +387,7 @@ def _classify_argv(argv, ctx):
     base = os.path.basename(word)
     args = argv[1:]
     if base in STOCK_NAMES:
-        return _stock("command word %r" % base)
+        return _stock(f"command word {base!r}")
     if base in SHELLS:
         i = 0
         while i < len(args):
@@ -398,7 +398,7 @@ def _classify_argv(argv, ctx):
             if _SHELL_FLAGS.match(a):
                 if "c" in a[1:] and i + 1 < len(args):
                     kind, detail = _scan_shell_text(args[i + 1], sub)
-                    return (kind, "%s -c string: %s" % (base, detail) if detail else detail)
+                    return (kind, f"{base} -c string: {detail}" if detail else detail)
                 i += 1
                 continue
             if a.startswith("-"):
@@ -430,7 +430,7 @@ def _classify_argv(argv, ctx):
             path = _resolve_path(args[i], ctx["base_dir"])
             if path:
                 kind, detail = _classify_file(path, sub, interpreter=base)
-                return (kind, "%s script: %s" % (base, detail) if detail else detail)
+                return (kind, f"{base} script: {detail}" if detail else detail)
         return OTHER
     path = _resolve_path(word, ctx["base_dir"])
     return _classify_file(path, sub) if path else OTHER
@@ -468,7 +468,7 @@ def main(argv):
         sys.stderr.write("usage: codegraph_launch_class.py [--base-dir DIR] -- COMMAND [ARG...]\n")
         return 2
     kind, detail = classify(argv[0], argv[1:], base_dir)
-    sys.stdout.write("%s\t%s\n" % (kind, detail))
+    sys.stdout.write(f"{kind}\t{detail}\n")
     return 0
 
 

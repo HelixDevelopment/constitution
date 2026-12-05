@@ -121,7 +121,7 @@ EXTRA_POS = [
     ("e11-bindpw-ldaprc", "BINDPW " + V),
     ("e12-rootpw", "rootpw " + V),
     ("e13-catalan-upper", "CONTRASENYA=" + V),
-    ("e14-hex-upper", ("".join("%02X" % ord(c) for c in PW + "=" + V))),
+    ("e14-hex-upper", ("".join(f"{ord(c):02X}" for c in PW + "=" + V))),
     ("e15-named-escape-upper", "\\N{LATIN CAPITAL LETTER P}ASSWORD=" + V),
 ]
 

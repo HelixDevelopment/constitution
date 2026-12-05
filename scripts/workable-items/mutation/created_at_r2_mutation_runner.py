@@ -505,7 +505,7 @@ def main():
     wt = os.path.abspath(wt)
     mod = os.path.join(wt, "scripts", "workable-items")
     if not os.path.isfile(os.path.join(mod, R)):
-        print("BLIND: %s is not a worktree of the engine" % wt, file=sys.stderr)
+        print(f"BLIND: {wt} is not a worktree of the engine", file=sys.stderr)
         return 3
     sel = [m for m in MUTANTS if only is None or m[0] in only]
     if shard:
@@ -513,7 +513,7 @@ def main():
         sel = [m for k, m in enumerate(sel) if k % n == i]
     names = {m[0] for m in sel}
     if only and names != only:
-        print("BLIND: unknown mutant names: %s" % sorted(only - names), file=sys.stderr)
+        print(f"BLIND: unknown mutant names: {sorted(only - names)}", file=sys.stderr)
         return 3
 
     def gotest():
@@ -536,7 +536,7 @@ def main():
     need_sh = any(m[1].endswith(".sh") for m in sel)
     if need_go:
         rc, out = gotest()
-        print("CONTROL go (%s)" % mode, "PASS" if rc == 0 else "FAIL", flush=True)
+        print(f"CONTROL go ({mode})", "PASS" if rc == 0 else "FAIL", flush=True)
         if rc != 0:
             print("\n".join(l for l in out.splitlines() if "FAIL" in l)[:3000])
             return 3
@@ -583,8 +583,8 @@ def main():
             v = "CENSUS-ONLY"
         else:
             v = "KILLED"
-        eq = " [EQUIVALENT: %s]" % EQUIVALENT[name] if name in EQUIVALENT else ""
-        print("%s %s (%s)%s%s" % (v, name, intent, (" by " + ",".join(fails[:8])) if fails else "", eq), flush=True)
+        eq = f" [EQUIVALENT: {EQUIVALENT[name]}]" if name in EQUIVALENT else ""
+        print("{} {} ({}){}{}".format(v, name, intent, (" by " + ",".join(fails[:8])) if fails else "", eq), flush=True)
         if v == "BUILD-BROKEN":
             print(out[-1500:])
         res[name] = v

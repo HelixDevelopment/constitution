@@ -181,7 +181,7 @@ def main(argv):
             if (fault == "flock-error-root" and len(n) == 1) or (fault != "flock-error-root" and len(n) == 2):
                 if fault == "flock-held-repo":
                     raise BlockingIOError(errno.EWOULDBLOCK, "Resource temporarily unavailable")
-                raise OSError(errno.ENOLCK, "No locks available (inproc_driver: %s)" % fault)
+                raise OSError(errno.ENOLCK, f"No locks available (inproc_driver: {fault})")
             return real_flock(fd, how)
         eng.fcntl = Proxy(eng.fcntl, flock=flock)
 
@@ -274,7 +274,7 @@ def main(argv):
             if lockspawn and not lock_done and args_[0] == SUB_OF[lockspawn[2]]:
                 rel = lockspawn[1]
                 base = common_of(repo) if rel.startswith("common/") else gd
-                lk = os.path.join(base, rel[len("common/"):] if rel.startswith("common/") else rel)
+                lk = os.path.join(base, rel.removeprefix("common/"))
                 lock_done.append(lk)
                 os.makedirs(os.path.dirname(lk), exist_ok=True)
                 open(lk, "w").close()  # another git process holds this lock while the engine's write runs

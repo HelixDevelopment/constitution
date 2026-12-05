@@ -48,7 +48,7 @@ import time
 
 
 def _die(msg):
-    sys.stderr.write("codegraph_mcp_probe: %s\n" % msg)
+    sys.stderr.write(f"codegraph_mcp_probe: {msg}\n")
     sys.exit(2)
 
 
@@ -112,11 +112,11 @@ def proc_stat(pid):
 def main(argv):
     a = parse_args(argv)
     if not os.path.isdir(a.project):
-        _die("--project is not a directory: %s" % a.project)
+        _die(f"--project is not a directory: {a.project}")
     env = dict(os.environ)
     for kv in a.env:
         if "=" not in kv:
-            _die("--env expects K=V, got: %s" % kv)
+            _die(f"--env expects K=V, got: {kv}")
         k, v = kv.split("=", 1)
         env[k] = v
     if a.stderr_file:
@@ -130,7 +130,7 @@ def main(argv):
         proc = subprocess.Popen(cmd, cwd=a.project, env=env, stdin=subprocess.PIPE,
                                 stdout=subprocess.PIPE, stderr=err_fh, bufsize=0)
     except OSError as exc:
-        print(json.dumps({"init_ok": False, "error": "spawn failed: %s" % exc, "stderr_path": err_path}))
+        print(json.dumps({"init_ok": False, "error": f"spawn failed: {exc}", "stderr_path": err_path}))
         return 1
     state = {"buf": b""}
 

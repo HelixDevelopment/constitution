@@ -38,7 +38,7 @@ def main(argv):
     try:
         import helix_deps_manifest as hm
     except Exception as exc:
-        print("helix_deps_tsv: cannot import parser: %s" % exc, file=sys.stderr)
+        print(f"helix_deps_tsv: cannot import parser: {exc}", file=sys.stderr)
         return 3
     if hm.yaml is None:
         print("helix_deps_tsv: PyYAML unavailable", file=sys.stderr)
@@ -51,11 +51,11 @@ def main(argv):
             return 4
         text = raw.decode("utf-8")
     except Exception as exc:
-        print("helix_deps_tsv: unreadable: %s" % exc, file=sys.stderr)
+        print(f"helix_deps_tsv: unreadable: {exc}", file=sys.stderr)
         return 4
     doc, err = hm.load_manifest_text(text)
     if err:
-        print("helix_deps_tsv: %s" % err, file=sys.stderr)
+        print(f"helix_deps_tsv: {err}", file=sys.stderr)
         return 4
     if not isinstance(doc, dict):
         print("helix_deps_tsv: top level is not a mapping", file=sys.stderr)

@@ -134,7 +134,7 @@ def _match_close(s, i, opener, closer):
             if depth == 0:
                 return i
         i += 1
-    raise ShParseError("unterminated %s" % opener)
+    raise ShParseError(f"unterminated {opener}")
 
 
 def _skip_dq(s, i):
@@ -219,7 +219,7 @@ def lex(s):
             for delim, strip in heredocs:
                 while True:
                     if i >= n:
-                        raise ShParseError("unterminated here-document (delimiter %r)" % delim)
+                        raise ShParseError(f"unterminated here-document (delimiter {delim!r})")
                     j = s.find("\n", i)
                     line = s[i:] if j < 0 else s[i:j]
                     i = n if j < 0 else j + 1
@@ -346,7 +346,7 @@ def lex(s):
         i += 1
     flush()
     if heredocs:
-        raise ShParseError("unterminated here-document (delimiter %r)" % heredocs[0][0])
+        raise ShParseError(f"unterminated here-document (delimiter {heredocs[0][0]!r})")
     return toks
 
 
@@ -384,7 +384,7 @@ def _flat_text(node, acc=None):
     if isinstance(node, tuple) and node and node[0] == "lit" and len(node) == 3 and isinstance(node[1], str):
         acc.append(node[1])
     elif isinstance(node, tuple) and node and node[0] == "param" and len(node) == 3:
-        acc.append("${%s}" % node[1])
+        acc.append(f"${{{node[1]}}}")
     elif isinstance(node, (list, tuple)):
         for x in node:
             _flat_text(x, acc)
@@ -450,8 +450,8 @@ def _status_decides(items, j):
             continue
         txt = _flat_text(later)
         for n in names:
-            if re.search(r"\$\{%s(?![A-Za-z0-9_])" % re.escape(n), txt) or \
-                    re.search(r"(?<![A-Za-z0-9_${])%s(?![A-Za-z0-9_])" % re.escape(n), txt):
+            if re.search(rf"\$\{{{re.escape(n)}(?![A-Za-z0-9_])", txt) or \
+                    re.search(rf"(?<![A-Za-z0-9_${{]){re.escape(n)}(?![A-Za-z0-9_])", txt):
                 return True
     return False
 
@@ -488,7 +488,7 @@ class P:
         self.skip_nl()
         tok = self.peek()
         if not self.word_is(tok, *vals):
-            raise ShParseError("expected %s, got %r" % ("/".join(vals), tok))
+            raise ShParseError("expected {}, got {!r}".format("/".join(vals), tok))
         self.i += 1
 
     def parse_list(self, stops):
@@ -498,14 +498,14 @@ class P:
             tok = self.peek()
             if tok is None:
                 if stops:
-                    raise ShParseError("unexpected end of script (wanted %s)" % "/".join(sorted(stops)))
+                    raise ShParseError("unexpected end of script (wanted {})".format("/".join(sorted(stops))))
                 return items
             if tok[0] == "W" and self.word_is(tok, *stops):
                 return items
             if tok[0] == "OP" and tok[1] in stops:
                 return items
             if tok[0] == "OP" and tok[1] in (")", ";;", ";&") and tok[1] not in stops:
-                raise ShParseError("unexpected %r" % tok[1])
+                raise ShParseError(f"unexpected {tok[1]!r}")
             items.append(self.parse_andor(stops))
             tok = self.peek()
             if tok is not None and tok[0] == "OP" and tok[1] in (";", "\n", "&"):
@@ -693,7 +693,7 @@ class P:
                 procs.append(t[1])
             self.i += 1
         if not words and not arrs and not procs:
-            raise ShParseError("empty command near %r" % (self.peek(),))
+            raise ShParseError(f"empty command near {self.peek()!r}")
         return ("simple", words, arrs, procs)
 
 
@@ -766,7 +766,7 @@ class Model:
             return [str(len(self.pos) - 1)]
         if expr in ("?", "$", "!", "-"):
             return [None]
-        m = re.match(r"^([A-Za-z_][A-Za-z0-9_]*|[1-9])(:?[-=+?])(.*)$", expr, re.S)
+        m = re.match(r"^([A-Za-z_][A-Za-z0-9_]*|[1-9])(:?[-=+?])(.*)$", expr, re.DOTALL)
         if m:
             nm, op, rest = m.groups()
             base = self.param(nm)
@@ -802,7 +802,7 @@ class Model:
             el = self.arrays.get(m.group(1), [])
             k = int(m.group(2))
             return [el[k][0]] if k < len(el) else [""]
-        m = re.match(r"^([A-Za-z_][A-Za-z0-9_]*)([%#]{1,2})(.*)$", expr, re.S)
+        m = re.match(r"^([A-Za-z_][A-Za-z0-9_]*)([%#]{1,2})(.*)$", expr, re.DOTALL)
         if m:
             nm, op, pat = m.groups()
             res = []
@@ -1365,7 +1365,7 @@ class Model:
                 if hit == "unknown":
                     self.soft(self.run_list, body, False)
             return None
-        raise ShParseError("unknown node %r" % k)
+        raise ShParseError(f"unknown node {k!r}")
 
     def interpret_file(self, rel, definite):
         with open(os.path.join(self.root, rel), errors="replace") as fh:  # io: not-gov (a python test's source, parsed)
@@ -1448,17 +1448,17 @@ RETEST_RESULTS = (("PASS-FULL", 0, "retest"), ("FAIL", 1, "fail"), ("MANIFEST-MI
 EXECUTED = ("PASS", "FAIL", "SKIP", "TIMEOUT", "ERROR")
 BAD = ("FAIL", "TIMEOUT", "ERROR")
 RANK = {"PASS": 0, "SKIP": 1, "FAIL": 2, "TIMEOUT": 2, "ERROR": 2}
-HEAVY_NAME = re.compile(r"(mutation|mutant|mutate|chaos|stress|perf|meta_test|smoke)", re.I)
+HEAVY_NAME = re.compile(r"(mutation|mutant|mutate|chaos|stress|perf|meta_test|smoke)", re.IGNORECASE)
 SH_PATTERNS = (re.compile(r"^test_.*\.sh$"), re.compile(r"^.*_test\.sh$"),
                re.compile(r"^.*selftest.*\.sh$"), re.compile(r"^run_all\.sh$"))
 PY_PATTERNS = (re.compile(r"^test_.*\.py$"), re.compile(r"^.*_test\.py$"))
 GO_PATTERN = re.compile(r"^.*_test\.go$")
 JS_PATTERNS = (re.compile(r"^test_.*\.(js|mjs|cjs)$"), re.compile(r"^.*[._]test\.(js|mjs|cjs)$"),
                re.compile(r"^.*\.spec\.(js|mjs|cjs)$"))
-JS_EXT = re.compile(r"\.(js|mjs|cjs)$", re.I)
-BATS_EXT = re.compile(r"\.bats$", re.I)
-SCRIPT_EXT = re.compile(r"\.(sh|bash|py)$", re.I)
-TEST_KEYWORD = re.compile(r"(test|mutant|mutation|smoke|selftest)", re.I)
+JS_EXT = re.compile(r"\.(js|mjs|cjs)$", re.IGNORECASE)
+BATS_EXT = re.compile(r"\.bats$", re.IGNORECASE)
+SCRIPT_EXT = re.compile(r"\.(sh|bash|py)$", re.IGNORECASE)
+TEST_KEYWORD = re.compile(r"(test|mutant|mutation|smoke|selftest)", re.IGNORECASE)
 TEST_DIRS = ("tests", "test")
 KINDS = ("sh", "py", "go", "runall", "js", "bats")
 CLASSES = ("entry", "member", "fixture", "excluded")
@@ -1518,7 +1518,7 @@ CHAR_NAMES = {"\n": "LF", "\r": "CR", "\x0b": "VT", "\x0c": "FF", "\x00": "NUL",
 
 def char_name(c):
     """`U+0085 (NEL)`: how a refused character is named in a message."""
-    return "U+%04X%s" % (ord(c), " (%s)" % CHAR_NAMES[c] if c in CHAR_NAMES else "")
+    return "U+{:04X}{}".format(ord(c), f" ({CHAR_NAMES[c]})" if c in CHAR_NAMES else "")
 
 
 def esc_out(s):
@@ -1528,7 +1528,7 @@ def esc_out(s):
     (the manifest printed to stdout is TAB separated, and a TAB ends no line)."""
     def one(mm):
         c = mm.group(0)
-        return {"\n": "\\n", "\r": "\\r"}.get(c) or ("\\x%02x" % ord(c) if ord(c) < 0x100 else "\\u%04x" % ord(c))
+        return {"\n": "\\n", "\r": "\\r"}.get(c) or (f"\\x{ord(c):02x}" if ord(c) < 0x100 else f"\\u{ord(c):04x}")
     # review r4 K3: the round trip first. Surrogates that together hold the bytes of a valid UTF-8 sequence decode
     # back to that character (\udcc2\udc85 is NEL), so the line-breaker substitution must see the decoded text.
     try:
@@ -1565,8 +1565,7 @@ def gov_lines(path):
         text = fh.read().decode("utf-8", "replace")
     res = []
     for n, line in enumerate(text.split("\n"), 1):
-        if line.endswith("\r"):
-            line = line[:-1]
+        line = line.removesuffix("\r")
         mm = LINE_BREAKERS.search(line)
         if mm:
             raise GovLineError(path, n, mm.group(0))
@@ -1583,7 +1582,7 @@ def shown(path):
 def git(root, *args, binary=False, check=True):
     p = subprocess.run(["git", "-C", root] + list(args), stdout=subprocess.PIPE, stderr=subprocess.PIPE)
     if check and p.returncode != 0:
-        raise Fatal(2, "git %s failed: %s" % (" ".join(args), p.stderr.decode(errors="replace").strip()))
+        raise Fatal(2, "git {} failed: {}".format(" ".join(args), p.stderr.decode(errors="replace").strip()))
     return p.stdout if binary else p.stdout.decode(errors="replace")
 
 
@@ -1649,12 +1648,12 @@ def census(root):
     """Return (scripts {rel: kind}, gofiles [rel], problems [str]). Fatal(2) when not a git work tree."""
     if subprocess.run(["git", "-C", root, "rev-parse", "--git-dir"], stdout=subprocess.DEVNULL,
                       stderr=subprocess.DEVNULL).returncode != 0:
-        raise Fatal(2, "census impossible: %s is not a git work tree" % root)
+        raise Fatal(2, f"census impossible: {root} is not a git work tree")
     subs = submodule_paths(root)
     raw = os.fsdecode(git(root, "ls-files", "-co", "--exclude-standard", "-z", binary=True))
     listed = sorted(set(x for x in raw.split("\0") if x))
     if not listed:
-        raise Fatal(3, "census instrument blind: git ls-files listed nothing under %s (positive control failed)" % root)
+        raise Fatal(3, f"census instrument blind: git ls-files listed nothing under {root} (positive control failed)")
     scripts, gofiles, probs = {}, [], []
     for f in listed:
         if any(f == s or f.startswith(s + "/") for s in subs):
@@ -1667,24 +1666,24 @@ def census(root):
             # a TAB splits a manifest column; a LINE_BREAKERS character (LF, CR, NEL, LS, ...) is refused by the one
             # governance reader (gov_lines) and could forge an output line (review r3 H3), so no table can hold it
             c = bad if isinstance(bad, str) else bad.group(0)
-            probs.append("census: file name with a newline, TAB or other control or line-separator character (%s) "
-                         "cannot be listed in the manifest: %r" % (char_name(c), f))
+            probs.append(f"census: file name with a newline, TAB or other control or line-separator character ({char_name(c)}) "
+                         f"cannot be listed in the manifest: {f!r}")
             continue
         if f != os.fsencode(f).decode("utf-8", "replace"):
             # not UTF-8 (os.fsdecode kept the bytes as surrogates): the manifest is UTF-8 text, so the name cannot be
             # written there; before CON-030 round 3 it was decoded to U+FFFD, not found on disk, and dropped silently
-            probs.append("census: file name that is not UTF-8 cannot be listed in the manifest: %s" % shown(f))
+            probs.append(f"census: file name that is not UTF-8 cannot be listed in the manifest: {shown(f)}")
             continue
         if f.startswith("#"):
             # a manifest line that starts with `#` is a comment, so such a row would be read as one and lost
             probs.append("census: file name that starts with '#' (the manifest comment marker) cannot be listed in "
-                         "the manifest: %r" % f)
+                         f"the manifest: {f!r}")
             continue
         if os.path.islink(p) and not os.path.exists(p):
             if "/fixtures/" in "/" + f:
                 scripts[f] = "sh"  # fixture data: listed, so it needs a declared fixture row; never run
             else:
-                probs.append("census: dangling symlink: %s" % f)
+                probs.append(f"census: dangling symlink: {f}")
             continue
         if not os.path.isfile(p):
             continue  # deleted in the work tree, or a gitlink
@@ -1735,8 +1734,7 @@ def census_needle(scratch):
         want_s = sorted(f for f, v in NEEDLE.items() if v == 1)
         want_g = sorted(f for f, v in NEEDLE.items() if v == 2)
         if sorted(scripts) != want_s or sorted(gofiles) != want_g or probs:
-            raise Fatal(3, "census instrument blind: needle fixture gave scripts=%s go=%s problems=%s, want scripts=%s go=%s"
-                        % (sorted(scripts), gofiles, probs, want_s, want_g))
+            raise Fatal(3, f"census instrument blind: needle fixture gave scripts={sorted(scripts)} go={gofiles} problems={probs}, want scripts={want_s} go={want_g}")
         os.symlink("nowhere", os.path.join(d, "tests", "test_dangle.sh"))
         _s, _g, probs = census(d)
         if not any("tests/test_dangle.sh" in p for p in probs):
@@ -1754,7 +1752,7 @@ def rm_tree(path, scratch):
     real = os.path.realpath(path)
     sreal = os.path.realpath(scratch)
     if not real.startswith(sreal + os.sep) or not os.path.basename(real).startswith("fsr_"):
-        raise Fatal(2, "refusing to delete %s: not a runner-made directory under %s" % (path, scratch))
+        raise Fatal(2, f"refusing to delete {path}: not a runner-made directory under {scratch}")
     env = {"PATH": os.environ.get("PATH", "/usr/bin:/bin"), "TMPDIR": sreal, "SAFE_RM_ALLOWED_ROOTS": sreal,
            "HOME": os.environ.get("HOME", "/nonexistent")}
     p = subprocess.run(["bash", "-c", '. "$1" || exit 2; safe_rm_rf "$2"', "_", SAFE_RM, real], env=env,
@@ -1841,7 +1839,7 @@ def generate(root, existing):
             continue
         if not name_test(b) and not TEST_KEYWORD.search(b):
             if f in srcby:
-                rows[f] = [f, kind, "excluded", "-", "-", "-", "reason: helper: sourced by %s" % srcby[f]]
+                rows[f] = [f, kind, "excluded", "-", "-", "-", f"reason: helper: sourced by {srcby[f]}"]
             else:
                 rows[f] = [f, kind, "excluded", "-", "-", "-", "UNREVIEWED: helper-like file; write `reason: <why>` or reclassify"]
             continue
@@ -1864,7 +1862,7 @@ def generate(root, existing):
                     except ShParseError:
                         continue
         if cover != "-":
-            rows[f] = [f, kind, "member", tier, "-", cover, "auto: invoked by %s" % cover]
+            rows[f] = [f, kind, "member", tier, "-", cover, f"auto: invoked by {cover}"]
         elif kind == "py":
             rows[f] = [f, kind, "entry", tier, "python3", "-", "auto"]
         elif kind in ("js", "bats"):
@@ -1892,12 +1890,12 @@ def generate(root, existing):
 
 def read_manifest(path):
     if not os.path.isfile(path):
-        raise Fatal(3, "manifest missing: %s (generate with --generate-manifest --write)" % path)
+        raise Fatal(3, f"manifest missing: {path} (generate with --generate-manifest --write)")
     rows, seen = [], set()
     try:
         lines = gov_lines(path)
     except GovLineError as e:
-        raise Fatal(3, "manifest: %s" % e)
+        raise Fatal(3, f"manifest: {e}")
     for n, line in lines:
         if not line or line.startswith("#"):
             continue
@@ -1914,14 +1912,13 @@ def read_manifest(path):
 def census_line(rows):
     cls_counts = {}
     for r in rows:
-        k = "%s/%s" % (r[1], r[2])
+        k = f"{r[1]}/{r[2]}"
         cls_counts[k] = cls_counts.get(k, 0) + 1
     return "census: " + " ".join("%s=%d" % (k, cls_counts[k]) for k in sorted(cls_counts)) + " total=%d" % len(rows)
 
 
 def guide_block(rows):
-    return ("census (generated by `bash scripts/run_full_suite.sh --sync-guide`; do not edit by hand): %s"
-            % census_line(rows)[len("census: "):])
+    return ("census (generated by `bash scripts/run_full_suite.sh --sync-guide`; do not edit by hand): {}".format(census_line(rows)[len("census: "):]))
 
 
 # Default_Ignorable_Code_Point (Unicode DerivedCoreProperties.txt): the code points a renderer may show as nothing.
@@ -1973,15 +1970,14 @@ def guide_parse(root):
     ends = [n for n, l in lines if l == GUIDE_END]
     near = [n for n, l in lines if l not in (GUIDE_BEGIN, GUIDE_END) and marker_norm(l).startswith(GUIDE_MARK_NORM)]
     if near:
-        return lines, None, None, ("%s: line(s) %s start with a census marker but are not exactly one (white space, an "
-                                   "invisible or ignorable character, or text in or around it); a marker line must be exactly %s or %s, "
-                                   "and a marker quoted in prose must sit inside other text (for example in backticks)"
-                                   % (GUIDE_REL, near, GUIDE_BEGIN, GUIDE_END))
+        return lines, None, None, (f"{GUIDE_REL}: line(s) {near} start with a census marker but are not exactly one (white space, an "
+                                   f"invisible or ignorable character, or text in or around it); a marker line must be exactly {GUIDE_BEGIN} or {GUIDE_END}, "
+                                   "and a marker quoted in prose must sit inside other text (for example in backticks)")
     if not begins and not ends:
         return lines, None, None, None
     if len(begins) != 1 or len(ends) != 1 or ends[0] < begins[0]:
-        return lines, None, None, ("%s: the census block needs exactly one line %s and, after it, exactly one line %s "
-                                   "(begin line(s) %s, end line(s) %s)" % (GUIDE_REL, GUIDE_BEGIN, GUIDE_END, begins, ends))
+        return lines, None, None, (f"{GUIDE_REL}: the census block needs exactly one line {GUIDE_BEGIN} and, after it, exactly one line {GUIDE_END} "
+                                   f"(begin line(s) {begins}, end line(s) {ends})")
     return lines, begins[0], ends[0], None
 
 
@@ -2022,11 +2018,11 @@ def guide_check(root, rows, fix=False):
     if fix:
         gp = os.path.join(root, GUIDE_REL)
         if os.path.islink(gp):
-            return ("%s is a symbolic link; --sync-guide does not rewrite through a link (it would replace the link "
-                    "with a regular file); the block is stale" % GUIDE_REL)
+            return (f"{GUIDE_REL} is a symbolic link; --sync-guide does not rewrite through a link (it would replace the link "
+                    "with a regular file); the block is stale")
         replace_lines(gp, a, b, want)
         return None
-    return "%s: census block is stale (run --sync-guide)" % GUIDE_REL
+    return f"{GUIDE_REL}: census block is stale (run --sync-guide)"
 
 
 def verify(root, rows):
@@ -2039,96 +2035,94 @@ def verify(root, rows):
     for g in gofiles:
         m = go_module(root, g)
         if m is None:
-            probs.append("unclassifiable: %s has no go.mod ancestor" % g)
+            probs.append(f"unclassifiable: {g} has no go.mod ancestor")
         else:
             gomods.add(m)
     want = set(scripts) | gomods
     for f in sorted(want - set(by)):
-        probs.append("census file without manifest row: %s" % f)
+        probs.append(f"census file without manifest row: {f}")
     for f in sorted(set(by) - want):
-        probs.append("stale manifest row (no such test file / module): %s" % f)
+        probs.append(f"stale manifest row (no such test file / module): {f}")
     for path, kind, cls, tier, runner, cover, note in rows:
         o = note.startswith("override:")
         if kind not in KINDS or cls not in CLASSES or tier not in TIERS or runner not in RUNNERS:
-            probs.append("%s: value outside closed set (%s/%s/%s/%s)" % (path, kind, cls, tier, runner))
+            probs.append(f"{path}: value outside closed set ({kind}/{cls}/{tier}/{runner})")
             continue
         if path in scripts and kind != scripts[path]:
-            probs.append("%s: kind %s but the census says %s" % (path, kind, scripts[path]))
+            probs.append(f"{path}: kind {kind} but the census says {scripts[path]}")
         b = os.path.basename(path)
         if cls in ("fixture", "excluded"):
             if tier != "-" or runner != "-" or cover != "-":
-                probs.append("%s: %s rows take tier/runner/covered_by '-'" % (path, cls))
+                probs.append(f"{path}: {cls} rows take tier/runner/covered_by '-'")
             if cls == "fixture" and "/fixtures/" not in "/" + path and not o:
-                probs.append("%s: fixture outside a fixtures/ dir needs an override: note" % path)
+                probs.append(f"{path}: fixture outside a fixtures/ dir needs an override: note")
             if cls == "excluded":
                 m = re.match(r"^(?:override:\s*)?reason:\s*([a-z]+):\s*(\S.*)$", note)
                 if not m:
-                    probs.append("%s: excluded row needs a `reason: <category>: <why>` note (got %r)" % (path, note))
+                    probs.append(f"{path}: excluded row needs a `reason: <category>: <why>` note (got {note!r})")
                     continue
                 if m.group(1) not in EXCL_CATS:
-                    probs.append("%s: exclusion category %r is not one of %s" % (path, m.group(1), "|".join(EXCL_CATS)))
+                    probs.append("{}: exclusion category {!r} is not one of {}".format(path, m.group(1), "|".join(EXCL_CATS)))
                     continue
                 if (name_test(b) or GO_PATTERN.match(b)) and not o:
-                    probs.append("%s: test-named file excluded without an `override:` note" % path)
+                    probs.append(f"{path}: test-named file excluded without an `override:` note")
                 s = re.match(r"^sourced by (\S+)$", m.group(2)) if m.group(1) == "helper" else None
                 if m.group(1) == "helper" and not s:
-                    probs.append("%s: helper exclusion must read `reason: helper: sourced by <path>`" % path)
+                    probs.append(f"{path}: helper exclusion must read `reason: helper: sourced by <path>`")
                 if s:
                     src = s.group(1)
                     mm = ms.get(src) if os.path.isfile(os.path.join(root, src)) else ShParseError("no such file")
                     if isinstance(mm, ShParseError) or path not in mm.sourced:
-                        probs.append("%s: excluded as sourced by %s, but the shell model of %s does not source it"
-                                     % (path, src, src))
+                        probs.append(f"{path}: excluded as sourced by {src}, but the shell model of {src} does not source it")
             continue
         if tier == "-":
-            probs.append("%s: non-fixture row needs tier default|heavy" % path)
+            probs.append(f"{path}: non-fixture row needs tier default|heavy")
         if HEAVY_NAME.search(b) and tier != "heavy" and not o:
-            probs.append("%s: heavy-looking name but tier %s (use heavy, or an override: note)" % (path, tier))
+            probs.append(f"{path}: heavy-looking name but tier {tier} (use heavy, or an override: note)")
         if kind == "go":
             if not (cls == "entry" and runner == "go-test"):
-                probs.append("%s: go rows are entry/go-test" % path)
+                probs.append(f"{path}: go rows are entry/go-test")
         elif kind == "runall":
             if cls != "entry" or not runner.startswith("runall-"):
-                probs.append("%s: run_all rows are entry/runall-*" % path)
+                probs.append(f"{path}: run_all rows are entry/runall-*")
         elif cls == "entry":
             if runner not in KIND_RUNNERS.get(kind, ()) or cover != "-":
-                probs.append("%s: entry %s row has runner %s covered_by %s" % (path, kind, runner, cover))
+                probs.append(f"{path}: entry {kind} row has runner {runner} covered_by {cover}")
         if cls == "member":
             if runner != "-":
-                probs.append("%s: member rows take runner '-'" % path)
+                probs.append(f"{path}: member rows take runner '-'")
             c = by.get(cover)
             if c is None or c[2] not in ("entry", "member") or c[1] == "go":
-                probs.append("%s: covered_by %s is not an entry/member shell row" % (path, cover))
+                probs.append(f"{path}: covered_by {cover} is not an entry/member shell row")
                 continue
             try:
                 if path not in ms.inv(cover):
-                    probs.append("%s: covered_by %s does not run it (no invocation in its executable code)" % (path, cover))
+                    probs.append(f"{path}: covered_by {cover} does not run it (no invocation in its executable code)")
             except ShParseError as e:
-                probs.append("%s: covered_by %s cannot be modelled (%s); fail closed" % (path, cover, e))
+                probs.append(f"{path}: covered_by {cover} cannot be modelled ({e}); fail closed")
             if c[3] == "heavy" and tier != "heavy":
-                probs.append("%s: member of a heavy entry must be tier heavy" % path)
+                probs.append(f"{path}: member of a heavy entry must be tier heavy")
     for path, kind, cls, tier, runner, cover, note in rows:
         if kind != "runall" or cls != "entry":
             continue
         members = [r for r in rows if r[2] == "member" and r[5] == path]
         heavy = [r for r in members if r[3] == "heavy"]
         if runner == "runall-whole" and heavy:
-            probs.append("%s: runall-whole covers heavy members %s (use runall-quick or runall-members)"
-                         % (path, [os.path.basename(r[0]) for r in heavy]))
+            probs.append(f"{path}: runall-whole covers heavy members {[os.path.basename(r[0]) for r in heavy]} (use runall-quick or runall-members)")
         if runner == "runall-quick":
             if "--quick" not in read_text(root, path):
-                probs.append("%s: runall-quick but the script never mentions --quick" % path)
+                probs.append(f"{path}: runall-quick but the script never mentions --quick")
             try:
                 q = ms.inv(path, ["--quick"])
             except ShParseError as e:
-                probs.append("%s: cannot be modelled with --quick (%s); fail closed" % (path, e))
+                probs.append(f"{path}: cannot be modelled with --quick ({e}); fail closed")
                 continue
             for r in heavy:
                 if r[0] in q:
-                    probs.append("%s: heavy member %s is still run by %s --quick" % (path, r[0], path))
+                    probs.append(f"{path}: heavy member {r[0]} is still run by {path} --quick")
             for r in members:
                 if r[3] == "default" and r[0] not in q:
-                    probs.append("%s: default member %s is not run by %s --quick" % (path, r[0], path))
+                    probs.append(f"{path}: default member {r[0]} is not run by {path} --quick")
     g = guide_check(root, rows)
     if g:
         probs.append(g)
@@ -2140,11 +2134,11 @@ def excluded_rows(rows):
 
 
 def excl_set_hash(ex):
-    return hashlib.sha256("".join("%s\t%s\n" % (p_, n) for p_, n in ex).encode()).hexdigest()[:16]
+    return hashlib.sha256("".join(f"{p_}\t{n}\n" for p_, n in ex).encode()).hexdigest()[:16]
 
 
 def acc_chain(prev, ts, who, seth, rows):
-    return hashlib.sha256(("%s|%s|%s|%s|%s" % (prev, ts, who, seth, rows)).encode()).hexdigest()[:16]
+    return hashlib.sha256((f"{prev}|{ts}|{who}|{seth}|{rows}").encode()).hexdigest()[:16]
 
 
 ACC_RE = re.compile(r"^# accepted (\S+) accepted_by=(\S+)(?: \([^)]*\))? set=([0-9a-f]{16}) rows=(\d+)(?: chain=([0-9a-f]{16}))?$")
@@ -2157,17 +2151,17 @@ def acc_problems(acc):
     for line in acc:
         mm = ACC_RE.match(line)
         if not mm:
-            probs.append("malformed acceptance line: %r" % line[:120])
+            probs.append(f"malformed acceptance line: {line[:120]!r}")
             continue
         ts, who, seth, rows, ch = mm.groups()
         if ch is None:
             if chained:
-                probs.append("acceptance line without chain= after a chained line (edited by hand?): %r" % line[:120])
+                probs.append(f"acceptance line without chain= after a chained line (edited by hand?): {line[:120]!r}")
             prev = CHAIN0
             continue
         chained = True
         if ch != acc_chain(prev, ts, who, seth, rows):
-            probs.append("acceptance chain broken at %r (edited, reordered or deleted line?)" % line[:120])
+            probs.append(f"acceptance chain broken at {line[:120]!r} (edited, reordered or deleted line?)")
         prev = ch
     return probs
 
@@ -2180,9 +2174,9 @@ def last_acceptor(acc):
 def read_roster(root, path):
     """(set of operator ids, problem or None). The roster must exist, be tracked and equal HEAD (F6)."""
     if os.path.islink(path):
-        return set(), "operator roster %s is a symlink (its edits would leave no trace in git history)" % path
+        return set(), f"operator roster {path} is a symlink (its edits would leave no trace in git history)"
     if not os.path.isfile(path):
-        return set(), "no operator roster %s (one `id<TAB>who` line per operator, committed)" % path
+        return set(), f"no operator roster {path} (one `id<TAB>who` line per operator, committed)"
     rel = os.path.relpath(path, root)
     t = subprocess.run(["git", "-C", root, "ls-files", "--error-unmatch", "--", rel], stdout=subprocess.DEVNULL,
                        stderr=subprocess.DEVNULL)
@@ -2194,7 +2188,7 @@ def read_roster(root, path):
     except GovLineError as e:
         # review r3 H2: a NEL / LS / CR inside a committed `#` comment line hid an operator id that git shows as
         # part of the comment; such a roster names nobody (an acceptance by any id is refused, a run ends exit 11)
-        return set(), "operator roster %s" % e
+        return set(), f"operator roster {e}"
     for _n, line in lines:
         if not line.strip() or line.startswith("#"):
             continue
@@ -2202,7 +2196,7 @@ def read_roster(root, path):
         if WHO_RE.match(i):
             ids.add(i)
     if t.returncode != 0 or d.returncode != 0:
-        return ids, "operator roster %s is not committed (untracked or differs from HEAD)" % path
+        return ids, f"operator roster {path} is not committed (untracked or differs from HEAD)"
     return ids, None
 
 
@@ -2215,9 +2209,9 @@ def excl_unaccepted(root, lock_path, rows, roster_path):
     who = last_acceptor(lk[2]) if lk else None
     ids, prob = read_roster(root, roster_path)
     if prob:
-        return "excluded set last accepted by %r, but %s" % (who, prob)
+        return f"excluded set last accepted by {who!r}, but {prob}"
     if who not in ids:
-        return "excluded set last accepted by %r, who is not on the operator roster %s" % (who, roster_path)
+        return f"excluded set last accepted by {who!r}, who is not on the operator roster {roster_path}"
     return ""
 
 
@@ -2229,7 +2223,7 @@ def read_excl_lock(path):
     try:
         lines = gov_lines(path)
     except GovLineError as e:
-        raise Fatal(3, "excluded lock: %s" % e)
+        raise Fatal(3, f"excluded lock: {e}")
     for _n, line in lines:
         if line.startswith("# accepted "):
             acc.append(line)
@@ -2255,36 +2249,35 @@ def excl_check(lock_path, rows):
         return []
     body, last, acc = lk
     if os.path.islink(lock_path):
-        return ["%s is a symlink (its edits would leave no trace in git history); commit it as a regular file"
-                % lock_path]
+        return [f"{lock_path} is a symlink (its edits would leave no trace in git history); commit it as a regular file"]
     want = {p_: hashlib.sha256(n.encode()).hexdigest()[:16] for p_, n in ex}
-    probs = ["%s: %s" % (lock_path, x) for x in acc_problems(acc)]
+    probs = [f"{lock_path}: {x}" for x in acc_problems(acc)]
     if last is None or last != excl_set_hash(sorted((p_, h) for p_, h in body.items())):
-        probs.append("%s: body does not match its last `# accepted ... set=` line (edited by hand?)" % lock_path)
+        probs.append(f"{lock_path}: body does not match its last `# accepted ... set=` line (edited by hand?)")
     added = sorted(set(want) - set(body))
     removed = sorted(set(body) - set(want))
     changed = sorted(p_ for p_ in set(want) & set(body) if want[p_] != body[p_])
     if added or removed or changed:
-        probs.append("excluded set differs from the accepted lock %s (added %s, removed %s, note changed %s); review and "
-                     "run --verify-manifest --accept-excluded-change <reviewer>" % (lock_path, added, removed, changed))
+        probs.append(f"excluded set differs from the accepted lock {lock_path} (added {added}, removed {removed}, note changed {changed}); review and "
+                     "run --verify-manifest --accept-excluded-change <reviewer>")
     return probs
 
 
 def excl_accept(root, lock_path, rows, who, roster_path):
     ids, prob = read_roster(root, roster_path)
     if prob or who not in ids:
-        raise Fatal(3, "--accept-excluded-change %r refused: %s" % (
-            who, prob or "%r is not an operator id in %s" % (who, roster_path)))
+        raise Fatal(3, "--accept-excluded-change {!r} refused: {}".format(
+            who, prob or f"{who!r} is not an operator id in {roster_path}"))
     if os.path.islink(lock_path):
         # CON-235: fail closed; never replace a symlinked lock (dangling or not) or write through it.
-        raise Fatal(3, "--accept-excluded-change %r refused: %s is a symlink (its edits would leave no trace in git "
-                       "history); commit it as a regular file, then accept" % (who, lock_path))
+        raise Fatal(3, f"--accept-excluded-change {who!r} refused: {lock_path} is a symlink (its edits would leave no trace in git "
+                       "history); commit it as a regular file, then accept")
     ex = excluded_rows(rows)
     body = sorted((p_, hashlib.sha256(n.encode()).hexdigest()[:16]) for p_, n in ex)
     old = read_excl_lock(lock_path)
     acc = old[2] if old else []
     if acc_problems(acc):
-        raise Fatal(3, "--accept-excluded-change refused: the acceptance lines of %s are not intact" % lock_path)
+        raise Fatal(3, f"--accept-excluded-change refused: the acceptance lines of {lock_path} are not intact")
     prev = CHAIN0
     mm = ACC_RE.match(acc[-1]) if acc else None
     if mm and mm.group(5):
@@ -2294,14 +2287,11 @@ def excl_accept(root, lock_path, rows, who, roster_path):
                                                                        acc_chain(prev, ts, who, seth, len(body))))
     tmp = lock_path + ".tmp.%d" % os.getpid()
     with open(tmp, "w") as fh:  # io: write
-        fh.write("# %s -- reviewed set of excluded rows of the full-suite manifest (path TAB sha256-16 of the note).\n"
+        fh.write(f"# {EXCL_LOCK} -- reviewed set of excluded rows of the full-suite manifest (path TAB sha256-16 of the note).\n"
                  "# --verify-manifest refuses any difference; a reviewer accepts a change with\n"
-                 "# --verify-manifest --accept-excluded-change <reviewer>, which appends one `# accepted` line.\n"
-                 % EXCL_LOCK)
-        for line in acc:
-            fh.write(line + "\n")
-        for p_, h in body:
-            fh.write("%s\t%s\n" % (p_, h))
+                 "# --verify-manifest --accept-excluded-change <reviewer>, which appends one `# accepted` line.\n")
+        fh.writelines(line + "\n" for line in acc)
+        fh.writelines(f"{p_}\t{h}\n" for p_, h in body)
     os.replace(tmp, lock_path)
 
 
@@ -2372,43 +2362,42 @@ def topology(root):
     recorded commit is absent from their object store, and a failing `git submodule status` (fail closed)."""
     sup = subprocess.run(["git", "-C", root, "rev-parse", "--show-superproject-working-tree"], stdout=subprocess.PIPE,
                          stderr=subprocess.DEVNULL).stdout.decode(errors="replace").strip()
-    layout = "consumer (inside %s)" % sup if sup else "standalone"
+    layout = f"consumer (inside {sup})" if sup else "standalone"
     p = subprocess.run(["git", "-C", root, "submodule", "status", "--recursive"], stdout=subprocess.PIPE,
                        stderr=subprocess.PIPE)
     gaps, n, known, seen = [], 0, known_sub_paths(root), set()
     for path in sorted(x for x in known if "\n" in x):
         # git prints such a path across lines, so its own status cannot be read, and its fragments may each equal a
         # known path (review r2 G2, fixture nlD): a gap always, whatever the fragments parse as (fail closed)
-        gaps.append("submodule path contains a newline (git prints it across lines; its status cannot be read): %r"
-                    % (path,))
+        gaps.append(f"submodule path contains a newline (git prints it across lines; its status cannot be read): {path!r}")
     for line in status_lines(p.stdout):
         n += 1
         parsed = parse_sub_status(line, known)
         if parsed is None:
             gaps.append("unparseable git submodule status line (not <flag><sha> <one known submodule path>"
-                        "[ (<describe>)]): %r" % line)
+                        f"[ (<describe>)]): {line!r}")
             continue
         flag, sha, path = parsed
         if path in seen:
-            gaps.append("submodule %s is named by more than one status line" % shown(path))
+            gaps.append(f"submodule {shown(path)} is named by more than one status line")
             continue
         seen.add(path)
         if flag == "-":
-            gaps.append("uninitialised submodule: %s" % shown(path))
+            gaps.append(f"uninitialised submodule: {shown(path)}")
             continue
         if flag == "U":
-            gaps.append("submodule with merge conflicts: %s" % shown(path))
+            gaps.append(f"submodule with merge conflicts: {shown(path)}")
             continue
         if flag == "+":
-            gaps.append("drifted submodule: %s is checked out at %s, not the recorded commit" % (shown(path), sha[:12]))
+            gaps.append(f"drifted submodule: {shown(path)} is checked out at {sha[:12]}, not the recorded commit")
             continue
         if flag != " ":
-            gaps.append("submodule %s: unknown status flag %r" % (shown(path), flag))
+            gaps.append(f"submodule {shown(path)}: unknown status flag {flag!r}")
             continue
         q = subprocess.run(["git", "-C", os.path.join(root, path), "cat-file", "-e", sha + "^{commit}"],
                            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         if q.returncode != 0:
-            gaps.append("submodule %s: recorded commit %s is not in its object store" % (shown(path), sha[:12]))
+            gaps.append(f"submodule {shown(path)}: recorded commit {sha[:12]} is not in its object store")
     if p.returncode != 0:
         msg = p.stderr.decode(errors="replace").strip().splitlines()  # io: not-gov (git stderr)
         gaps.append("git submodule status failed (rc %d): %s" % (p.returncode, msg[-1] if msg else ""))
@@ -2446,7 +2435,7 @@ def tree_ident(root):
         dh = h.hexdigest()[:16]
     else:
         dh = "clean"
-    return "head=%s subs=%s dirty=%s" % (head_s[:12], subs, dh), dirty
+    return f"head={head_s[:12]} subs={subs} dirty={dh}", dirty
 
 
 def sub_paths(root):
@@ -2504,7 +2493,7 @@ def ident_label(field):
         return "root status"
     if field[0] == "gen":
         return "generated sets"
-    return "root HEAD" if field[1] is None else "submodule %r" % (field[1],)
+    return "root HEAD" if field[1] is None else f"submodule {field[1]!r}"
 
 
 # WIT-C02 (ownership wave 2 review r2, F5): the tracked generated command sets that installer and generator
@@ -2560,7 +2549,7 @@ def ident_diff(a, b):
     if [k for k, _v in fa] != [k for k, _v in fb]:
         return "the two identities list different fields (%d / %d)" % (len(fa), len(fb))
     show = lambda v: "?" if v is None else v[:12]
-    return ", ".join("%s %s -> %s" % (ident_label(k), show(va), show(vb))
+    return ", ".join(f"{ident_label(k)} {show(va)} -> {show(vb)}"
                      for (k, va), (_k, vb) in zip(fa, fb) if va != vb or vb is None)
 
 
@@ -2588,8 +2577,7 @@ def write_manifest(path, rows):
     tmp = path + ".tmp.%d" % os.getpid()
     with open(tmp, "w") as fh:  # io: write
         fh.write(MANIFEST_HEADER)
-        for r in rows:
-            fh.write("\t".join(c.replace("\t", " ") for c in r) + "\n")
+        fh.writelines("\t".join(c.replace("\t", " ") for c in r) + "\n" for r in rows)
     os.replace(tmp, path)
 
 
@@ -2625,9 +2613,9 @@ def plan(rows, heavy_mode, alone=()):
                 if tier == "default":
                     add(path, "python3" if kind == "py" else shebang_runner(ROOT, path), [], tier, True)
                 else:
-                    add(path, "-", [], tier, False, "heavy_excluded (member of %s)" % cover)
+                    add(path, "-", [], tier, False, f"heavy_excluded (member of {cover})")
             elif c[1] == "runall" and c[4] == "runall-quick" and not heavy_mode and tier == "heavy":
-                add(path, "-", [], tier, False, "heavy_excluded (dropped by --quick of %s)" % cover)
+                add(path, "-", [], tier, False, f"heavy_excluded (dropped by --quick of {cover})")
             elif path in alone:
                 run = heavy_mode or not eff_heavy(r)
                 add(path, "python3" if kind == "py" else shebang_runner(ROOT, path), [], tier, run,
@@ -2651,14 +2639,14 @@ def plan(rows, heavy_mode, alone=()):
     keys, ids = {}, {}
     for u in units:
         if u["key"] in keys:
-            raise Fatal(3, "plan: two units have one key (path %r, args %r)" % u["key"])
+            raise Fatal(3, "plan: two units have one key (path {!r}, args {!r})".format(*u["key"]))
         keys[u["key"]] = u
         if u["id"] in ids:
             # distinct keys, one display text: every message, --only filter and summary line would name both units
             # at once, so the run refuses (exit 3) rather than print evidence a reader cannot attribute
             o = ids[u["id"]]
-            raise Fatal(3, "plan: two different units are both shown as %r (path %r args %r, and path %r args %r); "
-                        "rename one of the paths" % (u["id"], o["path"], o["args"], u["path"], u["args"]))
+            raise Fatal(3, "plan: two different units are both shown as {!r} (path {!r} args {!r}, and path {!r} args {!r}); "
+                        "rename one of the paths".format(u["id"], o["path"], o["args"], u["path"], u["args"]))
         ids[u["id"]] = u
     return units
 
@@ -2708,7 +2696,7 @@ for _c, _v in (("f", FAILV), ("p", PASSV), ("s", SKIPV), ("t", TOTALV)):
         if _w.endswith("s?"):
             CLASS_OF[_w[:-2]] = _c
             CLASS_OF[_w[:-2] + "s"] = _c
-CW = r"(?:%s|%s|%s|%s)" % (FAILV, PASSV, SKIPV, TOTALV)
+CW = rf"(?:{FAILV}|{PASSV}|{SKIPV}|{TOTALV})"
 NOUN = r"(?:tests?|cases?|checks?|assertions?|suites?|files?|units?)"
 STATUS = {"pass": "p", "passed": "p", "ok": "p", "green": "p", "success": "p", "fail": "f", "failed": "f",
           "failure": "f", "error": "f", "skip": "s", "skipped": "s"}
@@ -2730,15 +2718,15 @@ ITEM = re.compile((
     r"|(?P<nn>(?<![\w.])(?P<nnv>\d+)\s+(?P<nnw>NOUN)(?![\w-]))"
     r"|(?P<wn>(?<![\w-])(?P<wnw>CW)\s+(?P<wnv>\d+)(?![\w.%]))"
     r"|(?P<st>(?<![\w-])(?P<stw>pass|passed|ok|green|success|fail|failed|failure|error|skip|skipped)(?![\w-]))"
-    ).replace("NOUN", NOUN).replace("CW", CW), re.I)
+    ).replace("NOUN", NOUN).replace("CW", CW), re.IGNORECASE)
 _FAILWORD = re.compile(r"(?<![\w-])(fail|fails|failed|failure|failures|failing|errors?|errored|fatal|panic|traceback|not\s+ok)(?![\w-])"
-                     r"|[\u2717\u2718\u274c]", re.I)
+                     r"|[\u2717\u2718\u274c]", re.IGNORECASE)
 # F5 (review r4): crash text a unit can print and still exit 0. Decided conservatively: each is a fail
 # signal (no summary => ERROR unparsed_fail_signal; after the last summary => ERROR). `Killed` is matched
 # case-sensitively in bash's own shapes only ("Killed" at line start or after a pid), so a mutation
 # harness line "killed M3 ..." stays description. Measured on the author's r4 run (176 PASS logs): one
 # log has "command not found" anywhere; see the guide for the false-refusal count.
-_CRASH_I = re.compile(r"(?<![\w-])(assertionerror|segmentation fault|command not found|core dumped|permission denied)(?![\w-])", re.I)
+_CRASH_I = re.compile(r"(?<![\w-])(assertionerror|segmentation fault|command not found|core dumped|permission denied)(?![\w-])", re.IGNORECASE)
 _CRASH_K = re.compile(r"(?:^\s*|\d\s+)Killed(?:\s|$)")
 
 
@@ -2755,13 +2743,13 @@ class _AnyRe:
 
 
 FAILTOK = _AnyRe(_FAILWORD, _CRASH_I, _CRASH_K)
-TAPTODO = re.compile(r"^not ok\b.*#\s*(?:todo|skip)\b", re.I)
-SKIPTOK = re.compile(r"(?<![\w-])(skip|skips|skipped|skipping)(?![\w-])", re.I)
-PASSHEAD = re.compile(r"^\s*(?:\[\s*)?(?:pass(?:ed)?|ok|\u2713|\u2714|\u2705|\u2611)(?:\s*\])?(?=$|[\s:\-\]])", re.I)
-BOUNDFAIL = re.compile(r"(\d+\s*(?:%s)\b)|((?:fail\w*|errors?)\s*[=:]?\s*\d+)" % FAILV, re.I)
-SKIPHEAD = re.compile(r"^\s*(?:\[\s*)?(?:skip|skipped)(?:\s*\])?(?=$|[\s:\-])", re.I)
-TAPFAIL = re.compile(r"^not ok\b(?!.*#\s*(?:todo|skip)\b)", re.I)
-HEADWORD = re.compile(r"^\W*(?:[\w-]+\s+)?(?:result|verdict|summary|status|overall|run_all|totals?)\s*[:=]", re.I)
+TAPTODO = re.compile(r"^not ok\b.*#\s*(?:todo|skip)\b", re.IGNORECASE)
+SKIPTOK = re.compile(r"(?<![\w-])(skip|skips|skipped|skipping)(?![\w-])", re.IGNORECASE)
+PASSHEAD = re.compile(r"^\s*(?:\[\s*)?(?:pass(?:ed)?|ok|\u2713|\u2714|\u2705|\u2611)(?:\s*\])?(?=$|[\s:\-\]])", re.IGNORECASE)
+BOUNDFAIL = re.compile(rf"(\d+\s*(?:{FAILV})\b)|((?:fail\w*|errors?)\s*[=:]?\s*\d+)", re.IGNORECASE)
+SKIPHEAD = re.compile(r"^\s*(?:\[\s*)?(?:skip|skipped)(?:\s*\])?(?=$|[\s:\-])", re.IGNORECASE)
+TAPFAIL = re.compile(r"^not ok\b(?!.*#\s*(?:todo|skip)\b)", re.IGNORECASE)
+HEADWORD = re.compile(r"^\W*(?:[\w-]+\s+)?(?:result|verdict|summary|status|overall|run_all|totals?)\s*[:=]", re.IGNORECASE)
 LABEL = re.compile(r"^\s*[^\s:][^:]{0,80}?:\s+")
 COMMENT = re.compile(r"(\s*\([^()]*\)\s*$)|(\s*\[[^\[\]]*\]\s*$)|(\s+--\s+.*$)|(\s*;\s+.*$)")
 TRAIL = re.compile(r"[\s=#*~\-]+$")
@@ -3021,7 +3009,7 @@ def reap_token(token):
 def killpg_checked(pgid, sig):
     # section 11.4.263: never signal a group id <= 1 or our own group
     if not isinstance(pgid, int) or pgid <= 1 or pgid == os.getpgrp():
-        raise Fatal(2, "refusing to signal process group %r" % (pgid,))
+        raise Fatal(2, f"refusing to signal process group {pgid!r}")
     try:
         os.killpg(pgid, sig)
     except ProcessLookupError:
@@ -3097,7 +3085,7 @@ def go_test_needs_network(rc, text, complete, env, vendored):
             continue
         m = GO_DOWNLOADING.match(ln)
         if m:
-            names.add("%s@%s" % (m.group(1), m.group(2)))
+            names.add(f"{m.group(1)}@{m.group(2)}")
             continue
         m = GO_NET_LINE.match(ln)
         if m:
@@ -3304,7 +3292,7 @@ def load_known(path):
     try:
         lines = gov_lines(path)
     except GovLineError as e:
-        raise Fatal(2, "known-failures: %s" % e)
+        raise Fatal(2, f"known-failures: {e}")
     for n, line in lines:
         if not line or line.startswith("#"):
             continue
@@ -3350,33 +3338,33 @@ def check_known_open(known, db):
     removed (CON-047 review F047-2). Exit 0 all open (or no rows), 1 stale row(s), 2 blind / unreadable."""
     import sqlite3
     rows, state = load_known(known)
-    out("known-failures table: %s (%s)" % (known, state))
+    out(f"known-failures table: {known} ({state})")
     if not rows:
         out("RESULT: KNOWN-OPEN (no rows to check)")
         return 0
     if not os.path.isfile(db):
-        err("BLIND: workable-items DB not found: %s" % db)
+        err(f"BLIND: workable-items DB not found: {db}")
         return 2
     try:
-        con = sqlite3.connect("file:%s?mode=ro&immutable=1" % db, uri=True)
+        con = sqlite3.connect(f"file:{db}?mode=ro&immutable=1", uri=True)
         total = con.execute("SELECT count(*) FROM items").fetchone()[0]
     except sqlite3.Error as e:
-        err("BLIND: cannot read %s: %s" % (db, e))
+        err(f"BLIND: cannot read {db}: {e}")
         return 2
     if not total:
-        err("BLIND: %s holds no items (control needle: an empty DB cannot show a row is open)" % db)
+        err(f"BLIND: {db} holds no items (control needle: an empty DB cannot show a row is open)")
         return 2
     stale = 0
     for p, _sig, tid, _note in rows:
         r = con.execute("SELECT status, current_location FROM items WHERE atm_id = ?", (tid,)).fetchone()
         if r is None:
             stale += 1
-            out("STALE %s  %s  (no such item in the DB)" % (tid, p))
+            out(f"STALE {tid}  {p}  (no such item in the DB)")
         elif r[1] != "Issues":
             stale += 1
-            out("STALE %s  %s  (item is closed: %s, %s; remove the row)" % (tid, p, r[0], r[1]))
+            out(f"STALE {tid}  {p}  (item is closed: {r[0]}, {r[1]}; remove the row)")
         else:
-            out("open  %s  %s  (%s)" % (tid, p, r[0]))
+            out(f"open  {tid}  {p}  ({r[0]})")
     if stale:
         out("RESULT: KNOWN-STALE (%d stale row(s) of %d)" % (stale, len(rows)))
         return 1
@@ -3423,7 +3411,7 @@ def lock_out(outdir):
     try:
         fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
     except OSError:
-        raise Fatal(2, "--out %s is locked by another running full-suite runner" % outdir)
+        raise Fatal(2, f"--out {outdir} is locked by another running full-suite runner")
     return fd
 
 
@@ -3444,7 +3432,7 @@ def main(argv):
 
         def val():
             if not a or a[0] == "":
-                raise Fatal(2, "%s needs a value" % x)
+                raise Fatal(2, f"{x} needs a value")
             return a.pop(0)
         if x == "--root":
             root = os.path.realpath(val())
@@ -3453,12 +3441,12 @@ def main(argv):
         elif x == "--timeout":
             v = val()
             if not re.match(r"^[1-9][0-9]{0,5}$", v):
-                raise Fatal(2, "bad --timeout %r (positive integer seconds, at most 6 digits)" % v)
+                raise Fatal(2, f"bad --timeout {v!r} (positive integer seconds, at most 6 digits)")
             tmo = int(v)
         elif x == "--log-cap-mb":
             v = val()
             if not re.match(r"^[1-9][0-9]{0,4}$", v):
-                raise Fatal(2, "bad --log-cap-mb %r (positive integer MiB)" % v)
+                raise Fatal(2, f"bad --log-cap-mb {v!r} (positive integer MiB)")
             cap_mb = int(v)
         elif x in ("--include-heavy", "--heavy"):
             heavy = True
@@ -3479,7 +3467,7 @@ def main(argv):
         elif x == "--env-extra":
             v = val()
             if not re.match(r"^[A-Za-z_][A-Za-z0-9_]*$", v):
-                raise Fatal(2, "bad --env-extra name %r" % v)
+                raise Fatal(2, f"bad --env-extra name {v!r}")
             extras.append(v)
         elif x == "--generate-manifest":
             gen = True
@@ -3492,20 +3480,20 @@ def main(argv):
         elif x == "--accept-excluded-change":
             accept = val()
             if not WHO_RE.match(accept):
-                raise Fatal(2, "bad --accept-excluded-change reviewer %r" % accept)
+                raise Fatal(2, f"bad --accept-excluded-change reviewer {accept!r}")
         elif x == "--allow-topology-gaps":
             allow_topo = True
         elif x in ("-h", "--help"):
             usage()
             return 0
         else:
-            raise Fatal(2, "unknown arg: %s" % x)
+            raise Fatal(2, f"unknown arg: {x}")
     if not os.path.isdir(root):
-        raise Fatal(2, "no such root: %s" % root)
+        raise Fatal(2, f"no such root: {root}")
     ROOT = root
     scratch = os.environ.get("FULL_SUITE_TMPDIR") or os.environ.get("TMPDIR") or "/tmp"
     if not os.path.isabs(scratch) or not os.path.isdir(scratch):
-        raise Fatal(2, "scratch dir %r is not an existing absolute directory" % scratch)
+        raise Fatal(2, f"scratch dir {scratch!r} is not an existing absolute directory")
     manifest = manifest or os.path.join(root, "config", "full_suite_manifest.tsv")
     known = known or os.path.join(root, "config", "full_suite_known_failures.tsv")
     if kdb and not kopen:
@@ -3516,13 +3504,13 @@ def main(argv):
         try:
             rx = re.compile(only)
         except re.error as e:
-            raise Fatal(2, "bad --only regex: %s" % e)
+            raise Fatal(2, f"bad --only regex: {e}")
     lockfd = None
     running = not (gen or verify_only or lst or sync)
     if outdir and running:
         outdir = os.path.realpath(outdir)
         if outdir == root or outdir.startswith(root + os.sep):
-            raise Fatal(2, "--out %s is inside the repository root; suites that scan the tree could read the logs" % outdir)
+            raise Fatal(2, f"--out {outdir} is inside the repository root; suites that scan the tree could read the logs")
         lockfd = lock_out(outdir)
 
     census_needle(scratch)
@@ -3562,9 +3550,9 @@ def main(argv):
             return 3
         lines, a, _b, _prob = guide_parse(root)
         if lines is None or a is None:
-            out("guide census block: %s has no census block; nothing was written" % GUIDE_REL)
+            out(f"guide census block: {GUIDE_REL} has no census block; nothing was written")
             return 0
-        out("guide census block: %s" % guide_block(rows))
+        out(f"guide census block: {guide_block(rows)}")
         return 0
     probs = verify(root, rows)
     eprobs = excl_check(lock_path, rows)
@@ -3580,7 +3568,7 @@ def main(argv):
             try:
                 plan(rows, hv, discarded_members(root, rows, hv))
             except Fatal as e:
-                probs.append("plan (%s mode): %s" % ("full" if hv else "default", e))
+                probs.append("plan ({} mode): {}".format("full" if hv else "default", e))
     cline = census_line(rows)
     if probs:
         for p in probs:
@@ -3592,7 +3580,7 @@ def main(argv):
     if verify_only:
         out(cline)
         if excl_who:
-            out("NOTE: %s; a run cannot end green until an operator on the roster accepts it (exit 11)" % excl_who)
+            out(f"NOTE: {excl_who}; a run cannot end green until an operator on the roster accepts it (exit 11)")
         out("RESULT: MANIFEST-OK")
         return 0
     alone = discarded_members(root, rows, heavy)
@@ -3600,7 +3588,7 @@ def main(argv):
     if lst:
         out(cline)
         for u in units:
-            out("%s %s%s" % ("RUN" if u["run"] else "SKIPPED-heavy", u["id"], "" if u["run"] else "  (%s)" % u["why"]))
+            out("{} {}{}".format("RUN" if u["run"] else "SKIPPED-heavy", u["id"], "" if u["run"] else "  ({})".format(u["why"])))
         out("units=%d run=%d skipped_heavy=%d mode=%s" % (len(units), sum(u["run"] for u in units),
                                                           sum(not u["run"] for u in units), "full" if heavy else "default"))
         return 0
@@ -3629,9 +3617,9 @@ def main(argv):
     ctx = ch.hexdigest()[:16]
     if not outdir:
         base = os.environ.get("XDG_CACHE_HOME") or os.path.join(os.environ.get("HOME", "/nonexistent"), ".cache")
-        outdir = os.path.realpath(os.path.join(base, "full_suite_runner", "%s-%s-%s" % (os.path.basename(root), sha[:12], tree[:12])))
+        outdir = os.path.realpath(os.path.join(base, "full_suite_runner", f"{os.path.basename(root)}-{sha[:12]}-{tree[:12]}"))
         if outdir == root or outdir.startswith(root + os.sep):
-            raise Fatal(2, "--out %s is inside the repository root" % outdir)
+            raise Fatal(2, f"--out {outdir} is inside the repository root")
         lockfd = lock_out(outdir)
     res = Results(os.path.join(outdir, "results.jsonl"))
     known_rows, known_state = load_known(known)
@@ -3644,12 +3632,12 @@ def main(argv):
         return rec_matches(o, u, sha, tree, rhash, ctx)
 
     mode = "full" if heavy else "default"
-    out("full-suite runner  sha=%s tree=%s ctx=%s mode=%s out=%s" % (sha[:12], tree[:12], ctx, mode, outdir))
+    out(f"full-suite runner  sha={sha[:12]} tree={tree[:12]} ctx={ctx} mode={mode} out={outdir}")
     out(cline)
     out(topo_line)
     for g in gaps:
         out("TOPOLOGY GAP (allowed): " + g)
-    out("identity: %s" % ident)
+    out(f"identity: {ident}")
     for d_ in dirty:
         out("DIRTY: " + d_)
     total = len(units)
@@ -3686,8 +3674,8 @@ def main(argv):
                 continue
             qid = quick_ident(root, subs0)
             if qid != qid0 or ident_unknown(qid):
-                id_changed = "before unit %s: %s" % (u["id"], ident_diff(qid0, qid))
-                out("IDENTITY CHANGED %s; no further unit is run" % id_changed)
+                id_changed = "before unit {}: {}".format(u["id"], ident_diff(qid0, qid))
+                out(f"IDENTITY CHANGED {id_changed}; no further unit is run")
                 break
             t = tmo * 2 if u["runner"] in ("go-test",) or u["path"].endswith("run_all.sh") else tmo
             u["tmo"] = t
@@ -3717,12 +3705,12 @@ def main(argv):
                         "vendor/modules.txt the module is in the repository, without it plain `go test` fails with "
                         "inconsistent vendoring; not reclassified %s" % (n, total, u["id"]))
             emit(u, verdict, reason, source, rc, secs, leaked, env_names, counts, logrel, logsha)
-            out("[%d/%d] %s%s %s %ss%s" % (n, total, verdict, " (%s)" % reason if reason else "", u["id"], secs,
+            out("[%d/%d] %s%s %s %ss%s" % (n, total, verdict, f" ({reason})" if reason else "", u["id"], secs,
                                             " leaked=%d" % leaked if leaked else ""))
             qid = quick_ident(root, subs0)  # RULE:C02-after-unit
             if qid != qid0 or ident_unknown(qid):  # review r4 K5: on a QuickIdent, unknown is None, never "?"
-                id_changed = "after unit %s: %s" % (u["id"], ident_diff(qid0, qid))
-                out("IDENTITY CHANGED %s; no further unit is run" % id_changed)
+                id_changed = "after unit {}: {}".format(u["id"], ident_diff(qid0, qid))
+                out(f"IDENTITY CHANGED {id_changed}; no further unit is run")
                 break
     except KeyboardInterrupt:
         interrupted = True
@@ -3739,7 +3727,7 @@ def main(argv):
         mine = [o for o in res.recs if key_ok(o, u) and o["verdict"] in EXECUTED]
         if not mine:
             cats["NOT-RUN"] += 1
-            lines.append("NOT-RUN  %s" % u["id"])
+            lines.append("NOT-RUN  {}".format(u["id"]))
             continue
         o = max(mine, key=lambda r: (RANK[r["verdict"]], r["seq"]))  # worst verdict; a resume never upgrades
         flip = len(set(r["verdict"] for r in mine)) > 1
@@ -3752,7 +3740,7 @@ def main(argv):
             if body is not None and hashlib.sha256(body).hexdigest() == o["log_sha256"]:
                 kid = match_known(known_rows, u["path"], o["reason"], body.decode("utf-8", errors="replace"))
             elif known_rows:
-                err("WARN: log %s does not match its recorded sha256; KNOWN not applied" % lp)
+                err(f"WARN: log {lp} does not match its recorded sha256; KNOWN not applied")
         if v == "PASS" and o["verdict_source"] == "exit-code-only":
             exit_only += 1
         if kid and not flip:
@@ -3763,10 +3751,10 @@ def main(argv):
             nondet += 1
         leaks += sum(r["leaked"] for r in mine)
         if v != "PASS" or o["verdict_source"] == "exit-code-only" or flip:
-            tag = " [KNOWN %s]" % kid if kid and not flip else ""
+            tag = f" [KNOWN {kid}]" if kid and not flip else ""
             src = " [exit-code-only]" if v == "PASS" else ""
-            nd = " [NONDETERMINISTIC: %s]" % "/".join(r["verdict"] for r in mine) if flip else ""
-            lines.append("%s%s%s%s  %s  (%s) %s" % (v, tag, src, nd, u["id"], o["reason"], o["log"]))
+            nd = " [NONDETERMINISTIC: {}]".format("/".join(r["verdict"] for r in mine)) if flip else ""
+            lines.append("{}{}{}{}  {}  ({}) {}".format(v, tag, src, nd, u["id"], o["reason"], o["log"]))
     if sum(cats.values()) != total:
         raise Fatal(2, "internal: category counts %d != units %d" % (sum(cats.values()), total))
     tree_end = tree_state(root)
@@ -3774,10 +3762,10 @@ def main(argv):
         qid = quick_ident(root, subs0)
         ident_end = tree_ident(root)[0]
         if qid != qid0 or ident_unknown(qid):
-            id_changed = "at the end of the run: %s" % ident_diff(qid0, qid)
+            id_changed = f"at the end of the run: {ident_diff(qid0, qid)}"
         elif ident_end != ident:
-            id_changed = "at the end of the run: %s -> %s" % (ident, ident_end)
-    summ = ["full-suite summary  sha=%s tree=%s ctx=%s mode=%s root=%s" % (sha, tree, ctx, mode, root),
+            id_changed = f"at the end of the run: {ident} -> {ident_end}"
+    summ = [f"full-suite summary  sha={sha} tree={tree} ctx={ctx} mode={mode} root={root}",
             cline,
             "units=%d (run in this mode=%d, heavy not run=%d); known-failures table: %s (%s)"
             % (total, sum(u["run"] for u in units), sum(not u["run"] for u in units), known_state, known)]
@@ -3790,7 +3778,7 @@ def main(argv):
     summ.append(topo_line)
     for g in gaps:
         summ.append("TOPOLOGY GAP (allowed): " + g)
-    summ.append("identity of the code that ran: %s" % ident)
+    summ.append(f"identity of the code that ran: {ident}")
     for d_ in dirty:
         summ.append("DIRTY (differs from HEAD / the recorded submodule commits): " + d_)
     summ.append("members also run alone because their covering script discards their exit status: %d"
@@ -3798,16 +3786,15 @@ def main(argv):
     ex = excluded_rows(rows)
     summ.append("EXCLUDED (manifest rows never run; reviewed set pinned by %s): %d" % (lock_path, len(ex)))
     for p_, note in ex:
-        summ.append("EXCLUDED  %s  (%s)" % (p_, note))
+        summ.append(f"EXCLUDED  {p_}  ({note})")
     if ex:
         lk_ = read_excl_lock(lock_path)
-        summ.append("EXCLUDED set last accepted_by: %s%s" % (last_acceptor(lk_[2]) if lk_ else None,
+        summ.append("EXCLUDED set last accepted_by: {}{}".format(last_acceptor(lk_[2]) if lk_ else None,
                                                             " -- NOT OPERATOR-ACCEPTED: " + excl_who if excl_who else ""))
     if id_changed:
-        summ.append("IDENTITY CHANGED %s (the units after the change did not run the commit this run names)"
-                    % id_changed)
+        summ.append(f"IDENTITY CHANGED {id_changed} (the units after the change did not run the commit this run names)")
     if tree_end != tree:
-        summ.append("TREE CHANGED during the run (start %s, end %s): a suite wrote into the repository" % (tree[:12], tree_end[:12]))
+        summ.append(f"TREE CHANGED during the run (start {tree[:12]}, end {tree_end[:12]}): a suite wrote into the repository")
     summ.append("--- non-PASS, nondeterministic and exit-code-only units")
     summ.extend(lines)
     with open(os.path.join(outdir, "summary.txt"), "w") as fh:  # io: write
@@ -3819,14 +3806,13 @@ def main(argv):
             % (cats["SKIP"], exit_only, known_n, nondet, len(ex), ident))
     nf = " -- not a section 11.4.40 full retest"
     if id_changed:
-        out("RESULT: FAIL (%sidentity changed during the run %s; %s)"
-            % ("repository tree changed during the run; " if tree_end != tree else "", id_changed, tail))
+        out("RESULT: FAIL ({}identity changed during the run {}; {})".format("repository tree changed during the run; " if tree_end != tree else "", id_changed, tail))
         return 1
     if bad:
         out("RESULT: FAIL (%d unexplained FAIL/TIMEOUT/ERROR/NONDETERMINISTIC; %s)" % (bad, tail))
         return 1
     if tree_end != tree:
-        out("RESULT: FAIL (repository tree changed during the run; %s)" % tail)
+        out(f"RESULT: FAIL (repository tree changed during the run; {tail})")
         return 1
     if gaps:
         out("RESULT: PARTIAL-TOPOLOGY (%d topology gap(s) allowed by --allow-topology-gaps; %s)%s" % (len(gaps), tail, nf))
@@ -3847,13 +3833,13 @@ def main(argv):
             "summary.txt: the code that ran is not the commit; %s)%s" % (len(dirty), tail, nf))
         return 10
     if excl_who:
-        out("RESULT: PARTIAL-EXCLUSIONS-UNACCEPTED (%s; %s)%s" % (excl_who, tail, nf))
+        out(f"RESULT: PARTIAL-EXCLUSIONS-UNACCEPTED ({excl_who}; {tail}){nf}")
         return 11
     if known_n:
         out("RESULT: PASS-FULL-WITH-KNOWN (every unit run, none skipped; %d FAIL/TIMEOUT/ERROR matched to open rows of "
             "the known-failures table; %s)%s" % (known_n, tail, nf))
         return 7
-    out("RESULT: PASS-FULL (every unit run, none skipped, no unexplained FAIL/TIMEOUT/ERROR; %s)" % tail)
+    out(f"RESULT: PASS-FULL (every unit run, none skipped, no unexplained FAIL/TIMEOUT/ERROR; {tail})")
     return 0
 
 
@@ -3861,7 +3847,7 @@ if __name__ == "__main__":
     try:
         sys.exit(main(sys.argv[1:]))
     except Fatal as e:
-        err("run_full_suite: %s" % e)
+        err(f"run_full_suite: {e}")
         if e.code == 3:
-            out("RESULT: MANIFEST-MISMATCH (%s)" % e)
+            out(f"RESULT: MANIFEST-MISMATCH ({e})")
         sys.exit(e.code)

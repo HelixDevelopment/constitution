@@ -105,7 +105,7 @@ def _body_hash_of(doc):
 
 def load_config(path):
     if not path or not os.path.isfile(path):
-        print("slicer: --config not found: %s" % path, file=sys.stderr)
+        print(f"slicer: --config not found: {path}", file=sys.stderr)
         sys.exit(2)
     try:
         import yaml
@@ -116,14 +116,14 @@ def load_config(path):
         try:
             cfg = yaml.safe_load(fh)
         except yaml.YAMLError as exc:
-            print("slicer: malformed --config %s: %s" % (path, exc), file=sys.stderr)
+            print(f"slicer: malformed --config {path}: {exc}", file=sys.stderr)
             sys.exit(2)
     if not isinstance(cfg, dict):
-        print("slicer: --config must be a YAML mapping: %s" % path, file=sys.stderr)
+        print(f"slicer: --config must be a YAML mapping: {path}", file=sys.stderr)
         sys.exit(2)
     components = cfg.get("components")
     if components is not None and not isinstance(components, dict):
-        print("slicer: --config 'components' must itself be a mapping: %s" % path, file=sys.stderr)
+        print(f"slicer: --config 'components' must itself be a mapping: {path}", file=sys.stderr)
         sys.exit(2)
     return components or {}
 
@@ -132,57 +132,53 @@ def load_change(descriptor_path):
     """Loads one --changes descriptor JSON file, verifying its declared change_id
     against the REAL sha256 of its sibling diff file's REAL bytes (module docstring)."""
     if not os.path.isfile(descriptor_path):
-        print("slicer: --changes entry not found: %s" % descriptor_path, file=sys.stderr)
+        print(f"slicer: --changes entry not found: {descriptor_path}", file=sys.stderr)
         sys.exit(2)
     try:
         with open(descriptor_path, encoding="utf-8") as fh:
             doc = json.load(fh)
     except (OSError, ValueError) as exc:
-        print("slicer: cannot read/parse change descriptor %s: %s" % (descriptor_path, exc), file=sys.stderr)
+        print(f"slicer: cannot read/parse change descriptor {descriptor_path}: {exc}", file=sys.stderr)
         sys.exit(2)
     if not isinstance(doc, dict):
-        print("slicer: change descriptor must be a JSON object: %s" % descriptor_path, file=sys.stderr)
+        print(f"slicer: change descriptor must be a JSON object: {descriptor_path}", file=sys.stderr)
         sys.exit(2)
 
     required = ("change_id", "path", "diff", "lines_changed")
     missing = [k for k in required if k not in doc]
     if missing:
-        print("slicer: change descriptor %s missing field(s): %s"
-              % (descriptor_path, ", ".join(missing)), file=sys.stderr)
+        print("slicer: change descriptor {} missing field(s): {}".format(descriptor_path, ", ".join(missing)), file=sys.stderr)
         sys.exit(2)
 
     change_id = doc["change_id"]
     if not isinstance(change_id, str) or not change_id.startswith("sha256:") or len(change_id) != 71:
-        print("slicer: change descriptor %s has a malformed change_id (want sha256:<64-hex>): %r"
-              % (descriptor_path, change_id), file=sys.stderr)
+        print(f"slicer: change descriptor {descriptor_path} has a malformed change_id (want sha256:<64-hex>): {change_id!r}", file=sys.stderr)
         sys.exit(2)
 
     lines_changed = doc["lines_changed"]
     if not isinstance(lines_changed, int) or isinstance(lines_changed, bool) or lines_changed < 0:
-        print("slicer: change descriptor %s has a non-integer-or-negative lines_changed: %r"
-              % (descriptor_path, lines_changed), file=sys.stderr)
+        print(f"slicer: change descriptor {descriptor_path} has a non-integer-or-negative lines_changed: {lines_changed!r}", file=sys.stderr)
         sys.exit(2)
 
     path_field = doc["path"]
     if not isinstance(path_field, str) or not path_field:
-        print("slicer: change descriptor %s has a missing/empty 'path'" % descriptor_path, file=sys.stderr)
+        print(f"slicer: change descriptor {descriptor_path} has a missing/empty 'path'", file=sys.stderr)
         sys.exit(2)
 
     diff_rel = doc["diff"]
     if not isinstance(diff_rel, str) or not diff_rel:
-        print("slicer: change descriptor %s has a missing/empty 'diff'" % descriptor_path, file=sys.stderr)
+        print(f"slicer: change descriptor {descriptor_path} has a missing/empty 'diff'", file=sys.stderr)
         sys.exit(2)
     diff_path = os.path.join(os.path.dirname(os.path.abspath(descriptor_path)), diff_rel)
     if not os.path.isfile(diff_path):
-        print("slicer: change descriptor %s names a diff file that does not exist: %s"
-              % (descriptor_path, diff_path), file=sys.stderr)
+        print(f"slicer: change descriptor {descriptor_path} names a diff file that does not exist: {diff_path}", file=sys.stderr)
         sys.exit(2)
     with open(diff_path, "rb") as fh:
         real_hash = "sha256:" + hashlib.sha256(fh.read()).hexdigest()
     if real_hash != change_id:
-        print("slicer: change descriptor %s's declared change_id (%s) does not match the real "
-              "sha256 of its own diff file %s (%s) -- refusing a fabricated content address "
-              "(constitution 11.4.6)" % (descriptor_path, change_id, diff_path, real_hash), file=sys.stderr)
+        print(f"slicer: change descriptor {descriptor_path}'s declared change_id ({change_id}) does not match the real "
+              f"sha256 of its own diff file {diff_path} ({real_hash}) -- refusing a fabricated content address "
+              "(constitution 11.4.6)", file=sys.stderr)
         sys.exit(2)
 
     return {"change_id": change_id, "path": path_field, "lines_changed": lines_changed}
@@ -190,8 +186,8 @@ def load_change(descriptor_path):
 
 def group_of(path, components):
     if path in components:
-        return "logic_group:%s" % components[path]
-    return "unmapped:%s" % path
+        return f"logic_group:{components[path]}"
+    return f"unmapped:{path}"
 
 
 def partition_into_groups(changes, components):
@@ -239,7 +235,7 @@ def build_batch(group, changes, slice_limit):
     # Deterministic (C-003), content-derived batch_id -- never random, never wall-clock.
     short_hash = hashlib.sha256("|".join(change_ids).encode("utf-8")).hexdigest()[:12]
     group_label = group.split(":", 1)[1] if ":" in group else group
-    batch_id = "RB-%s-%s" % (group_label, short_hash)
+    batch_id = f"RB-{group_label}-{short_hash}"
 
     slices_out = []
     for i, sl in enumerate(slice_groups, start=1):
@@ -320,7 +316,7 @@ def run_determinism_check(argv, timeout_s=60):
                 body_hashes = [json.loads(ln).get("body_hash") for ln in fh if ln.strip()]
             runs.append(body_hashes)
     if not runs[0] or runs[0] != runs[1]:
-        print("slicer determinism-check: nondeterministic: run1=%s run2=%s" % (runs[0], runs[1]),
+        print(f"slicer determinism-check: nondeterministic: run1={runs[0]} run2={runs[1]}",
               file=sys.stderr)
         return 1
     print("slicer determinism-check: deterministic (%d batch(es), %s)" % (len(runs[0]), runs[0]))
@@ -348,7 +344,7 @@ def cmd_run(a):
     try:
         _write_bodies(bodies, a.out)
     except OSError as exc:
-        print("slicer: cannot write --out: %s" % exc, file=sys.stderr)
+        print(f"slicer: cannot write --out: {exc}", file=sys.stderr)
         return 2
     return 0
 

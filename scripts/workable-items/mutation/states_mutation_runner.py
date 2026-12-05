@@ -144,7 +144,7 @@ def run_tests(module_copy):
     p = subprocess.run(["go", "test", "-count=1", "-run", "^TestStates", "./" + PKG + "/"],
                        cwd=module_copy, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                        text=True, timeout=900)
-    failed = [l.strip() for l in p.stdout.splitlines() if l.startswith("--- FAIL") or l.startswith("FAIL\t")]
+    failed = [l.strip() for l in p.stdout.splitlines() if l.startswith(("--- FAIL", "FAIL\t"))]
     buildfail = "[build failed]" in p.stdout or "[setup failed]" in p.stdout
     return p.returncode, failed, buildfail, p.stdout
 
@@ -171,21 +171,21 @@ def main():
             mc = build_mirror(os.path.join(work, name))
             err = apply(mc, rel, old, new)
             if err:
-                print("STALE %s: %s" % (name, err))
+                print(f"STALE {name}: {err}")
                 rc = 1
                 continue
             code, failed, buildfail, out = run_tests(mc)
             if code == 0:
                 survived += 1
                 rc = 1
-                print("SURVIVED %s (%s)" % (name, intent))
+                print(f"SURVIVED {name} ({intent})")
             elif buildfail:
                 rc = 1
-                print("BUILD-BROKEN %s (a mutant must compile to count as killed):\n%s" % (name, out[-2000:]))
+                print(f"BUILD-BROKEN {name} (a mutant must compile to count as killed):\n{out[-2000:]}")
             else:
                 killed += 1
                 tests = [f.split()[2] for f in failed if f.startswith("--- FAIL")]
-                print("KILLED %s (%s) by %s" % (name, intent, ",".join(tests) or "package FAIL"))
+                print("KILLED {} ({}) by {}".format(name, intent, ",".join(tests) or "package FAIL"))
         print("SUMMARY killed=%d survived=%d verdict=%s" % (killed, survived, "PASS" if rc == 0 else "FAIL"))
         return rc
     finally:

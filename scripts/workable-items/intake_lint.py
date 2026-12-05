@@ -151,11 +151,11 @@ UNREPRO_FAMILY = {"UNREPRODUCED", "not-reproducible-with-evidence", "blocked-no-
 REPRO_NEEDS_EVIDENCE = {"reproduced-live", "reproduced-host-fixture", "not-reproducible-with-evidence"}
 INV_NEEDS_EVIDENCE = {"root-cause-found-with-evidence", "closed-no-defect"}
 SECTION_MARKERS = [
-    ("What", re.compile(r"^\*\*What\b[^*]*:\*\*", re.M)),
-    ("Affected scope", re.compile(r"^\*\*Affected scope / file-scope manifest:\*\*", re.M)),
-    ("Reproduction / context", re.compile(r"^\*\*Reproduction / context:\*\*", re.M)),
-    ("Acceptance criteria", re.compile(r"^\*\*Acceptance criteria:\*\*", re.M)),
-    ("Parent / links", re.compile(r"^Parent / links:", re.M)),
+    ("What", re.compile(r"^\*\*What\b[^*]*:\*\*", re.MULTILINE)),
+    ("Affected scope", re.compile(r"^\*\*Affected scope / file-scope manifest:\*\*", re.MULTILINE)),
+    ("Reproduction / context", re.compile(r"^\*\*Reproduction / context:\*\*", re.MULTILINE)),
+    ("Acceptance criteria", re.compile(r"^\*\*Acceptance criteria:\*\*", re.MULTILINE)),
+    ("Parent / links", re.compile(r"^Parent / links:", re.MULTILINE)),
 ]
 # Credential shapes (section 11.4.10). Round 10 (review r9 R9-1 to R9-4, section 11.4.276(C)): the
 # front end DECODES TO A FIXPOINT (one more view: every transform applied again until nothing changes,
@@ -262,7 +262,7 @@ UPPER_SUFFIX_SHORT = ("pass", "pwd")
 # a word joined to a short head (camelCase or an all-upper name) that makes an English word, not a key:
 # byPass, BYPASS, compass, oAuth, trespass, surpass
 SHORT_JOIN_NEGATIVE = frozenset({"by", "o", "com", "sur", "tres", "over", "under", "im", "en", "mis", "re", "pre",
-                                 "out", "up", "bi", "en", "ex"})
+                                 "out", "up", "bi", "ex"})
 # numeric heads: a value of digits only (a PIN)
 NUMERIC_HEADS = frozenset({"pin"})
 # a word before "key", "token" or "secret" that makes it a credential (strong), or a word that makes it
@@ -305,12 +305,12 @@ META_WORDS = frozenset({
     "verified", "verify", "input", "output", "box", "form", "button", "page", "screen", "text",
     "placeholder", "generator", "less", "usage", "limit", "limits", "budget", "budgets", "spent", "used",
     "cost", "costs", "rate", "estimate", "estimates", "stats", "metrics", "lookup", "error", "errors", "status",
-    "state", "flow", "grant", "endpoint", "server", "service", "helper", "util", "utils", "cache", "dump",
-    "log", "logs", "event", "events", "length", "chars", "char", "count", "number", "num", "scan", "scanner",
+    "state", "flow", "grant", "server", "service", "helper", "util", "utils", "cache", "dump",
+    "log", "logs", "event", "events", "chars", "char", "number", "num", "scan", "scanner",
     "scanning", "leak", "leaks", "shape", "shapes", "class", "census", "fixture", "fixtures", "rows", "row",
     "words", "case", "cases", "needle", "needles", "pair", "pairs", "line", "lines", "only", "free",
     # digests: key_parts() splits a letter-digit boundary, so sha256 and md5 reach this set as "sha" and "md"
-    "field", "storage", "sha", "md", "checksum", "fingerprint",
+    "storage", "sha", "md", "checksum", "fingerprint",
     "ui", "dialog", "modal", "visible", "visibility", "toggle", "show", "hidden", "auth",
 })
 # ---- stage 1: the front end -------------------------------------------------------------------------
@@ -1009,7 +1009,7 @@ SECRET_PATTERNS = [
 LINE_RULES = {"pgpass-line", "table-row-pair", "set-command"}
 SECRET_RULE_NAMES = [n for n, _ in SECRET_PATTERNS] + [n for _, ns in KEYED_EXTRACTORS for n in ns if n != "short-key-assign"] + ["short-key-assign"]
 EPHEMERAL_PATTERNS = [
-    ("scratchpad", re.compile(r"scratchpad|/\.cache/claude-tmp/", re.I)),
+    ("scratchpad", re.compile(r"scratchpad|/\.cache/claude-tmp/", re.IGNORECASE)),
     ("tmp-path", re.compile(r"(?<![\w.-])/(?:var/)?tmp/[^\s,;)`'\"]+")),
     ("mktemp-default", re.compile(r"(?<![\w.-])tmp\.(?!X{10})[A-Za-z0-9]{10}(?![\w-])")),
     # a mktemp-style suffix: 4 to 12 letters and digits, mixed (an upper-case letter or a digit, and a
@@ -1050,12 +1050,12 @@ CODES = {
     "SECTIONS", "BODY-SYNC", "SECRET", "EPHEMERAL", "CONTROL-CHAR", "SHARED-PATH", "DUP-CHECK",
     "DUP-SAME-OPEN", "DUP-HEAD", "DUP-UNDECIDED", "DUP-STATUS", "OBSOLETE-STALE", "PATH-MISSING",
 }
-DUP_LINE = re.compile(r"^Duplicate check \(section 11\.4\.214\):\s*(\S+)(.*)$", re.M)
+DUP_LINE = re.compile(r"^Duplicate check \(section 11\.4\.214\):\s*(\S+)(.*)$", re.MULTILINE)
 DUP_VERDICTS = {"DISTINCT", "DISTINCT-but-similar", "SAME-DEFECT", "UNDECIDED"}
 DUP_LINK_VERDICTS = {"SAME-DEFECT", "UNDECIDED"}
 DUP_WORDS = re.compile(r"(?i)\b(?:candidates?|undecided|duplicates?|same[- ]defect|(?:second|canonical|open|two|other) heads?)\b")
-FOREIGN_LINE = re.compile(r"^Foreign ids\b[^:]*:(.*)$", re.M)
-STALE_NOTE = re.compile(r"^Stale obsolete_details row \(([^)]*)\)", re.M)
+FOREIGN_LINE = re.compile(r"^Foreign ids\b[^:]*:(.*)$", re.MULTILINE)
+STALE_NOTE = re.compile(r"^Stale obsolete_details row \(([^)]*)\)", re.MULTILINE)
 # the match may end with a sentence dot ("see docs/qa/x/e.txt."); PATH-MISSING strips it (round-3
 # review LC9: with the end class [\w/] the strip was dead code, so its mutant could not die)
 EVIDENCE_PATH = re.compile(r"(?<![\w./-])(docs/(?:qa|operator_decisions)/[\w./-]*[\w/.])")
@@ -1137,12 +1137,12 @@ def state_text(r):
 
 def strip_structured_state_lines(desc):
     return "\n".join(
-        l for l in desc.split("\n") if not (l.startswith("**Reproduction:**") or l.startswith("**Investigation:**"))
+        l for l in desc.split("\n") if not (l.startswith(("**Reproduction:**", "**Investigation:**")))
     )
 
 
 def scope_section(desc):
-    m = re.search(r"^\*\*Affected scope / file-scope manifest:\*\*\n(.*?)(?:\n\n|\Z)", desc, re.S | re.M)
+    m = re.search(r"^\*\*Affected scope / file-scope manifest:\*\*\n(.*?)(?:\n\n|\Z)", desc, re.DOTALL | re.MULTILINE)
     return m.group(1) if m else ""
 
 
@@ -1248,7 +1248,7 @@ def inv_line(r):
 
 
 def obsolete_line(od):
-    return "**Obsolete-Details:** Since: %s; Reason: %s; Superseding-item: %s; Triple-check evidence: %s" % (
+    return "**Obsolete-Details:** Since: {}; Reason: {}; Superseding-item: {}; Triple-check evidence: {}".format(
         col(od, "since"), col(od, "reason"), col(od, "superseding_item"), col(od, "triple_check_evidence"))
 
 
@@ -1257,7 +1257,7 @@ def reopened_rows(r):
 
 
 def reopen_line(h):
-    return "**Reopened-Details:** By: %s On: %s Reason: %s Evidence: %s" % (
+    return "**Reopened-Details:** By: {} On: {} Reason: {} Evidence: {}".format(
         col(h, "by"), col(h, "on_date"), col(h, "reason"), col(h, "evidence_path"))
 
 
@@ -1270,10 +1270,10 @@ def closure_evidence(r):
 
 def expected_lines(r):
     """The exact header line each EXACT_KEYS key must carry, or None when it must be absent."""
-    exp: "dict[str, str | None]" = {"Status": "**Status:** %s" % col(r, "status"), "Type": "**Type:** %s" % col(r, "type")}
+    exp: "dict[str, str | None]" = {"Status": "**Status:** {}".format(col(r, "status")), "Type": "**Type:** {}".format(col(r, "type"))}
     for key, name in (("Severity", "severity"), ("Created-By", "created_by"), ("Assigned-To", "assigned_to")):
         v = col(r, name)
-        exp[key] = "**%s:** %s" % (key, v) if v.strip() else None
+        exp[key] = f"**{key}:** {v}" if v.strip() else None
     exp["Reproduction"] = repro_line(r)
     exp["Investigation"] = inv_line(r)
     exp["Obsolete-Details"] = obsolete_line(r["od"]) if col(r, "status").startswith("Obsolete") and r["od"] else None
@@ -1293,8 +1293,8 @@ def engine_body(r):
     if rr:
         hdr.append(reopen_line(rr[-1]))
     if r["obd"]:
-        hdr.append("**Operator-Block-Details:** WHAT: %s" % col(r["obd"], "what"))
-    return "## %s — %s\n\n%s\n\n%s\n\n" % (r["id"], r["title"], "\n".join(hdr), r["description"])
+        hdr.append("**Operator-Block-Details:** WHAT: {}".format(col(r["obd"], "what")))
+    return "## {} — {}\n\n{}\n\n{}\n\n".format(r["id"], r["title"], "\n".join(hdr), r["description"])
 
 
 def body_problems(r):
@@ -1314,7 +1314,7 @@ def body_problems(r):
         return out
     suf = b[m.end() + len(d):]
     if suf.strip():
-        out.append("body_md carries text after the description: %r" % suf.strip()[:40])
+        out.append(f"body_md carries text after the description: {suf.strip()[:40]!r}")
     if m.group(1) != r["id"] or m.group(2) != r["title"]:
         out.append("body_md heading disagrees with the id or title column")
     hdr = {}
@@ -1322,16 +1322,16 @@ def body_problems(r):
     # header pattern lets through inside a line; such a line is a finding, never a crash
     for line in m.group(3).split("\n")[:-1]:
         if LINE_SEPARATORS.search(line):
-            out.append("body_md header line carries a line separator other than a newline: %r" % line[:40])
+            out.append(f"body_md header line carries a line separator other than a newline: {line[:40]!r}")
         km = re.match(r"\*\*([A-Za-z-]+):\*\*", line)
         if km is None:  # unreachable while the header pattern holds; a finding, never a crash
-            out.append("body_md header line does not start with a key: %r" % line[:40])
+            out.append(f"body_md header line does not start with a key: {line[:40]!r}")
             continue
         key = km.group(1)
         if key not in BODY_KEYS:
-            out.append("body_md header key %s is not an engine key" % key)
+            out.append(f"body_md header key {key} is not an engine key")
         if key in hdr:
-            out.append("body_md header key %s is written twice" % key)
+            out.append(f"body_md header key {key} is written twice")
             continue
         hdr[key] = line
     exp = expected_lines(r)
@@ -1340,9 +1340,9 @@ def body_problems(r):
         if want is None and have is not None:
             out.append("body_md has %s line while its source gives none" % ("an " + key if key[0] in "AEIOU" else "a " + key))
         elif want is not None and have is None:
-            out.append("body_md lacks the %s line its source gives" % key)
+            out.append(f"body_md lacks the {key} line its source gives")
         elif want is not None and have != want:
-            out.append("body_md %s line differs from its source" % key)
+            out.append(f"body_md {key} line differs from its source")
     if "Evidence" in hdr and hdr["Evidence"][len("**Evidence:** "):] not in closure_evidence(r):
         out.append("body_md Evidence line names no closure evidence of the item")
     if "Reopened-Details" in hdr:
@@ -1355,7 +1355,7 @@ def body_problems(r):
         o = r["obd"]
         if o is None:
             out.append("body_md has an Operator-Block-Details line but the item has no operator_block_details row")
-        elif not hdr["Operator-Block-Details"].startswith("**Operator-Block-Details:** WHAT: %s" % col(o, "what")):
+        elif not hdr["Operator-Block-Details"].startswith("**Operator-Block-Details:** WHAT: {}".format(col(o, "what"))):
             out.append("body_md Operator-Block-Details line differs from the item's row")
     if "Reopens-count" in hdr and hdr["Reopens-count"] != "**Reopens-count:** %d" % len(reopened_rows(r)):
         out.append("body_md Reopens-count line differs from the number of Reopened history rows")
@@ -1378,11 +1378,11 @@ def surfaces(r, rendered):
     for table, row in (("obsolete_details", r["od"]), ("operator_block_details", r["obd"])):
         for name, v in sorted((row or {}).items()):
             if name != "atm_id" and v is not None:
-                yield "%s.%s" % (table, name), str(v)
+                yield f"{table}.{name}", str(v)
     for h in r["hist"]:
         for name, v in sorted(h.items()):
             if name not in ("atm_id", "id") and v is not None:
-                yield "item_history[%s].%s" % (h.get("id"), name), str(v)
+                yield "item_history[{}].{}".format(h.get("id"), name), str(v)
     for fname, line in rendered.get(r["id"], []):
         yield "rendered:" + fname, line
 
@@ -1441,13 +1441,13 @@ def scan_surfaces(r, rendered):
                     hit("EPHEMERAL", name, surface, em.group(0)[:60])
         ch = control_char(text)
         if ch:
-            hit("CONTROL-CHAR", "U+%04X" % ord(ch), surface)
+            hit("CONTROL-CHAR", f"U+{ord(ch):04X}", surface)
         if surface == "title" and ("\n" in text or "\t" in text):
             hit("CONTROL-CHAR", "newline or tab in the title", surface)
     out = []
     for (code, name), (shown, where) in sorted(hits.items()):
         label = name + (": " + shown if shown else "")
-        out.append((code, r["id"], "%s on %s" % (label, ",".join(where))))
+        out.append((code, r["id"], "{} on {}".format(label, ",".join(where))))
     return out
 
 
@@ -1461,7 +1461,7 @@ def state_evidence_problems(r, fs):
         out += evidence_problems("reproduction", rs, col(r, "reproduction_evidence"),
                                  col(r, "reproduction_env"), fs)
     if rs == "blocked-no-device-with-recorded-blocker" and not col(r, "reproduction_blocker").strip():
-        out.append("reproduction_state %s without a reproduction_blocker" % rs)
+        out.append(f"reproduction_state {rs} without a reproduction_blocker")
     ivs = col(r, "investigation_state") or "UNSET"
     if ivs in INV_NEEDS_EVIDENCE:
         out += evidence_problems("investigation", ivs, col(r, "investigation_evidence"),
@@ -1473,14 +1473,14 @@ def evidence_problems(block, state, path, sha_text, fs):
     out = []
     shas = set(SHA_RX.findall(sha_text))
     if not path:
-        out.append("%s_state %s without an evidence path" % (block, state))
+        out.append(f"{block}_state {state} without an evidence path")
     if not shas:
-        out.append("%s_state %s carries no evidence sha256" % (block, state))
+        out.append(f"{block}_state {state} carries no evidence sha256")
     if fs is not None and path:
         if not fs.exists(path):
-            out.append("%s evidence %s does not exist" % (block, path))
+            out.append(f"{block} evidence {path} does not exist")
         elif shas and fs.sha256(path) not in shas:
-            out.append("%s evidence sha256 differs from the file %s" % (block, path))
+            out.append(f"{block} evidence sha256 differs from the file {path}")
     return out
 
 
@@ -1531,12 +1531,12 @@ def competing_heads(head, all_items, exclude, prefix):
         if y in exclude or y == hid or not is_open(o):
             continue
         if links_as_duplicate(o["description"], hid, prefix):
-            out[y] = "%s names %s as a duplicate" % (y, hid)
+            out[y] = f"{y} names {hid} as a duplicate"
         elif links_as_duplicate(head["description"], y, prefix):
-            out[y] = "%s names %s as a duplicate" % (hid, y)
+            out[y] = f"{hid} names {y} as a duplicate"
         elif (o["obsolete_reason"] == "duplicate-of" and o["obsolete_superseding"] == hid
               and not STALE_NOTE.search(o["description"])):
-            out[y] = "%s is open with an obsolete_details row duplicate-of %s" % (y, hid)
+            out[y] = f"{y} is open with an obsolete_details row duplicate-of {hid}"
     return out
 
 
@@ -1567,7 +1567,7 @@ def lint_items(sel, all_items, prefix, require_dup, repo_root=None, exists=None,
         # an id written with non-ASCII digits is no id of this tracker and no reader can follow it
         for u in sorted({u.group(0) for u in re.finditer(r"(?<![\w-])" + re.escape(prefix) + r"-(\d+)",
                                                           body_text + "\n" + state_text(r)) if not u.group(1).isascii()}):
-            findings.append(("XREF-DANGLING", iid, "%s (non-ASCII digits)" % u))
+            findings.append(("XREF-DANGLING", iid, f"{u} (non-ASCII digits)"))
         # XREF-LABEL / XREF-UNLABELLED (explicit tokens)
         for m in rx.finditer(body_text):
             ref = m.group(0)
@@ -1581,11 +1581,11 @@ def lint_items(sel, all_items, prefix, require_dup, repo_root=None, exists=None,
                 if lw:
                     missing = lw - (tw | words(target["description"]))
                     if not (lw & tw) or 3 * len(missing) > len(lw):
-                        findings.append(("XREF-LABEL", iid, "%s (%s) vs title: %s" % (ref, lab.group(1), target["title"][:60])))
+                        findings.append(("XREF-LABEL", iid, "{} ({}) vs title: {}".format(ref, lab.group(1), target["title"][:60])))
             elif not exempt_line(body_text, m.start()):
                 cw = words(rx.sub(" ", clause_at(body_text, m.start(), m.end())))
                 if not (cw & tw):
-                    findings.append(("XREF-UNLABELLED", iid, "%s without a label in a clause that shares no title word: %s" % (ref, target["title"][:60])))
+                    findings.append(("XREF-UNLABELLED", iid, "{} without a label in a clause that shares no title word: {}".format(ref, target["title"][:60])))
         for f in sorted(fids - named):
             findings.append(("FOREIGN-STALE", iid, f))
         # STATE-PROSE
@@ -1596,14 +1596,14 @@ def lint_items(sel, all_items, prefix, require_dup, repo_root=None, exists=None,
                 canon = "blocked-no-device-with-recorded-blocker" if tok == "blocked-no-device" else tok
                 ok = (rs in UNREPRO_FAMILY) if canon == "UNREPRODUCED" else (rs == canon)
                 if not ok:
-                    findings.append(("STATE-PROSE", iid, "prose says %s, reproduction_state is %s" % (tok, rs)))
+                    findings.append(("STATE-PROSE", iid, f"prose says {tok}, reproduction_state is {rs}"))
                 break
         for tok in INV_TOKENS:
             if re.search(r"(?<![\w-])" + re.escape(tok) + r"(?![\w-])", prose) and ivs != tok:
-                findings.append(("STATE-PROSE", iid, "prose says %s, investigation_state is %s" % (tok, ivs)))
+                findings.append(("STATE-PROSE", iid, f"prose says {tok}, investigation_state is {ivs}"))
         for m in re.finditer(r"\bInvestigation:\s*([\w-]+)", prose):
             if m.group(1) in INV_STATES and m.group(1) != ivs:
-                findings.append(("STATE-PROSE", iid, "prose says Investigation: %s, investigation_state is %s" % (m.group(1), ivs)))
+                findings.append(("STATE-PROSE", iid, f"prose says Investigation: {m.group(1)}, investigation_state is {ivs}"))
         # STATE-PROSE, structured form: a `**Reproduction:**` / `**Investigation:**` line written into the
         # description must name the column's state (reviewer mutant M11)
         for line in desc.split("\n"):
@@ -1613,11 +1613,11 @@ def lint_items(sel, all_items, prefix, require_dup, repo_root=None, exists=None,
                 canon = "blocked-no-device-with-recorded-blocker" if tok == "blocked-no-device" else tok
                 ok = canon is not None and ((rs in UNREPRO_FAMILY) if canon == "UNREPRODUCED" else (rs == canon))
                 if not ok:
-                    findings.append(("STATE-PROSE", iid, "structured line says %s, reproduction_state is %s" % (tok, rs)))
+                    findings.append(("STATE-PROSE", iid, f"structured line says {tok}, reproduction_state is {rs}"))
             elif line.startswith("**Investigation:**"):
                 toks = [t for t in INV_STATES if re.search(r"(?<![\w-])" + re.escape(t) + r"(?![\w-])", line)]
                 if not toks or toks[0] != ivs:
-                    findings.append(("STATE-PROSE", iid, "structured line says %s, investigation_state is %s" % (toks[0] if toks else None, ivs)))
+                    findings.append(("STATE-PROSE", iid, f"structured line says {toks[0] if toks else None}, investigation_state is {ivs}"))
         # STATE-EVIDENCE
         for p in state_evidence_problems(r, fs):
             findings.append(("STATE-EVIDENCE", iid, p))
@@ -1647,7 +1647,7 @@ def lint_items(sel, all_items, prefix, require_dup, repo_root=None, exists=None,
                     if o and is_open(o):
                         ok = True
             if not ok:
-                findings.append(("OBSOLETE-STALE", iid, "obsolete_details row (%s) on a %s item" % (r["obsolete_reason"], r["status"])))
+                findings.append(("OBSOLETE-STALE", iid, "obsolete_details row ({}) on a {} item".format(r["obsolete_reason"], r["status"])))
         # DUP-*
         dl = DUP_LINE.search(desc)
         dup_named = {m.group(0) for m in rx.finditer(dl.group(0))} if dl else set()
@@ -1656,7 +1656,7 @@ def lint_items(sel, all_items, prefix, require_dup, repo_root=None, exists=None,
             if not dl:
                 findings.append(("DUP-CHECK", iid, "no `Duplicate check (section 11.4.214):` line"))
             elif verdict not in DUP_VERDICTS:
-                findings.append(("DUP-CHECK", iid, "verdict %r not in the closed set" % dl.group(1)))
+                findings.append(("DUP-CHECK", iid, f"verdict {dl.group(1)!r} not in the closed set"))
         closed_dup = r["status"].startswith("Obsolete") and r["obsolete_reason"] == "duplicate-of"
         if dl is not None and verdict == "SAME-DEFECT":
             hm = re.match(r"\s*of\s+(" + re.escape(prefix) + r"-[0-9]+)\b", dl.group(2))
@@ -1664,23 +1664,23 @@ def lint_items(sel, all_items, prefix, require_dup, repo_root=None, exists=None,
             if head is None:
                 findings.append(("DUP-CHECK", iid, "SAME-DEFECT names no id (`SAME-DEFECT of <id>`)"))
             if not (closed_dup and head is not None and r["obsolete_superseding"] == head):
-                findings.append(("DUP-SAME-OPEN", iid, "SAME-DEFECT of %s but not Obsolete duplicate-of %s" % (head, head)))
+                findings.append(("DUP-SAME-OPEN", iid, f"SAME-DEFECT of {head} but not Obsolete duplicate-of {head}"))
             t = all_items.get(head) if head else None
             if t is not None:
                 if not is_open(t):
-                    findings.append(("DUP-HEAD", iid, "%s is not an open head (status %s): resolve the chain (section 11.4.214(0))" % (head, t["status"])))
+                    findings.append(("DUP-HEAD", iid, "{} is not an open head (status {}): resolve the chain (section 11.4.214(0))".format(head, t["status"])))
                 else:
                     others = competing_heads(t, all_items, {iid}, prefix)
                     for y in sorted(others):
-                        findings.append(("DUP-HEAD", iid, "more than one head (section 11.4.214(0)): %s" % others[y]))
+                        findings.append(("DUP-HEAD", iid, f"more than one head (section 11.4.214(0)): {others[y]}"))
         elif verdict == "UNDECIDED":
             cands = {x for x in dup_named if x != iid}
             if not cands:
                 findings.append(("DUP-UNDECIDED", iid, "UNDECIDED names no candidate id"))
             if r["status"].startswith("Obsolete") or r["location"] != "Issues":
-                findings.append(("DUP-UNDECIDED", iid, "UNDECIDED but the item is closed (%s); mint-with-link keeps it open" % r["status"]))
+                findings.append(("DUP-UNDECIDED", iid, "UNDECIDED but the item is closed ({}); mint-with-link keeps it open".format(r["status"])))
         if closed_dup and verdict != "SAME-DEFECT":
-            findings.append(("DUP-STATUS", iid, "Obsolete duplicate-of %s but the verdict is %s" % (r["obsolete_superseding"], verdict)))
+            findings.append(("DUP-STATUS", iid, "Obsolete duplicate-of {} but the verdict is {}".format(r["obsolete_superseding"], verdict)))
         # SHARED-PATH
         names = {p.rsplit("/", 1)[-1] for p in PATH_IN_SCOPE.findall(scope_section(desc))}
         names = {n for n in names if len(n) >= 8}
@@ -1688,7 +1688,7 @@ def lint_items(sel, all_items, prefix, require_dup, repo_root=None, exists=None,
             otext = o["title"] + "\n" + o["description"]
             hit = sorted(n for n in names if re.search(r"(?<![\w.-])" + re.escape(n) + r"(?![\w-])", otext))
             if hit and o["id"] not in dup_named:
-                findings.append(("SHARED-PATH", iid, "%s also named by open %s" % (hit[0], o["id"])))
+                findings.append(("SHARED-PATH", iid, "{} also named by open {}".format(hit[0], o["id"])))
     return findings
 
 
@@ -1727,13 +1727,13 @@ def check_values(table, rows):
     for row in rows:
         for name, v in row.items():
             if isinstance(v, (bytes, bytearray, memoryview)):
-                raise Blind("a BLOB value in %s.%s (row %s)" % (table, name, row.get("atm_id")))
+                raise Blind("a BLOB value in {}.{} (row {})".format(table, name, row.get("atm_id")))
         if table == "items":
             for name in ("title", "description", "status", "current_location"):
                 if not isinstance(row.get(name), str):
-                    raise Blind("item %s has a NULL or non-text %s" % (row.get("atm_id"), name))
+                    raise Blind("item {} has a NULL or non-text {}".format(row.get("atm_id"), name))
             if row.get("body_md") is not None and not isinstance(row["body_md"], str):
-                raise Blind("item %s has a non-text body_md" % row.get("atm_id"))
+                raise Blind("item {} has a non-text body_md".format(row.get("atm_id")))
 
 
 def load(db):
@@ -1742,9 +1742,9 @@ def load(db):
     required table, an unreadable table, a non-text value or a non-empty -wal sidecar is BLIND."""
     wal = db + "-wal"
     if os.path.isfile(wal) and os.path.getsize(wal) > 0:
-        raise Blind("%s has a non-empty -wal sidecar; checkpoint it first" % db)
+        raise Blind(f"{db} has a non-empty -wal sidecar; checkpoint it first")
     # the path is quoted: `?` and `#` in a file name are not URI syntax (round 4, R4-9)
-    con = sqlite3.connect("file:%s?mode=ro" % urllib.parse.quote(os.path.abspath(db)), uri=True)
+    con = sqlite3.connect(f"file:{urllib.parse.quote(os.path.abspath(db))}?mode=ro", uri=True)
     try:
         tables = {r[0] for r in con.execute("select name from sqlite_master where type='table'")}
         missing = [t for t in REQUIRED_TABLES if t not in tables]
@@ -1790,7 +1790,7 @@ def load_rendered(d):
             with open(p, encoding="utf-8") as f:
                 text = f.read()
         except (OSError, UnicodeDecodeError) as e:
-            raise Blind("rendered document unreadable: %s (%s)" % (fname, e))
+            raise Blind(f"rendered document unreadable: {fname} ({e})")
         read.append(fname)
         if fname.endswith("_Summary.md"):
             for line in text.split("\n"):
@@ -1810,7 +1810,7 @@ def load_rendered(d):
                 if cur:
                     out.setdefault(cur, []).append((fname, line))
     if not read:
-        raise Blind("no rendered document in %s" % d)
+        raise Blind(f"no rendered document in {d}")
     return out, read
 
 
@@ -1976,7 +1976,7 @@ def selfcheck():
                                   ("golden-good-rendered", good, {}, rendered_good)):
         got = run(row, dict(allitems, **dict({"ZZ-2": row}, **extra)), rnd)
         if got:
-            failed.append("%s (%s)" % (name, ",".join(sorted({f[0] for f in got}))))
+            failed.append("{} ({})".format(name, ",".join(sorted({f[0] for f in got}))))
     gb = engine_body(good)
     head_umb = fx(atm_id="ZZ-1", title="Needle umbrella", description="umbrella; candidate duplicate ZZ-4, merge UNDECIDED",
                   status="Queued", current_location="Issues", type="Task")
@@ -2143,12 +2143,12 @@ def selfcheck():
             row = make(s)
             got = [f for f in run(row, dict(allitems, **{"ZZ-2": row})) if f[0] == code]
             if not any(surface in f[2].split(" on ", 1)[-1].split(",") for f in got):
-                failed.append("surface/%s/%s" % (code, surface))
+                failed.append(f"surface/{code}/{surface}")
     for code, s in (("SECRET", key), ("EPHEMERAL", "/tmp/" + "needle/x"), ("CONTROL-CHAR", "x\x07y")):
         rnd = {"ZZ-2": [("Issues.md", "## ZZ-2 — Needle good item"), ("Issues_Summary.md", "| ZZ-2 | " + s + " |")]}
         got = [f for f in run(good, allitems, rnd) if f[0] == code]
         if not any("rendered:Issues_Summary.md" in f[2] for f in got):
-            failed.append("surface/%s/rendered" % code)
+            failed.append(f"surface/{code}/rendered")
     for name, pos, neg in secret_needles():
         wrap = ("x\n", "\ny") if name in LINE_RULES else ("x ", " y")  # a whole-line shape needs its own line
         got_pos = [n for n, _ in secret_hits(wrap[0] + pos + wrap[1])]
@@ -2197,7 +2197,7 @@ def main(argv):
         print("intake_lint: unknown --skip-check code(s): " + ",".join(unknown), file=sys.stderr)
         return 2
     if a.repo_root and not os.path.isdir(a.repo_root):
-        print("intake_lint: --repo-root is not a directory: %s" % a.repo_root, file=sys.stderr)
+        print(f"intake_lint: --repo-root is not a directory: {a.repo_root}", file=sys.stderr)
         return 2
     if a.rendered and a.no_rendered:
         print("intake_lint: --rendered and --no-rendered exclude each other", file=sys.stderr)
@@ -2211,7 +2211,7 @@ def main(argv):
             print("BLIND: control needle failed: " + ",".join(bad), file=sys.stderr)
             return 3
     if not os.path.isfile(a.db):
-        print("BLIND: database not found: %s" % a.db, file=sys.stderr)
+        print(f"BLIND: database not found: {a.db}", file=sys.stderr)
         return 3
     want = set()
     for lst in a.ids:
@@ -2229,7 +2229,7 @@ def main(argv):
             counts[p] = counts.get(p, 0) + 1
         prefix = a.prefix or max(sorted(counts), key=lambda k: counts[k])
         if not any(id_re(prefix).fullmatch(i) for i in items):
-            raise Blind("no item in the database carries the prefix %s: the id checks could not see" % prefix)
+            raise Blind(f"no item in the database carries the prefix {prefix}: the id checks could not see")
         missing = sorted(want - set(items))
         if missing:
             raise Blind("selected ids not in the database: " + ",".join(missing))
@@ -2251,12 +2251,12 @@ def main(argv):
                     for f in lint_items([e], dict(items, **{r["id"]: e}), prefix, a.require_dup_check, a.repo_root,
                                         rendered=rendered):
                         if f not in raw:
-                            raw.append((f[0], f[1], "%s [%s row]" % (f[2], e["location"])))
+                            raw.append((f[0], f[1], "{} [{} row]".format(f[2], e["location"])))
     except Blind as e:
-        print("BLIND: %s" % e, file=sys.stderr)
+        print(f"BLIND: {e}", file=sys.stderr)
         return 3
     except Exception as e:  # noqa: BLE001 -- the point is to catch every class of crash
-        print("BLIND: the lint crashed (%s: %s): no verdict" % (type(e).__name__, str(e)[:200]), file=sys.stderr)
+        print(f"BLIND: the lint crashed ({type(e).__name__}: {str(e)[:200]}): no verdict", file=sys.stderr)
         return 3
     if a.embeddings:
         print("item\tembedded_id\tnamespace\tcount")
@@ -2268,7 +2268,7 @@ def main(argv):
         if f[0] not in skip and f not in findings:
             findings.append(f)
     for code, iid, detail in findings:
-        print("FINDING %s %s %s" % (code, iid, detail))
+        print(f"FINDING {code} {iid} {detail}")
     print("RESULT: %s selected=%d findings=%d prefix=%s rendered=%s" % (
         "PASS" if not findings else "FAIL", len(sel), len(findings), prefix, ",".join(files) or "none"))
     return 1 if findings else 0

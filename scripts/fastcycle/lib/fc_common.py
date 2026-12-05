@@ -131,8 +131,8 @@ def safe_killpg(pgid, sig):
         except ProcessLookupError:
             return False
     sys.stderr.write(
-        "fc_common: REFUSING process-group signal (pgid=%r) -- pgid must be an "
-        "int > 1 (section 11.4.263)\n" % (pgid,)
+        f"fc_common: REFUSING process-group signal (pgid={pgid!r}) -- pgid must be an "
+        "int > 1 (section 11.4.263)\n"
     )
     return False
 
@@ -681,8 +681,7 @@ def cgroup_runner_available(force_probe=False):
                 marker = os.path.join(marker_dir, "survived")
                 proc = subprocess.Popen([
                     "sh", "-c",
-                    "echo $$ > %s; sleep 5; echo survived > %s"
-                    % (shlex.quote(procs_file), shlex.quote(marker)),
+                    f"echo $$ > {shlex.quote(procs_file)}; sleep 5; echo survived > {shlex.quote(marker)}",
                 ])
                 deadline = time.monotonic() + 3
                 present = False
@@ -725,7 +724,7 @@ class GateRunResult:
     the mechanism that GENUINELY ran for this call -- "cgroup" or
     "process-group" -- never claimed stronger than what actually
     applied (section 11.4.6)."""
-    __slots__ = ("returncode", "stdout", "stderr", "timed_out", "error", "mechanism")
+    __slots__ = ("error", "mechanism", "returncode", "stderr", "stdout", "timed_out")
 
     def __init__(self, returncode, stdout, stderr, timed_out, error, mechanism):
         self.returncode = returncode
@@ -831,7 +830,7 @@ def run_gate_reaped(cmd, timeout_s, env=None, cwd=None, text=True):
             procs_file = os.path.join(cgroup_path, _CGROUP_PROCS_FILENAME)
             launch_cmd = [
                 "sh", "-c",
-                'echo $$ > %s 2>/dev/null; exec "$@"' % shlex.quote(procs_file),
+                f'echo $$ > {shlex.quote(procs_file)} 2>/dev/null; exec "$@"',
                 "gate-cgroup-inner",
             ] + list(cmd)
 
@@ -1274,7 +1273,7 @@ def merkle_over_dir_lstat(root):
                 try:
                     st = os.lstat(full)
                 except OSError as exc:
-                    raise OSError(exc.errno, "cannot lstat %r under tree %r: %s" % (rel, root, exc))
+                    raise OSError(exc.errno, f"cannot lstat {rel!r} under tree {root!r}: {exc}")
                 mode = st.st_mode
                 if stat.S_ISLNK(mode):
                     link_text = os.readlink(full)
@@ -1289,14 +1288,14 @@ def merkle_over_dir_lstat(root):
                     # expected_verdict.json was derived against).
                     continue
                 if not stat.S_ISREG(mode):
-                    raise OSError(errno.EINVAL, "refusing non-regular, non-symlink entry %r under tree "
-                                                 "%r (mode=%s) -- this hasher never opens a FIFO/socket/"
-                                                 "device node" % (rel, root, oct(mode)))
+                    raise OSError(errno.EINVAL, f"refusing non-regular, non-symlink entry {rel!r} under tree "
+                                                 f"{root!r} (mode={oct(mode)}) -- this hasher never opens a FIFO/socket/"
+                                                 "device node")
                 try:
                     with open(full, "rb", opener=_nofollow_opener) as fh:
                         data = fh.read()
                 except OSError as exc:
-                    raise OSError(exc.errno, "cannot read %r under tree %r: %s" % (rel, root, exc))
+                    raise OSError(exc.errno, f"cannot read {rel!r} under tree {root!r}: {exc}")
                 digest = "sha256:" + hashlib.sha256(data).hexdigest()
                 pairs.append((rel, digest))
     pairs.sort(key=lambda p: p[0].encode("utf-8"))
@@ -1308,19 +1307,19 @@ def _no_dups(pairs):
     seen = {}
     for k, v in pairs:
         if k in seen:
-            raise ValueError("duplicate key %r" % k)
+            raise ValueError(f"duplicate key {k!r}")
         seen[k] = v
     return seen
 
 
 def _bad_const(name):
-    raise ValueError("non-canonical JSON constant %s" % name)
+    raise ValueError(f"non-canonical JSON constant {name}")
 
 
 def _finite_float(text):
     val = float(text)
     if val != val or val in (float("inf"), float("-inf")):
-        raise ValueError("non-finite number %s" % text)
+        raise ValueError(f"non-finite number {text}")
     return val
 
 
@@ -1335,7 +1334,7 @@ def _json_arg(text, name):
     try:
         return strict_loads(text)
     except ValueError as exc:
-        print("fc_common: bad JSON for %s: %s" % (name, exc), file=sys.stderr)
+        print(f"fc_common: bad JSON for {name}: {exc}", file=sys.stderr)
         sys.exit(2)
 
 
@@ -1346,7 +1345,7 @@ def cmd_emit(a):
         return 2
     bad = [k for k in RESERVED if k in body]
     if bad:
-        print("fc_common: reserved body key(s) refused: %s" % ", ".join(bad), file=sys.stderr)
+        print("fc_common: reserved body key(s) refused: {}".format(", ".join(bad)), file=sys.stderr)
         return 2
     meta = {} if a.run_meta_json is None else _json_arg(a.run_meta_json, "--run-meta-json")
     if not isinstance(meta, dict):
@@ -1356,7 +1355,7 @@ def cmd_emit(a):
         print("fc_common: self-test failed; no result file written", file=sys.stderr)
         return 3
     if not SCHEMA_RE.fullmatch(a.schema):
-        print("fc_common: --schema must match <tool>/v<N>, got %r" % a.schema, file=sys.stderr)
+        print(f"fc_common: --schema must match <tool>/v<N>, got {a.schema!r}", file=sys.stderr)
         return 2
     doc = dict(body)
     doc["schema"] = a.schema
@@ -1367,7 +1366,7 @@ def cmd_emit(a):
         doc["run_meta"] = meta
         data = (canon(doc) + "\n").encode("utf-8")
     except (UnicodeEncodeError, ValueError) as exc:
-        print("fc_common: body not encodable as UTF-8: %s" % exc, file=sys.stderr)
+        print(f"fc_common: body not encodable as UTF-8: {exc}", file=sys.stderr)
         return 2
     out_dir = os.path.dirname(os.path.abspath(a.out))
     try:
@@ -1384,7 +1383,7 @@ def cmd_emit(a):
                 os.unlink(tmp)
             raise
     except OSError as exc:
-        print("fc_common: cannot write --out: %s" % exc, file=sys.stderr)
+        print(f"fc_common: cannot write --out: {exc}", file=sys.stderr)
         return 2
     return a.code
 
@@ -1394,7 +1393,7 @@ def cmd_body_hash(a):
         with open(a.doc, encoding="utf-8") as fh:
             doc = strict_loads(fh.read())
     except (OSError, ValueError) as exc:
-        print("fc_common: cannot read doc: %s" % exc, file=sys.stderr)
+        print(f"fc_common: cannot read doc: {exc}", file=sys.stderr)
         return 2
     if not isinstance(doc, dict):
         print("fc_common: doc must be a JSON object", file=sys.stderr)
@@ -1402,7 +1401,7 @@ def cmd_body_hash(a):
     try:
         recomputed = body_hash_of(doc)
     except (UnicodeEncodeError, ValueError) as exc:
-        print("fc_common: body not encodable as UTF-8: %s" % exc, file=sys.stderr)
+        print(f"fc_common: body not encodable as UTF-8: {exc}", file=sys.stderr)
         return 2
     if not a.verify:
         print(recomputed)
@@ -1415,7 +1414,7 @@ def cmd_body_hash(a):
         print("fc_common: --verify: stored body_hash is not 64 lowercase hex characters", file=sys.stderr)
         return 2
     if stored != recomputed:
-        print("fc_common: body_hash mismatch: stored=%s recomputed=%s" % (stored, recomputed))
+        print(f"fc_common: body_hash mismatch: stored={stored} recomputed={recomputed}")
         return 1
     print(recomputed)
     return 0
@@ -1431,7 +1430,7 @@ def cmd_needle(a):
     hay_l = _json_arg(a.haystack, "--haystack")
     for name, val in (("--present", present), ("--fabricated", fabricated), ("--haystack", hay_l)):
         if not isinstance(val, list) or any(not _scalar(x) for x in val):
-            print("fc_common: %s must be a JSON list of scalars (str/int/float/bool/null)" % name, file=sys.stderr)
+            print(f"fc_common: {name} must be a JSON list of scalars (str/int/float/bool/null)", file=sys.stderr)
             return 2
     if not present or not fabricated:
         print("fc_common: needle sets must be non-empty", file=sys.stderr)
@@ -1443,7 +1442,7 @@ def cmd_needle(a):
     missing = [x for x in present if key(x) not in hay]
     found_fab = [x for x in fabricated if key(x) in hay]
     if missing or found_fab:
-        print("fc_common: needle FAIL missing=%s fabricated_found=%s" % (missing, found_fab), file=sys.stderr)
+        print(f"fc_common: needle FAIL missing={missing} fabricated_found={found_fab}", file=sys.stderr)
         return 3
     return 0
 
@@ -1670,7 +1669,7 @@ def _timeout_from_env():
     if raw is None:
         return DETERMINISM_TIMEOUT_DEFAULT_S
     if not TIMEOUT_RE.fullmatch(raw) or int(raw) < 1:
-        print("fc_common: FC_DETERMINISM_TIMEOUT_S must be a positive integer of at most 6 digits, got %r" % raw,
+        print(f"fc_common: FC_DETERMINISM_TIMEOUT_S must be a positive integer of at most 6 digits, got {raw!r}",
               file=sys.stderr)
         return None
     return int(raw)
@@ -1692,7 +1691,7 @@ def cmd_determinism(a):
             try:
                 rc = _run_bounded(cmd, env, timeout_s)
             except OSError as exc:
-                print("fc_common: cannot run command: %s" % exc, file=sys.stderr)
+                print(f"fc_common: cannot run command: {exc}", file=sys.stderr)
                 return 4
             if rc is NO_HONEST_VERDICT:
                 # SIGCHLD was inherited as SIG_IGN (or some other cause put this process's own reaping of
@@ -1723,7 +1722,7 @@ def cmd_determinism(a):
             body = {k: v for k, v in doc.items() if k not in EXCLUDED}
             runs.append((rc, body_hash_of(doc), json.dumps(body, sort_keys=True, indent=1, ensure_ascii=False)))
     if runs[0][:2] != runs[1][:2]:
-        print("fc_common: nondeterministic rc/body_hash %s/%s != %s/%s" % (runs[0][0], runs[0][1], runs[1][0], runs[1][1]),
+        print(f"fc_common: nondeterministic rc/body_hash {runs[0][0]}/{runs[0][1]} != {runs[1][0]}/{runs[1][1]}",
               file=sys.stderr)
         diff = list(difflib.unified_diff(runs[0][2].splitlines(), runs[1][2].splitlines(), "run1", "run2", lineterm="", n=1))
         for line in diff[:40]:
@@ -1777,7 +1776,7 @@ def main(argv):
     try:
         return table[a.cmd_name](a)
     except Exception as exc:  # C-001: an internal error is never a finding (1)
-        print("fc_common: internal error: %s: %s" % (type(exc).__name__, exc), file=sys.stderr)
+        print(f"fc_common: internal error: {type(exc).__name__}: {exc}", file=sys.stderr)
         return EXIT_INTERNAL
 
 

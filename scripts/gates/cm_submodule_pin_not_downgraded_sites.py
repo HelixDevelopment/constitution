@@ -95,11 +95,11 @@ def lint(mode, gate, hook, table, test, inv, dirs=None, eqok=None):
     g, h, sites = census(gate, hook)
     bad = []
     T = open(test, encoding='utf-8').read()
-    reg = set(re.findall(r'^  (?:mutant|mutf|hkmutf|eqp) ([^ \n]+)', T, re.M))
+    reg = set(re.findall(r'^  (?:mutant|mutf|hkmutf|eqp) ([^ \n]+)', T, re.MULTILINE))
     # generated member mutants are registered through the ledger
-    reg |= set(re.findall(r'^  (?:mutant|mutf|hkmutf|eqp|mutpath) ([^ \n]+)', T, re.M))
+    reg |= set(re.findall(r'^  (?:mutant|mutf|hkmutf|eqp|mutpath) ([^ \n]+)', T, re.MULTILINE))
     wantkeys = set()
-    for m in re.finditer(r'^want\+?="([^"]*)"', T, re.M):
+    for m in re.finditer(r'^want\+?="([^"]*)"', T, re.MULTILINE):
         wantkeys |= {t.split('=', 1)[0] for t in m.group(1).split()}
     invids = set(l.split('\t', 1)[0] for l in open(inv, encoding='utf-8') if l.strip() and not l.startswith('#'))
     rows = []

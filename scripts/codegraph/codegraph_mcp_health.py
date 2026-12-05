@@ -74,17 +74,17 @@ BUSY = []             # set when a live writer made the round trip impossible (e
 
 def say(hid, status, text):
     RESULTS.append((hid, status, text))
-    print("HEALTH %s %s %s" % (hid, status, text), flush=True)
+    print(f"HEALTH {hid} {status} {text}", flush=True)
 
 
 def heal_say(action, status, text, log=None):
     HEALS.append((action, status, text))
-    line = "HEAL %s %s %s" % (action, status, text)
+    line = f"HEAL {action} {status} {text}"
     print(line, flush=True)
     if log:
         try:
             with open(log, "a") as f:
-                f.write("%s %s\n" % (time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), line))
+                f.write("{} {}\n".format(time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), line))
         except OSError:
             pass
 
@@ -137,12 +137,12 @@ def load_server(mcp_json):
     try:
         data = json.load(open(mcp_json))
     except FileNotFoundError:
-        return None, "no .mcp.json at %s" % mcp_json
+        return None, f"no .mcp.json at {mcp_json}"
     except ValueError as e:
-        return None, ".mcp.json is not valid JSON: %s" % str(e)[:100]
+        return None, f".mcp.json is not valid JSON: {str(e)[:100]}"
     srv = (data.get("mcpServers") or {}).get("codegraph")
     if not isinstance(srv, dict) or not srv.get("command"):
-        return None, "no `codegraph` server with a command in %s" % mcp_json
+        return None, f"no `codegraph` server with a command in {mcp_json}"
     return srv, ""
 
 
@@ -155,7 +155,7 @@ def run(cmd, cwd=None, timeout=60, env=None):
         p = subprocess.run(cmd, cwd=cwd, capture_output=True, text=True, timeout=timeout, env=env)
         return p.returncode, p.stdout, p.stderr
     except subprocess.TimeoutExpired:
-        return 124, "", "timeout after %ss" % timeout
+        return 124, "", f"timeout after {timeout}s"
     except OSError as e:
         return 127, "", str(e)
 
@@ -192,7 +192,7 @@ def check_version(project, expect, pin_file):
                         expect = m.group(1)
                     break
             if not expect:
-                say("H2", "FAIL", "pin file %s has no `version=` line" % pf)
+                say("H2", "FAIL", f"pin file {pf} has no `version=` line")
                 return None
     cands = path_codegraphs()
     if not cands:
@@ -201,16 +201,16 @@ def check_version(project, expect, pin_file):
     vers = [(c, version_of(c)) for c in cands]
     eff_path, eff = vers[0]
     if eff is None:
-        say("H2", "FAIL", "`%s --version` produced no version (cannot read the installed version)" % eff_path)
+        say("H2", "FAIL", f"`{eff_path} --version` produced no version (cannot read the installed version)")
         return None
     distinct = sorted({v for _, v in vers if v})
     if expect and eff != expect:
-        say("H2", "FAIL", "installed %s (first on PATH: %s) != pinned %s" % (eff, eff_path, expect))
+        say("H2", "FAIL", f"installed {eff} (first on PATH: {eff_path}) != pinned {expect}")
     elif len(distinct) > 1:
         say("H2", "WARN", "PATH carries %d codegraph installs with versions %s (first wins: %s %s) — PATH-order dependent%s"
-            % (len(vers), distinct, eff_path, eff, "; pin %s matches the first" % expect if expect else ""))
+            % (len(vers), distinct, eff_path, eff, f"; pin {expect} matches the first" if expect else ""))
     else:
-        say("H2", "PASS", "installed %s (%s)%s" % (eff, eff_path, " == pin" if expect else "; no pin declared (WARN-free, but a pin makes drift a FAIL)"))
+        say("H2", "PASS", "installed {} ({}){}".format(eff, eff_path, " == pin" if expect else "; no pin declared (WARN-free, but a pin makes drift a FAIL)"))
     return eff
 
 
@@ -224,10 +224,10 @@ def wrapper_of(cmd, project):
 def check_runner(cmd, project, heal, hlog):
     w = wrapper_of(cmd, project)
     if not w:
-        say("H3", "WARN", "declared server is not the sanctioned read-only wrapper (codegraph_mcp.sh): %s — a stock server writes and daemonizes" % " ".join(cmd[:3]))
+        say("H3", "WARN", "declared server is not the sanctioned read-only wrapper (codegraph_mcp.sh): {} — a stock server writes and daemonizes".format(" ".join(cmd[:3])))
         return "ok"
     if not os.path.isfile(w):
-        say("H3", "FAIL", "wrapper path in .mcp.json does not exist: %s" % w)
+        say("H3", "FAIL", f"wrapper path in .mcp.json does not exist: {w}")
         return "fail"
     rc, so, se = run(["bash", w, "--dry-run"], cwd=project, timeout=300)
     if rc == 0:
@@ -235,14 +235,14 @@ def check_runner(cmd, project, heal, hlog):
         return "ok"
     first = (se.strip().splitlines() or ["(no stderr)"])[-1][:260]
     if rc == 4:      # the wrapper's own documented refusal: a LIVE writer holds the database (by design, transient)
-        say("H3", "WARN", "BUSY — a live writer holds the database, so the wrapper refuses to start (by design, transient): %s" % first)
+        say("H3", "WARN", f"BUSY — a live writer holds the database, so the wrapper refuses to start (by design, transient): {first}")
         return "busy"
     drift = "REFUSED" in se or "anchor" in se
     if heal and not drift:
         tool = os.path.join(os.path.dirname(w), "fk_index_patch.py")
         rc2, so2, se2 = run([sys.executable, tool, "--patches", "mcpro1", "--print-bin"], timeout=600)
         if rc2 == 0:
-            heal_say("A3", "DONE", "rebuilt the read-only runner: %s" % so2.strip()[:160], hlog)
+            heal_say("A3", "DONE", f"rebuilt the read-only runner: {so2.strip()[:160]}", hlog)
             rc3, _, se3 = run(["bash", w, "--dry-run"], cwd=project, timeout=300)
             if rc3 == 0:
                 say("H3", "PASS", "wrapper --dry-run resolves a receipt-valid read-only runner (after A3)")
@@ -290,19 +290,18 @@ def check_state(project, heal, hlog, wedge_s):
     if sock_present and not daemon_alive:
         stale.append(("daemon.sock", os.path.join(cg, "daemon.sock"), None, "dead"))
     if live_codegraph:
-        say("H4", "PASS", "live codegraph holder(s): %s (the read-only wrapper refuses to start while a writer lives — by design)"
-            % ", ".join("%s=pid %d" % (n, pid) for n, pid, _ in live_codegraph))
+        say("H4", "PASS", "live codegraph holder(s): {} (the read-only wrapper refuses to start while a writer lives — by design)".format(", ".join("%s=pid %d" % (n, pid) for n, pid, _ in live_codegraph)))
     if stale:
-        say("H4", "WARN", "stale state file(s): %s" % ", ".join("%s (holder %s %s)" % (n, pid if pid else "-", st) for n, _, pid, st in stale))
+        say("H4", "WARN", "stale state file(s): {}".format(", ".join("{} (holder {} {})".format(n, pid if pid else "-", st) for n, _, pid, st in stale)))
         if heal:
-            dest = os.path.join(cg, "index_runs", "health_reaped_%s" % time.strftime("%Y%m%dT%H%M%SZ", time.gmtime()))
+            dest = os.path.join(cg, "index_runs", "health_reaped_{}".format(time.strftime("%Y%m%dT%H%M%SZ", time.gmtime())))
             os.makedirs(dest, exist_ok=True)
             for n, p, pid, st in stale:
                 try:
                     shutil.move(p, os.path.join(dest, n))
-                    heal_say("A1", "DONE", "moved %s aside to %s (holder pid %s: %s)" % (n, dest, pid if pid else "-", st), hlog)
+                    heal_say("A1", "DONE", "moved {} aside to {} (holder pid {}: {})".format(n, dest, pid if pid else "-", st), hlog)
                 except OSError as e:
-                    heal_say("A1", "REFUSED", "could not move %s: %s" % (n, e), hlog)
+                    heal_say("A1", "REFUSED", f"could not move {n}: {e}", hlog)
     elif not live_codegraph:
         say("H4", "PASS", "no stale state files")
     # wedged daemon (A4)
@@ -319,7 +318,7 @@ def check_state(project, heal, hlog, wedge_s):
 def kill_wedged(pid, hlog):
     argv = proc_argv(pid)
     if not (isinstance(pid, int) and pid > 1 and argv and is_codegraph_process(argv)):
-        heal_say("A4", "REFUSED", "pid %s identity not verified as a codegraph process" % pid, hlog)
+        heal_say("A4", "REFUSED", f"pid {pid} identity not verified as a codegraph process", hlog)
         return
     os.kill(pid, signal.SIGTERM)
     for _ in range(15):
@@ -375,14 +374,14 @@ def check_wal(project, heal, hlog, warn_mb, fail_gib):
         if h is None:
             heal_say("A2", "REFUSED", "cannot enumerate /proc to prove there is no live holder", hlog)
         elif h:
-            heal_say("A2", "SKIP", "live holder(s) of the database: %s — no checkpoint" % h, hlog)
+            heal_say("A2", "SKIP", f"live holder(s) of the database: {h} — no checkpoint", hlog)
         else:
             lockf = os.path.join(cg, ".helix_index.flock")
             fd = os.open(lockf, os.O_RDWR | os.O_CREAT, 0o644)
             try:
                 fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
             except OSError:
-                heal_say("A2", "REFUSED", "the writer flock %s is held by another launcher" % lockf, hlog)
+                heal_say("A2", "REFUSED", f"the writer flock {lockf} is held by another launcher", hlog)
                 os.close(fd)
                 return
             try:
@@ -392,7 +391,7 @@ def check_wal(project, heal, hlog, warn_mb, fail_gib):
                 after = os.path.getsize(wal) if os.path.isfile(wal) else 0
                 heal_say("A2", "DONE" if after < sz else "SKIP", "wal_checkpoint(TRUNCATE) %s: WAL %d -> %d bytes" % (r, sz, after), hlog)
             except sqlite3.Error as e:
-                heal_say("A2", "REFUSED", "checkpoint failed: %s" % e, hlog)
+                heal_say("A2", "REFUSED", f"checkpoint failed: {e}", hlog)
             finally:
                 os.close(fd)
 
@@ -447,7 +446,7 @@ def check_user_scope():
                 if "codegraph_mcp.sh" in joined:
                     continue
                 if re.search(r"(^|/)codegraph(\.js)?(\s|$)", joined) or "@colbymchenry/codegraph" in joined:
-                    bad.append("%s [%s/%s]: %s" % (f, scope, name, " ".join(argv[:3])))
+                    bad.append("{} [{}/{}]: {}".format(f, scope, name, " ".join(argv[:3])))
     if bad:
         say("H7", "WARN", "user-scope stock codegraph server(s) (spawn a writer + daemon, no read-only guarantee): " + "; ".join(bad))
     else:
@@ -518,7 +517,7 @@ def call_tool(s, mid, name, args, timeout):
     s.send({"jsonrpc": "2.0", "id": mid, "method": "tools/call", "params": {"name": name, "arguments": args}})
     m = s.recv(mid, timeout)
     if not m or "result" not in m:
-        return None, "no answer in %ss" % timeout
+        return None, f"no answer in {timeout}s"
     res = m["result"]
     text = "".join(c.get("text", "") for c in res.get("content", []) if isinstance(c, dict))
     return (not res.get("isError"), text)
@@ -531,15 +530,15 @@ def check_roundtrip(cmd, project, t_init, t_list, t_call, probe_symbol):
     try:
         s = Session(cmd, project)
     except OSError as e:
-        say("H8", "FAIL", "cannot spawn the declared server %s: %s" % (cmd[:2], e))
+        say("H8", "FAIL", f"cannot spawn the declared server {cmd[:2]}: {e}")
         return
     s.send({"jsonrpc": "2.0", "id": 1, "method": "initialize",
             "params": {"protocolVersion": "2024-11-05", "capabilities": {}, "clientInfo": {"name": "codegraph_mcp_health", "version": "1"}}})
     m = s.recv(1, t_init)
     if not m or "result" not in m:
         rc, err = s.close()
-        why = "server exited rc=%s before answering initialize (the client sees `-32000 Connection closed`)" % rc if s.eof else "no initialize answer within %ss" % t_init
-        say("H8", "FAIL", "%s; stderr: %s" % (why, " | ".join(err.strip().splitlines()[-3:])[:360] or "(empty)"))
+        why = f"server exited rc={rc} before answering initialize (the client sees `-32000 Connection closed`)" if s.eof else f"no initialize answer within {t_init}s"
+        say("H8", "FAIL", "{}; stderr: {}".format(why, " | ".join(err.strip().splitlines()[-3:])[:360] or "(empty)"))
         return
     t_i = time.time() - t0
     s.send({"jsonrpc": "2.0", "method": "notifications/initialized"})
@@ -548,16 +547,16 @@ def check_roundtrip(cmd, project, t_init, t_list, t_call, probe_symbol):
     tools = [t.get("name") for t in ((m or {}).get("result") or {}).get("tools", [])] if m else []
     if not tools:
         s.close()
-        say("H8", "FAIL", "initialize ok in %.1fs but tools/list returned no tools within %ss" % (t_i, t_list))
+        say("H8", "FAIL", f"initialize ok in {t_i:.1f}s but tools/list returned no tools within {t_list}s")
         return
     t_l = time.time() - t0
     ok, text = call_tool(s, 3, "codegraph_status", {}, t_call)
     detail = "initialize %.1fs, tools/list %.1fs (%d tools)" % (t_i, t_l, len(tools))
     status, msg = "PASS", ""
     if ok is None:
-        status, msg = "FAIL", "codegraph_status gave no answer (%s)" % text
+        status, msg = "FAIL", f"codegraph_status gave no answer ({text})"
     elif not ok or not text.strip():
-        status, msg = "FAIL", "codegraph_status returned isError or empty text: %s" % text[:160]
+        status, msg = "FAIL", f"codegraph_status returned isError or empty text: {text[:160]}"
     elif probe_symbol:
         ok2, t2 = call_tool(s, 4, "codegraph_search", {"query": probe_symbol}, t_call)
         neg = "zz_cg_health_absent_%d" % os.getpid()
@@ -565,18 +564,18 @@ def check_roundtrip(cmd, project, t_init, t_list, t_call, probe_symbol):
         hit = re.compile(r"Search Results \((\d+) found\)")
         m2, m3 = hit.search(t2 or ""), hit.search(t3 or "")
         if not ok2 or not m2 or int(m2.group(1)) < 1 or probe_symbol.lower() not in (t2 or "").lower():
-            status, msg = "FAIL", "positive control: known symbol %r not found by codegraph_search" % probe_symbol
+            status, msg = "FAIL", f"positive control: known symbol {probe_symbol!r} not found by codegraph_search"
         elif ok3 is None or (m3 and int(m3.group(1)) > 0):
             status, msg = "FAIL", "negative control: a fabricated symbol was matched (the instrument cannot discriminate)"
         else:
-            msg = "known symbol %r found; fabricated symbol not found (controls hold)" % probe_symbol
+            msg = f"known symbol {probe_symbol!r} found; fabricated symbol not found (controls hold)"
     rc, err = s.close()
     after = {n for n in ("writer.pid", "daemon.pid", "daemon.sock") if os.path.lexists(os.path.join(cg, n))}
     created = sorted(after - before)
     if status == "PASS" and created and wrapper_of(cmd, project):
-        status, msg = "FAIL", "the read-only session created %s (a read-only server must write no writer/daemon file)" % created
-    say("H8", status, "%s%s; total %.1fs%s" % (detail, ("; " + msg) if msg else "", time.time() - t0,
-                                              "; stderr: %s" % err.strip().splitlines()[-1][:160] if (status != "PASS" and err.strip()) else ""))
+        status, msg = "FAIL", f"the read-only session created {created} (a read-only server must write no writer/daemon file)"
+    say("H8", status, "{}{}; total {:.1f}s{}".format(detail, ("; " + msg) if msg else "", time.time() - t0,
+                                              f"; stderr: {err.strip().splitlines()[-1][:160]}" if (status != "PASS" and err.strip()) else ""))
 
 
 def installed_schema(src):
@@ -591,15 +590,15 @@ def installed_schema(src):
 def check_index(project):
     db = os.path.join(project, ".codegraph", "codegraph.db")
     if not os.path.isfile(db):
-        say("H9", "WARN", "no index at %s (the wrapper refuses to start without one)" % db)
+        say("H9", "WARN", f"no index at {db} (the wrapper refuses to start without one)")
         return
     try:
-        c = sqlite3.connect("file:%s?mode=ro" % db, uri=True, timeout=5)
+        c = sqlite3.connect(f"file:{db}?mode=ro", uri=True, timeout=5)
         meta = dict((k, v) for k, v, *_ in c.execute("select key,value,updated_at from project_metadata"))
         sv = c.execute("select max(version) from schema_versions").fetchone()[0]
         c.close()
     except sqlite3.Error as e:
-        say("H9", "WARN", "index metadata not readable now (%s) — possibly a live writer" % str(e)[:120])
+        say("H9", "WARN", f"index metadata not readable now ({str(e)[:120]}) — possibly a live writer")
         return
     src = None
     try:
@@ -609,8 +608,8 @@ def check_index(project):
     except Exception:
         pass
     cur = installed_schema(src) if src else None
-    notes = ["index_state=%s" % meta.get("index_state"), "synthesis_pending=%s" % meta.get("synthesis_pending"),
-             "db schema v%s" % sv, "installed schema %s" % ("v%d" % cur if cur else "unknown")]
+    notes = ["index_state={}".format(meta.get("index_state")), "synthesis_pending={}".format(meta.get("synthesis_pending")),
+             f"db schema v{sv}", "installed schema %s" % ("v%d" % cur if cur else "unknown")]
     if cur and sv and sv > cur:
         say("H9", "FAIL", "; ".join(notes) + " — the index is NEWER than the installed software (it cannot open it)")
     elif cur and sv and sv < cur:
@@ -642,7 +641,7 @@ def main():
     a = ap.parse_args()
     project = os.path.realpath(a.project)
     if not os.path.isdir(project):
-        print("codegraph_mcp_health: project directory not found: %s" % a.project, file=sys.stderr)
+        print(f"codegraph_mcp_health: project directory not found: {a.project}", file=sys.stderr)
         return 2
     mcp = a.mcp_json or os.path.join(project, ".mcp.json")
     cg = os.path.join(project, ".codegraph")
@@ -650,7 +649,7 @@ def main():
     # "indexed" means an index DATABASE exists, not that a `.codegraph` directory does (the constitution tracks
     # `.codegraph/.gitignore`, so the bare directory exists in every checkout; review round 2, R2-F6).
     if srv is None and not os.path.isfile(os.path.join(cg, "codegraph.db")):
-        print("HEALTH H1 SKIP %s and no %s index database — nothing to inspect (not a PASS)" % (why, os.path.join(cg, "codegraph.db")))
+        print("HEALTH H1 SKIP {} and no {} index database — nothing to inspect (not a PASS)".format(why, os.path.join(cg, "codegraph.db")))
         return 3
     if a.heal and os.path.isdir(cg):
         os.makedirs(os.path.join(cg, "index_runs"), exist_ok=True)
@@ -664,7 +663,7 @@ def main():
             cmd = None
         else:
             cmd = effective_cmd(srv)
-            say("H1", "PASS", "declared server: %s" % " ".join(cmd))
+            say("H1", "PASS", "declared server: {}".format(" ".join(cmd)))
         check_version(project, a.expect_version, a.pin)
         runner = check_runner(cmd, project, heal, hlog) if cmd else "fail"
         check_state(project, heal, hlog, a.wedge_s)

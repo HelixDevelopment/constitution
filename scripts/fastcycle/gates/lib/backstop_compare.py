@@ -362,28 +362,28 @@ def main(argv):
 
     for label, path in (("--fast", a.fast), ("--full", a.full)):
         if not os.path.isfile(path):
-            sys.stderr.write("backstop_compare: %s not found: %s\n" % (label, path))
+            sys.stderr.write(f"backstop_compare: {label} not found: {path}\n")
             return EXIT_USAGE
     if a.apply and not os.path.isfile(a.map):
-        sys.stderr.write("backstop_compare: --map not found: %s\n" % a.map)
+        sys.stderr.write(f"backstop_compare: --map not found: {a.map}\n")
         return EXIT_USAGE
 
     try:
         result, exit_code = build_result(a.fast, a.full)
     except (OSError, json.JSONDecodeError, KeyError) as exc:
-        sys.stderr.write("backstop_compare: cannot read/parse --fast/--full: %s\n" % exc)
+        sys.stderr.write(f"backstop_compare: cannot read/parse --fast/--full: {exc}\n")
         return EXIT_USAGE
 
     if a.determinism_check:
         try:
             result2, _ = build_result(a.fast, a.full)
         except (OSError, json.JSONDecodeError, KeyError) as exc:
-            sys.stderr.write("backstop_compare: --determinism-check second run failed: %s\n" % exc)
+            sys.stderr.write(f"backstop_compare: --determinism-check second run failed: {exc}\n")
             return EXIT_USAGE
         if result["body_hash"] != result2["body_hash"]:
             sys.stderr.write(
                 "backstop_compare: --determinism-check FAILED: two consecutive runs "
-                "produced different bodies (%s != %s)\n" % (result["body_hash"], result2["body_hash"])
+                "produced different bodies ({} != {})\n".format(result["body_hash"], result2["body_hash"])
             )
             return EXIT_FINDING
 
@@ -394,15 +394,13 @@ def main(argv):
     # below, which DOES always write --out regardless of exit code).
     if result.get("change_id_mismatch"):
         sys.stderr.write(
-            "backstop_compare: change_id UNCONFIRMED-equal between --fast (%s) "
-            "and --full (%s) -- refusing to compute a drift verdict for two "
+            "backstop_compare: change_id UNCONFIRMED-equal between --fast ({}) "
+            "and --full ({}) -- refusing to compute a drift verdict for two "
             "lanes that cannot be confirmed to name the SAME change "
-            "(T085 Round 2 I-R2-6)\n"
-            % (result["fast_change_id"], result["full_change_id"])
+            "(T085 Round 2 I-R2-6)\n".format(result["fast_change_id"], result["full_change_id"])
         )
         print(
-            "CHANGE_ID_MISMATCH fast=%s full=%s"
-            % (result["fast_change_id"], result["full_change_id"]),
+            "CHANGE_ID_MISMATCH fast={} full={}".format(result["fast_change_id"], result["full_change_id"]),
             file=sys.stderr,
         )
         return exit_code
@@ -419,11 +417,11 @@ def main(argv):
     else:
         for d in result["drift"]:
             fast_label = d["fast_verdict"] if d["fast_verdict"] is not None else "ABSENT"
-            print("DRIFT gate=%s fast=%s full=FAIL" % (d["gate_id"], fast_label))
+            print("DRIFT gate={} fast={} full=FAIL".format(d["gate_id"], fast_label))
         print("DRIFT_COUNT=%d" % result["drift_count"])
         for u in result["unverified"]:
             full_label = u["full_verdict"] if u["full_verdict"] is not None else "ABSENT"
-            print("UNVERIFIED gate=%s fast=%s full=%s" % (
+            print("UNVERIFIED gate={} fast={} full={}".format(
                 u["gate_id"],
                 u["fast_verdict"] if u["fast_verdict"] is not None else "ABSENT",
                 full_label,
@@ -434,9 +432,9 @@ def main(argv):
         drifting_ids = [d["gate_id"] for d in result["drift"]]
         updated, unknown, backup = apply_force_full(a.map, drifting_ids)
         if updated:
-            print("APPLY: force_full=true set for %s (backup: %s)" % (", ".join(updated), backup))
+            print("APPLY: force_full=true set for {} (backup: {})".format(", ".join(updated), backup))
         if unknown:
-            print("APPLY: gate id(s) not present in %s, left unmarked: %s" % (a.map, ", ".join(unknown)))
+            print("APPLY: gate id(s) not present in {}, left unmarked: {}".format(a.map, ", ".join(unknown)))
 
     return exit_code
 

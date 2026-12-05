@@ -134,9 +134,7 @@ def pandoc_count(exe, body):
     n = 0
     for blk in json.loads(p.stdout)["blocks"]:
         t, c = blk.get("t"), blk.get("c")
-        if t in ("Para", "Plain") and first_strong(c):
-            n += 1
-        elif t == "Header" and c[0] in (1, 2) and first_strong(c[2]):
+        if t in ("Para", "Plain") and first_strong(c) or t == "Header" and c[0] in (1, 2) and first_strong(c[2]):
             n += 1
     return n
 
@@ -150,7 +148,7 @@ def main(argv):
         m = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(m)
     except Exception as exc:  # noqa: BLE001
-        print("LINEMODEL-BLIND cannot load the checker: %s" % exc)
+        print(f"LINEMODEL-BLIND cannot load the checker: {exc}")
         return 2
     mism = 0
     for case in CASES:
@@ -170,9 +168,9 @@ def main(argv):
             print("LM-FAIL %s: accepted, but the readers show %d line(s) (older reading %d)" % (cid, want, old))
         elif not accepted and cid in ACCEPT_PINNED:
             mism += 1
-            print("LM-FAIL %s: refused, but it is pinned as accepted: %s" % (cid, why[:80]))
+            print(f"LM-FAIL {cid}: refused, but it is pinned as accepted: {why[:80]}")
         else:
-            print("LM-PASS %s (%s)" % (cid, "accepted" if accepted else "refused: " + why[:60]))
+            print("LM-PASS {} ({})".format(cid, "accepted" if accepted else "refused: " + why[:60]))
     exe = None if "--no-pandoc" in argv else shutil.which("pandoc")
     pmode, pm = "SKIP", 0
     if exe is None:
@@ -181,22 +179,22 @@ def main(argv):
         ver = subprocess.run([exe, "--version"], capture_output=True, text=True).stdout.split("\n")[0]
         mv = re.match(r"pandoc(?:\.exe)? ([0-9]+)", ver)
         if not mv or int(mv.group(1)) < 3:
-            print("PANDOC: SKIP not pandoc 3 or later (%s)" % ver)
+            print(f"PANDOC: SKIP not pandoc 3 or later ({ver})")
         else:
             pmode = "checked"
-            print("PANDOC: %s" % ver)
+            print(f"PANDOC: {ver}")
             for case in CASES:
                 cid, body, cmp = case[0], case[1], case[3]
                 want = case[4] if len(case) > 4 else case[2]
                 if cmp is False:
-                    print("PANDOC-STRICTER %s (the checker is stricter than CommonMark here, by design)" % cid)
+                    print(f"PANDOC-STRICTER {cid} (the checker is stricter than CommonMark here, by design)")
                     continue
                 if cmp == "cr-blind":
-                    print("PANDOC-BLIND %s (pandoc drops a lone CR; markdown-it is the reference)" % cid)
+                    print(f"PANDOC-BLIND {cid} (pandoc drops a lone CR; markdown-it is the reference)")
                     continue
                 got = pandoc_count(exe, body)
                 if got == want:
-                    print("PANDOC-PASS %s" % cid)
+                    print(f"PANDOC-PASS {cid}")
                 else:
                     pm += 1
                     print("PANDOC-FAIL %s: pandoc %d, table %d" % (cid, got, want))
@@ -212,15 +210,15 @@ def main(argv):
         mm = 1
     else:
         mmode = "checked"
-        print("MDIT: markdown-it-py %s commonmark" % R.MDIT_VERSION)
+        print(f"MDIT: markdown-it-py {R.MDIT_VERSION} commonmark")
         for case in CASES:
             cid, body, cmp, want = case[0], case[1], case[3], case[2]
             if cmp is False:
-                print("MDIT-STRICTER %s (the checker is stricter than CommonMark here, by design)" % cid)
+                print(f"MDIT-STRICTER {cid} (the checker is stricter than CommonMark here, by design)")
                 continue
             got = len(R.mdit_lines(body))
             if got == want:
-                print("MDIT-PASS %s" % cid)
+                print(f"MDIT-PASS {cid}")
             else:
                 mm += 1
                 print("MDIT-FAIL %s: markdown-it %d, table %d" % (cid, got, want))

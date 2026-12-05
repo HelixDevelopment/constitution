@@ -426,8 +426,8 @@ def _lock_timeout_s():
         value = None
     if value is None or not math.isfinite(value) or value < 0:
         raise ConfigError(
-            "FC_TELEMETRY_DB_LOCK_TIMEOUT_S=%r is not a finite, non-negative number of "
-            "seconds (unset it for the default %s, or give e.g. 30)" % (raw, DEFAULT_LOCK_TIMEOUT_S))
+            f"FC_TELEMETRY_DB_LOCK_TIMEOUT_S={raw!r} is not a finite, non-negative number of "
+            f"seconds (unset it for the default {DEFAULT_LOCK_TIMEOUT_S}, or give e.g. 30)")
     return value
 
 
@@ -640,16 +640,16 @@ def _fc_default_item_prefix():
                     )
         except (OSError, ValueError, subprocess.SubprocessError) as exc:
             print(
-                "transcript_ingest: WARNING: could not run %s (%s: %s) -- "
+                f"transcript_ingest: WARNING: could not run {rp_script} ({type(exc).__name__}: {exc}) -- "
                 "falling back to the neutral 'WIT' item-tag prefix for "
-                "this run" % (rp_script, type(exc).__name__, exc),
+                "this run",
                 file=sys.stderr,
             )
             base = ""
     else:
         print(
-            "transcript_ingest: WARNING: %s not found -- falling back to "
-            "the neutral 'WIT' item-tag prefix for this run" % rp_script,
+            f"transcript_ingest: WARNING: {rp_script} not found -- falling back to "
+            "the neutral 'WIT' item-tag prefix for this run",
             file=sys.stderr,
         )
     return _fc_derive_key_prefix(base)
@@ -728,26 +728,24 @@ def _build_item_tag_re():
                         ignored.append(tok)
         if ignored:
             print(
-                "transcript_ingest: WARNING: FC_DISPATCH_EXTRA_ITEM_PREFIXES token(s) %s "
-                "ignored: a prefix is ASCII letters and digits only"
-                % " ".join("%r" % t for t in ignored),
+                "transcript_ingest: WARNING: FC_DISPATCH_EXTRA_ITEM_PREFIXES token(s) {} "
+                "ignored: a prefix is ASCII letters and digits only".format(" ".join(f"{t!r}" for t in ignored)),
                 file=sys.stderr,
             )
-        value_re = "(?:%s)-[0-9]+" % "|".join(prefixes)
+        value_re = "(?:{})-[0-9]+".format("|".join(prefixes))
     try:
         return re.compile(ITEM_TAG_TEMPLATE % value_re, re.ASCII)
     except re.error as exc:
         print(
             "transcript_ingest: WARNING: the configured item-tag pattern "
-            "(FC_DISPATCH_ITEM_ID_RE=%r FC_DISPATCH_EXTRA_ITEM_PREFIXES=%r) "
-            "is not a valid regex (%s) -- falling back to the derived "
+            "(FC_DISPATCH_ITEM_ID_RE={!r} FC_DISPATCH_EXTRA_ITEM_PREFIXES={!r}) "
+            "is not a valid regex ({}) -- falling back to the derived "
             "default prefix only for this run; item attribution via the "
-            "misconfigured value is LOST until the env var is fixed"
-            % (override, os.environ.get("FC_DISPATCH_EXTRA_ITEM_PREFIXES", ""), exc),
+            "misconfigured value is LOST until the env var is fixed".format(override, os.environ.get("FC_DISPATCH_EXTRA_ITEM_PREFIXES", ""), exc),
             file=sys.stderr,
         )
         fallback_prefix = _fc_default_item_prefix()
-        return re.compile(ITEM_TAG_TEMPLATE % ("(?:%s)-[0-9]+" % fallback_prefix), re.ASCII)
+        return re.compile(ITEM_TAG_TEMPLATE % (f"(?:{fallback_prefix})-[0-9]+"), re.ASCII)
 
 
 # The item tag is a whole token. Left: start of string or one ASCII
@@ -929,7 +927,7 @@ def iter_records(filepath, on_reject=None, warn=True):
         fh = open(filepath, "rb")
     except OSError as exc:
         if warn:
-            print("transcript_ingest: WARNING: cannot open %s: %s" % (filepath, exc), file=sys.stderr)
+            print(f"transcript_ingest: WARNING: cannot open {filepath}: {exc}", file=sys.stderr)
         READ_STATS["unreadable_files"] += 1
         return
     with fh:
@@ -1021,7 +1019,7 @@ def _read_sidecar_description(path):
         doc = None if len(data) > _SIDECAR_MAX_BYTES else json.loads(data.decode("utf-8"))
     except (OSError, ValueError, RecursionError):
         DISPATCH_STATS["bad_sidecars"] += 1
-        print("transcript_ingest: WARNING: cannot read the sidecar %s; it is not used" % path,
+        print(f"transcript_ingest: WARNING: cannot read the sidecar {path}; it is not used",
               file=sys.stderr)
         return None
     if doc is None:
@@ -1031,7 +1029,7 @@ def _read_sidecar_description(path):
         return None
     if not isinstance(doc, dict):
         DISPATCH_STATS["bad_sidecars"] += 1
-        print("transcript_ingest: WARNING: the sidecar %s is not a JSON object; it is not used" % path,
+        print(f"transcript_ingest: WARNING: the sidecar {path} is not a JSON object; it is not used",
               file=sys.stderr)
         return None
     desc = doc.get("description")
@@ -1131,7 +1129,7 @@ def build_dispatch_map(files):
         # reached by (the sidecar of a linked file sits next to the link).
         desc = None
         for sidecar_dir in dict.fromkeys((os.path.dirname(filepath), os.path.dirname(named))):
-            sidecar = os.path.join(sidecar_dir, "agent-%s.meta.json" % agent_id)
+            sidecar = os.path.join(sidecar_dir, f"agent-{agent_id}.meta.json")
             if os.path.isfile(sidecar):
                 desc = _read_sidecar_description(sidecar)
                 break
@@ -1212,9 +1210,9 @@ def classify_usage(it, ot, crt, cct, ref, filepath, usage_block_present=True):
     if not usage_block_present:
         what = 'no "usage" block present'
     else:
-        what = "usage block lacks %s" % ", ".join("message.usage.%s" % n for n in absent)
+        what = "usage block lacks {}".format(", ".join(f"message.usage.{n}" for n in absent))
     return (UNMEASURED,
-            "message.usage (assistant record %s in %s: %s)" % (ref, filepath, what),
+            f"message.usage (assistant record {ref} in {filepath}: {what})",
             None)
 
 
@@ -1267,9 +1265,9 @@ def build_row(filepath, lineno, rec, dispatch_map):
             attribution = {"item_id": None, "session_id": None}
             if agent_id not in _UNMAPPED_AGENTS:
                 _UNMAPPED_AGENTS.add(agent_id)
-                print("transcript_ingest: WARNING: agent %s wrote records but no dispatch "
+                print(f"transcript_ingest: WARNING: agent {agent_id} wrote records but no dispatch "
                       "record or subagent transcript names it; its turns are unattributed "
-                      "(item_id=NULL)" % agent_id, file=sys.stderr)
+                      "(item_id=NULL)", file=sys.stderr)
         item_id = attribution["item_id"]
         # A subagent record DOES carry its own sessionId in the real
         # captured schema (T048 restart round 8, F-comment: this used to say
@@ -1409,7 +1407,7 @@ def upsert_row(conn, row, is_replay=False):
     carries the usage; the owner (agent_id, item_id) is untouched. A counter that DECREASES relative to the stored row is reported
     on stderr; the maximum is still kept."""
     existing = conn.execute(
-        "SELECT %s FROM transcript_usage_events WHERE row_hash = ?" % ", ".join(_STORED_COLS),
+        "SELECT {} FROM transcript_usage_events WHERE row_hash = ?".format(", ".join(_STORED_COLS)),
         (row["row_hash"],),
     ).fetchone()
     if existing is None:
@@ -1456,7 +1454,7 @@ def upsert_row(conn, row, is_replay=False):
     grew = any(merged[n] != stored[n] for n in CORE_FIELDS)
     if not grew and reattribution is None:
         return "unchanged", None, stored["usage_status"]
-    ref = stored["msg_id"] or identity["record_uuid"] or ("line %s" % identity["lineno"])
+    ref = stored["msg_id"] or identity["record_uuid"] or ("line {}".format(identity["lineno"]))
     status, missing, total = classify_usage(
         merged["input_tokens"], merged["output_tokens"],
         merged["cache_read_input_tokens"], merged["cache_creation_input_tokens"],
@@ -1505,9 +1503,9 @@ def _process_record(conn, filepath, lineno, rec, dispatch_map, counts, final_sta
     except sqlite3.DatabaseError as exc:
         if not _is_record_level_db_error(exc):
             raise
-        reason = "error:%s" % type(exc).__name__
+        reason = f"error:{type(exc).__name__}"
     except Exception as exc:  # one record's failure never aborts the run
-        reason = "error:%s" % type(exc).__name__
+        reason = f"error:{type(exc).__name__}"
     else:
         counts["turns"] += 1
         counts[outcome] += 1
@@ -1527,17 +1525,17 @@ def cmd_ingest(args):
     # via main(), R3V1-M3).
     _lock_timeout_s()
     if not os.path.exists(args.path):
-        print("transcript_ingest: path does not exist: %s" % args.path, file=sys.stderr)
+        print(f"transcript_ingest: path does not exist: {args.path}", file=sys.stderr)
         return 1
     files = find_jsonl_files(args.path)
     if not files:
-        print("transcript_ingest: no .jsonl files found under %s" % args.path)
+        print(f"transcript_ingest: no .jsonl files found under {args.path}")
         return 0
 
     try:
         conn = open_db(args.db)
     except sqlite3.Error as exc:
-        print("transcript_ingest: cannot open --db %s: %s" % (args.db, exc), file=sys.stderr)
+        print(f"transcript_ingest: cannot open --db {args.db}: {exc}", file=sys.stderr)
         return 1
 
     dispatch_map = build_dispatch_map(files)
@@ -1563,9 +1561,9 @@ def cmd_ingest(args):
     try:
         conn.execute("BEGIN IMMEDIATE")
     except sqlite3.OperationalError as exc:
-        print("transcript_ingest: could not take the write lock on --db %s within %ss "
-              "(another ingest is probably running): %s -- nothing was written; rerun "
-              "it, or raise FC_TELEMETRY_DB_LOCK_TIMEOUT_S" % (args.db, _lock_timeout_s(), exc),
+        print(f"transcript_ingest: could not take the write lock on --db {args.db} within {_lock_timeout_s()}s "
+              f"(another ingest is probably running): {exc} -- nothing was written; rerun "
+              "it, or raise FC_TELEMETRY_DB_LOCK_TIMEOUT_S",
               file=sys.stderr)
         return 1
     try:
@@ -1584,9 +1582,9 @@ def cmd_ingest(args):
                 conn.execute("ROLLBACK")
             raise
     except sqlite3.DatabaseError as exc:
-        print("transcript_ingest: the database --db %s failed during the run (%s: %s) -- "
+        print(f"transcript_ingest: the database --db {args.db} failed during the run ({type(exc).__name__}: {exc}) -- "
               "the run was rolled back and nothing from this run was written; committed "
-              "rows from earlier runs are unchanged" % (args.db, type(exc).__name__, exc),
+              "rows from earlier runs are unchanged",
               file=sys.stderr)
         return 1
     # measured / unmeasured count the DISTINCT rows this run read, by their
@@ -1626,13 +1624,13 @@ def cmd_report(args):
     try:
         conn = open_db(args.db)
     except sqlite3.Error as exc:
-        print("transcript_ingest: cannot open --db %s: %s" % (args.db, exc), file=sys.stderr)
+        print(f"transcript_ingest: cannot open --db {args.db}: {exc}", file=sys.stderr)
         return 1
     group_col = GROUP_COLS[args.group_by]
     rows = conn.execute(
-        "SELECT %s AS grp, usage_status, input_tokens, output_tokens, "
+        f"SELECT {group_col} AS grp, usage_status, input_tokens, output_tokens, "
         "cache_read_input_tokens, cache_creation_input_tokens, total_tokens "
-        "FROM transcript_usage_events ORDER BY %s" % (group_col, group_col)
+        f"FROM transcript_usage_events ORDER BY {group_col}"
     ).fetchall()
     if not rows:
         print("transcript_ingest: report: no transcript_usage_events rows ingested yet")
@@ -1643,7 +1641,7 @@ def cmd_report(args):
             dict(status=status, input=it, output=ot, cache_read=crt,
                  cache_creation=cct, total=total)
         )
-    print("# transcript_ingest usage report — grouped by %s" % args.group_by)
+    print(f"# transcript_ingest usage report — grouped by {args.group_by}")
     print("# db=%s  rows=%d  groups=%d" % (args.db, len(rows), len(groups)))
     print()
     for grp, recs in sorted(groups.items(), key=lambda kv: (kv[0] is None, kv[0])):
@@ -1681,7 +1679,7 @@ def main(argv):
     try:
         return args.func(args)
     except ConfigError as exc:
-        print("transcript_ingest: refusing to run: %s" % exc, file=sys.stderr)
+        print(f"transcript_ingest: refusing to run: {exc}", file=sys.stderr)
         return 2
 
 

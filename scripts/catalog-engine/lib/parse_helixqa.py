@@ -140,12 +140,12 @@ def parse_helixqa_file(path, type_root):
         related = fields.get("related_issue") or ""
         matm = _RE_ATM.search(related) or _RE_ATM.search(name) or \
             _RE_ATM.search(cid)
-        atm_id = "ATM-%s" % matm.group(1) if matm else None
+        atm_id = f"ATM-{matm.group(1)}" if matm else None
         dispatches_to = fields.get("dispatches_to") or None
 
         steps = [{
-            "what": "HelixQA Challenge: %s" % name,
-            "how": "dispatches_to %s" % dispatches_to if dispatches_to
+            "what": f"HelixQA Challenge: {name}",
+            "how": f"dispatches_to {dispatches_to}" if dispatches_to
                    else "dispatch",
             "achieved": "PASS only on %d required_evidence token(s)"
                         % evidence_count if evidence_count else "",
@@ -181,7 +181,7 @@ def parse_helixqa_file(path, type_root):
             # dispatch to a runtime test is a metadata-only bluff).
             "bluff_proofed": bool(dispatches_to),
             "bluff_proofed_reasons": (
-                ["dispatches_to:%s" % os.path.basename(dispatches_to)]
+                [f"dispatches_to:{os.path.basename(dispatches_to)}"]
                 if dispatches_to else []),
             "physical_evidence": bool(phys),
             "physical_evidence_which": phys,

@@ -81,7 +81,7 @@ def probes(repo, work, write):
     for x in json.load(open(os.path.join(work, "r3.json"), encoding="utf-8")):
         got[("r3", x["field"], repr(x["value"]))] = (x["expect"], x["got"], x["reason"] or "")
     p = subprocess.run(py + [os.path.join(RD, "probe_r3b.py.txt"), repo], capture_output=True, text=True)
-    m3b = re.search(r"^separator-class cases (\d+) accepted (\d+)$", p.stdout, re.M)
+    m3b = re.search(r"^separator-class cases (\d+) accepted (\d+)$", p.stdout, re.MULTILINE)
     shape = [ln for ln in p.stdout.split("--- shape-only job", 1)[-1].splitlines()[1:] if ln.strip()]
     r3b_ok = bool(m3b) and m3b.group(2) == "0" and shape and not any(ln.rstrip().endswith(" None") for ln in shape)
     p = subprocess.run(py + [os.path.join(RD, "probe_r4.py.txt"), repo, repo], capture_output=True, text=True)
@@ -96,23 +96,23 @@ def probes(repo, work, write):
             kept += 1
             if key in changes:
                 stale += 1
-                print("REV-STALE %s %s %s: listed as narrowed but %s" % (key[0], key[1], key[2], g))
+                print(f"REV-STALE {key[0]} {key[1]} {key[2]}: listed as narrowed but {g}")
         elif exp == "REJ":
             rev += 1
-            print("REV-REVERSED %s %s %s: the reviewer refused it, the checker accepts it" % key)
+            print("REV-REVERSED {} {} {}: the reviewer refused it, the checker accepts it".format(*key))
         elif key in changes:
             narrowed += 1
-            print("REV-NARROWED %s %s %s: %s" % (key[0], key[1], key[2], changes[key]))
+            print(f"REV-NARROWED {key[0]} {key[1]} {key[2]}: {changes[key]}")
         else:
             unexpl += 1
-            print("REV-UNEXPLAINED %s %s %s: %s" % (key[0], key[1], key[2], reason))
+            print(f"REV-UNEXPLAINED {key[0]} {key[1]} {key[2]}: {reason}")
             if write:
-                print("ROW\t%s\t%s\t%s\t%s" % (key[0], key[1], key[2], reason))
+                print(f"ROW\t{key[0]}\t{key[1]}\t{key[2]}\t{reason}")
     for key in changes:
         if key not in got:
             stale += 1
-            print("REV-STALE %s %s %s: not a case of the probe" % key)
-    print("REV-R3B %s %s" % ("PASS" if r3b_ok else "FAIL", m3b.group(0) if m3b else "no summary"))
+            print("REV-STALE {} {} {}: not a case of the probe".format(*key))
+    print("REV-R3B {} {}".format("PASS" if r3b_ok else "FAIL", m3b.group(0) if m3b else "no summary"))
     print("REVIEWER probes cases=%d kept=%d narrowed=%d unexplained=%d stale=%d reversed=%d dos_worst=%.3f" % (
         len(got), kept, narrowed, unexpl, stale, rev, dos_worst))
     return 0 if unexpl == stale == rev == 0 and r3b_ok and dos_worst < 1.0 else 1
@@ -169,7 +169,7 @@ def probes_r7(repo, work):
     for probe in ("bang", "near", "shapes"):
         wd = os.path.join(work, probe)
         os.makedirs(wd, exist_ok=True)
-        src = os.path.join(RD, "probe_%s_r7.py.txt" % probe)
+        src = os.path.join(RD, f"probe_{probe}_r7.py.txt")
         if probe == "shapes":  # round 9: the probe's own good line holds '|', outside THE LINE ALPHABET
             text = open(src, encoding="utf-8").read()
             old, new = 'GN = G + " -- note a|b"', 'GN = G + " -- note a b"'
@@ -180,7 +180,7 @@ def probes_r7(repo, work):
             src = os.path.join(wd, "probe_shapes_r7_r9.py")
             with open(src, "w", encoding="utf-8") as fh:
                 fh.write(text.replace(old, new))
-            print("REV-R7-ADAPTED shapes: %s -> %s (the only change; THE LINE ALPHABET refuses '|')" % (old, new))
+            print(f"REV-R7-ADAPTED shapes: {old} -> {new} (the only change; THE LINE ALPHABET refuses '|')")
         p = subprocess.run(py + [src, repo, wd], capture_output=True, text=True, env=env, timeout=600)
         if p.returncode != 0:
             bad += 1
@@ -206,7 +206,7 @@ def probes_r7(repo, work):
             refused += not acc
             if probe == "near" and acc:
                 bad += 1
-                print("REV-R7-ACCEPTED near %s: a second label is accepted" % name)
+                print(f"REV-R7-ACCEPTED near {name}: a second label is accepted")
                 continue
             kind = "accepted-dirty" if acc and clean is False else "false-refusal" if not acc and clean else None
             if kind is None:
@@ -214,13 +214,13 @@ def probes_r7(repo, work):
             key = (probe, name, kind)
             seen.add(key)
             if key in listed:
-                print("REV-R7-LISTED %s %s %s: %s" % (probe, name, kind, listed[key]))
+                print(f"REV-R7-LISTED {probe} {name} {kind}: {listed[key]}")
             else:
                 unlisted += 1
-                print("REV-R7-UNLISTED %s %s %s" % key)
+                print("REV-R7-UNLISTED {} {} {}".format(*key))
     stale = [k for k in listed if k not in seen]
     for k in stale:
-        print("REV-R7-STALE %s %s %s: listed but not seen" % k)
+        print("REV-R7-STALE {} {} {}: listed but not seen".format(*k))
     ok = bad == 0 and unlisted == 0 and not stale and rows > 0
     print("REVIEWER probes_r7 rows=%d refused=%d listed=%d unlisted=%d stale=%d %s" % (
         rows, refused, len(seen) - unlisted, unlisted, len(stale), "PASS" if ok else "FAIL"))
@@ -239,13 +239,13 @@ def probes_r6(repo, work):
     rows = [ln for ln in p.stdout.splitlines() if " accept=" in ln]
     danger = [ln for ln in rows if " DANGER " in ln]
     for ln in danger:
-        print("REV-R6-DANGER %s" % ln)
+        print(f"REV-R6-DANGER {ln}")
     q = subprocess.run(py + [os.path.join(RD, "probe_hide.py.txt"), repo], capture_output=True, text=True, env=env,
                        timeout=600)
     hide = [ln for ln in q.stdout.splitlines() if ln.startswith("== ")]
     hacc = [ln for ln in hide if " accept=True " in ln]
     for ln in hacc:
-        print("REV-HIDE-ACCEPTED %s" % ln)
+        print(f"REV-HIDE-ACCEPTED {ln}")
     ok = p.returncode == 0 and q.returncode == 0 and rows and len(hide) == 4 and not danger and not hacc
     print("REVIEWER probes_r6 rc=%d,%d bodies=%d danger=%d hide=%d hide_accepted=%d %s" % (
         p.returncode, q.returncode, len(rows), len(danger), len(hide), len(hacc), "PASS" if ok else "FAIL"))
@@ -265,26 +265,26 @@ def mutants(repo):
             app += 1
             suite = cover.get(mid, "")
             ok = suite.startswith("OTHER-SUITE ") and os.path.isfile(os.path.join(repo, suite[12:])) and re.search(
-                r"\b%s\b" % re.escape(mid), open(os.path.join(repo, suite[12:]), encoding="utf-8").read())
+                rf"\b{re.escape(mid)}\b", open(os.path.join(repo, suite[12:]), encoding="utf-8").read())
             if ok:
-                print("REV-MUT %s APPLIES %s run-by %s" % (mid, rel, suite[12:]))
+                print(f"REV-MUT {mid} APPLIES {rel} run-by {suite[12:]}")
             else:
                 fail += 1
-                print("REV-MUT-FAIL %s applies to %s but no suite that names it is mapped" % (mid, rel))
+                print(f"REV-MUT-FAIL {mid} applies to {rel} but no suite that names it is mapped")
         elif n == 1:
             app += 1
-            print("REV-MUT %s APPLIES %s" % (mid, rel))
-            print("REV-MUT-SPEC %s\t%s\t%r\t%r" % (mid, rel, old, new))
+            print(f"REV-MUT {mid} APPLIES {rel}")
+            print(f"REV-MUT-SPEC {mid}\t{rel}\t{old!r}\t{new!r}")
             if mid in cover:
                 fail += 1
-                print("REV-MUT-FAIL %s applies but has a not-applicable map row" % mid)
+                print(f"REV-MUT-FAIL {mid} applies but has a not-applicable map row")
         else:
             na += 1
             if mid in cover:
                 print("REV-MUT %s NOT-APPLICABLE %s (old text occurs %d times) covered-by %s" % (mid, rel, n, cover[mid]))
             else:
                 fail += 1
-                print("REV-MUT-FAIL %s NOT-APPLICABLE %s with no covering cases in mutants_map.tsv" % (mid, rel))
+                print(f"REV-MUT-FAIL {mid} NOT-APPLICABLE {rel} with no covering cases in mutants_map.tsv")
     print("REVIEWER mutants total=%d applies=%d not_applicable=%d fail=%d" % (total, app, na, fail))
     return 0 if fail == 0 else 1
 
@@ -292,7 +292,7 @@ def mutants(repo):
 def main(argv):
     bad = sums_ok()
     if bad:
-        print("REVIEWER-BLIND a reviewer file differs from its recorded sum: %s" % ", ".join(bad))
+        print("REVIEWER-BLIND a reviewer file differs from its recorded sum: {}".format(", ".join(bad)))
         return 2
     if len(argv) >= 4 and argv[1] == "probes":
         rc = probes(os.path.abspath(argv[2]), argv[3], "--write-changes" in argv)

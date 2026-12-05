@@ -26,7 +26,7 @@ ID_RE = re.compile(r"constitution_args_[a-z0-9]{8,64}\.txt\Z")
 
 
 def reject(msg):
-    sys.stderr.write("constitution: --args-file %s\n" % msg)
+    sys.stderr.write(f"constitution: --args-file {msg}\n")
     sys.exit(2)
 
 

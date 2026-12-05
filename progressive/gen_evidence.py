@@ -116,7 +116,7 @@ def gen_manifest() -> str:
     files = tree_hashes()
     agg = hashlib.sha256()
     for k, v in files.items():
-        agg.update(f"{k}\0{v}\n".encode("utf-8"))
+        agg.update(f"{k}\0{v}\n".encode())
     return dumps({
         "schema_version": 1,
         "scope": "every file under the constitution submodule working tree",
@@ -283,8 +283,8 @@ PATTERNS = (
     ("path", re.compile(r"(?<![A-Za-z0-9_.-])constitution/")),
     ("canon-file", re.compile(r"Constitution\.md")),
     ("pin-file", re.compile(r"\.constitution-pin")),
-    ("helix-name", re.compile(r"HelixConstitution|helixconstitution", re.I)),
-    ("import", re.compile(r"^\s*@\S*constitution\S*", re.I)),
+    ("helix-name", re.compile(r"HelixConstitution|helixconstitution", re.IGNORECASE)),
+    ("import", re.compile(r"^\s*@\S*constitution\S*", re.IGNORECASE)),
 )
 
 

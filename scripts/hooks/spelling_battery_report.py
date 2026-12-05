@@ -19,7 +19,7 @@ for node in tree.body:
         spell = ast.literal_eval(node.value)
 if not spell:
     print("BLIND: SPELLINGS not found"); sys.exit(2)
-D3 = "%s %s %s" % ("r" + "m", "-r" + "f", "/ho" + "me")
+D3 = "{} {} {}".format("r" + "m", "-r" + "f", "/ho" + "me")
 
 def rc(cmd):
     p = json.dumps({"tool_name": "Bash", "tool_input": {"command": cmd}, "cwd": "/home/tester/Projects/work"})

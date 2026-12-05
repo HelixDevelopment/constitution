@@ -154,8 +154,7 @@ def test_unresolved_citation_names_a_real_line_number_never_capped_at_50():
         # 60 fabricated citations, one per line, each on a KNOWN line
         # number (1-indexed) -- more than the old cap of 50.
         with open(os.path.join(bad_corpus_dir, "sample.md"), "w") as f:
-            for i in range(60):
-                f.write(f"line {i}: see §11.4.9999{i} for detail.\n")
+            f.writelines(f"line {i}: see §11.4.9999{i} for detail.\n" for i in range(60))
 
         r = subprocess.run(
             ["python3", LINK_CHECK, "--index", index_out, "--corpus", bad_corpus_dir],

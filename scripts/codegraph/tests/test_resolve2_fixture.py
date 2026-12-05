@@ -21,32 +21,27 @@ SELS = ["playWithSong", "fetchWithKey", "loadFromPath", "sendToHost", "renderInV
 # only the `language === 'objc'` filter keeps them out of the bridge candidate lists.
 with open(os.path.join(d, "aa", "Early.java"), "w") as fh:
     fh.write("package aa;\npublic class Early {\n")
-    for s in SELS:
-        fh.write(f"    public void {s}(int x) {{ }}\n")
+    fh.writelines(f"    public void {s}(int x) {{ }}\n" for s in SELS)
     fh.write("}\n")
 for tag in ("A", "B", "C"):
     with open(os.path.join(d, "objc", f"Obj{tag}.h"), "w") as fh:
         fh.write(f"@interface Obj{tag} : NSObject\n")
-        for s in SELS:
-            fh.write(f"- (void){s}:(int)x;\n")
+        fh.writelines(f"- (void){s}:(int)x;\n" for s in SELS)
         fh.write("@end\n")
     with open(os.path.join(d, "objc", f"Obj{tag}.m"), "w") as fh:
         fh.write(f'#import "Obj{tag}.h"\n@implementation Obj{tag}\n')
-        for s in SELS:
-            fh.write(f"- (void){s}:(int)x {{\n    [self helper{tag}];\n}}\n")
+        fh.writelines(f"- (void){s}:(int)x {{\n    [self helper{tag}];\n}}\n" for s in SELS)
         fh.write(f"- (void)helper{tag} {{\n}}\n@end\n")
 with open(os.path.join(d, "swift", "Caller.swift"), "w") as fh:
     fh.write("import Foundation\n\nclass Caller {\n    func run(p: AnyObject) {\n")
-    for s, base, lab in (("playWithSong", "play", "song"), ("fetchWithKey", "fetch", "key"),
+    fh.writelines(f"        p.{base}({lab}: 1)\n        {base}({lab}: 2)\n" for s, base, lab in (("playWithSong", "play", "song"), ("fetchWithKey", "fetch", "key"),
                          ("loadFromPath", "load", "path"), ("sendToHost", "send", "host"),
-                         ("renderInView", "render", "view")):
-        fh.write(f"        p.{base}({lab}: 1)\n        {base}({lab}: 2)\n")
+                         ("renderInView", "render", "view")))
     fh.write("    }\n}\n")
 per = 50
 for i in range((n_java + per - 1) // per):
     with open(os.path.join(d, "java", f"J{i}.java"), "w") as fh:
         fh.write(f"package p;\npublic class J{i} {{\n")
-        for m in range(per):
-            fh.write(f"    public int m{i}_{m}() {{ return {m}; }}\n")
+        fh.writelines(f"    public int m{i}_{m}() {{ return {m}; }}\n" for m in range(per))
         fh.write("}\n")
 print(f"fixture {d}: objc files=6 swift=1 java_methods~{n_java}")

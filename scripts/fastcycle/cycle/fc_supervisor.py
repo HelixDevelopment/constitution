@@ -368,7 +368,7 @@ _MAIN_TMP = [None]         # main: the temp directory while no keeper owns it ye
 OWNER = None
 # The documented exit codes of `main` (baseline_replay.sh's header): 0..4 and 128+N. main_exit_code maps anything else
 # (a keeper's or worker's internal code: 70, 125, 127 ...) to 4 BLIND -- T048 V4 round 7, N5 (CLASS 2).
-DOCUMENTED = frozenset(range(0, 5)) | frozenset(range(129, 129 + 64))
+DOCUMENTED = frozenset(range(5)) | frozenset(range(129, 129 + 64))
 
 _libc = ctypes.CDLL(None, use_errno=True)
 
@@ -395,7 +395,7 @@ def say(msg):
     if sys.stderr is None:
         return
     try:
-        data = ("baseline_replay: %s\n" % msg).encode("utf-8", "replace")
+        data = (f"baseline_replay: {msg}\n").encode("utf-8", "replace")
     except Exception:  # noqa: BLE001 -- an unprintable message is dropped, never an outcome
         return
     _write_bounded(2, data)
@@ -455,7 +455,7 @@ def _exit_main(code):
     is reported and becomes 4 BLIND; the streams are flushed without ever raising; then os._exit (no interpreter
     shutdown that could fail on a broken stream and pick its own status, e.g. 120)."""
     if not isinstance(code, int) or code not in DOCUMENTED:
-        say("supervisor: internal exit code %r is not a documented exit code -- reported as 4 (BLIND)" % (code,))
+        say(f"supervisor: internal exit code {code!r} is not a documented exit code -- reported as 4 (BLIND)")
         code = 4
     _flush()
     os._exit(code)
@@ -726,8 +726,7 @@ def stop_tree(grace, label):
                 os.close(fd)
         if now > t_kill + KILL_WAIT_S:
             if members:
-                say("supervisor (%s): could not stop process(es) %s (unkillable or not ours) -- reported, not hidden"
-                    % (label, " ".join(str(p) for p, _ in members)))
+                say("supervisor ({}): could not stop process(es) {} (unkillable or not ours) -- reported, not hidden".format(label, " ".join(str(p) for p, _ in members)))
             else:
                 say("supervisor (%s): %d zombie(s) in the tree were never reaped by their parent -- reported, "
                     "not hidden" % (label, zombies))
@@ -868,9 +867,9 @@ def remove_worktree(repo, wt):
     if on_disk:
         parts.append("the directory is still on disk")
     if listed is True:
-        parts.append("`git worktree list` of %s still names it" % repo)
+        parts.append(f"`git worktree list` of {repo} still names it")
     elif listed is None:
-        parts.append("`git worktree list` of %s could not be read, so the removal could not be verified" % repo)
+        parts.append(f"`git worktree list` of {repo} could not be read, so the removal could not be verified")
     return False, "; ".join(parts)
 
 
@@ -919,8 +918,8 @@ def _pending_at(pfd, parent, prefix, before, reason):
             now = os.stat(n, dir_fd=pfd, follow_symlinks=False)
             if empty and (now.st_dev, now.st_ino) == (cst.st_dev, cst.st_ino):
                 os.rmdir(n, dir_fd=pfd)
-                say("supervisor: removed the empty directory %s created by an interrupted replay before it was "
-                    "registered (%s)" % (os.path.join(parent, n), reason))
+                say(f"supervisor: removed the empty directory {os.path.join(parent, n)} created by an interrupted replay before it was "
+                    f"registered ({reason})")
         except OSError:
             pass
 
@@ -994,7 +993,7 @@ def open_owned_dir(path, dir_fd=None, forbid=DIR_FORBID):
     try:
         st = os.fstat(fd)
         if (st.st_dev, st.st_ino) != (pre.st_dev, pre.st_ino) or not _owned_ok(st, _st.S_ISDIR, forbid, fd):
-            raise UnsafeFile("%s: replaced between the look and the open" % path)
+            raise UnsafeFile(f"{path}: replaced between the look and the open")
     except BaseException:
         os.close(fd)
         raise
@@ -1025,7 +1024,7 @@ def open_owned_file(name, flags, dir_fd=None, mode=0o600, forbid=FILE_FORBID):
         if not _owned_ok(st, _st.S_ISREG, forbid):
             raise UnsafeFile("%s: what was opened is not a regular file owned by uid %d" % (name, os.geteuid()))
         if pre is not None and (st.st_dev, st.st_ino) != (pre.st_dev, pre.st_ino):
-            raise UnsafeFile("%s: replaced between the look and the open" % name)
+            raise UnsafeFile(f"{name}: replaced between the look and the open")
         if trunc:
             os.ftruncate(fd, 0)
     except BaseException:
@@ -1169,10 +1168,10 @@ def _untrusted_why(st, ref=None):
             % (st.st_uid, os.geteuid())
     m = _st.S_IMODE(st.st_mode)
     if m & 0o002:
-        return "mode %o: writable by every user without the sticky bit (remedy: chmod o-w, or chmod +t)" % m
+        return f"mode {m:o}: writable by every user without the sticky bit (remedy: chmod o-w, or chmod +t)"
     if _st.S_ISDIR(st.st_mode) and _group_private(st.st_gid) and not _acl_free(ref):
-        return ("mode %o with an extended ACL (a system.* xattr), or one that could not be read: its group bits are "
-                "the ACL MASK, so a named entry may let another user write it (remedy: setfacl -b, or chmod g-w)" % m)
+        return (f"mode {m:o} with an extended ACL (a system.* xattr), or one that could not be read: its group bits are "
+                "the ACL MASK, so a named entry may let another user write it (remedy: setfacl -b, or chmod g-w)")
     return ("mode %o: writable by group %d, which has a member other than this user or is not one of this user's "
             "groups (remedy: chmod g-w, or use a directory outside it)" % (m, st.st_gid))
 
@@ -1183,7 +1182,7 @@ def _walk(path, create=False, mode=0o700):
     component. Raises UnsafeFile (an object on the way is not trusted, or is not a directory), FileNotFoundError
     (create=False), or another OSError."""
     if not isinstance(path, str) or not path or "\0" in path:
-        raise UnsafeFile("%r: not a path" % (path,))
+        raise UnsafeFile(f"{path!r}: not a path")
     if not path.startswith("/"):
         path = os.getcwd() + "/" + path          # the cwd's components are walked and proved like any others
     todo = [c for c in path.split("/") if c not in ("", ".")][::-1]
@@ -1232,7 +1231,7 @@ def _walk(path, create=False, mode=0o700):
                 todo.extend([c for c in target.split("/") if c not in ("", ".")][::-1])
                 continue
             if not _st.S_ISDIR(st.st_mode):
-                raise UnsafeFile("%s: not a directory" % where)
+                raise UnsafeFile(f"{where}: not a directory")
             if not trusted:
                 if todo and todo[-1] == "..":
                     # NIT-5 (round 13): `D/..` names D's PARENT -- the directory already on top of the stack, proved.
@@ -1240,7 +1239,7 @@ def _walk(path, create=False, mode=0o700):
                     # proved parent, so nobody untrusted can rename D away); D is passed over, not trusted, not kept.
                     todo.pop()
                     continue
-                raise UnsafeFile("%s: %s (the trusted-parent rule)" % (where, why))
+                raise UnsafeFile(f"{where}: {why} (the trusted-parent rule)")
             stack.append((fd, comp))
         real = "/" + "/".join(n for _, n in stack[1:])
         return stack.pop()[0], real
@@ -1257,10 +1256,10 @@ def open_trusted_dir(path):
 def _trusted_parent(path):
     """(O_PATH fd of path's PARENT, walked and proved; the final NAME, not resolved; the parent's real path)."""
     if not isinstance(path, str) or not path:
-        raise UnsafeFile("%r: not a path" % (path,))
+        raise UnsafeFile(f"{path!r}: not a path")
     head, name = os.path.split(path.rstrip("/") or "/")
     if name in ("", ".", ".."):
-        raise UnsafeFile("%r: no final name to act on" % path)
+        raise UnsafeFile(f"{path!r}: no final name to act on")
     fd, real = _walk(head or ".")
     return fd, name, real
 
@@ -1301,7 +1300,7 @@ def _mkdtemp_at(pfd, prefix, mode=0o700):
         except FileExistsError:
             continue
         return name, open_owned_dir(name, pfd)
-    raise UnsafeFile("%s*: no unused name in 100 tries" % prefix)
+    raise UnsafeFile(f"{prefix}*: no unused name in 100 tries")
 
 
 def _mkstemp_at(dfd, prefix):
@@ -1313,7 +1312,7 @@ def _mkstemp_at(dfd, prefix):
                            dir_fd=dfd), name
         except FileExistsError:
             continue
-    raise UnsafeFile("%s*: no unused name in 100 tries" % prefix)
+    raise UnsafeFile(f"{prefix}*: no unused name in 100 tries")
 
 
 def mkdtemp_path(parent, prefix, exclusive_parent=False):
@@ -1420,12 +1419,12 @@ def remove_tree_why(path, beat=False):
     except FileNotFoundError:
         return None
     except OSError as e:
-        return "refused: %s" % e
+        return f"refused: {e}"
     try:
         if _rmtree_at(pfd, name, beat):
             return None
-        return "not removed: %r is still there under its proved parent (the removal failed part-way, or what is " \
-               "there now is not what was looked at)" % name
+        return f"not removed: {name!r} is still there under its proved parent (the removal failed part-way, or what is " \
+               "there now is not what was looked at)"
     finally:
         os.close(pfd)
 
@@ -1907,13 +1906,12 @@ def _ledger_at(tfd, reason):
             if os.path.isabs(wt) and os.path.basename(wt).startswith("replay."):
                 removed, detail = remove_worktree(repo, wt)
                 if removed:
-                    say("supervisor: removed the worktree %s left by an interrupted replay (%s)" % (wt, reason))
+                    say(f"supervisor: removed the worktree {wt} left by an interrupted replay ({reason})")
                 else:
-                    say("supervisor: could NOT remove the worktree %s left by an interrupted replay (%s): %s -- "
-                        "remove it by hand: git -C %s worktree unlock %s; git -C %s worktree remove -f -f %s"
-                        % (wt, reason, detail, repo, wt, repo, wt))
+                    say(f"supervisor: could NOT remove the worktree {wt} left by an interrupted replay ({reason}): {detail} -- "
+                        f"remove it by hand: git -C {repo} worktree unlock {wt}; git -C {repo} worktree remove -f -f {wt}")
             else:
-                say("supervisor: ledger entry %s names a path that is not a replay worktree -- not touched" % name)
+                say(f"supervisor: ledger entry {name} names a path that is not a replay worktree -- not touched")
         elif kind == "pend":
             process_pending(fields, reason)
         elif kind == "logs" and fields and fields[0]:
@@ -1931,7 +1929,7 @@ def _ledger_at(tfd, reason):
                         os.close(ddfd)
                     with os.fdopen(ifd, "w") as fh:
                         fh.write("No report references this run-log directory: the replay that wrote it did "
-                                 "not finish (%s). The logs are partial evidence of an interrupted run.\n" % reason)
+                                 f"not finish ({reason}). The logs are partial evidence of an interrupted run.\n")
                 except OSError:
                     pass
         try:
@@ -1981,7 +1979,7 @@ def _take_locks(a):
         fds.append(_lock_one(path, "against this repository"))
     if a.lock_fs:
         if not os.path.isdir(a.lock_dir or ""):    # safepath:probe (a precondition message; the lock is opened by _lock_one)
-            say("BLIND: lock directory %r is not a directory (FC_REPLAY_LOCK_DIR)" % a.lock_dir)
+            say(f"BLIND: lock directory {a.lock_dir!r} is not a directory (FC_REPLAY_LOCK_DIR)")
             sys.exit(4)
         lock_dir = _private_lock_dir(a.lock_dir)
         devs = []
@@ -1989,7 +1987,7 @@ def _take_locks(a):
             try:
                 d = os.stat(p).st_dev    # safepath:probe (only the filesystem id is read)
             except OSError as e:
-                say("BLIND: cannot stat %s for the per-filesystem lock: %s" % (p, e))
+                say(f"BLIND: cannot stat {p} for the per-filesystem lock: {e}")
                 sys.exit(4)
             if d not in devs:
                 devs.append(d)
@@ -2047,9 +2045,9 @@ def _private_lock_dir(lock_dir):
     try:
         return ensure_dir(path, exclusive=True)
     except OSError as e:
-        say("BLIND: the per-user lock directory %s cannot be used (%s) -- refusing: a lock taken anywhere else would "
+        say(f"BLIND: the per-user lock directory {path} cannot be used ({e}) -- refusing: a lock taken anywhere else would "
             "not exclude a replay that uses it (remedy: make it a directory of yours alone, mode 0700, or set "
-            "FC_REPLAY_LOCK_DIR to one)" % (path, e))
+            "FC_REPLAY_LOCK_DIR to one)")
         sys.exit(4)
 
 
@@ -2063,19 +2061,19 @@ def _lock_one(path, scope):
         # symlink, never lock a file another user owns (round 11, V4R11-1 class) -- refused, BLIND 4, said so
         fd = open_owned_file(path, os.O_RDWR | os.O_CREAT, mode=0o600)
     except OSError as e:
-        say("BLIND: cannot open the replay lock file %s: %s" % (path, e))
+        say(f"BLIND: cannot open the replay lock file {path}: {e}")
         sys.exit(4)
 
     def busy():
-        say("BLIND: another baseline_replay replay is running %s (lock %s is held) -- refusing: two replays "
-            "would each pass the free-space check and together exhaust the disk" % (scope, path))
+        say(f"BLIND: another baseline_replay replay is running {scope} (lock {path} is held) -- refusing: two replays "
+            "would each pass the free-space check and together exhaust the disk")
         sys.exit(4)
     try:
         fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
     except BlockingIOError:
         busy()
     except OSError as e:
-        say("BLIND: cannot lock %s: %s" % (path, e))
+        say(f"BLIND: cannot lock {path}: {e}")
         sys.exit(4)
     # NIT-1 (round 13, availability): flock needs only a READ fd, so a lock file another user can open lets that user
     # hold the lock forever (the /tmp fallback lock directory). A lock file is made 0600; one left readable by others
@@ -2111,7 +2109,7 @@ def _lock_one(path, scope):
     except BlockingIOError:
         busy()
     except OSError as e:
-        say("BLIND: cannot replace the lock file %s (readable by others) with a private one: %s" % (path, e))
+        say(f"BLIND: cannot replace the lock file {path} (readable by others) with a private one: {e}")
         sys.exit(4)
     return fd
 
@@ -2172,8 +2170,8 @@ def cmd_main(a):
     um = os.umask(0)
     os.umask(um)
     if um & 0o700:
-        say("BLIND: the umask %04o masks the owner's permissions -- files this tool creates would be unusable "
-            "(and a checkout could become undeletable); refusing to start" % um)
+        say(f"BLIND: the umask {um:04o} masks the owner's permissions -- files this tool creates would be unusable "
+            "(and a checkout could become undeletable); refusing to start")
         sys.exit(4)
     if not children_probe():
         say(BLIND_CHILDREN)
@@ -2197,14 +2195,14 @@ def cmd_main(a):
     try:
         tmpdir = mkdtemp_path(a.tmp_parent, "fc_baseline_replay.")   # refused under an untrusted parent (round 12)
     except OSError as e:
-        say("BLIND: cannot create a private temp directory under %s: %s" % (a.tmp_parent, e))
+        say(f"BLIND: cannot create a private temp directory under {a.tmp_parent}: {e}")
         sys.exit(4)
     _MAIN_TMP[0] = tmpdir   # until the keeper exists, an exception in main removes it (main(); V4R8-1: no leak)
     gc_statedirs(a.tmp_parent)   # state directories of DEAD mains (SIGKILLed after their keeper exited, V4R9-1)
     try:
         statedir = make_statedir(a.tmp_parent)
     except OSError as e:
-        say("BLIND: cannot create the replay's state directory under %s: %s" % (a.tmp_parent, e))
+        say(f"BLIND: cannot create the replay's state directory under {a.tmp_parent}: {e}")
         sys.exit(4)
     STATE["dir"], STATE["main_owns"] = statedir, True
     r, w = os.pipe()        # M holds the only write end: EOF in K means M is gone
@@ -2213,7 +2211,7 @@ def cmd_main(a):
     try:
         kpid = os.fork()
     except OSError as e:
-        say("BLIND: supervisor cannot fork its keeper: %s" % e)
+        say(f"BLIND: supervisor cannot fork its keeper: {e}")
         sys.exit(4)          # main(): _drop_main_tmp removes the temp AND the state directory
     if kpid == 0:
         STATE["main_owns"] = False
@@ -2277,7 +2275,7 @@ def cmd_main(a):
     STATE["main_owns"] = True    # the keeper is gone (reaped, or its status lost): main is the final decider
     if k_lost:
         reason = "the keeper's exit status was lost (reaped outside this process)"
-        say("supervisor: %s -- the outcome of the replay is unknown (BLIND)" % reason)
+        say(f"supervisor: {reason} -- the outcome of the replay is unknown (BLIND)")
         kst = None
     else:
         kst = REAPED[kpid]
@@ -2387,7 +2385,7 @@ def _keeper(a, entry_mask, tmpdir, r, w, hb_r, hb_w, statedir=None):
             reap()
             if wpid not in REAPED and wfd in ready and reap_target(wpid) == "lost":
                 reason, cause = "the worker's exit status was lost (reaped outside the keeper)", ("lost", 0)
-                say("supervisor (keeper): %s -- the outcome of the replay is unknown (BLIND)" % reason)
+                say(f"supervisor (keeper): {reason} -- the outcome of the replay is unknown (BLIND)")
                 break
             if wpid in REAPED:
                 cause = ("code", decode(REAPED[wpid]))
@@ -2410,7 +2408,7 @@ def _keeper(a, entry_mask, tmpdir, r, w, hb_r, hb_w, statedir=None):
         if cause[0] != "main_gone" and _main_gone_now(r):
             remove_statedir(statedir)   # main died AFTER this keeper left its wait loop: no decider is left either
     except BaseException as e:  # noqa: BLE001 -- never fall back into M's code path
-        say("supervisor (keeper) internal error: %r" % (e,))
+        say(f"supervisor (keeper) internal error: {e!r}")
         try:
             code = decide_code(report_verified(statedir), ("internal", 0))   # the same derivation as every path
         except BaseException:  # noqa: BLE001
@@ -2435,7 +2433,7 @@ def _write_timing(path, exit_ns, n_left, stop_ms):
         fd = open_owned_file(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, forbid=0)     # never blocks / follows
         with os.fdopen(fd, "w") as fh:
             fh.write("exit_ns=%d\nleftover_processes=%d\nleftover_stop_ms=%d\n"
-                     % (exit_ns, n_left, int(round(stop_ms))))
+                     % (exit_ns, n_left, round(stop_ms)))
     except OSError:
         pass
 
@@ -2569,13 +2567,13 @@ def cmd_report(argv):
         p.add_argument("--code", type=int, required=True)
     a = p.parse_args(argv[1:])
     if not os.path.basename(a.tmpdir).startswith("fc_baseline_replay.") or not os.path.isdir(a.tmpdir):  # safepath:probe (a usage message only; report_* prove it)
-        say("BLIND: %s: %r is not the supervisor's state directory" % (argv[0], a.tmpdir))
+        say(f"BLIND: {argv[0]}: {a.tmpdir!r} is not the supervisor's state directory")
         os._exit(4 if argv[0] == "report-prepare" else 1)
     if argv[0] == "report-prepare":
         try:
             rc = report_prepare(a.tmpdir, a.fc_common, a.out, a.schema, a.body_json, a.code)
         except Exception as e:  # noqa: BLE001
-            say("BLIND: cannot record the report about to be written: %r" % (e,))
+            say(f"BLIND: cannot record the report about to be written: {e!r}")
             rc = 4
         _flush()
         os._exit(rc)
@@ -2619,8 +2617,8 @@ def cmd_safepath(argv):
     # holding a newline would come back as a DIFFERENT string. Refused here (BLIND 4), never printed.
     paths = args[2:] if op == "write" else args
     if [p for p in paths if "\n" in p]:
-        sys.stderr.write("fc_supervisor safepath %s: refused: a path argument contains a newline (the shell cannot "
-                         "read such a path back unchanged)\n" % op)
+        sys.stderr.write(f"fc_supervisor safepath {op}: refused: a path argument contains a newline (the shell cannot "
+                         "read such a path back unchanged)\n")
         return 4
     try:
         if op in ("check", "mkdir") and len(args) == 1 and flag in (None, "--exclusive"):
@@ -2654,10 +2652,10 @@ def cmd_safepath(argv):
             why = remove_tree_why(args[0])
             if why is None:
                 return 0
-            sys.stderr.write("fc_supervisor safepath rmtree: %s: %s\n" % (args[0], why))
+            sys.stderr.write(f"fc_supervisor safepath rmtree: {args[0]}: {why}\n")
             return 4
     except OSError as e:
-        sys.stderr.write("fc_supervisor safepath %s: refused: %s\n" % (op, e))
+        sys.stderr.write(f"fc_supervisor safepath {op}: refused: {e}\n")
         return 4
     return usage()
 
@@ -2677,7 +2675,7 @@ def main():
         a = _parse(sys.argv[1:])
     except SystemExit as e:
         if e.code not in (0, None):
-            say("supervisor: usage error: %s" % e.code)
+            say(f"supervisor: usage error: {e.code}")
         os._exit(125 if (sys.argv[1:2] == ["run"]) else 4)
     try:
         if a.mode == "main":
@@ -2690,7 +2688,7 @@ def main():
             _exit_main(e.code if isinstance(e.code, int) else 4)
         raise
     except BaseException as e:  # noqa: BLE001
-        say("BLIND: supervisor (%s) failed: %r" % (a.mode, e))
+        say(f"BLIND: supervisor ({a.mode}) failed: {e!r}")
         if a.mode == "main":
             _drop_main_tmp()
             _exit_main(4)

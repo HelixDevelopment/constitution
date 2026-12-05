@@ -34,7 +34,7 @@ import os
 import re
 import sys
 import tempfile
-from datetime import datetime, timezone
+from datetime import datetime, timezone, UTC
 from pathlib import Path
 
 CELL_PREFIX = "| Status summary | "
@@ -192,7 +192,7 @@ def cmd_archive(args: argparse.Namespace) -> int:
     if not kept.strip():
         print(f"status_summary_archive: {carrier}: the newest entry is empty, refusing", file=sys.stderr)
         return 2
-    now = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    now = datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
     new_entries: list[str] = []
     if moved:
         try:
@@ -208,8 +208,8 @@ def cmd_archive(args: argparse.Namespace) -> int:
         except ValueError as exc:
             print(f"status_summary_archive: {exc}", file=sys.stderr)
             return 2
-        mrev = re.search(r"^\| Revision \| (\d+) \|$", head, re.M)
-        mcre = re.search(r"^\| Created \| (\S+) \|$", head, re.M)
+        mrev = re.search(r"^\| Revision \| (\d+) \|$", head, re.MULTILINE)
+        mcre = re.search(r"^\| Created \| (\S+) \|$", head, re.MULTILINE)
         if mrev and mcre:
             revision, created = int(mrev.group(1)) + 1, mcre.group(1)
     entries = new_entries + old_entries
@@ -255,6 +255,9 @@ def cmd_verify(args: argparse.Namespace) -> int:
     want = rel_pointer(carrier, archive)
     if pointer and want not in pointer:
         failures.append(f"cell pointer does not name the archive path {want}")
+    n: int | None = None
+    b: int | None = None
+    h: str | None = None
     if not archive.is_file():
         failures.append(f"archive {archive} is missing")
     else:
@@ -273,21 +276,24 @@ def cmd_verify(args: argparse.Namespace) -> int:
                 (FIG_BYTES, b, None),
                 (FIG_SHA, h, None),
             ):
-                m = re.search("^" + re.escape(label) + r"(\S+)$", head, re.M)
+                m = re.search("^" + re.escape(label) + r"(\S+)$", head, re.MULTILINE)
                 if not m or m.group(1) != str(got):
                     failures.append(f"archive header figure '{label.strip('- :').strip()}' is {m.group(1) if m else 'absent'}, entries give {got}")
-            if any(not (e.startswith("Prior:") or e.startswith("Prior round:")) for e in entries):
+            if any(not (e.startswith(("Prior:", "Prior round:"))) for e in entries):
                 failures.append("an archive entry does not start with a Prior marker")
     if failures:
         for f in failures:
             print(f"status_summary_archive verify: FAIL {f}")
         return 1
+    # Every path above that leaves n/b/h unset also appends a failure and returns 1,
+    # so reaching this line means all three were computed. Stated for the type checker.
+    assert n is not None and b is not None and h is not None
     print(f"status_summary_archive verify: PASS {carrier.name} -> {archive.name} ({n} entries, {b} bytes, sha256 {h[:16]}...)")
     return 0
 
 
 def main(argv: list[str]) -> int:
-    ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    ap = argparse.ArgumentParser(description=(__doc__ or "").split("\n\n")[0])
     sub = ap.add_subparsers(dest="cmd", required=True)
     for name in ("archive", "verify"):
         p = sub.add_parser(name)

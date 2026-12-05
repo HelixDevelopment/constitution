@@ -121,7 +121,7 @@ class T(unittest.TestCase):
     def test_07_strict_passes_when_nothing_is_owed(self):
         for rel in ("scripts/codegraph/b_tool.py", "scripts/codegraph/c_tool.js", "scripts/codegraph/d_tool.sh", "scripts/codegraph/runner_patches/p2.py", "scripts/lumen/l_two.sh"):
             stem = os.path.splitext(os.path.basename(rel))[0]
-            w(self.d, "docs/scripts/%s.md" % stem)
+            w(self.d, f"docs/scripts/{stem}.md")
             w(self.d, ("scripts/lumen/tests/test_%s.sh" if rel.startswith("scripts/lumen/") else "scripts/codegraph/tests/test_%s.sh") % stem)
         w(self.d, "docs/scripts/b_tool.md")
         s = run(self.d, "--strict"); self.assertEqual(s.returncode, 0, s.stdout + s.stderr)

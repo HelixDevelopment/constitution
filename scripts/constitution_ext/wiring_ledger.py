@@ -81,11 +81,11 @@ def read_nofollow(path, limit, what):
     try:
         fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
     except OSError as ex:
-        raise Refused("%s unreadable (%s; symlinks are not followed)" % (what, ex.strerror))
+        raise Refused(f"{what} unreadable ({ex.strerror}; symlinks are not followed)")
     try:
         st = os.fstat(fd)
         if not stat.S_ISREG(st.st_mode):
-            raise Refused("%s is not a regular file" % what)
+            raise Refused(f"{what} is not a regular file")
         if st.st_size > limit:
             raise Refused("%s is larger than %d bytes" % (what, limit))
         data = b""
@@ -112,7 +112,7 @@ def atomic_write(path, data, mode=None, over_link=False):
     temp file BEFORE the rename, so it is exact under any umask and a path-based chmod can never follow a link
     swapped in after the rename (R6)."""
     if os.path.lexists(path) and stat.S_ISLNK(os.lstat(path).st_mode) and not over_link:
-        raise Refused("%s is a symlink; refusing to write through it" % path)
+        raise Refused(f"{path} is a symlink; refusing to write through it")
     d = os.path.dirname(path)
     tmp = os.path.join(d, ".%s.tmp-%d-%s" % (os.path.basename(path), os.getpid(), os.urandom(4).hex()))
     fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o644 if mode is None else mode)
@@ -174,16 +174,16 @@ def safe_rel(project_real, rel):
     """Validate a project-relative path: no '', '.', '..', absolute, NUL, .git or ledger-state components, and the
     PARENT must resolve inside the project (the leaf is never followed). Returns the absolute path."""
     if not isinstance(rel, str) or not rel or "\0" in rel or rel.startswith("/") or len(rel) > 1024:
-        raise Refused("path %r is not a project-relative path" % clean(rel))
+        raise Refused(f"path {clean(rel)!r} is not a project-relative path")
     parts = rel.split("/")
     if any(p in ("", ".", "..") for p in parts) or any(len(p) > 255 for p in parts):
-        raise Refused("path %r has an empty, '.' or '..' component" % clean(rel))
+        raise Refused(f"path {clean(rel)!r} has an empty, '.' or '..' component")
     if parts[0] == ".git" or rel == STATE_REL or rel.startswith(STATE_REL + "/") or parts[0] == BACKUP_DIR:
-        raise Refused("path %r is reserved" % clean(rel))
+        raise Refused(f"path {clean(rel)!r} is reserved")
     full = os.path.join(project_real, *parts)
     parent_real = os.path.realpath(os.path.dirname(full))
     if parent_real != project_real and not parent_real.startswith(project_real + os.sep):
-        raise Refused("path %r resolves outside the project" % clean(rel))
+        raise Refused(f"path {clean(rel)!r} resolves outside the project")
     return full
 
 
@@ -192,7 +192,7 @@ def json_nav(doc, jpath):
     cur = doc
     for tok in jpath.split("."):
         if not JSON_TOK_RE.match(tok):
-            raise Refused("json path token %r is not valid" % clean(tok))
+            raise Refused(f"json path token {clean(tok)!r} is not valid")
         if isinstance(cur, list):
             if not tok.isdigit() or int(tok) >= len(cur):
                 return None
@@ -210,7 +210,7 @@ def load_json_file(path, what):
     try:
         return json.loads(read_nofollow(path, MAX_JSON, what).decode("utf-8"))
     except (UnicodeDecodeError, ValueError, RecursionError):
-        raise Refused("%s is not valid JSON" % what)
+        raise Refused(f"{what} is not valid JSON")
 
 
 def fingerprint(full, kind, jpath=None):
@@ -254,9 +254,9 @@ class Ledger:
         self.project = os.path.realpath(project)
         self.root = os.path.realpath(root)
         if not os.path.isdir(self.project):
-            raise Refused("project %r is not a directory" % clean(project))
+            raise Refused(f"project {clean(project)!r} is not a directory")
         if not os.path.isdir(self.root):
-            raise Refused("root %r is not a directory" % clean(root))
+            raise Refused(f"root {clean(root)!r} is not a directory")
         self.cdir = os.path.join(self.project, ".constitution")
         self.sdir = os.path.join(self.project, STATE_REL)
         self.led = os.path.join(self.project, LEDGER_REL)
@@ -267,7 +267,7 @@ class Ledger:
     def _need_dir(self, d, create):
         if os.path.lexists(d):
             if not stat.S_ISDIR(os.lstat(d).st_mode):
-                raise Refused("%s is not a real directory (a symlink or a file); refusing to use it" % d)
+                raise Refused(f"{d} is not a real directory (a symlink or a file); refusing to use it")
         elif create:
             os.mkdir(d, 0o755 if d == self.cdir else 0o700)
 
@@ -278,7 +278,7 @@ class Ledger:
             try:
                 fd = os.open(self.keyp, os.O_RDONLY | os.O_NOFOLLOW)
             except OSError as ex:
-                raise Refused("state key unreadable: %s" % ex.strerror)
+                raise Refused(f"state key unreadable: {ex.strerror}")
             try:
                 st = os.fstat(fd)
                 if not stat.S_ISREG(st.st_mode) or st.st_mode & 0o077:
@@ -316,14 +316,14 @@ class Ledger:
         if not all(isinstance(r[k], str) for k in r):
             raise Refused("ledger row has a non-string field")
         if not ROW_ID_RE.match(r["id"]) or not PRODUCER_RE.match(r["producer"]) or not AGENT_RE.match(r["agent"]):
-            raise Refused("ledger row %r has an invalid id, producer or agent" % clean(r["id"]))
+            raise Refused("ledger row {!r} has an invalid id, producer or agent".format(clean(r["id"])))
         if r["scope"] != "project" or r["kind"] not in KINDS:
-            raise Refused("ledger row %r has an invalid scope or kind" % clean(r["id"]))
+            raise Refused("ledger row {!r} has an invalid scope or kind".format(clean(r["id"])))
         parts = r["path"].split("/")
         if r["path"].startswith("/") or any(p in ("", ".", "..") for p in parts) or "\0" in r["path"]:
-            raise Refused("ledger row %r has a hostile path" % clean(r["id"]))
+            raise Refused("ledger row {!r} has a hostile path".format(clean(r["id"])))
         if r["kind"] == "json-entry" and not r.get("json_path"):
-            raise Refused("ledger row %r is a json-entry without json_path" % clean(r["id"]))
+            raise Refused("ledger row {!r} is a json-entry without json_path".format(clean(r["id"])))
         return r
 
     def load(self):
@@ -332,7 +332,7 @@ class Ledger:
         try:
             doc = json.loads(read_nofollow(self.led, MAX_JSON, "wiring ledger").decode("utf-8"))
         except (UnicodeDecodeError, ValueError, RecursionError):
-            raise Refused("wiring ledger %s is not valid JSON; refusing everything (nothing changed)" % LEDGER_REL)
+            raise Refused(f"wiring ledger {LEDGER_REL} is not valid JSON; refusing everything (nothing changed)")
         if not isinstance(doc, dict) or doc.get("schema") != SCHEMA or not isinstance(doc.get("rows"), list) \
                 or set(doc) - {"schema", "rows"}:
             raise Refused("wiring ledger has an unknown shape; refusing everything (nothing changed)")
@@ -340,7 +340,7 @@ class Ledger:
         for r in doc["rows"]:
             self._row_ok(r)
             if r["id"] in seen:
-                raise Refused("wiring ledger has a duplicate id %r" % clean(r["id"]))
+                raise Refused("wiring ledger has a duplicate id {!r}".format(clean(r["id"])))
             seen.add(r["id"])
             rows.append(r)
         return rows
@@ -409,15 +409,15 @@ class Ledger:
 
     def make_row(self, rid, producer, agent, rel, kind, jpath=None, scope="project"):
         if not ROW_ID_RE.match(rid or ""):
-            raise Refused("row id %r is not valid" % clean(rid))
+            raise Refused(f"row id {clean(rid)!r} is not valid")
         if not PRODUCER_RE.match(producer or ""):
-            raise Refused("producer %r is not one of installer, post-update, adopt, engine:<id>" % clean(producer))
+            raise Refused(f"producer {clean(producer)!r} is not one of installer, post-update, adopt, engine:<id>")
         if not AGENT_RE.match(agent or ""):
-            raise Refused("agent %r is not valid" % clean(agent))
+            raise Refused(f"agent {clean(agent)!r} is not valid")
         if scope != "project":
-            raise Refused("scope %r is not supported yet (user-scope rows arrive with the installer wave)" % clean(scope))
+            raise Refused(f"scope {clean(scope)!r} is not supported yet (user-scope rows arrive with the installer wave)")
         if kind not in KINDS:
-            raise Refused("kind %r is not one of %s" % (clean(kind), ", ".join(KINDS)))
+            raise Refused("kind {!r} is not one of {}".format(clean(kind), ", ".join(KINDS)))
         full = safe_rel(self.project, rel)
         if kind == "json-entry" and not jpath:
             raise Refused("kind json-entry needs --json-path")
@@ -425,7 +425,7 @@ class Ledger:
             raise Refused("--json-path is only for kind json-entry")
         fp = fingerprint(full, kind, jpath)
         if fp is None:
-            raise Refused("%s is absent or is not a %s; nothing to record" % (clean(rel), kind))
+            raise Refused(f"{clean(rel)} is absent or is not a {kind}; nothing to record")
         row = {"id": rid, "producer": producer, "agent": agent, "scope": scope, "path": rel, "kind": kind,
                "fingerprint": fp, "constitution_root": self.root, "created": now_iso(),
                "constitution_version": constitution_version(self.root)}
@@ -440,7 +440,7 @@ class Ledger:
         for r in rows:
             if r["id"] != rid and r["path"] == rel and (kind != "json-entry" or r.get("json_path") == jpath
                                                          or r["kind"] != "json-entry"):
-                raise Refused("path %s is already recorded under id %s" % (clean(rel), clean(r["id"])))
+                raise Refused("path {} is already recorded under id {}".format(clean(rel), clean(r["id"])))
         if old:
             o = dict(old[0])
             if all(o.get(k) == new.get(k) for k in ("producer", "agent", "scope", "path", "kind", "json_path",
@@ -449,7 +449,7 @@ class Ledger:
                     return {"id": rid, "fingerprint": o["fingerprint"], "changed": False}
                 new["created"], new["constitution_version"] = o["created"], o["constitution_version"]
             else:
-                raise Refused("id %s is already recorded for a different item; forget it first" % clean(rid))
+                raise Refused(f"id {clean(rid)} is already recorded for a different item; forget it first")
         rows = [r for r in rows if r["id"] != rid] + [new]
         # launder nothing: keep only the signatures that were valid, then add this one
         keep = {r["id"]: self.row_digest(r) for r in rows if r["id"] != rid
@@ -462,7 +462,7 @@ class Ledger:
     def forget(self, rid):
         rows = self.load()
         if not any(r["id"] == rid for r in rows):
-            raise Refused("no row with id %s" % clean(rid))
+            raise Refused(f"no row with id {clean(rid)}")
         local = self.local_rows()
         rest = [r for r in rows if r["id"] != rid]
         self.save(rest)
@@ -473,15 +473,15 @@ class Ledger:
         rows = self.load()
         row = next((r for r in rows if r["id"] == rid), None)
         if row is None:
-            raise Refused("no row with id %s" % clean(rid))
+            raise Refused(f"no row with id {clean(rid)}")
         local = self.local_rows()
         if local.get(rid) != self.row_digest(row) or row["constitution_root"] != self.root:
-            raise Refused("row %s is not signed by this checkout; cannot rebind" % clean(rid))
+            raise Refused(f"row {clean(rid)} is not signed by this checkout; cannot rebind")
         if row["fingerprint"] != old_fp:
-            raise Refused("row %s fingerprint is not the expected old value; refusing" % clean(rid))
+            raise Refused(f"row {clean(rid)} fingerprint is not the expected old value; refusing")
         fp = fingerprint(safe_rel(self.project, row["path"]), row["kind"], row.get("json_path"))
         if fp is None:
-            raise Refused("item of row %s is absent or of another kind" % clean(rid))
+            raise Refused(f"item of row {clean(rid)} is absent or of another kind")
         new = dict(row, fingerprint=fp)
         rest = [r for r in rows if r["id"] != rid] + [new]
         keep = {k: v for k, v in local.items() if k != rid}
@@ -575,7 +575,7 @@ class Ledger:
 
     def adopt(self, mode, only):
         if mode not in ("none", "all-matching"):
-            raise Refused("unknown adopt mode %r (use none or all-matching)" % clean(mode))
+            raise Refused(f"unknown adopt mode {clean(mode)!r} (use none or all-matching)")
         cands = self.inventory()["candidates"]
         by_path = {}
         for c in cands:
@@ -583,7 +583,7 @@ class Ledger:
         chosen = []
         for p in only:
             if p not in by_path:
-                raise Refused("%s is not an adoptable candidate (not a known constitution shape)" % clean(p))
+                raise Refused(f"{clean(p)} is not an adoptable candidate (not a known constitution shape)")
             chosen += by_path[p]
         if mode == "all-matching":
             chosen = cands
@@ -609,7 +609,7 @@ class Ledger:
         self.ensure_gitignore()
         base = os.path.join(self.project, BACKUP_DIR)
         if os.path.lexists(base) and not stat.S_ISDIR(os.lstat(base).st_mode):
-            raise Refused("%s is not a real directory" % BACKUP_DIR)
+            raise Refused(f"{BACKUP_DIR} is not a real directory")
         entries, seen = [], set()
         for rel in rels:
             full = safe_rel(self.project, rel)
@@ -626,7 +626,7 @@ class Ledger:
             elif stat.S_ISREG(st.st_mode):
                 entries.append({"path": rel, "type": "file", "mode": stat.S_IMODE(st.st_mode)})
             else:
-                raise Refused("%s is neither a file nor a symlink; refusing to back it up" % clean(rel))
+                raise Refused(f"{clean(rel)} is neither a file nor a symlink; refusing to back it up")
         stamp = time.strftime("%Y%m%dT%H%M%SZ", time.gmtime(source_epoch()))
         os.makedirs(base, exist_ok=True)
         bgi = os.path.join(base, ".gitignore")          # F3: the backups hold copies of consumer files (settings may hold secrets)
@@ -634,7 +634,7 @@ class Ledger:
             atomic_write(bgi, b"*\n")
         n, bdir = 0, None
         while True:
-            cand = os.path.join(base, "%s-wiring%s" % (stamp, "" if n == 0 else "-%d" % n))
+            cand = os.path.join(base, "{}-wiring{}".format(stamp, "" if n == 0 else "-%d" % n))
             try:
                 os.mkdir(cand, 0o700)
                 bdir = cand
@@ -669,7 +669,7 @@ class Ledger:
         bdir = os.path.realpath(bdir)
         mp = os.path.join(bdir, "manifest.json")
         if not os.path.isdir(bdir) or not os.path.lexists(mp):
-            raise Refused("%s is not a backup directory (no manifest.json)" % clean(bdir))
+            raise Refused(f"{clean(bdir)} is not a backup directory (no manifest.json)")
         try:
             m = json.loads(read_nofollow(mp, MAX_JSON, "backup manifest").decode("utf-8"))
         except (UnicodeDecodeError, ValueError, RecursionError):
@@ -685,7 +685,7 @@ class Ledger:
             if e["type"] == "file":
                 blob = os.path.join(bdir, "files", e["path"])
                 if hashlib.sha256(read_nofollow(blob, MAX_FILE, "backup blob")).hexdigest() != e["sha256"]:  # RULE:W-backup-blob
-                    raise Refused("backup blob for %s does not match the manifest" % clean(e["path"]))
+                    raise Refused("backup blob for {} does not match the manifest".format(clean(e["path"])))
             elif e["type"] not in ("symlink", "absent"):
                 raise Refused("backup manifest has an unknown entry type")
         for name, h in m["ledger"].items():
@@ -693,19 +693,19 @@ class Ledger:
                 raise Refused("backup manifest names an unknown ledger file")
             if h is not None and hashlib.sha256(read_nofollow(os.path.join(bdir, "ledger", name), MAX_JSON,
                                                                 "backup ledger")).hexdigest() != h:
-                raise Refused("backup ledger copy %s does not match the manifest" % name)
+                raise Refused(f"backup ledger copy {name} does not match the manifest")
         return bdir, m
 
     def _need_writable_dir(self, d, what):
         """Preflight only, creates nothing: the nearest existing ancestor of d must be a writable directory
         (and d itself, when it exists, must not be a symlink or file)."""
         if os.path.lexists(d) and not stat.S_ISDIR(os.lstat(d).st_mode):
-            raise Refused("%s is not a real directory (a symlink or a file); refusing to use it (nothing was changed)" % clean(d))
+            raise Refused(f"{clean(d)} is not a real directory (a symlink or a file); refusing to use it (nothing was changed)")
         probe = d
         while not os.path.lexists(probe):
             probe = os.path.dirname(probe)
         if not stat.S_ISDIR(os.stat(probe).st_mode) or not os.access(probe, os.W_OK | os.X_OK):
-            raise Refused("cannot restore ledger file %s: %s is not a writable directory (nothing was changed)" % (clean(what), clean(probe)))
+            raise Refused(f"cannot restore ledger file {clean(what)}: {clean(probe)} is not a writable directory (nothing was changed)")
 
     def rollback(self, bdir):
         """Two phases. PREFLIGHT verifies the backup and plans every action (nothing is changed, any refusal here
@@ -730,18 +730,18 @@ class Ledger:
         for e in m["entries"]:
             full = safe_rel(self.project, e["path"])
             if os.path.lexists(full) and stat.S_ISDIR(os.lstat(full).st_mode):
-                raise Refused("%s is now a directory; refusing to roll back over it" % clean(e["path"]))
+                raise Refused("{} is now a directory; refusing to roll back over it".format(clean(e["path"])))
             if e["type"] == "absent":
                 continue
             if e["type"] == "file" and os.path.lexists(full) and stat.S_ISLNK(os.lstat(full).st_mode) \
                     and e["path"] not in ours_new:  # RULE:I2-replace-our-link: only a link our run recorded is replaced
-                raise Refused("%s is now a symlink; refusing to write through it (nothing was changed)" % clean(e["path"]))
+                raise Refused("{} is now a symlink; refusing to write through it (nothing was changed)".format(clean(e["path"])))
             parent = os.path.dirname(full)
             probe = parent
             while not os.path.lexists(probe):
                 probe = os.path.dirname(probe)
             if not stat.S_ISDIR(os.stat(probe).st_mode) or not os.access(probe, os.W_OK | os.X_OK):
-                raise Refused("cannot restore %s: %s is not a writable directory" % (clean(e["path"]), clean(probe)))
+                raise Refused("cannot restore {}: {} is not a writable directory".format(clean(e["path"]), clean(probe)))
             restore.append((e, full))
         report = {"restored": [], "unlinked": [], "left_alone": [], "rows_removed": []}
         unlink = []
@@ -766,15 +766,15 @@ class Ledger:
                     continue
                 unlink.append((r["path"], full))
             except Refused as ex:
-                report["left_alone"].append({"path": r["path"], "reason": "cannot be checked: %s" % clean(ex)})
+                report["left_alone"].append({"path": r["path"], "reason": f"cannot be checked: {clean(ex)}"})
         ledger_plan = []
         for name, dst in (("wiring.json", self.led), ("wiring.local.json", self.loc)):
             if os.path.lexists(dst) and stat.S_ISLNK(os.lstat(dst).st_mode) and m["ledger"][name] is not None:
-                raise Refused("%s is a symlink; refusing to write through it (nothing was changed)" % clean(dst))
+                raise Refused(f"{clean(dst)} is a symlink; refusing to write through it (nothing was changed)")
             if m["ledger"][name] is not None:
                 data = read_nofollow(os.path.join(bdir, "ledger", name), MAX_JSON, "backup ledger")
                 if os.path.lexists(dst) and stat.S_ISDIR(os.lstat(dst).st_mode):  # RULE:W-ledger-leaf-dir
-                    raise Refused("%s is a directory; refusing to roll back over it (nothing was changed)" % clean(dst))
+                    raise Refused(f"{clean(dst)} is a directory; refusing to roll back over it (nothing was changed)")
                 self._need_writable_dir(os.path.dirname(dst), name)  # RULE:W-ledger-dir-writable
                 ledger_plan.append((name, dst, data))
             else:
@@ -823,7 +823,7 @@ class Refs:
     def _dir(self, create):
         ext = os.path.join(self.root, "extensions")
         if not os.path.isdir(ext) or stat.S_ISLNK(os.lstat(ext).st_mode):
-            raise Refused("%s/extensions is not a real directory" % clean(self.root))
+            raise Refused(f"{clean(self.root)}/extensions is not a real directory")
         d = os.path.join(ext, "_installed")
         if os.path.lexists(d):
             if not stat.S_ISDIR(os.lstat(d).st_mode):
@@ -836,7 +836,7 @@ class Refs:
 
     def _path(self, d, eid):
         if not ID_RE.match(eid or ""):
-            raise Refused("extension id %r is not valid" % clean(eid))
+            raise Refused(f"extension id {clean(eid)!r} is not valid")
         return os.path.join(d, eid + ".refs")
 
     def _read(self, p):
@@ -869,7 +869,7 @@ class Refs:
             if os.path.lexists(p):
                 os.unlink(p)
             return
-        atomic_write(p, "".join("%s\t%s\n" % kv for kv in sorted(refs.items())).encode("utf-8", "surrogateescape"))
+        atomic_write(p, "".join("{}\t{}\n".format(*kv) for kv in sorted(refs.items())).encode("utf-8", "surrogateescape"))
 
     def add(self, eid, digest):
         if not DIGEST_RE.match(digest or ""):
@@ -910,7 +910,7 @@ def parse(argv):
         if a.startswith("--"):
             k = a[2:].replace("-", "_")
             if i + 1 >= len(argv):
-                raise SystemExit(usage("option %s needs a value" % a))
+                raise SystemExit(usage(f"option {a} needs a value"))
             v = argv[i + 1]
             if k in multi:
                 o[k].append(v)
@@ -924,7 +924,7 @@ def parse(argv):
 
 
 def usage(msg):
-    sys.stderr.write("wiring_ledger.py: %s\n(see the module docstring for the command list)\n" % msg)
+    sys.stderr.write(f"wiring_ledger.py: {msg}\n(see the module docstring for the command list)\n")
     return 2
 
 
@@ -940,15 +940,15 @@ def main(argv):
     try:
         out = run(cmd, o, pos[1:])
     except Refused as ex:
-        sys.stderr.write("refused: %s\n" % clean(ex))
+        sys.stderr.write(f"refused: {clean(ex)}\n")
         return 3
     except Usage as ex:
         return usage(clean(ex))
     except (OSError, ValueError) as ex:                  # includes UnicodeError; never a traceback
-        sys.stderr.write("refused: %s\n" % clean(getattr(ex, "strerror", None) or ex))
+        sys.stderr.write("refused: {}\n".format(clean(getattr(ex, "strerror", None) or ex)))
         return 3
     if out is None:
-        return usage("unknown command %r" % clean(cmd))
+        return usage(f"unknown command {clean(cmd)!r}")
     sys.stdout.write(json.dumps(out, indent=1, sort_keys=True) + "\n")
     if cmd == "check" and not out.get("ok"):  # RULE:W-check-rc
         return 1
@@ -974,7 +974,7 @@ def run(cmd, o, rest):
         fcntl.flock(lockfd, fcntl.LOCK_SH)  # RULE:W-read-lock
     try:
         if cmd in ("record", "classify") and not o["path"]:
-            raise Usage("%s needs --path" % cmd)
+            raise Usage(f"{cmd} needs --path")
         if cmd == "record":
             return led.record(o.get("id", ""), o.get("producer", ""), o.get("agent", ""), o["path"][-1],
                               o.get("kind", ""), o.get("json_path"), o.get("scope", "project"))

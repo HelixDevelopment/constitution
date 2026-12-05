@@ -56,11 +56,11 @@ def compare(groups_a, index_a, groups_b, index_b):
     diffs = []
     names_a, names_b = _md_files(groups_a), _md_files(groups_b)
     if names_a != names_b:
-        diffs.append("group file sets differ: %s vs %s" % (names_a, names_b))
+        diffs.append(f"group file sets differ: {names_a} vs {names_b}")
     for n in sorted(set(names_a) & set(names_b)):
         with open(os.path.join(groups_a, n), "rb") as fa, open(os.path.join(groups_b, n), "rb") as fb:
             if fa.read() != fb.read():
-                diffs.append("groups/%s differs" % n)
+                diffs.append(f"groups/{n} differs")
     la, lb = _index_lines(index_a), _index_lines(index_b)
     if la != lb:
         first = next((i for i, (x, y) in enumerate(zip(la, lb)) if x != y), min(len(la), len(lb)))
@@ -89,7 +89,7 @@ def test_committed_output_equals_a_fresh_regeneration():
         with open(index, encoding="utf-8") as fh:
             assert re.search(r"(?m)^- id: '?11\.4\.108'?$", fh.read()), "control needle 11.4.108 absent from the regenerated index"
         diffs = compare(GROUPS, INDEX, groups, index)
-        assert not diffs, "committed index/groups differ from a fresh regeneration: %s" % diffs
+        assert not diffs, f"committed index/groups differ from a fresh regeneration: {diffs}"
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
 
@@ -157,11 +157,11 @@ def test_known_limitation_atm_1130_real_corpus_2_1_absorbs_sections_3_to_7():
     with open(CORPUS, encoding="utf-8") as fh:
         text = fh.read()
     heads = re.findall(r"(?m)^## [3-7]\. .*$", text)
-    assert len(heads) == 5, "control needle: expected the five `## 3.`-`## 7.` headings, found %s" % heads
+    assert len(heads) == 5, f"control needle: expected the five `## 3.`-`## 7.` headings, found {heads}"
     body = {x["id"]: x for x in extract_anchors(text)}["2.1"]["body"]
     for h in heads:
-        assert h in body, "ATM-1130 boundary behaviour changed (%r no longer in 2.1's body): " \
-                          "update this KNOWN-LIMITATION test deliberately" % h
+        assert h in body, f"ATM-1130 boundary behaviour changed ({h!r} no longer in 2.1's body): " \
+                          "update this KNOWN-LIMITATION test deliberately"
 
 
 if __name__ == "__main__":

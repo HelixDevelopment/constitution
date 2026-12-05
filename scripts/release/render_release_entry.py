@@ -100,7 +100,7 @@ def placeholder_reason(name, val):
     for m in ANGLE.finditer(val):
         t = m.group(0)
         if not (AUTOLINK.fullmatch(t) or HTML_TAG.fullmatch(t)):
-            return "angle-bracket placeholder %s" % t
+            return f"angle-bracket placeholder {t}"
     if DRAFT_WORD.search(fold(val)):
         return "the word DRAFT"
     if "UNCONFIRMED-CUT-DATE" in val:
@@ -117,7 +117,7 @@ def placeholder_reason(name, val):
 
 
 def die(msg, rc):
-    sys.stderr.write("render_release_entry: %s\n" % msg)
+    sys.stderr.write(f"render_release_entry: {msg}\n")
     sys.exit(rc)
 
 
@@ -141,8 +141,8 @@ def verdict_words():
         if len(words) != len(table) or not words or len({w for w, _ in words}) != len(words):
             raise ValueError("bad row")
     except (OSError, SyntaxError, ValueError, TypeError, IndexError):
-        die("cannot read the verdict words: RETEST_RESULTS of %s is missing or malformed (B-M1: the runner's table is the one "
-            "source; nothing is guessed)" % os.path.normpath(RUNNER), 3)
+        die(f"cannot read the verdict words: RETEST_RESULTS of {os.path.normpath(RUNNER)} is missing or malformed (B-M1: the runner's table is the one "
+            "source; nothing is guessed)", 3)
     return sorted(words + [("NOT RUN", "not-run")], key=lambda x: -len(x[0]))
 
 
@@ -193,14 +193,14 @@ def main(argv):
     if len(argv) != 4 or any(a.startswith("--") for a in argv[1:]):
         die("usage: render_release_entry.py [--draft] TEMPLATE FACTS MANUAL", 2)
     tpl = open(argv[1], encoding="utf-8").read()
-    tpl = re.sub(r"\A\s*<!--.*?-->\s*", "", tpl, count=1, flags=re.S)
+    tpl = re.sub(r"\A\s*<!--.*?-->\s*", "", tpl, count=1, flags=re.DOTALL)
     facts = read_facts(argv[2])
     manual, cur = {}, None
     for line in open(argv[3], encoding="utf-8"):
         if line.startswith("@@"):
             cur = line[2:].strip()
             if not cur or cur in manual:
-                die("bad or duplicate manual block name: %r" % cur, 3)
+                die(f"bad or duplicate manual block name: {cur!r}", 3)
             manual[cur] = []
         elif cur is not None:
             manual[cur].append(line)
@@ -208,10 +208,10 @@ def main(argv):
 
     states = [(k[len("open_states_ids["):-1], v) for k, v in facts.items() if k.startswith("open_states_ids[")]
     facts["states_block"] = "\n".join(
-        "- %s: %s (%s)" % (s, facts.get("open_states[%s]" % s, "?"), v) for s, v in sorted(states)) or EMPTY
+        "- {}: {} ({})".format(s, facts.get(f"open_states[{s}]", "?"), v) for s, v in sorted(states)) or EMPTY
     refs = [(k[len("unmerged_refs_count["):-1], v) for k, v in facts.items() if k.startswith("unmerged_refs_count[")]
     facts["unmerged_refs_block"] = "\n".join(
-        "- %s: %s ref(s): %s" % (r, n, facts.get("unmerged_refs[%s]" % r) or "-") for r, n in sorted(refs)) or EMPTY
+        "- {}: {} ref(s): {}".format(r, n, facts.get(f"unmerged_refs[{r}]") or "-") for r, n in sorted(refs)) or EMPTY
 
     used, used_facts, missing = set(), set(), []
 
@@ -225,14 +225,13 @@ def main(argv):
                 return m.group(0)
             why = None if draft else placeholder_reason(name, val)
             if why:
-                missing.append("%s (still a placeholder: %s; render with --draft for a rehearsal)" % (key, why))
+                missing.append(f"{key} (still a placeholder: {why}; render with --draft for a rehearsal)")
                 return m.group(0)
             if name == "retest_statement":
                 words = verdict_words()
                 rv = retest_value(val, words)
                 if rv is None:
-                    missing.append("MANUAL:retest_statement (must start with one of: %s)"
-                                   % ", ".join(sorted(w for w, _ in words)))
+                    missing.append("MANUAL:retest_statement (must start with one of: {})".format(", ".join(sorted(w for w, _ in words))))
                     return m.group(0)
                 val = rv
             used.add(name)
@@ -245,15 +244,14 @@ def main(argv):
 
     out = re.sub(r"\{\{([^{}]+)\}\}", sub, tpl)
     if missing:
-        die("unfilled placeholders: %s" % ", ".join(sorted(set(missing))), 3)
+        die("unfilled placeholders: {}".format(", ".join(sorted(set(missing)))), 3)
     unused = sorted(set(manual) - used)
     if unused:
-        die("manual blocks not used by the template: %s" % ", ".join(unused), 3)
+        die("manual blocks not used by the template: {}".format(", ".join(unused)), 3)
     unrendered = sorted(k for k in facts
                         if k.startswith(("open_status[", "open_severity[")) and k not in used_facts)
     if unrendered:
-        die("facts the template does not render (a value new at cut time; extend the template): %s"
-            % ", ".join(unrendered), 3)
+        die("facts the template does not render (a value new at cut time; extend the template): {}".format(", ".join(unrendered)), 3)
     if draft:
         lines = out.split("\n")
         at = next((i + 1 for i, l in enumerate(lines) if l.startswith("## ")), 0)

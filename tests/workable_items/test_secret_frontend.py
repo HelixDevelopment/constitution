@@ -51,7 +51,7 @@ def main(argv):
     try:
         m = load(argv[1])
     except Exception as exc:  # noqa: BLE001 - any load failure is a setup error
-        print("setup: cannot load: %s" % type(exc).__name__, file=sys.stderr)
+        print(f"setup: cannot load: {type(exc).__name__}", file=sys.stderr)
         return 2
     pw = "pass" + "word"
     val = "FA" + "KE" + "v4" + "lu3Zq9"
@@ -68,7 +68,7 @@ def main(argv):
     for cp in (0x034F, 0x115F, 0x1160, 0x17B4, 0x17B5, 0x180B, 0x180F, 0x3164, 0xFE00, 0xFE0F, 0xFFA0,
                0xE0100, 0xE01EF):
         ch = chr(cp)
-        check("C1 control_char reports U+%04X" % cp, m.control_char("a" + ch + "b") == ch)
+        check(f"C1 control_char reports U+{cp:04X}", m.control_char("a" + ch + "b") == ch)
     check("C1 control_char silent on a plain letter", m.control_char("plain text") is None)
 
     # C2 / C3 / C4 the stand-in reading (_like); the stand-in letters are Greek letters the folds do not
@@ -91,7 +91,7 @@ def main(argv):
     # C5 fixpoint and the view cap
     deep = pw
     for i in range(8):
-        deep = "".join("%%%02X" % ord(c) for c in deep) if i == 0 else deep.replace("%", "%25")
+        deep = "".join(f"%{ord(c):02X}" for c in deep) if i == 0 else deep.replace("%", "%25")
     views = m.secret_views(deep + "=" + val)
     check("C5 fixpoint view decodes 8 percent layers", any(v.startswith(pw + "=") for v in views))
     check("C5 view count within SECRET_MAX_VIEWS", len(views) <= m.SECRET_MAX_VIEWS + 1,
@@ -102,7 +102,7 @@ def main(argv):
     import unicodedata
     missing = [i for i, w in enumerate(m.NATIVE_STRONG_HEADS)
                if m._clean(unicodedata.normalize("NFKC", w)).lower() not in m.STRONG_HEADS]
-    check("C6 every native head is a strong head", not missing, "indexes %s" % missing)
+    check("C6 every native head is a strong head", not missing, f"indexes {missing}")
     check("C6 lexicon holds at least 28 words", len(m.NATIVE_STRONG_HEADS) >= 28)
 
     # C7 value classifier
@@ -140,7 +140,7 @@ def main(argv):
     pwk = "pass" + "word"
     def named(text, want):
         got = sorted({r for r, _ in m.secret_hits(text)})
-        return got == sorted(want), "got %s" % ",".join(got)
+        return got == sorted(want), "got {}".format(",".join(got))
     b64 = lambda t: base64.b64encode(t.encode()).decode()  # noqa: E731
     for name, text, want in (
             ("C10 base64 colon form (LM3)", "x " + b64(pwk + ": " + vv) + " y", ["password-colon-unquoted"]),
@@ -159,7 +159,7 @@ def main(argv):
 
     passed = sum(1 for _, ok, _ in res if ok)
     for name, ok, why in res:
-        print(("PASS %s" % name) if ok else ("FAIL %s: %s" % (name, why or "contract broken")))
+        print((f"PASS {name}") if ok else ("FAIL {}: {}".format(name, why or "contract broken")))
     print("RESULT: pass=%d fail=%d" % (passed, len(res) - passed))
     return 0 if passed == len(res) else 1
 

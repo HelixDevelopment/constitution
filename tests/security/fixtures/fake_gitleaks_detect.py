@@ -48,7 +48,7 @@ while i < len(a):
 log = os.environ.get("FAKE_GL_ENVLOG")
 if log:
     with open(log, "a") as f:
-        f.write("%s\n" % os.environ.get("GIT_NO_REPLACE_OBJECTS", "UNSET"))
+        f.write("{}\n".format(os.environ.get("GIT_NO_REPLACE_OBJECTS", "UNSET")))
 if opts is None or os.environ.get("FAKE_GLD_IGNORE_LOGOPTS") == "1":
     words = ["--full-history", "--all", "--diff-filter=tuxdb"]
 else:

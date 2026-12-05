@@ -28,7 +28,7 @@ import pvl_fixture as F  # noqa: E402
 import pvl_oracle  # noqa: E402
 
 V = F.VOCAB
-POOL = ([chr(c) for c in range(0x20, 0x7F)] + ["—", "–", " ", "​", "⁠", "е", "а",
+POOL = ([chr(c) for c in range(0x20, 0x7F)] + ["—", "–", " ", "\u200b", "⁠", "е", "а",
         "ѕ", "ο", "－", "　", " ", "\u001c", "\t", "\r", "é", "\U0001F170", "ㅤ",
         "﻿", "‮"])
 
@@ -50,7 +50,7 @@ def sentence(r):
                 runner = "sh"
             words = []
             for _ in range(r.choice((0, 0, 1, 2))):
-                words.append("%s=%s" % (r.choice(V["env"][script]), val(r, script)))
+                words.append("{}={}".format(r.choice(V["env"][script]), val(r, script)))
             words += [runner, script]
             subjects.append(script)
             for _ in range(r.choice((0, 1, 2, 3))):
@@ -89,7 +89,7 @@ def sentence(r):
     layer = " plus ".join(r.sample(["user-visible", "runtime", "artifact", "source", "host-only", "live-target",
                                     "gate-logic"], k=r.randint(1, 3)))
     tpool = ["host", "repo checkout", "scratch clone"] + ["remote " + x for x in V["remotes"]] + [
-        "%s %s" % t for t in sorted(F.TARGETS)]
+        "{} {}".format(*t) for t in sorted(F.TARGETS)]
     target = ", ".join(r.sample(tpool, k=r.randint(1, 3)))
     hexv = lambda: "".join(r.choice("0123456789abcdef") for _ in range(r.randint(7, 40)))
     apool = ["main", "main@" + hexv(), "commit " + hexv(), "merge " + hexv(), "tag v%d.%d" % (r.randint(0, 99), r.randint(0, 9))]
@@ -105,7 +105,7 @@ def sentence(r):
     sep = r.choice((" -- ", " — "))
     colon = r.choice((": ", " "))
     head = "**Verification:** provisional" + r.choice(("", " (section 11.4.290)"))
-    parts = ["%s%s%s" % (k, colon if r.random() < 0.8 else r.choice((": ", " ")), v)
+    parts = ["{}{}{}".format(k, colon if r.random() < 0.8 else r.choice((": ", " ")), v)
              for k, v in zip(F.ORDER, (job, checks, layer, target, artifact, due))]
     if r.random() < 0.25:
         parts.append("note " + r.choice(("scheduled by the operator", "see CON-777 -- nightly", "x1")))
@@ -160,7 +160,7 @@ def main(argv):
         m = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(m)
     except Exception as exc:  # noqa: BLE001
-        print("PROPERTY-BLIND cannot load the checker: %s" % exc)
+        print(f"PROPERTY-BLIND cannot load the checker: {exc}")
         return 2
     os.makedirs(argv[2], exist_ok=True)
     fx = F.make_root(argv[2])
@@ -179,7 +179,7 @@ def main(argv):
         got = m.check_line(s, ctx)
         if got is not None or not pvl_oracle.accepts(s, fx):
             refused += 1
-            show("PROP-FAIL sentence refused (checker: %s; oracle: %s): %r" % (got, pvl_oracle.accepts(s, fx), s[:200]))
+            show(f"PROP-FAIL sentence refused (checker: {got}; oracle: {pvl_oracle.accepts(s, fx)}): {s[:200]!r}")
         for _ in range(6):
             t = perturb(r, s)
             perturbed += 1
@@ -189,10 +189,10 @@ def main(argv):
                 both_accept += c
             elif c:
                 c_only += 1
-                show("PROP-FAIL checker accepts, oracle refuses (a hole): %r" % t[:200])
+                show(f"PROP-FAIL checker accepts, oracle refuses (a hole): {t[:200]!r}")
             else:
                 o_only += 1
-                show("PROP-FAIL oracle accepts, checker refuses (%s): %r" % (m.check_line(t, ctx), t[:200]))
+                show(f"PROP-FAIL oracle accepts, checker refuses ({m.check_line(t, ctx)}): {t[:200]!r}")
     print("PROPERTY seed=%d sentences=%d perturbed=%d agree=%d agree_accepted=%d checker_only=%d oracle_only=%d "
           "sentences_refused=%d" % (seed, n, perturbed, agree, both_accept, c_only, o_only, refused))
     return 0 if c_only == o_only == refused == 0 else 1

@@ -109,7 +109,7 @@ except ImportError:
         for v in dropped:
             del os.environ[v]
         if dropped and notice:
-            print("[constitution] NOTICE: ignoring the ambient git environment (%s)." % " ".join(dropped), file=sys.stderr)
+            print("[constitution] NOTICE: ignoring the ambient git environment ({}).".format(" ".join(dropped)), file=sys.stderr)
         return dropped
 
     def git_env():
@@ -141,7 +141,7 @@ def load_config(path):
         with open(path, "r", encoding="utf-8") as fh:
             cfg = yaml.safe_load(fh)
     except OSError as exc:
-        print("audit.py: cannot read --config %s: %s" % (path, exc), file=sys.stderr)
+        print(f"audit.py: cannot read --config {path}: {exc}", file=sys.stderr)
         sys.exit(2)
     return cfg or {}
 
@@ -173,7 +173,7 @@ def measure_behind(const_root, gitlink):
     proc = subprocess.run(["git", "-C", const_root, "cat-file", "-e", gitlink], capture_output=True, timeout=20)
     if proc.returncode != 0:
         return None
-    out = sh(["git", "-C", const_root, "rev-list", "--count", "%s..HEAD" % gitlink])
+    out = sh(["git", "-C", const_root, "rev-list", "--count", f"{gitlink}..HEAD"])
     if out is None:
         return None
     out = out.strip()
@@ -185,7 +185,7 @@ def measure_behind(const_root, gitlink):
 def gh_contents(project_id, path):
     try:
         proc = subprocess.run(
-            ["gh", "api", "repos/%s/contents/%s" % (project_id, path)],
+            ["gh", "api", f"repos/{project_id}/contents/{path}"],
             capture_output=True, text=True, timeout=20,
         )
     except (OSError, subprocess.TimeoutExpired):
@@ -321,8 +321,8 @@ def audit_one(project, const_root):
         if behind is None:
             gaps.append({
                 "area": "constitution-pointer",
-                "finding": "gitlink %s is not resolvable in this host's constitution clone (fetch needed)" % gitlink,
-                "evidence": "git -C %s cat-file -e %s" % (const_root, gitlink),
+                "finding": f"gitlink {gitlink} is not resolvable in this host's constitution clone (fetch needed)",
+                "evidence": f"git -C {const_root} cat-file -e {gitlink}",
             })
     else:
         gaps.append({
@@ -378,7 +378,7 @@ def cmd_audit(args):
     for project in projects:
         report = audit_one(project, const_root)
         safe_name = project["project_id"].replace("/", "__")
-        out_path = os.path.join(args.out, "%s.json" % safe_name)
+        out_path = os.path.join(args.out, f"{safe_name}.json")
         with open(out_path, "w", encoding="utf-8") as fh:
             json.dump(report, fh, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
         written += 1
@@ -862,7 +862,7 @@ def cmd_summary(args):
     conflicting = {}
     for pid, sigs in valid_by_id.items():
         if len(sigs) > 1:
-            conflicting[pid] = sorted("%s@%s" % (k, c or "-") for k, c in sigs)
+            conflicting[pid] = sorted("{}@{}".format(k, c or "-") for k, c in sigs)
             continue
         key = next(iter(sigs))[0]
         if key == "MIGRATED":
@@ -1001,7 +1001,7 @@ def cmd_summary(args):
             why.append("%d project(s) have conflicting valid records: %s" % (len(conflicting), ", ".join(sorted(conflicting))))
         if review_ref_verification == "presence-only":
             why.append("no --reviews archive was supplied to this invocation -- every MIGRATED record's review_ref was checked for PRESENCE only, never genuinely verified against CA-024's verdict/findings/tier/effort predicate (T177 Round 9 I2)")
-        print("audit.py summary: coverage NOT trusted: %s" % "; ".join(why), file=sys.stderr)
+        print("audit.py summary: coverage NOT trusted: {}".format("; ".join(why)), file=sys.stderr)
         sys.exit(1)
     sys.exit(0 if coverage == 1.0 else 1)
 

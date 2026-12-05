@@ -24,11 +24,11 @@ try:
     mode = os.environ.get("CREDSCAN_HOOK_MODE", "block")
     if name == "UserPromptSubmit" and mode == "block" and set(c) & credscan.HIGH_CONF:
         print(json.dumps({"decision": "block",
-            "reason": "Credential-shaped value(s) detected in prompt (%s). Prompt not sent. Use an env var or file reference; rotate the credential if it was real." % summ,
+            "reason": f"Credential-shaped value(s) detected in prompt ({summ}). Prompt not sent. Use an env var or file reference; rotate the credential if it was real.",
             "hookSpecificOutput": {"hookEventName": "UserPromptSubmit", "suppressOriginalPrompt": True}}))
     else:
         print(json.dumps({"hookSpecificOutput": {"hookEventName": name,
-            "additionalContext": "credscan: credential-shaped value(s) present (%s). Do not repeat them; the local transcript now holds them, so rotate if real." % summ}}))
+            "additionalContext": f"credscan: credential-shaped value(s) present ({summ}). Do not repeat them; the local transcript now holds them, so rotate if real."}}))
 except SystemExit:
     raise
 except Exception:

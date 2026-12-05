@@ -182,7 +182,7 @@ SECRET_PATTERNS = (
 # (len(paths), ", ".join(paths)). See _paths_from_slice().
 # re.S + fullmatch: a path may contain a newline (NUL-safe enumeration, F14); the
 # declared-count round-trip below still refuses an ambiguous split.
-_BLAST_RADIUS_RE = re.compile(r"(\d+) changed path\(s\) in this slice: (.+)", re.S)
+_BLAST_RADIUS_RE = re.compile(r"(\d+) changed path\(s\) in this slice: (.+)", re.DOTALL)
 
 
 def _write(body, out_path):
@@ -193,7 +193,7 @@ def _write(body, out_path):
         doc["run_meta"] = {"written_at": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")}
         data = (_canon(doc) + "\n").encode("utf-8")
     except (UnicodeEncodeError, ValueError) as exc:
-        print("precheck_pack: body not encodable: %s" % exc, file=sys.stderr)
+        print(f"precheck_pack: body not encodable: {exc}", file=sys.stderr)
         return 2
     out_dir = os.path.dirname(os.path.abspath(out_path)) or "."
     try:
@@ -207,7 +207,7 @@ def _write(body, out_path):
                 os.unlink(tmp)
             raise
     except OSError as exc:
-        print("precheck_pack: cannot write --out: %s" % exc, file=sys.stderr)
+        print(f"precheck_pack: cannot write --out: {exc}", file=sys.stderr)
         return 2
     return 0
 
@@ -217,7 +217,7 @@ def _load_json(path, label):
         with open(path, encoding="utf-8") as fh:
             return json.load(fh), None
     except (OSError, ValueError) as exc:
-        return None, "%s: cannot read/parse %s: %s" % (label, path, exc)
+        return None, f"{label}: cannot read/parse {path}: {exc}"
 
 
 def _relpath(path, root):
@@ -258,7 +258,7 @@ def _shebangless_exec_text(path, head):
         return False
     if not stat.S_ISREG(st.st_mode) or not st.st_mode & 0o111 or os.path.splitext(os.path.basename(path))[1]:
         return False
-    body = head[len(_BOM):] if head.startswith(_BOM) else head
+    body = head.removeprefix(_BOM)
     return bool(body) and b"\0" not in head and not body.startswith(b"#!")
 
 
@@ -392,7 +392,7 @@ def _batch_scope(batch, root):
         candidate = os.path.normpath(os.path.join(root_abs, p))
         # 11.4.6: never trust a declared path that escapes --clean-checkout
         if candidate == root_abs or not candidate.startswith(root_abs + os.sep):
-            out["note"] = "a declared changed path (%r) resolves outside --clean-checkout" % p
+            out["note"] = f"a declared changed path ({p!r}) resolves outside --clean-checkout"
             return out
         if os.path.islink(candidate) or os.path.isfile(candidate):
             existing.append(candidate)
@@ -403,7 +403,7 @@ def _batch_scope(batch, root):
             # accepts it only when the bound head records a gitlink there (I4)
             dirs.append(p)
         else:
-            out["note"] = "a declared changed path (%r) is neither a file, a directory nor absent" % p
+            out["note"] = f"a declared changed path ({p!r}) is neither a file, a directory nor absent"
             return out
     if not existing and not dirs and source == "slices":
         # Every declared path absent: far more likely a base-path mismatch than an
@@ -446,7 +446,7 @@ def check_parse(root, scoped_files, scope_note):
         try:
             proc = subprocess.run([interp, "-n", path], capture_output=True, text=True, timeout=30)
         except (OSError, subprocess.TimeoutExpired) as exc:
-            failures.append({"file": rel, "message": "%s -n failed to run: %s" % (interp, exc)})
+            failures.append({"file": rel, "message": f"{interp} -n failed to run: {exc}"})
             continue
         if proc.returncode != 0:
             raw = (proc.stderr or proc.stdout or "").strip()
@@ -660,13 +660,13 @@ _BOM = b"\xef\xbb\xbf"
 #     shellcheck honoured a directive the canonical recogniser did not see -> fails closed (directive
 #     parity breach). A recogniser gap can therefore never become a silent PASS, whatever the left context.
 _DIR_WS = r"[ \t\r\f\v]"
-_DIRECTIVE_RE = re.compile(r"#" + _DIR_WS + r"*shellcheck(?=" + _DIR_WS + r"|$)", re.I | re.A)
-_CANON_DIRECTIVE_RE = re.compile(r"(?<![^\s;&|()`])#" + _DIR_WS + r"*shellcheck(?=" + _DIR_WS + r"|$)", re.A)
-_DIRECTIVE_WORD_RE_B = re.compile(rb"shellcheck", re.I)
+_DIRECTIVE_RE = re.compile(r"#" + _DIR_WS + r"*shellcheck(?=" + _DIR_WS + r"|$)", re.IGNORECASE | re.ASCII)
+_CANON_DIRECTIVE_RE = re.compile(r"(?<![^\s;&|()`])#" + _DIR_WS + r"*shellcheck(?=" + _DIR_WS + r"|$)", re.ASCII)
+_DIRECTIVE_WORD_RE_B = re.compile(rb"shellcheck", re.IGNORECASE)
 _RC_NAMES = (".shellcheckrc", "shellcheckrc")
 _DIRECTIVE_KEYS = ("disable", "enable", "source", "source-path", "shell", "external-sources",
                    "extended-analysis")
-_RANGE_RE = re.compile(r"^(?:SC)?\d+-(?:SC)?\d+$", re.I)
+_RANGE_RE = re.compile(r"^(?:SC)?\d+-(?:SC)?\d+$", re.IGNORECASE)
 _PLACEHOLDER_WORDS = frozenset(("x", "xx", "todo", "fixme", "tbd", "noise", "ok", "okay", "na", "none", "ignore",
                                 "ignored", "temp", "tmp", "wip", "reason", "because", "see", "above", "below",
                                 "fine", "false", "positive", "disable", "disabled", "shellcheck", "sc", "lint",
@@ -772,13 +772,13 @@ def _make_baseline(specs, ref):
         entry = {"prefix": prefix, "path": path}
         try:
             if not os.path.isabs(path):
-                entry["error"] = "repo path must be absolute: %r" % path
+                entry["error"] = f"repo path must be absolute: {path!r}"
             else:
                 top = _git(path, ["rev-parse", "--show-toplevel"])
                 if top.returncode != 0:
-                    entry["error"] = "not a git repository: %s" % _txt(top.stderr)
+                    entry["error"] = f"not a git repository: {_txt(top.stderr)}"
                 elif os.path.realpath(_txt(top.stdout)) != os.path.realpath(path):
-                    entry["error"] = "path is not the repository toplevel (toplevel=%s)" % _txt(top.stdout)
+                    entry["error"] = f"path is not the repository toplevel (toplevel={_txt(top.stdout)})"
                 else:
                     sha, empty = _resolve_commit(path, ref)
                     if sha:
@@ -786,9 +786,9 @@ def _make_baseline(specs, ref):
                         if empty:
                             entry["empty_tree"] = True
                     else:
-                        entry["error"] = "base ref %r does not resolve to a commit" % ref
+                        entry["error"] = f"base ref {ref!r} does not resolve to a commit"
         except (OSError, subprocess.TimeoutExpired) as exc:
-            entry["error"] = "git failed to run: %s" % exc
+            entry["error"] = f"git failed to run: {exc}"
         repos.append(entry)
     return {"ref": ref, "repos": repos}
 
@@ -808,22 +808,22 @@ def _tree_blob(repo, commit, inner):
     A gitlink (mode 160000, a submodule pointer) carries its commit sha as detail."""
     lt = _git(repo, ["ls-tree", "-z", commit, "--", inner])
     if lt.returncode != 0:
-        return "error", None, "git ls-tree failed: %s" % _txt(lt.stderr)
+        return "error", None, f"git ls-tree failed: {_txt(lt.stderr)}"
     if not lt.stdout:
         return "absent", None, ""
     meta, _, name = lt.stdout.rstrip(b"\0").partition(b"\t")
     parts = meta.decode("ascii", "replace").split()
     if len(parts) != 3 or name.decode("utf-8", "surrogateescape") != inner:
-        return "error", None, "unexpected ls-tree entry: %r" % lt.stdout[:200]
+        return "error", None, f"unexpected ls-tree entry: {lt.stdout[:200]!r}"
     if parts[0] == "120000":
         return "symlink", None, "entry is a symlink"
     if parts[0] == "160000" and parts[1] == "commit":
         return "gitlink", None, parts[2]
     if parts[1] != "blob":
-        return "error", None, "entry is not a regular blob: %r" % lt.stdout[:200]
+        return "error", None, f"entry is not a regular blob: {lt.stdout[:200]!r}"
     cf = _git(repo, ["cat-file", "blob", parts[2]])
     if cf.returncode != 0:
-        return "error", None, "git cat-file failed: %s" % _txt(cf.stderr)
+        return "error", None, f"git cat-file failed: {_txt(cf.stderr)}"
     return "tracked", cf.stdout, ""
 
 
@@ -834,14 +834,14 @@ def _base_blob(baseline, rel):
     if best is None:
         return "error", None, "no --baseline-repo mapping covers this path"
     if "error" in best:
-        return "error", None, "repo %r unusable: %s" % (best["path"], best["error"])
+        return "error", None, "repo {!r} unusable: {}".format(best["path"], best["error"])
     if best.get("empty_tree"):
         return "untracked-at-base", None, ""
     inner = rel if best["prefix"] == "" else rel[len(best["prefix"]) + 1:]
     try:
         st, data, detail = _tree_blob(best["path"], best["commit"], inner)
     except (OSError, subprocess.TimeoutExpired) as exc:
-        return "error", None, "git failed to run: %s" % exc
+        return "error", None, f"git failed to run: {exc}"
     if st == "absent":
         return "untracked-at-base", None, ""
     return st, data, detail
@@ -926,8 +926,7 @@ def _env_program(toks):
 
 
 def _first_line(data):
-    if data.startswith(_BOM):
-        data = data[len(_BOM):]
+    data = data.removeprefix(_BOM)
     return data.split(b"\n", 1)[0][:256].decode("utf-8", "replace").rstrip("\r")
 
 
@@ -993,7 +992,7 @@ def _cap_prefix(mem_cap_mib):
 def _capped_argv(inner, empty, mem_cap_mib):
     """systemd-run scope (hard cgroup memory cap) + `env -i` scrubbed inner env."""
     env = _shellcheck_env(empty)
-    return (_cap_prefix(mem_cap_mib) + ["env", "-i"] + ["%s=%s" % (k, env[k]) for k in sorted(env)] + inner)
+    return (_cap_prefix(mem_cap_mib) + ["env", "-i"] + [f"{k}={env[k]}" for k in sorted(env)] + inner)
 
 
 def _runner_env():
@@ -1018,12 +1017,12 @@ def _probe_cap(mem_cap_mib):
             p = subprocess.run(_cap_prefix(mem_cap_mib) + ["sh", "-c", _PROBE_SH], capture_output=True, timeout=60,
                                cwd=empty, env=_runner_env())
     except (OSError, subprocess.TimeoutExpired) as exc:
-        return "systemd-run --user --scope failed to run: %s" % exc
+        return f"systemd-run --user --scope failed to run: {exc}"
     if p.returncode != 0:
         return "systemd-run --user --scope exited %d: %s" % (p.returncode, _txt(p.stderr)[:300])
     got, want = _txt(p.stdout), str(mem_cap_mib * 1024 * 1024)
     if got != want:
-        return "the scope's cgroup memory.max reads %r, not the %s-byte cap -- the cap is not enforced" % (got[:80], want)
+        return f"the scope's cgroup memory.max reads {got[:80]!r}, not the {want}-byte cap -- the cap is not enforced"
     return None
 
 
@@ -1037,7 +1036,7 @@ def _shellcheck_version(mem_cap_mib):
                 return ln.split(":", 1)[1].strip()
         return "unknown (rc=%d)" % p.returncode
     except (OSError, subprocess.TimeoutExpired) as exc:
-        return "unknown (%s)" % exc
+        return f"unknown ({exc})"
 
 
 def _run_shellcheck(flag, data, timeout, mem_cap_mib):
@@ -1050,15 +1049,15 @@ def _run_shellcheck(flag, data, timeout, mem_cap_mib):
             proc = subprocess.run(_capped_argv(_shellcheck_argv(flag), empty, mem_cap_mib), input=data,
                                   capture_output=True, timeout=timeout, cwd=empty, env=_runner_env())
     except subprocess.TimeoutExpired:
-        return None, "shellcheck exceeded its %ss budget" % timeout, True, round(time.monotonic() - t0, 1)
+        return None, f"shellcheck exceeded its {timeout}s budget", True, round(time.monotonic() - t0, 1)
     except OSError as exc:
-        return None, "shellcheck failed to run: %s" % exc, False, round(time.monotonic() - t0, 1)
+        return None, f"shellcheck failed to run: {exc}", False, round(time.monotonic() - t0, 1)
     elapsed = round(time.monotonic() - t0, 1)
     out = proc.stdout.decode("utf-8", "replace")
     if proc.returncode not in (0, 1):  # 0 clean, 1 findings; anything else is a tool failure
         why = ("killed by signal %d -- most likely the %d MiB memory cap" % (-proc.returncode, mem_cap_mib)
                if proc.returncode < 0 else "exited %d" % proc.returncode)
-        return None, "shellcheck %s: %s" % (why, _txt(proc.stderr)[:300]), False, elapsed
+        return None, f"shellcheck {why}: {_txt(proc.stderr)[:300]}", False, elapsed
     if not out.strip():  # json1 always prints {"comments":[...]}; silence is not "clean"
         return None, "shellcheck (rc=%d) produced no json1 output" % proc.returncode, False, elapsed
     try:
@@ -1106,7 +1105,7 @@ class _LargeLintLock(object):
         try:
             self.fh = open(_lock_path(), "a")
         except OSError as exc:
-            self.error = "cannot open the large-lint lock %s: %s" % (_lock_path(), exc)
+            self.error = f"cannot open the large-lint lock {_lock_path()}: {exc}"
             return self
         while True:
             try:
@@ -1114,7 +1113,7 @@ class _LargeLintLock(object):
                 break
             except OSError:
                 if time.monotonic() - t0 >= self.wait_s:
-                    self.error = "large-lint lock %s still held after %ss" % (_lock_path(), self.wait_s)
+                    self.error = f"large-lint lock {_lock_path()} still held after {self.wait_s}s"
                     break
                 time.sleep(0.5)
         self.waited = round(time.monotonic() - t0, 1)
@@ -1130,12 +1129,12 @@ class _LargeLintLock(object):
 
 
 def _blocking(c):
-    return c.get("level") in BLOCKING_LEVELS or ("SC%s" % c.get("code")) in BLOCKING_INFO_RULES
+    return c.get("level") in BLOCKING_LEVELS or ("SC{}".format(c.get("code"))) in BLOCKING_INFO_RULES
 
 
 def _finding(rel, c, text):
     return {"file": rel, "line": c.get("line"), "endLine": c.get("endLine"), "column": c.get("column"),
-            "rule": "SC%s" % c.get("code"), "level": c.get("level"), "message": c.get("message"), "text": text}
+            "rule": "SC{}".format(c.get("code")), "level": c.get("level"), "message": c.get("message"), "text": text}
 
 
 def _justification_ok(text):
@@ -1147,7 +1146,7 @@ def _justification_ok(text):
 
 def _sc_code(code):
     """'SC2086' / '2086' -> 'SC2086'; anything else (e.g. 'all') -> None."""
-    m = re.fullmatch(r"(?:SC)?([0-9]+)", code.strip(), re.I)
+    m = re.fullmatch(r"(?:SC)?([0-9]+)", code.strip(), re.IGNORECASE)
     return "SC%d" % int(m.group(1)) if m else None
 
 
@@ -1184,11 +1183,11 @@ def _police_directives(lines):
             for t in toks:
                 key, eq, val = t.partition("=")
                 if not eq or not key or not val:
-                    viol.append("D4 malformed directive token %r" % t)
+                    viol.append(f"D4 malformed directive token {t!r}")
                     continue
                 keys.append(key)
                 if key not in _DIRECTIVE_KEYS:
-                    viol.append("D4 unknown directive key %r" % key)
+                    viol.append(f"D4 unknown directive key {key!r}")
                     continue
                 if key in ("disable", "enable"):
                     for code in val.split(","):
@@ -1196,15 +1195,15 @@ def _police_directives(lines):
                         if key == "disable" and code.lower() == "all":
                             viol.append("D1 disable=all")
                         if _RANGE_RE.match(code.strip()):
-                            viol.append("D2 range form %r" % code)
+                            viol.append(f"D2 range form {code!r}")
                         if key == "disable" and _sc_code(code):
                             codes.append(_sc_code(code))
                 if key == "extended-analysis" and val.strip().lower() != "true":
-                    viol.append("D3 extended-analysis=%s switches off data-flow analysis" % val)
+                    viol.append(f"D3 extended-analysis={val} switches off data-flow analysis")
             if not toks:
                 viol.append("D4 directive with no key=value token")
             if "disable" in keys and not _justification_ok(just):
-                viol.append("D5 disable= without a same-line justification of real words (got %r)" % just)
+                viol.append(f"D5 disable= without a same-line justification of real words (got {just!r})")
             out.append({"line": i, "column": m0.start() + 1, "text": line.strip(), "canonical": canonical,
                         "keys": keys, "justification": just, "disable_codes": sorted(set(codes)),
                         "file_scope": not seen_command and not line[:m0.start()].strip(),
@@ -1263,7 +1262,7 @@ def _differential_lint(flag, cdata, lint):
         if _finding_keys(c1) != base_keys:
             changed = sorted(set(map(tuple, _finding_keys(c1))) ^ set(map(tuple, base_keys)))
             facts["breach"] = {"lines": sorted({k[0] for k in changed if k[0] is not None}),
-                               "codes": sorted({"SC%s" % k[4] for k in changed})}
+                               "codes": sorted({f"SC{k[4]}" for k in changed})}
     if canon:
         c2, e2, t2 = lint(_neutralise(cdata, words))
         if e2:
@@ -1279,7 +1278,7 @@ def _differential_lint(flag, cdata, lint):
             if have.get(k, 0) > 0:
                 have[k] -= 1
             else:
-                sup.add("SC%s" % c.get("code"))
+                sup.add("SC{}".format(c.get("code")))
         facts["suppressed_codes"] = sorted(sup)
     return comments, None, False, facts
 
@@ -1312,15 +1311,15 @@ def _parse_pins(field):
     for part in field.split(","):
         key, eq, val = part.strip().partition("=")
         if not eq or not _PIN_KEY_RE.match(key) or not re.fullmatch(r"[0-9]+", val) or key in pins:
-            raise ValueError("bad pinned_counts entry %r" % part)
+            raise ValueError(f"bad pinned_counts entry {part!r}")
         if _PARSE_PIN_RE.match(key):
-            raise ValueError("pinned_counts entry %r: SC10xx (parse-class) codes may not be pinned -- fix the "
-                             "parse problem" % part)
+            raise ValueError(f"pinned_counts entry {part!r}: SC10xx (parse-class) codes may not be pinned -- fix the "
+                             "parse problem")
         if key in _UNPINNABLE_KEYS:
             # a pinned forbidden directive (disable=all, a range, ...) could be swapped for another of the
             # same class -- e.g. moved to file scope -- invisibly to a per-key count: never pinnable
-            raise ValueError("pinned_counts entry %r: forbidden directives (D1-D4) may not be pinned -- remove "
-                             "the directive" % part)
+            raise ValueError(f"pinned_counts entry {part!r}: forbidden directives (D1-D4) may not be pinned -- remove "
+                             "the directive")
         pins[key] = int(val)
     return pins
 
@@ -1375,7 +1374,7 @@ def _load_exceptions(path):
         with open(path, "rb") as fh:
             raw = fh.read()
     except OSError as exc:
-        return {}, ["cannot read exceptions file %s: %s" % (path, exc)], None
+        return {}, [f"cannot read exceptions file {path}: {exc}"], None
     rows, errors = _parse_exceptions(raw, "exceptions")
     return rows, errors, hashlib.sha256(raw).hexdigest()
 
@@ -1387,10 +1386,9 @@ def _reason_evidence_error(row, rel, clines):
         return ("reason_class too-large-to-lint-in-budget needs >= %d lines, %s has %d"
                 % (TOO_LARGE_MIN_LINES, rel, len(clines)))
     if rc == "generated" and not any(_GENERATED_RE.search(x) for x in clines[:20]):
-        return "reason_class generated needs a generated-file marker in the first 20 lines of %s" % rel
+        return f"reason_class generated needs a generated-file marker in the first 20 lines of {rel}"
     if rc == "vendored" and not set(rel.split("/")[:-1]) & set(_VENDORED_DIRS):
-        return ("reason_class vendored needs a vendored path component (%s); %s has none"
-                % ("|".join(_VENDORED_DIRS), rel))
+        return ("reason_class vendored needs a vendored path component ({}); {} has none".format("|".join(_VENDORED_DIRS), rel))
     return None
 
 
@@ -1429,10 +1427,10 @@ def _verify_binding(root, baseline, binding, batch, head_sha_arg, scope):
     repo = repos[0]["path"]
     res["repo"], res["base"] = repo, base_sha
     if repos[0].get("commit") != base_sha:
-        err.append("--baseline-ref resolves to %s, the batch is bound to base %s" % (repos[0].get("commit"), base_sha))
+        err.append("--baseline-ref resolves to {}, the batch is bound to base {}".format(repos[0].get("commit"), base_sha))
     hsha, hempty = _resolve_commit(repo, head_sha)
     if hsha != head_sha or hempty:
-        err.append("bound head %s is not a commit of the repo" % head_sha)
+        err.append(f"bound head {head_sha} is not a commit of the repo")
         return res
     res["head"] = head_sha
     if base_sha == head_sha:
@@ -1442,24 +1440,24 @@ def _verify_binding(root, baseline, binding, batch, head_sha_arg, scope):
     if base_sha == EMPTY_TREE:
         par = _git(repo, ["rev-list", "--parents", "-n", "1", head_sha])
         if par.returncode != 0 or len(_txt(par.stdout).split()) != 1:
-            err.append("base is the empty tree but head %s is not a root commit" % head_sha)
+            err.append(f"base is the empty tree but head {head_sha} is not a root commit")
     else:
         anc = _git(repo, ["merge-base", "--is-ancestor", base_sha, head_sha])
         if anc.returncode != 0:
-            err.append("base %s is not an ancestor of head %s" % (base_sha, head_sha))
+            err.append(f"base {base_sha} is not an ancestor of head {head_sha}")
     if binding.get("kind") == "snapshot":
         p1 = _git(repo, ["rev-parse", "--verify", "--quiet", head_sha + "^1"])
         if _txt(p1.stdout) != base_sha:
-            err.append("snapshot head %s is not exactly one commit on top of base %s" % (head_sha, base_sha))
+            err.append(f"snapshot head {head_sha} is not exactly one commit on top of base {base_sha}")
     if head_sha_arg and head_sha_arg != head_sha:
-        err.append("--head-sha %s differs from the bound head %s" % (head_sha_arg, head_sha))
+        err.append(f"--head-sha {head_sha_arg} differs from the bound head {head_sha}")
     _tl, ch = _git_toplevel_head(root)
     if ch != head_sha:
-        err.append("checkout git HEAD is %s, the batch is bound to head %s" % (ch, head_sha))
+        err.append(f"checkout git HEAD is {ch}, the batch is bound to head {head_sha}")
     ids, rels = [], []
     for p in paths:
         if not (isinstance(p, dict) and isinstance(p.get("path"), str) and isinstance(p.get("change_id"), str)):
-            err.append("malformed binding path entry: %r" % (p,))
+            err.append(f"malformed binding path entry: {p!r}")
             continue
         rel = p["path"]
         rels.append(rel)
@@ -1468,15 +1466,15 @@ def _verify_binding(root, baseline, binding, batch, head_sha_arg, scope):
             d = subprocess.run(_change_diff_argv(repo, base_sha, head_sha, rel), capture_output=True,
                                timeout=60, env=_git_env())
         except (OSError, subprocess.TimeoutExpired) as exc:
-            err.append("git diff failed for %r: %s" % (rel, exc))
+            err.append(f"git diff failed for {rel!r}: {exc}")
             continue
         if d.returncode != 0 or "sha256:" + hashlib.sha256(d.stdout).hexdigest() != p["change_id"]:
-            err.append("change_id of %r does not match git diff base head" % rel)
+            err.append(f"change_id of {rel!r} does not match git diff base head")
         st, blob, detail = _tree_blob(repo, head_sha, rel)
         res["head_blobs"][rel] = (st, blob)
         cpath = os.path.join(root, rel)
         if st == "error":
-            err.append("%r at head: %s" % (rel, detail))
+            err.append(f"{rel!r} at head: {detail}")
         elif st == "gitlink":
             res["gitlinks"].append({"path": rel, "commit": detail})
             if os.path.islink(cpath) or not os.path.isdir(cpath):
@@ -1499,12 +1497,12 @@ def _verify_binding(root, baseline, binding, batch, head_sha_arg, scope):
                 res["checkout_not_head"].append(rel)
     res["paths"] = rels
     if res["checkout_not_head"]:
-        err.append("checkout bytes differ from the bound head for: %s" % ", ".join(res["checkout_not_head"]))
+        err.append("checkout bytes differ from the bound head for: {}".format(", ".join(res["checkout_not_head"])))
     if sorted(ids) != sorted(c for c in (batch.get("changes") or []) if isinstance(c, str)):
         err.append("binding change_ids differ from batch.changes")
     declared = scope.get("slice_paths")
     if declared is not None and not set(declared) <= set(rels):
-        err.append("slice-declared paths are not all in the binding: %s" % sorted(set(declared) - set(rels)))
+        err.append(f"slice-declared paths are not all in the binding: {sorted(set(declared) - set(rels))}")
     if base_sha != EMPTY_TREE:
         try:
             rn = _git(repo, _DIFF_PIN + ["diff", "-M", "--name-status", "-z", "--no-textconv", "--no-ext-diff",
@@ -1523,7 +1521,7 @@ def _verify_binding(root, baseline, binding, batch, head_sha_arg, scope):
                 else:
                     i += 1
         except (OSError, subprocess.TimeoutExpired) as exc:
-            err.append("rename detection failed: %s" % exc)
+            err.append(f"rename detection failed: {exc}")
     res["ok"] = not err
     return res
 
@@ -1556,23 +1554,22 @@ def _resolve_exceptions(root, opts, bound, errors):
         except OSError:
             data = None
         if data != blob:
-            errors.append({"file": "<exceptions>", "message": "%s in the checkout is not the bound head's blob "
-                           "(absent, a symlink, outside the checkout, or different bytes)" % CANONICAL_EXCEPTIONS_REL})
+            errors.append({"file": "<exceptions>", "message": f"{CANONICAL_EXCEPTIONS_REL} in the checkout is not the bound head's blob "
+                           "(absent, a symlink, outside the checkout, or different bytes)"})
             return out
         rows, errs = _parse_exceptions(blob, "exceptions")
         errors.extend({"file": "<exceptions>", "message": e} for e in errs)
         info.update(head_blob_sha256=hashlib.sha256(blob).hexdigest(), rows=len(rows))
         out.update(rows=rows, sha=info["head_blob_sha256"])
     elif st not in ("absent",):
-        errors.append({"file": "<exceptions>", "message": "%s at head: %s %s" % (CANONICAL_EXCEPTIONS_REL, st, detail)})
+        errors.append({"file": "<exceptions>", "message": f"{CANONICAL_EXCEPTIONS_REL} at head: {st} {detail}"})
         return out
     if base == EMPTY_TREE:
         bst, bblob = "absent", None
     else:
         bst, bblob, bdetail = _tree_blob(repo, base, CANONICAL_EXCEPTIONS_REL)
         if bst not in ("tracked", "absent"):
-            errors.append({"file": "<exceptions>", "message": "%s at base: %s %s"
-                           % (CANONICAL_EXCEPTIONS_REL, bst, bdetail)})
+            errors.append({"file": "<exceptions>", "message": f"{CANONICAL_EXCEPTIONS_REL} at base: {bst} {bdetail}"})
             return out
     base_rows = {}
     if bst == "tracked":
@@ -1649,11 +1646,11 @@ def check_shellcheck(root, scope, baseline=None, head_sha=None, batch=None, ctx=
     bound = None
     if cap_problem is not None:
         errors.append({"file": "<memory-cap>", "message": "BLIND (fails closed): no hard memory cap is available "
-                       "for shellcheck -- %s" % cap_problem})
+                       f"for shellcheck -- {cap_problem}"})
     if baseline is not None:
         for e in baseline["repos"]:
             if "error" in e:
-                errors.append({"file": "<repo>", "message": "%s: %s" % (e["path"], e["error"])})
+                errors.append({"file": "<repo>", "message": "{}: {}".format(e["path"], e["error"])})
         if batch.get("binding") is not None:
             bound = _verify_binding(root, baseline, batch["binding"], batch, head_sha, scope)
             errors.extend({"file": "<binding>", "message": m} for m in bound["errors"])
@@ -1667,10 +1664,10 @@ def check_shellcheck(root, scope, baseline=None, head_sha=None, batch=None, ctx=
     if exc["base_rows"] is not None:
         increase = _exceptions_increase(ex_rows, exc["base_rows"], renames)
         if increase and not exc["tsv_only"]:
-            errors.append({"file": "<exceptions>", "message": "legacy exceptions INCREASED versus the base TSV (%s) "
+            errors.append({"file": "<exceptions>", "message": "legacy exceptions INCREASED versus the base TSV ({}) "
                            "in a batch that also changes other files -- a new row or a raised pin is accepted only "
-                           "in an explicit TSV-only batch" % ", ".join("%s %s" % (x["path"], x["kind"])
-                                                                      for x in increase)})
+                           "in an explicit TSV-only batch".format(", ".join("{} {}".format(x["path"], x["kind"])
+                                                                      for x in increase))})
     gitlink_paths = {g["path"] for g in bound["gitlinks"]} if bound else set()
 
     def base_is_shell(rel):
@@ -1683,8 +1680,7 @@ def check_shellcheck(root, scope, baseline=None, head_sha=None, batch=None, ctx=
         if rel not in gitlink_paths:
             dirs_refused.append(rel)
     if dirs_refused:
-        errors.append({"file": "<scope>", "message": "declared path(s) are directories but not bound gitlinks: %s"
-                       % ", ".join(dirs_refused)})
+        errors.append({"file": "<scope>", "message": "declared path(s) are directories but not bound gitlinks: {}".format(", ".join(dirs_refused))})
     bound_ok = bound is not None and bound["ok"]
     if bound_ok:
         # every row is evidence-checked against the bound head + base, linted or not
@@ -1692,7 +1688,7 @@ def check_shellcheck(root, scope, baseline=None, head_sha=None, batch=None, ctx=
             hst, hblob, _hd = _tree_blob(bound["repo"], bound["head"], rel)
             if hst != "tracked":
                 errors.append({"file": rel, "message": "a legacy-exception row covers a path that is not a regular "
-                               "file at the bound head (%s)" % hst})
+                               f"file at the bound head ({hst})"})
             else:
                 why = _reason_evidence_error(row, rel, _split_lines(hblob))
                 if why:
@@ -1700,7 +1696,7 @@ def check_shellcheck(root, scope, baseline=None, head_sha=None, batch=None, ctx=
             bst, _b, _d = _base_blob(baseline, renames.get(rel, rel))
             if bst != "tracked":
                 errors.append({"file": rel, "message": "a legacy-exception row must cover a file tracked at the "
-                               "batch base (got %s)" % bst})
+                               f"batch base (got {bst})"})
 
     budget_t0 = time.monotonic()
 
@@ -1729,7 +1725,7 @@ def check_shellcheck(root, scope, baseline=None, head_sha=None, batch=None, ctx=
                 with open(path, "rb") as fh:
                     cdata = fh.read()
             except OSError as exc_:
-                errors.append({"file": rel, "message": "cannot read: %s" % exc_})
+                errors.append({"file": rel, "message": f"cannot read: {exc_}"})
                 continue
         if b"\0" in cdata:
             # shells mangle NUL bytes and shellcheck lints around them: a script
@@ -1762,11 +1758,11 @@ def check_shellcheck(root, scope, baseline=None, head_sha=None, batch=None, ctx=
         def lint(data, _timeout=timeout, _flag=flag):
             left = remaining()
             if left <= 0:
-                return None, "the per-batch shellcheck time budget (%ss) is exhausted" % DEFAULT_TOTAL_BUDGET, True
+                return None, f"the per-batch shellcheck time budget ({DEFAULT_TOTAL_BUDGET}s) is exhausted", True
             t = min(_timeout, left)
             com, er, to, _el = _run_shellcheck(_flag, data, t, mem_cap)
             if to and t < _timeout:
-                er = "%s (clipped by the per-batch %ss budget)" % (er, DEFAULT_TOTAL_BUDGET)
+                er = f"{er} (clipped by the per-batch {DEFAULT_TOTAL_BUDGET}s budget)"
             return com, er, to
 
         # timings are deliberately NOT evidence: the body must stay deterministic (C-003)
@@ -1781,10 +1777,10 @@ def check_shellcheck(root, scope, baseline=None, head_sha=None, batch=None, ctx=
         if facts.get("breach"):
             parity_breaches.append(dict(facts["breach"], file=rel,
                                         noncanonical_candidates=[d["line"] for d in dirs if not d["canonical"]]))
-            err = err or ("directive parity breach: shellcheck honours a `shellcheck` word on line(s) %s that the "
-                          "gate's canonical directive recogniser did not parse (findings %s changed when the "
+            err = err or ("directive parity breach: shellcheck honours a `shellcheck` word on line(s) {} that the "
+                          "gate's canonical directive recogniser did not parse (findings {} changed when the "
                           "non-canonical words were neutralised) -- fails closed; write the directive in canonical "
-                          "form at the start of a line" % (facts["breach"]["lines"], facts["breach"]["codes"]))
+                          "form at the start of a line".format(facts["breach"]["lines"], facts["breach"]["codes"]))
             timed_out = False
         if err is None:
             for d in _annotate_blocking(dirs, facts.get("suppressed_codes") or []):
@@ -1818,7 +1814,7 @@ def check_shellcheck(root, scope, baseline=None, head_sha=None, batch=None, ctx=
         counts = {}
         for c in comments:
             if _blocking(c):
-                counts["SC%s" % c.get("code")] = counts.get("SC%s" % c.get("code"), 0) + 1
+                counts["SC{}".format(c.get("code"))] = counts.get("SC{}".format(c.get("code")), 0) + 1
             else:
                 advisory.append(_finding(rel, c, _line_text(clines, c.get("line"))))
         for d in dirs:
@@ -1833,14 +1829,12 @@ def check_shellcheck(root, scope, baseline=None, head_sha=None, batch=None, ctx=
         if parse_errors:
             entry["verdict"] = "FAIL"
             entry["parse_errors"] = [_finding(rel, c, _line_text(clines, c.get("line"))) for c in parse_errors]
-            errors.append({"file": rel, "message": "legacy exception file has shellcheck PARSE error(s) (%s) -- "
-                           "analysis after a parse error is partial; fails closed, never pinned"
-                           % ", ".join("SC%s@%s" % (c.get("code"), c.get("line")) for c in parse_errors)})
+            errors.append({"file": rel, "message": "legacy exception file has shellcheck PARSE error(s) ({}) -- "
+                           "analysis after a parse error is partial; fails closed, never pinned".format(", ".join("SC{}@{}".format(c.get("code"), c.get("line")) for c in parse_errors))})
         elif over:
             entry["verdict"] = "FAIL"
             entry["over_pin"] = over
-            errors.append({"file": rel, "message": "legacy exception ratchet: counts above the pin or new rules: %s"
-                           % ", ".join("%s %s>%s" % (k, o["now"], o["pinned"] or 0) for k, o in over.items())})
+            errors.append({"file": rel, "message": "legacy exception ratchet: counts above the pin or new rules: {}".format(", ".join("{} {}>{}".format(k, o["now"], o["pinned"] or 0) for k, o in over.items()))})
         else:
             entry["verdict"] = "PASS"
         exceptions_used.append(entry)
@@ -2224,12 +2218,12 @@ def _checkout_facts(root):
 def cmd_run(a):
     root = os.path.abspath(a.clean_checkout)
     if not os.path.isdir(root):
-        print("precheck_pack: --clean-checkout is not a readable directory: %s" % root, file=sys.stderr)
+        print(f"precheck_pack: --clean-checkout is not a readable directory: {root}", file=sys.stderr)
         return 4
 
     batch, err = _load_json(a.batch, "--batch")
     if err:
-        print("precheck_pack: %s" % err, file=sys.stderr)
+        print(f"precheck_pack: {err}", file=sys.stderr)
         return 2
     if not isinstance(batch, dict):
         print("precheck_pack: --batch must be a JSON object", file=sys.stderr)
@@ -2244,10 +2238,10 @@ def cmd_run(a):
         return 2
     for spec in a.baseline_repo:
         if "\n" in spec or "\r" in spec or "\0" in spec:
-            print("precheck_pack: --baseline-repo must not contain a newline/NUL: %r" % spec, file=sys.stderr)
+            print(f"precheck_pack: --baseline-repo must not contain a newline/NUL: {spec!r}", file=sys.stderr)
             return 2
         if not any(os.path.isabs(pth) for _pre, pth in _parse_baseline_specs([spec])):
-            print("precheck_pack: --baseline-repo PATH must be absolute: %r" % spec, file=sys.stderr)
+            print(f"precheck_pack: --baseline-repo PATH must be absolute: {spec!r}", file=sys.stderr)
             return 2
     # F10: the timeouts may be set per run, but never above their ceilings (one run cannot hold the
     # host-wide large-lint lock -- 2 x the exception timeout -- indefinitely)
@@ -2268,8 +2262,7 @@ def cmd_run(a):
     bound_run = bool(a.baseline_repo) and isinstance(batch.get("binding"), dict)
     if bound_run and exceptions and os.path.normpath(exceptions) != CANONICAL_EXCEPTIONS_REL:
         # I1: in a bound run the gate itself picks the canonical, head-tracked TSV
-        print("precheck_pack: --shellcheck-exceptions in a bound run may only name the canonical %s (got %r)"
-              % (CANONICAL_EXCEPTIONS_REL, exceptions), file=sys.stderr)
+        print(f"precheck_pack: --shellcheck-exceptions in a bound run may only name the canonical {CANONICAL_EXCEPTIONS_REL} (got {exceptions!r})", file=sys.stderr)
         return 2
     opts = {"timeout": a.shellcheck_timeout, "exception_timeout": a.shellcheck_exception_timeout,
             "exceptions": exceptions, "mem_cap_mib": a.shellcheck_memory_cap_mib,
@@ -2350,10 +2343,9 @@ def run_determinism_check(argv, timeout_s=DETERMINISM_TIMEOUT_S):
             with open(out_i, encoding="utf-8") as fh:
                 hashes.append(json.load(fh).get("body_hash"))
     if hashes[0] is None or hashes[0] != hashes[1]:
-        print("precheck_pack determinism-check: nondeterministic: run1=%s run2=%s"
-              % (hashes[0], hashes[1]), file=sys.stderr)
+        print(f"precheck_pack determinism-check: nondeterministic: run1={hashes[0]} run2={hashes[1]}", file=sys.stderr)
         return 1
-    print("precheck_pack determinism-check: deterministic (%s)" % hashes[0])
+    print(f"precheck_pack determinism-check: deterministic ({hashes[0]})")
     return 0
 
 
@@ -2383,7 +2375,7 @@ def main(argv):
     try:
         return cmd_run(a)
     except Exception as exc:  # C-001: an internal error is never a finding -- refuse honestly
-        print("precheck_pack: internal error: %s: %s" % (type(exc).__name__, exc), file=sys.stderr)
+        print(f"precheck_pack: internal error: {type(exc).__name__}: {exc}", file=sys.stderr)
         return 2
 
 

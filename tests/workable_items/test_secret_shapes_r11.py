@@ -105,7 +105,7 @@ def main(argv):
     try:
         lint = load(path)
     except Exception as e:  # noqa: BLE001 - any load failure is a usage error of this oracle
-        print("LOAD ERROR: %s" % type(e).__name__)
+        print(f"LOAD ERROR: {type(e).__name__}")
         return 2
 
     def rules(t):
@@ -118,19 +118,19 @@ def main(argv):
         got = rules(t)
         if got and got == EXPECT_RULES_R11.get(lb):
             ok += 1
-            print("PASS r11 positive %s" % lb)
+            print(f"PASS r11 positive {lb}")
         else:
             bad += 1
-            print("FAIL r11 positive %s (got %s, want %s)" % (lb, ",".join(got) or "none",
+            print("FAIL r11 positive {} (got {}, want {})".format(lb, ",".join(got) or "none",
                                                             ",".join(EXPECT_RULES_R11.get(lb, ())) or "none"))
     for lb, t in F.NEG:
         got = rules(t)
         if got:
             bad += 1
-            print("FAIL r11 negative %s (got %s)" % (lb, ",".join(got)))
+            print("FAIL r11 negative {} (got {})".format(lb, ",".join(got)))
         else:
             ok += 1
-            print("PASS r11 negative %s" % lb)
+            print(f"PASS r11 negative {lb}")
     print("RESULT: pass=%d fail=%d rows=%d" % (ok, bad, ok + bad))
     return 1 if bad else 0
 

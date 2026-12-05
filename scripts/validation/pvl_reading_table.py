@@ -66,7 +66,7 @@ class ICU:
             if hasattr(self.uc, "u_charType" + s):
                 self._suf = s
         if self._suf is None:
-            raise OSError("ICU symbol u_charType not found in %s" % uc_name)
+            raise OSError(f"ICU symbol u_charType not found in {uc_name}")
         f = self._fn
         self.char_type = f(self.uc, "u_charType", ctypes.c_int8, [ctypes.c_int32])
         self.has_prop = f(self.uc, "u_hasBinaryProperty", ctypes.c_int8, [ctypes.c_int32, ctypes.c_int])
@@ -187,10 +187,9 @@ def build(icu):
             r = icu.reading(cp)
             if r != chr(cp):
                 reads.append((cp, r))
-    out = ["# pvl reading table: icu %s unicode %s; built by scripts/validation/pvl_reading_table.py; do not edit\n"
-           % (icu.icu_version, icu.unicode_version)]
-    out += ["D\t%04X\t%04X\n" % r for r in drops]
-    out += ["R\t%04X\t%s\n" % (cp, " ".join("%04X" % ord(y) for y in r)) for cp, r in reads]
+    out = [f"# pvl reading table: icu {icu.icu_version} unicode {icu.unicode_version}; built by scripts/validation/pvl_reading_table.py; do not edit\n"]
+    out += ["D\t{:04X}\t{:04X}\n".format(*r) for r in drops]
+    out += ["R\t{:04X}\t{}\n".format(cp, " ".join(f"{ord(y):04X}" for y in r)) for cp, r in reads]
     return "".join(out)
 
 
@@ -204,7 +203,7 @@ def embedded(path=CHECKER):
     """(table text, sum) embedded in the checker, or (None, None)."""
     src = open(path, encoding="utf-8").read()
     i, j = src.find(BEGIN), src.find(END)
-    m = re.search(r'^READING_TABLE_SHA256 = "([0-9a-f]{64})"$', src, re.M)
+    m = re.search(r'^READING_TABLE_SHA256 = "([0-9a-f]{64})"$', src, re.MULTILINE)
     if i < 0 or j < i or not src[i + len(BEGIN):j].startswith(OPEN) or not src[:j].endswith(CLOSE):
         return None, m.group(1) if m else None
     return src[i + len(BEGIN) + len(OPEN):j - len(CLOSE)], m.group(1) if m else None
@@ -217,7 +216,7 @@ def main(argv):
     try:
         icu = ICU()
     except OSError as exc:
-        print("READING-TABLE-BLIND ICU cannot be loaded: %s" % exc)
+        print(f"READING-TABLE-BLIND ICU cannot be loaded: {exc}")
         return 2
     text = build(icu)
     h = hashlib.sha256(text.encode("utf-8")).hexdigest()
@@ -233,8 +232,8 @@ def main(argv):
             print("READING-TABLE-FAIL the checker has no table markers")
             return 1
         src = src[:i + len(BEGIN)] + OPEN + text + CLOSE + src[j:]
-        src = re.sub(r'^READING_TABLE_SHA256 = "[0-9a-f]*"$', 'READING_TABLE_SHA256 = "%s"' % h, src, count=1,
-                     flags=re.M)
+        src = re.sub(r'^READING_TABLE_SHA256 = "[0-9a-f]*"$', f'READING_TABLE_SHA256 = "{h}"', src, count=1,
+                     flags=re.MULTILINE)
         with open(CHECKER, "w", encoding="utf-8") as fh:
             fh.write(src)
     have, hsum = embedded()

@@ -18,7 +18,7 @@ MUT = {
     "X7": ([(F, '''        *) die 2 "refusing '$1': this entry point only serves MCP read-only (index/sync/init/uninit belong to the writer runner)" ;;''', '        *) shift ;;')], "W6"),
 }
 if len(sys.argv) != 3 or sys.argv[1] not in MUT:
-    sys.stderr.write("usage: test_codegraph_mcp_mutate.py <%s> <copy-dir>\n" % "|".join(MUT)); sys.exit(2)
+    sys.stderr.write("usage: test_codegraph_mcp_mutate.py <{}> <copy-dir>\n".format("|".join(MUT))); sys.exit(2)
 edits, expect = MUT[sys.argv[1]]
 for rel, old, new in edits:
     path = sys.argv[2].rstrip("/") + "/" + rel

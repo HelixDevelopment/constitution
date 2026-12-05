@@ -171,7 +171,7 @@ WRITE = (r"init|add|commit|config|branch|tag|checkout|switch|update-ref|update-i
          r"stash|rm|mv|push|worktree|apply|am|cherry-pick|rebase|clone|submodule|fetch|pull|notes|gc|repack|"
          r"checkout-index|commit-tree|hash-object|symbolic-ref" + SYMREF_READ + r"|restore|clean|write-tree|fast-import|bundle|"
          r"pack-objects|prune|replace|filter-branch|mktree|mktag|unpack-objects|index-pack")
-MENTION = re.compile(r"(?<![A-Za-z])git", re.I)
+MENTION = re.compile(r"(?<![A-Za-z])git", re.IGNORECASE)
 GOPT = r"(?:\s+(?:-C\s+\S+|-c\s+\S+|--[\w-]+(?:=\S+)?))*"
 # shell: git as a word (or an absolute path ending in /git, or ${X:-git}), any global options, a writing subcommand
 SH_GIT = r"(?:(?<![\w./$-])[\"']?(?:/(?:[\w.-]+/)*)?git\b[\"']?|\$\{\w+:-(?:/(?:[\w.-]+/)*)?git\})"
@@ -193,7 +193,7 @@ JS_PREAMBLE = re.compile(r"""^(?:\s*//.*|\s*/\*.*\*/\s*|\s*['"]use strict['"];?\
 LIBCALL = re.compile(r"(?:^|[\s;&|(])cl_scrub_git_env\b")
 LIB_WRAPPERS = ("cl__git",)   # defined in scripts/lib/constitution_layout.sh with a scrubbing body
 LEGACY = re.compile(r"chi__git|jb__git|ls__git|\bscrub_git_env\b|^\s*unset (?:-v )?GIT_DIR|for _pu_v in GIT_DIR|for _v in GIT_DIR|"
-                    r"for _fc_unset_var|GIT_SCRUB_VARS|^_git_scrub=\(", re.M)
+                    r"for _fc_unset_var|GIT_SCRUB_VARS|^_git_scrub=\(", re.MULTILINE)
 SH_CLEARS = re.compile(r"\bunset\b|(?:^|\s)-u\s+\S")
 # `{ set +o xtrace ...; } 2>/dev/null` is allowed so a tool that silences tracing first stays silent under a
 # caller's SHELLOPTS=xtrace (scripts/fastcycle/tokens/dispatch_stamp.sh, test RV11-2: the scrub line must come after it)
@@ -302,8 +302,8 @@ def reading_problem(lang, text):
         for no, l in enumerate(text.split("\n"), 1):
             for ch in l:
                 if ch in bad:
-                    return no, ("U+%04X ends a line for the %s interpreter but not for this census (lines split on LF); "
-                                "not modelled, fail-closed (CON-450 r4)" % (ord(ch), lang))
+                    return no, (f"U+{ord(ch):04X} ends a line for the {lang} interpreter but not for this census (lines split on LF); "
+                                "not modelled, fail-closed (CON-450 r4)")
         return None
     if lang != "sh":
         return None
@@ -312,8 +312,8 @@ def reading_problem(lang, text):
     conts = sh_continued(lines)
     for no, l in enumerate(lines, 1):
         if no == 1 and l.startswith("#!") and l not in SH_SHEBANGS:
-            return no, ("line 1 is a #! line outside the closed set (%s): a file run directly runs its shebang's "
-                        "arguments before line 2; not modelled, fail-closed (CON-450 r4)" % ", ".join(SH_SHEBANGS))
+            return no, ("line 1 is a #! line outside the closed set ({}): a file run directly runs its shebang's "
+                        "arguments before line 2; not modelled, fail-closed (CON-450 r4)".format(", ".join(SH_SHEBANGS)))
         com = bool(SH_COMMENT_LINE.match(l)) and not conts[no - 1]
         pre = no <= canon_at
         rest = l.lstrip(" \t")
@@ -325,8 +325,8 @@ def reading_problem(lang, text):
                                                                     unicodedata.category(ch),
                                                                     " in the preamble" if pre else ""))
         if rest and not _ok_char(rest[0]) and rest[0] != "\ufffd":
-            return no, ("the first character after the blanks is U+%04X (%s, %s): blank to Python, a word to bash; not "
-                        "modelled, fail-closed (CON-450 r4)" % (ord(rest[0]), unicodedata.name(rest[0], "unnamed"),
+            return no, ("the first character after the blanks is U+{:04X} ({}, {}): blank to Python, a word to bash; not "
+                        "modelled, fail-closed (CON-450 r4)".format(ord(rest[0]), unicodedata.name(rest[0], "unnamed"),
                                                                 unicodedata.category(rest[0])))
     return None
 # Round 4 (R4-1): the universe is every tracked file. A text file is data only when its extension is in this closed
@@ -548,8 +548,8 @@ def quote_blank(text):
     return "".join(out)
 
 
-UNSET_AT_CMD = re.compile(r"(?:^|[;&|({]|\bthen\b|\bdo\b|\belse\b)[ \t]*unset[ \t]+(?:-v[ \t]+)?(?:--[ \t]+)?([^;&|\n]*)", re.M)
-FOR_IN = re.compile(r"(?:^|[;&|({]|\bthen\b|\bdo\b|\belse\b)[ \t]*for[ \t]+([A-Za-z_]\w*)[ \t]+in[ \t]+([^;\n]*?)[ \t]*(?:;|\n)[ \t\n]*do\b", re.M)
+UNSET_AT_CMD = re.compile(r"(?:^|[;&|({]|\bthen\b|\bdo\b|\belse\b)[ \t]*unset[ \t]+(?:-v[ \t]+)?(?:--[ \t]+)?([^;&|\n]*)", re.MULTILINE)
+FOR_IN = re.compile(r"(?:^|[;&|({]|\bthen\b|\bdo\b|\belse\b)[ \t]*for[ \t]+([A-Za-z_]\w*)[ \t]+in[ \t]+([^;\n]*?)[ \t]*(?:;|\n)[ \t\n]*do\b", re.MULTILINE)
 
 
 def loop_words(words, hd):
@@ -615,7 +615,7 @@ def list_clear(text, canon):
     return list_clear_at(text, canon) > 0
 
 
-SOURCE_RE = re.compile(r"(?:^|[\s;&|(])(?:\.|source)\s+[\"'$\w/~.{]", re.M)
+SOURCE_RE = re.compile(r"(?:^|[\s;&|(])(?:\.|source)\s+[\"'$\w/~.{]", re.MULTILINE)
 SH_GITCALL = re.compile(r"(?:(?<![\w./$-])[\"']?(?:/(?:[\w.-]+/)*)?git\b[\"']?|\$\{\w+:-(?:/(?:[\w.-]+/)*)?git\})" + r"(?:\s+(?:-C\s+\S+|-c\s+\S+|--[\w-]+(?:=\S+)?))*" + r"\s+[A-Za-z-]")
 
 
@@ -669,12 +669,12 @@ def entry_function_problem(text, canon):
     toptext = "\n".join(tl)
     for n in sorted(gitfuncs - {entry}):
         if re.search(r"(?<![\w-])" + re.escape(n) + r"\b", toptext):
-            return "function %s, called at top level, mentions git (it runs before the entry function's clear)" % n
+            return f"function {n}, called at top level, mentions git (it runs before the entry function's clear)"
     s, e, body = funcs[entry]
     lines = body.split("\n")
     at = list_clear_at(body, canon)
     if not at:
-        return "the entry function %s holds no statement that clears every variable of the list" % entry
+        return f"the entry function {entry} holds no statement that clears every variable of the list"
     for k, l in enumerate(lines[:at - 1], 1):
         if k == 1:
             l = re.sub(r"^\s*(?:function\s+)?\w+\s*\(\)\s*\{?", "", l)
@@ -901,7 +901,7 @@ def limit_hits(lang, text, code):
             if isinstance(node, (ast.Assign, ast.AnnAssign)):
                 tg = node.targets if isinstance(node, ast.Assign) else [node.target]
                 names = [t.id for t in tg if isinstance(t, ast.Name)]
-                if any(re.search(r"SCRUB|UNSET|CLEAR", n, re.I) for n in names):
+                if any(re.search(r"SCRUB|UNSET|CLEAR", n, re.IGNORECASE) for n in names):
                     for c in ast.walk(node.value):
                         if isinstance(c, ast.Constant) and isinstance(c.value, str):
                             for v in LIMIT_VARS:
@@ -978,8 +978,8 @@ def judge(lang, text, canon):
         top = py_top_scrub(text, canon)
         if top is not None and top[1] is None:
             return "UNSCRUBBED", top[0], "python scrub at line %d is not effective (other top-level statements than a docstring and imports come before it)" % top[0], ws
-        if top is None and re.search(r"^\s*for _ge_v in ", text, re.M):
-            m = re.search(r"^\s*for _ge_v in ", text, re.M)
+        if top is None and re.search(r"^\s*for _ge_v in ", text, re.MULTILINE):
+            m = re.search(r"^\s*for _ge_v in ", text, re.MULTILINE)
             at = text[:m.start()].count("\n") + 1
             if code[at - 1].strip():
                 return "UNSCRUBBED", at, "python scrub at line %d is not effective (not the top-level `_ge_os.environ.pop` form)" % at, ws
@@ -1008,8 +1008,8 @@ def judge(lang, text, canon):
         if any(s <= line <= e for s, e in covered_ranges):
             continue
         if via is not None:
-            return "UNSCRUBBED", line, "no file-level scrub; write through wrapper %s, which does not scrub: %s" % (via, src[:120]), ws
-        return "UNSCRUBBED", line, "no file-level scrub; git write: %s" % src[:150], ws
+            return "UNSCRUBBED", line, f"no file-level scrub; write through wrapper {via}, which does not scrub: {src[:120]}", ws
+        return "UNSCRUBBED", line, f"no file-level scrub; git write: {src[:150]}", ws
     lh = limit_hits(lang, text, code)
     if lh:
         return "UNSCRUBBED", lh[0][0], "the scrub at line %d clears the discovery limit %s (a caller's fence; never scrubbed)" % lh[0], ws
@@ -1039,21 +1039,21 @@ def apply_row(status, line, detail, ws, row, text, canon):
     if status == "HERMETIC" and prefix:
         return status, line, detail   # a scrubbing file inside a fixture tree needs nothing from the prefix row
     if status == "HERMETIC":
-        return "UNSCRUBBED", line, "stale row (%s): the file already scrubs at file level" % reason
+        return "UNSCRUBBED", line, f"stale row ({reason}): the file already scrubs at file level"
     if reason in ("pinned-fixture", "go-binary-owed"):
         return "EXEMPT", line, reason + ": " + just
     if status == "UNSCRUBBED" and not ws:
         # an ineffective or limit-clearing scrub is never covered by a row
-        return status, line, detail + " (row %s does not cover an ineffective scrub)" % reason
+        return status, line, detail + f" (row {reason} does not cover an ineffective scrub)"
     if prefix and ws:
-        return "UNSCRUBBED", ws[0][0], "under the fixture-tree prefix %s but a git write is detected; needs its own row: %s" % (prefix, ws[0][1][:120])
+        return "UNSCRUBBED", ws[0][0], f"under the fixture-tree prefix {prefix} but a git write is detected; needs its own row: {ws[0][1][:120]}"
     if reason == "no-git-execution":
         if ws:
-            return "UNSCRUBBED", ws[0][0], "row no-git-execution, but a git write is detected: %s" % ws[0][1][:120]
+            return "UNSCRUBBED", ws[0][0], f"row no-git-execution, but a git write is detected: {ws[0][1][:120]}"
         return "EXEMPT", line, reason + ": " + just
     if reason == "sourced-library":
         if status == "UNSCRUBBED":
-            return "UNSCRUBBED", line, "row sourced-library, but %s" % detail
+            return "UNSCRUBBED", line, f"row sourced-library, but {detail}"
         return "EXEMPT", line, reason + ": " + just
     if reason == "entry-function-scrub":
         if not (names_all(text, canon) and list_clear(text, canon)):
@@ -1065,21 +1065,21 @@ def apply_row(status, line, detail, ws, row, text, canon):
     if reason == "subject-follows-caller":
         ws = [w for w in ws if not ECHO_ONLY.match(w[1])]
         if ws:
-            return "UNSCRUBBED", ws[0][0], "row subject-follows-caller, but a git write is detected: %s" % ws[0][1][:120]
+            return "UNSCRUBBED", ws[0][0], f"row subject-follows-caller, but a git write is detected: {ws[0][1][:120]}"
         return "EXEMPT", line, reason + ": " + just
     if reason == "fixture-tree":
         if status == "UNSCRUBBED":
             return "UNSCRUBBED", line, detail
-        return "EXEMPT", line, "fixture-tree %s: %s" % (prefix, just)
-    return "UNSCRUBBED", line, "row reason %s is not valid for this file" % reason
+        return "EXEMPT", line, f"fixture-tree {prefix}: {just}"
+    return "UNSCRUBBED", line, f"row reason {reason} is not valid for this file"
 
 
 def needles(canon):
     """Run the classifier on samples whose answer is known; return (failures, count)."""
     lst = " ".join(canon)
-    sh_scrub = 'for _ge_v in %s; do unset "$_ge_v"; done; unset _ge_v\n' % lst
-    py_scrub = 'import os as _ge_os\nfor _ge_v in "%s".split(): _ge_os.environ.pop(_ge_v, None)\n' % lst
-    js_scrub = 'for (const _ge_v of "%s".split(" ")) delete process.env[_ge_v];\n' % lst
+    sh_scrub = f'for _ge_v in {lst}; do unset "$_ge_v"; done; unset _ge_v\n'
+    py_scrub = f'import os as _ge_os\nfor _ge_v in "{lst}".split(): _ge_os.environ.pop(_ge_v, None)\n'
+    js_scrub = f'for (const _ge_v of "{lst}".split(" ")) delete process.env[_ge_v];\n'
     unset_all = "unset " + lst + "\n"
     cases = [
         # (name, lang, text, row, want-final-status); row = None or (reason, justification, prefix)
@@ -1109,12 +1109,12 @@ def needles(canon):
         ("sh scrub after a git brace group", "sh", "#!/bin/bash\n{ git init -q x; } 2>/dev/null\n" + sh_scrub, None, "UNSCRUBBED"),
         ("sh scrub in if false", "sh", "#!/bin/sh\nif false; then\n" + sh_scrub + "fi\ngit init -q x\n", None, "UNSCRUBBED"),
         ("sh canonical loop typo", "sh", "#!/bin/sh\n" + sh_scrub.replace('unset "$_ge_v"', 'unset "$_ge_w"') + "git init -q x\n", None, "UNSCRUBBED"),
-        ("sh no-op loop", "sh", '#!/bin/sh\n# CL_GIT_SCRUB_VARS\nfor _ge_v in %s; do : "$_ge_v"; done; unset _ge_v\ngit init -q x\n' % lst, None, "UNSCRUBBED"),
-        ("sh legacy no-op loop + unrelated unset", "sh", '#!/bin/bash\n_git_scrub=(%s)\nfor _v in "${_git_scrub[@]}"; do : "$_v"; done\nunset _v\ngit init -q x\n' % lst, None, "UNSCRUBBED"),
-        ("sh legacy array loop", "sh", '#!/bin/bash\n_git_scrub=(%s)\nfor _v in "${_git_scrub[@]}"; do unset "$_v"; done\nunset _v\ngit init -q x\n' % lst, None, "HERMETIC"),
+        ("sh no-op loop", "sh", f'#!/bin/sh\n# CL_GIT_SCRUB_VARS\nfor _ge_v in {lst}; do : "$_ge_v"; done; unset _ge_v\ngit init -q x\n', None, "UNSCRUBBED"),
+        ("sh legacy no-op loop + unrelated unset", "sh", f'#!/bin/bash\n_git_scrub=({lst})\nfor _v in "${{_git_scrub[@]}}"; do : "$_v"; done\nunset _v\ngit init -q x\n', None, "UNSCRUBBED"),
+        ("sh legacy array loop", "sh", f'#!/bin/bash\n_git_scrub=({lst})\nfor _v in "${{_git_scrub[@]}}"; do unset "$_v"; done\nunset _v\ngit init -q x\n', None, "HERMETIC"),
         ("sh legacy unset all", "sh", "#!/bin/sh\n" + unset_all + "git add f\n", None, "HERMETIC"),
         ("sh legacy partial", "sh", "#!/bin/sh\nunset GIT_DIR GIT_WORK_TREE\ngit add f\n", None, "UNSCRUBBED"),
-        ("sh legacy names but never clears", "sh", '#!/bin/sh\nGIT_SCRUB_VARS="%s"\ngit init -q x\n' % lst, None, "UNSCRUBBED"),
+        ("sh legacy names but never clears", "sh", f'#!/bin/sh\nGIT_SCRUB_VARS="{lst}"\ngit init -q x\n', None, "UNSCRUBBED"),
         ("sh legacy in function only", "sh", "#!/bin/sh\nf() {\n  " + unset_all + "}\ngit add f\n", None, "UNSCRUBBED"),
         ("sh library call", "sh", "#!/bin/sh\n. ./constitution_layout.sh\ncl_scrub_git_env quiet\ngit add f\n", None, "HERMETIC"),
         ("sh library call in function", "sh", "#!/bin/sh\n. ./constitution_layout.sh\nf() {\n  cl_scrub_git_env quiet\n}\ngit add f\n", None, "UNSCRUBBED"),
@@ -1129,8 +1129,8 @@ def needles(canon):
         ("sh scrubbed wrapper, library row", "sh", '#!/bin/sh\nw() {\n  (\n    ' + sh_scrub + '    exec git "$@"\n  )\n}\nw -C d commit -m x\n', ("sourced-library", "x", ""), "EXEMPT"),
         ("sh scrubbed wrapper bypassed, library row", "sh", '#!/bin/sh\nw() {\n  (\n    ' + sh_scrub + '    exec git "$@"\n  )\n}\nw -C d commit -m x\ngit -C d submodule update\n', ("sourced-library", "x", ""), "UNSCRUBBED"),
         ("sh wrapper via $GIT, library row", "sh", '#!/bin/bash\nGIT=git\nw() { $GIT "$@"; }\nw -C d commit -m x\n', ("sourced-library", "x", ""), "UNSCRUBBED"),
-        ("sh entry-function scrub", "sh", "#!/bin/bash\nmain() {\n  local _v\n  for _v in %s; do unset \"$_v\"; done\n  git add f\n}\nmain \"$@\"\n" % lst, ("entry-function-scrub", "x", ""), "EXEMPT"),
-        ("sh entry-function no-op", "sh", "#!/bin/bash\nmain() {\n  local _v\n  for _v in %s; do : \"$_v\"; done\n  unset _v\n  git add f\n}\nmain \"$@\"\n" % lst, ("entry-function-scrub", "x", ""), "UNSCRUBBED"),
+        ("sh entry-function scrub", "sh", f"#!/bin/bash\nmain() {{\n  local _v\n  for _v in {lst}; do unset \"$_v\"; done\n  git add f\n}}\nmain \"$@\"\n", ("entry-function-scrub", "x", ""), "EXEMPT"),
+        ("sh entry-function no-op", "sh", f"#!/bin/bash\nmain() {{\n  local _v\n  for _v in {lst}; do : \"$_v\"; done\n  unset _v\n  git add f\n}}\nmain \"$@\"\n", ("entry-function-scrub", "x", ""), "UNSCRUBBED"),
         ("sh fixture tree, text", "sh", "#!/bin/sh\n# fixture git hook\necho hook\n", ("fixture-tree", "x", "fixtures/t/"), "EXEMPT"),
         ("sh fixture tree, scrubbing file", "sh", "#!/bin/sh\n" + sh_scrub + "git commit -q -m x\n", ("fixture-tree", "x", "fixtures/t/"), "HERMETIC"),
         ("sh fixture tree, write", "sh", "#!/bin/sh\ngit commit -q -m x\n", ("fixture-tree", "x", "fixtures/t/"), "UNSCRUBBED"),
@@ -1146,7 +1146,7 @@ def needles(canon):
         ("py helper g, canonical", "py", py_scrub + 'import subprocess\ndef g(*a):\n    return subprocess.run(["git"] + list(a))\ng("init", "-q", "d")\n', None, "HERMETIC"),
         ("py pop->get", "py", '# list = CL_GIT_SCRUB_VARS\n' + py_scrub.replace("environ.pop", "environ.get") + 'import subprocess\nsubprocess.run(["git", "init", d])\n', None, "UNSCRUBBED"),
         ("py scrub in if", "py", 'if False:\n' + "".join("    " + l + "\n" for l in py_scrub.rstrip("\n").split("\n")) + 'import subprocess\nsubprocess.run(["git", "init", d])\n', None, "UNSCRUBBED"),
-        ("py docstring carrier", "py", '"""cl_scrub_git_env GIT_SCRUB_VARS %s, each os.environ.pop(v)"""\nimport subprocess\nsubprocess.run(["git", "init", d])\n' % lst, None, "UNSCRUBBED"),
+        ("py docstring carrier", "py", f'"""cl_scrub_git_env GIT_SCRUB_VARS {lst}, each os.environ.pop(v)"""\nimport subprocess\nsubprocess.run(["git", "init", d])\n', None, "UNSCRUBBED"),
         ("py scrub after the write", "py", 'import subprocess\nsubprocess.run(["git", "init", d])\n' + py_scrub, None, "UNSCRUBBED"),
         ("py wrapper", "py", 'def git(*a): pass\ngit(repo, "commit", "-m", "x")\n', None, "UNSCRUBBED"),
         ("js canonical", "js", "#!/usr/bin/env node\n// tool\n'use strict';\n" + js_scrub + "execFileSync('git', ['init']);\n", None, "HERMETIC"),
@@ -1161,13 +1161,13 @@ def needles(canon):
         ("sh preamble set -e && git", "sh", "#!/bin/sh\nset -e && git init -q x\n" + sh_scrub, None, "UNSCRUBBED"),
         ("sh preamble shopt, umask", "sh", "#!/bin/bash\nshopt -s nullglob\numask 022\n" + sh_scrub + "git init -q x\n", None, "HERMETIC"),
         ("sh quoted \"git\" word", "sh", '#!/bin/sh\n"git" init -q x\n', ("no-git-execution", "x", ""), "UNSCRUBBED"),
-        ("sh entry fn, top-level git", "sh", "#!/bin/bash\ngit init -q x\nmain() {\n  local _v\n  for _v in %s; do unset \"$_v\"; done\n  git add f\n}\nmain \"$@\"\n" % lst, ("entry-function-scrub", "x", ""), "UNSCRUBBED"),
-        ("sh entry fn, clear after git", "sh", "#!/bin/bash\nmain() {\n  git add f\n  local _v\n  for _v in %s; do unset \"$_v\"; done\n}\nmain \"$@\"\n" % lst, ("entry-function-scrub", "x", ""), "UNSCRUBBED"),
-        ("sh entry fn, clear in other fn", "sh", "#!/bin/bash\nclr() {\n  local _v\n  for _v in %s; do unset \"$_v\"; done\n}\nmain() {\n  git add f\n}\nmain \"$@\"\n" % lst, ("entry-function-scrub", "x", ""), "UNSCRUBBED"),
-        ("sh entry fn, never called", "sh", "#!/bin/bash\nmain() {\n  local _v\n  for _v in %s; do unset \"$_v\"; done\n  git add f\n}\n" % lst, ("entry-function-scrub", "x", ""), "UNSCRUBBED"),
-        ("sh entry fn, unset over wrong list", "sh", "#!/bin/bash\n# %s\nmain() {\n  local _v\n  for _v in A B; do unset \"$_v\"; done\n  git add f\n}\nmain \"$@\"\n" % lst, ("entry-function-scrub", "x", ""), "UNSCRUBBED"),
-        ("sh entry fn, clear in heredoc", "sh", "#!/bin/bash\nmain() {\n  cat <<EOF\nfor _v in %s; do unset \"$_v\"; done\nEOF\n  git add f\n}\nmain \"$@\"\n" % lst, ("entry-function-scrub", "x", ""), "UNSCRUBBED"),
-        ("sh wrapper, clear only in heredoc", "sh", "#!/bin/bash\ng() {\n  local L=\"%s\"\n  cat <<EOF\nfor _v in $L; do unset \"$_v\"; done\nEOF\n  git \"$@\"\n}\ng init -q d\n" % lst, ("sourced-library", "x", ""), "UNSCRUBBED"),
+        ("sh entry fn, top-level git", "sh", f"#!/bin/bash\ngit init -q x\nmain() {{\n  local _v\n  for _v in {lst}; do unset \"$_v\"; done\n  git add f\n}}\nmain \"$@\"\n", ("entry-function-scrub", "x", ""), "UNSCRUBBED"),
+        ("sh entry fn, clear after git", "sh", f"#!/bin/bash\nmain() {{\n  git add f\n  local _v\n  for _v in {lst}; do unset \"$_v\"; done\n}}\nmain \"$@\"\n", ("entry-function-scrub", "x", ""), "UNSCRUBBED"),
+        ("sh entry fn, clear in other fn", "sh", f"#!/bin/bash\nclr() {{\n  local _v\n  for _v in {lst}; do unset \"$_v\"; done\n}}\nmain() {{\n  git add f\n}}\nmain \"$@\"\n", ("entry-function-scrub", "x", ""), "UNSCRUBBED"),
+        ("sh entry fn, never called", "sh", f"#!/bin/bash\nmain() {{\n  local _v\n  for _v in {lst}; do unset \"$_v\"; done\n  git add f\n}}\n", ("entry-function-scrub", "x", ""), "UNSCRUBBED"),
+        ("sh entry fn, unset over wrong list", "sh", f"#!/bin/bash\n# {lst}\nmain() {{\n  local _v\n  for _v in A B; do unset \"$_v\"; done\n  git add f\n}}\nmain \"$@\"\n", ("entry-function-scrub", "x", ""), "UNSCRUBBED"),
+        ("sh entry fn, clear in heredoc", "sh", f"#!/bin/bash\nmain() {{\n  cat <<EOF\nfor _v in {lst}; do unset \"$_v\"; done\nEOF\n  git add f\n}}\nmain \"$@\"\n", ("entry-function-scrub", "x", ""), "UNSCRUBBED"),
+        ("sh wrapper, clear only in heredoc", "sh", f"#!/bin/bash\ng() {{\n  local L=\"{lst}\"\n  cat <<EOF\nfor _v in $L; do unset \"$_v\"; done\nEOF\n  git \"$@\"\n}}\ng init -q d\n", ("sourced-library", "x", ""), "UNSCRUBBED"),
         ("sh guard, read only", "sh", "#!/bin/bash\nB=$(git rev-parse --abbrev-ref HEAD)\necho \"stage with git add <paths>\" >&2\n", ("subject-follows-caller", "x", ""), "EXEMPT"),
         ("sh guard, write", "sh", "#!/bin/bash\ngit add -A\n", ("subject-follows-caller", "x", ""), "UNSCRUBBED"),
         ("sh guard, echo piped to sh", "sh", "#!/bin/bash\necho \"git add -A\" | sh\n", ("subject-follows-caller", "x", ""), "UNSCRUBBED"),
@@ -1195,9 +1195,9 @@ def needles(canon):
     for nm, ch in (("CR", "\r"), ("VT", "\x0b"), ("FF", "\x0c"), ("FS", "\x1c"), ("GS", "\x1d"), ("RS", "\x1e"),
                    ("US", "\x1f"), ("NEL", "\u0085"), ("NBSP", "\u00a0"), ("EMSP", "\u2003"), ("LSEP", "\u2028"),
                    ("ZWSP", "\u200b"), ("RLO", "\u202e"), ("BOM", "\ufeff"), ("NUL-like DEL", "\x7f")):
-        cases.append(("sh %s comment before the canonical line" % nm, "sh", "#!/bin/bash\n" + ch + "#;" + cd + sh_scrub +
+        cases.append((f"sh {nm} comment before the canonical line", "sh", "#!/bin/bash\n" + ch + "#;" + cd + sh_scrub +
                       "git init -q x\n", None, "UNSCRUBBED"))
-        cases.append(("sh %s inside a preamble comment" % nm, "sh", "#!/bin/bash\n# x" + ch + "y\n" + sh_scrub +
+        cases.append((f"sh {nm} inside a preamble comment", "sh", "#!/bin/bash\n# x" + ch + "y\n" + sh_scrub +
                       "git init -q x\n", None, "UNSCRUBBED"))
     cases += [
         ("sh CRLF file", "sh", ("#!/bin/bash\n" + sh_scrub + "git init -q x\n").replace("\n", "\r\n"), None, "UNSCRUBBED"),
@@ -1237,7 +1237,7 @@ def needles(canon):
         ("sh blank + continuation then # is a comment, text row", "sh", "#!/bin/sh\necho x \\\n#; git commit -qm x\n", ("no-git-execution", "x", ""), "EXEMPT"),
         ("sh comment line ending in a backslash is no continuation, text row", "sh", "#!/bin/sh\n# note \\\n#; git commit -qm x\n", ("no-git-execution", "x", ""), "EXEMPT"),
         ("sh heredoc body # line runs a substitution, text row", "sh", "#!/bin/sh\ncat <<EOF\n# $(git commit -qm x)\nEOF\n", ("no-git-execution", "x", ""), "UNSCRUBBED"),
-        ("sh NBSP before # on the canonical line", "sh", "#!/bin/bash\nfor _ge_v in %s; do unset \"$_ge_v\"; done; unset _ge_v\u00a0# x; export GIT_DIR=/inh\ngit init -q x\n" % lst, None, "UNSCRUBBED"),
+        ("sh NBSP before # on the canonical line", "sh", f"#!/bin/bash\nfor _ge_v in {lst}; do unset \"$_ge_v\"; done; unset _ge_v\u00a0# x; export GIT_DIR=/inh\ngit init -q x\n", None, "UNSCRUBBED"),
         ("sh Unicode in the tail comment of the canonical line", "sh", "#!/bin/bash\n" + sh_scrub.rstrip("\n") + " # \u00e9\ngit init -q x\n", None, "UNSCRUBBED"),
         ("sh shebang -O extdebug", "sh", "#!/bin/bash -O extdebug\n" + sh_scrub + "git init -q x\n", None, "UNSCRUBBED"),
     ]
@@ -1254,18 +1254,18 @@ def needles(canon):
         ("hidden_mention_problem leaves a CRLF file to reading_problem", hidden_mention_problem("sh", "a\r\n"), None),
     ):
         if got != want:
-            bad.append("direct check %s: got %r, want %r" % (what, got, want))
+            bad.append(f"direct check {what}: got {got!r}, want {want!r}")
     for name, lang, text, row, want in cases:
         st, line, detail, ws = judge(lang, text, canon)
         if st is not None:
             st, line, detail = apply_row(st, line, detail, ws, row, text, canon)
         if st != want:
-            bad.append("%s: got %s, want %s (%s)" % (name, st, want, detail[:100] if st else ""))
+            bad.append("{}: got {}, want {} ({})".format(name, st, want, detail[:100] if st else ""))
     # the mention detector itself: present forms are seen, letter-embedded ones are not
     for s, want in (("$GITBIN", True), ('"${G[@]}"', False), ("g('x') # Git", True), ("/usr/bin/git", True),
                     ("GIT_DIR", True), ("digit", False), ("legitimate", False)):
         if bool(MENTION.search(s)) != want:
-            bad.append("mention detector on %r: got %s" % (s, not want))
+            bad.append(f"mention detector on {s!r}: got {not want}")
     # R11-C: the `.rc` / `.ls` shape rule (control needles: the captured shapes pass, a git write does not)
     lsok = "total 8\ndrwxrwxr-x 2 u u 4096 Nov 13 18:38 .\ndrwx------ 8 u u 4096 Nov 13 18:38 ..\n"
     shapes = (("docs/qa/a/x.rc", "rc", "0\n", False, True), ("docs/qa/a/x.rc", "rc", "255", False, True),
@@ -1292,7 +1292,7 @@ def needles(canon):
               ("docs/qa/a/x.ls", "ls", "total 8\n-rw-rw-r-- \u0661 u u 1 Nov 13 18:38 x\n", False, False))
     for sp, se, st_, sx, want in shapes:
         if shaped_data(sp, se, st_, sx) != want:
-            bad.append("shape rule on %s %r exec=%s: got %s" % (sp, st_[:40], sx, not want))
+            bad.append(f"shape rule on {sp} {st_[:40]!r} exec={sx}: got {not want}")
     return bad, len(cases) + 15 + len(shapes)
 
 
@@ -1330,20 +1330,20 @@ def main(argv):
         exf = os.path.join(root, "config", "git_env_class_exemptions.tsv")
 
     def blind(msg):
-        print("%s: BLIND - %s" % (TOOL, msg))
+        print(f"{TOOL}: BLIND - {msg}")
         return 2
 
     lib = os.path.join(root, "scripts", "lib", "constitution_layout.sh")
     try:
-        m = re.search(r'^CL_GIT_SCRUB_VARS="([^"]+)"', open(lib, encoding="utf-8").read(), re.M)
+        m = re.search(r'^CL_GIT_SCRUB_VARS="([^"]+)"', open(lib, encoding="utf-8").read(), re.MULTILINE)
     except OSError as e:
-        return blind("cannot read the canonical list in %s: %s" % (lib, e))
+        return blind(f"cannot read the canonical list in {lib}: {e}")
     if not m or "GIT_DIR" not in m.group(1).split() or "GIT_INDEX_FILE" not in m.group(1).split():
-        return blind("no CL_GIT_SCRUB_VARS list holding GIT_DIR and GIT_INDEX_FILE in %s" % lib)
+        return blind(f"no CL_GIT_SCRUB_VARS list holding GIT_DIR and GIT_INDEX_FILE in {lib}")
     canon = m.group(1).split()
     lim = [v for v in canon if v in LIMIT_VARS]
     if lim:
-        return blind("the canonical list CL_GIT_SCRUB_VARS holds the discovery limit %s (it must never be scrubbed)" % ",".join(lim))
+        return blind("the canonical list CL_GIT_SCRUB_VARS holds the discovery limit {} (it must never be scrubbed)".format(",".join(lim)))
     bad, ncases = needles(canon)
     if bad:
         return blind("control needle: " + "; ".join(bad))
@@ -1351,21 +1351,21 @@ def main(argv):
     # round 4 (R4-1): the whole tracked tree, with the index mode of every entry (gitlink, symlink, executable bit)
     p = subprocess.run(["git", "-C", root, "ls-files", "-z", "-s"], capture_output=True, env=git_env(canon))
     if p.returncode != 0:
-        return blind("git ls-files failed in %s: %s" % (root, p.stderr.decode("utf-8", "replace").strip()))
+        return blind("git ls-files failed in {}: {}".format(root, p.stderr.decode("utf-8", "replace").strip()))
     entries = []
     for ent in p.stdout.decode("utf-8", "surrogateescape").split("\0"):
         if not ent:
             continue
         meta, _tab, f = ent.partition("\t")
         if not f or not meta.split():
-            return blind("unparseable `git ls-files -s` entry %r" % ent[:80])
+            return blind(f"unparseable `git ls-files -s` entry {ent[:80]!r}")
         entries.append((meta.split()[0], f))
     files = sorted({f for _m, f in entries})
     modes = {}
     for m_, f in entries:
         modes.setdefault(f, m_)   # an unmerged path has one entry per stage; the first mode is enough here
     if not files:
-        return blind("git ls-files listed no tracked file in %s" % root)
+        return blind(f"git ls-files listed no tracked file in {root}")
 
     problems = []
     exact = {}
@@ -1412,13 +1412,13 @@ def main(argv):
             continue
         if not os.path.isfile(path):
             inv["absent"] += 1
-            problems.append("tracked file %s is absent from the working tree (cannot be judged)" % f)
+            problems.append(f"tracked file {f} is absent from the working tree (cannot be judged)")
             continue
         try:
             b = open(path, "rb").read()
         except OSError as e:
             inv["absent"] += 1
-            problems.append("cannot read %s: %s" % (f, e))
+            problems.append(f"cannot read {f}: {e}")
             continue
         text = b.decode("utf-8", "replace")
         executable = mode == "100755"
@@ -1437,8 +1437,8 @@ def main(argv):
         if lang is None:
             if ext and ext not in DATA_EXT and not shaped_data(f, ext, text, executable):
                 inv["unclassified"] += 1
-                problems.append("tracked file %s has the extension .%s, which is neither code nor in the closed data list "
-                                "(add it to DATA_EXT or a code language; the universe is closed-world)" % (f, ext))
+                problems.append(f"tracked file {f} has the extension .{ext}, which is neither code nor in the closed data list "
+                                "(add it to DATA_EXT or a code language; the universe is closed-world)")
                 continue
             inv["data"] += 1
             continue
@@ -1467,7 +1467,7 @@ def main(argv):
         rows.append([st, lang, f, line, detail])
         reasons[f] = row[0] if row is not None else None
     for k in sorted((set(exact) | set(prefixes)) - used):
-        problems.append("exemption for %s, which covers no member of the class (stale row)" % k)
+        problems.append(f"exemption for {k}, which covers no member of the class (stale row)")
     # R4-2: a sourced-library row rests on "its callers scrub first". That premise is decidable from the source
     # graph: every shell file that sources such a library (a `.`/`source` statement plus the library's file name
     # in its code, also through a variable) must itself be HERMETIC, or be a sourced library / entry-function file
@@ -1504,11 +1504,11 @@ def main(argv):
         inv["tracked"], accounted, universe, " ".join("%s=%d" % kv for kv in sorted(langs.items())), inv["gitlink"],
         inv["symlink"], inv["binary"], inv["data"], inv["unclassified"], inv["absent"], len(rows), universe - len(rows))
     if accounted != inv["tracked"] or universe != inv["code"]:
-        return blind("closed-world accounting does not add up: %s" % inventory)
+        return blind(f"closed-world accounting does not add up: {inventory}")
     if universe == 0:
-        return blind("zero code files found in the tracked tree (%s)" % inventory)
+        return blind(f"zero code files found in the tracked tree ({inventory})")
     if not rows:
-        return blind("zero members found (the mention detector is blind or the tree is wrong; %s)" % inventory)
+        return blind(f"zero members found (the mention detector is blind or the tree is wrong; {inventory})")
 
     if tsv:
         for r in sorted(rows, key=lambda r: r[2]):
@@ -1521,14 +1521,14 @@ def main(argv):
             problems.append("UNSCRUBBED %s (line %d): %s" % (r[2], r[3], r[4]))
     summary = "members=%d hermetic=%d exempt=%d unscrubbed=%d" % (
         len(rows), counts.get("HERMETIC", 0), counts.get("EXEMPT", 0), counts.get("UNSCRUBBED", 0))
-    print("%s: %s" % (TOOL, inventory))
+    print(f"{TOOL}: {inventory}")
     if problems:
         for pr in problems:
-            print("%s: FAIL - %s" % (TOOL, pr))
-        print("%s: FAIL - %s" % (TOOL, summary))
+            print(f"{TOOL}: FAIL - {pr}")
+        print(f"{TOOL}: FAIL - {summary}")
         return 1
     print("%s: control needles seen (%d samples)" % (TOOL, ncases))
-    print("%s: PASS - %s" % (TOOL, summary))
+    print(f"{TOOL}: PASS - {summary}")
     return 0
 
 

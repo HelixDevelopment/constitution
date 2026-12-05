@@ -180,11 +180,11 @@ def spec_for(key):
     m = DYN_AGENT.fullmatch(key)
     if m:
         if m.group(1) not in AGENTS:
-            raise Refused("%s: agent is not one of %s (§11.4.280)" % (key_label(key), ",".join(AGENTS)))
+            raise Refused("{}: agent is not one of {} (§11.4.280)".format(key_label(key), ",".join(AGENTS)))
         return ("enum", "ask", {"choices": ("ask", "consent", "declined"), "anchor": "§11.4.280"})
     if key.startswith("question_types."):
-        raise Refused("%s: invalid question type key (names match [a-z][a-z0-9_]{0,39})" % key_label(key))
-    raise Refused("unknown decision key %s" % key_label(key))
+        raise Refused(f"{key_label(key)}: invalid question type key (names match [a-z][a-z0-9_]{{0,39}})")
+    raise Refused(f"unknown decision key {key_label(key)}")
 
 
 def redact(s):
@@ -205,7 +205,7 @@ def _uesc(c):
     backslash too was rejected: the JSON and YAML documents printed by --show would change, and messages are
     escaped in two layers (safe_text, then the emitter), which would double every backslash."""
     o = ord(c)
-    return "\\u%04x" % o if o <= 0xFFFF else "\\U%08x" % o
+    return f"\\u{o:04x}" if o <= 0xFFFF else f"\\U{o:08x}"
 
 
 def scrub_secrets(s):
@@ -261,16 +261,16 @@ def report_exception(exc):
     maps exception classes to codes). Precondition text is engine-authored and its paths are validated, so it is
     only escaped; Usage/Refused text may echo user input and is also scrubbed of key-shaped runs."""
     if isinstance(exc, Usage):
-        emit_err("constitution_decisions: usage: %s" % redact(exc))
+        emit_err(f"constitution_decisions: usage: {redact(exc)}")
         return 2
     if isinstance(exc, Precondition):
-        emit_err("constitution_decisions: blocked: %s" % safe_text(exc))
+        emit_err(f"constitution_decisions: blocked: {safe_text(exc)}")
         return 3
     if isinstance(exc, Refused):
-        emit_err("constitution_decisions: refused: %s" % redact(exc))
+        emit_err(f"constitution_decisions: refused: {redact(exc)}")
         return 4
     if isinstance(exc, OSError):  # never a traceback, never an absolute path (round-3 I-B)
-        emit_err("constitution_decisions: blocked: %s%s" % (
+        emit_err("constitution_decisions: blocked: {}{}".format(
             safe_text(os.path.basename(exc.filename)) + ": " if isinstance(exc.filename, str) else "",
             exc.strerror or type(exc).__name__))
         return 3
@@ -286,7 +286,7 @@ def report_internal(name):
     if not isinstance(name, str) or not INTERNAL_NAME_RE.fullmatch(name):
         name = "Exception"
     try:
-        emit_err("constitution_decisions: internal error (%s)" % name)
+        emit_err(f"constitution_decisions: internal error ({name})")
     except BaseException:  # the stream itself may be gone (closed pipe, memory exhausted): nothing more to say
         pass
     return 1
@@ -337,7 +337,7 @@ def install_excepthook():
 def check_key(key):
     """Every user-supplied key passes here first: shape, then secret-shaped segments (review B-1)."""
     if not isinstance(key, str) or not KEY_SHAPE_RE.fullmatch(key):
-        raise Refused("invalid decision key %s" % key_label(key))
+        raise Refused(f"invalid decision key {key_label(key)}")
     if looks_secret(key):
         raise Refused("a decision key looks like key material; refused and not shown (§11.4.10)")
 
@@ -370,9 +370,9 @@ def check_value_text(key, value):
     for it in items:
         if isinstance(it, str):
             if has_control(it):
-                raise Refused("%s: control characters are not allowed in values" % key_label(key))
+                raise Refused(f"{key_label(key)}: control characters are not allowed in values")
             if looks_secret(it):
-                raise Refused("value for %s looks like key material; refused and not shown (§11.4.10)" % key_label(key))
+                raise Refused(f"value for {key_label(key)} looks like key material; refused and not shown (§11.4.10)")
 
 
 def _bool(key, v):
@@ -382,7 +382,7 @@ def _bool(key, v):
         return True
     if isinstance(v, str) and v.strip().lower() in ("false", "no", "0", "off"):
         return False
-    raise Refused("%s expects true or false" % key_label(key))
+    raise Refused(f"{key_label(key)} expects true or false")
 
 
 def _list(key, v):
@@ -392,7 +392,7 @@ def _list(key, v):
         return []
     if isinstance(v, str):
         return [x.strip() for x in v.split(",") if x.strip() != ""]
-    raise Refused("%s expects a list" % key_label(key))
+    raise Refused(f"{key_label(key)} expects a list")
 
 
 # Input grammar for numbers given as TEXT (--set, --answers strings, TTY): ASCII digits only, an optional sign, for
@@ -414,9 +414,9 @@ def _num(key, v, kind, extra):
         if kind in ("int", "nint") and isinstance(v, float) and v != int(v):
             raise ValueError
     except (TypeError, ValueError, OverflowError):
-        raise Refused("%s expects a number" % key_label(key))
+        raise Refused(f"{key_label(key)} expects a number")
     if n != n or n < extra["min"] or n > extra["max"]:
-        raise Refused("%s must be between %s and %s (%s)" % (key_label(key), extra["min"], extra["max"], extra["anchor"]))
+        raise Refused("{} must be between {} and {} ({})".format(key_label(key), extra["min"], extra["max"], extra["anchor"]))
     return n
 
 
@@ -431,7 +431,7 @@ def normalize(key, raw):
         if isinstance(v, bool):  # YAML 1.1 reads off/on as booleans
             v = "on" if v else "off"
         if not isinstance(v, str) or v.strip() not in extra["choices"]:
-            raise Refused("%s must be one of %s" % (kl, "|".join(extra["choices"])))
+            raise Refused("{} must be one of {}".format(kl, "|".join(extra["choices"])))
         v = v.strip()
     elif kind == "bool":
         v = _bool(key, raw)
@@ -443,35 +443,33 @@ def normalize(key, raw):
     elif kind == "profile":
         v = "" if raw is None else raw
         if not isinstance(v, str) or (v != "" and not PROFILE_RE.fullmatch(v)):
-            raise Refused("%s must be a profile name [A-Za-z0-9][A-Za-z0-9._-]* or empty" % kl)
+            raise Refused(f"{kl} must be a profile name [A-Za-z0-9][A-Za-z0-9._-]* or empty")
     elif kind in ("profiles", "typelist", "keyvars", "endpoints"):
         v = _list(key, raw)
         for it in v:
             if not isinstance(it, str):
-                raise Refused("%s expects a list of names" % kl)
+                raise Refused(f"{kl} expects a list of names")
         if len(set(v)) != len(v):
-            raise Refused("%s has duplicate entries" % kl)
+            raise Refused(f"{kl} has duplicate entries")
         if kind == "profiles" and any(not PROFILE_RE.fullmatch(x) for x in v):
-            raise Refused("%s entries must be profile names" % kl)
+            raise Refused(f"{kl} entries must be profile names")
         if kind == "typelist" and any(not TYPE_RE.fullmatch(x) for x in v):
-            raise Refused("%s entries must be question type names" % kl)
+            raise Refused(f"{kl} entries must be question type names")
         if kind == "keyvars":
             if any(x not in KEY_VARS for x in v):
-                raise Refused("%s entries must be among %s (names only)" % (kl, ",".join(KEY_VARS)))
+                raise Refused("{} entries must be among {} (names only)".format(kl, ",".join(KEY_VARS)))
             v = [x for x in KEY_VARS if x in v]
         if kind == "endpoints":
             if not v or any(x not in ENDPOINT_ORDER for x in v):
-                raise Refused("%s must be a non-empty subset of local,lan,hosted" % kl)
+                raise Refused(f"{kl} must be a non-empty subset of local,lan,hosted")
             if [x for x in ENDPOINT_ORDER if x in v] != v or "local" not in v:
-                raise Refused("%s must keep local and the order local, lan, hosted (%s)" % (kl, extra["anchor"]))
+                raise Refused("{} must keep local and the order local, lan, hosted ({})".format(kl, extra["anchor"]))
     else:  # pragma: no cover
-        raise Refused("unsupported kind for %s" % kl)
+        raise Refused(f"unsupported kind for {kl}")
     if "locked" in extra and v != extra["locked"]:
-        raise Refused("%s is locked by the constitution to %s; a local override may not weaken it (%s)"
-                      % (kl, json.dumps(extra["locked"]), extra["anchor"]))
+        raise Refused("{} is locked by the constitution to {}; a local override may not weaken it ({})".format(kl, json.dumps(extra["locked"]), extra["anchor"]))
     if "qtype" in extra and v == "enforce" and extra["qtype"] not in ENFORCE_ELIGIBLE:
-        raise Refused("%s: enforce is allowed only for %s (default-deny; §11.4.279(E)(3), §11.4.285)"
-                      % (kl, ",".join(ENFORCE_ELIGIBLE)))
+        raise Refused("{}: enforce is allowed only for {} (default-deny; §11.4.279(E)(3), §11.4.285)".format(kl, ",".join(ENFORCE_ELIGIBLE)))
     return v
 
 
@@ -489,11 +487,10 @@ def check_contradictions(eff):
         m = DYN_QTYPE.fullmatch(k)
         if m and v == "enforce":
             if mode != "enforce":
-                out.append("contradiction: %s is enforce but layer.mode is %s (a type enforces only when the "
-                           "layer does)" % (key_label(k), mode))
+                out.append(f"contradiction: {key_label(k)} is enforce but layer.mode is {mode} (a type enforces only when the "
+                           "layer does)")
             if m.group(1) in never:
-                out.append("contradiction: %s is enforce but the type is in exclusions.never_enforce"
-                           % key_label(k))
+                out.append(f"contradiction: {key_label(k)} is enforce but the type is in exclusions.never_enforce")
     if not eff.get("hosted.allowed") and "hosted" in (eff.get("endpoints.preference") or []):
         out.append("contradiction: hosted.allowed is false but endpoints.preference lists hosted")
     return out
@@ -526,16 +523,16 @@ def validate_map(m, where, reading=False, bad=None):
     """Validate a decisions map. reading=True drops locked keys (stale dynamic locks with a note). With a `bad`
     list, invalid entries are collected there (raw key, message) instead of raising: the recovery path only."""
     if not isinstance(m, dict):
-        raise Refused("%s: 'decisions' must be a mapping" % where)
+        raise Refused(f"{where}: 'decisions' must be a mapping")
     out = {}
     for k, v in m.items():
         if not isinstance(k, str):
-            raise Refused("%s: decision keys must be strings" % where)
+            raise Refused(f"{where}: decision keys must be strings")
         if reading and k in DYNAMIC_LOCKS and isinstance(v, list) and v \
                 and all(isinstance(x, str) and VAR_NAME_RE.fullmatch(x) for x in v):
             if v != CATALOGUE[k][2]["locked"]:
-                emit_err("note: %s: ignored stored %s (locked; the constitution provider pin governs it; the next "
-                      "write removes it)" % (where, k))
+                emit_err(f"note: {where}: ignored stored {k} (locked; the constitution provider pin governs it; the next "
+                      "write removes it)")
             continue
         try:
             out[k] = normalize(k, v)
@@ -580,15 +577,15 @@ def dump_file(inherits, decisions):
         lines += ["# layer.mode: off = no enforcement and no bootstrap command printed by the wizard. It conflicts with",
                   "# §11.4.279(E) (a present key MUST be served in shadow) and stands only until an operator waiver",
                   "# is recorded (§11.4.271)."]
-    lines += ["schema_version: 1", "inherits: %s" % yscalar(inherits)]
+    lines += ["schema_version: 1", f"inherits: {yscalar(inherits)}"]
     if not decisions:
         lines.append("decisions: {}")
     else:
         lines.append("decisions:")
         for k in sorted(decisions):
             if not KEY_SHAPE_RE.fullmatch(k) or looks_secret(k) or is_locked(k):
-                raise Refused("internal: refusing to dump an invalid key %s" % key_label(k))
-            lines.append("  %s: %s" % (k, yval(decisions[k])))
+                raise Refused(f"internal: refusing to dump an invalid key {key_label(k)}")
+            lines.append(f"  {k}: {yval(decisions[k])}")
     text = "\n".join(lines) + "\n"
     # round-trip: the text we are about to write must parse back to exactly the validated map
     data = load_yaml_text(text, "dumped decisions")
@@ -606,22 +603,22 @@ def load_yaml_text(text, where):
     try:
         data = yaml.safe_load(text)
     except Exception:
-        raise Refused("%s is not valid YAML" % where)
+        raise Refused(f"{where} is not valid YAML")
     return data
 
 
 def parse_override_data(data, where, bad=None):
     if not isinstance(data, dict):
-        raise Refused("%s must be a mapping" % where)
+        raise Refused(f"{where} must be a mapping")
     extra = set(data) - {"schema_version", "inherits", "decisions"}
     if extra:
-        raise Refused("%s has unknown top-level keys: %s" % (where, ",".join(sorted(key_label(k) for k in extra))))
+        raise Refused("{} has unknown top-level keys: {}".format(where, ",".join(sorted(key_label(k) for k in extra))))
     sv = data.get("schema_version")
     if type(sv) is not int or sv != 1:
-        raise Refused("%s: schema_version must be the integer 1" % where)
+        raise Refused(f"{where}: schema_version must be the integer 1")
     inh = data.get("inherits")
     if not isinstance(inh, str) or not INHERITS_RE.fullmatch(inh) or ".." in inh.split("/") or looks_secret(inh):
-        raise Refused("%s: inherits must be a relative constitution path" % where)
+        raise Refused(f"{where}: inherits must be a relative constitution path")
     return validate_map(data.get("decisions") or {}, where, reading=True, bad=bad)
 
 
@@ -696,8 +693,7 @@ def _cfg_value(text, j):
 
 def gitmodules_paths(text):
     """Values of every `path` key in every [submodule ...] section of a .gitmodules text (git-config grammar)."""
-    if text.startswith("\ufeff"):  # git strips a UTF-8 byte-order mark at the start of the file (round-6 M-1)
-        text = text[1:]
+    text = text.removeprefix("\ufeff")
     res, in_sub, i, n = [], False, 0, len(text)
     while i < n:
         c = text[i]
@@ -806,8 +802,8 @@ class Project:
         def _g(path):
             d = os.path.dirname(path)
             if os.path.realpath(d) != d or not self.contains(d):
-                raise Precondition("%s: its parent directory changed while this run was working (it now resolves "
-                                   "elsewhere); nothing more written, re-run to apply" % what)
+                raise Precondition(f"{what}: its parent directory changed while this run was working (it now resolves "
+                                   "elsewhere); nothing more written, re-run to apply")
             if check_foreign:
                 self.refuse_foreign(path, what)
         return _g
@@ -826,7 +822,7 @@ class Project:
         if looks_secret(os.path.relpath(p, self.root)):
             raise Precondition("path looks like key material; refused and not shown (§11.4.10)")
         if os.path.islink(p) and not allow_link:
-            raise Precondition("%s is a symlink; refused" % self.rel(p))
+            raise Precondition(f"{self.rel(p)} is a symlink; refused")
         return p
 
     def gitmodule_paths(self):
@@ -870,8 +866,8 @@ class Project:
 
     def refuse_foreign(self, p, what):
         if self.foreign(p):
-            raise Foreign("%s: %s resolves inside a git submodule, another repository or the inherited "
-                          "constitution; the wizard never writes there" % (what, self.rel(p)))
+            raise Foreign(f"{what}: {self.rel(p)} resolves inside a git submodule, another repository or the inherited "
+                          "constitution; the wizard never writes there")
 
     def is_home_like(self):
         """The root is a home directory or an ancestor of one (not a project root in the user-scope sense)."""
@@ -939,7 +935,7 @@ class Project:
         """inside() plus: never inside .git/, .constitution/ or .constitution-install-backup/ (any depth)."""
         p = self.inside(path)
         if self.forbidden(p):
-            raise Precondition("%s may not target .git/, .constitution/ or .constitution-install-backup/" % what)
+            raise Precondition(f"{what} may not target .git/, .constitution/ or .constitution-install-backup/")
         self.refuse_foreign(p, what)
         return p
 
@@ -950,16 +946,16 @@ class Project:
         if os.path.islink(p):
             real = os.path.realpath(p)
             if not self.contains(real) or self.forbidden(real) or (os.path.exists(real) and not os.path.isfile(real)):
-                raise Precondition("%s is a symlink that leaves the project or points at a forbidden or non-regular "
-                                   "target; refused" % self.rel(p))
+                raise Precondition(f"{self.rel(p)} is a symlink that leaves the project or points at a forbidden or non-regular "
+                                   "target; refused")
             if looks_secret(os.path.relpath(real, self.root)):  # same policy as a direct argument (round-5 I-2)
-                raise Precondition("%s is a symlink whose target path looks like key material; refused and not "
-                                   "shown (§11.4.10)" % self.rel(p))
+                raise Precondition(f"{self.rel(p)} is a symlink whose target path looks like key material; refused and not "
+                                   "shown (§11.4.10)")
             p = real
         elif self.forbidden(p):
-            raise Precondition("%s may not target .git/, .constitution/ or .constitution-install-backup/" % what)
+            raise Precondition(f"{what} may not target .git/, .constitution/ or .constitution-install-backup/")
         if os.path.exists(p) and not os.path.isfile(p):
-            raise Precondition("%s is not a regular file; refused" % self.rel(p))
+            raise Precondition(f"{self.rel(p)} is not a regular file; refused")
         self.refuse_foreign(p, what)
         return p
 
@@ -1007,19 +1003,19 @@ def read_text(p, where=None):
     label = where or os.path.basename(p)
     try:
         if os.path.exists(p) and not os.path.isdir(p) and not os.path.isfile(p):
-            raise Precondition("%s is not a regular file (device, FIFO or socket); refused" % label)
+            raise Precondition(f"{label} is not a regular file (device, FIFO or socket); refused")
         with open(p, "r", encoding="utf-8", newline="") as fh:
             t = fh.read(MAX_READ + 1)
     except FileNotFoundError:
         return None
     except PermissionError:
-        raise Precondition("%s is not readable (permission denied)" % label)
+        raise Precondition(f"{label} is not readable (permission denied)")
     except UnicodeDecodeError:
-        raise Refused("%s is not UTF-8 text; not touched" % label)
+        raise Refused(f"{label} is not UTF-8 text; not touched")
     except IsADirectoryError:
-        raise Precondition("%s is a directory" % label)
+        raise Precondition(f"{label} is a directory")
     except NotADirectoryError:
-        raise Precondition("%s: a parent path is not a directory" % label)
+        raise Precondition(f"{label}: a parent path is not a directory")
     if len(t) > MAX_READ:
         raise Refused("%s is larger than %d characters; not touched" % (label, MAX_READ))
     return t
@@ -1051,8 +1047,7 @@ def _open_parent(d, nofollow):
     try:
         return os.open(d, flags)
     except OSError:
-        raise Precondition("%s changed while this run was working or is not a plain directory; refused"
-                           % safe_text(os.path.basename(d)))
+        raise Precondition(f"{safe_text(os.path.basename(d))} changed while this run was working or is not a plain directory; refused")
 
 
 def _same_parent(dfd, d):
@@ -1060,11 +1055,10 @@ def _same_parent(dfd, d):
     try:
         a, b = os.stat(d), os.fstat(dfd)
     except OSError:
-        raise Precondition("%s changed while this run was working; nothing more written, re-run to apply"
-                           % safe_text(os.path.basename(d)))
+        raise Precondition(f"{safe_text(os.path.basename(d))} changed while this run was working; nothing more written, re-run to apply")
     if (a.st_dev, a.st_ino) != (b.st_dev, b.st_ino):
-        raise Precondition("%s changed while this run was working (its parent no longer names the directory that was "
-                           "opened); nothing more written, re-run to apply" % safe_text(os.path.basename(d)))
+        raise Precondition(f"{safe_text(os.path.basename(d))} changed while this run was working (its parent no longer names the directory that was "
+                           "opened); nothing more written, re-run to apply")
 
 
 def atomic_write(path, text, expect=None, base_mode=0o666, guard=None):
@@ -1084,7 +1078,7 @@ def atomic_write(path, text, expect=None, base_mode=0o666, guard=None):
     tmpname = None
     try:
         while True:
-            tmpname = ".%s.tmp.%s" % (name, secrets.token_hex(6))
+            tmpname = f".{name}.tmp.{secrets.token_hex(6)}"
             try:
                 fd = os.open(tmpname, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW | getattr(os, "O_CLOEXEC", 0),
                              0o600, dir_fd=dfd)
@@ -1098,8 +1092,7 @@ def atomic_write(path, text, expect=None, base_mode=0o666, guard=None):
             os.fchmod(fh.fileno(), mode if mode is not None else new_file_mode(base_mode))
         test_delay("CONSTITUTION_DECISIONS_TEST_WRITE_DELAY")
         if expect is not False and read_text(path) != expect:
-            raise Refused("%s changed while this run was working; nothing more written (re-run to apply)"
-                          % os.path.basename(path))
+            raise Refused(f"{os.path.basename(path)} changed while this run was working; nothing more written (re-run to apply)")
         if guard is not None:
             guard(path)  # last path-based check before the rename (TOCTOU); raises Precondition
         if name == os.environ.get("CONSTITUTION_DECISIONS_TEST_POSTGUARD_NAME", "\0"):
@@ -1133,26 +1126,25 @@ def preflight(targets, rel):
         if os.path.lexists(path):
             st = os.lstat(path)
             if not stat.S_ISREG(st.st_mode):
-                raise Precondition("%s is not a regular file; refused" % rel(path))
+                raise Precondition(f"{rel(path)} is not a regular file; refused")
             if st.st_nlink > 1:
                 raise Precondition("%s has %d hard links; replacing it would split them (refused; copy it to a "
                                    "single file first)" % (rel(path), st.st_nlink))
             if not os.access(path, os.W_OK):
-                raise Precondition("%s is read-only; refused (make it writable to let the wizard update it)"
-                                   % rel(path))
+                raise Precondition(f"{rel(path)} is read-only; refused (make it writable to let the wizard update it)")
     for d, size in need.items():
         if not os.path.isdir(d):
-            raise Precondition("%s: the directory does not exist" % rel(d))
+            raise Precondition(f"{rel(d)}: the directory does not exist")
         try:
             vfs = os.statvfs(d)
         except OSError as exc:
-            raise Precondition("%s: cannot inspect the file system (%s)" % (rel(d), exc.strerror))
+            raise Precondition(f"{rel(d)}: cannot inspect the file system ({exc.strerror})")
         if vfs.f_flag & getattr(os, "ST_RDONLY", 1):
-            raise Precondition("%s is on a read-only file system; nothing written" % rel(d))
+            raise Precondition(f"{rel(d)} is on a read-only file system; nothing written")
         if not os.access(d, os.W_OK | os.X_OK):
-            raise Precondition("%s is not writable; nothing written" % rel(d))
+            raise Precondition(f"{rel(d)} is not writable; nothing written")
         if vfs.f_bavail * vfs.f_frsize < size + 1024 * 1024:
-            raise Precondition("%s: not enough free space; nothing written" % rel(d))
+            raise Precondition(f"{rel(d)}: not enough free space; nothing written")
 
 
 def clean_stale_temps(dirs_names):
@@ -1170,9 +1162,9 @@ def clean_stale_temps(dirs_names):
 
 def make_dir(d, mode=0o755):
     if os.path.islink(d):
-        raise Precondition("%s is a symlink; refused" % os.path.basename(d))
+        raise Precondition(f"{os.path.basename(d)} is a symlink; refused")
     if os.path.exists(d) and not os.path.isdir(d):
-        raise Precondition("%s exists and is not a directory; refused" % os.path.basename(d))
+        raise Precondition(f"{os.path.basename(d)} exists and is not a directory; refused")
     os.makedirs(d, mode=mode, exist_ok=True)
 
 
@@ -1196,12 +1188,12 @@ def acquire_lock(d):
 # ------------------------------------------------------------- doc blocks ----
 def render_block(inherits, decisions):
     tool_rel = "scripts/decisions/constitution_decisions.sh" if inherits == "." else \
-        "%s/scripts/decisions/constitution_decisions.sh" % inherits
+        f"{inherits}/scripts/decisions/constitution_decisions.sh"
     out = [BEGIN + " (managed by constitution_decisions.sh; text inside is regenerated) -->",
            "## Decision-model choices (local overrides)", "",
-           "This project inherits from %s (§11.4.35). Locked constitution rules cannot be weakened by these "
+           f"This project inherits from {inherits} (§11.4.35). Locked constitution rules cannot be weakened by these "
            "decisions; the other decisions choose among options the constitution permits. Source of truth: "
-           "`.constitution/decisions.yml`; change it with `%s`." % (inherits, tool_rel), ""]
+           f"`.constitution/decisions.yml`; change it with `{tool_rel}`.", ""]
     if decisions.get("layer.mode") == "off":
         out += ["`layer.mode: off` means no enforcement and no bootstrap command printed by the wizard. It "
                 "conflicts with §11.4.279(E) (a present key MUST be served in shadow; no separate enablement "
@@ -1209,7 +1201,7 @@ def render_block(inherits, decisions):
     if decisions:
         out.append("Local overrides:")
         for k in sorted(decisions):
-            out.append("- `%s`: %s" % (k, yval(decisions[k])))
+            out.append(f"- `{k}`: {yval(decisions[k])}")
     else:
         out.append("All decisions are inherited from the constitution; there are no local overrides.")
     out.append(END + " -->")
@@ -1259,7 +1251,7 @@ def has_block(text, where):
     if not b and not e:
         return False
     if len(b) != 1 or len(e) != 1 or e[0] < b[0]:
-        raise Refused("%s has duplicate or unbalanced constitution-decisions markers; not touched" % where)
+        raise Refused(f"{where} has duplicate or unbalanced constitution-decisions markers; not touched")
     return True
 
 
@@ -1280,14 +1272,14 @@ def apply_block(text, block, where):
         lead = nl if text.strip() else ""
         out = text + sep + lead + block
     elif len(b) != 1 or len(e) != 1 or e[0] < b[0]:
-        raise Refused("%s has duplicate or unbalanced constitution-decisions markers; not touched" % where)
+        raise Refused(f"{where} has duplicate or unbalanced constitution-decisions markers; not touched")
     else:
         out = "".join(lines[:b[0]]) + block + "".join(lines[e[0] + 1:])
     ol = md_lines(out)
     b2, e2, _f2 = scan_markers(ol)
     if len(b2) != 1 or len(e2) != 1 or e2[0] < b2[0] or "".join(ol[b2[0]:e2[0] + 1]) != block:
-        raise Refused("%s: the managed block would not be recognised after writing (ambiguous Markdown structure); "
-                      "not touched" % where)
+        raise Refused(f"{where}: the managed block would not be recognised after writing (ambiguous Markdown structure); "
+                      "not touched")
     return out
 
 
@@ -1299,8 +1291,8 @@ def doc_targets(proj, extra_docs):
             try:
                 p = proj.doc_path(name, name)
             except Foreign:
-                emit_err("note: skipped %s (it resolves into a git submodule, another repository or the inherited "
-                      "constitution; the wizard never writes there)" % name)
+                emit_err(f"note: skipped {name} (it resolves into a git submodule, another repository or the inherited "
+                      "constitution; the wizard never writes there)")
                 continue
             if os.path.exists(p) and p not in seen:  # a symlink to another doc is written once (de-duplicated)
                 seen.add(p)
@@ -1310,8 +1302,8 @@ def doc_targets(proj, extra_docs):
         if not p.lower().endswith((".md", ".markdown")):
             t = read_text(p, "--doc target")
             if t is None or not has_markers(t):
-                raise Precondition("--doc %s: only Markdown files, or files that already carry the "
-                                   "constitution-decisions markers" % proj.rel(p))
+                raise Precondition(f"--doc {proj.rel(p)}: only Markdown files, or files that already carry the "
+                                   "constitution-decisions markers")
         if p not in seen:
             seen.add(p)
             out.append((os.path.relpath(p, proj.root), p))
@@ -1378,7 +1370,7 @@ def env_decisions(accept):
     if not present:
         return out
     if not accept:
-        emit_err("note: ignored decisions from environment %s (pass --accept-env to record them)" % ",".join(present))
+        emit_err("note: ignored decisions from environment {} (pass --accept-env to record them)".format(",".join(present)))
         return out
     if env.get("JEV_BOOTSTRAP_MODE"):
         out["layer.mode"] = env["JEV_BOOTSTRAP_MODE"]
@@ -1386,7 +1378,7 @@ def env_decisions(accept):
     if agents or env.get("JEV_BOOTSTRAP_CONSENT") == "1":
         names = list(AGENTS) if agents in ("", "all") else [a for a in agents.split(",") if a]
         for a in names:
-            out["agents.%s.wiring" % a] = "consent"
+            out[f"agents.{a}.wiring"] = "consent"
     if env.get("JEV_BOOTSTRAP_ALLOW_CLONE") == "1":
         out["llmctl.clone_consent"] = True
     if env.get("JEV_BOOTSTRAP_INSTALL_TOOLS") == "1":
@@ -1430,21 +1422,21 @@ def bootstrap_command(eff, inherits):
     if eff.get("layer.mode") == "off":
         return ("decision layer is off: no bootstrap command printed (conflicts with §11.4.279(E) pending an "
                 "operator waiver)"), []
-    path = "scripts/jev/bootstrap.sh" if inherits == "." else "%s/scripts/jev/bootstrap.sh" % inherits
+    path = "scripts/jev/bootstrap.sh" if inherits == "." else f"{inherits}/scripts/jev/bootstrap.sh"
     notes = []
     # env -u: no ambient variable may add consent or weaken a rule the decisions do not record (I-5, round-3 I-A);
     # the calibration thresholds are ALWAYS explicit (jev-calibrate.sh reads them without clamping).
-    env = ["env"] + ["-u %s" % n for n in bootstrap_env_names()]
+    env = ["env"] + [f"-u {n}" for n in bootstrap_env_names()]
     if eff.get("llmctl.download_profile"):
-        env.append("JEV_BOOTSTRAP_DOWNLOAD_PROFILE=%s" % eff["llmctl.download_profile"])
-    env.append("JEV_CALIBRATE_FLOOR=%s" % eff["calibration.floor"])
-    env.append("JEV_CALIBRATE_MIN_SAMPLE=%s" % eff["calibration.min_sample"])
+        env.append("JEV_BOOTSTRAP_DOWNLOAD_PROFILE={}".format(eff["llmctl.download_profile"]))
+    env.append("JEV_CALIBRATE_FLOOR={}".format(eff["calibration.floor"]))
+    env.append("JEV_CALIBRATE_MIN_SAMPLE={}".format(eff["calibration.min_sample"]))
     if not eff.get("hosted.allowed"):
         env.append("JEV_HOSTED_PROBE=0")
     args = ["--non-interactive"]
     if eff.get("layer.mode") == "enforce":
         args.append("--enforce")
-    consent = [a for a in AGENTS if eff.get("agents.%s.wiring" % a) == "consent"]
+    consent = [a for a in AGENTS if eff.get(f"agents.{a}.wiring") == "consent"]
     wired = []
     for a in consent:
         if a == "claude" and not eff.get("agents.settings_json_consent"):
@@ -1456,8 +1448,8 @@ def bootstrap_command(eff, inherits):
         if eff.get("llmctl.clone_consent"):
             args += ["--agent", ",".join(wired), "--yes"]
         else:
-            notes.append("%s not wired: bootstrap --yes (needed to edit agent homes) also grants clone consent, "
-                         "and llmctl.clone_consent is not recorded" % ",".join(wired))
+            notes.append("{} not wired: bootstrap --yes (needed to edit agent homes) also grants clone consent, "
+                         "and llmctl.clone_consent is not recorded".format(",".join(wired)))
     if eff.get("llmctl.clone_consent"):
         args.append("--allow-clone")
     if eff.get("llmctl.install_consent"):
@@ -1467,9 +1459,9 @@ def bootstrap_command(eff, inherits):
 
 def print_bootstrap(eff, inherits, prefix):
     cmd, notes = bootstrap_command(eff, inherits)
-    emit_out("bootstrap (%s): %s" % (prefix, cmd))
+    emit_out(f"bootstrap ({prefix}): {cmd}")
     for n in notes:
-        emit_out("note: %s" % n)
+        emit_out(f"note: {n}")
 
 
 def run_readonly(cmd, timeout=30):
@@ -1494,7 +1486,7 @@ def do_plan(eff, inherits, probe):
             det = "present" if j.get("detection") else "absent"
         except (ValueError, AttributeError):
             pass
-        emit_out("jev-status (read-only, --no-validate): rc=%s mode=%s detection=%s" % (rc, mode, det))
+        emit_out(f"jev-status (read-only, --no-validate): rc={rc} mode={mode} detection={det}")
     else:
         emit_out("jev-status: SKIP (scripts/jev/jev-status.sh not found)")
     if probe:
@@ -1507,9 +1499,9 @@ def do_plan(eff, inherits, probe):
                 j = json.loads(out)
                 di = j.get("decision_instances")
                 n = len(di) if isinstance(di, (list, dict)) else di
-                emit_out("llmctl plan --json: rc=%s decision_instances=%s" % (rc, n))
+                emit_out(f"llmctl plan --json: rc={rc} decision_instances={n}")
             except (ValueError, AttributeError):
-                emit_out("llmctl plan --json: rc=%s output not JSON (UNKNOWN)" % rc)
+                emit_out(f"llmctl plan --json: rc={rc} output not JSON (UNKNOWN)")
     else:
         emit_out("llmctl plan: not probed (pass --probe)")
 
@@ -1522,13 +1514,13 @@ def show(eff, src, conflicts, as_json, proj, external_edit, contradictions=()):
                           "effective": {k: {"value": eff[k], "source": src.get(k, "project")} for k in sorted(eff)},
                           "conflicts": conflicts}, indent=2, sort_keys=True) + "\n")
         return
-    emit_out("Decisions for %s (inherits from %s)" % (safe_text(proj.root), proj.inherits()))
+    emit_out(f"Decisions for {safe_text(proj.root)} (inherits from {proj.inherits()})")
     for k in sorted(eff):
         emit_out("  %-40s %-28s [%s]" % (k, yval(eff[k]), src.get(k, "project")))
     for c in conflicts:
-        emit_out("  conflict: %s user=%s project=%s (project wins)" % (c["key"], yval(c["user"]), yval(c["project"])))
+        emit_out("  conflict: {} user={} project={} (project wins)".format(c["key"], yval(c["user"]), yval(c["project"])))
     for m in contradictions:
-        emit_out("  WARNING: %s (reported, not refused; recover with --reset or --unset, or change the other layer)" % m)
+        emit_out(f"  WARNING: {m} (reported, not refused; recover with --reset or --unset, or change the other layer)")
     if external_edit:
         emit_out("  WARNING: .constitution/decisions.yml was edited outside the wizard")
 
@@ -1550,16 +1542,16 @@ def interactive(cur):
 
 def _ask_all(cur, tty_in, tty_out):
     new = dict(cur)
-    keys = list(CATALOGUE) + ["agents.%s.wiring" % a for a in AGENTS]
+    keys = list(CATALOGUE) + [f"agents.{a}.wiring" for a in AGENTS]
     tty_out.write("Decisions wizard: Enter keeps the shown value, '-' resets to the constitution default.\n")
     for k in keys:
         kind, default, extra = spec_for(k)
         if "locked" in extra:
             continue
-        shown = yval(new[k]) if k in new else "%s (inherited)" % yval(default)
+        shown = yval(new[k]) if k in new else f"{yval(default)} (inherited)"
         hint = "|".join(extra["choices"]) if "choices" in extra else kind
         for _attempt in range(3):
-            tty_out.write("%s [%s] (%s): " % (k, shown, hint))
+            tty_out.write(f"{k} [{shown}] ({hint}): ")
             tty_out.flush()
             ans = tty_in.readline()
             if ans == "":
@@ -1577,9 +1569,9 @@ def _ask_all(cur, tty_in, tty_out):
                 new[k] = normalize(k, ans)
                 break
             except Refused as exc:
-                tty_out.write("  refused: %s\n" % redact(exc))
+                tty_out.write(f"  refused: {redact(exc)}\n")
         else:
-            raise Refused("too many invalid answers for %s" % k)
+            raise Refused(f"too many invalid answers for {k}")
     tty_out.write("Write these decisions? [y/N]: ")
     tty_out.flush()
     ok = tty_in.readline().strip().lower() in ("y", "yes")
@@ -1623,8 +1615,8 @@ class State:
 def do_check(proj, st, extra_docs):
     warn = 0
     for m in st.contradictions:
-        emit_err("check: WARNING: %s (reported, not refused; recover with --reset or --unset, or change the other "
-              "layer)" % m)
+        emit_err(f"check: WARNING: {m} (reported, not refused; recover with --reset or --unset, or change the other "
+              "layer)")
         warn = 4
     if st.external_edit:
         emit_err("check: .constitution/decisions.yml was edited outside the wizard (sha mismatch)")
@@ -1642,13 +1634,13 @@ def do_check(proj, st, extra_docs):
             if apply_block(t, block, name) != t:
                 drift.append(name)
         if drift:
-            emit_err("check: managed block out of date or missing in %s (re-run the wizard)" % ",".join(drift))
+            emit_err("check: managed block out of date or missing in {} (re-run the wizard)".format(",".join(drift)))
             return 4
     else:
         orphan = [name for name, p in docs if has_block(read_text(p, name) or "", name)]
         if orphan:
-            emit_err("check: managed block present in %s but .constitution/decisions.yml is missing (stale block; "
-                  "re-run the wizard or remove the block)" % ",".join(orphan))
+            emit_err("check: managed block present in {} but .constitution/decisions.yml is missing (stale block; "
+                  "re-run the wizard or remove the block)".format(",".join(orphan)))
             return 4
     if warn:
         emit_err("check: not clean (%d contradiction(s); the override file and the managed blocks themselves match)"
@@ -1690,7 +1682,7 @@ def next_slot(base, rx):
 
 
 def slot_name(slot, suffix):
-    return "%s-decisions%s%s" % (slot[0], "" if slot[1] == 1 else "-%d" % slot[1], suffix)
+    return "{}-decisions{}{}".format(slot[0], "" if slot[1] == 1 else "-%d" % slot[1], suffix)
 
 
 def open_base(base):
@@ -1701,8 +1693,7 @@ def open_base(base):
     try:
         return os.open(base, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW | getattr(os, "O_CLOEXEC", 0))
     except OSError:
-        raise Precondition("%s changed while this run was working or is not a plain directory; refused"
-                           % safe_text(os.path.basename(base)))
+        raise Precondition(f"{safe_text(os.path.basename(base))} changed while this run was working or is not a plain directory; refused")
 
 
 def same_dir(fd, base):
@@ -1713,10 +1704,10 @@ def same_dir(fd, base):
     try:
         a, b = os.lstat(base), os.fstat(fd)
     except OSError:
-        raise Precondition("%s changed while this run was working; refused" % safe_text(os.path.basename(base)))
+        raise Precondition(f"{safe_text(os.path.basename(base))} changed while this run was working; refused")
     if stat.S_ISLNK(a.st_mode) or (a.st_dev, a.st_ino) != (b.st_dev, b.st_ino):
-        raise Precondition("%s changed while this run was working (it no longer names the directory that was opened); "
-                           "nothing more written, re-run to apply" % safe_text(os.path.basename(base)))
+        raise Precondition(f"{safe_text(os.path.basename(base))} changed while this run was working (it no longer names the directory that was opened); "
+                           "nothing more written, re-run to apply")
 
 
 def tighten_base(fd, base):
@@ -1727,11 +1718,9 @@ def tighten_base(fd, base):
         return
     if st.st_uid == os.getuid():
         os.fchmod(fd, 0o700)
-        emit_err("note: backup directory %s was accessible to others (mode %o); set to 0700"
-                 % (safe_text(os.path.basename(base)), st.st_mode & 0o777))
+        emit_err(f"note: backup directory {safe_text(os.path.basename(base))} was accessible to others (mode {st.st_mode & 0o777:o}); set to 0700")
     else:
-        emit_err("note: backup directory %s is accessible to others and not owned by you; not changed"
-                 % safe_text(os.path.basename(base)))
+        emit_err(f"note: backup directory {safe_text(os.path.basename(base))} is accessible to others and not owned by you; not changed")
 
 
 BACKUP_BASES = (".constitution-install-backup", ".decisions-backup")
@@ -1844,7 +1833,7 @@ def user_backup_tag(ufile):
     CONSTITUTION_DECISIONS_USER_FILE) must not share backup names or the keep count of one another."""
     base = os.path.basename(ufile)
     safe = re.sub(r"[^A-Za-z0-9_-]", "_", base)[:32] or "file"
-    return "%s_%s" % (safe, hashlib.sha256(os.fsencode(base)).hexdigest()[:8])
+    return f"{safe}_{hashlib.sha256(os.fsencode(base)).hexdigest()[:8]}"
 
 
 def backup_user(ufile, proj):
@@ -1854,7 +1843,7 @@ def backup_user(ufile, proj):
     base = os.path.join(os.path.dirname(ufile), ".decisions-backup")
     make_dir(base, 0o700)
     tag = user_backup_tag(ufile)
-    rx = re.compile(r"(\d{8}T\d{6}Z)-decisions(?:-(\d+))?@%s\.yml" % re.escape(tag))
+    rx = re.compile(rf"(\d{{8}}T\d{{6}}Z)-decisions(?:-(\d+))?@{re.escape(tag)}\.yml")
     bfd = open_base(base)
     try:
         tighten_base(bfd, base)
@@ -1862,7 +1851,7 @@ def backup_user(ufile, proj):
         slot = next_slot(bfd, rx)
         while True:
             same_dir(bfd, base)
-            name = slot_name(slot, "@%s.yml" % tag)
+            name = slot_name(slot, f"@{tag}.yml")
             try:
                 os.close(os.open(name, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600, dir_fd=bfd))
                 break
@@ -2013,7 +2002,7 @@ def main(argv):
     ap.add_argument("--version", action="store_true")
     a = ap.parse_args(argv)
     if a.version:
-        emit_out("constitution_decisions %s" % VERSION)
+        emit_out(f"constitution_decisions {VERSION}")
         return 0
     noninter = a.non_interactive or os.environ.get("CONSTITUTION_DECISIONS_NON_INTERACTIVE") == "1" \
         or os.environ.get("JEV_BOOTSTRAP_NON_INTERACTIVE") == "1"
@@ -2051,7 +2040,7 @@ def main(argv):
         if a.export is not None:
             return do_export(proj, st, a)
         for m in st.contradictions:
-            emit_err("plan: WARNING: %s (reported, not refused)" % m)
+            emit_err(f"plan: WARNING: {m} (reported, not refused)")
         do_plan(st.eff, proj.inherits(), a.probe)
         return 0
 
@@ -2096,13 +2085,13 @@ def do_export(proj, st, a):
     p = proj.user_target(a.export, "--export")
     rel = proj.rel(p)
     if not os.path.isdir(os.path.dirname(p)):
-        raise Precondition("--export %s: the directory does not exist" % rel)
+        raise Precondition(f"--export {rel}: the directory does not exist")
     if os.path.isdir(p):
-        raise Precondition("--export %s is a directory; refused" % rel)
+        raise Precondition(f"--export {rel} is a directory; refused")
     if os.path.exists(p) and not a.force_export:
-        raise Precondition("%s exists; pass --force-export to replace it (a backup is taken)" % rel)
+        raise Precondition(f"{rel} exists; pass --force-export to replace it (a backup is taken)")
     if a.dry_run:  # review I-1: dry-run writes nothing in every mode (no file, no lock, no backup, no dir)
-        emit_out("dry-run: nothing written; would export to %s%s" % (rel, " (after a backup)" if os.path.exists(p)
+        emit_out("dry-run: nothing written; would export to {}{}".format(rel, " (after a backup)" if os.path.exists(p)
                                                                     else ""))
         return 0
     old = read_text(p, "--export target")
@@ -2118,13 +2107,13 @@ def do_export(proj, st, a):
         try:
             if old is not None:
                 dest = backup(proj, [(p, rel)])
-                emit_out("backup: %s" % proj.rel_own(dest))
+                emit_out(f"backup: {proj.rel_own(dest)}")
             atomic_write(p, text, expect=old, guard=proj.guard("--export", True))
         finally:
             os.close(fd)
     except OSError as exc:
-        raise Precondition("--export %s failed (%s)" % (rel, exc.strerror or type(exc).__name__))
-    emit_out("exported: %s" % proj.rel(p))
+        raise Precondition(f"--export {rel} failed ({exc.strerror or type(exc).__name__})")
+    emit_out(f"exported: {proj.rel(p)}")
     return 0
 
 
@@ -2133,7 +2122,7 @@ def apply_changes(proj, st, a, noninter, inter_new, dry):
         if not (a.reset or a.imp) and not all(k in a.unset for k, _m in st.bad):
             raise Refused(redact(st.bad[0][1]))
         for _k, msg in st.bad:
-            emit_err("note: dropping an invalid stored decision (%s)" % redact(msg))
+            emit_err(f"note: dropping an invalid stored decision ({redact(msg)})")
     if a.scope == "project" and st.external_edit and not a.accept_external_edits:
         raise Refused(".constitution/decisions.yml was edited outside the wizard; review it, then re-run "
                       "with --accept-external-edits")
@@ -2168,7 +2157,7 @@ def write_user(ufile, inherits, target, dry, proj):
               lambda x: "user decisions " + ("directory" if os.path.isdir(x) else "file"))
     try:
         if old is not None:
-            emit_out("backup (user decisions file): %s" % safe_text(backup_user(ufile, proj)))
+            emit_out(f"backup (user decisions file): {safe_text(backup_user(ufile, proj))}")
         clean_stale_temps([(os.path.dirname(ufile), os.path.basename(ufile))])
         atomic_write(ufile, text, expect=old, base_mode=0o600)
     except OSError as exc:
@@ -2200,7 +2189,7 @@ def write_project(proj, inherits, target, a, eff, dry):
     if dry:
         emit_out("dry-run: nothing written. Planned changes:")
         for _p, rel, _t, _o in changes:
-            emit_out("  would update %s" % rel)
+            emit_out(f"  would update {rel}")
         if not side_ok:
             emit_out("  would update .constitution/decisions.sha256")
         print_bootstrap(eff, inherits, "printed, NOT run")
@@ -2218,23 +2207,23 @@ def write_project(proj, inherits, target, a, eff, dry):
     try:
         if to_backup:
             dest = backup(proj, to_backup)
-            emit_out("backup: %s" % proj.rel_own(dest))
+            emit_out(f"backup: {proj.rel_own(dest)}")
         step = ".constitution/decisions.intent"
         atomic_write(proj.ifile, new_sha + "\n", expect=False, guard=proj.guard(".constitution", False))
         for p, r_, text, old in changes:
             step = r_
             atomic_write(p, text, expect=old, guard=proj.guard(r_, p != proj.dfile))
-            emit_out("written: %s" % r_)
+            emit_out(f"written: {r_}")
         step = ".constitution/decisions.sha256"
         atomic_write(proj.sfile, new_sha + "\n", expect=False, guard=proj.guard(".constitution", False))
         os.unlink(proj.ifile)
     except OSError as exc:
-        raise Precondition("writing %s failed (%s); %s" % (step, exc.strerror or type(exc).__name__,
+        raise Precondition("writing {} failed ({}); {}".format(step, exc.strerror or type(exc).__name__,
                            "nothing was changed" if step == "backup" else unfinished_note(step, to_backup)))
     except Refused as exc:
         if step == "backup":
             raise
-        raise Refused("%s; %s" % (exc, unfinished_note(step, to_backup)))
+        raise Refused(f"{exc}; {unfinished_note(step, to_backup)}")
     print_bootstrap(eff, inherits, "printed, NOT run")
     test_fault("CONSTITUTION_DECISIONS_TEST_LATE_FAULT")
     return 0

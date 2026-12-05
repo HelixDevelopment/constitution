@@ -233,16 +233,16 @@ def _load_ref(ref_path):
     on any read/parse/shape failure (usage error, exit 2 -- see module
     docstring)."""
     if not os.path.isfile(ref_path):
-        print("evidence_ref: --ref not found: %s" % ref_path, file=sys.stderr)
+        print(f"evidence_ref: --ref not found: {ref_path}", file=sys.stderr)
         return None
     try:
         with open(ref_path, encoding="utf-8") as fh:
             ref = json.load(fh)
     except (OSError, ValueError) as exc:
-        print("evidence_ref: cannot read --ref: %s" % exc, file=sys.stderr)
+        print(f"evidence_ref: cannot read --ref: {exc}", file=sys.stderr)
         return None
     if not isinstance(ref, dict) or ref.get("schema") != SCHEMA_REF:
-        print("evidence_ref: --ref is not a valid %s document" % SCHEMA_REF, file=sys.stderr)
+        print(f"evidence_ref: --ref is not a valid {SCHEMA_REF} document", file=sys.stderr)
         return None
     return ref
 
@@ -256,21 +256,20 @@ def cmd_create(a):
         # id -- this IS the "unrecorded LLM judgment" case DEC-29/ER-004
         # forbids: a verdict with no fixed bytes we can hash and replay
         # (see module docstring "ER-004 ... enforced structurally").
-        print("evidence_ref: refused (ER-004) -- --verifier %r does not resolve to a real, "
+        print(f"evidence_ref: refused (ER-004) -- --verifier {a.verifier!r} does not resolve to a real, "
               "content-addressable file; a reference's verifier MUST be non-LLM code or a "
-              "recorded, hash-referenced LLM output -- never an unrecorded judgment"
-              % a.verifier, file=sys.stderr)
+              "recorded, hash-referenced LLM output -- never an unrecorded judgment", file=sys.stderr)
         return EXIT_FINDING
     verifier_version = content_address(a.verifier)
 
     if not os.path.isfile(a.evidence):
-        print("evidence_ref: --evidence path does not exist: %s" % a.evidence, file=sys.stderr)
+        print(f"evidence_ref: --evidence path does not exist: {a.evidence}", file=sys.stderr)
         return EXIT_USAGE
     evidence_ca = content_address(a.evidence)
 
     missing_inputs = [p for p in a.inputs if not os.path.isfile(p)]
     if missing_inputs:
-        print("evidence_ref: --inputs path(s) do not exist: %s" % ", ".join(missing_inputs),
+        print("evidence_ref: --inputs path(s) do not exist: {}".format(", ".join(missing_inputs)),
               file=sys.stderr)
         return EXIT_USAGE
 
@@ -279,7 +278,7 @@ def cmd_create(a):
 
     target_fingerprint = a.target if a.target else "hermetic"
     established_at = _now_iso()
-    established_by = a.established_by or ("evidence_ref.py:create@%s" % _hostname())
+    established_by = a.established_by or (f"evidence_ref.py:create@{_hostname()}")
 
     pre = {
         "fact": a.fact,
@@ -301,7 +300,7 @@ def cmd_create(a):
     body["ref_id"] = ref_id
 
     write_doc_atomic(a.out, body, SCHEMA_REF, include_run_meta=False)
-    print("evidence_ref: create wrote %s (ref_id=%s, verdict=%s)" % (a.out, ref_id, a.verdict))
+    print(f"evidence_ref: create wrote {a.out} (ref_id={ref_id}, verdict={a.verdict})")
     return EXIT_OK
 
 
@@ -346,7 +345,7 @@ def cmd_consume(a):
     for p in missing_inputs:
         # A declared input that no longer exists at all is, per ER-002, a
         # changed input -- there is no current content address to compare.
-        changed.append("inputs:%s" % p)
+        changed.append(f"inputs:{p}")
     if not missing_inputs:
         live_root = merkle_root(live_pairs)
         if live_root != recorded_root:
@@ -354,7 +353,7 @@ def cmd_consume(a):
             named_any = False
             for p in declared_paths:
                 if recorded_pairs.get(p) != live_map.get(p):
-                    changed.append("inputs:%s" % p)
+                    changed.append(f"inputs:{p}")
                     named_any = True
             if not named_any:
                 # Root differs but no single declared pair differs (e.g. a
@@ -417,10 +416,9 @@ def cmd_consume(a):
     write_doc_atomic(a.out, body, SCHEMA_CONSUME, include_run_meta=True)
 
     if outcome == "REUSED":
-        print("evidence_ref: consume REUSED %s (verifier never invoked)" % ref.get("ref_id"))
+        print("evidence_ref: consume REUSED {} (verifier never invoked)".format(ref.get("ref_id")))
         return EXIT_OK
-    print("evidence_ref: consume %s %s -- changed: %s"
-          % (outcome, ref.get("ref_id"), ", ".join(changed_components)), file=sys.stderr)
+    print("evidence_ref: consume {} {} -- changed: {}".format(outcome, ref.get("ref_id"), ", ".join(changed_components)), file=sys.stderr)
     return EXIT_FINDING
 
 
@@ -446,8 +444,7 @@ def _run_verifier(verifier_full, cwd):
     try:
         proc = subprocess.run(cmd, cwd=cwd)
     except OSError as exc:
-        print("evidence_ref: reverify BLIND -- could not run verifier %r: %s"
-              % (verifier_full, exc), file=sys.stderr)
+        print(f"evidence_ref: reverify BLIND -- could not run verifier {verifier_full!r}: {exc}", file=sys.stderr)
         return None
     return proc.returncode
 
@@ -461,8 +458,7 @@ def cmd_reverify(a):
     verifier_id = old_ref.get("verifier_id")
     verifier_full = os.path.join(base_dir, verifier_id) if verifier_id else None
     if not verifier_full or not os.path.isfile(verifier_full):
-        print("evidence_ref: reverify BLIND -- verifier %r not found, cannot run it"
-              % verifier_id, file=sys.stderr)
+        print(f"evidence_ref: reverify BLIND -- verifier {verifier_id!r} not found, cannot run it", file=sys.stderr)
         return EXIT_BLIND
 
     rc = _run_verifier(verifier_full, base_dir)
@@ -488,8 +484,7 @@ def cmd_reverify(a):
     declared_paths = old_ref.get("inputs", {}).get("paths", []) or []
     missing = [p for p in declared_paths if not os.path.isfile(os.path.join(base_dir, p))]
     if missing:
-        print("evidence_ref: reverify BLIND -- declared input(s) no longer exist: %s"
-              % ", ".join(missing), file=sys.stderr)
+        print("evidence_ref: reverify BLIND -- declared input(s) no longer exist: {}".format(", ".join(missing)), file=sys.stderr)
         return EXIT_BLIND
     pairs = compute_input_pairs(base_dir, declared_paths)
     root = merkle_root(pairs)
@@ -512,13 +507,13 @@ def cmd_reverify(a):
     evidence_path = evidence_info.get("path")
     evidence_full = os.path.join(base_dir, evidence_path) if evidence_path else None
     if not evidence_full or not os.path.isfile(evidence_full):
-        print("evidence_ref: reverify BLIND -- evidence path %r not found after running the "
-              "verifier" % evidence_path, file=sys.stderr)
+        print(f"evidence_ref: reverify BLIND -- evidence path {evidence_path!r} not found after running the "
+              "verifier", file=sys.stderr)
         return EXIT_BLIND
     evidence_ca = content_address(evidence_full)
 
     established_at = _now_iso()
-    established_by = "evidence_ref.py:reverify@%s" % _hostname()
+    established_by = f"evidence_ref.py:reverify@{_hostname()}"
 
     pre = {
         "fact": old_ref.get("fact"),
@@ -544,8 +539,7 @@ def cmd_reverify(a):
     body["ref_id"] = ref_id
 
     write_doc_atomic(a.out, body, SCHEMA_REF, include_run_meta=False)
-    print("evidence_ref: reverify wrote %s (ref_id=%s, verdict=%s, supersedes=%s)"
-          % (a.out, ref_id, verdict, old_ref.get("ref_id")))
+    print("evidence_ref: reverify wrote {} (ref_id={}, verdict={}, supersedes={})".format(a.out, ref_id, verdict, old_ref.get("ref_id")))
     return EXIT_OK
 
 

@@ -76,26 +76,26 @@ def load_scope(path):
     try:
         import yaml
     except ImportError as e:  # pragma: no cover
-        raise ScopeError("PyYAML not importable: %s" % e)
+        raise ScopeError(f"PyYAML not importable: {e}")
     try:
         raw = open(path, "rb").read()
     except OSError as e:
-        raise ScopeError("cannot read scope file %s: %s" % (path, e))
+        raise ScopeError(f"cannot read scope file {path}: {e}")
     try:
         data = yaml.safe_load(raw.decode("utf-8"))
     except Exception as e:  # yaml.YAMLError and decode errors
-        raise ScopeError("unparsable scope file %s: %s" % (path, str(e).splitlines()[0] if str(e) else e))
+        raise ScopeError(f"unparsable scope file {path}: {str(e).splitlines()[0] if str(e) else e}")
     if not isinstance(data, dict):
-        raise ScopeError("scope file %s is not a mapping" % path)
+        raise ScopeError(f"scope file {path} is not a mapping")
     for k in REQUIRED_KEYS:
         if k not in data:
-            raise ScopeError("scope file missing required key: %s" % k)
+            raise ScopeError(f"scope file missing required key: {k}")
     unknown = sorted(str(k) for k in data if k not in KNOWN_KEYS)  # §1.1-anchor:unknown_key_check
     if unknown:
         raise ScopeError("unknown top-level scope key(s) (a silently ignored key would silently drop a rule): "
                          + ", ".join(unknown))
     if data.get("schema_version") != 1:
-        raise ScopeError("unsupported schema_version %r (expected 1)" % data.get("schema_version"))
+        raise ScopeError("unsupported schema_version {!r} (expected 1)".format(data.get("schema_version")))
     oo = data.get("own_orgs")
     if not isinstance(oo, dict) or not oo.get("orgs") or not oo.get("hosts"):
         raise ScopeError("own_orgs.hosts and own_orgs.orgs must be non-empty lists")
@@ -104,17 +104,17 @@ def load_scope(path):
         raise ScopeError("baseline_excludes must be a mapping of class -> patterns")
     for c in REQUIRED_BASELINE_CLASSES:
         if not be.get(c):
-            raise ScopeError("baseline class %s missing or empty (§11.4.78: a class may not be removed)" % c)
+            raise ScopeError(f"baseline class {c} missing or empty (§11.4.78: a class may not be removed)")
     for key in ("project_excludes", "pathological_excludes", "reinclude_negations", "include_patterns"):
         v = data.get(key) or []
         if not isinstance(v, list) or not all(isinstance(x, str) and x.strip() for x in v):
-            raise ScopeError("%s must be a list of non-empty strings" % key)
+            raise ScopeError(f"{key} must be a list of non-empty strings")
     for n in data.get("reinclude_negations") or []:
         if n.startswith("!"):
-            raise ScopeError("reinclude_negations entries are written WITHOUT the leading '!': %s" % n)
+            raise ScopeError(f"reinclude_negations entries are written WITHOUT the leading '!': {n}")
     for n in data.get("include_patterns") or []:
         if n.startswith("!"):
-            raise ScopeError("include_patterns entries are plain patterns (no leading '!'): %s" % n)
+            raise ScopeError(f"include_patterns entries are plain patterns (no leading '!'): {n}")
     ov = data.get("submodule_class_overrides") or {}
     if not isinstance(ov, dict) or any(v not in ("own", "third_party") for v in ov.values()):
         raise ScopeError("submodule_class_overrides values must be 'own' or 'third_party'")
@@ -147,9 +147,9 @@ def read_gitmodules(path):
         proc = subprocess.run(["git", "config", "-f", path, "--null", "--get-regexp", r"^submodule\..*\.(path|url)$"],
                               capture_output=True, check=False)
     except OSError as e:
-        raise ScopeError("git not runnable: %s" % e)
+        raise ScopeError(f"git not runnable: {e}")
     if proc.returncode not in (0, 1):          # 1 = no match (empty file); anything else = unparsable
-        raise ScopeError("unparsable %s: %s" % (path, proc.stderr.decode("utf-8", "replace").strip()[:300]))
+        raise ScopeError("unparsable {}: {}".format(path, proc.stderr.decode("utf-8", "replace").strip()[:300]))
     out = proc.stdout.decode("utf-8", "replace")
     mods = {}
     for rec in out.split("\0"):
@@ -163,7 +163,7 @@ def read_gitmodules(path):
     for name in sorted(mods):
         p = mods[name].get("path")
         if not p:
-            raise ScopeError("%s: submodule %s has no path" % (path, name))
+            raise ScopeError(f"{path}: submodule {name} has no path")
         res.append((name, p.strip().strip("/"), mods[name].get("url")))
     return res
 
@@ -184,14 +184,14 @@ def derive_submodules(root, scope):
         try:
             files.append((gm_rel, open(gm, "rb").read()))
         except OSError as e:
-            raise ScopeError("cannot read %s: %s" % (gm_rel, e))
+            raise ScopeError(f"cannot read {gm_rel}: {e}")
         for _name, p, url in read_gitmodules(gm):
             rel = (prefix + "/" if prefix else "") + p
             cls = overrides.get(rel)
             if cls is None:
                 ho = url_host_org(url)
                 if ho is None:
-                    unclassified.append("%s (url=%r)" % (rel, url))
+                    unclassified.append(f"{rel} (url={url!r})")
                     continue
                 cls = "own" if (ho[0] in hosts and ho[1] in orgs) else "third_party"
             if cls == "own":
@@ -321,7 +321,7 @@ def render(scope_path, root):
     # guardrail: an own-org ROOT must never be excluded by the derivation itself
     own_roots = {"/" + p + "/" for p in d["own"]}
     if own_roots & set(third):
-        raise ScopeError("own-org root derived as third-party: %s" % sorted(own_roots & set(third)))
+        raise ScopeError(f"own-org root derived as third-party: {sorted(own_roots & set(third))}")
     cfg = {
         "_generated": {
             "by": "scope_render.py",
@@ -351,7 +351,7 @@ def render(scope_path, root):
     return cfg_text, block, summary, scope, d
 
 
-BLOCK_RX = re.compile(r"^" + re.escape(BLOCK_BEGIN) + r".*?^" + re.escape(BLOCK_END) + r"[^\n]*\n?", re.S | re.M)
+BLOCK_RX = re.compile(r"^" + re.escape(BLOCK_BEGIN) + r".*?^" + re.escape(BLOCK_END) + r"[^\n]*\n?", re.DOTALL | re.MULTILINE)
 
 
 def splice_gitignore(existing, block):
@@ -416,12 +416,12 @@ def main(argv=None):
         return 3 if e.code else 0
     root = os.path.abspath(a.root)
     if not os.path.isdir(root):
-        print("scope_render: root is not a directory: %s" % root, file=sys.stderr)
+        print(f"scope_render: root is not a directory: {root}", file=sys.stderr)
         return 3
     try:
         cfg_text, block, summary, _scope, _d = render(a.scope, root)
     except ScopeError as e:
-        print("scope_render: FAIL-CLOSED: %s" % e, file=sys.stderr)
+        print(f"scope_render: FAIL-CLOSED: {e}", file=sys.stderr)
         return 3
     cfg_name = summary["config_filename"]
     rc = 0

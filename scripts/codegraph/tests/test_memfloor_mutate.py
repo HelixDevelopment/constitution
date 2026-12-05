@@ -71,7 +71,7 @@ M = [
 def main(argv):
     if len(argv) == 2 and argv[1] == "--list":
         for mid, _e, red, what in M:
-            print("%s\t%s\t%s" % (mid, red, what))
+            print(f"{mid}\t{red}\t{what}")
         return 0
     if len(argv) == 4 and argv[1] == "--apply":
         for mid, edits, _red, _what in M:
@@ -88,7 +88,7 @@ def main(argv):
                 text = text.replace(anchor, repl, 1)
             open(path, "w", encoding="utf-8").write(text)
             return 0
-        sys.stderr.write("unknown mutant %s\n" % argv[2])
+        sys.stderr.write(f"unknown mutant {argv[2]}\n")
         return 2
     sys.stderr.write("usage: --list | --apply <id> <copy-dir>\n")
     return 2

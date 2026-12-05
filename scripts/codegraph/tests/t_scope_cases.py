@@ -47,7 +47,7 @@ def guard(scope, root, *extra):
     rc, out, err = run([sys.executable, os.path.join(TOOL, "codegraph_scope_guard.py"), "--scope", scope,
                         "--root", root, "--dist", DIST, "--work", os.path.join(WORK, "gwork"), *extra])
     rep = None
-    m = re.search(r"^SCOPE_GUARD_REPORT (.*)$", err, re.M)
+    m = re.search(r"^SCOPE_GUARD_REPORT (.*)$", err, re.MULTILINE)
     if m:
         rep = json.loads(m.group(1))
     return rc, out, err, rep
@@ -56,7 +56,7 @@ def guard(scope, root, *extra):
 def run_guard_with_dist(f, dist, *extra):
     rc, out, err = run([sys.executable, os.path.join(TOOL, "codegraph_scope_guard.py"), "--scope", f["scope"],
                         "--root", f["root"], "--dist", dist, "--work", os.path.join(WORK, "gwork_alt"), "--print-count", *extra])
-    m = re.search(r"^SCOPE_GUARD_REPORT (.*)$", err, re.M)
+    m = re.search(r"^SCOPE_GUARD_REPORT (.*)$", err, re.MULTILINE)
     return rc, out, err, (json.loads(m.group(1)) if m else None)
 
 
@@ -73,7 +73,7 @@ def check(cid, desc, ok, detail: object = ""):   # `detail` is diagnostic payloa
 
 def set_count(scope, n):
     t = open(scope).read()
-    t = re.sub(r"^accepted_count: .*$", f"accepted_count: {n}", t, flags=re.M)
+    t = re.sub(r"^accepted_count: .*$", f"accepted_count: {n}", t, flags=re.MULTILINE)
     open(scope, "w").write(t)
 
 
@@ -159,7 +159,7 @@ if want("T05"):
     gorig = open(gi).read()
     open(gi, "w").write(gorig + "build/\n")          # content after END -> block not last
     rc2 = render(f["scope"], f["root"], "--check")[0]
-    open(gi, "w").write(re.sub(r"# BEGIN helix-codegraph-scope.*# END helix-codegraph-scope\n", "", gorig, flags=re.S))
+    open(gi, "w").write(re.sub(r"# BEGIN helix-codegraph-scope.*# END helix-codegraph-scope\n", "", gorig, flags=re.DOTALL))
     rc3 = render(f["scope"], f["root"], "--check")[0]
     check("T05", "--check: fresh=0; edited config=1; block not last=1; block missing=1",
           (rc0, rc1, rc2, rc3) == (0, 1, 1, 1), (rc0, rc1, rc2, rc3))
@@ -209,7 +209,7 @@ if want("T10"):
 if want("T11"):
     f = green_fixture("t11")
     t = open(f["scope"]).read()
-    t = re.sub(r"^accepted_count: .*$", "accepted_count: 1000", t, flags=re.M)
+    t = re.sub(r"^accepted_count: .*$", "accepted_count: 1000", t, flags=re.MULTILINE)
     open(f["scope"], "w").write(t)
     render(f["scope"], f["root"], "--write")
     rc, out, err, rep = guard(f["scope"], f["root"])
@@ -237,7 +237,7 @@ if want("T14"):
     # REFUSE (exit 3, naming both patterns); the intended carve-out pair (`*secret*` + `!*secret*/`) alone is fine.
     def with_secrets(f, lst):
         t = open(f["scope"]).read()
-        t2 = re.sub(r"^  secrets: \[.*\]$", "  secrets: " + lst, t, flags=re.M)
+        t2 = re.sub(r"^  secrets: \[.*\]$", "  secrets: " + lst, t, flags=re.MULTILINE)
         assert t2 != t or lst in t
         open(f["scope"], "w").write(t2)
     f = fx.build(os.path.join(WORK, "t14"))
@@ -253,7 +253,7 @@ if want("T15"):
     # (root .gitignore negations cannot reach it); an include target that enumerates nothing is a violation.
     def with_include(f, lst):
         t = open(f["scope"]).read()
-        t2 = re.sub(r"^include_patterns: .*$", "include_patterns: " + lst, t, flags=re.M)
+        t2 = re.sub(r"^include_patterns: .*$", "include_patterns: " + lst, t, flags=re.MULTILINE)
         assert t2 != t or lst in t
         open(f["scope"], "w").write(t2)
     def enumerated(rep):

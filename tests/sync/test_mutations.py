@@ -1275,7 +1275,7 @@ EQUIVALENT = {
            "tests/sync/test_hardening.sh section 10 kills it.",
 }
 
-SUITES = {s: os.path.join(HERE, "test_%s.sh" % s) for s in
+SUITES = {s: os.path.join(HERE, f"test_{s}.sh") for s in
           ("integration", "security", "chaos", "ui", "e2e", "determinism", "perf", "full_automation", "faults",
            "hardening", "robustness")}
 GATE = os.path.join(REPO, "scripts", "gates", "cm_sync_upstreams_ff_only.sh")
@@ -1313,7 +1313,7 @@ def main(argv):
     args = list(argv)
     if args == ["--list"]:
         for m in MUTANTS:
-            print("%s\t%s\t%s" % (m[0], ",".join(m[4]), m[1]))
+            print("{}\t{}\t{}".format(m[0], ",".join(m[4]), m[1]))
         return 0
     while args:
         a = args.pop(0)
@@ -1327,7 +1327,7 @@ def main(argv):
     for m in MUTANTS:
         bad = [x for x in m[4] if x.split(":", 1)[0] not in SUITES and x not in ("gate", "unit")]
         if bad:
-            print("ERROR %s names unknown suites %s" % (m[0], bad))
+            print(f"ERROR {m[0]} names unknown suites {bad}")
             return 1
     src = open(ENGINE, encoding="utf-8").read()
     scratch = tempfile.mkdtemp(prefix="sync_mut.", dir=os.environ.get("TMPDIR") or None)
@@ -1370,7 +1370,7 @@ def main(argv):
             else:
                 verdict = "SURVIVED"
                 survivors.append(mid)
-            rows.append((mid, verdict, by, "%.1f" % dur, what))
+            rows.append((mid, verdict, by, f"{dur:.1f}", what))
             print("%-4s %-10s by %-12s %6ss  %s" % rows[-1], flush=True)
     finally:
         shutil.rmtree(scratch, ignore_errors=True)   # scratch made by mkdtemp above, under $TMPDIR
@@ -1378,8 +1378,8 @@ def main(argv):
     if only:
         missing = sorted(only - {m[0] for m in MUTANTS})
         if missing:
-            errors.append("unknown ids %s" % missing)
-            print("ERROR unknown mutant ids %s" % missing)
+            errors.append(f"unknown ids {missing}")
+            print(f"ERROR unknown mutant ids {missing}")
     print("sync-mutations (%s): mutants %d killed %d equivalent %d survived %d harness-errors %d"
           % (mode, total, killed, sum(1 for r in rows if r[1] == "EQUIVALENT"), len(survivors), len(errors)))
     if survivors:

@@ -127,7 +127,7 @@ GATE_TIMEOUT_SECONDS = 300  # §11.4.89: a single synchronous op stays under
 
 
 def _die_usage(msg):
-    sys.stderr.write("gate_runner_order: %s\n" % msg)
+    sys.stderr.write(f"gate_runner_order: {msg}\n")
     sys.exit(EXIT_USAGE)
 
 
@@ -136,7 +136,7 @@ def load_config(path):
     absolute path or None). C-001: missing file/key => exit 2, never a
     guessed default path (§11.4.6)."""
     if not path or not os.path.isfile(path):
-        _die_usage("--config file not found: %s" % path)
+        _die_usage(f"--config file not found: {path}")
     try:
         import yaml
     except ImportError:
@@ -145,12 +145,12 @@ def load_config(path):
         try:
             cfg = yaml.safe_load(fh)
         except Exception as exc:  # noqa: BLE001 -- any parse failure is a usage error
-            _die_usage("cannot parse --config %s: %s" % (path, exc))
+            _die_usage(f"cannot parse --config {path}: {exc}")
     if not isinstance(cfg, dict) or "gate_sites" not in cfg:
-        _die_usage("%s missing required top-level key 'gate_sites'" % path)
+        _die_usage(f"{path} missing required top-level key 'gate_sites'")
     gate_sites = cfg["gate_sites"]
     if not isinstance(gate_sites, dict) or not gate_sites:
-        _die_usage("%s 'gate_sites' must be a non-empty mapping" % path)
+        _die_usage(f"{path} 'gate_sites' must be a non-empty mapping")
     cfg_dir = os.path.dirname(os.path.abspath(path))
     resolved_sites = {}
     for gid, rel in gate_sites.items():
@@ -165,15 +165,15 @@ def load_affected(path):
     file / empty members => exit 2 (this tool's own precondition, never
     guessed)."""
     if not os.path.isfile(path):
-        _die_usage("--affected file not found: %s" % path)
+        _die_usage(f"--affected file not found: {path}")
     with open(path, "r", encoding="utf-8") as fh:
         try:
             aff = json.load(fh)
         except json.JSONDecodeError as exc:
-            _die_usage("cannot parse --affected %s: %s" % (path, exc))
+            _die_usage(f"cannot parse --affected {path}: {exc}")
     members = aff.get("members")
     if not isinstance(members, list) or not members:
-        _die_usage("%s has no non-empty 'members' array" % path)
+        _die_usage(f"{path} has no non-empty 'members' array")
     return aff, members
 
 
@@ -262,16 +262,16 @@ def run_gate(gate_id, script_path, evidence_dir):
             "duration_ms": 0,
         }
     os.makedirs(evidence_dir, exist_ok=True)
-    evidence_path = os.path.join(evidence_dir, "%s.log" % gate_id)
+    evidence_path = os.path.join(evidence_dir, f"{gate_id}.log")
     start = time.monotonic()
     rc = None
     out = ""
     # T085 Round 5 (R4-I2): via the shared reaped runner.
     result = fc_common.run_gate_reaped(["sh", script_path], timeout_s=GATE_TIMEOUT_SECONDS)
     if result.timed_out:
-        out = "gate_runner_order: %s timed out after %ss\n" % (script_path, GATE_TIMEOUT_SECONDS)
+        out = f"gate_runner_order: {script_path} timed out after {GATE_TIMEOUT_SECONDS}s\n"
     elif result.error is not None:
-        out = "gate_runner_order: could not execute %s: %s\n" % (script_path, result.error)
+        out = f"gate_runner_order: could not execute {script_path}: {result.error}\n"
     else:
         rc = result.returncode
         out = (result.stdout or "") + (result.stderr or "")
@@ -306,7 +306,7 @@ def main(argv):
         sys.exit(EXIT_USAGE)
 
     if a.order not in (None, "history-cost"):
-        _die_usage("--order must be 'history-cost': %s" % a.order)
+        _die_usage(f"--order must be 'history-cost': {a.order}")
 
     gate_sites, history_log = load_config(a.config)
     affected, members = load_affected(a.affected)
@@ -314,8 +314,7 @@ def main(argv):
     unknown = sorted(set(members) - set(gate_sites))
     if unknown:
         _die_usage(
-            "%s declares gate(s) not present in --config gate_sites: %s"
-            % (a.affected, ", ".join(unknown))
+            "{} declares gate(s) not present in --config gate_sites: {}".format(a.affected, ", ".join(unknown))
         )
 
     if a.order == "history-cost":
@@ -385,7 +384,7 @@ def main(argv):
             json.dump(doc, fh, sort_keys=True, indent=2, ensure_ascii=False)
             fh.write("\n")
     except OSError as exc:
-        _die_usage("cannot write --out %s: %s" % (a.out, exc))
+        _die_usage(f"cannot write --out {a.out}: {exc}")
 
     if any_blind:
         sys.exit(EXIT_BLIND)

@@ -86,12 +86,12 @@ def procs():
         if not q.isdigit():
             continue
         try:
-            st = open("/proc/%s/stat" % q).read()
+            st = open(f"/proc/{q}/stat").read()
             rest = st[st.rindex(")") + 2:].split()
             ppid, pgid = int(rest[1]), int(rest[2])
-            argv = open("/proc/%s/cmdline" % q, "rb").read().split(b"\0")
+            argv = open(f"/proc/{q}/cmdline", "rb").read().split(b"\0")
             try:
-                env = open("/proc/%s/environ" % q, "rb").read().split(b"\0")
+                env = open(f"/proc/{q}/environ", "rb").read().split(b"\0")
             except Exception:
                 env = None
             out[int(q)] = (ppid, pgid, argv, env)
@@ -159,7 +159,7 @@ def main():
 
 
 def basic(user, pw):
-    return "Basic " + base64.b64encode(("%s:%s" % (user, pw)).encode()).decode()
+    return "Basic " + base64.b64encode((f"{user}:{pw}").encode()).decode()
 
 
 if __name__ == "__main__":

@@ -103,7 +103,7 @@ TOKEN = re.compile(r"(cycle/\S+|lib/\S+)|\$'((?:\\.|[^'\\])*)'")
 def load_cleanup():
     t = open(CLEANUP).read()
     muts = []
-    for m in re.finditer(r"^\s*if mk_mutant (\w+) (.*?); then", t, re.S | re.M):
+    for m in re.finditer(r"^\s*if mk_mutant (\w+) (.*?); then", t, re.DOTALL | re.MULTILINE):
         toks = [(a or None, None if a else bash_ansi_c(b)) for a, b in TOKEN.findall(m.group(2))]
         groups, cur = {}, None
         for path, lit in toks:
@@ -124,17 +124,17 @@ def main():
         muts, equivs = load_runner()
         cmuts = load_cleanup()
     except (OSError, ValueError, KeyError, SyntaxError) as e:
-        print("BLIND: cannot read the mutation suites: %r" % (e,))
+        print(f"BLIND: cannot read the mutation suites: {e!r}")
         return 2
     # control needles: an absent anchor IS drift; the first real anchor IS found
     if apply(muts[0][1], [("\x00anchor-census-needle-never-present\x00", "")], {}) is None:
         print("BLIND: the absent-anchor needle was not reported as drift")
         return 2
     if apply(muts[0][1], muts[0][2][:1], {}) is not None:
-        print("BLIND: the first MUTS anchor (%s) is not found -- wrong tree?" % muts[0][0])
+        print(f"BLIND: the first MUTS anchor ({muts[0][0]}) is not found -- wrong tree?")
         return 2
     if not cmuts:
-        print("BLIND: no mk_mutant call parsed from %s" % CLEANUP)
+        print(f"BLIND: no mk_mutant call parsed from {CLEANUP}")
         return 2
     drift, n = [], 0
     for row in list(muts) + list(equivs):
@@ -145,14 +145,14 @@ def main():
             drift.append((mid, why))
     for mid, rel, pairs in cmuts:
         if pairs is None:
-            drift.append((mid, "odd number of $'...' literals for %s (parse error)" % rel))
+            drift.append((mid, f"odd number of $'...' literals for {rel} (parse error)"))
             continue
         n += len(pairs)
         why = apply(rel, pairs, {})
         if why:
             drift.append((mid, why))
     for mid, why in drift:
-        print("DRIFT %s: %s" % (mid, why))
+        print(f"DRIFT {mid}: {why}")
     print("SUMMARY mutants=%d equivs=%d cleanup=%d pairs=%d drift=%d needle=ok"
           % (len(muts), len(equivs), len(cmuts), n, len(drift)))
     return 1 if drift else 0
@@ -162,6 +162,6 @@ if __name__ == "__main__":
     try:
         rc = main()
     except Exception as e:  # noqa: BLE001 -- an instrument crash is BLIND (2), never read as drift (1) or clean (0)
-        print("BLIND: the census crashed: %r" % (e,))
+        print(f"BLIND: the census crashed: {e!r}")
         rc = 2
     sys.exit(rc)

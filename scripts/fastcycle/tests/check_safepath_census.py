@@ -311,14 +311,14 @@ def _py_read_as_interpreter(path):
     try:
         enc, _used = tokenize.detect_encoding(io.BytesIO(data).readline)
     except SyntaxError as e:
-        return None, "the coding cookie or the first bytes are invalid (%s); not modelled, fail-closed" % e
+        return None, f"the coding cookie or the first bytes are invalid ({e}); not modelled, fail-closed"
     if enc.lower() not in PY_ENCODINGS:
-        return None, ("the file declares the source encoding %r (PEP 263 cookie): the interpreter decodes it with that, this "
-                      "census with UTF-8; only %s are modelled, fail-closed (CON-450 r5, R4-1)" % (enc, " / ".join(PY_ENCODINGS)))
+        return None, ("the file declares the source encoding {!r} (PEP 263 cookie): the interpreter decodes it with that, this "
+                      "census with UTF-8; only {} are modelled, fail-closed (CON-450 r5, R4-1)".format(enc, " / ".join(PY_ENCODINGS)))
     try:
         text = data.decode(enc)
     except UnicodeDecodeError as e:
-        return None, "the file is not valid %s (%s); fail-closed" % (enc, e)
+        return None, f"the file is not valid {enc} ({e}); fail-closed"
     return text.replace("\r\n", "\n").replace("\r", "\n"), None
 
 
@@ -351,12 +351,12 @@ def py_census(path):
             for al in n.names:
                 if (al.name, al.asname) not in PY_IMPORTS:
                     unmodelled.add(al.asname or al.name.split(".")[0])
-                    row(n, _sname(scope.get(id(n))), "import %s%s" % (al.name, " as " + al.asname if al.asname else ""),
+                    row(n, _sname(scope.get(id(n))), "import {}{}".format(al.name, " as " + al.asname if al.asname else ""),
                         "VIOLATION", "an import outside the census's modelled set (fail-closed: PY_IMPORTS)")
         elif isinstance(n, ast.ImportFrom):
             for al in n.names:
                 unmodelled.add(al.asname or al.name)
-            row(n, _sname(scope.get(id(n))), "from %s import ..." % n.module, "VIOLATION",
+            row(n, _sname(scope.get(id(n))), f"from {n.module} import ...", "VIOLATION",
                 "a `from` import binds names the census cannot follow (fail-closed)")
     # ---- proved directory fds: a greatest fixed point over locals and parameters ----
     assigns = {}                                   # (scope id, name) -> [value expr or a marker]
@@ -494,15 +494,15 @@ def py_census(path):
         if isinstance(node, ast.Name) and isinstance(node.ctx, ast.Load) and node.id in PY_MODULE_OBJECTS:
             par0 = parent.get(id(node))
             if not (isinstance(par0, ast.Attribute) and par0.value is node):
-                row(node, func, node.id, "VIOLATION", "the module object %s is used as a VALUE (passed, stored, "
-                    "called): the census cannot follow what is done with it (fail-closed, round 14)" % node.id)
+                row(node, func, node.id, "VIOLATION", f"the module object {node.id} is used as a VALUE (passed, stored, "
+                    "called): the census cannot follow what is done with it (fail-closed, round 14)")
             continue
         if not isinstance(node, ast.Attribute):
             continue
         if node.attr.startswith("__") and node.attr.endswith("__"):
-            row(node, func, "." + node.attr, "VIOLATION", "a dunder attribute (%s) reaches a callable / namespace past "
+            row(node, func, "." + node.attr, "VIOLATION", f"a dunder attribute ({node.attr}) reaches a callable / namespace past "
                 "the census's model (.__call__, __getattribute__, __builtins__, __globals__, __dict__: fail-closed, "
-                "round 14)" % node.attr)
+                "round 14)")
             continue
         d = _dotted(node)
         par = parent.get(id(node))
@@ -524,16 +524,15 @@ def py_census(path):
             if rest in OS_PATH_READ and is_called:
                 rows.append(_py_tagged(path, par, func, d, lines))
                 continue
-            row(node, func, d, "VIOLATION", "os.path.%s: not in the census's model (fail-closed)" % rest)
+            row(node, func, d, "VIOLATION", f"os.path.{rest}: not in the census's model (fail-closed)")
             continue
         if head in MODULE_ATTRS:
             if d.count(".") == 0 or d.split(".")[1] not in MODULE_ATTRS[head]:
-                row(node, func, d, "VIOLATION", "%s: an attribute of %s outside MODULE_ATTRS (fail-closed, round 14)"
-                    % (d, head))
+                row(node, func, d, "VIOLATION", f"{d}: an attribute of {head} outside MODULE_ATTRS (fail-closed, round 14)")
             continue
         if head == "os" and d.count(".") >= 2 and d.split(".")[1] in PY_OPS:
-            row(node, func, d, "VIOLATION", "%s: an attribute OF a path operation -- the census cannot see what it is "
-                "applied to (fail-closed, round 14)" % d)
+            row(node, func, d, "VIOLATION", f"{d}: an attribute OF a path operation -- the census cannot see what it is "
+                "applied to (fail-closed, round 14)")
             continue
         if head == "os" and d.count(".") == 1:
             attr = d[3:]
@@ -549,7 +548,7 @@ def py_census(path):
             if (func, d) in PY_EXEMPT and is_called:
                 row(node, func, d, "EXEMPT", PY_EXEMPT[(func, d)])
                 continue
-            row(node, func, d, "VIOLATION", "%s: not in the census's model (fail-closed: OS_PURE / PY_OPS)" % d)
+            row(node, func, d, "VIOLATION", f"{d}: not in the census's model (fail-closed: OS_PURE / PY_OPS)")
             continue
         if head == "subprocess":
             attr = d.split(".", 1)[1] if "." in d else ""
@@ -558,7 +557,7 @@ def py_census(path):
             if (func, d) in PY_EXEMPT and is_called:
                 row(node, func, d, "EXEMPT", PY_EXEMPT[(func, d)])
                 continue
-            row(node, func, d, "VIOLATION", "%s: runs a program outside the census's model (fail-closed)" % d)
+            row(node, func, d, "VIOLATION", f"{d}: runs a program outside the census's model (fail-closed)")
             continue
         if head == "ctypes":
             attr = d.split(".", 1)[1] if "." in d else ""
@@ -567,7 +566,7 @@ def py_census(path):
             if (func, d) in PY_EXEMPT:
                 row(node, func, d, "EXEMPT", PY_EXEMPT[(func, d)])
                 continue
-            row(node, func, d, "VIOLATION", "%s: not in the census's model (fail-closed)" % d)
+            row(node, func, d, "VIOLATION", f"{d}: not in the census's model (fail-closed)")
             continue
         if head == "_libc":
             if d.split(".", 1)[1] not in LIBC_PURE:
@@ -579,7 +578,7 @@ def py_census(path):
             if (func, d) in PY_EXEMPT and is_called:
                 row(node, func, d, "EXEMPT", PY_EXEMPT[(func, d)])
                 continue
-            row(node, func, d, "VIOLATION", "%s: loads code from a path outside the census's model" % d)
+            row(node, func, d, "VIOLATION", f"{d}: loads code from a path outside the census's model")
             continue
         if node.attr in METHOD_OPS and is_called:
             if (func, node.attr) in PY_EXEMPT:
@@ -602,15 +601,15 @@ def _py_tagged(path, call, func, name, lines):
     if m:
         tag = m.group(1)
         if tag not in PY_TAGS:
-            why = "unknown safepath tag %r (closed set: %s)" % (tag, ", ".join(sorted(PY_TAGS)))
+            why = "unknown safepath tag {!r} (closed set: {})".format(tag, ", ".join(sorted(PY_TAGS)))
         elif tag == "procfs":
             s0 = ast.unparse(arg0) if arg0 is not None else ""
             if name in PY_XATTR_WRITE:
-                why = "tagged procfs but %s CHANGES the object (round 14: the tag covers queries only)" % name
+                why = f"tagged procfs but {name} CHANGES the object (round 14: the tag covers queries only)"
             elif re.match(r"""^['"]/proc/[^'"]*['"]( % .*)?$""", s0) and ".." not in s0:
-                verdict, why = "TAGGED", "procfs: kernel-owned (%s)" % s0[:40]
+                verdict, why = "TAGGED", f"procfs: kernel-owned ({s0[:40]})"
             else:
-                why = "tagged procfs but the path is not a literal /proc/... (%s)" % s0[:40]
+                why = f"tagged procfs but the path is not a literal /proc/... ({s0[:40]})"
         elif tag == "devnull":
             if arg0 is not None and ast.unparse(arg0) == "os.devnull":
                 verdict, why = "TAGGED", "devnull: the device is the intent"
@@ -618,9 +617,9 @@ def _py_tagged(path, call, func, name, lines):
                 why = "tagged devnull but the path is not os.devnull"
         elif tag == "probe":
             if name in PY_READONLY:
-                verdict, why = "TAGGED", "probe: a read-only query (%s)" % line.split("safepath:probe", 1)[1].strip()[:70]
+                verdict, why = "TAGGED", "probe: a read-only query ({})".format(line.split("safepath:probe", 1)[1].strip()[:70])
             else:
-                why = "tagged probe but %s is not a read-only query" % name
+                why = f"tagged probe but {name} is not a read-only query"
     return (os.path.basename(path), call.lineno, func, name, verdict, why)
 
 
@@ -631,14 +630,13 @@ def _py_classify(path, call, func, name, lines, dirfd_ok, expr_proved, sc):
     if fdkw:
         if dirfd_ok(call, sc):
             return (os.path.basename(path), call.lineno, func, name, "ROUTED",
-                    "relative to a PROVED directory fd (%s)" % ", ".join("%s=%s" % (k, ast.unparse(kws[k])) for k in fdkw))
+                    "relative to a PROVED directory fd ({})".format(", ".join(f"{k}={ast.unparse(kws[k])}" for k in fdkw)))
         return (os.path.basename(path), call.lineno, func, name, "VIOLATION",
-                "%s is not a PROVED directory fd (a constant, or a value not from the helpers)"
-                % ", ".join("%s=%s" % (k, ast.unparse(kws[k])) for k in fdkw))
+                "{} is not a PROVED directory fd (a constant, or a value not from the helpers)".format(", ".join(f"{k}={ast.unparse(kws[k])}" for k in fdkw)))
     if name in ("os.listdir", "os.scandir") and arg0 is not None and not isinstance(arg0, ast.Constant) \
             and not isinstance(arg0, (ast.BinOp, ast.JoinedStr)) and expr_proved(sc, arg0):
         return (os.path.basename(path), call.lineno, func, name, "ROUTED",
-                "lists a PROVED directory through its fd (%s)" % ast.unparse(arg0))
+                f"lists a PROVED directory through its fd ({ast.unparse(arg0)})")
     if name == "os.open" and func == "_walk" and isinstance(arg0, ast.Constant) and arg0.value == "/":
         return (os.path.basename(path), call.lineno, func, name, "ROOT", "the walk starts at '/' (rule 2)")
     return _py_tagged(path, call, func, name, lines)
@@ -911,7 +909,7 @@ def _git_env_scrub_sh(lines):
     for no, raw in enumerate(lines, 1):
         m = _GE_SH.match(raw)
         if m and no not in inside:
-            out[no - 1] = "unset %s; unset _ge_v" % m.group(1)
+            out[no - 1] = f"unset {m.group(1)}; unset _ge_v"
             hits.append(no)
     return out, hits
 
@@ -969,8 +967,7 @@ def _git_env_scrub_sh_blockers(raw_lines, ge_lines, cmds):
         for o in ops:
             nm = o.split("=", 1)[0]
             if not _GE_NAME.match(nm) or nm == "_ge_v":
-                out.append((cm["line"], "%s -%s on a NAME (%s) that may be _ge_v at run time"
-                            % (cm["cmd"], "".join(sorted(letters & (_GE_ATTR | {"$"}))), nm[:30])))
+                out.append((cm["line"], "{} -{} on a NAME ({}) that may be _ge_v at run time".format(cm["cmd"], "".join(sorted(letters & (_GE_ATTR | {"$"}))), nm[:30])))
                 break
     return out
 
@@ -1009,8 +1006,8 @@ def _sh_read_as_bash(path):
     try:
         text = data.decode("utf-8")
     except UnicodeDecodeError as e:
-        return None, [(data[:e.start].count(b"\n") + 1, "the file is not valid UTF-8 (byte 0x%02x): outside the census's "
-                       "modelled character set (fail-closed, _sh_read_as_bash)" % data[e.start])]
+        return None, [(data[:e.start].count(b"\n") + 1, f"the file is not valid UTF-8 (byte 0x{data[e.start]:02x}): outside the census's "
+                       "modelled character set (fail-closed, _sh_read_as_bash)")]
     probs = []
     hd_end, hd_quoted, hd_open = None, False, 0
     for no, raw in enumerate(text.split("\n"), 1):
@@ -1029,8 +1026,8 @@ def _sh_read_as_bash(path):
             if _m:
                 hd_end, hd_quoted, hd_open = _m.group(2), bool(_m.group(1)), no
         if no == 1 and raw.startswith("#!") and raw not in SH_SHEBANGS:
-            probs.append((no, "line 1 is a #! line outside the closed set %s: run directly, its arguments run before "
-                              "the file's first line (fail-closed, _sh_read_as_bash)" % " / ".join(SH_SHEBANGS)))
+            probs.append((no, "line 1 is a #! line outside the closed set {}: run directly, its arguments run before "
+                              "the file's first line (fail-closed, _sh_read_as_bash)".format(" / ".join(SH_SHEBANGS))))
             continue
         com = bool(_SH_COMMENT_LINE.match(raw))
         for col, ch in enumerate(raw, 1):
@@ -1204,7 +1201,7 @@ def sh_census(path):
         if u == "/dev/null":
             return ("TAGGED", "devnull") if tag == "devnull" or True else None
         if read and re.match(r"^/proc/[A-Za-z0-9_/]+$", u) and ".." not in u:
-            return "TAGGED", "procfs: kernel-owned (%s)" % u
+            return "TAGGED", f"procfs: kernel-owned ({u})"
         if tag == "msg":
             return "VIOLATION", "tagged msg but an operation remains outside the quoted text"
         if tag == "param":
@@ -1213,19 +1210,19 @@ def sh_census(path):
             rest = [v for v in vs if (func, v) not in PARAMS and not proved_in(func, v)]
             # round 15: a proved variable in a param-tagged operand is ${V:?}-guarded like any other
             rest += [v for v in vs if (func, v) not in PARAMS and proved_in(func, v) and
-                     not re.search(r"\$\{%s:\?" % re.escape(v), u)]
+                     not re.search(rf"\$\{{{re.escape(v)}:\?", u)]
             if ps and not rest and ".." not in u and "~" not in u:
                 return "TAGGED", "param: " + "; ".join(PARAMS[(func, v)] for v in ps)
-            return "VIOLATION", "tagged param but %r is not a listed parameter of %s" % (rest or vs, func)
+            return "VIOLATION", f"tagged param but {rest or vs!r} is not a listed parameter of {func}"
         if tag is not None and tag not in SH_TAGS:
-            return "VIOLATION", "unknown safepath tag %r (closed set: %s)" % (tag, ", ".join(sorted(SH_TAGS)))
+            return "VIOLATION", "unknown safepath tag {!r} (closed set: {})".format(tag, ", ".join(sorted(SH_TAGS)))
         if word_proved(u, known_in(func)):
-            return "PRIVATE", "inside a proved directory (%s)" % ", ".join(
-                sorted(set(re.findall(r"\$\{?([A-Za-z_][A-Za-z0-9_]*)", u))))
+            return "PRIVATE", "inside a proved directory ({})".format(", ".join(
+                sorted(set(re.findall(r"\$\{?([A-Za-z_][A-Za-z0-9_]*)", u)))))
         if word_proved(u, known_in(func), guard=False):
-            return "VIOLATION", ("%s on %s: a proved variable expanded WITHOUT ${V:?} may expand EMPTY (V=\"\", local "
-                                 "V, unset V) -- \"/suffix\" or \"\" (round 15, V4R15-2)" % (kind, w[:60]))
-        return "VIOLATION", "%s on an operand that is not proved (%s)" % (kind, w[:60])
+            return "VIOLATION", (f"{kind} on {w[:60]}: a proved variable expanded WITHOUT ${{V:?}} may expand EMPTY (V=\"\", local "
+                                 "V, unset V) -- \"/suffix\" or \"\" (round 15, V4R15-2)")
+        return "VIOLATION", f"{kind} on an operand that is not proved ({w[:60]})"
 
     def add(cm, kind, verdict, why):
         rows.append((os.path.basename(path), cm["line"], cm["func"], kind, verdict, why))
@@ -1247,7 +1244,7 @@ def sh_census(path):
         en, _ea, eb = max(enc, key=lambda e: e[1])
         if not (b < uline <= eb) or func_at(extents, uline) != en:
             return False
-        pat = re.compile(r"(?<![\w$])%s(?![\w])" % re.escape(nm))
+        pat = re.compile(rf"(?<![\w$]){re.escape(nm)}(?![\w])")
         for k, raw in enumerate(scan_lines, 1):
             if pat.search(code_part(raw)) and not a <= k <= uline:
                 return False
@@ -1290,8 +1287,8 @@ def sh_census(path):
             sub = _ShLex(args[1][1:-1], cm["line"])           # a literal program: lexed and censused like any code
             sub.parse_list(0, None)
             if sub.funcs:
-                add(cm, '"$BASH" -c', "VIOLATION", "a function defined inside a -c program (%s): outside the census's "
-                    "function model (fail-closed, CON-450 round 3)" % sub.funcs[0][0][:30])
+                add(cm, '"$BASH" -c', "VIOLATION", f"a function defined inside a -c program ({sub.funcs[0][0][:30]}): outside the census's "
+                    "function model (fail-closed, CON-450 round 3)")
                 return
             for scm in sub.cmds:
                 scm["func"] = func
@@ -1303,12 +1300,12 @@ def sh_census(path):
                                          "runs (fail-closed)")
             return
         if w0 == "eval" or w0 in ("sh", "bash", "dash", "zsh", "ksh", "source", "."):
-            add(cm, w0, "VIOLATION", "%s runs text the census cannot see (fail-closed)" % w0)
+            add(cm, w0, "VIOLATION", f"{w0} runs text the census cannot see (fail-closed)")
             return
         if w0 in funcs:
             if w0 == "_fc_safe":
                 if args and args[0] in ("check", "mkdir", "mkdtemp", "write", "rmtree"):
-                    add(cm, "_fc_safe", "ROUTED", "the trusted-parent helper (%s)" % args[0])
+                    add(cm, "_fc_safe", "ROUTED", f"the trusted-parent helper ({args[0]})")
                 else:
                     add(cm, "_fc_safe", "VIOLATION", "_fc_safe with an operation outside its closed set")
                 return
@@ -1324,7 +1321,7 @@ def sh_census(path):
                 while rest and (rest[0].startswith("-") or _ASSIGN_RE.match(rest[0])):
                     if rest[0] in ("-u", "--unset", "-C", "--chdir", "-S"):
                         if rest[0] in ("-C", "--chdir", "-S"):
-                            add(cm, "env " + rest[0], "VIOLATION", "env %s: not in the census's model" % rest[0])
+                            add(cm, "env " + rest[0], "VIOLATION", f"env {rest[0]}: not in the census's model")
                             return
                         rest = rest[2:]
                     else:
@@ -1338,8 +1335,8 @@ def sh_census(path):
                                                            "(env --block-signal=INT)")
                     return
             if rest and rest[0] in funcs:                 # CON-450 round 3: command / env / exec never run a function
-                add(cm, w0 + " " + rest[0][:30], "VIOLATION", "%s %s runs the PROGRAM of that name PATH finds, not "
-                    "the function of this file (fail-closed, CON-450 round 3)" % (w0, rest[0][:30]))
+                add(cm, w0 + " " + rest[0][:30], "VIOLATION", f"{w0} {rest[0][:30]} runs the PROGRAM of that name PATH finds, not "
+                    "the function of this file (fail-closed, CON-450 round 3)")
                 return
             classify(cm, rest, depth + 1)
             return
@@ -1355,24 +1352,24 @@ def sh_census(path):
                         continue                          # refused below: a non-literal variable NAME (round 15)
                     if lit is None or not _GE_NAME.match(lit):
                         add(cm, "unset " + o[:30], "VIOLATION", "an operand of unset that is not a plain identifier "
-                            "after quote removal (%s): an expansion, brace, glob or subscript can name any variable or "
-                            "function at run time (fail-closed, CON-450 round 3)" % o[:30])
+                            f"after quote removal ({o[:30]}): an expansion, brace, glob or subscript can name any variable or "
+                            "function at run time (fail-closed, CON-450 round 3)")
                         return
                     if fn_capable and lit in SH_TRUSTED_FUNCS:
-                        add(cm, "unset " + lit, "VIOLATION", "unset of the trusted function %s: every later call "
-                            "of it would run whatever command of that name PATH finds (fail-closed)" % lit)
+                        add(cm, "unset " + lit, "VIOLATION", f"unset of the trusted function {lit}: every later call "
+                            "of it would run whatever command of that name PATH finds (fail-closed)")
                         return
                     if fn_capable and lit in funcs and not scoped_helper(lit, cm["line"]):
-                        add(cm, "unset " + lit, "VIOLATION", "unset of the function %s of this file: the census "
+                        add(cm, "unset " + lit, "VIOLATION", f"unset of the function {lit} of this file: the census "
                             "reads every call of it as the censused body, a call after the unset runs whatever "
                             "command of that name PATH finds (fail-closed, CON-450 round 3; only a helper defined "
-                            "and removed inside one function after its last use is accepted)" % lit)
+                            "and removed inside one function after its last use is accepted)")
                         return
         if w0 in NAME_BUILTINS:
             words, letters = _name_words(w0, args)
             if "$" in letters:
-                add(cm, w0 + " -$X", "VIOLATION", "an option word of %s holds an expansion: the census cannot know "
-                    "which option (or which NAME) it is (fail-closed, round 15)" % w0)
+                add(cm, w0 + " -$X", "VIOLATION", f"an option word of {w0} holds an expansion: the census cannot know "
+                    "which option (or which NAME) it is (fail-closed, round 15)")
                 return
             if w0 in ("local", "declare", "typeset") and "n" in letters and \
                     [a for a in args if (_lit(a) or "").startswith("-") and "n" in (_lit(a) or "")]:
@@ -1382,9 +1379,8 @@ def sh_census(path):
             what = {"printf": "printf -v assigns", "unset": "unset of", "wait": "wait -p assigns"}
             for ch, role in words:
                 if [1 for _c, d in ch if d]:
-                    add(cm, w0 + " $NAME", "VIOLATION", "a non-literal variable NAME (%s) in a name position of %s: "
-                        "the census cannot know which variable it changes (fail-closed, round 15)"
-                        % ("".join(c for c, _d in ch)[:30], NAME_BUILTINS[w0]))
+                    add(cm, w0 + " $NAME", "VIOLATION", "a non-literal variable NAME ({}) in a name position of {}: "
+                        "the census cannot know which variable it changes (fail-closed, round 15)".format("".join(c for c, _d in ch)[:30], NAME_BUILTINS[w0]))
                     return
                 nm = "".join(c for c, _d in ch).rstrip("+").split("[")[0]
                 if nm not in proved:
@@ -1393,14 +1389,14 @@ def sh_census(path):
                     continue                              # MODELLED: read's targets are un-proved ('<read>')
                 if role == "set":
                     add(cm, w0 if w0 not in ("printf", "wait") else w0 + (" -v" if w0 == "printf" else " -p"),
-                        "VIOLATION", "%s the PROVED variable %s outside the provenance model -- it would expand to a "
-                        "value the census never proved, or EMPTY (fail-closed, round 14/15)" % (what[w0], nm))
+                        "VIOLATION", f"{what[w0]} the PROVED variable {nm} outside the provenance model -- it would expand to a "
+                        "value the census never proved, or EMPTY (fail-closed, round 14/15)")
                     return
                 attrs = letters & set("ilucaAt")
                 if attrs:
-                    add(cm, w0 + " -" + "".join(sorted(attrs)), "VIOLATION", "an attribute (-%s) on the PROVED variable "
-                        "%s changes every later value given to it (-i arithmetic, -l/-u/-c case, -a/-A array): "
-                        "outside the provenance model (fail-closed, round 15)" % ("".join(sorted(attrs)), nm))
+                    add(cm, w0 + " -" + "".join(sorted(attrs)), "VIOLATION", "an attribute (-{}) on the PROVED variable "
+                        "{} changes every later value given to it (-i arithmetic, -l/-u/-c case, -a/-A array): "
+                        "outside the provenance model (fail-closed, round 15)".format("".join(sorted(attrs)), nm))
                     return
         if w0 in SH_NOOP:
             if w0 == "trap" or (w0 == "command" and args[:1] != ["-v"]):
@@ -1522,8 +1518,8 @@ def sh_census(path):
                     sub = _ShLex(act[1:-1] if act[:1] in "'\"" else act, cm["line"])
                     sub.parse_list(0, None)
                     if sub.funcs:
-                        add(cm, "trap", "VIOLATION", "a function defined inside a trap action (%s): outside the "
-                            "census's function model (fail-closed, CON-450 round 3)" % sub.funcs[0][0][:30])
+                        add(cm, "trap", "VIOLATION", f"a function defined inside a trap action ({sub.funcs[0][0][:30]}): outside the "
+                            "census's function model (fail-closed, CON-450 round 3)")
                     for scm in sub.cmds:
                         scm["func"] = cm["func"]
                         if scm["cmd"]:
@@ -1531,7 +1527,7 @@ def sh_census(path):
         for op, tgt, _ln in cm["redirs"]:
             if op in ("<<", "<<-", "<<<"):
                 continue
-            if op in (">&", "<&") or op.endswith(">&") or op.endswith("<&"):
+            if op in (">&", "<&") or op.endswith((">&", "<&")):
                 if re.match(r"^-?[0-9]*-?$", _unq(tgt)):
                     continue                              # an fd (2>&1, >&2, <&-)
             if tgt.startswith("&") or _unq(tgt) == "/dev/null":
@@ -1631,8 +1627,7 @@ def sh_assign_scan(path, lines, proved, extents):
         if (no, kind) not in seen:
             seen.add((no, kind))
             rows.append((name, no, func_at(extents, no), kind, "VIOLATION", why))
-    pats = {v: re.compile(r"(?<![\w$])%s\s*(?:\[[^\]]*\])?\s*%s|(?:\+\+|--)\s*%s(?!\w)"
-                          % (re.escape(v), _ARITH_OPS, re.escape(v))) for v in set(proved) | {"BASH"}}
+    pats = {v: re.compile(rf"(?<![\w$]){re.escape(v)}\s*(?:\[[^\]]*\])?\s*{_ARITH_OPS}|(?:\+\+|--)\s*{re.escape(v)}(?!\w)") for v in set(proved) | {"BASH"}}
     for no, t in _sh_text_lines(lines):
         # CON-011: BASH is the interpreter identity the re-exec trusts (SH_EXEMPT): any script-side change of it is refused
         for m in re.finditer(r"\$\{BASH(?:\[[^\]]*\])?:?=", t):       # ${BASH=..} / ${BASH:=..}
@@ -1642,20 +1637,20 @@ def sh_assign_scan(path, lines, proved, extents):
                 "identity the re-exec `\"$BASH\"` is exempted on (fail-closed, CON-011)")
         for m in re.finditer(r"\$\{(!?)([A-Za-z_][A-Za-z0-9_]*)(\[[^\]]*\])?:?=", t):
             if m.group(1):
-                add(no, "${!R:=}", "an INDIRECT default assignment ${!%s=...}: it assigns whatever variable %s names "
-                    "-- the census cannot know which (fail-closed, round 15)" % (m.group(2), m.group(2)))
+                add(no, "${!R:=}", f"an INDIRECT default assignment ${{!{m.group(2)}=...}}: it assigns whatever variable {m.group(2)} names "
+                    "-- the census cannot know which (fail-closed, round 15)")
             elif m.group(2) in proved:
-                add(no, "${V:=}", "a default assignment ${%s:=...} of the PROVED variable %s outside the provenance "
-                    "model (fail-closed, round 15)" % (m.group(2), m.group(2)))
+                add(no, "${V:=}", f"a default assignment ${{{m.group(2)}:=...}} of the PROVED variable {m.group(2)} outside the provenance "
+                    "model (fail-closed, round 15)")
         spans = _arith_spans(t)
         for v, pat in pats.items():
             if [sp for sp in spans if pat.search(sp)]:
-                add(no, "arith " + v, "an ARITHMETIC assignment to the PROVED variable %s (( ), $(( )), [[ ]], a "
-                    "subscript or an offset): outside the provenance model (fail-closed, round 15)" % v)
+                add(no, "arith " + v, f"an ARITHMETIC assignment to the PROVED variable {v} (( ), $(( )), [[ ]], a "
+                    "subscript or an offset): outside the provenance model (fail-closed, round 15)")
         for m in re.finditer(r"\{([A-Za-z_][A-Za-z0-9_]*)\}\s*(?:[<>]|&>)", t):
             if m.group(1) in proved:
-                add(no, "{V}>", "a {%s}> redirection stores an fd NUMBER in the PROVED variable %s (fail-closed, "
-                    "round 15)" % (m.group(1), m.group(1)))
+                add(no, "{V}>", f"a {{{m.group(1)}}}> redirection stores an fd NUMBER in the PROVED variable {m.group(1)} (fail-closed, "
+                    "round 15)")
     return rows
 
 
@@ -1664,30 +1659,30 @@ def _heredoc_py_bad(body):
     try:
         tree = ast.parse(body)
     except SyntaxError as e:
-        return "does not parse (%s)" % e
+        return f"does not parse ({e})"
     for n in ast.walk(tree):
         if isinstance(n, ast.Import):
             for al in n.names:
                 if al.name not in HEREDOC_PY_IMPORTS or al.asname:
-                    return "imports %s" % al.name
+                    return f"imports {al.name}"
         elif isinstance(n, ast.ImportFrom):
             return "a from-import"
         elif isinstance(n, ast.Name) and n.id in PY_DYNAMIC | {"os", "shutil", "subprocess"}:
-            return "uses %s" % n.id
+            return f"uses {n.id}"
         elif isinstance(n, ast.Call):
             f = n.func
             if isinstance(f, ast.Name) and f.id == "open":
                 mode = n.args[1] if len(n.args) > 1 else next((k.value for k in n.keywords if k.arg == "mode"), None)
                 if mode is not None and not (isinstance(mode, ast.Constant) and mode.value in ("r", "rb", "rt")):
-                    return "open() with mode %s" % ast.unparse(mode)
+                    return f"open() with mode {ast.unparse(mode)}"
             if isinstance(f, ast.Attribute) and isinstance(f.value, ast.Name) and f.value.id == "sqlite3":
                 a0 = ast.unparse(n.args[0]) if n.args else ""
                 uri = any(k.arg == "uri" and isinstance(k.value, ast.Constant) and k.value.value is True
                           for k in n.keywords)
                 if f.attr != "connect" or "mode=ro" not in a0 or not uri:
-                    return "sqlite3.%s not read-only (%s)" % (f.attr, a0[:40])
+                    return f"sqlite3.{f.attr} not read-only ({a0[:40]})"
             if isinstance(f, ast.Attribute) and f.attr in METHOD_OPS:
-                return "calls .%s()" % f.attr
+                return f"calls .{f.attr}()"
     return ""
 
 
@@ -2283,7 +2278,7 @@ def self_test(sup, br):
                 nocall = line.startswith("!")
                 line = line.lstrip("!")
                 body = (line + "\n") if module else \
-                    "def _needle(p, fd, x, m):\n    %s\n\n\n%s\n" % (line, "" if nocall else "_needle(None, None, None, None)")
+                    "def _needle(p, fd, x, m):\n    {}\n\n\n{}\n".format(line, "" if nocall else "_needle(None, None, None, None)")
                 path = os.path.join(d, "sup.py")
                 open(path, "w").write(src_py + "\n" + body + (imp + "\n" if imp else ""))
                 first = src_py.count("\n") + 2
@@ -2292,7 +2287,7 @@ def self_test(sup, br):
                 if imp:                               # the import's own row is expected too (not "elsewhere")
                     rows = [r for r in rows if not (r[4] == "VIOLATION" and r[3].startswith(("import", "from")))]
             else:
-                body = '_needle() {\n  local u="$1"\n  %s\n}\n' % text
+                body = f'_needle() {{\n  local u="$1"\n  {text}\n}}\n'
                 path = os.path.join(d, "br.sh")
                 open(path, "w", encoding="utf-8", newline="").write(src_sh + "\n" + body)
                 first = src_sh.count("\n") + 2
@@ -2346,7 +2341,7 @@ def main(argv):
         rows = py_census(sup)
         srows, proved = sh_census(br)
     except (OSError, SyntaxError) as e:
-        sys.stderr.write("check_safepath_census: cannot read the files under test: %s\n" % e)
+        sys.stderr.write(f"check_safepath_census: cannot read the files under test: {e}\n")
         return 2
     rows = sorted(rows, key=lambda r: r[1]) + sorted(srows, key=lambda r: r[1])
     bad = [r for r in rows if r[4] == "VIOLATION"]

@@ -33,7 +33,7 @@ def layout_rels(lib=_LIB):
                     return tuple(m.group(1).split())
     except OSError:
         pass
-    print("consumers/_layout.py: cannot read CONSTITUTION_LAYOUT_RELS from %s" % lib, file=sys.stderr)
+    print(f"consumers/_layout.py: cannot read CONSTITUTION_LAYOUT_RELS from {lib}", file=sys.stderr)
     sys.exit(2)
 
 
@@ -49,7 +49,7 @@ def git_scrub_vars(lib=_LIB):
                     return tuple(m.group(1).split())
     except OSError:
         pass
-    print("consumers/_layout.py: cannot read CL_GIT_SCRUB_VARS from %s" % lib, file=sys.stderr)
+    print(f"consumers/_layout.py: cannot read CL_GIT_SCRUB_VARS from {lib}", file=sys.stderr)
     sys.exit(2)
 
 
@@ -63,8 +63,8 @@ def scrub_git_env(notice=True):
     for v in dropped:
         del os.environ[v]
     if dropped and notice:
-        print("[constitution] NOTICE: ignoring the ambient git environment (%s): "
-              "the repository is discovered from the path, never from these variables." % " ".join(dropped),
+        print("[constitution] NOTICE: ignoring the ambient git environment ({}): "
+              "the repository is discovered from the path, never from these variables.".format(" ".join(dropped)),
               file=sys.stderr)
     return dropped
 

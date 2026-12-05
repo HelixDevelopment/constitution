@@ -64,7 +64,7 @@ class _P:
             raise YamlError("NUL byte in document")
         bad = _BAD_TEXT_RE.search(text)
         if bad:
-            raise YamlError("control or line-separator character U+%04X is not allowed" % ord(bad.group(0)))
+            raise YamlError(f"control or line-separator character U+{ord(bad.group(0)):04X} is not allowed")
         if re.search(r"\r(?!\n)", text):  # RULE:Y-lone-cr (PyYAML reads a lone CR as a line break; this parser would not)
             raise YamlError("a carriage return that is not followed by a line feed is not allowed")
         if len(text.encode("utf-8", "surrogatepass")) > max_bytes:
@@ -82,7 +82,7 @@ class _P:
             content = _strip_comment(stripped, n)
             if content == "":
                 continue
-            if content in ("---", "...") or content.startswith("--- ") or content.startswith("%"):
+            if content in ("---", "...") or content.startswith(("--- ", "%")):
                 raise YamlError("line %d: document markers and directives are not supported" % n)
             self.lines.append((len(line) - len(stripped), content, n))
         self.i = 0
@@ -380,7 +380,7 @@ def _sc(v):
         if _BAD_TEXT_RE.search(v) or "\x00" in v:
             raise YamlError("cannot dump a string with control or line-separator characters")
         return _q(v)
-    raise YamlError("cannot dump %r" % type(v).__name__)
+    raise YamlError(f"cannot dump {type(v).__name__!r}")
 
 
 def _dump(v, ind, out):
@@ -388,20 +388,17 @@ def _dump(v, ind, out):
     if isinstance(v, dict):
         for k in sorted(v):
             if not KEY_RE.match(k) or YAML11_RE.fullmatch(k):
-                raise YamlError("cannot dump key %r" % k)
+                raise YamlError(f"cannot dump key {k!r}")
             x = v[k]
-            if isinstance(x, dict) and x:
-                out.append("%s%s:" % (pad, k))
-                _dump(x, ind + 1, out)
-            elif isinstance(x, list) and x:
-                out.append("%s%s:" % (pad, k))
+            if isinstance(x, dict) and x or isinstance(x, list) and x:
+                out.append(f"{pad}{k}:")
                 _dump(x, ind + 1, out)
             elif isinstance(x, dict):
-                out.append("%s%s: {}" % (pad, k))
+                out.append(f"{pad}{k}: {{}}")
             elif isinstance(x, list):
-                out.append("%s%s: []" % (pad, k))
+                out.append(f"{pad}{k}: []")
             else:
-                out.append("%s%s: %s" % (pad, k, _sc(x)))
+                out.append(f"{pad}{k}: {_sc(x)}")
     elif isinstance(v, list):
         for x in v:
             if isinstance(x, dict) and x:

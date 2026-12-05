@@ -213,7 +213,7 @@ _TRAILING_LETTER_SUFFIX_RE = re.compile(r"^\.([A-Za-z])(?![A-Za-z0-9])")
 _SECTION_SIGN_RE = re.compile(r"§ ?$")
 # R3-06: a two-segment id followed by "row"/"rows" is another document's table row ("Forlinx
 # source inventory §2.1 rows K/L"), never a constitution section: the constitution has no rows.
-_TABLE_ROW_AFTER_RE = re.compile(r"^[ \t]+rows?\b", re.I)
+_TABLE_ROW_AFTER_RE = re.compile(r"^[ \t]+rows?\b", re.IGNORECASE)
 # `- id: 'X'` / `- id: X` at zero indentation under the top-level `anchors:` key.
 _ID_LINE_RE = re.compile(r"^- id: *'?([^']+)'?$")
 _AS_OF_RE = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}")
@@ -227,7 +227,7 @@ def _site(code, message):
     test enumerates every `_site("E_...", ...)` call in this file with an AST walk and requires each
     code to be OBSERVED in a behaviour fixture; see the module docstring for what that does and does
     not cover. Never call this with a computed code."""
-    return "[%s] %s" % (code, message)
+    return f"[{code}] {message}"
 
 
 class _Tally:
@@ -307,15 +307,14 @@ def load_live_anchor_ids(anchor_index_path):
         with open(anchor_index_path, encoding="utf-8") as fh:
             lines = fh.read().split("\n")
     except (OSError, UnicodeDecodeError, ValueError) as exc:
-        return None, _site("E_INDEX_READ", "cannot read --anchor-index %s: %s" % (anchor_index_path, exc))
+        return None, _site("E_INDEX_READ", f"cannot read --anchor-index {anchor_index_path}: {exc}")
     ids = set()
     for line in lines:
         m = _ID_LINE_RE.match(line.rstrip("\r"))
         if m:
             ids.add(m.group(1))
     if not ids:
-        return None, _site("E_INDEX_EMPTY", "--anchor-index %s has zero parseable `- id:` entries (unparseable)"
-                           % anchor_index_path)
+        return None, _site("E_INDEX_EMPTY", f"--anchor-index {anchor_index_path} has zero parseable `- id:` entries (unparseable)")
     return frozenset(ids), None
 
 
@@ -337,29 +336,29 @@ def _self_check(live_ids):
     if decoy in live_ids:
         return "self-check: could not choose a fabricated decoy absent from the live anchor set"
     probes = [
-        ("present needle", "control needle citing %s here" % present, [present]),
-        ("fabricated decoy", "decoy %s here" % decoy, []),
+        ("present needle", f"control needle citing {present} here", [present]),
+        ("fabricated decoy", f"decoy {decoy} here", []),
     ]
     # Digit-boundary probes: each widens a live id so that a TRUNCATING tokenizer would recover
     # exactly that live id, while the correct tokenizer rejects the whole run.
     lead2 = [i for i in three if len(i.split(".")[0]) == 2]
     if lead2:
-        probes.append(("widened leading segment", "decoy 1%s here" % lead2[0], []))
+        probes.append(("widened leading segment", f"decoy 1{lead2[0]} here", []))
     last3 = [i for i in three if len(i.split(".")[2]) == 3]
     if last3:
-        probes.append(("widened last segment", "decoy %s0 here" % last3[0], []))
-    four = "%s.7" % present
+        probes.append(("widened last segment", f"decoy {last3[0]}0 here", []))
+    four = f"{present}.7"
     if four not in live_ids:
-        probes.append(("embedded in a longer run", "decoy %s here" % four, []))
+        probes.append(("embedded in a longer run", f"decoy {four} here", []))
     two = sorted(i for i in live_ids if _TWO_SEG_SHAPE_RE.match(i))
     if two:
-        probes.append(("two-segment with section sign", "per §%s here" % two[0], [two[0]]))
-        probes.append(("two-segment with section sign and one space", "per § %s here" % two[0], [two[0]]))
-        probes.append(("two-segment without section sign", "layout %s here" % two[0], []))
+        probes.append(("two-segment with section sign", f"per §{two[0]} here", [two[0]]))
+        probes.append(("two-segment with section sign and one space", f"per § {two[0]} here", [two[0]]))
+        probes.append(("two-segment without section sign", f"layout {two[0]} here", []))
     for label, haystack, expected in probes:
         got = _anchors_in(haystack, live_ids)
         if got != expected:
-            return "self-check FAILED (%s): %r gave %r, expected %r" % (label, haystack, got, expected)
+            return f"self-check FAILED ({label}): {haystack!r} gave {got!r}, expected {expected!r}"
     return None
 
 
@@ -427,7 +426,7 @@ def constitution_headings(path):
             raw = fh.read()
         text = raw.decode("utf-8")
     except (OSError, UnicodeDecodeError, ValueError) as exc:
-        return None, None, "%s: %s" % (path, exc)
+        return None, None, f"{path}: {exc}"
     ids = set()
     for line in text.split("\n"):
         m = _CONSTITUTION_HEADING_RE.match(line)
@@ -456,7 +455,7 @@ def check_index(live_ids, constitution_path, index_sha256):
                                  "generated_from.source, so it cannot be checked against Constitution.md")]
     heads, sha, err = constitution_headings(constitution_path)
     if err:
-        return res, None, [_site("E_INDEX_CONSTITUTION_READ", "anchor-index: cannot read Constitution.md %s" % err)]
+        return res, None, [_site("E_INDEX_CONSTITUTION_READ", f"anchor-index: cannot read Constitution.md {err}")]
     res["headings"] = len(heads)
     res["constitution_sha256"] = sha
     # Control needle: the extractor must see headings, and at least one of them must be an index
@@ -477,11 +476,11 @@ def check_index(live_ids, constitution_path, index_sha256):
     if not index_sha256:
         errors.append(_site("E_INDEX_NO_SHA",
                             "anchor-index: the index records no generated_from.source_sha256, so its "
-                            "freshness against %s cannot be proven" % constitution_path))
+                            f"freshness against {constitution_path} cannot be proven"))
     elif index_sha256 != sha:
         errors.append(_site("E_INDEX_SHA_MISMATCH",
-                            "anchor-index: stale -- generated_from.source_sha256 %s differs from the sha256 "
-                            "%s of %s; regenerate the index" % (index_sha256, sha, constitution_path)))
+                            f"anchor-index: stale -- generated_from.source_sha256 {index_sha256} differs from the sha256 "
+                            f"{sha} of {constitution_path}; regenerate the index"))
     if errors:
         res["status"] = "stale" if (missing or index_sha256) else "error"
         return res, heads, errors
@@ -496,7 +495,7 @@ def _read_text_strict(path):
         with open(path, encoding="utf-8", errors="strict") as fh:
             return fh.read(), None
     except (OSError, UnicodeDecodeError, ValueError) as exc:
-        return None, "%s: %s" % (path, exc)
+        return None, f"{path}: {exc}"
 
 
 # Separator BYTES git's `%x00`/`%x1e`/`%x03` placeholders emit. The format ARGUMENT sent to git
@@ -512,7 +511,7 @@ def _item_family_re(item_id):
     if not m:
         return None, None
     prefix = m.group(1)
-    return prefix, re.compile(r"\b%s-[0-9]+\b" % re.escape(prefix), re.I)
+    return prefix, re.compile(rf"\b{re.escape(prefix)}-[0-9]+\b", re.IGNORECASE)
 
 
 # A conventional-commit subject's scope: `docs(ATM-277/§11.4.149 - ...): ...` -> the parenthesised part.
@@ -523,18 +522,18 @@ def scan_commits(repo, item_id, live_ids, stats, as_of=None, tally=None):
     """See the module docstring's `commit` entry. Returns a list of citation tuples; raises
     SourceError (with the citations of every COMPLETE record already read) if git fails.
     `item_id` is the already-normalised (upper-case) key."""
-    item_re = re.compile(r"\b%s\b" % re.escape(item_id), re.I)
+    item_re = re.compile(rf"\b{re.escape(item_id)}\b", re.IGNORECASE)
     item_key = item_id.upper()
     prefix, family_re = _item_family_re(item_id)
     stats["family"] = prefix
-    args = ["log", "--grep=%s" % item_id, "--fixed-strings", "-i"]
+    args = ["log", f"--grep={item_id}", "--fixed-strings", "-i"]
     if as_of:
-        args.append("--until=%sT23:59:59" % as_of)
-    args.append("--format=%s" % _COMMIT_FORMAT)
+        args.append(f"--until={as_of}T23:59:59")
+    args.append(f"--format={_COMMIT_FORMAT}")
     result = _run_git(repo, args)
     failed = None
     if not isinstance(result, subprocess.CompletedProcess):
-        failed, stdout = _site("E_GIT_RUN", "git log could not run: %s" % result), ""
+        failed, stdout = _site("E_GIT_RUN", f"git log could not run: {result}"), ""
     else:
         stdout = result.stdout
         if result.returncode != 0:
@@ -621,20 +620,20 @@ def scan_diary(repo, item_id, live_ids, tally=None):
     try:
         names = sorted(os.listdir(issues))
     except OSError as exc:
-        raise SourceError(_site("E_DIARY_LIST", "cannot list %s: %s" % (issues, exc)))
+        raise SourceError(_site("E_DIARY_LIST", f"cannot list {issues}: {exc}"))
     matches = [n for n in names if n.upper() == item_id]
     if not matches:
         return []
     if len(matches) > 1:
         raise SourceError(_site("E_DIARY_AMBIGUOUS",
-                                "ambiguous diary directories differing only in case: %s" % ", ".join(matches)))
+                                "ambiguous diary directories differing only in case: {}".format(", ".join(matches))))
     diary_path = os.path.join(issues, matches[0], "Reopens.md")
     if not os.path.lexists(diary_path):
         return []
     text, err = _read_text_strict(diary_path)  # diary
     if err:
-        raise SourceError(_site("E_DIARY_READ", "cannot read diary %s" % err))
-    evidence = "docs/issues/%s/Reopens.md" % matches[0]
+        raise SourceError(_site("E_DIARY_READ", f"cannot read diary {err}"))
+    evidence = f"docs/issues/{matches[0]}/Reopens.md"
     return [(a, "diary", evidence) for a in _anchors_in(text, live_ids, tally)]
 
 
@@ -666,18 +665,18 @@ def _review_record_paths(review_records_dir, bad):
         for d in dirnames:
             if os.path.islink(os.path.join(dirpath, d)):
                 bad.append(_site("E_REVIEW_SYMLINK_DIR",
-                                 "%s: symlinked directory, not followed (as in cycle_report.py) -- its "
-                                 "records would be unread" % os.path.join(dirpath, d)))
+                                 f"{os.path.join(dirpath, d)}: symlinked directory, not followed (as in cycle_report.py) -- its "
+                                 "records would be unread"))
         for fn in sorted(filenames):
             path = os.path.join(dirpath, fn)
             if fn.endswith(".json"):
                 paths.append(path)
             elif fn.lower().endswith(".json"):
                 bad.append(_site("E_REVIEW_CASE_EXT",
-                                 "%s: case-variant .json extension -- neither this tool nor cycle_report.py "
-                                 "reads it as a record; rename it" % path))
+                                 f"{path}: case-variant .json extension -- neither this tool nor cycle_report.py "
+                                 "reads it as a record; rename it"))
     for exc in walk_errors:
-        bad.append(_site("E_REVIEW_WALK", "cannot list %s: %s" % (getattr(exc, "filename", "?"), exc)))
+        bad.append(_site("E_REVIEW_WALK", "cannot list {}: {}".format(getattr(exc, "filename", "?"), exc)))
     return paths
 
 
@@ -688,21 +687,21 @@ def scan_review(item_id, live_ids, review_records_dir, stats, tally=None):
     if not review_records_dir:
         return None
     if not os.path.isdir(review_records_dir):
-        raise SourceError(_site("E_REVIEW_NOT_DIR", "--review-records %r is not a directory" % review_records_dir))
+        raise SourceError(_site("E_REVIEW_NOT_DIR", f"--review-records {review_records_dir!r} is not a directory"))
     citations = []
     bad = []
     for path in _review_record_paths(review_records_dir, bad):
         text, err = _read_text_strict(path)
         if err:
-            bad.append(_site("E_REVIEW_READ", "cannot read review record %s" % err))
+            bad.append(_site("E_REVIEW_READ", f"cannot read review record {err}"))
             continue
         try:
             doc = json.loads(text)
         except ValueError as exc:
-            bad.append(_site("E_REVIEW_JSON", "%s: not valid JSON (%s)" % (path, exc)))
+            bad.append(_site("E_REVIEW_JSON", f"{path}: not valid JSON ({exc})"))
             continue
         if not isinstance(doc, dict):
-            bad.append(_site("E_REVIEW_NOT_OBJECT", "%s: not a JSON object" % path))
+            bad.append(_site("E_REVIEW_NOT_OBJECT", f"{path}: not a JSON object"))
             continue
         if doc.get("schema") != _REVIEW_SCHEMA:
             stats["foreign_schema"] += 1
@@ -746,9 +745,9 @@ def scan_closure_fixed_md(repo, item_id, live_ids, tally=None):
         return []
     text, err = _read_text_strict(path)
     if err:
-        raise SourceError(_site("E_FIXED_READ", "cannot read %s" % err))
-    bracket_re = re.compile(r"\[%s\]" % re.escape(item_id), re.I)
-    bare_re = re.compile(r"^#{2,3}\s+%s\b" % re.escape(item_id), re.I)
+        raise SourceError(_site("E_FIXED_READ", f"cannot read {err}"))
+    bracket_re = re.compile(rf"\[{re.escape(item_id)}\]", re.IGNORECASE)
+    bare_re = re.compile(rf"^#{{2,3}}\s+{re.escape(item_id)}\b", re.IGNORECASE)
     sections = []
     section = None
     own_level = None
@@ -766,7 +765,7 @@ def scan_closure_fixed_md(repo, item_id, live_ids, tally=None):
             section, own_level = [line], level
     if section is not None:
         sections.append(section)
-    evidence = "docs/Fixed.md#%s" % item_id
+    evidence = f"docs/Fixed.md#{item_id}"
     text = "\n".join("\n".join(s) for s in sections)
     return [(a, "closure", evidence) for a in _anchors_in(text, live_ids, tally)]  # closure/Fixed.md
 
@@ -784,20 +783,20 @@ def scan_closure_db(repo, item_id, live_ids, tally=None):
     if not os.path.lexists(db_path):
         return []
     try:
-        uri = "file:%s?mode=ro" % urllib.parse.quote(os.path.abspath(db_path))
+        uri = f"file:{urllib.parse.quote(os.path.abspath(db_path))}?mode=ro"
         conn = sqlite3.connect(uri, uri=True, timeout=5)
     except sqlite3.Error as exc:
-        raise SourceError(_site("E_DB_OPEN", "closure DB: cannot open %s: %s" % (db_path, exc)))
+        raise SourceError(_site("E_DB_OPEN", f"closure DB: cannot open {db_path}: {exc}"))
     try:
         try:
             rows = conn.execute(
                 "SELECT current_location, description, closure_criteria, body_md, forensic_anchor "
                 "FROM items WHERE upper(atm_id) = ?", (item_id,)).fetchall()
         except sqlite3.Error as exc:
-            raise SourceError(_site("E_DB_QUERY", "closure DB: query failed against %s: %s" % (db_path, exc)))
+            raise SourceError(_site("E_DB_QUERY", f"closure DB: query failed against {db_path}: {exc}"))
     finally:
         conn.close()
-    evidence = "docs/workable_items.db#%s" % item_id
+    evidence = f"docs/workable_items.db#{item_id}"
     citations = []
     for current_location, description, closure_criteria, body_md, forensic_anchor in rows:
         loc = (current_location or "").strip().lower()
@@ -831,7 +830,7 @@ def collect(item_id, repo, live_ids, sources, as_of=None, review_records_dir=Non
         except SourceError as exc:
             citations.extend(exc.partial)
             status[name] = "error"
-            errors.append("%s: %s" % (name, exc))
+            errors.append(f"{name}: {exc}")
             return
         if got is None:
             status[name] = "not_supplied"
@@ -921,47 +920,46 @@ def _main_impl(argv):
         return 2 if se.code else 0
 
     if not _valid_item_id(a.item_id):
-        print("anchor_citations: --item-id must be non-empty with no whitespace, got %r" % a.item_id,
+        print(f"anchor_citations: --item-id must be non-empty with no whitespace, got {a.item_id!r}",
               file=sys.stderr)
         return 2
 
     sources, bad_sources = _parse_sources(a.sources)
     if bad_sources or not sources:
-        print("anchor_citations: --sources contains unknown class(es) %s (valid: %s)"
-              % (bad_sources, ",".join(SOURCE_CLASSES)), file=sys.stderr)
+        print("anchor_citations: --sources contains unknown class(es) {} (valid: {})".format(bad_sources, ",".join(SOURCE_CLASSES)), file=sys.stderr)
         return 2
 
     as_of = None
     if a.as_of is not None:
         if not _AS_OF_RE.fullmatch(a.as_of):
-            print("anchor_citations: --as-of must be YYYY-MM-DD, got %r" % a.as_of, file=sys.stderr)
+            print(f"anchor_citations: --as-of must be YYYY-MM-DD, got {a.as_of!r}", file=sys.stderr)
             return 2
         try:
             datetime.date.fromisoformat(a.as_of)
         except ValueError:
-            print("anchor_citations: --as-of is not a real calendar date: %r" % a.as_of, file=sys.stderr)
+            print(f"anchor_citations: --as-of is not a real calendar date: {a.as_of!r}", file=sys.stderr)
             return 2
         as_of = a.as_of
 
     if not validate_repo(a.repo):
-        print("anchor_citations: BLIND -- %s" % _site("E_REPO_NOT_GIT", "--repo %r is not a readable git "
-                                                      "working tree" % a.repo), file=sys.stderr)
+        print("anchor_citations: BLIND -- {}".format(_site("E_REPO_NOT_GIT", f"--repo {a.repo!r} is not a readable git "
+                                                      "working tree")), file=sys.stderr)
         return 4
 
     repo_top = repo_toplevel(a.repo)
     if repo_top is None:
-        print("anchor_citations: BLIND -- %s" % _site("E_REPO_TOPLEVEL", "cannot resolve the work-tree top "
-                                                      "of --repo %r" % a.repo), file=sys.stderr)
+        print("anchor_citations: BLIND -- {}".format(_site("E_REPO_TOPLEVEL", "cannot resolve the work-tree top "
+                                                      f"of --repo {a.repo!r}")), file=sys.stderr)
         return 4
 
     live_ids, err = load_live_anchor_ids(a.anchor_index)
     if err:
-        print("anchor_citations: BLIND -- %s" % err, file=sys.stderr)
+        print(f"anchor_citations: BLIND -- {err}", file=sys.stderr)
         return 4
 
     self_check_err = _self_check(live_ids)
     if self_check_err:
-        print("anchor_citations: %s" % self_check_err, file=sys.stderr)
+        print(f"anchor_citations: {self_check_err}", file=sys.stderr)
         return 3
 
     generated_from = index_generated_from(a.anchor_index)
@@ -989,8 +987,7 @@ def _main_impl(argv):
         canon1 = _canon_body_bytes(body)
         canon2 = _canon_body_bytes(body2)
         if canon1 != canon2:
-            print("anchor_citations: nondeterministic across two in-process runs for --item-id %s"
-                  % a.item_id, file=sys.stderr)
+            print(f"anchor_citations: nondeterministic across two in-process runs for --item-id {a.item_id}", file=sys.stderr)
             diff = list(difflib.unified_diff(
                 canon1.decode("utf-8", "replace").splitlines(),
                 canon2.decode("utf-8", "replace").splitlines(),
@@ -1001,7 +998,7 @@ def _main_impl(argv):
             return 1
 
     for e in source_errors:
-        print("anchor_citations: BLIND -- %s" % e, file=sys.stderr)
+        print(f"anchor_citations: BLIND -- {e}", file=sys.stderr)
     rc = _emit(body, run_meta, a.out, code=4 if source_errors else 0)
     return rc
 
@@ -1013,8 +1010,7 @@ def main(argv):
     try:
         return _main_impl(argv)
     except Exception as exc:  # noqa: BLE001  (deliberate catch-all, see docstring)
-        print("anchor_citations: BLIND -- %s" % _site("E_INTERNAL", "internal error: %s: %s"
-                                                      % (type(exc).__name__, exc)), file=sys.stderr)
+        print("anchor_citations: BLIND -- {}".format(_site("E_INTERNAL", f"internal error: {type(exc).__name__}: {exc}")), file=sys.stderr)
         return 4
 
 

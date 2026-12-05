@@ -177,7 +177,7 @@ def _commit_dates(repo_root, path, as_of):
     genuine, honest empty result)."""
     result = _run_git(repo_root, ["log", "--follow", "--date=short", "--format=%cd", "--", path])
     if result is None:
-        return "blind", "git log invocation failed for %s" % path
+        return "blind", f"git log invocation failed for {path}"
     if result.returncode != 0:
         return "blind", "git log exited %d for %s: %s" % (result.returncode, path, result.stderr.strip())
     all_dates = [ln for ln in result.stdout.splitlines() if ln]
@@ -195,7 +195,7 @@ def _self_check():
         with tempfile.TemporaryDirectory(prefix="churn_rank_selfcheck_") as tmp:
             r = subprocess.run(["git", "init", "-q", "."], cwd=tmp, capture_output=True, text=True)
             if r.returncode != 0:
-                return "self-check: git init failed: %s" % r.stderr.strip()
+                return f"self-check: git init failed: {r.stderr.strip()}"
             for key, val in (("user.name", "Churn Rank Selfcheck"),
                               ("user.email", "selfcheck@churn_rank.invalid"),
                               ("commit.gpgsign", "false")):
@@ -209,18 +209,18 @@ def _self_check():
             r = subprocess.run(["git", "commit", "-q", "-m", "self-check: present needle"], cwd=tmp,
                                 env=env, capture_output=True, text=True)
             if r.returncode != 0:
-                return "self-check: git commit failed: %s" % r.stderr.strip()
+                return f"self-check: git commit failed: {r.stderr.strip()}"
             kind, dates = _commit_dates(tmp, present_name, "2099-12-31")
             if kind != "ok" or len(dates) != 1:
-                return ("self-check FAILED: known-present needle %r expected exactly 1 commit, "
-                         "got kind=%s dates=%s" % (present_name, kind, dates))
+                return (f"self-check FAILED: known-present needle {present_name!r} expected exactly 1 commit, "
+                         f"got kind={kind} dates={dates}")
             fabricated_name = "ABSENT_FABRICATED_needle_9f2c1a.txt"
             kind2, dates2 = _commit_dates(tmp, fabricated_name, "2099-12-31")
             if kind2 != "ok" or dates2:
-                return ("self-check FAILED: fabricated decoy %r resolved to kind=%s dates=%s "
-                         "(must be kind=ok, empty)" % (fabricated_name, kind2, dates2))
+                return (f"self-check FAILED: fabricated decoy {fabricated_name!r} resolved to kind={kind2} dates={dates2} "
+                         "(must be kind=ok, empty)")
     except OSError as exc:
-        return "self-check: git unavailable or unusable on this host: %s" % exc
+        return f"self-check: git unavailable or unusable on this host: {exc}"
     return None
 
 
@@ -229,7 +229,7 @@ def _load_json(path, label):
         with open(path, encoding="utf-8") as fh:
             return json.load(fh), None
     except (OSError, ValueError) as exc:
-        return None, "cannot read %s %s: %s" % (label, path, exc)
+        return None, f"cannot read {label} {path}: {exc}"
 
 
 def _validate_components(doc):
@@ -241,11 +241,11 @@ def _validate_components(doc):
         if not isinstance(c, dict) or not isinstance(c.get("id"), str) or not c["id"]:
             return None, "components[%d] must be an object with a non-empty string 'id'" % i
         if c["id"] in seen_ids:
-            return None, "duplicate component id %r" % c["id"]
+            return None, "duplicate component id {!r}".format(c["id"])
         seen_ids.add(c["id"])
         paths = c.get("paths")
         if not isinstance(paths, list) or not paths:
-            return None, "component %r must have a non-empty 'paths' array" % c["id"]
+            return None, "component {!r} must have a non-empty 'paths' array".format(c["id"])
         clean_paths = []
         for j, p in enumerate(paths):
             if (not isinstance(p, dict) or not isinstance(p.get("repo"), str) or not p["repo"]
@@ -275,11 +275,10 @@ def compute_body(comps, repo_roots, as_of):
             root = repo_roots[alias]
             kind, payload = _commit_dates(root, path, as_of)
             if kind == "blind":
-                return None, 4, ("component %r path %r (repo %r): %s"
-                                  % (comp["id"], path, alias, payload))
+                return None, 4, ("component {!r} path {!r} (repo {!r}): {}".format(comp["id"], path, alias, payload))
             dates = payload
             if not dates:
-                missing = "path_not_found_in_repo:%s:%s" % (alias, path)
+                missing = f"path_not_found_in_repo:{alias}:{path}"
                 per_path.append({"repo": alias, "path": path, "missing_instrument": missing})
                 any_missing = True
             else:
@@ -344,26 +343,26 @@ def _main_impl(argv):
         return 2 if se.code else 0
 
     if not _AS_OF_RE.fullmatch(a.as_of):
-        print("churn_rank: --as-of must be YYYY-MM-DD, got %r" % a.as_of, file=sys.stderr)
+        print(f"churn_rank: --as-of must be YYYY-MM-DD, got {a.as_of!r}", file=sys.stderr)
         return 2
     try:
         datetime.date.fromisoformat(a.as_of)
     except ValueError:
-        print("churn_rank: --as-of is not a real calendar date: %r" % a.as_of, file=sys.stderr)
+        print(f"churn_rank: --as-of is not a real calendar date: {a.as_of!r}", file=sys.stderr)
         return 2
 
     comps_doc, err = _load_json(a.components_file, "--components-file")
     if err:
-        print("churn_rank: %s" % err, file=sys.stderr)
+        print(f"churn_rank: {err}", file=sys.stderr)
         return 2
     comps, err = _validate_components(comps_doc)
     if err:
-        print("churn_rank: %s" % err, file=sys.stderr)
+        print(f"churn_rank: {err}", file=sys.stderr)
         return 2
 
     roots_doc, err = _load_json(a.repo_roots, "--repo-roots")
     if err:
-        print("churn_rank: %s" % err, file=sys.stderr)
+        print(f"churn_rank: {err}", file=sys.stderr)
         return 2
     if not isinstance(roots_doc, dict) or not all(
             isinstance(k, str) and isinstance(v, str) for k, v in roots_doc.items()):
@@ -374,21 +373,19 @@ def _main_impl(argv):
     used_aliases = sorted({p["repo"] for c in comps for p in c["paths"]})
     missing_aliases = [alias for alias in used_aliases if alias not in roots_doc]
     if missing_aliases:
-        print("churn_rank: --repo-roots is missing alias(es) referenced by --components-file: %s"
-              % ", ".join(missing_aliases), file=sys.stderr)
+        print("churn_rank: --repo-roots is missing alias(es) referenced by --components-file: {}".format(", ".join(missing_aliases)), file=sys.stderr)
         return 2
 
     repo_roots = {alias: roots_doc[alias] for alias in used_aliases}
     unreadable = [alias for alias, root in repo_roots.items() if not _validate_repo_root(root)]
     if unreadable:
-        print("churn_rank: BLIND -- repo root(s) not a readable git working tree: %s"
-              % ", ".join("%s=%s" % (alias, repo_roots[alias]) for alias in unreadable),
+        print("churn_rank: BLIND -- repo root(s) not a readable git working tree: {}".format(", ".join(f"{alias}={repo_roots[alias]}" for alias in unreadable)),
               file=sys.stderr)
         return 4
 
     self_check_err = _self_check()
     if self_check_err:
-        print("churn_rank: %s" % self_check_err, file=sys.stderr)
+        print(f"churn_rank: {self_check_err}", file=sys.stderr)
         return 3
 
     run_meta = {
@@ -418,7 +415,7 @@ def _main_impl(argv):
     else:
         body, code, diag = compute_body(comps, repo_roots, a.as_of)
         if code == 4:
-            print("churn_rank: BLIND -- %s" % diag, file=sys.stderr)
+            print(f"churn_rank: BLIND -- {diag}", file=sys.stderr)
             return 4
 
     return _emit(body, run_meta, a.out, code=code)
@@ -432,7 +429,7 @@ def main(argv):
     try:
         return _main_impl(argv)
     except (OSError, UnicodeDecodeError, ValueError, RuntimeError) as exc:
-        print("churn_rank: BLIND -- internal error: %s: %s" % (type(exc).__name__, exc), file=sys.stderr)
+        print(f"churn_rank: BLIND -- internal error: {type(exc).__name__}: {exc}", file=sys.stderr)
         return 4
 
 

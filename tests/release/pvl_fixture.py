@@ -52,7 +52,7 @@ def make_root(base):
              "upstreams/github.sh": "export UPSTREAMABLE_REPOSITORY=x\n",
              "upstreams/gitlab.sh": "export UPSTREAMABLE_REPOSITORY=y\n",
              "config/verification_targets.tsv": "# kind\tid\n" + "".join(
-                 "%s\t%s\n" % t for t in sorted(TARGETS))}
+                 "{}\t{}\n".format(*t) for t in sorted(TARGETS))}
     for rel, text in files.items():
         with open(os.path.join(root, rel), "w", encoding="utf-8") as fh:
             fh.write(text)
@@ -84,7 +84,7 @@ def line(**kw):
     f = dict(BASE)
     note = kw.pop("note", None)
     f.update(kw)
-    s = "**Verification:** provisional -- " + " -- ".join("%s: %s" % (k, f[k]) for k in ORDER)
+    s = "**Verification:** provisional -- " + " -- ".join(f"{k}: {f[k]}" for k in ORDER)
     return s + (" -- note: " + note if note is not None else "")
 
 
@@ -100,9 +100,9 @@ def _selftest(work):
     checks.append(not esc.startswith(r + os.sep))
     checks.append(os.path.realpath(os.path.join(r, "tests/rootlink")) == r)
     reg = open(os.path.join(r, "config/verification_targets.tsv"), encoding="utf-8").read()
-    checks.append(all("%s\t%s\n" % t in reg for t in TARGETS))
+    checks.append(all("{}\t{}\n".format(*t) in reg for t in TARGETS))
     ln = line()
-    pos = [ln.find(" -- %s: " % k) for k in ORDER]
+    pos = [ln.find(f" -- {k}: ") for k in ORDER]
     checks.append(all(p > 0 for p in pos) and pos == sorted(pos))
     checks.append(line(note="x").endswith(" -- note: x"))
     wrong = checks.count(False)

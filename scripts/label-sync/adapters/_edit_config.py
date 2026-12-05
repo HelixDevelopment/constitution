@@ -185,7 +185,7 @@ def edit_gemini_like(kind):
 
 
 # ── managed-text kinds (TOML / YAML) ─────────────────────────────────────────
-BLOCK_RE = re.compile(re.escape(BEGIN) + r"\n(?:" + SEP_RE.pattern + r")?.*?" + re.escape(END) + r"\n?", re.S)
+BLOCK_RE = re.compile(re.escape(BEGIN) + r"\n(?:" + SEP_RE.pattern + r")?.*?" + re.escape(END) + r"\n?", re.DOTALL)
 
 
 def strip_block(text):

@@ -73,8 +73,8 @@ def main():
         s2 = mod.sample(proj, s1, stall_min=10.0)
         if s2["verdict"] == "NOT_RUNNING":
             failures.append(
-                f"CASE1 sample2 (still no lock, within grace): expected STARTING/retry, "
-                f"got NOT_RUNNING -- grace window too short or absent"
+                "CASE1 sample2 (still no lock, within grace): expected STARTING/retry, "
+                "got NOT_RUNNING -- grace window too short or absent"
             )
         # Now the indexer "arrives": real process, cmdline contains
         # "codegraph" (matches sample()'s alive check), lock file written.

@@ -155,7 +155,7 @@ def _changed_paths(repo, base, head):
                                                           "--no-textconv", "--no-ext-diff", base, head],
                        capture_output=True, timeout=120, env=_git_env())
     if p.returncode != 0:
-        raise RuntimeError("git diff --name-status failed: %s" % p.stderr.decode("utf-8", "replace").strip())
+        raise RuntimeError("git diff --name-status failed: {}".format(p.stderr.decode("utf-8", "replace").strip()))
     toks = p.stdout.split(b"\0")
     out, i = [], 0
     while i + 1 < len(toks):
@@ -185,21 +185,21 @@ def _lines_changed_of(diff_bytes):
     text = diff_bytes.decode("utf-8", errors="replace")
     count = 0
     for line in text.splitlines():
-        if line.startswith("+++") or line.startswith("---"):
+        if line.startswith(("+++", "---")):
             continue
-        if line.startswith("+") or line.startswith("-"):
+        if line.startswith(("+", "-")):
             count += 1
     return count
 
 
 def cmd_prepare(a):
     if not os.path.isdir(a.repo):
-        print("precheck_pack_build: --repo is not a directory: %s" % a.repo, file=sys.stderr)
+        print(f"precheck_pack_build: --repo is not a directory: {a.repo}", file=sys.stderr)
         return 2
     try:
         paths = _read_path_list(a.paths_file)
     except OSError as exc:
-        print("precheck_pack_build: cannot read --paths-file %s: %s" % (a.paths_file, exc), file=sys.stderr)
+        print(f"precheck_pack_build: cannot read --paths-file {a.paths_file}: {exc}", file=sys.stderr)
         return 2
     if not paths:
         print("precheck_pack_build: --paths-file names zero changed paths -- nothing to prepare",
@@ -215,7 +215,7 @@ def cmd_prepare(a):
             proc = subprocess.run(_change_diff_argv(a.repo, a.base, a.head, path),
                                   capture_output=True, timeout=60, env=_git_env())
         except (OSError, subprocess.TimeoutExpired) as exc:
-            print("precheck_pack_build: real `git diff` for %r failed to run: %s" % (path, exc),
+            print(f"precheck_pack_build: real `git diff` for {path!r} failed to run: {exc}",
                   file=sys.stderr)
             return 2
         if proc.returncode != 0:
@@ -258,12 +258,12 @@ def cmd_prepare(a):
     config_path = os.path.join(a.scratch, "config.yaml")
     lines = ["components:"]
     for path in paths:
-        lines.append("  %s: %s" % (json.dumps(path), json.dumps(a.logic_group)))
+        lines.append(f"  {json.dumps(path)}: {json.dumps(a.logic_group)}")
     with open(config_path, "w", encoding="utf-8") as fh:
         fh.write("\n".join(lines) + "\n")
 
-    print("DESCRIPTORS=%s" % ",".join(descriptor_paths))
-    print("CONFIG=%s" % os.path.abspath(config_path))
+    print("DESCRIPTORS={}".format(",".join(descriptor_paths)))
+    print(f"CONFIG={os.path.abspath(config_path)}")
     return 0
 
 
@@ -286,7 +286,7 @@ def _params_mismatch(doc, sc_timeout, sc_ex_timeout):
         except (TypeError, ValueError):
             same = False
         if not same:
-            out.append("cached pack was built with %s %r, %r requested" % (label, tool.get(key), want))
+            out.append(f"cached pack was built with {label} {tool.get(key)!r}, {want!r} requested")
     return out
 
 
@@ -296,24 +296,21 @@ def cmd_emit(a):
         with open(path, encoding="utf-8") as fh:
             doc = json.load(fh)
     except (OSError, ValueError) as exc:
-        print("precheck_pack_build: no usable pack at %s: %s" % (path, exc), file=sys.stderr)
+        print(f"precheck_pack_build: no usable pack at {path}: {exc}", file=sys.stderr)
         return 3
     if not isinstance(doc, dict):
-        print("precheck_pack_build: %s is not a JSON object" % path, file=sys.stderr)
+        print(f"precheck_pack_build: {path} is not a JSON object", file=sys.stderr)
         return 3
     if doc.get("schema") != SCHEMA:
-        print("precheck_pack_build: %s has schema=%r, want %r"
-              % (path, doc.get("schema"), SCHEMA), file=sys.stderr)
+        print("precheck_pack_build: {} has schema={!r}, want {!r}".format(path, doc.get("schema"), SCHEMA), file=sys.stderr)
         return 3
     batch_id = doc.get("batch_id")
     if not isinstance(batch_id, str) or not batch_id or batch_id == "UNKNOWN":
-        print("precheck_pack_build: %s carries no genuine batch_id (got %r)"
-              % (path, batch_id), file=sys.stderr)
+        print(f"precheck_pack_build: {path} carries no genuine batch_id (got {batch_id!r})", file=sys.stderr)
         return 3
     all_pass = doc.get("all_pass")
     if not isinstance(all_pass, bool):
-        print("precheck_pack_build: %s has a non-boolean all_pass (got %r)"
-              % (path, all_pass), file=sys.stderr)
+        print(f"precheck_pack_build: {path} has a non-boolean all_pass (got {all_pass!r})", file=sys.stderr)
         return 3
 
     if a.expect_base or a.expect_head:
@@ -327,13 +324,13 @@ def cmd_emit(a):
                  if not x.startswith(outcome)]
         stale.extend(_params_mismatch(doc, a.expect_sc_timeout, a.expect_sc_exception_timeout))
         if stale:
-            print("precheck_pack_build: cached pack at %s is stale/unbound: %s" % (path, "; ".join(stale)),
+            print("precheck_pack_build: cached pack at {} is stale/unbound: {}".format(path, "; ".join(stale)),
                   file=sys.stderr)
             return 3
 
     if not a.validate_only:
-        print("PRECHECK-PACK: %s" % os.path.abspath(path))
-        print("BATCH-ID: %s" % batch_id)
+        print(f"PRECHECK-PACK: {os.path.abspath(path)}")
+        print(f"BATCH-ID: {batch_id}")
 
     return 0 if all_pass else 1
 
@@ -343,7 +340,7 @@ def cmd_bind(a):
         with open(a.batch, encoding="utf-8") as fh:
             batch = json.load(fh)
     except (OSError, ValueError) as exc:
-        print("precheck_pack_build: cannot read --batch: %s" % exc, file=sys.stderr)
+        print(f"precheck_pack_build: cannot read --batch: {exc}", file=sys.stderr)
         return 2
     if not isinstance(batch, dict):
         print("precheck_pack_build: --batch is not a JSON object", file=sys.stderr)
@@ -351,10 +348,10 @@ def cmd_bind(a):
     try:
         changed = _changed_paths(a.repo, a.base, a.head)
     except (RuntimeError, OSError, subprocess.TimeoutExpired) as exc:
-        print("precheck_pack_build: %s" % exc, file=sys.stderr)
+        print(f"precheck_pack_build: {exc}", file=sys.stderr)
         return 2
     if not changed:
-        print("precheck_pack_build: %s..%s changes no path -- nothing to bind" % (a.base, a.head), file=sys.stderr)
+        print(f"precheck_pack_build: {a.base}..{a.head} changes no path -- nothing to bind", file=sys.stderr)
         return 2
     paths = []
     for st, path in changed:
@@ -401,7 +398,7 @@ def cmd_snapshot(a):
     try:
         paths = _read_path_list(a.paths_file)
     except OSError as exc:
-        print("precheck_pack_build: cannot read --paths-file: %s" % exc, file=sys.stderr)
+        print(f"precheck_pack_build: cannot read --paths-file: {exc}", file=sys.stderr)
         return 2
     if not paths:
         print("precheck_pack_build: --paths-file names no path", file=sys.stderr)
@@ -419,27 +416,27 @@ def cmd_snapshot(a):
         for rel in paths:
             full = os.path.join(a.repo, rel)
             if os.path.islink(full):
-                print("precheck_pack_build: refusing to snapshot a symlink: %s" % rel, file=sys.stderr)
+                print(f"precheck_pack_build: refusing to snapshot a symlink: {rel}", file=sys.stderr)
                 return 2
             sub_head = _submodule_head(full) if os.path.isdir(full) else None
             if sub_head:
                 # I4: an initialised submodule -> its checked-out commit as a gitlink
-                r = git("update-index", "--add", "--cacheinfo", "160000,%s,%s" % (sub_head, rel), env=ienv)
+                r = git("update-index", "--add", "--cacheinfo", f"160000,{sub_head},{rel}", env=ienv)
             elif os.path.isfile(full):
                 ho = git("hash-object", "-w", "--no-filters", "--", rel)
                 if ho.returncode != 0:
-                    print("precheck_pack_build: hash-object failed for %s" % rel, file=sys.stderr)
+                    print(f"precheck_pack_build: hash-object failed for {rel}", file=sys.stderr)
                     return 2
                 mode = "100755" if os.access(full, os.X_OK) else "100644"
-                r = git("update-index", "--add", "--cacheinfo", "%s,%s,%s" % (mode, ho.stdout.decode().strip(), rel),
+                r = git("update-index", "--add", "--cacheinfo", f"{mode},{ho.stdout.decode().strip()},{rel}",
                         env=ienv)
             elif not os.path.lexists(full):
                 r = git("update-index", "--force-remove", "--", rel, env=ienv)
             else:
-                print("precheck_pack_build: not a regular file: %s" % rel, file=sys.stderr)
+                print(f"precheck_pack_build: not a regular file: {rel}", file=sys.stderr)
                 return 2
             if r.returncode != 0:
-                print("precheck_pack_build: update-index failed for %s: %s" % (rel, r.stderr.decode().strip()),
+                print(f"precheck_pack_build: update-index failed for {rel}: {r.stderr.decode().strip()}",
                       file=sys.stderr)
                 return 2
         wt = git("write-tree", env=ienv)
@@ -454,10 +451,10 @@ def cmd_snapshot(a):
     ct = git("commit-tree", tree, "-p", base, "-m", "precheck snapshot of uncommitted work (unreferenced)",
              env=cenv)
     if ct.returncode != 0:
-        print("precheck_pack_build: commit-tree failed: %s" % ct.stderr.decode().strip(), file=sys.stderr)
+        print(f"precheck_pack_build: commit-tree failed: {ct.stderr.decode().strip()}", file=sys.stderr)
         return 2
-    print("BASE_SHA=%s" % base)
-    print("HEAD_SHA=%s" % ct.stdout.decode().strip())
+    print(f"BASE_SHA={base}")
+    print(f"HEAD_SHA={ct.stdout.decode().strip()}")
     return 0
 
 
@@ -516,26 +513,26 @@ def _batch_readiness(doc, base, head, repo):
         with open(bpath, "rb") as fh:
             raw = fh.read()
     except OSError as exc:
-        return ["batch file %s is missing/unreadable: %s" % (bpath, exc)]
+        return [f"batch file {bpath} is missing/unreadable: {exc}"]
     if hashlib.sha256(raw).hexdigest() != bsha:
-        r.append("batch file %s changed since the gate ran (sha256 mismatch)" % bpath)
+        r.append(f"batch file {bpath} changed since the gate ran (sha256 mismatch)")
     try:
         batch = json.loads(raw.decode("utf-8"))
     except (UnicodeDecodeError, ValueError) as exc:
-        return r + ["batch file %s does not parse: %s" % (bpath, exc)]
+        return r + [f"batch file {bpath} does not parse: {exc}"]
     if not isinstance(batch, dict):
-        return r + ["batch file %s is not a JSON object" % bpath]
+        return r + [f"batch file {bpath} is not a JSON object"]
     if batch.get("batch_id") != doc.get("batch_id"):
-        r.append("batch_id %r of the batch file != pack batch_id %r" % (batch.get("batch_id"), doc.get("batch_id")))
+        r.append("batch_id {!r} of the batch file != pack batch_id {!r}".format(batch.get("batch_id"), doc.get("batch_id")))
     if "body_hash" in batch and batch.get("body_hash") != _body_hash_of(batch):
         r.append("batch body_hash does not match the batch content")
     bnd = batch.get("binding")
     if not isinstance(bnd, dict):
         return r + ["batch carries no binding"]
     if bnd.get("base_sha") != base or bnd.get("head_sha") != head:
-        r.append("batch binding %s..%s != pack provenance %s..%s" % (bnd.get("base_sha"), bnd.get("head_sha"), base, head))
+        r.append("batch binding {}..{} != pack provenance {}..{}".format(bnd.get("base_sha"), bnd.get("head_sha"), base, head))
     if bnd.get("kind") != p.get("kind"):
-        r.append("batch binding kind %r != pack provenance kind %r" % (bnd.get("kind"), p.get("kind")))
+        r.append("batch binding kind {!r} != pack provenance kind {!r}".format(bnd.get("kind"), p.get("kind")))
     paths = bnd.get("paths")
     if not isinstance(paths, list) or not paths:
         return r + ["batch binding has no paths"]
@@ -544,12 +541,12 @@ def _batch_readiness(doc, base, head, repo):
     stale = []
     for e in paths:
         if not (isinstance(e, dict) and isinstance(e.get("path"), str) and isinstance(e.get("change_id"), str)):
-            r.append("malformed binding entry %r" % (e,))
+            r.append(f"malformed binding entry {e!r}")
             continue
         rel = e["path"]
         d = subprocess.run(_change_diff_argv(repo, base, head, rel), capture_output=True, timeout=60, env=_git_env())
         if d.returncode != 0 or "sha256:" + hashlib.sha256(d.stdout).hexdigest() != e["change_id"]:
-            r.append("change_id of %r does not recompute in %s" % (rel, repo))
+            r.append(f"change_id of {rel!r} does not recompute in {repo}")
         st, blob = _head_blob(repo, head, rel)
         full = os.path.join(repo, rel)
         try:
@@ -572,8 +569,7 @@ def _batch_readiness(doc, base, head, repo):
         if not cur_ok:
             stale.append(rel)
     if stale:
-        r.append("working tree of %s diverges from the reviewed head for: %s (stale pack -- rebuild)"
-                 % (repo, ", ".join(stale)))
+        r.append("working tree of {} diverges from the reviewed head for: {} (stale pack -- rebuild)".format(repo, ", ".join(stale)))
     return r
 
 
@@ -586,8 +582,8 @@ def cmd_snapshot_manifest(a):
     strings when they hold a character a plain line cannot carry."""
     paths = _read_path_list(a.paths_file)
     repo_name = os.path.basename(os.path.realpath(a.repo))
-    lines = ["# working-tree (uncommitted) snapshot frozen into unreferenced commit %s on base %s; "
-             "md5 of each snapshotted file as frozen" % (a.head, a.base)]
+    lines = [f"# working-tree (uncommitted) snapshot frozen into unreferenced commit {a.head} on base {a.base}; "
+             "md5 of each snapshotted file as frozen"]
     for rel in paths:
         st_h, blob = _head_blob(a.repo, a.head, rel)
         st_b, _bb = _head_blob(a.repo, a.base, rel)
@@ -610,7 +606,7 @@ def cmd_present_paths(a):
     try:
         paths = _read_path_list(a.paths_file) + list(a.extra or [])
     except OSError as exc:
-        print("precheck_pack_build: cannot read --paths-file: %s" % exc, file=sys.stderr)
+        print(f"precheck_pack_build: cannot read --paths-file: {exc}", file=sys.stderr)
         return 2
     out, seen = [], set()
     for path in paths:
@@ -619,7 +615,7 @@ def cmd_present_paths(a):
         seen.add(path)
         lt = _git_out(a.repo, ["ls-tree", "-z", a.head, "--", path])
         if lt.returncode != 0:
-            print("precheck_pack_build: git ls-tree failed for %r" % path, file=sys.stderr)
+            print(f"precheck_pack_build: git ls-tree failed for {path!r}", file=sys.stderr)
             return 2
         if lt.stdout:
             out.append(path)
@@ -662,15 +658,15 @@ def _exceptions_readiness(p, repo, base, head):
     hst, hsha = _blob_sha(repo, head, CANONICAL_EXCEPTIONS_REL)
     bst, bsha = _blob_sha(repo, base, CANONICAL_EXCEPTIONS_REL)
     if hst not in ("tracked", "absent") or bst not in ("tracked", "absent"):
-        return ["%s is not a regular file at base/head (%s/%s)" % (CANONICAL_EXCEPTIONS_REL, bst, hst)]
+        return [f"{CANONICAL_EXCEPTIONS_REL} is not a regular file at base/head ({bst}/{hst})"]
     if hst == "absent":
         if isinstance(exc, dict) and exc.get("head_blob_sha256"):
-            r.append("provenance.exceptions records a %s the head does not track" % CANONICAL_EXCEPTIONS_REL)
+            r.append(f"provenance.exceptions records a {CANONICAL_EXCEPTIONS_REL} the head does not track")
         return r
     if not (isinstance(exc, dict) and exc.get("path") == CANONICAL_EXCEPTIONS_REL and exc.get("bound") is True
             and exc.get("head_blob_sha256") == hsha and exc.get("base_blob_sha256") == bsha):
-        r.append("provenance.exceptions %r does not record the canonical %s of head (sha256 %s) and base (%s) -- "
-                 "the pack was built with another exceptions file or none" % (exc, CANONICAL_EXCEPTIONS_REL, hsha, bsha))
+        r.append(f"provenance.exceptions {exc!r} does not record the canonical {CANONICAL_EXCEPTIONS_REL} of head (sha256 {hsha}) and base ({bsha}) -- "
+                 "the pack was built with another exceptions file or none")
     return r
 
 
@@ -689,14 +685,14 @@ def _params_readiness(p, tool):
     sp = p.get("shellcheck_params")
     want = {k: tool.get(k) for k in _PARAM_KEYS}
     if not isinstance(sp, dict) or sp != want:
-        r.append("provenance.shellcheck_params %r != the shellcheck evidence's tool parameters %r" % (sp, want))
+        r.append(f"provenance.shellcheck_params {sp!r} != the shellcheck evidence's tool parameters {want!r}")
         return r
     ceil = {"timeout_s": gate.MAX_SC_TIMEOUT, "exception_timeout_s": gate.MAX_EXCEPTION_TIMEOUT,
             "memory_cap_mib": gate.DEFAULT_MEM_CAP_MIB, "max_lines": gate.DEFAULT_MAX_LINES}
     for k in _PARAM_KEYS:
         v = sp[k]
         if isinstance(v, bool) or not isinstance(v, (int, float)) or not 0 < v <= ceil[k]:
-            r.append("provenance.shellcheck_params.%s=%r is outside 0..%s" % (k, v, ceil[k]))
+            r.append(f"provenance.shellcheck_params.{k}={v!r} is outside 0..{ceil[k]}")
     return r
 
 
@@ -741,7 +737,7 @@ def _copack_reasons(entries):
             continue
         bumps = _gitlink_bumps(repo, base[0], head)
         if bumps is None:
-            r.append("%s: cannot list the gitlink changes of %s..%s in %s -- failing closed" % (path, base[0], head, repo))
+            r.append(f"{path}: cannot list the gitlink changes of {base[0]}..{head} in {repo} -- failing closed")
             continue
         for sub, old, new in bumps:
             if new is None:
@@ -749,9 +745,8 @@ def _copack_reasons(entries):
             want = (old or EMPTY_TREE, new)
             got = ranges.get(os.path.realpath(os.path.join(repo, sub)))
             if got != want:
-                r.append("%s: the range bumps submodule %r %s..%s, but no co-cited pack covers exactly that range "
-                         "of that submodule (got %s) -- a gitlink bump needs the submodule's own pack (F2)"
-                         % (path, sub, want[0], want[1], ("%s..%s" % got) if got else "none"))
+                r.append("{}: the range bumps submodule {!r} {}..{}, but no co-cited pack covers exactly that range "
+                         "of that submodule (got {}) -- a gitlink bump needs the submodule's own pack (F2)".format(path, sub, want[0], want[1], ("{}..{}".format(*got)) if got else "none"))
     return r
 
 
@@ -765,7 +760,7 @@ def pack_readiness(doc, expect_base=None, expect_head=None, deep=True, allowed_r
     if not isinstance(doc, dict):
         return ["not a JSON object"]
     if doc.get("schema") != SCHEMA:
-        r.append("schema %r != %r" % (doc.get("schema"), SCHEMA))
+        r.append("schema {!r} != {!r}".format(doc.get("schema"), SCHEMA))
     bid = doc.get("batch_id")
     if not isinstance(bid, str) or not bid or bid == "UNKNOWN":
         r.append("no genuine batch_id")
@@ -775,14 +770,14 @@ def pack_readiness(doc, expect_base=None, expect_head=None, deep=True, allowed_r
         if doc.get("body_hash") != _body_hash_of(doc):
             r.append("body_hash does not match the pack content")
     except (TypeError, ValueError) as exc:
-        r.append("body not hashable: %s" % exc)
+        r.append(f"body not hashable: {exc}")
     try:
         gv = _gate_version()
     except OSError as exc:
         gv = None
-        r.append("cannot read the gate library: %s" % exc)
+        r.append(f"cannot read the gate library: {exc}")
     if gv and doc.get("gate_version") != gv:
-        r.append("gate_version %r is not the current gate (%s) -- rebuild the pack" % (doc.get("gate_version"), gv))
+        r.append("gate_version {!r} is not the current gate ({}) -- rebuild the pack".format(doc.get("gate_version"), gv))
     p = doc.get("provenance")
     if not isinstance(p, dict):
         r.append("no provenance")
@@ -800,44 +795,43 @@ def pack_readiness(doc, expect_base=None, expect_head=None, deep=True, allowed_r
     if base and head and base == head:
         r.append("provenance base == head")
     if p.get("head_sha_source") != "batch-binding-verified":
-        r.append("provenance.head_sha_source is %r, not 'batch-binding-verified'" % p.get("head_sha_source"))
+        r.append("provenance.head_sha_source is {!r}, not 'batch-binding-verified'".format(p.get("head_sha_source")))
     repo = p.get("repo")
     repo_ok = isinstance(repo, str) and os.path.isabs(repo)
     if repo_ok and base and head:
         hc = _git_out(repo, ["cat-file", "-e", head + "^{commit}"], 30)
         if hc.returncode != 0:
-            r.append("provenance commit %s does not exist in %s" % (head, repo))
+            r.append(f"provenance commit {head} does not exist in {repo}")
         if base == EMPTY_TREE:
             par = _git_out(repo, ["rev-list", "--parents", "-n", "1", head], 30)
             if par.returncode != 0 or len(par.stdout.split()) != 1:
-                r.append("base is the empty tree but head %s is not a root commit" % head)
+                r.append(f"base is the empty tree but head {head} is not a root commit")
         else:
             bc = _git_out(repo, ["cat-file", "-e", base + "^{commit}"], 30)
             if bc.returncode != 0:
-                r.append("provenance commit %s does not exist in %s" % (base, repo))
+                r.append(f"provenance commit {base} does not exist in {repo}")
             elif _git_out(repo, ["merge-base", "--is-ancestor", base, head], 60).returncode != 0:
-                r.append("provenance base %s is not an ancestor of head %s (F5)" % (base, head))
+                r.append(f"provenance base {base} is not an ancestor of head {head} (F5)")
             if p.get("kind") == "snapshot":
                 par1 = _git_out(repo, ["rev-parse", "--verify", "--quiet", head + "^1"], 30)
                 if par1.stdout.decode("ascii", "replace").strip() != base:
-                    r.append("snapshot head %s is not exactly one commit on top of base %s (F5)" % (head, base))
+                    r.append(f"snapshot head {head} is not exactly one commit on top of base {base} (F5)")
     elif not repo_ok:
         r.append("provenance.repo is not an absolute repository path")
     if allowed_roots and repo_ok and os.path.realpath(repo) not in {os.path.realpath(x) for x in allowed_roots}:
-        r.append("provenance.repo %s is outside the allowed repositories (%s) -- a pack from an unrelated repo "
-                 "cannot back this review (I3)" % (repo, ", ".join(allowed_roots)))
+        r.append("provenance.repo {} is outside the allowed repositories ({}) -- a pack from an unrelated repo "
+                 "cannot back this review (I3)".format(repo, ", ".join(allowed_roots)))
     if repo_ok and base and head:
         r.extend(_exceptions_readiness(p, repo, base, head))
     want_v = _installed_shellcheck_version()
     if want_v is None:
         r.append("cannot read this host's shellcheck version to compare with provenance.shellcheck_version")
     elif p.get("shellcheck_version") != want_v:
-        r.append("provenance.shellcheck_version %r != this host's shellcheck %r (M6: rebuild with the pinned linter)"
-                 % (p.get("shellcheck_version"), want_v))
+        r.append("provenance.shellcheck_version {!r} != this host's shellcheck {!r} (M6: rebuild with the pinned linter)".format(p.get("shellcheck_version"), want_v))
     if expect_base and base != expect_base:
-        r.append("pack base %s != expected %s" % (base, expect_base))
+        r.append(f"pack base {base} != expected {expect_base}")
     if expect_head and head != expect_head:
-        r.append("pack head %s != expected %s" % (head, expect_head))
+        r.append(f"pack head {head} != expected {expect_head}")
     sc = [c for c in (doc.get("checks") or []) if isinstance(c, dict) and c.get("check") == "shellcheck"]
     if len(sc) != 1:
         r.append("no single shellcheck check")
@@ -847,9 +841,9 @@ def pack_readiness(doc, expect_base=None, expect_head=None, deep=True, allowed_r
         if sc[0].get("verdict") != "PASS":
             r.append("shellcheck verdict is not PASS")
         if ev.get("mode") != "whole-file":
-            r.append("shellcheck did not run in whole-file mode (mode=%r)" % ev.get("mode"))
+            r.append("shellcheck did not run in whole-file mode (mode={!r})".format(ev.get("mode")))
         if b.get("state") != "bound":
-            r.append("shellcheck binding is %r, not 'bound'" % b.get("state"))
+            r.append("shellcheck binding is {!r}, not 'bound'".format(b.get("state")))
         r.extend(_params_readiness(p, ev.get("tool") or {}))
     if deep and base and head and repo_ok:
         r.extend(_batch_readiness(doc, base, head, repo))
@@ -872,25 +866,25 @@ def cmd_verify(a):
             with open(path, encoding="utf-8") as fh:
                 doc = json.load(fh)
         except (OSError, ValueError) as exc:
-            reasons.append("%s: cannot read pack: %s" % (path, exc))
+            reasons.append(f"{path}: cannot read pack: {exc}")
             continue
         for x in pack_readiness(doc, a.expect_base, a.expect_head, allowed_roots=a.allowed_root):
-            reasons.append(("%s: %s" % (path, x)) if len(a.pack) > 1 else x)
+            reasons.append((f"{path}: {x}") if len(a.pack) > 1 else x)
         repo = (doc.get("provenance") or {}).get("repo") if isinstance(doc, dict) else None
         if isinstance(repo, str):
             key = os.path.realpath(repo)
             if key in repos:
-                reasons.append("packs %s and %s cover the same repo %s -- a cross-repo review carries ONE pack "
-                               "per repo" % (repos[key], path, repo))
+                reasons.append(f"packs {repos[key]} and {path} cover the same repo {repo} -- a cross-repo review carries ONE pack "
+                               "per repo")
             repos[key] = path
         ids.append(doc.get("batch_id") if isinstance(doc, dict) else None)
         entries.append((path, doc))
     reasons.extend(_copack_reasons(entries))
     if reasons:
         for x in reasons:
-            print("NOT-READY: %s" % x, file=sys.stderr)
+            print(f"NOT-READY: {x}", file=sys.stderr)
         return 1
-    print("READY %s" % " ".join(str(i) for i in ids))
+    print("READY {}".format(" ".join(str(i) for i in ids)))
     return 0
 
 
@@ -962,7 +956,7 @@ def main(argv):
     try:
         return a.func(a)
     except Exception as exc:  # an internal error is never a finding -- refuse honestly
-        print("precheck_pack_build: internal error: %s: %s" % (type(exc).__name__, exc), file=sys.stderr)
+        print(f"precheck_pack_build: internal error: {type(exc).__name__}: {exc}", file=sys.stderr)
         return 2
 
 

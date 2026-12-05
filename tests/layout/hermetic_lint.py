@@ -65,7 +65,7 @@ SHELL_VALUE_OPTS = {"-o", "+o", "-O", "+O"}
 FUNC_DEF = re.compile(r"^\s*(?:function\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*\(\s*\)\s*\{?(.*)$")
 RUNS_ARGS = re.compile(r"(?:^|[;{&|(]\s*|\bthen\s+|\bdo\s+|\bexec\s+|\bcommand\s+)\"?\$(?:@|\{@\})\"?(?:\s|;|$|\})")
 SEPS = {";", "&&", "||", "|", "&", "(", ")", "{", "}", ";;", "|&"}
-ASSIGN = re.compile(r"^([A-Za-z_][A-Za-z0-9_]*)=(.*)$", re.S)
+ASSIGN = re.compile(r"^([A-Za-z_][A-Za-z0-9_]*)=(.*)$", re.DOTALL)
 REAL_SRC = re.compile(r"dirname|\$0\b|BASH_SOURCE|show-toplevel|LAYOUT_SRC_ROOT|GEN_SRC_ROOT")
 VAR_HEAD = re.compile(r"^\$\{?([A-Za-z_][A-Za-z0-9_]*)")
 HEREDOC = re.compile(r"<<-?\s*(['\"]?)([A-Za-z_][A-Za-z0-9_]*)\1")
@@ -235,7 +235,7 @@ def scan(path):
             for q in out:
                 for val in assigned.get(name, []):
                     if "$" not in val:
-                        nxt.append(q.replace("${%s}" % name, val).replace("$" + name, val))
+                        nxt.append(q.replace(f"${{{name}}}", val).replace("$" + name, val))
             out += nxt[:32]
         return out
     finds, exempt = [], []
@@ -304,7 +304,7 @@ def scan(path):
             else:
                 v = head_var(word)
                 paths = [word]
-                if v in held and word in ("$" + v, "${%s}" % v):  # RULE:C02-lint-held-var
+                if v in held and word in ("$" + v, f"${{{v}}}"):  # RULE:C02-lint-held-var
                     paths = held[v]
             paths = [x for p_ in paths for x in expand_tail(p_)]
             for p in paths:

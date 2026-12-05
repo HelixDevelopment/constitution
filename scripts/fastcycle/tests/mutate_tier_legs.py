@@ -157,7 +157,7 @@ class Gen(ast.NodeVisitor):
             a = self.pos(node.values[i])[1]
             b = self.pos(node.values[i + 1])[0]
             seg = self.text(a, b)
-            new = re.sub(r"\b%s\b" % word, rep, seg, count=1)
+            new = re.sub(rf"\b{word}\b", rep, seg, count=1)
             if new != seg:
                 self.add("bool", a, b, new)
         self.generic_visit(node)
@@ -200,7 +200,7 @@ class Gen(ast.NodeVisitor):
                 and v.elts[0].value in ("capability", "instance"):
             ta, tb = self.pos(v.elts[0])
             flip = "instance" if v.elts[0].value == "capability" else "capability"
-            self.add("ret", ta, tb, '"%s"' % flip)
+            self.add("ret", ta, tb, f'"{flip}"')
         elif isinstance(v, ast.Constant) and v.value is None:
             self.add("ret", a, b, '"mut"')
         elif not (isinstance(v, ast.Constant) and isinstance(v.value, bool)):
@@ -287,7 +287,7 @@ def census(src):
     have = {(fn, callee) for fn, callee, _l, _n in g.sites}
     missing = [n for n in NEEDLE_SITES if n not in have]
     if missing:
-        return g.sites, "census is BLIND: known call site(s) not found: %r" % (missing,)
+        return g.sites, f"census is BLIND: known call site(s) not found: {missing!r}"
     if any(callee == NEGATIVE_NEEDLE for _fn, callee, _l, _n in g.sites):
         return g.sites, "census is too broad: a fabricated callee was 'found'"
     return g.sites, None
@@ -318,7 +318,7 @@ def enumerate_mutants(src):
         seen[h] = 1
         old = b[a:e].decode("utf-8")
         line = src.count("\n", 0, len(b[:a].decode("utf-8"))) + 1
-        base = "%s|%s|%s|%s" % (fn, kind, " ".join(old.split()), " ".join(new.split()))
+        base = "{}|{}|{}|{}".format(fn, kind, " ".join(old.split()), " ".join(new.split()))
         ordinal[base] = ordinal.get(base, 0) + 1
         key = "%s|#%d" % (base, ordinal[base])   # n-th identical edit within the file: unique, line-shift stable
         res.append({"key": key, "kind": kind, "fn": fn, "line": line, "old": old, "new": new, "src": mutated})
@@ -372,7 +372,7 @@ def main():
         len(sites), len(CALLEES), "control needles ok (positive sites found, fabricated callee absent)" if not cerr else cerr),
         file=sys.stderr)
     if cerr:
-        print("NOT ok %s" % cerr)
+        print(f"NOT ok {cerr}")
         return 2
     muts = enumerate_mutants(src)
     if a.only:
@@ -396,7 +396,7 @@ def main():
             if raw.strip() and not raw.startswith("#"):
                 k, _, why = raw.rstrip("\n").partition("\t")
                 if not why.strip():
-                    print("equivalence entry without a reason: %s" % k, file=sys.stderr)
+                    print(f"equivalence entry without a reason: {k}", file=sys.stderr)
                     return 2
                 equiv[k] = why
     work = tempfile.mkdtemp(prefix="mut_tier_")
@@ -411,7 +411,7 @@ def main():
                 print("NOT ok control is RED at %s (rc %d)" % (t, control[t]))
                 return 2
         skipped = [t for t, rc in control.items() if rc == 77]
-        print("control GREEN across %d suites%s" % (len(STAGE2), (" (skipped: %s)" % " ".join(skipped)) if skipped else ""))
+        print("control GREEN across %d suites%s" % (len(STAGE2), (" (skipped: {})".format(" ".join(skipped))) if skipped else ""))
         results = {}
 
         def one(i_m):
@@ -442,11 +442,10 @@ def main():
         print("mutants %d: killed %d, equivalent %d, survived %d, stale equivalence keys %d"
               % (len(muts), n_k, n_e, len(survivors), len(stale)))
         for k in stale:
-            print("STALE equivalence key (no such mutant): %s" % k)
+            print(f"STALE equivalence key (no such mutant): {k}")
         if a.out:
             with open(a.out, "w", encoding="utf-8") as fh:
-                for key, st in sorted(results.items()):
-                    fh.write("%s\t%s\n" % (st, key))
+                fh.writelines(f"{st}\t{key}\n" for key, st in sorted(results.items()))
         return 1 if survivors or stale else 0
     finally:
         shutil.rmtree(work, ignore_errors=True)

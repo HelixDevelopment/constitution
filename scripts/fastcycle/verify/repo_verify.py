@@ -357,7 +357,7 @@ def discover_untrusted_filter_drivers(root, timeout_s):
         repos.append(d)
         rc, out, err = _run(["git", "ls-files", "--stage", "-z"], d, timeout_s)
         if rc != 0:
-            raise FilterDiscoveryError("ls-files rc=%s in %s: %s" % (rc, d, err.strip()))
+            raise FilterDiscoveryError(f"ls-files rc={rc} in {d}: {err.strip()}")
         rels = [rec.split("\t", 1)[1] for rec in out.split("\0")
                 if rec.startswith("160000 ") and "\t" in rec]
         gm = os.path.join(d, ".gitmodules")
@@ -365,7 +365,7 @@ def discover_untrusted_filter_drivers(root, timeout_s):
             rc, out, err = _run(["git", "config", "--file", gm, "--null", "--get-regexp",
                                  r"^submodule\..*\.path$"], d, timeout_s)
             if rc not in (0, 1):
-                raise FilterDiscoveryError("reading .gitmodules rc=%s in %s" % (rc, d))
+                raise FilterDiscoveryError(f"reading .gitmodules rc={rc} in {d}")
             rels += [rec.partition("\n")[2] for rec in out.split("\0") if rec]
         for rel in rels:
             if not rel or rel.startswith("/") or ".." in rel.split("/"):
@@ -378,12 +378,12 @@ def discover_untrusted_filter_drivers(root, timeout_s):
         if rc == 1:
             continue
         if rc != 0:
-            raise FilterDiscoveryError("config rc=%s in %s: %s" % (rc, d, err.strip()))
+            raise FilterDiscoveryError(f"config rc={rc} in {d}: {err.strip()}")
         toks = out.split("\0")
         if toks and toks[-1] == "":
             toks.pop()
         if len(toks) % 2:
-            raise FilterDiscoveryError("unparseable config listing in %s" % d)
+            raise FilterDiscoveryError(f"unparseable config listing in {d}")
         for scope, kv in zip(toks[0::2], toks[1::2]):
             key = kv.partition("\n")[0]
             if scope in trusted or not key.startswith("filter.") or key.count(".") < 2:
@@ -398,7 +398,7 @@ def install_filter_overrides(names):
     del _FILTER_OVERRIDES[:]
     for name in names:
         for var, val in (("smudge", "cat"), ("clean", "cat"), ("process", ""), ("required", "false")):
-            _FILTER_OVERRIDES.append(("filter.%s.%s" % (name, var), val))
+            _FILTER_OVERRIDES.append((f"filter.{name}.{var}", val))
 
 
 def _run(args, cwd, timeout_s, extra_env=None):
@@ -435,9 +435,9 @@ def _run(args, cwd, timeout_s, extra_env=None):
                             errors="surrogateescape", env=env)
         return p.returncode, p.stdout, p.stderr
     except subprocess.TimeoutExpired:
-        return None, "", "timeout after %ss running: %s" % (timeout_s, " ".join(args))
+        return None, "", "timeout after {}s running: {}".format(timeout_s, " ".join(args))
     except OSError as exc:
-        return None, "", "cannot run %s: %s" % (" ".join(args), exc)
+        return None, "", "cannot run {}: {}".format(" ".join(args), exc)
 
 
 # --------------------------------------------------------------------- worktree / status (RV-002)
@@ -449,7 +449,7 @@ def worktree_status(repo_path, timeout_s=15):
         ["git", "status", "--porcelain=v1", "-z", "--untracked-files=all", "--ignore-submodules=none"],
         repo_path, timeout_s)
     if rc != 0:
-        raise RepoUnreadable(repo_path, "git status failed: %s" % (err.strip() or ("exit %s" % rc)))
+        raise RepoUnreadable(repo_path, "git status failed: %s" % (err.strip() or (f"exit {rc}")))
     entries = out.split("\x00")
     dirty, untracked = [], []
     i = 0
@@ -773,8 +773,7 @@ def redact_url(url):
     m2 = re.match(r"^([^:/]+):(.+)$", cand)
     if m2 and "/" in m2.group(2):
         host, path = m2.group(1), m2.group(2)
-        if path.endswith(".git"):
-            path = path[:-4]
+        path = path.removesuffix(".git")
         segments = [host] + [p for p in path.split("/") if p]
         return "/".join(segments)
     return os.path.basename(os.path.normpath(cand)) or cand
@@ -846,9 +845,9 @@ def _remote_head_tip(repo_path, url, isolated_dir, branch, timeout_s):
     git refuse to interpret ANY `url` value as an option, structurally, regardless of its content."""
     if branch:
         rc, out, _err = _run(["git", "--git-dir", isolated_dir, "ls-remote", "--", url,
-                               "refs/heads/%s" % branch], repo_path, timeout_s)
+                               f"refs/heads/{branch}"], repo_path, timeout_s)
         if rc == 0:
-            want = "refs/heads/%s" % branch
+            want = f"refs/heads/{branch}"
             for line in out.splitlines():
                 parts = line.strip().split("\t")
                 if len(parts) == 2 and parts[1] == want and _SHA_RE.match(parts[0]):
@@ -857,7 +856,7 @@ def _remote_head_tip(repo_path, url, isolated_dir, branch, timeout_s):
     rc, out, err = _run(["git", "--git-dir", isolated_dir, "ls-remote", "--heads", "--", url],
                          repo_path, timeout_s)
     if rc != 0:
-        return None, (err.strip() or ("git ls-remote exit %s" % rc))
+        return None, (err.strip() or (f"git ls-remote exit {rc}"))
     heads = []
     for line in out.splitlines():
         parts = line.strip().split("\t")
@@ -916,8 +915,7 @@ def _sweep_ref_namespace(repo_path, namespace):
     if rc2 == 0:
         survivors = [r.strip() for r in out2.splitlines() if r.strip()]
         if survivors:
-            print("repo_verify: RV-009 WARNING -- ref(s) survived the sweep under %r: %s"
-                  % (namespace, survivors), file=sys.stderr)
+            print(f"repo_verify: RV-009 WARNING -- ref(s) survived the sweep under {namespace!r}: {survivors}", file=sys.stderr)
 
 
 # T158 remediation round 5, finding I5-1: the push-log `message` is UNTRUSTED free text (the
@@ -968,7 +966,7 @@ def _push_result_str(entry):
     if result == "ACCEPTED":
         return "ACCEPTED"
     if result == "REJECTED":
-        return "REJECTED(%s)" % _sanitize_push_message(entry.get("message", ""))
+        return "REJECTED({})".format(_sanitize_push_message(entry.get("message", "")))
     return "UNKNOWN"
 
 
@@ -1141,7 +1139,7 @@ def verify_remote(repo_path, url, local_tip, branch, timeout_s, push_log_entry,
             repo_path, timeout_s, extra_env=extra_env)
         unpushed = "UNKNOWN"
         if fetched == 0:
-            rc, out, _err = _run(["git", "rev-list", "--count", "%s..HEAD" % tip], repo_path, timeout_s,
+            rc, out, _err = _run(["git", "rev-list", "--count", f"{tip}..HEAD"], repo_path, timeout_s,
                                   extra_env=extra_env)
             if rc == 0 and out.strip().isdigit():
                 unpushed = int(out.strip())
@@ -1270,7 +1268,7 @@ def _pointer_fetchable(repo_path, sha, remote_names, reachable_map, timeout_s):
             rc, _out, err = _run(
                 ["git", "-c", "gc.auto=0", "--git-dir=" + probe_dir, "fetch", "--no-tags", "-q",
                  "--recurse-submodules=no", "--no-write-fetch-head", "--depth=1", "--filter=tree:0",
-                 "--", url, "%s:refs/probe" % sha],
+                 "--", url, f"{sha}:refs/probe"],
                 repo_path, timeout_s)
             if rc == 0:
                 return "FETCHABLE"
@@ -1294,10 +1292,10 @@ def verify_single_repo(repo_path, relpath, timeout_s, is_submodule, parent_gitli
                         required_remotes=(), scratch_objdir=None):
     rc, out, err = _run(["git", "rev-parse", "HEAD"], repo_path, timeout_s)
     if rc != 0:
-        raise RepoUnreadable(relpath, "git rev-parse HEAD failed: %s" % (err.strip() or ("exit %s" % rc)))
+        raise RepoUnreadable(relpath, "git rev-parse HEAD failed: %s" % (err.strip() or (f"exit {rc}")))
     head = out.strip()
     if not _SHA_RE.match(head):
-        raise RepoUnreadable(relpath, "git rev-parse HEAD did not return a sha: %r" % head)
+        raise RepoUnreadable(relpath, f"git rev-parse HEAD did not return a sha: {head!r}")
 
     rc2, branch_out, _err2 = _run(["git", "symbolic-ref", "--short", "-q", "HEAD"], repo_path, timeout_s)
     branch = branch_out.strip() if rc2 == 0 and branch_out.strip() else None  # None = detached
@@ -1372,7 +1370,7 @@ def verify_single_repo(repo_path, relpath, timeout_s, is_submodule, parent_gitli
             for push_url in _push_urls(repo_path, remote, timeout_s):
                 if url is not None and push_url == url:
                     continue
-                push_out_name = "%s:push" % remote
+                push_out_name = f"{remote}:push"
                 push_rr, push_reason = verify_remote(
                     repo_path, push_url, head, branch, timeout_s, push_log.get(remote),
                     push_out_name, redact_url(push_url), scratch_objdir, real_objects_dir)
@@ -1472,7 +1470,7 @@ def tree_gitlinks(repo_path, head, timeout_s=10):
     closed, never an empty set read as "no gitlinks")."""
     rc, out, err = _run(["git", "ls-tree", "-r", "-z", "--full-tree", head], repo_path, timeout_s)
     if rc != 0:
-        raise RepoUnreadable(repo_path, "git ls-tree -r %s failed: %s" % (head, err.strip() or ("exit %s" % rc)))
+        raise RepoUnreadable(repo_path, "git ls-tree -r {} failed: {}".format(head, err.strip() or (f"exit {rc}")))
     links = {}
     for record in out.split("\x00"):
         if not record:
@@ -1537,29 +1535,26 @@ def read_remotes_config(path):
         with open(path, encoding="utf-8") as fh:
             data = json.load(fh)
     except OSError as exc:
-        raise RemotesConfigError("cannot read --remotes-config %r: %s" % (path, exc))
+        raise RemotesConfigError(f"cannot read --remotes-config {path!r}: {exc}")
     except ValueError as exc:
         # json.JSONDecodeError is a ValueError subclass -- covers truncated/malformed JSON.
-        raise RemotesConfigError("--remotes-config %r is not valid JSON: %s" % (path, exc))
+        raise RemotesConfigError(f"--remotes-config {path!r} is not valid JSON: {exc}")
     if not isinstance(data, dict):
         raise RemotesConfigError(
-            "--remotes-config %r: top-level JSON value must be an object, got %s"
-            % (path, type(data).__name__))
+            f"--remotes-config {path!r}: top-level JSON value must be an object, got {type(data).__name__}")
     unknown_keys = sorted(set(data.keys()) - {"required_remotes"})
     if unknown_keys:
         raise RemotesConfigError(
-            "--remotes-config %r: unrecognised key(s) %s (did you mean 'required_remotes'?)"
-            % (path, ", ".join(repr(k) for k in unknown_keys)))
+            "--remotes-config {!r}: unrecognised key(s) {} (did you mean 'required_remotes'?)".format(path, ", ".join(repr(k) for k in unknown_keys)))
     if "required_remotes" not in data:
         return []  # a deliberate, valid empty document -- no requirement declared
     names = data["required_remotes"]
     if not isinstance(names, list):
         raise RemotesConfigError(
-            "--remotes-config %r: 'required_remotes' must be a JSON list, got %s"
-            % (path, type(names).__name__))
+            f"--remotes-config {path!r}: 'required_remotes' must be a JSON list, got {type(names).__name__}")
     if not all(isinstance(n, str) for n in names):
         raise RemotesConfigError(
-            "--remotes-config %r: every entry in 'required_remotes' must be a string" % (path,))
+            f"--remotes-config {path!r}: every entry in 'required_remotes' must be a string")
     return sorted(set(n for n in names if n.strip()))
 
 
@@ -1606,23 +1601,23 @@ def self_check(timeout_s):
     with tempfile.TemporaryDirectory(prefix="fc_repo_verify_selfcheck_") as tmp:
         rc, _out, err = _run(["git", "init", "-q", "-b", "main", tmp], None, timeout_s)
         if rc != 0:
-            return "self-check FAILED: cannot init synthetic control-needle repo: %s" % err
+            return f"self-check FAILED: cannot init synthetic control-needle repo: {err}"
         _run(["git", "config", "user.email", "fc@example.invalid"], tmp, timeout_s)
         _run(["git", "config", "user.name", "fastcycle"], tmp, timeout_s)
         try:
             _ok, dirty0, untracked0 = worktree_status(tmp, timeout_s)
         except RepoUnreadable as exc:
-            return "self-check FAILED: a brand-new synthetic repo could not even be read: %s" % exc
+            return f"self-check FAILED: a brand-new synthetic repo could not even be read: {exc}"
         if dirty0 or untracked0:
             return ("self-check FAILED: a brand-new empty git repo was reported dirty/untracked "
-                     "(dirty=%r untracked=%r) -- worktree_status() itself is broken" % (dirty0, untracked0))
+                     f"(dirty={dirty0!r} untracked={untracked0!r}) -- worktree_status() itself is broken")
         needle = os.path.join(tmp, "needle.txt")
         with open(needle, "w", encoding="utf-8") as fh:
             fh.write("control needle\n")
         try:
             _ok2, _dirty2, untracked2 = worktree_status(tmp, timeout_s)
         except RepoUnreadable as exc:
-            return "self-check FAILED: repo became unreadable after adding the needle file: %s" % exc
+            return f"self-check FAILED: repo became unreadable after adding the needle file: {exc}"
         if "needle.txt" not in untracked2:
             return ("self-check FAILED: a known-present untracked file (needle.txt) was NOT "
                      "detected -- worktree_status() cannot be trusted (11.4.201/11.4.273)")
@@ -1634,10 +1629,10 @@ def self_check(timeout_s):
 # ------------------------------------------------------------------------------------- markdown
 
 def _write_markdown(path, report):
-    lines = ["# Recursive verification report", "", "Overall: **%s**" % report["overall"], "",
+    lines = ["# Recursive verification report", "", "Overall: **{}**".format(report["overall"]), "",
              "| Repo | Status | Head | Reasons |", "|---|---|---|---|"]
     for r in report["repos"]:
-        lines.append("| %s | %s | %s | %s |" % (r["path"], r["status"], r["head"][:12], ", ".join(r["reasons"]) or "-"))
+        lines.append("| {} | {} | {} | {} |".format(r["path"], r["status"], r["head"][:12], ", ".join(r["reasons"]) or "-"))
     with open(path, "w", encoding="utf-8") as fh:
         fh.write("\n".join(lines) + "\n")
 
@@ -1651,17 +1646,17 @@ def _overall_to_code(overall):
 def _run_once(a):
     self_err = self_check(a.timeout_per_remote)
     if self_err:
-        print("repo_verify: %s" % self_err, file=sys.stderr)
+        print(f"repo_verify: {self_err}", file=sys.stderr)
         return 3
     try:
         report = verify_recursive(a.root, a.timeout_per_remote, a.required_remotes)
     except RepoUnreadable as exc:
-        print("repo_verify: BLIND -- repo unreadable at %r: %s" % (exc.relpath, exc.detail), file=sys.stderr)
+        print(f"repo_verify: BLIND -- repo unreadable at {exc.relpath!r}: {exc.detail}", file=sys.stderr)
         return 4
 
     for r in report["repos"]:
         if r["reasons"]:
-            print("repo_verify: %s %s reasons=%s" % (r["path"], r["status"], ",".join(r["reasons"])), file=sys.stderr)
+            print("repo_verify: {} {} reasons={}".format(r["path"], r["status"], ",".join(r["reasons"])), file=sys.stderr)
 
     code = _overall_to_code(report["overall"])
     ns = argparse.Namespace(schema=SCHEMA, body_json=json.dumps(report), run_meta_json=None,
@@ -1679,7 +1674,7 @@ def _run_once(a):
 def _run_determinism_check(a):
     self_err = self_check(a.timeout_per_remote)
     if self_err:
-        print("repo_verify: %s" % self_err, file=sys.stderr)
+        print(f"repo_verify: {self_err}", file=sys.stderr)
         return 3
     docs = []
     for i in (1, 2):
@@ -1695,7 +1690,7 @@ def _run_determinism_check(a):
     hashes = [fc_common.body_hash_of(d) for d in docs]
     if hashes[0] == hashes[1]:
         return 0
-    print("repo_verify: nondeterministic body_hash %s != %s" % (hashes[0], hashes[1]), file=sys.stderr)
+    print(f"repo_verify: nondeterministic body_hash {hashes[0]} != {hashes[1]}", file=sys.stderr)
     bodies = [fc_common.canon({k: v for k, v in d.items() if k not in fc_common.EXCLUDED}) for d in docs]
     diff = list(difflib.unified_diff(bodies[0].splitlines(), bodies[1].splitlines(), "run1", "run2", lineterm="", n=1))
     for line in diff[:60]:
@@ -1740,13 +1735,13 @@ def main(argv):
         print("repo_verify: --timeout-per-remote must be >= 1", file=sys.stderr)
         return 2
     if not os.path.isdir(a.root):
-        print("repo_verify: BLIND -- --root is not a directory: %s" % a.root, file=sys.stderr)
+        print(f"repo_verify: BLIND -- --root is not a directory: {a.root}", file=sys.stderr)
         return 4
     if a.remotes_config and not os.path.isfile(a.remotes_config):
         # common-conventions "Placement": a config the tool cannot find fails closed, exit 2,
         # naming the missing key -- never guessing (11.4.6). --remotes-config is optional per the
         # contract's invocation line; only an EXPLICITLY-given, unreadable path fails closed.
-        print("repo_verify: --remotes-config file not found: %s" % a.remotes_config, file=sys.stderr)
+        print(f"repo_verify: --remotes-config file not found: {a.remotes_config}", file=sys.stderr)
         return 2
     # T158 remediation round 1, finding #5: actually READ the config (previously only
     # existence-checked above, then silently discarded) -- see read_remotes_config(). T158
@@ -1758,15 +1753,15 @@ def main(argv):
     try:
         a.required_remotes = read_remotes_config(a.remotes_config) if a.remotes_config else []
     except RemotesConfigError as exc:
-        print("repo_verify: %s" % exc, file=sys.stderr)
+        print(f"repo_verify: {exc}", file=sys.stderr)
         return 2
 
     if a.neutralize_repo_filters:
         try:
             install_filter_overrides(discover_untrusted_filter_drivers(a.root, 15))
         except (FilterDiscoveryError, OSError) as exc:
-            print("repo_verify: BLIND -- filter-driver discovery could not complete (%s); refusing to "
-                  "run git reads that could execute one" % exc, file=sys.stderr)
+            print(f"repo_verify: BLIND -- filter-driver discovery could not complete ({exc}); refusing to "
+                  "run git reads that could execute one", file=sys.stderr)
             return 4
 
     try:
@@ -1774,7 +1769,7 @@ def main(argv):
             return _run_determinism_check(a)
         return _run_once(a)
     except Exception as exc:  # C-001: an internal error is never a finding (1) -- BLIND (4)
-        print("repo_verify: internal error: %s: %s" % (type(exc).__name__, exc), file=sys.stderr)
+        print(f"repo_verify: internal error: {type(exc).__name__}: {exc}", file=sys.stderr)
         return 4
 
 

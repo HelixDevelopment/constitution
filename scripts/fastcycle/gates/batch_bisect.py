@@ -227,18 +227,18 @@ def load_batch(path):
         with open(path, "r", encoding="utf-8") as fh:
             batch = json.load(fh)
     except (OSError, json.JSONDecodeError) as exc:
-        sys.stderr.write("batch_bisect run: cannot read/parse --batch %s: %s\n" % (path, exc))
+        sys.stderr.write(f"batch_bisect run: cannot read/parse --batch {path}: {exc}\n")
         return None
     if not isinstance(batch, dict):
-        sys.stderr.write("batch_bisect run: --batch %s must be a JSON object\n" % path)
+        sys.stderr.write(f"batch_bisect run: --batch {path} must be a JSON object\n")
         return None
     batch_id = batch.get("batch_id")
     changes = batch.get("changes")
     if not isinstance(batch_id, str) or not batch_id:
-        sys.stderr.write("batch_bisect run: --batch %s missing string 'batch_id'\n" % path)
+        sys.stderr.write(f"batch_bisect run: --batch {path} missing string 'batch_id'\n")
         return None
     if not isinstance(changes, list) or not changes:
-        sys.stderr.write("batch_bisect run: --batch %s 'changes' must be a non-empty list\n" % path)
+        sys.stderr.write(f"batch_bisect run: --batch {path} 'changes' must be a non-empty list\n")
         return None
     seen_ids = set()
     for i, ch in enumerate(changes):
@@ -251,7 +251,7 @@ def load_batch(path):
                 return None
         cid = ch["change_id"]
         if cid in seen_ids:
-            sys.stderr.write("batch_bisect run: duplicate change_id %r in --batch %s\n" % (cid, path))
+            sys.stderr.write(f"batch_bisect run: duplicate change_id {cid!r} in --batch {path}\n")
             return None
         seen_ids.add(cid)
     return batch
@@ -283,9 +283,9 @@ def build_tree(base_tree_dir, patches_dir, changes):
         if dst_real != tmp_real and not dst_real.startswith(tmp_real + os.sep):
             shutil.rmtree(tmp, ignore_errors=True)
             raise TargetPathEscapeError(
-                "change %r target_file %r resolves to %r, OUTSIDE the "
-                "disposable tree %r -- refusing to write (T085 Round 2 "
-                "B-R2-5(a))" % (ch.get("change_id"), ch["target_file"], dst_real, tmp_real)
+                "change {!r} target_file {!r} resolves to {!r}, OUTSIDE the "
+                "disposable tree {!r} -- refusing to write (T085 Round 2 "
+                "B-R2-5(a))".format(ch.get("change_id"), ch["target_file"], dst_real, tmp_real)
             )
         # T085 Round 3 m5 (MINOR): the pre-fix version above checked
         # ONLY the write-side target_file for containment -- a change's
@@ -300,9 +300,8 @@ def build_tree(base_tree_dir, patches_dir, changes):
         if src_real != patches_dir_real and not src_real.startswith(patches_dir_real + os.sep):
             shutil.rmtree(tmp, ignore_errors=True)
             raise TargetPathEscapeError(
-                "change %r patch %r resolves to %r, OUTSIDE patches_dir "
-                "%r -- refusing to read (T085 Round 3 m5)"
-                % (ch.get("change_id"), ch["patch"], src_real, patches_dir_real)
+                "change {!r} patch {!r} resolves to {!r}, OUTSIDE patches_dir "
+                "{!r} -- refusing to read (T085 Round 3 m5)".format(ch.get("change_id"), ch["patch"], src_real, patches_dir_real)
             )
         shutil.copy2(src, dst)
     return tmp
@@ -478,9 +477,9 @@ def compute_batch_result(batch, base_tree_dir, patches_dir, gate_path):
     # a FAIL batch must name >=1 culprit and vice versa.
     if (batch_verdict == "FAIL") != bool(culprits):
         sys.stderr.write(
-            "batch_bisect run: INTERNAL inconsistency -- batch_verdict=%s "
-            "but culprits=%r; refusing to emit an untrustworthy result "
-            "(exit 4, no result.json)\n" % (batch_verdict, culprits)
+            f"batch_bisect run: INTERNAL inconsistency -- batch_verdict={batch_verdict} "
+            f"but culprits={culprits!r}; refusing to emit an untrustworthy result "
+            "(exit 4, no result.json)\n"
         )
         return None, EXIT_BLIND
 
@@ -519,13 +518,13 @@ def write_result(out_path, doc, run_meta):
 
 def cmd_run(args):
     if not os.path.isdir(args.base_tree):
-        sys.stderr.write("batch_bisect run: --base-tree not a directory: %s\n" % args.base_tree)
+        sys.stderr.write(f"batch_bisect run: --base-tree not a directory: {args.base_tree}\n")
         return EXIT_USAGE
     if not os.path.isdir(args.patches):
-        sys.stderr.write("batch_bisect run: --patches not a directory: %s\n" % args.patches)
+        sys.stderr.write(f"batch_bisect run: --patches not a directory: {args.patches}\n")
         return EXIT_USAGE
     if not os.access(args.gate, os.X_OK):
-        sys.stderr.write("batch_bisect run: --gate is not executable: %s\n" % args.gate)
+        sys.stderr.write(f"batch_bisect run: --gate is not executable: {args.gate}\n")
         return EXIT_USAGE
 
     batch = load_batch(args.batch)
@@ -535,8 +534,7 @@ def cmd_run(args):
         patch_path = os.path.join(args.patches, ch["patch"])
         if not os.path.isfile(patch_path):
             sys.stderr.write(
-                "batch_bisect run: change %r names patch %r, not found under --patches %s\n"
-                % (ch["change_id"], ch["patch"], args.patches)
+                "batch_bisect run: change {!r} names patch {!r}, not found under --patches {}\n".format(ch["change_id"], ch["patch"], args.patches)
             )
             return EXIT_USAGE
         # T085 Round 2 B-R2-5(a): reject a change whose target_file would
@@ -545,11 +543,10 @@ def cmd_run(args):
         # live as a real write outside batch_bisect's own scratch tree.
         if not is_safe_relative_target(ch["target_file"]):
             sys.stderr.write(
-                "batch_bisect run: change %r target_file %r is unsafe -- "
+                "batch_bisect run: change {!r} target_file {!r} is unsafe -- "
                 "it must be a relative path that does not escape the "
                 "disposable tree (absolute paths and '..'-escaping "
-                "segments are refused, T085 Round 2 B-R2-5(a))\n"
-                % (ch["change_id"], ch["target_file"])
+                "segments are refused, T085 Round 2 B-R2-5(a))\n".format(ch["change_id"], ch["target_file"])
             )
             return EXIT_USAGE
 
@@ -571,7 +568,7 @@ def cmd_run(args):
         if h1 != h2:
             sys.stderr.write(
                 "batch_bisect run: --determinism-check FAILED: two consecutive "
-                "runs produced different bodies (%s != %s)\n" % (h1, h2)
+                f"runs produced different bodies ({h1} != {h2})\n"
             )
             return EXIT_FAIL_OR_FINDING
 
@@ -579,7 +576,7 @@ def cmd_run(args):
     try:
         write_result(args.out, doc, run_meta)
     except OSError as exc:
-        sys.stderr.write("batch_bisect run: cannot write --out %s: %s\n" % (args.out, exc))
+        sys.stderr.write(f"batch_bisect run: cannot write --out {args.out}: {exc}\n")
         return EXIT_USAGE
 
     if exit_code == EXIT_OK:
@@ -605,10 +602,10 @@ def load_metrics(path):
         with open(path, "r", encoding="utf-8") as fh:
             metrics = json.load(fh)
     except (OSError, json.JSONDecodeError) as exc:
-        sys.stderr.write("batch_bisect wip-caps: cannot read/parse --metrics %s: %s\n" % (path, exc))
+        sys.stderr.write(f"batch_bisect wip-caps: cannot read/parse --metrics {path}: {exc}\n")
         return None
     if not isinstance(metrics, dict) or not isinstance(metrics.get("queues"), dict):
-        sys.stderr.write("batch_bisect wip-caps: --metrics %s missing object 'queues'\n" % path)
+        sys.stderr.write(f"batch_bisect wip-caps: --metrics {path} missing object 'queues'\n")
         return None
     return metrics
 
@@ -661,7 +658,7 @@ def apply_wip_caps_to_text(text, caps):
             if value == "UNMEASURED" and "#" not in rest:
                 rest = "  " + GAP_COMMENT
             newline = "\n" if line.endswith("\n") else ""
-            out_lines.append("%s%s: %s%s%s" % (m.group("indent"), key, value, rest, newline))
+            out_lines.append("{}{}: {}{}{}".format(m.group("indent"), key, value, rest, newline))
         else:
             out_lines.append(line)
     return "".join(out_lines), matched
@@ -669,12 +666,12 @@ def apply_wip_caps_to_text(text, caps):
 
 def cmd_wip_caps(args):
     if not os.path.isfile(args.thresholds):
-        sys.stderr.write("batch_bisect wip-caps: --thresholds not found: %s\n" % args.thresholds)
+        sys.stderr.write(f"batch_bisect wip-caps: --thresholds not found: {args.thresholds}\n")
         return EXIT_USAGE
     with open(args.thresholds, "r", encoding="utf-8") as fh:
         text = fh.read()
     if "wip_caps:" not in text:
-        sys.stderr.write("batch_bisect wip-caps: --thresholds %s has no 'wip_caps:' block\n" % args.thresholds)
+        sys.stderr.write(f"batch_bisect wip-caps: --thresholds {args.thresholds} has no 'wip_caps:' block\n")
         return EXIT_USAGE
 
     metrics = None
@@ -695,9 +692,8 @@ def cmd_wip_caps(args):
     missing = set(WIP_QUEUES) - matched
     if missing:
         sys.stderr.write(
-            "batch_bisect wip-caps: --thresholds %s wip_caps: block is missing key(s) %s -- "
-            "leaving the file untouched for those keys (never inventing a line, §11.4.6)\n"
-            % (args.thresholds, ", ".join(sorted(missing)))
+            "batch_bisect wip-caps: --thresholds {} wip_caps: block is missing key(s) {} -- "
+            "leaving the file untouched for those keys (never inventing a line, §11.4.6)\n".format(args.thresholds, ", ".join(sorted(missing)))
         )
 
     if args.apply:
@@ -733,7 +729,7 @@ def cmd_wip_caps(args):
             args.thresholds, new_text, backup_tag="pre-wip-caps.bak"
         )
         report["backup_path"] = backup_path
-        print("batch_bisect wip-caps: wrote %s (backup: %s)" % (args.thresholds, backup_path))
+        print(f"batch_bisect wip-caps: wrote {args.thresholds} (backup: {backup_path})")
     else:
         print("batch_bisect wip-caps: --apply not given -- read-only report only (C-006)")
 

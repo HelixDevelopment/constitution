@@ -309,7 +309,7 @@ def var_reads(line):
         if m.group(1) == "!":
             # ${!NAME} indirect, ${!NAME[@]} key list, ${!prefix*} name list
             rest = line[m.end(2):m.end(2) + 2]
-            if m.group(3) or rest.startswith("*") or rest.startswith("@"):
+            if m.group(3) or rest.startswith(("*", "@")):
                 continue
             out.append((m.group(2), False, True)); continue
         op = m.group(4) or ""
@@ -470,7 +470,7 @@ def assign_table(code_lines, exp_lines):
                 if w.startswith("-") and len(w) > 1:
                     flags += w[1:]
                 else:
-                    wm = re.match(r"(" + NAME + r")(?:\[[^\]]*\])?(=(.*))?$", w, re.S)
+                    wm = re.match(r"(" + NAME + r")(?:\[[^\]]*\])?(=(.*))?$", w, re.DOTALL)
                     if wm:
                         has_val = wm.group(2) is not None
                         if has_val or kw == "local" or (kw in ("declare", "typeset") and ("a" in flags or "A" in flags)):
@@ -602,10 +602,10 @@ def dirs_of_word(word, values, here, root, depth=0):
     w = word.strip()
     if w.startswith('"') and w.endswith('"') and len(w) >= 2:
         w = w[1:-1]
-    m = re.match(r"\$\(\s*cd\s+(?:--\s+)?(.*?)\s*(?:&&|;)\s*pwd\s*\)$", w, re.S)
+    m = re.match(r"\$\(\s*cd\s+(?:--\s+)?(.*?)\s*(?:&&|;)\s*pwd\s*\)$", w, re.DOTALL)
     if m:
         return dirs_of_word(m.group(1), values, here, root, depth + 1)
-    m = re.match(r"\$\(\s*dirname\s+(?:--\s+)?(.*?)\s*\)$", w, re.S)
+    m = re.match(r"\$\(\s*dirname\s+(?:--\s+)?(.*?)\s*\)$", w, re.DOTALL)
     if m:
         arg = m.group(1)
         if re.search(r"BASH_SOURCE|\$0\b|\$\{0[:}]", arg):
@@ -619,7 +619,7 @@ def dirs_of_word(word, values, here, root, depth=0):
     if len(pcs) == 1 and pcs[0][0] == "exp" and pcs[0][1].startswith("$") and not pcs[0][1].startswith("$("):
         t = pcs[0][1]
         inner = t[2:-1] if t.startswith("${") else t[1:]
-        mm = re.match(r"(" + NAME + r")(?::?[-=](.*))?$", inner, re.S)
+        mm = re.match(r"(" + NAME + r")(?::?[-=](.*))?$", inner, re.DOTALL)
         if mm:
             for v in values.get(mm.group(1), []) + ([mm.group(2)] if mm.group(2) else []):
                 out |= dirs_of_word(v, values, here, root, depth + 1)
@@ -664,7 +664,7 @@ def resolve_word(word, values, here, root, self_path, depth=0, seen=None):
     if len(pieces) == 1 and last_t.startswith("$") and not last_t.startswith("$("):
         inner = last_t[2:-1] if last_t.startswith("${") else last_t[1:]
         dflt = None
-        m = re.match(r"(" + NAME + r")(?::?[-=])(.*)$", inner, re.S)
+        m = re.match(r"(" + NAME + r")(?::?[-=])(.*)$", inner, re.DOTALL)
         vn = inner
         if m:
             vn, dflt = m.group(1), m.group(2)
@@ -710,7 +710,7 @@ def resolve_sources(path, code_lines, exp_lines, root, raw_lines=None):
                 unresolved.append((ln, "<(process-substitution)"))
             elif e > st:
                 w = exp[st:e]
-                if w.startswith("<(") or w.startswith("<"):   # `source <(cat lib)`: process substitution, never a file
+                if w.startswith(("<(", "<")):   # `source <(cat lib)`: process substitution, never a file
                     unresolved.append((ln, "<(process-substitution)"))
                 else:
                     one(ln, w)
@@ -801,7 +801,7 @@ def census(path, root, _seen=None):
         if o[0] == "var":
             return o[1] not in nonjq_vars
         if o[0] == "file":   # generated file: armed when it looks like a jq program or a jq command line names it
-            return bool(re.search(r"jq|yq", o[1], re.I)) or (o[1] != "" and o[1] in jq_text)
+            return bool(re.search(r"jq|yq", o[1], re.IGNORECASE)) or (o[1] != "" and o[1] in jq_text)
         return False
     jqlit = ["".join(t for o, t in rl if _armed(o)) for rl in regions]
     assigned = assigned_names(code, exp)

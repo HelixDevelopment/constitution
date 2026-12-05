@@ -211,8 +211,8 @@ def _blind_load_failure(what, exc):
     -- C-001 exit 4, "no honest report is possible" -- never the uncaught
     exception's exit 1, which this tool's exit table reserves for a hand-
     verification mismatch / determinism finding. Nothing is written."""
-    print("cycle_report: BLIND: could not load %s (%s: %s) -- no honest report is possible "
-          "(C-001 exit 4)" % (what, type(exc).__name__, exc), file=sys.stderr)
+    print(f"cycle_report: BLIND: could not load {what} ({type(exc).__name__}: {exc}) -- no honest report is possible "
+          "(C-001 exit 4)", file=sys.stderr)
     raise SystemExit(4)
 
 
@@ -236,7 +236,7 @@ def _require_api(module, what):
     """V4-4: BLIND (exit 4) when a loaded sibling lacks part of the API."""
     missing = [a for a in _REQUIRED_API[what] if not hasattr(module, a)]
     if missing:
-        _blind_load_failure(what, AttributeError("the module loads but lacks %s" % ", ".join(missing)))
+        _blind_load_failure(what, AttributeError("the module loads but lacks {}".format(", ".join(missing))))
     return module
 
 
@@ -411,7 +411,7 @@ def default_repo_root():
 # Small time helpers
 # ---------------------------------------------------------------------------
 def to_ms(seconds):
-    return int(round(seconds * 1000))
+    return round(seconds * 1000)
 
 
 def date_of(iso_or_dt):
@@ -511,7 +511,7 @@ def measured_stage(stage, start_iso, start_src, end_iso, end_src,
     if start_src == "db_write" and end_src == "db_write":
         raise AssertionError(
             "CT-003 violation: refusing to label a db_write-to-db_write span as "
-            "elapsed for stage %r -- must be tracker_update_span, not elapsed" % stage)
+            f"elapsed for stage {stage!r} -- must be tracker_update_span, not elapsed")
     start = measured_instant(start_iso, start_src, start_evidence)
     end = measured_instant(end_iso, end_src, end_evidence)
     elapsed_s = (parse_iso(end_iso) - parse_iso(start_iso)).total_seconds()
@@ -539,14 +539,14 @@ def passthrough_stage(raw):
                 d["evidence_path"] = v["evidence_path"]
             out[key] = d
         else:
-            raise ValueError("stage %r: bad %s value %r" % (stage, key, v))
+            raise ValueError(f"stage {stage!r}: bad {key} value {v!r}")
     elapsed = raw.get("elapsed")
     if elapsed == "UNMEASURED" or elapsed is None:
         out["elapsed"] = "UNMEASURED"
     elif isinstance(elapsed, (int, float)):
         out["elapsed"] = to_ms(elapsed)
     else:
-        raise ValueError("stage %r: bad elapsed value %r" % (stage, elapsed))
+        raise ValueError(f"stage {stage!r}: bad elapsed value {elapsed!r}")
     if out["start"] == "UNMEASURED" or out["end"] == "UNMEASURED" or out["elapsed"] == "UNMEASURED":
         mi = raw.get("missing_instrument")
         out["missing_instrument"] = mi if mi else INSTRUMENT_TEMPLATES[stage].format(item_id="?")
@@ -739,14 +739,14 @@ def git_subject_matches(repo_root, item_id, cutoff_end=None, timeout_s=60):
     COMMIT_ATTRIBUTION_BY_GREP if trusted)."""
     try:
         out = subprocess.run(
-            ["git", "log", "--all", "-i", "--grep=%s" % item_id,
+            ["git", "log", "--all", "-i", f"--grep={item_id}",
              "--pretty=format:%H|%ad|%cd|%s", "--date=iso-strict"],
             cwd=repo_root, capture_output=True, text=True, timeout=timeout_s,
         )
     except subprocess.TimeoutExpired:
         return "error", "git log timed out after %ds" % timeout_s
     except OSError as exc:
-        return "error", "git log could not be started: %s" % exc
+        return "error", f"git log could not be started: {exc}"
     if out.returncode != 0:
         err_lines = (out.stderr or "").strip().splitlines()
         return "error", "git log rc=%d: %s" % (
@@ -801,8 +801,8 @@ def unmeasured_git_failure(item_id, err):
     names this item'."""
     st = unmeasured_stage("commit_push", item_id)
     st["missing_instrument"] = (
-        "git log FAILED while looking for commits naming %s (%s) -- commit_push "
-        "could not be measured; this is NOT evidence that no commit exists" % (item_id, err))
+        f"git log FAILED while looking for commits naming {item_id} ({err}) -- commit_push "
+        "could not be measured; this is NOT evidence that no commit exists")
     st["instrument_error"] = err
     return st
 
@@ -823,8 +823,8 @@ def commit_push_from_matches(item_id, matches, subject_of):
         "commit_push",
         start_m["author_date"], "git_author",
         end_m["committer_date"], "git_committer",
-        start_evidence="git_log#%s" % start_m["sha"],
-        end_evidence="git_log#%s" % end_m["sha"],
+        start_evidence="git_log#{}".format(start_m["sha"]),
+        end_evidence="git_log#{}".format(end_m["sha"]),
     )
     stage["push_instant"] = "UNMEASURED"
     stage["push_missing_instrument"] = PUSH_MISSING_INSTRUMENT
@@ -1168,21 +1168,21 @@ def reconstruct_from_evidence(item_id, item_history, git_log_entries, evidence_f
     build_evidence_path = None
     for f in (evidence_files_present or []):
         path = f.get("path", "")
-        if re.search(r"build", path, re.I) and "builds.tsv" in path.lower():
+        if re.search(r"build", path, re.IGNORECASE) and "builds.tsv" in path.lower():
             build_found = True
             build_evidence_path = path
             break
     build_stage = unmeasured_stage("build", item_id)
     if build_found:
         build_stage["missing_instrument"] = (
-            "per-item build-log/builds.tsv row keyed to %s: a build-evidence "
-            "file (%s) was found among evidence_files_present. "
+            f"per-item build-log/builds.tsv row keyed to {item_id}: a build-evidence "
+            f"file ({build_evidence_path}) was found among evidence_files_present. "
             "docs/build/resources/builds.tsv rows DO carry a real two-sided "
             "start_ts/end_ts span plus a short-sha build_id (R1 Finding 2) -- "
             "the real blocker is the SAME class of gap as the gate_runs "
             "stage: no build_id-to-item join exists yet to attribute a "
-            "builds.tsv row to %s -- correctly UNMEASURED, not merely "
-            "unattempted." % (item_id, build_evidence_path, item_id))
+            f"builds.tsv row to {item_id} -- correctly UNMEASURED, not merely "
+            "unattempted.")
     stages["build"] = build_stage
 
     # review_rounds: ATM-1055-batch fix (S12, defect 2) -- T034's
@@ -1344,7 +1344,7 @@ def compute_medians(records):
         for stage in STAGES:
             vals, n_total, n_negative = stage_values(recs, stage)
             out[stage] = {
-                "value_ms": int(round(statistics.median(vals))) if vals else "UNMEASURED",
+                "value_ms": round(statistics.median(vals)) if vals else "UNMEASURED",
                 "n_measured": len(vals),
                 "n_total": n_total,
             }
@@ -1421,8 +1421,7 @@ def compute_reopen_block(population, window, as_of):
     block["population"] = len(items)
     if block.get("rate") == "RATE_NOT_COMPUTABLE":
         if block.get("mismatched_items"):
-            block["reason"] = ("population mismatch: reopened in window but never closed: %s"
-                               % ", ".join(block["mismatched_items"]))
+            block["reason"] = ("population mismatch: reopened in window but never closed: {}".format(", ".join(block["mismatched_items"])))
         else:
             block["reason"] = "no closed items in the population"
     return block
@@ -1464,7 +1463,7 @@ def check_hand_verified(records, hand_verified_path):
         with open(hand_verified_path, encoding="utf-8") as fh:
             entries = json.load(fh)
     except (OSError, ValueError) as exc:
-        return 2, "hand-verified file unreadable: %s" % exc
+        return 2, f"hand-verified file unreadable: {exc}"
     if not isinstance(entries, list) or not all(isinstance(e, dict) for e in entries):
         return 2, "hand-verified file must be a JSON list of objects"
     distinct_items = {e.get("item_id") for e in entries}
@@ -1477,19 +1476,18 @@ def check_hand_verified(records, hand_verified_path):
         item_id, stage, field, expected = e.get("item_id"), e.get("stage"), e.get("field"), e.get("expected_value")
         rec = by_item.get(item_id)
         if rec is None:
-            mismatches.append("item %s is not in this report" % item_id)
+            mismatches.append(f"item {item_id} is not in this report")
             continue
         stage_rec = next((s for s in rec["stages"] if s["stage"] == stage), None)
         if stage_rec is None:
-            mismatches.append("item=%s stage=%s: no such stage" % (item_id, stage))
+            mismatches.append(f"item={item_id} stage={stage}: no such stage")
             continue
         if field not in stage_rec:
-            mismatches.append("item=%s stage=%s field=%s: field absent" % (item_id, stage, field))
+            mismatches.append(f"item={item_id} stage={stage} field={field}: field absent")
             continue
         actual = stage_rec[field]
         if actual != expected:
-            mismatches.append("item=%s stage=%s field=%s expected=%r actual=%r" % (
-                item_id, stage, field, expected, actual))
+            mismatches.append(f"item={item_id} stage={stage} field={field} expected={expected!r} actual={actual!r}")
             continue
         compared_items.add(item_id)
     if mismatches:
@@ -1557,16 +1555,16 @@ def render_md(doc):
     lines = ["# Cycle-Time Report", ""]
     if doc.get("state") == "NO_DATA_IN_WINDOW":
         w = doc["window"]
-        lines.append("no data in window [%s, %s]" % (w["from"], w["to"]))
+        lines.append("no data in window [{}, {}]".format(w["from"], w["to"]))
         return "\n".join(lines) + "\n"
-    lines.append("as_of: %s" % doc.get("as_of"))
-    lines.append("window: %s .. %s" % (doc["window"]["from"], doc["window"]["to"]))
+    lines.append("as_of: {}".format(doc.get("as_of")))
+    lines.append("window: {} .. {}".format(doc["window"]["from"], doc["window"]["to"]))
     lines.append("")
     for r in doc.get("records", []):
-        lines.append("## %s (%s)" % (r["item_id"], r["item_type"]))
+        lines.append("## {} ({})".format(r["item_id"], r["item_type"]))
         for s in r["stages"]:
             elapsed = s["elapsed"]
-            lines.append("- %s: %s" % (s["stage"], elapsed if elapsed == "UNMEASURED" else "%dms" % elapsed))
+            lines.append("- {}: {}".format(s["stage"], elapsed if elapsed == "UNMEASURED" else "%dms" % elapsed))
         lines.append("")
     return "\n".join(lines) + "\n"
 
@@ -1579,12 +1577,12 @@ def require_as_of(as_of):
         print("cycle_report: --as-of YYYY-MM-DD is required (no default to today, C-003)", file=sys.stderr)
         return False
     if not re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}", as_of):
-        print("cycle_report: --as-of must be YYYY-MM-DD, got %r" % as_of, file=sys.stderr)
+        print(f"cycle_report: --as-of must be YYYY-MM-DD, got {as_of!r}", file=sys.stderr)
         return False
     try:
         datetime.date.fromisoformat(as_of)
     except ValueError:
-        print("cycle_report: --as-of is not a valid calendar date: %r" % as_of, file=sys.stderr)
+        print(f"cycle_report: --as-of is not a valid calendar date: {as_of!r}", file=sys.stderr)
         return False
     return True
 
@@ -1640,10 +1638,10 @@ def main(argv):
     # --window-json mode takes its bounds from the file; the flags are still
     # validated.
     if args.window_days <= 0:
-        print("cycle_report: --window-days must be a positive integer, got %r" % args.window_days, file=sys.stderr)
+        print(f"cycle_report: --window-days must be a positive integer, got {args.window_days!r}", file=sys.stderr)
         return 2
     if args.min_per_type <= 0:
-        print("cycle_report: --min-per-type must be a positive integer, got %r" % args.min_per_type, file=sys.stderr)
+        print(f"cycle_report: --min-per-type must be a positive integer, got {args.min_per_type!r}", file=sys.stderr)
         return 2
 
     # F6 fix (S12-remediation follow-up round, 2026-10-03): a mistyped or
@@ -1660,11 +1658,10 @@ def main(argv):
     if args.review_records_dir is not None and not os.path.isdir(args.review_records_dir):
         print(
             "cycle_report: --review-records-dir path does not exist (or is "
-            "not a directory): %r -- refusing rather than silently treating "
+            f"not a directory): {args.review_records_dir!r} -- refusing rather than silently treating "
             "a likely operator typo/mistyped path the SAME as a genuinely-"
             "empty-but-valid directory (S11.4.201(6): a blind instrument and "
-            "a clean artifact must never return the identical quiet result)"
-            % args.review_records_dir, file=sys.stderr)
+            "a clean artifact must never return the identical quiet result)", file=sys.stderr)
         return 2
 
     repo_root = os.path.abspath(args.repo_root) if args.repo_root else default_repo_root()
@@ -1675,7 +1672,7 @@ def main(argv):
 
     conn = open_db_readonly(db_path)
     if conn is None:
-        print("cycle_report: tracker DB unreadable at %s" % db_path, file=sys.stderr)
+        print(f"cycle_report: tracker DB unreadable at {db_path}", file=sys.stderr)
         return 4
 
     # The as-of every rule below cuts at: window.to in --window-json mode
@@ -1691,9 +1688,8 @@ def main(argv):
         # cut at another misstates what it measured. The two must agree; a
         # mismatch is a usage error, refused before anything is written.
         if args.as_of != as_of:
-            print("cycle_report: --window-json window.to (%s) differs from --as-of (%s): the report "
-                  "would be labelled as of %s but cut at %s -- refusing (pass --as-of %s)"
-                  % (as_of, args.as_of, args.as_of, as_of, as_of), file=sys.stderr)
+            print(f"cycle_report: --window-json window.to ({as_of}) differs from --as-of ({args.as_of}): the report "
+                  f"would be labelled as of {args.as_of} but cut at {as_of} -- refusing (pass --as-of {as_of})", file=sys.stderr)
             return 2
     else:
         as_of = args.as_of
@@ -1706,7 +1702,7 @@ def main(argv):
         args.needle_fabricated_id, as_of)
     ok, detail = run_needle(conn, needle["present_id"], needle["present_event"],
                             needle["present_on_date"], needle["fabricated_id"])
-    print("cycle_report: %s (needle source: %s)" % (detail, needle["source"]), file=sys.stderr)
+    print("cycle_report: {} (needle source: {})".format(detail, needle["source"]), file=sys.stderr)
     if not ok:
         return 3
 
@@ -1723,7 +1719,7 @@ def main(argv):
         if not type_of:
             body = {"as_of": as_of, "window": window, "state": "NO_DATA_IN_WINDOW"}
             return finish(args, body, run_meta,
-                          "cycle_report: no data in window [%s, %s]" % (window["from"], window["to"]))
+                          "cycle_report: no data in window [{}, {}]".format(window["from"], window["to"]))
         rows_by_id = {}
         for item_id in sorted(type_of):
             item_row = db_item_row(conn, item_id)
@@ -1792,7 +1788,7 @@ def main(argv):
     if args.item:
         item_row = db_item_row(conn, args.item)
         if item_row is None:
-            print("cycle_report: item %s not found in tracker DB" % args.item, file=sys.stderr)
+            print(f"cycle_report: item {args.item} not found in tracker DB", file=sys.stderr)
             return 4
         history = db_item_history(conn, args.item)
         rows_by_id = {args.item: (item_row, history)}
@@ -1820,7 +1816,7 @@ def main(argv):
     if not sel["items"]:
         body = {"as_of": as_of, "window": window, "state": "NO_DATA_IN_WINDOW"}
         return finish(args, body, run_meta,
-                      "cycle_report: no data in window [%s, %s]" % (window["from"], window["to"]))
+                      "cycle_report: no data in window [{}, {}]".format(window["from"], window["to"]))
 
     rows_by_id = {}
     for it in sel["items"]:
@@ -1852,8 +1848,8 @@ def blind_missing_item(item_id):
     row by the time it is read: BLIND (C-001 exit 4) -- never a defaulted
     "Task" type and a None status (the pre-fix behaviour, which invented a
     type for an item it could not read)."""
-    print("cycle_report: BLIND: %s appeared in the window query but has no items row "
-          "(concurrent write?) -- no honest report is possible" % item_id, file=sys.stderr)
+    print(f"cycle_report: BLIND: {item_id} appeared in the window query but has no items row "
+          "(concurrent write?) -- no honest report is possible", file=sys.stderr)
     return 4
 
 
@@ -1879,7 +1875,7 @@ def finish(args, body, run_meta, message, records=None):
     is written."""
     if args.hand_verified and records is not None:
         rc, msg = check_hand_verified(records, args.hand_verified)
-        print("cycle_report: %s" % msg, file=sys.stderr)
+        print(f"cycle_report: {msg}", file=sys.stderr)
         if rc != 0:
             return rc
     elif args.hand_verified:
@@ -1944,14 +1940,14 @@ def run_determinism_check(argv, args, repo_root):
             hashes.append(doc.get("body_hash"))
             docs.append(doc)
     if hashes[0] is None or hashes[0] != hashes[1]:
-        print("cycle_report: nondeterministic: run1=%s run2=%s" % (hashes[0], hashes[1]), file=sys.stderr)
+        print(f"cycle_report: nondeterministic: run1={hashes[0]} run2={hashes[1]}", file=sys.stderr)
         return 1
     body = {k: v for k, v in docs[0].items() if k not in ("schema", "body_hash", "run_meta")}
     doc = write_report(args.out, body, docs[0].get("run_meta", {}))
     if args.md:
         with open(args.md, "w", encoding="utf-8") as fh:
             fh.write(render_md(doc))
-    print("cycle_report: deterministic (body_hash=%s)" % hashes[0])
+    print(f"cycle_report: deterministic (body_hash={hashes[0]})")
     return 0
 
 

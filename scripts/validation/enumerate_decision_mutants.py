@@ -203,13 +203,13 @@ def trap_mutants(line):
         if len(sigs) > 1:
             for s in sigs:
                 rest = " ".join(x for x in sigs if x != s)
-                out.append(("drop_trap_signal", "%strap %s %s\n" % (m.group(1), m.group(2), rest)))
+                out.append(("drop_trap_signal", f"{m.group(1)}trap {m.group(2)} {rest}\n"))
     # an inline `trap '' A B C;` inside a function body
     for im in re.finditer(r"trap '' ([A-Z]+(?: [A-Z]+)+);", line):
         sigs = im.group(1).split()
         for s in sigs:
             rest = " ".join(x for x in sigs if x != s)
-            out.append(("drop_trap_signal", line[:im.start()] + "trap '' %s;" % rest + line[im.end():]))
+            out.append(("drop_trap_signal", line[:im.start()] + f"trap '' {rest};" + line[im.end():]))
         out.append(("drop_trap_inline", line[:im.start()] + line[im.end():].lstrip()))
     return out
 
@@ -257,7 +257,7 @@ def scope_lines(text, spec):
             start = node.body[1].lineno if (isinstance(body0, ast.Expr) and isinstance(
                 getattr(body0, "value", None), ast.Constant) and len(node.body) > 1) else body0.lineno
             return range(start - 1, node.end_lineno)
-    raise SystemExit("function %s not found" % name)
+    raise SystemExit(f"function {name} not found")
 
 
 def enumerate_target(name, root):
@@ -299,14 +299,14 @@ def kill_session(sid):
     group; a session id is kept across setpgid, so the whole tree is found by it.
     Refuses sid <= 1 (section 11.4.263)."""
     if not isinstance(sid, int) or sid <= 1:
-        raise ValueError("refusing to kill session %r" % (sid,))
+        raise ValueError(f"refusing to kill session {sid!r}")
     for _ in range(5):
         found = False
         for d in os.listdir("/proc"):
             if not d.isdigit() or int(d) <= 1:
                 continue
             try:
-                st = open("/proc/%s/stat" % d).read()
+                st = open(f"/proc/{d}/stat").read()
                 rest = st[st.rindex(")") + 2:].split()
             except (OSError, ValueError):
                 continue
@@ -423,11 +423,10 @@ def main(argv):
             t0 = time.monotonic()
             rc, out = run_bounded(t["test"], work, e, t["timeout"])
             if rc != 0:
-                emit("BLIND\t%s\tcontrol needle: the unmutated copy's test exit %r: %s"
-                     % (name, rc, out.strip().splitlines()[-1:] if out.strip() else ""))
+                emit("BLIND\t{}\tcontrol needle: the unmutated copy's test exit {!r}: {}".format(name, rc, out.strip().splitlines()[-1:] if out.strip() else ""))
                 res["BLIND"] += 1
                 continue
-            emit("CONTROL\t%s\tunmutated copy passes (%.0f s)" % (name, time.monotonic() - t0))
+            emit(f"CONTROL\t{name}\tunmutated copy passes ({time.monotonic() - t0:.0f} s)")
             for m in [x for x in allm if x["target"] == name]:
                 with open(tpath, "w", encoding="utf-8") as fh:
                     fh.write(m["text"])
@@ -452,13 +451,12 @@ def main(argv):
                                                        m["old"].strip(), m["new"].strip()))
                 if is_stale_killed(v, m["key"], ledger):
                     res["STALE"] += 1
-                    emit("STALE\t%s\t%s\tledger entry's mutant is KILLED, so its equivalence proof is false: %s"
-                         % (m["key"], name, ledger[m["key"]]["old"]))
+                    emit("STALE\t{}\t{}\tledger entry's mutant is KILLED, so its equivalence proof is false: {}".format(m["key"], name, ledger[m["key"]]["old"]))
         gen = {m["key"] for m in enumerate_all(a.root, targets)}
         for k, ent in ledger.items():
             if ent["target"] in targets and k not in gen:
                 res["STALE"] += 1
-                emit("STALE\t%s\t%s\tledger entry no longer generated: %s" % (k, ent["target"], ent["old"]))
+                emit("STALE\t{}\t{}\tledger entry no longer generated: {}".format(k, ent["target"], ent["old"]))
     finally:
         shutil.rmtree(tmpbase, ignore_errors=True)
     summary = "=== decision mutants: " + " ".join("%s=%d" % (k.lower(), v) for k, v in res.items()) + " ==="

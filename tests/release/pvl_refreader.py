@@ -61,9 +61,7 @@ def pandoc_lines(exe, body):
         raise RuntimeError(p.stderr[:200])
     n = 0
     for b in json.loads(p.stdout)["blocks"]:
-        if b["t"] in ("Para", "Plain") and _strong(b["c"]):
-            n += 1
-        elif b["t"] == "Header" and b["c"][0] in (1, 2) and _strong(b["c"][2]):
+        if b["t"] in ("Para", "Plain") and _strong(b["c"]) or b["t"] == "Header" and b["c"][0] in (1, 2) and _strong(b["c"][2]):
             n += 1
     return ["?"] * n
 
@@ -86,7 +84,7 @@ def selftest():
     else:
         res["pandoc"] = "ok" if len(pandoc_lines(exe, NEEDLE_VISIBLE)) == 1 and not pandoc_lines(exe, NEEDLE_HIDDEN) \
             else "WRONG"
-    print("REFREADER-SELFTEST mdit=%s pandoc=%s" % (res["mdit"], res["pandoc"]))
+    print("REFREADER-SELFTEST mdit={} pandoc={}".format(res["mdit"], res["pandoc"]))
     return 1 if "WRONG" in res.values() else 0
 
 
