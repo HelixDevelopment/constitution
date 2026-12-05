@@ -109,7 +109,21 @@ set -u
 
 for _ge_v in GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_NAMESPACE GIT_SHALLOW_FILE GIT_GRAFT_FILE GIT_REPLACE_REF_BASE GIT_NO_REPLACE_OBJECTS GIT_QUARANTINE_PATH GIT_INTERNAL_SUPER_PREFIX; do unset "$_ge_v"; done; unset _ge_v  # git-env-hermetic: clear the caller's repository-locating git variables first (list = CL_GIT_SCRUB_VARS of scripts/lib/constitution_layout.sh; checked by scripts/validation/git_env_class_census.py)
 SELF_DIR=$(cd "$(dirname "$0")" >/dev/null 2>&1 && pwd)
-ROOT=$(cd "$SELF_DIR/../../.." >/dev/null 2>&1 && pwd)
+# ── default root: the SHARED resolver, never a bare "three levels up" ───────
+# scripts/lib/default_scan_root.sh answers exactly the question this script needs: the CONSUMER
+# superproject when this canon is checked out as a submodule, else THIS canon repository. The
+# literal "$SELF_DIR/../../.." assumed the submodule layout unconditionally, so on a STANDALONE
+# canon checkout it resolved to the workspace directory holding the repository — a directory with
+# no .git, no .specify, no .claude and no skills — against which every check measured nothing and
+# the summary printed a confident 0/7 (measured 2026-12-05; the same validator at the real consumer
+# root printed 4/7). An explicit --root still overrides this (arg parsing, below).
+ROOT=""
+if [ -r "$SELF_DIR/../lib/default_scan_root.sh" ]; then
+	# shellcheck disable=SC1091
+	. "$SELF_DIR/../lib/default_scan_root.sh"
+	ROOT=$(cm_default_scan_root "$SELF_DIR")
+fi
+[ -n "$ROOT" ] || ROOT=$(cd "$SELF_DIR/../../.." >/dev/null 2>&1 && pwd)
 REPORT_FILE=""
 QUIET=0
 SPECIFY_BIN="${SPECIFY_BIN:-specify}"
@@ -138,6 +152,12 @@ log_only() { printf '%s\n' "$*" >>"$LOG_FILE"; }
 
 say "== validate_bridge.sh — run $RUN_ID =="
 say "   root: $ROOT"
+# §11.4.273 — the instrument must not report a null as a finding. A root carrying no VCS and no
+# project scaffolding contains no project, so every verdict below would be about nothing. Say it on
+# stderr (never demoted to narration, never suppressed by --quiet) instead of printing a clean 0/7.
+if [ ! -e "$ROOT/.git" ] && [ ! -d "$ROOT/.specify" ] && [ ! -d "$ROOT/.claude" ] && [ ! -d "$ROOT/.kimi-code" ]; then
+	printf 'validate_bridge.sh: WARNING: %s has no .git, .specify, .claude or .kimi-code — it is not a project root, so every check below measures a directory containing no project. Pass --root <project-root>.\n' "$ROOT" >&2
+fi
 
 if [ -z "$REPORT_FILE" ]; then
 	PROBE="$SELF_DIR/probe_bridge_layers.sh"

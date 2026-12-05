@@ -162,6 +162,10 @@ def main(argv):
     n = int(argv[4]) if len(argv) > 4 else 3000
     try:
         spec = importlib.util.spec_from_file_location("pvl_checker", argv[1])
+        if spec is None or spec.loader is None:
+            # Explicit, so an unloadable checker reads as BLIND rather than surfacing
+            # as an AttributeError on None two lines later.
+            raise ImportError(f"cannot load a spec for {argv[1]}")
         m = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(m)
     except Exception as exc:  # noqa: BLE001

@@ -48,7 +48,18 @@ set -u
 
 NAME="validate_bridge.sh L4-uninstall mutation"
 SELF_DIR=$(cd "$(dirname "$0")" >/dev/null 2>&1 && pwd)
-ROOT=$(cd "$SELF_DIR/../../.." >/dev/null 2>&1 && pwd)
+# The test's own view of the default root MUST be the SAME resolver the validator uses
+# (scripts/lib/default_scan_root.sh): the consumer superproject when this canon is a submodule,
+# else this canon repository itself. Deriving it as "three levels up" instead measured the
+# WORKSPACE directory that contains the canon (a directory with no project in it) and produced a
+# false 0/7 on 2026-12-05 — a generic fix would silently stop covering the validator's real default.
+CANON=$(cd "$SELF_DIR/../.." >/dev/null 2>&1 && pwd)
+ROOT=""
+if [ -r "$SELF_DIR/../lib/default_scan_root.sh" ]; then
+	. "$SELF_DIR/../lib/default_scan_root.sh"
+	ROOT=$(cm_default_scan_root "$SELF_DIR")
+fi
+[ -n "$ROOT" ] || ROOT=$CANON
 VALIDATOR="$SELF_DIR/validate_bridge.sh"
 QUIET=0
 [ "${1:-}" = "--quiet" ] && QUIET=1
@@ -200,10 +211,23 @@ fi
 
 unset SPECIFY_BIN FAKE_SPECIFY_STATE
 
-# ── real-host end-to-end run — honest evidence of the measured 5/7 result ──
+# ── DEFAULT-ROOT (§11.4.273 measurement integrity) — with NO --root, launched from a FOREIGN
+#    cwd, the validator must still measure a directory that actually CONTAINS the project: this
+#    canon repository at its root, or (when this canon is a submodule) its consumer superproject.
+#    The pre-fix derivation ("three levels above scripts/extensions") resolved, on a standalone
+#    canon checkout, to the WORKSPACE directory holding it — no .git, no .specify, no .claude, no
+#    skills of any kind — so every layer and every check was measured against nothing and the
+#    summary read 0/7 while the real consumer measured 4/7. A root with no VCS at it can never be
+#    a legitimate default: that is the invariant asserted here, independent of the resolver.
 REAL_OUT="$TMP/real.out"
-bash "$VALIDATOR" --quiet >"$REAL_OUT" 2>&1
+( cd "$TMP" && bash "$VALIDATOR" >"$REAL_OUT" 2>&1 )
 rc=$?
+DEF_ROOT=$(sed -n 's/^[[:space:]]*root: //p' "$REAL_OUT" | head -1)
+if [ -n "$DEF_ROOT" ] && [ -e "$DEF_ROOT/.git" ] && { [ -f "$DEF_ROOT/Constitution.md" ] || [ -d "$DEF_ROOT/.specify" ] || [ -d "$DEF_ROOT/.claude" ]; }; then
+	ok "DEFAULT-ROOT: no --root from a foreign cwd ($TMP) resolved root='$DEF_ROOT' — a project root (VCS + project scaffolding)${CANON:+; canon is $CANON}"
+else
+	bad "DEFAULT-ROOT: no --root from a foreign cwd resolved root='$DEF_ROOT', which has no .git and no project scaffolding — the validator measured a directory containing no project (the false 0/7 of 2026-12-05); canon is $CANON"
+fi
 REAL_DIR=$(ls -1 "$ROOT/qa-results/hxc159/bridge_validate" 2>/dev/null | sort | tail -1)
 if [ -n "$REAL_DIR" ] && [ -f "$ROOT/qa-results/hxc159/bridge_validate/$REAL_DIR/validate_report.json" ]; then
 	EVALUABLE=$(python3 -c "import json; print(json.load(open('$ROOT/qa-results/hxc159/bridge_validate/$REAL_DIR/validate_report.json'))['evaluable_count'])")
@@ -215,7 +239,7 @@ fi
 
 # ── verdict ──────────────────────────────────────────────────────────────────
 if [ "$FAILS" -eq 0 ]; then
-	say "== $NAME: PASS (5/5 cases) =="
+	say "== $NAME: PASS (6/6 cases) =="
 	exit 0
 fi
 printf '== %s: FAIL (%s failing case(s)) ==\n' "$NAME" "$FAILS" >&2

@@ -11,7 +11,7 @@ import time
 mode, portfile = sys.argv[1], sys.argv[2]
 
 class H(http.server.BaseHTTPRequestHandler):
-    def log_message(self, *a):
+    def log_message(self, format, *args):  # name must match the base signature
         pass
     def do_POST(self):
         n = int(self.headers.get("Content-Length") or 0)

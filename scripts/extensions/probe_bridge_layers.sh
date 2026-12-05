@@ -76,7 +76,16 @@ for _ge_v in GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_
 set -u
 
 SELF_DIR=$(cd "$(dirname "$0")" >/dev/null 2>&1 && pwd)
-ROOT=$(cd "$SELF_DIR/../../.." >/dev/null 2>&1 && pwd)
+# Same default-root contract as validate_bridge.sh: the SHARED resolver (consumer superproject when
+# this canon is a submodule, else this canon repository), never a bare "three levels up" — which
+# resolved to the workspace directory HOLDING a standalone canon checkout and measured nothing.
+ROOT=""
+if [ -r "$SELF_DIR/../lib/default_scan_root.sh" ]; then
+	# shellcheck disable=SC1091
+	. "$SELF_DIR/../lib/default_scan_root.sh"
+	ROOT=$(cm_default_scan_root "$SELF_DIR")
+fi
+[ -n "$ROOT" ] || ROOT=$(cd "$SELF_DIR/../../.." >/dev/null 2>&1 && pwd)
 QUIET=0
 # SPECIFY_BIN override (same contract as the installer/validator); a relative path is resolved against the caller's cwd
 # BEFORE any probe changes directory into --root.

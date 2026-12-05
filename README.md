@@ -732,6 +732,10 @@ implying it exists (§11.4.60 keeps the three formats in sync when export is ena
 | codegraph/Status | 2026-10-05T09:59:56Z | 3 | [md](docs/codegraph/Status.md) | [html](docs/codegraph/Status.html) | [pdf](docs/codegraph/Status.pdf) |
 | codegraph/Status_Summary | 2026-10-05T09:59:56Z | 2 | [md](docs/codegraph/Status_Summary.md) | [html](docs/codegraph/Status_Summary.html) | [pdf](docs/codegraph/Status_Summary.pdf) |
 
+### Mission records
+
+Every v74 production-readiness phase artefact is indexed at [docs/mission/README.md](docs/mission/README.md) so none is an orphan (§11.4.212).
+
 <!-- doc-link-section:end -->
 
 ## Documentation Map
