@@ -26,18 +26,22 @@ The ledger holds paths and digests only (section 8, §11.4.10). Deletes: unlink 
 recursive delete anywhere (§11.4.287). Time: SOURCE_DATE_EPOCH is honoured for the created and backup stamps
 (determinism); a set value that is not a plain integer of seconds, or is out of range, is refused (rc 3).
 """
-import os as _ge_os  # git-env-hermetic: clear the caller's repository-locating git variables first (list = CL_GIT_SCRUB_VARS of scripts/lib/constitution_layout.sh; checked by scripts/validation/git_env_class_census.py)
-for _ge_v in "GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_NAMESPACE GIT_SHALLOW_FILE GIT_GRAFT_FILE GIT_REPLACE_REF_BASE GIT_NO_REPLACE_OBJECTS GIT_QUARANTINE_PATH GIT_INTERNAL_SUPER_PREFIX".split(): _ge_os.environ.pop(_ge_v, None)
 import fcntl
 import hashlib
 import hmac
 import json
 import os
+import os as _ge_os  # git-env-hermetic: clear the caller's repository-locating git variables first (list = CL_GIT_SCRUB_VARS of scripts/lib/constitution_layout.sh; checked by scripts/validation/git_env_class_census.py)
 import re
 import stat
 import subprocess
 import sys
 import time
+
+# The scrub must run before any module-level executable statement (the census's py_top_scrub
+# walks the preamble and tolerates imports before it).
+for _ge_v in "GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_NAMESPACE GIT_SHALLOW_FILE GIT_GRAFT_FILE GIT_REPLACE_REF_BASE GIT_NO_REPLACE_OBJECTS GIT_QUARANTINE_PATH GIT_INTERNAL_SUPER_PREFIX".split():  # noqa: SIM905 - the exact "...".split() AST shape is required by git_env_class_census.py CANON_PY
+    _ge_os.environ.pop(_ge_v, None)
 
 SCHEMA = 1
 LEDGER_REL = ".constitution/wiring.json"
@@ -87,7 +91,7 @@ def read_nofollow(path, limit, what):
         if not stat.S_ISREG(st.st_mode):
             raise Refused(f"{what} is not a regular file")
         if st.st_size > limit:
-            raise Refused("%s is larger than %d bytes" % (what, limit))
+            raise Refused(f"{what} is larger than {limit} bytes")
         data = b""
         while True:
             b = os.read(fd, 65536)
@@ -95,7 +99,7 @@ def read_nofollow(path, limit, what):
                 break
             data += b
             if len(data) > limit:
-                raise Refused("%s is larger than %d bytes" % (what, limit))
+                raise Refused(f"{what} is larger than {limit} bytes")
         return data
     finally:
         os.close(fd)
@@ -114,7 +118,7 @@ def atomic_write(path, data, mode=None, over_link=False):
     if os.path.lexists(path) and stat.S_ISLNK(os.lstat(path).st_mode) and not over_link:
         raise Refused(f"{path} is a symlink; refusing to write through it")
     d = os.path.dirname(path)
-    tmp = os.path.join(d, ".%s.tmp-%d-%s" % (os.path.basename(path), os.getpid(), os.urandom(4).hex()))
+    tmp = os.path.join(d, f".{os.path.basename(path)}.tmp-{os.getpid()}-{os.urandom(4).hex()}")
     fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o644 if mode is None else mode)
     try:
         with os.fdopen(fd, "wb") as f:
@@ -240,7 +244,7 @@ def constitution_version(root):
         env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
         env["GIT_CONFIG_NOSYSTEM"] = "1"
         r = subprocess.run(["git", "-C", root, "describe", "--tags", "--abbrev=0", "--match", "helixconstitution-v*"],
-                           capture_output=True, text=True, env=env, timeout=20)
+                           capture_output=True, text=True, env=env, timeout=20, check=False)
         t = r.stdout.strip()
         if r.returncode == 0 and re.fullmatch(r"helixconstitution-v[0-9]+(\.[0-9]+)*", t):
             return t[len("helixconstitution-v"):]
@@ -570,7 +574,7 @@ class Ledger:
                 if isinstance(hooks, list) and any(isinstance(h, dict) and isinstance(h.get("command"), str)
                                                    and h["command"].endswith(HOOK_SUFFIX) for h in hooks):
                     cands.append({"path": srel, "kind": "json-entry", "agent": "claude",
-                                  "json_path": "hooks.UserPromptSubmit.%d" % i, "shape": "prompt-prefix-hook"})
+                                  "json_path": f"hooks.UserPromptSubmit.{i}", "shape": "prompt-prefix-hook"})
         return {"candidates": cands}
 
     def adopt(self, mode, only):
@@ -634,14 +638,13 @@ class Ledger:
             atomic_write(bgi, b"*\n")
         n, bdir = 0, None
         while True:
-            cand = os.path.join(base, "{}-wiring{}".format(stamp, "" if n == 0 else "-%d" % n))
+            cand = os.path.join(base, "{}-wiring{}".format(stamp, "" if n == 0 else f"-{n}"))
             try:
                 os.mkdir(cand, 0o700)
                 bdir = cand
                 break
             except FileExistsError:
                 n += 1
-        files = {}
         for e in entries:
             if e["type"] == "file":
                 data = read_nofollow(os.path.join(self.project, e["path"]), MAX_FILE, e["path"])
@@ -792,7 +795,7 @@ class Ledger:
         for e, full in restore:
             os.makedirs(os.path.dirname(full), exist_ok=True)
             if e["type"] == "symlink":
-                tmp = full + ".tmp-%d-%s" % (os.getpid(), os.urandom(4).hex())
+                tmp = full + f".tmp-{os.getpid()}-{os.urandom(4).hex()}"
                 os.symlink(e["link"], tmp)
                 os.rename(tmp, full)
             else:
