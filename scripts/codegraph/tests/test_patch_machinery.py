@@ -99,7 +99,7 @@ def make_pkg(base, pre="", parse=PARSE_LIST):
 
 def run(src, dst, *extra):
     p = subprocess.run([sys.executable, TOOL, "--src", src, "--dst", dst, "--patches", "fkidx1", *extra],
-                       capture_output=True, text=True, timeout=120)
+                       capture_output=True, text=True, timeout=120, check=False)
     return p.returncode, p.stdout, p.stderr
 
 
@@ -114,21 +114,25 @@ def case_p1(base):
     # baseline: a clean package builds and the keep-index leaves the parse list
     src = make_pkg(os.path.join(base, "p1a"))
     dst = os.path.join(base, "p1a", "run")
-    rc, out, err = run(src, dst)
-    txt = open(os.path.join(dst, "lib/dist/db/index.js")).read() if rc == 0 else ""
+    rc, _out, _err = run(src, dst)
+    if rc == 0:
+        with open(os.path.join(dst, "lib/dist/db/index.js")) as _fh:
+            txt = _fh.read()
+    else:
+        txt = ""
     check("P1a", rc == 0 and "'idx_edges_source'" not in txt.split("BULK_REF")[0],
           f"clean package builds and drops idx_edges_source from the parse list (rc={rc})")
     # commented duplicate of the list anchor BEFORE the real one
     src = make_pkg(os.path.join(base, "p1b"),
                    pre="// static BULK_PARSE_INDEX_NAMES = ['idx_edges_source', 'idx_edges_other'];\n")
     dst = os.path.join(base, "p1b", "run")
-    rc, out, err = run(src, dst)
+    rc, _out, _err = run(src, dst)
     check("P1b", rc == 2 and not os.path.exists(dst),
           f"commented duplicate list anchor refuses with no runner (rc={rc}, dst_exists={os.path.exists(dst)})")
     # duplicated real declaration
     src = make_pkg(os.path.join(base, "p1c"), parse=PARSE_LIST + PARSE_LIST)
     dst = os.path.join(base, "p1c", "run")
-    rc, out, err = run(src, dst)
+    rc, _out, _err = run(src, dst)
     check("P1c", rc == 2 and not os.path.exists(dst),
           f"duplicated list declaration refuses with no runner (rc={rc}, dst_exists={os.path.exists(dst)})")
 
@@ -153,15 +157,18 @@ def case_p2(base):
     check("P2d", rc == 0 and os.path.isfile(path) and os.access(path, os.X_OK),
           f"--print-bin never prints a missing launcher (rc={rc}, exists={os.path.isfile(path)})")
     # an EXTRA file planted in the runner
-    open(os.path.join(dst, "lib/dist/planted.js"), "w").write("x")
+    with open(os.path.join(dst, "lib/dist/planted.js"), "w") as _fh:
+        _fh.write("x")
     rc, out, _ = run(src, dst)
     check("P2e", rc == 0 and status(out) != "REUSED" and not os.path.exists(os.path.join(dst, "lib/dist/planted.js")),
           f"a planted extra file is NOT reused (status={status(out)})")
     # legacy receipt (no 'patches') with a deleted launcher
     rcp = os.path.join(dst, "RUNNER_RECEIPT.json")
-    rj = json.load(open(rcp))
+    with open(rcp) as _fh:
+        rj = json.load(_fh)
     legacy = {k: rj[k] for k in ("patch_id", "source_dbjs_sha256", "patched_dbjs_sha256") if k in rj}
-    json.dump(legacy, open(rcp, "w"))
+    with open(rcp, "w") as _fh:
+        json.dump(legacy, _fh)
     if os.path.lexists(os.path.join(dst, "bin", "codegraph")):
         os.remove(os.path.join(dst, "bin", "codegraph"))
     rc, out, _ = run(src, dst, "--print-bin")
@@ -213,13 +220,13 @@ def case_p2(base):
 def case_p3():
     code = ("import sys; sys.dont_write_bytecode=True; sys.path.insert(0, sys.argv[1]); import runner_patches as r;"
             "print(','.join(m.PATCH_ID for m in r.load()))")
-    p = subprocess.run([sys.executable, "-c", code, ROOT], capture_output=True, text=True)
+    p = subprocess.run([sys.executable, "-c", code, ROOT], capture_output=True, text=True, check=False)
     got = p.stdout.strip()
     check("P3", got == "fkidx1,resolve1,resolve2", f"default patch set is exactly fkidx1,resolve1,resolve2 (got '{got}')")
     # the untested patches stay selectable BY NAME (opt-in), they are only out of the default
     code = ("import sys; sys.dont_write_bytecode=True; sys.path.insert(0, sys.argv[1]); import runner_patches as r;"
             "print(','.join(m.PATCH_ID for m in r.load(['fkidx1', 'lockfix1', 'datafrag1'])))")
-    p = subprocess.run([sys.executable, "-c", code, ROOT], capture_output=True, text=True)
+    p = subprocess.run([sys.executable, "-c", code, ROOT], capture_output=True, text=True, check=False)
     got = p.stdout.strip()
     check("P3c", got == "fkidx1,lockfix1,datafrag1",
           f"lockfix1 and datafrag1 remain selectable by name (got '{got}', rc={p.returncode})")
@@ -231,7 +238,7 @@ def case_p3b(base):
     # resolved the case is SKIP with a reason, never a PASS.
     code = ("import sys; sys.dont_write_bytecode=True; sys.path.insert(0, sys.argv[1]); import fk_index_patch as m;"
             "print(m.default_src())")
-    p = subprocess.run([sys.executable, "-c", code, ROOT], capture_output=True, text=True)
+    p = subprocess.run([sys.executable, "-c", code, ROOT], capture_output=True, text=True, check=False)
     src = p.stdout.strip()
     if os.environ.get("PATCH_MACH_FORCE_P3B_SKIP") == "1":  # test hook for P5 only: exercise the skip path
         src = ""
@@ -241,15 +248,16 @@ def case_p3b(base):
         print(f"SKIP P3b: topology_unsupported: real codegraph platform package not installed or not resolvable (rc={p.returncode})")
         SKIPS.append("P3b")
         return
-    ver = json.load(open(os.path.join(src, "package.json"))).get("version")
+    with open(os.path.join(src, "package.json")) as _fh:
+        ver = json.load(_fh).get("version")
     dst = os.path.join(base, "p3b", "run")
     q = subprocess.run([sys.executable, TOOL, "--src", src, "--dst", dst],
-                       capture_output=True, text=True, timeout=600)
+                       capture_output=True, text=True, timeout=600, check=False)
     key = ""
     try:
         key = json.loads(q.stdout).get("runner_key", "")
-    except Exception:  # noqa: BLE001
-        pass
+    except Exception:  # noqa: BLE001 — a malformed receipt is a FAIL below, never a crash
+        key = ""
     check("P3b", q.returncode == 0 and key == f"{ver}-fkidx1-resolve1-resolve2",
           f"bare run on the real package {ver} builds the default runner (rc={q.returncode}, key='{key}', "
           f"out={q.stdout.strip()[:160]!r})")
@@ -263,18 +271,21 @@ def case_p4(base):
     rc, out, _ = run(src, dst)
     check("P4a", rc == 0 and status(out) == "REUSED" and not os.path.exists(dst + ".partial"),
           f"stale .partial removed on REUSED (status={status(out)}, partial={os.path.exists(dst + '.partial')})")
-    open(os.path.join(dst, "RUNNER_RECEIPT.json"), "w").write("{corrupt")
+    with open(os.path.join(dst, "RUNNER_RECEIPT.json"), "w") as _fh:
+        _fh.write("{corrupt")
     rc, out, err = run(src, dst)
     check("P4b", rc == 2 and "--force" in err, f"corrupt receipt refuses and names --force (rc={rc})")
     rc, out, err = run(src, dst, "--force")
     check("P4c", rc == 0 and status(out) == "CREATED", f"--force rebuilds over a corrupt receipt (rc={rc})")
     # review round 1 X3: a stale <dst>.partial that is a regular FILE is removed on REUSED too
-    open(dst + ".partial", "w").write("stale\n")
+    with open(dst + ".partial", "w") as _fh:
+        _fh.write("stale\n")
     rc, out, _ = run(src, dst)
     check("P4d", rc == 0 and status(out) == "REUSED" and not os.path.lexists(dst + ".partial"),
           f"stale .partial FILE removed on REUSED (status={status(out)}, left={os.path.lexists(dst + '.partial')})")
     # review round 1 X4: a receipt that is valid JSON but not an object refuses and names --force
-    open(os.path.join(dst, "RUNNER_RECEIPT.json"), "w").write("[]\n")
+    with open(os.path.join(dst, "RUNNER_RECEIPT.json"), "w") as _fh:
+        _fh.write("[]\n")
     rc, out, err = run(src, dst)
     check("P4e", rc == 2 and "--force" in err and status(out) is None,
           f"a non-object receipt ([]) refuses and names --force (rc={rc})")
@@ -287,7 +298,7 @@ def case_p5():
     if os.environ.get("PATCH_MACH_CHILD") == "1":
         return
     env = dict(os.environ, PATCH_MACH_FORCE_P3B_SKIP="1", PATCH_MACH_CHILD="1")
-    p = subprocess.run([sys.executable, os.path.abspath(__file__)], capture_output=True, text=True, env=env, timeout=600)
+    p = subprocess.run([sys.executable, os.path.abspath(__file__)], capture_output=True, text=True, env=env, timeout=600, check=False)
     lines = [ln for ln in p.stdout.splitlines() if ln.strip()]
     last = lines[-1] if lines else ""
     check("P5", p.returncode == 77 and last.startswith("SUMMARY ") and " skip=1 " in last

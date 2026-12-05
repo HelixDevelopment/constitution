@@ -78,7 +78,7 @@ def run_scope(root, baseline, exceptions=None):
     args = [sys.executable, TOOL, "scope", root, baseline]
     if exceptions is not None:
         args.append(exceptions)
-    r = subprocess.run(args, capture_output=True, text=True)
+    r = subprocess.run(args, capture_output=True, text=True, check=False)
     return r.returncode, r.stdout, r.stderr
 
 

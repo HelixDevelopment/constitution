@@ -25,13 +25,13 @@ import importlib.util
 import io
 import json
 import os
-import sqlite3
-import time
 import shutil
+import sqlite3
 import stat
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -158,7 +158,7 @@ class Base(unittest.TestCase):
 
     def sub(self):
         self._n += 1
-        p = os.path.join(self.d, "s%d" % self._n)
+        p = os.path.join(self.d, f"s{self._n:d}")
         os.makedirs(p)
         return p
 
@@ -172,7 +172,7 @@ class Base(unittest.TestCase):
         return e
 
     def run_tool(self, *args, tool=None, env=None):
-        return subprocess.run([sys.executable, tool or TOOL, *args], capture_output=True, text=True, env=env or self.env())
+        return subprocess.run([sys.executable, tool or TOOL, *args], capture_output=True, text=True, env=env or self.env(), check=False)
 
     def run_ok(self, rc, *args, quiet=True, **kw):
         """Run, assert the exit code, stderr silence and a single parseable JSON doc on stdout; return the doc."""
@@ -543,7 +543,7 @@ class Measured(Base):
     def run_spied(self, *args):
         rec = os.path.join(self.sub(), "mkdtemp.rec")  # one record file per run
         p = subprocess.run([sys.executable, "-c", WRAP, *args], capture_output=True, text=True,
-                           env=self.env(FKP_REC=rec, FKP_TOOL=TOOL))
+                           env=self.env(FKP_REC=rec, FKP_TOOL=TOOL), check=False)
         made = []
         if os.path.exists(rec):
             with open(rec, encoding="utf-8") as f:
@@ -636,9 +636,9 @@ class Measured(Base):
         self.assertGreater(sr, 0, "control: the step counter sees the safe-target REPLACE")
         # a full scan of 150000 child rows per REPLACE; measured 2026-11-03: hazard ref ~1049792 steps, indexed parse
         # 560, safe ref 112 (two runs, identical). The floor stays 10x and is also tied to the child-row count.
-        self.assertGreater(hr, 150000, "hazard ref window %d steps: fewer than one step per child row" % hr)
-        self.assertGreater(hr, 10 * hp, "hazard ref window %d steps vs same-run indexed parse window %d" % (hr, hp))
-        self.assertGreater(hr, 10 * sr, "hazard ref window %d steps vs safe target ref window %d" % (hr, sr))
+        self.assertGreater(hr, 150000, f"hazard ref window {hr:d} steps: fewer than one step per child row")
+        self.assertGreater(hr, 10 * hp, f"hazard ref window {hr:d} steps vs same-run indexed parse window {hp:d}")
+        self.assertGreater(hr, 10 * sr, f"hazard ref window {hr:d} steps vs safe target ref window {sr:d}")
 
 
 class Cli(Base):

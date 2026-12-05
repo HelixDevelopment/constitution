@@ -42,16 +42,16 @@ MUTANTS = {
     # (R5 counts the probes: derived-once means zero on the second call). §1.1 pairing for the
     # CON-661 fix — reverting VUE_LOOP_NEW to its pre-fix shape must turn R5 RED.
     "M6": ("    for (const file of helixVueFiles(context.getAllFiles())) { // helix-resolve1",
-           "    for (const file of helixVueFiles(context.getAllFiles())) { // helix-resolve1 mutant-M6\n"
-           "        if (!file.endsWith('.vue'))\n            continue;", "R5"),
+           ("    for (const file of helixVueFiles(context.getAllFiles())) { // helix-resolve1 mutant-M6\n"
+            "        if (!file.endsWith('.vue'))\n            continue;"), "R5"),
     # M7 (CON-667/D7) plan() stops ACTING on the order-aware predicate: init_reset_needed() still answers
     # correctly, but the insertion is deleted, so the 1.6.0 guarantee evaporates silently. R3o (the
     # predicate's golden pair) stays GREEN under M7 — that was the hole: nothing observed the INSERTION.
     # R3i drives the real plan() and asserts the emitted text, so it turns RED here and stays GREEN
     # unmutated (both directions, §11.4.201(1)).
-    "M7": ("    need_init = init_reset_needed(text)\n"
-           "    if need_init:\n"
-           "        p.replace_once(view, RES, INIT_ANCHOR, INIT_NEW, \"initialize() detectFrameworks entry\")\n",
+    "M7": (("    need_init = init_reset_needed(text)\n"
+            "    if need_init:\n"
+            "        p.replace_once(view, RES, INIT_ANCHOR, INIT_NEW, \"initialize() detectFrameworks entry\")\n"),
            "    need_init = init_reset_needed(text)\n", "R3i"),
 }
 

@@ -16,7 +16,8 @@
 # Cross-refs   t_scope_fixture.py, t_scope_mutations.py, run_scope_tests.sh
 # ============================================================================
 import os as _ge_os  # git-env-hermetic: clear the caller's repository-locating git variables first (list = CL_GIT_SCRUB_VARS of scripts/lib/constitution_layout.sh; checked by scripts/validation/git_env_class_census.py)
-for _ge_v in "GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_NAMESPACE GIT_SHALLOW_FILE GIT_GRAFT_FILE GIT_REPLACE_REF_BASE GIT_NO_REPLACE_OBJECTS GIT_QUARANTINE_PATH GIT_INTERNAL_SUPER_PREFIX".split(): _ge_os.environ.pop(_ge_v, None)
+
+for _ge_v in "GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_NAMESPACE GIT_SHALLOW_FILE GIT_GRAFT_FILE GIT_REPLACE_REF_BASE GIT_NO_REPLACE_OBJECTS GIT_QUARANTINE_PATH GIT_INTERNAL_SUPER_PREFIX".split(): _ge_os.environ.pop(_ge_v, None)  # noqa: SIM905 — the census requires this exact one-line canonical scrub shape
 import json
 import os
 import re
@@ -26,7 +27,7 @@ import tempfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
-import t_scope_fixture as fx  # noqa: E402
+import t_scope_fixture as fx  # late import by design: sys.path is extended above
 
 TOOL = os.environ.get("SCOPE_TOOL_DIR") or os.path.dirname(HERE)
 DIST = os.environ.get("SCOPE_RUNNER_DIST") or os.environ.get("CODEGRAPH_RUNNER_DIST", "")
@@ -35,7 +36,7 @@ RESULTS = []
 
 
 def run(args, **kw):
-    p = subprocess.run(args, capture_output=True, text=True, **kw)
+    p = subprocess.run(args, capture_output=True, text=True, **kw, check=False)
     return p.returncode, p.stdout, p.stderr
 
 
@@ -64,6 +65,12 @@ def reasons(rep):
     return sorted({v["check"] for v in (rep or {}).get("violations", [])})
 
 
+def _read(path):
+    """One-line file read under a context manager (SIM115); the call sites keep their own short-circuit guards."""
+    with open(path) as fh:
+        return fh.read()
+
+
 def check(cid, desc, ok, detail: object = ""):   # `detail` is diagnostic payload: every call site passes a tuple/str/exception and it is str()-ed below
     RESULTS.append((cid, bool(ok)))
     print(f"RESULT {cid} {'PASS' if ok else 'FAIL'} {desc}")
@@ -72,9 +79,11 @@ def check(cid, desc, ok, detail: object = ""):   # `detail` is diagnostic payloa
 
 
 def set_count(scope, n):
-    t = open(scope).read()
+    with open(scope) as _fh:
+        t = _fh.read()
     t = re.sub(r"^accepted_count: .*$", f"accepted_count: {n}", t, flags=re.MULTILINE)
-    open(scope, "w").write(t)
+    with open(scope, "w") as _fh:
+        _fh.write(t)
 
 
 def green_fixture(name):
@@ -82,7 +91,7 @@ def green_fixture(name):
     f = fx.build(os.path.join(WORK, name))
     rc, o, e = render(f["scope"], f["root"], "--write")
     assert rc == 0, (rc, o, e)
-    rc, out, err, rep = guard(f["scope"], f["root"], "--print-count")
+    rc, out, _err, _rep = guard(f["scope"], f["root"], "--print-count")
     n = out.strip().splitlines()[-1]
     set_count(f["scope"], n)
     rc, o, e = render(f["scope"], f["root"], "--write")
@@ -101,14 +110,15 @@ if want("T01"):
     a2, b2 = os.path.join(WORK, "t01_b.json"), os.path.join(WORK, "t01_b.block")
     r1 = render(f["scope"], f["root"], "--out-config", a1, "--out-gitignore-block", b1)
     r2 = render(f["scope"], f["root"], "--out-config", a2, "--out-gitignore-block", b2)
-    ok = r1[0] == 0 and r2[0] == 0 and open(a1).read() == open(a2).read() and open(b1).read() == open(b2).read()
-    cfg = json.loads(open(a1).read()) if r1[0] == 0 else {}
+    ok = r1[0] == 0 and r2[0] == 0 and _read(a1) == _read(a2) and _read(b1) == _read(b2)
+    cfg = json.loads(_read(a1)) if r1[0] == 0 else {}
     ex = cfg.get("exclude", [])
     gen = cfg.get("_generated", {})
     ok = ok and "/tp_top/" in ex and "/own_sub/vendored_tp/" in ex and not any(p.rstrip("/") == "/own_sub" for p in ex)
     ok = ok and re.fullmatch(r"[0-9a-f]{64}", str(gen.get("scope_sha256", ""))) \
         and re.fullmatch(r"[0-9a-f]{64}", str(gen.get("gitmodules_sha256", "")))
-    blk = open(b1).read() if r1[0] == 0 else ""
+    with open(b1) as _fh:
+        blk = _fh.read() if r1[0] == 0 else ""
     ok = ok and blk.startswith("# BEGIN helix-codegraph-scope") and "\n!/build/\n" in blk \
         and blk.rstrip().endswith("# END helix-codegraph-scope")
     check("T01", "render deterministic; third-party roots (incl. nested) excluded; own-org not; provenance + block",
@@ -117,7 +127,8 @@ if want("T01"):
 if want("T02"):
     f = fx.build(os.path.join(WORK, "t02"))
     bad = os.path.join(WORK, "t02_bad.yaml")
-    open(bad, "w").write("schema_version: 1\nown_orgs: [unclosed\n")
+    with open(bad, "w") as _fh:
+        _fh.write("schema_version: 1\nown_orgs: [unclosed\n")
     rc1 = render(bad, f["root"], "--out-config", os.path.join(WORK, "t02.json"))[0]
     # gitlink without any URL in .gitmodules and no override -> refuse
     subprocess.run(["git", "config", "-f", ".gitmodules", "--unset", "submodule.tp_top.url"], cwd=f["root"], check=True)
@@ -137,10 +148,10 @@ if want("T04"):
     try:
         f = green_fixture("t04")
         rc, out, err, rep = guard(f["scope"], f["root"])
-        en = set(open(rep["enumeration_file"]).read().split("\n")) if rep else set()
+        en = set(_read(rep["enumeration_file"]).split("\n")) if rep else set()
         ok = rc == 0 and not reasons(rep)
         # owned source re-included by the negation; *secret* DIRECTORY kept (files-only exclusion)
-        ok = ok and rep["negation_targets"].get("/build/", 0) >= 1 and "app/secretmgr/impl.py" in en
+        ok = ok and (rep or {})["negation_targets"].get("/build/", 0) >= 1 and "app/secretmgr/impl.py" in en
         ok = ok and "own_sub/lib.c" in en and "own_sub/vendored_tp/tp.c" not in en and "tp_top/t.c" not in en
         check("T04", "GREEN: rendered fixture -> guard exit 0; build/ re-included; own-org in; third-party out",
               ok, (rc, reasons(rep), err[-1500:]))
@@ -151,15 +162,21 @@ if want("T05"):
     f = green_fixture("t05")
     rc0 = render(f["scope"], f["root"], "--check")[0]
     cg = os.path.join(f["root"], "codegraph.json")
-    orig = open(cg).read()
-    open(cg, "w").write(orig.replace('"/tp_top/"', '"/tp_topX/"'))
+    with open(cg) as _fh:
+        orig = _fh.read()
+    with open(cg, "w") as _fh:
+        _fh.write(orig.replace('"/tp_top/"', '"/tp_topX/"'))
     rc1 = render(f["scope"], f["root"], "--check")[0]
-    open(cg, "w").write(orig)
+    with open(cg, "w") as _fh:
+        _fh.write(orig)
     gi = os.path.join(f["root"], ".gitignore")
-    gorig = open(gi).read()
-    open(gi, "w").write(gorig + "build/\n")          # content after END -> block not last
+    with open(gi) as _fh:
+        gorig = _fh.read()
+    with open(gi, "w") as _fh:
+        _fh.write(gorig + "build/\n")          # content after END -> block not last
     rc2 = render(f["scope"], f["root"], "--check")[0]
-    open(gi, "w").write(re.sub(r"# BEGIN helix-codegraph-scope.*# END helix-codegraph-scope\n", "", gorig, flags=re.DOTALL))
+    with open(gi, "w") as _fh:
+        _fh.write(re.sub(r"# BEGIN helix-codegraph-scope.*# END helix-codegraph-scope\n", "", gorig, flags=re.DOTALL))
     rc3 = render(f["scope"], f["root"], "--check")[0]
     check("T05", "--check: fresh=0; edited config=1; block not last=1; block missing=1",
           (rc0, rc1, rc2, rc3) == (0, 1, 1, 1), (rc0, rc1, rc2, rc3))
@@ -181,8 +198,10 @@ if want("T07"):
 
 if want("T08"):
     f = green_fixture("t08")
-    t = open(f["scope"]).read().replace("regex: '(^|/)qa-results/'", "regex: '(^|/)qa-resultz/'")
-    open(f["scope"], "w").write(t)
+    with open(f["scope"]) as _fh:
+        t = _fh.read().replace("regex: '(^|/)qa-results/'", "regex: '(^|/)qa-resultz/'")
+    with open(f["scope"], "w") as _fh:
+        _fh.write(t)
     render(f["scope"], f["root"], "--write")
     rc, out, err, rep = guard(f["scope"], f["root"])
     check("T08", "blind forbidden-class regex (positive needle unmatched) -> guard exit 4",
@@ -190,8 +209,10 @@ if want("T08"):
 
 if want("T09"):
     f = green_fixture("t09")
-    t = open(f["scope"]).read().replace('present: ["src/main.c"]', 'present: ["src/main.c", "src/not_there.c"]')
-    open(f["scope"], "w").write(t)
+    with open(f["scope"]) as _fh:
+        t = _fh.read().replace('present: ["src/main.c"]', 'present: ["src/main.c", "src/not_there.c"]')
+    with open(f["scope"], "w") as _fh:
+        _fh.write(t)
     render(f["scope"], f["root"], "--write")
     rc, out, err, rep = guard(f["scope"], f["root"])
     check("T09", "enumeration control needle absent -> guard exit 4", rc == 4 and "control_needle" in reasons(rep),
@@ -199,8 +220,10 @@ if want("T09"):
 
 if want("T10"):
     f = green_fixture("t10")
-    t = open(f["scope"]).read().replace('project_excludes: ["/rubbish/"]', 'project_excludes: ["/rubbish/", "/own_sub/"]')
-    open(f["scope"], "w").write(t)
+    with open(f["scope"]) as _fh:
+        t = _fh.read().replace('project_excludes: ["/rubbish/"]', 'project_excludes: ["/rubbish/", "/own_sub/"]')
+    with open(f["scope"], "w") as _fh:
+        _fh.write(t)
     render(f["scope"], f["root"], "--write")
     rc, out, err, rep = guard(f["scope"], f["root"])
     check("T10", "own-org submodule excluded -> guard exit 1 own_org_empty", rc == 1 and "own_org_empty" in reasons(rep),
@@ -208,9 +231,11 @@ if want("T10"):
 
 if want("T11"):
     f = green_fixture("t11")
-    t = open(f["scope"]).read()
+    with open(f["scope"]) as _fh:
+        t = _fh.read()
     t = re.sub(r"^accepted_count: .*$", "accepted_count: 1000", t, flags=re.MULTILINE)
-    open(f["scope"], "w").write(t)
+    with open(f["scope"], "w") as _fh:
+        _fh.write(t)
     render(f["scope"], f["root"], "--write")
     rc, out, err, rep = guard(f["scope"], f["root"])
     check("T11", "enumerated count outside tolerance -> guard exit 1 count_out_of_tolerance",
@@ -221,7 +246,7 @@ if want("T12"):
     rc, out, err, rep = guard(f["scope"], f["root"], "--print-count")
     lines = out.strip().splitlines()
     check("T12", "--print-count prints exactly the integer count on stdout",
-          rc == 0 and len(lines) == 1 and lines[0].isdigit() and int(lines[0]) == rep["count"], (rc, out))
+          rc == 0 and len(lines) == 1 and lines[0].isdigit() and int(lines[0]) == (rep or {})["count"], (rc, out))
 
 if want("T13"):
     # contract-only needs no accepted count: build + render only, so a DRIFTED runner (mutation M3/M3b) reaches
@@ -236,10 +261,12 @@ if want("T14"):
     # exclusion voided by a later negation (last-match-wins in the engine's `ignore` matcher): the renderer must
     # REFUSE (exit 3, naming both patterns); the intended carve-out pair (`*secret*` + `!*secret*/`) alone is fine.
     def with_secrets(f, lst):
-        t = open(f["scope"]).read()
+        with open(f["scope"]) as _fh:
+            t = _fh.read()
         t2 = re.sub(r"^  secrets: \[.*\]$", "  secrets: " + lst, t, flags=re.MULTILINE)
         assert t2 != t or lst in t
-        open(f["scope"], "w").write(t2)
+        with open(f["scope"], "w") as _fh:
+            _fh.write(t2)
     f = fx.build(os.path.join(WORK, "t14"))
     with_secrets(f, '[".env", "*.env", "**/secrets/", "*secret*", "!*secret*/"]')          # BAD order
     rb, ob, eb = render(f["scope"], f["root"], "--out-config", os.path.join(WORK, "t14_bad.json"))
@@ -252,10 +279,12 @@ if want("T15"):
     # `include_patterns` -> codegraph.json `include`: forces source that a NESTED .gitignore hides back into the index
     # (root .gitignore negations cannot reach it); an include target that enumerates nothing is a violation.
     def with_include(f, lst):
-        t = open(f["scope"]).read()
+        with open(f["scope"]) as _fh:
+            t = _fh.read()
         t2 = re.sub(r"^include_patterns: .*$", "include_patterns: " + lst, t, flags=re.MULTILINE)
         assert t2 != t or lst in t
-        open(f["scope"], "w").write(t2)
+        with open(f["scope"], "w") as _fh:
+            _fh.write(t2)
     def enumerated(rep):
         return set(open(rep["enumeration_file"]).read().split("\n")) if rep else set()
     f = fx.build(os.path.join(WORK, "t15"))
@@ -265,7 +294,7 @@ if want("T15"):
     absent = "app/vend/gen/g.py" not in enumerated(rep0) and "app/vend/keep.py" in enumerated(rep0)
     with_include(f, '["/app/vend/gen/"]')
     assert render(f["scope"], f["root"], "--write")[0] == 0
-    cfg = json.loads(open(os.path.join(f["root"], "codegraph.json")).read())
+    cfg = json.loads(_read(os.path.join(f["root"], "codegraph.json")))
     rc1, out1, err1, rep1 = guard(f["scope"], f["root"], "--print-count")
     present = "app/vend/gen/g.py" in enumerated(rep1) and cfg.get("include") == ["/app/vend/gen/"]
     with_include(f, '["/app/vend/nothing_here/"]')

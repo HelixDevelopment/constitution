@@ -2,6 +2,7 @@
 # test_codegraph_mcp_mutate.py <id> <copy-dir> — apply ONE named mutation to codegraph_mcp.sh in a COPY of the tooling.
 # Prints the W-list that must FAIL. Exit 2 on unknown id / anchor not exactly once.
 import sys
+
 F = "codegraph_mcp.sh"
 NOREC = [(F, 'assert rc.get("patch_set") == ["mcpro1"],', 'assert True or rc.get("patch_set") == ["mcpro1"],'),
          (F, 'assert str(rc.get("runner_key", "")).endswith("-mcpro1"),', 'assert True or str(rc.get("runner_key", "")).endswith("-mcpro1"),'),
@@ -22,8 +23,10 @@ if len(sys.argv) != 3 or sys.argv[1] not in MUT:
 edits, expect = MUT[sys.argv[1]]
 for rel, old, new in edits:
     path = sys.argv[2].rstrip("/") + "/" + rel
-    text = open(path, encoding="utf-8").read()
+    with open(path, encoding="utf-8") as _fh:
+        text = _fh.read()
     if text.count(old) != 1:
-        sys.stderr.write("anchor occurs %dx in %s: %r\n" % (text.count(old), rel, old[:70])); sys.exit(2)
-    open(path, "w", encoding="utf-8").write(text.replace(old, new, 1))
+        sys.stderr.write(f"anchor occurs {text.count(old):d}x in {rel}: {old[:70]!r}\n"); sys.exit(2)
+    with open(path, "w", encoding="utf-8") as _fh:
+        _fh.write(text.replace(old, new, 1))
 print(expect)

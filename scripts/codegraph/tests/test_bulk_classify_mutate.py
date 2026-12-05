@@ -96,12 +96,14 @@ def main():
             if m[0] != mid:
                 continue
             path = os.path.join(d, m[1])
-            src = open(path, encoding="utf-8").read()
+            with open(path, encoding="utf-8") as _fh:
+                src = _fh.read()
             n = src.count(m[2])
             if n != 1:
                 print(f"anchor for {mid} occurs {n} times in {m[1]} (need exactly 1)", file=sys.stderr)
                 return 1
-            open(path, "w", encoding="utf-8").write(src.replace(m[2], m[3]))
+            with open(path, "w", encoding="utf-8") as _fh:
+                _fh.write(src.replace(m[2], m[3]))
             return 0
         print(f"unknown mutant {mid}", file=sys.stderr)
         return 1

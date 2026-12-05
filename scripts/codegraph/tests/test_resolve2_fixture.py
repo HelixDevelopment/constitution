@@ -9,7 +9,10 @@ Purpose  A tiny project in which Swift call sites can ONLY resolve through the
          (Java), so "materialize every method node" is observable.
 Output   files under <dir>; idempotent (the dir is recreated).
 """
-import os, shutil, sys
+import os
+import shutil
+import sys
+
 d, n_java = sys.argv[1], int(sys.argv[2])
 shutil.rmtree(d, ignore_errors=True)
 os.makedirs(os.path.join(d, "objc"), exist_ok=True)

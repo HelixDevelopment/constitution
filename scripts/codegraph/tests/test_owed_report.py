@@ -12,7 +12,12 @@ Side effects creates and removes temp dirs only
 Dependencies python3 (stdlib only)
 Cross-refs   owed_report.py, test_owed_report_mutations.sh, docs/scripts/owed_report.md, constitution §11.4.18 / §11.4.201 / §11.4.224 / §11.4.273
 """
-import json, os, subprocess, sys, tempfile, unittest
+import json
+import os
+import subprocess
+import sys
+import tempfile
+import unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 TOOL = os.environ.get("TOOL", os.path.join(HERE, "..", "owed_report.py"))
@@ -26,7 +31,7 @@ def w(root, rel, text="x\n"):
 
 
 def run(root, *extra):
-    return subprocess.run([sys.executable, TOOL, "--root", root, *extra], capture_output=True, text=True)
+    return subprocess.run([sys.executable, TOOL, "--root", root, *extra], capture_output=True, text=True, check=False)
 
 
 def report(root, *extra):
@@ -69,7 +74,7 @@ class T(unittest.TestCase):
         self.d = tempfile.mkdtemp(prefix="owed_test_"); Fx(self.d)
 
     def tearDown(self):
-        subprocess.run(["rm", "-rf", self.d])
+        subprocess.run(["rm", "-rf", self.d], check=False)
 
     # oracle: SPECIFIED (hand-built fixture tree whose owed-tool lists are known by construction)
     def test_01_discovers_exactly_the_governed_tools(self):
@@ -134,7 +139,7 @@ class T(unittest.TestCase):
             r = run(empty); self.assertEqual(r.returncode, 3, r.stdout + r.stderr); self.assertIn("REFUSED", r.stderr)
             self.assertNotIn("owed_count", r.stdout)
         finally:
-            subprocess.run(["rm", "-rf", empty])
+            subprocess.run(["rm", "-rf", empty], check=False)
 
     # oracle: SPECIFIED (hand-built fixture tree whose owed-tool lists are known by construction)
     def test_09_missing_root_refuses(self):
