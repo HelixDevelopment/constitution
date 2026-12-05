@@ -23,7 +23,7 @@ try:
     c = credscan.scan_text(text.replace("\\n", "\n"))
     if not c:
         sys.exit(0)
-    summ = ", ".join("%s=%d" % kv for kv in sorted(c.items()))
+    summ = ", ".join(f"{kv[0]}={kv[1]}" for kv in sorted(c.items()))
     mode = os.environ.get("CREDSCAN_HOOK_MODE", "block")
     if name == "UserPromptSubmit" and mode == "block" and set(c) & credscan.HIGH_CONF:
         print(json.dumps({"decision": "block",
@@ -34,5 +34,5 @@ try:
             "additionalContext": f"credscan: credential-shaped value(s) present ({summ}). Do not repeat them; the local transcript now holds them, so rotate if real."}}))
 except SystemExit:
     raise
-except Exception:
+except Exception:  # noqa: BLE001 - a hook must fail OPEN: an internal bug in this scanner may never block the operator's prompt or tool result (documented HONEST LIMIT above; test_malformed_input_fails_open_exit0 pins it)
     sys.exit(0)

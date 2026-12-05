@@ -20,7 +20,7 @@ Design  : spans are consumed in class priority order so one token counts once;
 """
 import os as _ge_os  # git-env-hermetic: clear the caller's repository-locating git variables first (list = CL_GIT_SCRUB_VARS of scripts/lib/constitution_layout.sh; checked by scripts/validation/git_env_class_census.py)
 
-for _ge_v in ["GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_PREFIX", "GIT_COMMON_DIR", "GIT_OBJECT_DIRECTORY", "GIT_ALTERNATE_OBJECT_DIRECTORIES", "GIT_NAMESPACE", "GIT_SHALLOW_FILE", "GIT_GRAFT_FILE", "GIT_REPLACE_REF_BASE", "GIT_NO_REPLACE_OBJECTS", "GIT_QUARANTINE_PATH", "GIT_INTERNAL_SUPER_PREFIX"]: _ge_os.environ.pop(_ge_v, None)
+for _ge_v in "GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_NAMESPACE GIT_SHALLOW_FILE GIT_GRAFT_FILE GIT_REPLACE_REF_BASE GIT_NO_REPLACE_OBJECTS GIT_QUARANTINE_PATH GIT_INTERNAL_SUPER_PREFIX".split(): _ge_os.environ.pop(_ge_v, None)  # noqa: SIM905 - must stay "<list>".split(): scripts/validation/git_env_class_census.py only recognises HERMETIC in this exact shape (a list literal reads as UNSCRUBBED, measured)
 import argparse
 import json
 import math
@@ -83,7 +83,7 @@ def scan_text(text):
     return counts
 
 SKIP_DIRS = {".git", "node_modules", "__pycache__", ".venv", "vendor"}
-MAX_BYTES = int(os.environ.get("CREDSCAN_MAX_BYTES", 4 * 1024 * 1024 * 1024))   # hard ceiling; big files are streamed, not skipped
+MAX_BYTES = int(os.environ.get("CREDSCAN_MAX_BYTES", str(4 * 1024 * 1024 * 1024)))   # hard ceiling; big files are streamed, not skipped
 CHUNK = 8 * 1024 * 1024        # streaming read size
 MAX_UNBROKEN = 32 * 1024 * 1024   # a run with no newline longer than this is cut (a token spanning the cut is missed)
 
@@ -180,14 +180,15 @@ def default_roots():
 
 def _version():
     import hashlib
-    try: src = open(os.path.abspath(__file__), "rb").read()      # the whole counting logic, not only the regexes
+    try:
+        with open(os.path.abspath(__file__), "rb") as f: src = f.read()      # the whole counting logic, not only the regexes
     except OSError: src = b""
     return hashlib.sha256(src + repr(MAX_BYTES).encode()).hexdigest()[:16]
 
 def load_cache(path):
     """Counts-only incremental cache {path: [mtime_ns, size, ino, dev, ctime_ns, counts|null, skip|null]}; any doubt -> empty."""
     try:
-        d = json.load(open(path))
+        with open(path) as f: d = json.load(f)
         if d.get("schema") == 1 and d.get("version") == _version() and isinstance(d.get("files"), dict):
             ok = {}
             for k, e in d["files"].items():       # a malformed entry is a miss, never an error
@@ -200,7 +201,7 @@ def load_cache(path):
     return {}
 
 def save_cache(path, files):
-    tmp = "%s.%d.tmp" % (path, os.getpid())
+    tmp = f"{path}.{os.getpid()}.tmp"
     try: os.unlink(tmp)
     except FileNotFoundError: pass
     fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600)
@@ -310,10 +311,10 @@ def main(argv):
         if a.json: print(json.dumps(res, indent=1))
         else:
             for f in res["files"]:
-                print("{}\t{}".format(f["path"], ",".join("%s=%d" % kv for kv in sorted(f["counts"].items()))))
+                print("{}\t{}".format(f["path"], ",".join(f"{kv[0]}={kv[1]}" for kv in sorted(f["counts"].items()))))
             sk = res["skipped"]
-            if sum(sk.values()): print("SKIPPED\tbinary=%d\toversize=%d\tspecial=%d\tunreadable=%d\tdangling=%d" % (sk["binary"], sk["oversize"], sk["special"], sk["unreadable"], sk["dangling"]))
-            print("TOTAL\t%d" % res["total"])
+            if sum(sk.values()): print(f"SKIPPED\tbinary={sk['binary']}\toversize={sk['oversize']}\tspecial={sk['special']}\tunreadable={sk['unreadable']}\tdangling={sk['dangling']}")
+            print(f"TOTAL\t{res['total']}")
         return 0
     if a.cmd == "baseline":
         d = os.path.dirname(os.path.abspath(a.baseline))
@@ -322,11 +323,11 @@ def main(argv):
             json.dump({"schema": 1, "counts_only": True, "files": agg(res)}, f, indent=1, sort_keys=True)
         os.chmod(a.baseline, 0o600)
         if res["skipped"]["unreadable"] or res["skipped"]["oversize"] or res.get("roots_unreadable"):
-            print("WARNING: baseline taken from a partial scan (unreadable=%d oversize=%d); it is under-counted" % (res["skipped"]["unreadable"], res["skipped"]["oversize"]), file=sys.stderr)
-        print("baseline written: %d files, total %d" % (len(res["files"]), res["total"])); return 0
+            print(f"WARNING: baseline taken from a partial scan (unreadable={res['skipped']['unreadable']} oversize={res['skipped']['oversize']}); it is under-counted", file=sys.stderr)
+        print(f"baseline written: {len(res['files'])} files, total {res['total']}"); return 0
     # check
     try:
-        base = json.load(open(a.baseline))["files"]
+        with open(a.baseline) as f: base = json.load(f)["files"]
         if not isinstance(base, dict) or not all(isinstance(cl, dict) and all(isinstance(v, int) for v in cl.values()) for cl in base.values()):
             raise ValueError("bad baseline shape")
     except (OSError, ValueError, KeyError, TypeError):
@@ -339,16 +340,15 @@ def main(argv):
             b = base.get(p, {}).get(k, 0)
             if v > b: bad.append((p, k, b, v))
     for p, k, b, v in bad:
-        print("RATCHET-VIOLATION\t%s\t%s\tbaseline=%d\tnow=%d" % (p, k, b, v))
+        print(f"RATCHET-VIOLATION\t{p}\t{k}\tbaseline={b}\tnow={v}")
     shrunk = sum(1 for p, cl in base.items() for k, v in cl.items() if cur.get(p, {}).get(k, 0) < v)
     sk = res["skipped"]
-    print("check: %d violations, %d entries below baseline (re-baseline to lock in); skipped binary=%d oversize=%d special=%d unreadable=%d dangling=%d"
-          % (len(bad), shrunk, sk["binary"], sk["oversize"], sk["special"], sk["unreadable"], sk["dangling"]))
+    print(f"check: {len(bad)} violations, {shrunk} entries below baseline (re-baseline to lock in); skipped binary={sk['binary']} oversize={sk['oversize']} special={sk['special']} unreadable={sk['unreadable']} dangling={sk['dangling']}")
     code = 1 if bad else 0
     state = "ratchet_violated" if bad else "ok"
     if not bad and (sk["unreadable"] or sk["oversize"] or res.get("roots_unreadable")):
         # a scan that could not look at part of its scope is not a clean result (11.4.273(c))
-        print("PARTIAL: %d entries could not be read, %d oversize skipped (%d roots); the zero is not evidence" % (sk["unreadable"], sk["oversize"], res.get("roots_unreadable", 0)), file=sys.stderr)
+        print(f"PARTIAL: {sk['unreadable']} entries could not be read, {sk['oversize']} oversize skipped ({res.get('roots_unreadable', 0)} roots); the zero is not evidence", file=sys.stderr)
         state, code = "partial", 5
     write_status(a.status_file, state, code, res, len(bad))
     return code
@@ -377,7 +377,8 @@ def guarded(argv):
             tgt = argv[i + 1] if v == "--status-file" and i + 1 < len(argv) else (v.split("=", 1)[1] if v.startswith("--status-file=") else None)
             if tgt:
                 try: write_status(tgt, "error", 4)
-                except Exception: pass
+                except Exception as e:   # noqa: BLE001 - the run is already failing (exit 4); a second failure must not mask the first, but it must be visible (11.4.201)
+                    print(f"credscan: could not write status file ({type(e).__name__})", file=sys.stderr)
         return 4
 
 if __name__ == "__main__":
