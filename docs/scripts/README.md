@@ -41,7 +41,7 @@ state.
 **Revision:** 10
 **Last modified:** 2026-12-05T06:00:00Z
 | Agent-stack posture (§11.4.252, CON-656) | 5 |
-| **Total guides indexed** | **416** |
+| **Total guides indexed** | **432** |
 
 Every guide under `docs/scripts/` is listed below; the audit script
 `scripts/testing/doc_reachability_report.py` is what verifies that no guide here is an orphan (§11.4.212).
@@ -1103,3 +1103,19 @@ and the divergence is reported as a finding rather than documented as normal.
 | [cm_mechanism_observed_refusing_mutation_test](cm_mechanism_observed_refusing_mutation_test.md) | A dangling first-refusal reference must be refused: present-but-unresolvable is the case the absent/good pair misses. |
 | [cm_mutation_score_on_diff_mutation_test](cm_mutation_score_on_diff_mutation_test.md) | Two operator flips: the threshold comparison, and the blind-kill control needle that keeps "killed nothing" distinct from "could detect nothing". |
 | [cm_no_narrative_only_pass_mutation_test](cm_no_narrative_only_pass_mutation_test.md) | Seven sub-cases whose T6 pins the word boundary, so PASSWORD in a security report is never read as a PASS claim. |
+| [cm_multitrack_engine_in_constitution_mutation_test](cm_multitrack_engine_in_constitution_mutation_test.md) | Presence, decoupling and parseability, including the case where sh -n was wrongly demanded of a python script and the compile-stage errors ast.parse accepts. |
+| [cm_no_nested_markdown_fence_leak_mutation_test](cm_no_nested_markdown_fence_leak_mutation_test.md) | Four fence-leak signatures S1-S4 plus a negative control where prose containing "graph" must not be read as a directive. |
+| [cm_opendesign_ui_system_mutation_test](cm_opendesign_ui_system_mutation_test.md) | Both §11.4.162 gates at once: a missing canonical block AND a light-only theme with a hardcoded hex and no token file. |
+| [cm_oracle_strategy_named_and_independent_mutation_test](cm_oracle_strategy_named_and_independent_mutation_test.md) | The oracle-strategy named-and-independent rule, with a permanent regression fixture for a real cross-function contamination bug found while writing the gate. |
+| [cm_pr_delivery_account_name_free_mutation_test](cm_pr_delivery_account_name_free_mutation_test.md) | Every account name must be absent from the corpus, past Cyrillic/Greek look-alikes, zero-width and Braille blanks, and skeleton substitutions such as 1 for i. |
+| [cm_pr_delivery_anchor_wired_mutation_test](cm_pr_delivery_anchor_wired_mutation_test.md) | §11.4.297 wiring with clauses (A)..(I) and amendment points (A.1)..(A.3), plus 20 marker-preserving weakenings that only the pinned digest can name. |
+| [cm_provisional_done_anchor_wired_mutation_test](cm_provisional_done_anchor_wired_mutation_test.md) | §11.4.290 wiring across five refined anchors' back-pointers, every mirror, the skill and the hook binding. |
+| [cm_readme_badge_row_at_top_mutation_test](cm_readme_badge_row_at_top_mutation_test.md) | Six cases; T4 removes the H1 and accepts BLIND as a refusal, T6 guards against over-firing on a realistic compliant row. |
+| [cm_release_gate_anchor_wired_mutation_test](cm_release_gate_anchor_wired_mutation_test.md) | §11.4.298 wiring including every row of the closed gate-state table and a fifth invented row, plus the pinned-note digest machinery. |
+| [cm_release_tag_carry_mutation_test](cm_release_tag_carry_mutation_test.md) | The decimal-carry rule in both a tag-list and a real git repository; FAILs the operator's own wrong tag and PASSes a growing leftmost position. The gate uses 4 for SKIP. |
+| [cm_reporting_directives_mutation_test](cm_reporting_directives_mutation_test.md) | BUG / ISSUE / TASK, including the single-colon NO-OP branch whose removal would turn every prose TODO: into a question. |
+| [cm_repro_first_anchor_wired_mutation_test](cm_repro_first_anchor_wired_mutation_test.md) | §11.4.292 wiring across four composed anchors, every closed-vocabulary value in every mirror and skill, and the shipped item template line. |
+| [cm_rule_binds_to_seam_mutation_test](cm_rule_binds_to_seam_mutation_test.md) | Each named assertion must flip AND cite its closed-set reason; records the real F-002-02 case where only a reason token was renamed. |
+| [cm_scope_and_image_noworse_anchor_wired_mutation_test](cm_scope_and_image_noworse_anchor_wired_mutation_test.md) | §11.4.293 wiring with all seven closed-vocabulary values (three verdicts, four out-of-scope reasons) and both deferral rows. |
+| [cm_setup_prompt_latest_present_mutation_test](cm_setup_prompt_latest_present_mutation_test.md) | Numeric history ordering (TEN-PLUS), the LEGACY mention-vs-instruct distinction, the installer-agreeing fence rule, and a real-repo verdict printed at the end. |
+| [cm_state_fields_anchor_wired_mutation_test](cm_state_fields_anchor_wired_mutation_test.md) | §11.4.294 wiring: all nine transition rows, both six-value vocabularies, the item template and both skills. |
