@@ -1,0 +1,1 @@
+2026-12-05T22:37:49Z	rows=65	Brownfield adoption of the pre-existing done-claiming backlog measured before the CM-STATUS-CUSTODY-SWEEP gate existed (see docs/mission/v74/P4_guard_custody.md): the chain, the store and the sweep are the deliverable; NONE of the snapshotted items is claimed guarded. Shrink-only from here (11.4.135(5)).

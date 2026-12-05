@@ -1616,3 +1616,6 @@ Every guide under `docs/scripts/`. Generated one row per file so no guide is an 
 | [cm_pi_required_extensions_present_mutation_test](cm_pi_required_extensions_present_mutation_test.md) | script guide |
 | [cm_unmerged_have_prs_mutation_test](cm_unmerged_have_prs_mutation_test.md) | script guide |
 | [verify_unmerged_have_prs](verify_unmerged_have_prs.md) | script guide |
+| [agent_ext_hooks_config.md](agent_ext_hooks_config.md) | script guide |
+| [cm_covenant_114_303_propagation.md](cm_covenant_114_303_propagation.md) | script guide |
+| [cm_covenant_114_303_propagation_mutation_test.md](cm_covenant_114_303_propagation_mutation_test.md) | script guide |
