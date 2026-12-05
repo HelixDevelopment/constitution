@@ -133,7 +133,8 @@ review/slicer.py each keep locally, per review_record.py's own stated
 this whole tool family).
 """
 import os as _ge_os  # git-env-hermetic: clear the caller's repository-locating git variables first (list = CL_GIT_SCRUB_VARS of scripts/lib/constitution_layout.sh; checked by scripts/validation/git_env_class_census.py)
-for _ge_v in "GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_NAMESPACE GIT_SHALLOW_FILE GIT_GRAFT_FILE GIT_REPLACE_REF_BASE GIT_NO_REPLACE_OBJECTS GIT_QUARANTINE_PATH GIT_INTERNAL_SUPER_PREFIX".split(): _ge_os.environ.pop(_ge_v, None)
+
+for _ge_v in "GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_NAMESPACE GIT_SHALLOW_FILE GIT_GRAFT_FILE GIT_REPLACE_REF_BASE GIT_NO_REPLACE_OBJECTS GIT_QUARANTINE_PATH GIT_INTERNAL_SUPER_PREFIX".split(): _ge_os.environ.pop(_ge_v, None)  # noqa: SIM905 (canonical git-env hermetic scrub line; git_env_class_census.py matches this exact .split() form)
 import argparse
 import datetime
 import fcntl
@@ -149,8 +150,16 @@ import tempfile
 import time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from precheck_common import (CANONICAL_EXCEPTIONS_REL, EMPTY_TREE, _DIFF_PIN, _body_hash_of,  # noqa: E402  F13
-                             _canon, _change_diff_argv, _git_env, gate_version as _common_gate_version)
+from precheck_common import (
+    _DIFF_PIN,
+    CANONICAL_EXCEPTIONS_REL,
+    EMPTY_TREE,
+    _body_hash_of,
+    _canon,
+    _change_diff_argv,
+    _git_env,
+)
+from precheck_common import gate_version as _common_gate_version
 
 SCHEMA = "precheck/v1"
 _SKIP_DIRS = (".git", "__pycache__")
@@ -190,7 +199,7 @@ def _write(body, out_path):
     doc["schema"] = SCHEMA
     try:
         doc["body_hash"] = _body_hash_of(doc)
-        doc["run_meta"] = {"written_at": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")}
+        doc["run_meta"] = {"written_at": datetime.datetime.now(datetime.UTC).strftime("%Y-%m-%dT%H:%M:%SZ")}
         data = (_canon(doc) + "\n").encode("utf-8")
     except (UnicodeEncodeError, ValueError) as exc:
         print(f"precheck_pack: body not encodable: {exc}", file=sys.stderr)
@@ -408,14 +417,12 @@ def _batch_scope(batch, root):
     if not existing and not dirs and source == "slices":
         # Every declared path absent: far more likely a base-path mismatch than an
         # all-deletions batch; an artificially EMPTY scope would under-scan.
-        out["note"] = ("batch declared %d changed path(s) but none exist under --clean-checkout "
-                       "(likely path-base mismatch)" % len(declared))
+        out["note"] = (f"batch declared {len(declared)} changed path(s) but none exist under --clean-checkout (likely path-base mismatch)")
         return out
     out["files"] = sorted(set(existing))
     out["absent"] = absent
     out["dirs"] = dirs
-    out["note"] = "batch-scoped (%s): %d file(s), %d directory entr(y/ies), %d absent" % (
-        source, len(existing), len(dirs), len(absent))
+    out["note"] = f"batch-scoped ({source}): {len(existing)} file(s), {len(dirs)} directory entr(y/ies), {len(absent)} absent"
     return out
 
 
@@ -444,14 +451,14 @@ def check_parse(root, scoped_files, scope_note):
         interp = _shebang_interpreter(path)
         rel = _relpath(path, root)
         try:
-            proc = subprocess.run([interp, "-n", path], capture_output=True, text=True, timeout=30)
+            proc = subprocess.run([interp, "-n", path], capture_output=True, text=True, timeout=30, check=False)
         except (OSError, subprocess.TimeoutExpired) as exc:
             failures.append({"file": rel, "message": f"{interp} -n failed to run: {exc}"})
             continue
         if proc.returncode != 0:
             raw = (proc.stderr or proc.stdout or "").strip()
             lines = raw.splitlines()
-            text = lines[0] if lines else "%s -n exited %d" % (interp, proc.returncode)
+            text = lines[0] if lines else f"{interp} -n exited {int(proc.returncode)}"
             # The interpreter echoes its own (possibly absolute) invocation path in its
             # own message -- rewrite that prefix to the relative name so evidence reads
             # the same shape as this project's own documented fixture expectation
@@ -710,12 +717,12 @@ def _split_lines(raw):
 def _line_text(lines, n):
     if isinstance(n, int) and 1 <= n <= len(lines):
         return " ".join(lines[n - 1].split())
-    return "<unresolvable line %r of %d>" % (n, len(lines))
+    return f"<unresolvable line {n!r} of {len(lines)}>"
 
 
 def _git(repo, args, timeout=60):
     return subprocess.run(["git", "--literal-pathspecs", "-C", repo] + args,
-                          capture_output=True, timeout=timeout, env=_git_env())
+                          capture_output=True, timeout=timeout, env=_git_env(), check=False)
 
 
 def _txt(b):
@@ -797,9 +804,9 @@ def _repo_for(baseline, rel):
     best = None
     for entry in baseline["repos"]:
         pre = entry["prefix"]
-        if pre == "" or rel == pre or rel.startswith(pre + "/"):
-            if best is None or len(pre) > len(best["prefix"]):
-                best = entry
+        if (pre == "" or rel == pre or rel.startswith(pre + "/")) and (
+                best is None or len(pre) > len(best["prefix"])):
+            best = entry
     return best
 
 
@@ -985,7 +992,7 @@ def _shellcheck_argv(flag):
 
 
 def _cap_prefix(mem_cap_mib):
-    return ["systemd-run", "--user", "--scope", "--quiet", "--collect", "-p", "MemoryMax=%dM" % mem_cap_mib,
+    return ["systemd-run", "--user", "--scope", "--quiet", "--collect", "-p", f"MemoryMax={int(mem_cap_mib)}M",
             "-p", "MemorySwapMax=0", "--"]
 
 
@@ -1015,11 +1022,11 @@ def _probe_cap(mem_cap_mib):
     try:
         with tempfile.TemporaryDirectory() as empty:
             p = subprocess.run(_cap_prefix(mem_cap_mib) + ["sh", "-c", _PROBE_SH], capture_output=True, timeout=60,
-                               cwd=empty, env=_runner_env())
+                               cwd=empty, env=_runner_env(), check=False)
     except (OSError, subprocess.TimeoutExpired) as exc:
         return f"systemd-run --user --scope failed to run: {exc}"
     if p.returncode != 0:
-        return "systemd-run --user --scope exited %d: %s" % (p.returncode, _txt(p.stderr)[:300])
+        return f"systemd-run --user --scope exited {int(p.returncode)}: {_txt(p.stderr)[:300]}"
     got, want = _txt(p.stdout), str(mem_cap_mib * 1024 * 1024)
     if got != want:
         return f"the scope's cgroup memory.max reads {got[:80]!r}, not the {want}-byte cap -- the cap is not enforced"
@@ -1030,11 +1037,11 @@ def _shellcheck_version(mem_cap_mib):
     try:
         with tempfile.TemporaryDirectory() as empty:
             p = subprocess.run(_capped_argv(["shellcheck", "--version"], empty, mem_cap_mib), capture_output=True,
-                               timeout=60, cwd=empty, env=_runner_env())
+                               timeout=60, cwd=empty, env=_runner_env(), check=False)
         for ln in p.stdout.decode("utf-8", "replace").splitlines():
             if ln.lower().startswith("version:"):
                 return ln.split(":", 1)[1].strip()
-        return "unknown (rc=%d)" % p.returncode
+        return f"unknown (rc={int(p.returncode)})"
     except (OSError, subprocess.TimeoutExpired) as exc:
         return f"unknown ({exc})"
 
@@ -1047,7 +1054,7 @@ def _run_shellcheck(flag, data, timeout, mem_cap_mib):
     try:
         with tempfile.TemporaryDirectory() as empty:
             proc = subprocess.run(_capped_argv(_shellcheck_argv(flag), empty, mem_cap_mib), input=data,
-                                  capture_output=True, timeout=timeout, cwd=empty, env=_runner_env())
+                                  capture_output=True, timeout=timeout, cwd=empty, env=_runner_env(), check=False)
     except subprocess.TimeoutExpired:
         return None, f"shellcheck exceeded its {timeout}s budget", True, round(time.monotonic() - t0, 1)
     except OSError as exc:
@@ -1055,11 +1062,11 @@ def _run_shellcheck(flag, data, timeout, mem_cap_mib):
     elapsed = round(time.monotonic() - t0, 1)
     out = proc.stdout.decode("utf-8", "replace")
     if proc.returncode not in (0, 1):  # 0 clean, 1 findings; anything else is a tool failure
-        why = ("killed by signal %d -- most likely the %d MiB memory cap" % (-proc.returncode, mem_cap_mib)
-               if proc.returncode < 0 else "exited %d" % proc.returncode)
+        why = (f"killed by signal {int(-proc.returncode)} -- most likely the {int(mem_cap_mib)} MiB memory cap"
+               if proc.returncode < 0 else f"exited {int(proc.returncode)}")
         return None, f"shellcheck {why}: {_txt(proc.stderr)[:300]}", False, elapsed
     if not out.strip():  # json1 always prints {"comments":[...]}; silence is not "clean"
-        return None, "shellcheck (rc=%d) produced no json1 output" % proc.returncode, False, elapsed
+        return None, f"shellcheck (rc={int(proc.returncode)}) produced no json1 output", False, elapsed
     try:
         doc = json.loads(out)
     except json.JSONDecodeError:
@@ -1068,7 +1075,7 @@ def _run_shellcheck(flag, data, timeout, mem_cap_mib):
         return None, "shellcheck json1 output has no comments list", False, elapsed
     comments = [c for c in doc["comments"] if isinstance(c, dict)]
     if (proc.returncode == 1) != bool(comments):  # rc and output must agree
-        return None, "shellcheck rc=%d disagrees with its %d comment(s)" % (proc.returncode, len(comments)), \
+        return None, f"shellcheck rc={int(proc.returncode)} disagrees with its {len(comments)} comment(s)", \
             False, elapsed
     return comments, None, False, elapsed
 
@@ -1087,14 +1094,14 @@ def _lock_path():
     (evidence tool.test_mode) and the dispatch verifier refuses."""
     test_dir = os.environ.get(TEST_LOCK_DIR_ENV)
     if _test_mode() and test_dir and os.path.isdir(test_dir):
-        return os.path.join(test_dir, "helix-precheck-shellcheck-large-%d.lock" % os.getuid())
+        return os.path.join(test_dir, f"helix-precheck-shellcheck-large-{int(os.getuid())}.lock")
     base = os.environ.get("XDG_RUNTIME_DIR")
     if not (base and os.path.isdir(base)):
         base = "/tmp"
-    return os.path.join(base, "helix-precheck-shellcheck-large-%d.lock" % os.getuid())
+    return os.path.join(base, f"helix-precheck-shellcheck-large-{int(os.getuid())}.lock")
 
 
-class _LargeLintLock(object):
+class _LargeLintLock:
     """Exclusive host-wide flock serialising large / legacy-exception lints."""
 
     def __init__(self, wait_s):
@@ -1147,7 +1154,7 @@ def _justification_ok(text):
 def _sc_code(code):
     """'SC2086' / '2086' -> 'SC2086'; anything else (e.g. 'all') -> None."""
     m = re.fullmatch(r"(?:SC)?([0-9]+)", code.strip(), re.IGNORECASE)
-    return "SC%d" % int(m.group(1)) if m else None
+    return f"SC{int(m.group(1))}" if m else None
 
 
 def _canon_matches(text):
@@ -1339,29 +1346,29 @@ def _parse_exceptions(raw, label):
             continue
         f = line.split("\t")
         if len(f) != 5:
-            errors.append("%s row %d: want 5 tab-separated fields, got %d" % (label, n, len(f)))
+            errors.append(f"{label} row {int(n)}: want 5 tab-separated fields, got {len(f)}")
             continue
         rpath, rclass, item, pins, pdate = (x.strip() for x in f)
         if (not rpath or rpath.startswith("/") or ".." in rpath.split("/") or "\\" in rpath
                 or os.path.normpath(rpath) != rpath):
-            errors.append("%s row %d: path %r must be a normalised repo-relative path" % (label, n, rpath))
+            errors.append(f"{label} row {int(n)}: path {rpath!r} must be a normalised repo-relative path")
             continue
         if rclass not in _REASON_CLASSES:
-            errors.append("%s row %d: reason_class %r not in %s" % (label, n, rclass, "|".join(_REASON_CLASSES)))
+            errors.append(f'''{label} row {int(n)}: reason_class {rclass!r} not in {"|".join(_REASON_CLASSES)}''')
             continue
         if not _ITEM_RE.match(item):
-            errors.append("%s row %d: tracked_item %r is not a tracked-item id (e.g. ATM-1234)" % (label, n, item))
+            errors.append(f"{label} row {int(n)}: tracked_item {item!r} is not a tracked-item id (e.g. ATM-1234)")
             continue
         if not _PIN_DATE_RE.match(pdate):
-            errors.append("%s row %d: pin_date %r is not YYYY-MM-DD" % (label, n, pdate))
+            errors.append(f"{label} row {int(n)}: pin_date {pdate!r} is not YYYY-MM-DD")
             continue
         try:
             pinned = _parse_pins(pins)
         except ValueError as exc:
-            errors.append("%s row %d: %s" % (label, n, exc))
+            errors.append(f"{label} row {int(n)}: {exc}")
             continue
         if rpath in rows:
-            errors.append("%s row %d: duplicate path %r" % (label, n, rpath))
+            errors.append(f"{label} row {int(n)}: duplicate path {rpath!r}")
             continue
         rows[rpath] = {"path": rpath, "reason_class": rclass, "tracked_item": item, "pinned_counts": pinned,
                        "pin_date": pdate}
@@ -1383,8 +1390,7 @@ def _reason_evidence_error(row, rel, clines):
     """-> None when the row's reason_class is backed by evidence, else why not."""
     rc = row["reason_class"]
     if rc == "too-large-to-lint-in-budget" and len(clines) < TOO_LARGE_MIN_LINES:
-        return ("reason_class too-large-to-lint-in-budget needs >= %d lines, %s has %d"
-                % (TOO_LARGE_MIN_LINES, rel, len(clines)))
+        return (f"reason_class too-large-to-lint-in-budget needs >= {int(TOO_LARGE_MIN_LINES)} lines, {rel} has {len(clines)}")
     if rc == "generated" and not any(_GENERATED_RE.search(x) for x in clines[:20]):
         return f"reason_class generated needs a generated-file marker in the first 20 lines of {rel}"
     if rc == "vendored" and not set(rel.split("/")[:-1]) & set(_VENDORED_DIRS):
@@ -1464,7 +1470,7 @@ def _verify_binding(root, baseline, binding, batch, head_sha_arg, scope):
         ids.append(p["change_id"])
         try:
             d = subprocess.run(_change_diff_argv(repo, base_sha, head_sha, rel), capture_output=True,
-                               timeout=60, env=_git_env())
+                               timeout=60, env=_git_env(), check=False)
         except (OSError, subprocess.TimeoutExpired) as exc:
             err.append(f"git diff failed for {rel!r}: {exc}")
             continue
@@ -1550,7 +1556,11 @@ def _resolve_exceptions(root, opts, bound, errors):
         try:
             ok = (not os.path.islink(cpath) and os.path.realpath(cpath).startswith(real_root + os.sep)
                   and os.path.isfile(cpath))
-            data = open(cpath, "rb").read() if ok else None
+            if ok:
+                with open(cpath, "rb") as _fc_fh:
+                    data = _fc_fh.read()
+            else:
+                data = None
         except OSError:
             data = None
         if data != blob:
@@ -1730,16 +1740,14 @@ def check_shellcheck(root, scope, baseline=None, head_sha=None, batch=None, ctx=
         if b"\0" in cdata:
             # shells mangle NUL bytes and shellcheck lints around them: a script
             # carrying one is refused outright (never a silent partial lint).
-            errors.append({"file": rel, "message": "shell script contains NUL byte(s) at offset %d" % cdata.index(b"\0")})
+            errors.append({"file": rel, "message": f'''shell script contains NUL byte(s) at offset {int(cdata.index(b"\0"))}'''})
         clines = _split_lines(cdata)
         dirs = _police_directives(clines)
         for d in dirs:
             directives.append(dict(d, file=rel))
         row = ex_rows.get(rel)
         if len(clines) > max_lines or len(cdata) > max_bytes:
-            msg = ("BLIND (fails closed): %d lines / %d bytes exceeds the size cap (%d lines / %d bytes) -- this "
-                   "file cannot be linted within the host-safety caps; split it before it can be in a review batch"
-                   % (len(clines), len(cdata), max_lines, max_bytes))
+            msg = (f"BLIND (fails closed): {len(clines)} lines / {len(cdata)} bytes exceeds the size cap ({int(max_lines)} lines / {int(max_bytes)} bytes) -- this file cannot be linted within the host-safety caps; split it before it can be in a review batch")
             errors.append({"file": rel, "message": msg})
             if row is not None:
                 exceptions_used.append({"file": rel, "verdict": "BLIND", "error": msg})
@@ -1870,8 +1878,7 @@ def check_shellcheck(root, scope, baseline=None, head_sha=None, batch=None, ctx=
             if bst == "tracked":
                 deleted.append(rel)
             else:
-                errors.append({"file": rel, "message": "declared path absent from the checkout and not tracked at the "
-                               "base (%s) -- likely a path-base mismatch" % (detail or bst)})
+                errors.append({"file": rel, "message": f"declared path absent from the checkout and not tracked at the base ({(detail or bst)}) -- likely a path-base mismatch"})
         _tl, checkout_head = _git_toplevel_head(root)
         if bound is not None:
             head_source = "batch-binding-verified" if bound["ok"] else "binding-failed"
@@ -2248,15 +2255,14 @@ def cmd_run(a):
     for name, ceiling in (("shellcheck_timeout", MAX_SC_TIMEOUT), ("shellcheck_exception_timeout", MAX_EXCEPTION_TIMEOUT)):
         v = getattr(a, name)
         if v is not None and not 0 < v <= ceiling:
-            print("precheck_pack: --%s must be a positive number of seconds <= %d" % (name.replace("_", "-"), ceiling),
+            print(f'''precheck_pack: --{name.replace("_", "-")} must be a positive number of seconds <= {int(ceiling)}''',
                   file=sys.stderr)
             return 2
     # B1: the host-safety caps may be LOWERED per run, never raised
     for name, ceiling in (("shellcheck_memory_cap_mib", DEFAULT_MEM_CAP_MIB), ("shellcheck_max_lines", DEFAULT_MAX_LINES)):
         v = getattr(a, name)
         if v is not None and not 0 < v <= ceiling:
-            print("precheck_pack: --%s must be in 1..%d (a cap can be lowered, never raised)"
-                  % (name.replace("_", "-"), ceiling), file=sys.stderr)
+            print(f'''precheck_pack: --{name.replace("_", "-")} must be in 1..{int(ceiling)} (a cap can be lowered, never raised)''', file=sys.stderr)
             return 2
     exceptions = a.shellcheck_exceptions
     bound_run = bool(a.baseline_repo) and isinstance(batch.get("binding"), dict)
@@ -2323,7 +2329,7 @@ def run_determinism_check(argv, timeout_s=DETERMINISM_TIMEOUT_S):
         hashes = []
         for i in (1, 2):
             run_argv = list(inner)
-            out_i = os.path.join(tmp, "run%d.json" % i)
+            out_i = os.path.join(tmp, f"run{int(i)}.json")
             if "--out" in run_argv:
                 idx = run_argv.index("--out")
                 run_argv[idx + 1] = out_i
@@ -2331,14 +2337,13 @@ def run_determinism_check(argv, timeout_s=DETERMINISM_TIMEOUT_S):
                 run_argv += ["--out", out_i]
             cmd_line = [sys.executable, os.path.abspath(__file__)] + run_argv
             try:
-                proc = subprocess.run(cmd_line, capture_output=True, text=True, timeout=timeout_s)
+                proc = subprocess.run(cmd_line, capture_output=True, text=True, timeout=timeout_s, check=False)
             except subprocess.TimeoutExpired:
-                print("precheck_pack determinism-check: run %d timed out" % i, file=sys.stderr)
+                print(f"precheck_pack determinism-check: run {int(i)} timed out", file=sys.stderr)
                 return 4
             if proc.returncode not in (0, 1) or not os.path.exists(out_i):
                 sys.stderr.write(proc.stderr)
-                print("precheck_pack determinism-check: run %d rc=%d, no honest verdict"
-                      % (i, proc.returncode), file=sys.stderr)
+                print(f"precheck_pack determinism-check: run {int(i)} rc={int(proc.returncode)}, no honest verdict", file=sys.stderr)
                 return 4
             with open(out_i, encoding="utf-8") as fh:
                 hashes.append(json.load(fh).get("body_hash"))
@@ -2374,7 +2379,7 @@ def main(argv):
 
     try:
         return cmd_run(a)
-    except Exception as exc:  # C-001: an internal error is never a finding -- refuse honestly
+    except Exception as exc:  # noqa: BLE001 -- C-001: an internal error is never a finding -- refuse honestly
         print(f"precheck_pack: internal error: {type(exc).__name__}: {exc}", file=sys.stderr)
         return 2
 

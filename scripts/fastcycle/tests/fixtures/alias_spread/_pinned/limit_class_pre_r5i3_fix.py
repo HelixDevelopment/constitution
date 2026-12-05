@@ -297,7 +297,7 @@ def _format_resets_at(reset_match):
         )
         dt = dt.replace(tzinfo=zoneinfo.ZoneInfo(tz_name))
         return dt.isoformat()
-    except Exception:
+    except Exception:  # noqa: BLE001 -- fall back to a naive ISO timestamp rather than losing the whole row
         return naive_iso
 
 
@@ -497,14 +497,7 @@ def cmd_place(a):
         )
         return EXIT_PLACE_REFUSED
     print(
-        "limit_class place: placed %d agent(s) across %d eligible alias(es) "
-        "(cap_per_alias=%s, max_assigned_count=%s)"
-        % (
-            fx.get("live_agents"),
-            body["eligible_alias_count"],
-            body["cap_per_alias"],
-            body["max_assigned_count"],
-        )
+        f'''limit_class place: placed {int(fx.get("live_agents"))} agent(s) across {int(body["eligible_alias_count"])} eligible alias(es) (cap_per_alias={body["cap_per_alias"]}, max_assigned_count={body["max_assigned_count"]})'''
     )
     return EXIT_OK
 
@@ -576,17 +569,16 @@ def run_determinism_check(argv, timeout_s=120):
     hashes = []
     with tempfile.TemporaryDirectory() as tmp:
         for i in (1, 2):
-            out_i = os.path.join(tmp, "run%d.json" % i)
+            out_i = os.path.join(tmp, f"run{int(i)}.json")
             cmd = [sys.executable, os.path.abspath(__file__)] + inner + ["--out", out_i]
             try:
-                proc = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout_s)
+                proc = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout_s, check=False)
             except subprocess.TimeoutExpired:
-                print("limit_class: determinism-check run %d timed out" % i, file=sys.stderr)
+                print(f"limit_class: determinism-check run {int(i)} timed out", file=sys.stderr)
                 return 4
             if proc.returncode not in (0, 1) or not os.path.exists(out_i):
                 sys.stderr.write(proc.stderr)
-                print("limit_class: determinism-check run %d rc=%d, no honest verdict"
-                      % (i, proc.returncode), file=sys.stderr)
+                print(f"limit_class: determinism-check run {int(i)} rc={int(proc.returncode)}, no honest verdict", file=sys.stderr)
                 return 4
             with open(out_i, "rb") as fh:
                 hashes.append(hashlib.sha256(fh.read()).hexdigest())
@@ -613,19 +605,10 @@ def main(argv):
     # all (its first token is always "--signal"), so this branch can
     # never misroute a genuine classify invocation.
     if argv and argv[0] == "place":
-        try:
-            place_args = build_place_arg_parser().parse_args(argv[1:])
-        except SystemExit as exc:
-            raise exc
+        place_args = build_place_arg_parser().parse_args(argv[1:])
         return cmd_place(place_args)
 
-    try:
-        args = build_arg_parser().parse_args(argv)
-    except SystemExit as exc:
-        # argparse's own usage-error path already exits 2; normalise any
-        # other SystemExit code argparse might raise (e.g. --help exits 0)
-        # by re-raising it unchanged rather than reinterpreting it.
-        raise exc
+    args = build_arg_parser().parse_args(argv)
     if not isinstance(args.signal, str) or not isinstance(args.out, str) or not args.out:
         print("limit_class: --signal and --out are both required", file=sys.stderr)
         return EXIT_USAGE

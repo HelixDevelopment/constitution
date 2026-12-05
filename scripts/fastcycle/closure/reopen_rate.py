@@ -97,7 +97,7 @@ import tempfile
 _LIB_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "lib")
 if _LIB_DIR not in sys.path:
     sys.path.insert(0, _LIB_DIR)
-import fc_common  # noqa: E402  (path-inserted import, see above)
+import fc_common  #  (path-inserted import, see above)
 
 canon = fc_common.canon
 body_hash_of = fc_common.body_hash_of
@@ -121,7 +121,7 @@ def parse_iso(value):
         v = v.replace(" ", "T") + "+00:00"
     dt = datetime.datetime.fromisoformat(v)
     if dt.tzinfo is None:
-        dt = dt.replace(tzinfo=datetime.timezone.utc)
+        dt = dt.replace(tzinfo=datetime.UTC)
     return dt
 
 
@@ -439,18 +439,17 @@ def run_determinism_check(argv, timeout_s=120):
     runs = []
     with tempfile.TemporaryDirectory() as tmp:
         for i in (1, 2):
-            out_i = os.path.join(tmp, "run%d.json" % i)
+            out_i = os.path.join(tmp, f"run{int(i)}.json")
             # argparse `--out` is last-wins, so ours overrides the caller's.
             cmd = [sys.executable, os.path.abspath(__file__)] + inner + ["--out", out_i]
             try:
-                proc = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout_s)
+                proc = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout_s, check=False)
             except subprocess.TimeoutExpired:
-                print("reopen_rate: determinism-check run %d timed out" % i, file=sys.stderr)
+                print(f"reopen_rate: determinism-check run {int(i)} timed out", file=sys.stderr)
                 return 4
             if proc.returncode != 0 or not os.path.exists(out_i):
                 sys.stderr.write(proc.stderr)
-                print("reopen_rate: determinism-check run %d rc=%d, no honest verdict"
-                      % (i, proc.returncode), file=sys.stderr)
+                print(f"reopen_rate: determinism-check run {int(i)} rc={int(proc.returncode)}, no honest verdict", file=sys.stderr)
                 return 4
             with open(out_i, encoding="utf-8") as fh:
                 runs.append(json.load(fh).get("body_hash"))
@@ -507,13 +506,10 @@ def main(argv):
     }
     write_report(args.out, body, run_meta)
     if overall.get("unparseable_timestamps"):
-        print("reopen_rate: WARNING %d item(s) have an unparseable Opened/closure created_at and were "
-              "counted without a retroactive check: %s"
-              % (len(overall["unparseable_timestamps"]), ",".join(overall["unparseable_timestamps"])),
+        print(f'''reopen_rate: WARNING {len(overall["unparseable_timestamps"])} item(s) have an unparseable Opened/closure created_at and were counted without a retroactive check: {",".join(overall["unparseable_timestamps"])}''',
               file=sys.stderr)
     print(
-        "reopen_rate: window=[%s, %s] overall reopened=%d closed=%d rate=%s"
-        % (window["from"], window["to"], overall["reopened"], overall["closed"], overall.get("rate"))
+        f'''reopen_rate: window=[{window["from"]}, {window["to"]}] overall reopened={int(overall["reopened"])} closed={int(overall["closed"])} rate={overall.get("rate")}'''
     )
     return 0
 

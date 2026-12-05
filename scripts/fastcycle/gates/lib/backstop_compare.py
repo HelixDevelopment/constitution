@@ -122,7 +122,7 @@ import sys
 _LIB_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "lib")
 if _LIB_DIR not in sys.path:
     sys.path.insert(0, _LIB_DIR)
-import fc_common  # noqa: E402  (path-inserted import, see above)
+import fc_common  #  (path-inserted import, see above)
 
 EXIT_OK = 0
 EXIT_FINDING = 1
@@ -418,7 +418,7 @@ def main(argv):
         for d in result["drift"]:
             fast_label = d["fast_verdict"] if d["fast_verdict"] is not None else "ABSENT"
             print("DRIFT gate={} fast={} full=FAIL".format(d["gate_id"], fast_label))
-        print("DRIFT_COUNT=%d" % result["drift_count"])
+        print(f'''DRIFT_COUNT={int(result["drift_count"])}''')
         for u in result["unverified"]:
             full_label = u["full_verdict"] if u["full_verdict"] is not None else "ABSENT"
             print("UNVERIFIED gate={} fast={} full={}".format(
@@ -426,7 +426,7 @@ def main(argv):
                 u["fast_verdict"] if u["fast_verdict"] is not None else "ABSENT",
                 full_label,
             ))
-        print("UNVERIFIED_COUNT=%d" % result["unverified_count"])
+        print(f'''UNVERIFIED_COUNT={int(result["unverified_count"])}''')
 
     if a.apply and exit_code == EXIT_FINDING:
         drifting_ids = [d["gate_id"] for d in result["drift"]]

@@ -241,11 +241,10 @@ def build_batch(group, changes, slice_limit):
     for i, sl in enumerate(slice_groups, start=1):
         lines = sum(c["lines_changed"] for c in sl)
         paths = sorted({c["path"] for c in sl})
-        intent = ("Slice %d/%d of %s: %d change(s) touching %s"
-                  % (i, len(slice_groups), group, len(sl), ", ".join(paths)))
-        blast_radius = "%d changed path(s) in this slice: %s" % (len(paths), ", ".join(paths))
+        intent = (f'''Slice {int(i)}/{len(slice_groups)} of {group}: {len(sl)} change(s) touching {", ".join(paths)}''')
+        blast_radius = f'''{len(paths)} changed path(s) in this slice: {", ".join(paths)}'''
         slices_out.append({
-            "slice_id": "S%d" % i,
+            "slice_id": f"S{int(i)}",
             "lines": lines,
             "context_pack": {
                 "intent": intent,
@@ -267,7 +266,7 @@ def _finalize_doc(body):
     doc = dict(body)
     doc["schema"] = SCHEMA
     doc["body_hash"] = _body_hash_of(doc)
-    doc["run_meta"] = {"written_at": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")}
+    doc["run_meta"] = {"written_at": datetime.datetime.now(datetime.UTC).strftime("%Y-%m-%dT%H:%M:%SZ")}
     return doc
 
 
@@ -295,7 +294,7 @@ def run_determinism_check(argv, timeout_s=60):
         runs = []
         for i in (1, 2):
             run_argv = list(inner)
-            out_i = os.path.join(tmp, "run%d.jsonl" % i)
+            out_i = os.path.join(tmp, f"run{int(i)}.jsonl")
             if "--out" in run_argv:
                 idx = run_argv.index("--out")
                 run_argv[idx + 1] = out_i
@@ -303,13 +302,13 @@ def run_determinism_check(argv, timeout_s=60):
                 run_argv += ["--out", out_i]
             cmd_line = [sys.executable, os.path.abspath(__file__)] + run_argv
             try:
-                proc = subprocess.run(cmd_line, capture_output=True, text=True, timeout=timeout_s)
+                proc = subprocess.run(cmd_line, capture_output=True, text=True, timeout=timeout_s, check=False)
             except subprocess.TimeoutExpired:
-                print("slicer determinism-check: run %d timed out" % i, file=sys.stderr)
+                print(f"slicer determinism-check: run {int(i)} timed out", file=sys.stderr)
                 return 4
             if proc.returncode != 0 or not os.path.exists(out_i):
                 sys.stderr.write(proc.stderr)
-                print("slicer determinism-check: run %d rc=%d, no honest verdict" % (i, proc.returncode),
+                print(f"slicer determinism-check: run {int(i)} rc={int(proc.returncode)}, no honest verdict",
                       file=sys.stderr)
                 return 4
             with open(out_i, encoding="utf-8") as fh:
@@ -319,13 +318,13 @@ def run_determinism_check(argv, timeout_s=60):
         print(f"slicer determinism-check: nondeterministic: run1={runs[0]} run2={runs[1]}",
               file=sys.stderr)
         return 1
-    print("slicer determinism-check: deterministic (%d batch(es), %s)" % (len(runs[0]), runs[0]))
+    print(f"slicer determinism-check: deterministic ({len(runs[0])} batch(es), {runs[0]})")
     return 0
 
 
 def cmd_run(a):
     if a.slice_limit <= 0:
-        print("slicer: --slice-limit must be a positive integer, got %d" % a.slice_limit, file=sys.stderr)
+        print(f"slicer: --slice-limit must be a positive integer, got {int(a.slice_limit)}", file=sys.stderr)
         return 2
 
     components = load_config(a.config)

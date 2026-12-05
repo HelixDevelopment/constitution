@@ -334,7 +334,7 @@ import tempfile
 _LIB_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "lib")
 if _LIB_DIR not in sys.path:
     sys.path.insert(0, _LIB_DIR)
-import fc_common  # noqa: E402  (path-inserted import, see above)
+import fc_common  #  (path-inserted import, see above)
 
 canon = fc_common.canon
 
@@ -369,7 +369,7 @@ def content_address(path):
 
 
 def _now_iso():
-    return datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    return datetime.datetime.now(datetime.UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
 def _hostname():
@@ -1026,10 +1026,7 @@ def cmd_resume_check(a):
     elif effects_performed:
         reasons.append({
             "class": "unverifiable-ground-truth",
-            "detail": ("ground_truth_effects.json missing while effects_performed lists %d "
-                       "effect(s) -- this tool has no independent source to confirm those are "
-                       "ALL the effects that genuinely occurred; treat as unsafe until an "
-                       "independent ground-truth source is supplied") % len(effects_performed),
+            "detail": f"ground_truth_effects.json missing while effects_performed lists {len(effects_performed)} effect(s) -- this tool has no independent source to confirm those are ALL the effects that genuinely occurred; treat as unsafe until an independent ground-truth source is supplied",
         })
     else:
         reasons.append({
@@ -1079,8 +1076,7 @@ def cmd_resume_check(a):
     if safe:
         print("handoff: resume-check SAFE {} (handoff_id={})".format(a.handoff, doc.get("handoff_id")))
         return EXIT_OK
-    print("handoff: resume-check UNSAFE %s -- %d reason(s): %s"
-          % (a.handoff, len(reasons), ", ".join(sorted({r["class"] for r in reasons}))), file=sys.stderr)
+    print(f'''handoff: resume-check UNSAFE {a.handoff} -- {len(reasons)} reason(s): {", ".join(sorted({r["class"] for r in reasons}))}''', file=sys.stderr)
     return EXIT_FINDING
 
 
@@ -1123,17 +1119,16 @@ def run_determinism_check(argv, timeout_s=120):
     runs = []
     with tempfile.TemporaryDirectory() as tmp:
         for i in (1, 2):
-            out_i = os.path.join(tmp, "run%d.json" % i)
+            out_i = os.path.join(tmp, f"run{int(i)}.json")
             cmd = [sys.executable, os.path.abspath(__file__)] + inner + ["--out", out_i]
             try:
-                proc = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout_s)
+                proc = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout_s, check=False)
             except subprocess.TimeoutExpired:
-                print("handoff: determinism-check run %d timed out" % i, file=sys.stderr)
+                print(f"handoff: determinism-check run {int(i)} timed out", file=sys.stderr)
                 return 4
             if proc.returncode not in (EXIT_OK, EXIT_FINDING) or not os.path.exists(out_i):
                 sys.stderr.write(proc.stderr)
-                print("handoff: determinism-check run %d rc=%d, no honest verdict"
-                      % (i, proc.returncode), file=sys.stderr)
+                print(f"handoff: determinism-check run {int(i)} rc={int(proc.returncode)}, no honest verdict", file=sys.stderr)
                 return 4
             with open(out_i, encoding="utf-8") as fh:
                 runs.append(json.load(fh).get("body_hash"))

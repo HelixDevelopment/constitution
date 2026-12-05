@@ -68,7 +68,7 @@ import tempfile
 _LIB_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "lib")
 if _LIB_DIR not in sys.path:
     sys.path.insert(0, _LIB_DIR)
-import fc_common  # noqa: E402  (path-inserted import, see above)
+import fc_common  #  (path-inserted import, see above)
 
 canon = fc_common.canon
 body_hash_of = fc_common.body_hash_of
@@ -238,9 +238,7 @@ def group_by_item(rows):
     grouped = {}
     for row in rows:
         grouped.setdefault(row["atm_id"], []).append(row["id"])
-    for atm_id in grouped:
-        grouped[atm_id] = sorted(grouped[atm_id])
-    return grouped
+    return {atm_id: sorted(ids) for atm_id, ids in grouped.items()}
 
 
 # ---------------------------------------------------------------------------
@@ -262,7 +260,7 @@ def load_classifications(path):
     with open(path, "r", encoding="utf-8") as fh:
         try:
             doc = yaml.safe_load(fh)
-        except Exception as exc:  # PyYAML raises its own exception types
+        except Exception as exc:  # noqa: BLE001 -- PyYAML raises its own exception types
             print(f"escape_classify: --classifications is not valid YAML: {exc}", file=sys.stderr)
             sys.exit(EXIT_USAGE)
     if not isinstance(doc, dict) or not isinstance(doc.get("entries"), list):
@@ -429,7 +427,7 @@ def run_determinism_check(argv, timeout_s=120):
     runs = []
     with tempfile.TemporaryDirectory() as tmp:
         for i in (1, 2):
-            out_i = os.path.join(tmp, "run%d.json" % i)
+            out_i = os.path.join(tmp, f"run{int(i)}.json")
             # argparse's `--out` is "last wins" for a repeated flag, so
             # appending our own --out after `inner` (which may itself
             # carry a caller-supplied --out) makes ours authoritative
@@ -437,14 +435,13 @@ def run_determinism_check(argv, timeout_s=120):
             # own determinism-check wiring.
             cmd = [sys.executable, os.path.abspath(__file__)] + inner + ["--out", out_i]
             try:
-                proc = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout_s)
+                proc = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout_s, check=False)
             except subprocess.TimeoutExpired:
-                print("escape_classify: determinism-check run %d timed out" % i, file=sys.stderr)
+                print(f"escape_classify: determinism-check run {int(i)} timed out", file=sys.stderr)
                 return 4
             if proc.returncode not in (0, 1) or (proc.returncode == 0 and not os.path.exists(out_i)):
                 sys.stderr.write(proc.stderr)
-                print("escape_classify: determinism-check run %d rc=%d, no honest verdict"
-                      % (i, proc.returncode), file=sys.stderr)
+                print(f"escape_classify: determinism-check run {int(i)} rc={int(proc.returncode)}, no honest verdict", file=sys.stderr)
                 return 4
             body_hash = None
             if proc.returncode == 0:
@@ -467,7 +464,7 @@ def main(argv):
     if not require_as_of(args.as_of):
         return EXIT_USAGE
     if args.window_days < 0:
-        print("escape_classify: --window-days must be >= 0, got %d" % args.window_days, file=sys.stderr)
+        print(f"escape_classify: --window-days must be >= 0, got {int(args.window_days)}", file=sys.stderr)
         return EXIT_USAGE
 
     cfg = load_yaml_config(args.config)
@@ -508,11 +505,11 @@ def main(argv):
     malformed = []
     for idx, entry in enumerate(entries):
         if not isinstance(entry, dict):
-            malformed.append("entries[%d] is not a mapping (got %s)" % (idx, type(entry).__name__))
+            malformed.append(f"entries[{int(idx)}] is not a mapping (got {type(entry).__name__})")
         elif not isinstance(entry.get("item_id"), str) or not entry.get("item_id").strip():
-            malformed.append("entries[%d] item_id %r is not a non-empty string" % (idx, entry.get("item_id")))
+            malformed.append(f'''entries[{int(idx)}] item_id {entry.get("item_id")!r} is not a non-empty string''')
     if malformed:
-        print("escape_classify: refused -- %d finding(s):" % len(malformed), file=sys.stderr)
+        print(f"escape_classify: refused -- {len(malformed)} finding(s):", file=sys.stderr)
         for m in malformed:
             print(f"  - {m}", file=sys.stderr)
         return EXIT_FINDING
@@ -560,7 +557,7 @@ def main(argv):
         problems.extend(validate_entry(entries_by_item[item_id], root))
 
     if problems:
-        print("escape_classify: refused -- %d finding(s):" % len(problems), file=sys.stderr)
+        print(f"escape_classify: refused -- {len(problems)} finding(s):", file=sys.stderr)
         for p in problems:
             print(f"  - {p}", file=sys.stderr)
         return EXIT_FINDING
@@ -599,8 +596,7 @@ def main(argv):
         "distribution": distribution,
     }
     write_out(args.out, body, run_meta)
-    print("escape_classify: wrote %d entries to %s (distribution sum=%d)"
-          % (len(out_entries), args.out, distribution["sum"]))
+    print(f'''escape_classify: wrote {len(out_entries)} entries to {args.out} (distribution sum={int(distribution["sum"])})''')
     return EXIT_OK
 
 

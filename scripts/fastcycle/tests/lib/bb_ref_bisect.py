@@ -50,7 +50,7 @@ def build_tree(base_tree_dir, patches_dir, changes):
 
 
 def run_gate(gate_sh, tree_dir):
-    proc = subprocess.run([gate_sh, tree_dir], capture_output=True, text=True)
+    proc = subprocess.run([gate_sh, tree_dir], capture_output=True, text=True, check=False)
     return "PASS" if proc.returncode == 0 else "FAIL"
 
 

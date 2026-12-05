@@ -103,7 +103,7 @@ import sys
 _LIB_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "lib")
 if _LIB_DIR not in sys.path:
     sys.path.insert(0, _LIB_DIR)
-import fc_common  # noqa: E402  (path-inserted import, see above)
+import fc_common  #  (path-inserted import, see above)
 
 SCHEMA = "gate-determinism-sweep/v1"
 
@@ -158,18 +158,18 @@ def load_config(path):
     parsed = []
     for i, g in enumerate(gates):
         if not isinstance(g, dict):
-            print("gate_determinism_sweep: gates[%d] must be a mapping, got %s" % (i, type(g).__name__), file=sys.stderr)
+            print(f"gate_determinism_sweep: gates[{int(i)}] must be a mapping, got {type(g).__name__}", file=sys.stderr)
             return None
         gid = g.get("id")
         if not isinstance(gid, str) or not gid:
-            print("gate_determinism_sweep: gates[%d].id must be a non-empty string" % i, file=sys.stderr)
+            print(f"gate_determinism_sweep: gates[{int(i)}].id must be a non-empty string", file=sys.stderr)
             return None
         if gid in seen_ids:
-            print("gate_determinism_sweep: duplicate gate id %r (gates[%d])" % (gid, i), file=sys.stderr)
+            print(f"gate_determinism_sweep: duplicate gate id {gid!r} (gates[{int(i)}])", file=sys.stderr)
             return None
         cmd = g.get("cmd")
         if not isinstance(cmd, list) or not cmd or not all(isinstance(c, str) and c for c in cmd):
-            print("gate_determinism_sweep: gates[%d].cmd must be a non-empty list of non-empty strings" % i, file=sys.stderr)
+            print(f"gate_determinism_sweep: gates[{int(i)}].cmd must be a non-empty list of non-empty strings", file=sys.stderr)
             return None
         seen_ids.add(gid)
         parsed.append({"id": gid, "cmd": list(cmd)})
@@ -189,7 +189,7 @@ def run_gate(fccommon_path, gate):
     launch and the exit-code -> verdict fold documented in VERDICT_BY_FC_EXIT."""
     argv = [sys.executable, fccommon_path, "determinism-check", "--"] + gate["cmd"]
     try:
-        proc = subprocess.run(argv, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+        proc = subprocess.run(argv, capture_output=True, text=True, check=False)
     except OSError as exc:
         # The determinism-check subprocess itself could not even be launched (e.g.
         # the resolved python3 interpreter vanished mid-run) -- no honest verdict

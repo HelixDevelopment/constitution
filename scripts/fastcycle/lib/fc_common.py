@@ -34,13 +34,14 @@ Exit:    0 ok, 1 finding, 2 usage/config/unparseable input, 3 self-test failed (
 Side-effects: emit writes --out (except code 3). Python stdlib only.
 """
 import os as _ge_os  # git-env-hermetic: clear the caller's repository-locating git variables first (list = CL_GIT_SCRUB_VARS of scripts/lib/constitution_layout.sh; checked by scripts/validation/git_env_class_census.py)
-for _ge_v in "GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_NAMESPACE GIT_SHALLOW_FILE GIT_GRAFT_FILE GIT_REPLACE_REF_BASE GIT_NO_REPLACE_OBJECTS GIT_QUARANTINE_PATH GIT_INTERNAL_SUPER_PREFIX".split(): _ge_os.environ.pop(_ge_v, None)
+
+for _ge_v in "GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_NAMESPACE GIT_SHALLOW_FILE GIT_GRAFT_FILE GIT_REPLACE_REF_BASE GIT_NO_REPLACE_OBJECTS GIT_QUARANTINE_PATH GIT_INTERNAL_SUPER_PREFIX".split(): _ge_os.environ.pop(_ge_v, None)  # noqa: SIM905 (canonical git-env hermetic scrub line; git_env_class_census.py matches this exact .split() form)
 import argparse
 import datetime
+import difflib
 import errno
 import hashlib
 import json
-import difflib
 import os
 import re
 import shlex
@@ -305,7 +306,7 @@ def _dbus_hide_paths():
     in-depth, never assumed unreachable without being checked (section
     11.4.201)."""
     uid = os.getuid()
-    paths = ["/run/user/%d/bus" % uid, "/run/dbus/system_bus_socket"]
+    paths = [f"/run/user/{int(uid)}/bus", "/run/dbus/system_bus_socket"]
     runtime_dir = os.environ.get("XDG_RUNTIME_DIR")
     if runtime_dir:
         candidate = os.path.join(runtime_dir, "bus")
@@ -422,22 +423,13 @@ def device_sandbox_namespace_available(force_probe=False):
         listener.bind(("127.0.0.1", 0))
         listener.listen(1)
         port = listener.getsockname()[1]
-        probe_py = (
-            "import socket,sys\n"
-            "s=socket.socket(socket.AF_INET, socket.SOCK_STREAM)\n"
-            "s.settimeout(2)\n"
-            "try:\n"
-            "    s.connect(('127.0.0.1', %d))\n"
-            "    print('DEVICE_SANDBOX_PROBE:CONNECTED')\n"
-            "except OSError as e:\n"
-            "    print('DEVICE_SANDBOX_PROBE:BLOCKED:' + str(e))\n"
-        ) % port
+        probe_py = f"import socket,sys\ns=socket.socket(socket.AF_INET, socket.SOCK_STREAM)\ns.settimeout(2)\ntry:\n    s.connect(('127.0.0.1', {int(port)}))\n    print('DEVICE_SANDBOX_PROBE:CONNECTED')\nexcept OSError as e:\n    print('DEVICE_SANDBOX_PROBE:BLOCKED:' + str(e))\n"
         try:
             probe = subprocess.run(
                 _BWRAP_BASE_ARGV + ["--", sys.executable, "-c", probe_py],
                 timeout=10, env={"PATH": _DEVICE_SANDBOX_SAFE_PATH},
                 stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True,
-            )
+             check=False)
             result = "DEVICE_SANDBOX_PROBE:BLOCKED:" in (probe.stdout or "")
         except (OSError, subprocess.TimeoutExpired):
             result = False
@@ -664,7 +656,7 @@ def cgroup_runner_available(force_probe=False):
         _cgroup_runner_available_cache = False
         return False
 
-    probe_dir = os.path.join(base, "fc-cgroup-probe-%d-%s" % (os.getpid(), uuid.uuid4().hex[:8]))
+    probe_dir = os.path.join(base, f"fc-cgroup-probe-{int(os.getpid())}-{uuid.uuid4().hex[:8]}")
     try:
         os.mkdir(probe_dir)
     except OSError:
@@ -817,7 +809,7 @@ def run_gate_reaped(cmd, timeout_s, env=None, cwd=None, text=True):
 
     if use_cgroup:
         base = _own_cgroup_v2_base()
-        candidate = os.path.join(base, "fc-gate-%d-%s" % (os.getpid(), uuid.uuid4().hex[:8]))
+        candidate = os.path.join(base, f"fc-gate-{int(os.getpid())}-{uuid.uuid4().hex[:8]}")
         try:
             os.mkdir(candidate)
         except OSError:
@@ -842,8 +834,8 @@ def run_gate_reaped(cmd, timeout_s, env=None, cwd=None, text=True):
     # always closed in `finally`, on every return path including the
     # OSError-could-not-launch path.
     out_mode = "w+" if text else "w+b"
-    out_f = tempfile.TemporaryFile(mode=out_mode)
-    err_f = tempfile.TemporaryFile(mode=out_mode)
+    out_f = tempfile.TemporaryFile(mode=out_mode)  # noqa: SIM115 -- must be a live fd before Popen; closed in `finally`
+    err_f = tempfile.TemporaryFile(mode=out_mode)  # noqa: SIM115 -- must be a live fd before Popen; closed in `finally`
     try:
         try:
             proc = subprocess.Popen(
@@ -1091,9 +1083,7 @@ def atomic_backup_and_replace(target_path, new_text, backup_tag="bak"):
     last_exc = None
     for _attempt in range(_ATOMIC_BACKUP_MAX_RETRIES):
         _ATOMIC_BACKUP_COUNTER += 1
-        candidate = "%s.%s-%d-%d-%d" % (
-            real_target, backup_tag, int(time.time() * 1000), os.getpid(), _ATOMIC_BACKUP_COUNTER,
-        )
+        candidate = f"{real_target}.{backup_tag}-{int(time.time() * 1000)}-{int(os.getpid())}-{int(_ATOMIC_BACKUP_COUNTER)}"
         try:
             os.link(real_target, candidate)
             backup_path = candidate
@@ -1126,8 +1116,7 @@ def atomic_backup_and_replace(target_path, new_text, backup_tag="bak"):
             break
     if backup_path is None:
         raise OSError(
-            "atomic_backup_and_replace: could not create a unique backup path after "
-            "%d attempts (last error: %s)" % (_ATOMIC_BACKUP_MAX_RETRIES, last_exc)
+            f"atomic_backup_and_replace: could not create a unique backup path after {int(_ATOMIC_BACKUP_MAX_RETRIES)} attempts (last error: {last_exc})"
         )
 
     try:
@@ -1318,7 +1307,7 @@ def _bad_const(name):
 
 def _finite_float(text):
     val = float(text)
-    if val != val or val in (float("inf"), float("-inf")):
+    if val != val or val in (float("inf"), float("-inf")):  # noqa: PLR0124 -- val != val is the canonical NaN test; math.isnan would narrow it to floats only
         raise ValueError(f"non-finite number {text}")
     return val
 
@@ -1686,7 +1675,7 @@ def cmd_determinism(a):
     runs = []
     with tempfile.TemporaryDirectory() as tmp:
         for i in (1, 2):
-            out = os.path.join(tmp, "run%d.json" % i)
+            out = os.path.join(tmp, f"run{int(i)}.json")
             env = dict(os.environ, FC_OUT=out, LC_ALL="C")
             try:
                 rc = _run_bounded(cmd, env, timeout_s)
@@ -1698,26 +1687,24 @@ def cmd_determinism(a):
                 # the leader into the ECHILD state): no real exit status was ever obtainable, so this is
                 # never a verdict, never rc=0, however clean CPython's own Popen.poll()/wait() may have
                 # looked internally -- see _run_bounded / _leader_reap_honest.
-                print("fc_common: no honest verdict: command run %d exit status unobtainable "
-                      "(SIGCHLD disposition prevented reaping)" % i, file=sys.stderr)
+                print(f"fc_common: no honest verdict: command run {int(i)} exit status unobtainable (SIGCHLD disposition prevented reaping)", file=sys.stderr)
                 return 4
             if rc is None:
-                print("fc_common: no honest verdict: command run %d timed out after %ds" % (i, timeout_s), file=sys.stderr)
+                print(f"fc_common: no honest verdict: command run {int(i)} timed out after {int(timeout_s)}s", file=sys.stderr)
                 return 4
             if rc == 3:
-                print("fc_common: command self-test failed (rc=3) run %d" % i, file=sys.stderr)
+                print(f"fc_common: command self-test failed (rc=3) run {int(i)}", file=sys.stderr)
                 return 3
             if rc not in (0, 1) or not os.path.exists(out):
-                print("fc_common: no honest verdict: command run %d rc=%d doc_present=%s"
-                      % (i, rc, os.path.exists(out)), file=sys.stderr)
+                print(f"fc_common: no honest verdict: command run {int(i)} rc={int(rc)} doc_present={os.path.exists(out)}", file=sys.stderr)
                 return 4
             try:
                 with open(out, encoding="utf-8") as fh:
                     doc = strict_loads(fh.read())
                 if not isinstance(doc, dict):
-                    raise ValueError("doc is not a JSON object")
+                    raise ValueError("doc is not a JSON object")  # noqa: TRY004 -- the enclosing handler catches (OSError, ValueError); TypeError would escape it
             except (OSError, ValueError) as exc:
-                print("fc_common: command run %d wrote an unreadable doc: %s" % (i, exc), file=sys.stderr)
+                print(f"fc_common: command run {int(i)} wrote an unreadable doc: {exc}", file=sys.stderr)
                 return 4
             body = {k: v for k, v in doc.items() if k not in EXCLUDED}
             runs.append((rc, body_hash_of(doc), json.dumps(body, sort_keys=True, indent=1, ensure_ascii=False)))
@@ -1775,7 +1762,7 @@ def main(argv):
              "determinism-check": cmd_determinism, "require-as-of": cmd_as_of}
     try:
         return table[a.cmd_name](a)
-    except Exception as exc:  # C-001: an internal error is never a finding (1)
+    except Exception as exc:  # noqa: BLE001 -- C-001: an internal error is never a finding (1)
         print(f"fc_common: internal error: {type(exc).__name__}: {exc}", file=sys.stderr)
         return EXIT_INTERNAL
 

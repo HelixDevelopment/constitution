@@ -119,7 +119,7 @@ import time
 _LIB_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "lib")
 if _LIB_DIR not in sys.path:
     sys.path.insert(0, _LIB_DIR)
-import fc_common  # noqa: E402  (path-inserted import, see above)
+import fc_common  #  (path-inserted import, see above)
 
 EXIT_OK = 0
 EXIT_FINDING = 1
@@ -194,7 +194,7 @@ def compose_gate_runner(gate_runner_path, gates, change_id, out_path, workdir):
     cmd = ["sh", gate_runner_path, "--config", cfg_path, "--affected", affected_path,
            "--no-cache", "--out", out_path]
     try:
-        proc = subprocess.run(cmd, capture_output=True, text=True, timeout=None)
+        proc = subprocess.run(cmd, capture_output=True, text=True, timeout=None, check=False)
     except OSError as exc:
         sys.stderr.write(f"backstop_run: could not invoke gate_runner.sh ({exc}) -- falling back to direct execution\n")
         return False, None
@@ -223,9 +223,7 @@ def clamp_jobs(requested, host_guard_path):
         ["sh", host_guard_path, str(requested), "--kind", "jobs"], timeout_s=30,
     )
     if result.error is not None or result.timed_out:
-        return 1, "host_guard.sh could not run (%s) -- serialising (safest default)" % (
-            result.error if result.error is not None else "timed out"
-        )
+        return 1, f'''host_guard.sh could not run ({(result.error if result.error is not None else "timed out")}) -- serialising (safest default)'''
 
     n = None
     reason = None
@@ -320,8 +318,7 @@ def run_direct(gates, change_id, out_path, jobs, host_guard_path):
         fh.write("\n")
 
     print(
-        "run (direct execution): %d gate(s) (jobs=%d, host_guard=%s) -- %d PASS, "
-        "%d FAIL, %d BLIND -- %s written" % (total, clamped_jobs, guard_reason, passed, failed, blind, out_path)
+        f"run (direct execution): {int(total)} gate(s) (jobs={int(clamped_jobs)}, host_guard={guard_reason}) -- {int(passed)} PASS, {int(failed)} FAIL, {int(blind)} BLIND -- {out_path} written"
     )
 
     if blind:

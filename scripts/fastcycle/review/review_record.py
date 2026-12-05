@@ -319,7 +319,8 @@ Side-effects: `record`/`backfill` write --out (atomic: temp file in the
 same directory + os.replace). Python stdlib only.
 """
 import os as _ge_os  # git-env-hermetic: clear the caller's repository-locating git variables first (list = CL_GIT_SCRUB_VARS of scripts/lib/constitution_layout.sh; checked by scripts/validation/git_env_class_census.py)
-for _ge_v in "GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_NAMESPACE GIT_SHALLOW_FILE GIT_GRAFT_FILE GIT_REPLACE_REF_BASE GIT_NO_REPLACE_OBJECTS GIT_QUARANTINE_PATH GIT_INTERNAL_SUPER_PREFIX".split(): _ge_os.environ.pop(_ge_v, None)
+
+for _ge_v in "GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_NAMESPACE GIT_SHALLOW_FILE GIT_GRAFT_FILE GIT_REPLACE_REF_BASE GIT_NO_REPLACE_OBJECTS GIT_QUARANTINE_PATH GIT_INTERNAL_SUPER_PREFIX".split(): _ge_os.environ.pop(_ge_v, None)  # noqa: SIM905 (canonical git-env hermetic scrub line; git_env_class_census.py matches this exact .split() form)
 import argparse
 import datetime
 import errno
@@ -421,7 +422,7 @@ def _write_record(body, out_path):
     doc["schema"] = SCHEMA
     try:
         doc["body_hash"] = _body_hash_of(doc)
-        doc["run_meta"] = {"written_at": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")}
+        doc["run_meta"] = {"written_at": datetime.datetime.now(datetime.UTC).strftime("%Y-%m-%dT%H:%M:%SZ")}
         data = (_canon(doc) + "\n").encode("utf-8")
     # guard: G-W-ENCODE
     except (UnicodeEncodeError, ValueError) as exc:
@@ -847,7 +848,7 @@ def _owner_only_error(chain, owner_uid):
     owners = (owner_uid, 0) if stat.S_ISDIR(leaf_st.st_mode) else (owner_uid,)
     # guard: G-T-LEAF-OWNED
     if leaf_st.st_uid not in owners:
-        return "%s is owned by uid %d, not the declared evidence owner %d" % (leaf, leaf_st.st_uid, owner_uid)
+        return f"{leaf} is owned by uid {int(leaf_st.st_uid)}, not the declared evidence owner {int(owner_uid)}"
     # guard: G-T-LEAF-NO-FOREIGN-WRITE
     if leaf_st.st_mode & _FOREIGN_WRITE:
         return f"{leaf} is group- or other-writable"
@@ -857,7 +858,7 @@ def _owner_only_error(chain, owner_uid):
     for dpath, dst in sorted(dirs.items()):
         # guard: G-T-DIR-OWNED
         if dst.st_uid not in (owner_uid, 0):
-            return "directory %s is owned by uid %d, neither the evidence owner nor root" % (dpath, dst.st_uid)
+            return f"directory {dpath} is owned by uid {int(dst.st_uid)}, neither the evidence owner nor root"
         # guard: G-T-DIR-NO-ACL
         if _has_acl(dpath):
             return f"directory {dpath} carries a POSIX ACL"
@@ -880,15 +881,14 @@ def _owner_declaration_error(owner_uid, producer_uid, runner_uid, ranges, getpw)
         getpw(owner_uid)
     # guard: G-T-OWNER-IN-PASSWD
     except (KeyError, OverflowError):
-        return "evidence-owner uid %d is not a passwd account" % owner_uid
+        return f"evidence-owner uid {int(owner_uid)} is not a passwd account"
     # guard: G-T-OWNER-NOT-PRINCIPAL
     if owner_uid == runner_uid or owner_uid == producer_uid:
-        return "evidence-owner uid %d is the producer or the runner" % owner_uid
+        return f"evidence-owner uid {int(owner_uid)} is the producer or the runner"
     for start, count in ranges:
         # guard: G-T-OWNER-NOT-SUBORDINATE
         if start <= owner_uid < start + count:
-            return ("evidence-owner uid %d lies in the subordinate-id range %d+%d, which an ordinary user "
-                    "controls (podman unshare / newuidmap)" % (owner_uid, start, count))
+            return (f"evidence-owner uid {int(owner_uid)} lies in the subordinate-id range {int(start)}+{int(count)}, which an ordinary user controls (podman unshare / newuidmap)")
     return None
 
 
@@ -921,7 +921,7 @@ def _path_tier(paths, producer_uid, owner_uid, runner_uid=None, ranges=None, get
         lookup(producer_uid)
     # guard: G-T-PRODUCER-KNOWN
     except (KeyError, OverflowError):
-        return "instance", "producer uid %d is not a passwd account" % producer_uid
+        return "instance", f"producer uid {int(producer_uid)} is not a passwd account"
     # guard: G-T-RANGES-DEFAULT
     if ranges is None:
         ranges, reason = _subid_ranges()
@@ -972,8 +972,7 @@ def _round_budget_error(budget):
         return None
     # guard: G-RB-RANGE
     if not (ROUND_BUDGET_MIN <= budget <= ROUND_BUDGET_MAX):
-        return ("--round-budget must be within %d..%d (constitution 11.4.276(A) operator "
-                "ceiling), got %d" % (ROUND_BUDGET_MIN, ROUND_BUDGET_MAX, budget))
+        return (f"--round-budget must be within {int(ROUND_BUDGET_MIN)}..{int(ROUND_BUDGET_MAX)} (constitution 11.4.276(A) operator ceiling), got {int(budget)}")
     return None
 
 
@@ -1090,7 +1089,7 @@ def cmd_record(a):
     # M1: round integrity is a usage error (2), checked before anything else.
     # guard: G-R-ROUND-MIN
     if a.round < 1:
-        print("review_record: --round must be >= 1, got %d" % a.round, file=sys.stderr)
+        print(f"review_record: --round must be >= 1, got {int(a.round)}", file=sys.stderr)
         return 2
     err = _round_budget_error(a.round_budget)
     # guard: G-R-BUDGET-RANGE
@@ -1103,9 +1102,7 @@ def cmd_record(a):
     # budget is a STOP-and-escalate condition, never another recorded round.
     # guard: G-R-ROUND-BUDGET
     if a.round > budget:
-        print("review_record: refused -- --round %d exceeds the review-round budget %d "
-              "(constitution 11.4.276: stop and escalate to a recorded operator decision)"
-              % (a.round, budget), file=sys.stderr)
+        print(f"review_record: refused -- --round {int(a.round)} exceeds the review-round budget {int(budget)} (constitution 11.4.276: stop and escalate to a recorded operator decision)", file=sys.stderr)
         return 1
 
     # B2 / constitution 11.4.231(F.2): effort "?" is the honest capability-gap token a
@@ -1869,8 +1866,7 @@ def _ledger_authenticates(rows, dispatch_id, model, effort):
         labels = _LABEL_RE.findall(desc)
         # guard: G-L-ONE-LABEL
         if len(labels) != 1:
-            return "dispatch-ledger row for %r carries %d 11.4.182 labels (exactly one required)" % (
-                dispatch_id, len(labels))
+            return f"dispatch-ledger row for {dispatch_id!r} carries {len(labels)} 11.4.182 labels (exactly one required)"
         # guard: G-L-LABEL-MATCH
         if labels[0] != (model, effort):
             return f"dispatch-ledger label for {dispatch_id!r} does not name {model} - {effort}"
@@ -2386,7 +2382,7 @@ def main(argv):
     table = {"record": cmd_record, "backfill": cmd_backfill, "gate": cmd_gate}
     try:
         return table[a.cmd_name](a)
-    except Exception as exc:  # C-001: an internal error is never a finding (1) -- BLIND (4)
+    except Exception as exc:  # noqa: BLE001 -- C-001: an internal error is never a finding (1) -- BLIND (4)
         print(f"review_record: internal error: {type(exc).__name__}: {exc}", file=sys.stderr)
         return 4
 

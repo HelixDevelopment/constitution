@@ -136,7 +136,7 @@ import sys
 _LIB_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "lib")
 if _LIB_DIR not in sys.path:
     sys.path.insert(0, _LIB_DIR)
-import fc_common  # noqa: E402  (path-inserted import, see above)
+import fc_common  #  (path-inserted import, see above)
 
 canon = fc_common.canon
 body_hash_of = fc_common.body_hash_of
@@ -291,7 +291,7 @@ def _route_escalation(fx, ladder):
             }
         # Exactly one rung per failure (README.md "GOLDEN (bonus)" scenario
         # -- never a "give up and jump to the top" shortcut).
-        escalations += 1
+        escalations += 1  # noqa: SIM113 -- the cursor is validated rung-by-rung against the ladder, not a plain loop index
         cur_idx += 1
         if cur_idx >= len(ladder):
             # Ladder exhaustion -- see module docstring "Ladder-exhaustion
@@ -335,7 +335,7 @@ def derive_route(fx):
     # accident rather than by contract. Either is now a malformed document.
     for flag in ("is_review_class", "has_deterministic_verifier"):
         if not isinstance(fx.get(flag), bool):
-            raise ValueError(
+            raise ValueError(  # noqa: TRY004 -- the caller catches ValueError at the CLI boundary; TypeError would escape it
                 f"fixture document must carry an explicit boolean {flag!r} (got {fx.get(flag)!r}) -- "
                 "routing class is never inferred from an absent or non-bool "
                 "flag (fail closed, section 11.4.252)"
@@ -416,8 +416,7 @@ def cmd_route(a):
     if result["refused"]:
         print("tier_route: route REFUSED ({}) -- {}".format(fx.get("task_id"), result["refusal_reason"]), file=sys.stderr)
         return EXIT_FINDING
-    print("tier_route: route %s -> final_tier=%s (escalations=%d)"
-          % (fx.get("task_id"), result["final_tier"], result["escalations"]))
+    print(f'''tier_route: route {fx.get("task_id")} -> final_tier={result["final_tier"]} (escalations={int(result["escalations"])})''')
     return EXIT_OK
 
 

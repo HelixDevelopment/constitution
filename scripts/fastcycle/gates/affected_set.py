@@ -76,7 +76,8 @@ as_bad_stale_map, whose planted-wrong content_hash is wrong even at
 <base> (independent of what changed in this particular diff).
 """
 import os as _ge_os  # git-env-hermetic: clear the caller's repository-locating git variables first (list = CL_GIT_SCRUB_VARS of scripts/lib/constitution_layout.sh; checked by scripts/validation/git_env_class_census.py)
-for _ge_v in "GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_NAMESPACE GIT_SHALLOW_FILE GIT_GRAFT_FILE GIT_REPLACE_REF_BASE GIT_NO_REPLACE_OBJECTS GIT_QUARANTINE_PATH GIT_INTERNAL_SUPER_PREFIX".split(): _ge_os.environ.pop(_ge_v, None)
+
+for _ge_v in "GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_NAMESPACE GIT_SHALLOW_FILE GIT_GRAFT_FILE GIT_REPLACE_REF_BASE GIT_NO_REPLACE_OBJECTS GIT_QUARANTINE_PATH GIT_INTERNAL_SUPER_PREFIX".split(): _ge_os.environ.pop(_ge_v, None)  # noqa: SIM905 (canonical git-env hermetic scrub line; git_env_class_census.py matches this exact .split() form)
 import argparse
 import hashlib
 import json
@@ -130,22 +131,22 @@ def git_diff_paths(repo, base, head):
     else:
         cmd = ["git", "-C", repo, "diff", "--no-renames", "--name-only", base, head]
     try:
-        out = subprocess.run(cmd, capture_output=True, text=True, timeout=30)
+        out = subprocess.run(cmd, capture_output=True, text=True, timeout=30, check=False)
     except (OSError, subprocess.TimeoutExpired):
         return None
     if out.returncode != 0:
         return None
-    paths = set(p for p in out.stdout.splitlines() if p)
+    paths = {p for p in out.stdout.splitlines() if p}
 
     if head == "WORKTREE":
         untracked_cmd = ["git", "-C", repo, "ls-files", "--others", "--exclude-standard"]
         try:
-            untracked_out = subprocess.run(untracked_cmd, capture_output=True, text=True, timeout=30)
+            untracked_out = subprocess.run(untracked_cmd, capture_output=True, text=True, timeout=30, check=False)
         except (OSError, subprocess.TimeoutExpired):
             return None
         if untracked_out.returncode != 0:
             return None
-        paths |= set(p for p in untracked_out.stdout.splitlines() if p)
+        paths |= {p for p in untracked_out.stdout.splitlines() if p}
 
     return sorted(paths)
 
@@ -155,7 +156,7 @@ def git_show_bytes(repo, ref, path):
     (a gate script that does not exist at base, or a repo/ref error)."""
     cmd = ["git", "-C", repo, "show", f"{ref}:{path}"]
     try:
-        out = subprocess.run(cmd, capture_output=True, timeout=30)
+        out = subprocess.run(cmd, capture_output=True, timeout=30, check=False)
     except (OSError, subprocess.TimeoutExpired):
         return None
     if out.returncode != 0:

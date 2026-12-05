@@ -98,7 +98,8 @@ Output: one census row per operation (file, line, kind, verdict, reason) -- --ma
 CONVERGENCE document embeds -- and a SUMMARY line. Exit 0 no violation, 1 at least one, 2 usage / unreadable input.
 --self-test prints the forms the census recognises and refuses (its own needles; [R13CENSUS-self])."""
 import os as _ge_os  # git-env-hermetic: clear the caller's repository-locating git variables first (list = CL_GIT_SCRUB_VARS of scripts/lib/constitution_layout.sh; checked by scripts/validation/git_env_class_census.py)
-for _ge_v in "GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_NAMESPACE GIT_SHALLOW_FILE GIT_GRAFT_FILE GIT_REPLACE_REF_BASE GIT_NO_REPLACE_OBJECTS GIT_QUARANTINE_PATH GIT_INTERNAL_SUPER_PREFIX".split(): _ge_os.environ.pop(_ge_v, None)
+
+for _ge_v in "GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_NAMESPACE GIT_SHALLOW_FILE GIT_GRAFT_FILE GIT_REPLACE_REF_BASE GIT_NO_REPLACE_OBJECTS GIT_QUARANTINE_PATH GIT_INTERNAL_SUPER_PREFIX".split(): _ge_os.environ.pop(_ge_v, None)  # noqa: SIM905 (canonical git-env hermetic scrub line; git_env_class_census.py matches this exact .split() form)
 import ast
 import io
 import os
@@ -305,7 +306,8 @@ PY_ENCODINGS = ("utf-8", "utf-8-sig", "ascii", "us-ascii")
 
 def _py_read_as_interpreter(path):
     """(source text with universal newlines, None) or (None, reason): the file as the interpreter decodes it."""
-    data = open(path, "rb").read()
+    with open(path, "rb") as _fc_fh:
+        data = _fc_fh.read()
     if b"\0" in data:
         return None, "the file holds a NUL byte (the interpreter refuses such a source; not modelled, fail-closed)"
     try:
@@ -399,7 +401,6 @@ def py_census(path):
             k = LAMBDA_PROVERS[n.func.id]
             if len(n.args) > k and isinstance(n.args[k], ast.Lambda):
                 lambda_ok.add(id(n.args[k]))
-    routed_open = set()                             # id() of os.open calls whose dir_fd is proved
 
     def name_proved(sc, name, seen):
         key = (id(sc) if sc else 0, name)
@@ -951,8 +952,8 @@ def _git_env_scrub_sh_blockers(raw_lines, ge_lines, cmds):
             raw = raw_lines[k - 1]
             if (k == 1 and raw.startswith("#!")) or not raw.strip() or raw.lstrip().startswith("#"):
                 continue
-            out.append((no, "line %d holds code before the canonical scrub line (the line must be the file's first "
-                            "statement: only the #! line, blank lines and comment lines may precede it)" % k))
+            out.append((no, (f"line {int(k)} holds code before the canonical scrub line (the line must be the file's first "
+                            "statement: only the #! line, blank lines and comment lines may precede it)")))
             break
     for no, raw in enumerate(raw_lines, 1):
         # a here-document body line that is exactly the canonical line (its text, never desugared) does not count
@@ -1002,12 +1003,13 @@ def _sh_char_ok(ch, comment_line):
 
 def _sh_read_as_bash(path):
     """(text, [(line, reason)]) -- the file as bash reads it, and every place it leaves the census's modelled set"""
-    data = open(path, "rb").read()
+    with open(path, "rb") as _fc_fh:
+        data = _fc_fh.read()
     try:
         text = data.decode("utf-8")
     except UnicodeDecodeError as e:
-        return None, [(data[:e.start].count(b"\n") + 1, f"the file is not valid UTF-8 (byte 0x{data[e.start]:02x}): outside the census's "
-                       "modelled character set (fail-closed, _sh_read_as_bash)")]
+        return None, [(data[:e.start].count(b"\n") + 1, (f"the file is not valid UTF-8 (byte 0x{data[e.start]:02x}): outside the census's "
+                       "modelled character set (fail-closed, _sh_read_as_bash)"))]
     probs = []
     hd_end, hd_quoted, hd_open = None, False, 0
     for no, raw in enumerate(text.split("\n"), 1):
@@ -1017,9 +1019,9 @@ def _sh_read_as_bash(path):
             if raw.strip() == hd_end:
                 hd_end = None
             elif not hd_quoted and ("$(" in raw or "`" in raw):
-                probs.append((no, "an UNQUOTED here-document body (opened at line %d) holds a command substitution (`$(` or a "
+                probs.append((no, (f"an UNQUOTED here-document body (opened at line {int(hd_open)}) holds a command substitution (`$(` or a "
                                   "backtick): bash runs it, this census reads the body as data; not modelled, fail-closed "
-                                  "(_sh_read_as_bash, CON-450 r5, R4-2)" % hd_open))
+                                  "(_sh_read_as_bash, CON-450 r5, R4-2)")))
             continue
         if not raw.lstrip().startswith("#"):
             _m = HEREDOC_RE.search(code_part(raw))
@@ -1032,9 +1034,9 @@ def _sh_read_as_bash(path):
         com = bool(_SH_COMMENT_LINE.match(raw))
         for col, ch in enumerate(raw, 1):
             if not _sh_char_ok(ch, com):
-                probs.append((no, "column %d holds U+%04X (%s, category %s), outside the census's modelled character set "
-                                  "(bash and Python split or strip it differently; fail-closed, _sh_read_as_bash)"
-                              % (col, ord(ch), unicodedata.name(ch, "unnamed"), unicodedata.category(ch))))
+                probs.append((no, (f"column {int(col)} holds U+{ord(ch):04X} ({unicodedata.name(ch, 'unnamed')}, category "
+                                  f"{unicodedata.category(ch)}), outside the census's modelled character set "
+                                  "(bash and Python split or strip it differently; fail-closed, _sh_read_as_bash)")))
                 break
     return text, probs
 
@@ -1177,12 +1179,12 @@ def sh_census(path):
     rows = []
     for no in ge_refused:                           # CON-450 round 2: the refusal is its own row, with its cause
         rows.append((os.path.basename(path), no, func_at(extents, no), "for _ge_v ... unset", "VIOLATION",
-                     "the CON-402 git-env scrub line is NOT desugared: %s (line %d) -- the loop may unset other "
-                     "names (fail-closed, _git_env_scrub_sh_blockers)" % (ge_blockers[0][1], ge_blockers[0][0])))
+                     (f"the CON-402 git-env scrub line is NOT desugared: {ge_blockers[0][1]} (line {int(ge_blockers[0][0])}) -- the loop may unset other "
+                     "names (fail-closed, _git_env_scrub_sh_blockers)")))
     for no in ge_lines:                             # CON-402: one row per desugared scrub line (visible, not silent)
         rows.append((os.path.basename(path), no, func_at(extents, no), "for _ge_v ... unset", "EXEMPT",
-                     "the CON-402 file-level git-env scrub: read as `unset <literal NAMEs>`, each NAME checked by the "
-                     "rules below (_git_env_scrub_sh)"))
+                     ("the CON-402 file-level git-env scrub: read as `unset <literal NAMEs>`, each NAME checked by the "
+                     "rules below (_git_env_scrub_sh)")))
 
     def tag_at(no):
         raw = lines[no - 1] if no - 1 < len(lines) else ""
@@ -1199,7 +1201,7 @@ def sh_census(path):
         tag = tag_at(no)
         u = _unq(w)
         if u == "/dev/null":
-            return ("TAGGED", "devnull") if tag == "devnull" or True else None
+            return "TAGGED", "devnull"
         if read and re.match(r"^/proc/[A-Za-z0-9_/]+$", u) and ".." not in u:
             return "TAGGED", f"procfs: kernel-owned ({u})"
         if tag == "msg":
@@ -1254,8 +1256,8 @@ def sh_census(path):
     for nm in SH_TRUSTED_FUNCS:                           # CON-450 round 3: a trusted function defined once
         if len(funcs.get(nm, [])) > 1:
             rows.append((os.path.basename(path), funcs[nm][1], func_at(extents, funcs[nm][1]), "function " + nm,
-                         "VIOLATION", "the trusted function %s is defined %d times: a later definition changes what "
-                         "every ROUTED call runs (fail-closed, CON-450 round 3)" % (nm, len(funcs[nm]))))
+                         "VIOLATION", (f"the trusted function {nm} is defined {len(funcs[nm])} times: a later definition changes what "
+                         "every ROUTED call runs (fail-closed, CON-450 round 3)")))
 
     def operands(words, valued=()):
         out, skip, ddash = [], False, False
@@ -1527,9 +1529,8 @@ def sh_census(path):
         for op, tgt, _ln in cm["redirs"]:
             if op in ("<<", "<<-", "<<<"):
                 continue
-            if op in (">&", "<&") or op.endswith((">&", "<&")):
-                if re.match(r"^-?[0-9]*-?$", _unq(tgt)):
-                    continue                              # an fd (2>&1, >&2, <&-)
+            if (op in (">&", "<&") or op.endswith((">&", "<&"))) and re.match(r"^-?[0-9]*-?$", _unq(tgt)):
+                continue                              # an fd (2>&1, >&2, <&-)
             if tgt.startswith("&") or _unq(tgt) == "/dev/null":
                 continue
             kind = "redirect" + op.lstrip("0123456789&")
@@ -2266,7 +2267,10 @@ def self_test(sup, br):
     """every needle must be flagged ON ITS OWN LINE, every control must not -- each against the files under test"""
     import tempfile as _tf
     out, bad = [], 0
-    src_py, src_sh = open(sup).read(), open(br, encoding="utf-8", newline="").read()   # CON-450 r4: bash's bytes
+    with open(sup) as _fc_fh:
+        src_py = _fc_fh.read()
+    with open(br, encoding="utf-8", newline="") as _fc_fh:
+        src_sh = _fc_fh.read()   # CON-450 r4: bash's bytes
     d = _tf.mkdtemp(prefix="census_self.")
     try:
         cases = [("py", x, True, True) for x in SELF_PY_MODULE] + [("py", x, False, True) for x in SELF_PY] + \
@@ -2280,7 +2284,8 @@ def self_test(sup, br):
                 body = (line + "\n") if module else \
                     "def _needle(p, fd, x, m):\n    {}\n\n\n{}\n".format(line, "" if nocall else "_needle(None, None, None, None)")
                 path = os.path.join(d, "sup.py")
-                open(path, "w").write(src_py + "\n" + body + (imp + "\n" if imp else ""))
+                with open(path, "w") as _fc_fh:
+                    _fc_fh.write(src_py + "\n" + body + (imp + "\n" if imp else ""))
                 first = src_py.count("\n") + 2
                 rows = py_census(path)
                 at = first if module else first + 1
@@ -2289,7 +2294,8 @@ def self_test(sup, br):
             else:
                 body = f'_needle() {{\n  local u="$1"\n  {text}\n}}\n'
                 path = os.path.join(d, "br.sh")
-                open(path, "w", encoding="utf-8", newline="").write(src_sh + "\n" + body)
+                with open(path, "w", encoding="utf-8", newline="") as _fc_fh:
+                    _fc_fh.write(src_sh + "\n" + body)
                 first = src_sh.count("\n") + 2
                 rows, _ = sh_census(path)
                 at = first + 2
@@ -2307,14 +2313,14 @@ def self_test(sup, br):
                 other = [r for r in other if not ("not proved" in r[5] or "not a listed parameter" in r[5])]
             good = bool(hits) == want and not other
             bad += 0 if good else 1
-            out.append("%s %s %-9s %s%s" % ("ok" if good else "NOT-ok", lang, "REFUSES" if want else "ACCEPTS",
-                                           text, "" if good else "   (hits=%d, elsewhere=%d)" % (len(hits), len(other))))
+            tail = "" if good else f"   (hits={len(hits)}, elsewhere={len(other)})"
+            out.append(f"{'ok' if good else 'NOT-ok'} {lang} {('REFUSES' if want else 'ACCEPTS'):<9} {text}{tail}")
     finally:
         import shutil as _sh
         _sh.rmtree(d, ignore_errors=True)
     for line in out:
         print(line)
-    print("SELFTEST cases=%d failed=%d" % (len(out), bad))
+    print(f"SELFTEST cases={len(out)} failed={int(bad)}")
     return 1 if bad else 0
 
 
@@ -2349,15 +2355,16 @@ def main(argv):
         print("| file | line | function | operation | verdict | reason |")
         print("|---|---|---|---|---|---|")
         for r in rows:
-            print("| %s | %d | `%s` | `%s` | %s | %s |" % (r[0], r[1], r[2], r[3], r[4], r[5].replace("|", "\\|")))
+            cell = r[5].replace("|", "\\|")
+            print(f"| {r[0]} | {int(r[1])} | `{r[2]}` | `{r[3]}` | {r[4]} | {cell} |")
     else:
         for r in rows:
-            print("%s %s:%d %s %s -- %s" % (r[4], r[0], r[1], r[2], r[3], r[5]))
+            print(f"{r[4]} {r[0]}:{int(r[1])} {r[2]} {r[3]} -- {r[5]}")
     counts = {}
     for r in rows:
         counts[r[4]] = counts.get(r[4], 0) + 1
-    print("SUMMARY operations=%d %s violations=%d proved_shell_vars=%s" % (
-        len(rows), " ".join("%s=%d" % kv for kv in sorted(counts.items())), len(bad), ",".join(sorted(proved))))
+    counts_txt = " ".join(f"{kv[0]}={int(kv[1])}" for kv in sorted(counts.items()))
+    print(f"SUMMARY operations={len(rows)} {counts_txt} violations={int(bad)} proved_shell_vars={','.join(sorted(proved))}")
     return 1 if bad else 0
 
 

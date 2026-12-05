@@ -195,7 +195,7 @@ def subclauses(src):
         for c in cands:
             k = per_guard.get(gid, 0) + 1
             per_guard[gid] = k
-            rows.append({"id": "%s#%d" % (gid, k), "guard": gid, "fn": fn, "kind": kind, "line": anchor,
+            rows.append({"id": f"{gid}#{int(k)}", "guard": gid, "fn": fn, "kind": kind, "line": anchor,
                          "leaf": " ".join(c[4].split()), "start": [c[0], c[1]], "end": [c[2], c[3]],
                          "repl": c[5], "mode": c[6]})
     return rows
@@ -229,12 +229,14 @@ def source_sha(src):
 
 def main(argv):
     if len(argv) >= 2 and argv[0] == "list":
-        src = open(argv[1], encoding="utf-8").read()
+        with open(argv[1], encoding="utf-8") as _fc_fh:
+            src = _fc_fh.read()
         for r in subclauses(src):
             print("\t".join([r["id"], r["fn"], r["kind"], str(r["line"]), r["leaf"], r["repl"]]))
         return 0
     if len(argv) == 4 and argv[0] == "mutate":
-        src = open(argv[1], encoding="utf-8").read()
+        with open(argv[1], encoding="utf-8") as _fc_fh:
+            src = _fc_fh.read()
         rows = {r["id"]: r for r in subclauses(src)}
         if argv[2] not in rows:
             print(f"unknown sub-clause {argv[2]}", file=sys.stderr)
@@ -244,10 +246,13 @@ def main(argv):
         except (SyntaxError, ValueError) as exc:
             print(f"mutant does not parse: {exc}", file=sys.stderr)
             return 3
-        open(argv[3], "w", encoding="utf-8").write(out)
+        with open(argv[3], "w", encoding="utf-8") as _fc_fh:
+            _fc_fh.write(out)
         return 0
     if len(argv) == 2 and argv[0] == "json":
-        print(json.dumps(subclauses(open(argv[1], encoding="utf-8").read())))
+        with open(argv[1], encoding="utf-8") as _fc_fh:
+            _fc_src = _fc_fh.read()
+        print(json.dumps(subclauses(_fc_src)))
         return 0
     print(__doc__.split("CLI:")[1], file=sys.stderr)
     return 2

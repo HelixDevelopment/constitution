@@ -169,7 +169,6 @@ import contextlib
 import fcntl
 import json
 import os
-import subprocess
 import sys
 import time
 
@@ -181,7 +180,7 @@ import time
 _LIB_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "lib")
 if _LIB_DIR not in sys.path:
     sys.path.insert(0, _LIB_DIR)
-import fc_common  # noqa: E402  (path-inserted import, see above)
+import fc_common  #  (path-inserted import, see above)
 
 VALID_VERDICTS = {"PASS", "FAIL"}
 DEFAULT_OWNER = "UNASSIGNED"
@@ -258,13 +257,12 @@ def _locked_ledger(history_dir, name):
     files never unnecessarily serialise against each other."""
     os.makedirs(history_dir, exist_ok=True)
     lock_path = os.path.join(history_dir, f".{name}.lock")
-    fh = open(lock_path, "a+")
-    try:
-        fcntl.flock(fh.fileno(), fcntl.LOCK_EX)
-        yield
-    finally:
-        fcntl.flock(fh.fileno(), fcntl.LOCK_UN)
-        fh.close()
+    with open(lock_path, "a+") as fh:
+        try:
+            fcntl.flock(fh.fileno(), fcntl.LOCK_EX)
+            yield
+        finally:
+            fcntl.flock(fh.fileno(), fcntl.LOCK_UN)
 
 
 def history_path(history_dir):

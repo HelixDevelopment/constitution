@@ -156,7 +156,7 @@ def diag(*args, **kwargs):
     try:
         _real_print(*args, **kwargs)
         stream.flush()
-    except Exception:
+    except Exception:  # noqa: BLE001, S110 -- best-effort teardown: a failed flush must not mask the real exit path
         pass
 
 
@@ -174,7 +174,7 @@ def safe_str(exc):
     on failure."""
     try:
         return str(exc)
-    except Exception:
+    except Exception:  # noqa: BLE001 -- deliberate broad catch at a tool boundary that reports rather than raises
         return f"<{type(exc).__name__}: str() raised>"
 
 
@@ -404,7 +404,7 @@ def run_cli_main(main_fn, argv):
             # defense-in-depth for a non-argparse SystemExit(str) some
             # future code path might someday raise.
             rc = 2
-    except Exception as exc:
+    except Exception as exc:  # noqa: BLE001 -- deliberate broad catch at a tool boundary that reports rather than raises
         diag("{}: an uncaught {} escaped the top-level dispatch entirely: {} -- this is a genuinely "
              "unanticipated case no individual tool-level fix enumerated; treat as "
              "unsafe/unverified until independently, manually re-verified".format(os.path.basename(sys.argv[0]) if sys.argv else "fastcycle", type(exc).__name__, safe_str(exc)),
@@ -416,11 +416,11 @@ def run_cli_main(main_fn, argv):
         rc = 2
     try:
         sys.stdout.flush()
-    except Exception:
+    except Exception:  # noqa: BLE001, S110 -- best-effort teardown: a failed flush must not mask the real exit path
         pass
     try:
         sys.stderr.flush()
-    except Exception:
+    except Exception:  # noqa: BLE001, S110 -- best-effort teardown: a failed flush must not mask the real exit path
         pass
     os._exit(rc)
 
@@ -487,16 +487,14 @@ def check_no_bare_io(path):
             continue
         func = node.func
         if isinstance(func, ast.Name) and func.id == "print":
-            violations.append("%s:%d: bare print(...) call outside the designated diag()/emit_result() "
-                               "emitters" % (path, getattr(node, "lineno", 0)))
+            violations.append(f'''{path}:{int(getattr(node, "lineno", 0))}: bare print(...) call outside the designated diag()/emit_result() emitters''')
             continue
         if (isinstance(func, ast.Attribute) and func.attr == "write"
                 and isinstance(func.value, ast.Attribute)
                 and func.value.attr in ("stdout", "stderr")
                 and isinstance(func.value.value, ast.Name)
                 and func.value.value.id == "sys"):
-            violations.append("%s:%d: raw sys.%s.write(...) call outside the designated diag()/"
-                               "emit_result() emitters" % (path, getattr(node, "lineno", 0), func.value.attr))
+            violations.append(f'''{path}:{int(getattr(node, "lineno", 0))}: raw sys.{func.value.attr}.write(...) call outside the designated diag()/emit_result() emitters''')
     return violations
 
 
@@ -522,16 +520,14 @@ def check_no_bare_io_excluding(path, exempt_function_names):
             continue
         func = node.func
         if isinstance(func, ast.Name) and func.id == "print":
-            violations.append("%s:%d: bare print(...) call outside the designated diag()/emit_result() "
-                               "emitters" % (path, getattr(node, "lineno", 0)))
+            violations.append(f'''{path}:{int(getattr(node, "lineno", 0))}: bare print(...) call outside the designated diag()/emit_result() emitters''')
             continue
         if (isinstance(func, ast.Attribute) and func.attr == "write"
                 and isinstance(func.value, ast.Attribute)
                 and func.value.attr in ("stdout", "stderr")
                 and isinstance(func.value.value, ast.Name)
                 and func.value.value.id == "sys"):
-            violations.append("%s:%d: raw sys.%s.write(...) call outside the designated diag()/"
-                               "emit_result() emitters" % (path, getattr(node, "lineno", 0), func.value.attr))
+            violations.append(f'''{path}:{int(getattr(node, "lineno", 0))}: raw sys.{func.value.attr}.write(...) call outside the designated diag()/emit_result() emitters''')
     return violations
 
 

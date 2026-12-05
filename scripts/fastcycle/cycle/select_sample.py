@@ -187,7 +187,8 @@ sqlite3, subprocess, sys, tempfile), matching every sibling $FC tool.
 Imports canon/body_hash_of from the sibling lib/fc_common.py (C-002).
 """
 import os as _ge_os  # git-env-hermetic: clear the caller's repository-locating git variables first (list = CL_GIT_SCRUB_VARS of scripts/lib/constitution_layout.sh; checked by scripts/validation/git_env_class_census.py)
-for _ge_v in "GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_NAMESPACE GIT_SHALLOW_FILE GIT_GRAFT_FILE GIT_REPLACE_REF_BASE GIT_NO_REPLACE_OBJECTS GIT_QUARANTINE_PATH GIT_INTERNAL_SUPER_PREFIX".split(): _ge_os.environ.pop(_ge_v, None)
+
+for _ge_v in "GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_NAMESPACE GIT_SHALLOW_FILE GIT_GRAFT_FILE GIT_REPLACE_REF_BASE GIT_NO_REPLACE_OBJECTS GIT_QUARANTINE_PATH GIT_INTERNAL_SUPER_PREFIX".split(): _ge_os.environ.pop(_ge_v, None)  # noqa: SIM905 (canonical git-env hermetic scrub line; git_env_class_census.py matches this exact .split() form)
 import argparse
 import datetime
 import json
@@ -210,10 +211,10 @@ if _LIB_DIR not in sys.path:
 # function (renamed/removed -- the refactor-drift case) is BLIND too, not an
 # AttributeError exit 1 at first use.
 try:
-    import fc_common  # noqa: E402  (path-inserted import, matches cycle_report.py's own convention)
+    import fc_common  #  (path-inserted import, matches cycle_report.py's own convention)
     canon = fc_common.canon  # V4-4
     body_hash_of = fc_common.body_hash_of  # V4-4
-except Exception as _exc:  # noqa: BLE001 -- any load failure (ImportError, SyntaxError, AttributeError ...) is BLIND
+except Exception as _exc:
     if __name__ == "__main__":
         print(f"select_sample: BLIND: could not load lib/fc_common.py ({type(_exc).__name__}: {_exc}) -- no honest selection "
               "is possible (C-001 exit 4)", file=sys.stderr)
@@ -273,7 +274,7 @@ def parse_iso(value):
         v = v.replace(" ", "T") + "+00:00"
     dt = datetime.datetime.fromisoformat(v)
     if dt.tzinfo is None:
-        dt = dt.replace(tzinfo=datetime.timezone.utc)
+        dt = dt.replace(tzinfo=datetime.UTC)
     return dt
 
 
@@ -530,8 +531,7 @@ def classify_exclusions(history_by_id, candidate_ids, bulk_threshold):
         reason = None
         if atm_id in bulk_flagged:
             dirname, on_date = bulk_flagged[atm_id]
-            reason = "bulk-import-cluster (dir=%s, on_date=%s, threshold=%d)" % (
-                dirname, on_date, bulk_threshold)
+            reason = f"bulk-import-cluster (dir={dirname}, on_date={on_date}, threshold={int(bulk_threshold)})"
         else:
             rstate = retroactive_state(history_by_id.get(atm_id, []))
             if rstate == "retroactive":
@@ -708,15 +708,13 @@ def render_md(doc):
         lines.append("no data in window [{}, {}]".format(w["from"], w["to"]))
         return "\n".join(lines) + "\n"
     lines.append("as_of: {}".format(doc.get("as_of")))
-    lines.append("window: %s .. %s (%d days)" % (doc["window"]["from"], doc["window"]["to"], doc["window_days"]))
+    lines.append(f'''window: {doc["window"]["from"]} .. {doc["window"]["to"]} ({int(doc["window_days"])} days)''')
     lines.append("")
     for t in ITEM_TYPES:
         s = doc["strata"].get(t, {})
         flag = " (BELOW REQUIRED)" if s.get("below_required") else ""
-        lines.append("- %s: %d available (%d usable), %d selected, %d usable, %d excluded listed%s" % (
-            t, s.get("n_available", 0), s.get("n_usable_available", 0), s.get("n_selected", 0),
-            s.get("n_usable", 0), s.get("n_listed_excluded", 0), flag))
-    lines.append("- reopened-in-window: %d" % len(doc.get("reopened_in_window", [])))
+        lines.append(f'''- {t}: {int(s.get("n_available", 0))} available ({int(s.get("n_usable_available", 0))} usable), {int(s.get("n_selected", 0))} selected, {int(s.get("n_usable", 0))} usable, {int(s.get("n_listed_excluded", 0))} excluded listed{flag}''')
+    lines.append(f'''- reopened-in-window: {len(doc.get("reopened_in_window", []))}''')
     lines.append("")
     for it in doc.get("items", []):
         excl = " [EXCLUDED FROM DURATION: {}]".format(it["exclusion_reason"]) if it["excluded_from_duration"] else ""
@@ -775,18 +773,16 @@ def run_determinism_check(argv, args, repo_root):
     runs, docs = [], []
     with tempfile.TemporaryDirectory() as tmp:
         for i in (1, 2):
-            out_i = os.path.join(tmp, "run%d.json" % i)
+            out_i = os.path.join(tmp, f"run{int(i)}.json")
             cmd = [sys.executable, os.path.abspath(__file__)] + inner + ["--out", out_i]
             try:
-                proc = subprocess.run(cmd, cwd=repo_root, capture_output=True, text=True, timeout=120)
+                proc = subprocess.run(cmd, cwd=repo_root, capture_output=True, text=True, timeout=120, check=False)
             except subprocess.TimeoutExpired:
-                print("select_sample: BLIND: determinism-check run %d timed out after 120s -- "
-                      "no determinism verdict is possible (C-001 exit 4)" % i, file=sys.stderr)
+                print(f"select_sample: BLIND: determinism-check run {int(i)} timed out after 120s -- no determinism verdict is possible (C-001 exit 4)", file=sys.stderr)
                 return 4
             if proc.returncode != 0 or not os.path.exists(out_i):
                 sys.stderr.write(proc.stderr)
-                print("select_sample: determinism-check run %d exited %d -- propagating it "
-                      "(no determinism verdict)" % (i, proc.returncode), file=sys.stderr)
+                print(f"select_sample: determinism-check run {int(i)} exited {int(proc.returncode)} -- propagating it (no determinism verdict)", file=sys.stderr)
                 return proc.returncode if proc.returncode in (2, 3, 4) else 4
             with open(out_i, encoding="utf-8") as fh:
                 doc = json.load(fh)

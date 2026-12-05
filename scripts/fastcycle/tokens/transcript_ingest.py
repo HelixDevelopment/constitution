@@ -353,8 +353,8 @@ import json
 import math
 import os
 import re
-import subprocess
 import sqlite3
+import subprocess
 import sys
 from pathlib import Path
 
@@ -624,18 +624,12 @@ def _fc_default_item_prefix():
                 base_has_letters = any(c.isascii() and c.isalpha() for c in base)
                 if base_has_letters:
                     print(
-                        "transcript_ingest: WARNING: %s exited %d (stderr=%r) -- "
-                        "it still printed usable output to stdout, so the "
-                        "item-tag prefix is derived from that captured output "
-                        "(NOT a 'WIT' fallback)" % (rp_script, proc.returncode, proc.stderr.strip()),
+                        f"transcript_ingest: WARNING: {rp_script} exited {int(proc.returncode)} (stderr={proc.stderr.strip()!r}) -- it still printed usable output to stdout, so the item-tag prefix is derived from that captured output (NOT a 'WIT' fallback)",
                         file=sys.stderr,
                     )
                 else:
                     print(
-                        "transcript_ingest: WARNING: %s exited %d (stderr=%r) -- "
-                        "its stdout had no usable letters either, falling back "
-                        "to the neutral 'WIT' item-tag prefix for this run"
-                        % (rp_script, proc.returncode, proc.stderr.strip()),
+                        f"transcript_ingest: WARNING: {rp_script} exited {int(proc.returncode)} (stderr={proc.stderr.strip()!r}) -- its stdout had no usable letters either, falling back to the neutral 'WIT' item-tag prefix for this run",
                         file=sys.stderr,
                     )
         except (OSError, ValueError, subprocess.SubprocessError) as exc:
@@ -810,11 +804,9 @@ def canonical_order(paths):
         # the path as given or its target sits in a `subagents/` directory.
         sub_given = _is_subagent_transcript(given)
         is_sub[real] = is_sub.get(real, False) or _is_subagent_transcript(real) or sub_given
-        if sub_given and not _is_subagent_transcript(real):
-            # The smallest such path, so the choice never depends on the
-            # order the paths were listed in (round 11, RV11-4).
-            if real not in _SUBAGENT_REACHED_BY or given < _SUBAGENT_REACHED_BY[real]:
-                _SUBAGENT_REACHED_BY[real] = given
+        if (sub_given and not _is_subagent_transcript(real)
+                and (real not in _SUBAGENT_REACHED_BY or given < _SUBAGENT_REACHED_BY[real])):
+            _SUBAGENT_REACHED_BY[real] = given
     return sorted(is_sub, key=lambda p: (is_sub[p], p))
 
 
@@ -924,7 +916,7 @@ def iter_records(filepath, on_reject=None, warn=True):
     without it each unreadable file / bad line was reported twice (round 9,
     N1). Only the row pass warns."""
     try:
-        fh = open(filepath, "rb")
+        fh = open(filepath, "rb")  # noqa: SIM115 -- opened inside its own try/except OSError; closed by `with fh:` below
     except OSError as exc:
         if warn:
             print(f"transcript_ingest: WARNING: cannot open {filepath}: {exc}", file=sys.stderr)
@@ -937,8 +929,7 @@ def iter_records(filepath, on_reject=None, warn=True):
             except UnicodeDecodeError as exc:
                 if warn:
                     print(
-                        "transcript_ingest: WARNING: %s:%d: invalid UTF-8 (%s); decoded "
-                        "with replacement characters" % (filepath, lineno, exc),
+                        f"transcript_ingest: WARNING: {filepath}:{int(lineno)}: invalid UTF-8 ({exc}); decoded with replacement characters",
                         file=sys.stderr,
                     )
                 READ_STATS["invalid_utf8_lines"] += 1
@@ -951,8 +942,7 @@ def iter_records(filepath, on_reject=None, warn=True):
             except json.JSONDecodeError as exc:
                 if warn:
                     print(
-                        "transcript_ingest: WARNING: %s:%d: skipping unparseable line: %s"
-                        % (filepath, lineno, exc), file=sys.stderr,
+                        f"transcript_ingest: WARNING: {filepath}:{int(lineno)}: skipping unparseable line: {exc}", file=sys.stderr,
                     )
                 READ_STATS["unparseable_lines"] += 1
                 continue
@@ -1024,8 +1014,7 @@ def _read_sidecar_description(path):
         return None
     if doc is None:
         DISPATCH_STATS["bad_sidecars"] += 1
-        print("transcript_ingest: WARNING: the sidecar %s is larger than %d bytes; it is not used"
-              % (path, _SIDECAR_MAX_BYTES), file=sys.stderr)
+        print(f"transcript_ingest: WARNING: the sidecar {path} is larger than {int(_SIDECAR_MAX_BYTES)} bytes; it is not used", file=sys.stderr)
         return None
     if not isinstance(doc, dict):
         DISPATCH_STATS["bad_sidecars"] += 1
@@ -1144,10 +1133,7 @@ def build_dispatch_map(files):
                 entry[key] = values[0]
             elif len(values) > 1:
                 print(
-                    "transcript_ingest: WARNING: agent %s was dispatched under %d "
-                    "different %s values (%s); its turns are left unattributed "
-                    "(%s=NULL) rather than credited to one of them"
-                    % (agent_id, len(values), key, ", ".join(values), key),
+                    f'''transcript_ingest: WARNING: agent {agent_id} was dispatched under {len(values)} different {key} values ({", ".join(values)}); its turns are left unattributed ({key}=NULL) rather than credited to one of them''',
                     file=sys.stderr,
                 )
         if entry["item_id"] is None:
@@ -1285,7 +1271,7 @@ def build_row(filepath, lineno, rec, dispatch_map):
         # (d): "a subagent transcript -> attributed to its parent item").
         session_id = _text(rec.get("sessionId"))
 
-    ref = msg_id or record_uuid or ("line %d" % lineno)
+    ref = msg_id or record_uuid or (f"line {int(lineno)}")
     if isinstance(usage, dict):
         it = _int_or_none(usage.get("input_tokens"))
         ot = _int_or_none(usage.get("output_tokens"))
@@ -1299,7 +1285,7 @@ def build_row(filepath, lineno, rec, dispatch_map):
     if msg_id:
         row_hash = hashlib.sha256(("msgid:" + str(msg_id)).encode("utf-8")).hexdigest()
     else:
-        identity = "%s:%d:%s" % (os.path.abspath(filepath), lineno, record_uuid or "")
+        identity = f'''{os.path.abspath(filepath)}:{int(lineno)}:{(record_uuid or "")}'''
         row_hash = hashlib.sha256(identity.encode("utf-8")).hexdigest()
 
     return {
@@ -1419,12 +1405,7 @@ def upsert_row(conn, row, is_replay=False):
         decreased = []  # a replayed (resumed-session) line is not a streaming anomaly
     if decreased:
         print(
-            "transcript_ingest: WARNING: msg_id %s at %s:%d has SMALLER %s than the "
-            "row already stored from %s:%s (streaming only grows these counters; "
-            "the larger values are kept): stored=%s new=%s"
-            % (row["msg_id"], row["source_file"], row["lineno"], ", ".join(decreased),
-               stored["source_file"], stored["lineno"],
-               {n: stored[n] for n in decreased}, {n: row[n] for n in decreased}),
+            f'''transcript_ingest: WARNING: msg_id {row["msg_id"]} at {row["source_file"]}:{int(row["lineno"])} has SMALLER {", ".join(decreased)} than the row already stored from {stored["source_file"]}:{stored["lineno"]} (streaming only grows these counters; the larger values are kept): stored={({n: stored[n] for n in decreased})} new={({n: row[n] for n in decreased})}''',
             file=sys.stderr,
         )
     identity = {c: stored[c] for c in _IDENTITY_COLS}
@@ -1504,7 +1485,7 @@ def _process_record(conn, filepath, lineno, rec, dispatch_map, counts, final_sta
         if not _is_record_level_db_error(exc):
             raise
         reason = f"error:{type(exc).__name__}"
-    except Exception as exc:  # one record's failure never aborts the run
+    except Exception as exc:  # noqa: BLE001 -- one record's failure never aborts the run
         reason = f"error:{type(exc).__name__}"
     else:
         counts["turns"] += 1
@@ -1552,8 +1533,7 @@ def cmd_ingest(args):
         # The record's text is never printed (credential safety): only its
         # place and the fixed reason token.
         rejected[reason] = rejected.get(reason, 0) + 1
-        print("transcript_ingest: WARNING: %s:%d: record rejected (%s); the rest of the "
-              "run continues" % (filepath, lineno, reason), file=sys.stderr)
+        print(f"transcript_ingest: WARNING: {filepath}:{int(lineno)}: record rejected ({reason}); the rest of the run continues", file=sys.stderr)
 
     # V1-I1: the whole row pass is one write transaction taken BEFORE the
     # first read, so a concurrent ingest on the same DB waits here instead
@@ -1592,23 +1572,7 @@ def cmd_ingest(args):
     # a later line counts once, as measured, exactly as the DB holds it.
     n_measured = sum(1 for st in final_status.values() if st == MEASURED)
     print(
-        "transcript_ingest: files=%d assistant_turns_read=%d rows=%d new=%d "
-        "measured=%d unmeasured=%d duplicate_merged_grew=%d "
-        "duplicate_unchanged=%d reattributed_to_parent=%d attribution_filled=%d "
-        "unreadable_files=%d unparseable_lines=%d invalid_utf8_lines=%d "
-        "malformed_fields=%d rejected_records=%d rejected_reasons=%s "
-        "replayed_lines=%d replayed_dispatches=%d dispatch_without_description=%d "
-        "item_from_sidecar=%d bad_sidecars=%d agents_without_item=%d unmapped_agents=%d db=%s"
-        % (len(files), counts["turns"], len(final_status), counts["new"], n_measured,
-           len(final_status) - n_measured, counts["updated"], counts["unchanged"],
-           counts["to_parent"], counts["filled"], READ_STATS["unreadable_files"],
-           READ_STATS["unparseable_lines"], READ_STATS["invalid_utf8_lines"],
-           READ_STATS["malformed_fields"], sum(rejected.values()),
-           ",".join("%s:%d" % kv for kv in sorted(rejected.items())) or "none",
-           counts["replayed"], DISPATCH_STATS["replayed_dispatches"],
-           DISPATCH_STATS["dispatch_without_description"], DISPATCH_STATS["item_from_sidecar"],
-           DISPATCH_STATS["bad_sidecars"], DISPATCH_STATS["agents_without_item"],
-           len(_UNMAPPED_AGENTS), args.db)
+        f'''transcript_ingest: files={len(files)} assistant_turns_read={int(counts["turns"])} rows={len(final_status)} new={int(counts["new"])} measured={int(n_measured)} unmeasured={int(len(final_status) - n_measured)} duplicate_merged_grew={int(counts["updated"])} duplicate_unchanged={int(counts["unchanged"])} reattributed_to_parent={int(counts["to_parent"])} attribution_filled={int(counts["filled"])} unreadable_files={int(READ_STATS["unreadable_files"])} unparseable_lines={int(READ_STATS["unparseable_lines"])} invalid_utf8_lines={int(READ_STATS["invalid_utf8_lines"])} malformed_fields={int(READ_STATS["malformed_fields"])} rejected_records={int(sum(rejected.values()))} rejected_reasons={(','.join(f"{kv[0]}:{int(kv[1])}" for kv in sorted(rejected.items())) or "none")} replayed_lines={int(counts["replayed"])} replayed_dispatches={int(DISPATCH_STATS["replayed_dispatches"])} dispatch_without_description={int(DISPATCH_STATS["dispatch_without_description"])} item_from_sidecar={int(DISPATCH_STATS["item_from_sidecar"])} bad_sidecars={int(DISPATCH_STATS["bad_sidecars"])} agents_without_item={int(DISPATCH_STATS["agents_without_item"])} unmapped_agents={len(_UNMAPPED_AGENTS)} db={args.db}'''
     )
     return 0
 
@@ -1638,17 +1602,17 @@ def cmd_report(args):
     groups = {}
     for grp, status, it, ot, crt, cct, total in rows:
         groups.setdefault(grp, []).append(
-            dict(status=status, input=it, output=ot, cache_read=crt,
-                 cache_creation=cct, total=total)
+            {"status": status, "input": it, "output": ot, "cache_read": crt,
+                 "cache_creation": cct, "total": total}
         )
     print(f"# transcript_ingest usage report — grouped by {args.group_by}")
-    print("# db=%s  rows=%d  groups=%d" % (args.db, len(rows), len(groups)))
+    print(f"# db={args.db}  rows={len(rows)}  groups={len(groups)}")
     print()
     for grp, recs in sorted(groups.items(), key=lambda kv: (kv[0] is None, kv[0])):
         measured = [r for r in recs if r["status"] == MEASURED]
         unmeasured_n = len(recs) - len(measured)
         label = grp if grp is not None else "(unattributed)"
-        print("## %s=%s  (n=%d, measured=%d, unmeasured=%d)" % (args.group_by, label, len(recs), len(measured), unmeasured_n))
+        print(f"## {args.group_by}={label}  (n={len(recs)}, measured={len(measured)}, unmeasured={int(unmeasured_n)})")
         for field, key in (
             ("input_tokens", "input"), ("output_tokens", "output"),
             ("cache_read_input_tokens", "cache_read"),
@@ -1657,7 +1621,7 @@ def cmd_report(args):
         ):
             vals = [r[key] for r in measured if r[key] is not None]
             s = sum(vals) if vals else 0
-            print("  %s: sum=%d (n_measured_and_present=%d)" % (field, s, len(vals)))
+            print(f"  {field}: sum={int(s)} (n_measured_and_present={len(vals)})")
     return 0
 
 

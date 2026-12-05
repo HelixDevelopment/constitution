@@ -237,8 +237,9 @@ and exits 137 (marker stopped). run -- the command's exit code
 (probe_failed).
 """
 import os as _ge_os  # git-env-hermetic: clear the caller's repository-locating git variables first (list = CL_GIT_SCRUB_VARS of scripts/lib/constitution_layout.sh; checked by scripts/validation/git_env_class_census.py)
-for _ge_v in "GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_NAMESPACE GIT_SHALLOW_FILE GIT_GRAFT_FILE GIT_REPLACE_REF_BASE GIT_NO_REPLACE_OBJECTS GIT_QUARANTINE_PATH GIT_INTERNAL_SUPER_PREFIX".split(): _ge_os.environ.pop(_ge_v, None)
-import _signal as _early_sig   # builtin C module: installing the handler costs no Python-level import (N6)
+
+for _ge_v in "GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_NAMESPACE GIT_SHALLOW_FILE GIT_GRAFT_FILE GIT_REPLACE_REF_BASE GIT_NO_REPLACE_OBJECTS GIT_QUARANTINE_PATH GIT_INTERNAL_SUPER_PREFIX".split(): _ge_os.environ.pop(_ge_v, None)  # noqa: SIM905 (canonical git-env hermetic scrub line; git_env_class_census.py matches this exact .split() form)
+import _signal as _early_sig  # builtin C module: installing the handler costs no Python-level import (N6)
 
 _EARLY = []                   # a SIGINT received before Stop exists (moved into Stop.sig below)
 
@@ -254,8 +255,8 @@ if __name__ == "__main__" and _early_sig.getsignal(_early_sig.SIGINT) is not _ea
     # 3 of 40 runs still printed a KeyboardInterrupt traceback from inside that import.
     _early_sig.signal(_early_sig.SIGINT, _early_record)
 
-import os                     # noqa: E402
-import signal                 # noqa: E402
+import os
+import signal
 
 
 def _repair_std_fds():
@@ -331,12 +332,12 @@ if __name__ == "__main__" and signal.getsignal(signal.SIGINT) is not signal.SIG_
 if _EARLY and not Stop.sig:
     Stop.sig = _EARLY[0]
 
-import ctypes            # noqa: E402 -- after the early SIGINT handler on purpose (N6)
-import select            # noqa: E402
-import stat as _st       # noqa: E402
-import subprocess        # noqa: E402
-import sys               # noqa: E402
-import time              # noqa: E402
+import ctypes
+import select
+import stat as _st
+import subprocess
+import sys
+import time
 
 PR_SET_PDEATHSIG = 1
 PR_SET_NAME = 15
@@ -378,7 +379,7 @@ def _prctl(op, arg):
                      ctypes.c_ulong(0), ctypes.c_ulong(0))
     if rc != 0:
         e = ctypes.get_errno()
-        raise OSError(e, f"prctl({op}) failed: {os.strerror(e)}")
+        raise OSError(e, f"prctl({int(op)}) failed: {os.strerror(e)}")
 
 
 def _set_name(name):
@@ -446,7 +447,7 @@ def _flush():
             continue
         try:
             stream.flush()
-        except Exception:  # noqa: BLE001
+        except Exception:  # noqa: BLE001, S110 -- a flush failure at teardown never changes the exit path
             pass
 
 
@@ -579,7 +580,7 @@ def _stat_fields(pid):
     """(state, ppid) from /proc/<pid>/stat, fields read after the LAST ') ' so a
     comm holding spaces or parentheses cannot shift them; None if unreadable."""
     try:
-        with open(f"/proc/{pid}/stat") as fh:    # safepath:procfs
+        with open(f"/proc/{int(pid)}/stat") as fh:    # safepath:procfs
             st = fh.read()
         f = st[st.rindex(") ") + 2:].split()
         return f[0], int(f[1])
@@ -590,12 +591,12 @@ def _stat_fields(pid):
 def _children(pid):
     out = []
     try:
-        tids = os.listdir(f"/proc/{pid}/task")    # safepath:procfs
+        tids = os.listdir(f"/proc/{int(pid)}/task")    # safepath:procfs
     except OSError:
         return out
     for tid in tids:
         try:
-            with open(f"/proc/{pid}/task/{tid}/children") as fh:    # safepath:procfs
+            with open(f"/proc/{int(pid)}/task/{tid}/children") as fh:    # safepath:procfs
                 out.extend(int(x) for x in fh.read().split())
         except (OSError, ValueError):
             continue
@@ -632,7 +633,7 @@ def walk(root):
 def _ident(pid):
     """(session id, start time) from /proc/<pid>/stat, or None (the fields after the LAST ') ', as _stat_fields)."""
     try:
-        with open(f"/proc/{pid}/stat") as fh:    # safepath:procfs
+        with open(f"/proc/{int(pid)}/stat") as fh:    # safepath:procfs
             st = fh.read()
         f = st[st.rindex(") ") + 2:].split()
         return int(f[3]), int(f[19])
@@ -728,7 +729,7 @@ def stop_tree(grace, label):
             if members:
                 say("supervisor ({}): could not stop process(es) {} (unkillable or not ours) -- reported, not hidden".format(label, " ".join(str(p) for p, _ in members)))
             else:
-                say(f"supervisor ({label}): {zombies} zombie(s) in the tree were never reaped by their parent -- reported, not hidden")
+                say(f"supervisor ({label}): {int(zombies)} zombie(s) in the tree were never reaped by their parent -- reported, not hidden")
             return len(seen)
         time.sleep(0.05)
 
@@ -771,7 +772,7 @@ def spawn(argv, env, entry_mask, cwd=None, marker=None, own_group=False):
             except OSError:
                 _mark(marker, "exec_failed")
                 os._exit(127)
-        except BaseException:  # never return into the parent's code in the child
+        except BaseException:  # noqa: BLE001 -- never return into the parent's code in the child
             os._exit(127)
     signal.pthread_sigmask(signal.SIG_SETMASK, old)
     return pid
@@ -987,7 +988,7 @@ def open_owned_dir(path, dir_fd=None, forbid=DIR_FORBID):
         return _at_parent(path, lambda pfd, name: open_owned_dir(name, pfd, forbid))
     pre = os.stat(path, dir_fd=dir_fd, follow_symlinks=False)
     if not _owned_ok(pre, _st.S_ISDIR, forbid, (dir_fd, path)):
-        raise UnsafeFile(f"{path}: not a directory owned by uid {os.geteuid()} and writable by it alone")
+        raise UnsafeFile(f"{path}: not a directory owned by uid {int(os.geteuid())} and writable by it alone")
     fd = os.open(path, os.O_RDONLY | os.O_DIRECTORY | _SAFE_OPEN, dir_fd=dir_fd)
     try:
         st = os.fstat(fd)
@@ -1016,12 +1017,12 @@ def open_owned_file(name, flags, dir_fd=None, mode=0o600, forbid=FILE_FORBID):
             raise
         pre = None
     if pre is not None and not _owned_ok(pre, _st.S_ISREG, forbid):
-        raise UnsafeFile("%s: not a regular file owned by uid %d (mode %o)" % (name, os.geteuid(), pre.st_mode))
+        raise UnsafeFile(f"{name}: not a regular file owned by uid {int(os.geteuid())} (mode {pre.st_mode:o})")
     fd = os.open(name, flags | _SAFE_OPEN, mode, dir_fd=dir_fd)
     try:
         st = os.fstat(fd)
         if not _owned_ok(st, _st.S_ISREG, forbid):
-            raise UnsafeFile(f"{name}: what was opened is not a regular file owned by uid {os.geteuid()}")
+            raise UnsafeFile(f"{name}: what was opened is not a regular file owned by uid {int(os.geteuid())}")
         if pre is not None and (st.st_dev, st.st_ino) != (pre.st_dev, pre.st_ino):
             raise UnsafeFile(f"{name}: replaced between the look and the open")
         if trunc:
@@ -1132,9 +1133,9 @@ def _acl_free(ref):
         return False
     try:
         if isinstance(ref, tuple):
-            names = os.listxattr("/proc/self/fd/%d/%s" % ref, follow_symlinks=False)  # safepath:procfs
+            names = os.listxattr(f"/proc/self/fd/{int(ref[0])}/{ref[1]}", follow_symlinks=False)  # safepath:procfs
         else:
-            names = os.listxattr(f"/proc/self/fd/{ref}")  # safepath:procfs
+            names = os.listxattr(f"/proc/self/fd/{int(ref)}")  # safepath:procfs
     except (OSError, TypeError, ValueError):
         return False
     return not [n for n in names if n.startswith("system.")]
@@ -1163,16 +1164,14 @@ def _trusted_ok(st, ref=None):
 def _untrusted_why(st, ref=None):
     """the reason _trusted_ok(st, ref) is False, worded from what is KNOWN (V4R13-1, V4R14-1), with the remedy"""
     if st.st_uid not in (0, os.geteuid()):
-        return "owned by uid %d (neither root nor this user, uid %d): that user may rename what is in it" \
-            % (st.st_uid, os.geteuid())
+        return f"owned by uid {int(st.st_uid)} (neither root nor this user, uid {int(os.geteuid())}): that user may rename what is in it"
     m = _st.S_IMODE(st.st_mode)
     if m & 0o002:
         return f"mode {m:o}: writable by every user without the sticky bit (remedy: chmod o-w, or chmod +t)"
     if _st.S_ISDIR(st.st_mode) and _group_private(st.st_gid) and not _acl_free(ref):
         return (f"mode {m:o} with an extended ACL (a system.* xattr), or one that could not be read: its group bits are "
                 "the ACL MASK, so a named entry may let another user write it (remedy: setfacl -b, or chmod g-w)")
-    return ("mode %o: writable by group %d, which has a member other than this user or is not one of this user's "
-            "groups (remedy: chmod g-w, or use a directory outside it)" % (m, st.st_gid))
+    return (f"mode {m:o}: writable by group {int(st.st_gid)}, which has a member other than this user or is not one of this user's groups (remedy: chmod g-w, or use a directory outside it)")
 
 
 def _walk(path, create=False, mode=0o700):
@@ -1219,10 +1218,10 @@ def _walk(path, create=False, mode=0o700):
             where = "/".join(n for _, n in stack) + "/" + comp
             if _st.S_ISLNK(st.st_mode):
                 if not _trusted_ok(st):
-                    raise UnsafeFile(f"{where}: a symlink owned by uid {st.st_uid} -- not followed")
+                    raise UnsafeFile(f"{where}: a symlink owned by uid {int(st.st_uid)} -- not followed")
                 links += 1
                 if links > _WALK_MAX_LINKS:
-                    raise UnsafeFile(f"{where}: more than {_WALK_MAX_LINKS} symlinks")
+                    raise UnsafeFile(f"{where}: more than {int(_WALK_MAX_LINKS)} symlinks")
                 target = os.readlink(comp, dir_fd=cur)
                 if target.startswith("/"):
                     while len(stack) > 1:
@@ -1320,7 +1319,7 @@ def mkdtemp_path(parent, prefix, exclusive_parent=False):
     pfd, real = _walk(parent)
     try:
         if exclusive_parent and not _owned_ok(os.fstat(pfd), _st.S_ISDIR, DIR_FORBID, pfd):
-            raise UnsafeFile(f"{real}: not a directory of uid {os.geteuid()}'s alone")
+            raise UnsafeFile(f"{real}: not a directory of uid {int(os.geteuid())}'s alone")
         name, dfd = _mkdtemp_at(pfd, prefix)
         os.close(dfd)
         return os.path.join(real, name)
@@ -1335,7 +1334,7 @@ def ensure_dir(path, exclusive=False):
     fd, real = _walk(path, create=True, mode=0o700 if exclusive else 0o755)
     try:
         if exclusive and not _owned_ok(os.fstat(fd), _st.S_ISDIR, DIR_FORBID, fd):
-            raise UnsafeFile(f"{real}: not a directory of uid {os.geteuid()}'s alone (owner, or writable by group/other)")
+            raise UnsafeFile(f"{real}: not a directory of uid {int(os.geteuid())}'s alone (owner, or writable by group/other)")
     finally:
         os.close(fd)
     return real
@@ -1660,7 +1659,7 @@ def make_statedir(parent):
     start = ident[1]
     pfd, real = _walk(parent)                  # the tmp-parent, walked and proved (round 12, trusted-parent rule)
     try:
-        name, sfd = _mkdtemp_at(pfd, f"{STATE_PREFIX}{_boot_id()}.{os.getpid()}.{start}.")
+        name, sfd = _mkdtemp_at(pfd, f"{STATE_PREFIX}{_boot_id()}.{int(os.getpid())}.{int(start)}.")
     finally:
         os.close(pfd)
     path = os.path.join(real, name)
@@ -1941,7 +1940,7 @@ def teardown(tmpdir, grace, reason, label, statedir=None):
     report was written must still be readable by every role that decides an exit code after this (V4R9-1)."""
     n = stop_tree(grace, label)
     if n:
-        say(f"supervisor ({label}): stopped {n} process(es) ({reason})")
+        say(f"supervisor ({label}): stopped {int(n)} process(es) ({reason})")
     process_ledger(tmpdir, reason, statedir)
     if os.path.basename(tmpdir).startswith("fc_baseline_replay."):
         remove_tree(tmpdir)                # through the proved parent's fd (round 12, rule 4)
@@ -1990,7 +1989,8 @@ def _take_locks(a):
             if d not in devs:
                 devs.append(d)
         for d in devs:
-            fds.append(_lock_one(os.path.join(lock_dir, f"fc_baseline_replay.fs-{d}.lock"), "on the same filesystem"))
+            fds.append(_lock_one(os.path.join(lock_dir, f"fc_baseline_replay.fs-{int(d)}.lock"),
+                                 "on the same filesystem"))
     return fds
 
 
@@ -2181,13 +2181,13 @@ def cmd_main(a):
     except ValueError:
         depth = MAX_NEST
     if depth >= MAX_NEST:
-        say(f"BLIND: supervisor nesting depth {depth} reached (FC_BR_NEST_DEPTH) -- refusing to start another one")
+        say(f"BLIND: supervisor nesting depth {int(depth)} reached (FC_BR_NEST_DEPTH) -- refusing to start another one")
         sys.exit(4)
     os.environ["FC_BR_NEST_DEPTH"] = str(depth + 1)
     entry_mask = int(a.entry_sigign, 16)
     _prctl(PR_SET_CHILD_SUBREAPER, 1)
     _install_stop(entry_mask)
-    old = signal.pthread_sigmask(signal.SIG_BLOCK, STOP_SIGS)
+    signal.pthread_sigmask(signal.SIG_BLOCK, STOP_SIGS)
     _take_locks(a)          # fds stay open (and locked) until this process exits
     try:
         tmpdir = mkdtemp_path(a.tmp_parent, "fc_baseline_replay.")   # refused under an untrusted parent (round 12)
@@ -2277,9 +2277,9 @@ def cmd_main(a):
     else:
         kst = REAPED[kpid]
         if os.WIFSIGNALED(kst):
-            reason = f"the keeper was killed by signal {os.WTERMSIG(kst)}"
+            reason = f"the keeper was killed by signal {int(os.WTERMSIG(kst))}"
         else:
-            reason = f"the keeper exited {decode(kst)}"
+            reason = f"the keeper exited {int(decode(kst))}"
     # normally a no-op (K already did it); the real work when K died abnormally. main stops only what it OWNS.
     OWNER = _main_owner(kpid, kstart, pre)
     teardown(tmpdir, a.grace, reason, "main", statedir)
@@ -2291,7 +2291,7 @@ def cmd_main(a):
             continue
         stray.append(c)
     if stray:
-        say(f'supervisor: {len(stray)} process(es) adopted by main could not be attributed to this replay and were NOT stopped (pid {" ".join(str(c) for c in stray)}) -- reported, not hidden')
+        say(f'''supervisor: {len(stray)} process(es) adopted by main could not be attributed to this replay and were NOT stopped (pid {" ".join(str(c) for c in stray)}) -- reported, not hidden''')
     # THE derivation (V4R9-1): decided from the durable state BEFORE the state directory is removed; main removes it
     # only now, as the final decider (a SIGKILL of main between the two leaves it for the next main's gc_statedirs).
     code = main_exit_code(kst, Stop.sig, report_verified(statedir))
@@ -2331,7 +2331,7 @@ def main_exit_code(kst, sig, done=None):
     """
     code = decide_code(done, main_cause(kst, sig))
     if code not in DOCUMENTED:
-        say(f"supervisor: the keeper reported {code}, which is not a documented exit code -- the replay's outcome is unknown (BLIND, 4)")
+        say(f"supervisor: the keeper reported {int(code)}, which is not a documented exit code -- the replay's outcome is unknown (BLIND, 4)")
         return 4
     return code
 
@@ -2371,7 +2371,7 @@ def _keeper(a, entry_mask, tmpdir, r, w, hb_r, hb_w, statedir=None):
         reason, cause = None, ("internal", 0)
         while True:
             if Stop.sig:
-                reason, cause = f"stopped by signal {Stop.sig}", ("stopped", Stop.sig)
+                reason, cause = f"stopped by signal {int(Stop.sig)}", ("stopped", Stop.sig)
                 break
             try:
                 ready, _, _ = select.select([wfd, r], [], [], 0.2)
@@ -2384,7 +2384,7 @@ def _keeper(a, entry_mask, tmpdir, r, w, hb_r, hb_w, statedir=None):
                 break
             if wpid in REAPED:
                 cause = ("code", decode(REAPED[wpid]))
-                reason = f"the worker exited {cause[1]}"
+                reason = f"the worker exited {int(cause[1])}"
                 break
             if r in ready:
                 try:
@@ -2406,7 +2406,7 @@ def _keeper(a, entry_mask, tmpdir, r, w, hb_r, hb_w, statedir=None):
         say(f"supervisor (keeper) internal error: {e!r}")
         try:
             code = decide_code(report_verified(statedir), ("internal", 0))   # the same derivation as every path
-        except BaseException:  # noqa: BLE001
+        except BaseException:  # noqa: BLE001 -- an unreadable report still yields an exit code instead of escaping the finally
             code = 4
     finally:
         try:
@@ -2427,8 +2427,7 @@ def _write_timing(path, exit_ns, n_left, stop_ms):
     try:
         fd = open_owned_file(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, forbid=0)     # never blocks / follows
         with os.fdopen(fd, "w") as fh:
-            fh.write("exit_ns=%d\nleftover_processes=%d\nleftover_stop_ms=%d\n"
-                     % (exit_ns, n_left, round(stop_ms)))
+            fh.write(f"exit_ns={int(exit_ns)}\nleftover_processes={int(n_left)}\nleftover_stop_ms={round(stop_ms)}\n")
     except OSError:
         pass
 
@@ -2510,7 +2509,7 @@ def cmd_run(a):
     t_stop = time.monotonic()
     n = stop_tree(a.grace, "run")
     if n:
-        say(f"supervisor (run): the command exited but left {n} process(es) running; stopped them")
+        say(f"supervisor (run): the command exited but left {int(n)} process(es) running; stopped them")
     _write_timing(a.timing, exit_ns, n, (time.monotonic() - t_stop) * 1000.0)
     _mark(a.marker, "exited")
     os._exit(rc)
@@ -2567,7 +2566,7 @@ def cmd_report(argv):
     if argv[0] == "report-prepare":
         try:
             rc = report_prepare(a.tmpdir, a.fc_common, a.out, a.schema, a.body_json, a.code)
-        except Exception as e:  # noqa: BLE001
+        except Exception as e:  # noqa: BLE001 -- a failed report write is reported as BLIND, never raised over the tool's own verdict
             say(f"BLIND: cannot record the report about to be written: {e!r}")
             rc = 4
         _flush()
@@ -2623,7 +2622,7 @@ def cmd_safepath(argv):
                 fd, real = _walk(args[0])
                 try:
                     if flag and not _owned_ok(os.fstat(fd), _st.S_ISDIR, DIR_FORBID, fd):
-                        raise UnsafeFile(f"{real}: not a directory of uid {os.geteuid()}'s alone")
+                        raise UnsafeFile(f"{real}: not a directory of uid {int(os.geteuid())}'s alone")
                 finally:
                     os.close(fd)
             sys.stdout.write(real + "\n")
@@ -2682,7 +2681,7 @@ def main():
             _drop_main_tmp()
             _exit_main(e.code if isinstance(e.code, int) else 4)
         raise
-    except BaseException as e:  # noqa: BLE001
+    except BaseException as e:  # noqa: BLE001 -- the supervisor's outer boundary: every failure becomes an exit code, never a traceback
         say(f"BLIND: supervisor ({a.mode}) failed: {e!r}")
         if a.mode == "main":
             _drop_main_tmp()
