@@ -132,11 +132,19 @@ def main(argv):
     except OSError as exc:
         print(json.dumps({"init_ok": False, "error": f"spawn failed: {exc}", "stderr_path": err_path}))
         return 1
+    # Popen types the pipe attributes as Optional though PIPE makes them non-None.
+    # Assert that instead of assuming it: a missing pipe would otherwise surface as an
+    # AttributeError inside the protocol loop, reading like a server fault rather than
+    # the launch fault it is (§11.4.201(4) conservative-safe default).
+    if proc.stdin is None or proc.stdout is None:
+        print(json.dumps({"init_ok": False, "error": "subprocess pipes unavailable"}))
+        return 1
+    _in, _out = proc.stdin, proc.stdout
     state = {"buf": b""}
 
     def send(obj):
-        proc.stdin.write((json.dumps(obj) + "\n").encode())
-        proc.stdin.flush()
+        _in.write((json.dumps(obj) + "\n").encode())
+        _in.flush()
 
     def recv(want_id, timeout):
         end = time.time() + timeout
@@ -149,11 +157,17 @@ def main(argv):
                     msg = json.loads(line)
                 except ValueError:
                     continue
+                # A JSON-RPC frame is an OBJECT. json.loads happily returns a bare
+                # string/number/list for malformed input, and .get() on those raises
+                # inside the protocol loop — a server-comms fault that is really a
+                # malformed-frame fault. Skip non-objects explicitly.
+                if not isinstance(msg, dict):
+                    continue
                 if msg.get("id") == want_id:
                     return msg
-            ready, _, _ = select.select([proc.stdout], [], [], 0.5)
+            ready, _, _ = select.select([_out], [], [], 0.5)
             if ready:
-                chunk = os.read(proc.stdout.fileno(), 65536)
+                chunk = os.read(_out.fileno(), 65536)
                 if not chunk:
                     return {"error": "eof"}
                 state["buf"] += chunk

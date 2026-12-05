@@ -159,7 +159,7 @@ trap 'rm -rf "$tmp_dir"' EXIT
 # `--exit-zero` so a non-zero finding count is data, not a failure; ruff's exit
 # status must not decide this gate's verdict (§11.4.201: the tool is not the gate).
 ruff_raw="${tmp_dir}/ruff.json"
-( cd "$root" && ruff check . --exclude 'docs/qa' --output-format json --exit-zero ) > "$ruff_raw" 2>"${tmp_dir}/ruff.err"
+( cd "$root" && ruff check . --exclude 'docs/qa' --exclude 'submodules' --output-format json --exit-zero ) > "$ruff_raw" 2>"${tmp_dir}/ruff.err"
 ruff_rc=$?
 if [ "$ruff_rc" -ne 0 ]; then
     echo "${GATE}: BLIND — ruff did not complete (rc=${ruff_rc}); no count can be trusted from a partial pass" >&2
@@ -202,7 +202,7 @@ case "$total_live" in ''|*[!0-9]*) echo "${GATE}: BLIND — could not total ruff
 # Population = the .py files that EXIST (ruff's JSON lists only files that HAD
 # findings, so counting its keys would under-report and would silently shrink to
 # zero on a clean tree — the false-null this gate refuses).
-find "$root" -type f -name '*.py' -not -path "$root/docs/qa/*" -not -path "$root/.git/*" -print0     > "${tmp_dir}/pop.nul" 2>/dev/null
+find "$root" -type f -name '*.py' -not -path "$root/docs/qa/*" -not -path "$root/submodules/*" -not -path "$root/.git/*" -print0     > "${tmp_dir}/pop.nul" 2>/dev/null
 find_rc=$?
 if [ "$find_rc" -ne 0 ]; then
     echo "${GATE}: BLIND — enumerating ${root} failed (find rc=${find_rc})" >&2
@@ -286,7 +286,7 @@ fi
 # ── Census report (always printed: the reader must SEE the trend) ──────────
 echo "${GATE}: census root=${root} needle=${needle_state} linter='${ruff_ver}'"
 echo "${GATE}: population=${population} analysed .py files | findings=${total_live}"
-echo "${GATE}:   fence applied — L1 captured-evidence (docs/qa) excluded; L2 vendored/generated: none matched"
+echo "${GATE}:   fence applied — L1 captured-evidence (docs/qa) excluded; L2 vendored/third-party (submodules/) excluded per §11.4.79(6); generated: none matched"
 if [ -z "$quiet" ] && [ "$total_live" -gt 0 ]; then
     echo "${GATE}: per-directory findings (sequence the work by this, biggest first):"
     sort -rn -k2,2 "${tmp_dir}/dirs.tsv" | head -15 | while IFS=$'\t' read -r d n; do

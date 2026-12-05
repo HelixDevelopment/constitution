@@ -1756,8 +1756,7 @@ def cmd_verify(a):
     dl_count = lambda vid: len(re.findall(r"(?m)^Duplicate check \(section 11\.4\.214\):", norm(V[vid][0]["description"]))) \
         if len(V.get(vid, [])) == 1 else 0
     t_text = lambda tid: "\n".join(norm(T[tid][0][c]) for c in TEXT_REWRITE) if len(T.get(tid, [])) == 1 else ""
-    for e in dup_rule_errors(rows_ok, set(T), set(minted), sup, dl_count, t_text):
-        bad.append(e)
+    bad.extend(dup_rule_errors(rows_ok, set(T), set(minted), sup, dl_count, t_text))
     decided = {(r_[1], r_[2]) for r_ in rows_ok} | set(sup.items())
     for vid, tid, name in shared_path_pairs(V, T, own, m, sup, prefix):
         if (vid, tid) not in decided:

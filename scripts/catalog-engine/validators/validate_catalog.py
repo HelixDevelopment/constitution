@@ -22,7 +22,7 @@ _HERE = os.path.dirname(os.path.abspath(__file__))
 _ENGINE = os.path.dirname(_HERE)
 sys.path.insert(0, os.path.join(_ENGINE, "lib"))
 
-import parse_shell  # noqa: E402
+import parse_shell  # noqa: E402  # type: ignore[import-not-found] — resolvable only after the runtime sys.path insert above; pyright cannot follow dynamic sys.path, ruff cannot reorder past it
 
 _FIX = os.path.join(_ENGINE, "fixtures")
 

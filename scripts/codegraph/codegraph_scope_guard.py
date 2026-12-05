@@ -158,7 +158,7 @@ def load_guard_sections(scope):
         try:
             rx = re.compile(c["regex"])
         except re.error as e:
-            raise GuardError("forbidden class {}: bad regex: {}".format(c["name"], e))
+            raise GuardError("forbidden class {}: bad regex: {}".format(c["name"], e)) from e
         classes.append((c["name"], rx, c["positive"], c["negative"]))
     ctl = scope.get("enumeration_controls") or {}
     present = list(ctl.get("present") or [])

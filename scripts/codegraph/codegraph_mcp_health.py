@@ -456,14 +456,23 @@ def check_user_scope():
 class Session:
     def __init__(self, cmd, cwd):
         self.p = subprocess.Popen(cmd, cwd=cwd, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, start_new_session=True)
+        # Popen types the pipe attributes as Optional, though PIPE for all three makes
+        # them non-None here. Assert that rather than assume it: a missing pipe would
+        # otherwise surface as an AttributeError deep inside the tool loop, which reads
+        # like a server fault instead of the launch fault it is (§11.4.201(4)).
+        if self.p.stdin is None or self.p.stdout is None or self.p.stderr is None:
+            raise RuntimeError("subprocess pipes unavailable: Popen was not given PIPE for stdin/stdout/stderr")
+        self._in = self.p.stdin
+        self._out = self.p.stdout
+        self._err = self.p.stderr
         self.buf = b""
         self.errf = []
         self.eof = False
 
     def send(self, obj):
         try:
-            self.p.stdin.write((json.dumps(obj) + "\n").encode())
-            self.p.stdin.flush()
+            self._in.write((json.dumps(obj) + "\n").encode())
+            self._in.flush()
         except (BrokenPipeError, OSError):
             pass
 
@@ -478,9 +487,9 @@ class Session:
                     continue
                 if m.get("id") == mid and ("result" in m or "error" in m):
                     return m
-            r, _, _ = select.select([self.p.stdout], [], [], 0.5)
+            r, _, _ = select.select([self._out], [], [], 0.5)
             if r:
-                chunk = os.read(self.p.stdout.fileno(), 65536)
+                chunk = os.read(self._out.fileno(), 65536)
                 if not chunk:
                     self.eof = True
                     return None
@@ -492,7 +501,7 @@ class Session:
 
     def close(self):
         try:
-            self.p.stdin.close()
+            self._in.close()
         except OSError:
             pass
         try:
@@ -507,7 +516,7 @@ class Session:
                     os.killpg(pgid, signal.SIGKILL)
                     self.p.wait()
         try:
-            err = self.p.stderr.read().decode("utf-8", "replace")
+            err = self._err.read().decode("utf-8", "replace")
         except OSError:
             err = ""
         return self.p.returncode, err

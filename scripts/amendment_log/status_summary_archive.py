@@ -34,7 +34,7 @@ import os
 import re
 import sys
 import tempfile
-from datetime import datetime, timezone, UTC
+from datetime import UTC, datetime
 from pathlib import Path
 
 CELL_PREFIX = "| Status summary | "

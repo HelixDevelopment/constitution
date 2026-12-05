@@ -2393,8 +2393,7 @@ class Engine:
             need.append(h["command"])
         for t in prov.get("templates") or []:
             need.append(t["file"])
-        for x in (m.get("capabilities") or {}).get("executes") or []:
-            need.append(x)
+        need.extend((m.get("capabilities") or {}).get("executes") or [])
         rt = os.path.realpath(tree)
         for rel in need:
             full = os.path.realpath(os.path.join(tree, rel))

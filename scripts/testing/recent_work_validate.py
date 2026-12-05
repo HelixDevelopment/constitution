@@ -548,8 +548,7 @@ def declared_commands(wide: dict) -> list[str]:
     """The commands an item itself declares (11.4.43 / 11.4.292 evidence lines)."""
     cmds: list[str] = []
     for name in ("Regression-Test", "Test", "Guard", "Green-Command"):
-        for tok in path_tokens(wide.get(name, "")):
-            cmds.append(tok)
+        cmds.extend(path_tokens(wide.get(name, "")))
     repro = wide.get("Reproduction", "")
     if repro:
         m = re.search(r"green-command\s+(.*)$", repro)
