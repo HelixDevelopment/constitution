@@ -41,7 +41,7 @@ state.
 **Revision:** 10
 **Last modified:** 2026-12-05T06:00:00Z
 | Agent-stack posture (§11.4.252, CON-656) | 5 |
-| **Total guides indexed** | **244** |
+| **Total guides indexed** | **273** |
 
 Every guide under `docs/scripts/` is listed below; the audit script
 `scripts/testing/doc_reachability_report.py` is what verifies that no guide here is an orphan (§11.4.212).
@@ -925,3 +925,32 @@ and the divergence is reported as a finding rather than documented as normal.
 | [cm_continuum_resume_engine_present_mutation_test](cm_continuum_resume_engine_present_mutation_test.md) | Four structural invariants of the §11.4.207 engine: presence, `go.mod` module line, `deps: []`, and zero project literals. |
 | [cm_gate_env_reads_allowlisted_mutation_test](cm_gate_env_reads_allowlisted_mutation_test.md) | Mutates the gate *and* its census instrument: twelve gate mutants plus the needle checks that prove the scan can still see. |
 | [cm_jev_detection_mutation_test](cm_jev_detection_mutation_test.md) | A fabricated `jev-detection.json` claiming reachable endpoints and submodule provenance must be refused by the probe replay. |
+| [cm_agent_stack_no_fail_open_mutation_test](cm_agent_stack_no_fail_open_mutation_test.md) | Restores four real agent-stack defects while leaving every greppable string in place; exits 0/1 only, with no BLIND code. |
+| [cm_agent_type_label_mutation_test](cm_agent_type_label_mutation_test.md) | The widest mutant set in the tree: generator idempotence, installer root safety, hook enforcement and hermeticity. |
+| [cm_anchor_detects_tail_truncation_mutation_test](cm_anchor_detects_tail_truncation_mutation_test.md) | A tail-truncated chain flips three named assertions while the lagging-anchor negative control stays green. Exits 0/1/4. |
+| [cm_anchor_record_complete_mutation_test](cm_anchor_record_complete_mutation_test.md) | An unprobed anchor may not record itself mechanism-strong, and a count-less record is refused. Exits 0/1/4. |
+| [cm_badge_closed_color_vocabulary_mutation_test](cm_badge_closed_color_vocabulary_mutation_test.md) | Six sub-cases over the closed badge-colour vocabulary, including the shields.io brightgreen decorative variant. |
+| [cm_badge_machine_derived_source_mutation_test](cm_badge_machine_derived_source_mutation_test.md) | A provenance heading is not provenance: an emptied Source: must fail the badge-sourcing gate. |
+| [cm_badge_self_validated_mutation_test](cm_badge_self_validated_mutation_test.md) | The badge computer must be executable, name all three fixture classes, and pass its own self-test. |
+| [cm_bridge_layer_presence_mutation_test](cm_bridge_layer_presence_mutation_test.md) | A phase depending on a non-WIRED Bridge layer fails, while a correctly-wired phase in the same mutated file passes. |
+| [cm_chain_entry_union_rule_mutation_test](cm_chain_entry_union_rule_mutation_test.md) | Strips FR-027's read exclusion and requires UNION-A3 and UNION-A4 to flip while the structural check A0 stays green. |
+| [cm_chain_integrity_detects_alteration_mutation_test](cm_chain_integrity_detects_alteration_mutation_test.md) | Maps the un-walkable-chain branch to PASS and requires CHAIN-A4 to flip while the sibling REFUSE branch stays green. |
+| [cm_cli_agent_plugins_wired_mutation_test](cm_cli_agent_plugins_wired_mutation_test.md) | Four regressions of CLI-agent plugin wiring, each asserting the gate names the right invariant. |
+| [cm_codegraph_mcp_health_mutation_test](cm_codegraph_mcp_health_mutation_test.md) | Builds a real stock-writer CodeGraph fixture index and asserts the four-code verdict taxonomy 0/1/2/3 (PASS/FAIL/BLIND/SKIP). |
+| [cm_constitution_index_fresh_mutation_test](cm_constitution_index_fresh_mutation_test.md) | A checksum-fresh group file with edited content must still fail, and an absent Constitution.md must exit 2, never 0. |
+| [cm_continuum_resume_engine_present_mutation_test](cm_continuum_resume_engine_present_mutation_test.md) | Four structural invariants of the §11.4.207 engine: presence, go.mod module line, deps: [], zero project literals. |
+| [cm_control_needle_required_mutation_test](cm_control_needle_required_mutation_test.md) | Removes the needle-hits comparison from the evaluator and requires CNR-A3 to flip while the false-refusal guard CNR-A1 stays green. |
+| [cm_covenant_12_9_propagation_mutation_test](cm_covenant_12_9_propagation_mutation_test.md) | Written from a real adversarial review: two false PASSes and one false refusal of the previous §12.9 gate, each pinned by its own case. |
+| [cm_dangerous_combination_fail_closed_mutation_test](cm_dangerous_combination_fail_closed_mutation_test.md) | Pins five measured blind spots of the fail-open detector, including the docstring carrier false positive, in both AST and text-fallback modes. |
+| [cm_decisions_override_valid_mutation_test](cm_decisions_override_valid_mutation_test.md) | Baseline outcomes 0/1/1/3/1 then one broken wizard rule per mutant; the gate's SKIP is 3, not 2. |
+| [cm_decisions_wizard_safety_mutation_test](cm_decisions_wizard_safety_mutation_test.md) | Baseline first, then one added unsafe behaviour per mutant copy of the real decisions wizard. |
+| [cm_dependency_adoption_admitted_mutation_test](cm_dependency_adoption_admitted_mutation_test.md) | Removes the FR-021 sweep precondition so a missing sweep result reads as "no findings"; three surgical guards must stay green. |
+| [cm_dependency_register_verdicts_mutation_test](cm_dependency_register_verdicts_mutation_test.md) | Collapses the description axis so a name match alone resolves VERIFIED, re-introducing the measured A-001 name-collision failure. |
+| [cm_diagram_embedded_not_orphan_mutation_test](cm_diagram_embedded_not_orphan_mutation_test.md) | Six cases proving a one-hop-up reachability break still fails, not only a broken final link. |
+| [cm_docs_composite_sync_mutation_test](cm_docs_composite_sync_mutation_test.md) | Five mutations, an equal-mtime golden-FALSE, and S1: DOCS_EXPORT=0 must exit 2, because a disabled switch is not compliance. |
+| [cm_escape_ratchet_mutation_test](cm_escape_ratchet_mutation_test.md) | The coverage-escape ratchet: violation classes must FAIL, and an unmeasured cycle must not lower the baseline. |
+| [cm_every_finding_closed_or_tracked_mutation_test](cm_every_finding_closed_or_tracked_mutation_test.md) | Eleven cases including an absent-ledger vacuous PASS and a closed row whose evidence field is missing rather than empty. |
+| [cm_evidence_analyzer_self_validated_mutation_test](cm_evidence_analyzer_self_validated_mutation_test.md) | Fourteen cases: an analyzer must name all three fixture classes and pass its own self-test, with two vacuous-PASS guards. |
+| [cm_faq_from_real_questions_mutation_test](cm_faq_from_real_questions_mutation_test.md) | Seven cases including a Source: id that must be named in the FAIL, and a zero-component manifest that must pass vacuously. |
+| [cm_feature_directive_mutation_test](cm_feature_directive_mutation_test.md) | Eight mutations covering presence, runtime expansion, decoupling, delegation to report_item.sh, queue durability and engine parseability. |
+| [cm_gate_ledger_ratchet_mutation_test](cm_gate_ledger_ratchet_mutation_test.md) | Five primary cases plus the T7-T12 status-summary rotation block; proves gate-ledger debt and vanished names are both caught. |
