@@ -1,5 +1,8 @@
 # The calibration contract, as read from the code (not assumed)
 
+**Revision:** 1
+**Last modified:** 2026-12-05T03:14:24Z
+
 Source of truth: `scripts/jev/jev-calibrate.sh` header + body, `scripts/jev/lib_calibrate_rows.sh`,
 `scripts/jev/lib_decide.sh`, `scripts/jev/jev-calibrate-schedule.sh`.
 

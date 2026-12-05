@@ -73,6 +73,7 @@ scripts/jev/lib_decide.sh	JEV_DETECTION_FILE	product-runtime	decision-layer runt
 scripts/jev/lib_decide.sh	JEV_DETECTION_MAX_AGE	product-runtime	decision-layer runtime contract (11.4.279-11.4.285) shared with the product the jev gates check; residual risk recorded in the census report
 scripts/jev/lib_decide.sh	JEV_EVIDENCE_DIR	product-runtime	decision-layer runtime contract (11.4.279-11.4.285) shared with the product the jev gates check; residual risk recorded in the census report
 scripts/jev/lib_decide.sh	JEV_HOME	product-runtime	decision-layer runtime contract (11.4.279-11.4.285) shared with the product the jev gates check; residual risk recorded in the census report
+scripts/jev/lib_decide.sh	JEV_MODEL	product-runtime	decision-layer runtime contract (11.4.279-11.4.285): fallback model id when jev-detection.json records none, feeds jev_inputs_fingerprint; shared with the product the jev gates check; residual risk recorded in the census report
 scripts/jev/lib_decide.sh	JEV_NOW_EPOCH	product-runtime	decision-layer runtime contract (11.4.279-11.4.285) shared with the product the jev gates check; residual risk recorded in the census report
 scripts/jev/lib_decide.sh	JEV_REQUIRE_VALIDATED_CMD	product-runtime	decision-layer runtime contract (11.4.279-11.4.285) shared with the product the jev gates check; residual risk recorded in the census report
 scripts/jev/lib_decide.sh	JEV_SKIP_VALIDATION	product-runtime	decision-layer runtime contract (11.4.279-11.4.285) shared with the product the jev gates check; residual risk recorded in the census report

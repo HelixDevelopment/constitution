@@ -26,7 +26,12 @@ if [ -f "$INSTALL_TS" ] && [ -f "$SOURCE_TS" ]; then
     diff "$SOURCE_TS" "$INSTALL_TS" | head -20
   fi
 elif [ -f "$SOURCE_TS" ]; then
-  nok "provenance: installed pi-constitution.ts not found at $INSTALL_TS"
+  # CON-661: the installed copy is a PREREQUISITE, not a property of this repository. With the suite
+  # runner's isolated HOME (scripts/full_suite/run_full_suite.py) nothing is installed, so "no drift
+  # between source and install" cannot be asserted -- that is an honest SKIP-with-reason (section
+  # 11.4.3 / 11.4.69), never a FAIL: a FAIL there makes the suite ungreenable on a clean host. The
+  # property is still asserted wherever an install exists (P1 above), so nothing is disabled.
+  skip "provenance: no installed pi-constitution.ts at $INSTALL_TS (nothing to diff; install to run P1)"
 else
   nok "provenance: source pi-constitution.ts not found"
 fi
@@ -55,4 +60,11 @@ for f in plugin.json pi-constitution.ts README.md SPEC.md INSTALL.md USAGE.md GO
   fi
 done
 
-finish
+finish; rc=$?
+if [ "$rc" -eq 0 ] && [ "${T_SKIP:-0}" -gt 0 ]; then
+  # The runner reads exactly `SKIP reason=<code>` as the last non-empty line, with exit 77.
+  echo "an installed extension is absent: the source-vs-install drift check (P1) had nothing to compare"
+  echo "SKIP reason=artifact_not_yet_built"
+  exit 77
+fi
+exit "$rc"

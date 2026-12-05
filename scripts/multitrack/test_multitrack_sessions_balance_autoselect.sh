@@ -77,7 +77,13 @@ _bat_project_root() {
     ( cd "$CONST_ROOT/.." 2>/dev/null && git rev-parse --show-toplevel 2>/dev/null )
 }
 PROJECT_ROOT=$(_bat_project_root)
-[ -n "$PROJECT_ROOT" ] || { echo "SKIP: no outer project root: canon is not nested in a consumer reason=topology_unsupported"; exit 77; }
+[ -n "$PROJECT_ROOT" ] || {
+  # The runner's SKIP contract is exactly one line: `SKIP reason=<code>` as the LAST non-empty line, after
+  # exit 77. A trailing `reason=...` on the explanation line is NOT matched and reads as a FAIL (CON-661).
+  echo "no outer project root: canon is not nested in a consumer"
+  echo "SKIP reason=topology_unsupported"
+  exit 77
+}
 
 SESSIONS="$CONST_ROOT/scripts/multitrack/multitrack_sessions.sh"
 BALANCE="$CONST_ROOT/scripts/multitrack/multitrack_balance.sh"

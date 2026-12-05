@@ -19,11 +19,32 @@ export GIT_CONFIG_NOSYSTEM=1
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 quick=0; [ "${1:-}" = "--quick" ] && quick=1
 failed=()
+skipped=()          # CON-661: members that exited 77 with the runner's canonical SKIP contract
+skip_codes=()
 run_suite() {
   local name="${1:?missing suite name}"
   local script="$here/test_$name.sh"
+  local out rc last code
   echo "=== $name"
-  if bash "$script"; then echo "=== $name OK"; else failed+=("$name"); echo "=== $name FAILED"; fi
+  out="$(bash "$script" 2>&1)"; rc=$?
+  printf '%s\n' "$out"
+  if [ "$rc" -eq 0 ]; then echo "=== $name OK"; return 0; fi
+  # A member whose REQUIRED TOPOLOGY is absent reports SKIP reason=<closed code> as its last non-empty
+  # line and exits 77 (scripts/run_full_suite.sh). Any other non-zero status is a FAIL. Without this,
+  # a missing prerequisite was aggregated as a FAIL and the whole unit could never be green on a clean
+  # host (the section 11.4.201(1) false positive this fixes).
+  last="$(printf '%s\n' "$out" | grep -v '^[[:space:]]*$' | tail -1)"
+  case "$last" in
+    "SKIP reason="*)
+      code="${last#SKIP reason=}"
+      case "$code" in
+        topology_unsupported|hardware_not_present|credentials_absent|artifact_not_yet_built|geo_restricted|operator_attended|network_unreachable_external|feature_disabled_by_config)
+          skipped+=("$name"); skip_codes+=("$code"); echo "=== $name SKIP ($code)"; return 0 ;;
+        *) echo "=== $name FAILED (SKIP reason outside the closed section 11.4.69 set: $code)"
+           failed+=("$name"); return 0 ;;
+      esac ;;
+    *) failed+=("$name"); echo "=== $name FAILED"; return 0 ;;
+  esac
 }
 
 run_suite unit
@@ -38,5 +59,13 @@ run_suite provenance
 [ "$quick" = 1 ] || run_suite mutations
 [ "$quick" = 1 ] || run_suite chaos
 
-if [ "${#failed[@]}" -eq 0 ]; then echo "RUN_ALL: PASS"; exit 0; fi
-echo "RUN_ALL: FAIL (${failed[*]})"; exit 1
+if [ "${#failed[@]}" -ne 0 ]; then echo "RUN_ALL: FAIL (${failed[*]})"; exit 1; fi
+if [ "${#skipped[@]}" -ne 0 ]; then
+  # Honest SKIP: name every skipped member with its own code, then the one line the runner reads.
+  # A SKIP is never a PASS: the unproven members stay visible here and in the suite verdict.
+  printf 'RUN_ALL: SKIP (members with an absent prerequisite: %s)\n' "${skipped[*]}"
+  for i in "${!skipped[@]}"; do printf '  skipped %s reason=%s\n' "${skipped[$i]}" "${skip_codes[$i]}"; done
+  echo "SKIP reason=${skip_codes[0]}"
+  exit 77
+fi
+echo "RUN_ALL: PASS"; exit 0

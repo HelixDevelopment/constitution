@@ -1,5 +1,8 @@
 # CON-661 — full-suite failure classification (evidence report)
 
+**Revision:** 2
+**Last modified:** 2026-12-05T03:35:00Z
+
 **Date:** 2026-12-05
 **Scope:** every unit in `config/full_suite_manifest.tsv` (default tier) re-run on this host, each failure
 classified from captured output (§11.4.199 exact-sequence, §11.4.201(1) no false-positive FAIL).
@@ -16,16 +19,16 @@ accepts it forges an operator decision, §11.4.240).
 
 `--generate-manifest --write` was run: **43 -> 11 problems**. The 11 that remain are not agent-fixable:
 
-| # | problem | owner |
-|---|---|---|
-| 1 | `tests/net/stub_servers.py` excluded row needs `reason: <category>: <why>` | next manifest run |
-| 2 | `tests/wizard_ui/lib.sh` helper reason must read `helper: sourced by <path>` | CON-651 |
-| 3 | `tests/wizard_ui/run_all.sh` — value outside the closed set | CON-651 |
-| 4-7 | 4 `tests/wizard_ui/test_*.sh` not run by that `run_all.sh` | CON-651 |
-| 8 | `tests/wizard_ui/test_mutations.sh` heavy-looking name, tier default | CON-651 |
-| 9 | `tests/jev/run_all.sh` runall-whole covers heavy members | tests/jev owner |
-| 10 | `docs/guides/full_suite_runner_guide.md` census block stale (`--sync-guide`) | mechanical |
-| 11 | excluded-set lock needs the operator | operator |
+| #   | problem                                                                      | owner             |
+|-----|------------------------------------------------------------------------------|-------------------|
+| 1   | `tests/net/stub_servers.py` excluded row needs `reason: <category>: <why>`   | next manifest run |
+| 2   | `tests/wizard_ui/lib.sh` helper reason must read `helper: sourced by <path>` | CON-651           |
+| 3   | `tests/wizard_ui/run_all.sh` — value outside the closed set                  | CON-651           |
+| 4-7 | 4 `tests/wizard_ui/test_*.sh` not run by that `run_all.sh`                   | CON-651           |
+| 8   | `tests/wizard_ui/test_mutations.sh` heavy-looking name, tier default         | CON-651           |
+| 9   | `tests/jev/run_all.sh` runall-whole covers heavy members                     | tests/jev owner   |
+| 10  | `docs/guides/full_suite_runner_guide.md` census block stale (`--sync-guide`) | mechanical        |
+| 11  | excluded-set lock needs the operator                                         | operator          |
 
 So all per-unit evidence below was collected by running each unit through a spawner that **mirrors
 `run_full_suite.py`'s `run_unit()` exactly** (nice/ionice prefix, `start_new_session=True`, stdin `/dev/null`,
@@ -84,7 +87,71 @@ real-README e2e fails.
 Note (not hidden): a regeneration also rewrites 5 other PDFs byte-for-byte because the PDF export embeds a
 varying document id — those were reverted rather than committed as noise.
 
-### D5 (not fixed — operator/other agent) — 4 orphan documents (§11.4.212)
+### D5 (fixed) — an UNALLOWLISTED ambient environment read in a gate closure (§11.4.201(6)-(8))
+`tests/gates/test_con144_blk_read_order.sh` **C3 FAIL**: `VERDICT: FAIL CM-GATE-ENV-READS-ALLOWLISTED:
+gates=209 reads=182 guarded=56 allowlisted=125 uncovered=1 -> scripts/jev/lib_decide.sh:124 JEV_MODEL (ambient)`.
+Reproduced directly: `bash scripts/gates/cm_gate_env_reads_allowlisted.sh` FAILs on the real tree. `JEV_MODEL` is
+the fallback model id used by `jev_decision_model_id()` and it feeds `jev_inputs_fingerprint()`, i.e. it can
+change a decision-layer input from the environment. Every other `scripts/jev/lib_decide.sh` variable already has
+an allowlist row of kind `product-runtime`; `JEV_MODEL` was simply forgotten. Fix: that row added in the same
+style. Proof: `VERDICT: PASS ... uncovered=0 stale=0 needle=ok`, and C3 in the unit now passes.
+
+### D6 (fixed) — a unit that flips on host noise (§11.4.50 non-determinism)
+`scripts/codegraph/tests/test_unit_safe.sh` **U23** produced **FAIL (x9) and PASS (w6) on the SAME tree**
+("detached launch returns at once with a pids record"): `dt=4` against `[ dt < 4 ]` measured in WHOLE seconds
+against a 4 000 ms stub — zero slack at 1 s granularity. Three successive causes, each measured, each removed:
+whole-second measurement -> milliseconds; a 4 000 ms stub against a 3 000 ms bound -> a 12 000 ms stub; and then
+a measured `dt_ms=3571` launch on a loaded host, which no absolute bound survives -> the bound is now **half the
+stub's sleep** (6 000 ms), which is what the case actually claims (the launch did not wait for the child) and
+still catches a non-detached launch, which would block the full 12 s.
+
+### D7 (not fixed — pre-existing mutation survivor, needs the patch owner)
+`scripts/codegraph/tests/test_resolve1_mutations.sh` **M4 FAIL**: mutant M4 removes the memo reset at
+`initialize()` entry and requires **R3** to turn RED; R3 stays GREEN, so the mutant survives. Verified to
+**pre-date CON-661**: applying M4 to the pre-fix `resolve1.py` (git show 8585e5d3^) and running `ONLY=R3` gives
+`RESULT R3 PASS` — R3 is blind to the initialize() anchor it is supposed to defend (§11.4.115(F): a guard never
+observed failing is unvalidated instrumentation). Fixing it needs a case that re-initializes AFTER new files are
+indexed, which belongs to the patch's owner. M1-M3, M5 and the new M6 are each killed.
+
+### D8 (fixed) — a second unit whose SKIP the runner reads as a FAIL
+`scripts/multitrack/test_multitrack_sessions_balance_autoselect.sh:80` emitted
+`SKIP: no outer project root: canon is not nested in a consumer reason=topology_unsupported` + `exit 77` on ONE
+line — the same class as D3, confirmed by the run (rc 77, last line not `SKIP reason=` -> FAIL). Two more units
+carried the same bug in a shared helper: `tests/scaling/test_parallel_scaling.sh` and
+`tests/security/test_ddos_resilience.sh` both define `skip() { printf 'SKIP %s\nRESULT: SKIP\n' "$1"; exit 77; }`
+— the skip line is printed, then `RESULT: SKIP` becomes the last line, so the runner read every host-noise skip as
+a FAIL; and `scripts/multitrack/test_multitrack_sessions_pid_status.sh:135` had the one-line shape again.
+All four fixed: detail first, then `SKIP reason=<closed code>` last, each call site given its code
+(`topology_unsupported` for an absent tool/topology, `hardware_not_present` for host capacity).
+Verdicts after the fix: `test_multitrack_sessions_balance_autoselect.sh` SKIP, `..._pid_status.sh` SKIP,
+`test_parallel_scaling.sh` SKIP (`host_saturated`, load 44 > 2 x nproc 32 — self-clearing by design),
+`test_ddos_resilience.sh` **PASS** (it ran to completion, so the helper still lets the real path run).
+Note on un-skip: the scaling skip fires only on host load, so it clears itself on an idle host; this host was
+loaded to ~38 by the classification sweep itself plus another agent's work, which is exactly the condition the
+skip exists for. A crude scan for the shape across `git ls-files '*.sh'` returned 54 candidate sites, most of them
+fixture text inside mutation tests — a LEAD, not 54 findings (§11.4.194(6)(b)); four were verified by running the
+unit, the rest are untriaged.
+
+### D9 (fixed) — a missing PREREQUISITE reported as a FAIL (installed-extension provenance)
+`tests/pi-constitution/test_provenance.sh` P1 asserts the installed `~/.pi/agent/extensions/pi-constitution.ts`
+is byte-identical to the source. The suite runner gives every unit an ISOLATED HOME, so nothing is installed and
+the case could never pass -> `provenance FAILED` -> `tests/pi-constitution/run_all.sh` FAILED. The install is a
+prerequisite, not a property of the repository (§11.4.3 / §11.4.69). Fix: the absent case is an honest `skip`
+(line kept), the file ends with `SKIP reason=artifact_not_yet_built` + exit 77, and `run_all.sh` now
+distinguishes a member's 77 from a failure (validating the code against the closed set) and re-emits
+`SKIP reason=<first code>` after listing every skipped member with its own code — a SKIP is still not a PASS.
+Proof, both directions: with the extension installed in a scratch HOME -> `rc=0`, "installed ... identical to
+source", `provenance: PASS 13 FAIL 0` (un-skip); without it -> `rc=77`, `SKIP reason=artifact_not_yet_built`.
+
+### D10 (fixed) — §11.4.44 revision headers missing on 6 committed documents
+`tests/testing/doc_header_scaffold.sh` T11a FAIL: `MISSING docs/qa/jev_calibration_2026_12_05/09-contract.md`,
+`.../RESULTS.md`, `docs/qa/proxy_eval_2026_12_05/INTEGRATION.md`, `.../MANIFEST.md`,
+`docs/qa/toon_evaluation_2026-12-04/evidence/table_cl100k.md`, `.../table_o200k.md` (plus this report, which the
+same tool then created). Fixed with the sanctioned creator (`doc_header_scaffold.py --apply`, `created=7`, gate
+now `VERDICT: PASS`). Durable follow-up: the QA-pack GENERATORS must emit the header, or the next regeneration
+re-introduces the debt — that part is not mine to change.
+
+### D11 (not fixed — operator/other agent) — 4 orphan documents (§11.4.212)
 `scripts/gates/cm_doc_reachability.sh` on the real tree: `FAIL — 4 orphan document(s) out of 1085`.
 `docs/scripts/cm_wizard_ui_block_consistent.md`, `docs/scripts/gen_logo_ascii.md`,
 `docs/scripts/sync_wizard_ui_block.sh.md`, `docs/scripts/wizard_ui.md`. All four are CON-651 companion docs, and
@@ -93,16 +160,37 @@ the live checkout currently has an in-flight **rename** of one of them (`docs/sc
 `scripts/gates/cm_doc_reachability_mutation_test.sh` **G0 FAILs** ("real repository returned rc=1, expected 0") —
 the gate is correct, the repository is not clean.
 
-### D6 (not fixed — needs an owner decision) — README badge row is stale and claims readiness it does not have
+### D12 (not fixed — needs an owner decision) — README badge row is stale and claims readiness it does not have
 `compute_badges.sh --check` -> MISMATCH. README says `gates-208/208`, `mutation__tests-214`,
 `twins-7/7_current-green`, `readiness-ready-green`; computed is `209/209`, `215`, `6/7 RED`, `blocked RED`.
 So the README advertises **ready** while the machine says **blocked** (§11.4.259 machine-derived badges,
 §11.4.6). Not regenerated here: the truthful row flips Readiness to `blocked`, which is a readiness claim for the
 repository owner, not a side effect of a suite-classification change.
 
-### D7 (not fixed — suite mechanics) — units that are long by design never finished inside the sweep's budget
+### D14 (not fixed — suite mechanics) — 5 long units never finished inside the sweep's budget
 `scripts/fastcycle/tests/run_all.sh`, `tests/extensions/run_all.sh`,
 `scripts/gates/cm_killpg_pgid_guard_scope_selftest.sh` exceed 10 min each on this host. Not classified.
+
+### D13 (not fixed — cause UNCONFIRMED, needs the pi-constitution suite owner)
+`tests/pi-constitution/run_all.sh` still fails after D9, now on the `cli` member:
+`FAIL cli sandbox pi runs (expected [0] got [1])` and the same for the player repo. The unit runs a real
+`pi --print` turn asking for the `pi-constitution-doctor` tool; with the runner's isolated HOME the doctor
+extension is not installed, so the tool cannot be invoked. **I could not confirm the cause**: re-running the same
+command by hand in an isolated HOME did not reproduce rc=1 — it timed out (`rc=124`, "This operation was
+aborted"), which under `pi_ran`'s own rule is a SKIP-with-reason, not a FAIL. `pi_ran` only prints
+`expected [0] got [1]`, so the real pi output is not in the log. Recorded as UNCONFIRMED rather than guessed
+(§11.4.6). What is clear: the leg depends on a provider session plus an installed extension that the runner's
+isolation removes, so it should be a SKIP-with-reason (`artifact_not_yet_built` / `operator_attended`), not a
+FAIL.
+
+### D15 (not fixed — reported, needs a design decision)
+`tests/toon/test_*.py` (six files) require the third-party `toon_format` package; it is not installed here, so
+`toon_payload` degrades to `reason="toon_unavailable"` and every encoder case FAILs —
+`tests/toon/test_property.py` measured **PASS 1 FAIL 400**, `test_unit.py` **PASS 39 FAIL 54**. Whether this
+should SKIP-with-reason (`hardware_not_present`, the precedent used for the absent `lumen` binary) or stay a real
+failure depends on whether `toon_format` is a declared prerequisite: a blanket file-level skip would ALSO hide the
+39 legitimately-passing degradation cases, so the honest fix is per-case tagging in the six files. Not done here —
+a blanket `|| skip` is exactly what CON-661 forbids.
 
 ### KNOWN, not failures
 `tests/gates/test_gate_env_census_jq_regions.sh` (rc 3, 5 KNOWN-FAIL cases K1-K5 -> CON-047) and
@@ -112,21 +200,33 @@ they are excluded here.
 
 ## 2. Classes, counts
 
-| class | units |
-|---|---|
-| (a) real defect in code under test | 3 fixed (D1, D2, D3) + 2 open (D5, D6) |
-| (b) missing prerequisite -> SKIP-with-reason | 1 fixed (D3: `topology_unsupported`) |
-| (c) non-determinism / host noise | 2 harness artefacts disproven (fc_timer x8); PDF export non-determinism reported (D4 note) |
-| (d) broken test | 2 (G9's missing marker = D2; the SKIP shape = D3) |
-| KNOWN rows (not failures) | 2 |
-| long-by-design, not finished | 3 (D7) |
+| class                                        | units                                                                                      |
+|----------------------------------------------|--------------------------------------------------------------------------------------------|
+| (a) real defect in code under test           | D1, D2 fixed (code); D5 fixed (gate allowlist); D10 fixed (doc headers); open: D7 mutation survivor, D11 orphan docs, D12 stale README badges |
+| (b) missing prerequisite -> SKIP-with-reason | D3 + D8 fixed (4 units, `topology_unsupported` / `hardware_not_present`); D9 fixed (`artifact_not_yet_built`); open: D15 (toon_format) |
+| (c) non-determinism / host noise             | 2 harness artefacts disproven (fc_timer x8, measured); D6 fixed (U23, measured 1 FAIL / 1 PASS on one tree, N=3 PASS after the fix); PDF export non-determinism reported (D4 note) |
+| (d) broken test                              | D2 (missing marker), D3 + D8 (SKIP emission shape), D9 (prerequisite asserted as a failure) |
+| UNCONFIRMED                                  | D13 (pi-constitution `cli`: real cause not reproducible) |
+| KNOWN rows (not failures)                    | 2 |
+| long-by-design, not finished                 | 5 (D14) |
 
 Closed reason codes used: **`topology_unsupported`** only.
 
-## 3. What this does not claim
+## 3. Coverage of this classification, stated honestly
 
-The default-tier sweep on this host runs one unit every ~4 s of wall clock per worker and several units take
-5-10 minutes, so full coverage of 250 default entries did not complete inside this session. Every verdict that
-is reported above was reproduced individually with the exact-spawn harness (§11.4.199); the remainder is
-**not classified**, not "green". Running the real runner is the only way to close that gap, and that needs the
-manifest gate cleared (section 0) — 6 rows owned by CON-651 and one operator acceptance.
+Units were run with the exact-spawn harness: **172 PASS, 24 FAIL, 1 SKIP, 3 skip-shape ERRORs and 19 TIMEOUTs**
+over 219 unit-runs (some units were run twice: once in the 10-worker triage sweep and once again alone, which is
+why `scripts/codegraph/tests/test_unit_safe.sh` has both a FAIL and a PASS record — that pair is D6). Two units
+were run three times end-to-end after the D6 fix: **PASS, PASS, PASS** (N=3, §11.4.50).
+
+Every FAIL that this report calls REAL was re-run alone through the same spawner and reproduced; every FAIL that
+this report calls an artefact was reproduced under the artefact's condition and disproven without it. The 19
+TIMEOUTs are units that exceed 15 minutes on this host (`scripts/fastcycle/tests/run_all.sh`,
+`tests/jev/run_all.sh`, `tests/sync/run_all.sh`, `tests/extensions/run_all.sh`,
+`scripts/codegraph/tests/test_codegraph_mcp_preflight.sh`, `tests/release/test_land_vehicle.sh`,
+`tests/gates/test_fastcycle_real_db.sh` and siblings) — **not classified**, not green.
+
+The default tier is 250 entries and several take 5-15 minutes each, so full coverage did not complete in this
+session: 250 entries x a multi-minute average is a multi-hour job. Running the real runner — with its tiers,
+resume and KNOWN table — is the only way to close the gap, and that needs the manifest gate cleared (section 0):
+6 rows owned by CON-651 and one operator acceptance.
