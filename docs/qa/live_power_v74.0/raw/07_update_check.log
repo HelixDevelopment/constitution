@@ -1,0 +1,10 @@
+=== STEP 7: update_constitution.sh --check (consumer cwd) ===
+date: 2026-12-05T15:24:13Z
+exit: 0
+--- output ---
+[update-constitution] project: /mnt/DATA1TB/projects/llm_catalog
+[update-constitution] submodule: submodules/constitution
+[update-constitution] before: 52248269f22dced252c1168f282201f6fec7ce93
+[update-constitution] target: helixconstitution-v73.8 = 7fa68731e2bf9263973011f8c4a044c8d8c83518
+UPDATE_AVAILABLE=no
+[update-constitution] already up to date: current 52248269f22dced252c1168f282201f6fec7ce93 is ahead of helixconstitution-v73.8

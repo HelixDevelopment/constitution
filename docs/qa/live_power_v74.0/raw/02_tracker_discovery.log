@@ -1,0 +1,14 @@
+=== STEP 2: TRACKER (workable-items) IN THE CONSUMER ===
+date: 2026-12-05T15:09:50Z
+
+--- (1) does the consumer have its own tracker DB? ---
+  ABSENT:  docs/workable_items.db
+  ABSENT:  workable_items.db
+  ABSENT:  docs/Issues.md
+  ABSENT:  docs/Issues_Summary.md
+  ABSENT:  docs/Fixed.md
+
+--- (2) CLI surface: the brief's path 'scripts/workable-items/workable-items' vs actual ---
+  ABSENT:  scripts/workable-items/workable-items (no wrapper; binary is scripts/workable-items/bin/workable-items)
+--- subcommands containing 'list' ---
+  top-level list subcommands: 0

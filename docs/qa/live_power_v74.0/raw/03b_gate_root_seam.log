@@ -1,0 +1,24 @@
+=== 3b: can a gate be pointed AT the consumer? --root is the declared seam ===
+--- cm_doc_reachability --root <consumer> ---
+❌ CM-DOC-REACHABILITY: USAGE — instrument missing: /mnt/DATA1TB/projects/llm_catalog/scripts/testing/doc_reachability_report.py (this gate consumes it by reference; it does not re-implement the walk).
+exit: 3
+
+--- does cm_script_docs_ratchet accept --root/--repo? (grep of its arg parsing) ---
+83:#   cm_script_docs_ratchet.sh [--root <dir>] [--baseline <path>]
+87:#     --root <dir>              project root holding `scripts/` and
+92:#     --baseline <path>         ratchet-baseline TSV, relative to --root unless
+97:#                               it exists under --root but the census did not
+112:# ── Inputs (relative to --root) ─────────────────────────────────────────────
+191:        --root)             root="${2:-}"; shift 2 || { echo "${GATE}: usage — --root needs a value" >&2; exit 64; } ;;
+--- does cm_python_lint_ratchet accept --root/--repo? ---
+52:#   cm_python_lint_ratchet.sh [--root <dir>] [--baseline <path>]
+55:#     --root <dir>       project root (default: two levels above this script).
+56:#     --baseline <path>  ratchet TSV, relative to --root unless absolute
+71:# ── Inputs (relative to --root) ─────────────────────────────────────────────
+130:        --root)           root="${2:-}"; shift 2 || { echo "${GATE}: usage — --root needs a value" >&2; exit 64; } ;;
+--- does cm_gate_ledger_ratchet accept --root/--repo? ---
+27:#   cm_gate_ledger_ratchet.sh [--root <constitution-root>] [--quiet]
+28:#     --root <dir>   constitution-submodule root (default: two dirs up from
+35:# ── Inputs (relative to --root) ─────────────────────────────────────────────
+101:cm_gate_env_set root CONSTITUTION_ROOT "$(cd "${here}/../.." && pwd)" path   # which canon is checked; --root stays honoured
+105:        --root)  root="$2"; shift 2 ;;

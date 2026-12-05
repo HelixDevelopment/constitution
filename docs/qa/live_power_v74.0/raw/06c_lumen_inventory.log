@@ -1,0 +1,11 @@
+=== 6c: Lumen reachability ===
+date: 2026-12-05T15:15:35Z
+--- lumen binary ---
+/home/milosvasic/go/bin/lumen
+--- consumer lumen data ---
+ls: cannot access '/mnt/DATA1TB/projects/llm_catalog/.lumen': No such file or directory
+--- constitution lumen tooling ---
+gen_lumenignore.py
+lumen_mcp.sh
+lumen_verify.sh
+tests

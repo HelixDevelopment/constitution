@@ -1,0 +1,12 @@
+=== STEP 1a: TRIVIAL COMMIT — WHICH HOOKS FIRE ===
+date: 2026-12-05T15:07:34Z
+--- hooks present that git WOULD run for 'commit' (pre-commit/commit-msg/prepare-commit-msg/applypatch-msg/post-commit) ---
+  ABSENT:  pre-commit
+  ABSENT:  prepare-commit-msg
+  ABSENT:  commit-msg
+  ABSENT:  post-commit
+
+--- git commit --only docs/README.md (isolated partial commit; other staged paths untouched) ---
+[main b124096] test(probe): whitespace-only commit to observe installed hooks [REVERTED]
+ 1 file changed, 1 insertion(+)
+commit exit: 0

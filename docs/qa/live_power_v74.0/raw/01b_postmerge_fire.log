@@ -1,0 +1,14 @@
+=== STEP 1b: POST-MERGE HOOK LIVE-FIRE TEST (linked worktree; shared .git/hooks) ===
+date: 2026-12-05T15:08:19Z
+worktree: /tmp/lpv74/wt  hooks: /mnt/DATA1TB/projects/llm_catalog/.git/hooks
+hook file: /mnt/DATA1TB/projects/llm_catalog/.git/hooks/post-merge
+--- sha256 of the live post-merge vs the tracked source ---
+589ec102de8f7426754123a1635d2106dd480c7715d6f1a45ac877750c584e18  /mnt/DATA1TB/projects/llm_catalog/.git/hooks/post-merge
+589ec102de8f7426754123a1635d2106dd480c7715d6f1a45ac877750c584e18  /mnt/DATA1TB/projects/llm_catalog/submodules/constitution/scripts/hooks/post-merge
+
+--- git merge --no-ff probe/a (this MUST invoke post-merge) ---
+Merge made by the 'ort' strategy.
+ probe_a.txt | 1 +
+ 1 file changed, 1 insertion(+)
+ create mode 100644 probe_a.txt
+merge exit: 0

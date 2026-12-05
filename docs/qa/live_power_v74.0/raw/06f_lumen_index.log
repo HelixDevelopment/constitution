@@ -1,0 +1,21 @@
+=== 6f: does a LUMEN index exist for the consumer? (control-needled) ===
+date: 2026-12-05T15:16:14Z
+data_home: /home/milosvasic/.local/share/lumen
+08425aced1d2e6c6
+15981622924091de
+2fc8af6527d258f7
+3f8af16984eec718
+54648473b15f5e32
+5844c6721defcbd2
+6275552ab2a13425
+6307294c760bc9f6
+--- entries whose name mentions llm_catalog (positive control: a known-present index elsewhere) ---
+  NO index directory for llm_catalog
+--- total index directories (control needle for the instrument itself) ---
+  count=26
+
+--- real exit codes, no pipe (correct measurement) ---
+lumen list exit: 1
+Error: unknown command "list" for "lumen"
+Run 'lumen --help' for usage.
+lumen search --help exit: 0

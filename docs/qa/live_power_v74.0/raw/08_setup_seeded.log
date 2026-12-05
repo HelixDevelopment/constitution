@@ -1,0 +1,13 @@
+=== 8: what setup SEEDED in the consumer (the 'not wired' evidence) ===
+date: 2026-12-05T15:25:00Z
+  ABSENT:  docs/context
+  ABSENT:  docs/findings
+  ABSENT:  docs/qa
+  ABSENT:  scripts/testing
+  ABSENT:  doc_export.policy
+  ABSENT:  docs/context/doc_export.policy
+  PRESENT: .mcp.json
+  ABSENT:  .claude/settings.json
+--- docs/findings contents (if any) ---
+ls: cannot access '/mnt/DATA1TB/projects/llm_catalog/docs/findings': No such file or directory
+--- setup.sh flags that seed a consumer tracker / baselines ---

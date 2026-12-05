@@ -1,0 +1,32 @@
+=== STEP 4b: --release WITHOUT --yes, no TTY -> must refuse and change nothing ===
+date: 2026-12-05T15:14:36Z
+cwd: /mnt/DATA1TB/projects/llm_catalog/submodules/constitution  HEAD=52248269f22dced252c1168f282201f6fec7ce93  tags=28
+--- bash release_all.sh --release  </dev/null  (--yes NEVER passed) ---
+  token M3W_GITEA_TOKEN: present
+  platform filter: all
+  target: github HelixDevelopment/constitution  [will publish]
+  target: github vasic-digital/HelixConstitution  [will publish]
+  target: gitlab helixdevelopment1/helixconstitution  [will publish]
+  target: gitlab vasic-digital/HelixConstitution  [will publish]
+  target: codeberg HelixDevelopment/constitution  [will publish]
+  target: m3w Helix/constitution  [will publish]
+  target: gitflic helixdevelopment/helixconstitution  [will publish]
+  target: gitverse helixdevelopment/HelixConstitution  [will publish]
+  publishable targets: 8 of 8 (the rest are skipped, not failures)
+  DRY RUN — nothing will be committed, tagged or published
+
+  Release helixconstitution-v73.9 (prerelease) from constitution
+  Platforms and repositories:
+    - github    HelixDevelopment/constitution
+    - github    vasic-digital/HelixConstitution
+    - gitlab    helixdevelopment1/helixconstitution
+    - gitlab    vasic-digital/HelixConstitution
+    - codeberg  HelixDevelopment/constitution
+    - m3w       Helix/constitution
+    - gitflic   helixdevelopment/helixconstitution
+    - gitverse  helixdevelopment/HelixConstitution
+  This will commit, push to every upstream, tag, and publish.
+release: no terminal to confirm on — re-run with --yes (or -y) to release without a prompt
+---- exit: 2 ----
+post: HEAD=52248269f22dced252c1168f282201f6fec7ce93 tags=28
+HEAD unchanged: YES

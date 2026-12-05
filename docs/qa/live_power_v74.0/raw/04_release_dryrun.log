@@ -1,0 +1,8 @@
+=== STEP 4: release_all.sh with NO FLAGS must DRY-RUN ===
+date: 2026-12-05T15:14:11Z
+cwd: /mnt/DATA1TB/projects/llm_catalog
+pre: HEAD=c6f9223de9ff90ffb8b8e75dcb718c1bdb1908d9 tags_at_HEAD=0
+--- bash release_all.sh  (no args; --yes NEVER passed) ---
+release: no version tag (v<major>.<minor>) exists — cannot derive the next version; create one or pass --tag
+---- exit: 2 ----
+post: HEAD=c6f9223de9ff90ffb8b8e75dcb718c1bdb1908d9 tags_at_HEAD=0 new_tags=0

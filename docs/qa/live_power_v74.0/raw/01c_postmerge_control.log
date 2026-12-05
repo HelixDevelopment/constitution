@@ -1,0 +1,8 @@
+=== STEP 1b (control needle): merge a commit that MOVES the constitution gitlink ===
+purpose: force the installed post-merge hook past its early exit so its own output proves git invoked it
+--- git merge --no-ff probe/c ---
+Merge made by the 'ort' strategy.
+ submodules/constitution | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+[post-merge] WARNING: constitution gitlink submodules/constitution moved (2c0b3ad1..538bd365) but it has no initialized checkout; propagation (§11.4.164) did NOT run. Run: cd -- /tmp/lpv74/wt && git submodule update --init -- submodules/constitution && PROJECT_ROOT=/tmp/lpv74/wt CONST_DIR=/tmp/lpv74/wt/submodules/constitution CONSTITUTION_UPDATE_OLD_REF=2c0b3ad16a12799eefa7d8a59cdd5544857ce277 CONSTITUTION_UPDATE_NEW_REF=538bd365d1a62ec8e8f07c69d777a05ed3879bcd bash submodules/constitution/scripts/post_update_hook.sh
+merge exit: 0

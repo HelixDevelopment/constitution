@@ -1,0 +1,25 @@
+=== 3c: each gate pointed at the CONSUMER via --root (the declared seam) ===
+================= cm_script_docs_ratchet.sh --root /mnt/DATA1TB/projects/llm_catalog =================
+CM-SCRIPT-DOCS-RATCHET:   missing_insource=0  missing_guide=2  missing_both=0
+CM-SCRIPT-DOCS-RATCHET:   exclusions applied — E1 fixtures/golden=0 E2 generated=0 E3 third_party=0 E4 symlink-shim=1; instrument-silent(zero-byte)=0
+CM-SCRIPT-DOCS-RATCHET:   floors — in-source block >= 5 non-blank header lines; guide >= 15 non-blank lines + an H1 (0 guide files on disk)
+CM-SCRIPT-DOCS-RATCHET: per-directory debt (TOTAL metric — sequence the work by this, biggest first):
+CM-SCRIPT-DOCS-RATCHET:     dir:top-level                      2 of     2 missing
+CM-SCRIPT-DOCS-RATCHET: FAIL reason=RATCHET_BASELINE_MISSING baseline='/mnt/DATA1TB/projects/llm_catalog/docs/findings/script_docs_ratchet.tsv' (§11.4.18: 'no ceiling was ever recorded' is the absence of the mechanism, not compliance; seed it with --print-baseline in a reviewable commit)
+---- exit: 1 ----
+
+================= cm_python_lint_ratchet.sh --root /mnt/DATA1TB/projects/llm_catalog =================
+CM-PYTHON-LINT-RATCHET:   fence applied — L1 captured-evidence (docs/qa) excluded; L2 vendored/third-party (submodules/) excluded per §11.4.79(6); generated: none matched
+CM-PYTHON-LINT-RATCHET: per-directory findings (sequence the work by this, biggest first):
+CM-PYTHON-LINT-RATCHET:     dir:examples                      1
+CM-PYTHON-LINT-RATCHET: worst rule codes:
+CM-PYTHON-LINT-RATCHET:     rule:EXE001            1
+CM-PYTHON-LINT-RATCHET: FAIL reason=RATCHET_BASELINE_MISSING baseline='/mnt/DATA1TB/projects/llm_catalog/docs/findings/python_lint_ratchet.tsv' (§11.4.261: 'no ceiling was ever recorded' is the absence of the mechanism, not compliance; seed it with --print-baseline in a reviewable commit)
+---- exit: 1 ----
+
+================= cm_docs_composite_sync.sh --root /mnt/DATA1TB/projects/llm_catalog =================
+⚠ CM-DOCS-COMPOSITE-SYNC: SKIPPED (exit 2, UNVERIFIED — NOT a PASS) — the formats-export switch is OFF (source: constitution-default).
+  The .md files are the source of truth; no .html/.pdf sibling is required while the switch is off (operator order 2026-10-26).
+  This gate did NOT verify anything: a disabled switch is not compliance. Enable with DOCS_EXPORT=1 or 'enabled=1' in /mnt/DATA1TB/projects/llm_catalog/docs/context/doc_export.policy.
+---- exit: 2 ----
+

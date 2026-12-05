@@ -1,0 +1,32 @@
+=== 6g: lumen semantic search IN the consumer (the authoritative oracle for 'is it indexed?') ===
+date: 2026-12-05T15:16:37Z
+--- lumen search --query 'workable items tracker' (real query, read-only) ---
+exit: 1
+Error: unknown flag: --query
+Usage:
+  lumen search <query> [flags]
+
+Flags:
+  -b, --backend string    embedding backend to select ("ollama" or "lmstudio")
+      --cwd string        project root when path is a subdirectory
+  -f, --force             force full re-index before searching
+  -h, --help              help for search
+      --max-lines int     truncate snippets at N lines (0 = unlimited)
+      --min-score float   minimum score threshold (-1 to 1)
+  -m, --model string      embedding model override
+  -n, --n-results int     max results to return (default 8)
+  -p, --path string       directory to search (default: cwd)
+      --summary           omit code snippets, return location only
+      --trace             print per-phase timing to stderr
+
+
+--- control needle: the same instrument run from the CONSITUTION submodule root ---
+exit: 1
+Error: unknown flag: --query
+Usage:
+  lumen search <query> [flags]
+
+Flags:
+  -b, --backend string    embedding backend to select ("ollama" or "lmstudio")
+      --cwd string        project root when path is a subdirectory
+  -f, --force             force full re-index before searching

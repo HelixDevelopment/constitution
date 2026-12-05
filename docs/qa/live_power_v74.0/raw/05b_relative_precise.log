@@ -1,0 +1,19 @@
+=== STEP 5b: relative-path behaviour, measured precisely ===
+date: 2026-12-05T15:15:10Z
+--- A: relative path that does NOT exist: safe_rm_rf relative/absent (depth 2) ---
+exit: 0
+  rm called? -> 0 call(s)
+--- B: relative path that EXISTS, depth 3: safe_rm_rf reltest/sub/deeper ---
+exit: 99
+  rm called? -> FAKE-RM-CALLED: -rf -- /tmp/lpv74/sbx/reltest/sub/deeper
+  path still exists? /tmp/lpv74/sbx/reltest/sub/deeper
+--- C: relative path pointing at a PROTECTED dir: safe_rm_rf ./  (cwd is sandbox) ---
+safe_rm_rf: REFUSED ./ — last path component is '.'
+exit: 2
+  rm called? -> 0 call(s)
+--- D: relative path depth-shallow: safe_rm_rf a/b (2 components) ---
+exit: 99
+  rm called? -> 1 call(s)
+--- E: dot-dot escape: safe_rm_rf ../sbx/victim (resolves back into sandbox, 2 comps) ---
+exit: 99
+  rm called? -> 1 call(s)

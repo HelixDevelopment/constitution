@@ -1,0 +1,17 @@
+=== STEP 1: POST-INSTALL GIT HOOKS ===
+date: 2026-12-05T15:06:59Z
+repo: /mnt/DATA1TB/projects/llm_catalog
+HEAD: c6f9223de9ff90ffb8b8e75dcb718c1bdb1908d9
+
+--- core.hooksPath (parent) ---
+(unset -> git uses $(git rev-parse --git-dir)/hooks per githooks(5))
+--- live hook dir ---
+.git/hooks
+--- non-sample hook files present (parent) ---
+-rwx--x--x 1 milosvasic milosvasic 28824 Dec  5 15:31 post-merge
+
+--- constitution hook sources (real git hook names only) ---
+  HOOK-NAME: post-merge
+
+--- submodule (constitution) live hooks ---
+-rwx--x--x 1 milosvasic milosvasic 26982 Dec  5 15:31 post-checkout
