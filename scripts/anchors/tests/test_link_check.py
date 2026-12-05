@@ -11,8 +11,12 @@
 # Cross-references: docs/scripts/test_link_check.md; docs/scripts/constitution_link_check.md.
 # Exit codes: 0 all cases passed; 1 a case failed.
 # constitution/scripts/anchors/tests/test_link_check.py
-import subprocess, tempfile, os, sys
-from _paths import SRC, CANON  # noqa: E402
+import os
+import subprocess
+import sys
+import tempfile
+
+from _paths import SRC  # noqa: E402, RUF100
 
 GEN = os.path.join(os.path.dirname(__file__), "..", "constitution_generate.py")
 LINK_CHECK = os.path.join(os.path.dirname(__file__), "..", "constitution_link_check.py")
@@ -62,7 +66,7 @@ def test_selftest_control_needles_pass():
         r = subprocess.run(
             ["python3", LINK_CHECK, "--index", index_out, "--corpus",
              clean_corpus_dir, "--selftest"],
-            capture_output=True, text=True,
+            capture_output=True, check=False, text=True,
         )
         assert r.returncode == 0, r.stdout + r.stderr
         assert "positive control resolved" in r.stdout
@@ -89,7 +93,7 @@ def test_negative_control_flags_fabricated_citation_in_a_real_scan():
 
         r = subprocess.run(
             ["python3", LINK_CHECK, "--index", index_out, "--corpus", bad_corpus_dir],
-            capture_output=True, text=True,
+            capture_output=True, check=False, text=True,
         )
         assert r.returncode == 1, r.stdout + r.stderr
         assert "UNRESOLVED: §11.4.99999" in r.stdout
@@ -158,7 +162,7 @@ def test_unresolved_citation_names_a_real_line_number_never_capped_at_50():
 
         r = subprocess.run(
             ["python3", LINK_CHECK, "--index", index_out, "--corpus", bad_corpus_dir],
-            capture_output=True, text=True,
+            capture_output=True, check=False, text=True,
         )
         assert r.returncode == 1, r.stdout + r.stderr
         assert "60 unresolved citation(s)" in r.stdout, (

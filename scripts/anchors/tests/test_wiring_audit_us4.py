@@ -13,8 +13,12 @@
 #   docs/scripts/constitution_wiring_audit.md.
 # Exit codes: 0 all cases passed; 1 a case failed.
 # constitution/scripts/anchors/tests/test_wiring_audit_us4.py
-import subprocess, tempfile, os, sys, yaml
-from _paths import SRC, CANON  # noqa: E402
+import os
+import subprocess
+import sys
+import tempfile
+
+from _paths import CANON, SRC  # noqa: E402, RUF100
 
 GEN = os.path.join(os.path.dirname(__file__), "..", "constitution_generate.py")
 AUDIT = os.path.join(os.path.dirname(__file__), "..", "constitution_wiring_audit.py")
@@ -29,7 +33,7 @@ def test_control_needles_pass_selftest():
         report = os.path.join(tmp, "wiring_gap_report.md")
         r = subprocess.run(["python3", AUDIT, "--index", index_out, "--consumer-root", CANON,
                              "--report", report, "--selftest"],
-                            capture_output=True, text=True)
+                            capture_output=True, text=True, check=False)
         assert r.returncode == 0, r.stdout + r.stderr
         with open(report) as f:
             text = f.read()
@@ -121,7 +125,7 @@ def test_selftest_failure_refuses_to_write_report():
         report = os.path.join(tmp, "report.md")
         r = subprocess.run(["python3", AUDIT, "--index", index_out, "--consumer-root", empty_root,
                              "--report", report, "--selftest"],
-                            capture_output=True, text=True)
+                            capture_output=True, text=True, check=False)
         assert r.returncode == 1, "an empty consumer root cannot resolve §11.4.230 — MUST refuse"
         assert not os.path.exists(report), "no report written on a failed control-needle"
 

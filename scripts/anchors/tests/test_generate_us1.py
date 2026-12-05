@@ -12,8 +12,13 @@
 #   (the same check over ALL anchors); docs/scripts/constitution_generate.md.
 # Exit codes: 0 passed; 1 failed.
 # constitution/scripts/anchors/tests/test_generate_us1.py
-import sys, os, subprocess, tempfile
-from _paths import SRC, CANON  # noqa: E402
+import os
+import subprocess
+import sys
+import tempfile
+
+from _paths import SRC  # noqa: E402, RUF100
+
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 from anchor_lib import extract_anchors
 
@@ -33,7 +38,7 @@ def test_sample_anchors_byte_identical_after_generate():
             ["python3", GEN, "generate",
              "--source", SRC,
              "--groups-dir", groups_dir, "--index-out", index_out],
-            capture_output=True, text=True,
+            capture_output=True, check=False, text=True,
         )
         assert result.returncode == 0, result.stderr
 
@@ -95,7 +100,7 @@ def test_duplicate_anchor_id_exits_3_naming_the_duplicate():
             ["python3", GEN, "generate", "--source", broken,
              "--groups-dir", os.path.join(tmp, "out_groups"),
              "--index-out", os.path.join(tmp, "out_index.yaml")],
-            capture_output=True, text=True,
+            capture_output=True, check=False, text=True,
         )
         assert r.returncode == 3, f"expected exit 3, got {r.returncode}: {r.stderr}"
         assert "11.4.209" in r.stderr, "exit code alone is not enough — FR-005 requires naming the duplicate"

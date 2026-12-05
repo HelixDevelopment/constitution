@@ -11,13 +11,17 @@
 # constitution/scripts/anchors/tests/test_generate_minors.py
 # Regression tests for deferred Minor findings N-1, N-2, N-5 (hermetic temp dirs;
 # run from the parent repo root like test_generate_us3.py).
-import subprocess, tempfile, os, yaml
-from _paths import SRC, CANON  # noqa: E402
+import os
+import subprocess
+import tempfile
+
+import yaml
+from _paths import SRC  # noqa: E402, RUF100
 
 GEN = os.path.join(os.path.dirname(__file__), "..", "constitution_generate.py")
 
 def _run(args):
-    return subprocess.run(["python3", GEN] + args, capture_output=True, text=True)
+    return subprocess.run(["python3", GEN] + args, capture_output=True, text=True, check=False)
 
 def _args(tmp):
     return ["--source", SRC, "--groups-dir", os.path.join(tmp, "groups"),
@@ -47,7 +51,7 @@ def test_n1_check_ignores_siblings_of_live_groups():
     with tempfile.TemporaryDirectory() as tmp:
         _gen(tmp)
         g = os.path.join(tmp, "groups")
-        live = sorted(f[:-3] for f in os.listdir(g) if f.endswith(".md"))[0]
+        live = min(f[:-3] for f in os.listdir(g) if f.endswith(".md"))
         with open(os.path.join(g, live + ".pdf"), "w") as f:
             f.write("x")
         r = _run(["check"] + _args(tmp))
