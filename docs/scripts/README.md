@@ -41,7 +41,7 @@ state.
 **Revision:** 10
 **Last modified:** 2026-12-05T06:00:00Z
 | Agent-stack posture (§11.4.252, CON-656) | 5 |
-| **Total guides indexed** | **404** |
+| **Total guides indexed** | **416** |
 
 Every guide under `docs/scripts/` is listed below; the audit script
 `scripts/testing/doc_reachability_report.py` is what verifies that no guide here is an orphan (§11.4.212).
@@ -1091,3 +1091,15 @@ and the divergence is reported as a finding rather than documented as normal.
 | [cm_jev_bootstrap_idempotent_mutation_test](cm_jev_bootstrap_idempotent_mutation_test.md) | Proves the hook wiring, digest-verified idempotence, the nested-start recursion guard (by invocation count) and that a no-op bootstrap is refused. |
 | [cm_jev_token_reduction_mutation_test](cm_jev_token_reduction_mutation_test.md) | An inflated AFTER (a x1.2 copy of BEFORE) must fail, and two empty captures must never read as agreement. |
 | [cm_jev_wiring_mutation_test](cm_jev_wiring_mutation_test.md) | A removed kimi hook block must fail naming kimi, and a decision endpoint inside a chat-model config must fail under clause 5. |
+| [cm_killpg_pgid_guard_mutation_test](cm_killpg_pgid_guard_mutation_test.md) | The BOB-126 unguarded process-group shape must FAIL across every language class, while the legitimate single-process kill -9 $pid must never be flagged. |
+| [cm_label_sync_adapters_mutation_test](cm_label_sync_adapters_mutation_test.md) | Eleven mutations; a TESTED adapter row with no evidence and an UNCONFIRMED row without its fallback are both capability bluffs. |
+| [cm_label_sync_core_mutation_test](cm_label_sync_core_mutation_test.md) | Eight mutations plus two CANNOT-DETERMINE cases where an absent go or grep must yield exit 2, never a passing 0. |
+| [cm_label_sync_hooks_mutation_test](cm_label_sync_hooks_mutation_test.md) | Fifteen mutations covering fail-soft hooks, a dry-run default, and the review-2 finding where an absent toolchain produced a passing 0. |
+| [cm_label_sync_mcp_mutation_test](cm_label_sync_mcp_mutation_test.md) | Eleven mutations; a MUTATING tool in autoApprove is paired with the tool still having to exist, so neither can be fixed by removing the capability. |
+| [cm_label_sync_render_mutation_test](cm_label_sync_render_mutation_test.md) | Ten mutations plus one environment case; $BASH_COMMAND must never reach the helper as an argument, argv0 or pipe. |
+| [cm_ledger_row_typed_from_closed_vocabulary_mutation_test](cm_ledger_row_typed_from_closed_vocabulary_mutation_test.md) | Thirteen sub-cases built around the carrier problem: a NOTES-column word must neither rescue a mistyped row nor condemn a correct one. |
+| [cm_llmctl_submodule_nonrecursive_mutation_test](cm_llmctl_submodule_nonrecursive_mutation_test.md) | The RECORDED pin governs, not the checkout, and re-entry through the containers pin is caught; unresolvable pins are BLIND. |
+| [cm_machine_evidence_at_every_gate_mutation_test](cm_machine_evidence_at_every_gate_mutation_test.md) | Twelve sub-cases; T1 declares all four §11.4.108 layers at once, T8 catches a file tampered after its sha256 was recorded. |
+| [cm_mechanism_observed_refusing_mutation_test](cm_mechanism_observed_refusing_mutation_test.md) | A dangling first-refusal reference must be refused: present-but-unresolvable is the case the absent/good pair misses. |
+| [cm_mutation_score_on_diff_mutation_test](cm_mutation_score_on_diff_mutation_test.md) | Two operator flips: the threshold comparison, and the blind-kill control needle that keeps "killed nothing" distinct from "could detect nothing". |
+| [cm_no_narrative_only_pass_mutation_test](cm_no_narrative_only_pass_mutation_test.md) | Seven sub-cases whose T6 pins the word boundary, so PASSWORD in a security report is never read as a PASS claim. |

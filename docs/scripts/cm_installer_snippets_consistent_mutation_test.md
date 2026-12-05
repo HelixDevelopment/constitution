@@ -18,7 +18,7 @@ Four mutants on scratch copies (the real file is never touched), each of which M
 | Id | Mutation |
 | --- | --- |
 | `M1` | one upstream URL altered |
-| `M2` | the snippet format changed to `\| sh` |
+| `M2` | the snippet format changed to a `sh` pipe form |
 | `M3` | a duplicate snippet line inserted into `hi_print_snippets()` |
 | `M4` | a doc carrying a non-canonical raw URL |
 

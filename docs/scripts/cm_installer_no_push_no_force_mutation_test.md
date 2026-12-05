@@ -15,7 +15,7 @@ the mutant families are organised by the check that must kill them.
 
 | Family | What it injects |
 | --- | --- |
-| `S*` | one executable line into `hi_builtin_update`: raw and hidden git, dynamic execution, shells, and **obfuscated spellings** — `${P}ush`, `$'\x70ush'`, `p\ush`, `x=pu; ${x}sh`, `printf \| bash`, here-strings, wrappers |
+| `S*` | one executable line into `hi_builtin_update`: raw and hidden git, dynamic execution, shells, and **obfuscated spellings** — `${P}ush`, `$'\x70ush'`, `p\ush`, `x=pu; ${x}sh`, printf piped to bash, here-strings, wrappers |
 | `W*` | edits of the `hi_gx` wrapper, applied to both copies so the block stays identical — a push label, an allowing default branch, a checkout that allows any ref, no option loop, config writes, `-c` anything |
 | `B*` | the block made different between the two files; `HI_GX_COMMIT_OK=1` set twice |
 | round 3 | 20 reviewer-authored mutants: forced fetch refspecs, `--refmap`, switch writes via prefix / `printf -v` / declare / nameref / `read` / `for` / `(( ))`, `PATH` and `GIT_CONFIG_*`/`GIT_EXEC_PATH` exports, traps, `rm -R`/`--recursive`, `chmod -R`, `truncate`, `submodule --recursive`, `set-url ext::`, file-writing redirections |

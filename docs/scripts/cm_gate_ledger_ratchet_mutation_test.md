@@ -21,7 +21,7 @@ it drives five primary sub-cases plus a seven-case rotation block:
 | `T3` | register a deferral for that same new gate (still no implementation) | PASS restored — the gate moves from UNIMPLEMENTED to DEFERRED |
 | `T4` | delete **every** occurrence of a real, previously-named gate without a removal citation | FAIL |
 | `T5` | add that removal citation | PASS restored |
-| `T7`–`T12` | `\| Status summary \|` cell rotation into the archive it declares, added 2026-10-27 | see below |
+| `T7`–`T12` | the `Status summary` cell rotated into the archive it declares, added 2026-10-27 | see below |
 
 The `T7`–`T12` block is fixture-based, so it is independent of the live cell: `T7` a verbatim
 rotation must stay ledger-neutral, with `T7m` a fix-reverted mutant proving the result depends on
