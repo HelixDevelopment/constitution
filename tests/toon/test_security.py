@@ -92,7 +92,7 @@ for mode, _char in DELIMITERS:
                 T.from_toon(text) == {"v": value},
                 f"got {T.from_toon(text)!r}",
             )
-        except Exception as exc:
+        except Exception as exc:  # noqa: BLE001 -- any exception is an honest FAIL via h.crash(), never swallowed
             h.crash(f"escape:value:{mode}:{value[:18]!r}", exc)
         # key position
         try:
@@ -102,7 +102,7 @@ for mode, _char in DELIMITERS:
                 T.from_toon(text) == {value: 1},
                 f"got {T.from_toon(text)!r}",
             )
-        except Exception as exc:
+        except Exception as exc:  # noqa: BLE001 -- any exception is an honest FAIL via h.crash(), never swallowed
             h.crash(f"escape:key:{mode}:{value[:18]!r}", exc)
         # row cell position (the widest surface: an unescaped delimiter adds a column)
         try:
@@ -113,7 +113,7 @@ for mode, _char in DELIMITERS:
                 T.from_toon(text) == rows,
                 f"got {T.from_toon(text)!r}",
             )
-        except Exception as exc:
+        except Exception as exc:  # noqa: BLE001 -- any exception is an honest FAIL via h.crash(), never swallowed
             h.crash(f"escape:cell:{mode}:{value[:18]!r}", exc)
 
 # --------------------------------------------------------------------------------------------------

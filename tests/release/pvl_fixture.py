@@ -99,14 +99,15 @@ def _selftest(work):
     esc = os.path.realpath(os.path.join(r, "tests/esc.sh"))
     checks.append(not esc.startswith(r + os.sep))
     checks.append(os.path.realpath(os.path.join(r, "tests/rootlink")) == r)
-    reg = open(os.path.join(r, "config/verification_targets.tsv"), encoding="utf-8").read()
+    with open(os.path.join(r, "config/verification_targets.tsv"), encoding="utf-8") as _fh:
+        reg = _fh.read()
     checks.append(all("{}\t{}\n".format(*t) in reg for t in TARGETS))
     ln = line()
     pos = [ln.find(f" -- {k}: ") for k in ORDER]
     checks.append(all(p > 0 for p in pos) and pos == sorted(pos))
     checks.append(line(note="x").endswith(" -- note: x"))
     wrong = checks.count(False)
-    print("FIXTURE-SELFTEST checks=%d wrong=%d" % (len(checks), wrong))
+    print(f"FIXTURE-SELFTEST checks={len(checks):d} wrong={wrong:d}")
     return 0 if wrong == 0 else 1
 
 

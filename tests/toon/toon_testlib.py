@@ -84,7 +84,7 @@ def encoder_available() -> bool:
     """
     try:
         import toon_format  # noqa: F401,PLC0415 - presence probe only
-    except Exception:
+    except Exception:  # noqa: BLE001 -- ANY failure to import (including a broken install) means unavailable
         return False
     return True
 
@@ -159,7 +159,7 @@ class Harness:
         except caught as exc:  # type: ignore[misc]
             return self.check(label, getattr(exc, "code", None) == code,
                               f"raised code {getattr(exc, 'code', None)!r}, want {code!r}")
-        except Exception as exc:  # wrong exception type is a failure, not a pass
+        except Exception as exc:  # noqa: BLE001 -- wrong exception type is recorded as a FAIL, never swallowed
             return self.check(label, False, f"raised {type(exc).__name__}: {exc}")
         return self.check(label, False, "no exception raised")
 

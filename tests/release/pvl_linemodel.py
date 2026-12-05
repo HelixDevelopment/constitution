@@ -165,7 +165,7 @@ def main(argv):
         why = (problems[:1] or [grammar or ""])[0]
         if accepted and not (want == 1 and old == 1):
             mism += 1
-            print("LM-FAIL %s: accepted, but the readers show %d line(s) (older reading %d)" % (cid, want, old))
+            print(f"LM-FAIL {cid}: accepted, but the readers show {want:d} line(s) (older reading {old:d})")
         elif not accepted and cid in ACCEPT_PINNED:
             mism += 1
             print(f"LM-FAIL {cid}: refused, but it is pinned as accepted: {why[:80]}")
@@ -174,7 +174,7 @@ def main(argv):
     exe = None if "--no-pandoc" in argv else shutil.which("pandoc")
     pmode, pm = "SKIP", 0
     if exe is None:
-        print("PANDOC: SKIP %s" % ("--no-pandoc" if "--no-pandoc" in argv else "pandoc not on PATH"))
+        print(f'PANDOC: SKIP {"--no-pandoc" if "--no-pandoc" in argv else "pandoc not on PATH"}')
     else:
         ver = subprocess.run([exe, "--version"], capture_output=True, text=True, check=False).stdout.split("\n")[0]
         mv = re.match(r"pandoc(?:\.exe)? ([0-9]+)", ver)
@@ -197,7 +197,7 @@ def main(argv):
                     print(f"PANDOC-PASS {cid}")
                 else:
                     pm += 1
-                    print("PANDOC-FAIL %s: pandoc %d, table %d" % (cid, got, want))
+                    print(f"PANDOC-FAIL {cid}: pandoc {got:d}, table {want:d}")
     # markdown-it-py (CommonMark preset): a second reader that splits on CR LF, CR and LF (tests/release/pvl_refreader.py)
     import os
     sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -221,9 +221,8 @@ def main(argv):
                 print(f"MDIT-PASS {cid}")
             else:
                 mm += 1
-                print("MDIT-FAIL %s: markdown-it %d, table %d" % (cid, got, want))
-    print("LINEMODEL cases=%d mismatches=%d pandoc=%s pandoc_mismatches=%d mdit=%s mdit_mismatches=%d" % (
-        len(CASES), mism, pmode, pm, mmode, mm))
+                print(f"MDIT-FAIL {cid}: markdown-it {got:d}, table {want:d}")
+    print(f"LINEMODEL cases={len(CASES):d} mismatches={mism:d} pandoc={pmode} pandoc_mismatches={pm:d} mdit={mmode} mdit_mismatches={mm:d}")
     return 0 if mism == 0 and pm == 0 and mm == 0 else 1
 
 

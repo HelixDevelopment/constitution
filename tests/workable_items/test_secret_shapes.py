@@ -73,7 +73,7 @@ def main(argv):
             failed += 1
             print(f"FAIL shape {label}{why}")
             if failfast:
-                print("RESULT: pass=%d fail=%d rows=%d (stopped at the first failure)" % (passed, failed, len(fx.FIXTURES)))
+                print(f"RESULT: pass={passed:d} fail={failed:d} rows={len(fx.FIXTURES):d} (stopped at the first failure)")
                 return 1
 
     reached = {r for rs in fx.EXPECT_RULES.values() for r in rs}
@@ -92,7 +92,7 @@ def main(argv):
             print(f"FAIL rule reached {name}: no hit row reports it")
             if failfast:
                 break
-    print("RESULT: pass=%d fail=%d rows=%d" % (passed, failed, len(fx.FIXTURES)))
+    print(f"RESULT: pass={passed:d} fail={failed:d} rows={len(fx.FIXTURES):d}")
     return 1 if failed else 0
 
 

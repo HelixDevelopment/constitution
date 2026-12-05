@@ -30,5 +30,6 @@ class S(socketserver.ThreadingMixIn, http.server.HTTPServer):
     daemon_threads = True
 
 srv = S(("127.0.0.1", 0), H)
-open(portfile, "w").write(str(srv.server_address[1]))
+with open(portfile, "w") as _fh:
+    _fh.write(str(srv.server_address[1]))
 srv.serve_forever()

@@ -28,7 +28,8 @@ class H(http.server.BaseHTTPRequestHandler):
         body = self.rfile.read(n).decode() if n else ""
         auth = self.headers.get("Authorization") or self.headers.get("PRIVATE-TOKEN") or ""
         xc = self.headers.get("X-Curlrc") or ""
-        raw = open(SCEN, "rb").read()
+        with open(SCEN, "rb") as _fh:
+            raw = _fh.read()
         sc = json.loads(raw)
         key = self.command + " " + self.path
         resp = sc.get(key, [404, {"message": "Not Found"}])

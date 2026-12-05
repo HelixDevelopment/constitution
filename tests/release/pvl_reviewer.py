@@ -78,7 +78,9 @@ def probes(repo, work, write):
                        text=True, check=False)
     head = json.loads(p.stdout.splitlines()[0])
     dos_worst = max(v[0] for v in head["dos"].values())
-    for x in json.load(open(os.path.join(work, "r3.json"), encoding="utf-8")):
+    with open(os.path.join(work, "r3.json"), encoding="utf-8") as _fh:
+        _r3 = json.load(_fh)
+    for x in _r3:
         got[("r3", x["field"], repr(x["value"]))] = (x["expect"], x["got"], x["reason"] or "")
     p = subprocess.run(py + [os.path.join(RD, "probe_r3b.py.txt"), repo], capture_output=True, text=True, check=False)
     m3b = re.search(r"^separator-class cases (\d+) accepted (\d+)$", p.stdout, re.MULTILINE)
@@ -113,15 +115,15 @@ def probes(repo, work, write):
             stale += 1
             print("REV-STALE {} {} {}: not a case of the probe".format(*key))
     print("REV-R3B {} {}".format("PASS" if r3b_ok else "FAIL", m3b.group(0) if m3b else "no summary"))
-    print("REVIEWER probes cases=%d kept=%d narrowed=%d unexplained=%d stale=%d reversed=%d dos_worst=%.3f" % (
-        len(got), kept, narrowed, unexpl, stale, rev, dos_worst))
+    print(f"REVIEWER probes cases={len(got):d} kept={kept:d} narrowed={narrowed:d} unexplained={unexpl:d} stale={stale:d} reversed={rev:d} dos_worst={dos_worst:.3f}")
     return 0 if unexpl == stale == rev == 0 and r3b_ok and dos_worst < 1.0 else 1
 
 
 def mutant_tables():
     out = []
     for name in ("mutants_r2.py.txt", "mutants_r3.py.txt", "mutants_r4.py.txt"):
-        tree = ast.parse(open(os.path.join(RD, name), encoding="utf-8").read())
+        with open(os.path.join(RD, name), encoding="utf-8") as _fh:
+            tree = ast.parse(_fh.read())
         env = {}
         for node in tree.body:
             if isinstance(node, ast.Assign) and isinstance(node.targets[0], ast.Name):
@@ -171,11 +173,12 @@ def probes_r7(repo, work):
         os.makedirs(wd, exist_ok=True)
         src = os.path.join(RD, f"probe_{probe}_r7.py.txt")
         if probe == "shapes":  # round 9: the probe's own good line holds '|', outside THE LINE ALPHABET
-            text = open(src, encoding="utf-8").read()
+            with open(src, encoding="utf-8") as _fh:
+                text = _fh.read()
             old, new = 'GN = G + " -- note a|b"', 'GN = G + " -- note a b"'
             if text.count(old) != 1:
                 bad += 1
-                print("REV-R7-FAIL probe_shapes: the adapted precondition occurs %d times, not once" % text.count(old))
+                print(f"REV-R7-FAIL probe_shapes: the adapted precondition occurs {text.count(old):d} times, not once")
                 continue
             src = os.path.join(wd, "probe_shapes_r7_r9.py")
             with open(src, "w", encoding="utf-8") as fh:
@@ -184,7 +187,7 @@ def probes_r7(repo, work):
         p = subprocess.run(py + [src, repo, wd], capture_output=True, text=True, env=env, timeout=600, check=False)
         if p.returncode != 0:
             bad += 1
-            print("REV-R7-FAIL probe_%s rc=%d %s" % (probe, p.returncode, (p.stderr or p.stdout)[-200:]))
+            print(f"REV-R7-FAIL probe_{probe} rc={p.returncode:d} {(p.stderr or p.stdout)[-200:]}")
             continue
         for ln in p.stdout.splitlines():
             if probe == "bang":
@@ -222,8 +225,7 @@ def probes_r7(repo, work):
     for k in stale:
         print("REV-R7-STALE {} {} {}: listed but not seen".format(*k))
     ok = bad == 0 and unlisted == 0 and not stale and rows > 0
-    print("REVIEWER probes_r7 rows=%d refused=%d listed=%d unlisted=%d stale=%d %s" % (
-        rows, refused, len(seen) - unlisted, unlisted, len(stale), "PASS" if ok else "FAIL"))
+    print(f'REVIEWER probes_r7 rows={rows:d} refused={refused:d} listed={len(seen) - unlisted:d} unlisted={unlisted:d} stale={len(stale):d} {"PASS" if ok else "FAIL"}')
     return 0 if ok else 1
 
 
@@ -247,8 +249,7 @@ def probes_r6(repo, work):
     for ln in hacc:
         print(f"REV-HIDE-ACCEPTED {ln}")
     ok = p.returncode == 0 and q.returncode == 0 and rows and len(hide) == 4 and not danger and not hacc
-    print("REVIEWER probes_r6 rc=%d,%d bodies=%d danger=%d hide=%d hide_accepted=%d %s" % (
-        p.returncode, q.returncode, len(rows), len(danger), len(hide), len(hacc), "PASS" if ok else "FAIL"))
+    print(f'REVIEWER probes_r6 rc={p.returncode:d},{q.returncode:d} bodies={len(rows):d} danger={len(danger):d} hide={len(hide):d} hide_accepted={len(hacc):d} {"PASS" if ok else "FAIL"}')
     return 0 if ok else 1
 
 
@@ -258,14 +259,20 @@ def mutants(repo):
     for mid, rel, old, new in mutant_tables():
         total += 1
         path = os.path.join(repo, rel)
-        src = open(path, encoding="utf-8").read() if os.path.isfile(path) else ""
+        if os.path.isfile(path):
+            with open(path, encoding="utf-8") as _fh:
+                src = _fh.read()
+        else:
+            src = ""
         n = src.count(old)
         if n == 1 and not rel.startswith(OWN_PREFIXES):
             # a release-tooling mutant: the map names the suite that runs it, and that suite must name the id
             app += 1
             suite = cover.get(mid, "")
+            with open(os.path.join(repo, suite[12:]), encoding="utf-8") as _fh:
+                _suite_text = _fh.read()
             ok = suite.startswith("OTHER-SUITE ") and os.path.isfile(os.path.join(repo, suite[12:])) and re.search(
-                rf"\b{re.escape(mid)}\b", open(os.path.join(repo, suite[12:]), encoding="utf-8").read())
+                rf"\b{re.escape(mid)}\b", _suite_text)
             if ok:
                 print(f"REV-MUT {mid} APPLIES {rel} run-by {suite[12:]}")
             else:
@@ -281,11 +288,11 @@ def mutants(repo):
         else:
             na += 1
             if mid in cover:
-                print("REV-MUT %s NOT-APPLICABLE %s (old text occurs %d times) covered-by %s" % (mid, rel, n, cover[mid]))
+                print(f"REV-MUT {mid} NOT-APPLICABLE {rel} (old text occurs {n:d} times) covered-by {cover[mid]}")
             else:
                 fail += 1
                 print(f"REV-MUT-FAIL {mid} NOT-APPLICABLE {rel} with no covering cases in mutants_map.tsv")
-    print("REVIEWER mutants total=%d applies=%d not_applicable=%d fail=%d" % (total, app, na, fail))
+    print(f"REVIEWER mutants total={total:d} applies={app:d} not_applicable={na:d} fail={fail:d}")
     return 0 if fail == 0 else 1
 
 

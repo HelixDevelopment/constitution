@@ -95,7 +95,7 @@ def main(argv):
     views = m.secret_views(deep + "=" + val)
     check("C5 fixpoint view decodes 8 percent layers", any(v.startswith(pw + "=") for v in views))
     check("C5 view count within SECRET_MAX_VIEWS", len(views) <= m.SECRET_MAX_VIEWS + 1,
-          "views=%d cap=%d" % (len(views), m.SECRET_MAX_VIEWS))
+          f"views={len(views):d} cap={m.SECRET_MAX_VIEWS:d}")
     check("C5 fixpoint step bound is set", isinstance(m.SECRET_FIXPOINT_STEPS, int) and m.SECRET_FIXPOINT_STEPS >= 8)
 
     # C6 the multilingual lexicon, as the front end sees each word
@@ -129,7 +129,7 @@ def main(argv):
         'Zq7Zq7\u03bf9{keykey]\\u00&#\ufe0ftoken:\t&quot;"&quot;api_r\\"key&quot;\u1d18\\"',
     ]
     for i, w in enumerate(witnesses, 1):
-        check("C9 closure witness %d is reported" % i, list(m.secret_hits(w)))
+        check(f"C9 closure witness {i:d} is reported", list(m.secret_hits(w)))
 
     # C10 (round 11, review r10 item 2): the lint's own named rule must report these shapes; the shared
     # primitive (secret_canon.py) would report them too, as a canonical-* fallback, so a weakened named
@@ -160,7 +160,7 @@ def main(argv):
     passed = sum(1 for _, ok, _ in res if ok)
     for name, ok, why in res:
         print((f"PASS {name}") if ok else ("FAIL {}: {}".format(name, why or "contract broken")))
-    print("RESULT: pass=%d fail=%d" % (passed, len(res) - passed))
+    print(f"RESULT: pass={passed:d} fail={len(res) - passed:d}")
     return 0 if passed == len(res) else 1
 
 
