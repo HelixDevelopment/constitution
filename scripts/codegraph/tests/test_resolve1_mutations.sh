@@ -7,9 +7,14 @@
 #              the tooling and require that the NAMED test(s) in test_resolve1.sh turn RED
 #              (exit 1 + each named RESULT line FAIL). The unmutated tooling (golden-false)
 #              must stay GREEN (exit 0).
-#                M1 memo bypass         => R1 + R4      M4 no initialize() reset => R3
+#                M1 memo bypass         => R1 + R4      M4 (WITHDRAWN — see test_resolve1_mutate.py)
 #                M2 not frozen          => R1           M5 vue subset uncached   => R5
-#                M3 no clearCaches reset=> R2
+#                M3 no clearCaches reset=> R2 + R3      M6 in-loop .vue re-probe => R5
+#                M7 plan() drops the conditional initialize() reset => R3i
+#              GOLD runs R1,R2,R3,R3o,R3i,R4,R5: the two oracle-side cases (R3o = the order-aware
+#              predicate, R3i = the insertion plan() actually emits) are part of the golden-false run so
+#              an unmutated patch is proved GREEN on them too (§11.4.201(1) — a case that fails on
+#              everything is as useless as one that passes on everything).
 # Usage        bash test_resolve1_mutations.sh                 (golden-false + all mutants)
 #              ONLY=M1,M5 bash test_resolve1_mutations.sh      (ONLY=GOLD for golden-false)
 # Inputs       STOCK (default: globally installed codegraph-linux-x64), TMPDIR
@@ -45,7 +50,7 @@ run_tests() {
 
 if t_want GOLD; then
     make_copy "$W/copy_GOLD"
-    rc="$(run_tests "$W/copy_GOLD" GOLD R1,R2,R3,R4,R5)"
+    rc="$(run_tests "$W/copy_GOLD" GOLD R1,R2,R3,R3o,R3i,R4,R5)"
     [ "$rc" = "0" ]
     t_check GOLD "unmutated tooling stays GREEN (golden-false)" $? "exit=$rc $(grep -E '^SUMMARY' "$W/GOLD.log")"
 fi

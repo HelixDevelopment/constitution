@@ -13,15 +13,19 @@ import sys
 
 # id: (find, replace, expected-RED test cases in test_resolve1.sh)
 #
-# M4 ("initialize() no longer drops the memo before detectFrameworks()") was WITHDRAWN on 2026-12-05, not
-# excused: on the installed upstream (codegraph 1.6.4) initialize() calls clearCaches() — which drops the memo —
-# two lines before detectFrameworks(), so resolve1.plan() no longer inserts that reset at all (it is inserted only
-# for an upstream that detects BEFORE it clears, e.g. 1.6.0). A mutant of a line that is not in the built runner
-# can only survive, and a surviving mutant was being counted as a failure (`SUMMARY cases=6 failed=1`), which was
-# the honest signal for a real defect: while BOTH resets existed they were independently sufficient, so nothing a
-# single edit could do would turn R3 red. M3 is now R3's killing mutant, and that is only true because the
-# redundant guard is gone — measured: with both resets present M3 left R3 PASSING (the withdrawn mutant's
-# equivalence was real, but it proved the oracle was blind, not that the code was right).
+# M4 ("initialize() no longer drops the memo before detectFrameworks()") was WITHDRAWN, not excused. CON-667
+# measured why it can never be anything but a survivor, rather than resting on the argument that produced the first
+# withdrawal:
+#   * the installed stock 1.6.4 `initialize()` calls `this.clearCaches()` (lib/dist/resolution/index.js:416) BEFORE
+#     detectFrameworks() (:419), so `init_reset_needed(stock)` is False and plan() does not insert the entry reset at
+#     all — measured on the real package, and the built patched runner contains the reset line 0 times;
+#   * R3's own driver already IS the scenario the CON-661 report proposed (arm the memo, insert a .vue row AFTER
+#     indexing, then re-initialize), and it is satisfied by the clearCaches() reset that initialize() reaches first —
+#     so the entry reset has no observable effect to remove. A "surviving" M4 said nothing about R3's eyesight.
+# The anchor is now defended where it actually exists: M3 kills R2+R3 through the SINGLE load-bearing reset (it only
+# became the sole reset once the dead entry reset stopped being emitted), R3o pins the order-aware predicate, and M7
+# pins the INSERTION that R3o could not see. Nothing was weakened to make a mutant pass: the mutant that could not
+# name an effect was retired, and the two real effects it was standing in for are killed by M3 and M7.
 MUTANTS = {
     # M1 memo bypass: the memo is never trusted -> stock behaviour (a query per call)
     "M1": ("if (this.helixAllFilesMemo == null) {", "if (true) {", "R1,R4"),
@@ -40,6 +44,15 @@ MUTANTS = {
     "M6": ("    for (const file of helixVueFiles(context.getAllFiles())) { // helix-resolve1",
            "    for (const file of helixVueFiles(context.getAllFiles())) { // helix-resolve1 mutant-M6\n"
            "        if (!file.endsWith('.vue'))\n            continue;", "R5"),
+    # M7 (CON-667/D7) plan() stops ACTING on the order-aware predicate: init_reset_needed() still answers
+    # correctly, but the insertion is deleted, so the 1.6.0 guarantee evaporates silently. R3o (the
+    # predicate's golden pair) stays GREEN under M7 — that was the hole: nothing observed the INSERTION.
+    # R3i drives the real plan() and asserts the emitted text, so it turns RED here and stays GREEN
+    # unmutated (both directions, §11.4.201(1)).
+    "M7": ("    need_init = init_reset_needed(text)\n"
+           "    if need_init:\n"
+           "        p.replace_once(view, RES, INIT_ANCHOR, INIT_NEW, \"initialize() detectFrameworks entry\")\n",
+           "    need_init = init_reset_needed(text)\n", "R3i"),
 }
 
 

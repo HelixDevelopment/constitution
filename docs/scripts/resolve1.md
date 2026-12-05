@@ -1,7 +1,7 @@
 # resolve1 (runner patch) — guide
 
-**Revision:** 13
-**Last modified:** 2026-12-05T02:18:34Z
+**Revision:** 14
+**Last modified:** 2026-12-05T08:12:55Z
 
 Source: `constitution/scripts/codegraph/runner_patches/resolve1.py` (116 lines). A **module driven by
 `fk_index_patch.py`**, not a command. Citations are `resolve1.py:<line>` unless another file is named. Machinery guide:
@@ -59,16 +59,27 @@ python3 scripts/codegraph/fk_index_patch.py --patches resolve1 --dst <scratch di
 
 1. Refuse `resolve1: source is ALREADY patched — --src must be the pristine package` if `helixAllFilesMemo` occurs in
    `resolution/index.js` or `helixVueSubsetCache` in `vue.js` (lines 103-105).
-2. Five `replace_once` edits (lines 107-111): `getAllFiles` (memoized and frozen), `clearCaches` reset, `initialize()`
-   entry reset, the vue helper `helixVueFiles`, and the vue loop `for (const file of helixVueFiles(context.getAllFiles()))`
-   (which drops the per-file `endsWith('.vue')` test because the subset is already filtered).
+2. `replace_once` edits (lines 107-111): `getAllFiles` (memoized and frozen), `clearCaches` reset, the vue helper
+   `helixVueFiles`, and the vue loop `for (const file of helixVueFiles(context.getAllFiles()))` (which drops the
+   per-file `endsWith('.vue')` test because the subset is already filtered). The FIFTH edit — a memo reset at
+   `initialize()` entry — is CONDITIONAL: `plan()` reads initialize()'s actual order and inserts it only when
+   `detectFrameworks()` is reached before a `clearCaches()` call, recording the case in
+   `detail["initialize_reset"]`. On the installed 1.6.4 that condition is false (initialize() calls `clearCaches()`
+   at `resolution/index.js:416`, before `detectFrameworks()` at `:419`), so the built runner carries FOUR anchors and
+   no entry reset; a 1.6.0-shaped upstream gets all five (CON-667).
 3. Any anchor that does not occur exactly once raises Refuse (`common.py`), exit 2, no runner.
 There is no NOT_NEEDED path in this patch (no such branch in the source).
 
 ## What the test proves (`tests/test_resolve1.sh`, header lines 3-20)
 
 R1 `getAllFiles()` returns one frozen array per generation equal to the query result; R2 `clearCaches()` invalidates it;
-R3 `initialize()` invalidates it before `detectFrameworks()`; R4 real `getAllFilePaths()` queries during a full index do
+R3 re-initializing AFTER a new `.vue` row is indexed makes `detectFrameworks()` see it (the memo cannot survive
+`initialize()`; on 1.6.4 the reset arrives via `initialize() -> clearCaches()`); R3o the order-aware predicate
+`init_reset_needed()` — true for a detect-before-clear upstream, false for the installed clear-before-detect one, and a
+`Refuse` (never a guess) on an unreadable `initialize()`; R3i the INSERTION the predicate gates — the real `plan()`,
+run on a synthetic upstream of each shape, must EMIT the reset inside `initialize()` and BEFORE `detectFrameworks()` for
+the 1.6.0 shape, emit none for the installed 1.6.4 shape, and refuse an unreadable one (CON-667: R3o alone left the
+insertion unobserved, so deleting it from `plan()` kept every case green); R4 real `getAllFilePaths()` queries during a full index do
 not grow with the number of references (bounded by `R4_MAX`, default 12); R5 the `.vue` subset is derived once per
 file-list identity (the probe's reference is `language: 'javascript'`: from CodeGraph 1.6.2 the vue resolver returns null
 for any language outside `VUE_SCRIPT_LANGUAGES` before it scans, so the earlier `cpp` probe never reached the code under
@@ -96,6 +107,17 @@ the patch (table in `test_resolve1_mutate.py`) and requires the named tests to t
 [resolve2](resolve2.md) (reads the same `resolution/index.js`), [mcpro1](mcpro1.md), [codegraph_safe](codegraph_safe.md).
 
 ## Last verified
+
+2026-12-05 (CON-667): the initialize() anchor is now OBSERVED rather than assumed. Measured, not argued: the installed
+stock 1.6.4 `initialize()` calls `clearCaches()` at `resolution/index.js:416` before `detectFrameworks()` at `:419`, so
+`init_reset_needed(stock)` is False and the built patched runner contains the entry-reset line **0 times** — the
+withdrawn M4 could never have applied to it, and R3's own driver (arm the memo, insert a `.vue` row after indexing,
+re-initialize) is satisfied by the `clearCaches()` reset that `initialize()` reaches first. New case **R3i** drives the
+real `plan()` against both upstream shapes and asserts the EMITTED text (the insertion R3o's predicate-only check could
+not see); new mutant **M7** deletes that insertion and is KILLED by R3i while the unmutated patch stays GREEN.
+`tests/test_resolve1_mutations.sh`: `SUMMARY cases=7 failed=0` (golden + M1, M2, M3, M5, M6, M7 — M4 retired: it named
+no effect to remove). `tests/test_resolve1.sh` R1-R5 + R3o + R3i + R5b all PASS (N=1 run each of GOLD and the mutant
+sweep; the golden-false run now covers R3o and R3i too).
 
 2026-12-05: CON-661 fixed the loop back to the documented shape (the per-file `endsWith('.vue')` test was
 reintroduced by the upstream 1.6.4 rework of this patch, so `vue_scan_2nd` measured 1 instead of 0 on every

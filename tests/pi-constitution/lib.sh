@@ -211,6 +211,19 @@ pi_doctor() {
 # says nothing about the audit logic, and partial output must not be asserted on (returns 1 so the caller skips the
 # dependent assertions). The SAME rc well under the bound is a CRASH (OOM killer / external kill) and is a FAIL with
 # the real reason — never a SKIP with a false one (§11.4.201(1)). Any other non-zero rc is a FAIL.
+#
+# CON-667/D13: a non-timeout FAIL used to print only `expected [0] got [1]` and DISCARD what pi said, which is why
+# the cli member's FAIL was recorded UNCONFIRMED. The real pi output (ANSI/OSC stripped, tail only, so a long
+# transcript cannot flood the log) is now part of the FAIL message. Verdict semantics are unchanged: this only makes
+# the next occurrence diagnosable instead of unfalsifiable (§11.4.6 — no cause may be promoted without evidence).
+pi_said() {
+  # pi_said — the last 400 bytes of PI_OUT, control/ANSI stripped, newlines flattened; empty -> a marker.
+  local t
+  t="$(printf '%s' "${PI_OUT:-}" | tr -d '\000' \
+        | sed -e 's/\x1b\[[0-9;]*[a-zA-Z]//g' -e 's/\x1b\][^\x07]*\x07//g' \
+        | tail -c 400 | tr '\n' '|')"
+  printf '%s' "${t:-<no output>}"
+}
 pi_ran() {
   local bound="${PI_BOUND_USED:-30}" el="${PI_ELAPSED_MS:-0}" tol=500
   case "${PI_RC:-}" in
@@ -219,10 +232,10 @@ pi_ran() {
       if [ "$el" -ge $(( bound * 1000 - tol )) ]; then
         skip "$1: pi did not answer within ${bound}s under load (timeout rc $PI_RC after ${el}ms; best-effort LLM leg, not a verdict on the audit logic)"
       else
-        nok "$1 (pi was killed by a signal after only ${el}ms, far below its ${bound}s bound, rc $PI_RC: crash/OOM-kill/external kill, not a timeout)"
+        nok "$1 (pi was killed by a signal after only ${el}ms, far below its ${bound}s bound, rc $PI_RC: crash/OOM-kill/external kill, not a timeout; pi said: $(pi_said))"
       fi
       return 1 ;;
-    *) nok "$1 (expected [0] got [${PI_RC:-unset}])"; return 1 ;;
+    *) nok "$1 (expected [0] got [${PI_RC:-unset}] after ${el}ms; pi said: $(pi_said))"; return 1 ;;
   esac
 }
 

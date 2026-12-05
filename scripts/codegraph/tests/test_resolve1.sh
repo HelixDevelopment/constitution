@@ -7,12 +7,18 @@
 #                R1  ctx.getAllFiles() returns ONE frozen array per cache
 #                    generation, element-wise == SELECT path FROM files ORDER BY path
 #                R2  clearCaches() invalidates it (new rows visible, new array)
-#                R3  initialize() invalidates it BEFORE detectFrameworks()
+#                R3  re-initializing AFTER a new .vue row is indexed makes
+#                    detectFrameworks() see it (the memo cannot survive initialize(); on the
+#                    installed 1.6.4 the reset arrives via initialize()->clearCaches())
 #                R4  real getAllFilePaths() queries during a full index do NOT grow
 #                    with the number of references (stock: ~1 query per PascalCase
 #                    `calls` ref once vue is detected) and stay <= R4_MAX
 #                R3o the initialize() memo reset is inserted ONLY when the upstream reaches
 #                    detectFrameworks() before it clears (golden pair + refusal; §11.4.201(1))
+#                R3i plan() actually EMITS that reset, inside initialize() and BEFORE
+#                    detectFrameworks(), for a detect-before-clear upstream — and emits none for
+#                    the installed clear-before-detect upstream (the insertion, not just the
+#                    predicate, is what a mutant can delete; CON-667/D7)
 #                R5  vue.resolveComponent's .vue subset is derived once per file-list
 #                    identity (probe counts files scanned per resolve call)
 #                R5b a .vue file added after the first resolve, then clearCaches(), is
@@ -89,6 +95,14 @@ if t_want R2; then
     t_check R2 "clearCaches() invalidates the file list" $? "$P"
 fi
 if t_want R3; then
+    # R3 drives the scenario the CON-661 report asked for: the memo is armed, a .vue row is inserted into `files`
+    # AFTER indexing, then initialize() runs — and detectFrameworks() must see the new row. WHAT IT CANNOT DO is
+    # observe an initialize()-ENTRY memo reset, and that is a measured property of the upstream, not a weakness of
+    # the case: on 1.6.4 initialize() calls clearCaches() (resolution/index.js:416) BEFORE detectFrameworks()
+    # (:419), and clearCaches() is itself a memo reset, so the entry reset would be a SECOND, independently
+    # sufficient reset — every single-edit removal of either one leaves R3 PASSING (measured: this is why the
+    # withdrawn M4 could only survive). The insertion is therefore observed by R3i, and the single load-bearing
+    # reset by M3 (which turns R3 and R2 RED).
     [ "$(jq_ vue_before)" = False ] && [ "$(jq_ vue_after_init)" = True ]
     t_check R3 "initialize() re-detects frameworks against the current file set" $? "$P"
 fi
@@ -127,6 +141,97 @@ ok = r.init_reset_needed(pre) is True and r.init_reset_needed(post) is False and
 sys.exit(0 if ok else 1)
 PY
     t_check R3o "initialize() reset is inserted only when the upstream detects before it clears (golden pair + refusal)" $? "pre/post/refuse"
+fi
+if t_want R3i; then
+    # R3i — the INSERTION half of the initialize() anchor (CON-667 / D7). R3o proves only the PREDICATE
+    # init_reset_needed(); nothing proved that plan() acts on it, so the whole 1.6.0 guarantee could be
+    # deleted from plan() with every case still green (a guard never observed failing, §11.4.115(F)). Here
+    # the REAL plan() runs against a synthetic upstream of each shape and the EMITTED text is asserted:
+    # reset present AND positioned before detectFrameworks() inside initialize() for the 1.6.0 shape;
+    # absent for the installed 1.6.4 shape (resolution/index.js:410-421 clears BEFORE it detects, which is
+    # why resolve1 does not emit the reset there at all — its presence would be dead code that hides R3
+    # from every single-edit mutant); and a Refuse (never a guess) when initialize() cannot be read.
+    # The function under test is the real one; only the INPUT is a fixture.
+    python3 - "$CG_DIR" <<'PY'
+import sys
+sys.path.insert(0, sys.argv[1])
+from runner_patches import resolve1 as r
+from runner_patches.common import Refuse
+
+class FakeView:
+    """The plan() view contract (common.FileView) over an in-memory upstream."""
+    def __init__(self, files):
+        self.files = files
+    def read(self, rel):
+        if rel not in self.files:
+            raise Refuse("missing " + rel)
+        return self.files[rel]
+
+VUE = ("'use strict';\n"
+       "function resolveComponent(name, fromFile, context) {\n"
+       "    for (const file of context.getAllFiles()) {\n"
+       "        if (!file.endsWith('.vue'))\n"
+       "            continue;\n"
+       "        const nodes = context.getNodesInFile(file);\n"
+       "        if (nodes) return nodes;\n"
+       "    }\n"
+       "    return null;\n"
+       "}\n")
+HEAD = ("'use strict';\n"
+        "class ReferenceResolver {\n"
+        "    getResolutionContext() {\n"
+        "        return {\n"
+        "            getAllFiles: () => {\n"
+        "                return this.queries.getAllFilePaths();\n"
+        "            },\n"
+        "        };\n"
+        "    }\n"
+        "    clearCaches() {\n"
+        "        this.cachesWarmed = false;\n"
+        "    }\n")
+# 1.6.0 shape: detectFrameworks() is reached BEFORE clearCaches(), so the entry reset is load-bearing.
+PRE = HEAD + ("    initialize(frameworks) {\n"
+              "        this.frameworks = frameworks\n"
+              "            ? (0, frameworks_1.getAllFrameworkResolvers)()\n"
+              "            : (0, frameworks_1.detectFrameworks)(this.context);\n"
+              "        this.clearCaches();\n"
+              "    }\n"
+              "}\n")
+# 1.6.4 shape (the installed stock): clearCaches() first, so the reset would be dead code.
+POST = HEAD + ("    initialize(frameworks) {\n"
+               "        this.workspacePackages = undefined;\n"
+               "        this.clearCaches();\n"
+               "        this.frameworks = frameworks\n"
+               "            ? (0, frameworks_1.getAllFrameworkResolvers)().filter((f) => frameworks.includes(f.name))\n"
+               "            : (0, frameworks_1.detectFrameworks)(this.context);\n"
+               "        this.frameworksByLanguage.clear();\n"
+               "    }\n"
+               "}\n")
+RESET = "        this.helixAllFilesMemo = null; // helix-resolve1: detect() must see the current file set"
+def init_body(text):
+    i = text.find("    initialize(frameworks) {")
+    j = text.find("\n    }\n", i)
+    return text[i:j]
+
+ok = True
+# 1.6.0 shape: the reset must be EMITTED, INSIDE initialize(), and BEFORE detectFrameworks().
+pre = r.plan(FakeView({r.RES: PRE, r.VUE: VUE})).new_text[r.RES]
+pb = init_body(pre)
+ok = ok and pre.count(RESET) == 1 and pb.count(RESET) == 1 \
+    and pb.find(RESET) < pb.find("detectFrameworks")
+# 1.6.4 shape: initialize() must carry NO memo reset of its own (clearCaches() inside it owns the reset;
+# an entry reset there would be dead code that hides R3 from every single-edit mutant).
+post = r.plan(FakeView({r.RES: POST, r.VUE: VUE})).new_text[r.RES]
+ok = ok and post.count(RESET) == 0 and "helixAllFilesMemo" not in init_body(post)
+refused = False
+try:
+    r.plan(FakeView({r.RES: HEAD + "    initialize(frameworks) {\n    }\n}\n", r.VUE: VUE}))
+except Refuse:
+    refused = True
+ok = ok and refused
+sys.exit(0 if ok else 1)
+PY
+    t_check R3i "plan() emits the initialize() reset before detectFrameworks() only when the upstream needs it" $? "pre=present post=absent unreadable=refuse"
 fi
 if t_want R5; then
     probe "$W/fx_vue" probe_vue vue; echo "probe-vue $P"

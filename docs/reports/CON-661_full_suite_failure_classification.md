@@ -1,7 +1,7 @@
 # CON-661 — full-suite failure classification (evidence report)
 
-**Revision:** 4
-**Last modified:** 2026-12-05T04:01:10Z
+**Revision:** 5
+**Last modified:** 2026-12-05T08:12:54Z
 
 **Date:** 2026-12-05
 **Scope:** every unit in `config/full_suite_manifest.tsv` (default tier) re-run on this host, each failure
@@ -110,13 +110,29 @@ CAVEAT, measured after the fix: U23 is green N=3, but the SAME unit has another 
 (`b=0(124=timeout: full COUNT)`), so the unit still fails under load for a reason that is not the behaviour it
 tests. That case is D16's class, not U23's, and I did not invent a new budget for it.
 
-### D7 (not fixed — pre-existing mutation survivor, needs the patch owner)
+### D7 (CLOSED by CON-667 — the anchor is now OBSERVED, not excused)
 `scripts/codegraph/tests/test_resolve1_mutations.sh` **M4 FAIL**: mutant M4 removes the memo reset at
 `initialize()` entry and requires **R3** to turn RED; R3 stays GREEN, so the mutant survives. Verified to
 **pre-date CON-661**: applying M4 to the pre-fix `resolve1.py` (git show 8585e5d3^) and running `ONLY=R3` gives
 `RESULT R3 PASS` — R3 is blind to the initialize() anchor it is supposed to defend (§11.4.115(F): a guard never
 observed failing is unvalidated instrumentation). Fixing it needs a case that re-initializes AFTER new files are
 indexed, which belongs to the patch's owner. M1-M3, M5 and the new M6 are each killed.
+
+**CON-667 resolution (measured, not argued).** Three facts settle it. (1) The scenario the paragraph above asks for
+**already exists**: `test_resolve1_probe.js` arms the memo, inserts a `.vue` row into `files` AFTER indexing and calls
+`r.initialize()`, asserting `vue_before=false -> vue_after_init=true`; it cannot discriminate because (2) the installed
+stock 1.6.4 `initialize()` calls `this.clearCaches()` (`resolution/index.js:416`) BEFORE `detectFrameworks()` (`:419`),
+and `clearCaches()` is itself a memo reset — so `init_reset_needed(stock)` is `False`, `plan()` does not insert an entry
+reset at all, and the BUILT patched runner contains that reset line **0 times** (`M4 anchor occurrences in the BUILT
+patched runner = 0`). An entry reset there is a second, independently sufficient guard: **any** single-edit removal of
+either reset left R3 GREEN. M4 was therefore an EQUIVALENT mutant naming an effect that does not exist to remove — the
+blind spot was real, but it was in the ORACLE (nothing observed the insertion) rather than in R3's coverage of a live
+behaviour. (3) The gap M4 was standing in for is now closed: new case **R3i** runs the real `plan()` on a synthetic
+upstream of each shape and asserts the EMITTED text (reset present, INSIDE `initialize()`, BEFORE `detectFrameworks()`
+for a detect-before-clear upstream; absent for 1.6.4; `Refuse` on an unreadable shape), and new mutant **M7** deletes
+that insertion. Proof both directions: `SUMMARY cases=7 failed=0` — GOLD PASS (unmutated tooling GREEN, R3i PASS) and
+M1, M2, M3, M5, M6, **M7** each KILLED (`RESULT M7 PASS mutant KILLED (named test(s) R3i turn RED)`); M4 stays retired
+because it cannot be killed by anything, and no mutation was weakened to reach this state.
 
 ### D8 (fixed) — a second unit whose SKIP the runner reads as a FAIL
 `scripts/multitrack/test_multitrack_sessions_balance_autoselect.sh:80` emitted
@@ -176,7 +192,7 @@ repository owner, not a side effect of a suite-classification change.
 `scripts/fastcycle/tests/run_all.sh`, `tests/extensions/run_all.sh`,
 `scripts/gates/cm_killpg_pgid_guard_scope_selftest.sh` exceed 10 min each on this host. Not classified.
 
-### D13 (not fixed — cause UNCONFIRMED, needs the pi-constitution suite owner)
+### D13 (cause STILL UNCONFIRMED, but the report's hypothesis is REFUTED and the FAIL is now diagnostic — CON-667)
 `tests/pi-constitution/run_all.sh` still fails after D9, now on the `cli` member:
 `FAIL cli sandbox pi runs (expected [0] got [1])` and the same for the player repo. The unit runs a real
 `pi --print` turn asking for the `pi-constitution-doctor` tool; with the runner's isolated HOME the doctor
@@ -187,6 +203,30 @@ aborted"), which under `pi_ran`'s own rule is a SKIP-with-reason, not a FAIL. `p
 (§11.4.6). What is clear: the leg depends on a provider session plus an installed extension that the runner's
 isolation removes, so it should be a SKIP-with-reason (`artifact_not_yet_built` / `operator_attended`), not a
 FAIL.
+
+**CON-667 findings.** *Refuted as fact:* there is no isolated HOME to remove the extension — `lib.sh:new_sandbox()`
+sets only `GIT_CONFIG_GLOBAL`/`SAFE_RM_ALLOWED_ROOTS`, `run_all.sh` changes no HOME, `~/.pi/agent/extensions/
+pi-constitution.ts` is installed, and a faithful replay of `test_cli.sh` C1 (source `lib.sh`, `new_sandbox`,
+`make_project`, `add_constitution_dir`, then the exact `pi_doctor` call) returned a COMPLETE doctor audit
+(`Status: Healthy`, HEAD, all four mandates) — the tool was invoked. *Established as fact:* on this host the leg is
+dominated by pi's own latency and route trouble — every invocation prints `Task model route issues in the current
+session / fast fallback ... Model is absent from Pi's catalog`; a trivial prompt (`Reply with the single word: ok`)
+exited **rc=0 after 38 271 ms** against the leg's **30 s** bound (so it lands as rc=124 -> SKIP, not FAIL), and the
+doctor prompt had not exited at **60 095 ms**. *Established as fact (the mechanism the FAIL text implies):* `pi`
+returns **rc=1** — exactly `expected [0] got [1]` — when it cannot route a model (`--model
+bogus/nonexistent-model-xyz` -> rc=1 in **13 041 ms**, `Error: Model ... not found`, no tool output). *Still
+UNCONFIRMED:* WHICH of those produced the recorded rc=1 during the CON-661 sweep — `pi_ran` discarded `PI_OUT`, so
+no evidence for that run exists and no cause is promoted (§11.4.6). *Measured today, post-fix:* the member itself no
+longer fails — `bash tests/pi-constitution/test_cli.sh` -> `skip cli sandbox pi runs: pi did not answer within 30s
+under load (timeout rc 124 after 30468ms)` and the same for the player repo, then `cli: PASS 1 FAIL 0`, exit 0. So
+the FAIL is not reproducible at all on this host now; what is reproducible is pi exceeding the leg's own 30 s bound.
+*Durable fix (code, not prose):* `pi_ran`'s
+non-timeout FAIL now carries the real pi output (ANSI/OSC stripped, 400-byte tail) and so does its crash branch, so
+the next occurrence is diagnosable instead of unfalsifiable; the verdict is unchanged (a FAIL stays a FAIL, a
+skipped timeout stays a SKIP). Pinned by new case `test_lib_pi_ran.sh` **P4**, proved RED against the pre-fix
+`lib.sh` (`FAIL P4 ... carries the real pi output (missing [absent-from-catalog] in: FAIL case (expected [0] got
+[1]))`) and GREEN after (`lib_pi_ran: PASS 18 FAIL 0`). The 30 s bound is left as-is: raising it changes suite
+semantics and is the suite owner's call, and the honest rc=124 outcome is already a SKIP-with-reason.
 
 ### D15 (not fixed — reported, needs a design decision)
 `tests/toon/test_*.py` (six files) require the third-party `toon_format` package; it is not installed here, so
@@ -217,16 +257,16 @@ they are excluded here.
 
 ## 2. Classes, counts
 
-| class                                        | units                                                                                                                                                                              |
-|----------------------------------------------|------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| (a) real defect in code under test           | D1, D2 fixed (code); D5 fixed (gate allowlist); D10 fixed (doc headers); open: D7 mutation survivor, D11 orphan docs, D12 stale README badges                                      |
-| (b) missing prerequisite -> SKIP-with-reason | D3 + D8 fixed (4 units, `topology_unsupported` / `hardware_not_present`); D9 fixed (`artifact_not_yet_built`); open: D15 (toon_format)                                             |
-| (c) non-determinism / host noise             | 2 harness artefacts disproven (fc_timer x8, measured); D6 fixed (U23, measured 1 FAIL / 1 PASS on one tree, N=3 PASS after the fix); PDF export non-determinism reported (D4 note) |
-| (d) broken test                              | D2 (missing marker), D3 + D8 (SKIP emission shape), D9 (prerequisite asserted as a failure)                                                                                        |
-| UNCONFIRMED                                  | D13 (pi-constitution `cli`: real cause not reproducible)                                                                                                                           |
-| (c) open — load-sensitive budgets            | D16 (2 units, timing-only failures, budgets are the owners\' call)                                                                                                                 |
-| KNOWN rows (not failures)                    | 2                                                                                                                                                                                  |
-| long-by-design, not finished                 | 5 (D14)                                                                                                                                                                            |
+| class                                        | units                                                                                                                                                                                                                                                     |
+|----------------------------------------------|-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| (a) real defect in code under test           | D1, D2 fixed (code); D5 fixed (gate allowlist); D10 fixed (doc headers); D7 CLOSED by CON-667 (the oracle gap, not the mutant: R3i added + M7 killed; M4 retired as an EQUIVALENT mutant); open: D11 orphan docs, D12 stale README badges                 |
+| (b) missing prerequisite -> SKIP-with-reason | D3 + D8 fixed (4 units, `topology_unsupported` / `hardware_not_present`); D9 fixed (`artifact_not_yet_built`); open: D15 (toon_format)                                                                                                                    |
+| (c) non-determinism / host noise             | 2 harness artefacts disproven (fc_timer x8, measured); D6 fixed (U23, measured 1 FAIL / 1 PASS on one tree, N=3 PASS after the fix); PDF export non-determinism reported (D4 note)                                                                        |
+| (d) broken test                              | D2 (missing marker), D3 + D8 (SKIP emission shape), D9 (prerequisite asserted as a failure)                                                                                                                                                               |
+| UNCONFIRMED                                  | D13 (pi-constitution `cli`): the report's isolated-HOME hypothesis is REFUTED (measured); `pi` returning rc=1 on an unroutable model is measured; the sweep's own rc=1 stays UNCONFIRMED — `pi_ran` now prints pi's output so the next one is diagnosable |
+| (c) open — load-sensitive budgets            | D16 (2 units, timing-only failures, budgets are the owners\' call)                                                                                                                                                                                        |
+| KNOWN rows (not failures)                    | 2                                                                                                                                                                                                                                                         |
+| long-by-design, not finished                 | 5 (D14)                                                                                                                                                                                                                                                   |
 
 Closed reason codes used: **`topology_unsupported`** only.
 
