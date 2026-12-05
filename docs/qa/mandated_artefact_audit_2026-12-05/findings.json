@@ -1,0 +1,334 @@
+{
+ "audit": "mandated_artefact_audit_2026-12-05",
+ "roadmap_item": "CON-671",
+ "generated": "2026-12-05T08:23:30Z",
+ "counts": {
+  "mandates": 35,
+  "exists": 11,
+  "partial": 5,
+  "absent": 19,
+  "wired": 10,
+  "unwired": 25,
+  "stale": 2,
+  "silent_gap": 5,
+  "registered_debt": 15,
+  "present_unwired": 4
+ },
+ "rows": [
+  {
+   "anchor": "\u00a711.4.18",
+   "mandated": "Per-script guide `docs/scripts/<name>.md` for every shell script",
+   "exists": "yes",
+   "wired": "yes",
+   "fresh": "yes",
+   "status": "ok",
+   "evidence": "1228 guides tracked vs 1132 tracked *.sh; gate scripts/gates/cm_script_docs_ratchet.sh (paired mutation test is an `entry` row in config/full_suite_manifest.tsv)"
+  },
+  {
+   "anchor": "\u00a711.4.22",
+   "mandated": "Docs-only commit wrapper `scripts/commit_docs.sh` (staged doc-set list, own flock)",
+   "exists": "no",
+   "wired": "no",
+   "fresh": "n/a",
+   "status": "silent-gap",
+   "evidence": "`ls scripts/commit_docs.sh` -> No such file; `git ls-files | grep -iE 'commit_all|commit-push-all|commit_docs'` -> 0 rows; `grep -icE 'commit.?wrapper|commit_all|commit-push-all|commit_docs' scripts/gates/gate_ledger_deferrals.tsv` -> 0"
+  },
+  {
+   "anchor": "\u00a711.4.25",
+   "mandated": "Project coverage ledger (feature x platform x invariant x status)",
+   "exists": "no",
+   "wired": "no",
+   "fresh": "n/a",
+   "status": "registered-debt",
+   "evidence": "`git ls-files | grep -iE 'feature_coverage|coverage_matrix|coverage_ledger'` -> 0; deferral rows naming the owed gates exist (e.g. OWED-GATE-132 'blocked: no coverage-ledger harness exists in-repo')"
+  },
+  {
+   "anchor": "\u00a711.4.32",
+   "mandated": "`scripts/verify-all-constitution-rules.sh` invoked after every constitution pull",
+   "exists": "no",
+   "wired": "no",
+   "fresh": "n/a",
+   "status": "silent-gap",
+   "evidence": "`ls scripts/verify-all-constitution-rules.sh` -> absent; repo-wide basename find -> 0; yet `git grep -l verify-all-constitution-rules` -> 12 tracked files incl. AGENTS.md and Constitution.md; deferral rows -> 0"
+  },
+  {
+   "anchor": "\u00a711.4.45",
+   "mandated": "`scripts/testing/sync_integration_status.sh` wrapper + per-domain Status.md",
+   "exists": "no",
+   "wired": "no",
+   "fresh": "n/a",
+   "status": "registered-debt",
+   "evidence": "`git ls-files | grep 'sync_integration_status'` -> 0; deferral tsv has 1 row for the sync gate; only 1 Status/Status_Summary pair exists in-repo (docs/codegraph/)"
+  },
+  {
+   "anchor": "\u00a711.4.46",
+   "mandated": "`scripts/testing/recent_work_validate.sh` (writes /data/local/tmp/.recent_work_validated)",
+   "exists": "no",
+   "wired": "no",
+   "fresh": "n/a",
+   "status": "silent-gap",
+   "evidence": "`ls scripts/testing/recent_work_validate.sh` -> absent; basename find repo-wide -> 0; deferral rows -> 0"
+  },
+  {
+   "anchor": "\u00a711.4.47",
+   "mandated": "`scripts/firebase/review_round.sh` 5-trigger cadence",
+   "exists": "no",
+   "wired": "no",
+   "fresh": "n/a",
+   "status": "registered-debt",
+   "evidence": "`ls scripts/firebase/review_round.sh` -> absent (no scripts/firebase/ dir); deferral rows naming firebase -> 2"
+  },
+  {
+   "anchor": "\u00a711.4.49",
+   "mandated": "`tests/lib/dual_approach_test_base.sh` shared assertion base",
+   "exists": "no",
+   "wired": "no",
+   "fresh": "n/a",
+   "status": "registered-debt",
+   "evidence": "`git ls-files | grep -iE 'dual.?approach'` -> gate scripts only, no tests/lib base; 1 deferral row"
+  },
+  {
+   "anchor": "\u00a711.4.50",
+   "mandated": "Feature-coverage matrix audit `scripts/testing/feature_coverage_audit.sh`",
+   "exists": "no",
+   "wired": "no",
+   "fresh": "n/a",
+   "status": "registered-debt",
+   "evidence": "basename find -> 0; deferral rows for the coverage gates exist"
+  },
+  {
+   "anchor": "\u00a711.4.55",
+   "mandated": "`docs/issues/<ATM-NNN>/Reopens.md` (+html+pdf) when reopens_count>0",
+   "exists": "no",
+   "wired": "no",
+   "fresh": "n/a",
+   "status": "registered-debt",
+   "evidence": "`git ls-files | grep -i reopens` -> 0 tracked files; docs/issues/ dir absent; 4 deferral rows name the reopens gates"
+  },
+  {
+   "anchor": "\u00a711.4.56",
+   "mandated": "`scripts/testing/generate_status_summary.sh` two-audience generator",
+   "exists": "no",
+   "wired": "no",
+   "fresh": "n/a",
+   "status": "silent-gap",
+   "evidence": "`ls scripts/testing/generate_status_summary.sh` -> absent; `git ls-files | grep generate_status_summary` -> 0; deferral rows -> 0; one hand-made pair exists (docs/codegraph/Status_Summary.md|html|pdf)"
+  },
+  {
+   "anchor": "\u00a711.4.57",
+   "mandated": "`scripts/testing/update_readme_doc_links.sh` + README doc-link section",
+   "exists": "yes",
+   "wired": "yes",
+   "fresh": "yes",
+   "status": "ok",
+   "evidence": "script tracked; tests/testing/test_update_readme_doc_links.sh tracked; docs/scripts/update_readme_doc_links.md guide present"
+  },
+  {
+   "anchor": "\u00a711.4.135",
+   "mandated": "Declared target-pool topology map exempting topology-absent guards",
+   "exists": "no",
+   "wired": "no",
+   "fresh": "n/a",
+   "status": "registered-debt",
+   "evidence": "`ls config/target_pool_topology.tsv` -> absent; `git ls-files | grep -i topology` -> only a gate + qa evidence; 3 deferral rows"
+  },
+  {
+   "anchor": "\u00a711.4.208",
+   "mandated": "Project-local operator-request-history ledger `docs/requests/history.md`",
+   "exists": "no",
+   "wired": "no",
+   "fresh": "n/a",
+   "status": "registered-debt",
+   "evidence": "`git ls-files docs/requests` -> only constitution_requests.md + discovery_channel.jsonl; 1 deferral row; note docs/requests/constitution_requests.md line 6 states the consumer's ledger is `docs/requests/history.md` THERE, i.e. not here"
+  },
+  {
+   "anchor": "\u00a711.4.227(A)",
+   "mandated": "Deferral registry `scripts/gates/gate_ledger_deferrals.tsv` + `gate_ledger.sh`",
+   "exists": "yes",
+   "wired": "yes",
+   "fresh": "yes",
+   "status": "ok",
+   "evidence": "580 deferral rows; gate_ledger.sh invoked by scripts/gates/cm_gate_ledger_ratchet.sh and cm_rule_binds_to_seam.sh; cm_gate_ledger_ratchet_mutation_test.sh is an `entry` row"
+  },
+  {
+   "anchor": "\u00a711.4.227(B)",
+   "mandated": "Anchor-block-integrity instrument (exactly-one block per anchor, lockstep hashes)",
+   "exists": "partial",
+   "wired": "no",
+   "fresh": "n/a",
+   "status": "present-unwired",
+   "evidence": "only docs/research/quality/solutions/poc/sol06_anchor_integrity/anchor_integrity.sh (a PoC) + SOL-06 doc; no scripts/gates/cm_anchor_block_integrity*.sh; 1 deferral row"
+  },
+  {
+   "anchor": "\u00a711.4.234",
+   "mandated": "Dedicated commit/push script `scripts/commit-push-all.sh` as the single entrypoint",
+   "exists": "no",
+   "wired": "no",
+   "fresh": "n/a",
+   "status": "silent-gap",
+   "evidence": "basename find -> 0; `git ls-files | grep -iE 'commit'` -> hooks fixtures + one guide only; deferral rows -> 0"
+  },
+  {
+   "anchor": "\u00a711.4.238",
+   "mandated": "Discovery-channel ledger with channel + should_have_been_caught_by",
+   "exists": "yes",
+   "wired": "yes",
+   "fresh": "stale",
+   "status": "ok-stale",
+   "evidence": "docs/requests/discovery_channel.jsonl (8 rows, schema complete incl. authored_by verifier seam); read by scripts/gates/cm_escape_ratchet.sh; all 8 rows dated 2026-12-03, none since"
+  },
+  {
+   "anchor": "\u00a711.4.246",
+   "mandated": "`docs/security/SLSA_LEVEL.md` recording current + target SLSA level",
+   "exists": "no",
+   "wired": "no",
+   "fresh": "n/a",
+   "status": "registered-debt",
+   "evidence": "`git ls-files | grep -i slsa` -> 0 repo-wide; docs/security/ absent; 1 deferral row"
+  },
+  {
+   "anchor": "\u00a711.4.247",
+   "mandated": "`scripts/audit/layer_move_completeness.sh`",
+   "exists": "no",
+   "wired": "no",
+   "fresh": "n/a",
+   "status": "registered-debt",
+   "evidence": "`ls scripts/audit/layer_move_completeness.sh` -> absent (scripts/audit/ holds only zero_findings_sweep.sh); 1 deferral row"
+  },
+  {
+   "anchor": "\u00a711.4.254",
+   "mandated": "`docs/services/CAPABILITY_MATRIX.md`",
+   "exists": "partial",
+   "wired": "no",
+   "fresh": "n/a",
+   "status": "registered-debt",
+   "evidence": "docs/services/ absent; mechanism exists as scripts/net/capability_matrix.sh + tests/net/test_capability_matrix.sh; doc present is only the script GUIDE docs/scripts/capability_matrix.md; 1 deferral row"
+  },
+  {
+   "anchor": "\u00a711.4.255",
+   "mandated": "Canonical translation pipeline `scripts/translation/translate-pipeline.sh`",
+   "exists": "yes",
+   "wired": "no",
+   "fresh": "n/a",
+   "status": "present-unwired",
+   "evidence": "script tracked, but `git grep -l 'translate-pipeline' -- '*.sh' '*.py'` returns ONLY the script itself: no gate, hook, wrapper or suite member invokes it"
+  },
+  {
+   "anchor": "\u00a711.4.256",
+   "mandated": "`scripts/translation/review-translations.sh` + verdict store",
+   "exists": "yes",
+   "wired": "no",
+   "fresh": "n/a",
+   "status": "present-unwired",
+   "evidence": "script tracked; no executable caller (deferral OWED-GATE-054: 'blocked: requires a translation-review verdict store and a reviewer substrate')"
+  },
+  {
+   "anchor": "\u00a711.4.258",
+   "mandated": "Architecture/data-flow/state-machine/sequence diagrams + embed check",
+   "exists": "yes",
+   "wired": "yes",
+   "fresh": "yes",
+   "status": "ok",
+   "evidence": "docs/diagrams/ 12+ docs incl. architecture.md, data_flow.md, lifecycles.md, agent_selection_sequence.md + MANIFEST.tsv; gate cm_diagram_embedded_not_orphan.sh reads MANIFEST.tsv"
+  },
+  {
+   "anchor": "\u00a711.4.259",
+   "mandated": "README top badge row + `docs/BADGES.md` provenance, machine-derived",
+   "exists": "yes",
+   "wired": "yes",
+   "fresh": "yes",
+   "status": "ok",
+   "evidence": "docs/BADGES.md (Rev 1, 2026-12-04) names scripts/badges/compute_badges.sh with --check/--selftest; cm_badge_* gates + mutation tests registered"
+  },
+  {
+   "anchor": "\u00a711.4.260",
+   "mandated": "`docs/PRODUCTION_READINESS.md` per-component x invariant x evidence",
+   "exists": "no",
+   "wired": "no",
+   "fresh": "n/a",
+   "status": "registered-debt",
+   "evidence": "`git ls-files | grep -iE 'production_read|prodread'` -> 0 repo-wide; 2 deferral rows"
+  },
+  {
+   "anchor": "\u00a711.4.261",
+   "mandated": "Zero-findings sweep + monotone ledger",
+   "exists": "yes",
+   "wired": "yes",
+   "fresh": "stale",
+   "status": "ok-stale",
+   "evidence": "scripts/audit/zero_findings_sweep.sh + docs/findings/zero_findings_ledger.jsonl + zero_findings_ratchet.tsv; read by cm_every_finding_closed_or_tracked, cm_zero_findings_monotone_ratchet, tests/audit/test_zero_findings_sweep.sh; ledger last written 2026-12-03"
+  },
+  {
+   "anchor": "\u00a711.4.266",
+   "mandated": "Claim-vs-reality ledger, one row per advertised capability",
+   "exists": "yes",
+   "wired": "yes",
+   "fresh": "yes",
+   "status": "ok",
+   "evidence": "docs/qa/claim_reality_ledger.md (Rev 1, 2026-12-04, measured at commit 7b259dd38c04); read by cm_unchallenged_capability_blocks_release + cm_ledger_row_typed_from_closed_vocabulary"
+  },
+  {
+   "anchor": "\u00a711.4.267",
+   "mandated": "Shared durable attempt record consulted before the next attempt",
+   "exists": "no",
+   "wired": "no",
+   "fresh": "n/a",
+   "status": "registered-debt",
+   "evidence": "`git ls-files | grep -iE 'attempt_record|attempt-record|convergence'` -> 0; 2 deferral rows"
+  },
+  {
+   "anchor": "\u00a711.4.268",
+   "mandated": "Tamper-evident evidence chain + periodic anchor record store",
+   "exists": "no",
+   "wired": "no",
+   "fresh": "n/a",
+   "status": "registered-debt",
+   "evidence": "`git ls-files | grep -iE 'evidence_chain|chain.jsonl|anchor.json'` -> 0; the two gates (cm_chain_integrity_detects_alteration, cm_anchor_record_complete) exist and are wired, but no in-repo store instance exists"
+  },
+  {
+   "anchor": "\u00a711.4.270",
+   "mandated": "Dependency-existence-verdict register",
+   "exists": "yes",
+   "wired": "yes",
+   "fresh": "yes",
+   "status": "ok",
+   "evidence": "scripts/gates/cm_dependency_register_verdicts.sh + lib/dependency_register.sh + docs/scripts/dependency_register.md; mutation test is an entry row"
+  },
+  {
+   "anchor": "\u00a711.4.271",
+   "mandated": "Waiver register: rostered authoriser + unelapsed expiry + tracked item",
+   "exists": "partial",
+   "wired": "no",
+   "fresh": "n/a",
+   "status": "present-unwired",
+   "evidence": "only docs/operator_decisions/2026-11-18_waiver_v73.4.md (a one-off decision doc); no scripts/lib/critical_blocker_gate.sh (absent) and no waiver-register store"
+  },
+  {
+   "anchor": "\u00a711.4.276",
+   "mandated": "Round-budget gates CM-REVIEW-ROUND-BUDGET / ROUND3 / GROUND-TRUTH",
+   "exists": "no",
+   "wired": "no",
+   "fresh": "n/a",
+   "status": "registered-debt",
+   "evidence": "`ls scripts/gates | grep -i 'round_budget\\|round3'` -> NONE; OWED-GATE-111..113 rows present in the deferral registry"
+  },
+  {
+   "anchor": "\u00a711.4.279-286",
+   "mandated": "Jev decision-layer scripts (`scripts/jev/bootstrap.sh`, `jev-gate.sh`, `jev_mcp.py`, `jev-stats.sh`, `scripts/providers/jev.json`)",
+   "exists": "partial",
+   "wired": "yes",
+   "fresh": "n/a",
+   "status": "present-elsewhere",
+   "evidence": "mandated script paths absent (`git ls-files | grep 'jev'` -> no scripts/jev/*.sh, no scripts/providers/jev.json), but the seam is delivered elsewhere: .pi/extensions/pi-jev-gate.ts, .pi/skills/jev-decision-layer, 11 jev rows in actions/registry.yaml, docs/jev/bootstrap-reference.md"
+  },
+  {
+   "anchor": "\u00a711.4.300",
+   "mandated": "`.workable-items-sync.yaml` consumer declaration (default OFF)",
+   "exists": "partial",
+   "wired": "no",
+   "fresh": "n/a",
+   "status": "ok-default-off",
+   "evidence": "templates/workable-items-sync.yaml.template exists; no .workable-items-sync.yaml at root, which is COMPLIANT because the mandate's default is OFF. Recorded so the absence is not misread as a gap"
+  }
+ ]
+}
