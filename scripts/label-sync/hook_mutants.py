@@ -23,7 +23,8 @@
 #           review findings 1-11 (docs/label-sync/HOOKS.md §11).
 # Classification: universal (§11.4.17).
 import os as _ge_os  # git-env-hermetic: clear the caller's repository-locating git variables first (list = CL_GIT_SCRUB_VARS of scripts/lib/constitution_layout.sh; checked by scripts/validation/git_env_class_census.py)
-for _ge_v in "GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_NAMESPACE GIT_SHALLOW_FILE GIT_GRAFT_FILE GIT_REPLACE_REF_BASE GIT_NO_REPLACE_OBJECTS GIT_QUARANTINE_PATH GIT_INTERNAL_SUPER_PREFIX".split(): _ge_os.environ.pop(_ge_v, None)
+
+for _ge_v in "GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_NAMESPACE GIT_SHALLOW_FILE GIT_GRAFT_FILE GIT_REPLACE_REF_BASE GIT_NO_REPLACE_OBJECTS GIT_QUARANTINE_PATH GIT_INTERNAL_SUPER_PREFIX".split(): _ge_os.environ.pop(_ge_v, None)  # noqa: SIM905 — the census requires this exact one-line canonical scrub shape
 import sys
 
 LIB = "scripts/label-sync/hooks/label-sync-lib.sh"
@@ -222,8 +223,9 @@ def main(argv):
         bad = 0
         for name, (f, old, _new, _why) in M.items():
             try:
-                n = open(argv[2] + "/" + f).read().count(old)
-            except OSError as e:
+                with open(argv[2] + "/" + f, encoding="utf-8") as fh:
+                    n = fh.read().count(old)
+            except OSError:
                 n = -1
             ok = (n == 1)
             bad += 0 if ok else 1
@@ -235,10 +237,12 @@ def main(argv):
             print("unknown mutant " + name); return 2
         f, old, new, _why = M[name]
         p = root + "/" + f
-        s = open(p).read()
+        with open(p, encoding="utf-8") as fh:
+            s = fh.read()
         if s.count(old) != 1:
             print(f"NOT-APPLIED: literal occurs {s.count(old)} time(s) in {f}"); return 1
-        open(p, "w").write(s.replace(old, new, 1))
+        with open(p, "w", encoding="utf-8") as fh:
+            fh.write(s.replace(old, new, 1))
         print(f); return 0
     print("usage: hook_mutants.py --list | --check ROOT | --apply NAME ROOT"); return 2
 

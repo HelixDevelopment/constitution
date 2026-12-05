@@ -145,19 +145,19 @@ def decode_body(raw: bytes, content_encoding: str | None) -> bytes:
                 raise CodingError("br: decoder not installed (pip install brotli)")
             try:
                 raw = _brotli.decompress(raw)
-            except Exception as exc:  # noqa: BLE001 - any decode failure is the finding
+            except Exception as exc:  # any decode failure is the finding
                 raise CodingError(f"br: decompress failed: {exc}") from exc
         elif part == "zstd":
             if _zstd is None:
                 raise CodingError("zstd: decoder not installed (pip install zstandard)")
             try:
                 raw = _zstd.ZstdDecompressor().decompress(raw)
-            except Exception as exc:  # noqa: BLE001
+            except Exception as exc:
                 raise CodingError(f"zstd: decompress failed: {exc}") from exc
         elif part in ("gzip", "x-gzip"):
             try:
                 raw = gzip.decompress(raw)
-            except Exception as exc:  # noqa: BLE001
+            except Exception as exc:
                 raise CodingError(f"gzip: decompress failed: {exc}") from exc
         elif part == "deflate":
             try:
@@ -165,7 +165,7 @@ def decode_body(raw: bytes, content_encoding: str | None) -> bytes:
             except zlib.error:
                 try:
                     raw = zlib.decompress(raw, -zlib.MAX_WBITS)
-                except Exception as exc:  # noqa: BLE001
+                except Exception as exc:
                     raise CodingError(f"deflate: decompress failed: {exc}") from exc
         else:
             raise CodingError(f"unsupported content-encoding: {part}")

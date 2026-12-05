@@ -147,8 +147,8 @@ def parse_helixqa_file(path, type_root):
             "what": f"HelixQA Challenge: {name}",
             "how": f"dispatches_to {dispatches_to}" if dispatches_to
                    else "dispatch",
-            "achieved": "PASS only on %d required_evidence token(s)"
-                        % evidence_count if evidence_count else "",
+            "achieved": (f"PASS only on {evidence_count} required_evidence token(s)"
+                         if evidence_count else ""),
             "result": "", "source": "helixqa-bank",
         }]
 
@@ -165,7 +165,7 @@ def parse_helixqa_file(path, type_root):
 
         # physical_evidence for a Challenge = it carries required_evidence tokens
         # (the §11.4.69 evidence-ledger gate scores PASS ONLY on real artefacts).
-        phys = ["required_evidence(%d)" % evidence_count] if evidence_count else []
+        phys = [f"required_evidence({evidence_count})"] if evidence_count else []
 
         rec = {
             "id": cid,

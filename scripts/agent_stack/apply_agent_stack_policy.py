@@ -289,7 +289,7 @@ def main(argv):
         print(f"apply_agent_stack_policy: POLICY ERROR: {exc}", file=sys.stderr)
         return 2
 
-    findings, offenders = L.analyze(rows, home, root, projects)
+    _findings, _offenders = L.analyze(rows, home, root, projects)
     changes = []
     moves = []
     refused = []

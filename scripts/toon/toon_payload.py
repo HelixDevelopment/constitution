@@ -96,7 +96,7 @@ def _load_toon():
         import toon_format  # noqa: PLC0415 - deliberate lazy import (see docstring)
 
         return toon_format
-    except Exception as exc:  # ImportError, but a broken install must degrade too, never kill a prompt
+    except Exception as exc:  # noqa: BLE001 - ImportError, but a broken install must degrade too, never kill a prompt
         _TOON_IMPORT_ERROR = f"{type(exc).__name__}: {exc}"
         return None
 
@@ -274,7 +274,7 @@ def encode_for_prompt(
             toon_tokens = token_counter(text)
             json_text = to_json_compact(value)
             json_tokens = token_counter(json_text)
-        except Exception as exc:  # a broken counter must not break the caller's prompt
+        except Exception as exc:  # noqa: BLE001 - a broken counter must not break the caller's prompt
             # The counter is evidence, not a gate: an unmeasurable payload keeps the TOON form and
             # reports no token count, rather than silently reporting "not smaller" it never measured.
             sys.stderr.write(f"toon_payload: token counter failed ({type(exc).__name__}: {exc}); "
@@ -408,7 +408,7 @@ def _cmd_selftest(_args: argparse.Namespace) -> int:
         try:
             if from_toon(to_toon(value)) != value:
                 failures.append(f"roundtrip:{name}")
-        except Exception as exc:
+        except Exception as exc:  # noqa: BLE001 - a roundtrip failure is recorded as a named failure, never raised into the caller
             failures.append(f"roundtrip:{name}:{type(exc).__name__}")
     for name, value in SELFTEST_DEGRADES:
         rec = encode_for_prompt(value)

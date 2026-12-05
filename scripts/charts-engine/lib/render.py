@@ -21,7 +21,6 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt  # noqa: E402  (must follow matplotlib.use)
 
-
 # Fixed figure geometry so the golden validator can assert exact pixel
 # dimensions deterministically (a degenerate/empty render would mismatch).
 _FIG_W_IN = 10.0

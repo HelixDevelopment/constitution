@@ -330,7 +330,7 @@ def write_backup(path, text):
                 return b  # MUT:bakdedupe
         except OSError:
             pass
-    stamp = datetime.datetime.now(datetime.timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+    stamp = datetime.datetime.now(datetime.timezone.utc).strftime("%Y%m%dT%H%M%SZ")  # noqa: UP017 — the adapter only requires python3, so the 3.8-compatible spelling stays (datetime.UTC needs 3.11)
     for n in range(100):
         bak = f"{path}.label-sync.bak.{stamp}" + (f".{n}" if n else "")
         try:

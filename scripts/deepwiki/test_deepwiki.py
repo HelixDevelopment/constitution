@@ -686,7 +686,7 @@ def _():
         tempdir_scratch(), readme=base_readme([deepwiki.badge_markdown("acme", "widget")])
     )
     assert os.path.isfile(VERIFIER), VERIFIER
-    proc = subprocess.run(["bash", VERIFIER, "--root", root, "--offline"], capture_output=True, text=True)
+    proc = subprocess.run(["bash", VERIFIER, "--root", root, "--offline"], capture_output=True, text=True, check=False)
     assert proc.returncode == 0, f"the emitted badge must pass the image-host verifier:\n{proc.stdout}\n{proc.stderr}"
 
 
@@ -695,7 +695,7 @@ def _():
     # Golden-BAD control: the historical defect must still be caught, proving the verifier is not vacuous.
     bad = "[![Ask DeepWiki](https://deepwiki.com/badge.svg)](https://deepwiki.com/acme/widget)"
     root = std_proj(tempdir_scratch(), readme=base_readme([bad]))
-    proc = subprocess.run(["bash", VERIFIER, "--root", root, "--offline"], capture_output=True, text=True)
+    proc = subprocess.run(["bash", VERIFIER, "--root", root, "--offline"], capture_output=True, text=True, check=False)
     assert proc.returncode == 1, f"the deepwiki.com/badge.svg defect must FAIL the verifier:\n{proc.stdout}"
     assert "deepwiki.com" in proc.stderr, proc.stderr
 
@@ -729,7 +729,7 @@ def _():
         assert result.verdict == "PASS", result
         text = read_bytes(os.path.join(root, "README.md")).decode()
         assert text.count("Ask DeepWiki") == 1
-        row = [line for line in text.split("\n") if "Ask DeepWiki" in line][0]
+        row = next(ln for ln in text.split("\n") if "Ask DeepWiki" in ln)
         assert other in row, f"the new badge joins the existing row rather than replacing it: {row!r}"
     finally:
         srv.close()
@@ -1187,15 +1187,15 @@ def _():
         cli = os.path.join(HERE, "deepwiki.sh")
         env = dict(os.environ)
         env["DEEPWIKI_MCP_URL"] = srv.url()
-        proc = subprocess.run(["bash", cli, "detect", "acme/widget"], env=env, capture_output=True, text=True)
+        proc = subprocess.run(["bash", cli, "detect", "acme/widget"], env=env, capture_output=True, text=True, check=False)
         assert proc.returncode == 0, (proc.returncode, proc.stdout, proc.stderr)
         assert "state=INDEXED" in proc.stdout + proc.stderr, proc.stdout + proc.stderr
         srv.mode = "notindexed"
         env["DEEPWIKI_CONTROL_REPO"] = "facebook/react"
         srv.per_repo["facebook/react"] = "indexed"
-        proc = subprocess.run(["bash", cli, "detect", "acme/widget"], env=env, capture_output=True, text=True)
+        proc = subprocess.run(["bash", cli, "detect", "acme/widget"], env=env, capture_output=True, text=True, check=False)
         assert proc.returncode == 1, (proc.returncode, proc.stdout, proc.stderr)
-        proc = subprocess.run(["bash", cli, "detect", "not-an-id"], env=env, capture_output=True, text=True)
+        proc = subprocess.run(["bash", cli, "detect", "not-an-id"], env=env, capture_output=True, text=True, check=False)
         assert proc.returncode == 3, (proc.returncode, proc.stdout, proc.stderr)
     finally:
         srv.close()
@@ -1208,8 +1208,7 @@ def _():
     env = dict(os.environ)
     env["DEEPWIKI_MCP_URL"] = unreachable_url()
     proc = subprocess.run(
-        ["bash", cli, "sync", "--root", root, "--timeout", "2"], env=env, capture_output=True, text=True
-    )
+        ["bash", cli, "sync", "--root", root, "--timeout", "2"], env=env, capture_output=True, text=True, check=False)
     assert proc.returncode == 0, f"a service outage must never fail the caller: {proc.returncode} {proc.stderr}"
     assert "verdict=CANNOT-DETERMINE" in proc.stdout + proc.stderr, proc.stdout + proc.stderr
 
@@ -1217,7 +1216,7 @@ def _():
 @case("cli_usage_error_exit_64")
 def _():
     cli = os.path.join(HERE, "deepwiki.sh")
-    proc = subprocess.run(["bash", cli, "bogus-subcommand"], capture_output=True, text=True)
+    proc = subprocess.run(["bash", cli, "bogus-subcommand"], capture_output=True, text=True, check=False)
     assert proc.returncode == 64, (proc.returncode, proc.stdout, proc.stderr)
 
 
@@ -1232,7 +1231,7 @@ def _():
         },
     )
     cli = os.path.join(HERE, "deepwiki.sh")
-    proc = subprocess.run(["bash", cli, "candidates", "--root", root], capture_output=True, text=True)
+    proc = subprocess.run(["bash", cli, "candidates", "--root", root], capture_output=True, text=True, check=False)
     assert proc.returncode == 0, (proc.returncode, proc.stderr)
     lines = [line for line in proc.stdout.splitlines() if line.startswith("candidate=")]
     assert lines, proc.stdout
@@ -1248,7 +1247,7 @@ def _():
     for name in ("deepwiki.sh", "test_deepwiki.sh", "mutation_test_deepwiki.sh"):
         path = os.path.join(HERE, name)
         assert os.path.isfile(path), path
-        proc = subprocess.run(["bash", "-n", path], capture_output=True, text=True)
+        proc = subprocess.run(["bash", "-n", path], capture_output=True, text=True, check=False)
         assert proc.returncode == 0, f"bash -n {name}: {proc.stderr}"
 
 

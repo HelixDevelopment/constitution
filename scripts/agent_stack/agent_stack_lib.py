@@ -529,9 +529,9 @@ def evaluate_hook_row(row, loaded):
         names = ", ".join(sorted({str(o["event"]) for o in offenders}))
         return (
             FAIL,
-            f"{len(offenders)} of {seen} hook command(s) carry no usable {key} "
-            f"(events: {names}): an unbounded hook stalls EVERY tool call when the thing "
-            f"it calls hangs",
+            (f"{len(offenders)} of {seen} hook command(s) carry no usable {key} "
+             f"(events: {names}): an unbounded hook stalls EVERY tool call when the thing "
+             f"it calls hangs"),
             offenders,
         )
     if seen == 0:
@@ -714,8 +714,8 @@ def evaluate_grant(loaded, key, servers):
         declared = ", ".join(sorted(servers)) or "none"
         return (
             FAIL,
-            f"{len(dangling)} MCP grant(s) name a server no authority declares ({named}; declared: "
-            f"{declared}) — a permission for something the stack does not define",
+            (f"{len(dangling)} MCP grant(s) name a server no authority declares ({named}; declared: "
+             f"{declared}) — a permission for something the stack does not define"),
             dangling,
         )
     mcp_grants = [g for g in grants if grant_server(g)]

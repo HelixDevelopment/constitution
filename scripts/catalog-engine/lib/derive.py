@@ -23,7 +23,8 @@ def _load_mapping(path):
     No external YAML dependency — a tiny flat-map parser covers the contract."""
     if not path or not os.path.isfile(path):
         return {}, []
-    text = open(path, "r", encoding="utf-8").read()
+    with open(path, "r", encoding="utf-8") as fh:
+        text = fh.read()
     if path.endswith(".json"):
         data = json.loads(text)
         return data.get("keyword_cluster", {}), data.get("clusters", [])

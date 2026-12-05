@@ -44,7 +44,7 @@ CONVENTIONAL = re.compile(r"^(?P<type>[a-zA-Z]+)(?:\((?P<scope>[^)]*)\))?!?:\s*(
 
 
 def git(repo, *args, check=True):
-    proc = subprocess.run(["git", "-C", repo, *args], capture_output=True, text=True)
+    proc = subprocess.run(["git", "-C", repo, *args], capture_output=True, text=True, check=False)
     if check and proc.returncode != 0:
         raise RuntimeError(f"git {' '.join(args)} failed: {proc.stderr.strip()}")
     return proc.stdout

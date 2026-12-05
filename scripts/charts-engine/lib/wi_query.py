@@ -22,7 +22,6 @@ filler row.
 import sqlite3
 from contextlib import contextmanager
 
-
 # The documented status closed-set (§11.4.15 / §11.4.21 / §11.4.90). "Open" =
 # any non-terminal status; "closed" = the four terminal (→ Fixed.md) statuses.
 TERMINAL_STATUSES = {

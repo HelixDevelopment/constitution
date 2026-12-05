@@ -83,7 +83,7 @@ def check(path):
                 return f"yaml cross-parse disagrees on {k!r}"
     except ImportError:
         pass
-    except Exception as exc:  # yaml present but frontmatter not valid YAML
+    except Exception as exc:  # noqa: BLE001 — yaml present but frontmatter not valid YAML: reported as a parse error, never a crash
         return f"yaml parse error: {exc}"
     name = kv["name"]
     if len(name) > 256 or ":" in name or "/" in name:

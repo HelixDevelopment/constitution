@@ -29,13 +29,13 @@ import sys
 _HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(_HERE, "lib"))
 
-import wi_query  # noqa: E402
-import render  # noqa: E402
 import export  # noqa: E402
+import render  # noqa: E402
+import wi_query  # noqa: E402
 
 
 def _utc_now():
-    return datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    return datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")  # noqa: UP017 — the launcher only requires python3, so the 3.8-compatible spelling stays (datetime.UTC needs 3.11)
 
 
 def _md_table(header, rows):
@@ -177,11 +177,11 @@ def generate(db_path, out_root, context):
         f"**Generated:** {manifest['generated_at']}  ",
         f"**Source DB:** `{manifest['db_path']}`  ",
         f"**Total items in DB:** {total}  ",
-        f"**Renderer:** {manifest['renderer']} "
-        f"(P2 upgrade: {manifest['renderer_p2_upgrade']})",
+        (f"**Renderer:** {manifest['renderer']} "
+         f"(P2 upgrade: {manifest['renderer_p2_upgrade']})"),
         "",
-        "Every chart below is generated from REAL workable-items DB rows. The "
-        "row count each chart drew from is cited (§11.4.6 — no fabricated data).",
+        ("Every chart below is generated from REAL workable-items DB rows. The "
+         "row count each chart drew from is cited (§11.4.6 — no fabricated data)."),
         "",
     ]
     for c in manifest["charts"]:

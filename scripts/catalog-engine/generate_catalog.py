@@ -21,7 +21,8 @@
 # Cross-refs: docs/research/test_catalog/P0_design.md, P1_generator_report.md.
 """Universal TEST CATALOG engine — P1 generator."""
 import os as _ge_os  # git-env-hermetic: clear the caller's repository-locating git variables first (list = CL_GIT_SCRUB_VARS of scripts/lib/constitution_layout.sh; checked by scripts/validation/git_env_class_census.py)
-for _ge_v in "GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_NAMESPACE GIT_SHALLOW_FILE GIT_GRAFT_FILE GIT_REPLACE_REF_BASE GIT_NO_REPLACE_OBJECTS GIT_QUARANTINE_PATH GIT_INTERNAL_SUPER_PREFIX".split(): _ge_os.environ.pop(_ge_v, None)
+
+for _ge_v in "GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_NAMESPACE GIT_SHALLOW_FILE GIT_GRAFT_FILE GIT_REPLACE_REF_BASE GIT_NO_REPLACE_OBJECTS GIT_QUARANTINE_PATH GIT_INTERNAL_SUPER_PREFIX".split(): _ge_os.environ.pop(_ge_v, None)  # noqa: SIM905 — the census requires this exact one-line canonical scrub shape
 
 import argparse
 import datetime
@@ -33,21 +34,22 @@ import sys
 _HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(_HERE, "lib"))
 
-import scan  # noqa: E402
 import derive  # noqa: E402
 import gitmeta  # noqa: E402
 import render  # noqa: E402
+import scan  # noqa: E402
 
 
 def _utc_now():
-    return datetime.datetime.now(datetime.timezone.utc).strftime(
+    return datetime.datetime.now(datetime.timezone.utc).strftime(  # noqa: UP017 — the launcher only requires python3, so the 3.8-compatible spelling stays (datetime.UTC needs 3.11)
         "%Y-%m-%dT%H:%M:%SZ")
 
 
 def _load_roots(path):
     """Load root specs from JSON or a flat YAML list of '- root: ... type: ...'.
     Returns a list of {root,type,glob} dicts."""
-    text = open(path, "r", encoding="utf-8").read()
+    with open(path, "r", encoding="utf-8") as fh:
+        text = fh.read()
     if path.endswith(".json"):
         data = json.loads(text)
         return data["roots"] if isinstance(data, dict) else data

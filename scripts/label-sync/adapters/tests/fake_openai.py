@@ -12,7 +12,10 @@ Side-effects: none (no files, loopback only). Deps: python3 stdlib.
 Cross-refs: docs/label-sync/ADAPTERS.md, §11.4.18.
 Classification: universal (§11.4.17).
 """
-import json, sys, http.server, socketserver
+import http.server
+import json
+import socketserver
+
 calls = {"n": 0}
 class H(http.server.BaseHTTPRequestHandler):
     def log_message(self, *a): pass

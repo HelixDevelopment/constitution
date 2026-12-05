@@ -37,7 +37,7 @@ def formats_export_enabled():
     lib = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "formats_export_lib.sh")
     if not os.path.isfile(lib):
         return False
-    rc = subprocess.run(["bash", "-c", '. "$1" && formats_export_enabled "${FORMATS_EXPORT_ROOT:-}"', "_", lib]).returncode
+    rc = subprocess.run(["bash", "-c", '. "$1" && formats_export_enabled "${FORMATS_EXPORT_ROOT:-}"', "_", lib], check=False).returncode
     return rc == 0
 
 

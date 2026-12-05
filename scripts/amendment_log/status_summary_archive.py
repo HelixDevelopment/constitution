@@ -247,7 +247,7 @@ def cmd_verify(args: argparse.Namespace) -> int:
     except (OSError, ValueError) as exc:
         print(f"status_summary_archive verify: FAIL carrier: {exc}")
         return 1
-    kept, moved, pointer = split_body(body)
+    _kept, moved, pointer = split_body(body)
     if moved:
         failures.append("cell is not compact: older entries (' Prior: ' / ' Prior round: ') are still inline")
     if not pointer:
@@ -271,7 +271,7 @@ def cmd_verify(args: argparse.Namespace) -> int:
             failures.append("archive holds no entries")
         else:
             n, b, h = figures(entries)
-            for label, got, wantfig in (
+            for label, got, _wantfig in (
                 (FIG_ENTRIES, n, None),
                 (FIG_BYTES, b, None),
                 (FIG_SHA, h, None),

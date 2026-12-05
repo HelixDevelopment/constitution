@@ -163,9 +163,9 @@ def validate(html: str) -> list[tuple[int, str, str]]:
 _CASES: tuple[tuple[str, str, int], ...] = (
     (
         "golden-good: well-formed document",
-        "<!DOCTYPE html>\n<html><head><title>t</title></head><body>\n"
-        "<h1 id='x'>T</h1>\n<p>a <code>&lt;pid&gt;</code> b</p>\n"
-        "<img src='a.png' />\n<pre>lt: &lt;tag&gt;</pre>\n</body></html>\n",
+        ("<!DOCTYPE html>\n<html><head><title>t</title></head><body>\n"
+         "<h1 id='x'>T</h1>\n<p>a <code>&lt;pid&gt;</code> b</p>\n"
+         "<img src='a.png' />\n<pre>lt: &lt;tag&gt;</pre>\n</body></html>\n"),
         0,
     ),
     (
@@ -190,8 +190,8 @@ _CASES: tuple[tuple[str, str, int], ...] = (
     ),
     (
         "negative-control: void + raw-text elements are not unpaired",
-        "<html><head><style>a{x:1}</style></head><body><br><hr>"
-        "<script>if (a<b) {}</script></body></html>\n",
+        ("<html><head><style>a{x:1}</style></head><body><br><hr>"
+         "<script>if (a<b) {}</script></body></html>\n"),
         0,
     ),
 )

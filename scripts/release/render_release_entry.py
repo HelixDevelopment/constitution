@@ -132,7 +132,8 @@ NOTES = {"retest": "", "fail": "", "not-run": "",
 def verdict_words():
     """(word, class) pairs: RETEST_RESULTS of the runner (one source, B-M1) plus NOT RUN; refuses (exit 3) otherwise."""
     try:
-        tree = ast.parse(open(RUNNER, encoding="utf-8").read())
+        with open(RUNNER, encoding="utf-8") as fh:
+            tree = ast.parse(fh.read())
         node = [n for n in tree.body if isinstance(n, ast.Assign)
                 and any(getattr(t, "id", "") == "RETEST_RESULTS" for t in n.targets)]
         table = ast.literal_eval(node[0].value) if len(node) == 1 else None
@@ -165,7 +166,8 @@ BAD_CATEGORIES = {"Cc", "Cf", "Zl", "Zp", "Cs"}
 def read_facts(path):
     """KEY=VALUE lines of derive_release_facts.sh, checked line by line (N4); exit 3 on the first bad line"""
     try:
-        data = open(path, "rb").read().decode("utf-8")
+        with open(path, "rb") as fh:
+            data = fh.read().decode("utf-8")
     except UnicodeDecodeError:
         die("FACTS is not UTF-8", 3)
     facts = {}
@@ -174,14 +176,14 @@ def read_facts(path):
         lines.pop()
     for no, line in enumerate(lines, 1):
         if any(unicodedata.category(c) in BAD_CATEGORIES for c in line):
-            die("FACTS line %d holds a control, line-separator, bidi or invisible format character (not shown)" % no, 3)
+            die(f"FACTS line {no} holds a control, line-separator, bidi or invisible format character (not shown)", 3)
         if "=" not in line:
-            die("FACTS line %d is not KEY=VALUE" % no, 3)
+            die(f"FACTS line {no} is not KEY=VALUE", 3)
         k, v = line.split("=", 1)
         if not FACT_KEY.match(k):
-            die("FACTS line %d has a malformed key (not shown)" % no, 3)
+            die(f"FACTS line {no} has a malformed key (not shown)", 3)
         if k in facts:
-            die("FACTS key %s occurs twice (line %d); a first-match and a last-match reader would disagree" % (k, no), 3)
+            die(f"FACTS key {k} occurs twice (line {no}); a first-match and a last-match reader would disagree", 3)
         facts[k] = v
     return facts
 
@@ -192,11 +194,14 @@ def main(argv):
         argv = argv[:1] + argv[2:]
     if len(argv) != 4 or any(a.startswith("--") for a in argv[1:]):
         die("usage: render_release_entry.py [--draft] TEMPLATE FACTS MANUAL", 2)
-    tpl = open(argv[1], encoding="utf-8").read()
+    with open(argv[1], encoding="utf-8") as fh:
+        tpl = fh.read()
     tpl = re.sub(r"\A\s*<!--.*?-->\s*", "", tpl, count=1, flags=re.DOTALL)
     facts = read_facts(argv[2])
     manual, cur = {}, None
-    for line in open(argv[3], encoding="utf-8"):
+    with open(argv[3], encoding="utf-8") as manual_fh:
+        manual_lines = manual_fh.readlines()
+    for line in manual_lines:
         if line.startswith("@@"):
             cur = line[2:].strip()
             if not cur or cur in manual:

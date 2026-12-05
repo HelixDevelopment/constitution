@@ -211,8 +211,8 @@ def selftest(policy_file):
             (
                 "GOOD-BAD-CLASSES-FIRE",
                 not missing and bad_verdict == L.FAIL,
-                f"verdict={bad_verdict}; {len(expected_bad) - len(missing)} of "
-                f"{len(expected_bad)} targeted rules FAIL{rendered}",
+                (f"verdict={bad_verdict}; {len(expected_bad) - len(missing)} of "
+                 f"{len(expected_bad)} targeted rules FAIL{rendered}"),
             )
         )
 
@@ -228,9 +228,9 @@ def selftest(policy_file):
             (
                 "GOOD-GOOD-NO-FALSE-REFUSAL",
                 not good_failed and not good_blind and good_verdict == L.PASS,
-                f"verdict={good_verdict}; FAIL={sorted(good_failed) or 'none'} "
-                f"BLIND={sorted(good_blind) or 'none'} (a verifier that refuses a correct "
-                f"stack is itself the defect, §11.4.201(1))",
+                (f"verdict={good_verdict}; FAIL={sorted(good_failed) or 'none'} "
+                 f"BLIND={sorted(good_blind) or 'none'} (a verifier that refuses a correct "
+                 f"stack is itself the defect, §11.4.201(1))"),
             )
         )
 
@@ -247,8 +247,8 @@ def selftest(policy_file):
             (
                 "NEGATIVE-CONTROL-DECLARED-GRANT-PASSES",
                 status == L.PASS and not offs,
-                f"a grant naming the DECLARED server `alpha` is {status} ({detail}) — the rule "
-                f"must not fire on a resolvable grant",
+                (f"a grant naming the DECLARED server `alpha` is {status} ({detail}) — the rule "
+                 f"must not fire on a resolvable grant"),
             )
         )
 
@@ -264,9 +264,9 @@ def selftest(policy_file):
                 "BLIND-NOT-PASS",
                 blind_verdict in (L.BLIND, L.FAIL)
                 and "FAILOPEN-CLAUDE-ENABLEALLPROJECTMCPSERVERS" in blind_rules,
-                f"an unparseable settings file yields BLIND for its rules "
-                f"(verdict={blind_verdict}, rules={sorted(blind_rules) or 'none'}): undecided "
-                f"is never reported as safe",
+                (f"an unparseable settings file yields BLIND for its rules "
+                 f"(verdict={blind_verdict}, rules={sorted(blind_rules) or 'none'}): undecided "
+                 f"is never reported as safe"),
             )
         )
     finally:

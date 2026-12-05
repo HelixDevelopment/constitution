@@ -19,10 +19,10 @@
 
 import argparse
 import os
+import shutil
 import struct
 import sys
 import tempfile
-import shutil
 
 _HERE = os.path.dirname(os.path.abspath(__file__))
 _ENGINE = os.path.dirname(_HERE)

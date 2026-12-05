@@ -39,13 +39,12 @@ def render_markdown(records, meta):
         "",
         "**Revision:** 1  ",
         "**Last modified:** {}  ".format(meta.get("generated_at", "")),
-        "**Records:** %d  " % len(records),
-        "**Bluff-proofed:** %d  " % sum(1 for r in records if r["bluff_proofed"]),
-        "**Physical-evidence:** %d  " % sum(
-            1 for r in records if r["physical_evidence"]),
+        f"**Records:** {len(records)}  ",
+        f"**Bluff-proofed:** {sum(1 for r in records if r['bluff_proofed'])}  ",
+        f"**Physical-evidence:** {sum(1 for r in records if r['physical_evidence'])}  ",
         "",
-        "Every field below is DERIVED from the source by the catalog engine "
-        "(§11.4.6 no-guessing — gaps marked UNCONFIRMED, never invented).",
+        ("Every field below is DERIVED from the source by the catalog engine "
+         "(§11.4.6 no-guessing — gaps marked UNCONFIRMED, never invented)."),
         "",
     ]
     for typ in sorted(tree):

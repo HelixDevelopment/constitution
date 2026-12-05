@@ -133,13 +133,13 @@ def make_counter(name: str) -> Callable[[str], int]:
     """Return a real BPE token counter. A missing tokenizer is an environment error, never a guess."""
     try:
         import tiktoken  # noqa: PLC0415 - optional heavy dependency, resolved on demand
-    except Exception as exc:
+    except Exception as exc:  # noqa: BLE001 - any import failure is the reason this counter is unavailable, and it is named
         raise RuntimeError(
             f"tiktoken is required (pip install tiktoken): {type(exc).__name__}: {exc}"
         ) from None
     try:
         enc = tiktoken.get_encoding(name)
-    except Exception as exc:
+    except Exception as exc:  # noqa: BLE001 - any loader failure becomes a named refusal, never a traceback
         raise RuntimeError(f"unknown tiktoken encoding {name!r}: {exc}") from None
     return lambda text: len(enc.encode(text))
 
@@ -266,7 +266,7 @@ def main(argv: list[str] | None = None) -> int:
     for payload in payloads:
         try:
             row = measure_payload(payload, count, args.iterations)
-        except Exception as exc:  # a failed payload must name itself, not abort the whole table silently
+        except Exception as exc:  # noqa: BLE001 - a failed payload must name itself, not abort the whole table silently
             return _fail(f"{payload['name']}: {type(exc).__name__}: {exc}", 1)
         rows.append(row)
         if not args.quiet:

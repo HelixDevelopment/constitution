@@ -366,7 +366,7 @@ def main(argv=None):
         doc_set.add(start_rel)
 
     doc_texts = {}
-    depth, edges, max_depth, unresolved = bfs(
+    depth, edges, max_depth, _unresolved = bfs(
         root, start_rel, doc_set, doc_texts, max(0, args.max_hops)
     )
 

@@ -559,7 +559,7 @@ def main(argv):
             exempt = [x for x in argv[3].split(",") if x]
         found = unrecognised_call_forms(lines, exempt)
         for n, ident, gid in found:
-            print("UNRECOGNISED-CALL-FORM: %s %s (line %d)" % (ident, gid, n))
+            print(f"UNRECOGNISED-CALL-FORM: {ident} {gid} (line {n})")
         return 1 if found else 0
     # --report
     wr = detect_gate_wrappers(lines)
@@ -568,10 +568,9 @@ def main(argv):
         if ident in wr:
             per.setdefault(ident, set()).add(gid)
     for name, info in sorted(wr.items()):
-        print("wrapper %s (line %d, label var %s, desc arg %s): %d gate(s)" % (
-            name, info["def_line"], info["label_var"], info["desc_idx"],
-            len(per.get(name, ()))))
-    print("verdict-line-only gates (F3): %d" % len(verdict_line_ids(lines)))
+        print(f"wrapper {name} (line {info['def_line']}, label var {info['label_var']}, "
+              f"desc arg {info['desc_idx']}): {len(per.get(name, ()))} gate(s)")
+    print(f"verdict-line-only gates (F3): {len(verdict_line_ids(lines))}")
     return 0
 
 

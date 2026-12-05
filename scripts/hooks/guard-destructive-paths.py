@@ -3582,26 +3582,26 @@ def make_lines(body, just=False):
     out = []
     for line in body.split("\n"):
         if line[:1] == "\t" or (just and line[:1] == " " and line.strip()):
-            l = line.strip()
-            l = re.sub(r"^[@\-+]+", "", l)
-            l = l.replace("$(RM)", "rm -f").replace("${RM}", "rm -f").replace("$$", "$")
-            l = re.sub(r"\$\(([A-Za-z_][\w-]*)\)", r"${\1}", l)
-            out.append(l)
+            ln = line.strip()
+            ln = re.sub(r"^[@\-+]+", "", ln)
+            ln = ln.replace("$(RM)", "rm -f").replace("${RM}", "rm -f").replace("$$", "$")
+            ln = re.sub(r"\$\(([A-Za-z_][\w-]*)\)", r"${\1}", ln)
+            out.append(ln)
     return "\n".join(out)
 
 
 def yaml_lines(body):
     out = []
     for line in body.split("\n"):
-        l = line.strip()
-        l = re.sub(r"^-\s+", "", l)
-        l = re.sub(r"^(?:run|script|command|cmd|shell|before_script|after_script)\s*:\s*", "", l)
-        l = l.strip()
-        if len(l) > 1 and l[0] == l[-1] and l[0] in "'\"":
-            l = l[1:-1]
-        if l in ("|", ">", "|-", ">-"):
+        ln = line.strip()
+        ln = re.sub(r"^-\s+", "", ln)
+        ln = re.sub(r"^(?:run|script|command|cmd|shell|before_script|after_script)\s*:\s*", "", ln)
+        ln = ln.strip()
+        if len(ln) > 1 and ln[0] == ln[-1] and ln[0] in "'\"":
+            ln = ln[1:-1]
+        if ln in ("|", ">", "|-", ">-"):
             continue
-        out.append(l)
+        out.append(ln)
     return "\n".join(out)
 
 
@@ -3617,7 +3617,7 @@ def script_text(path, body, head="", extless_is_script=False):
     if kind == "yaml":
         return yaml_lines(body)
     if kind == "docker":
-        return "\n".join(re.sub(r"^\s*RUN\s+", "", l) for l in body.split("\n") if re.match(r"\s*RUN\s", l))
+        return "\n".join(re.sub(r"^\s*RUN\s+", "", ln) for ln in body.split("\n") if re.match(r"\s*RUN\s", ln))
     return None
 
 

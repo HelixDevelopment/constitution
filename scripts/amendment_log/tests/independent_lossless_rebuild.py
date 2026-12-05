@@ -55,10 +55,10 @@ def read(path) -> str:
 
 
 def preamble_cell_index(lines, label):
-    end = next((i for i, l in enumerate(lines) if l.startswith("## ")), len(lines))
+    end = next((i for i, ln in enumerate(lines) if ln.startswith("## ")), len(lines))
     idx = [i for i in range(end) if lines[i].startswith(CELL)]
     if len(idx) != 1:
-        die("%s: %d Status summary rows before the first heading (need exactly 1)" % (label, len(idx)))
+        die(f"{label}: {len(idx)} Status summary rows before the first heading (need exactly 1)")
     if not lines[idx[0]].endswith(" |"):
         die(f"{label}: the Status summary row does not end with ' |'")
     return idx[0]
@@ -118,19 +118,20 @@ def figures_checks(archive_text, entries, carrier_lines, cell_i):
     moved = " ".join(entries)
     n, b, h = header_figures(archive_text)
     good = figures_match(n, b, h, entries)
-    print("3. archive header entries=%d bytes=%d vs recomputed entries=%d bytes=%d sha256 %s -> %s" % (
-        n, b, len(entries), len(moved.encode("utf-8")), "match" if h == sha(moved) else "DIFFERENT", "OK" if good else "BAD"))
+    print(f"3. archive header entries={n} bytes={b} vs recomputed entries={len(entries)} "
+          f"bytes={len(moved.encode('utf-8'))} sha256 "
+          f"{'match' if h == sha(moved) else 'DIFFERENT'} -> {'OK' if good else 'BAD'}")
     ok &= good
     starts = all(e.startswith(("Prior: ", "Prior round: ")) for e in entries)
     print("   every entry starts with a Prior marker: %s" % ("OK" if starts else "BAD"))
     ok &= starts
     mutated, k = corrupt_middle(entries)
     neg = not figures_match(n, b, h, mutated)
-    print("4. negative control (entry %d changed by one byte) is REJECTED by the figures check: %s" % (k, "OK" if neg else "BAD"))
+    print(f"4. negative control (entry {k} changed by one byte) is REJECTED by the figures check: {'OK' if neg else 'BAD'}")
     ok &= neg
     cell = carrier_lines[cell_i]
     compact = len(cell.encode("utf-8")) < 1200 and POINTER in cell
-    print("   cell is a compact one-line hook with the pointer (%d bytes): %s" % (len(cell.encode("utf-8")), "OK" if compact else "BAD"))
+    print(f"   cell is a compact one-line hook with the pointer ({len(cell.encode('utf-8'))} bytes): {'OK' if compact else 'BAD'}")
     ok &= compact
     return ok
 
@@ -155,7 +156,7 @@ def main(argv):
     inew = preamble_cell_index(new_lines, argv[1])
     ok = True
     if ip != inew:
-        print("1. the Status summary row moved from line %d to line %d -> BAD" % (ip + 1, inew + 1))
+        print(f"1. the Status summary row moved from line {ip + 1} to line {inew + 1} -> BAD")
         ok = False
     orig_row = pre_lines[ip]
     new_row = new_lines[inew]
@@ -164,19 +165,20 @@ def main(argv):
 
     rebuilt = row_of(kept, entries)
     lossless = is_lossless(orig_row, kept, entries)
-    print("1. pre-change row  bytes=%d sha256=%s" % (len(orig_row.encode("utf-8")), sha(orig_row)))
-    print("   rebuilt row     bytes=%d sha256=%s -> %s" % (len(rebuilt.encode("utf-8")), sha(rebuilt), "LOSSLESS" if lossless else "MISMATCH"))
+    print(f"1. pre-change row  bytes={len(orig_row.encode('utf-8'))} sha256={sha(orig_row)}")
+    print(f"   rebuilt row     bytes={len(rebuilt.encode('utf-8'))} sha256={sha(rebuilt)} -> "
+          f"{'LOSSLESS' if lossless else 'MISMATCH'}")
     ok &= lossless
 
     if len(pre_lines) != len(new_lines):
-        print("2. line count changed %d -> %d -> BAD" % (len(pre_lines), len(new_lines)))
+        print(f"2. line count changed {len(pre_lines)} -> {len(new_lines)} -> BAD")
         ok = False
     else:
         differing = []
-        for i, (a, b) in enumerate(zip(pre_lines, new_lines)):
+        for i, (a, b) in enumerate(zip(pre_lines, new_lines, strict=False)):
             if i != ip and a != b:
                 m = re.match(r"\| ([A-Za-z ]+) \|", a)
-                differing.append(m.group(1) if m else "line %d" % (i + 1))
+                differing.append(m.group(1) if m else f"line {i + 1}")
         rev_pre = re.search(r"^\| Revision \| (\d+) \|$", "\n".join(pre_lines[:60]), re.MULTILINE)
         rev_new = re.search(r"^\| Revision \| (\d+) \|$", "\n".join(new_lines[:60]), re.MULTILINE)
         rev_ok = True
@@ -191,7 +193,7 @@ def main(argv):
 
     corrupted, k = corrupt_middle(entries)
     detected = not is_lossless(orig_row, kept, corrupted)
-    print("   negative control (entry %d corrupted) is REJECTED by the lossless check: %s" % (k, "OK" if detected else "BAD"))
+    print(f"   negative control (entry {k} corrupted) is REJECTED by the lossless check: {'OK' if detected else 'BAD'}")
     ok &= detected
     print("RESULT:", "ALL OK" if ok else "FAILED")
     return 0 if ok else 1

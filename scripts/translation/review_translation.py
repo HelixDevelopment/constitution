@@ -12,7 +12,14 @@ Usage:
 
 Exit: 0=PASS, 1=FAIL, 2=ERROR.
 """
-import argparse, json, os, re, sys, time, urllib.request, urllib.error
+import argparse
+import json
+import os
+import re
+import sys
+import time
+import urllib.error
+import urllib.request
 
 LANG_NAMES = {
     "en": "English", "ru": "Russian", "sr": "Serbian", "de": "German",
@@ -50,8 +57,10 @@ def main():
     ap.add_argument("--out", default="")
     a = ap.parse_args()
 
-    src = open(a.src, encoding="utf-8").read()
-    tr = open(a.translated, encoding="utf-8").read()
+    with open(a.src, encoding="utf-8") as fh:
+        src = fh.read()
+    with open(a.translated, encoding="utf-8") as fh:
+        tr = fh.read()
     if a.article:
         src, tr = strip_frontmatter(src), strip_frontmatter(tr)
     langname = LANG_NAMES.get(a.lang, a.lang)
@@ -94,7 +103,7 @@ def main():
             if e.code in (429, 500, 502, 503, 529):
                 time.sleep(8 * (attempt + 1)); continue
             break
-        except Exception as e:
+        except Exception as e:  # noqa: BLE001 — any reviewer-engine failure becomes a named ERROR verdict, never a traceback
             last_err = str(e)[:160]; time.sleep(5 * (attempt + 1)); continue
     if resp is None:
         print(json.dumps({"verdict": "ERROR", "error": last_err})); sys.exit(2)
@@ -109,7 +118,8 @@ def main():
     out = json.dumps(data, ensure_ascii=False)
     if a.out:
         os.makedirs(os.path.dirname(a.out), exist_ok=True)
-        open(a.out, "w", encoding="utf-8").write(out)
+        with open(a.out, "w", encoding="utf-8") as fh:
+            fh.write(out)
     print(out)
     sys.exit(0 if data.get("verdict") == "PASS" else (1 if data.get("verdict") == "FAIL" else 2))
 
