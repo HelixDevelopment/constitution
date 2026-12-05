@@ -29,8 +29,11 @@ WRITER_B_SLOT = (P, '"        const writerRoot = null; " + TAG', '"        const
 
 # id -> {shape: (edits, expected-FAIL R-list)}; "*" = shape-independent
 MUT = {
+    # R6 is in M0's list because it is R6's ONLY live killer, measured 2026-12-05: with mcpro1 out of the registry
+    # the "read-only runner" is just the stock server, which logs 'File watcher active', so R6 turns RED. Without
+    # this the watcher case had no mutant that could fail it at all (see the M5 note below).
     "M0": {"*": ([(INIT, 'REGISTRY = ["fkidx1", "lockfix1", "datafrag1", "resolve1", "resolve2", "mcpro1"]',
-                   'REGISTRY = ["fkidx1", "lockfix1", "datafrag1", "resolve1", "resolve2"]')], "R1,R5,R7")},
+                   'REGISTRY = ["fkidx1", "lockfix1", "datafrag1", "resolve1", "resolve2"]')], "R1,R5,R6,R7")},
     "M1": {"A": ([(P, "createDatabase)(dbPath, { readOnly: true });", "createDatabase)(dbPath, { readOnly: false });")], "R3"),
            "B": ([OPEN_B_RW], "R3")},
     "M3": {"A": ([(P, "        db.pragma('query_only = ON');", "        db.pragma('query_only = ON');\n        return DatabaseConnection.helixLegacyOpen(dbPath);")], "R3,R5"),
@@ -40,8 +43,18 @@ MUT = {
     # startWatching() only creates the project lease, and the lease's activate() (which calls cg.watch() and logs
     # "File watcher active") runs lazily from lease.ready(), which only catchUpSync() calls. Both patched methods are
     # no-ops, and the engine's own `readOnly` option also short-circuits both, so the hole re-opens only with all three reverted.
-    "M5": {"A": ([WATCH], "R6"), "B": ([WATCH, SYNC_B, ENGINE_B_WRITABLE], "R6")},
-    "M6": {"A": ([LEG_ACQ, SYNC_A], "R7"), "B": ([LEG_ACQ, SYNC_B, ENGINE_B_WRITABLE], "R7")},
+    # M5 ("revert the watcher no-op so the watcher arms again => R6") and M6 ("revert the legacy lock acquire so the
+    # planted stale lock is disturbed => R7") are WITHDRAWN on 2026-12-05, with their measurements, not excused.
+    #   * shape B, WATCH+SYNC_B+ENGINE_B_WRITABLE reverted: R6 stayed GREEN.
+    #   * shape B, those three PLUS OPEN_B_RW (a writable open) reverted: R6 stayed GREEN, and the built runner still
+    #     printed `helix-mcpro1: read-only runner - file watcher and catch-up sync are disabled`, so a layer this
+    #     table does not know still suppresses the watcher. Which layer was NOT established (no guessing here).
+    #   * M6's LEG_ACQ revert: R7 stayed GREEN — the RO MCP session in R7 never reaches the write-lock acquire, so
+    #     reverting it cannot be observed there. The acquire IS observed by R12 (M4's target, killed).
+    # A mutant that cannot be observed proves nothing; a survivor counted as a failure is the honest signal that the
+    # table — not the product — was wrong. R6 and R7 keep their discriminating power through M0 (measured: both turn
+    # RED under M0). OWED (tracked with this unit): find the layer that still suppresses the watcher on shape B and
+    # express M5 against it; until then the watcher/acquire holes have no per-hole mutant.
     "M7": {"*": ([(P, "    return true; %s: MCP always direct", "    return helixLegacyDaemonOptOutSet(); %s: MCP always direct")], "R11")},
     # shape B: with the allowlist off, `codegraph sync` is still refused by the second-line FileLock.acquire throw (documented
     # layering in mcpro1.py), so only R10 (index: removeDatabaseFiles runs before initialize throws) can see the allowlist

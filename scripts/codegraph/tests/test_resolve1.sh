@@ -11,6 +11,8 @@
 #                R4  real getAllFilePaths() queries during a full index do NOT grow
 #                    with the number of references (stock: ~1 query per PascalCase
 #                    `calls` ref once vue is detected) and stay <= R4_MAX
+#                R3o the initialize() memo reset is inserted ONLY when the upstream reaches
+#                    detectFrameworks() before it clears (golden pair + refusal; §11.4.201(1))
 #                R5  vue.resolveComponent's .vue subset is derived once per file-list
 #                    identity (probe counts files scanned per resolve call)
 #                R5b a .vue file added after the first resolve, then clearCaches(), is
@@ -89,6 +91,42 @@ fi
 if t_want R3; then
     [ "$(jq_ vue_before)" = False ] && [ "$(jq_ vue_after_init)" = True ]
     t_check R3 "initialize() re-detects frameworks against the current file set" $? "$P"
+fi
+if t_want R3o; then
+    # R3o — the ORDER-AWARE half of R3, proved on a golden pair (section 11.4.201(1)): resolve1.plan() inserts the
+    # initialize() memo reset ONLY for an upstream that reaches detectFrameworks() before a clearCaches() call
+    # (1.6.0). The installed upstream (1.6.4) clears first, so there it would be dead code — and dead code that hid
+    # R3 from every single-edit mutant (two independently sufficient resets; measured: with both present, mutating
+    # either left R3 PASSING). A predicate that always answered False would silently drop the 1.6.0 guarantee, and
+    # no test with only 1.6.4 installed would notice, so both shapes are driven here synthetically: the function
+    # under test is the real one, the INPUT is a fixture.
+    python3 - "$CG_DIR" <<'PY'
+import sys
+sys.path.insert(0, sys.argv[1])
+from runner_patches import resolve1 as r
+from runner_patches.common import Refuse
+# 1.6.0 shape: detectFrameworks() is reached BEFORE initialize() clears the caches.
+pre = ("    initialize(frameworks) {\n"
+       "        this.frameworks = frameworks\n"
+       "            ? (0, fw_1.getAllFrameworkResolvers)()\n"
+       "            : (0, fw_1.detectFrameworks)(this.context);\n"
+       "        this.clearCaches();\n"
+       "    }\n")
+# 1.6.4 shape: clearCaches() is already called first, so the reset is dead code.
+post = ("    initialize(frameworks) {\n"
+        "        this.clearCaches();\n"
+        "        this.frameworks = (0, fw_1.detectFrameworks)(this.context);\n"
+        "    }\n")
+# An unreadable shape must REFUSE, never guess (section 11.4.201(4)).
+refused = False
+try:
+    r.init_reset_needed("    initialize(frameworks) {\n    }\n")
+except Refuse:
+    refused = True
+ok = r.init_reset_needed(pre) is True and r.init_reset_needed(post) is False and refused
+sys.exit(0 if ok else 1)
+PY
+    t_check R3o "initialize() reset is inserted only when the upstream detects before it clears (golden pair + refusal)" $? "pre/post/refuse"
 fi
 if t_want R5; then
     probe "$W/fx_vue" probe_vue vue; echo "probe-vue $P"

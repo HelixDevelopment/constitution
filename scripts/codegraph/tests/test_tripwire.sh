@@ -10,7 +10,9 @@
 # Usage        bash test_tripwire.sh ; ONLY=T1,T4 bash test_tripwire.sh
 # Inputs       tests/fixtures/stub_cg (node stub with the real process identity)
 # Outputs      RESULT lines; exit 1 on any failure
-# Side effects short-lived stub/carrier processes (identity-checked cleanup)
+# Side effects short-lived stub/carrier processes; cleanup kills the carrier's DESCENDANTS too (the
+#              `sleep 300` it forks outlived the carrier and leaked one process per run — §11.4.232).
+#              T5 SKIPs (topology_unsupported) only when no filesystem has the free space its premise needs.
 # Dependencies bash, node, coreutils (df)
 # Cross-refs   ../disk_tripwire.sh, run_all.sh, test_mutation.sh
 # ============================================================================
@@ -27,10 +29,14 @@ LIVE=""; CAR=""
 cleanup() {
     t_kill_codegraph_pid "$LIVE"
     case "$CAR" in ''|*[!0-9]*) ;; *)
+        # The carrier is `bash -c 'sleep 300; :'` and forks `sleep 300`; killing only the shell orphans the
+        # sleep (§11.4.232) — measured 2026-12-05: one orphan per run, the full-suite `leaked=1`. Kill the
+        # descendants FIRST (while they still have a parent to attribute them to), then the carrier.
+        [ "$CAR" -gt 1 ] && t_kill_descendants "$CAR" > /dev/null
         [ "$CAR" -gt 1 ] && tr '\0' ' ' 2>/dev/null < "/proc/$CAR/cmdline" | grep -q '^bash -c sleep 300; : ' && kill -TERM "$CAR" 2>/dev/null ;;
     esac
 }
-trap cleanup EXIT
+trap 'cleanup; t_workdir_cleanup' EXIT   # this file installs its own EXIT trap, so it chains the shared work-dir cleanup
 
 spawn_live() {
     STUB_SLEEP_MS="${1:-60000}" node "$W/stub/lib/dist/bin/codegraph.js" sleep >/dev/null 2>&1 &
@@ -103,11 +109,30 @@ if t_want T4; then
 fi
 
 if t_want T5; then
-    spawn_live 2000
-    bash "$TW" --pid "$LIVE" --dir "$W" --min-gib 5 --interval 1 --log "$W/t5.log" >/dev/null 2>&1; rc=$?
-    [ "$rc" -eq 0 ] && grep -q 'gone' "$W/t5.log" && [ ! -f "$W/t5.log.TRIPPED" ]
-    t_check T5 "enough free disk -> no trip; exits 0 when the indexer ends" $? "rc=$rc"
-    LIVE=""
+    # T5's premise is "the filesystem really has more free space than the threshold", and the tripwire's documented
+    # floor is 5 GiB (T3 pins the bound [5,500]), so the case is IMPOSSIBLE on a scratch filesystem with less. That
+    # is not a product failure and must not be reported as one: measured 2026-12-04 in a full retest, /tmp was 77 %
+    # full, `--min-gib 5` correctly tripped, and T5 reported rc=10 — an honest tripwire and a FAILED case. Choose a
+    # directory on a filesystem that can hold the premise (measured with df, never assumed), record which one, and
+    # SKIP with the measured numbers when this host has none (a SKIP is never a PASS).
+    t5_min=5
+    t5_dir=""; t5_free=""
+    for cand in "$W" "$CG_DIR/../.." "${HOME:-/nonexistent}"; do
+        [ -d "$cand" ] || continue
+        t5_free="$(df -B1 --output=avail "$cand" 2>/dev/null | tail -1 | tr -d ' ')"
+        case "$t5_free" in ''|*[!0-9]*) t5_free=0 ;; esac
+        if [ "$t5_free" -ge $(( (t5_min + 1) * 1073741824 )) ]; then t5_dir="$cand"; break; fi
+    done
+    if [ -z "$t5_dir" ]; then
+        t_skip T5 "enough free disk -> no trip; exits 0 when the indexer ends" topology_unsupported \
+            "no filesystem with >= $((t5_min + 1)) GiB free (needed by the tripwire's 5 GiB floor): measured avail=${t5_free:-0} bytes on the scratch filesystem"
+    else
+        spawn_live 2000
+        bash "$TW" --pid "$LIVE" --dir "$t5_dir" --min-gib "$t5_min" --interval 1 --log "$W/t5.log" >/dev/null 2>&1; rc=$?
+        [ "$rc" -eq 0 ] && grep -q 'gone' "$W/t5.log" && [ ! -f "$W/t5.log.TRIPPED" ]
+        t_check T5 "enough free disk -> no trip; exits 0 when the indexer ends" $? "rc=$rc dir=$t5_dir avail=${t5_free}B min_gib=$t5_min"
+        LIVE=""
+    fi
 fi
 
 if t_want T6; then
