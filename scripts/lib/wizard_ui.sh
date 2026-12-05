@@ -245,11 +245,11 @@ ui_step() {
     ui__emit step "$*"
   fi
 }
-ui_info()   { [ "$WU_QUIET" = 1 ] && return 0; ui__emit info "$*"; }
-ui_ok()     { [ "$WU_QUIET" = 1 ] && return 0; WU_CHANGED+=("$*"); ui__emit ok "$*"; }
+ui_info()   { [ "${WU_QUIET:-0}" = 1 ] && return 0; ui__emit info "$*"; }
+ui_ok()     { [ "${WU_QUIET:-0}" = 1 ] && return 0; WU_CHANGED+=("$*"); ui__emit ok "$*"; }
 ui_warn()   { WU_WARNED+=("$*"); ui__emit warn "$*"; }
 ui_err()    { WU_FAILED+=("$*"); ui__emit error "$*"; }
-ui_detail() { { [ "$WU_VERBOSE" = 1 ] || [ "$WU_QUIET" = 1 ]; } && return 0; ui__emit detail "$*"; }
+ui_detail() { { [ "${WU_VERBOSE:-0}" = 1 ] || [ "${WU_QUIET:-0}" = 1 ]; } && return 0; ui__emit detail "$*"; }
 
 # ui_skip WHAT [WHY] — a deliberate omission. The WHY matters: an omission without
 # a reason is indistinguishable from a bug (§11.4.3 SKIP-with-reason).
@@ -262,14 +262,14 @@ ui_skip() {
 
 # ui_present TEXT — record something ALREADY in place. Kept separate from ui_ok so
 # the summary can tell "this run changed it" from "it was already correct".
-ui_present() { [ "$WU_QUIET" = 1 ] && return 0; WU_ALREADY+=("$*"); ui__emit info "$* (already present)"; }
+ui_present() { [ "${WU_QUIET:-0}" = 1 ] && return 0; WU_ALREADY+=("$*"); ui__emit info "$* (already present)"; }
 
 # ── progress ─────────────────────────────────────────────────────────────────
 # ui_progress_start LABEL — announce a long step before it runs.
 ui_progress_start() {
   WU_PROG_LABEL=$1
   WU_PROG_T0=$(ui__now)
-  [ "$WU_QUIET" = 1 ] && return 0
+  [ "${WU_QUIET:-0}" = 1 ] && return 0
   ui__emit detail "start: $1"
   return 0
 }
@@ -278,7 +278,7 @@ ui_progress_start() {
 # text mode, only when verbose. A \r in a log file is garbage, so it is never
 # written there; off a TTY this prints nothing at all.
 ui_progress_tick() {
-  { [ "$WU_TTY" = 1 ] && [ "$WU_JSON" = 0 ] && [ "$WU_QUIET" = 0 ] && [ "$WU_VERBOSE" = 1 ]; } || return 0
+  { [ "$WU_TTY" = 1 ] && [ "$WU_JSON" = 0 ] && [ "$WU_QUIET" = 0 ] && [ "${WU_VERBOSE:-0}" = 1 ]; } || return 0
   printf '\r%s  .. %s%s' "$WU_C_DIM" "${1:-$WU_PROG_LABEL}" "$WU_C_RESET" >&2
   return 0
 }
@@ -286,11 +286,11 @@ ui_progress_tick() {
 # ui_progress_done [ok|fail] — close the label with its duration.
 ui_progress_done() {
   local st=${1:-ok} t0=${WU_PROG_T0:-0} dur=$(( $(ui__now) - t0 ))
-  if { [ "$WU_TTY" = 1 ] && [ "$WU_JSON" = 0 ] && [ "$WU_VERBOSE" = 1 ] && [ "$WU_QUIET" = 0 ]; }; then
+  if { [ "$WU_TTY" = 1 ] && [ "$WU_JSON" = 0 ] && [ "${WU_VERBOSE:-0}" = 1 ] && [ "$WU_QUIET" = 0 ]; }; then
     printf '\r\033[K' >&2
   fi
   if [ "$st" = ok ]; then
-    [ "$WU_QUIET" = 1 ] || ui__emit ok "$WU_PROG_LABEL (${dur}s)"
+    [ "${WU_QUIET:-0}" = 1 ] || ui__emit ok "$WU_PROG_LABEL (${dur}s)"
   else
     ui__emit error "$WU_PROG_LABEL (${dur}s)"
   fi
@@ -363,7 +363,7 @@ ui__banner_mode() {
   # --quiet is an explicit request for no decorative output at all: honour it here
   # rather than relying on the title branch's own quiet handling, so the matrix in
   # this file's header and the code agree exactly.
-  [ "$WU_QUIET" = 1 ] && { printf 'none'; return 0; }
+  [ "${WU_QUIET:-0}" = 1 ] && { printf 'none'; return 0; }
   if [ "$WU_TTY" = 1 ] && [ "${TERM:-dumb}" != dumb ] && [ -z "${CI:-}" ]; then
     printf 'art'
   else
@@ -407,7 +407,7 @@ EOF
 # interactive terminal (the matrix above).
 ui__reveal_art() {
   local total=${WU_ART_ROWS:-0} chunk printed=0 line
-  if [ "$WU_TTY" != 1 ] || [ "$WU_JSON" = 1 ] || [ "$WU_QUIET" = 1 ] \
+  if [ "$WU_TTY" != 1 ] || [ "$WU_JSON" = 1 ] || [ "${WU_QUIET:-0}" = 1 ] \
      || ! command -v sleep >/dev/null 2>&1; then
     printf '%s\n' "${WU_ART_CACHE:-}"
     return 0

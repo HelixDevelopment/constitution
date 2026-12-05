@@ -1591,3 +1591,4 @@ Every guide under `docs/scripts/`. Generated one row per file so no guide is an 
 - [cm_python_lint_ratchet_mutation_test](cm_python_lint_ratchet_mutation_test.md)
 - [wi_query](wi_query.md)
 - [wiring_ledger](wiring_ledger.md)
+- [test_wizard_ui_preinit_guard](../tests/wizard_ui/test_wizard_ui_preinit_guard.sh)
