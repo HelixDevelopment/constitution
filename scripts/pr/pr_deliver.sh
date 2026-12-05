@@ -19,7 +19,7 @@
 #   pr_deliver.sh preflight [--task ID]           S0: prove a PR can be created, reviewed and merged
 #   pr_deliver.sh create    --task ID [--slug S] [--message M] [--roadmap-item ID]...
 #                                                          S1-S5: branch, commit, push, open (idempotent)
-#   pr_deliver.sh review    --task ID --verdict-file F --reviewer NAME [--substrate S]
+#   pr_deliver.sh review    --task ID --verdict-file F --reviewer NAME [--substrate S] [--dry-run]
 #                                                          S6-S8: post the independent verdict, read it back,
 #                                                                 post the aggregate GO record
 #   pr_deliver.sh merge     --task ID [--no-cleanup] [--dry-run]
@@ -98,7 +98,7 @@ USAGE
   pr_deliver.sh preflight [--task ID]
   pr_deliver.sh create    --task ID [--slug S] [--message M] [--roadmap-item ID]... [--multi-task-reason R]
                         [--no-commit]
-  pr_deliver.sh review    --task ID --verdict-file F --reviewer NAME [--substrate S] [--post-go]
+  pr_deliver.sh review    --task ID --verdict-file F --reviewer NAME [--substrate S] [--post-go] [--dry-run]
   pr_deliver.sh merge     --task ID [--no-cleanup] [--dry-run]
   pr_deliver.sh status    [--task ID]
   pr_deliver.sh recover   [--task ID] [--all]

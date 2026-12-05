@@ -1,7 +1,7 @@
 # provider_github.sh — guide
 
-**Revision:** 1
-**Last modified:** 2026-12-04T00:00:00Z
+**Revision:** 2
+**Last modified:** 2026-12-05T01:12:43Z
 
 Adapter: `scripts/pr/lib/provider_github.sh` (sourced by `scripts/pr/lib/provider.sh`; never executed on its
 own). Engine guide: `docs/scripts/pr_deliver.md`. Manual:
@@ -68,9 +68,12 @@ prv_merge 128 4f2c1a9… merge-commit                        # pins the head
   credential selection.
 - Read verbs use `--jq` filters that emit the neutral record shape directly, so no JSON ever reaches the
   shell: `prv_pr_view` emits `number= state= head= base= draft= mergeable= merge_state= merge_commit= url=
-  head_owner=`.
+  head_owner= author=`.
 - `head_owner` is what lets `merge` refuse a fork pull request with `fork_pr_unsupported:<owner>`; a provider
   that reports nothing makes the engine claim nothing.
+- `author` is the pull request's author account, read back rather than assumed. `review` refuses a verdict filed
+  under it (`reviewer_is_author:<name>`) and `merge` excludes its PASS verdicts from the quorum — the
+  author != reviewer invariant (§11.4.240).
 - `prv_branch_delete` deletes `refs/heads/<branch>` through the git-refs API; `prv_assign` and
   `prv_request_reviewers` build one `--add-*` flag per list member and are no-ops on an empty list.
 

@@ -16,6 +16,16 @@
 #   (S7/S8), merge with every condition verified (S9), read back the merged state and the landing form (S10),
 #   prove 11.4.299 parity (S11), retire the branch (S12).
 #
+#   INDEPENDENCE is a hard condition of that flow, enforced twice and never assumed:
+#     * `review` refuses a verdict whose reviewer IS the pull request's author (`reviewer_is_author:<name>`),
+#       before any write, for a comment and for an event, and under `--dry-run` too -- a platform refuses an
+#       author's own approving review (measured: GitHub 422 "Review Can not approve your own pull request")
+#       and a self-review is not an independent review (11.4.240). `--dry-run` prints the exact payload it
+#       would post (`DRY-RUN-PAYLOAD-BEGIN` .. `DRY-RUN-PAYLOAD-END`) and writes nothing.
+#     * `merge` counts the quorum over DISTINCT reviewers EXCLUDING the author, discloses the excluded records
+#       (`CONDITION: self_reviews_ignored=<n>`), and refuses a merge whose only PASS verdicts are the author's
+#       as `review_not_independent:<author>`.
+#
 # Inputs
 #   the validated declaration, an initialised journal, the PR_* argument globals of pr_deliver.sh, the tree
 #
@@ -373,6 +383,17 @@ $rows
 EOF
 }
 
+# pr_author_identity VIEW: the pull request's author as the provider reports it, falling back to the ACTING
+# identity when the provider reports nothing here (a provider that says nothing makes no claim, and the engine
+# then makes none either -- 11.4.6). Used by BOTH the review step and the merge step so the independence rule
+# is one rule, not two that can drift.
+pr_author_identity() {
+  local view="$1" a
+  a="$(pr_field "$view" author 2>/dev/null || true)"
+  [ -n "$a" ] || a="$(prv_identity 2>/dev/null || true)"
+  printf '%s' "$a"
+}
+
 pr_cmd_review() {
   if [ "$(pr_cfg_get mode)" != "pr" ]; then
     pr_out "RESULT: NO-OP"; pr_out "REASON: nothing_to_do:mode_direct"; return 0
@@ -404,6 +425,21 @@ pr_cmd_review() {
     pr_out "RESULT: REFUSED"; pr_out "REASON: review_head_mismatch:${PR_VF_HEAD:0:12}_vs_${head:0:12}"
     pr_journal_append refused "reason=review_head_mismatch" "pr=$n"; return 3
   fi
+  # A review is INDEPENDENT only when it is not the author's (11.4.240 producer != verifier / 11.4.297(D)).
+  # On a single-identity host the platform itself refuses an author's approving review (measured: GitHub 422
+  # "Review Can not approve your own pull request"), and a self-review recorded as an independent verdict
+  # would turn the merge gate into a self-certification. Refused BEFORE any write, for a comment and for an
+  # event alike, and the dry run is refused the same way (a dry run shows what WOULD happen, not a bypass).
+  local author
+  author="$(pr_author_identity "$view")"
+  if [ -n "${PR_REVIEWER:-}" ] && [ "$PR_REVIEWER" = "$author" ]; then
+    pr_out "RESULT: REFUSED"; pr_out "REASON: reviewer_is_author:$PR_REVIEWER"
+    pr_out "DETAIL: the reviewer identity equals the pull request author ($author). A platform refuses an author's own approving review (measured: GitHub 422 \"Review Can not approve your own pull request\") and a self-review is not an independent review (11.4.240): an independent reviewer must post it. No review was posted."
+    pr_journal_append refused "reason=reviewer_is_author" "pr=$n" "head=$head"
+    return "$PR_EXIT_REFUSED"
+  fi
+  pr_out "INDEPENDENCE: reviewer=$PR_REVIEWER author=$author (distinct)"
+
   local substrate
   substrate="${PR_SUBSTRATE:-${PR_VF_SUBSTRATE:-$(pr_cfg_get review_substrate)}}"
   local marker body
@@ -429,6 +465,18 @@ pr_cmd_review() {
       return 3
     fi
     event="APPROVE"
+  fi
+  # --dry-run: show the EXACT payload the provider would receive and stop. Nothing is written, and the
+  # refusal checks above have already run, so a dry run is a rehearsal of the real decision, never a bypass.
+  if [ "$PR_DRY_RUN" -eq 1 ]; then
+    pr_out "DRY-RUN: would post a $event review on #$n head=$head as $PR_REVIEWER (nothing was posted)"
+    pr_out "DRY-RUN-PAYLOAD-BEGIN"
+    sed -n 'p' "$body"
+    pr_out "DRY-RUN-PAYLOAD-END"
+    pr_out "DRY-RUN: the provider would be called as: review_post #$n commit=$head event=$event"
+    rm -f -- "$body"
+    pr_finish OK
+    return 0
   fi
   if ! prv_review_post "$n" "$head" "$event" "$body"; then
     local txt; txt="$(prv_review_post "$n" "$head" "$event" "$body" 2>&1 || true)"
@@ -627,10 +675,22 @@ pr_cmd_merge() {
     pr_journal_append refused "reason=go_record_absent" "pr=$n"; return 3
   fi
   pr_out "CONDITION: go_record=$go"
-  # (b) the individual PASS verdicts, read back for THIS head
-  local count min
-  count="$(pr_review_scan "$n" "$head" | sed '/^$/d' | awk -F'|' '$4 == "PASS"' | cut -d'|' -f2 | sort -u | wc -l | tr -d ' ')"
+  # (b) the individual PASS verdicts, read back for THIS head. A verdict whose reviewer IS the pull request's
+  # author is not an independent review (11.4.240) and is counted separately, never toward the quorum: on a
+  # single-identity host the platform refuses the author's own approving review, so a PASS recorded under the
+  # author's name is either a mislabelled record or a self-certification, and neither is a gate.
+  local count min author allpass self_n
+  author="$(pr_author_identity "$view")"
+  allpass="$(pr_review_scan "$n" "$head" | sed '/^$/d' | awk -F'|' '$4 == "PASS"')"
+  self_n="$(printf '%s' "$allpass" | sed '/^$/d' | awk -F'|' -v a="$author" '$2 == a' | wc -l | tr -d ' ')"
+  count="$(printf '%s' "$allpass" | sed '/^$/d' | awk -F'|' -v a="$author" '$2 != a' | cut -d'|' -f2 | sort -u | wc -l | tr -d ' ')"
   min="$(pr_cfg_get review_fanout_min)"
+  [ "${self_n:-0}" -gt 0 ] && pr_out "CONDITION: self_reviews_ignored=$self_n (author=$author)"
+  if [ "${self_n:-0}" -gt 0 ] && [ "$count" -eq 0 ]; then
+    pr_out "RESULT: REFUSED"; pr_out "REASON: review_not_independent:$author"
+    pr_out "DETAIL: the only PASS verdicts on record for ${head:0:12} were posted by the pull request's own author, so no independent review exists (11.4.240). An independent reviewer must review this head; the author's merge attempt cannot stand in for it."
+    pr_journal_append refused "reason=review_not_independent" "pr=$n" "head=$head"; return "$PR_EXIT_REFUSED"
+  fi
   if [ "$count" -lt "$min" ]; then
     pr_out "RESULT: REFUSED"; pr_out "REASON: review_quorum_unmet:$count/$min"
     pr_journal_append refused "reason=review_quorum_unmet" "pr=$n"; return 3

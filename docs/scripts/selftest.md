@@ -1,7 +1,7 @@
 # selftest.sh — guide
 
-**Revision:** 2
-**Last modified:** 2026-12-04T21:12:28Z
+**Revision:** 3
+**Last modified:** 2026-12-05T01:07:52Z
 
 Script: `scripts/pr/selftest.sh`. Companion: [`selftest_mutations.sh`](selftest_mutations.md). Engine guide:
 [`pr_deliver.md`](pr_deliver.md), manual: `docs/manuals/pr_delivery_engine_manual.md`, task guide:
@@ -28,7 +28,8 @@ suite preflight    77 passed, 0 failed
 suite lifecycle    76 passed, 0 failed
 suite recovery     45 passed, 0 failed
 suite edge_cases   38 passed, 0 failed
-TOTAL: 279 passed, 0 failed
+suite independence 44 passed, 0 failed
+TOTAL: 323 passed, 0 failed
 RESULT: PASS
 ```
 
@@ -65,4 +66,4 @@ push or pull request.
 
 ## Last verified
 
-2026-12-04 — 279 assertions, 0 failures.
+2026-12-04 — 323 assertions, 0 failures.

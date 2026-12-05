@@ -1,7 +1,7 @@
 # Pull-request delivery engine FAQ
 
-**Revision:** 1
-**Last modified:** 2026-12-04T00:00:00Z
+**Revision:** 2
+**Last modified:** 2026-12-05T01:07:51Z
 
 Manual: [`docs/manuals/pr_delivery_engine_manual.md`](../manuals/pr_delivery_engine_manual.md). Task guide:
 [`docs/guides/pr_delivery_task_guide.md`](../guides/pr_delivery_task_guide.md). Operator guide:
@@ -73,6 +73,22 @@ platform-enforced, and the engine says so rather than implying otherwise.
 then attempts the event too, and refuses with `self_approval_impossible:<me>` when the authenticated identity is
 an author.
 
+### Can the author review their own pull request?
+
+No, and the engine refuses it in two places rather than relying on the platform to catch it:
+
+- `review --reviewer <the author>` ends `REFUSED reviewer_is_author:<name>` **before** anything is posted (for a
+  comment review and for an event, and under `--dry-run` too). The output shows the comparison it made:
+  `INDEPENDENCE: reviewer=<r> author=<a> (distinct)`. The author is read from the provider's view, so it is the
+  pull request's real author and not an assumption about who is running the command.
+- `merge` never counts a `PR-VERDICT` whose reviewer is the author toward the quorum. The excluded records are
+  disclosed as `CONDITION: self_reviews_ignored=<n> (author=<a>)`, and a merge whose only PASS verdicts belong
+  to the author is refused as `REFUSED review_not_independent:<author>` — a specific refusal, not a bare
+  "quorum unmet".
+
+Want to see what a review would post without posting it? `review --dry-run` prints the marker and body between
+`DRY-RUN-PAYLOAD-BEGIN` and `DRY-RUN-PAYLOAD-END` and makes no write. Every refusal above still applies.
+
 ### The reviewer cannot be assigned / the reviewer request is refused. What now?
 
 Depends on which case you are in, and the engine distinguishes them:
@@ -104,8 +120,9 @@ moved head voids every verdict (`head_moved`).
 ### Does one PASS verdict suffice?
 
 Only if `review_fanout_min` is 1. It defaults to 2, and the quorum is counted from distinct reviewers carrying
-a PASS for that exact head. Until it is met the run ends `BLOCKED review_quorum_unmet:<n>/<min>` — which is the
-normal end of the first `review` call, not a failure.
+a PASS for that exact head, **excluding the pull request's author** (see "Can the author review their own pull
+request?"). Until it is met the run ends `BLOCKED review_quorum_unmet:<n>/<min>` — which is the normal end of
+the first `review` call, not a failure.
 
 ## Repository shapes
 

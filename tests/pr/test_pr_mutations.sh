@@ -211,6 +211,80 @@ pt_ok "M7 the REAL engine invents no reason code (paired mutation: REASON_LITERA
 pt_ok "M7 the MUTANT is caught: it prints an uninventoried code" \
   "$(uninventoried "$PT_SBX/mutants/m7")" "MISSING:something_invented_on_the_spot"
 
+# ------------------------- M9: a review by the AUTHOR is refused -------------------------------------
+# Mutant: the independence check in `review` is removed, so a self-review is posted and read back as if an
+# independent reviewer had filed it -- the self-certification the engine exists to prevent (11.4.240).
+M9='("scripts/pr/lib/steps.sh","  if [ -n \"${PR_REVIEWER:-}\" ] && [ \"$PR_REVIEWER\" = \"$author\" ]; then","  if false; then")'
+MUT9="$(mutate m9 "$M9")"
+plant_self() { # plant_self REVIEWS COMMENTS HEAD REVIEWER
+  : >"$1"; : >"$2"
+  printf 'id=1 state=COMMENT commit=%s user=%s verdict=PASS marker=PR-VERDICT|v=1|head=%s|verdict=PASS|reviewer=%s|substrate=opus-xhigh|findings=0|digest=deadbeef\n' \
+    "$3" "$4" "$3" "$4" >"$1"
+  printf 'id=2 marker=PR-GO|v=1|head=%s|reviews=1|reviewers=%s|substrate=opus-xhigh\n' "$3" "$4" >"$2"
+}
+pt_base_conf; pt_scenario_file gh_lifecycle; reset_state
+rm -f "$PT_SBX/comments.txt"
+git -C "$PT_WORK" checkout -q main >/dev/null 2>&1
+printf 'm9\n' >"$PT_WORK/m9.txt"
+pt_run create --task M9 --roadmap-item M9 --message "M9: self review"
+M9_HEAD="$(git -C "$PT_WORK" rev-parse HEAD)"
+verdict "$M9_HEAD" author-agent "$PT_SBX/v9.txt"
+: >"$PT_SBX/requests.log"
+pt_run review --task M9 --verdict-file "$PT_SBX/v9.txt" --reviewer author-agent
+pt_ok "M9 the REAL engine refuses a review by the author" "$PT_RC" 3
+pt_has "M9 the reason names the identity" "$PT_OUT" "REASON: reviewer_is_author:author-agent"
+pt_ok "M9 the REAL engine posted nothing" "$(pt_called gh '-X POST' && echo 1 || echo 0)" 0
+: >"$PT_SBX/requests.log"
+PT_UNDER_TEST="$MUT9" pt_run review --task M9 --verdict-file "$PT_SBX/v9.txt" --reviewer author-agent
+unset PT_UNDER_TEST
+pt_has "M9 the MUTANT records the author's own review as independent" "$PT_OUT" "REVIEW: author-agent PASS"
+pt_ok "M9 the MUTANT really posted it" "$(pt_called gh '-X POST' && echo 1 || echo 0)" 1
+
+# ------------------------- M10: a self-review never counts toward the merge quorum --------------------
+# Mutant: the merge counts EVERY PASS verdict, so one self-review satisfies the quorum by itself.
+M10='("scripts/pr/lib/steps.sh","  count=\"$(printf '\''%s'\'' \"$allpass\" | sed '\''/^$/d'\'' | awk -F'\''|'\'' -v a=\"$author\" '\''$2 != a'\'' | cut -d'\''|'\'' -f2 | sort -u | wc -l | tr -d '\'' '\'')\"","  count=\"$(printf '\''%s'\'' \"$allpass\" | sed '\''/^$/d'\'' | cut -d'\''|'\'' -f2 | sort -u | wc -l | tr -d '\'' '\'')\"")'
+MUT10="$(mutate m10 "$M10")"
+pt_base_conf; pt_scenario_file gh_lifecycle; reset_state
+sed -i.bak 's/^review_fanout_min=2$/review_fanout_min=1/' "$PT_CFG"
+printf 'parity_before_retire=off\n' >>"$PT_CFG"
+git -C "$PT_WORK" checkout -q main >/dev/null 2>&1
+printf 'm10\n' >"$PT_WORK/m10.txt"
+pt_run create --task M10 --roadmap-item M10 --message "M10: self review only"
+M10_HEAD="$(git -C "$PT_WORK" rev-parse HEAD)"
+plant_self "$PT_SBX/reviews.txt" "$PT_SBX/comments.txt" "$M10_HEAD" author-agent
+MC10="$(git -C "$PT_WORK" commit-tree "$(git -C "$PT_WORK" rev-parse 'HEAD^{tree}')" -p "$(git -C "$PT_WORK" rev-parse refs/remotes/pr_remote/main)" -p "$M10_HEAD" -m merge)"
+printf '%s' "$MC10" >"$PT_SBX/merge_commit"
+: >"$PT_SBX/requests.log"
+pt_run merge --task M10
+pt_ok "M10 the REAL engine refuses a merge on self-reviews alone" "$PT_RC" 3
+pt_has "M10 the reason says the record is not independent" "$PT_OUT" "REASON: review_not_independent:author-agent"
+pt_ok "M10 the REAL engine issued no merge" "$(pt_called gh 'pr merge' && echo 1 || echo 0)" 0
+: >"$PT_SBX/requests.log"
+PT_UNDER_TEST="$MUT10" pt_run merge --task M10
+unset PT_UNDER_TEST
+pt_ok "M10 the MUTANT merges on the author's own review" "$(pt_called gh 'pr merge' && echo 1 || echo 0)" 1
+
+# ------------------------- M11: --dry-run posts nothing ------------------------------------------------
+# Mutant: the dry-run guard is dropped, so a `--dry-run` invocation posts the review for real -- the rehearsal
+# would become the write it was supposed to preview.
+M11='("scripts/pr/lib/steps.sh","  if [ \"$PR_DRY_RUN\" -eq 1 ]; then\n    pr_out \"DRY-RUN: would post a $event review","  if false; then\n    pr_out \"DRY-RUN: would post a $event review")'
+MUT11="$(mutate m11 "$M11")"
+pt_base_conf; pt_scenario_file gh_lifecycle; reset_state
+rm -f "$PT_SBX/comments.txt"
+git -C "$PT_WORK" checkout -q main >/dev/null 2>&1
+printf 'm11\n' >"$PT_WORK/m11.txt"
+pt_run create --task M11 --roadmap-item M11 --message "M11: dry run"
+M11_HEAD="$(git -C "$PT_WORK" rev-parse HEAD)"
+verdict "$M11_HEAD" reviewer-two "$PT_SBX/v11.txt"
+: >"$PT_SBX/requests.log"
+pt_run review --task M11 --verdict-file "$PT_SBX/v11.txt" --reviewer reviewer-two --dry-run
+pt_has "M11 the REAL engine shows the payload" "$PT_OUT" "DRY-RUN-PAYLOAD-BEGIN"
+pt_ok "M11 the REAL engine posted nothing" "$(pt_called gh '-X POST' && echo 1 || echo 0)" 0
+: >"$PT_SBX/requests.log"
+PT_UNDER_TEST="$MUT11" pt_run review --task M11 --verdict-file "$PT_SBX/v11.txt" --reviewer reviewer-two --dry-run
+unset PT_UNDER_TEST
+pt_ok "M11 the MUTANT posts during a dry run" "$(pt_called gh '-X POST' && echo 1 || echo 0)" 1
+
 # ------------------------- M8: the control needle ------------------------------------------------------
 pt_base_conf; pt_scenario_file gh_healthy
 pt_run preflight

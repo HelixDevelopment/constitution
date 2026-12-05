@@ -1,7 +1,7 @@
 # Pull-request delivery engine — operator guide
 
-**Revision:** 1
-**Last modified:** 2026-12-04
+**Revision:** 2
+**Last modified:** 2026-12-05
 
 Engine: `scripts/pr/pr_deliver.sh` (guide `docs/scripts/pr_deliver.md`). Declaration: `config/delivery.conf`
 (§11.4.297(A)). Policy guide: `docs/guides/pr_delivery_landing_guide.md` (the manual steps this engine
@@ -47,6 +47,33 @@ Each arrow is one subcommand. Each arrow **reads its effect back**; no step trus
 `review` is a *posting* step: it takes a verdict the reviewer already produced and proves it landed. The
 reviewer's own work (reading the diff, running gates) is §11.4.142 / §11.4.209 territory and is unchanged by
 this engine.
+
+### 2.1 The author ≠ reviewer invariant, and why it shapes the whole flow
+
+A platform refuses an author's own approving review — measured on this host, GitHub answers
+`422 "Review Can not approve your own pull request"`. So the honest flow is **not** "the author creates and
+approves"; it is: the author creates, an independent reviewer posts the recorded verdict, and the **author**
+merges only once the preflight proved the pull request mergeable. A design that assumes self-approval works
+does not work at all — the trial returns 422 before anything else happens.
+
+The engine therefore protects the invariant on two independent layers, because either alone can be defeated:
+
+1. **`review` refuses a self-review before writing anything.** `--reviewer` is compared with the pull request's
+author as the provider reports it, and equality is `reviewer_is_author:<name>` — for a comment and for an
+event, and under `--dry-run` too. The step prints the comparison it made
+(`INDEPENDENCE: reviewer=<r> author=<a> (distinct)`), so a user can see which identities were judged.
+2. **`merge` never counts a self-authored PASS toward the quorum.** The count is taken over distinct reviewers
+**excluding** the author, the excluded records are disclosed (`CONDITION: self_reviews_ignored=<n>`), and a
+merge whose only PASS verdicts belong to the author is refused as `review_not_independent:<author>` — a
+specific refusal, not a bare "quorum unmet".
+
+`review --dry-run` shows the exact marker and body the provider would receive without posting it; it is a
+rehearsal of the real decision, so every refusal above still fires under it.
+
+The honest boundary carries here too: with a single identity on the host, this is **agent-enforced**, not
+platform-enforced. The engine can prove which name was filed and refuse the author's own; it cannot prove that
+the process behind a different name was a different agent (§11.4.240 is the structural rule; §11.4.297(G) is
+the vocabulary that keeps a PROVISIONAL claim from reading as ENFORCED).
 
 ## 3. Enabling it for a consumer project
 
@@ -141,7 +168,7 @@ on age.
 ### 4.3 A pre-build gate
 
 ```bash
-bash scripts/pr/selftest.sh            # 279 assertions, hermetic
+bash scripts/pr/selftest.sh            # 323 assertions, hermetic
 bash scripts/pr/selftest_mutations.sh  # 24 mutants, each must be killed
 ```
 
@@ -234,10 +261,11 @@ suite preflight    77 passed, 0 failed
 suite lifecycle    76 passed, 0 failed
 suite recovery     45 passed, 0 failed
 suite edge_cases   38 passed, 0 failed
-TOTAL: 279 passed, 0 failed
+suite independence 44 passed, 0 failed
+TOTAL: 323 passed, 0 failed
 RESULT: PASS
 
 $ bash scripts/pr/selftest_mutations.sh --quiet
-test_pr_mutations: 24 passed, 0 failed
+test_pr_mutations: 36 passed, 0 failed
 RESULT: PASS (every mutant was killed)
 ```
