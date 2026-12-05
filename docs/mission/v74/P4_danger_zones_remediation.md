@@ -353,6 +353,8 @@ mystery. Final live sweep: `danger_zone` **171** = 170 baseline remainders + thi
 | touched codegraph mutation helper still kills | `bash scripts/codegraph/tests/test_codegraph_mcp_mutations.sh` | `mutants=7 killed=7 survivors=0` |
 | touched multitrack mutator still passes | `bash scripts/multitrack/test_gen_agent_label_defs.sh` | `RESULT: PASS` |
 | touched pr-recovery suite still passes | `bash tests/pr/test_pr_recovery.sh` | `45 passed, 0 failed` |
+| touched sync-governance suite still passes | `bash tests/testing/test_sync_governance_twins.sh` | `total: PASS=8 FAIL=0` |
+| touched issue-sync meta test | `bash scripts/gates/cm_issue_sync_template_default_off_mutation_test.sh` | **rc=1, and rc=1 identically with my edit REVERTED in a same-directory control copy** ⇒ pre-existing, not caused by this change (control needle, §11.4.201(7)(b)). The gate it exercises passes when run directly: `CM-ISSUE-SYNC-TEMPLATE-DEFAULT-OFF: PASS`. |
 
 Set-diff method (§11.4.201(7)(b) control-needled): the before and after snapshots are
 keyed by `(file, line)`; a genuine fix must move a row out, and a genuine regression must
@@ -381,3 +383,14 @@ set that was edited, and nothing else moved.
 * **The detector sees only the tracked shell files' own lines.** A delete assembled across
   variables, built by `eval`, or emitted into a generated script is outside its reach —
   the same honest limit §11.4.287(E) already records for the guard.
+* **One touched suite is red for a reason unrelated to this change.**
+  `scripts/gates/cm_issue_sync_template_default_off_mutation_test.sh` reports
+  `META FAIL: CLEAN passes expected rc 0 got 1 … FAILED (errors=5)` while all eight of its
+  own mutants report `META OK`. Reproduced identically with this session's edit reverted
+  (same-directory control copy), so it is **pre-existing**, and the gate it exercises
+  passes when invoked directly. It is another track's file and is left untouched; it is
+  named here so it is not mistaken for this remediation's regression.
+* **A concurrent track committed this session's edits inside its own commit** (the working
+  tree is shared), so the 40 fixed lines are not attributable in `git log` to a
+  danger-zone-scoped commit. Nothing was staged or committed by this worker; the only
+  staged entry in the tree is that track's `docs/mission/v74/P4_silent_debt_anchors.md`.
