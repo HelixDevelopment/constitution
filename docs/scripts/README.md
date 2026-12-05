@@ -1546,3 +1546,5 @@ Every guide under `docs/scripts/`. Generated one row per file so no guide is an 
 - [generate_status_summary](generate_status_summary.md)
 - [recent_work_validate](recent_work_validate.md)
 - [verify-all-constitution-rules](verify-all-constitution-rules.md)
+- [cm_python_lint_ratchet](cm_python_lint_ratchet.md)
+- [cm_python_lint_ratchet_mutation_test](cm_python_lint_ratchet_mutation_test.md)
