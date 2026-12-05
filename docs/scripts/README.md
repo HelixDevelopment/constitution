@@ -1,9 +1,7 @@
 # Script guides — index (§11.4.18 companion docs)
 
-**Revision:** 9
-**Last modified:** 2026-12-05T05:40:00Z
-**Revision:** 7
-**Last modified:** 2026-12-05T02:00:34Z
+**Revision:** 11
+**Last modified:** 2026-12-05T03:18:03Z
 
 Index of every `docs/scripts/*.md` companion guide. Each `scripts/**` tool a governed project runs
 carries one in-source documentation block **and** one guide here (§11.4.18). This file is the entry
@@ -38,10 +36,9 @@ state.
 | Mechanical-work tools (§11.4.274) | 16 |
 | Test-catalog engine | 12 |
 | Dependency-manifest verification (§11.4.31) | 6 |
-**Revision:** 10
-**Last modified:** 2026-12-05T06:00:00Z
 | Agent-stack posture (§11.4.252, CON-656) | 5 |
-| **Total guides indexed** | **228** |
+| Fastcycle tool set (spec-004) | 20 |
+| **Total guides indexed** | **248** |
 
 Every guide under `docs/scripts/` is listed below; the audit script
 `scripts/testing/doc_reachability_report.py` is what verifies that no guide here is an orphan (§11.4.212).
@@ -434,6 +431,43 @@ keys and `key :` spacing all fooled.
 | [helix_deps_tsv](helix_deps_tsv.md) | The ONE structural manifest reader for bash consumers, emitting one US-separated record per dep (also covers the sourced `helix_deps_tsv.sh` wrapper). |
 | [helix_deps_field](helix_deps_field.md) | Reads named fields of one named dep through the same strict loader, including fields the TSV reader does not emit. |
 | [override_guard](override_guard.md) | Production-safe test-override resolution: an override is honoured only in test mode AND only under the temp root, so a stray variable cannot swap the parser. |
+
+## Fastcycle tool set (spec-004 "fast-dev-cycles")
+
+`scripts/fastcycle/` is a self-contained tool set built against the spec-004 contracts. Its tools share one
+exit-code table — C-001 — which is documented in [fc_common](fc_common.md) because that file implements it:
+`0` verdict, `1` finding, `2` usage/config error, `3` self-test failed (no document written), `4` `BLIND` (no
+honest verdict possible). Read that table before reading any exit-code section below; the per-tool sections
+say only where a tool departs from it.
+
+One caveat that applies to every guide in this section: the fastcycle headers cite
+`contracts/common-conventions.md` and `specs/004-fast-dev-cycles/contracts/*.md`, and **neither file exists in
+this repository** — they live in the spec-004 project that generated these tools. Where a header's citation
+cannot be checked from here, the guide cites the checked-in authority instead (a RED-test header or a
+`tests/fixtures/*/README.md`), and says so.
+
+| Guide | Summary |
+|---|---|
+| [churn_rank](churn_rank.md) | Per-component age and churn from git, so the top decile can feed the risk-ordered validation queue — it ranks, it does not validate. |
+| [escape_classify](escape_classify.md) | Validates an analyst-authored escape classification against the reopens the tracker DB really records; never derives a class from keywords. |
+| [sibling_search_check](sibling_search_check.md) | The `sh` entry point that validates one SiblingSearchArtefact; `0` and `1` are proven by fixtures, `3` and `4` are contract rows with none. |
+| [sibling_search_validate](sibling_search_validate.md) | The schema half of the same mechanism: one artefact, the closed two-value disposition set, and the tracker's own ticket-id shape. |
+| [reopen_rate](reopen_rate.md) | The single owner of the SC-004 metric — and it refuses to emit a ratio when numerator and denominator come from different populations. |
+| [audit](audit.md) | Per-project consumer audit reports plus a summary whose `--reviews` omission forces `coverage_trusted=false` rather than implying CA-024 coverage. |
+| [_enumerate_impl](_enumerate_impl.md) | The three-probe consumer discovery behind `enumerate.sh`, with exit `5` meaning "the enumeration has holes", never "fewer consumers exist". |
+| [_layout](_layout.md) | Library, not a command: the one place the Python consumer tools learn where the constitution lives and which git variables to scrub at import. |
+| [anchor_citations](anchor_citations.md) | Per-item anchor citations validated against the LIVE anchor index, so neither the numerator nor the denominator is a literal. |
+| [dispatch_prefix](dispatch_prefix.md) | Orders every prompt core-then-subset-then-per-item with no ordering flag, because a stable prefix is the only thing that earns a provider cache read. |
+| [evidence_ref](evidence_ref.md) | Re-verify an earlier fact only when something it depends on changed — and a verifier that errors is `BLIND`, never `FAIL`. |
+| [governance_subset](governance_subset.md) | Selects the minimal anchor set an item binds, renders it, and measures the tokens actually loaded so cheap-tier dispatch is reachable. |
+| [tier_route](tier_route.md) | Lightest-capable tier per task class — and it REFUSES review-class work outright rather than routing it to the pinned Opus/xhigh substrate. |
+| [build_deploy_qa_events](build_deploy_qa_events.md) | The pure validate-and-join core: does the deployed fingerprint match the build's? Wiring into the shell pipeline is a separate task. |
+| [fc_supervisor](fc_supervisor.md) | The structural replacement for baseline_replay.sh's stop-mechanism tower: every child is owned by construction, and `128+N` means "stopped", not "failed". |
+| [render_keys](render_keys.md) | Content-addressed per-twin render keys, so freshness is "does this export correspond to this source" rather than "which mtime is later". |
+| [batch_bisect](batch_bisect.md) | Finds the culprit change in a batch by bisection, and exits `3` when the unpatched base tree fails the gate — an instrument defect, not a batch defect. |
+| [catchset_compare](catchset_compare.md) | Proves per seeded defect that an accelerated gate configuration catches everything the old one caught, and names the five lies the old implementation accepted. |
+| [gate_audit](gate_audit.md) | Answers "can this gate actually fail?" — a survivor that PASSes the removed gate's mutation never had that coverage, so no record is written. |
+| [flake_ledger](flake_ledger.md) | The DEC-15 ledger: ≥ 2 disagreeing verdicts in the last 10 runs on an unchanged cache key is flaky, and `cached` exits `0` when the gate IS cacheable. |
 
 ## Adding a guide
 
