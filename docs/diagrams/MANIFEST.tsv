@@ -1,0 +1,21 @@
+# Diagram manifest for CM-DIAGRAM-EMBEDDED-NOT-ORPHAN (11.4.258).
+# Two TAB-separated columns: diagram_id<TAB>path-relative-to-project-root.
+# This repository's DATA: every document in docs/diagrams/ that carries a Mermaid
+# diagram. README.md is the index, not a diagram, and is excluded.
+# An absent or empty manifest means 'nothing declared' and the gate passes
+# vacuously - measured 2026-12-05, it was absent, so the gate checked nothing.
+agent_selection_sequence	docs/diagrams/agent_selection_sequence.md
+architecture	docs/diagrams/architecture.md
+data_flow	docs/diagrams/data_flow.md
+decision_flow	docs/diagrams/decision_flow.md
+extension_lifecycle	docs/diagrams/extension_lifecycle.md
+installer_flow	docs/diagrams/installer_flow.md
+layout_before_after	docs/diagrams/layout_before_after.md
+lifecycles	docs/diagrams/lifecycles.md
+mode_detection	docs/diagrams/mode_detection.md
+prompt_rotation_state	docs/diagrams/prompt_rotation_state.md
+release_pipeline	docs/diagrams/release_pipeline.md
+safety_backup_model	docs/diagrams/safety_backup_model.md
+tracker_mirror_sequence	docs/diagrams/tracker_mirror_sequence.md
+trust_model	docs/diagrams/trust_model.md
+update_flow	docs/diagrams/update_flow.md

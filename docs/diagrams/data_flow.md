@@ -1,7 +1,7 @@
 # Data flow
 
-**Revision:** 1
-**Last modified:** 2026-12-04T17:30:58Z
+**Revision:** 2
+**Last modified:** 2026-12-05T00:59:17Z
 
 | Field | Value |
 |---|---|
@@ -343,9 +343,17 @@ flowchart TD
     P4B --> VCHK
     P4C --> VCHK
     VCHK -->|"yes"| REFUSETAG["die 1: refusing to tag"]
-    VCHK -->|"no"| P5["5/8 COMMIT + PUSH prepared release<br/>push_all_upstreams.sh --apply"]
+    VCHK -->|"no"| CLS{"release class is FULL<br/>(--production)?"}
+    CLS -->|"yes"| EVG{"both evidence halves VALID for this tree?<br/>§11.4.40 retest record · §11.4.185 manual-QA record<br/>each naming a commit still carried, neither stale"}
+    CLS -->|"no: prerelease, the default"| P5
+    EVG -->|"no"| REFUSEFULL["die 1: FULL release refused —<br/>evidence absent or stale"]
+    EVG -->|"yes"| P5["5/8 COMMIT + PUSH prepared release<br/>push_all_upstreams.sh --apply"]
     P5 --> P6["6/8 TAG<br/>tag_and_release.sh --tag --sha --remotes"]
-    P6 --> P7["7/8 PUBLISH platform releases"]
+    P6 --> P7["7/8 PUBLISH platform releases<br/>every release object is READ BACK"]
+    P7 --> RB{"read-back verdict per target"}
+    RB -->|"PASS"| RBOK["counted verified"]
+    RB -->|"FAIL"| RBAD["counted failed"]
+    RB -->|"UNCONFIRMED"| RBU["named NOT PROVEN PUBLISHED,<br/>exit 0, never folded into PASS"]
     P7 --> P8["8/8 HANDOVER<br/>changelog_edit.py handover, open next cycle"]
     P7 --> REP["docs/qa/releases/&lt;tag&gt;.md<br/>evidence report"]
     P8 --> REP
@@ -357,21 +365,28 @@ flowchart TD
 eight `TARGET=` lines naming platform, API base, `owner/repo` and the credential variable. Tokens are
 read by variable name only and never printed.
 
-**Failure mode when a stage is skipped.** Phase 4/8 is the only thing between "the tree happens to be
+**Failure mode when a stage is skipped.** Phase 4/8 is the first thing between "the tree happens to be
 green" and "a tag exists". `validate_fail=1` calls `die 1 "validation failed — refusing to tag"`, so
 a release cannot be cut with a mismatched badge row or a suite manifest that does not cover every test
-file. Phase 5/8 is the other guard: if the push to every upstream fails, the run `die`s rather than
+file. Phase 4 also carries the **FULL-versus-PROVISIONAL evidence gate**: if the class is `release`
+(`--production`), the engine refuses the FULL label unless this tree carries both a §11.4.40 retest record
+and a human §11.4.185 manual-QA record, each naming a commit still carried and neither stale with respect
+to non-generated changes (`release_all.sh:367-416`, called at `:1469`). Absence blocks exactly as a FAIL
+does. Phase 5/8 is the other guard: if the push to every upstream fails, the run `die`s rather than
 tagging, because (its own words) "a release whose commits are not on every upstream is not released,
 §11.4.299". And phase 3/8's ordering comment records a measured consequence of getting the order
 wrong: badges written before the export pass published `twins-0/7_current` and the tagger refused the
 tag.
 
-**What the release path does not do.** It does not publish silently. A configured platform whose token
-is absent is printed as `SKIP` in preflight and again in the per-target result lines; the final summary
-distinguishes `RELEASE COMPLETE`, `NOTHING PUBLISHED` (tag exists on every upstream, zero platform
-releases), and `RELEASE PARTIAL` (exit 1). `docs/qa/releases/<tag>.md` is written *before* the handover
-commit precisely so the evidence for a release is committed rather than left as a dirty tree — the
-script says that ordering was chosen after a regression test, not by inspection.
+**What the release path does not do.** It does not publish silently, and it does not report a publish it
+could not confirm. A configured platform whose token is absent is printed as `SKIP` in preflight and again
+in the per-target result lines; a platform whose create was accepted but whose release object could not be
+**read back** is `UNCONFIRMED` — named individually as `NOT PROVEN PUBLISHED`, exit 0, and never folded
+into the verified count (`release_all.sh:1649-1655`). The final summary distinguishes `RELEASE COMPLETE`,
+`NOTHING PUBLISHED` (tag exists on every upstream, zero platform releases), and `RELEASE PARTIAL` (exit 1).
+`docs/qa/releases/<tag>.md` is written *before* the handover commit precisely so the evidence for a release
+is committed rather than left as a dirty tree — the script says that ordering was chosen after a regression
+test, not by inspection.
 
 **Files involved.** `scripts/release/release_all.sh` (with `scripts/release.sh` as the per-project
 symlink shim); `scripts/release/release_changelog.py`; `scripts/release/changelog_edit.py`;

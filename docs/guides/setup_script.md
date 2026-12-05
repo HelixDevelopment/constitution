@@ -2,9 +2,9 @@
 
 | Field | Value |
 |---|---|
-| Revision | 4 |
+| Revision | 5 |
 | Created | 2026-12-01 |
-| Last modified | 2026-12-04T00:00:00Z |
+| Last modified | 2026-12-05T01:15:47Z |
 | Status | draft |
 | Status summary | How to bind a project to the Helix Constitution with `curl ... \| bash` (`scripts/setup.sh`, bootstrap mode) or `scripts/install.sh`. Written from the script's `--help` output and source and checked by `tests/install/test_setup_script.sh` (gate-logic fixtures, §11.4.289); the real network mirrors, the real codegraph and the real lumen were NOT exercised by those tests. Revision 4 (review of `scripts/setup.sh`, residual 1 + residual 2): a provably empty `submodules/constitution` is no longer refused (it is removed with `rmdir` and used for the submodule), the codegraph writer's `--wait` support is probed from its own usage instead of assumed, and the enumerated writer exit codes now match the writer's own documented set (2 and 4 were missing). |
 | Authority | Tool documentation for `scripts/setup.sh` (bootstrap mode) and `scripts/install.sh`; no new anchor. §11.4.18, §11.4.257, §11.4.212 govern. |
@@ -133,8 +133,8 @@ flowchart TD
   A[start: curl pipe or file] --> B{sentinel and full script?}
   B -- no --> X64[exit 64, nothing done]
   B -- yes --> C{inside a git repository?}
-  C -- no, no --init-git --> X3[exit 3]
-  C -- yes or --init-git --> D{constitution already present?}
+  C -- "no, no --init-git" --> X3[exit 3]
+  C -- "yes or --init-git" --> D{constitution already present?}
   D -- no --> E[add submodule from the first mirror that answers]
   D -- yes --> F{behind upstream?}
   F -- yes --> G[update: update.sh, update_constitution.sh or ff-only merge]

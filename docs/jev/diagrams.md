@@ -2,9 +2,9 @@
 
 | Field | Value |
 |---|---|
-| Revision | 5 |
+| Revision | 6 |
 | Created | 2026-10-23 |
-| Last modified | 2026-11-17T03:25:18Z |
+| Last modified | 2026-12-05T01:15:48Z |
 | Status | active |
 | Status summary | Mermaid diagrams: architecture, data flow, bootstrap state machine, failover and placement sequence, the start and its start intent (round 14), routing and consensus sequence. |
 | Authority | Constitution §11.4.279–§11.4.286. The scripts and the claude_toolkit / llmctl sources govern wherever a diagram simplifies. |
@@ -145,7 +145,7 @@ sequenceDiagram
   S->>P: acquire <holder> --pid <pid>
   P->>L: capacity --json (bounded)
   opt an existing set whose holders were all reaped, constitution-started, and whose own unit is degraded or gone
-    P->>L: stop <that profile> (bounded; rc 0 drops the set and its cache entry, a failure keeps stop_owed and is retried)
+    P->>L: stop <that profile> (bounded, rc 0 drops the set and its cache entry, a failure keeps stop_owed and is retried)
   end
   alt verdict fits / fits_with_reduced_threads
     P->>L: start <profile> (bounded)
@@ -168,11 +168,11 @@ sequenceDiagram
   end
   G-->>S: allow / ask / deny (decisions.jsonl row)
   S->>P: release <holder> (last lease)
-  P->>L: stop <profile> (only if the constitution started it; bounded by the start/stop timeout)
+  P->>L: stop <profile> (only if the constitution started it, bounded by the start/stop timeout)
   alt stop rc 0
     P->>K: remove llmctl-local
   else stop failed or timed out
-    P-->>S: rc 6, set kept (stop_failed); the next release retries
+    P-->>S: rc 6, set kept (stop_failed), the next release retries
   end
 ```
 

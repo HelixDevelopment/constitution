@@ -1,10 +1,10 @@
 # SpecKit-004 + Superpowers Development Cycle: An Exhaustive Analysis
 
-**Revision:** 3
+**Revision:** 4
 
 **Created:** 2026-09-27T17:33:54Z
 
-**Last modified:** 2026-09-28T16:22:39Z
+**Last modified:** 2026-12-05T01:15:49Z
 
 **Status:** active
 
@@ -2156,7 +2156,7 @@ sequenceDiagram
     W->>DB: 41 new items minted
     W->>DB: 5 named existing items augmented<br/>(summary claims 6 -- honest discrepancy, 11.5)<br/>(read-then-concatenate, never discard)
     W->>DB: 1 finding cross-referenced to<br/>5 already-open items (no duplicate)
-    DB-->>W: summary claims 920 (was 879);<br/>live re-query measures 921 (11.5)
+    DB-->>W: summary claims 920 (was 879),<br/>live re-query measures 921 (11.5)
     W-->>C: Regenerate docs/Issues.md + docs/Fixed.md from the DB
     Note over C,DB: Exactly ONE writer touched the DB at any moment --<br/>the four research streams never contended with each other<br/>or with the write path
 ```

@@ -1,8 +1,7 @@
 # Script guides — index (§11.4.18 companion docs)
 
 **Revision:** 8
-**Last modified:** 2026-12-05T00:51:27Z
-**Last modified:** 2026-12-05T01:18:17Z
+**Last modified:** 2026-12-05T05:30:00Z
 
 Index of every `docs/scripts/*.md` companion guide. Each `scripts/**` tool a governed project runs
 carries one in-source documentation block **and** one guide here (§11.4.18). This file is the entry
@@ -503,6 +502,7 @@ is not listed here is an orphan (§11.4.212) — this index is what makes it rea
 - [cm_llmctl_submodule_nonrecursive.sh](cm_llmctl_submodule_nonrecursive.md)
 - [cm_machine_evidence_at_every_gate.sh](cm_machine_evidence_at_every_gate.md)
 - [cm_mechanism_observed_refusing.sh](cm_mechanism_observed_refusing.md)
+- [cm_mermaid_renders.sh](cm_mermaid_renders.md)
 - [cm_multitrack_engine_in_constitution.sh](cm_multitrack_engine_in_constitution.md)
 - [cm_mutation_score_on_diff.sh](cm_mutation_score_on_diff.md)
 - [cm_no_narrative_only_pass.sh](cm_no_narrative_only_pass.md)

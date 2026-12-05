@@ -2,9 +2,9 @@
 
 | Field | Value |
 |---|---|
-| Revision | 2 |
+| Revision | 3 |
 | Created | 2026-06-09 |
-| Last modified | 2026-07-02T00:00:00Z |
+| Last modified | 2026-12-05T01:15:48Z |
 | Status | active |
 | Scope | Mermaid diagrams for the §11.4.140 action-prefix system |
 | Audience | maintainers + engineers (companion to USER_GUIDE.md + MANUAL.md) |
@@ -156,7 +156,7 @@ sequenceDiagram
     Gen->>Out: write gemini/newaction.toml, qwen/newaction.toml, codex/newaction.md\n(/newaction = form 3)
     Note over Reg,Out: No edit to the hook OR the library — registry is data, not code.\nLAYER 1 already knows to consult the registry.
     Dev->>Test: add unit test (parses + grammar match + expansion correct)\n+ paired mutation (corrupt expansion → gate FAILs)
-    Dev->>Doc: bump revision header; export .html/.pdf at commit time (conductor)
+    Dev->>Doc: bump revision header, export .html/.pdf at commit time (conductor)
     Note over Dev: Optional — inline the expansion in the LAYER-1 block\nONLY if it must work without registry-file access (like BACKGROUND).
 ```
 
