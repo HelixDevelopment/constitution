@@ -1,0 +1,11 @@
+# https://api.github.com/events?per_page=100  2026-12-04T23:33:30Z
+protocol	time_total_ms
+h2	160.7
+h2	166.2
+h2	161.4
+h2	160.3
+h2	154.5
+h2_median	160.7
+h2_spread	11.7
+h3_usable	no(not-adv)
+h3_median	-

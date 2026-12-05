@@ -1,0 +1,9 @@
+HTTP/2 403 
+date: Fri, 04 Dec 2026 23:32:37 GMT
+content-type: application/json
+x-typesafe-request-id: req_01a243670de8743f9c4df7dec2635b2f
+server: cloudflare
+cf-cache-status: DYNAMIC
+content-encoding: gzip
+cf-ray: a64e9c82b9e33604-FRA
+alt-svc: h3=":443"; ma=86400

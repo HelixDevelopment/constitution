@@ -1,0 +1,9 @@
+endpoint=https://api.typesafe.ai/v1/models
+http_version_lower=2
+alt_svc=h3=":443"; ma=86400
+identity_bytes=118 content_encoding_identity=403
+br_bytes=118 content_encoding_br=(none)
+gzip_bytes=123 content_encoding_gzip=gzip
+zstd_bytes=118 content_encoding_zstd=(none)
+h2_median_ms=172.7 h2_spread_ms=14.2
+h3_usable=yes h3_median_ms=407.1

@@ -1,0 +1,6 @@
+{"alpn": "h3", "alt_svc": "h3=\":443\"; ma=86400", "bytes": 49135, "host": "openrouter.ai", "http3_status": 404, "ms": 346.1, "ok": true, "path": "/v1/models", "port": 443, "reason": "", "run": 1, "server": "cloudflare"}
+{"alpn": "h3", "alt_svc": "h3=\":443\"; ma=86400", "bytes": 49135, "host": "openrouter.ai", "http3_status": 404, "ms": 336.7, "ok": true, "path": "/v1/models", "port": 443, "reason": "", "run": 2, "server": "cloudflare"}
+{"alpn": "h3", "alt_svc": "h3=\":443\"; ma=86400", "bytes": 49135, "host": "openrouter.ai", "http3_status": 404, "ms": 355.6, "ok": true, "path": "/v1/models", "port": 443, "reason": "", "run": 3, "server": "cloudflare"}
+{"alpn": "h3", "alt_svc": "h3=\":443\"; ma=86400", "bytes": 49135, "host": "openrouter.ai", "http3_status": 404, "ms": 350.5, "ok": true, "path": "/v1/models", "port": 443, "reason": "", "run": 4, "server": "cloudflare"}
+{"alpn": "h3", "alt_svc": "h3=\":443\"; ma=86400", "bytes": 49135, "host": "openrouter.ai", "http3_status": 404, "ms": 453.7, "ok": true, "path": "/v1/models", "port": 443, "reason": "", "run": 5, "server": "cloudflare"}
+{"summary": {"alpn": "h3", "alt_svc": "h3=\":443\"; ma=86400", "h3_usable": true, "host": "openrouter.ai", "median_ms": 350.5, "path": "/v1/models", "port": 443, "reason": "", "runs": 5, "server": "cloudflare", "status": 404, "usable_runs": 5}}

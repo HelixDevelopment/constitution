@@ -1,0 +1,2 @@
+{"alpn": null, "bytes": 0, "host": "api.gitverse.ru", "http3_status": null, "ms": 20609.7, "ok": false, "path": "/", "port": 443, "reason": "TimeoutError: ", "run": 1}
+{"summary": {"alpn": null, "alt_svc": "", "h3_usable": false, "host": "api.gitverse.ru", "median_ms": null, "path": "/", "port": 443, "reason": "TimeoutError: ", "runs": 1, "server": "", "status": null, "usable_runs": 0}}

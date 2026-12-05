@@ -54,6 +54,43 @@ import urllib.error
 import urllib.request
 from typing import Protocol
 
+# CON-646: content-coding negotiation for this transport. urllib sends no
+# Accept-Encoding and decodes nothing, so before this import every issue list
+# arrived as raw identity bytes (measured 2026-12-04: a 123,932 B GitLab project
+# list is 14,432 B when br is honoured). The helper advertises a coding ONLY when
+# this interpreter can decode it, so an absent brotli module costs compression,
+# never correctness (§11.4.291).
+#
+# Loaded BY FILE PATH, not `from scripts.net.py_encoding import ...`, because
+# this package is imported two different ways in this repo and only one of them
+# has `scripts` importable as a package:
+#   * the tests put `scripts/` on sys.path and import `issue_sync...`,
+#     so a `scripts.` prefix raises "No module named 'scripts'" (measured: it
+#     broke 26 previously-passing tests in tests/test_adapters.py);
+#   * cli.py runs as a script, where the repo root is on sys.path instead.
+# A path-based load is correct in both, and it keeps the helper importable
+# without adding __init__.py files to a directory the project uses as a script
+# tree.
+def _load_py_encoding():
+    import importlib.util
+    import os as _os
+
+    here = _os.path.dirname(_os.path.abspath(__file__))
+    target = _os.path.join(here, _os.pardir, _os.pardir, "net", "py_encoding.py")
+    target = _os.path.normpath(target)
+    spec = importlib.util.spec_from_file_location("_helix_py_encoding", target)
+    if spec is None or spec.loader is None:      # pragma: no cover - packaging error
+        raise ImportError(f"cannot load content-coding helper at {target}")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+_encoding = _load_py_encoding()
+CodingError = _encoding.CodingError
+accept_encoding = _encoding.accept_encoding
+decode_body = _encoding.decode_body
+
 KEY_PREFIX = "["  # titles are '[ID] text'
 
 
@@ -113,6 +150,13 @@ class HttpTransport:
             if wait > 0:
                 self._sleep(wait)
             h = dict(headers)
+            # CON-646: offer only codings we can decode, and only when the caller
+            # did not already choose. An empty value means identity, in which case
+            # no header is sent at all (an empty Accept-Encoding is invalid).
+            if not any(k.lower() == "accept-encoding" for k in h):
+                _ae = accept_encoding()
+                if _ae:
+                    h["Accept-Encoding"] = _ae
             if self._token:
                 h.update(self.auth_header(self._token))
             if not url.startswith("https://"):     # re-asserted per attempt, immediately before the Request: nothing non-https is ever opened
@@ -125,11 +169,23 @@ class HttpTransport:
                 with self._opener.open(req, timeout=self.timeout) as r:
                     raw = r.read()
                     try:
+                        raw = decode_body(raw, r.headers.get("Content-Encoding"))
+                    except CodingError as e:
+                        # A body we could not decode proves NOTHING about whether
+                        # the server acted, so it must never be reported as a
+                        # malformed JSON response (which callers may read as a
+                        # completed write). §11.4.253 / §11.4.289.
+                        raise AdapterError("undecodable_body:" + str(e)) from None
+                    try:
                         return r.status, dict(r.headers), (json.loads(raw) if raw else None)
                     except ValueError:     # a 2xx whose body is not JSON: a write may have happened, so never treat it as success or retry it
                         raise AdapterError("malformed_body", r.status) from None   # the JSONDecodeError is noise: the code is what callers branch on
             except urllib.error.HTTPError as e:
                 raw = e.read()
+                try:
+                    raw = decode_body(raw, e.headers.get("Content-Encoding"))
+                except CodingError:
+                    raw = b""   # an error body we cannot read adds no information
                 if 300 <= e.code < 400:
                     raise AdapterError("redirect_refused", e.code) from e
                 if e.code in (429, 403) and (e.code == 429 or e.headers.get("Retry-After")):

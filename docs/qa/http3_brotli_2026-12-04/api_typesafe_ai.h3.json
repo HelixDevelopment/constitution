@@ -1,0 +1,6 @@
+{"alpn": "h3", "alt_svc": "h3=\":443\"; ma=86400", "bytes": 118, "host": "api.typesafe.ai", "http3_status": 403, "ms": 415.9, "ok": true, "path": "/v1/models", "port": 443, "reason": "", "run": 1, "server": "cloudflare"}
+{"alpn": "h3", "alt_svc": "h3=\":443\"; ma=86400", "bytes": 118, "host": "api.typesafe.ai", "http3_status": 403, "ms": 356.3, "ok": true, "path": "/v1/models", "port": 443, "reason": "", "run": 2, "server": "cloudflare"}
+{"alpn": "h3", "alt_svc": "h3=\":443\"; ma=86400", "bytes": 118, "host": "api.typesafe.ai", "http3_status": 403, "ms": 375.7, "ok": true, "path": "/v1/models", "port": 443, "reason": "", "run": 3, "server": "cloudflare"}
+{"alpn": "h3", "alt_svc": "h3=\":443\"; ma=86400", "bytes": 118, "host": "api.typesafe.ai", "http3_status": 403, "ms": 407.1, "ok": true, "path": "/v1/models", "port": 443, "reason": "", "run": 4, "server": "cloudflare"}
+{"alpn": "h3", "alt_svc": "h3=\":443\"; ma=86400", "bytes": 118, "host": "api.typesafe.ai", "http3_status": 403, "ms": 427.0, "ok": true, "path": "/v1/models", "port": 443, "reason": "", "run": 5, "server": "cloudflare"}
+{"summary": {"alpn": "h3", "alt_svc": "h3=\":443\"; ma=86400", "h3_usable": true, "host": "api.typesafe.ai", "median_ms": 407.1, "path": "/v1/models", "port": 443, "reason": "", "runs": 5, "server": "cloudflare", "status": 403, "usable_runs": 5}}

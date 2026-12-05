@@ -1,0 +1,9 @@
+endpoint=https://api.github.com/events?per_page=100
+http_version_lower=2
+alt_svc=(none)
+identity_bytes=137420 content_encoding_identity=200
+br_bytes=137420 content_encoding_br=(none)
+gzip_bytes=30089 content_encoding_gzip=gzip
+zstd_bytes=137420 content_encoding_zstd=(none)
+h2_median_ms=160.7 h2_spread_ms=11.7
+h3_usable=no(not-adv) h3_median_ms=-
