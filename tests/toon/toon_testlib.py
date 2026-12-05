@@ -31,8 +31,21 @@ Side-effects
 Dependencies
     Python 3.10+ standard library only.
 
+Prerequisite handling (CON-668 / CON-661 D15)
+    Every suite in this directory judges the CONFORMANCE of `scripts/toon/toon_payload.py` against the
+    official `toon_format` library. That library is a declared external prerequisite (`toon-format`,
+    see `run_all.sh`'s Dependencies block), so its absence is TOPOLOGY-ABSENT, not a defect: each
+    suite calls `require_encoder(<name>)` immediately after loading the module, and with the library
+    missing the suite prints the cause and then `SKIP reason=artifact_not_yet_built` as its LAST
+    line and exits 77. The full-suite runner honours exactly that shape and nothing else; before this
+    guard the suites crashed on an uncaught `ToonUnsupportedError` (D15, measured) or reported
+    hundreds of FAILs for a prerequisite that was simply not installed (§11.4.3, §11.4.69, §11.4.201:
+    a missing prerequisite must never read as a FAIL, and a SKIP must never hide a real failure —
+    with the encoder PRESENT the guard returns at once and no case is ever skipped).
+
 Cross-references
-    §11.4.1 (a test that cannot fail is not a test), §11.4.27(A), §1.1 (paired mutation).
+    §11.4.1 (a test that cannot fail is not a test), §11.4.27(A), §1.1 (paired mutation),
+    §11.4.3 / §11.4.69 (SKIP-with-reason, closed code set), §11.4.201 (no false-positive FAIL).
 """
 
 from __future__ import annotations
@@ -52,6 +65,47 @@ def module_dir() -> Path:
     """The directory `toon_payload` is imported from (TOON_MODULE_DIR wins, for mutation runs)."""
     override = os.environ.get("TOON_MODULE_DIR")
     return Path(override).resolve() if override else DEFAULT_MODULE_DIR
+
+
+# Exit status the full-suite runner reads as SKIP, and the closed §11.4.69 reason code for "the
+# external prerequisite is not installed in this environment" (same code the pi-constitution
+# extension prerequisite uses: measured, not invented -- it is a member of the closed set).
+SKIP_EXIT = 77
+SKIP_REASON_MISSING_ENCODER = "artifact_not_yet_built"
+
+
+def encoder_available() -> bool:
+    """True when the official `toon_format` module is importable here (the suites' prerequisite).
+
+    Deliberately NOT `python3 -I`: the official encoder is commonly installed with `--user`
+    (`~/.local/lib/pythonX.Y/site-packages`), which `-I` (implying `-s`) hides -- the very isolation
+    that produced D15. This probe therefore asks the SAME interpreter, with the same flags, that the
+    suites themselves run under.
+    """
+    try:
+        import toon_format  # noqa: F401,PLC0415 - presence probe only
+    except Exception:
+        return False
+    return True
+
+
+def require_encoder(name: str) -> None:
+    """Exit 77 with an honest SKIP when the encoder prerequisite is absent (§11.4.3, §11.4.69).
+
+    Prints the CAUSE first and the machine-readable `SKIP reason=<code>` line LAST, because the
+    runner accepts a SKIP only when the last non-empty line has exactly that shape. Returns at once
+    when the library is importable, so no case is skipped in an environment where the contract can
+    actually be judged (a skip that could hide a real failure is forbidden, §11.4.201).
+    """
+    if encoder_available():
+        return
+    print(
+        f"ENV: the official `toon_format` library is not importable here (pip install toon-format); "
+        f"the {name} suite cannot judge the encoder conformance contract it exists to test",
+        file=sys.stderr,
+    )
+    print(f"SKIP reason={SKIP_REASON_MISSING_ENCODER}")
+    raise SystemExit(SKIP_EXIT)
 
 
 def load_module():

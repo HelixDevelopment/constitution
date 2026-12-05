@@ -664,7 +664,7 @@ within a primary version.
 | `upstreams/`, `install_upstreams.sh` | One `.sh` declaration per upstream remote and the installer. |
 | `find_constitution.sh`, `meta_test_inheritance.sh` | Locate this submodule from any nesting depth; sentinel test for the inheritance gate. |
 | `docs/jev/` | The decision-layer (Jev) operator documents. |
-| `docs/operator_decisions/` | Records of operator decisions relayed to the conductor (not verbatim): [2026-11-11 relayed decisions](docs/operator_decisions/2026-11-11_relayed_decisions.md); [2026-11-16 release landing](docs/operator_decisions/2026-11-16_release_landing.md) (PROVISIONAL). |
+| `docs/operator_decisions/` | Records of operator decisions relayed to the conductor (not verbatim): [2026-11-11 relayed decisions](docs/operator_decisions/2026-11-11_relayed_decisions.md); [2026-11-16 release landing](docs/operator_decisions/2026-11-16_release_landing.md) (PROVISIONAL); [D15 decision note, 2026-12-05](docs/operator_decisions/2026-12-05_d15_toon_prerequisite_decision.md). |
 | `docs/requests/` | Change requests to this repository from consuming projects, each with its status and tracker item: [consumer Constitution change requests](docs/requests/constitution_requests.md) (backlog, CON-600). |
 | `LICENSE` | Apache License 2.0, governing the constitution text itself. |
 

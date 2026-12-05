@@ -23,11 +23,12 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # python3 -I drops the script's dir
-from toon_testlib import Harness, load_module, module_dir  # noqa: E402 - path fix above must run first
+from toon_testlib import Harness, load_module, module_dir, require_encoder  # noqa: E402 - path fix above must run first
 
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parent.parent
 T = load_module()
+require_encoder("determinism")  # absent toon_format => SKIP reason=artifact_not_yet_built (D15)
 h = Harness("determinism", T.ToonUnsupportedError)
 
 ITERATIONS = 3

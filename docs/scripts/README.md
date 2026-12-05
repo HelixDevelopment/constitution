@@ -1,9 +1,7 @@
 # Script guides — index (§11.4.18 companion docs)
 
-**Revision:** 9
-**Last modified:** 2026-12-05T05:40:00Z
-**Revision:** 7
-**Last modified:** 2026-12-05T02:00:34Z
+**Revision:** 10
+**Last modified:** 2026-12-05T08:36:08Z
 
 Index of every `docs/scripts/*.md` companion guide. Each `scripts/**` tool a governed project runs
 carries one in-source documentation block **and** one guide here (§11.4.18). This file is the entry
@@ -38,8 +36,6 @@ state.
 | Mechanical-work tools (§11.4.274) | 16 |
 | Test-catalog engine | 12 |
 | Dependency-manifest verification (§11.4.31) | 6 |
-**Revision:** 10
-**Last modified:** 2026-12-05T06:00:00Z
 | Agent-stack posture (§11.4.252, CON-656) | 5 |
 | **Total guides indexed** | **469** |
 
@@ -1475,6 +1471,8 @@ Every guide under `docs/scripts/`. Generated one row per file so no guide is an 
 - [test_precheck_slicer_red](test_precheck_slicer_red.md)
 - [test_prefix_cache_red](test_prefix_cache_red.md)
 - [test_real_agents](test_real_agents.md)
+- [a4_precondition](a4_precondition.md)
+- [prove_a4_precondition](prove_a4_precondition.md)
 - [test_render](test_render.md)
 - [test_render_keys_concurrent_edit_r5_regression](test_render_keys_concurrent_edit_r5_regression.md)
 - [test_render_keys_red](test_render_keys_red.md)

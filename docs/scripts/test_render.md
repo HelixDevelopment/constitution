@@ -1,7 +1,7 @@
 # test_render — guide
 
-**Revision:** 1
-**Last modified:** 2026-12-05T09:10:00Z
+**Revision:** 2
+**Last modified:** 2026-12-05T08:25:27Z
 
 Source: `constitution/scripts/label-sync/render/tests/test_render.sh` (693 lines).
 Tests under test: the label-sync **renderers** — statusline, title, shell integration, labelrun,
@@ -43,7 +43,14 @@ bash scripts/label-sync/render/tests/test_render.sh
   operator's terminal.
 - **Stale state renders as `[stale]`** rather than being omitted: the row is the evidence.
 - **The prompt path stays cheap.** The cost model is asserted (bounded invocations), because the
-  failure mode of a statusline hook is latency, not incorrectness.
+  failure mode of a statusline hook is latency, not incorrectness. The statusline latency budget is
+  asserted twice since CON-668 (CON-661 D16): **A4** bounds the renderer's own CHILD CPU per invocation
+  (load-independent, always judged) and **A4b** bounds the user-facing WALL latency at the same 100 ms
+  budget but only on a non-saturated host, skipping with the closed reason code `hardware_not_present`
+  and the measured load/average otherwise. Measured here at load ~22: 32 ms CPU and 55 ms wall per
+  invocation against a bare `bash -c true` spawn of 4 ms CPU / 11 ms wall — the renderer's own cost is
+  stable, the rest of a loaded host's wall time is scheduling delay, and a wall-clock pass/fail over it
+  was a non-determinism (§11.4.50) that read host load as a regression.
 - **The command text is never captured.** A case asserts the recorded entity carries argv0 only —
   the security property of the whole shell integration lives here, at the level of the state delta.
 
@@ -54,6 +61,9 @@ bash scripts/label-sync/render/tests/test_render.sh
 - Colour/fancy output is disabled under test; asserting escape sequences makes a suite that breaks on
   every theme change.
 - Timing-sensitive assertions use `--iterations`/`--once` rather than sleeps.
+- A latency budget is never judged against a noise-dominated measurement: A4b's precondition is a
+  separate testable seam (`a4_precondition.sh`, proved both ways by `prove_a4_precondition.sh`), so the
+  skip's un-skip condition is verified rather than assumed.
 
 ## Internal behaviour
 

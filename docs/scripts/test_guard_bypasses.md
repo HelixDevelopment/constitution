@@ -1,7 +1,7 @@
 # test_guard_bypasses — guide
 
-**Revision:** 1
-**Last modified:** 2026-12-05T07:38:00Z
+**Revision:** 2
+**Last modified:** 2026-12-05T08:25:27Z
 
 Source: `constitution/scripts/hooks/test_guard_bypasses.py` (1802 lines).
 Tests under test: [`guard-destructive-paths`](guard-destructive-paths.md).
@@ -54,6 +54,22 @@ python3 scripts/hooks/test_guard_bypasses.py
   section forbids.
 - **Reviewer mutants** — the round-N reviewer's mutations are recorded as killed or equivalent, so
   the suite carries its own proof that the guard is not decoration.
+
+## How the performance cases are bounded
+
+The `perf:` cases (a 1000-heredoc line, 8000 chained function definitions, 200 KB payloads, a
+20000-deep nested substitution, and the budget-exhausted variants) exist to catch a complexity
+regression in the guard, not to benchmark the host. Since CON-668 (CON-661 D16) `timed_check` asserts the
+**CHILD CPU time** against the same per-case budget it always used (6 s / 8 s), plus a separate generous
+wall-clock hang bound (`max(30 s, 6 x budget)`).
+
+Measured on a 16-core host at load ~25-30: the 8000-chained-functions case costs a stable
+4.59-4.74 s of child CPU (3 % spread over 4 runs) while its WALL time spread 6.82-8.20 s. The old
+wall-clock bound therefore reported that load spike as a complexity regression — a false-positive refusal
+(§11.4.201(1)) and a §11.4.50 non-determinism. CPU time is what the case actually claims, so the budget
+is exactly as strict on an idle host (where wall is CPU plus ~0.1 s of interpreter startup) and no longer
+fires on a busy one; a genuine regression multiplies CPU by orders of magnitude, never by 1.3x. A real
+hang is still caught, because it is unbounded in CPU as well as in wall time.
 
 ## Edge cases
 
