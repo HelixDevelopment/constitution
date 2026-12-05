@@ -72,17 +72,33 @@ compute_facts() {
     elif printf '%s' "$head1" | grep -qi 'PROVISIONAL'; then ver_state=provisional; fi
 
     # gates: cm_*.sh minus mutation tests; paired = has <name>_mutation_test.sh
+    #
+    # PAIRING IS LOOKED FOR IN TWO LOCATIONS (fixed for CON-707, 2026-12-05). The pre-existing rule accepted only a
+    # SIBLING under scripts/gates/. Measured on this tree, that reported `cm_skill_name_grammar` as UNPAIRED while a
+    # real, comprehensive §1.1 mutation for it lived at tests/gates/cm_skill_name_grammar_mutation_test.sh (mutants
+    # M1 capitalised name, M2 spaces, M3 underscore, M4 empty name -> BLIND, M5 no skill tree -> BLIND, M6 golden-FALSE
+    # valid name -> PASS, each observed to fail). An instrument that answers "this gate has no paired mutation" while
+    # one exists is a §11.4.201(6) FALSE-NULL / §11.4.201(1) false finding — the badge said "220/221 paired, amber"
+    # about a tree where 221/221 genuinely are. The fix is to the INSTRUMENT, not to the truth: no second mutation test
+    # was written, because duplicating a live one would be a §11.4.251 byte-identical fork and would make a real test
+    # into two half-owned copies. Both locations are the project's own convention (scripts/gates: 226 mutation tests;
+    # tests/gates: 1), and the count below covers the same two locations so the Mutation badge and the pairing badge
+    # stay commensurable.
     local g n_gates=0 n_paired=0 n_unpaired=0 unpaired=""
     for g in "$root"/scripts/gates/cm_*.sh; do
         [ -e "$g" ] || continue
         case "$g" in *_mutation_test.sh|*_selftest.sh) continue ;; esac
         n_gates=$((n_gates + 1))
-        # a gate is paired when it has a *_mutation_test.sh sibling, or an OUTSIDE *_selftest.sh sibling
-        if [ -e "${g%.sh}_mutation_test.sh" ] || [ -e "${g%.sh}_selftest.sh" ]; then n_paired=$((n_paired + 1))
+        # a gate is paired when it has a *_mutation_test.sh sibling, an OUTSIDE *_selftest.sh sibling, or a
+        # *_mutation_test.sh under tests/gates/ (the project's second declared mutation-test location)
+        if [ -e "${g%.sh}_mutation_test.sh" ] || [ -e "${g%.sh}_selftest.sh" ] \
+           || [ -e "$root/tests/gates/$(basename "${g%.sh}")_mutation_test.sh" ]; then n_paired=$((n_paired + 1))
         else n_unpaired=$((n_unpaired + 1)); unpaired="$unpaired $(basename "$g" .sh)"; fi
     done
-    local n_mut
+    local n_mut n_mut_tg=0
     n_mut="$(find "$root/scripts/gates" -maxdepth 1 -name '*_mutation_test.sh' | wc -l | tr -d ' ')"
+    [ -d "$root/tests/gates" ] && n_mut_tg="$(find "$root/tests/gates" -maxdepth 1 -name '*_mutation_test.sh' | wc -l | tr -d ' ')"
+    n_mut=$((n_mut + n_mut_tg))
 
     # submodules: .gitmodules paths vs recorded gitlinks (mode 160000)
     local n_decl n_link
@@ -242,6 +258,25 @@ _selftest() {
     out="$(row_from_facts "$tmp/good.facts")"
     case "$out" in *-red*|*-amber*) echo "selftest FAIL golden-good: non-green badge in $out"; rc=1 ;; esac
     case "$out" in *"Anchors"*"-green"*) : ;; *) echo "selftest FAIL golden-good: Anchors badge not green"; rc=1 ;; esac
+
+    # pairing location #2 (CON-707): a gate whose §1.1 mutation lives under tests/gates/ MUST count as PAIRED.
+    # Regression guard for the FALSE-NULL that made this computer report "220/221 paired, amber" about a tree where
+    # 221/221 genuinely were paired (see compute_facts' two-location comment). Paired mutation for the FIX itself:
+    # delete the `tests/gates` clause from compute_facts and this case fails.
+    _mk "$tmp/pair2"
+    : >"$tmp/pair2/scripts/gates/cm_only_in_tests.sh"
+    mkdir -p "$tmp/pair2/tests/gates"
+    : >"$tmp/pair2/tests/gates/cm_only_in_tests_mutation_test.sh"
+    DOCS_EXPORT=1 compute_facts "$tmp/pair2" >"$tmp/pair2.facts" 2>/dev/null || { echo "selftest FAIL pair2: facts rc!=0"; rc=1; }
+    grep -qx 'GATES_UNPAIRED=0' "$tmp/pair2.facts" \
+        || { echo "selftest FAIL pair2: tests/gates mutation not counted as pairing (FALSE-NULL): $(grep '^GATES_UNPAIRED' "$tmp/pair2.facts") (names: $(grep '^GATES_UNPAIRED_NAMES' "$tmp/pair2.facts"))"; rc=1; }
+    # …and the control: the SAME gate with its mutation REMOVED must be UNPAIRED, so the case above cannot pass by
+    # counting some other file (a golden-bad paired with the golden-good, §11.4.201(7)(a)).
+    _mk "$tmp/pair2bad"
+    : >"$tmp/pair2bad/scripts/gates/cm_only_in_tests.sh"
+    DOCS_EXPORT=1 compute_facts "$tmp/pair2bad" >"$tmp/pair2bad.facts" 2>/dev/null || { echo "selftest FAIL pair2bad: facts rc!=0"; rc=1; }
+    grep -qx 'GATES_UNPAIRED=1' "$tmp/pair2bad.facts" \
+        || { echo "selftest FAIL pair2bad: an unpaired gate did not report UNPAIRED=1"; rc=1; }
 
     # golden-bad: a drifted index digest MUST turn Anchors AND Readiness red
     _mk "$tmp/bad"

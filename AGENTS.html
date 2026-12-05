@@ -1851,6 +1851,22 @@ retired before the item counts done; the claim, label, track and
 device-lock mechanics here apply unchanged to work on <code>main</code>.
 A per-track worktree or clone is a vehicle under §11.4.288(B). Where
 this anchor and §11.4.288 differ, §11.4.288 governs.</p>
+<p><strong>§12.9 — Free-space floor, scratch byte budget, no clones in
+scratch (User mandate, 2026-11-08).</strong> §12 bounds four INDEPENDENT
+host-exhaustion axes and they MUST be checked independently because a
+host can have abundant RAM, free threads and a full disk at the same
+time: §12.6 memory, §12.11 build parallelism, §12.12 threads/processes,
+and <strong>§12.9 DISK</strong>. Any reference to a “§12.9 free-space
+minimum” means this section. Before any operation writing substantial
+bytes (build, export, download, large git op, index build) the procedure
+MUST measure free space on the volume that will RECEIVE them and REFUSE
+to start below the declared floor; every scratch/temp/work area MUST
+carry a declared byte budget, checked at the same seam (over-budget is a
+REFUSAL, not a scrolling warning); and a <code>git clone</code> or
+<code>git worktree</code> inside a scratch area is FORBIDDEN (use the
+sanctioned work-data location or a verified copy-on-write clone).
+Mechanism: <code>scripts/lib/storage_budget.sh</code>; gate
+<code>CM-STORAGE-FLOOR-AND-SCRATCH-BUDGET</code>.</p>
 <p><strong>§12.11 — Maximal dynamic resource utilization for
 containerized builds (User mandate, 2026-07-03).</strong> The
 containerized build path (its OWN cgroup + own MemoryMax → OOM-kills
@@ -12719,5 +12735,74 @@ Non-compliance is a release blocker. No escape hatch — no
 <code>--count-unconfirmed-as-synced</code>,
 <code>--skip-issue-readback</code>, <code>--enable-by-default</code>
 flag.</p>
+<p><strong>§11.4.301 — Cost-tier default-deny: a pay-as-you-go provider
+alias defaults to its CHEAP model tier, and an expensive tier is
+reachable ONLY through an explicit opt-in whose value is exactly
+<code>1</code> (User mandate, 2026-12-05).</strong> Compact summary:
+verbatim operator mandate (2026-12-05, <code>CRITICAL</code>): “On
+platform.deepseek.com an API key named ‘MAIN’ is being used with
+<strong>DeepSeek Pro</strong> … while <strong>Flash is good enough for
+our work</strong> … make it a hard constraint of the Constitution that,
+for pay-as-you-go API-key providers, we DEFAULT to FLASH/cheap models;
+using expensive models of any provider MUST require a proper flag set
+TRUE via exported env var or configuration.” Measured 2026-12-05: the
+<code>deepseek</code> alias is CLEAN at all three selection paths
+(provider record <code>deepseek-v4-flash</code>, router route
+<code>Models=[flash,flash]</code> +
+<code>Router.default</code>/<code>background</code> =
+<code>deepseek,deepseek-v4-flash</code>, Pi <code>models.json</code> =
+<code>[deepseek-v4-flash]</code>), so the Constitution does NOT emit
+<code>deepseek-v4-pro</code> against that key today — but it OWNS the
+systemic cause elsewhere: the <code>claude_toolkit</code> generator
+hardcodes an expensive DEFAULT for 15 metered aliases (including
+<code>hyper</code>/<code>hyper1</code>/<code>opencode-go1</code>/<code>opencode-go5</code>
+= <code>deepseek-v4-pro</code>), two aliases default to the
+§11.4.209/.231-forbidden <code>claude-fable-5</code>,
+<code>cma_run_provider</code> maps <code>ANTHROPIC_MODEL</code> and the
+opus/sonnet/fable client tiers all to the STRONG model with only
+haiku/fast on <code>CMA_PROVIDER_FAST_MODEL</code>, the resolver’s
+strong tie-break is “highest output cost”, and the multitrack fallback
+roster lists expensive-default providers. (A) DEFAULT-DENY: the default
+working model is the cheap tier; an expensive tier needs
+<code>helix_allow_expensive_models</code>. (B) THE OPT-IN IS EXACTLY the
+string <code>1</code> in <code>HELIX_ALLOW_EXPENSIVE_MODELS</code> —
+unset/empty/<code>0</code>/<code>2</code>/<code>01</code>/<code>true</code>/<code>TRUE</code>/<code>yes</code>/<code>on</code>/<code>false</code>/<code>1</code>/<code>1</code>
+ALL DENY; implemented ONCE in
+<code>scripts/lib/model_cost_policy.sh</code> and called by every
+selection site and the gate, never re-implemented. (C) ENFORCED AT
+SELECTION: gate <code>CM-PAYG-DEFAULT-CHEAP-TIER</code>
+(<code>scripts/gates/cm_payg_default_cheap_tier.sh</code>) classifies
+every <code>CMA_PROVIDER_MODEL</code> and FAILs a proven-expensive
+default unless the alias is registered in
+<code>payg_expensive_default_allowlist.tsv</code> with a written reason
+or the live opt-in is set; an UNCLASSIFIED id is a SEPARATE
+default-denied finding. (D) <code>fable</code> is UNCONDITIONAL — the
+flag and the allowlist cannot excuse it; this anchor governs DEFAULT
+WORKING tiers only and does NOT weaken the pinned substrates (review
+stays Opus-<code>xhigh</code> §11.4.209, merge-conflict resolution stays
+that same substrate §11.4.211). (E) NOT a blanket refuser: a cheap
+default, a registered subscription exception and a live opt-in all PASS;
+BLIND (2) on an unprovable classifier and SKIP (3) on a zero-alias
+fleet, never PASS. (F) Anti-bluff: four layers incl. the paired §1.1
+mutation test (28/28 GREEN) proving every non-<code>1</code> spelling
+denies, fable fails even WITH the flag, an unset model fails, zero
+aliases SKIP and a broken classifier goes BLIND, RED observed before the
+fix. (G) Application changes no host config: the gate prints the exact
+remediation and the operator applies it; a worktree never edits live
+provider records and never reads a key VALUE (§11.4.10). Classification:
+universal (§11.4.17) — the providers dir and allowlist path are consumer
+DATA; default-deny is not configurable. Composes §1.1 / §11.4.6 /
+§11.4.10 / §11.4.35 / §11.4.196 / §11.4.201 / §11.4.209 / §11.4.227 /
+§11.4.231 / §11.4.273 / §11.4.287 / §11.4.289 / §11.4.291. Propagation
+gate <code>CM-COVENANT-114-301-PROPAGATION</code> + implemented
+mechanism gate <code>CM-PAYG-DEFAULT-CHEAP-TIER</code> + paired §1.1
+mutation test. <strong>Canonical authority:</strong> constitution
+submodule <a href="Constitution.md"><code>Constitution.md</code></a>
+§11.4.301. Non-compliance is a release blocker. No escape hatch — no
+<code>--allow-expensive-default</code>,
+<code>--flag-truthy-counts</code>, <code>--fable-exception</code>,
+<code>--skip-payg-gate</code>,
+<code>--unclassified-counts-as-cheap</code>,
+<code>--silent-tier-upgrade</code> flag.</p>
 </body>
 </html>

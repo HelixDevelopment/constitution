@@ -180,6 +180,78 @@
 <h1 id="changelog-helixdevelopmenthelixconstitution">Changelog —
 HelixDevelopment/HelixConstitution</h1>
 <h4
+id="pretooluse-guards-are-now-registered-and-the-registration-is-proved-to-fire-2026-12-05-not-a-release-six-shipped-guards-wired-to-nothing-in-a-consumer-with-no-settings-file-at-all-con-698">PreToolUse
+guards are now REGISTERED, and the registration is proved to fire —
+2026-12-05 (not a release): six shipped guards, wired to nothing, in a
+consumer with no settings file at all (CON-698)</h4>
+<ul>
+<li><strong>The defect (measured against the real consumer
+<code>/mnt/DATA1TB/projects/llm_catalog</code>):</strong>
+<code>scripts/hooks/</code> ships six PreToolUse guards — including
+§11.4.287’s destructive-path guard, whose forensic anchor is a real
+<code>rm -rf "$HOME"</code> that destroyed a home directory — and
+<strong>no installer registered any of them</strong>. The consumer had
+no <code>.claude/settings.json</code> at all, so every guard was inert
+there. §11.4.287 names the failure in its own text: <em>“The hook is
+shipped, not registered: it protects nothing until the operator
+registers it.”</em></li>
+<li><strong>The fix (one new seam, no new gate names):</strong>
+<code>install_agent_extensions.sh</code> gains a fourth axis,
+<code>hooks</code> (<code>wire_hooks</code>), driven by two DATA files.
+<code>hooks.tsv</code> records each platform’s hook mechanism and a
+verified verdict — Claude Code <code>SUPPORTED</code>, Gemini/Qwen
+<code>UNVERIFIED</code> (documented, never exercised here → deliberately
+NOT wired), Pi/OpenCode/Kilo/Codex/Crush/Aider <code>UNSUPPORTED</code>
+with the mechanism each actually has. <code>guard_hooks.tsv</code>
+records each guard with the probe its registered command must refuse.
+The merge is done by the new
+<code>agent_extensions/agent_ext_hooks_config.py</code>: entry ownership
+keyed by a marker inside the command, idempotent, foreign hooks
+preserved AND re-verified after the write, atomic write with one backup
+per distinct content, and <code>--remove</code> as a real rollback.
+Registered by default: <code>guard-destructive-paths.py</code>
+(<code>Bash|Write|Edit|MultiEdit</code>, probe
+<code>rm -rf "$HOME"</code>) and
+<code>guard-forbidden-commands.sh</code> (<code>Bash</code>, probe
+<code>git push --force origin main</code>). The four registry-dependent
+guards are declared but carry no probe, so <code>--guards all</code>
+still refuses them — an unobservable block is not written.</li>
+<li><strong>Registration is verified, never asserted:</strong> after the
+merge the installer RUNS the registered command as the platform would
+(<code>CLAUDE_PROJECT_DIR</code> set, project as cwd, PreToolUse payload
+on stdin), requires exit 2 <strong>with the guard’s own reason</strong>
+(a bare 2 is rejected: <code>python3: can't open file</code> also exits
+2), then requires a benign command to exit 0 (§11.4.201(1)). Anything
+else is reported <code>failed</code>.</li>
+<li><strong>The proof:</strong>
+<code>tests/extensions/test_guard_hooks_registration.sh</code> — 40
+assertions in a fixture consumer whose constitution sits at
+<code>&lt;project&gt;/submodules/constitution</code>: no settings file →
+setup registers both guards in the portable
+<code>$CLAUDE_PROJECT_DIR</code> form → the class-P probe is refused
+with the guard’s reason (and the same text inside a Write payload) → a
+benign Bash and Write call are allowed → a second run is byte-identical
+with no extra backup → an operator’s <code>env</code>,
+<code>model</code>, <code>PostToolUse</code> and its own
+<code>PreToolUse</code> entry survive the merge and the guard still
+fires → an unparsable settings file is refused and left untouched → a
+probe-less guard is refused with its reason → an UNVERIFIED platform
+gets no file invented → <code>--dry-run</code> writes nothing →
+<code>--remove</code> rolls back. Paired §1.1 mutations
+(<code>..._mutation.sh</code>): 7 mutants (dead axis, no-op guard,
+misrouted command, refusal reported as success, foreign entries
+discarded, idempotence removed, unverified platform wired) — <strong>7/7
+killed</strong>, baseline green.</li>
+<li><strong>Honest boundaries:</strong> the live <code>claude</code>
+binary dispatch was NOT exercised — the attempt on the build host failed
+at authentication (<code>this login reached its time limit</code>), so
+that verification is owed and operator-attended; nothing is claimed
+about it. Pi/OpenCode hooks need an extension/plugin module, Gemini/Qwen
+need one verified probe: all four are reported
+<code>unsupported</code>/<code>UNVERIFIED</code> with their reasons
+rather than being written as config that looks like protection.</li>
+</ul>
+<h4
 id="fallback-and-error-handling-proof-2026-12-05-not-a-release-two-transport-error-identities-were-documented-but-unreachable-and-the-ranking-guard-had-no-test-con-643">Fallback
 and error-handling proof — 2026-12-05 (not a release): two transport
 error identities were documented but unreachable, and the ranking guard

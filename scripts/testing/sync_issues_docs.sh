@@ -12,6 +12,15 @@
 # holding 569/24 open/closed items.
 #
 # Stages, in this exact order (each stage's failure stops the run):
+#   0. BADGES      -- scripts/testing/update_readme_badges.sh rewrites README.md's
+#                     badge row from scripts/badges/compute_badges.sh, then proves the
+#                     rewrite converged. The row is the project's first claim about
+#                     itself and its Readiness badge is the production-release signal
+#                     (§11.4.259/§11.4.260), so it is refreshed HERE and never typed
+#                     by hand. Under --check it verifies without writing. It runs
+#                     BEFORE the formats export so the exported README twins carry the
+#                     same row. A tree without scripts/badges/ reports SKIPPED, never
+#                     a silent pass.
 #   1. TRACKERS    -- `workable-items sync db-to-md` regenerates docs/Issues.md
 #                     and docs/Fixed.md from the database.
 #   2. SUMMARIES   -- scripts/testing/generate_summaries.sh regenerates
@@ -48,8 +57,9 @@
 #     bin/workable-items | PATH).
 #
 # Outputs
-#   docs/{Issues,Fixed}.md (stage 1), docs/{Issues,Fixed}_Summary.md (stage 2),
-#   and their siblings (stage 3, gated). --check writes nothing.
+#   README.md (stage 0, its badge row), docs/{Issues,Fixed}.md (stage 1),
+#   docs/{Issues,Fixed}_Summary.md (stage 2), and their siblings (stage 3, gated).
+#   --check writes nothing.
 #
 # Side-effects
 #   Rewrites the documents listed above. Never touches the database, never
@@ -72,6 +82,8 @@
 #   7 formats UNVERIFIED (--check only: the switch is OFF or the exporter's
 #     toolchain is absent, so the .html/.pdf legs were NOT verified -- a run that
 #     cannot verify must not report the compliance the unverified stage implied)
+#   8 badge stage failed (stage 0: the README badge row could not be refreshed
+#     into agreement with compute_badges.sh, or --check found it stale)
 #
 # Last verified: 2026-12-04
 
@@ -157,6 +169,42 @@ resolve_engine() {
 }
 
 ENGINE="$(resolve_engine)"
+
+# --- stage 0: README badges -------------------------------------------------
+# The README badge row is the first visual claim this project makes about itself,
+# and its Readiness badge is the PRODUCTION-RELEASE SIGNAL (§11.4.259/§11.4.260).
+# The row is DERIVED from scripts/badges/compute_badges.sh, so the docs-sync path
+# is where it is kept derived: refresh from the computer, then prove the refresh
+# converged. Without this stage the row is only ever edited at release time and
+# drifts in between — measured (CON-707, 2026-12-05) thirteen derived badges all
+# GREEN while the computer computed five otherwise, README asserting
+# "readiness ready" against the machine's "blocked". This stage writes nothing
+# under --check; it never fabricates a row and never blanks one.
+#
+# A consumer tree without the badge tooling gets an honest SKIPPED line, never a
+# silent pass: absence of the tool is not evidence the row is correct (§11.4.201(6)).
+BADGES_UPD="${ROOT_DIR}/scripts/testing/update_readme_badges.sh"
+BADGES_COMPUTE="${ROOT_DIR}/scripts/badges/compute_badges.sh"
+if [ ! -f "$BADGES_UPD" ] || [ ! -f "$BADGES_COMPUTE" ]; then
+    log "stage 0/3 badges: SKIPPED (no scripts/badges tooling in this tree) -- the README badge row was NOT verified"
+elif [ "$DO_CHECK" -eq 1 ]; then
+    log "stage 0/3 badges: --check (writes nothing)"
+    if bash "$BADGES_UPD" --root "$ROOT_DIR" --check >/dev/null 2>&1; then
+        log "stage 0/3 badges: CHECK PASS -- the README badge row IS the computed row"
+    else
+        die 8 "stage 0: the README badge row is STALE versus compute_badges.sh (re-run without --check to regenerate, then regenerate the README twins in the same commit)"
+    fi
+else
+    log "stage 0/3 badges: refresh the README badge row from compute_badges.sh"
+    if ! bash "$BADGES_UPD" --root "$ROOT_DIR" >/dev/null 2>&1; then
+        die 8 "stage 0: update_readme_badges.sh failed; the badge row was NOT refreshed"
+    fi
+    if bash "$BADGES_UPD" --root "$ROOT_DIR" --check >/dev/null 2>&1; then
+        log "stage 0/3 badges: REFRESHED and verified -- the row IS the computed row"
+    else
+        die 8 "stage 0: the refresh did not converge -- the README badge row still differs from compute_badges.sh"
+    fi
+fi
 
 # --- stage 1: trackers ------------------------------------------------------
 if [ "$SKIP_TRACKERS" -eq 0 ]; then

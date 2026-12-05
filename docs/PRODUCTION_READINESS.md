@@ -2,8 +2,8 @@
 
 | Field | Value |
 |---|---|
-| Revision | 1 |
-| Last modified | 2026-12-05T08:28:20Z |
+| Revision | 2 |
+| Last modified | 2026-12-05T19:32:07Z |
 | Status | active |
 | Anchor | §11.4.260 (cutting-edge enterprise quality + production-deployment readiness: a per-component tracker for a closed invariant set) |
 | Measured on | commit `2cf6ae35776c`, fresh worktree, `2026-12-05` |
@@ -59,7 +59,7 @@ whose gate is paired is **amber**, not green, until a retest record names this t
 | jev decision layer | R | A | A | A | A | A | R | G | A | A |
 | codegraph integration | A | A | A | G | A | A | A | G | A | A |
 | lumen integration | A | A | UNK | G | A | A | A | G | A | A |
-| gate suite (215 gates) | A | A | A | A | A | A | G | G | A | G |
+| gate suite (222 gates) | A | A | A | A | A | A | G | G | A | G |
 | full-suite runner | G | A | A | G | A | G | A | G | R | G |
 | multitrack ruler | A | A | A | A | A | A | A | G | A | A |
 | hook set | A | A | A | A | N/A | A | R | G | A | A |
@@ -103,7 +103,7 @@ cannot run here. Where a row is amber *only* for these two, it is stated once he
 | codegraph **S**, **P** | G / Amber | The writer refuses while a live writer exists (real `/proc/<pid>/cmdline`), the MCP server is read-only `--no-watch` (a measured incident is replayed as a test, `tests/test_codegraph_mcp_serve.sh` T04), the heap budget is derived from `MemAvailable` and capped at 60 % of `MemTotal` (§12.6) | G for safety; P stays amber until a recorded index benchmark |
 | lumen **T** | Amber | `lumen_verify.sh` runs the §11.4.275(D) benchmark with N=3 byte-identical runs and reported recall 9/11 with two honestly-listed unsupported query classes (`docs/research/lumen_benchmark_20260925/`) | a re-run on this tree |
 | lumen **R**, **U** | UNK / Amber | No chaos evidence; runbook coverage is the tool manual only | as stated |
-| gate suite **F** | Amber | 215 gates, 215 paired, 221 mutation tests — pairing is complete and machine-checked. But 620 deferral rows in `gate_ledger_deferrals.tsv` mean a large share of named gates is registered-owed rather than implemented, and §11.4.227(A)'s ratchet is the mechanism, not a zero | the ratchet reaching zero |
+| gate suite **F** | Amber | 222 gates, 222 paired, 229 mutation tests — pairing is complete and machine-checked (the one gate whose §1.1 mutation lives under `tests/gates/` rather than beside it is counted since CON-707; it was reported unpaired only because the counter never looked there). But 578 deferral rows in `gate_ledger_deferrals.tsv` mean a large share of named gates is registered-owed rather than implemented, and §11.4.227(A)'s ratchet is the mechanism, not a zero | the ratchet reaching zero |
 | gate suite **S** | Amber | Several gates require host tools that are absent (scanners), so their verdict is BLIND/SKIP rather than a measured PASS | install the tools or record the gap where a reader sees it |
 | gate suite **P** | Amber | No per-gate runtime budget is recorded; the full-suite runner has wall-clock expectations but no enforcement of one | a recorded gate-time distribution |
 | full-suite runner **T** | **Red** | The runner, its 931-row census manifest and its `--verify-manifest` are real and were exercised (a `RESULT: MANIFEST-OK` run is cited in `docs/qa/sync_upstreams_2026_11_15_r7/README.md`), but **no verdict exists for this commit** and the last recorded run at the default tier was `FAIL (40 unexplained FAIL/TIMEOUT/ERROR/NONDETERMINISTIC …)` on an older base (`docs/operator_decisions/2026-11-18_waiver_v73.4.md`). `CON-642` | `CON-642`: a retest on this tree recorded through `--record-retest-evidence` |
@@ -134,6 +134,17 @@ lumen MCP) and is tracked, not waved away, in `CON-646`. `[VERIFIED]` for the ab
 repository-level metric, with this reason recorded rather than a blank.
 
 ## 6. Aggregate verdict, and what blocks a production label
+
+**What the README `readiness` badge does and does not measure (CON-707).** The README badge is derived by
+`scripts/badges/compute_badges.sh` from the eight *artifact-consistency* inputs only — version state,
+the `Constitution.md`→index→catalog source digest, anchor/group counts, gate pairing, mutation-test
+count, submodule linkage and twin freshness. A green `readiness` badge therefore means **every derived
+artifact is internally consistent**, NOT that this tracker is green: this document measures ten
+§11.4.260 invariants per component, and the badge does not consume it. Measured 2026-12-05 (CON-707):
+the badge said `blocked` only because two source digests were stale and the twins uncommitted;
+regenerating them turned it green while this tracker's verdict is unchanged. The gap where an
+artifact-consistency gauge reads as a production verdict is exactly what `CON-647` tracks, and the badge
+is **not** claimed to be evidence of production readiness until that gate lands.
 
 **The tree is not production-ready.** Not because the components are bad — a large amount of the
 engineering here is genuinely strong, and the strongest cells above (full-suite hermeticity, badge

@@ -1,9 +1,9 @@
 schema_version: 1
-generated_at: '2026-12-05T19:27:05.389130+00:00'
+generated_at: '2026-12-05T19:41:59.490801+00:00'
 generated_from:
   source: constitution/Constitution.md
-  commit: 7411e88625467f7994806f9493c81a9525d18b1e
-  source_sha256: d330b5767d6be3f387e41b93751f7fa2962b26e2ea1d9b6494b6ae8212249693
+  commit: 2b56b6e062994c2231af7bf3df09d31d37cfbad7
+  source_sha256: 68ad6984028c2cbe87a0c733e26c3146eadf93e8945b5164e3b5363e37683105
 groups:
 - name: anti-bluff-and-evidence
   path: constitution/groups/anti-bluff-and-evidence.md
@@ -22,10 +22,10 @@ groups:
   anchor_count: 27
 - name: governance-and-constitution-meta
   path: constitution/groups/governance-and-constitution-meta.md
-  anchor_count: 42
+  anchor_count: 41
 - name: host-and-resource-safety
   path: constitution/groups/host-and-resource-safety.md
-  anchor_count: 24
+  anchor_count: 26
 - name: multi-track-and-parallelism
   path: constitution/groups/multi-track-and-parallelism.md
   anchor_count: 13
@@ -8216,8 +8216,8 @@ anchors:
   title: '— Cost-tier default-deny: a pay-as-you-go provider alias defaults to its
     CHEAP model tier, and an expensive tier is reachable ONLY through an explicit
     opt-in whose value is exactly `1` (User mandate, 2026-12-05)'
-  group: governance-and-constitution-meta
-  location: constitution/groups/governance-and-constitution-meta.md
+  group: host-and-resource-safety
+  location: constitution/groups/host-and-resource-safety.md
   classification: universal
   propagation_gate: CM-COVENANT-114-301-PROPAGATION
   binds_principle: []
@@ -8328,6 +8328,38 @@ anchors:
   - 11.4.66
   - 11.4.69
   - '9.2'
+- id: 11.4.304
+  title: — Pi's working spinner is a known CPU sink that makes long sessions appear
+    STUCK; the remedy is a declared Pi extension and every host running Pi for this
+    project MUST carry the declared extension set (User mandate, 2026-12-05)
+  group: host-and-resource-safety
+  location: constitution/groups/host-and-resource-safety.md
+  classification: universal
+  propagation_gate: CM-COVENANT-114-304-PROPAGATION
+  binds_principle: []
+  cross_references:
+  - '1.1'
+  - '11.4'
+  - 11.4.108
+  - 11.4.17
+  - 11.4.18
+  - 11.4.185
+  - 11.4.200
+  - 11.4.201
+  - 11.4.205
+  - 11.4.227
+  - 11.4.228
+  - 11.4.262
+  - 11.4.272
+  - 11.4.28
+  - 11.4.280
+  - 11.4.287
+  - 11.4.289
+  - 11.4.3
+  - 11.4.304
+  - 11.4.35
+  - 11.4.6
+  - 11.4.96
 - id: '12.1'
   title: Forbidden operations — directly OR indirectly
   group: host-and-resource-safety
