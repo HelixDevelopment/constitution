@@ -57,7 +57,15 @@
 #     6. prints one progress line per repository and a final table (UPDATED / UP-TO-DATE / REBASED /
 #        CONFLICT / SKIPPED / FAILED / INTERRUPTED), the parent gitlinks that moved, and the elapsed time;
 #     7. runs scripts/post_update_hook.sh of the constitution checkout when its HEAD changed (a failing hook
-#        never fails the update).
+#        never fails the update);
+#     8. re-asserts the cross-agent extension wiring (§11.4.228(D)) through
+#        scripts/agent_extensions/install_agent_extensions.sh, UNCONDITIONALLY — step 7 only runs when the
+#        constitution HEAD moved and never under --no-hook, so an agent platform installed since the last
+#        pull would otherwise never be wired. The installer is idempotent (an already-correct link reports
+#        already-present and nothing is written) and never touches the network. Under --dry-run it is asked
+#        to PLAN only (--dry-run), so this step writes nothing. A wiring failure is a WARNING, never a failed
+#        update: an agent that could not be wired must not block a repository update. Set
+#        AGENT_EXTENSIONS_STRICT=1 to make it fatal, or AGENT_EXTENSIONS=off to skip it.
 #   It NEVER pushes, never forces, never deletes a branch, and takes no network action other than
 #   `git fetch` (and `git submodule update --init` for a submodule that is not checked out yet). It never undoes
 #   history: nothing is written to a branch before the result is verified. Nested submodules are initialised only
@@ -90,7 +98,9 @@
 #   --restore FILE   PRINT the commands that would put every repository of a snapshot back (nothing is run)
 #   --help           this text
 #   Env: UPDATE_STATE_DIR (default ${XDG_STATE_HOME:-~/.local/state}/constitution-update), UPDATE_BRANCH (main),
-#        UPDATE_TIMEOUT, UPDATE_OWN_ORGS, NO_COLOR.
+#        UPDATE_TIMEOUT, UPDATE_OWN_ORGS, NO_COLOR,
+#        AGENT_EXTENSIONS (apply|dry-run|off, default apply — step 8),
+#        AGENT_EXTENSIONS_STRICT (1 = a wiring failure fails the update instead of warning).
 #
 # ── Exit codes ────────────────────────────────────────────────────────────
 #   0 every repository updated or already current. A SKIPPED does not fail the run: an operation in progress, unmerged
@@ -1830,6 +1840,53 @@ main() {
         fi
       fi
     fi
+  fi
+
+  # ─── cross-agent extension wiring (§11.4.228(D)) ──────────────────────────
+  # post_update_hook.sh STEP 4g normally wires this, but that hook runs ONLY when
+  # the constitution HEAD MOVED (the branch above) and never under --no-hook. So a
+  # platform installed since the last pull — a new opencode, a new Pi — would never
+  # be wired by an update that changed nothing upstream. That is exactly the
+  # source-present / runtime-absent gap (§11.4.108) the installer exists to close,
+  # so the wiring is re-asserted here unconditionally.
+  #
+  # Idempotent: an already-correct link is reported already-present and nothing is
+  # written. Modes (env AGENT_EXTENSIONS): apply (default) | dry-run | off. Under
+  # --dry-run the installer is asked to PLAN only, so this step writes nothing.
+  # A failure is a WARNING (recorded and printed), never a failed update: an agent
+  # platform that could not be wired must not block a repository update. Set
+  # AGENT_EXTENSIONS_STRICT=1 to make it fatal instead.
+  local _ae_rc=0
+  if [ -n "$cdir" ]; then
+    local _ae_mode
+    _ae_mode=$(printf '%s' "${AGENT_EXTENSIONS:-apply}" | tr '[:upper:]' '[:lower:]')
+    if [ "$_ae_mode" = off ]; then
+      say "  AGENT_EXTENSIONS=off — cross-agent extension wiring skipped."
+    elif [ ! -f "$cdir/scripts/agent_extensions/install_agent_extensions.sh" ]; then
+      warn "update.sh: agent-extension installer missing — extensions stay UNWIRED"
+      _ae_rc=1
+    else
+      local -a _ae_args=(--non-interactive --project-root "$ROOT_ABS")
+      [ "$DRY" = 1 ] && _ae_mode=dry-run
+      [ "$_ae_mode" = dry-run ] && _ae_args+=(--dry-run)
+      say "  wiring constitution extensions into the detected agents (mode: $_ae_mode, scope: project)"
+      local _ae_out=""
+      _ae_out=$(bash "$cdir/scripts/agent_extensions/install_agent_extensions.sh" \
+        "${_ae_args[@]}" 2>&1) || _ae_rc=$?
+      # Per-platform lines are printed so the operator sees WHICH agent failed.
+      while IFS= read -r _ae_l; do [ -n "$_ae_l" ] && say "    $_ae_l"; done <<<"$_ae_out"
+      case "$_ae_rc" in
+        0) say "    -> extensions wired/verified (§11.4.228(D))." ;;
+        4) warn "update.sh: no agent platform detected — nothing wired (BLIND, not a pass)" ;;
+        *) warn "update.sh: install_agent_extensions.sh exited $_ae_rc — see the lines above" ;;
+      esac
+    fi
+  fi
+  if [ "$_ae_rc" -ne 0 ] && [ "${AGENT_EXTENSIONS_STRICT:-0}" = 1 ]; then
+    warn "update.sh: cross-agent extension wiring FAILED (exit $_ae_rc) and AGENT_EXTENSIONS_STRICT=1"
+    [ "$INTERRUPTED" = 1 ] && return 130
+    [ "$UPD_C_CF" -gt 0 ] && return 3
+    return 1
   fi
 
   # §11.4.177: keep the release shim current in the project this update just touched. Non-fatal.

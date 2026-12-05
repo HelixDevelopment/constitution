@@ -1,7 +1,7 @@
 # update.sh
 
-**Revision:** 1
-**Last modified:** 2026-12-04T17:48:16Z
+**Revision:** 2
+**Last modified:** 2026-12-05T00:08:01Z
 
 ## Overview
 
@@ -141,6 +141,16 @@ Per repository, root first then every submodule recursively:
 6. Print the progress line and the final table.
 7. Run `scripts/post_update_hook.sh` of the constitution checkout when its `HEAD` changed — **a failing hook never
    fails the update**.
+8. **Re-assert the cross-agent extension wiring** (§11.4.228(D)) through
+   `scripts/agent_extensions/install_agent_extensions.sh --non-interactive --project-root <root>`, unconditionally.
+   Step 7 only runs when the constitution `HEAD` moved and never under `--no-hook`, so without step 8 an agent
+   platform installed since the last pull would never be wired — the source-present / runtime-absent gap the
+   installer exists to close. The installer is idempotent (a correct link reports `already-present` and nothing is
+   written) and never touches the network. Under `--dry-run` it is invoked with `--dry-run`, so the step plans and
+   writes nothing. Per-platform `RESULT` lines are echoed so the operator sees **which** agent failed. A wiring
+   failure is a **warning**, never a failed update: an agent that could not be wired must not block a repository
+   update. `AGENT_EXTENSIONS=off` skips the step; `AGENT_EXTENSIONS=strict` behaviour is `AGENT_EXTENSIONS_STRICT=1`,
+   which makes a wiring failure fail the update.
 
 Any failure in 4a or 4b leaves the repository exactly as it was (`CONFLICT` or `FAILED`, "nothing changed").
 
@@ -150,8 +160,20 @@ Any failure in 4a or 4b leaves the repository exactly as it was (`CONFLICT` or `
 `--no-init`, `--init-third-party`, `--max-depth N` (default 8), `--no-hook`, `--no-color`, `--quiet`, `--verbose`,
 `--restore FILE`, `--help`.
 
+Step 8 is also driven by environment DATA:
+
+| Variable | Meaning |
+|---|---|
+| `AGENT_EXTENSIONS` | `apply` (default) · `dry-run` · `off` |
+| `AGENT_EXTENSIONS_STRICT` | `1` = a wiring failure fails the update instead of warning |
+
 ## Related scripts
 
+- **`scripts/agent_extensions/install_agent_extensions.sh`** — the wiring seam step 8 invokes. Symlinks each
+  extension from its canonical source into every detected agent platform; idempotent; `--dry-run` capable; never
+  copies, never edits a config file, never touches the network. Its suites:
+  `tests/extensions/test_install_agent_extensions.sh`,
+  `tests/extensions/test_update_agent_extensions.sh` (step 8), and their paired §1.1 mutation suites.
 - **`scripts/update_constitution.sh`** — the *other* updater, and the one most often confused with this. It updates
   **only** the constitution submodule, accepts **only a fast-forward**, never rebases, targets the newest
   `helixconstitution-v*` release tag by default, stages the new gitlink in the project, and runs the project's
