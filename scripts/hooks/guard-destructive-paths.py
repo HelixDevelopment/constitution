@@ -2479,7 +2479,13 @@ class State:
     @property
     def ctx(self):
         if self._ctx is None:
-            parent, text, fresh = self._lazy
+            lazy = self._lazy
+            if lazy is None:
+                # Unreachable: _ctx and _lazy are set together, so a None _ctx means
+                # _lazy still holds the seed. Fail loud rather than unpacking None --
+                # a guard that crashes here must not look like a guard that passed.
+                raise AssertionError("guard ctx: internal state lost (_ctx None with _lazy None)")
+            parent, text, fresh = lazy
             pc = parent.ctx
             self._ctx = (text + "\n" + pc) if fresh else (pc + "\n" + text)
             self._lazy = None
