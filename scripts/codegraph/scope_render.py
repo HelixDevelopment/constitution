@@ -46,6 +46,7 @@
 #              §11.4.35 / §11.4.78 / §11.4.79 / §11.4.201.
 # ============================================================================
 import os as _ge_os  # git-env-hermetic: clear the caller's repository-locating git variables first (list = CL_GIT_SCRUB_VARS of scripts/lib/constitution_layout.sh; checked by scripts/validation/git_env_class_census.py)
+import pathlib
 
 for _ge_v in ["GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_PREFIX", "GIT_COMMON_DIR", "GIT_OBJECT_DIRECTORY", "GIT_ALTERNATE_OBJECT_DIRECTORIES", "GIT_NAMESPACE", "GIT_SHALLOW_FILE", "GIT_GRAFT_FILE", "GIT_REPLACE_REF_BASE", "GIT_NO_REPLACE_OBJECTS", "GIT_QUARANTINE_PATH", "GIT_INTERNAL_SUPER_PREFIX"]: _ge_os.environ.pop(_ge_v, None)
 import argparse
@@ -79,7 +80,7 @@ def load_scope(path):
     except ImportError as e:  # pragma: no cover
         raise ScopeError(f"PyYAML not importable: {e}") from e
     try:
-        raw = open(path, "rb").read()
+        raw = pathlib.Path(path).read_bytes()
     except OSError as e:
         raise ScopeError(f"cannot read scope file {path}: {e}") from e
     try:
@@ -183,7 +184,7 @@ def derive_submodules(root, scope):
         if not os.path.isfile(gm):
             return
         try:
-            files.append((gm_rel, open(gm, "rb").read()))
+            files.append((gm_rel, pathlib.Path(gm).read_bytes()))
         except OSError as e:
             raise ScopeError(f"cannot read {gm_rel}: {e}") from e
         for _name, p, url in read_gitmodules(gm):
@@ -287,8 +288,8 @@ def check_exclusion_order(exclude):
                 continue
             reasserted = any(not q.startswith("!") and gitignore_to_regex(q).match(probe) for q in exclude[j + 1:])  # §1.1-anchor:order_lint_reassert
             if not reasserted:
-                raise ScopeError("exclusion %r (index %d) is voided by the later negation %r (index %d): the engine's "
-                                 "last-match-wins matcher would index %r; write %r AFTER %r" % (pat, i, n, j, probe, pat, n))
+                raise ScopeError(f"exclusion {pat!r} (index {i}) is voided by the later negation {n!r} (index {j}): the engine's "
+                                 f"last-match-wins matcher would index {probe!r}; write {pat!r} AFTER {n!r}")
     return unprobed
 
 
@@ -384,12 +385,12 @@ def check_on_disk(root, cfg_name, cfg_text, block):
     reasons = []
     p = os.path.join(root, cfg_name)
     try:
-        if open(p, encoding="utf-8").read() != cfg_text:
+        if pathlib.Path(p).read_text(encoding="utf-8") != cfg_text:
             reasons.append("config_differs")
     except OSError:
         reasons.append("config_missing")
     try:
-        gi = open(os.path.join(root, ".gitignore"), encoding="utf-8").read()
+        gi = pathlib.Path(root, ".gitignore").read_text(encoding="utf-8")
     except OSError:
         gi = ""
     ok, why = gitignore_state(gi, block)
@@ -436,7 +437,7 @@ def main(argv=None):
     if a.write:
         atomic_write(os.path.join(root, cfg_name), cfg_text)
         gp = os.path.join(root, ".gitignore")
-        existing = open(gp, encoding="utf-8").read() if os.path.exists(gp) else ""
+        existing = pathlib.Path(gp).read_text(encoding="utf-8") if os.path.exists(gp) else ""
         atomic_write(gp, splice_gitignore(existing, block))
     elif a.check:
         drift = check_on_disk(root, cfg_name, cfg_text, block)

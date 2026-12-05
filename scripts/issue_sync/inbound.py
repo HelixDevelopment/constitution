@@ -31,7 +31,7 @@ def sanitize_text(text):
     if hits:
         return "[withheld: secret or personal-data shape detected ({}); read it on the tracker]".format(",".join(hits)), hits
     if len(t) > MAX_TEXT:
-        t = t[:MAX_TEXT] + "\n[truncated %d characters]" % (len(t) - MAX_TEXT)
+        t = t[:MAX_TEXT] + f"\n[truncated {len(t) - MAX_TEXT} characters]"
     return t, []
 
 
@@ -229,7 +229,7 @@ def write_proposals(props, out_dir, write):
         res["new"].append(name)
         if write:
             os.makedirs(root, exist_ok=True)
-            tmp = "%s.tmp%d" % (path, os.getpid())       # complete-or-absent: write aside, fsync, then link (never overwrites), so a crash leaves no half proposal
+            tmp = f"{path}.tmp{os.getpid()}"       # complete-or-absent: write aside, fsync, then link (never overwrites), so a crash leaves no half proposal
             try:
                 with open(tmp, "w", encoding="utf-8", errors="replace") as f:
                     f.write(render_proposal(rec))

@@ -42,6 +42,7 @@ Cross-references:
   Constitution.md 11.4.289 and 11.4.27.
 """
 import os
+import pathlib
 import re
 import sqlite3
 import tempfile
@@ -80,7 +81,7 @@ class FakeGitHub:
             return 200, {}, self._j(i)
         return 404, {}, None
     @staticmethod
-    def _j(i): return {"number": i["number"], "html_url": "https://github.com/o/r/issues/%d" % i["number"], "title": i["title"], "body": i["body"], "state": i["state"], "labels": [{"name": l} for l in i["labels"]]}
+    def _j(i): return {"number": i["number"], "html_url": f"https://github.com/o/r/issues/{i['number']}", "title": i["title"], "body": i["body"], "state": i["state"], "labels": [{"name": l} for l in i["labels"]]}
 
 def mkdb(rows, subs=()):
     d = tempfile.mkdtemp()
@@ -109,7 +110,7 @@ def applycfg(extra=""):
     import subprocess
     d = tempfile.mkdtemp()
     subprocess.run(["git", "init", "-q", d], check=True)
-    open(os.path.join(d, "d.md"), "w").write("recorded operator decision (test fixture)\n")
+    pathlib.Path(d, "d.md").write_text("recorded operator decision (test fixture)\n")
     subprocess.run(["git", "-C", d, "add", "d.md"], check=True)
     p = os.path.join(d, ".workable-items-sync.yaml")
     Path(p).write_text("enabled: true\nmode: apply\napply_decision: d.md\n" + extra, encoding="utf-8")
@@ -136,4 +137,4 @@ class FakeGitLab:
             return 201, {}, self._j(i)
         return 404, {}, None
     @staticmethod
-    def _j(i): return dict(i, web_url="https://gitlab.com/o/r/-/issues/%d" % i["iid"])
+    def _j(i): return dict(i, web_url=f"https://gitlab.com/o/r/-/issues/{i['iid']}")

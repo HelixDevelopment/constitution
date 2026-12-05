@@ -58,6 +58,7 @@
 import argparse
 import json
 import os
+import pathlib
 import re
 import shutil
 import sqlite3
@@ -96,8 +97,8 @@ def find_default_dist():
 def load_target(dist):
     dbdir = os.path.join(dist, "db")
     try:
-        schema = open(os.path.join(dbdir, "schema.sql"), encoding="utf-8").read()
-        dbjs = open(os.path.join(dbdir, "index.js"), encoding="utf-8").read()
+        schema = pathlib.Path(dbdir, "schema.sql").read_text(encoding="utf-8")
+        dbjs = pathlib.Path(dbdir, "index.js").read_text(encoding="utf-8")
     except OSError as exc:
         raise CannotEvaluate(f"cannot read target files: {exc}")
     lists = {m.group(1): re.findall(r"'(idx_[A-Za-z0-9_]+)'", m.group(2)) for m in LIST_RE.finditer(dbjs)}

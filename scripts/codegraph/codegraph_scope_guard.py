@@ -45,6 +45,7 @@
 #              constitution §11.4.10 / §11.4.78 / §11.4.79 / §11.4.201 / §11.4.273
 # ============================================================================
 import os as _ge_os  # git-env-hermetic: clear the caller's repository-locating git variables first (list = CL_GIT_SCRUB_VARS of scripts/lib/constitution_layout.sh; checked by scripts/validation/git_env_class_census.py)
+import pathlib
 
 for _ge_v in ["GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_PREFIX", "GIT_COMMON_DIR", "GIT_OBJECT_DIRECTORY", "GIT_ALTERNATE_OBJECT_DIRECTORIES", "GIT_NAMESPACE", "GIT_SHALLOW_FILE", "GIT_GRAFT_FILE", "GIT_REPLACE_REF_BASE", "GIT_NO_REPLACE_OBJECTS", "GIT_QUARANTINE_PATH", "GIT_INTERNAL_SUPER_PREFIX"]: _ge_os.environ.pop(_ge_v, None)
 import argparse
@@ -300,7 +301,7 @@ def dry_run_prepare(a, scope, cfg_text, block, cfg_name, root, d):
     with open(os.path.join(dd, "gitignore.block"), "w", encoding="utf-8") as f:
         f.write(block)
     gp = os.path.join(root, ".gitignore")
-    existing = open(gp, encoding="utf-8").read() if os.path.exists(gp) else ""
+    existing = pathlib.Path(gp).read_text(encoding="utf-8") if os.path.exists(gp) else ""
     with open(os.path.join(dd, "gitignore.overlay"), "w", encoding="utf-8") as f:
         f.write(sr.splice_gitignore(existing, block))
     return dd
@@ -427,8 +428,8 @@ def main(argv=None):
         rc = 1
     else:
         rc = 0
-    print("scope_guard: %s count=%d violations=%s" % ("PASS" if rc == 0 else "FAIL(rc=%d)" % rc, report["count"], checks or "none"),
-          file=sys.stderr)
+    verdict = "PASS" if rc == 0 else f"FAIL(rc={rc})"
+    print(f"scope_guard: {verdict} count={report['count']} violations={checks or 'none'}", file=sys.stderr)
     return finish(rc)
 
 

@@ -72,7 +72,7 @@ def parse_args(argv):
 def db_fd_modes(pid):
     """Access mode of every descriptor of <pid> that points at a codegraph.db."""
     modes = []
-    fd_dir = "/proc/%d/fd" % pid
+    fd_dir = f"/proc/{pid}/fd"
     try:
         names = os.listdir(fd_dir)
     except OSError:
@@ -85,7 +85,7 @@ def db_fd_modes(pid):
         if not target.endswith("/codegraph.db"):
             continue
         try:
-            with open("/proc/%d/fdinfo/%s" % (pid, name)) as fh:
+            with open(f"/proc/{pid}/fdinfo/{name}") as fh:
                 for line in fh:
                     if line.startswith("flags:"):
                         flags = int(line.split()[1], 8)
@@ -98,7 +98,7 @@ def db_fd_modes(pid):
 def proc_stat(pid):
     rss = threads = None
     try:
-        with open("/proc/%d/status" % pid) as fh:
+        with open(f"/proc/{pid}/status") as fh:
             for line in fh:
                 if line.startswith("VmRSS:"):
                     rss = int(line.split()[1])
@@ -121,7 +121,7 @@ def main(argv):
         env[k] = v
     if a.stderr_file:
         err_path = a.stderr_file
-        err_fh = open(err_path, "wb")
+        err_fh = open(err_path, "wb")  # noqa: SIM115 — the child's stderr sink; it must stay open for the child's lifetime, so no block scopes it
     else:
         fd, err_path = tempfile.mkstemp(prefix="cg_mcp_probe_err.")
         err_fh = os.fdopen(fd, "wb")
