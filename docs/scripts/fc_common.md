@@ -1,7 +1,7 @@
 # fc_common.sh / fc_common.py
 
-**Revision:** 1
-**Last modified:** 2026-12-04T19:00:00Z
+**Revision:** 2
+**Last modified:** 2026-12-05T03:58:32Z
 
 ## Overview
 
@@ -94,10 +94,18 @@ document" from "different hash" must check `$?`; an empty string and a failure a
 | Code | Meaning |
 | --- | --- |
 | `0` | OK / verdict reached. |
-| `1` | A **finding** (needle not found, determinism mismatch, stale `--as-of`). A legitimate verdict, not a tool fault. |
+| `1` | A **finding** (determinism mismatch, stale `--as-of`). A legitimate verdict, not a tool fault. |
+| `3` | A **needle** failure — a missing `--present` value, a fabricated value that WAS found, **or an empty needle set**. `cmd_needle` returns `3` for all three; it does not return `1`. |
 | `2` | Usage error, config error, or unparseable input. Also a non-finite number (`NaN`, `Infinity`, `1e999`) and a duplicate JSON key. |
 | `3` | Self-test failed — **no result file is written**. |
 | `4` | `BLIND`: no honest verdict was possible. |
+
+**Correction (2026-12-05, measured against the code).** This table previously listed "needle not found" under
+`1`. `cmd_needle` (`scripts/fastcycle/lib/fc_common.py`) returns `3` for a missing `--present` value, for a
+fabricated value that was found, and for an empty needle set — never `1`. `1` is reserved for the other
+findings (a determinism mismatch, a stale `--as-of`). Consequence worth knowing before branching on the code:
+a needle failure and a self-test failure now share `3`, so a caller that needs to tell "the document is wrong"
+from "the instrument could not be trusted" must read stderr, not the status.
 
 Exit `4` has **two producers a caller must tell apart**:
 
