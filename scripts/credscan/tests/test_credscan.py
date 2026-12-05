@@ -591,7 +591,7 @@ class Round4(unittest.TestCase):
     # oracle: SPECIFIED (synthetic credential-shaped inputs built from fragments with hand-stated expected counts and exit codes)
     def test_sigterm_checkpoints_cache_progress(self):
         import signal, time
-        for i in range(50): open(os.path.join(self.t, "f%d.txt" % i), "w").write("x\n")
+        for i in range(50): open(os.path.join(self.t, f"f{i}.txt"), "w").write("x\n")
         cache = os.path.join(self.t, "c.json")
         slow = tempfile.mkdtemp(prefix="credscan_s."); d = os.path.join(slow, "credscan.py")
         src = open(SCAN).read().replace("def scan_file(path):", "def scan_file(path):\n    import time; time.sleep(0.2)", 1)

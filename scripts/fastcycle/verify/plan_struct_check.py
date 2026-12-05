@@ -888,7 +888,7 @@ def check_causes(rows, counts, post_a11, operator_causes):
 def _violation_stderr_line(v):
     code = v["code"]
     if code == "malformed_row":
-        who = v["row"] if v["row"] else ("line %d: %s" % (v["line_no"], v["line"]))
+        who = v["row"] if v["row"] else (f'line {v["line_no"]}: {v["line"]}')
         return "malformed row (expected %d '|'-separated parts, found %d): %s" % (
             _ROW_PARTS, v["parts"], who)
     if code == "no_class":
@@ -900,7 +900,7 @@ def _violation_stderr_line(v):
     if code == "measured_share_missing":
         return "CONFIRMED row has no measured_share after --post-a11: {}".format(v["row"])
     if code == "count_mismatch":
-        return "%s:stated=%d,actual=%d" % (v["class"], v["stated"], v["actual"])
+        return f'{v["class"]}:stated={v["stated"]},actual={v["actual"]}'
     if code == "operator_causes_missing":
         return "operator-listed cause(s) not found in any row's Origin cell: {}".format(",".join(v["tokens"]))
     if code == "duplicate_row_id":
@@ -911,7 +911,7 @@ def _violation_stderr_line(v):
     if code == "counts_table_missing":
         return "§2.2 register-counts table missing ({})".format(v["reason"])
     if code == "counts_row_malformed":
-        return "§2.2 counts row malformed, line %d (%s): %s" % (v["line_no"], v["reason"], v["line"])
+        return f'§2.2 counts row malformed, line {v["line_no"]} ({v["reason"]}): {v["line"]}'
     if code == "counts_class_duplicate":
         return "§2.2 counts table has more than one row for {}".format(v["class"])
     if code == "counts_class_missing":
@@ -956,7 +956,7 @@ def self_check():
     good = by_id.get("RC-NEEDLE-GOOD")
     bad = by_id.get("RC-NEEDLE-BAD")
     if good is None or bad is None:
-        return "self-check FAILED: could not even parse the synthetic control-needle rows (%d rows found, expected 2)" % len(rows)
+        return f"self-check FAILED: could not even parse the synthetic control-needle rows ({len(rows)} rows found, expected 2)"
     if bad["last"]:
         return "self-check FAILED: the synthetic control-needle parser did not read RC-NEEDLE-BAD's last cell as blank (got {!r})".format(bad["last"])
     if not good["last"]:
@@ -1331,8 +1331,7 @@ def run_gate_ledger(gate_ledger_path, impl_dir, deferrals_tsv, corpus_files):
     except (OSError, subprocess.SubprocessError) as exc:
         return None, f"cannot run gate_ledger.sh generate: {type(exc).__name__}: {exc}"
     if proc.returncode != 0:
-        return None, "gate_ledger.sh generate exited %d (BLIND) -- stderr: %s" % (
-            proc.returncode, proc.stderr.strip())
+        return None, f"gate_ledger.sh generate exited {proc.returncode} (BLIND) -- stderr: {proc.stderr.strip()}"
     status = {}
     for line in proc.stdout.splitlines():
         parts = line.split("\t")
@@ -2357,8 +2356,7 @@ def cmd_rule_diff(a):
               file=sys.stderr)
         return 4
     if proc.returncode != 0:
-        print("plan_struct_check: BLIND -- git show %s:Constitution.md failed (rc=%d) -- "
-              "stderr: %s" % (a.base, proc.returncode, proc.stderr.strip()), file=sys.stderr)
+        print(f"plan_struct_check: BLIND -- git show {a.base}:Constitution.md failed (rc={proc.returncode}) -- stderr: {proc.stderr.strip()}", file=sys.stderr)
         return 4
     before_text = proc.stdout
 
@@ -2976,8 +2974,7 @@ def self_check_research():
                  f"DEC ids (3 real + 1 dangling) in the synthetic Origin field (got {sorted(rec_ids)!r})")
     pass_count = count_research_passes(_SELF_CHECK_RESEARCH_DOC)
     if pass_count != 2:
-        return ("self-check FAILED: research-pass-log counter miscounted the synthetic 2-row "
-                 "table (got %d, expected 2)" % pass_count)
+        return (f"self-check FAILED: research-pass-log counter miscounted the synthetic 2-row table (got {pass_count}, expected 2)")
 
     # review round 3 (M-3): feed the SAME synthetic fixture through the REAL production violation
     # function, never a parallel reimplementation -- asserting the exact violation set (including
@@ -3082,9 +3079,7 @@ def cmd_research(a):
         # case immediately above to the symmetric "decisions exist but nothing references them"
         # case -- an EMPTY `--plan` document (or one with no `- **Origin:**` field naming any
         # DEC- id) falls into this SAME branch.
-        print("plan_struct_check: BLIND -- --plan %s has zero '- **Origin:**' fields referencing "
-              "any of --log %s's %d decision(s) by id (nothing to check for citation quality)"
-              % (a.plan, a.log, len(decisions)), file=sys.stderr)
+        print(f"plan_struct_check: BLIND -- --plan {a.plan} has zero '- **Origin:**' fields referencing any of --log {a.log}'s {len(decisions)} decision(s) by id (nothing to check for citation quality)", file=sys.stderr)
         return 4
 
     # review round 3 (M-3): the SINGLE, PRODUCTION violation-generating function, shared verbatim
