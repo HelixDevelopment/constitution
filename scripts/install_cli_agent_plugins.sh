@@ -9,9 +9,14 @@
 #     1. REGENERATE every registered action's slash command for every supported
 #        agent (Claude Code plugin `helix`, Gemini CLI, Qwen Code, Codex CLI)
 #        from actions/registry.yaml — so a newly-registered directive is live.
-#     2. LINK every constitution skill into <project>/.claude/skills/<name>, the
+#     2. Wire every constitution skill into <project>/.claude/skills/<name>, the
 #        native project-scoped Agent-Skills discovery path (BY REFERENCE — a
-#        symlink, NEVER a copy, per §11.4.28 / §11.4.80 / §11.4.177).
+#        symlink, NEVER a copy, per §11.4.28 / §11.4.80 / §11.4.177). This
+#        installer DELEGATES that wiring to the ONE link authority,
+#        scripts/agent_extensions/install_agent_extensions.sh, and then verifies
+#        the result read-only on disk. It writes NO agent links itself
+#        (§11.4.227 / CON-655 SC-01: two writers of one destination stored
+#        different target texts and relinked each other's work on every pull).
 #     3. REGISTER the local marketplace + INSTALL the `helix` plugin via the
 #        non-interactive `claude plugin` CLI when it is available; when it is
 #        NOT, print the EXACT one-time commands rather than claiming success
@@ -38,7 +43,8 @@
 #   $HELIX_ACTION_REGISTRY  optional registry override (forwarded to generator)
 #
 # ── Outputs ──────────────────────────────────────────────────────────────────
-#   <project>/.claude/skills/<name>       symlink per constitution skill
+#   <project>/.claude/skills/<name>       symlink per constitution skill, created
+#                                         by the link authority (delegation)
 #   plugins/helix/commands/*.md           regenerated Claude Code commands
 #   actions/generated/<agent>/*           regenerated per-agent commands
 #   stdout: one line per action; a WIRED / NOT-WIRED verdict.
@@ -185,18 +191,38 @@ regen_commands() {
   return 1
 }
 
-# ── 2. Link constitution skills into the project's native skills dir ─────────
+# ── 2. Link constitution skills into the project's native skills dir ────────
 # BY REFERENCE (symlink), never a copy: a copy diverges silently (§11.4.80).
+#
+# DELEGATED, NOT DUPLICATED (§11.4.227 / CON-655 SC-01). The ONE link authority
+# is scripts/agent_extensions/install_agent_extensions.sh. This installer used
+# to write the very same <project>/.claude/skills/<name> destinations itself,
+# and because the authority stored RELATIVE targets while this code stored and
+# compared ABSOLUTE ones, every constitution pull relinked every skill twice:
+# the last writer won, the absolute (host-baked) text ended up committed, and
+# the churn appeared as a diff on every pull. Two writers for one destination
+# was the defect; delegating is the fix.
+#
+# The verification below is READ-ONLY and re-derives the state from disk, so
+# this installer still refuses to report success it did not observe (§11.4.6):
+# the delegate's stdout is not trusted as evidence.
+# ── 2a. (delegation target) scripts/agent_extensions/install_agent_extensions.sh
 link_skills() {
   local skills_src="$const_root/skills"
   local skills_dst="$project_root/.claude/skills"
+  local authority="$const_root/scripts/agent_extensions/install_agent_extensions.sh"
   [ -d "$skills_src" ] || { warn "no skills dir at $skills_src"; return 1; }
-  # The project's .claude (and .claude/skills) must really live inside the project: a symlinked
-  # .claude pointing elsewhere would make us write outside it. Refuse, honestly.
-  # called as `link_skills || rc=1`: errexit is OFF in here, so every step that matters is checked explicitly
-  local proj_real claude_real failed=0
+  if [ ! -f "$authority" ]; then
+    warn "link authority missing: $authority — skills NOT linked (this installer never writes agent links itself; see docs/scripts/install_agent_extensions.md)"
+    return 1
+  fi
+
+  local proj_real claude_real
   proj_real="$(cd "$project_root" && pwd -P)" && [ -n "$proj_real" ] \
     || { warn "cannot resolve the project root $project_root — REFUSED, nothing written"; return 1; }
+  # Fast refusal, kept here so the common misconfiguration is reported by the
+  # installer the operator actually ran. The authority enforces the same rule
+  # before it writes anything.
   if [ -L "$project_root/.claude" ] || [ -L "$skills_dst" ]; then
     claude_real="$(readlink -m -- "$skills_dst" 2>/dev/null)" || claude_real=""
     case "$claude_real" in
@@ -204,58 +230,48 @@ link_skills() {
       *) warn "$project_root/.claude (or .claude/skills) is a symlink that resolves outside the project — REFUSED, nothing written"; return 1 ;;
     esac
   fi
-  mkdir -p "$skills_dst" || { warn "could not create $skills_dst — REFUSED"; return 1; }
-  case "$(cd "$skills_dst" && pwd -P)" in
-    "$proj_real"/*) ;;
-    *) warn "$skills_dst resolves outside the project — REFUSED"; return 1 ;;
-  esac
 
-  # Reap OUR dangling skill links only: a dangling link whose resolved target lies under THIS
-  # constitution's skills dir. A user's own dangling link, whatever its text, is never touched.
-  local stale
-  for stale in "$skills_dst"/*; do
-    if [ -L "$stale" ] && [ ! -e "$stale" ] && ic_link_owned "$stale" skills; then
-      rm -f "$stale"
-    fi
-  done
+  local -a cmd
+  cmd=(bash "$authority" --project-root "$project_root" --scope project \
+       --platforms claude --non-interactive --quiet)
+  [ -z "$one_skill" ] || cmd+=(--only-ext "$one_skill")
+  local out rc=0
+  out="$("${cmd[@]}" 2>&1)" || rc=$?
+  if [ "$rc" -ne 0 ]; then
+    warn "link authority reported failure (exit $rc): $(printf '%s' "$out" | tail -n 3 | tr '\n' ' ')"
+  fi
 
-  local linked=0 skipped=0 refused=0 name src dst cur
+  # Read-only verification of what is ACTUALLY on disk.
+  local linked=0 missing=0 skipped=0 name dst want cur
   for src in "$skills_src"/*/; do
     [ -d "$src" ] || continue
     name="$(basename "$src")"
     [ -z "$one_skill" ] || [ "$name" = "$one_skill" ] || continue
-
-    # Only link real Agent Skills — a directory with a SKILL.md. Legacy skill
-    # dirs that carry only skill.md/register.sh are NOT discoverable as Agent
-    # Skills; say so honestly instead of linking something that cannot load.
     if [ ! -f "${src}SKILL.md" ]; then
       skipped=$((skipped + 1))
       continue
     fi
-
     dst="$skills_dst/$name"
-    if [ -L "$dst" ]; then
-      # Replace only a link that already points at OUR skill (or is our own dangling one).
-      cur="$(readlink -f -- "$dst" 2>/dev/null || true)"
-      if [ "$cur" = "$(readlink -f -- "${src%/}")" ] || { [ ! -e "$dst" ] && ic_link_owned "$dst" skills; }; then
-        if hc_ln_relative "${src%/}" "$dst"; then linked=$((linked + 1))
-        else warn "could not link $dst"; failed=$((failed + 1)); fi
+    if [ -L "$dst" ] && [ -e "$dst" ]; then
+      cur="$(readlink -- "$dst" 2>/dev/null || true)"
+      want="$(hc_want_relative "${src%/}" "$dst" 2>/dev/null || true)"
+      if [ -n "$want" ] && [ "$cur" = "$want" ]; then
+        linked=$((linked + 1))
       else
-        warn "$dst is a symlink to somewhere else (user-owned?) — REFUSED, left untouched"
-        refused=$((refused + 1))
+        warn "$dst stores '$cur', not the portable target '$want' — the link authority did not leave it portable"
+        missing=$((missing + 1))
       fi
-    elif [ ! -e "$dst" ]; then
-      if hc_ln_relative "${src%/}" "$dst"; then linked=$((linked + 1))
-      else warn "could not link $dst"; failed=$((failed + 1)); fi
     else
-      warn "$dst exists and is NOT a symlink ($([ -d "$dst" ] && echo directory || echo 'regular file')) — REFUSED, left untouched (remove it to re-link)"
-      refused=$((refused + 1))
+      missing=$((missing + 1))
     fi
   done
 
-  ok "linked $linked skill(s) into .claude/skills/ (${skipped} legacy dir(s) without SKILL.md skipped, ${refused} refused, ${failed} failed)"
-  [ "$refused" -eq 0 ] && [ "$failed" -eq 0 ] || return 1
-  return 0
+  if [ "$missing" -eq 0 ] && [ "$rc" -eq 0 ]; then
+    ok "linked $linked skill(s) into .claude/skills/ (${skipped} legacy dir(s) without SKILL.md skipped) — via $authority"
+    return 0
+  fi
+  warn "$missing skill(s) NOT linked into .claude/skills/ (verified on disk, not from the delegate's report) — ${skipped} legacy dir(s) without SKILL.md skipped"
+  return 1
 }
 
 # ── 2a. Wire the OTHER CLI agents' slash commands (Gemini / Qwen / Codex) ────

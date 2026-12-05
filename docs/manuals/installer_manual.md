@@ -2,9 +2,9 @@
 
 | Field | Value |
 |---|---|
-| Revision | 5 |
+| Revision | 7 |
 | Created | 2026-10-29 |
-| Last modified | 2026-10-31T11:30:00Z |
+| Last modified | 2026-12-05T01:33:01Z |
 | Status | draft |
 | Status summary | Reference for the installer and updater. Reconciled with the scripts (--help and source) on 2026-10-29 (R4: unrestricted-agent flag, deny list, no-push check, report fields); not verified by a live end-to-end install. |
 | Authority | Tool documentation for `scripts/install_constitution.sh` and `scripts/update_constitution.sh`; no new anchor. §11.4.18, §11.4.257, §11.4.212 govern. |
@@ -74,6 +74,25 @@ Requires bash 4.4 or newer and git (exit 3 otherwise). Version of the script doc
 | 130 / 143 | interrupted by SIGINT / SIGTERM; re-run the same command |
 
 For the Claude family and `kimi`, success is read from the final `result` event (`is_error` false and subtype `success`), never from the process exit code. For `opencode` and `pi` there is no result event the installer can read, so a run that exits 0 ends the installer with exit 6 (UNVERIFIED, recorded as `evidence=exit-code-only`), never exit 0.
+
+## Agent skill/extension links: the one authority (CON-655)
+
+Agent-extension symlinks (`.claude/skills`, `.pi/skills`, `.pi/extensions`, `.opencode/skills`) are written by
+exactly ONE script: `scripts/agent_extensions/install_agent_extensions.sh`. `setup.sh`, `update.sh` and
+`post_update_hook.sh` all call it; `install_cli_agent_plugins.sh` delegates its `.claude/skills` wiring to it and
+verifies the result read-only.
+
+- A link whose target is **inside** the project stores a **relative** target (computed by
+  `scripts/portable_symlink_lib.sh`), so it resolves in every checkout at any path on any host.
+- A link whose target is **outside** the project is **never tracked**. Host-scope links live under
+  `~/.pi`, `~/.claude` and `~/.config/opencode`, which no repository contains; the project-scope destination
+  `.claude/` is gitignored, so a project link cannot be committed either. The installer recreates every one of them
+  on demand — which is exactly why they are not shared state (§11.4.30).
+- A **tracked absolute link** is a defect: it bakes the authoring host's path into the repository and resolves
+  nowhere else. Fixing the cause repaired 24 such links (11 `.opencode/skills`, 11 `.pi/skills`,
+  2 `.pi/extensions`) in this repository.
+- Gate `CM-TRACKED-SYMLINK-NOT-ABSOLUTE` refuses a tracked absolute link, a second link-writer, a bare `ln -s`
+  outside the authority, and any re-run that changes a stored link target.
 
 ## Known limits of the CLI-agent plugin installer
 

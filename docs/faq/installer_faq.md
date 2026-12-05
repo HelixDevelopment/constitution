@@ -2,9 +2,9 @@
 
 | Field | Value |
 |---|---|
-| Revision | 9 |
+| Revision | 11 |
 | Created | 2026-10-29 |
-| Last modified | 2026-10-31T12:00:00Z |
+| Last modified | 2026-12-05T01:33:01Z |
 | Status | draft |
 | Status summary | Questions and answers about the one-command installer. Reconciled with the scripts (--help and source) on 2026-10-30 (round 11: marker format, symlink refusal, fingerprint tool rule); not verified by a live end-to-end install. |
 | Authority | Tool documentation for `scripts/install_constitution.sh` and `scripts/update_constitution.sh`; no new anchor. §11.4.18, §11.4.257, §11.4.212 govern. |
@@ -113,5 +113,28 @@ Answers describe the behavior of `install_constitution.sh 1.0.0`. Read the scrip
 **31b. Exit 6.** The agent (`opencode`, `pi`) exited 0 but the installer cannot verify success; the constitution step is done. Read the agent transcript in `.constitution-install-backup/<timestamp>/agent/` and verify the project yourself.
 
 **32. Exit 1.** Generic failure (for example `setup.sh` failed, or report status `manifest-needs-completion`: see 25c); read the last printed message. Exit 130 / 143 means interrupted; re-run the same command.
+
+**33. Which script writes the agent skill and extension links?** Exactly one:
+`scripts/agent_extensions/install_agent_extensions.sh`. `setup.sh`, `update.sh` and `post_update_hook.sh` all call it, and
+`install_cli_agent_plugins.sh` delegates its `.claude/skills` wiring to it (then verifies the result read-only). Two
+writers of the same destination is what produced CON-655's defect, so gate `CM-TRACKED-SYMLINK-NOT-ABSOLUTE` now
+refuses a second one.
+
+**34. Why do those links have to be relative?** A symlink whose target is inside the project stores a target relative
+to its own directory, so it keeps resolving after the checkout is cloned to a different path, on a different host, for a
+different user. An ABSOLUTE target bakes in the authoring machine's path and resolves nowhere else: at CON-655 audit
+time 24 committed links in this repository pointed at `/home/<operator>/Projects/constitution/...`. The one sanctioned
+exception is the library's honest fallback when two paths share no filesystem root, and such a link always lives
+outside any repository.
+
+**35. Why are some agent links not in git at all?** Because a link whose target is outside the repository is
+machine-specific by nature. Host-scope links live under `~/.pi`, `~/.claude` and `~/.config/opencode`, which no
+repository contains; the project-scope destination `.claude/` is gitignored, so a project link cannot be committed
+either. The installer recreates all of them on demand, which is exactly why they are not shared state.
+
+**36. Every pull showed changes under `.claude/skills` — is that fixed?** Yes. Two installers used to relink the same
+skills with different target spellings (one relative, one absolute) on every pull, so the tree never settled. There is
+now one authority, the stored text is always what the shared mechanism computes, and a second run reports
+`already-present` with zero writes. A hand-planted absolute link is repaired to the portable text in one run.
 
 Related: [user guide](../guides/installer_user_guide.md), [manual](../manuals/installer_manual.md), [tutorial 06](../tutorials/06_recovering_from_a_failed_run.md).

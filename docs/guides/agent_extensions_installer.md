@@ -2,9 +2,9 @@
 
 | Field | Value |
 |---|---|
-| Revision | 2 |
+| Revision | 3 |
 | Created | 2026-12-04 |
-| Last modified | 2026-12-04 |
+| Last modified | 2026-12-05 |
 | Status | active |
 | Authority | §11.4.228 (A)-(D), §11.4.280, §11.4.272, §11.4.201, §11.4.18, §11.4.289 |
 | Last verified | 2026-12-04 — installer exercised against `mktemp -d` fixture homes (12 assertions + 3 paired mutants), and `--list`/`--dry-run` against the real host home (read-only) |
@@ -84,11 +84,43 @@ Exit codes: `0` pass · `1` failed/conflict · `2` usage, unreadable data, or no
 TTY without `--non-interactive` · `4` BLIND (no platform detected — reported,
 never a pass).
 
+## The ONE link authority (CON-655 — read this before changing any wiring)
+
+`install_agent_extensions.sh` is the **only** script in this repository that authors agent-extension symlinks.
+`scripts/setup.sh`, `scripts/update.sh` and `scripts/post_update_hook.sh` all call it, and
+`scripts/install_cli_agent_plugins.sh` **delegates** its `.claude/skills` wiring here (`--platforms claude`) and
+then verifies the result read-only on disk. It writes no agent link of its own.
+
+**Why.** Two installers used to write the same links with different target spellings — one relative (portable),
+one absolute (host-baked) — and each run flipped the other's work. Because the absolute one ran last, the
+host-baked form ended up committed: at CON-655 audit time 24 tracked links (11 `.opencode/skills`, 11
+`.pi/skills`, 2 `.pi/extensions`) stored `/home/<operator>/Projects/constitution/...` and resolved nowhere else.
+
+**The rules that follow from it.**
+
+1. **One writer per destination.** A second script that creates a link under a destination declared in
+   `platforms.tsv` is refused by gate `CM-TRACKED-SYMLINK-NOT-ABSOLUTE` (checks `TSA-A3`/`TSA-A4`).
+2. **Repo-internal links are RELATIVE**, computed by `scripts/portable_symlink_lib.sh` (`hc_want_relative` is the
+   single definition of the stored text). A link whose target is inside the repository must never be absolute, and
+   must never be tracked as absolute.
+3. **Links whose target is OUTSIDE the repository are never tracked** — they are machine-specific by nature. They
+   live in a host directory (`~/.pi`, `~/.claude`, `~/.config/opencode`), which no repository contains, and the
+   project-scope destination `.claude/` is gitignored so a project link can never be committed either. The
+   installer is able to recreate every one of them on demand, which is exactly why they are not shared state
+   (§11.4.30 recreatable-content test).
+4. **No flip.** The stored text is always what `hc_want_relative` reports, so a second run re-derives the same
+   bytes and reports `already-present`. A hand-planted absolute link is repaired to the portable text in one run.
+5. **No writing outside the project.** A project-scope agent directory that is itself a symlink escaping the
+   project root is `REFUSED` before `mkdir`, so nothing can be created through it.
+
 ## Edge cases and what the installer does
 
 | Situation | Behaviour |
 |---|---|
 | Second run | every row `already-present`, zero writes, byte-identical tree (asserted) |
+| A link stored with an ABSOLUTE host path | repaired to the portable text in one run; `relinked=1`, then `relinked=0` |
+| A project-scope agent dir symlinked OUTSIDE the project | `failed` with `REFUSED`, nothing written (checked before `mkdir`) |
+| An explicit `--platforms claude` on a host where Claude is undetected | wired anyway — an explicit list is the caller's declared intent (used by the delegating installer) |
 | A hand-made directory where a link belongs | `failed` with `CONFLICT`, the directory is **not** touched, exit 1 |
 | A skill link whose target lost `SKILL.md` | `failed` (verify-after-write) |
 | A Pi extension link without a `.ts`/`.js` suffix | `failed` — Pi would never discover it |

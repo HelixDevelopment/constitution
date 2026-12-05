@@ -1,0 +1,91 @@
+# cm_tracked_symlink_not_absolute.sh
+
+**Revision:** 1
+**Last modified:** 2026-12-05T04:10:00Z
+
+## Overview
+
+`CM-TRACKED-SYMLINK-NOT-ABSOLUTE` — the gate that makes the CON-655 link drift impossible to reintroduce
+(audit findings SC-01 "two installers ping-pong the same skill links" and SC-10 "13 tracked `.pi/**` symlinks
+store absolute `/home/<operator>/...` targets").
+
+It asserts nine checks, each named by id in the machine-readable output:
+
+| Check | What it proves |
+| --- | --- |
+| `TSA-A0-INSTRUMENTS` | the authority, the other installer, the portable-link library and both data tables are readable |
+| `TSA-A1-NO-ABSOLUTE-LINK` | no TRACKED symlink stores an absolute target, except an allow-listed fixture whose reason is checked in |
+| `TSA-A2-CONTROL-NEEDLE` | the SAME absolute-target extractor, over the SAME path list, DOES report a known-absolute link — a zero that cannot see is never clean (§11.4.201(7), §11.4.273) |
+| `TSA-A3-ONE-MECHANISM` | every shipped non-test script that writes agent links sources `scripts/portable_symlink_lib.sh` (one relative-path rule, never a second copy) |
+| `TSA-A4-ONE-WRITER` | a bare `ln -s*` primitive exists only in the authority and in the one declared relocation helper — "two code paths for one destination" is refused |
+| `TSA-A5-DELEGATION` | `install_cli_agent_plugins.sh`'s `link_skills()` creates NO link and calls the authority; `setup.sh`, `update.sh` and `post_update_hook.sh` all reach the authority |
+| `TSA-A6-NO-FLIP` | in one fixture, A → B → A → B leaves byte-identical link targets once fully wired (the ping-pong, reproduced as an assertion) |
+| `TSA-A7-DIFFER-SELF-VALID` | the manifest comparator reports a deliberately mutated manifest as DIFFERENT, so A6's "identical" is an observation |
+| `TSA-A8-FIXTURE-LINKS-PORTABLE` | every link the installers actually wrote stores exactly the portable text the shared mechanism computes (the SC-10 defect in the authority itself) |
+
+A1 reads the **index**, not the working tree: what a fresh clone receives is the recorded blob, so a locally
+rewritten link must not be able to hide a host-baked committed one.
+
+## Prerequisites
+
+`bash`, `git`, `mktemp`, `readlink`, `cmp`, `sort`. Read-only with respect to the repository: every write happens
+inside a `mktemp` fixture with its own `HOME`.
+
+## Usage examples
+
+```bash
+# the standard invocation (root defaults to the git top level of the gate's own directory)
+bash scripts/gates/cm_tracked_symlink_not_absolute.sh
+
+# point it at another checkout (used by the paired mutation test)
+bash scripts/gates/cm_tracked_symlink_not_absolute.sh --root /path/to/constitution
+
+# machine-readable only
+bash scripts/gates/cm_tracked_symlink_not_absolute.sh --quiet
+```
+
+Output lines:
+
+```text
+CHECK<TAB><check-id><TAB>PASS|FAIL|BLIND|SKIP<TAB><detail>
+VERDICT<TAB>CM-TRACKED-SYMLINK-NOT-ABSOLUTE<TAB>PASS|FAIL|BLIND|SKIP
+```
+
+Exit codes: `0` PASS (nothing FAILed, nothing BLIND) · `1` FAIL · `2` BLIND (an instrument or input could not be
+read — undecided is never reported as intact) · `3` SKIP (no git repository, nothing inspected — not a PASS).
+
+## Edge cases
+
+- **Allow-list rows are policed.** `scripts/gates/tracked_symlink_absolute_allowlist.tsv` holds one row per
+  tracked link that is *allowed* to be absolute, with a reason. A row naming a path that is not a tracked symlink
+  FAILs the gate, so an exemption cannot rot into a silent hole. The only legitimate absolute row is a fixture
+  whose subject IS an unresolvable path — never a host path.
+- **A missing allow-listed fixture makes A2 BLIND** rather than quietly clean: with no certified positive, the
+  extractor's zero is unproven.
+- **A fixture that produces no links FAILs A6/A8** instead of passing vacuously (a harness that measured nothing
+  is not a clean result).
+- **The behavioural fixture is built from copies of this repository under the gate's own temp root**, with the
+  consumer project as a sibling. That shared root is what makes A8 decidable: a relative target is always
+  expressible there, so an absolute one is always a defect.
+
+## Internal behaviour
+
+`platforms.tsv` supplies the destination tokens (columns 5–8), so the writer classification cannot drift from the
+wiring. A script is a *link writer* when it calls a link primitive (`ln -s*` on a non-comment line, or
+`hc_ln_relative` / `hc_want_relative`) and names a declared destination. The single sanctioned exemption is
+`scripts/skill_activation/skill_activation_lib.sh:sa_absolutize_relative_links`, which stores absolute text on
+purpose for a directory about to be moved into the gitignored attic; the gate FAILs if that file disappears, and
+its exemption never covers a platform destination or a tracked link.
+
+## Related scripts
+
+- `scripts/gates/cm_tracked_symlink_not_absolute_mutation_test.sh` — the paired §1.1 mutation test (8 mutants).
+- `scripts/agent_extensions/install_agent_extensions.sh` — the one link authority.
+- `scripts/install_cli_agent_plugins.sh` — the delegating installer.
+- `scripts/portable_symlink_lib.sh` — the one relative-link mechanism.
+- `tests/extensions/test_link_authority.sh` — behavioural idempotency/containment suite.
+
+## Last verified
+
+2026-12-05 — PASS 9/9 on the repaired tree (26 tracked symlinks, 1 allow-listed); with the paired mutation test
+reporting `META PASS` (clean fixture green, 8/8 mutants killed, N=3 deterministic).

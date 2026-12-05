@@ -139,15 +139,24 @@ for pair in "pi:$PROJ/.pi/skills" "claude:$PROJ/.claude/skills"; do
     link="$base/session-sync"
     if [ -L "$link" ]; then
         got=$(readlink -- "$link")
-        [ "$got" = "$INST_REPO/skills/session-sync" ] || { t3=1; bad "T3 $link -> $got (want $INST_REPO/skills/session-sync)"; }
+        # CON-655 SC-10: the STORED text must be the PORTABLE one, not the
+        # authoring host's absolute path. Assert the invariant (resolves to the
+        # canonical source, and stores text relative to its own directory), never
+        # the pre-fix absolute spelling this assertion used to pin.
+        [ "$(readlink -f -- "$link" 2>/dev/null)" = "$(readlink -f -- "$INST_REPO/skills/session-sync" 2>/dev/null)" ] \
+            || { t3=1; bad "T3 $link -> $got does not resolve to the canonical source $INST_REPO/skills/session-sync"; }
+        case "$got" in /*) t3=1; bad "T3 $link stores an ABSOLUTE target ($got) — host-baked, not portable" ;; esac
         [ -f "$link/SKILL.md" ] || { t3=1; bad "T3 $link has no SKILL.md (broken by-reference link)"; }
     else
         t3=1; bad "T3 $link missing or not a symlink"
     fi
 done
 EXT_LINK="$PROJ/.pi/extensions/pi-constitution.ts"
-if [ -L "$EXT_LINK" ] && [ "$(readlink -- "$EXT_LINK")" = "$INST_REPO/plugins/pi-constitution/pi-constitution.ts" ]; then :; else
-    t3=1; bad "T3 pi extension link missing/wrong (must keep the .ts suffix pi discovers): $EXT_LINK"
+if [ -L "$EXT_LINK" ] \
+   && [ "$(readlink -f -- "$EXT_LINK" 2>/dev/null)" = "$(readlink -f -- "$INST_REPO/plugins/pi-constitution/pi-constitution.ts" 2>/dev/null)" ] \
+   && [ "${EXT_LINK##*/}" = "pi-constitution.ts" ] \
+   && case "$(readlink -- "$EXT_LINK")" in /*) false ;; *) true ;; esac; then :; else
+    t3=1; bad "T3 pi extension link missing/wrong (must keep the .ts suffix pi discovers and a RELATIVE target): $EXT_LINK -> $(readlink -- "$EXT_LINK" 2>/dev/null)"
 fi
 [ -L "$PROJ/.pi/extensions/pi-constitution" ] && { t3=1; bad "T3 a suffix-less pi extension link was created (pi would not discover it)"; }
 [ -e "$PROJ/.opencode" ] && { t3=1; bad "T3 wired opencode although it was not detected"; }
@@ -237,10 +246,17 @@ run_install "$LOG" --home "$HOME_FX" --project-root "$PROJ8" --scope user --non-
 rc=$?
 t8=0
 [ "$rc" -eq 0 ] || { t8=1; bad "T8 user scope exit $rc"; }
-UL="$HOME_FX/.pi/agent/skills/session-sync"
-if [ -L "$UL" ] && [ "$(readlink -- "$UL")" = "$INST_REPO/skills/session-sync" ]; then :; else t8=1; bad "T8 user-scope pi skills link missing/wrong: $UL"; fi
-CL="$HOME_FX/.claude/skills/session-sync"
-if [ -L "$CL" ] && [ "$(readlink -- "$CL")" = "$INST_REPO/skills/session-sync" ]; then :; else t8=1; bad "T8 user-scope claude skills link missing/wrong: $CL"; fi
+# User-scope links live OUTSIDE any repository, so they are never tracked; the
+# invariant asserted is resolution to the canonical source (the stored spelling
+# is the portable one wherever the two trees share a root, and the library's
+# honest absolute fallback where they do not — CON-655 SC-10 sanctions exactly
+# that, and only that, absolute case).
+for UL in "$HOME_FX/.pi/agent/skills/session-sync" "$HOME_FX/.claude/skills/session-sync"; do
+    if [ -L "$UL" ] \
+       && [ "$(readlink -f -- "$UL" 2>/dev/null)" = "$(readlink -f -- "$INST_REPO/skills/session-sync" 2>/dev/null)" ]; then :; else
+        t8=1; bad "T8 user-scope skills link missing/wrong: $UL -> $(readlink -- "$UL" 2>/dev/null)"
+    fi
+done
 [ -e "$PROJ8/.claude" ] && { t8=1; bad "T8 user scope wrote into the project"; }
 [ "$t8" -eq 0 ] && ok "T8 USER SCOPE: links land in the (fixture) home, never in the project"
 

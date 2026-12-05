@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Revision | 5 |
+| Revision | 6 |
 | Created | 2026-11-02 |
 | Last modified | 2026-12-05 |
 | Status | draft |
@@ -80,6 +80,27 @@ Provenance files: `skills/constitution/EXTENSION_SOURCE.yaml` and `skills/jev-de
 `scripts/agent_extensions/install_agent_extensions.sh` is the ONE installer that
 makes the extensions reachable to every agent — the seam §11.4.228's own anchor
 records as missing (skills present in the tree, wired into no platform).
+
+**It is also the ONE link AUTHORITY (CON-655, audit findings SC-01/SC-10).** No
+other script authors an agent-extension symlink. `scripts/install_cli_agent_plugins.sh`
+delegates its `.claude/skills` wiring here and verifies the result read-only;
+`scripts/skill_activation/skill_activate.sh` toggles membership of the same
+directories but creates its links through the same shared mechanism
+(`hc_ln_relative`). Gate `CM-TRACKED-SYMLINK-NOT-ABSOLUTE` enforces this: a second
+writer, a bare `ln -s` outside the authority, or a re-run that moves any stored
+link target FAILs the gate.
+
+The link rules, in one place:
+
+- a link whose target is **inside the repository stores a RELATIVE target**, computed by
+  `scripts/portable_symlink_lib.sh` — it keeps resolving at any checkout path on any host;
+- a link whose target is **outside the repository is never tracked**: host-scope links live in
+  `~/.pi`, `~/.claude`, `~/.config/opencode` (no repository contains them) and the project-scope
+  destination `.claude/` is gitignored, so such a link can never become shared state;
+- the stored text is always exactly `hc_want_relative`, so a second run is a byte-identical no-op
+  and a hand-planted absolute link is repaired in one run;
+- the library's honest ABSOLUTE fallback (two paths sharing no root) is the only case that may store
+  an absolute target, and such a link always lives outside any repository.
 
 What it does, per §11.4.228(D): detects platforms from their own config dirs/CLIs
 (DATA: `scripts/agent_extensions/platforms.tsv`), links each extension from its

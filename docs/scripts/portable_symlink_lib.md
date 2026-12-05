@@ -1,7 +1,7 @@
 # portable_symlink_lib.sh
 
-**Revision:** 1
-**Last modified:** 2026-12-04T17:48:16Z
+**Revision:** 2
+**Last modified:** 2026-12-05T01:33:00Z
 
 ## Overview
 
@@ -31,7 +31,8 @@ masquerading as shared state.
 | Function | Behaviour |
 | --- | --- |
 | `hc_relpath <target-abs> <from-dir-abs>` | Echoes the path of `<target-abs>` expressed relative to `<from-dir-abs>`. Both arguments **must be absolute**. Echoes `.` when they are equal. **Pure** — no side effects |
-| `hc_ln_relative <target> <link>` | Replaces `<link>` with a symlink to `<target>`, storing a **relative** target whenever the two share a real common ancestor. Creates the link's parent directory. Returns `0` on success, non-zero on failure. **Silent on success**; prints a `WARN` to stderr when it must fall back |
+| `hc_want_relative <target> <link>` | Echoes the **exact text `hc_ln_relative` would store** in `<link>`, writing nothing. This is the single definition of "what should this link's target say?", so a caller can ask *is the link already correct?* by comparing the stored text to this value instead of re-deriving the relative-path rule (a second copy of which is how CON-655 SC-01 happened). Returns `0` for a relative text, `3` for the honest absolute fallback, `2` when the link parent or the target parent does not exist yet |
+| `hc_ln_relative <target> <link>` | Replaces `<link>` with a symlink to `<target>`, storing a **relative** target whenever the two share a real common ancestor. Creates the link's parent directory. Returns `0` on success, non-zero on failure. **Silent on success**; prints a `WARN` to stderr when it must fall back. **Idempotent by construction**: it stores exactly `hc_want_relative`, so a second call stores the same bytes |
 
 ## Usage examples
 
@@ -103,14 +104,22 @@ caller that cares must read stderr.
    ancestor is `/`).
 4. Concatenate `../`-prefix + remainder, strip a trailing `/`, and print `.` when empty.
 
+`hc_want_relative` is the factored-out middle of `hc_ln_relative` (step 2–3 below): it performs the same
+normalisation and the same first-segment comparison, then either echoes the `hc_relpath` result (`0`) or the
+absolute target (`3`). `hc_ln_relative` calls it and writes whatever it returns, so the two can never disagree —
+and callers that need to compare an EXISTING link's stored text (the authority's idempotence test, the
+delegating installer's read-only verification, gate `CM-TRACKED-SYMLINK-NOT-ABSOLUTE`'s portability check) get
+the same answer the writer would produce.
+
 `hc_ln_relative`:
 
 1. `mkdir -p` the link's parent directory.
-2. Resolve the link directory and the target's **parent** physically with `cd … && pwd`; the target itself is
-   `parent + basename` (so a symlink leaf is not followed, which is what a caller redeploying a link expects).
-3. Compare the **first path segment** of each. Different ⇒ print the `WARN`, `rm -f` the link, `ln -s` the absolute
-   target, return `ln`'s status.
-4. Same ⇒ `hc_relpath`, `rm -f`, `ln -s` the relative path.
+2. `hc_want_relative` — which resolves the link directory and the target's **parent** physically with `cd … && pwd`;
+   the target itself is `parent + basename` (so a symlink leaf is not followed, which is what a caller redeploying a
+   link expects).
+3. On its `3` (absolute fallback) result: print the `WARN`, `rm -f` the link, `ln -s` the absolute target, return
+   `ln`'s status. On `2`: print the "target parent does not exist" WARN and return 1.
+4. Otherwise: `rm -f`, `ln -s` the relative path `hc_want_relative` echoed.
 
 ## Related scripts
 

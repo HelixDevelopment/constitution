@@ -1,1 +1,1 @@
-/home/milosvasic/Projects/constitution/plugins/pi-jev-gate/pi-jev-gate.ts
+../../plugins/pi-jev-gate/pi-jev-gate.ts

@@ -37,13 +37,25 @@
 #   hc_relpath <target-abs> <from-dir-abs>
 #       Echo the path of <target-abs> expressed relative to <from-dir-abs>.
 #       Both arguments MUST be absolute. Echoes "." when they are equal.
+#   hc_want_relative <target> <link>
+#       Echo the EXACT text hc_ln_relative would store in <link>, WITHOUT
+#       writing anything. This is the single source of truth for "what should
+#       this link's target say?", so a caller can ask "is the link already
+#       correct?" by comparing the stored text to this value instead of
+#       re-deriving the answer with its own (and eventually divergent) copy of
+#       the relative-path rule — the CON-655 SC-01 refusal.
+#       rc 0 = the echoed text is RELATIVE; rc 3 = the echoed text is the
+#       honest ABSOLUTE fallback (no shared root, see below); rc 2 = the link
+#       parent or the target parent does not exist yet.
 #   hc_ln_relative <target> <link>
 #       Replace <link> with a symlink to <target>, storing a RELATIVE target
 #       whenever the two share a real common ancestor. Creates the link's
 #       parent directory. Returns 0 on success, non-zero on failure.
+#       IDEMPOTENT by construction: the stored text is exactly what
+#       hc_want_relative reports, so a second call stores the same bytes.
 #
-# Outputs: hc_relpath echoes the relative path. hc_ln_relative is silent on
-#          success and prints a WARN to stderr when it must fall back.
+# Outputs: hc_relpath / hc_want_relative echo a path. hc_ln_relative is silent
+#          on success and prints a WARN to stderr when it must fall back.
 # Side-effects: hc_ln_relative removes an existing <link> and creates the
 #          link's parent directory. hc_relpath is pure (no side-effects).
 # Dependencies: POSIX shell builtins, dirname, basename, ln, rm, mkdir.
@@ -87,6 +99,34 @@ hc_relpath() {
   printf '%s\n' "$_hc_out"
 }
 
+# hc_want_relative <target> <link>
+#   Echo the exact target text hc_ln_relative would store. Writes NOTHING.
+#   rc 0 = relative text, rc 3 = absolute fallback, rc 2 = a parent is missing.
+hc_want_relative() {
+  _hcw_target="$1"
+  _hcw_link="$2"
+  _hcw_link_dir="$(dirname "$_hcw_link")"
+  [ -d "$_hcw_link_dir" ] || return 2
+
+  # Normalise BOTH sides physically and identically, so the computed relative
+  # path is sound even when an ancestor is itself a symlink.
+  _hcw_link_dir_abs="$(cd "$_hcw_link_dir" >/dev/null 2>&1 && pwd)" || return 2
+  _hcw_target_parent="$(cd "$(dirname "$_hcw_target")" >/dev/null 2>&1 && pwd)" || return 2
+  _hcw_target_abs="${_hcw_target_parent%/}/$(basename "$_hcw_target")"
+
+  # No shared ancestor deeper than "/" => no relative expression can survive
+  # relocation. Say so rather than pretend (§11.4.6).
+  _hcw_probe_a="${_hcw_link_dir_abs#/}"; _hcw_probe_a="${_hcw_probe_a%%/*}"
+  _hcw_probe_b="${_hcw_target_abs#/}";   _hcw_probe_b="${_hcw_probe_b%%/*}"
+  if [ "$_hcw_probe_a" != "$_hcw_probe_b" ]; then
+    printf '%s\n' "$_hcw_target_abs"
+    return 3
+  fi
+
+  hc_relpath "$_hcw_target_abs" "$_hcw_link_dir_abs"
+  return 0
+}
+
 # hc_ln_relative <target> <link>
 hc_ln_relative() {
   _hc_target="$1"
@@ -95,28 +135,20 @@ hc_ln_relative() {
   _hc_link_dir="$(dirname "$_hc_link")"
   mkdir -p "$_hc_link_dir" || return 1
 
-  # Normalise BOTH sides physically and identically, so the computed relative
-  # path is sound even when an ancestor is itself a symlink.
-  _hc_link_dir_abs="$(cd "$_hc_link_dir" >/dev/null 2>&1 && pwd)" || return 1
-  _hc_target_parent="$(cd "$(dirname "$_hc_target")" >/dev/null 2>&1 && pwd)" || {
-    printf '[portable-symlink] WARN: target parent does not exist: %s\n' "$_hc_target" >&2
-    return 1
-  }
-  _hc_target_abs="${_hc_target_parent%/}/$(basename "$_hc_target")"
+  _hc_want="$(hc_want_relative "$_hc_target" "$_hc_link")"
+  _hc_rc=$?
+  case $_hc_rc in
+    0) ;;
+    3)
+      printf '[portable-symlink] WARN: %s and %s share no common root — storing an ABSOLUTE target (not relocation-proof)\n' \
+        "$(cd "$_hc_link_dir" >/dev/null 2>&1 && pwd)" "$_hc_want" >&2
+      ;;
+    *)
+      printf '[portable-symlink] WARN: target parent does not exist: %s\n' "$_hc_target" >&2
+      return 1
+      ;;
+  esac
 
-  # No shared ancestor deeper than "/" => no relative expression can survive
-  # relocation. Say so rather than pretend (§11.4.6).
-  _hc_probe_a="${_hc_link_dir_abs#/}"; _hc_probe_a="${_hc_probe_a%%/*}"
-  _hc_probe_b="${_hc_target_abs#/}";   _hc_probe_b="${_hc_probe_b%%/*}"
-  if [ "$_hc_probe_a" != "$_hc_probe_b" ]; then
-    printf '[portable-symlink] WARN: %s and %s share no common root — storing an ABSOLUTE target (not relocation-proof)\n' \
-      "$_hc_link_dir_abs" "$_hc_target_abs" >&2
-    rm -f "$_hc_link"
-    ln -s "$_hc_target_abs" "$_hc_link"
-    return $?
-  fi
-
-  _hc_rel="$(hc_relpath "$_hc_target_abs" "$_hc_link_dir_abs")"
   rm -f "$_hc_link"
-  ln -s "$_hc_rel" "$_hc_link"
+  ln -s "$_hc_want" "$_hc_link"
 }

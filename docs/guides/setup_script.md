@@ -2,9 +2,9 @@
 
 | Field | Value |
 |---|---|
-| Revision | 4 |
+| Revision | 5 |
 | Created | 2026-12-01 |
-| Last modified | 2026-12-04T00:00:00Z |
+| Last modified | 2026-12-05T01:33:00Z |
 | Status | draft |
 | Status summary | How to bind a project to the Helix Constitution with `curl ... \| bash` (`scripts/setup.sh`, bootstrap mode) or `scripts/install.sh`. Written from the script's `--help` output and source and checked by `tests/install/test_setup_script.sh` (gate-logic fixtures, §11.4.289); the real network mirrors, the real codegraph and the real lumen were NOT exercised by those tests. Revision 4 (review of `scripts/setup.sh`, residual 1 + residual 2): a provably empty `submodules/constitution` is no longer refused (it is removed with `rmdir` and used for the submodule), the codegraph writer's `--wait` support is probed from its own usage instead of assumed, and the enumerated writer exit codes now match the writer's own documented set (2 and 4 were missing). |
 | Authority | Tool documentation for `scripts/setup.sh` (bootstrap mode) and `scripts/install.sh`; no new anchor. §11.4.18, §11.4.257, §11.4.212 govern. |
@@ -120,6 +120,7 @@ The mirror list is the one in `scripts/install_constitution.sh` (GitHub first, t
 - The carrier files (default `CLAUDE.md`, `AGENTS.md`, `QWEN.md`, `GEMINI.md`) in the project root, created or given the inheritance block at the top. Only files setup wrote are staged, by name: a created file, or a tracked file with no other pending edits. A file that had other uncommitted changes is **not** staged (the run says so); `git add -A` is never used. Only parents that exist in the constitution root are used.
 - `helix-deps.yaml` when missing, created by the constitution's scaffold and staged.
 - Git hooks and other wiring written by the constitution's own hook installer (see `docs/guides/installer_user_guide.md`).
+- Agent skill/extension links (`.claude/skills`, `.pi/skills`, `.pi/extensions`, `.opencode/skills`) written by the ONE link authority `scripts/agent_extensions/install_agent_extensions.sh` (CON-655). Links whose target is inside the project store a RELATIVE target; links whose target is outside it (host scope) are never tracked, and the project-scope `.claude/` destination is gitignored so a project link cannot be committed either. Gate `CM-TRACKED-SYMLINK-NOT-ABSOLUTE` refuses a tracked absolute link, a second link-writer, and any re-run that moves a link target. Setup never commits or pushes those links: they are either relative (safe to commit) or untracked.
 - With indexing: `.codegraph/` and the lumen index files.
 
 The inheritance block is delimited by `<!-- BEGIN helix-constitution-inheritance (written by setup.sh; keep this block) -->` and `<!-- END helix-constitution-inheritance -->`. For `CLAUDE.md`, `QWEN.md` and `GEMINI.md` it holds a heading `## INHERITED FROM submodules/constitution/<FILE>` and an `@submodules/constitution/<FILE>` import line; for `AGENTS.md` it holds the same heading and a `Base agent rules:` pointer line instead. A file that already inherits (a block or an `@<path>/<FILE>` line whose pointer resolves to the real checkout, as described in step 6) is left alone; a heading, a sentence that says it inherits, a bare mention of the file name, an empty marker pair or a pointer that dangles does not count (a stale block is replaced).

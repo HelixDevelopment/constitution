@@ -1,0 +1,13 @@
+# tracked_symlink_absolute_allowlist.tsv — every TRACKED symlink that is
+# allowed to store an ABSOLUTE target, with the reason it must.
+#
+# Read by scripts/gates/cm_tracked_symlink_not_absolute.sh (CM-TRACKED-SYMLINK-
+# NOT-ABSOLUTE, CON-655 SC-10). A row that names a path which is no longer a
+# tracked symlink FAILs the gate, so an exemption cannot rot silently.
+#
+# Format: <repo-relative-path><TAB><reason>
+#
+# A row belongs here ONLY when the absolute text IS the fixture's subject. A
+# host path (/home/<operator>/...) is NEVER a legitimate row: that is the defect
+# this gate exists to catch.
+scripts/fastcycle/tests/fixtures/resume_revalidate/rr_r6_dangling_symlink_dep/tree_current/dep_a/broken_link	dangling-symlink fixture: the test's subject IS a link whose target does not exist, so it must be a path no host can resolve (never a host path — that would make the fixture accidentally pass or fail by accident of the machine)
