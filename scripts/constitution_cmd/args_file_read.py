@@ -20,12 +20,13 @@ import os
 import re
 import stat
 import sys
+from typing import NoReturn
 
 MAX_BYTES = 8001
 ID_RE = re.compile(r"constitution_args_[a-z0-9]{8,64}\.txt\Z")
 
 
-def reject(msg):
+def reject(msg) -> NoReturn:
     sys.stderr.write(f"constitution: --args-file {msg}\n")
     sys.exit(2)
 
@@ -60,6 +61,13 @@ def read_and_consume(path, dirs, euid=None, after_open=None):
         reject("path must be <tmpdir>/constitution_args_<id>.txt with id [a-z0-9]{8,64}")
     if parent not in dirs:
         reject("directory must be exactly /tmp or $TMPDIR (no extra path components, no '..')")
+    # reject() calls sys.exit(2), which unwinds through the finally blocks below.
+    # If a descriptor were still unbound there, os.close() would raise
+    # UnboundLocalError and MASK the real reason with a confusing traceback —
+    # so every descriptor starts as None and each close is guarded
+    # (§11.4.201(4): the conservative behaviour is a clean refusal, not a crash).
+    dfd = None
+    fd = None
     try:
         real_parent = os.path.realpath(parent)
         dfd = os.open(real_parent, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
@@ -82,18 +90,23 @@ def read_and_consume(path, dirs, euid=None, after_open=None):
                 reject("file too large (more than 8001 bytes)")
             if after_open is not None:
                 after_open(dfd, name)
+            ls = None
             try:
                 ls = os.stat(name, dir_fd=dfd, follow_symlinks=False)
             except OSError:
+                reject("file vanished")
+            if ls is None:  # unreachable: reject() exits; kept so no path reads an unbound name
                 reject("file vanished")
             if (ls.st_dev, ls.st_ino) != (st.st_dev, st.st_ino):
                 reject("file identity changed while opening")
             data = os.read(fd, MAX_BYTES + 1)
             os.unlink(name, dir_fd=dfd)
         finally:
-            os.close(fd)
+            if fd is not None:
+                os.close(fd)
     finally:
-        os.close(dfd)
+        if dfd is not None:
+            os.close(dfd)
     if b"\0" in data:
         reject("file contains a NUL byte")
     return data.decode("utf-8", "surrogateescape")
