@@ -327,7 +327,9 @@ def _py_read_as_interpreter(path):
 
 def py_census(path):
     src, why = _py_read_as_interpreter(path)
-    if why is not None:                                   # fail-closed: nothing of the file is censused
+    # Both halves of the reader's (text, None) | (None, reason) contract: a source that
+    # came back None is refused here, so `ast.parse`/`split` below provably see a `str`.
+    if src is None or why is not None:                    # fail-closed: nothing of the file is censused
         return [(os.path.basename(path), 1, "<module>", "<file text>", "VIOLATION", why)]
     lines = src.split("\n")
     tree = ast.parse(src)
@@ -1044,7 +1046,9 @@ def _sh_read_as_bash(path):
 
 def sh_census(path):
     text, gate = _sh_read_as_bash(path)
-    if gate:                                              # fail-closed: nothing of the file is censused
+    # Both halves of the reader's (text, []) | (None, problems) contract: a text that
+    # came back None is refused here, so the `split` below provably sees a `str`.
+    if text is None or gate:                              # fail-closed: nothing of the file is censused
         return [(os.path.basename(path), no, "<top>", "<file text>", "VIOLATION", why) for no, why in gate], set()
     raw_lines = text.split("\n")
     lines, ge_lines = _git_env_scrub_sh(raw_lines)
@@ -1160,11 +1164,16 @@ def sh_census(path):
         changed = False
         for v, vals in gassigns.items():
             nz = [x for f, x in vals if _unq(x.strip()) not in ("", "''")]
-            if v not in files and nz and all(re.match(r"^\$\{?([A-Za-z_][A-Za-z0-9_]*)\}?$", _unq(x.strip())) and
-                                              re.match(r"^\$\{?([A-Za-z_][A-Za-z0-9_]*)", _unq(x.strip())).group(1)
-                                              in files for x in nz):
-                files.add(v)
-                changed = True
+            if v not in files and nz:
+                # One anchored match per value, then check the captured name: the second
+                # prefix `re.match` the old compound condition used returns the SAME group
+                # for a value the anchored pattern already matched, so dropping it is
+                # equivalent -- and binding the match objects lets the None case be tested
+                # instead of subscripted.
+                refs = [re.match(r"^\$\{?([A-Za-z_][A-Za-z0-9_]*)\}?$", _unq(x.strip())) for x in nz]
+                if all(m is not None and m.group(1) in files for m in refs):
+                    files.add(v)
+                    changed = True
 
     def proved_in(fn, v):
         own = [a for a in assigns.get((fn, v), []) if _unq(a.strip()) not in ("", "''")]

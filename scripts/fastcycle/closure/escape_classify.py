@@ -405,7 +405,11 @@ def require_as_of(as_of):
 
 
 def build_arg_parser():
-    p = argparse.ArgumentParser(prog="escape_classify.py", description=__doc__.split("\n\n")[0])
+    # `__doc__` is `None` under `python -OO`/`PYTHONOPTIMIZE=2`, so a bare
+    # `__doc__.split(...)` can raise before any subparser exists. Narrow it to
+    # the empty description argparse accepts (custody_sweep.py's R9b-I1 fix,
+    # same sibling rationale).
+    p = argparse.ArgumentParser(prog="escape_classify.py", description=(__doc__ or "").split("\n\n")[0])
     p.add_argument("--config", required=True)
     p.add_argument("--as-of", required=True)
     p.add_argument("--window-days", type=int, required=True)
@@ -506,8 +510,13 @@ def main(argv):
     for idx, entry in enumerate(entries):
         if not isinstance(entry, dict):
             malformed.append(f"entries[{int(idx)}] is not a mapping (got {type(entry).__name__})")
-        elif not isinstance(entry.get("item_id"), str) or not entry.get("item_id").strip():
-            malformed.append(f'''entries[{int(idx)}] item_id {entry.get("item_id")!r} is not a non-empty string''')
+            continue
+        # Bind the value ONCE: `entry.get("item_id")` is a fresh call at every
+        # use, so pyright cannot carry the isinstance() narrowing from the first
+        # operand into the `.strip()` of the second.
+        item_id = entry.get("item_id")
+        if not isinstance(item_id, str) or not item_id.strip():
+            malformed.append(f'''entries[{int(idx)}] item_id {item_id!r} is not a non-empty string''')
     if malformed:
         print(f"escape_classify: refused -- {len(malformed)} finding(s):", file=sys.stderr)
         for m in malformed:
