@@ -1,7 +1,7 @@
 # Script guides — index (§11.4.18 companion docs)
 
-**Revision:** 11
-**Last modified:** 2026-12-05T03:18:03Z
+**Revision:** 12
+**Last modified:** 2026-12-05T03:26:07Z
 
 Index of every `docs/scripts/*.md` companion guide. Each `scripts/**` tool a governed project runs
 carries one in-source documentation block **and** one guide here (§11.4.18). This file is the entry
@@ -37,8 +37,8 @@ state.
 | Test-catalog engine | 12 |
 | Dependency-manifest verification (§11.4.31) | 6 |
 | Agent-stack posture (§11.4.252, CON-656) | 5 |
-| Fastcycle tool set (spec-004) | 20 |
-| **Total guides indexed** | **248** |
+| Fastcycle tool set (spec-004) | 40 |
+| **Total guides indexed** | **268** |
 
 Every guide under `docs/scripts/` is listed below; the audit script
 `scripts/testing/doc_reachability_report.py` is what verifies that no guide here is an orphan (§11.4.212).
@@ -468,6 +468,26 @@ cannot be checked from here, the guide cites the checked-in authority instead (a
 | [catchset_compare](catchset_compare.md) | Proves per seeded defect that an accelerated gate configuration catches everything the old one caught, and names the five lies the old implementation accepted. |
 | [gate_audit](gate_audit.md) | Answers "can this gate actually fail?" — a survivor that PASSes the removed gate's mutation never had that coverage, so no record is written. |
 | [flake_ledger](flake_ledger.md) | The DEC-15 ledger: ≥ 2 disagreeing verdicts in the last 10 runs on an unchanged cache key is flaky, and `cached` exits `0` when the gate IS cacheable. |
+| [backstop_run](backstop_run.md) | The full backstop lane: every gate, no cache, no narrowing — and it admits its own subcommand is not RED-fixture-verified end to end. |
+| [backstop_compare](backstop_compare.md) | DEC-17 drift: any gate the full lane FAILed and the fast lane did not also FAIL is a release blocker, and here exit `1` *is* the block. |
+| [backstop_freshness](backstop_freshness.md) | The §11.4.226 freshness queue, most-reopened-first then stalest-first; an empty registry is BLIND, never "all fresh". |
+| [gate_runner_order](gate_runner_order.md) | `gate_runner.sh`'s default mode: fail-fast ordering from a recorded history log, and exit `2` when the affected set is empty so a broken selection cannot look clean. |
+| [gate_runner_shard](gate_runner_shard.md) | `--mode shard`'s plan / run-shard / finalize trio, with union-find over each gate's `reads`/`writes` so coupled gates never land in different shards. |
+| [io_trace_build_map](io_trace_build_map.md) | Builds the persisted gate→inputs map — the module that a long-standing caller referenced while it did not yet exist, failing every invocation with `rc=2`. |
+| [io_trace_parse](io_trace_parse.md) | Turns an strace log into reads/writes, and keeps negative-return syscalls so an absent-file probe counts as an input — measured: `[ -f ]` compiles to `newfstatat` here, never `stat`. |
+| [mutation_reuse](mutation_reuse.md) | Caches only KILLED mutations; a SURVIVED verdict is refused (`3`) rather than stored, because it proves nothing durable about a gate that may since have changed. |
+| [custody_sweep](custody_sweep.md) | §11.4.146(D3) status custody: no done/ready status without registry row, executable guard, verdict pair and class-matched evidence — and its exit table records a corrected BLIND-vs-usage claim. |
+| [limit_class](limit_class.md) | Classifies a limit-caused agent kill from the verbatim signal text; exit `1` means "unparseable, class other", never a refusal to classify. |
+| [sc006_exercise](sc006_exercise.md) | The SC-006 exercise: ≥ 6 real OS processes, 2 killed mid-work, oracle = markers + process table and never the registry. |
+| [sc006_agent_worker](sc006_agent_worker.md) | The one simulated agent's process body: a real PID with a unique argv key, so the registry reaper's cmdline identity check has something genuine to verify. |
+| [precheck_common](precheck_common.md) | The ONE shared definition of the `git diff` argv and change-id hash the pre-check gate and the pack builder must agree on byte for byte. |
+| [precheck_pack_run](precheck_pack_run.md) | The ten fixed-order pre-checks; an inner run that does not exit 0/1 makes the verdict unavailable (`4`) instead of optimistic. |
+| [precheck_pack_build_run](precheck_pack_build_run.md) | Validates a `precheck/v1` pack and prints the two dispatch marker lines — suppressed under `--validate-only` so a stale marker is never printed before the cache is trusted. |
+| [tower_detector_run](tower_detector_run.md) | Flags any symbol with 3+ branch-adding commits under one item, triggering §11.4.250 before the third patch round; its exit `1` is advisory by design. |
+| [slicer](slicer.md) | Batches a change set into ordered review slices — and cannot produce the contract's exit `1`, because a change-loss defect trips an assertion instead of writing a partial batch. |
+| [capture_fc_timer_triplet](capture_fc_timer_triplet.md) | Produces the only evidence shape the fc_timer golden test accepts: FC0a + FC0b (the noise floor) + FC1, concurrent, one run-id, one tree. |
+| [check_mutation_anchors](check_mutation_anchors.md) | A one-second static census of every mutation anchor, so drift fails immediately instead of 1.5 hours into the runner — and `2` (BLIND) keeps a parsed-nothing pass honest. |
+| [check_safepath_census](check_safepath_census.md) | Fail-closed census of the trusted-parent rule: an operation it does not model is a violation, because a name list missed 36 real forms. |
 
 ## Adding a guide
 
