@@ -144,7 +144,7 @@ import sqlite3
 import subprocess
 import sys
 import tempfile
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 EXIT_PASS = 0
@@ -398,7 +398,7 @@ def _append_adoption_log(cfg: Config, root: Path, rows: int, reason: str) -> Non
         return  # the log is optional DATA; its absence never blocks an adoption
     log_path = Path(rel) if Path(rel).is_absolute() else (root / rel)
     log_path.parent.mkdir(parents=True, exist_ok=True)
-    stamp = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    stamp = datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
     # The reason can contain tabs/newlines from a config line; collapse to one.
     flat = " ".join(reason.split())
     with log_path.open("a", encoding="utf-8") as handle:
@@ -671,7 +671,13 @@ def sweep(cfg: Config, root: Path, *, write_baseline: bool) -> int:
     finally:
         custody_conn.close()
 
-    ratchet = read_tsv_ids(ratchet_path, required=True)
+    ratchet_exists = ratchet_path.exists()
+    if not ratchet_exists and not write_baseline:
+        # A DECLARED snapshot that is absent is an instrument failure, not an
+        # empty baseline (§11.4.201(6)). Only the one-time adoption run, which
+        # is about to CREATE it, may proceed without it.
+        raise Blind(f"declared ratchet file is absent: {ratchet_path}")
+    ratchet = read_tsv_ids(ratchet_path, required=False)
     exited = read_tsv_ids(exited_path, required=False) if exited_path else {}
 
     done_items = [i for i in items if i["status"] in done_ready]

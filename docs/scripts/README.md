@@ -1610,3 +1610,9 @@ Every guide under `docs/scripts/`. Generated one row per file so no guide is an 
 - [test_wizard_ui_preinit_guard](../tests/wizard_ui/test_wizard_ui_preinit_guard.sh)
 - [cm_unchecked_throwing_call_ratchet](cm_unchecked_throwing_call_ratchet.md)
 - [cm_unchecked_throwing_call_ratchet_mutation_test](cm_unchecked_throwing_call_ratchet_mutation_test.md)
+
+| Document | Purpose |
+|---|---|
+| [cm_pi_required_extensions_present_mutation_test](cm_pi_required_extensions_present_mutation_test.md) | script guide |
+| [cm_unmerged_have_prs_mutation_test](cm_unmerged_have_prs_mutation_test.md) | script guide |
+| [verify_unmerged_have_prs](verify_unmerged_have_prs.md) | script guide |
