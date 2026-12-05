@@ -47,9 +47,10 @@ unreachable (no source could be probed at all); 5 one or more probes
 degraded (partial enumeration -- the project set is real but incomplete,
 and MUST NOT be trusted as the full SC-010 denominator).
 """
+
 import os as _ge_os  # git-env-hermetic: clear the caller's repository-locating git variables first (list = CL_GIT_SCRUB_VARS of scripts/lib/constitution_layout.sh; checked by scripts/validation/git_env_class_census.py)
 
-for _ge_v in "GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_NAMESPACE GIT_SHALLOW_FILE GIT_GRAFT_FILE GIT_REPLACE_REF_BASE GIT_NO_REPLACE_OBJECTS GIT_QUARANTINE_PATH GIT_INTERNAL_SUPER_PREFIX".split():    # noqa: SIM905 (canonical git-env hermetic scrub line; git_env_class_census.py matches this exact .split() form)
+for _ge_v in "GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_NAMESPACE GIT_SHALLOW_FILE GIT_GRAFT_FILE GIT_REPLACE_REF_BASE GIT_NO_REPLACE_OBJECTS GIT_QUARANTINE_PATH GIT_INTERNAL_SUPER_PREFIX".split():  # noqa: SIM905 (canonical git-env hermetic scrub line; git_env_class_census.py matches this exact .split() form)
     _ge_os.environ.pop(_ge_v, None)
 import argparse
 import concurrent.futures
@@ -64,7 +65,10 @@ import urllib.parse
 try:
     import yaml
 except ImportError:
-    print("_enumerate_impl.py: PyYAML is required (python3 -m pip install pyyaml)", file=sys.stderr)
+    print(
+        "_enumerate_impl.py: PyYAML is required (python3 -m pip install pyyaml)",
+        file=sys.stderr,
+    )
     sys.exit(2)
 
 WORKERS = 12
@@ -99,21 +103,36 @@ def load_config(path):
         with open(path, "r", encoding="utf-8") as fh:
             cfg = yaml.safe_load(fh)
     except OSError as exc:
-        print(f"_enumerate_impl.py: cannot read --config {path}: {exc}", file=sys.stderr)
+        print(
+            f"_enumerate_impl.py: cannot read --config {path}: {exc}", file=sys.stderr
+        )
         sys.exit(2)
     consumers = (cfg or {}).get("consumers")
     if not consumers:
-        print(f"_enumerate_impl.py: --config {path} has no top-level 'consumers' key", file=sys.stderr)
+        print(
+            f"_enumerate_impl.py: --config {path} has no top-level 'consumers' key",
+            file=sys.stderr,
+        )
         sys.exit(2)
-    for key in ("github_orgs", "known_consumer", "known_non_consumer", "local_clone_roots"):
+    for key in (
+        "github_orgs",
+        "known_consumer",
+        "known_non_consumer",
+        "local_clone_roots",
+    ):
         if key not in consumers:
-            print(f"_enumerate_impl.py: --config {path} missing required key consumers.{key}", file=sys.stderr)
+            print(
+                f"_enumerate_impl.py: --config {path} missing required key consumers.{key}",
+                file=sys.stderr,
+            )
             sys.exit(2)
     return consumers
 
 
 HTTP_404_RE = re.compile(r"HTTP 404\b")
-HTTP_409_EMPTY_RE = re.compile(r"HTTP 409\b.*[Rr]epository is empty|[Rr]epository is empty.*HTTP 409\b")
+HTTP_409_EMPTY_RE = re.compile(
+    r"HTTP 409\b.*[Rr]epository is empty|[Rr]epository is empty.*HTTP 409\b"
+)
 
 
 # (T177 Round 3: the former gh_json() helper is removed -- its only
@@ -145,8 +164,11 @@ def gh_repo_list(org):
     try:
         proc = subprocess.run(
             ["gh", "api", f"orgs/{org}/repos", "--paginate", "--jq", ".[].name"],
-            capture_output=True, text=True, timeout=120,
-         check=False)
+            capture_output=True,
+            text=True,
+            timeout=120,
+            check=False,
+        )
     except (OSError, subprocess.TimeoutExpired):
         return None, "error"
     if proc.returncode != 0:
@@ -185,8 +207,11 @@ def _gh_probe_path(org, repo, rel):
     try:
         proc = subprocess.run(
             ["gh", "api", f"repos/{org}/{repo}/contents/{rel}"],
-            capture_output=True, text=True, timeout=GH_TIMEOUT_S,
-         check=False)
+            capture_output=True,
+            text=True,
+            timeout=GH_TIMEOUT_S,
+            check=False,
+        )
     except (OSError, subprocess.TimeoutExpired):
         return None, "error"
     if proc.returncode != 0:
@@ -234,7 +259,9 @@ def source1_github(orgs):
                 except Exception:  # noqa: BLE001 -- deliberate broad catch at a tool boundary that reports rather than raises
                     is_sub, pstatus = None, "error"
                 if pstatus != "ok":
-                    degraded.append({"org": org, "repo": repo, "reason": f"probe-{pstatus}"})
+                    degraded.append(
+                        {"org": org, "repo": repo, "reason": f"probe-{pstatus}"}
+                    )
                     continue
                 if is_sub:
                     hits[f"{org}/{repo}"] = True
@@ -258,7 +285,13 @@ def glab_json(args, timeout=GH_TIMEOUT_S):
     which is != "ok" and therefore already routes through every existing
     `if status != "ok": degraded.append(...)` call site unchanged."""
     try:
-        proc = subprocess.run(["glab"] + args, capture_output=True, text=True, timeout=timeout, check=False)
+        proc = subprocess.run(
+            ["glab"] + args,
+            capture_output=True,
+            text=True,
+            timeout=timeout,
+            check=False,
+        )
     except (OSError, subprocess.TimeoutExpired):
         return None, "error"
     if proc.returncode != 0:
@@ -272,7 +305,9 @@ def glab_json(args, timeout=GH_TIMEOUT_S):
 
 
 GITLAB_PAGE_SIZE = 100
-GITLAB_MAX_PAGES = 50  # 5000 projects/group sanity bound -- never loop forever on a misbehaving API
+GITLAB_MAX_PAGES = (
+    50  # 5000 projects/group sanity bound -- never loop forever on a misbehaving API
+)
 
 
 def _glab_paginated_group_projects(org):
@@ -292,7 +327,12 @@ def _glab_paginated_group_projects(org):
     all_projects = []
     page = 1
     while True:
-        body, status = glab_json(["api", f"groups/{org}/projects?per_page={int(GITLAB_PAGE_SIZE)}&page={int(page)}"])
+        body, status = glab_json(
+            [
+                "api",
+                f"groups/{org}/projects?per_page={int(GITLAB_PAGE_SIZE)}&page={int(page)}",
+            ]
+        )
         if status == "http_404":
             if page == 1:
                 return [], "http_404"  # genuinely-absent group -- normal negative
@@ -340,8 +380,11 @@ def _glab_tree_has_gitlink(pid, parent, leaf):
         if not tree:
             return False, "ok"
         for entry in tree:
-            if (isinstance(entry, dict) and entry.get("name") == leaf
-                    and (entry.get("mode") == "160000" or entry.get("type") == "commit")):
+            if (
+                isinstance(entry, dict)
+                and entry.get("name") == leaf
+                and (entry.get("mode") == "160000" or entry.get("type") == "commit")
+            ):
                 return True, "ok"
         if len(tree) < GITLAB_PAGE_SIZE:
             return False, "ok"
@@ -401,7 +444,13 @@ def source2_gitlab(orgs):
                 parent, _, leaf = rel.rpartition("/")
                 found, tree_status = _glab_tree_has_gitlink(pid, parent, leaf)
                 if tree_status != "ok":
-                    repo_degraded.append({"org": org, "repo": path_with_ns, "reason": f"tree-{tree_status}"})
+                    repo_degraded.append(
+                        {
+                            "org": org,
+                            "repo": path_with_ns,
+                            "reason": f"tree-{tree_status}",
+                        }
+                    )
                     continue
                 if found:
                     hits[path_with_ns] = True
@@ -416,6 +465,7 @@ def source3_local(roots):
     hits = {}  # project_id -> {"kind": ..., "checkouts": [...]}
     any_reachable = False
     import os
+
     for root in roots:
         if not os.path.isdir(root):
             continue
@@ -452,15 +502,21 @@ def source3_local(roots):
 # canonical project identity and MUST NOT be parsed as one (§11.4.6: a
 # wrong project_id is worse than a missing local_checkouts entry for that
 # one clone -- CA-003 identity resolution is host-based, never path-based).
-REMOTE_URL_RE = re.compile(r"^(?:[a-zA-Z][a-zA-Z0-9+.-]*://|[A-Za-z0-9_.-]+@)[^/:]+[:/]([^/:]+)/([^/]+?)(?:\.git)?/?$")
+REMOTE_URL_RE = re.compile(
+    r"^(?:[a-zA-Z][a-zA-Z0-9+.-]*://|[A-Za-z0-9_.-]+@)[^/:]+[:/]([^/:]+)/([^/]+?)(?:\.git)?/?$"
+)
 
 
 def _local_project_id(path):
     try:
         proc = subprocess.run(
             ["git", "-C", path, "remote", "get-url", "origin"],
-            capture_output=True, text=True, timeout=5, env=git_env(),
-         check=False)
+            capture_output=True,
+            text=True,
+            timeout=5,
+            env=git_env(),
+            check=False,
+        )
     except (OSError, subprocess.TimeoutExpired):
         return None
     if proc.returncode != 0:
@@ -499,12 +555,20 @@ def build_projects(gh_hits, gl_hits, local_hits, redirects):
     def get(pid):
         cpid = apply_redirects(pid, redirects)
         return canonical.setdefault(
-            cpid, {"project_id": cpid, "enumeration_sources": [], "consumer_kind": "submodule", "local_checkouts": []}
+            cpid,
+            {
+                "project_id": cpid,
+                "enumeration_sources": [],
+                "consumer_kind": "submodule",
+                "local_checkouts": [],
+            },
         )
 
     for pid in gh_hits:
         rec = get(pid)
-        rec["enumeration_sources"].append({"source": "github-api-root-constitution", "hit": True})
+        rec["enumeration_sources"].append(
+            {"source": "github-api-root-constitution", "hit": True}
+        )
     for pid in gl_hits:
         rec = get(pid)
         rec["enumeration_sources"].append({"source": "gitlab-api", "hit": True})
@@ -512,10 +576,13 @@ def build_projects(gh_hits, gl_hits, local_hits, redirects):
         rec = get(pid)
         rec["enumeration_sources"].append({"source": "local-clone", "hit": True})
         if info["kind"] == "text-only-inheritance" and not any(
-            s["source"] == "github-api-root-constitution" for s in rec["enumeration_sources"]
+            s["source"] == "github-api-root-constitution"
+            for s in rec["enumeration_sources"]
         ):
             rec["consumer_kind"] = "text-only-inheritance"
-            rec["enumeration_sources"].append({"source": "text-only-pointer", "hit": True})
+            rec["enumeration_sources"].append(
+                {"source": "text-only-pointer", "hit": True}
+            )
         for cp in info["checkouts"]:
             if cp not in rec["local_checkouts"]:
                 rec["local_checkouts"].append(cp)
@@ -528,10 +595,21 @@ def build_projects(gh_hits, gl_hits, local_hits, redirects):
 
 
 def summarize(projects):
-    multi = sum(1 for p in projects if len({s["source"] for s in p["enumeration_sources"]} - {"text-only-pointer"}) >= 2)
-    text_only = sum(1 for p in projects if p["consumer_kind"] == "text-only-inheritance")
+    multi = sum(
+        1
+        for p in projects
+        if len({s["source"] for s in p["enumeration_sources"]} - {"text-only-pointer"})
+        >= 2
+    )
+    text_only = sum(
+        1 for p in projects if p["consumer_kind"] == "text-only-inheritance"
+    )
     single = len(projects) - multi - text_only
-    return {"multi_source": multi, "single_source": max(single, 0), "text_only": text_only}
+    return {
+        "multi_source": multi,
+        "single_source": max(single, 0),
+        "text_only": text_only,
+    }
 
 
 def run_once(cfg):
@@ -560,10 +638,16 @@ def run_once(cfg):
     known_non_consumer = apply_redirects(cfg["known_non_consumer"], redirects)
     ids = {p["project_id"] for p in projects}
     if known_consumer not in ids:
-        print(f"_enumerate_impl.py: CA-004 needle failure: known_consumer {known_consumer} is absent from the enumeration", file=sys.stderr)
+        print(
+            f"_enumerate_impl.py: CA-004 needle failure: known_consumer {known_consumer} is absent from the enumeration",
+            file=sys.stderr,
+        )
         sys.exit(3)
     if known_non_consumer in ids:
-        print(f"_enumerate_impl.py: CA-004 needle failure: known_non_consumer {known_non_consumer} was listed as a consumer", file=sys.stderr)
+        print(
+            f"_enumerate_impl.py: CA-004 needle failure: known_non_consumer {known_non_consumer} was listed as a consumer",
+            file=sys.stderr,
+        )
         sys.exit(3)
     return doc, degraded
 
@@ -582,12 +666,17 @@ def main():
     if args.determinism_check:
         doc2, _degraded2 = run_once(cfg)
         if body_hash_of(doc) != body_hash_of(doc2):
-            print("_enumerate_impl.py: determinism check FAILED (body_hash differs between two runs)", file=sys.stderr)
+            print(
+                "_enumerate_impl.py: determinism check FAILED (body_hash differs between two runs)",
+                file=sys.stderr,
+            )
             sys.exit(1)
 
     try:
         with open(args.out, "w", encoding="utf-8") as fh:
-            json.dump(doc, fh, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+            json.dump(
+                doc, fh, sort_keys=True, separators=(",", ":"), ensure_ascii=False
+            )
     except OSError as exc:
         # A missing directory, a full disk or a permission problem used to escape as a
         # raw traceback. Name the file and the reason instead: the caller needs to know

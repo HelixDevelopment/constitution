@@ -14,6 +14,7 @@ canonical Constitution.md. Applying the same grouped+YAML-index treatment
 to docs/PROJECT_GOVERNANCE_ANCHORS.md is a tracked future iteration (filed
 below), not silently done, not silently declined.
 """
+
 import os as _ge_os  # git-env-hermetic: clear the caller's repository-locating git variables first (list = CL_GIT_SCRUB_VARS of scripts/lib/constitution_layout.sh; checked by scripts/validation/git_env_class_census.py)
 
 # SIM905 is suppressed on the line below, not fixed: scripts/validation/git_env_class_census.py accepts HERMETIC only in this exact shape (a list literal or a split body makes it report the file UNSCRUBBED — measured, see scripts/gates/cm_python_lint_ratchet.sh).
@@ -90,16 +91,16 @@ import re  # noqa: E402, RUF100
 # governance_subset) carry the anchor without its original `## N.` parent,
 # and a parent check would silently drop it there.
 _ATTEMPTED_OPENER_RE = re.compile(
-    r'^(?:'
-    r'### §\d+\.\d+(?:\.\d+)?(?:\.[A-Z]|\([A-Z]+\))?|'
-    r'\*\*§\d+\.\d+\.\d+(?:\.[A-Z]|\([A-Z]+\))?|'
-    r'- §\d+\.\d+\.\d+(?:\.[A-Z]|\([A-Z]+\))?|'
-    r'### \d+\.\d+(?![\d.])'
-    r')'
+    r"^(?:"
+    r"### §\d+\.\d+(?:\.\d+)?(?:\.[A-Z]|\([A-Z]+\))?|"
+    r"\*\*§\d+\.\d+\.\d+(?:\.[A-Z]|\([A-Z]+\))?|"
+    r"- §\d+\.\d+\.\d+(?:\.[A-Z]|\([A-Z]+\))?|"
+    r"### \d+\.\d+(?![\d.])"
+    r")"
 )
 _STRICT_OPENER_RE = re.compile(
-    r'^(?:'
-    r'### §(?P<id1>\d+\.\d+(?:\.\d+)?(?:\.[A-Z]|\([A-Z]+\))?) (?P<title1>.+)$|'
+    r"^(?:"
+    r"### §(?P<id1>\d+\.\d+(?:\.\d+)?(?:\.[A-Z]|\([A-Z]+\))?) (?P<title1>.+)$|"
     # Bold-form branch (regression fix #4, real-corpus silent drop of 26
     # real anchors, e.g. the real §11.4.170 and §11.4.202): unlike the
     # ### and - branches above/below, this branch has NO trailing `$` —
@@ -117,11 +118,11 @@ _STRICT_OPENER_RE = re.compile(
     # the FIRST closing ** regardless of what, if anything, follows it on
     # the same line; canonical_ids is what decides whether the match is a
     # genuine opener or an inline self-citation.
-    r'\*\*§(?P<id2>\d+\.\d+\.\d+(?:\.[A-Z]|\([A-Z]+\))?) (?P<title2>.+?)\*\*|'
-    r'- §(?P<id3>\d+\.\d+\.\d+(?:\.[A-Z]|\([A-Z]+\))?) (?P<title3>.+)$|'
+    r"\*\*§(?P<id2>\d+\.\d+\.\d+(?:\.[A-Z]|\([A-Z]+\))?) (?P<title2>.+?)\*\*|"
+    r"- §(?P<id3>\d+\.\d+\.\d+(?:\.[A-Z]|\([A-Z]+\))?) (?P<title3>.+)$|"
     # Bare numbered-heading branch — see _BARE_FORM_NOTE above.
-    r'### (?P<id4>\d+\.\d+) (?P<title4>\S.*)$'
-    r')'
+    r"### (?P<id4>\d+\.\d+) (?P<title4>\S.*)$"
+    r")"
 )
 
 
@@ -132,7 +133,9 @@ class MalformedHeadingError(ValueError):
     silently skipped as ordinary prose."""
 
 
-def extract_anchors(source_text: str, known_ids: "set[str] | None" = None) -> list[dict]:
+def extract_anchors(
+    source_text: str, known_ids: "set[str] | None" = None
+) -> list[dict]:
     lines = source_text.splitlines()
     anchors: list[dict] = []
     current: dict | None = None
@@ -230,7 +233,7 @@ def extract_anchors(source_text: str, known_ids: "set[str] | None" = None) -> li
         # and `generate_split.py --check` -> "reproducible" over all 313 anchors.
         assert current is not None
         current["end_line"] = end_line
-        current["body"] = "\n".join(lines[current["start_line"] - 1:end_line])
+        current["body"] = "\n".join(lines[current["start_line"] - 1 : end_line])
         anchors.append(current)
 
     for lineno, line in enumerate(lines, start=1):
@@ -241,7 +244,9 @@ def extract_anchors(source_text: str, known_ids: "set[str] | None" = None) -> li
                     f"line {lineno}: looks like an anchor opener but does not "
                     f"strictly parse: {line!r}"
                 )
-            anchor_id = m.group("id1") or m.group("id2") or m.group("id3") or m.group("id4")
+            anchor_id = (
+                m.group("id1") or m.group("id2") or m.group("id3") or m.group("id4")
+            )
             is_heading_form = m.group("id1") is not None or m.group("id4") is not None
             if not is_heading_form and anchor_id in (canonical_ids | opened_ids):
                 # A `**§`/`- §` self-citation to an id that is ALSO defined
@@ -257,8 +262,12 @@ def extract_anchors(source_text: str, known_ids: "set[str] | None" = None) -> li
                 # error condition build_records (not this function) is
                 # responsible for catching.
                 continue
-            title = (m.group("title1") or m.group("title2") or m.group("title3")
-                     or m.group("title4")).strip()
+            title = (
+                m.group("title1")
+                or m.group("title2")
+                or m.group("title3")
+                or m.group("title4")
+            ).strip()
             if current is not None:
                 _close(lineno - 1)
             current = {"id": anchor_id, "title": title, "start_line": lineno}
@@ -289,41 +298,141 @@ def extract_anchors(source_text: str, known_ids: "set[str] | None" = None) -> li
 # principle-bound documents" clarification (never one-file-per-anchor,
 # never a monolith).
 ID_RANGE_GROUPS = [
-    ("anti-bluff-and-evidence", [(1, 7), (13, 13), (38, 38), (68, 69),  # 68 added, was (69,69) # WIDENED
-                                  (83, 83), (105, 105), (107, 108), (110, 110),
-                                  (123, 123), (139, 139), (146, 146), (158, 160),
-                                  (163, 163), (193, 193),  # 193 added — T006/T007 283-corpus widening (see report)
-                                  (201, 201), (226, 226), (262, 262),
-                                  (268, 271), (277, 277),
-                                  (289, 289)]),  # 289 added 2026-10-26 — no stubs or mocks as evidence, live testing only; 277 added 2026-10-13 — §11.4.277 llmctl model validation gate
-    ("code-review-and-quality", [(124, 125),  # 124 added, was (125,125) # WIDENED
-                                  (134, 134), (142, 142), (145, 145), (165, 165),
-                                  (194, 194), (209, 209), (240, 241),  # 240 added, was (241,241) # WIDENED
-                                  (251, 251),
-                                  (276, 276)]),  # 276 added 2026-10-08 — §11.4.276 review-round budget (composes §11.4.134/.209); was unmapped, so `generate` exited 6
-    ("testing-and-tdd", [(14, 14), (25, 25), (27, 27), (39, 39), (43, 43),
-                          (48, 51), (67, 67), (81, 81), (85, 85), (98, 98),
-                          (114, 114), (115, 115), (116, 118), (120, 120),
-                          (135, 135), (136, 138), (143, 143), (169, 169),
-                          (189, 189),  # 189 added — fix round 2, was wrongly reachable via multi-track's range (see report)
-                          (199, 199), (224, 224), (238, 239),
-                          (242, 250), (278, 278),  # 250 added, was (242,249) # WIDENED; 278 added 2026-10-13 — §11.4.278 HelixQA UI QA with Vision eyes
-                          (292, 292),  # 292 added 2026-11-03 — §11.4.292 reproduce first (live reproduction record); sibling of 43/115/199
-                          (295, 295)]),  # 295 added 2026-11-03 — §11.4.295 substitute app, same verdict (geo-restricted content tests); sibling of 136/143
-    ("workable-items-and-tracking", [(15, 16), (21, 21), (33, 34), (54, 55),
-                                      (90, 93), (95, 95), (104, 104), (112, 112),
-                                      (148, 149), (171, 171), (202, 202), (214, 214),
-                                      (290, 290),  # 290 added 2026-10-27 — §11.4.290 optimistic done + parallel background verification
-                                      (294, 294),  # 294 added 2026-11-03 — §11.4.294 reproduction + investigation states as item fields; sibling of 34/93/148/290
-                                      (296, 296),
-                                      (302, 302),
-                                      (303, 303)]),  # 302 added 2026-12-01 — §11.4.302 every spotted issue is fixed. 303 added 2026-11-30 — §11.4.303 sensitive data only in a private nested submodule, never left behind; changes reach main through PRs; sibling of 197/202/214/261. 296 note: 296 added 2026-11-05 — §11.4.296 GitHub Issues as a source of workable items; sibling of 93/148/202/294
-    ("documentation-and-export", [(12, 12), (18, 19),  # 19 added, was (18,18) # WIDENED
-                                   (22, 23), (44, 45),  # 45 added, was (44,44) # WIDENED
-                                   (53, 53), (56, 57), (59, 61),  # 61 added, was (59,60) # WIDENED
-                                   (63, 63), (65, 65), (73, 73), (86, 86), (99, 99),
-                                   (106, 106), (153, 153), (168, 168), (186, 186),  # 186 added — fix round 2, was wrongly reachable via multi-track's range (see report)
-                                   (212, 212), (215, 215), (257, 259)]),
+    (
+        "anti-bluff-and-evidence",
+        [
+            (1, 7),
+            (13, 13),
+            (38, 38),
+            (68, 69),  # 68 added, was (69,69) # WIDENED
+            (83, 83),
+            (105, 105),
+            (107, 108),
+            (110, 110),
+            (123, 123),
+            (139, 139),
+            (146, 146),
+            (158, 160),
+            (163, 163),
+            (193, 193),  # 193 added — T006/T007 283-corpus widening (see report)
+            (201, 201),
+            (226, 226),
+            (262, 262),
+            (268, 271),
+            (277, 277),
+            (289, 289),
+        ],
+    ),  # 289 added 2026-10-26 — no stubs or mocks as evidence, live testing only; 277 added 2026-10-13 — §11.4.277 llmctl model validation gate
+    (
+        "code-review-and-quality",
+        [
+            (124, 125),  # 124 added, was (125,125) # WIDENED
+            (134, 134),
+            (142, 142),
+            (145, 145),
+            (165, 165),
+            (194, 194),
+            (209, 209),
+            (240, 241),  # 240 added, was (241,241) # WIDENED
+            (251, 251),
+            (276, 276),
+        ],
+    ),  # 276 added 2026-10-08 — §11.4.276 review-round budget (composes §11.4.134/.209); was unmapped, so `generate` exited 6
+    (
+        "testing-and-tdd",
+        [
+            (14, 14),
+            (25, 25),
+            (27, 27),
+            (39, 39),
+            (43, 43),
+            (48, 51),
+            (67, 67),
+            (81, 81),
+            (85, 85),
+            (98, 98),
+            (114, 114),
+            (115, 115),
+            (116, 118),
+            (120, 120),
+            (135, 135),
+            (136, 138),
+            (143, 143),
+            (169, 169),
+            (
+                189,
+                189,
+            ),  # 189 added — fix round 2, was wrongly reachable via multi-track's range (see report)
+            (199, 199),
+            (224, 224),
+            (238, 239),
+            (242, 250),
+            (
+                278,
+                278,
+            ),  # 250 added, was (242,249) # WIDENED; 278 added 2026-10-13 — §11.4.278 HelixQA UI QA with Vision eyes
+            (
+                292,
+                292,
+            ),  # 292 added 2026-11-03 — §11.4.292 reproduce first (live reproduction record); sibling of 43/115/199
+            (295, 295),
+        ],
+    ),  # 295 added 2026-11-03 — §11.4.295 substitute app, same verdict (geo-restricted content tests); sibling of 136/143
+    (
+        "workable-items-and-tracking",
+        [
+            (15, 16),
+            (21, 21),
+            (33, 34),
+            (54, 55),
+            (90, 93),
+            (95, 95),
+            (104, 104),
+            (112, 112),
+            (148, 149),
+            (171, 171),
+            (202, 202),
+            (214, 214),
+            (
+                290,
+                290,
+            ),  # 290 added 2026-10-27 — §11.4.290 optimistic done + parallel background verification
+            (
+                294,
+                294,
+            ),  # 294 added 2026-11-03 — §11.4.294 reproduction + investigation states as item fields; sibling of 34/93/148/290
+            (296, 296),
+            (302, 302),
+            (303, 303),
+        ],
+    ),  # 302 added 2026-12-01 — §11.4.302 every spotted issue is fixed. 303 added 2026-11-30 — §11.4.303 sensitive data only in a private nested submodule, never left behind; changes reach main through PRs; sibling of 197/202/214/261. 296 note: 296 added 2026-11-05 — §11.4.296 GitHub Issues as a source of workable items; sibling of 93/148/202/294
+    (
+        "documentation-and-export",
+        [
+            (12, 12),
+            (18, 19),  # 19 added, was (18,18) # WIDENED
+            (22, 23),
+            (44, 45),  # 45 added, was (44,44) # WIDENED
+            (53, 53),
+            (56, 57),
+            (59, 61),  # 61 added, was (59,60) # WIDENED
+            (63, 63),
+            (65, 65),
+            (73, 73),
+            (86, 86),
+            (99, 99),
+            (106, 106),
+            (153, 153),
+            (168, 168),
+            (
+                186,
+                186,
+            ),  # 186 added — fix round 2, was wrongly reachable via multi-track's range (see report)
+            (212, 212),
+            (215, 215),
+            (257, 259),
+        ],
+    ),
     # NOTE (fix round 1, real-corpus range-overlap defect): the ORIGINAL
     # (176, 182) tuple here and multi-track-and-parallelism's ORIGINAL
     # (176, 192) tuple below both claimed the same 176-182 span (plus
@@ -338,22 +447,61 @@ ID_RANGE_GROUPS = [
     # erroneous (191, 191) tuple (§11.4.191 is genuinely
     # multi-track-and-parallelism, see below) is REMOVED rather than left
     # duplicated. See this fix round's report for the full per-id rationale.
-    ("git-and-data-safety", [(10, 10), (30, 30), (36, 37), (41, 41), (71, 71),
-                              (84, 84), (88, 88), (113, 113), (121, 121),
-                              (179, 181), (188, 188), (195, 195),
-                              (206, 206), (234, 234), (252, 253),
-                              (288, 288),  # 288 added 2026-10-26 — all work on main, recursively; sibling of 113/188/195
-                              (297, 297),
-                              (299, 299)]),  # 299 added 2026-11-24 — §11.4.299 merged is not delivered until fast-forward pushed to every upstream and read back; sibling of 113/288/297. 297 note: 297 added 2026-11-07 — §11.4.297 pull-request delivery (declared mode, author-agent self-review and merge unless a human merge gate, reviewers read back); sibling of 113/181/188/288
-    ("host-and-resource-safety", [(24, 24), (58, 58), (96, 96), (111, 111),
-                                   (119, 119), (128, 128), (144, 144), (147, 147),
-                                   (154, 155), (174, 174),  # 174 added — T006/T007 283-corpus widening (see report)
-                                   (225, 225), (254, 254), (263, 263),
-                                   (287, 287),  # 287 added 2026-10-24 — destructive-path safeguard; sibling of 263 (signal-safety) in this group
-                                   (291, 291),  # 291 added 2026-10-28 — capacity-aware decision-model placement; sibling of 225 (quota throttling) and §12.6/§12.12
-                                   (301, 301),
-                                   (304, 304)]),  # 301 added 2026-12-05 — §11.4.301 cost-tier default-deny (a pay-as-you-go provider alias defaults to the cheap model tier, an expensive tier needs an explicit opt-in): the MONEY axis of the same consumption-discipline family as 225 (quota telemetry) and 291 (capacity placement), not a memory rule. Measured before adding: no other group's range and no EXPLICIT_ID_GROUPS key claimed this tail, so no collision is introduced. Its add was the single reason `constitution_generate.py` refused with `FATAL: anchor '11.4.301' matches no group rule` (exit 6) and left constitution_index.yaml + progressive/catalog.json stale against Constitution.md — the state CON-707 was filed against.
-                                   # 304 added 2026-12-05 — §11.4.304 Pi's working spinner is a known CPU sink (~12.5 re-renders/s, 33-40% of a core on a large session, observed as the session appearing STUCK) plus the mandatory declared extension set: the same CPU-consumption axis as 225 (quota throttling) / 291 (capacity placement) / 301 (cost tier) in this group. Landing 304 without this entry reproduced the identical `FATAL: anchor '11.4.304' matches no group rule` (exit 6) that 301 caused, leaving constitution_index.yaml stale — measured on merge, not guessed.
+    (
+        "git-and-data-safety",
+        [
+            (10, 10),
+            (30, 30),
+            (36, 37),
+            (41, 41),
+            (71, 71),
+            (84, 84),
+            (88, 88),
+            (113, 113),
+            (121, 121),
+            (179, 181),
+            (188, 188),
+            (195, 195),
+            (206, 206),
+            (234, 234),
+            (252, 253),
+            (
+                288,
+                288,
+            ),  # 288 added 2026-10-26 — all work on main, recursively; sibling of 113/188/195
+            (297, 297),
+            (299, 299),
+        ],
+    ),  # 299 added 2026-11-24 — §11.4.299 merged is not delivered until fast-forward pushed to every upstream and read back; sibling of 113/288/297. 297 note: 297 added 2026-11-07 — §11.4.297 pull-request delivery (declared mode, author-agent self-review and merge unless a human merge gate, reviewers read back); sibling of 113/181/188/288
+    (
+        "host-and-resource-safety",
+        [
+            (24, 24),
+            (58, 58),
+            (96, 96),
+            (111, 111),
+            (119, 119),
+            (128, 128),
+            (144, 144),
+            (147, 147),
+            (154, 155),
+            (174, 174),  # 174 added — T006/T007 283-corpus widening (see report)
+            (225, 225),
+            (254, 254),
+            (263, 263),
+            (
+                287,
+                287,
+            ),  # 287 added 2026-10-24 — destructive-path safeguard; sibling of 263 (signal-safety) in this group
+            (
+                291,
+                291,
+            ),  # 291 added 2026-10-28 — capacity-aware decision-model placement; sibling of 225 (quota throttling) and §12.6/§12.12
+            (301, 301),
+            (304, 304),
+        ],
+    ),  # 301 added 2026-12-05 — §11.4.301 cost-tier default-deny (a pay-as-you-go provider alias defaults to the cheap model tier, an expensive tier needs an explicit opt-in): the MONEY axis of the same consumption-discipline family as 225 (quota telemetry) and 291 (capacity placement), not a memory rule. Measured before adding: no other group's range and no EXPLICIT_ID_GROUPS key claimed this tail, so no collision is introduced. Its add was the single reason `constitution_generate.py` refused with `FATAL: anchor '11.4.301' matches no group rule` (exit 6) and left constitution_index.yaml + progressive/catalog.json stale against Constitution.md — the state CON-707 was filed against.
+    # 304 added 2026-12-05 — §11.4.304 Pi's working spinner is a known CPU sink (~12.5 re-renders/s, 33-40% of a core on a large session, observed as the session appearing STUCK) plus the mandatory declared extension set: the same CPU-consumption axis as 225 (quota throttling) / 291 (capacity placement) / 301 (cost tier) in this group. Landing 304 without this entry reproduced the identical `FATAL: anchor '11.4.304' matches no group rule` (exit 6) that 301 caused, leaving constitution_index.yaml stale — measured on merge, not guessed.
     # NOTE (fix round 1): the ORIGINAL (176, 192) single contiguous tuple
     # here silently swallowed several tails that genuinely belong to OTHER
     # groups (177 governance-and-constitution-meta, 179-181/188 git-and-
@@ -375,35 +523,101 @@ ID_RANGE_GROUPS = [
     # export-gate) belongs in documentation-and-export, §11.4.189
     # (most-reopened-cases live-testing scrutiny) belongs in testing-and-tdd
     # — see this fix round's report.
-    ("multi-track-and-parallelism", [(103, 103), (167, 167), (176, 176), (178, 178),
-                                      (182, 183), (187, 187), (191, 192),
-                                      (230, 233)]),
+    (
+        "multi-track-and-parallelism",
+        [
+            (103, 103),
+            (167, 167),
+            (176, 176),
+            (178, 178),
+            (182, 183),
+            (187, 187),
+            (191, 192),
+            (230, 233),
+        ],
+    ),
     ("translation-and-localization", [(237, 237), (255, 256)]),
     ("design-system-and-ui", [(162, 162), (170, 170), (190, 190), (216, 223)]),
-    ("governance-and-constitution-meta", [(11, 11), (17, 17), (26, 26), (28, 29),
-                                           (31, 31), (32, 32), (35, 35), (74, 74),
-                                           (75, 75), (76, 80), (100, 100),  # 100 added — T006/T007 283-corpus widening (see report)
-                                           (109, 109), (140, 141),
-                                           (156, 157),  # 156 added, was (157,157) # WIDENED
-                                           (161, 161), (164, 164), (166, 166),
-                                           (173, 173),  # 173 added — T006/T007 283-corpus widening (see report)
-                                           (177, 177),  # 177 added — fix round 1, was wrongly reachable via multi-track's over-broad (176,192) (see report)
-                                           (184, 184), (196, 198), (227, 227), (301, 301),
-                                           (228, 228), (272, 275),
-                                           (282, 284)]),  # 282-284 added 2026-10-23 — Jev decision-layer: utilization, token-reduction proof, pre-ladder stage
-    ("project-lifecycle-and-release", [(8, 9), (20, 20), (40, 40), (42, 42),
-                                        (46, 47), (52, 52), (66, 66), (70, 70),
-                                        (72, 72), (82, 82), (87, 87), (89, 89),
-                                        (94, 94), (97, 97), (101, 102), (122, 122),
-                                        (126, 127),  # 127 added, was (126,126) # WIDENED
-                                        (129, 133), (150, 152), (172, 172),  # 172 added — T006/T007 283-corpus widening (see report)
-                                        (185, 185), (200, 200),
-                                        (207, 207), (208, 208), (210, 211), (213, 213),
-                                        (229, 229), (235, 236), (260, 261), (264, 267),
-                                        (279, 281), (285, 286),  # 279-281, 285-286 added 2026-10-23 — Jev decision-layer: detection, wiring, bootstrap, auto-tuning, dependency submodules
-                                        (293, 293),  # 293 added 2026-11-03 — §11.4.293 scope discipline + image no-worse proof; sibling of 40/235/236
-                                        (298, 298),
-                                        (300, 300)]),  # 300 added 2026-11-24 — §11.4.300 workable-items issue mirror (default-OFF, DB truth, visibility by owning repo); sibling of 93/106/296. 298 note: 298 added 2026-11-07 — §11.4.298 release gate per product (live run on connected hardware, closed gate state); sibling of 40/236/293
+    (
+        "governance-and-constitution-meta",
+        [
+            (11, 11),
+            (17, 17),
+            (26, 26),
+            (28, 29),
+            (31, 31),
+            (32, 32),
+            (35, 35),
+            (74, 74),
+            (75, 75),
+            (76, 80),
+            (100, 100),  # 100 added — T006/T007 283-corpus widening (see report)
+            (109, 109),
+            (140, 141),
+            (156, 157),  # 156 added, was (157,157) # WIDENED
+            (161, 161),
+            (164, 164),
+            (166, 166),
+            (173, 173),  # 173 added — T006/T007 283-corpus widening (see report)
+            (
+                177,
+                177,
+            ),  # 177 added — fix round 1, was wrongly reachable via multi-track's over-broad (176,192) (see report)
+            (184, 184),
+            (196, 198),
+            (227, 227),
+            (301, 301),
+            (228, 228),
+            (272, 275),
+            (282, 284),
+        ],
+    ),  # 282-284 added 2026-10-23 — Jev decision-layer: utilization, token-reduction proof, pre-ladder stage
+    (
+        "project-lifecycle-and-release",
+        [
+            (8, 9),
+            (20, 20),
+            (40, 40),
+            (42, 42),
+            (46, 47),
+            (52, 52),
+            (66, 66),
+            (70, 70),
+            (72, 72),
+            (82, 82),
+            (87, 87),
+            (89, 89),
+            (94, 94),
+            (97, 97),
+            (101, 102),
+            (122, 122),
+            (126, 127),  # 127 added, was (126,126) # WIDENED
+            (129, 133),
+            (150, 152),
+            (172, 172),  # 172 added — T006/T007 283-corpus widening (see report)
+            (185, 185),
+            (200, 200),
+            (207, 207),
+            (208, 208),
+            (210, 211),
+            (213, 213),
+            (229, 229),
+            (235, 236),
+            (260, 261),
+            (264, 267),
+            (279, 281),
+            (
+                285,
+                286,
+            ),  # 279-281, 285-286 added 2026-10-23 — Jev decision-layer: detection, wiring, bootstrap, auto-tuning, dependency submodules
+            (
+                293,
+                293,
+            ),  # 293 added 2026-11-03 — §11.4.293 scope discipline + image no-worse proof; sibling of 40/235/236
+            (298, 298),
+            (300, 300),
+        ],
+    ),  # 300 added 2026-11-24 — §11.4.300 workable-items issue mirror (default-OFF, DB truth, visibility by owning repo); sibling of 93/106/296. 298 note: 298 added 2026-11-07 — §11.4.298 release gate per product (live run on connected hardware, closed gate state); sibling of 40/236/293
 ]
 
 EXPLICIT_ID_GROUPS = {
@@ -485,10 +699,14 @@ import re as _re  # noqa: E402, RUF100
 # remaining text — which correctly resolves to "mixed" for both real
 # mixed-classified anchors, since "mixed" appears before "universal"/
 # "project-specific" in their explanatory sentences.
-_CLASSIFICATION_LINE_RE = _re.compile(r'^\*{0,2}Classification:\*{0,2}(.*)$', _re.IGNORECASE | _re.MULTILINE)
-_CLASSIFICATION_VALUE_RE = _re.compile(r'\b(universal|project-specific|mixed)\b', _re.IGNORECASE)
-_PROPAGATION_GATE_RE = _re.compile(r'propagation gate `([A-Z0-9\-]+)`', _re.IGNORECASE)
-_CROSS_REF_RE = _re.compile(r'§(\d+(?:\.\d+)+)')
+_CLASSIFICATION_LINE_RE = _re.compile(
+    r"^\*{0,2}Classification:\*{0,2}(.*)$", _re.IGNORECASE | _re.MULTILINE
+)
+_CLASSIFICATION_VALUE_RE = _re.compile(
+    r"\b(universal|project-specific|mixed)\b", _re.IGNORECASE
+)
+_PROPAGATION_GATE_RE = _re.compile(r"propagation gate `([A-Z0-9\-]+)`", _re.IGNORECASE)
+_CROSS_REF_RE = _re.compile(r"§(\d+(?:\.\d+)+)")
 
 
 def derive_metadata(body: str) -> dict:

@@ -126,9 +126,10 @@ Side-effects: writes --out via fc_common.py's atomic emit path (C-002). Read-onl
 (C-006) -- issues only `git log`/`git rev-parse` against caller-supplied repo roots, never a
 mutating git command. Python stdlib only.
 """
+
 import os as _ge_os  # git-env-hermetic: clear the caller's repository-locating git variables first (list = CL_GIT_SCRUB_VARS of scripts/lib/constitution_layout.sh; checked by scripts/validation/git_env_class_census.py)
 
-for _ge_v in "GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_NAMESPACE GIT_SHALLOW_FILE GIT_GRAFT_FILE GIT_REPLACE_REF_BASE GIT_NO_REPLACE_OBJECTS GIT_QUARANTINE_PATH GIT_INTERNAL_SUPER_PREFIX".split():    # noqa: SIM905 (canonical git-env hermetic scrub line; git_env_class_census.py matches this exact .split() form)
+for _ge_v in "GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_NAMESPACE GIT_SHALLOW_FILE GIT_GRAFT_FILE GIT_REPLACE_REF_BASE GIT_NO_REPLACE_OBJECTS GIT_QUARANTINE_PATH GIT_INTERNAL_SUPER_PREFIX".split():  # noqa: SIM905 (canonical git-env hermetic scrub line; git_env_class_census.py matches this exact .split() form)
     _ge_os.environ.pop(_ge_v, None)
 import argparse
 import datetime
@@ -157,8 +158,13 @@ def _run_git(repo_root, args, timeout_s=GIT_TIMEOUT_S):
     exits 0 with empty output; `git rev-parse --is-inside-work-tree` against a non-repo exits
     nonzero cleanly -- neither of those is a subprocess-level fault)."""
     try:
-        return subprocess.run(["git", "-C", repo_root] + args, capture_output=True, text=True,
-                               timeout=timeout_s, check=False)
+        return subprocess.run(
+            ["git", "-C", repo_root] + args,
+            capture_output=True,
+            text=True,
+            timeout=timeout_s,
+            check=False,
+        )
     except (OSError, subprocess.TimeoutExpired, UnicodeDecodeError, ValueError):
         return None
 
@@ -167,7 +173,11 @@ def _validate_repo_root(repo_root):
     if not os.path.isdir(repo_root):
         return False
     result = _run_git(repo_root, ["rev-parse", "--is-inside-work-tree"], timeout_s=15)
-    return result is not None and result.returncode == 0 and result.stdout.strip() == "true"
+    return (
+        result is not None
+        and result.returncode == 0
+        and result.stdout.strip() == "true"
+    )
 
 
 def _commit_dates(repo_root, path, as_of):
@@ -177,11 +187,16 @@ def _commit_dates(repo_root, path, as_of):
     empty -- an HONEST zero, the caller decides what that means); kind "blind" -> payload = a
     diagnostic string (the git invocation itself could not be trusted -- never conflated with a
     genuine, honest empty result)."""
-    result = _run_git(repo_root, ["log", "--follow", "--date=short", "--format=%cd", "--", path])
+    result = _run_git(
+        repo_root, ["log", "--follow", "--date=short", "--format=%cd", "--", path]
+    )
     if result is None:
         return "blind", f"git log invocation failed for {path}"
     if result.returncode != 0:
-        return "blind", f"git log exited {int(result.returncode)} for {path}: {result.stderr.strip()}"
+        return (
+            "blind",
+            f"git log exited {int(result.returncode)} for {path}: {result.stderr.strip()}",
+        )
     all_dates = [ln for ln in result.stdout.splitlines() if ln]
     return "ok", sorted(d for d in all_dates if d <= as_of)
 
@@ -195,32 +210,65 @@ def _self_check():
     (C-001 exit 3)."""
     try:
         with tempfile.TemporaryDirectory(prefix="churn_rank_selfcheck_") as tmp:
-            r = subprocess.run(["git", "init", "-q", "."], cwd=tmp, capture_output=True, text=True, check=False)
+            r = subprocess.run(
+                ["git", "init", "-q", "."],
+                cwd=tmp,
+                capture_output=True,
+                text=True,
+                check=False,
+            )
             if r.returncode != 0:
                 return f"self-check: git init failed: {r.stderr.strip()}"
-            for key, val in (("user.name", "Churn Rank Selfcheck"),
-                              ("user.email", "selfcheck@churn_rank.invalid"),
-                              ("commit.gpgsign", "false")):
-                subprocess.run(["git", "config", key, val], cwd=tmp, capture_output=True, text=True, check=False)
+            for key, val in (
+                ("user.name", "Churn Rank Selfcheck"),
+                ("user.email", "selfcheck@churn_rank.invalid"),
+                ("commit.gpgsign", "false"),
+            ):
+                subprocess.run(
+                    ["git", "config", key, val],
+                    cwd=tmp,
+                    capture_output=True,
+                    text=True,
+                    check=False,
+                )
             present_name = "present_needle.txt"
             with open(os.path.join(tmp, present_name), "w", encoding="utf-8") as fh:
                 fh.write("needle\n")
-            subprocess.run(["git", "add", present_name], cwd=tmp, capture_output=True, text=True, check=False)
-            env = dict(os.environ, GIT_AUTHOR_DATE="2020-01-01 12:00:00 +0000",
-                       GIT_COMMITTER_DATE="2020-01-01 12:00:00 +0000")
-            r = subprocess.run(["git", "commit", "-q", "-m", "self-check: present needle"], cwd=tmp,
-                                env=env, capture_output=True, text=True, check=False)
+            subprocess.run(
+                ["git", "add", present_name],
+                cwd=tmp,
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            env = dict(
+                os.environ,
+                GIT_AUTHOR_DATE="2020-01-01 12:00:00 +0000",
+                GIT_COMMITTER_DATE="2020-01-01 12:00:00 +0000",
+            )
+            r = subprocess.run(
+                ["git", "commit", "-q", "-m", "self-check: present needle"],
+                cwd=tmp,
+                env=env,
+                capture_output=True,
+                text=True,
+                check=False,
+            )
             if r.returncode != 0:
                 return f"self-check: git commit failed: {r.stderr.strip()}"
             kind, dates = _commit_dates(tmp, present_name, "2099-12-31")
             if kind != "ok" or len(dates) != 1:
-                return (f"self-check FAILED: known-present needle {present_name!r} expected exactly 1 commit, "
-                         f"got kind={kind} dates={dates}")
+                return (
+                    f"self-check FAILED: known-present needle {present_name!r} expected exactly 1 commit, "
+                    f"got kind={kind} dates={dates}"
+                )
             fabricated_name = "ABSENT_FABRICATED_needle_9f2c1a.txt"
             kind2, dates2 = _commit_dates(tmp, fabricated_name, "2099-12-31")
             if kind2 != "ok" or dates2:
-                return (f"self-check FAILED: fabricated decoy {fabricated_name!r} resolved to kind={kind2} dates={dates2} "
-                         "(must be kind=ok, empty)")
+                return (
+                    f"self-check FAILED: fabricated decoy {fabricated_name!r} resolved to kind={kind2} dates={dates2} "
+                    "(must be kind=ok, empty)"
+                )
     except OSError as exc:
         return f"self-check: git unavailable or unusable on this host: {exc}"
     return None
@@ -241,18 +289,31 @@ def _validate_components(doc):
     seen_ids = set()
     for i, c in enumerate(doc["components"]):
         if not isinstance(c, dict) or not isinstance(c.get("id"), str) or not c["id"]:
-            return None, f"components[{int(i)}] must be an object with a non-empty string 'id'"
+            return (
+                None,
+                f"components[{int(i)}] must be an object with a non-empty string 'id'",
+            )
         if c["id"] in seen_ids:
             return None, "duplicate component id {!r}".format(c["id"])
         seen_ids.add(c["id"])
         paths = c.get("paths")
         if not isinstance(paths, list) or not paths:
-            return None, "component {!r} must have a non-empty 'paths' array".format(c["id"])
+            return None, "component {!r} must have a non-empty 'paths' array".format(
+                c["id"]
+            )
         clean_paths = []
         for j, p in enumerate(paths):
-            if (not isinstance(p, dict) or not isinstance(p.get("repo"), str) or not p["repo"]
-                    or not isinstance(p.get("path"), str) or not p["path"]):
-                return None, f'''component {c["id"]!r} paths[{int(j)}] must be {{'repo': str, 'path': str}}'''
+            if (
+                not isinstance(p, dict)
+                or not isinstance(p.get("repo"), str)
+                or not p["repo"]
+                or not isinstance(p.get("path"), str)
+                or not p["path"]
+            ):
+                return (
+                    None,
+                    f"""component {c["id"]!r} paths[{int(j)}] must be {{'repo': str, 'path': str}}""",
+                )
             clean_paths.append({"repo": p["repo"], "path": p["path"]})
         comps.append({"id": c["id"], "paths": clean_paths})
     return comps, None
@@ -277,29 +338,50 @@ def compute_body(comps, repo_roots, as_of):
             root = repo_roots[alias]
             kind, payload = _commit_dates(root, path, as_of)
             if kind == "blind":
-                return None, 4, ("component {!r} path {!r} (repo {!r}): {}".format(comp["id"], path, alias, payload))
+                return (
+                    None,
+                    4,
+                    (
+                        "component {!r} path {!r} (repo {!r}): {}".format(
+                            comp["id"], path, alias, payload
+                        )
+                    ),
+                )
             dates = payload
             if not dates:
                 missing = f"path_not_found_in_repo:{alias}:{path}"
-                per_path.append({"repo": alias, "path": path, "missing_instrument": missing})
+                per_path.append(
+                    {"repo": alias, "path": path, "missing_instrument": missing}
+                )
                 any_missing = True
             else:
                 commits = len(dates)
                 oldest = dates[0]
-                per_path.append({"repo": alias, "path": path, "commits": commits,
-                                  "first_commit_date": oldest})
+                per_path.append(
+                    {
+                        "repo": alias,
+                        "path": path,
+                        "commits": commits,
+                        "first_commit_date": oldest,
+                    }
+                )
                 resolvable.append({"commits": commits, "first_commit_date": oldest})
         entry = {"component_id": comp["id"], "paths": per_path}
         if resolvable:
             entry["churn_commits"] = sum(m["commits"] for m in resolvable)
             oldest_overall = min(m["first_commit_date"] for m in resolvable)
-            entry["age_days"] = (datetime.date.fromisoformat(as_of)
-                                  - datetime.date.fromisoformat(oldest_overall)).days
+            entry["age_days"] = (
+                datetime.date.fromisoformat(as_of)
+                - datetime.date.fromisoformat(oldest_overall)
+            ).days
         else:
             entry["churn_commits"] = "UNMEASURED"
             entry["age_days"] = "UNMEASURED"
             entry["missing_instrument"] = "; ".join(
-                pp["missing_instrument"] for pp in per_path if "missing_instrument" in pp)
+                pp["missing_instrument"]
+                for pp in per_path
+                if "missing_instrument" in pp
+            )
         out_components.append(entry)
 
     n = len(out_components)
@@ -315,7 +397,9 @@ def compute_body(comps, repo_roots, as_of):
     ordered = measured + unmeasured
     for i, c in enumerate(ordered, start=1):
         c["rank"] = i
-        c["in_top_decile"] = bool(isinstance(c["churn_commits"], int) and i <= top_decile_count)
+        c["in_top_decile"] = bool(
+            isinstance(c["churn_commits"], int) and i <= top_decile_count
+        )
 
     body = {"as_of": as_of, "n_components": n, "components": ordered}
     return body, (1 if any_missing else 0), None
@@ -345,12 +429,17 @@ def _main_impl(argv):
         return 2 if se.code else 0
 
     if not _AS_OF_RE.fullmatch(a.as_of):
-        print(f"churn_rank: --as-of must be YYYY-MM-DD, got {a.as_of!r}", file=sys.stderr)
+        print(
+            f"churn_rank: --as-of must be YYYY-MM-DD, got {a.as_of!r}", file=sys.stderr
+        )
         return 2
     try:
         datetime.date.fromisoformat(a.as_of)
     except ValueError:
-        print(f"churn_rank: --as-of is not a real calendar date: {a.as_of!r}", file=sys.stderr)
+        print(
+            f"churn_rank: --as-of is not a real calendar date: {a.as_of!r}",
+            file=sys.stderr,
+        )
         return 2
 
     comps_doc, err = _load_json(a.components_file, "--components-file")
@@ -372,9 +461,12 @@ def _main_impl(argv):
         # to rank, and silently continuing with None would crash further down.
         return 2
     if not isinstance(roots_doc, dict) or not all(
-            isinstance(k, str) and isinstance(v, str) for k, v in roots_doc.items()):
-        print("churn_rank: --repo-roots must be a JSON object mapping string alias -> string path",
-              file=sys.stderr)
+        isinstance(k, str) and isinstance(v, str) for k, v in roots_doc.items()
+    ):
+        print(
+            "churn_rank: --repo-roots must be a JSON object mapping string alias -> string path",
+            file=sys.stderr,
+        )
         return 2
 
     # `_validate_components` already guarantees every comp has a non-empty list at
@@ -396,14 +488,25 @@ def _main_impl(argv):
     used_aliases = sorted(_alias_set)
     missing_aliases = [alias for alias in used_aliases if alias not in roots_doc]
     if missing_aliases:
-        print("churn_rank: --repo-roots is missing alias(es) referenced by --components-file: {}".format(", ".join(missing_aliases)), file=sys.stderr)
+        print(
+            "churn_rank: --repo-roots is missing alias(es) referenced by --components-file: {}".format(
+                ", ".join(missing_aliases)
+            ),
+            file=sys.stderr,
+        )
         return 2
 
     repo_roots = {alias: roots_doc[alias] for alias in used_aliases}
-    unreadable = [alias for alias, root in repo_roots.items() if not _validate_repo_root(root)]
+    unreadable = [
+        alias for alias, root in repo_roots.items() if not _validate_repo_root(root)
+    ]
     if unreadable:
-        print("churn_rank: BLIND -- repo root(s) not a readable git working tree: {}".format(", ".join(f"{alias}={repo_roots[alias]}" for alias in unreadable)),
-              file=sys.stderr)
+        print(
+            "churn_rank: BLIND -- repo root(s) not a readable git working tree: {}".format(
+                ", ".join(f"{alias}={repo_roots[alias]}" for alias in unreadable)
+            ),
+            file=sys.stderr,
+        )
         return 4
 
     self_check_err = _self_check()
@@ -414,23 +517,37 @@ def _main_impl(argv):
     run_meta = {
         "tool": "churn_rank.py",
         "as_of": a.as_of,
-        "repo_roots": {alias: os.path.abspath(root) for alias, root in repo_roots.items()},
+        "repo_roots": {
+            alias: os.path.abspath(root) for alias, root in repo_roots.items()
+        },
     }
 
     if a.determinism_check:
         body1, code1, diag1 = compute_body(comps, repo_roots, a.as_of)
         body2, code2, diag2 = compute_body(comps, repo_roots, a.as_of)
         if code1 == 4 or code2 == 4:
-            print(f"churn_rank: BLIND during determinism-check: {(diag1 or diag2)}", file=sys.stderr)
+            print(
+                f"churn_rank: BLIND during determinism-check: {(diag1 or diag2)}",
+                file=sys.stderr,
+            )
             return 4
         canon1 = fc_common.canon(body1).encode("utf-8")
         canon2 = fc_common.canon(body2).encode("utf-8")
         if canon1 != canon2 or code1 != code2:
-            print("churn_rank: nondeterministic across two in-process runs", file=sys.stderr)
-            diff = list(difflib.unified_diff(
-                canon1.decode("utf-8", "replace").splitlines(),
-                canon2.decode("utf-8", "replace").splitlines(),
-                "run1", "run2", lineterm="", n=1))
+            print(
+                "churn_rank: nondeterministic across two in-process runs",
+                file=sys.stderr,
+            )
+            diff = list(
+                difflib.unified_diff(
+                    canon1.decode("utf-8", "replace").splitlines(),
+                    canon2.decode("utf-8", "replace").splitlines(),
+                    "run1",
+                    "run2",
+                    lineterm="",
+                    n=1,
+                )
+            )
             for line in diff[:40]:
                 print(line, file=sys.stderr)
             return 1
@@ -452,7 +569,10 @@ def main(argv):
     try:
         return _main_impl(argv)
     except (OSError, UnicodeDecodeError, ValueError, RuntimeError) as exc:
-        print(f"churn_rank: BLIND -- internal error: {type(exc).__name__}: {exc}", file=sys.stderr)
+        print(
+            f"churn_rank: BLIND -- internal error: {type(exc).__name__}: {exc}",
+            file=sys.stderr,
+        )
         return 4
 
 
