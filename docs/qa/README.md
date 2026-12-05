@@ -857,3 +857,4 @@ against the same rule.)
 ## Related indexes
 
 - [Reports (generated analysis, not evidence packs)](../reports/README.md)
+| [release-readiness-v74.0](release-readiness-v74.0.md) | The v74.0 release readiness checklist: every precondition, in order, with the exact command that checks it — open PRs merged, full-suite retest green on a quiescent tree, badges matching, lint ratchet passing, all upstreams at one sha. |

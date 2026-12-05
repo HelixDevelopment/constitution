@@ -62,7 +62,17 @@ post-update hook uses to stop reporting a failed wiring as success.
 | Guide | What it does |
 |---|---|
 | [catalog_engine_parse_gate](catalog_engine_parse_gate.md) | Turns a project's pre-build verification script into one test-catalog record per `CM-*` gate, and exposes the same recognition to other tools so that no two consumers can disagree about which gates exist. |
+| [cm_covenant_114_302_propagation](cm_covenant_114_302_propagation.md) | The §11.4.302 propagation gate — every owned carrier must carry exactly one byte-identical §11.4.302 (spotted-issue mandate) block. |
+| [cm_covenant_114_302_propagation_mutation_test](cm_covenant_114_302_propagation_mutation_test.md) | The paired §1.1 mutation test for `CM-COVENANT-114-302-PROPAGATION`. |
+| [cm_covenant_114_304_propagation](cm_covenant_114_304_propagation.md) | The §11.4.304 propagation gate — every owned carrier must carry exactly one byte-identical §11.4.304 (Pi spinner + required extension surface) block. |
+| [cm_covenant_114_304_propagation_mutation_test](cm_covenant_114_304_propagation_mutation_test.md) | The paired §1.1 mutation test for `CM-COVENANT-114-304-PROPAGATION`. |
 | [cm_covenant_12_9_propagation](cm_covenant_12_9_propagation.md) | Enforces that the DISK axis of §12 travels whole into the governance carriers (`CM-COVENANT-12-9-PROPAGATION`). |
+| [cm_pi_required_extensions_present](cm_pi_required_extensions_present.md) | The §11.4.304 gate: every Pi extension this project declares must be genuinely installed, verified by re-reading BOTH settings.json and `pi list` rather than trusting an installer's exit status. |
+| [cm_readme_badges_match_computed](cm_readme_badges_match_computed.md) | The §11.4.259 gate: the README badge row must equal what `compute_badges.sh` computes, so a stale or hand-edited badge — including a false `readiness: ready` — cannot pass silently. |
+| [cm_readme_badges_match_computed_mutation_test](cm_readme_badges_match_computed_mutation_test.md) | The paired §1.1 mutation test for `CM-README-BADGES-MATCH-COMPUTED`. |
+| [cm_release_badge_settle](cm_release_badge_settle.md) | Guards the release ordering bug where the badge row was written BEFORE the release commit: `compute_badges.sh` judges twins by git commit time, so pre-commit `--check` passed and post-commit failed, and the tagger refused on exactly that check. |
+| [cm_release_badge_settle_mutation_test](cm_release_badge_settle_mutation_test.md) | The paired §1.1 mutation test for `CM-RELEASE-BADGE-SETTLE`, including an ordering discriminator. |
+| [install_pi_required_packages](install_pi_required_packages.md) | Installs the declared Pi extension set idempotently: detects what is missing, installs, then re-reads settings.json and `pi list` to verify. A failed fetch is SKIP-with-reason, never fatal; no `pi` binary is `unsupported`, never PASS. |
 | [make_fixture_tracker](make_fixture_tracker.md) | Builds a real workable-items SQLite tracker inside a throw-away consumer-shaped fixture project, for fastcycle tests that read `<ROOT>/docs/workable_items.db`. |
 | [cm_doc_reachability](cm_doc_reachability.md) | The §11.4.212 reachability gate: every in-scope document must be reachable from `README.md`, and a blind instrument reports BLIND, never `orphans=0`. |
 | [cm_doc_reachability_mutation_test](cm_doc_reachability_mutation_test.md) | The paired §1.1 mutation test for the reachability gate: plants an orphan, empties the corpus, deletes the start document, and mutates the gate itself. |
