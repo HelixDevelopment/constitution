@@ -51,7 +51,9 @@
 #              constitution §11.4.80(4) / §11.4.201 / §11.4.232 / §11.4.263 / §11.4.273 / §9.2
 # ============================================================================
 import os as _ge_os  # git-env-hermetic: clear the caller's repository-locating git variables first (list = CL_GIT_SCRUB_VARS of scripts/lib/constitution_layout.sh; checked by scripts/validation/git_env_class_census.py)
-for _ge_v in "GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_NAMESPACE GIT_SHALLOW_FILE GIT_GRAFT_FILE GIT_REPLACE_REF_BASE GIT_NO_REPLACE_OBJECTS GIT_QUARANTINE_PATH GIT_INTERNAL_SUPER_PREFIX".split(): _ge_os.environ.pop(_ge_v, None)
+
+for _ge_v in ["GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_PREFIX", "GIT_COMMON_DIR", "GIT_OBJECT_DIRECTORY", "GIT_ALTERNATE_OBJECT_DIRECTORIES", "GIT_NAMESPACE", "GIT_SHALLOW_FILE", "GIT_GRAFT_FILE", "GIT_REPLACE_REF_BASE", "GIT_NO_REPLACE_OBJECTS", "GIT_QUARANTINE_PATH", "GIT_INTERNAL_SUPER_PREFIX"]:
+    _ge_os.environ.pop(_ge_v, None)
 import argparse
 import fcntl
 import json
@@ -618,7 +620,7 @@ def check_index(project):
         pass
     cur = installed_schema(src) if src else None
     notes = ["index_state={}".format(meta.get("index_state")), "synthesis_pending={}".format(meta.get("synthesis_pending")),
-             f"db schema v{sv}", "installed schema %s" % ("v%d" % cur if cur else "unknown")]
+             f"db schema v{sv}", f"installed schema v{cur}" if cur else "installed schema unknown"]
     if cur and sv and sv > cur:
         say("H9", "FAIL", "; ".join(notes) + " — the index is NEWER than the installed software (it cannot open it)")
     elif cur and sv and sv < cur:

@@ -76,15 +76,15 @@ def load_scope(path):
     try:
         import yaml
     except ImportError as e:  # pragma: no cover
-        raise ScopeError(f"PyYAML not importable: {e}")
+        raise ScopeError(f"PyYAML not importable: {e}") from e
     try:
         raw = open(path, "rb").read()
     except OSError as e:
-        raise ScopeError(f"cannot read scope file {path}: {e}")
+        raise ScopeError(f"cannot read scope file {path}: {e}") from e
     try:
         data = yaml.safe_load(raw.decode("utf-8"))
     except Exception as e:  # yaml.YAMLError and decode errors
-        raise ScopeError(f"unparsable scope file {path}: {str(e).splitlines()[0] if str(e) else e}")
+        raise ScopeError(f"unparsable scope file {path}: {str(e).splitlines()[0] if str(e) else e}") from e
     if not isinstance(data, dict):
         raise ScopeError(f"scope file {path} is not a mapping")
     for k in REQUIRED_KEYS:
@@ -147,7 +147,7 @@ def read_gitmodules(path):
         proc = subprocess.run(["git", "config", "-f", path, "--null", "--get-regexp", r"^submodule\..*\.(path|url)$"],
                               capture_output=True, check=False)
     except OSError as e:
-        raise ScopeError(f"git not runnable: {e}")
+        raise ScopeError(f"git not runnable: {e}") from e
     if proc.returncode not in (0, 1):          # 1 = no match (empty file); anything else = unparsable
         raise ScopeError("unparsable {}: {}".format(path, proc.stderr.decode("utf-8", "replace").strip()[:300]))
     out = proc.stdout.decode("utf-8", "replace")
@@ -184,7 +184,7 @@ def derive_submodules(root, scope):
         try:
             files.append((gm_rel, open(gm, "rb").read()))
         except OSError as e:
-            raise ScopeError(f"cannot read {gm_rel}: {e}")
+            raise ScopeError(f"cannot read {gm_rel}: {e}") from e
         for _name, p, url in read_gitmodules(gm):
             rel = (prefix + "/" if prefix else "") + p
             cls = overrides.get(rel)
@@ -369,7 +369,10 @@ def gitignore_state(text, block):
         return False, "block_duplicated"
     if found[0].rstrip("\n") != block.rstrip("\n"):
         return False, "block_differs"
-    tail = (text or "")[BLOCK_RX.search(text).end():]
+    _bm = BLOCK_RX.search(text)
+    if _bm is None:
+        return False, "block_missing"
+    tail = (text or "")[_bm.end():]
     if tail.strip():
         return False, "block_not_last"
     return True, "ok"

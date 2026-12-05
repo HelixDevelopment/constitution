@@ -40,7 +40,10 @@ def derive_keep_set(schema):
 def parse_lists(dbjs):
     lists, seen = {}, {}
     for m in LIST_RE.finditer(dbjs):
-        nm = re.search(r"BULK_[A-Z_]+_NAMES", m.group(1)).group(0)
+        _nm = re.search(r"BULK_[A-Z_]+_NAMES", m.group(1))
+        if _nm is None:
+            raise Refuse(f"BULK list declaration has no recognisable name: {m.group(1)[:80]!r}")
+        nm = _nm.group(0)
         seen[nm] = seen.get(nm, 0) + 1
         lists[nm] = re.findall(r"'(idx_[A-Za-z0-9_]+)'", m.group(2))
     # Every list anchor must occur EXACTLY once (fail-closed): a commented-out copy or a
@@ -89,6 +92,8 @@ def patch_text(dbjs, keep, lists):
         for lname in holders:
             pat = re.compile(rf"(static\s+{lname}\s*=\s*\[)(.*?)(\];)", re.DOTALL)
             m = pat.search(out)
+            if m is None:
+                raise Refuse(f"{lname} bulk-list declaration not found; refusing rather than writing a partial patch")
             body = m.group(2)
             occ = len(re.findall(rf"'{name}'\s*,?", body))
             if occ != 1:
