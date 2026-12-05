@@ -73,7 +73,8 @@ closure/escape_classify.py tools' own `import yaml` convention for
 pattern (no __init__.py anywhere under constitution/scripts/fastcycle/).
 """
 import os as _ge_os  # git-env-hermetic: clear the caller's repository-locating git variables first (list = CL_GIT_SCRUB_VARS of scripts/lib/constitution_layout.sh; checked by scripts/validation/git_env_class_census.py)
-for _ge_v in "GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_NAMESPACE GIT_SHALLOW_FILE GIT_GRAFT_FILE GIT_REPLACE_REF_BASE GIT_NO_REPLACE_OBJECTS GIT_QUARANTINE_PATH GIT_INTERNAL_SUPER_PREFIX".split(): _ge_os.environ.pop(_ge_v, None)
+
+for _ge_v in "GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_NAMESPACE GIT_SHALLOW_FILE GIT_GRAFT_FILE GIT_REPLACE_REF_BASE GIT_NO_REPLACE_OBJECTS GIT_QUARANTINE_PATH GIT_INTERNAL_SUPER_PREFIX".split(): _ge_os.environ.pop(_ge_v, None)  # noqa: SIM905 (canonical git-env hermetic scrub line; git_env_class_census.py matches this exact .split() form)
 import argparse
 import errno
 import hashlib
@@ -90,7 +91,7 @@ import time
 _LIB_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "lib")
 if _LIB_DIR not in sys.path:
     sys.path.insert(0, _LIB_DIR)
-import fc_common  # noqa: E402  (path-inserted import, see above)
+import fc_common  #  (path-inserted import, see above)
 
 canon = fc_common.canon
 body_hash_of = fc_common.body_hash_of
@@ -135,7 +136,6 @@ class UnsafeDeleteError(Exception):
     no-op'ing, so a violation of the "only ever delete a path this run
     itself just created" invariant is never hidden.
     """
-    pass
 
 
 # B2 fix: a config-supplied scratch-dir value that is empty/unset/"." (or a
@@ -341,7 +341,7 @@ def _read_json_file(path):
 # ---------------------------------------------------------------------------
 def run_cmd(argv, timeout=60, env=None):
     try:
-        proc = subprocess.run(argv, capture_output=True, text=True, timeout=timeout, env=env)
+        proc = subprocess.run(argv, capture_output=True, text=True, timeout=timeout, env=env, check=False)
         return proc.returncode, proc.stdout, proc.stderr
     except (OSError, subprocess.TimeoutExpired) as exc:
         return None, None, str(exc)
@@ -350,7 +350,7 @@ def run_cmd(argv, timeout=60, env=None):
 def _sync():
     # See module docstring: real, measured btrfs delayed-allocation trap.
     try:
-        subprocess.run(["sync"], timeout=30, capture_output=True)
+        subprocess.run(["sync"], timeout=30, capture_output=True, check=False)
     except (OSError, subprocess.TimeoutExpired):
         pass
 
@@ -502,12 +502,12 @@ def validate_attribution_doc(doc):
         return False, "missing 'consumers' list"
     for i, row in enumerate(consumers):
         if not isinstance(row, dict) or not row.get("path"):
-            return False, "consumers[%d] missing 'path'" % i
+            return False, f"consumers[{int(i)}] missing 'path'"
         for field in ("apparent_bytes", "exclusive_bytes", "time_attributed_ms"):
             entry = row.get(field)
             ok, why = _valid_measurement(entry)
             if not ok:
-                return False, "consumers[%d].%s: %s" % (i, field, why)
+                return False, f"consumers[{int(i)}].{field}: {why}"
     return True, ""
 
 
@@ -586,7 +586,7 @@ def measure_absent_root(path, evidence_dir, idx, tag):
     probe = _probe_root_presence(path)
     rc, out, err = run_cmd(["stat", path], timeout=10)
     content = "cmd: {!r}\nrc: {!r}\nstdout:\n{}\nstderr:\n{}\n".format(["stat", path], rc, out or "", err or "")
-    out_path = _write_evidence(evidence_dir, "%s_absent_%d.log" % (tag, idx), content)
+    out_path = _write_evidence(evidence_dir, f"{tag}_absent_{int(idx)}.log", content)
     cmd = ["stat", path]
 
     if probe == "permission_denied":
@@ -623,7 +623,7 @@ def measure_apparent_bytes(path, evidence_dir, idx):
         n = int(out.split()[0])
     except (ValueError, IndexError):
         return unmeasured("du_apparent_size_unparseable")
-    out_path = _write_evidence(evidence_dir, "du_apparent_%d.log" % idx, out)
+    out_path = _write_evidence(evidence_dir, f"du_apparent_{int(idx)}.log", out)
     return measured(n, ["du", "--apparent-size", "-sb", path], out_path, sha256_file(out_path))
 
 
@@ -645,7 +645,7 @@ def measure_exclusive_bytes(path, evidence_dir, idx):
         u = unmeasured("btrfs_filesystem_du_unparseable")
         return u, dict(u)
     total, exclusive = parsed
-    out_path = _write_evidence(evidence_dir, "btrfs_du_%d.log" % idx, out)
+    out_path = _write_evidence(evidence_dir, f"btrfs_du_{int(idx)}.log", out)
     sha = sha256_file(out_path)
     cmd = ["btrfs", "filesystem", "du", "-s", "--raw", path]
     return measured(total, cmd, out_path, sha), measured(exclusive, cmd, out_path, sha)
@@ -770,7 +770,7 @@ def cmd_attribute(args):
         print(f"host_report: {exc}", file=sys.stderr)
         return EXIT_USAGE
 
-    run_id = "attribute_%d_%d" % (int(time.time()), os.getpid())
+    run_id = f"attribute_{int(time.time())}_{int(os.getpid())}"
     evidence_dir = os.path.join(_resolve(evidence_root), run_id)
     needle_parent = _resolve(needle_scratch_dir)
 
@@ -1175,7 +1175,7 @@ def probe_job_cap():
     script = os.path.join(REPO_ROOT, "scripts", "lib", "host_session_safety.sh")
     if not os.path.isfile(script):
         return {"enforced": None, "reason": "unmeasured", "note": "host_session_safety.sh_absent"}
-    shell_cmd = "set -e; . %s >/dev/null 2>&1; host_safe_aosp_jobs %d" % (shlex.quote(script), PROBE_N)
+    shell_cmd = f"set -e; . {shlex.quote(script)} >/dev/null 2>&1; host_safe_aosp_jobs {int(PROBE_N)}"
     rc, out, err = run_cmd(["bash", "-c", shell_cmd], timeout=30)
     if rc != 0 or out is None:
         return {"enforced": False, "reason": "probe_failed", "note": (err or "").strip()[:200],
@@ -1434,7 +1434,7 @@ def main(argv):
     }
     try:
         return table[args.cmd_name](args)
-    except Exception as exc:  # C-001: an internal error is never a finding (1)
+    except Exception as exc:  # noqa: BLE001 -- C-001: an internal error is never a finding (1)
         print(f"host_report: internal error: {type(exc).__name__}: {exc}", file=sys.stderr)
         return EXIT_BLIND
 

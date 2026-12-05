@@ -376,8 +376,8 @@ def _do_put(flags):
         return (
             f"REFUSE key={key} observed_inputs_integrity_mismatch={paths}",
             3,
-            f"refusing to store a verdict keyed on an unverified envelope: {detail} "
-            "(I1, DEC-23 key built from a caller claim never checked against reality)",
+            (f"refusing to store a verdict keyed on an unverified envelope: {detail} "
+            "(I1, DEC-23 key built from a caller claim never checked against reality)"),
         )
 
     # --evidence is a caller-supplied CLI argument, resolved relative to
@@ -413,7 +413,7 @@ def cmd_put(argv):
     line, code, err = _do_put(flags)
 
     if "determinism-check" in bools:
-        line2, code2, err2 = _do_put(flags)
+        line2, code2, _err2 = _do_put(flags)
         if line != line2 or code != code2:
             sys.stderr.write(
                 "mutation_reuse.py put: --determinism-check FAILED: "
@@ -465,9 +465,9 @@ def _do_get(flags):
         return (
             f"MISS key={key}",
             1,
-            f"refusing to trust this envelope, reporting MISS rather than risking "
+            (f"refusing to trust this envelope, reporting MISS rather than risking "
             f"a stale HIT: {detail} (I1, DEC-23 key built from a caller claim "
-            "never checked against reality)",
+            "never checked against reality)"),
         )
 
     cache_dir = flags["cache-dir"]
@@ -507,7 +507,7 @@ def cmd_get(argv):
     line, code, err = _do_get(flags)
 
     if "determinism-check" in bools:
-        line2, code2, err2 = _do_get(flags)
+        line2, code2, _err2 = _do_get(flags)
         if line != line2 or code != code2:
             sys.stderr.write(
                 "mutation_reuse.py get: --determinism-check FAILED: "
@@ -613,7 +613,7 @@ def cmd_check_duplicate(argv):
     line, code, err = _do_check_duplicate(flags)
 
     if "determinism-check" in bools:
-        line2, code2, err2 = _do_check_duplicate(flags)
+        line2, code2, _err2 = _do_check_duplicate(flags)
         if line != line2 or code != code2:
             sys.stderr.write(
                 "mutation_reuse.py check-duplicate: --determinism-check FAILED: "

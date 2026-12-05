@@ -48,16 +48,17 @@ degraded (partial enumeration -- the project set is real but incomplete,
 and MUST NOT be trusted as the full SC-010 denominator).
 """
 import os as _ge_os  # git-env-hermetic: clear the caller's repository-locating git variables first (list = CL_GIT_SCRUB_VARS of scripts/lib/constitution_layout.sh; checked by scripts/validation/git_env_class_census.py)
-for _ge_v in "GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_NAMESPACE GIT_SHALLOW_FILE GIT_GRAFT_FILE GIT_REPLACE_REF_BASE GIT_NO_REPLACE_OBJECTS GIT_QUARANTINE_PATH GIT_INTERNAL_SUPER_PREFIX".split(): _ge_os.environ.pop(_ge_v, None)
+
+for _ge_v in "GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_NAMESPACE GIT_SHALLOW_FILE GIT_GRAFT_FILE GIT_REPLACE_REF_BASE GIT_NO_REPLACE_OBJECTS GIT_QUARANTINE_PATH GIT_INTERNAL_SUPER_PREFIX".split(): _ge_os.environ.pop(_ge_v, None)  # noqa: SIM905 (canonical git-env hermetic scrub line; git_env_class_census.py matches this exact .split() form)
 import argparse
 import concurrent.futures
 import hashlib
 import json
-import urllib.parse
-import re
 import os
+import re
 import subprocess
 import sys
+import urllib.parse
 
 try:
     import yaml
@@ -75,7 +76,12 @@ INHERIT_RE = re.compile(
 
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from _layout import LAYOUT_RELS, local_gitlink, scrub_git_env, git_env  # noqa: E402  (the ONE layout list)
+from _layout import (  #  (the ONE layout list)
+    LAYOUT_RELS,
+    git_env,
+    local_gitlink,
+    scrub_git_env,
+)
 
 
 def canon(obj):
@@ -139,7 +145,7 @@ def gh_repo_list(org):
         proc = subprocess.run(
             ["gh", "api", f"orgs/{org}/repos", "--paginate", "--jq", ".[].name"],
             capture_output=True, text=True, timeout=120,
-        )
+         check=False)
     except (OSError, subprocess.TimeoutExpired):
         return None, "error"
     if proc.returncode != 0:
@@ -179,7 +185,7 @@ def _gh_probe_path(org, repo, rel):
         proc = subprocess.run(
             ["gh", "api", f"repos/{org}/{repo}/contents/{rel}"],
             capture_output=True, text=True, timeout=GH_TIMEOUT_S,
-        )
+         check=False)
     except (OSError, subprocess.TimeoutExpired):
         return None, "error"
     if proc.returncode != 0:
@@ -224,7 +230,7 @@ def source1_github(orgs):
                 repo = futs[fut]
                 try:
                     is_sub, pstatus = fut.result()
-                except Exception:
+                except Exception:  # noqa: BLE001 -- deliberate broad catch at a tool boundary that reports rather than raises
                     is_sub, pstatus = None, "error"
                 if pstatus != "ok":
                     degraded.append({"org": org, "repo": repo, "reason": f"probe-{pstatus}"})
@@ -251,7 +257,7 @@ def glab_json(args, timeout=GH_TIMEOUT_S):
     which is != "ok" and therefore already routes through every existing
     `if status != "ok": degraded.append(...)` call site unchanged."""
     try:
-        proc = subprocess.run(["glab"] + args, capture_output=True, text=True, timeout=timeout)
+        proc = subprocess.run(["glab"] + args, capture_output=True, text=True, timeout=timeout, check=False)
     except (OSError, subprocess.TimeoutExpired):
         return None, "error"
     if proc.returncode != 0:
@@ -285,7 +291,7 @@ def _glab_paginated_group_projects(org):
     all_projects = []
     page = 1
     while True:
-        body, status = glab_json(["api", "groups/%s/projects?per_page=%d&page=%d" % (org, GITLAB_PAGE_SIZE, page)])
+        body, status = glab_json(["api", f"groups/{org}/projects?per_page={int(GITLAB_PAGE_SIZE)}&page={int(page)}"])
         if status == "http_404":
             if page == 1:
                 return [], "http_404"  # genuinely-absent group -- normal negative
@@ -319,7 +325,7 @@ def _glab_tree_has_gitlink(pid, parent, leaf):
     """
     page = 1
     while True:
-        query = "per_page=%d&page=%d" % (GITLAB_PAGE_SIZE, page)
+        query = f"per_page={int(GITLAB_PAGE_SIZE)}&page={int(page)}"
         if parent:
             query = "path={}&{}".format(urllib.parse.quote(parent, safe=""), query)
         tree, status = glab_json(["api", f"projects/{pid}/repository/tree?{query}"])
@@ -453,7 +459,7 @@ def _local_project_id(path):
         proc = subprocess.run(
             ["git", "-C", path, "remote", "get-url", "origin"],
             capture_output=True, text=True, timeout=5, env=git_env(),
-        )
+         check=False)
     except (OSError, subprocess.TimeoutExpired):
         return None
     if proc.returncode != 0:
@@ -587,8 +593,7 @@ def main():
         # exits loudly so a caller never silently trusts an undercounted
         # project set as complete (T177 Round 1 B1).
         print(
-            "_enumerate_impl.py: %d probe(s) degraded (auth/rate-limit/network -- NOT a confirmed absence); "
-            "see --out's source_reachability block; the written project set is real but INCOMPLETE:" % len(degraded),
+            f"_enumerate_impl.py: {len(degraded)} probe(s) degraded (auth/rate-limit/network -- NOT a confirmed absence); see --out's source_reachability block; the written project set is real but INCOMPLETE:",
             file=sys.stderr,
         )
         for d in degraded:

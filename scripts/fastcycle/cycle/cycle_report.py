@@ -183,13 +183,13 @@ Stdlib only (Python >= 3.8, matching lib/fc_common.py's own convention);
 imports `canon`/`body_hash_of` from the sibling lib/fc_common.py (C-002).
 """
 import os as _ge_os  # git-env-hermetic: clear the caller's repository-locating git variables first (list = CL_GIT_SCRUB_VARS of scripts/lib/constitution_layout.sh; checked by scripts/validation/git_env_class_census.py)
-for _ge_v in "GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_NAMESPACE GIT_SHALLOW_FILE GIT_GRAFT_FILE GIT_REPLACE_REF_BASE GIT_NO_REPLACE_OBJECTS GIT_QUARANTINE_PATH GIT_INTERNAL_SUPER_PREFIX".split(): _ge_os.environ.pop(_ge_v, None)
+
+for _ge_v in "GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_NAMESPACE GIT_SHALLOW_FILE GIT_GRAFT_FILE GIT_REPLACE_REF_BASE GIT_NO_REPLACE_OBJECTS GIT_QUARANTINE_PATH GIT_INTERNAL_SUPER_PREFIX".split(): _ge_os.environ.pop(_ge_v, None)  # noqa: SIM905 (canonical git-env hermetic scrub line; git_env_class_census.py matches this exact .split() form)
 import argparse
 import datetime
 import json
 import os
 import re
-import sqlite3
 import statistics
 import subprocess
 import sys
@@ -241,7 +241,7 @@ def _require_api(module, what):
 
 
 try:
-    import fc_common  # noqa: E402  (path-inserted import, see above)
+    import fc_common  #  (path-inserted import, see above)
 except Exception as _exc:  # noqa: BLE001 -- any load failure is BLIND
     _blind_load_failure("lib/fc_common.py", _exc)
 _require_api(fc_common, "lib/fc_common.py")
@@ -257,7 +257,7 @@ body_hash_of = fc_common.body_hash_of
 # divided every reopened record by the sampled closures and counted reopens
 # over all history). A missing or broken sibling is BLIND (exit 4, V3-4), never a silent
 # fallback to a second copy.
-import importlib.util  # noqa: E402
+import importlib.util
 
 _REOPEN_RATE_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "closure", "reopen_rate.py")
 
@@ -471,7 +471,7 @@ def cutoff_end_of(as_of):
     """First instant after the as-of day (exclusive upper bound), UTC."""
     return datetime.datetime.combine(
         datetime.date.fromisoformat(as_of) + datetime.timedelta(days=1),
-        datetime.time(0, 0), tzinfo=datetime.timezone.utc)
+        datetime.time(0, 0), tzinfo=datetime.UTC)
 
 
 def _after_cutoff(author_iso, committer_iso, cutoff_end):
@@ -596,7 +596,7 @@ def flag_date_only_resolution(history):
     for row in history:
         try:
             created_date = date_of(row["created_at"])
-        except Exception:
+        except Exception:  # noqa: BLE001, S112 -- deliberate broad catch at a tool boundary that reports rather than raises
             continue
         on_date = row.get("on_date")
         if on_date and created_date and on_date != created_date:
@@ -742,15 +742,14 @@ def git_subject_matches(repo_root, item_id, cutoff_end=None, timeout_s=60):
             ["git", "log", "--all", "-i", f"--grep={item_id}",
              "--pretty=format:%H|%ad|%cd|%s", "--date=iso-strict"],
             cwd=repo_root, capture_output=True, text=True, timeout=timeout_s,
-        )
+         check=False)
     except subprocess.TimeoutExpired:
-        return "error", "git log timed out after %ds" % timeout_s
+        return "error", f"git log timed out after {int(timeout_s)}s"
     except OSError as exc:
         return "error", f"git log could not be started: {exc}"
     if out.returncode != 0:
         err_lines = (out.stderr or "").strip().splitlines()
-        return "error", "git log rc=%d: %s" % (
-            out.returncode, err_lines[-1] if err_lines else "(no stderr)")
+        return "error", f'''git log rc={int(out.returncode)}: {(err_lines[-1] if err_lines else "(no stderr)")}'''
     # T043 round-4 finding B2 (BLOCKING, agent ad5d869e28efdddbd, 2026-09-28):
     # `item_id in subject` is a plain substring test, so ATM-103 matches
     # inside ATM-1038, ATM-95 matches inside ATM-953, etc. -- this function
@@ -1468,7 +1467,7 @@ def check_hand_verified(records, hand_verified_path):
         return 2, "hand-verified file must be a JSON list of objects"
     distinct_items = {e.get("item_id") for e in entries}
     if len(distinct_items) < 3:
-        return 2, "hand-verified file must name >=3 distinct items (CT-007), found %d" % len(distinct_items)
+        return 2, f"hand-verified file must name >=3 distinct items (CT-007), found {len(distinct_items)}"
     by_item = {r["item_id"]: r for r in records}
     mismatches = []
     compared_items = set()
@@ -1493,8 +1492,8 @@ def check_hand_verified(records, hand_verified_path):
     if mismatches:
         return 1, "hand-verification mismatch: " + "; ".join(mismatches)
     if len(compared_items) < 3:
-        return 1, "hand-verification compared only %d distinct item(s) (CT-007 needs >=3)" % len(compared_items)
-    return 0, "hand-verification: all %d entries matched across %d items" % (len(entries), len(compared_items))
+        return 1, f"hand-verification compared only {len(compared_items)} distinct item(s) (CT-007 needs >=3)"
+    return 0, f"hand-verification: all {len(entries)} entries matched across {len(compared_items)} items"
 
 
 # ---------------------------------------------------------------------------
@@ -1564,7 +1563,7 @@ def render_md(doc):
         lines.append("## {} ({})".format(r["item_id"], r["item_type"]))
         for s in r["stages"]:
             elapsed = s["elapsed"]
-            lines.append("- {}: {}".format(s["stage"], elapsed if elapsed == "UNMEASURED" else "%dms" % elapsed))
+            lines.append("- {}: {}".format(s["stage"], elapsed if elapsed == "UNMEASURED" else f"{int(elapsed)}ms"))
         lines.append("")
     return "\n".join(lines) + "\n"
 
@@ -1922,18 +1921,16 @@ def run_determinism_check(argv, args, repo_root):
     hashes, docs = [], []
     with tempfile.TemporaryDirectory() as tmp:
         for i in (1, 2):
-            out_i = os.path.join(tmp, "run%d.json" % i)
+            out_i = os.path.join(tmp, f"run{int(i)}.json")
             cmd = [sys.executable, os.path.abspath(__file__)] + inner + ["--out", out_i]
             try:
-                proc = subprocess.run(cmd, cwd=repo_root, capture_output=True, text=True, timeout=120)
+                proc = subprocess.run(cmd, cwd=repo_root, capture_output=True, text=True, timeout=120, check=False)
             except subprocess.TimeoutExpired:
-                print("cycle_report: BLIND: determinism-check run %d timed out after 120s -- "
-                      "no determinism verdict is possible (C-001 exit 4)" % i, file=sys.stderr)
+                print(f"cycle_report: BLIND: determinism-check run {int(i)} timed out after 120s -- no determinism verdict is possible (C-001 exit 4)", file=sys.stderr)
                 return 4
             if proc.returncode != 0 or not os.path.exists(out_i):
                 sys.stderr.write(proc.stderr)
-                print("cycle_report: determinism-check run %d exited %d -- propagating it "
-                      "(no determinism verdict)" % (i, proc.returncode), file=sys.stderr)
+                print(f"cycle_report: determinism-check run {int(i)} exited {int(proc.returncode)} -- propagating it (no determinism verdict)", file=sys.stderr)
                 return proc.returncode if proc.returncode in (1, 2, 3, 4) else 4
             with open(out_i, encoding="utf-8") as fh:
                 doc = json.load(fh)

@@ -182,7 +182,8 @@ the canonical body; on mismatch nothing is written, exit 1, unified diff on stde
 Side-effects: writes --out via fc_common.py's atomic emit path. Python stdlib only.
 """
 import os as _ge_os  # git-env-hermetic: clear the caller's repository-locating git variables first (list = CL_GIT_SCRUB_VARS of scripts/lib/constitution_layout.sh; checked by scripts/validation/git_env_class_census.py)
-for _ge_v in "GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_NAMESPACE GIT_SHALLOW_FILE GIT_GRAFT_FILE GIT_REPLACE_REF_BASE GIT_NO_REPLACE_OBJECTS GIT_QUARANTINE_PATH GIT_INTERNAL_SUPER_PREFIX".split(): _ge_os.environ.pop(_ge_v, None)
+
+for _ge_v in "GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_NAMESPACE GIT_SHALLOW_FILE GIT_GRAFT_FILE GIT_REPLACE_REF_BASE GIT_NO_REPLACE_OBJECTS GIT_QUARANTINE_PATH GIT_INTERNAL_SUPER_PREFIX".split(): _ge_os.environ.pop(_ge_v, None)  # noqa: SIM905 (canonical git-env hermetic scrub line; git_env_class_census.py matches this exact .split() form)
 import argparse
 import datetime
 import difflib
@@ -198,7 +199,7 @@ import urllib.parse
 _HERE = os.path.dirname(os.path.abspath(__file__))
 _FC_DIR = os.path.dirname(_HERE)  # constitution/scripts/fastcycle
 sys.path.insert(0, os.path.join(_FC_DIR, "lib"))
-import fc_common  # noqa: E402  (sibling module; shared C-001..C-004 conventions)
+import fc_common  #  (sibling module; shared C-001..C-004 conventions)
 
 SCHEMA = "anchor_citations/v3"
 SOURCE_CLASSES = ("commit", "diary", "review", "closure")
@@ -365,7 +366,7 @@ def _self_check(live_ids):
 def _run_git(repo, args, timeout_s=GIT_TIMEOUT_S):
     try:
         return subprocess.run(["git", "-C", repo] + args, capture_output=True, text=True,
-                              encoding="utf-8", errors="strict", timeout=timeout_s)
+                              encoding="utf-8", errors="strict", timeout=timeout_s, check=False)
     except (OSError, subprocess.TimeoutExpired, UnicodeDecodeError, ValueError) as exc:
         return exc
 
@@ -462,17 +463,14 @@ def check_index(live_ids, constitution_path, index_sha256):
     # id; otherwise the extractor (not the index) is blind and its "nothing missing" means nothing.
     if not heads or not (heads & set(live_ids)):
         return res, heads, [_site("E_INDEX_BLIND_EXTRACTOR",
-                                  "anchor-index: the heading extractor found %d anchor heading(s) in %s, "
-                                  "none of them in the index -- the cross-check cannot see"
-                                  % (len(heads), constitution_path))]
+                                  f"anchor-index: the heading extractor found {len(heads)} anchor heading(s) in {constitution_path}, none of them in the index -- the cross-check cannot see")]
     res["index_ids_not_heading_form"] = len(set(live_ids) - heads)
     errors = []
     missing = sorted(heads - set(live_ids))
     res["headings_missing_from_index"] = missing
     if missing:
         errors.append(_site("E_INDEX_STALE_HEADINGS",
-                            "anchor-index: stale -- %d Constitution.md anchor heading(s) are not in the "
-                            "index, so their citations would be dropped: %s" % (len(missing), ", ".join(missing))))
+                            f'''anchor-index: stale -- {len(missing)} Constitution.md anchor heading(s) are not in the index, so their citations would be dropped: {", ".join(missing)}'''))
     if not index_sha256:
         errors.append(_site("E_INDEX_NO_SHA",
                             "anchor-index: the index records no generated_from.source_sha256, so its "
@@ -537,7 +535,7 @@ def scan_commits(repo, item_id, live_ids, stats, as_of=None, tally=None):
     else:
         stdout = result.stdout
         if result.returncode != 0:
-            failed = _site("E_GIT_EXIT", "git log exited %d: %s" % (result.returncode, result.stderr.strip()[:500]))
+            failed = _site("E_GIT_EXIT", f"git log exited {int(result.returncode)}: {result.stderr.strip()[:500]}")
     records = stdout.split(_COMMIT_REC_SEP)
     if failed:  # not-an-error-site: `failed` is already a _site() error, raised at the end of this function
         records = records[:-1]  # the text after the last separator is an incomplete record
@@ -898,9 +896,7 @@ _AS_OF_UNBOUNDED_SOURCES = ("diary", "review", "closure")
 
 
 def _valid_item_id(item_id):
-    if not item_id or item_id != item_id.strip() or any(ch.isspace() for ch in item_id):
-        return False
-    return True
+    return not (not item_id or item_id != item_id.strip() or any(ch.isspace() for ch in item_id))
 
 
 def _main_impl(argv):

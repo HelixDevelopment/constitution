@@ -128,7 +128,6 @@ import json
 import os
 import re
 import shutil
-import subprocess
 import sys
 import tempfile
 
@@ -141,7 +140,7 @@ import tempfile
 _LIB_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "lib")
 if _LIB_DIR not in sys.path:
     sys.path.insert(0, _LIB_DIR)
-import fc_common  # noqa: E402  (path-inserted import, see above)
+import fc_common  #  (path-inserted import, see above)
 
 SCHEMA_TRANSFER = "mutation-transfer-record/v1"
 
@@ -722,8 +721,8 @@ def classify_corpus_occurrence(lines, idx):
         window.append(lines[j])
     body = "\n".join(window)
     if FAIL_SIGNAL_RE.search(body):
-        return "executing", "forward-scanned block (%d lines, bounded by next header/section-boundary) contains a reachable fail-signal" % len(window)
-    return "vacuous", "forward-scanned block (%d lines, bounded by next header/section-boundary) contains no fail-signal call; structurally cannot fail" % len(window)
+        return "executing", f"forward-scanned block ({len(window)} lines, bounded by next header/section-boundary) contains a reachable fail-signal"
+    return "vacuous", f"forward-scanned block ({len(window)} lines, bounded by next header/section-boundary) contains no fail-signal call; structurally cannot fail"
 
 
 def _transfer_proof_gatesdir(args, cfg, root, removed_id, survivor_id, removed_script, survivor_script, gates_dir):

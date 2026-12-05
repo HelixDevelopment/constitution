@@ -175,7 +175,7 @@ import tempfile
 _LIB_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "lib")
 if _LIB_DIR not in sys.path:
     sys.path.insert(0, _LIB_DIR)
-import fc_common  # noqa: E402  (path-inserted import, see above)
+import fc_common  #  (path-inserted import, see above)
 
 canon = fc_common.canon
 body_hash_of = fc_common.body_hash_of
@@ -197,10 +197,10 @@ DIFF_FILE_RE = re.compile(r"^diff --git a/(.+?) b/")
 # 'reset', 'clean' to confirm none appear as an argv element anywhere below).
 # ---------------------------------------------------------------------------
 def _run(args, cwd=None, check=True):
-    proc = subprocess.run(args, cwd=cwd, capture_output=True, text=True)
+    proc = subprocess.run(args, cwd=cwd, capture_output=True, text=True, check=False)
     if check and proc.returncode != 0:
         raise RuntimeError(
-            "command failed (rc=%d): %s\nstderr: %s" % (proc.returncode, " ".join(args), proc.stderr.strip())
+            f'''command failed (rc={int(proc.returncode)}): {" ".join(args)}\nstderr: {proc.stderr.strip()}'''
         )
     return proc.returncode, proc.stdout, proc.stderr
 
@@ -583,10 +583,9 @@ def cmd_inventory(a):
             "with_verified_backup": sum(1 for e in entries if e.get("existing_backup")),
         },
     }
-    doc, text = write_doc(a.out, SCHEMA_INVENTORY, body, run_meta())
+    _doc, text = write_doc(a.out, SCHEMA_INVENTORY, body, run_meta())
     print(text.rstrip("\n") if not a.out else
-          "custody_sweep inventory: %d stash + %d worktree entries -> %s"
-          % (len(stash_entries), len(wt_entries), a.out))
+          f"custody_sweep inventory: {len(stash_entries)} stash + {len(wt_entries)} worktree entries -> {a.out}")
     return 0
 
 
@@ -659,10 +658,9 @@ def cmd_propose(a):
                 "into a real git mutation requires a separate, explicit, operator-confirmed step "
                 "this tool does not implement (no --apply flag exists on custody_sweep.py).",
     }
-    doc, text = write_doc(a.out, SCHEMA_PROPOSE, body, run_meta())
+    _doc, text = write_doc(a.out, SCHEMA_PROPOSE, body, run_meta())
     print(text.rstrip("\n") if not a.out else
-          "custody_sweep propose: %d proposal(s) (%d allowed, %d refused) -> %s"
-          % (len(proposals), body["counts"]["allowed"], body["counts"]["refused"], a.out))
+          f'''custody_sweep propose: {len(proposals)} proposal(s) ({int(body["counts"]["allowed"])} allowed, {int(body["counts"]["refused"])} refused) -> {a.out}''')
     return 0
 
 
@@ -714,7 +712,7 @@ def cmd_verify_proposal(a):
         "supplied_expected_verdict": supplied,
         "disagreement": disagreement,
     }
-    doc, text = write_doc(a.out, SCHEMA_VERIFY, body, run_meta())
+    _doc, text = write_doc(a.out, SCHEMA_VERIFY, body, run_meta())
     if a.out:
         print("custody_sweep verify-proposal: {} {} ({}) -> {}".format(d.get("entry_id"), verdict, detail, a.out))
     else:
@@ -791,8 +789,7 @@ def cmd_selftest(a):
         print("custody_sweep selftest: discrimination needle FAILED -- fixture set has no "
               "both-sides coverage", file=sys.stderr)
         return 3
-    print("custody_sweep selftest: ALL %d fixture(s) resolved correctly; REFUSED/ALLOWED genuinely "
-          "diverge (%d vs %d)" % (len(SELFTEST_FIXTURES), len(refused), len(allowed)))
+    print(f"custody_sweep selftest: ALL {len(SELFTEST_FIXTURES)} fixture(s) resolved correctly; REFUSED/ALLOWED genuinely diverge ({len(refused)} vs {len(allowed)})")
     return 0
 
 
@@ -805,17 +802,16 @@ def run_determinism_check(argv, timeout_s=120):
     runs = []
     with tempfile.TemporaryDirectory() as tmp:
         for i in (1, 2):
-            out_i = os.path.join(tmp, "run%d.json" % i)
+            out_i = os.path.join(tmp, f"run{int(i)}.json")
             cmd = [sys.executable, os.path.abspath(__file__)] + inner + ["--out", out_i]
             try:
-                proc = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout_s)
+                proc = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout_s, check=False)
             except subprocess.TimeoutExpired:
-                print("custody_sweep: determinism-check run %d timed out" % i, file=sys.stderr)
+                print(f"custody_sweep: determinism-check run {int(i)} timed out", file=sys.stderr)
                 return 4
             if proc.returncode not in (0, 1) or not os.path.exists(out_i):
                 sys.stderr.write(proc.stderr)
-                print("custody_sweep: determinism-check run %d rc=%d, no honest verdict"
-                      % (i, proc.returncode), file=sys.stderr)
+                print(f"custody_sweep: determinism-check run {int(i)} rc={int(proc.returncode)}, no honest verdict", file=sys.stderr)
                 return 4
             with open(out_i, encoding="utf-8") as fh:
                 runs.append(json.load(fh).get("body_hash"))

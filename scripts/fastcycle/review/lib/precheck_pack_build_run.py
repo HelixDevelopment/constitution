@@ -120,7 +120,8 @@ beyond its own house-pattern paths; every repo/path/commit value is a
 caller-supplied argument.
 """
 import os as _ge_os  # git-env-hermetic: clear the caller's repository-locating git variables first (list = CL_GIT_SCRUB_VARS of scripts/lib/constitution_layout.sh; checked by scripts/validation/git_env_class_census.py)
-for _ge_v in "GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_NAMESPACE GIT_SHALLOW_FILE GIT_GRAFT_FILE GIT_REPLACE_REF_BASE GIT_NO_REPLACE_OBJECTS GIT_QUARANTINE_PATH GIT_INTERNAL_SUPER_PREFIX".split(): _ge_os.environ.pop(_ge_v, None)
+
+for _ge_v in "GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_NAMESPACE GIT_SHALLOW_FILE GIT_GRAFT_FILE GIT_REPLACE_REF_BASE GIT_NO_REPLACE_OBJECTS GIT_QUARANTINE_PATH GIT_INTERNAL_SUPER_PREFIX".split(): _ge_os.environ.pop(_ge_v, None)  # noqa: SIM905 (canonical git-env hermetic scrub line; git_env_class_census.py matches this exact .split() form)
 import argparse
 import hashlib
 import json
@@ -135,8 +136,16 @@ _HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, _HERE)
 # F13: the diff argv, git env, canonical JSON, body_hash and gate_version are ONE
 # definition shared with the gate (lib/precheck_common.py) -- never a copy.
-from precheck_common import (CANONICAL_EXCEPTIONS_REL, EMPTY_TREE, _DIFF_PIN, _body_hash_of, _canon,  # noqa: E402
-                             _change_diff_argv, _git_env, gate_version as _gate_version)
+from precheck_common import (
+    _DIFF_PIN,
+    CANONICAL_EXCEPTIONS_REL,
+    EMPTY_TREE,
+    _body_hash_of,
+    _canon,
+    _change_diff_argv,
+    _git_env,
+)
+from precheck_common import gate_version as _gate_version
 
 
 def _read_path_list(path):
@@ -153,7 +162,7 @@ def _changed_paths(repo, base, head):
     """NUL-safe [(status, path)] of base..head (renames split into D + A)."""
     p = subprocess.run(["git", "-C", repo] + _DIFF_PIN + ["diff", "-z", "--name-status", "--no-renames",
                                                           "--no-textconv", "--no-ext-diff", base, head],
-                       capture_output=True, timeout=120, env=_git_env())
+                       capture_output=True, timeout=120, env=_git_env(), check=False)
     if p.returncode != 0:
         raise RuntimeError("git diff --name-status failed: {}".format(p.stderr.decode("utf-8", "replace").strip()))
     toks = p.stdout.split(b"\0")
@@ -213,7 +222,7 @@ def cmd_prepare(a):
     for i, path in enumerate(paths, start=1):
         try:
             proc = subprocess.run(_change_diff_argv(a.repo, a.base, a.head, path),
-                                  capture_output=True, timeout=60, env=_git_env())
+                                  capture_output=True, timeout=60, env=_git_env(), check=False)
         except (OSError, subprocess.TimeoutExpired) as exc:
             print(f"precheck_pack_build: real `git diff` for {path!r} failed to run: {exc}",
                   file=sys.stderr)
@@ -226,14 +235,13 @@ def cmd_prepare(a):
             # ref) returns non-zero (128). A non-zero exit here is therefore always a
             # real error this tool must not silently swallow into a fabricated empty
             # descriptor -- never "no differences".
-            print("precheck_pack_build: real `git diff` for %r exited %d: %s"
-                  % (path, proc.returncode, (proc.stderr or b"").decode("utf-8", errors="replace")),
+            print(f'''precheck_pack_build: real `git diff` for {path!r} exited {int(proc.returncode)}: {(proc.stderr or b"").decode("utf-8", errors="replace")}''',
                   file=sys.stderr)
             return 2
         diff_bytes = proc.stdout
 
-        diff_name = "%04d.diff" % i
-        json_name = "%04d.json" % i
+        diff_name = f"{int(i):04d}.diff"
+        json_name = f"{int(i):04d}.json"
         diff_path = os.path.join(changes_dir, diff_name)
         json_path = os.path.join(changes_dir, json_name)
         _write_bytes(diff_path, diff_bytes)
@@ -356,9 +364,9 @@ def cmd_bind(a):
     paths = []
     for st, path in changed:
         d = subprocess.run(_change_diff_argv(a.repo, a.base, a.head, path), capture_output=True,
-                           timeout=60, env=_git_env())
+                           timeout=60, env=_git_env(), check=False)
         if d.returncode != 0:
-            print("precheck_pack_build: git diff for %r exited %d" % (path, d.returncode), file=sys.stderr)
+            print(f"precheck_pack_build: git diff for {path!r} exited {int(d.returncode)}", file=sys.stderr)
             return 2
         paths.append({"path": path, "status": st, "change_id": "sha256:" + hashlib.sha256(d.stdout).hexdigest()})
     ids = sorted(p["change_id"] for p in paths)
@@ -373,19 +381,19 @@ def cmd_bind(a):
     if "body_hash" in batch:
         batch["body_hash"] = _body_hash_of(batch)
     _write_bytes(a.out, (_canon(batch) + "\n").encode("utf-8"))
-    print("BOUND %d path(s) %s..%s" % (len(paths), a.base, a.head))
+    print(f"BOUND {len(paths)} path(s) {a.base}..{a.head}")
     return 0
 
 
 def _submodule_head(path):
     """HEAD commit of the git repository whose toplevel IS `path`, else None."""
     top = subprocess.run(["git", "-C", path, "rev-parse", "--show-toplevel"], capture_output=True, timeout=30,
-                         env=_git_env())
+                         env=_git_env(), check=False)
     if top.returncode != 0 or os.path.realpath(top.stdout.decode("utf-8", "surrogateescape").strip()) != \
             os.path.realpath(path):
         return None
     hd = subprocess.run(["git", "-C", path, "rev-parse", "--verify", "--quiet", "HEAD^{commit}"],
-                        capture_output=True, timeout=30, env=_git_env())
+                        capture_output=True, timeout=30, env=_git_env(), check=False)
     sha = hd.stdout.decode("ascii", "replace").strip()
     return sha if hd.returncode == 0 and sha else None
 
@@ -394,7 +402,7 @@ def cmd_snapshot(a):
     env = _git_env()
     def git(*args, **kw):
         return subprocess.run(["git", "--literal-pathspecs", "-C", a.repo] + list(args), capture_output=True,
-                              timeout=120, env=kw.get("env", env), input=kw.get("input"))
+                              timeout=120, env=kw.get("env", env), input=kw.get("input"), check=False)
     try:
         paths = _read_path_list(a.paths_file)
     except OSError as exc:
@@ -460,7 +468,7 @@ def cmd_snapshot(a):
 
 def _git_out(repo, args, timeout=60):
     return subprocess.run(["git", "--literal-pathspecs", "-C", repo] + args, capture_output=True,
-                          timeout=timeout, env=_git_env())
+                          timeout=timeout, env=_git_env(), check=False)
 
 
 def _head_blob(repo, head, rel):
@@ -544,7 +552,7 @@ def _batch_readiness(doc, base, head, repo):
             r.append(f"malformed binding entry {e!r}")
             continue
         rel = e["path"]
-        d = subprocess.run(_change_diff_argv(repo, base, head, rel), capture_output=True, timeout=60, env=_git_env())
+        d = subprocess.run(_change_diff_argv(repo, base, head, rel), capture_output=True, timeout=60, env=_git_env(), check=False)
         if d.returncode != 0 or "sha256:" + hashlib.sha256(d.stdout).hexdigest() != e["change_id"]:
             r.append(f"change_id of {rel!r} does not recompute in {repo}")
         st, blob = _head_blob(repo, head, rel)
@@ -582,18 +590,17 @@ def cmd_snapshot_manifest(a):
     strings when they hold a character a plain line cannot carry."""
     paths = _read_path_list(a.paths_file)
     repo_name = os.path.basename(os.path.realpath(a.repo))
-    lines = [f"# working-tree (uncommitted) snapshot frozen into unreferenced commit {a.head} on base {a.base}; "
-             "md5 of each snapshotted file as frozen"]
+    lines = [(f"# working-tree (uncommitted) snapshot frozen into unreferenced commit {a.head} on base {a.base}; "
+             "md5 of each snapshotted file as frozen")]
     for rel in paths:
         st_h, blob = _head_blob(a.repo, a.head, rel)
         st_b, _bb = _head_blob(a.repo, a.base, rel)
         status = ("deleted" if st_h == "absent" else ("UNTRACKED-new" if st_b == "absent" else "tracked-modified"))
         md5 = hashlib.md5(blob).hexdigest() if blob is not None and st_h != "absent" else "-" * 32
         d = subprocess.run(_change_diff_argv(a.repo, a.base, a.head, rel), capture_output=True, timeout=60,
-                           env=_git_env())
+                           env=_git_env(), check=False)
         shown = rel if rel.isprintable() and "  " not in rel else json.dumps(rel, ensure_ascii=False)
-        lines.append("%s  %s  (repo=%s, %s, difflines=%d)" % (md5, shown, repo_name, status,
-                                                            _lines_changed_of(d.stdout)))
+        lines.append(f"{md5}  {shown}  (repo={repo_name}, {status}, difflines={int(_lines_changed_of(d.stdout))})")
     _write_bytes(a.out, ("\n".join(lines) + "\n").encode("utf-8", "surrogateescape"))
     return 0
 
@@ -632,7 +639,7 @@ def _installed_shellcheck_version():
         with tempfile.TemporaryDirectory() as empty:
             p = subprocess.run(["shellcheck", "--version"], capture_output=True, timeout=30, cwd=empty,
                                env={"PATH": os.environ.get("PATH", "/usr/bin:/bin"), "HOME": empty,
-                                    "LC_ALL": "C.UTF-8"})
+                                    "LC_ALL": "C.UTF-8"}, check=False)
     except (OSError, subprocess.TimeoutExpired):
         return None
     for ln in p.stdout.decode("utf-8", "replace").splitlines():
@@ -955,7 +962,7 @@ def main(argv):
 
     try:
         return a.func(a)
-    except Exception as exc:  # an internal error is never a finding -- refuse honestly
+    except Exception as exc:  # noqa: BLE001 -- an internal error is never a finding -- refuse honestly
         print(f"precheck_pack_build: internal error: {type(exc).__name__}: {exc}", file=sys.stderr)
         return 2
 

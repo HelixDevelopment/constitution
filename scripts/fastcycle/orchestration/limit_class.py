@@ -196,7 +196,6 @@ document -- never silently read as "deterministic").
 
 Stdlib only. Python 3.
 """
-import argparse
 import datetime
 import hashlib
 import json
@@ -225,8 +224,9 @@ except ImportError:  # pragma: no cover - Python < 3.9 fallback, not expected on
 _LIB_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "lib")
 if _LIB_DIR not in sys.path:
     sys.path.insert(0, _LIB_DIR)
-import fc_common  # noqa: E402  (path-inserted import, see above)
-import fc_entry  # noqa: E402  (T140 Round 10 review: the ONE shared CLI-entry
+import fc_common  #  (path-inserted import, see above)
+import fc_entry
+
 # primitive -- emit_result/diag channel split, FcArgumentParser, run_cli_main,
 # safe_str, scan_argv_for_out, invalidate_stale_out -- see fc_entry.py's own
 # module docstring; replaces this file's own former per-tool copies of every
@@ -376,7 +376,7 @@ def _format_resets_at(reset_match):
         )
         dt = dt.replace(tzinfo=zoneinfo.ZoneInfo(tz_name))
         return dt.isoformat()
-    except Exception:
+    except Exception:  # noqa: BLE001 -- fall back to a naive ISO timestamp rather than losing the whole row
         return naive_iso
 
 
@@ -669,10 +669,7 @@ def _validate_placement_fixture_shape(fx):
         # with the SAME diagnosable EXIT_USAGE convention every other
         # malformed-`live_agents` case above already uses.
         elif live_agents > MAX_LIVE_AGENTS:
-            return ("field `live_agents` (%d) exceeds this tool's own sane upper bound (%d) -- "
-                    "no genuine placement request approaches this many live agents, and "
-                    "iterating a range this large would hang rather than crash or refuse "
-                    "promptly") % (live_agents, MAX_LIVE_AGENTS)
+            return f"field `live_agents` ({int(live_agents)}) exceeds this tool's own sane upper bound ({int(MAX_LIVE_AGENTS)}) -- no genuine placement request approaches this many live agents, and iterating a range this large would hang rather than crash or refuse promptly"
     if "aliases" in fx:
         aliases = fx["aliases"]
         if not isinstance(aliases, list):
@@ -711,23 +708,13 @@ def _validate_placement_fixture_shape(fx):
         seen_aliases = set()
         for i, entry in enumerate(aliases):
             if not isinstance(entry, dict):
-                return "aliases[%d] is not a JSON object (got %s: %r)" % (
-                    i, type(entry).__name__, entry)
+                return f"aliases[{int(i)}] is not a JSON object (got {type(entry).__name__}: {entry!r})"
             if "alias" in entry:
                 alias_val = entry["alias"]
                 if not isinstance(alias_val, str) or not alias_val:
-                    return ("aliases[%d].alias must be a non-empty JSON string (got %s: %r) -- "
-                            "derive_placement's assignment_alias_counts dict is keyed by this "
-                            "value, and a non-string/empty alias risks silently colliding with "
-                            "another entry's key") % (i, type(alias_val).__name__, alias_val)
+                    return f"aliases[{int(i)}].alias must be a non-empty JSON string (got {type(alias_val).__name__}: {alias_val!r}) -- derive_placement's assignment_alias_counts dict is keyed by this value, and a non-string/empty alias risks silently colliding with another entry's key"
                 if alias_val in seen_aliases:
-                    return ("aliases[%d].alias %r duplicates an earlier entry's alias -- DEC-22's "
-                            "round-robin spread requires every eligible alias identify a "
-                            "genuinely distinct target; a duplicate alias silently collapses "
-                            "assignment_alias_counts's dict key while the spread's own "
-                            "denominator (m = len(eligible)) still counts both entries "
-                            "separately, letting more agents land on the one real alias than "
-                            "cap_per_alias permits") % (i, alias_val)
+                    return f"aliases[{int(i)}].alias {alias_val!r} duplicates an earlier entry's alias -- DEC-22's round-robin spread requires every eligible alias identify a genuinely distinct target; a duplicate alias silently collapses assignment_alias_counts's dict key while the spread's own denominator (m = len(eligible)) still counts both entries separately, letting more agents land on the one real alias than cap_per_alias permits"
                 seen_aliases.add(alias_val)
             # T140 Round 11 review finding I1 (fixed here): the SAME
             # type-confusion class R6-I2 closed for `live_agents` recurred
@@ -744,14 +731,11 @@ def _validate_placement_fixture_shape(fx):
             # exactly the misplacement DEC-22 exists to prevent).
             for bool_field in ("operational", "near_cap"):
                 if bool_field in entry and not isinstance(entry[bool_field], bool):
-                    return ("aliases[%d].%s must be a JSON boolean true/false (got %s: %r) -- a "
-                            "non-boolean is never coerced (\"false\" as a string is truthy)") % (
-                                i, bool_field, type(entry[bool_field]).__name__, entry[bool_field])
+                    return f'''aliases[{int(i)}].{bool_field} must be a JSON boolean true/false (got {type(entry[bool_field]).__name__}: {entry[bool_field]!r}) -- a non-boolean is never coerced (\"false\" as a string is truthy)'''
             if "kind" in entry:
                 kind_val = entry["kind"]
                 if not isinstance(kind_val, str) or kind_val not in KNOWN_ALIAS_KINDS:
-                    return ("aliases[%d].kind must be one of %s (got %s: %r)") % (
-                        i, sorted(KNOWN_ALIAS_KINDS), type(kind_val).__name__, kind_val)
+                    return f"aliases[{int(i)}].kind must be one of {sorted(KNOWN_ALIAS_KINDS)} (got {type(kind_val).__name__}: {kind_val!r})"
     return None
 
 
@@ -857,14 +841,7 @@ def cmd_place(a):
         )
         return EXIT_PLACE_REFUSED
     diag(
-        "limit_class place: placed %d agent(s) across %d eligible alias(es) "
-        "(cap_per_alias=%s, max_assigned_count=%s)"
-        % (
-            fx.get("live_agents"),
-            body["eligible_alias_count"],
-            body["cap_per_alias"],
-            body["max_assigned_count"],
-        )
+        f'''limit_class place: placed {int(fx.get("live_agents"))} agent(s) across {int(body["eligible_alias_count"])} eligible alias(es) (cap_per_alias={body["cap_per_alias"]}, max_assigned_count={body["max_assigned_count"]})'''
     )
     return EXIT_OK
 
@@ -957,12 +934,12 @@ def run_determinism_check(argv, timeout_s=120):
     hashes = []
     with tempfile.TemporaryDirectory() as tmp:
         for i in (1, 2):
-            out_i = os.path.join(tmp, "run%d.json" % i)
+            out_i = os.path.join(tmp, f"run{int(i)}.json")
             cmd = [sys.executable, os.path.abspath(__file__)] + inner + ["--out", out_i]
             try:
-                proc = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout_s)
+                proc = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout_s, check=False)
             except subprocess.TimeoutExpired:
-                diag("limit_class: determinism-check run %d timed out" % i, file=sys.stderr)
+                diag(f"limit_class: determinism-check run {int(i)} timed out", file=sys.stderr)
                 return 4
             if proc.returncode not in (0, 1) or not os.path.exists(out_i):
                 # T140 Round 10 review finding I1(c) (fixed here): see
@@ -970,8 +947,7 @@ def run_determinism_check(argv, timeout_s=120):
                 # the full rationale -- a raw `sys.stderr.write(...)`
                 # bypassed the diag()/emit_result() channel split entirely.
                 diag(proc.stderr, end="", file=sys.stderr)
-                diag("limit_class: determinism-check run %d rc=%d, no honest verdict"
-                      % (i, proc.returncode), file=sys.stderr)
+                diag(f"limit_class: determinism-check run {int(i)} rc={int(proc.returncode)}, no honest verdict", file=sys.stderr)
                 return 4
             with open(out_i, "rb") as fh:
                 hashes.append(hashlib.sha256(fh.read()).hexdigest())
@@ -1020,7 +996,7 @@ def _write_dispatch_internal_error_doc(out_path, subcommand, exc):
     body = {"subcommand": subcommand, "internal_error": {"class": type(exc).__name__, "detail": safe_str(exc)}}
     try:
         write_class_doc_atomic(out_path, body)
-    except Exception:
+    except Exception:  # noqa: BLE001, S110 -- best-effort teardown: a failed flush must not mask the real exit path
         pass
 
 
@@ -1042,7 +1018,7 @@ def main(argv):
         # body), so this boundary is diagnostic-message-only.
         try:
             return run_determinism_check(argv)
-        except Exception as exc:
+        except Exception as exc:  # noqa: BLE001 -- the determinism harness reports an escaped exception instead of crashing the sweep
             diag(f"limit_class: --determinism-check raised an uncaught {type(exc).__name__}: {safe_str(exc)} -- this is a "
                   "genuinely unanticipated case; treat as unsafe/unverified until independently, "
                   "manually re-verified", file=sys.stderr)
@@ -1085,7 +1061,7 @@ def main(argv):
             # bare-Exception widening immediately below (SystemExit is
             # not a subclass of Exception) -- re-raised unchanged.
             raise
-        except Exception as exc:
+        except Exception as exc:  # noqa: BLE001 -- deliberate broad catch at a tool boundary that reports rather than raises
             # T140 Round 7 review, the ONE top-level dispatch boundary
             # wrapping EVERY subcommand this file dispatches to (see
             # _write_dispatch_internal_error_doc's own docstring
@@ -1174,7 +1150,7 @@ def main(argv):
         # by re-raising it unchanged rather than reinterpreting it --
         # unaffected by the bare-Exception widening immediately below.
         raise
-    except Exception as exc:
+    except Exception as exc:  # noqa: BLE001 -- deliberate broad catch at a tool boundary that reports rather than raises
         # Same top-level dispatch boundary as `place` above, for
         # `classify` -- T140 Round 8 review finding R8-I1, identically
         # widened (see the `place` branch's own comment immediately

@@ -104,7 +104,6 @@ import argparse
 import csv
 import json
 import os
-import subprocess
 import sys
 import time
 
@@ -115,7 +114,7 @@ import time
 _LIB_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "lib")
 if _LIB_DIR not in sys.path:
     sys.path.insert(0, _LIB_DIR)
-import fc_common  # noqa: E402  (path-inserted import, see above)
+import fc_common  #  (path-inserted import, see above)
 
 EXIT_OK = 0
 EXIT_FINDING = 1
@@ -343,8 +342,7 @@ def main(argv):
             # PASSed/were BLIND is genuinely NOT rank 1, and the old
             # hardcoded text misreported that for every such run.
             real_rank = execution_order.index(gid) + 1
-            print("FAST-LANE FAIL: %s (rank %d by --order history-cost, evidence: %s)"
-                  % (gid, real_rank, r["evidence"]))
+            print(f'''FAST-LANE FAIL: {gid} (rank {int(real_rank)} by --order history-cost, evidence: {r["evidence"]})''')
             first_fail_reported = True
 
     results = []

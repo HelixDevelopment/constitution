@@ -128,7 +128,6 @@ import argparse
 import hashlib
 import json
 import os
-import subprocess
 import sys
 
 # ---------------------------------------------------------------------------
@@ -139,7 +138,7 @@ import sys
 _LIB_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "lib")
 if _LIB_DIR not in sys.path:
     sys.path.insert(0, _LIB_DIR)
-import fc_common  # noqa: E402  (path-inserted import, see above)
+import fc_common  #  (path-inserted import, see above)
 
 EXIT_OK = 0
 EXIT_USAGE = 2
@@ -302,9 +301,9 @@ def resolve_script(manifest_path, script_rel):
 
 
 def cmd_plan(a):
-    manifest, gates = _load_manifest(a.manifest, "plan")
+    _manifest, gates = _load_manifest(a.manifest, "plan")
     if a.n_shards < 1:
-        _die("plan", "--n-shards must be >= 1: %d" % a.n_shards)
+        _die("plan", f"--n-shards must be >= 1: {int(a.n_shards)}")
 
     clusters, protected_roots = _union_find_clusters(gates)
     shards, parallel, serial = _assign_shards(clusters, protected_roots, a.n_shards)
@@ -323,7 +322,7 @@ def cmd_plan(a):
                 for n in names
             ],
         }
-        with open(os.path.join(a.out_dir, "shard_%d.json" % idx), "w", encoding="utf-8") as fh:
+        with open(os.path.join(a.out_dir, f"shard_{int(idx)}.json"), "w", encoding="utf-8") as fh:
             json.dump(shard_doc, fh, sort_keys=True)
 
     plan_doc = {
@@ -395,7 +394,7 @@ def cmd_finalize(a):
     shard_summaries = []
     verdict_set = {}
     for i in range(n_total):
-        rf = os.path.join(a.result_dir, "result_%d.json" % i)
+        rf = os.path.join(a.result_dir, f"result_{int(i)}.json")
         if not os.path.isfile(rf):
             continue
         with open(rf, "r", encoding="utf-8") as fh:

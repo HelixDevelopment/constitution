@@ -73,19 +73,17 @@ def validate(doc):
         for idx, inst in enumerate(instances):
             if not isinstance(inst, dict):
                 findings.append(
-                    "FINDING: instances_found[%d] is not a JSON object" % idx
+                    f"FINDING: instances_found[{int(idx)}] is not a JSON object"
                 )
                 continue
             if not _is_nonempty_str(inst.get("location")):
                 findings.append(
-                    "FINDING: instances_found[%d] is missing location" % idx
+                    f"FINDING: instances_found[{int(idx)}] is missing location"
                 )
             disp = inst.get("disposition")
             if not _valid_disposition(disp):
                 findings.append(
-                    "FINDING: instances_found[%d] has an invalid disposition "
-                    "value %r -- allowed set is fixed-here / tracked-as "
-                    "<ItemId> / proven-not-an-instance" % (idx, disp)
+                    f"FINDING: instances_found[{int(idx)}] has an invalid disposition value {disp!r} -- allowed set is fixed-here / tracked-as <ItemId> / proven-not-an-instance"
                 )
 
     return findings

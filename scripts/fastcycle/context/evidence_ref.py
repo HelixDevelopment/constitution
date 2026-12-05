@@ -129,7 +129,8 @@ fresh verdict.
 Stdlib only. Python 3.
 """
 import os as _ge_os  # git-env-hermetic: clear the caller's repository-locating git variables first (list = CL_GIT_SCRUB_VARS of scripts/lib/constitution_layout.sh; checked by scripts/validation/git_env_class_census.py)
-for _ge_v in "GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_NAMESPACE GIT_SHALLOW_FILE GIT_GRAFT_FILE GIT_REPLACE_REF_BASE GIT_NO_REPLACE_OBJECTS GIT_QUARANTINE_PATH GIT_INTERNAL_SUPER_PREFIX".split(): _ge_os.environ.pop(_ge_v, None)
+
+for _ge_v in "GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_NAMESPACE GIT_SHALLOW_FILE GIT_GRAFT_FILE GIT_REPLACE_REF_BASE GIT_NO_REPLACE_OBJECTS GIT_QUARANTINE_PATH GIT_INTERNAL_SUPER_PREFIX".split(): _ge_os.environ.pop(_ge_v, None)  # noqa: SIM905 (canonical git-env hermetic scrub line; git_env_class_census.py matches this exact .split() form)
 import argparse
 import datetime
 import hashlib
@@ -148,7 +149,7 @@ import tempfile
 _LIB_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "lib")
 if _LIB_DIR not in sys.path:
     sys.path.insert(0, _LIB_DIR)
-import fc_common  # noqa: E402  (path-inserted import, see above)
+import fc_common  #  (path-inserted import, see above)
 
 canon = fc_common.canon
 body_hash_of = fc_common.body_hash_of
@@ -196,7 +197,7 @@ def compute_input_pairs(base_dir, declared_paths):
 
 
 def _now_iso():
-    return datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    return datetime.datetime.now(datetime.UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
 def _hostname():
@@ -442,7 +443,7 @@ def _run_verifier(verifier_full, cwd):
     verifier could not be started at all (ENOENT/OSError)."""
     cmd = [verifier_full] if os.access(verifier_full, os.X_OK) else ["/bin/sh", verifier_full]
     try:
-        proc = subprocess.run(cmd, cwd=cwd)
+        proc = subprocess.run(cmd, cwd=cwd, check=False)
     except OSError as exc:
         print(f"evidence_ref: reverify BLIND -- could not run verifier {verifier_full!r}: {exc}", file=sys.stderr)
         return None
@@ -477,8 +478,7 @@ def cmd_reverify(a):
     elif rc == 1:
         verdict = "FAIL"
     else:
-        print("evidence_ref: reverify BLIND -- verifier exited %d (only 0=PASS/1=FAIL are "
-              "honest verdicts here)" % rc, file=sys.stderr)
+        print(f"evidence_ref: reverify BLIND -- verifier exited {int(rc)} (only 0=PASS/1=FAIL are honest verdicts here)", file=sys.stderr)
         return EXIT_BLIND
 
     declared_paths = old_ref.get("inputs", {}).get("paths", []) or []

@@ -146,12 +146,12 @@ only), git, sqlite3 (via python3's built-in sqlite3 module -- same
 open_db_readonly access pattern as select_sample.py).
 """
 import os as _ge_os  # git-env-hermetic: clear the caller's repository-locating git variables first (list = CL_GIT_SCRUB_VARS of scripts/lib/constitution_layout.sh; checked by scripts/validation/git_env_class_census.py)
-for _ge_v in "GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_NAMESPACE GIT_SHALLOW_FILE GIT_GRAFT_FILE GIT_REPLACE_REF_BASE GIT_NO_REPLACE_OBJECTS GIT_QUARANTINE_PATH GIT_INTERNAL_SUPER_PREFIX".split(): _ge_os.environ.pop(_ge_v, None)
+
+for _ge_v in "GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_NAMESPACE GIT_SHALLOW_FILE GIT_GRAFT_FILE GIT_REPLACE_REF_BASE GIT_NO_REPLACE_OBJECTS GIT_QUARANTINE_PATH GIT_INTERNAL_SUPER_PREFIX".split(): _ge_os.environ.pop(_ge_v, None)  # noqa: SIM905 (canonical git-env hermetic scrub line; git_env_class_census.py matches this exact .split() form)
 import argparse
 import datetime
 import json
 import os
-import re
 import sqlite3
 import statistics
 import subprocess
@@ -161,7 +161,7 @@ import tempfile
 _LIB_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "lib")
 if _LIB_DIR not in sys.path:
     sys.path.insert(0, _LIB_DIR)
-import fc_common  # noqa: E402
+import fc_common
 
 canon = fc_common.canon
 body_hash_of = fc_common.body_hash_of
@@ -231,9 +231,9 @@ def run_select_sample(select_sample_bin, as_of, window_days, min_per_type, db_pa
         "--db-path", db_path, "--repo-root", repo_root,
         "--out", out_json, "--md", out_md,
     ]
-    proc = subprocess.run(cmd, capture_output=True, text=True, env=child_env())
+    proc = subprocess.run(cmd, capture_output=True, text=True, env=child_env(), check=False)
     if proc.returncode != 0:
-        print("collect_baseline: select_sample.py failed rc=%d\n%s" % (proc.returncode, proc.stderr), file=sys.stderr)
+        print(f"collect_baseline: select_sample.py failed rc={int(proc.returncode)}\n{proc.stderr}", file=sys.stderr)
         return None
     with open(out_json) as fh:
         return json.load(fh)
@@ -246,10 +246,10 @@ def run_freeze(baseline_replay_bin, item_id, repo_root, db_path, out_path):
     (T048 restart round 1, R6-F3/F12 class)."""
     cmd = [baseline_replay_bin, "freeze", "--item", item_id, "--repo-root", repo_root,
            "--db-path", db_path, "--out", out_path]
-    proc = subprocess.run(cmd, capture_output=True, text=True, env=child_env())
+    proc = subprocess.run(cmd, capture_output=True, text=True, env=child_env(), check=False)
     if proc.returncode != 0 or not os.path.isfile(out_path):
         return {"item_id": item_id, "commit": "UNMEASURED", "tree": "UNMEASURED", "harness_error": True,
-                "reason": "freeze harness error rc=%d: %s" % (proc.returncode, proc.stderr.strip()[-1000:]),
+                "reason": f"freeze harness error rc={int(proc.returncode)}: {proc.stderr.strip()[-1000:]}",
                 "freeze_harness_rc": proc.returncode}
     with open(out_path) as fh:
         doc = json.load(fh)
@@ -281,13 +281,12 @@ def run_replay(baseline_replay_bin, commit, tree, gate_cmd, cold_runs, warm_runs
     # baseline_replay.sh's own --timeout-s PER GATE INVOCATION -- an
     # overall Python-side timeout would just re-introduce the exact
     # "silent truncation" this module's whole design exists to avoid.
-    proc = subprocess.run(cmd, capture_output=True, text=True, env=child_env())
+    proc = subprocess.run(cmd, capture_output=True, text=True, env=child_env(), check=False)
     if proc.returncode != 0 or not os.path.isfile(out_path):
         # baseline_replay.sh exit 4 = BLIND (worktree/submodule failure, or a gate
         # that could not even be started -- HARNESS_ERROR). Any non-zero exit
         # means this item was NOT measured.
-        return {"skipped": True, "harness_error": True, "skip_reason": "replay harness error rc=%d: %s" % (
-            proc.returncode, proc.stderr.strip()[-2000:])}
+        return {"skipped": True, "harness_error": True, "skip_reason": f"replay harness error rc={int(proc.returncode)}: {proc.stderr.strip()[-2000:]}"}
     with open(out_path) as fh:
         doc = json.load(fh)
     doc["skipped"] = False
@@ -462,18 +461,14 @@ def protocol_assessment(a, items, eligible_ids, per_item_replay, overall_measure
     and exited 0. "Met" now requires >= REPLAY_FULL_RUNS measured (PASS, plausible)
     cold AND warm runs for EVERY duration-eligible item."""
     if not items:
-        return ("UNMEASURED: the sample holds zero items, so this baseline measures nothing; DEC-36 is "
-                "not met by this run.", 4)
+        return (("UNMEASURED: the sample holds zero items, so this baseline measures nothing; DEC-36 is "
+                "not met by this run."), 4)
     if a.skip_gate_replay:
-        return ("Gate-window replay skipped (--skip-gate-replay): no gate run was measured in this "
-                "document; DEC-36 is not met by this run (dry run: freeze + reopen + token baseline only).",
+        return (("Gate-window replay skipped (--skip-gate-replay): no gate run was measured in this "
+                "document; DEC-36 is not met by this run (dry run: freeze + reopen + token baseline only)."),
                 None)
     if overall_measured == 0:
-        return ("UNMEASURED: no gate run was measured -- 0 PASS runs at or above the plausibility floor "
-                "(%d ms) across %d replayed of %d duration-eligible items (every run crashed, failed, timed "
-                "out or was implausibly short, or nothing was replayed); DEC-36 is not met by this run." % (
-                    a.plausible_floor_ms, len([r for r in per_item_replay if r.get("replayed")]),
-                    len(eligible_ids)), 4)
+        return (f'''UNMEASURED: no gate run was measured -- 0 PASS runs at or above the plausibility floor ({int(a.plausible_floor_ms)} ms) across {len([r for r in per_item_replay if r.get("replayed")])} replayed of {len(eligible_ids)} duration-eligible items (every run crashed, failed, timed out or was implausibly short, or nothing was replayed); DEC-36 is not met by this run.''', 4)
     replayed = {r["item_id"]: r for r in per_item_replay if r.get("replayed")}
     short = []
     for iid in eligible_ids:
@@ -483,23 +478,13 @@ def protocol_assessment(a, items, eligible_ids, per_item_replay, overall_measure
             continue
         m = r.get("measured_runs", {})
         if m.get("cold", 0) < REPLAY_FULL_RUNS or m.get("warm", 0) < REPLAY_FULL_RUNS:
-            short.append("%s (measured cold %d/%d, warm %d/%d)" % (
-                iid, m.get("cold", 0), REPLAY_FULL_RUNS, m.get("warm", 0), REPLAY_FULL_RUNS))
+            short.append(f'''{iid} (measured cold {int(m.get("cold", 0))}/{int(REPLAY_FULL_RUNS)}, warm {int(m.get("warm", 0))}/{int(REPLAY_FULL_RUNS)})''')
     if (a.cold_runs >= REPLAY_FULL_RUNS and a.warm_runs >= REPLAY_FULL_RUNS and eligible_ids
             and not short):
-        return ("DEC-36 protocol met: every one of the %d duration-eligible items has >= %d measured (PASS, "
-                "plausible) cold and >= %d measured warm runs (--cold-runs %d --warm-runs %d)." % (
-                    len(eligible_ids), REPLAY_FULL_RUNS, REPLAY_FULL_RUNS, a.cold_runs, a.warm_runs), None)
+        return (f"DEC-36 protocol met: every one of the {len(eligible_ids)} duration-eligible items has >= {int(REPLAY_FULL_RUNS)} measured (PASS, plausible) cold and >= {int(REPLAY_FULL_RUNS)} measured warm runs (--cold-runs {int(a.cold_runs)} --warm-runs {int(a.warm_runs)}).", None)
     eligible_replayed = len([i for i in eligible_ids if i in replayed])
     return (
-        "DEC-36 mandates >=10 cold + >=10 warm gate-window replays per sample item. This run used "
-        "--cold-runs %d --warm-runs %d and replayed %d of %d duration-eligible items (measured per-run "
-        "cost ~%.1f min, %s). Items short of %d measured runs per phase: %s. A full-compliance run "
-        "(>=10/>=10 measured across all %d duration-eligible items) is extrapolated to cost ~%.1f hours "
-        "and is TRACKED AS AN OWED FOLLOW-UP, never silently treated as already satisfied." % (
-            a.cold_runs, a.warm_runs, eligible_replayed, len(eligible_ids),
-            MEASURED_PER_RUN_S / 60.0, a.gate_cmd, REPLAY_FULL_RUNS, "; ".join(short) or "none",
-            len(eligible_ids), (len(eligible_ids) * 2 * REPLAY_FULL_RUNS * MEASURED_PER_RUN_S) / 3600.0),
+        f'''DEC-36 mandates >=10 cold + >=10 warm gate-window replays per sample item. This run used --cold-runs {int(a.cold_runs)} --warm-runs {int(a.warm_runs)} and replayed {int(eligible_replayed)} of {len(eligible_ids)} duration-eligible items (measured per-run cost ~{float(MEASURED_PER_RUN_S / 60.0):.1f} min, {a.gate_cmd}). Items short of {int(REPLAY_FULL_RUNS)} measured runs per phase: {("; ".join(short) or "none")}. A full-compliance run (>=10/>=10 measured across all {len(eligible_ids)} duration-eligible items) is extrapolated to cost ~{float((len(eligible_ids) * 2 * REPLAY_FULL_RUNS * MEASURED_PER_RUN_S) / 3600.0):.1f} hours and is TRACKED AS AN OWED FOLLOW-UP, never silently treated as already satisfied.''',
         None)
 
 
@@ -574,8 +559,7 @@ def main(argv):
     if sample.get("state") != "OK" or not items:
         # Recorded in the doc (sample.state) and said aloud: a baseline over zero
         # items is not silently presented as a measured one.
-        print("collect_baseline: WARNING: the sample has state=%r with %d item(s) -- the baseline below "
-              "measures nothing" % (sample.get("state"), len(items)), file=sys.stderr)
+        print(f'''collect_baseline: WARNING: the sample has state={sample.get("state")!r} with {len(items)} item(s) -- the baseline below measures nothing''', file=sys.stderr)
 
     # --- freeze every item (cheap, always full DEC-03 compliance) ---
     freeze_dir = os.path.join(a.out_dir, "freeze")
@@ -719,28 +703,26 @@ def main(argv):
     doc["schema"] = SCHEMA
     doc["body_hash"] = body_hash_of(doc)
     doc["run_meta"] = {"tool": "collect_baseline.py", "generated_at": datetime.datetime.now(
-        datetime.timezone.utc).isoformat()}
+        datetime.UTC).isoformat()}
 
     out_path = os.path.join(a.out_dir, "baseline.json")
     atomic_write_json(doc, out_path)
 
     md_lines = [
         "# Fast-Dev-Cycles Frozen Baseline (T045)", "",
-        "as_of=%s window_days=%d gate_cmd=%s" % (a.as_of, a.window_days, a.gate_cmd), "",
-        "## Sample: %d items (%s)" % (len(items), sample.get("strata", {})), "",
+        f"as_of={a.as_of} window_days={int(a.window_days)} gate_cmd={a.gate_cmd}", "",
+        f'''## Sample: {len(items)} items ({sample.get("strata", {})})''', "",
         "## Gate-window replay (cold/warm medians, ms)", "",
         "| type | cold n | cold median | warm n | warm median |",
         "|---|---|---|---|---|",
     ]
     for itype, entry in sorted(per_type_medians.items()):
-        md_lines.append("| %s | %d | %s | %d | %s |" % (
-            itype, entry["cold"]["n_runs"], entry["cold"]["median_ms"],
-            entry["warm"]["n_runs"], entry["warm"]["median_ms"]))
+        md_lines.append(f'''| {itype} | {int(entry["cold"]["n_runs"])} | {entry["cold"]["median_ms"]} | {int(entry["warm"]["n_runs"])} | {entry["warm"]["median_ms"]} |''')
     md_lines += ["", full_protocol_note, "", "## Reopen baseline (matched denominators)", ""]
     md_lines.append("| type | closed | reopened | rate |")
     md_lines.append("|---|---|---|---|")
     for itype, e in sorted(reopen.get("by_type", {}).items()):
-        md_lines.append("| %s | %d | %d | %s |" % (itype, e["closed_in_window"], e["reopened_in_window"], e["reopen_rate"]))
+        md_lines.append(f'''| {itype} | {int(e["closed_in_window"])} | {int(e["reopened_in_window"])} | {e["reopen_rate"]} |''')
     with open(os.path.join(a.out_dir, "baseline.md"), "w") as fh:
         fh.write("\n".join(md_lines) + "\n")
 
@@ -750,8 +732,7 @@ def main(argv):
     if unmeasured_rc is not None:
         print(f"collect_baseline: {full_protocol_note}", file=sys.stderr)
     if harness_errors:
-        print("collect_baseline: BLIND: %d harness error(s): %s" % (
-            len(harness_errors), "; ".join("{} {}".format(h["item_id"], h["stage"]) for h in harness_errors)),
+        print(f'''collect_baseline: BLIND: {len(harness_errors)} harness error(s): {"; ".join("{} {}".format(h["item_id"], h["stage"]) for h in harness_errors)}''',
             file=sys.stderr)
         return 4
     if unmeasured_rc is not None:

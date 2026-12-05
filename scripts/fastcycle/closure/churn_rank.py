@@ -127,7 +127,8 @@ Side-effects: writes --out via fc_common.py's atomic emit path (C-002). Read-onl
 mutating git command. Python stdlib only.
 """
 import os as _ge_os  # git-env-hermetic: clear the caller's repository-locating git variables first (list = CL_GIT_SCRUB_VARS of scripts/lib/constitution_layout.sh; checked by scripts/validation/git_env_class_census.py)
-for _ge_v in "GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_NAMESPACE GIT_SHALLOW_FILE GIT_GRAFT_FILE GIT_REPLACE_REF_BASE GIT_NO_REPLACE_OBJECTS GIT_QUARANTINE_PATH GIT_INTERNAL_SUPER_PREFIX".split(): _ge_os.environ.pop(_ge_v, None)
+
+for _ge_v in "GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_NAMESPACE GIT_SHALLOW_FILE GIT_GRAFT_FILE GIT_REPLACE_REF_BASE GIT_NO_REPLACE_OBJECTS GIT_QUARANTINE_PATH GIT_INTERNAL_SUPER_PREFIX".split(): _ge_os.environ.pop(_ge_v, None)  # noqa: SIM905 (canonical git-env hermetic scrub line; git_env_class_census.py matches this exact .split() form)
 import argparse
 import datetime
 import difflib
@@ -141,7 +142,7 @@ import tempfile
 _HERE = os.path.dirname(os.path.abspath(__file__))
 _FC_DIR = os.path.dirname(_HERE)  # constitution/scripts/fastcycle
 sys.path.insert(0, os.path.join(_FC_DIR, "lib"))
-import fc_common  # noqa: E402  (sibling module; shared C-001..C-004 conventions)
+import fc_common  #  (sibling module; shared C-001..C-004 conventions)
 
 SCHEMA = "churn_rank/v1"
 GIT_TIMEOUT_S = 60  # generous bound; a --follow log on this project's real repos measures well under 1s
@@ -156,7 +157,7 @@ def _run_git(repo_root, args, timeout_s=GIT_TIMEOUT_S):
     nonzero cleanly -- neither of those is a subprocess-level fault)."""
     try:
         return subprocess.run(["git", "-C", repo_root] + args, capture_output=True, text=True,
-                               timeout=timeout_s)
+                               timeout=timeout_s, check=False)
     except (OSError, subprocess.TimeoutExpired, UnicodeDecodeError, ValueError):
         return None
 
@@ -179,7 +180,7 @@ def _commit_dates(repo_root, path, as_of):
     if result is None:
         return "blind", f"git log invocation failed for {path}"
     if result.returncode != 0:
-        return "blind", "git log exited %d for %s: %s" % (result.returncode, path, result.stderr.strip())
+        return "blind", f"git log exited {int(result.returncode)} for {path}: {result.stderr.strip()}"
     all_dates = [ln for ln in result.stdout.splitlines() if ln]
     return "ok", sorted(d for d in all_dates if d <= as_of)
 
@@ -193,21 +194,21 @@ def _self_check():
     (C-001 exit 3)."""
     try:
         with tempfile.TemporaryDirectory(prefix="churn_rank_selfcheck_") as tmp:
-            r = subprocess.run(["git", "init", "-q", "."], cwd=tmp, capture_output=True, text=True)
+            r = subprocess.run(["git", "init", "-q", "."], cwd=tmp, capture_output=True, text=True, check=False)
             if r.returncode != 0:
                 return f"self-check: git init failed: {r.stderr.strip()}"
             for key, val in (("user.name", "Churn Rank Selfcheck"),
                               ("user.email", "selfcheck@churn_rank.invalid"),
                               ("commit.gpgsign", "false")):
-                subprocess.run(["git", "config", key, val], cwd=tmp, capture_output=True, text=True)
+                subprocess.run(["git", "config", key, val], cwd=tmp, capture_output=True, text=True, check=False)
             present_name = "present_needle.txt"
             with open(os.path.join(tmp, present_name), "w", encoding="utf-8") as fh:
                 fh.write("needle\n")
-            subprocess.run(["git", "add", present_name], cwd=tmp, capture_output=True, text=True)
+            subprocess.run(["git", "add", present_name], cwd=tmp, capture_output=True, text=True, check=False)
             env = dict(os.environ, GIT_AUTHOR_DATE="2020-01-01 12:00:00 +0000",
                        GIT_COMMITTER_DATE="2020-01-01 12:00:00 +0000")
             r = subprocess.run(["git", "commit", "-q", "-m", "self-check: present needle"], cwd=tmp,
-                                env=env, capture_output=True, text=True)
+                                env=env, capture_output=True, text=True, check=False)
             if r.returncode != 0:
                 return f"self-check: git commit failed: {r.stderr.strip()}"
             kind, dates = _commit_dates(tmp, present_name, "2099-12-31")
@@ -239,7 +240,7 @@ def _validate_components(doc):
     seen_ids = set()
     for i, c in enumerate(doc["components"]):
         if not isinstance(c, dict) or not isinstance(c.get("id"), str) or not c["id"]:
-            return None, "components[%d] must be an object with a non-empty string 'id'" % i
+            return None, f"components[{int(i)}] must be an object with a non-empty string 'id'"
         if c["id"] in seen_ids:
             return None, "duplicate component id {!r}".format(c["id"])
         seen_ids.add(c["id"])
@@ -250,7 +251,7 @@ def _validate_components(doc):
         for j, p in enumerate(paths):
             if (not isinstance(p, dict) or not isinstance(p.get("repo"), str) or not p["repo"]
                     or not isinstance(p.get("path"), str) or not p["path"]):
-                return None, "component %r paths[%d] must be {'repo': str, 'path': str}" % (c["id"], j)
+                return None, f'''component {c["id"]!r} paths[{int(j)}] must be {{'repo': str, 'path': str}}'''
             clean_paths.append({"repo": p["repo"], "path": p["path"]})
         comps.append({"id": c["id"], "paths": clean_paths})
     return comps, None
@@ -398,7 +399,7 @@ def _main_impl(argv):
         body1, code1, diag1 = compute_body(comps, repo_roots, a.as_of)
         body2, code2, diag2 = compute_body(comps, repo_roots, a.as_of)
         if code1 == 4 or code2 == 4:
-            print("churn_rank: BLIND during determinism-check: %s" % (diag1 or diag2), file=sys.stderr)
+            print(f"churn_rank: BLIND during determinism-check: {(diag1 or diag2)}", file=sys.stderr)
             return 4
         canon1 = fc_common.canon(body1).encode("utf-8")
         canon2 = fc_common.canon(body2).encode("utf-8")

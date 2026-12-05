@@ -153,8 +153,7 @@ import tempfile
 _TOKENS_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "tokens")
 if _TOKENS_DIR not in sys.path:
     sys.path.insert(0, _TOKENS_DIR)
-import transcript_ingest  # noqa: E402  (path-inserted import, see above)
-
+import transcript_ingest  #  (path-inserted import, see above)
 
 EXIT_OK = 0
 EXIT_FINDING = 1
@@ -234,8 +233,7 @@ def _check_and_record_class(class_id, prefix_bytes, state_dir):
         }
         _write_json_atomic(state_path, record)
         return True, (
-            "first observation recorded for this class (prefix=%dB, sha256=%s)"
-            % (len(prefix_bytes), digest)
+            f"first observation recorded for this class (prefix={len(prefix_bytes)}B, sha256={digest})"
         )
 
     try:
@@ -252,20 +250,11 @@ def _check_and_record_class(class_id, prefix_bytes, state_dir):
         record["prefix_len"] = len(prefix_bytes)
         _write_json_atomic(state_path, record)
         return True, (
-            "byte-identical to the previously recorded [core][subset] prefix "
-            "(sha256=%s, now %d observation(s))" % (digest, record["observations"])
+            f'''byte-identical to the previously recorded [core][subset] prefix (sha256={digest}, now {int(record["observations"])} observation(s))'''
         )
 
     return False, (
-        "tool-list-byte-identity VIOLATED for class %r: this composition's "
-        "[core][subset] prefix (sha256=%s, %dB) differs from the one "
-        "previously recorded for this class (sha256=%s, %sB, recorded at "
-        "%s) — a caching provider will NOT serve a cache read across these "
-        "two dispatches"
-        % (
-            class_id, digest, len(prefix_bytes),
-            record.get("prefix_sha256"), record.get("prefix_len"), state_path,
-        )
+        f'''tool-list-byte-identity VIOLATED for class {class_id!r}: this composition's [core][subset] prefix (sha256={digest}, {len(prefix_bytes)}B) differs from the one previously recorded for this class (sha256={record.get("prefix_sha256")}, {record.get("prefix_len")}B, recorded at {state_path}) — a caching provider will NOT serve a cache read across these two dispatches'''
     )
 
 
@@ -309,9 +298,7 @@ def cmd_compose(args):
         return EXIT_USAGE
 
     print(
-        "dispatch_prefix: composed [core][subset][per-item] -> %s "
-        "(core=%dB subset=%dB per_item=%dB prefix=%dB total=%dB)"
-        % (args.out, len(core), len(subset), len(per_item), len(prefix), len(composed))
+        f"dispatch_prefix: composed [core][subset][per-item] -> {args.out} (core={len(core)}B subset={len(subset)}B per_item={len(per_item)}B prefix={len(prefix)}B total={len(composed)}B)"
     )
     return EXIT_OK
 
@@ -330,20 +317,18 @@ def cmd_verify_class(args):
         return EXIT_USAGE
     if len(cores) != len(subsets):
         print(
-            "dispatch_prefix: verify-class requires the SAME number of --core "
-            "and --subset flags (paired by position): got %d --core, %d --subset"
-            % (len(cores), len(subsets)),
+            f"dispatch_prefix: verify-class requires the SAME number of --core and --subset flags (paired by position): got {len(cores)} --core, {len(subsets)} --subset",
             file=sys.stderr,
         )
         return EXIT_USAGE
 
     prefixes = []
     for i, (core_path, subset_path) in enumerate(zip(cores, subsets)):
-        core, err = _read_bytes(core_path, "--core[%d]" % i)
+        core, err = _read_bytes(core_path, f"--core[{int(i)}]")
         if err:
             print(f"dispatch_prefix: {err}", file=sys.stderr)
             return EXIT_USAGE
-        subset, err = _read_bytes(subset_path, "--subset[%d]" % i)
+        subset, err = _read_bytes(subset_path, f"--subset[{int(i)}]")
         if err:
             print(f"dispatch_prefix: {err}", file=sys.stderr)
             return EXIT_USAGE
@@ -353,20 +338,13 @@ def cmd_verify_class(args):
     mismatches = [i for i, p in enumerate(prefixes) if p != first]
     if mismatches:
         print(
-            "dispatch_prefix: verify-class: %d of %d pair(s) do NOT share a "
-            "byte-identical [core][subset] prefix with pair 0 — indices %s "
-            "(bullet 2's tool-list-byte-identity invariant is BROKEN for this "
-            "class; a caching provider will NOT serve a cache read across "
-            "these dispatches)"
-            % (len(mismatches), len(prefixes), mismatches),
+            f"dispatch_prefix: verify-class: {len(mismatches)} of {len(prefixes)} pair(s) do NOT share a byte-identical [core][subset] prefix with pair 0 — indices {mismatches} (bullet 2's tool-list-byte-identity invariant is BROKEN for this class; a caching provider will NOT serve a cache read across these dispatches)",
             file=sys.stderr,
         )
         return EXIT_FINDING
 
     print(
-        "dispatch_prefix: verify-class: all %d pair(s) share a byte-identical "
-        "[core][subset] prefix (%d bytes, sha256=%s)"
-        % (len(prefixes), len(first), hashlib.sha256(first).hexdigest())
+        f"dispatch_prefix: verify-class: all {len(prefixes)} pair(s) share a byte-identical [core][subset] prefix ({len(first)} bytes, sha256={hashlib.sha256(first).hexdigest()})"
     )
     return EXIT_OK
 
@@ -386,8 +364,7 @@ def cmd_cache_status(args):
     ingest_rc = transcript_ingest.main(["ingest", args.transcript, "--db", db_path])
     if ingest_rc != 0:
         print(
-            "dispatch_prefix: transcript_ingest.py ingest of %s failed (rc=%d) — "
-            "cannot determine cache status" % (args.transcript, ingest_rc),
+            f"dispatch_prefix: transcript_ingest.py ingest of {args.transcript} failed (rc={int(ingest_rc)}) — cannot determine cache status",
             file=sys.stderr,
         )
         return EXIT_USAGE
@@ -437,9 +414,7 @@ def cmd_cache_status(args):
 
     if cache_read > 0:
         print(
-            "dispatch_prefix: CACHE HIT for msg-id %s: cache_read_input_tokens=%d "
-            "(measured, > 0) — this dispatch's [core][subset] prefix reused a "
-            "previously cached prefix" % (args.msg_id, cache_read)
+            f"dispatch_prefix: CACHE HIT for msg-id {args.msg_id}: cache_read_input_tokens={int(cache_read)} (measured, > 0) — this dispatch's [core][subset] prefix reused a previously cached prefix"
         )
     else:
         print(

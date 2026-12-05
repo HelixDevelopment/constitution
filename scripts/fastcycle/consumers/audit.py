@@ -76,7 +76,8 @@ inspection for) and is currently unused when the GitHub API alone
 suffices, which it does for every measurement CA-011 currently defines.
 """
 import os as _ge_os  # git-env-hermetic: clear the caller's repository-locating git variables first (list = CL_GIT_SCRUB_VARS of scripts/lib/constitution_layout.sh; checked by scripts/validation/git_env_class_census.py)
-for _ge_v in "GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_NAMESPACE GIT_SHALLOW_FILE GIT_GRAFT_FILE GIT_REPLACE_REF_BASE GIT_NO_REPLACE_OBJECTS GIT_QUARANTINE_PATH GIT_INTERNAL_SUPER_PREFIX".split(): _ge_os.environ.pop(_ge_v, None)
+
+for _ge_v in "GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_NAMESPACE GIT_SHALLOW_FILE GIT_GRAFT_FILE GIT_REPLACE_REF_BASE GIT_NO_REPLACE_OBJECTS GIT_QUARANTINE_PATH GIT_INTERNAL_SUPER_PREFIX".split(): _ge_os.environ.pop(_ge_v, None)  # noqa: SIM905 (canonical git-env hermetic scrub line; git_env_class_census.py matches this exact .split() form)
 import argparse
 import glob
 import hashlib
@@ -88,7 +89,11 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 try:
-    from _layout import LAYOUT_RELS, local_gitlink, scrub_git_env  # noqa: E402  (the ONE layout list)
+    from _layout import (  #  (the ONE layout list)
+        LAYOUT_RELS,
+        local_gitlink,
+        scrub_git_env,
+    )
 except ImportError:
     # Only when this file runs as a lone scratch copy (the guard-viability
     # mutants of scripts/fastcycle/tests/test_consumer_audit_red.sh copy
@@ -120,7 +125,7 @@ except ImportError:
             try:
                 proc = subprocess.run(["git", "-C", checkout, "ls-tree", "HEAD", "--", rel],
                                       capture_output=True, text=True, timeout=timeout,
-                                      env=git_env())
+                                      env=git_env(), check=False)
             except (OSError, subprocess.TimeoutExpired):
                 continue
             if proc.returncode == 0 and "160000 commit" in proc.stdout:
@@ -156,7 +161,7 @@ def repo_root_of_config(config_path):
 
 def sh(args, cwd=None, timeout=20):
     try:
-        proc = subprocess.run(args, cwd=cwd, capture_output=True, text=True, timeout=timeout)
+        proc = subprocess.run(args, cwd=cwd, capture_output=True, text=True, timeout=timeout, check=False)
     except (OSError, subprocess.TimeoutExpired):
         return None
     if proc.returncode != 0:
@@ -170,7 +175,7 @@ def measure_behind(const_root, gitlink):
     # cat-file -e prints nothing and exits 0 iff the object exists (T177
     # Round 3 minor: a leftover duplicate `exists = sh(...)` call whose
     # result was never read is removed).
-    proc = subprocess.run(["git", "-C", const_root, "cat-file", "-e", gitlink], capture_output=True, timeout=20)
+    proc = subprocess.run(["git", "-C", const_root, "cat-file", "-e", gitlink], capture_output=True, timeout=20, check=False)
     if proc.returncode != 0:
         return None
     out = sh(["git", "-C", const_root, "rev-list", "--count", f"{gitlink}..HEAD"])
@@ -187,7 +192,7 @@ def gh_contents(project_id, path):
         proc = subprocess.run(
             ["gh", "api", f"repos/{project_id}/contents/{path}"],
             capture_output=True, text=True, timeout=20,
-        )
+         check=False)
     except (OSError, subprocess.TimeoutExpired):
         return None
     if proc.returncode != 0:
@@ -202,11 +207,11 @@ def risk_and_effort(behind):
     if behind is None:
         return "MEDIUM", "behind_head_by UNMEASURED -- risk cannot be lower-bounded, defaults to MEDIUM pending measurement", None
     if behind <= 50:
-        risk, reason = "LOW", "behind_head_by=%d (<=50)" % behind
+        risk, reason = "LOW", f"behind_head_by={int(behind)} (<=50)"
     elif behind <= 200:
-        risk, reason = "MEDIUM", "behind_head_by=%d (51-200)" % behind
+        risk, reason = "MEDIUM", f"behind_head_by={int(behind)} (51-200)"
     else:
-        risk, reason = "HIGH", "behind_head_by=%d (>200)" % behind
+        risk, reason = "HIGH", f"behind_head_by={int(behind)} (>200)"
     effort_hours = max(1, round(behind / 50.0, 1))
     return risk, reason, effort_hours
 
@@ -352,7 +357,7 @@ def audit_one(project, const_root):
         "constitution_pointer": gitlink,
         "behind_head_by": behind if behind is not None else "UNMEASURED",
         "gaps": gaps,
-        "migration_effort": "ESTIMATE:%s" % (effort if effort is not None else "1"),
+        "migration_effort": f'''ESTIMATE:{(effort if effort is not None else "1")}''',
         "risk": risk,
         "risk_reason": risk_reason,
         "measurements": measurements,
@@ -424,14 +429,12 @@ def cmd_audit(args):
     missing_ids = expected_ids - on_disk_ids
     if missing_ids:
         print(
-            "audit.py: CA-010 report coverage mismatch: %d/%d enumerated project(s) have no ConsumerAuditReport on disk: %s"
-            % (len(expected_ids) - len(missing_ids), len(expected_ids), ", ".join(sorted(missing_ids))),
+            f'''audit.py: CA-010 report coverage mismatch: {int(len(expected_ids) - len(missing_ids))}/{len(expected_ids)} enumerated project(s) have no ConsumerAuditReport on disk: {", ".join(sorted(missing_ids))}''',
             file=sys.stderr,
         )
         sys.exit(1)
     print(
-        "audit.py: wrote %d ConsumerAuditReport(s) to %s (verified %d/%d enumerated project_id(s) present on disk)"
-        % (written, args.out, len(expected_ids & on_disk_ids), len(expected_ids))
+        f"audit.py: wrote {int(written)} ConsumerAuditReport(s) to {args.out} (verified {len(expected_ids & on_disk_ids)}/{len(expected_ids)} enumerated project_id(s) present on disk)"
     )
     sys.exit(0)
 
@@ -992,13 +995,13 @@ def cmd_summary(args):
     if not coverage_trusted:
         why = []
         if enumeration_reachability == "degraded":
-            why.append("the consumers file comes from a DEGRADED enumeration (%d probe(s) failed) -- its project set is incomplete" % len(degraded))
+            why.append(f"the consumers file comes from a DEGRADED enumeration ({len(degraded)} probe(s) failed) -- its project set is incomplete")
         elif enumeration_reachability == "unrecorded":
             why.append("the consumers file carries no source_reachability block -- completeness of its project set is unknown")
         elif enumeration_reachability == "incomplete":
             why.append("the consumers file's source_reachability block lacks a github_degraded and/or gitlab_degraded LIST -- completeness of its project set is unproven")
         if conflicting:
-            why.append("%d project(s) have conflicting valid records: %s" % (len(conflicting), ", ".join(sorted(conflicting))))
+            why.append(f'''{len(conflicting)} project(s) have conflicting valid records: {", ".join(sorted(conflicting))}''')
         if review_ref_verification == "presence-only":
             why.append("no --reviews archive was supplied to this invocation -- every MIGRATED record's review_ref was checked for PRESENCE only, never genuinely verified against CA-024's verdict/findings/tier/effort predicate (T177 Round 9 I2)")
         print("audit.py summary: coverage NOT trusted: {}".format("; ".join(why)), file=sys.stderr)

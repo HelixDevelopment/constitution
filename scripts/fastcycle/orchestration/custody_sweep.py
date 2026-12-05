@@ -210,8 +210,8 @@ tests/fixtures/custody_sweep/ in the `selftest` subcommand, exactly as
 C-005 mandates every tool's self-validation triple do).
 """
 import os as _ge_os  # git-env-hermetic: clear the caller's repository-locating git variables first (list = CL_GIT_SCRUB_VARS of scripts/lib/constitution_layout.sh; checked by scripts/validation/git_env_class_census.py)
-for _ge_v in "GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_NAMESPACE GIT_SHALLOW_FILE GIT_GRAFT_FILE GIT_REPLACE_REF_BASE GIT_NO_REPLACE_OBJECTS GIT_QUARANTINE_PATH GIT_INTERNAL_SUPER_PREFIX".split(): _ge_os.environ.pop(_ge_v, None)
-import argparse
+
+for _ge_v in "GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_NAMESPACE GIT_SHALLOW_FILE GIT_GRAFT_FILE GIT_REPLACE_REF_BASE GIT_NO_REPLACE_OBJECTS GIT_QUARANTINE_PATH GIT_INTERNAL_SUPER_PREFIX".split(): _ge_os.environ.pop(_ge_v, None)  # noqa: SIM905 (canonical git-env hermetic scrub line; git_env_class_census.py matches this exact .split() form)
 import hashlib
 import json
 import os
@@ -230,8 +230,9 @@ import tempfile
 _LIB_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "lib")
 if _LIB_DIR not in sys.path:
     sys.path.insert(0, _LIB_DIR)
-import fc_common  # noqa: E402  (path-inserted import, see above)
-import fc_entry  # noqa: E402  (T140 Round 10 review: the ONE shared CLI-entry
+import fc_common  #  (path-inserted import, see above)
+import fc_entry
+
 # primitive -- emit_result/diag channel split, FcArgumentParser, run_cli_main,
 # safe_str, scan_argv_for_out, invalidate_stale_out -- see fc_entry.py's own
 # module docstring; replaces this file's own former per-tool copies of every
@@ -538,7 +539,7 @@ def _run(args, cwd=None, check=True, env=None):
 
     out, err = _dec(out_b), _dec(err_b)
     if check and rc != 0:
-        raise RuntimeError("command failed (rc=%d): %s\nstderr: %s" % (rc, " ".join(args), err.strip()))
+        raise RuntimeError(f'''command failed (rc={int(rc)}): {" ".join(args)}\nstderr: {err.strip()}''')
     return rc, out, err
 
 
@@ -1368,9 +1369,7 @@ def worktree_admin_dir_problems(path, env=None):
     if lost is None:
         return None, why
     if lost:
-        problems.append("%d commit(s) reachable only through this worktree's own refs/reflog/pseudo-refs "
-                        "(no branch/tag/remote ref holds them; they die with the worktree), e.g. %s"
-                        % (len(lost), ", ".join(lost[:3])))
+        problems.append(f'''{len(lost)} commit(s) reachable only through this worktree's own refs/reflog/pseudo-refs (no branch/tag/remote ref holds them; they die with the worktree), e.g. {", ".join(lost[:3])}''')
     return problems, None
 
 
@@ -1402,8 +1401,7 @@ def stash_history_unanchored(root, ref, env=None):
     if lost is None:
         return None, why
     if lost:
-        return ["%d commit(s) of the stash's base history are reachable from no branch/tag/remote ref -- only "
-                "the stash keeps them alive (e.g. %s)" % (len(lost), ", ".join(lost[:3]))], None
+        return [f'''{len(lost)} commit(s) of the stash's base history are reachable from no branch/tag/remote ref -- only the stash keeps them alive (e.g. {", ".join(lost[:3])})'''], None
     return [], None
 
 
@@ -1621,8 +1619,8 @@ def _scratch_git_env(conv_pairs, extra=None):
     pairs = list(conv_pairs) + list(_SCRATCH_PINNED_CONFIG)
     env["GIT_CONFIG_COUNT"] = str(len(pairs))
     for n, (k, v) in enumerate(pairs):
-        env["GIT_CONFIG_KEY_%d" % n] = k
-        env["GIT_CONFIG_VALUE_%d" % n] = v
+        env[f"GIT_CONFIG_KEY_{int(n)}"] = k
+        env[f"GIT_CONFIG_VALUE_{int(n)}"] = v
     if extra:
         env.update(extra)
     return env
@@ -1715,7 +1713,7 @@ def _describe_tree_diff(live, restored):
 def _summarize(problems):
     shown = problems[:_ORACLE_MAX_LISTED]
     more = len(problems) - len(shown)
-    return "; ".join(_json_safe(shown)) + (" ... (+%d more)" % more if more > 0 else "")
+    return "; ".join(_json_safe(shown)) + (f" ... (+{int(more)} more)" if more > 0 else "")
 
 
 def _scratch_space_ok(path, head, tmpdir, env=None):
@@ -1856,11 +1854,8 @@ def restore_oracle_worktree(path, head, backup_full, env=None):
             live = _snapshot_files(path)
         problems = _describe_tree_diff(live, restored)
         if problems:
-            return False, ("%d path(s) differ between the LIVE worktree and the backup restored onto a "
-                           "fresh checkout of HEAD -- %s" % (len(problems), _summarize(problems)))
-        return True, ("backup applied onto a fresh isolated checkout of HEAD %s reproduces all %d live "
-                      "file(s) byte-for-byte (tracked, untracked and ignored alike), and the index holds "
-                      "no staged-only content" % (head, len(live)))
+            return False, (f"{len(problems)} path(s) differ between the LIVE worktree and the backup restored onto a fresh checkout of HEAD -- {_summarize(problems)}")
+        return True, (f"backup applied onto a fresh isolated checkout of HEAD {head} reproduces all {len(live)} live file(s) byte-for-byte (tracked, untracked and ignored alike), and the index holds no staged-only content")
     except (OSError, RuntimeError, ValueError) as exc:
         return False, f"could not prove restorability ({type(exc).__name__}: {exc})"
 
@@ -2206,7 +2201,7 @@ def cmd_inventory(a):
     def _isolated(kind, entry_id, build):
         try:
             return build()
-        except Exception as exc:
+        except Exception as exc:  # noqa: BLE001 -- deliberate broad catch at a tool boundary that reports rather than raises
             return {
                 "entry_kind": kind,
                 "entry_id": entry_id,
@@ -2246,7 +2241,7 @@ def cmd_inventory(a):
     # missing/not writable/a permissions error) used to crash this
     # subcommand uncaught with no honest verdict at all.
     try:
-        doc, text = write_doc(a.out, SCHEMA_INVENTORY, body, run_meta())
+        _doc, text = write_doc(a.out, SCHEMA_INVENTORY, body, run_meta())
     except OSError as exc:
         diag(f"custody_sweep inventory: cannot write --out {a.out}: {exc}", file=sys.stderr)
         return 2
@@ -2262,12 +2257,11 @@ def cmd_inventory(a):
     # verdict already landed durably in that file -- this line is then a
     # genuine, best-effort summary, unchanged from before, via `diag`.
     if a.out:
-        diag("custody_sweep inventory: %d stash + %d worktree entries -> %s"
-             % (len(stash_entries), len(wt_entries), a.out))
+        diag(f"custody_sweep inventory: {len(stash_entries)} stash + {len(wt_entries)} worktree entries -> {a.out}")
         return 0
     try:
         emit_result(text.rstrip("\n"))
-    except Exception as exc:
+    except Exception as exc:  # noqa: BLE001 -- a verdict-delivery failure is reported, never raised over an already-decided verdict
         diag("custody_sweep inventory: cannot deliver the inventory verdict to stdout "
              "(--out was not given, so stdout is this invocation's ONLY delivery channel): "
              f"{type(exc).__name__}: {safe_str(exc)}", file=sys.stderr)
@@ -2343,23 +2337,18 @@ def _validate_propose_entries_shape(entries):
     `limit_class.py`'s own `_validate_placement_fixture_shape` convention)."""
     for i, entry in enumerate(entries):
         if not isinstance(entry, dict):
-            return "entries[%d] is not a JSON object (got %s: %r)" % (i, type(entry).__name__, entry)
+            return f"entries[{int(i)}] is not a JSON object (got {type(entry).__name__}: {entry!r})"
         entry_kind = entry.get("entry_kind")
         if entry_kind is not None and not isinstance(entry_kind, str):
-            return "entries[%d].entry_kind must be a JSON string when present (got %s: %r)" % (
-                i, type(entry_kind).__name__, entry_kind)
+            return f"entries[{int(i)}].entry_kind must be a JSON string when present (got {type(entry_kind).__name__}: {entry_kind!r})"
         backup = entry.get("existing_backup")
         if backup is not None and not isinstance(backup, dict):
-            return "entries[%d].existing_backup must be a JSON object when present (got %s: %r)" % (
-                i, type(backup).__name__, backup)
+            return f"entries[{int(i)}].existing_backup must be a JSON object when present (got {type(backup).__name__}: {backup!r})"
         if isinstance(backup, dict):
             for field_name in ("backup_hash", "backup_artifact_path"):
                 field_val = backup.get(field_name)
                 if field_val is not None and not isinstance(field_val, str):
-                    return ("entries[%d].existing_backup.%s must be a JSON string when present "
-                            "(got %s: %r) -- this tool cannot re-hash or resolve a filesystem "
-                            "path from a non-string value") % (
-                                i, field_name, type(field_val).__name__, field_val)
+                    return f"entries[{int(i)}].existing_backup.{field_name} must be a JSON string when present (got {type(field_val).__name__}: {field_val!r}) -- this tool cannot re-hash or resolve a filesystem path from a non-string value"
     return None
 
 
@@ -2461,7 +2450,7 @@ def cmd_propose(a):
     # T140 Round 6 review finding R6-I2's sibling fix applied here too --
     # see cmd_inventory's own identical comment above.
     try:
-        doc, text = write_doc(a.out, SCHEMA_PROPOSE, body, run_meta())
+        _doc, text = write_doc(a.out, SCHEMA_PROPOSE, body, run_meta())
     except OSError as exc:
         diag(f"custody_sweep propose: cannot write --out {a.out}: {exc}", file=sys.stderr)
         return 2
@@ -2472,12 +2461,11 @@ def cmd_propose(a):
     # exit, never a swallowed rc=0 (live-reproduced on a 60-stash repo
     # whose proposal JSON is 13,728 bytes: `propose ... > /dev/full`).
     if a.out:
-        diag("custody_sweep propose: %d proposal(s) (%d allowed, %d refused) -> %s"
-             % (len(proposals), body["counts"]["allowed"], body["counts"]["refused"], a.out))
+        diag(f'''custody_sweep propose: {len(proposals)} proposal(s) ({int(body["counts"]["allowed"])} allowed, {int(body["counts"]["refused"])} refused) -> {a.out}''')
         return 0
     try:
         emit_result(text.rstrip("\n"))
-    except Exception as exc:
+    except Exception as exc:  # noqa: BLE001 -- a verdict-delivery failure is reported, never raised over an already-decided verdict
         diag("custody_sweep propose: cannot deliver the proposal verdict to stdout "
              "(--out was not given, so stdout is this invocation's ONLY delivery channel): "
              f"{type(exc).__name__}: {safe_str(exc)}", file=sys.stderr)
@@ -2585,7 +2573,7 @@ def cmd_verify_proposal(a):
     # T140 Round 6 review finding R6-I2's sibling fix applied here too --
     # see cmd_inventory's own identical comment above.
     try:
-        doc, text = write_doc(a.out, SCHEMA_VERIFY, body, run_meta())
+        _doc, text = write_doc(a.out, SCHEMA_VERIFY, body, run_meta())
     except OSError as exc:
         diag(f"custody_sweep verify-proposal: cannot write --out {a.out}: {exc}", file=sys.stderr)
         return 2
@@ -2600,7 +2588,7 @@ def cmd_verify_proposal(a):
         # omits the verdict text entirely.
         try:
             emit_result(text.rstrip("\n"))
-        except Exception as exc:
+        except Exception as exc:  # noqa: BLE001 -- a verdict-delivery failure is reported, never raised over an already-decided verdict
             diag("custody_sweep verify-proposal: cannot deliver the verify-proposal verdict to "
                  "stdout (--out was not given, so stdout is this invocation's ONLY delivery "
                  f"channel): {type(exc).__name__}: {safe_str(exc)}", file=sys.stderr)
@@ -2857,8 +2845,7 @@ def cmd_selftest(a):
         diag("custody_sweep selftest: discrimination needle FAILED -- fixture set has no "
               "both-sides coverage", file=sys.stderr)
         return 3
-    diag("custody_sweep selftest: ALL %d fixture(s) resolved correctly; REFUSED/ALLOWED genuinely "
-          "diverge (%d vs %d)" % (len(SELFTEST_FIXTURES), len(refused), len(allowed)))
+    diag(f"custody_sweep selftest: ALL {len(SELFTEST_FIXTURES)} fixture(s) resolved correctly; REFUSED/ALLOWED genuinely diverge ({len(refused)} vs {len(allowed)})")
     return 0
 
 
@@ -2871,20 +2858,19 @@ def run_determinism_check(argv, timeout_s=120):
     runs = []
     with tempfile.TemporaryDirectory() as tmp:
         for i in (1, 2):
-            out_i = os.path.join(tmp, "run%d.json" % i)
+            out_i = os.path.join(tmp, f"run{int(i)}.json")
             cmd = [sys.executable, os.path.abspath(__file__)] + inner + ["--out", out_i]
             try:
-                proc = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout_s)
+                proc = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout_s, check=False)
             except subprocess.TimeoutExpired:
-                diag("custody_sweep: determinism-check run %d timed out" % i, file=sys.stderr)
+                diag(f"custody_sweep: determinism-check run {int(i)} timed out", file=sys.stderr)
                 return 4
             if proc.returncode not in (0, 1) or not os.path.exists(out_i):
                 # T140 Round 10 review finding I1(c) (fixed here): see
                 # `handoff.py`'s own identically-purposed sibling fix for
                 # the full rationale.
                 diag(proc.stderr, end="", file=sys.stderr)
-                diag("custody_sweep: determinism-check run %d rc=%d, no honest verdict"
-                      % (i, proc.returncode), file=sys.stderr)
+                diag(f"custody_sweep: determinism-check run {int(i)} rc={int(proc.returncode)}, no honest verdict", file=sys.stderr)
                 return 4
             with open(out_i, encoding="utf-8") as fh:
                 runs.append(json.load(fh).get("body_hash"))
@@ -3001,7 +2987,7 @@ def _write_dispatch_internal_error_doc(out_path, subcommand, exc):
     }
     try:
         write_doc(out_path, SCHEMA_INTERNAL_ERROR, body, run_meta())
-    except Exception:
+    except Exception:  # noqa: BLE001, S110 -- best-effort teardown: a failed flush must not mask the real exit path
         pass
 
 
@@ -3028,7 +3014,7 @@ def main(argv):
         # immediately inside `run_determinism_check` itself.
         try:
             return run_determinism_check(argv)
-        except Exception as exc:
+        except Exception as exc:  # noqa: BLE001 -- the determinism harness reports an escaped exception instead of crashing the sweep
             diag(f"custody_sweep.py: --determinism-check raised an uncaught {type(exc).__name__}: {safe_str(exc)} -- this is a "
                   "genuinely unanticipated case; treat as unsafe/unverified until independently, "
                   "manually re-verified", file=sys.stderr)
@@ -3121,7 +3107,7 @@ def main(argv):
         _write_dispatch_internal_error_doc(out_path, subcommand, exc)
         diag(f"custody_sweep.py: {safe_str(exc)}", file=sys.stderr)
         return 2
-    except Exception as exc:
+    except Exception as exc:  # noqa: BLE001 -- deliberate broad catch at a tool boundary that reports rather than raises
         # T140 Round 7 review, the ONE top-level dispatch boundary wrapping
         # EVERY subcommand this file dispatches to (see
         # _write_dispatch_internal_error_doc's own docstring immediately

@@ -59,25 +59,27 @@ def apply(rel, pairs, cache):
     """the runners' rule: each anchor, in order, must occur exactly once in the progressively mutated text"""
     p = target_path(rel)
     if p not in cache:
-        cache[p] = open(p).read()
+        with open(p) as _fc_fh:
+            cache[p] = _fc_fh.read()
     src = cache[p]
     for i, (old, new) in enumerate(pairs):
         n = src.count(old)
         if n != 1:
-            return "pair %d of %s: anchor matched %d times: %r" % (i, rel, n, old[:80])
+            return f"pair {int(i)} of {rel}: anchor matched {int(n)} times: {old[:80]!r}"
         src = src.replace(old, new, 1)
     return None
 
 
 def load_runner():
-    t = open(RUNNER).read()
+    with open(RUNNER) as _fc_fh:
+        t = _fc_fh.read()
     a = t.index("<<'PYEOF'\n") + len("<<'PYEOF'\n")
     b = t.index("\ndef replica():", a)
     g = {"__name__": "anchor_census"}
     saved = sys.argv
     sys.argv = ["runner", FC, TESTS]
     try:
-        exec(compile(t[a:b], RUNNER, "exec"), g)
+        exec(compile(t[a:b], RUNNER, "exec"), g)  # noqa: S102 -- the harness deliberately executes the mutated runner source it just generated
     finally:
         sys.argv = saved
     return g["MUTS"], g["EQUIVS"]
@@ -101,7 +103,8 @@ TOKEN = re.compile(r"(cycle/\S+|lib/\S+)|\$'((?:\\.|[^'\\])*)'")
 
 
 def load_cleanup():
-    t = open(CLEANUP).read()
+    with open(CLEANUP) as _fc_fh:
+        t = _fc_fh.read()
     muts = []
     for m in re.finditer(r"^\s*if mk_mutant (\w+) (.*?); then", t, re.DOTALL | re.MULTILINE):
         toks = [(a or None, None if a else bash_ansi_c(b)) for a, b in TOKEN.findall(m.group(2))]
@@ -153,8 +156,7 @@ def main():
             drift.append((mid, why))
     for mid, why in drift:
         print(f"DRIFT {mid}: {why}")
-    print("SUMMARY mutants=%d equivs=%d cleanup=%d pairs=%d drift=%d needle=ok"
-          % (len(muts), len(equivs), len(cmuts), n, len(drift)))
+    print(f"SUMMARY mutants={len(muts)} equivs={len(equivs)} cleanup={len(cmuts)} pairs={int(n)} drift={len(drift)} needle=ok")
     return 1 if drift else 0
 
 

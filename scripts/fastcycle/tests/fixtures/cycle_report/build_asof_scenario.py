@@ -80,7 +80,8 @@ Commits:
   FUTURE followup ATM-277  author 09-20T09:00Z committer 09-20T10:00Z  (full mode only)
 """
 import os as _ge_os  # git-env-hermetic: clear the caller's repository-locating git variables first (list = CL_GIT_SCRUB_VARS of scripts/lib/constitution_layout.sh; checked by scripts/validation/git_env_class_census.py)
-for _ge_v in "GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_NAMESPACE GIT_SHALLOW_FILE GIT_GRAFT_FILE GIT_REPLACE_REF_BASE GIT_NO_REPLACE_OBJECTS GIT_QUARANTINE_PATH GIT_INTERNAL_SUPER_PREFIX".split(): _ge_os.environ.pop(_ge_v, None)
+
+for _ge_v in "GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_NAMESPACE GIT_SHALLOW_FILE GIT_GRAFT_FILE GIT_REPLACE_REF_BASE GIT_NO_REPLACE_OBJECTS GIT_QUARANTINE_PATH GIT_INTERNAL_SUPER_PREFIX".split(): _ge_os.environ.pop(_ge_v, None)  # noqa: SIM905 (canonical git-env hermetic scrub line; git_env_class_census.py matches this exact .split() form)
 import datetime
 import json
 import os
@@ -290,7 +291,7 @@ def _instant(seconds_from_cutoff, tz):
     cut = datetime.datetime.fromisoformat(M_CUTOFF)
     t = cut + datetime.timedelta(seconds=seconds_from_cutoff)
     if tz == "Z":
-        return t.astimezone(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%S+00:00")
+        return t.astimezone(datetime.UTC).strftime("%Y-%m-%dT%H:%M:%S+00:00")
     sign = 1 if tz[0] == "+" else -1
     off = datetime.timezone(sign * datetime.timedelta(hours=int(tz[1:3]), minutes=int(tz[4:6])))
     return t.astimezone(off).isoformat()
@@ -308,7 +309,7 @@ def matrix_cells():
 
     def new_id():
         n[0] += 1
-        return "ATM-%d" % n[0]
+        return f"ATM-{int(n[0])}"
 
     def opened(day="2026-03-01", t="08:00:00"):
         return ("Opened", "User", day, None, None, f"{day} {t}")
@@ -337,7 +338,7 @@ def matrix_cells():
                                     (closure_ev, "AI", "2026-03-15", None, f"qa/m/{aid}/x.log",
                                      "2026-03-15 10:00:00"),
                                     ("Reopened", "User", on_date, "manual-testing-detected", None, created)]
-                        cells.append({"cell_id": "window/%s/%s/%+d/%s/created%+d" % (ev, bound, off, fmt, shift),
+                        cells.append({"cell_id": f"window/{ev}/{bound}/{int(off):+d}/{fmt}/created{int(shift):+d}",
                                       "kind": "window",
                                       "dims": {"event": ev, "bound": bound, "offset_days": off,
                                                "on_date_format": fmt, "created_shift_days": shift,
@@ -356,7 +357,7 @@ def matrix_cells():
                 base = (f"fix {aid} base", _instant(-36000, "Z"), _instant(-32400, "Z"))
                 varied, other = _instant(off, tz), _instant(-7200, "Z")
                 cell_commit = (f"fix {aid} cell",) + ((varied, other) if who == "author" else (other, varied))
-                cells.append({"cell_id": "commit/%s/%+ds/%s" % (who, off, tz), "kind": "commit",
+                cells.append({"cell_id": f"commit/{who}/{int(off):+d}s/{tz}", "kind": "commit",
                               "dims": {"who": who, "offset_seconds": off, "tz": tz},
                               "items": [item("Bug", rows, commits=[base, cell_commit], aid=aid)]})
 
@@ -373,7 +374,7 @@ def matrix_cells():
                 cell_round = (_instant(off, tz), _instant(-1800, "Z"), 10)
             else:                  # straddles the cutoff
                 cell_round = (_instant(-3600, tz), _instant(3600, tz), 10)
-            cid = "review/%s/%+ds/%s" % (who, off, tz) if off is not None else f"review/straddle/{tz}"
+            cid = f"review/{who}/{int(off):+d}s/{tz}" if off is not None else f"review/straddle/{tz}"
             cells.append({"cell_id": cid, "kind": "review", "dims": {"who": who, "offset_seconds": off, "tz": tz},
                           "items": [item("Task", rows, rounds=[base, cell_round], aid=aid)]})
 
@@ -400,15 +401,15 @@ def matrix_cells():
             for k in range(3):
                 it = item("Task")
                 it["rows"] = [opened(),
-                              ("Completed", "AI", "2026-04-22", None, "qa/m/{}/x.log".format(it["atm_id"]), "2026-04-22 1%d:00:00" % k),
-                              ("Completed", "AI", "2026-05-05", None, "qa/m/bulklatest/%d.log" % k, "2026-05-05 1%d:00:00" % k)]
+                              ("Completed", "AI", "2026-04-22", None, "qa/m/{}/x.log".format(it["atm_id"]), f"2026-04-22 1{int(k)}:00:00"),
+                              ("Completed", "AI", "2026-05-05", None, f"qa/m/bulklatest/{int(k)}.log", f"2026-05-05 1{int(k)}:00:00")]
                 items.append(it)
         elif cid == "bulk_first_shared":
             for k in range(3):
                 it = item("Task")
                 it["rows"] = [opened(),
-                              ("Completed", "AI", "2026-04-23", None, "qa/m/bulkfirst/%d.log" % k, "2026-04-23 1%d:00:00" % k),
-                              ("Completed", "AI", "2026-05-06", None, "qa/m/{}/x.log".format(it["atm_id"]), "2026-05-06 1%d:00:00" % k)]
+                              ("Completed", "AI", "2026-04-23", None, f"qa/m/bulkfirst/{int(k)}.log", f"2026-04-23 1{int(k)}:00:00"),
+                              ("Completed", "AI", "2026-05-06", None, "qa/m/{}/x.log".format(it["atm_id"]), f"2026-05-06 1{int(k)}:00:00")]
                 items.append(it)
         elif cid == "pop_retro_reopen_only":
             it = item("Bug")
@@ -420,8 +421,8 @@ def matrix_cells():
             for k in range(3):
                 it = item("Bug")
                 it["rows"] = [opened(),
-                              ("Fixed", "AI", "2026-03-12", None, "qa/m/popbulk/%d.log" % k, "2026-03-12 1%d:00:00" % k),
-                              ("Reopened", "User", "2026-05-03", "manual-testing-detected", None, "2026-05-03 1%d:00:00" % k)]
+                              ("Fixed", "AI", "2026-03-12", None, f"qa/m/popbulk/{int(k)}.log", f"2026-03-12 1{int(k)}:00:00"),
+                              ("Reopened", "User", "2026-05-03", "manual-testing-detected", None, f"2026-05-03 1{int(k)}:00:00")]
                 items.append(it)
         elif cid == "precedence_bulk_and_retro":
             # V4-3: three items that are BOTH a bulk cluster (shared dir +
@@ -429,9 +430,9 @@ def matrix_cells():
             # Opened): the bulk rule takes precedence.
             for k in range(3):
                 it = item("Task")
-                it["rows"] = [opened("2026-05-08", "1%d:00:00" % k),
-                              ("Completed", "AI", "2026-05-08", None, "qa/m/bothbulk/%d.log" % k,
-                               "2026-05-08 1%d:00:20" % k)]
+                it["rows"] = [opened("2026-05-08", f"1{int(k)}:00:00"),
+                              ("Completed", "AI", "2026-05-08", None, f"qa/m/bothbulk/{int(k)}.log",
+                               f"2026-05-08 1{int(k)}:00:20")]
                 items.append(it)
         elif cid == "bulk_key_raw_on_date":
             # One dir, one calendar day, three on_date SHAPES: the bulk key is
@@ -439,8 +440,8 @@ def matrix_cells():
             # groups of one -- a day-keyed rule would make one bulk cluster.
             for k, od in enumerate(("2026-05-09", "2026-05-09 10:00:00", "2026-05-09T10:00:00")):
                 it = item("Task")
-                it["rows"] = [opened(), ("Completed", "AI", od, None, "qa/m/bulkraw/%d.log" % k,
-                                         "2026-05-09 1%d:00:00" % k)]
+                it["rows"] = [opened(), ("Completed", "AI", od, None, f"qa/m/bulkraw/{int(k)}.log",
+                                         f"2026-05-09 1{int(k)}:00:00")]
                 items.append(it)
         elif cid == "order_created_vs_seq":
             # Recency = (closure created_at, row id, atm_id). Written AFTER the
@@ -575,7 +576,7 @@ def build_matrix(out, mode):
                 continue
             d = os.path.join(rr, it["atm_id"])
             os.makedirs(d, exist_ok=True)
-            with open(os.path.join(d, "r%d.json" % k), "w", encoding="utf-8") as fh:
+            with open(os.path.join(d, f"r{int(k)}.json"), "w", encoding="utf-8") as fh:
                 json.dump({"schema": "review-record/v1", "item_id": it["atm_id"], "started_at": s,
                            "ended_at": e, "tokens": tok}, fh)
 

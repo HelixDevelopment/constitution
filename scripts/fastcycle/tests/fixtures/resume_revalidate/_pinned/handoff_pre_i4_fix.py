@@ -294,7 +294,7 @@ import tempfile
 _LIB_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "lib")
 if _LIB_DIR not in sys.path:
     sys.path.insert(0, _LIB_DIR)
-import fc_common  # noqa: E402  (path-inserted import, see above)
+import fc_common  #  (path-inserted import, see above)
 
 canon = fc_common.canon
 
@@ -329,7 +329,7 @@ def content_address(path):
 
 
 def _now_iso():
-    return datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    return datetime.datetime.now(datetime.UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
 def _hostname():
@@ -684,8 +684,7 @@ def cmd_resume_check(a):
     if safe:
         print("handoff: resume-check SAFE {} (handoff_id={})".format(a.handoff, doc.get("handoff_id")))
         return EXIT_OK
-    print("handoff: resume-check UNSAFE %s -- %d reason(s): %s"
-          % (a.handoff, len(reasons), ", ".join(sorted({r["class"] for r in reasons}))), file=sys.stderr)
+    print(f'''handoff: resume-check UNSAFE {a.handoff} -- {len(reasons)} reason(s): {", ".join(sorted({r["class"] for r in reasons}))}''', file=sys.stderr)
     return EXIT_FINDING
 
 

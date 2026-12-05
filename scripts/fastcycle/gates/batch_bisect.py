@@ -143,8 +143,6 @@ import json
 import os
 import re
 import shutil
-import signal
-import subprocess
 import sys
 import tempfile
 
@@ -157,7 +155,7 @@ import tempfile
 _LIB_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "lib")
 if _LIB_DIR not in sys.path:
     sys.path.insert(0, _LIB_DIR)
-import fc_common  # noqa: E402  (path-inserted import, see above)
+import fc_common  #  (path-inserted import, see above)
 
 canon = fc_common.canon
 body_hash_of = fc_common.body_hash_of
@@ -191,12 +189,11 @@ def is_safe_relative_target(rel_path):
     if os.path.isabs(rel_path):
         return False
     normalized = os.path.normpath(rel_path)
-    if normalized == os.pardir or normalized.startswith(os.pardir + os.sep):
-        return False
+    escapes = normalized == os.pardir or normalized.startswith(os.pardir + os.sep)
     # normpath collapses a leading '/' away on POSIX for a relative-looking
     # string like 'a/../../b' -> '../b', already caught above; an embedded
     # '..' that stays net-non-escaping (e.g. 'a/../b' -> 'b') is fine.
-    return True
+    return not escapes
 
 
 SCHEMA = "batch-bisect/v1"
@@ -243,11 +240,11 @@ def load_batch(path):
     seen_ids = set()
     for i, ch in enumerate(changes):
         if not isinstance(ch, dict):
-            sys.stderr.write("batch_bisect run: changes[%d] is not an object\n" % i)
+            sys.stderr.write(f"batch_bisect run: changes[{int(i)}] is not an object\n")
             return None
         for key in ("change_id", "target_file", "patch"):
             if not isinstance(ch.get(key), str) or not ch.get(key):
-                sys.stderr.write("batch_bisect run: changes[%d] missing string '%s'\n" % (i, key))
+                sys.stderr.write(f"batch_bisect run: changes[{int(i)}] missing string '{key}'\n")
                 return None
         cid = ch["change_id"]
         if cid in seen_ids:
@@ -352,7 +349,7 @@ def run_gate_on_tree(gate_path, tree_dir):
     return ("PASS" if result.returncode == 0 else "FAIL"), result.returncode
 
 
-class GateRunner(object):
+class GateRunner:
     """Owns the base_tree/patches/gate paths + a running gate_invocations
     counter (result.json's own transparency field: how many gate runs the
     bisection actually cost, proving the halving shortcut is genuinely
@@ -558,9 +555,7 @@ def cmd_run(args):
         doc2, exit_code2 = compute_batch_result(batch, args.base_tree, args.patches, args.gate)
         if doc2 is None:
             sys.stderr.write(
-                "batch_bisect run: --determinism-check: second run could not "
-                "produce a result (exit %d) -- no honest verdict, treating as "
-                "nondeterministic (exit 1)\n" % exit_code2
+                f"batch_bisect run: --determinism-check: second run could not produce a result (exit {int(exit_code2)}) -- no honest verdict, treating as nondeterministic (exit 1)\n"
             )
             return EXIT_FAIL_OR_FINDING
         h1 = body_hash_of(doc)
@@ -580,11 +575,9 @@ def cmd_run(args):
         return EXIT_USAGE
 
     if exit_code == EXIT_OK:
-        print("batch_bisect run: batch %s PASS (%d gate invocation(s), mode=%s) -- %s written"
-              % (batch["batch_id"], doc["gate_invocations"], doc["bisection_mode"], args.out))
+        print(f'''batch_bisect run: batch {batch["batch_id"]} PASS ({int(doc["gate_invocations"])} gate invocation(s), mode={doc["bisection_mode"]}) -- {args.out} written''')
     else:
-        print("batch_bisect run: batch %s FAIL -- culprit(s) %s (%d gate invocation(s), mode=%s) -- %s written"
-              % (batch["batch_id"], ", ".join(doc["culprits"]), doc["gate_invocations"], doc["bisection_mode"], args.out))
+        print(f'''batch_bisect run: batch {batch["batch_id"]} FAIL -- culprit(s) {", ".join(doc["culprits"])} ({int(doc["gate_invocations"])} gate invocation(s), mode={doc["bisection_mode"]}) -- {args.out} written''')
     return exit_code
 
 

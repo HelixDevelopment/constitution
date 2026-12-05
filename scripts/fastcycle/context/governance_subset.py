@@ -149,7 +149,8 @@ GS-001..GS-004 from the SAME public wording -- agreement between them is
 the proof, not a shared implementation.
 """
 import os as _ge_os  # git-env-hermetic: clear the caller's repository-locating git variables first (list = CL_GIT_SCRUB_VARS of scripts/lib/constitution_layout.sh; checked by scripts/validation/git_env_class_census.py)
-for _ge_v in "GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_NAMESPACE GIT_SHALLOW_FILE GIT_GRAFT_FILE GIT_REPLACE_REF_BASE GIT_NO_REPLACE_OBJECTS GIT_QUARANTINE_PATH GIT_INTERNAL_SUPER_PREFIX".split(): _ge_os.environ.pop(_ge_v, None)
+
+for _ge_v in "GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_NAMESPACE GIT_SHALLOW_FILE GIT_GRAFT_FILE GIT_REPLACE_REF_BASE GIT_NO_REPLACE_OBJECTS GIT_QUARANTINE_PATH GIT_INTERNAL_SUPER_PREFIX".split(): _ge_os.environ.pop(_ge_v, None)  # noqa: SIM905 (canonical git-env hermetic scrub line; git_env_class_census.py matches this exact .split() form)
 import argparse
 import hashlib
 import json
@@ -170,7 +171,7 @@ import urllib.parse
 _LIB_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "lib")
 if _LIB_DIR not in sys.path:
     sys.path.insert(0, _LIB_DIR)
-import fc_common  # noqa: E402
+import fc_common
 
 canon = fc_common.canon
 body_hash_of = fc_common.body_hash_of
@@ -188,7 +189,7 @@ body_hash_of = fc_common.body_hash_of
 _ANCHOR_LIB_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "anchors")
 if _ANCHOR_LIB_DIR not in sys.path:
     sys.path.insert(0, _ANCHOR_LIB_DIR)
-import anchor_lib  # noqa: E402
+import anchor_lib
 
 SCHEMA_SELECTION = "governance-subset-selection/v1"
 SCHEMA_MEASURE = "governance-subset-measure/v1"
@@ -381,7 +382,7 @@ def load_item_record(path):
         doc = json.load(fh)
     ci = doc.get("classification_inputs")
     if not isinstance(ci, dict):
-        raise ValueError(
+        raise ValueError(  # noqa: TRY004 -- the caller catches ValueError at the CLI boundary; TypeError would escape it
             f"--item-record {path!r} has no object 'classification_inputs' field"
         )
     return doc.get("item_id"), ci
@@ -449,9 +450,9 @@ def resolve_touched_path_classes(repo, diff_range, path_class_map_path):
     proc = subprocess.run(
         ["git", "-C", repo, "diff", "--name-only", f"{base}..{head}"],
         capture_output=True, text=True, timeout=30,
-    )
+     check=False)
     if proc.returncode != 0:
-        raise RuntimeError("git diff failed: %s" % (proc.stderr or proc.stdout))
+        raise RuntimeError(f"git diff failed: {(proc.stderr or proc.stdout)}")
     paths = [p for p in proc.stdout.splitlines() if p]
     classes = set()
     for p in paths:
@@ -603,8 +604,7 @@ def cmd_select(args):
         "index_path": os.path.abspath(args.index),
     }
     write_report(args.out, body, _run_meta())
-    print("governance_subset select: item=%s subset_id=%s anchors=%d fallback=%s"
-          % (item_id, subset_id, len(selected), fallback))
+    print(f"governance_subset select: item={item_id} subset_id={subset_id} anchors={len(selected)} fallback={fallback}")
     return 0
 
 
@@ -689,9 +689,7 @@ def cmd_render(args):
               f"source after write: {non_identical}", file=sys.stderr)
         return 1
 
-    print("governance_subset render: wrote %d anchors (%d bytes) to %s, "
-          "content_address=%s" % (len(selected), len(rendered_body.encode("utf-8")),
-                                   args.out, content_address))
+    print(f'''governance_subset render: wrote {len(selected)} anchors ({len(rendered_body.encode("utf-8"))} bytes) to {args.out}, content_address={content_address}''')
     return 0
 
 
@@ -849,8 +847,7 @@ def cmd_verify(args):
     missing = sorted(set(derived_selected) - set(recorded_selected))
     extra = sorted(set(recorded_selected) - set(derived_selected))
     if derived_selected == recorded_selected:
-        print("governance_subset verify: OK -- %r matches the re-derived selection "
-              "(%d anchors)" % (args.selection, len(derived_selected)))
+        print(f"governance_subset verify: OK -- {args.selection!r} matches the re-derived selection ({len(derived_selected)} anchors)")
         return 0
 
     print(f"governance_subset verify: WRONG SUBSET in {args.selection!r} -- missing={missing} extra={extra}", file=sys.stderr)
@@ -874,7 +871,7 @@ def run_determinism_check(cmd, argv, timeout_s=120):
             run_argv = list(inner)
             out_i = None
             if cmd in ("select", "render", "measure"):
-                out_i = os.path.join(tmp, "run%d.out" % i)
+                out_i = os.path.join(tmp, f"run{int(i)}.out")
                 if "--out" in run_argv:
                     idx = run_argv.index("--out")
                     run_argv[idx + 1] = out_i
@@ -882,9 +879,9 @@ def run_determinism_check(cmd, argv, timeout_s=120):
                     run_argv += ["--out", out_i]
             cmd_line = [sys.executable, os.path.abspath(__file__), cmd] + run_argv
             try:
-                proc = subprocess.run(cmd_line, capture_output=True, text=True, timeout=timeout_s)
+                proc = subprocess.run(cmd_line, capture_output=True, text=True, timeout=timeout_s, check=False)
             except subprocess.TimeoutExpired:
-                print("governance_subset %s: determinism-check run %d timed out" % (cmd, i),
+                print(f"governance_subset {cmd}: determinism-check run {int(i)} timed out",
                       file=sys.stderr)
                 return 4
             if cmd == "verify":
@@ -892,8 +889,7 @@ def run_determinism_check(cmd, argv, timeout_s=120):
                 continue
             if proc.returncode != 0 or not out_i or not os.path.exists(out_i):
                 sys.stderr.write(proc.stderr)
-                print("governance_subset %s: determinism-check run %d rc=%d, no honest "
-                      "verdict" % (cmd, i, proc.returncode), file=sys.stderr)
+                print(f"governance_subset {cmd}: determinism-check run {int(i)} rc={int(proc.returncode)}, no honest verdict", file=sys.stderr)
                 return 4
             if cmd == "render":
                 with open(out_i, "rb") as fh:

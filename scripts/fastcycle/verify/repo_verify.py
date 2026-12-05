@@ -132,7 +132,8 @@ Stdlib only (matches lib/fc_common.py's own convention); imports canon/body_hash
 from the sibling lib/fc_common.py (C-002), same wiring pattern as plan_struct_check.py.
 """
 import os as _ge_os  # git-env-hermetic: clear the caller's repository-locating git variables first (list = CL_GIT_SCRUB_VARS of scripts/lib/constitution_layout.sh; checked by scripts/validation/git_env_class_census.py)
-for _ge_v in "GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_NAMESPACE GIT_SHALLOW_FILE GIT_GRAFT_FILE GIT_REPLACE_REF_BASE GIT_NO_REPLACE_OBJECTS GIT_QUARANTINE_PATH GIT_INTERNAL_SUPER_PREFIX".split(): _ge_os.environ.pop(_ge_v, None)
+
+for _ge_v in "GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_NAMESPACE GIT_SHALLOW_FILE GIT_GRAFT_FILE GIT_REPLACE_REF_BASE GIT_NO_REPLACE_OBJECTS GIT_QUARANTINE_PATH GIT_INTERNAL_SUPER_PREFIX".split(): _ge_os.environ.pop(_ge_v, None)  # noqa: SIM905 (canonical git-env hermetic scrub line; git_env_class_census.py matches this exact .split() form)
 import argparse
 import contextlib
 import difflib
@@ -153,7 +154,7 @@ import tempfile
 _LIB_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "lib")
 if _LIB_DIR not in sys.path:
     sys.path.insert(0, _LIB_DIR)
-import fc_common  # noqa: E402  (path-inserted import, see above)
+import fc_common  #  (path-inserted import, see above)
 
 SCHEMA = "verify-recursive/v1"
 
@@ -423,8 +424,8 @@ def _run(args, cwd, timeout_s, extra_env=None):
     env["GIT_GRAFT_FILE"] = os.devnull
     if _FILTER_OVERRIDES:
         for _i, (_key, _val) in enumerate(_FILTER_OVERRIDES):
-            env["GIT_CONFIG_KEY_%d" % _i] = _key
-            env["GIT_CONFIG_VALUE_%d" % _i] = _val
+            env[f"GIT_CONFIG_KEY_{int(_i)}"] = _key
+            env[f"GIT_CONFIG_VALUE_{int(_i)}"] = _val
         env["GIT_CONFIG_COUNT"] = str(len(_FILTER_OVERRIDES))
     if args and args[0] == "git":
         args = [args[0], *_GIT_SAFE_ARGS, *args[1:]]
@@ -432,7 +433,7 @@ def _run(args, cwd, timeout_s, extra_env=None):
         env.update(extra_env)
     try:
         p = subprocess.run(args, cwd=cwd, capture_output=True, text=True, timeout=timeout_s,
-                            errors="surrogateescape", env=env)
+                            errors="surrogateescape", env=env, check=False)
         return p.returncode, p.stdout, p.stderr
     except subprocess.TimeoutExpired:
         return None, "", "timeout after {}s running: {}".format(timeout_s, " ".join(args))
@@ -449,7 +450,7 @@ def worktree_status(repo_path, timeout_s=15):
         ["git", "status", "--porcelain=v1", "-z", "--untracked-files=all", "--ignore-submodules=none"],
         repo_path, timeout_s)
     if rc != 0:
-        raise RepoUnreadable(repo_path, "git status failed: %s" % (err.strip() or (f"exit {rc}")))
+        raise RepoUnreadable(repo_path, f'''git status failed: {(err.strip() or (f"exit {rc}"))}''')
     entries = out.split("\x00")
     dirty, untracked = [], []
     i = 0
@@ -557,7 +558,7 @@ def _push_urls(repo_path, name, timeout_s=10):
     rc, out, _err = _run(["git", "remote", "get-url", "--push", "--all", "--", name], repo_path, timeout_s)
     if rc != 0:
         return []
-    return sorted(set(l.strip() for l in out.splitlines() if l.strip()))
+    return sorted({l.strip() for l in out.splitlines() if l.strip()})
 
 
 def _git_objects_dir(repo_path, timeout_s=10):
@@ -877,8 +878,7 @@ def _remote_head_tip(repo_path, url, isolated_dir, branch, timeout_s):
                 return parts[0], None
     if not heads:
         return None, "remote has no refs/heads/* and no resolvable HEAD"
-    return None, ("cannot determine remote default branch: %d candidate heads, no local-branch-name "
-                   "match, no resolvable HEAD symref" % len(heads))
+    return None, (f"cannot determine remote default branch: {len(heads)} candidate heads, no local-branch-name match, no resolvable HEAD symref")
 
 
 def _is_ancestor(repo_path, older, newer, timeout_s, extra_env=None):
@@ -1292,7 +1292,7 @@ def verify_single_repo(repo_path, relpath, timeout_s, is_submodule, parent_gitli
                         required_remotes=(), scratch_objdir=None):
     rc, out, err = _run(["git", "rev-parse", "HEAD"], repo_path, timeout_s)
     if rc != 0:
-        raise RepoUnreadable(relpath, "git rev-parse HEAD failed: %s" % (err.strip() or (f"exit {rc}")))
+        raise RepoUnreadable(relpath, f'''git rev-parse HEAD failed: {(err.strip() or (f"exit {rc}"))}''')
     head = out.strip()
     if not _SHA_RE.match(head):
         raise RepoUnreadable(relpath, f"git rev-parse HEAD did not return a sha: {head!r}")
@@ -1322,7 +1322,7 @@ def verify_single_repo(repo_path, relpath, timeout_s, is_submodule, parent_gitli
     # depth check of THIS process's own pid-scoped namespace. (T158 round 4 MINOR: it does NOT --
     # and structurally cannot -- clean debris from an EARLIER run, since that run's namespace
     # carried a different pid; refs this process did not create are deliberately never touched.)
-    tmp_ns = "refs/fastcycle_verify/%d_%s" % (os.getpid(), re.sub(r"[^A-Za-z0-9_]", "_", relpath) or "root")
+    tmp_ns = f'''refs/fastcycle_verify/{int(os.getpid())}_{(re.sub(r"[^A-Za-z0-9_]", "_", relpath) or "root")}'''
     real_objects_dir = _git_objects_dir(repo_path, timeout_s)
     remotes_out = []
     unpushed_map = {}
@@ -1555,7 +1555,7 @@ def read_remotes_config(path):
     if not all(isinstance(n, str) for n in names):
         raise RemotesConfigError(
             f"--remotes-config {path!r}: every entry in 'required_remotes' must be a string")
-    return sorted(set(n for n in names if n.strip()))
+    return sorted({n for n in names if n.strip()})
 
 
 def verify_recursive(root, timeout_s, required_remotes=()):
@@ -1681,7 +1681,7 @@ def _run_determinism_check(a):
         try:
             report = verify_recursive(a.root, a.timeout_per_remote, a.required_remotes)
         except RepoUnreadable as exc:
-            print("repo_verify: BLIND on run %d -- repo unreadable at %r: %s" % (i, exc.relpath, exc.detail),
+            print(f"repo_verify: BLIND on run {int(i)} -- repo unreadable at {exc.relpath!r}: {exc.detail}",
                   file=sys.stderr)
             return 4
         doc = dict(report)
@@ -1768,7 +1768,7 @@ def main(argv):
         if a.determinism_check:
             return _run_determinism_check(a)
         return _run_once(a)
-    except Exception as exc:  # C-001: an internal error is never a finding (1) -- BLIND (4)
+    except Exception as exc:  # noqa: BLE001 -- C-001: an internal error is never a finding (1) -- BLIND (4)
         print(f"repo_verify: internal error: {type(exc).__name__}: {exc}", file=sys.stderr)
         return 4
 

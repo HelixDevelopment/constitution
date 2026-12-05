@@ -244,9 +244,9 @@ def main(argv):
     # result["queue"] is already rank-ordered (build_queue's own sort);
     # print it verbatim rather than re-deriving order from `ordered`.
     for entry in result["queue"]:
-        print("QUEUE %d guard=%s reopens=%d" % (entry["rank"], entry["guard_id"], entry["reopens_count"]))
-    print("FRESH_COUNT=%d" % result["fresh_count"])
-    print("STALE_COUNT=%d" % result["stale_count"])
+        print(f'''QUEUE {int(entry["rank"])} guard={entry["guard_id"]} reopens={int(entry["reopens_count"])}''')
+    print(f'''FRESH_COUNT={int(result["fresh_count"])}''')
+    print(f'''STALE_COUNT={int(result["stale_count"])}''')
 
     return EXIT_OK
 

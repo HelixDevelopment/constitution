@@ -164,7 +164,7 @@ class Gen(ast.NodeVisitor):
 
     def visit_UnaryOp(self, node):
         if isinstance(node.op, ast.Not):
-            a, b = self.pos(node)
+            a, _b = self.pos(node)
             oa = self.pos(node.operand)[0]
             self.add("not", a, oa, "")
         self.generic_visit(node)
@@ -273,10 +273,10 @@ class CallGen(ast.NodeVisitor):
             for i, x in enumerate(args):
                 a, e = self.pos(x)
                 if texts[i] != "None":
-                    self.out.append(("arg-none", "%s>%s#%d" % (fn, name, i), a, e, "None"))
+                    self.out.append(("arg-none", f"{fn}>{name}#{int(i)}", a, e, "None"))
                 for j, t in enumerate(texts):
                     if j != i and t != texts[i]:
-                        self.out.append(("arg-sibling", "%s>%s#%d" % (fn, name, i), a, e, t))
+                        self.out.append(("arg-sibling", f"{fn}>{name}#{int(i)}", a, e, t))
         self.generic_visit(node)
 
 
@@ -320,7 +320,7 @@ def enumerate_mutants(src):
         line = src.count("\n", 0, len(b[:a].decode("utf-8"))) + 1
         base = "{}|{}|{}|{}".format(fn, kind, " ".join(old.split()), " ".join(new.split()))
         ordinal[base] = ordinal.get(base, 0) + 1
-        key = "%s|#%d" % (base, ordinal[base])   # n-th identical edit within the file: unique, line-shift stable
+        key = f"{base}|#{int(ordinal[base])}"   # n-th identical edit within the file: unique, line-shift stable
         res.append({"key": key, "kind": kind, "fn": fn, "line": line, "old": old, "new": new, "src": mutated})
     return res
 
@@ -340,7 +340,7 @@ def build_mirror(d, srcfile):
 def run_suite(d, t):
     try:
         p = subprocess.run(["bash", os.path.join(d, "tests", t)], stdout=subprocess.DEVNULL,
-                           stderr=subprocess.DEVNULL, timeout=300)
+                           stderr=subprocess.DEVNULL, timeout=300, check=False)
         return p.returncode
     except subprocess.TimeoutExpired:
         return 124
@@ -350,7 +350,7 @@ def kill_status(mirror, suites, control):
     for t in suites:
         rc = run_suite(mirror, t)
         if rc != control[t]:
-            return "%s (rc %d, control %d)" % (t, rc, control[t])
+            return f"{t} (rc {int(rc)}, control {int(control[t])})"
     return None
 
 
@@ -366,10 +366,10 @@ def main():
     ap.add_argument("--out")
     ap.add_argument("--tool", default=TOOL)
     a = ap.parse_args()
-    src = open(a.tool, encoding="utf-8").read()
+    with open(a.tool, encoding="utf-8") as _fc_fh:
+        src = _fc_fh.read()
     sites, cerr = census(src)
-    print("# call-site census: %d call(s) of %d tier functions; %s" % (
-        len(sites), len(CALLEES), "control needles ok (positive sites found, fabricated callee absent)" if not cerr else cerr),
+    print(f'''# call-site census: {len(sites)} call(s) of {len(CALLEES)} tier functions; {("control needles ok (positive sites found, fabricated callee absent)" if not cerr else cerr)}''',
         file=sys.stderr)
     if cerr:
         print(f"NOT ok {cerr}")
@@ -379,7 +379,9 @@ def main():
         muts = [m for m in muts if m["kind"] == a.only or m["kind"].startswith(a.only + "-")]
     if a.keys:
         want = set()
-        for raw in open(a.keys, encoding="utf-8"):
+        with open(a.keys, encoding="utf-8") as _fc_fh:
+            _fc_key_lines = _fc_fh.readlines()
+        for raw in _fc_key_lines:
             raw = raw.rstrip("\n")
             want.add(raw.split("\t", 1)[1] if raw.split("\t", 1)[0] in ("KILLED", "SURVIVED", "EQUIVALENT") and "\t" in raw else raw)
         muts = [m for m in muts if m["key"] in want]
@@ -387,12 +389,14 @@ def main():
         muts = muts[:a.limit]
     if a.list:
         for m in muts:
-            print("%s\t%d\t%s" % (m["key"], m["line"], m["kind"]))
-        print("# %d mutants" % len(muts), file=sys.stderr)
+            print(f'''{m["key"]}\t{int(m["line"])}\t{m["kind"]}''')
+        print(f"# {len(muts)} mutants", file=sys.stderr)
         return 0
     equiv = {}
     if os.path.exists(a.equivalents):
-        for raw in open(a.equivalents, encoding="utf-8"):
+        with open(a.equivalents, encoding="utf-8") as _fc_fh:
+            _fc_equiv_lines = _fc_fh.readlines()
+        for raw in _fc_equiv_lines:
             if raw.strip() and not raw.startswith("#"):
                 k, _, why = raw.rstrip("\n").partition("\t")
                 if not why.strip():
@@ -408,15 +412,15 @@ def main():
         for t in STAGE2:
             control[t] = run_suite(ctl, t)
             if control[t] not in (0, 77):
-                print("NOT ok control is RED at %s (rc %d)" % (t, control[t]))
+                print(f"NOT ok control is RED at {t} (rc {int(control[t])})")
                 return 2
         skipped = [t for t, rc in control.items() if rc == 77]
-        print("control GREEN across %d suites%s" % (len(STAGE2), (" (skipped: {})".format(" ".join(skipped))) if skipped else ""))
+        print(f'''control GREEN across {len(STAGE2)} suites{((" (skipped: {})".format(" ".join(skipped))) if skipped else "")}''')
         results = {}
 
         def one(i_m):
             i, m = i_m
-            d = os.path.join(work, "m%d" % i)
+            d = os.path.join(work, f"m{int(i)}")
             build_mirror(d, a.tool)
             with open(os.path.join(d, "review", "review_record.py"), "w", encoding="utf-8") as fh:
                 fh.write(m["src"])
@@ -433,14 +437,13 @@ def main():
             for n, (m, k, stage) in enumerate(ex.map(one, enumerate(muts)), 1):
                 status = "KILLED" if k else ("EQUIVALENT" if m["key"] in equiv else "SURVIVED")
                 results[m["key"]] = status
-                print("%s %s (line %d) %s%s" % (status, m["key"][:150], m["line"], ("by " + k) if k else "", ""), flush=True)
+                print(f'''{status} {m["key"][:150]} (line {int(m["line"])}) {(("by " + k) if k else "")}{""}''', flush=True)
                 if status == "SURVIVED":
                     survivors.append(m)
         stale = [k for k in equiv if k not in {m["key"] for m in muts}]
         n_k = sum(1 for v in results.values() if v == "KILLED")
         n_e = sum(1 for v in results.values() if v == "EQUIVALENT")
-        print("mutants %d: killed %d, equivalent %d, survived %d, stale equivalence keys %d"
-              % (len(muts), n_k, n_e, len(survivors), len(stale)))
+        print(f"mutants {len(muts)}: killed {int(n_k)}, equivalent {int(n_e)}, survived {len(survivors)}, stale equivalence keys {len(stale)}")
         for k in stale:
             print(f"STALE equivalence key (no such mutant): {k}")
         if a.out:
