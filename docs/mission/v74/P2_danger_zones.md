@@ -1,7 +1,7 @@
 # v74 P2 — Danger Zones and Weak Spots
 
-Revision: 1
-Last modified: 2026-12-05T00:00:00Z
+**Revision:** 1
+**Last modified:** 2026-12-05T00:00:00Z
 
 Phase: P2 GAP (danger zones / weak spots). Adversarial hunt for genuine blast-radius
 risk — not style. Authoritative rules: §11.4.287 (destructive paths), §11.4.263
