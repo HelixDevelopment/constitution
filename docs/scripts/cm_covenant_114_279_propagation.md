@@ -1,0 +1,107 @@
+# cm_covenant_114_279_propagation.sh — §11.4.279 anchor-block integrity (CM-COVENANT-114-279-PROPAGATION)
+
+**Revision:** 1
+**Last modified:** 2026-12-05T01:18:43Z
+
+## Overview
+
+Asserts that anchor **§11.4.279** reaches every owned governance carrier as a
+real BLOCK, exactly once, byte-identical everywhere.
+
+The anchor it enforces, in one line from `Constitution.md`:
+> Decision-model detection-first mandate (User mandate, 2026-10-07)
+
+What a block is, and is not: the engine counts **block-starts** — a line that
+begins with the anchor marker (`**§11.4.279`, `### §11.4.279`, or `- §11.4.279`,
+boundary-checked so `2790` never prefix-matches `279`). A mid-sentence citation
+such as "per §11.4.279(A) …" is a **carrier** and never counts (§11.4.201(7)(a)).
+Zero block-starts in a discovered carrier is MISSING; more than one is
+DUPLICATION (the F7 class); one block per carrier whose full body differs from its
+peers is DIVERGENT. All three are FAIL.
+
+This file is a GENERATED THIN WRAPPER (§11.4.251 role-as-data-pack): its only
+content is the gate name, which it resolves to `11.4.279` through
+`covenant_propagation_anchors.tsv`. The check itself lives once in
+`lib/covenant_propagation_engine.sh`. **Edit the engine or the data pack, never
+this file** — `covenant_propagation_wrappers_generate.sh --check` will fail you.
+
+## Prerequisites
+
+`bash`, `lib/covenant_propagation_engine.sh`, `lib/pointer_carrier.sh`, and the
+data pack, all under `scripts/gates/`. At least one carrier (`CLAUDE.md`,
+`AGENTS.md`, `QWEN.md`, `GEMINI.md`) discoverable under the root. The engine
+excludes vendored trees (`node_modules`, `.git`, `out`, `build`, `dist`,
+`prebuilts`, `external`, `vendor`, `target`) plus any checked-in, per-row
+justified exclusions TSV.
+
+## Usage examples
+
+```bash
+# against the canonical repo root
+bash scripts/gates/cm_covenant_114_279_propagation.sh
+
+# against a consumer fleet
+bash scripts/gates/cm_covenant_114_279_propagation.sh --root /path/to/consumer --quiet
+```
+
+`--quiet` suppresses per-file PASS lines; FAIL lines always print.
+
+## Exit-code contract
+
+| Code | Meaning |
+| --- | --- |
+| `0` | every discovered owned carrier carries exactly ONE §11.4.279 block, all byte-identical |
+| `1` | MISSING, DUPLICATED, or DIVERGENT in at least one owned carrier |
+| `2` | environment error / BLIND — unknown gate name, data pack or root not found, no carriers discovered, or the control-needle self-test failed |
+
+There is **no SKIP exit code**. A §11.4.35 pointer-inheritance carrier (one with a
+real, non-fenced, line-anchored `## INHERITED FROM …` heading) legitimately
+carries zero per-anchor blocks and is reported as a per-carrier `SKIP` **line**
+inside an overall `0`/`1` verdict — never as an exit status. Do not invent one;
+an unrun check must not be readable as a pass.
+
+## What a FAIL means, and the top three causes
+
+1. **MISSING** — the anchor landed in `Constitution.md` but its compact block was
+   never added to a carrier. Fix: add the block. Adding a bare `§11.4.279`
+   citation does NOT fix it; it is a carrier and never counts.
+2. **DUPLICATED** — the block appears twice in one carrier. Fix: keep one. "Extra
+   thorough" is a FAIL here because the second copy is what drifts.
+3. **DIVERGENT** — every carrier has the block but the bodies differ (the F7
+   class). Fix: make them byte-identical. This is the class a bare-literal
+   presence gate cannot see, and the reason the family exists at all.
+
+## How §1.1 proves this gate is not decoration
+
+```bash
+bash scripts/gates/cm_covenant_114_279_propagation_mutation_test.sh
+```
+
+The paired mutation deletes the block (MISSING must FAIL), duplicates it
+(DUPLICATION must FAIL), and diverges it across carriers (DIVERGENCE must FAIL),
+against a disposable fixture root — the real tree is never modified. A gate whose
+mutation survives is unvalidated instrumentation (§11.4.115(F)); report it rather
+than documenting it as normal.
+
+## Control-needle aspect (§11.4.201(7)(b))
+
+Before trusting a zero-match MISSING on any carrier, the engine self-tests its
+block-start regex against a synthetic line KNOWN to contain a genuine §11.4.279
+block-start, and pairs it with a negative control (a mid-body citation) that must
+NOT match. If the needle itself fails, the run aborts `2` rather than reporting a
+false absence. A run that reports all-PRESENT while
+`covenant_propagation_wrappers_generate.sh --check` says the wrappers drifted is
+blind, not clean.
+
+## Related scripts
+
+- `lib/covenant_propagation_engine.sh` — the one real check.
+- `covenant_propagation_anchors.tsv` — the data pack row for this gate:
+  `CM-COVENANT-114-279-PROPAGATION\t11.4.279`.
+- `covenant_propagation_suite.sh` — runs the whole family.
+- `covenant_propagation_wrappers_generate.sh --check` — drift gate for the wrappers.
+
+## Last verified date
+
+2026-12-04 (generated from `covenant_propagation_anchors.tsv` + the anchor headings
+in `Constitution.md`; engine read at `scripts/gates/lib/covenant_propagation_engine.sh`).
