@@ -1187,3 +1187,10 @@ tests/pr/test_pr_lifecycle.sh	sh	entry	default	bash	-	auto
 tests/pr/test_pr_edge_cases.sh	sh	entry	default	bash	-	auto
 tests/pr/test_pr_recovery.sh	sh	entry	default	bash	-	auto
 tests/pr/test_pr_mutations.sh	sh	entry	heavy	bash	-	auto
+tests/wizard_ui/lib.sh	sh	excluded	-	-	-	reason: helper: sourced by the tests/wizard_ui suites
+tests/wizard_ui/run_all.sh	runall	entry	default	runall	-	auto
+tests/wizard_ui/test_banner.sh	sh	member	default	-	tests/wizard_ui/run_all.sh	auto: run by tests/wizard_ui/run_all.sh
+tests/wizard_ui/test_mutations.sh	sh	member	default	-	tests/wizard_ui/run_all.sh	auto: run by tests/wizard_ui/run_all.sh
+tests/wizard_ui/test_setup_integration.sh	sh	member	default	-	tests/wizard_ui/run_all.sh	auto: run by tests/wizard_ui/run_all.sh
+tests/wizard_ui/test_ui.sh	sh	member	default	-	tests/wizard_ui/run_all.sh	auto: run by tests/wizard_ui/run_all.sh
+scripts/gates/cm_wizard_ui_block_consistent_mutation_test.sh	sh	entry	heavy	bash	-	auto

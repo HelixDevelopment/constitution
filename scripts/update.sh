@@ -159,6 +159,14 @@ OWN_ORGS="${UPDATE_OWN_ORGS:-vasic-digital helixdevelopment helix helixconstitut
 EXTRA_OWN=()
 BRANCH_DEFAULT="${UPDATE_BRANCH:-main}"
 
+# ── shared output convention (CON-651) ───────────────────────────────────────
+# update.sh always runs from an installed checkout, so unlike setup.sh (which may
+# be piped from curl) it can SOURCE the one convention instead of embedding a copy.
+# A missing library is not fatal: the updater degrades to its own say/warn and
+# simply prints no banner, because failing an update over a banner would be absurd.
+WU_LIB="$(cd -- "$(dirname -- "${BASH_SOURCE[0]:-$0}")" 2>/dev/null && pwd -P)/lib/wizard_ui.sh"
+if [ -r "$WU_LIB" ]; then . "$WU_LIB"; fi
+
 # ── output ────────────────────────────────────────────────────────────────
 C_RESET=""; C_RED=""; C_GREEN=""; C_YELLOW=""; C_BLUE=""; C_DIM=""; C_BOLD=""; USE_ICONS=0
 setup_color() {
@@ -289,6 +297,12 @@ parse_args() {
       --no-hook) HOOK=0; shift ;;
       --no-color) COLOR=never; shift ;;
       --quiet) QUIET=1; shift ;;
+      --no-banner) WU_BANNER=never; shift ;;
+      --banner) [ $# -ge 2 ] || { warn "update.sh: --banner needs a value (auto|always|never)"; return 2; }; WU_BANNER="$2"; shift 2 ;;
+      --banner=*) WU_BANNER="${1#--banner=}"; shift ;;
+      --json) WU_JSON=1; shift ;;
+      --log-file) [ $# -ge 2 ] || { warn "update.sh: --log-file needs a value"; return 2; }; WU_LOG="$2"; shift 2 ;;
+      --log-file=*) WU_LOG="${1#--log-file=}"; shift ;;
       --verbose) VERBOSE=1; shift ;;
       --restore) [ $# -ge 2 ] || { warn "update.sh: --restore needs a file"; return 2; }; RESTORE="$2"; shift 2 ;;
       --restore=*) RESTORE="${1#--restore=}"; shift ;;
@@ -300,6 +314,18 @@ parse_args() {
   [ "$TIMEOUT" -ge 1 ] || { warn "update.sh: --timeout must be at least 1"; return 2; }
   case "$MAXDEPTH" in ''|*[!0-9]*) warn "update.sh: --max-depth must be a non-negative integer"; return 2 ;; esac
   if [ "$VERBOSE" = 1 ] && [ "$QUIET" = 1 ]; then warn "update.sh: --quiet and --verbose together: --verbose wins"; QUIET=0; fi
+  case "${WU_BANNER:-auto}" in auto|always|never) ;; *) warn "update.sh: --banner must be auto, always or never"; return 2 ;; esac
+  # The shared convention reads its own WU_* state; carry this script's flags over so
+  # one decision drives both vocabularies (§ CON-651).
+  WU_QUIET=$QUIET
+  [ "$VERBOSE" = 1 ] && WU_VERBOSE=1
+  WU_PROJECT="Helix Constitution"
+  if declare -F ui_init >/dev/null 2>&1; then
+    if [ "$COLOR" = never ]; then WU_COLOR=never; elif [ "$COLOR" = always ]; then WU_COLOR=always; fi
+    ui_init
+    if [ -n "${WU_LOG:-}" ]; then : >"$WU_LOG" 2>/dev/null || { warn "update.sh: cannot write --log-file $(san "$WU_LOG")"; return 2; }; fi
+    ui_banner "constitution update"
+  fi
   return 0
 }
 

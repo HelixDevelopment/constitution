@@ -225,6 +225,21 @@ Flags (also `--flag=value`):
   --dry-run                       inspect and print the plan; change nothing
   --yes, --non-interactive        accepted for compatibility: setup never asks a question
   --no-color                      plain output (NO_COLOR is honoured too)
+  --color auto|always|never       force the colour decision (default: auto = a TTY, no NO_COLOR, TERM != dumb)
+  --no-banner                     print no banner at all
+  --banner auto|always|never      banner policy (default: auto = the logo art with an animated reveal on a
+                                  terminal, ONE title line in a pipe / CI / TERM=dumb, nothing under --quiet)
+  --json                          machine-readable output: one JSON object per line on stdout (log events,
+                                  then one summary object). Nothing but JSON is written to stdout in this mode.
+  --log-file FILE                 also write every message to FILE (overwritten per run)
+  --interactive                   ask the questions below before changing anything. Needs a terminal; without
+                                  one it FAILS (exit 2) rather than hanging or silently assuming. Each question
+                                  shows its default and takes it on Enter.
+  --scope project|user            scope for the agent-extension wiring (default: project; user writes into $HOME)
+  --agent-extensions MODE         wire the agent extensions: apply (default) | dry-run | off
+  --token-efficiency / --no-token-efficiency
+                                  wire the token-efficiency stack (interactive default: yes)
+  --index                         run CodeGraph / Lumen indexing even in a context that would skip it
   --bootstrap                     force bootstrap mode when run from inside a constitution checkout
   --version | -h, --help
 
@@ -235,18 +250,466 @@ Network: tries every mirror in order; with no network and an installed constitut
 Docs: docs/guides/setup_script.md'
 }
 
+# hs_color_init — one colour decision, delegated to the shared ui_init so setup.sh,
+# update.sh and install.sh agree (§ see the prefix table). HS_COLOR=0 (--no-color)
+# maps to WU_COLOR=never; the legacy C_* variables are kept as aliases because
+# older lines in this file still interpolate them, but they now carry the SAME
+# decision ui_init made, so they cannot disagree with it.
 hs_color_init() {
-  C_G=""; C_Y=""; C_R=""; C_B=""; C_N=""
-  if [ "${HS_COLOR:-1}" = 1 ] && [ -z "${NO_COLOR:-}" ] && [ -t 1 ]; then
-    C_G=$'\033[0;32m'; C_Y=$'\033[1;33m'; C_R=$'\033[0;31m'; C_B=$'\033[1m'; C_N=$'\033[0m'
+  [ "${HS_COLOR:-1}" = 1 ] || WU_COLOR=never
+  [ "${HS_COLOR:-1}" = 1 ] || [ -z "${WU_COLOR_EXPLICIT:-}" ] || WU_COLOR="$WU_COLOR_EXPLICIT"
+  ui_init
+  C_G=$WU_C_GREEN; C_Y=$WU_C_YELLOW; C_R=$WU_C_RED; C_B=$WU_C_BOLD; C_N=$WU_C_RESET
+}
+# The hs_* names are the script's long-standing internal API (249 call sites) and
+# are KEPT: each one now forwards to the single ui_* convention below, so the whole
+# script emits the documented prefix table without touching a single call site
+# (CON-651). hs_step keeps the [n/total] numbering by feeding ui_step.
+# hs_say — a plain informational line. In TEXT mode it stays exactly what it always
+# was (raw, unprefixed) because the surrounding output and its tests depend on that
+# byte-for-byte; in --json mode it becomes a normal info event so stdout stays a
+# pure JSON Lines stream a test can parse without special-casing prose (§ CON-651).
+hs_say()  { if [ "${WU_JSON:-0}" = 1 ]; then ui_info "$*"; else printf '%s\n' "$*"; fi; }
+hs_step() { WU_STEP_TOTAL=$HS_TOTAL; ui_step "$*"; HS_N=$WU_STEP_N; }
+hs_ok()   { ui_ok "$*"; }
+hs_plan() { ui_info "(dry-run) $*"; }
+hs_warn() { ui_warn "$*"; HS_WARNINGS=$((HS_WARNINGS + 1)); HS_WARN_LIST="${HS_WARN_LIST}${*}"$'\n'; }
+hs_err()  { ui_err "$*"; }
+
+# ── the one output convention (§ CON-651) ────────────────────────────────────
+# >>> WIZARD_UI_SHARED (canonical; scripts/setup.sh carries an identical copy) >>>
+# ui__now -> seconds (integer). Used for progress durations only and never emitted
+# into JSON, so a test's assertion never depends on the clock.
+ui__now() { printf '%s' "${SECONDS:-0}"; }
+
+# ui__state — make every variable this convention reads exist, ONCE.
+# This exists because a script running under `set -u` may emit a warning from an
+# early flag-validation path BEFORE ui_init is reached (setup.sh does exactly
+# that: an unknown argument is reported before the colour decision is made). Under
+# `set -u` an unset WU_C_RED is a hard abort, so the safe default is established
+# here instead of assuming a call order the caller does not guarantee (§11.4.201).
+ui__state() {
+  [ -n "${WU_STATE_READY:-}" ] && return 0
+  : "${WU_COLOR:=auto}"; : "${WU_JSON:=0}"; : "${WU_QUIET:=0}"; : "${WU_VERBOSE:=0}"
+  : "${WU_LOG:=}"; : "${WU_BANNER:=auto}"; : "${WU_BANNER_DELAY:=0.035}"
+  : "${WU_PROJECT:=Helix Constitution}"
+  : "${WU_C_RESET:=}"; : "${WU_C_RED:=}"; : "${WU_C_GREEN:=}"; : "${WU_C_YELLOW:=}"
+  : "${WU_C_BLUE:=}"; : "${WU_C_BOLD:=}"; : "${WU_C_DIM:=}"
+  WU_TTY=${WU_TTY:-0}; WU_COLOR_ON=${WU_COLOR_ON:-0}; WU_UNICODE=${WU_UNICODE:-0}
+  WU_SEQ=${WU_SEQ:-0}; WU_STEP_N=${WU_STEP_N:-0}; WU_STEP_TOTAL=${WU_STEP_TOTAL:-0}
+  WU_ART_CACHE=${WU_ART_CACHE:-}; WU_ART_ROWS=${WU_ART_ROWS:-0}
+  WU_PROG_LABEL=${WU_PROG_LABEL:-}; WU_PROG_T0=${WU_PROG_T0:-0}
+  # The five record arrays must exist too: `ui_summary` reads ${#WU_FAILED[@]},
+  # and under `set -u` an UNSET array is a hard "unbound variable" abort. The
+  # ${VAR+x} form tests existence without reading the value, so this is safe
+  # under `set -u` and does not clobber an array a caller already filled.
+  [ -n "${WU_CHANGED+x}" ] || WU_CHANGED=()
+  [ -n "${WU_ALREADY+x}" ] || WU_ALREADY=()
+  [ -n "${WU_SKIPPED+x}" ] || WU_SKIPPED=()
+  [ -n "${WU_FAILED+x}" ]  || WU_FAILED=()
+  [ -n "${WU_WARNED+x}" ]  || WU_WARNED=()
+  WU_STATE_READY=1
+  return 0
+}
+
+# ui_init — decide TTY / colour / unicode ONCE. Every later function reads this
+# decision, so a mid-run environment change cannot produce half-coloured output.
+# All defaults are resolved here (not at source time) so the marked block is pure
+# function definitions and can be embedded in a script that must not execute
+# anything while being parsed.
+ui_init() {
+  ui__state
+  : "${WU_COLOR:=auto}"
+  : "${WU_JSON:=0}"
+  : "${WU_QUIET:=0}"
+  : "${WU_VERBOSE:=0}"
+  : "${WU_LOG:=}"
+  : "${WU_BANNER:=auto}"
+  : "${WU_BANNER_DELAY:=0.035}"
+  : "${WU_PROJECT:=Helix Constitution}"
+  WU_TTY=0; WU_COLOR_ON=0; WU_UNICODE=0
+  WU_SEQ=0; WU_STEP_N=0; WU_STEP_TOTAL=${WU_STEP_TOTAL:-0}
+  WU_PROG_LABEL=''; WU_PROG_T0=0
+  WU_CHANGED=(); WU_ALREADY=(); WU_SKIPPED=(); WU_FAILED=(); WU_WARNED=()
+  local on=0
+  if [ -t 1 ]; then WU_TTY=1; fi
+  case "$WU_COLOR" in
+    always) on=1 ;;
+    never)  on=0 ;;
+    *)      # auto: a real terminal, no NO_COLOR, and not a dumb terminal.
+            if [ "$WU_TTY" = 1 ] && [ -z "${NO_COLOR:-}" ] && [ "${TERM:-dumb}" != dumb ]; then on=1; fi ;;
+  esac
+  WU_COLOR_ON=$on
+  case "${LC_ALL:-${LC_CTYPE:-${LANG:-}}}" in
+    *[Uu][Tt][Ff]*) WU_UNICODE=1 ;;
+    *)              WU_UNICODE=0 ;;
+  esac
+  if [ "$on" = 1 ]; then
+    WU_C_RESET=$'\033[0m'; WU_C_RED=$'\033[31m'; WU_C_GREEN=$'\033[32m'
+    WU_C_YELLOW=$'\033[33m'; WU_C_BLUE=$'\033[34m'; WU_C_BOLD=$'\033[1m'
+    WU_C_DIM=$'\033[2m'
+  else
+    WU_C_RESET=''; WU_C_RED=''; WU_C_GREEN=''; WU_C_YELLOW=''
+    WU_C_BLUE=''; WU_C_BOLD=''; WU_C_DIM=''
+  fi
+  return 0
+}
+
+# ui__jesc VAR TEXT — assign TEXT escaped for a JSON string to VAR (no subshell,
+# so it is cheap enough for a loop).
+ui__jesc() {
+  local s=$2
+  s=${s//\\/\\\\}; s=${s//\"/\\\"}
+  s=${s//$'\t'/\\t}; s=${s//$'\n'/\\n}; s=${s//$'\r'/\\r}
+  printf -v "$1" '%s' "$s"
+}
+
+# ui__emit LEVEL TEXT — the single sink. Every public function funnels here, so
+# the prefix table, the JSON shape and the log file are defined in exactly one
+# place and cannot drift apart.
+ui__emit() {
+  ui__state
+  local level=$1 text=$2 prefix stream=1 esc='' line
+  case "$level" in
+    step)   prefix='==> '; esc=$WU_C_BOLD ;;
+    info)   prefix='  -> '; esc=$WU_C_BLUE ;;
+    ok)     prefix='  ok '; esc=$WU_C_GREEN ;;
+    warn)   prefix='  !! '; esc=$WU_C_YELLOW; stream=2 ;;
+    skip)   prefix='  ?? '; esc=$WU_C_DIM;    stream=2 ;;
+    error)  prefix='  xx '; esc=$WU_C_RED;    stream=2 ;;
+    *)      prefix='  .. '; esc=$WU_C_DIM ;;
+  esac
+  WU_SEQ=$((WU_SEQ + 1))
+  if [ "$WU_JSON" = 1 ]; then
+    local jt jl jp
+    ui__jesc jt "$text"; ui__jesc jl "$level"; ui__jesc jp "${prefix% }"
+    line=$(printf '{"event":"log","level":"%s","prefix":"%s","seq":%d,"text":"%s"}' \
+      "$jl" "$jp" "$WU_SEQ" "$jt")
+  else
+    line=$(printf '%s%s%s%s' "$esc" "$prefix" "$text" "$WU_C_RESET")
+  fi
+  if [ "$stream" = 2 ]; then
+    printf '%s\n' "$line" >&2
+  else
+    printf '%s\n' "$line"
+  fi
+  [ -n "${WU_LOG:-}" ] && printf '%s\n' "$line" >>"$WU_LOG" 2>/dev/null
+  return 0
+}
+
+# ── levels ────────────────────────────────────────────────────────────────────
+ui_step() {
+  WU_STEP_N=$((WU_STEP_N + 1))
+  if [ "$WU_JSON" = 0 ] && [ "${WU_STEP_TOTAL:-0}" -gt 0 ]; then
+    ui__emit step "[$WU_STEP_N/$WU_STEP_TOTAL] $*"
+  else
+    ui__emit step "$*"
   fi
 }
-hs_say()  { printf '%s\n' "$*"; }
-hs_step() { HS_N=$((HS_N + 1)); printf '\n%s[%s/%s]%s %s\n' "$C_B" "$HS_N" "$HS_TOTAL" "$C_N" "$*"; }
-hs_ok()   { printf '  %s✓%s %s\n' "$C_G" "$C_N" "$*"; }
-hs_plan() { printf '  %s→%s (dry-run) %s\n' "$C_B" "$C_N" "$*"; }
-hs_warn() { printf '  %s!%s %s\n' "$C_Y" "$C_N" "$*" >&2; HS_WARNINGS=$((HS_WARNINGS + 1)); HS_WARN_LIST="${HS_WARN_LIST}${*}"$'\n'; }
-hs_err()  { printf '  %s✗%s %s\n' "$C_R" "$C_N" "$*" >&2; }
+ui_info()   { [ "$WU_QUIET" = 1 ] && return 0; ui__emit info "$*"; }
+ui_ok()     { [ "$WU_QUIET" = 1 ] && return 0; WU_CHANGED+=("$*"); ui__emit ok "$*"; }
+ui_warn()   { WU_WARNED+=("$*"); ui__emit warn "$*"; }
+ui_err()    { WU_FAILED+=("$*"); ui__emit error "$*"; }
+ui_detail() { { [ "$WU_VERBOSE" = 1 ] || [ "$WU_QUIET" = 1 ]; } && return 0; ui__emit detail "$*"; }
+
+# ui_skip WHAT [WHY] — a deliberate omission. The WHY matters: an omission without
+# a reason is indistinguishable from a bug (§11.4.3 SKIP-with-reason).
+ui_skip() {
+  local what=$1 why=${2:-}
+  if [ -z "$why" ]; then why='no reason given'; fi
+  WU_SKIPPED+=("$what"$'\t'"$why")
+  ui__emit skip "$what - $why"
+}
+
+# ui_present TEXT — record something ALREADY in place. Kept separate from ui_ok so
+# the summary can tell "this run changed it" from "it was already correct".
+ui_present() { [ "$WU_QUIET" = 1 ] && return 0; WU_ALREADY+=("$*"); ui__emit info "$* (already present)"; }
+
+# ── progress ─────────────────────────────────────────────────────────────────
+# ui_progress_start LABEL — announce a long step before it runs.
+ui_progress_start() {
+  WU_PROG_LABEL=$1
+  WU_PROG_T0=$(ui__now)
+  [ "$WU_QUIET" = 1 ] && return 0
+  ui__emit detail "start: $1"
+  return 0
+}
+
+# ui_progress_tick [TEXT] — a live line, only on an interactive terminal, only in
+# text mode, only when verbose. A \r in a log file is garbage, so it is never
+# written there; off a TTY this prints nothing at all.
+ui_progress_tick() {
+  { [ "$WU_TTY" = 1 ] && [ "$WU_JSON" = 0 ] && [ "$WU_QUIET" = 0 ] && [ "$WU_VERBOSE" = 1 ]; } || return 0
+  printf '\r%s  .. %s%s' "$WU_C_DIM" "${1:-$WU_PROG_LABEL}" "$WU_C_RESET" >&2
+  return 0
+}
+
+# ui_progress_done [ok|fail] — close the label with its duration.
+ui_progress_done() {
+  local st=${1:-ok} t0=${WU_PROG_T0:-0} dur=$(( $(ui__now) - t0 ))
+  if { [ "$WU_TTY" = 1 ] && [ "$WU_JSON" = 0 ] && [ "$WU_VERBOSE" = 1 ] && [ "$WU_QUIET" = 0 ]; }; then
+    printf '\r\033[K' >&2
+  fi
+  if [ "$st" = ok ]; then
+    [ "$WU_QUIET" = 1 ] || ui__emit ok "$WU_PROG_LABEL (${dur}s)"
+  else
+    ui__emit error "$WU_PROG_LABEL (${dur}s)"
+  fi
+  return 0
+}
+
+# ── summary ──────────────────────────────────────────────────────────────────
+# ui_summary TITLE — the per-run tally: what changed, what was already present,
+# what was skipped and why, what failed. Returns 1 when anything failed (so the
+# caller keeps ownership of its exit code); 0 otherwise, warnings included.
+ui_summary() {
+  ui__state
+  local title=${1:-run}
+  local n_changed=${#WU_CHANGED[@]} n_already=${#WU_ALREADY[@]}
+  local n_skipped=${#WU_SKIPPED[@]} n_failed=${#WU_FAILED[@]} n_warned=${#WU_WARNED[@]}
+  local result=ok
+  [ "$n_failed" -gt 0 ] && result=failed
+  if [ "$WU_JSON" = 1 ]; then
+    local e k s title_e
+    ui__jesc title_e "$title"
+    printf '{"event":"summary","title":"%s","result":"%s",' "$title_e" "$result"
+    printf '"counts":{"changed":%d,"already":%d,"skipped":%d,"warned":%d,"failed":%d},' \
+      "$n_changed" "$n_already" "$n_skipped" "$n_warned" "$n_failed"
+    printf '"changed":['
+    k=0; for s in ${WU_CHANGED[@]+"${WU_CHANGED[@]}"}; do ui__jesc e "$s"
+      [ "$k" -gt 0 ] && printf ','; printf '"%s"' "$e"; k=$((k + 1)); done
+    printf '],"already":['
+    k=0; for s in ${WU_ALREADY[@]+"${WU_ALREADY[@]}"}; do ui__jesc e "$s"
+      [ "$k" -gt 0 ] && printf ','; printf '"%s"' "$e"; k=$((k + 1)); done
+    printf '],"skipped":['
+    k=0; for s in ${WU_SKIPPED[@]+"${WU_SKIPPED[@]}"}; do
+      [ "$k" -gt 0 ] && printf ','
+      ui__jesc e "${s%%$'\t'*}"; printf '{"what":"%s",' "$e"
+      ui__jesc e "${s#*$'\t'}"; printf '"why":"%s"}' "$e"; k=$((k + 1)); done
+    printf '],"failed":['
+    k=0; for s in ${WU_FAILED[@]+"${WU_FAILED[@]}"}; do ui__jesc e "$s"
+      [ "$k" -gt 0 ] && printf ','; printf '"%s"' "$e"; k=$((k + 1)); done
+    printf ']}\n'
+  else
+    printf '\n'
+    ui__emit step "$title - summary"
+    [ "$n_changed" -gt 0 ] && printf '      changed:   %d\n' "$n_changed"
+    [ "$n_already" -gt 0 ] && printf '      present:   %d\n' "$n_already"
+    [ "$n_skipped" -gt 0 ] && printf '      skipped:   %d\n' "$n_skipped"
+    [ "$n_warned"  -gt 0 ] && printf '      warnings:  %d\n' "$n_warned"
+    printf '      failed:    %d\n' "$n_failed"
+    local s
+    for s in ${WU_SKIPPED[@]+"${WU_SKIPPED[@]}"}; do
+      printf '      ? %s (%s)\n' "${s%%$'\t'*}" "${s#*$'\t'}"
+    done
+    if [ "$n_failed" -gt 0 ]; then
+      printf '\n'
+      for s in ${WU_FAILED[@]+"${WU_FAILED[@]}"}; do ui__emit error "$s"; done
+      ui__emit error "RESULT: FAILED"
+    else
+      ui__emit ok "RESULT: OK"
+    fi
+  fi
+  [ "$n_failed" -gt 0 ] && return 1
+  return 0
+}
+
+# ── banner ───────────────────────────────────────────────────────────────────
+# ui__banner_mode -> art | title | none (the matrix in this file's header).
+ui__banner_mode() {
+  case "${WU_BANNER:-auto}" in
+    never)  printf 'none' ; return 0 ;;
+    always) printf 'art'  ; return 0 ;;
+  esac
+  # --quiet is an explicit request for no decorative output at all: honour it here
+  # rather than relying on the title branch's own quiet handling, so the matrix in
+  # this file's header and the code agree exactly.
+  [ "$WU_QUIET" = 1 ] && { printf 'none'; return 0; }
+  if [ "$WU_TTY" = 1 ] && [ "${TERM:-dumb}" != dumb ] && [ -z "${CI:-}" ]; then
+    printf 'art'
+  else
+    printf 'title'
+  fi
+}
+
+# ui__art_load — fill WU_ART_CACHE from ui_art_rows (once, lazily). Returns 1 when
+# the art is unavailable, which is a legitimate state (a piped run with no
+# checkout): the banner then degrades to its title line (§11.4.201(4)).
+ui__art_load() {
+  WU_ART_CACHE=${WU_ART_CACHE:-}
+  WU_ART_ROWS=${WU_ART_ROWS:-0}
+  [ -n "$WU_ART_CACHE" ] && return 0
+  local raw
+  raw=$(ui_art_rows 2>/dev/null) || return 1
+  [ -n "$raw" ] || return 1
+  # Strip the data file's provenance header when present; a host that emits bare
+  # rows (setup.sh's inline block) passes through unchanged.
+  WU_ART_CACHE=$(printf '%s\n' "$raw" | sed -n '/^--- art ---$/,$p' | sed '1d')
+  [ -n "$WU_ART_CACHE" ] || WU_ART_CACHE=$raw
+  WU_ART_ROWS=$(printf '%s\n' "$WU_ART_CACHE" | grep -c '' 2>/dev/null || printf '0')
+  return 0
+}
+
+# ui__art_rule — a rule exactly as wide as the art, so the banner reads as a block.
+ui__art_rule() {
+  local w=0 line rule
+  while IFS= read -r line; do [ "${#line}" -gt "$w" ] && w=${#line}; done <<EOF
+${WU_ART_CACHE:-}
+EOF
+  [ "$w" -lt 8 ] && w=8
+  printf -v rule '%*s' "$w" ''
+  printf '%s' "${rule// /-}"
+}
+
+# ui__reveal_art — the animation: a top-down reveal that APPENDS. Each frame
+# prints only rows not yet printed, so the seal draws itself and the final screen
+# is exactly the static art. Appending needs no cursor-control escape, so the
+# animation can never leak terminal control sequences; and it runs only on an
+# interactive terminal (the matrix above).
+ui__reveal_art() {
+  local total=${WU_ART_ROWS:-0} chunk printed=0 line
+  if [ "$WU_TTY" != 1 ] || [ "$WU_JSON" = 1 ] || [ "$WU_QUIET" = 1 ] \
+     || ! command -v sleep >/dev/null 2>&1; then
+    printf '%s\n' "${WU_ART_CACHE:-}"
+    return 0
+  fi
+  chunk=$(( total / 6 )); [ "$chunk" -lt 1 ] && chunk=1
+  while IFS= read -r line; do
+    printed=$((printed + 1))
+    printf '%s%s%s\n' "$WU_C_DIM" "$line" "$WU_C_RESET"
+    if [ $((printed % chunk)) -eq 0 ] && [ "$printed" -lt "$total" ]; then
+      sleep "$WU_BANNER_DELAY" 2>/dev/null || true
+    fi
+  done <<EOF
+${WU_ART_CACHE:-}
+EOF
+  return 0
+}
+
+# ui_banner [SUBTITLE] — print the banner per the matrix, then return. The ONLY
+# escape sequences it can emit are colour ones, and only when ui_init enabled
+# colour; the reveal itself is pure text (§ see ui__reveal_art).
+ui_banner() {
+  local subtitle=${1:-} mode
+  mode=$(ui__banner_mode)
+  [ "$mode" = none ] && return 0
+  ui__art_load >/dev/null 2>&1 || true
+  if [ "$mode" = title ]; then
+    if [ "$WU_JSON" = 1 ]; then
+      ui__emit step "$WU_PROJECT${subtitle:+ - $subtitle}"
+    else
+      printf '%s==> %s%s%s\n' "$WU_C_BOLD" "$WU_PROJECT" \
+        "${subtitle:+ - $subtitle}" "$WU_C_RESET"
+    fi
+    return 0
+  fi
+  if [ "${WU_ART_ROWS:-0}" -le 0 ]; then
+    # Art was requested but is unreadable. Say so (a silent blank would be the
+    # "absence of error = pass" bluff) and fall back to the title (§11.4.201).
+    if [ "$WU_JSON" = 0 ]; then
+      printf '%s==> %s%s\n' "$WU_C_BOLD" "$WU_PROJECT" "$WU_C_RESET"
+      WU_QUIET=0 ui__emit info "banner art unavailable - title only"
+    fi
+    return 0
+  fi
+  if [ "$WU_JSON" = 0 ]; then
+    local rule; rule=$(ui__art_rule)
+    ui__reveal_art
+    printf '%s%s%s\n' "$WU_C_DIM" "$rule" "$WU_C_RESET"
+    printf '  %s%s%s\n' "$WU_C_BOLD" "$WU_PROJECT" "$WU_C_RESET"
+    [ -n "$subtitle" ] && printf '  %s%s%s\n' "$WU_C_DIM" "$subtitle" "$WU_C_RESET"
+    printf '%s%s%s\n\n' "$WU_C_DIM" "$rule" "$WU_C_RESET"
+  fi
+  return 0
+}
+# <<< WIZARD_UI_SHARED <<<
+# ui_art_rows for a script that may have NO checkout: setup.sh is piped straight
+# from curl (`curl -fsSL .../setup.sh | bash`), so it cannot read
+# scripts/lib/logo_ascii.txt and carries the generated art inline instead. The
+# block below is generated by scripts/lib/gen_logo_ascii.py and verified against
+# the data file by scripts/gates/cm_wizard_ui_block_consistent.sh.
+# >>> LOGO_ASCII (generated by scripts/lib/gen_logo_ascii.py) >>>
+# Helix logo ASCII art, derived from assets/helix-seal-512.png
+# (sha256 f8be3c2a4047d6e6) by scripts/lib/gen_logo_ascii.py
+# — width 42, rows 21, ramp ' .:-=+*#%@'.
+# setup.sh is piped straight from curl, so it has no checkout to read
+# scripts/lib/logo_ascii.txt from and must carry the art inline. This block
+# is verified byte-for-byte against the data file by
+# scripts/gates/cm_wizard_logo_art_consistent.sh (§11.4.227 extend-don't-fork).
+hs_logo_art_rows() {
+  printf '%s\n' \
+    '               -+*++*##*=:.' \
+    '         .-=+*%%#**######%%%#+-:.' \
+    '       =%%%%%#*++*######***#%%%%%%+.' \
+    '     .#%#*+++#%%@@@@@@@@@@@%#***#%%%:' \
+    '     ##*++*%@@@@@@@%%%@@@@@@@@%#*+#%#' \
+    '   .*%*+*%@@@@@@@%**##*#@@@@@@@@%**#%#:' \
+    '   #%%*#@@@@@@@@@#+##%%*%@@@@@@@@%#*#%%*' \
+    '  +%%#*@@@@@@@@@@@%#%%*#@@@@@@@@@@@#*#%%*' \
+    '.###*+%@@@@@@@@@@@@@*+#@@@@@@@@@@@@@*##%#' \
+    '*##++%@@@@@@@@@@@@@%++@@@@@@@@@@@@@@##%%#' \
+    '+##++@@@@@@@%@@@@@@%++@@@@@@@%@@@@@@%#%%%=' \
+    '.###*%@@@@@@+*%@@@@#++@@@@@#**@@@@@@%##%%#' \
+    ' =###*@@@@@@*+#@@@@#+=%@@@@**#@@@@@%###%%+' \
+    ' -###+%@@@@@@*+*#%%+==*%%#*+#@@@@@@%%%%%#' \
+    ' .###**%@@@@@@#*=====+===+*%@@@@@@%%%%%+' \
+    '  .*##**#%@@@@@@@%%%%##%%@@@@@@@%%%%%#-' \
+    '    :*#***#%@@@@@@@@@@@@@@@@@@%%%%%###' \
+    '      =##****##%%@@@@@@@@@@%%%%###*#*.' \
+    '       :*###########%%%%%%%##*****+:' \
+    '         :=*########**********=.' \
+    '               :-=+++==++++=:'
+}
+hs_logo_art_meta() {
+  printf '%s\n' \
+    'source=assets/helix-seal-512.png' \
+    'source_sha256=f8be3c2a4047d6e6de932b5855649e988c93036e5138f489ff3d49093cec48b8' \
+    'width=42' \
+    'rows=21' \
+    'ramp= .:-=+*#%@'
+}
+# <<< LOGO_ASCII (generated) <<<
+ui_art_rows() { hs_logo_art_rows; }
+
+# ── interactive options (CON-651) ───────────────────────────────────────────
+# hs_ask VAR QUESTION DEFAULT [OPTION...] — a numbered prompt with a stated
+# default. It is reached ONLY when --interactive was given AND stdin/stdout are a
+# terminal (validated in hs_main before anything is touched), so it can never hang
+# an automated run: a non-TTY --interactive is a hard usage error, and --yes
+# answers every question with its default without reading stdin at all.
+# The chosen value is written to VAR. An empty answer takes the default.
+hs_ask() {
+  local __var=$1 __q=$2 __def=$3; shift 3
+  local -a __opts=("$@")
+  local __i=1 __a= __n=${#__opts[@]}
+  printf '\n  ?? %s\n' "$__q"
+  for __a in "${__opts[@]}"; do
+    if [ "$__a" = "$__def" ]; then printf '     %d) %s (default)\n' "$__i" "$__a"
+    else printf '     %d) %s\n' "$__i" "$__a"; fi
+    __i=$((__i + 1))
+  done
+  printf '     choice [1-%d, Enter=%s]: ' "$__n" "$__def"
+  local __ans=''
+  IFS= read -r __ans || __ans=''          # EOF takes the default, never hangs
+  case "$__ans" in
+    '') printf -v "$__var" '%s' "$__def"; return 0 ;;
+  esac
+  case "$__ans" in
+    *[!0-9]*)
+      # accept the option NAME as well as its number
+      for __a in "${__opts[@]}"; do
+        if [ "$__a" = "$__ans" ]; then printf -v "$__var" '%s' "$__a"; return 0; fi
+      done
+      printf '  !! %s is not one of the choices (1-%d); using the default %s\n' "$__ans" "$__n" "$__def" >&2
+      printf -v "$__var" '%s' "$__def"; return 0 ;;
+  esac
+  if [ "$__ans" -ge 1 ] && [ "$__ans" -le "$__n" ]; then
+    printf -v "$__var" '%s' "${__opts[$((__ans - 1))]}"; return 0
+  fi
+  printf '  !! %s is out of range (1-%d); using the default %s\n' "$__ans" "$__n" "$__def" >&2
+  printf -v "$__var" '%s' "$__def"
+}
+
 
 # A URL is printed without credentials; a URL carrying a password is never used.
 hs_clean_url() { printf '%s' "$1" | sed -E 's#(://)[^/@]*@#\1#; s#\?.*$#?REDACTED#'; }
@@ -719,6 +1182,8 @@ hs_main() {
   [ "${1:-}" = "$HS_SENTINEL" ] || { printf 'setup.sh: refusing to run without the entry sentinel (truncated or misused script); nothing was done\n' >&2; return 64; }
   shift
   local DIR="" REF="" SSH=0 INDEX=1 FORCE_UPD=0 INIT_GIT=0 SKIP_HOOKS=0 SKIP_NESTED=0 NOT_CONST=0 WITH_TP=0 IDX_TO=0 INSECURE=0
+  # CON-651 wizard presentation + interaction flags
+  local BANNER_MODE="auto" JSON_MODE=0 LOG_FILE="" INTERACTIVE=0 SCOPE="project" EXT_MODE="" DO_INDEX="" TOKEN_EFFICIENCY="${TOKEN_EFFICIENCY:-}" IDX_ANSWER=""
   local -a URLS=()
   HS_DRY=0; HS_COLOR=1; HS_N=0; HS_TOTAL=8; HS_WARNINGS=0; HS_WARN_LIST=""
   while [ $# -gt 0 ]; do
@@ -743,6 +1208,22 @@ hs_main() {
       --dry-run) HS_DRY=1 ;;
       --yes|-y|--non-interactive) ;;
       --no-color) HS_COLOR=0 ;;
+      --color) [ $# -ge 2 ] && [ -n "$2" ] || { printf 'setup.sh: --color needs a value (auto|always|never)\n' >&2; return 2; }; WU_COLOR="$2"; WU_COLOR_EXPLICIT="$2"; shift ;;
+      --color=*) WU_COLOR="${1#*=}"; WU_COLOR_EXPLICIT="$WU_COLOR"; case "$WU_COLOR" in auto|always|never) ;; *) printf 'setup.sh: --color must be auto, always or never\n' >&2; return 2 ;; esac ;;
+      --no-banner) BANNER_MODE=never ;;
+      --banner) [ $# -ge 2 ] && [ -n "$2" ] || { printf 'setup.sh: --banner needs a value (auto|always|never)\n' >&2; return 2; }; BANNER_MODE="$2"; shift ;;
+      --banner=*) BANNER_MODE="${1#*=}" ;;
+      --json) JSON_MODE=1 ;;
+      --log-file) [ $# -ge 2 ] && [ -n "$2" ] || { printf 'setup.sh: --log-file needs a value\n' >&2; return 2; }; LOG_FILE="$2"; shift ;;
+      --log-file=*) LOG_FILE="${1#*=}"; [ -n "$LOG_FILE" ] || { printf 'setup.sh: --log-file needs a value\n' >&2; return 2; } ;;
+      --interactive) INTERACTIVE=1 ;;
+      --scope) [ $# -ge 2 ] && [ -n "$2" ] || { printf 'setup.sh: --scope needs a value (project|user)\n' >&2; return 2; }; SCOPE="$2"; shift ;;
+      --scope=*) SCOPE="${1#*=}" ;;
+      --agent-extensions) [ $# -ge 2 ] && [ -n "$2" ] || { printf 'setup.sh: --agent-extensions needs a value (apply|dry-run|off)\n' >&2; return 2; }; EXT_MODE="$2"; shift ;;
+      --agent-extensions=*) EXT_MODE="${1#*=}" ;;
+      --index) DO_INDEX=1 ;;
+      --token-efficiency|--with-token-efficiency) TOKEN_EFFICIENCY=yes ;;
+      --no-token-efficiency) TOKEN_EFFICIENCY=no ;;
       --bootstrap) ;;
       --version) printf 'setup.sh bootstrap %s\n' "$HS_VERSION"; return 0 ;;
       -h|--help) hs_help; return 0 ;;
@@ -752,7 +1233,45 @@ hs_main() {
     shift
   done
   case "$IDX_TO" in ''|*[!0-9]*) printf 'setup.sh: --index-timeout must be a non-negative integer (seconds)\n' >&2; return 2 ;; esac
+  # ── wizard presentation/interaction wiring (CON-651) ──────────────────────
+  case "$BANNER_MODE" in auto|always|never) ;; *) printf 'setup.sh: --banner must be auto, always or never\n' >&2; return 2 ;; esac
+  case "$SCOPE" in project|user) ;; *) printf 'setup.sh: --scope must be project or user\n' >&2; return 2 ;; esac
+  if [ -n "$EXT_MODE" ]; then
+    case "$EXT_MODE" in apply|dry-run|off) ;; *) printf 'setup.sh: --agent-extensions must be apply, dry-run or off\n' >&2; return 2 ;; esac
+    AGENT_EXTENSIONS="$EXT_MODE"
+  fi
+  [ "${DO_INDEX:-}" = 1 ] && INDEX=1
+  WU_PROJECT="Helix Constitution"
   hs_color_init
+  WU_BANNER="$BANNER_MODE"
+  WU_JSON="$JSON_MODE"
+  WU_LOG="$LOG_FILE"
+  # Greet first, then ask: the banner introduces the wizard, and the operator
+  # should see who is asking before answering anything.
+  ui_banner "install / update wizard"
+  # A log file is opened fresh for the run: the operator asked for THIS run's
+  # transcript, and appending to a previous one would mix two runs together.
+  if [ -n "$LOG_FILE" ]; then : >"$LOG_FILE" 2>/dev/null || { printf 'setup.sh: cannot write --log-file %s\n' "$LOG_FILE" >&2; return 2; }; fi
+  # --interactive asks the operator a few questions before changing anything. It
+  # needs a real terminal: without one it is a HARD ERROR, never a hang and never a
+  # silent "yes to everything" (a consent decision taken by a fallback is not a
+  # consent decision).
+  if [ "$INTERACTIVE" = 1 ]; then
+    if [ -t 0 ] && [ -t 1 ]; then :
+    else printf 'setup.sh: --interactive needs a terminal on stdin and stdout; use --yes for unattended defaults\n' >&2; return 2; fi
+    # Four decisions are genuinely the operator's. Each is stated with its default,
+    # each is skippable, and every one of them has an equivalent flag so an
+    # automated run never needs a TTY:
+    #   scope            -> --scope project|user
+    #   agent wiring     -> --agent-extensions apply|dry-run|off
+    #   token-efficiency -> --token-efficiency / --no-token-efficiency
+    #   indexing         -> --index / --no-index
+    hs_ask SCOPE "Which scope should the agent extensions be wired into?" "project" project user
+    hs_ask AGENT_EXTENSIONS "How should the agent extensions be wired?" "apply" apply dry-run off
+    hs_ask TOKEN_EFFICIENCY "Wire the token-efficiency stack for this project?" "yes" yes no
+    hs_ask IDX_ANSWER "Index CodeGraph / Lumen now? (indexing can be slow)" "yes" yes no
+    [ "$IDX_ANSWER" = yes ] && INDEX=1 || INDEX=0
+  fi
   trap 'hs_on_signal 130' INT
   trap 'hs_on_signal 143' TERM
 
@@ -1148,13 +1667,20 @@ hs_main() {
   # indexing warnings are part of the final verdict shown in the summary
   if [ "$HS_DRY" != 1 ] && [ "$FAILS" -eq 0 ]; then if [ "$HS_WARNINGS" -gt 0 ]; then VERDICT="OK-WITH-WARNINGS ($HS_WARNINGS)"; else VERDICT="OK"; fi; fi
   # ── summary ────────────────────────────────────────────────────────────
-  hs_say ""
-  hs_say "${C_B}Summary${C_N}"
-  hs_say "  project:      $ROOT"
-  hs_say "  constitution: $SUBREL @ $(hs_sub_head_short)"
-  hs_say "  agent files:  $n_cr created, $n_pre prepended, $n_same unchanged, $n_link skipped (symlink)"
-  [ "$HS_WARNINGS" -gt 0 ] && { hs_say "  warnings:"; printf '%s' "$HS_WARN_LIST" | sed 's/^/    - /'; }
-  hs_say "  verdict:      $VERDICT"
+  # The domain facts first (what this run did to the project), then the shared
+  # per-level tally (changed / already-present / skipped-with-reason / failed),
+  # which ui_summary prints or emits as one JSON object under --json.
+  if [ "$JSON_MODE" != 1 ]; then printf '\n'; fi
+  ui_info "project:      $ROOT"
+  ui_info "constitution: $SUBREL @ $(hs_sub_head_short)"
+  ui_info "agent files:  $n_cr created, $n_pre prepended, $n_same unchanged, $n_link skipped (symlink)"
+  [ "$HS_WARNINGS" -gt 0 ] && { printf '%s' "$HS_WARN_LIST" | while IFS= read -r _w; do [ -n "$_w" ] && ui_warn "$_w"; done; }
+  ui_info "verdict:      $VERDICT"
+  # setup counts its failures itself; make sure the tally never contradicts it.
+  if [ "$FAILS" -gt 0 ] && [ "${#WU_FAILED[@]}" -eq 0 ]; then
+    WU_FAILED+=("verification failed ($FAILS check(s))")
+  fi
+  ui_summary "setup" || true
   if [ "$HS_DRY" != 1 ]; then
     hs_say ""
     hs_say "Next steps: review 'git status' and commit the new/changed files yourself (setup never commits or pushes);"
@@ -1218,14 +1744,14 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # choose which constitution — and so which project — this run writes to.
 _SELF_CONST="$(cd "$SCRIPT_DIR/.." && pwd)"
 
-GREEN='\033[0;32m'
-YELLOW='\033[1;33m'
-RED='\033[0;31m'
-NC='\033[0m'
+# The legacy colour constants are GONE: they hardcoded ANSI escapes, so these
+# three helpers coloured their output even in a pipe and polluted CI logs with
+# escape sequences (a real defect CON-651 fixes). info/warn/error now forward to
+# the shared convention, which decides colour exactly once in ui_init.
 
-info()  { printf '%b[const]%b %s\n' "$GREEN" "$NC" "$*"; }
-warn()  { printf '%b[const]%b %s\n' "$YELLOW" "$NC" "$*" >&2; }
-error() { printf '%b[const]%b %s\n' "$RED" "$NC" "$*" >&2; }
+info()  { ui_info "$*"; }
+warn()  { ui_warn "$*"; }
+error() { ui_err "$*"; }
 usage() { sed -n '2,/^set -euo pipefail$/p' "${BASH_SOURCE[0]}" | sed '$d' | sed 's/^# \{0,1\}//'; }
 
 # The ONE layout resolver (both <project>/submodules/constitution and the

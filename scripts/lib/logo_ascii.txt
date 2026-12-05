@@ -1,0 +1,39 @@
+# Helix logo ASCII art — GENERATED FILE, DO NOT EDIT BY HAND.
+# Regenerate: python3 scripts/lib/gen_logo_ascii.py
+# Verify freshness: python3 scripts/lib/gen_logo_ascii.py --check
+#
+# Every line below starting with '#' up to the art marker is provenance:
+# the art is a pure function of the PNG whose sha256 is recorded here, so a
+# reader can prove which logo produced these glyphs.
+# generator: scripts/lib/gen_logo_ascii.py
+# source: assets/helix-seal-512.png
+# source-sha256: f8be3c2a4047d6e6de932b5855649e988c93036e5138f489ff3d49093cec48b8
+# width: 42
+# rows: 21
+# ramp:  .:-=+*#%@
+# aspect: 0.5
+# threshold: 0.15
+# percentile: 0.99
+# crop: 1
+--- art ---
+               -+*++*##*=:.
+         .-=+*%%#**######%%%#+-:.
+       =%%%%%#*++*######***#%%%%%%+.
+     .#%#*+++#%%@@@@@@@@@@@%#***#%%%:
+     ##*++*%@@@@@@@%%%@@@@@@@@%#*+#%#
+   .*%*+*%@@@@@@@%**##*#@@@@@@@@%**#%#:
+   #%%*#@@@@@@@@@#+##%%*%@@@@@@@@%#*#%%*
+  +%%#*@@@@@@@@@@@%#%%*#@@@@@@@@@@@#*#%%*
+.###*+%@@@@@@@@@@@@@*+#@@@@@@@@@@@@@*##%#
+*##++%@@@@@@@@@@@@@%++@@@@@@@@@@@@@@##%%#
++##++@@@@@@@%@@@@@@%++@@@@@@@%@@@@@@%#%%%=
+.###*%@@@@@@+*%@@@@#++@@@@@#**@@@@@@%##%%#
+ =###*@@@@@@*+#@@@@#+=%@@@@**#@@@@@%###%%+
+ -###+%@@@@@@*+*#%%+==*%%#*+#@@@@@@%%%%%#
+ .###**%@@@@@@#*=====+===+*%@@@@@@%%%%%+
+  .*##**#%@@@@@@@%%%%##%%@@@@@@@%%%%%#-
+    :*#***#%@@@@@@@@@@@@@@@@@@%%%%%###
+      =##****##%%@@@@@@@@@@%%%%###*#*.
+       :*###########%%%%%%%##*****+:
+         :=*########**********=.
+               :-=+++==++++=:

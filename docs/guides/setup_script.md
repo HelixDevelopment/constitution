@@ -203,3 +203,74 @@ Offline with a constitution already installed: the update step is skipped, every
 - The `--wait` probe runs the writer's `--help` inside a command substitution, so that one short-lived probe child is not covered by setup's TERM/INT forwarding (it is bounded by `timeout -k 5 60`). Not observed to matter; not proven harmless either.
 - An empty `submodules/constitution` is removed with `rmdir` before the add, so that a `rmdir`-created empty directory does not survive a run that then fails: the path the user had stays gone (it held nothing). Only `rmdir` is used, never `rm -rf` of that path, and a directory that gained an entry since the check refuses instead.
 - The writer's exit-code list is copied into `HS_CG_EXIT_DOC` by hand from the writer's own `# Exit codes` block; test t62c derives the set from that block and fails when the two drift, but nothing re-derives the descriptions.
+
+---
+
+## Wizard presentation and interaction (CON-651)
+
+### The banner
+
+The wizard opens with ASCII art generated from the project's real transparent
+logo (`assets/helix-seal-512.png`) by `scripts/lib/gen_logo_ascii.py`. It is not
+hand-drawn: the art is a function of the logo, and `gen_logo_ascii.py --check`
+proves the committed art still matches it.
+
+It degrades safely. An animated banner in a CI log is a defect, so:
+
+| you run it | you see |
+|---|---|
+| in a terminal | the seal, revealed top-down (well under a second) |
+| piped, in CI, or `TERM=dumb` | **one** title line — no art, no escape sequences |
+| with `--no-banner` or `--quiet` | nothing at all |
+| with `--banner=always` | the art, one static frame, even in a pipe |
+
+No escape sequence and no carriage return ever reaches a stream that is not a
+terminal; `tests/wizard_ui/test_banner.sh` asserts this byte-for-byte.
+
+### Output convention
+
+```
+==> [2/8] Constitution submodule          step
+  -> fetching from github                 progress
+  ok installed at submodules/constitution changed and verified
+  ?? codegraph indexing - not installed   skipped, with the reason
+  !! no agent platform detected           warning
+  xx clone failed                         failure
+```
+
+Every run ends with a summary: what changed, what was already present, what was
+skipped (and why), and what failed.
+
+### Machine-readable mode
+
+`--json` makes stdout a pure JSON Lines stream (one object per log event, then one
+summary object), so a test asserts a field instead of parsing prose:
+
+```bash
+bash scripts/setup.sh --bootstrap --json --dry-run | jq -c 'select(.event=="summary")'
+```
+
+`--log-file FILE` additionally writes every message to FILE (overwritten per run).
+
+### Interactive options
+
+`--interactive` asks four questions before changing anything. Each shows its
+default and takes it on Enter:
+
+1. **Scope** for the agent-extension wiring — `project` (default) or `user`.
+2. **How** to wire the agent extensions — `apply` (default), `dry-run` or `off`.
+3. **Token-efficiency stack** — wire it (default: yes).
+4. **Index CodeGraph / Lumen now** — yes (default) or no; indexing can be slow.
+
+`--interactive` requires a terminal. Without one it **fails (exit 2)** rather than
+hanging or silently assuming consent. Automation never needs a TTY: every question
+has a flag (`--scope`, `--agent-extensions`, `--token-efficiency`,
+`--no-token-efficiency`, `--index`, `--no-index`), and a plain run asks nothing.
+
+### Related documents
+
+* `docs/scripts/wizard_ui.md` — the output convention.
+* `docs/scripts/gen_logo_ascii.md` — the art generator.
+* `docs/scripts/sync_wizard_ui_block.sh.md` — keeping the embedded copy honest.
+
+Last verified: 2026-12-05 — `bash tests/wizard_ui/run_all.sh`.
