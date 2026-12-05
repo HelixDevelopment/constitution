@@ -254,7 +254,16 @@ def main(argv):
             _fc_src = _fc_fh.read()
         print(json.dumps(subclauses(_fc_src)))
         return 0
-    print(__doc__.split("CLI:")[1], file=sys.stderr)
+    # `__doc__` is `None` under `python -OO`, and `.split("CLI:")[1]` also raises
+    # IndexError if the marker is ever removed from the docstring: narrow both so a
+    # usage error always prints a usage line instead of raising.
+    _usage_doc = __doc__ or ""
+    print(
+        _usage_doc.split("CLI:", 1)[1]
+        if "CLI:" in _usage_doc
+        else "usage: review_record_guard_analyzer.py (list TOOL | mutate TOOL ID OUT | json FILE)",
+        file=sys.stderr,
+    )
     return 2
 
 

@@ -429,7 +429,9 @@ def cmd_cache_status(args):
 # CLI
 # ---------------------------------------------------------------------------
 def build_arg_parser():
-    p = argparse.ArgumentParser(prog="dispatch_prefix.py", description=__doc__.split("\n\n")[0])
+    # `__doc__` is `None` under `python -OO`; narrow to the empty description
+    # argparse accepts rather than raising (custody_sweep.py's R9b-I1 fix).
+    p = argparse.ArgumentParser(prog="dispatch_prefix.py", description=(__doc__ or "").split("\n\n")[0])
     sub = p.add_subparsers(dest="cmd_name", required=True)
 
     c = sub.add_parser("compose")

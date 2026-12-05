@@ -564,7 +564,7 @@ def _batch_readiness(doc, base, head, repo):
             elif st == "symlink":
                 cur_ok = os.path.islink(full) and os.fsencode(os.readlink(full)) == blob
             elif st == "gitlink":
-                cur_ok = _gitlink_current(repo, rel, blob.decode("ascii"))
+                cur_ok = blob is not None and _gitlink_current(repo, rel, blob.decode("ascii"))
             elif st == "tracked":
                 if os.path.islink(full) or not os.path.isfile(full):
                     cur_ok = False

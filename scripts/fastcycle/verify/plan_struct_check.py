@@ -1624,9 +1624,10 @@ def cmd_landing(a):
         gate_infos = []
         for tok in tokens:
             info = ledger.get(tok)
-            status = info["status"] if info else "UNKNOWN"
+            info_d = info if info is not None else {}
+            status = info_d["status"] if info_d else "UNKNOWN"
             gate_infos.append({"gate": tok, "status": status,
-                                "evidence": info.get("evidence") if info else None})
+                                "evidence": info_d.get("evidence") if info_d else None})
             if status == "UNIMPLEMENTED":
                 violations.append({"code": "gate_unimplemented", "anchor": requested, "gate": tok})
             elif status == "UNKNOWN":
@@ -2571,10 +2572,11 @@ def parse_decision_log(text):
         end = starts[idx + 1][0] if idx + 1 < len(starts) else len(lines)
         body = lines[line_idx:end]
         src_start = next((i for i, item in enumerate(body) if _SOURCE_FIELD_RE.match(item)), None)
-        if src_start is None:
+        src_m = _SOURCE_FIELD_RE.match(body[src_start]) if src_start is not None else None
+        if src_start is None or src_m is None:
             out[dec_id] = None
             continue
-        src_lines = [_SOURCE_FIELD_RE.match(body[src_start]).group(1)]
+        src_lines = [src_m.group(1)]
         j = src_start + 1
         while j < len(body) and body[j].strip() != "" and not body[j].startswith("### ") \
                 and not body[j].startswith("- **"):
