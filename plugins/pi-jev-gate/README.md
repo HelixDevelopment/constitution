@@ -10,7 +10,7 @@ bypassed the decision layer while Claude Code gated through a `PreToolUse` hook.
 | Mandates | §11.4.279 detection · §11.4.280 per-agent installation · §11.4.282 use every instance · §11.4.284 pre-ladder stage · §11.4.285 shadow-first · §11.4.291 capacity/placement · §11.4.10 no credential leak · §11.4.201 fail-safe |
 | Hook | `pi.on("tool_call")` — fires after `tool_execution_start`, before execution; may block |
 | Command | `/jev-gate` — reports mode, endpoints, calibration; changes nothing |
-| Tests | `node plugins/pi-jev-gate/decision.test.mjs` (24 legs) · `node plugins/pi-jev-gate/hook.test.mjs` (11 legs, includes a live leg) |
+| Tests | `node plugins/pi-jev-gate/decision.test.mjs` (24 legs) · `node plugins/pi-jev-gate/transport.test.mjs` (9 legs — the outbound guards) · `node plugins/pi-jev-gate/hook.test.mjs` (11 legs, includes a live leg) |
 
 ## Install (conductor applies this — it takes effect on the next Pi start)
 
@@ -145,3 +145,23 @@ through `redact()`, and the log row carries only `state_hash` (a truncated sha25
 the tool input) — never the payload, never a secret. `hook.test.mjs` asserts that no
 live credential value appears in any row, with a control needle proving the file it
 scanned was not empty.
+
+### One approval authority (CON-705)
+
+"An explicitly trusted origin" is decided in exactly one place: `keyIsPinned()`, which
+accepts a loopback/LAN host, a `CMA_JEV_TRUSTED_ORIGINS` pair, or an origin the
+**shipped pin file** names for that specific key variable. `resolveEndpointTarget()`
+delegates to it rather than keeping a second, stricter list of its own.
+
+The pin file is read from `$CLAUDE_TOOLKIT_DIR` when set and otherwise from
+`<checkout>/submodules/claude_toolkit/scripts/providers/jev.json` (derived from this
+module's own location). That fallback is load-bearing: with `CLAUDE_TOOLKIT_DIR`
+unset the candidate list used to be **empty**, so no pin was ever read, every hosted
+endpoint was refused with `endpoint_origin_not_approved`, and the decision layer
+silently answered from its local floor while logging 4 875 such rows. A pin lookup
+that resolves to nothing must be a defect, never a strict gate.
+
+`transport.test.mjs` pins the behaviour: a pin-approved origin is accepted, an
+unpinned origin is refused, an origin pinned for one key variable does not authorise
+another, and loopback needs no pin. The approval path is asserted with its control
+needle — the same call must be `false` when no pin is reachable.
