@@ -1,5 +1,5 @@
 ---
-name: Workable Item Lifecycle
+name: workable-item-lifecycle
 description: Use when moving a tracked item through its lifecycle — starting work, marking it ready for testing, closing it, reopening it, marking it obsolete or operator-blocked — or when asked which Status/Type value is legal, how to close a Feature vs a Bug, why the Issues/Fixed docs must be regenerated rather than hand-edited, what a reopen must record, what belongs in a per-item testing diary, or whether an item may be counted as done (PROVISIONAL-DONE) before its verification has run.
 version: 1.4.0
 # --- HXC-159 F-13 superset fields (HelixCode builtin_skills REPL loader) ---
