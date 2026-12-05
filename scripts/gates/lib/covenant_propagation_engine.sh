@@ -301,6 +301,12 @@ covenant_propagation_main() {
     fi
 
     # Discover owned governance carriers, excluding non-authored trees.
+    # `examples`/`example`/`samples`/`testdata`/`fixtures` are pruned because a tool's SAMPLE
+    # governance file is not a carrier: live testing a fresh consumer found four
+    # `.specify/extensions/superspec/examples/static-landing-page/CLAUDE.md` files (a third-party
+    # extension's template) reported as MISSING anchors. Demanding constitution anchors from a
+    # vendor's example is a §11.4.201(1) false-positive refusal — it made setup.sh unable to ever
+    # report success for ANY consumer.
     if [ -z "$carriers" ]; then
     # The find exit status is read EXPLICITLY. It used to sit inside `$(find … | sort)`: under the
     # wrappers' `set -euo pipefail` a traversal error (an unreadable directory, a vanished mount)
@@ -313,6 +319,8 @@ covenant_propagation_main() {
         \( -path '*/node_modules' -o -path '*/.git' -o -path '*/out' \
            -o -path '*/build' -o -path '*/dist' -o -path '*/prebuilts' \
            -o -path '*/external' -o -path '*/vendor' -o -path '*/target' \
+           -o -path '*/examples' -o -path '*/example' -o -path '*/samples' \
+           -o -path '*/testdata' -o -path '*/fixtures' \
            ${excl_prune[@]+"${excl_prune[@]}"} \) -prune \
         -o \( -type f \( -name 'CLAUDE.md' -o -name 'AGENTS.md' \
            -o -name 'QWEN.md' -o -name 'GEMINI.md' \) -print \) 2>/dev/null)" || _cpe_frc=$?
