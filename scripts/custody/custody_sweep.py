@@ -159,8 +159,8 @@ EVIDENCE_RANK = {"source": 0, "artifact": 1, "runtime": 2}
 
 # Closed finding vocabulary. Every finding names a DISTINCT broken link so the
 # report tells a maintainer what to build, not merely that something is wrong.
-F_L1_STATUS = "L1-STATUS-UNCLASSIFIED"   # item's status is not in the declared set
-F_L2_NO_GUARD = "L2-NO-GUARD"            # no guard_registry row for the exact id
+F_L1_STATUS = "L1-STATUS-UNCLASSIFIED"  # item's status is not in the declared set
+F_L2_NO_GUARD = "L2-NO-GUARD"  # no guard_registry row for the exact id
 F_L3_NOT_EXECUTABLE = "L3-GUARD-NOT-EXECUTABLE"
 F_L4_NO_PAIR = "L4-NO-VALID-VERDICT-PAIR"
 F_L4_BAD_GREEN_ITER = "L4-GREEN-ITERATIONS-BELOW-FLOOR"
@@ -325,7 +325,10 @@ def committed_ids(path: Path, root: Path) -> set[str] | None:
     try:
         proc = subprocess.run(
             ["git", "-C", str(root), "show", f"HEAD:{rel.as_posix()}"],
-            capture_output=True, text=True, timeout=30, check=False,
+            capture_output=True,
+            text=True,
+            timeout=30,
+            check=False,
         )
     except (OSError, subprocess.SubprocessError):
         return None
@@ -419,7 +422,9 @@ def open_readonly(path: Path, label: str) -> sqlite3.Connection:
         conn.execute("SELECT 1")
     except sqlite3.Error as exc:
         conn.close()
-        raise Blind(f"{label} is not a readable SQLite database: {path}: {exc}") from exc
+        raise Blind(
+            f"{label} is not a readable SQLite database: {path}: {exc}"
+        ) from exc
     return conn
 
 
@@ -466,7 +471,9 @@ def needle_classifier(done_ready: set[str]) -> None:
     probe_done = min(done_ready)
     probe_not_done = "\x00control-needle-not-a-real-status\x00"
     if probe_done not in done_ready:
-        raise Blind("control needle N2 failed: the declared done/ready set is not readable")
+        raise Blind(
+            "control needle N2 failed: the declared done/ready set is not readable"
+        )
     if probe_not_done in done_ready:
         raise Blind(
             "control needle N2 failed: the done/ready classifier matches a "
@@ -493,7 +500,15 @@ def read_chain(conn: sqlite3.Connection) -> dict[str, dict]:
             f"run apply_custody_schema.sh): {exc}"
         ) from exc
 
-    for guard_id, item_id, guard_path, pair_class, green_iters, red_ev, green_ev in rows:
+    for (
+        guard_id,
+        item_id,
+        guard_path,
+        pair_class,
+        green_iters,
+        red_ev,
+        green_ev,
+    ) in rows:
         entry = facts.setdefault(str(item_id), {"guards": []})
         entry["guards"].append(
             {
@@ -518,7 +533,9 @@ def needle_store_visibility(conn: sqlite3.Connection) -> int:
         guards = conn.execute("SELECT COUNT(*) FROM guard_registry").fetchone()[0]
         conn.execute("SELECT COUNT(*) FROM verdicts").fetchone()
     except sqlite3.Error as exc:
-        raise Blind(f"control needle N3 failed: custody store unreadable: {exc}") from exc
+        raise Blind(
+            f"control needle N3 failed: custody store unreadable: {exc}"
+        ) from exc
     return int(guards)
 
 
@@ -545,7 +562,9 @@ def chain_status(
 
     guards = entry["guards"]
     if not guards:
-        findings.append((F_L2_NO_GUARD, "registry row present but resolves to no guard"))
+        findings.append(
+            (F_L2_NO_GUARD, "registry row present but resolves to no guard")
+        )
         return False, findings
 
     floor = cfg.evidence_floor(item["type"])
@@ -561,47 +580,80 @@ def chain_status(
         gaps: list[tuple[str, str]] = []
 
         # L3 — the guard must exist and be executable
-        guard_file = (root / guard["guard_path"]) if not Path(guard["guard_path"]).is_absolute() \
+        guard_file = (
+            (root / guard["guard_path"])
+            if not Path(guard["guard_path"]).is_absolute()
             else Path(guard["guard_path"])
+        )
         if not guard_file.exists():
-            gaps.append((F_L3_NOT_EXECUTABLE, f"guard_path does not exist: {guard['guard_path']}"))
+            gaps.append(
+                (
+                    F_L3_NOT_EXECUTABLE,
+                    f"guard_path does not exist: {guard['guard_path']}",
+                )
+            )
         elif not os.access(guard_file, os.X_OK):
             gaps.append(
-                (F_L3_NOT_EXECUTABLE, f"guard_path is not executable: {guard['guard_path']}")
+                (
+                    F_L3_NOT_EXECUTABLE,
+                    f"guard_path is not executable: {guard['guard_path']}",
+                )
             )
 
         # L4 — a valid RED+GREEN pair on distinct fingerprints
         if guard["pair_class"] is None:
             gaps.append(
-                (F_L4_NO_PAIR,
-                 (f"guard {guard['guard_id']} has no RED(exit!=0)+GREEN(exit=0) pair "
-                  "on distinct artifact fingerprints")),
+                (
+                    F_L4_NO_PAIR,
+                    (
+                        f"guard {guard['guard_id']} has no RED(exit!=0)+GREEN(exit=0) pair "
+                        "on distinct artifact fingerprints"
+                    ),
+                ),
             )
         else:
-            if guard["green_iterations"] is None or int(guard["green_iterations"]) < min_iterations:
+            if (
+                guard["green_iterations"] is None
+                or int(guard["green_iterations"]) < min_iterations
+            ):
                 gaps.append(
-                    (F_L4_BAD_GREEN_ITER,
-                     (f"GREEN iterations {guard['green_iterations']} < declared floor "
-                      f"{min_iterations} (§11.4.50)")),
+                    (
+                        F_L4_BAD_GREEN_ITER,
+                        (
+                            f"GREEN iterations {guard['green_iterations']} < declared floor "
+                            f"{min_iterations} (§11.4.50)"
+                        ),
+                    ),
                 )
 
             # L5 — evidence class meets the item's defect-layer floor
             if guard["pair_class"] not in EVIDENCE_RANK:
                 gaps.append(
-                    (F_L5_CLASS_UNKNOWN,
-                     f"pair evidence class {guard['pair_class']!r} is not in the closed set")
+                    (
+                        F_L5_CLASS_UNKNOWN,
+                        f"pair evidence class {guard['pair_class']!r} is not in the closed set",
+                    )
                 )
             elif EVIDENCE_RANK[guard["pair_class"]] < EVIDENCE_RANK[floor]:
                 gaps.append(
-                    (F_L5_CLASS_BELOW_FLOOR,
-                     (f"pair evidence class {guard['pair_class']} is below the "
-                      f"{floor} floor for type {item['type'] or '<unset>'}")),
+                    (
+                        F_L5_CLASS_BELOW_FLOOR,
+                        (
+                            f"pair evidence class {guard['pair_class']} is below the "
+                            f"{floor} floor for type {item['type'] or '<unset>'}"
+                        ),
+                    ),
                 )
 
             # L5 — both evidence files must exist (§11.4.226(2))
-            for label, rel in (("RED", guard["red_evidence"]), ("GREEN", guard["green_evidence"])):
+            for label, rel in (
+                ("RED", guard["red_evidence"]),
+                ("GREEN", guard["green_evidence"]),
+            ):
                 if not rel:
-                    gaps.append((F_L5_EVIDENCE_MISSING, f"{label} evidence_path is empty"))
+                    gaps.append(
+                        (F_L5_EVIDENCE_MISSING, f"{label} evidence_path is empty")
+                    )
                     continue
                 ev = Path(rel) if Path(rel).is_absolute() else (root / rel)
                 if not ev.is_file():
@@ -628,7 +680,10 @@ def resolve_root(cfg_path: Path, explicit: str | None) -> Path:
     try:
         proc = subprocess.run(
             ["git", "-C", str(cfg_path.parent), "rev-parse", "--show-toplevel"],
-            capture_output=True, text=True, timeout=30, check=False,
+            capture_output=True,
+            text=True,
+            timeout=30,
+            check=False,
         )
         if proc.returncode == 0 and proc.stdout.strip():
             return Path(proc.stdout.strip()).resolve()
@@ -714,9 +769,14 @@ def sweep(cfg: Config, root: Path, *, write_baseline: bool) -> int:
         item_id = item["id"]
         if item_id in exited:
             findings.append(
-                (F_EXITED_RE_ENTRY, item_id,
-                 (f"item once held custody and lost it (exited ledger reason: "
-                  f"{exited[item_id] or '<none>'}) — never ratchet-eligible again")),
+                (
+                    F_EXITED_RE_ENTRY,
+                    item_id,
+                    (
+                        f"item once held custody and lost it (exited ledger reason: "
+                        f"{exited[item_id] or '<none>'}) — never ratchet-eligible again"
+                    ),
+                ),
             )
             continue
         if item_id in ratchet:
@@ -730,9 +790,14 @@ def sweep(cfg: Config, root: Path, *, write_baseline: bool) -> int:
         # the link findings below).
         if item_id in growth_ids:
             findings.append(
-                (F_RATCHET_GROWTH, item_id,
-                 ("unguarded and not in the ratchet snapshot: a done-claim may "
-                  "not join the backlog (§11.4.146(D3)(6) / §11.4.135(5))")),
+                (
+                    F_RATCHET_GROWTH,
+                    item_id,
+                    (
+                        "unguarded and not in the ratchet snapshot: a done-claim may "
+                        "not join the backlog (§11.4.146(D3)(6) / §11.4.135(5))"
+                    ),
+                ),
             )
         # LINK findings: WHAT is missing, so a maintainer knows what to build.
         for cls, detail in gaps:
@@ -744,9 +809,14 @@ def sweep(cfg: Config, root: Path, *, write_baseline: bool) -> int:
         widened = sorted(set(ratchet) - committed)
         for item_id in widened:
             findings.append(
-                (F_RATCHET_WIDENED, item_id,
-                 ("ratchet entry is not in the committed snapshot — the snapshot "
-                  "may only shrink (§11.4.135(5))")),
+                (
+                    F_RATCHET_WIDENED,
+                    item_id,
+                    (
+                        "ratchet entry is not in the committed snapshot — the snapshot "
+                        "may only shrink (§11.4.135(5))"
+                    ),
+                ),
             )
 
     # ── ratchet shrink (the ONLY mutation this script can make) ────────────
@@ -758,16 +828,20 @@ def sweep(cfg: Config, root: Path, *, write_baseline: bool) -> int:
         adopting = committed is None and not ratchet
         if growth and not adopting:
             print("VERDICT: FAIL")
-            print(f"RATCHET-WRITE-REFUSED: {len(growth)} unguarded item(s) are not "
-                  "in the current snapshot; a ratchet may only shrink per "
-                  "§11.4.135(5). Refusing to widen.")
+            print(
+                f"RATCHET-WRITE-REFUSED: {len(growth)} unguarded item(s) are not "
+                "in the current snapshot; a ratchet may only shrink per "
+                "§11.4.135(5). Refusing to widen."
+            )
             for item_id in growth:
                 print(f"RATCHET-WRITE-REFUSED-ITEM: {item_id}")
             return EXIT_FAIL
         if re_entry:
             print("VERDICT: FAIL")
-            print(f"RATCHET-WRITE-REFUSED: {len(re_entry)} item(s) are in the "
-                  "permanent-exit ledger; they can never re-enter the ratchet.")
+            print(
+                f"RATCHET-WRITE-REFUSED: {len(re_entry)} item(s) are in the "
+                "permanent-exit ledger; they can never re-enter the ratchet."
+            )
             for item_id in re_entry:
                 print(f"RATCHET-WRITE-REFUSED-ITEM: {item_id}")
             return EXIT_FAIL
@@ -779,22 +853,28 @@ def sweep(cfg: Config, root: Path, *, write_baseline: bool) -> int:
             reason = cfg.values.get("ratchet_adoption_reason", "").strip()
             if not reason:
                 print("VERDICT: FAIL")
-                print("RATCHET-WRITE-REFUSED: adoption requires "
-                      "`ratchet_adoption_reason` in the config — an unexplained "
-                      "widening is exactly what §11.4.135(5) forbids.")
+                print(
+                    "RATCHET-WRITE-REFUSED: adoption requires "
+                    "`ratchet_adoption_reason` in the config — an unexplained "
+                    "widening is exactly what §11.4.135(5) forbids."
+                )
                 return EXIT_FAIL
             new_snapshot = {item_id: reason for item_id in sorted(incomplete_ids)}
             write_ratchet(ratchet_path, new_snapshot, root)
             _append_adoption_log(cfg, root, len(new_snapshot), reason)
-            print(f"RATCHET: ADOPTED {ratchet_path} rows={len(new_snapshot)} "
-                  "(one-time brownfield snapshot; shrink-only from here)")
+            print(
+                f"RATCHET: ADOPTED {ratchet_path} rows={len(new_snapshot)} "
+                "(one-time brownfield snapshot; shrink-only from here)"
+            )
             print("VERDICT: PASS")
             return EXIT_PASS
 
         new_snapshot = {i: ratchet[i] for i in ratcheted}
         write_ratchet(ratchet_path, new_snapshot, root)
-        print(f"RATCHET: WROTE {ratchet_path} rows={len(new_snapshot)} "
-              f"(was {len(ratchet)})")
+        print(
+            f"RATCHET: WROTE {ratchet_path} rows={len(new_snapshot)} "
+            f"(was {len(ratchet)})"
+        )
         print("VERDICT: PASS")
         return EXIT_PASS
 
@@ -804,14 +884,20 @@ def sweep(cfg: Config, root: Path, *, write_baseline: bool) -> int:
     print(f"NEEDLE: N3-store guards_registered={guards_registered} ok")
 
     for item_id in ratcheted:
-        print(f"CUSTODY-INFO[RATCHETED]: {item_id} accepted brownfield debt "
-              f"({ratchet[item_id] or 'no reason recorded'})")
+        print(
+            f"CUSTODY-INFO[RATCHETED]: {item_id} accepted brownfield debt "
+            f"({ratchet[item_id] or 'no reason recorded'})"
+        )
     for item_id in shrinkable:
-        print(f"CUSTODY-INFO[SHRINKABLE]: {item_id} now holds a complete chain — "
-              "lower the snapshot with --write-baseline")
+        print(
+            f"CUSTODY-INFO[SHRINKABLE]: {item_id} now holds a complete chain — "
+            "lower the snapshot with --write-baseline"
+        )
     if committed is None:
-        print("CUSTODY-INFO[RATCHET-BASELINE-ESTABLISHING]: no committed snapshot "
-              "at HEAD; this run establishes it")
+        print(
+            "CUSTODY-INFO[RATCHET-BASELINE-ESTABLISHING]: no committed snapshot "
+            "at HEAD; this run establishes it"
+        )
 
     for cls, item_id, detail in findings:
         print(f"CUSTODY-FINDING[{cls}]: {item_id} {detail}")
@@ -819,8 +905,10 @@ def sweep(cfg: Config, root: Path, *, write_baseline: bool) -> int:
     n_done = len(done_items)
     n_complete = len(complete)
     n_incomplete = len(incomplete)
-    print(f"CUSTODY: done={n_done} complete={n_complete} "
-          f"incomplete={n_incomplete} ratchet={len(ratcheted)} new={len(growth)}")
+    print(
+        f"CUSTODY: done={n_done} complete={n_complete} "
+        f"incomplete={n_incomplete} ratchet={len(ratcheted)} new={len(growth)}"
+    )
 
     verdict = "PASS" if not findings else "FAIL"
     print(f"VERDICT: {verdict}")
@@ -924,9 +1012,11 @@ def main(argv: list[str]) -> int:
     if not cfg_path_raw:
         print("VERDICT: SKIP")
         print("CUSTODY: done=0 complete=0 incomplete=0 ratchet=0 new=0")
-        print("CUSTODY-INFO[feature_disabled_by_config]: no --config and no "
-              "CUSTODY_CONFIG; custody enforcement is not adopted here "
-              "(§11.4.3 SKIP, never a PASS)")
+        print(
+            "CUSTODY-INFO[feature_disabled_by_config]: no --config and no "
+            "CUSTODY_CONFIG; custody enforcement is not adopted here "
+            "(§11.4.3 SKIP, never a PASS)"
+        )
         return EXIT_SKIP
 
     cfg_path = Path(cfg_path_raw).resolve()

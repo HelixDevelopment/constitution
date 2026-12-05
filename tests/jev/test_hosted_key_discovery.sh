@@ -80,7 +80,7 @@ rm -rf "${JEV_STATE_DIR:?}"/* "${JEV_CONFIG_DIR:?}"/env; export JEV_BASE_URL=htt
 assert_eq "shadow" "$(grep -s '^JEV_MODE=' "$JEV_CONFIG_DIR/env" | cut -d= -f2)" "K7 --enforce with only hosted endpoints stays shadow (hosted never enforce)"
 assert_contains "$JEV_STATE_DIR/enforce-deferred" "hosted" "K7 the deferral says why"
 # K7b (r3 I3-3): the same with PROMOTED thresholds + a passing validator + JEV_TEST seam => still shadow, hosted is the reason
-rm -rf "$JEV_STATE_DIR"/* "$JEV_CONFIG_DIR"/env
+rm -rf "${JEV_STATE_DIR:?}"/* "${JEV_CONFIG_DIR:?}"/env
 jq -n '{per_type:{gate:{promoted:true,threshold:0.9}}}' > "$JEV_CONFIG_DIR/jev-thresholds.json"
 jev_test_enforce_env 0
 run_bs k7b --enforce
@@ -148,7 +148,7 @@ assert_eq "2xx" "$(jq -r '.endpoints[0].auth_status_class' "$DET")" "K6 CMA_KEYS
 setup k6c; write_keys "$KEYS" 600 "TYPESAFE_API_KEY=$KEY_A"; export STUB_EXPECT_KEY="$KEY_A"
 run_bs k6c
 assert_eq "2xx" "$(jq -r '.endpoints[0].auth_status_class' "$DET")" "K6 default ~/api_keys.sh when neither override is set"
-export STUB_EXPECT_KEY="$KEY_B"; rm -rf "$JEV_STATE_DIR"/*; run_bs k6d
+export STUB_EXPECT_KEY="$KEY_B"; rm -rf "${JEV_STATE_DIR:?}"/*; run_bs k6d
 assert_eq "401" "$(jq -r '.endpoints[0].auth_status_class' "$DET")" "K6-NEG a wrong key is a recorded 401 class, not a silent success"
 unset JEV_API_KEYS_FILE CMA_KEYS_FILE STUB_EXPECT_KEY
 
@@ -233,11 +233,11 @@ assert_eq "real" "$(jq -r '.key_discovery.vars[]|select(.key_var=="TYPESAFE_API_
 assert_eq "builtin-default" "$(jq -r '.key_discovery.pins_source' "$DET")" "K12 the built-in default pins are used, and the record says so"
 assert_eq "false" "$(jq -r '.key_discovery.perms_warning' "$DET")" "K12 mode 600 => no perms warning"
 assert_eq "0" "$(leaks "$KEY_A")" "K12 no key value in any output/evidence"
-chmod 644 "$KEYS"; rm -rf "$JEV_STATE_DIR"/*; run_bs k12b
+chmod 644 "$KEYS"; rm -rf "${JEV_STATE_DIR:?}"/*; run_bs k12b
 assert_eq "true" "$(jq -r '.key_discovery.perms_warning' "$DET")" "K12 mode 644 => perms_warning true"
 assert_eq "644" "$(jq -r '.key_discovery.keys_file_mode' "$DET")" "K12 mode 644 recorded"
 # the operator's layout: env -i with only PATH/HOME and the scratch dirs
-chmod 600 "$KEYS"; rm -rf "$JEV_STATE_DIR"/* "$JEV_EVIDENCE_DIR"/*
+chmod 600 "$KEYS"; rm -rf "${JEV_STATE_DIR:?}"/* "${JEV_EVIDENCE_DIR:?}"/*
 env -i PATH="$PATH" HOME="$HOME" JEV_STATE_DIR="$JEV_STATE_DIR" JEV_CONFIG_DIR="$JEV_CONFIG_DIR" JEV_EVIDENCE_DIR="$JEV_EVIDENCE_DIR" \
   JEV_BOOTSTRAP_HOME="$JEV_BOOTSTRAP_HOME" JEV_CONSTITUTION_ROOT="$JEV_CONSTITUTION_ROOT" STUB_LOG="$STUB_LOG" STUB_EXPECT_KEY="$KEY_A" \
   LLMCTL_STATUS_JSON="$LLMCTL_STATUS_JSON" GIT_SSH_COMMAND=/bin/false \

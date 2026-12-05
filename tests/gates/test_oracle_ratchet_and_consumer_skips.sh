@@ -92,9 +92,9 @@ commit() { "${GIT[@]}" -C "$1" add -A >/dev/null 2>&1; "${GIT[@]}" -C "$1" commi
 # ── RED proof: the pinned pre-change gate has no ratchet -----------------------------------------------
 mkrepo "$sb/r_eq" 3
 run "$sb/g_head" "$sb/r_eq" --quiet
-[ "$RC" = 1 ]; chk $? "RED: pinned pre-change gate FAILs a repo that sits exactly at its baseline (rc=$RC) -- no ratchet existed"
+[ "$RC" = 1 ]; _rc=$?; chk $_rc "RED: pinned pre-change gate FAILs a repo that sits exactly at its baseline (rc=$RC) -- no ratchet existed"
 run "$sb/g_new" "$sb/r_eq" --quiet
-[ "$RC" = 0 ] && grep -q $'^ORACLE-VERDICT\tPASS\tmode=ratchet' <<<"$OUT"; chk $? "GREEN: new gate PASSes at baseline (rc=$RC, ORACLE-VERDICT PASS ratchet)"
+[ "$RC" = 0 ] && grep -q $'^ORACLE-VERDICT\tPASS\tmode=ratchet' <<<"$OUT"; _rc=$?; chk $_rc "GREEN: new gate PASSes at baseline (rc=$RC, ORACLE-VERDICT PASS ratchet)"
 
 # ── ratchet core -----------------------------------------------------------------------------------------------
 # above baseline
@@ -497,7 +497,7 @@ cgrun() { OUT=$(cd "$sb" && bash "$gd/scripts/gates/$CG.sh" --project "$1" "${@:
 # OpenDesign: canon-like (hex theme sources, no token artifact, no OpenDesign manifest, light+dark words)
 mkdir -p "$sb/odc/styles" "$sb/odc/tests/visual"; printf '.a{color:#112233} /* light */ /* dark */\n' > "$sb/odc/styles/s.css"; : > "$sb/odc/tests/visual/x"; canonmark "$sb/odc"
 odrun "$sb/odc"
-[ "$RC" = 1 ]; chk $? "RED: canon-like root without the declaration fails closed (rc=$RC)"
+[ "$RC" = 1 ]; _rc=$?; chk $_rc "RED: canon-like root without the declaration fails closed (rc=$RC)"
 odrun "$sb/odc" --standalone-canon
 [ "$RC" = 3 ] && grep -q $'^OD-VERDICT\tSKIP\treason=topology_unsupported' <<<"$OUT"; chk $? "GREEN: --standalone-canon -> honest SKIP rc=3 + VERDICT topology_unsupported"
 # the same flag must NOT hide a real consumer violation
