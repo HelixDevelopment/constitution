@@ -833,3 +833,9 @@ moved from the previously stated, unreproducible 300 — CON-653 / SC-16.)
 ## `http3_brotli_2026-12-04/`
 
 - [Measured HTTP/3 + Brotli + Zstandard capability matrix](http3_brotli_2026-12-04/README.md)
+
+## `codegraph_lumen_2026-12-05/`
+
+- [CodeGraph/Lumen wiring audit and measurements](codegraph_lumen_2026-12-05/README.md)
+- [Apply steps](codegraph_lumen_2026-12-05/APPLY.md)
+- [Measurements](codegraph_lumen_2026-12-05/MEASUREMENTS.md)

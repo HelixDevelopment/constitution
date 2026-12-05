@@ -69,3 +69,4 @@ Operator and developer guides: task-oriented walkthroughs for a specific workflo
 - [Action-Prefix System — Diagrams](action_prefix_system/DIAGRAMS.md)
 - [Action-Prefix System — Developer / Maintainer Manual](action_prefix_system/MANUAL.md)
 - [Action-Prefix System — User Guide](action_prefix_system/USER_GUIDE.md)
+- [Tiered code retrieval policy](TIERED_CODE_RETRIEVAL_POLICY.md)
