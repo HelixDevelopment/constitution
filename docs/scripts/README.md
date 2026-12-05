@@ -15,7 +15,7 @@ state.
 
 | Area | Guides |
 |---|---|
-| Gates and pre-build checks | 10 |
+| Gates and pre-build checks | 11 |
 | CodeGraph — sanctioned entry points and MCP | 12 |
 | CodeGraph — scope, watch, Lumen and owed-work | 12 |
 | CodeGraph — consumer-project update and sync | 3 |
@@ -28,17 +28,16 @@ state.
 | Reporting and feature scheduling | 5 |
 | Agent CLI plugins and prefix commands | 3 |
 | HelixCode integration | 3 |
-| Token-efficiency and host-safety libraries | 9 |
-| Installation, update and setup | 7 |
+| Token-efficiency and host-safety libraries | 12 |
+| Installation, update and setup | 10 |
 | Coordination | 1 |
 | Pull-request delivery engine (§11.4.297) | 10 |
 | Third-party scanner and engine connectors | 35 |
 | Mechanical-work tools (§11.4.274) | 16 |
 | Test-catalog engine | 12 |
 | Dependency-manifest verification (§11.4.31) | 6 |
-| Gates — anchor-block propagation family (§11.4.227(B)) | 110 |
-| Gates — load-bearing single-invariant checks, gate-family libraries and the setup/update wizard block | 28 |
-| **Total guides indexed** | **361** |
+**Revision:** 10
+**Last modified:** 2026-12-05T06:00:00Z
 
 Every guide under `docs/scripts/` is listed below; the audit script
 `scripts/testing/doc_reachability_report.py` is what verifies that no guide here is an orphan (§11.4.212).
@@ -426,6 +425,30 @@ A new `scripts/**` tool needs, in the SAME commit (§11.4.18): its in-source doc
 guide here named for the script (`<script-name>.md`), and a row in this index. A guide that exists but
 is not listed here is an orphan (§11.4.212) — this index is what makes it reachable.
 
+**The guide's filename is the script's basename with its extension REPLACED, not appended.**
+`scripts/lib/sync_wizard_ui_block.sh` → `sync_wizard_ui_block.md`, never
+`sync_wizard_ui_block.sh.md`. The §11.4.18 checker looks for `<basename-without-extension>.md`, so a
+`.sh.md` guide counts as **missing** for its script *and* is an orphan here — the work looks done
+while two gates report it undone. (This happened: the guide was committed as `.sh.md` and the script
+stayed in the ratchet's unguided set.)
+
+### Do data files get a guide?
+
+The rule is *is it generated, or is it data a human is expected to maintain and a companion gate must
+stay aligned with?*
+
+- **Hand-maintained DATA that is load-bearing gets its own guide.** `scripts/lib/protected_paths.list`
+  is the precedent: it is the protected-path set `safe_rm.sh` reads, and editing it is only half a
+  change because the PreToolUse guard carries its own separate set. That coupling is exactly what a
+  reader cannot guess, so it gets a guide (`protected_paths.md`).
+- **A GENERATED artefact does not get its own guide.** It is documented inside its generator's guide,
+  which is the thing a reader can actually act on. `scripts/lib/logo_ascii.txt` is the precedent: its
+  own header says `GENERATED FILE, DO NOT EDIT BY HAND` and names its regenerator, so a reader who
+  wants to change it needs `gen_logo_ascii.md`, and a second guide could only drift from it.
+
+A data file that is neither generated nor load-bearing needs no guide; state that decision when you
+add it, rather than leaving the question open.
+
 - [__init__.py — the issue_sync package initialiser (scripts/issue_sync)](__init__.md)
 - [_paths.py — location-independent paths for the anchors tests](_paths.md)
 - [adapters/lib/adapter_lib.sh](adapter_lib.md)
@@ -530,6 +553,7 @@ is not listed here is an orphan (§11.4.212) — this index is what makes it rea
 - [cm_submodule_pin_not_downgraded_sites.py](cm_submodule_pin_not_downgraded_sites.md)
 - [cm_unreferenced_gate_bound_or_retired.sh](cm_unreferenced_gate_bound_or_retired.md)
 - [cm_version_increment_on_deploy.sh](cm_version_increment_on_deploy.md)
+- [cm_wizard_ui_block_consistent.sh — the gate that runs `sync_wizard_ui_block.sh --check`](cm_wizard_ui_block_consistent.md)
 - [cm_zero_findings_audit_sweep.sh](cm_zero_findings_audit_sweep.md)
 - [cm_zero_findings_monotone_ratchet.sh](cm_zero_findings_monotone_ratchet.md)
 - [collect_baseline.py](collect_baseline.md)
@@ -557,6 +581,7 @@ is not listed here is an orphan (§11.4.212) — this index is what makes it rea
 - [gate_determinism_sweep.py](gate_determinism_sweep.md)
 - [gate_env_override.sh](gate_env_override.md)
 - [gate_runner.sh](gate_runner.md)
+- [gen_logo_ascii.py — the generated logo ASCII art and its provenance header](gen_logo_ascii.md)
 - [gitea.md (scripts/forge/providers)](gitea.md)
 - [gitflic.md (scripts/forge/providers)](gitflic.md)
 - [github.md (scripts/forge/providers)](github.md)
@@ -617,6 +642,7 @@ is not listed here is an orphan (§11.4.212) — this index is what makes it rea
 - [store.py](store.md)
 - [sync_all_upstreams.sh / sync_all_upstreams.py](sync_all_upstreams.md)
 - [sync_step_lib.sh](sync_step_lib.md)
+- [sync_wizard_ui_block.sh — keeps setup.sh's embedded output-convention block byte-identical to wizard_ui.sh](sync_wizard_ui_block.md)
 - [tce_normalize_ref.py](tce_normalize_ref.md)
 - [tests/test_adapters.py — offline adapter request-shape tests](test_adapters.md)
 - [tests/test_anchor_lib.py — the anchor parser and metadata tests](test_anchor_lib.md)
@@ -638,8 +664,11 @@ is not listed here is an orphan (§11.4.212) — this index is what makes it rea
 - [tests/test_redact.py — the redaction gate and field-allowlist tests](test_redact.md)
 - [tests/test_regeneration_matches_committed.py — committed output vs a fresh regeneration](test_regeneration_matches_committed.md)
 - [tests/test_review_fixes.py — independent-review regression pins](test_review_fixes.md)
+- [test_safe_rm.sh — the safe_rm.sh suite, and the fake-rm sandbox that makes testing a delete helper safe](test_safe_rm.md)
 - [tests/test_status.py — offline pending-change report tests](test_status.md)
+- [test_tmp_run_dir.sh — the tmp_run_dir.sh suite: real signals, signal re-raise, and paired mutations](test_tmp_run_dir.md)
 - [tests/test_translation_anchor_citations.py — stale translation-sense 140/141 citations](test_translation_anchor_citations.md)
+- [test_user_bus_env.sh — the user_bus_env.sh suite, with a lib-under-test argument for RED proofs](test_user_bus_env.md)
 - [tests/test_visibility.py — routing and visibility rule tests](test_visibility.md)
 - [tests/test_wiring_audit_us4.py — the wiring-gap report tests](test_wiring_audit_us4.md)
 - [tests_support.py — the shared test doubles and fixtures](tests_support.md)
@@ -657,6 +686,7 @@ is not listed here is an orphan (§11.4.212) — this index is what makes it rea
 - [verify_constitution_latest.sh](verify_constitution_latest.md)
 - [verify_upstream_parity.sh](verify_upstream_parity.md)
 - [visibility.py](visibility.md)
+- [wizard_ui.sh — the canonical logging + banner convention, and the block sync_wizard_ui_block.sh copies from](wizard_ui.md)
 
 ## Transport chaos tests
 
