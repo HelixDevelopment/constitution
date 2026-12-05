@@ -1,14 +1,37 @@
 # Lifecycles and sequences
 
-**Revision:** 1
-**Last modified:** 2026-12-04T17:57:05Z
+**Revision:** 2
+**Last modified:** 2026-12-05T00:59:17Z
 
 | Field | Value |
 |---|---|
 | Status | draft |
 | Scope | The four lifecycles and three flows of the Helix Constitution that had no diagram: workable items, long ops, releases; gate-to-evidence-to-release, multi-upstream push, work-item doc sync. |
 | Authority | Documentation only; no new anchor. §11.4.258 (four diagram classes) governs; the data-flow class lives in [data_flow.md](data_flow.md). |
-| Grounding | Every state and every arrow below was read from the file named under its diagram, on 2026-12-04. Two diagrams are drawn from `Constitution.md` alone and are marked **specification only** because no implementing code exists in this repository; that is stated per diagram, not hidden. |
+| Grounding | Every state and every arrow below was read from the file named under its diagram, first on 2026-12-04 and **re-verified line by line on 2026-12-05** (see the verification record below). Two diagrams are drawn from `Constitution.md` alone and are marked **specification only** because no implementing code exists in this repository; that is stated per diagram, not hidden. |
+
+## Verification record (2026-12-05)
+
+This document was re-verified against the tree at `91be5058` because a diagram that has silently drifted is
+a §11.4.6 bluff in picture form. Method: every `file:line` citation was re-read, one file at a time, and the
+files that had changed since the first pass were identified from git rather than assumed.
+
+| Section | Source files changed since 2026-12-04? | Result |
+|---|---|---|
+| §1 workable-item lifecycle | no (`scripts/workable-items` untouched) | every citation re-read and **still exact** — e.g. `schema.sql:36`, `mutate.go:957`, `sync.go:490` |
+| §2 reproduction/investigation states | no | **exact** — `schema.sql:100`, `states.go:867` |
+| §3 long-op lifecycle | no | behaviour claims hold; one citation corrected (below). The negative claim that `agent_registry_writer.sh` does not exist was re-run and is **still true** |
+| §4 release lifecycle | **yes — 3 commits, +607 lines** | the line references were **stale**; all corrected, and one refusal added (the FULL-label evidence gate) |
+| §5 gate → evidence → release | no | **exact** — `suite_verdict_set_check.sh:1`, `release_all.sh:1465` |
+| §6 multi-upstream push | no | **exact** — `verify_upstream_parity.sh:25` |
+| §7 work-item document sync | no | **exact** — `sync_issues_docs.sh:69` |
+
+Corrections made by this pass: §4's `release_all.sh` citations (the reused-tag refusal is `:220`, not
+`:197`; the validation refusal is `:1465`, not `:911`; the push refusal is `:1489`, not `:920`; the partial
+verdict is `:1657`, not `:1077`; the eight phase banners are `:469/:1348/:1371/:1445/:1475/:1499/:1534/:1609`,
+not `:304…:1030`), and §3's `classify-key` citation (`:215-219`, not `:74-95`, which is the usage block).
+Added to §4: the FULL-versus-PROVISIONAL evidence gate, which did not exist when this document was first
+written and is drawn in [release_pipeline.md](release_pipeline.md) §2.
 
 ## How to read this document
 
@@ -352,7 +375,7 @@ flowchart TD
 what makes it deterministic and testable against fixed fixtures. `classify-key` is the wall-clock-aware
 convenience layer, and it exists because a dead agent simply *stops appending*: there is no final
 sample marking its own death, so the "now" checkpoint must be synthesised
-(`scripts/fastcycle/orchestration/heartbeat.sh:74-95`).
+(`scripts/fastcycle/orchestration/heartbeat.sh:215-219`, function at `:219`, dispatch at `:291`).
 
 ### What is refused — in the specification
 
@@ -438,30 +461,34 @@ flowchart TD
 
 | What | Where |
 |---|---|
-| Pre-release id split, and the refusal to guess | `scripts/release/release_all.sh:161-168` |
-| `bump_version` — the decimal carry | `release_all.sh:169-176` |
-| `next_version_of` — bumps the owned half only | `release_all.sh:178-186` |
-| Reusing a version is refused | `release_all.sh:197` — `tag $TAG already exists — refusing to reuse a version (§11.4.151)` |
-| The next cycle is the version *after* the released one | `release_all.sh:198-206` (`HANDOVER_TAG`) |
-| The eight phases, and the dry-run default | `release_all.sh:304,790-1030` |
-| Release class `prerelease` (default) versus `release` | `release_all.sh:84-85` — the §11.4.290(G) provisional-eligible class distinction |
-| Phase 8 handover: changelog heading, commit, push | `release_all.sh:1030-1056` |
-| The evidence report path `docs/qa/releases/<tag>.md` | `release_all.sh:999` |
+| Pre-release id split, and the refusal to guess | `scripts/release/release_all.sh:184-191` |
+| `bump_version` — the decimal carry | `release_all.sh:194-201` |
+| `next_version_of` — bumps the owned half only | `release_all.sh:202-209` |
+| Reusing a version is refused | `release_all.sh:220` — `tag $TAG already exists — refusing to reuse a version (§11.4.151)` |
+| The next cycle is the version *after* the released one | `release_all.sh:211`, `:231` (`NEXT_TAG`, `HANDOVER_TAG`) |
+| The eight phases, and the dry-run default | `release_all.sh:469, 1348, 1371, 1445, 1475, 1499, 1534, 1609`; `DO_IT=0` default at `:96` |
+| Release class `prerelease` (default) versus `release` | `release_all.sh:97` (default), `:107` (`--production`), `:108` (`--prerelease`) — the §11.4.290(G) provisional-eligible class distinction |
+| Phase 8 handover: changelog heading, commit, push | `release_all.sh:1609-1636` (`changelog_edit.py handover` at `:1614`, commit `:1621`, push `:1626-1629`) |
+| The evidence report path `docs/qa/releases/<tag>.md` | `release_all.sh:1559` |
 | Worked examples of the carry | `1.0.0-dev-0.0.8 → 1.0.0-dev-0.0.9 → 1.0.0-dev-0.1.0`; `9.9.9 → 10.0.0` |
 
 ### What is refused
 
-- **A tag that already exists** — refused before any write (`release_all.sh:197`). This is the
+- **A tag that already exists** — refused before any write (`release_all.sh:220`). This is the
   §11.4.151 "never reuse a version" rule, and it is the refusal that matters: a reused tag makes two
   artifacts share one identity and silently invalidates every verdict recorded against the earlier one.
 - **A `-dev-` group that is not dotted digits** — refused rather than normalised, because guessing
-  would mangle the id (`release_all.sh:167`).
+  would mangle the id (`release_all.sh:190`).
+- **A FULL (`--production`) label without both halves of release evidence** — the §11.4.40 retest record
+  and the human §11.4.185 manual-QA record, each naming a commit still carried and neither stale with
+  respect to non-generated changes (`release_all.sh:367-416`, called at `:1469`). Drawn in
+  [release_pipeline.md](release_pipeline.md) §2.
 - **Tagging after a failed validation** — `die 1 "validation failed — refusing to tag"`
-  (`release_all.sh:911`).
-- **Tagging a dirty tree** unless `--allow-dirty` (`release_all.sh:940`).
+  (`release_all.sh:1465`).
+- **Tagging a dirty tree** unless `--allow-dirty` (`release_all.sh:1501`).
 - **A release whose commits are not on every upstream** — the push leg dies with "a release whose
-  commits are not on every upstream is not released, §11.4.299" (`release_all.sh:920`), and the final
-  verdict is `RELEASE PARTIAL`, exit 1 (`release_all.sh:1077`).
+  commits are not on every upstream is not released, §11.4.299" (`release_all.sh:1489`), and the final
+  verdict is `RELEASE PARTIAL`, exit 1 (`release_all.sh:1657`).
 
 **The transition that fails most dangerously** is `Candidate → HardeningInBackground` performed by a
 human rather than by a record. Because no release-state record exists, "is release N still hardening?"

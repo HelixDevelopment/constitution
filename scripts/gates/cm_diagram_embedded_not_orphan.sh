@@ -45,9 +45,19 @@
 #   file, extract every local (non-http/https/mailto, non-bare-anchor)
 #   markdown link/image target `](<target>)`, resolve it relative to the
 #   referring file's directory, and enqueue it if not already visited.
-#   Bounded to 500 visited files (loop-safety) — well beyond any realistic
-#   project doc tree; hitting the bound is reported as a BLIND environment
+#   Bounded to MAX_VISITED visited files (loop-safety) — overridable through
+#   CM_DIAGRAM_MAX_VISITED. The bound is a belt to the visited-set's braces (the
+#   set is what actually prevents a cycle); it exists only to stop an unbounded
+#   walk on a pathological tree. Hitting it is reported as a BLIND environment
 #   condition (exit 2), never silently truncated into a false FAIL.
+#
+#   Measured 2026-12-05: the previous hard-coded bound of 500 was BELOW this
+#   repository's own doc count (1068 Markdown files under docs/, 1077 once this
+#   gate's new sibling guide landed), so the gate could not report a verdict on
+#   the repository it ships in — every run returned BLIND. A loop-safety bound
+#   that is below the real corpus is a gate that is permanently blind, which is
+#   the same failure as no gate. Raised to 20000 (≈19x headroom) and made
+#   overridable as DATA (§11.4.35) for a consumer with a larger tree.
 #
 #   A diagram is "embedded" iff its declared path (matched by basename,
 #   inside `](...)` link/image syntax to avoid false-positives from prose
@@ -87,7 +97,8 @@ set -u
 GATE="CM-DIAGRAM-EMBEDDED-NOT-ORPHAN"
 ANCHOR="11.4.258"
 here="$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")" && pwd)"
-MAX_VISITED=500
+MAX_VISITED="${CM_DIAGRAM_MAX_VISITED:-20000}"
+case "$MAX_VISITED" in ''|*[!0-9]*|0) MAX_VISITED=20000 ;; esac
 
 root="${CONSUMER_ROOT:-.}"
 manifest_rel="docs/diagrams/MANIFEST.tsv"

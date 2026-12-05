@@ -1,14 +1,32 @@
 # Workable-item mirror to external trackers — plan, guard, apply, verify, inbound
 
-**Revision:** 1
-**Last modified:** 2026-12-04T19:52:34Z
+**Revision:** 2
+**Last modified:** 2026-12-05T00:59:18Z
 
 | Field | Value |
 |---|---|
 | Status | draft |
 | Scope | The §11.4.300 mirror engine: the per-command sequence (`plan`, `apply`, `verify`, `status`, `reconcile`, `pull`), the per-item classification that decides an action, the three gates that run before any write, and the inbound tracker-edit guard that can refuse an `apply`. |
 | Authority | Documentation only; no new anchor. §11.4.258 (the four diagram classes) governs; §11.4.300 and §11.4.296 are the anchors being drawn. |
-| Grounding | Read from `scripts/issue_sync/*.py`, `scripts/issue_sync.sh`, `scripts/verify_issues_sync.sh` on 2026-12-04, cited by line. The engine is **default OFF in this repository** and that status is measured below, not assumed. |
+| Grounding | Read from `scripts/issue_sync/*.py`, `scripts/issue_sync.sh`, `scripts/verify_issues_sync.sh`, first on 2026-12-04 and **re-verified line by line on 2026-12-05** against the tree at `91be5058`. The engine is **default OFF in this repository** and that status is measured below, not assumed. |
+
+## Verification record (2026-12-05)
+
+`scripts/issue_sync` took **14 commits** after this document was first written (the fallback-chain and
+transport-error-semantics work, the static-analysis blockers, and the literal-SQL sinks), so every citation
+was re-read. The outcome is worth stating precisely, because it is two different things:
+
+- **The behaviour drawn here still holds.** The ten operation names (`create update close reopen noop
+  blocked unconfirmed duplicate orphan anomaly`), the reason codes (`tracker-edits-not-preserved`,
+  `unkeyed-title-match`, `redaction:<kinds>`, `capability-unverified:<cap>`), the footer identity
+  (`engine.py:57`), and the `wi-sync` + `status:` + `type:` label set (`engine.py:58, 69-71`) are all
+  still exactly what the diagrams assert — re-measured by grepping the current sources, not assumed.
+- **The line numbers were stale throughout**, and all three Source-of-truth tables are re-cited below.
+- **One behaviour genuinely changed**, and it is a semantic change, not a citation move: `verify` used to
+  treat `duplicate`, `orphan` and `anomaly` as *undetermined*. It now counts them as **drift**
+  (`engine.py:236-241`), and only `blocked` and `unconfirmed` are undetermined. Corrected in §2 below.
+- **Still true, re-measured:** there is no `.workable-items-sync.yaml` in this tree, so the engine is
+  disabled here and every statement below describes code a consumer turns on.
 
 ## Status in this repository, measured
 
@@ -101,20 +119,20 @@ sequenceDiagram
 
 | Step | Where |
 |---|---|
-| Both entry points are thin wrappers over one module | `scripts/issue_sync.sh:11-13`; `scripts/verify_issues_sync.sh:11-13` |
-| Config load, invalid → 2, disabled → 0 | `cli.py:88-95` |
-| `apply` needs the flag, `mode: apply` **and** a git-tracked decision file | `cli.py:96-103`; the file is resolved, size-checked, tracked-checked and confined to the config's repository at `cli.py:40-60` |
-| `--owner-repo` / `--target` required, each `HOST/OWNER/REPO` | `cli.py:104-109` |
-| Private corpus → failing shingle set; unreadable corpus is `cannot determine` | `cli.py:62-70`, `cli.py:114-119` |
-| DB open, read-only except for `apply` | `cli.py:120-126`; `scripts/issue_sync/store.py:11-17` |
-| Parent prefixes without `--db-repo` refuse rather than route to whichever repo was passed | `cli.py:127-129` |
-| Routing: third-party excluded, prefix → owning repo, unroutable counted | `cli.py:135-157`; `store.load_sub_projects` `store.py:30-41`; `visibility.is_third_party` `scripts/issue_sync/visibility.py:60-61` |
-| `status` is offline — no network, no write | `cli.py:158-162`; `scripts/issue_sync/offline_status.py` |
-| A leg's identity, existence and visibility come from a live `repo_info` call | `cli.py:26-40`; `visibility.resolve`/`canonical_repo` `visibility.py:9-35` |
-| `verify` with nothing routed is exit 2, explicitly not "in sync" | `cli.py:159-161` |
-| `plan` vs `apply` share one planner; `apply` additionally runs the guard | `cli.py:201` (plan), `cli.py:208-217` (guard, refusal), `cli.py:219-229` (apply + per-item checkpoint) |
-| `reconcile` / `pull` are read-only toward tracker and DB; an unexpected error becomes 2, never a crash | `cli.py:194-199`; `inbound.run_leg` `scripts/issue_sync/inbound.py:251-274` |
-| Exit precedence: 1 outranks 2 outranks 0 | `cli.py:174-197, 205, 240-243` (each accumulate `rc = 1 if … else max(rc, …)`) |
+| Both entry points are thin wrappers over one module | `scripts/issue_sync.sh:9-13`; `scripts/verify_issues_sync.sh:9-13` |
+| Config load; invalid → `CONFIG-INVALID`, exit 2; disabled or absent → `disabled (default OFF)`, exit 0 | `cli.py:140` (invalid), `cli.py:143` (disabled) |
+| `apply` needs the flag, `mode: apply` **and** a git-tracked decision file | `cli.py:145-148`; the decision file is resolved, size-checked, tracked-checked and confined to the config's repository at `cli.py:89-105` |
+| `--owner-repo` / `--target` required, each `HOST/OWNER/REPO` | `cli.py:153-157` |
+| Private corpus → failing shingle set; unreadable corpus is `cannot determine` | `cli.py:108-119`, `cli.py:161-165` |
+| DB open, read-only except for `apply` | `cli.py:170`; `scripts/issue_sync/store.py` |
+| Parent prefixes without `--db-repo` refuse rather than route to whichever repo was passed | `cli.py:176-177` |
+| Routing: third-party excluded, prefix → owning repo, unroutable counted | `cli.py:179-198` |
+| `status` is offline — no network, no write | `cli.py:200-204` |
+| A leg's identity, existence and visibility come from a live `repo_info` call | `cli.py:66-82` (the `_legs` resolver, `repo_info` at `:75`) |
+| `verify` with nothing routed is exit 2, explicitly not "in sync" | `cli.py:209-210` |
+| `plan` vs `apply` share one planner; `apply` additionally runs the guard | `cli.py:234-237` (verify), `cli.py:253-292` (apply, `apply_guard` at `:260`) |
+| `reconcile` / `pull` are read-only toward tracker and DB; an unexpected error becomes 2, never a crash | `cli.py:226-232`; `inbound.run_leg` `inbound.py:263-` |
+| Exit precedence: 1 outranks 2 outranks 0 | `cli.py:226, 232, 237, 250, 263, 292-296` (`rc = 1 if … else max(rc, …)` at each) |
 
 ---
 
@@ -157,25 +175,27 @@ flowchart TD
     class BLOCK,BLOCK2,UNC1,UNC2,ANOM,ALLOW noregrets
 ```
 
-Only `create`, `update`, `close` and `reopen` reach a write (`engine.py:146-181`); `duplicate`,
-`orphan`, `anomaly`, `blocked` and `unconfirmed` are reported and do nothing. `verify` turns the first
-four into drift and the last two into `undetermined` (`engine.py:183-190`), so an item the engine *cannot*
-decide is never counted as in sync.
+Only `create`, `update`, `close` and `reopen` reach a write (`engine.py:195-231`; the guard at `:202`
+returns immediately for any other op); `duplicate`, `orphan`, `anomaly`, `blocked` and `unconfirmed` are
+reported and do nothing. `verify` turns **seven** ops into drift — the four mutating ones plus `duplicate`,
+`orphan` and `anomaly` — and only `blocked` and `unconfirmed` into `undetermined` (`engine.py:236-241`), so
+an item the engine *cannot* decide is never counted as in sync. (This is the one behaviour that changed
+since the first revision of this document; see the verification record at the top.)
 
 ### Source of truth — the classification
 
 | Rule | Where |
 |---|---|
-| The closed-status predicate is a prefix test over the four closure words; the engine reuses it everywhere | `engine.py:8-14` |
-| Identity is `[ID] ` title prefix **plus** a hidden `<!-- workable-item: ID \| sha256: HASH -->` footer; the issue number is never the identity | module docstring `engine.py:2`; `FOOTER` `engine.py:9`; `key_of` `engine.py:43-49` |
-| One `wi-sync` label plus `status:` and `type:` labels are part of the comparison | `engine.py:10, 21-23`; compared at `:127-130` |
-| A leg whose issues cannot be listed plans **only** `unconfirmed`, never a create against an assumed-empty tracker | `engine.py:88-92` |
-| Visibility gate: owning-repo, private→public, undetermined all refuse | `visibility.py:38-48` |
-| Redaction gate runs per item before the hash is trusted | `engine.py:104-107`; `payload.prepare` in `scripts/issue_sync/payload.py` |
-| Duplicate, anomaly, orphan and the capability-gated `unconfirmed`s | `engine.py:111-113, 119-122, 114-137, 140-143` |
-| `known_ids` keeps a filtered run (`--only-open` / `--limit`) from reporting other items' issues as orphans | `engine.py:84-87`; the unfiltered set is passed at `cli.py:155-157` |
-| Writes only for the four mutating ops, idempotent through the footer, checkpointed per item | `engine.py:146-181`; `store.record` `store.py:64-…`, called at `cli.py:224-229` |
-| `verify` splits drift from undetermined | `engine.py:183-190` |
+| The closed-status predicate is a prefix test over the four closure words; the engine reuses it everywhere | `engine.py:56`, `:61-63` |
+| Identity is `[ID] ` title prefix **plus** a hidden `<!-- workable-item: ID \| sha256: HASH -->` footer; the issue number is never the identity | `FOOTER` `engine.py:57`; `key_of` `engine.py:91-97`; `index_issues` `:99-129` |
+| One `wi-sync` label plus `status:` and `type:` labels are part of the comparison | `engine.py:58`, `:69-71`; compared at `:172-186` |
+| A leg whose issues cannot be listed plans **only** `unconfirmed`, never a create against an assumed-empty tracker | `engine.py:139-140` |
+| Visibility gate: owning-repo, private→public, undetermined all refuse | `engine.py:145-152`; `visibility.allowed_target` in `scripts/issue_sync/visibility.py` |
+| Redaction gate runs per item before the hash is trusted | `engine.py:156`; `payload.prepare` in `scripts/issue_sync/payload.py` |
+| Duplicate, anomaly, orphan and the capability-gated `unconfirmed`s | `engine.py:161` (duplicate), `:170` (anomaly), `:191` (orphan), `:164-165` and `:172-186` (capability gates) |
+| `known_ids` keeps a filtered run (`--only-open` / `--limit`) from reporting other items' issues as orphans | `engine.py:134-137`, `:147`; the unfiltered set is passed by the CLI |
+| Writes only for the four mutating ops, idempotent through the footer, checkpointed per item | `engine.py:195-231` (`on_done` callback), called from `cli.py:253-292` |
+| `verify` splits drift from undetermined — seven ops are drift, two are undetermined | `engine.py:236-241` |
 
 ---
 
@@ -218,41 +238,42 @@ sequenceDiagram
 
 | Step | Where |
 |---|---|
-| Record classes: `missing-in-tracker`, `db-ahead`, `tracker-edited` (conflict), `duplicate`, `orphan`, `anomaly` | `inbound.py:136-172` |
-| `db-ahead` requires the tracker to still equal what the engine last recorded; anything else fails closed as a conflict | `inbound.py:168-171` (and the docstring at `:137-142`) |
-| A conflict proposal preserves the tracker's state, labels, differing fields and full body | `inbound.py:180-193` |
-| A proposal is only accepted as existing when it carries the text hash — a reviewer may append notes | `inbound.py:195-204` |
-| Writing is complete-or-absent: write aside, fsync, then link, and an existing file is never overwritten | `inbound.py:206-238` |
-| The guard is read-only and runs on the same listing as the write | `inbound.py:240-250`; called at `cli.py:208-217` |
-| A guard that cannot decide stops the write as `UNDETERMINED` rather than proceeding | `cli.py:210-213` |
-| `--ack-lossy-capture` is the only way past a lossy proposal, after reading it | `cli.py:83`; `inbound.py:247` |
-| Proposal location: `docs/issues_sync/inbound` beside the config by default | `inbound.py:15`; `cli.py:195, 206` |
-| The path may not escape the output directory | `inbound.py:214-216` |
+| Record classes: `missing-in-tracker`, `db-ahead`, `tracker-edited` (conflict), `duplicate`, `orphan`, `anomaly` | `inbound.py:146-185` (`reconcile_leg`, classes named at `:147`) |
+| `db-ahead` requires the tracker to still equal what the engine last recorded; anything else fails closed as a conflict | `inbound.py:180` (and the docstring at `:150`) |
+| A conflict proposal preserves the tracker's state, labels, differing fields and full body | `inbound.py:191-216` (`conflict_proposals`) |
+| A proposal is only accepted as existing when it carries the text hash — a reviewer may append notes | `inbound.py:206-216` (`existing_for`) |
+| Writing is complete-or-absent: write aside, fsync, then link, and an existing file is never overwritten | `inbound.py:217-250` |
+| The guard is read-only and runs on the same listing as the write | `inbound.py:251-262`; called at `cli.py:260` |
+| A guard that cannot decide stops the write as `UNDETERMINED` rather than proceeding | `cli.py:263` |
+| `--ack-lossy-capture` is the only way past a lossy proposal, after reading it | `cli.py:253-292`; `inbound.py:200-201`, `:251` |
+| Proposal location: `docs/issues_sync/inbound` beside the config by default | `inbound.py:16` (`PROPOSAL_DIR`); `cli.py:136` |
+| The path may not escape the output directory | `inbound.py:217-231` |
 
 ---
 
 ## 4. What is refused
 
 - **A write with no recorded operator decision.** `apply` refuses without `--apply`, `mode: apply` *and* an
-  `apply_decision` naming a non-empty, git-**tracked** file inside the config's repository (`cli.py:96-103`,
-  `:40-60`). A string in a YAML file is not a decision, and the check says so.
-- **An unreadable or empty private corpus.** `cannot determine`, exit 2 (`cli.py:114-119`) — an empty corpus
-  would otherwise redact nothing while looking like it had.
+  `apply_decision` naming a non-empty, git-**tracked** file inside the config's repository (`cli.py:145-148`,
+  `:89-105`). A string in a YAML file is not a decision, and the check says so.
+- **An unreadable or empty private corpus.** `cannot determine`, exit 2 (`cli.py:108-119`, `:161-165`) — an
+  empty corpus would otherwise redact nothing while looking like it had.
 - **Routing a parent's items to whichever repo happened to be passed.** `--db-repo` is required when the DB
-  has parent prefixes (`cli.py:127-129`).
+  has parent prefixes (`cli.py:176-177`).
 - **Sending an item to a repository that does not own it.** Items of other prefixes are counted and never
-  sent (`cli.py:135-157`), and the count is reported even on success (`cli.py:240-243`).
+  sent (`cli.py:179-198`), and the count is reported even on success (`cli.py:293-296`).
 - **Adopting a human's issue that merely starts with an id.** `anomaly`, never adopted, never overwritten
-  (`engine.py:119-122`).
+  (`engine.py:170`).
 - **Writing when the capability is not verified.** `unconfirmed` per item rather than an attempted write
-  (`engine.py:73-82, 114-137`).
-- **Overwriting a tracker edit before it is preserved** (`cli.py:208-217`).
-- **Reading "nothing routed" or "could not list" as "in sync"** (`cli.py:159-161`, `engine.py:88-92`).
+  (`engine.py:121-128`, `:164-186`).
+- **Overwriting a tracker edit before it is preserved** (`cli.py:260-263`).
+- **Reading "nothing routed" or "could not list" as "in sync"** (`cli.py:209-210`, `engine.py:139-140`).
 
 **The failure that fails most dangerously** is the one the design deliberately makes loud: an `apply` whose
 guard passes but whose tracker edit was *lossy* — text withheld or truncated because it matched the private
 corpus. Such a proposal is still a real preservation of what could be preserved, and the only thing standing
-between it and an overwrite is `--ack-lossy-capture` being absent (`inbound.py:247`). The safeguard is a flag,
+between it and an overwrite is `--ack-lossy-capture` being absent (`inbound.py:200-201`, `:251`). The
+safeguard is a flag,
 not a proof that the operator read the file; the honest statement is that the guard proves a proposal exists
 for that text hash, not that a human understood it.
 

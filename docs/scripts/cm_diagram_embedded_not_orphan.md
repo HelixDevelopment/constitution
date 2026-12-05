@@ -1,6 +1,6 @@
 # cm_diagram_embedded_not_orphan.sh
-**Revision:** 1
-**Last modified:** 2026-12-04T20:59:00Z
+**Revision:** 2
+**Last modified:** 2026-12-05T01:15:46Z
 
 ## Overview
 `CM-DIAGRAM-EMBEDDED-NOT-ORPHAN` for **§11.4.258** — every diagram is *incorporated at its point of use* into
@@ -57,12 +57,25 @@ silently truncated into a false FAIL — a partial graph would manufacture orpha
 never walked. So exit 2 can mean "your doc graph is too large/bushy for this traversal", and the fix is to raise
 the bound deliberately, not to re-read exit 1 as "some diagrams are orphans".
 
+**Changed 2026-12-05 (measured defect).** The bound used to be a hard-coded `500`, with a comment calling that
+"well beyond any realistic project doc tree". That assumption became false for this repository: it now holds
+1077 Markdown documents, so **every** run of this gate returned BLIND and the gate could not report a verdict on
+the repository it ships in — a permanently blind gate is the same practical failure as no gate. The bound is now
+`20000` (≈19x headroom) and overridable through the `CM_DIAGRAM_MAX_VISITED` environment variable (DATA per
+§11.4.35). The visited-**set** remains the real cycle guard; the bound is only a belt against an unbounded walk.
+A live run now walks 1163 files and reports.
+
 ## Edge cases
 - **A diagram that exists but is nobody's link is the whole point.** File presence is not embedding; the gate
   requires a *link from a reachable document*.
 - **Reachability is transitive.** README → guide → sub-page → diagram is fine. That mirrors §11.4.212's
   discipline applied to diagrams specifically.
 - **Manifest scope only.** An inline Mermaid block inside a page is not a manifest entry and is not checked.
+- **An absent manifest makes this gate vacuous, not red.** Measured 2026-12-05: `docs/diagrams/MANIFEST.tsv` did
+  not exist, so the gate reported `declared=0 … PASS` — green while verifying nothing at all. The manifest now
+  exists and declares all 15 diagram documents, so a live run reports `declared=15 fail=0`. If you add a diagram
+  document, add its row; otherwise the new file is silently outside this check.
+  (Rendering is the separate concern covered by `cm_mermaid_renders.sh`.)
 - **A manifest entry marked incomplete** is a FAIL via the shared target check, before reachability is
   considered.
 - **Honest scope (§11.4.6).** A PASS says the diagram is findable from the README. It says nothing about
