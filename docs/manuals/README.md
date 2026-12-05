@@ -2,6 +2,7 @@
 
 **Revision:** 4
 **Last modified:** 2026-12-05T01:06:29Z
+**Last modified:** 2026-12-05T02:00:33Z
 
 Index of every Markdown document under `docs/manuals/`. This file exists so that no document below is
 an orphan: `README.md` links a directory, and a directory link resolves to its `README.md`
@@ -14,6 +15,7 @@ Operator manuals for a specific subsystem.
 **32 documents.**
 
 - [Agent Extensions Manual — installed Pi extensions, management classes, capability x platform matrix](agent_extensions_manual.md)
+- [Agent-Stack Posture Manual — `scripts/agent_stack/` (fail-open defaults, duplicate authority, unbounded hooks)](agent_stack_policy_manual.md)
 - [Badge Row Manual — `scripts/badges/`](badge_row_manual.md)
 - [CodeGraph Tooling Manual — `scripts/codegraph/`](codegraph_tooling_manual.md)
 - [Constitution Command Manual — `scripts/constitution_cmd/`](constitution_command_manual.md)

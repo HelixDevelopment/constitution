@@ -1,0 +1,119 @@
+# scripts/agent_stack/policy.tsv — the ONE declarative statement of the agent-stack
+# security posture this repository enforces, read by
+#   scripts/agent_stack/verify_agent_stack_policy.py   (read-only verifier / analyzer)
+#   scripts/agent_stack/apply_agent_stack_policy.py    (idempotent applier)
+#   scripts/gates/cm_agent_stack_no_fail_open.sh        (the CLASS gate)
+#   tests/agent_stack/*                                 (the fixtures)
+#
+# ── Why a DATA file and not code ────────────────────────────────────────────
+# §11.4.35: the PROJECT supplies its own platform set, paths and tolerated values
+# as DATA; the mechanism (the analyzer) stays project-literal-free. A consuming
+# project with a different platform roster overrides this file with
+# HELIX_AGENT_STACK_POLICY=/path/to/policy.tsv and nothing else changes.
+#
+# ── The four row kinds (column 1) ───────────────────────────────────────────
+#
+#   fail_open    A configuration KEY whose permissive value turns an approval
+#                prompt into an approval. `safe` is the value this repository
+#                requires; `danger` is the closed set of dangerous values. The
+#                rule is inferred from the `danger` cell's shape (§11.4.6 — the
+#                shape is declared, never guessed by the reader):
+#                  danger = "true"/"false"      -> BOOLEAN rule: dangerous when
+#                                                  the JSON value equals it
+#                  danger = "a|b|c"             -> ENUM rule: dangerous when the
+#                                                  JSON value is a member
+#                  danger = "@HOME_ROOT"        -> HOME-ROOT rule: dangerous when
+#                                                  a list element is $HOME, an
+#                                                  ANCESTOR of $HOME, or a
+#                                                  filesystem root (§11.4.287's
+#                                                  blast-radius class)
+#
+#   hook_required  A KEY that every hook entry in the named file MUST carry.
+#                  `safe` is the constraint (an integer >= `min` and <= `max`);
+#                  `danger` is "@ABSENT" — the dangerous state is the key being
+#                  missing, which is how an unbounded network hook ships (§11.4.232:
+#                  a hook with no budget stalls every tool call with no bound).
+#
+#   authority      The ONE file that may declare a platform's governing key.
+#                  `key` = the governing key path; `danger` = the TWIN file (or
+#                  "-"); `safe` is unused (`-`). At most one of {primary, twin}
+#                  may declare the governing key; the twin must be absent, or a
+#                  symlink to the primary (a thin include). Two JSON files
+#                  declaring the same key with different child schemas is the
+#                  SC-06 defect: whichever loses silently drops a capability.
+#
+#   hook_emitter   A repository file that WRITES Claude-style hook entries. `file`
+#                  = the emitter (repo-relative, `REPO:` implied), `key` = a token
+#                  the file MUST contain for every entry it writes to be bounded
+#                  (`timeout`). The check is a presence test on the EMITTER, not on
+#                  its output: the output is proved by
+#                  tests/agent_stack/test_agent_stack_policy.sh, which runs the real
+#                  installer and parses the JSON it writes. A new emitter is
+#                  governed by adding one row here — never by a new code path.
+#
+# Path resolution: a `file`/`danger` (twin) cell is HOME-relative by default; a
+# cell prefixed `REPO:` is resolved against --root (the project), which is how the
+# project-scope authority is named. Nothing is ever resolved by guessing a depth.
+#
+#   plugin_dir     Two directories that each hold an implementation of the SAME
+#                  hook/plugin for one platform. Both may not exist: whichever the
+#                  loader prefers, the other is dead weight that a reviewer will
+#                  read as active (§11.4.124 — a second implementation is a
+#                  standing invitation to review the wrong one).
+#                  `file` = the directory to RETIRE, `danger` = the one to KEEP.
+#                  That choice is a consumer decision recorded HERE (with its
+#                  reason in the note), never made up by the applier.
+#
+#   grant          A permission entry that GRANTS access to an MCP server.
+#                  `key` = the list holding the grants (Claude's
+#                  `permissions.allow`); `danger` = "@UNDECLARED_MCP" — the
+#                  dangerous state is a grant naming a server that NO authority
+#                  row declares, i.e. a permission for something the stack does
+#                  not actually define (§11.4.201(1): the false-positive
+#                  direction matters too — a grant that DOES resolve to a
+#                  declared server is a pass).
+#
+# ── Provenance (§11.4.6 — every row cites its evidence) ─────────────────────
+# Every path and every key below was read from the file the platform ACTUALLY
+# loads on the audit host, with the file:line evidence recorded in
+# docs/qa/stack_conflict_audit_2026_12_05/AUDIT.md (rows SC-04, SC-05, SC-06,
+# SC-12, SC-14). A row whose key is NOT found in the tool's own documentation is
+# marked `UNCONFIRMED` in its note and the analyzer reports it as SKIP rather
+# than PASS — an unverifiable key is never a silent green.
+#
+# ── Exit semantics the readers share ────────────────────────────────────────
+#   PASS   the declared key exists with the safe value, or is absent (absent is
+#          safe for an OPTIONAL key — an unset switch cannot fail open)
+#   FAIL   a dangerous value, a twin config, a duplicate plugin dir, or a hook
+#          with no timeout
+#   BLIND  the file or the value could not be read (never reported as PASS:
+#          §11.4.201(6) — a blind instrument and a clean artifact return the
+#          identical quiet zero)
+#   SKIP   a row marked UNCONFIRMED whose evidence is not on this host
+#
+# ── Cross-references ────────────────────────────────────────────────────────
+# §11.4.252 (fail-closed on dangerous combinations) · §11.4.287 (blast radius) ·
+# §11.4.201(6)(7) (a null is not evidence; control needles) · §11.4.232 (bounded
+# hooks) · §11.4.280 (honest per-platform coverage gaps) · §11.4.106 (one
+# authority per fact) · docs/manuals/agent_stack_policy_manual.md
+# Classification: universal (§11.4.17).
+#
+# kind	platform	file	key	safe	danger	min	max	note
+fail_open	claude	.claude/settings.json	enableAllProjectMcpServers	false	true	-	-	SC-04: true auto-approves EVERY project .mcp.json server command, so cloning an untrusted repository becomes arbitrary command execution
+fail_open	claude	.claude/settings.local.json	enableAllProjectMcpServers	false	true	-	-	SC-04: same switch in the local-override file; the audit found it set to true here while an explicit enabledMcpjsonServers list sat beside it, giving the false impression that an allow-list governs
+fail_open	claude	.claude/settings.json	permissions.defaultMode	default	bypassPermissions	-	-	class rule: bypassPermissions is the Claude Code spelling of "never ask"; the audit recorded no host instance, so this row is a forward guard
+fail_open	qwen	.qwen/settings.json	mcp.enableAllProjectMcpServers	false	true	-	-	SC-04 (Qwen): the audit read this as true, which auto-approves every cloned repository's .mcp.json
+fail_open	qwen	.qwen/settings.json	general.defaultPermissionMode	ask	dont_ask	-	-	SC-05: measured in ~/.qwen/settings.json under `general` (NOT `permissions` — the audit row printed general and permissions separately); dont_ask grants tool use with no prompt
+fail_open	qwen	.qwen/settings.json	permissions.trustDirectories	declared-roots-only	@HOME_ROOT	-	-	SC-05: the audit found the WHOLE home directory listed, so every checkout under it inherited trust; the safe value is an explicit list of the project roots actually worked in
+fail_open	opencode	.config/opencode/opencode.json	permission	ask	allow	-	-	class rule (opencode schema: permission accepts "ask" or "allow"): allow is the same fail-open shape; UNCONFIRMED on this host because the audit recorded no opencode permission value
+hook_required	claude	.claude/settings.json	timeout	-	@ABSENT	5	300	SC-14: two of the four live hooks do network I/O (the decision gate posts to a hosted endpoint; the prompt hook reads an index); with no timeout a hung endpoint stalls EVERY tool call with no bound
+hook_required	claude	.claude/settings.local.json	timeout	-	@ABSENT	5	300	SC-14: same requirement for the local-override file, which is where an operator's personal hooks land
+hook_required	claude	REPO:.claude/settings.json	timeout	-	@ABSENT	5	300	SC-14: this repository WRITES this file (scripts/install_action_prefix.sh wires a UserPromptSubmit hook into the consuming project's .claude/settings.json), so the file it writes must carry a budget
+authority	claude	.claude.json	mcpServers	-	.claude/.mcp.json	-	-	SC-12: the user-scope server registry. .claude/.mcp.json is a second declaration site for the SAME key; it may exist only as a thin include (a symlink) and its servers must be a subset of what the primary declares
+authority	claude	REPO:.mcp.json	mcpServers	-	-	-	-	SC-12: the PROJECT-scope authority. The audit measured it ABSENT while a permission grant (mcp__codegraph__*) and a prompt hook pointed at a server the repository never declared — a dangling grant resolved from a user-scope file the consumer never sees
+authority	opencode	.config/opencode/opencode.json	mcp	-	.config/opencode/opencode.jsonc	-	-	SC-06: two files declare `mcp` with INCOMPATIBLE child schemas (mcp.<name> vs mcp.servers.<name>); whichever loses silently drops either 21 servers or codegraph
+authority	pi	.pi/agent/mcp.json	mcpServers	-	-	-	-	SC-07/SC-12: declaring a server whose loader is disabled (-builtin:mcp) is the worst of both states; the verifier cross-checks the loader switch separately
+plugin_dir	opencode	.config/opencode/plugin	-	-	.config/opencode/plugins	-	-	SC-06: plugin/jev.js and plugins/jev-gate.js are two implementations of one gate; if opencode auto-loads plugin/, every tool call is evaluated twice
+hook_emitter	claude	REPO:scripts/install_action_prefix.sh	timeout	-	-	-	-	SC-14: this installer WRITES a UserPromptSubmit hook into the consuming project's .claude/settings.json; before this row existed it emitted `{"type":"command","command":…}` with no timeout, so the unbounded-hook class was being manufactured by this repository itself
+hook_emitter	claude	REPO:scripts/label-sync/install_label_sync.sh	timeout	-	-	-	-	SC-14: writes 7-8 label-sync hook entries; it already set timeout:5 per entry, and this row keeps it that way (a regression that drops the timeout fails the gate)
+grant	claude	.claude/settings.json	permissions.allow	-	@UNDECLARED_MCP	-	-	SC-12: the audit found mcp__codegraph__* granted while the repository declared no project MCP server at all; a grant that resolves to no declaration is a permission for something the stack does not define

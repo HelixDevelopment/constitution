@@ -878,8 +878,13 @@ check "4b fixture: install_cli_agent_plugins.sh is ABSENT" test ! -e "$FC4B/scri
 C4B="$T/cons4b"; mkdir -p "$C4B/.claude"; echo '{}' >"$C4B/.claude/settings.json"
 ( cd "$C4B" && CONST_DIR="$FC4B" PROJECT_ROOT="$C4B" LABEL_SYNC_AUTOWIRE=apply bash "$FC4B/scripts/post_update_hook.sh" ) >"$T/ph9.out" 2>&1; rc=$?
 check "4b missing installer: step 4b actually ran (control needle)" grep -q 'STEP 4b' "$T/ph9.out"
-check "4b missing installer is reported as a warning" grep -q 'install_cli_agent_plugins.sh missing' "$T/ph9.out"
+check "4b missing installer is reported as a warning" grep -Eq 'install_cli_agent_plugins.sh (missing|not part of this checkout)' "$T/ph9.out"
 eq "4b missing installer: post_update_hook exits 0" "$rc" 0
+# SC-09 contract: an installer absent from a checkout that never tracked it is an
+# honest WARNING (this fixture is a minimal fake constitution). The DEFECT class is
+# reserved for an installer HEAD TRACKS but the checkout does not have — proved in
+# tests/test_post_update_agent_wiring_defect.sh, which builds exactly that state.
+check "4b ...and it is classified WARNING, not DEFECT (no defect line, no exit 3)" bash -c '! grep -q "Defects (" "$1"' _ "$T/ph9.out"
 check "4b missing installer: step 4c STILL ran" grep -q 'STEP 4c' "$T/ph9.out"
 check "4b missing installer: label-sync hooks were still wired by step 4c" jq -e '.hooks.SessionStart' "$C4B/.claude/settings.json"
 check "4b missing installer: the run reached step 5" grep -q 'STEP 5' "$T/ph9.out"

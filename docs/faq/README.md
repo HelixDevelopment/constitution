@@ -2,6 +2,7 @@
 
 **Revision:** 4
 **Last modified:** 2026-12-05T01:03:59Z
+**Last modified:** 2026-12-05T02:00:34Z
 
 Index of every Markdown document under `docs/faq/`. This file exists so that no document below is an
 orphan: `README.md` links a directory, and a directory link resolves to its `README.md`
@@ -18,6 +19,7 @@ areas the root `README.md` does not link reachable.
 **33 documents.**
 
 - [Agent Extensions FAQ — installed Pi extensions, management class, duplicates](agent_extensions_faq.md)
+- [Agent-Stack FAQ — safe defaults, the exit-3 wiring defect, and what the checker does not prove](agent_stack_faq.md)
 - [Badge Row FAQ — real questions about the computed README badges](badge_row_faq.md)
 - [CodeGraph Tooling FAQ](codegraph_tooling_faq.md)
 - [Constitution Command FAQ — real questions about `/constitution`](constitution_command_faq.md)

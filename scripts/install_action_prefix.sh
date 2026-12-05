@@ -25,6 +25,16 @@
 #   <project>/.claude/settings.json   : UserPromptSubmit hook entry added/kept.
 #   actions/generated/<agent>/*       : regenerated slash commands.
 #
+# ── Hook BUDGET (§11.4.232, SC-14) ───────────────────────────────────────
+#   The UserPromptSubmit entry this installer writes carries an explicit
+#   `"timeout": 10`. A hook with no timeout is a hook that can stall EVERY tool
+#   call with no bound (a hung endpoint, an unreadable index). The budget is small
+#   because a prompt-prefix expansion is pure local string work; a hook entry the
+#   OPERATOR owns keeps ITS budget — this installer never rewrites a foreign entry.
+#   scripts/agent_stack/verify_agent_stack_policy.py enforces the same invariant
+#   over every hook in every governed settings file, and the gate
+#   CM-AGENT-STACK-NO-FAIL-OPEN fails a repository file that emits an unbounded hook.
+#
 # ── Side-effects ─────────────────────────────────────────────────────────────
 #   Edits the project's .claude/settings.json (creating it if absent). A backup
 #   is written to .claude/settings.json.bak before any modification. Files are
@@ -102,6 +112,10 @@ esac
 
 settings_dir="$project_root/.claude"
 settings="$settings_dir/settings.json"
+
+# The budget written into every hook entry this installer creates (§11.4.232).
+# 10 s is generous for a local string transform and far below a session stall.
+HOOK_TIMEOUT_SECONDS=10
 # Containment BEFORE any write (mkdir/cp/mv): .claude, settings.json, .bak and .tmp must all
 # resolve (symlinks followed, may not exist yet) strictly inside the project, else REFUSE.
 proj_real="$(cd "$project_root" && pwd -P)"
@@ -184,7 +198,7 @@ merge_with_jq() {
     return 1
   fi
   NEW_TMP="$(mktemp "$settings_dir/.settings.new.XXXXXX")" || return 1
-  jq --arg cmd "$hook_cmd" '
+  jq --arg cmd "$hook_cmd" --argjson tmo "$HOOK_TIMEOUT_SECONDS" '
     .hooks = (.hooks // {})
     | .hooks.UserPromptSubmit = (.hooks.UserPromptSubmit // [])
     # Only add our matcher group if no existing entry already references the hook.
@@ -193,7 +207,7 @@ merge_with_jq() {
           | any(.)) then .
       else
         .hooks.UserPromptSubmit += [
-          { "hooks": [ { "type": "command", "command": $cmd } ] }
+          { "hooks": [ { "type": "command", "command": $cmd, "timeout": $tmo } ] }
         ]
       end
   ' "$settings" > "$NEW_TMP" \
@@ -252,7 +266,7 @@ def main():
                     return True
         return False
     if not already():
-        ups.append({"hooks": [{"type": "command", "command": cmd}]})
+        ups.append({"hooks": [{"type": "command", "command": cmd, "timeout": int(os.environ.get("ACTION_PREFIX_HOOK_TIMEOUT", "10"))}]})
     hooks["UserPromptSubmit"] = ups
     data["hooks"] = hooks
     if not already():

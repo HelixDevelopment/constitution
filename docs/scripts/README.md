@@ -2,6 +2,8 @@
 
 **Revision:** 9
 **Last modified:** 2026-12-05T05:40:00Z
+**Revision:** 7
+**Last modified:** 2026-12-05T02:00:34Z
 
 Index of every `docs/scripts/*.md` companion guide. Each `scripts/**` tool a governed project runs
 carries one in-source documentation block **and** one guide here (§11.4.18). This file is the entry
@@ -38,11 +40,25 @@ state.
 | Dependency-manifest verification (§11.4.31) | 6 |
 **Revision:** 10
 **Last modified:** 2026-12-05T06:00:00Z
+| Agent-stack posture (§11.4.252, CON-656) | 5 |
+| **Total guides indexed** | **228** |
 
 Every guide under `docs/scripts/` is listed below; the audit script
 `scripts/testing/doc_reachability_report.py` is what verifies that no guide here is an orphan (§11.4.212).
 
 ---
+
+## Agent-stack posture (§11.4.252, CON-656)
+
+The tooling behind the three defect classes the 2026-12-05 stack-conflict audit found — fail-open
+defaults, duplicate config authority and unbounded hooks — plus the SC-09 wiring classifier the
+post-update hook uses to stop reporting a failed wiring as success.
+
+- [`agent_stack_lib`](agent_stack_lib.md) — the one analyzer/loader implementation behind the verifier, the applier and the gate
+- [`verify_agent_stack_policy`](verify_agent_stack_policy.md) — read-only posture verifier with golden-good / golden-bad / negative-control self-test
+- [`apply_agent_stack_policy`](apply_agent_stack_policy.md) — the applier: safe defaults, dry-run by default, backup-first, never deletes
+- [`cm_agent_stack_no_fail_open`](cm_agent_stack_no_fail_open.md) — the class gate (fail-open, duplicate authority, unbounded hook, dangling MCP grant)
+- [`agent_wiring_verdict`](agent_wiring_verdict.md) — the PASS / EXTERNAL / DEFECT classifier the post-update hook uses
 
 ## Gates and pre-build checks
 

@@ -2,15 +2,55 @@
 
 | Field | Value |
 |---|---|
-| Revision | 5 |
+| Revision | 7 |
 | Created | 2026-11-12 |
-| Last modified | 2026-11-16T17:00:00Z |
+| Last modified | 2026-12-05T02:00:35Z |
 | Status | PROVISIONAL (§11.4.290) |
 | Status summary | How to run the three `scripts/security/` tools. Every write path is tested only against a loopback fixture or a fake `gh`; no apply has been run against a real forge or against GitHub. |
 | Authority | Tool documentation for `scripts/security/`; no new anchor and no new CM-* token. §11.4.10 (credentials), §11.4.113 (no force push), §11.4.156 (no CI/CD), §11.4.201 / §11.4.273 (instrument honesty), §11.4.18 (script documentation) govern. |
 | Scope | Universal (§11.4.17) for the scan; the target and repository lists are this repository's DATA (§11.4.35). |
 | Issues | Codeberg force-push blocking is UNCONFIRMED (no read-back field). How Gitea/Forgejo order a glob rule against an exact rule is UNCONFIRMED (a glob rule is reported, exit 6). A live run of the scan with the real gitleaks binary is owed (§11.4.289); whether the real gitleaks runs git with the inherited `GIT_NO_REPLACE_OBJECTS=1` is UNCONFIRMED (CON-425). The effect of disabling Actions on Dependabot for `terminator` is UNCONFIRMED. Round 3 (2026-11-12) is not yet independently reviewed. |
 | Generated twins | .html / .pdf / .docx not generated for this revision (honestly absent, §11.4.106(E)). |
+
+## Agent-stack posture (fail-open defaults, duplicate authority, unbounded hooks)
+
+The 2026-12-05 stack-conflict audit (`docs/qa/stack_conflict_audit_2026_12_05/AUDIT.md`)
+found six defects in the agent stack that are three classes. They are not security tools
+in the `scripts/security/` sense — they are the defaults every agent on this host runs
+under — but their blast radius is the same, so they are tracked here.
+
+| class | measured instance | safe state now declared |
+|---|---|---|
+| fail-open default | `enableAllProjectMcpServers: true` (Claude Code **and** Qwen) auto-approves any cloned repository's `.mcp.json` server commands | `false`, with an explicit `enabledMcpjsonServers` allow-list |
+| fail-open default | Qwen `general.defaultPermissionMode: dont_ask` + `permissions.trustDirectories: ["$HOME"]` | `ask`, and an explicit list of the roots actually worked in |
+| duplicate authority | opencode `opencode.json` **and** `opencode.jsonc` declaring `mcp` with incompatible schemas; two Jev plugin dirs | one config file; the twin folded in and MOVED aside |
+| duplicate authority | Claude Code MCP state in four places, with a permission grant naming a server the repository never declared | the repository declares its project-scope authority (`.mcp.json`); a grant that resolves to no declaration FAILs |
+| unbounded hook | all four Claude Code hooks with no `timeout` | an integer timeout in 5..300 s on every hook |
+
+**Where the enforcement lives.** `scripts/agent_stack/policy.tsv` declares the posture;
+`scripts/agent_stack/verify_agent_stack_policy.py` judges it read-only;
+`scripts/agent_stack/apply_agent_stack_policy.py` fixes it (dry-run by default);
+`scripts/gates/cm_agent_stack_no_fail_open.sh` is the class gate with a paired §1.1
+mutation test.
+
+```bash
+# judge (never writes)
+python3 scripts/agent_stack/verify_agent_stack_policy.py --home "$HOME" --root .
+
+# fix (dry-run first; --apply is the operator's act)
+python3 scripts/agent_stack/apply_agent_stack_policy.py --home "$HOME" --root "$PWD" \
+        --trust-root "$PWD"
+python3 scripts/agent_stack/apply_agent_stack_policy.py --home "$HOME" --root "$PWD" \
+        --trust-root "$PWD" --apply
+```
+
+Manual: `docs/manuals/agent_stack_policy_manual.md`. Task-oriented guide:
+`docs/guides/agent_stack_safe_defaults_guide.md`. FAQ: `docs/faq/agent_stack_faq.md`.
+
+**Not claimed:** the gate reports the HOST posture and enforces it only under
+`HELIX_AGENT_STACK_ENFORCE=1` (a build cannot fix an operator's home, and a hard failure
+on an un-applied host is a false refusal). Qwen has no destructive-command guard
+equivalent to `scripts/hooks/guard-destructive-paths.py` — a recorded §11.4.280 gap.
 
 ## The three tools
 
