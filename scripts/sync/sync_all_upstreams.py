@@ -34,7 +34,9 @@ Safety (Constitution §11.4.113, §9.2, §11.4.84, §11.4.10, §11.4.201, §11.4
     or compares files (status runs the clean filter of a modified file; a checkout or fast-forward runs
     the smudge filter). The engine does not disable filters: that would break LFS-style repositories.
 """
-import argparse
+# The block below carries a noqa because isort would move the os alias import up beside `import os`, while
+# CM-SYNC-UPSTREAMS-FF-ONLY requires that alias to be the module statement DIRECTLY before the scrub loop.
+import argparse  # noqa: I001
 import concurrent.futures
 import datetime
 import errno
@@ -42,7 +44,6 @@ import fcntl
 import hashlib
 import json
 import os
-import os as _ge_os  # git-env-hermetic: clear the caller's repository-locating git variables first (list = CL_GIT_SCRUB_VARS of scripts/lib/constitution_layout.sh; checked by scripts/validation/git_env_class_census.py)
 import re
 import select
 import shutil
@@ -54,6 +55,7 @@ import tempfile
 import threading
 import time
 
+import os as _ge_os  # git-env-hermetic: clear the caller's repository-locating git variables first (list = CL_GIT_SCRUB_VARS of scripts/lib/constitution_layout.sh; checked by scripts/validation/git_env_class_census.py)
 for _ge_v in "GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_NAMESPACE GIT_SHALLOW_FILE GIT_GRAFT_FILE GIT_REPLACE_REF_BASE GIT_NO_REPLACE_OBJECTS GIT_QUARANTINE_PATH GIT_INTERNAL_SUPER_PREFIX".split(): _ge_os.environ.pop(_ge_v, None)  # noqa: SIM905 - the census gate accepts this scrub only in the "...".split() shape (git_env_class_census.py py_top_scrub)
 
 SCHEMA = "helix.sync_upstreams/1"
@@ -810,7 +812,9 @@ class Runner:
 
 # ───────────────────────────── helpers ─────────────────────────────
 def now_utc():
-    return datetime.datetime.now(datetime.UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
+    # CM-SYNC-UPSTREAMS-FF-ONLY allow-lists `datetime.timezone.utc` by name and rejects `datetime.UTC`, so the
+    # spelled-out form stays.
+    return datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")  # noqa: UP017
 
 
 def g_out(r, repo, args, ok, want=None, final=False):
@@ -860,7 +864,10 @@ def is_ancestor(r, repo, a, b):
 
 def count_range(r, repo, a, b):
     """(ahead_of_b, behind_b) for a vs b, or None (no answer, recorded)."""
-    out = g_out(r, repo, ["rev-list", "--left-right", "--count", f"{obj(a)}...{obj(b)}", "--"], ok=(0,), want=TWO_COUNTS_RE)
+    # the CM-SYNC-UPSTREAMS-FF-ONLY oracle matches this exact call-site text (its count_range row), so the
+    # percent form stays: rewriting it to an f-string makes the gate report "oracle row with no call site".
+    out = g_out(r, repo, ["rev-list", "--left-right", "--count", "%s...%s" % (obj(a), obj(b)), "--"], ok=(0,),  # noqa: UP031
+               want=TWO_COUNTS_RE)
     if out is None:
         return None
     parts = out.split()
@@ -1418,7 +1425,8 @@ def inspect_local(r, repo, branch):
         if not safe_remote(n):
             remotes.append({"name": redact(n), "url": "", "fetch": "skipped", "state": "invalid-name"})
             continue
-        url = g_out(r, p, ["config", "--get", f"remote.{n}.url"], ok=(0, 1)) or ""
+        # same contract as count_range above: the gate's inspect_local row matches this exact text.
+        url = g_out(r, p, ["config", "--get", "remote.%s.url" % n], ok=(0, 1)) or ""  # noqa: UP031
         register_secret(url)  # before any fetch thread starts: a secret git repeats without its URL is removed too
         # "name" is what the report shows (redacted, n-2); "_name" is the real name every git call uses
         remotes.append({"name": redact(n), "_name": n, "url": redact_url(url), "_url": url, "fetch": "not-run"})
@@ -2431,7 +2439,9 @@ def main(argv):
     if a.root and os.path.realpath(a.root) != root:
         print(f"sync-upstreams: ERROR: --root must be the top level of a work tree ({redact(root)})", file=sys.stderr)
         return EXIT_USAGE
-    run_id = a.run_id or (f"{datetime.datetime.now(datetime.UTC).strftime('%Y%m%dT%H%M%SZ')}-{os.getpid()}")
+    # same allow-list as now_utc() above: `datetime.timezone.utc` by name (noqa: UP017).
+    now = datetime.datetime.now(datetime.timezone.utc)  # noqa: UP017
+    run_id = a.run_id or f"{now.strftime('%Y%m%dT%H%M%SZ')}-{os.getpid()}"
     if not re.match(r"^[A-Za-z0-9._-]{1,80}$", run_id) or run_id in (".", ".."):
         print("sync-upstreams: ERROR: --run-id must match [A-Za-z0-9._-]{1,80}", file=sys.stderr)
         return EXIT_USAGE
@@ -2719,7 +2729,8 @@ def run(a, r, mode, root, run_id, out_dir, tty, held, root_common):
         return EXIT_FAIL
     # --quiet prints every repository that is not current (a not-initialised or blind one included; review round 3, F1)
     for rec in report["repos"]:
-        say(a, f"{rec['path']:<40} {rec.get('result')!s:<15} {",".join(rec.get('reasons', [])) or '-'}",
+        say(a, f"{rec['path']:<40} {rec.get('result')!s:<15} "
+               f"{','.join(rec.get('reasons', [])) or '-'}",
             always=rec.get("result") != "current")
     for h in report["next_steps"]:
         say(a, "next step (never run automatically): " + h, always=True)
