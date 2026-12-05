@@ -10,6 +10,7 @@ import os as _ge_os  # git-env-hermetic: clear the caller's repository-locating 
 for _ge_v in "GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_NAMESPACE GIT_SHALLOW_FILE GIT_GRAFT_FILE GIT_REPLACE_REF_BASE GIT_NO_REPLACE_OBJECTS GIT_QUARANTINE_PATH GIT_INTERNAL_SUPER_PREFIX".split(): _ge_os.environ.pop(_ge_v, None)
 import json
 import os
+import resource
 import subprocess
 import sys
 import tempfile
@@ -654,21 +655,45 @@ check(0, "L1 glued # after a word is not a comment", "echo (a)#b\n true")
 
 # ---- performance probe (2026-10-24): 200 KB-class adversarial inputs finish in bounded time ----
 def timed_check(exp, label, text, limit, env=None):
+    """Assert the guard's VERDICT and the WORK it costs, not the wall clock it happens to meet.
+
+    CON-668 (CON-661 D16): the bound was `time.time()` -- WALL clock -- so the case failed whenever the
+    host was busy. Measured on a 16-core host at load ~25-30 (another agent compiling): the 8000-chained-
+    functions case costs a stable 4.59-4.74 s of CHILD CPU (3 % spread over 4 runs) while its WALL time
+    spread 6.82-8.20 s, i.e. the extra 2-3 s was pure scheduling delay, not work. A budget on wall clock
+    therefore reports a load spike as a complexity regression -- a false-positive refusal (§11.4.201(1))
+    that trains people to ignore red, and a §11.4.50 determinism defect.
+
+    The bound is unchanged (callers still pass the same number of seconds) but it is now applied to the
+    CHILD'S CPU time, which is what the case actually claims: the guard must not blow up quadratically on
+    a large payload. CPU seconds are load-independent, so the same budget is exactly as strict on an idle
+    host (where wall time is CPU time plus ~0.1 s of interpreter startup) and no longer fires on a loaded
+    one; a genuine complexity regression multiplies CPU by orders of magnitude, never by 1.3x.
+
+    A separate, generous HANG bound stays on the wall clock (§11.4.232(C) liveness): a guard that BLOCKS
+    is still caught, because a hang is unbounded in CPU as well. Both numbers are printed on failure so
+    the evidence is in the log, never inferred.
+    """
     global passed, failed
     payload = json.dumps({"tool_name": "Bash", "tool_input": {"command": text}})
+    hang_limit = max(30.0, limit * 6)          # wall-clock liveness bound only; load-tolerant by design
+    r0 = resource.getrusage(resource.RUSAGE_CHILDREN)
     t0 = time.time()
     try:
         p = subprocess.run([sys.executable, "-I", GUARD], input=payload, capture_output=True, text=True,
-                           timeout=30, env=dict(os.environ, **(env or {})))
+                           timeout=hang_limit, env=dict(os.environ, **(env or {})))
         rc = p.returncode
     except subprocess.TimeoutExpired:
         rc = -1
-    dt = time.time() - t0
-    if rc == exp and dt <= limit:
+    wall = time.time() - t0
+    r1 = resource.getrusage(resource.RUSAGE_CHILDREN)
+    cpu = (r1.ru_utime - r0.ru_utime) + (r1.ru_stime - r0.ru_stime)
+    if rc == exp and cpu <= limit and wall <= hang_limit:
         passed += 1
     else:
         failed += 1
-        print("FAIL [%s] expected rc=%d within %.0fs, got rc=%d in %.1fs" % (label, exp, limit, rc, dt))
+        print("FAIL [%s] expected rc=%d within %.1fs of CPU, got rc=%d cpu=%.2fs wall=%.2fs (hang bound %.0fs)"
+              % (label, exp, limit, rc, cpu, wall, hang_limit))
 
 
 # many heredoc openers on ONE line: words_of() used to run once per opener over the whole line

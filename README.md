@@ -1,6 +1,6 @@
 # Helix Constitution
 
-![Version](https://img.shields.io/badge/version-v73.8-green) ![Anchors](https://img.shields.io/badge/anchors-312-green) ![Groups](https://img.shields.io/badge/groups-12-green) ![Gates](https://img.shields.io/badge/gates-209%2F209_paired-green) ![Mutation](https://img.shields.io/badge/mutation__tests-215-green) ![Progressive](https://img.shields.io/badge/progressive-312_rules-green) ![Submodules](https://img.shields.io/badge/submodules-27%2F27_linked-green) ![Twins](https://img.shields.io/badge/twins-7%2F7_current-green) ![Readiness](https://img.shields.io/badge/readiness-ready-green) [![Ask DeepWiki](https://img.shields.io/badge/Ask-DeepWiki-6E4AFF)](https://deepwiki.com/HelixDevelopment/constitution)
+![Version](https://img.shields.io/badge/version-v73.8-green) ![Anchors](https://img.shields.io/badge/anchors-312-green) ![Groups](https://img.shields.io/badge/groups-12-green) ![Gates](https://img.shields.io/badge/gates-215%2F215_paired-green) ![Mutation](https://img.shields.io/badge/mutation__tests-221-green) ![Progressive](https://img.shields.io/badge/progressive-312_rules-green) ![Submodules](https://img.shields.io/badge/submodules-27%2F27_linked-green) ![Twins](https://img.shields.io/badge/twins-7%2F7_current-green) ![Readiness](https://img.shields.io/badge/readiness-ready-green) [![Ask DeepWiki](https://img.shields.io/badge/Ask-DeepWiki-6E4AFF)](https://deepwiki.com/HelixDevelopment/constitution)
 
 <p align="center">
   <img src="assets/helix-seal-512.png" alt="Helix Constitution seal" width="200">
@@ -664,7 +664,7 @@ within a primary version.
 | `upstreams/`, `install_upstreams.sh` | One `.sh` declaration per upstream remote and the installer. |
 | `find_constitution.sh`, `meta_test_inheritance.sh` | Locate this submodule from any nesting depth; sentinel test for the inheritance gate. |
 | `docs/jev/` | The decision-layer (Jev) operator documents. |
-| `docs/operator_decisions/` | Records of operator decisions relayed to the conductor (not verbatim): [2026-11-11 relayed decisions](docs/operator_decisions/2026-11-11_relayed_decisions.md); [2026-11-16 release landing](docs/operator_decisions/2026-11-16_release_landing.md) (PROVISIONAL). |
+| `docs/operator_decisions/` | Records of operator decisions relayed to the conductor (not verbatim): [2026-11-11 relayed decisions](docs/operator_decisions/2026-11-11_relayed_decisions.md); [2026-11-16 release landing](docs/operator_decisions/2026-11-16_release_landing.md) (PROVISIONAL); [D15 decision note, 2026-12-05](docs/operator_decisions/2026-12-05_d15_toon_prerequisite_decision.md). |
 | `docs/requests/` | Change requests to this repository from consuming projects, each with its status and tracker item: [consumer Constitution change requests](docs/requests/constitution_requests.md) (backlog, CON-600). |
 | `LICENSE` | Apache License 2.0, governing the constitution text itself. |
 

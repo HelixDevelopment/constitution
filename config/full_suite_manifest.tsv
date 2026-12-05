@@ -728,6 +728,8 @@ scripts/label-sync/prove_hook_mutations.sh	sh	entry	heavy	bash	-	auto
 scripts/label-sync/prove_mutations.sh	sh	entry	heavy	bash	-	auto
 scripts/label-sync/render/prove_mutations.sh	sh	entry	heavy	bash	-	auto
 scripts/label-sync/render/tests/test_render.sh	sh	entry	default	bash	-	auto
+scripts/label-sync/render/tests/prove_a4_precondition.sh	sh	entry	default	bash	-	auto
+scripts/label-sync/render/tests/a4_precondition.sh	sh	excluded	-	-	-	reason: helper: sourced by scripts/label-sync/render/tests/test_render.sh
 scripts/lib/test_safe_rm.sh	sh	entry	default	bash	-	auto
 scripts/lib/test_tmp_run_dir.sh	sh	entry	default	bash	-	auto
 scripts/lib/test_user_bus_env.sh	sh	entry	default	sh	-	auto

@@ -58,6 +58,8 @@ wait_for() { # <timeout-s> <cmd...> ; polls every 50ms
   while [ "$n" -gt 0 ]; do "$@" && return 0; sleep 0.05; n=$((n-1)); done; return 1
 }
 sl() { printf '%s' "$1" | bash "$RENDER/statusline.sh" 2>/dev/null; }   # statusline on stdin JSON
+# shellcheck source=a4_precondition.sh
+. "$(dirname "$0")/a4_precondition.sh"   # a4_decision_load_ok: the A4b host-saturation decision (one seam)
 SJ() { printf '{"session_id":"%s","model":{"id":"claude-x","display_name":"X"},"workspace":{"current_dir":"/tmp"},"cwd":"/tmp"}' "$1"; }
 ent_field() { "$LCTL" get --id "$1" --json 2>/dev/null | jq -r ".$2 // empty"; }
 
@@ -119,10 +121,63 @@ eq "A1 statusline prints this session's live label" "$BASE_LABEL" "$(sl "$(SJ S1
 "$LCTL" switch-alias --alias claude2 --model sonnet --effort xhigh >/dev/null
 eq "A2 alias switch changes the very next statusline output" "(T3/main - claude2 - sonnet - xhigh)" "$(sl "$(SJ S1)")"
 out="$(sl "$(SJ S1)")"; eq "A3 statusline is exactly one line" "1" "$(printf '%s\n' "$out" | wc -l)"
-t0="$(now_us)"; for _ in $(seq 20); do sl "$(SJ S1)" >/dev/null; done; t1="$(now_us)"
-AVG_SL_MS=$(( (t1-t0)/20/1000 ))
-[ "$AVG_SL_MS" -lt 100 ] && ok "A4 statusline latency avg ${AVG_SL_MS}ms < 100ms (20 runs, busd up)" || bad "A4 statusline latency" "avg ${AVG_SL_MS}ms"
-echo "METRIC statusline_avg_ms=$AVG_SL_MS"
+# A4 latency, CON-668 (CON-661 D16). The old case timed 20 invocations with EPOCHREALTIME and required
+# an average under 100 ms -- WALL clock, so it reported host load as a renderer regression. Measured here
+# (16-core host at load ~22-30, another agent compiling): per-invocation CHILD CPU 44 ms with a 4 ms spread,
+# WALL 74-107 ms with a 120 ms spread, against a bare `bash -c true` spawn of 11 ms wall / 4 ms CPU. The
+# renderer's own cost is stable; the rest is scheduling delay. A wall-clock pass/fail on a shared host is a
+# §11.4.50 non-determinism and a §11.4.201(1) false-positive refusal, so the budget is now asserted twice:
+#   A4  the WORK  -- child CPU per invocation, load-INDEPENDENT, always asserted at the same 100 ms budget.
+#   A4b the USER-FACING LATENCY -- wall clock, the claim that actually matters, asserted at the same
+#       100 ms budget but ONLY when the host is not saturated; on a saturated host it SKIPs with the
+#       measured load and average in the message, so the number is recorded, never guessed.
+# The budget itself is NEVER loosened: 100 ms both ways, and the skip is a precondition, not a disablement
+# (proved by scripts/label-sync/render/tests/prove_a4_precondition.sh, which shows both branches).
+SL_MEAS="$TMPD/measure_statusline.py"
+cat >"$SL_MEAS" <<'SLEOF'
+"""Measure the statusline renderer twice over: WALL latency and CHILD CPU cost, per invocation."""
+import resource
+import subprocess
+import sys
+import time
+
+statusline, runs, stdin = sys.argv[1], int(sys.argv[2]), sys.argv[3]
+wall, cpu = [], []
+for _ in range(runs):
+    before = resource.getrusage(resource.RUSAGE_CHILDREN)
+    started = time.time()
+    subprocess.run(["bash", statusline], input=stdin, capture_output=True, text=True, check=False)
+    wall.append(time.time() - started)
+    after = resource.getrusage(resource.RUSAGE_CHILDREN)
+    cpu.append((after.ru_utime - before.ru_utime) + (after.ru_stime - before.ru_stime))
+print("%d %d" % (1000 * sum(wall) / len(wall), 1000 * sum(cpu) / len(cpu)))
+SLEOF
+SL_WALL_MS=""; SL_CPU_MS=""
+read -r SL_WALL_MS SL_CPU_MS <<<"$(python3 -I "$SL_MEAS" "$RENDER/statusline.sh" 20 "$(SJ S1)" 2>/dev/null)"
+echo "METRIC statusline_avg_ms=${SL_WALL_MS:-none}"
+echo "METRIC statusline_cpu_avg_ms=${SL_CPU_MS:-none}"
+if [ -n "$SL_CPU_MS" ] && [ "$SL_CPU_MS" -lt 100 ]; then
+    ok "A4 statusline WORK avg ${SL_CPU_MS}ms CPU < 100ms (20 runs, busd up; load-independent)"
+elif [ -n "$SL_CPU_MS" ]; then
+    bad "A4 statusline WORK" "avg ${SL_CPU_MS}ms CPU >= 100ms with ${SL_WALL_MS}ms wall -- the renderer itself got slower"
+else
+    bad "A4 statusline WORK" "the measurement helper produced no number (control needle failed)"
+fi
+# precondition: 1-minute load average below the declared ceiling (DATA; default = one runnable thread per CPU).
+# Above it, per-process latency is dominated by scheduling delay and the wall-clock claim cannot be judged here.
+SL_LOAD_MAX="${LABEL_SYNC_RENDER_LOAD_MAX:-$(nproc 2>/dev/null || echo 4)}"
+SL_LOAD_1="$(awk '{print $1}' /proc/loadavg 2>/dev/null || echo "")"
+# the decision itself lives in ONE testable seam (prove_a4_precondition.sh proves both branches on golden
+# load values; a decision inlined here could only ever be observed on whatever host ran the suite)
+SL_DECISION="$(a4_decision_load_ok "${SL_LOAD_1:-0}" "$SL_LOAD_MAX" 2>/dev/null || echo skip)"
+if [ -n "$SL_WALL_MS" ] && [ "$SL_DECISION" = assert ]; then
+    [ "$SL_WALL_MS" -lt 100 ] && ok "A4b statusline user-facing latency avg ${SL_WALL_MS}ms < 100ms (load ${SL_LOAD_1} <= ${SL_LOAD_MAX})" \
+        || bad "A4b statusline latency" "avg ${SL_WALL_MS}ms wall >= 100ms on a non-saturated host (load ${SL_LOAD_1})"
+else
+    # hardware_not_present is the closed-code class for host capacity (§11.4.69); the wall claim is
+    # re-tested on the next run of a quieter host, and the measured number stays in the METRIC lines above.
+    echo "SKIP  A4b statusline user-facing latency (hardware_not_present: host saturated -- load ${SL_LOAD_1:-?} > ${SL_LOAD_MAX}; measured ${SL_WALL_MS:-?}ms wall, ${SL_CPU_MS:-?}ms CPU; ceiling is DATA via LABEL_SYNC_RENDER_LOAD_MAX, decision in a4_precondition.sh)"
+fi
 out="$(sl "$(SJ UNKNOWN_SESSION)")"
 has "A5 unknown session => honest ? fields" "(T?/? - ? - ? - ?)" "$out"; has "A5b unknown session => marker" "[no-session]" "$out"
 rc=0; out="$(LABEL_SYNC_DIR="$TMPD/nonexistent" bash "$RENDER/statusline.sh" <<<"$(SJ S1)" 2>/dev/null)" || rc=$?

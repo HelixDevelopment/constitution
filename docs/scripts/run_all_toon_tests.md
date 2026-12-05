@@ -1,7 +1,7 @@
 # run_all_toon_tests.sh (`tests/toon/run_all.sh`)
 
-**Revision:** 2
-**Last modified:** 2026-12-04T23:24:21Z
+**Revision:** 3
+**Last modified:** 2026-12-05T08:11:41Z
 
 ## Overview
 
@@ -17,9 +17,14 @@ false, and the mutation driver proves the assertions have teeth.
 ## Prerequisites
 
 * bash, Python 3.10+.
-* The official TOON library: `pip install toon-format`. **Without it the runner exits 2** rather than
+* The official TOON library: `pip install toon-format`. **Without it every unit here — the runner and each
+  of the seven suites — exits 77 with `SKIP reason=artifact_not_yet_built` as its last line**, rather than
   running a suite that would only exercise the `toon_unavailable` degradation path and report a pass on a
-  weaker claim (§11.4.3: a blind run is never a pass).
+  weaker claim (§11.4.3: a blind run is never a pass). A missing external prerequisite is TOPOLOGY-ABSENT,
+  so it is a SKIP and never a FAIL (§11.4.69): the full-suite runner reads any other non-zero status as
+  FAIL, which is why the earlier `exit 2` made a clean host permanently red (CON-661 D15, fixed by CON-668).
+  Measured un-skip: with the library importable the same seven units run 185 / 1601 / 366 / 33 / 28 / 5 /
+  13 assertions and report zero skips, so the guard never hides a case it could judge.
 * `tiktoken` for the token-level assertion inside the integration class; its absence is reported by that
   test as a `SKIP ... (tiktoken unavailable)`, never as a pass.
 
@@ -34,7 +39,9 @@ python3 -B tests/toon/test_unit.py                  # any single class, directly
 ```
 
 Exit codes: `0` every class passed, `1` at least one failed, `2` environment error (missing suite, zero
-suites executed, or the official library unavailable).
+suites executed), `77` SKIP — the official library is unavailable, or a member suite skipped; the last
+non-empty line is then `SKIP reason=<closed code>`, which is the only shape the full-suite runner honours
+as a SKIP.
 
 ## Edge cases
 
@@ -50,10 +57,15 @@ suites executed, or the official library unavailable).
 
 ## Internal behaviour
 
-1. Environment gate (`import toon_format`), then each suite is executed as `python3 -B <suite>`.
+1. Environment gate (`import toon_format`); when it fails the runner prints the cause and then
+   `SKIP reason=artifact_not_yet_built` and exits 77. Otherwise each suite is executed as `python3 -B <suite>`,
+   and each suite repeats the same gate itself (`toon_testlib.require_encoder`) so a suite invoked directly
+   behaves identically to one invoked through the runner.
 2. Each suite prints its own `FAIL`/`SKIP` lines and a `<class>: PASS n FAIL m` summary; the runner echoes
    the `FAIL`/`SKIP` lines and the last line, so a passing run stays one line per class.
-3. Non-zero exit from a suite counts as a failure and the failing suites are named in the final line.
+3. Non-zero exit from a suite counts as a failure and the failing suites are named in the final line —
+   except exit 77, which is counted as a SKIP: nothing failed but something could not be judged, so the runner
+   emits `SKIP reason=<first member code>` and exits 77 rather than reporting a PASS (a skip is never a pass).
 4. The mutation driver's own controls: an **unmutated** copy must pass every suite (golden-good), each
    mutation is applied exactly once, and a surviving mutant is a failure. A mutant that provably changes no
    observable behaviour is accepted only after an **equivalence probe** measures that over the fuzz corpus

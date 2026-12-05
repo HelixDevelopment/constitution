@@ -22,9 +22,10 @@ import random
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # python3 -I drops the script's dir
-from toon_testlib import Harness, load_module  # noqa: E402 - path fix above must run first
+from toon_testlib import Harness, load_module, require_encoder  # noqa: E402 - path fix above must run first
 
 T = load_module()
+require_encoder("property")  # absent toon_format => SKIP reason=artifact_not_yet_built (D15)
 h = Harness("property", T.ToonUnsupportedError)
 
 ALPHABET = list("abz09 _-:#[]{}\"'\\,|\t\n\r.") + ["\u00e9", "\u4e2d", "\U0001f680", "\x00", "\x1f"]

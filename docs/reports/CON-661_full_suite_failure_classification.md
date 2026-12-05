@@ -1,7 +1,7 @@
 # CON-661 — full-suite failure classification (evidence report)
 
-**Revision:** 4
-**Last modified:** 2026-12-05T04:01:10Z
+**Revision:** 5
+**Last modified:** 2026-12-05T08:32:49Z
 
 **Date:** 2026-12-05
 **Scope:** every unit in `config/full_suite_manifest.tsv` (default tier) re-run on this host, each failure
@@ -214,6 +214,40 @@ number invented here would be a guess (§11.4.6). Not fixed.
 `tests/gates/test_gate_env_census_closure.sh` are rows in `config/full_suite_known_failures.tsv`; the real runner
 counts them PASS-FULL-WITH-KNOWN. A triage harness that ignores that table reports them as FAIL — mine did, and
 they are excluded here.
+
+## 1a. Remediation of D12 / D15 / D16 (CON-668, 2026-12-05)
+
+**D12 (FIXED).** The stale badges were **Gates** (`209/209` -> `215/215 paired`) and **Mutation**
+(`215` -> `221`): six gates with their paired mutation tests landed after the last regeneration. Twins and
+Readiness no longer disagreed by the time of this pass (D4's regeneration had already made them true).
+`compute_badges.sh --check` was **NOT blind** — measured: it returned MISMATCH/rc 1 on the stale row, and it
+also catches a backdated value, a flipped colour, a removed badge, an appended badge and a stale duplicate
+row (five probes, all CAUGHT). The drift persisted because nothing **ran** it: the only seam in the tree that
+asserts the row is `scripts/badges/test_static_badges.sh` (manifest row, `default` tier — it failed exactly
+on `FAIL real README --check exits 0`) plus the release/landing seams, and this suite could not run as a
+suite (section 0). Root cause: detection pressure, not a defective check (§11.4.226(6)). Fixed with the
+sanctioned writer (`scripts/testing/update_readme_badges.sh`) plus the README twins
+(`export_docs_formats.sh --only-stale`, §11.4.59); the guard unit is now green (64/0) instead of red.
+
+**D15 (FIXED in part; one design question OPEN, operator decision requested).** Measured: `toon_format`
+IS installed on this host (`~/.local/lib/python3.14/site-packages`, v1.2.0); with the real `HOME` all six
+suites are green (185/1601/366/33/28/5, zero skips); under the runner's isolated `HOME` four suites CRASH
+and two report the numbers in this report. So the cause is the isolation removing the user site-packages,
+not a missing dependency and not a conformance defect — the D9 class. Fixed the determined part: every
+suite and `run_all.sh` now emit `SKIP reason=artifact_not_yet_built` + exit 77 (never a crash, never a
+FAIL), and `test_mutation.py` refuses to run and never scores a skipping member as a killed mutant.
+Remaining design question (per-case tagging vs whole-unit skip) is written up with a recommendation in
+`docs/operator_decisions/2026-12-05_d15_toon_prerequisite_decision.md`.
+
+**D16 (FIXED — three units, each measured first).**
+| unit | measurement | honest fix |
+|---|---|---|
+| `scripts/hooks/test_guard_bypasses.py` (`perf:` cases) | 8000-chained-functions: CHILD CPU 4.59-4.74 s (3 % spread) vs WALL 6.82-8.20 s at load 25-30; the 6 s wall budget was therefore exceeded by scheduling delay only | `timed_check` now bounds the child CPU at the SAME per-case budget, plus a separate generous wall hang bound (`max(30 s, 6x budget)`); the verdict (rc) assertion is unchanged |
+| `scripts/label-sync/render/tests/test_render.sh` A4 | statusline 32 ms CPU / 55-107 ms wall per invocation against a 4 ms CPU / 11 ms wall bare spawn | split: **A4** = child-CPU work bound (always judged, same 100 ms budget), **A4b** = wall latency at the same budget judged only on a non-saturated host, else SKIP `hardware_not_present` with the measured load/average; decision isolated in `a4_precondition.sh` and proved both ways by `prove_a4_precondition.sh` (9/9) |
+| `scripts/codegraph/tests/test_unit_safe.sh` U42 | probe 0.05-0.08 s wall (0.045 s CPU), 0.06-0.21 s under the runner's `nice -n 15 ionice -c3` prefix at load 20 — the 10 s consumption this report recorded was NOT reproduced here (UNCONFIRMED) | the bound is a HANG guard, not a performance assertion, so it is now 60 s (DATA `U42_PROBE_HANG_S`); no detection power lost — python's sqlite3 caps this CTE at 1e6 rows so a COUNT costs 0.6 s and never tripped 10 s either |
+No threshold was raised to "whatever the loaded host produced": every budget number is unchanged or derived
+from a measurement, and the load-dependent claims are now preconditioned rather than loosened.
+
 
 ## 2. Classes, counts
 

@@ -1,7 +1,7 @@
 # test_unit_safe — guide
 
-**Revision:** 1
-**Last modified:** 2026-12-05T11:00:00Z
+**Revision:** 2
+**Last modified:** 2026-12-05T08:25:27Z
 
 Source: `constitution/scripts/codegraph/tests/test_unit_safe.sh` (945 lines).
 Tests under test: [`codegraph_safe`](../codegraph_safe.md) — the single writer entry.
@@ -53,6 +53,21 @@ unit cases assert, among others:
 
 A launcher whose refusal branch is untested is a launcher that will one day route a write through the
 stock binary.
+
+## U42: the `dbinfo` bound is a hang guard, not a performance assertion
+
+Case U42 asserts that `dbinfo` reports `nodes_present` from a LIMIT-1 probe and never counts the `nodes`
+table. Its JSON assertion (`nodes_present` true, no counted `nodes` key) is the real, load-independent
+evidence; the wall-clock `timeout` around the probe only catches a HANG. Since CON-668 (CON-661 D16) that
+bound is 60 s (DATA, `U42_PROBE_HANG_S`) instead of 10 s, because a bound tighter than a busy host's
+process startup reports a correct helper as rc 124.
+
+Measured 2026-12-05: the probe costs 0.05-0.08 s wall (0.045 s CPU) against the recursive view, and
+0.06-0.21 s wall under the runner's own `nice -n 15 ionice -c3` prefix at load 20. The fixture's view is
+engine-bounded — python's sqlite3 3.46 caps this recursive CTE at 1e6 rows, so even a full `COUNT(*)`
+costs ~0.6 s, while the `sqlite3` CLI 3.50 engine needs >120 s (both measured) — so the old 10 s bound
+never discriminated against a counting implementation in the engine this fixture actually uses, and
+raising it to a hang-guard value loses no detection power.
 
 ## Edge cases
 

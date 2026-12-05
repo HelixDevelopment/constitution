@@ -33,9 +33,10 @@ import os
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # python3 -I drops the script's dir
-from toon_testlib import Harness, load_module  # noqa: E402 - path fix above must run first
+from toon_testlib import Harness, load_module, require_encoder  # noqa: E402 - path fix above must run first
 
 T = load_module()
+require_encoder("security")  # absent toon_format => SKIP reason=artifact_not_yet_built (D15)
 h = Harness("security", T.ToonUnsupportedError)
 
 DELIMITERS = (("comma", ","), ("tab", "\t"), ("pipe", "|"))

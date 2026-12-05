@@ -16,7 +16,11 @@ An EQUIVALENT mutant (no observable behaviour change on the tested shape space) 
 EQUIVALENT with its measured justification instead of being scored as a survivor -- the same convention
 the repository's gate meta-tests use.
 
-Run: python3 -B tests/toon/test_mutation.py [--only M1,M2]    Exit 0 all killed | 1 survivor | 2 env.
+Run: python3 -B tests/toon/test_mutation.py [--only M1,M2]    Exit 0 all killed | 1 survivor | 2 env
+     or 77 with `SKIP reason=artifact_not_yet_built` when the official `toon_format` library is absent
+     (the mutant driver is meaningless then: every member suite would SKIP, and a skipping member is
+     NOT a kill -- counting it as one would turn a missing prerequisite into 13 false KILLED verdicts,
+     the exact §11.4.201(1) trap this driver must not fall into).
 """
 
 from __future__ import annotations
@@ -31,6 +35,9 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 MODULE_SRC = HERE.parent.parent / "scripts" / "toon" / "toon_payload.py"
+
+sys.path.insert(0, str(HERE))
+from toon_testlib import SKIP_EXIT, require_encoder  # noqa: E402 - the path fix above must run first
 
 
 @dataclass(frozen=True)
@@ -225,6 +232,7 @@ def main(argv: list[str]) -> int:
     if not MODULE_SRC.exists():
         print(f"META: module under test missing: {MODULE_SRC}", file=sys.stderr)
         return 2
+    require_encoder("mutation")  # absent toon_format => SKIP, never a run of mutants that cannot be judged
     only: set[str] | None = None
     if "--only" in argv:
         only = {m.strip() for m in argv[argv.index("--only") + 1].split(",") if m.strip()}
@@ -264,6 +272,16 @@ def main(argv: list[str]) -> int:
             killed_by: list[str] = []
             for suite in mutant.suites:
                 res = run_suite(suite, mdir)
+                if res.returncode == SKIP_EXIT:
+                    # A member that SKIPPED judged nothing, so it cannot be evidence that the mutant was
+                    # caught. Refuse the whole run rather than score a false KILLED (§11.4.201(1)).
+                    print(
+                        f"META: suite {suite} exited {SKIP_EXIT} (SKIP) against {mutant.ident}; a "
+                        "skipping member proves nothing about the mutant -- refusing to score it",
+                        file=sys.stderr,
+                    )
+                    failures.append(f"{mutant.ident}:member-skipped:{suite}")
+                    continue
                 if res.returncode != 0:
                     killed_by.append(suite)
             if killed_by:

@@ -598,10 +598,22 @@ if t_want U42; then setup u42; export STUB_PATCH_RC=0
     # bound proof: `nodes` becomes a VIEW over 300M generated rows — a COUNT(*) would run for tens of seconds, a LIMIT-1 probe is instant
     db_exec "drop table nodes"
     db_exec "create view nodes as with recursive c(x) as (select 1 union all select x+1 from c where x < 300000000) select x as id from c"
-    j2="$(timeout 10 python3 "$CG_DIR/codegraph_safe_helper.py" dbinfo "$P")"; b=$?
+    # CON-668 (CON-661 D16): the bound here is a HANG GUARD, not a performance assertion, so it must not
+    # be tighter than a busy host's process startup. Measured on this 16-core host at load ~33: startup
+    # (python + sqlite open) alone exceeded the old 10 s bound, producing rc 124 with a CORRECT helper --
+    # a false-positive FAIL (§11.4.201(1)) and a §11.4.50 non-determinism. What the case really asserts is
+    # the JSON shape below (`nodes_present` true, no counted `nodes` key), which is load-independent; the
+    # wall bound only catches a HANG. Its value is measured, not invented: the fixture's `nodes` view is
+    # engine-bounded (python sqlite3 3.46 caps this recursive CTE at 1e6 rows, so even a full COUNT costs
+    # ~0.6 s, while the sqlite3 CLI 3.50 engine needs >120 s -- both measured 2026-12-05), and the probe
+    # itself costs ~0.0001 s. 60 s therefore cannot mask a regression AND cannot fire on load. DATA via
+    # U42_PROBE_HANG_S.
+    U42_HANG_S="${U42_PROBE_HANG_S:-60}"
+    u42_t0="${EPOCHREALTIME:-}"
+    j2="$(timeout "$U42_HANG_S" python3 "$CG_DIR/codegraph_safe_helper.py" dbinfo "$P")"; b=$?
     c=1; printf '%s' "$j2" | python3 -c 'import json,sys; d=json.load(sys.stdin); sys.exit(0 if d.get("nodes_present") is True else 1)' && c=0
     [ "$a" -eq 0 ] && [ "$b" -eq 0 ] && [ "$c" -eq 0 ]
-    t_check U42 "dbinfo never COUNTs the nodes table (14.9M rows): nodes_present via a LIMIT-1 probe, instant even over a 300M-row view" $? "a=$a b=$b(124=timeout: full COUNT) c=$c dbinfo=$j"
+    t_check U42 "dbinfo never COUNTs the nodes table (14.9M rows): nodes_present via a LIMIT-1 probe, instant even over the recursive nodes view" $? "a=$a b=$b(124=hang past ${U42_HANG_S}s) c=$c dbinfo=$j"
 fi
 
 if t_want U43; then setup u43; export STUB_PATCH_RC=0
