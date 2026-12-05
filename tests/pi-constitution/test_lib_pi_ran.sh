@@ -51,4 +51,15 @@ run_case "$w" 3
 eq "P3 rc 0: pi_ran returns 0" 0 "$CASE_RC"
 has "P3 rc 0: ok" "ok " "$CASE_OUT"
 
+# --- P4: a non-timeout FAIL carries WHAT pi said (CON-667/D13) ---------------------------
+# A FAIL that reports only `expected [0] got [1]` cannot be diagnosed after the fact: that is exactly how the cli
+# member's failure became an UNCONFIRMED cause (§11.4.6 — no cause may be promoted without evidence). The verdict
+# is unchanged; the real pi output must travel with it.
+w="$(mkwrap fail1 'echo "Error: Model absent-from-catalog not found."; exit 1')"
+run_case "$w" 3
+eq "P4 rc 1: pi_ran returns 1 (verdict unchanged)" 1 "$CASE_RC"
+has "P4 rc 1: FAIL" "FAIL" "$CASE_OUT"
+has "P4 rc 1: FAIL carries the real pi output" "absent-from-catalog" "$CASE_OUT"
+hasnt "P4 rc 1: not a SKIP" "skip " "$CASE_OUT"
+
 finish
