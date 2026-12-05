@@ -1,0 +1,21 @@
+./Constitution.html:9287:+ <code>codegraph_guard.sh</code> + <code>disk_tripwire.sh</code>), the
+./Constitution.html:20616:<code>scripts/codegraph/disk_tripwire.sh</code>, which §12.9 composes
+./Constitution.md:7387:7. **ONE MECHANISM, INHERITED BY REFERENCE.** The scope machinery (`<constitution>/scripts/codegraph/scope_render.py`, the runner-discovery bridge `scope_enumerate.js`, the baseline class list `scope_baseline.txt`, the DATA template `scope.example.yaml`), the single sanctioned writer entry (`codegraph_safe.sh` + `codegraph_safe_helper.py` + `codegraph_guard.sh` + `disk_tripwire.sh`), the version-keyed runner patcher (`fk_index_patch.py` + `runner_patches/`), the bulk-window hazard probe (`fk_cascade_probe.py`), the progress-proven watchdog (`index_watch.py`), the scope proof (`codegraph_scope_guard.py`) and the semantic-index scope generator (`<constitution>/scripts/lumen/gen_lumenignore.py`) MUST live in the constitution submodule and MUST be INVOKED BY REFERENCE from the consuming project (§11.4.28 / §11.4.80 / §11.4.177). A consumer copy, fork, vendored duplicate or hand-rolled equivalent is a violation (§11.4.227 — no parallel mechanism). Each tool MUST be documented (§11.4.18) and test-first with paired mutations (§11.4.224 / §1.1), and a tool lacking its own tests MUST NOT be pointed at a live index; at the time of writing `index_watch.py` and `fk_cascade_probe.py` (no test references of their own — the writer entry's unit test substitutes a stub for the probe), the runner patches `lockfix1` and `datafrag1` (no tests of their own — excluded from the default patch set for that reason), and the §11.4.18 companion guide of EVERY tool named here (none exists yet) are OWED, tracked per §11.4.197.
+./Constitution.md:10425:`scripts/codegraph/disk_tripwire.sh`, which §12.9 composes with and does not
+./docs/manuals/codegraph_tooling_manual.md:43:| 4 | Unbounded DB growth filling the volume | `disk_tripwire.sh` SIGSTOPs the indexer below `--tripwire-min-gib` (exit 8), plus a host preflight |
+./docs/manuals/codegraph_tooling_manual.md:120:| `disk_tripwire.sh` | SIGSTOPs the indexer before it fills the volume |
+./docs/manuals/codegraph_tooling_manual.md:327:| `disk_tripwire.sh` | `--pid <pid> --dir <db dir> --min-gib <5..500> [--interval <s>] --log <file>` | `0` indexer ended, no trip · `2` usage / refused to arm · `3` pid changed identity while watched (no signal) · `10` TRIPPED |
+./docs/manuals/codegraph_tooling_manual.md:387:`disk_tripwire.sh` `0` / `2` / `3` / `10`; `owed_report.py` `0` / `1` / `3` / `2`;
+./docs/manuals/codegraph_tooling_manual.md:460:| `disk_tripwire.sh --pid P --dir D --min-gib N --log F` | SIGSTOP before the volume fills | `0` · `2` · `3` · `10` |
+./docs/qa/codegraph_lumen_2026-12-05/golden_questions.json:52:    "grep": "disk_tripwire",
+./docs/qa/codegraph_lumen_2026-12-05/golden_questions.json:53:    "cg": "disk_tripwire",
+./docs/qa/codegraph_lumen_2026-12-05/golden_questions.json:54:    "gold": ["scripts/codegraph/disk_tripwire.sh"]
+./docs/scripts/README.md:85:| [disk_tripwire](disk_tripwire.md) | Companion to the bulk index's unbounded SQLite growth — the disk-safety tripwire. |
+./docs/scripts/cm_storage_floor_and_scratch_budget.md:110:- `scripts/codegraph/disk_tripwire.sh` — the runtime pause-on-low-space watcher §12.9 composes with. This gate
+./docs/scripts/codegraph_guard.md:140:| [disk_tripwire](disk_tripwire.md) | Free-space watcher started by the writer entry |
+./docs/scripts/codegraph_safe.md:45:4. Unbounded DB growth — `disk_tripwire.sh` SIGSTOPs the indexer below
+./docs/scripts/codegraph_safe.md:69:  `index_watch.py`, `disk_tripwire.sh`, `fk_index_patch.py`,
+./docs/scripts/codegraph_safe.md:250:- Arms `index_watch.py` and `disk_tripwire.sh` on the identified indexer
+./docs/scripts/codegraph_safe.md:314:| `tripwire_<id>.log` (+ `.TRIPPED`) | `disk_tripwire.sh` (line 173) |
+./docs/scripts/codegraph_safe.md:336:| [disk_tripwire](disk_tripwire.md) | Free-space watcher armed by the supervisor |
+./docs/scripts/codegraph_scope_guard.md:182:| [codegraph_safe]

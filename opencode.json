@@ -1,0 +1,21 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  "mcp": {
+    "codegraph": {
+      "type": "local",
+      "command": [
+        "bash",
+        "scripts/codegraph/codegraph_mcp.sh"
+      ],
+      "enabled": true
+    },
+    "lumen": {
+      "type": "local",
+      "command": [
+        "bash",
+        "scripts/lumen/lumen_mcp.sh"
+      ],
+      "enabled": true
+    }
+  }
+}

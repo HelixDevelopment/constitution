@@ -20,7 +20,12 @@
 #                   for exactly this (no file watcher => no auto-sync => no write). A caller that declares
 #                   `args=[serve,--mcp,--no-watch]` is accepted too (idempotent, never doubled).
 # Usage        codegraph_mcp.sh [--project DIR] [--dry-run] [serve] [--mcp] [--no-watch]
-#                --project DIR   project root holding .codegraph/codegraph.db (default: $CODEGRAPH_MCP_PROJECT, then $PWD)
+#                --project DIR   project root holding .codegraph/codegraph.db. Omit it and the wrapper
+#                                resolves the root CLIENT-AGNOSTICALLY, never guessing from cwd: first of
+#                                $CODEGRAPH_MCP_PROJECT, $CLAUDE_PROJECT_DIR, the superproject root, this
+#                                wrapper's own git toplevel, its own two-levels-up parent, $PWD that OWNS
+#                                a .codegraph/codegraph.db wins; when none does, the refusal lists every
+#                                candidate tried (a wrong-cwd launch is diagnosable in one step).
 #                --dry-run       do every check, print one JSON verdict line + the ENV/EXEC plan, do NOT exec
 #              `serve --mcp` are accepted (so an MCP client may declare  command=codegraph_mcp.sh args=[serve,--mcp]);
 #              any other argument (index/sync/init/...) is refused (exit 2).
@@ -52,7 +57,38 @@ while [ $# -gt 0 ]; do
         *) die 2 "refusing '$1': this entry point only serves MCP read-only (index/sync/init/uninit belong to the writer runner)" ;;
     esac
 done
-[ -n "$PROJECT" ] || PROJECT="$PWD"
+# ---- project resolution: CLIENT-AGNOSTIC, NEVER A GUESS FROM CWD (§11.4.6) -----------------------
+# An MCP client may launch a stdio server from ANY cwd (Claude Code, Pi, OpenCode and Codex each differ,
+# and a subagent may run from a subdirectory). Resolution order, first candidate that OWNS an index wins:
+#   1. --project DIR / $CODEGRAPH_MCP_PROJECT (explicit always wins)
+#   2. $CLAUDE_PROJECT_DIR (Claude Code's own declaration)
+#   3. the superproject root (this wrapper is inherited inside <project>/constitution/)
+#   4. the git toplevel of this wrapper's own location
+#   5. this wrapper's own two-levels-up parent (no git available)
+#   6. $PWD (last resort, same meaning as before)
+# A candidate is only accepted when it holds .codegraph/codegraph.db; when NO candidate does, the
+# refusal names every candidate it tried, so a wrong-cwd launch is diagnosable in one step.
+if [ -z "$PROJECT" ]; then
+    _root_of() { # toplevel-or-superproject of a directory, empty when git cannot say
+        local d="$1" sp tl
+        sp="$(git -C "$d" rev-parse --show-superproject-working-tree 2>/dev/null)"
+        if [ -n "$sp" ]; then printf '%s' "$sp"; return 0; fi
+        tl="$(git -C "$d" rev-parse --show-toplevel 2>/dev/null)"
+        printf '%s' "$tl"
+    }
+    _cands=()
+    [ -n "${CLAUDE_PROJECT_DIR:-}" ] && _cands+=("$CLAUDE_PROJECT_DIR")
+    _sroot="$(_root_of "$HERE")"; [ -n "$_sroot" ] && _cands+=("$_sroot")
+    _cands+=("$HERE/../.." "$PWD")
+    _tried=""
+    for _c in "${_cands[@]}"; do
+        _abs="$(cd "$_c" 2>/dev/null && pwd -P)" || continue
+        _tried="$_tried $_abs"
+        if [ -f "$_abs/.codegraph/codegraph.db" ]; then PROJECT="$_abs"; break; fi
+    done
+    unset _cands _c _abs _sroot
+    [ -n "$PROJECT" ] || die 3 "no CodeGraph index found in any candidate root:$_tried (pass --project DIR; the read-only server never creates an index)"
+fi
 PROJECT="$(cd "$PROJECT" 2>/dev/null && pwd -P)" || die 3 "project directory not found"
 DB="$PROJECT/.codegraph/codegraph.db"
 [ -f "$DB" ] || die 3 "no CodeGraph index at $DB (the read-only server never creates one)"
@@ -139,6 +175,13 @@ declare -a PINNED=(
     CODEGRAPH_NO_DAEMON=1 CODEGRAPH_NO_WATCH=1 CODEGRAPH_NO_UPDATE_CHECK=1 DO_NOT_TRACK=1 CODEGRAPH_TELEMETRY=0
     CODEGRAPH_NO_PROMPT_HOOK=1 CODEGRAPH_QUERY_POOL_SIZE=0
     CODEGRAPH_MCP_TOOLS=explore,node,search,callers,callees,impact,files,status
+    # The vendor's own self-kill watchdog ("Main thread unresponsive for ~60s — killing the wedged
+    # process") fires on an IDLE server whenever the HOST is loaded, SIGKILLing a perfectly healthy
+    # permanently-registered MCP server (measured 2026-12-05 on a load-29 host: exit 137 mid-session,
+    # opencode reported "Connection closed"). A registration that outlives the session must never be
+    # killed by our own tooling for being idle, so the watchdog is pinned OFF here — the same
+    # discipline that already pins the watcher, the daemon and the update check.
+    CODEGRAPH_NO_WATCHDOG=1
 )
 if [ "$DRY" -eq 1 ]; then
     printf '{"ok": true, "project": "%s", "runner": "%s", "runner_key": "%s", "writers": []}\n' "$PROJECT" "$RUNNER" "$RKEY"

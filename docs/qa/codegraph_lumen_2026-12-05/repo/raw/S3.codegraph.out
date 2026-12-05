@@ -1,0 +1,133 @@
+[
+  {
+    "node": {
+      "id": "file:scripts/codegraph/codegraph_safe_helper.py",
+      "kind": "file",
+      "name": "codegraph_safe_helper.py",
+      "qualifiedName": "scripts/codegraph/codegraph_safe_helper.py",
+      "filePath": "scripts/codegraph/codegraph_safe_helper.py",
+      "language": "python",
+      "startLine": 1,
+      "endLine": 511,
+      "startColumn": 0,
+      "endColumn": 0,
+      "visibility": null,
+      "isExported": false,
+      "isAsync": false,
+      "isStatic": false,
+      "isAbstract": false,
+      "updatedAt": 1796424220749
+    },
+    "score": 59.89772980528459
+  },
+  {
+    "node": {
+      "id": "variable:71bc98d9d9e7ffebf0c57683dc7cd15e",
+      "kind": "variable",
+      "name": "SAFE",
+      "qualifiedName": "SAFE",
+      "filePath": "scripts/codegraph/tests/test_bulk_classify_mutate.py",
+      "language": "python",
+      "startLine": 20,
+      "endLine": 20,
+      "startColumn": 0,
+      "endColumn": 26,
+      "signature": "= \"codegraph_safe.sh\"",
+      "visibility": null,
+      "isExported": false,
+      "isAsync": false,
+      "isStatic": false,
+      "isAbstract": false,
+      "updatedAt": 1796424220800
+    },
+    "score": 5.95521132047376
+  },
+  {
+    "node": {
+      "id": "variable:b67b11088f0b10a943cae1daa3cf1d1f",
+      "kind": "variable",
+      "name": "SAFE",
+      "qualifiedName": "SAFE",
+      "filePath": "scripts/codegraph/tests/test_memfloor_mutate.py",
+      "language": "python",
+      "startLine": 22,
+      "endLine": 22,
+      "startColumn": 0,
+      "endColumn": 26,
+      "signature": "= \"codegraph_safe.sh\"",
+      "visibility": null,
+      "isExported": false,
+      "isAsync": false,
+      "isStatic": false,
+      "isAbstract": false,
+      "updatedAt": 1796424220828
+    },
+    "score": 5.95521132047376
+  },
+  {
+    "node": {
+      "id": "variable:c61d668ac6db29f8ccef7553f849c127",
+      "kind": "variable",
+      "name": "HELP",
+      "qualifiedName": "HELP",
+      "filePath": "scripts/codegraph/tests/test_bulk_classify_mutate.py",
+      "language": "python",
+      "startLine": 21,
+      "endLine": 21,
+      "startColumn": 0,
+      "endColumn": 33,
+      "signature": "= \"codegraph_safe_helper.py\"",
+      "visibility": null,
+      "isExported": false,
+      "isAsync": false,
+      "isStatic": false,
+      "isAbstract": false,
+      "updatedAt": 1796424220800
+    },
+    "score": 5.7995725203727595
+  },
+  {
+    "node": {
+      "id": "variable:6bd20a9bbfa94f3340fccb08960835b4",
+      "kind": "variable",
+      "name": "TOOL",
+      "qualifiedName": "TOOL",
+      "filePath": "scripts/codegraph/tests/test_scope_exceptions.py",
+      "language": "python",
+      "startLine": 37,
+      "endLine": 37,
+      "startColumn": 0,
+      "endColumn": 83,
+      "signature": "= os.environ.get(\"TOOL\", os.path.join(HERE, \"..\", \"codegraph_safe_helper.py\"))",
+      "visibility": null,
+      "isExported": false,
+      "isAsync": false,
+      "isStatic": false,
+      "isAbstract": false,
+      "updatedAt": 1796424220854
+    },
+    "score": 4.669202283026804
+  },
+  {
+    "node": {
+      "id": "file:scripts/codegraph/tests/test_scope_exceptions.py",
+      "kind": "file",
+      "name": "test_scope_exceptions.py",
+      "qualifiedName": "scripts/codegraph/tests/test_scope_exceptions.py",
+      "filePath": "scripts/codegraph/tests/test_scope_exceptions.py",
+      "language": "python",
+      "startLine": 1,
+      "endLine": 270,
+      "startColumn": 0,
+      "endColumn": 0,
+      "docstring": "test_scope_exceptions.py — executing tests for the scope-exceptions mechanism in codegraph_safe_helper.py's cmd_scope.\n\nPurpose      Prove (a) RED: absent an exceptions file, a known-legitimate file whose basename merely\n             CONTAINS the substring \"secret\" (e.g. a secret-SCANNING tool, an AOSP crypto-HAL source\n             file) still FAILs the secret_named/secrets_dir scope classes exactly as the baseline\n             heuristic is designed to (§11.4.201 — the false-positive this mechanism exists to narrow,\n             reproduced first, per §11.4.224 test-first); (b) GREEN: naming that EXACT path in an\n             exceptions file makes the scope check PASS for it; (c) a DIFFERENT secret-shaped path NOT\n             listed in the exceptions file still correctly FAILs (excepting one path never broadens to\n             others — the negative control proving this is narrowing, not loosening); (d) an exceptions\n             entry naming a class outside ALLOWED_EXCEPTION_CLASSES (env_file/keystore/signing_key/\n             service_account — the credential-CONTENT classes, §11.4.10) is a HARD ERROR, never silently\n             accepted; (e) an exceptions entry using a glob/pattern instead of an exact path is a HARD\n             ERROR; (f) a typo'd/non-matching exact path in the exceptions file changes nothing — the\n             underlying FAIL persists (fail-closed, not fail-open); (g) a missing/absent exceptions file\n             is fully backward-compatible with the pre-existing 2-arg `cmd_scope` call (empty exceptions,\n             the strictest posture, never an error).\nUsage        python3 test_scope_exceptions.py     (TOOL=<path> selects the code under test; used by the\n             mutation harness)\nInputs       TOOL env (default: ../codegraph_safe_helper.py next to this file)\nOutputs      unittest result; exit 1 on any failure\nSide effects creates and removes temp dirs only\nDependencies python3 (stdlib only: sqlite3, subprocess, tempfile, unittest)\nCross-refs   codegraph_safe_helper.py (load_exceptions/cmd_scope), scope_baseline.txt,\n             scope_exceptions.txt, docs/scripts/codegraph_safe.md,\n             constitution §11.4.6 / §11.4.10 / §11.4.18 / §11.4.201 / §11.4.224 / §11.4.273",
+      "visibility": null,
+      "isExported": false,
+      "isAsync": false,
+      "isStatic": false,
+      "isAbstract": false,
+      "updatedAt": 1796424220854
+    },
+    "score": -5.037558414961309
+  }
+]

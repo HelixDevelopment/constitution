@@ -1,0 +1,5 @@
+calls	1
+bytes	8950
+secs	0.532
+verdict	HIT
+note	top=scripts/codegraph/fk_index_patch.py

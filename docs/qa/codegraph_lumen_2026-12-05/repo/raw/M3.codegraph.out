@@ -1,0 +1,45 @@
+[
+  {
+    "node": {
+      "id": "file:scripts/codegraph/index_watch.py",
+      "kind": "file",
+      "name": "index_watch.py",
+      "qualifiedName": "scripts/codegraph/index_watch.py",
+      "filePath": "scripts/codegraph/index_watch.py",
+      "language": "python",
+      "startLine": 1,
+      "endLine": 277,
+      "startColumn": 0,
+      "endColumn": 0,
+      "visibility": null,
+      "isExported": false,
+      "isAsync": false,
+      "isStatic": false,
+      "isAbstract": false,
+      "updatedAt": 1796424220756
+    },
+    "score": 65.99909710707686
+  },
+  {
+    "node": {
+      "id": "variable:800c8c05456a96153c0d530c70d60620",
+      "kind": "variable",
+      "name": "MODULE_PATH",
+      "qualifiedName": "MODULE_PATH",
+      "filePath": "scripts/codegraph/tests/test_watch_startup_race.py",
+      "language": "python",
+      "startLine": 41,
+      "endLine": 41,
+      "startColumn": 0,
+      "endColumn": 56,
+      "signature": "= os.path.join(HERE, \"..\", \"index_watch.py\")",
+      "visibility": null,
+      "isExported": false,
+      "isAsync": false,
+      "isStatic": false,
+      "isAbstract": false,
+      "updatedAt": 1796424220858
+    },
+    "score": 14.647979893047605
+  }
+]

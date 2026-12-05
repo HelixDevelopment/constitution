@@ -1,0 +1,133 @@
+[
+  {
+    "node": {
+      "id": "file:scripts/codegraph/fk_index_patch.py",
+      "kind": "file",
+      "name": "fk_index_patch.py",
+      "qualifiedName": "scripts/codegraph/fk_index_patch.py",
+      "filePath": "scripts/codegraph/fk_index_patch.py",
+      "language": "python",
+      "startLine": 1,
+      "endLine": 321,
+      "startColumn": 0,
+      "endColumn": 0,
+      "visibility": null,
+      "isExported": false,
+      "isAsync": false,
+      "isStatic": false,
+      "isAbstract": false,
+      "updatedAt": 1796424220754
+    },
+    "score": 64.8977298052846
+  },
+  {
+    "node": {
+      "id": "variable:fb2a765b9212fd54972979f37c59c093",
+      "kind": "variable",
+      "name": "WRAPPER_SIBLING",
+      "qualifiedName": "WRAPPER_SIBLING",
+      "filePath": "scripts/codegraph/codegraph_launch_class.py",
+      "language": "python",
+      "startLine": 45,
+      "endLine": 45,
+      "startColumn": 0,
+      "endColumn": 37,
+      "signature": "= \"fk_index_patch.py\"",
+      "visibility": null,
+      "isExported": false,
+      "isAsync": false,
+      "isStatic": false,
+      "isAbstract": false,
+      "updatedAt": 1796424220744
+    },
+    "score": 15.498482473491654
+  },
+  {
+    "node": {
+      "id": "variable:6750670daaba4130ff06e9a640ae3640",
+      "kind": "variable",
+      "name": "TOOL",
+      "qualifiedName": "TOOL",
+      "filePath": "scripts/codegraph/tests/test_patch_machinery.py",
+      "language": "python",
+      "startLine": 42,
+      "endLine": 42,
+      "startColumn": 0,
+      "endColumn": 46,
+      "signature": "= os.path.join(ROOT, \"fk_index_patch.py\")",
+      "visibility": null,
+      "isExported": false,
+      "isAsync": false,
+      "isStatic": false,
+      "isAbstract": false,
+      "updatedAt": 1796424220830
+    },
+    "score": 13.21025071832535
+  },
+  {
+    "node": {
+      "id": "file:scripts/codegraph/runner_patches/common.py",
+      "kind": "file",
+      "name": "common.py",
+      "qualifiedName": "scripts/codegraph/runner_patches/common.py",
+      "filePath": "scripts/codegraph/runner_patches/common.py",
+      "language": "python",
+      "startLine": 1,
+      "endLine": 60,
+      "startColumn": 0,
+      "endColumn": 0,
+      "docstring": "Shared contract for fk_index_patch.py runner patches (see __init__.py).\n\nEvery patch module exposes:\n    PATCH_ID  : short stable id, lowercase [a-z0-9]+, also the runner-key token\n    SUMMARY   : one-line purpose\n    plan(view): return a PatchPlan, or raise NotNeeded / Refuse\n\n`view` is a FileView over the (possibly already-patched-by-earlier-patches)\npackage text. A plan is fail-closed by construction: `replace_once` asserts\nthe anchor occurs EXACTLY once, otherwise Refuse (exit 2, no runner).",
+      "visibility": null,
+      "isExported": false,
+      "isAsync": false,
+      "isStatic": false,
+      "isAbstract": false,
+      "updatedAt": 1796424220759
+    },
+    "score": 9.445761041243411
+  },
+  {
+    "node": {
+      "id": "file:scripts/codegraph/runner_patches/fkidx1.py",
+      "kind": "file",
+      "name": "fkidx1.py",
+      "qualifiedName": "scripts/codegraph/runner_patches/fkidx1.py",
+      "filePath": "scripts/codegraph/runner_patches/fkidx1.py",
+      "language": "python",
+      "startLine": 1,
+      "endLine": 116,
+      "startColumn": 0,
+      "endColumn": 0,
+      "docstring": "fkidx1 — keep the FK child-key indexes through the bulk-index windows.\n\nThe stock bulk index drops the secondary indexes serving the `ON DELETE\nCASCADE` lookups of `nodes(id)` children, then runs `INSERT OR REPLACE INTO\nnodes` under `foreign_keys=ON`; every duplicate node id becomes a full scan.\nThe keep-set is DERIVED from the target's own schema.sql (see\nfk_cascade_probe.py for the RED/GREEN oracle). Logic unchanged from the\noriginal single-patch fk_index_patch.py (moved here verbatim in behaviour).",
+      "visibility": null,
+      "isExported": false,
+      "isAsync": false,
+      "isStatic": false,
+      "isAbstract": false,
+      "updatedAt": 1796424220762
+    },
+    "score": 9.175698950940873
+  },
+  {
+    "node": {
+      "id": "file:scripts/codegraph/runner_patches/mcpro1.py",
+      "kind": "file",
+      "name": "mcpro1.py",
+      "qualifiedName": "scripts/codegraph/runner_patches/mcpro1.py",
+      "filePath": "scripts/codegraph/runner_patches/mcpro1.py",
+      "language": "python",
+      "startLine": 1,
+      "endLine": 291,
+      "startColumn": 0,
+      "endColumn": 0,
+      "docstring": "mcpro1 — READ-ONLY CodeGraph runner for MCP serving. Never used for init/index/sync.\n\nWhy (measured, measured on stock v1.6.0): `codegraph serve --mcp` is NOT\nread-only. (1) mcp/engine.js runs `catchUpSync()` = `cg.sync()` unconditionally at\nstartup (a write path; only the file WATCHER has an env kill switch) and starts a file\nwatcher; (2) every `DatabaseConnection.open()` runs migrations, `healBulkNodeLoad`,\n`healBulkSecondaryIndexes` (DDL: recreates deliberately-dropped bulk indexes) and\n`healOversizedWal`; (3) `FileLock.acquire()` treats a lock whose MTIME is older than 2\nminutes as stale REGARDLESS of the holder PID and unlinks it — so a stock MCP server\nstarted next to a live bulk indexer steals its lock and syncs concurrently; (4) the\ndefault mode spawns a detached daemon per project (daemon.pid/log/sock + up to 16\nworkers that each run the full heal-writing open). No stock env var or flag prevents\n(1)-(3).\n\nThis patch makes the runner INCAPABLE of mutating a project (unconditionally — no env\ngate, so a missing/typoed variable cannot re-enable a writer), anchor by anchor:\n  db/index.js   static open(dbPath)      -> createDatabase(dbPath,{readOnly:true}) (fd O_RDONLY),\n                                            PRAGMA query_only=ON, smaller page cache, NO\n                                            migrations/heals; schema older than this build =>\n                                            throw (never migrate). Stock body kept verbatim\n                                            (unreachable) as helixLegacyOpen.\n  db/index.js   static initialize(dbPath) -> throw (cannot create a database).\n  utils.js      FileLock.acquire()        -> throw   (no write lock, no stale-lock unlink)\n  utils.js      FileLock.release()        -> no-op   (never unlinks a lock file)\n  mcp/engine.js startWatching()           -> no-op + one stderr notice (contains 'read-only')\n  mcp/engine.js catchUpSync()             -> no-op\n  mcp/engine.js MCPEngine option defaults -> readOnly:true, watch:false, queryPool:false on SHAPE C (>= 1.6.4),\n                                            i.e. EVERY engine in this runner is read-only whatever the\n                                            construction site asks for (closes the class: upstream gates the\n                                            writer lock, the query pool, startWatching() and catchUpSync()\n                                            on exactly these options, and 1.6.4 added an `onWorkBegins`\n                                            liveness watchdog to startDirect()'s construction)\n  mcp/index.js  daemonOptOutSet()         -> always true (direct mode; no daemon, no daemon files). On\n                                            SHAPE C (>= 1.6.4) the declaration MOVED to mcp/daemon-paths.js\n                                            and is patched there, where index.js and hook-client.js call it\n  bin/codegraph.js  CLI allowlist         -> only `serve --mcp`, `status`, --version/--help/no-args run;\n                                            init/index/sync/uninit/unlock/upgrade/... exit 78 before any\n                                            open/lock/delete (MEASURED without this guard: the CLI index subcommand\n                                            on this runner DELETED the database — removeDatabaseFiles runs\n                                            before initialize() throws).\nLayering: the CLI allowlist is the first line for command misuse, RO open/no-op sync/no-daemon\nare the operational lines for the MCP server itself; the initialize/FileLock throws are\nsecond-line guards for any path that bypasses the CLI (unit-tested at node level, test R12).\nBecause open() is the single choke point for every project the tools touch (including a\n`projectPath` argument that points at another indexed project), every DB the server can\nreach is opened read-only.\n\nExclusive: the runner key is \"<ver>-mcpro1\" and the patch is refused when combined with\nany writer patch (runner_patches.load). Not part of the default patch set (OPT_IN):\nbuild it explicitly with `fk_index_patch.py --patches mcpro1`.\n\nFail-closed: every anchor must occur exactly once (PatchPlan.replace_once) and the\npackage must not already carry the marker.",
+      "visibility": null,
+      "isExported": false,
+      "isAsync": false,
+      "isStatic": false,
+      "isAbstract": false,
+      "updatedAt": 1796424220764
+    },
+    "score": 5.997589468814528
+  }
+]

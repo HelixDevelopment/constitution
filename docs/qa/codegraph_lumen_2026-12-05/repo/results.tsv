@@ -1,0 +1,22 @@
+id	kind	class	route	verdict	calls	bytes	est_tokens	note
+M1	semantic	py	grep	HIT	2	1437027	359257	top=AGENTS.html(+read=capped)
+M1	semantic	py	codegraph	MISS	1	7811	1953	top=docs/qa/con227_234_2026_11_11/round13/tools/make_mut_table_md.py
+M1	semantic	py	lumen	BLOCKED	1	0	0	timeout after 8s (query embedding + freshness pass); partial=0B discarded
+M2	semantic	sh	grep	HIT	2	78068	19517	top=Constitution.html(+read=capped)
+M2	semantic	sh	codegraph	EMPTY	1	3	1	index returned no symbol
+M2	semantic	sh	lumen	BLOCKED	1	0	0	timeout after 8s (query embedding + freshness pass); partial=0B discarded
+M3	semantic	py	grep	HIT	2	109074	27268	top=AGENTS.html(+read=capped)
+M3	semantic	py	codegraph	HIT	1	1200	300	top=scripts/codegraph/index_watch.py
+M3	semantic	py	lumen	BLOCKED	1	0	0	timeout after 8s (query embedding + freshness pass); partial=0B discarded
+S1	structural	py	grep	HIT	2	113071	28268	top=AGENTS.html(+read=capped)
+S1	structural	py	codegraph	HIT	1	1261	315	top=scripts/codegraph/codegraph_scope_guard.py
+S1	structural	py	lumen	BLOCKED	1	0	0	timeout after 8s (query embedding + freshness pass); partial=0B discarded
+S2	structural	py	grep	HIT	2	155012	38753	top=AGENTS.html(+read=capped)
+S2	structural	py	codegraph	HIT	1	8950	2238	top=scripts/codegraph/fk_index_patch.py
+S2	structural	py	lumen	BLOCKED	1	0	0	timeout after 8s (query embedding + freshness pass); partial=0B discarded
+S3	structural	sh	grep	HIT	2	241430	60358	top=AGENTS.html(+read=capped)
+S3	structural	sh	codegraph	MISS	1	5983	1496	top=scripts/codegraph/codegraph_safe_helper.py
+S3	structural	sh	lumen	BLOCKED	1	0	0	timeout after 8s (query embedding + freshness pass); partial=0B discarded
+S4	structural	py	grep	HIT	2	164308	41077	top=AGENTS.html(+read=capped)
+S4	structural	py	codegraph	HIT	1	3337	834	top=scripts/lumen/gen_lumenignore.py
+S4	structural	py	lumen	BLOCKED	1	0	0	timeout after 8s (query embedding + freshness pass); partial=0B discarded

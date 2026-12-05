@@ -53,7 +53,7 @@ codegraph_mcp.sh -h | --help
 
 | Argument | Meaning | Source |
 |---|---|---|
-| `--project DIR` | Project root that holds `.codegraph/codegraph.db`. Default: `$CODEGRAPH_MCP_PROJECT`, then `$PWD`. A bare `--project` with no value exits 2 | lines 37, 40, 48 |
+| `--project DIR` | Project root that holds `.codegraph/codegraph.db`. When omitted the wrapper resolves it CLIENT-AGNOSTICALLY (2026-12-05): first of `$CODEGRAPH_MCP_PROJECT`, `$CLAUDE_PROJECT_DIR`, the **superproject root**, the wrapper's own git toplevel, its two-levels-up parent, `$PWD` that OWNS a `.codegraph/codegraph.db` wins; when none does, the refusal lists every candidate tried. A bare `--project` with no value exits 2 | lines 37-70 |
 | `--project=DIR` | Same, single-word form. Accepted by the code, but not listed in the header's usage line | line 41 |
 | `--dry-run` | Do every check, print one JSON verdict line plus the `ENV`/`EXEC` plan, and do NOT start the server | lines 42, 132-137 |
 | `serve`, `--mcp` | Accepted and ignored, so an MCP client can declare `command=codegraph_mcp.sh args=[serve,--mcp]` | line 43 |
@@ -184,6 +184,20 @@ the code but the header names only "no index".
 What the `mcpro1` runner itself enforces (read-only open, no migrations or heals, no lock stealing, no daemon,
 CLI allowlist of `serve --mcp` and `status`) is described in `runner_patches/mcpro1.py:15-38`; this wrapper only
 guarantees that this runner, and no other, is what starts.
+
+
+## Change log (this script)
+
+* **2026-12-05 — client-agnostic project resolution.** Before this change the wrapper defaulted to `$PWD`, so
+  an MCP client that launched it from any other directory opened NO index (exit 3) and the whole CodeGraph
+  tier silently disappeared. The resolution chain above was added, and the no-candidate refusal now names
+  every path it tried. Tests: `scripts/codegraph/tests/test_mcp_project_resolution.sh` (6/6, including a real
+  git-submodule fixture proving a submodule serves its superproject root).
+* **2026-12-05 — `CODEGRAPH_NO_WATCHDOG=1` is pinned.** The vendor's own self-kill watchdog
+  ("Main thread unresponsive for ~60s — killing the wedged process so a fresh one can start") SIGKILLs an
+  IDLE server whenever the HOST is loaded. Measured on a load-29 host: opencode saw `Connection closed`
+  (exit 137), and when the server did survive only 1 of 8 tools was exposed. After pinning the watchdog off,
+  opencode logs `mcp connected server=codegraph tools=8`.
 
 ## Related
 

@@ -1,0 +1,5 @@
+calls	1
+bytes	1200
+secs	0.419
+verdict	HIT
+note	top=scripts/codegraph/index_watch.py

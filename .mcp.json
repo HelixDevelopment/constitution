@@ -1,7 +1,7 @@
 {
   "mcpServers": {
     "codegraph": {
-      "description": "CodeGraph index, READ-ONLY (§11.4.80(4), §11.4.175). The command is the sanctioned wrapper scripts/codegraph/codegraph_mcp.sh, never a stock `codegraph serve --mcp`: stock serve WRITES the index from a file watcher and daemonizes past its parent, which is the measured configuration that collided with an in-flight bulk `sync` ('database is locked', ~85 min of indexing lost, 2026-09-25). The wrapper always execs `<receipt-verified mcpro1 runner> serve --mcp --no-watch`, refuses to start while a LIVE writer holds the database, and pins the environment (no daemon/watcher/update-check/telemetry/prompt-hook). It never creates an index: with no .codegraph/codegraph.db it exits 3 and says so.",
+      "description": "CodeGraph structural code intelligence (symbols, callers, callees, impact, files) for THIS project, READ-ONLY (\u00a711.4.80(4), \u00a711.4.175). TIER 1: any structural question (where is X defined, who calls Y, what does changing Z affect) MUST be answered here before any grep or file read. The command is the sanctioned wrapper scripts/codegraph/codegraph_mcp.sh, never a stock `codegraph serve --mcp`: stock serve WRITES the index from a file watcher and daemonizes past its parent, which is the measured configuration that collided with an in-flight bulk `sync` ('database is locked', ~85 min of indexing lost, 2026-09-25). The wrapper always execs `<receipt-verified mcpro1 runner> serve --mcp --no-watch`, refuses to start while a LIVE writer holds the database, and pins the environment (no daemon/watcher/update-check/telemetry/prompt-hook). It never creates an index: with no .codegraph/codegraph.db it exits 3 and says so.",
       "type": "stdio",
       "command": "bash",
       "args": [
@@ -9,6 +9,16 @@
         "serve",
         "--mcp",
         "--no-watch"
+      ],
+      "env": {},
+      "alwaysLoad": false
+    },
+    "lumen": {
+      "description": "Lumen semantic code search (natural-language intent, concepts, behaviour) for THIS project. TIER 2: any semantic or intent question (how does X work, where is the logic that does Y) MUST be answered here before any grep or file read. Read-only: the server queries the index and never writes it; indexing is a separate, explicit operation through scripts/codegraph/codegraph_safe.sh's sibling scope rules.",
+      "type": "stdio",
+      "command": "bash",
+      "args": [
+        "${CLAUDE_PROJECT_DIR:-.}/scripts/lumen/lumen_mcp.sh"
       ],
       "env": {},
       "alwaysLoad": false

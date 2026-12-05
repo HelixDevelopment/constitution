@@ -1,0 +1,65 @@
+[
+  {
+    "id": "S1",
+    "kind": "structural",
+    "class": "py",
+    "q": "where is the guard that proves a codegraph index scope is correct",
+    "grep": "codegraph_scope_guard",
+    "cg": "codegraph_scope_guard",
+    "gold": ["scripts/codegraph/codegraph_scope_guard.py"]
+  },
+  {
+    "id": "S2",
+    "kind": "structural",
+    "class": "py",
+    "q": "which tool patches the codegraph runner for the installed version",
+    "grep": "fk_index_patch",
+    "cg": "fk_index_patch",
+    "gold": ["scripts/codegraph/fk_index_patch.py"]
+  },
+  {
+    "id": "S3",
+    "kind": "structural",
+    "class": "sh",
+    "q": "where is the single writer entry that guards codegraph index and sync runs",
+    "grep": "codegraph_safe",
+    "cg": "codegraph_safe",
+    "gold": ["scripts/codegraph/codegraph_safe.sh"]
+  },
+  {
+    "id": "S4",
+    "kind": "structural",
+    "class": "py",
+    "q": "where does the semantic scope generator live",
+    "grep": "gen_lumenignore",
+    "cg": "gen_lumenignore",
+    "gold": ["scripts/lumen/gen_lumenignore.py"]
+  },
+  {
+    "id": "M1",
+    "kind": "semantic",
+    "class": "py",
+    "q": "how is an index proven complete before it is called ready",
+    "grep": "index_state|pending",
+    "cg": "pending",
+    "gold": ["scripts/codegraph/codegraph_scope_guard.py", "scripts/codegraph/codegraph_mcp_health.py"]
+  },
+  {
+    "id": "M2",
+    "kind": "semantic",
+    "class": "sh",
+    "q": "how do we stop a write when the disk is nearly full",
+    "grep": "disk_tripwire",
+    "cg": "disk_tripwire",
+    "gold": ["scripts/codegraph/disk_tripwire.sh"]
+  },
+  {
+    "id": "M3",
+    "kind": "semantic",
+    "class": "py",
+    "q": "how is a long indexing run watched so a stall is detected",
+    "grep": "index_watch",
+    "cg": "index_watch",
+    "gold": ["scripts/codegraph/index_watch.py"]
+  }
+]
