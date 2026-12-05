@@ -306,7 +306,8 @@ ID_RANGE_GROUPS = [
                                       (290, 290),  # 290 added 2026-10-27 — §11.4.290 optimistic done + parallel background verification
                                       (294, 294),  # 294 added 2026-11-03 — §11.4.294 reproduction + investigation states as item fields; sibling of 34/93/148/290
                                       (296, 296),
-                                      (302, 302)]),  # 302 added 2026-12-01 — §11.4.302 every spotted issue is fixed, never left behind; changes reach main through PRs; sibling of 197/202/214/261. 296 note: 296 added 2026-11-05 — §11.4.296 GitHub Issues as a source of workable items; sibling of 93/148/202/294
+                                      (302, 302),
+                                      (303, 303)]),  # 302 added 2026-12-01 — §11.4.302 every spotted issue is fixed. 303 added 2026-11-30 — §11.4.303 sensitive data only in a private nested submodule, never left behind; changes reach main through PRs; sibling of 197/202/214/261. 296 note: 296 added 2026-11-05 — §11.4.296 GitHub Issues as a source of workable items; sibling of 93/148/202/294
     ("documentation-and-export", [(12, 12), (18, 19),  # 19 added, was (18,18) # WIDENED
                                    (22, 23), (44, 45),  # 45 added, was (44,44) # WIDENED
                                    (53, 53), (56, 57), (59, 61),  # 61 added, was (59,60) # WIDENED

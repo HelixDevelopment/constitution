@@ -28,6 +28,8 @@
 **R21 (2026-11-07, §11.4.297):** `OWED-GATE-182` (`CM-PR-LANDING-READBACK`), `OWED-GATE-183` (`CM-PR-EVIDENCE-RESOLVES-FROM-TIP`) and `OWED-GATE-184` (`CM-SUBMODULE-PIN-MIRROR-PARITY`) registered in `gate_ledger_deferrals.tsv` in the same change that named them in §11.4.297; section after the §11.4.296 section.
 
 **R22 (2026-11-07, §11.4.298):** `OWED-GATE-185` (`CM-RELEASE-GATE-PER-PRODUCT`) registered in `gate_ledger_deferrals.tsv` in the same change that named it in §11.4.298; section after the §11.4.297 section.
+**R26 (2026-11-30, §11.4.303):** `OWED-GATE-197` (`CM-SENSITIVE-DATA-IN-PRIVATE-SUBMODULE`), `OWED-GATE-197` (`CM-PRIVATE-SUBMODULE-VISIBILITY-READBACK`), `OWED-GATE-197` (`CM-SECRETS-ABSENT-FAILS-CLOSED`) and `OWED-GATE-197` (`CM-SENSITIVE-INVENTORY-BY-NAME-ONLY`) registered in `gate_ledger_deferrals.tsv` in the same change that named them in §11.4.303.
+
 **R24 (2026-11-24, §11.4.299):** `OWED-GATE-187` (`CM-UPSTREAM-PARITY-AFTER-MERGE`) registered in `gate_ledger_deferrals.tsv` in the same change that named it in §11.4.299.
 **R25 (2026-12-01, §11.4.301):** `OWED-GATE-189` (`CM-EVERY-SPOTTED-ISSUE-FIXED`) registered in `gate_ledger_deferrals.tsv` in the same change that named it in §11.4.301; section after the `OWED-GATE-188` entry.
 
@@ -1139,6 +1141,28 @@ The item-level gate named in §11.4.298 is registered as a deferral in the same 
   - **Must assert:** (per §11.4.302(B)/(C)/(E)) every hand-back, review, audit and session report ends with a findings list whose every entry names an existing workable-item id; no item spotted under §11.4.302 is closed in a state outside the closed list of §11.4.302(C); `scripts/sync/verify_unmerged_have_prs.sh` exits 0 for the root and every own-org submodule of the fleet at the release seam
   - **Blocked on:** the report formats, the tracker, the fleet list and the open pull-request source are consuming-project DATA; the constitution ships the read-only instrument `scripts/sync/verify_unmerged_have_prs.sh` and its paired test, not the project's report parser or tracker hook
   - **Paired §1.1 mutation:** a findings entry without an item id, an item closed as `tracked` or `out of scope`, and a remote branch outside `main` with no open pull request and no exemption each MUST make the gate FAIL (the instrument's own cases: `scripts/gates/cm_unmerged_have_prs_mutation_test.sh`, U1 to U21)
+
+### §11.4.303 sensitive data in a private nested submodule (registered 2026-11-30)
+
+- **OWED-GATE-197** — `CM-SENSITIVE-DATA-IN-PRIVATE-SUBMODULE`
+  - **Must assert:** (per §11.4.303(A)/(E)/(G)) no item of a declared sensitive-data class in the tracked tree of any public repository or in history about to be pushed to a non-private upstream; the scan is control-needled (§11.4.273); local-only commits cleaned per §11.4.303(H)(2) before a push; the public repository holds the gitlink, `.gitmodules` entry, `helix-deps.yaml` entry and declaration, never the data; reports carry names, never values
+  - **Blocked on:** the sensitive-data classes, the declaration and the scanner are consuming-project DATA
+  - **Paired §1.1 mutation:** a synthetic secret placed in the public tree; the gate MUST FAIL
+
+- **OWED-GATE-197** — `CM-PRIVATE-SUBMODULE-VISIBILITY-READBACK`
+  - **Must assert:** (per §11.4.303(B)/(F)) every declared upstream of the private submodule read back `PRIVATE` from its platform before the first add and before and after every push, recorded with platform, repository, answer and time; `NOT-PRIVATE` and `UNKNOWN` before a push refuse; a non-`PRIVATE` reading after a push opens a §11.4.303(H) incident; local and offline steps report the last reading and never refuse on it
+  - **Blocked on:** the platform queries and credentials are consuming-project DATA; per-platform support for a read-only visibility query is UNCONFIRMED
+  - **Paired §1.1 mutation:** one upstream answering public, or not answering, before or after a push; the gate MUST FAIL; golden-FALSE: an offline local build with no fresh reading
+
+- **OWED-GATE-197** — `CM-SECRETS-ABSENT-FAILS-CLOSED`
+  - **Must assert:** (per §11.4.303(C)/(D)) every declared step that needs sensitive data refuses non-zero with a named reason when the private submodule is absent or a key cannot be decrypted, and never succeeds on a fallback (plaintext copy, public-tree value, default, debug key, stub); decrypted material only in memory or a 0600 tmpfs file removed after the step; a clone without access recognised as absent by access, so §11.4.233(G), §11.4.299(F)/(H) and §11.4.31 name the declared private submodule instead of failing the whole clone; SKIP recorded outside any enforcing closed-set helper with marker `no-closed-set-code` and cause `credentials_absent` (not a §11.4.69 code), never a PASS, or a non-zero exit where the runner cannot record it
+  - **Blocked on:** the steps are consuming-project DATA; the absent-by-access state needs changes to the §11.4.233(G), §11.4.299(F)/(H) and §11.4.31 instruments
+  - **Paired §1.1 mutation:** the private submodule removed before a signing step that then succeeds on a fallback key, or decrypted key material left on persistent disk; the gate MUST FAIL; golden-FALSE: a clone without access that refuses only the declared sensitive steps and names them
+
+- **OWED-GATE-197** — `CM-SENSITIVE-INVENTORY-BY-NAME-ONLY`
+  - **Must assert:** (per §11.4.303(E)/(G)) the inventory and every report, gate output and evidence file carry names, classes, paths and commit ranges only, never a value, and each inventoried item has a tracked migration item
+  - **Blocked on:** the inventory location and format are consuming-project DATA
+  - **Paired §1.1 mutation:** a value written into the inventory; the gate MUST FAIL
 
 ### Follow-up: duplicate deferral IDs accepted by the ledger ratchet (recorded 2026-10-28, not a gate)
 

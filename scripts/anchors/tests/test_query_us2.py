@@ -130,8 +130,10 @@ def test_filter_by_classification_matches_plain_yaml_list_comprehension():
         # noticed. Re-measured against helixconstitution-v73.8 by regenerating both indexes and diffing the
         # classification sets: the ONLY difference is {'12.9'}, so no 'unstated' anchor leaked into universal.
         # Re-measured 2026-12-01 (§11.4.302 every spotted issue is fixed added, "Classification: universal (§11.4.17)"): universal 199 -> 200 = +1 (main had already reached 199 via §12.9).
-        assert len(universal) == 200, (
-            f"expected exactly 200 anchors whose source TEXT genuinely states "
+        # Re-measured 2026-11-30 (§11.4.303 sensitive data only in a private nested submodule added,
+        # "Classification: universal (§11.4.17)"): universal 200 -> 201 = +1.
+        assert len(universal) == 201, (
+            f"expected exactly 201 anchors whose source TEXT genuinely states "
             f"'universal' (independently re-measured), got {len(universal)} — "
             f"if this grew, check whether 'unstated' anchors are leaking back in"
         )
