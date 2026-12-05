@@ -38,6 +38,8 @@ clean zero).
 | [release/](release/README.md) | The release cut procedure and the three release scripts it drives. |
 | [research/](research/README.md) | Research and design notes: findings, source corpora, benchmarks and investigation write-ups. |
 | [scripts/](scripts/README.md) | The §11.4.18 companion guide of every `scripts/**` tool. |
+| [security/](security/SLSA_LEVEL.md) | Supply-chain and build-integrity records: the §11.4.246 SLSA level of this repository, clause by clause, with the evidence and the target. |
+| [services/](services/CAPABILITY_MATRIX.md) | The §11.4.254 capability matrix: per component its boot invariants, the capabilities it offers and the capabilities it requires from others. |
 | [testing/](testing/README.md) | Test-type coverage and testing methodology notes. |
 
 The remaining areas under `docs/` carry no directory index because the root README, or a document it
@@ -54,6 +56,8 @@ reaches, already links their contents directly: `docs/amendment-log/`, `docs/cod
 | [Fixed.md](Fixed.md) | Closed workable items. |
 | [Fixed_Summary.md](Fixed_Summary.md) | The short-form summary of the closed workable items. |
 | [CONTINUATION.md](CONTINUATION.md) | The resume point for a fresh session (§12.10). |
+| [PRODUCTION_READINESS.md](PRODUCTION_READINESS.md) | The §11.4.260 component × invariant × evidence tracker — the source of truth for the readiness badge, not a prose summary. |
+| [requests/history.md](requests/history.md) | The §11.4.208 operator-request ledger: one row per operator request, newest first, with the reconstruction boundary stated. |
 
 ## Governance and process notes
 

@@ -7574,3 +7574,201 @@ Constitution 11.4.3 and 11.4.289(E): a suite whose proof legs did not run is not
 **Affected scope / file-scope manifest:**
 the r2/r3/r4 regression suites, test_review_record_subclause_cases.sh, test_review_record_backfill_evidence_r2_regression.sh, the mutation runner, the sub-clause sweep
 
+## CON-641 — SLSA Build Level 2 is not met: no hosted build platform, no signed provenance, no SBOM
+
+**Status:** Queued
+**Type:** Task
+**Severity:** High
+**Created-By:** Conductor
+
+**Reported-Via:** §11.4.202 reporting directive `issue` on 2026-12-05T08:22:41Z
+**Reported-By:** Conductor
+
+**What (the report, verbatim):**
+Measured 2026-12-05 on 2cf6ae35 in a fresh worktree. §11.4.246 requires every consumer to record its current SLSA level with cited evidence and to meet SLSA Build Level 2 as the fleet-wide minimum. This repository has NO build platform at all: no .github/workflows, no .gitlab-ci.yml, no .gitlab/, no .circleci, no Jenkinsfile, no .woodpecker, no azure-pipelines (verified by listing each path: none exist). Every gate in scripts/gates/ and the full suite in scripts/run_full_suite.sh execute on a developer workstation through scripts/release/release_all.sh; there is no hosted, tamper-resistant builder and no non-falsifiable provenance signing a produced artifact. No SBOM, no attestation, no cosign/sigstore invocation exists (grep over the tree finds only tests/extensions/test_provenance.sh and tests/pi-constitution/test_provenance.sh, which test unrelated provenance markers). Degenerate-artifact note: this repository ships no compiled user-distributable binary — its 'artifact' is the tagged commit plus the rendered documentation twins — so L2's provenance-of-artifact clause has no binary subject here, and that is recorded honestly in docs/security/SLSA_LEVEL.md rather than used as an excuse. Remediation to L2: (1) adopt a hosted build service whose provenance a consumer can verify, (2) have it generate signed provenance (SLSA v1 predicate) over the release artifact set, (3) publish the provenance on every release, (4) add a gate that refuses a release whose provenance is absent, and (5) record the level in docs/security/SLSA_LEVEL.md with the evidence path. Acceptance: a verifier can, from the release page alone, check provenance of the shipped artifact set without trusting the authoring host.
+
+**Affected scope / file-scope manifest:**
+docs/security/SLSA_LEVEL.md; scripts/release/release_all.sh; new hosted pipeline; a provenance gate in scripts/gates/
+
+**Reproduction / context:**
+UNKNOWN: not stated in the report — a reproduction MUST be established before any fix (§11.4.102 / §11.4.146 / §11.4.199 / §11.4.292)
+
+**Acceptance criteria:**
+The reported behaviour is resolved AND proven by captured physical evidence on a clean deployment (§11.4.5 / §11.4.69 / §11.4.108), with a permanent regression guard (§11.4.135).
+
+## CON-642 — No 11.4.40 retest evidence exists for the current tree while v73.4-v73.6 shipped PROVISIONAL on a non-green retest
+
+**Status:** Queued
+**Type:** Bug
+**Severity:** Medium
+
+Measured 2026-12-05 on 2cf6ae35. docs/qa/release-evidence/ does not exist, so neither retest-latest.json nor manual-qa-latest.confirmed exists. scripts/release/release_all.sh refuses a --production label without both (RETEST_EVIDENCE and QA_EVIDENCE at release_all.sh:333-334). Meanwhile CHANGELOG.md records four consecutive PROVISIONAL pre-releases: v73.6 (2026-12-04, PROVISIONAL), v73.5 (2026-12-04, 'PROVISIONAL pre-release (retest not green; see Release status)'), v73.4 (2026-11-18, PROVISIONAL), v73.3 (2026-11-03, PROVISIONAL). The v73.4 waiver record docs/operator_decisions/2026-11-18_waiver_v73.4.md states the recorded retest run's own RESULT line as 'FAIL (40 unexplained FAIL/TIMEOUT/ERROR/NONDETERMINISTIC; SKIP=40 exit-code-only-PASS=15 KNOWN=2 ...; 68 excluded ...)' on base ebd8818cd19e, default tier, partial topology, with the log held OUTSIDE the repository (scratch full_topo_20261117100901/run.log, sha256 24d87246439059a3f0c2798be8a9ffa2e9ab0ebd424dba62ab0482044789c3bf). That waiver expires 2026-12-18 end of day UTC, thirteen days after this measurement, and its own tracked owed-work item is CON-381. The consequence is concrete: the tree that a consumer pulls today was never retested end-to-end, no evidence file proves any retest, and the release engine would refuse to label it production. Remediation: run scripts/run_full_suite.sh on this exact tree at the default tier, record the verdict through --record-retest-evidence so retest-latest.json names this commit, drive the 40 unexplained failures to zero or to tracked items, and record the manual-QA confirmation through the documented path. Acceptance: release_all.sh --production stops refusing for a named commit, and the recorded JSON names that commit and that verdict.
+
+**Affected scope / file-scope manifest:**
+docs/qa/release-evidence/; scripts/release/release_all.sh; scripts/run_full_suite.sh; docs/operator_decisions/2026-11-18_waiver_v73.4.md; CON-381
+
+## CON-643 — scheduled-work MCP registration points at a binary no launcher builds, so the server cannot start on a fresh clone
+
+**Status:** Queued
+**Type:** Bug
+**Severity:** Medium
+
+Measured 2026-12-05 on 2cf6ae35. mcp/scheduled-work-mcp.json registers command scripts/scheduled-work-engine/bin/scheduled-work with args [mcp-stdio]. That path does not exist on a fresh checkout: scripts/scheduled-work-engine/bin/ is absent (ls: cannot access), the path is gitignored by scripts/scheduled-work-engine/.gitignore:3 (/bin/), and git ls-files scripts/scheduled-work-engine/bin returns nothing. The build instruction exists only in prose inside skills/scheduled-work-queue/SKILL.md:61-63 ('Build it once: bash plugins/scheduled-work/build.sh, or go build -o bin/scheduled-work ./cmd/scheduled-work') — a boot-time invariant declared in a skill document instead of at the seam, which is exactly the undeclared-capability defect §11.4.254 exists to expose. Every other MCP registration in this repository either ships a launcher or a tracked script: label-sync uses scripts/label-sync/mcp/label-mcp.sh, which BUILDS the binary when it is missing or stale from any *.go/go.mod newer than it, runs the build under flock and GOPROXY=off, and exits 2 ('cannot determine', never a pass) when no Go toolchain exists; codegraph uses scripts/codegraph/codegraph_mcp.sh and lumen uses scripts/lumen/lumen_mcp.sh, both tracked. Fix: give the scheduled-work engine the same build-on-demand launcher pattern (a tracked scripts/scheduled-work-engine/mcp-launch.sh that builds when missing or stale and refuses with exit 2 when it cannot), point mcp/scheduled-work-mcp.json at it, and add a gate that asserts every registered MCP command in mcp/*.json is a tracked or buildable path. Evidence for the pattern to copy: scripts/label-sync/mcp/label-mcp.sh header, lines 1-40.
+
+**Affected scope / file-scope manifest:**
+mcp/scheduled-work-mcp.json; scripts/scheduled-work-engine/; new scripts/scheduled-work-engine mcp launcher; new gate over mcp/*.json
+
+## CON-644 — A fresh checkout has 0 of 27 submodules initialised and no gate reports which capabilities that removes
+
+**Status:** Queued
+**Type:** Task
+**Severity:** High
+**Created-By:** Conductor
+
+**Reported-Via:** §11.4.202 reporting directive `issue` on 2026-12-05T08:22:58Z
+**Reported-By:** Conductor
+
+**What (the report, verbatim):**
+Measured 2026-12-05 on 2cf6ae35 with git submodule status: all 27 declared submodules are uninitialised (every row carries the '-' prefix), e.g. submodules/llmctl, submodules/containers, submodules/claude_toolkit, submodules/continuum, submodules/docs_chain, submodules/design-toolkit, submodules/anti_bluff, submodules/helix_perf_cache. The declared/linked count of 27/27 is what the Submodules badge checks (scripts/badges/compute_badges.sh --facts prints SUBMODULES_DECLARED=27 SUBMODULES_LINKED=27), which is a .gitmodules-vs-gitlink consistency check and NOT an initialisation check; the badge therefore reads green while none of the capability behind those 27 repositories is present. Concrete downstream effects measured on this tree: scripts/jev/* requires llmctl and claude-providers for the decision layer (§11.4.277-§11.4.291), so the decision layer is unavailable; the CHANGELOG entry for 2026-12-05 records that claude_toolkit's jev-gate.sh 'is not checked out in this worktree' so its live failover evidence could not be re-run; scripts/codegraph requires the codegraph CLI, submodules/containers is required by the PenPot/design stack (§11.4.220). Nothing in scripts/gates asserts 'capability X is registered but its submodule is absent, therefore record the capability as unavailable' — the absence is silent until something fails. Fix: a gate that, per declared capability (see docs/services/CAPABILITY_MATRIX.md), resolves the required submodule and reports PRESENT/ABSENT with the capability's status, so an uninitialised tree yields an explicit 'capabilities unavailable' list rather than a green badge. Acceptance: on this exact worktree the gate names llmctl, containers, claude_toolkit and every other required-but-absent repository and the affected capabilities, and exits non-zero in a mode where those capabilities are claimed.
+
+**Affected scope / file-scope manifest:**
+new gate over .gitmodules vs git submodule status vs required-capability map; docs/services/CAPABILITY_MATRIX.md; scripts/badges/compute_badges.sh (Submodules badge semantics)
+
+**Reproduction / context:**
+UNKNOWN: not stated in the report — a reproduction MUST be established before any fix (§11.4.102 / §11.4.146 / §11.4.199 / §11.4.292)
+
+**Acceptance criteria:**
+The reported behaviour is resolved AND proven by captured physical evidence on a clean deployment (§11.4.5 / §11.4.69 / §11.4.108), with a permanent regression guard (§11.4.135).
+
+## CON-645 — The 11.4.210 operator-request auto-capture hook is not wired: no .claude/settings.json and no UserPromptSubmit writer for docs/requests/history.md
+
+**Status:** Queued
+**Type:** Task
+**Severity:** High
+**Created-By:** Conductor
+
+**Reported-Via:** §11.4.202 reporting directive `issue` on 2026-12-05T08:22:59Z
+**Reported-By:** Conductor
+
+**What (the report, verbatim):**
+Measured 2026-12-05 on 2cf6ae35. §11.4.208 requires a project-local append-only operator-request ledger and §11.4.210 promotes its capture hook from a follow-up to MANDATORY: every operator prompt is captured mechanically at intake by a wired, verified UserPromptSubmit hook, never by a manual step. This repository has no .claude/ directory at all (ls -a .claude: no such output), so no project settings.json exists to register any hook; grep for UserPromptSubmit across scripts/ finds only unrelated uses (scripts/hooks/action_prefix_expand.sh, scripts/credscan/credscan_hook.py, scripts/gates/cm_label_sync_hooks.sh and its mutation test), none of which appends an operator prompt to a ledger. docs/requests/history.md did not exist before this commit (created 2026-12-05 by CON-670 as a reconstruction), so for the whole history of this repository the operator's prompts were captured only indirectly, in changelog prose, operator-decision records and commit messages. Evidence that the gap was anticipated: scripts/hooks/credential_scan_lib.sh already carries a false-positive carve-out comment naming 'docs/requests/history.md — a §11.4.208 append-only operator-request-history ledger' at line 466-470, i.e. the scanner expected the file while nothing wrote it. Fix: ship a tracked capture script (append one newest-first row with verbatim prompt, ISO timestamp WITH explicit timezone, track, alias, model and effort, honest '?' or UNKNOWN for anything unresolved), register it as a UserPromptSubmit hook in .claude/settings.json, and add a gate that proves the hook is present in the live hook path and that the ledger's newest row is newer than the session start (§11.4.75 wiring checks). Acceptance: a fresh session's first prompt appears in docs/requests/history.md without any agent action.
+
+**Affected scope / file-scope manifest:**
+docs/requests/history.md; new capture script; .claude/settings.json; new gate over hook wiring
+
+**Reproduction / context:**
+UNKNOWN: not stated in the report — a reproduction MUST be established before any fix (§11.4.102 / §11.4.146 / §11.4.199 / §11.4.292)
+
+**Acceptance criteria:**
+The reported behaviour is resolved AND proven by captured physical evidence on a clean deployment (§11.4.5 / §11.4.69 / §11.4.108), with a permanent regression guard (§11.4.135).
+
+## CON-646 — 11.4.260(B)(2) observability mechanisms are absent: no correlation id across async boundaries and no crash-free release gate
+
+**Status:** Queued
+**Type:** Task
+**Severity:** Medium
+**Created-By:** Conductor
+
+**Reported-Via:** §11.4.202 reporting directive `issue` on 2026-12-05T08:23:13Z
+**Reported-By:** Conductor
+
+**What (the report, verbatim):**
+Measured 2026-12-05 on 2cf6ae35. The EXPLANATORY extension to §11.4.260 names three mechanical requirements: structured queryable logs, metrics and traces sharing ONE correlation id that survives async boundaries, and a crash-free-sessions/users signal used as a RELEASE gate (a new crash signature after a deploy is a release blocker even at low volume). This repository ships three long-running services (scripts/scheduled-work-engine serve on SWQ_ADDR default 127.0.0.1:8787 with REST + MCP-over-HTTP/3, the codegraph MCP server via read-only --no-watch wrapper, the lumen MCP server) and the jev decision layer's gate hooks, but grep finds no correlation-id generation or propagation in any of them, no metrics/traces emission (no OpenTelemetry, no Prometheus endpoint), and no crash-signature tracking at all, so there is no way to pivot metric -> trace -> log and no new-crash-signature release condition. What exists is narrower: per-component health endpoints (/healthz on the scheduled-work engine), scripts/gates/cm_healthcheck_covers_served_ports.sh asserting served ports have health checks, and the §11.4.232 long-op registry discipline declared in the corpus but with no long-op registry implementation found under scripts/lib/. Honest boundary: for a governance repository whose primary product is documents and gates, 'crash-free users' has no user population and must be recorded N/A with that reason rather than green; the requirement binds the three services. Fix: one correlation id minted at each service's ingest and carried through MCP/REST/ACP calls into every log line, a minimal metrics surface (request count, error count, latency) and a documented crash-signature check as a precondition of a release entry. Acceptance: a captured request shows the same correlation id in the service log and in its MCP/ACP call log, and a release entry cites a crash-signature check for the deployed commit.
+
+**Affected scope / file-scope manifest:**
+scripts/scheduled-work-engine; scripts/codegraph; scripts/lumen; jev gate hooks; docs/PRODUCTION_READINESS.md
+
+**Reproduction / context:**
+UNKNOWN: not stated in the report — a reproduction MUST be established before any fix (§11.4.102 / §11.4.146 / §11.4.199 / §11.4.292)
+
+**Acceptance criteria:**
+The reported behaviour is resolved AND proven by captured physical evidence on a clean deployment (§11.4.5 / §11.4.69 / §11.4.108), with a permanent regression guard (§11.4.135).
+
+## CON-647 — The readiness badge is a composite of the other badges, not the 11.4.260 invariant set, and no machine gate reads the component x invariant ledger
+
+**Status:** Queued
+**Type:** Task
+**Severity:** Medium
+**Created-By:** Conductor
+
+**Reported-Via:** §11.4.202 reporting directive `issue` on 2026-12-05T08:23:14Z
+**Reported-By:** Conductor
+
+**What (the report, verbatim):**
+Measured 2026-12-05 on 2cf6ae35 by running scripts/badges/compute_badges.sh --print: the Readiness badge reads 'readiness-ready-green' while docs/qa/release-evidence/ does not exist and no §11.4.40 retest record and no §11.4.185 manual-QA confirmation exist for this tree. The colour is correct per its own contract — docs/BADGES.md states 'Readiness: composite per §11.4.259(D): green only when every other badge is green' and every OTHER badge (Version, Anchors, Groups, Gates 215/215 paired, Mutation 221, Progressive 312 rules, Submodules 27/27 linked, Twins 7/7 current) is green — so the gauge measures build health, NOT the ten §11.4.260 production-readiness invariants whose source of truth is docs/PRODUCTION_READINESS.md (created by CON-670). Two distinct things share one word and a reader takes the stronger meaning. Fix: (1) a machine gate CM-PRODUCTION-READINESS-TRACKER-PRESENT that parses docs/PRODUCTION_READINESS.md and fails when a cell is green without an evidence pointer satisfying the §11.4.226 evidence-class floor for its defect layer; (2) either derive the Readiness badge from that tracker (green only when every invariant is green for every shipped component) or rename the current badge so it cannot be read as production readiness; (3) the tracker is already registered as the source of truth for the gauge by §11.4.260, so the gate is the missing seam, not a new doctrine. Acceptance: the gate fails on a seeded tracker with a green cell and no evidence pointer, and the README badge's alt text or its derivation no longer implies the invariant set is satisfied.
+
+**Affected scope / file-scope manifest:**
+docs/PRODUCTION_READINESS.md; scripts/badges/compute_badges.sh; docs/BADGES.md; new gate scripts/gates/cm_production_readiness_tracker_present.sh + paired mutation test
+
+**Reproduction / context:**
+UNKNOWN: not stated in the report — a reproduction MUST be established before any fix (§11.4.102 / §11.4.146 / §11.4.199 / §11.4.292)
+
+**Acceptance criteria:**
+The reported behaviour is resolved AND proven by captured physical evidence on a clean deployment (§11.4.5 / §11.4.69 / §11.4.108), with a permanent regression guard (§11.4.135).
+
+## CON-648 — No machine check binds the four mandated status documents to reality: an absent SLSA record, capability matrix, readiness tracker or request ledger was invisible
+
+**Status:** Queued
+**Type:** Task
+**Severity:** High
+**Created-By:** Conductor
+
+**Reported-Via:** §11.4.202 reporting directive `issue` on 2026-12-05T08:23:15Z
+**Reported-By:** Conductor
+
+**What (the report, verbatim):**
+Measured 2026-12-05 on 2cf6ae35. Four artefacts that the corpus mandates as the recorded state of this project did not exist: docs/security/SLSA_LEVEL.md (§11.4.246), docs/services/CAPABILITY_MATRIX.md (§11.4.254 boot invariants + offered/required capabilities), docs/PRODUCTION_READINESS.md (§11.4.260 component x invariant x evidence tracker) and docs/requests/history.md (§11.4.208 operator-request ledger). A grep for each path across the whole tree found only anchor and mirror prose (Constitution.md, CLAUDE.md, AGENTS.md, GEMINI.md, QWEN.md, groups/*, progressive/rules/*) and no file, and no gate asserted presence — the 215 gates and 1870 documents were all green while four mandated records of record were simply missing. That is the §11.4.205 'if nobody implemented the seam, would anything catch it?' test failing in the documentation layer, and it is the same class as the measured 2026-07-22 governance finding that prose does not bind, seams do. CON-670 created the four documents; this item covers the missing seams for them: a presence-and-freshness gate per document (file exists, §11.4.44 revision header present, its evidence pointers resolve, and for the request ledger the newest row is newer than the newest commit elsewhere in the tree), wired into the pre-build sweep and the §11.4.32 constitution-pull verifier. Acceptance: deleting any one of the four files, or removing an evidence pointer inside one, makes the sweep fail; a control needle proves the gate can see an absent file rather than reporting a silent zero.
+
+**Affected scope / file-scope manifest:**
+new gates; scripts/post_update_hook.sh; scripts/verify-all-constitution-rules.sh; the four documents themselves
+
+**Reproduction / context:**
+UNKNOWN: not stated in the report — a reproduction MUST be established before any fix (§11.4.102 / §11.4.146 / §11.4.199 / §11.4.292)
+
+**Acceptance criteria:**
+The reported behaviour is resolved AND proven by captured physical evidence on a clean deployment (§11.4.5 / §11.4.69 / §11.4.108), with a permanent regression guard (§11.4.135).
+
+## CON-649 — Build toolchain versions are unpinned, so rendered artifacts are not reproducible across hosts
+
+**Status:** Queued
+**Type:** Task
+**Severity:** Medium
+**Created-By:** Conductor
+
+**Reported-Via:** §11.4.202 reporting directive `issue` on 2026-12-05T08:23:53Z
+**Reported-By:** Conductor
+
+**What (the report, verbatim):**
+Measured 2026-12-05 on 2cf6ae35. The document-export path normalises Markdown into .html and .pdf through scripts/testing/export_docs_formats.sh via scripts/formats_export_lib.sh, and nothing pins the renderer versions: grep for a version assertion (pandoc/weasyprint/node/python minimum or maximum, a require_version helper) across scripts/lib/*.sh and scripts/formats_export_lib.sh returns no hits. The host at measurement carried pandoc 3.11 and WeasyPrint 69.0 (/home/milosvasic/.local/bin), and node v26.8.1 through nvm; a different host with different pandoc renders different HTML and a different PDF from the same source, so the 'artifact' of a documentation release is host-dependent even though its source is byte-pinned. Second, the README badge row embeds remote images declared in config/static_badges.list and allowed by config/badge_image_hosts.list (shields.io and the DeepWiki badge), so the rendered README.html is not hermetic either: it depends on a third party's uptime at render time and on the image bytes that third party serves at that moment. Honest boundary: the .md sources ARE byte-pinned by git and the exports are declared derivative (formats_export switch resolution 'policy' via docs/context/doc_export.policy), so this is a reproducibility gap in the derivative, not in the source of truth. Fix: record the renderer versions as DATA and assert them at export time (refuse or warn on a mismatch), record the exact versions in each release's evidence, and either inline the badge images into the rendered artifacts or record the remote-image dependency as a declared non-hermetic input in docs/security/SLSA_LEVEL.md. Acceptance: exporting the same commit on two hosts with different pandoc versions is refused (or warns and records both versions), and the release evidence names the renderer versions used.
+
+**Affected scope / file-scope manifest:**
+scripts/formats_export_lib.sh; scripts/testing/export_docs_formats.sh; config/static_badges.list; docs/security/SLSA_LEVEL.md
+
+**Reproduction / context:**
+UNKNOWN: not stated in the report — a reproduction MUST be established before any fix (§11.4.102 / §11.4.146 / §11.4.199 / §11.4.292)
+
+**Acceptance criteria:**
+The reported behaviour is resolved AND proven by captured physical evidence on a clean deployment (§11.4.5 / §11.4.69 / §11.4.108), with a permanent regression guard (§11.4.135).
+
+## CON-650 — install.sh downloads setup.sh from a raw URL and executes it with no digest pin
+
+**Status:** Queued
+**Type:** Bug
+**Severity:** Medium
+
+Measured 2026-12-05 on 2cf6ae35. scripts/install.sh documents and implements the 'curl -fsSL <RAW_URL_OF_install.sh> | bash -s --' entry point; it resolves a base URL and downloads setup.sh to a temp file (lines 69-71: curl -fsSL --retry 2 --connect-timeout 15 -o dl base/setup.sh, wget fallback, exit 66 when neither downloader exists) and then runs it. The download is bounded and integrity-checked only structurally: the header states exit 64 when 'the entry sentinel is missing (truncated download of this file)', which detects a truncated or replaced-with-garbage fetch but NOT a well-formed malicious one, because no digest of setup.sh is published or verified anywhere (grep for a sha256 pin of setup.sh in install.sh and in scripts/ returns nothing). So a compromise of the raw host, a DNS/BGP redirect, or a CDN cache poisoning yields an attacker-controlled setup.sh executed with the consuming operator's privileges, and every gate in this repository runs after that point. This is the §11.4.246 supply-chain extension failing at the entry point: the installer is the single most privileged code path a consumer runs and it is the one path with an unpinned fetch. Fix: publish the sha256 of setup.sh in the repository (a checked-in pin file keyed by release tag), verify it before execution and refuse on mismatch with a distinct exit code, and offer an offline path (install from a local checkout) as the default for consumers who already have the repository. Acceptance: a captured run shows the digest of the downloaded setup.sh being compared against a checked-in pin, a mismatch refuses with evidence, and the offline path installs with no network access at all.
+
+**Affected scope / file-scope manifest:**
+scripts/install.sh; new sha256 pin file; scripts/setup.sh
+
+## CON-651 — The tracker exporter drops the 11.4.44 revision header from the generated summaries
+
+**Status:** Queued
+**Type:** Bug
+**Severity:** Medium
+
+Measured 2026-12-05 on 2cf6ae35 while landing CON-670. Running the canonical document-sync engine (scripts/reporting/report_item.sh, which invokes the configured sync_command 'scripts/workable-items/bin/workable-items export --db docs/workable_items.db --out-dir docs --no-formats') regenerated docs/Issues_Summary.md and docs/Fixed_Summary.md WITHOUT their §11.4.44 header: the committed versions began '# Issues_Summary' then '**Revision:** 23' and '**Last modified:** 2026-12-04T21:39:08Z' (and '# Fixed_Summary' with Revision 17), and after the export those two lines were gone (git diff HEAD~1 -- docs/Fixed_Summary.md shows exactly '-**Revision:** 17 / -**Last modified:** ...' as the only removals). docs/Issues.md and docs/Fixed.md KEPT their headers, so the defect is specific to the two SUMMARY generators, not to the exporter as a whole. Consequences: §11.4.44 requires every IN-scope tracked Markdown document to carry the header, and §11.4.53/§11.4.19 make these summaries mandatory companions regenerated on every change — so the canonical, mandated path (regenerate from the DB) produces a document that violates a pre-build gate, and the only way to keep the gate green is to hand-author a header the generator will strip again on the next run. scripts/doc_revision_bump.sh cannot repair it either: it FAILS CLOSED with 'no §11.4.44 Revision header within the first 40 lines — nothing written (this script never creates a header)'. Fix: make the summary generation emit the header (revision carried forward and incremented, timestamp set at generation), so that regeneration is idempotent with respect to §11.4.44; add a paired regression test that runs the export twice and asserts the header survives with a rising revision; and add the header assertion to the summary generator's own gate rather than relying on a downstream check. Acceptance: the export, run twice on the same tree, leaves both summaries with a §11.4.44 header and a strictly increasing Revision, and no human hand-edit is needed to keep the pre-build sweep green.
+
+**Affected scope / file-scope manifest:**
+scripts/workable-items (export/summary generator); docs/Issues_Summary.md; docs/Fixed_Summary.md; a paired regression test; the summary gate
+
