@@ -9,7 +9,12 @@ Usage   : spelling_battery_report.py            exit 0 when every destructive ro
           benign row is allowed (rc 0); exit 1 otherwise. Output is deterministic (no timestamps).
 Side effects: none (the guard only reads the payload). Tests: its totals are asserted equal to the bypass suite's.
 """
-import ast, json, os, subprocess, sys
+import ast
+import json
+import os
+import subprocess
+import sys
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 GUARD = os.path.join(HERE, "guard-destructive-paths.py")
 tree = ast.parse(open(os.path.join(HERE, "test_guard_bypasses.py"), encoding="utf-8").read())

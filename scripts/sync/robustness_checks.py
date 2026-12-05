@@ -49,7 +49,7 @@ PY = sys.executable or "/usr/bin/python3"
 PASS, FAIL = [], []
 
 
-def ok(name, cond, detail=""):
+def ok(name, cond, detail: str | None = ""):
     (PASS if cond else FAIL).append(name)
     print("  {} {}{}".format("ok  " if cond else "FAIL", name, "" if cond else f"  ({detail})"), flush=True)
 

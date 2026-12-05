@@ -13,12 +13,21 @@ import sys
 import unittest
 from typing import Any
 
-for _ge_v in "GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_NAMESPACE GIT_SHALLOW_FILE GIT_GRAFT_FILE GIT_REPLACE_REF_BASE GIT_NO_REPLACE_OBJECTS GIT_QUARANTINE_PATH GIT_INTERNAL_SUPER_PREFIX".split():
+_GE_VARS = (
+    "GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_PREFIX", "GIT_COMMON_DIR",
+    "GIT_OBJECT_DIRECTORY", "GIT_ALTERNATE_OBJECT_DIRECTORIES", "GIT_NAMESPACE",
+    "GIT_SHALLOW_FILE", "GIT_GRAFT_FILE", "GIT_REPLACE_REF_BASE",
+    "GIT_NO_REPLACE_OBJECTS", "GIT_QUARANTINE_PATH", "GIT_INTERNAL_SUPER_PREFIX",
+)
+for _ge_v in _GE_VARS:
     _ge_os.environ.pop(_ge_v, None)
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ENGINE = os.environ.get("SYNC_ENGINE_PY") or os.path.join(HERE, "..", "..", "scripts", "sync", "sync_all_upstreams.py")
 spec = importlib.util.spec_from_file_location("sync_engine", ENGINE)
+# spec_from_file_location is typed Optional; a failure here means ENGINE vanished,
+# which must fail loudly at import rather than surface as an AttributeError later.
+assert spec is not None and spec.loader is not None, f"cannot load engine from {ENGINE}"
 E = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(E)
 SHA = "a" * 40
@@ -186,6 +195,7 @@ class TypedAnswer(unittest.TestCase):  # review round 2, I-1: no answer is never
     def test_choke_point_refuses_before_spawning(self):
         import importlib.util as iu
         sp = iu.spec_from_file_location("sync_engine_fresh", ENGINE)
+        assert sp is not None and sp.loader is not None, f"cannot load engine from {ENGINE}"
         F = iu.module_from_spec(sp)
         sp.loader.exec_module(F)
         with self.assertRaises(F.GitRefused):  # refused before any Popen, so no OSError for a missing git
@@ -199,6 +209,7 @@ class TypedAnswer(unittest.TestCase):  # review round 2, I-1: no answer is never
         import shutil
         import tempfile
         sp = iu.spec_from_file_location("sync_engine_sig", ENGINE)
+        assert sp is not None and sp.loader is not None, f"cannot load engine from {ENGINE}"
         F = iu.module_from_spec(sp)
         sp.loader.exec_module(F)
         d = tempfile.mkdtemp(prefix="sync_unit_sig.")
@@ -2315,5 +2326,5 @@ class RoundThirteen(unittest.TestCase):  # review round 13 (RV12-1 .. RV12-8)
 if __name__ == "__main__":
     r = unittest.main(exit=False, verbosity=1).result
     n, f, s = r.testsRun, len(r.failures) + len(r.errors), len(r.skipped)
-    print("sync-unit: PASS %d FAIL %d SKIP %d" % (n - f - s, f, s))
+    print(f"sync-unit: PASS {n - f - s} FAIL {f} SKIP {s}")
     sys.exit(0 if f == 0 and s == 0 and n > 0 else 1)  # a skipped test is never a pass

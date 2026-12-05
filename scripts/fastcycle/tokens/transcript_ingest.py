@@ -1186,7 +1186,7 @@ def classify_usage(it, ot, crt, cct, ref, filepath, usage_block_present=True):
     labelled `measured` with a NULL total and no missing_instrument, which
     downstream readers such as context/dispatch_prefix.py treat as an
     impossible state). Counters that ARE present are still stored."""
-    values = dict(zip(CORE_FIELDS, (it, ot, cct, crt)))
+    values = dict(zip(CORE_FIELDS, (it, ot, cct, crt), strict=True))
     absent = [name for name in CORE_FIELDS if values[name] is None]
     if not absent:
         if it + ot + crt + cct > INT64_MAX:
@@ -1341,6 +1341,15 @@ WHERE row_hash = :row_hash;
 
 _STORED_COLS = _IDENTITY_COLS + ("msg_id", "usage_status") + CORE_FIELDS
 
+# The existing-row SELECT is composed ONCE here, at import time, from the module
+# constant _STORED_COLS - a fixed tuple, never user input. The value is bound with
+# `?` at the call site, so no caller-controlled text can reach the SQL text and the
+# statement executed below is a plain module constant.
+_SELECT_EXISTING_SQL = (
+    "SELECT " + ", ".join(_STORED_COLS)
+    + " FROM transcript_usage_events WHERE row_hash = ?"
+)
+
 
 # (msg_id, record uuid) -> the file that line of the message was FIRST read
 # from in THIS run. A resumed session's transcript repeats the earlier records
@@ -1392,14 +1401,13 @@ def upsert_row(conn, row, is_replay=False):
     (source file, line, record uuid, session, time) of a different file that
     carries the usage; the owner (agent_id, item_id) is untouched. A counter that DECREASES relative to the stored row is reported
     on stderr; the maximum is still kept."""
-    existing = conn.execute(
-        "SELECT {} FROM transcript_usage_events WHERE row_hash = ?".format(", ".join(_STORED_COLS)),
-        (row["row_hash"],),
-    ).fetchone()
+    # _SELECT_EXISTING_SQL is a module constant composed at import time from the
+    # constant _STORED_COLS; the row hash is bound with `?`, never interpolated.
+    existing = conn.execute(_SELECT_EXISTING_SQL, (row["row_hash"],)).fetchone()
     if existing is None:
         conn.execute(INSERT_SQL, row)
         return "new", None, row["usage_status"]
-    stored = dict(zip(_STORED_COLS, existing))
+    stored = dict(zip(_STORED_COLS, existing, strict=True))
     merged, decreased = merge_usage(stored, row)
     if is_replay:
         decreased = []  # a replayed (resumed-session) line is not a streaming anomaly
@@ -1579,6 +1587,19 @@ def cmd_ingest(args):
 
 GROUP_COLS = {"item": "item_id", "agent": "agent_id", "session": "session_id", "model": "model"}
 
+# Per-group report statements, composed ONCE at import time from GROUP_COLS - a
+# closed whitelist of column names. Keying this dict by the same aliases means the
+# report path looks a statement up instead of building one, so an unknown --group-by
+# raises KeyError here and no caller-controlled text can ever reach the SQL.
+_GROUP_SELECT_SQL = {
+    alias: (
+        "SELECT " + col + " AS grp, usage_status, input_tokens, output_tokens, "
+        "cache_read_input_tokens, cache_creation_input_tokens, total_tokens "
+        "FROM transcript_usage_events ORDER BY " + col
+    )
+    for alias, col in GROUP_COLS.items()
+}
+
 
 def cmd_report(args):
     """Optional convenience command (not required by the RED test; added
@@ -1590,12 +1611,10 @@ def cmd_report(args):
     except sqlite3.Error as exc:
         print(f"transcript_ingest: cannot open --db {args.db}: {exc}", file=sys.stderr)
         return 1
-    group_col = GROUP_COLS[args.group_by]
-    rows = conn.execute(
-        f"SELECT {group_col} AS grp, usage_status, input_tokens, output_tokens, "
-        "cache_read_input_tokens, cache_creation_input_tokens, total_tokens "
-        f"FROM transcript_usage_events ORDER BY {group_col}"
-    ).fetchall()
+    # _GROUP_SELECT_SQL is keyed by the same closed whitelist as GROUP_COLS, so this
+    # is a statement LOOKUP - an unknown --group-by raises KeyError before any SQL
+    # runs, and no caller-controlled text is ever concatenated into a statement.
+    rows = conn.execute(_GROUP_SELECT_SQL[args.group_by]).fetchall()
     if not rows:
         print("transcript_ingest: report: no transcript_usage_events rows ingested yet")
         return 0

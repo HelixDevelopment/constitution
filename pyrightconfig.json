@@ -32,7 +32,9 @@
     ".claude",
     "progressive/rules",
     "**/sessions",
-    "**/async-subagent-runs"
+    "**/async-subagent-runs",
+    "**/_pinned/**",
+    "scripts/fastcycle/tests/fixtures/**"
   ],
   "reportMissingImports": "error",
   "reportMissingModuleSource": "none",
