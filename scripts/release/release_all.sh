@@ -1416,6 +1416,15 @@ else
         prep_step "suite manifest" bash "$PROJECT_ROOT/scripts/run_full_suite.sh" --generate-manifest --write
         prep_step "runner guide census" bash "$PROJECT_ROOT/scripts/run_full_suite.sh" --sync-guide
     fi
+    # ROOT GOVERNANCE TWINS (§11.4.60). The exporter's class set stops at the §11.4.60 class instances, so
+    # Constitution/CLAUDE/AGENTS/QWEN/GEMINI/CHANGELOG have their own producer — and nothing in this engine
+    # ever called it, so every release republished whatever twins happened to be on disk. Measured
+    # 2026-12-05 on this tree: TWIN_DOCS_STALE=6, so the Twins badge read RED and the Readiness gauge read
+    # `blocked` for a reason the release could have fixed and never did. Guarded like every other step, so a
+    # project without the script (or without pandoc) simply skips it (§11.4.96).
+    if [ -x "$PROJECT_ROOT/scripts/testing/sync_governance_twins.sh" ]; then
+        prep_step "governance twins" bash "$PROJECT_ROOT/scripts/testing/sync_governance_twins.sh" --root "$PROJECT_ROOT"
+    fi
     # one final export pass, now that nothing will change a .md again
     if [ -x "$PROJECT_ROOT/scripts/testing/export_docs_formats.sh" ]; then
         prep_step "html + pdf exports" bash "$PROJECT_ROOT/scripts/testing/export_docs_formats.sh" --root "$PROJECT_ROOT"
@@ -1474,8 +1483,39 @@ else
 
     log "5/8 COMMIT + PUSH the prepared release"
     if [ "$DO_IT" -eq 1 ]; then
+        _rel_committed=0
         if [ -n "$(git status --porcelain)" ]; then
             git add -A && git commit -q -m "chore(release): $TAG" || die 1 "release commit failed"
+            _rel_committed=1
+        fi
+        # SETTLE THE BADGE ROW AGAINST THE RELEASE COMMIT, BEFORE ANYTHING IS PUSHED.
+        # compute_badges.sh judges a twin from its GIT COMMIT TIME, so the row written in PREPARE — before
+        # this commit exists — cannot equal the row computed after it whenever the commit changes a twin's
+        # freshness. That is the normal case, not an edge: PREPARE regenerates the twins, so the release
+        # commit is the first commit in which they are current. MEASURED 2026-12-05 in a scratch clone:
+        # three `git add -A; git commit` with NO tag created — `compute_badges.sh --check` exited 0 BEFORE the
+        # commit and 1 AFTER it (twins 1/7 → 6/7), and phase 6's tagger refuses on exactly that check
+        # ("compute_badges.sh --check fails at $SHA"), so the release could not fire. Rewrite the row, fold it
+        # into the release commit, repeat until the check agrees (measured: settles in two rounds, the loop is
+        # bounded so a non-converging tree fails loudly instead of looping), then ASSERT the agreement so the
+        # tagger can never be the first thing to notice a disagreeing row. Both amendments happen BEFORE the
+        # push, so nothing already published is ever rewritten (§11.4.113).
+        if [ -x "$PROJECT_ROOT/scripts/testing/update_readme_badges.sh" ] \
+                && [ -f "$PROJECT_ROOT/scripts/badges/compute_badges.sh" ]; then
+            if [ "$_rel_committed" -eq 1 ]; then
+                for _settle_round in 1 2 3 4; do
+                    bash "$PROJECT_ROOT/scripts/testing/update_readme_badges.sh" --root "$PROJECT_ROOT" --quiet \
+                        >/dev/null 2>&1 || say "badge row settle: WARNING (update_readme_badges.sh failed)"
+                    [ -n "$(git status --porcelain)" ] || break
+                    git add -A && git commit -q --amend --no-edit \
+                        || die 1 "folding the refreshed badge row into the release commit failed"
+                done
+            fi
+            if ! bash "$PROJECT_ROOT/scripts/badges/compute_badges.sh" --root "$PROJECT_ROOT" --check \
+                    >"$RUN_TMP"/post_commit_badges.log 2>&1; then
+                die 1 "the badge row still disagrees with the committed tree after the release commit — refusing to tag (§11.4.259): $(tail -2 "$RUN_TMP"/post_commit_badges.log 2>/dev/null | tr '\n' ' ')"
+            fi
+            say "badge row settled against the release commit"
         fi
     fi
     if [ -x "$PROJECT_ROOT/scripts/sync/push_all_upstreams.sh" ]; then

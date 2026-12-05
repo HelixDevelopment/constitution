@@ -237,6 +237,8 @@ The consuming project's `.gitignore` MUST be verified before every
 commit: `git ls-files --cached | grep -E "\\.env$"` MUST show no
 real `.env` files (only `.env.example`).
 
+*Amended 2026-11-30 by §11.4.303 (operator mandate of 2026-11-30, verbatim in §11.4.303: "make sure that sensitive data goes into PRIVATE nested Git Submodule! This RULE MUST be applied / followed everywhere and part of our root Constitution (Submodule)"). This amends the earlier mandate quoted above; the precedence is operator-confirmed 2026-11-30 (§11.4.66). Rules (1) and (2) and the `.gitignore` check above do not apply inside the declared private submodule of §11.4.303 (an own-org repository whose every upstream reads back `PRIVATE`) to the sensitive data §11.4.303 places there, encrypted at rest per §11.4.303(D); in every other repository, the private submodule's parent included, they apply unchanged. Rule (3) may load values from the initialised private submodule, decrypted at run time per §11.4.303(D). Rules (4) to (7) apply everywhere unchanged.*
+
 ### §11.4.10.A — Pre-store credential leak audit (User mandate, 2026-05-17)
 
 **Forensic anchor — verbatim user mandate (2026-05-17):**
@@ -284,6 +286,8 @@ The audit MUST:
    purge follow-up (git-filter-repo / BFG / equivalent + force-push
    to every upstream) requires explicit per-operation operator
    authorization per §9.2.
+
+   *Amended 2026-11-30 by §11.4.303(H) (operator mandate of 2026-11-30, quoted in §11.4.303; operator-confirmed 2026-11-30 (§11.4.66)); §11.4.113 (2026-06-03) had already removed the force-push it relies on. The history-purge follow-up with a force-push named in the sentence above is CLOSED for any value that reached a remote: no filter-repo, no BFG, no non-fast-forward overwrite of a remote ref, with or without authorization. The remedy is rotation (§11.4.10 rule (7)) plus the in-place redaction commit, per §11.4.303(H)(1); a value that cannot be rotated follows §11.4.303(H)(3). A value present only in local commits that never reached any remote is removed from them before the push per §11.4.303(H)(2).*
 5. **Strengthen pre-push hook detection** when a previously-undetected
    class of literal credential is discovered. The pre-push hook's
    credential-pattern grep MUST be extended to catch the specific
@@ -355,6 +359,8 @@ appear in version control:
      `secrets/` directory trees.
    - `api_keys.sh`, any file containing `BEGIN PRIVATE KEY`,
      credential tokens, or session cookies.
+
+   *Amended 2026-11-30 by §11.4.303 (operator mandate of 2026-11-30, verbatim in §11.4.303: "make sure that sensitive data goes into PRIVATE nested Git Submodule! This RULE MUST be applied / followed everywhere and part of our root Constitution (Submodule)"). This amends the verbatim mandate of 2026-05-15 quoted above; the precedence is operator-confirmed 2026-11-30 (§11.4.66). Class (4) and the matching part of `CM-GITIGNORE-PRECOMMIT-AUDIT` do not apply inside the declared private submodule of §11.4.303 (an own-org repository whose every upstream reads back `PRIVATE`) to the sensitive data §11.4.303 places there, encrypted at rest per §11.4.303(D). Everywhere else, the private submodule's parent included, class (4) applies unchanged; the parent tracks only the private submodule's gitlink, at a path no `.gitignore` pattern matches (§11.4.303 Terms; the `secrets/` pattern above matches a submodule path `secrets`). Classes (1) to (3) and (5) to (7) bind the private submodule like any repository.*
 
 5. **Generated reports / logs** — `*.log`, `coverage.out`,
    `*.coverage`, `htmlcov/`, `*.gcda`, `*.gcno`, screenshots/
