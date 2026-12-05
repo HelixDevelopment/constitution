@@ -1,0 +1,72 @@
+# test_render — guide
+
+**Revision:** 1
+**Last modified:** 2026-12-05T09:10:00Z
+
+Source: `constitution/scripts/label-sync/render/tests/test_render.sh` (693 lines).
+Tests under test: the label-sync **renderers** — statusline, title, shell integration, labelrun,
+`tmux-status`, `watch-labels`.
+
+## Overview
+
+The hermetic suite for every rendering surface. Two properties are stated in the header and both
+matter:
+
+1. **Written FIRST (TDD, §11.4.224): it is RED until the renderers exist.** The suite is not a
+   description of what the code does; it is the specification the code had to satisfy.
+2. **Anti-bluff: every assertion is on a captured output or a state delta**, never on "the script
+   exited 0". A renderer's whole product is its output, so a suite that does not assert the output
+   asserts nothing.
+
+## Prerequisites
+
+- `bash`, `jq`, a temp state dir the suite seeds.
+- The renderers as siblings.
+
+## Usage
+
+```sh
+bash scripts/label-sync/render/tests/test_render.sh
+```
+
+## Exit codes / failure contract
+
+| Status | Meaning |
+| --- | --- |
+| `0` | every assertion held |
+| `1` | at least one output/state assertion failed |
+
+## What it pins that a naive suite misses
+
+- **A renderer that prints nothing must print nothing** — not an empty line, not `unknown`. The
+  tmux/status-line consumers render stdout verbatim, so a stray character is a visible defect in the
+  operator's terminal.
+- **Stale state renders as `[stale]`** rather than being omitted: the row is the evidence.
+- **The prompt path stays cheap.** The cost model is asserted (bounded invocations), because the
+  failure mode of a statusline hook is latency, not incorrectness.
+- **The command text is never captured.** A case asserts the recorded entity carries argv0 only —
+  the security property of the whole shell integration lives here, at the level of the state delta.
+
+## Edge cases
+
+- Fixtures seed entities directly (files under a temp `LABEL_SYNC_DIR`) rather than by running the
+  bus, so the suite needs no daemon and cannot flake on one.
+- Colour/fancy output is disabled under test; asserting escape sequences makes a suite that breaks on
+  every theme change.
+- Timing-sensitive assertions use `--iterations`/`--once` rather than sleeps.
+
+## Internal behaviour
+
+Seed a temp state → run one renderer per case capturing stdout/stderr/status → compare against the
+declared expectation → assert the state delta where the renderer was supposed to write → count
+PASS/FAIL.
+
+## Related scripts
+
+- [`shell-hook`](shell-hook.md), [`shell-integration.bash`](shell-integration.bash.md),
+  [`tmux-status`](tmux-status.md), [`watch-labels`](watch-labels.md) — the renderers under test.
+- [`prove_hook_mutations`](prove_hook_mutations.md) — the paired mutation proof for the hooks stream.
+
+## Last verified date
+
+2026-12-05 — header, the TDD claim and the output-or-delta rule read at this revision. Not executed.
