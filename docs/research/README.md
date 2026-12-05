@@ -92,3 +92,5 @@ Research and design notes: findings, source corpora, benchmarks and investigatio
 - [Token-Efficiency Research — §11.4.141 (UNCONFIRMED slot, verified free)](token_efficiency/RESEARCH.md)
 - [§11.4.141 Anchor Draft — Token-efficiency mandate](token_efficiency/RULE_DRAFT.md)
 - [Token-Efficiency Test Plan — all supported test types](token_efficiency/TEST_PLAN.md)
+
+- [Token-efficiency stack plan](token_efficiency/PLAN.md)

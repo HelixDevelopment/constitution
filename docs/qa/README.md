@@ -811,3 +811,8 @@ Captured QA and review evidence: verification runs, review rounds, mutant tables
 ## `jev_token_proof_20261204/`
 
 - [Decision-layer token-reduction proof (§11.4.283)](jev_token_proof_20261204/README.md)
+
+## `jev_calibration_2026_12_05/`
+
+- [Calibration loop proof — contract and results](jev_calibration_2026_12_05/RESULTS.md)
+- [Calibration contract detail](jev_calibration_2026_12_05/09-contract.md)
