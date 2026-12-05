@@ -3,7 +3,10 @@
 Fault injector for chaos legs: modes  402 | stall | 500.
 usage: fixture_server.py <mode> <portfile>
 """
-import http.server, socketserver, sys, time
+import http.server
+import socketserver
+import sys
+import time
 
 mode, portfile = sys.argv[1], sys.argv[2]
 

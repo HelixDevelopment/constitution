@@ -246,7 +246,6 @@ def api_r7(box, work, F, fx, db):
     /dev/zero and a -journal that is a FIFO (BLIND, bounded; review r6 M-1), the copy bound, a target registry with
     lone-CR line endings, raw HTML refused, a complete comment accepted, a body over the size cap refused."""
     import importlib.util
-    import threading
     ck = [sys.executable, "-I", os.path.join(box, CHECKER), "--today", F.TODAY.isoformat(), "--root", fx["root"]]
     d = os.path.join(work, "r7")
     os.makedirs(d, exist_ok=True)

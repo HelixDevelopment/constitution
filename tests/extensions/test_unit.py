@@ -10,6 +10,7 @@ Run: python3 -I tests/extensions/test_unit.py   (prints "unit: PASS n FAIL m"; e
 The engine directory may be overridden with CONSTITUTION_EXT_DIR (mutation tests use that).
 """
 import os as _ge_os  # git-env-hermetic: clear the caller's repository-locating git variables first (list = CL_GIT_SCRUB_VARS of scripts/lib/constitution_layout.sh; checked by scripts/validation/git_env_class_census.py)
+
 for _ge_v in "GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_NAMESPACE GIT_SHALLOW_FILE GIT_GRAFT_FILE GIT_REPLACE_REF_BASE GIT_NO_REPLACE_OBJECTS GIT_QUARANTINE_PATH GIT_INTERNAL_SUPER_PREFIX".split(): _ge_os.environ.pop(_ge_v, None)
 import hashlib
 import json
@@ -25,8 +26,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ENGINE_DIR = os.environ.get("CONSTITUTION_EXT_DIR") or os.path.join(HERE, "..", "..", "scripts", "constitution_ext")
 sys.path.insert(0, os.path.abspath(ENGINE_DIR))
 
-import ext_yaml  # noqa: E402
 import ext_engine  # noqa: E402
+import ext_yaml  # noqa: E402
 
 
 def fake(kind):
