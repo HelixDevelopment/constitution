@@ -37,10 +37,10 @@ def main(argv):
         return 3
     try:
         import helix_deps_manifest as hm
-    except Exception as exc:
+    except (ImportError, SyntaxError) as exc:
         print(f"helix_deps_tsv: cannot import parser: {exc}", file=sys.stderr)
         return 3
-    if hm.yaml is None:
+    if not hm.PY_YAML_AVAILABLE:
         print("helix_deps_tsv: PyYAML unavailable", file=sys.stderr)
         return 3
     try:
@@ -50,7 +50,7 @@ def main(argv):
             print("helix_deps_tsv: manifest larger than 1 MiB", file=sys.stderr)
             return 4
         text = raw.decode("utf-8")
-    except Exception as exc:
+    except (OSError, UnicodeDecodeError) as exc:
         print(f"helix_deps_tsv: unreadable: {exc}", file=sys.stderr)
         return 4
     doc, err = hm.load_manifest_text(text)
@@ -69,22 +69,22 @@ def main(argv):
     out = []
     for i, d in enumerate(deps):
         if not isinstance(d, dict):
-            print("helix_deps_tsv: deps[%d] is not a mapping" % i, file=sys.stderr)
+            print(f"helix_deps_tsv: deps[{i}] is not a mapping", file=sys.stderr)
             return 6
         vals = []
         for k in ("name", "path", "ssh_url", "ref"):
             v = d.get(k, "")
             if not isinstance(v, str) or _bad_value(v):
-                print("helix_deps_tsv: deps[%d].%s has an unusable value" % (i, k), file=sys.stderr)
+                print(f"helix_deps_tsv: deps[{i}].{k} has an unusable value", file=sys.stderr)
                 return 6
             vals.append(v.strip())
         tp = d.get("third_party", "")
         if not isinstance(tp, str):
-            print("helix_deps_tsv: deps[%d].third_party is not a scalar" % i, file=sys.stderr)
+            print(f"helix_deps_tsv: deps[{i}].third_party is not a scalar", file=sys.stderr)
             return 6
         vals.append("1" if tp.strip() == "true" else "0")
         out.append(US.join(vals))
-    sys.stdout.write("".join(l + "\n" for l in out))
+    sys.stdout.write("".join(line + "\n" for line in out))
     return 0
 
 

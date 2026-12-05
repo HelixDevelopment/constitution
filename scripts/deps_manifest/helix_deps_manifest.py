@@ -34,17 +34,16 @@ Dependencies: python3 (stdlib) + PyYAML, git. No network. Read-only except --sca
 Classification: universal (11.4.17); no project literal (11.4.28 / 11.4.177): the project root is an argument.
 """
 import os as _ge_os  # git-env-hermetic: clear the caller's repository-locating git variables first (list = CL_GIT_SCRUB_VARS of scripts/lib/constitution_layout.sh; checked by scripts/validation/git_env_class_census.py)
-for _ge_v in "GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_NAMESPACE GIT_SHALLOW_FILE GIT_GRAFT_FILE GIT_REPLACE_REF_BASE GIT_NO_REPLACE_OBJECTS GIT_QUARANTINE_PATH GIT_INTERNAL_SUPER_PREFIX".split(): _ge_os.environ.pop(_ge_v, None)
+
+for _ge_v in "GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_NAMESPACE GIT_SHALLOW_FILE GIT_GRAFT_FILE GIT_REPLACE_REF_BASE GIT_NO_REPLACE_OBJECTS GIT_QUARANTINE_PATH GIT_INTERNAL_SUPER_PREFIX".split():  # noqa: SIM905 -- the `.split()` call IS the canonical form git_env_class_census.py detects via AST (py_top_scrub requires a Call to .split() on a str constant); a list literal silently reads as an ineffective scrub
+    _ge_os.environ.pop(_ge_v, None)
 import os
 import re
 import subprocess
 import sys
 import tempfile
-
-try:
-    import yaml
-except Exception:  # pragma: no cover - reported as BLIND by the caller
-    yaml = None
+from collections.abc import Callable
+from typing import NamedTuple
 
 EXIT_PASS, EXIT_FAIL, EXIT_BLIND, EXIT_USAGE = 0, 1, 2, 64
 DEFAULT_ORGS = "vasic-digital,HelixDevelopment"
@@ -68,8 +67,27 @@ USAGE = """usage:
 
 
 # ----------------------------------------------------------------------------- YAML (strict, all-strings)
-if yaml is not None:
-    class StrictLoader(yaml.BaseLoader):
+class YamlSurface(NamedTuple):
+    """The PyYAML symbols this engine needs, resolved once by `_yaml_surface`."""
+
+    load_strict: Callable[[str], object]
+    parse_error: type[Exception]
+
+
+def _yaml_surface():
+    """The strict-loader PyYAML surface, or None when PyYAML is not importable.
+
+    The import lives in a function so the names are definitely bound at their use sites (a module-level
+    try/except import leaves every one of them possibly-unbound). PyYAML absent is not a crash: main()
+    reports BLIND and verify() never runs, because a manifest that cannot be parsed must never read as
+    well-formed (11.4.201(6))."""
+    try:
+        from yaml import BaseLoader, YAMLError, load
+        from yaml.constructor import ConstructorError
+    except ImportError:  # pragma: no cover - reported as BLIND by the caller
+        return None
+
+    class StrictLoader(BaseLoader):
         """BaseLoader keeps every scalar a string (no octal/float surprises in refs) and this subclass
         refuses duplicate keys, which PyYAML otherwise resolves silently by keeping the last one."""
 
@@ -78,18 +96,31 @@ if yaml is not None:
             for key_node, _ in node.value:
                 key = self.construct_object(key_node, deep=True)
                 if key in seen:
-                    raise yaml.constructor.ConstructorError(
+                    raise ConstructorError(
                         "while constructing a mapping", node.start_mark,
                         f"found duplicate key {key!r}", key_node.start_mark)
                 seen.append(key)
-            return yaml.BaseLoader.construct_mapping(self, node, deep=deep)
+            return BaseLoader.construct_mapping(self, node, deep=deep)
+
+    def load_strict(text):
+        return load(text, Loader=StrictLoader)
+
+    return YamlSurface(load_strict=load_strict, parse_error=YAMLError)
+
+
+_YAML = _yaml_surface()
+# True iff PyYAML is usable; field/tsv readers consult it to report their own PyYAML exit code.
+PY_YAML_AVAILABLE = _YAML is not None
 
 
 def load_manifest_text(text):
-    """-> (doc, error-or-None)"""
+    """-> (doc, error-or-None). Fails closed when PyYAML is absent: no document, never a PASS."""
+    surface = _YAML
+    if surface is None:
+        return None, "PyYAML is not importable by python3; the manifest cannot be parsed"
     try:
-        return yaml.load(text, Loader=StrictLoader), None
-    except yaml.YAMLError as exc:
+        return surface.load_strict(text), None
+    except surface.parse_error as exc:
         msg = str(exc).replace("\n", " ")
         if "duplicate key" in msg:
             return None, "duplicate key: " + msg
@@ -166,6 +197,12 @@ def is_own(org, own_orgs):
     return bool(org) and org.lower() in own_orgs
 
 
+def url_org(url):
+    """The org of a URL, or None when the URL is unparseable (one spelling used by every caller)."""
+    p = url_parts(url)
+    return p[1] if p else None
+
+
 def is_hub_name(url):
     p = url_parts(url)
     return bool(p) and bool(HUB_NAME_RE.match(p[2]))
@@ -210,12 +247,12 @@ def validate_doc(doc, own_orgs):
         else:
             names, urls = set(), set()
             for i, e in enumerate(deps):
-                tag = "deps[%d]" % i
+                tag = f"deps[{i}]"
                 if not isinstance(e, dict):
                     errs.append(f"{tag} is not a mapping")
                     continue
                 if isinstance(e.get("name"), str):
-                    tag = "deps[%d] (%s)" % (i, e["name"])
+                    tag = "deps[{}] ({})".format(i, e["name"])
                 for k in e:
                     if k not in DEP_REQUIRED and k not in DEP_OPTIONAL:
                         errs.append(f"{tag}: unknown key '{k}'")
@@ -259,7 +296,7 @@ def validate_doc(doc, own_orgs):
                         errs.append(f"{tag}: path must be a relative path inside the repository")
                 third = e.get("third_party") == "true"
                 p = url_parts(url) if isinstance(url, str) else None
-                if p and SSH_RE.match(url):
+                if isinstance(url, str) and p and SSH_RE.match(url):
                     own = is_own(p[1], own_orgs)
                     if own and third:
                         errs.append(f"{tag}: third_party: true contradicts own-org ssh_url ({p[1]})")
@@ -300,7 +337,7 @@ def git_env(extra=None):
 
 def git(args, cwd=None):
     try:
-        r = subprocess.run(["git"] + args, cwd=cwd, env=git_env(), stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+        r = subprocess.run(["git"] + args, cwd=cwd, env=git_env(), capture_output=True, text=True, check=False)
         return r.returncode, r.stdout
     except OSError:
         return 127, ""
@@ -313,7 +350,8 @@ def gitmodules(repo):
     if not os.path.exists(f):
         return [], None
     try:
-        raw = open(f, encoding="utf-8", errors="replace").read()
+        with open(f, encoding="utf-8", errors="replace") as fh:
+            raw = fh.read()
     except OSError as exc:
         return [], f"cannot read {f}: {exc}"
     headers = len(re.findall(r'^\s*\[submodule\s+"', raw, re.MULTILINE))
@@ -326,7 +364,7 @@ def gitmodules(repo):
         if m:
             (paths if m.group(2) == "path" else urls)[m.group(1)] = m.group(3).strip()
     if len(paths) != headers:
-        return [], "%s: %d [submodule] headers but %d parsed paths (parser blind)" % (f, headers, len(paths))
+        return [], f"{f}: {headers} [submodule] headers but {len(paths)} parsed paths (parser blind)"
     return [(n, paths[n], urls.get(n, "")) for n in paths], None
 
 
@@ -365,8 +403,9 @@ class Report:
             v, rc = "BLIND", EXIT_BLIND
         else:
             v, rc = "PASS", EXIT_PASS
-        self.out.write("VERDICT: %s (pass=%d fail=%d blind=%d skip_third_party=%d known=%d)\n" % (
-            v, c["PASS"], c["FAIL"], c["BLIND"], c["SKIP(third_party)"], c["KNOWN"]))
+        skip_tp = c["SKIP(third_party)"]
+        self.out.write("VERDICT: {} (pass={} fail={} blind={} skip_third_party={} known={})\n".format(
+            v, c["PASS"], c["FAIL"], c["BLIND"], skip_tp, c["KNOWN"]))
         return rc
 
 
@@ -378,7 +417,10 @@ def entry_matches(dep, url, path):
         return True
     nm = dep.get("name")
     base = os.path.basename(path.rstrip("/"))
-    canon = lambda s: s.lower().replace("-", "_")
+
+    def canon(s):
+        return s.lower().replace("-", "_")
+
     return isinstance(nm, str) and canon(nm) == canon(base)
 
 
@@ -407,8 +449,9 @@ def is_hub_path(root, path):
 def collect(root):
     """-> (list of repo records, list of blind notes). A record: dict(label, dir, role, url, parent)."""
     recs, notes = [], []
-    recs.append(dict(label=".", dir=root, role="root", url="", parent=None))
-    hubs = [(".", root, None)]
+    recs.append({"label": ".", "dir": root, "role": "root", "url": "", "parent": None})
+    # (label, checkout dir, parent label); hubs[0] is the root itself and is never iterated as a hub.
+    hubs: list[tuple[str, str, str | None]] = [(".", root, None)]
     ents, blind = gitmodules(root)
     if blind:
         notes.append((".", blind))
@@ -416,7 +459,7 @@ def collect(root):
     for _, path, url in ents:
         role = "hub" if is_hub_path(root, path) else "leaf"
         lab = os.path.normpath(path)
-        recs.append(dict(label=lab, dir=os.path.join(root, path), role=role, url=url, parent="."))
+        recs.append({"label": lab, "dir": os.path.join(root, path), "role": role, "url": url, "parent": "."})
         seen.add(lab)
         if role == "hub":
             hubs.append((lab, os.path.join(root, path), "."))
@@ -424,7 +467,7 @@ def collect(root):
         hrel = os.path.normpath(hrel)
         hd = os.path.join(root, hrel)
         if hrel not in seen and is_checkout(hd):
-            recs.append(dict(label=hrel, dir=hd, role="hub", url=origin_url(hd), parent="."))
+            recs.append({"label": hrel, "dir": hd, "role": "hub", "url": origin_url(hd), "parent": "."})
             seen.add(hrel)
             hubs.append((hrel, hd, "."))
     for hlabel, hdir, _ in hubs[1:]:
@@ -435,7 +478,7 @@ def collect(root):
             notes.append((hlabel, hblind))
         for _, path, url in hents:
             lab = os.path.normpath(os.path.join(hlabel, path))
-            recs.append(dict(label=lab, dir=os.path.join(hdir, path), role="leaf", url=url, parent=hlabel))
+            recs.append({"label": lab, "dir": os.path.join(hdir, path), "role": "leaf", "url": url, "parent": hlabel})
             seen.add(lab)
     bases = [("submodules", ".")] + [(os.path.join(h, "submodules"), h) for h, _, _ in hubs[1:]]
     for base, parent in bases:
@@ -447,7 +490,8 @@ def collect(root):
             d = os.path.join(bdir, nm)
             if lab in seen or not is_checkout(d):
                 continue
-            recs.append(dict(label=lab, dir=d, role="leaf", url=origin_url(d), parent=parent, undeclared=True))
+            recs.append({"label": lab, "dir": d, "role": "leaf", "url": origin_url(d), "parent": parent,
+                         "undeclared": True})
             seen.add(lab)
     return recs, notes
 
@@ -467,7 +511,8 @@ def verify(root, own_orgs, out):
         mf = os.path.join(r["dir"], "helix-deps.yaml")
         if os.path.isfile(mf):
             try:
-                docs[r["label"]] = load_manifest_text(open(mf, encoding="utf-8").read())[0]
+                with open(mf, encoding="utf-8") as fh:
+                    docs[r["label"]] = load_manifest_text(fh.read())[0]
             except (OSError, UnicodeDecodeError):
                 docs[r["label"]] = None
     resolved = {}  # label -> absolute remote URL, the base for that repository's own relative .gitmodules URLs
@@ -500,7 +545,8 @@ def verify(root, own_orgs, out):
             if not is_tracked(d, "helix-deps.yaml"):
                 reasons.append("helix-deps.yaml present but not tracked by git (git add it; 11.4.215)")
             try:
-                doc, errs = validate_text(open(mf, encoding="utf-8").read(), own_orgs)
+                with open(mf, encoding="utf-8") as fh:
+                    doc, errs = validate_text(fh.read(), own_orgs)
             except (OSError, UnicodeDecodeError) as exc:
                 doc, errs = None, [f"cannot read helix-deps.yaml: {exc}"]
             reasons += errs
@@ -512,10 +558,12 @@ def verify(root, own_orgs, out):
         if unresolved and role != "root":
             rep.add("BLIND", lab, role, "relative nested submodule URL(s) {} cannot be resolved against {!r}; cannot "
                     "decide own-org vs third-party".format(", ".join("{} ({})".format(*x) for x in unresolved), url))
-        own_ents = [(n, pth, u) for n, pth, u in ents if (url_parts(u) and is_own(url_parts(u)[1], own_orgs)) or is_hub_name(u)]
+        own_ents = [(n, pth, u) for n, pth, u in ents
+                    if (is_own(url_org(u), own_orgs)) or is_hub_name(u)]
         known = []
         if role in ("root", "hub"):
-            deps = doc.get("deps") if isinstance(doc, dict) and isinstance(doc.get("deps"), list) else []
+            raw_deps = doc.get("deps") if isinstance(doc, dict) else None
+            deps = raw_deps if isinstance(raw_deps, list) else []
             for _, pth, u in own_ents:
                 if role == "root" and is_hub_path(d, pth):
                     continue  # the hub is inherited by reference, never listed as a dependency
@@ -587,7 +635,9 @@ def scaffold_text(d, own_orgs):
     toks = own_tokens(own_orgs)
     gomod = os.path.join(d, "go.mod")
     if os.path.isfile(gomod):
-        for line in open(gomod, encoding="utf-8", errors="replace"):
+        with open(gomod, encoding="utf-8", errors="replace") as fh:
+            gomod_lines = fh.read().splitlines()
+        for line in gomod_lines:
             m = re.match(r"^\s*(?:require\s+)?([A-Za-z0-9._~/-]+)\s+(v[0-9][^\s]*)", line)
             if not m or m.group(1) in ("module", "go"):
                 continue
@@ -602,7 +652,8 @@ def scaffold_text(d, own_orgs):
     if os.path.isfile(pkg):
         import json
         try:
-            pj = json.load(open(pkg, encoding="utf-8"))
+            with open(pkg, encoding="utf-8") as fh:
+                pj = json.load(fh)
         except (OSError, ValueError) as exc:
             pj = {}
             comments.append(f"# NOTE: package.json unreadable ({exc})")
@@ -700,7 +751,8 @@ def selftest(out):
                  ("git@h:o/r.git", "", "git@h:o/r.git"), ("../../../x.git", "git@h:o/e.git", None),
                  ("../x.git", "", None), ("../x.git", "../rel.git", None)]
     results.append(("relative-urls", all(resolve_url(u, b) == want for u, b, want in rel_cases)))
-    env = git_env(dict(GIT_AUTHOR_NAME="t", GIT_AUTHOR_EMAIL="t@t", GIT_COMMITTER_NAME="t", GIT_COMMITTER_EMAIL="t@t"))
+    env = git_env({"GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@t",
+                   "GIT_COMMITTER_NAME": "t", "GIT_COMMITTER_EMAIL": "t@t"})
 
     def g(args, cwd):
         subprocess.run(["git"] + args, cwd=cwd, env=env, check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
@@ -709,9 +761,11 @@ def selftest(out):
         os.makedirs(d, exist_ok=True)
         g(["init", "-q"], d)
         if manifest is not None:
-            open(os.path.join(d, "helix-deps.yaml"), "w").write(manifest)
+            with open(os.path.join(d, "helix-deps.yaml"), "w") as fh:
+                fh.write(manifest)
             g(["add", "helix-deps.yaml"], d)
-        open(os.path.join(d, "f"), "w").write("x")
+        with open(os.path.join(d, "f"), "w") as fh:
+            fh.write("x")
         g(["add", "f"], d)
         g(["commit", "-q", "-m", "i"], d)
 
@@ -731,7 +785,8 @@ def selftest(out):
                     '[submodule "submodules/tp"]\n\tpath = submodules/tp\n\turl = git@github.com:someone/tp.git\n')
             if extra_own:
                 mods += '[submodule "submodules/b"]\n\tpath = submodules/b\n\turl = git@github.com:vasic-digital/b.git\n'
-            open(os.path.join(r, ".gitmodules"), "w").write(mods)
+            with open(os.path.join(r, ".gitmodules"), "w") as fh:
+                fh.write(mods)
             return r
 
         cases = [("golden-good", tree("good", empty), EXIT_PASS, "SKIP(third_party)\tsubmodules/tp"),
@@ -745,14 +800,14 @@ def selftest(out):
     for label, ok in results:
         out.write("{}\t{}\n".format("ok " if ok else "BAD", label))
     passed = sum(1 for _, ok in results if ok)
-    out.write("SELFTEST %s (%d/%d)\n" % ("PASS" if passed == len(results) else "FAIL", passed, len(results)))
+    out.write("SELFTEST {} ({}/{})\n".format("PASS" if passed == len(results) else "FAIL", passed, len(results)))
     return EXIT_PASS if passed == len(results) else EXIT_FAIL
 
 
 # ----------------------------------------------------------------------------- CLI
 def main(argv):
     out, err = sys.stdout, sys.stderr
-    if yaml is None:
+    if _YAML is None:
         out.write("BLIND\t.\tinstrument\tPyYAML is not importable by python3; nothing was verified\n")
         out.write("VERDICT: BLIND\n")
         return EXIT_BLIND
@@ -775,7 +830,7 @@ def main(argv):
             elif a == "--selftest":
                 mode = "selftest"; i += 1
             elif a in ("-h", "--help"):
-                out.write(__doc__ + "\n" + USAGE + "\n"); return EXIT_PASS
+                out.write((__doc__ or "") + "\n" + USAGE + "\n"); return EXIT_PASS
             else:
                 err.write(f"unknown argument {a!r}\n{USAGE}\n"); return EXIT_USAGE
     except IndexError:
@@ -796,8 +851,11 @@ def main(argv):
     if mode == "scaffold":
         return scaffold(target, write, own, out, err)
     if mode == "validate":
+        if target is None:
+            err.write(f"--validate-file needs a manifest path\n{USAGE}\n"); return EXIT_USAGE
         try:
-            text = open(target, encoding="utf-8").read()
+            with open(target, encoding="utf-8") as fh:
+                text = fh.read()
         except (OSError, UnicodeDecodeError) as exc:
             out.write(f"BLIND\t{target}\tfile\tunreadable: {exc}\n"); return EXIT_BLIND
         _, errs = validate_text(text, own)
