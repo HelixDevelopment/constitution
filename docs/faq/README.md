@@ -1,7 +1,7 @@
 # FAQ — index
 
-**Revision:** 3
-**Last modified:** 2026-12-04T22:17:37Z
+**Revision:** 4
+**Last modified:** 2026-12-05T01:03:59Z
 
 Index of every Markdown document under `docs/faq/`. This file exists so that no document below is an
 orphan: `README.md` links a directory, and a directory link resolves to its `README.md`
@@ -52,5 +52,5 @@ areas the root `README.md` does not link reachable.
 - [Workable-Item Tracker — FAQ](workable_items_faq.md)
 
 ## Agent extension wiring
-
 - [Agent extensions wiring FAQ](../faq/agent_extensions_wiring_faq.md)
+- [Work-data root and storage floor FAQ — why nothing stopped the disk filling, and why exit 3 is never a pass](work_data_and_storage_faq.md)
