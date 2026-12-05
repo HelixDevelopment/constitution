@@ -41,7 +41,7 @@ state.
 **Revision:** 10
 **Last modified:** 2026-12-05T06:00:00Z
 | Agent-stack posture (§11.4.252, CON-656) | 5 |
-| **Total guides indexed** | **384** |
+| **Total guides indexed** | **404** |
 
 Every guide under `docs/scripts/` is listed below; the audit script
 `scripts/testing/doc_reachability_report.py` is what verifies that no guide here is an orphan (§11.4.212).
@@ -1071,3 +1071,23 @@ and the divergence is reported as a finding rather than documented as normal.
 | [cm_git_hooks_installed_mutation_test](cm_git_hooks_installed_mutation_test.md) | Swaps the gate's two-derivation declared-hook set for the installer's own self-referential `HOOKS=` literal, reproducing the D-6 blindness. |
 | [cm_github_issues_source_anchor_wired_mutation_test](cm_github_issues_source_anchor_wired_mutation_test.md) | §11.4.296 wiring with its own clause range (A)..(K); the same decoy, mirror and control-needle discipline as the family. |
 | [cm_gitlink_on_remote_mutation_test](cm_gitlink_on_remote_mutation_test.md) | An unpublished gitlink is caught, four unprovable states are BLIND, and `--online` is a real upgrade that never becomes a blanket pass. |
+| [cm_build_on_source_proven_not_test_side_mutation_test](cm_build_on_source_proven_not_test_side_mutation_test.md) | A genuine dual-assertion guard: both planted violations must FAIL, and a normal in-flight cycle plus two honest-SKIP paths must PASS. |
+| [cm_canonical_root_clarity_mutation_test](cm_canonical_root_clarity_mutation_test.md) | Six structural mutations (including a pointer moved into a fence) that a substring-matching gate would all miss, plus three false-positive guards. |
+| [cm_core_scripts_project_literal_free_mutation_test](cm_core_scripts_project_literal_free_mutation_test.md) | The run-time alternation that proves the constitution layer carries no consumer literal, with needles generated per alternative so a bad generator reads BLIND. |
+| [cm_guard_class_p_not_overridable_mutation_test](cm_guard_class_p_not_overridable_mutation_test.md) | Three behavioural mutations of the destructive-path guard; M3 kills a gate that only checks class P. |
+| [cm_guide_per_user_workflow_mutation_test](cm_guide_per_user_workflow_mutation_test.md) | Six cases, including T5: an honestly-tracked INCOMPLETE guide still fails, because tracking a gap does not discharge it. |
+| [cm_healthcheck_covers_served_ports_mutation_test](cm_healthcheck_covers_served_ports_mutation_test.md) | The BOB-138 shape, a 71870-contains-7187 substring near-miss, and two false-null cases where an empty manifest must FAIL rather than pass. |
+| [cm_helix_deps_manifest_present_mutation_test](cm_helix_deps_manifest_present_mutation_test.md) | Eleven FAIL classes, four BLIND classes including an EMPTY-GITDIR that is not a checkout, then seventeen engine mutants. |
+| [cm_helix_deps_ref_matches_gitlink_mutation_test](cm_helix_deps_ref_matches_gitlink_mutation_test.md) | Manifest ref versus gitlink, including nested entries, order-independent parsing, and an empty deps list that must BLIND. |
+| [cm_hub_engine_no_ownorg_nesting_mutation_test](cm_hub_engine_no_ownorg_nesting_mutation_test.md) | Nine FAIL, one BLIND and two SKIP fixtures; UNINIT-EMPTY-DIR proves an empty engine directory is not a checkout. |
+| [cm_installer_no_push_no_force_mutation_test](cm_installer_no_push_no_force_mutation_test.md) | The largest mutant suite: obfuscated push spellings, wrapper edits, stale allow-list entries, and three golden-FALSE families. |
+| [cm_installer_script_modes_mutation_test](cm_installer_script_modes_mutation_test.md) | The INDEX mode decides, not the working tree; F2 is tracked 100644 with a 0755 worktree, and must FAIL. |
+| [cm_installer_snippets_consistent_mutation_test](cm_installer_snippets_consistent_mutation_test.md) | Every published install snippet must be the same canonical one; a duplicate snippet inside the printer is a defect. |
+| [cm_installer_truncation_safe_mutation_test](cm_installer_truncation_safe_mutation_test.md) | Four mutations of the truncation sentinel, including the argument-only guard that leaves the zero-argument `curl | bash` path open. |
+| [cm_instrument_trap_scan_mutation_test](cm_instrument_trap_scan_mutation_test.md) | Disables one class matcher outside the control needle's path, so the miss is attributable; class 3 would blind the scanner and prove nothing. |
+| [cm_issue_sync_template_default_off_mutation_test](cm_issue_sync_template_default_off_mutation_test.md) | Eight planted defects in the mirror template, including a YAML 1.1 bare boolean and a validator that stops rejecting unknown keys. |
+| [cm_issue_sync_verifier_proof_mutation_test](cm_issue_sync_verifier_proof_mutation_test.md) | Eighteen mutations; V1 is an always-in-sync verifier and V3 is the false-null where unconfirmed legs read as clean. |
+| [cm_issues_sync_pipeline_proof_mutation_test](cm_issues_sync_pipeline_proof_mutation_test.md) | The §11.4.300 facade and inbound path: loop prevention via the footer key, token printing, secret scanning and the P8 honest-skip NOTE. |
+| [cm_jev_bootstrap_idempotent_mutation_test](cm_jev_bootstrap_idempotent_mutation_test.md) | Proves the hook wiring, digest-verified idempotence, the nested-start recursion guard (by invocation count) and that a no-op bootstrap is refused. |
+| [cm_jev_token_reduction_mutation_test](cm_jev_token_reduction_mutation_test.md) | An inflated AFTER (a x1.2 copy of BEFORE) must fail, and two empty captures must never read as agreement. |
+| [cm_jev_wiring_mutation_test](cm_jev_wiring_mutation_test.md) | A removed kimi hook block must fail naming kimi, and a decision endpoint inside a chat-model config must fail under clause 5. |
