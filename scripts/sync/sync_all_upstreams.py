@@ -34,7 +34,9 @@ Safety (Constitution §11.4.113, §9.2, §11.4.84, §11.4.10, §11.4.201, §11.4
     or compares files (status runs the clean filter of a modified file; a checkout or fast-forward runs
     the smudge filter). The engine does not disable filters: that would break LFS-style repositories.
 """
-import argparse
+# The block below carries a noqa because isort would move the os alias import up beside `import os`, while
+# CM-SYNC-UPSTREAMS-FF-ONLY requires that alias to be the module statement DIRECTLY before the scrub loop.
+import argparse  # noqa: I001
 import concurrent.futures
 import datetime
 import errno
@@ -52,8 +54,9 @@ import sys
 import tempfile
 import threading
 import time
+
 import os as _ge_os  # git-env-hermetic: clear the caller's repository-locating git variables first (list = CL_GIT_SCRUB_VARS of scripts/lib/constitution_layout.sh; checked by scripts/validation/git_env_class_census.py)
-for _ge_v in "GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_NAMESPACE GIT_SHALLOW_FILE GIT_GRAFT_FILE GIT_REPLACE_REF_BASE GIT_NO_REPLACE_OBJECTS GIT_QUARANTINE_PATH GIT_INTERNAL_SUPER_PREFIX".split(): _ge_os.environ.pop(_ge_v, None)
+for _ge_v in "GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_NAMESPACE GIT_SHALLOW_FILE GIT_GRAFT_FILE GIT_REPLACE_REF_BASE GIT_NO_REPLACE_OBJECTS GIT_QUARANTINE_PATH GIT_INTERNAL_SUPER_PREFIX".split(): _ge_os.environ.pop(_ge_v, None)  # noqa: SIM905 - the census gate accepts this scrub only in the "...".split() shape (git_env_class_census.py py_top_scrub)
 
 SCHEMA = "helix.sync_upstreams/1"
 EXIT_OK, EXIT_FAIL, EXIT_USAGE, EXIT_BEHIND, EXIT_ATTENTION = 0, 1, 2, 3, 4
@@ -302,9 +305,8 @@ def check_git_args(args):
         if not (rest and rest[0] in ("--get", "--get-regexp")) and not (len(rest) == 3 and rest[:2] == ["-z", "--get-regexp"]) \
                 and not (len(rest) == 5 and rest[:4] == ["--file", ".gitmodules", "-z", "--get-regexp"]):
             raise GitRefused("config is read-only here: config --get|--get-regexp ...")
-    elif sub == "remote":
-        if rest:
-            raise GitRefused("remote is read-only here: bare 'git remote'")
+    elif sub == "remote" and rest:
+        raise GitRefused("remote is read-only here: bare 'git remote'")
     check_object_names(sub, rest)
     return tuple(args)
 
@@ -402,7 +404,7 @@ def register_secret(url):
         return
     info = url[m.end():at]
     pieces = {info, info.partition(":")[2]}
-    for p in list(pieces):
+    for p in list(pieces):  # noqa: PERF101 - the body adds to `pieces`, so the snapshot is required
         pieces.update(p.split("\n"))
     with _KNOWN_LOCK:
         _KNOWN.update(p for p in pieces if len(p) >= 8)
@@ -448,7 +450,7 @@ def redact_report(obj, path, hits):
             out[rk] = redact_report(v, path + "." + rk, hits)
         return out
     if isinstance(obj, list):
-        return [redact_report(v, "%s[%d]" % (path, i), hits) for i, v in enumerate(obj)]
+        return [redact_report(v, f"{path}[{i}]", hits) for i, v in enumerate(obj)]
     if isinstance(obj, str):
         if strip_secrets(obj) != obj:
             hits.append(path)
@@ -550,9 +552,9 @@ def proc_run_git(git_bin, repo, args, env, limit, level=1):
             p.wait(timeout=5)
         except subprocess.TimeoutExpired:
             pass
-        return why, None, "", "{}; ended by {}".format({"timeout": "timeout after %ds" % int(limit),
+        return why, None, "", "{}; ended by {}".format({"timeout": f"timeout after {int(limit)}s",
                                                     "interrupted": "stopped by a signal",
-                                                    "output-too-large": "more than %d bytes of output" % OUT_CAP}[why],
+                                                    "output-too-large": f"more than {OUT_CAP} bytes of output"}[why],
                                                    ended_by or "nothing (the process had already ended)")
     if dropped:  # drop the partial first line of the tail: a URL is never kept without its scheme (RV4-3)
         nl = err.find(b"\n")
@@ -810,7 +812,9 @@ class Runner:
 
 # ───────────────────────────── helpers ─────────────────────────────
 def now_utc():
-    return datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    # CM-SYNC-UPSTREAMS-FF-ONLY allow-lists `datetime.timezone.utc` by name and rejects `datetime.UTC`, so the
+    # spelled-out form stays.
+    return datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")  # noqa: UP017
 
 
 def g_out(r, repo, args, ok, want=None, final=False):
@@ -860,7 +864,10 @@ def is_ancestor(r, repo, a, b):
 
 def count_range(r, repo, a, b):
     """(ahead_of_b, behind_b) for a vs b, or None (no answer, recorded)."""
-    out = g_out(r, repo, ["rev-list", "--left-right", "--count", f"{obj(a)}...{obj(b)}", "--"], ok=(0,), want=TWO_COUNTS_RE)
+    # the CM-SYNC-UPSTREAMS-FF-ONLY oracle matches this exact call-site text (its count_range row), so the
+    # percent form stays: rewriting it to an f-string makes the gate report "oracle row with no call site".
+    out = g_out(r, repo, ["rev-list", "--left-right", "--count", "%s...%s" % (obj(a), obj(b)), "--"], ok=(0,),  # noqa: UP031
+               want=TWO_COUNTS_RE)
     if out is None:
         return None
     parts = out.split()
@@ -1309,7 +1316,7 @@ def begin_write(r, gitdir, op, target, final=False):
         return None, "blocked:" + why
     with r.lock:
         r.writes += 1
-        write_id = "%s:%d:%d" % (r.run_id, os.getpid(), r.writes)
+        write_id = f"{r.run_id}:{os.getpid()}:{r.writes}"
     got = write_marker(gitdir, op, target, r.run_id, write_id)
     if got == MARKER_EXISTS:
         return None, "blocked:write-marker-present"
@@ -1418,7 +1425,8 @@ def inspect_local(r, repo, branch):
         if not safe_remote(n):
             remotes.append({"name": redact(n), "url": "", "fetch": "skipped", "state": "invalid-name"})
             continue
-        url = g_out(r, p, ["config", "--get", f"remote.{n}.url"], ok=(0, 1)) or ""
+        # same contract as count_range above: the gate's inspect_local row matches this exact text.
+        url = g_out(r, p, ["config", "--get", "remote.%s.url" % n], ok=(0, 1)) or ""  # noqa: UP031
         register_secret(url)  # before any fetch thread starts: a secret git repeats without its URL is removed too
         # "name" is what the report shows (redacted, n-2); "_name" is the real name every git call uses
         remotes.append({"name": redact(n), "_name": n, "url": redact_url(url), "_url": url, "fetch": "not-run"})
@@ -1492,7 +1500,7 @@ def fetch_repo(r, repo, tags):
         if res.rc != 0:
             rem["fetch_failure"] = classify_fetch_failure(res.rc, res.err)
             lines = [l for l in redact(res.err).splitlines() if l.strip()]
-            rem["fetch_error"] = lines[-1][:300] if lines else "git exit %d" % res.rc
+            rem["fetch_error"] = lines[-1][:300] if lines else f"git exit {res.rc}"
             if rem["fetch_failure"] != "tag-rejected":
                 rem["fetch"] = "failed"
                 continue
@@ -1739,9 +1747,7 @@ def has_update(rec):
     if rec.get("branch") and rec.get("local_vs_target") == "behind":
         return True
     pin = rec.get("pin") or {}
-    if pin.get("state") == "behind-main" and rec.get("own_org"):
-        return True
-    return False
+    return bool(pin.get("state") == "behind-main" and rec.get("own_org"))
 
 
 # ───────────────────────────── discovery ─────────────────────────────
@@ -2417,7 +2423,7 @@ def main(argv):
     res = r.run(start_dir, ["rev-parse", "--show-toplevel"], ok=(0, 128), want=ABS_PATH_RE)
     if not res.answered:
         print(f"sync-upstreams: BLIND: git gave no answer for the work-tree top level of {redact(start_dir)} ({res.why}); nothing was done", file=sys.stderr)
-        print("RESULT: BLIND exit=%d" % EXIT_BLIND)
+        print(f"RESULT: BLIND exit={EXIT_BLIND}")
         return EXIT_BLIND
     top = res.text()
     if not top:
@@ -2425,7 +2431,7 @@ def main(argv):
         # pointer, an unknown extension, dubious ownership) is no answer (review round 3, F1 class)
         if path_kind(os.path.join(start_dir, ".git")) != "absent":
             print("sync-upstreams: BLIND: git cannot read the repository at {} ({}); nothing was done".format(redact(start_dir), redact(res.err).strip()[-200:] or f"rc:{res.rc}"), file=sys.stderr)
-            print("RESULT: BLIND exit=%d" % EXIT_BLIND)
+            print(f"RESULT: BLIND exit={EXIT_BLIND}")
             return EXIT_BLIND
         print(f"sync-upstreams: ERROR: {redact(start_dir)} is not inside a git work tree", file=sys.stderr)
         return EXIT_USAGE
@@ -2433,7 +2439,9 @@ def main(argv):
     if a.root and os.path.realpath(a.root) != root:
         print(f"sync-upstreams: ERROR: --root must be the top level of a work tree ({redact(root)})", file=sys.stderr)
         return EXIT_USAGE
-    run_id = a.run_id or "%s-%d" % (datetime.datetime.now(datetime.timezone.utc).strftime("%Y%m%dT%H%M%SZ"), os.getpid())
+    # same allow-list as now_utc() above: `datetime.timezone.utc` by name (noqa: UP017).
+    now = datetime.datetime.now(datetime.timezone.utc)  # noqa: UP017
+    run_id = a.run_id or f"{now.strftime('%Y%m%dT%H%M%SZ')}-{os.getpid()}"
     if not re.match(r"^[A-Za-z0-9._-]{1,80}$", run_id) or run_id in (".", ".."):
         print("sync-upstreams: ERROR: --run-id must match [A-Za-z0-9._-]{1,80}", file=sys.stderr)
         return EXIT_USAGE
@@ -2471,13 +2479,13 @@ def main(argv):
     if not common:
         print(f"sync-upstreams: BLIND: git gave no answer for the git common dir of {redact(root)}; nothing was done",
               file=sys.stderr)
-        print("RESULT: BLIND exit=%d" % EXIT_BLIND)
+        print(f"RESULT: BLIND exit={EXIT_BLIND}")
         return EXIT_BLIND
     lock_path = os.path.join(common, "helix-sync-upstreams.lock")
     lock_fd, lerr = fs_open_lock(lock_path)
     if lock_fd is None:  # not "another run": the lock cannot be opened at all (RV5-2), or is no file (round 9)
         print(f"sync-upstreams: ERROR: cannot open the run lock {redact(lock_path)} ({redact(lerr)}); nothing was done", file=sys.stderr)
-        print("RESULT: FAILED exit=%d" % EXIT_FAIL)
+        print(f"RESULT: FAILED exit={EXIT_FAIL}")
         return EXIT_FAIL
     try:
         fcntl.flock(lock_fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
@@ -2487,7 +2495,7 @@ def main(argv):
             print(f"sync-upstreams: ERROR: another sync run holds {redact(lock_path)} (exit 7, nothing done)", file=sys.stderr)
             return EXIT_LOCKED
         print(f"sync-upstreams: ERROR: cannot take the run lock {redact(lock_path)} ({redact(e.strerror or str(e))}); nothing was done", file=sys.stderr)
-        print("RESULT: FAILED exit=%d" % EXIT_FAIL)
+        print(f"RESULT: FAILED exit={EXIT_FAIL}")
         return EXIT_FAIL
     held = [lock_fd]  # every lock this run holds (the root's, then one per repository; RV4-11), closed below
     try:
@@ -2548,7 +2556,7 @@ def run(a, r, mode, root, run_id, out_dir, tty, held, root_common):
             return EXIT_LOCKED
         # RV7-6: an flock that is refused (ENOLCK, ...) is "cannot take", an open that fails is "cannot open"
         print("sync-upstreams: ERROR: cannot {} the run lock {} ({}); nothing fetched or changed".format("open" if busy[1] is None else "take", redact(busy[0]), redact(busy[2])), file=sys.stderr)
-        print("RESULT: FAILED exit=%d" % EXIT_FAIL)
+        print(f"RESULT: FAILED exit={EXIT_FAIL}")
         return EXIT_FAIL
     # the write-in-progress marker of an earlier run (RV5-1): a clean repository shows nothing of that write, so in
     # --apply (locks held) the marker is cleared and noted; with leftovers it stays and the repository is blocked
@@ -2582,12 +2590,10 @@ def run(a, r, mode, root, run_id, out_dir, tty, held, root_common):
     consent_source = "flags"
     if tty:
         consent_source = "interactive"
-        tty.say("sync-upstreams: %d repositories (%d initialised), %d remotes under %s; mode %s"
-                % (len(repos), len(live), n_remotes, root, mode))
+        tty.say(f"sync-upstreams: {len(repos)} repositories ({len(live)} initialised), {n_remotes} remotes under {root}; mode {mode}")
         if consent["fetch"]:
-            consent["fetch"] = tty.ask("Fetch every remote of the %d initialised repositories now?" % len(live))
-    say(a, "root %s: %d repositories, %d initialised, %d remotes, mode %s, jobs %d"
-        % (root, len(repos), len(live), n_remotes, mode, jobs))
+            consent["fetch"] = tty.ask(f"Fetch every remote of the {len(live)} initialised repositories now?")
+    say(a, f"root {root}: {len(repos)} repositories, {len(live)} initialised, {n_remotes} remotes, mode {mode}, jobs {jobs}")
     if consent["fetch"]:
         with concurrent.futures.ThreadPoolExecutor(max_workers=jobs) as ex:
             list(ex.map(lambda x: fetch_repo(r, x, a.tags), live))
@@ -2604,11 +2610,11 @@ def run(a, r, mode, root, run_id, out_dir, tty, held, root_common):
     if mode == "apply":
         if tty:
             k = sum(1 for x in live if x.rec.get("branch") == a.branch and x.rec.get("local_vs_target") == "behind")
-            consent["integrate"] = tty.ask("Fast-forward %d repositories on %s (clean children follow their new pin)?"
-                                           % (k, a.branch)) if k else False
+            consent["integrate"] = tty.ask(f"Fast-forward {k} repositories on {a.branch} "
+                                           "(clean children follow their new pin)?") if k else False
             if a.advance_pins:
                 p = sum(1 for x in live if (x.rec.get("pin") or {}).get("state") == "behind-main")
-                consent["pins"] = tty.ask("Stage %d submodule pin advances (git add, never committed)?" % p) if p else False
+                consent["pins"] = tty.ask(f"Stage {p} submodule pin advances (git add, never committed)?") if p else False
         integrate(r, repos, a.branch, a.advance_pins, a.advance_third_party, a.strict_pins, consent)
     for x in repos:
         rec = x.rec
@@ -2719,19 +2725,20 @@ def run(a, r, mode, root, run_id, out_dir, tty, held, root_common):
             if rec.get("moved"):
                 print("sync-upstreams: moved {} {} -> {}".format(rec["path"], rec.get("head_before"), rec.get("head_after")),
                       file=sys.stderr)
-        print("RESULT: FAILED exit=%d" % EXIT_FAIL)
+        print(f"RESULT: FAILED exit={EXIT_FAIL}")
         return EXIT_FAIL
     # --quiet prints every repository that is not current (a not-initialised or blind one included; review round 3, F1)
     for rec in report["repos"]:
-        say(a, "%-40s %-15s %s" % (rec["path"], rec.get("result"), ",".join(rec.get("reasons", [])) or "-"),
+        say(a, f"{rec['path']:<40} {rec.get('result')!s:<15} "
+               f"{','.join(rec.get('reasons', [])) or '-'}",
             always=rec.get("result") != "current")
     for h in report["next_steps"]:
         say(a, "next step (never run automatically): " + h, always=True)
     if tty:
-        tty.say("sync-upstreams: %s (exit %d); report %s" % (verdict, code, out_dir))
+        tty.say(f"sync-upstreams: {verdict} (exit {code}); report {out_dir}")
     print("REPORT_JSON={}".format(os.path.join(out_dir, "sync_report.json")))
     print("CANONICAL_SHA256={}".format(report["canonical_sha256"]))
-    print("RESULT: %s exit=%d" % (verdict, code))
+    print(f"RESULT: {verdict} exit={code}")
     return code
 
 
@@ -2740,9 +2747,9 @@ def entry(argv):
     and the run is FAILED (exit 1), never a crash that prints raw values (review round 3, class D)."""
     try:
         return main(argv)
-    except Exception as e:
+    except Exception as e:  # noqa: BLE001 - top-level guard: a crash must still exit FAILED, never print raw values
         print(f"sync-upstreams: internal error: {redact(repr(type(e)))}: {redact(str(e))}", file=sys.stderr)
-        print("RESULT: FAILED exit=%d" % EXIT_FAIL)
+        print(f"RESULT: FAILED exit={EXIT_FAIL}")
         return EXIT_FAIL
 
 

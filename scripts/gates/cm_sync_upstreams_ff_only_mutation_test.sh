@@ -206,7 +206,7 @@ case_ K16-ENV 1 py '"SSH_ASKPASS", "GIT_CONFIG_PARAMETERS", "GIT_CONFIG_COUNT",'
 case_ S1-REDACT 1 py '    at = line.rfind("@")' '    at = line.find("@")'
 case_ NO-REFMAP 1 py '"--refmap=", "--", remote' '"--", remote'
 case_ PRUNE-IN-FETCH 1 py '"fetch", "--no-prune", "--no-prune-tags"' '"fetch", "--prune", "--no-prune-tags"'
-case_ MIRROR-REFSPEC 1 py '"+refs/heads/*:refs/remotes/%s/*" % remote' '"+refs/heads/*:refs/heads/*"'
+case_ MIRROR-REFSPEC 1 py 'f"+refs/heads/*:refs/remotes/{remote}/*"' '"+refs/heads/*:refs/heads/*"'
 case_ FORCED-TAGS 1 py 'a.append("refs/tags/*:refs/tags/*")' 'a.append("+refs/tags/*:refs/tags/*")'
 case_ X01-STATUS-OK128 1 py '    st = r.run(p, STATUS_ARGS, ok=(0,))
     if not st.answered:' '    st = r.run(p, STATUS_ARGS, ok=(0, 128))
@@ -267,7 +267,7 @@ def _w(r, p):
 def now_utc():'
 case_ CFG-CASE-OVERRIDE 1 py '"fetch.recurseSubmodules=false", "core.askPass=",' '"fetch.recurseSubmodules=false", "core.askPass=", "CORE.HOOKSPATH=.githooks",'
 case_ CFG-EXTRA-KEY 1 py '"fetch.recurseSubmodules=false", "core.askPass=",' '"fetch.recurseSubmodules=false", "core.askPass=", "core.sshCommand=sh",'
-case_ TRACE-KEPT 1 py 'k in _SCRUB or k.startswith("GIT_TRACE") or ' 'k in _SCRUB or '
+case_ TRACE-KEPT 1 py 'if (k in _SCRUB or k.startswith(("GIT_TRACE", "GIT_CONFIG_KEY_", "GIT_CONFIG_VALUE_"))):' 'if k in _SCRUB:'
 case_ CURL-VERBOSE-KEPT 1 py '"GIT_CURL_VERBOSE", ' ''
 case_ AUTH-NOT-REDACTED 1 py '_AUTH.sub(r"\1[REDACTED]", strip_userinfo(text))' 'strip_userinfo(text)'
 case_ REDACT-URL-LINEWISE 1 py '        u = u[:m.end()] + u[at + 1:]
@@ -275,7 +275,7 @@ case_ REDACT-URL-LINEWISE 1 py '        u = u[:m.end()] + u[at + 1:]
 '
 case_ REPORT-KEY-RAW 1 py '            rk = redact(k)  # a key' '            rk = k  # a key'
 case_ REGISTRY-OFF 1 py '        _KNOWN.update(p for p in pieces if len(p) >= 8)' '        pass'
-case_ ARGPARSE-RAW 1 py '(self.prog, redact(message))' '(self.prog, message)'
+case_ ARGPARSE-RAW 1 py 'print(f"{self.prog}: error: {redact(message)}", file=sys.stderr)' 'print(f"{self.prog}: error: {message}", file=sys.stderr)'
 case_ SITE-MOVED 1 py '    names = g_out(r, p, ["remote"], ok=(0,))' '    names = (lambda: g_out(r, p, ["remote"], ok=(0,)))()'
 # round 9: the errno / stat modules added for the path-access layer are allow-listed by exact name only
 case_ STAT-NAME-UNLISTED 1 py '        if not stat.S_ISREG(st.st_mode):' '        if not stat.filemode(st.st_mode):'
@@ -318,7 +318,7 @@ case_ R12-CHECKOUT-BARE-ID 1 py '["checkout", "--quiet", "--detach", obj(target)
 case_ R12-NO-OBJECT-NAMES 1 py '    check_object_names(sub, rest)
 ' ''
 case_ R12-OBJ-BARE 1 py 'return sha + "^{commit}" if isinstance(sha, str) and SHA_RE.fullmatch(sha) else INVALID_OBJ' 'return sha if isinstance(sha, str) and SHA_RE.fullmatch(sha) else INVALID_OBJ'
-case_ R12-UPSTREAM-DWIM 1 py '        res, sha = resolve_ref_exact(r, p, "refs/remotes/%s/%s" % (rem["_name"], branch), notes)' '        res = r.run(p, ["rev-parse", "--verify", "-q", "refs/remotes/%s/%s^{commit}" % (rem["_name"], branch)], ok=(0, 1), want=SHA_RE)
+case_ R12-UPSTREAM-DWIM 1 py '        res, sha = resolve_ref_exact(r, p, "refs/remotes/{}/{}".format(rem["_name"], branch), notes)' '        res = r.run(p, ["rev-parse", "--verify", "-q", "refs/remotes/%s/%s^{commit}" % (rem["_name"], branch)], ok=(0, 1), want=SHA_RE)
         sha = res.text()'
 case_ R12-EXACT-ANY-PATTERN 1 py 'and valid_branch_name(ref[len("refs/"):])' ''
 case_ R12-NO-PIN 1 py '    env.update(OBJECT_VISIBILITY_PIN)

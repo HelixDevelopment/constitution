@@ -60,10 +60,11 @@ import errno
 import importlib.util
 import json
 import os
+import os as _ge_os  # git-env-hermetic: clear the caller's repository-locating git variables first (list = CL_GIT_SCRUB_VARS of scripts/lib/constitution_layout.sh; checked by scripts/validation/git_env_class_census.py)
 import subprocess
 import sys
-import os as _ge_os  # git-env-hermetic: clear the caller's repository-locating git variables first (list = CL_GIT_SCRUB_VARS of scripts/lib/constitution_layout.sh; checked by scripts/validation/git_env_class_census.py)
-for _ge_v in "GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_NAMESPACE GIT_SHALLOW_FILE GIT_GRAFT_FILE GIT_REPLACE_REF_BASE GIT_NO_REPLACE_OBJECTS GIT_QUARANTINE_PATH GIT_INTERNAL_SUPER_PREFIX".split(): _ge_os.environ.pop(_ge_v, None)
+
+for _ge_v in "GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_NAMESPACE GIT_SHALLOW_FILE GIT_GRAFT_FILE GIT_REPLACE_REF_BASE GIT_NO_REPLACE_OBJECTS GIT_QUARANTINE_PATH GIT_INTERNAL_SUPER_PREFIX".split(): _ge_os.environ.pop(_ge_v, None)  # noqa: SIM905 - the census gate accepts this scrub only in the "...".split() shape (git_env_class_census.py py_top_scrub)
 
 WRITES = ("merge", "checkout", "add")
 SITES = {"ff": "fast-forward", "pin": "advance-pin", "follow": "follow-pin", "stage": "stage-pin"}
@@ -194,7 +195,7 @@ def main(argv):
 
     def gitdir_of(repo):
         out = subprocess.run(["git", "-C", repo, "rev-parse", "--absolute-git-dir"], stdout=subprocess.PIPE,
-                             stderr=subprocess.DEVNULL, text=True).stdout.strip()
+                             stderr=subprocess.DEVNULL, text=True, check=False).stdout.strip()
         return out
 
     if fault.startswith("plant-") and BEGIN:
@@ -254,7 +255,7 @@ def main(argv):
 
     def common_of(repo):
         return subprocess.run(["git", "-C", repo, "rev-parse", "--path-format=absolute", "--git-common-dir"],
-                              stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True).stdout.strip()
+                              stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True, check=False).stdout.strip()
 
     def run_git(git_bin, repo, args_, env, limit, level=1):
         if args_[:1] and args_[0] in WRITES:
@@ -289,7 +290,7 @@ def main(argv):
                 adds.append(repo)
                 if len(adds) == 1:
                     open(os.path.join(gd, "index.lock"), "w").close()  # what a SIGKILLed git add leaves
-                    return "timeout", None, "", "timeout after %ds; ended by SIGKILL" % int(limit)
+                    return "timeout", None, "", f"timeout after {int(limit)}s; ended by SIGKILL"
         return real_run_git(git_bin, repo, args_, env, limit, level)
     eng.proc_run_git = run_git
 
