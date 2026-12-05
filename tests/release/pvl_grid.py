@@ -210,7 +210,7 @@ def main(argv):
     con.commit()
     con.close()
     p = subprocess.run([sys.executable, "-I", os.path.abspath(checker), "--root", fx["root"], "--today", "2026-11-16", db],
-                       capture_output=True, text=True, cwd=work)
+                       capture_output=True, text=True, cwd=work, check=False)
     if not re.search(r"^CHECKED items=\d+ ", p.stdout, re.MULTILINE):
         print("GRID-BLIND the command line run gave no CHECKED line (rc %d): %s" % (p.returncode, p.stdout[-300:]))
         return 2

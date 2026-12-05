@@ -45,7 +45,7 @@ def own_mutants(repo):
         for ln in fh:
             if ln.startswith("#") or not ln.strip():
                 continue
-            mid, rel, old, new, why = ln.rstrip("\n").split("\t", 4)
+            mid, rel, old, new, _why = ln.rstrip("\n").split("\t", 4)
             out.append((mid, rel, ast.literal_eval(old), ast.literal_eval(new)))
     return out
 
@@ -60,7 +60,7 @@ def retired_mutants(repo):
         for ln in fh:
             if ln.startswith("#") or not ln.strip():
                 continue
-            mid, rel, old, new, why = ln.rstrip("\n").split("\t", 4)
+            mid, rel, old, _new, _why = ln.rstrip("\n").split("\t", 4)
             out.append((mid, rel, ast.literal_eval(old)))
     return out
 
@@ -78,14 +78,14 @@ def equivalent_mutants(repo):
         for ln in fh:
             if ln.startswith("#") or not ln.strip():
                 continue
-            mid, rel, old, new, why = ln.rstrip("\n").split("\t", 4)
+            mid, rel, old, _new, why = ln.rstrip("\n").split("\t", 4)
             out.append((mid, rel, ast.literal_eval(old), why))
     return out
 
 
 def reviewer_mutants(repo):
     p = subprocess.run([sys.executable, "-I", os.path.join(HERE, "pvl_reviewer.py"), "mutants", repo],
-                       capture_output=True, text=True)
+                       capture_output=True, text=True, check=False)
     out = []
     for ln in p.stdout.splitlines():
         if ln.startswith("REV-MUT-SPEC "):
@@ -141,7 +141,7 @@ def api(box, work):
     con.commit()
     con.close()
     p = subprocess.run([sys.executable, "-I", os.path.join(box, CHECKER), "--root", fx["root"], "--today",
-                        F.TODAY.isoformat(), db], capture_output=True, text=True)
+                        F.TODAY.isoformat(), db], capture_output=True, text=True, check=False)
     failed = {ln.split()[1] for ln in p.stdout.splitlines() if ln.startswith("FAIL ")}
     want = {k for k, (_, ok) in bodies.items() if not ok}
     if p.returncode != 1 or failed != want:
@@ -177,7 +177,7 @@ def api_r6(box, work, F, fx, db):
     link = os.path.join(work, "rootsym")
     if not os.path.lexists(link):
         os.symlink(fx["root"], link)
-    p = subprocess.run(ck + ["--root", link, db], capture_output=True, text=True)
+    p = subprocess.run(ck + ["--root", link, db], capture_output=True, text=True, check=False)
     if "ROOT: {}".format(fx["root"]) not in p.stdout.splitlines():
         return 1
     good = "x\n\n" + F.line()
@@ -215,7 +215,7 @@ def api_r6(box, work, F, fx, db):
                 out.append((n, fh.read()))
         return out
     before = state()
-    p = subprocess.run(ck + ["--root", fx["root"], tdb], capture_output=True, text=True)
+    p = subprocess.run(ck + ["--root", fx["root"], tdb], capture_output=True, text=True, check=False)
     if p.returncode != 1 or "Traceback" in p.stdout + p.stderr or state() != before:
         return 1
     lines = p.stdout.splitlines()
@@ -225,7 +225,7 @@ def api_r6(box, work, F, fx, db):
     # in-place SQLite open would need to create -wal and -shm there and fail
     os.chmod(tdir, 0o555)
     try:
-        p = subprocess.run(ck + ["--root", fx["root"], tdb], capture_output=True, text=True)
+        p = subprocess.run(ck + ["--root", fx["root"], tdb], capture_output=True, text=True, check=False)
     finally:
         os.chmod(tdir, 0o755)
     if p.returncode != 1 or "CHECKED items=8 provisional_status=8 ok=1 fail=7" not in p.stdout.splitlines() \
@@ -234,7 +234,7 @@ def api_r6(box, work, F, fx, db):
     reg = os.path.join(work, "bad_reg.tsv")
     with open(reg, "wb") as fh:
         fh.write(b"board\tT1\n\xff\xfe\n")
-    p = subprocess.run(ck + ["--root", fx["root"], "--targets", reg, db], capture_output=True, text=True)
+    p = subprocess.run(ck + ["--root", fx["root"], "--targets", reg, db], capture_output=True, text=True, check=False)
     if p.returncode != 2 or "VERDICT: BLIND" not in p.stdout.splitlines() or "Traceback" in p.stdout + p.stderr:
         return 1
     return api_r7(box, work, F, fx, db)
@@ -269,7 +269,7 @@ def api_r7(box, work, F, fx, db):
     os.symlink(real, link)
     try:
         for path in (real, link):
-            p = subprocess.run(ck + [path], capture_output=True, text=True, timeout=120)
+            p = subprocess.run(ck + [path], capture_output=True, text=True, timeout=120, check=False)
             if p.returncode != 1 or "CHECKED items=2 provisional_status=1 ok=0 fail=1" not in p.stdout.splitlines() \
                     or not any(ln.startswith("FAIL CON-909 ") for ln in p.stdout.splitlines()):
                 return 1
@@ -289,7 +289,7 @@ def api_r7(box, work, F, fx, db):
         c.close()
         make(q)
         try:
-            p = subprocess.run(ck + [q], capture_output=True, text=True, timeout=60)
+            p = subprocess.run(ck + [q], capture_output=True, text=True, timeout=60, check=False)
         except subprocess.TimeoutExpired:
             return 1
         if p.returncode != 2 or "is not a regular file" not in p.stdout or "Traceback" in p.stdout + p.stderr:
@@ -298,7 +298,7 @@ def api_r7(box, work, F, fx, db):
     if not os.path.lexists(fifo):
         os.mkfifo(fifo)
     try:
-        p = subprocess.run(ck + [fifo], capture_output=True, text=True, timeout=60)
+        p = subprocess.run(ck + [fifo], capture_output=True, text=True, timeout=60, check=False)
     except subprocess.TimeoutExpired:
         return 1
     if p.returncode != 2 or "is not a regular file" not in p.stdout:
@@ -345,7 +345,7 @@ def api_r7(box, work, F, fx, db):
         c.execute("insert into items values (?,?,?,?)", (k, "Ready for testing", b, "2026-11-01"))
     c.commit()
     c.close()
-    p = subprocess.run(ck + ["--targets", reg, rdb], capture_output=True, text=True, timeout=120)
+    p = subprocess.run(ck + ["--targets", reg, rdb], capture_output=True, text=True, timeout=120, check=False)
     failed = {ln.split()[1] for ln in p.stdout.splitlines() if ln.startswith("FAIL ")}
     if failed != {k for k, _, ok in bodies if not ok}:
         return 1
@@ -373,7 +373,7 @@ def api_r7(box, work, F, fx, db):
             return 1
     code = ("import runpy, sys; sys.modules['markdown_it'] = None; sys.argv = sys.argv[1:]; "
             "runpy.run_path(sys.argv[0], run_name='__main__')")
-    p = subprocess.run([sys.executable, "-I", "-c", code] + ck[2:] + [rdb], capture_output=True, text=True, timeout=120)
+    p = subprocess.run([sys.executable, "-I", "-c", code] + ck[2:] + [rdb], capture_output=True, text=True, timeout=120, check=False)
     if p.returncode != 2 or "VERDICT: BLIND" not in p.stdout.splitlines() or "reader is unavailable" not in p.stdout:
         return 1
     return api_r8(box, work, F, fx)
@@ -432,7 +432,7 @@ def api_r8(box, work, F, fx):
         c.execute("insert into items values (?,?,?,?)", (k, st, "x\n\n" + line, "2026-11-01"))
     c.commit()
     c.close()
-    p = subprocess.run(ck + [rdb], capture_output=True, text=True, timeout=120)
+    p = subprocess.run(ck + [rdb], capture_output=True, text=True, timeout=120, check=False)
     out = p.stdout.splitlines()
     n = len(bodies) + len(statuses)
     if p.returncode != 1 or "CHECKED items=%d provisional_status=%d ok=1 fail=%d" % (n + 1, n, n - 1) not in out:
@@ -539,7 +539,7 @@ def api_r8(box, work, F, fx):
             os.remove(alone)
         if not spilled:
             return 1
-        p = subprocess.run(ck + [hj], capture_output=True, text=True, timeout=120)
+        p = subprocess.run(ck + [hj], capture_output=True, text=True, timeout=120, check=False)
         if "CHECKED items=400 provisional_status=0 ok=0 fail=0" not in p.stdout.splitlines():
             return 1
     finally:
@@ -638,7 +638,7 @@ def run(box, work, name):
            "timing": py + [os.path.join(rl, "pvl_timing.py"), ck, os.path.join(work, "tim")],
            "inventory": py + [os.path.join(rl, "pvl_inventory.py"), ck, os.path.join(work, "inv")]}[name]
     try:
-        p = subprocess.run(cmd, capture_output=True, text=True, timeout=600)
+        p = subprocess.run(cmd, capture_output=True, text=True, timeout=600, check=False)
     except subprocess.TimeoutExpired:
         return 124
     if name == "timing" and p.returncode == 0 and "limit=1.00s" not in p.stdout:

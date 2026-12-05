@@ -75,19 +75,19 @@ def probes(repo, work, write):
     py = [sys.executable, "-I"]
     got = {}  # (probe, field, value-repr) -> (expect, verdict, reason)
     p = subprocess.run(py + [os.path.join(RD, "probe_r3.py.txt"), repo, os.path.join(work, "r3.json")], capture_output=True,
-                       text=True)
+                       text=True, check=False)
     head = json.loads(p.stdout.splitlines()[0])
     dos_worst = max(v[0] for v in head["dos"].values())
     for x in json.load(open(os.path.join(work, "r3.json"), encoding="utf-8")):
         got[("r3", x["field"], repr(x["value"]))] = (x["expect"], x["got"], x["reason"] or "")
-    p = subprocess.run(py + [os.path.join(RD, "probe_r3b.py.txt"), repo], capture_output=True, text=True)
+    p = subprocess.run(py + [os.path.join(RD, "probe_r3b.py.txt"), repo], capture_output=True, text=True, check=False)
     m3b = re.search(r"^separator-class cases (\d+) accepted (\d+)$", p.stdout, re.MULTILINE)
     shape = [ln for ln in p.stdout.split("--- shape-only job", 1)[-1].splitlines()[1:] if ln.strip()]
     r3b_ok = bool(m3b) and m3b.group(2) == "0" and shape and not any(ln.rstrip().endswith(" None") for ln in shape)
-    p = subprocess.run(py + [os.path.join(RD, "probe_r4.py.txt"), repo, repo], capture_output=True, text=True)
+    p = subprocess.run(py + [os.path.join(RD, "probe_r4.py.txt"), repo, repo], capture_output=True, text=True, check=False)
     for ln in p.stdout.splitlines():
         if ln.startswith(("MATCH\t", "MISMATCH\t")):
-            _, cls, f, exp, g, reason, val = ln.split("\t", 6)
+            _, _cls, f, exp, g, reason, val = ln.split("\t", 6)
             got[("r4", f, val)] = (exp, g, reason)
     changes = {(r[0], r[1], r[2]): r[3] for r in load_tsv("changes.tsv")}
     kept = narrowed = unexpl = stale = rev = 0
@@ -181,7 +181,7 @@ def probes_r7(repo, work):
             with open(src, "w", encoding="utf-8") as fh:
                 fh.write(text.replace(old, new))
             print(f"REV-R7-ADAPTED shapes: {old} -> {new} (the only change; THE LINE ALPHABET refuses '|')")
-        p = subprocess.run(py + [src, repo, wd], capture_output=True, text=True, env=env, timeout=600)
+        p = subprocess.run(py + [src, repo, wd], capture_output=True, text=True, env=env, timeout=600, check=False)
         if p.returncode != 0:
             bad += 1
             print("REV-R7-FAIL probe_%s rc=%d %s" % (probe, p.returncode, (p.stderr or p.stdout)[-200:]))
@@ -235,13 +235,13 @@ def probes_r6(repo, work):
     env = dict(os.environ, TMPDIR=work)
     os.makedirs(work, exist_ok=True)
     p = subprocess.run(py + [os.path.join(RD, "probe_r6.py.txt"), repo], capture_output=True, text=True, env=env,
-                       timeout=600)
+                       timeout=600, check=False)
     rows = [ln for ln in p.stdout.splitlines() if " accept=" in ln]
     danger = [ln for ln in rows if " DANGER " in ln]
     for ln in danger:
         print(f"REV-R6-DANGER {ln}")
     q = subprocess.run(py + [os.path.join(RD, "probe_hide.py.txt"), repo], capture_output=True, text=True, env=env,
-                       timeout=600)
+                       timeout=600, check=False)
     hide = [ln for ln in q.stdout.splitlines() if ln.startswith("== ")]
     hacc = [ln for ln in hide if " accept=True " in ln]
     for ln in hacc:

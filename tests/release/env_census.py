@@ -149,7 +149,7 @@ def check(log, a):
             if fd not in opts["--allow-fd"]:
                 findings.append("{}: file descriptor {} is inherited (not close-on-exec)".format(r["cmd"], fd))
         for e in r["env"]:
-            name, eq, val = e.partition("=")
+            name, eq, _val = e.partition("=")
             if not eq:
                 findings.append("%s: an entry with no '=' (%d bytes)" % (r["cmd"], len(e)))
                 continue
@@ -237,7 +237,7 @@ def classes(lib):
     send, sshs = [], "ssh"
     try:
         out = subprocess.run(["ssh", "-G", "-o", "SendEnv=ZZNEEDLE8", "release-census.invalid"], capture_output=True,
-                             text=True, timeout=20).stdout
+                             text=True, timeout=20, check=False).stdout
         send = [l.split(None, 1)[1] for l in out.splitlines() if l.lower().startswith("sendenv ")]
         if "ZZNEEDLE8" not in send:
             print("BLIND: ssh -G does not show a SendEnv pattern given on its command line")
@@ -276,7 +276,7 @@ def classes(lib):
     args += ["ZZUNLISTED8", "x"]
     r = subprocess.run(["bash", "-c", '. "$1" || exit 3; type _rc_env_shape_ok >/dev/null 2>&1 || exit 3; shift\n'
                         'while [ $# -gt 0 ]; do if _rc_env_shape_ok "$1" "$2"; then echo K; else echo D; fi; shift 2; done',
-                        "_", lib] + args, capture_output=True, text=True, timeout=60)
+                        "_", lib] + args, capture_output=True, text=True, timeout=60, check=False)
     shutil.rmtree(tdir, ignore_errors=True)
     res = r.stdout.split()
     if r.returncode != 0 or len(res) != len(args) // 2:

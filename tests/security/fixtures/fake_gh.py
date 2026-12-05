@@ -52,5 +52,5 @@ if m == "PUT" and path.endswith("/actions/permissions") and "enabled=false" in f
             json.dump(st, open(sp, "w"))
 out = json.dumps(body)
 if jq:
-    out = subprocess.run(["jq", "-r", jq], input=out, capture_output=True, text=True).stdout.rstrip("\n")
+    out = subprocess.run(["jq", "-r", jq], input=out, capture_output=True, text=True, check=False).stdout.rstrip("\n")
 print(out)

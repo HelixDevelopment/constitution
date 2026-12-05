@@ -1358,7 +1358,7 @@ def main(argv):
                 cmd = (["bash", GATE, "--root", d] if suite == "gate" else
                        [sys.executable, "-I", os.path.join(HERE, "test_unit.py")] if suite == "unit" else
                        ["bash", SUITES[name]] + (["--only", only_] if only_ else []))
-                rc, out, t = run(cmd, env, LIMIT.get(name, 600))
+                rc, _out, t = run(cmd, env, LIMIT.get(name, 600))
                 dur += t
                 if rc != 0:
                     by = suite + ("(timeout)" if rc == "timeout" else "")

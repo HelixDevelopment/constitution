@@ -101,7 +101,7 @@ def inject(src, dst, mode, line):
 
 def check(analyser, path):
     return subprocess.run([sys.executable, '-I', analyser, 'check', path, 'prompt'],
-                          stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode
+                          stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False).returncode
 
 
 def main():

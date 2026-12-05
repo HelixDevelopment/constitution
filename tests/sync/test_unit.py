@@ -1071,35 +1071,35 @@ class RoundFive(unittest.TestCase):
         return r, c, writes
 
     def test_unread_branch_at_write_time_blocks(self):  # RV4-1: an unread symbolic ref is never "detached"
-        r, c, writes = self.integrate_with(
+        _r, c, writes = self.integrate_with(
             lambda repo, a: ("exit", 128, "", "fatal") if a[:1] == ["symbolic-ref"] and repo.endswith("libs/a")
             else None)
         self.assertEqual(writes, [])
         self.assertIn("unresolved:branch-recheck", json.dumps(c.rec["actions"]))
 
     def test_branch_at_write_time_blocks_a_pin_write(self):  # RV4-1: a user checked out a branch: never detached
-        r, c, writes = self.integrate_with(
+        _r, c, writes = self.integrate_with(
             lambda repo, a: ("exit", 0, "refs/heads/user-branch\n", "") if a[:1] == ["symbolic-ref"] and repo.endswith("libs/a")
             else None)
         self.assertEqual(writes, [])
         self.assertIn("blocked:branch-changed-before-write", json.dumps(c.rec["actions"]))
 
     def test_moved_head_at_write_time_blocks(self):  # RV4-1: a user commit after inspection is never overwritten
-        r, c, writes = self.integrate_with(
+        _r, c, writes = self.integrate_with(
             lambda repo, a: ("exit", 0, "c" * 40 + "\n", "") if a[:2] == ["rev-parse", "--verify"]
             and repo.endswith("libs/a") else None)
         self.assertEqual(writes, [])
         self.assertIn("blocked:head-changed-before-write", json.dumps(c.rec["actions"]))
 
     def test_parent_head_tree_changed_blocks(self):  # RV4-2: a commit in the parent moved the gitlink
-        r, c, writes = self.integrate_with(
+        _r, c, writes = self.integrate_with(
             lambda repo, a: ("exit", 0, "160000 commit %s\tlibs/a\0" % ("d" * 40), "")
             if a[:4] == ["ls-tree", "-r", "-z", "HEAD"] else None)
         self.assertEqual(writes, [])
         self.assertIn("blocked:parent-index-changed", json.dumps(c.rec["actions"]))
 
     def test_head_not_at_target_after_write_is_a_failure(self):  # RV4-1 step 6: the write is verified
-        r, c, writes = self.integrate_with(
+        _r, c, writes = self.integrate_with(
             lambda repo, a: ("exit", 0, SHA + "\n", "") if a[:1] == ["rev-parse"] else None)
         self.assertEqual(writes, [("checkout", "--quiet", "--detach", "b" * 40 + "^{commit}")])  # never staged after a bad write
         self.assertTrue(c.rec.get("failed"))
@@ -1172,7 +1172,7 @@ class RoundSix(unittest.TestCase):  # review round 6 (RV5-1 .. RV5-7)
         self.assertFalse(r.run("/p", ["remote"], ok=(0,)).answered)  # an ordinary read is still refused
 
     def test_ordinary_read_keeps_the_deadline_bound(self):
-        F, r, seen = self.limits_runner(30)
+        _F, r, seen = self.limits_runner(30)
         r.run("/p", ["remote"], ok=(0,))
         self.assertLessEqual(seen[-1][1], 30)
         self.assertGreater(seen[-1][1], 20)
@@ -1213,7 +1213,7 @@ class RoundSix(unittest.TestCase):  # review round 6 (RV5-1 .. RV5-7)
     def test_write_limit_ends_the_call_with_sigterm_first(self):  # a real child: SIGTERM ends `sleep`
         F = fresh_engine("sync_engine_r6_term")
         d, fake = self.fake_git("exec sleep 30")
-        kind, code, out, err = F.proc_run_git(fake, d, ["status"], {"PATH": "/usr/bin:/bin"}, 1, 0)
+        kind, _code, _out, err = F.proc_run_git(fake, d, ["status"], {"PATH": "/usr/bin:/bin"}, 1, 0)
         self.assertEqual(kind, "timeout")
         self.assertIn("ended by SIGTERM", err)
 
@@ -1361,7 +1361,7 @@ class RoundSeven(unittest.TestCase):  # review round 7 (RV6-1 .. RV6-3)
 
     def test_started_is_false_only_without_a_process(self):
         F = fresh_engine("sync_engine_r7_started")
-        r, seen = self.runner(F, 30)
+        r, _seen = self.runner(F, 30)
         # refused by the allow-list (round 8: with a live token, else the token check would refuse it first)
         pushed = r.run("/r", ["push", "origin"], ok=(0,), write=True, token=live_token(self, F, r))
         self.assertEqual((pushed.why, pushed.started), ("refused", False))

@@ -1270,7 +1270,7 @@ class Round5Engine(unittest.TestCase):
 
     # oracle: SPECIFIED (expected outcome is hand-written from the policy or review finding, not read back from the engine)
     def test_i2_snapshot_must_match_checked_digest(self):
-        link, snap = self._wired_claude()
+        _link, snap = self._wired_claude()
         e = self.eng()
         e.acquire(False, mutating=True)
         w = [x for x in e.read_wiring() if x["agent"] == "claude"][0]
@@ -1460,7 +1460,7 @@ class Round6(unittest.TestCase):
         e.update(env or {})
         r = subprocess.run(["bash", os.path.join(ENGINE_DIR, "constitution_ext.sh"), "--root", self.root, "--project-root",
                             self.proj] + list(args), stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
-                           stderr=subprocess.STDOUT, text=True, env=e)
+                           stderr=subprocess.STDOUT, text=True, env=e, check=False)
         return r.returncode, r.stdout
 
     # ── IMPORTANT-1(a): the race ──
@@ -1627,7 +1627,7 @@ class Round6(unittest.TestCase):
     # ── IMPORTANT-2: secrets in MCP files ──
     def mcp_ext(self, js, extra_files=None, name="sx"):
         d = os.path.join(self.d, name)
-        t, m = _tree(d, dict({"commands/c/SKILL.md": b"hi\n", "s.json": js, "server.js": b"//\n"},
+        _t, _m = _tree(d, dict({"commands/c/SKILL.md": b"hi\n", "s.json": js, "server.js": b"//\n"},
                              **(extra_files or {})), "  mcp:\n    - name: m\n      file: s.json\n      env_vars: [API_URL]\n")
         return d
 
@@ -1799,7 +1799,7 @@ class Round6(unittest.TestCase):
         self.assertEqual(eB[0], 0, eB[1])
         final = os.path.join(self.root, "extensions", "_installed", "hello-fixture")
         self.assertTrue(os.path.isdir(final))
-        rc, out = self.cli("lock")  # A's next mutating command recovers its own journal
+        _rc, out = self.cli("lock")  # A's next mutating command recovers its own journal
         self.assertTrue(os.path.isdir(final), "A's rollback removed B's installed tree: " + out)
         self.assertEqual(self.cli_b(proj_b, "verify")[0], 0)
 
@@ -1825,7 +1825,7 @@ class Round6(unittest.TestCase):
         e = dict(os.environ, CONSTITUTION_EXT_NO_TTY="1", CONSTITUTION_JEV_HOOK="off", PYTHONDONTWRITEBYTECODE="1")
         r = subprocess.run(["bash", os.path.join(ENGINE_DIR, "constitution_ext.sh"), "--root", self.root, "--project-root", proj]
                            + list(args), stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
-                           text=True, env=e)
+                           text=True, env=e, check=False)
         return r.returncode, r.stdout
 
     # ── minors ──
@@ -2155,7 +2155,7 @@ class Round7(unittest.TestCase):
     def test_rm1_rm5_in_tree_means_real_files_of_the_right_type(self):
         files = {"bin/srv": b"#!/bin/sh\n", "bin/dir/f": b"x\n"}
         base = {"commands/c/SKILL.md": b"hi\n", "server.js": b"//\n"}
-        t, m = self.tree({"mcpServers": {}}, files=files)
+        t, _m = self.tree({"mcpServers": {}}, files=files)
         os.symlink("server.js", os.path.join(t, "lnk.js"))
         os.symlink("bin", os.path.join(t, "lnkdir"))
         os.symlink("../../..", os.path.join(t, "bin", "up"))
@@ -2224,7 +2224,7 @@ class Round7(unittest.TestCase):
                               text=True, env=dict(os.environ, GIT_CONFIG_GLOBAL="/dev/null",
                                                                 GIT_CONFIG_NOSYSTEM="1", GIT_AUTHOR_NAME="t",
                                                                 GIT_AUTHOR_EMAIL="t@x.invalid", GIT_COMMITTER_NAME="t",
-                                                                GIT_COMMITTER_EMAIL="t@x.invalid"))
+                                                                GIT_COMMITTER_EMAIL="t@x.invalid"), check=False)
 
     def snapshot(self, top):
         out = {}
@@ -2262,7 +2262,7 @@ class Round7(unittest.TestCase):
             r = subprocess.run(["bash", os.path.join(eng, "scripts", "constitution_ext", "constitution_ext.sh")] + args,
                                cwd=os.path.join(walk, "cwd"), stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
                                stderr=subprocess.STDOUT, text=True,
-                               env=dict(os.environ, CONSTITUTION_EXT_NO_TTY="1", CONSTITUTION_JEV_HOOK="off"))
+                               env=dict(os.environ, CONSTITUTION_EXT_NO_TTY="1", CONSTITUTION_JEV_HOOK="off"), check=False)
             self.assertEqual(r.returncode, 3, (args, r.stdout))
             self.assertIn("--root", r.stdout)
         self.assertEqual(self.snapshot(foreign), before, "the foreign project was touched")

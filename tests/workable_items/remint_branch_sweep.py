@@ -180,7 +180,7 @@ def control(src, work, timeout):
 
 
 def run_one(m, src, work, timeout):
-    key, line, s, t, text, value = m
+    key, line, s, t, _text, value = m
     d, path = write_copy(work, src[:s] + "(" + value + ")" + src[t:])
     try:
         py_compile.compile(path, doraise=True, cfile=os.path.join(d, "c.pyc"))
