@@ -1,0 +1,67 @@
+# cm_tracked_symlink_not_absolute_mutation_test.sh
+
+**Revision:** 1
+**Last modified:** 2026-12-05T04:10:00Z
+
+## Overview
+
+The paired §1.1 mutation test for `CM-TRACKED-SYMLINK-NOT-ABSOLUTE` (§1.1, §11.4.115(F)). A gate that can never
+FAIL is decoration, so this test builds a disposable repository fixture, asserts the real gate PASSES on the clean
+fixture (the anti-false-refusal half — refusing correct state is a FAIL-bluff of equal severity, §11.4.201(1)),
+then injects one defect per check and asserts that check — **named by id, not by count** — flips.
+
+| Mutant | Injection | Check that must fail |
+| --- | --- | --- |
+| `M1-absolute-tracked-link` | commit a tracked symlink with an absolute target (the SC-10 defect) | `TSA-A1-NO-ABSOLUTE-LINK` |
+| `M2-second-writer` | add a second script that hand-rolls `ln -sfn` into `.claude/skills` (the SC-01 defect) | `TSA-A4-ONE-WRITER` |
+| `M3-link-skills-writes-again` | reinstate link creation inside `link_skills()` | `TSA-A5-DELEGATION` |
+| `M4-authority-skips-mechanism` | the authority stops sourcing the portable-link library | `TSA-A3-ONE-MECHANISM` |
+| `M5-authority-stores-absolute` | the authority writes absolute text again (the flip mechanism itself) | `TSA-A8-FIXTURE-LINKS-PORTABLE` |
+| `M6-delegation-call-deleted` | the delegation call is renamed away | `TSA-A5-DELEGATION` |
+| `M7-stale-allowlist-row` | an exemption naming a path nobody tracks | `TSA-A1-NO-ABSOLUTE-LINK` |
+| `M8-blind-extractor` | the gate's own extractor is blinded (instrument mutant) | `TSA-A2-CONTROL-NEEDLE` → BLIND |
+
+`M8` is the one that matters most: with the extractor blinded, `TSA-A1` reports its vacuous PASS ("no absolute
+links") and only the control needle A2 stops that zero from reading as clean. The gate exits 2 on it.
+
+Determinism (§11.4.50): the gate is run N=3 against the clean fixture and the CHECK lines plus the exit code must
+be byte-identical across all three runs.
+
+## Prerequisites
+
+`bash`, `git`, `python3` (used for two of the mutants), `cp`, `sed`, `cmp`, `diff`, `mktemp`. Every fixture lives
+under a temp root with its own `HOME`; the real repository and the real `$HOME` are never written.
+
+## Usage examples
+
+```bash
+# the whole paired suite
+bash scripts/gates/cm_tracked_symlink_not_absolute_mutation_test.sh
+```
+
+## Edge cases
+
+- **A mutation that does not apply is reported as BAD, never as a kill.** An ineffective edit would otherwise make
+  a surviving defect look proven-absent — the tautology §11.4.115(F) refuses. (The first draft of this file had
+  exactly that bug: a rename to `portable_symlink_lib.sh.moved` still contains the original literal, so the
+  substring check kept matching and the mutant was a no-op. It was caught by this rule and fixed to a genuinely
+  different name.)
+- **A mutation that leaves the gate exiting 0 is a SURVIVED mutant**, whatever the named check says.
+- **The clean fixture must PASS every check**, not merely exit 0, so a check that silently degrades to SKIP on the
+  clean tree is caught here.
+
+## Internal behaviour
+
+`build()` stages a minimal but real repository: the real installers, the real library, the real data tables, the
+real entry points (for the A5 greps) and the real skills. Defects are injected into fresh copies of that fixture;
+the gate under test is always the REAL gate, pointed at the mutant copy with `--root`. `check_of` reads a single
+named check out of the gate's output, so an assertion can never be satisfied by a neighbouring failure.
+
+## Related scripts
+
+- `scripts/gates/cm_tracked_symlink_not_absolute.sh` — the gate under test.
+- `tests/extensions/test_link_authority.sh` — behavioural idempotency/containment suite.
+
+## Last verified
+
+2026-12-05 — `META PASS`: clean fixture green on all 9 checks, 8/8 mutants killed, N=3 deterministic.

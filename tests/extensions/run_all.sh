@@ -13,7 +13,7 @@ quick=0; [ "${1:-}" = "--quick" ] && quick=1
 failed=()
 echo "=== test_unit.py"; if python3 -I "$here/test_unit.py"; then :; else failed+=(test_unit); fi
 echo "=== pi-context-pruner/prune.test.mjs"; if node "$here/../../plugins/pi-context-pruner/prune.test.mjs"; then :; else failed+=(pi_context_pruner); fi
-suites=(test_cli test_security test_e2e test_determinism test_attacks test_provenance test_reviewfix test_round9 test_round10 test_round11 test_round12 test_wiring_ledger test_ownership_e01 test_install_agent_extensions test_update_agent_extensions test_agent_extension_surface test_relinked_counter)
+suites=(test_cli test_security test_e2e test_determinism test_attacks test_provenance test_reviewfix test_round9 test_round10 test_round11 test_round12 test_wiring_ledger test_ownership_e01 test_install_agent_extensions test_update_agent_extensions test_agent_extension_surface test_relinked_counter test_link_authority)
 [ "$quick" = 1 ] || suites+=(test_integration test_chaos test_stress_perf test_mutations test_wiring_ledger_mutations test_ownership_e01_mutations test_install_agent_extensions_mutation test_update_agent_extensions_mutation test_pi_context_pruner_mutation test_relinked_counter_mutation)
 for s in "${suites[@]}"; do
   echo "=== $s"; t0=$SECONDS

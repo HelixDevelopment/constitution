@@ -52,16 +52,19 @@ case "$cmd" in
       sa_claim "$root" "$name"
       sa_info "already active: $name (claim recorded for $(sa_session_id))"; exit 0
     fi
-    # relocation-proof relative link where the shared library is available
-    # hc_ln_relative stores a target RELATIVE to the link's own directory, so the
-    # link keeps resolving in every checkout on every host (§11.4.177). Falling
-    # back to a raw relative $src would create a link that resolves against
-    # .claude/skills/ and therefore dangles -- the exact defect the fail-safe
-    # check below catches, so the fallback uses an ABSOLUTE target instead.
-    if command -v hc_ln_relative >/dev/null 2>&1; then
-      hc_ln_relative "$src" "$link" >/dev/null 2>&1 || ln -sfn "$(cd "$src" && pwd)" "$link"
-    else
-      ln -sfn "$(cd "$src" && pwd)" "$link"
+    # LINK CREATION GOES THROUGH THE ONE MECHANISM, never an absolute fallback
+    # (CON-655 SC-01/SC-10). This used to fall back to `ln -sfn "$(cd "$src" &&
+    # pwd)"` — i.e. it wrote a HOST-BAKED ABSOLUTE target into .claude/skills/
+    # whenever the shared library was absent or its call failed, which is the
+    # exact defect class the library exists to prevent, in a third writer of the
+    # same directory the installers own. hc_ln_relative stores a target RELATIVE
+    # to the link's own directory, so the link keeps resolving in every checkout
+    # on every host (§11.4.177); if the mechanism is unavailable the honest
+    # outcome is a named failure, not a silently worse link.
+    if ! command -v hc_ln_relative >/dev/null 2>&1 || ! hc_ln_relative "$src" "$link" >/dev/null 2>&1; then
+      rm -f "$link" 2>/dev/null || true
+      sa_die "'$name' could not be activated: the portable-link mechanism (scripts/portable_symlink_lib.sh, hc_ln_relative) is unavailable or failed. Refusing to write an absolute (host-baked) link. The skill is NOT available."
+      exit 1
     fi
     # FAIL SAFE, NEVER SILENT (§11.4.201): prove the skill is really readable.
     if [ ! -r "$link/SKILL.md" ]; then
@@ -207,7 +210,13 @@ case "$cmd" in
         if ! sa_find_skill "$root" "$n" >/dev/null 2>&1; then
           tgt="$(readlink -f "$e" 2>/dev/null || true)"
           if [ -n "$tgt" ] && [ -r "$tgt/SKILL.md" ]; then
-            mkdir -p "$attic" && ln -sfn "$tgt" "$attic/$n"
+            # Through the ONE portable-link mechanism, never a hand-rolled
+            # `ln -sfn` (CON-655 SC-01/SC-10). The attic lives at a different
+            # depth than the active dir, so storing the ACTIVE link's text (or
+            # an absolute path) is exactly the mistake that produced the
+            # host-baked links; hc_ln_relative re-derives the target relative to
+            # the attic location and keeps resolving.
+            mkdir -p "$attic" && hc_ln_relative "$tgt" "$attic/$n" >/dev/null 2>&1 || true
           fi
           if [ ! -r "$attic/$n/SKILL.md" ]; then
             sa_warn "KEPT ACTIVE: $n — not resolvable in any pool source and could not be made re-activatable; refusing to prune (it would become unfindable)."

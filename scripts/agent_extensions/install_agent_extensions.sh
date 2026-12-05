@@ -59,6 +59,13 @@
 #                          scripts/extensions/probe_bridge_layers.sh, which this
 #                          mode NAMES rather than impersonates.
 #     --platforms auto|a,b only these platforms (default: auto = detected)
+#     --platforms auto|a,b only these platforms (default: auto = detected).
+#                          An EXPLICIT list is the caller's declared intent and
+#                          is wired even when detection of that platform is
+#                          inconclusive (the delegating installer
+#                          scripts/install_cli_agent_plugins.sh relies on this).
+#     --only-ext ID        wire just this one declared extension id
+#                          (scripts/install_cli_agent_plugins.sh --skill) 
 #     --non-interactive    consent already given; never prompt
 #     --yes                alias of --non-interactive
 #     --json               machine-readable report on stdout
@@ -107,6 +114,34 @@
 #   bash >= 4.2, coreutils (readlink, ln, mv), git (optional, project-root
 #   discovery), python3 (optional, --json).
 #
+# ── THIS SCRIPT IS THE SINGLE LINK AUTHORITY (§11.4.227 / CON-655 SC-01) ────
+#   Exactly ONE script in this repository writes agent-extension symlinks:
+#   this one. Every entry point — scripts/setup.sh, scripts/update.sh and
+#   scripts/post_update_hook.sh — ends up here, and the other CLI-agent
+#   installer (scripts/install_cli_agent_plugins.sh) DELEGATES its
+#   .claude/skills wiring to this script instead of writing the same
+#   destinations itself.
+#
+#   Why the rule exists (forensic, CON-655 SC-01): two installers wrote the
+#   SAME links with different target spellings — one relative, one absolute —
+#   and each run flipped the other's work, so every constitution pull produced
+#   a spurious diff and the absolute (host-baked) form ended up committed.
+#   Two writers for one destination is the defect; ONE authority is the fix,
+#   and gate CM-TRACKED-SYMLINK-NOT-ABSOLUTE fails if a second writer returns.
+#
+#   LINK RULE (§11.4.111 / §11.4.30): a link whose target is inside the
+#   project is stored RELATIVE, through scripts/portable_symlink_lib.sh, so it
+#   keeps resolving at any checkout path on any host. The library's honest
+#   ABSOLUTE fallback (two paths sharing no root, e.g. user scope writing into
+#   $HOME from a repo on another volume) is the ONLY path that may ever store
+#   an absolute target — and such a link lives outside the repository, so it
+#   is never tracked (a tracked absolute link is a machine-specific artifact
+#   masquerading as shared state).
+#
+#   IDEMPOTENCE: the stored text is always exactly what the library's
+#   hc_want_relative() reports, so a second run re-derives the same bytes and
+#   reports already-present — never a 'relinked' flip (SC-01's symptom).
+#
 # ── Cross-references ────────────────────────────────────────────────────────
 #   §11.4.228 (A)-(D) extension lifecycle + auto-wiring, §11.4.280 honest
 #   per-platform coverage gaps, §11.4.272, §11.4.201 (fail-safe, never
@@ -124,6 +159,17 @@ REPO_DIR=$(cd -- "$SELF_DIR/../.." && pwd -P) || exit 2
 PLATFORMS_FILE=${HELIX_AGENT_PLATFORMS_FILE:-$SELF_DIR/platforms.tsv}
 EXTENSIONS_FILE=${HELIX_AGENT_EXTENSIONS_FILE:-$SELF_DIR/extensions.tsv}
 
+# The ONE relative-link mechanism (§11.4.251: reuse, never a second copy of
+# the relative-path rule). Sourced from the constitution root so this script
+# stays the authority while the mechanism stays shared.
+PORTABLE_LIB="$REPO_DIR/scripts/portable_symlink_lib.sh"
+if [ ! -r "$PORTABLE_LIB" ]; then
+    printf 'install_agent_extensions: FATAL — link mechanism missing: %s (refusing to fall back to absolute ln -s)\n' "$PORTABLE_LIB" >&2
+    exit 2
+fi
+# shellcheck source=/dev/null
+. "$PORTABLE_LIB"
+
 HOME_DIR=${HOME:-}
 PROJECT_ROOT=${PROJECT_ROOT:-}
 SCOPE=project
@@ -135,6 +181,7 @@ JSON=0
 QUIET=0
 CONSENT=0
 PLATFORMS_FILTER=auto
+ONLY_EXT=""
 FIXTURE_MODE=0
 AXES=skills,mcp,instructions
 
@@ -156,6 +203,7 @@ while [ $# -gt 0 ]; do
         --list)         LIST_ONLY=1; shift ;;
         --status)       STATUS_ONLY=1; shift ;;
         --platforms)    PLATFORMS_FILTER=${2:-auto}; shift 2 ;;
+        --only-ext)     ONLY_EXT=${2:-}; [ -n "$ONLY_EXT" ] || die_usage "--only-ext needs an extension id"; shift 2 ;;
         --non-interactive|--yes) CONSENT=1; shift ;;
         --json)         JSON=1; shift ;;
         --quiet)        QUIET=1; shift ;;
@@ -209,6 +257,12 @@ FAIL=0
 
 record() { # record <platform> <extension> <status> <detail>
     RESULTS+=("$1"$'\t'"$2"$'\t'"$3"$'\t'"$4")
+    # Each counter counts EXACTLY its own status. `relinked` used to bump
+    # N_INSTALLED and N_RELINKED was never incremented at all, so the SUMMARY
+    # line reported relinked=0 on every run no matter what happened (CON-653
+    # SC-08: a dead counter is a proxy signal, not a measurement). The
+    # idempotence proof 'second run reports relinked=0' is only meaningful if
+    # the counter can be non-zero on the first run.
     case "$3" in
         installed)        N_INSTALLED=$((N_INSTALLED + 1)) ;;
         relinked)         N_RELINKED=$((N_RELINKED + 1)) ;;
@@ -249,14 +303,27 @@ declared_status() { # declared_status <platform> <pairs>
 }
 
 # verify_link <target> <expected-src> <kind> — sets VERIFY_DETAIL; 0 = verified.
+#
+# The assertion is on the STORED TEXT, not on the source it was called with: a
+# link is correct exactly when its stored target is the byte-for-byte text the
+# shared mechanism (hc_want_relative) would store. Comparing the stored text to
+# an absolute $src — the pre-CON-655 comparison — rejected every CORRECT
+# relative link (so a second run always "relinked") and accepted every
+# host-baked one (so the absolute form survived every pull).
 VERIFY_DETAIL=""
 verify_link() {
-    local target=$1 src=$2 kind=$3 got
+    local target=$1 src=$2 kind=$3 got want wrc
     VERIFY_DETAIL=""
     if [ ! -L "$target" ]; then VERIFY_DETAIL="not a symlink after write: $target"; return 1; fi
     got=$(readlink -- "$target" 2>/dev/null) || { VERIFY_DETAIL="readlink failed: $target"; return 1; }
-    if [ "$got" != "$src" ]; then VERIFY_DETAIL="link points at '$got', expected '$src'"; return 1; fi
-    if [ ! -e "$target" ]; then VERIFY_DETAIL="link target does not exist: $src"; return 1; fi
+    want=$(hc_want_relative "$src" "$target"); wrc=$?
+    if [ "$wrc" -ne 0 ] && [ "$wrc" -ne 3 ]; then
+        VERIFY_DETAIL="cannot compute the portable target for $target (hc_want_relative rc=$wrc)"; return 1
+    fi
+    if [ "$got" != "$want" ]; then
+        VERIFY_DETAIL="stored target '$got' is not the portable target '$want' (host-baked or non-canonical link)"; return 1
+    fi
+    if [ ! -e "$target" ]; then VERIFY_DETAIL="link target does not exist: $want"; return 1; fi
     if [ "$kind" = skill ] && [ ! -f "$target/SKILL.md" ]; then
         VERIFY_DETAIL="skill link has no SKILL.md: $target"; return 1
     fi
@@ -270,6 +337,25 @@ verify_link() {
     return 0
 }
 
+# ae_contained_in_project <path> — the DEEPEST EXISTING ancestor of <path> must
+# resolve inside $PROJECT_ROOT. Applied BEFORE mkdir, so an agent directory that
+# is itself a symlink out of the tree (.claude -> /elsewhere) can never receive
+# a link: mkdir -p through it would already have written outside the project.
+# Same discipline the destructive-path guard applies to deletes (§11.4.287).
+ae_contained_in_project() {
+    local p=$1 probe real
+    probe=$p
+    while [ ! -d "$probe" ] && [ "$probe" != "/" ] && [ "$probe" != "." ] && [ -n "$probe" ]; do
+        probe=$(dirname -- "$probe")
+    done
+    [ -d "$probe" ] || return 1
+    real=$(cd -- "$probe" >/dev/null 2>&1 && pwd -P) || return 1
+    case "$real/" in
+        "$PROJECT_ROOT"/*) return 0 ;;
+    esac
+    return 1
+}
+
 # link_one <kind> <platform> <ext-id> <canonical-src> <base-dir> <declared>
 #
 # The LINK NAME is part of the mechanism, not a cosmetic choice (§11.4.228(A)(2)):
@@ -280,7 +366,7 @@ verify_link() {
 #                                               would be silently ignored.
 link_one() {
     local kind=$1 pid=$2 ext=$3 src=$4 base=$5 declared=$6
-    local name=$ext target cur err
+    local name=$ext target cur want wrc err
     case "$kind" in
         pi-extension) name=$(basename -- "$src") ;;
     esac
@@ -291,22 +377,44 @@ link_one() {
         return 0
     fi
 
+    # Project scope: never write through a symlinked agent directory that
+    # escapes the project (§11.4.201 fail-safe). User scope has no project.
+    if [ "$SCOPE" = project ] && [ "$MODE" != dry-run ] && ! ae_contained_in_project "$base"; then
+        record "$pid" "$ext" failed "REFUSED: $base resolves outside the project — nothing written"
+        return 0
+    fi
+
+    # `want` = the exact text this link must contain. Everything below compares
+    # against it, so "already correct" is a byte comparison and idempotence is
+    # structural rather than a promise (CON-655 SC-01).
+    if [ "$MODE" != dry-run ]; then
+        if ! mkdir -p -- "$base" 2>/dev/null; then
+            record "$pid" "$ext" failed "cannot create $base"
+            return 0
+        fi
+        want=$(hc_want_relative "$src" "$target"); wrc=$?
+        if [ "$wrc" -ne 0 ] && [ "$wrc" -ne 3 ]; then
+            record "$pid" "$ext" failed "cannot compute the portable target for $target (hc_want_relative rc=$wrc)"
+            return 0
+        fi
+    fi
+
     if [ -L "$target" ]; then
         cur=$(readlink -- "$target" 2>/dev/null || true)
-        if [ "$cur" = "$src" ] && [ -e "$target" ]; then
-            record "$pid" "$ext" already-present "$target -> $src"
+        if [ "$MODE" != dry-run ] && [ "$cur" = "$want" ] && [ -e "$target" ]; then
+            record "$pid" "$ext" already-present "$target -> $cur"
             return 0
         fi
         if [ "$MODE" = dry-run ]; then
             record "$pid" "$ext" would-relink "$target currently -> ${cur:-?}"
             return 0
         fi
-        if [ ! -d "$base" ]; then
-            err=$(mkdir -p -- "$base" 2>&1) || { record "$pid" "$ext" failed "cannot create $base: $err"; return 0; }
+        if ! hc_ln_relative "$src" "$target" 2>/dev/null; then
+            record "$pid" "$ext" failed "relink failed: $target"
+            return 0
         fi
-        err=$(ln -sfn -- "$src" "$target" 2>&1) || { record "$pid" "$ext" failed "relink failed: $err"; return 0; }
         if verify_link "$target" "$src" "$kind"; then
-            record "$pid" "$ext" relinked "$target -> $src${cur:+ (was $cur)}"
+            record "$pid" "$ext" relinked "$target -> $want${cur:+ (was $cur)}"
         else
             record "$pid" "$ext" failed "$VERIFY_DETAIL"
         fi
@@ -324,10 +432,12 @@ link_one() {
         return 0
     fi
 
-    err=$(mkdir -p -- "$base" 2>&1) || { record "$pid" "$ext" failed "cannot create $base: $err"; return 0; }
-    err=$(ln -s -- "$src" "$target" 2>&1) || { record "$pid" "$ext" failed "link failed: $err"; return 0; }
+    if ! hc_ln_relative "$src" "$target" 2>/dev/null; then
+        record "$pid" "$ext" failed "link failed: $target"
+        return 0
+    fi
     if verify_link "$target" "$src" "$kind"; then
-        record "$pid" "$ext" installed "$target -> $src (declared $declared)"
+        record "$pid" "$ext" installed "$target -> $want (declared $declared)"
     else
         record "$pid" "$ext" failed "$VERIFY_DETAIL"
     fi
@@ -629,6 +739,15 @@ while IFS=$'\t' read -r _eid _kind _src _probe _decl; do
 done < "$EXTENSIONS_FILE"
 [ "${#EXT_IDS[@]}" -gt 0 ] || die_usage "no extension rows in $EXTENSIONS_FILE"
 
+# An --only-ext that names nothing would wire nothing and still exit 0 — an
+# absent id must be a usage error, never a silent empty success (§11.4.201).
+if [ -n "$ONLY_EXT" ]; then
+    _oe_found=0
+    for _oe in "${EXT_IDS[@]}"; do [ "$_oe" = "$ONLY_EXT" ] && { _oe_found=1; break; }; done
+    [ "$_oe_found" -eq 1 ] || die_usage "--only-ext names no declared extension: $ONLY_EXT"
+    unset _oe _oe_found
+fi
+
 # A skill present in the tree but absent from the declaration is still wired
 # (the reachability gap is what we close) and reported as a declaration gap
 # (§11.4.228(B)(3) UNCATALOGUED), never silently skipped.
@@ -655,8 +774,17 @@ for i in "${!P_IDS[@]}"; do
     esac
     detect_one "$i"
     if [ "$DETECTED" -eq 0 ]; then
-        record "$pid" - detection-unsupported "not installed here (no ${P_CLI[$i]} on PATH, no ${P_DIRS[$i]} under $HOME_DIR)"
-        continue
+        if [ -n "$WANTED" ]; then
+            # An EXPLICIT --platforms a,b is the caller's declared intent, and the
+            # caller is an installer that knows which agent it is wiring: honour
+            # it instead of reporting detection-unsupported. Detection stays the
+            # gate for the default (auto) sweep — that is where an unpopulated
+            # $HOME_DIR must read BLIND rather than clean (§11.4.201).
+            DETECTED=1; DETECT_HOW="forced:--platforms"
+        else
+            record "$pid" - detection-unsupported "not installed here (no ${P_CLI[$i]} on PATH, no ${P_DIRS[$i]} under $HOME_DIR)"
+            continue
+        fi
     fi
     N_DETECTED=$((N_DETECTED + 1))
 
@@ -669,6 +797,7 @@ for i in "${!P_IDS[@]}"; do
     else
     for j in "${!EXT_IDS[@]}"; do
         ext=${EXT_IDS[$j]}; kind=${EXT_KIND[$j]}; src="$REPO_DIR/${EXT_SRC[$j]}"
+        if [ -n "$ONLY_EXT" ] && [ "$ext" != "$ONLY_EXT" ]; then continue; fi
         declared=$(declared_status "$pid" "${EXT_DECL[$j]}")
         if [ "$declared" = UNSUPPORTED ]; then
             record "$pid" "$ext" unsupported "declared UNSUPPORTED for $pid (§11.4.112 structural impossibility)"

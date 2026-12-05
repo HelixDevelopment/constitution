@@ -1,1 +1,1 @@
-/home/milosvasic/Projects/constitution/plugins/pi-constitution/pi-constitution.ts
+../../plugins/pi-constitution/pi-constitution.ts

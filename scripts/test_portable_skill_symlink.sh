@@ -89,6 +89,10 @@ build_replica() {
   for f in install_cli_agent_plugins.sh portable_symlink_lib.sh; do
     [ -f "$const_root/scripts/$f" ] && cp -a "$const_root/scripts/$f" "$dest/constitution/scripts/$f"
   done
+  # The .claude/skills wiring is DELEGATED to the link authority (CON-655 SC-01),
+  # so a replica without it would exercise a code path that no longer plants
+  # links — the harness would silently under-report what --skill actually does.
+  [ -d "$const_root/scripts/agent_extensions" ] && cp -a "$const_root/scripts/agent_extensions" "$dest/constitution/scripts/agent_extensions"
   return 0
 }
 

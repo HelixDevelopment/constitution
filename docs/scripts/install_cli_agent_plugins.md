@@ -1,7 +1,7 @@
 # install_cli_agent_plugins.sh
 
-**Revision:** 10
-**Last modified:** 2026-12-04T14:04:08Z
+**Revision:** 11
+**Last modified:** 2026-12-05T01:32:59Z
 **Authority:** constitution §11.4.140 (action-prefix system) + §11.4.164 (post-update auto-propagation) + §11.4.75 (mechanical enforcement) + §11.4.201 (a guard must assert the real condition)
 **Maintainer:** constitution submodule (inherited by reference per §11.4.177 / §11.4.28(B))
 **Scope:** §11.4.18 companion doc for `constitution/scripts/install_cli_agent_plugins.sh`
@@ -30,9 +30,22 @@ It does five things, in order:
    That installer stays the hook's **single owner** (the `helix` plugin ships no
    hook — two would double-expand every prompt), and it is genuinely idempotent, so
    chaining it is safe.
-4. **Link skills** — symlinks every constitution skill that has a `SKILL.md` into
-   `<project>/.claude/skills/<name>`, the native project-scoped Agent-Skills
-   discovery path. Again by reference, never a copy.
+4. **Link skills** — DELEGATES the `<project>/.claude/skills/<name>` wiring to
+   the ONE link authority, `scripts/agent_extensions/install_agent_extensions.sh`
+   (`--platforms claude --scope project`, plus `--only-ext <name>` for `--skill`),
+   then **verifies the result read-only on disk**: each link must resolve and its
+   stored target must be the portable text (`hc_want_relative`). It writes NO agent
+   link itself.
+
+   Why the delegation (CON-655, audit findings SC-01/SC-10): this script used to
+   create those links itself with `ln -s "$abs_src"` and compared a link against an
+   ABSOLUTE path, while the authority stored RELATIVE ones. Both run on the same
+   pull, so each run relinked every skill: the last writer won, the absolute
+   (host-baked) text ended up committed, and every constitution pull produced a
+   spurious diff. Two writers for one destination is the defect; one authority is
+   the fix, and gate `CM-TRACKED-SYMLINK-NOT-ABSOLUTE` refuses a second writer, a
+   bare `ln -s` in this script's `link_skills()`, and any re-run that moves a link
+   target.
 5. **Install the plugin** — `claude plugin marketplace add <const_root>` +
    `claude plugin install helix@helix-constitution`, then **verifies the end state
    with `claude plugin list`**. It does not trust either command's exit code or
@@ -44,6 +57,9 @@ System-level narrative: [`docs/actions/REFERENCE.md`](../actions/REFERENCE.md) a
 ## Prerequisites
 
 - `bash` (`set -euo pipefail`, arrays), `ln`, `find`.
+- `scripts/agent_extensions/install_agent_extensions.sh` — the link authority for
+  `.claude/skills`. Absent, this script WARNs and reports the skills as NOT linked
+  rather than writing links itself.
 - `scripts/generate_agent_prefix_commands.sh` and `scripts/install_action_prefix.sh`
   present in the constitution (a missing one is WARNed, never faked).
 - The `claude` CLI is **optional**. When absent, the script says so and prints the

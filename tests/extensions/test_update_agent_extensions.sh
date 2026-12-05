@@ -84,6 +84,10 @@ make_fixture() {
   cp "$REPO/scripts/agent_extensions/install_agent_extensions.sh" \
      "$REPO/scripts/agent_extensions/platforms.tsv" \
      "$w/scripts/agent_extensions/"
+  # The ONE relative-link mechanism (CON-655). The authority REQUIRES it and exits 2
+  # without it rather than falling back to `ln -s` — so a fixture that omitted it
+  # would be testing a state that cannot exist in a real checkout.
+  cp "$REPO/scripts/portable_symlink_lib.sh" "$w/scripts/"
   # one-row declaration (header comments kept, so the file still documents itself)
   grep '^#' "$REPO/scripts/agent_extensions/extensions.tsv" >"$w/scripts/agent_extensions/extensions.tsv"
   grep '^pi-context-pruner' "$REPO/scripts/agent_extensions/extensions.tsv" >>"$w/scripts/agent_extensions/extensions.tsv"
@@ -116,8 +120,16 @@ eq   "U1 update.sh exits 0 on a clean fixture" 0 "$RC"
 has  "U1 step 8 announces itself" "wiring constitution extensions into the detected agents" "$OUT"
 has  "U1 step 8 ran the installer in apply mode" "mode: apply" "$OUT"
 if [ -L "$LINK" ]; then ok "U1 the extension was wired as a symlink"; else nok "U1 no symlink at $LINK"; fi
+# The STORED text is the PORTABLE one (CON-655 SC-10): assert that it RESOLVES to the
+# canonical source and that it is not the host-baked absolute spelling this assertion
+# used to pin.
 eq   "U1 the link resolves to the fixture's canonical source" \
-     "$W/plugins/pi-context-pruner/pi-context-pruner.ts" "$(readlink -- "$LINK" 2>/dev/null)"
+     "$(realpath -e "$W/plugins/pi-context-pruner/pi-context-pruner.ts" 2>/dev/null)" \
+     "$(realpath -e "$LINK" 2>/dev/null)"
+case "$(readlink -- "$LINK" 2>/dev/null)" in
+  /*) nok "U1 the stored link text is ABSOLUTE (host-baked): $(readlink -- "$LINK" 2>/dev/null)" ;;
+  *)  ok  "U1 the stored link text is relative: $(readlink -- "$LINK" 2>/dev/null)" ;;
+esac
 has  "U1 the per-platform RESULT line is surfaced" "RESULT" "$OUT"
 has  "U1 the wired extension is reported installed" "pi-context-pruner" "$OUT"
 has  "U1 the summary is printed" "install_agent_extensions: detected=" "$OUT"
