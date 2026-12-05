@@ -1,7 +1,7 @@
 # Convergence assessment and structural round: §11.4.298(H), hosted static files
 
-**Revision:** 1
-**Last modified:** 2026-12-05T22:36:25Z
+**Revision:** 2
+**Last modified:** 2026-12-05T22:40:22Z
 
 Required by §11.4.276(E)(1) at review round 3. Author: a fresh fixer that wrote none of rounds 1 and 2.
 Item: RELEASE-GATE-HOSTED-STATIC-2026-12-01. Round budget: 5 (§11.4.276(G.1), no declared extension).

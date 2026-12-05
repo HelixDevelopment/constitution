@@ -1,7 +1,7 @@
 # scripts/sync/verify_unmerged_have_prs.sh — §11.4.302(E) read-only proof that no change sits outside `main` without a pull request
 
-**Revision:** 1
-**Last modified:** 2026-12-05T22:36:00Z
+**Revision:** 2
+**Last modified:** 2026-12-05T22:40:22Z
 
 ## Overview
 

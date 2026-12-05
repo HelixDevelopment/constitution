@@ -15,7 +15,7 @@ CG_DIR="$(cd "$HERE/.." && pwd)"
 W="$(mktemp -d "${TMPDIR:-/tmp}/cg_mcpf_mut.XXXXXX")"
 IDS=("$@"); [ "${#IDS[@]}" -gt 0 ] || IDS=(Y1 Y2 Y3 Y4 Y5 Y6 Y7 Y8 Y9 Y10 Y11 Y12 Y13 Y14 Y15 Y16 Y17 Y18 Y19 Y20 Y21 Y22 Y23)
 survivors=0; killed=0
-copy_tree() { mkdir -p "$1"; ( cd "$CG_DIR" && cp -a codegraph_mcp_preflight.sh codegraph_launch_class.py codegraph_mcp.sh fk_index_patch.py runner_patches tests codegraph_mcp_probe.py "$1"/ ); rm -rf "${1:?}"/__pycache__ "${1:?}"/runner_patches/__pycache__ "${1:?}"/tests/__pycache__; }
+copy_tree() { local d="${1:?}"; mkdir -p "$d"; ( cd "$CG_DIR" && cp -a codegraph_mcp_preflight.sh codegraph_launch_class.py codegraph_mcp.sh fk_index_patch.py runner_patches tests codegraph_mcp_probe.py "$d"/ ); rm -rf "${d:?}"/__pycache__ "${d:?}"/runner_patches/__pycache__ "${d:?}"/tests/__pycache__; }
 copy_tree "$W/base"
 CG_DIR="$W/base" bash "$W/base/tests/test_codegraph_mcp_preflight.sh" > "$W/base.out" 2>&1; BRC=$?
 grep -E '^RESULT' "$W/base.out" | cut -c1-100

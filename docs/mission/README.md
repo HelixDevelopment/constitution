@@ -16,4 +16,5 @@ Mission tracking. Every phase artefact is indexed here so none is an orphan (§1
 | [P3_bridge_repair.md](v74/P3_bridge_repair.md) | v74 mission artefact |
 | [P4_jev_calibration.md](v74/P4_jev_calibration.md) | v74 mission artefact |
 | [P5_doc_materials_audit.md](v74/P5_doc_materials_audit.md) | v74 mission artefact |
+| [P4_silent_debt_anchors.md](v74/P4_silent_debt_anchors.md) | v74 mission artefact — the 19 anchor-level silent-debt anchors, decided (mapped / implemented / deferred) and enforced by `cm_anchor_seam_coverage.sh` |
 | [P7_llm_catalog_integration_plan.md](v74/P7_llm_catalog_integration_plan.md) | v74 mission artefact |

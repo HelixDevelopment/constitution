@@ -1,7 +1,7 @@
 # v74 P1 INTAKE — Prompt archaeology: every requirement the operator gave, and what is unfinished
 
-**Revision:** 1
-**Last modified:** 2026-12-05T22:02:25Z
+**Revision:** 2
+**Last modified:** 2026-12-05T22:40:22Z
 
 | Field | Value |
 |---|---|

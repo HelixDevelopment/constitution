@@ -1,7 +1,7 @@
 # Owed gate implementations — §11.4.227(A) deferral registry
 
-**Revision:** 24
-**Last modified:** 2026-12-05T09:19:54Z
+**Revision:** 25
+**Last modified:** 2026-12-05T22:46:01Z
 **Description:** The tracked work items every row of `scripts/gates/gate_ledger_deferrals.tsv` points at.
 **Authority:** §11.4.227(A) (named-gate ledger + monotone-decrease ratchet), §11.4.197 (started work reaches a terminal state), §11.4.6 (no-guessing).
 
@@ -1180,6 +1180,70 @@ The independent review of §11.4.291 (round 2) found that `scripts/gates/cm_gate
 ### Follow-up: a recovered `stopping` set can stay running with no owner (recorded 2026-10-28, round-4 review U1, not a gate)
 
 The round-4 review of §11.4.291 (commit 0e45906) returned GO with follow-ups. Finding U1 (LOW, source-defect, tracked): when the clause (J)(3) recovery clears a `stopping` mark and the unit is still running, a constitution-started model can be left with ZERO leases and nobody who will stop it; it keeps using host memory until the operator notices. Fix direction (not decided, not landed): either the recovering session retries the stop itself as the new last holder after the (D)(2) hold window, or the recovered set is handed to the clause (G) idle-stop timeout ("when idle past a consumer-declared timeout") so the existing idle path stops it. When fixed, the OWED-GATE-168 contract gains the case "a recovered, running, constitution-started, zero-lease set is stopped by the chosen path", with a paired §1.1 mutation that leaves it running. Landed per the operator's review-budget policy (small leftovers at round 5: land and document). Tracked per §11.4.197.
+
+### v74 / P4 — the 19 anchor-level silent-debt anchors (registered 2026-12-05)
+
+The v74 P2 audit (`docs/mission/v74/P2_anchor_enforcement_gap.md`) measured 19 anchors that NAME no gate token at all, so the §11.4.227(A) ledger — which binds named TOKENS — could not see them: §11.4.1, .2, .4, .7, .8, .9, .11, .13, .14, .15, .25, .29, .32, .38, .39, .72, .79, .80, .83. Each was re-decided honestly in `docs/mission/v74/P4_silent_debt_anchors.md`: seven are ALREADY COVERED under a different name and are now MAPPED (not re-minted), one is implemented with this change, and the ten below are genuine deferrals — each registered here AND in `scripts/gates/gate_ledger_deferrals.tsv` on its own new tracked id (deliberately NOT piled onto `OWED-GATE-191`/`OWED-GATE-192`, which already carry 402 of the 584 rows). The map that makes all nineteen verdicts machine-checked is `scripts/gates/anchor_seam_coverage.tsv`, enforced by `scripts/gates/cm_anchor_seam_coverage.sh` with its paired mutation test.
+
+- **OWED-GATE-199** — `CM-RECORDED-EVIDENCE-INFRA-PRESENT` (§11.4.2)
+  - **Must assert:** a PASS on a declared user-visible feature carries a time-synchronised recording of the screen the user would see, a structured action-timeline emission at every user-visible transition, and an analyzer finding matched against that timeline
+  - **Blocked on:** the recording wrapper, timeline emitter and analyzer are device-and-media harness surfaces; measured 2026-12-05 this governance repo ships no timeline emitter and no recording wrapper, and the analyzer-trust half IS implemented as `CM-EVIDENCE-ANALYZER-SELF-VALIDATED`, which cannot assert a recording exists
+  - **Golden-FALSE:** a project declaring no user-visible media surface
+  - **Paired §1.1 mutation:** the timeline event matched to a recorded PASS stripped, or a PASS accepted whose analyzer findings match no timeline event; the gate MUST FAIL
+
+- **OWED-GATE-200** — `CM-TEST-CYCLE-INTERRUPT-DISCIPLINE` (§11.4.4)
+  - **Must assert:** a cycle that hits a freshly discovered defect STOPS and is recorded as contaminated, and the next cycle is a from-clean-baseline rerun (steps 6–8), never a partial rerun
+  - **Blocked on:** the constitution ships no device test-cycle runner — measured 2026-12-05 `scripts/fastcycle` is a replay/efficiency bench with no cycle-abort record — so no cycle artefact exists to assert against; the four-layer leg is owned by `CM-GUARD-VERDICT-MACHINE-WRITTEN` (OWED-GATE-192) and the full-retest leg by `scripts/full_suite/run_full_suite.sh` (§11.4.40)
+  - **Golden-FALSE:** a cycle that discovers nothing
+  - **Paired §1.1 mutation:** a cycle continuing past a discovered defect and reporting green, or a "full rerun" skipping a target; the gate MUST FAIL
+
+- **OWED-GATE-201** — `CM-FIX-CITES-RESEARCH-SOURCE` (§11.4.8)
+  - **Must assert:** every non-trivial fix's commit message or tracker entry cites at least one external research source, or carries the literal `NO external solution found — original work`
+  - **Blocked on:** meaningful only at a commit-range or pull-request seam, and no seam carries a citation field yet; measured 2026-12-05 the tracked corpus contains ZERO occurrences of the mandated literal, so a history-wide gate lands RED rather than green; the seam is owed with the §11.4.293 commit-trailer family (`CM-COMMIT-NAMES-ROADMAP-ITEM`, OWED-GATE-175)
+  - **Golden-FALSE:** a documentation-only commit
+  - **Paired §1.1 mutation:** a fix commit with neither a source citation nor the mandated literal; the gate MUST FAIL
+
+- **OWED-GATE-202** — `CM-FILE-LAYOUT-CANONICAL` (§11.4.11)
+  - **Must assert:** no tracked file sits at the repository root outside a declared allowlist (governance trinity, their exports, declared tool/config manifests), and no log or forensic artefact is tracked inside a working source tree
+  - **Blocked on:** the gate would land RED today — measured 2026-12-05 a tracked 20,338,618-byte ImageMagick PostScript file named `re` sits at the repository root (commit `d602abed`), and the pattern-based §11.4.30 / CONST-053 audit misses it because it carries no forbidden extension; relocating or removing that artefact is a separate removal decision (§11.4.122)
+  - **Golden-FALSE:** a repository whose root holds only allowlisted files
+  - **Paired §1.1 mutation:** a stray rendered artefact added at the root; the gate MUST FAIL
+
+- **OWED-GATE-203** — `CM-SINK-SIDE-EVIDENCE-CONSUMED` (§11.4.13)
+  - **Must assert:** every test asserting end-to-end delivery consumes the downstream consumer's own introspection report, identity-verified (MAC/serial/UUID) and cross-referenced with on-source state at a matching wall-clock instant, with an unreachable sink recorded as SKIP and never FAIL
+  - **Blocked on:** needs a real downstream consumer with a reachable introspection API; this governance repo declares no such topology and ships no sink probe
+  - **Golden-FALSE:** a project declaring no downstream sink
+  - **Paired §1.1 mutation:** a delivery PASS supported only by the on-source view, or a sink report consumed without identity verification; the gate MUST FAIL
+
+- **OWED-GATE-204** — `CM-TEST-CLEANUP-TRAP-EXIT` (§11.4.14)
+  - **Must assert:** every test that starts a playback, capture or background process carries cleanup on EVERY exit path (`trap … EXIT` / try-finally), verifies the cleanup with positive evidence, and the orchestrator's between-test sanity check blames the leaker
+  - **Blocked on:** a hard gate would land RED today — measured 2026-12-05 over the first 400 tracked test scripts, 320 launch a background process and 115 of those carry no `trap … EXIT`; the honest landing shape is a monotone-decreasing ratchet over that measured baseline (§11.4.135 pattern)
+  - **Golden-FALSE:** a test that starts nothing
+  - **Paired §1.1 mutation:** a background process with no exit-path cleanup, or an orphaned capture left on the target; the gate MUST FAIL
+
+- **OWED-GATE-205** — `CM-FEATURE-COVERAGE-LEDGER-PRESENT` (§11.4.25)
+  - **Must assert:** the project publishes a coverage ledger keyed feature × platform × invariant-1..6 × status, regenerated at the release-gate sweep, in which every UNCONFIRMED/PENDING/BLOCKED cell cites a tracked item and no row silently omits a declared platform
+  - **Blocked on:** the feature inventory, platform inventory and invariant evidence are consuming-project DATA (§11.4.35); the claim-keyed complement that IS implemented (`CM-CLAIM-REALITY-LEDGER-COMPLETE`, `CM-UNCHALLENGED-CAPABILITY-BLOCKS-RELEASE`) is keyed on ADVERTISED capabilities, not shipped features, and cannot substitute
+  - **Golden-FALSE:** a project declaring no shipped feature
+  - **Paired §1.1 mutation:** a ledger row omitting a declared platform, or a gap cell with no tracked id; the gate MUST FAIL
+
+- **OWED-GATE-206** — `CM-ARTIFACT-ASSET-OPENED-AND-VERIFIED` (§11.4.38)
+  - **Must assert:** the challenge for each user-distributable artifact type OPENS the produced artifact and emits a per-asset PASS/FAIL line proving the entry exists in the package listing, is non-degenerate (size floor or format validation), and walks any indirection chain to the final rendered resource
+  - **Blocked on:** needs a produced installable artifact and a declared asset-tier set; this governance repo produces no package, bundle, installer or image and declares no density/icon tiers; `CM-DOCS-COMPOSITE-SYNC` export freshness proves a document export was regenerated, never that a packaged icon resolves
+  - **Golden-FALSE:** a project declaring no installable artifact
+  - **Paired §1.1 mutation:** an artifact whose declared icon is stripped or zero-length passing because only source files were checked; the gate MUST FAIL
+
+- **OWED-GATE-207** — `CM-FEATURE-ON-DEVICE-SCENARIO-PRESENT` (§11.4.39)
+  - **Must assert:** a feature-coverage scenario bank exists whose non-retired scenario count is at least the user-facing feature count in the coverage matrix, every scenario carries an `evidence_type` assertion and an `evidence_required` step, no prior scenario was deleted (retirement is marked, not removed), and every non-retired scenario re-ran and PASSed on the current release candidate
+  - **Blocked on:** the banks, matrix and device topology are a HelixQA consuming project's DATA; this governance repo ships no banks directory, no feature-coverage matrix and no device target
+  - **Golden-FALSE:** a project declaring no device platform
+  - **Paired §1.1 mutation:** a new feature with no scenario, a deleted scenario, or a scenario authored but never re-run; the gate MUST FAIL
+
+- **OWED-GATE-208** — `CM-AUDIO-FIX-PRIORITY-DISPATCH` (§11.4.72)
+  - **Must assert:** when the conductor faces a choice between an audio fix and a non-audio task on the same serial resource, the audio fix was dispatched first, recorded with the competing task named
+  - **Blocked on:** orders a serial dispatch queue this tree does not own — no queue artefact exists to assert an ordering against, and a gate over a plan rather than a product is a proxy-signal guard, which §11.4.201 forbids; the priority order is already carried by §11.4.42's selection step and checked in review
+  - **Golden-FALSE:** a working set with no audio item
+  - **Paired §1.1 mutation:** a non-audio item dispatched ahead of a ready audio fix on the same serial resource; the gate MUST FAIL
 
 ## OWED-GATE-191 — §11.4.* propagation gates with no generated wrapper (137 gates)
 

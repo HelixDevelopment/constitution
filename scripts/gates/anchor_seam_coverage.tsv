@@ -1,0 +1,59 @@
+# anchor_seam_coverage.tsv — §11.4.227(A) ANCHOR-LEVEL seam coverage map (v74 / P4).
+#
+# Schema (parsed by scripts/gates/cm_anchor_seam_coverage.sh):
+#   <anchor>\t<verdict>\t<seam>\t<evidence-note>
+#
+#   anchor    an anchor id present as exactly ONE block-start heading in
+#             Constitution.md, in the form 11.4.N
+#   verdict   a | b | c — the closed verdict set of the v74 P4 silent-debt pass
+#               a  ALREADY COVERED under a different name: the seam is either an
+#                  implemented CM- gate token, a CM- gate token already registered
+#                  as a deferral in scripts/gates/gate_ledger_deferrals.tsv, or a
+#                  tracked enforcement script/tool path. Nothing new is minted;
+#                  the mapping is what was previously missing.
+#               b  IMPLEMENTED BY THIS CHANGE: the seam is a CM- gate token whose
+#                  own gate file exists, is tracked and is paired with its
+#                  §1.1 mutation test (§11.4.224(A) test-first, §1.1 pairing).
+#               c  GENUINE DEFERRAL: the seam is an OWED-GATE-NNN id that must be
+#                  present both in the deferral registry and in
+#                  docs/owed_gate_implementations.md, with a specific reason.
+#   seam      one of the three seam kinds above (exactly one per row)
+#   evidence-note
+#             WHY this verdict holds, citing what was measured. Free text after
+#             field 3; never a label without a reason (§11.4.226(2)).
+#
+# Why this file exists (§11.4.227(A), §11.4.227(C)): the named-gate ledger binds
+# every CM-* TOKEN that is NAMED. An anchor that names NO gate token at all is
+# invisible to it — the corpus then carries a rule with no seam and nothing
+# counts it. The v74 P2 audit found 19 such anchors (§11.4.1, .2, .4, .7, .8,
+# .9, .11, .13, .14, .15, .25, .29, .32, .38, .39, .72, .79, .80, .83); this map
+# is their custody record, and cm_anchor_seam_coverage.sh is the gate that makes
+# a dangling citation impossible instead of merely discouraged.
+#
+# Adding a row is cheap; a row whose seam does not resolve is a FAIL
+# (§11.4.201(1) false-positive refusal is forbidden in the other direction too:
+# a mapping that credits a seam which does not exist is the bluff this file
+# exists to prevent). Machine-derived verdict counts live in the mission report
+# docs/mission/v74/P4_silent_debt_anchors.md and are re-derived, never recalled
+# (§11.4.6).
+#
+# anchor	verdict	seam	evidence-note
+11.4.1	a	CM-CONTROL-NEEDLE-REQUIRED	implemented at scripts/gates/cm_control_needle_required.sh (+ paired mutation test): a zero read by an instrument that cannot see is refused rather than reported as a finding — the "a test that fails for a script-internal reason" class, mechanised for censuses; the guard-shaped half of the same rule is CM-GUARD-ASSERTS-REAL-CONDITION (registered deferral OWED-GATE-192, §11.4.201(1) forbids a false-positive refusal)
+11.4.2	c	OWED-GATE-199	no recording wrapper and no action-timeline emitter exist in this tree (measured 2026-12-05: no timeline emitter, no recording wrapper); the analyzer-trust half IS implemented as CM-EVIDENCE-ANALYZER-SELF-VALIDATED, which cannot assert that a recording exists; the wrapper/emitter are device-and-media harness surfaces
+11.4.4	c	OWED-GATE-200	the interrupt-on-discovery leg has no cycle artefact to assert against (scripts/fastcycle is a replay/efficiency bench, not the device test cycle); its four-layer leg is CM-GUARD-VERDICT-MACHINE-WRITTEN (deferral OWED-GATE-192) and its full-retest leg is scripts/full_suite/run_full_suite.sh (§11.4.40)
+11.4.7	a	CM-GUARD-VERDICT-MACHINE-WRITTEN	registered deferral OWED-GATE-192 (§11.4.115(F)): GREEN requires a prior RED on the PRE-fix artifact with a DIFFERENT fingerprint, the same target read at run time, and the same iterations — exactly this anchor's four same-conditions (target/build/cycle-position/load)
+11.4.8	c	OWED-GATE-201	implementable only at a commit-range or pull-request seam, not corpus-wide; measured 2026-12-05: zero "NO external solution found" literals and no per-commit source-citation field in the tree, so a history-wide gate lands RED; the seam is owed with the §11.4.293 commit-trailer family (CM-COMMIT-NAMES-ROADMAP-ITEM, deferral OWED-GATE-175)
+11.4.9	a	CM-AF-LIVE-ADB-FIRST-COMMIT-MARKER	registered deferral OWED-GATE-192 (§11.4.51): the commit footer it enforces is REQUIRES_REBUILD / LIVE_ADB_VALIDATED, which is the record this anchor's exception clause requires be written for a fix that cannot wait for the batch
+11.4.11	c	OWED-GATE-202	a root-layout gate would land RED today: measured 2026-12-05, a tracked 20,338,618-byte ImageMagick PostScript file named "re" sits at the repository root (committed by d602abed); the pattern-based §11.4.30 / CONST-053 audit misses it because it carries no forbidden extension; the gate becomes landable once that artefact is relocated or removed, which is a removal decision outside this pass
+11.4.13	c	OWED-GATE-203	sink-side introspection needs a real downstream consumer with a reachable introspection API (HDMI sink, hosted service, monitoring target); this governance repo declares no such topology and ships no sink probe
+11.4.14	c	OWED-GATE-204	a cleanup-discipline gate would land RED today: measured 2026-12-05 over the first 400 tracked test scripts, 320 launch a background process and 115 of those carry no trap ... EXIT; the honest landing shape is a ratchet over that measured baseline, not a hard gate
+11.4.15	a	CM-DOCS-COMPOSITE-SYNC	implemented at scripts/gates/cm_docs_composite_sync.sh (+ paired mutation test) for the three-format sync clause; the Status-line-present and closed-set clauses are enforced by the single-writer workable-items engine (scripts/workable-items: ParseItem requires a **Status:** line, normalizeStatus maps onto the closed set, move refuses an out-of-set value)
+11.4.25	c	OWED-GATE-205	the coverage ledger is feature x platform x invariant x status over the consumer's own feature and platform inventory, i.e. consumer DATA (§11.4.35); the claim-keyed complement IS implemented (CM-CLAIM-REALITY-LEDGER-COMPLETE, CM-UNCHALLENGED-CAPABILITY-BLOCKS-RELEASE) but it is keyed on ADVERTISED capabilities, not on shipped features, so it does not cover this anchor
+11.4.29	a	scripts/lib/constitution_rule_audits.sh	CONST-052 implements this anchor's directory/submodule naming rule (lowercase snake_case, recursively) and is executed by scripts/verify-all-constitution-rules.sh (§11.4.32); its stated boundary is directories only, and the file-name face is review-checked because 2693 of 12889 tracked basenames are non-snake for language-mandated or conventional reasons (a naive file gate would be a false-positive machine, §11.4.201(1))
+11.4.32	a	scripts/verify-all-constitution-rules.sh	the sweep is shipped and is exactly this anchor's contract, with its own §1.1 pairing: tests/constitution/test_verify_all_constitution_rules.sh plus tests/constitution/test_verify_all_constitution_rules_mutation.sh; the implementable-gate library it drives is scripts/lib/constitution_rule_audits.sh
+11.4.38	c	OWED-GATE-206	the mandated challenge opens a produced distributable artifact (package, bundle, installer, image) and walks its asset-resolution chain; this repo produces no installable artifact and declares no asset tiers, so there is nothing to open — the nearest implemented mechanisms (CM-DOCS-COMPOSITE-SYNC export freshness) prove a document export is regenerated, never that a packaged icon resolves
+11.4.39	c	OWED-GATE-207	the mandated scenario banks and their static gate live in a HelixQA consuming project with device topology; this governance repo ships no banks directory, no feature-coverage matrix and no device target
+11.4.72	c	OWED-GATE-208	dispatch priority between audio and non-audio work is a process ordering rule over a serial resource; no queue artefact exists in this tree to assert an ordering against, and inventing one would gate a plan rather than the product
+11.4.79	a	scripts/codegraph/codegraph_scope_guard.py	the scope guard implements this anchor's operative invariant: own-org roots must be non-empty (own_org_empty) and third-party roots must enumerate ZERO files (third_party_files), plus stale-render detection and a control needle; §11.4.78(7)-(10) make that guard the consumer's render/verify seam
+11.4.80	a	CM-CODEGRAPH-SINGLE-WRITER	implemented at scripts/gates/cm_codegraph_single_writer.sh (+ paired mutation test) for the exactly-one-writer and MCP-registration-read-only clauses, with CM-CODEGRAPH-MCP-HEALTH (implemented) for the upgrade-compatibility round trip; deliverables 1-3 are shipped as scripts/codegraph_update.sh, scripts/codegraph_update_and_resync.sh and docs/codegraph/Status.md + Status_Summary.md with .html/.pdf siblings. Residual face NOT gated: the weekly cadence assertion — measured 2026-12-05 the last recorded codegraph event is 2026-11-20, so a cadence gate would land RED and is carried as the §11.4.80 finding in the mission report
+11.4.83	b	CM-QA-EVIDENCE-PRESENT-NONEMPTY	implemented by this change at scripts/gates/cm_qa_evidence_present_nonempty.sh with its paired mutation test: the decidable core of this anchor — the docs/qa tree exists, every run directory is non-empty, every evidence file is non-zero, every run-id is whitespace-free — is asserted, with a control needle proving the enumerator sees the tree and BLIND on a zero scan

@@ -1,7 +1,7 @@
 # scripts/gates/cm_pi_required_extensions_present_mutation_test.sh — §1.1 paired mutation shim for CM-PI-REQUIRED-EXTENSIONS-PRESENT (§11.4.304)
 
-**Revision:** 1
-**Last modified:** 2026-12-05T22:38:00Z
+**Revision:** 2
+**Last modified:** 2026-12-05T22:40:23Z
 
 ## Overview
 

@@ -1,7 +1,7 @@
 # cm_covenant_114_303_propagation_mutation_test.sh — §1.1 paired-mutation meta-test for `CM-COVENANT-114-303-PROPAGATION`
 
-**Revision:** 1
-**Last modified:** 2026-12-05T22:40:00Z
+**Revision:** 2
+**Last modified:** 2026-12-05T22:40:23Z
 
 ## Overview
 

@@ -111,8 +111,10 @@ Exit codes
                  structurally broken outside the ratchet
     2  BLIND     the instrument could not see (config error, unreadable SSoT,
                  unreadable custody store, zero-row SSoT, dead classifier)
-    4  SKIP      custody enforcement is not adopted for this consumer
-                 (`feature_disabled_by_config`, §11.4.3) — never a PASS shape
+    3  SKIP      custody enforcement is not adopted for this consumer
+                 (`feature_disabled_by_config`, §11.4.3) — never a PASS shape.
+                 Exit 3 is the house SKIP code (the §11.4.32 sweep set maps it
+                 to SKIP for every kind), so a SKIP can never be read as PASS.
 
 ──────────────────────────────────────────────────────────────────────────────
 Side-effects
@@ -150,7 +152,7 @@ from pathlib import Path
 EXIT_PASS = 0
 EXIT_FAIL = 1
 EXIT_BLIND = 2
-EXIT_SKIP = 4
+EXIT_SKIP = 3
 
 # Closed set of evidence classes, ranked (§11.4.226(1): runtime > artifact > source).
 EVIDENCE_RANK = {"source": 0, "artifact": 1, "runtime": 2}
@@ -697,11 +699,16 @@ def sweep(cfg: Config, root: Path, *, write_baseline: bool) -> int:
     growth = sorted(incomplete_ids - set(ratchet))
     ratcheted = sorted(incomplete_ids & set(ratchet))
     re_entry = sorted(incomplete_ids & set(exited))
-    # ratchet entries whose item is now complete are SHRINKABLE (reported so a
-    # maintainer can lower the snapshot; never silently narrowed).
-    shrinkable = sorted(set(ratchet) - incomplete_ids)
+    # Ratchet entries whose item is now a COMPLETE done item are SHRINKABLE
+    # (reported so a maintainer can lower the snapshot; never silently
+    # narrowed). Restricted to real, now-complete items: a snapshot row naming
+    # an id that is not a done item is NOT "shrinkable debt paid" and saying so
+    # would be a false report.
+    complete_ids = set(complete)
+    shrinkable = sorted(set(ratchet) & complete_ids)
 
     findings: list[tuple[str, str, str]] = []  # (class, item-or-file, detail)
+    growth_ids = set(growth)
 
     for item, gaps in incomplete:
         item_id = item["id"]
@@ -716,6 +723,18 @@ def sweep(cfg: Config, root: Path, *, write_baseline: bool) -> int:
             # Accepted brownfield debt: reported as an INFO line, never a
             # finding, and never counted as a pass.
             continue
+        # POLICY finding, emitted from the computed growth set so the ratchet
+        # decision is load-bearing and observable (a permissive ratchet that
+        # silently accepts new unguarded items must be detectable — the mutant
+        # that empties `growth` must be KILLED by this line, not absorbed by
+        # the link findings below).
+        if item_id in growth_ids:
+            findings.append(
+                (F_RATCHET_GROWTH, item_id,
+                 ("unguarded and not in the ratchet snapshot: a done-claim may "
+                  "not join the backlog (§11.4.146(D3)(6) / §11.4.135(5))")),
+            )
+        # LINK findings: WHAT is missing, so a maintainer knows what to build.
         for cls, detail in gaps:
             findings.append((cls, item_id, detail))
 
@@ -769,12 +788,14 @@ def sweep(cfg: Config, root: Path, *, write_baseline: bool) -> int:
             _append_adoption_log(cfg, root, len(new_snapshot), reason)
             print(f"RATCHET: ADOPTED {ratchet_path} rows={len(new_snapshot)} "
                   "(one-time brownfield snapshot; shrink-only from here)")
+            print("VERDICT: PASS")
             return EXIT_PASS
 
         new_snapshot = {i: ratchet[i] for i in ratcheted}
         write_ratchet(ratchet_path, new_snapshot, root)
         print(f"RATCHET: WROTE {ratchet_path} rows={len(new_snapshot)} "
               f"(was {len(ratchet)})")
+        print("VERDICT: PASS")
         return EXIT_PASS
 
     # ── report ─────────────────────────────────────────────────────────────

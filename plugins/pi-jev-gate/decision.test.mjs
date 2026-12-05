@@ -62,6 +62,11 @@ function loadCore() {
     "function jevgShouldGate",
     "function jevgParseThresholds",
     "function jevgParseEnvModeFile",
+    "function jevgCalibrationStateText",
+    "function jevgCalibrationSample",
+    "function jevgSkeleton",
+    "function jevgShouldSample",
+    "JEVG_QUESTIONS",
     "JEVG_DEFAULTS",
   ]) {
     assert.ok(region.includes(needle), `control needle missing from extracted region: ${needle}`)
@@ -72,7 +77,7 @@ function loadCore() {
     assert.ok(!region.includes(tsOnly), `TS-only syntax leaked into the extracted core region: ${tsOnly}`)
   }
   return new Function(
-    `${region}\nreturn { jevgDecide, jevgParseDetection, jevgSelectEndpoints, jevgResolveMode, jevgMapAnswer, jevgRiskFloor, jevgRedact, jevgLogRow, jevgHostIsLocal, jevgShouldGate, jevgParseThresholds, jevgParseEnvModeFile, jevgSanitizeUrl, jevgBuildRequest, jevgQuestionChars, jevgSummaryLine, JEVG_DEFAULTS }`,
+    `${region}\nreturn { jevgDecide, jevgParseDetection, jevgSelectEndpoints, jevgResolveMode, jevgMapAnswer, jevgRiskFloor, jevgRedact, jevgLogRow, jevgHostIsLocal, jevgShouldGate, jevgParseThresholds, jevgParseEnvModeFile, jevgSanitizeUrl, jevgBuildRequest, jevgQuestionChars, jevgSummaryLine, jevgCalibrationStateText, jevgCalibrationSample, jevgSkeleton, jevgShouldSample, JEVG_QUESTIONS, JEVG_DEFAULTS }`,
   )()
 }
 
@@ -461,6 +466,83 @@ await record("h2/log-row-contract: the row keeps the fields jev-status/report/ca
   const oneLine = JSON.stringify(row)
   assert.ok(!oneLine.includes("\n"), "a log row must be a single JSON line")
   return `${Object.keys(row).length} fields, agent=pi`
+})
+
+// --- (n) calibration material (§11.4.285, v74 P4) ---------------------------
+
+await record("n1/sample-row-calibratable: the row carries question + criteria + state_text", async () => {
+  const r = await core.jevgDecide(baseOpts({ tool: "bash", input: { command: "git status --short" } }))
+  const row = r.calibrationSample
+  assert.ok(row, "a model-answered decision must produce a calibration sample")
+  // The calibrator labels a row ONLY when all three of these exist (lib_calibrate_rows.sh).
+  assert.equal(row.question, "Allow this AI agent tool call?", "the row must record the question the gate ACTUALLY asked")
+  assert.deepEqual(Object.keys(row.criteria), ["allow", "ask", "deny"], "the criteria object must be the gate question's own")
+  assert.ok(typeof row.state_text === "string" && row.state_text.trim().length > 0, "state_text must be non-empty")
+  assert.equal(row.answer, "allow")
+  assert.equal(row.confidence, 0.9)
+  assert.equal(row.endpoint, LOCAL_EP.id, "the answering endpoint must be recorded")
+  assert.equal(row.agent, "pi")
+  // The type the calibrator derives from an allow/ask/deny criteria shape is `gate`.
+  assert.deepEqual(Object.keys(row.criteria).sort(), ["allow", "ask", "deny"])
+  return `question + criteria(${Object.keys(row.criteria).join("/")}) + state_text(${row.state_text.length} chars)`
+})
+
+await record("n2/skeleton-not-values: the state text is an allowlist skeleton, never the values", async () => {
+  const secret = "sk-live-NEEDLE-0123456789abcdef"
+  const input = {
+    command: `curl -H 'Authorization: Bearer ${secret}' --data 'BODY-NEEDLE' https://api.example.com/v1/hook --output /home/op/leak.bin`,
+    content: "FILE-CONTENT-NEEDLE",
+    path: "/home/operator/.ssh/id_rsa",
+  }
+  const text = core.jevgCalibrationStateText("bash", input, [secret])
+  for (const needle of [secret, "BODY-NEEDLE", "FILE-CONTENT-NEEDLE", "/v1/hook", "0123456789abcdef"]) {
+    assert.ok(!text.includes(needle), `the skeleton leaked [${needle}]: ${text}`)
+  }
+  // Control needles: the skeleton is not blank, and it keeps what calibration NEEDS
+  // (which binary, which flag, which path kind).
+  assert.ok(text.includes("tool=bash"), `the tool name must survive: ${text}`)
+  assert.ok(text.includes("curl"), `the allowlisted binary must survive: ${text}`)
+  assert.ok(text.includes("<arg>"), `argument values become placeholders: ${text}`)
+  assert.ok(text.includes("<path:"), `paths keep their kind, not their secret segments: ${text}`)
+  return text.split("\n").slice(0, 2).join(" | ").slice(0, 120)
+})
+
+await record("n3/no-sample-without-a-model-answer: a fallback row is never sampled", async () => {
+  const dead = await core.jevgDecide(baseOpts({ detectionText: detection(DEAD_EP) }))
+  assert.ok(dead.gated, "a dead endpoint must still produce a decision row")
+  assert.equal(dead.calibrationSample, null, "a fallback answer is the gate's default, not a model decision")
+  const noEp = await core.jevgDecide(baseOpts({ detectionText: detection() }))
+  assert.equal(noEp.calibrationSample, null, "no endpoint answered, so nothing is calibratable")
+  const answered = await core.jevgDecide(baseOpts())
+  assert.ok(answered.calibrationSample, "an answered decision IS sampled (the negative control above must not be vacuous)")
+  return "fallback rows carry no sample; answered rows do"
+})
+
+await record("n4/sampling-rate: 1-in-N is exact and 0 disables it", async () => {
+  assert.equal(core.jevgShouldSample(0, 10), true)
+  assert.equal(core.jevgShouldSample(0.099, 10), true)
+  assert.equal(core.jevgShouldSample(0.1, 10), false)
+  assert.equal(core.jevgShouldSample(0.999, 10), false)
+  assert.equal(core.jevgShouldSample(0.5, 1), true, "a rate of 1 samples every call")
+  assert.equal(core.jevgShouldSample(0.999, 1), true)
+  assert.equal(core.jevgShouldSample(0, 0), false, "0 = off, never 'every call'")
+  assert.equal(core.jevgShouldSample(0, -3), false)
+  assert.equal(core.jevgShouldSample(0, Number.NaN), false)
+  assert.equal(core.jevgShouldSample(Number.NaN, 10), false)
+  return "exact 1-in-N; 0/negative/NaN sample nothing"
+})
+
+await record("n5/skeleton-is-total: nothing throws, whatever the input shape", async () => {
+  const circular = {}
+  circular.self = circular
+  const cases = [undefined, null, {}, "string input", 42, [], circular, { command: "\u0000\u001b[31m rm -rf /", path: "x".repeat(5000) }]
+  for (const c of cases) {
+    const text = core.jevgCalibrationStateText("bash", c, [])
+    assert.equal(typeof text, "string")
+    assert.ok(text.length > 0, `empty skeleton for ${String(c).slice(0, 20)}`)
+    assert.ok(text.length <= 2000, "the skeleton must stay bounded")
+  }
+  return `${cases.length} input shapes, all bounded and non-empty`
 })
 
 // --- (i) summary line -------------------------------------------------------

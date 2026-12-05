@@ -1,8 +1,7 @@
 # Script guides — index (§11.4.18 companion docs)
 
-**Revision:** 11
-**Last modified:** 2026-12-05T09:19:53Z
-**Last modified:** 2026-12-05T08:15:10Z
+**Revision:** 12
+**Last modified:** 2026-12-05T22:51:57Z
 
 Index of every `docs/scripts/*.md` companion guide. Each `scripts/**` tool a governed project runs
 carries one in-source documentation block **and** one guide here (§11.4.18). This file is the entry
@@ -61,6 +60,10 @@ post-update hook uses to stop reporting a failed wiring as success.
 
 | Guide | What it does |
 |---|---|
+| [cm_anchor_seam_coverage](cm_anchor_seam_coverage.md) | The ANCHOR layer of the §11.4.227(A) custody regime: every anchor in `scripts/gates/anchor_seam_coverage.tsv` must resolve to a seam that really exists — an implemented gate site, a registered deferral token, a tracked enforcement path, or a registered+documented `OWED-GATE-NNN`. |
+| [cm_anchor_seam_coverage_mutation_test](cm_anchor_seam_coverage_mutation_test.md) | The paired §1.1 mutation test for `CM-ANCHOR-SEAM-COVERAGE` (15 cases), including the no-op-mutant and `grep -E` dialect guards. |
+| [cm_qa_evidence_present_nonempty](cm_qa_evidence_present_nonempty.md) | The §11.4.83 gate: the `docs/qa` tree exists, every run directory carries non-zero evidence, no run directory is hollow, run-ids are greppable, and a declared absence is SKIP rather than PASS. |
+| [cm_qa_evidence_present_nonempty_mutation_test](cm_qa_evidence_present_nonempty_mutation_test.md) | The paired §1.1 mutation test for `CM-QA-EVIDENCE-PRESENT-NONEMPTY` (10 cases), including the zero-byte-companion false-positive guard. |
 | [catalog_engine_parse_gate](catalog_engine_parse_gate.md) | Turns a project's pre-build verification script into one test-catalog record per `CM-*` gate, and exposes the same recognition to other tools so that no two consumers can disagree about which gates exist. |
 | [cm_covenant_114_302_propagation](cm_covenant_114_302_propagation.md) | The §11.4.302 propagation gate — every owned carrier must carry exactly one byte-identical §11.4.302 (spotted-issue mandate) block. |
 | [cm_covenant_114_302_propagation_mutation_test](cm_covenant_114_302_propagation_mutation_test.md) | The paired §1.1 mutation test for `CM-COVENANT-114-302-PROPAGATION`. |

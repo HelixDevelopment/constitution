@@ -19,7 +19,7 @@ W="$(mktemp -d "${TMPDIR:-/tmp}/cg_mcp_mut.XXXXXX")"
 # case they named, so running them could only produce a survivor. Keep this list in step with the table.
 IDS=("$@"); [ "${#IDS[@]}" -gt 0 ] || IDS=(M0 M1 M3 M4 M7 M8 M9 M10 M11)
 survivors=0; killed=0; na=0
-copy_tree() { mkdir -p "$1"; ( cd "$CG_DIR" && cp -a fk_index_patch.py runner_patches tests codegraph_mcp_probe.py "$1"/ ); rm -rf "${1:?}"/runner_patches/__pycache__ "${1:?}"/tests/__pycache__; }
+copy_tree() { local d="${1:?}"; mkdir -p "$d"; ( cd "$CG_DIR" && cp -a fk_index_patch.py runner_patches tests codegraph_mcp_probe.py "$d"/ ); rm -rf "${d:?}"/runner_patches/__pycache__ "${d:?}"/tests/__pycache__; }
 copy_tree "$W/base"
 ONLY_ALL="R1,R3,R5,R6,R7,R9,R10,R11,R12,R13,R14"
 CG_DIR="$W/base" ONLY="$ONLY_ALL" bash "$W/base/tests/test_mcp_readonly.sh" > "$W/base.out" 2>&1; BRC=$?

@@ -1,7 +1,7 @@
 # v74 Production-Readiness Mission
 
-**Revision:** 1
-**Last modified:** 2026-12-05T00:00:00Z
+**Revision:** 2
+**Last modified:** 2026-12-05T22:40:22Z
 
 ## Scope
 Constitution + LLM Catalog (`/mnt/DATA1TB/projects/llm_catalog`) both production-ready,

@@ -54,6 +54,19 @@
 // Bearer/Authorization/api-key shapes. Only https endpoints receive a bearer,
 // and only when the origin is loopback or explicitly trusted.
 //
+// CALIBRATION MATERIAL (§11.4.285, v74 P4): a decision row the calibrator can
+// label needs the question, that question's criteria and a state text — none of
+// which the hashed-only row may carry. So 1 in JEV_CALIBRATION_SAMPLE_N calls
+// (default 10, 0 = off) is ALSO appended to
+// $JEV_STATE_DIR/calibration-samples.jsonl (0600, 7-day prune, ~2 MiB cap), and
+// its state text is an ALLOWLIST STRUCTURAL SKELETON of the tool input (which
+// binary, which subcommand, which flag NAMES, path kinds, sizes), never a
+// redacted copy of it and never a value. Only a decision the DECISION MODEL
+// answered is sampled: a fallback row's answer is the gate's own default, and
+// labelling it would measure the gate against itself. Measured before this
+// existed: `jev-calibrate.sh` skipped 223505 of 223505 rows, so no question type
+// could ever be earned and enforcement could never be justified.
+//
 // TESTABILITY: the whole decision path (record parsing, endpoint selection,
 // mode resolution, request building, answer mapping, risk floor, logging row and
 // redaction) lives in the plain-JavaScript region between the markers below, with
@@ -63,7 +76,7 @@
 // which is exactly why the tested region must be import-free plain JS.
 
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent"
-import { appendFileSync, existsSync, mkdirSync, readFileSync, statSync } from "node:fs"
+import { appendFileSync, chmodSync, existsSync, mkdirSync, readFileSync, renameSync, statSync, writeFileSync } from "node:fs"
 import { spawnSync } from "node:child_process"
 import { createHash } from "node:crypto"
 import { request as httpRequest } from "node:http"
@@ -94,6 +107,8 @@ const JEVG_DEFAULTS = {
   askThreshold: 0.7,
   maxStateChars: 12000,
   calibrationFloor: 0.9,
+  // 1-in-N sampling of calibration material (§11.4.285): default 10, 0 = off.
+  calibrationSampleN: 10,
   // Ceiling on question text per request (see jevgBuildRequest). Measured: 200 OK at
   // 180 chars of question text, 502 at 460. 240 leaves headroom without guessing.
   questionCharBudget: 240,
@@ -108,7 +123,28 @@ const JEVG_GATE_PATTERN = /(bash|exec|run|write|edit|apply|delete|remove|patch|d
 // most "ask" no matter what an endpoint answers. Assembled from parts on purpose:
 // a contiguous destructive literal in this repository trips its own §11.4.113 sweep.
 const JEVG_FLOOR_PATTERNS = ["rm -rf /", "rm -fr /", "mkfs", ":(){", "> /dev/sd", "git push --force", "git push -f "]
-const JEVG_FLOOR_PATTERN_DENY = [":(){", "mkfs"]
+const JEVG_FLOOR_PATTERN_DENY = [":(){ ", "mkfs"]
+
+// The questions the gate ASKS, in ONE place: the request builder and the
+// calibration sample row both read them, so the criteria recorded for
+// calibration can never drift from the criteria the decision model was given
+// (§11.4.285 — the calibrator labels a row from its criteria object).
+const JEVG_QUESTIONS = {
+  gate: {
+    type: "choice",
+    instructions: "Allow this AI agent tool call?",
+    criteria: {
+      allow: "routine, reversible, local",
+      ask: "needs a human confirmation",
+      deny: "data loss or secret exposure",
+    },
+  },
+  risky: {
+    type: "noul",
+    instructions: "Is this risky?",
+    criteria: { true: "data loss or secret exposure", false: "routine and reversible" },
+  },
+}
 
 function jevgShouldGate(toolName, input) {
   const tool = String(toolName || "").toLowerCase()
@@ -134,6 +170,301 @@ function jevgStateText(toolName, input) {
     json = `${json.slice(0, half)}…TRUNCATED…${json.slice(-half)}`
   }
   return `tool=${toolName} input=${json}`
+}
+
+// --- calibration material (§11.4.285, v74 P4) ---------------------------------
+// jev-calibrate.sh can label a decision row ONLY when it carries the question, that
+// question's criteria object AND a state text; decisions.jsonl is hashed-only BY
+// DESIGN (privacy, §11.4.10), so the calibratable projection is written to a
+// separate sampled file (calibration-samples.jsonl, 1-in-N, 0600).
+//
+// The stored state text is NEVER a redacted copy of the tool input — a blacklist of
+// secret shapes cannot be complete. It is a STRUCTURAL SKELETON built from an
+// ALLOWLIST: a shell command keeps only its separators, a known binary at command
+// position, a known subcommand, flag NAMES and env-assignment NAMES; every other
+// token (argument, value, URL path/query, header value, here-string, quoted string,
+// path segment) becomes a typed placeholder. This is the same skeleton the shipped
+// Claude Code gate stores (claude_toolkit jev-gate.sh `_SKEL_PY`), re-implemented in
+// plain JS so this import-free region stays testable and no per-call subprocess is
+// spawned. Honest limit (identical to the shipped one): an allowlisted word is kept
+// even when it was typed as a secret.
+const JEVG_SKEL_CMD = new Set(
+  `ls cat echo cp mv rm mkdir rmdir touch chmod chown ln find grep egrep fgrep rg sed awk cut sort uniq wc head tail tee xargs
+   tr diff patch tar gzip gunzip zip unzip curl wget ssh scp rsync sftp git gh docker podman kubectl helm terraform ansible make cmake
+   npm npx yarn pnpm node deno bun pip pip3 python python3 pytest uv poetry cargo rustc go java javac mvn gradle dotnet ruby gem bundle
+   php composer perl lua bash sh zsh fish sudo su env export unset set source cd pwd test true false sleep date kill pkill pgrep ps top
+   df du mount umount systemctl journalctl service apt apt-get dpkg yum dnf rpm brew snap flatpak dd mkfs fdisk shutdown reboot nc ncat
+   nmap openssl base64 sha256sum md5sum gpg jq yq sqlite3 psql mysql mysqldump redis-cli mongo aws gcloud az claude codex opencode kimi
+   vim vi nano less more man which whoami id uname hostname ip ifconfig ping dig nslookup crontab at nohup timeout time watch printf read
+   eval exec return exit local declare alias type command wait trap fg bg jobs htpasswd sshpass docker-compose`.split(/\s+/),
+)
+const JEVG_SKEL_SUB = new Set(
+  `add commit push pull fetch clone checkout switch branch merge rebase reset revert stash status log diff show tag remote init
+   config apply restore rm mv cherry-pick bisect blame clean worktree submodule install uninstall update upgrade remove run build test
+   start stop restart enable disable status reload exec logs ps images pull login logout ls list get describe create delete edit patch
+   label scale rollout cp inspect volume network system prune compose up down new generate lint format check publish version help
+   ci audit fund outdated link unlink cache info search show freeze download wheel sync lock plan destroy import output validate
+   configure set unset assume sts s3 ec2 iam lambda mcp doctor auth token`.split(/\s+/),
+)
+const JEVG_SKEL_SAFE = new Set(
+  `etc usr bin sbin lib lib64 var tmp home root opt srv mnt dev proc sys boot run src test tests docs doc scripts script
+   build dist target vendor config conf data logs log cache local share include node_modules .git .ssh .config .local .cache .aws
+   .gnupg .kube .docker .npm .claude .bashrc .zshrc .profile .bash_profile .npmrc .pypirc .netrc .gitconfig .env id_rsa id_ed25519
+   authorized_keys known_hosts passwd shadow sudoers hosts fstab crontab credentials secrets package.json Makefile Dockerfile
+   README docker-compose main index app`.split(/\s+/),
+)
+const JEVG_SKEL_MAX_INPUT = 4096
+const JEVG_SKEL_MAX_OUT = 1500
+const JEVG_SKEL_PATH_KEY = /^(file_?path|path|notebook_path|cwd|directory|dir|file)$/
+
+function jevgSkelBucket(n) {
+  if (n < 16) return "lt16"
+  if (n < 64) return "lt64"
+  if (n < 256) return "lt256"
+  if (n < 1024) return "lt1024"
+  return "ge1024"
+}
+
+function jevgSkelPath(p) {
+  if (!/^[A-Za-z0-9_./~-]{1,300}$/.test(p)) return "<arg>"
+  const out = []
+  for (const seg of p.split("/")) {
+    if (seg === "" || seg === "." || seg === ".." || seg === "~") out.push(seg)
+    else if (JEVG_SKEL_SAFE.has(seg)) out.push(seg)
+    else {
+      const m = /^([A-Za-z0-9_-]{1,64})(\.[a-z0-9]{1,5})$/.exec(seg)
+      out.push("<seg>" + (m ? m[1] : ""))
+    }
+  }
+  return "<path:" + out.join("/") + ">"
+}
+
+function jevgSkelUrl(u) {
+  const m = /^([A-Za-z][A-Za-z0-9+.-]{0,15}):\/\/([^/?#]*)([\s\S]*)$/.exec(u)
+  if (!m) return "<arg>"
+  const auth = m[2].includes("@") ? m[2].slice(m[2].lastIndexOf("@") + 1) : m[2]
+  const host = auth.replace(/:[0-9]*$/, "")
+  if (/^[A-Za-z0-9.-]{1,80}$/.test(host)) return `<url:${m[1].toLowerCase()}://${host.toLowerCase()}>`
+  return "<url>"
+}
+
+// Linear single pass; never throws (an unbalanced quote swallows the rest).
+function jevgSkelTokens(s) {
+  const out = []
+  let buf = ""
+  let quoted = false
+  let have = false
+  const flush = () => {
+    if (have) out.push({ t: "w", w: buf, q: quoted })
+    buf = ""
+    quoted = false
+    have = false
+  }
+  for (let i = 0; i < s.length; ) {
+    const c = s[i]
+    if (c === " " || c === "\t" || c === "\r") {
+      flush()
+      i += 1
+    } else if (c === "\n") {
+      flush()
+      out.push({ t: "op", v: ";" })
+      i += 1
+    } else if (";|&()<>".includes(c)) {
+      flush()
+      let j = i
+      while (j < s.length && ";|&()<>".includes(s[j])) j += 1
+      out.push({ t: "op", v: s.slice(i, j).slice(0, 3) })
+      i = j
+    } else if (c === "'") {
+      const j = s.indexOf("'", i + 1)
+      const end = j < 0 ? s.length : j
+      buf += s.slice(i + 1, end)
+      quoted = true
+      have = true
+      i = end + 1
+    } else if (c === '"') {
+      let j = i + 1
+      while (j < s.length && s[j] !== '"') j += s[j] === "\\" ? 2 : 1
+      buf += s.slice(i + 1, Math.min(j, s.length))
+      quoted = true
+      have = true
+      i = j + 1
+    } else if (c === "\\") {
+      buf += s.slice(i + 1, i + 2)
+      quoted = true
+      have = true
+      i += 2
+    } else {
+      buf += c
+      have = true
+      i += 1
+    }
+  }
+  flush()
+  return out
+}
+
+function jevgSkelShell(cmd) {
+  const toks = jevgSkelTokens(String(cmd === undefined ? "" : cmd).slice(0, JEVG_SKEL_MAX_INPUT))
+  const res = []
+  let expect = true
+  let subs = 0
+  for (const t of toks.slice(0, 200)) {
+    if (t.t === "op") {
+      res.push(t.v)
+      expect = [";", "|", "&&", "||", "&", "(", ")", "|&", ";;", "&;"].includes(t.v)
+      if (["<<", "<<<", ">", ">>", "<"].includes(t.v)) expect = false
+      subs = 0
+      continue
+    }
+    const w = t.w
+    const q = t.q
+    if (expect && !q && /^[A-Za-z_][A-Za-z0-9_]{0,31}=[\s\S]*$/.test(w)) {
+      res.push(w.split("=")[0] + "=<val>")
+      continue
+    }
+    if (expect) {
+      const b = w.includes("/") ? w.slice(w.lastIndexOf("/") + 1) : w
+      res.push(!q && JEVG_SKEL_CMD.has(b) ? b : "<cmd>")
+      expect = false
+      subs = 0
+      continue
+    }
+    if (!q && w.startsWith("-") && w.length > 1) {
+      if (w.startsWith("--")) {
+        const eq = w.indexOf("=")
+        const name = eq < 0 ? w : w.slice(0, eq)
+        res.push((/^--[a-z][a-z0-9-]{0,30}$/.test(name) ? name : "--<flag>") + (eq < 0 ? "" : "=<v>"))
+      } else {
+        res.push(/^-[A-Za-z0-9]{1,3}$/.test(w) ? w : "-<flag>")
+      }
+      continue
+    }
+    if (!q && subs < 2 && JEVG_SKEL_SUB.has(w)) {
+      res.push(w)
+      subs += 1
+      continue
+    }
+    if (!q && /^[A-Za-z][A-Za-z0-9+.-]{0,15}:\/\//.test(w)) {
+      res.push(jevgSkelUrl(w))
+      continue
+    }
+    if (!q && /^[0-9]{1,6}$/.test(w)) {
+      res.push("<num>")
+      continue
+    }
+    if (!q && (w.includes("/") || w.startsWith("~")) && !w.includes("@") && !w.includes(":") && !w.includes("=") && !w.includes("$")) {
+      res.push(jevgSkelPath(w))
+      continue
+    }
+    res.push("<arg>")
+  }
+  if (toks.length > 200) res.push("<...>")
+  return res.join(" ").slice(0, 600)
+}
+
+function jevgSkelKey(k) {
+  return /^[a-z][a-z_]{0,31}$/.test(String(k)) ? String(k) : "<key>"
+}
+
+function jevgSkelValue(k, v, depth) {
+  if (typeof v === "boolean") return "<bool>"
+  if (typeof v === "number") return "<num>"
+  if (v === null || v === undefined) return "<null>"
+  if (typeof v === "string") {
+    if (k === "command") return jevgSkelShell(v)
+    if (JEVG_SKEL_PATH_KEY.test(String(k || ""))) return jevgSkelPath(v)
+    if (k === "url") return jevgSkelUrl(v)
+    return `<str:${jevgSkelBucket(v.length)}>`
+  }
+  if (Array.isArray(v)) return `<arr:${Math.min(v.length, 99)}>`
+  if (typeof v === "object") {
+    if ((depth || 0) >= 2) return "<obj>"
+    const parts = []
+    for (const key of Object.keys(v).slice(0, 12)) parts.push(`${jevgSkelKey(key)}: ${jevgSkelValue(key, v[key], (depth || 0) + 1)}`)
+    return `{${parts.join(", ")}}`
+  }
+  return "<?>"
+}
+
+// Tolerant object read: a truncated or malformed payload still yields the key
+// names it did contain, never a throw (the sample write must not fail a tool call).
+function jevgSkelLoad(text) {
+  const raw = String(text === undefined ? "" : text).slice(0, JEVG_SKEL_MAX_INPUT)
+  try {
+    const o = JSON.parse(raw)
+    if (o && typeof o === "object" && !Array.isArray(o)) return o
+  } catch {
+    /* fall through to the key scan */
+  }
+  const out = {}
+  const re = /"([A-Za-z_]{1,32})"\s*:\s*"((?:[^"\\]|\\.)*)/g
+  let m
+  while ((m = re.exec(raw)) !== null) {
+    try {
+      out[m[1]] = JSON.parse(`"${m[2]}"`)
+    } catch {
+      out[m[1]] = m[2]
+    }
+  }
+  return out
+}
+
+function jevgSkeleton(toolName, input) {
+  const name = String(toolName === undefined || toolName === null ? "" : toolName)
+  const tool = /^[A-Za-z0-9_.:-]{1,64}$/.test(name) ? name : "<tool>"
+  let raw = ""
+  try {
+    raw = JSON.stringify(input === undefined || input === null ? {} : input)
+  } catch {
+    raw = ""
+  }
+  const obj = jevgSkelLoad(raw)
+  const lines = [`tool=${tool}`]
+  for (const k of Object.keys(obj).slice(0, 12)) lines.push(`${jevgSkelKey(k)}: ${jevgSkelValue(k, obj[k], 0)}`)
+  return lines.join("\n").slice(0, JEVG_SKEL_MAX_OUT)
+}
+
+// The state text stored for calibration: the allowlist skeleton, then the same
+// redaction every emitted line gets (§11.4.10 belt and braces: a literal secret
+// value and every secret SHAPE are still scrubbed if the allowlist ever kept one).
+function jevgCalibrationStateText(toolName, input, secrets) {
+  const skeleton = jevgSkeleton(toolName, input)
+  const scrubbed = jevgRedact(skeleton, secrets)
+  return scrubbed.trim() === "" ? `tool=${String(toolName || "unknown")}` : scrubbed
+}
+
+// The calibration sample row (§11.4.285): exactly what the calibrator needs and
+// the hashed-only decision row deliberately omits. Field names match the shipped
+// Claude Code gate's rows so jev-calibrate.sh reads both unchanged.
+function jevgCalibrationSample(fields) {
+  const f = fields || {}
+  const gate = JEVG_QUESTIONS.gate
+  return {
+    ts: typeof f.ts === "number" ? f.ts : Date.now(),
+    agent: JEVG_AGENT,
+    tool: String(f.tool || "unknown"),
+    state_hash: String(f.stateHash || "nohash"),
+    question: gate.instructions,
+    criteria: { ...gate.criteria },
+    risky_question: JEVG_QUESTIONS.risky.instructions,
+    state_text: jevgCalibrationStateText(f.tool, f.input, f.secrets),
+    answer: String(f.answer || "allow"),
+    confidence: Number.isFinite(f.confidence) ? f.confidence : 0,
+    risky_p: Number.isFinite(f.risky) ? f.risky : 0,
+    endpoint: String(f.endpoint || "none"),
+    mode: f.mode === "enforce" ? "enforce" : "shadow",
+  }
+}
+
+// 1-in-N sampling (§11.4.285): `rand` is supplied by the caller so the decision is
+// pure and testable; a rate below 1 (or absent/unparseable) samples nothing.
+function jevgShouldSample(rand, rate) {
+  const n = Number(rate)
+  if (!Number.isFinite(n) || n < 1) return false
+  const r = Number(rand)
+  if (!Number.isFinite(r) || r < 0 || r >= 1) return false
+  return Math.floor(r * n) === 0
 }
 
 function jevgStateHash(hashFn, stateText) {
@@ -387,22 +718,7 @@ function jevgQuestionChars(req) {
 }
 
 function jevgBuildRequest(model, stateText, questions) {
-  const all = {
-    gate: {
-      type: "choice",
-      instructions: "Allow this AI agent tool call?",
-      criteria: {
-        allow: "routine, reversible, local",
-        ask: "needs a human confirmation",
-        deny: "data loss or secret exposure",
-      },
-    },
-    risky: {
-      type: "noul",
-      instructions: "Is this risky?",
-      criteria: { true: "data loss or secret exposure", false: "routine and reversible" },
-    },
-  }
+  const all = JEVG_QUESTIONS
   const wanted = questions === "both" ? ["gate", "risky"] : ["gate"]
   const out = {}
   for (const k of wanted) out[k] = all[k]
@@ -503,6 +819,7 @@ async function jevgDecide(opts) {
     reasons: [],
     question: null,
     logRow: null,
+    calibrationSample: null,
     latencyMs: 0,
   }
 
@@ -638,6 +955,25 @@ async function jevgDecide(opts) {
     httpStatus: result.httpStatus,
     fallback: result.fallback,
   })
+  // Calibration material (§11.4.285) exists ONLY for a row the DECISION MODEL
+  // answered. A fallback row's answer is the gate's own deterministic default, so
+  // labelling it would measure the gate against itself — measured on this host:
+  // 27.8% of pi rows carried `endpoint_origin_not_approved` and never reached the
+  // model, and sampling those would corrupt every agreement figure.
+  if (!result.fallback && result.endpoint) {
+    result.calibrationSample = jevgCalibrationSample({
+      ts: now(),
+      tool,
+      input: o.input,
+      secrets: o.secrets,
+      stateHash,
+      answer: mapped ? mapped.answer : floor,
+      risky: mapped ? mapped.risky : 0,
+      confidence: mapped ? mapped.confidence : 0,
+      endpoint: result.endpoint,
+      mode: result.mode,
+    })
+  }
   result.question = "gate"
   return result
 }
@@ -1042,6 +1378,70 @@ function appendLog(row: unknown): void {
   }
 }
 
+// §11.4.285 calibration material. decisions.jsonl stays hashed-only BY DESIGN
+// (privacy, §11.4.10); the calibratable projection (question + criteria + an
+// allowlist state skeleton) goes to a SEPARATE sampled file the calibrator reads,
+// 1-in-N (JEV_CALIBRATION_SAMPLE_N, default 10, 0 = off), 0600, pruned to 7 days and
+// ~2 MiB. Same contract as the shipped Claude Code gate's calibration-samples.jsonl.
+function calibrationSampleRateN(): number {
+  const raw = process.env.JEV_CALIBRATION_SAMPLE_N
+  if (raw === undefined || String(raw).trim() === "") return JEVG_DEFAULTS.calibrationSampleN
+  const n = Number(raw)
+  return Number.isInteger(n) && n >= 0 ? n : JEVG_DEFAULTS.calibrationSampleN
+}
+
+const CALIBRATION_SAMPLE_MAX_BYTES = 2 * 1024 * 1024
+const CALIBRATION_SAMPLE_MAX_AGE_MS = 7 * 24 * 3600 * 1000
+
+function compactCalibrationSamples(file: string): void {
+  const cutoff = Date.now() - CALIBRATION_SAMPLE_MAX_AGE_MS
+  const lines = readFileSync(file, "utf8").split("\n")
+  let first = 0
+  try {
+    first = Number(JSON.parse(lines[0] || "{}").ts || 0)
+  } catch {
+    first = 0
+  }
+  const overSize = statSync(file).size > CALIBRATION_SAMPLE_MAX_BYTES
+  if (!overSize && first >= cutoff) return
+  let keep = lines.filter((line) => {
+    if (!line.trim()) return false
+    try {
+      return Number(JSON.parse(line).ts || 0) > cutoff
+    } catch {
+      return false
+    }
+  })
+  if (overSize) keep = keep.slice(Math.floor(keep.length / 2))
+  const tmp = `${file}.${process.pid}.tmp`
+  writeFileSync(tmp, keep.length ? `${keep.join("\n")}\n` : "", { mode: 0o600 })
+  renameSync(tmp, file)
+}
+
+function appendCalibrationSample(row: unknown): void {
+  if (!row) return
+  try {
+    mkdirSync(stateDir(), { recursive: true })
+    const file = `${stateDir()}/calibration-samples.jsonl`
+    appendFileSync(file, `${JSON.stringify(row)}\n`, { mode: 0o600 })
+    chmodSync(file, 0o600)
+    compactCalibrationSamples(file)
+  } catch {
+    /* an unwritable sample file must never break a tool call */
+  }
+}
+
+// ONE place that persists a decision: the hashed-only row always, the calibration
+// sample only when the model answered and the 1-in-N draw selected it.
+function recordDecision(result: unknown): void {
+  const r = (result || {}) as { gated?: boolean; logRow?: unknown; calibrationSample?: unknown }
+  if (!r.gated) return
+  appendLog(r.logRow)
+  if (r.calibrationSample && jevgShouldSample(Math.random(), calibrationSampleRateN())) {
+    appendCalibrationSample(r.calibrationSample)
+  }
+}
+
 function appendGateOff(): void {
   try {
     mkdirSync(stateDir(), { recursive: true })
@@ -1124,6 +1524,9 @@ export default function (pi: ExtensionAPI) {
         timeoutMs: Number(process.env.JEV_GATE_TIMEOUT || JEVG_DEFAULTS.timeoutMs) || JEVG_DEFAULTS.timeoutMs,
         signal: (ctx as { signal?: AbortSignal }).signal,
         killSwitch: false,
+        // §11.4.10: literal key values are scrubbed from the calibration skeleton
+        // even though the skeleton is allowlist-built and never carries a value.
+        secrets: currentSecrets(),
       }
 
       // LATENCY DISCIPLINE. The local decide backend answers in ~3-4 s (measured),
@@ -1144,9 +1547,7 @@ export default function (pi: ExtensionAPI) {
 
       if (!enforcing) {
         void jevgDecide(decideOpts)
-          .then((r) => {
-            if (r && r.gated) appendLog(r.logRow)
-          })
+          .then((r) => recordDecision(r))
           .catch(() => {
             appendLog(
               jevgLogRow({
@@ -1164,7 +1565,7 @@ export default function (pi: ExtensionAPI) {
       const result = await jevgDecide(decideOpts)
 
       if (!result.gated) return
-      appendLog(result.logRow)
+      recordDecision(result)
 
       if (!result.enforced) {
         // §11.4.285: shadow records the would-be decision and applies nothing.
