@@ -12613,10 +12613,42 @@ labelled dev-class tag of a <code>BLOCKED-NO-BASELINE</code> or
 <code>REFUSED-REGRESSED</code> build stays allowed and that build is
 never deployed. (F) One machine-written gate record per product for
 every deployment and tag; the changelog states each product’s state
-first. Classification: universal (§11.4.17). Propagation gate
-<code>CM-COVENANT-114-298-PROPAGATION</code> (literal
+first. (H) Amendment of 2026-12-01, one narrow class,
+HOSTED-STATIC-FILES (named by a recorded operator decision; files only,
+served by a third party whose machines the project cannot access;
+nothing of the project runs on the serving side; content files only,
+never a package, disk or container image, binary, archive or service
+worker, nor such content hidden in an allowed file; the whole product):
+the physical-target-hardware requirement is relaxed and the class never
+proves a run on the provider’s hardware; one build deployed unchanged;
+before deployment the full suite on a physical test machine and
+<code>NO-WORSE-PROVEN</code> against the previous production tree admits
+one deployment (§11.4.289 amended for the file server of the runs on
+that machine before an upload; §11.4.40’s on-device step replaced);
+after it every deployed file equals the tested one and every
+non-destructive test passes live; only then <code>RELEASABLE</code> and
+a tag of any class; a candidate shown to fail, or not
+<code>RELEASABLE</code> by its deadline, is at once restored to the
+previous tree, once, or the product is withdrawn (never restored over a
+removed vulnerability or exposed material without the operator’s
+recorded decision naming this candidate), untagged; withdrawal needs a
+recorded operator decision (§11.4.122) and loses the baseline until a
+new operator record made for that event; an append-only per-product test
+ledger keeps every test of a released or accepted run in every later run
+and comparison, and one that passed there counts as passing on every
+later baseline; no waiver, override or expedited path satisfies a
+condition; a check that cannot run is never a pass; nothing is
+retroactive. The one upload without a comparison is the one a
+first-baseline record orders while the product has no baseline: only of
+a tree whose every pre-deployment test passed (sole exception: a
+reviewed non-destructive test that needs the provider and must then pass
+live), with no <code>RELEASABLE</code> state and no tag; a tree whose
+upload failed for any reason is uploaded again only with its established
+cause named and fixed outside it. Classification: universal (§11.4.17).
+Propagation gate <code>CM-COVENANT-114-298-PROPAGATION</code> (literal
 <code>11.4.298</code>) + gate <code>CM-RELEASE-GATE-ANCHOR-WIRED</code>
-+ paired §1.1 mutation; the item-level seam
++ deferred <code>CM-RELEASE-GATE-HOSTED-STATIC</code> (OWED-GATE-193,
+not shipped) + paired §1.1 mutation; the item-level seam
 <code>CM-RELEASE-GATE-PER-PRODUCT</code> (OWED-GATE-185) is a deferral
 implemented by the consuming project, not claimed shipped here (§11.4.6
 / §11.4.227). <strong>Canonical authority:</strong> constitution
