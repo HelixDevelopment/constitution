@@ -28,7 +28,11 @@ fi
 echo "# pass=$P fail=$F"
 [ "$F" -eq 0 ] || exit 1
 if [ -n "$MISSING" ]; then
-  echo "SKIP: submodule checkout absent:$MISSING; assertion (a) cannot be proven without the fixture and the control needle reason=topology_unsupported"
+  # The runner's SKIP contract is exactly one line: `SKIP reason=<code>` as the LAST non-empty line, after
+  # exit 77 (a bare 77, or any other shape, is a FAIL: scripts/run_full_suite.sh, run_full_suite_guide).
+  # The explanation therefore goes on its own preceding line so the code is what the runner reads.
+  echo "submodule checkout absent:$MISSING; assertion (a) cannot be proven without the fixture and the control needle"
+  echo "SKIP reason=topology_unsupported"
   exit 77
 fi
 exit 0

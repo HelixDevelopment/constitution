@@ -1,7 +1,7 @@
 # resolve1 (runner patch) — guide
 
-**Revision:** 12
-**Last modified:** 2026-12-04T14:04:16Z
+**Revision:** 13
+**Last modified:** 2026-12-05T02:18:34Z
 
 Source: `constitution/scripts/codegraph/runner_patches/resolve1.py` (116 lines). A **module driven by
 `fk_index_patch.py`**, not a command. Citations are `resolve1.py:<line>` unless another file is named. Machinery guide:
@@ -96,6 +96,11 @@ the patch (table in `test_resolve1_mutate.py`) and requires the named tests to t
 [resolve2](resolve2.md) (reads the same `resolution/index.js`), [mcpro1](mcpro1.md), [codegraph_safe](codegraph_safe.md).
 
 ## Last verified
+
+2026-12-05: CON-661 fixed the loop back to the documented shape (the per-file `endsWith('.vue')` test was
+reintroduced by the upstream 1.6.4 rework of this patch, so `vue_scan_2nd` measured 1 instead of 0 on every
+resolve — R5 caught it and M6 now pins it). `tests/test_resolve1.sh` R1-R5 5/5 PASS and the full case set PASS;
+`tests/test_resolve1_mutations.sh` covers M1-M6, each required red and killed (M6 is the loop-guard regression).
 
 2026-09-26: `tests/test_resolve1.sh` 7/7 PASS with a scratch `TMPDIR`; the real runner cache directory listing was unchanged
 (`1.6.0-fkidx1`, `1.6.0-fkidx1-resolve1`, `1.6.0-mcpro1`). `tests/test_resolve1_mutations.sh`: SUMMARY cases=6 failed=0 (golden plus 5 mutants, each

@@ -78,9 +78,7 @@ function resolveComponent(name, fromFile, context) {"""
 VUE_LOOP_ANCHOR = """    for (const file of context.getAllFiles()) {
         if (!file.endsWith('.vue'))
             continue;"""
-VUE_LOOP_NEW = """    for (const file of helixVueFiles(context.getAllFiles())) { // helix-resolve1
-        if (!file.endsWith('.vue'))
-            continue;"""
+VUE_LOOP_NEW = """    for (const file of helixVueFiles(context.getAllFiles())) { // helix-resolve1"""
 
 
 def plan(view):

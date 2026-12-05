@@ -25,6 +25,13 @@ MUTANTS = {
            "", "R3"),
     # M5 the vue subset cache always misses (subset re-derived on every call)
     "M5": ("sub = helixVueSubsetCache.get(all);", "sub = undefined;", "R5"),
+    # M6 the 1.6.4 regression itself: the redundant in-loop `.vue` guard is put back, so every
+    # call re-probes endsWith('.vue') once per .vue file even when the subset came from the cache
+    # (R5 counts the probes: derived-once means zero on the second call). §1.1 pairing for the
+    # CON-661 fix — reverting VUE_LOOP_NEW to its pre-fix shape must turn R5 RED.
+    "M6": ("    for (const file of helixVueFiles(context.getAllFiles())) { // helix-resolve1",
+           "    for (const file of helixVueFiles(context.getAllFiles())) { // helix-resolve1 mutant-M6\n"
+           "        if (!file.endsWith('.vue'))\n            continue;", "R5"),
 }
 
 
@@ -35,14 +42,16 @@ def main(argv):
         return 0
     if len(argv) == 4 and argv[1] == "--apply" and argv[2] in MUTANTS:
         find, repl, _ = MUTANTS[argv[2]]
-        s = open(argv[3]).read()
+        with open(argv[3], encoding="utf-8") as fh:
+            s = fh.read()
         n = s.count(find)
         if n != 1:
             sys.stderr.write(f"mutant {argv[2]}: anchor occurs {n} times (need exactly 1)\n")
             return 3
-        open(argv[3], "w").write(s.replace(find, repl))
+        with open(argv[3], "w", encoding="utf-8") as fh:
+            fh.write(s.replace(find, repl))
         return 0
-    sys.stderr.write(__doc__)
+    sys.stderr.write(__doc__ or "")
     return 2
 
 
