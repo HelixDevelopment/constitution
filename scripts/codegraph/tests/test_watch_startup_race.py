@@ -43,6 +43,10 @@ MODULE_PATH = os.path.join(HERE, "..", "index_watch.py")
 
 def load_module():
     spec = importlib.util.spec_from_file_location("index_watch_under_test", MODULE_PATH)
+    if spec is None or spec.loader is None:
+        # Fail LOUD: a module that cannot be loaded makes every sample below vacuous,
+        # and a vacuous pass is exactly what this race harness exists to prevent.
+        raise SystemExit(f"FATAL: cannot load index_watch from {MODULE_PATH!r}")
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
     return mod
@@ -110,6 +114,8 @@ def main():
         for _ in range(20):  # far more than any reasonable grace window
             last = mod.sample(proj, prev, stall_min=10.0)
             prev = last
+        if last is None:                      # unreachable: range(20) always assigns
+            raise SystemExit("FATAL: sampler loop produced no sample")
         if last["verdict"] != "NOT_RUNNING":
             failures.append(
                 f"CASE2 (indexer genuinely never appears, 20 consecutive samples): "
