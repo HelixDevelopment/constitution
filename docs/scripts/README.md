@@ -1,7 +1,7 @@
 # Script guides — index (§11.4.18 companion docs)
 
-**Revision:** 12
-**Last modified:** 2026-12-05T03:26:07Z
+**Revision:** 14
+**Last modified:** 2026-12-05T03:53:11Z
 
 Index of every `docs/scripts/*.md` companion guide. Each `scripts/**` tool a governed project runs
 carries one in-source documentation block **and** one guide here (§11.4.18). This file is the entry
@@ -37,8 +37,8 @@ state.
 | Test-catalog engine | 12 |
 | Dependency-manifest verification (§11.4.31) | 6 |
 | Agent-stack posture (§11.4.252, CON-656) | 5 |
-| Fastcycle tool set (spec-004) | 40 |
-| **Total guides indexed** | **268** |
+| Fastcycle tool set (spec-004) | 249 |
+| **Total guides indexed** | **477** |
 
 Every guide under `docs/scripts/` is listed below; the audit script
 `scripts/testing/doc_reachability_report.py` is what verifies that no guide here is an orphan (§11.4.212).
@@ -488,6 +488,215 @@ cannot be checked from here, the guide cites the checked-in authority instead (a
 | [capture_fc_timer_triplet](capture_fc_timer_triplet.md) | Produces the only evidence shape the fc_timer golden test accepts: FC0a + FC0b (the noise floor) + FC1, concurrent, one run-id, one tree. |
 | [check_mutation_anchors](check_mutation_anchors.md) | A one-second static census of every mutation anchor, so drift fails immediately instead of 1.5 hours into the runner — and `2` (BLIND) keeps a parsed-nothing pass honest. |
 | [check_safepath_census](check_safepath_census.md) | Fail-closed census of the trusted-parent rule: an operation it does not model is a violation, because a name list missed 36 real forms. |
+| [bb_ref_bisect](bb_ref_bisect.md) | `bb_ref_bisect.py` is the **reference bisector** for T056's `batch_bisect` RED fixtures. |
+| [consumer_required](consumer_required.md) | `consumer_required.sh` is a **sourced** POSIX-`sh` helper for SpecKit-004 fastcycle tests that exercise consumer-project data (tracker DB, `specs/`, `config/`... |
+| [consumer_section](consumer_section.md) | `consumer_section.sh` is a **sourced** POSIX-`sh` helper for fastcycle tests that mix canon-runnable sections with sections reading consumer-project data... |
+| [dec07_key_ref](dec07_key_ref.md) | `dec07_key_ref.py` is the T051 **reference** (non-production) implementation of VC-001's cache-key formula, authored independently of... |
+| [dec15_flake_ref](dec15_flake_ref.md) | `dec15_flake_ref.py` is the T059 reference flake detector (SpecKit-004, plan T-C09, DEC-15). |
+| [dec17_drift_ref](dec17_drift_ref.md) | `dec17_drift_ref.py` is the T060 reference backstop drift detector (SpecKit-004 "fast-dev-cycles", plan T-C10, research.md DEC-17). |
+| [fc_timer_selftest](fc_timer_selftest.md) | `fc_timer_selftest.sh` is the standalone self-test for `timing/fc_timer.sh` (spec 004-fast-dev-cycles, plan.md T-A01/T-A02, tasks.md T028). |
+| [fc_timer_selftest_mutations](fc_timer_selftest_mutations.md) | `fc_timer_selftest_mutations.sh` is the paired §1.1 mutation runner for `timing/fc_timer.sh` and its self-test `fc_timer_selftest.sh` (spec... |
+| [foreign_uid_cause](foreign_uid_cause.md) | `foreign_uid_cause.sh` prints, on **one line**, the *measured* reason why this host can or cannot give the fastcycle safepath / supervisor suites a real... |
+| [golden_triplet_fixture](golden_triplet_fixture.md) | `golden_triplet_fixture.sh` is a **sourced** shared fixture library for the T048 regression guards of `test_fc_timer_golden_output.sh` and... |
+| [guard_freshness_ref](guard_freshness_ref.md) | `guard_freshness_ref.py` is the T060 reference **guard-freshness-queue drain-order builder** (SpecKit-004 "fast-dev-cycles", plan T-C10). |
+| [mutate_tier_legs](mutate_tier_legs.md) | `mutate_tier_legs.py` generates **mechanical single-edit mutants of the `review_record.py` TIER decision legs** (CON-033 round 5, the structural round... |
+| [plan_struct_check](plan_struct_check.md) | `plan_struct_check.py` (5229 lines) performs structural checks over `research.md` / `plan.md` / `tasks.md` and over the constitution landing (spec-004... |
+| [render_keys_ref](render_keys_ref.md) | `render_keys_ref.py` is the T062 reference (non-production) implementation of T-C12's per-twin key formula, authored independently of... |
+| [review_record_genuine](review_record_genuine.md) | `review_record_genuine.sh` is a **sourced** helper for the `review_record.py` gate regression suites (T048 restart round-1, R7 findings B1/B2/I1–I3... |
+| [review_record_guard_analyzer](review_record_guard_analyzer.md) | `review_record_guard_analyzer.py` is the **mechanical guard inventory** for `review/review_record.py` (T048 restart, V3 round 4, R4-F3; §11.4.276(C)/(D)... |
+| [shard_ref](shard_ref.md) | `shard_ref.py` is the **reference sharder** for T055's `test_gate_shard_red.sh` (SpecKit-004, plan.md T-C05: |
+| [sweep_review_record_subclauses](sweep_review_record_subclauses.md) | `sweep_review_record_subclauses.sh` is the **DYNAMIC half** of the `review_record.py` guard meta-check (T048 restart, V3 round 4, structural item (3); R4-F3... |
+| [test_2nd_display_triage_red](test_2nd_display_triage_red.md) | `test_2nd_display_triage_red.sh` is the T092 RED baseline (SpecKit-004 "fast-dev-cycles", User Story 3) for T101's triage of the **13-item 2nd-display defect... |
+| [test_affected_set_red](test_affected_set_red.md) | `test_affected_set_red.sh` is the T053 RED baseline (SpecKit-004 "fast-dev-cycles", User Story 2) for `constitution/scripts/fastcycle/gates/affected_set.py`... |
+| [test_alias_spread_red](test_alias_spread_red.md) | `test_alias_spread_red.sh` is the T128 RED baseline (SpecKit-004 "fast-dev-cycles", User Story 5 / Phase B) for `orchestration/limit_class.py place` — T136's... |
+| [test_anchor_citations_red](test_anchor_citations_red.md) | `test_anchor_citations_red.sh` is the T021 RED test (plan T-A07; FR-013, SC-005) for `constitution/scripts/fastcycle/context/anchor_citations.py` (T039). |
+| [test_backstop_compare_exit_codes_r2_regression](test_backstop_compare_exit_codes_r2_regression.md) | `test_backstop_compare_exit_codes_r2_regression.sh` is the T085 US2 Round 2 remediation regression for finding **I-R2-6** (IMPORTANT, 2026-09-30). |
+| [test_backstop_compare_r3_regression](test_backstop_compare_r3_regression.md) | `test_backstop_compare_r3_regression.sh` is the T085 US2 Round 3 remediation regression for finding **R3-B3** (BLOCKING, device-independent... |
+| [test_backstop_red](test_backstop_red.md) | `test_backstop_red.sh` is the T060 RED test (SpecKit-004 "fast-dev-cycles", Phase 5 / User Story 2; plan.md T-C10; FR-006, FR-022, SC-003). |
+| [test_baseline_replay_r2_findings](test_baseline_replay_r2_findings.md) | `test_baseline_replay_r2_findings.sh` is the permanent regression guard for the T048 restart **round-2 and round-3** reviews of `cycle/baseline_replay.sh`... |
+| [test_baseline_replay_r4_findings](test_baseline_replay_r4_findings.md) | `test_baseline_replay_r4_findings.sh` is the permanent regression guard for T043 **round-4** independent review's three BLOCKING findings (agent... |
+| [test_baseline_replay_r6_findings](test_baseline_replay_r6_findings.md) | `test_baseline_replay_r6_findings.sh` is the permanent regression guard for the T048 restart **round-1** review of `cycle/baseline_replay.sh`... |
+| [test_baseline_replay_red](test_baseline_replay_red.md) | `test_baseline_replay_red.sh` is the T024 baseline guard (SpecKit-004 "fast-dev-cycles", User Story 1) for the T-A10 **stratified-baseline sampling + replay**... |
+| [test_baseline_replay_worktree_cleanup](test_baseline_replay_worktree_cleanup.md) | `test_baseline_replay_worktree_cleanup.sh` is the permanent regression guard for T043 round-2 review finding **N2** (§11.4.135/§11.4.43/§1.1): |
+| [test_batch_bisect_r2_regression](test_batch_bisect_r2_regression.md) | `test_batch_bisect_r2_regression.sh` is the T085 US2 Round 2 remediation regression for three fixes (B-R2-5, B-R2-5(a), and the gate-timeout Minor... |
+| [test_batch_bisect_r3_regression](test_batch_bisect_r3_regression.md) | `test_batch_bisect_r3_regression.sh` is the T085 US2 Round 3 remediation regression for finding **R3-I1** (IMPORTANT, 2026-10-02). |
+| [test_batch_bisect_r5_regression](test_batch_bisect_r5_regression.md) | `test_batch_bisect_r5_regression.sh` is the T085 US2 Round 5 remediation regression for the **R4-I2 recurrence** (2026-10-02). |
+| [test_batch_bisect_red](test_batch_bisect_red.md) | `test_batch_bisect_red.sh` is the T056 RED test (SpecKit-004 "fast-dev-cycles", Phase 5 / User Story 2; plan.md T-C06; SC-002, FR-005). |
+| [test_build_deploy_qa_events_red](test_build_deploy_qa_events_red.md) | `test_build_deploy_qa_events_red.sh` is the T022 RED test (SpecKit-004 "fast-dev-cycles", Phase 3 / User Story 1; plan.md T-A08; FR-001, SC-001). |
+| [test_canon_root_rename_con097_mutations](test_canon_root_rename_con097_mutations.md) | `test_canon_root_rename_con097_mutations.sh` holds the paired §1.1 mutations for `test_canon_root_rename_con097_red.sh` (CON-097). |
+| [test_canon_root_rename_con097_red](test_canon_root_rename_con097_red.md) | `test_canon_root_rename_con097_red.sh` is the CON-097 RED test. |
+| [test_capture_fc_timer_triplet](test_capture_fc_timer_triplet.md) | `test_capture_fc_timer_triplet.sh` tests `capture_fc_timer_triplet.sh` (T048 round 6) — the harness that produces **the only evidence**... |
+| [test_catchset_compare_red](test_catchset_compare_red.md) | `test_catchset_compare_red.sh` is the T050 RED baseline (SpecKit-004 "fast-dev-cycles", User Story 2) for... |
+| [test_catchset_compare_seed_independence_r2_regression](test_catchset_compare_seed_independence_r2_regression.md) | Guard for three separate fixes to `gates/catchset_compare.py`'s per-defect seed handling, landed as T085 US2 Round 2 item **I-R2-9** (IMPORTANT, 2026-09-30). |
+| [test_catchset_compare_sourced_hash_r2_regression](test_catchset_compare_sourced_hash_r2_regression.md) | Guard for one fix to `gates/catchset_compare.py`: |
+| [test_check_deps](test_check_deps.md) | Guard for `scripts/fastcycle/tests/check_deps.sh` (the suite's `SUT`): |
+| [test_churn_rank_red](test_churn_rank_red.md) | The T090 RED test for `closure/churn_rank.py` — SpecKit-004 "fast-dev-cycles", Phase 6 / User Story 3, `plan.md` T-D05, `SC-004`. |
+| [test_collect_baseline_red](test_collect_baseline_red.md) | The first regression guard for `cycle/collect_baseline.py` (T045), written because the T048 restart round-1 review **R6 (F14)** found the module had *no test... |
+| [test_consumer_audit_red](test_consumer_audit_red.md) | The T167 RED test for `consumers/audit.py` — SpecKit-004 "fast-dev-cycles", Phase 10 / User Story 8, plan T-G04, FR-024, SC-010. |
+| [test_consumer_enumerate_red](test_consumer_enumerate_red.md) | The T166 RED test for `consumers/enumerate.sh` — SpecKit-004, Phase 10 / User Story 8, plan T-G03, FR-024, SC-010. |
+| [test_consumer_migrate_red](test_consumer_migrate_red.md) | The T168 RED test for `consumers/migrate.sh` — SpecKit-004, Phase 10 / User Story 8, plan T-G05, FR-025, SC-010. |
+| [test_consumer_required_helper](test_consumer_required_helper.md) | The suite for the sourced consumer-data guard `tests/lib/consumer_required.sh` — the file whose `fc_require_consumer` / `fc_require_items` decide whether a... |
+| [test_consumer_required_helper_l29_skip_r1_regression](test_consumer_required_helper_l29_skip_r1_regression.md) | The CON-222 / CON-223 regression guard for the `L29` leg of `test_consumer_required_helper.sh` — review `fu_b` findings F1 and F2, reviewer mutants **RV-E**... |
+| [test_consumer_required_mutations](test_consumer_required_mutations.md) | The paired §1.1 mutation sweep for `fc_require_items` in `tests/lib/consumer_required.sh` — review round 2 CR-1/CR-2/CR-3 of the full-suite fix vehicle... |
+| [test_consumer_section_con092_mutations](test_consumer_section_con092_mutations.md) | The paired §1.1 mutation set for `fc_consumer_section` / `fc_consumer_exit` in `lib/consumer_section.sh` — the **mutations variant** of... |
+| [test_consumer_section_con092_red](test_consumer_section_con092_red.md) | The CON-092 / CON-093 RED test for `fc_consumer_section` and `fc_consumer_exit` in `tests/lib/consumer_section.sh`. |
+| [test_core_ondemand_red](test_core_ondemand_red.md) | The T105 RED test for T113's **core-vs-on-demand governance restructuring** — SpecKit-004, User Story 4 / Phase E, plan T-E02, FR-013 / FR-022 / SC-005. |
+| [test_custody_sweep_r11_regression](test_custody_sweep_r11_regression.md) | T140 Round 11 regression guard for `orchestration/custody_sweep.py` — findings **B1** (data safety: |
+| [test_custody_sweep_r13_regression](test_custody_sweep_r13_regression.md) | T140 Round 13 regression guard for `orchestration/custody_sweep.py` — the round-12 independent review findings **B-1** (the positive RESTORABILITY ORACLE)... |
+| [test_custody_sweep_r15_regression](test_custody_sweep_r15_regression.md) | T140 Round 15 regression guard for `orchestration/custody_sweep.py` — the round-14 independent review findings, all of which ask one question: |
+| [test_custody_sweep_r17_regression](test_custody_sweep_r17_regression.md) | T140 Round 17 regression guard for `orchestration/custody_sweep.py`. |
+| [test_custody_sweep_r19_regression](test_custody_sweep_r19_regression.md) | T140 Round 19 regression guard for `orchestration/custody_sweep.py` — the round-18 independent review findings, whose reviewer gave the overall assessment: |
+| [test_custody_sweep_r21_regression](test_custody_sweep_r21_regression.md) | T140 Round 21 regression guard for `orchestration/custody_sweep.py` — the round-20 independent review finding **MINOR-1**, which is the direct sequel to round... |
+| [test_custody_sweep_r6_regression](test_custody_sweep_r6_regression.md) | T140 Round 6 regression guard for `orchestration/custody_sweep.py` — the batched Opus-xhigh independent review of SpecKit-004 User Story 5. |
+| [test_custody_sweep_r7_regression](test_custody_sweep_r7_regression.md) | T140 Round 7 regression guard for `orchestration/custody_sweep.py`. |
+| [test_custody_sweep_r8_regression](test_custody_sweep_r8_regression.md) | T140 Round 8 regression guard for `orchestration/custody_sweep.py`. |
+| [test_custody_sweep_r9_regression](test_custody_sweep_r9_regression.md) | T140 Round 9/9b regression guard for `orchestration/custody_sweep.py`. |
+| [test_custody_sweep_red](test_custody_sweep_red.md) | The T129 RED baseline for `orchestration/custody_sweep.py` (implemented later as T137) — SpecKit-004 User Story 5, plan T-B08. |
+| [test_custody_sweep_stash_index_unpatched_r23_regression](test_custody_sweep_stash_index_unpatched_r23_regression.md) | CON-160 regression guard for `stash_index_unpatched()` in `orchestration/custody_sweep.py` — review `fsfix6` m2, reviewer mutants **Y12** and **Y14**. |
+| [test_custody_sweep_stash_patch_r22_regression](test_custody_sweep_stash_patch_r22_regression.md) | CON-146 regression guard for `orchestration/custody_sweep.py`: |
+| [test_cycle_report_red](test_cycle_report_red.md) | T023 RED baseline for `cycle/cycle_report.py` — SpecKit-004 User Story 1, contract `cycle-time-report-cli`. |
+| [test_cycle_report_s12_fix_red](test_cycle_report_s12_fix_red.md) | TDD regression guard for the **T048 / US1 slice S12** independent-review remediation of `cycle/cycle_report.py` (SpecKit-004 User Story 1) — three defects... |
+| [test_disk_floor_red](test_disk_floor_red.md) | T145 RED test for `host/host_report.py floor` — SpecKit-004 User Story 6, plan T-F05, contract `host-resource-attribution.md`, memory card 2026-09-24b. |
+| [test_dispatch_stamp](test_dispatch_stamp.md) | `test_dispatch_stamp.sh` is the hermetic, automated regression test for T036 (SpecKit-004 "fast-dev-cycles", User Story 1) `tokens/dispatch_stamp.sh` — the... |
+| [test_dispatch_stamp_class](test_dispatch_stamp_class.md) | `test_dispatch_stamp_class.sh` proves the **TIER CLASS check** of `dispatch_stamp.sh` — the rule that no heavy agent may be dispatched onto a simple task... |
+| [test_dispatch_stamp_r4_regression](test_dispatch_stamp_r4_regression.md) | `test_dispatch_stamp_r4_regression.sh` is the regression guard for finding **R4-I2** of T048 round 4 (the independent Opus-xhigh review of SpecKit-004... |
+| [test_dispatch_stamp_r5_regression](test_dispatch_stamp_r5_regression.md) | `test_dispatch_stamp_r5_regression.sh` (1454 lines — the largest guard in the token-attribution family) is the regression guard for a **LIVE PRODUCTION BUG**... |
+| [test_dispatch_stamp_r6_mutations](test_dispatch_stamp_r6_mutations.md) | `test_dispatch_stamp_r6_mutations.sh` is the **paired-mutation proof** for the token-attribution tools (T048 restart, round-1 structural fixer round per... |
+| [test_dispatch_stamp_r7_matrix](test_dispatch_stamp_r7_matrix.md) | `test_dispatch_stamp_r7_matrix.sh` is the T048 restart **round-3 STRUCTURAL** response (§11.4.276 round 3) to review finding R3V1-I1: |
+| [test_dispatch_stamp_red](test_dispatch_stamp_red.md) | T036 RED baseline for `tokens/dispatch_stamp.sh`. |
+| [test_escape_classify_malformed_red](test_escape_classify_malformed_red.md) | T103 round-1 review remediation test for `closure/escape_classify.py` — SpecKit-004 US3, finding **R1-M3**. |
+| [test_escape_classify_red](test_escape_classify_red.md) | T086 RED test for `closure/escape_classify.py` — spec 004-fast-dev-cycles, User Story 3, contract `closure-refusal.md` **EC-001..EC-003**, `data-model.md`... |
+| [test_evidence_ref_red](test_evidence_ref_red.md) | T108 RED baseline for `context/evidence_ref.py` (implemented later as T117) — SpecKit-004 User Story 4, plan T-E05, contract `evidence-reference-reverify.md`. |
+| [test_fastcycle_r6_mutations](test_fastcycle_r6_mutations.md) | The paired §1.1 mutation harness for the **T048 restart** round-1 **R6** fixes (`baseline_replay.sh`, `collect_baseline.py`, `build_deploy_qa_events.py`) —... |
+| [test_fc_commit_stage_timer_mutations](test_fc_commit_stage_timer_mutations.md) | The paired §1.1 mutation runner for `test_fc_commit_stage_timer_red.sh` (T048 restart round-1). |
+| [test_fc_commit_stage_timer_red](test_fc_commit_stage_timer_red.md) | T016/T030 (SpecKit-004 US1, plan T-A02) — behavioural proof that `scripts/commit_all.sh` emits **one `fc_timer` row per EXECUTED commit-path stage**, one... |
+| [test_fc_common_atomic_backup_collision_r5_regression](test_fc_common_atomic_backup_collision_r5_regression.md) | T085 US2 Round 5 remediation regression, **Minor finding 1** (2026-10-02), for `fc_common.atomic_backup_and_replace()`. |
+| [test_fc_common_red](test_fc_common_red.md) | The T007 RED test for `lib/fc_common.{py,sh}` — spec 004-fast-dev-cycles, contract `common-conventions.md` **C-001..C-004**. |
+| [test_fc_common_run_gate_reaped_r5_regression](test_fc_common_run_gate_reaped_r5_regression.md) | T085 US2 Round 5 remediation regression for **R4-I2 (IMPORTANT**, 2026-10-02) — the process-group reaping primitive behind every fastcycle gate execution. |
+| [test_fc_common_run_gate_reaped_r6_regression](test_fc_common_run_gate_reaped_r6_regression.md) | T085 US2 Round 6 remediation regression for **R5-I1 (IMPORTANT**, 2026-10-02) — the second round on `fc_common.run_gate_reaped()`, and the round that found the... |
+| [test_fc_entry_r10_regression](test_fc_entry_r10_regression.md) | Regression guard for the shared CLI-entry primitive `scripts/fastcycle/lib/fc_entry.py` (Round 10 of the T140 review), and for the fixes it landed in the three... |
+| [test_fc_safepath_gitenv_scrub](test_fc_safepath_gitenv_scrub.md) | CON-402 fallout (audit F1, 2026-11-16): |
+| [test_fc_safepath_v4r12](test_fc_safepath_v4r12.md) | T048 V4 round 12 — the §11.4.276(E) **STRUCTURAL** round for the `V4R11-1` class at the PARENT level. |
+| [test_fc_safepath_v4r13](test_fc_safepath_v4r13.md) | T048 V4 round 13 — the round-6 review of the round-12 pack returned NO-GO with `V4R13-1` (MINOR source-defect), `V4R13-2`/`V4R13-3` (MINOR... |
+| [test_fc_safepath_v4r14](test_fc_safepath_v4r14.md) | T048 V4 round 14 — the round-7 review of the round-13 pack returned NO-GO with `V4R14-1` (**IMPORTANT** source-defect), `V4R14-2` (MINOR census escapes)... |
+| [test_fc_safepath_v4r15](test_fc_safepath_v4r15.md) | ATM-1220 round 9 (fixer round 15; independent review round 1 of the **fresh** budget — `qa-results/fastcycle/reviews/atm1220_r8_review_20261014.md`, NO-GO, 3... |
+| [test_fc_supervisor_unit](test_fc_supervisor_unit.md) | Unit tests for `cycle/fc_supervisor.py`'s **tree stop** (T048 restart round 3, STRUCTURAL round; `docs/qa/t048_restart_round3_20261008/V4_baseline.md`), plus... |
+| [test_fc_supervisor_v4r5_findings](test_fc_supervisor_v4r5_findings.md) | Permanent regression guard for the independent line-by-line review of committed `b61583e` (T048 V4, round 5: |
+| [test_fc_supervisor_v4r8_stream_matrix](test_fc_supervisor_v4r8_stream_matrix.md) | T048 V4 round 8, `V4R8-1` — **CLASS 2: |
+| [test_fc_supervisor_v4r9_shutdown_windows](test_fc_supervisor_v4r9_shutdown_windows.md) | T048 V4 round 9 — round-2 review of the round-8 pack, `V4R9-1`, the `V4R8-2` **CLASS**: |
+| [test_fc_timer_golden_output](test_fc_timer_golden_output.md) | T015 golden-output test: |
+| [test_fc_timer_golden_output_r10_regression](test_fc_timer_golden_output_r10_regression.md) | T048 round-10 independent review findings `R10-M3` / `R10-M4` regression guard for `test_fc_timer_golden_output.sh` (round-11 remediation). |
+| [test_fc_timer_golden_output_r14_regression](test_fc_timer_golden_output_r14_regression.md) | T048 round-14 independent review finding `R14-I2` regression guard for `test_fc_timer_golden_output.sh` (round-15 remediation). |
+| [test_fc_timer_golden_output_r1restart_regression](test_fc_timer_golden_output_r1restart_regression.md) | Regression guard for `test_fc_timer_golden_output.sh` covering the T048 **RESTART** round-1 findings `R2-B1`, `R2-M2` and `R2-M3`. |
+| [test_fc_timer_golden_output_r22_regression](test_fc_timer_golden_output_r22_regression.md) | T048 round-22 independent review finding `R22-I1` regression guard for **section (d)** of `test_fc_timer_golden_output.sh` — the **strict 3-rule**... |
+| [test_fc_timer_golden_output_r5_regression](test_fc_timer_golden_output_r5_regression.md) | T048 round-5 findings `R5-I2` + `m3` regression guard for `test_fc_timer_golden_output.sh` (which was rewritten in round 6). |
+| [test_fc_timer_golden_output_r7_regression](test_fc_timer_golden_output_r7_regression.md) | T048 round-7 regression guard for `test_fc_timer_golden_output.sh`, covering the round-6 independent review's `R6-I1`, `R6-I3`, `R6-M1..M3` and the `R6-B1`... |
+| [test_fc_timer_golden_output_r8_regression](test_fc_timer_golden_output_r8_regression.md) | T048 round-8 independent review findings `R8-I3` + `R8-M2` regression guard for `test_fc_timer_golden_output.sh`. |
+| [test_fc_timer_prebuild_mutations](test_fc_timer_prebuild_mutations.md) | Paired §1.1 mutation runner for `test_fc_timer_prebuild_red.sh` (T048 restart round-1, `R1-B1` instance 1). |
+| [test_fc_timer_prebuild_red](test_fc_timer_prebuild_red.md) | T015/T029 test: `fc_timer` wiring into `pre_build_verification.sh` (spec `004-fast-dev-cycles`; `plan.md` T-A01; `spec.md` FR-001, SC-001; `tasks.md` T015... |
+| [test_flake_ledger_red](test_flake_ledger_red.md) | T059 RED test (SpecKit-004 "fast-dev-cycles", Phase 5 / User Story 2; `plan.md` T-C09; `research.md` DEC-15; FR-007, FR-022) for... |
+| [test_foundational_mutations](test_foundational_mutations.md) | T013 paired §1.1 mutations for the fastcycle foundation: |
+| [test_foundational_mutations_descendants_filter](test_foundational_mutations_descendants_filter.md) | Proves that `descendants()`'s **closure-membership filter** — the trailing `&& q ~ /^[0-9]+$/ && q + 0 > 1` clause — is load-bearing **directly**, i.e. |
+| [test_foundational_mutations_kill_tree](test_foundational_mutations_kill_tree.md) | Pins `kill_tree()`'s **own** `pid <= 1` guard at **both** the TERM stage and the KILL stage, **independently** of whatever `descendants()` itself would or... |
+| [test_foundational_mutations_killtree_root_guard](test_foundational_mutations_killtree_root_guard.md) | Pins `kill_tree()`'s **OWN ROOT-argument guard chain** — the `case`-based numeric check (`case $r in ''\|*[!0-9]*) return 0 ;; esac`) **and** the `[ "$r" -gt 1... |
+| [test_gate_audit_red](test_gate_audit_red.md) | T058 RED baseline (SpecKit-004 "fast-dev-cycles", User Story 2) for `constitution/scripts/fastcycle/gates/gate_audit.py`, the implementation of `plan.md` T-C08... |
+| [test_gate_determinism_red](test_gate_determinism_red.md) | T155 RED test (SpecKit-004 "fast-dev-cycles", Phase 9 / User Story 7; `plan.md` T-G07; `spec.md` FR-021, SC-008). |
+| [test_gate_order_red](test_gate_order_red.md) | T054 RED test (SpecKit-004 "fast-dev-cycles", Phase 5 / User Story 2; `plan.md` T-C04; SC-002) for **fail-fast ordering** in... |
+| [test_gate_shard_protected_serial_r5_regression](test_gate_shard_protected_serial_r5_regression.md) | T085 US2 **Round 5** remediation regression (Minor finding 2, 2026-10-02). |
+| [test_gate_shard_r1_regression](test_gate_shard_r1_regression.md) | T085 Round 1 regression test (SpecKit-004, User Story 2) guarding `constitution/scripts/fastcycle/gates/lib/gate_runner_shard.py`'s `_union_find_clusters()`. |
+| [test_gate_shard_r3_regression](test_gate_shard_r3_regression.md) | T085 US2 **Round 3 remediation** regression (`R3-B2`, **BLOCKING**, 2026-10-02). |
+| [test_gate_shard_red](test_gate_shard_red.md) | T055 RED test (SpecKit-004 "fast-dev-cycles", Phase 5 / User Story 2; `plan.md` T-C05 "Bounded parallel sharding"; SC-002, FR-018, FR-021) for... |
+| [test_governance_subset_conservative](test_governance_subset_conservative.md) | T121 review-finding regression test (SpecKit-004, US4) for `context/governance_subset.py`. |
+| [test_governance_subset_red](test_governance_subset_red.md) | T104 RED baseline (SpecKit-004 "fast-dev-cycles", User Story 4) for `context/governance_subset.py`, the T112 implementation task, per `plan.md` T-E01 and... |
+| [test_handoff_i4_regression](test_handoff_i4_regression.md) | T140 Round 1 (batched Opus-xhigh independent review of SpecKit-004 User Story 5) finding **`I4`** regression guard — **extended** by Round 2's `I2` + `I3`... |
+| [test_handoff_r11_regression](test_handoff_r11_regression.md) | T140 Round 11 review regression guard for `constitution/scripts/fastcycle/orchestration/handoff.py`, covering findings **`I2`** (an all-fields-missing record... |
+| [test_handoff_r6_regression](test_handoff_r6_regression.md) | T140 Round 6 (batched Opus-xhigh independent review of SpecKit-004 User Story 5) regression guard for `orchestration/handoff.py` findings **`R6-I1(a)`**... |
+| [test_handoff_r7_regression](test_handoff_r7_regression.md) | T140 Round 7 review regression guard for `constitution/scripts/fastcycle/orchestration/handoff.py`. |
+| [test_handoff_r8_regression](test_handoff_r8_regression.md) | T140 Round 8 review regression guard for `constitution/scripts/fastcycle/orchestration/handoff.py`. |
+| [test_handoff_r9_regression](test_handoff_r9_regression.md) | T140 Round 9/9b review regression guard for `constitution/scripts/fastcycle/orchestration/handoff.py`. |
+| [test_handoff_red](test_handoff_red.md) | T125 RED baseline (SpecKit-004 "fast-dev-cycles", User Story 5) for `orchestration/handoff.py` `write` / `validate` (T133's own, separate, later implementation... |
+| [test_heartbeat_liveness_red](test_heartbeat_liveness_red.md) | T124 RED test (SpecKit-004 "fast-dev-cycles", User Story 5 / Phase B) for T132's **heartbeat-with-monotonically-advancing-progress-offset** liveness mechanism. |
+| [test_host_attribute_red](test_host_attribute_red.md) | T142 RED test (SpecKit-004 "fast-dev-cycles", User Story 6, `plan.md` task T-F02, contract `host-resource-attribution.md` **HR-001** / **HR-002**) for... |
+| [test_host_cleanup_refusal_red](test_host_cleanup_refusal_red.md) | T143 RED test (SpecKit-004 "fast-dev-cycles", User Story 6, plan task T-F03, contract `host-resource-attribution.md` HR-004/HR-003) for the `cleanup`... |
+| [test_host_exclusive_bytes_red](test_host_exclusive_bytes_red.md) | T141 RED test (SpecKit-004 "fast-dev-cycles", User Story 6, plan task T-F01, contract `host-resource-attribution.md` HR-001) for the **btrfs exclusive-bytes... |
+| [test_host_guard_red](test_host_guard_red.md) | T011 RED test (FR-018, C-007) for `scripts/fastcycle/lib/host_guard.sh`: |
+| [test_host_limits_red](test_host_limits_red.md) | T144 RED test (SpecKit-004 "fast-dev-cycles", User Story 6, plan task T-F04, contract `host-resource-attribution.md` HR-005/HR-006) for the `limits` and... |
+| [test_host_needle_scratch_dir_safety_red](test_host_needle_scratch_dir_safety_red.md) | RED test (SpecKit-004 "fast-dev-cycles", User Story 6, **T153 Round-1 NO-GO finding B2**) for the needle-scratch-directory safety guard in... |
+| [test_host_report_probe_thread_headroom_r2_regression](test_host_report_probe_thread_headroom_r2_regression.md) | CON-161 regression guard for `probe_thread_headroom()` in `scripts/fastcycle/host/host_report.py`. |
+| [test_host_report_thread_limit_r1_regression](test_host_report_thread_limit_r1_regression.md) | CON-147 review finding **F2-1** regression guard for `_read_ulimit_threads()` in `scripts/fastcycle/host/host_report.py` — the read that... |
+| [test_io_trace_build_map_device_safety_r2_regression](test_io_trace_build_map_device_safety_r2_regression.md) | T085 US2 Round 2 remediation regression (**B-R2-3, DEVICE-SAFETY CRITICAL**, 2026-09-30) for `scripts/fastcycle/gates/lib/io_trace_build_map.py`. |
+| [test_io_trace_build_map_r3_regression](test_io_trace_build_map_r3_regression.md) | T085 US2 Round 3 remediation regression (**R3-B1 BLOCKING + R3-I1 IMPORTANT**, 2026-10-02) against the real `io_trace.sh` and `lib/io_trace_build_map.py`. |
+| [test_io_trace_build_map_r5_regression](test_io_trace_build_map_r5_regression.md) | T085 US2 Round 5 remediation regression (**R4-B1 BLOCKING**, 2026-10-02) against the real `io_trace.sh build-map` CLI entry point. |
+| [test_io_trace_build_map_r6_regression](test_io_trace_build_map_r6_regression.md) | T085 US2 Round 6 remediation regression (**R5-B1 BLOCKING**, device-safety critical, 2026-10-02) against the real `io_trace_build_map.py build-map` CLI entry... |
+| [test_io_trace_build_map_setsid_r5_regression](test_io_trace_build_map_setsid_r5_regression.md) | T085 US2 Round 5 remediation regression (**R4-I2 recurrence**, 2026-10-02) for `lib/io_trace_build_map.py`'s `retrace()` — the `io_trace_build_map.py` half of... |
+| [test_io_trace_fork_cwd_and_faccessat_r2_regression](test_io_trace_fork_cwd_and_faccessat_r2_regression.md) | T085 US2 Round 2 remediation regression for two IMPORTANT findings, **I-R2-4** and **I-R2-5** (2026-09-30), against the real `gates/io_trace.sh`. |
+| [test_io_trace_red](test_io_trace_red.md) | T052 RED test (SpecKit-004 "fast-dev-cycles", Phase 5 / User Story 2; `plan.md` T-C02; **FR-005, FR-007**) for `gates/io_trace.sh`. |
+| [test_limit_class_place_r5i3_regression](test_limit_class_place_r5i3_regression.md) | T140 Round 5 (batched Opus-xhigh independent review of SpecKit-004 "fast-dev-cycles" User Story 5) finding **R5-I3** regression guard for... |
+| [test_limit_class_r11_regression](test_limit_class_r11_regression.md) | T140 Round 11 review regression guard for `constitution/scripts/fastcycle/orchestration/limit_class.py`, covering three findings: |
+| [test_limit_class_r6_regression](test_limit_class_r6_regression.md) | T140 Round 6 (batched Opus-xhigh independent review of SpecKit-004 "fast-dev-cycles" User Story 5) regression guard for `orchestration/limit_class.py`, finding... |
+| [test_limit_class_r7_regression](test_limit_class_r7_regression.md) | T140 Round 7 review regression guard for `scripts/fastcycle/orchestration/limit_class.py`. |
+| [test_limit_class_r8_regression](test_limit_class_r8_regression.md) | T140 Round 8 review regression guard for `scripts/fastcycle/orchestration/limit_class.py`. |
+| [test_limit_class_r9_regression](test_limit_class_r9_regression.md) | T140 Round 9/9b review regression guard for `constitution/scripts/fastcycle/orchestration/limit_class.py`. |
+| [test_limit_class_red](test_limit_class_red.md) | T127 RED baseline (SpecKit-004 "fast-dev-cycles", User Story 5 / Phase B) for `orchestration/limit_class.py` — the file T135 is meant to implement, per... |
+| [test_metatest_per_mutant_r4_regression](test_metatest_per_mutant_r4_regression.md) | T048 Round 4 (independent Opus-xhigh review of SpecKit-004 "fast-dev-cycles" User Story 1's round-3 remediation trail) finding **R4-I1** regression guard. |
+| [test_metatest_per_mutant_red](test_metatest_per_mutant_red.md) | T017 RED baseline (SpecKit-004 "fast-dev-cycles", User Story 1) proving that `scripts/testing/meta_test_false_positive_proof.sh` has **no per-mutant TSV... |
+| [test_mutation_anchor_census](test_mutation_anchor_census.md) | Tests of tests: this file exercises `tests/check_mutation_anchors.py` (carry review round 1, finding **F2**), the census that verifies every mutation's anchor... |
+| [test_mutation_reuse_red](test_mutation_reuse_red.md) | T057 RED test (SpecKit-004 "fast-dev-cycles", Phase 5 / User Story 2; `plan.md` T-C07; **FR-006, FR-007, SC-002**) for `gates/mutation_reuse.py`, the DEC-23... |
+| [test_plan_struct_causes_red](test_plan_struct_causes_red.md) | T025 RED baseline (SpecKit-004 "fast-dev-cycles", User Story 1) for the `causes` subcommand of `plan_struct_check.py`, per contract... |
+| [test_plan_struct_full_red](test_plan_struct_full_red.md) | T178 RED baseline (SpecKit-004 "fast-dev-cycles", Phase H / plan T-H08) for the `research` and `plan` subcommands of... |
+| [test_plan_struct_landing_rulediff_red](test_plan_struct_landing_rulediff_red.md) | T156 RED baseline (SpecKit-004 "fast-dev-cycles", User Story 7) for the `landing` and `rule-diff` subcommands of `plan_struct_check.py`, per contract... |
+| [test_plan_struct_triple_red](test_plan_struct_triple_red.md) | RED/regression test for the `triple` subcommand of `plan_struct_check.py`, implementing **CT-5** — `plan.md`'s own Constitution-Check table, Post-Design... |
+| [test_prebuild_tsv_root_wiring_red](test_prebuild_tsv_root_wiring_red.md) | T048 Round 8 independent review finding **R8-I1** regression guard. |
+| [test_precheck_pack_build_red](test_precheck_pack_build_red.md) | Two guards in one 900-line file, both regression-protecting a **real, measured recurring bottleneck** in the SpecKit-004 fast-dev-cycles review pipeline... |
+| [test_precheck_pack_multi_slice_sibling_search_r5_regression](test_precheck_pack_multi_slice_sibling_search_r5_regression.md) | T085 US2 Round 5 remediation regression (**Process finding #5**, 2026-10-02) for `review/lib/precheck_pack_run.py`'s `check_sibling_search()` /... |
+| [test_precheck_shellcheck_red](test_precheck_shellcheck_red.md) | TDD RED-first suite (§11.4.224) for the shellcheck check of `review/precheck_pack.sh` / `lib/precheck_pack_run.py`, under the **whole-file strict + severity... |
+| [test_precheck_sibling_blast_radius_honest_verdict_red](test_precheck_sibling_blast_radius_honest_verdict_red.md) | Regression guard for a T085 Round 3 independent-review finding on `review/lib/precheck_pack_run.py`'s `check_sibling_search()` and `check_blast_radius()`... |
+| [test_precheck_sibling_search_unmeasured_literal_r6_regression](test_precheck_sibling_search_unmeasured_literal_r6_regression.md) | T085 US2 Round 6 remediation regression (**R5-I2 IMPORTANT**, 2026-10-02) for `review/lib/precheck_pack_run.py`'s `check_sibling_search()`. |
+| [test_precheck_slicer_c2a_mutants](test_precheck_slicer_c2a_mutants.md) | A **mutant-kill suite for another test suite's case**. |
+| [test_precheck_slicer_red](test_precheck_slicer_red.md) | T061 RED test (SpecKit-004 "fast-dev-cycles", Phase 5 / User Story 2; `plan.md` T-C11; **FR-023, SC-009, SC-002**) for three tools that did not exist when it... |
+| [test_prefix_cache_red](test_prefix_cache_red.md) | T106 RED test (SpecKit-004 "fast-dev-cycles", User Story 4 / Phase E) for T115's `context/dispatch_prefix.py`. |
+| [test_render_keys_concurrent_edit_r5_regression](test_render_keys_concurrent_edit_r5_regression.md) | T085 US2 Round 5 remediation regression (**Minor finding 6**, 2026-10-02) for `test_render_keys_red.sh`'s own `cleanup()` — a defect **in a test harness**, not... |
+| [test_render_keys_red](test_render_keys_red.md) | T062 RED test (SpecKit-004 "fast-dev-cycles", Phase 5 / User Story 2; `plan.md` T-C12; **SC-002, FR-022**) for `docs/render_keys.py`. |
+| [test_render_keys_wiring_red](test_render_keys_wiring_red.md) | T081 (SpecKit-004, plan.md T-C12 "the wiring half") is the test that closes the gap `tasks.md`'s own HONEST DEFER note named on T081: |
+| [test_reopen_rate_red](test_reopen_rate_red.md) | T091 (SpecKit-004, User Story 3) is the RED baseline for `closure/reopen_rate.py` under plan.md T-D06 and contract `cycle-time-report-cli.md` CT-006 ("reopen... |
+| [test_reopen_rate_state_red](test_reopen_rate_state_red.md) | This is the T103 round-1 review remediation suite for `closure/reopen_rate.py`'s `NO_DATA_IN_WINDOW` state decision and its window-bound comparison (finding... |
+| [test_repo_verify_red](test_repo_verify_red.md) | T154 (SpecKit-004, User Story 7) is both the RED baseline and, from 2026-09-30 onward, the functional suite for `verify/repo_verify.py --recursive`, per... |
+| [test_resume_revalidate_red](test_resume_revalidate_red.md) | T126 (SpecKit-004, User Story 5) is the RED baseline for `orchestration/handoff.py resume-check`, per plan.md T-B05 and... |
+| [test_review_record_backfill_evidence_r2_regression](test_review_record_backfill_evidence_r2_regression.md) | T085 US2 round-2 remediation regression (finding I-R2-8, IMPORTANT, 2026-09-30). |
+| [test_review_record_evidence_hash_r5_regression](test_review_record_evidence_hash_r5_regression.md) | T085 US2 round-5 remediation regression (finding R4-I1, BLOCKING+IMPORTANT, 2026-10-02), re-pointed 2026-10-08 by T048 restart round 1 (R7 B1): |
+| [test_review_record_finding_layer_red](test_review_record_finding_layer_red.md) | RED test for constitution §11.4.235(D)'s **finding-layer classifier** as implemented in `review/review_record.py`: |
+| [test_review_record_gate_authority_mutations](test_review_record_gate_authority_mutations.md) | The paired-mutation runner (§1.1 / §11.4.115(F) / §11.4.276(D)) for the `review_record.py` verdict-authority fix (T048 restart round 1, R7 B1/B2). |
+| [test_review_record_gate_authority_r1_regression](test_review_record_gate_authority_r1_regression.md) | T048 restart, independent review **round 1**, report R7 (`docs/qa/t048_restart_round1_20261008/R7_review_record_metatest.md`). |
+| [test_review_record_gate_authority_r2_regression](test_review_record_gate_authority_r2_regression.md) | T048 restart, independent review **round 2**, area V3 (`docs/qa/t048_restart_round2_20261008/V3_review_record_gate_authority.md`). |
+| [test_review_record_gate_authority_r3_regression](test_review_record_gate_authority_r3_regression.md) | T048 restart, independent review **round 3**, area V3 (`docs/qa/t048_restart_round3_20261008/V3_review_record.md`) — a **STRUCTURAL** round under §11.4.276(E). |
+| [test_review_record_gate_authority_r4_regression](test_review_record_gate_authority_r4_regression.md) | T048 restart, independent review **round 4**, area V3 (`docs/qa/t048_restart_round4_20261008/V3_review_record.md`) — structural round 4 of `R_max` 5... |
+| [test_review_record_guard_table](test_review_record_guard_table.md) | T048 restart, V3 round 4, structural item (3) (R4-F3; §11.4.276(C)/(D), §11.4.194(6)(d)). |
+| [test_review_record_red](test_review_record_red.md) | T018 RED test for `review/review_record.py` (spec 004-fast-dev-cycles; `contracts/review-batch-and-precheck.md` RB-001..RB-007; `data-model.md` §10.1... |
+| [test_review_record_resolution_ground_truth](test_review_record_resolution_ground_truth.md) | CON-033 round 4 — the **STRUCTURAL** round for the path-resolution class (review R2-F2, R3-F1, R3-F2; §11.4.276(B)/(C)/(E), §11.4.245). |
+| [test_review_record_round_budget_boundary_regression](test_review_record_round_budget_boundary_regression.md) | CON-033 round 2 (review I6, reviewer mutant RM1, §11.4.276(D)): |
+| [test_review_record_skip_status_red](test_review_record_skip_status_red.md) | CON-033 round 3, review R2-F3 (§11.4.3, §11.4.289(E)). |
+| [test_review_record_store_tier_all_entries_regression](test_review_record_store_tier_all_entries_regression.md) | CON-033 round 2, review I4: |
+| [test_review_record_store_tier_noncanonical_tmpdir_red](test_review_record_store_tier_noncanonical_tmpdir_red.md) | RED-first regression for CON-033 review R5-F2: |
+| [test_review_record_subclause_cases](test_review_record_subclause_cases.md) | T048 restart, V3 round 4, finding R4-F3 (§11.4.276(D), §11.4.194(6)(d)): |
+| [test_review_record_tier_legs_regression](test_review_record_tier_legs_regression.md) | In-process unit cases for the tier decision **legs** of `review/review_record.py` that no other suite pinned: |
+| [test_run_all](test_run_all.md) | `test_run_all.sh` is the self-test for `run_all.sh`, the runner that executes every `test_*.sh` in a directory. |
+| [test_run_all_skip77_con262_mutations](test_run_all_skip77_con262_mutations.md) | Paired §1.1 mutations for the CON-262 exit-77 handling of `run_all.sh`. |
+| [test_run_all_skip77_con262_red](test_run_all_skip77_con262_red.md) | CON-262 / CON-243 RED test: |
+| [test_select_sample_r5_regression](test_select_sample_r5_regression.md) | T048 restart regression suite for `cycle/select_sample.py`, covering review round 1 (`docs/qa/t048_restart_round1_20261008/R5_cycle_report_sampling.md`) and... |
+| [test_shipped_workable_items_us3_red](test_shipped_workable_items_us3_red.md) | T103 round-1 review remediation (finding R1-I8, §11.4.108 SOURCE-green / ARTIFACT-absent). |
+| [test_sibling_search_check_red](test_sibling_search_check_red.md) | T088 RED test, shell half (SpecKit-004, Phase 5 / User Story 3; plan.md T-D03; contract `closure-refusal.md` CR-004; FR-011, SC-004). |
+| [test_sweep_review_record_subclauses_red](test_sweep_review_record_subclauses_red.md) | CON-033 round 2, review I5: |
+| [test_tier_route_failclosed](test_tier_route_failclosed.md) | T121 review finding regression test (SpecKit-004, US4). |
+| [test_tier_routing_red](test_tier_routing_red.md) | T109 (SpecKit-004, User Story 4 / Phase E) RED baseline for `context/tier_route.py`, per plan.md T-E06 (*"per task class with a deterministic verifier, start... |
+| [test_token_attribution_red](test_token_attribution_red.md) | T020 RED test for token-attribution-per-item (plan T-A06; FR-013, FR-001, SC-005, SC-001). |
+| [test_token_stability_red](test_token_stability_red.md) | T110 (SpecKit-004, User Story 4 / Phase E) RED test for T119's separate, later measurement task: |
+| [test_tool_deferral_red](test_tool_deferral_red.md) | T107 (SpecKit-004, User Story 4 / Phase E) RED test for T116's §11.4.272 tool/skill **deferral manifest**. |
+| [test_tower_detector_red](test_tower_detector_red.md) | TDD-first (§11.4.224) RED/GREEN suite for the git-history **patch-tower** detector — `review/tower_detector.sh` → `review/lib/tower_detector_run.py` — which... |
+| [test_triple_harness_red](test_triple_harness_red.md) | T009 RED test (spec 004-fast-dev-cycles, C-005, FR-022, SC-003) for `tests/lib/triple_harness.sh` — the shared self-validation harness that several suites in... |
+| [test_unparseable_timestamp_regression](test_unparseable_timestamp_regression.md) | Regression for canon self-scan item 1 (`docs/design/canon_self_scan_triage_2026_10_31.md`): |
+| [test_verdict_cache_mutation_reuse_r2_key_coverage_regression](test_verdict_cache_mutation_reuse_r2_key_coverage_regression.md) | T085 US2 round-2 remediation regression for **B-R2-1** (BLOCKING, 2026-09-30), covering both `gates/verdict_cache.py` and `gates/mutation_reuse.py`. |
+| [test_verdict_cache_red](test_verdict_cache_red.md) | T051 RED test (SpecKit-004, Phase 5 / User Story 2; plan.md T-C01; FR-007, FR-014, FR-021, SC-002) for `constitution/scripts/fastcycle/gates/verdict_cache.py`... |
+| [triple_harness](triple_harness.md) | `triple_harness.sh` is the **self-validation triple runner** (spec 004, C-005, FR-022, SC-003). |
 
 ## Adding a guide
 

@@ -1,0 +1,89 @@
+# test_host_attribute_red.sh
+
+**Revision:** 1
+**Last modified:** 2026-12-05T07:40:00Z
+
+## Overview
+
+T142 RED test (SpecKit-004 "fast-dev-cycles", User Story 6, `plan.md` task T-F02, contract
+`host-resource-attribution.md` **HR-001** / **HR-002**) for `host/host_report.py attribute`'s full per-consumer
+report shape.
+
+Three assertions, per `tasks.md` T142's own line:
+
+1. **Golden-bad** — a **hand-entered figure is rejected by the schema**: a measured numeric value with no evidence
+   object (or a malformed one) is refused by the tool's own `validate_attribution_doc()` validator. The contract's
+   C-004 rule, quoted: *"Every numeric or classifying value cites an `EvidencePath` ... or is `UNMEASURED` with
+   `missing_instrument`"*.
+2. **Empty consumer → reported zero with its path** — never `UNMEASURED`, never silently omitted. A root that
+   genuinely holds nothing is a **real zero** (HR-001), which is a different fact from "we could not measure it".
+3. **Negative control** — a **measured** (non-empty) consumer passes the same validator cleanly.
+
+**Producer ≠ Verifier (§11.4.240).** `validate_attribution_doc()` is exercised via **direct import** — a pure
+function on an in-memory dict this test constructs itself. The test never depends on `host_report.py`'s own
+`attribute` measurement pipeline to build the golden-bad / negative-control fixtures; **only assertion (2)** drives a
+real `attribute` invocation. That split is deliberate: the validator can be judged without trusting the pipeline that
+would feed it.
+
+## Prerequisites
+
+- `bash`, `python3`.
+- `$FC/host/host_report.py` present — its absence is reported as `RED: host_report.py absent at <path>` followed by a
+  failing assertion, **not** as a BLIND.
+- A writable scratch directory (`mktemp -d`).
+- Path depth: `HERE` → `FC_ROOT` → `REPO_ROOT` is resolved relative to the script's own location.
+
+## Usage examples
+
+```bash
+bash scripts/fastcycle/tests/test_host_attribute_red.sh
+```
+
+## Exit codes
+
+| Code | Meaning |
+| --- | --- |
+| `0` | Every assertion held; `SUMMARY pass=N fail=0`. |
+| `1` | At least one assertion failed; `SUMMARY pass=N fail=M`. |
+
+There is **no `2`, `3` or `4`**. In particular the **tool's absence is `exit 1`, not `4`** — a missing
+`host_report.py` is reported as a failing assertion (`bad "host_report.py exists"`) rather than as BLIND. That is
+defensible for a RED baseline (the tool is *expected* to be absent, and the RED assertion is precisely "it is not
+there yet"), but it means a genuinely broken checkout and a correctly-absent tool produce the same status.
+
+## Internal behaviour
+
+- Assertions (1) and (3) run inside a **single `python3 - <dir> <<'PYEOF'` block** that imports `host_report` via
+  `importlib.util` from the given `host` directory, then calls `validate_attribution_doc()` on dicts the test builds.
+  Pairing them in one block is what makes the negative control meaningful: the same validator, the same process, two
+  opposite verdicts.
+- The **golden-bad** fixture is a numeric value with **no evidence object**, plus a **malformed** evidence object.
+  The malformed variant matters — a validator that only checks for the *presence* of an `evidence` key would pass the
+  second case.
+- **Assertion (2)** is the only one driving the real pipeline: it runs `attribute` for an **empty consumer** and
+  requires `exit 0` **plus an output file**, then that the reported value is **zero with its path**. Both halves are
+  required — a zero with no path is an unlocated measurement.
+- A later block (`T153 B4`) repeats the shape for an **absent root**, so "consumer exists but is empty" and "consumer
+  root does not exist" are distinguished rather than collapsed into one zero.
+
+## Edge cases
+
+- The absent-tool path is `exit 1`, so a gate cannot use this file to tell "T142 has not landed" from "the tool
+  regressed". Only the `RED:` line distinguishes them.
+- The empty-consumer case asserts a **real zero**. On a filesystem where the chosen root genuinely holds something
+  (a shared temp dir, a root that later gains content), the assertion flips for an environmental reason — the fixture
+  root must be one the test controls.
+- `validate_attribution_doc()` is imported **by path**, so a refactor that moves the module or renames the function
+  makes the import fail inside the Python block, and the failure surfaces as an import traceback rather than as a
+  clean assertion.
+- `UNCONFIRMED:` whether HR-002's evidence-object schema enumerates the permitted `EvidencePath` kinds; the
+  golden-bad fixtures exercise presence and shape, not kind validation.
+- The `T153 B4` block is a later addition inside a T142 file — a reader looking for T153 coverage should know it is
+  here rather than in a `test_t153_*` file.
+
+## Related scripts
+
+- `scripts/fastcycle/host/host_report.py` — `attribute` and `validate_attribution_doc()`.
+- `specs/004-fast-dev-cycles/contracts/host-resource-attribution.md` — HR-001, HR-002, and C-004's evidence rule.
+- `scripts/fastcycle/tests/test_fc_timer_golden_output.sh` — the sibling RED baseline whose "instrumentation must not
+  change a verdict" rule shares this file's evidence discipline.
