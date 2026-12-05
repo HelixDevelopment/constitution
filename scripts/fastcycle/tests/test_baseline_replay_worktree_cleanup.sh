@@ -77,7 +77,7 @@ else
     failx
   fi
 fi
-rm -rf "$WORK/needle_wt" 2>/dev/null
+rm -rf "${WORK:?}/needle_wt" 2>/dev/null
 
 # --- shared fixture repo for both leak-repro cases below ---
 REPO="$WORK/repo"

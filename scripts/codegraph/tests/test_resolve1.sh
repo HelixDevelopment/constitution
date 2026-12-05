@@ -61,7 +61,7 @@ echo "DIST=$DIST"
 run_index() {
     # run_index <dist> <fixture> <label> — fresh full index, sequential resolve
     local dist="$1" fx="$2" out="$W/$3"
-    rm -rf "$fx/.codegraph"
+    rm -rf "${fx:?}/.codegraph"
     COUNT_OUT="$out.cnt" CODEGRAPH_PARALLEL_RESOLVE_MIN=999999999 \
         "$NODE" --disable-warning=ExperimentalWarning --require "$HERE/test_resolve1_count_hook.js" \
         "$HERE/test_resolve1_drive.js" "$dist/lib/dist" "$fx" > "$out.out" 2> "$out.err"

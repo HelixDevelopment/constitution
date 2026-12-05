@@ -144,6 +144,7 @@ import sqlite3
 import subprocess
 import sys
 import tempfile
+from datetime import datetime, timezone
 from pathlib import Path
 
 EXIT_PASS = 0
@@ -381,6 +382,27 @@ def write_ratchet(path: Path, ids: dict[str, str], root: Path) -> None:
 # ──────────────────────────────────────────────────────────────────────────────
 # Instrument — reads, needles, and the chain predicate
 # ──────────────────────────────────────────────────────────────────────────────
+
+
+def _append_adoption_log(cfg: Config, root: Path, rows: int, reason: str) -> None:
+    """Append one line to the adoption log — the auditable record that the
+    one-time brownfield snapshot was TAKEN, and on what stated authority
+    (§11.4.66).
+
+    Modelled on `config/oracle_ratchet_adoptions.log`: append-only, one TSV line
+    per adoption, never rewritten. Written only by `--write-baseline`'s adoption
+    path, so an ordinary shrink never produces a line.
+    """
+    rel = cfg.values.get("ratchet_adoptions_log", "").strip()
+    if not rel:
+        return  # the log is optional DATA; its absence never blocks an adoption
+    log_path = Path(rel) if Path(rel).is_absolute() else (root / rel)
+    log_path.parent.mkdir(parents=True, exist_ok=True)
+    stamp = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    # The reason can contain tabs/newlines from a config line; collapse to one.
+    flat = " ".join(reason.split())
+    with log_path.open("a", encoding="utf-8") as handle:
+        handle.write(f"{stamp}\trows={rows}\t{flat}\n")
 
 
 def open_readonly(path: Path, label: str) -> sqlite3.Connection:
@@ -704,7 +726,12 @@ def sweep(cfg: Config, root: Path, *, write_baseline: bool) -> int:
 
     # ── ratchet shrink (the ONLY mutation this script can make) ────────────
     if write_baseline:
-        if growth:
+        # The ONE-TIME adoption snapshot (§11.4.135(5) "snapshotted ONCE").
+        # Permitted only when no snapshot has ever been committed: an empty
+        # working file AND no HEAD blob. Every later write is shrink-only, so
+        # the adoption can happen once and never again.
+        adopting = committed is None and not ratchet
+        if growth and not adopting:
             print("VERDICT: FAIL")
             print(f"RATCHET-WRITE-REFUSED: {len(growth)} unguarded item(s) are not "
                   "in the current snapshot; a ratchet may only shrink per "
@@ -719,6 +746,25 @@ def sweep(cfg: Config, root: Path, *, write_baseline: bool) -> int:
             for item_id in re_entry:
                 print(f"RATCHET-WRITE-REFUSED-ITEM: {item_id}")
             return EXIT_FAIL
+
+        if adopting:
+            # Accept the whole live unguarded set, each row carrying WHY it is
+            # accepted. An adoption with no recorded reason is the silent
+            # widening §11.4.135(5) forbids, so the reason is mandatory here.
+            reason = cfg.values.get("ratchet_adoption_reason", "").strip()
+            if not reason:
+                print("VERDICT: FAIL")
+                print("RATCHET-WRITE-REFUSED: adoption requires "
+                      "`ratchet_adoption_reason` in the config — an unexplained "
+                      "widening is exactly what §11.4.135(5) forbids.")
+                return EXIT_FAIL
+            new_snapshot = {item_id: reason for item_id in sorted(incomplete_ids)}
+            write_ratchet(ratchet_path, new_snapshot, root)
+            _append_adoption_log(cfg, root, len(new_snapshot), reason)
+            print(f"RATCHET: ADOPTED {ratchet_path} rows={len(new_snapshot)} "
+                  "(one-time brownfield snapshot; shrink-only from here)")
+            return EXIT_PASS
+
         new_snapshot = {i: ratchet[i] for i in ratcheted}
         write_ratchet(ratchet_path, new_snapshot, root)
         print(f"RATCHET: WROTE {ratchet_path} rows={len(new_snapshot)} "

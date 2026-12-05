@@ -81,7 +81,7 @@ for i in $(seq 1 40); do d="$HOME/.claude-prov-x$i"; mkdir -p "$d"; printf '{"mc
 light40="$(jqcalls --light)"; full40="$(jqcalls)"
 assert_eq "$light0" "$light40" "L2b light view: jq call count does not grow with 40 extra per-alias config dirs ($light0 -> $light40)"
 [ "${full40:-0}" -gt "${full0:-0}" ] && ok "L2b control needle: the FULL view does scan them (jq calls $full0 -> $full40)" || fail "L2b control needle: full view should grow with config dirs ($full0 -> $full40)"
-rm -rf "$HOME"/.claude-prov-x*
+rm -rf "${HOME:?}"/.claude-prov-x*
 
 # ---------------- L3 the light view is honest and equals the full view where it reports
 bash "$ST" --json --no-validate --light >"$T/light.json" 2>/dev/null; assert_rc 0 "$?" "L3 --light rc 0"

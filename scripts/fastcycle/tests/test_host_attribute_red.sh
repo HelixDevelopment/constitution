@@ -167,7 +167,7 @@ OUT="$WORK/attribution.json"
 cd "$REPO_ROOT" || exit 1
 python3 "$TOOL" attribute --config "$CFG" --out "$OUT" >"$WORK/stdout.log" 2>"$WORK/stderr.log"
 rc=$?
-rm -rf "$REPO_ROOT/$EMPTY_ROOT_REL" "$REPO_ROOT/$NEEDLE_DIR_REL"
+rm -rf "${REPO_ROOT:?}/${EMPTY_ROOT_REL:?}" "${REPO_ROOT:?}/${NEEDLE_DIR_REL:?}"
 
 if [ "$rc" -ne 0 ] || [ ! -f "$OUT" ]; then
   bad "attribute (empty-consumer case) expected exit 0 + output file, got rc=$rc stderr=$(cat "$WORK/stderr.log" 2>/dev/null)"

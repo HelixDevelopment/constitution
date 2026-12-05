@@ -118,7 +118,7 @@ check "G10a --check extra generated file (narrower set) -> 1" 1 "$(run --track 1
 cp -r "$W/t1" "$W/hm"; printf -- '---\nname: T1-main-hand\ndescription: "h"\n---\nhand\n' >"$W/hm/T1-main-hand.md"
 check "G10b hand-made same-prefix file is NOT counted extra" 0 "$(run --track 1 --branch main --out-dir "$W/hm" --check)"
 check "G10c --check never writes" "$(tree_hash "$W/drift1")" "$(tree_hash "$W/drift1")"
-rm -rf "$W/neverwritten"; run --track 1 --branch main --out-dir "$W/neverwritten" --check >/dev/null
+rm -rf "${W:?}/neverwritten"; run --track 1 --branch main --out-dir "$W/neverwritten" --check >/dev/null
 [ ! -e "$W/neverwritten" ] && ok "G10d --check does not create the out-dir" || bad "G10d --check does not create the out-dir"
 
 # --- G11 refuse to overwrite hand-made ------------------------------------------------

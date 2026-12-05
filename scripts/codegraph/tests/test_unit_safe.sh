@@ -117,7 +117,7 @@ spawn_cg_identity() {
 # /proc read; U14 lowers it with CG_SAFE_TEST_THREADS_USED). The real tool path is restored before
 # U47 (whose control U48 needs the real file).
 HERM_DIR="$(t_workdir herm)"; mkdir -p "$HERM_DIR/tool" "$HERM_DIR/bin"
-cp -r "$CG_DIR"/. "$HERM_DIR/tool/"; rm -rf "$HERM_DIR/tool/__pycache__"
+cp -r "$CG_DIR"/. "$HERM_DIR/tool/"; rm -rf "${HERM_DIR:?}/tool/__pycache__"
 sed -i 's#/proc/meminfo#${CG_FAKE_MEMINFO:-/proc/meminfo}#g' "$HERM_DIR/tool/codegraph_safe.sh"
 # The stub answers ONLY the invocation the real code makes (`df -B1 --output=avail <existing path>`) and
 # refuses anything else (review I3-1: an argument-blind stub let a broken real df call pass unseen).

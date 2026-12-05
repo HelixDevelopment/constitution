@@ -99,7 +99,7 @@ new_tree() {
     cp "$REPO_DIR"/scripts/hooks/guard-* "$t/scripts/hooks/"
     cp "$SUITE" "$t/tests/extensions/"
     # skills/ is read-only input for the suite's fixture builder: link it.
-    rm -rf "$t/skills"
+    rm -rf "${t:?}/skills"
     ln -s "$REPO_DIR/skills" "$t/skills"
     printf '%s' "$t"
 }

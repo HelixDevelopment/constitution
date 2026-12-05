@@ -281,7 +281,7 @@ i=0
             "scripts/fastcycle/gates/lib/io_trace_build_map.py|ITEM_RE = re.compile(r'${T1,,}-[[:digit:]]{1,6}')" \
             "scripts/gates/lib/covenant_propagation_engine.sh|# remedy batch ${T1,,}-prebuild-remedy-const"; do
   i=$((i+1)); f="${spec%%|*}"; line="${spec#*|}"
-  rm -rf "$T/m$i"; copy_set "$T/m$i"
+  rm -rf "${T:?}/m${i:?}"; copy_set "$T/m$i"
   printf '%s\n' "$line" >> "$T/m$i/$f"
   mh="$(scan "$T/m$i")"
   grep -q "^$f:" <<<"$mh" && ok "M$i mutation caught in $f" || bad "M$i mutation SURVIVED in $f"

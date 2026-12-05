@@ -58,7 +58,7 @@ expect "0 control: pin is a published commit" 0 "$(run "$P")"
 P="$TMP/p1"; build "$P"; advance "$P"
 expect "1 MUTATION: local-only nested commit recorded => UNPUBLISHED" 1 "$(run "$P")"
 grep -q 'UNPUBLISHED' "$TMP/out.txt" && { pass=$((pass+1)); echo "ok   - 1b the verdict line names UNPUBLISHED"; } || { fail=$((fail+1)); echo "FAIL - 1b no UNPUBLISHED line"; }
-P="$TMP/p2"; build "$P"; "${G[@]}" -C "$P" submodule deinit -q -f submodules/a >/dev/null 2>&1; rm -rf "$P/submodules/a" "$P/.git/modules"
+P="$TMP/p2"; build "$P"; "${G[@]}" -C "$P" submodule deinit -q -f submodules/a >/dev/null 2>&1; rm -rf "${P:?}/submodules/a" "${P:?}/.git/modules"
 expect "2 no nested repository or gitdir => BLIND" 2 "$(run "$P")"
 P="$TMP/p3"; build "$P" --shallow; advance "$P"
 expect "3 shallow nested clone with an unpublished commit => BLIND (never a false FAIL or PASS)" 2 "$(run "$P")"

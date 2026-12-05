@@ -112,7 +112,7 @@ pt_has "RC8 the reaping is reported on stderr" "$PT_ERR" "reaping the stale lock
 
 # ======================= RC9: two runs racing on one task ==============================================
 pt_scenario_file gh_lifecycle; reset_state
-rm -rf "$PT_JOURNAL_DIR/.locks"
+rm -rf "${PT_JOURNAL_DIR:?}/.locks"
 git -C "$PT_WORK" checkout -q main >/dev/null 2>&1
 printf 'rc9\n' >"$PT_WORK/rc9.txt"
 sleep 300 & HOLD_PID=$!

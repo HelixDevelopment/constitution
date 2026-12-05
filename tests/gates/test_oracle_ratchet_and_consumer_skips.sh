@@ -562,7 +562,7 @@ cgrun "$sb/vd.super/constitution" --standalone-canon
 mkdir -p "$sb/od_em/styles"; printf '.a{color:#112233}\n' > "$sb/od_em/styles/s.css"; : > "$sb/od_em/Constitution.md"
 odrun "$sb/od_em" --standalone-canon
 [ "$RC" = 2 ] && ! grep -q 'OD-VERDICT.SKIP' <<<"$OUT"; chk $? "M1 RED: empty Constitution.md is not a canon marker: refused (od rc=$RC)"
-mkdir -p "$sb/od_hd/styles" "$sb/od_hd/scripts/gates"; printf '.a{color:#112233}\n' > "$sb/od_hd/styles/s.css"; printf '### §11.4.1 — x\n' > "$sb/od_hd/Constitution.md"; rm -rf "$sb/od_hd/scripts"
+mkdir -p "$sb/od_hd/styles" "$sb/od_hd/scripts/gates"; printf '.a{color:#112233}\n' > "$sb/od_hd/styles/s.css"; printf '### §11.4.1 — x\n' > "$sb/od_hd/Constitution.md"; rm -rf "${sb:?}/od_hd/scripts"
 odrun "$sb/od_hd" --standalone-canon
 [ "$RC" = 2 ]; chk $? "M1: heading but no scripts/gates is not a canon marker (rc=$RC)"
 cp -r "$gd" "$sb/gb_m7"; sed -i "s/ \&\& \[ -d \"\$d\/scripts\/gates\" \] || return 1/ || return 1/; /grep -q -m1 -E/d" "$sb/gb_m7/scripts/lib/default_scan_root.sh"

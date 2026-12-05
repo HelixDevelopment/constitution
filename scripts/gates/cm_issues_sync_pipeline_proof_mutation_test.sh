@@ -6,7 +6,7 @@
 # Exit 0 META PASS, 1 survivor. Side-effects: temp dir only. Classification: universal (§11.4.17).
 set -u
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"; SRC="$(cd "$HERE/../.." && pwd)"; W="$(mktemp -d)"; trap 'rm -rf "$W"' EXIT; bad=0
-fresh() { rm -rf "$W/r"; mkdir -p "$W/r/scripts/gates" "$W/r/config" "$W/r/templates"; cp -r "$SRC/config/forge" "$W/r/config/"; cp -r "$SRC/templates/docs_chain" "$W/r/templates/"
+fresh() { rm -rf "${W:?}/r"; mkdir -p "$W/r/scripts/gates" "$W/r/config" "$W/r/templates"; cp -r "$SRC/config/forge" "$W/r/config/"; cp -r "$SRC/templates/docs_chain" "$W/r/templates/"
   cp -r "$SRC/scripts/issue_sync" "$SRC/scripts/issues_sync_pipeline.sh" "$W/r/scripts/"; cp "$SRC/scripts/gates/cm_issues_sync_pipeline_proof.sh" "$W/r/scripts/gates/"; find "$W/r" -name __pycache__ -prune -exec rm -rf {} +; }
 want() { bash "$W/r/scripts/gates/cm_issues_sync_pipeline_proof.sh" --root "$W/r" >/dev/null 2>&1; rc=$?; if [ "$rc" -eq "$2" ]; then echo "META OK:   $1 (rc $rc)"; else echo "META FAIL: $1 expected rc $2 got rc $rc"; bad=1; fi; }
 mut() { python3 - "$1" "$2" "$3" <<'PY' || { echo "META FAIL: mutation needle not found in $1: $2"; bad=1; return 1; }

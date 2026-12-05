@@ -289,7 +289,7 @@ set_cell() {
 # from that exact state (the T1 technique) so the starting state is a PASS.
 t7_state() {   # fixture state only (cheap): no ledger regeneration
     cp -p "${real_root}/Constitution.md" "${scratch}/Constitution.md"
-    rm -rf "${scratch}/docs/amendment-log"
+    rm -rf "${scratch:?}/docs/amendment-log"
     for f in gate_ledger_deferrals.tsv gate_ledger_removals.tsv; do
         [ -f "${real_root}/scripts/gates/$f" ] && cp -p "${real_root}/scripts/gates/$f" "${scratch}/scripts/gates/$f"
     done

@@ -39,7 +39,7 @@ FIX="$(mktemp -d)"; trap 'rm -rf "$FIX"' EXIT
 GOV_DOCS="Constitution CLAUDE AGENTS QWEN GEMINI CHANGELOG"
 
 make_fixture() { # a minimal repository that the exporter accepts: policy switch ON + the six documents
-    rm -rf "$FIX/repo"; mkdir -p "$FIX/repo/docs/context"
+    rm -rf "${FIX:?}/repo"; mkdir -p "$FIX/repo/docs/context"
     printf 'enabled=1\n' >"$FIX/repo/docs/context/doc_export.policy"
     local d
     for d in $GOV_DOCS; do

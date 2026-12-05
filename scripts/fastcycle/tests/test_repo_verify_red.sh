@@ -295,7 +295,7 @@ fi
 # ------------------------------------------------------------------------ rv_bad_uninit_submodule
 U="$TMP/rv_bad_uninit_submodule"
 build_good_clean "$U"
-rm -rf "$U/parent/subA"
+rm -rf "${U:?}/parent/subA"
 git -C "$U/parent" checkout -q -- subA
 run_tool "$U/parent" "$TMP/uninit.json"; URC=$?
 UOVERALL=$(report_field "$TMP/uninit.json" 'd.get("overall")' 2>/dev/null)

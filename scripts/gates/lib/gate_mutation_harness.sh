@@ -71,7 +71,7 @@ gm_mutate_target() {  # <target-abs-path>
 # to resolve its libraries, so the copy runs exactly as the tracked one does.
 _gm_stage() {
     _gm_src=$(dirname -- "$GM_GATE")
-    rm -rf "$GM_TMP/gates"
+    rm -rf "${GM_TMP:?}/gates"
     mkdir -p "$GM_TMP/gates/lib"
     cp "$GM_GATE" "$GM_TMP/gates/" || return 2
     for _gm_l in "$_gm_src"/lib/*.sh; do

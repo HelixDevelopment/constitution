@@ -199,7 +199,7 @@ assert_flip m1 A2_unprobed_strength_is_unknown FAIL "the seam now writes 'mechan
 assert_flip m1 A9_unprobed_mechanism_refused FAIL "the validator now accepts 'mechanism' against a probe that never ran"
 assert_flip m1 A8_probe_verified_mechanism_accepted PASS "specificity: the false-positive guard must SURVIVE the mutation, or the gate has merely gone red everywhere"
 
-rm -rf "${tmp}/engine" && cp -a "${tmp}/pristine" "${tmp}/engine" || refuse "M1 could not be restored"
+rm -rf "${tmp:?}/engine" && cp -a "${tmp}/pristine" "${tmp}/engine" || refuse "M1 could not be restored"
 restored=$(tree_sum "${tmp}/engine")
 [ "$restored" = "$copy_sum_before" ] || bad "M1 restoration is not byte-identical to the baseline copy (${restored} vs ${copy_sum_before})"
 

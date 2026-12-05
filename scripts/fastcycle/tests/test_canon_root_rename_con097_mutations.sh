@@ -7,7 +7,7 @@ for _ge_v in GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_
 here=$(cd "$(dirname "$0")" && pwd)
 red="$here/test_canon_root_rename_con097_red.sh"
 tmp=$(mktemp -d) || exit 2
-trap 'rm -f "$here/.con097_mut_$$.sh"; rm -rf "$tmp"' EXIT
+trap 'rm -f "${here:?}/.con097_mut_$$.sh"; rm -rf "${tmp:?}"' EXIT
 fail=0
 sh "$red" >"$tmp/real.out" 2>&1; rc=$?
 [ "$rc" -eq 0 ] && echo "ok real RED test passes" || { echo "NOT ok real RED test rc=$rc"; fail=1; }

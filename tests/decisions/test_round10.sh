@@ -249,7 +249,7 @@ M23="$(mutant_cli m23 '            nd = os.path.dirname(d)
                 break
             d = nd' '            break')"
 check "mutant M23 built" test -n "$M23"
-rm -rf "$OUT/sub/proj/.constitution"; sed -i '$d' "$OUT/sub/proj/CLAUDE.md" 2>/dev/null; printf '# O\n' >"$OUT/sub/proj/CLAUDE.md"
+rm -rf "${OUT:?}/sub/proj/.constitution"; sed -i '$d' "$OUT/sub/proj/CLAUDE.md" 2>/dev/null; printf '# O\n' >"$OUT/sub/proj/CLAUDE.md"
 run "$M23" --project-root "$OUT/sub/proj" --non-interactive --set calibration.floor=0.96; check "mutant M23 is caught: the ancestor repository is not seen (rc 3)" test "$RC" = 3
 WT="$SB/wt8"; mkdir -p "$WT/submodules/constitution" "$WT/nested"; printf 'gitdir: /nonexistent/x\n' >"$WT/.git"; printf 'gitdir: ../x\n' >"$WT/nested/.git"; printf '# W\n' >"$WT/CLAUDE.md"
 run "$C" --project-root "$WT" --non-interactive --set calibration.floor=0.95; check "M21: root whose .git is a FILE accepted" test "$RC" = 0

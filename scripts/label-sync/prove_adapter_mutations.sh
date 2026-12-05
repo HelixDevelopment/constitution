@@ -37,7 +37,7 @@ while [ $# -gt 0 ]; do case "$1" in --keep) keep=1; shift ;; --only) only=",${2:
 S="$(mktemp -d "${TMPDIR:-/tmp}/ls_adapt_mut.XXXXXX")"; [ "$keep" = 1 ] || trap 'rm -rf "$S"' EXIT
 mkdir -p "$S/scripts"
 cp -a "$LSROOT" "$S/scripts/label-sync"; cp -a "$CONST/scripts/multitrack" "$S/scripts/multitrack"
-rm -rf "$S/scripts/label-sync/.git"
+rm -rf "${S:?}/scripts/label-sync/.git"
 A="$S/scripts/label-sync/adapters"
 export LABEL_SYNC_BIN; LABEL_SYNC_BIN="$("$LSROOT/labelctl.sh" --build 2>/dev/null | tail -1)"
 run() { (cd "$S" && nice -n 10 bash "$A/tests/test_adapters.sh" ${1:+--only "$1"} >"$S/out.txt" 2>&1); }

@@ -54,7 +54,7 @@ PASS=0
 FAIL=0
 
 fresh_copy() {
-    rm -rf "$WD/g"
+    rm -rf "${WD:?}/g"
     mkdir -p "$WD/g/lib" || return 1
     cp "$GATE"   "$WD/g/cm_mutation_score_on_diff.sh" || return 1
     cp "$ENGINE" "$WD/g/lib/shell_mutation_engine.sh" || return 1

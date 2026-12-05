@@ -21,7 +21,7 @@ REPO="$(cd "$HERE/../.." && pwd)"
 source "$HERE/lib_assert.sh"
 command -v git >/dev/null 2>&1 || { assert_skip "git absent"; finish; exit $?; }
 HOSTS=()
-cleanup() { for h in "${HOSTS[@]:-}"; do [ -n "$h" ] && rm -rf "$(dirname "$h")"; done; }
+cleanup() { for h in "${HOSTS[@]:-}"; do [ -n "$h" ] && rm -rf "$(dirname "${h:?}")"; done; }
 trap cleanup EXIT
 host() { make_hook_host "$@"; HOSTS+=("$HOST_C"); }
 

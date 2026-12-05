@@ -76,7 +76,7 @@ D="$SB/data"
 # one declared external file, one declared external config file, one registered
 # and declared package, one REACHABLE capability whose checks resolve.
 reset_fixture() {
-    rm -rf "$SB/home" "$D"
+    rm -rf "${SB:?}/home" "${D:?}"
     mkdir -p "$EXT" "$D" "$(dirname "$SET")"
     ln -s "$REPO/plugins/pi-constitution/pi-constitution.ts" "$EXT/pi-constitution.ts"
     ln -s "$REPO/plugins/pi-jev-gate/pi-jev-gate.ts" "$EXT/pi-jev-gate.ts"

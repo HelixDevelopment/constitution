@@ -9,7 +9,7 @@ mkdir -p "$OUT"
 for id in "$@"; do
   until awk '{exit !($1<50)}' /proc/loadavg; do sleep 20; done
   W=$(mktemp -d "$OUT/w.$id.XXXXXX")
-  cp -r "$REPO/scripts/workable-items/." "$W/" && rm -rf "$W/bin"
+  cp -r "$REPO/scripts/workable-items/." "$W/" && rm -rf "${W:?}/bin"
   case "$id" in
     NOOP) echo "APPLIED NOOP identity" >"$OUT/$id.apply" ;;
     RV*) python3 -I "$MUT/rev_mutants.py" "$W/cmd/workable-items" "$id" >"$OUT/$id.apply" 2>&1 ;;

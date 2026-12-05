@@ -299,5 +299,5 @@ cp "$REPO/scripts/jev/lib_keys.sh" "$REPO/scripts/jev/lib_decide.sh" "$HOST_C/sc
 run_hook_host
 if [ -f "$HOST_P/bootstrap.log" ]; then assert_not_contains "$HOST_P/bootstrap.log" "bootstrap" "H6-NEG no key and no Jev change => no bootstrap"
 else ok "H6-NEG no key and no Jev change => no bootstrap (never invoked)"; fi
-for h in "${HOSTS[@]}"; do rm -rf "$(dirname "$h")"; done
+for h in "${HOSTS[@]}"; do rm -rf "$(dirname "${h:?}")"; done
 finish

@@ -46,7 +46,7 @@ python3 "$HERE/test_resolve2_fixture.py" "$FX" 500 > /dev/null
 run_index() {
     # run_index <dist> <label> — fresh full index of $FX, sequential resolve, canonical dump
     local out="$W/$2"
-    rm -rf "$FX/.codegraph"
+    rm -rf "${FX:?}/.codegraph"
     CODEGRAPH_PARALLEL_RESOLVE_MIN=999999999 "$NODE" --disable-warning=ExperimentalWarning \
         "$HERE/test_resolve1_drive.js" "$1/lib/dist" "$FX" > "$out.out" 2> "$out.err"
     echo "rc=$?" >> "$out.out"

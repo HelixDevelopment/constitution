@@ -31,7 +31,7 @@ rlmut() { # name old new
     if rl_test "${W}/m.sh"; then echo "FAIL mutant survived: $1"; BAD=1; else echo "ok   mutant killed: $1"; KILLED=$((KILLED+1)); fi
 }
 wmut() { # name file old new   (the xtrace wrapper and ${!v+x} are redundant defences; W5 removes both)
-    rm -rf "${W}/wm"; cp -r "${W}/sqcopy" "${W}/wm"
+    rm -rf "${W:?}/wm"; cp -r "${W}/sqcopy" "${W}/wm"
     mutate "${W}/wm/$2" "$1" "$3" "$4" || { echo "FAIL $1 (anchor missing)"; BAD=1; return; }
     if wire_test "${W}/wm"; then echo "FAIL mutant survived: $1"; BAD=1; else echo "ok   mutant killed: $1"; KILLED=$((KILLED+1)); fi
 }

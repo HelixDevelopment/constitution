@@ -268,7 +268,7 @@ safe_rm_rf() {
   # delete the validated lexical paths (trailing slashes stripped), not the raw arguments
   for phys in "${physlist[@]}"; do
     [ -e "$phys" ] || [ -L "$phys" ] || continue
-    command rm -rf -- "$phys" || return $?
+    command rm -rf -- "${phys:?}" || return $?
   done
   return 0
 }

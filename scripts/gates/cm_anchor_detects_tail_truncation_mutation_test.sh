@@ -185,7 +185,7 @@ assert_flip m1 B4_lagging_anchor_negative_control PASS "REQUIRED: the healthy la
 assert_flip m1 B1_truncation_chain_alone_pass PASS "specificity: chain-alone is untouched by this mutation"
 assert_flip m1 B5_golden_good_clean PASS "specificity: the untampered chain is still clean"
 
-rm -rf "${tmp}/engine" && cp -a "${tmp}/pristine" "${tmp}/engine" || refuse "M1 could not be restored"
+rm -rf "${tmp:?}/engine" && cp -a "${tmp}/pristine" "${tmp}/engine" || refuse "M1 could not be restored"
 restored=$(tree_sum "${tmp}/engine")
 [ "$restored" = "$copy_sum_before" ] || bad "M1 restoration is not byte-identical to the baseline copy (${restored} vs ${copy_sum_before})"
 

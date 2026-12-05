@@ -121,7 +121,7 @@ check "I05e --no-prune keeps stale" 1 "$(run --no-prune --check >/dev/null; [ -e
 rm -f "$AG/T9-gone-sonnet-low.md"
 
 # I06 dry-run -----------------------------------------------------------------------------
-rm -rf "$W/p2"; mkproj "$W/p2"; P="$W/p2"; check "I06a dry-run exit 0" 0 "$(run --dry-run)"
+rm -rf "${W:?}/p2"; mkproj "$W/p2"; P="$W/p2"; check "I06a dry-run exit 0" 0 "$(run --dry-run)"
 [ ! -e "$P/.claude" ] && ok "I06b dry-run writes nothing" || bad "I06b dry-run writes nothing"
 P="$W/proj"
 

@@ -8,7 +8,7 @@
 set -u
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"; SRC="$(cd "$HERE/../.." && pwd)"
 W="$(mktemp -d)"; trap 'rm -rf "$W"' EXIT
-fresh() { rm -rf "$W/r"; mkdir -p "$W/r/templates" "$W/r/scripts" "$W/r/config"; cp "$SRC/templates/workable-items-sync.yaml.template" "$W/r/templates/"; cp -r "$SRC/config/forge" "$W/r/config/"; cp -r "$SRC/scripts/issue_sync" "$W/r/scripts/"; find "$W/r" -name __pycache__ -prune -exec rm -rf {} +; }
+fresh() { rm -rf "${W:?}/r"; mkdir -p "$W/r/templates" "$W/r/scripts" "$W/r/config"; cp "$SRC/templates/workable-items-sync.yaml.template" "$W/r/templates/"; cp -r "$SRC/config/forge" "$W/r/config/"; cp -r "$SRC/scripts/issue_sync" "$W/r/scripts/"; find "$W/r" -name __pycache__ -prune -exec rm -rf {} +; }
 G="$HERE/cm_issue_sync_template_default_off.sh"; T="$W/r/templates/workable-items-sync.yaml.template"; bad=0
 want() { # name expected-rc [expected message fragment]: the gate must fail for the RIGHT reason, not merely exit non-zero
   out=$(bash "$G" --root "$W/r" 2>&1); rc=$?

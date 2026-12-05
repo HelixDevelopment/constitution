@@ -410,7 +410,7 @@ run_selftest() {
     mkg() { printf '#!/bin/sh\nexit 0\n' > "$F/g/$1"; chmod +x "$F/g/$1"; }
 
     reset() {
-        rm -rf "$F/g" "$F/root"; mkdir -p "$F/g" "$F/root/seams"
+        rm -rf "${F:?}/g" "${F:?}/root"; mkdir -p "$F/g" "$F/root/seams"
         printf '# hdr\npre-build\tseams/pb.sh\n' > "$F/g/seams.tsv"
         printf '# hdr\n' > "$F/g/dispatch.tsv"
         printf '# hdr\n' > "$F/g/def.tsv"

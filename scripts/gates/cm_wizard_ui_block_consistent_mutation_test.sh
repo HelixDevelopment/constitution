@@ -26,7 +26,7 @@ pass=0; fail=0
 ok()  { pass=$((pass+1)); printf '  ok   %s\n' "$*"; }
 nok() { fail=$((fail+1)); printf '  FAIL %s\n' "$*"; }
 seed() { # build a pristine scratch root
-  rm -rf -- "$work/r"; mkdir -p "$work/r/scripts/lib" "$work/r/scripts/gates"
+  rm -rf -- "${work:?}/r"; mkdir -p "$work/r/scripts/lib" "$work/r/scripts/gates"
   cp "$repo/scripts/lib/wizard_ui.sh" "$repo/scripts/lib/sync_wizard_ui_block.sh" "$work/r/scripts/lib/"
   cp "$repo/scripts/setup.sh" "$work/r/scripts/"
   cp "$gate" "$work/r/scripts/gates/"

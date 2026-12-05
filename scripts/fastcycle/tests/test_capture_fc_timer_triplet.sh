@@ -276,7 +276,7 @@ if mutate m2 '  if [ -e "$_pre" ]; then' '  if false; then'; then
 fi
 echo "=== (M-m3) mutant harness without the atomic reservation ==="
 if mutate m3 'if ! ( set -o noclobber; echo "$$" > "$RESERVE" ) 2>/dev/null; then' 'if ! ( echo "$$" > "$RESERVE" ) 2>/dev/null; then'; then
-  rm -rf "$TMP/race"; mkdir -p "$TMP/race"
+  rm -rf "${TMP:?}/race"; mkdir -p "$TMP/race"
   GT_HARNESS="$TMP/harness_m3.sh" cap_direct "$TMP/mrace1.log" a & p1=$!
   GT_HARNESS="$TMP/harness_m3.sh" cap_direct "$TMP/mrace2.log" b & p2=$!
   wait "$p1"; wait "$p2"

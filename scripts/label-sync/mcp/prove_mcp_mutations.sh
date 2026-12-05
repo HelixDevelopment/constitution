@@ -38,7 +38,7 @@ command -v go >/dev/null || { echo "prove_mcp_mutations: go missing" >&2; exit 2
 keep=0 selftest=0
 for a in "$@"; do case "$a" in --keep) keep=1 ;; --selftest) selftest=1 ;; esac; done
 S="$(mktemp -d "${TMPDIR:-/tmp}/ls_mcp_mut.XXXXXX")"; [ "$keep" = 1 ] || trap 'rm -rf "$S"' EXIT
-cp -a "$MOD" "$S/mod" && rm -rf "$S/mod/.git"
+cp -a "$MOD" "$S/mod" && rm -rf "${S:?}/mod/.git"
 SRC="$S/mod/mcp/label-mcp/server.go"
 ORIG="$S/server.go.orig"; cp "$SRC" "$ORIG"
 export GOPROXY=off GOFLAGS=-buildvcs=false

@@ -76,7 +76,7 @@ assert_eq "0" "$(leaks "$KEY_A")" "K1 key value appears in no output/evidence/st
 assert_eq "1" "$(grep -rlF -- "$KEY_A" "$T" 2>/dev/null | grep -cF "$KEYS")" "K1 CONTROL NEEDLE: the scan does see the key in the keys file (instrument can see)"
 assert_contains "$T/k1.err" "gate cm_jev_detection: PASS" "K1 report-stage detection gate PASSes with a probed hosted endpoint"
 # K7 hosted never enforces
-rm -rf "$JEV_STATE_DIR"/* "$JEV_CONFIG_DIR"/env; export JEV_BASE_URL=https://127.0.0.1:8095; JEV_NOW_EPOCH="$(date +%s)" run_bs k7 --enforce; unset JEV_BASE_URL   # a loopback base isolates the hosted-ENDPOINT reason (an empty base is its own shadow, r4 I4-1)
+rm -rf "${JEV_STATE_DIR:?}"/* "${JEV_CONFIG_DIR:?}"/env; export JEV_BASE_URL=https://127.0.0.1:8095; JEV_NOW_EPOCH="$(date +%s)" run_bs k7 --enforce; unset JEV_BASE_URL   # a loopback base isolates the hosted-ENDPOINT reason (an empty base is its own shadow, r4 I4-1)
 assert_eq "shadow" "$(grep -s '^JEV_MODE=' "$JEV_CONFIG_DIR/env" | cut -d= -f2)" "K7 --enforce with only hosted endpoints stays shadow (hosted never enforce)"
 assert_contains "$JEV_STATE_DIR/enforce-deferred" "hosted" "K7 the deferral says why"
 # K7b (r3 I3-3): the same with PROMOTED thresholds + a passing validator + JEV_TEST seam => still shadow, hosted is the reason
