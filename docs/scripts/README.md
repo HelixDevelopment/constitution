@@ -1536,3 +1536,7 @@ Every guide under `docs/scripts/`. Generated one row per file so no guide is an 
 - [tower_detector_run](tower_detector_run.md)
 - [triple_harness](triple_harness.md)
 - [watch-labels](watch-labels.md)
+- [constitution_rule_audits](constitution_rule_audits.md)
+- [generate_status_summary](generate_status_summary.md)
+- [recent_work_validate](recent_work_validate.md)
+- [verify-all-constitution-rules](verify-all-constitution-rules.md)
