@@ -282,9 +282,25 @@ for i in "${!HE_ENTRY[@]}"; do
             got=$(readlink -- "$target" 2>/dev/null || true)
             got_real=$(readlink -f -- "$target" 2>/dev/null || true)
             exp_real=$(readlink -f -- "$expect" 2>/dev/null || true)
-            if [ -z "$got_real" ] || [ "$got_real" != "$exp_real" ]; then
-                fail "A2${TAB}$entry resolves to '${got:-?}' but the canonical source is '$expect' (dangling or hijacked link)"
+            if [ -z "$got_real" ]; then
+                fail "A2${TAB}$entry resolves to '${got:-?}' but that target does not exist (dangling link)"
                 continue
+            fi
+            if [ "$got_real" != "$exp_real" ]; then
+                # CONSUMER-AWARE: a host installs ONE extension set, and a consuming project
+                # sees its own submodules/constitution copy. The installed symlink therefore
+                # legitimately points at a DIFFERENT checkout of the SAME file. Compare
+                # CONTENT, not path: identical sha256 means the same canonical source, while
+                # a different file (hijacked, stale, or someone else's extension) still fails.
+                # Loosening to "any path" would accept a hijack; requiring one exact path
+                # would fail every consumer. Content identity is the honest middle.
+                got_sha=$(sha256sum -- "$got_real" 2>/dev/null | cut -d" " -f1)
+                exp_sha=$(sha256sum -- "$exp_real" 2>/dev/null | cut -d" " -f1)
+                if [ -z "$got_sha" ] || [ -z "$exp_sha" ] || [ "$got_sha" != "$exp_sha" ]; then
+                    fail "A2${TAB}$entry resolves to '${got:-?}' whose CONTENT differs from the canonical source '$expect' (hijacked, stale or a different extension)"
+                    continue
+                fi
+                A2_OTHER_CHECKOUT=$(( ${A2_OTHER_CHECKOUT:-0} + 1 ))
             fi
             A2_OK=$((A2_OK + 1))
             ;;
