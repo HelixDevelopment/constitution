@@ -2393,7 +2393,9 @@ def cmd_verify(a):
                 return v_compare(norm(v[c]), norm(t[c]), m, fset, prefix) is None
             return norm(v[c]) == norm(t[c])
 
-        def land(c, side, why_target, i=i, v=v, t=t, r=r, fset=fset):  # B023
+        def land(
+            c, side, why_target, i=i, v=v, t=t, r=r, fset=fset
+        ):  # bound at definition (B023)
             if side == "vehicle":
                 if c in TEXT_REWRITE:
                     same_text(i, c, v[c], r[c], fset)

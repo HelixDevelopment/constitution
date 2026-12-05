@@ -16,6 +16,7 @@ Output: PROP-FAIL lines (at most 40), then
 (B: perturbed lines both accept, so the perturbations reach both verdicts). Exit 0 when X, Y
 and Z are 0; 1 otherwise; 2 when the checker cannot be loaded. The same seed gives the same lines (deterministic).
 """
+
 import datetime
 import importlib.util
 import os
@@ -31,9 +32,28 @@ V = F.VOCAB
 
 # deliberately contains zero-width, BOM and RLO characters because the property
 # validator under test must handle exactly those. They are values, never executable.
-POOL = ([chr(c) for c in range(0x20, 0x7F)] + ["—", "–", " ", "\u200b", "⁠", "е", "а",
-        "ѕ", "ο", "－", "　", " ", "\u001c", "\t", "\r", "é", "\U0001F170", "ㅤ",
-        "﻿", "\u202e"])
+POOL = [chr(c) for c in range(0x20, 0x7F)] + [
+    "—",
+    "–",
+    " ",
+    "\u200b",
+    "⁠",
+    "е",
+    "а",
+    "ѕ",
+    "ο",
+    "－",
+    "　",
+    " ",
+    "\u001c",
+    "\t",
+    "\r",
+    "é",
+    "\U0001f170",
+    "ㅤ",
+    "﻿",
+    "\u202e",
+]
 
 
 def sentence(r):
@@ -60,7 +80,11 @@ def sentence(r):
                 k = r.random()
                 if k < 0.3:
                     o = r.choice(V["options"][script])
-                    words.append(o if r.random() < 0.6 or o.startswith("-") and len(o) == 2 else o + "=" + val(r, script))
+                    words.append(
+                        o
+                        if r.random() < 0.6 or o.startswith("-") and len(o) == 2
+                        else o + "=" + val(r, script)
+                    )
                 elif k < 0.55:
                     s = r.choice(V["selectors"][script])
                     words.append(s)
@@ -72,8 +96,12 @@ def sentence(r):
             invs.append(" ".join(words))
         job = "; ".join(invs)
     results = []
-    for subj in r.sample(subjects, k=r.randint(1, len(set(subjects)))) if subjects else []:
-        keys = r.sample(["pass", "fail", "skip", "killed", "survived"], k=r.randint(1, 3))
+    for subj in (
+        r.sample(subjects, k=r.randint(1, len(set(subjects)))) if subjects else []
+    ):
+        keys = r.sample(
+            ["pass", "fail", "skip", "killed", "survived"], k=r.randint(1, 3)
+        )
         if r.random() < 0.4:
             keys.append("rc")
         if r.random() < 0.4:
@@ -89,17 +117,41 @@ def sentence(r):
                 terms.append(f"{k}={r.choice((0, 1, 3, 120))}")
         results.append(subj + " " + " ".join(terms))
     checks = "; ".join(dict.fromkeys(results))
-    layer = " plus ".join(r.sample(["user-visible", "runtime", "artifact", "source", "host-only", "live-target",
-                                    "gate-logic"], k=r.randint(1, 3)))
-    tpool = ["host", "repo checkout", "scratch clone"] + ["remote " + x for x in V["remotes"]] + [
-        "{} {}".format(*t) for t in sorted(F.TARGETS)]
+    layer = " plus ".join(
+        r.sample(
+            [
+                "user-visible",
+                "runtime",
+                "artifact",
+                "source",
+                "host-only",
+                "live-target",
+                "gate-logic",
+            ],
+            k=r.randint(1, 3),
+        )
+    )
+    tpool = (
+        ["host", "repo checkout", "scratch clone"]
+        + ["remote " + x for x in V["remotes"]]
+        + ["{} {}".format(*t) for t in sorted(F.TARGETS)]
+    )
     target = ", ".join(r.sample(tpool, k=r.randint(1, 3)))
+
     def hexv():
         return "".join(r.choice("0123456789abcdef") for _ in range(r.randint(7, 40)))
-    apool = ["main", "main@" + hexv(), "commit " + hexv(), "merge " + hexv(),
-             f"tag v{r.randint(0, 99)}.{r.randint(0, 9)}"]
+
+    apool = [
+        "main",
+        "main@" + hexv(),
+        "commit " + hexv(),
+        "merge " + hexv(),
+        f"tag v{r.randint(0, 99)}.{r.randint(0, 9)}",
+    ]
     artifact = ", ".join(r.sample(apool, k=r.randint(1, 2)))
-    d = F.CREATED + datetime.timedelta(days=r.randint(0, (F.TODAY - F.CREATED).days + F.WINDOW))
+    d = F.CREATED + datetime.timedelta(
+        days=r.randint(0, (F.TODAY - F.CREATED).days + F.WINDOW)
+    )
     due = d.isoformat()
     if r.random() < 0.3:
         due += f"T{r.randint(0, 23):02d}:{r.randint(0, 59):02d}"
@@ -110,10 +162,15 @@ def sentence(r):
     sep = r.choice((" -- ", " — "))
     colon = r.choice((": ", " "))
     head = "**Verification:** provisional" + r.choice(("", " (section 11.4.290)"))
-    parts = ["{}{}{}".format(k, colon if r.random() < 0.8 else r.choice((": ", " ")), v)
-             for k, v in zip(F.ORDER, (job, checks, layer, target, artifact, due))]
+    parts = [
+        "{}{}{}".format(k, colon if r.random() < 0.8 else r.choice((": ", " ")), v)
+        for k, v in zip(F.ORDER, (job, checks, layer, target, artifact, due))
+    ]
     if r.random() < 0.25:
-        parts.append("note " + r.choice(("scheduled by the operator", "see CON-777 -- nightly", "x1")))
+        parts.append(
+            "note "
+            + r.choice(("scheduled by the operator", "see CON-777 -- nightly", "x1"))
+        )
     return head + sep + sep.join(parts)
 
 
@@ -132,9 +189,9 @@ def perturb(r, s):
     if k == 0:
         return s[:i] + r.choice(POOL) + s[i:]
     if k == 1:
-        return s[:i] + s[i + 1:]
+        return s[:i] + s[i + 1 :]
     if k == 2:
-        return s[:i] + r.choice(POOL) + s[i + 1:]
+        return s[:i] + r.choice(POOL) + s[i + 1 :]
     if k == 3:
         sep = " — " if " — " in s else " -- "
         p = s.split(sep)
@@ -145,11 +202,21 @@ def perturb(r, s):
     if k == 4:
         letters = [j for j, c in enumerate(s) if c.isalpha()]
         j = r.choice(letters)
-        return s[:j] + s[j].swapcase() + s[j + 1:]
+        return s[:j] + s[j].swapcase() + s[j + 1 :]
     words = s.split(" ")
     j = r.randrange(len(words))
-    pool = [w for d in (V["options"], V["selectors"], V["words"]) for ws in d.values() for w in ws] + \
-        sorted(V["scripts"]) + V["paths"] + V["trackers"] + ["host", "main", "pass=1", "rc=0", "plus", "CON-778"]
+    pool = (
+        [
+            w
+            for d in (V["options"], V["selectors"], V["words"])
+            for ws in d.values()
+            for w in ws
+        ]
+        + sorted(V["scripts"])
+        + V["paths"]
+        + V["trackers"]
+        + ["host", "main", "pass=1", "rc=0", "plus", "CON-778"]
+    )
     words[j] = r.choice(pool)
     return " ".join(words)
 
@@ -188,7 +255,9 @@ def main(argv):
         got = m.check_line(s, ctx)
         if got is not None or not pvl_oracle.accepts(s, fx):
             refused += 1
-            show(f"PROP-FAIL sentence refused (checker: {got}; oracle: {pvl_oracle.accepts(s, fx)}): {s[:200]!r}")
+            show(
+                f"PROP-FAIL sentence refused (checker: {got}; oracle: {pvl_oracle.accepts(s, fx)}): {s[:200]!r}"
+            )
         for _ in range(6):
             t = perturb(r, s)
             perturbed += 1
@@ -201,9 +270,13 @@ def main(argv):
                 show(f"PROP-FAIL checker accepts, oracle refuses (a hole): {t[:200]!r}")
             else:
                 o_only += 1
-                show(f"PROP-FAIL oracle accepts, checker refuses ({m.check_line(t, ctx)}): {t[:200]!r}")
-    print(f"PROPERTY seed={seed} sentences={n} perturbed={perturbed} agree={agree} agree_accepted={both_accept} "
-          f"checker_only={c_only} oracle_only={o_only} sentences_refused={refused}")
+                show(
+                    f"PROP-FAIL oracle accepts, checker refuses ({m.check_line(t, ctx)}): {t[:200]!r}"
+                )
+    print(
+        f"PROPERTY seed={seed} sentences={n} perturbed={perturbed} agree={agree} agree_accepted={both_accept} "
+        f"checker_only={c_only} oracle_only={o_only} sentences_refused={refused}"
+    )
     return 0 if c_only == o_only == refused == 0 else 1
 
 

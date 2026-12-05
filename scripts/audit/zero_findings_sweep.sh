@@ -356,10 +356,18 @@ sweep_root() {
                         if (flags && target ~ /^\$|^"\$|^\x27\$/) { print FILENAME "\t" FNR; found = 1; break }
                     }
                 }' 2>/dev/null ) > "$w/c4.raw"
-            # coarse guard test: the FILE carries any destructive-delete guard
+            # PER-SITE guard test. This previously skipped the WHOLE FILE when it carried
+            # any guard, and accepted a bare `mktemp` as one - so one unrelated mktemp
+            # exempted every unguarded recursive delete in the file, while the emitted
+            # finding claimed a per-site verdict it never computed (§11.4.201(6) FALSE-NULL).
+            # Measured 2026-12-05: 673/801 shell files (84%) exempted and 97 real sites
+            # suppressed. A mktemp call is NOT a guard on a delete target: it creates a
+            # directory and can yield an empty path when it fails - the §11.4.287 incident
+            # shape. Judge each finding's own line, and accept only a real guard there.
             while IFS=$'\t' read -r f ln; do
                 [ -n "${f:-}" ] || continue
-                grep -qE 'safe_rm_rf|\$\{[A-Za-z_][A-Za-z0-9_]*:\?|mktemp[[:space:]]' "$sroot/$f" 2>/dev/null && continue
+                _site=$(sed -n "${ln}p" "$sroot/$f" 2>/dev/null)
+                printf '%s' "$_site" | grep -qE 'safe_rm_rf|\$\{[A-Za-z_][A-Za-z0-9_]*:\?' && continue
                 row "danger_zone" "$f" "$ln" "open" "" "" "recursive delete of a bare variable with no safe_rm_rf / \${VAR:?} / mktemp guard (§11.4.287)"
             done < "$w/c4.raw"
         fi
