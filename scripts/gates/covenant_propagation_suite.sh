@@ -87,10 +87,17 @@ if [ "$MODE" = "gates" ] && [ -z "${COVENANT_PROPAGATION_CARRIERS:-}" ]; then
                 _suite_excl+=( -o -path "$_g" )
             done < "$_suite_ef"
         fi
+        # KEEP IN LOCKSTEP with scripts/gates/lib/covenant_propagation_engine.sh. This list is a
+        # DUPLICATE of the engine's, and the duplication is what let a live consumer fail: the engine
+        # got the example/sample prunes and this copy did not, so the suite's precomputed carrier set
+        # fed every gate four vendor example files and 112 gates reported them as MISSING anchors.
+        # Duplicating a mechanism means one copy drifts (§11.4.251 role-as-data-pack / §11.4.227).
         find "$_suite_root" \
             \( -path '*/node_modules' -o -path '*/.git' -o -path '*/out' \
                -o -path '*/build' -o -path '*/dist' -o -path '*/prebuilts' \
                -o -path '*/external' -o -path '*/vendor' -o -path '*/target' \
+               -o -path '*/examples' -o -path '*/example' -o -path '*/samples' \
+               -o -path '*/testdata' -o -path '*/fixtures' \
                ${_suite_excl[@]+"${_suite_excl[@]}"} \) -prune \
             -o \( -type f \( -name 'CLAUDE.md' -o -name 'AGENTS.md' \
                -o -name 'QWEN.md' -o -name 'GEMINI.md' \) -print \) 2>/dev/null | sort > "$_suite_cl"
