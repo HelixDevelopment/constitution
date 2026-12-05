@@ -660,3 +660,11 @@ is not listed here is an orphan (§11.4.212) — this index is what makes it rea
 - [h3_probe](h3_probe.md)
 - [lib_encoding](lib_encoding.md)
 - [py_encoding](py_encoding.md)
+
+## Setup/update wizard (CON-651)
+
+- [cm_wizard_ui_block_consistent](cm_wizard_ui_block_consistent.md)
+- [gen_logo_ascii](gen_logo_ascii.md)
+- [sync_wizard_ui_block](sync_wizard_ui_block.md)
+- [wizard_ui](wizard_ui.md)
+- [cm_wizard_ui_block_consistent_mutation_test](cm_wizard_ui_block_consistent_mutation_test.md)

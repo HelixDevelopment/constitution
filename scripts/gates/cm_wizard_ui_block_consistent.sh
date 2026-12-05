@@ -13,6 +13,31 @@
 #
 # ── Usage ─────────────────────────────────────────────────────────────────
 #   cm_wizard_ui_block_consistent.sh [--root DIR]
+# ── Inputs ───────────────────────────────────────────────────────────────
+#   DIR      via --root (default: the repo root this script lives in).
+#   The canonical block source: scripts/lib/wizard_ui.sh (sourced by the checker).
+#   The copy carriers: scripts/setup.sh, scripts/update.sh.
+#
+# ── Outputs ──────────────────────────────────────────────────────────────
+#   One machine-readable verdict line on stdout:
+#     CM-WIZARD-UI-BLOCK-CONSISTENT: PASS — <n> target(s) carry the canonical block
+#     CM-WIZARD-UI-BLOCK-CONSISTENT: FAIL — <n> target(s) drifted
+#     CM-WIZARD-UI-BLOCK-CONSISTENT: BLIND — <reason>
+#   A FAIL also prints the fix command for each drifted target.
+#
+# ── Side-effects ─────────────────────────────────────────────────────────
+#   None. Read-only: it compares text and prints; it never rewrites a carrier.
+#   The fix is a separate, explicit invocation of sync_wizard_ui_block.sh --write.
+#
+# ── Dependencies ─────────────────────────────────────────────────────────
+#   bash >= 4; scripts/lib/wizard_ui.sh; scripts/lib/sync_wizard_ui_block.sh.
+#
+# ── Cross-references ─────────────────────────────────────────────────────
+#   docs/scripts/cm_wizard_ui_block_consistent.md (user guide)
+#   docs/scripts/sync_wizard_ui_block.md, docs/scripts/wizard_ui.md
+#   tests/gates/cm_wizard_ui_block_consistent_mutation_test.sh (paired §1.1 proof)
+#   §11.4.18 (script docs), §11.4.227 (extend, do not fork)
+#
 # ── Exit codes ────────────────────────────────────────────────────────────
 #   0 PASS  the embedded block equals the canonical library
 #   1 FAIL  a target carries a different block (the fix command is printed)
