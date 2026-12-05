@@ -2461,7 +2461,11 @@ class State:
         self.links = links if links is not None else {}
         self.active = active if active is not None else set()
         self._guards = None
-        self._gsrc = None  # (parent State, text): guards = parent's guards plus those in text
+        # (parent State, text): guards = parent's guards plus those in text. Annotated because the
+        # only other assignment is `st._gsrc = (self, text)` on a sibling instance, which an analyser
+        # does not fold into the attribute's type -- without the annotation the tuple branch here
+        # narrows to `Never`.
+        self._gsrc: tuple[State, str] | None = None
 
     @property
     def guards(self):

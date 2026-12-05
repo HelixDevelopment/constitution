@@ -181,7 +181,11 @@ def _expansion(s, i, quoted):
 
 def lex(s):
     """Return tokens: ("W", segs) | ("OP", op) | ("ARR", name, append, [segs...]) | ("PROC", text)."""
-    toks, cur, i, n = [], None, 0, len(s)
+    toks = []
+    # `cur` is the segment list of the word being built: None between words. Declared here rather
+    # than in the tuple unpack below so its type is stated once, not inferred from `None` alone.
+    cur: list[tuple] | None = None
+    i, n = 0, len(s)
     heredocs = []
     skipnext = [False]
 

@@ -52,7 +52,7 @@ import socket
 import time
 import urllib.error
 import urllib.request
-from typing import ClassVar, Protocol
+from typing import Any, ClassVar, Protocol, Self
 
 
 # CON-646: content-coding negotiation for this transport. urllib sends no
@@ -101,12 +101,27 @@ class AdapterError(Exception):
         self.code, self.status = code, status
 
 
+class _Response(Protocol):
+    """What the transport reads off a reply: a context manager exposing the status, the headers and the body.
+    Declared so the opener's return type is usable in a `with` block -- typed as bare `object`, every reply
+    read as a non-context-manager and the analyser could not check the body of the block at all."""
+
+    status: int
+    headers: Any
+
+    def read(self) -> bytes: ...
+
+    def __enter__(self) -> Self: ...
+
+    def __exit__(self, exc_type, exc, tb) -> bool | None: ...
+
+
 class _Opener(Protocol):
     """Anything that can open a prepared request. The transport needs only this, which is why the tests may
     inject a duck-typed double without a cast: naming `OpenerDirector` here made every fake an incompatible
     assignment."""
 
-    def open(self, req, timeout=None) -> object: ...
+    def open(self, req, timeout=None) -> _Response: ...
 
 
 class _NoRedirect(urllib.request.HTTPRedirectHandler):

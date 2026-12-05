@@ -240,7 +240,7 @@ import os as _ge_os  # git-env-hermetic: clear the caller's repository-locating 
 
 for _ge_v in "GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_NAMESPACE GIT_SHALLOW_FILE GIT_GRAFT_FILE GIT_REPLACE_REF_BASE GIT_NO_REPLACE_OBJECTS GIT_QUARANTINE_PATH GIT_INTERNAL_SUPER_PREFIX".split():    # noqa: SIM905 (canonical git-env hermetic scrub line; git_env_class_census.py matches this exact .split() form)
     _ge_os.environ.pop(_ge_v, None)
-import _signal as _early_sig  # builtin C module: installing the handler costs no Python-level import (N6)
+import _signal as _early_sig  # builtin C module: installing the handler costs no Python-level import (N6)  # pyright: ignore[reportMissingImports]  (a CPython builtin that typeshed has no stub for; importable and used at runtime)
 
 _EARLY = []                   # a SIGINT received before Stop exists (moved into Stop.sig below)
 

@@ -14,12 +14,12 @@
 
 import os
 
-import matplotlib
+import matplotlib  # pyright: ignore[reportMissingImports]  (Agg renderer: a third-party dependency, absent on a host that does not build charts)
 
 # Force the non-interactive Agg backend BEFORE importing pyplot so no DISPLAY /
 # X server is ever required (CI + headless host safe).
 matplotlib.use("Agg")
-import matplotlib.pyplot as plt  # noqa: E402  (must follow matplotlib.use)
+import matplotlib.pyplot as plt  # noqa: E402  (must follow matplotlib.use)  # pyright: ignore[reportMissingImports]
 
 
 # Fixed figure geometry so the golden validator can assert exact pixel
