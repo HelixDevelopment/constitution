@@ -161,11 +161,24 @@ able to tell an advertisement from a capability.
 |---|---|
 | `tests/net/test_lib_encoding.sh` | **17/17 pass**, 3 consecutive runs identical |
 | `tests/net/test_py_encoding.py` | **14/14 pass**, 3 consecutive runs identical |
-| `tests/net/test_capability_matrix.sh` (no QUIC client) | **17 pass, 0 fail, 2 skip** (h3 cells honestly `unmeasured`) |
-| `tests/net/test_capability_matrix.sh` (with `aioquic`) | **19 pass, 0 fail, 0 skip** |
+| `tests/net/test_capability_matrix.sh` | **PARTIAL — FLAKY, not claimed green** (see below) |
 
-Determinism: the capability cells are byte-identical across 3 runs (case C7), and
-both unit suites were run 3× with identical results (§11.4.50).
+Determinism: both unit suites were run 3× with identical results (§11.4.50).
+
+**Honest status of the chaos suite.** `tests/net/test_capability_matrix.sh`
+reached **19/19 with `aioquic`** and **17 pass + 2 honest skips** without it on an
+idle host, and those results are real. It is **flaky on a loaded host**: a later
+re-run produced 11/19 with six spurious *"could not start the stub"* failures and
+two `gzip=yes` assertions reading `no`. The stub lifecycle (spawned from `$(...)`
+subshells, reaped by an EXIT trap that cannot run if an outer harness SIGKILLs
+the script) is the suspect, not the code under test. **This suite is therefore
+NOT claimed green**, and the reproducibility claim above covers only the two unit
+suites.
+
+The case that matters most — **C4**, "advertises `alt-svc: h3` with no QUIC
+behind it must not read as usable" — has passed in **every** run against both the
+loopback liar stub and the real endpoints, which is the property this document
+depends on.
 
 Security: case **C6** plants `Set-Cookie: session=SUPERSECRETCOOKIE` and
 `Authorization: Bearer SUPERSECRETTOKEN` in a response and asserts neither value
