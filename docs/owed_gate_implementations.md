@@ -29,6 +29,7 @@
 
 **R22 (2026-11-07, §11.4.298):** `OWED-GATE-185` (`CM-RELEASE-GATE-PER-PRODUCT`) registered in `gate_ledger_deferrals.tsv` in the same change that named it in §11.4.298; section after the §11.4.297 section.
 **R24 (2026-11-24, §11.4.299):** `OWED-GATE-187` (`CM-UPSTREAM-PARITY-AFTER-MERGE`) registered in `gate_ledger_deferrals.tsv` in the same change that named it in §11.4.299.
+**R25 (2026-12-01, §11.4.301):** `OWED-GATE-189` (`CM-EVERY-SPOTTED-ISSUE-FIXED`) registered in `gate_ledger_deferrals.tsv` in the same change that named it in §11.4.301; section after the `OWED-GATE-188` entry.
 
 **R23 (2026-11-07, §11.4.297 audit fixes):** the `OWED-GATE-182` contract now also requires a source-correctness GO recorded for the merged head and the remote base tip, fetched right before the merge, to be an ancestor of the merged head (§11.4.297(C)(2)(a) and (g)); two paired mutations added to match. No row added or removed.
 
@@ -1131,6 +1132,13 @@ The item-level gate named in §11.4.298 is registered as a deferral in the same 
   - **Blocked on:** two distinct reviewer and translator providers plus a built engine from `scripts/translation/` — no reviewer provider is declared in this project-agnostic repo, so no seam can be minted without a fabricated PASS (§11.4/§11.4.1)
   - **Tracked item:** same query as OWED-GATE-189 — no translation-review tracked item exists (0 rows); closest real item is CON-270; an owning item is OWED (§11.4.6)
   - **Paired §1.1 mutation:** a self-reviewed artifact, a missing verdict, an ERROR verdict treated as PASS, a failing criterion ignored, an untranslated source leftover left in place each MUST make the gate FAIL
+
+### §11.4.302 every spotted issue is fixed, never left behind (registered 2026-12-01)
+
+- **OWED-GATE-193** — `CM-EVERY-SPOTTED-ISSUE-FIXED`
+  - **Must assert:** (per §11.4.302(B)/(C)/(E)) every hand-back, review, audit and session report ends with a findings list whose every entry names an existing workable-item id; no item spotted under §11.4.302 is closed in a state outside the closed list of §11.4.302(C); `scripts/sync/verify_unmerged_have_prs.sh` exits 0 for the root and every own-org submodule of the fleet at the release seam
+  - **Blocked on:** the report formats, the tracker, the fleet list and the open pull-request source are consuming-project DATA; the constitution ships the read-only instrument `scripts/sync/verify_unmerged_have_prs.sh` and its paired test, not the project's report parser or tracker hook
+  - **Paired §1.1 mutation:** a findings entry without an item id, an item closed as `tracked` or `out of scope`, and a remote branch outside `main` with no open pull request and no exemption each MUST make the gate FAIL (the instrument's own cases: `scripts/gates/cm_unmerged_have_prs_mutation_test.sh`, U1 to U21)
 
 ### Follow-up: duplicate deferral IDs accepted by the ledger ratchet (recorded 2026-10-28, not a gate)
 

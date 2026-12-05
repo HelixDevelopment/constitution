@@ -49,6 +49,7 @@ plugins/pi-constitution/detect.test.mjs	js	entry	default	node	-	auto
 plugins/pi-context-pruner/prune.test.mjs	js	entry	default	node	-	auto
 plugins/pi-jev-gate/decision.test.mjs	js	entry	default	node	-	auto
 plugins/pi-jev-gate/hook.test.mjs	js	entry	default	node	-	auto
+plugins/pi-jev-gate/transport.test.mjs	js	entry	default	node	-	auto
 progressive/mutation_matrix.py	py	excluded	-	-	-	reason: tool: requires <parent>/.constitution-pin (a consuming-project layout) and reads the parent project; a standalone checkout has no such pin, so it cannot run as an isolated suite entry
 scripts/amendment_log/tests/independent_lossless_rebuild.py	py	excluded	-	-	-	reason: library: library used by the amendment_log status-summary tests; not a test entry point
 scripts/amendment_log/tests/test_status_summary_archive.sh	sh	entry	default	bash	-	auto
@@ -592,6 +593,7 @@ scripts/gates/cm_covenant_114_298_propagation_mutation_test.sh	sh	entry	heavy	ba
 scripts/gates/cm_covenant_114_299_propagation_mutation_test.sh	sh	entry	heavy	bash	-	auto
 scripts/gates/cm_covenant_114_300_propagation_mutation_test.sh	sh	entry	heavy	bash	-	auto
 scripts/gates/cm_covenant_114_301_propagation_mutation_test.sh	sh	entry	heavy	bash	-	auto
+scripts/gates/cm_covenant_114_302_propagation_mutation_test.sh	sh	entry	heavy	bash	-	auto
 scripts/gates/cm_covenant_12_9_propagation_mutation_test.sh	sh	entry	heavy	bash	-	auto
 scripts/gates/cm_dangerous_combination_fail_closed_mutation_test.sh	sh	entry	heavy	bash	-	auto
 scripts/gates/cm_decisions_override_valid_mutation_test.sh	sh	member	heavy	-	tests/decisions/run_all.sh	auto: run by tests/decisions/run_all.sh
@@ -678,6 +680,7 @@ scripts/gates/cm_test_mock_pid_explicit_int_mutation_test.sh	sh	entry	heavy	bash
 scripts/gates/cm_track_branch_label_mutation_test.sh	sh	entry	heavy	bash	-	auto
 scripts/gates/cm_tracked_symlink_not_absolute_mutation_test.sh	sh	entry	heavy	bash	-	auto
 scripts/gates/cm_unchallenged_capability_blocks_release_mutation_test.sh	sh	entry	heavy	bash	-	auto
+scripts/gates/cm_unmerged_have_prs_mutation_test.sh	sh	entry	heavy	bash	-	auto
 scripts/gates/cm_unreferenced_gate_bound_or_retired_mutation_test.sh	sh	entry	heavy	sh	-	auto
 scripts/gates/cm_upstream_parity_mutation_test.sh	sh	entry	heavy	bash	-	auto
 scripts/gates/cm_user_manual_per_component_mutation_test.sh	sh	entry	heavy	bash	-	auto
@@ -858,6 +861,8 @@ tests/extensions/test_chaos.sh	sh	member	heavy	-	tests/extensions/run_all.sh	aut
 tests/extensions/test_cli.sh	sh	member	default	-	tests/extensions/run_all.sh	auto: run by tests/extensions/run_all.sh
 tests/extensions/test_determinism.sh	sh	member	default	-	tests/extensions/run_all.sh	auto: run by tests/extensions/run_all.sh
 tests/extensions/test_e2e.sh	sh	member	default	-	tests/extensions/run_all.sh	auto: run by tests/extensions/run_all.sh
+tests/extensions/test_guard_hooks_registration.sh	sh	member	default	-	tests/extensions/run_all.sh	auto: invoked by tests/extensions/run_all.sh
+tests/extensions/test_guard_hooks_registration_mutation.sh	sh	member	heavy	-	tests/extensions/run_all.sh	auto: invoked by tests/extensions/run_all.sh
 tests/extensions/test_install_agent_extensions.sh	sh	member	default	-	tests/extensions/run_all.sh	auto: invoked by tests/extensions/run_all.sh
 tests/extensions/test_install_agent_extensions_mutation.sh	sh	member	heavy	-	tests/extensions/run_all.sh	auto: invoked by tests/extensions/run_all.sh
 tests/extensions/test_integration.sh	sh	member	heavy	-	tests/extensions/run_all.sh	override: tests/extensions/run_all.sh --quick drops it, so it runs only in the full (--include-heavy) mode
@@ -891,6 +896,7 @@ tests/forge/test_forge_gitflic.sh	sh	entry	default	bash	-	auto
 tests/forge/test_forge_github_gitlab.sh	sh	entry	default	bash	-	auto
 tests/forge/test_forge_gitverse.sh	sh	entry	default	bash	-	auto
 tests/forge/test_forge_mutations.sh	sh	entry	heavy	bash	-	auto
+tests/gates/cm_skill_name_grammar_mutation_test.sh	sh	entry	heavy	bash	-	auto
 tests/gates/test_con144_blk_read_order.sh	sh	entry	default	bash	-	auto
 tests/gates/test_default_scan_root.sh	sh	entry	default	bash	-	auto
 tests/gates/test_execution_record_selfpath.sh	sh	entry	default	bash	-	auto
