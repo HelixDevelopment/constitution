@@ -191,15 +191,15 @@ fails += 0 if ok else 1
 print("RESULT D01 {} detail text never carries an argument/env value and each secret-bearing entry is still classified stock{}".format("PASS" if ok else "FAIL", "" if ok else f" {leaks!r}"))
 
 # CLI contract
-r = subprocess.run([sys.executable, "-I", "-B", os.path.join(CG_DIR, "codegraph_launch_class.py"), "--", "env", "A=1", "codegraph", "serve"], capture_output=True, text=True)
+r = subprocess.run([sys.executable, "-I", "-B", os.path.join(CG_DIR, "codegraph_launch_class.py"), "--", "env", "A=1", "codegraph", "serve"], capture_output=True, text=True, check=False)
 ok = r.returncode == 0 and r.stdout.startswith("stock\t")
 fails += 0 if ok else 1
 print("RESULT C01 {} CLI prints '<kind>\\t<detail>' and exits 0 (rc={} out={!r})".format("PASS" if ok else "FAIL", r.returncode, r.stdout[:60]))
-r = subprocess.run([sys.executable, "-I", "-B", os.path.join(CG_DIR, "codegraph_launch_class.py")], capture_output=True, text=True)
+r = subprocess.run([sys.executable, "-I", "-B", os.path.join(CG_DIR, "codegraph_launch_class.py")], capture_output=True, text=True, check=False)
 ok = r.returncode == 2
 fails += 0 if ok else 1
 print("RESULT C02 {} CLI without a command exits 2 (rc={})".format("PASS" if ok else "FAIL", r.returncode))
 
 shutil.rmtree(W, ignore_errors=True)
-print("SUMMARY cases=%d failed=%d" % (len(CASES) + 4 + 1 + 2, fails))
+print(f"SUMMARY cases={len(CASES) + 4 + 1 + 2:d} failed={fails:d}")
 sys.exit(1 if fails else 0)

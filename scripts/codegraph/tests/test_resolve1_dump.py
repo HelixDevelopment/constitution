@@ -16,7 +16,8 @@ res = {}
 for name, rows in (("edges", edges), ("refs", refs)):
     lines = sorted("\t".join(str(x) for x in r) for r in rows)
     blob = ("\n".join(lines) + "\n").encode()
-    open(f"{out}.{name}.tsv", "wb").write(blob)
+    with open(f"{out}.{name}.tsv", "wb") as _fh:
+        _fh.write(blob)
     res[name] = (len(lines), hashlib.sha256(blob).hexdigest())
 st = c.execute("SELECT status, count(*) FROM unresolved_refs GROUP BY status").fetchall()
 print(f"nodes={nodes} edges={res['edges'][0]} edges_sha={res['edges'][1][:16]} refs={res['refs'][0]} refs_sha={res['refs'][1][:16]} status={st}")

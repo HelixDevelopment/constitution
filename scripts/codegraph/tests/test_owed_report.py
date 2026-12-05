@@ -31,7 +31,7 @@ def w(root, rel, text="x\n"):
 
 
 def run(root, *extra):
-    return subprocess.run([sys.executable, TOOL, "--root", root, *extra], capture_output=True, text=True)
+    return subprocess.run([sys.executable, TOOL, "--root", root, *extra], capture_output=True, text=True, check=False)
 
 
 def report(root, *extra):
@@ -74,7 +74,7 @@ class T(unittest.TestCase):
         self.d = tempfile.mkdtemp(prefix="owed_test_"); Fx(self.d)
 
     def tearDown(self):
-        subprocess.run(["rm", "-rf", self.d])
+        subprocess.run(["rm", "-rf", self.d], check=False)
 
     # oracle: SPECIFIED (hand-built fixture tree whose owed-tool lists are known by construction)
     def test_01_discovers_exactly_the_governed_tools(self):
@@ -139,7 +139,7 @@ class T(unittest.TestCase):
             r = run(empty); self.assertEqual(r.returncode, 3, r.stdout + r.stderr); self.assertIn("REFUSED", r.stderr)
             self.assertNotIn("owed_count", r.stdout)
         finally:
-            subprocess.run(["rm", "-rf", empty])
+            subprocess.run(["rm", "-rf", empty], check=False)
 
     # oracle: SPECIFIED (hand-built fixture tree whose owed-tool lists are known by construction)
     def test_09_missing_root_refuses(self):

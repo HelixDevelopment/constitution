@@ -20,7 +20,7 @@
 # ============================================================================
 import os as _ge_os  # git-env-hermetic: clear the caller's repository-locating git variables first (list = CL_GIT_SCRUB_VARS of scripts/lib/constitution_layout.sh; checked by scripts/validation/git_env_class_census.py)
 
-for _ge_v in "GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_NAMESPACE GIT_SHALLOW_FILE GIT_GRAFT_FILE GIT_REPLACE_REF_BASE GIT_NO_REPLACE_OBJECTS GIT_QUARANTINE_PATH GIT_INTERNAL_SUPER_PREFIX".split(): _ge_os.environ.pop(_ge_v, None)
+for _ge_v in "GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_NAMESPACE GIT_SHALLOW_FILE GIT_GRAFT_FILE GIT_REPLACE_REF_BASE GIT_NO_REPLACE_OBJECTS GIT_QUARANTINE_PATH GIT_INTERNAL_SUPER_PREFIX".split(): _ge_os.environ.pop(_ge_v, None)  # noqa: SIM905 — the census requires this exact one-line canonical scrub shape
 import os
 import shutil
 import subprocess
@@ -51,10 +51,12 @@ def mutated_tools(name, fname, old, new):
     for f in TOOL_FILES:
         shutil.copy2(os.path.join(TOOL, f), os.path.join(d, f))
     p = os.path.join(d, fname)
-    src = open(p).read()
+    with open(p) as _fh:
+        src = _fh.read()
     n = src.count(old)
     if n == 1:
-        open(p, "w").write(src.replace(old, new))
+        with open(p, "w") as _fh:
+            _fh.write(src.replace(old, new))
     return d, n
 
 
@@ -68,10 +70,12 @@ def mutated_runner(name, rel, old, new):
     if os.path.isdir(nm):
         os.symlink(nm, os.path.join(base, "node_modules"))
     p = os.path.join(base, "dist", rel)
-    src = open(p).read()
+    with open(p) as _fh:
+        src = _fh.read()
     n = src.count(old)
     if n == 1:
-        open(p, "w").write(src.replace(old, new))
+        with open(p, "w") as _fh:
+            _fh.write(src.replace(old, new))
     return os.path.join(base, "dist"), n
 
 
@@ -79,7 +83,7 @@ def run_case(case, tool_dir=TOOL, dist=DIST, tag="x"):
     env = dict(os.environ, SCOPE_TOOL_DIR=tool_dir, SCOPE_RUNNER_DIST=dist,
                SCOPE_WORK=os.path.join(WORK, "cases_" + tag))
     p = subprocess.run([sys.executable, os.path.join(HERE, "t_scope_cases.py"), case],
-                       capture_output=True, text=True, env=env)
+                       capture_output=True, text=True, env=env, check=False)
     line = next((ln for ln in p.stdout.splitlines() if ln.startswith(f"RESULT {case} ")), "")
     return p.returncode, line, p.stdout[-1200:] + p.stderr[-600:]
 
@@ -100,7 +104,7 @@ if want("M1"):
     d, n = mutated_tools("m1", "scope_render.py",
                          "third_party.append(rel)  # §1.1-anchor:third_party_derivation",
                          "pass  # mutated: third-party derivation removed")
-    rc, line, tail = run_case("T04", tool_dir=d, tag="m1") if n == 1 else (0, "", "anchor count=%d" % n)
+    rc, line, tail = run_case("T04", tool_dir=d, tag="m1") if n == 1 else (0, "", f"anchor count={n:d}")
     # the guard's own third-party derivation must also be killable -> T03 must fail
     check("M1", "remove third-party derivation in the renderer -> T04 (GREEN) FAILs", n == 1 and rc != 0
           and " FAIL " in line, tail)
@@ -109,7 +113,7 @@ if want("M1g"):
     d, n = mutated_tools("m1g", "codegraph_scope_guard.py",
                          "hits.setdefault(root, []).append(f)  # §1.1-anchor:third_party_check",
                          "pass  # mutated: third-party check removed")
-    rc, line, tail = run_case("T03", tool_dir=d, tag="m1g") if n == 1 else (0, "", "anchor count=%d" % n)
+    rc, line, tail = run_case("T03", tool_dir=d, tag="m1g") if n == 1 else (0, "", f"anchor count={n:d}")
     check("M1g", "remove the guard's third-party-files check -> T03 (RED detection) FAILs",
           n == 1 and rc != 0 and " FAIL " in line, tail)
 
@@ -117,21 +121,21 @@ if want("M2"):
     d, n = mutated_tools("m2", "scope_render.py",
                          "body = [\"!\" + p for p in negations]  # §1.1-anchor:negation_emit",
                          "body = []  # mutated: negation block emptied")
-    rc, line, tail = run_case("T04", tool_dir=d, tag="m2") if n == 1 else (0, "", "anchor count=%d" % n)
+    rc, line, tail = run_case("T04", tool_dir=d, tag="m2") if n == 1 else (0, "", f"anchor count={n:d}")
     check("M2", "drop the .gitignore negation lines -> T04 re-include check FAILs",
           n == 1 and rc != 0 and " FAIL " in line, tail)
 
 if want("M3"):
     rd, n = mutated_runner("m3", "project-config.js", "exports.PROJECT_CONFIG_FILENAME = 'codegraph.json';",
                            "exports.PROJECT_CONFIG_FILENAME = 'codegraph.jsonc';")
-    rc, line, tail = run_case("T13", dist=rd, tag="m3") if n == 1 else (0, "", "anchor count=%d" % n)
+    rc, line, tail = run_case("T13", dist=rd, tag="m3") if n == 1 else (0, "", f"anchor count={n:d}")
     check("M3", "runner copy reads a different config filename -> T13 contract drift detected (T13 FAILs)",
           n == 1 and rc != 0 and " FAIL " in line, tail)
 
 if want("M3b"):
     rd, n = mutated_runner("m3b", "project-config.js", "const exclude = extractExclude(parsed, file);",
                            "const exclude = [];")
-    rc, line, tail = run_case("T13", dist=rd, tag="m3b") if n == 1 else (0, "", "anchor count=%d" % n)
+    rc, line, tail = run_case("T13", dist=rd, tag="m3b") if n == 1 else (0, "", f"anchor count={n:d}")
     check("M3b", "runner copy ignores the `exclude` key -> T13 contract drift detected (T13 FAILs)",
           n == 1 and rc != 0 and " FAIL " in line, tail)
 
@@ -139,77 +143,77 @@ if want("M4"):
     d, n = mutated_tools("m4", "codegraph_scope_guard.py",
                          "NEEDLE_CHECK = True  # §1.1-anchor:control_needle",
                          "NEEDLE_CHECK = False  # mutated: control needle stripped")
-    rc, line, tail = run_case("T08", tool_dir=d, tag="m4") if n == 1 else (0, "", "anchor count=%d" % n)
+    rc, line, tail = run_case("T08", tool_dir=d, tag="m4") if n == 1 else (0, "", f"anchor count={n:d}")
     check("M4", "strip the control needle -> T08 (blind regex) FAILs", n == 1 and rc != 0 and " FAIL " in line, tail)
 
 if want("M5"):
     d, n = mutated_tools("m5", "codegraph_scope_guard.py",
                          "violations.append({\"check\": \"stale_render\"",
                          "(lambda *a, **k: None)({\"check\": \"stale_render\"")
-    rc, line, tail = run_case("T06", tool_dir=d, tag="m5") if n == 1 else (0, "", "anchor count=%d" % n)
+    rc, line, tail = run_case("T06", tool_dir=d, tag="m5") if n == 1 else (0, "", f"anchor count={n:d}")
     check("M5", "remove the stale-render check -> T06 FAILs", n == 1 and rc != 0 and " FAIL " in line, tail)
 
 if want("M6"):
     d, n = mutated_tools("m6", "scope_render.py",
                          "unprobed = check_exclusion_order(exclude)  # §1.1-anchor:order_lint_call",
                          "unprobed = 0  # mutated: exclusion-order lint removed")
-    rc, line, tail = run_case("T14", tool_dir=d, tag="m6") if n == 1 else (0, "", "anchor count=%d" % n)
+    rc, line, tail = run_case("T14", tool_dir=d, tag="m6") if n == 1 else (0, "", f"anchor count={n:d}")
     check("M6", "remove the exclusion-order lint call -> T14 FAILs", n == 1 and rc != 0 and " FAIL " in line, tail)
 
 if want("M7"):
     d, n = mutated_tools("m7", "scope_render.py",
                          "reasserted = any(not q.startswith(\"!\")",
                          "reasserted = True or any(not q.startswith(\"!\")")
-    rc, line, tail = run_case("T14", tool_dir=d, tag="m7") if n == 1 else (0, "", "anchor count=%d" % n)
+    rc, line, tail = run_case("T14", tool_dir=d, tag="m7") if n == 1 else (0, "", f"anchor count={n:d}")
     check("M7", "lint treats every voided exclusion as re-asserted -> T14 FAILs", n == 1 and rc != 0 and " FAIL " in line, tail)
 
 if want("M8"):
     d, n = mutated_tools("m8", "codegraph_scope_guard.py",
                          "violations.append({\"check\": \"forbidden_class\"",
                          "(lambda *a, **k: None)({\"check\": \"forbidden_class\"")
-    rc, line, tail = run_case("T03", tool_dir=d, tag="m8") if n == 1 else (0, "", "anchor count=%d" % n)
+    rc, line, tail = run_case("T03", tool_dir=d, tag="m8") if n == 1 else (0, "", f"anchor count={n:d}")
     check("M8", "remove the guard's forbidden-class check -> T03 FAILs", n == 1 and rc != 0 and " FAIL " in line, tail)
 
 if want("M9"):
     d, n = mutated_tools("m9", "codegraph_scope_guard.py",
                          "violations.append({\"check\": \"negation_target_empty\"",
                          "(lambda *a, **k: None)({\"check\": \"negation_target_empty\"")
-    rc, line, tail = run_case("T03", tool_dir=d, tag="m9") if n == 1 else (0, "", "anchor count=%d" % n)
+    rc, line, tail = run_case("T03", tool_dir=d, tag="m9") if n == 1 else (0, "", f"anchor count={n:d}")
     check("M9", "remove the negation-target-empty check -> T03 FAILs", n == 1 and rc != 0 and " FAIL " in line, tail)
 
 if want("M10"):
     d, n = mutated_tools("m10", "codegraph_scope_guard.py",
                          "violations.append({\"check\": \"own_org_empty\"",
                          "(lambda *a, **k: None)({\"check\": \"own_org_empty\"")
-    rc, line, tail = run_case("T10", tool_dir=d, tag="m10") if n == 1 else (0, "", "anchor count=%d" % n)
+    rc, line, tail = run_case("T10", tool_dir=d, tag="m10") if n == 1 else (0, "", f"anchor count={n:d}")
     check("M10", "remove the own-org-empty check -> T10 FAILs", n == 1 and rc != 0 and " FAIL " in line, tail)
 
 if want("M11"):
     d, n = mutated_tools("m11", "codegraph_scope_guard.py",
                          "elif abs(len(files) - accepted) * 100.0 > tol * accepted:",
                          "elif False:  # mutated: tolerance check removed")
-    rc, line, tail = run_case("T11", tool_dir=d, tag="m11") if n == 1 else (0, "", "anchor count=%d" % n)
+    rc, line, tail = run_case("T11", tool_dir=d, tag="m11") if n == 1 else (0, "", f"anchor count={n:d}")
     check("M11", "remove the count-tolerance check -> T11 FAILs", n == 1 and rc != 0 and " FAIL " in line, tail)
 
 if want("M12"):
     d, n = mutated_tools("m12", "scope_render.py",
                          "cfg[\"include\"] = include      # §1.1-anchor:include_emit",
                          "pass      # mutated: include not rendered")
-    rc, line, tail = run_case("T15", tool_dir=d, tag="m12") if n == 1 else (0, "", "anchor count=%d" % n)
+    rc, line, tail = run_case("T15", tool_dir=d, tag="m12") if n == 1 else (0, "", f"anchor count={n:d}")
     check("M12", "stop rendering the include patterns -> T15 FAILs", n == 1 and rc != 0 and " FAIL " in line, tail)
 
 if want("M13"):
     d, n = mutated_tools("m13", "scope_render.py",
                          "    if unknown:\n        raise ScopeError(\"unknown top-level scope key(s)",
                          "    if False:\n        raise ScopeError(\"unknown top-level scope key(s)")
-    rc, line, tail = run_case("T16", tool_dir=d, tag="m13") if n == 1 else (0, "", "anchor count=%d" % n)
+    rc, line, tail = run_case("T16", tool_dir=d, tag="m13") if n == 1 else (0, "", f"anchor count={n:d}")
     check("M13", "accept unknown top-level scope keys -> T16 FAILs", n == 1 and rc != 0 and " FAIL " in line, tail)
 
 if want("M14"):
     d, n = mutated_tools("m14", "codegraph_scope_guard.py",
                          "violations.append({\"check\": \"include_target_empty\"",
                          "(lambda *a, **k: None)({\"check\": \"include_target_empty\"")
-    rc, line, tail = run_case("T15", tool_dir=d, tag="m14") if n == 1 else (0, "", "anchor count=%d" % n)
+    rc, line, tail = run_case("T15", tool_dir=d, tag="m14") if n == 1 else (0, "", f"anchor count={n:d}")
     check("M14", "remove the include-target-empty check -> T15 FAILs", n == 1 and rc != 0 and " FAIL " in line, tail)
 
 if want("M15"):
@@ -219,7 +223,7 @@ if want("M15"):
     d, n = mutated_tools("m15", "scope_enumerate.js",
                          "parts.includes('-s')",
                          "parts.includes('-s-mutated-never-matches')")
-    rc, line, tail = run_case("T17", tool_dir=d, tag="m15") if n == 1 else (0, "", "anchor count=%d" % n)
+    rc, line, tail = run_case("T17", tool_dir=d, tag="m15") if n == 1 else (0, "", f"anchor count={n:d}")
     check("M15", "scan-mode probe never sees the listing throw -> T17 FAILs", n == 1 and rc != 0 and " FAIL " in line, tail)
 
 fails = [m for m, ok in RESULTS if not ok]

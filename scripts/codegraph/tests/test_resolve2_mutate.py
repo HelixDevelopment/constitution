@@ -29,14 +29,16 @@ def main(argv):
         return 0
     if len(argv) == 4 and argv[1] == "--apply" and argv[2] in MUTANTS:
         find, repl, _ = MUTANTS[argv[2]]
-        s = open(argv[3]).read()
+        with open(argv[3]) as _fh:
+            s = _fh.read()
         n = s.count(find)
         if n != 1:
             sys.stderr.write(f"mutant {argv[2]}: anchor occurs {n} times (need exactly 1)\n")
             return 3
-        open(argv[3], "w").write(s.replace(find, repl))
+        with open(argv[3], "w") as _fh:
+            _fh.write(s.replace(find, repl))
         return 0
-    sys.stderr.write(__doc__)
+    sys.stderr.write(__doc__ or "")
     return 2
 
 

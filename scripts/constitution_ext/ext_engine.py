@@ -68,7 +68,7 @@ Security invariants (each has a test in tests/extensions/ and a paired mutation 
 """
 import os as _ge_os  # git-env-hermetic: clear the caller's repository-locating git variables first (list = CL_GIT_SCRUB_VARS of scripts/lib/constitution_layout.sh; checked by scripts/validation/git_env_class_census.py)
 
-for _ge_v in "GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_NAMESPACE GIT_SHALLOW_FILE GIT_GRAFT_FILE GIT_REPLACE_REF_BASE GIT_NO_REPLACE_OBJECTS GIT_QUARANTINE_PATH GIT_INTERNAL_SUPER_PREFIX".split(): _ge_os.environ.pop(_ge_v, None)
+for _ge_v in "GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_NAMESPACE GIT_SHALLOW_FILE GIT_GRAFT_FILE GIT_REPLACE_REF_BASE GIT_NO_REPLACE_OBJECTS GIT_QUARANTINE_PATH GIT_INTERNAL_SUPER_PREFIX".split(): _ge_os.environ.pop(_ge_v, None)  # noqa: SIM905 — the census requires this exact one-line canonical scrub shape
 import fcntl
 import hashlib
 import hmac
@@ -86,7 +86,7 @@ import urllib.parse
 HERE = os.path.dirname(os.path.abspath(__file__))
 if HERE not in sys.path:
     sys.path.insert(0, HERE)
-import ext_yaml  # noqa: E402
+import ext_yaml  # late import by design: sys.path is extended above
 
 _BAD_CATS = frozenset(("Cc", "Cf", "Zl", "Zp", "Cs", "Co"))
 
@@ -216,9 +216,7 @@ def relpath_ok(p):
     if bad_chars(p):  # RULE:R2-control-chars
         return False
     segs = p.split("/")
-    if any(s in ("", ".", "..") for s in segs):  # RULE:R2-dotdot
-        return False
-    return True
+    return not any(s in ("", ".", "..") for s in segs)  # RULE:R2-dotdot
 
 
 # schema: ("map", {key: (required, spec)}) | ("list", spec, maxlen) | ("str", regex|None, maxlen)
@@ -312,14 +310,14 @@ def _check(v, spec, where, errs):
             errs.append(f"{where}: must be a list")
             return
         if len(v) > spec[2]:
-            errs.append("%s: more than %d items" % (where, spec[2]))
+            errs.append(f"{where}: more than {spec[2]:d} items")
         for i, x in enumerate(v):
-            _check(x, spec[1], "%s[%d]" % (where, i), errs)
+            _check(x, spec[1], f"{where}[{i:d}]", errs)
     elif kind == "str":
         if not isinstance(v, str):
             errs.append(f"{where}: must be a string")
         elif len(v) > spec[2] or (spec[1] is not None and not spec[1].match(v)):
-            errs.append("%s: invalid value (rule: %s, max %d chars)" % (where, spec[1].pattern if spec[1] else "text", spec[2]))
+            errs.append(f'{where}: invalid value (rule: {spec[1].pattern if spec[1] else "text"}, max {spec[2]:d} chars)')
         elif bad_chars(v):  # RULE:R3-bad-chars
             errs.append(f"{where}: control, bidi/format or separator characters are not allowed")
     elif kind == "bool":
@@ -327,7 +325,7 @@ def _check(v, spec, where, errs):
             errs.append(f"{where}: must be true or false")
     elif kind == "int":
         if not isinstance(v, int) or isinstance(v, bool) or not spec[1] <= v <= spec[2]:
-            errs.append("%s: must be an integer in [%d, %d]" % (where, spec[1], spec[2]))
+            errs.append(f"{where}: must be an integer in [{spec[1]:d}, {spec[2]:d}]")
     elif kind == "path":
         if not relpath_ok(v):
             errs.append(f"{where}: path must be relative and contained (no '..', no absolute, no '~')")
@@ -340,7 +338,7 @@ def _check(v, spec, where, errs):
     elif kind == "constraint":
         try:
             if not isinstance(v, str):
-                raise ValueError("not a string")
+                raise ValueError("not a string")  # noqa: TRY004 — the sibling `except ValueError` below catches this deliberate rejection; TypeError would escape it
             version_satisfies("0.0.0", v)
         except ValueError:
             errs.append(f"{where}: invalid version constraint (use >=X,<Y)")
@@ -363,7 +361,7 @@ def _walk_strings(v, where, out):
             _walk_strings(v[k], f"{where}.{k}" if where else k, out)
     elif isinstance(v, list):
         for i, x in enumerate(v):
-            _walk_strings(x, "%s[%d]" % (where, i), out)
+            _walk_strings(x, f"{where}[{i:d}]", out)
     elif isinstance(v, str):
         out.append((where, v))
 
@@ -390,7 +388,7 @@ def validate_manifest(m):
     for i, c in enumerate(cmds):
         if isinstance(c, dict) and c.get("file") is not None and isinstance(c.get("name"), str) \
                 and c.get("file") != "commands/{}/SKILL.md".format(c["name"]):
-            errs.append("provides.commands[%d].file: must be commands/<name>/SKILL.md" % i)
+            errs.append(f"provides.commands[{i:d}].file: must be commands/<name>/SKILL.md")
     return errs
 
 
@@ -403,12 +401,12 @@ def check_tree(root, skip_git=False):
 
     def walk(d, rel, depth):
         if depth > MAX_TREE_DEPTH:
-            errs.append("%s: directory nesting deeper than %d" % (rel or ".", MAX_TREE_DEPTH))
+            errs.append(f'{rel or "."}: directory nesting deeper than {MAX_TREE_DEPTH:d}')
             return
         state["dirs"] += 1
         if state["dirs"] > MAX_DIRS:  # RULE:R14-dir-count
             if state["dirs"] == MAX_DIRS + 1:
-                errs.append("tree has more than %d directories" % MAX_DIRS)
+                errs.append(f"tree has more than {MAX_DIRS:d} directories")
             return
         try:
             ents = sorted(os.scandir(d), key=lambda e: e.name)
@@ -437,18 +435,18 @@ def check_tree(root, skip_git=False):
                 if st.st_mode & (stat.S_ISUID | stat.S_ISGID | stat.S_ISVTX):  # RULE:R2-setuid
                     errs.append(f"{r}: setuid/setgid/sticky bits are not allowed")
                 if st.st_nlink > 1:  # RULE:R14-hardlink
-                    errs.append("%s: hard-linked files are not allowed (link count %d)" % (r, st.st_nlink))
+                    errs.append(f"{r}: hard-linked files are not allowed (link count {st.st_nlink:d})")
                 if st.st_size > MAX_FILE_BYTES:  # RULE:R2-file-size
-                    errs.append("%s: file larger than %d bytes" % (r, MAX_FILE_BYTES))
+                    errs.append(f"{r}: file larger than {MAX_FILE_BYTES:d} bytes")
                 state["files"] += 1
                 state["bytes"] += st.st_size
             else:  # RULE:R2-special
                 errs.append(f"{r}: special files (fifo/socket/device) are not allowed")
     walk(root, "", 0)
     if state["files"] > MAX_FILES:
-        errs.append("tree has more than %d files" % MAX_FILES)
+        errs.append(f"tree has more than {MAX_FILES:d} files")
     if state["bytes"] > MAX_TREE_BYTES:
-        errs.append("tree larger than %d bytes" % MAX_TREE_BYTES)
+        errs.append(f"tree larger than {MAX_TREE_BYTES:d} bytes")
     return errs
 
 
@@ -905,8 +903,8 @@ def mcp_command_problems(where, cmd, args, declared, env=None, tree=None, env_va
     if not isinstance(args, list) or any(not isinstance(a, str) for a in args):
         return [f"{where}: args must be a list of strings"]
     if not (TOOL_RE.match(cmd) or relpath_ok(cmd)) or cmd.startswith("-"):  # RULE:R22-command-form
-        return [f"{where}: command must be a bare program name or a relative path inside the extension "
-                "(no absolute path, no '..')"]
+        return [(f"{where}: command must be a bare program name or a relative path inside the extension "
+                 "(no absolute path, no '..')")]
     if declared:
         return []
     errs = []
@@ -917,7 +915,7 @@ def mcp_command_problems(where, cmd, args, declared, env=None, tree=None, env_va
             for i, a in enumerate(args):
                 why = _plain_arg_problem(a)
                 if why:  # RULE:R22-args
-                    errs.append("%s: args[%d] %s; list the server in capabilities.shell to declare it" % (where, i, why))
+                    errs.append(f"{where}: args[{i:d}] {why}; list the server in capabilities.shell to declare it")
     else:
         opts = next((o for rx, o in ALLOWED_INTERPRETERS if rx.match(cmd)), None)
         if opts is None:  # RULE:R22-allow-list
@@ -939,8 +937,7 @@ def mcp_command_problems(where, cmd, args, declared, env=None, tree=None, env_va
                     for j in range(i + 1, len(args)):
                         why = _plain_arg_problem(args[j])
                         if why:  # RULE:R22-args
-                            errs.append("%s: args[%d] %s; list the server in capabilities.shell to declare it"
-                                        % (where, j, why))
+                            errs.append(f"{where}: args[{j:d}] {why}; list the server in capabilities.shell to declare it")
     if env:
         errs += _env_problems(where, env, env_vars)
     return errs
@@ -981,7 +978,7 @@ def _json_launchers(v, path, out, depth=0):
             _json_launchers(v[k], f"{path}.{_safe_key(k)}" if path else _safe_key(k), out, depth + 1)
     elif isinstance(v, list):
         for i, x in enumerate(v):
-            _json_launchers(x, "%s[%d]" % (path, i), out, depth + 1)
+            _json_launchers(x, f"{path}[{i:d}]", out, depth + 1)
     return out
 
 
@@ -1002,7 +999,7 @@ def _secret_walk(v, path, out, depth=0):
             _secret_walk(x, sub, out, depth + 1)
     elif isinstance(v, list):
         for i, x in enumerate(v):
-            _secret_walk(x, "%s[%d]" % (path, i), out, depth + 1)
+            _secret_walk(x, f"{path}[{i:d}]", out, depth + 1)
     elif isinstance(v, str) and looks_secret(v):
         out.append("%s: secret-looking value (value withheld; reference env var NAMES only)" % (path or "<top>"))
 
@@ -1084,7 +1081,7 @@ def mcp_shape_problems(doc, s, m):
         except ValueError:
             errs.append(f"{where}: url is not valid")
             continue
-        netloc = (u.hostname or "").lower() + (":%d" % port if port else "")
+        netloc = (u.hostname or "").lower() + (f":{port:d}" if port else "")
         if (u.scheme != "https" or "@" in u.netloc or u.query or u.fragment or not u.hostname  # RULE:R22-shape-url
                 or not _URL_PATH_RE.match(u.path) or ".." in u.path.split("/") or len(url) > 300
                 or u.netloc.lower() != netloc):
@@ -1145,8 +1142,7 @@ def mcp_problems(tree, m):
         errs += mcp_shape_problems(doc, s, m)  # RULE:R22-shape
         launchers = _json_launchers(doc, "", [])
         if len(launchers) > MAX_LAUNCHERS or _argv_size(launchers) > MAX_ARGV_BYTES:  # RULE:R22-bounds
-            errs.append("%s: more than %d launch mappings or more than %d bytes of commands and arguments"
-                        % (s["file"], MAX_LAUNCHERS, MAX_ARGV_BYTES))
+            errs.append(f'{s["file"]}: more than {MAX_LAUNCHERS:d} launch mappings or more than {MAX_ARGV_BYTES:d} bytes of commands and arguments')
             continue
         for where, d in launchers:
             errs += mcp_launch_problems("{} {}".format(s["file"], where), d, declared, tree, s.get("env_vars"))
@@ -1261,8 +1257,7 @@ def _git(args, cwd=None, check=False):
     for c in _GIT_CONFIG:
         cmd += ["-c", c]
     cmd = cmd + args  # RULE:R15-git-config
-    r = subprocess.run(cmd, cwd=cwd, env=_git_env(), stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
-                       stderr=subprocess.PIPE, text=True, errors="replace")
+    r = subprocess.run(cmd, cwd=cwd, env=_git_env(), stdin=subprocess.DEVNULL, capture_output=True, text=True, errors="replace", check=False)
     if check and r.returncode != 0:
         raise EngineError(EXIT_FAIL, f"git {args[0]} failed: {redact(r.stderr.strip()[:300])}")
     return r
@@ -1504,7 +1499,7 @@ def _read_nofollow(path, limit, what):
         if not stat.S_ISREG(st.st_mode):
             raise EngineError(EXIT_VERIFY, f"{what} is not a regular file")
         if st.st_size > limit:
-            raise EngineError(EXIT_VERIFY, "%s is larger than %d bytes" % (what, limit))
+            raise EngineError(EXIT_VERIFY, f"{what} is larger than {limit:d} bytes")
         chunks, n = [], 0
         while True:
             b = os.read(fd, 65536)
@@ -1512,7 +1507,7 @@ def _read_nofollow(path, limit, what):
                 break
             n += len(b)
             if n > limit:
-                raise EngineError(EXIT_VERIFY, "%s is larger than %d bytes" % (what, limit))
+                raise EngineError(EXIT_VERIFY, f"{what} is larger than {limit:d} bytes")
             chunks.append(b)
     finally:
         os.close(fd)
@@ -1658,7 +1653,7 @@ class Engine:
     def write_atomic(self, path, data, stage=None, mode=0o644):
         if os.path.lexists(path) and not stat.S_ISREG(os.lstat(path).st_mode):
             raise EngineError(EXIT_REFUSED, f"{path} is not a regular file (symlink?); refusing to write through it")
-        tmp = "%s.tmp-%d-%s" % (path, os.getpid(), os.urandom(4).hex())
+        tmp = f"{path}.tmp-{os.getpid():d}-{os.urandom(4).hex()}"
         fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, mode)  # RULE:R18-nofollow
         with os.fdopen(fd, "w", encoding="utf-8") as f:
             f.write(data)
@@ -1675,7 +1670,7 @@ class Engine:
 
     def audit(self, op, ext_id, detail=""):
         import datetime
-        t = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+        t = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")  # noqa: UP017 — the wrapper accepts python >= 3.8; datetime.UTC needs 3.11
         fd = os.open(self.p("extensions.audit.log"), os.O_WRONLY | os.O_APPEND | os.O_CREAT | os.O_NOFOLLOW, 0o644)
         with os.fdopen(fd, "a", encoding="utf-8") as f:
             f.write(json.dumps({"t": t, "op": op, "id": ext_id, "detail": detail}, sort_keys=True) + "\n")
@@ -1815,8 +1810,9 @@ class Engine:
         tree must be left alone."""
         p = os.path.join(self._sd(), eid + ADDED_SUFFIX)
         if not os.path.lexists(p):
-            return ([f"no \"installed by this checkout\" fact for {eid}: this checkout never ran `add` for it (the lock "
-                     f"may be a copy of another project's, or {eid} was installed before facts were recorded)"], False)
+            return ([(f"no \"installed by this checkout\" fact for {eid}: this checkout never ran `add` for it (the lock "
+                      f"may be a copy of another project's, or {eid} was installed before facts were recorded)")],
+                    False)
         key = self._key(False)
         if key is None:
             return (["local state key {} is missing; the install fact cannot be checked".format(os.path.join(self._sd(), "key"))], False)
@@ -1837,8 +1833,8 @@ class Engine:
         """[] if the tracked lock ENTRY matches the local HMAC-protected state record, else precise problems."""
         p = os.path.join(self._sd(), eid + ".json")
         if not os.path.lexists(p):
-            return [f"no local state record for {eid} (lock entry not created by this engine in this checkout, "
-                    "or the record was deleted); run enable (bundled) or remove + add (installed) to re-consent"]
+            return [(f"no local state record for {eid} (lock entry not created by this engine in this checkout, "
+                     "or the record was deleted); run enable (bundled) or remove + add (installed) to re-consent")]
         key = self._key(False)
         if key is None:
             return ["local state key {} is missing; state records cannot be checked".format(os.path.join(self._sd(), "key"))]
@@ -1945,9 +1941,7 @@ class Engine:
         for n, w in enumerate(entries):
             why = self._wiring_problem(w)
             if why:
-                raise EngineError(EXIT_VERIFY, "wiring file entry %d is invalid (%s); refusing to act on any shim. "
-                                               "Inspect %s and delete the entry or the file (no shim was touched)"
-                                  % (n, why, path))
+                raise EngineError(EXIT_VERIFY, f"wiring file entry {n:d} is invalid ({why}); refusing to act on any shim. Inspect {path} and delete the entry or the file (no shim was touched)")
         self._wsigned, self._wsig_problem = self._wiring_signed()
         return entries
 
@@ -1999,11 +1993,10 @@ class Engine:
     def _require_bound(self, entries):
         for n, w in enumerate(entries):
             if self._unbound(w):  # RULE:R20-refuse
-                raise EngineError(EXIT_VERIFY, "wiring file entry %d (%s) is not bound: it is not in this checkout's "
-                                               "signed wiring record and %s carries no managed-by marker, so it may "
+                raise EngineError(EXIT_VERIFY, f"wiring file entry {n:d} ({disp(w['path'])}) is not bound: it is not in this checkout's "
+                                               f"signed wiring record and {disp(w['path'])} carries no managed-by marker, so it may "
                                                "name a file this engine did not create. Refusing to touch any shim; "
-                                               "delete that entry from %s (the file itself was not touched)"
-                                  % (n, disp(w["path"]), disp(w["path"]), self.p("extensions.wiring.yml")))
+                                               f"delete that entry from {self.p('extensions.wiring.yml')} (the file itself was not touched)")
 
     def write_wiring(self, entries, trusted=()):
         """Write the tracked wiring file and the local signed record. Only entries already signed, or
@@ -2069,8 +2062,8 @@ class Engine:
         env = dict(os.environ)
         env["SAFE_RM_ALLOWED_ROOTS"] = os.path.realpath(allowed)
         r = subprocess.run(["bash", "-c", '. "$1" && safe_rm_rf "$2"', "safe_rm", self.safe_rm, path],
-                           env=env, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
-                           text=True)
+                           env=env, stdin=subprocess.DEVNULL, capture_output=True,
+                           text=True, check=False)
         if r.returncode != 0 or os.path.lexists(path):
             raise EngineError(EXIT_FAIL, f"safe_rm_rf refused or failed for {path}: {r.stderr.strip()[:300]}")
 
@@ -2228,7 +2221,7 @@ class Engine:
             d = os.path.dirname(p)
             if not os.path.isdir(d) or os.path.islink(d) or not _inside(os.path.realpath(d), proj):
                 continue
-            pat = re.compile(re.escape(os.path.basename(p)) + r"\.tmp-%d-[0-9a-f]{8}\Z" % pid)
+            pat = re.compile(re.escape(os.path.basename(p)) + rf"\.tmp-{pid:d}-[0-9a-f]{{8}}\Z")
             for n in sorted(os.listdir(d)):
                 if not pat.match(n):
                     continue
@@ -2249,7 +2242,7 @@ class Engine:
             sd = os.path.dirname(self._snap(w["id"], w["command"], dig))
             if not os.path.isdir(sd) or os.path.islink(sd):
                 continue
-            spat = re.compile(re.escape(dig) + r"\.tmp-%d-[0-9a-f]{8}\Z" % pid)
+            spat = re.compile(re.escape(dig) + rf"\.tmp-{pid:d}-[0-9a-f]{{8}}\Z")
             for n in sorted(os.listdir(sd)):
                 full = os.path.join(sd, n)
                 st = os.lstat(full)
@@ -2471,8 +2464,8 @@ class Engine:
                  ("mcp-command:", "the exact program and arguments an MCP client starts"),
                  ("env-code:", "this variable can make the program load or run other code"),
                  ("mcp-dir:", "the working directory or environment file an MCP client uses"),
-                 ("tree-sha256:", "everything a hook, MCP server or program of this extension can load is part of "
-                                  "the consent; any change to the tree needs a new consent"),
+                 ("tree-sha256:", ("everything a hook, MCP server or program of this extension can load is part of "
+                                   "the consent; any change to the tree needs a new consent")),
                  ("sha256:", "the content of this file is part of the consent; any change needs a new consent"))
 
     def consent(self, ext_id, caps, action, tier="community", waiver=None):
@@ -2489,7 +2482,7 @@ class Engine:
         if os.environ.get("CONSTITUTION_EXT_NO_TTY") == "1":
             raise EngineError(EXIT_REFUSED, "consent required: pass --yes or run interactively")
         try:  # unbuffered binary I/O: a text-mode "r+" open of a terminal fails ("not seekable")
-            tty = open(os.open("/dev/tty", os.O_RDWR | os.O_NOCTTY), "r+b", buffering=0)
+            tty = open(os.open("/dev/tty", os.O_RDWR | os.O_NOCTTY), "r+b", buffering=0)  # noqa: SIM115 — closed by the `with tty:` below; the try/except must wrap the open() so an absent tty is a reasoned refusal
         except OSError:
             raise EngineError(EXIT_REFUSED, "consent required: pass --yes or run interactively")
         with tty:
@@ -2590,8 +2583,7 @@ class Engine:
             print(f"no extensions (bundled: {self.ext_dir}, installed: {self.inst_dir})")
         else:
             for r in rows:
-                print("%-32s %-12s %-10s %-8s %s" % (r["id"], r.get("version") or "-", r["origin"] or "-",
-                                                   "enabled" if r["enabled"] else "disabled", r["status"]))
+                print(f'{r["id"]:<32} {r.get("version") or "-":<12} {r["origin"] or "-":<10} {"enabled" if r["enabled"] else "disabled":<8} {r["status"]}')
         return EXIT_OK
 
     def _components(self, m, enabled):
@@ -2628,10 +2620,10 @@ class Engine:
             for k in ("id", "version", "origin", "enabled", "path", "trust_tier", "commands", "components",
                       "capabilities", "compatibility"):
                 if k in res:
-                    print("%-14s %s" % (k + ":", res[k]))
+                    print(f'{k + ":":<14} {res[k]}')
             if e:
-                print("%-14s %s" % ("sha256:", e.get("sha256")))
-                print("%-14s %s" % ("source:", e.get("source")))
+                print(f'{"sha256:":<14} {e.get("sha256")}')
+                print(f'{"source:":<14} {e.get("source")}')
         return EXIT_OK
 
     def _resolve_catalog_source(self, src):
@@ -2642,7 +2634,7 @@ class Engine:
             raise EngineError(EXIT_REFUSED, "catalog {} is discovery-only (install_allowed: false)".format((cat.get("catalog") or {}).get("id")))
         ent = cat["extensions"][src]
         rels = ent.get("releases") or {}
-        ver = ent.get("latest") or (sorted(rels, key=_vtuple)[-1] if rels else None)
+        ver = ent.get("latest") or (max(rels, key=_vtuple) if rels else None)
         if not ver or ver not in rels:
             raise EngineError(EXIT_REFUSED, f"catalog has no installable release for {src}")
         r = rels[ver]
@@ -2699,7 +2691,7 @@ class Engine:
         if self._work is None:
             os.makedirs(self.inst_dir, exist_ok=True)
             self.ensure_exclude()
-            self._work = os.path.join(self.inst_dir, ".staging-%d-%s" % (os.getpid(), os.urandom(4).hex()))
+            self._work = os.path.join(self.inst_dir, f".staging-{os.getpid():d}-{os.urandom(4).hex()}")
             os.mkdir(self._work, 0o700)
         return self._work
 
@@ -2743,9 +2735,9 @@ class Engine:
         if kind == "git" and msrc.get("sha") and msrc["sha"] != resolved_sha:
             raise EngineError(EXIT_VERIFY, "manifest source.sha does not match the fetched commit")
         hashes = file_hashes(srcdir)
-        if os.path.isfile(os.path.join(srcdir, CHECKSUMS)):
-            if parse_checksums(_read_nofollow(os.path.join(srcdir, CHECKSUMS), MAX_FILE_BYTES, CHECKSUMS)) != hashes:  # RULE:R7-source-checksums
-                raise EngineError(EXIT_VERIFY, f"{CHECKSUMS} in the source does not match its files")
+        if os.path.isfile(os.path.join(srcdir, CHECKSUMS)) and parse_checksums(
+                _read_nofollow(os.path.join(srcdir, CHECKSUMS), MAX_FILE_BYTES, CHECKSUMS)) != hashes:  # RULE:R7-source-checksums
+            raise EngineError(EXIT_VERIFY, f"{CHECKSUMS} in the source does not match its files")
         digest = hashlib.sha256(checksums_text(hashes).encode()).hexdigest()
         if sha256 and sha256 != digest:  # RULE:R4-sha256
             raise EngineError(EXIT_VERIFY, f"content sha256 mismatch: expected {sha256}, got {digest}")
@@ -2755,7 +2747,7 @@ class Engine:
         if why:
             raise EngineError(EXIT_REFUSED, f"{eid} {ver} is revoked by the catalog: {disp(why)}")
         lock = self.read_lock()
-        btree, borigin = self.tree_of(eid)
+        _btree, borigin = self.tree_of(eid)
         if borigin == "bundled":
             raise EngineError(EXIT_REFUSED, f"{eid} is a bundled extension; use enable/disable")
         if borigin == "installed" or os.path.lexists(os.path.join(self.inst_dir, eid)):
@@ -2863,7 +2855,7 @@ class Engine:
         self._refuse_bad_journal()
         self._unwire(eid, WIRE_AGENTS, None)
         final = os.path.join(self.inst_dir, eid)
-        trash = os.path.join(self.inst_dir, ".trash-%d-%s" % (os.getpid(), os.urandom(4).hex()))
+        trash = os.path.join(self.inst_dir, f".trash-{os.getpid():d}-{os.urandom(4).hex()}")
         # RULE:F1-tree-pinned: the tree is moved only when it is the very content this project's lock pinned. A
         # different tree under the same id was put there by another project (or tampered with); the lock entry is
         # still dropped, the tree is left in place and reported.
@@ -2911,7 +2903,7 @@ class Engine:
                                           f"(a ticket or decision id) that THIS checkout installed {eid}")
         self.acquire(True)
         self._refuse_bad_journal()
-        tree, origin = self.tree_of(eid)
+        _tree, origin = self.tree_of(eid)
         if origin == "bundled":
             raise EngineError(EXIT_REFUSED, f"{eid} is bundled with the constitution; nothing to adopt")
         lock = self.read_lock()
@@ -2958,7 +2950,7 @@ class Engine:
         if os.environ.get("CONSTITUTION_EXT_NO_TTY") == "1":  # RULE:Q1-adopt-confirm
             raise EngineError(EXIT_REFUSED, ADOPT_NEEDS_TTY % (eid, "terminal prompts are disabled here"))
         try:
-            tty = open(os.open("/dev/tty", os.O_RDWR | os.O_NOCTTY), "r+b", buffering=0)
+            tty = open(os.open("/dev/tty", os.O_RDWR | os.O_NOCTTY), "r+b", buffering=0)  # noqa: SIM115 — closed by the `with tty:` below; the try/except must wrap the open() so an absent tty is a reasoned refusal
         except OSError:
             raise EngineError(EXIT_REFUSED, ADOPT_NEEDS_TTY % (eid, "this process has no controlling terminal"))
         with tty:
@@ -3034,7 +3026,7 @@ class Engine:
         self.need_project()
         self.acquire(True)
         lock = self.read_lock()
-        tree, origin = self.tree_of(eid)
+        tree, _origin = self.tree_of(eid)
         if tree is None and eid not in lock:
             raise EngineError(EXIT_FAIL, f"{eid}: no such extension")
         e = lock.get(eid)
@@ -3076,7 +3068,7 @@ class Engine:
                     pins = "--sha {} --sha256 {}".format(disp(src.get("sha")), disp(e.get("sha256")))
                 else:
                     pins = "--sha256 {}".format(disp(e.get("sha256")))
-                shims = (" %d wired shim(s) point at the missing tree (unwire or disable removes them)." % nw) if nw else ""
+                shims = (f" {nw:d} wired shim(s) point at the missing tree (unwire or disable removes them).") if nw else ""
                 return ["tree missing: {} is not present in this checkout (extensions/_installed/ is git-ignored, so "
                         "a clone or a fresh checkout never has it). Reinstall it with the lock's pins: add {} {}, "
                         "or drop it with remove {}.{}".format(os.path.join(self.inst_dir, eid), redact(src.get("location") or "<source>"), pins, eid, shims)]
@@ -3147,8 +3139,8 @@ class Engine:
             if w.get("sha256") is None:  # RULE:I2-legacy-link
                 if not os.path.islink(p) or os.readlink(p) != w.get("target"):
                     return [f"wired link {p} changed or missing"]
-                return [f"wired link {p} points into the live extension tree (old format: a content change "
-                        "reaches the agent without a new consent); run wire again"]
+                return [(f"wired link {p} points into the live extension tree (old format: a content change "
+                         "reaches the agent without a new consent); run wire again")]
             want = command_digest_of(hashes, f"commands/{cmd}/")
             if w["sha256"] != want:  # RULE:I2-wiring-digest-derived
                 probs.append("wiring entry for {} records snapshot digest {} but the locked tree's command has {} "
@@ -3215,11 +3207,10 @@ class Engine:
             if eid and w["id"] != eid:
                 continue
             if w["id"] not in lock:
-                wp.append("wiring entry %d (%s) belongs to %s, which is not in the lock" % (n, w["path"], w["id"]))
+                wp.append(f'wiring entry {n:d} ({w["path"]}) belongs to {w["id"]}, which is not in the lock')
             if self._unbound(w):
-                wp.append("wiring entry %d (%s) is not bound: not in this checkout's signed wiring record and the "
-                          "file carries no managed-by marker; delete the entry (wire/unwire refuse until then)"
-                          % (n, w["path"]))
+                wp.append(f"wiring entry {n:d} ({w['path']}) is not bound: not in this checkout's signed wiring record and the "
+                          "file carries no managed-by marker; delete the entry (wire/unwire refuse until then)")
         if wp:
             results.append({"id": "(wiring)", "ok": False, "problems": wp})
         ok = all(r["ok"] for r in results)
@@ -3275,9 +3266,7 @@ class Engine:
         if not reconsent:
             self.say("lock written: {}".format(self.p("extensions.lock.yml")))
         else:  # RULE:M3-partial-lock-message
-            self.say("lock PARTIALLY written: %s (%d entr%s refreshed; NOT refreshed, consent needed: %s)"
-                     % (self.p("extensions.lock.yml"), len(changed), "y" if len(changed) == 1 else "ies",
-                        ", ".join(i for i, _c in reconsent)))
+            self.say(f'lock PARTIALLY written: {self.p("extensions.lock.yml")} ({len(changed):d} entr{"y" if len(changed) == 1 else "ies"} refreshed; NOT refreshed, consent needed: {", ".join(i for i, _c in reconsent)})')
             for eid, cerr in reconsent:
                 self.err("{}: not refreshed: {}; review it and grant it again with: enable {}".format(eid, "; ".join(cerr) if cerr else "its capabilities or the content they bind changed "
                             "since consent", eid))
@@ -3298,8 +3287,7 @@ class Engine:
             return EXIT_FAIL
         n_ext, n_rev = len(cat.get("extensions") or {}), len(cat.get("revoked") or [])
         if self.dry or not self.project:
-            self.say("catalog %s valid: %d extensions, %d revoked (not imported%s)"
-                     % (cat["catalog"]["id"], n_ext, n_rev, ": dry-run" if self.dry else ": no project"))
+            self.say(f'catalog {cat["catalog"]["id"]} valid: {n_ext:d} extensions, {n_rev:d} revoked (not imported{": dry-run" if self.dry else ": no project"})')
             return EXIT_OK
         self.acquire(True)
         try:
@@ -3315,16 +3303,15 @@ class Engine:
             cat = dict(cat)
             cat["revoked"] = list(cat.get("revoked") or []) + prev
             n_rev = len(cat["revoked"])
-            self.err("kept %d previous revocation(s) (pass --replace to drop them)" % len(prev))
+            self.err(f"kept {len(prev):d} previous revocation(s) (pass --replace to drop them)")
         elif prev:
-            self.err("WARNING: --replace dropped %d previous revocation(s)" % len(prev))
+            self.err(f"WARNING: --replace dropped {len(prev):d} previous revocation(s)")
         self.write_atomic(self.p("extensions.catalog.json"), json.dumps(cat, sort_keys=True, indent=2) + "\n")
         self.audit("catalog", "-", cat["catalog"]["id"])
         if self.json:
             print(json.dumps({"ok": True, "catalog": cat["catalog"], "extensions": n_ext, "revoked": n_rev}, sort_keys=True))
         else:
-            print("imported catalog %s: %d extensions, %d revoked, install_allowed=%s"
-                  % (cat["catalog"]["id"], n_ext, n_rev, str(cat["catalog"]["install_allowed"]).lower()))
+            print(f'imported catalog {cat["catalog"]["id"]}: {n_ext:d} extensions, {n_rev:d} revoked, install_allowed={str(cat["catalog"]["install_allowed"]).lower()}')
         return EXIT_OK
 
     # ── wiring ──
@@ -3433,7 +3420,7 @@ class Engine:
             if not _inside(os.path.realpath(self._deep_existing(top)), os.path.realpath(self.state)):
                 raise EngineError(EXIT_REFUSED, f"{top} resolves outside the state directory")
             os.makedirs(top, mode=0o755, exist_ok=True)
-            self._wstage = os.path.join(top, ".stage-%d-%s" % (os.getpid(), os.urandom(4).hex()))
+            self._wstage = os.path.join(top, f".stage-{os.getpid():d}-{os.urandom(4).hex()}")
             os.mkdir(self._wstage, 0o700)
         return self._wstage
 
@@ -3481,7 +3468,7 @@ class Engine:
             # I2: the locked tree is read ONCE, into a private staged copy; its digest is computed from the bytes
             # that were read and must equal the lock's; every check below, every shim text and every snapshot is
             # taken from that copy, so nothing that happens to the live tree afterwards reaches the agent
-            stage = os.path.join(self._stage_root(), "x%d" % self._wn)
+            stage = os.path.join(self._stage_root(), f"x{self._wn:d}")
             self._wn += 1
             hashes = _copy_tree(tree, stage, False)
             race_point("wire:after-copy")
@@ -3559,7 +3546,7 @@ class Engine:
             if w["kind"] == "symlink":
                 self._ensure_snapshot(w)
                 if not (os.path.islink(p) and os.readlink(p) == w["target"]):
-                    tmp = "%s.tmp-%d-%s" % (p, os.getpid(), os.urandom(4).hex())
+                    tmp = f"{p}.tmp-{os.getpid():d}-{os.urandom(4).hex()}"
                     os.symlink(w["target"], tmp)
                     kill_point("wire:tmp")
                     os.replace(tmp, p)
@@ -3577,7 +3564,7 @@ class Engine:
             self.audit("wire", eid or "*", ",".join(agents))
         self._gc_snapshots(list(by_path.values()))
         os.unlink(self.p("extensions.txn"))
-        self.say("wired %d shim(s) for %d extension(s) into %s" % (len(plan), len(ids), target))
+        self.say(f"wired {len(plan):d} shim(s) for {len(ids):d} extension(s) into {target}")
         return EXIT_OK
 
     def _unwire(self, eid, agents, target):
@@ -3614,12 +3601,12 @@ class Engine:
         self.acquire(True)
         if self.dry:
             n = sum(1 for w in self.read_wiring() if (eid is None or w["id"] == eid) and w["agent"] in agents)
-            self.say("dry-run: would remove %d shim(s)" % n)
+            self.say(f"dry-run: would remove {n:d} shim(s)")
             return EXIT_OK
         n = self._unwire(eid, agents, target)
         if n:
             self.audit("unwire", eid or "*", ",".join(agents))
-        self.say("removed %d shim(s)" % n)
+        self.say(f"removed {n:d} shim(s)")
         return EXIT_OK
 
     def cmd_doctor(self):
@@ -3647,7 +3634,7 @@ class Engine:
         lock = {}
         try:
             lock = self.read_lock()
-            add("lock", True, "%d entries" % len(lock))
+            add("lock", True, f"{len(lock):d} entries")
         except EngineError as ex:
             add("lock", False, ex.msg)
         if self.state:
@@ -3679,7 +3666,7 @@ class Engine:
         else:
             print("layout: {}  root: {}  project: {}".format(res["layout"], self.root, self.project))
             for c in checks:
-                print("%s %-22s %s" % ("ok  " if c["ok"] else "FAIL", c["name"], c["detail"]))
+                print(f'{"ok  " if c["ok"] else "FAIL"} {c["name"]:<22} {c["detail"]}')
         return EXIT_OK if ok else EXIT_FAIL
 
 
@@ -3821,10 +3808,10 @@ def _copy_tree(src, dst, skip_git):
             raise EngineError(EXIT_REFUSED, f"{rel}: embedded git metadata (.git) is not allowed")
         dns.sort()
         if rel != "." and rel.count(os.sep) + 1 > MAX_TREE_DEPTH:  # RULE:R2-copy-bounds
-            raise EngineError(EXIT_REFUSED, "%s: directories nested deeper than %d levels" % (rel, MAX_TREE_DEPTH))
+            raise EngineError(EXIT_REFUSED, f"{rel}: directories nested deeper than {MAX_TREE_DEPTH:d} levels")
         n_dirs += len(dns)
         if n_dirs > MAX_DIRS:
-            raise EngineError(EXIT_REFUSED, "more than %d directories" % MAX_DIRS)
+            raise EngineError(EXIT_REFUSED, f"more than {MAX_DIRS:d} directories")
         for d in dns:
             if stat.S_ISLNK(os.lstat(os.path.join(dp, d)).st_mode):  # RULE:R2-copy-symlink-dir
                 raise EngineError(EXIT_REFUSED, f"{os.path.join(rel, d)}: a symlink (symlinks are not allowed in an extension tree)")
@@ -3839,8 +3826,7 @@ def _copy_tree(src, dst, skip_git):
             n_files += 1
             n_bytes += st.st_size
             if n_files > MAX_FILES or n_bytes > MAX_TREE_BYTES or st.st_size > MAX_FILE_BYTES:
-                raise EngineError(EXIT_REFUSED, "%s: tree exceeds the limits (%d files, %d bytes, %d bytes per file)"
-                                  % (os.path.join(rel, n), MAX_FILES, MAX_TREE_BYTES, MAX_FILE_BYTES))
+                raise EngineError(EXIT_REFUSED, f"{os.path.join(rel, n)}: tree exceeds the limits ({MAX_FILES:d} files, {MAX_TREE_BYTES:d} bytes, {MAX_FILE_BYTES:d} bytes per file)")
             dp2 = os.path.join(dst, rel, n)
             race_point("copy-before-open")
             fd = _open_regular(sp, os.path.join(rel, n))
@@ -3862,9 +3848,7 @@ def _copy_tree(src, dst, skip_git):
                     # RULE:R2-copy-read-cap: the caps above use the size seen before the copy; a file that grows
                     # while it is read is stopped at the per-file and the tree cap, never read to EOF
                     if got > MAX_FILE_BYTES or n_bytes - st.st_size + got > MAX_TREE_BYTES:
-                        raise EngineError(EXIT_REFUSED, "%s: grew while it was copied; the tree exceeds the limits "
-                                          "(%d bytes, %d bytes per file)" % (os.path.join(rel, n), MAX_TREE_BYTES,
-                                                                              MAX_FILE_BYTES))
+                        raise EngineError(EXIT_REFUSED, f"{os.path.join(rel, n)}: grew while it was copied; the tree exceeds the limits ({MAX_TREE_BYTES:d} bytes, {MAX_FILE_BYTES:d} bytes per file)")
                     h.update(chunk)
                     fo.write(chunk)
             os.chmod(dp2, 0o755 if st.st_mode & 0o111 else 0o644)
@@ -3927,7 +3911,7 @@ def term_safe(s):
                    for c in str(s))
 
 
-class _TermSafeStream(object):
+class _TermSafeStream:
     def __init__(self, raw):
         self._raw = raw
 

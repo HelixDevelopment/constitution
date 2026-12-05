@@ -78,15 +78,17 @@ def main(argv):
             if mid != argv[2]:
                 continue
             path = os.path.join(argv[3], SAFE)
-            text = open(path, encoding="utf-8").read()
+            with open(path, encoding="utf-8") as _fh:
+                text = _fh.read()
             for anchor, repl in edits:
                 anchor = anchor.replace("\\n", "\n"); repl = repl.replace("\\n", "\n")
                 n = text.count(anchor)
                 if n != 1:
-                    sys.stderr.write("anchor occurs %dx in %s: %r\n" % (n, SAFE, anchor[:90]))
+                    sys.stderr.write(f"anchor occurs {n:d}x in {SAFE}: {anchor[:90]!r}\n")
                     return 1
                 text = text.replace(anchor, repl, 1)
-            open(path, "w", encoding="utf-8").write(text)
+            with open(path, "w", encoding="utf-8") as _fh:
+                _fh.write(text)
             return 0
         sys.stderr.write(f"unknown mutant {argv[2]}\n")
         return 2

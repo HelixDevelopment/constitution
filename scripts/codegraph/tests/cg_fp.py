@@ -38,7 +38,7 @@ def fp(proj):
         if os.path.isfile(p):
             with open(p, "rb") as fh:
                 h = hashlib.sha256(fh.read()).hexdigest()[:16]
-            print("file %s size=%d sha=%s" % (name, os.path.getsize(p), h))
+            print(f"file {name} size={os.path.getsize(p):d} sha={h}")
     con = _ro(db)
     try:
         h = hashlib.sha256()
@@ -52,7 +52,7 @@ def fp(proj):
             # WITHOUT ROWID tables have no rowid column: fetch everything and sort by repr (deterministic)
             for r in sorted(repr(row) for row in con.execute(f'select * from "{t}"')):
                 h.update(r.encode())
-        print("logical %s tables=%d" % (h.hexdigest()[:16], len(tables)))
+        print(f"logical {h.hexdigest()[:16]} tables={len(tables):d}")
         print("indexes " + ",".join(sorted(r[1] for r in masters if r[0] == "index")))
     finally:
         con.close()

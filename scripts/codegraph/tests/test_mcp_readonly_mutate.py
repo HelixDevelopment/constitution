@@ -73,7 +73,8 @@ def stock_shape(copy_dir):
         sys.path.insert(0, copy_dir)
         import fk_index_patch
         src = fk_index_patch.default_src()
-    text = open(os.path.join(src, "lib", "dist", "db", "index.js"), encoding="utf-8").read()
+    with open(os.path.join(src, "lib", "dist", "db", "index.js"), encoding="utf-8") as _fh:
+        text = _fh.read()
     return "B" if text.count("    static open(dbPath, options = {}) {") == 1 else "A"
 
 
@@ -87,8 +88,10 @@ if shape not in variants:
 edits, expect = variants[shape]
 for rel, old, new in edits:
     path = copy_dir + "/" + rel
-    text = open(path, encoding="utf-8").read()
+    with open(path, encoding="utf-8") as _fh:
+        text = _fh.read()
     if text.count(old) != 1:
-        sys.stderr.write("anchor occurs %dx in %s: %r\n" % (text.count(old), rel, old[:60])); sys.exit(2)
-    open(path, "w", encoding="utf-8").write(text.replace(old, new, 1))
+        sys.stderr.write(f"anchor occurs {text.count(old):d}x in {rel}: {old[:60]!r}\n"); sys.exit(2)
+    with open(path, "w", encoding="utf-8") as _fh:
+        _fh.write(text.replace(old, new, 1))
 print(expect)
