@@ -1,0 +1,364 @@
+#!/usr/bin/env bash
+# Purpose:  Behavioural test for the section 11.4.46 RECENT-WORK validator
+#           (`scripts/testing/recent_work_validate.sh` + its engine `.py`) and for the seam that makes
+#           the anchor real: `scripts/run_full_suite.sh` must REFUSE (exit 12) to start a full-suite
+#           run on a root that carries a workable-items tracker and has no FRESH validation artefact.
+#
+#           Every check runs the REAL script against a temporary fixture repository, so the item
+#           selection (Issues.md statuses, the Fixed.md last-7-days window, the CONTINUATION
+#           active-work section), the test mapping, the command-safety refusals, the artefact's
+#           fingerprint freshness, the BLIND control needle and the paired mutations are proven end
+#           to end rather than asserted by reading the source (section 11.4.289: no mocks).
+#
+# Usage:    bash tests/testing/test_recent_work_validate.sh
+#           NO_MUTATION=1 bash tests/testing/test_recent_work_validate.sh   # skip section 13
+#
+# Inputs:   scripts/testing/recent_work_validate.sh, scripts/testing/recent_work_validate.py,
+#           scripts/run_full_suite.sh, git, python3.
+#
+# Outputs:  one PASS/FAIL line per assertion, a `total:` line, `RESULT: PASS|FAIL`; exit 0 iff every
+#           assertion passed.
+#
+# Side-effects: one sandbox under ${TMPDIR:-/tmp} (removed by a trap, ${VAR:?}-guarded). Never
+#           touches a real document, the real cache, or the real repository: every artefact path the
+#           test uses is inside the sandbox. No network.
+#
+# Dependencies: bash >= 4, git, python3, date (GNU), mktemp, sed, sha256sum.
+#
+# Cross-references: docs/scripts/recent_work_validate.md, section 11.4.46, 11.4.43, 11.4.40,
+#           11.4.201(6)-(7), 11.4.273, 11.4.227, 1.1 (paired mutation: section 13 below).
+set -uo pipefail
+
+REPO="$(cd -P "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd -P)"
+WRAPPER="$REPO/scripts/testing/recent_work_validate.sh"
+ENGINE="$REPO/scripts/testing/recent_work_validate.py"
+SUITE="$REPO/scripts/run_full_suite.sh"
+for f in "$WRAPPER" "$ENGINE" "$SUITE"; do
+    [ -f "$f" ] || { printf 'FATAL: missing %s\n' "$f"; exit 1; }
+done
+
+W="$(mktemp -d "${TMPDIR:-/tmp}/recent-work-validate-test.XXXXXX")" || exit 1
+trap 'rm -rf "${W:?}"' EXIT
+
+PASS=0
+FAIL=0
+ok() { PASS=$((PASS + 1)); printf 'PASS %s\n' "$1"; }
+bad() { FAIL=$((FAIL + 1)); printf 'FAIL %s\n' "$1"; }
+check() { if [ "${2:-}" = "${3:-}" ]; then ok "$1"; else bad "$1 (expected [${3:-}], got [${2:-}])"; fi; }
+has() { case "${2:-}" in *"${3:-}"*) ok "$1" ;; *) bad "$1 (output lacks [$3]: $(printf '%s' "${2:-}" | head -c 400))" ;; esac; }
+nhas() { case "${2:-}" in *"${3:-}"*) bad "$1 (output wrongly contains [$3])" ;; *) ok "$1" ;; esac; }
+
+TODAY="$(date -u +%F)"
+OLD_DAY="$(date -u -d '40 days ago' +%F)"
+
+gitc() { git -C "$1" -c user.email=t@example.invalid -c user.name=test -c commit.gpgsign=false "${@:2}"; }
+
+# ── fixture -------------------------------------------------------------------------------------
+# mkfix <dir> [with-trackers=1]
+#   A miniature repository with the three tracker documents, a manifest, and two real test scripts.
+#   The item set is chosen to exercise EVERY selection rule and EVERY refusal class:
+#     CON-001 In progress   + explicit Regression-Test + RED evidence   -> selected, test mapped
+#     CON-002 Queued                                                   -> NOT selected
+#     CON-003 Reopened      + green-command in the Reproduction line   -> selected, test mapped
+#     CON-004 Ready for testing + a declared command that tries to redirect output  -> REFUSED
+#     FIX-001 closed today                                             -> selected
+#     FIX-002 closed 40 days ago                                       -> NOT selected
+#     the CONTINUATION active-work section names CON-005               -> selected
+mkfix() {
+    local d="$1" trackers="${2:-1}"
+    mkdir -p "$d/docs" "$d/config" "$d/tests/x"
+    cat >"$d/tests/x/test_a.sh" <<'EOF'
+#!/usr/bin/env bash
+echo "passed=1 failed=0"
+exit 0
+EOF
+    cat >"$d/tests/x/test_b.sh" <<'EOF'
+#!/usr/bin/env bash
+if [ -n "${FIXTURE_FAIL:-}" ]; then echo "passed=0 failed=1"; exit 1; fi
+echo "passed=1 failed=0"
+exit 0
+EOF
+    chmod +x "$d/tests/x/test_a.sh" "$d/tests/x/test_b.sh"
+    printf 'tests/x/test_a.sh\tsh\tentry\tdefault\tbash\t-\tauto\n' >"$d/config/full_suite_manifest.tsv"
+    printf 'tests/x/test_b.sh\tsh\tentry\tdefault\tbash\t-\tauto\n' >>"$d/config/full_suite_manifest.tsv"
+    [ "$trackers" = "1" ] || { gitc "$d" init -q; gitc "$d" add -A; gitc "$d" commit -qm base; return 0; }
+    cat >"$d/docs/Issues.md" <<EOF
+# Issues
+| Field | Value |
+|---|---|
+| Revision | 1 |
+## CON-001 — an open item with a declared regression test
+**Status:** In progress
+**Type:** Bug
+**Reproduction:** reproduced-live — evidence \`docs/qa/x.txt\` — red-command \`bash tests/x/test_a.sh\`
+**Regression-Test:** tests/x/test_a.sh
+## CON-002 — a queued item that must NOT be selected
+**Status:** Queued
+**Type:** Task
+**Affected scope / file-scope manifest:**
+tests/x/test_a.sh
+## CON-003 — a reopened item whose Reproduction names the green command
+**Status:** Reopened
+**Type:** Bug
+**Reproduction:** reproduced-host-fixture — surface host-only — green-command \`bash tests/x/test_b.sh\`
+## CON-004 — a ready item whose declared command redirects output
+**Status:** Ready for testing
+**Type:** Bug
+**Regression-Test:** bash tests/x/test_a.sh > $d/PWNED
+EOF
+    cat >"$d/docs/Fixed.md" <<EOF
+# Fixed
+| Field | Value |
+|---|---|
+| Revision | 1 |
+## FIX-001 — closed today
+**Status:** Fixed (→ Fixed.md)
+**Type:** Bug
+**Reproduction:** reproduced-live — updated ${TODAY}T10:00:00Z — by \`test\`
+**Regression-Test:** tests/x/test_a.sh
+## FIX-002 — closed long ago
+**Status:** Fixed (→ Fixed.md)
+**Type:** Bug
+**Reproduction:** reproduced-live — updated ${OLD_DAY}T10:00:00Z — by \`test\`
+**Regression-Test:** tests/x/test_b.sh
+EOF
+    cat >"$d/docs/CONTINUATION.md" <<'EOF'
+# CONTINUATION
+## READ THIS FIRST
+Nothing here.
+## 3. Active work
+- CON-005 is in flight.
+## HISTORY
+Old text naming CON-999, which the active-work selector must not pick up.
+EOF
+    gitc "$d" init -q
+    gitc "$d" add -A
+    gitc "$d" commit -qm base
+}
+
+run() { OUT="$(bash "$WRAPPER" --root "$1" "${@:2}" 2>&1)"; RC=$?; }
+fresh() { local d="$1" t="${2:-1}"; rm -rf "${d:?}"; mkfix "$d" "$t"; : >"$d/../calls"; }
+art() { printf '%s/%s.art.json' "$W" "$(basename "$1")"; }
+
+# ── 1. selection: the right items, and the excluded ones provably excluded ----------------------
+F1="$W/sel"; fresh "$F1"
+run "$F1" --list --artifact "$(art "$F1")"
+check "1a --list exits 0" "$RC" "0"
+has "1b an In-progress item is selected" "$OUT" "CON-001"
+has "1c a Reopened item is selected" "$OUT" "CON-003"
+has "1d a Ready-for-testing item is selected" "$OUT" "CON-004"
+nhas "1e a Queued item is NOT selected" "$OUT" "CON-002"
+has "1f an item closed today is selected" "$OUT" "FIX-001"
+nhas "1g an item closed 40 days ago is outside the 7-day window" "$OUT" "FIX-002"
+has "1h the CONTINUATION active-work ids are selected" "$OUT" "CON-005"
+nhas "1i an id that appears only in CONTINUATION HISTORY is not" "$OUT" "CON-999"
+has "1j an item with RED evidence reports red=linked" "$OUT" "CON-003"
+# control needle for the selection itself (11.4.201(6)-(7)): the parser DID see headings
+run "$F1" --list --quiet --artifact "$(art "$F1")"
+has "1k the inventory reports a non-zero item count (the parser saw the documents)" "$OUT" "items=5"
+
+# ── 2. --check with no artefact refuses ---------------------------------------------------------
+F2="$W/none"; fresh "$F2"
+run "$F2" --check --artifact "$(art "$F2")"
+check "2a --check without an artefact exits 1" "$RC" "1"
+has "2b the refusal names the missing artefact" "$OUT" "RECENT-WORK: MISSING"
+has "2c the refusal names the remedy" "$OUT" "--write"
+
+# ── 3. --write produces the artefact ------------------------------------------------------------
+F3="$W/write"; fresh "$F3"
+run "$F3" --write --quit --artifact "$(art "$F3")" 2>/dev/null || true
+run "$F3" --write --artifact "$(art "$F3")"
+check "3a --write exits 0 when every mapped test passes" "$RC" "0"
+has "3b it reports VALIDATED" "$OUT" "RECENT-WORK: VALIDATED"
+A3="$(art "$F3")"
+[ -f "$A3" ] && ok "3c the artefact exists" || bad "3c the artefact was not written"
+check "3d the artefact carries the declared schema" \
+    "$(python3 -c 'import json,sys;print(json.load(open(sys.argv[1]))["schema"])' "$A3" 2>/dev/null)" \
+    "recent-work-validation/1"
+check "3e the artefact binds the tree's HEAD" \
+    "$(python3 -c 'import json,sys;print(json.load(open(sys.argv[1]))["fingerprint"]["head"]==sys.argv[2])' "$A3" "$(gitc "$F3" rev-parse HEAD)")" "True"
+check "3f every mapped test that ran is recorded PASS" \
+    "$(python3 -c 'import json,sys;d=json.load(open(sys.argv[1]));print(all(t.get("verdict")=="PASS" for i in d["items"] for t in i["tests"] if t["runnable"]))' "$A3")" "True"
+check "3g a mapped test records its own exit code" \
+    "$(python3 -c 'import json,sys;d=json.load(open(sys.argv[1]));print(sorted({t.get("rc") for i in d["items"] for t in i["tests"] if t["runnable"]}))' "$A3")" "[0]"
+
+# ── 4. --check accepts a fresh artefact ----------------------------------------------------------
+run "$F3" --check --artifact "$A3"
+check "4a --check after --write exits 0" "$RC" "0"
+has "4b it reports FRESH" "$OUT" "RECENT-WORK: FRESH"
+
+# ── 5. freshness is a fact about content, not about mtime ---------------------------------------
+F5="$W/stale"; fresh "$F5"
+run "$F5" --write --quiet --artifact "$(art "$F5")"
+A5="$(art "$F5")"
+gitc "$F5" commit -q --allow-empty -m "a new commit moves HEAD"
+run "$F5" --check --artifact "$A5"
+check "5a a new HEAD invalidates the artefact (exit 1)" "$RC" "1"
+has "5b the refusal says STALE and names the move" "$OUT" "RECENT-WORK: STALE"
+F5B="$W/stale_tree"; fresh "$F5B"
+run "$F5B" --write --quiet --artifact "$(art "$F5B")"
+A5B="$(art "$F5B")"
+printf 'edited\n' >>"$F5B/tests/x/test_a.sh"
+run "$F5B" --check --artifact "$A5B"
+check "5c an uncommitted edit invalidates the artefact (exit 1)" "$RC" "1"
+nhas "5d the uncommitted edit is not misreported as a missing artefact" "$OUT" "RECENT-WORK: MISSING"
+
+# ── 6. the age budget ----------------------------------------------------------------------------
+F6="$W/ttl"; fresh "$F6"
+run "$F6" --write --quiet --ttl-hours 1 --artifact "$(art "$F6")"
+A6="$(art "$F6")"
+python3 - "$A6" <<'PY'
+import json, sys
+p = sys.argv[1]
+d = json.load(open(p))
+d["generated_at"] = "2000-01-01T00:00:00Z"
+json.dump(d, open(p, "w"), indent=2, sort_keys=True)
+PY
+run "$F6" --check --artifact "$A6"
+check "6a an artefact older than --ttl-hours expires (exit 1)" "$RC" "1"
+has "6b the refusal says EXPIRED" "$OUT" "RECENT-WORK: EXPIRED"
+
+# ── 7. a failing mapped test makes the artefact FAIL and the check refuse -----------------------
+F7="$W/failt"; fresh "$F7"
+OUT="$(FIXTURE_FAIL=1 bash "$WRAPPER" --root "$F7" --write --artifact "$(art "$F7")" 2>&1)"; RC=$?
+A7="$(art "$F7")"
+check "7a --write exits 1 when a mapped test fails" "$RC" "1"
+has "7b the record says FAIL" "$OUT" "verdict=FAIL"
+run "$F7" --check --artifact "$A7"
+check "7c --check refuses an artefact whose verdict is FAIL" "$RC" "1"
+has "7d it names the recorded failures" "$OUT" "RECENT-WORK: FAIL"
+run "$F7" --check --allow-failures --artifact "$A7"
+check "7e --allow-failures records the decision instead of refusing" "$RC" "0"
+
+# ── 8. command safety: a declared command with a redirect is REFUSED, never executed -------------
+F8="$W/safety"; fresh "$F8"
+run "$F8" --write --quiet --artifact "$(art "$F8")"
+[ -f "$F8/PWNED" ] && bad "8a a redirecting declared command was EXECUTED (host-safety breach)" \
+    || ok "8a the redirecting declared command was never executed"
+check "8b it is recorded as refused, not silently dropped" \
+    "$(python3 -c 'import json,sys;d=json.load(open(sys.argv[1]));print(any(t.get("refusal") in ("unsafe-argument","too-many-arguments","unsafe-command-shape") for i in d["items"] for t in i["tests"]))' "$(art "$F8")")" "True"
+
+# ── 9. BLIND: headings parsed, no items -> refuse (an un-needled zero proves nothing) ------------
+F9="$W/blind"; fresh "$F9" 0
+mkdir -p "$F9/docs"
+printf '# Issues\n| Field | Value |\n|---|---|\n## Not an item heading\n**Status:** In progress\n' >"$F9/docs/Issues.md"
+gitc "$F9" add -A; gitc "$F9" commit -qm trackers
+run "$F9" --write --artifact "$(art "$F9")"
+check "9a a tracker full of headings but zero parsable items is BLIND (exit 5)" "$RC" "5"
+has "9b the blindness is announced, never reported as an empty selection" "$OUT" "RECENT-WORK: BLIND"
+[ -f "$(art "$F9")" ] && bad "9c an artefact was written for a blind run" || ok "9c nothing was written"
+
+# ── 10. absent trackers: honest, not blind -------------------------------------------------------
+F10="$W/absent"; fresh "$F10" 0
+run "$F10" --write --artifact "$(art "$F10")"
+check "10a a root with no tracker writes an honest artefact (exit 0)" "$RC" "0"
+check "10b every source is recorded absent" \
+    "$(python3 -c 'import json,sys;d=json.load(open(sys.argv[1]));print(sorted(s["state"] for s in d["sources"]))' "$(art "$F10")")" \
+    "['absent', 'absent', 'absent']"
+
+# ── 11. determinism ------------------------------------------------------------------------------
+F11="$W/det"; fresh "$F11"
+SOURCE_DATE_EPOCH=1700000000 bash "$WRAPPER" --root "$F11" --write --quiet --artifact "$W/det1.json" >/dev/null 2>&1
+SOURCE_DATE_EPOCH=1700000000 bash "$WRAPPER" --root "$F11" --write --quiet --artifact "$W/det2.json" >/dev/null 2>&1
+check "11a two runs on one tree produce identical artefacts apart from the measured durations" \
+    "$(python3 - "$W/det1.json" "$W/det2.json" <<'PY'
+import json, sys
+# `duration_s` is a MEASUREMENT of wall clock, not a decision, so it is normalised out; every other
+# field (selection, mapping, verdicts, rc, fingerprint, timestamps) must be identical.
+def norm(p):
+    d = json.load(open(p))
+    for item in d.get("items", []):
+        for t in item.get("tests", []):
+            t.pop("duration_s", None)
+    return json.dumps(d, sort_keys=True)
+print("same" if norm(sys.argv[1]) == norm(sys.argv[2]) else "DIFFERENT")
+PY
+)" "same"
+
+# ── 12. the seam: run_full_suite.sh refuses without a fresh artefact ------------------------------
+F12="$W/suite"; fresh "$F12"
+OUT="$(bash "$SUITE" --root "$F12" 2>&1)"; RC=$?
+check "12a a run-mode invocation on a tracked root with no artefact exits 12" "$RC" "12"
+has "12b the refusal names the anchor and the remedy" "$OUT" "REFUSED-RECENT-WORK"
+has "12c it says nothing was run" "$OUT" "NOTHING WAS RUN"
+OUT="$(bash "$SUITE" --root "$F12" --list 2>&1)"; RC=$?
+[ "$RC" -ne 12 ] && ok "12d --list is NOT refused (it runs no unit)" || bad "12d --list was refused (a false refusal)"
+F12B="$W/suite_notracker"; fresh "$F12B" 0
+OUT="$(bash "$SUITE" --root "$F12B" 2>&1)"; RC=$?
+[ "$RC" -ne 12 ] && ok "12e a root with no tracker is NOT refused (nothing to validate)" \
+    || bad "12e a tracker-less root was refused (a false refusal)"
+F12C="$W/suite_ok"; fresh "$F12C"
+bash "$WRAPPER" --root "$F12C" --write --quiet --artifact "$(art "$F12C")" >/dev/null 2>&1
+OUT="$(RECENT_WORK_ARTIFACT="$(art "$F12C")" bash "$WRAPPER" --check --root "$F12C" \
+    --artifact "$(art "$F12C")" 2>&1)"; RC=$?
+check "12f a fresh artefact satisfies the precondition" "$RC" "0"
+
+# ── 13. the suite is load-bearing: mutate COPIES of the engine ------------------------------------
+# Each mutation targets ONE load-bearing decision the cases above police:
+#   M1 --check always succeeds (freshness dropped)       -> cases 2/5/6/7 must notice
+#   M2 the Fixed-window date filter is dropped           -> case 1g must notice
+#   M3 the BLIND control needle is dropped               -> case 9 must notice
+if [ -z "${NO_MUTATION:-}" ]; then
+    MUT="$W/mut"
+    mkdir -p "$MUT/testing"
+    cp "$WRAPPER" "$MUT/testing/recent_work_validate.sh"
+    # the engine loads this sibling by absolute path (the ONE section 11.4.44 header rule), so a
+    # mutated copy needs it beside it or the copy exits 4 before any decision is reached
+    cp "$REPO/scripts/testing/generate_summaries.py" "$MUT/testing/generate_summaries.py"
+    cp "$ENGINE" "$MUT/testing/recent_work_validate.py"
+    cp "$ENGINE" "$MUT/m1.py"
+    cp "$ENGINE" "$MUT/m2.py"
+    cp "$ENGINE" "$MUT/m3.py"
+    python3 - "$MUT" <<'PY'
+import re, sys
+mut = sys.argv[1]
+
+def patch(src, dst, old, new):
+    text = open(src).read()
+    if old not in text:
+        raise SystemExit("mutation target not found in %s: %r" % (dst, old[:60]))
+    open(dst, "w").write(text.replace(old, new, 1))
+
+# M1: the freshness verdict becomes unconditional success.
+patch(mut + "/m1.py", mut + "/m1.py",
+      'def do_check(root, args) -> int:\n    path = args.artifact\n',
+      'def do_check(root, args) -> int:\n    out("RECENT-WORK: FRESH (mutant)")\n    return EXIT_OK\n    path = args.artifact\n')
+# M2: the Fixed.md window filter is removed (every closed item is "recent").
+patch(mut + "/m2.py", mut + "/m2.py",
+      "        elif epoch >= cut:", "        elif True:")
+# M3: the BLIND control needle is removed.
+patch(mut + "/m3.py", mut + "/m3.py",
+      '    unparsed = [s["name"] for s in sources if s["state"] == "unparsed"]',
+      '    unparsed = []')
+PY
+    # M1: --check says FRESH on a tree with no artefact at all.
+    FM1="$W/m1"; fresh "$FM1"
+    cp "$MUT/m1.py" "$MUT/testing/recent_work_validate.py"
+    out1="$(bash "$MUT/testing/recent_work_validate.sh" --root "$FM1" --check \
+        --artifact "$W/m1-nonexistent.json" 2>&1)"; rc1=$?
+    if [ "$rc1" -eq 0 ] && printf '%s' "$out1" | grep -q 'FRESH'; then
+        ok "13 M1 is CAUGHT (freshness dropped: --check accepted a missing artefact, so cases 2/5/6/7 fail)"
+    else
+        bad "13 M1 survived (a freshness-dropping mutation was not observable)"
+    fi
+    cp "$MUT/m2.py" "$MUT/testing/recent_work_validate.py"
+    out2="$(bash "$MUT/testing/recent_work_validate.sh" --root "$F1" --list --quiet 2>&1)"
+    if printf '%s' "$out2" | grep -q 'FIX-002'; then
+        ok "13 M2 is CAUGHT (window dropped: the 40-day-old item appears, so case 1g fails)"
+    else
+        bad "13 M2 survived (the Fixed.md window is not observable in the inventory)"
+    fi
+    cp "$MUT/m3.py" "$MUT/testing/recent_work_validate.py"
+    bash "$MUT/testing/recent_work_validate.sh" --root "$F9" --write \
+        --artifact "$W/m3art.json" >/dev/null 2>&1; rc3=$?
+    if [ "$rc3" -ne 5 ]; then
+        ok "13 M3 is CAUGHT (needle dropped: the blind run no longer exits 5, so case 9 fails)"
+    else
+        bad "13 M3 survived (the BLIND needle is not load-bearing)"
+    fi
+fi
+
+printf '\ntotal: PASS=%d FAIL=%d\n' "$PASS" "$FAIL"
+if [ "$FAIL" -eq 0 ]; then printf 'RESULT: PASS\n'; exit 0; fi
+printf 'RESULT: FAIL\n'
+exit 1

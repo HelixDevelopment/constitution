@@ -10,16 +10,13 @@
 #   siblings MUST exist and be no OLDER than the `.md` (mtime parity). That is the
 #   FAIL condition.
 #
-#   For every Status.md instance the sibling Status_Summary.md (when it exists) is
-#   ALSO compared, but a stale summary is reported as a WARN, not a FAIL, and the
-#   honest reason is this repository's current state: there is NO §11.4.56 summary
-#   generator in tree (`scripts/testing/generate_status_summary.sh` does not
-#   exist; `scripts/codegraph_sync.sh` APPENDS to docs/codegraph/Status.md and
-#   never regenerates its summary). A check whose remedy does not exist cannot be
-#   a FAIL without being the §11.4.201(1) false-positive refusal this gate must
-#   not be; it is surfaced on every run with its reason, and turning it into a
-#   FAIL is owed work that lands WITH the generator (tracked in
-#   docs/notes/export-toolchain.md).
+#   For every Status.md instance with a sibling Status_Summary.md, that summary MUST be no older
+#   than its Status.md, and a stale one is a FAIL. Until 2026-12-05 this leg was a WARN, honestly
+#   labelled: there was NO section 11.4.56 generator in tree, so a FAIL would have refused a defect
+#   whose remedy did not exist -- the section 11.4.201(1) false-positive refusal this gate must not
+#   be. `scripts/testing/generate_status_summary.sh` now exists (the F1 row of
+#   docs/qa/mandated_artefact_audit_2026-12-05/AUDIT.md), so the remedy exists, so a stale summary is
+#   a FAIL and the message names the command that fixes it.
 #
 # It catches what the per-class gates (CM-ISSUES-SUMMARY-SYNC,
 # CM-DOCS-EXPORT-SYNC, CM-FIXED-SUMMARY-SYNC, CM-CONTINUATION-DOC-INSYNC,
@@ -72,10 +69,10 @@
 #   docs/notes/export-toolchain.md (measured toolchain).
 #
 # ── Exit codes ───────────────────────────────────────────────────────────────
-#   0 PASS         every class instance has fresh .html + .pdf siblings.
-#   1 FAIL         at least one class instance is missing a .html/.pdf sibling,
-#                  or has one older than its .md.
-#                  (A stale Status_Summary is a WARN, see above, not a FAIL.)
+#   0 PASS         every class instance has fresh .html + .pdf siblings, and every
+#                  Status_Summary.md is no older than its Status.md.
+#   1 FAIL         at least one class instance is missing a .html/.pdf sibling, has one older than
+#                  its .md, or has a Status_Summary.md older than its Status.md.
 #   2 SKIPPED      the formats-export switch is OFF or unresolvable: UNVERIFIED,
 #                  deliberately not 0 (see "THE SWITCH" above).
 #  64 usage error.
@@ -139,17 +136,11 @@ fi
 
 # ── parity walk ─────────────────────────────────────────────────────────────
 violations=0
-warnings=0
 checked=0
 
 report() { # <reason> <md-rel> <detail>
     printf '❌ %s: %s — %s: %s\n' "$GATE" "$1" "$2" "$3"
     violations=$((violations + 1))
-}
-
-warn() { # <md-rel> <detail> -- surfaced, counted, but not a FAIL (no remedy in tree)
-    printf '⚠ %s: WARN — %s: %s\n' "$GATE" "$1" "$2"
-    warnings=$((warnings + 1))
 }
 
 rel() { printf '%s' "${1#"$root"/}"; }
@@ -174,15 +165,16 @@ if [ -d "${root}/docs" ]; then
         summary="${status%Status.md}Status_Summary.md"
         [ -f "$summary" ] || continue
         checked=$((checked + 1))
-        [ ! "$summary" -ot "$status" ] \
-            || warn "$(rel "$status")" "Status_Summary.md is older than Status.md (no in-tree §11.4.56 generator to regenerate it — not a FAIL, see the header)"
+            [ ! "$summary" -ot "$status" ] \
+                || report SUMMARY-STALE "$(rel "$status")" \
+                    "Status_Summary.md is older than Status.md — regenerate it: scripts/testing/generate_status_summary.sh $(rel "$status")"
     done < <(find "${root}/docs" -type f -name 'Status.md' -print 2>/dev/null | LC_ALL=C sort)
 fi
 
 echo "$GATE: $(doc_fleet_summary "$root") · switch ON (source: $switch_source)"
 
 if [ "$violations" -gt 0 ]; then
-    echo "❌ $GATE: FAIL — $violations composite-sync violation(s) across $checked check(s) (plus $warnings WARN(s)). §$ANCHOR requires each class instance's .html and .pdf to be no older than its .md (regenerate: scripts/testing/export_docs_formats.sh)."
+    echo "❌ $GATE: FAIL — $violations composite-sync violation(s) across $checked check(s). §$ANCHOR requires each class instance's .html and .pdf to be no older than its .md (regenerate: scripts/testing/export_docs_formats.sh) and each Status_Summary.md to be no older than its Status.md (regenerate: scripts/testing/generate_status_summary.sh)."
     exit 1
 fi
 
@@ -191,5 +183,5 @@ if [ "$checked" -eq 0 ]; then
     exit 2
 fi
 
-echo "✅ $GATE: PASS — $checked check(s), every §$ANCHOR class instance has .html + .pdf siblings no older than its .md (root=$root)${warnings:+; $warnings WARN(s) reported above (not FAILs)}."
+echo "✅ $GATE: PASS — $checked check(s), every §$ANCHOR class instance has .html + .pdf siblings no older than its .md and every Status_Summary.md is no older than its Status.md (root=$root)."
 exit 0

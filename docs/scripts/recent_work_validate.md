@@ -1,0 +1,155 @@
+# testing / recent_work_validate.sh
+**Revision:** 1
+**Last modified:** 2026-12-05T09:05:00Z
+
+## Overview
+
+`scripts/testing/recent_work_validate.sh` (engine: `scripts/testing/recent_work_validate.py`) is the
+**section 11.4.46** entry point. The anchor says one thing plainly: before a post-flash or full-suite
+run, the RECENT work is re-validated first, and the full suite **refuses to start** without the
+artefact that proves it.
+
+Before this landed, the mandated path did not exist. `docs/qa/mandated_artefact_audit_2026-12-05/
+AUDIT.md` (section F1, row `§11.4.46`) recorded it as a **silent gap**: the anchor named the script,
+no file existed, and no `scripts/gates/gate_ledger_deferrals.tsv` row registered the debt. Section
+11.4.227 forbids exactly that state — a rule the corpus reports in force while nothing enforces or
+records it.
+
+| Stage | Owner | Note |
+|---|---|---|
+| decide what "recent" means | engine | the anchor's own three sources, never a taste-based window |
+| map an item to a test | engine | declared evidence command first, then the item's file-scope manifest against `config/full_suite_manifest.tsv` |
+| run the test | engine | argv list, never a shell; only a repository file run by `bash`/`sh`/`python3` |
+| bind the result to a tree | engine | HEAD sha + a hash of `git status --porcelain` |
+| refuse the full suite | `scripts/run_full_suite.sh` | exit 12 `REFUSED-RECENT-WORK`, before any unit runs |
+
+## What counts as "recent"
+
+The definition is the anchor's, not the tool's:
+
+1. **`docs/Issues.md`** — items whose `**Status:**` is `In progress`, `Ready for testing` or
+   `Reopened`, read with the section 11.4.15 "within 8 non-blank lines of the heading" window.
+   `Queued`, `In testing`, `Operator-blocked` and the terminal values are outside the anchor's list;
+   the artefact records the full status census so the exclusion is auditable.
+2. **`docs/Fixed.md`** — items closed inside `--window-days` (default **7**, the anchor's "last 7
+   days"). A closure date is taken from an explicit field (`**Fixed-On:**`, `**Closed:**`),
+   else the newest inline ISO token in the item (`**Reproduction:** … updated 2026-11-05T18:46:04Z`),
+   else one `git blame --line-porcelain` pass over the document. An item with **no** date is
+   INCLUDED and labelled `date-unknown` — the safe direction: validating one extra fix is cheap, and
+   skipping a just-landed one is the failure this rule exists to prevent.
+3. **`docs/CONTINUATION.md`** — the ACTIVE-WORK section (a heading `## 3. …` / `## 3 …`, or the
+   names this repository uses: CURRENT STATE / CURRENT WORK / ACTIVE WORK / ACTIVE ITEMS / IN FLIGHT)
+   and every `ATM-NNN`-shaped id it names. Ids that appear only in the document's HISTORY sections
+   are deliberately not picked up.
+
+## Prerequisites
+
+- `bash` >= 4 and `python3` >= 3.9 (the engine imports its sibling `generate_summaries.py` by
+  absolute path for the ONE section 11.4.44 header rule, so `python3 -I` works).
+- `git` — for HEAD, the working-tree status hash, and the `Fixed.md` closure dates.
+- `config/full_suite_manifest.tsv` (optional). Without it, only commands an item *declares* can be
+  mapped; the artefact then records `no-test-mapped` rather than inventing a target.
+
+## Usage
+
+```bash
+# the gate a full-suite run performs (read-only; exit 0 iff a FRESH artefact covers this tree)
+scripts/testing/recent_work_validate.sh --check
+
+# produce the artefact: select the recent items, run their mapped tests, write it
+scripts/testing/recent_work_validate.sh --write
+
+# what would be validated, without running anything
+scripts/testing/recent_work_validate.sh --list
+
+# bound a first campaign on a large backlog
+scripts/testing/recent_work_validate.sh --write --max-items 10 --max-tests 2 --timeout 120
+
+# a root other than this checkout, and an explicit artefact path
+scripts/testing/recent_work_validate.sh --write --root /path/to/project --artifact /tmp/rw.json
+```
+
+Every mode prints one `RECENT-WORK: <VERDICT> …` line, so a caller never parses prose.
+
+### Exit codes
+
+| Code | Meaning |
+|---|---|
+| 0 | `--check`: a fresh artefact covers this tree. `--write`: validation ran and PASSed |
+| 1 | `--check`: missing / stale / expired / unreadable / verdict FAIL. `--write`: verdict FAIL or `--strict` |
+| 2 | usage or environment error |
+| 4 | internal error (a required sibling module is missing) |
+| 5 | `--write`: BLIND — a tracker has item headings and the parser matched none |
+
+## Where the artefact lives
+
+The anchor's own path is `/data/local/tmp/.recent_work_validated` on a device. The repo-local
+equivalent is **out of tree**:
+
+```text
+${XDG_CACHE_HOME:-$HOME/.cache}/helix/recent_work/<repo>-<head12>/recent_work_validated.json
+```
+
+Putting it inside the repository would dirty the working tree, and the section 11.4.40 runner refuses
+a dirty tree (`PARTIAL-DIRTY-TREE`) — a marker that invalidates itself. `--artifact` and the entry
+point's `--artifact` override the path.
+
+## Freshness is content, not mtime
+
+The artefact carries `fingerprint.head` and `fingerprint.tree_state`. `--check` re-computes both and
+refuses when either moved, then applies the age budget (`ttl_hours`, default 24, `0` disables). A
+commit, or any edit that shows up in `git status`, therefore invalidates the artefact — which is the
+point: it certifies one exact tree.
+
+## Command safety
+
+A declared command (for example the `green-command` of a section 11.4.292 `**Reproduction:**` line)
+is NOT executed as shell text. It is parsed into an argv list of the shape
+`bash|sh|python3 <regular-file-inside-the-root> [≤4 literal args]`; anything else — a redirect, a
+pipe, an absolute path, a `..` component, a symlink, an unknown word — is **refused** and recorded
+with its refusal reason. `--write` therefore cannot become a general-purpose command runner driven by
+tracker prose (section 11.4.287: a destructive-path guard exists because tracker and report text is
+attacker-adjacent input).
+
+## Edge cases
+
+- **All items excluded by status** → `items=0` with every source `ok`: a legitimate zero, exit 0.
+- **A tracker with headings and no parsable item heading** → `state=unparsed` on that source,
+  `--write` exits **5 BLIND** and writes nothing. A blind parser and an empty selection return the
+  same zero, so the zero alone is never evidence (sections 11.4.201(6)-(7), 11.4.273).
+- **A missing tracker** → the source is recorded `absent`; the artefact is still written and honest.
+- **`CONTINUATION.md` with no active-work heading** → `no-active-work-section`, recorded, never
+  silently treated as "no active work".
+- **A failing mapped test** → `verdict=FAIL`, `--write` exits 1, and `--check` refuses until the fix
+  lands or `--allow-failures` records the decision.
+- **Item cap** → `--max-items` (default 60) caps the campaign; the truncation count is reported in
+  `--list` and stored as `truncated_items`.
+
+## Internal behaviour
+
+1. Parse the three documents into ordered fields. A field value is **multiline** (the lines under its
+   label until the next `**Name:**`), because the trackers put file scopes and evidence commands
+   below their labels — a same-line-only reader reported an empty scope for 33 of 60 items when
+   measured on 2026-12-05, an empty value indistinguishable from an absent one.
+2. Order the campaign `Fixed.md` → `Issues.md` → `CONTINUATION.md`, so the cap can never hide a
+   just-closed fix behind a 500-item open backlog.
+3. Map tests: declared commands (trimmed to their runnable prefix, with the declared text kept as
+   `declared_command`), then the item's file-scope tokens against the manifest.
+4. Run each runnable test with `subprocess.run(argv, cwd=root, timeout=…)` and record `rc`/verdict.
+5. Write the artefact temp-then-rename with an fsync of the file and its directory.
+
+Every field except the measured `duration_s` is deterministic: two `--write` runs on one tree with one
+`SOURCE_DATE_EPOCH` produce identical JSON.
+
+## Related scripts
+
+- `scripts/testing/recent_work_validate.py` — the engine (every decision lives here).
+- `scripts/run_full_suite.sh` — the consumer: exit 12 `REFUSED-RECENT-WORK` before any unit runs, and
+  `--allow-unvalidated-recent-work` for a recorded, announced override.
+- `scripts/testing/generate_summaries.py` — the imported sibling (the ONE section 11.4.44 header rule).
+- `tests/testing/test_recent_work_validate.sh` — the paired test, including the section 1.1 mutations.
+
+## Last verified
+
+2026-12-05 — `bash tests/testing/test_recent_work_validate.sh` → `total: PASS=51 FAIL=0`, with the
+three in-file mutations (freshness dropped, Fixed window dropped, BLIND needle dropped) each CAUGHT.

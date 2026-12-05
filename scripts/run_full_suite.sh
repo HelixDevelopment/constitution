@@ -115,11 +115,19 @@
 #   9 REFUSED-TOPOLOGY      submodule gaps, no --allow-topology-gaps; nothing run
 #  10 PARTIAL-DIRTY-TREE    the tree differs from HEAD / the recorded submodule commits
 #  11 PARTIAL-EXCLUSIONS-UNACCEPTED  excluded set not accepted by a rostered operator
-#   Exits 4-8, 10, 11 end with "-- not a section 11.4.40 full retest". Only exit 0 of a run with
+#  12 REFUSED-RECENT-WORK   section 11.4.46 precondition: this root carries a workable-items tracker
+#                          (docs/Issues.md or docs/Fixed.md) and NO FRESH recent-work validation
+#                          artefact covers this exact tree (HEAD + working-tree state). Nothing was
+#                          run. Remedy: scripts/testing/recent_work_validate.sh --write, then re-run.
+#                          --allow-unvalidated-recent-work runs anyway and labels the run
+#                          PARTIAL-RECENT-WORK (the decision is announced, recorded in the RESULT
+#                          line and never counted as a section 11.4.40 full retest).
+#   Exits 4-8, 10, 11, 12 end with "-- not a section 11.4.40 full retest". Only exit 0 of a run with
 #   --include-heavy is a section 11.4.40 retest.
 # USAGE  run_full_suite.sh [--root DIR] [--out DIR] [--timeout SEC] [--include-heavy]
 #          [--known FILE] [--manifest FILE] [--rerun-nonpass] [--only REGEX]
 #          [--log-cap-mb N] [--env-extra NAME]... [--list] [--allow-topology-gaps]
+#          [--allow-unvalidated-recent-work]
 #          [--verify-manifest [--accept-excluded-change WHO]] [--sync-guide]
 #          [--generate-manifest [--write]] [--check-known-open [--known FILE] [--db FILE]]
 #   --timeout: positive integer seconds per unit (default 900; run_all and Go units 2x).
@@ -129,4 +137,58 @@
 set -u
 for _ge_v in GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_NAMESPACE GIT_SHALLOW_FILE GIT_GRAFT_FILE GIT_REPLACE_REF_BASE GIT_NO_REPLACE_OBJECTS GIT_QUARANTINE_PATH GIT_INTERNAL_SUPER_PREFIX; do unset "$_ge_v"; done; unset _ge_v  # git-env-hermetic: clear the caller's repository-locating git variables first (list = CL_GIT_SCRUB_VARS of scripts/lib/constitution_layout.sh; checked by scripts/validation/git_env_class_census.py)
 HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd) || exit 2
-exec python3 -I -B "$HERE/full_suite/run_full_suite.py" "$@"
+
+# ── section 11.4.46 precondition: the RECENT work must be validated before the full suite runs ──
+# The anchor makes this binding: "full suite runs ONLY after" the recent work is re-validated, and
+# the suite must REFUSE to start without the artefact that proves it. The audit at
+# docs/qa/mandated_artefact_audit_2026-12-05/AUDIT.md recorded the mandated helper as a silent gap;
+# this block is the seam that makes the rule real on the only path a full retest is started from.
+#
+# Scope, stated so the refusal can never be a section 11.4.201(1) false positive:
+#   * RUN modes only. --list, --verify-manifest, --sync-guide, --generate-manifest,
+#     --check-known-open and --help/-h inspect configuration and run no unit, so they stay usable on
+#     a tree with no artefact (the runner's own self-test and CI manifest checks depend on that).
+#   * ROOTS THAT CARRY A TRACKER only. The precondition is defined over docs/Issues.md, docs/Fixed.md
+#     and docs/CONTINUATION.md; a fixture repository with no tracker has no recent work to validate.
+#   * AN EXPLICIT, ANNOUNCED OVERRIDE (--allow-unvalidated-recent-work) is recorded, never silent.
+rws_run=1 root_opt="" allow_rw=0
+rws_prev=""
+for a in "$@"; do
+    case "$a" in
+        --list|--verify-manifest|--sync-guide|--generate-manifest|--check-known-open|-h|--help) rws_run=0 ;;
+        --allow-unvalidated-recent-work) allow_rw=1 ;;
+    esac
+    [ "$rws_prev" = "--root" ] && root_opt="$a"
+    rws_prev="$a"
+done
+unset rws_prev
+if [ "$rws_run" -eq 1 ]; then
+    rws_root="${root_opt:-$(cd "$HERE/.." && pwd)}"
+    if [ -f "$rws_root/docs/Issues.md" ] || [ -f "$rws_root/docs/Fixed.md" ]; then
+        rws_out="$(bash "$HERE/testing/recent_work_validate.sh" --check --root "$rws_root" 2>&1)"
+        rws_rc=$?
+        if [ "$rws_rc" -ne 0 ] && [ "$allow_rw" -eq 0 ]; then
+            printf '%s\n' "$rws_out" >&2
+            printf 'run_full_suite: RESULT: REFUSED-RECENT-WORK (exit 12) -- section 11.4.46 requires the RECENT work to be validated before a full-suite run, and no fresh artefact covers this tree (HEAD + working-tree state). NOTHING WAS RUN.\n' >&2
+            printf '  Remedy: bash %s/testing/recent_work_validate.sh --write --root %s\n' "$HERE" "$rws_root" >&2
+            printf '  Override (announced, never a section 11.4.40 retest): --allow-unvalidated-recent-work\n' >&2
+            exit 12
+        fi
+        if [ "$rws_rc" -ne 0 ]; then
+            printf 'run_full_suite: RECENT-WORK OVERRIDDEN (--allow-unvalidated-recent-work) -- this run is PARTIAL-RECENT-WORK, NOT a section 11.4.40 full retest.\n' >&2
+            printf '%s\n' "$rws_out" >&2
+        else
+            printf 'run_full_suite: %s\n' "$rws_out"
+        fi
+    fi
+fi
+
+# Strip the section 11.4.46 flag: the engine does not take it, and the decision it records has been
+# announced above. Everything else is forwarded to the engine verbatim.
+rws_argv=()
+for a in "$@"; do
+    [ "$a" = "--allow-unvalidated-recent-work" ] || rws_argv+=("$a")
+done
+unset a
+
+exec python3 -I -B "$HERE/full_suite/run_full_suite.py" "${rws_argv[@]+"${rws_argv[@]}"}"

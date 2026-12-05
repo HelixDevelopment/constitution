@@ -1,0 +1,949 @@
+#!/usr/bin/env python3
+"""recent_work_validate.py -- the ENGINE behind scripts/testing/recent_work_validate.sh (section 11.4.46).
+
+Purpose
+-------
+Section 11.4.46 makes one precondition binding before any post-flash / full-suite run: the RECENT
+work must have been re-validated first. "Recent" is defined by the anchor itself, not by taste:
+
+  * ``docs/Issues.md``   items whose Status is ``In progress``, ``Ready for testing`` or ``Reopened``
+                         (the anchor's own three values, read with the section 11.4.15 field window);
+  * ``docs/Fixed.md``    items closed within the last ``--window-days`` days (default 7);
+  * ``docs/CONTINUATION.md``  the document's ACTIVE-WORK section (its numbered section 3, or the
+                         heading this repository uses for the same thing).
+
+The engine turns that set into TARGETED test runs, and writes ONE machine-readable artefact whose
+fingerprint binds it to the exact tree it validated (HEAD sha + a hash of the working-tree status).
+Freshness is therefore a fact about content, never about a file's mtime: a commit, or any edit that
+shows up in ``git status``, invalidates the artefact. That is the contract the full-suite wrapper
+enforces (it refuses to start without a fresh artefact -- see ``scripts/run_full_suite.sh``).
+
+The anchor's own path is ``/data/local/tmp/.recent_work_validated`` on a device. The repo-local
+equivalent is an out-of-tree cache path (an in-repo marker file would dirty the working tree, and
+section 11.4.40's runner refuses a dirty tree -- a marker that invalidates itself). The runner's own
+default output directory is the precedent:
+
+    ${XDG_CACHE_HOME:-$HOME/.cache}/helix/recent_work/<repo>-<head12>/recent_work_validated.json
+
+Usage
+-----
+    recent_work_validate.py [--root DIR] [--check | --write | --list]
+                            [--artifact FILE] [--window-days N] [--ttl-hours N]
+                            [--max-items N] [--max-tests N] [--timeout SEC]
+                            [--allow-failures] [--strict] [--quiet]
+
+    --check    (DEFAULT) read-only: is a FRESH artefact present for this exact tree? exit 0/1.
+    --write    select the recent items, run their mapped tests, write the artefact.
+    --list     print the recent-item inventory and the test the engine WOULD run; write nothing.
+    --root     project root (default: two levels above this file).
+    --artifact marker path (default: the cache path described above).
+    --window-days  Fixed.md look-back window (default 7 -- the anchor's "last 7 days").
+    --ttl-hours    maximum artefact age in hours (default 24; 0 disables the age leg).
+    --max-items    cap on the number of items validated (default 60; the cap is REPORTED).
+    --max-tests    cap on tests run per item (default 4; an over-cap item is REPORTED as capped).
+    --timeout      per-test timeout in seconds (default 300).
+    --allow-failures  --check accepts an artefact whose verdict is FAIL (recorded, not ignored).
+    --strict       --write exits 1 when any recent item has no test mapped or no RED signal
+                   (section 11.4.43); the default records that state instead of failing, because the
+                   existing backlog is brownfield and a hard floor would be a section 11.4.201(1)
+                   false refusal on day one.
+    --quiet        suppress per-item progress lines (the verdict lines still print).
+
+Inputs
+------
+The three tracker documents named above (Markdown -- the same files the anchor names; the SQLite DB
+is NOT read, so the engine works on a checkout that has no built engine binary), an optional
+``config/full_suite_manifest.tsv`` (used to resolve a file-scope token to declared test entries), and
+``git`` (for HEAD, the working-tree status hash, and per-item closure dates via one ``git blame``).
+Every input that is absent makes the corresponding SOURCE state honest and explicit in the artefact
+(``absent`` / ``no-active-work-section`` / ``unparsed``) -- never silently empty.
+
+Outputs
+-------
+``--write``: the artefact (JSON, written temp-then-rename with an fsync), schema
+``recent-work-validation/1``. ``--check``/``--list``: stdout/stderr only. Every run prints a
+one-line verdict: ``RECENT-WORK: VALIDATED|FRESH|STALE|MISSING|EXPIRED|BLIND|LIST``.
+
+Side-effects
+------------
+``--write`` executes the MAPPED test commands. A command is run as an ARGV LIST, never through a
+shell: only ``bash``/``sh``/``python3`` (or an executable script) applied to a regular, non-symlink
+file inside the root, with at most four literal arguments from a restricted character set. Anything
+else is REFUSED and recorded, never executed. No other side effect: nothing is committed, nothing is
+deleted, no network call is made, no host state outside the cache path is touched.
+
+Dependencies
+------------
+python3 >= 3.9, git, bash/sh for the mapped tests. No third-party module. Imports the sibling
+``generate_summaries.py`` (loaded by absolute path, so it also works under ``python3 -I``) for the ONE
+implementation of the section 11.4.44 header rule and of the deterministic timestamp.
+
+Cross-references
+----------------
+Constitution.md section 11.4.46 (this engine's mandate), 11.4.43 (RED-then-GREEN per fix),
+11.4.50 (N-iteration determinism of the work it guards), 11.4.201 (control needles: an empty
+selection is proven to be an empty SELECTION, not a blind parser), 11.4.273 (a zero needs a needle),
+11.4.15 (Status closed set), 11.4.54 (ATM-NNN ids), 12.10 (CONTINUATION.md), 11.4.40 (the full
+suite that must refuse), 1.1 (paired mutation: tests/testing/test_recent_work_validate.sh);
+scripts/testing/recent_work_validate.sh (the mandated entry point), scripts/run_full_suite.sh (the
+consumer), docs/scripts/recent_work_validate.md (the guide), docs/qa/mandated_artefact_audit_2026-12-05/
+(the audit whose F1 row this file closes).
+"""
+
+from __future__ import annotations
+
+import argparse
+import contextlib
+import hashlib
+import importlib.util
+import json
+import os
+import re
+import shlex
+import subprocess
+import sys
+import time
+
+SCHEMA = "recent-work-validation/1"
+GENERATOR = "scripts/testing/recent_work_validate.sh"
+
+EXIT_OK = 0
+EXIT_NOT_FRESH = 1
+EXIT_USAGE = 2
+EXIT_INTERNAL = 4
+EXIT_BLIND = 5
+
+ISSUE_STATUSES = ("In progress", "Ready for testing", "Reopened")
+
+# A heading that opens a workable item: `## CON-123 — title`, `## §11.4.55 [ATM-9] title`.
+ITEM_HEADING_RE = re.compile(r"^##[ \t]+(?P<id>[A-Z][A-Z0-9]*-\d+)\b")
+ID_RE = re.compile(r"\b[A-Z][A-Z0-9]*-\d{2,}\b")
+FIELD_RE = re.compile(r"^\*\*(?P<name>[^*]+):\*\*[ \t]*(?P<value>.*)$")
+ISO_RE = re.compile(r"\b(20\d{2}-\d{2}-\d{2}(?:T\d{2}:\d{2}(?::\d{2})?Z?)?)\b")
+TICK_RE = re.compile(r"`([^`]+)`")
+RUNNERS = ("bash", "sh", "python3")
+SAFE_ARG_RE = re.compile(r"^[A-Za-z0-9._/=:@%+,-]+$")
+MAX_ARGS = 4
+MAX_FIELD_WINDOW = 8  # section 11.4.15: the field lives within 8 non-blank lines of the heading
+
+# Heads the engine accepts as the CONTINUATION "active work" section (numbered 3 first, then the
+# names this repository and its consumers use for the same thing).
+ACTIVE_HEADING_RE = re.compile(
+    r"^##[ \t]+(?:§[ \t]*)?(?:3[.)][ \t]*|3[ \t]+)(?P<rest>.*)$|"
+    r"^##[ \t]+(?P<named>.*\b(?:CURRENT STATE|CURRENT WORK|ACTIVE WORK|ACTIVE ITEMS|IN FLIGHT)\b.*)$",
+    re.IGNORECASE,
+)
+
+
+class Fatal(Exception):
+    """A usage/environment/internal problem: prints and exits with the given code."""
+
+    def __init__(self, code: int, message: str) -> None:
+        super().__init__(message)
+        self.code = code
+
+
+# ── the ONE section 11.4.44 header implementation (reuse, never a fork: 11.4.28 / 11.4.251) ─────
+def _load_sibling(name: str):
+    here = os.path.dirname(os.path.abspath(__file__))
+    path = os.path.join(here, f"{name}.py")
+    if not os.path.isfile(path):
+        raise Fatal(EXIT_INTERNAL, f"sibling module missing: {path}")
+    spec = importlib.util.spec_from_file_location(f"_helix_{name}", path)
+    if spec is None or spec.loader is None:  # pragma: no cover - defensive
+        raise Fatal(EXIT_INTERNAL, f"cannot load sibling module: {path}")
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+_GS = _load_sibling("generate_summaries")
+now_utc_z = _GS.now_utc_z
+
+
+# ── small helpers ───────────────────────────────────────────────────────────────────────────────
+def out(msg: str) -> None:
+    sys.stdout.write(msg + "\n")
+
+
+def err(msg: str) -> None:
+    sys.stderr.write(msg + "\n")
+
+
+def read_text(path: str) -> str | None:
+    try:
+        with open(path, encoding="utf-8", errors="replace") as fh:
+            return fh.read()
+    except OSError:
+        return None
+
+
+def git(root: str, *args: str) -> str | None:
+    try:
+        p = subprocess.run(
+            ["git", "-C", root, *args],
+            stdout=subprocess.PIPE,
+            stderr=subprocess.DEVNULL,
+            check=False,
+            timeout=120,
+        )
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    if p.returncode != 0:
+        return None
+    return p.stdout.decode("utf-8", "replace")
+
+
+def fingerprint(root: str) -> dict:
+    """HEAD sha + a hash of the working-tree status -- the artefact's binding to one exact tree."""
+    head = (git(root, "rev-parse", "HEAD") or "").strip()
+    status = git(root, "status", "--porcelain", "--untracked-files=normal")
+    tree = "unknown"
+    if status is not None:
+        tree = hashlib.sha256(status.encode("utf-8", "replace")).hexdigest()[:16]
+    return {"head": head or "nogit", "tree_state": tree}
+
+
+def artifact_default(root: str) -> str:
+    """Out-of-tree artefact path (an in-repo marker would dirty the tree it certifies)."""
+    cache = os.environ.get("XDG_CACHE_HOME") or os.path.join(os.path.expanduser("~"), ".cache")
+    head = fingerprint(root)["head"][:12]
+    repo = os.path.basename(os.path.abspath(root)) or "repo"
+    safe = re.sub(r"[^A-Za-z0-9._-]", "-", f"{repo}-{head}")
+    return os.path.join(cache, "helix", "recent_work", safe, "recent_work_validated.json")
+
+
+def write_atomic(path: str, text: str) -> None:
+    parent = os.path.dirname(os.path.abspath(path)) or "."
+    os.makedirs(parent, exist_ok=True)
+    tmp = os.path.join(parent, f".{os.path.basename(path)}.tmp.{os.getpid()}")
+    with open(tmp, "w", encoding="utf-8") as fh:
+        fh.write(text)
+        fh.flush()
+        os.fsync(fh.fileno())
+    os.replace(tmp, path)
+    # fsync the directory so the rename is durable (11.4.205(6) discipline); a filesystem that
+    # refuses a directory fsync makes the rename no less visible, so the failure is not fatal.
+    with contextlib.suppress(OSError):
+        dfd = os.open(parent, os.O_RDONLY)
+        try:
+            os.fsync(dfd)
+        finally:
+            os.close(dfd)
+
+
+# ── document parsing ────────────────────────────────────────────────────────────────────────────
+def split_items(text: str) -> tuple[list[tuple[str, int, int]], int]:
+    """Return ([(item_id, start_line, end_line)], total_h2_count).
+
+    ``total_h2_count`` is the CONTROL NEEDLE for a zero result (section 11.4.201(6)-(7)): an engine
+    that found no items while the document is full of ``## `` headings is blind, not reported-empty.
+    """
+    lines = text.split("\n")
+    starts: list[tuple[str, int]] = []
+    h2 = 0
+    for i, line in enumerate(lines):
+        if line.startswith("## "):
+            h2 += 1
+            m = ITEM_HEADING_RE.match(line)
+            if m:
+                starts.append((m.group("id"), i))
+    items = []
+    for idx, (item_id, start) in enumerate(starts):
+        end = starts[idx + 1][1] if idx + 1 < len(starts) else len(lines)
+        items.append((item_id, start, end))
+    return items, h2
+
+
+def block_fields(lines: list[str], start: int, end: int) -> tuple[dict, dict]:
+    """Return (fields whose name line sits in the section 11.4.15 window, all fields).
+
+    A field value is MULTILINE: the remainder of the name line plus every following non-blank line
+    until the next `**Name:**` line. That matters because this repository's trackers put the
+    file-scope manifest and the evidence commands on the lines BELOW their label, and a parser that
+    read only the name line reported an empty scope for 33 of 60 items (measured 2026-12-05) -- an
+    empty value indistinguishable from an absent one, the false-null section 11.4.201(6) forbids.
+    """
+    window: dict = {}
+    wide: dict = {}
+    cur: str | None = None
+    nonblank = 0
+    for line in lines[start + 1:end]:
+        if line.strip():
+            nonblank += 1
+        m = FIELD_RE.match(line)
+        if m:
+            cur = m.group("name").strip()
+            value = m.group("value").strip()
+            if cur not in wide:
+                wide[cur] = value
+                if nonblank <= MAX_FIELD_WINDOW:
+                    window[cur] = value
+            continue
+        if cur is not None and line.strip():
+            wide[cur] = f"{wide[cur]}\n{line.strip()}".strip()
+    return window, wide
+
+
+def continuation_section(text: str) -> tuple[str, list[str], str]:
+    """Return (heading, body_lines, state) for the CONTINUATION active-work section."""
+    lines = text.split("\n")
+    for i, line in enumerate(lines):
+        if ACTIVE_HEADING_RE.match(line):
+            body = []
+            for nxt in lines[i + 1:]:
+                if nxt.startswith(("## ", "# ")):
+                    break
+                body.append(nxt)
+            return line.strip(), body, "ok"
+    return "", [], "no-active-work-section"
+
+
+# ── item selection ──────────────────────────────────────────────────────────────────────────────
+def select_issues(root: str) -> dict:
+    path = os.path.join(root, "docs", "Issues.md")
+    text = read_text(path)
+    src = {"name": "issues", "path": "docs/Issues.md", "state": "ok", "items": 0, "seen": 0}
+    if text is None:
+        src["state"] = "absent"
+        return {"source": src, "items": []}
+    blocks, h2 = split_items(text)
+    src["seen"] = h2
+    items = []
+    lines = text.split("\n")
+    statuses_seen: dict = {}
+    for item_id, start, end in blocks:
+        window, wide = block_fields(lines, start, end)
+        status = (window.get("Status") or wide.get("Status") or "").strip()
+        statuses_seen[status] = statuses_seen.get(status, 0) + 1
+        if status not in ISSUE_STATUSES:
+            continue
+        items.append(
+            {
+                "id": item_id,
+                "source": "issues",
+                "status": status,
+                "title": lines[start].lstrip("# ").strip(),
+                "included_reason": f"open-status:{status}",
+                "fields": wide,
+            }
+        )
+    src["items"] = len(items)
+    src["statuses"] = dict(sorted(statuses_seen.items()))
+    if h2 > 0 and not blocks:
+        src["state"] = "unparsed"  # headings present, no item heading matched: a parser defect
+    return {"source": src, "items": items}
+
+
+def blame_dates(root: str, rel: str) -> dict[int, str]:
+    """One `git blame --line-porcelain` pass: line number -> committer date of that line's commit."""
+    raw = git(root, "blame", "--line-porcelain", "--", rel)
+    if not raw:
+        return {}
+    dates: dict[int, str] = {}
+    cur_time = ""
+    for line in raw.split("\n"):
+        if line.startswith("committer-time "):
+            cur_time = line.split(" ", 1)[1].strip()
+        elif line.startswith("\t"):
+            continue
+        else:
+            m = re.match(r"^[0-9a-f]{40} \d+ (\d+)", line)
+            if m and cur_time:
+                with contextlib.suppress(ValueError, OSError):
+                    dates[int(m.group(1))] = time.strftime("%Y-%m-%d", time.gmtime(int(cur_time)))
+    return dates
+
+
+def select_fixed(root: str, window_days: int, now: float) -> dict:
+    path = os.path.join(root, "docs", "Fixed.md")
+    text = read_text(path)
+    src = {"name": "fixed", "path": "docs/Fixed.md", "state": "ok", "items": 0, "seen": 0}
+    if text is None:
+        src["state"] = "absent"
+        return {"source": src, "items": []}
+    blocks, h2 = split_items(text)
+    src["seen"] = h2
+    lines = text.split("\n")
+    blame = blame_dates(root, "docs/Fixed.md")
+    cut = now - window_days * 86400
+    items = []
+    undated = 0
+    for item_id, start, end in blocks:
+        window, wide = block_fields(lines, start, end)
+        block_text = "\n".join(lines[start:end])
+        date, how = "", ""
+        for name in ("Fixed-On", "Closed", "Closed-On", "Fixed-Date", "Completed-On"):
+            value = str(window.get(name) or wide.get(name) or "")
+            if value:
+                m = ISO_RE.search(value)
+                if m:
+                    date, how = m.group(1)[:10], f"field:{name}"
+                break
+        if not date:
+            found = ISO_RE.findall(block_text)
+            if found:
+                date, how = max(found)[:10], "inline-iso-token"
+        if not date and blame:
+            days = [blame[n] for n in range(start + 1, min(end, start + 1 + 40)) if n in blame]
+            if days:
+                date, how = max(days), "git-blame"
+        epoch = None
+        if date:
+            try:
+                epoch = time.mktime(time.strptime(date, "%Y-%m-%d"))
+            except (ValueError, OverflowError):
+                epoch = None
+        if epoch is None:
+            undated += 1  # safe direction: an undated recent fix is VALIDATED, never skipped
+            include, reason = True, "date-unknown"
+        elif epoch >= cut:
+            include, reason = True, f"closed-within-{window_days}d:{date}"
+        else:
+            include, reason = False, ""
+        if not include:
+            continue
+        items.append(
+            {
+                "id": item_id,
+                "source": "fixed",
+                "status": (window.get("Status") or wide.get("Status") or "").strip(),
+                "title": lines[start].lstrip("# ").strip(),
+                "included_reason": reason,
+                "closed_on": date or "unknown",
+                "date_source": how or "none",
+                "fields": wide,
+            }
+        )
+    src["items"] = len(items)
+    src["undated_included"] = undated
+    if h2 > 0 and not blocks:
+        src["state"] = "unparsed"
+    return {"source": src, "items": items}
+
+
+def select_continuation(root: str) -> dict:
+    path = os.path.join(root, "docs", "CONTINUATION.md")
+    text = read_text(path)
+    src = {
+        "name": "continuation",
+        "path": "docs/CONTINUATION.md",
+        "state": "ok",
+        "items": 0,
+        "section": "",
+    }
+    if text is None:
+        src["state"] = "absent"
+        return {"source": src, "items": []}
+    heading, body, state = continuation_section(text)
+    src["state"] = state
+    src["section"] = heading
+    ids: list[str] = []
+    for line in body:
+        for m in ID_RE.findall(line):
+            if m not in ids:
+                ids.append(m)
+    digest = "\n".join(body[:40]).strip()
+    src["digest"] = digest[:400]
+    src["items"] = len(ids)
+    items = [
+        {
+            "id": i,
+            "source": "continuation",
+            "status": "active-work",
+            "title": f"{i} -- named in the active-work section",
+            "included_reason": "continuation-active-work",
+            "fields": {},
+        }
+        for i in ids
+    ]
+    return {"source": src, "items": items}
+
+
+# ── test mapping ───────────────────────────────────────────────────────────────────────────────
+def manifest_entries(root: str) -> list[str]:
+    path = os.path.join(root, "config", "full_suite_manifest.tsv")
+    text = read_text(path)
+    if text is None:
+        return []
+    rows = []
+    for line in text.split("\n"):
+        if not line or line.startswith("#"):
+            continue
+        f = line.split("\t")
+        if len(f) >= 3 and f[2] == "entry":
+            rows.append(f[0])
+    return rows
+
+
+def path_tokens(value: str) -> list[str]:
+    toks: list[str] = []
+    for raw in re.split(r"[,\s]+", value):
+        t = raw.strip("`'\"").rstrip(",;:")
+        if not t or "/" not in t:
+            continue
+        if not re.match(r"^[A-Za-z0-9._/-]+$", t):
+            continue
+        toks.append(t.lstrip("./"))
+    return toks
+
+
+def command_argv(cmd: str) -> tuple[list[str] | None, str]:
+    """Return (argv, refusal_reason). Only a repository FILE run by a known runner is runnable."""
+    try:
+        argv = shlex.split(cmd)
+    except ValueError:
+        return None, "unparseable-command"
+    if not argv:
+        return None, "empty-command"
+    if argv[0] in RUNNERS:
+        if len(argv) < 2:
+            return None, "no-target"
+    elif len(argv) == 1 and argv[0].endswith((".sh", ".py")):
+        argv = ["bash", argv[0]]
+    else:
+        return None, "unsafe-command-shape"
+    if len(argv) - 2 > MAX_ARGS:
+        return None, "too-many-arguments"
+    for a in argv[2:]:
+        if not SAFE_ARG_RE.match(a):
+            return None, "unsafe-argument"
+    target = argv[1]
+    if target.startswith("/") or ".." in target.split("/"):
+        return None, "unsafe-command-shape"
+    return argv, ""
+
+
+def trim_command(cmd: str) -> tuple[list[str] | None, str]:
+    """Take the RUNNABLE PREFIX of a declared command line.
+
+    The trackers' evidence lines mix the command with prose (`bash x.sh -> pass=172 fail=0`,
+    `bash y.sh (same command on the fixed tree)`). The targeted test to re-run is the leading
+    runner + path [+ safe literal arguments]; the trailing prose is not part of it. The original
+    declared text is preserved on the record as `declared_command`, so the trim is visible and
+    never a silent rewrite (section 11.4.6).
+    """
+    try:
+        toks = shlex.split(cmd)
+    except ValueError:
+        return None, "unparseable-command"
+    if not toks:
+        return None, "empty-command"
+    if toks[0] in RUNNERS:
+        argv = toks[:2]
+    elif toks[0].endswith((".sh", ".py")):
+        argv = ["bash", toks[0]]
+    else:
+        return None, "unsafe-command-shape"
+    if len(argv) < 2:
+        return None, "no-target"
+    for tok in toks[2:]:
+        if not SAFE_ARG_RE.match(tok) or len(argv) - 2 >= MAX_ARGS:
+            break
+        argv.append(tok)
+    return argv, ""
+
+
+def declared_commands(wide: dict) -> list[str]:
+    """The commands an item itself declares (11.4.43 / 11.4.292 evidence lines)."""
+    cmds: list[str] = []
+    for name in ("Regression-Test", "Test", "Guard", "Green-Command"):
+        for tok in path_tokens(wide.get(name, "")):
+            cmds.append(tok)
+    repro = wide.get("Reproduction", "")
+    if repro:
+        m = re.search(r"green-command\s+(.*)$", repro)
+        if m:
+            ticks = TICK_RE.findall(m.group(1))
+            if ticks:
+                cmds.append(ticks[0])
+        else:
+            role = re.search(r"role\s+`?([^`—]+)`?", repro)
+            if role:
+                candidate = role.group(1).strip()
+                if re.match(r"^(bash|sh|python3|/)\s", candidate) or candidate.endswith(
+                    (".sh", ".py")
+                ):
+                    cmds.append(candidate)
+    ctx = wide.get("Reproduction / context", "")
+    if ctx:
+        for line in ctx.split("\n"):
+            s = line.strip().strip("`")
+            if re.match(r"^(bash|sh|python3) [A-Za-z0-9._/-]+$", s) or re.match(
+                r"^[A-Za-z0-9._/-]+\.(sh|py)$", s
+            ):
+                cmds.append(s)
+                break
+    return cmds
+
+
+def resolve_tests(root: str, item: dict, entries: list[str], max_tests: int) -> dict:
+    wide = item.get("fields", {})
+    declared = declared_commands(wide)
+    scope_raw = str(
+        wide.get("Affected scope / file-scope manifest", "") or wide.get("Affected scope", "") or ""
+    )
+    scope = path_tokens(scope_raw) if scope_raw else []
+    chosen: list[dict] = []
+    seen: set[str] = set()
+
+    def take(cmd: str, why: str) -> None:
+        if cmd in seen:
+            return
+        seen.add(cmd)
+        argv, refusal = command_argv(cmd)
+        trimmed = False
+        target = ""
+        if argv:
+            target = argv[1]
+            full = os.path.join(root, target)
+            if not (os.path.isfile(full) and not os.path.islink(full)):
+                argv, refusal = None, "target-not-a-regular-file"
+        if argv is None and why == "declared-in-item":
+            # Declared evidence lines carry prose after the command; re-run the leading command
+            # prefix, and say so on the record (no silent rewrite).
+            alt, alt_refusal = trim_command(cmd)
+            if alt:
+                full = os.path.join(root, alt[1])
+                if os.path.isfile(full) and not os.path.islink(full):
+                    argv, refusal, trimmed = alt, "", True
+                else:
+                    refusal = "target-not-a-regular-file"
+            elif alt_refusal:
+                refusal = alt_refusal
+        chosen.append(
+            {
+                "command": " ".join(argv) if argv else cmd,
+                "declared_command": cmd,
+                "trimmed": trimmed,
+                "path": target,
+                "mapped_by": why,
+                "runnable": bool(argv),
+                "argv": argv or [],
+                "refusal": refusal,
+            }
+        )
+
+    for cmd in declared:
+        if len(chosen) >= max_tests:
+            break
+        take(cmd, "declared-in-item")
+
+    if len(chosen) < max_tests and scope:
+        for entry in entries:
+            if len(chosen) >= max_tests:
+                break
+            for tok in scope:
+                if entry == tok or entry.startswith(tok.rstrip("/") + "/"):
+                    take(f"bash {entry}", f"file-scope:{tok}")
+                    break
+                head = "/".join(tok.split("/")[:2])
+                if head and entry.startswith(head + "/") and entry.endswith((".sh", ".py")):
+                    take(f"bash {entry}", f"module:{head}")
+                    break
+
+    capped = len(chosen) >= max_tests
+    runnable = [c for c in chosen if c["runnable"]]
+    unmapped = "" if runnable else ("no-test-mapped" if not chosen else "all-mapped-tests-refused")
+    return {"tests": chosen, "capped": capped, "unmapped_reason": unmapped}
+
+
+def red_signal(wide: dict) -> str:
+    """section 11.4.43: does the item carry the RED half of the pair?"""
+    repro = (wide.get("Reproduction") or "").strip()
+    if repro and not repro.lower().startswith("none"):
+        return "linked"
+    if (wide.get("Reproduction / context") or "").strip():
+        return "linked"
+    if (wide.get("Investigation") or "").strip():
+        return "linked"
+    return "missing"
+
+
+# ── execution ──────────────────────────────────────────────────────────────────────────────────
+def run_argv(root: str, argv: list[str], timeout: int) -> dict:
+    """Run one mapped test as an argv list -- no shell, so no metacharacter can escape."""
+    started = time.time()
+    try:
+        p = subprocess.run(
+            argv,
+            cwd=root,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT,
+            timeout=timeout,
+            check=False,
+            env={**os.environ, "HELIX_RECENT_WORK_VALIDATION": "1"},
+        )
+        rc = p.returncode
+        tail = p.stdout.decode("utf-8", "replace").strip().split("\n")[-3:]
+    except subprocess.TimeoutExpired:
+        rc, tail = 124, [f"TIMEOUT after {timeout}s"]
+    except OSError as exc:  # pragma: no cover - defensive
+        rc, tail = 126, [f"cannot execute: {exc}"]
+    return {
+        "rc": rc,
+        "verdict": "PASS" if rc == 0 else ("TIMEOUT" if rc == 124 else "FAIL"),
+        "duration_s": round(time.time() - started, 2),
+        "tail": tail,
+    }
+
+
+# ── modes ─────────────────────────────────────────────────────────────────────────────────────
+def collect(root: str, window_days: int, now: float, max_items: int, max_tests: int,
+            entries: list[str], quiet: bool) -> dict:
+    # Fixed.md FIRST: a today-closed fix is the most recent work there is, and putting the tracker
+    # with 500+ open items first would let the --max-items cap hide every closure.
+    parts = [select_fixed(root, window_days, now), select_issues(root), select_continuation(root)]
+    sources = [p["source"] for p in parts]
+    raw_items: list[dict] = []
+    for p in parts:
+        raw_items.extend(p["items"])
+    truncated = 0
+    if len(raw_items) > max_items:
+        truncated = len(raw_items) - max_items
+        raw_items = raw_items[:max_items]
+    items = []
+    for item in raw_items:
+        mapped = resolve_tests(root, item, entries, max_tests)
+        entry = {
+            "id": item["id"],
+            "source": item["source"],
+            "status": item["status"],
+            "title": item["title"],
+            "included_reason": item["included_reason"],
+            "red_signal": red_signal(item.get("fields", {})),
+            "tests": mapped["tests"],
+            "tests_capped": mapped["capped"],
+            "unmapped_reason": mapped["unmapped_reason"],
+        }
+        if "closed_on" in item:
+            entry["closed_on"] = item["closed_on"]
+            entry["date_source"] = item["date_source"]
+        items.append(entry)
+        if not quiet:
+            err(f"  recent: {item['source']:<13} {item['id']:<12} {item['title'][:70]}")
+    return {
+        "sources": sources,
+        "items": items,
+        "truncated": truncated,
+        "seen_total": sum(s.get("seen", 0) for s in sources),
+    }
+
+
+def totals(items: list[dict]) -> dict:
+    tests = [t for i in items for t in i["tests"]]
+    return {
+        "items": len(items),
+        "tests_declared": len(tests),
+        "tests_run": sum(1 for t in tests if t.get("verdict")),
+        "pass": sum(1 for t in tests if t.get("verdict") == "PASS"),
+        "fail": sum(1 for t in tests if t.get("verdict") in ("FAIL", "TIMEOUT")),
+        "unmapped": sum(1 for i in items if i["unmapped_reason"]),
+        "red_missing": sum(1 for i in items if i["red_signal"] == "missing"),
+    }
+
+
+def do_list(root, args, entries) -> int:
+    data = collect(root, args.window_days, time.time(), args.max_items, args.max_tests, entries,
+                   args.quiet)
+    for src in data["sources"]:
+        out(
+            f"source {src['name']:<12} {src['path']:<26} state={src['state']:<22} "
+            f"items={src['items']} seen={src.get('seen', '-')}"
+        )
+    for item in data["items"]:
+        out(
+            f"{item['id']:<12} {item['status'] or '-':<18} red={item['red_signal']:<8} "
+            f"tests={len(item['tests'])} {item['unmapped_reason'] or ''}"
+        )
+    t = totals(data["items"])
+    out(
+        f"RECENT-WORK: LIST items={t['items']} tests={t['tests_declared']} "
+        f"unmapped={t['unmapped']} red_missing={t['red_missing']} truncated={data['truncated']}"
+    )
+    return EXIT_OK
+
+
+def do_write(root, args, entries) -> int:
+    now = time.time()
+    data = collect(root, args.window_days, now, args.max_items, args.max_tests, entries, args.quiet)
+    sources = data["sources"]
+    # CONTROL NEEDLE (11.4.201(6)-(7) / 11.4.273): a zero must be proven to be a zero SELECTION.
+    # The signal is a source whose document HAS `## ` headings and matched NO item heading: that is
+    # a blind parser, not an empty tracker. A tracker whose items all fall outside the anchor's
+    # status filter is a legitimate zero and stays silent here (a needle must never fire on a
+    # correct empty result -- section 11.4.201(1)).
+    unparsed = [s["name"] for s in sources if s["state"] == "unparsed"]
+    if unparsed:
+        err(
+            f"RECENT-WORK: BLIND -- {', '.join(unparsed)}: headings were parsed but NO item heading "
+            "matched, so the selection is unreadable rather than empty. A parser that sees "
+            "headings and no items is blind (11.4.201(6))."
+        )
+        out("RECENT-WORK: BLIND (nothing written)")
+        return EXIT_BLIND
+    if not data["items"]:
+        absent = ", ".join(s["name"] for s in sources if s["state"] == "absent")
+        err(f"RECENT-WORK: NOTE -- 0 recent items; at least one source is absent ({absent}).")
+    for item in data["items"]:
+        for test in item["tests"]:
+            if not test["runnable"]:
+                test["verdict"] = "REFUSED"
+                test["rc"] = None
+                continue
+            if not args.quiet:
+                err(f"  run {test['command']} ({item['id']})")
+            test.update(run_argv(root, test["argv"], args.timeout))
+    t = totals(data["items"])
+    verdict = "PASS" if t["fail"] == 0 else "FAIL"
+    payload = {
+        "schema": SCHEMA,
+        "generated_at": now_utc_z(),
+        "generated_by": GENERATOR,
+        "root": os.path.abspath(root),
+        "fingerprint": fingerprint(root),
+        "window_days": args.window_days,
+        "ttl_hours": args.ttl_hours,
+        "sources": sources,
+        "items": data["items"],
+        "totals": t,
+        "truncated_items": data["truncated"],
+        "verdict": verdict,
+        "honest_boundary": (
+            "Proves which recent items the trackers named, which test each was mapped to, and the "
+            "exit status of each mapped test on this exact tree. It does NOT prove a test is the "
+            "right oracle (11.4.245), that an unmapped item is safe (11.4.43), or that a passing "
+            "test exercises the item's defect rather than a neighbour (11.4.115(F))."
+        ),
+    }
+    write_atomic(args.artifact, json.dumps(payload, indent=2, sort_keys=True) + "\n")
+    out(
+        f"RECENT-WORK: VALIDATED items={t['items']} tests_run={t['tests_run']} pass={t['pass']} "
+        f"fail={t['fail']} unmapped={t['unmapped']} red_missing={t['red_missing']} "
+        f"verdict={verdict} artifact={args.artifact}"
+    )
+    if args.strict and (t["unmapped"] or t["red_missing"]):
+        err(
+            f"RECENT-WORK: STRICT -- {t['unmapped']} item(s) have no runnable mapped test and "
+            f"{t['red_missing']} have no RED signal (11.4.43)."
+        )
+        return EXIT_NOT_FRESH
+    return EXIT_OK if verdict == "PASS" else EXIT_NOT_FRESH
+
+
+def do_check(root, args) -> int:
+    path = args.artifact
+    if not os.path.isfile(path):
+        err(
+            f"RECENT-WORK: MISSING -- no validation artefact at {path}. Run "
+            "scripts/testing/recent_work_validate.sh --write first (11.4.46)."
+        )
+        out("RECENT-WORK: MISSING")
+        return EXIT_NOT_FRESH
+    text = read_text(path)
+    if text is None:
+        err(f"RECENT-WORK: UNREADABLE -- {path} cannot be read.")
+        out("RECENT-WORK: MISSING")
+        return EXIT_NOT_FRESH
+    try:
+        data = json.loads(text)
+    except ValueError as exc:
+        err(f"RECENT-WORK: UNREADABLE -- {path} is not JSON: {exc}")
+        out("RECENT-WORK: MISSING")
+        return EXIT_NOT_FRESH
+    if not isinstance(data, dict) or data.get("schema") != SCHEMA:
+        err(f"RECENT-WORK: UNREADABLE -- {path} is not schema {SCHEMA}.")
+        out("RECENT-WORK: MISSING")
+        return EXIT_NOT_FRESH
+    fp = fingerprint(root)
+    saved = data.get("fingerprint") or {}
+    if saved.get("head") != fp["head"]:
+        err(
+            f"RECENT-WORK: STALE -- the artefact validated HEAD {saved.get('head', '?')}, this "
+            f"tree is {fp['head']}."
+        )
+        out("RECENT-WORK: STALE")
+        return EXIT_NOT_FRESH
+    if saved.get("tree_state") != fp["tree_state"]:
+        err(
+            "RECENT-WORK: STALE -- the working tree changed since validation "
+            f"({saved.get('tree_state', '?')} -> {fp['tree_state']})."
+        )
+        out("RECENT-WORK: STALE")
+        return EXIT_NOT_FRESH
+    ttl = int(data.get("ttl_hours") or 0)
+    if ttl > 0:
+        stamp = data.get("generated_at") or ""
+        try:
+            age_h = (time.time() - time.mktime(time.strptime(stamp, "%Y-%m-%dT%H:%M:%SZ"))) / 3600.0
+        except (ValueError, OverflowError):
+            age_h = None
+        if age_h is None or age_h > ttl:
+            err(f"RECENT-WORK: EXPIRED -- generated_at {stamp or '?'} is older than {ttl}h.")
+            out("RECENT-WORK: EXPIRED")
+            return EXIT_NOT_FRESH
+    if data.get("verdict") != "PASS" and not args.allow_failures:
+        tot = data.get("totals") or {}
+        err(
+            "RECENT-WORK: FAIL -- the artefact records "
+            f"{tot.get('fail', '?')} failing mapped test(s); re-validate after fixing, or pass "
+            "--allow-failures to record the decision."
+        )
+        out("RECENT-WORK: FAIL")
+        return EXIT_NOT_FRESH
+    tot = data.get("totals") or {}
+    out(
+        f"RECENT-WORK: FRESH items={tot.get('items', 0)} tests_run={tot.get('tests_run', 0)} "
+        f"pass={tot.get('pass', 0)} fail={tot.get('fail', 0)} verdict={data.get('verdict')} "
+        f"artifact={path}"
+    )
+    return EXIT_OK
+
+
+def main(argv: list[str]) -> int:
+    ap = argparse.ArgumentParser(add_help=True, description="recent-work validation (11.4.46)")
+    ap.add_argument("--root", default="")
+    g = ap.add_mutually_exclusive_group()
+    g.add_argument("--check", action="store_true", help="(default) is a fresh artefact present?")
+    g.add_argument("--write", action="store_true", help="run mapped tests, write the artefact")
+    g.add_argument("--list", action="store_true", help="print the inventory, write nothing")
+    ap.add_argument("--artifact", default="")
+    ap.add_argument("--window-days", type=int, default=7)
+    ap.add_argument("--ttl-hours", type=int, default=24)
+    ap.add_argument("--max-items", type=int, default=60)
+    ap.add_argument("--max-tests", type=int, default=4)
+    ap.add_argument("--timeout", type=int, default=300)
+    ap.add_argument("--allow-failures", action="store_true")
+    ap.add_argument("--strict", action="store_true")
+    ap.add_argument("--quiet", action="store_true")
+    args = ap.parse_args(argv)
+
+    root = os.path.realpath(
+        args.root or os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..")
+    )
+    if not os.path.isdir(root):
+        raise Fatal(EXIT_USAGE, f"no such root: {root}")
+    if not args.artifact:
+        args.artifact = artifact_default(root)
+    args.artifact = os.path.realpath(os.path.expanduser(args.artifact))
+    for name in ("window_days", "max_items", "max_tests", "timeout"):
+        if getattr(args, name) < 1:
+            raise Fatal(EXIT_USAGE, f"--{name.replace('_', '-')} must be >= 1")
+    if args.ttl_hours < 0:
+        raise Fatal(EXIT_USAGE, "--ttl-hours must be >= 0")
+
+    if args.list:
+        return do_list(root, args, manifest_entries(root))
+    if args.write:
+        return do_write(root, args, manifest_entries(root))
+    return do_check(root, args)
+
+
+if __name__ == "__main__":
+    try:
+        sys.exit(main(sys.argv[1:]))
+    except Fatal as exc:
+        err(f"recent_work_validate: {exc}")
+        sys.exit(exc.code)
+    except BrokenPipeError:  # pragma: no cover
+        sys.exit(EXIT_OK)

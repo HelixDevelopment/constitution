@@ -152,6 +152,22 @@ for md in "$d"/docs/*.md "$d"/README.md "$d"/docs/ctx/*.md; do
 done
 expect "M6 siblings with the SAME mtime PASS (not older != strictly newer)" 0 "$d"
 
+# --- M7: a STALE Status_Summary.md FAILs (the section 11.4.56 leg; it was a WARN, with the honest
+#         reason that no generator existed to fix it — `scripts/testing/generate_status_summary.sh`
+#         now exists, so the remedy exists and the leg is a FAIL) -------------------------------
+d="$tmp/M7"; fixture "$d"
+touch -t 199001010000.00 "$d/docs/ctx/Status_Summary.md"
+expect "M7 backdated Status_Summary.md FAILs (the summary must not be older than its Status.md)" 1 "$d"
+# --- M8: and the failure NAMES the generator that fixes it (a FAIL without a remedy is the
+#         section 11.4.201(1) false refusal this gate must never be) -------------------------
+bash "$gate" --root "$d" >"$tmp/m8.log" 2>&1
+if grep -q 'generate_status_summary.sh' "$tmp/m8.log"; then
+    pass "M8 the SUMMARY-STALE message names scripts/testing/generate_status_summary.sh"
+else
+    bad "M8 the SUMMARY-STALE message does not name the remedy"
+    sed 's/^/    /' "$tmp/m8.log" | head -6
+fi
+
 # --- S1: switch OFF is UNVERIFIED, never PASS ----------------------------
 d="$tmp/S1"; fixture "$d"
 expect "S1 switch OFF reports UNVERIFIED (rc 2, not 0)" 2 "$d" DOCS_EXPORT=0
@@ -165,5 +181,5 @@ if [ "$fails" -gt 0 ]; then
     printf 'META: FAIL — %s misclassified verdict(s); CM-DOCS-COMPOSITE-SYNC is not load-bearing as claimed.\n' "$fails"
     exit 1
 fi
-printf 'META: PASS — CM-DOCS-COMPOSITE-SYNC is load-bearing: 5 mutations FAIL the gate, and 3 golden-FALSE/unverified cases are correctly NOT reported as PASS.\n'
+printf 'META: PASS — CM-DOCS-COMPOSITE-SYNC is load-bearing: 6 mutations FAIL the gate (including the section 11.4.56 stale-summary leg, whose message names its remedy), and 3 golden-FALSE/unverified cases are correctly NOT reported as PASS.\n'
 exit 0
