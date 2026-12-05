@@ -245,19 +245,20 @@
 <h1 id="helix-constitution">Helix Constitution</h1>
 <p><img src="https://img.shields.io/badge/version-v73.8-green"
 alt="Version" /> <img
-src="https://img.shields.io/badge/anchors-313-green" alt="Anchors" />
+src="https://img.shields.io/badge/anchors-316-green" alt="Anchors" />
 <img src="https://img.shields.io/badge/groups-12-green" alt="Groups" />
-<img src="https://img.shields.io/badge/gates-222%2F222_paired-green"
+<img
+src="https://img.shields.io/badge/gates-226%2F227_paired-amber?color=ffbf00"
 alt="Gates" /> <img
-src="https://img.shields.io/badge/mutation__tests-229-green"
+src="https://img.shields.io/badge/mutation__tests-234-green"
 alt="Mutation" /> <img
-src="https://img.shields.io/badge/progressive-313_rules-green"
+src="https://img.shields.io/badge/progressive-316_rules-green"
 alt="Progressive" /> <img
 src="https://img.shields.io/badge/submodules-27%2F27_linked-green"
 alt="Submodules" /> <img
-src="https://img.shields.io/badge/twins-7%2F7_current-green"
+src="https://img.shields.io/badge/twins-0%2F7_current-red"
 alt="Twins" /> <img
-src="https://img.shields.io/badge/readiness-ready-green"
+src="https://img.shields.io/badge/readiness-blocked-red"
 alt="Readiness" /> <a
 href="https://deepwiki.com/HelixDevelopment/constitution"><img
 src="https://img.shields.io/badge/Ask-DeepWiki-6E4AFF"
@@ -688,16 +689,26 @@ bytes</td>
 </tr>
 <tr>
 <td>Indexed anchors</td>
-<td><strong>311</strong>, in <strong>12</strong> groups</td>
+<td><strong>315</strong>, in <strong>12</strong> groups</td>
 <td><code>constitution_index.yaml</code></td>
 </tr>
 <tr>
 <td>Highest anchor number</td>
-<td>§11.4.300 (§11.4.300 workable items mirrored one way to the Issues
-of every declared upstream as a default-OFF mechanism, database truth,
-visibility follows the owning repository, an undetermined or unproven
-leg UNCONFIRMED, engine-created footer-marked mirror issues carved out
-of the §11.4.296 scope ruling; §11.4.299 merged is not delivered until
+<td>§11.4.303 (§11.4.303 sensitive data lives only in a private nested
+git submodule: public repositories hold only the gitlink and the
+declaration, privacy read back from the hosting platform before and
+after every push, an absent private submodule makes every dependent
+build, signing and deployment refuse with no fallback, keys encrypted at
+rest with an operator-held passphrase, a published secret rotated and
+never purged by rewriting history; §11.4.302 every spotted issue is
+fixed, never left behind; §11.4.301 cost-tier default-deny, a
+pay-as-you-go alias defaults to its cheap model tier and an expensive
+tier needs the exact <code>HELIX_ALLOW_EXPENSIVE_MODELS=1</code> opt-in;
+§11.4.300 workable items mirrored one way to the Issues of every
+declared upstream as a default-OFF mechanism, database truth, visibility
+follows the owning repository, an undetermined or unproven leg
+UNCONFIRMED, engine-created footer-marked mirror issues carved out of
+the §11.4.296 scope ruling; §11.4.299 merged is not delivered until
 fast-forward pushed to every declared upstream and read back per
 upstream, a partial push is a defect, a blocked push is reported and
 never bypassed; §11.4.298 release gate per product: a deployable build
@@ -730,7 +741,7 @@ PROPOSED, evidence pending)</td>
 </tr>
 <tr>
 <td>Progressive rules</td>
-<td><strong>311</strong> rule files generated from the canon (311
+<td><strong>315</strong> rule files generated from the canon (315
 indexed anchors; the counts are equal but the sets differ: 5 indexed
 anchors without a rule file (§1.1, §2.1, §11.4.10.A, §11.4.184(I),
 §11.4.184(J)) and 5 rule files without an indexed anchor (§8, §9, §10,
@@ -747,15 +758,15 @@ lockstep per §11.4.157)</td>
 </tr>
 <tr>
 <td>Mechanism gates</td>
-<td><strong>195</strong> <code>cm_*</code> gates in
-<code>scripts/gates/</code>, <strong>195</strong> with a paired mutation
-test or outside self-test; <strong>199</strong> mutation tests in
+<td><strong>222</strong> <code>cm_*</code> gates in
+<code>scripts/gates/</code>, <strong>221</strong> with a paired mutation
+test or outside self-test; <strong>228</strong> mutation tests in
 total</td>
 <td><code>compute_badges.sh --facts</code></td>
 </tr>
 <tr>
 <td>Propagation gates</td>
-<td><strong>109</strong> <code>cm_covenant_114_*_propagation.sh</code>
+<td><strong>113</strong> <code>cm_covenant_114_*_propagation.sh</code>
 gates</td>
 <td><code>ls scripts/gates</code></td>
 </tr>

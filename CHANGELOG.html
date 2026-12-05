@@ -180,6 +180,65 @@
 <h1 id="changelog-helixdevelopmenthelixconstitution">Changelog —
 HelixDevelopment/HelixConstitution</h1>
 <h4
+id="sensitive-data-lives-only-in-a-private-nested-git-submodule-2026-11-30-not-a-release-11.4.303">Sensitive
+data lives only in a PRIVATE nested git submodule — 2026-11-30 (not a
+release): §11.4.303</h4>
+<ul>
+<li><strong>§11.4.303 (new anchor, operator mandate of 2026-11-30,
+quoted in the anchor):</strong> sensitive data kept under version
+control is committed only to a private own-org submodule; the visibility
+of every declared upstream is read back from its platform before the
+first add and before and after every push; a step that needs the data
+refuses when the submodule is absent and never falls back; keys are
+encrypted at rest and decrypted material lives only in memory or a 0600
+tmpfs file removed after the step; a value that reached a remote not
+read back <code>PRIVATE</code> is rotated, never purged by rewriting
+that remote’s history; a value only in local never-pushed commits is
+removed before the push after a §9.2 backup (§11.4.113 is absolute for
+pushed history). The anchor PUBLISHES the private submodule’s location,
+name, commit identifiers, change cadence and declaration — only the data
+is kept out — and it does not claim a clone without access can
+build.</li>
+<li><strong>Renumbering (§11.4.54, §11.4.227):</strong> the draft was
+numbered §11.4.301; <code>main</code> had meanwhile used §11.4.301
+(cost-tier default-deny, 2026-12-05) and §11.4.302 (every spotted issue
+is fixed, 2026-12-01), so this anchor is §11.4.303. The earlier number
+is recorded in the anchor’s numbering note and never reused. The
+cost-tier §11.4.301 block and its
+<code>CM-PAYG-DEFAULT-CHEAP-TIER</code> gate are byte-identical to
+<code>main</code>’s, verified by digest.</li>
+<li><strong>Amends an earlier operator mandate (operator-confirmed
+2026-11-30 (§11.4.66); inside the declared private submodule
+only):</strong> dated notes in §11.4.10 (rules (1) and (2) and the
+<code>.gitignore</code> check do not apply inside the private
+submodule), §11.4.10.A(4) (the history-purge route is closed for any
+value that reached a remote) and §11.4.30 class (4) (the 2026-05-15
+mandate; not applied inside the private submodule).</li>
+<li><strong>Gates:</strong> <code>CM-COVENANT-114-303-PROPAGATION</code>
+with its paired mutation test; deferrals <code>OWED-GATE-194</code> to
+<code>OWED-GATE-197</code> (189 to 193 were taken). The
+unimplemented-gate ratchet baseline stays at 0: the new propagation gate
+is implemented, so naming it adds no gap.</li>
+<li><strong>Regenerated, not hand-merged (§11.4.77):</strong>
+<code>constitution_index.yaml</code>, <code>groups/*.md</code>,
+<code>progressive/catalog.json</code>,
+<code>progressive/rules_manifest.json</code>,
+<code>progressive/rules/*.md</code>,
+<code>config/full_suite_manifest.tsv</code> and the README fact table
+are the generators’ output. The regeneration also cleared drift that
+predated this change: the README facts were three anchors and 27 gates
+stale, and three test files were absent from the full-suite
+manifest.</li>
+<li><strong>Recorded gaps, not fixed here:</strong> §11.4.69 has no
+reason code for an absent credential while §11.4.289(E) cites
+<code>credentials_absent</code> as if it were one; §11.4.233(G),
+§11.4.299(F)/(H) and §11.4.31 have no state for a declared private
+submodule that is absent by access, so
+<code>git clone --recurse-submodules</code> fails and the submodule
+instruments go BLIND on a clone without access (measured with git
+2.53.0).</li>
+</ul>
+<h4
 id="pretooluse-guards-are-now-registered-and-the-registration-is-proved-to-fire-2026-12-05-not-a-release-six-shipped-guards-wired-to-nothing-in-a-consumer-with-no-settings-file-at-all-con-698">PreToolUse
 guards are now REGISTERED, and the registration is proved to fire —
 2026-12-05 (not a release): six shipped guards, wired to nothing, in a
@@ -378,8 +437,8 @@ id="jev-activation-documentation-2026-12-02-not-a-release-ranking-failover-statu
 activation documentation — 2026-12-02 (not a release): ranking,
 failover, status reporting, calibration timers</h4>
 <ul>
-<li>Docs only (J-08, synced 2026-12-02): the Jev ranking is TypeSafe 5
-&gt; OpenRouter 8 &gt; local llmctl 10 &gt; LAN 20 (J-01), replacing
+<li><p>Docs only (J-08, synced 2026-12-02): the Jev ranking is TypeSafe
+5 &gt; OpenRouter 8 &gt; local llmctl 10 &gt; LAN 20 (J-01), replacing
 local 10 &gt; LAN 20 &gt; OpenRouter 30 &gt; TypeSafe 40. The
 claude_toolkit gate cascades by rank and classifies hop failures (402
 <code>out_of_credits</code>, 429, 401/403, 5xx, timeout, unreachable, no
@@ -399,7 +458,49 @@ dry-run by default and <code>--apply</code> waits for review. Root
 causes RC1..RC5 and the operator decisions are in
 <code>docs/jev/troubleshooting.md</code>. Workable items CON-600..607
 (all still <code>Queued</code> in the database):
-<code>docs/jev/WORKABLE_ITEMS_2026_12_01.md</code>.</li>
+<code>docs/jev/WORKABLE_ITEMS_2026_12_01.md</code>. #### Post-v73.4
+amendment — 2026-12-01 (not a release): §11.4.302 every spotted issue is
+fixed, never left behind; every change reaches main through a pull
+request, checked per repository</p></li>
+<li><p><strong>New root anchor §11.4.302</strong> (operator order of
+2026-12-01, ledger reference R20-669, quoted verbatim in the anchor;
+tracker item ATM-2354 of the consuming project, minted in its PR 338): a
+spotted issue, inside or outside the task, becomes its own item at once
+and is driven to a FIXED state; the only other terminal states are a
+§11.4.112 structural won’t-fix, not reproducible with a positive
+control, a linked duplicate or recurrence, obsolete with the removing
+change named, or a recorded operator decision; “tracked”, “mitigated”,
+“out of scope” and “pre-existing” are not end states (§11.4.261(D)
+TRACKED becomes an intermediate state). Every report ends with a
+findings list naming item ids. Every change lands on <code>main</code>
+of its own repository through a pull request, and for the root and every
+own-org submodule every remote branch outside <code>main</code> has an
+open pull request or a recorded exemption.</p></li>
+<li><p><strong>Instrument:</strong>
+<code>scripts/sync/verify_unmerged_have_prs.sh</code> (read-only; live
+heads by <code>git ls-remote</code>, open pull requests from a list or
+<code>gh</code>, exemptions as TSV; MERGED / OPEN-PR / EXEMPT / NO-PR /
+UNKNOWN; exit 0 / 1 / 2, 2 never a pass) with the paired test
+<code>scripts/gates/cm_unmerged_have_prs_mutation_test.sh</code> (U1 to
+U21; five tool mutants all killed). First live run on this repository:
+55 branches, 16 NO-PR (all <code>wip/*</code> preserve and
+review-pending refs), recorded for their own items.</p></li>
+<li><p><strong>Gates and data:</strong> propagation gate
+<code>CM-COVENANT-114-302-PROPAGATION</code> with its paired mutation
+test (generated wrappers), seam binding row, deferral
+<code>OWED-GATE-193</code> (<code>CM-EVERY-SPOTTED-ISSUE-FIXED</code>),
+four carriers in lockstep, regenerated index / groups / progressive
+files, <code>anchor_lib</code> group range
+(workable-items-and-tracking), universal count 198 -&gt; 199.</p></li>
+<li><p><strong>Fixed on the way (found red on main 2c0b3ad1, §11.4.302
+applied to itself):</strong>
+<code>run_full_suite.sh --verify-manifest</code> refused with 15
+problems (no manifest rows for <code>tests/pi-constitution/*</code> and
+<code>scripts/issue_sync/tests/test_review_fixes.py</code>, stale
+runner-guide census): rows generated and the guide re-synced;
+<code>compute_badges.sh --check</code> MISMATCH (gates 201 vs 203,
+mutation tests 206 vs 208): README badge row and fact rows
+recomputed.</p></li>
 </ul>
 <h4
 id="post-v73.4-amendment-2026-11-25-not-a-release-11.4.300-pipeline-facade-inbound-intake-c7-and-the-docs-chain-context-fix">Post-v73.4

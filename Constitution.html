@@ -1269,6 +1269,20 @@ update local files, audit captured artifacts.</li>
 before every commit:
 <code>git ls-files --cached | grep -E "\\.env$"</code> MUST show no real
 <code>.env</code> files (only <code>.env.example</code>).</p>
+<p><em>Amended 2026-11-30 by §11.4.303 (operator mandate of 2026-11-30,
+verbatim in §11.4.303: “make sure that sensitive data goes into PRIVATE
+nested Git Submodule! This RULE MUST be applied / followed everywhere
+and part of our root Constitution (Submodule)”). This amends the earlier
+mandate quoted above; the precedence is operator-confirmed 2026-11-30
+(§11.4.66). Rules (1) and (2) and the <code>.gitignore</code> check
+above do not apply inside the declared private submodule of §11.4.303
+(an own-org repository whose every upstream reads back
+<code>PRIVATE</code>) to the sensitive data §11.4.303 places there,
+encrypted at rest per §11.4.303(D); in every other repository, the
+private submodule’s parent included, they apply unchanged. Rule (3) may
+load values from the initialised private submodule, decrypted at run
+time per §11.4.303(D). Rules (4) to (7) apply everywhere
+unchanged.</em></p>
 <h3
 id="a-pre-store-credential-leak-audit-user-mandate-2026-05-17">§11.4.10.A
 — Pre-store credential leak audit (User mandate, 2026-05-17)</h3>
@@ -1290,41 +1304,54 @@ the agent or human storing them MUST FIRST execute a repo-wide audit for
 prior leaks of THOSE specific values BEFORE storing.</p>
 <p>The audit MUST:</p>
 <ol type="1">
-<li><strong>Grep every tracked file</strong> for the literal credential
-value(s). <code>git ls-files | xargs grep -l &lt;value&gt;</code> is the
-canonical form. Search MUST cover all file types — <code>.md</code>,
+<li><p><strong>Grep every tracked file</strong> for the literal
+credential value(s).
+<code>git ls-files | xargs grep -l &lt;value&gt;</code> is the canonical
+form. Search MUST cover all file types — <code>.md</code>,
 <code>.json</code>, <code>.yaml</code>, <code>.kt</code>,
 <code>.go</code>, <code>.py</code>, <code>.sh</code>, <code>.sql</code>,
-build configs, docs.</li>
-<li><strong>Grep the entire git history</strong> for the literal
+build configs, docs.</p></li>
+<li><p><strong>Grep the entire git history</strong> for the literal
 credential value(s).
 <code>git log -S&lt;value&gt; --all --source --remotes</code> reveals
 historical commits even if the current tree is clean. A history-only
 leak is a §11.4.10 violation of equal severity to a tree-leak — anyone
 who pulled an older commit still has the value in their working copy of
-any branch they cloned.</li>
-<li><strong>Report findings to the operator BEFORE storing the new value
-in any operator-controlled location.</strong> The operator may then
-decide whether to (a) rotate the credential at the upstream provider
-before reusing, (b) accept the historical leak as a known-compromise and
-proceed, or (c) abort the storage. Storing the value without surfacing
-the audit is itself a §11.4 PASS- bluff at the security layer.</li>
-<li><strong>If a leak is found:</strong> open a forensic incident record
-per the project’s §6/§7 sixth-law-incidents discipline (or equivalent),
-redact the literal values from all tracked files in-place (replace with
-<code>&lt;redacted-per-§11.4.10&gt;</code> placeholders), and record an
-OPERATOR ACTION REQUIRED for rotation per §11.4.10 sub-clause 7. The
-redaction commit lives on master IMMEDIATELY; the history- purge
-follow-up (git-filter-repo / BFG / equivalent + force-push to every
-upstream) requires explicit per-operation operator authorization per
-§9.2.</li>
-<li><strong>Strengthen pre-push hook detection</strong> when a
+any branch they cloned.</p></li>
+<li><p><strong>Report findings to the operator BEFORE storing the new
+value in any operator-controlled location.</strong> The operator may
+then decide whether to (a) rotate the credential at the upstream
+provider before reusing, (b) accept the historical leak as a
+known-compromise and proceed, or (c) abort the storage. Storing the
+value without surfacing the audit is itself a §11.4 PASS- bluff at the
+security layer.</p></li>
+<li><p><strong>If a leak is found:</strong> open a forensic incident
+record per the project’s §6/§7 sixth-law-incidents discipline (or
+equivalent), redact the literal values from all tracked files in-place
+(replace with <code>&lt;redacted-per-§11.4.10&gt;</code> placeholders),
+and record an OPERATOR ACTION REQUIRED for rotation per §11.4.10
+sub-clause 7. The redaction commit lives on master IMMEDIATELY; the
+history- purge follow-up (git-filter-repo / BFG / equivalent +
+force-push to every upstream) requires explicit per-operation operator
+authorization per §9.2.</p>
+<p><em>Amended 2026-11-30 by §11.4.303(H) (operator mandate of
+2026-11-30, quoted in §11.4.303; operator-confirmed 2026-11-30
+(§11.4.66)); §11.4.113 (2026-06-03) had already removed the force-push
+it relies on. The history-purge follow-up with a force-push named in the
+sentence above is CLOSED for any value that reached a remote: no
+filter-repo, no BFG, no non-fast-forward overwrite of a remote ref, with
+or without authorization. The remedy is rotation (§11.4.10 rule (7))
+plus the in-place redaction commit, per §11.4.303(H)(1); a value that
+cannot be rotated follows §11.4.303(H)(3). A value present only in local
+commits that never reached any remote is removed from them before the
+push per §11.4.303(H)(2).</em></p></li>
+<li><p><strong>Strengthen pre-push hook detection</strong> when a
 previously-undetected class of literal credential is discovered. The
 pre-push hook’s credential-pattern grep MUST be extended to catch the
 specific pattern class that escaped (literal usernames matched with
 literal passwords in the same file, well-known credential SHA-256
 hashes, org-specific naming conventions for service accounts, etc.). The
-extension MUST land in the same commit as the redaction.</li>
+extension MUST land in the same commit as the redaction.</p></li>
 </ol>
 <p>Pre-build gate (recommended)
 <code>CM-PRE-STORE-CREDENTIAL-AUDIT</code> (when implemented in
@@ -3001,7 +3028,23 @@ secrets even as examples).</li>
 <li><code>api_keys.sh</code>, any file containing
 <code>BEGIN PRIVATE KEY</code>, credential tokens, or session
 cookies.</li>
-</ul></li>
+</ul>
+<p><em>Amended 2026-11-30 by §11.4.303 (operator mandate of 2026-11-30,
+verbatim in §11.4.303: “make sure that sensitive data goes into PRIVATE
+nested Git Submodule! This RULE MUST be applied / followed everywhere
+and part of our root Constitution (Submodule)”). This amends the
+verbatim mandate of 2026-05-15 quoted above; the precedence is
+operator-confirmed 2026-11-30 (§11.4.66). Class (4) and the matching
+part of <code>CM-GITIGNORE-PRECOMMIT-AUDIT</code> do not apply inside
+the declared private submodule of §11.4.303 (an own-org repository whose
+every upstream reads back <code>PRIVATE</code>) to the sensitive data
+§11.4.303 places there, encrypted at rest per §11.4.303(D). Everywhere
+else, the private submodule’s parent included, class (4) applies
+unchanged; the parent tracks only the private submodule’s gitlink, at a
+path no <code>.gitignore</code> pattern matches (§11.4.303 Terms; the
+<code>secrets/</code> pattern above matches a submodule path
+<code>secrets</code>). Classes (1) to (3) and (5) to (7) bind the
+private submodule like any repository.</em></p></li>
 <li><p><strong>Generated reports / logs</strong> — <code>*.log</code>,
 <code>coverage.out</code>, <code>*.coverage</code>,
 <code>htmlcov/</code>, <code>*.gcda</code>, <code>*.gcno</code>,
@@ -41326,5 +41369,727 @@ mutation test
 <code>--skip-payg-gate</code>,
 <code>--unclassified-counts-as-cheap</code>,
 <code>--silent-tier-upgrade</code> flag exists.</strong></p>
+<h3
+id="every-spotted-issue-is-fixed-never-left-behind-any-issue-bug-defect-gap-or-broken-test-that-any-agent-human-gate-review-or-audit-spots-inside-or-outside-the-current-task-becomes-its-own-tracked-item-and-is-driven-to-a-fixed-state-tracking-a-mitigation-a-note-or-a-report-is-never-the-end-state-and-every-change-reaches-main-through-a-pull-request-in-the-project-root-and-in-every-own-org-submodule-checked-deterministically-per-repository-user-mandate-2026-12-01">§11.4.302
+— Every spotted issue is fixed, never left behind: any issue, bug,
+defect, gap or broken test that any agent, human, gate, review or audit
+spots, inside or outside the current task, becomes its own tracked item
+and is driven to a FIXED state; tracking, a mitigation, a note or a
+report is never the end state; and every change reaches
+<code>main</code> through a pull request in the project root and in
+every own-org submodule, checked deterministically per repository (User
+mandate, 2026-12-01)</h3>
+<p><strong>Forensic anchor — verbatim operator order (2026-12-01,
+relayed by the conductor of a consuming project, ledger reference
+R20-669):</strong> “Do FIX any issues we spot! No issues or bugs can be
+left behind or ignored! Add this very point into our root Constitution
+(Submodule) if there is no any! Make sure after any changes we do bring
+such changes to main via PRs! For main repo and for all of our
+Submodules (fully deterministically).”</p>
+<p><strong>The gap this anchor closes (stated so it is not restated
+elsewhere, §11.4.227).</strong> §11.4.197 and §11.4.202 turn a report
+into a tracked item; §11.4.102 starts the root-cause investigation the
+moment a problem is spotted; §11.4.292 makes the reproduction come
+first; §11.4.261(D) lets a finding end as “closed OR
+tracked-with-honest-mitigation”; §11.4.67 quotes an earlier operator
+line (“any issue we spot must be fixed”) but its rule is scoped to
+shell-script parseability. No anchor said that a spotted issue MUST end
+FIXED, that “out of scope” or “pre-existing” is not an end state, or
+that the changes waiting outside <code>main</code> of every own
+repository are listed and accounted for by a deterministic check.
+§11.4.288, §11.4.297 and §11.4.299 say how a change lands and is pushed;
+they do not find the change that never got a pull request.</p>
+<p><strong>(A) SCOPE.</strong> “Spotted” means observed during any work
+by anyone or anything: an agent (author, reviewer, lander, auditor), a
+human, a gate, a test, a build, a review, an audit sweep (§11.4.261(B)),
+a runtime log. It covers the project root and every own-org submodule at
+any depth, the constitution included, and it covers issues outside the
+task being worked on. An issue in a third-party component is in scope as
+far as the project can act: the project’s own workaround, pin, patch or
+upstream report (§11.4.28).</p>
+<p><strong>(B) RECORD AT ONCE.</strong> Every spotted issue becomes, in
+the same session, its own workable item (§11.4.197, §11.4.202, §11.4.148
+description, §11.4.214 recurrence links to the existing item instead of
+a new id) carrying the spotting evidence (path, sha256, time, command).
+A hand-back, review, audit or session report ends with a findings list
+in which every spotted issue names its item id; a finding without an
+item id is a defect of that report. Prose acknowledgement without an
+item is the loss §11.4.197 forbids.</p>
+<p><strong>(C) DRIVE TO FIXED.</strong> Every such item is driven, by
+the spotter or through the standing work queue (§11.4.87, §11.4.103,
+§11.4.126), through reproduction (§11.4.292), root cause (§11.4.102),
+the fix, the §11.4.108 four-layer verification and a §11.4.135 permanent
+regression guard. The ONLY terminal states other than fixed and verified
+are: (1) a §11.4.112 structural-impossibility won’t-fix with its
+evidence; (2) not reproducible with a positive control (§11.4.292); (3)
+a duplicate or recurrence linked to its parent item (§11.4.214); (4)
+obsolete, with the change that removed the defective surface named; (5)
+a recorded operator decision (§11.4.66) that rules the fix out, quoted
+on the item. “Out of scope”, “pre-existing”, “not my task”, “known
+issue”, “flaky”, “cosmetic”, “low priority”, “will do later”, “tracked”
+and “mitigated” are NOT terminal states. Under this anchor §11.4.261(D)
+TRACKED is an intermediate state: the finding stays open and counted
+until it reaches one of the terminal states above.</p>
+<p><strong>(D) WHAT STAYS OPEN IS NOT LEFT BEHIND, AND NOTHING IS
+BYPASSED.</strong> The fix still obeys every other rule: §11.4.293 scope
+discipline (the fix rides its OWN item, task branch and pull request,
+never an unrelated commit); a hardware surface without its hardware is
+recorded <code>blocked-no-device-with-recorded-blocker</code> and stays
+open on the queue (§11.4.292); a path owned by a human is reported to
+its owner and never changed, disabled or bypassed by an agent, and the
+item stays open and assigned (§11.4.66); a test is never changed so that
+it passes (§1.1). Such an item is open with a named blocker and owner,
+which is honest; an item closed, dropped or left unrecorded to make the
+list shorter is the violation.</p>
+<p><strong>(E) EVERY CHANGE REACHES <code>main</code> THROUGH A PULL
+REQUEST, DETERMINISTICALLY, IN EVERY OWN REPOSITORY.</strong> Every
+change, a fix or any other, lands on <code>main</code> of its own
+repository through a pull request (§11.4.297 where the project declares
+pull-request delivery; §11.4.288 otherwise lands it on
+<code>main</code>), is pushed to every upstream and read back
+(§11.4.299), submodule first and parent pointer after it (§11.4.299(C)),
+unless a recorded hold (§11.4.66) stops a step: a hold is reported with
+the step, never bypassed. “Deterministically” means a read-only
+instrument, not memory: for the root and for every own-org submodule,
+every branch of the hosting remote whose tip is not contained in
+<code>main</code> MUST have an OPEN pull request or a recorded exemption
+(a preserved reference, a branch closed with a reason, as DATA with a
+non-empty reason). A branch with changes outside <code>main</code>, no
+open pull request and no exemption is a §11.4.302 finding and is
+recorded under clause (B). The constitution ships
+<code>scripts/sync/verify_unmerged_have_prs.sh</code> (read-only; reads
+the live heads with <code>git ls-remote</code>, the open pull requests
+from a list or from <code>gh</code>, and the exemption TSV; per branch
+MERGED / OPEN-PR / EXEMPT / NO-PR / UNKNOWN; exit 0 every branch
+accounted for, 1 any NO-PR, 2 cannot determine, never a pass; precedence
+1 over 2 over 0) with the paired mutation test
+<code>scripts/gates/cm_unmerged_have_prs_mutation_test.sh</code>. The
+item-level gate <code>CM-EVERY-SPOTTED-ISSUE-FIXED</code> is owed
+(<code>OWED-GATE-189</code>): the hand-back formats, the tracker and the
+fleet list are consuming-project DATA.</p>
+<p><strong>(F) WHAT THIS ANCHOR DOES NOT CHANGE.</strong> §11.4.102,
+§11.4.197, §11.4.202, §11.4.261, §11.4.288, §11.4.292, §11.4.293,
+§11.4.297 and §11.4.299 keep their full text; this anchor adds the
+fixed-is-the-end-state rule of clause (C), the record-at-once and
+findings-list rule of clause (B), the honest-open rule of clause (D) and
+the per-repository no-change-without-a-pull-request check of clause (E).
+Force-push stays forbidden (§11.4.113).</p>
+<p><strong>Honest boundary (§11.4.6).</strong> The instrument proves
+what the remote and the pull-request list answered at that moment, for
+the branches of one remote; changes that exist only in a local clone or
+in a stash are outside what it can see and are covered by clause (B)
+(the spotter records them). Fixing every spotted issue does not make the
+project flawless: an issue nobody spotted is out of reach of this anchor
+and stays the business of §11.4.118 discovery pressure and §11.4.261
+audits.</p>
+<p>Composes §1.1 / §11.4.6 / §11.4.17 / §11.4.28 / §11.4.66 / §11.4.87 /
+§11.4.102 / §11.4.103 / §11.4.108 / §11.4.112 / §11.4.113 / §11.4.118 /
+§11.4.126 / §11.4.135 / §11.4.148 / §11.4.197 / §11.4.202 / §11.4.214 /
+§11.4.227 / §11.4.261 / §11.4.288 / §11.4.292 / §11.4.293 / §11.4.297 /
+§11.4.299.</p>
+<p>Classification: universal (§11.4.17) — no repository, account, host
+or project literal; the consuming project supplies its tracker, its
+fleet of own repositories, its pull-request lists and its exemption data
+as DATA.</p>
+<p><strong>Canonical authority:</strong> constitution submodule <a
+href="Constitution.md"><code>Constitution.md</code></a> §11.4.302.</p>
+<p><strong>Non-compliance is a release blocker. No escape hatch — no
+<code>--out-of-scope-means-done</code>,
+<code>--tracked-is-closed</code>, <code>--pre-existing-is-fine</code>,
+<code>--note-instead-of-item</code>, <code>--skip-findings-list</code>,
+<code>--change-without-pr</code>, <code>--forgotten-branch-OK</code>,
+<code>--close-to-shorten-list</code> flag exists.</strong></p>
+<h3
+id="pis-working-spinner-is-a-known-cpu-sink-that-makes-long-sessions-appear-stuck-the-remedy-is-a-declared-pi-extension-and-every-host-running-pi-for-this-project-must-carry-the-declared-extension-set-user-mandate-2026-12-05">§11.4.304
+— Pi’s working spinner is a known CPU sink that makes long sessions
+appear STUCK; the remedy is a declared Pi extension and every host
+running Pi for this project MUST carry the declared extension set (User
+mandate, 2026-12-05)</h3>
+<p><strong>Forensic anchor — the observed symptom and its
+cause.</strong> A long Pi session on this project stalls: the terminal
+stops making progress and the session LOOKS STUCK while <code>pi</code>
+burns a third to two-fifths of a CPU core. The cause is the WORKING
+SPINNER, not the model, the network or the context: pi redraws the
+ENTIRE transcript once per animation frame — twelve times a second, for
+as long as the agent works — so the cost of one redraw is paid twelve
+times a second on a transcript that can be a hundred thousand tokens
+long. Measured on the remedy’s own upstream package
+(<code>@pi-plugins/no-spinner</code> 0.1.0, <code>package.json</code>
+description and <code>README.md</code> “Why”, re-readable on any host
+that has it installed): <em>“Pi redraws the screen for every spinner
+frame, 12 times a second, and each redraw renders the transcript again.
+In a long session that takes a large share of a CPU core for as long as
+pi works: about 40% in fullscreen mode and 18% in regular mode, compared
+with 4 to 6% without the spinner.”</em> The operator measured the same
+defect on this project’s host at 33–40% of a core, falling to 4–6% with
+the extension installed. A CPU-bound redraw loop that never yields
+progress on screen is indistinguishable, from the operator’s seat, from
+a hang — which is why the DEFECT presents as “the session is stuck” and
+not as “the terminal is busy”.</p>
+<p><strong>(A) THE DEFECT IS NAMED, ITS REMEDY IS A PACKAGE, AND THE
+REMEDY IS ALREADY ADOPTED.</strong> The defect id is
+<code>pi-spinner-cpu</code>. The remedy is a Pi extension that removes
+the working spinner (authoritative:
+<code>npm:@pi-plugins/no-spinner</code>, which stops the animation
+entirely, so pi redraws only when something on screen actually changes)
+or, as a narrower alternative, one that replaces the animation with a
+static dot (<code>npm:pi-static-working-indicator</code>). The operator
+adopted the first and it IS installed and active on this host — verified
+2026-12-05 by <code>pi list</code> (the package resolves under
+<code>~/.pi/agent/npm/node_modules/@pi-plugins/no-spinner</code>) and by
+its entry in the <code>packages</code> array of
+<code>~/.pi/agent/settings.json</code>.</p>
+<p><strong>(B) THERE IS NO SUPPORTED ENVIRONMENT-VARIABLE SWITCH, AND
+NONE MAY BE INVENTED.</strong> This was researched, not assumed:
+<code>pi --help</code> on pi 1.8.0 names no spinner or animation option,
+and no <code>PI_NO_SPINNER</code>-style variable appears in the CLI
+help, in the extension’s own documentation, or in the host’s
+<code>settings.json</code>. A supported env-var switch COULD NOT BE
+CONFIRMED, so this anchor declares none (§11.4.6). The documented route
+is the PACKAGE: <code>pi install npm:@pi-plugins/no-spinner</code>. An
+agent that “fixes” this by exporting an invented variable has produced a
+§11.4 PASS-bluff at the environment layer — the variable would be read
+by nothing and the spinner would keep burning the core.</p>
+<p><strong>(C) THE MANDATORY-EXTENSION RULE.</strong> Every host that
+runs Pi for this project MUST carry the DECLARED Pi package set. The
+requirement is a rule and not a preference because a missing package
+degrades SILENTLY: no command fails, no test turns red, no gate reports
+anything — the capability is simply absent and its symptom returns. The
+declared set is DATA
+(<code>scripts/agent_extensions/pi_required_packages.tsv</code>,
+§11.4.35), one row per package carrying its requirement class, the
+capability GROUP it satisfies, the defect id it prevents, and a reason
+that cites re-readable evidence. A consumer with a different set
+overrides the file; it never edits the engine.</p>
+<p><strong>(D) THE RULE IS ENFORCED AT A SEAM, NOT IN PROSE
+(§11.4.205).</strong> Three cooperating pieces, each with one owner: *
+<strong>Install + verify</strong> —
+<code>scripts/agent_extensions/install_pi_required_packages.sh</code>
+reads the live <code>packages</code> array, installs what the
+declaration requires through the pi CLI (the documented owner of that
+array), and then VERIFIES the result on BOTH surfaces — the settings
+array AND <code>pi list</code> — because an install command’s own exit
+status is not proof that anything landed (§11.4.200, §11.4.108 layer 3).
+It is IDEMPOTENT (a second run reports every row <code>present</code>
+and writes nothing), it NEVER rewrites <code>settings.json</code> itself
+(so an operator’s existing entries, their order and every unrelated key
+are untouched by construction), and a FAILED fetch is a recorded SKIP
+(§11.4.3) — never a hard failure of the caller’s setup or update, and
+never a PASS. * <strong>Assert</strong> — <code>scripts/setup.sh</code>
+and <code>scripts/update.sh</code> re-assert the declared set on EVERY
+pass by delegating to the installer through
+<code>install_agent_extensions.sh</code>, and print any drift they found
+or repaired. An UPDATE is the pass where drift actually happens (a
+package can be dropped, renamed or superseded), which is why
+re-assertion is unconditional rather than install-time-only. *
+<strong>Gate</strong> — <code>CM-PI-REQUIRED-EXTENSIONS-PRESENT</code>
+(<code>scripts/gates/cm_pi_required_extensions_present.sh</code>)
+asserts the declaration READ-ONLY: PASS when every required group is
+satisfied, FAIL when one is unsatisfied on a host that HAS pi, BLIND
+when the settings surface cannot be read while pi is present, and SKIP
+(never PASS) when there is no pi CLI on the host at all — the
+requirement is LATENT there (§11.4.96), not satisfied. <strong>Where a
+platform has no extension mechanism the answer is
+<code>unsupported</code> with a reason</strong>, never a config file
+that does nothing (§11.4.280): with no <code>pi</code> on PATH the
+installer reports <code>unsupported</code> per declared row and exits 5,
+and 5 is deliberately not 0 so no wrapper can read it as a pass.</p>
+<p><strong>(E) ONE SATISFIER PER GROUP — THE DUPLICATE RULE
+(§11.4.228).</strong> A capability group is satisfied by AT LEAST ONE of
+its declared members, never by all of them by force. Where two packages
+remedy the same defect (<code>no-spinner</code> and the static-dot
+indicator both remedy <code>pi-spinner-cpu</code>), the declaration
+marks one <code>required</code> and the other <code>alternate</code>,
+the installer installs only the first unsatisfied member, and the
+register (<code>scripts/agent_extensions/host_pi_packages.tsv</code>)
+records exactly one as <code>authoritative</code> with the rest
+<code>superseded-by:</code> plus a removal ticket. Two remedies loaded
+for one defect is a duplicate that leaves no single source of truth for
+the behaviour.</p>
+<p><strong>(F) HONEST BOUNDARY (§11.4.6).</strong> This anchor is about
+the HOST’s Pi surface, and it proves exactly that much: * An extension
+changes RENDERING and BEHAVIOUR of the agent harness; it proves NO
+capability of the project works. A registered package proves
+registration, not correctness — every functional claim still owes
+§11.4.108 (four layers), §11.4.185 (manual QA) and §11.4.262 (machine
+evidence). * The CPU figures are the UPSTREAM package’s own measurement
+plus the operator’s observation on this host; they were NOT
+independently re-measured by the change that landed this anchor, and
+they are a property of pi’s renderer at a given version, not a law. They
+are cited because they are re-readable, not because a gate depends on
+the exact percentage. * The remedy’s own stated limits, carried here
+rather than glossed: it applies in INTERACTIVE TERMINAL MODE only, and
+pi still redraws once a second while a bash/codemode tool runs. The
+extension reduces the standing cost of idling; it does not make redraws
+free. * The installer’s fixture test (§11.4.289(C)(2)) proves the
+DETECTION / INSTALL / VERIFY / SKIP LOGIC against a stubbed pi CLI. It
+proves nothing about npm reachability or about the real
+<code>pi install</code>, which need a live host and are reported as
+such.</p>
+<p><strong>(G) ANTI-BLUFF — FOUR LAYERS.</strong> (1) this anchor; (2)
+the two scripts and the gate above, each documented per §11.4.18; (3)
+the LIVE host census — <code>CM-PI-REQUIRED-EXTENSIONS-PRESENT</code>
+run against the real home is the standing evidence, and on 2026-12-05 it
+reported PASS with the authoritative member <code>present</code> on both
+surfaces; (4) the paired §1.1 mutation suite
+<code>tests/extensions/test_pi_required_packages_mutation.sh</code>,
+which kills seven mutations — <code>--check</code> that installs, both
+remedies forced, a read failure read as “empty”, a failed fetch accepted
+as success, no-CLI reported as PASS, the gate downgrading FAIL to SKIP,
+and an install that clobbers the operator’s file — against a GREEN
+baseline of the 37-assertion functional suite
+<code>tests/extensions/test_pi_required_packages.sh</code> (fixture HOME
+only; the operator’s <code>~/.pi</code> is never written by a test,
+§11.4.287).</p>
+<p>Composes §1.1 / §11.4.3 / §11.4.6 / §11.4.17 / §11.4.18 / §11.4.28 /
+§11.4.35 / §11.4.96 / §11.4.108 / §11.4.200 / §11.4.201 / §11.4.205 /
+§11.4.227 / §11.4.228 / §11.4.262 / §11.4.272 / §11.4.280 / §11.4.287 /
+§11.4.289.</p>
+<p>Classification: universal (§11.4.17) — no package name, path or host
+literal is normative; the declared set, the home directory and the
+settings path are consumer DATA (§11.4.35). The rule that a host running
+the agent harness MUST carry its declared extension set is not
+configurable, and <code>pi-spinner-cpu</code> is the anchor’s named
+instance of the class “a silently-absent extension whose symptom looks
+like a hang”.</p>
+<p><strong>Canonical authority:</strong> constitution submodule <a
+href="Constitution.md"><code>Constitution.md</code></a> §11.4.304.</p>
+<p><strong>Propagation gate
+<code>CM-COVENANT-114-304-PROPAGATION</code></strong> (literal
+<code>11.4.304</code> as a block-start, exactly-once per governance
+file, lockstep across carriers) + <strong>implemented mechanism gate
+<code>CM-PI-REQUIRED-EXTENSIONS-PRESENT</code></strong>
+(<code>scripts/gates/cm_pi_required_extensions_present.sh</code>) +
+engine
+<code>scripts/agent_extensions/install_pi_required_packages.sh</code> +
+DATA <code>scripts/agent_extensions/pi_required_packages.tsv</code> +
+paired §1.1 mutation suite
+(<code>tests/extensions/test_pi_required_packages_mutation.sh</code>,
+7/7 mutations killed over a 37/37 GREEN baseline). Guides:
+<code>docs/scripts/install_pi_required_packages.md</code>,
+<code>docs/scripts/cm_pi_required_extensions_present.md</code>.</p>
+<p>Non-compliance is a release blocker regardless of context. No escape
+hatch — no <code>--assume-spinner-ok</code>,
+<code>--skip-pi-extension-assert</code>,
+<code>--invent-env-var-switch</code>,
+<code>--clobber-operator-settings</code>,
+<code>--install-failure-ignored-as-pass</code>,
+<code>--no-cli-counts-as-satisfied</code> flag exists.</p>
+<h3
+id="sensitive-data-lives-only-in-a-private-nested-git-submodule-every-key-token-credential-certificate-personal-record-and-sensitive-configuration-a-project-keeps-under-version-control-is-committed-only-to-a-private-own-org-repository-nested-as-a-submodule-at-a-declared-path-public-repositories-hold-its-gitlink-and-its-declaration-never-the-data-privacy-is-read-back-from-the-hosting-platform-before-and-after-every-push-never-assumed-an-absent-private-submodule-makes-every-dependent-build-signing-and-deployment-refuse-never-fall-back-keys-are-encrypted-at-rest-with-a-passphrase-only-the-operator-holds-a-secret-that-reached-a-remote-not-read-back-as-private-is-rotated-never-purged-by-rewriting-that-remotes-history-user-mandate-2026-11-30">§11.4.303
+— Sensitive data lives only in a PRIVATE nested git submodule: every
+key, token, credential, certificate, personal record and sensitive
+configuration a project keeps under version control is committed ONLY to
+a private own-org repository nested as a submodule at a declared path;
+public repositories hold its gitlink and its declaration, never the
+data; privacy is read back from the hosting platform before and after
+every push, never assumed; an absent private submodule makes every
+dependent build, signing and deployment refuse, never fall back; keys
+are encrypted at rest with a passphrase only the operator holds; a
+secret that reached a remote not read back as private is rotated, never
+purged by rewriting that remote’s history (User mandate,
+2026-11-30)</h3>
+<p><strong>Forensic anchor — verbatim operator mandate
+(2026-11-30):</strong> “make sure that sensitive data goes into PRIVATE
+nested Git Submodule! This RULE MUST be applied / followed everywhere
+and part of our root Constitution (Submodule)”. The operator decided
+(2026-11-30, relayed by the conductor of a consuming project, not
+verbatim) that this is a NEW anchor and not an extension of
+§11.4.10.</p>
+<p><strong>Numbering note (§11.4.54, §11.4.227).</strong> The relayed
+decision named this anchor §11.4.299. On the canonical <code>main</code>
+read on 2026-11-30 (tip <code>2c0b3ad1</code>), §11.4.299 (merged is not
+delivered until pushed, 2026-11-24) and §11.4.300 (workable-items issue
+mirror, 2026-11-24) were already taken, so the rule was numbered
+§11.4.301. By the time it could land, <code>main</code> had itself used
+§11.4.301 (2026-12-05, cost-tier default-deny) and §11.4.302
+(2026-12-01, every spotted issue is fixed); an anchor number is never
+reused, so the rule lands at the next free number §11.4.303. The
+renumbering is operator-confirmed 2026-11-30 (§11.4.66); the earlier
+§11.4.301 numbering is recorded here and never reused.</p>
+<p><strong>Precedence over earlier mandates (amends an earlier operator
+mandate; operator-confirmed 2026-11-30 (§11.4.66)).</strong> §11.4.10
+rules (1) and (2) (“Credentials NEVER live in any file that git tracks”)
+and §11.4.30 class (4) (the verbatim operator mandate of 2026-05-15 that
+sensitive-data files are never versioned, applied recursively to every
+owned submodule) forbid committing sensitive data to any repository.
+This anchor requires committing it to one repository: the private
+submodule. The two cannot both hold for that repository. The basis for
+the precedence below is the operator mandate of 2026-11-30 quoted above,
+which is later and names the private nested submodule as the place for
+sensitive data. Rule: inside the private submodule, and only there,
+§11.4.10 rules (1) and (2) and §11.4.30 class (4) do not apply to the
+sensitive data this anchor places there (encrypted per clause (D)); in
+every other repository, the private submodule’s parent included, they
+apply unchanged. Dated amendment notes carrying this precedence are
+placed in §11.4.10, §11.4.10.A(4) and §11.4.30. This amends a verbatim
+earlier operator mandate; the precedence is operator-confirmed
+2026-11-30 (§11.4.66), limited to the declared private submodule.</p>
+<p><strong>The gap this anchor closes (stated so it is not restated
+elsewhere, §11.4.227).</strong> §11.4.10 keeps credentials out of every
+tracked file and loads them at run time from operator-populated,
+gitignored files; §11.4.10.A audits for prior leaks before a value is
+stored; §11.4.287 and §11.4.288 govern deletion and where work lives;
+§11.4.299(E) keeps a private repository’s pushes inside its visibility;
+§11.4.300 makes a tracker’s visibility follow its owning repository.
+None of them says where sensitive data that a project DOES need to keep,
+version and share (signing keys, release certificates, production
+configuration, service credentials, personal data used by the product)
+is kept. Left unsaid, that data ends up in a gitignored file on one host
+(lost with the host, invisible to every other clone, never reviewed) or
+in a tracked file of a public repository (published). This anchor names
+the one place: a private, own-org, nested git submodule.</p>
+<p><strong>Terms (named once).</strong> SENSITIVE DATA is, at minimum:
+private keys of any kind (signing, TLS, SSH, encryption), signing
+keystores and their aliases’ material, access tokens, API keys,
+passwords and other credentials, certificates with their private parts,
+personal data of real people, production secrets and every configuration
+value whose disclosure grants access or exposes a person; the consumer
+may add classes as DATA (§11.4.35), never remove these. NOT sensitive
+data under this anchor: contributor identity metadata that git and the
+hosting platform record by design (commit author and committer names and
+addresses, account names in a delivery or review configuration such as
+§11.4.297’s reviewer list), and data a person published about
+themselves; a person’s request to keep such metadata private is an
+operator question (§11.4.66), not a silent exception. A NON-EXPORTABLE
+KEY is a key held in a hardware security module, a hardware token or a
+platform-managed signing service that cannot be exported; it is never
+committed anywhere, and the private submodule holds only a REFERENCE to
+it (key identifier, slot, provider resource name), never the key. A
+PUBLIC REPOSITORY is any repository, submodule or mirror whose
+hosting-platform visibility is not read back as private (public,
+internal, unknown and unreadable all count as public here). The PRIVATE
+SUBMODULE is an own-org repository (§11.4.288 Terms) whose every
+declared upstream (§11.4.299(A)) reads back as private, nested as a git
+submodule of the consuming repository at a path the consumer declares
+(for example <code>private/</code>). The path must not be matched by any
+<code>.gitignore</code> pattern of the parent: measured 2026-11-30 with
+git 2.53.0, <code>git submodule add</code> refuses a path a
+<code>.gitignore</code> pattern matches (“The following paths are
+ignored by one of your .gitignore files”), and the §11.4.30 class (4)
+pattern <code>secrets/</code> matches the path <code>secrets</code>;
+forcing the add past that refusal is not allowed. The DECLARATION is the
+consumer’s tracked file (DATA, §11.4.35) naming the private submodule’s
+path, its repository URL (with no credential in it), the sensitive-data
+classes it holds and the build, signing and deployment steps that need
+it; it names classes and steps, never a value. Item names (variable and
+file names) may be listed in the declaration or, where a name itself
+tells an attacker where to look, only in a list kept inside the private
+submodule.</p>
+<p><strong>(A) ONE PLACE FOR SENSITIVE DATA.</strong> Sensitive data a
+project keeps under version control is committed ONLY inside the private
+submodule. It is never committed to the consuming repository, to any
+public submodule, to the constitution or to a hub engine, and never put
+in a public tracker, a public issue, a pull request on a public
+repository, a log, an evidence file or a document of a public
+repository. Pull requests, issues and documents of the private submodule
+itself, on platforms whose visibility reads back <code>PRIVATE</code>
+(clause (B), §11.4.300), may carry its data. The private submodule never
+nests a public repository that carries its data, and never holds a copy
+of the public code. WHAT THE PUBLIC REPOSITORY STILL SHOWS: it never
+holds the data, but it does hold and publish the private submodule’s
+<code>.gitmodules</code> entry (path, URL, and so the organisation and
+repository name), its gitlink (commit identifiers, and from the parent’s
+history the cadence of changes), its <code>helix-deps.yaml</code> entry
+(§11.4.31) and the declaration (classes, steps and, unless kept in the
+private submodule, item names). That metadata is public by design; a
+consumer for whom it is itself sensitive keeps the item names inside the
+private submodule and records any remaining exposure as an operator
+decision (§11.4.66). INTERPRETATION (the author’s reading, UNCONFIRMED
+by the operator): an operator’s local, never-committed runtime file
+allowed by §11.4.10(3) (a gitignored <code>.env</code> on one host)
+stays allowed as a local working copy of values whose versioned home is
+the private submodule; it is never the only copy of data the project
+needs, and it is never committed anywhere.</p>
+<p><strong>(B) PRIVACY IS READ BACK, NEVER ASSUMED.</strong> The
+visibility of EVERY declared upstream of the private submodule
+(§11.4.299(A)) is read back from its hosting platform through that
+platform’s own interface (for example a repository-metadata query) and
+recorded with the platform, the repository, the answer and the time: (1)
+before the private submodule is first added; (2) immediately before
+every push to an upstream, for that upstream; (3) immediately after
+every push, for that upstream. The closed verdict per upstream is
+<code>PRIVATE</code>, <code>NOT-PRIVATE</code> (public, internal or any
+other visibility) or <code>UNKNOWN</code> (no answer, no permission to
+read, unsupported platform). Only <code>PRIVATE</code> passes. On
+<code>NOT-PRIVATE</code> or <code>UNKNOWN</code> before a push, no push
+is made to that upstream (§11.4.299(D): reported BLOCKED, never
+bypassed). The reading after the push closes the race in which
+visibility changes between the reading and the push: if it is not
+<code>PRIVATE</code>, every value in the pushed commits is treated as
+published and clause (H) applies at once. A repository name, an
+organisation setting, a URL shape or an earlier reading is never a
+visibility read-back. A LOCAL step (build, test, signing on the host)
+does not change what a remote shows, so it does not need a fresh
+visibility reading: it uses the initialised private submodule as it is,
+and reports the age and verdict of the last recorded reading (report
+only, never a refusal on visibility alone). An offline or air-gapped
+host therefore builds and signs from an initialised private submodule;
+it does not push to the private submodule until a fresh reading of every
+upstream is <code>PRIVATE</code>. The visibility of the private
+submodule’s upstreams decides only whether a push to them is allowed; it
+is never a condition of a build, a test, a signing or a release step,
+which clause (C) governs.</p>
+<p><strong>(C) FAIL CLOSED WHEN THE PRIVATE SUBMODULE IS
+ABSENT.</strong> A build, signing, packaging, deployment or release step
+that needs sensitive data reads it only from the initialised private
+submodule (or from a value derived from it at run time). When the
+private submodule is absent, uninitialised, at a gitlink the clone
+cannot fetch, unreadable, or when a key in it cannot be decrypted, the
+step refuses with a non-zero exit and a reason that names the missing
+item by NAME, never by value (§11.4.252). It never falls back to a
+plaintext copy, to a value in the public tree, to an environment
+default, to a debug or test key presented as a release key, or to a
+stub, mock or generated stand-in (§11.4.289). A test that needs the data
+and cannot get it records an honest SKIP (§11.4.3, §11.4.289(E)) naming
+the variable or file only, never a PASS; a release step that cannot get
+it is BLOCKED, never green. SKIP reason code: the §11.4.69 closed set
+(<code>geo_restricted</code>, <code>operator_attended</code>,
+<code>hardware_not_present</code>, <code>topology_unsupported</code>,
+<code>network_unreachable_external</code>,
+<code>feature_disabled_by_config</code>,
+<code>artifact_not_yet_built</code>) has no member for an absent
+credential, and <code>credentials_absent</code>, which §11.4.289(E) and
+some tools cite, is NOT in it, so a helper that enforces the closed set
+rejects it at call time. No member of the set may be used to misstate
+the cause (§11.4.6). Until the operator decides whether to add a
+credential member to §11.4.69 (§11.4.66; owed, tracked), such a test
+does NOT call an enforcing closed-set SKIP helper (it would reject every
+code). It records its SKIP outside that helper, in the runner’s own SKIP
+record, with the marker <code>no-closed-set-code</code>, the cause
+<code>credentials_absent</code> and the variable name only; it never
+records a PASS, and the runner counts it as a SKIP, never as a PASS.
+Where the runner has no way to record a SKIP outside the helper, the
+test exits non-zero naming the cause (fail closed), and the gap is
+reported in both cases. A CLONE WITHOUT ACCESS to the private submodule
+(ABSENT BY ACCESS): the instruments that check every declared submodule
+fail or report BLIND on such a clone as they are written today: the
+§11.4.233(G) preflight (classes ABSENT/UNINITIALISED and UNFETCHABLE
+fail closed), the §11.4.299(F) parity check (an uninitialised own
+submodule is exit 2) and §11.4.299(H) latest check, and the §11.4.31
+manifest gate (a manifest is required in every own-org repository
+declared in <code>.gitmodules</code>).
+<code>git clone --recurse-submodules</code> also fails: measured
+2026-11-30 with git 2.53.0, a submodule whose URL cannot be reached made
+the recursive clone exit 1, and setting <code>update = none</code> for
+that submodule in <code>.gitmodules</code> made it skip the submodule
+(“Skipping submodule”) and exit 0; that measurement used an unreachable
+local URL, not a hosting platform refusing access, so behaviour against
+a real private remote is UNCONFIRMED. Recognising a DECLARED private
+submodule that is absent by access as a state of its own, in which only
+the declared sensitive steps refuse and the instruments above report it
+by name instead of failing the whole clone, is owed work (contract of
+<code>CM-SECRETS-ABSENT-FAILS-CLOSED</code>, below). Until it lands, a
+clone without access is NOT claimed to build or to pass those checks; it
+reports which checks failed and which steps it cannot run.</p>
+<p><strong>(D) KEYS ARE ENCRYPTED AT REST; THE PASSPHRASE IS THE
+OPERATOR’S.</strong> Private keys and signing keys inside the private
+submodule are stored encrypted with a tool the consumer declares as
+DATA. The passphrase or decryption key is held ONLY by the operator: it
+is never committed to any repository (the private submodule included),
+never written to an environment file, a log, an evidence file, agent
+memory or a transcript, and never typed by an agent from memory. A step
+that needs it runs operator-attended or through an operator-provided
+agent or keyring that exposes the operation, not the passphrase. Other
+sensitive-data classes are encrypted at rest as well unless a recorded
+operator decision (§11.4.66) names the class and accepts plaintext
+inside the private submodule. A non-exportable key is used where it
+lives (the module, token or signing service performs the operation);
+only its reference is in the private submodule. DECRYPTED MATERIAL AT
+RUN TIME lives only in process memory, or, when a tool needs a file, in
+a file of mode 0600 inside a directory of mode 0700 owned by the user
+running the step on a memory-backed file system (tmpfs) (§11.4.10(6));
+never on persistent disk, never inside a repository’s working tree,
+never in a container image layer, a build cache or an artifact; it is
+removed when the step ends, on failure as well as on success (for
+example through an exit trap). A host that has no memory-backed file
+system for this refuses the step and names the reason. The private
+submodule’s privacy (clause (B)) is a second barrier, never a
+replacement for encryption of keys.</p>
+<p><strong>(E) NEVER PRINTED, LOGGED OR COMMITTED (§11.4.10).</strong>
+No agent, script, hook, test or tool prints, logs, echoes, records or
+commits a sensitive value; reports, gates and inventories name the item,
+its class and its path only. A command line that would carry a value (an
+argument, a URL with a token) is replaced by a file descriptor, an
+environment variable read by name, or the platform’s credential
+helper.</p>
+<p><strong>(F) THE PRIVATE SUBMODULE FOLLOWS THE WORK-ON-MAIN AND PUSH
+RULES.</strong> Its changes are made on its <code>main</code> and land
+there (§11.4.288); the consuming repository’s gitlink records a commit
+reachable from the private submodule’s <code>main</code> on every one of
+its upstreams (§11.4.288(D)); the parent pointer moves only after the
+private submodule’s merged <code>main</code> is read back on every
+upstream (§11.4.299(C)), and every one of those upstreams must read
+<code>PRIVATE</code> under clause (B). It is listed in the consuming
+repository’s <code>helix-deps.yaml</code> like any own-org dependency
+(§11.4.31; this anchor adds no key to that closed schema; its private
+status is carried by the declaration). Pull-request delivery
+(§11.4.297), where declared, applies to it unchanged, on its own private
+platform; those pull requests carry its data and are therefore allowed
+only where clause (B) reads the platform <code>PRIVATE</code>. Its
+workable items, if mirrored, go only to trackers whose visibility reads
+private (§11.4.300).</p>
+<p><strong>(G) EXISTING SENSITIVE DATA: INVENTORY BY NAME, THEN MIGRATE
+BY REVIEWED CHANGE.</strong> On adoption, and whenever a new class is
+declared, every own repository (the project root and every own-org
+submodule) is scanned, in its tracked tree and in its whole history,
+with a control-needled instrument (§11.4.273: a known-present synthetic
+needle must be found and a fabricated one must not). The inventory
+records, for each finding, the repository, the path, the commit range,
+the class and the item NAME, never the value, and is itself tracked only
+inside the private submodule when it names locations an attacker could
+use. Each item is then moved into the private submodule and removed from
+the public tree by an ordinary reviewed change (§11.4.142, §11.4.209; a
+pull request where §11.4.297 is declared), one tracked item per
+migration (§11.4.197). An item found in history that reached a public
+remote is also handled under clause (H). An item found in the history of
+a repository whose upstreams all read back <code>PRIVATE</code> but
+which is not the declared private submodule (for example a private
+parent) has not been published, but it was readable by every account
+with access to that repository and was not encrypted per clause (D): it
+is migrated forward as above and rotation is RECOMMENDED; leaving it
+unrotated needs a recorded operator decision (§11.4.66) that accepts the
+exposure, by item name.</p>
+<p><strong>(H) A SECRET THAT REACHED A NON-PRIVATE REMOTE IS
+COMPROMISED: ROTATE IT, NEVER REWRITE THAT REMOTE’S HISTORY.</strong>
+(1) A value that reached any remote whose visibility was not read back
+<code>PRIVATE</code> at that time (a push to a public repository or
+mirror, a push to an upstream that read <code>NOT-PRIVATE</code> or
+<code>UNKNOWN</code>, a private upstream whose visibility later changed,
+or a public tracker, issue, pull request or log) is compromised from
+that moment: clones, forks, caches and mirrors keep it. A rotatable
+value is rotated or revoked at its issuer (§11.4.10(7)), the new value
+goes only into the private submodule, the old one is removed from the
+tree by a forward commit, and the rotation is recorded by item name. The
+history on that remote is NOT rewritten: no filter-repo, no BFG, no
+non-fast-forward overwrite of any remote ref, with or without approval
+(§11.4.113 is absolute). Where §11.4.10.A(4) mentions a history purge
+followed by a force-push, §11.4.113 governs and that route is closed
+(dated note in §11.4.10.A(4)). (2) A value committed only to LOCAL
+commits that have never reached any remote is not published. Before any
+push, it is removed from those unpushed commits: first a §9.2 backup of
+the repository (the local commits included), then the unpushed commits
+are rewritten so that the value is absent and every other change they
+carry is kept, then a control-needled scan (§11.4.273) of the range
+about to be pushed shows the value is gone. No remote ref is
+overwritten, so §11.4.113 does not apply: §11.4.113 covers only pushed
+history (operator-confirmed 2026-11-30 (§11.4.66)). §11.4.113 step 3
+forbids a rebase, reset or <code>--allow-unrelated-histories</code> that
+could drop commits while integrating work that is to be published (per
+§9 no-commit-loss); the rewrite here is not that case, because it
+touches only commits that exist on no remote, keeps every change they
+carry except the value, and the §9.2 backup keeps the original commits
+retrievable, so nothing is lost. A commit that has reached any remote,
+even a private one, is never rewritten. (3) A value of a class that
+cannot be rotated or revoked (personal data of real people, biometric
+data, a person’s identity record) that reached a non-private remote
+cannot be made safe: rotation does not exist for it. It is removed
+forward from the tree, every related value that can be rotated is
+rotated, and the incident is reported to the operator and recorded as an
+operator decision (§11.4.66). Whether a notification or erasure duty
+under applicable law follows is UNCONFIRMED and is an operator question,
+never an agent’s judgment. Nothing in this clause undoes a
+publication.</p>
+<p><strong>(I) WHAT THIS ANCHOR CHANGES AND WHAT IT DOES NOT.</strong>
+CHANGED, by dated amendment notes in the amended text itself (precedence
+above; operator-confirmed 2026-11-30 (§11.4.66)): §11.4.10 rules (1) and
+(2) and its <code>.gitignore</code> pre-commit check, and §11.4.30 class
+(4) and its pre-commit audit
+(<code>CM-GITIGNORE-PRECOMMIT-AUDIT</code>), do not apply inside the
+private submodule to the sensitive data this anchor places there;
+§11.4.10 rule (3) may load values from the initialised private submodule
+(decrypted per clause (D)); the history-purge route of §11.4.10.A(4) is
+closed for any value that reached a remote (clause (H)). NOT CHANGED,
+full text kept: §11.4.10 rules (4) to (7), §11.4.10.A (1) to (3) and
+(5), §11.4.30 classes (1) to (3) and (5) to (7) (which bind the private
+submodule like any repository), §11.4.31, §11.4.69, §11.4.113,
+§11.4.233(G), §11.4.252, §11.4.287, §11.4.288, §11.4.289, §11.4.297,
+§11.4.299 and §11.4.300. INTERPLAY OWED, not changed here: §11.4.233(G),
+§11.4.299(F)/(H) and §11.4.31 have no state for a declared private
+submodule that is absent by access (clause (C)); §11.4.69 has no reason
+code for an absent credential, and §11.4.289(E) names one it does not
+contain (clause (C)). This anchor adds the single place of clause (A),
+the visibility read-back of clause (B), the fail-closed rule of clause
+(C), the encryption, passphrase and run-time rule of clause (D), the
+inventory and migration of clause (G) and the rotation rule of clause
+(H).</p>
+<p><strong>Honest boundary (§11.4.6).</strong> A private repository
+protects data only as far as the hosting platform’s access control and
+the accounts that can read it; it is not encryption, which is why clause
+(D) requires keys to be encrypted. A visibility read-back is a reading
+at a time: a change between two readings is caught only at the next
+reading, which is why clause (B) reads before and after every push. The
+public repository publishes the private submodule’s location, name,
+commit identifiers, change cadence and declaration (clause (A)); only
+the data itself is kept out. A scan of trees and history finds the
+patterns and needles it is given; a secret in an unknown shape can be
+missed, and an empty result is evidence only with its control needle
+(§11.4.273). Whether every hosting platform a consumer uses supports
+private repositories and exposes their visibility to a read-only query
+is UNCONFIRMED per platform; a platform that cannot answer yields
+<code>UNKNOWN</code> and therefore no push. Nothing in this anchor
+recovers a secret already published: for a rotatable value, rotation
+ends the old value’s use; for personal data and other values that cannot
+be rotated, nothing in this anchor limits the damage. The precedence
+over §11.4.10 and §11.4.30 amends an earlier operator mandate; it is
+operator-confirmed 2026-11-30 (§11.4.66) and applies inside the declared
+private submodule only. The gate shipped with this anchor proves only
+that the rule is present exactly once and identical in every carrier;
+the mechanism gates named below are owed.</p>
+<p>Composes §1.1 / §9.2 / §11.4.3 / §11.4.6 / §11.4.10 / §11.4.10.A /
+§11.4.17 / §11.4.30 / §11.4.31 / §11.4.35 / §11.4.54 / §11.4.66 /
+§11.4.69 / §11.4.113 / §11.4.142 / §11.4.197 / §11.4.201 / §11.4.209 /
+§11.4.227 / §11.4.233(G) / §11.4.252 / §11.4.273 / §11.4.287 / §11.4.288
+/ §11.4.289 / §11.4.297 / §11.4.299 / §11.4.300.</p>
+<p>Classification: universal (§11.4.17) — no repository, account, host,
+path or project literal; the consuming project supplies the private
+submodule’s path and URL, its sensitive-data classes, its encryption
+tool and the steps that need the data as DATA (§11.4.35). Propagation
+gate <code>CM-COVENANT-114-303-PROPAGATION</code> (literal
+<code>11.4.303</code>, generated wrapper plus paired mutation test).
+Recommended mechanism gates, registered as deferrals
+<code>OWED-GATE-194</code> to <code>OWED-GATE-197</code> and NOT claimed
+implemented (§11.4.6, §11.4.227(A)):
+<code>CM-SENSITIVE-DATA-IN-PRIVATE-SUBMODULE</code> (no sensitive item
+in any public tree or in history about to be pushed to a non-private
+upstream; a control needle proves the scan sees; local-only commits
+cleaned per clause (H)(2) before a push),
+<code>CM-PRIVATE-SUBMODULE-VISIBILITY-READBACK</code> (every upstream of
+the declared private submodule read back <code>PRIVATE</code> from its
+platform before the first add and before and after every push, recorded
+with time; a reading after a push that is not <code>PRIVATE</code> opens
+a clause (H) incident; local steps report the last reading and never
+refuse on it), <code>CM-SECRETS-ABSENT-FAILS-CLOSED</code> (every
+declared step refuses with a named reason when the private submodule is
+absent or a key cannot be decrypted, and never succeeds on a fallback;
+decrypted material only in memory or a 0600 tmpfs file removed after the
+step; a clone without access recognised as absent by access, refusing
+only the declared sensitive steps),
+<code>CM-SENSITIVE-INVENTORY-BY-NAME-ONLY</code> (the inventory and
+every report carry names, classes and paths, never a value). Paired §1.1
+mutations: a synthetic secret placed in the public tree, an upstream of
+the private submodule reported public or unreadable before or after a
+push, the private submodule removed before a signing step that then
+succeeds on a fallback key, decrypted key material left on persistent
+disk after the step, a value written into the inventory, each MUST make
+its gate FAIL; golden-FALSE per §11.4.201(1): a clone without access
+that refuses only the declared sensitive steps and names them, and an
+offline local build from an initialised private submodule with no fresh
+visibility reading, MUST NOT fire any.</p>
+<p><strong>Canonical authority:</strong> constitution submodule <a
+href="Constitution.md"><code>Constitution.md</code></a> §11.4.303.</p>
+<p><strong>Non-compliance is a release blocker. No escape hatch — no
+<code>--secrets-in-public-repo-OK</code>, <code>--assume-private</code>,
+<code>--skip-visibility-readback</code>,
+<code>--fallback-to-plaintext</code>,
+<code>--stub-key-when-absent</code>,
+<code>--unencrypted-signing-key</code>,
+<code>--commit-passphrase</code>, <code>--print-secret</code>,
+<code>--rewrite-pushed-history-to-remove-secret</code>,
+<code>--force-push-secret-purge</code>,
+<code>--inventory-with-values</code>,
+<code>--decrypted-key-on-disk</code>,
+<code>--force-add-ignored-submodule-path</code> flag
+exists.</strong></p>
 </body>
 </html>
