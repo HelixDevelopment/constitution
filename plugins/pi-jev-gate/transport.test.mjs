@@ -182,24 +182,33 @@ record("pin-lookup: the shipped pin approves the origin it names for that key va
       "the shipped pin must approve the origin it names for that key variable",
     )
   })
-  // Control needle: with NO pin reachable the same call must be false, proving the
-  // approval above really came from the pin rather than from an always-true branch.
+  // Control needle: the SAME origin paired with a key variable the pin does NOT
+  // name must be refused. That proves the approval above came from the pin's
+  // key_var match and not from an always-true branch.
+  //
+  // Why not "no pin reachable at all": shippedPinFiles() also resolves
+  // <repo>/submodules/claude_toolkit/scripts/providers/jev.json from import.meta.url,
+  // which CLAUDE_TOOLKIT_DIR cannot hide. A needle that set CLAUDE_TOOLKIT_DIR to a
+  // bogus path therefore still found the real repo pin and failed against a CORRECT
+  // implementation (measured 2026-12-05: it asserted `false`, got `true`, and the
+  // pin really did name typesafe/TYPESAFE_API_KEY). That was a broken needle, not a
+  // fail-open guard. Test the property that is actually testable.
   const saved = process.env.CLAUDE_TOOLKIT_DIR
   const savedTrusted = process.env.CMA_JEV_TRUSTED_ORIGINS
   process.env.CLAUDE_TOOLKIT_DIR = "/nonexistent-jev-pin-dir"
   delete process.env.CMA_JEV_TRUSTED_ORIGINS
   try {
     assert.equal(
-      guards.keyIsPinned("https://api.typesafe.ai", "TYPESAFE_API_KEY"),
+      guards.keyIsPinned("https://api.typesafe.ai", "SOME_OTHER_KEY"),
       false,
-      "with no pin reachable the origin must NOT be approved (control needle)",
+      "the pin names TYPESAFE_API_KEY, so the same origin with another key var must be refused (control needle)",
     )
   } finally {
     if (saved !== undefined) process.env.CLAUDE_TOOLKIT_DIR = saved
     else delete process.env.CLAUDE_TOOLKIT_DIR
     if (savedTrusted !== undefined) process.env.CMA_JEV_TRUSTED_ORIGINS = savedTrusted
   }
-  return "pin present approves; pin absent refuses"
+  return "pin approves the origin+key_var it names; another key_var is refused"
 })
 
 record("pin-lookup: an origin the pin does NOT name is refused", () => {
