@@ -1,0 +1,11 @@
+# https://api.typesafe.ai/v1/models  2026-12-04T23:32:40Z
+protocol	time_total_ms
+h2	172.7
+h2	181.7
+h2	178.2
+h2	172.4
+h2	167.5
+h2_median	172.7
+h2_spread	14.2
+h3_usable	yes
+h3_median	407.1

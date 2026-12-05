@@ -1,0 +1,11 @@
+HTTP/2 403 
+server: ddos-guard
+date: Fri, 04 Dec 2026 23:34:03 GMT
+content-type: application/json
+x-content-type-options: nosniff
+x-xss-protection: 0
+strict-transport-security: max-age=31536000 ; includeSubDomains
+x-frame-options: DENY
+cache-control: no-cache, no-store, max-age=0, must-revalidate
+pragma: no-cache
+expires: 0

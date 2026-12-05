@@ -1,0 +1,9 @@
+endpoint=https://127.0.0.1:8095/
+http_version_lower=1.1
+alt_svc=(none)
+identity_bytes=0 content_encoding_identity=000
+br_bytes=0 content_encoding_br=(none)
+gzip_bytes=0 content_encoding_gzip=(none)
+zstd_bytes=0 content_encoding_zstd=(none)
+h2_median_ms=0.0 h2_spread_ms=0.0
+h3_usable=no(not-adv) h3_median_ms=-

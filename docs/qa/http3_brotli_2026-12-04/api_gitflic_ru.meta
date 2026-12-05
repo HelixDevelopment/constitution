@@ -1,0 +1,9 @@
+endpoint=https://api.gitflic.ru/
+http_version_lower=2
+alt_svc=(none)
+identity_bytes=316 content_encoding_identity=403
+br_bytes=316 content_encoding_br=(none)
+gzip_bytes=316 content_encoding_gzip=(none)
+zstd_bytes=316 content_encoding_zstd=(none)
+h2_median_ms=244.8 h2_spread_ms=226.9
+h3_usable=no(not-adv) h3_median_ms=-

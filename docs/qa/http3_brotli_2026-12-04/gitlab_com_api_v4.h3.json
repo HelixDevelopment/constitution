@@ -1,0 +1,2 @@
+{"alpn": null, "bytes": 0, "host": "gitlab.com", "http3_status": null, "ms": 20609.7, "ok": false, "path": "/projects?per_page=100", "port": 443, "reason": "TimeoutError: ", "run": 1}
+{"summary": {"alpn": null, "alt_svc": "", "h3_usable": false, "host": "gitlab.com", "median_ms": null, "path": "/projects?per_page=100", "port": 443, "reason": "TimeoutError: ", "runs": 1, "server": "", "status": null, "usable_runs": 0}}

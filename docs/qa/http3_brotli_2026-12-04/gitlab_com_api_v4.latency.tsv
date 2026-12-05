@@ -1,0 +1,11 @@
+# https://gitlab.com/api/v4/projects?per_page=100  2026-12-04T23:34:02Z
+protocol	time_total_ms
+h2	902.3
+h2	858.0
+h2	928.7
+h2	760.4
+h2	923.0
+h2_median	902.3
+h2_spread	168.3
+h3_usable	no(not-adv)
+h3_median	-

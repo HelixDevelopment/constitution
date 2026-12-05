@@ -1,0 +1,32 @@
+capability_matrix (CON-646)  2026-12-04T23:32:36Z
+client: curl 8.18.0 (x86_64-pc-linux-gnu) libcurl/8.18.0 OpenSSL/3.5.5 zlib/1.3.1 brotli/1.2.0 zstd/1.5.7 libidn2/2.3.8 libpsl/0.21.2 libssh2/1.11.1 nghttp2/1.68.0 librtmp/2.3 mit-krb5/1.22.1 OpenLDAP/2.6.10
+client features: alt-svc AsynchDNS brotli GSS-API HSTS HTTP2 HTTPS-proxy IDN IPv6 Kerberos Largefile libz NTLM PSL SPNEGO SSL threadsafe TLS-SRP UnixSockets zstd
+client can decode: brotli=yes zstd=yes | client can speak HTTP/3: no
+quic probe (aioquic) available: yes
+runs per latency cell: 5 (median + max-min spread reported, never one sample)
+evidence dir: /home/milosvasic/.cache/claude-tmp/pi-agent-12970496-5187-4a1-9edd7a1b/docs/qa/http3_brotli_2026-12-04
+
+ENDPOINT                               alt-svc   h3 usable br     zstd   gzip   h2 med ms  h3 med ms       
+-------------------------------------- --------- --------- -----  -----  -----  ---------- ----------------
+api.typesafe.ai                        yes       yes       no     no     yes    172.7      407.1           
+openrouter.ai/api                      yes       yes       no     no     yes    173.4      350.5           
+127.0.0.1:8095                         no        no(not-adv) no     no     no     0.0        no(not-adv)     
+api.github.com                         no        no(not-adv) no     no     yes    160.7      no(not-adv)     
+gitlab.com/api/v4                      no        no(not-adv) yes    no     yes    902.3      no(not-adv)     
+api.gitflic.ru                         no        no(not-adv) no     no     no     244.8      no(not-adv)     
+api.gitverse.ru                        no        no(not-adv) no     no     no     776.5      no(not-adv)     
+
+legend: alt-svc = advertised h3 (advertisement only); h3 usable = real QUIC
+handshake+request; br/zstd/gzip = server HONOURED the coding (content-encoding
+observed), not merely accepted it; UNMEASURED = no client on this host could
+ask the question (never read as "no").
+
+MATRIX|https://api.typesafe.ai/v1/models|alt_svc_h3=yes|h3_usable=yes|br=no|zstd=no|gzip=yes|ident_bytes=118|br_bytes=118|gz_bytes=123|zstd_bytes=118|h2_median_ms=172.7|h2_spread_ms=14.2|h3_median_ms=407.1
+MATRIX|https://openrouter.ai/api/v1/models|alt_svc_h3=yes|h3_usable=yes|br=no|zstd=no|gzip=yes|ident_bytes=929255|br_bytes=929255|gz_bytes=85159|zstd_bytes=929255|h2_median_ms=173.4|h2_spread_ms=12.1|h3_median_ms=350.5
+MATRIX|https://127.0.0.1:8095/|alt_svc_h3=no|h3_usable=no(not-adv)|br=no|zstd=no|gzip=no|ident_bytes=0|br_bytes=0|gz_bytes=0|zstd_bytes=0|h2_median_ms=0.0|h2_spread_ms=0.0|h3_median_ms=-
+MATRIX|https://api.github.com/events?per_page=100|alt_svc_h3=no|h3_usable=no(not-adv)|br=no|zstd=no|gzip=yes|ident_bytes=137420|br_bytes=137420|gz_bytes=30089|zstd_bytes=137420|h2_median_ms=160.7|h2_spread_ms=11.7|h3_median_ms=-
+MATRIX|https://gitlab.com/api/v4/projects?per_page=100|alt_svc_h3=no|h3_usable=no(not-adv)|br=yes|zstd=no|gzip=yes|ident_bytes=123932|br_bytes=14432|gz_bytes=14360|zstd_bytes=123932|h2_median_ms=902.3|h2_spread_ms=168.3|h3_median_ms=-
+MATRIX|https://api.gitflic.ru/|alt_svc_h3=no|h3_usable=no(not-adv)|br=no|zstd=no|gzip=no|ident_bytes=316|br_bytes=316|gz_bytes=316|zstd_bytes=316|h2_median_ms=244.8|h2_spread_ms=226.9|h3_median_ms=-
+MATRIX|https://api.gitverse.ru/|alt_svc_h3=no|h3_usable=no(not-adv)|br=no|zstd=no|gzip=no|ident_bytes=201|br_bytes=201|gz_bytes=201|zstd_bytes=201|h2_median_ms=776.5|h2_spread_ms=251.0|h3_median_ms=-
+
+MATRIX|evidence_dir=/home/milosvasic/.cache/claude-tmp/pi-agent-12970496-5187-4a1-9edd7a1b/docs/qa/http3_brotli_2026-12-04

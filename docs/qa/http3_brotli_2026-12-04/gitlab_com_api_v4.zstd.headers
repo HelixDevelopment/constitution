@@ -1,0 +1,30 @@
+HTTP/2 200 
+date: Fri, 04 Dec 2026 23:33:36 GMT
+content-type: application/json
+content-length: 123932
+cf-ray: a64e9df0bfb837c8-FRA
+cf-cache-status: BYPASS
+cache-control: max-age=0, private, must-revalidate
+etag: W/"0505e4d1000b46c1e2d1cf7b9df8b8c7"
+link: <https://gitlab.com/api/v4/projects?imported=false&include_hidden=false&membership=false&order_by=created_at&owned=false&page=2&per_page=100&repository_checksum_failed=false&simple=false&sort=desc&starred=false&statistics=false&wiki_checksum_failed=false&with_custom_attributes=false&with_issues_enabled=false&with_merge_requests_enabled=false>; rel="next", <https://gitlab.com/api/v4/projects?imported=false&include_hidden=false&membership=false&order_by=created_at&owned=false&page=1&per_page=100&repository_checksum_failed=false&simple=false&sort=desc&starred=false&statistics=false&wiki_checksum_failed=false&with_custom_attributes=false&with_issues_enabled=false&with_merge_requests_enabled=false>; rel="first"
+server: cloudflare
+strict-transport-security: max-age=31536000
+vary: Origin
+content-security-policy: default-src 'none'
+gitlab-lb: haproxy-main-http-us-east1-b-d74cd865d-9hg86
+gitlab-sv: api-gke-us-east1-b
+nel: {"max_age": 0}
+ratelimit-limit: 500
+ratelimit-name: throttle_unauthenticated_api
+ratelimit-observed: 5
+ratelimit-remaining: 495
+ratelimit-reset: 1796427240
+x-content-type-options: nosniff
+x-frame-options: SAMEORIGIN
+x-gitlab-meta: {"correlation_id":"a64e9df0bfb837c8-FRA","version":"1"}
+x-next-page: 2
+x-page: 1
+x-per-page: 100
+x-prev-page: 
+x-request-id: a64e9df0bfb837c8-FRA
+x-runtime: 0.906742

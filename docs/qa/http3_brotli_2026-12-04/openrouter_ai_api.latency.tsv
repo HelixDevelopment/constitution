@@ -1,0 +1,11 @@
+# https://openrouter.ai/api/v1/models  2026-12-04T23:32:45Z
+protocol	time_total_ms
+h2	175.3
+h2	173.4
+h2	176.0
+h2	165.8
+h2	163.9
+h2_median	173.4
+h2_spread	12.1
+h3_usable	yes
+h3_median	350.5
