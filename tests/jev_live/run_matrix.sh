@@ -4,10 +4,21 @@
 #   Evidence classes: LIVE | GATE-LOGIC | EXPECTED-RED (see lib.sh / MATRIX.md). No fake passes:
 #   a behaviour owned by a not-yet-landed item (A1..A4) is asserted RED-first and reported EXPECTED-RED;
 #   when it lands it flips to FLIPPED-GREEN.
-# Usage: run_matrix.sh [--only <regex of test ids>] ; env KEEP=1 keeps the sandbox.
+# Usage: run_matrix.sh [--only <regex of test ids>] [--skip-live] ; env KEEP=1 keeps the sandbox.
+#   --skip-live   run only the gates that need no provider key: every LIVE leg becomes an honest
+#                 SKIP-with-reason (§11.4.3) instead of running. Used by the hermetic §11.4.27 entry
+#                 point tests/ux/test_ux.sh, so the ux type runs in the default suite without a
+#                 provider, without an account balance and without network egress (§11.4.289).
 # Bounded parallelism: at most 8 concurrent gate processes (host safety, §12).
 . "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
-ONLY=""; [ "${1:-}" = "--only" ] && ONLY="${2:-}"
+ONLY=""; SKIP_LIVE=0
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --only) ONLY="${2:-}"; shift 2 || shift ;;
+    --skip-live) SKIP_LIVE=1; shift ;;
+    *) echo "unknown argument: $1 (usage: run_matrix.sh [--only REGEX] [--skip-live])" >&2; exit 2 ;;
+  esac
+done
 want() { [ -z "$ONLY" ] || [[ "$1" =~ $ONLY ]]; }
 PAR=8
 command -v jq >/dev/null && command -v curl >/dev/null || { echo "jq and curl required" >&2; exit 2; }
@@ -15,6 +26,11 @@ sb_create; trap 'sb_destroy' EXIT
 sb_populate; rec_init
 OUT="$SB/out"; mkdir -p "$OUT"
 LIVE_OK=1; have_key || LIVE_OK=0
+# --skip-live wins over a present key: the hermetic entry point must give the SAME result on a host
+# with keys and on a host without them (determinism, §11.4.50), so a LIVE leg never depends on the
+# caller's account balance (§11.4.289: a SKIP is never a PASS, and an environment condition is never
+# reported as a product FAIL).
+[ "$SKIP_LIVE" = 1 ] && LIVE_OK=0
 TS_URL=https://api.typesafe.ai
 echo "# run=$RUN_ID evidence=$EV sandbox=$SB live_keys=$LIVE_OK" >&2
 
@@ -236,6 +252,7 @@ if want ux; then
   st="$( genv JEV_HOME="$SBHOME" JEV_STATE_DIR="$SBHOME/.local/state/jev" bash "$ROOT/scripts/jev/jev-status.sh" 2>&1 )"; printf '%s\n' "$st" > "$OUT/status.txt"
   c=1; grep -q '^Jev decision-layer status' <<<"$st" && grep -q '^Mode:' <<<"$st" && grep -q '^Endpoints:' <<<"$st" && c=0
   chk ux.status_snapshot ux GATE-LOGIC $c "status text has title/Mode/Endpoints sections" "jev-status.sh" "$OUT/status.txt"
+  if [ "$SKIP_LIVE" = 1 ]; then skip ux.credits_line ux LIVE "live credits leg disabled by --skip-live: a real OpenRouter balance is an environment condition, so it is never reported as a product FAIL (§11.4.289; run without --skip-live to check it)"; else
   stc="$( genv JEV_HOME="$SBHOME" JEV_STATE_DIR="$SBHOME/.local/state/jev" JEV_API_KEYS_FILE="$SBKEYS" CMA_PROVIDERS_DIR="${PROV:-$SB/prov}" bash "$ROOT/scripts/jev/jev-status.sh" --live-credits 2>&1 )"; printf '%s\n' "$stc" > "$OUT/status_credits.txt"
   # F22 (2026-12-03): the old oracle only looked for SOME number after "remaining=" and passed remaining=-0.2 beside "openrouter=ok".
   # A negative remaining is an overspent/exhausted account, never a healthy credits line: FAIL (the detail says whether the status line
@@ -249,6 +266,7 @@ if want ux; then
     else c=0; why="remaining=$rem (>= 0, consistent)"; fi
   fi
   chk ux.credits_line ux LIVE $c "status reports REAL OpenRouter remaining credits, numeric and NOT negative (typesafe stated UNKNOWN, not invented): $why: $(cut -c1-120 <<<"$cl")" "jev-status.sh --live-credits | grep '^Credits:'" "$OUT/status_credits.txt"
+  fi
   bn="$( genv JEV_HOME="$SBHOME" JEV_STATE_DIR="$SBHOME/.local/state/jev" JEV_API_KEYS_FILE="$SBKEYS" CMA_PROVIDERS_DIR="${PROV:-$SB/prov}" bash "$ROOT/scripts/jev/jev-banner.sh" 2>&1 )"; printf '%s\n' "$bn" > "$OUT/banner.txt"
   # F22: the banner's (endpoint, rank) is cross-checked against the ranked cache the matrix itself synced (integ.ranking): the named
   # endpoint must be the LOWEST-priority endpoint among those the banner lists, and its rank must equal that cache priority. With no

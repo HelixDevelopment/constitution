@@ -816,6 +816,7 @@ tests/action_prefix/meta_test_action_prefix_grammar.sh	sh	entry	heavy	bash	-	aut
 tests/action_prefix/test_action_prefix_grammar.sh	sh	entry	default	bash	-	auto
 tests/action_prefix/test_hook_e2e.sh	sh	entry	default	bash	-	auto
 tests/action_prefix/test_subsystem_shortcuts.sh	sh	entry	default	bash	-	auto
+tests/bench/test_retrieval_benchmark.sh	sh	entry	heavy	bash	-	auto: §11.4.27 benchmarking type; runs scripts/bench/retrieval_bench.py against the in-tree golden docs/qa/codegraph_lumen_2026-12-05/golden_questions.json (n=3 determinism, grep ground truth 7/7, CodeGraph floor) — asserts a verdict, never just a number
 tests/agent_stack/test_agent_stack_policy.sh	sh	entry	default	bash	-	auto
 tests/agent_stack/test_post_update_wiring_defect.sh	sh	entry	default	bash	-	auto
 tests/audit/test_zero_findings_sweep.sh	sh	entry	default	bash	-	auto
@@ -1245,6 +1246,7 @@ tests/update/run_all.sh	runall	entry	default	runall-members	-	auto: invokes 1 he
 tests/update/test_mutations.sh	sh	member	heavy	-	tests/update/run_all.sh	auto: invoked by tests/update/run_all.sh
 tests/update/test_unit.sh	sh	member	default	-	tests/update/run_all.sh	auto: invoked by tests/update/run_all.sh
 tests/update/test_update.sh	sh	member	default	-	tests/update/run_all.sh	auto: invoked by tests/update/run_all.sh
+tests/ux/test_ux.sh	sh	entry	default	bash	-	auto: §11.4.27 ux type; drives the real tests/jev_live/run_matrix.sh ux legs with --skip-live so the key-free ux.status_snapshot assertion runs and the key-dependent legs SKIP-with-reason (§11.4.3)
 tests/wizard_ui/lib.sh	sh	fixture	-	-	-	override: sourced helper for the wizard_ui suites, loaded via $(dirname "${BASH_SOURCE[0]}") so it is never a runnable entry and cannot live under fixtures/
 tests/wizard_ui/run_all.sh	runall	excluded	-	-	-	override: reason: tool: aggregate convenience runner for four suites that are manifest entries themselves; excluded so they run once, not twice
 tests/wizard_ui/test_banner.sh	sh	entry	default	bash	-	entry: run directly by the suite (the aggregate runner is excluded to avoid double-running)

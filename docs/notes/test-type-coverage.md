@@ -1,9 +1,14 @@
 # Test-type coverage matrix (§11.4.27)
 
-**Revision:** 2
-**Last modified:** 2026-12-04T13:39:14Z
+**Revision:** 3
+**Last modified:** 2026-12-05T23:30:00Z
 
-**Summary (one sentence):** as measured on 2026-12-04 against `config/full_suite_manifest.tsv` (1138 rows, 490 `entry` + 420 `member`), **11 of the 15 §11.4.27 test types are COVERED, 2 are PARTIAL, and 2 are SKIPPED** with a recorded reason — `ddos` and `scaling` were closed on 2026-12-04 by two hermetic entry points (rows 6 and 7 below), and the two types still SKIPPED are the dependency submodules (`Challenges`, `HelixQA`), absent because those submodules are neither declared nor checked out.
+**Summary (one sentence):** as measured on 2026-12-05 against `config/full_suite_manifest.tsv` (1253 rows),
+**13 of the 15 §11.4.27 test types are COVERED and 2 are SKIPPED** with a recorded reason — `ddos` and
+`scaling` were closed on 2026-12-04, `ux` and `benchmarking` were closed on 2026-12-05 by two registered
+real entry points (`tests/ux/test_ux.sh`, `tests/bench/test_retrieval_benchmark.sh`), and the two types
+still SKIPPED are the dependency submodules (`Challenges`, `HelixQA`), absent because those submodules are
+neither declared nor checked out.
 
 This document is the machine-checked record that keeps the gap VISIBLE (§11.4.27 breadth is
 otherwise unprovable). `tests/test_type_coverage.sh` recomputes every number below from the
@@ -40,7 +45,8 @@ census challenges "challeng"
 census helixqa "helixqa"
 ```
 
-Measured output (verbatim, 2026-12-04):
+Measured output (verbatim, 2026-12-04 — LINEAGE: these counts have since changed as the manifest grew;
+the authoritative per-type counts are the table below, re-measured 2026-12-05):
 
 ```text
 unit: 6
@@ -60,6 +66,26 @@ challenges: 1
 helixqa: 0
 ```
 
+Re-measured 2026-12-05 with the same census (verbatim):
+
+```text
+unit: 7
+integration: 5
+e2e: 4
+fullautomation(runall): 14
+security: 20
+ddos: 1
+scaling: 1
+chaos: 12
+stress: 5
+performance: 6
+benchmark: 1
+ui: 2
+ux: 1
+challenges(strict): 0
+helixqa: 0
+```
+
 Two of those raw numbers are FALSE POSITIVES and are corrected below (§11.4.201(7)(a) —
 match the THING, not a carrier that merely contains the token):
 
@@ -76,68 +102,73 @@ match the THING, not a carrier that merely contains the token):
 
 | # | §11.4.27 test type | Manifest rows | Disposition | Evidence / reason |
 | --- | --- | --- | --- | --- |
-| 1 | unit | 6 | COVERED | `tests/*/test_unit.sh`, `tests/extensions/test_unit.py`, `tests/sync/test_unit.py`, `scripts/codegraph/tests/test_unit_safe.sh` |
-| 2 | integration | 4 | COVERED | `tests/*/test_integration.sh` |
+| 1 | unit | 7 | COVERED | `scripts/codegraph/tests/test_unit_safe.sh` (entry), `tests/toon/test_unit.py` (entry), plus `member` rows `tests/extensions/test_unit.py`, `tests/install/test_unit.sh`, `tests/pi-constitution/test_unit.sh`, `tests/sync/test_unit.py`, `tests/update/test_unit.sh` |
+| 2 | integration | 5 | COVERED | `tests/toon/test_integration.py` (entry), plus `member` rows `tests/extensions/test_integration.sh`, `tests/install/test_integration.sh`, `tests/pi-constitution/test_integration.sh`, `tests/sync/test_integration.sh` |
 | 3 | e2e | 4 | COVERED | `tests/*/test_e2e.sh` |
-| 4 | full-automation | 12 (`kind=runall`) + runner | COVERED | `scripts/run_full_suite.sh` invokes every `runall` row; the manifest itself is the machine census of the whole suite |
+| 4 | full-automation | 14 (`kind=runall`) + runner | COVERED | `scripts/run_full_suite.sh` invokes every `runall` row; the manifest itself is the machine census of the whole suite. The 14 `runall` rows are the per-area aggregators (`tests/{decisions,extensions,install,layout,pi-constitution,prompts,sync,toon,update}/run_all.sh`, `tests/wizard_ui`, …); `tests/layout/run_all.sh` alone drives 19 suites — see `docs/mission/v74/P4_test_gaps.md` §4 for its measured wall time (it is long, not hung) |
 | 5 | security | 20 | COVERED | `tests/security/test_ddos_resilience.sh`, `tests/security/test_gitleaks_run_scan_replace.sh`, `test_history_secret_scan.sh`, `test_history_read_time_hiding.sh`, `test_forge_branch_protect.sh`, … (each with a `_mutations` sibling) |
 | 6 | ddos | 1 | COVERED | `tests/security/test_ddos_resilience.sh` — a **real** loopback flood. It starts a real `python3` threading HTTP listener on an ephemeral `127.0.0.1` port, proves it answers ONE request first (the control needle, §11.4.201(7)(b) — without it "it stayed up" proves nothing), then applies 300 concurrent connections at `xargs -P 40` while a separate probe loop measures whether it still answers inside a 2000 ms deadline. PASS only if it answered before, during (>= 50 % of probes) and after the flood, and the listener process is still alive; SKIP (77) when `python3`/`xargs` are absent; FAIL (1) if any probe phase loses the service. Bounded (~3 s wall), trapped cleanup, no network egress. Measured 2026-12-04: control needle 19 ms; 9–11 during-flood probes taken, 100 % answered, slowest 798 ms; after-flood 20 ms; 300 flood connections, all children exit 0. |
 | 7 | scaling | 1 | COVERED | `tests/scaling/test_parallel_scaling.sh` — a **hermetic** parallelism ramp with no network and no gateway: the SAME 16 real CPU-work units (`python3`) run at `xargs -P1/2/4/8`, 3 repetitions per level, median taken on a monotonic `date +%s%N` clock. It asserts (a) no level errored and every level really executed all 16 units, (b) P4 <= P1 x 110 % (non-regression) and (c) P4 <= P1 x 75 %, i.e. a >= 1.33x speedup — assertion (c) exists because a runner that silently IGNORES the parallel flag runs serially at every level, scores P4 == P1 (ratio 1.00) and would **pass** (b); it cannot pass (c) (measured: forcing `-P 1` gives ratio 1.06 and FAILs, exit 1). SKIP (77) on a uniprocessor, absent tooling, or loadavg1 > 2 x nproc. Bounded (~25 s here), trapped cleanup. Measured 2026-12-04 at load ~15–16.7 on 16 cores: P1 3199–3762 ms, P2 1690–2189 ms, P4 1073–1150 ms (2.98–3.27x), P8 783–1071 ms. |
-| 8 | chaos | 9 | COVERED | `tests/*/test_chaos.sh` (SIGKILL-mid-write then re-run recovery — see `tests/decisions/test_chaos_stress.sh`), plus three `tests/jev/s4_round14_sweep_*_chaos_test.sh` |
+| 8 | chaos | 12 | COVERED | `tests/*/test_chaos.sh` (SIGKILL-mid-write then re-run recovery — see `tests/decisions/test_chaos_stress.sh`), `scripts/issue_sync/tests/test_transport_chaos.py` (+ its `_mutation`), four `tests/jev/*chaos*.sh`, `tests/prompts/test_rotate_chaos.sh` |
 | 9 | stress | 5 | COVERED | `tests/*/test_stress_perf.sh`, `tests/prompts/test_rotate_stress_perf.sh` |
-| 10 | performance | 5 | COVERED | `tests/sync/test_perf.sh` (explicitly *"PERFORMANCE / BENCHMARK … measures wall time of `--check` at `--jobs 1` and `--jobs 4`, counts fetch calls… writes a TSV benchmark row"*) + four `test_stress_perf.sh`. Named `perf`, not `performance`. |
-| 11 | benchmarking | 0 by name | **PARTIAL** | A real hermetic benchmark exists — `tests/sync/test_perf.sh` prints a TSV benchmark row (`$SB/bench.tsv`) and is in the manifest as a `member` row — but no row/file carries the `bench` token and no trend harness aggregates the rows. The decision-layer token benchmark (`bench.tokens`/`bench.before_arm` in `tests/jev_live/run_matrix.sh:218-230`) needs live provider usage accounting and `bench.before_arm` **skips by design** (`tests/jev_live/MATRIX.md`, "Honest limits": *"token savings stay UNCONFIRMED (§11.4.283 is not claimed)"*). |
-| 12 | ui | 1 | COVERED | `tests/sync/test_ui.sh` — drives the interactive wizard on a **real pseudo-terminal** (`python pty.fork`, so `/dev/tty` is that terminal) with a scripted user, and asserts the exact prompts shown and that `no` means nothing happens. There is no graphical/web UI in this repo (`find . -maxdepth 2 -name '*.html'` → none; `styles/` holds only `default-md.css`/`default-pdf.css`), so the TUI wizard is the entire UI surface. |
-| 13 | ux | 0 | **PARTIAL** | The same `tests/sync/test_ui.sh` asserts user-visible prompt text and the no-op-on-`no` behaviour, i.e. real UX assertions, but they are filed under `ui` only; the dedicated `ux.*` legs (`ux.status_snapshot`, `ux.credits_line`, `ux.session_banner`) live solely inside the `excluded` `jev_live` driver. Verified they cannot be promoted hermetically as-is: with the provider key withheld (`JEV_LIVE_REAL_KEYS=/nonexistent/keys.sh`, run twice, identical both times) `ux.status_snapshot` **PASS**es, `ux.session_banner` **SKIP**s, and `ux.credits_line` **FAIL**s with `"no numeric remaining in the Credits line"` — the leg FAILs instead of skipping without a key, so a deterministic offline `ux` entry point cannot be produced without changing that driver (out of this change's file scope). |
+| 10 | performance | 6 | COVERED | `tests/toon/test_perf.py` (entry) + `tests/sync/test_perf.sh` (explicitly *"PERFORMANCE / BENCHMARK … measures wall time of `--check` at `--jobs 1` and `--jobs 4`, counts fetch calls… writes a TSV benchmark row"*) + four `test_stress_perf.sh`. Named `perf`, not `performance` |
+| 11 | benchmarking | 1 | COVERED | `tests/bench/test_retrieval_benchmark.sh` (registered 2026-12-05) drives the REAL `scripts/bench/retrieval_bench.py` against the golden question set that already existed in tree, `docs/qa/codegraph_lumen_2026-12-05/golden_questions.json` (7 declared questions, ground truth declared before any route ran). Asserted: harness reaches a verdict, N=3 repeats produce ONE canonical hash, the table holds 7×3 rows (control needle), grep+read finds the gold answer 7/7, CodeGraph stays at or above its measured floor (4 hits, floor 3), and the Lumen route is REPORTED for all 7 questions (BLOCKED on this host: a real index answers but at 20–84 s per query). Measured on the registered run: grep 14 calls / 5.9 MB / ≈1.47 M est-tokens / 7 hits; CodeGraph 7 calls / 28.5 kB / ≈7.1 k est-tokens / 4 hits; Lumen 7 BLOCKED. Exit 0 captured |
+| 12 | ui | 2 | COVERED | `tests/wizard_ui/test_ui.sh` (entry) and `tests/sync/test_ui.sh` — the latter drives the interactive wizard on a **real pseudo-terminal** (`python pty.fork`, so `/dev/tty` is that terminal) with a scripted user, asserting the exact prompts shown and that `no` means nothing happens. There is no graphical/web UI in this repo, so the TUI wizard is the entire UI surface |
+| 13 | ux | 1 | COVERED | `tests/ux/test_ux.sh` (registered 2026-12-05) is a hermetic entry point that drives the REAL UX harness — the three ux-tagged legs of `tests/jev_live/run_matrix.sh` (`ux.status_snapshot` GATE-LOGIC, `ux.credits_line` LIVE, `ux.session_banner` GATE-LOGIC) — with the driver's new `--skip-live` flag, so the key-free `ux.status_snapshot` assertion RUNS and the two key-dependent legs SKIP-with-reason (§11.4.3) instead of FAILing on an overspent account. Asserted: driver exit 0 on two runs, ≥1 verdict row (control needle), `ux.status_snapshot` PASS, no FAIL leg, and identical verdict signatures across the two runs. Measured exit 0, 7 s, 1 PASS / 2 SKIP, determinism IDENTICAL |
 | 14 | Challenges | 0 | **SKIPPED** | No Challenges submodule: `grep -iE 'challeng\|helixqa' .gitmodules` → none; `git submodule status \| grep -iE 'challeng\|helixqa'` → none; `ls submodules/` (26 entries) contains no `Challenges`. Capability genuinely absent from this checkout. |
-| 15 | HelixQA | 0 | **SKIPPED** | Same evidence as #14: the HelixQA submodule is neither declared in `.gitmodules` nor checked out under `submodules/`. |
+| 15 | HelixQA | 0 | **SKIPPED** | Not declared and not checked out (`grep -i helixqa .gitmodules` → 0 matches; `ls submodules/` → no HelixQA). The upstream repository DOES exist and is reachable (`git ls-remote --heads git@github.com:HelixDevelopment/HelixQA.git` → exit 0, `main` = `618b8b4dc1f4f3cc1198d649c72364ef848caeb6`), so this is an INCORPORATION gap, not a missing upstream. Incorporating it is a tracked decision (§11.4.27(B)/§11.4.31): declare + clone the submodule at `submodules/helixqa`, add it to `helix-deps.yaml`, then register its runners as manifest rows. See `docs/mission/v74/P4_test_gaps.md` §2 |
 
-Tally: **COVERED 11** (`unit`, `integration`, `e2e`, `full-automation`, `security`, `ddos`, `scaling`,
-`chaos`, `stress`, `performance`, `ui`) / **PARTIAL 2** (`benchmarking`, `ux`) / **SKIPPED 2**
+Tally: **COVERED 13** (`unit`, `integration`, `e2e`, `full-automation`, `security`, `ddos`, `scaling`,
+`chaos`, `stress`, `performance`, `benchmarking`, `ui`, `ux`) / **PARTIAL 0** / **SKIPPED 2**
 (`Challenges`, `HelixQA`) = 15.
 
-## What would make each non-COVERED type covered
+## What made each previously non-COVERED type covered, and what is still open
 
-Nothing below is claimed done.
+Closed on 2026-12-04: **ddos** -> `tests/security/test_ddos_resilience.sh` and **scaling** ->
+`tests/scaling/test_parallel_scaling.sh` (rows 6 and 7 above; both hermetic, bounded, with an honest SKIP
+path).
 
-Closed on 2026-12-04 and therefore no longer gaps: **ddos** -> `tests/security/test_ddos_resilience.sh`
-and **scaling** -> `tests/scaling/test_parallel_scaling.sh` (rows 6 and 7 above; both hermetic, bounded,
-with an honest SKIP path). Their earlier gap analysis, kept as lineage: the repo had no traffic/load
-generator at all (`grep -ril -E 'ddos\|soak\|load.?test'` found only non-generators), and the only
-concurrency ramp was `scale.ramp` in `tests/jev_live/run_matrix.sh:203`, gated on `LIVE_OK`, skipped
-without a key, and inside a driver registered `excluded` — neither was a hermetic entry point.
-- **benchmarking** — aggregate the existing `$SB/bench.tsv` rows into a trend file with a regression
-  bound, and register that as a `benchmark` entry point; or wire the `bench.tokens` AFTER arm into a
-  key-gated heavy tier. Do not cite `bench.before_arm` — it is SKIP by design.
-- **ux** — add a class filter to `tests/jev_live/run_matrix.sh` (or a `--skip-live` flag) so
-  `ux.status_snapshot` runs hermetically and `ux.credits_line` SKIPs rather than FAILs without a key.
+Closed on 2026-12-05 (rows 11 and 13 above), each with a captured exit code on the registered entry point:
+
+- **benchmarking** -> `tests/bench/test_retrieval_benchmark.sh` (manifest row `heavy`/`bash`). The missing
+  piece was never a harness — `scripts/bench/retrieval_bench.py` is real, and the golden question set was
+  ALREADY IN TREE at `docs/qa/codegraph_lumen_2026-12-05/golden_questions.json` (the 2026-12-04 note that
+  “no such golden set exists anywhere in the root tree” was wrong: the search that produced it missed
+  `docs/qa/`). The new entry point runs the real bench, asserts its determinism and ground truth, and
+  fails on a stale golden or a dead index route. Measured exit **0**.
+- **ux** -> `tests/ux/test_ux.sh` (manifest row `default`/`bash`). `tests/jev_live/run_matrix.sh` gained a
+  `--skip-live` flag so the key-free `ux.status_snapshot` assertion runs and the key-dependent legs become
+  SKIP-with-reason instead of FAILing on an overspent provider account. Measured exit **0** (1 PASS /
+  2 SKIP, determinism IDENTICAL over two runs).
+
+Still open, and why (never claimed done):
+
 - **Challenges / HelixQA** — declare and check out the two submodules per §11.4.27/§11.4.31
   (`git@github.com:vasic-digital/Challenges.git`, `git@github.com:HelixDevelopment/HelixQA.git`),
-  add them to `helix-deps.yaml`, then register their runners.
+  add them to `helix-deps.yaml`, then register their runners. Both upstream repositories are reachable;
+  neither is declared or checked out here, so there is no entry point to register yet and adding a manifest
+  row for a test that does not exist would make the census lie. The exact incorporation steps and the
+  measured probe evidence are in `docs/mission/v74/P4_test_gaps.md` §2.
 
-## Recommended manifest rows (for the manifest owner — NOT added by this change)
+## Manifest rows this document depends on (all LANDED)
 
-This change intentionally does not touch `config/full_suite_manifest.tsv`. Three rows are recommended.
-The matrix above is only consistent with the manifest once the two type rows are present — adding the
-document rows WITHOUT the manifest rows makes `tests/test_type_coverage.sh` FAIL with
-`ddos: recorded COVERED but the manifest has 0 rows`, which is the drift gate doing its job, so this
-document edit and the manifest rows must land in the same commit:
+`config/full_suite_manifest.tsv` is the census this matrix is measured from, so the document is only
+truthful while the rows exist. Rows landed on 2026-12-04 by the change that closed `ddos`/`scaling`
+(`tests/test_type_coverage.sh`, `tests/security/test_ddos_resilience.sh`,
+`tests/scaling/test_parallel_scaling.sh`) and on 2026-12-05 by the change that closed
+`benchmarking`/`ux`:
 
 ```text
-tests/test_type_coverage.sh	sh	entry	default	bash	-	auto: §11.4.27 test-type coverage matrix verifier; recomputes per-type row counts from config/full_suite_manifest.tsv and FAILs when this document and the manifest disagree
-tests/security/test_ddos_resilience.sh	sh	entry	default	bash	-	auto: §11.4.27 ddos type; hermetic loopback flood (300 connections, xargs -P 40) against a real python3 HTTP listener, with a control needle and a during-flood answer ratio
-tests/scaling/test_parallel_scaling.sh	sh	entry	default	bash	-	auto: §11.4.27 scaling type; hermetic parallelism ramp (P1/2/4/8, median of 3) on local CPU work, with a non-regression and an anti-serialisation assertion
+tests/bench/test_retrieval_benchmark.sh	sh	entry	heavy	bash	-	auto: §11.4.27 benchmarking type; runs scripts/bench/retrieval_bench.py against the in-tree golden docs/qa/codegraph_lumen_2026-12-05/golden_questions.json (n=3 determinism, grep ground truth 7/7, CodeGraph floor) — asserts a verdict, never just a number
+tests/ux/test_ux.sh	sh	entry	default	bash	-	auto: §11.4.27 ux type; drives the real tests/jev_live/run_matrix.sh ux legs with --skip-live so the key-free ux.status_snapshot assertion runs and the key-dependent legs SKIP-with-reason (§11.4.3)
 ```
 
-One more consequence, OUTSIDE the two types this change closes and therefore NOT applied here: row 5
-(`security`) records `19`, but `tests/security/test_ddos_resilience.sh` lives under `tests/security/`,
-so the `security/` census token measures **20** as soon as that row lands. Row 5 must be re-measured to
-`| 5 | security | 20 | COVERED | …` in the same commit, or the verifier reports
-`security: document records 19 row(s) but the manifest measures 20`.
-
-No other row is recommended beyond those three: `Challenges` and `HelixQA` remain SKIPPED because those
-submodules are neither declared nor checked out, so they have no entry point to register, and adding a
-row for a test that does not exist would make the census lie.
+Row 5 (`security`) was re-measured from `19` to `20` on 2026-12-04, because
+`tests/security/test_ddos_resilience.sh` lives under `tests/security/` and the `security/` census token
+counts it. The 2026-12-05 re-measurement raised `unit` 6->7, `integration` 4->5, `full-automation` 12->14,
+`chaos` 9->12, `performance` 5->6 and `ui` 1->2 as the manifest grew; those six stale counts are why
+`tests/test_type_coverage.sh` was RED on `main` before this change (it reported exactly those six
+disagreements, exit 1) and GREEN after it.
 
 ## Cross-references
 
