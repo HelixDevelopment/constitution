@@ -248,7 +248,7 @@ _MD = {}
 _PANDOC = []
 MAX_BODY = 64 * 1024  # 4.9 times the longest real body (13433, 2026-11-17); pandoc needs ~17 s per MiB
 MAX_RUN = 512  # the longest real run is 179; pandoc gfm time grows faster than a run's length
-LONG_RUN = re.compile(r"[^ \t\r\n]{%d}" % (MAX_RUN + 1))  # ASCII white space only: pandoc splits on nothing else
+LONG_RUN = re.compile(rf"[^ \t\r\n]{{{MAX_RUN + 1}}}")  # ASCII white space only: pandoc splits on nothing else
 PANDOC_TIMEOUT = 30
 # THE STRUCTURE BOUND (round 10, review r9 F4): a body, and every part of a document, holds at most this many of each
 # character that opens or closes a construct a reader has to match, and a line starts with at most MAX_DEPTH container
@@ -301,7 +301,7 @@ NEAR = (re.compile(r"verification[^a-z0-9]*:"), re.compile(r":[^a-z0-9]*verifica
         re.compile(r"verification[^a-z0-9]*provisional"))
 # THE BODY: a raw-HTML start, a bidi control, a pandoc fenced div, a fence line, a simple fence opener
 TAG_START = re.compile(r"<[A-Za-z!?/]")
-BIDI_CONTROLS = frozenset("؜‎‏‪‫‬‭‮⁦⁧⁨⁩")
+BIDI_CONTROLS = frozenset("؜‎‏‪‫‬‭‮⁦⁧⁨⁩")  # noqa: PLE2502 -- these invisible characters ARE the bidi alphabet this gate detects; escapes would hide which codepoints are covered and make the detector unauditable
 DIV_FENCE = re.compile(r"[ \t]*:::")
 FENCE_LIKE = re.compile(r"[ \t]*(?:`{3}|~{3})")
 SIMPLE_FENCE_OPEN = re.compile(r"```[A-Za-z0-9_+-]*")
@@ -314,20 +314,15 @@ MARKUP_CHARS = str.maketrans("", "", "*_~`\\[]()<>!^{}|#$-")  # round 10 (review
 # THE READER OUTPUT: every tag a reader writes must be one of these, with attributes of these names (style only as a
 # text alignment); anything else (a comment, a doctype, another tag or attribute) refuses the body
 OUT_TAGS = frozenset(
-    "a annotation blockquote br code dd del div dl dt em figcaption figure h1 h2 h3 h4 h5 h6 hr img input label li ol "
-    "p pre s section span strong sub sup table tbody td tfoot th thead tr ul math semantics mrow mi mn mo ms mtext "
-    "mspace msub msup msubsup munder mover munderover mfrac msqrt mroot mtable mtr mtd mstyle".split())
+    ["a", "annotation", "blockquote", "br", "code", "dd", "del", "div", "dl", "dt", "em", "figcaption", "figure", "h1", "h2", "h3", "h4", "h5", "h6", "hr", "img", "input", "label", "li", "ol", "p", "pre", "s", "section", "span", "strong", "sub", "sup", "table", "tbody", "td", "tfoot", "th", "thead", "tr", "ul", "math", "semantics", "mrow", "mi", "mn", "mo", "ms", "mtext", "mspace", "msub", "msup", "msubsup", "munder", "mover", "munderover", "mfrac", "msqrt", "mroot", "mtable", "mtr", "mtd", "mstyle"])
 OUT_ATTRS = frozenset(
-    "alt aria-hidden checked class colspan data-emoji disabled display encoding form href id role rowspan src start "
-    "stretchy style tabindex title type xmlns mathvariant fence separator lspace rspace largeop movablelimits accent "
-    "accentunder minsize maxsize symmetric linethickness columnalign rowalign displaystyle scriptlevel".split())
+    ["alt", "aria-hidden", "checked", "class", "colspan", "data-emoji", "disabled", "display", "encoding", "form", "href", "id", "role", "rowspan", "src", "start", "stretchy", "style", "tabindex", "title", "type", "xmlns", "mathvariant", "fence", "separator", "lspace", "rspace", "largeop", "movablelimits", "accent", "accentunder", "minsize", "maxsize", "symmetric", "linethickness", "columnalign", "rowalign", "displaystyle", "scriptlevel"])
 OUT_STYLE = re.compile(r"text-align: ?(?:left|right|center);?")
 OUT_TAG = re.compile(r"<(/?)([a-z][a-z0-9]*)((?: [a-z][a-z-]*(?:=\"[^\"<>]*\")?)*) ?/?>")
 OUT_ATTR = re.compile(r" ([a-z][a-z-]*)(?:=\"([^\"<>]*)\")?")
-OUT_VOID = frozenset("br hr img input".split())
+OUT_VOID = frozenset(["br", "hr", "img", "input"])
 OUT_BLOCK = frozenset(
-    "blockquote dd div dl dt figcaption figure h1 h2 h3 h4 h5 h6 hr li ol p pre section table tbody td tfoot th thead "
-    "tr ul br math".split())
+    ["blockquote", "dd", "div", "dl", "dt", "figcaption", "figure", "h1", "h2", "h3", "h4", "h5", "h6", "hr", "li", "ol", "p", "pre", "section", "table", "tbody", "td", "tfoot", "th", "thead", "tr", "ul", "br", "math"])
 
 
 def _pandoc_version():
@@ -380,7 +375,7 @@ def render(body, reader, timeout=PANDOC_TIMEOUT):
     out = subprocess.run([_pandoc_version()[0], "-f", PANDOC_FROM[reader.split(" ")[1]], "-t", "html", "--wrap=none"],
                          input=body.encode("utf-8"), capture_output=True, timeout=timeout, check=False)
     if out.returncode != 0:
-        raise ReaderError("%s exited %d" % (reader, out.returncode))
+        raise ReaderError(f"{reader} exited {out.returncode:d}")
     return out.stdout.decode("utf-8")
 
 
@@ -455,7 +450,7 @@ def structure_problem(text, lines=None):
     for ch, most in STRUCT_MAX.items():
         n = text.count(ch)
         if n > most:
-            return "%d of %r, more than %d (a reader's time grows with such a count)" % (n, ch, most)
+            return f"{n:d} of {ch!r}, more than {most:d} (a reader's time grows with such a count)"
     brackets = 0  # [ still open in the paragraph; a blank line ends it
     for j, ln in enumerate(LINE_END.split(text) if lines is None else lines):
         if not ln.strip(" \t"):
@@ -464,7 +459,7 @@ def structure_problem(text, lines=None):
             if ch == "[":
                 brackets += 1
                 if brackets > MAX_BRACKET_DEPTH:
-                    return "line %d opens a [ while %d are still open in its paragraph" % (j + 1, MAX_BRACKET_DEPTH)
+                    return f"line {j + 1:d} opens a [ while {MAX_BRACKET_DEPTH:d} are still open in its paragraph"
             elif ch == "]" and brackets:
                 brackets -= 1
         pos, depth = 0, 0
@@ -474,7 +469,7 @@ def structure_problem(text, lines=None):
                 break
             depth, pos = depth + 1, m.end()
             if depth > MAX_DEPTH:
-                return "line %d starts with more than %d container markers" % (j + 1, MAX_DEPTH)
+                return f"line {j + 1:d} starts with more than {MAX_DEPTH:d} container markers"
     return None
 
 
@@ -495,8 +490,8 @@ def body_problem(body, lines):
     Each reason is `KIND: detail`."""
     run = LONG_RUN.search(body)
     if run:
-        return "run: line %d holds %d or more characters with no white space between them" % (
-            body.count("\n", 0, run.start()) + 1, MAX_RUN + 1)
+        run_line = body.count("\n", 0, run.start()) + 1
+        return f"run: line {run_line:d} holds {MAX_RUN + 1:d} or more characters with no white space between them"
     sp = structure_problem(body, lines)
     if sp:
         return "structure: " + sp
@@ -515,7 +510,7 @@ def body_problem(body, lines):
         return f"char: the body holds {describe_char(bad)}, outside THE BODY ALPHABET"
     for j, ln in enumerate(lines):
         if DIV_FENCE.match(ln):
-            return "div: line %d starts a pandoc fenced div" % (j + 1)
+            return f"div: line {j + 1:d} starts a pandoc fenced div"
     if not TAG_START.search(body):
         return None
     if REF_DEF.search(body):
@@ -525,16 +520,16 @@ def body_problem(body, lines):
         if FENCE_LIKE.match(ln):
             if in_fence:
                 if ln != "```":
-                    return "raw-html: %r with line %d inside a fence that is not a ``` closing line" % (
-                        TAG_START.search(body).group(0), j + 1)
+                    return (f"raw-html: {TAG_START.search(body).group(0)!r} with line {j + 1:d} "
+                            "inside a fence that is not a ``` closing line")
                 in_fence = False
             elif SIMPLE_FENCE_OPEN.fullmatch(ln):
                 in_fence = True
             else:
-                return "raw-html: %r with line %d, a fence that is not ```WORD at column 0" % (
-                    TAG_START.search(body).group(0), j + 1)
+                return (f"raw-html: {TAG_START.search(body).group(0)!r} with line {j + 1:d}, "
+                        "a fence that is not ```WORD at column 0")
         elif not in_fence and TAG_START.search(ln):
-            return "raw-html: %r on line %d (outside a ``` fence)" % (ln[TAG_START.search(ln).start():][:30], j + 1)
+            return f"raw-html: {ln[TAG_START.search(ln).start():][:30]!r} on line {j + 1:d} (outside a ``` fence)"
     if in_fence:
         return f"raw-html: {TAG_START.search(body).group(0)!r} with a ``` fence that is not closed"
     return None
@@ -594,9 +589,9 @@ def scan(body):
     if not counted and not problems:
         for j, ln in enumerate(lines):
             if BOLD_LABEL in ln:
-                problems.append("column: line %d holds the label after %r, so a reader puts it in an indented block, a "
-                                "quote or a list item; write the verification line at column 0" % (
-                                    j + 1, ln[:ln.index(BOLD_LABEL)][-12:]))
+                problems.append(f"column: line {j + 1:d} holds the label after "
+                                f"{ln[:ln.index(BOLD_LABEL)][-12:]!r}, so a reader puts it in an indented "
+                                "block, a quote or a list item; write the verification line at column 0")
                 break
     keep = set(counted)  # a second counted line is refused by check_body's count, not as a label elsewhere
     other = "\n".join(ln for j, ln in enumerate(lines) if j not in keep)
@@ -614,7 +609,7 @@ def scan(body):
                         "read them as one construct; add a blank line after the verification line")
     rest = line[len(BOLD_LABEL):]
     if not problems and len(line) > MAX_LINE:
-        problems.append("size: %d characters, more than %d" % (len(line), MAX_LINE))
+        problems.append(f"size: {len(line):d} characters, more than {MAX_LINE:d}")
     if not problems:
         problems.extend(line_alphabet_problem(rest))
     if not problems and has_label(rest):
@@ -654,8 +649,8 @@ def confirm(body, rest):
     return []
 
 
-HTML_VOID = frozenset("area base br col embed hr img input link meta param source track wbr".split())
-HTML_RAWTEXT = frozenset("script style textarea title xmp iframe noembed noframes noscript plaintext".split())
+HTML_VOID = frozenset(["area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "param", "source", "track", "wbr"])
+HTML_RAWTEXT = frozenset(["script", "style", "textarea", "title", "xmp", "iframe", "noembed", "noframes", "noscript", "plaintext"])
 HTML_TOKEN = re.compile(r"<!--|<(/?)([A-Za-z][A-Za-z0-9-]*)((?:[^>\"']|\"[^\"]*\"|'[^']*')*)>|<[!?][^>]*>")
 
 
@@ -718,8 +713,8 @@ def line_alphabet_problem(rest):
             return [f"alphabet: the line holds {ch!r} (U+{ord(ch):04X}) after its label, outside THE LINE ALPHABET"]
         if ch == "_" and not (rest[i - 1:i].isascii() and rest[i - 1:i].isalnum() and rest[i + 1:i + 2].isascii()
                               and rest[i + 1:i + 2].isalnum()):
-            return ["alphabet: an underscore at column %d is not between two letters or digits" % (
-                len(BOLD_LABEL) + i + 1)]
+            return [(f"alphabet: an underscore at column {len(BOLD_LABEL) + i + 1:d} "
+                     "is not between two letters or digits")]
     if rest.endswith((" ", "\t")):
         return ["alphabet: the line ends with white space"]
     return []
@@ -752,7 +747,7 @@ class Context:
         self.items = items or {}
         self.item_id = item_id
         self.created = created
-        self.today = today or datetime.datetime.now(datetime.timezone.utc).date()
+        self.today = today or datetime.datetime.now(datetime.UTC).date()
         self.window = window
         self.targets = targets  # None: no registry; else a set of (kind, id)
         self._text = {}
@@ -943,7 +938,7 @@ def due_problem(v, ctx):
         return f"is {d}, before the item was created ({ctx.created})"
     last = ctx.today + datetime.timedelta(days=ctx.window)
     if d > last:
-        return "is %s, after today plus the window (%s, %d days)" % (d, last, ctx.window)
+        return f"is {d}, after today plus the window ({last}, {ctx.window:d} days)"
     return None
 
 
@@ -970,7 +965,7 @@ def note_problem(raw):
 
 def check_line(line, ctx):
     if len(line) > MAX_LINE:
-        return "the verification line is longer than %d characters (%d)" % (MAX_LINE, len(line))
+        return f"the verification line is longer than {MAX_LINE:d} characters ({len(line):d})"
     if not line.startswith(PREFIX):
         return f"the line does not start with {PREFIX!r}"
     rest = line[len(PREFIX):]
@@ -1011,7 +1006,7 @@ def check_body(body, root=None, ctx=None):
     if rp:
         return f"a reader is unavailable: {rp}"
     if len(body) > MAX_BODY:
-        return "the body is longer than %d characters (%d)" % (MAX_BODY, len(body))
+        return f"the body is longer than {MAX_BODY:d} characters ({len(body):d})"
     lines, problems = scan(body)
     if problems:
         kind, detail = problems[0].split(": ", 1)
@@ -1019,7 +1014,7 @@ def check_body(body, root=None, ctx=None):
     if not lines:
         return "no '**Verification:** provisional' line"
     if len(lines) > 1:
-        return "%d verification lines (one expected)" % len(lines)
+        return f"{len(lines):d} verification lines (one expected)"
     return check_line(lines[0], ctx)
 
 
@@ -1095,7 +1090,7 @@ def _render_all(text, timeout):
             try:
                 out[r] = f.result()
             except subprocess.TimeoutExpired:
-                raise ReaderError("%s took more than %d s on the document" % (r, timeout)) from None
+                raise ReaderError(f"{r} took more than {timeout:d} s on the document") from None
             except (OSError, subprocess.SubprocessError, UnicodeDecodeError) as exc:
                 raise ReaderError(f"{r}: {exc.__class__.__name__}") from None
     return out
@@ -1121,9 +1116,9 @@ def check_document(name, real, segs, lines):
     for key, _a, _s, text in segs:
         why = None
         if len(text) > MAX_BODY:
-            why = "it is longer than %d characters (%d)" % (MAX_BODY, len(text))
+            why = f"it is longer than {MAX_BODY:d} characters ({len(text):d})"
         elif LONG_RUN.search(text):
-            why = "it holds a run of %d or more characters with no white space" % (MAX_RUN + 1)
+            why = f"it holds a run of {MAX_RUN + 1:d} or more characters with no white space"
         else:
             why = structure_problem(text)
         if why:
@@ -1182,9 +1177,9 @@ def check_document(name, real, segs, lines):
             n_want = sum(1 for v in want.values() if v == ln)
             n_shown = paras.count("<strong>Verification:</strong>" + shown_rest)
             if n_shown < n_want:
-                fails[key] = ("in document %s, %s shows the verification line as a paragraph of its own %d times for "
-                              "%d items that carry it: something before it in the document changes how it is read" % (
-                                  name, r, n_shown, n_want))
+                fails[key] = (f"in document {name}, {r} shows the verification line as a paragraph of its own "
+                              f"{n_shown:d} times for {n_want:d} items that carry it: something before it in "
+                              "the document changes how it is read")
     return fails, None
 
 
@@ -1376,7 +1371,7 @@ def main(argv):
         except NotRegular as exc:
             return blind(f"the database cannot be read: {exc} is not a regular file")
         except OverflowError as exc:
-            return blind("the database cannot be read: the copy passed %d bytes at %s" % (MAX_DB_BYTES, exc))
+            return blind(f"the database cannot be read: the copy passed {MAX_DB_BYTES:d} bytes at {exc}")
         except OSError as exc:
             return blind(f"the database cannot be read ({exc.__class__.__name__})")
         if copy is None:
@@ -1411,7 +1406,7 @@ def main(argv):
             reason = check_body(body, ctx=ctx)
         reasons[atm_id] = reason
         if not reason:
-            passed[atm_id] = [ln for ln in LINE_END.split(body) if ln.startswith(PREFIX)][0]
+            passed[atm_id] = [ln for ln in LINE_END.split(body) if ln.startswith(PREFIX)][0]  # noqa: RUF015 -- [0] raises IndexError when no line carries PREFIX; next() would raise StopIteration and change the failure mode this path relies on
     # THE DOCUMENT (round 10): every item of every document is read in the document, provisional or not
     doc_fail, nseg = [], 0
     for name, real, segs in docs:
@@ -1439,10 +1434,10 @@ def main(argv):
     ctx = Context(root, today=today)
     print(f"ROOT: {root}")
     print(f"TODAY: {ctx.today} window={w}d")
-    print("CHECKED items=%d provisional_status=%d ok=%d fail=%d" % (total, len(rows), len(rows) - fails, fails))
-    print("DOCUMENT documents=%d segments=%d real=%d other_fail=%d" % (
-        len(docs), nseg, sum(1 for d in docs if d[1]), len(doc_fail)))
-    print("VERDICT: %s" % ("FAIL" if fails or doc_fail else "PASS"))
+    print(f"CHECKED items={total:d} provisional_status={len(rows):d} ok={len(rows) - fails:d} fail={fails:d}")
+    print(f"DOCUMENT documents={len(docs):d} segments={nseg:d} real={sum(1 for d in docs if d[1]):d} "
+          f"other_fail={len(doc_fail):d}")
+    print(f"VERDICT: {'FAIL' if fails or doc_fail else 'PASS'}")
     return 1 if fails or doc_fail else 0
 
 

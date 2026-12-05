@@ -53,7 +53,9 @@ Usage   : python3 -I enumerate_decision_mutants.py [--target NAME]... [--list]
           is the summary line. One mutant runs at a time (host safety).
 """
 import os as _ge_os  # git-env-hermetic: clear the caller's repository-locating git variables first (list = CL_GIT_SCRUB_VARS of scripts/lib/constitution_layout.sh; checked by scripts/validation/git_env_class_census.py)
-for _ge_v in "GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_NAMESPACE GIT_SHALLOW_FILE GIT_GRAFT_FILE GIT_REPLACE_REF_BASE GIT_NO_REPLACE_OBJECTS GIT_QUARANTINE_PATH GIT_INTERNAL_SUPER_PREFIX".split(): _ge_os.environ.pop(_ge_v, None)
+
+for _ge_v in "GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_NAMESPACE GIT_SHALLOW_FILE GIT_GRAFT_FILE GIT_REPLACE_REF_BASE GIT_NO_REPLACE_OBJECTS GIT_QUARANTINE_PATH GIT_INTERNAL_SUPER_PREFIX".split():  # noqa: SIM905 -- the `.split()` call IS the canonical form git_env_class_census.py detects via AST (py_top_scrub requires a Call to .split() on a str constant); a list literal silently reads as an ineffective scrub
+    _ge_os.environ.pop(_ge_v, None)
 import argparse
 import ast
 import hashlib
@@ -113,14 +115,14 @@ def _num_shift(m):
 
 def _exit_flip(m):
     n = int(m.group(1))
-    return ["exit %d" % (1 if n == 0 else 0)] + (["exit 1"] if n not in (0, 1) else [])
+    return [f"exit {1 if n == 0 else 0}"] + (["exit 1"] if n not in (0, 1) else [])
 
 
 def _idx_shift(m):
     n = int(m.group(1))
-    out = ["[%d" % (n + 1)]
+    out = [f"[{n + 1}"]
     if n > 0:
-        out.append("[%d" % (n - 1))
+        out.append(f"[{n - 1}")
     return out
 
 
@@ -262,7 +264,8 @@ def scope_lines(text, spec):
 
 def enumerate_target(name, root):
     t = TARGETS[name]
-    text = open(os.path.join(root, t["path"]), encoding="utf-8").read()
+    with open(os.path.join(root, t["path"]), encoding="utf-8") as fh:
+        text = fh.read()
     lines = text.splitlines(keepends=True)
     muts, count = [], {}
     for i in scope_lines(text, t["lines"]):
@@ -282,13 +285,14 @@ def read_ledger(root):
     led = {}
     if not os.path.exists(p):
         return led
-    for n, raw in enumerate(open(p, encoding="utf-8"), 1):
-        if not raw.strip() or raw.startswith("#"):
-            continue
-        f = raw.rstrip("\n").split("\t")
-        if len(f) != 5 or not f[4].strip():
-            raise SystemExit("ledger line %d malformed (want 5 tab-separated fields, proof non-empty)" % n)
-        led[f[0]] = {"target": f[1], "rule": f[2], "old": f[3], "proof": f[4]}
+    with open(p, encoding="utf-8") as fh:
+        for n, raw in enumerate(fh, 1):
+            if not raw.strip() or raw.startswith("#"):
+                continue
+            f = raw.rstrip("\n").split("\t")
+            if len(f) != 5 or not f[4].strip():
+                raise SystemExit(f"ledger line {n} malformed (want 5 tab-separated fields, proof non-empty)")
+            led[f[0]] = {"target": f[1], "rule": f[2], "old": f[3], "proof": f[4]}
     return led
 
 
@@ -306,7 +310,8 @@ def kill_session(sid):
             if not d.isdigit() or int(d) <= 1:
                 continue
             try:
-                st = open(f"/proc/{d}/stat").read()
+                with open(f"/proc/{d}/stat") as stfh:
+                    st = stfh.read()
                 rest = st[st.rindex(")") + 2:].split()
             except (OSError, ValueError):
                 continue
@@ -345,10 +350,11 @@ def run_bounded(cmd, cwd, env, timeout):
 
 def parses(t, path, cwd):
     if t["parse"] is None:
-        r = subprocess.run([sys.executable, "-I", "-m", "py_compile", path], cwd=cwd,
+        r = subprocess.run([sys.executable, "-I", "-m", "py_compile", path], cwd=cwd, check=False,
                            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     else:
-        r = subprocess.run(t["parse"] + [path], cwd=cwd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        r = subprocess.run(t["parse"] + [path], cwd=cwd, check=False,
+                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     return r.returncode == 0
 
 
@@ -392,16 +398,15 @@ def main(argv):
         return 2
     if a.list:
         for m in allm:
-            print("%s\t%s:%d\t%s\t%s\t->\t%s" % (m["key"], m["target"], m["lineno"], m["rule"],
-                                                m["old"].strip(), m["new"].strip()))
-        print("=== decision mutants: listed=%d ===" % len(allm))
+            print(f"{m['key']}\t{m['target']}:{m['lineno']:d}\t{m['rule']}\t{m['old'].strip()}"
+                  f"\t->\t{m['new'].strip()}")
+        print(f"=== decision mutants: listed={len(allm)} ===")
         return 0
     if a.only:
         allm = [m for m in allm if m["key"] in a.only]
     res = {"KILLED": 0, "KILLED-TIMEOUT": 0, "SURVIVED": 0, "EQUIVALENT": 0, "INVALID": 0, "BLIND": 0,
            "STALE": 0}
-    rows = []
-    outfh = open(a.out, "w", encoding="utf-8") if a.out else None
+    outfh = open(a.out, "w", encoding="utf-8") if a.out else None  # noqa: SIM115 -- kept open across the `finally` that removes the scratch tree because the run summary is emitted after it; closed at the end of this function
 
     def emit(line):
         print(line, flush=True)
@@ -418,7 +423,8 @@ def main(argv):
         for name in targets:
             t = TARGETS[name]
             tpath = os.path.join(work, t["path"])
-            orig = open(tpath, encoding="utf-8").read()
+            with open(tpath, encoding="utf-8") as fh:
+                orig = fh.read()
             e = dict(env, **t["env"])
             t0 = time.monotonic()
             rc, out = run_bounded(t["test"], work, e, t["timeout"])
@@ -447,8 +453,8 @@ def main(argv):
                     with open(tpath, "w", encoding="utf-8") as fh:
                         fh.write(orig)
                 res[v] += 1
-                emit("%s\t%s\t%s:%d\t%s\t%s\t->\t%s" % (v, m["key"], name, m["lineno"], m["rule"],
-                                                       m["old"].strip(), m["new"].strip()))
+                emit(f"{v}\t{m['key']}\t{name}:{m['lineno']:d}\t{m['rule']}\t{m['old'].strip()}"
+                     f"\t->\t{m['new'].strip()}")
                 if is_stale_killed(v, m["key"], ledger):
                     res["STALE"] += 1
                     emit("STALE\t{}\t{}\tledger entry's mutant is KILLED, so its equivalence proof is false: {}".format(m["key"], name, ledger[m["key"]]["old"]))
@@ -459,7 +465,7 @@ def main(argv):
                 emit("STALE\t{}\t{}\tledger entry no longer generated: {}".format(k, ent["target"], ent["old"]))
     finally:
         shutil.rmtree(tmpbase, ignore_errors=True)
-    summary = "=== decision mutants: " + " ".join("%s=%d" % (k.lower(), v) for k, v in res.items()) + " ==="
+    summary = "=== decision mutants: " + " ".join(f"{k.lower()}={v}" for k, v in res.items()) + " ==="
     emit(summary)
     if outfh:
         outfh.close()
@@ -549,7 +555,7 @@ def selftest():
             chk("a ledger entry without a proof is refused", True)
     finally:
         shutil.rmtree(d, ignore_errors=True)
-    print("=== decision mutants selftest: pass=%d fail=%d ===" % (len(passes), len(fails)))
+    print(f"=== decision mutants selftest: pass={len(passes)} fail={len(fails)} ===")
     return 0 if not fails else 1
 
 
