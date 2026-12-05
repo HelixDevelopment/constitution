@@ -253,7 +253,7 @@ for tok in shlex.split(m.group(1)):
     print(tok)
 PYEOF
 )
-[ "${#CLAUSES[@]}" -eq 7 ] || { say "SETUP FAILURE: could not parse CLAUSES from the gate (${#CLAUSES[@]})"; exit 2; }
+[ "${#CLAUSES[@]}" -eq 8 ] || { say "SETUP FAILURE: could not parse CLAUSES from the gate (${#CLAUSES[@]})"; exit 2; }
 
 # mk PREFIX -> the full gate marker that starts with PREFIX (the long load-bearing spans are not repeated here)
 mk() { local m; for m in "${MARKERS[@]}"; do case "$m" in "$1"*) printf '%s' "$m"; return 0 ;; esac; done; printf 'NO-MARKER-STARTS-WITH:%s' "$1"; }
@@ -357,6 +357,54 @@ expect_red "the §11.4.293 note no longer refuses every tag without the live run
 fresh; mut block-sub Constitution.md 293 'clauses (A) to (E) and (G) are unchanged' 'other clauses may change'
 expect_red "the §11.4.293 note no longer keeps the other clauses" "FAIL  refined §11.4.293: the note keeps the other clauses"
 
+# ── RED: clause (H), hosted static files (amendment of 2026-12-01) ───────────
+for n in 289 293; do
+    fresh; mut block-sub Constitution.md "$n" 'Refinement note (2026-12-01, hosted static files)' 'Note'
+    expect_red "hosted-static note removed from §11.4.$n" "FAIL  refined §11.4.$n: carries 'Refinement note (2026-12-01, hosted static files)'"
+    fresh; mut block-sub Constitution.md "$n" '§11.4.298(H)' '§11.4.X98(H)'
+    expect_red "hosted-static note in §11.4.$n no longer cites §11.4.298(H)" "FAIL  refined §11.4.$n: the hosted-static note cites §11.4.298(H)"
+done
+fresh; mut block-sub Constitution.md 289 'Every other stand-in server stays what clauses (A) to (J) make it.' 'Other stand-in servers may be used the same way.'
+expect_red "the §11.4.289 note widened, caught by its pin" "FAIL  pinned: the §11.4.289 refinement note (2026-12-01, hosted static files) matches PIN_NOTE_HS_289"
+fresh; mut block-sub Constitution.md 293 'and nothing changes for any other product.' 'and the same applies to any product without hardware.'
+expect_red "the §11.4.293 hosted-static note widened, caught by its pin" "FAIL  pinned: the §11.4.293 refinement note (2026-12-01, hosted static files) matches PIN_NOTE_HS_293"
+# marker-preserving weakenings of clause (H): only the pin can see them
+hs_pin() { # hs_pin <label> <old> <new>
+    fresh; mut block-sub Constitution.md "$N" "$2" "$3"
+    expect_red "$1" 'FAIL  pinned: the §11.4.298 block of Constitution.md matches PIN_CANON'
+}
+hs_pin 'H-weak-1 WebAssembly admitted' 'bytecode; WebAssembly;' 'bytecode;'
+hs_pin 'H-weak-2 containers become a virtual test machine' '(containers on that physical machine, §11.4.76, are allowed)' '(containers or a virtual machine on that physical machine, §11.4.76, are allowed)'
+hs_pin 'H-weak-3 a skipped live test accepted' 'even where the same test failed before deployment or on the baseline.' 'except where the same test failed before deployment or on the baseline.'
+hs_pin 'H-weak-4 an urgent-fix path added' 'a gate that cannot run holds the fix.' 'a gate that cannot run holds the fix unless the operator records otherwise.'
+hs_pin 'H-weak-5 restoration widened to any older tree' 'the baseline tree of that same failed deployment' 'the baseline tree of that same failed deployment or any earlier tree'
+hs_pin 'H-weak-6 the class list opened' 'consumer DATA may narrow it and never extends it.' 'consumer DATA may adjust it.'
+hs_pin 'H-weak-7 a second restoration allowed' 'It is made only while that upload is open, once' 'It is made only while that upload is open, once or again. It is made only while that upload is open, once'
+hs_pin 'H-weak-8 a new redirect convention' 'and from a directory address to the same address with a trailing slash.' 'and from a directory address to the same address with a trailing slash, and any redirect rule of the project.'
+hs_pin 'H-weak-9 (R1) text instructions for an installed program admitted' 'treats it as an installer, a configuration profile, firmware or executable instructions.' 'treats it as an installer or firmware.'
+hs_pin 'H-weak-10 (R3) a disk-reading test classed not-served' 'and of these only those that read and load no file of the tree, or copy of one, by any means' 'and of these also those that open no served address, by any means'
+hs_pin 'H-weak-11 (R4) a fresh baseline run drops a passed test' 'whatever a fresh baseline run reports or leaves out.' 'unless a fresh baseline run leaves it out.'
+hs_pin 'H-weak-12 (R5) a standing first-baseline record resets' 'no earlier or standing record covers it.' 'a standing record covers it.'
+hs_pin 'H-weak-13 (R6) withdrawal without a recorded decision' 'and is done only under that recorded decision or another recorded, interactively asked one.' 'and may be done at any failure.'
+hs_pin 'H-weak-14 closed as unchanged while a new file is still served' ' every path that only the uploaded tree carries answering "not found", and no publication' ' and no publication'
+hs_pin 'H-weak-15 a retried restoration row' '| restoration with any other result of (a) or (b) | the product is taken out of publication |' '| restoration with any other result of (a) or (b) | restored again, or the product is taken out of publication |'
+hs_pin 'H-weak-16 a first baseline accepted without its live checks' 'the tree is accepted only if all of (H7) passes' 'the tree is accepted once uploaded'
+hs_pin 'H-weak-17 an unknown removal allows restoring' 'unknown counts as yes, and later knowledge' 'unknown counts as no, and later knowledge'
+hs_pin 'H-weak-18 a first-baseline record used to skip the comparison of a product with a baseline' 'Such a record applies only while the product has no baseline, and it' 'Such a record'
+for f in CLAUDE.md AGENTS.md QWEN.md GEMINI.md; do
+    fresh; mut carrier-sub "$f" "$N" "never proves a run on the provider's hardware" '@@'
+    expect_red "mirror loses the hosted-static limit: $f" "FAIL  mirror $f: block names the hosted-static relaxation and its limit"
+    fresh; mut carrier-sub "$f" "$N" 'a check that cannot run is never a pass' '@@'
+    expect_red "mirror loses the hosted-static fail-closed rule: $f" "FAIL  mirror $f: block names the hosted-static fail-closed rule"
+    fresh; mut carrier-sub "$f" "$N" "(never restored over a removed vulnerability or exposed material without the operator's recorded decision naming this candidate)" ''
+    expect_red "mirror loosens the hosted-static failure rule: $f" "FAIL  mirror $f: block names the hosted-static failure rule"
+done
+
+# reviewer round 3, adopted as mutations (§11.4.276(D))
+hs_pin 'H-weak-r3-B1 first-baseline upload of a tree with failed tests' ', and only of a tree in whose (H5) run every test is `PASS`' ', whatever the results of its (H5) run'
+hs_pin 'H-weak-r3-B2 re-upload after an unestablished non-pass' 'while the cause is not established there is no such admission or upload.' 'where the cause is not established the same admission may be repeated.'
+hs_pin 'H-weak-r3-nb3 a stopped run restarted drops its FAIL' 'a `FAIL` it has shown stands for that tree whether or not the run completed' 'only a completed run counts'
+
 # ── RED: the four mirrors ────────────────────────────────────────────────────
 for f in CLAUDE.md AGENTS.md QWEN.md GEMINI.md; do
     fresh; mut del-carrier "$f" "$N"
@@ -411,7 +459,8 @@ expect_red "generated propagation mutation test missing" "FAIL  seam: generated 
 fresh; mut del-lines scripts/gates/rule_seam_bindings.tsv "^11\\.4\\.$N"$'\t'
 expect_red "seam binding row removed" "FAIL  seam: rule_seam_bindings.tsv binds 11.4.$N to a seam"
 # The deferred gate names are read from the registry at run time (never written here as literals).
-OWED_IDS="OWED-GATE-185"
+OWED_IDS="OWED-GATE-185 OWED-GATE-198"
+grep -F -q -- "OWED_IDS=\"$OWED_IDS\"" "$GATE" || { say "SETUP FAILURE: gate deferral-id list differs from this test's list"; exit 2; }
 for ow in $OWED_IDS; do
     dg="$(awk -F '\t' -v o="$ow" '$2 == o { print $1; exit }' "$BASE/scripts/gates/gate_ledger_deferrals.tsv")"
     case "$dg" in CM-?*) ;; *) say "SETUP FAILURE: no deferral row for $ow in the genuine registry"; exit 2 ;; esac
