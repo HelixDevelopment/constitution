@@ -40,7 +40,11 @@ Exit 0 ok, 2 usage / unreadable gate. Deterministic: the same gate text always y
 Honest boundary (§11.4.6): the operator set above is a floor, not every possible mutation; it closes the member classes
 the reviews found, and the hand-written inventory (cm_submodule_pin_not_downgraded_inventory.tsv) still owns the rest.
 """
-import hashlib, os, re, subprocess, sys
+import hashlib
+import os
+import re
+import subprocess
+import sys
 
 # round 13 (R12-2 redesign): the KILLABLE casefold-only classes of Unicode 16.0 (python 3.14) under the gate's NFKC-class
 # caseless pipeline plus the pinned confusables skeleton, measured by the suite's enumeration (the 12 other classes have
@@ -69,12 +73,16 @@ def code_lines(text):
 
 def top_level_ops(x):
     """offsets of top-level ' && ' / ' || ' (outside quotes, $( ), { }, [[ ]] is fine since && never appears inside)"""
-    res = []; q = None; depth = 0; i = 0
+    res = []
+    q = None
+    depth = 0
+    i = 0
     while i < len(x):
         c = x[i]
         if q:
             if c == '\\' and q == '"':
-                i += 2; continue
+                i += 2
+                continue
             if c == q:
                 q = None
         elif c in '"\'':
@@ -103,49 +111,60 @@ def gen_line(i, x, py):
         # CASEALT
         for m in re.finditer(r'(?:^|(?<=\s)|(?<=;))((?:[^\s()|;]+\|)+[^\s()|;]+)\)', x):
             alts = m.group(1).split('|')
-            pos = m.start(1)
-            for k, a in enumerate(alts):
+            for k in range(len(alts)):
                 rest = alts[:k] + alts[k + 1:]
                 sub('CASEALT', m.start(1), m.end(1), '|'.join(rest))
         # RXQ: bash =~ regexes (the token after =~ up to ' ]]')
         for m in re.finditer(r'=~ (\S+) \]\]', x):
-            rs, re_ = m.start(1), m.end(1); r = m.group(1)
-            def rsub(a, b, rep):
-                sub('RXQ', rs + a, rs + b, rep)
+            rs = m.start(1)
+            r = m.group(1)
+
+            def rsub(a, b, rep, _rs=rs):  # bind rs per iteration (B023): one rsub per match
+                sub('RXQ', _rs + a, _rs + b, rep)
+
             for q in re.finditer(r'\{(\d+),(\d+)\}', r):
                 a, b = int(q.group(1)), int(q.group(2))
-                rsub(q.start(), q.end(), '{%d,%d}' % (a, b + 1))
-                if b > a: rsub(q.start(), q.end(), '{%d,%d}' % (a, b - 1))
-                rsub(q.start(), q.end(), '{%d,%d}' % (a + 1, b) if a + 1 <= b else '{%d}' % b)
+                rsub(q.start(), q.end(), f'{{{a},{b + 1}}}')
+                if b > a:
+                    rsub(q.start(), q.end(), f'{{{a},{b - 1}}}')
+                rsub(q.start(), q.end(), f'{{{a + 1},{b}}}' if a + 1 <= b else f'{{{b}}}')
             for q in re.finditer(r'\{(\d+),\}', r):
                 a = int(q.group(1))
-                rsub(q.start(), q.end(), '{%d}' % a)
-                if a > 0: rsub(q.start(), q.end(), '{%d,}' % (a - 1))
+                rsub(q.start(), q.end(), f'{{{a}}}')
+                if a > 0:
+                    rsub(q.start(), q.end(), f'{{{a - 1},}}')
             for q in re.finditer(r'\{(\d+)\}', r):
                 a = int(q.group(1))
-                rsub(q.start(), q.end(), '{%d,}' % a)
-                if a > 0: rsub(q.start(), q.end(), '{%d}' % (a - 1))
+                rsub(q.start(), q.end(), f'{{{a},}}')
+                if a > 0:
+                    rsub(q.start(), q.end(), f'{{{a - 1}}}')
             for q in re.finditer(r'(?<=\])\+', r):
                 rsub(q.start(), q.end(), '*')
-            if r.startswith('^'): rsub(0, 1, '')
-            if r.endswith('$'): rsub(len(r) - 1, len(r), '')
+            if r.startswith('^'):
+                rsub(0, 1, '')
+            if r.endswith('$'):
+                rsub(len(r) - 1, len(r), '')
             for q in re.finditer(r'\[([^\]]+)\]', r):
                 parts = re.findall(r'.-.|.', q.group(1))
                 if len(parts) >= 2:
                     for k in range(len(parts)):
                         rsub(q.start(), q.end(), '[' + ''.join(parts[:k] + parts[k + 1:]) + ']')
-                if q.group(1) == '1-9': rsub(q.start(), q.end(), '[0-9]')
+                if q.group(1) == '1-9':
+                    rsub(q.start(), q.end(), '[0-9]')
         # CMP in single-bracket tests
         for kind, rx, opre, opmap in (
                 ('CMP', SB, r' (=|!=|-ge|-gt|-le|-lt) ', OPMAP),
                 ('CMPS', DB, r' (==|=|!=|<|>|-ge|-gt|-le|-lt) ',
                  dict(OPMAP, **{'==': ['!='], '=': ['!='], '<': ['>'], '>': ['<']}))):
             for m in rx.finditer(x):
-                body = m.group(1); bs = m.start(1)
+                body = m.group(1)
+                bs = m.start(1)
                 if kind == 'CMPS' and ' =~ ' in ' ' + body + ' ':
                     continue  # a regex match: RXQ owns it
                 for q in re.finditer(opre, ' ' + body + ' '):
-                    op = q.group(1); a = bs + q.start(1) - 1; b = a + len(op)
+                    op = q.group(1)
+                    a = bs + q.start(1) - 1
+                    b = a + len(op)
                     for rep in opmap[op]:
                         sub(kind, a, b, rep)
                 for q in re.finditer(r'(^|\s)(-z|-n) ', body):
@@ -153,11 +172,12 @@ def gen_line(i, x, py):
                     sub(kind, a, a + 2, '-n' if q.group(2) == '-z' else '-z')
         # ANDOR
         ops = top_level_ops(x)
-        for (o, kind, depth) in ops:
+        for (o, kind, _depth) in ops:
             left = x[:o]
             lm = None
             for t in TEST.finditer(left):
-                if t.end() == len(left): lm = t
+                if t.end() == len(left):
+                    lm = t
             if lm:
                 sub('ANDOR', lm.start(), o + 4, '')  # drop the left test and its operator
             right = x[o + 4:]
@@ -214,12 +234,15 @@ def match_paren(x, i):
     """index of the ')' matching the '(' at x[i], or None (one line, quotes respected)"""
     if i < 0 or i >= len(x) or x[i] != '(':
         return None
-    depth = 0; q = None; j = i
+    depth = 0
+    q = None
+    j = i
     while j < len(x):
         c = x[j]
         if q:
             if c == '\\':
-                j += 2; continue
+                j += 2
+                continue
             if c == q:
                 q = None
         elif c in '"\'':
@@ -250,44 +273,57 @@ def match_paren_back(x, j):
 
 def build(gate):
     try:
-        text = open(gate, encoding='utf-8').read()
+        with open(gate, encoding='utf-8') as fh:
+            text = fh.read()
     except OSError:
         sys.exit(2)
     lines, cl = code_lines(text)
-    rows = []; seen = set()
+    rows = []
+    seen = set()
     for i, x, py in cl:
         occ = {}
         for kind, before, after in gen_line(i, x, py):
             if after == before or (i, after) in seen:
                 continue
             seen.add((i, after))
-            k = (kind, after); occ[k] = occ.get(k, 0) + 1
-            h = hashlib.sha1((f'{before}\0{kind}\0{after}').encode()).hexdigest()[:10]
+            k = (kind, after)
+            occ[k] = occ.get(k, 0) + 1
+            # a content fingerprint for a mutant NAME, never a security primitive: sha1 is
+            # deliberately kept because the gate's mutation test cites concrete generated
+            # names (gen-rxq-9efb96babf, gen-rxq-07a5aa0cf0); changing the digest would
+            # rename every mutant and break those reviewed references.
+            h = hashlib.sha1((f'{before}\0{kind}\0{after}').encode()).hexdigest()[:10]  # nosec B324 — a mutant NAME fingerprint, not a security primitive; the digest is frozen because the gate mutation test cites concrete generated names
             name = f'gen-{kind.lower()}-{h}'
             mut = lines[:i] + [after] + lines[i + 1:]
             rows.append((name, i + 1, kind, before, after, '\n'.join(mut)))
     return rows
 
 def viable(src):
-    p = subprocess.run(['bash', '-n'], input=src.encode('utf-8'), capture_output=True)
+    p = subprocess.run(['bash', '-n'], input=src.encode('utf-8'), capture_output=True, check=False)
     return p.returncode == 0
 
 def main():
     if sys.argv[1:] == ['cfclasses']:
-        print('\n'.join(CF_CLASSES)); return
+        print('\n'.join(CF_CLASSES))
+        return
     if len(sys.argv) < 3 or sys.argv[1] not in ('list', 'emit') or (sys.argv[1] == 'emit' and len(sys.argv) != 4):
-        print('usage: cm_submodule_pin_not_downgraded_members.py list <gate> | emit <gate> <dir>', file=sys.stderr); sys.exit(2)
+        print('usage: cm_submodule_pin_not_downgraded_members.py list <gate> | emit <gate> <dir>', file=sys.stderr)
+        sys.exit(2)
     rows = build(sys.argv[2])
     names = [r[0] for r in rows]
     if len(set(names)) != len(names):
-        print('duplicate generated name', file=sys.stderr); sys.exit(2)
+        print('duplicate generated name', file=sys.stderr)
+        sys.exit(2)
     d = sys.argv[3] if sys.argv[1] == 'emit' else None
+
+    def esc(s):
+        return s.replace('\\', '\\\\').replace('\t', '\\t')
+
     for name, ln, kind, before, after, src in rows:
         v = viable(src)
         if d and v:
             with open(os.path.join(d, name + '.sh'), 'w', encoding='utf-8') as f:
                 f.write(src)
-        esc = lambda s: s.replace('\\', '\\\\').replace('\t', '\\t')
         print('\t'.join([name, str(ln), kind, esc(before.strip()), esc(after.strip()), 'viable' if v else 'nonviable']))
 
 if __name__ == '__main__':

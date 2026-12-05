@@ -206,7 +206,18 @@ func TestCloseEvidenceRecordTime_AcceptsRealArtefact(t *testing.T) {
 // Measured, not assumed: an earlier validator run from the tool's own source
 // directory reported 124 spurious violations; the same run with $PWD at the
 // repo root reported 1 real one.
-func TestCloseEvidenceRecordTime_RelativePathAnchoredAtPWD(t *testing.T) {
+func TestCloseEvidenceRecordTime_RelativePathAnchoredAtDatabaseRoot(t *testing.T) {
+	// CON-696 re-anchored this case. It previously proved the guard resolved a
+	// repo-relative path through $PWD; it now proves the guard resolves it
+	// through the DATABASE ROOT. The asserted invariant is unchanged — a
+	// legitimate repo-relative `docs/qa/<run-id>/…` evidence path must NOT be
+	// refused (§11.4.201(1)) — but the anchor is the one stored paths actually
+	// have, and it no longer moves with the reader.
+	//
+	// Both decoys are live here: the process cwd is the package directory (go
+	// test's default) and $PWD points at an unrelated scratch directory. Only
+	// database-root anchoring can resolve `rel`, so a pass proves the anchoring
+	// and a failure proves it was lost.
 	root := t.TempDir()
 	rel := filepath.Join("docs", "qa", "run-1", "EVIDENCE.md")
 	abs := filepath.Join(root, rel)
@@ -216,17 +227,18 @@ func TestCloseEvidenceRecordTime_RelativePathAnchoredAtPWD(t *testing.T) {
 	if err := os.WriteFile(abs, []byte("captured runtime evidence\n"), 0o644); err != nil {
 		t.Fatalf("write evidence: %v", err)
 	}
-
-	// The process cwd is the package dir (go test's default) — deliberately NOT
-	// `root`. Only $PWD anchoring can resolve `rel`, so a pass here proves the
-	// anchoring, and a failure proves it was lost.
-	t.Setenv("PWD", root)
+	t.Setenv("PWD", t.TempDir())
 
 	const id = "WIT-812"
-	dbPath := newTestDB(t)
+	// The database lives at <root>/docs/workable_items.db, so the derived root is
+	// <root> and `rel` resolves there.
+	if err := os.MkdirAll(filepath.Join(root, "docs"), 0o755); err != nil {
+		t.Fatalf("mkdir docs: %v", err)
+	}
+	dbPath := filepath.Join(root, "docs", "workable_items.db")
 	seedOpenItem(t, dbPath, id)
 	if code := closeCmd([]string{"--db", dbPath, "--status", "fixed", "--evidence", rel, id}); code != exitOK {
-		t.Fatalf("close REFUSED a repo-relative evidence path that resolves under $PWD (exit %d) — the guard is not anchoring through resolveInvocationRelative (§11.4.201(1))", code)
+		t.Fatalf("close REFUSED a repo-relative evidence path that resolves under the DATABASE ROOT (exit %d) — the guard is not anchoring through evidenceRootFor/resolveStoredPath (§11.4.201(1))", code)
 	}
 }
 
@@ -326,7 +338,7 @@ func TestEvidencePathCaseSpace(t *testing.T) {
 
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
-			err := checkEvidencePath(c.path)
+			err := checkEvidencePathAt(dir, c.path)
 			if c.wantRefuse {
 				if err == nil {
 					t.Fatalf("ACCEPTED %q — expected refusal (%s)", c.path, c.why)
@@ -346,26 +358,27 @@ func TestEvidencePathCaseSpace(t *testing.T) {
 	}
 }
 
-// TestEvidencePathCaseSpace_RelativeToProcessCwdOnly documents the one
-// deliberately-strict case: a path that resolves against the PROCESS cwd but
-// NOT against $PWD is REFUSED.
+// TestEvidencePathCaseSpace_RelativeToNeitherRootNorCwd documents the one
+// deliberately-strict case: a path that resolves against the PROCESS cwd (or
+// $PWD) but NOT against the DATABASE ROOT is REFUSED.
 //
-// Decided this way for consistency: the HXC-217 validator resolves through
-// resolveInvocationRelative alone, so accepting a process-cwd-only path here
-// would record a row `validate` is guaranteed to flag later — trading a
-// record-time refusal for a deferred, harder-to-diagnose one. The guard and the
-// detective gate must never disagree.
-func TestEvidencePathCaseSpace_RelativeToProcessCwdOnly(t *testing.T) {
-	// $PWD points at an empty directory; the artefact exists relative to the
-	// process cwd (the package directory) instead.
+// Decided this way for consistency: the HXC-217 validator resolves stored paths
+// against the database root, so accepting a cwd-only path here would record a
+// row `validate` is guaranteed to flag later — trading a record-time refusal for
+// a deferred, harder-to-diagnose one. The guard and the detective gate must
+// never disagree (CON-696).
+func TestEvidencePathCaseSpace_RelativeToNeitherRootNorCwd(t *testing.T) {
+	// The database root is an empty directory, while the artefact exists
+	// relative to the process cwd (the package directory) and to $PWD.
+	root := t.TempDir()
 	t.Setenv("PWD", t.TempDir())
 
 	rel := "close_evidence_recordtime_test.go" // exists relative to the process cwd
 	if _, err := os.Stat(rel); err != nil {
 		t.Skipf("fixture unavailable: %v", err)
 	}
-	if err := checkEvidencePath(rel); err == nil {
-		t.Fatal("ACCEPTED a path that resolves only against the process cwd — the guard must resolve exactly as the HXC-217 validator does, or the two disagree")
+	if err := checkEvidencePathAt(root, rel); err == nil {
+		t.Fatal("ACCEPTED a path that resolves only against the process cwd/$PWD — the guard must resolve stored paths exactly as the HXC-217 validator does (against the database root), or the two disagree")
 	}
 }
 

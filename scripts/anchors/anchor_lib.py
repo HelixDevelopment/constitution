@@ -15,8 +15,10 @@ to docs/PROJECT_GOVERNANCE_ANCHORS.md is a tracked future iteration (filed
 below), not silently done, not silently declined.
 """
 import os as _ge_os  # git-env-hermetic: clear the caller's repository-locating git variables first (list = CL_GIT_SCRUB_VARS of scripts/lib/constitution_layout.sh; checked by scripts/validation/git_env_class_census.py)
-for _ge_v in "GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_NAMESPACE GIT_SHALLOW_FILE GIT_GRAFT_FILE GIT_REPLACE_REF_BASE GIT_NO_REPLACE_OBJECTS GIT_QUARANTINE_PATH GIT_INTERNAL_SUPER_PREFIX".split(): _ge_os.environ.pop(_ge_v, None)
-import re
+
+# SIM905 is suppressed on the line below, not fixed: scripts/validation/git_env_class_census.py accepts HERMETIC only in this exact shape (a list literal or a split body makes it report the file UNSCRUBBED — measured, see scripts/gates/cm_python_lint_ratchet.sh).
+for _ge_v in "GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_NAMESPACE GIT_SHALLOW_FILE GIT_GRAFT_FILE GIT_REPLACE_REF_BASE GIT_NO_REPLACE_OBJECTS GIT_QUARANTINE_PATH GIT_INTERNAL_SUPER_PREFIX".split(): _ge_os.environ.pop(_ge_v, None)  # noqa: SIM905, E701, RUF100
+import re  # noqa: E402, RUF100
 
 # The `(?:\.[A-Z]|\([A-Z]+\))?` suffix on every id pattern below recognizes
 # a real sub-anchor form — EITHER of two real-corpus punctuation conventions
@@ -447,7 +449,7 @@ def assign_group(anchor_id: str) -> str:
 
 
 # --- T017 [US2]: queryable metadata fields — classification / gate / refs ---
-import re as _re
+import re as _re  # noqa: E402, RUF100
 
 # Corrected 2026-09-25 (census-validation finding, verified live against the
 # real constitution/Constitution.md corpus — the original regexes below,

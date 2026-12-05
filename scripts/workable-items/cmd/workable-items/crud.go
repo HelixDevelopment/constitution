@@ -120,7 +120,7 @@ func addCmd(args []string) int {
 		fmt.Fprintf(os.Stderr, "add: %v\n", serr)
 		return exitUsage
 	}
-	if probs := stateRecordProblems(states, true); len(probs) > 0 {
+	if probs := stateRecordProblems(states, evidenceRootFor(*dbPath)); len(probs) > 0 {
 		fmt.Fprintf(os.Stderr, "add: refusing — %s\n", strings.Join(probs, "; "))
 		return exitUsage
 	}
@@ -422,7 +422,7 @@ func closeCmd(args []string) int {
 	// evidence path is what makes a closure falsifiable; recording a fabricated
 	// one is a §11.4 PASS-bluff written straight into the tracker. Refusing
 	// before openDB/Begin means a refused closure leaves no trace at all.
-	if !requireEvidencePath("close", *evidence) {
+	if !requireEvidencePath("close", evidenceRootFor(*dbPath), *evidence) {
 		return exitUsage
 	}
 
@@ -474,7 +474,7 @@ func closeCmd(args []string) int {
 	// labelled UNREPRODUCED — and, once `states freeze` armed the gate, of a Bug
 	// with no record at all — is the claim §11.4.292(D) forbids. An Obsolete
 	// closure is judged by `validate` once its §11.4.90 reason is recorded.
-	if probs := preventiveClosureCheck(db, *src, mapping.status, false); len(probs) > 0 {
+	if probs := preventiveClosureCheck(db, *src, mapping.status, false, evidenceRootFor(*dbPath)); len(probs) > 0 {
 		fmt.Fprintf(os.Stderr, "close: refusing — %s\n", strings.Join(probs, "\n  "))
 		return exitUsage
 	}

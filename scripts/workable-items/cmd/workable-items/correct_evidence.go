@@ -97,7 +97,7 @@ func correctHistoryEvidenceCmd(args []string) int {
 	// Validate the NEW path with the SAME guard close/obsolete-details use.
 	// This is load-bearing: without it the tool could swap one unresolvable
 	// value for another and the very defect it exists to fix would recur.
-	if !requireEvidencePath("correct-history-evidence", *evidencePath) {
+	if !requireEvidencePath("correct-history-evidence", evidenceRootFor(*dbPath), *evidencePath) {
 		return exitUsage
 	}
 

@@ -232,7 +232,7 @@ func loadClosureGate(db *sql.DB) (closureGate, error) {
 // grandfathered (no exemption). Obsolete closures are left to `validate`
 // (their §11.4.90 reason is recorded only after the close). A VERIFIED closure
 // additionally requires the record itself to be valid (evidence resolves).
-func preventiveClosureCheck(db *sql.DB, it item, newStatus string, keepExemption bool) []string {
+func preventiveClosureCheck(db *sql.DB, it item, newStatus string, keepExemption bool, evidenceRoot string) []string {
 	if !verifiedClosureStatus(newStatus) {
 		return nil
 	}
@@ -248,7 +248,7 @@ func preventiveClosureCheck(db *sql.DB, it item, newStatus string, keepExemption
 	target.CurrentLocation = "Fixed"
 	out := closureReproProblems(target, g)
 	if it.States.norm().ReproState != stateUnset {
-		for _, p := range stateRecordProblems(it.States, true) {
+		for _, p := range stateRecordProblems(it.States, evidenceRoot) {
 			out = append(out, it.AtmID+": "+p)
 		}
 	}
@@ -467,7 +467,7 @@ func statesImportCmd(args []string) int {
 			problems = append(problems, fmt.Sprintf("line %d: %s: %v", row.line, id, serr))
 			continue
 		}
-		for _, p := range stateRecordProblems(stamped, true) {
+		for _, p := range stateRecordProblems(stamped, evidenceRootFor(*dbPath)) {
 			problems = append(problems, fmt.Sprintf("line %d: %s: %s", row.line, id, p))
 		}
 		after := *it

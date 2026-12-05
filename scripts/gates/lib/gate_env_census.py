@@ -72,7 +72,7 @@ BASH_SOURCE BASH_LINENO BASH_REMATCH BASHPID BASH_VERSION BASH_VERSINFO BASH BAS
 FUNCNAME LINENO RANDOM SECONDS PIPESTATUS IFS OPTIND OPTARG OPTERR PPID UID EUID GROUPS HOSTNAME HOSTTYPE OSTYPE MACHTYPE
 PWD OLDPWD HOME PATH SHELL USER LOGNAME TERM LANG LC_ALL LC_CTYPE LC_COLLATE TZ SHLVL REPLY COLUMNS LINES EPOCHSECONDS
 EPOCHREALTIME SRANDOM TMPDIR ZSH_EVAL_CONTEXT ZSH_VERSION BASHOPTS SHELLOPTS PS4 HISTFILE COMP_WORDS MAPFILE XDG_RUNTIME_DIR XDG_CACHE_HOME
-""".split())
+""".split())  # noqa: SIM905 — a whitespace-separated constant table read as a set; a 60-entry literal reads worse than the one name per line above
 
 NAME = r"[A-Za-z_][A-Za-z0-9_]*"
 # assignment forms other than NAME=value / local / declare / export / readonly / for (those go through assign_table)
@@ -228,9 +228,9 @@ def split_code(text, regions=None):
         j, n = 0, len(line)
         logical = cont + line
 
-        def emit(txt):
-            e.append(txt)
-            k.append(" " * len(txt) if (stack[-1] == "dq" and txt != '"') else txt)
+        def emit(txt, _e=e, _k=k, _stack=stack):  # bind per-iteration state (B023)
+            _e.append(txt)
+            _k.append(" " * len(txt) if (_stack[-1] == "dq" and txt != '"') else txt)
         while j < n:
             c = line[j]
             if sq:
@@ -736,7 +736,8 @@ def closure(files, root, unresolved_out=None):
             continue
         seen.add(f)
         try:
-            text = open(f, encoding="utf-8", errors="replace").read()
+            with open(f, encoding="utf-8", errors="replace") as fh:
+                text = fh.read()
         except OSError:
             continue
         exp, _, code = split_code(text)
@@ -809,7 +810,8 @@ def census(path, root, _seen=None):
     found, _unres = resolve_sources(path, code, exp, root, text.split("\n"))
     for lib in found:
         try:
-            lt = open(lib, encoding="utf-8", errors="replace").read()
+            with open(lib, encoding="utf-8", errors="replace") as fh:
+                lt = fh.read()
             le, _, lc = split_code(lt)
             for k, v in assigned_names(lc, le).items():
                 assigned.setdefault(k, 0)
@@ -842,7 +844,6 @@ def census(path, root, _seen=None):
     alltext = "\n".join(exp) + "\n" + "\n".join(lit)
     has_jq = re.search(r"\b(?:jq|yq|gojq)\b", alltext) is not None
     env_alias, mod_alias = _py_aliases(alltext)
-    rx_pyenv_idx = None
     if env_alias:
         al = "|".join(re.escape(a) for a in sorted(env_alias))
         rx_alias_lit = re.compile(r"(?<![\w.])(?:" + al + r")(?:\.get)?\s*[\[(]\s*['\"](" + NAME + r")['\"]")

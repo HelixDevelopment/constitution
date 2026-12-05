@@ -139,7 +139,7 @@ with tempfile.TemporaryDirectory() as tmp:
         capture_output=True,
         text=True,
         timeout=120,
-    )
+    check=False, )
     h.eq("cli:encode-exit", enc_run.returncode, 0)
     h.check("cli:encode-report", "FORMAT: toon" in enc_run.stderr, enc_run.stderr[:200])
     h.check("cli:encode-wrote-file", toon.exists() and toon.stat().st_size > 0)
@@ -149,7 +149,7 @@ with tempfile.TemporaryDirectory() as tmp:
         capture_output=True,
         text=True,
         timeout=120,
-    )
+    check=False, )
     h.eq("cli:decode-exit", dec_run.returncode, 0)
     h.check("cli:decode-verdict", "VERDICT: PASS" in dec_run.stderr, dec_run.stderr[:200])
     h.eq("cli:roundtrip-through-files", json.loads(back.read_text(encoding="utf-8")), rows)
@@ -159,7 +159,7 @@ with tempfile.TemporaryDirectory() as tmp:
         capture_output=True,
         text=True,
         timeout=120,
-    )
+    check=False, )
     h.eq("cli:check-exit", chk_run.returncode, 0)
     h.check("cli:check-verdict", "VERDICT: PASS round-trip" in chk_run.stderr, chk_run.stderr[:200])
 
@@ -170,14 +170,14 @@ with tempfile.TemporaryDirectory() as tmp:
         capture_output=True,
         text=True,
         timeout=120,
-    )
+    check=False, )
     h.eq("cli:refusal-exit", ref_run.returncode, 2)
     h.check("cli:refusal-verdict", "VERDICT: REFUSED unpaired_surrogate" in ref_run.stderr,
             ref_run.stderr[:200])
 
     self_run = subprocess.run(
         [sys.executable, "-B", str(CLI), "selftest"], capture_output=True, text=True, timeout=120
-    )
+    , check=False)
     h.eq("cli:selftest-exit", self_run.returncode, 0)
     h.check("cli:selftest-verdict", "VERDICT: PASS selftest" in self_run.stderr, self_run.stderr[:300])
 

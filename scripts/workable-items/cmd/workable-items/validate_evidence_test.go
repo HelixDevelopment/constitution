@@ -51,7 +51,21 @@ import (
 // exercises exactly the seam that records evidence_path in production.
 func seedClosedWithEvidence(t *testing.T, id, evidence string) string {
 	t.Helper()
-	dbPath := newTestDB(t)
+	return seedClosedWithEvidenceUnder(t, t.TempDir(), id, evidence)
+}
+
+// seedClosedWithEvidenceUnder is seedClosedWithEvidence with the DATABASE ROOT
+// made explicit: the database is created at <repoRoot>/docs/workable_items.db,
+// the documented consumer layout, so the root derived from the database's own
+// location is <repoRoot> (CON-696). Tests that need a repo-relative evidence
+// path to resolve must use this form — the plain form's root is an unrelated
+// temp directory, so only an ABSOLUTE evidence value resolves there.
+func seedClosedWithEvidenceUnder(t *testing.T, repoRoot, id, evidence string) string {
+	t.Helper()
+	if err := os.MkdirAll(filepath.Join(repoRoot, "docs"), 0o755); err != nil {
+		t.Fatalf("mkdir docs: %v", err)
+	}
+	dbPath := filepath.Join(repoRoot, "docs", "workable_items.db")
 	if code := addCmd([]string{
 		"--db", dbPath, "--id", id,
 		"--title", "closure evidence probe item " + id,
@@ -107,7 +121,10 @@ func findingsFor(t *testing.T, dbPath string) []string {
 		t.Fatalf("openDB: %v", err)
 	}
 	defer db.Close()
-	out, err := unresolvableClosureEvidence(db)
+	// CON-696: stored paths resolve against the DATABASE ROOT derived from the
+	// database's own location — the same root the CLI derives, so this helper
+	// cannot drift from `validate`.
+	out, err := unresolvableClosureEvidence(db, evidenceRootFor(dbPath))
 	if err != nil {
 		t.Fatalf("unresolvableClosureEvidence: %v", err)
 	}
@@ -138,7 +155,14 @@ func TestClosureEvidence_ResolvableAbsolutePath_NoViolation(t *testing.T) {
 // shape (`docs/qa/<run-id>/…`). Proves the guard anchors relative paths through
 // resolveInvocationRelative ($PWD, the HXC-201 mechanism) instead of the
 // process cwd, so an ordinary relative evidence path is never a false positive.
-func TestClosureEvidence_ResolvableRelativePath_AnchoredAtPWD_NoViolation(t *testing.T) {
+func TestClosureEvidence_ResolvableRelativePath_AnchoredAtDatabaseRoot_NoViolation(t *testing.T) {
+	// CON-696 re-anchored this case. It previously proved the guard resolved a
+	// repo-relative path through $PWD; it now proves the guard resolves it
+	// through the DATABASE ROOT. The invariant asserted is unchanged and is the
+	// one that matters — a legitimate repo-relative `docs/qa/<run-id>/…` evidence
+	// path must NOT be refused (§11.4.201(1)) — while the anchor it measures is
+	// the one stored paths actually have. $PWD is deliberately pointed at an
+	// unrelated directory: the verdict must not depend on it.
 	root := t.TempDir()
 	rel := filepath.Join("docs", "qa", "run-1", "capture.log")
 	abs := filepath.Join(root, rel)
@@ -148,9 +172,9 @@ func TestClosureEvidence_ResolvableRelativePath_AnchoredAtPWD_NoViolation(t *tes
 	if err := os.WriteFile(abs, []byte("captured runtime evidence\n"), 0o644); err != nil {
 		t.Fatalf("write evidence: %v", err)
 	}
-	t.Setenv("PWD", root)
+	t.Setenv("PWD", t.TempDir())
 
-	dbPath := seedClosedWithEvidence(t, "WIT-702", rel)
+	dbPath := seedClosedWithEvidenceUnder(t, root, "WIT-702", rel)
 
 	if got := findingsFor(t, dbPath); len(got) != 0 {
 		t.Fatalf("guard reported %d violation(s) for a RESOLVABLE relative evidence path (false positive, §11.4.201(1)): %v", len(got), got)

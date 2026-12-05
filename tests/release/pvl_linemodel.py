@@ -128,7 +128,7 @@ def first_strong(inlines):
 def pandoc_count(exe, body):
     """Top-level Para or Plain blocks, and level 1 or 2 Header blocks, whose first inline is the bold prefix."""
     p = subprocess.run([exe, "-f", "commonmark", "-t", "json"], input=body, capture_output=True, text=True,
-                       timeout=60)
+                       timeout=60, check=False)
     if p.returncode != 0:
         raise RuntimeError(p.stderr[:200])
     n = 0
@@ -176,7 +176,7 @@ def main(argv):
     if exe is None:
         print("PANDOC: SKIP %s" % ("--no-pandoc" if "--no-pandoc" in argv else "pandoc not on PATH"))
     else:
-        ver = subprocess.run([exe, "--version"], capture_output=True, text=True).stdout.split("\n")[0]
+        ver = subprocess.run([exe, "--version"], capture_output=True, text=True, check=False).stdout.split("\n")[0]
         mv = re.match(r"pandoc(?:\.exe)? ([0-9]+)", ver)
         if not mv or int(mv.group(1)) < 3:
             print(f"PANDOC: SKIP not pandoc 3 or later ({ver})")

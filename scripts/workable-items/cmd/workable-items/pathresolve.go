@@ -55,6 +55,110 @@ import (
 	"path/filepath"
 )
 
+// evidenceRootEnv names the declared override for the directory that DB-STORED
+// relative paths are anchored against. Same seam pattern as
+// WORKABLE_ITEMS_FORMATS_LIB: a test hook and an escape hatch for a consumer
+// whose database lives outside the conventional <repo>/docs/ layout, never a
+// project literal compiled into this tool (§11.4.28).
+const evidenceRootEnv = "WORKABLE_ITEMS_EVIDENCE_ROOT"
+
+// evidenceRootFor returns the directory that paths STORED IN THE DATABASE
+// resolve against — the repository root that owns the database, derived from
+// the database's OWN location.
+//
+// # THE DEFECT THIS CLOSES (CON-696)
+//
+// Evidence paths are recorded REPO-ROOT-RELATIVE (`docs/qa/<run-id>/…`, the
+// shape the schema documents for group_paths and the shape 604 of the 616
+// evidence rows in this repo actually carry). They were nonetheless resolved
+// through resolveInvocationRelative, i.e. against the INVOKING SHELL's $PWD.
+// Resolution was therefore a function of where the operator happened to stand:
+//
+//	validate from the repo root  → "OK — 616 items"                        (exit 0)
+//	validate from /tmp           → "173 violation(s)", every one a
+//	                               `docs/qa/…` path re-anchored at /tmp/…  (exit 1)
+//
+// Identical DB, identical binary, opposite verdicts. That is a §11.4.201(1)
+// FALSE-POSITIVE REFUSAL GENERATOR — it blocks work while the condition it
+// claims to detect is absent — and it buries any GENUINE finding under 173
+// fabricated ones.
+//
+// # WHY $PWD IS THE WRONG ANCHOR *FOR STORED PATHS*, BUT THE RIGHT ONE FOR FLAGS
+//
+// The two path classes are not the same fact and must not share an anchor:
+//
+//   - CLI FLAG values (--db, --out-dir, --out-issues, --out-fixed) are typed by
+//     a human at a shell, relative to where they stand. resolveInvocationRelative
+//     is EXACTLY right for those and is unchanged.
+//   - STORED values (evidence_path, reproduction_evidence,
+//     investigation_evidence, group_paths globs) were written once, by whoever
+//     recorded them, and are read back later by a process that may be running
+//     anywhere. Their only stable referent is the repository that owns the
+//     database — the root the recorder was standing in when the tool's own
+//     documented invocation anchored them. Resolving them against a LATER
+//     reader's $PWD makes the meaning of already-recorded data depend on who is
+//     reading it.
+//
+// # HOW THE ROOT IS DERIVED — decidable, not guessed (§11.4.6)
+//
+// In precedence order:
+//
+//  1. WORKABLE_ITEMS_EVIDENCE_ROOT, when set to an existing absolute directory.
+//     A DECLARED override: the consumer states its root as data (§11.4.35). Also
+//     the test seam, so the evidence fixtures do not have to depend on ambient
+//     $PWD either.
+//  2. Derived from the database's own path: the database is documented to live
+//     at <root>/docs/workable_items.db, so when its parent directory is named
+//     `docs` the root is that directory's parent; otherwise the database sits at
+//     the root and the root is the database's own directory.
+//  3. "" — nothing decidable (an empty or in-memory --db). Callers fall back to
+//     resolveInvocationRelative so behaviour is never WORSE than before; see
+//     resolveStoredPath.
+//
+// The database path itself is still passed through resolveInvocationRelative
+// first: a relative --db is a FLAG, correctly anchored at the invoking shell.
+func evidenceRootFor(dbPath string) string {
+	if override := os.Getenv(evidenceRootEnv); override != "" && filepath.IsAbs(override) {
+		if fi, err := os.Stat(override); err == nil && fi.IsDir() {
+			return filepath.Clean(override)
+		}
+	}
+	if dbPath == "" || dbPath == ":memory:" {
+		return ""
+	}
+	dir := filepath.Dir(resolveInvocationRelative(dbPath))
+	if !filepath.IsAbs(dir) {
+		// A relative fall-through cannot be a stable referent: deriving a root
+		// from it would just re-introduce a cwd-relative anchor.
+		return ""
+	}
+	if filepath.Base(dir) == "docs" {
+		return filepath.Dir(dir)
+	}
+	return dir
+}
+
+// resolveStoredPath anchors a path READ FROM THE DATABASE against the
+// database's root (evidenceRootFor), never against the process cwd or the
+// invoking shell's $PWD.
+//
+//   - An already-absolute path is returned unchanged (12 of the live evidence
+//     rows are absolute; they are self-anchoring and must stay so).
+//   - An empty path is returned unchanged.
+//   - With a known root, the path is joined onto it.
+//   - With NO known root (in-memory or empty --db) it falls back to
+//     resolveInvocationRelative — the previous behaviour, unchanged, so this is
+//     a strict improvement and never a regression.
+func resolveStoredPath(root, path string) string {
+	if path == "" || filepath.IsAbs(path) {
+		return path
+	}
+	if root == "" {
+		return resolveInvocationRelative(path)
+	}
+	return filepath.Join(root, path)
+}
+
 // resolveInvocationRelative anchors a possibly-relative path against the
 // invoking shell's directory ($PWD) instead of the process's actual current
 // working directory.

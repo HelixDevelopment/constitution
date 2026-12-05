@@ -184,7 +184,7 @@ def _delete_branch(args, spec):
         return
     remote = (spec or {}).get("remote", "origin")
     subprocess.run(["git", "push", "--quiet", remote, "--delete", branch],
-                   capture_output=True, text=True, cwd=os.getcwd(), timeout=60)
+                   capture_output=True, text=True, cwd=os.getcwd(), timeout=60, check=False)
 
 
 def _touch(path):
@@ -344,7 +344,7 @@ def main(argv):
     if "@HEAD@" in out:
         try:
             sha = subprocess.run(["git", "rev-parse", "HEAD"], capture_output=True, text=True,
-                                 cwd=os.getcwd(), timeout=20).stdout.strip()
+                                 cwd=os.getcwd(), timeout=20, check=False).stdout.strip()
         except (OSError, subprocess.SubprocessError):
             sha = ""
         out = out.replace("@HEAD@", sha or "0000000000000000000000000000000000000000")

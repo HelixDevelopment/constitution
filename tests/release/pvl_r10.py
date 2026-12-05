@@ -240,7 +240,7 @@ def f2(m, F, fx, ck, work, line):
             con.execute("insert into doc_segments values (?,?,?,?,?,?)", (doc, seq, "item", k, "", None))
     con.commit()
     con.close()
-    p = subprocess.run(ck + [db], capture_output=True, text=True, timeout=900)
+    p = subprocess.run(ck + [db], capture_output=True, text=True, timeout=900, check=False)
     out = p.stdout.splitlines()
 
     def fail_of(k):
@@ -260,7 +260,7 @@ def f2(m, F, fx, ck, work, line):
     con.execute("insert into doc_segments values ('Fixed', 999, 'item', 'CON-999', '', null)")
     con.commit()
     con.close()
-    p = subprocess.run(ck + [db], capture_output=True, text=True, timeout=900)
+    p = subprocess.run(ck + [db], capture_output=True, text=True, timeout=900, check=False)
     case("F2-blind-missing", p.returncode == 2 and "VERDICT: BLIND" in p.stdout.splitlines(), p.stdout[-200:])
     # check_document alone: a quote with no LF at its end keeps the next line inside it (SHOWN refuses that line)
     segs = [(("A", ""), "A", "Queued", "> quote"), (("B", ""), "B", "Ready for testing", line + "\n\n")]

@@ -49,13 +49,13 @@ vocabulary; a secret channel on any row but the two allowed ones; a line that na
 a parse error.
 """
 import os as _ge_os  # git-env-hermetic: clear the caller's repository-locating git variables first (list = CL_GIT_SCRUB_VARS of scripts/lib/constitution_layout.sh; checked by scripts/validation/git_env_class_census.py)
+
 for _ge_v in "GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_NAMESPACE GIT_SHALLOW_FILE GIT_GRAFT_FILE GIT_REPLACE_REF_BASE GIT_NO_REPLACE_OBJECTS GIT_QUARANTINE_PATH GIT_INTERNAL_SUPER_PREFIX".split(): _ge_os.environ.pop(_ge_v, None)
 import bisect
 import hashlib
 import os
 import re
 import sys
-from typing import Any
 
 SECRET = re.compile(r'_rpg_tok|TOKEN_VAR|M3W_GITEA_TOKEN|_tar_reads|\bgtv\b|\$\{!tv')   # B-M2: the tag script's token variable of a gitea spec (gtv, ${!tv}, the READS prescan)
 COLS = ["script", "command", "key", "argv", "env", "stdin", "files", "bound", "note"]
@@ -470,13 +470,13 @@ class ParseError(Exception):
     pass
 
 
-class Word(object):
+class Word:
     """one shell word: raw text; lit (plain unquoted characters only); sval (its value after quote removal, None
     when it holds an expansion); tail (the static text after its last expansion); dyn (holds an expansion)"""
     __slots__ = ("dyn", "line", "lit", "raw", "sval", "tail")
 
 
-class Cmd(object):
+class Cmd:
     """one simple command (or the redirections of a compound command): assignments, words, redirections; stmt is
     the number of the top-level statement it runs in (round 13: the order of definitions and calls)"""
     __slots__ = ("assigns", "cmpd", "depth", "func", "heredocs", "line", "redirs", "stmt", "words")
@@ -487,7 +487,7 @@ class Cmd(object):
         self.cmpd = False
 
 
-class Shared(object):
+class Shared:
     """what the parser of a script and its child parsers (substitutions) record together"""
     __slots__ = ("arith_names", "cmds", "fdnames", "funcdefs", "problems", "stmt", "sub_names", "subs", "writes")
 
@@ -508,7 +508,7 @@ def is_danger(name):
     return name in DANGER_NAMES or name.startswith(("LD_", "GCONV_"))
 
 
-class Parser(object):
+class Parser:
     """A recursive-descent reader of the bash syntax the release scripts use. Every simple command (also inside a
     function, a compound command, a command substitution, a process substitution, a parameter or arithmetic
     expansion) is recorded in cmds with the line of its first word, the function it belongs to and the top-level
@@ -1571,7 +1571,7 @@ def line_keys(l):
     return sha(norm_line(l))[:8], sha(l)[:16]
 
 
-class Unit(object):
+class Unit:
     """one file the gate reads: a script given on the command line or a library one of them sources"""
     __slots__ = ("assoc", "lib", "lines", "name", "p", "path", "srcs", "text", "wsubs")
 
@@ -1583,7 +1583,7 @@ class Unit(object):
         self.srcs, self.lib, self.assoc, self.wsubs = [], False, set(), []
 
 
-class Gate(object):
+class Gate:
     """the network-spawn gate over a set of scripts (netgate), also the invocation census (sites).
     Round 13: a positive-shape analyser (the second layer of the netgate; the first is the pin, check_pin below).
     pin: the parsed pin table (read_pin), or None (the census: no program or name list); regen: collect the names and
@@ -2205,7 +2205,7 @@ class Gate(object):
         return None
 
 
-class Word0(object):
+class Word0:
     """the value of NAME without =: none (a declaration)"""
     raw, sval, dyn, lit, line, tail = "", "", False, True, 0, ""
 

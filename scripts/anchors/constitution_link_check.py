@@ -38,7 +38,12 @@ Exit codes:
   0 every citation resolved; 1 unresolved citations were found; 2 the self-test
   fixtures did not hold (the instrument is blind, so its silence means nothing).
 """
-import argparse, glob, os, re, sys
+import argparse
+import glob
+import os
+import re
+import sys
+
 import yaml
 
 # Restricted to the §11.4.M family per contracts/link-checker-cli.md's own
@@ -97,7 +102,7 @@ def _resolve(anchor_id: str, known_ids: set) -> bool:
 
 
 def _selftest(known_ids: set) -> bool:
-    real_id = sorted(known_ids)[0]
+    real_id = min(known_ids)
     if not _resolve(real_id, known_ids):
         sys.stderr.write(f"FATAL: positive control {real_id} did not resolve — instrument blind\n")
         return False

@@ -6,12 +6,19 @@
 # (3 identical runs, section 11.4.50), idempotency (no repo writes),
 # performance (time budget) and a paired section 1.1 mutation.
 import os as _ge_os  # git-env-hermetic: clear the caller's repository-locating git variables first (list = CL_GIT_SCRUB_VARS of scripts/lib/constitution_layout.sh; checked by scripts/validation/git_env_class_census.py)
-for _ge_v in "GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_NAMESPACE GIT_SHALLOW_FILE GIT_GRAFT_FILE GIT_REPLACE_REF_BASE GIT_NO_REPLACE_OBJECTS GIT_QUARANTINE_PATH GIT_INTERNAL_SUPER_PREFIX".split(): _ge_os.environ.pop(_ge_v, None)
-import os, shutil, subprocess, sys, tempfile, time
+
+# SIM905 is suppressed on the line below, not fixed: scripts/validation/git_env_class_census.py accepts HERMETIC only in this exact shape (a list literal or a split body makes it report the file UNSCRUBBED — measured, see scripts/gates/cm_python_lint_ratchet.sh).
+for _ge_v in "GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_NAMESPACE GIT_SHALLOW_FILE GIT_GRAFT_FILE GIT_REPLACE_REF_BASE GIT_NO_REPLACE_OBJECTS GIT_QUARANTINE_PATH GIT_INTERNAL_SUPER_PREFIX".split(): _ge_os.environ.pop(_ge_v, None)  # noqa: SIM905, E701, RUF100
+import os  # noqa: E402, RUF100
+import shutil  # noqa: E402, RUF100
+import subprocess  # noqa: E402, RUF100
+import sys  # noqa: E402, RUF100
+import tempfile  # noqa: E402, RUF100
+import time  # noqa: E402, RUF100
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
-from _paths import CANON  # noqa: E402
+from _paths import CANON  # noqa: E402, RUF100
 
 PROBES = ["test_generate_minors.py", "test_wiring_audit_us4.py"]
 
@@ -19,12 +26,12 @@ PROBES = ["test_generate_minors.py", "test_wiring_audit_us4.py"]
 def _run(script, cwd, tests_dir=HERE):
     env = dict(os.environ, CONSTITUTION_JEV_HOOK="off")
     return subprocess.run([sys.executable, os.path.join(tests_dir, script)],
-                          cwd=cwd, capture_output=True, text=True, env=env, timeout=300)
+                          cwd=cwd, capture_output=True, text=True, env=env, timeout=300, check=False)
 
 
 def _git_state():
     r = subprocess.run(["git", "-C", CANON, "status", "--porcelain", "--", "scripts/anchors", "groups"],
-                       capture_output=True, text=True)
+                       capture_output=True, text=True, check=False)
     return r.stdout
 
 
@@ -70,7 +77,7 @@ def test_deleted_cwd_chaos():
             f"r=subprocess.run([sys.executable,{os.path.join(HERE, PROBES[0])!r}],capture_output=True,text=True);"
             f"sys.exit(r.returncode)")
     r = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True,
-                       env=dict(os.environ, CONSTITUTION_JEV_HOOK="off"))
+                       env=dict(os.environ, CONSTITUTION_JEV_HOOK="off"), check=False)
     shutil.rmtree(base, ignore_errors=True)
     assert r.returncode in (0, 1), r.stderr[-400:]  # clean pass or loud fail, never a crash/hang
 

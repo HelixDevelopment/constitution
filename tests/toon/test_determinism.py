@@ -98,7 +98,7 @@ for seed in ("0", "1", "12345"):
         text=True,
         timeout=180,
         env=env,
-    )
+    check=False, )
     h.eq(f"across-processes:hashseed-{seed}:exit", run.returncode, 0)
     h.check(
         f"across-processes:hashseed-{seed}:digest",

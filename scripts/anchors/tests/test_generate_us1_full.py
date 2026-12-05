@@ -4,8 +4,13 @@
 # test_sample_anchors_byte_identical_after_generate, with sample_ids =
 # list(pre_anchors.keys()) (no [:10] slice), as the story's closing
 # acceptance run.
-import sys, os, subprocess, tempfile
-from _paths import SRC, CANON  # noqa: E402
+import os
+import subprocess
+import sys
+import tempfile
+
+from _paths import SRC  # noqa: E402, RUF100
+
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 from anchor_lib import extract_anchors
 
@@ -25,7 +30,7 @@ def test_all_anchors_byte_identical_after_generate():
             ["python3", GEN, "generate",
              "--source", SRC,
              "--groups-dir", groups_dir, "--index-out", index_out],
-            capture_output=True, text=True,
+            capture_output=True, check=False, text=True,
         )
         assert result.returncode == 0, result.stderr
 

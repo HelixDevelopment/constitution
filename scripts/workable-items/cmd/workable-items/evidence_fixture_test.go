@@ -27,15 +27,25 @@ import (
 	"testing"
 )
 
-// newEvidenceRoot creates a temp directory and points $PWD at it for the
-// duration of the test, so repo-relative evidence literals materialised under it
-// resolve through resolveInvocationRelative. Call ONCE per test, then pass the
-// returned root to every materialiseEvidence call in that test — a second root
-// would silently orphan the artefacts created under the first.
+// newEvidenceRoot creates a temp directory and declares it as the DATABASE ROOT
+// for the duration of the test, so repo-relative evidence literals materialised
+// under it resolve through evidenceRootFor/resolveStoredPath. Call ONCE per
+// test, then pass the returned root to every materialiseEvidence call in that
+// test — a second root would silently orphan the artefacts created under the
+// first.
+//
+// CON-696: this used to set only $PWD (the resolveInvocationRelative anchor).
+// It now also sets WORKABLE_ITEMS_EVIDENCE_ROOT, the DECLARED root the resolver
+// reads first, so the ~60 call sites below keep asserting exactly what they
+// always asserted — "a repo-relative evidence path resolves" — while no longer
+// depending on ambient shell state to say so. $PWD is still set because the
+// validator's tests invoke the CLI from that directory; nothing resolves
+// STORED paths through it any more.
 func newEvidenceRoot(t *testing.T) string {
 	t.Helper()
 	root := t.TempDir()
 	t.Setenv("PWD", root)
+	t.Setenv(evidenceRootEnv, root)
 	return root
 }
 

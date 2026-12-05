@@ -304,7 +304,7 @@ def render_mdit(body):
 
 
 def render_pandoc(exe, fmt, body):
-    p = subprocess.run([exe, "-f", fmt, "-t", "html"], input=body, capture_output=True, text=True, timeout=60)
+    p = subprocess.run([exe, "-f", fmt, "-t", "html"], input=body, capture_output=True, text=True, timeout=60, check=False)
     if p.returncode != 0:
         raise RuntimeError(p.stderr[:200])
     return p.stdout

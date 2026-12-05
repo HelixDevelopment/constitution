@@ -13,11 +13,17 @@
 # Cross-references: docs/scripts/test_anchor_lib.md; docs/scripts/anchor_lib.md.
 # Exit codes: 0 all checks passed; 1 at least one failed.
 import os as _ge_os  # git-env-hermetic: clear the caller's repository-locating git variables first (list = CL_GIT_SCRUB_VARS of scripts/lib/constitution_layout.sh; checked by scripts/validation/git_env_class_census.py)
-for _ge_v in "GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_NAMESPACE GIT_SHALLOW_FILE GIT_GRAFT_FILE GIT_REPLACE_REF_BASE GIT_NO_REPLACE_OBJECTS GIT_QUARANTINE_PATH GIT_INTERNAL_SUPER_PREFIX".split(): _ge_os.environ.pop(_ge_v, None)
-import sys, os
-from _paths import SRC, CANON  # noqa: E402
+
+# SIM905 is suppressed on the line below, not fixed: scripts/validation/git_env_class_census.py accepts HERMETIC only in this exact shape (a list literal or a split body makes it report the file UNSCRUBBED — measured, see scripts/gates/cm_python_lint_ratchet.sh).
+for _ge_v in "GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_NAMESPACE GIT_SHALLOW_FILE GIT_GRAFT_FILE GIT_REPLACE_REF_BASE GIT_NO_REPLACE_OBJECTS GIT_QUARANTINE_PATH GIT_INTERNAL_SUPER_PREFIX".split(): _ge_os.environ.pop(_ge_v, None)  # noqa: SIM905, E701, RUF100
+import os  # noqa: E402, RUF100
+import sys  # noqa: E402, RUF100
+
+from _paths import SRC  # noqa: E402, RUF100
+
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
-from anchor_lib import extract_anchors, MalformedHeadingError, derive_metadata
+from anchor_lib import MalformedHeadingError, derive_metadata, extract_anchors  # noqa: E402, RUF100
+
 
 # oracle: SPECIFIED (inline heading fixtures with hand-stated expected anchor ids and bodies)
 def test_extracts_all_three_opener_forms():
@@ -379,12 +385,13 @@ def test_two_component_bold_citation_to_a_real_defined_id_is_still_a_self_citati
     anchors = extract_anchors(src)
     ids = [a["id"] for a in anchors]
     assert ids == ["9.2", "11.4.90", "11.4.91"], ids  # NOT a duplicate "9.2"
-    anchor_90 = [a for a in anchors if a["id"] == "11.4.90"][0]
+    anchor_90 = next(a for a in anchors if a["id"] == "11.4.90")
     assert "This text MUST stay part of §11.4.90's body" in anchor_90["body"]
 
 
 # append to constitution/scripts/anchors/tests/test_anchor_lib.py
-from anchor_lib import assign_group, UnclassifiedAnchorError, extract_anchors
+from anchor_lib import UnclassifiedAnchorError, assign_group  # noqa: E402, RUF100
+
 
 # oracle: SPECIFIED (inline heading fixtures with hand-stated expected anchor ids and bodies)
 def test_known_ids_classify_into_expected_groups():
@@ -424,7 +431,8 @@ def test_zero_unclassified_against_real_corpus():
 
 # fix round 1 (colliding-range regression, appended to
 # constitution/scripts/anchors/tests/test_anchor_lib.py)
-from anchor_lib import ID_RANGE_GROUPS
+from anchor_lib import ID_RANGE_GROUPS  # noqa: E402, RUF100
+
 
 # oracle: INVARIANT (no numeric tail belongs to more than one group)
 def test_no_two_groups_claim_the_same_numeric_tail():

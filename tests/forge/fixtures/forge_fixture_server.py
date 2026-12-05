@@ -18,8 +18,8 @@ The server binds 127.0.0.1 only and exits on SIGTERM.
 """
 import json
 import signal
-import time
 import sys
+import time
 from http.server import BaseHTTPRequestHandler, HTTPServer
 
 SCEN = json.load(open(sys.argv[1], encoding="utf-8"))

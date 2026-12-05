@@ -27,7 +27,8 @@ Table columns (TAB): id, anchor (a fixed string occurring in exactly one code li
 nth, class, gen (vector keys, comma list; `nc`; or inventory ids for internal classes), mutants (comma list or -),
 reason.
 """
-import re, sys
+import re
+import sys
 
 SH = [('test2', r'\[\[ .+? \]\]'), ('test1', r'(?<![\[\w])\[ (?!\[)[^\n]*? \](?!\])'),
       ('case', r'\bcase "?\$[\w#?]+"? in'), ('ifs', r"\bIFS=(?:\$'[^']*'|)(?=\s)"), ('readd', r"-d ''"),
@@ -48,18 +49,24 @@ STRUCT = {'struct'}
 
 
 def code_lines(path, startpat):
-    L = open(path, encoding='utf-8').read().split('\n')
+    with open(path, encoding='utf-8') as fh:
+        L = fh.read().split('\n')
     s = next(i for i, x in enumerate(L) if x == startpat) if startpat else 0
-    out = []; py = False
+    out = []
+    py = False
     for i in range(s, len(L)):
         x = L[i]
         if x.startswith("IDPY='"):
-            py = True; continue
-        if py:
-            if x.startswith('sys.exit'): py = False
-            if x.strip() and not x.lstrip().startswith('#'): out.append((i + 1, x, 'py'))
+            py = True
             continue
-        if not x.strip() or x.lstrip().startswith('#'): continue
+        if py:
+            if x.startswith('sys.exit'):
+                py = False
+            if x.strip() and not x.lstrip().startswith('#'):
+                out.append((i + 1, x, 'py'))
+            continue
+        if not x.strip() or x.lstrip().startswith('#'):
+            continue
         out.append((i + 1, x, 'sh'))
     return out
 
@@ -94,24 +101,30 @@ def census(gate, hook):
 def lint(mode, gate, hook, table, test, inv, dirs=None, eqok=None):
     g, h, sites = census(gate, hook)
     bad = []
-    T = open(test, encoding='utf-8').read()
+    with open(test, encoding='utf-8') as fh:
+        T = fh.read()
     reg = set(re.findall(r'^  (?:mutant|mutf|hkmutf|eqp) ([^ \n]+)', T, re.MULTILINE))
     # generated member mutants are registered through the ledger
     reg |= set(re.findall(r'^  (?:mutant|mutf|hkmutf|eqp|mutpath) ([^ \n]+)', T, re.MULTILINE))
     wantkeys = set()
     for m in re.finditer(r'^want\+?="([^"]*)"', T, re.MULTILINE):
         wantkeys |= {t.split('=', 1)[0] for t in m.group(1).split()}
-    invids = set(l.split('\t', 1)[0] for l in open(inv, encoding='utf-8') if l.strip() and not l.startswith('#'))
+    with open(inv, encoding='utf-8') as fh:
+        invids = {line.split('\t', 1)[0] for line in fh if line.strip() and not line.startswith('#')}
     rows = []
-    for ln in open(table, encoding='utf-8'):
-        ln = ln.rstrip('\n')
-        if not ln or ln.startswith('#'): continue
-        f = ln.split('\t')
-        if len(f) != 8:
-            bad.append(f'S0 row {f[0]} has {len(f)} fields'); continue
-        rows.append(f)
+    with open(table, encoding='utf-8') as fh:
+        for ln in fh:
+            ln = ln.rstrip('\n')
+            if not ln or ln.startswith('#'):
+                continue
+            f = ln.split('\t')
+            if len(f) != 8:
+                bad.append(f'S0 row {f[0]} has {len(f)} fields')
+                continue
+            rows.append(f)
     ids = [f[0] for f in rows]
-    for d in sorted(set(i for i in ids if ids.count(i) > 1)): bad.append(f'S0 duplicate id {d}')
+    for d in sorted({i for i in ids if ids.count(i) > 1}):
+        bad.append(f'S0 duplicate id {d}')
     # map census sites to (file, line, token) -> count
     want = {}
     for fil, n, k, t in sites: want[(fil, n, t)] = want.get((fil, n, t), 0) + 1
@@ -166,10 +179,19 @@ def lint(mode, gate, hook, table, test, inv, dirs=None, eqok=None):
     if mode == 'dynamic':
         D = {}
         try:
-            for ln in open(dirs): n_, _, d = ln.rstrip('\n').partition('\t'); D[n_] = set(d.split(',')) - {'-'}
-        except OSError: D = {}
-        ok = set(open(eqok).read().split()) if eqok else set()
-        if not D: bad.append('DYN BLIND: no mutant directions recorded')
+            with open(dirs, encoding='utf-8') as fh:
+                for ln in fh:
+                    n_, _, d = ln.rstrip('\n').partition('\t')
+                    D[n_] = set(d.split(',')) - {'-'}
+        except OSError:
+            D = {}
+        if eqok:
+            with open(eqok, encoding='utf-8') as fh:
+                ok = set(fh.read().split())
+        else:
+            ok = set()
+        if not D:
+            bad.append('DYN BLIND: no mutant directions recorded')
         for rid, anc, tok, nth, cls, gen, mut, why in rows:
             if cls not in DATA: continue
             for m in [m for m in mut.split(',') if m and m != '-']:

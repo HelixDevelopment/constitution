@@ -94,7 +94,7 @@ func obsoleteDetailsCmd(args []string) int {
 			return exitUsage
 		}
 	}
-	if !requireEvidencePath("obsolete-details", evidenceVal) {
+	if !requireEvidencePath("obsolete-details", evidenceRootFor(*dbPath), evidenceVal) {
 		return exitUsage
 	}
 	if !isValidObsoleteReason(reasonVal) {

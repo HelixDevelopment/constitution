@@ -769,8 +769,11 @@ func checkRecordFormats(r stateRecord) error {
 //	    investigation_evidence present and resolvable
 //	closed-no-defect → investigation_evidence present and resolvable
 //
-// resolveEvidence=false skips the filesystem check (pure-format callers).
-func stateRecordProblems(r stateRecord, resolveEvidence bool) []string {
+// resolveEvidence is the DATABASE ROOT that stored evidence paths resolve
+// against (evidenceRootFor); the empty string skips the filesystem check for
+// pure-format callers. CON-696: it is the root, never a cwd/$PWD anchor, so
+// `validate` reaches the same verdict wherever it is invoked from.
+func stateRecordProblems(r stateRecord, resolveEvidence string) []string {
 	r = r.norm()
 	var out []string
 	if err := checkRecordFormats(r); err != nil {
@@ -795,8 +798,8 @@ func stateRecordProblems(r stateRecord, resolveEvidence bool) []string {
 			out = append(out, what+" requires an evidence path")
 			return
 		}
-		if resolveEvidence {
-			if err := checkEvidencePath(path); err != nil {
+		if resolveEvidence != "" {
+			if err := checkEvidencePathAt(resolveEvidence, path); err != nil {
 				out = append(out, what+": "+err.Error())
 			}
 		}

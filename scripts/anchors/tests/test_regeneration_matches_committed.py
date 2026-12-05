@@ -20,18 +20,20 @@ as an explicit KNOWN LIMITATION, so that the ATM-1130 fix shows up as a visible,
 these assertions rather than a silent change.
 """
 import os as _ge_os  # git-env-hermetic: clear the caller's repository-locating git variables first (list = CL_GIT_SCRUB_VARS of scripts/lib/constitution_layout.sh; checked by scripts/validation/git_env_class_census.py)
-for _ge_v in "GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_NAMESPACE GIT_SHALLOW_FILE GIT_GRAFT_FILE GIT_REPLACE_REF_BASE GIT_NO_REPLACE_OBJECTS GIT_QUARANTINE_PATH GIT_INTERNAL_SUPER_PREFIX".split(): _ge_os.environ.pop(_ge_v, None)
-import os
-import re
-import shutil
-import subprocess
-import sys
-import tempfile
+
+# SIM905 is suppressed on the line below, not fixed: scripts/validation/git_env_class_census.py accepts HERMETIC only in this exact shape (a list literal or a split body makes it report the file UNSCRUBBED — measured, see scripts/gates/cm_python_lint_ratchet.sh).
+for _ge_v in "GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_NAMESPACE GIT_SHALLOW_FILE GIT_GRAFT_FILE GIT_REPLACE_REF_BASE GIT_NO_REPLACE_OBJECTS GIT_QUARANTINE_PATH GIT_INTERNAL_SUPER_PREFIX".split(): _ge_os.environ.pop(_ge_v, None)  # noqa: SIM905, E701, RUF100
+import os  # noqa: E402, RUF100
+import re  # noqa: E402, RUF100
+import shutil  # noqa: E402, RUF100
+import subprocess  # noqa: E402, RUF100
+import sys  # noqa: E402, RUF100
+import tempfile  # noqa: E402, RUF100
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ANCHORS = os.path.abspath(os.path.join(HERE, ".."))
 sys.path.insert(0, ANCHORS)
-from anchor_lib import extract_anchors  # noqa: E402
+from anchor_lib import extract_anchors  # noqa: E402, RUF100
 
 CONSTITUTION_ROOT = os.path.abspath(os.path.join(HERE, "..", "..", ".."))
 CORPUS = os.path.join(CONSTITUTION_ROOT, "Constitution.md")
@@ -44,7 +46,7 @@ _PROVENANCE_RE = re.compile(r"^(generated_at: |  commit: )")
 
 def _index_lines(path):
     with open(path, encoding="utf-8") as fh:
-        return [l for l in fh.read().split("\n") if not _PROVENANCE_RE.match(l)]
+        return [line for line in fh.read().split("\n") if not _PROVENANCE_RE.match(line)]
 
 
 def _md_files(d):
@@ -63,9 +65,11 @@ def compare(groups_a, index_a, groups_b, index_b):
                 diffs.append(f"groups/{n} differs")
     la, lb = _index_lines(index_a), _index_lines(index_b)
     if la != lb:
-        first = next((i for i, (x, y) in enumerate(zip(la, lb)) if x != y), min(len(la), len(lb)))
-        diffs.append("constitution_index.yaml differs from line %d: %r vs %r"
-                     % (first + 1, la[first] if first < len(la) else None, lb[first] if first < len(lb) else None))
+        first = next((i for i, (x, y) in enumerate(zip(la, lb, strict=False)) if x != y), min(len(la), len(lb)))
+        diffs.append(
+            f"constitution_index.yaml differs from line {first + 1}: "
+            f"{la[first] if first < len(la) else None!r} vs {lb[first] if first < len(lb) else None!r}"
+        )
     return diffs
 
 
@@ -74,8 +78,8 @@ def _generate(anchors_dir, out_dir):
     index = os.path.join(out_dir, "constitution_index.yaml")
     p = subprocess.run([sys.executable, os.path.join(anchors_dir, "constitution_generate.py"), "generate",
                         "--source", CORPUS, "--groups-dir", groups, "--index-out", index],
-                       capture_output=True, text=True, timeout=300)
-    assert p.returncode == 0, "generate exited %d: %s" % (p.returncode, p.stderr[-800:])
+                       capture_output=True, text=True, timeout=300, check=False)
+    assert p.returncode == 0, f"generate exited {p.returncode}: {p.stderr[-800:]}"
     return groups, index
 
 
@@ -119,7 +123,7 @@ def test_g5_moving_an_anchor_between_groups_is_caught():
         with open(lib, encoding="utf-8") as fh:
             text = fh.read()
         target = '"1.1": "testing-and-tdd",'
-        assert text.count(target) == 1, "G5 target occurs %d times" % text.count(target)
+        assert text.count(target) == 1, f"G5 target occurs {text.count(target)} times"
         with open(lib, "w", encoding="utf-8") as fh:
             fh.write(text.replace(target, '"1.1": "git-and-data-safety",'))
         groups, index = _generate(mut, os.path.join(tmp, "out"))
@@ -171,7 +175,7 @@ if __name__ == "__main__":
         try:
             t()
             print(f"PASS {t.__name__}")
-        except Exception as e:  # noqa: BLE001
+        except Exception as e:  # noqa: BLE001, RUF100
             failed += 1
             print(f"FAIL {t.__name__}: {type(e).__name__}: {e}")
     print(f"{len(tests) - failed}/{len(tests)} passed")

@@ -44,21 +44,28 @@
 //
 // # PATH ANCHORING (the subtle part)
 //
-// Resolution goes through resolveInvocationRelative — the SAME anchoring the
-// HXC-217 validator uses (the HXC-201 $PWD mechanism). This is load-bearing in
-// both directions:
+// Resolution goes through resolveStoredPath against the DATABASE ROOT
+// (evidenceRootFor in pathresolve.go) — the same root the HXC-217 validator now
+// uses, so the preventive and detective halves can never measure different
+// trees. It is NOT the process cwd, and NOT the invoking shell's $PWD.
 //
-//   - Without it, a legitimate repo-relative `docs/qa/<run-id>/…` path would be
-//     resolved against THIS PROCESS's cwd, which `go run -C` relocates into the
-//     tool's own source tree — refusing essentially every real evidence path.
-//     Measured precedent: a validator run from the tool's own source directory
-//     reported 124 spurious violations; the same run with $PWD at the repo root
-//     reported 1 real one.
-//   - Using the SAME function as the validator (rather than a more lenient
-//     "resolves either way" rule) keeps the preventive and detective halves in
-//     agreement. A path that resolves only against the process cwd is refused
-//     here precisely because `validate` would flag it later; accepting it would
-//     merely defer the refusal to a harder-to-diagnose moment.
+// CON-696 corrected this. The earlier anchoring was resolveInvocationRelative
+// ($PWD), which was itself the fix for an earlier defect: `go run -C` relocates
+// the child process's cwd into the tool's own source tree, so a raw
+// process-cwd anchor refused essentially every real evidence path (measured
+// precedent: a validator run from the tool's own source directory reported 124
+// spurious violations; the same run with $PWD at the repo root reported 1 real
+// one). $PWD repaired that case, but it made the meaning of an
+// already-recorded path depend on WHO READS IT LATER: the identical database
+// and binary returned `OK — 616 items` from the repo root and 173 fabricated
+// violations from /tmp. A recorded path has no reader, so its anchor must not
+// have one either — the repository that owns the database is the only stable
+// referent, and it is derived from the database's own location.
+//
+// Using the SAME root for the validator and for record time keeps the halves in
+// agreement: a path that resolves only against a stray shell directory is
+// refused here precisely because `validate` would refuse it later; accepting it
+// would merely defer the refusal to a harder-to-diagnose moment.
 //
 // Every refusal prints the raw value AND the resolved path, so a false refusal
 // is diagnosable in one read (§11.4.201(5) — a refusal reports its resolved
@@ -85,21 +92,28 @@ import (
 	"strings"
 )
 
-// checkEvidencePath reports whether `evidence` names captured proof that can be
-// produced on demand at the recorded path.
+// checkEvidencePathAt reports whether `evidence` names captured proof that can be
+// produced on demand at the recorded path, resolving it against `root` — the
+// database's root (evidenceRootFor), NOT the process cwd and not the invoking
+// shell's $PWD. See pathresolve.go for why stored paths and CLI flags are
+// different facts and must not share an anchor (CON-696).
+//
+// `root` is an explicit parameter rather than a package-level global so that a
+// caller CANNOT fall back to a cwd-relative anchor by omission: a new caller
+// fails to compile until it states which root it measures against.
 //
 // An empty (or whitespace-only) value returns nil: whether --evidence is
 // REQUIRED is each caller's decision (close and obsolete-details require it,
 // move does not), and each caller already reports its own missing-flag error.
 // Silently making the flag mandatory here would change unrelated commands'
 // contracts.
-func checkEvidencePath(evidence string) error {
+func checkEvidencePathAt(root, evidence string) error {
 	raw := strings.TrimSpace(evidence)
 	if raw == "" {
 		return nil
 	}
 
-	resolved := resolveInvocationRelative(raw)
+	resolved := resolveStoredPath(root, raw)
 	info, statErr := os.Stat(resolved)
 	if statErr != nil {
 		// Two observed sub-classes, named separately because their remediations
@@ -143,12 +157,12 @@ func checkEvidencePath(evidence string) error {
 	return nil
 }
 
-// requireEvidencePath applies checkEvidencePath and reports the refusal on
+// requireEvidencePath applies checkEvidencePathAt and reports the refusal on
 // stderr prefixed with the subcommand name, returning false when the caller
 // must abort with exitUsage. Keeping the report here means every wired
 // subcommand refuses with the identical, actionable message.
-func requireEvidencePath(cmd, evidence string) bool {
-	if err := checkEvidencePath(evidence); err != nil {
+func requireEvidencePath(cmd, root, evidence string) bool {
+	if err := checkEvidencePathAt(root, evidence); err != nil {
 		fmt.Fprintf(os.Stderr, "%s: %v\n", cmd, err)
 		return false
 	}

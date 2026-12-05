@@ -67,10 +67,12 @@ findings (printed one per line to stdout, followed by a JSON summary object).
 Usage: nested_fence_detector.py <file1.md> [file2.md ...]
 """
 import os as _ge_os  # git-env-hermetic: clear the caller's repository-locating git variables first (list = CL_GIT_SCRUB_VARS of scripts/lib/constitution_layout.sh; checked by scripts/validation/git_env_class_census.py)
-for _ge_v in "GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_NAMESPACE GIT_SHALLOW_FILE GIT_GRAFT_FILE GIT_REPLACE_REF_BASE GIT_NO_REPLACE_OBJECTS GIT_QUARANTINE_PATH GIT_INTERNAL_SUPER_PREFIX".split(): _ge_os.environ.pop(_ge_v, None)
-import json
-import re
-import sys
+
+# SIM905 is suppressed on the line below, not fixed: scripts/validation/git_env_class_census.py accepts HERMETIC only in this exact shape (a list literal or a split body makes it report the file UNSCRUBBED — measured, see scripts/gates/cm_python_lint_ratchet.sh).
+for _ge_v in "GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_NAMESPACE GIT_SHALLOW_FILE GIT_GRAFT_FILE GIT_REPLACE_REF_BASE GIT_NO_REPLACE_OBJECTS GIT_QUARANTINE_PATH GIT_INTERNAL_SUPER_PREFIX".split(): _ge_os.environ.pop(_ge_v, None)  # noqa: SIM905, E701, RUF100
+import json  # noqa: E402, RUF100
+import re  # noqa: E402, RUF100
+import sys  # noqa: E402, RUF100
 
 FENCE_RE = re.compile(r'^( {0,3})(`{3,}|~{3,})(.*)$')
 DIRECTIVE_RE = re.compile(
@@ -140,8 +142,7 @@ def audit_file(path):
     if mermaid_opens != mermaid_closes:
         findings.append({
             'sig': 'S4', 'line': 0,
-            'text': 'mermaid fence openers=%d closed=%d'
-                    % (mermaid_opens, mermaid_closes),
+            'text': f'mermaid fence openers={mermaid_opens} closed={mermaid_closes}',
         })
     return findings
 
