@@ -30,33 +30,63 @@
 # reintroduced the silent green this gate exists to remove.
 #
 # ── Usage ────────────────────────────────────────────────────────────────────
-#   bash scripts/gates/cm_doc_reachability.sh
-#   bash scripts/gates/cm_doc_reachability.sh --root /path/to/project
+#   bash scripts/gates/cm_doc_reachability.sh                        # measure this repo
+#   bash scripts/gates/cm_doc_reachability.sh --root /path/to/project # measure ANY tree
 #   bash scripts/gates/cm_doc_reachability.sh --max-orphans 5   # declared ratchet
 #   bash scripts/gates/cm_doc_reachability.sh --quiet
 #
 # ── Inputs ───────────────────────────────────────────────────────────────────
-#   --root DIR         project root (default: the tree this gate lives in)
+#   --root DIR         the tree to MEASURE (default: the tree this gate lives in)
 #   --max-orphans N    permitted orphan count (default 0, the §11.4.212 state)
 #   --quiet            suppress the per-directory breakdown
 #
+#   --root NAMES THE TREE TO MEASURE. The INSTRUMENT is never taken from --root: it is
+#   always resolved from beside this gate (../testing/doc_reachability_report.py), i.e.
+#   from the repo that OWNS the gate. Resolving the instrument under --root was a real
+#   defect (measured 2026-11-26 against the consumer /mnt/DATA1TB/projects/llm_catalog):
+#   consumers have no scripts/testing/, so `--root <consumer>` died with exit 3 and — far
+#   worse — a bare run silently PASSED while measuring the CONSTITUTION, which is a green
+#   verdict about a tree nobody asked about. Both paths are gone. See "Measured tree".
+#
+# ── Measured tree (the anti-silent-substitution contract) ────────────────────
+#   Every verdict — PASS, FAIL, BLIND, SKIPPED — names the ABSOLUTE tree it measured and
+#   how that tree was chosen, so a reader can never mistake which corpus produced the
+#   number. When --root is absent and this gate is installed inside a parent project (as
+#   a submodule, the normal consumer shape), a loud WARNING states that the CONSTITUTION
+#   was measured and prints the exact command to measure the parent instead. A run that
+#   cannot measure the requested tree REFUSES; it never falls back to a different tree.
+#
 # ── Outputs ──────────────────────────────────────────────────────────────────
-#   stdout: a human summary, the per-directory orphan breakdown, and a verdict line.
-#   exit 0  PASS      every in-scope document is reachable from README
-#   exit 1  FAIL      orphans exceed the permitted count
-#   exit 2  BLIND     the instrument could not see; NOT compliance, NOT a pass
-#   exit 3  USAGE     the root or the instrument is missing (config error)
+#   stdout: the measured tree, a human summary, the per-directory orphan breakdown, and
+#   a verdict line.
+#
+# ── Exit codes ───────────────────────────────────────────────────────────────
+#   exit 0  PASS        the MEASURED tree has no unreachable in-scope document
+#   exit 1  FAIL        orphans exceed --max-orphans in the MEASURED tree
+#   exit 2  BLIND       the instrument could not see (0 in scope, or 0 reached);
+#                       NOT compliance, NOT a pass (§11.4.201(6))
+#   exit 2  UNVERIFIED  the instrument produced no output or unparseable JSON
+#   exit 3  USAGE       bad argument, --root is not a directory, python3 missing, or
+#                       THIS GATE's own instrument is missing (config error about the
+#                       gate, never about the measured tree)
+#   0/2/3 as above are exactly what --help prints; callers MUST treat 2 and 3 as "not
+#   verified", never as success.
 #
 # ── Side-effects ─────────────────────────────────────────────────────────────
-#   None. Read-only: it runs the report tool and reads its JSON. It never writes,
-#   never edits a document to make one reachable, and never repairs an orphan —
-#   repairing is an authoring act; this gate only refuses to call it done.
+#   Read-only with respect to every measured tree: it runs the report tool and reads
+#   its JSON. It never writes, never edits a document to make one reachable, and never
+#   repairs an orphan — repairing is an authoring act; this gate only refuses to call it
+#   done. The one file it creates is a mktemp'd stderr capture, removed before exit.
 #
 # ── Dependencies ─────────────────────────────────────────────────────────────
-#   python3 (stdlib only) + scripts/testing/doc_reachability_report.py.
+#   python3 (stdlib only) + the instrument shipped beside this gate:
+#   <gate-repo>/scripts/testing/doc_reachability_report.py.
 #   The report tool is the ONE reachability implementation (§11.4.28(B): one
 #   mechanism, consumed by reference). This gate never re-implements the walk — a
 #   second implementation would disagree with the first and neither would be trusted.
+#   The measured tree needs NO copy of the instrument: the tool accepts --root and
+#   walks any project shape, which is why the instrument is resolved from the gate's
+#   own repo and --root is free to name an arbitrary consumer.
 #
 # ── Cross-references ─────────────────────────────────────────────────────────
 #   §11.4.212 README as canonical doc entry point (the anchor)
@@ -73,17 +103,26 @@ GATE="CM-DOC-REACHABILITY"
 ANCHOR="11.4.212"
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-root="$(cd "$here/../.." && pwd)"
+# `gate_repo` owns the INSTRUMENT. `root` is the tree to MEASURE. They are different
+# things and conflating them was the defect this file now guards against.
+gate_repo="$(cd "$here/../.." && pwd)"
+root="$gate_repo"
+root_given=0
 max_orphans=0
 quiet=0
 
 while [ $# -gt 0 ]; do
     case "$1" in
-        --root)        root="${2:-}"; shift 2 ;;
+        --root)        root="${2:-}"; root_given=1; shift 2 ;;
         --max-orphans) max_orphans="${2:-}"; shift 2 ;;
         --quiet)       quiet=1; shift ;;
         -h|--help)
-            sed -n '2,60p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
+            # Print the WHOLE documentation block, never a fixed line range: a truncated
+            # help is a lie about the exit codes (the previous `sed -n '2,60p'` cut the
+            # exit-code table off entirely).
+            awk 'NR>1 && /^#/ { sub(/^# ?/, ""); print; seen=1; next }
+                 NR>1 && /^$/ { if (seen) exit; next }
+                 NR>1 { exit }' "${BASH_SOURCE[0]}"
             exit 0 ;;
         *) echo "usage: $(basename "$0") [--root DIR] [--max-orphans N] [--quiet]" >&2; exit 3 ;;
     esac
@@ -94,26 +133,75 @@ case "$max_orphans" in
 esac
 
 if [ ! -d "$root" ]; then
-    echo "❌ $GATE: USAGE — root '$root' is not a directory." >&2
+    echo "❌ $GATE: USAGE — the tree to measure '$root' is not a directory; nothing was measured." >&2
     exit 3
 fi
+# Resolve the measured tree to an absolute path ONCE, so every message below names the
+# same identity and no relative path can be misread as a different tree.
+root="$(cd "$root" && pwd)" || {
+    echo "❌ $GATE: USAGE — the tree to measure was given but cannot be entered; nothing was measured." >&2
+    exit 3
+}
 
-tool="$root/scripts/testing/doc_reachability_report.py"
+# The instrument comes from the repo that OWNS this gate — NEVER from --root. That is
+# the fix: the measured tree is a consumer, and consumers do not ship this tool.
+tool="$gate_repo/scripts/testing/doc_reachability_report.py"
 if [ ! -f "$tool" ]; then
-    echo "❌ $GATE: USAGE — instrument missing: $tool (this gate consumes it by reference; it does not re-implement the walk)." >&2
+    echo "❌ $GATE: USAGE — this gate's own instrument is missing: $tool (the gate consumes it by reference and does not re-implement the walk). The measured tree was NOT examined." >&2
     exit 3
 fi
 
 command -v python3 >/dev/null 2>&1 || {
-    echo "❌ $GATE: USAGE — python3 is required to run the instrument." >&2
+    echo "❌ $GATE: USAGE — python3 is required to run the instrument; nothing was measured." >&2
     exit 3
 }
 
-json="$(python3 "$tool" --check --json --root "$root" 2>/dev/null)"
+# ── The anti-silent-substitution statement ───────────────────────────────────
+# Say, unconditionally and before any verdict, WHICH tree is being measured and how it
+# was chosen. Then, for the normal consumer shape (this gate installed as a submodule of
+# a parent project), say out loud that the parent is NOT what got measured — the previous
+# behaviour was to measure the constitution and print a green with no such warning.
+if [ "$root_given" -eq 1 ]; then
+    echo "$GATE: measuring root=$root (selected by --root)"
+else
+    echo "$GATE: measuring root=$root (default: the tree that owns this gate)"
+    # The consumer shape is this gate installed as a submodule of a parent project
+    # (`<proj>/constitution` or `<proj>/submodules/constitution`). Walk up for the
+    # ENCLOSING repository and, when there is one, state plainly that it is NOT what
+    # was measured. This is the line whose absence made a bare run look like the
+    # consumer had passed.
+    probe="$root"
+    hops=0
+    while [ "$hops" -lt 5 ]; do
+        probe="$(cd "$probe/.." 2>/dev/null && pwd || true)"
+        [ -n "$probe" ] || break
+        if [ -e "$probe/.git" ]; then
+            echo "⚠ $GATE: WARNING — this gate is installed inside the project at $probe, and the tree measured above is NOT that project."
+            echo "   To measure $probe instead: bash $gate_repo/scripts/gates/$(basename "${BASH_SOURCE[0]}") --root $probe"
+            break
+        fi
+        hops=$((hops + 1))
+    done
+fi
+
+# One mktemp'd stderr capture so the instrument's OWN diagnosis reaches the caller
+# instead of being swallowed. Removed on every exit path.
+errlog="$(mktemp "${TMPDIR:-/tmp}/cmdocrch_err.XXXXXX")" || {
+    echo "❌ $GATE: USAGE — mktemp failed, so the instrument's diagnosis cannot be captured; nothing was measured." >&2
+    exit 3
+}
+trap 'rm -f -- "$errlog"' EXIT
+
+json="$(python3 "$tool" --check --json --root "$root" 2>"$errlog")"
+tool_rc=$?
 if [ -z "$json" ]; then
     # The instrument produced nothing at all. Per §11.4.201(4) the conservative
-    # default on an unresolvable signal is to refuse, not to pass.
-    echo "⚠ $GATE: SKIPPED (exit 2, UNVERIFIED) — the reachability instrument produced no output for root=$root; nothing was measured, so nothing is claimed."
+    # default on an unresolvable signal is to refuse, not to pass. Its OWN stderr is
+    # surfaced rather than swallowed (§11.4.201(7)(c): the cause must be readable, not
+    # guessed) — it names the real reason, e.g. "entry document missing: README.md".
+    cause="$(tr '\n' ' ' < "$errlog" 2>/dev/null | sed 's/[[:space:]]\{1,\}/ /g; s/^ //; s/ $//' | cut -c1-400)"
+    echo "⚠ $GATE: SKIPPED (exit 2, UNVERIFIED) — the reachability instrument produced no JSON for root=$root (it exited $tool_rc); nothing was measured, so nothing is claimed about that tree."
+    [ -n "$cause" ] && echo "   instrument said: $cause"
     exit 2
 fi
 
@@ -131,7 +219,7 @@ print(d.get("documents_in_scope", -1),
 ')
 
 if [ "$in_scope" = "-1" ]; then
-    echo "⚠ $GATE: SKIPPED (exit 2, UNVERIFIED) — the instrument's output was not parseable JSON; the corpus was not measured."
+    echo "⚠ $GATE: SKIPPED (exit 2, UNVERIFIED) — the instrument's output for root=$root was not parseable JSON; that tree was not measured."
     exit 2
 fi
 
@@ -139,16 +227,16 @@ fi
 # A null is not evidence until the instrument proves it can see. Both zeros below
 # are states in which "orphans=0" would be a blind instrument talking.
 if [ "$in_scope" -eq 0 ]; then
-    echo "⚠ $GATE: SKIPPED (exit 2, BLIND) — 0 documents in scope under root=$root. An empty corpus and a fully-reachable corpus produce the same 'orphans=0' and MUST NOT look identical (§11.4.201(6))."
+    echo "⚠ $GATE: SKIPPED (exit 2, BLIND) — the measurement of root=$root examined ZERO documents. An empty corpus and a fully-reachable corpus produce the same 'orphans=0' and MUST NOT look identical (§11.4.201(6))."
     exit 2
 fi
 if [ "$reached" -eq 0 ]; then
-    echo "⚠ $GATE: SKIPPED (exit 2, BLIND) — $in_scope document(s) in scope but 0 reached: the start document (README.md) could not be read, so reachability was never computed."
+    echo "⚠ $GATE: SKIPPED (exit 2, BLIND) — root=$root has $in_scope document(s) in scope but 0 reached: the start document (README.md) could not be read, so reachability was never computed for that tree."
     exit 2
 fi
 
 if [ "$orphans" -gt "$max_orphans" ]; then
-    echo "❌ $GATE: FAIL — $orphans orphan document(s) (permitted: $max_orphans) out of $in_scope in scope; $reached reached, $edges edge(s). §$ANCHOR requires every document to be reachable from README.md."
+    echo "❌ $GATE: FAIL — $orphans orphan document(s) (permitted: $max_orphans) out of $in_scope in scope in root=$root; $reached reached, $edges edge(s). §$ANCHOR requires every document to be reachable from README.md."
     if [ "$quiet" -eq 0 ]; then
         printf '%s' "$json" | python3 -c '
 import json,sys
