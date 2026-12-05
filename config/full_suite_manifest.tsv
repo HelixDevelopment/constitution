@@ -46,6 +46,9 @@ docs/research/quality/solutions/poc/sol09_detection_pressure/test_sol09.sh	sh	en
 docs/research/quality/solutions/poc/sol10_mu_layer/test_sol10.sh	sh	entry	default	bash	-	auto
 meta_test_inheritance.sh	sh	excluded	-	-	-	reason: tool: meta-test harness invoked as `meta_test_inheritance.sh <project-gate-cmd>`; a bare run prints usage and exits 2, so it is a tool, not a standalone test
 plugins/pi-constitution/detect.test.mjs	js	entry	default	node	-	auto
+plugins/pi-context-pruner/prune.test.mjs	js	entry	default	node	-	auto
+plugins/pi-jev-gate/decision.test.mjs	js	entry	default	node	-	auto
+plugins/pi-jev-gate/hook.test.mjs	js	entry	default	node	-	auto
 progressive/mutation_matrix.py	py	excluded	-	-	-	reason: tool: requires <parent>/.constitution-pin (a consuming-project layout) and reads the parent project; a standalone checkout has no such pin, so it cannot run as an isolated suite entry
 scripts/amendment_log/tests/independent_lossless_rebuild.py	py	excluded	-	-	-	reason: library: library used by the amendment_log status-summary tests; not a test entry point
 scripts/amendment_log/tests/test_status_summary_archive.sh	sh	entry	default	bash	-	auto
@@ -453,6 +456,7 @@ scripts/fastcycle/tokens/test_dispatch_stamp_r4_regression.sh	sh	entry	default	b
 scripts/fastcycle/tokens/test_dispatch_stamp_r5_regression.sh	sh	entry	default	bash	-	auto
 scripts/fastcycle/tokens/test_dispatch_stamp_r6_mutations.sh	sh	entry	heavy	bash	-	auto
 scripts/fastcycle/tokens/test_dispatch_stamp_r7_matrix.sh	sh	entry	default	bash	-	auto
+scripts/gates/cm_agent_stack_no_fail_open_mutation_test.sh	sh	entry	heavy	bash	-	auto
 scripts/gates/cm_agent_type_label_mutation_test.sh	sh	entry	heavy	bash	-	auto
 scripts/gates/cm_anchor_detects_tail_truncation_mutation_test.sh	sh	entry	heavy	bash	-	auto
 scripts/gates/cm_anchor_record_complete_mutation_test.sh	sh	entry	heavy	bash	-	auto
@@ -589,6 +593,7 @@ scripts/gates/cm_decisions_wizard_safety_mutation_test.sh	sh	member	heavy	-	test
 scripts/gates/cm_dependency_adoption_admitted_mutation_test.sh	sh	entry	heavy	sh	-	auto
 scripts/gates/cm_dependency_register_verdicts_mutation_test.sh	sh	entry	heavy	sh	-	auto
 scripts/gates/cm_diagram_embedded_not_orphan_mutation_test.sh	sh	entry	heavy	bash	-	auto
+scripts/gates/cm_doc_reachability_mutation_test.sh	sh	entry	default	bash	-	override: tier: HEAVY_NAME matches "mutation_test" but this unit is not heavy — measured 1699ms/1558ms/1738ms over three runs (fixtures are mktemp-only, the gate runs 7 times against them); kept default so it runs in the quick tier where a broken reachability gate is caught early
 scripts/gates/cm_docs_composite_sync_mutation_test.sh	sh	entry	heavy	bash	-	auto
 scripts/gates/cm_escape_ratchet_mutation_test.sh	sh	entry	heavy	bash	-	auto
 scripts/gates/cm_escape_ratchet_selftest.sh	sh	entry	default	sh	-	auto
@@ -763,6 +768,8 @@ scripts/multitrack/test_multitrack_supervisor.sh	sh	entry	default	sh	-	auto
 scripts/multitrack/test_multitrack_supervisor_wiring.sh	sh	entry	default	sh	-	auto
 scripts/multitrack/test_multitrack_work_binding_submodule_db.sh	sh	entry	default	bash	-	auto
 scripts/multitrack/test_ruler_suite_discovery.sh	sh	entry	default	bash	-	auto
+scripts/pr/selftest.sh	sh	entry	heavy	bash	-	auto
+scripts/pr/selftest_mutations.sh	sh	entry	heavy	bash	-	auto
 scripts/scheduled-work-engine	go	entry	default	go-test	-	auto: Go module with *_test.go
 scripts/scheduled-work-engine/test/live_smoke.sh	sh	entry	heavy	bash	-	auto
 scripts/scheduled-work-engine/test/meta_mutation.sh	sh	entry	heavy	bash	-	auto
@@ -788,6 +795,8 @@ tests/action_prefix/meta_test_action_prefix_grammar.sh	sh	entry	heavy	bash	-	aut
 tests/action_prefix/test_action_prefix_grammar.sh	sh	entry	default	bash	-	auto
 tests/action_prefix/test_hook_e2e.sh	sh	entry	default	bash	-	auto
 tests/action_prefix/test_subsystem_shortcuts.sh	sh	entry	default	bash	-	auto
+tests/agent_stack/test_agent_stack_policy.sh	sh	entry	default	bash	-	auto
+tests/agent_stack/test_post_update_wiring_defect.sh	sh	entry	default	bash	-	auto
 tests/audit/test_zero_findings_sweep.sh	sh	entry	default	bash	-	auto
 tests/constitution_cmd/mutation_test_constitution_cmd.sh	sh	member	heavy	-	tests/constitution_cmd/mutation_test_constitution_cmd_shard_1.sh	override: run in four shards by tests/constitution_cmd/mutation_test_constitution_cmd_shard_1.sh to _4.sh (--shard K/4, one unit each, under the runner's 900 s default; as one unit the whole list reached the limit at 900.1 s with 46 of the 48 mutants killed); covered_by names shard 1 (one entry per row); every shard checks the other three exist and are entries
 tests/constitution_cmd/mutation_test_constitution_cmd_shard_1.sh	sh	entry	heavy	bash	-	auto
@@ -830,10 +839,13 @@ tests/extensions/test_chaos.sh	sh	member	heavy	-	tests/extensions/run_all.sh	aut
 tests/extensions/test_cli.sh	sh	member	default	-	tests/extensions/run_all.sh	auto: run by tests/extensions/run_all.sh
 tests/extensions/test_determinism.sh	sh	member	default	-	tests/extensions/run_all.sh	auto: run by tests/extensions/run_all.sh
 tests/extensions/test_e2e.sh	sh	member	default	-	tests/extensions/run_all.sh	auto: run by tests/extensions/run_all.sh
+tests/extensions/test_install_agent_extensions.sh	sh	member	default	-	tests/extensions/run_all.sh	auto: invoked by tests/extensions/run_all.sh
+tests/extensions/test_install_agent_extensions_mutation.sh	sh	member	heavy	-	tests/extensions/run_all.sh	auto: invoked by tests/extensions/run_all.sh
 tests/extensions/test_integration.sh	sh	member	heavy	-	tests/extensions/run_all.sh	override: tests/extensions/run_all.sh --quick drops it, so it runs only in the full (--include-heavy) mode
 tests/extensions/test_mutations.sh	sh	member	heavy	-	tests/extensions/run_all.sh	auto: run by tests/extensions/run_all.sh
 tests/extensions/test_ownership_e01.sh	sh	member	default	-	tests/extensions/run_all.sh	auto: run by tests/extensions/run_all.sh
 tests/extensions/test_ownership_e01_mutations.sh	sh	member	heavy	-	tests/extensions/run_all.sh	auto: run by tests/extensions/run_all.sh
+tests/extensions/test_pi_context_pruner_mutation.sh	sh	member	heavy	-	tests/extensions/run_all.sh	auto: invoked by tests/extensions/run_all.sh
 tests/extensions/test_provenance.sh	sh	member	default	-	tests/extensions/run_all.sh	auto: run by tests/extensions/run_all.sh
 tests/extensions/test_reviewfix.sh	sh	member	default	-	tests/extensions/run_all.sh	auto: run by tests/extensions/run_all.sh
 tests/extensions/test_round10.sh	sh	member	default	-	tests/extensions/run_all.sh	auto: run by tests/extensions/run_all.sh
@@ -843,6 +855,8 @@ tests/extensions/test_round9.sh	sh	member	default	-	tests/extensions/run_all.sh	
 tests/extensions/test_security.sh	sh	member	default	-	tests/extensions/run_all.sh	auto: run by tests/extensions/run_all.sh
 tests/extensions/test_stress_perf.sh	sh	member	heavy	-	tests/extensions/run_all.sh	auto: run by tests/extensions/run_all.sh
 tests/extensions/test_unit.py	py	member	default	-	tests/extensions/run_all.sh	auto: run by tests/extensions/run_all.sh
+tests/extensions/test_update_agent_extensions.sh	sh	member	default	-	tests/extensions/run_all.sh	auto: invoked by tests/extensions/run_all.sh
+tests/extensions/test_update_agent_extensions_mutation.sh	sh	member	heavy	-	tests/extensions/run_all.sh	auto: invoked by tests/extensions/run_all.sh
 tests/extensions/test_wiring_ledger.sh	sh	member	default	-	tests/extensions/run_all.sh	auto: invoked by tests/extensions/run_all.sh
 tests/extensions/test_wiring_ledger_mutations.sh	sh	member	heavy	-	tests/extensions/run_all.sh	auto: invoked by tests/extensions/run_all.sh
 tests/forge/fixtures/curl_recorder.sh	sh	fixture	-	-	-	fixture path (not a test entry point)
@@ -909,16 +923,20 @@ tests/jev/fixtures/bin/claude	sh	fixture	-	-	-	fixture path (not a test entry po
 tests/jev/fixtures/bin/claude-providers	sh	fixture	-	-	-	fixture path (not a test entry point)
 tests/jev/fixtures/bin/curl	sh	fixture	-	-	-	fixture path (not a test entry point)
 tests/jev/fixtures/bin/git	sh	fixture	-	-	-	fixture path (not a test entry point)
+tests/jev/fixtures/bin/jev-label-ollama	sh	fixture	-	-	-	fixture path (not a test entry point)
+tests/jev/fixtures/bin/jev-label-reference	sh	fixture	-	-	-	fixture path (not a test entry point)
 tests/jev/fixtures/bin/jev-label-stub	sh	fixture	-	-	-	fixture path (not a test entry point)
 tests/jev/fixtures/bin/kimi	sh	fixture	-	-	-	fixture path (not a test entry point)
 tests/jev/fixtures/bin/llmctl	sh	fixture	-	-	-	fixture path (not a test entry point)
 tests/jev/fixtures/jev_server.py	py	fixture	-	-	-	fixture path (not a test entry point)
 tests/jev/fixtures/mark_census.py	py	fixture	-	-	-	fixture path (not a test entry point)
 tests/jev/fixtures/sweep_s4_round14.sh	sh	fixture	-	-	-	fixture path (not a test entry point)
+tests/jev/fixtures/token_proof_stub.py	py	fixture	-	-	-	fixture path (not a test entry point)
 tests/jev/fixtures/tools/claude_toolkit/scripts/install.sh	sh	fixture	-	-	-	fixture path (not a test entry point)
 tests/jev/fixtures/tools/claude_toolkit/scripts/jev-setup.sh	sh	fixture	-	-	-	fixture path (not a test entry point)
 tests/jev/fixtures/write_census.py	py	fixture	-	-	-	fixture path (not a test entry point)
 tests/jev/lib_assert.sh	sh	excluded	-	-	-	reason: helper: sourced by tests/jev/test_anchor_renumber_integrity.sh
+tests/jev/lib_token_proof.sh	sh	excluded	-	-	-	reason: helper: sourced by tests/jev/test_token_proof_chaos.sh
 tests/jev/run_all.sh	runall	entry	default	runall-whole	-	auto
 tests/jev/s4_round14_sweep_x_chaos_test.sh	sh	entry	heavy	bash	-	auto
 tests/jev/s4_round14_sweep_y_chaos_test.sh	sh	entry	heavy	bash	-	auto
@@ -949,6 +967,8 @@ tests/jev/test_jev_calibrate_samples.sh	sh	member	default	-	tests/jev/run_all.sh
 tests/jev/test_jev_calibrate_schedule.sh	sh	member	default	-	tests/jev/run_all.sh	auto: invoked by tests/jev/run_all.sh
 tests/jev/test_jev_calibrate_skeleton.sh	sh	member	default	-	tests/jev/run_all.sh	auto: invoked by tests/jev/run_all.sh
 tests/jev/test_jev_calibration_contract.sh	sh	member	default	-	tests/jev/run_all.sh	auto: invoked by tests/jev/run_all.sh
+tests/jev/test_jev_calibration_safety.sh	sh	member	default	-	tests/jev/run_all.sh	auto: invoked by tests/jev/run_all.sh
+tests/jev/test_jev_gate_degradation_baseline.sh	sh	member	default	-	tests/jev/run_all.sh	auto: invoked by tests/jev/run_all.sh
 tests/jev/test_jev_place_nli.sh	sh	member	default	-	tests/jev/run_all.sh	auto: invoked by tests/jev/run_all.sh
 tests/jev/test_jev_status.sh	sh	member	default	-	tests/jev/run_all.sh	auto: run by tests/jev/run_all.sh
 tests/jev/test_jev_status_credits_live.sh	sh	member	default	-	tests/jev/run_all.sh	auto: invoked by tests/jev/run_all.sh
@@ -983,6 +1003,13 @@ tests/jev/test_s4_round8.sh	sh	member	default	-	tests/jev/run_all.sh	auto: invok
 tests/jev/test_s4_round9.sh	sh	member	default	-	tests/jev/run_all.sh	auto: invoked by tests/jev/run_all.sh
 tests/jev/test_skill_and_action_registration.sh	sh	member	default	-	tests/jev/run_all.sh	auto: run by tests/jev/run_all.sh
 tests/jev/test_tab_fields.sh	sh	member	default	-	tests/jev/run_all.sh	auto: invoked by tests/jev/run_all.sh
+tests/jev/test_token_proof_chaos.sh	sh	member	heavy	-	tests/jev/run_all.sh	auto: invoked by tests/jev/run_all.sh
+tests/jev/test_token_proof_determinism.sh	sh	member	default	-	tests/jev/run_all.sh	auto: invoked by tests/jev/run_all.sh
+tests/jev/test_token_proof_e2e_live.sh	sh	member	default	-	tests/jev/run_all.sh	auto: invoked by tests/jev/run_all.sh
+tests/jev/test_token_proof_mutation.sh	sh	member	heavy	-	tests/jev/run_all.sh	auto: invoked by tests/jev/run_all.sh
+tests/jev/test_token_proof_security.sh	sh	member	default	-	tests/jev/run_all.sh	auto: invoked by tests/jev/run_all.sh
+tests/jev/test_token_proof_stub.sh	sh	member	default	-	tests/jev/run_all.sh	auto: invoked by tests/jev/run_all.sh
+tests/jev/test_token_proof_unit.sh	sh	member	default	-	tests/jev/run_all.sh	auto: invoked by tests/jev/run_all.sh
 tests/jev_live/fixtures/fixture_server.py	py	fixture	-	-	-	fixture path (not a test entry point)
 tests/jev_live/lib.sh	sh	excluded	-	-	-	reason: helper: sourced by tests/jev_live/run_matrix.sh
 tests/jev_live/run_matrix.sh	sh	excluded	-	-	-	reason: tool: manual LIVE test-matrix driver (needs jq+curl plus live provider keys); run by hand per tests/jev_live/MATRIX.md, not part of the hermetic default suite
@@ -1009,6 +1036,7 @@ tests/layout/test_round8_git_env.sh	sh	member	default	-	tests/layout/run_all.sh	
 tests/layout/test_setup_layout.sh	sh	member	default	-	tests/layout/run_all.sh	auto: run by tests/layout/run_all.sh
 tests/layout/test_templates_layout.sh	sh	member	default	-	tests/layout/run_all.sh	auto: run by tests/layout/run_all.sh
 tests/lib/make_fixture_tracker.sh	sh	excluded	-	-	-	reason: library: fixture-tracker builder library used by tests/gates tests
+tests/lib/test_agent_wiring_verdict.sh	sh	entry	default	bash	-	auto
 tests/lib/test_helix_work_dir.sh	sh	entry	default	bash	-	auto
 tests/lib/test_storage_budget.sh	sh	entry	default	bash	-	auto
 tests/lib/test_tmp_no_leak.sh	sh	entry	default	bash	-	auto
@@ -1027,6 +1055,17 @@ tests/pi-constitution/test_provenance.sh	sh	member	default	-	tests/pi-constituti
 tests/pi-constitution/test_security.sh	sh	member	default	-	tests/pi-constitution/run_all.sh	auto: invoked by tests/pi-constitution/run_all.sh
 tests/pi-constitution/test_stress_perf.sh	sh	member	heavy	-	tests/pi-constitution/run_all.sh	auto: invoked by tests/pi-constitution/run_all.sh
 tests/pi-constitution/test_unit.sh	sh	member	default	-	tests/pi-constitution/run_all.sh	auto: invoked by tests/pi-constitution/run_all.sh
+tests/pr/fixtures/bin/curl	sh	fixture	-	-	-	fixture path (not a test entry point)
+tests/pr/fixtures/bin/gh	sh	fixture	-	-	-	fixture path (not a test entry point)
+tests/pr/fixtures/bin/glab	sh	fixture	-	-	-	fixture path (not a test entry point)
+tests/pr/fixtures/prfixture.py	py	fixture	-	-	-	fixture path (not a test entry point)
+tests/pr/lib.sh	sh	excluded	-	-	-	reason: helper: sourced by tests/pr/test_pr_lifecycle.sh
+tests/pr/test_pr_config.sh	sh	entry	default	bash	-	auto
+tests/pr/test_pr_edge_cases.sh	sh	entry	default	bash	-	auto
+tests/pr/test_pr_lifecycle.sh	sh	entry	default	bash	-	auto
+tests/pr/test_pr_mutations.sh	sh	entry	heavy	bash	-	auto
+tests/pr/test_pr_preflight.sh	sh	entry	default	bash	-	auto
+tests/pr/test_pr_recovery.sh	sh	entry	default	bash	-	auto
 tests/prompts/allowlist_bypass_forms.py	py	excluded	-	-	-	reason: library: bypass-form injector used by tests/prompts round tests
 tests/prompts/git_allowlist.py	py	excluded	-	-	-	reason: library: allow-list guard module used by tests/prompts tests
 tests/prompts/lib.sh	sh	excluded	-	-	-	reason: helper: sourced by tests/prompts/test_rotate_chaos.sh
@@ -1155,6 +1194,15 @@ tests/testing/test_verify_readme_badge_images.sh	sh	entry	default	bash	-	auto
 tests/token_efficiency/meta_test_token_efficiency.sh	sh	entry	heavy	bash	-	auto
 tests/token_efficiency/test_token_efficiency_integration.sh	sh	entry	default	bash	-	auto
 tests/token_efficiency/test_token_efficiency_unit.sh	sh	entry	default	bash	-	auto
+tests/toon/run_all.sh	runall	entry	default	runall-whole	-	auto
+tests/toon/test_determinism.py	py	entry	default	python3	-	auto
+tests/toon/test_integration.py	py	entry	default	python3	-	auto
+tests/toon/test_mutation.py	py	entry	heavy	python3	-	auto
+tests/toon/test_perf.py	py	entry	heavy	python3	-	auto
+tests/toon/test_property.py	py	entry	default	python3	-	auto
+tests/toon/test_security.py	py	entry	default	python3	-	auto
+tests/toon/test_unit.py	py	entry	default	python3	-	auto
+tests/toon/toon_testlib.py	py	entry	default	python3	-	auto
 tests/update/reads_keys.sh	sh	excluded	-	-	-	reason: tool: reads the git-read capture sites ($(...)/(...) around a g call) out of a target script for the update suite's sc_reads_census and to regenerate the READS.md keys; it takes a FILE argument and prints TSV, so a bare run is not a test
 tests/update/run_all.sh	runall	entry	default	runall-members	-	auto: invokes 1 heavy member(s)
 tests/update/test_mutations.sh	sh	member	heavy	-	tests/update/run_all.sh	auto: invoked by tests/update/run_all.sh
@@ -1173,17 +1221,3 @@ tests/workable_items/test_secret_canon.py	py	entry	default	python3	-	auto
 tests/workable_items/test_secret_frontend.py	py	entry	default	python3	-	auto
 tests/workable_items/test_secret_shapes.py	py	entry	default	python3	-	auto
 tests/workable_items/test_secret_shapes_r11.py	py	entry	default	python3	-	auto
-scripts/gates/cm_doc_reachability_mutation_test.sh	sh	entry	default	bash	-	override: tier: HEAVY_NAME matches "mutation_test" but this unit is not heavy — measured 1699ms/1558ms/1738ms over three runs (fixtures are mktemp-only, the gate runs 7 times against them); kept default so it runs in the quick tier where a broken reachability gate is caught early
-scripts/pr/selftest.sh	sh	entry	heavy	bash	-	auto
-scripts/pr/selftest_mutations.sh	sh	entry	heavy	bash	-	auto
-tests/pr/fixtures/bin/curl	sh	fixture	-	-	-	fixture path (not a test entry point)
-tests/pr/fixtures/bin/gh	sh	fixture	-	-	-	fixture path (not a test entry point)
-tests/pr/fixtures/bin/glab	sh	fixture	-	-	-	fixture path (not a test entry point)
-tests/pr/lib.sh	sh	excluded	-	-	-	reason: helper: sourced by tests/pr/test_pr_lifecycle.sh
-tests/pr/fixtures/prfixture.py	py	fixture	-	-	-	fixture path (not a test entry point)
-tests/pr/test_pr_config.sh	sh	entry	default	bash	-	auto
-tests/pr/test_pr_preflight.sh	sh	entry	default	bash	-	auto
-tests/pr/test_pr_lifecycle.sh	sh	entry	default	bash	-	auto
-tests/pr/test_pr_edge_cases.sh	sh	entry	default	bash	-	auto
-tests/pr/test_pr_recovery.sh	sh	entry	default	bash	-	auto
-tests/pr/test_pr_mutations.sh	sh	entry	heavy	bash	-	auto

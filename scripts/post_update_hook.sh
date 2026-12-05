@@ -227,6 +227,17 @@ STALE_JEV_MCP=0      # mcp/jev-decisions.json was deleted/moved => repair v71's 
 CHANGED_JEV=()       # Jev decision-layer files — re-fire the bootstrap (§11.4.281(C)); NOT exclusive with the classes below
 ERRORS=()
 WARNINGS=()
+# DEFECTS — a THIRD class, added for the SC-09 fail-open fix. A WARNING says "this
+# could not be done, and the host is legitimately not able to do it" (no agent
+# platform installed, an external CLI absent). A DEFECT says "the wiring this
+# repository is responsible for did NOT happen" — and per §11.4.201 a guard that
+# cannot fail is decoration, so a DEFECT makes the hook exit non-zero (3) even
+# though every later step still runs. Before this change an agent-wiring failure
+# printed a WARNING and the hook said "completed successfully" — the exact shape
+# the audit's SC-09 row measured.
+DEFECTS=()
+# Exit code for a run whose only problem is a DEFECT (distinct from 1 = ERRORS).
+EXIT_DEFECT=3
 
 # Safe expansion of a possibly-empty array under `set -u` (bash < 4.4).
 arr_len() { eval "printf '%s' \"\${#$1[@]}\""; }
@@ -701,6 +712,51 @@ install_hooks() {
 }
 
 # ============================================================================
+# Agent-wiring failure classification (SC-09, §11.4.201 both directions)
+# ============================================================================
+# The audit's SC-09 row measured this shape: every agent-wiring failure was
+# downgraded to a WARNING and the hook still printed "completed successfully". A
+# guard that cannot fail is decoration, so the wiring steps classify their outcome
+# into three DIFFERENT verdicts — evidence-based in BOTH directions, because a
+# DEFECT on a legitimately empty host is a false refusal, forbidden as strongly as
+# a false pass (§11.4.201(1)):
+#
+#   PASS     the wiring happened
+#   EXTERNAL it cannot happen on THIS host for a named external reason (no platform
+#            installed; the external `claude` CLI absent; this checkout does not
+#            carry the mechanism) -> WARNING, hook still exits 0
+#   DEFECT   the repository's own wiring did not happen -> DEFECTS, hook exits 3
+#
+# The classifier itself is a LIBRARY (scripts/lib/agent_wiring_verdict.sh) so it can
+# be unit-tested in both directions without running this whole hook: a classifier
+# whose golden-bad case is never exercised is an unvalidated instrument
+# (§11.4.115(F)). tests/lib/test_agent_wiring_verdict.sh is that test.
+# shellcheck source=lib/agent_wiring_verdict.sh
+_awv_lib="$SCRIPT_DIR/lib/agent_wiring_verdict.sh"
+if [ -r "$_awv_lib" ]; then
+    . "$_awv_lib"
+else
+    # The classifier itself cannot be judged BY the classifier, so this one check is
+    # inline. Two different absences, two different answers:
+    if git -C "$CONST_DIR" cat-file -e "HEAD:scripts/lib/agent_wiring_verdict.sh" 2>/dev/null; then
+        # 1. HEAD TRACKS it and the checkout does not have it: a broken checkout. No
+        #    wiring outcome can be classified, so the hook must not claim success.
+        echo "[ERROR] the agent-wiring classifier is tracked at HEAD but missing here: $_awv_lib" >&2
+        echo "        (broken checkout — every agent-wiring verdict would be undecidable)" >&2
+        exit 1
+    fi
+    # 2. This checkout does not carry it (a minimal vendored subset, or a test
+    #    fixture). Nothing is decidable, so nothing is claimed: every classifier
+    #    answers EXTERNAL, which the steps report as a WARNING — never as a DEFECT
+    #    (a defect fired on a checkout that cannot hold the mechanism is the false
+    #    refusal §11.4.201(1) forbids) and never as a PASS.
+    _agent_wiring_classify_extensions() { printf 'EXTERNAL'; }
+    _agent_wiring_classify_plugins() { printf 'EXTERNAL'; }
+    _agent_wiring_missing_mechanism() { printf 'MISSING-EXTERNAL'; }
+    warn "agent-wiring classifier not part of this checkout ($_awv_lib) — every wiring verdict below is an honest WARNING, not a pass and not a defect (BLIND)."
+fi
+
+# ============================================================================
 # STEP 4b — Re-wire CLI-agent action directives (plugins + slash commands)
 # ============================================================================
 # §11.4.140 + §11.4.164: when a registry row, a plugin manifest, a generated
@@ -722,21 +778,33 @@ install_action_plugins() {
     # in the step-6 summary), never as a silent success and never as an abort.
     local installer="${CONST_DIR}/scripts/install_cli_agent_plugins.sh"
     if [ ! -f "$installer" ]; then
-        warn "installer missing: $installer — action directives NOT re-wired."
-        WARNINGS+=("install_cli_agent_plugins.sh missing — slash commands may be stale")
+        case "$(_agent_wiring_missing_mechanism scripts/install_cli_agent_plugins.sh)" in
+            MISSING-DEFECT)
+                warn "installer missing but TRACKED at HEAD: $installer — action directives NOT re-wired."
+                DEFECTS+=("install_cli_agent_plugins.sh is tracked at HEAD but absent on disk — slash commands and skills were NOT re-wired (broken checkout)") ;;
+            *)
+                warn "installer absent and not tracked at HEAD ($installer) — this checkout does not carry the mechanism; nothing to wire."
+                WARNINGS+=("install_cli_agent_plugins.sh not part of this checkout — slash commands not wired here") ;;
+        esac
         return 0
     fi
 
     info "Running: $installer $PROJECT_ROOT"
-    if bash "$installer" "$PROJECT_ROOT"; then
-        info "  -> Action directives + skills wired."
-    else
-        # A missing `claude` CLI is an honest, non-fatal state (other agents do
-        # not need it) — the installer reports it and exits non-zero; we surface
-        # it as a WARNING, never as a silent success (§11.4.6).
-        warn "Installer reported problems — see its WARN lines above."
-        WARNINGS+=("install_cli_agent_plugins.sh reported problems")
-    fi
+    local out rc=0 verdict
+    out="$(bash "$installer" "$PROJECT_ROOT" 2>&1)" || rc=$?
+    while IFS= read -r line; do [ -n "$line" ] && info "  $line"; done <<<"$out"
+    verdict="$(_agent_wiring_classify_plugins "$rc" "$out")"
+    case "$verdict" in
+        PASS) info "  -> Action directives + skills wired." ;;
+        EXTERNAL)
+            # The installer's OWN line says the external CLI is absent. Honest,
+            # operator-visible, and it does NOT fail the pull.
+            warn "the external \`claude\` CLI is absent — the helix PLUGIN is NOT installed (skills + commands ARE wired). Not a wiring defect of this repository."
+            WARNINGS+=("install_cli_agent_plugins.sh: external claude CLI absent (plugin not installed)") ;;
+        *)
+            error "install_cli_agent_plugins.sh exited $rc and the failure is NOT an external prerequisite — the wiring did not happen."
+            DEFECTS+=("install_cli_agent_plugins.sh exited $rc — skills/commands NOT wired (see its lines above)") ;;
+    esac
 
     # --- §11.4.272 dynamic skill activation: bring the declared CORE up ------
     # ADDITIVE. Never removes anything the installer linked; it only ensures
@@ -748,12 +816,15 @@ install_action_plugins() {
         if bash "$sa" session-init "$PROJECT_ROOT"; then
             info "  -> Skill activation baseline applied (§11.4.272)."
         else
-            warn "skill_activate.sh session-init reported problems — a CORE skill may NOT be available."
-            WARNINGS+=("skill activation: a core skill failed to activate")
+            error "skill_activate.sh session-init failed — a CORE skill may NOT be available."
+            DEFECTS+=("skill activation: a core skill failed to activate")   # MUT:skillact
         fi
     else
         warn "skill_activate.sh not executable/missing at $sa — dynamic skill activation NOT applied."
-        WARNINGS+=("skill_activate.sh missing — dynamic skill activation inactive")
+        case "$(_agent_wiring_missing_mechanism scripts/skill_activation/skill_activate.sh)" in
+            MISSING-DEFECT) DEFECTS+=("skill_activate.sh is tracked at HEAD but not executable/absent — dynamic skill activation inactive (broken checkout)") ;;
+            *) WARNINGS+=("skill_activate.sh not part of this checkout — dynamic skill activation inactive here") ;;
+        esac
     fi
     return 0
 }
@@ -930,10 +1001,13 @@ install_agent_extensions() {
     local inst="${CONST_DIR}/scripts/agent_extensions/install_agent_extensions.sh"
     if [ ! -f "$inst" ]; then
         warn "agent-extension installer missing: $inst — extensions stay UNWIRED"
-        WARNINGS+=("install_agent_extensions.sh missing — extensions not wired to any agent")
+        case "$(_agent_wiring_missing_mechanism scripts/agent_extensions/install_agent_extensions.sh)" in
+            MISSING-DEFECT) DEFECTS+=("install_agent_extensions.sh is tracked at HEAD but absent on disk — extensions not wired to any agent (broken checkout)") ;;
+            *) WARNINGS+=("install_agent_extensions.sh not part of this checkout — extensions not wired here") ;;
+        esac
         return 0
     fi
-    local mode out rc=0
+    local mode out rc=0 verdict
     mode=$(printf '%s' "${AGENT_EXTENSIONS:-apply}" | tr 'A-Z' 'a-z')
     case "$mode" in
         off) info "AGENT_EXTENSIONS=off — cross-agent extension wiring skipped."; return 0 ;;
@@ -944,12 +1018,23 @@ install_agent_extensions() {
     info "Running: install_agent_extensions.sh $* --project-root $PROJECT_ROOT  (mode: $mode)"
     out="$(bash "$inst" "$@" --project-root "$PROJECT_ROOT" 2>&1)" || rc=$?
     while IFS= read -r line; do [ -n "$line" ] && info "  $line"; done <<<"$out"
-    case "$rc" in
-        0) info "  -> extensions wired/verified (§11.4.228(D))." ;;
-        4) warn "no agent platform detected — nothing wired (BLIND, not a pass)."
-           WARNINGS+=("agent extensions: no platform detected (DETECTION_UNSUPPORTED for all)") ;;
-        *) warn "install_agent_extensions.sh exited $rc — see lines above."
-           WARNINGS+=("install_agent_extensions.sh exited $rc") ;;
+    verdict="$(_agent_wiring_classify_extensions "$rc")"
+    case "$verdict" in
+        PASS) info "  -> extensions wired/verified (§11.4.228(D))." ;;
+        EXTERNAL)
+            # No platform from platforms.tsv is installed here: an empty host is an
+            # honest BLIND, never a pass and never a defect (a CI container must
+            # not fail the pull).
+            warn "no agent platform detected on this host — nothing wired (BLIND, not a pass)."
+            WARNINGS+=("agent extensions: BLIND — no platform detected (DETECTION_UNSUPPORTED for all)") ;;
+        *)
+            if [ "$rc" -eq 4 ]; then
+                error "installer reported detected=0 (BLIND) while a platform from platforms.tsv IS installed — that contradiction is a wiring DEFECT, not an empty host."
+                DEFECTS+=("agent extensions: installer saw no platform, but platforms.tsv shows one installed (exit 4/BLIND on a host with a platform)")   # MUT:blinddefect
+            else
+                error "install_agent_extensions.sh exited $rc — the extensions were NOT wired."
+                DEFECTS+=("install_agent_extensions.sh exited $rc — extensions not wired")   # MUT:extdefect
+            fi ;;
     esac
     return 0
 }
@@ -1085,7 +1170,7 @@ run_step() {
     set +e
     (
         set -e
-        WARNINGS=(); ERRORS=()
+        WARNINGS=(); ERRORS=(); DEFECTS=()
         # shellcheck disable=SC2064
         trap "_ls_step_save '$st'" EXIT
         if [ "${POST_UPDATE_HOOK_TEST_MODE:-}" = 1 ] && [ "${POST_UPDATE_HOOK_FAULT_EXIT:-}" = "$fn" ]; then exit 7; fi
@@ -1095,6 +1180,7 @@ run_step() {
     set -e
     while IFS= read -r -d '' x; do WARNINGS+=("$x"); done <"$st/w" 2>/dev/null || :
     while IFS= read -r -d '' x; do ERRORS+=("$x"); done <"$st/e" 2>/dev/null || :
+    while IFS= read -r -d '' x; do DEFECTS+=("$x"); done <"$st/d" 2>/dev/null || :
     rm -rf -- "$st"
     if [ "${POST_UPDATE_HOOK_TEST_MODE:-}" = 1 ] && [ "${POST_UPDATE_HOOK_FAULT_STEP:-}" = "$fn" ]; then rc=97; fi
     if [ "$rc" -ne 0 ]; then
@@ -1108,6 +1194,7 @@ run_step() {
 _ls_step_save() {
     { [ ${#WARNINGS[@]} -eq 0 ] || printf '%s\0' "${WARNINGS[@]}"; } >"$1/w" 2>/dev/null || :
     { [ ${#ERRORS[@]} -eq 0 ] || printf '%s\0' "${ERRORS[@]}"; } >"$1/e" 2>/dev/null || :
+    { [ ${#DEFECTS[@]} -eq 0 ] || printf '%s\0' "${DEFECTS[@]}"; } >"$1/d" 2>/dev/null || :
 }
 
 # ============================================================================
@@ -1409,6 +1496,14 @@ report_summary() {
         done
     fi
 
+    if [ ${#DEFECTS[@]} -gt 0 ]; then
+        echo ""
+        echo -e "  ${RED}Defects (${#DEFECTS[@]}) — wiring this repository is responsible for did NOT happen:${NC}"
+        for d in "${DEFECTS[@]}"; do
+            echo "    - $d"
+        done
+    fi
+
     if [ ${#ERRORS[@]} -gt 0 ]; then
         echo ""
         echo -e "  ${RED}Errors (${#ERRORS[@]}):${NC}"
@@ -1418,6 +1513,15 @@ report_summary() {
         echo ""
         echo -e "  ${RED}Post-update hook completed with errors.${NC}"
         return 1
+    fi
+
+    if [ ${#DEFECTS[@]} -gt 0 ]; then
+        # §11.4.201: a guard that cannot fail is decoration. The wiring did not
+        # happen, so the hook must not claim success — but every later step DID
+        # run (that part of the design was correct and is kept).
+        echo ""
+        echo -e "  ${RED}Post-update hook completed with agent-wiring DEFECTS (exit $EXIT_DEFECT).${NC}"
+        return "$EXIT_DEFECT"
     fi
 
     echo ""
@@ -1492,7 +1596,7 @@ main() {
         # STEP 4g runs even on a no-change pull: a platform may have been installed
         # on this host SINCE the last pull, and the wiring is idempotent.
         run_step install_agent_extensions
-        if [ "$(arr_len ERRORS)" -gt 0 ]; then
+        if [ "$(arr_len ERRORS)" -gt 0 ] || [ "$(arr_len DEFECTS)" -gt 0 ]; then
             report_summary
             return $?
         fi

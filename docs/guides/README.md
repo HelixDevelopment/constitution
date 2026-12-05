@@ -1,7 +1,7 @@
 # Guides — index
 
-**Revision:** 2
-**Last modified:** 2026-12-04T21:12:30Z
+**Revision:** 3
+**Last modified:** 2026-12-05T02:00:34Z
 
 Index of every Markdown document under `docs/guides/`. This file exists so that no document below is
 an orphan: `README.md` links a directory, and a directory link resolves to its `README.md`
@@ -10,8 +10,9 @@ H1, read from the file itself; nothing here is invented.
 
 Operator and developer guides: task-oriented walkthroughs for a specific workflow.
 
-**42 documents.**
+**43 documents.**
 
+- [Agent-stack safe defaults — fix fail-open defaults, duplicate authority and unbounded hooks, then verify](agent_stack_safe_defaults_guide.md)
 - [The /constitution command family](constitution_command_guide.md)
 - [CodeGraph Tooling Guide — task by task](codegraph_tooling_guide.md)
 - [credscan User Guide - counts-only credential-shape ratchet](credscan_user_guide.md)

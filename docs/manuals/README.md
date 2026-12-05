@@ -1,7 +1,7 @@
 # Manuals — index
 
-**Revision:** 3
-**Last modified:** 2026-12-04T22:17:37Z
+**Revision:** 4
+**Last modified:** 2026-12-05T02:00:33Z
 
 Index of every Markdown document under `docs/manuals/`. This file exists so that no document below is
 an orphan: `README.md` links a directory, and a directory link resolves to its `README.md`
@@ -12,6 +12,7 @@ Operator manuals for a specific subsystem.
 
 **33 documents.**
 
+- [Agent-Stack Posture Manual — `scripts/agent_stack/` (fail-open defaults, duplicate authority, unbounded hooks)](agent_stack_policy_manual.md)
 - [Badge Row Manual — `scripts/badges/`](badge_row_manual.md)
 - [CodeGraph Tooling Manual — `scripts/codegraph/`](codegraph_tooling_manual.md)
 - [Constitution Command Manual — `scripts/constitution_cmd/`](constitution_command_manual.md)
