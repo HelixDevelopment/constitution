@@ -890,3 +890,4 @@ NOT follow the `4 = SKIP` convention.
 
 - [cm_tracked_symlink_not_absolute](cm_tracked_symlink_not_absolute.md)
 - [cm_tracked_symlink_not_absolute_mutation_test](cm_tracked_symlink_not_absolute_mutation_test.md)
+- [cm_covenant_114_167_propagation](cm_covenant_114_167_propagation.md)
