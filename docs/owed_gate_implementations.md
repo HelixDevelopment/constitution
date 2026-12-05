@@ -1,7 +1,7 @@
 # Owed gate implementations — §11.4.227(A) deferral registry
 
-**Revision:** 23
-**Last modified:** 2026-11-07T14:33:49Z
+**Revision:** 24
+**Last modified:** 2026-12-05T09:19:54Z
 **Description:** The tracked work items every row of `scripts/gates/gate_ledger_deferrals.tsv` points at.
 **Authority:** §11.4.227(A) (named-gate ledger + monotone-decrease ratchet), §11.4.197 (started work reaches a terminal state), §11.4.6 (no-guessing).
 
@@ -675,10 +675,13 @@ missing.
 
 ### §11.4.271
 
-- **OWED-GATE-095** — `CM-WAIVER-ROSTERED-EXPIRY-TRACKED`
-  - **Must assert:** asserts every active waiver resolves to a genuinely rostered non-producer authoriser identity, a future unelapsed expiry and a named stable-id tracked item, with any one of the three missing invalidating the waiver and reverting its gate to blocking
-  - **Blocked on:** no authoriser roster and no waiver store exist in-repo, and the consumer binds both as DATA per 11.4.35
-  - **Paired §1.1 mutation:** owed together with the harness — per §11.4.115(F) observation-before-trust the gate is not trusted until a paired mutation has been OBSERVED to make it FAIL, and per §11.4.227(A) the row leaves the TSV and the baseline ratchets down only then.
+- **OWED-GATE-095** — `CM-WAIVER-ROSTERED-EXPIRY-TRACKED` — **LANDED 2026-12-05 (CON-675)**
+  - **Must assert (as originally recorded):** every active waiver resolves to a genuinely rostered non-producer authoriser identity, a future unelapsed expiry and a named stable-id tracked item, with any one of the three missing invalidating the waiver and reverting its gate to blocking
+  - **Blocked on (now resolved):** the blocker recorded that no authoriser roster and no waiver store existed in-repo and that the consumer binds both as DATA per §11.4.35. That is still true of the DATA — and it is no longer a blocker, because the mechanism is now the ENGINE and the roster/register/store are the consumer's binding:
+      - `scripts/lib/critical_blocker_gate.sh` — the classifier (`cbg_validate_waiver`) and CLI: rostered non-producer authoriser, unelapsed parseable expiry, named `<KEY>-NNN` tracked item, each refused separately with a closed reason code; control needles on every absent conclusion; exit 0/1/2/4.
+      - `scripts/gates/cm_waiver_rostered_expiry_tracked.sh` — the gate (binding discovery, `--require-register` release-seam strictness, single `VERDICT:` line), wired into `scripts/post_update_hook.sh` STEP 5b against the consumer project root.
+      - Paired §1.1 mutation: `scripts/gates/cm_waiver_rostered_expiry_tracked_mutation_test.sh` — 16 arms, including every one-condition-missing refusal for its OWN reason and the §11.4.201(1) false-positive guard (a fully valid waiver MUST pass, so the gate cannot become a deadlock). The classifier's own 19-arm corpus runs inside it.
+  - **Evidence:** `bash scripts/gates/cm_waiver_rostered_expiry_tracked_mutation_test.sh` → META PASS, 16 arms; `bash scripts/lib/critical_blocker_gate.sh --selftest` → 19 arms, 0 failures. The row has left `gate_ledger_deferrals.tsv` and `gate_ledger.sh` classifies the token IMPLEMENTED; the baseline stayed at 0 because the ledger now counts the implementation rather than the deferral.
 
 ### §11.4.275 (registered 2026-09-28 — the 10 recommended gates the anchor's own landing left named-but-undeferred, discovered by CM-GATE-LEDGER-RATCHET going 403→412 with zero rows added to `gate_ledger_deferrals.tsv` for the new names)
 
@@ -1300,6 +1303,18 @@ delete its row from `scripts/gates/gate_ledger_deferrals.tsv`; the ratchet basel
 </details>
 
 ## OWED-GATE-192 — named gates with no executable seam (266 gates)
+
+> **Amendment 2026-12-05 (CON-675).** `CM-AF-FIREBASE-REVIEW-CADENCE` has LANDED and left
+> `gate_ledger_deferrals.tsv`: `scripts/firebase/review_round.sh` is the §11.4.47 review pass (seven
+> stages, the three-tier dedup, the severity table, a documented fetch seam, and an honest
+> closed-reason SKIP when the project/credential/seam are absent), and
+> `scripts/gates/cm_firebase_review_cadence.sh` is the gate that asserts it exists, is complete, is
+> behaviourally proven and satisfies the trigger's freshness window — wired into
+> `scripts/post_update_hook.sh` STEP 5b. Paired §1.1 mutation:
+> `scripts/gates/cm_firebase_review_cadence_mutation_test.sh`, 13 arms.
+> `CM-AF-FIREBASE-ISSUE-XREF` remains owed (it asserts the tracker's own Firebase metadata fields and
+> needs a tracker corpus to assert against); its deferral row is unchanged, so the remaining count
+> below is 265 for THIS registry section.
 
 **Type:** Task · **Status:** Queued · **Found:** 2026-12-04 (same ledger run).
 

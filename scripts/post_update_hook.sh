@@ -1324,7 +1324,14 @@ validate_hub_structure() {
     # cm_full_suite_manifest_complete.sh (§11.4.40 runner manifest), which runs the hub's own
     # `scripts/run_full_suite.sh --verify-manifest` against the hub: a pulled main whose test files have no manifest rows
     # (the bd0036bd incident, and CON-086 before it) is reported here instead of at the next full-suite run.
-    for gate in cm_hub_engine_no_ownorg_nesting.sh cm_llmctl_submodule_nonrecursive.sh cm_helix_deps_manifest_present.sh cm_provisional_done_anchor_wired.sh cm_repro_first_anchor_wired.sh cm_scope_and_image_noworse_anchor_wired.sh cm_state_fields_anchor_wired.sh cm_geo_substitute_anchor_wired.sh cm_github_issues_source_anchor_wired.sh cm_pr_delivery_anchor_wired.sh cm_pr_delivery_account_name_free.sh cm_release_gate_anchor_wired.sh cm_agent_extension_surface_complete.sh cm_full_suite_manifest_complete.sh; do
+    # cm_waiver_rostered_expiry_tracked.sh (§11.4.271) reads the CONSUMER's waiver register and refuses a
+    # waiver whose authoriser is not rostered, whose authoriser is the producer, whose expiry is absent or
+    # elapsed, or which names no tracked item; cm_firebase_review_cadence.sh (§11.4.47) runs the hub's own
+    # review pass in `--mode check` to answer the consumer's freshness question and asserts that pass exists,
+    # is complete and is behaviourally proven. Both SKIP with a closed reason code when the consumer has bound
+    # nothing (this hub has no waiver register and no Firebase project), and a SKIP is reported as SKIP — never
+    # as a PASS.
+    for gate in cm_hub_engine_no_ownorg_nesting.sh cm_llmctl_submodule_nonrecursive.sh cm_helix_deps_manifest_present.sh cm_provisional_done_anchor_wired.sh cm_repro_first_anchor_wired.sh cm_scope_and_image_noworse_anchor_wired.sh cm_state_fields_anchor_wired.sh cm_geo_substitute_anchor_wired.sh cm_github_issues_source_anchor_wired.sh cm_pr_delivery_anchor_wired.sh cm_pr_delivery_account_name_free.sh cm_release_gate_anchor_wired.sh cm_agent_extension_surface_complete.sh cm_full_suite_manifest_complete.sh cm_waiver_rostered_expiry_tracked.sh cm_firebase_review_cadence.sh; do
         groot="$CONST_DIR"
         case "$gate" in
             cm_hub_engine_no_ownorg_nesting.sh)   tok="CM-HUB-ENGINE-NO-OWNORG-NESTING" ;;
@@ -1341,6 +1348,10 @@ validate_hub_structure() {
             cm_release_gate_anchor_wired.sh)      tok="CM-RELEASE-GATE-ANCHOR-WIRED" ;;
             cm_agent_extension_surface_complete.sh) tok="CM-AGENT-EXTENSION-SURFACE-COMPLETE" ;;
             cm_full_suite_manifest_complete.sh)   tok="CM-FULL-SUITE-MANIFEST-COMPLETE" ;;
+            # Both inspect the CONSUMER project: its waiver register, its Firebase
+            # binding and its review cadence are the project's facts, not the hub's.
+            cm_waiver_rostered_expiry_tracked.sh) tok="CM-WAIVER-ROSTERED-EXPIRY-TRACKED"; groot="$PROJECT_ROOT" ;;
+            cm_firebase_review_cadence.sh)        tok="CM-AF-FIREBASE-REVIEW-CADENCE"; groot="$PROJECT_ROOT" ;;
         esac
         if [ ! -f "$CONST_DIR/scripts/gates/$gate" ]; then
             warn "$tok: gate file missing ($gate) — BLIND"; WARNINGS+=("$tok: gate file missing (BLIND)"); continue
@@ -1350,6 +1361,7 @@ validate_hub_structure() {
             0) info "$tok: PASS" ;;
             1) error "$tok: FAIL"; ERRORS+=("$tok: FAIL (see its output above)") ;;
             3) warn "$tok: SKIP (nothing inspected — not a PASS)"; WARNINGS+=("$tok: SKIP (nothing inspected)") ;;
+            4) warn "$tok: SKIP/REFUSE (rc=4 — nothing enforced on this host, NOT a PASS)"; WARNINGS+=("$tok: SKIP/REFUSE (rc=4, not a PASS)") ;;
             5) warn "$tok: PENDING (recorded tracked debt, operator action outstanding — not a PASS)"; WARNINGS+=("$tok: PENDING (operator action owed)") ;;
             *) warn "$tok: BLIND (rc=$rc)"; WARNINGS+=("$tok: BLIND (rc=$rc)") ;;
         esac
