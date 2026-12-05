@@ -46,9 +46,16 @@ Exit codes (from the contract's own table):
   6 I/O or an unusable path. Exit 2/3/6 leave NO output file.
 """
 import os as _ge_os  # git-env-hermetic: clear the caller's repository-locating git variables first (list = CL_GIT_SCRUB_VARS of scripts/lib/constitution_layout.sh; checked by scripts/validation/git_env_class_census.py)
-for _ge_v in "GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_NAMESPACE GIT_SHALLOW_FILE GIT_GRAFT_FILE GIT_REPLACE_REF_BASE GIT_NO_REPLACE_OBJECTS GIT_QUARANTINE_PATH GIT_INTERNAL_SUPER_PREFIX".split(): _ge_os.environ.pop(_ge_v, None)
-import argparse, hashlib, os, shutil, subprocess, sys
-from datetime import datetime, timezone
+
+# SIM905 is suppressed on the line below, not fixed: scripts/validation/git_env_class_census.py accepts HERMETIC only in this exact shape (a list literal or a split body makes it report the file UNSCRUBBED — measured, see scripts/gates/cm_python_lint_ratchet.sh).
+for _ge_v in "GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_NAMESPACE GIT_SHALLOW_FILE GIT_GRAFT_FILE GIT_REPLACE_REF_BASE GIT_NO_REPLACE_OBJECTS GIT_QUARANTINE_PATH GIT_INTERNAL_SUPER_PREFIX".split(): _ge_os.environ.pop(_ge_v, None)  # noqa: SIM905, E701, RUF100
+import argparse  # noqa: E402, RUF100
+import hashlib  # noqa: E402, RUF100
+import os  # noqa: E402, RUF100
+import shutil  # noqa: E402, RUF100
+import subprocess  # noqa: E402, RUF100
+import sys  # noqa: E402, RUF100
+from datetime import UTC, datetime  # noqa: E402, RUF100
 
 try:
     import yaml
@@ -64,7 +71,14 @@ except ImportError:
     sys.exit(5)
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from anchor_lib import extract_anchors, assign_group, derive_metadata, UnclassifiedAnchorError, MalformedHeadingError
+
+from anchor_lib import (
+    MalformedHeadingError,
+    UnclassifiedAnchorError,
+    assign_group,
+    derive_metadata,
+    extract_anchors,
+)  # noqa: E402, RUF100  # E402 names the house linter this repo's ruff set omits; RUF100 keeps ruff from calling it unused
 
 
 def _anchor_sort_key(anchor_id: str) -> tuple:
@@ -250,7 +264,7 @@ def _source_content_hash(source_path: str) -> str:
 def build_yaml_index(records, group_counts, source_path: str, index_out: str) -> dict:
     index = {
         "schema_version": 1,
-        "generated_at": datetime.now(timezone.utc).isoformat(),
+        "generated_at": datetime.now(UTC).isoformat(),
         "generated_from": {"source": "constitution/Constitution.md",
                             "commit": _git_commit_of(source_path),
                             "source_sha256": _source_content_hash(source_path)},

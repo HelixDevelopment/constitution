@@ -14,7 +14,7 @@ import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
-from _paths import CANON  # noqa: E402
+from _paths import CANON  # noqa: E402, RUF100
 
 CITE = re.compile(r"11\.4\.14[01](?!\d)")
 SENSE = re.compile(r"translat|helixtranslate|per-language|localiz", re.IGNORECASE)

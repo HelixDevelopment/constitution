@@ -22,8 +22,10 @@ import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, ".."))
-from anchor_lib import (  # noqa: E402
-    extract_anchors, MalformedHeadingError, assign_group,
+from anchor_lib import (  # noqa: E402, RUF100
+    MalformedHeadingError,
+    assign_group,
+    extract_anchors,
 )
 
 CONSTITUTION_ROOT = os.path.abspath(os.path.join(HERE, "..", "..", ".."))
@@ -178,7 +180,7 @@ if __name__ == "__main__":
         try:
             t()
             print(f"PASS {t.__name__}")
-        except Exception as e:  # noqa: BLE001
+        except Exception as e:  # noqa: BLE001, RUF100
             failed += 1
             print(f"FAIL {t.__name__}: {type(e).__name__}: {e}")
     print(f"{len(tests) - failed}/{len(tests)} passed")

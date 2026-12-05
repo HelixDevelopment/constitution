@@ -13,8 +13,12 @@
 #   docs/scripts/constitution_wiring_audit.md.
 # Exit codes: 0 all cases passed; 1 a case failed.
 # constitution/scripts/anchors/tests/test_wiring_audit_us4.py
-import subprocess, tempfile, os, sys, yaml
-from _paths import SRC, CANON  # noqa: E402
+import os
+import subprocess
+import sys
+import tempfile
+
+from _paths import CANON, SRC  # noqa: E402, RUF100
 
 GEN = os.path.join(os.path.dirname(__file__), "..", "constitution_generate.py")
 AUDIT = os.path.join(os.path.dirname(__file__), "..", "constitution_wiring_audit.py")

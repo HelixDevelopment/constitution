@@ -27,7 +27,8 @@ Table columns (TAB): id, anchor (a fixed string occurring in exactly one code li
 nth, class, gen (vector keys, comma list; `nc`; or inventory ids for internal classes), mutants (comma list or -),
 reason.
 """
-import re, sys
+import re
+import sys
 
 SH = [('test2', r'\[\[ .+? \]\]'), ('test1', r'(?<![\[\w])\[ (?!\[)[^\n]*? \](?!\])'),
       ('case', r'\bcase "?\$[\w#?]+"? in'), ('ifs', r"\bIFS=(?:\$'[^']*'|)(?=\s)"), ('readd', r"-d ''"),

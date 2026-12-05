@@ -7,9 +7,16 @@ ALREADY-GENERATED constitution_index.yaml (Phase 3/4/5), it does not re-parse
 the source constitution itself.
 """
 import os as _ge_os  # git-env-hermetic: clear the caller's repository-locating git variables first (list = CL_GIT_SCRUB_VARS of scripts/lib/constitution_layout.sh; checked by scripts/validation/git_env_class_census.py)
-for _ge_v in "GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_NAMESPACE GIT_SHALLOW_FILE GIT_GRAFT_FILE GIT_REPLACE_REF_BASE GIT_NO_REPLACE_OBJECTS GIT_QUARANTINE_PATH GIT_INTERNAL_SUPER_PREFIX".split(): _ge_os.environ.pop(_ge_v, None)
-import argparse, os, re, subprocess, sys
-import yaml
+
+# SIM905 is suppressed on the line below, not fixed: scripts/validation/git_env_class_census.py accepts HERMETIC only in this exact shape (a list literal or a split body makes it report the file UNSCRUBBED — measured, see scripts/gates/cm_python_lint_ratchet.sh).
+for _ge_v in "GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_NAMESPACE GIT_SHALLOW_FILE GIT_GRAFT_FILE GIT_REPLACE_REF_BASE GIT_NO_REPLACE_OBJECTS GIT_QUARANTINE_PATH GIT_INTERNAL_SUPER_PREFIX".split(): _ge_os.environ.pop(_ge_v, None)  # noqa: SIM905, E701, RUF100
+import argparse  # noqa: E402, RUF100
+import os  # noqa: E402, RUF100
+import re  # noqa: E402, RUF100
+import subprocess  # noqa: E402, RUF100
+import sys  # noqa: E402, RUF100
+
+import yaml  # noqa: E402, RUF100
 
 # The two standing control-needle fixtures (research.md R2.3 / ATM-1036 —
 # real, already-measured findings, not fabricated per W-003/W-004).
@@ -133,7 +140,7 @@ def _build_gate_index(consumer_root: str, gate_names: set) -> dict:
             continue
         # Attribute this file to every specific gate name it actually
         # contains (a file can legitimately reference more than one gate).
-        with open(path, "r", errors="ignore") as f:
+        with open(path, errors="ignore") as f:
             content = f.read()
         for g in gate_names:
             if g in content:
@@ -156,7 +163,7 @@ def _selftest(index: dict, gate_index: dict) -> bool:
     if POSITIVE_CONTROL_ID not in by_id:
         sys.stderr.write(f"FATAL: positive control {POSITIVE_CONTROL_ID} not in index\n")
         return False
-    status, hits = _classify_anchor(by_id[POSITIVE_CONTROL_ID], gate_index)
+    status, _hits = _classify_anchor(by_id[POSITIVE_CONTROL_ID], gate_index)
     if status == "NAMED-BUT-UNIMPLEMENTED":
         sys.stderr.write(
             f"FATAL: positive control {POSITIVE_CONTROL_ID} classified as a gap — "

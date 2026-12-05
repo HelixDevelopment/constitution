@@ -40,7 +40,11 @@ Exit 0 ok, 2 usage / unreadable gate. Deterministic: the same gate text always y
 Honest boundary (§11.4.6): the operator set above is a floor, not every possible mutation; it closes the member classes
 the reviews found, and the hand-written inventory (cm_submodule_pin_not_downgraded_inventory.tsv) still owns the rest.
 """
-import hashlib, os, re, subprocess, sys
+import hashlib
+import os
+import re
+import subprocess
+import sys
 
 # round 13 (R12-2 redesign): the KILLABLE casefold-only classes of Unicode 16.0 (python 3.14) under the gate's NFKC-class
 # caseless pipeline plus the pinned confusables skeleton, measured by the suite's enumeration (the 12 other classes have

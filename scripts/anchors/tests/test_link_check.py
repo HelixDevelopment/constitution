@@ -11,8 +11,12 @@
 # Cross-references: docs/scripts/test_link_check.md; docs/scripts/constitution_link_check.md.
 # Exit codes: 0 all cases passed; 1 a case failed.
 # constitution/scripts/anchors/tests/test_link_check.py
-import subprocess, tempfile, os, sys
-from _paths import SRC, CANON  # noqa: E402
+import os
+import subprocess
+import sys
+import tempfile
+
+from _paths import SRC  # noqa: E402, RUF100
 
 GEN = os.path.join(os.path.dirname(__file__), "..", "constitution_generate.py")
 LINK_CHECK = os.path.join(os.path.dirname(__file__), "..", "constitution_link_check.py")

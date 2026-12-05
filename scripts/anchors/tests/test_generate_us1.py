@@ -12,8 +12,13 @@
 #   (the same check over ALL anchors); docs/scripts/constitution_generate.md.
 # Exit codes: 0 passed; 1 failed.
 # constitution/scripts/anchors/tests/test_generate_us1.py
-import sys, os, subprocess, tempfile
-from _paths import SRC, CANON  # noqa: E402
+import os
+import subprocess
+import sys
+import tempfile
+
+from _paths import SRC  # noqa: E402, RUF100
+
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 from anchor_lib import extract_anchors
 
