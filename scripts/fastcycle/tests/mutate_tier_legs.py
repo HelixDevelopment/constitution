@@ -369,7 +369,7 @@ def main():
     with open(a.tool, encoding="utf-8") as _fc_fh:
         src = _fc_fh.read()
     sites, cerr = census(src)
-    print(f'''# call-site census: {len(sites)} call(s) of {len(CALLEES)} tier functions; {("control needles ok (positive sites found, fabricated callee absent)" if not cerr else cerr)}''',
+    print(f'''# call-site census: {len(sites)} call(s) of {len(CALLEES)} tier functions; {(cerr if cerr else "control needles ok (positive sites found, fabricated callee absent)")}''',
         file=sys.stderr)
     if cerr:
         print(f"NOT ok {cerr}")

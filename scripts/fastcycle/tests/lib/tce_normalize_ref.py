@@ -61,7 +61,7 @@ def main():
     if len(sys.argv) != 2:
         sys.exit(1)
     try:
-        with open(sys.argv[1], "r", encoding="utf-8") as f:
+        with open(sys.argv[1], encoding="utf-8") as f:
             text = f.read()
     except OSError:
         sys.exit(1)

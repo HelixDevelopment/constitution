@@ -121,7 +121,7 @@ def load_cleanup():
             if len(lits) % 2:
                 muts.append(("cleanup-" + m.group(1), rel, None))
             else:
-                muts.append(("cleanup-" + m.group(1), rel, list(zip(lits[0::2], lits[1::2]))))
+                muts.append(("cleanup-" + m.group(1), rel, list(zip(lits[0::2], lits[1::2], strict=True))))
     return muts
 
 

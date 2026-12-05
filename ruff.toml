@@ -97,3 +97,9 @@ select = [
     "W605",
     "YTT",
 ]
+
+[lint.per-file-ignores]
+# _pinned/ fixtures are deliberate PRE-FIX snapshots of a file, kept so a test can prove
+# that a fix CHANGED the code. They must retain the old pattern; linting them would force
+# edits that destroy the very thing the fixture exists to demonstrate.
+"scripts/fastcycle/tests/fixtures/**/_pinned/*.py" = ["ALL"]
