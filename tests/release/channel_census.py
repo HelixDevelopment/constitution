@@ -123,7 +123,7 @@ def read_table(path):
             continue
         f = l.split("\t")
         if len(f) != len(COLS):
-            bad.append("table line %d: %d fields, want %d" % (n, len(f), len(COLS)))
+            bad.append(f"table line {n}: {len(f)} fields, want {len(COLS)}")
             continue
         rows.append(dict(zip(COLS, f), _line=n))
     return rows, bad
@@ -150,15 +150,15 @@ def lint(table, scripts):
     found = {(a, c, k) for a, _, c, k, _ in inv}
     for a, i, c, k, _norm in inv:
         if (a, c, k) not in have:
-            findings.append("no row: %s:%d %s key=%s" % (a, i, c, k))   # round 13, O2: the key, never the text
+            findings.append(f"no row: {a}:{i} {c} key={k}")   # round 13, O2: the key, never the text
     for r in rows:
         if r["command"] == "-":
             continue
         if (r["script"], r["command"], r["key"]) not in found:
-            findings.append("stale row (table line %d): %s %s key=%s" % (r["_line"], r["script"], r["command"], r["key"]))
+            findings.append(f'stale row (table line {r["_line"]}): {r["script"]} {r["command"]} key={r["key"]}')
         for col, vals in VOCAB.items():
             if r[col] not in vals:
-                findings.append("table line %d: %s=%r is not in the vocabulary" % (r["_line"], col, r[col]))
+                findings.append(f'table line {r["_line"]}: {col}={r[col]!r} is not in the vocabulary')
         # round 11: env 'net-allowlist' exactly on the rows whose command is reached through rc_net (or nt/net)
         vias = netvia.get((r["script"], r["command"], r["key"]), set())
         if vias and (r["env"] == "net-allowlist") != (vias <= {"rc_net", "nt", "net"}):
@@ -166,7 +166,7 @@ def lint(table, scripts):
         allowed = ALLOWED_SECRET.get((r["script"], r["command"]))
         for col, sv in (("stdin", "token-config"), ("env", "allowlist+token"), ("stdin", "state-pipe")):
             if r[col] == sv and allowed != (col, sv):
-                findings.append("table line %d: secret channel %s=%s on a row that may not carry the token" % (r["_line"], col, sv))
+                findings.append(f'table line {r["_line"]}: secret channel {col}={sv} on a row that may not carry the token')
     for s in scripts:
         lines = open(s).read().split("\n")
         # round 7: the first command after loading the helper is rc_env_clean (the positive environment)
@@ -176,7 +176,7 @@ def lint(table, scripts):
         if lock is not None:
             for a, i, c, k, norm in invocations(s):
                 if i < lock:
-                    findings.append("external command before rc_env_clean: %s:%d %s (it gets the caller's whole environment)" % (a, i, c))
+                    findings.append(f"external command before rc_env_clean: {a}:{i} {c} (it gets the caller's whole environment)")
     secret_refs = {(r["script"], r["key"]) for r in rows if r["command"] == "-"}
     secret_rows = {(r["script"], r["key"]) for r in rows
                    if (r["script"], r["command"]) in ALLOWED_SECRET and
@@ -185,11 +185,10 @@ def lint(table, scripts):
         for a, i, k, _norm in secret_lines(s):
             if (a, k) not in secret_refs and (a, k) not in secret_rows:
                 # round 13, O2 of the round-12 review: the key, never the text of a line that names a secret
-                findings.append("secret reference with no secret-ref or allowed row: %s:%d key=%s" % (a, i, k))
+                findings.append(f"secret reference with no secret-ref or allowed row: {a}:{i} key={k}")
     for f in findings:
         print("FINDING " + f)
-    print("CENSUS invocations=%d rows=%d secret_lines=%d findings=%d" %
-          (len(inv), sum(1 for r in rows if r["command"] != "-"), sum(len(secret_lines(s)) for s in scripts), len(findings)))
+    print(f'CENSUS invocations={len(inv)} rows={sum(1 for r in rows if r["command"] != "-")} secret_lines={sum(len(secret_lines(s)) for s in scripts)} findings={len(findings)}')
     return 1 if findings else 0
 
 
@@ -433,7 +432,7 @@ def cond_check(toks):
             pos[0] += 1
             return None
         if q is not None and isword(q):
-            return "the operator %s (an arithmetic or file comparison)" % (q[1].sval if q[1].lit else q[1].raw[:20])
+            return f"the operator {q[1].sval if q[1].lit else q[1].raw[:20]} (an arithmetic or file comparison)"
         return None
 
     def term():
@@ -532,7 +531,7 @@ class Parser(object):
         return self.line0 + bisect.bisect_left(self.nls, i)
 
     def err(self, msg):
-        raise ParseError("%s:%d: %s" % (self.script, self.line(self.i), msg))
+        raise ParseError(f"{self.script}:{self.line(self.i)}: {msg}")
 
     def problem(self, i, msg):
         self.problems.append((self.line(i), self.func, msg))
@@ -1160,7 +1159,7 @@ class Parser(object):
             tail.append(c)
             self.i += 1
         if self.i == start:
-            self.err("unexpected %r" % (t[start] if start < n else "end of file"))
+            self.err(f'unexpected {t[start] if start < n else "end of file"!r}')
         w.raw = t[start:self.i]
         w.dyn = dyn
         w.lit = lit and not dyn
@@ -1681,7 +1680,7 @@ class Gate(object):
         if lib is None:
             return
         if lib.name != ok[0][2]:
-            self.findings.append("source of a file other than the declared library: %s:%d" % (u.name, c.line))
+            self.findings.append(f"source of a file other than the declared library: {u.name}:{c.line}")
             return
         lib.lib = True
         u.srcs.append((c.stmt, lib))
@@ -1728,7 +1727,7 @@ class Gate(object):
     def run(self):
         for u in self.units.values():
             for line, func, msg in u.p.problems:
-                self.find("%s: %s:%d in %s" % (msg, u.name, line, func or "-"), u, line)
+                self.find(f'{msg}: {u.name}:{line} in {func or "-"}', u, line)
             for rec in u.p.funcdefs:
                 self.check_def(u, rec)
             for c in list(u.p.cmds):
@@ -1744,14 +1743,11 @@ class Gate(object):
     def check_def(self, u, rec):
         name, line, _k0, _k1, top, _stmt = rec
         if not top:
-            self.find("a function defined outside the top level (in a function, a compound command, a subshell "
-                      "or a substitution: bash defines it only when that code runs): %s:%d %s" % (u.name, line, name),
-                      u, line)
+            self.find(f"a function defined outside the top level (in a function, a compound command, a subshell or a substitution: bash defines it only when that code runs): {u.name}:{line} {name}", u, line)
         if name in BASH_BUILTINS or name in RESERVED or name in NETCMDS or name in EXECWRAP or name in LOCAL_OK:
-            self.find("a function named like a builtin or a program (it changes what the name runs): %s:%d %s" % (
-                u.name, line, name), u, line)
+            self.find(f"a function named like a builtin or a program (it changes what the name runs): {u.name}:{line} {name}", u, line)
         if name == "rc_net" and u.name != "redact_cut.sh":
-            self.find("a definition of rc_net outside redact_cut.sh: %s:%d" % (u.name, line), u, line)
+            self.find(f"a definition of rc_net outside redact_cut.sh: {u.name}:{line}", u, line)
 
     def key(self, s_src, stmt):
         return (stmt, 0) if s_src is None else (s_src, stmt)
@@ -1773,8 +1769,7 @@ class Gate(object):
             for rec in u.p.funcdefs:
                 k = self.key(s_src, rec[5])
                 if rec[0] in defs:
-                    self.find("a function defined twice in one process (the later one replaces it at run time): "
-                              "%s:%d %s" % (u.name, rec[1], rec[0]), u, rec[1])
+                    self.find(f"a function defined twice in one process (the later one replaces it at run time): {u.name}:{rec[1]} {rec[0]}", u, rec[1])
                     continue
                 defs[rec[0]] = k
         fnames = set(defs)
@@ -1795,9 +1790,7 @@ class Gate(object):
                 seen.add(g)
                 todo.extend(body.get(g, ()))
                 if g in defs and defs[g] >= k:
-                    self.find("a function called before its definition (bash would run a program or a builtin of "
-                              "that name): %s:%d %s%s" % (u.name, c.line, g, "" if g == f else f" (through {f})"),
-                              u, c.line)
+                    self.find(f'a function called before its definition (bash would run a program or a builtin of that name): {u.name}:{c.line} {g}{"" if g == f else f" (through {f})"}', u, c.line)
         # every process: the names declared with declare -A (their subscripts are not arithmetic)
         assoc = set()
         for u, _s in P:
@@ -1841,18 +1834,14 @@ class Gate(object):
             for wu, line, func, name, how, val in hit:
                 why = self.numeric(val)
                 if why and (wu.name, func, name) not in A6_DATA:
-                    self.find("a value that is not a number written to %s, which is read in arithmetic in %s (its "
-                              "text is evaluated: an assignment in it runs): %s:%d (%s)" % (
-                                  name, g or "the top level", wu.name, line, why), wu, line)
+                    self.find(f'a value that is not a number written to {name}, which is read in arithmetic in {g or "the top level"} (its text is evaluated: an assignment in it runs): {wu.name}:{line} ({why})', wu, line)
         # a name used as a file descriptor (>&"$name"): every value written to it is a number
         fdn = set()
         for u, _s in P:
             fdn |= {nm for _l, _f, nm in u.p.sh.fdnames}
         for wu, line, func, name, how, val in inP:
             if name in fdn and (val is None or val.sval is None or not re.match(r'[0-9]+\Z', val.sval)):
-                self.find("a value that is not a file descriptor number written to %s, which is a redirection "
-                          "target (a file name there opens it; /dev/tcp opens a connection): %s:%d" % (
-                              name, wu.name, line), wu, line)
+                self.find(f"a value that is not a file descriptor number written to {name}, which is a redirection target (a file name there opens it; /dev/tcp opens a connection): {wu.name}:{line}", wu, line)
 
     def numeric(self, val):
         if val is None:
@@ -1870,8 +1859,7 @@ class Gate(object):
             return
         why, names = arith_check(text)
         if why:
-            self.find("a subscript of the indexed array %s outside the arithmetic grammar (it is evaluated): %s:%d "
-                      "(%s)" % (arr, u.name, line, why), u, line)
+            self.find(f"a subscript of the indexed array {arr} outside the arithmetic grammar (it is evaluated): {u.name}:{line} ({why})", u, line)
         for nm in names:
             u.p.sh.sub_names.add((func, arr, nm))
 
@@ -1891,11 +1879,9 @@ class Gate(object):
                 ok = (name == "IFS" and how in ("assign", "prefix", "local") and val is not None and
                       val.sval is not None and val.sval in IFS_VALUES)
                 if not ok:
-                    self.find("a write to %s (%s; it changes how a command is found, run or loaded): %s:%d" % (
-                        name, how, u.name, line), u, line)
+                    self.find(f"a write to {name} ({how}; it changes how a command is found, run or loaded): {u.name}:{line}", u, line)
             if self.pin is not None and not self.regen and name not in self.pin["N"]:
-                self.find("a write to a name that is not on the name list of the pin (%s, %s): %s:%d" % (
-                    name, how, u.name, line), u, line)
+                self.find(f"a write to a name that is not on the name list of the pin ({name}, {how}): {u.name}:{line}", u, line)
         self.names = names
 
     # -- classification --
@@ -1903,7 +1889,7 @@ class Gate(object):
         for w in c.assigns:
             m = re.match(r'([A-Za-z_][A-Za-z0-9_]*)(?:\[([^\]]*)\])?\+?=', w.raw)
             if m is None:
-                self.find("an assignment the gate cannot read: %s:%d" % (u.name, w.line), u, w.line)
+                self.find(f"an assignment the gate cannot read: {u.name}:{w.line}", u, w.line)
                 continue
             val = self.value_of(w, m.end())
             self.write(u, c, w.line, m.group(1), "prefix" if c.words else "assign", val)
@@ -1929,8 +1915,7 @@ class Gate(object):
         return v
 
     def cannot(self, u, c, w, why):
-        self.find("command word the gate cannot classify (%s): %s:%d %s in %s" % (
-            why, u.name, w.line, w.raw[:40], c.func or "-"), u, w.line)
+        self.find(f'command word the gate cannot classify ({why}): {u.name}:{w.line} {w.raw[:40]} in {c.func or "-"}', u, w.line)
 
     def plain(self, u, c, w):
         """the word is a plain literal name; otherwise a finding"""
@@ -1957,8 +1942,7 @@ class Gate(object):
         if s == "rc_net":
             self.external(u, c, k + 1, "rc_net")
         elif kind is None:
-            self.find("a name that is a function in one process and a command in another: %s:%d %s" % (
-                u.name, w.line, s), u, w.line)
+            self.find(f"a name that is a function in one process and a command in another: {u.name}:{w.line} {s}", u, w.line)
         elif kind:
             if s in TRUST_CAND:
                 if GATE_WRAPPERS.get(s):
@@ -1978,7 +1962,7 @@ class Gate(object):
         sv = [w.sval for w in args]
 
         def bad(why):
-            self.find("builtin %s %s: %s:%d" % (s, why, u.name, line), u, line)
+            self.find(f"builtin {s} {why}: {u.name}:{line}", u, line)
 
         if k == 0 and (u.name, c.func, tuple(w.raw for w in ws)) in DYN_SITES:
             return   # an exact dynamic site: the name or command it uses is validated at run time (a residual)
@@ -2123,23 +2107,22 @@ class Gate(object):
                 self.n_net += 1
                 cls = "network-through-" + via
             else:
-                self.find("network command outside rc_net: %s:%d %s (via %s)" % (u.name, line, prog, via or "-"), u, line)
+                self.find(f'network command outside rc_net: {u.name}:{line} {prog} (via {via or "-"})', u, line)
         elif prog in EXECWRAP:
             if (u.name, via, tuple(x.raw for x in [w] + list(args))) in ALLOW_EXEC:
                 cls = "interpreter-allow-listed"
             else:
-                self.find("interpreter or exec wrapper not on the allow-list: %s:%d %s (via %s)" % (
-                    u.name, line, prog, via or "-"), u, line)
+                self.find(f'interpreter or exec wrapper not on the allow-list: {u.name}:{line} {prog} (via {via or "-"})', u, line)
         elif prog in LOCAL_SIMPLE:
             cls = "local"
         elif prog in LOCAL_PROG:
             why = self.prog_check(u, line, prog, args)
             if why:
-                self.find("%s that can run a command or is not on the pin: %s:%d (%s)" % (prog, u.name, line, why), u, line)
+                self.find(f"{prog} that can run a command or is not on the pin: {u.name}:{line} ({why})", u, line)
             else:
                 cls = "local-checked-" + prog
         else:
-            self.find("unclassified command (default deny): %s:%d %s" % (u.name, line, prog), u, line)
+            self.find(f"unclassified command (default deny): {u.name}:{line} {prog}", u, line)
         self.sites.append((u.name, line, prog, via, cls or "FINDING", norm))
 
     def program_ok(self, u, line, kind, text):
@@ -2252,9 +2235,9 @@ def read_pin(path):
             elif f[0] == "N" and len(f) == 3:
                 pin["N"].add(f[1])
             else:
-                pin["bad"].append("pin table line %d: a row the gate does not know" % n)
+                pin["bad"].append(f"pin table line {n}: a row the gate does not know")
         except ValueError:
-            pin["bad"].append("pin table line %d: a number field that is not a number" % n)
+            pin["bad"].append(f"pin table line {n}: a number field that is not a number")
     if not pin["F"] or not pin["N"]:
         pin["bad"].append("the pin table has no F or no N rows")
     return pin
@@ -2274,7 +2257,7 @@ def build_pin(g):
     for kind, h, name, line in sorted(g.progs):
         if (kind, h) not in seen:
             seen.add((kind, h))
-            rows.append(("P", kind, h, "%s:%d" % (name, line)))
+            rows.append(("P", kind, h, f"{name}:{line}"))
     first = {}   # the first write of each name, by (script, line): the table does not depend on the argument order
     for u, line, _f, name, _how, _v in g.writes:
         if name not in first or (u.name, line) < first[name]:
@@ -2298,21 +2281,17 @@ def check_pin(pin, g):
         h, nl = pin["F"][name]
         if sha(u.text) == h and len(u.lines) == nl:
             continue
-        out.append("PIN %s differs from the pin (sha256 %s, pinned %s; %d lines, pinned %d)" % (
-            name, sha(u.text)[:16], h[:16], len(u.lines), nl))
+        out.append(f"PIN {name} differs from the pin (sha256 {sha(u.text)[:16]}, pinned {h[:16]}; {len(u.lines)} lines, pinned {nl})")
         for i in range(1, max(len(u.lines), nl) + 1):
             new = line_keys(u.lines[i - 1]) if i <= len(u.lines) else None
             old = pin["L"].get((name, i))
             if new != old:
-                out.append("PIN %s:%d line key %s, pinned %s" % (name, i, new[0] if new else "(none)",
-                                                                 old[0] if old else "(none)"))
+                out.append(f'PIN {name}:{i} line key {new[0] if new else "(none)"}, pinned {old[0] if old else "(none)"}')
     got = {(n, l, p, v or "", c, sha(norm)[:8]) for n, l, p, v, c, norm in g.sites}
     for s in sorted(got - pin["S"]):
-        out.append("PIN a site that is not on the pin: %s:%d %s via %s class %s key %s" % (
-            s[0], s[1], s[2], s[3] or "-", s[4], s[5]))
+        out.append(f'PIN a site that is not on the pin: {s[0]}:{s[1]} {s[2]} via {s[3] or "-"} class {s[4]} key {s[5]}')
     for s in sorted(pin["S"] - got):
-        out.append("PIN a site of the pin that the analyser does not find: %s:%d %s via %s class %s key %s" % (
-            s[0], s[1], s[2], s[3] or "-", s[4], s[5]))
+        out.append(f'PIN a site of the pin that the analyser does not find: {s[0]}:{s[1]} {s[2]} via {s[3] or "-"} class {s[4]} key {s[5]}')
     return out
 
 
@@ -2339,8 +2318,7 @@ def netgate(pin_path, scripts, show_sites=False, analyser_only=False):
     for f in g.findings:
         print("FINDING " + f)
     n = len(g.findings) + len(pin_findings)
-    print("NETGATE layer=%s invocations=%d network_through_rc_net=%d findings=%d" % (
-        "analyser" if analyser_only else "pin+analyser", len(g.sites), g.n_net, n))
+    print(f'NETGATE layer={"analyser" if analyser_only else "pin+analyser"} invocations={len(g.sites)} network_through_rc_net={g.n_net} findings={n}')
     if n:
         return 1
     if not g.sites:
@@ -2367,9 +2345,7 @@ def pin_regen(pin_path, scripts):
     with open(pin_path, "w", encoding="utf-8") as fh:
         fh.write(PIN_HEADER)
         fh.writelines("\t".join(r) + "\n" for r in rows)
-    print("PIN-REGEN rows=%d files=%d sites=%d programs=%d names=%d" % (
-        len(rows), sum(1 for r in rows if r[0] == "F"), sum(1 for r in rows if r[0] == "S"),
-        sum(1 for r in rows if r[0] == "P"), sum(1 for r in rows if r[0] == "N")))
+    print(f'PIN-REGEN rows={len(rows)} files={sum(1 for r in rows if r[0] == "F")} sites={sum(1 for r in rows if r[0] == "S")} programs={sum(1 for r in rows if r[0] == "P")} names={sum(1 for r in rows if r[0] == "N")}')
     return 0
 
 
@@ -2393,7 +2369,7 @@ def pin_diff(pin_path, scripts):
         print("+" + "\t".join(r))
     for f in g.findings:
         print("FINDING " + f)
-    print("PIN-DIFF removed=%d added=%d analyser_findings=%d" % (len(old - new), len(new - old), len(g.findings)))
+    print(f"PIN-DIFF removed={len(old - new)} added={len(new - old)} analyser_findings={len(g.findings)}")
     return 1 if (old != new or g.findings) else 0
 
 

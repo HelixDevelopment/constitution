@@ -1621,8 +1621,8 @@ def _scratch_git_env(conv_pairs, extra=None):
     pairs = list(conv_pairs) + list(_SCRATCH_PINNED_CONFIG)
     env["GIT_CONFIG_COUNT"] = str(len(pairs))
     for n, (k, v) in enumerate(pairs):
-        env["GIT_CONFIG_KEY_%d" % n] = k
-        env["GIT_CONFIG_VALUE_%d" % n] = v
+        env[f"GIT_CONFIG_KEY_{n}"] = k
+        env[f"GIT_CONFIG_VALUE_{n}"] = v
     if extra:
         env.update(extra)
     return env
@@ -1715,7 +1715,7 @@ def _describe_tree_diff(live, restored):
 def _summarize(problems):
     shown = problems[:_ORACLE_MAX_LISTED]
     more = len(problems) - len(shown)
-    return "; ".join(_json_safe(shown)) + (" ... (+%d more)" % more if more > 0 else "")
+    return "; ".join(_json_safe(shown)) + (f" ... (+{more} more)" if more > 0 else "")
 
 
 def _scratch_space_ok(path, head, tmpdir, env=None):
@@ -1856,11 +1856,8 @@ def restore_oracle_worktree(path, head, backup_full, env=None):
             live = _snapshot_files(path)
         problems = _describe_tree_diff(live, restored)
         if problems:
-            return False, ("%d path(s) differ between the LIVE worktree and the backup restored onto a "
-                           "fresh checkout of HEAD -- %s" % (len(problems), _summarize(problems)))
-        return True, ("backup applied onto a fresh isolated checkout of HEAD %s reproduces all %d live "
-                      "file(s) byte-for-byte (tracked, untracked and ignored alike), and the index holds "
-                      "no staged-only content" % (head, len(live)))
+            return False, (f"{len(problems)} path(s) differ between the LIVE worktree and the backup restored onto a fresh checkout of HEAD -- {_summarize(problems)}")
+        return True, (f"backup applied onto a fresh isolated checkout of HEAD {head} reproduces all {len(live)} live file(s) byte-for-byte (tracked, untracked and ignored alike), and the index holds no staged-only content")
     except (OSError, RuntimeError, ValueError) as exc:
         return False, f"could not prove restorability ({type(exc).__name__}: {exc})"
 
@@ -2262,8 +2259,7 @@ def cmd_inventory(a):
     # verdict already landed durably in that file -- this line is then a
     # genuine, best-effort summary, unchanged from before, via `diag`.
     if a.out:
-        diag("custody_sweep inventory: %d stash + %d worktree entries -> %s"
-             % (len(stash_entries), len(wt_entries), a.out))
+        diag(f"custody_sweep inventory: {len(stash_entries)} stash + {len(wt_entries)} worktree entries -> {a.out}")
         return 0
     try:
         emit_result(text.rstrip("\n"))
@@ -2343,15 +2339,13 @@ def _validate_propose_entries_shape(entries):
     `limit_class.py`'s own `_validate_placement_fixture_shape` convention)."""
     for i, entry in enumerate(entries):
         if not isinstance(entry, dict):
-            return "entries[%d] is not a JSON object (got %s: %r)" % (i, type(entry).__name__, entry)
+            return f"entries[{i}] is not a JSON object (got {type(entry).__name__}: {entry!r})"
         entry_kind = entry.get("entry_kind")
         if entry_kind is not None and not isinstance(entry_kind, str):
-            return "entries[%d].entry_kind must be a JSON string when present (got %s: %r)" % (
-                i, type(entry_kind).__name__, entry_kind)
+            return f"entries[{i}].entry_kind must be a JSON string when present (got {type(entry_kind).__name__}: {entry_kind!r})"
         backup = entry.get("existing_backup")
         if backup is not None and not isinstance(backup, dict):
-            return "entries[%d].existing_backup must be a JSON object when present (got %s: %r)" % (
-                i, type(backup).__name__, backup)
+            return f"entries[{i}].existing_backup must be a JSON object when present (got {type(backup).__name__}: {backup!r})"
         if isinstance(backup, dict):
             for field_name in ("backup_hash", "backup_artifact_path"):
                 field_val = backup.get(field_name)
@@ -2472,8 +2466,7 @@ def cmd_propose(a):
     # exit, never a swallowed rc=0 (live-reproduced on a 60-stash repo
     # whose proposal JSON is 13,728 bytes: `propose ... > /dev/full`).
     if a.out:
-        diag("custody_sweep propose: %d proposal(s) (%d allowed, %d refused) -> %s"
-             % (len(proposals), body["counts"]["allowed"], body["counts"]["refused"], a.out))
+        diag(f'custody_sweep propose: {len(proposals)} proposal(s) ({body["counts"]["allowed"]} allowed, {body["counts"]["refused"]} refused) -> {a.out}')
         return 0
     try:
         emit_result(text.rstrip("\n"))
@@ -2857,8 +2850,7 @@ def cmd_selftest(a):
         diag("custody_sweep selftest: discrimination needle FAILED -- fixture set has no "
               "both-sides coverage", file=sys.stderr)
         return 3
-    diag("custody_sweep selftest: ALL %d fixture(s) resolved correctly; REFUSED/ALLOWED genuinely "
-          "diverge (%d vs %d)" % (len(SELFTEST_FIXTURES), len(refused), len(allowed)))
+    diag(f"custody_sweep selftest: ALL {len(SELFTEST_FIXTURES)} fixture(s) resolved correctly; REFUSED/ALLOWED genuinely diverge ({len(refused)} vs {len(allowed)})")
     return 0
 
 
@@ -2871,20 +2863,19 @@ def run_determinism_check(argv, timeout_s=120):
     runs = []
     with tempfile.TemporaryDirectory() as tmp:
         for i in (1, 2):
-            out_i = os.path.join(tmp, "run%d.json" % i)
+            out_i = os.path.join(tmp, f"run{i}.json")
             cmd = [sys.executable, os.path.abspath(__file__)] + inner + ["--out", out_i]
             try:
                 proc = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout_s)
             except subprocess.TimeoutExpired:
-                diag("custody_sweep: determinism-check run %d timed out" % i, file=sys.stderr)
+                diag(f"custody_sweep: determinism-check run {i} timed out", file=sys.stderr)
                 return 4
             if proc.returncode not in (0, 1) or not os.path.exists(out_i):
                 # T140 Round 10 review finding I1(c) (fixed here): see
                 # `handoff.py`'s own identically-purposed sibling fix for
                 # the full rationale.
                 diag(proc.stderr, end="", file=sys.stderr)
-                diag("custody_sweep: determinism-check run %d rc=%d, no honest verdict"
-                      % (i, proc.returncode), file=sys.stderr)
+                diag(f"custody_sweep: determinism-check run {i} rc={proc.returncode}, no honest verdict", file=sys.stderr)
                 return 4
             with open(out_i, encoding="utf-8") as fh:
                 runs.append(json.load(fh).get("body_hash"))

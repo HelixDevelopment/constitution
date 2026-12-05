@@ -251,7 +251,7 @@ def read_dup_resolution(path):
             continue
         f = line.split("\t")
         if len(f) != 4:
-            raise Blind("--dup-resolution %s line %d: want four TAB-separated fields" % (path, n))
+            raise Blind(f"--dup-resolution {path} line {n}: want four TAB-separated fields")
         rows.append((n, f[0], f[1], f[2], f[3]))
     return rows
 
@@ -584,7 +584,7 @@ class Rewriter:
         if foreign.any_in(a, b):
             raise Refusal(f"{where}: range {r.group(0)} mixes foreign and moved ids")
         if len(moved) != b - a + 1:
-            raise Refusal("%s: range %s is partly moved (%d of %d ids)" % (where, r.group(0), len(moved), b - a + 1))
+            raise Refusal(f"{where}: range {r.group(0)} is partly moved ({len(moved)} of {b - a + 1} ids)")
         for n in moved:
             k = self.by_num[n]
             if k in self.ambiguous:
@@ -640,7 +640,7 @@ def read_map(path):
     for n, line in enumerate(lines[1:], 2):
         f = line.split("\t")
         if len(f) != 2 or not re.fullmatch(r"[A-Z]+-[0-9]+", f[0]) or not re.fullmatch(r"[A-Z]+-[0-9]+", f[1]):
-            raise Blind("map line %d does not parse: %r" % (n, line))
+            raise Blind(f"map line {n} does not parse: {line!r}")
         if f[0] in m:
             raise Blind(f"map names {f[0]} twice")
         m[f[0]] = f[1]
@@ -867,7 +867,7 @@ def make_plan(a):
         refuse("doc_segments: the vehicle changed a segment that is not an item segment")
     for hid, h in hist["base"].items():
         if hist["vehicle"].get(hid) != h:
-            refuse("item_history row %d (%s): the vehicle rewrote or deleted a base history row" % (hid, h["atm_id"]))
+            refuse(f'item_history row {hid} ({h["atm_id"]}): the vehicle rewrote or deleted a base history row')
 
     sup_specs = parse_supersede(a.supersede)
     sup = {}
@@ -928,7 +928,7 @@ def make_plan(a):
     def one_row(db, i):
         r = db.get(i, [])
         if len(r) != 1:
-            refuse("%s: %d rows (one expected)" % (i, len(r)))
+            refuse(f"{i}: {len(r)} rows (one expected)")
             return None
         return r[0]
 
@@ -1167,8 +1167,7 @@ def make_plan(a):
                 refuse(f"{opt} {i}: the target holds no such item")
         # round 9 (F3) and round 10 (R9-6): landing-time duplicate checks against target items the vehicle
         # never saw; the rules are dup_rule_errors, which verify applies to the plan's rows again
-        rows_in = [("--dup-resolution line %d: " % n, vid, tid, verdict, reason)
-                   for n, vid, tid, verdict, reason in (read_dup_resolution(a.dup_resolution) if a.dup_resolution else [])]
+        rows_in = [(f"--dup-resolution line {n}: ", vid, tid, verdict, reason) for n, vid, tid, verdict, reason in (read_dup_resolution(a.dup_resolution) if a.dup_resolution else [])]
         dl_count = lambda vid: len(DUP_LINE.findall(norm(V[vid][0]["description"]))) if len(V.get(vid, [])) == 1 else 0
         t_text = lambda tid: "\n".join(norm(T[tid][0][c]) for c in TEXT_REWRITE) if len(T.get(tid, [])) == 1 else ""
         errs = dup_rule_errors(rows_in, set(T), set(minted_new.values()), sup, dl_count, t_text)
@@ -1293,10 +1292,7 @@ def cmd_plan(a):
     for x in plan["refusals"]:
         print("REFUSED " + x)
     mm = plan["map"]
-    print("RESULT: %s mode=%s own=%d base_changes=%d steps=%d conflicts=%d refusals=%d first=%s last=%s" % (
-        "PLAN" if not plan["conflicts"] and not plan["refusals"] else "NOT-LANDABLE", plan["mode"], len(mm),
-        len(plan["base_changes"]), len(plan["steps"]), len(plan["conflicts"]), len(plan["refusals"]),
-        mm[0][1] if mm else "-", mm[-1][1] if mm else "-"))
+    print(f'RESULT: {"PLAN" if not plan["conflicts"] and not plan["refusals"] else "NOT-LANDABLE"} mode={plan["mode"]} own={len(mm)} base_changes={len(plan["base_changes"])} steps={len(plan["steps"])} conflicts={len(plan["conflicts"])} refusals={len(plan["refusals"])} first={mm[0][1] if mm else "-"} last={mm[-1][1] if mm else "-"}')
     return 0 if not plan["conflicts"] and not plan["refusals"] else 1
 
 
@@ -1317,14 +1313,14 @@ def load_plan(path):
 def cmd_replay(a):
     plan = load_plan(a.plan)
     if plan["conflicts"] or plan["refusals"]:
-        raise Refusal("the plan has %d conflict(s) and %d refusal(s); it cannot be replayed" % (len(plan["conflicts"]), len(plan["refusals"])))
+        raise Refusal(f'the plan has {len(plan["conflicts"])} conflict(s) and {len(plan["refusals"])} refusal(s); it cannot be replayed')
     if plan["mode"] != "REPLAY":
         raise Refusal("the plan is {}: copy the vehicle database, there is nothing to replay".format(plan["mode"]))
     steps = plan["steps"]
     if not a.apply:
         for p in steps:
             print(json.dumps(p["argv"], ensure_ascii=False))
-        print("RESULT: DRY-RUN steps=%d" % len(steps))
+        print(f"RESULT: DRY-RUN steps={len(steps)}")
         return 0
     if not a.engine or not a.db:
         print("remint_ids: --apply needs --engine and --db", file=sys.stderr)
@@ -1340,12 +1336,12 @@ def cmd_replay(a):
     for k, p in enumerate(steps, 1):
         argv = [a.engine] + [x.replace("{DB}", a.db) for x in p["argv"]]
         r = subprocess.run(argv, capture_output=True, text=True)
-        print("step %d %s %s rc=%d" % (k, p["kind"], p["item"], r.returncode))
+        print(f'step {k} {p["kind"]} {p["item"]} rc={r.returncode}')
         if r.returncode != 0:
             sys.stderr.write(r.stdout[-600:] + r.stderr[-600:])
-            print("RESULT: STOPPED at step %d of %d (the target copy is partly replayed: discard it)" % (k, len(steps)))
+            print(f"RESULT: STOPPED at step {k} of {len(steps)} (the target copy is partly replayed: discard it)")
             return 1
-    print("RESULT: APPLIED steps=%d items=%d" % (len(steps), len(plan["map"])))
+    print(f'RESULT: APPLIED steps={len(steps)} items={len(plan["map"])}')
     return 0
 
 
@@ -1468,7 +1464,7 @@ def v_compare(want_text, got_text, m, fset, prefix):
         for k, (x, y) in enumerate(zip(sk_w, sk_g)):
             if x != y:
                 return f"text differs outside the ids near {x[:40]!r}"
-        return "text differs outside the ids (piece count %d vs %d)" % (len(sk_w), len(sk_g))
+        return f"text differs outside the ids (piece count {len(sk_w)} vs {len(sk_g)})"
     if len(tk_w) != len(tk_g):
         return "id count differs"
     for x, y in zip(tk_w, tk_g):
@@ -1520,8 +1516,7 @@ def cmd_verify(a):
         raise Blind(f"verify's landing units do not partition the item columns: {sorted(set(V_UNITS) ^ set(ITEM_COLUMNS))}")
     plan = load_plan(a.plan)
     if plan["conflicts"] or plan["refusals"]:
-        raise Refusal("the plan has %d conflict(s) and %d refusal(s): it was never landable, so there is no landing to verify"
-                      % (len(plan["conflicts"]), len(plan["refusals"])))
+        raise Refusal(f'the plan has {len(plan["conflicts"])} conflict(s) and {len(plan["refusals"])} refusal(s): it was never landable, so there is no landing to verify')
     for k, p in (("vehicle", a.vehicle_db), ("base", a.base_db), ("target", a.target_db)):
         if not os.path.isfile(p) or sha256_file(p) != plan["sha256"][k]:
             raise Refusal(f"the {k} database is not the one the plan was made from")
@@ -1547,7 +1542,7 @@ def cmd_verify(a):
         if not idrx.fullmatch(i):
             bad.append(f"{i}: a new vehicle id that is not {prefix}-<ASCII digits>; the planner refuses it")
     if sorted(m) != own:
-        bad.append("the plan's map keys are not the own set the vehicle and base give (%d vs %d)" % (len(m), len(own)))
+        bad.append(f"the plan's map keys are not the own set the vehicle and base give ({len(m)} vs {len(own)})")
     if plan["mode"] == "FAST-FORWARD":
         if set(R) != set(V):
             bad.append("FAST-FORWARD: the landed ids are not the vehicle ids")
@@ -1807,7 +1802,7 @@ def cmd_verify(a):
 
     for hid, h in HT.items():
         if HR.get(hid) != h:
-            bad.append("item_history row %d of the target changed or vanished" % hid)
+            bad.append(f"item_history row {hid} of the target changed or vanished")
     for t in OTHER_TABLES:
         if table_rows(cr, t) != table_rows(ct, t):
             bad.append(f"table {t} differs from the target")
@@ -1892,7 +1887,7 @@ def check_history(old, new, HV, HB, HT, HR, bad, known, own_item):
     life_v = sum(1 for h in v_new if h["event_type"] in CLOSURE_EVENTS | {"Reopened"})
     life_r = sum(1 for h in r_new if h["event_type"] in CLOSURE_EVENTS | {"Reopened"})
     if life_v != life_r:
-        known.append("%s: lifecycle history rows vehicle %d, landed %d (history is not carried; M-14)" % (new, life_v, life_r))
+        known.append(f"{new}: lifecycle history rows vehicle {life_v}, landed {life_r} (history is not carried; M-14)")
 
 
 def report(bad, known, n, mode):
@@ -1900,7 +1895,7 @@ def report(bad, known, n, mode):
         print("KNOWN " + k)
     for b in bad:
         print("MISMATCH " + b)
-    print("RESULT: %s mode=%s items=%d mismatches=%d known=%d" % ("PASS" if not bad else "FAIL", mode, n, len(bad), len(known)))
+    print(f'RESULT: {"PASS" if not bad else "FAIL"} mode={mode} items={n} mismatches={len(bad)} known={len(known)}')
     return 1 if bad else 0
 
 
@@ -1949,7 +1944,7 @@ def cmd_rewrite(a):
         if a.write and new != text:
             with open(f, "w", encoding="utf-8") as h:
                 h.write(new)
-    print("RESULT: %s files=%d replaced=%d" % ("WRITTEN" if a.write else "DRY-RUN", len(results), total))
+    print(f'RESULT: {"WRITTEN" if a.write else "DRY-RUN"} files={len(results)} replaced={total}')
     return 0
 
 
@@ -1999,7 +1994,7 @@ def cmd_refs(a):
         cls = "EVIDENCE" if f.startswith("docs/qa/") else "LIVE"
         counts[cls] += 1
         print("{}\t{}\t{}".format(cls, f, ",".join(hits)))
-    print("RESULT: REFS live=%d evidence=%d database=%d" % (counts["LIVE"], counts["EVIDENCE"], counts["DATABASE"]))
+    print(f'RESULT: REFS live={counts["LIVE"]} evidence={counts["EVIDENCE"]} database={counts["DATABASE"]}')
     return 0
 
 

@@ -68,22 +68,22 @@ class _P:
         if re.search(r"\r(?!\n)", text):  # RULE:Y-lone-cr (PyYAML reads a lone CR as a line break; this parser would not)
             raise YamlError("a carriage return that is not followed by a line feed is not allowed")
         if len(text.encode("utf-8", "surrogatepass")) > max_bytes:
-            raise YamlError("document too large (> %d bytes)" % max_bytes)
+            raise YamlError(f"document too large (> {max_bytes} bytes)")
         raw = text.split("\n")
         if len(raw) > max_lines:
-            raise YamlError("document has too many lines (> %d)" % max_lines)
+            raise YamlError(f"document has too many lines (> {max_lines})")
         self.lines = []  # (indent, content, lineno)
         for n, line in enumerate(raw, 1):
             line = line.rstrip("\r")
             stripped = line.lstrip(" ")
             lead = line[: len(line) - len(line.lstrip(" \t"))]
             if "\t" in lead:
-                raise YamlError("line %d: tab in indentation" % n)
+                raise YamlError(f"line {n}: tab in indentation")
             content = _strip_comment(stripped, n)
             if content == "":
                 continue
             if content in ("---", "...") or content.startswith(("--- ", "%")):
-                raise YamlError("line %d: document markers and directives are not supported" % n)
+                raise YamlError(f"line {n}: document markers and directives are not supported")
             self.lines.append((len(line) - len(stripped), content, n))
         self.i = 0
         self.nodes = 0
@@ -91,14 +91,14 @@ class _P:
     def node(self):
         self.nodes += 1
         if self.nodes > self.max_nodes:
-            raise YamlError("too many nodes (> %d)" % self.max_nodes)
+            raise YamlError(f"too many nodes (> {self.max_nodes})")
 
     def peek(self):
         return self.lines[self.i] if self.i < len(self.lines) else None
 
     def block(self, indent, depth):
         if depth > MAX_DEPTH:
-            raise YamlError("nesting depth exceeds %d" % MAX_DEPTH)
+            raise YamlError(f"nesting depth exceeds {MAX_DEPTH}")
         ln = self.peek()
         if ln[1] == "-" or ln[1].startswith("- "):
             return self.seq(indent, depth)
@@ -112,12 +112,12 @@ class _P:
                 return out
             ind, content, n = ln
             if ind > indent:
-                raise YamlError("line %d: unexpected indentation" % n)
+                raise YamlError(f"line {n}: unexpected indentation")
             if content == "-" or content.startswith("- "):
                 return out if out else self._bad(n, "sequence item where a mapping key was expected")
             key, rest = _split_key(content, n)
             if key in out:
-                raise YamlError("line %d: duplicate key %r" % (n, key))
+                raise YamlError(f"line {n}: duplicate key {key!r}")
             self.node()
             self.i += 1
             if rest == "":
@@ -132,7 +132,7 @@ class _P:
                 out[key] = _scalar(rest, n, allow_flow=True)
                 nxt = self.peek()
                 if nxt is not None and nxt[0] > indent:
-                    raise YamlError("line %d: unexpected indentation" % nxt[2])
+                    raise YamlError(f"line {nxt[2]}: unexpected indentation")
 
     def seq(self, indent, depth):
         out = []
@@ -142,12 +142,12 @@ class _P:
                 return out
             ind, content, n = ln
             if ind > indent:
-                raise YamlError("line %d: unexpected indentation" % n)
+                raise YamlError(f"line {n}: unexpected indentation")
             if not (content == "-" or content.startswith("- ")):
                 return out
             self.node()
             if len(out) >= self.max_nodes:
-                raise YamlError("line %d: sequence too long" % n)
+                raise YamlError(f"line {n}: sequence too long")
             rest = content[1:]
             item = rest.lstrip(" ")
             if item == "":
@@ -163,17 +163,17 @@ class _P:
                 self.lines[self.i] = (item_indent, item, n)
                 out.append(self.mapping(item_indent, depth + 1))
             elif item == "-" or item.startswith("- "):
-                raise YamlError("line %d: compact nested sequences are not supported" % n)
+                raise YamlError(f"line {n}: compact nested sequences are not supported")
             else:
                 self.i += 1
                 out.append(_scalar(item, n, allow_flow=True))
                 nxt = self.peek()
                 if nxt is not None and nxt[0] > indent:
-                    raise YamlError("line %d: unexpected indentation" % nxt[2])
+                    raise YamlError(f"line {nxt[2]}: unexpected indentation")
 
     @staticmethod
     def _bad(n, msg):
-        raise YamlError("line %d: %s" % (n, msg))
+        raise YamlError(f"line {n}: {msg}")
 
 
 def _strip_comment(s, n):
@@ -212,52 +212,52 @@ def _looks_like_key(s):
 def _split_key(content, n):
     m = re.match(r"([^:]*):( (.*)|\Z)", content)
     if not m:
-        raise YamlError("line %d: expected 'key: value'" % n)
+        raise YamlError(f"line {n}: expected 'key: value'")
     key = m.group(1)
     if not KEY_RE.match(key):
-        raise YamlError("line %d: invalid key %r (plain [A-Za-z0-9_.-] keys only)" % (n, key))
+        raise YamlError(f"line {n}: invalid key {key!r} (plain [A-Za-z0-9_.-] keys only)")
     if YAML11_RE.fullmatch(key):
-        raise YamlError("line %d: key %r would not be a string in YAML 1.1 (rename it)" % (n, key))
+        raise YamlError(f"line {n}: key {key!r} would not be a string in YAML 1.1 (rename it)")
     rest = (m.group(3) or "").strip(" ")
     return key, rest
 
 
 def _scalar(s, n, allow_flow=False):
     if len(s) > MAX_SCALAR:
-        raise YamlError("line %d: scalar longer than %d characters" % (n, MAX_SCALAR))
+        raise YamlError(f"line {n}: scalar longer than {MAX_SCALAR} characters")
     c = s[0]
     if c == '"':
         v, end = _dq(s, n)
         if s[end:].strip(" "):
-            raise YamlError("line %d: text after closing quote" % n)
+            raise YamlError(f"line {n}: text after closing quote")
         return v
     if c == "'":
         v, end = _sq(s, n)
         if s[end:].strip(" "):
-            raise YamlError("line %d: text after closing quote" % n)
+            raise YamlError(f"line {n}: text after closing quote")
         return v
     if c == "[":
         if not allow_flow:
-            raise YamlError("line %d: nested flow collections are not supported" % n)
+            raise YamlError(f"line {n}: nested flow collections are not supported")
         return _flow_seq(s, n)
     if c == "{":
         if s.replace(" ", "") == "{}":
             return {}
-        raise YamlError("line %d: flow mappings are not supported" % n)
+        raise YamlError(f"line {n}: flow mappings are not supported")
     if c in "&*!|>%@`]}":
-        raise YamlError("line %d: unsupported YAML construct %r" % (n, c))
+        raise YamlError(f"line {n}: unsupported YAML construct {c!r}")
     if ": " in s or s.endswith(":"):
-        raise YamlError("line %d: ambiguous ':' in plain scalar (quote it)" % n)
+        raise YamlError(f"line {n}: ambiguous ':' in plain scalar (quote it)")
     if s in ("true", "false"):
         return s == "true"
     if s in ("null", "~"):
         return None
     if INT_RE.match(s):
         if len(s.lstrip("-")) > MAX_INT_DIGITS:
-            raise YamlError("line %d: integer longer than %d digits" % (n, MAX_INT_DIGITS))
+            raise YamlError(f"line {n}: integer longer than {MAX_INT_DIGITS} digits")
         return int(s)
     if YAML11_RE.fullmatch(s):
-        raise YamlError("line %d: ambiguous plain scalar (YAML 1.1 would not read it as a string; quote it)" % n)
+        raise YamlError(f"line {n}: ambiguous plain scalar (YAML 1.1 would not read it as a string; quote it)")
     return s
 
 
@@ -271,7 +271,7 @@ def _dq(s, n):
         c = s[i]
         if c == "\\":
             if i + 1 >= len(s) or s[i + 1] not in DQ_ESC:
-                raise YamlError("line %d: unsupported escape in double-quoted string" % n)
+                raise YamlError(f"line {n}: unsupported escape in double-quoted string")
             out.append(DQ_ESC[s[i + 1]])
             i += 2
             continue
@@ -279,7 +279,7 @@ def _dq(s, n):
             return "".join(out), i + 1
         out.append(c)
         i += 1
-    raise YamlError("line %d: unterminated double-quoted string" % n)
+    raise YamlError(f"line {n}: unterminated double-quoted string")
 
 
 def _sq(s, n):
@@ -295,12 +295,12 @@ def _sq(s, n):
             return "".join(out), i + 1
         out.append(c)
         i += 1
-    raise YamlError("line %d: unterminated single-quoted string" % n)
+    raise YamlError(f"line {n}: unterminated single-quoted string")
 
 
 def _flow_seq(s, n):
     if not s.endswith("]"):
-        raise YamlError("line %d: unterminated flow sequence" % n)
+        raise YamlError(f"line {n}: unterminated flow sequence")
     body = s[1:-1].strip(" ")
     if body == "":
         return []
@@ -325,15 +325,15 @@ def _flow_seq(s, n):
             items.append("".join(cur).strip(" "))
             cur = []
         elif c in "[]{}":
-            raise YamlError("line %d: nested flow collections are not supported" % n)
+            raise YamlError(f"line {n}: nested flow collections are not supported")
         else:
             cur.append(c)
         i += 1
     if q:
-        raise YamlError("line %d: unterminated quote in flow sequence" % n)
+        raise YamlError(f"line {n}: unterminated quote in flow sequence")
     items.append("".join(cur).strip(" "))
     if any(x == "" for x in items):
-        raise YamlError("line %d: empty item in flow sequence" % n)
+        raise YamlError(f"line {n}: empty item in flow sequence")
     return [_scalar(x, n, allow_flow=False) for x in items]
 
 
@@ -351,12 +351,13 @@ def parse(text, max_bytes=MAX_BYTES, max_lines=MAX_LINES, max_nodes=MAX_NODES):
     if len(p.lines) == 1 and first[1].replace(" ", "") == "{}":
         return {}
     if first[0] != 0:
-        raise YamlError("line %d: document must start at column 0" % first[2])
+        raise YamlError(f"line {first[2]}: document must start at column 0")
     if first[1] == "-" or first[1].startswith("- ") or not _looks_like_key(first[1]):
-        raise YamlError("line %d: top level must be a mapping" % first[2])
+        raise YamlError(f"line {first[2]}: top level must be a mapping")
     v = p.mapping(0, 1)
-    if p.peek() is not None:
-        raise YamlError("line %d: unexpected content" % p.peek()[2])
+    rest = p.peek()
+    if rest is not None:
+        raise YamlError(f"line {rest[2]}: unexpected content")
     return v
 
 
@@ -374,7 +375,7 @@ def _sc(v):
         return "false"
     if isinstance(v, int):
         if len(str(abs(v))) > MAX_INT_DIGITS:
-            raise YamlError("cannot dump an integer longer than %d digits" % MAX_INT_DIGITS)
+            raise YamlError(f"cannot dump an integer longer than {MAX_INT_DIGITS} digits")
         return str(v)
     if isinstance(v, str):
         if _BAD_TEXT_RE.search(v) or "\x00" in v:

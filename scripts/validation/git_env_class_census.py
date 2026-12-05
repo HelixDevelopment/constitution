@@ -245,8 +245,7 @@ def hidden_mention_problem(lang, text):
         for no, l in enumerate(text.split("\n", 2)[:2], 1):
             m = PY_COOKIE.match(l)
             if m and m.group(1).lower().replace("_", "-") not in PY_COOKIE_OK:
-                return no, ("a Python coding cookie `%s` in line %d: the interpreter decodes the file with it, this census with "
-                            "UTF-8; only utf-8 / ascii are modelled, fail-closed (CON-450 r5)" % (m.group(1), no))
+                return no, (f"a Python coding cookie `{m.group(1)}` in line {no}: the interpreter decodes the file with it, this census with UTF-8; only utf-8 / ascii are modelled, fail-closed (CON-450 r5)")
     return None
 
 
@@ -656,14 +655,14 @@ def entry_function_problem(text, canon):
             continue
         last = i
         if MENTION.search(l):
-            return "the top level (outside every function) mentions git at line %d: %s" % (i, l.strip()[:100])
+            return f"the top level (outside every function) mentions git at line {i}: {l.strip()[:100]}"
         if SOURCE_RE.search(l):
-            return "the top level sources a file at line %d (its code would run before the entry function's clear)" % i
+            return f"the top level sources a file at line {i} (its code would run before the entry function's clear)"
     if not last:
         return "no top-level statement calls an entry function"
     m = ENTRY_CALL.match(tl[last - 1])
     if not m or m.group(1) not in funcs:
-        return "the last top-level statement (line %d) is not a call of a function of this file" % last
+        return f"the last top-level statement (line {last}) is not a call of a function of this file"
     entry = m.group(1)
     gitfuncs = {n for n, (_s, _e, body) in funcs.items() if MENTION.search(body)}
     toptext = "\n".join(tl)
@@ -679,10 +678,10 @@ def entry_function_problem(text, canon):
         if k == 1:
             l = re.sub(r"^\s*(?:function\s+)?\w+\s*\(\)\s*\{?", "", l)
         if MENTION.search(l):
-            return "line %d of the entry function %s mentions git before the clear" % (s + k - 1, entry)
+            return f"line {s + k - 1} of the entry function {entry} mentions git before the clear"
         for n in sorted(gitfuncs - {entry}):
             if re.search(r"(?<![\w-])" + re.escape(n) + r"\b", l):
-                return "line %d of the entry function %s calls %s, which mentions git, before the clear" % (s + k - 1, entry, n)
+                return f"line {s + k - 1} of the entry function {entry} calls {n}, which mentions git, before the clear"
     return None
 
 
@@ -963,7 +962,7 @@ def judge(lang, text, canon):
             return None, 0, "", []
         return "UNSCRUBBED", ws[0][0], "Go: " + ws[0][1][:150], ws
     if lang.startswith("other:"):
-        return "NOSCRUB", mline, "language %s has no canonical scrub form; mentions git at line %d" % (lang[6:], mline), ws
+        return "NOSCRUB", mline, f"language {lang[6:]} has no canonical scrub form; mentions git at line {mline}", ws
     covered_ranges = [(s, e) for n, (s, e, _b) in funcs.items() if wraps.get(n)]
     top = None
     lib = None
@@ -973,16 +972,16 @@ def judge(lang, text, canon):
             for i, l in enumerate(raw, 1):
                 m = CANON_SH_ANY.match(l)
                 if m and not any(s <= i <= e for s, e in covered_ranges):
-                    return "UNSCRUBBED", i, "canonical scrub line at line %d is not effective (not at column 0 in the preamble: inside a block, a function or after other code)" % i, ws
+                    return "UNSCRUBBED", i, f"canonical scrub line at line {i} is not effective (not at column 0 in the preamble: inside a block, a function or after other code)", ws
     elif lang == "py":
         top = py_top_scrub(text, canon)
         if top is not None and top[1] is None:
-            return "UNSCRUBBED", top[0], "python scrub at line %d is not effective (other top-level statements than a docstring and imports come before it)" % top[0], ws
+            return "UNSCRUBBED", top[0], f"python scrub at line {top[0]} is not effective (other top-level statements than a docstring and imports come before it)", ws
         if top is None and re.search(r"^\s*for _ge_v in ", text, re.MULTILINE):
             m = re.search(r"^\s*for _ge_v in ", text, re.MULTILINE)
             at = text[:m.start()].count("\n") + 1
             if code[at - 1].strip():
-                return "UNSCRUBBED", at, "python scrub at line %d is not effective (not the top-level `_ge_os.environ.pop` form)" % at, ws
+                return "UNSCRUBBED", at, f"python scrub at line {at} is not effective (not the top-level `_ge_os.environ.pop` form)", ws
     elif lang == "js":
         top = js_top_scrub(raw)
         if top is None and "_ge_v" in text:
@@ -1000,7 +999,7 @@ def judge(lang, text, canon):
         if top is not None:
             if top[0] < line:
                 continue
-            return "UNSCRUBBED", line, "canonical scrub at line %d comes after the first git write at line %d" % (top[0], line), ws
+            return "UNSCRUBBED", line, f"canonical scrub at line {top[0]} comes after the first git write at line {line}", ws
         if lib is not None:
             continue
         if via is not None and wraps.get(via):
@@ -1014,12 +1013,12 @@ def judge(lang, text, canon):
     if lh:
         return "UNSCRUBBED", lh[0][0], "the scrub at line %d clears the discovery limit %s (a caller's fence; never scrubbed)" % lh[0], ws
     if top is not None:
-        return "HERMETIC", top[0], "canonical scrub at line %d" % top[0], ws
+        return "HERMETIC", top[0], f"canonical scrub at line {top[0]}", ws
     if lib is not None:
         return "HERMETIC", mline, lib, ws
     if ws:
         return "WRAPPER", ws[0][0], "no file-level scrub; every detected write goes through a scrubbed wrapper", ws
-    return "NOSCRUB", mline, "mentions git (first at line %d) and has no file-level scrub" % mline, ws
+    return "NOSCRUB", mline, f"mentions git (first at line {mline}) and has no file-level scrub", ws
 
 
 # A line that only prints text (echo/printf, no pipe, substitution, eval, `;` or `&`-chain) runs no git;
@@ -1381,17 +1380,17 @@ def main(argv):
             path, reason, just = cols
             if path.endswith("/"):
                 if reason != "fixture-tree" or "/fixtures/" not in "/" + path:
-                    problems.append("exemption line %d: a prefix row (path ending in /) must have reason fixture-tree and lie under a fixtures/ directory" % n)
+                    problems.append(f"exemption line {n}: a prefix row (path ending in /) must have reason fixture-tree and lie under a fixtures/ directory")
                     continue
                 if path in prefixes:
-                    problems.append("exemption line %d repeats %s" % (n, path))
+                    problems.append(f"exemption line {n} repeats {path}")
                 prefixes[path] = (reason, just, path)
             else:
                 if reason == "fixture-tree":
-                    problems.append("exemption line %d: reason fixture-tree needs a prefix row (path ending in /)" % n)
+                    problems.append(f"exemption line {n}: reason fixture-tree needs a prefix row (path ending in /)")
                     continue
                 if path in exact:
-                    problems.append("exemption line %d repeats %s" % (n, path))
+                    problems.append(f"exemption line {n} repeats {path}")
                 exact[path] = (reason, just, "")
 
     used = set()
@@ -1489,8 +1488,7 @@ def main(argv):
             r = status_of.get(f)
             if r is not None and (r[0] == "HERMETIC" or (r[0] == "EXEMPT" and reasons.get(f) in ("sourced-library", "entry-function-scrub"))):
                 continue
-            msg = ("sources the sourced-library %s, which runs git outside a scrubbing wrapper (line %d: %s); a file "
-                   "that sources it must scrub at file level (R4-2)" % (lib_, lline, lsrc[:80]))
+            msg = (f"sources the sourced-library {lib_}, which runs git outside a scrubbing wrapper (line {lline}: {lsrc[:80]}); a file that sources it must scrub at file level (R4-2)")
             if r is None:
                 rows.append(["UNSCRUBBED", "sh", f, 1, msg])
                 status_of[f] = rows[-1]
@@ -1518,16 +1516,15 @@ def main(argv):
         counts[r[0]] = counts.get(r[0], 0) + 1
     for r in sorted(rows, key=lambda r: r[2]):
         if r[0] == "UNSCRUBBED":
-            problems.append("UNSCRUBBED %s (line %d): %s" % (r[2], r[3], r[4]))
-    summary = "members=%d hermetic=%d exempt=%d unscrubbed=%d" % (
-        len(rows), counts.get("HERMETIC", 0), counts.get("EXEMPT", 0), counts.get("UNSCRUBBED", 0))
+            problems.append(f"UNSCRUBBED {r[2]} (line {r[3]}): {r[4]}")
+    summary = f'members={len(rows)} hermetic={counts.get("HERMETIC", 0)} exempt={counts.get("EXEMPT", 0)} unscrubbed={counts.get("UNSCRUBBED", 0)}'
     print(f"{TOOL}: {inventory}")
     if problems:
         for pr in problems:
             print(f"{TOOL}: FAIL - {pr}")
         print(f"{TOOL}: FAIL - {summary}")
         return 1
-    print("%s: control needles seen (%d samples)" % (TOOL, ncases))
+    print(f"{TOOL}: control needles seen ({ncases} samples)")
     print(f"{TOOL}: PASS - {summary}")
     return 0
 
