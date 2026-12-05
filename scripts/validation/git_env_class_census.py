@@ -138,7 +138,8 @@ Dependencies: python3 (3.8+), git. Classification: universal (§11.4.17).
 """
 import os as _ge_os  # git-env-hermetic: clear the caller's repository-locating git variables first (list = CL_GIT_SCRUB_VARS of scripts/lib/constitution_layout.sh; checked by scripts/validation/git_env_class_census.py)
 
-for _ge_v in "GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_NAMESPACE GIT_SHALLOW_FILE GIT_GRAFT_FILE GIT_REPLACE_REF_BASE GIT_NO_REPLACE_OBJECTS GIT_QUARANTINE_PATH GIT_INTERNAL_SUPER_PREFIX".split(): _ge_os.environ.pop(_ge_v, None)  # noqa: SIM905 - py_top_scrub accepts the canonical scrub only in this "...".split() shape
+for _ge_v in "GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_NAMESPACE GIT_SHALLOW_FILE GIT_GRAFT_FILE GIT_REPLACE_REF_BASE GIT_NO_REPLACE_OBJECTS GIT_QUARANTINE_PATH GIT_INTERNAL_SUPER_PREFIX".split():  # noqa: SIM905 -- the `.split()` call IS the canonical form git_env_class_census.py detects via AST (py_top_scrub requires a Call to .split() on a str constant); a list literal silently reads as an ineffective scrub
+    _ge_os.environ.pop(_ge_v, None)
 import ast
 import io
 import os
@@ -246,8 +247,7 @@ def hidden_mention_problem(lang, text):
         for no, l in enumerate(text.split("\n", 2)[:2], 1):
             m = PY_COOKIE.match(l)
             if m and m.group(1).lower().replace("_", "-") not in PY_COOKIE_OK:
-                return no, (f"a Python coding cookie `{m.group(1)}` in line {no}: the interpreter decodes the file with it, "
-                            "this census with UTF-8; only utf-8 / ascii are modelled, fail-closed (CON-450 r5)")
+                return no, (f"a Python coding cookie `{m.group(1)}` in line {no}: the interpreter decodes the file with it, this census with UTF-8; only utf-8 / ascii are modelled, fail-closed (CON-450 r5)")
     return None
 
 
@@ -321,9 +321,10 @@ def reading_problem(lang, text):
         for col, ch in enumerate(l, 1):
             o = ord(ch)
             if (ch != "\t" and o < 0x20) or o == 0x7f or (pre and not _ok_char(ch, ascii_only=not com)):
+                where = " in the preamble" if pre else ""
                 return no, (f"column {col} holds U+{o:04X} ({unicodedata.name(ch, 'unnamed')}, "
-                            f"{unicodedata.category(ch)}){' in the preamble' if pre else ''}: bash and this census "
-                            "read it differently; not modelled, fail-closed (CON-450 r4)")
+                            f"{unicodedata.category(ch)}){where}: bash and this census read it differently; not "
+                            "modelled, fail-closed (CON-450 r4)")
         if rest and not _ok_char(rest[0]) and rest[0] != "\ufffd":
             return no, ("the first character after the blanks is U+{:04X} ({}, {}): blank to Python, a word to bash; not "
                         "modelled, fail-closed (CON-450 r4)".format(ord(rest[0]), unicodedata.name(rest[0], "unnamed"),
@@ -1012,7 +1013,7 @@ def judge(lang, text, canon):
         return "UNSCRUBBED", line, f"no file-level scrub; git write: {src[:150]}", ws
     lh = limit_hits(lang, text, code)
     if lh:
-        return "UNSCRUBBED", lh[0][0], f"the scrub at line {lh[0][0]} clears the discovery limit {lh[0][1]} (a caller's fence; never scrubbed)", ws
+        return "UNSCRUBBED", lh[0][0], f"the scrub at line {lh[0][0]:d} clears the discovery limit {lh[0][1]} (a caller's fence; never scrubbed)", ws
     if top is not None:
         return "HERMETIC", top[0], f"canonical scrub at line {top[0]}", ws
     if lib is not None:
@@ -1335,8 +1336,9 @@ def main(argv):
 
     lib = os.path.join(root, "scripts", "lib", "constitution_layout.sh")
     try:
-        with open(lib, encoding="utf-8") as f:
-            m = re.search(r'^CL_GIT_SCRUB_VARS="([^"]+)"', f.read(), re.MULTILINE)
+        with open(lib, encoding="utf-8") as fh:
+            libtext = fh.read()
+        m = re.search(r'^CL_GIT_SCRUB_VARS="([^"]+)"', libtext, re.MULTILINE)
     except OSError as e:
         return blind(f"cannot read the canonical list in {lib}: {e}")
     if not m or "GIT_DIR" not in m.group(1).split() or "GIT_INDEX_FILE" not in m.group(1).split():
@@ -1350,7 +1352,7 @@ def main(argv):
         return blind("control needle: " + "; ".join(bad))
 
     # round 4 (R4-1): the whole tracked tree, with the index mode of every entry (gitlink, symlink, executable bit)
-    p = subprocess.run(["git", "-C", root, "ls-files", "-z", "-s"], capture_output=True, env=git_env(canon), check=False)
+    p = subprocess.run(["git", "-C", root, "ls-files", "-z", "-s"], capture_output=True, check=False, env=git_env(canon))
     if p.returncode != 0:
         return blind("git ls-files failed in {}: {}".format(root, p.stderr.decode("utf-8", "replace").strip()))
     entries = []
@@ -1372,9 +1374,9 @@ def main(argv):
     exact = {}
     prefixes = {}
     if os.path.exists(exf):
-        with open(exf, encoding="utf-8") as f:
-            exf_text = f.read()
-        for n, raw in enumerate(exf_text.split("\n"), 1):
+        with open(exf, encoding="utf-8") as fh:
+            exemption_lines = fh.read().split("\n")
+        for n, raw in enumerate(exemption_lines, 1):
             if not raw.strip() or raw.startswith("#"):
                 continue
             cols = raw.split("\t")
@@ -1418,7 +1420,7 @@ def main(argv):
             problems.append(f"tracked file {f} is absent from the working tree (cannot be judged)")
             continue
         try:
-            with open(path, "rb") as fh:  # `f` is the tracked path in this loop
+            with open(path, "rb") as fh:
                 b = fh.read()
         except OSError as e:
             inv["absent"] += 1
@@ -1493,8 +1495,7 @@ def main(argv):
             r = status_of.get(f)
             if r is not None and (r[0] == "HERMETIC" or (r[0] == "EXEMPT" and reasons.get(f) in ("sourced-library", "entry-function-scrub"))):
                 continue
-            msg = (f"sources the sourced-library {lib_}, which runs git outside a scrubbing wrapper "
-                   f"(line {lline}: {lsrc[:80]}); a file that sources it must scrub at file level (R4-2)")
+            msg = (f"sources the sourced-library {lib_}, which runs git outside a scrubbing wrapper (line {lline}: {lsrc[:80]}); a file that sources it must scrub at file level (R4-2)")
             if r is None:
                 rows.append(["UNSCRUBBED", "sh", f, 1, msg])
                 status_of[f] = rows[-1]
@@ -1503,11 +1504,12 @@ def main(argv):
             break
     universe = sum(langs.values())
     accounted = sum(v for k, v in inv.items() if k != "tracked")
-    inventory = (f"inventory: tracked={inv['tracked']} accounted={accounted} universe={universe} "
-                 f"({' '.join(f'{k}={v}' for k, v in sorted(langs.items()))}) gitlink={inv['gitlink']} "
-                 f"symlink={inv['symlink']} binary={inv['binary']} data={inv['data']} "
-                 f"unclassified={inv['unclassified']} absent={inv['absent']} members={len(rows)} "
-                 f"non_members={universe - len(rows)}")
+    lang_counts = " ".join(f"{k}={v}" for k, v in sorted(langs.items()))
+    inventory = (
+        f"inventory: tracked={inv['tracked']} accounted={accounted} universe={universe} ({lang_counts}) "
+        f"gitlink={inv['gitlink']} symlink={inv['symlink']} binary={inv['binary']} data={inv['data']} "
+        f"unclassified={inv['unclassified']} absent={inv['absent']} members={len(rows)} "
+        f"non_members={universe - len(rows)}")
     if accounted != inv["tracked"] or universe != inv["code"]:
         return blind(f"closed-world accounting does not add up: {inventory}")
     if universe == 0:
@@ -1517,15 +1519,14 @@ def main(argv):
 
     if tsv:
         for r in sorted(rows, key=lambda r: r[2]):
-            print("{}\t{}\t{}\t{}\t{}".format(*tuple(r)))
+            print(f"{r[0]}\t{r[1]}\t{r[2]}\t{r[3]:d}\t{r[4]}")
     counts = {}
     for r in rows:
         counts[r[0]] = counts.get(r[0], 0) + 1
     for r in sorted(rows, key=lambda r: r[2]):
         if r[0] == "UNSCRUBBED":
             problems.append(f"UNSCRUBBED {r[2]} (line {r[3]}): {r[4]}")
-    summary = (f"members={len(rows)} hermetic={counts.get('HERMETIC', 0)} "
-               f"exempt={counts.get('EXEMPT', 0)} unscrubbed={counts.get('UNSCRUBBED', 0)}")
+    summary = f'members={len(rows)} hermetic={counts.get("HERMETIC", 0)} exempt={counts.get("EXEMPT", 0)} unscrubbed={counts.get("UNSCRUBBED", 0)}'
     print(f"{TOOL}: {inventory}")
     if problems:
         for pr in problems:

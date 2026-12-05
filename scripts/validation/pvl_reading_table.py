@@ -102,7 +102,7 @@ class ICU:
     @staticmethod
     def _check(err, what):
         if err.value > 0:
-            raise OSError("%s failed (ICU error %d)" % (what, err.value))
+            raise OSError(f"{what} failed (ICU error {err.value})")
 
     def _call16(self, fn, *pre, s, post=()):
         src = s.encode("utf-16-le")
@@ -201,7 +201,8 @@ def fold(icu, s):
 
 def embedded(path=CHECKER):
     """(table text, sum) embedded in the checker, or (None, None)."""
-    src = open(path, encoding="utf-8").read()
+    with open(path, encoding="utf-8") as fh:
+        src = fh.read()
     i, j = src.find(BEGIN), src.find(END)
     m = re.search(r'^READING_TABLE_SHA256 = "([0-9a-f]{64})"$', src, re.MULTILINE)
     if i < 0 or j < i or not src[i + len(BEGIN):j].startswith(OPEN) or not src[:j].endswith(CLOSE):
@@ -226,7 +227,8 @@ def main(argv):
         sys.stdout.write(text)
         return 0
     if argv[1] == "--write":
-        src = open(CHECKER, encoding="utf-8").read()
+        with open(CHECKER, encoding="utf-8") as fh:
+            src = fh.read()
         i, j = src.find(BEGIN), src.find(END)
         if i < 0 or j < i:
             print("READING-TABLE-FAIL the checker has no table markers")
@@ -238,8 +240,9 @@ def main(argv):
             fh.write(src)
     have, hsum = embedded()
     ok = have == text and hsum == h
-    print("READING-TABLE %s sha256=%s drop_ranges=%d readings=%d icu=%s unicode=%s" % (
-        "OK" if ok else "DIFFERS", h, nd, nr, icu.icu_version, icu.unicode_version))
+    print(
+        f"READING-TABLE {'OK' if ok else 'DIFFERS'} sha256={h} drop_ranges={nd} "
+        f"readings={nr} icu={icu.icu_version} unicode={icu.unicode_version}")
     return 0 if ok else 1
 
 
