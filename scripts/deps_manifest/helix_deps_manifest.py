@@ -68,8 +68,16 @@ USAGE = """usage:
 
 
 # ----------------------------------------------------------------------------- YAML (strict, all-strings)
+# The symbols are imported BY NAME rather than reached through the `yaml` module attribute: the module
+# name is Optional (the import above may fail, and callers rely on `yaml is None` to report BLIND), so
+# `yaml.BaseLoader` / `yaml.load` / `yaml.constructor.ConstructorError` would each type as Optional.
+# Importing the names inside the availability guard keeps every use a real, non-Optional object.
 if yaml is not None:
-    class StrictLoader(yaml.BaseLoader):
+    from yaml import BaseLoader, YAMLError
+    from yaml import load as yaml_load
+    from yaml.constructor import ConstructorError
+
+    class StrictLoader(BaseLoader):
         """BaseLoader keeps every scalar a string (no octal/float surprises in refs) and this subclass
         refuses duplicate keys, which PyYAML otherwise resolves silently by keeping the last one."""
 
@@ -78,22 +86,23 @@ if yaml is not None:
             for key_node, _ in node.value:
                 key = self.construct_object(key_node, deep=True)
                 if key in seen:
-                    raise yaml.constructor.ConstructorError(
+                    raise ConstructorError(
                         "while constructing a mapping", node.start_mark,
                         f"found duplicate key {key!r}", key_node.start_mark)
                 seen.append(key)
-            return yaml.BaseLoader.construct_mapping(self, node, deep=deep)
+            return BaseLoader.construct_mapping(self, node, deep=deep)
 
-
-def load_manifest_text(text):
-    """-> (doc, error-or-None)"""
-    try:
-        return yaml.load(text, Loader=StrictLoader), None
-    except yaml.YAMLError as exc:
-        msg = str(exc).replace("\n", " ")
-        if "duplicate key" in msg:
-            return None, "duplicate key: " + msg
-        return None, "unparseable YAML: " + msg
+    def load_manifest_text(text):
+        """-> (doc, error-or-None). Defined only when PyYAML imports; main() reports BLIND otherwise."""
+        try:
+            # nosec B506 - StrictLoader subclasses BaseLoader, which keeps every scalar a plain string and
+            # cannot instantiate arbitrary objects; safe_load's implicit typing would break all-strings refs.
+            return yaml_load(text, Loader=StrictLoader), None  # nosec
+        except YAMLError as exc:
+            msg = str(exc).replace("\n", " ")
+            if "duplicate key" in msg:
+                return None, "duplicate key: " + msg
+            return None, "unparseable YAML: " + msg
 
 
 # ----------------------------------------------------------------------------- URL helpers
@@ -259,7 +268,9 @@ def validate_doc(doc, own_orgs):
                         errs.append(f"{tag}: path must be a relative path inside the repository")
                 third = e.get("third_party") == "true"
                 p = url_parts(url) if isinstance(url, str) else None
-                if p and SSH_RE.match(url):
+                # `p` is only truthy when url was a str, but state that precondition explicitly so the
+                # narrowing is real rather than inferred from the correlation with `p`.
+                if p and isinstance(url, str) and SSH_RE.match(url):
                     own = is_own(p[1], own_orgs)
                     if own and third:
                         errs.append(f"{tag}: third_party: true contradicts own-org ssh_url ({p[1]})")
@@ -409,7 +420,8 @@ def collect(root):
     """-> (list of repo records, list of blind notes). A record: dict(label, dir, role, url, parent)."""
     recs, notes = [], []
     recs.append({"label": ".", "dir": root, "role": "root", "url": "", "parent": None})
-    hubs = [(".", root, None)]
+    # third element = the parent label: None for the project root, '.' for a direct child of the root.
+    hubs: list[tuple[str, str, str | None]] = [(".", root, None)]
     ents, blind = gitmodules(root)
     if blind:
         notes.append((".", blind))
@@ -515,10 +527,12 @@ def verify(root, own_orgs, out):
         if unresolved and role != "root":
             rep.add("BLIND", lab, role, "relative nested submodule URL(s) {} cannot be resolved against {!r}; cannot "
                     "decide own-org vs third-party".format(", ".join("{} ({})".format(*x) for x in unresolved), url))
-        own_ents = [(n, pth, u) for n, pth, u in ents if (url_parts(u) and is_own(url_parts(u)[1], own_orgs)) or is_hub_name(u)]
+        own_ents = [(n, pth, u) for n, pth, u in ents
+                    if ((up := url_parts(u)) and is_own(up[1], own_orgs)) or is_hub_name(u)]
         known = []
         if role in ("root", "hub"):
-            deps = doc.get("deps") if isinstance(doc, dict) and isinstance(doc.get("deps"), list) else []
+            raw_deps = doc.get("deps") if isinstance(doc, dict) else None
+            deps = raw_deps if isinstance(raw_deps, list) else []
             for _, pth, u in own_ents:
                 if role == "root" and is_hub_path(d, pth):
                     continue  # the hub is inherited by reference, never listed as a dependency
@@ -784,7 +798,8 @@ def main(argv):
             elif a == "--selftest":
                 mode = "selftest"; i += 1
             elif a in ("-h", "--help"):
-                out.write(__doc__ + "\n" + USAGE + "\n"); return EXIT_PASS
+                out.write((__doc__ or "") + "\n" + USAGE + "\n")
+                return EXIT_PASS
             else:
                 err.write(f"unknown argument {a!r}\n{USAGE}\n"); return EXIT_USAGE
     except IndexError:
@@ -805,6 +820,9 @@ def main(argv):
     if mode == "scaffold":
         return scaffold(target, write, own, out, err)
     if mode == "validate":
+        if target is None:
+            err.write(f"--validate-file needs a path\n{USAGE}\n")
+            return EXIT_USAGE
         try:
             with open(target, encoding="utf-8") as fh:
                 text = fh.read()
