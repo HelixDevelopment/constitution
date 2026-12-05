@@ -1,6 +1,37 @@
 # Changelog — HelixDevelopment/HelixConstitution
 
 
+#### Fallback and error-handling proof — 2026-12-05 (not a release): two transport error identities were documented but unreachable, and the ranking guard had no test (CON-643)
+
+- **The defect (issue-sync transport):** `docs/scripts/base.md` promised that "after the retries are spent the error
+  is `rate_limited`", and `base.py` carried that `raise` — but it sat after a loop whose every iteration returns,
+  raises, or continues under an exhausted-attempt guard, so it was UNREACHABLE: a spent 429 budget handed the caller a
+  bare `(429, headers, ...)`, which the adapter re-classified as `unexpected_status_429`. Separately, an
+  `http.client.HTTPException` (a reply that is not HTTP at all, or an `IncompleteRead` on a truncated body) is not an
+  `OSError`, so it escaped the transport's documented vocabulary as a raw exception — a `POST` whose create may have
+  landed was indistinguishable from a failed one.
+- **The fix:** a 429 that exhausts the budget now raises `rate_limited` (a 403 without `Retry-After` still returns its
+  own status, because it is a decision and not a transient); an `HTTPException` is classified on the same split as the
+  network branch — `network_ambiguous_write` on a `POST` (never re-sent) and a retryable `network_<Class>` on a read.
+- **The proof:** `scripts/issue_sync/tests/test_transport_chaos.py` runs 19 cases against a REAL loopback TLS stub and
+  the real `urllib` (no fake opener): non-https refused with no request, redirect refused and never followed, 429
+  always retried / 403 only with `Retry-After`, ambiguous writes never re-sent, malformed and truncated bodies never
+  successes, 5xx returned rather than retried, plus a 3-run deterministic chaos matrix. Paired §1.1 mutations
+  (`test_transport_chaos_mutation.py`) prove the suite can fail: 6/6 mutations killed, unmutated control passes.
+- **The ranking guard:** nothing asserted that the CON-643 measured refresh (`CMA_JEV_LIVE=1`) is still passed, so the
+  18 859-of-18 866 `endpoint_error` regression could return silently. `tests/jev/test_fallback_chain_ranking.sh`
+  pins it (with a `JEV_HOSTED_PROBE=0` control proving the assertion discriminates), pins that an unprobed endpoint is
+  recorded `reachable=null, usable=false, resolution-only`, that a failed refresh keeps the working cache and logs the
+  degradation, that "no endpoint" is an explicit `reason`, and that three runs produce a byte-identical record. Its
+  paired mutation test kills both the flag-removal and the abort-instead-of-degrade mutations.
+- **Found while proving it:** the first version of the ranking test asserted the bootstrap's exit status through a
+  function whose trailing `cat` owned `$?`, so `assert_rc 0` was a false green — the mutation test exposed it and the
+  status is now captured inside the helper.
+- **Honest boundary:** GATE-LOGIC class throughout (§11.4.289(C)(2)). The in-gate multi-endpoint failover lives in
+  `claude_toolkit`'s `jev-gate.sh`, which is not checked out in this worktree; its LIVE chain evidence
+  (`chaos.402_failover`, `chaos.402_classified`, `chaos.unreachable`, `chaos.kill_midrequest`) stays
+  `tests/jev_live/run_matrix.sh` and was not re-run here.
+
 #### Release publishing read-back — 2026-12-04 (not a release): a 2xx is a claim, and `UNCONFIRMED` now exists for it (CON-381)
 
 - **The defect:** `scripts/release/release_all.sh` reported `PASS` for a platform release on the create's own

@@ -1,7 +1,7 @@
 # `base.py` — the adapter contract and the real HTTPS transport
 
-**Revision:** 1
-**Last modified:** 2026-12-04T22:25:00Z
+**Revision:** 2
+**Last modified:** 2026-12-05T00:10:41Z
 
 ## Overview
 
@@ -44,8 +44,18 @@ provider swap the scheme — GitFlic sends `Authorization: token <t>` instead of
   (`ConnectionRefusedError`, `socket.gaierror`) is retried.
 - A 2xx whose body is not JSON is `malformed_body` for the same reason: a write may have happened, so it is
   neither a success nor something to retry.
+- A reply that is not HTTP at all (a captive portal or proxy page) or that dies mid-body (`IncompleteRead`) is
+  classified through the same split: `network_ambiguous_write` on a `POST` (never re-sent, the create may have
+  landed) and a retryable `network_<ExceptionClass>` on a read. `http.client.HTTPException` is not an `OSError`, so
+  without that clause a raw `http.client` exception would escape this vocabulary and the caller could not tell a
+  landed write from a failed one.
 - `Retry-After` (delta-seconds or HTTP-date) is honoured on 429 and on a 403 that carries it, clamped to
-  0..120 s; after the retries are spent the error is `rate_limited`.
+  0..120 s; after the retries are spent on a 429 the error is `rate_limited` (a 403 without `Retry-After` is a
+  decision, not a transient, and is returned as its own status).
+
+Proven by `scripts/issue_sync/tests/test_transport_chaos.py` (19 chaos cases against a real loopback TLS stub) and
+paired §1.1 mutations in `scripts/issue_sync/tests/test_transport_chaos_mutation.py`; a claim here without a case
+there is untested.
 
 ## BLIND vs PASS
 
