@@ -1,0 +1,355 @@
+{
+  "roadmap_item": "CON-653",
+  "audit": "agent/extension/tooling stack conflict audit",
+  "date": "2026-12-05",
+  "mode": "read-only (nothing was changed by this audit)",
+  "scope": {
+    "host_configs": [
+      "~/.claude",
+      "~/.claude.json",
+      "~/.pi",
+      "~/.config/opencode",
+      "~/.codex",
+      "~/.gemini",
+      "~/.qwen",
+      "~/.kilo"
+    ],
+    "repository": [
+      "scripts/install_cli_agent_plugins.sh",
+      "scripts/agent_extensions/**",
+      "scripts/post_update_hook.sh",
+      "scripts/codegraph/**",
+      "scripts/codegraph_sync.sh"
+    ]
+  },
+  "totals": {
+    "blocker": 3,
+    "important": 9,
+    "minor": 4,
+    "cleared": 6,
+    "all": 22
+  },
+  "findings": [
+    {
+      "id": "SC-01",
+      "cls": "copy-vs-symlink-drift / competing-implementations",
+      "severity": "BLOCKER",
+      "title": "Two installers ping-pong the same skill links (relative vs absolute); absolute form is committed to git",
+      "evidence": [
+        "scripts/install_cli_agent_plugins.sh uses hc_ln_relative (scripts/portable_symlink_lib.sh) -> RELATIVE target",
+        "scripts/agent_extensions/install_agent_extensions.sh:291 `ln -s -- \"$src\"` with absolute $src; :258-262 strict string equality vs absolute $src",
+        "scripts/post_update_hook.sh:1506 runs installer A then :1509 runs installer B on every pull; B runs last",
+        "REPRODUCED in sandbox <tmp>/real with vendored submodules/constitution: A -> '../../submodules/constitution/skills/constitution'; B -> 'relinked (was ../../submodules/...)' to an absolute path; A restores relative; B re-bakes absolute",
+        "git cat-file -p HEAD:.pi/skills/constitution -> /home/milosvasic/Projects/constitution/skills/constitution (mode 120000, 13 such tracked links, .pi not gitignored)"
+      ],
+      "resolution": [
+        "Canonicalise both sides in install_agent_extensions.sh (readlink -f) so a correct relative link reads already-present",
+        "Create links via hc_ln_relative instead of `ln -s`",
+        "Re-link the 13 tracked .pi/** entries relatively",
+        "Add gate CM-TRACKED-SYMLINK-NOT-ABSOLUTE with paired 1.1 mutation"
+      ],
+      "prove_after": "A->B->A->B leaves every link relative, B second run reports already-present with installed=0; no tracked symlink blob begins with '/'"
+    },
+    {
+      "id": "SC-02",
+      "cls": "competing-writers / claim-vs-reality",
+      "severity": "BLOCKER",
+      "title": "Live CodeGraph MCP server runs stock `codegraph serve --mcp` WITH the file watcher; the claimed read-only wrapper does not exist",
+      "evidence": [
+        "~/.claude.json mcpServers.codegraph = {command:'codegraph', args:['serve','--mcp'], alwaysLoad:true} (no --no-watch)",
+        "find . -name 'codegraph_mcp_serve*' -> no output",
+        "git log --oneline --all -- '*codegraph_mcp_serve*' -> empty (never committed)",
+        "codegraph serve --help exposes --no-watch (capability exists, unused)",
+        "repo has no .mcp.json (git log --all -- .mcp.json empty)"
+      ],
+      "resolution": [
+        "Land scripts/codegraph/codegraph_mcp_serve.sh (always --no-watch, resolves the validated patched runner, never writes)",
+        "Register it in ~/.claude.json and in a repo-root .mcp.json",
+        "Add gate CM-CODEGRAPH-MCP-SERVER-IS-READONLY"
+      ],
+      "prove_after": "DB mtime unchanged after editing a tracked file with the server running; /proc/<pid>/cmdline contains --no-watch"
+    },
+    {
+      "id": "SC-03",
+      "cls": "competing-writers",
+      "severity": "BLOCKER",
+      "title": "scripts/codegraph_sync.sh is a second writer of the codegraph index",
+      "evidence": [
+        "scripts/codegraph_sync.sh:118-121 runs stock `${CG} sync .` against the live DB",
+        "scripts/setup.sh:1135 states stock init/sync is deliberately never run; codegraph_safe.sh is the sanctioned single writer",
+        "scripts/codegraph_update_and_resync.sh:7-15 routes through codegraph_safe.sh for exactly this reason"
+      ],
+      "resolution": [
+        "Delete scripts/codegraph_sync.sh or route its Step 2 through codegraph_safe.sh sync",
+        "Add gate CM-CODEGRAPH-SINGLE-WRITER (allow-list, not denylist)"
+      ],
+      "prove_after": "gate PASS on clean tree, FAIL with an injected `codegraph sync .`; update_and_resync refuses when an indexer is already running"
+    },
+    {
+      "id": "SC-04",
+      "cls": "fail-open (security)",
+      "severity": "IMPORTANT",
+      "title": "enableAllProjectMcpServers: true auto-approves any cloned repo's .mcp.json server commands (Claude Code and Qwen)",
+      "evidence": [
+        "~/.claude/settings.local.json: {\"enabledMcpjsonServers\":[\"jev\"],\"enableAllProjectMcpServers\":true}",
+        "~/.qwen/settings.json mcp.enableAllProjectMcpServers = true",
+        "scripts/post_update_hook.sh STEP 3 writes <project>/.mcp.json, i.e. mutates the auto-trusted file"
+      ],
+      "resolution": [
+        "Set false in both; keep enabledMcpjsonServers explicit and add codegraph there"
+      ],
+      "prove_after": "scratch project .mcp.json running `touch <marker>` never creates the marker without a prompt"
+    },
+    {
+      "id": "SC-05",
+      "cls": "fail-open / host-safety",
+      "severity": "IMPORTANT",
+      "title": "Qwen: defaultPermissionMode 'dont_ask' + trustDirectories ['/home/milosvasic'] auto-trusts every project under home",
+      "evidence": [
+        "~/.qwen/settings.json general.defaultPermissionMode = 'dont_ask'",
+        "~/.qwen/settings.json permissions.trustDirectories = ['/home/milosvasic']",
+        "no destructive-path guard hook exists for Qwen (Claude Code has guard-destructive-paths.py on PreToolUse)"
+      ],
+      "resolution": [
+        "defaultPermissionMode -> 'ask'; narrow trustDirectories to specific project roots",
+        "Port guard-destructive-paths.py or record the gap as a 11.4.280 coverage gap"
+      ],
+      "prove_after": "rm -rf of a scratch dir prompts; a session outside the trust list does not inherit trust"
+    },
+    {
+      "id": "SC-06",
+      "cls": "config-conflict / competing-implementations",
+      "severity": "IMPORTANT",
+      "title": "opencode has two config files with incompatible MCP schemas and two Jev plugin implementations",
+      "evidence": [
+        "~/.config/opencode/opencode.json: mcp.<name> shape, 21 servers incl. jev (2026-12-01)",
+        "~/.config/opencode/opencode.jsonc: mcp.servers.<name> shape, codegraph only (2026-10-29)",
+        "plugin/jev.js 416B (unreferenced) vs plugins/jev-gate.js 15400B (referenced by opencode.json plugin array)"
+      ],
+      "resolution": [
+        "Keep opencode.json; fold codegraph in with the mcp.<name> shape; delete opencode.jsonc and plugin/jev.js"
+      ],
+      "prove_after": "opencode debug shows one config loaded, one jev hook registered, one decision record per tool call"
+    },
+    {
+      "id": "SC-07",
+      "cls": "installed-but-unused / per-platform divergence",
+      "severity": "IMPORTANT",
+      "title": "No platform reaches all three of Lumen/CodeGraph/Jev; Lumen's only route (Pi) has its MCP loader disabled",
+      "evidence": [
+        "matrix: CodeGraph -> claude(~/.claude.json), pi(@henryqw/pi-codegraph), gemini, opencode(jsonc only); Lumen -> pi only; Jev -> claude, pi(extension), opencode(plugin)",
+        "~/.pi/agent/mcp.json declares ory-lumen",
+        "~/.pi/agent/settings.json extensions = ['-builtin:mcp'] (MCP disabled); two MCP mechanisms present (disabled builtin + pi-mcp-adapter)",
+        "Claude Code: Lumen absent from every MCP config"
+      ],
+      "resolution": [
+        "Declare capability x platform matrix as consumer DATA; verifier asserts each platform's live config delivers its claims",
+        "Re-enable Pi's mcp extension or delete mcp.json; add Lumen to Claude Code and opencode"
+      ],
+      "prove_after": "per-platform tool-surface probe greps lumen/codegraph/jev; current state must FAIL the new gate"
+    },
+    {
+      "id": "SC-08",
+      "cls": "invalid-metric / proxy signal",
+      "severity": "IMPORTANT",
+      "title": "N_RELINKED is a dead counter: printed but never incremented, so relinked= is always 0",
+      "evidence": [
+        "scripts/agent_extensions/install_agent_extensions.sh:173 init; :458 and :462 print; no increment anywhere",
+        "record() maps relinked into N_INSTALLED (:180)",
+        "observed: 11 links rewritten in SC-01 step D while SUMMARY printed relinked=0"
+      ],
+      "resolution": [
+        "Increment N_RELINKED in the relinked) arm; stop counting it into N_INSTALLED, or delete the field",
+        "Validate against definition of done (11 relinks must read 11)"
+      ],
+      "prove_after": "forced ping-pong yields relinked=11 installed=0, then relinked=0 installed=0"
+    },
+    {
+      "id": "SC-09",
+      "cls": "fail-open (pipeline)",
+      "severity": "IMPORTANT",
+      "title": "Post-update hook cannot fail on agent-wiring failure: installer failures and BLIND become WARNINGS, exit stays 0",
+      "evidence": [
+        "scripts/post_update_hook.sh:721-728 documents `this step NEVER returns non-zero`; missing installer -> return 0",
+        "scripts/post_update_hook.sh:951-952 extension installer failure -> warn + WARNINGS",
+        "scripts/post_update_hook.sh:1415-1428 summary returns 1 only when ERRORS is non-empty"
+      ],
+      "resolution": [
+        "Keep running later steps but record wiring failures in ERRORS (or DEFECTS) and return non-zero",
+        "Give BLIND its own non-zero status distinct from PASS and FAIL"
+      ],
+      "prove_after": "with the extension installer forced to exit 4 the hook exits non-zero and names the reason; restored it exits 0"
+    },
+    {
+      "id": "SC-10",
+      "cls": "copy-vs-symlink-drift",
+      "severity": "IMPORTANT",
+      "title": "13 tracked .pi/** symlinks store absolute host paths and dangle on any other clone",
+      "evidence": [
+        "git ls-files -s .pi -> 13 mode-120000 entries + 3 tracked todo files; .pi not gitignored",
+        "git cat-file -p HEAD:.pi/extensions/pi-constitution.ts -> /home/milosvasic/Projects/constitution/plugins/...",
+        "contradicts scripts/portable_symlink_lib.sh:10-16 (forensic commit cc622528) and 11.4.228(A)"
+      ],
+      "resolution": [
+        "Re-link relatively (SC-01 step 2)",
+        "Recommended: untrack .pi/skills/** and .pi/extensions/** and gitignore them (derived artefacts, 11.4.30 recreatable-content test)"
+      ],
+      "prove_after": "no tracked symlink blob begins with '/'; fresh worktree shows them absent or correctly resolving"
+    },
+    {
+      "id": "SC-11",
+      "cls": "competing-implementations",
+      "severity": "IMPORTANT",
+      "title": "Two Pi subagent packages installed simultaneously: pi-subagents 0.90.0 and @tintinweb/pi-subagents 0.26.3",
+      "evidence": [
+        "both directories exist under ~/.pi/agent/npm/node_modules",
+        "~/.pi/agent/settings.json packages lists both",
+        "extensionChangelogVersions records both as installed"
+      ],
+      "resolution": [
+        "Choose one, remove the other from the packages array, record the decision in session-sync/handoff docs"
+      ],
+      "prove_after": "after restart exactly one delegation tool family appears in the tool list"
+    },
+    {
+      "id": "SC-12",
+      "cls": "config-conflict / dangling grant",
+      "severity": "IMPORTANT",
+      "title": "Claude Code MCP state in four places; mcp__codegraph__* permission and codegraph prompt-hook exist while the repo declares no MCP server",
+      "evidence": [
+        "~/.claude/settings.json permissions.allow=['mcp__codegraph__*']; hooks.UserPromptSubmit='codegraph prompt-hook'",
+        "~/.claude/.mcp.json: jev only; ~/.claude.json user scope: codegraph + headroom",
+        "~/.claude.json per project: mcpServers {} with disabledMcpServers 163 entries beside settings.local enableAllProjectMcpServers:true",
+        "repo .mcp.json absent",
+        "jev PreToolUse hook hard-codes JEV_MODE=shadow and JEV_AGENT=claude while Pi uses a separate extension"
+      ],
+      "resolution": [
+        "One declarative source per capability resolved into each platform by the installer, plus an effective-state verifier",
+        "Land the repo .mcp.json; stop using user-scope ~/.claude.json for project capabilities; delete the stale disabledMcpServers bulk",
+        "Derive JEV_MODE from the calibration record instead of a hook literal"
+      ],
+      "prove_after": "verifier prints effective server set + resolved permission decisions per platform and fails on divergence from the declaration"
+    },
+    {
+      "id": "SC-13",
+      "cls": "secret-hygiene",
+      "severity": "MINOR",
+      "title": "Plaintext password in ~/.config/opencode/service.json",
+      "evidence": [
+        "~/.config/opencode/service.json contains a `password` key (32-byte value; value deliberately not reproduced, 11.4.10)",
+        "mode 0600, outside any git repo; sibling opencode.jsonc is 0664 but holds no secret",
+        "no exposure path found"
+      ],
+      "resolution": [
+        "Move to an env var or keyring read by name (11.4.10 indirection); rotate if it ever left the host"
+      ],
+      "prove_after": "grep -rIl password ~/.config/opencode returns no file with a literal secret; service still authenticates"
+    },
+    {
+      "id": "SC-14",
+      "cls": "host-safety (unbounded)",
+      "severity": "MINOR",
+      "title": "All four Claude Code hooks have no timeout: a hanging network hook stalls every tool call",
+      "evidence": [
+        "~/.claude/settings.json: 3 x PreToolUse + 1 x UserPromptSubmit, every hook object has timeout=None",
+        "two hooks do network I/O: jev-gate.sh posts to https://api.typesafe.ai; codegraph prompt-hook reads the index",
+        "same subsystem produced 18859/18866 endpoint_error decisions"
+      ],
+      "resolution": [
+        "Set explicit timeouts on all four; Jev SDK timeout strictly below the hook timeout",
+        "Fail-closed for the guard, fail-open-with-record for the decision gate"
+      ],
+      "prove_after": "with the Jev endpoint unroutable a tool call still completes within budget and records the degradation"
+    },
+    {
+      "id": "SC-15",
+      "cls": "config-conflict (dead)",
+      "severity": "MINOR",
+      "title": "Pi compaction disabled but fully configured",
+      "evidence": [
+        "~/.pi/agent/settings.json compaction = {enabled:false, contextCap:65536, reserveTokens:12288, keepRecentTokens:12000}",
+        "npm:pi-compaction-control also installed"
+      ],
+      "resolution": [
+        "Enable compaction, or delete the three tuning keys so the disabled state is unambiguous"
+      ],
+      "prove_after": "settings.json has enabled:true, or has none of the three tuning keys"
+    },
+    {
+      "id": "SC-16",
+      "cls": "invalid-metric / doc-drift",
+      "severity": "MINOR",
+      "title": "docs/qa/README.md states '300 documents'; 313 .md files are committed under docs/qa/",
+      "evidence": [
+        "git ls-tree -r --name-only HEAD -- docs/qa | grep -c '\\.md$' -> 313 (control needle: bug-audit-2026-12-03/VERIFICATION.md -> 1)",
+        "of the 313, 100 are per-directory README.md files -> 213 content documents",
+        "docs/qa/README.md:13 states '**300 documents.**' and names no counting rule",
+        "neither 313 nor 213 equals 300"
+      ],
+      "resolution": [
+        "State the counting rule together with the measured value, and regenerate it mechanically (or drop it)",
+        "This audit sets the value to the measured total and names the rule"
+      ],
+      "prove_after": "the stated number equals `git ls-tree -r --name-only HEAD -- docs/qa | grep -c '\\.md$'`, asserted by a one-line check"
+    }
+  ],
+  "cleared": [
+    {
+      "id": "C-1",
+      "suspicion": "install_agent_extensions invoked twice per hook run (1494 and 1509)",
+      "why": "Mutually exclusive branches: :1494 precedes an early return 0 taken only when all eight change arrays are empty (:1472-1488); the normal path reaches :1509 after that branch cannot execute."
+    },
+    {
+      "id": "C-2",
+      "suspicion": "extensions.tsv declares missing sources / the two installers wire different skill sets",
+      "why": "Re-measured with an explicit tab split plus control needles (positive 'constitution' present, negative 'no-such-ext-xyz' absent): 13 rows, 0 missing sources, 0 missing liveness probes, 11 skills on disk == 11 declared. The first measurement was an awk instrument bug."
+    },
+    {
+      "id": "C-3",
+      "suspicion": "Installer B clobbers or destroys links created by installer A",
+      "why": "install_agent_extensions.sh:279-283 refuses a foreign non-symlink (CONFLICT, exit 1) and treats a correct existing symlink as already-present (:258-262). The overlap is a rewrite of an equivalent link, not a destruction."
+    },
+    {
+      "id": "C-4",
+      "suspicion": "CodeGraph unreachable from Claude Code",
+      "why": "It IS reachable: ~/.claude.json user-scope mcpServers.codegraph exists. The first read of ~/.claude/.mcp.json (jev only) was an incomplete instrument."
+    },
+    {
+      "id": "C-5",
+      "suspicion": "Unbounded nproc-derived parallelism in the script fleet",
+      "why": "No -P bound derived from nproc anywhere in scripts/**/*.sh; the single `xargs -P 3` is a test fixture (scripts/fastcycle/tests/test_gate_shard_red.sh:148)."
+    },
+    {
+      "id": "C-6",
+      "suspicion": "An installer can hang without a TTY",
+      "why": "install_agent_extensions.sh:342-350 refuses immediately with no TTY and no --non-interactive (documented exit 2). Handled correctly."
+    }
+  ],
+  "proposed_gates": [
+    {
+      "gate": "CM-TRACKED-SYMLINK-NOT-ABSOLUTE",
+      "mutation": "commit an absolute symlink"
+    },
+    {
+      "gate": "CM-CODEGRAPH-SINGLE-WRITER",
+      "mutation": "add `codegraph sync .` to codegraph_sync.sh"
+    },
+    {
+      "gate": "CM-CODEGRAPH-MCP-SERVER-IS-READONLY",
+      "mutation": "drop --no-watch from one MCP entry"
+    },
+    {
+      "gate": "CM-AGENT-CAPABILITY-MATRIX",
+      "mutation": "mark a capability claimed-but-absent"
+    },
+    {
+      "gate": "CM-POST-UPDATE-NO-FAIL-OPEN",
+      "mutation": "restore return 0 on the failure path"
+    },
+    {
+      "gate": "CM-INSTALLER-SUMMARY-COUNTERS-LIVE",
+      "mutation": "pin N_RELINKED at 0"
+    }
+  ],
+  "gates_implemented": false
+}
