@@ -1,0 +1,14 @@
+{
+  "mcpServers": {
+    "codegraph": {
+      "command": "bash",
+      "args": ["scripts/codegraph/codegraph_mcp.sh"],
+      "description": "CodeGraph structural code intelligence (symbols, callers, callees, impact, files) for THIS project. TIER 1: any structural question (where is X defined, who calls Y, what does changing Z affect) MUST be answered here before any grep or file read."
+    },
+    "lumen": {
+      "command": "bash",
+      "args": ["scripts/lumen/lumen_mcp.sh"],
+      "description": "Lumen semantic code search (natural-language intent, concepts, behaviour) for THIS project. TIER 2: any semantic/intent question (how does X work, where is the logic that does Y) MUST be answered here before any grep or file read."
+    }
+  }
+}

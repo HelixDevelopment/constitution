@@ -1,0 +1,5 @@
+calls	1
+bytes	5983
+secs	0.575
+verdict	MISS
+note	top=scripts/codegraph/codegraph_safe_helper.py

@@ -1,0 +1,45 @@
+[
+  {
+    "node": {
+      "id": "file:scripts/codegraph/codegraph_scope_guard.py",
+      "kind": "file",
+      "name": "codegraph_scope_guard.py",
+      "qualifiedName": "scripts/codegraph/codegraph_scope_guard.py",
+      "filePath": "scripts/codegraph/codegraph_scope_guard.py",
+      "language": "python",
+      "startLine": 1,
+      "endLine": 436,
+      "startColumn": 0,
+      "endColumn": 0,
+      "visibility": null,
+      "isExported": false,
+      "isAsync": false,
+      "isStatic": false,
+      "isAbstract": false,
+      "updatedAt": 1796424220751
+    },
+    "score": 69.93682574157049
+  },
+  {
+    "node": {
+      "id": "variable:0d2163910a38095abf5c8a3e68d22306",
+      "kind": "variable",
+      "name": "TOOL_FILES",
+      "qualifiedName": "TOOL_FILES",
+      "filePath": "scripts/codegraph/tests/t_scope_mutations.py",
+      "language": "python",
+      "startLine": 35,
+      "endLine": 35,
+      "startColumn": 0,
+      "endColumn": 82,
+      "signature": "= [\"scope_render.py\", \"codegraph_scope_guard.py\", \"scope_enumerate.js\"]",
+      "visibility": null,
+      "isExported": false,
+      "isAsync": false,
+      "isStatic": false,
+      "isAbstract": false,
+      "updatedAt": 1796424220782
+    },
+    "score": 16.198030071670033
+  }
+]

@@ -1,0 +1,5 @@
+calls	1
+bytes	0
+secs	8.064
+verdict	BLOCKED
+note	timeout after 8s (query embedding + freshness pass); partial=0B discarded

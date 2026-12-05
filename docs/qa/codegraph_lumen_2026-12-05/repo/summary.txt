@@ -1,0 +1,5 @@
+determinism: IDENTICAL (n=3, canonical=880f6bde71739b6b)
+grep       questions=7 calls=14 bytes=2297990 est_tokens=574497 hit=7 miss=0 empty=0 error=0 blocked=0
+codegraph  questions=7 calls=7 bytes=28545 est_tokens=7136 hit=4 miss=2 empty=1 error=0 blocked=0
+lumen      questions=7 calls=7 bytes=0 est_tokens=0 hit=0 miss=0 empty=0 error=0 blocked=7
+wall_seconds (excluded from the canonical hash): M1/grep=3.537s M1/codegraph=0.575s M1/lumen=8.063s M2/grep=2.989s M2/codegraph=0.604s M2/lumen=8.056s M3/grep=2.449s M3/codegraph=0.419s M3/lumen=8.064s S1/grep=3.336s S1/codegraph=0.548s S1/lumen=8.033s S2/grep=3.148s S2/codegraph=0.532s S2/lumen=8.037s S3/grep=4.261s S3/codegraph=0.575s S3/lumen=8.110s S4/grep=3.328s S4/codegraph=0.616s S4/lumen=8.061s

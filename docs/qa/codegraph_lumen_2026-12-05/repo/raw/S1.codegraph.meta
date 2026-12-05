@@ -1,0 +1,5 @@
+calls	1
+bytes	1261
+secs	0.548
+verdict	HIT
+note	top=scripts/codegraph/codegraph_scope_guard.py

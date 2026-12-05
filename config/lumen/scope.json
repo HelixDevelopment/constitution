@@ -1,0 +1,22 @@
+{
+  "allow": [
+    "scripts",
+    "tests",
+    "skills",
+    "actions",
+    "config",
+    "templates",
+    "plugins",
+    "progressive",
+    ".pi"
+  ],
+  "deny": [
+    "**/__pycache__/",
+    "**/.pytest_cache/",
+    "**/*.log",
+    "**/*.diff",
+    "**/*.out",
+    "**/qa-results/"
+  ],
+  "root_files": true
+}

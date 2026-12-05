@@ -1,0 +1,46 @@
+[
+  {
+    "node": {
+      "id": "file:scripts/lumen/gen_lumenignore.py",
+      "kind": "file",
+      "name": "gen_lumenignore.py",
+      "qualifiedName": "scripts/lumen/gen_lumenignore.py",
+      "filePath": "scripts/lumen/gen_lumenignore.py",
+      "language": "python",
+      "startLine": 1,
+      "endLine": 96,
+      "startColumn": 0,
+      "endColumn": 0,
+      "docstring": "gen_lumenignore.py - generate a root .lumenignore from an allow-list scope.\n\nPurpose: Lumen (semantic code search) walks the WHOLE tree with filepath.WalkDir\n  and only honours .gitignore / .lumenignore / .gitattributes, a hard-coded\n  skip-dir set and an extension list. A project that wants Lumen to index only\n  its first-party code must therefore DENY everything else. This tool turns an\n  allow-list (\"these roots are first-party\") into an explicit, anchored deny\n  list by listing the real children of every ancestor of every allowed root.\nUsage: gen_lumenignore.py --repo <root> --scope <scope.json> [--out <file>]\nInputs: scope.json = {\"allow\": [rel dirs], \"deny\": [gitignore patterns applied\n  inside allowed roots], \"root_files\": bool (keep files directly at repo root)}\nOutputs: .lumenignore text (stdout or --out). Deterministic: sorted, no\n  timestamps; header carries the sha256 of the scope file.\nSide-effects: none besides writing --out.\nNever emits a catch-all pattern (\"*\", \"**\", \"/*\") - Lumen refuses such roots.\nProject-agnostic: every project literal lives in the consumer's scope file.",
+      "visibility": null,
+      "isExported": false,
+      "isAsync": false,
+      "isStatic": false,
+      "isAbstract": false,
+      "updatedAt": 1796424222287
+    },
+    "score": 64.3017745307699
+  },
+  {
+    "node": {
+      "id": "file:scripts/lumen/tests/fake_ollama.py",
+      "kind": "file",
+      "name": "fake_ollama.py",
+      "qualifiedName": "scripts/lumen/tests/fake_ollama.py",
+      "filePath": "scripts/lumen/tests/fake_ollama.py",
+      "language": "python",
+      "startLine": 1,
+      "endLine": 62,
+      "startColumn": 0,
+      "endColumn": 0,
+      "docstring": "Minimal Ollama stand-in for tests: /api/tags lists MODEL, /api/embed returns\nconstant vectors of DIMS, /stats returns request counters.\n\nPurpose      : let the Lumen indexer run hermetically — no real embedder, no GPU, no network\n               egress — so a test can assert what lumen INDEXED rather than what it embedded.\nUsage        : fake_ollama.py <port> <model> <dims>   (three positionals, no flags, no defaults)\nInputs       : argv only; binds 127.0.0.1:<port>.\nOutputs      : HTTP JSON on /api/tags, POST /api/embed, GET /stats; any other GET returns text.\nExit         : runs until killed; missing arguments raise IndexError and exit non-zero.\nSide-effects : binds one loopback port for the process lifetime; writes nothing.\nDependencies : python3 stdlib only (http.server, json, threading).\nCross-ref    : scripts/lumen/gen_lumenignore.py, scripts/lumen/tests/test_gen_lumenignore.sh,\n               docs/scripts/fake_ollama.md.\n\nTest-only (unit layer); never used to claim retrieval quality.",
+      "visibility": null,
+      "isExported": false,
+      "isAsync": false,
+      "isStatic": false,
+      "isAbstract": false,
+      "updatedAt": 1796424222287
+    },
+    "score": -9.355554027107885
+  }
+]
