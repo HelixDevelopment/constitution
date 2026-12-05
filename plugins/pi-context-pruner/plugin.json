@@ -1,0 +1,19 @@
+{
+  "name": "pi-context-pruner",
+  "version": "1.0.0",
+  "description": "Deterministic, non-destructive context pruning for Pi: hides old tool output beyond a measured token threshold while keeping recent turns, the agent's reasoning, the user's words and every error intact. Each hidden result becomes one line naming the call, so it can be re-run. No LLM calls, no network, no transcript mutation.",
+  "main": "pi-context-pruner.ts",
+  "schema": "pi.extension.v1",
+  "hooks": ["session_start", "context"],
+  "tests": "prune.test.mjs",
+  "config_env": {
+    "PI_CONTEXT_PRUNER": "off disables the extension entirely (also accepts 0/false/no)",
+    "PI_CONTEXT_PRUNER_THRESHOLD": "token count at which pruning arms (default 150000)",
+    "PI_CONTEXT_PRUNER_KEEP_TURNS": "number of most-recent user turns kept pristine (default 10)",
+    "PI_CONTEXT_PRUNER_MIN_CHARS": "minimum tool-result size worth hiding (default 2000)",
+    "PI_CONTEXT_PRUNER_ARG_PREVIEW": "argument preview length inside the stub (default 120)"
+  },
+  "constitution": {
+    "anchors": ["§11.4.141", "§11.4.228", "§11.4.177", "§11.4.6", "§11.4.201"]
+  }
+}

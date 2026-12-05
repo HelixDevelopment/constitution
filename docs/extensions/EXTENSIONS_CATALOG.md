@@ -2,9 +2,9 @@
 
 | Field | Value |
 |---|---|
-| Revision | 4 |
+| Revision | 5 |
 | Created | 2026-11-02 |
-| Last modified | 2026-12-04 |
+| Last modified | 2026-12-05 |
 | Status | draft |
 | Status summary | This revision (2026-12-04) adds the WIRING seam (`scripts/agent_extensions/install_agent_extensions.sh`) that the first catalogue recorded as missing: skills and the Pi extension are now symlinked by reference into every DETECTED platform and file-verified by the installer, and its fixtures + paired mutants ran. It also RE-GRADES the Claude Code skill cells from SUPPORTED to CONFIG-ONLY: the earlier SUPPORTED was a local, weaker definition ("installer code plus a test file exist"), which §11.4.228(A)(1) does not permit — SUPPORTED needs a recorded per-platform liveness probe, and no platform load probe exists. The downgrade is recorded, not hidden. |
 | Authority | §11.4.228 (B) provenance and (C) catalogue with per-platform matrix; §11.4.6 no guessing; §11.4.212 README reachability. |
@@ -57,6 +57,7 @@ flowchart LR
 | workable-item-lifecycle | skill | `skills/workable-item-lifecycle` | git@github.com:HelixDevelopment/constitution.git | 09dacd6 | `tests/test_cli_agent_plugins.sh`, `tests/constitution_cmd/test_register.sh` |
 | helix (plugin) | plugin (generated slash commands) | `plugins/helix + actions/registry.yaml + actions/generated/` | git@github.com:HelixDevelopment/constitution.git | e7b897c | `tests/test_cli_agent_plugins.sh`, `tests/action_prefix/test_hook_e2e.sh`; Gemini/Qwen shims: none |
 | pi-constitution | plugin (Pi extension, schema pi.extension.v1) | `plugins/pi-constitution/ + plugin.json + pi-constitution.ts` | git@github.com:HelixDevelopment/constitution.git | ecfb6339 | `plugins/pi-constitution/pi-constitution.ts` (session_start audit + tool_call guard + pi-constitution-doctor tool); verified via `pi-constitution-doctor` on HEAD ecfb6339 |
+| pi-context-pruner | plugin (Pi extension, schema pi.extension.v1) | `plugins/pi-context-pruner/ + plugin.json + pi-context-pruner.ts` | git@github.com:HelixDevelopment/constitution.git | the landing commit of this revision; re-measure with `git log -1 --format=%h -- plugins/pi-context-pruner` | `plugins/pi-context-pruner/prune.test.mjs` (14/14 executed, 3/3 determinism runs identical), `tests/extensions/test_pi_context_pruner_mutation.sh` (4/4 mutants killed); registered in `tests/extensions/run_all.sh` |
 | label-sync (MCP) | MCP server | `mcp/label-sync-mcp.json -> scripts/label-sync/mcp/label-mcp.sh` | git@github.com:HelixDevelopment/constitution.git | 47353b6 | `scripts/label-sync/mcp/prove_mcp_mutations.sh` |
 | media-validator (MCP) | MCP server | `mcp/media-validator-mcp.json -> skills/media-validator/media-validator.sh` | git@github.com:HelixDevelopment/constitution.git | 0a6aea9 | none |
 | scheduled-work (MCP) | MCP server | `mcp/scheduled-work-mcp.json -> scripts/scheduled-work-engine/bin/scheduled-work` | git@github.com:HelixDevelopment/constitution.git | 2c338a4 | `scripts/scheduled-work-engine/test/integration_test.go`, `scripts/scheduled-work-engine/test/live_smoke.sh` |
@@ -131,6 +132,7 @@ SUPPORTED.
 | workable-item-lifecycle | CONFIG-ONLY | CONFIG-ONLY | UNTESTED | UNTESTED | UNTESTED | CONFIG-ONLY |
 | helix (plugin) | CONFIG-ONLY | UNTESTED | CONFIG-ONLY | CONFIG-ONLY | UNTESTED | UNTESTED |
 | pi-constitution | UNSUPPORTED | UNSUPPORTED | UNSUPPORTED | UNSUPPORTED | UNSUPPORTED | CONFIG-ONLY |
+| pi-context-pruner | UNSUPPORTED | UNSUPPORTED | UNSUPPORTED | UNSUPPORTED | UNSUPPORTED | CONFIG-ONLY |
 | label-sync (MCP) | UNTESTED | UNTESTED | UNTESTED | UNTESTED | UNTESTED | UNTESTED |
 | media-validator (MCP) | UNTESTED | UNTESTED | UNTESTED | UNTESTED | UNTESTED | UNTESTED |
 | scheduled-work (MCP) | UNTESTED | UNTESTED | UNTESTED | UNTESTED | UNTESTED | UNTESTED |
@@ -154,6 +156,48 @@ Evidence behind the non-UNTESTED cells:
 - MCP servers: no platform registration code was traced for the three first-party MCP JSON files, so every cell is UNTESTED.
 
 Notes: Codex CLI receives generated prompts (`codex:prompts:md` in the installer) - CONFIG-ONLY, not a requested column; the new installer deliberately wires nothing into Codex because no skills directory exists there. `/constitution` is wired only for claude, gemini, qwen and codex; opencode, kimi and pi are not wired (README, extensions line). Writing a new platform's wiring is DATA: one row in `scripts/agent_extensions/platforms.tsv` (§11.4.35).
+
+## Evaluated third-party Pi extensions (CON-649, measured 2026-12-04)
+
+Four Pi extensions proposed for this stack were evaluated against the npm registry
+and their published tarballs. **None was adopted.** Each verdict below cites what
+was measured, so a later reader can re-run it rather than trust this prose.
+
+| Candidate | Version | Licence | Declared Pi peer | Verdict | Evidence |
+|---|---|---|---|---|---|
+| `pi-cache-keeper` | 0.12.4 | MIT | `@earendil-works/pi-coding-agent >=1.8.0` | **REJECT — incompatible** | Its own peer range excludes the host: pi 1.7.0 is installed (`pi --version`; `@earendil-works/pi-coding-agent/package.json` reports 1.7.0). It also requires `node >=22.19.0`. Actively maintained (npm `time.modified` 2026-12-04) — the rejection is version compatibility, not abandonment. |
+| `@complexthings/pi-dynamic-context-pruning` | 1.0.7 | **none declared** | `@mariozechner/pi-coding-agent: *` | **REJECT — targets a pre-1.0 Pi** | Peer-deps name the OLD package scope: `@mariozechner/pi-coding-agent` resolves to 0.73.1, a pre-1.0 line, while the host ships `@earendil-works/*` 1.7.0. No `license` field published. Last publish 2026-04-14 (~8 months stale against 2026-12 peers). |
+| `@adeildo/pi-compact` | 7.3.0 | MIT (LICENSE in tarball) | `@earendil-works/pi-coding-agent: *` | **COMPATIBLE — capability reimplemented in-house** | Peer range is a wildcard, so 1.7.0 satisfies it; maintained (2026-12-04); 36 KB, 6 source files. Not installed: see the two reasons below. |
+| `herdr-link` | 0.9.0 | MIT | `@earendil-works/pi-coding-agent: *` | **DEFERRED — out of scope / overlaps an existing seam** | Compatible and maintained (2026-11-29), but it is a 382 KB cross-agent session gateway ("OpenCode native adapter + shared stdio MCP server") that requires a running Herdr and duplicates the multitrack ruler this repository already owns (§11.4.187 / §11.4.177 extend-don't-reimplement). Adopting it is a separate decision, not part of a context-usability change. |
+
+**Why the compatible one is still not installed as a package.** Two independent reasons,
+both structural:
+
+1. **The installer wires by SYMLINK from this repository, never from the network.**
+   `install_agent_extensions.sh` resolves each extension's canonical source inside the
+   checkout and creates a symlink; its documented side-effect contract is "never copies,
+   never edits a config file, never touches the network". An npm package cannot be wired
+   through that seam without adding a package-manager and network path to an installer
+   that deliberately has neither.
+2. **A pinned, reviewed, tested copy is worth more here than an opaque dependency**
+   (§11.4.289 evidence class, §11.4.228). The valuable part of `@adeildo/pi-compact`
+   is small and deterministic — hide old tool output past a threshold, keep recent turns
+   and errors, leave a re-runnable stub — and the risky part (small-model
+   summarisation) is exactly the part this repository does not want in a governance
+   runtime.
+
+So the capability was implemented as `plugins/pi-context-pruner/`: version-controlled,
+wired by the same symlink seam, covered by 14 executed assertions plus 4 killed §1.1
+mutants, and deliberately **without** any LLM call, network access or transcript
+mutation. It uses Pi's documented `context` hook, whose contract is "modify messages
+non-destructively", so the on-disk transcript is never rewritten.
+
+Honest boundary (§11.4.6): the reimplementation covers the deterministic subset only. It
+does **not** summarise, does **not** compact, and therefore makes no claim to the
+"about a third" cost reduction `@adeildo/pi-compact` reports from its own session corpus.
+Its measured property is narrower and testable: old tool output beyond a measured token
+threshold is replaced by one line, and no error, no recent turn and no user or assistant
+message is ever touched.
 
 ## Liveness evidence
 
