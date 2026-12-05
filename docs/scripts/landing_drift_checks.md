@@ -1,0 +1,81 @@
+# landing_drift_checks — guide
+
+**Revision:** 1
+**Last modified:** 2026-12-05T10:06:00Z
+
+Source: `constitution/scripts/release/lib/landing_drift_checks.sh` (62 lines).
+Consumers: [`land_vehicle`](land_vehicle.md) publish step 6b, and
+[`pr_landing_check`](pr_landing_check.md).
+
+## Overview
+
+The **ONE** list and runner of the derived-file drift checks that **every** landing path onto `main`
+must run (CON-144 recurrence; audit 2026-11-16 F5/F6; CON-443). Sourced, never run:
+
+```sh
+. scripts/release/lib/landing_drift_checks.sh
+ldc_run <root> <base> <head> <evidence dir>
+```
+
+Both landing paths call `ldc_run`, so both run the same checks with the same rules, and a new check is
+added here **once**.
+
+## Prerequisites
+
+- `bash`, `git`, the check scripts in the candidate tree.
+
+## Usage
+
+| Argument | Meaning |
+| --- | --- |
+| `<root>` | a clean working tree whose checked-out commit (`refs/heads/main` for the lander, a detached HEAD for the PR check) is the landing candidate; checks run there with `--root <root>` |
+| `<base>` | the commit `main` had before the landing |
+| `<head>` | the landing candidate commit |
+| `<evidence dir>` | where `drift_checks.tsv` is written |
+
+## Exit codes / failure contract
+
+A check is **REQUIRED** when its script is present in the tree of `<base>` **or** of `<head>`. The
+following are all FAILs:
+
+- a required script **missing** from `<head>` or from the working tree;
+- a **non-zero** exit (including `2 = BLIND`);
+- a **timeout** (`DRIFT_TIMEOUT` seconds).
+
+After the checks, the working tree must be **clean** and the candidate ref must still point at
+`<head>`. Results go to `<evidence dir>/drift_checks.tsv`.
+
+## Why "required if in base OR head"
+
+Taking only the head's scripts lets a change **delete a check** and pass. Taking only the base's lets a
+change add a check that silently never runs. The union closes both: a check that exists on either side
+must run, and its absence on the head is itself the finding.
+
+## Edge cases
+
+- **Blindness (`2`) is a FAIL.** A drift check that cannot determine its answer is exactly as blocking
+  as one that found drift; scoring it as "not drift" is the false-null this library exists to prevent.
+- **A hung check is a FAIL.** Without the timeout, one wedged script blocks the landing path forever
+  and the operator learns to skip the step.
+- The **clean-tree requirement after the run** catches a check that repairs the tree instead of
+  reporting: a check that edits the candidate makes the landing candidate something other than what
+  was reviewed.
+- The **candidate ref must still point at `<head>`** afterwards — a check that commits or checks out
+  would otherwise land something the reviewer never saw.
+- The evidence TSV is per-run and append-free: one landing, one record.
+
+## Internal behaviour
+
+Resolve the check scripts from both trees → run each against `<root>` with a per-check timeout →
+record `check / result / detail` → assert the tree is clean and the ref unmoved → return.
+
+## Related scripts
+
+- [`pr_landing_check`](pr_landing_check.md) — the pull-request caller.
+- [`land_vehicle`](land_vehicle.md) — the vehicle caller.
+- `scripts/badges/compute_badges.sh --check` — one of the drift checks it runs.
+
+## Last verified date
+
+2026-12-05 — the whole file (62 lines) header, the required-check rule and the FAIL set read at this
+revision. Not executed.

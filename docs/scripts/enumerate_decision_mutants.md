@@ -1,0 +1,85 @@
+# enumerate_decision_mutants — guide
+
+**Revision:** 1
+**Last modified:** 2026-12-05T10:25:00Z
+
+Source: `constitution/scripts/validation/enumerate_decision_mutants.py` (559 lines).
+Tests: [`test_enumerate_decision_mutants`](test_enumerate_decision_mutants.md) (fast guard) and
+[`test_enumerate_decision_mutants_r2_regression`](test_enumerate_decision_mutants_r2_regression.md).
+
+## Overview
+
+A mechanical decision-point mutation census (CON-158 / CON-147 round 6, §11.4.274).
+
+**Why it exists:** the class "a reviewer mutant of the guarded script survives" recurred in rounds 3,
+4 and 5 because each round's paired-mutant table was **written by hand**. Hand-written tables miss the
+mutant nobody thought of, and the miss is invisible: the report says "all killed".
+
+This tool enumerates the decision points of a fixed set of target scripts that are matched by its
+**closed list of single-edit operators**, runs each mutant against the target's regression test in a
+scratch copy of `scripts/`, and reports each mutant **KILLED**, **SURVIVED**, or **EQUIVALENT** (the
+last only with a recorded proof in the equivalence ledger).
+
+## Prerequisites
+
+- `python3`; the target scripts and their regression tests.
+
+## Usage
+
+```sh
+python3 scripts/validation/enumerate_decision_mutants.py --list      # enumerate, run nothing
+python3 scripts/validation/enumerate_decision_mutants.py             # full census (hours)
+```
+
+The full census runs every mutant against its test and **takes hours**; `--list` and the fast guard
+exist so the parts needing no mutant run are checked in seconds.
+
+## Exit codes / failure contract
+
+| Status | Meaning |
+| --- | --- |
+| `0` | every enumerated mutant is KILLED or has an EQUIVALENT proof |
+| non-zero | a SURVIVED mutant (a hole in the regression tests) |
+
+## The honest scope, stated by the tool itself
+
+Because the operator list is **closed**, the census enumerates the decision points **those operators
+match**, not every decision point of its targets. Reviewer mutants Y1, Y2, Y8, Y9 and Y10 are real
+decision-point mutants that no operator generates.
+
+That limitation was once described as "every decision point" / "closes the class" in the docstring, the
+meta-test header and the tracker text — and
+[`test_decision_mutant_census_wording_r1_regression`](test_decision_mutant_census_wording_r1_regression.md)
+exists to keep the honest wording in place. A tool that overstates its coverage is worse than one with
+a narrow scope, because the narrow scope is auditable.
+
+## Edge cases
+
+- **EQUIVALENT requires a recorded proof** in the equivalence ledger. An unproven "equivalent" is a
+  survivor with an excuse.
+- **A ledger entry whose mutant is later KILLED is STALE** (`is_stale_killed()`, round-2 finding n2):
+  the proof has become false. An entry whose decision point no longer exists is stale too.
+- **Process cleanup is part of correctness** (round-2 finding n1): `run_bounded` killed only its own
+  process group, but GNU `timeout` starts a new process group, so children kept running up to 125 s
+  into the next mutant. Every process of the run's **session** is now killed, with the session id kept
+  across `setpgid` — a leaked child makes the next mutant's result untrustworthy.
+- The census mutates a **scratch copy** of `scripts/`, never the live tree.
+
+## Internal behaviour
+
+Load the target set → apply each closed-list operator to each match → for each mutant: write a scratch
+copy, run the target's regression test bounded, record KILLED/SURVIVED, restore → consult the
+equivalence ledger for survivors → report.
+
+## Related scripts
+
+- [`test_enumerate_decision_mutants`](test_enumerate_decision_mutants.md) — the fast structural guard.
+- [`test_enumerate_decision_mutants_r2_regression`](test_enumerate_decision_mutants_r2_regression.md)
+  — the n1/n2 regression guard.
+- [`test_decision_mutant_census_wording_r1_regression`](test_decision_mutant_census_wording_r1_regression.md)
+  — the honest-scope wording guard.
+
+## Last verified date
+
+2026-12-05 — docstring purpose, the closed-operator scope and the two round-2 fixes read at this
+revision. Not executed.
