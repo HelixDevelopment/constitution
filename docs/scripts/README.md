@@ -1,9 +1,7 @@
 # Script guides — index (§11.4.18 companion docs)
 
-**Revision:** 9
-**Last modified:** 2026-12-05T05:40:00Z
-**Revision:** 7
-**Last modified:** 2026-12-05T02:00:34Z
+**Revision:** 10
+**Last modified:** 2026-12-05T03:44:04Z
 
 Index of every `docs/scripts/*.md` companion guide. Each `scripts/**` tool a governed project runs
 carries one in-source documentation block **and** one guide here (§11.4.18). This file is the entry
@@ -38,8 +36,6 @@ state.
 | Mechanical-work tools (§11.4.274) | 16 |
 | Test-catalog engine | 12 |
 | Dependency-manifest verification (§11.4.31) | 6 |
-**Revision:** 10
-**Last modified:** 2026-12-05T06:00:00Z
 | Agent-stack posture (§11.4.252, CON-656) | 5 |
 | **Total guides indexed** | **228** |
 
@@ -897,3 +893,168 @@ NOT follow the `4 = SKIP` convention.
 - [retrieval_bench](retrieval_bench.md)
 - [test_lumen_mcp](test_lumen_mcp.md)
 - [test_mcp_project_resolution](test_mcp_project_resolution.md)
+
+## Runtime guards, label bus, decision layer, release and validation (CON-666)
+
+Companion guides added in one sweep across six directories. Each one leads with the tool's
+exit-code / failure contract, because that is the part a caller depends on: a hook that returns
+anything other than `0`/`2` is treated as ALLOW, a mutation harness that scores "the suite
+failed" without distinguishing a build error is a false kill, and a release label that a gate
+cannot back is the bluff the gate exists to stop. Where a script contradicts the house
+convention the guide says so instead of smoothing it over.
+
+### CodeGraph test and fixture suite (§11.4.78 single-writer, scope, patches)
+
+- [`cg_fp`](cg_fp.md)
+- [`lib_test`](lib_test.md)
+- [`run_scope_tests`](run_scope_tests.md)
+- [`stub_patch_tool`](stub_patch_tool.md)
+- [`stub_probe_tool`](stub_probe_tool.md)
+- [`t_scope_cases`](t_scope_cases.md)
+- [`t_scope_fixture`](t_scope_fixture.md)
+- [`t_scope_mutations`](t_scope_mutations.md)
+- [`test_bulk_classify_mutate`](test_bulk_classify_mutate.md)
+- [`test_bulk_classify_mutations`](test_bulk_classify_mutations.md)
+- [`test_codegraph_launch_class`](test_codegraph_launch_class.md)
+- [`test_codegraph_mcp`](test_codegraph_mcp.md)
+- [`test_codegraph_mcp_mutate`](test_codegraph_mcp_mutate.md)
+- [`test_codegraph_mcp_mutations`](test_codegraph_mcp_mutations.md)
+- [`test_codegraph_mcp_preflight`](test_codegraph_mcp_preflight.md)
+- [`test_codegraph_mcp_preflight_mutate`](test_codegraph_mcp_preflight_mutate.md)
+- [`test_codegraph_mcp_preflight_mutations`](test_codegraph_mcp_preflight_mutations.md)
+- [`test_datafrag1_shape`](test_datafrag1_shape.md)
+- [`test_fk_cascade_probe`](test_fk_cascade_probe.md)
+- [`test_fk_cascade_probe_mutations`](test_fk_cascade_probe_mutations.md)
+- [`test_guard`](test_guard.md)
+- [`test_mcp_readonly`](test_mcp_readonly.md)
+- [`test_mcp_readonly_mutate`](test_mcp_readonly_mutate.md)
+- [`test_mcp_readonly_mutations`](test_mcp_readonly_mutations.md)
+- [`test_mcpro1_shape`](test_mcpro1_shape.md)
+- [`test_memfloor_mutate`](test_memfloor_mutate.md)
+- [`test_memfloor_mutations`](test_memfloor_mutations.md)
+- [`test_owed_report`](test_owed_report.md)
+- [`test_owed_report_mutations`](test_owed_report_mutations.md)
+- [`test_patch_machinery`](test_patch_machinery.md)
+- [`test_patch_machinery_mutations`](test_patch_machinery_mutations.md)
+- [`test_resolve1`](test_resolve1.md)
+- [`test_resolve1_dump`](test_resolve1_dump.md)
+- [`test_resolve1_fixture`](test_resolve1_fixture.md)
+- [`test_resolve1_mutate`](test_resolve1_mutate.md)
+- [`test_resolve1_mutations`](test_resolve1_mutations.md)
+- [`test_resolve2`](test_resolve2.md)
+- [`test_resolve2_fixture`](test_resolve2_fixture.md)
+- [`test_resolve2_mutate`](test_resolve2_mutate.md)
+- [`test_resolve2_mutations`](test_resolve2_mutations.md)
+- [`test_scope_exceptions`](test_scope_exceptions.md)
+- [`test_scope_exceptions_mutations`](test_scope_exceptions_mutations.md)
+- [`test_tripwire`](test_tripwire.md)
+- [`test_unit_safe`](test_unit_safe.md)
+- [`test_update_and_resync`](test_update_and_resync.md)
+- [`test_watch_startup_race`](test_watch_startup_race.md)
+- [`test_watch_startup_race_mutations`](test_watch_startup_race_mutations.md)
+
+### Label bus — hooks, adapters and renderers (§11.4.182)
+
+- [`_edit_config`](_edit_config.md)
+- [`aider-labelled`](aider-labelled.md)
+- [`aider-notify`](aider-notify.md)
+- [`cma_label_hook`](cma_label_hook.md)
+- [`codex-notify`](codex-notify.md)
+- [`crush-hook`](crush-hook.md)
+- [`fake_openai`](fake_openai.md)
+- [`gemini-hook`](gemini-hook.md)
+- [`hook_mutants`](hook_mutants.md)
+- [`kimi-hook`](kimi-hook.md)
+- [`label-agent-run`](label-agent-run.md)
+- [`label-sync-agent-register`](label-sync-agent-register.md)
+- [`label-sync-alias-switch`](label-sync-alias-switch.md)
+- [`label-sync-model-switch`](label-sync-model-switch.md)
+- [`label-sync-session-end`](label-sync-session-end.md)
+- [`label-sync-subagent-start`](label-sync-subagent-start.md)
+- [`label-sync-subagent-stop`](label-sync-subagent-stop.md)
+- [`prove_adapter_mutations`](prove_adapter_mutations.md)
+- [`prove_hook_mutations`](prove_hook_mutations.md)
+- [`prove_mcp_mutations`](prove_mcp_mutations.md)
+- [`qwen-hook`](qwen-hook.md)
+- [`shell-hook`](shell-hook.md)
+- [`test_real_agents`](test_real_agents.md)
+- [`test_render`](test_render.md)
+- [`tmux-status`](tmux-status.md)
+- [`watch-labels`](watch-labels.md)
+
+### Mechanical hooks (§11.4.109) and their suites
+
+- [`action_prefix_expand`](action_prefix_expand.md)
+- [`credential_scan_lib`](credential_scan_lib.md)
+- [`guard-branch-consistency`](guard-branch-consistency.md)
+- [`guard-destructive-paths`](guard-destructive-paths.md)
+- [`guard-evidence-store-write`](guard-evidence-store-write.md)
+- [`issue_sync_post_merge`](issue_sync_post_merge.md)
+- [`issue_sync_pre_commit`](issue_sync_pre_commit.md)
+- [`spelling_battery_report`](spelling_battery_report.md)
+- [`test_credential_scan_lib`](test_credential_scan_lib.md)
+- [`test_credential_scan_lib_akia_literal_free`](test_credential_scan_lib_akia_literal_free.md)
+- [`test_credential_scan_lib_subsuite_mutation_test`](test_credential_scan_lib_subsuite_mutation_test.md)
+- [`test_guard_agent_type_label`](test_guard_agent_type_label.md)
+- [`test_guard_branch_consistency`](test_guard_branch_consistency.md)
+- [`test_guard_bypasses`](test_guard_bypasses.md)
+- [`test_guard_destructive_paths`](test_guard_destructive_paths.md)
+- [`test_guard_evidence_store_write`](test_guard_evidence_store_write.md)
+- [`test_guard_forbidden_commands`](test_guard_forbidden_commands.md)
+- [`test_guard_nul_regression`](test_guard_nul_regression.md)
+- [`test_guard_track_branch_label`](test_guard_track_branch_label.md)
+- [`test_guard_work_track_binding`](test_guard_work_track_binding.md)
+- [`test_issue_sync_hooks`](test_issue_sync_hooks.md)
+- [`test_label_sync_hooks`](test_label_sync_hooks.md)
+
+### Decision layer (§11.4.279-§11.4.291)
+
+- [`bootstrap`](bootstrap.md)
+- [`install_report_timer`](install_report_timer.md)
+- [`jev-banner`](jev-banner.md)
+- [`jev-calibrate`](jev-calibrate.md)
+- [`jev-calibrate-schedule`](jev-calibrate-schedule.md)
+- [`jev-place`](jev-place.md)
+- [`jev-probe`](jev-probe.md)
+- [`jev-report`](jev-report.md)
+- [`jev-start-gate`](jev-start-gate.md)
+- [`jev-status`](jev-status.md)
+- [`lib_calibrate_rows`](lib_calibrate_rows.md)
+- [`lib_decide`](lib_decide.md)
+- [`lib_keys`](lib_keys.md)
+
+### Validation and verification harnesses (§11.4.2, §11.4.274)
+
+- [`check_provisional_verification_lines`](check_provisional_verification_lines.md)
+- [`enumerate_decision_mutants`](enumerate_decision_mutants.md)
+- [`git_env_class_census`](git_env_class_census.md)
+- [`meta_test_verification`](meta_test_verification.md)
+- [`pvl_reading_table`](pvl_reading_table.md)
+- [`run_verification`](run_verification.md)
+- [`test_decision_mutant_census_wording_r1_regression`](test_decision_mutant_census_wording_r1_regression.md)
+- [`test_enumerate_decision_mutants`](test_enumerate_decision_mutants.md)
+- [`test_enumerate_decision_mutants_r2_regression`](test_enumerate_decision_mutants_r2_regression.md)
+- [`test_meta_test_verification_r1_regression`](test_meta_test_verification_r1_regression.md)
+
+### Release engine (§11.4.290, §11.4.297, §11.4.300)
+
+- [`changelog_edit`](changelog_edit.md)
+- [`derive_release_facts`](derive_release_facts.md)
+- [`land_vehicle`](land_vehicle.md)
+- [`landing_drift_checks`](landing_drift_checks.md)
+- [`pr_landing_check`](pr_landing_check.md)
+- [`redact_cut`](redact_cut.md)
+- [`render_release_entry`](render_release_entry.md)
+- [`tag_and_release`](tag_and_release.md)
+
+### Totals
+
+| Area | Guides added |
+| --- | --- |
+| CodeGraph test and fixture suite | 47 |
+| Label bus — hooks, adapters and renderers | 26 |
+| Mechanical hooks | 22 |
+| Decision layer | 13 |
+| Validation and verification harnesses | 10 |
+| Release engine | 8 |
+| **Total added** | **126** |
