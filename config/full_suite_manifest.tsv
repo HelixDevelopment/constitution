@@ -953,6 +953,7 @@ tests/jev/fixtures/write_census.py	py	fixture	-	-	-	fixture path (not a test ent
 tests/jev/lib_assert.sh	sh	excluded	-	-	-	reason: helper: sourced by tests/jev/test_anchor_renumber_integrity.sh
 tests/jev/lib_token_proof.sh	sh	excluded	-	-	-	reason: helper: sourced by tests/jev/test_token_proof_chaos.sh
 tests/jev/run_all.sh	runall	entry	default	runall-members	-	auto
+tests/jev/run_all.sh	runall	entry	default	runall-members	-	override: runall-whole made the 65 default members one 1800 s unit, which the sweep could only ever truncate (measured 2026-12-05: 23 of 65 members in 1920 s); runall-members runs each member as its own 900 s unit and stops a default entry covering the 2 heavy members (manifest check rule)
 tests/jev/s4_round14_sweep_x_chaos_test.sh	sh	entry	heavy	bash	-	auto
 tests/jev/s4_round14_sweep_y_chaos_test.sh	sh	entry	heavy	bash	-	auto
 tests/jev/s4_round14_sweep_zd_chaos_test.sh	sh	entry	heavy	bash	-	auto

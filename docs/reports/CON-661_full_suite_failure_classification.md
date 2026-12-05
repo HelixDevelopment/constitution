@@ -2,6 +2,8 @@
 
 **Revision:** 5
 **Last modified:** 2026-12-05T08:32:49Z
+**Revision:** 7
+**Last modified:** 2026-12-05T10:57:49Z
 
 **Date:** 2026-12-05
 **Scope:** every unit in `config/full_suite_manifest.tsv` (default tier) re-run on this host, each failure
@@ -172,9 +174,38 @@ So the README advertises **ready** while the machine says **blocked** (§11.4.25
 §11.4.6). Not regenerated here: the truthful row flips Readiness to `blocked`, which is a readiness claim for the
 repository owner, not a side effect of a suite-classification change.
 
-### D14 (not fixed — suite mechanics) — 5 long units never finished inside the sweep's budget
-`scripts/fastcycle/tests/run_all.sh`, `tests/extensions/run_all.sh`,
-`scripts/gates/cm_killpg_pgid_guard_scope_selftest.sh` exceed 10 min each on this host. Not classified.
+### D14 (FIXED for jev; three others re-classified from measurement) — the "5 long units" were being CUT OFF, and the cut hid real failures
+
+**The defect was not that the units are slow. It was that a truncated unit reports a result the sweep never obtained.**
+A `TIMEOUT` row in this report names the unit and nothing else: which members had already run, which failed, and
+where the budget went were all discarded with the killed process. Re-running the units under a declared cap
+(2026-12-05, load 23.9 on 16 cores, §11.4.6 — every figure below is measured here, none inferred) shows that two
+of the "timeouts" were in fact **FAILING units whose failures the truncation had hidden**.
+
+First, the sweep's budget, read from the runner rather than assumed: `scripts/full_suite/run_full_suite.py:3692`
+gives **900 s per unit, doubled to 1800 s only for `go-test` runners and for a path ending in `run_all.sh`**.
+Second, and decisively, the runner does not run most of these as units at all: for a `runall-members` row
+(`run_full_suite.py:2620-2632`) the `run_all.sh` entry is planned `run=False` and **each default member becomes its
+own unit**, so the truncation only happens where a row is `runall-whole` or `runall-quick`.
+
+| # | unit | manifest runner | what the sweep actually runs | measured | verdict |
+| --- | --- | --- | --- | --- | --- |
+| 1 | `scripts/fastcycle/tests/run_all.sh` | `runall-members` | 165 separate member units at 900 s; the entry itself is not run | 71 of 165 members in 5400 s (4 cut at its own 240 s per-member bound, 8 FAIL); projected full run ~3.5 h | already decomposed — no budget change needed |
+| 2 | `tests/sync/run_all.sh` | `runall-members` | 9 default members as their own units | whole run cut at 1920 s inside `test_faults` (heavy tier); default members measured: integration 145 s, e2e 8 s, security 29 s, determinism 34 s, ui 19 s, `test_full_automation` **FAILED**, `test_hardening` **FAILED** | already decomposed — see D17 |
+| 3 | `tests/jev/run_all.sh` | **was `runall-whole` → now `runall-members`** | was ONE unit at 1800 s for 65 members | 23 of 65 members in 1920 s (rc 124) | **FIXED** — 66 units at 900 s each |
+| 4 | `tests/extensions/run_all.sh` | `runall-quick` | ONE unit at 1800 s for 18 members | **783.63 s, rc 1, completes** — and FAILS on two real defects | fits its budget; the truncation was the only defect — see D17 |
+| 5 | `scripts/gates/cm_killpg_pgid_guard_scope_selftest.sh` | single file | ONE unit at 900 s | **571.49 s, rc 0, 275 `OK:` lines, `SCOPE TEST PASS`** | fits at this load with 37 % headroom; load-sensitive (D16 class) |
+
+**The fix, per unit.** #3 is the only one whose *shape* was wrong, and the manifest gate had already named the
+remedy in its own words — `tests/jev/run_all.sh: runall-whole covers heavy members [...] (use runall-quick or
+runall-members)`. Its row is now `runall-members`, so the 65 default members each get their own 900 s unit and a
+slow member can no longer starve the other 64; the two heavy members move to the tier they were always declared
+in and still run under `--include-heavy` (§11.4.40). Nothing is skipped and no assertion is weakened: `--verify-manifest`
+went from **20 problems to 19, with exactly one removed and none added** (the jev rule violation), and a direct
+call to the runner's own `plan()` confirms 66 runnable units at 900 s where there was one at 1800 s.
+
+#1, #2 and #5 need no budget change; each is either already decomposed by the runner or completes inside its
+budget. What remains wrong in them is not the budget but the *reporting* (D17, D18). No timeout was raised.
 
 ### D13 (not fixed — cause UNCONFIRMED, needs the pi-constitution suite owner)
 `tests/pi-constitution/run_all.sh` still fails after D9, now on the `cli` member:
@@ -209,7 +240,44 @@ the budget relative to a measured baseline, or SKIP on a measured load condition
 `tests/scaling/test_parallel_scaling.sh` does — but picking the new budget belongs to each script's owner; a
 number invented here would be a guess (§11.4.6). Not fixed.
 
-### KNOWN, not failures
+### D17 (NEW — found only because D14's truncation was removed) — two real, reproducible defects inside the units the sweep had reported as TIMEOUT
+
+Neither was visible in the original sweep: a `TIMEOUT` row says nothing about the members that had already run.
+Both reproduce **standalone and off the sweep**, so neither is load- or ordering-dependent, and both were
+re-run individually to confirm it rather than read off a single harness pass (§11.4.199, §11.4.6):
+
+- `tests/extensions/test_link_authority.sh` — **LA-T4**, 67 s standalone, rc 1:
+  `the authority wrote 1 entr(ies) OUTSIDE the project through an escaping .pi/ symlink`. An installer whose
+  write target is reached through a symlink that leaves the project is the §11.4.252 fail-open shape, and the
+  unit's own check exists because that is exactly what it is meant to refuse. Security-relevant: needs the
+  installer's owner, not a suite-mechanics fix.
+- `tests/extensions/test_relinked_counter.sh` — **C1 and C3**, 15 s standalone, `PASS 13 FAIL 2`:
+  `C1 the link now resolves to the canonical source (missing [-> …/plugins/pi-constitution/pi-constitution.ts])`
+  and `C3 installed counts the fresh links (missing [installed=12] in: … installed=13 …)`. A relinked symlink
+  points at a target it did not before, and the installed counter is off by one — an accounting defect in the
+  same installer, which would make a later "is it wired?" answer wrong in the reassuring direction.
+
+`tests/sync/run_all.sh` contributes two more of the same kind: `test_full_automation` and `test_hardening`
+FAILED inside the run that the sweep cut at 1920 s, and neither was ever reported. They are *not* re-diagnosed
+here (the same run was under the same load, so the honest statement is "refused, not yet root-caused"), and they
+are listed so that the next full pass starts from a known set rather than rediscovering them.
+
+### D18 (NEW — suite mechanics) — a member cut at its own bound is reported FAIL by `run_all.sh`, while the runner would have given it 900 s
+
+`scripts/fastcycle/tests/run_all.sh` bounds each member at `FASTCYCLE_TEST_TIMEOUT` (default **240 s**, its own
+header calls the value "engineering guess, not data"), and prints `TIMEOUT <name>` then counts it **FAIL**. The
+full-suite runner gives that same member **900 s** as its own unit. The two budgets disagree by a factor of 3.75,
+so a member that is merely slow is reported as a defect by one harness and as a pass by the other.
+
+Measured on this host: **71 of 165** members inside 5400 s, of which **4 members were cut at the 240 s bound**
+(`test_baseline_replay_r2_findings.sh`, `test_collect_baseline_red.sh`, `test_consumer_migrate_red.sh`,
+`test_consumer_required_mutations.sh`) and 8 FAILed. Those 4 consume 960 s — over half of the base 900 s unit
+budget — purely in bounds. This is the D16 class (a fixed wall-clock bound where the honest oracle is a measured
+baseline) applied to a *per-member* bound rather than a performance assertion, and the per-file header
+`# fastcycle-timeout-s: N` is already the sanctioned place to record a measured need. Not fixed here: which of
+the four is genuinely long and which merely slow under load needs each file timed alone, which is the owners'
+work, and inventing four numbers here would be the guess §11.4.6 forbids.
+
 `tests/gates/test_gate_env_census_jq_regions.sh` (rc 3, 5 KNOWN-FAIL cases K1-K5 -> CON-047) and
 `tests/gates/test_gate_env_census_closure.sh` are rows in `config/full_suite_known_failures.tsv`; the real runner
 counts them PASS-FULL-WITH-KNOWN. A triage harness that ignores that table reports them as FAIL — mine did, and
@@ -260,7 +328,7 @@ from a measurement, and the load-dependent claims are now preconditioned rather 
 | UNCONFIRMED                                  | D13 (pi-constitution `cli`: real cause not reproducible)                                                                                                                           |
 | (c) open — load-sensitive budgets            | D16 (2 units, timing-only failures, budgets are the owners\' call)                                                                                                                 |
 | KNOWN rows (not failures)                    | 2                                                                                                                                                                                  |
-| long-by-design, not finished                 | 5 (D14)                                                                                                                                                                            |
+| long-by-design, not finished                 | 5 (D14 — re-measured: 1 fixed, 2 already decomposed, 2 fit their budget) |
 
 Closed reason codes used: **`topology_unsupported`** only.
 
@@ -276,7 +344,7 @@ this report calls an artefact was reproduced under the artefact's condition and 
 TIMEOUTs are units that exceed 15 minutes on this host (`scripts/fastcycle/tests/run_all.sh`,
 `tests/jev/run_all.sh`, `tests/sync/run_all.sh`, `tests/extensions/run_all.sh`,
 `scripts/codegraph/tests/test_codegraph_mcp_preflight.sh`, `tests/release/test_land_vehicle.sh`,
-`tests/gates/test_fastcycle_real_db.sh` and siblings) — **not classified**, not green.
+`tests/gates/test_fastcycle_real_db.sh` and siblings) — **not classified** here, not green. *Correction (D14, re-measured 2026-12-05): the runner gives a `run_all.sh` unit 1800 s, not 900 s, and for a `runall-members` row it does not run the `run_all.sh` at all — it runs each default member as its own 900 s unit. Of the units named here, `tests/extensions/run_all.sh` completes in 783.63 s and FAILS on two real defects (D17), `tests/jev/run_all.sh` was the only one whose shape was wrong and is now decomposed, and the rest are either already decomposed or fit.*
 
 The default tier is 250 entries and several take 5-15 minutes each, so full coverage did not complete in this
 session: 250 entries x a multi-minute average is a multi-hour job. Running the real runner — with its tiers,
