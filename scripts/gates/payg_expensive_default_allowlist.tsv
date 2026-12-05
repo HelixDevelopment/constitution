@@ -1,0 +1,28 @@
+# payg_expensive_default_allowlist.tsv — §11.4.301 registered exceptions.
+#
+# Schema (parsed by scripts/gates/cm_payg_default_cheap_tier.sh):
+#   <alias>	<reason>
+#
+# RULES
+#   * One row per alias. Field 1 = the provider alias name (the *.env basename).
+#   * Field 2 MUST be a non-empty written REASON. A blank reason is not an
+#     exception, it is an un-registered violation (§11.4.227(A) — silent debt is
+#     forbidden; §11.4.6 — "because it is faster" is not a reason, a MEASURED
+#     justification is).
+#   * `fable` defaults can NEVER be registered here: §11.4.209/§11.4.231 forbid
+#     fable as a dispatch tier outright, so the gate rejects those before this
+#     file is consulted.
+#   * This file records intent; it does not change any host config. Delete a row
+#     the moment the alias moves to a cheap default.
+#   * Comment/blank lines are inert.
+#
+# Populated 2026-12-05 with the aliases whose expensive default is the PRODUCT,
+# not an accident: subscription coding plans that bill a flat fee and ship the
+# strong model as the whole point. Every metered pay-as-you-go alias is
+# deliberately ABSENT so the gate keeps failing until it is remediated.
+#
+# ALIAS	REASON
+kimi-code-plan-cn	Subscription coding plan (flat fee, not metered per token); the strong k3.1-pro model is the product being paid for, so a cheap default would under-deliver a capability already bought.
+kimi-code-plan-cn2	Subscription coding plan (flat fee, not metered per token); k3.1-pro is the plan's headline model and a cheap default would leave the purchased capability unused.
+kimi-code-plan-global3	Subscription coding plan (flat fee, not metered per token); k3.1-pro-highspeed is the plan's own tier naming, not a pay-as-you-go cost choice.
+chutes3	Chutes subscription quota (prepaid per-request allowance, not a per-token API key); the thinking model is chosen for reasoning quality within a fixed allowance the operator has already paid for.
