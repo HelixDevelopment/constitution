@@ -1,0 +1,25 @@
+{
+  "//": "Pyright configuration. Exists because several scripts resolve sibling libraries at RUNTIME through sys.path.insert(), which a static analyzer cannot follow, so `fc_common` and friends read as 'Import could not be resolved' even though the modules import fine when executed (verified by running them). Listing the library roots here lets Pyright resolve them statically too, so the finding reflects reality instead of a pattern the analyzer cannot see.",
+  "extraPaths": [
+    "scripts/fastcycle/lib",
+    "scripts/lib",
+    "scripts/gates/lib",
+    "scripts/anchors",
+    "scripts/codegraph",
+    "scripts/syncing",
+    "scripts",
+    "."
+  ],
+  "//exclude": "Build-side and generated trees are not hand-written source and are not linted here.",
+  "exclude": [
+    "**/node_modules",
+    "**/.git",
+    "**/__pycache__",
+    "docs/qa",
+    "submodules",
+    ".claude",
+    "progressive/rules"
+  ],
+  "reportMissingImports": "error",
+  "reportMissingModuleSource": "none"
+}
