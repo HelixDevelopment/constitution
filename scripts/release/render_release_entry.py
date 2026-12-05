@@ -136,6 +136,11 @@ def verdict_words():
         node = [n for n in tree.body if isinstance(n, ast.Assign)
                 and any(getattr(t, "id", "") == "RETEST_RESULTS" for t in n.targets)]
         table = ast.literal_eval(node[0].value) if len(node) == 1 else None
+        # Explicit rather than relying on the TypeError the iteration below would raise:
+        # a missing or duplicated RETEST_RESULTS is a malformed runner, and saying so
+        # directly keeps the refusal reason honest instead of incidental.
+        if table is None:
+            raise ValueError("RETEST_RESULTS missing or duplicated")
         words = [(w, c) for (w, rc, c) in table
                  if isinstance(w, str) and re.fullmatch(r"[A-Z][A-Z-]*[A-Z]", w) and isinstance(rc, int) and c in NOTES]
         if len(words) != len(table) or not words or len({w for w, _ in words}) != len(words):

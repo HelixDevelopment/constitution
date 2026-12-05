@@ -128,6 +128,7 @@ EXIT  0 done; 1 a refusal, a conflict or a verify mismatch; 2 usage; 3 BLIND (a 
       control needle).
 EVIDENCE CLASS  gate-logic (section 11.4.289): the tests drive the real engine on fixture copies.
 """
+
 import argparse
 import bisect
 import hashlib
@@ -140,12 +141,42 @@ import subprocess
 import sys
 import urllib.parse
 
-for _ge_v in ["GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_PREFIX", "GIT_COMMON_DIR", "GIT_OBJECT_DIRECTORY", "GIT_ALTERNATE_OBJECT_DIRECTORIES", "GIT_NAMESPACE", "GIT_SHALLOW_FILE", "GIT_GRAFT_FILE", "GIT_REPLACE_REF_BASE", "GIT_NO_REPLACE_OBJECTS", "GIT_QUARANTINE_PATH", "GIT_INTERNAL_SUPER_PREFIX"]:
+for _ge_v in [
+    "GIT_DIR",
+    "GIT_WORK_TREE",
+    "GIT_INDEX_FILE",
+    "GIT_PREFIX",
+    "GIT_COMMON_DIR",
+    "GIT_OBJECT_DIRECTORY",
+    "GIT_ALTERNATE_OBJECT_DIRECTORIES",
+    "GIT_NAMESPACE",
+    "GIT_SHALLOW_FILE",
+    "GIT_GRAFT_FILE",
+    "GIT_REPLACE_REF_BASE",
+    "GIT_NO_REPLACE_OBJECTS",
+    "GIT_QUARANTINE_PATH",
+    "GIT_INTERNAL_SUPER_PREFIX",
+]:
     _ge_os.environ.pop(_ge_v, None)
 
 # round 10 (R9-9): the repository-locating GIT_* variables (the list of CL_GIT_SCRUB_VARS in
 # scripts/lib/constitution_layout.sh); every git call of this file also gets an environment without them
-GIT_SCRUB_VARS = ["GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_PREFIX", "GIT_COMMON_DIR", "GIT_OBJECT_DIRECTORY", "GIT_ALTERNATE_OBJECT_DIRECTORIES", "GIT_NAMESPACE", "GIT_SHALLOW_FILE", "GIT_GRAFT_FILE", "GIT_REPLACE_REF_BASE", "GIT_NO_REPLACE_OBJECTS", "GIT_QUARANTINE_PATH", "GIT_INTERNAL_SUPER_PREFIX"]
+GIT_SCRUB_VARS = [
+    "GIT_DIR",
+    "GIT_WORK_TREE",
+    "GIT_INDEX_FILE",
+    "GIT_PREFIX",
+    "GIT_COMMON_DIR",
+    "GIT_OBJECT_DIRECTORY",
+    "GIT_ALTERNATE_OBJECT_DIRECTORIES",
+    "GIT_NAMESPACE",
+    "GIT_SHALLOW_FILE",
+    "GIT_GRAFT_FILE",
+    "GIT_REPLACE_REF_BASE",
+    "GIT_NO_REPLACE_OBJECTS",
+    "GIT_QUARANTINE_PATH",
+    "GIT_INTERNAL_SUPER_PREFIX",
+]
 
 
 def git_env():
@@ -157,8 +188,10 @@ PLAN_SCHEMA = "remint_ids.plan/7"
 # round 9 (F2): the line --annotate-foreign appends to a target item whose own text names an id the target
 # does not hold and the landing mints for another item (the provisional id of an unlanded vehicle); verify
 # carries its own copy of this text (V_ANNOTATE) and recomputes the ids, so a changed constant is caught
-ANNOTATE_LINE = ("Foreign ids (provisional ids of an unlanded vehicle, named before this landing; not the items "
-                 "that hold these numbers after it): ")
+ANNOTATE_LINE = (
+    "Foreign ids (provisional ids of an unlanded vehicle, named before this landing; not the items "
+    "that hold these numbers after it): "
+)
 DUP_VERDICTS = ("DISTINCT", "DISTINCT-but-similar", "UNDECIDED")
 DUP_HEADER = "vehicle_id\ttarget_id\tverdict\treason"
 DUP_LINE = re.compile(r"^Duplicate check \(section 11\.4\.214\):", re.MULTILINE)
@@ -166,40 +199,124 @@ DUP_LINE_FULL = re.compile(r"^Duplicate check \(section 11\.4\.214\):.*$", re.MU
 # round 10 (R9-6): the SHARED-PATH rule of scripts/workable-items/intake_lint.py, which the landed result
 # is linted with: a file (basename of 8 characters or more) named in an item's Affected-scope section and
 # named by an OPEN target item that the item's Duplicate check line does not name
-PATH_IN_SCOPE = re.compile(r"(?<![\w.-])((?:[\w.-]+/)*[\w.-]+\.(?:sh|py|go|tsv|yaml|yml|json))\b")
-SCOPE_SECTION = re.compile(r"^\*\*Affected scope / file-scope manifest:\*\*\n(.*?)(?:\n\n|\Z)", re.DOTALL | re.MULTILINE)
+PATH_IN_SCOPE = re.compile(
+    r"(?<![\w.-])((?:[\w.-]+/)*[\w.-]+\.(?:sh|py|go|tsv|yaml|yml|json))\b"
+)
+SCOPE_SECTION = re.compile(
+    r"^\*\*Affected scope / file-scope manifest:\*\*\n(.*?)(?:\n\n|\Z)",
+    re.DOTALL | re.MULTILINE,
+)
 DECL_SPEC = re.compile(r"([A-Z]+-[0-9]+)(?:=([A-Z]+-[0-9]+(?:,[A-Z]+-[0-9]+)*))?")
 KNOWN_TABLES = {
-    "items", "item_history", "sqlite_sequence", "obsolete_details", "operator_block_details",
-    "firebase_metadata", "logic_groups", "doc_segments", "test_diary", "repro_gate_exemptions", "meta",
+    "items",
+    "item_history",
+    "sqlite_sequence",
+    "obsolete_details",
+    "operator_block_details",
+    "firebase_metadata",
+    "logic_groups",
+    "doc_segments",
+    "test_diary",
+    "repro_gate_exemptions",
+    "meta",
 }
 ITEM_COLUMNS = [
-    "atm_id", "type", "status", "severity", "title", "description", "forensic_anchor", "closure_criteria",
-    "composes_with", "destination", "logic_group", "created_by", "assigned_to", "current_location", "body_md",
-    "representation", "closure_date", "round", "commit_ref", "parent_atm_id", "session_ref",
-    "reproduction_state", "reproduction_surface", "reproduction_evidence", "reproduction_red_cmd",
-    "reproduction_green_cmd", "reproduction_env", "reproduction_signature", "reproduction_blocker",
-    "reproduction_updated_at", "reproduction_updated_by", "investigation_state", "investigation_root_cause",
-    "investigation_evidence", "investigation_updated_at", "investigation_updated_by", "created_at",
+    "atm_id",
+    "type",
+    "status",
+    "severity",
+    "title",
+    "description",
+    "forensic_anchor",
+    "closure_criteria",
+    "composes_with",
+    "destination",
+    "logic_group",
+    "created_by",
+    "assigned_to",
+    "current_location",
+    "body_md",
+    "representation",
+    "closure_date",
+    "round",
+    "commit_ref",
+    "parent_atm_id",
+    "session_ref",
+    "reproduction_state",
+    "reproduction_surface",
+    "reproduction_evidence",
+    "reproduction_red_cmd",
+    "reproduction_green_cmd",
+    "reproduction_env",
+    "reproduction_signature",
+    "reproduction_blocker",
+    "reproduction_updated_at",
+    "reproduction_updated_by",
+    "investigation_state",
+    "investigation_root_cause",
+    "investigation_evidence",
+    "investigation_updated_at",
+    "investigation_updated_by",
+    "created_at",
     "last_modified",
 ]
 UPDATE_COLS = ["type", "severity", "title", "description", "created_by", "assigned_to"]
-REPRO = ["reproduction_state", "reproduction_surface", "reproduction_evidence", "reproduction_red_cmd",
-         "reproduction_green_cmd", "reproduction_env", "reproduction_signature", "reproduction_blocker"]
+REPRO = [
+    "reproduction_state",
+    "reproduction_surface",
+    "reproduction_evidence",
+    "reproduction_red_cmd",
+    "reproduction_green_cmd",
+    "reproduction_env",
+    "reproduction_signature",
+    "reproduction_blocker",
+]
 INV = ["investigation_state", "investigation_root_cause", "investigation_evidence"]
 BLOCKS = [("reproduction", REPRO), ("investigation", INV)]
 STAMPS = {n: [n + "_updated_at", n + "_updated_by"] for n, _ in BLOCKS}
 LIFECYCLE = ["status", "current_location"]
-REFUSED_COLS = ["forensic_anchor", "closure_criteria", "composes_with", "destination", "logic_group",
-                "parent_atm_id", "session_ref", "closure_date", "round", "commit_ref", "representation"]
-TEXT_REWRITE = ["title", "description", "reproduction_red_cmd", "reproduction_green_cmd", "reproduction_env",
-                "reproduction_signature", "reproduction_blocker", "investigation_root_cause"]
-OTHER_TABLES = ["operator_block_details", "firebase_metadata", "logic_groups", "test_diary", "repro_gate_exemptions"]
-CLOSE_STATUS = {"Fixed": "fixed", "Implemented": "implemented", "Completed": "completed", "Obsolete": "obsolete"}
+REFUSED_COLS = [
+    "forensic_anchor",
+    "closure_criteria",
+    "composes_with",
+    "destination",
+    "logic_group",
+    "parent_atm_id",
+    "session_ref",
+    "closure_date",
+    "round",
+    "commit_ref",
+    "representation",
+]
+TEXT_REWRITE = [
+    "title",
+    "description",
+    "reproduction_red_cmd",
+    "reproduction_green_cmd",
+    "reproduction_env",
+    "reproduction_signature",
+    "reproduction_blocker",
+    "investigation_root_cause",
+]
+OTHER_TABLES = [
+    "operator_block_details",
+    "firebase_metadata",
+    "logic_groups",
+    "test_diary",
+    "repro_gate_exemptions",
+]
+CLOSE_STATUS = {
+    "Fixed": "fixed",
+    "Implemented": "implemented",
+    "Completed": "completed",
+    "Obsolete": "obsolete",
+}
 CLOSURE_EVENTS = set(CLOSE_STATUS)
 FOREIGN_LINE = re.compile(r"^Foreign ids\b[^:\n]*:(.*)$", re.MULTILINE)
 # inside a script a declaration can only live in a comment: `# Foreign ids (...): ...` (also `//` and `--`)
-SCRIPT_FOREIGN_LINE = re.compile(r"^[ \t]*(?:#|//|--)[ \t]*(Foreign ids\b[^:\n]*:.*)$", re.MULTILINE)
+SCRIPT_FOREIGN_LINE = re.compile(
+    r"^[ \t]*(?:#|//|--)[ \t]*(Foreign ids\b[^:\n]*:.*)$", re.MULTILINE
+)
 SCRIPT_ARG = re.compile(r"[\w./-]+\.(?:sh|py|bash)\b")
 
 
@@ -239,18 +356,23 @@ def read_dup_resolution(path):
     """--dup-resolution FILE: rows (line, vehicle_id, target_id, verdict, reason), the duplicate checks the
     lander made at landing time against target items the vehicle never saw (round 9, F3)."""
     try:
-        lines = open(path, encoding="utf-8").read().splitlines()
+        with open(path, encoding="utf-8") as h:
+            lines = h.read().splitlines()
     except (OSError, UnicodeDecodeError) as e:
         raise Blind(f"--dup-resolution {path}: unreadable: {e}")
     if not lines or lines[0] != DUP_HEADER:
-        raise Blind(f"--dup-resolution {path}: no 'vehicle_id<TAB>target_id<TAB>verdict<TAB>reason' header")
+        raise Blind(
+            f"--dup-resolution {path}: no 'vehicle_id<TAB>target_id<TAB>verdict<TAB>reason' header"
+        )
     rows = []
     for n, line in enumerate(lines[1:], 2):
         if not line:
             continue
         f = line.split("\t")
         if len(f) != 4:
-            raise Blind(f"--dup-resolution {path} line {n}: want four TAB-separated fields")
+            raise Blind(
+                f"--dup-resolution {path} line {n}: want four TAB-separated fields"
+            )
         rows.append((n, f[0], f[1], f[2], f[3]))
     return rows
 
@@ -258,7 +380,8 @@ def read_dup_resolution(path):
 def landing_check(rows, target_sha):
     """The text appended to an own item's Duplicate check line for its landing-time rows."""
     return "Landing check (section 11.4.214) against target {}: {}.".format(
-        target_sha[:12], "; ".join(f"{t}: {v}, {r}" for t, v, r in rows))
+        target_sha[:12], "; ".join(f"{t}: {v}, {r}" for t, v, r in rows)
+    )
 
 
 def parse_decl(opt, specs):
@@ -288,10 +411,18 @@ def dup_rule_errors(rows, target_ids, minted_own, sup, dup_line_count, target_te
     for tag, vid, tid, verdict, reason in rows:
         if verdict == "SAME-DEFECT":
             if sup.get(vid) != tid:
-                errs.append(tag + f"SAME-DEFECT lands through --supersede {vid}={tid}, not as a landing check")
+                errs.append(
+                    tag
+                    + f"SAME-DEFECT lands through --supersede {vid}={tid}, not as a landing check"
+                )
                 continue
         elif verdict not in DUP_VERDICTS:
-            errs.append(tag + "verdict {!r} is outside {}".format(verdict, ", ".join(DUP_VERDICTS + ("SAME-DEFECT",))))
+            errs.append(
+                tag
+                + "verdict {!r} is outside {}".format(
+                    verdict, ", ".join(DUP_VERDICTS + ("SAME-DEFECT",))
+                )
+            )
             continue
         if tid not in target_ids:
             errs.append(tag + f"the target holds no {tid}")
@@ -300,24 +431,37 @@ def dup_rule_errors(rows, target_ids, minted_own, sup, dup_line_count, target_te
         elif not reason.strip() or ";" in reason or "\n" in reason:
             errs.append(tag + "the reason is empty or holds a semicolon")
         elif re.search(r"(?<![\w-])[A-Z]+-[0-9]+\b", reason):
-            errs.append(tag + "the reason names an id; name the item by its words, the target id is the row's")
+            errs.append(
+                tag
+                + "the reason names an id; name the item by its words, the target id is the row's"
+            )
         elif (vid, tid) in seen:
             errs.append(tag + f"{vid} and {tid} given twice ({seen[(vid, tid)]})")
         elif verdict != "SAME-DEFECT" and dup_line_count(vid) != 1:
             errs.append(tag + f"{vid} has no Duplicate check line, or more than one")
         else:
             seen[(vid, tid)] = tag.strip(": ")
-    same = {(vid, tid) for _, vid, tid, verdict, _ in rows if verdict == "SAME-DEFECT" and sup.get(vid) == tid}
+    same = {
+        (vid, tid)
+        for _, vid, tid, verdict, _ in rows
+        if verdict == "SAME-DEFECT" and sup.get(vid) == tid
+    }
     for vid, tid in sorted(sup.items()):
         if (vid, tid) in same:
             continue
         if vid == tid:
-            errs.append(f"--supersede {vid}={tid}: nothing records that the two are one defect: a shared number is not a "
-                        f"shared defect (the target's item calling itself {tid} says nothing), and no --dup-resolution "
-                        "row gives the pair SAME-DEFECT")
-        elif not re.search(r"(?<![\w-])" + re.escape(vid) + r"\b(?!-)", target_text(tid)):
-            errs.append(f"--supersede {vid}={tid}: nothing records that the two are one defect: the target's {tid} does not "
-                        f"name {vid}, and no --dup-resolution row gives the pair SAME-DEFECT")
+            errs.append(
+                f"--supersede {vid}={tid}: nothing records that the two are one defect: a shared number is not a "
+                f"shared defect (the target's item calling itself {tid} says nothing), and no --dup-resolution "
+                "row gives the pair SAME-DEFECT"
+            )
+        elif not re.search(
+            r"(?<![\w-])" + re.escape(vid) + r"\b(?!-)", target_text(tid)
+        ):
+            errs.append(
+                f"--supersede {vid}={tid}: nothing records that the two are one defect: the target's {tid} does not "
+                f"name {vid}, and no --dup-resolution row gives the pair SAME-DEFECT"
+            )
     return errs
 
 
@@ -327,26 +471,42 @@ def shared_path_pairs(V, T, own, m, sup, prefix):
     the pairs the landed result's SHARED-PATH lint reports unless a --dup-resolution row (or the item's
     --supersede) decides them (round 10, R9-6)."""
     tok = re.compile(r"(?<![\w-])" + re.escape(prefix) + r"-[0-9]+\b")
-    opens = [(tid, T[tid][0]) for tid in sorted(T, key=id_key)
-             if len(T[tid]) == 1 and str(T[tid][0]["current_location"] or "") == "Issues"]
+    opens = [
+        (tid, T[tid][0])
+        for tid in sorted(T, key=id_key)
+        if len(T[tid]) == 1 and str(T[tid][0]["current_location"] or "") == "Issues"
+    ]
     out = []
     for vid in own:
         if vid in sup or len(V.get(vid, [])) != 1:
             continue
         d = str(V[vid][0]["description"] or "")
         sc = SCOPE_SECTION.search(d)
-        names = {p.rsplit("/", 1)[-1] for p in PATH_IN_SCOPE.findall(sc.group(1) if sc else "")}
+        names = {
+            p.rsplit("/", 1)[-1]
+            for p in PATH_IN_SCOPE.findall(sc.group(1) if sc else "")
+        }
         names = {n for n in names if len(n) >= 8}
         if not names:
             continue
         dl = DUP_LINE_FULL.search(d)
-        named = {m.get(x.group(0), x.group(0)) if x.group(0) in own else x.group(0)
-                 for x in tok.finditer(dl.group(0))} if dl else set()
+        named = (
+            {
+                m.get(x.group(0), x.group(0)) if x.group(0) in own else x.group(0)
+                for x in tok.finditer(dl.group(0))
+            }
+            if dl
+            else set()
+        )
         for tid, t in opens:
             if tid in named:
                 continue
             text = str(t["title"] or "") + "\n" + str(t["description"] or "")
-            hit = sorted(n for n in names if re.search(r"(?<![\w.-])" + re.escape(n) + r"(?![\w-])", text))
+            hit = sorted(
+                n
+                for n in names
+                if re.search(r"(?<![\w.-])" + re.escape(n) + r"(?![\w-])", text)
+            )
             if hit:
                 out.append((vid, tid, hit[0]))
     return out
@@ -365,11 +525,15 @@ def ro(path):
         raise Blind(f"database not found: {path}")
     wal = path + "-wal"
     if os.path.isfile(wal) and os.path.getsize(wal) > 0:
-        raise Refusal(f"{path} has a non-empty -wal sidecar; checkpoint it first (its sha256 would not describe the "
-                      "pages sqlite reads)")
+        raise Refusal(
+            f"{path} has a non-empty -wal sidecar; checkpoint it first (its sha256 would not describe the "
+            "pages sqlite reads)"
+        )
     try:
         # the path is quoted: `?` and `#` in a file name are not URI syntax (round 4, R4-9)
-        c = sqlite3.connect(f"file:{urllib.parse.quote(os.path.abspath(path))}?mode=ro", uri=True)
+        c = sqlite3.connect(
+            f"file:{urllib.parse.quote(os.path.abspath(path))}?mode=ro", uri=True
+        )
         c.row_factory = sqlite3.Row
         c.execute("select count(*) from items").fetchone()
         return c
@@ -378,12 +542,18 @@ def ro(path):
 
 
 def check_schema(c, path):
-    tables = {r[0] for r in c.execute("select name from sqlite_master where type='table'")}
+    tables = {
+        r[0] for r in c.execute("select name from sqlite_master where type='table'")
+    }
     if tables != KNOWN_TABLES:
-        raise Blind(f"{path}: tables differ from the known set (no landing rule for them): extra {sorted(tables - KNOWN_TABLES)}, missing {sorted(KNOWN_TABLES - tables)}")
+        raise Blind(
+            f"{path}: tables differ from the known set (no landing rule for them): extra {sorted(tables - KNOWN_TABLES)}, missing {sorted(KNOWN_TABLES - tables)}"
+        )
     cols = [r[1] for r in c.execute("pragma table_info(items)")]
     if cols != ITEM_COLUMNS:
-        raise Blind(f"{path}: items columns differ from the known set: {sorted(set(cols) ^ set(ITEM_COLUMNS))}")
+        raise Blind(
+            f"{path}: items columns differ from the known set: {sorted(set(cols) ^ set(ITEM_COLUMNS))}"
+        )
 
 
 def schema_version(c):
@@ -412,6 +582,7 @@ def obsolete(c):
 
 # ---------------------------------------------------------------- producer: text rewriting
 
+
 class Foreign:
     """Ids of another tracker: single numbers and closed intervals, never expanded."""
 
@@ -422,7 +593,10 @@ class Foreign:
         p = re.escape(prefix)
         for fl in FOREIGN_LINE.finditer(text or ""):
             body = fl.group(1)
-            for r in re.finditer(r"(?<![\w-])" + p + r"-([0-9]+)(?:\.\.|–)(?:" + p + r"-)?([0-9]+)\b", body):
+            for r in re.finditer(
+                r"(?<![\w-])" + p + r"-([0-9]+)(?:\.\.|–)(?:" + p + r"-)?([0-9]+)\b",
+                body,
+            ):
                 lo, hi = int(r.group(1)), int(r.group(2))
                 self.spans.append((min(lo, hi), max(lo, hi)))
             for t in re.finditer(r"(?<![\w-])" + p + r"-([0-9]+)\b", body):
@@ -432,9 +606,17 @@ class Foreign:
         for part in (x.strip() for x in spec.split(",")):
             if not part:
                 continue
-            m = re.fullmatch(re.escape(prefix) + r"-([0-9]+)(?:\.\.(?:" + re.escape(prefix) + r"-)?([0-9]+))?", part)
+            m = re.fullmatch(
+                re.escape(prefix)
+                + r"-([0-9]+)(?:\.\.(?:"
+                + re.escape(prefix)
+                + r"-)?([0-9]+))?",
+                part,
+            )
             if not m:
-                raise Blind(f"cannot read id list item {part!r} (want {prefix}-N or {prefix}-a..{prefix}-b)")
+                raise Blind(
+                    f"cannot read id list item {part!r} (want {prefix}-N or {prefix}-a..{prefix}-b)"
+                )
             lo = int(m.group(1))
             hi = int(m.group(2)) if m.group(2) else lo
             self.spans.append((min(lo, hi), max(lo, hi)))
@@ -443,7 +625,9 @@ class Foreign:
         return n in self.nums or any(lo <= n <= hi for lo, hi in self.spans)
 
     def any_in(self, lo, hi):
-        return any(lo <= n <= hi for n in self.nums) or any(not (h < lo or item > hi) for item, h in self.spans)
+        return any(lo <= n <= hi for n in self.nums) or any(
+            not (h < lo or item > hi) for item, h in self.spans
+        )
 
 
 # Ids are ASCII digits ([0-9]): Python's \d also matches fullwidth and other Unicode digits, and int()
@@ -453,7 +637,9 @@ DASHES = "\u2010\u2011\u2012\u2013\u2014\u2015\u2212\u2e3a\u2e3b\ufe58\ufe63\uff
 
 def id_patterns(prefix):
     p = re.escape(prefix)
-    rng = re.compile(r"(?<![\w-])(" + p + r"-([0-9]+))(\.\.|–)(" + p + r"-)?([0-9]+)\b(?![-\w])")
+    rng = re.compile(
+        r"(?<![\w-])(" + p + r"-([0-9]+))(\.\.|–)(" + p + r"-)?([0-9]+)\b(?![-\w])"
+    )
     tok = re.compile(r"(?<![\w-])" + p + r"-([0-9]+)\b(?!-)")
     return rng, tok
 
@@ -464,20 +650,31 @@ def loose_patterns(prefix):
     after `between` (a plain `P-a and P-b` is a list)."""
     p = re.escape(prefix)
     tail = r"(" + p + r"-)?([0-9]+)\b(?![-\w])"
-    loose = re.compile(r"(?<![\w-])(" + p + r"-([0-9]+))(\s*(?:\.{2,3}|…|[~\u301c" + DASHES + r"])\s*|\s+-{1,2}\s+|-(?="
-                       + p + r"-)|\s+(?i:to|through|thru|till|until)\s+)" + tail)
-    between = re.compile(r"(?<![\w-])(?i:between)\s+(" + p + r"-([0-9]+))(\s+(?i:and)\s+)" + tail)
-    uni = re.compile(r"(?<![\w-])" + p + r"-(\d+)")  # Unicode digits on purpose: finds the non-ASCII ones
+    loose = re.compile(
+        r"(?<![\w-])("
+        + p
+        + r"-([0-9]+))(\s*(?:\.{2,3}|…|[~\u301c"
+        + DASHES
+        + r"])\s*|\s+-{1,2}\s+|-(?="
+        + p
+        + r"-)|\s+(?i:to|through|thru|till|until)\s+)"
+        + tail
+    )
+    between = re.compile(
+        r"(?<![\w-])(?i:between)\s+(" + p + r"-([0-9]+))(\s+(?i:and)\s+)" + tail
+    )
+    uni = re.compile(
+        r"(?<![\w-])" + p + r"-(\d+)"
+    )  # Unicode digits on purpose: finds the non-ASCII ones
     return loose, between, uni
 
 
 def in_path(line, pos, end):
     """True when line[pos:end] is part of a path: a slash just before or after it, or an extension after it."""
     before = line[pos - 1] if pos > 0 else ""
-    after = line[end:end + 2]
-    if before == "/" or after[:1] == "/" or re.match(r"\.\w", after):
-        return True
-    return False
+    after = line[end : end + 2]
+    # bool() keeps the documented True/False return: re.match returns a Match, not True
+    return bool(before == "/" or after[:1] == "/" or re.match(r"\.\w", after))
 
 
 class Rewriter:
@@ -487,10 +684,15 @@ class Rewriter:
         self.own_sorted = sorted(self.by_num)
         self.rng, self.tok = id_patterns(prefix)
         self.loose, self.between, self.uni = loose_patterns(prefix)
-        self.ambiguous = ambiguous  # moved ids that need a declaration (rewrite --target-db)
+        self.ambiguous = (
+            ambiguous  # moved ids that need a declaration (rewrite --target-db)
+        )
 
     def moved_in(self, lo, hi, foreign):
-        a, b = bisect.bisect_left(self.own_sorted, lo), bisect.bisect_right(self.own_sorted, hi)
+        a, b = (
+            bisect.bisect_left(self.own_sorted, lo),
+            bisect.bisect_right(self.own_sorted, hi),
+        )
         return [n for n in self.own_sorted[a:b] if not foreign.has(n)]
 
     def text(self, text, foreign, where):
@@ -505,12 +707,16 @@ class Rewriter:
             self._checks(line, foreign, where)
             parts, last = [], 0
             for r in self.rng.finditer(line):
-                chunk, n = self._tokens(line[last:r.start()], foreign, where, line, last)
+                chunk, n = self._tokens(
+                    line[last : r.start()], foreign, where, line, last
+                )
                 parts.append(chunk)
                 count += n
                 rs, n = self._range(r, foreign, where)
                 if n and in_path(line, r.start(), r.end()):
-                    raise Refusal(f"{where}: moved range {r.group(0)} is part of a path; a path is never rewritten")
+                    raise Refusal(
+                        f"{where}: moved range {r.group(0)} is part of a path; a path is never rewritten"
+                    )
                 parts.append(rs)
                 count += n
                 last = r.end()
@@ -527,8 +733,10 @@ class Rewriter:
         evidence path naming a moved own id passed the plan and only verify failed)."""
         _, n = self.text(text, foreign, where)
         if n:
-            raise Refusal(f"{where}: {text!r} names an id the map moves, in a value that is never rewritten; rename it or "
-                          "declare the id foreign")
+            raise Refusal(
+                f"{where}: {text!r} names an id the map moves, in a value that is never rewritten; rename it or "
+                "declare the id foreign"
+            )
         return text
 
     def _checks(self, line, foreign, where):
@@ -545,7 +753,9 @@ class Rewriter:
                 continue
             n = int(d)
             if n in self.by_num and not foreign.has(n):
-                raise Refusal(f"{where}: {u.group(0)} writes moved {self.by_num[n]} with non-ASCII digits")
+                raise Refusal(
+                    f"{where}: {u.group(0)} writes moved {self.by_num[n]} with non-ASCII digits"
+                )
         for rx in (self.loose, self.between):
             pos = 0
             while True:
@@ -556,8 +766,10 @@ class Rewriter:
                 if r.group(3) == "-":
                     lo, hi = int(r.group(2)), int(r.group(5))
                     if self.moved_in(min(lo, hi), max(lo, hi), foreign):
-                        raise Refusal(f"{where}: range {r.group(0)} joins its ids with a hyphen, which is never rewritten; write "
-                                      "the range with `..`")
+                        raise Refusal(
+                            f"{where}: range {r.group(0)} joins its ids with a hyphen, which is never rewritten; write "
+                            "the range with `..`"
+                        )
                     continue
                 self._check(r, foreign, where)
 
@@ -577,22 +789,35 @@ class Rewriter:
         if not moved:
             return moved
         if r.group(4) is None:
-            raise Refusal(f"{where}: short-form range {r.group(0)} holds a moved id; write both ends in full")
+            raise Refusal(
+                f"{where}: short-form range {r.group(0)} holds a moved id; write both ends in full"
+            )
         if lo > hi:
             raise Refusal(f"{where}: reverse range {r.group(0)} holds a moved id")
         if foreign.any_in(a, b):
             raise Refusal(f"{where}: range {r.group(0)} mixes foreign and moved ids")
         if len(moved) != b - a + 1:
-            raise Refusal(f"{where}: range {r.group(0)} is partly moved ({len(moved)} of {b - a + 1} ids)")
+            raise Refusal(
+                f"{where}: range {r.group(0)} is partly moved ({len(moved)} of {b - a + 1} ids)"
+            )
         for n in moved:
             k = self.by_num[n]
             if k in self.ambiguous:
-                raise Refusal(f"{where}: {k} in range {r.group(0)} is also a target id; declare it with --own or --foreign")
-        if self.by_num[a] != r.group(1) or self.by_num[b] != f"{self.prefix}-{r.group(5)}":
-            raise Refusal(f"{where}: range {r.group(0)} is written with a different zero padding than the moved ids")
+                raise Refusal(
+                    f"{where}: {k} in range {r.group(0)} is also a target id; declare it with --own or --foreign"
+                )
+        if (
+            self.by_num[a] != r.group(1)
+            or self.by_num[b] != f"{self.prefix}-{r.group(5)}"
+        ):
+            raise Refusal(
+                f"{where}: range {r.group(0)} is written with a different zero padding than the moved ids"
+            )
         new = [num(self.m[self.by_num[n]]) for n in moved]
         if new != list(range(new[0], new[0] + len(new))):
-            raise Refusal(f"{where}: range {r.group(0)} maps to ids that are not contiguous")
+            raise Refusal(
+                f"{where}: range {r.group(0)} maps to ids that are not contiguous"
+            )
         return moved
 
     def _tokens(self, s, foreign, where, line, offset):
@@ -605,11 +830,17 @@ class Rewriter:
                 return t.group(0)
             k = self.by_num[n]
             if t.group(0) != k:
-                raise Refusal(f"{where}: {t.group(0)} names moved {k} with a different zero padding")
+                raise Refusal(
+                    f"{where}: {t.group(0)} names moved {k} with a different zero padding"
+                )
             if in_path(line, offset + t.start(), offset + t.end()):
-                raise Refusal(f"{where}: moved id {k} is part of a path; a path is never rewritten")
+                raise Refusal(
+                    f"{where}: moved id {k} is part of a path; a path is never rewritten"
+                )
             if k in self.ambiguous:
-                raise Refusal(f"{where}: {k} is moved but the target also holds {k}; declare it with --own or --foreign")
+                raise Refusal(
+                    f"{where}: {k} is moved but the target also holds {k}; declare it with --own or --foreign"
+                )
             count += 1
             return self.m[k]
 
@@ -628,9 +859,11 @@ def item_foreign(versions, prefix, extra):
 
 # ---------------------------------------------------------------- planner
 
+
 def read_map(path):
     try:
-        lines = open(path, encoding="utf-8").read().splitlines()
+        with open(path, encoding="utf-8") as h:
+            lines = h.read().splitlines()
     except (OSError, UnicodeDecodeError) as e:
         raise Blind(f"map unreadable: {e}")
     if not lines or lines[0] != "old\tnew":
@@ -638,7 +871,11 @@ def read_map(path):
     m = {}
     for n, line in enumerate(lines[1:], 2):
         f = line.split("\t")
-        if len(f) != 2 or not re.fullmatch(r"[A-Z]+-[0-9]+", f[0]) or not re.fullmatch(r"[A-Z]+-[0-9]+", f[1]):
+        if (
+            len(f) != 2
+            or not re.fullmatch(r"[A-Z]+-[0-9]+", f[0])
+            or not re.fullmatch(r"[A-Z]+-[0-9]+", f[1])
+        ):
             raise Blind(f"map line {n} does not parse: {line!r}")
         if f[0] in m:
             raise Blind(f"map names {f[0]} twice")
@@ -651,7 +888,9 @@ def check_map(m):
         raise Blind("map is empty")
     if len(set(m.values())) != len(m):
         raise Blind("map gives two old ids one new id")
-    prefixes = {k.rsplit("-", 1)[0] for k in m} | {v.rsplit("-", 1)[0] for v in m.values()}
+    prefixes = {k.rsplit("-", 1)[0] for k in m} | {
+        v.rsplit("-", 1)[0] for v in m.values()
+    }
     if len(prefixes) != 1:
         raise Blind("map mixes prefixes: {}".format(",".join(sorted(prefixes))))
     return m, prefixes.pop()
@@ -669,9 +908,20 @@ def status_word(s):
     return norm(s).split(" ")[0]
 
 
-SLOT_PREFIXES = ("**Status:**", "**Reproduction:**", "**Investigation:**", "**Reopened-Details:**",
-                 "**Obsolete-Details:**")
-TEMPLATE_PREFIXES = ("**Type:**", "**Severity:**", "**Created-By:**", "**Assigned-To:**", "**Evidence:**")
+SLOT_PREFIXES = (
+    "**Status:**",
+    "**Reproduction:**",
+    "**Investigation:**",
+    "**Reopened-Details:**",
+    "**Obsolete-Details:**",
+)
+TEMPLATE_PREFIXES = (
+    "**Type:**",
+    "**Severity:**",
+    "**Created-By:**",
+    "**Assigned-To:**",
+    "**Evidence:**",
+)
 REOPEN_BULLET = re.compile(r"^- \*\*(?:By|On|Reason|Evidence):\*\*")
 
 
@@ -700,9 +950,13 @@ def unslotted(body, iid, template=False):
 
 def closure_evidence(rows):
     """The evidence of the latest `close` row (empty reason) among rows; else of the latest closure row."""
-    cl = [h for h in rows if h["event_type"] in CLOSURE_EVENTS and norm(h["evidence_path"])]
+    cl = [
+        h
+        for h in rows
+        if h["event_type"] in CLOSURE_EVENTS and norm(h["evidence_path"])
+    ]
     plain = [h for h in cl if not norm(h["reason"])]
-    pick = (plain or cl)
+    pick = plain or cl
     return pick[-1]["evidence_path"] if pick else None
 
 
@@ -717,7 +971,9 @@ def lifecycle_steps(iid, frm, to, v_od, new_hist, rewr, foreign, label, refuse):
         """Append the close step; return the status word it closes with, or None after a refusal."""
         ev = closure_evidence(new_hist)
         if not ev:
-            refuse(f"{label}: the vehicle closed it but has no new closure history row with evidence to replay")
+            refuse(
+                f"{label}: the vehicle closed it but has no new closure history row with evidence to replay"
+            )
             return None
         word = status_word(ts) if t_term else None
         if word is None:
@@ -727,7 +983,19 @@ def lifecycle_steps(iid, frm, to, v_od, new_hist, rewr, foreign, label, refuse):
             refuse(f"{label}: no closure kind to replay")
             return None
         ev = rewr.keep(ev, foreign, f"{label} closure evidence")
-        steps.append(("close", ["close", iid, "--db", "{DB}", "--status=" + CLOSE_STATUS[word], "--evidence=" + ev]))
+        steps.append(
+            (
+                "close",
+                [
+                    "close",
+                    iid,
+                    "--db",
+                    "{DB}",
+                    "--status=" + CLOSE_STATUS[word],
+                    "--evidence=" + ev,
+                ],
+            )
+        )
         return word
 
     def obs(status):
@@ -737,32 +1005,64 @@ def lifecycle_steps(iid, frm, to, v_od, new_hist, rewr, foreign, label, refuse):
         if v_od is None or status is None:
             return
         if status_word(status) != "Obsolete":
-            refuse(f"{label}: the vehicle's obsolete_details row cannot be replayed on a {status!r} item (the engine writes it "
-                   "only on an Obsolete item)")
+            refuse(
+                f"{label}: the vehicle's obsolete_details row cannot be replayed on a {status!r} item (the engine writes it "
+                "only on an Obsolete item)"
+            )
             return
         sup = norm(v_od["superseding_item"]) or "none"
         sup, _ = rewr.text(sup, foreign, f"{label} obsolete_details.superseding_item")
-        kept = {c: rewr.keep(norm(v_od[c]), foreign, f"{label} obsolete_details.{c}")
-                for c in ("since", "reason", "triple_check_evidence")}
-        steps.append(("obsolete-details", ["obsolete-details", iid, "--db", "{DB}", "--since=" + kept["since"],
-                                           "--reason=" + kept["reason"], "--superseding=" + sup,
-                                           "--evidence=" + kept["triple_check_evidence"]]))
+        kept = {
+            c: rewr.keep(norm(v_od[c]), foreign, f"{label} obsolete_details.{c}")
+            for c in ("since", "reason", "triple_check_evidence")
+        }
+        steps.append(
+            (
+                "obsolete-details",
+                [
+                    "obsolete-details",
+                    iid,
+                    "--db",
+                    "{DB}",
+                    "--since=" + kept["since"],
+                    "--reason=" + kept["reason"],
+                    "--superseding=" + sup,
+                    "--evidence=" + kept["triple_check_evidence"],
+                ],
+            )
+        )
 
     def reopen():
         ro_rows = [h for h in new_hist if h["event_type"] == "Reopened"]
         if not ro_rows:
-            refuse(f"{label}: the vehicle reopened it but has no new Reopened history row")
+            refuse(
+                f"{label}: the vehicle reopened it but has no new Reopened history row"
+            )
             return
-        h = {c: rewr.keep(norm(ro_rows[-1][c]), foreign, f"{label} Reopened row {c}")
-             for c in ("reason", "by", "on_date", "evidence_path")}
-        argv = ["reopen", "--id=" + iid, "--db", "{DB}", "--why=" + h["reason"], "--who=" + (h["by"] or "AI"),
-                "--when=" + h["on_date"], "--incident=" + h["evidence_path"]]
+        h = {
+            c: rewr.keep(norm(ro_rows[-1][c]), foreign, f"{label} Reopened row {c}")
+            for c in ("reason", "by", "on_date", "evidence_path")
+        }
+        argv = [
+            "reopen",
+            "--id=" + iid,
+            "--db",
+            "{DB}",
+            "--why=" + h["reason"],
+            "--who=" + (h["by"] or "AI"),
+            "--when=" + h["on_date"],
+            "--incident=" + h["evidence_path"],
+        ]
         if tl == "Fixed":
             argv.append("--location=Fixed")
         steps.append(("reopen", argv))
 
-    if (fs, fl) == (ts, tl) or (t_term and f_term and status_word(fs) == status_word(ts) and fl == tl):
-        obs(fs)  # the lifecycle is unchanged; a changed obsolete_details row is still replayed
+    if (fs, fl) == (ts, tl) or (
+        t_term and f_term and status_word(fs) == status_word(ts) and fl == tl
+    ):
+        obs(
+            fs
+        )  # the lifecycle is unchanged; a changed obsolete_details row is still replayed
     elif t_term and not f_term:
         obs(ts if close() else None)
     elif ts == "Reopened" and f_term:
@@ -773,8 +1073,22 @@ def lifecycle_steps(iid, frm, to, v_od, new_hist, rewr, foreign, label, refuse):
         reopen()
     elif not t_term and not f_term and fl == tl:
         ts = rewr.keep(ts, foreign, f"{label} status")
-        steps.append(("update-status", ["update", "--id=" + iid, "--db", "{DB}", "--location=" + fl, "--status=" + ts]))
-        obs(ts)  # refuses: the engine has no path to an obsolete_details row on an open item
+        steps.append(
+            (
+                "update-status",
+                [
+                    "update",
+                    "--id=" + iid,
+                    "--db",
+                    "{DB}",
+                    "--location=" + fl,
+                    "--status=" + ts,
+                ],
+            )
+        )
+        obs(
+            ts
+        )  # refuses: the engine has no path to an obsolete_details row on an open item
     else:
         refuse(f"{label}: no engine path from {fs!r} in {fl} to {ts!r} in {tl}")
     return steps
@@ -782,7 +1096,10 @@ def lifecycle_steps(iid, frm, to, v_od, new_hist, rewr, foreign, label, refuse):
 
 def block_steps(iid, loc, row, cols, rewr, foreign, label, prefix_name):
     state = norm(row[cols[0]])
-    by, at = norm(row[prefix_name + "_updated_by"]), norm(row[prefix_name + "_updated_at"])
+    by, at = (
+        norm(row[prefix_name + "_updated_by"]),
+        norm(row[prefix_name + "_updated_at"]),
+    )
     argv = ["update", "--id=" + iid, "--db", "{DB}", "--location=" + loc]
     if state in ("", "UNSET"):
         argv.append("--{}=UNSET".format(cols[0].replace("_", "-")))
@@ -798,8 +1115,17 @@ def block_steps(iid, loc, row, cols, rewr, foreign, label, prefix_name):
     # and an omitted one as the time of the replay (round 5, found by the branch sweep: `if at:` dropped an
     # empty stamp, so the landed block carried the replay's time); the author is the vehicle's, which the
     # engine requires with every state flag (an UNSET block clears it, so the fallback name never lands)
-    argv.append("--states-updated-by=" + (rewr.keep(by, foreign, f"{label} {prefix_name}_updated_by") or "remint_ids.py"))
-    argv.append("--states-updated-at=" + rewr.keep(at, foreign, f"{label} {prefix_name}_updated_at"))
+    argv.append(
+        "--states-updated-by="
+        + (
+            rewr.keep(by, foreign, f"{label} {prefix_name}_updated_by")
+            or "remint_ids.py"
+        )
+    )
+    argv.append(
+        "--states-updated-at="
+        + rewr.keep(at, foreign, f"{label} {prefix_name}_updated_at")
+    )
     return ("update-" + prefix_name, argv)
 
 
@@ -816,14 +1142,22 @@ def scripts_naming_moved(cmd, repo_root, m, prefix, foreign):
         if not os.path.isfile(full):
             continue
         try:
-            text = open(full, encoding="utf-8").read()
+            with open(full, encoding="utf-8") as h:
+                text = h.read()
         except (OSError, UnicodeDecodeError) as e:
             raise Blind(f"cannot read {full}: {e}")
         fo = Foreign()
         fo.add_text(text, prefix)
-        fo.add_text("\n".join(x.group(1) for x in SCRIPT_FOREIGN_LINE.finditer(text)), prefix)
-        moved = [t.group(0) for t in tok.finditer(text)
-                 if t.group(0) in moving and not fo.has(int(t.group(1))) and not foreign.has(int(t.group(1)))]
+        fo.add_text(
+            "\n".join(x.group(1) for x in SCRIPT_FOREIGN_LINE.finditer(text)), prefix
+        )
+        moved = [
+            t.group(0)
+            for t in tok.finditer(text)
+            if t.group(0) in moving
+            and not fo.has(int(t.group(1)))
+            and not foreign.has(int(t.group(1)))
+        ]
         if moved:
             hits.append("{} names {}".format(path, ",".join(sorted(set(moved)))))
     return hits
@@ -847,8 +1181,11 @@ def make_plan(a):
     new_ids = sorted(set(V) - set(B))
     for i in new_ids:
         if not rx.fullmatch(i):
-            refuse(f"{i}: a new vehicle id with non-ASCII digits" if rx_uni.fullmatch(i)
-                   else f"{i}: a new vehicle id outside the {prefix} prefix")
+            refuse(
+                f"{i}: a new vehicle id with non-ASCII digits"
+                if rx_uni.fullmatch(i)
+                else f"{i}: a new vehicle id outside the {prefix} prefix"
+            )
     own = sorted((i for i in new_ids if rx.fullmatch(i)), key=num)
     for i in sorted(set(B) - set(V)):
         refuse(f"{i}: the vehicle deleted a base item")
@@ -856,17 +1193,27 @@ def make_plan(a):
     tables = {k: {t: table_rows(c, t) for t in OTHER_TABLES} for k, c in con.items()}
     hist = {k: history(c) for k, c in con.items()}
     obs = {k: obsolete(c) for k, c in con.items()}
-    fast_forward = all(table_rows(con["target"], t) == table_rows(con["base"], t) for t in KNOWN_TABLES)
+    fast_forward = all(
+        table_rows(con["target"], t) == table_rows(con["base"], t) for t in KNOWN_TABLES
+    )
 
     for t in OTHER_TABLES:
         if tables["vehicle"][t] != tables["base"][t]:
-            refuse(f"table {t}: the vehicle changed it; the landing has no replay rule for it")
+            refuse(
+                f"table {t}: the vehicle changed it; the landing has no replay rule for it"
+            )
     seg_non_item = "select * from doc_segments where kind <> 'item' order by id"
-    if [tuple(r) for r in con["vehicle"].execute(seg_non_item)] != [tuple(r) for r in con["base"].execute(seg_non_item)]:
-        refuse("doc_segments: the vehicle changed a segment that is not an item segment")
+    if [tuple(r) for r in con["vehicle"].execute(seg_non_item)] != [
+        tuple(r) for r in con["base"].execute(seg_non_item)
+    ]:
+        refuse(
+            "doc_segments: the vehicle changed a segment that is not an item segment"
+        )
     for hid, h in hist["base"].items():
         if hist["vehicle"].get(hid) != h:
-            refuse(f'item_history row {hid} ({h["atm_id"]}): the vehicle rewrote or deleted a base history row')
+            refuse(
+                f"item_history row {hid} ({h['atm_id']}): the vehicle rewrote or deleted a base history row"
+            )
 
     sup_specs = parse_supersede(a.supersede)
     sup = {}
@@ -874,7 +1221,9 @@ def make_plan(a):
         m = {i: i for i in own}
         mode = "FAST-FORWARD"
         if sup_specs:
-            refuse("--supersede needs a REPLAY landing: the target is the base, so it added no item to land on")
+            refuse(
+                "--supersede needs a REPLAY landing: the target is the base, so it added no item to land on"
+            )
     else:
         mode = "REPLAY"
         # round 9 (F2): a superseded vehicle id lands on the target's item; only the others are minted
@@ -894,16 +1243,22 @@ def make_plan(a):
                 sup[vid] = tid
         for tid, vids in sorted(onto.items()):
             if len(vids) > 1:
-                refuse("--supersede {}: two vehicle ids land on {}".format(", ".join(f"{v}={tid}" for v in vids), tid))
+                refuse(
+                    "--supersede {}: two vehicle ids land on {}".format(
+                        ", ".join(f"{v}={tid}" for v in vids), tid
+                    )
+                )
         minted = [o for o in own if o not in sup]
         if not own:
             m = {}
         else:
             if not any(rx.fullmatch(i) for i in T):
-                raise Blind(f"the target holds no {prefix} id: the next free number cannot be known")
+                raise Blind(
+                    f"the target holds no {prefix} id: the next free number cannot be known"
+                )
             width = len(own[0].rsplit("-", 1)[1])
             start = max(num(i) for i in T if rx.fullmatch(i)) + 1
-            m = {o: "%s-%0*d" % (prefix, width, start + k) for k, o in enumerate(minted)}
+            m = {o: f"{prefix}-{start + k:0{width}d}" for k, o in enumerate(minted)}
             stay = set(V) - set(own)
             for old, new in m.items():
                 if new in T:
@@ -931,7 +1286,10 @@ def make_plan(a):
             return None
         return r[0]
 
-    for i in sorted(set(B) & set(V), key=lambda x: (x.rsplit("-", 1)[0], num(x) if rx.fullmatch(x) else 0, x)):
+    for i in sorted(
+        set(B) & set(V),
+        key=lambda x: (x.rsplit("-", 1)[0], num(x) if rx.fullmatch(x) else 0, x),
+    ):
         if V[i] == B[i] and obs["vehicle"].get(i) == obs["base"].get(i):
             continue
         b, v = one_row(B, i), one_row(V, i)
@@ -944,44 +1302,79 @@ def make_plan(a):
         if bb_od is not None and vb_od is None:
             # round 5: no engine command removes an obsolete_details row, so the removal had no step and the
             # landing kept the row (found while killing the final sweep's check_od survivors)
-            refuse(f"{i}: the vehicle removed the obsolete_details row; no engine command removes one")
-        stamp_only = [n for n, cols in BLOCKS if not changed(v, b, cols)
-                      and changed(v, b, [n + "_updated_at", n + "_updated_by"])]
+            refuse(
+                f"{i}: the vehicle removed the obsolete_details row; no engine command removes one"
+            )
+        stamp_only = [
+            n
+            for n, cols in BLOCKS
+            if not changed(v, b, cols)
+            and changed(v, b, [n + "_updated_at", n + "_updated_by"])
+        ]
         for n in stamp_only:
-            refuse(f"{i}: only the {n} stamp changed; the engine stamps a block only when its content changes")
+            refuse(
+                f"{i}: only the {n} stamp changed; the engine stamps a block only when its content changes"
+            )
         if not dv:
             if norm(v["body_md"]) != norm(b["body_md"]):
-                refuse(f"{i}: body_md changed with no column change (not replayable through the engine)")
+                refuse(
+                    f"{i}: body_md changed with no column change (not replayable through the engine)"
+                )
             if norm(v["created_at"]) != norm(b["created_at"]):
-                notes.append(f"{i}: created_at differs from the base with no other change; not carried")
-            if not stamp_only and norm(v["body_md"]) == norm(b["body_md"]) and norm(v["created_at"]) == norm(b["created_at"]):
-                notes.append(f"{i}: only last_modified differs from the base; nothing to replay")
+                notes.append(
+                    f"{i}: created_at differs from the base with no other change; not carried"
+                )
+            if (
+                not stamp_only
+                and norm(v["body_md"]) == norm(b["body_md"])
+                and norm(v["created_at"]) == norm(b["created_at"])
+            ):
+                notes.append(
+                    f"{i}: only last_modified differs from the base; nothing to replay"
+                )
             continue
         for c in dv:
             if c in REFUSED_COLS:
                 refuse(f"{i}: the vehicle changed {c}, which has no replay rule")
-        new_hist = [h for hid, h in sorted(hist["vehicle"].items()) if h["atm_id"] == i and hid not in hist["base"]]
+        new_hist = [
+            h
+            for hid, h in sorted(hist["vehicle"].items())
+            if h["atm_id"] == i and hid not in hist["base"]
+        ]
         foreign = item_foreign([v, b], prefix, a.foreign)
         for col in TEXT_REWRITE:
             for t in rewr.tok.finditer(norm(b[col])):
                 if int(t.group(1)) in rewr.by_num and not foreign.has(int(t.group(1))):
-                    refuse(f"{i}: the base text of {col} already names {t.group(0)}, an id the vehicle minted later (ambiguous)")
+                    refuse(
+                        f"{i}: the base text of {col} already names {t.group(0)}, an id the vehicle minted later (ambiguous)"
+                    )
         if i not in T:
-            conflicts.append("{}: the target deleted the item; the vehicle changed {}".format(i, ",".join(dv)))
+            conflicts.append(
+                "{}: the target deleted the item; the vehicle changed {}".format(
+                    i, ",".join(dv)
+                )
+            )
             continue
         t = one_row(T, i)
         if t is None:
             continue
         tb_od = obs["target"].get(i)
         dt = changed(t, b, UPDATE_COLS + REPRO + INV + LIFECYCLE + REFUSED_COLS)
-        for n, cols in BLOCKS:  # a stamp the target changed alone is still a change of its block (R4-1b)
+        for (
+            n,
+            cols,
+        ) in (
+            BLOCKS
+        ):  # a stamp the target changed alone is still a change of its block (R4-1b)
             if not changed(t, b, cols):
                 dt += changed(t, b, STAMPS[n])
         if tb_od != bb_od:
             dt.append("obsolete_details")
         label = f"base {i}"
 
-        def vland(c, v=v):  # v bound at definition: the row of this item, never None here
+        def vland(
+            c, v=v, foreign=foreign, label=label
+        ):  # bound at definition (B023): this item's row, its foreign set and its label
             """The value the vehicle's change lands as: its text through the map, other columns as they are."""
             if c in TEXT_REWRITE:
                 return rewr.text(norm(v[c]), foreign, f"{label} {c}")[0]
@@ -992,7 +1385,9 @@ def make_plan(a):
         # run through the map
         clash, same = [], []
         for c in UPDATE_COLS + LIFECYCLE + REFUSED_COLS:
-            if c in dv and c in dt:  # vland keeps a non-text column as written (round 5: one rule, no branch)
+            if (
+                c in dv and c in dt
+            ):  # vland keeps a non-text column as written (round 5: one rule, no branch)
                 (same if vland(c) == norm(t[c]) else clash).append(c)
         if "obsolete_details" in dv and "obsolete_details" in dt:
             (same if vb_od == tb_od else clash).append("obsolete_details")
@@ -1000,30 +1395,60 @@ def make_plan(a):
         t_blocks = [n for n, cols in BLOCKS if changed(t, b, cols + STAMPS[n])]
         for n, cols in BLOCKS:
             if n in v_blocks and n in t_blocks:
-                converged = all(vland(c) == norm(t[c]) for c in cols) and not changed(v, t, STAMPS[n])
+                converged = all(vland(c) == norm(t[c]) for c in cols) and not changed(
+                    v, t, STAMPS[n]
+                )
                 (same if converged else clash).append(f"the {n} block")
         life_v = any(c in dv for c in LIFECYCLE + ["obsolete_details"])
         life_t = any(c in dt for c in LIFECYCLE + ["obsolete_details"])
         res = resolutions.get(i)
-        entry = {"id": i, "vehicle_changed": dv, "target_changed": dt, "resolution": res or ""}
+        entry = {
+            "id": i,
+            "vehicle_changed": dv,
+            "target_changed": dt,
+            "resolution": res or "",
+        }
         base_changes.append(entry)
         if clash or (dt and life_v) or (dv and life_t):
-            why = "both changed {}".format(",".join(clash)) if clash else "a lifecycle change on one side and a change on the other"
+            why = (
+                "both changed {}".format(",".join(clash))
+                if clash
+                else "a lifecycle change on one side and a change on the other"
+            )
             if res is None:
-                conflicts.append("{}: {} (vehicle {}; target {}); --resolve {}=target or =vehicle decides".format(i, why, ",".join(dv), ",".join(dt), i))
+                conflicts.append(
+                    "{}: {} (vehicle {}; target {}); --resolve {}=target or =vehicle decides".format(
+                        i, why, ",".join(dv), ",".join(dt), i
+                    )
+                )
                 continue
         elif dt:
-            merges.append("{}: vehicle {}, target {} ({})".format(
-                i, ",".join(dv), ",".join(dt), "the same change on both sides: " + ",".join(same) if same else "disjoint columns"))
+            merges.append(
+                "{}: vehicle {}, target {} ({})".format(
+                    i,
+                    ",".join(dv),
+                    ",".join(dt),
+                    "the same change on both sides: " + ",".join(same)
+                    if same
+                    else "disjoint columns",
+                )
+            )
         if res == "vehicle":
             # a block whose content both sides changed to the same values, with other stamps, cannot land the
             # vehicle's stamps: replaying the same content changes nothing, and the engine stamps a block only
             # when its content changes (found by verify in round 5)
-            stuck = [n for n, cols in BLOCKS if f"the {n} block" in clash and all(vland(c) == norm(t[c]) for c in cols)]
+            stuck = [
+                n
+                for n, cols in BLOCKS
+                if f"the {n} block" in clash
+                and all(vland(c) == norm(t[c]) for c in cols)
+            ]
             for n in stuck:
-                refuse(f"{i}: --resolve vehicle cannot land the {n} block: its content is already the target's and only "
-                       "the stamps differ, and the engine stamps a block only when its content changes; use "
-                       f"--resolve {i}=target")
+                refuse(
+                    f"{i}: --resolve vehicle cannot land the {n} block: its content is already the target's and only "
+                    "the stamps differ, and the engine stamps a block only when its content changes; use "
+                    f"--resolve {i}=target"
+                )
             if stuck:
                 continue
         if res == "target":
@@ -1044,24 +1469,57 @@ def make_plan(a):
                 k, argv = block_steps(i, loc, v, cols, rewr, foreign, label, n)
                 isteps.append({"item": i, "from": i, "kind": k, "argv": argv})
         if life_v:
-            for k, argv in lifecycle_steps(i, (norm(t["status"]), loc), v, vb_od if "obsolete_details" in dv else None,
-                                           new_hist, rewr, foreign, label, refuse):
+            for k, argv in lifecycle_steps(
+                i,
+                (norm(t["status"]), loc),
+                v,
+                vb_od if "obsolete_details" in dv else None,
+                new_hist,
+                rewr,
+                foreign,
+                label,
+                refuse,
+            ):
                 isteps.append({"item": i, "from": i, "kind": k, "argv": argv})
-        rerender = [s["kind"] for s in isteps if s["kind"] == "close"
-                    or (s["kind"] == "update" and any(x.startswith("--description=") for x in s["argv"]))]
-        if rerender and res is None and unslotted(t["body_md"], i) != unslotted(b["body_md"], i):
+        rerender = [
+            s["kind"]
+            for s in isteps
+            if s["kind"] == "close"
+            or (
+                s["kind"] == "update"
+                and any(x.startswith("--description=") for x in s["argv"])
+            )
+        ]
+        if (
+            rerender
+            and res is None
+            and unslotted(t["body_md"], i) != unslotted(b["body_md"], i)
+        ):
             if merges and merges[-1].startswith(i + ":"):
                 merges.pop()  # not a merge after all
-            conflicts.append("{}: the target changed the body outside the engine slots and the vehicle's {} re-renders "
-                             "it from the template, which would drop the target's text; --resolve {}=target or =vehicle "
-                             "decides".format(i, " and ".join(sorted(set(rerender))), i))
+            conflicts.append(
+                "{}: the target changed the body outside the engine slots and the vehicle's {} re-renders "
+                "it from the template, which would drop the target's text; --resolve {}=target or =vehicle "
+                "decides".format(i, " and ".join(sorted(set(rerender))), i)
+            )
             continue
         steps.extend(isteps)
         if norm(v["created_at"]) != norm(b["created_at"]):
-            notes.append("{}: created_at changed in the vehicle ({} -> {}); not carried (no engine command sets it; "
-                         "a close rewrites it, known engine defect)".format(i, b["created_at"], v["created_at"]))
+            notes.append(
+                "{}: created_at changed in the vehicle ({} -> {}); not carried (no engine command sets it; "
+                "a close rewrites it, known engine defect)".format(
+                    i, b["created_at"], v["created_at"]
+                )
+            )
 
-    superseded, annotations, landing_checks, dup_rows, target_own, xref = [], {}, {}, [], {}, []
+    superseded, annotations, landing_checks, dup_rows, target_own, xref = (
+        [],
+        {},
+        {},
+        [],
+        {},
+        [],
+    )
     if mode == "REPLAY":
         minted_new = {m[o]: o for o in own if o not in sup}
         # round 10 (R9-5): a reference is judged on the IDENTITY of the vehicle id it names, not on whether the
@@ -1084,8 +1542,16 @@ def make_plan(a):
             ft = item_foreign([t], prefix, a.foreign)
             # an id the vehicle's own text of the same item names as the item it lands as is the vehicle's
             # meaning, not a re-binding (a target that converged on the vehicle's post-map text)
-            vnames = {x.group(0) for r_ in V.get(i, []) for c in TEXT_REWRITE for x in tok.finditer(norm(r_[c]))}
-            for x in sorted({x.group(0) for c in TEXT_REWRITE for x in tok.finditer(norm(t[c]))}, key=num):
+            vnames = {
+                x.group(0)
+                for r_ in V.get(i, [])
+                for c in TEXT_REWRITE
+                for x in tok.finditer(norm(r_[c]))
+            }
+            for x in sorted(
+                {x.group(0) for c in TEXT_REWRITE for x in tok.finditer(norm(t[c]))},
+                key=num,
+            ):
                 if x == i or ft.has(num(x)):
                     continue
                 if x in minted_new and minted_new[x] in vnames and sup.get(x) != i:
@@ -1102,8 +1568,15 @@ def make_plan(a):
 
         def what(i, x):
             if x in sup:
-                return "the target's own item" if x in T else (f"the vehicle's {minted_new[x]}" if x in minted_new
-                                                               else "no item")
+                return (
+                    "the target's own item"
+                    if x in T
+                    else (
+                        f"the vehicle's {minted_new[x]}"
+                        if x in minted_new
+                        else "no item"
+                    )
+                )
             if x in minted_new:
                 return f"the vehicle's {minted_new[x]}"
             return "the target's own item" if x in T else "no item"
@@ -1112,89 +1585,170 @@ def make_plan(a):
             fl = flagged.get(i, {})
             a_ids, o_ids = ann.get(i, set()), town.get(i, set())
             if i in ann and i in town and ann[i] is None and town[i] is None:
-                refuse(f"--annotate-foreign {i} and --target-own {i} both without ids: name which id is which")
+                refuse(
+                    f"--annotate-foreign {i} and --target-own {i} both without ids: name which id is which"
+                )
                 continue
             if i in ann and ann[i] is None:
                 a_ids = set(fl) - (o_ids or set())
             if i in town and town[i] is None:
                 o_ids = {x for x, c in fl.items() if c == "XREF-AMBIGUOUS"} - a_ids
             if not fl:
-                for opt in [o_ for o_, d_ in (("--annotate-foreign", ann), ("--target-own", town)) if i in d_]:
+                for opt in [
+                    o_
+                    for o_, d_ in (("--annotate-foreign", ann), ("--target-own", town))
+                    if i in d_
+                ]:
                     refuse(f"{opt} {i}: the item names no provisional vehicle id")
                 continue
             for opt, ids in (("--annotate-foreign", a_ids), ("--target-own", o_ids)):
                 for x in sorted(ids - set(fl), key=num):
-                    refuse(f"{opt} {i}={x}: the item does not name {x} as a vehicle id that lands elsewhere")
+                    refuse(
+                        f"{opt} {i}={x}: the item does not name {x} as a vehicle id that lands elsewhere"
+                    )
             for x in sorted(a_ids & o_ids, key=num):
-                refuse(f"{i}: {x} is declared both the vehicle's (--annotate-foreign) and the target's (--target-own)")
+                refuse(
+                    f"{i}: {x} is declared both the vehicle's (--annotate-foreign) and the target's (--target-own)"
+                )
             for x in sorted(o_ids & set(fl), key=num):
                 if fl[x] != "XREF-AMBIGUOUS":
-                    refuse(f"--target-own {i}={x}: the target holds no item {x} of its own that the text could mean ({fl[x]})")
+                    refuse(
+                        f"--target-own {i}={x}: the target holds no item {x} of its own that the text could mean ({fl[x]})"
+                    )
             a_ok = sorted(a_ids & set(fl), key=num)
             for x in sorted(set(fl) - a_ids - o_ids, key=num):
                 c = fl[x]
                 if c == "XREF-SUPERSEDED":
-                    refuse(f"XREF-SUPERSEDED {i}: names {x}, the vehicle id this landing supersedes onto {i}; after the "
-                           f"landing {x} is {what(i, x)}; --annotate-foreign {i} declares it a foreign id")
+                    refuse(
+                        f"XREF-SUPERSEDED {i}: names {x}, the vehicle id this landing supersedes onto {i}; after the "
+                        f"landing {x} is {what(i, x)}; --annotate-foreign {i} declares it a foreign id"
+                    )
                 elif c == "XREF-AMBIGUOUS":
-                    refuse(f"XREF-AMBIGUOUS {i}: names {x}, which the target holds as its own item and the vehicle holds "
-                           f"as another item that lands as {m[x]}; --annotate-foreign {i}={x} declares it the vehicle's, "
-                           f"--target-own {i}={x} the target's")
+                    refuse(
+                        f"XREF-AMBIGUOUS {i}: names {x}, which the target holds as its own item and the vehicle holds "
+                        f"as another item that lands as {m[x]}; --annotate-foreign {i}={x} declares it the vehicle's, "
+                        f"--target-own {i}={x} the target's"
+                    )
                 elif x in minted_new:
-                    refuse(f"XREF-REBOUND {i}: names {x}, which the target does not hold and this landing mints for the "
-                           f"vehicle's {minted_new[x]}; --annotate-foreign {i} declares it a foreign id")
+                    refuse(
+                        f"XREF-REBOUND {i}: names {x}, which the target does not hold and this landing mints for the "
+                        f"vehicle's {minted_new[x]}; --annotate-foreign {i} declares it a foreign id"
+                    )
                 else:
-                    refuse(f"XREF-REBOUND {i}: names {x}, which the target does not hold; the vehicle's {x} lands as {m[x]}; "
-                           f"--annotate-foreign {i} declares it a foreign id")
+                    refuse(
+                        f"XREF-REBOUND {i}: names {x}, which the target does not hold; the vehicle's {x} lands as {m[x]}; "
+                        f"--annotate-foreign {i} declares it a foreign id"
+                    )
             for x in sorted(fl, key=num):
-                xref.append([i, x, fl[x], "annotate" if x in a_ok else "target-own" if x in o_ids else "undeclared"])
+                xref.append(
+                    [
+                        i,
+                        x,
+                        fl[x],
+                        "annotate"
+                        if x in a_ok
+                        else "target-own"
+                        if x in o_ids
+                        else "undeclared",
+                    ]
+                )
             if sorted(o_ids & set(fl), key=num):
                 target_own[i] = sorted(o_ids & set(fl), key=num)
             if not a_ok:
                 continue
             if i in replayed_items:
-                refuse(f"--annotate-foreign {i}: the landing also replays a vehicle change of the item; annotate it by "
-                       "hand after the landing")
+                refuse(
+                    f"--annotate-foreign {i}: the landing also replays a vehicle change of the item; annotate it by "
+                    "hand after the landing"
+                )
                 continue
             line = ANNOTATE_LINE + ", ".join(a_ok)
             annotations[i] = line
-            steps.append({"item": i, "from": i, "kind": "annotate",
-                          "argv": ["update", "--id=" + i, "--db", "{DB}", "--location=" + norm(T[i][0]["current_location"]),
-                                   "--description=" + norm(T[i][0]["description"]) + "\n\n" + line]})
+            steps.append(
+                {
+                    "item": i,
+                    "from": i,
+                    "kind": "annotate",
+                    "argv": [
+                        "update",
+                        "--id=" + i,
+                        "--db",
+                        "{DB}",
+                        "--location=" + norm(T[i][0]["current_location"]),
+                        "--description=" + norm(T[i][0]["description"]) + "\n\n" + line,
+                    ],
+                }
+            )
         for opt, d_ in (("--annotate-foreign", ann), ("--target-own", town)):
             for i in sorted(set(d_) - set(T), key=id_key):
                 refuse(f"{opt} {i}: the target holds no such item")
         # round 9 (F3) and round 10 (R9-6): landing-time duplicate checks against target items the vehicle
         # never saw; the rules are dup_rule_errors, which verify applies to the plan's rows again
-        rows_in = [(f"--dup-resolution line {n}: ", vid, tid, verdict, reason) for n, vid, tid, verdict, reason in (read_dup_resolution(a.dup_resolution) if a.dup_resolution else [])]
+        rows_in = [
+            (f"--dup-resolution line {n}: ", vid, tid, verdict, reason)
+            for n, vid, tid, verdict, reason in (
+                read_dup_resolution(a.dup_resolution) if a.dup_resolution else []
+            )
+        ]
+
         def dl_count(vid):
-            return len(DUP_LINE.findall(norm(V[vid][0]["description"]))) if len(V.get(vid, [])) == 1 else 0
+            return (
+                len(DUP_LINE.findall(norm(V[vid][0]["description"])))
+                if len(V.get(vid, [])) == 1
+                else 0
+            )
+
         def t_text(tid):
-            return "\n".join(norm(T[tid][0][c]) for c in TEXT_REWRITE) if len(T.get(tid, [])) == 1 else ""
-        errs = dup_rule_errors(rows_in, set(T), set(minted_new.values()), sup, dl_count, t_text)
+            return (
+                "\n".join(norm(T[tid][0][c]) for c in TEXT_REWRITE)
+                if len(T.get(tid, [])) == 1
+                else ""
+            )
+
+        errs = dup_rule_errors(
+            rows_in, set(T), set(minted_new.values()), sup, dl_count, t_text
+        )
         for e in errs:
             refuse(e)
         if not errs:
-            dup_rows = [[vid, tid, verdict, reason] for _, vid, tid, verdict, reason in rows_in]
+            dup_rows = [
+                [vid, tid, verdict, reason] for _, vid, tid, verdict, reason in rows_in
+            ]
         decided = {(r_[0], r_[1]) for r_ in dup_rows} | set(sup.items())
         for vid, tid, name in shared_path_pairs(V, T, own, m, sup, prefix):
             if (vid, tid) not in decided:
-                refuse(f"SHARED-PATH {vid}: names {name}, which the target's open {tid} names too, and no --dup-resolution row "
-                       "gives the pair a verdict (section 11.4.214)")
+                refuse(
+                    f"SHARED-PATH {vid}: names {name}, which the target's open {tid} names too, and no --dup-resolution row "
+                    "gives the pair a verdict (section 11.4.214)"
+                )
         # the --supersede backing (round 10, R9-7) is one of the dup_rule_errors rules since round 11
         target_sha = sha256_file(paths["target"])
-        for vid in sorted({r_[0] for r_ in dup_rows if r_[2] != "SAME-DEFECT"}, key=num):
-            rows_ = sorted(((t_, v_, r_) for o_, t_, v_, r_ in dup_rows if o_ == vid), key=lambda x: num(x[0]))
+        for vid in sorted(
+            {r_[0] for r_ in dup_rows if r_[2] != "SAME-DEFECT"}, key=num
+        ):
+            rows_ = sorted(
+                ((t_, v_, r_) for o_, t_, v_, r_ in dup_rows if o_ == vid),
+                key=lambda x: num(x[0]),
+            )
             landing_checks[m[vid]] = landing_check(rows_, target_sha)
         for old in own:
             v = one_row(V, old)
             if v is None:
                 continue
             if old in sup:
-                superseded.append({"vehicle_id": old, "target_id": sup[old], "title": norm(v["title"]),
-                                   "type": norm(v["type"]), "status": norm(v["status"]),
-                                   "description": norm(v["description"]),
-                                   "description_sha256": hashlib.sha256(norm(v["description"]).encode()).hexdigest()})
+                superseded.append(
+                    {
+                        "vehicle_id": old,
+                        "target_id": sup[old],
+                        "title": norm(v["title"]),
+                        "type": norm(v["type"]),
+                        "status": norm(v["status"]),
+                        "description": norm(v["description"]),
+                        "description_sha256": hashlib.sha256(
+                            norm(v["description"]).encode()
+                        ).hexdigest(),
+                    }
+                )
                 continue
             new = m[old]
             label = f"own {old}"
@@ -1207,10 +1761,20 @@ def make_plan(a):
                 k_ = next(k for k, ln in enumerate(lines_) if DUP_LINE.match(ln))
                 lines_[k_] = lines_[k_].rstrip() + " " + landing_checks[new]
                 rw["description"] = "\n".join(lines_)
-            kv = {c: rewr.keep(norm(v[c]), foreign, f"{label} {c}")
-                  for c in ("type", "severity", "created_by", "assigned_to")}
-            argv = ["add", kv["type"], kv["severity"], "--db", "{DB}", "--id=" + new,
-                    "--title=" + rw["title"], "--description=" + rw["description"]]
+            kv = {
+                c: rewr.keep(norm(v[c]), foreign, f"{label} {c}")
+                for c in ("type", "severity", "created_by", "assigned_to")
+            }
+            argv = [
+                "add",
+                kv["type"],
+                kv["severity"],
+                "--db",
+                "{DB}",
+                "--id=" + new,
+                "--title=" + rw["title"],
+                "--description=" + rw["description"],
+            ]
             if kv["created_by"]:
                 argv.append("--created-by=" + kv["created_by"])
             if kv["assigned_to"]:
@@ -1218,34 +1782,68 @@ def make_plan(a):
             steps.append({"item": new, "from": old, "kind": "add", "argv": argv})
             for n, cols in BLOCKS:
                 if norm(v[cols[0]]) not in ("", "UNSET"):
-                    k, argv = block_steps(new, "Issues", v, cols, rewr, foreign, label, n)
+                    k, argv = block_steps(
+                        new, "Issues", v, cols, rewr, foreign, label, n
+                    )
                     steps.append({"item": new, "from": old, "kind": k, "argv": argv})
             for c in REFUSED_COLS:
                 if norm(v[c]) and c != "representation":
                     refuse(f"{old}: {c} is set ({v[c]!r}), which add cannot carry")
             if norm(v["representation"]) not in ("", "section"):
-                refuse("{}: representation {!r} cannot be replayed".format(old, v["representation"]))
-            new_hist = [h for hid, h in sorted(hist["vehicle"].items()) if h["atm_id"] == old]
-            for k, argv in lifecycle_steps(new, ("Queued", "Issues"), v, obs["vehicle"].get(old), new_hist, rewr,
-                                           foreign, label, refuse):
+                refuse(
+                    "{}: representation {!r} cannot be replayed".format(
+                        old, v["representation"]
+                    )
+                )
+            new_hist = [
+                h for hid, h in sorted(hist["vehicle"].items()) if h["atm_id"] == old
+            ]
+            for k, argv in lifecycle_steps(
+                new,
+                ("Queued", "Issues"),
+                v,
+                obs["vehicle"].get(old),
+                new_hist,
+                rewr,
+                foreign,
+                label,
+                refuse,
+            ):
                 steps.append({"item": new, "from": old, "kind": k, "argv": argv})
     if a.repo_root and mode == "REPLAY":
         for i in sorted(V):
             for row in V[i]:
                 foreign = item_foreign([row], prefix, a.foreign)
                 for col in ("reproduction_red_cmd", "reproduction_green_cmd"):
-                    for hit in scripts_naming_moved(row[col], a.repo_root, m, prefix, foreign):
-                        refuse(f"{i} {col} runs {hit}: after the re-mint the script would test another item")
+                    for hit in scripts_naming_moved(
+                        row[col], a.repo_root, m, prefix, foreign
+                    ):
+                        refuse(
+                            f"{i} {col} runs {hit}: after the re-mint the script would test another item"
+                        )
     plan = {
-        "schema": PLAN_SCHEMA, "prefix": prefix, "mode": mode,
+        "schema": PLAN_SCHEMA,
+        "prefix": prefix,
+        "mode": mode,
         "sha256": {k: sha256_file(p) for k, p in paths.items()},
         "map": [[o, m[o]] for o in sorted(m, key=num)],
-        "resolutions": resolutions, "foreign_extra": list(a.foreign), "base_changes": base_changes, "merges": merges,
-        "conflicts": conflicts, "refusals": refusals, "notes": notes,
+        "resolutions": resolutions,
+        "foreign_extra": list(a.foreign),
+        "base_changes": base_changes,
+        "merges": merges,
+        "conflicts": conflicts,
+        "refusals": refusals,
+        "notes": notes,
         "steps": steps if mode == "REPLAY" else [],
-        "supersede": [[v_, t_] for v_, t_ in sorted(sup.items(), key=lambda x: num(x[0]))],
-        "superseded": superseded, "annotations": annotations, "dup_resolutions": dup_rows,
-        "landing_checks": landing_checks, "target_own": target_own, "xref": xref,
+        "supersede": [
+            [v_, t_] for v_, t_ in sorted(sup.items(), key=lambda x: num(x[0]))
+        ],
+        "superseded": superseded,
+        "annotations": annotations,
+        "dup_resolutions": dup_rows,
+        "landing_checks": landing_checks,
+        "target_own": target_own,
+        "xref": xref,
     }
     return plan
 
@@ -1258,12 +1856,28 @@ def cmd_plan(a):
         # as the usage text says, so it can be read; it holds that one refusal and no step, and replay and
         # verify refuse it
         paths = {"vehicle": a.vehicle_db, "base": a.base_db, "target": a.target_db}
-        plan = {"schema": PLAN_SCHEMA, "prefix": a.prefix, "mode": "REFUSED",
-                "sha256": {k: sha256_file(p) for k, p in paths.items()}, "map": [], "resolutions": {},
-                "foreign_extra": list(a.foreign), "base_changes": [], "merges": [], "conflicts": [],
-                "refusals": [str(e)], "notes": ["the plan stopped at this refusal; later items were not read"],
-                "steps": [], "supersede": [], "superseded": [], "annotations": {}, "dup_resolutions": [],
-                "landing_checks": {}, "target_own": {}, "xref": []}
+        plan = {
+            "schema": PLAN_SCHEMA,
+            "prefix": a.prefix,
+            "mode": "REFUSED",
+            "sha256": {k: sha256_file(p) for k, p in paths.items()},
+            "map": [],
+            "resolutions": {},
+            "foreign_extra": list(a.foreign),
+            "base_changes": [],
+            "merges": [],
+            "conflicts": [],
+            "refusals": [str(e)],
+            "notes": ["the plan stopped at this refusal; later items were not read"],
+            "steps": [],
+            "supersede": [],
+            "superseded": [],
+            "annotations": {},
+            "dup_resolutions": [],
+            "landing_checks": {},
+            "target_own": {},
+            "xref": [],
+        }
     with open(a.out, "w", encoding="utf-8") as h:
         json.dump(plan, h, ensure_ascii=False, indent=1, sort_keys=True)
         h.write("\n")
@@ -1271,9 +1885,14 @@ def cmd_plan(a):
         with open(a.map_out, "w", encoding="utf-8") as h:
             h.write("old\tnew\n" + "".join(f"{o}\t{n}\n" for o, n in plan["map"]))
     for c in plan["base_changes"]:
-        print("BASE-CHANGE {} vehicle={} target={}{}".format(c["id"], ",".join(c["vehicle_changed"]),
-                                                       ",".join(c["target_changed"]) or "-",
-                                                       " resolved=" + c["resolution"] if c["resolution"] else ""))
+        print(
+            "BASE-CHANGE {} vehicle={} target={}{}".format(
+                c["id"],
+                ",".join(c["vehicle_changed"]),
+                ",".join(c["target_changed"]) or "-",
+                " resolved=" + c["resolution"] if c["resolution"] else "",
+            )
+        )
     for v_, t_ in plan["supersede"]:
         print(f"SUPERSEDE {v_} -> {t_} (lands on the target's item; no row minted)")
     for i_, x_, c_, d_ in plan["xref"]:
@@ -1281,7 +1900,9 @@ def cmd_plan(a):
     for t_, line in sorted(plan["annotations"].items()):
         print(f"ANNOTATE {t_}: {line}")
     for t_, ids_ in sorted(plan["target_own"].items()):
-        print("TARGET-OWN {}: {} mean the target's own items".format(t_, ", ".join(ids_)))
+        print(
+            "TARGET-OWN {}: {} mean the target's own items".format(t_, ", ".join(ids_))
+        )
     for n_, lc in sorted(plan["landing_checks"].items()):
         print(f"LANDING-CHECK {n_}: {lc}")
     for x in plan["merges"]:
@@ -1293,19 +1914,37 @@ def cmd_plan(a):
     for x in plan["refusals"]:
         print("REFUSED " + x)
     mm = plan["map"]
-    print(f'RESULT: {"PLAN" if not plan["conflicts"] and not plan["refusals"] else "NOT-LANDABLE"} mode={plan["mode"]} own={len(mm)} base_changes={len(plan["base_changes"])} steps={len(plan["steps"])} conflicts={len(plan["conflicts"])} refusals={len(plan["refusals"])} first={mm[0][1] if mm else "-"} last={mm[-1][1] if mm else "-"}')
+    print(
+        f"RESULT: {'PLAN' if not plan['conflicts'] and not plan['refusals'] else 'NOT-LANDABLE'} mode={plan['mode']} own={len(mm)} base_changes={len(plan['base_changes'])} steps={len(plan['steps'])} conflicts={len(plan['conflicts'])} refusals={len(plan['refusals'])} first={mm[0][1] if mm else '-'} last={mm[-1][1] if mm else '-'}"
+    )
     return 0 if not plan["conflicts"] and not plan["refusals"] else 1
 
 
 def load_plan(path):
     try:
-        plan = json.load(open(path, encoding="utf-8"))
+        with open(path, encoding="utf-8") as h:
+            plan = json.load(h)
     except (OSError, ValueError) as e:
         raise Blind(f"plan unreadable: {e}")
     if not isinstance(plan, dict) or plan.get("schema") != PLAN_SCHEMA:
         raise Blind(f"plan has no {PLAN_SCHEMA} schema: {path}")
-    for k in ("sha256", "map", "steps", "conflicts", "refusals", "resolutions", "mode", "prefix", "supersede",
-              "superseded", "annotations", "dup_resolutions", "landing_checks", "target_own", "xref"):
+    for k in (
+        "sha256",
+        "map",
+        "steps",
+        "conflicts",
+        "refusals",
+        "resolutions",
+        "mode",
+        "prefix",
+        "supersede",
+        "superseded",
+        "annotations",
+        "dup_resolutions",
+        "landing_checks",
+        "target_own",
+        "xref",
+    ):
         if k not in plan:
             raise Blind(f"plan lacks {k!r}")
     return plan
@@ -1314,9 +1953,15 @@ def load_plan(path):
 def cmd_replay(a):
     plan = load_plan(a.plan)
     if plan["conflicts"] or plan["refusals"]:
-        raise Refusal(f'the plan has {len(plan["conflicts"])} conflict(s) and {len(plan["refusals"])} refusal(s); it cannot be replayed')
+        raise Refusal(
+            f"the plan has {len(plan['conflicts'])} conflict(s) and {len(plan['refusals'])} refusal(s); it cannot be replayed"
+        )
     if plan["mode"] != "REPLAY":
-        raise Refusal("the plan is {}: copy the vehicle database, there is nothing to replay".format(plan["mode"]))
+        raise Refusal(
+            "the plan is {}: copy the vehicle database, there is nothing to replay".format(
+                plan["mode"]
+            )
+        )
     steps = plan["steps"]
     if not a.apply:
         for p in steps:
@@ -1330,23 +1975,34 @@ def cmd_replay(a):
         raise Blind(f"target copy not found: {a.db}")
     wal = a.db + "-wal"
     if os.path.isfile(wal) and os.path.getsize(wal) > 0:
-        raise Refusal(f"{a.db} has a non-empty -wal sidecar; checkpoint it before the replay (the sha256 check reads the main file)")
+        raise Refusal(
+            f"{a.db} has a non-empty -wal sidecar; checkpoint it before the replay (the sha256 check reads the main file)"
+        )
     got = sha256_file(a.db)
     if got != plan["sha256"]["target"]:
-        raise Refusal("the target copy's sha256 {} is not the plan's target {}: re-plan against this target".format(got[:12], plan["sha256"]["target"][:12]))
+        raise Refusal(
+            "the target copy's sha256 {} is not the plan's target {}: re-plan against this target".format(
+                got[:12], plan["sha256"]["target"][:12]
+            )
+        )
     for k, p in enumerate(steps, 1):
         argv = [a.engine] + [x.replace("{DB}", a.db) for x in p["argv"]]
-        r = subprocess.run(argv, capture_output=True, text=True)
-        print(f'step {k} {p["kind"]} {p["item"]} rc={r.returncode}')
+        # check=False deliberately: a failing step is a reported STOPPED outcome whose captured output is
+        # written below; raising here would replace that diagnostic with a traceback
+        r = subprocess.run(argv, capture_output=True, text=True, check=False)
+        print(f"step {k} {p['kind']} {p['item']} rc={r.returncode}")
         if r.returncode != 0:
             sys.stderr.write(r.stdout[-600:] + r.stderr[-600:])
-            print(f"RESULT: STOPPED at step {k} of {len(steps)} (the target copy is partly replayed: discard it)")
+            print(
+                f"RESULT: STOPPED at step {k} of {len(steps)} (the target copy is partly replayed: discard it)"
+            )
             return 1
-    print(f'RESULT: APPLIED steps={len(steps)} items={len(plan["map"])}')
+    print(f"RESULT: APPLIED steps={len(steps)} items={len(plan['map'])}")
     return 0
 
 
 # ---------------------------------------------------------------- verify: an independent oracle
+
 
 def v_foreign_numbers(texts, prefix, extra_specs):
     """Separate reading of the Foreign ids declarations: (set of numbers, list of (lo, hi))."""
@@ -1363,7 +2019,7 @@ def v_foreign_numbers(texts, prefix, extra_specs):
                 if not mm:
                     break
                 lo = int(mm.group(1))
-                rest = body[mm.end():]
+                rest = body[mm.end() :]
                 sep = re.match(r"(\.\.|–)(" + re.escape(prefix) + r"-)?([0-9]+)", rest)
                 if sep:
                     hi = int(sep.group(3))
@@ -1389,7 +2045,9 @@ def v_is_foreign(n, fset):
 def v_split(text, prefix):
     """Split text into (skeleton pieces, id tokens). A token is a single id or a range."""
     p = re.escape(prefix)
-    pat = re.compile(r"(?<![\w-])(" + p + r"-[0-9]+(?:(?:\.\.|–)(?:" + p + r"-)?[0-9]+)?)(?![-\w])")
+    pat = re.compile(
+        r"(?<![\w-])(" + p + r"-[0-9]+(?:(?:\.\.|–)(?:" + p + r"-)?[0-9]+)?)(?![-\w])"
+    )
     pieces = pat.split(text or "")
     return pieces[0::2], pieces[1::2]
 
@@ -1406,7 +2064,10 @@ def v_expect(token, m, fset, prefix):
     own_in = [k for k in m if lo <= num(k) <= hi and not v_is_foreign(num(k), fset)]
     if not own_in:
         return token
-    first, last = token.split(sep)[0], "{}-{}".format(prefix, token.split(sep)[1].rsplit("-", 1)[-1])
+    first, last = (
+        token.split(sep)[0],
+        "{}-{}".format(prefix, token.split(sep)[1].rsplit("-", 1)[-1]),
+    )
     return f"{m.get(first, first)}{sep}{m.get(last, last)}"
 
 
@@ -1420,10 +2081,24 @@ def v_text_rules(text, m, fset, prefix):
     p = re.escape(prefix)
     moved = {num(k): k for k in m}
     for u in re.finditer(r"(?<![\w-])" + p + r"-(\d+)", text):
-        if not u.group(1).isascii() and int(u.group(1)) in moved and not v_is_foreign(int(u.group(1)), fset):
+        if (
+            not u.group(1).isascii()
+            and int(u.group(1)) in moved
+            and not v_is_foreign(int(u.group(1)), fset)
+        ):
             return f"id {u.group(0)} is written with non-ASCII digits"
-    pat = re.compile(r"(?<![\w-])((?i:between)\s+)?" + p + r"-([0-9]+)(\s*(?:\.\.\.?|…|[" + V_DASH + r"])\s*"
-                     r"|\s+--?\s+|-(?=" + p + r"-)|\s+(?i:to|through|thru|till|until|and)\s+)(" + p + r"-)?([0-9]+)(?![\w-])")
+    pat = re.compile(
+        r"(?<![\w-])((?i:between)\s+)?"
+        + p
+        + r"-([0-9]+)(\s*(?:\.\.\.?|…|["
+        + V_DASH
+        + r"])\s*"
+        r"|\s+--?\s+|-(?="
+        + p
+        + r"-)|\s+(?i:to|through|thru|till|until|and)\s+)("
+        + p
+        + r"-)?([0-9]+)(?![\w-])"
+    )
     pos = 0
     while True:
         r = pat.search(text, pos)
@@ -1446,7 +2121,9 @@ def v_text_rules(text, m, fset, prefix):
             return f"range {r.group(0)!r} is a short form"
         if lo > hi:
             return f"range {r.group(0)!r} is reverse"
-        if any(a <= n <= b for n in nums) or any(not (h < a or item > b) for item, h in spans):
+        if any(a <= n <= b for n in nums) or any(
+            not (h < a or item > b) for item, h in spans
+        ):
             return f"range {r.group(0)!r} mixes foreign and moved ids"
         if len(inside) != b - a + 1:
             return f"range {r.group(0)!r} is partly moved"
@@ -1479,34 +2156,85 @@ def verify_needles():
     m = {"P-5": "P-21", "P-6": "P-22", "P-7": "P-23"}
     f = v_foreign_numbers(["Foreign ids (other tracker): P-6"], "P", [])
     cases = [
-        ("P-5 and P-6", "P-21 and P-6", f, True),        # P-6 foreign stays
-        ("P-5 and P-6", "P-21 and P-22", f, False),      # foreign re-pointed: must be caught (R3-2 needle)
+        ("P-5 and P-6", "P-21 and P-6", f, True),  # P-6 foreign stays
+        (
+            "P-5 and P-6",
+            "P-21 and P-22",
+            f,
+            False,
+        ),  # foreign re-pointed: must be caught (R3-2 needle)
         ("see P-5..P-7", "see P-21..P-23", ({0}, []), True),
         ("see P-5..P-7", "see P-21..P-7", ({0}, []), False),
-        ("P-5 x", "P-21 y", ({0}, []), False),           # skeleton change
+        ("P-5 x", "P-21 y", ({0}, []), False),  # skeleton change
         ("no ids", "no ids", ({0}, []), True),
-        ("see P-4 to P-6", "see P-4 to P-22", ({0}, []), False),   # loose partly moved range (R4-4)
-        ("see P-4..P-6", "see P-4..P-22", ({0}, []), False),       # tight partly moved range
-        ("see P-5 to P-7", "see P-21 to P-23", ({0}, []), True),   # a loose range, every id moved
+        (
+            "see P-4 to P-6",
+            "see P-4 to P-22",
+            ({0}, []),
+            False,
+        ),  # loose partly moved range (R4-4)
+        ("see P-4..P-6", "see P-4..P-22", ({0}, []), False),  # tight partly moved range
+        (
+            "see P-5 to P-7",
+            "see P-21 to P-23",
+            ({0}, []),
+            True,
+        ),  # a loose range, every id moved
         ("see P-4 and P-6", "see P-4 and P-22", ({0}, []), True),  # a list, not a range
-        ("see P-\uff15", "see P-\uff15", ({0}, []), False),        # a moved id in fullwidth digits (R4-5)
-        ("see P-5-P-6", "see P-5-P-6", ({0}, []), False),          # moved ids joined by a hyphen (round 5)
-        ("see between P-4 and P-6", "see between P-4 and P-22", ({0}, []), False),  # `between ... and` is a range
-        ("see P-5 to 7", "see P-21 to 7", ({0}, []), False),       # a short-form range of moved ids
-        ("see P-7 to P-5", "see P-23 to P-21", ({0}, []), False),  # a reverse range of moved ids
+        (
+            "see P-\uff15",
+            "see P-\uff15",
+            ({0}, []),
+            False,
+        ),  # a moved id in fullwidth digits (R4-5)
+        (
+            "see P-5-P-6",
+            "see P-5-P-6",
+            ({0}, []),
+            False,
+        ),  # moved ids joined by a hyphen (round 5)
+        (
+            "see between P-4 and P-6",
+            "see between P-4 and P-22",
+            ({0}, []),
+            False,
+        ),  # `between ... and` is a range
+        (
+            "see P-5 to 7",
+            "see P-21 to 7",
+            ({0}, []),
+            False,
+        ),  # a short-form range of moved ids
+        (
+            "see P-7 to P-5",
+            "see P-23 to P-21",
+            ({0}, []),
+            False,
+        ),  # a reverse range of moved ids
     ]
     m2 = {"P-5": "P-21", "P-6": "P-30"}
-    cases2 = [("see P-5 to P-6", "see P-21 to P-30", ({0}, []), False)]  # moved ids that land apart
+    cases2 = [
+        ("see P-5 to P-6", "see P-21 to P-30", ({0}, []), False)
+    ]  # moved ids that land apart
     for mm, cs in ((m, cases), (m2, cases2)):
         for want, got, fset, ok in cs:
             if (v_compare(want, got, mm, fset, "P") is None) != ok:
-                return "needle {!r} -> {!r} expected {}".format(want, got, "match" if ok else "mismatch")
+                return "needle {!r} -> {!r} expected {}".format(
+                    want, got, "match" if ok else "mismatch"
+                )
     return None
 
 
 # verify's partition of the item columns into landing units; a column outside it would go uncompared
-V_UNITS = (["atm_id"] + UPDATE_COLS + REFUSED_COLS + LIFECYCLE + [c for _, cols in BLOCKS for c in cols]
-           + [c for n, _ in BLOCKS for c in STAMPS[n]] + ["body_md", "created_at", "last_modified"])
+V_UNITS = (
+    ["atm_id"]
+    + UPDATE_COLS
+    + REFUSED_COLS
+    + LIFECYCLE
+    + [c for _, cols in BLOCKS for c in cols]
+    + [c for n, _ in BLOCKS for c in STAMPS[n]]
+    + ["body_md", "created_at", "last_modified"]
+)
 
 
 def cmd_verify(a):
@@ -1514,11 +2242,19 @@ def cmd_verify(a):
     if needle:
         raise Blind(f"verify control needle failed: {needle}")
     if sorted(V_UNITS) != sorted(ITEM_COLUMNS) or len(set(V_UNITS)) != len(V_UNITS):
-        raise Blind(f"verify's landing units do not partition the item columns: {sorted(set(V_UNITS) ^ set(ITEM_COLUMNS))}")
+        raise Blind(
+            f"verify's landing units do not partition the item columns: {sorted(set(V_UNITS) ^ set(ITEM_COLUMNS))}"
+        )
     plan = load_plan(a.plan)
     if plan["conflicts"] or plan["refusals"]:
-        raise Refusal(f'the plan has {len(plan["conflicts"])} conflict(s) and {len(plan["refusals"])} refusal(s): it was never landable, so there is no landing to verify')
-    for k, p in (("vehicle", a.vehicle_db), ("base", a.base_db), ("target", a.target_db)):
+        raise Refusal(
+            f"the plan has {len(plan['conflicts'])} conflict(s) and {len(plan['refusals'])} refusal(s): it was never landable, so there is no landing to verify"
+        )
+    for k, p in (
+        ("vehicle", a.vehicle_db),
+        ("base", a.base_db),
+        ("target", a.target_db),
+    ):
         if not os.path.isfile(p) or sha256_file(p) != plan["sha256"][k]:
             raise Refusal(f"the {k} database is not the one the plan was made from")
     m = {}
@@ -1541,9 +2277,13 @@ def cmd_verify(a):
     own = sorted((i for i in set(V) - set(B) if idrx.fullmatch(i)), key=num)
     for i in sorted(set(V) - set(B)):
         if not idrx.fullmatch(i):
-            bad.append(f"{i}: a new vehicle id that is not {prefix}-<ASCII digits>; the planner refuses it")
+            bad.append(
+                f"{i}: a new vehicle id that is not {prefix}-<ASCII digits>; the planner refuses it"
+            )
     if sorted(m) != own:
-        bad.append(f"the plan's map keys are not the own set the vehicle and base give ({len(m)} vs {len(own)})")
+        bad.append(
+            f"the plan's map keys are not the own set the vehicle and base give ({len(m)} vs {len(own)})"
+        )
     if plan["mode"] == "FAST-FORWARD":
         if set(R) != set(V):
             bad.append("FAST-FORWARD: the landed ids are not the vehicle ids")
@@ -1561,16 +2301,23 @@ def cmd_verify(a):
         sup[pair[0]] = pair[1]
     for vid, tid in sup.items():
         if tid not in T or tid in B:
-            bad.append(f"{vid} -> {tid}: a superseded id must land on an item the target added")
+            bad.append(
+                f"{vid} -> {tid}: a superseded id must land on an item the target added"
+            )
     minted = {o: n for o, n in m.items() if o not in sup}
     want_ids = set(T) | set(minted.values())
     if set(R) != want_ids:
-        bad.append(f"landed ids: missing {sorted(want_ids - set(R))[:5]}, extra {sorted(set(R) - want_ids)[:5]}")
+        bad.append(
+            f"landed ids: missing {sorted(want_ids - set(R))[:5]}, extra {sorted(set(R) - want_ids)[:5]}"
+        )
     inv = {new: old for old, new in m.items()}
 
     def fset_for(rows):
-        return v_foreign_numbers([norm(r.get(c)) for r in rows for c in TEXT_REWRITE + ["body_md"]], prefix,
-                                 plan.get("foreign_extra") or [])
+        return v_foreign_numbers(
+            [norm(r.get(c)) for r in rows for c in TEXT_REWRITE + ["body_md"]],
+            prefix,
+            plan.get("foreign_extra") or [],
+        )
 
     def same_text(i, col, want, got, fset):
         why = v_compare(norm(want), norm(got), m, fset, prefix)
@@ -1583,9 +2330,17 @@ def cmd_verify(a):
         for x, y in zip(tw, tg):
             if x != y and "." not in x and "–" not in x and sup.get(x) != y:
                 vr, rr = V.get(x), R.get(y)
-                if not vr or not rr or v_split(norm(vr[0]["title"]), prefix)[0] != v_split(norm(rr[0]["title"]), prefix)[0] \
-                        or vr[0]["type"] != rr[0]["type"] or norm(vr[0]["created_by"]) != norm(rr[0]["created_by"]):
-                    bad.append(f"{i} {col}: {x} now names {y}, which is not the item {x} named in the vehicle")
+                if (
+                    not vr
+                    or not rr
+                    or v_split(norm(vr[0]["title"]), prefix)[0]
+                    != v_split(norm(rr[0]["title"]), prefix)[0]
+                    or vr[0]["type"] != rr[0]["type"]
+                    or norm(vr[0]["created_by"]) != norm(rr[0]["created_by"])
+                ):
+                    bad.append(
+                        f"{i} {col}: {x} now names {y}, which is not the item {x} named in the vehicle"
+                    )
 
     def compare_row(i, want, got, fset, cols_text, cols_exact):
         for c in cols_text:
@@ -1594,7 +2349,11 @@ def cmd_verify(a):
             if norm(want[c]) != norm(got[c]):
                 bad.append(f"{i} {c}: landed {got[c]!r}, expected {want[c]!r}")
 
-    exact_all = [c for c in ITEM_COLUMNS if c not in TEXT_REWRITE + ["body_md", "atm_id", "created_at", "last_modified"]]
+    exact_all = [
+        c
+        for c in ITEM_COLUMNS
+        if c not in TEXT_REWRITE + ["body_md", "atm_id", "created_at", "last_modified"]
+    ]
     replayed = set()
     for i in sorted(set(B) & set(V)):
         vb_same = V[i] == B[i] and OV.get(i) == OB.get(i)
@@ -1604,7 +2363,11 @@ def cmd_verify(a):
             bad.append(f"{i}: not one row in vehicle or base")
             continue
         v, b = V[i][0], B[i][0]
-        dv = [c for c in UPDATE_COLS + REPRO + INV + LIFECYCLE + REFUSED_COLS if norm(v[c]) != norm(b[c])]
+        dv = [
+            c
+            for c in UPDATE_COLS + REPRO + INV + LIFECYCLE + REFUSED_COLS
+            if norm(v[c]) != norm(b[c])
+        ]
         od_changed = OV.get(i) != OB.get(i)
         if not dv and not od_changed:
             continue
@@ -1618,14 +2381,19 @@ def cmd_verify(a):
         fset = fset_for([v, b])
         rv = res.get(i) == "vehicle"
         t_od = OT.get(i) != OB.get(i)
-        tch = {c for c in V_UNITS if c not in ("atm_id", "body_md", "created_at", "last_modified") and norm(t[c]) != norm(b[c])}
+        tch = {
+            c
+            for c in V_UNITS
+            if c not in ("atm_id", "body_md", "created_at", "last_modified")
+            and norm(t[c]) != norm(b[c])
+        }
 
-        def same_change(c):
+        def same_change(c, v=v, t=t, fset=fset):  # bound at definition (B023)
             if c in TEXT_REWRITE:
                 return v_compare(norm(v[c]), norm(t[c]), m, fset, prefix) is None
             return norm(v[c]) == norm(t[c])
 
-        def land(c, side, why_target):
+        def land(c, side, why_target, i=i, v=v, t=t, r=r, fset=fset):  # B023
             if side == "vehicle":
                 if c in TEXT_REWRITE:
                     same_text(i, c, v[c], r[c], fset)
@@ -1642,7 +2410,9 @@ def cmd_verify(a):
             elif c in tch and same_change(c):
                 land(c, "target", "both sides made the same change")
             elif c in tch and not rv:
-                bad.append(f"{i}: both changed {c}, and the plan has no --resolve for it")
+                bad.append(
+                    f"{i}: both changed {c}, and the plan has no --resolve for it"
+                )
             else:
                 land(c, "vehicle", "")
         for n, cols in BLOCKS:
@@ -1651,30 +2421,56 @@ def cmd_verify(a):
             if not v_ch:
                 for c in unit:
                     land(c, "target", "a block the vehicle did not change")
-            elif t_ch and all(same_change(c) for c in cols) and all(norm(v[c]) == norm(t[c]) for c in STAMPS[n]):
+            elif (
+                t_ch
+                and all(same_change(c) for c in cols)
+                and all(norm(v[c]) == norm(t[c]) for c in STAMPS[n])
+            ):
                 for c in unit:
                     land(c, "target", "both sides made the same change")
             elif t_ch and not rv:
-                bad.append(f"{i}: both changed the {n} block, and the plan has no --resolve for it")
+                bad.append(
+                    f"{i}: both changed the {n} block, and the plan has no --resolve for it"
+                )
             else:
                 for c in unit:
                     land(c, "vehicle", "")
         life_v = any(c in dv for c in LIFECYCLE) or od_changed
         life_t = any(c in tch for c in LIFECYCLE) or t_od
         if not rv and ((life_v and (tch or t_od)) or (life_t and (dv or od_changed))):
-            bad.append(f"{i}: a lifecycle change on one side and a change on the other, and the plan has no --resolve for it")
+            bad.append(
+                f"{i}: a lifecycle change on one side and a change on the other, and the plan has no --resolve for it"
+            )
         for c in LIFECYCLE:
-            land(c, "vehicle" if life_v else "target", "a lifecycle the vehicle did not change")
+            land(
+                c,
+                "vehicle" if life_v else "target",
+                "a lifecycle the vehicle did not change",
+            )
         if not od_changed and OR.get(i) != OT.get(i):
-            bad.append(f"{i} obsolete_details: differs from the target, and the vehicle did not change it")
+            bad.append(
+                f"{i} obsolete_details: differs from the target, and the vehicle did not change it"
+            )
         tdiff = sorted(tch) + (["obsolete_details"] if t_od else [])
         check_body(i, v, b, t, r, tdiff, rv, fset, plan["steps"], same_text, bad)
         if od_changed:
             check_od(i, OV.get(i), OR.get(i), m, fset, prefix, bad)
         if norm(r["created_at"]) != norm(t["created_at"]):
-            closed = [h for h in HR.values() if h["atm_id"] == i and h["id"] not in HT and h["event_type"] in CLOSURE_EVENTS]
-            (known if closed else bad).append("{} created_at: landed {}, target {}{}".format(
-                i, r["created_at"], t["created_at"], " (KNOWN engine defect: close rewrites it)" if closed else ""))
+            closed = [
+                h
+                for h in HR.values()
+                if h["atm_id"] == i
+                and h["id"] not in HT
+                and h["event_type"] in CLOSURE_EVENTS
+            ]
+            (known if closed else bad).append(
+                "{} created_at: landed {}, target {}{}".format(
+                    i,
+                    r["created_at"],
+                    t["created_at"],
+                    " (KNOWN engine defect: close rewrites it)" if closed else "",
+                )
+            )
         check_history(i, i, HV, HB, HT, HR, bad, known, own_item=False)
 
     # round 9 (F2), round 10 (R9-5): every id a target item names that is an own vehicle id moved to another
@@ -1687,96 +2483,197 @@ def cmd_verify(a):
     for i in sorted(set(T)):
         if len(T[i]) != 1:
             continue
-        t_names = {x.group(0) for c in TEXT_REWRITE for x in vtok.finditer(norm(T[i][0][c]))}
-        nums_t, spans_t = v_foreign_numbers([norm(T[i][0][c]) for c in TEXT_REWRITE], prefix, plan.get("foreign_extra") or [])
-        v_names = {x.group(0) for r_ in V.get(i, []) for c in TEXT_REWRITE for x in vtok.finditer(norm(r_[c]))}
+        t_names = {
+            x.group(0) for c in TEXT_REWRITE for x in vtok.finditer(norm(T[i][0][c]))
+        }
+        nums_t, spans_t = v_foreign_numbers(
+            [norm(T[i][0][c]) for c in TEXT_REWRITE],
+            prefix,
+            plan.get("foreign_extra") or [],
+        )
+        v_names = {
+            x.group(0)
+            for r_ in V.get(i, [])
+            for c in TEXT_REWRITE
+            for x in vtok.finditer(norm(r_[c]))
+        }
         meant = {x for x in t_names if inv.get(x) in v_names}
-        def t_foreign(x):
+
+        def t_foreign(x, nums_t=nums_t, spans_t=spans_t):  # bound at definition (B023)
             return num(x) in nums_t or any(lo <= num(x) <= hi for lo, hi in spans_t)
-        need = {x for x in t_names if x != i and not t_foreign(x) and (
-            sup.get(x) == i
-            or (x not in meant and ((x in own and m.get(x) != x) or (x not in T and x in minted_vals))))}
+
+        need = {
+            x
+            for x in t_names
+            if x != i
+            and not t_foreign(x)
+            and (
+                sup.get(x) == i
+                or (
+                    x not in meant
+                    and (
+                        (x in own and m.get(x) != x)
+                        or (x not in T and x in minted_vals)
+                    )
+                )
+            )
+        }
         p_ann = plan["annotations"].get(i)
         a_ids = set()
         if p_ann is not None:
             if isinstance(p_ann, str) and p_ann.startswith(V_ANNOTATE):
-                a_ids = set(p_ann[len(V_ANNOTATE):].split(", "))
+                a_ids = set(p_ann[len(V_ANNOTATE) :].split(", "))
             else:
                 ann_bad.append(i)
         o_ids = set(plan["target_own"].get(i) or [])
-        if need or a_ids or o_ids:
-            if a_ids & o_ids or (a_ids | o_ids) != need or any(x not in T or sup.get(x) == i for x in o_ids) \
-                    or (a_ids and p_ann != V_ANNOTATE + ", ".join(sorted(a_ids, key=num))):
-                ann_bad.append(i)
+        if (need or a_ids or o_ids) and (
+            a_ids & o_ids
+            or (a_ids | o_ids) != need
+            or any(x not in T or sup.get(x) == i for x in o_ids)
+            or (a_ids and p_ann != V_ANNOTATE + ", ".join(sorted(a_ids, key=num)))
+        ):
+            ann_bad.append(i)
         if a_ids:
             want_annot[i] = p_ann
         if i not in R or len(R[i]) != 1:
             continue
         r_texts = [norm(R[i][0][c]) for c in TEXT_REWRITE]
         r_names = {x.group(0) for t_ in r_texts for x in vtok.finditer(t_)}
-        nums_r, spans_r = v_foreign_numbers(r_texts, prefix, plan.get("foreign_extra") or [])
+        nums_r, spans_r = v_foreign_numbers(
+            r_texts, prefix, plan.get("foreign_extra") or []
+        )
         for x in sorted((t_names & r_names) - meant, key=num):
-            if x not in T and x in R and not (num(x) in nums_r or any(lo <= num(x) <= hi for lo, hi in spans_r)):
-                bad.append(f"XREF-REBOUND {i}: names {x}, absent from the target and now another item, and not declared "
-                           "foreign")
+            if (
+                x not in T
+                and x in R
+                and not (
+                    num(x) in nums_r or any(lo <= num(x) <= hi for lo, hi in spans_r)
+                )
+            ):
+                bad.append(
+                    f"XREF-REBOUND {i}: names {x}, absent from the target and now another item, and not declared "
+                    "foreign"
+                )
     for i in sorted(set(plan["annotations"]) | set(plan["target_own"])):
         if i not in T or len(T[i]) != 1:
             ann_bad.append(i)
     if ann_bad:
-        bad.append("the plan's annotations {} are not the ones the target's text needs {} (target_own {}; wrong: {})".format(sorted(plan["annotations"]), sorted(set(want_annot) | set(ann_bad)), sorted(plan["target_own"]),
-                      ", ".join(sorted(set(ann_bad)))))
+        bad.append(
+            "the plan's annotations {} are not the ones the target's text needs {} (target_own {}; wrong: {})".format(
+                sorted(plan["annotations"]),
+                sorted(set(want_annot) | set(ann_bad)),
+                sorted(plan["target_own"]),
+                ", ".join(sorted(set(ann_bad))),
+            )
+        )
     for i in sorted(set(T)):
         if i in replayed:
             continue
         if i in want_annot and i in R and len(R[i]) == 1 and len(T[i]) == 1:
             r, t = R[i][0], T[i][0]
-            if norm(r["description"]) != norm(t["description"]) + "\n\n" + want_annot[i]:
-                bad.append(f"{i} description: not the target's description with the plan's annotation")
+            if (
+                norm(r["description"])
+                != norm(t["description"]) + "\n\n" + want_annot[i]
+            ):
+                bad.append(
+                    f"{i} description: not the target's description with the plan's annotation"
+                )
             if want_annot[i] not in norm(r["body_md"]):
                 bad.append(f"{i} body_md: the annotation is not in the rendered body")
             for c in ITEM_COLUMNS:
-                if c not in ("description", "body_md", "last_modified") and norm(r[c]) != norm(t[c]):
-                    bad.append(f"{i} {c}: an annotated item differs from the target outside its description")
+                if c not in ("description", "body_md", "last_modified") and norm(
+                    r[c]
+                ) != norm(t[c]):
+                    bad.append(
+                        f"{i} {c}: an annotated item differs from the target outside its description"
+                    )
         elif R.get(i) != T[i]:
-            bad.append(f"{i}: an item the landing must not touch differs from the target")
+            bad.append(
+                f"{i}: an item the landing must not touch differs from the target"
+            )
         if OR.get(i) != OT.get(i):
-            bad.append(f"{i}: obsolete_details differs from the target on an untouched item")
+            bad.append(
+                f"{i}: obsolete_details differs from the target on an untouched item"
+            )
 
     # round 10 (R9-6): the plan's duplicate-resolution rows meet the planner's rules again (dup_rule_errors),
     # every SHARED-PATH pair of the landing has a verdict, and every --supersede is backed
     want_lc, rows_ok = {}, []
     for row in plan["dup_resolutions"]:
-        if not (isinstance(row, list) and len(row) == 4 and all(isinstance(x, str) for x in row)):
+        if not (
+            isinstance(row, list)
+            and len(row) == 4
+            and all(isinstance(x, str) for x in row)
+        ):
             bad.append(f"a --dup-resolution row of the plan does not parse: {row!r}")
             continue
-        rows_ok.append((f"plan dup-resolution row {row[0]}/{row[1]}: ", row[0], row[1], row[2], row[3]))
+        rows_ok.append(
+            (
+                f"plan dup-resolution row {row[0]}/{row[1]}: ",
+                row[0],
+                row[1],
+                row[2],
+                row[3],
+            )
+        )
+
     def dl_count(vid):
-        return len(re.findall(r"(?m)^Duplicate check \(section 11\.4\.214\):", norm(V[vid][0]["description"]))) \
-            if len(V.get(vid, [])) == 1 else 0
+        return (
+            len(
+                re.findall(
+                    r"(?m)^Duplicate check \(section 11\.4\.214\):",
+                    norm(V[vid][0]["description"]),
+                )
+            )
+            if len(V.get(vid, [])) == 1
+            else 0
+        )
+
     def t_text(tid):
-        return "\n".join(norm(T[tid][0][c]) for c in TEXT_REWRITE) if len(T.get(tid, [])) == 1 else ""
+        return (
+            "\n".join(norm(T[tid][0][c]) for c in TEXT_REWRITE)
+            if len(T.get(tid, [])) == 1
+            else ""
+        )
+
     bad.extend(dup_rule_errors(rows_ok, set(T), set(minted), sup, dl_count, t_text))
     decided = {(r_[1], r_[2]) for r_ in rows_ok} | set(sup.items())
     for vid, tid, name in shared_path_pairs(V, T, own, m, sup, prefix):
         if (vid, tid) not in decided:
-            bad.append(f"SHARED-PATH {vid}: names {name}, which the target's open {tid} names too, and the plan gives the pair "
-                       "no verdict")
+            bad.append(
+                f"SHARED-PATH {vid}: names {name}, which the target's open {tid} names too, and the plan gives the pair "
+                "no verdict"
+            )
     for _, vid, tid, verdict, reason in rows_ok:
         if verdict == "SAME-DEFECT" or vid not in minted or tid not in T:
             continue
         want_lc.setdefault(minted[vid], []).append((tid, verdict, reason))
-    want_lc = {n: "Landing check (section 11.4.214) against target {}: {}.".format(
-        plan["sha256"]["target"][:12], "; ".join("{}: {}, {}".format(*x) for x in sorted(rows, key=lambda x: num(x[0]))))
-        for n, rows in want_lc.items()}
+    want_lc = {
+        n: "Landing check (section 11.4.214) against target {}: {}.".format(
+            plan["sha256"]["target"][:12],
+            "; ".join(
+                "{}: {}, {}".format(*x) for x in sorted(rows, key=lambda x: num(x[0]))
+            ),
+        )
+        for n, rows in want_lc.items()
+    }
     if want_lc != plan["landing_checks"]:
-        bad.append("the plan's landing checks are not the ones its --dup-resolution rows give")
+        bad.append(
+            "the plan's landing checks are not the ones its --dup-resolution rows give"
+        )
     for old in own:
         new = m.get(old)
         if old in sup:
             au = [x for x in plan["superseded"] if x.get("vehicle_id") == old]
-            if len(au) != 1 or len(V[old]) != 1 or au[0].get("title") != norm(V[old][0]["title"]) \
-                    or au[0].get("description") != norm(V[old][0]["description"]):
-                bad.append(f"{old} -> {new}: the plan's audit copy of the superseded vehicle row is not the vehicle's")
+            if (
+                len(au) != 1
+                or len(V[old]) != 1
+                or au[0].get("title") != norm(V[old][0]["title"])
+                or au[0].get("description") != norm(V[old][0]["description"])
+            ):
+                bad.append(
+                    f"{old} -> {new}: the plan's audit copy of the superseded vehicle row is not the vehicle's"
+                )
             continue
         if new is None or new not in R or len(R[new]) != 1 or len(V[old]) != 1:
             bad.append(f"{old} -> {new}: not one landed row")
@@ -1788,18 +2685,28 @@ def cmd_verify(a):
             lc = " " + want_lc[new]
             r = dict(r)
             lines_ = norm(r["description"]).split("\n")
-            hit = [k for k, ln in enumerate(lines_) if ln.startswith("Duplicate check (section 11.4.214):")]
+            hit = [
+                k
+                for k, ln in enumerate(lines_)
+                if ln.startswith("Duplicate check (section 11.4.214):")
+            ]
             if len(hit) == 1 and lines_[hit[0]].endswith(lc):
                 body_line = lines_[hit[0]]
-                lines_[hit[0]] = body_line[:-len(lc)]
+                lines_[hit[0]] = body_line[: -len(lc)]
                 r["description"] = "\n".join(lines_)
                 r["body_md"] = norm(r["body_md"]).replace(body_line, lines_[hit[0]], 1)
             else:
-                bad.append(f"{new} description: the Duplicate check line does not end with the plan's landing check")
+                bad.append(
+                    f"{new} description: the Duplicate check line does not end with the plan's landing check"
+                )
         compare_row(new, v, r, fset, TEXT_REWRITE, cols_exact)
         same_text(new, "body_md", v["body_md"], r["body_md"], fset)
         if norm(r["created_at"]) != norm(v["created_at"]):
-            known.append("{} created_at: replay time {} (vehicle {}), not carried".format(new, r["created_at"], v["created_at"]))
+            known.append(
+                "{} created_at: replay time {} (vehicle {}), not carried".format(
+                    new, r["created_at"], v["created_at"]
+                )
+            )
         if OV.get(old) is not None or OR.get(new) is not None:
             check_od(new, OV.get(old), OR.get(new), m, fset, prefix, bad)
         check_history(old, new, HV, HB, HT, HR, bad, known, own_item=True)
@@ -1816,12 +2723,16 @@ def cmd_verify(a):
             if i not in segs:
                 bad.append(f"{i}: not in doc_segments (export not run?)")
     if not [i for i in T if i not in replayed]:
-        raise Blind("no untouched target item to compare (the control comparison saw nothing)")
+        raise Blind(
+            "no untouched target item to compare (the control comparison saw nothing)"
+        )
     return report(bad, known, len(m) + len(replayed), "REPLAY")
 
 
-V_ANNOTATE = ("Foreign ids (provisional ids of an unlanded vehicle, named before this landing; not the items "
-              "that hold these numbers after it): ")
+V_ANNOTATE = (
+    "Foreign ids (provisional ids of an unlanded vehicle, named before this landing; not the items "
+    "that hold these numbers after it): "
+)
 
 
 def check_body(i, v, b, t, r, tdiff, rv, fset, steps, same_text, bad):
@@ -1832,37 +2743,76 @@ def check_body(i, v, b, t, r, tdiff, rv, fset, steps, same_text, bad):
     A re-render: the landed body is the vehicle's outside the slots and the template meta lines, unless the
     target changed the body outside the slots (then the target's text was lost, unless --resolve vehicle chose
     that). In every case the heading names the landed title and the Status line the landed status."""
-    rerender = any(s.get("item") == i and (s.get("kind") == "close" or (s.get("kind") == "update" and any(
-        str(x).startswith("--description=") for x in s.get("argv", [])))) for s in steps)
+    rerender = any(
+        s.get("item") == i
+        and (
+            s.get("kind") == "close"
+            or (
+                s.get("kind") == "update"
+                and any(str(x).startswith("--description=") for x in s.get("argv", []))
+            )
+        )
+        for s in steps
+    )
     t_body = unslotted(t["body_md"], i) != unslotted(b["body_md"], i)
     if not tdiff and norm(t["body_md"]) == norm(b["body_md"]):
         same_text(i, "body_md", v["body_md"], r["body_md"], fset)
     elif not rerender:
         if unslotted(r["body_md"], i) != unslotted(t["body_md"], i):
-            bad.append(f"{i} body_md: the target's text outside the engine slots is not kept")
+            bad.append(
+                f"{i} body_md: the target's text outside the engine slots is not kept"
+            )
     else:
         if t_body and not rv:
-            bad.append(f"{i} body_md: a re-render replaced a body the target changed outside the engine slots")
-        same_text(i, "body_md", "\n".join(unslotted(v["body_md"], i, True)), "\n".join(unslotted(r["body_md"], i, True)), fset)
+            bad.append(
+                f"{i} body_md: a re-render replaced a body the target changed outside the engine slots"
+            )
+        same_text(
+            i,
+            "body_md",
+            "\n".join(unslotted(v["body_md"], i, True)),
+            "\n".join(unslotted(r["body_md"], i, True)),
+            fset,
+        )
     lines = body_lines(r["body_md"])
     heads = [x for x in lines if x.startswith((f"## {i} — ", f"## {i}. "))]
-    if heads and heads[0] not in ("## {} — {}".format(i, norm(r["title"])), "## {}. {}".format(i, norm(r["title"]))):
+    if heads and heads[0] not in (
+        "## {} — {}".format(i, norm(r["title"])),
+        "## {}. {}".format(i, norm(r["title"])),
+    ):
         bad.append(f"{i} body_md: the heading does not name the landed title")
-    if any(x.startswith("**Status:**") for x in body_lines(t["body_md"]) + body_lines(v["body_md"])) \
-            and "**Status:** " + norm(r["status"]) not in lines:
-        bad.append("{} body_md: no Status line names the landed status {!r}".format(i, norm(r["status"])))
+    if (
+        any(
+            x.startswith("**Status:**")
+            for x in body_lines(t["body_md"]) + body_lines(v["body_md"])
+        )
+        and "**Status:** " + norm(r["status"]) not in lines
+    ):
+        bad.append(
+            "{} body_md: no Status line names the landed status {!r}".format(
+                i, norm(r["status"])
+            )
+        )
 
 
 def check_od(i, want, got, m, fset, prefix, bad):
     if (want is None) != (got is None):
-        bad.append("{} obsolete_details: present in {} only".format(i, "the vehicle" if want else "the landed database"))
+        bad.append(
+            "{} obsolete_details: present in {} only".format(
+                i, "the vehicle" if want else "the landed database"
+            )
+        )
         return
     if want is None:
         return
     for c in ("since", "reason", "triple_check_evidence"):
         if norm(want[c]) != norm(got[c]):
-            bad.append(f"{i} obsolete_details.{c}: landed {got[c]!r}, vehicle {want[c]!r}")
-    why = v_compare(norm(want["superseding_item"]), norm(got["superseding_item"]), m, fset, prefix)
+            bad.append(
+                f"{i} obsolete_details.{c}: landed {got[c]!r}, vehicle {want[c]!r}"
+            )
+    why = v_compare(
+        norm(want["superseding_item"]), norm(got["superseding_item"]), m, fset, prefix
+    )
     if why:
         bad.append(f"{i} obsolete_details.superseding_item: {why}")
 
@@ -1872,11 +2822,19 @@ def check_history(old, new, HV, HB, HT, HR, bad, known, own_item):
     r_new = [h for hid, h in sorted(HR.items()) if h["atm_id"] == new and hid not in HT]
     if own_item and not any(h["event_type"] == "Opened" for h in r_new):
         bad.append(f"{new}: no Opened history row")
-    v_ev = {norm(h["evidence_path"]) for h in v_new if h["event_type"] in CLOSURE_EVENTS and norm(h["evidence_path"])}
+    v_ev = {
+        norm(h["evidence_path"])
+        for h in v_new
+        if h["event_type"] in CLOSURE_EVENTS and norm(h["evidence_path"])
+    }
     r_cl = [h for h in r_new if h["event_type"] in CLOSURE_EVENTS]
     for h in r_cl:
         if norm(h["evidence_path"]) not in v_ev:
-            bad.append("{}: landed closure row cites {!r}, which no vehicle closure row of {} cites".format(new, h["evidence_path"], old))
+            bad.append(
+                "{}: landed closure row cites {!r}, which no vehicle closure row of {} cites".format(
+                    new, h["evidence_path"], old
+                )
+            )
     v_last = {}
     for h in v_new:
         if h["event_type"] in CLOSURE_EVENTS | {"Reopened"}:
@@ -1884,14 +2842,20 @@ def check_history(old, new, HV, HB, HT, HR, bad, known, own_item):
     if v_last and v_last["event_type"] == "Reopened":
         r_ro = [h for h in r_new if h["event_type"] == "Reopened"]
         key = ("by", "on_date", "reason", "evidence_path")
-        if not r_ro or tuple(norm(r_ro[-1][k]) for k in key) != tuple(norm(v_last[k]) for k in key):
+        if not r_ro or tuple(norm(r_ro[-1][k]) for k in key) != tuple(
+            norm(v_last[k]) for k in key
+        ):
             bad.append(f"{new}: the last Reopened row does not match the vehicle's")
     elif v_last and not r_cl:
-        bad.append(f"{new}: the vehicle closed {old} but the landed history has no closure row")
+        bad.append(
+            f"{new}: the vehicle closed {old} but the landed history has no closure row"
+        )
     life_v = sum(1 for h in v_new if h["event_type"] in CLOSURE_EVENTS | {"Reopened"})
     life_r = sum(1 for h in r_new if h["event_type"] in CLOSURE_EVENTS | {"Reopened"})
     if life_v != life_r:
-        known.append(f"{new}: lifecycle history rows vehicle {life_v}, landed {life_r} (history is not carried; M-14)")
+        known.append(
+            f"{new}: lifecycle history rows vehicle {life_v}, landed {life_r} (history is not carried; M-14)"
+        )
 
 
 def report(bad, known, n, mode):
@@ -1899,17 +2863,21 @@ def report(bad, known, n, mode):
         print("KNOWN " + k)
     for b in bad:
         print("MISMATCH " + b)
-    print(f'RESULT: {"PASS" if not bad else "FAIL"} mode={mode} items={n} mismatches={len(bad)} known={len(known)}')
+    print(
+        f"RESULT: {'PASS' if not bad else 'FAIL'} mode={mode} items={n} mismatches={len(bad)} known={len(known)}"
+    )
     return 1 if bad else 0
 
 
 # ---------------------------------------------------------------- text files
 
+
 def read_text_file(f):
     if f.endswith((".db", ".bundle")):
         raise Refusal(f"refusing a database or bundle file: {f}")
     try:
-        raw = open(f, "rb").read()
+        with open(f, "rb") as h:
+            raw = h.read()
     except OSError as e:
         raise Blind(f"file unreadable: {e}")
     if b"\0" in raw:
@@ -1923,7 +2891,10 @@ def read_text_file(f):
 def cmd_rewrite(a):
     m, prefix = read_map(a.map)
     if a.write and not a.target_db:
-        print("remint_ids: --write needs --target-db (to find the ids the target also holds)", file=sys.stderr)
+        print(
+            "remint_ids: --write needs --target-db (to find the ids the target also holds)",
+            file=sys.stderr,
+        )
         return 2
     declared = Foreign()
     for spec in a.own + a.foreign:
@@ -1943,12 +2914,19 @@ def cmd_rewrite(a):
         new, n = Rewriter(m, prefix, amb).text(text, foreign, f)
         results.append((f, n, new, text))
         total += n
-    for f, n, new, text in results:  # every file is checked before the first one is written
-        print("%s\t%d" % (f, n))
+    for (
+        f,
+        n,
+        new,
+        text,
+    ) in results:  # every file is checked before the first one is written
+        print(f"{f}\t{n}")
         if a.write and new != text:
             with open(f, "w", encoding="utf-8") as h:
                 h.write(new)
-    print(f'RESULT: {"WRITTEN" if a.write else "DRY-RUN"} files={len(results)} replaced={total}')
+    print(
+        f"RESULT: {'WRITTEN' if a.write else 'DRY-RUN'} files={len(results)} replaced={total}"
+    )
     return 0
 
 
@@ -1958,15 +2936,27 @@ def cmd_refs(a):
     # another repository's files), and the directory must be the top of its own repository: a directory that
     # is no repository, or one inside another repository, is BLIND, never a clean count of zero
     try:
-        top = subprocess.run(["git", "-C", a.repo_root, "rev-parse", "--show-toplevel"], capture_output=True,
-                             check=True, env=git_env()).stdout.decode("utf-8", "surrogateescape").strip()
+        top = (
+            subprocess.run(
+                ["git", "-C", a.repo_root, "rev-parse", "--show-toplevel"],
+                capture_output=True,
+                check=True,
+                env=git_env(),
+            )
+            .stdout.decode("utf-8", "surrogateescape")
+            .strip()
+        )
     except (OSError, subprocess.CalledProcessError) as e:
         raise Blind(f"{a.repo_root} is not a git repository: {e}")
     if os.path.realpath(top) != os.path.realpath(a.repo_root):
         raise Blind(f"{a.repo_root} is not the top of its repository (that is {top})")
     try:
-        out = subprocess.run(["git", "-C", a.repo_root, "ls-files", "-z"], capture_output=True, check=True,
-                             env=git_env()).stdout
+        out = subprocess.run(
+            ["git", "-C", a.repo_root, "ls-files", "-z"],
+            capture_output=True,
+            check=True,
+            env=git_env(),
+        ).stdout
     except (OSError, subprocess.CalledProcessError) as e:
         raise Blind(f"git ls-files failed in {a.repo_root}: {e}")
     files = [x.decode("utf-8", "surrogateescape") for x in out.split(b"\0") if x]
@@ -1984,7 +2974,8 @@ def cmd_refs(a):
             counts[cls] += 1
             continue
         try:
-            raw = open(full, "rb").read()
+            with open(full, "rb") as h:
+                raw = h.read()
         except OSError:
             continue
         if b"\0" in raw:
@@ -1992,13 +2983,22 @@ def cmd_refs(a):
         text = raw.decode("utf-8", "replace")
         fo = Foreign()
         fo.add_text(text, prefix)
-        hits = sorted({t.group(0) for t in tok.finditer(text) if t.group(0) in m and not fo.has(num(t.group(0)))}, key=num)
+        hits = sorted(
+            {
+                t.group(0)
+                for t in tok.finditer(text)
+                if t.group(0) in m and not fo.has(num(t.group(0)))
+            },
+            key=num,
+        )
         if not hits:
             continue
         cls = "EVIDENCE" if f.startswith("docs/qa/") else "LIVE"
         counts[cls] += 1
         print("{}\t{}\t{}".format(cls, f, ",".join(hits)))
-    print(f'RESULT: REFS live={counts["LIVE"]} evidence={counts["EVIDENCE"]} database={counts["DATABASE"]}')
+    print(
+        f"RESULT: REFS live={counts['LIVE']} evidence={counts['EVIDENCE']} database={counts['DATABASE']}"
+    )
     return 0
 
 
@@ -2050,8 +3050,13 @@ def main(argv):
         ap.print_usage(sys.stderr)
         return 2
     try:
-        return {"plan": cmd_plan, "replay": cmd_replay, "verify": cmd_verify, "rewrite": cmd_rewrite,
-                "refs": cmd_refs}[a.cmd](a)
+        return {
+            "plan": cmd_plan,
+            "replay": cmd_replay,
+            "verify": cmd_verify,
+            "rewrite": cmd_rewrite,
+            "refs": cmd_refs,
+        }[a.cmd](a)
     except Refusal as e:
         print(f"REFUSED: {e}", file=sys.stderr)
         return 1

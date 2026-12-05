@@ -56,6 +56,7 @@ Review round 10 (RV9-6):
                          (stray_by_write.txt) before git refuses: a failed write that changed ONLY the work tree
                          (a model of the class; git 2.53 itself was not measured to do this)
 """
+
 import errno
 import importlib.util
 import json
@@ -64,15 +65,21 @@ import os as _ge_os  # git-env-hermetic: clear the caller's repository-locating 
 import subprocess
 import sys
 
-for _ge_v in "GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_NAMESPACE GIT_SHALLOW_FILE GIT_GRAFT_FILE GIT_REPLACE_REF_BASE GIT_NO_REPLACE_OBJECTS GIT_QUARANTINE_PATH GIT_INTERNAL_SUPER_PREFIX".split():    # noqa: SIM905 - the census gate accepts this scrub only in the "...".split() shape (git_env_class_census.py py_top_scrub)
+for _ge_v in "GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_NAMESPACE GIT_SHALLOW_FILE GIT_GRAFT_FILE GIT_REPLACE_REF_BASE GIT_NO_REPLACE_OBJECTS GIT_QUARANTINE_PATH GIT_INTERNAL_SUPER_PREFIX".split():  # noqa: SIM905 - the census gate accepts this scrub only in the "...".split() shape (git_env_class_census.py py_top_scrub)
     _ge_os.environ.pop(_ge_v, None)
 
 WRITES = ("merge", "checkout", "add")
-SITES = {"ff": "fast-forward", "pin": "advance-pin", "follow": "follow-pin", "stage": "stage-pin"}
+SITES = {
+    "ff": "fast-forward",
+    "pin": "advance-pin",
+    "follow": "follow-pin",
+    "stage": "stage-pin",
+}
 
 
 class Proxy:
     """Delegates every attribute to ``real`` except the ones given."""
+
     def __init__(self, real, **over):
         self._real = real
         self.__dict__.update(over)
@@ -84,10 +91,17 @@ class Proxy:
 def main(argv):
     eng_path, fault, args = argv[0], argv[1], argv[2:]
     spec = importlib.util.spec_from_file_location("sync_engine_inproc", eng_path)
+    # spec_from_file_location is typed Optional; a failure here means eng_path vanished, which must
+    # fail loudly with a named error rather than surface as an AttributeError on None later.
+    assert spec is not None and spec.loader is not None, (
+        f"cannot load engine from {eng_path}"
+    )
     eng = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(eng)
     markers = []
-    BEGIN = hasattr(eng, "begin_write")  # the round-8 engine; the round-7 engine (control needle) has none
+    BEGIN = hasattr(
+        eng, "begin_write"
+    )  # the round-8 engine; the round-7 engine (control needle) has none
     orig_marker = eng.write_marker
     created = {}  # git dir -> bytes of the LAST marker this run created there
     spawns = []
@@ -100,9 +114,16 @@ def main(argv):
     def marker(gitdir, op, target, run_id, *rest, **kw):
         markers.append(op)
         site = SITES.get(fault.partition("-")[2])
-        if site == op and os.path.realpath(gitdir) not in planted and (
-                fault.startswith("race-") or (fault.startswith("plant-") and not BEGIN)):
-            plant(gitdir)  # race-: after begin_write's checks; plant- on an engine without begin_write (round 7)
+        if (
+            site == op
+            and os.path.realpath(gitdir) not in planted
+            and (
+                fault.startswith("race-") or (fault.startswith("plant-") and not BEGIN)
+            )
+        ):
+            plant(
+                gitdir
+            )  # race-: after begin_write's checks; plant- on an engine without begin_write (round 7)
         done = orig_marker(gitdir, op, target, run_id, *rest, **kw)
         if done in (True, "written"):
             try:
@@ -110,11 +131,21 @@ def main(argv):
                     created[os.path.realpath(gitdir)] = f_.read()
             except OSError:
                 pass
-            if fault.startswith("swap-") and site == op and os.path.realpath(gitdir) not in planted:
+            if (
+                fault.startswith("swap-")
+                and site == op
+                and os.path.realpath(gitdir) not in planted
+            ):
                 plant(gitdir)  # after the marker was created, before git starts
-            if fault.startswith("vanish-") and site == op and os.path.realpath(gitdir) not in vanished:
+            if (
+                fault.startswith("vanish-")
+                and site == op
+                and os.path.realpath(gitdir) not in vanished
+            ):
                 vanished.add(os.path.realpath(gitdir))
-                os.unlink(os.path.join(gitdir, eng.WRITE_MARKER))  # after the marker was created, before git starts
+                os.unlink(
+                    os.path.join(gitdir, eng.WRITE_MARKER)
+                )  # after the marker was created, before git starts
         if fault == "stop-after-marker":
             eng.STOP_REQUESTED.set()
         elif fault == "deadline-after-marker":
@@ -123,6 +154,7 @@ def main(argv):
             eng.STOP_REQUESTED.set()
             eng.HARD_STOP.set()
         return done
+
     eng.write_marker = marker
 
     if fault in ("stop-before-marker", "deadline-before-marker"):
@@ -131,12 +163,15 @@ def main(argv):
         def branch(r, repo, final=False):
             got = orig_branch(r, repo, final)
             seen.append(repo)
-            if not final and seen.count(repo) == 2:  # the write-time re-check of step 4 (the first is inspection)
+            if (
+                not final and seen.count(repo) == 2
+            ):  # the write-time re-check of step 4 (the first is inspection)
                 if fault == "stop-before-marker":
                     eng.STOP_REQUESTED.set()
                 else:
                     deadline_now()
             return got
+
         eng.read_branch = branch
 
     if fault == "hardstop-before-stage-marker":
@@ -148,6 +183,7 @@ def main(argv):
                 eng.STOP_REQUESTED.set()
                 eng.HARD_STOP.set()
             return got
+
         eng.read_branch = branch2
 
     fired = []
@@ -156,12 +192,20 @@ def main(argv):
 
         def idx(r, repo, final=False, raw=None):
             got = orig_idx(r, repo, final=final, raw=raw)
-            if final and raw is not None and got is not None and not eng.HARD_STOP.is_set() \
-                    and markers[-1:] == ["advance-pin"]:
-                fired.append(os.path.realpath(repo))  # the parent's pre-add read answered; the stop lands now
+            if (
+                final
+                and raw is not None
+                and got is not None
+                and not eng.HARD_STOP.is_set()
+                and markers[-1:] == ["advance-pin"]
+            ):
+                fired.append(
+                    os.path.realpath(repo)
+                )  # the parent's pre-add read answered; the stop lands now
                 eng.STOP_REQUESTED.set()
                 eng.HARD_STOP.set()
             return got
+
         eng.index_gitlinks = idx
 
     if fault == "spawn-fails-write":
@@ -169,10 +213,17 @@ def main(argv):
 
         def popen(argv_, *a, **k):
             # argv_ = <git> -C <repo> (-c k=v)... --no-optional-locks <subcommand> ... (git_argv)
-            i = argv_.index("--no-optional-locks") + 1 if "--no-optional-locks" in argv_ else len(argv_)
-            if argv_[i:i + 1] and argv_[i] in WRITES:
-                raise OSError(errno.EACCES, "Permission denied (inproc_driver: spawn-fails-write)")
+            i = (
+                argv_.index("--no-optional-locks") + 1
+                if "--no-optional-locks" in argv_
+                else len(argv_)
+            )
+            if argv_[i : i + 1] and argv_[i] in WRITES:
+                raise OSError(
+                    errno.EACCES, "Permission denied (inproc_driver: spawn-fails-write)"
+                )
             return real_popen(argv_, *a, **k)
+
         eng.subprocess = Proxy(eng.subprocess, Popen=popen)
 
     if fault.startswith("flock-"):
@@ -180,23 +231,42 @@ def main(argv):
 
         def flock(fd, how):
             n.append(fd)
-            if (fault == "flock-error-root" and len(n) == 1) or (fault != "flock-error-root" and len(n) == 2):
+            if (fault == "flock-error-root" and len(n) == 1) or (
+                fault != "flock-error-root" and len(n) == 2
+            ):
                 if fault == "flock-held-repo":
-                    raise BlockingIOError(errno.EWOULDBLOCK, "Resource temporarily unavailable")
-                raise OSError(errno.ENOLCK, f"No locks available (inproc_driver: {fault})")
+                    raise BlockingIOError(
+                        errno.EWOULDBLOCK, "Resource temporarily unavailable"
+                    )
+                raise OSError(
+                    errno.ENOLCK, f"No locks available (inproc_driver: {fault})"
+                )
             return real_flock(fd, how)
+
         eng.fcntl = Proxy(eng.fcntl, flock=flock)
 
     def plant(gitdir):
-        data = json.dumps({"op": "fast-forward", "target": "0" * 40, "run_id": "planted-by-driver",
-                           "write_id": "planted:0:0", "started": "x"}).encode()
+        data = json.dumps(
+            {
+                "op": "fast-forward",
+                "target": "0" * 40,
+                "run_id": "planted-by-driver",
+                "write_id": "planted:0:0",
+                "started": "x",
+            }
+        ).encode()
         with open(os.path.join(gitdir, eng.WRITE_MARKER), "wb") as f_:
             f_.write(data)
         planted[os.path.realpath(gitdir)] = data
 
     def gitdir_of(repo):
-        out = subprocess.run(["git", "-C", repo, "rev-parse", "--absolute-git-dir"], stdout=subprocess.PIPE,
-                             stderr=subprocess.DEVNULL, text=True, check=False).stdout.strip()
+        out = subprocess.run(
+            ["git", "-C", repo, "rev-parse", "--absolute-git-dir"],
+            stdout=subprocess.PIPE,
+            stderr=subprocess.DEVNULL,
+            text=True,
+            check=False,
+        ).stdout.strip()
         return out
 
     if fault.startswith("plant-") and BEGIN:
@@ -206,6 +276,7 @@ def main(argv):
             if SITES.get(fault[6:]) == op and os.path.realpath(gitdir) not in planted:
                 plant(gitdir)
             return orig_begin(r, gitdir, op, target, final)
+
         eng.begin_write = begin
 
     if fault == "plant-pinparent":
@@ -213,8 +284,11 @@ def main(argv):
 
         def wg0(r, repo, op, target):
             if op == "advance-pin" and not planted:
-                plant(repo.parent.rec.get("_gitdir") or "")  # in the ROOT's git dir, before the advance starts
+                plant(
+                    repo.parent.rec.get("_gitdir") or ""
+                )  # in the ROOT's git dir, before the advance starts
             return orig_wg0(r, repo, op, target)
+
         eng.write_git = wg0
 
     pend = []  # lock-parent-at-pin-checkout: the parent's git dir of the advance-pin under way
@@ -225,11 +299,14 @@ def main(argv):
             if op == "advance-pin" and not locked:
                 pg = repo.parent.rec.get("_gitdir") or ""
                 if fault == "lock-pinparent":
-                    open(os.path.join(pg, "index.lock"), "w").close()  # a user's git holds the ROOT's index
+                    open(
+                        os.path.join(pg, "index.lock"), "w"
+                    ).close()  # a user's git holds the ROOT's index
                 else:
                     pend.append(pg)
                 locked.append(pg)
             return orig_wg1(r, repo, op, target)
+
         eng.write_git = wg1
 
     if fault == "kill-first-add-then-wipe":
@@ -246,6 +323,7 @@ def main(argv):
                         except FileNotFoundError:
                             pass
             return orig_wg(r, repo, op, target)
+
         eng.write_git = wg
 
     real_run_git = eng.proc_run_git
@@ -255,8 +333,20 @@ def main(argv):
     SUB_OF = {"ff": "merge", "pin": "checkout", "follow": "checkout", "stage": "add"}
 
     def common_of(repo):
-        return subprocess.run(["git", "-C", repo, "rev-parse", "--path-format=absolute", "--git-common-dir"],
-                              stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True, check=False).stdout.strip()
+        return subprocess.run(
+            [
+                "git",
+                "-C",
+                repo,
+                "rev-parse",
+                "--path-format=absolute",
+                "--git-common-dir",
+            ],
+            stdout=subprocess.PIPE,
+            stderr=subprocess.DEVNULL,
+            text=True,
+            check=False,
+        ).stdout.strip()
 
     def run_git(git_bin, repo, args_, env, limit, level=1):
         if args_[:1] and args_[0] in WRITES:
@@ -266,21 +356,38 @@ def main(argv):
                     now = f_.read()
             except OSError:
                 now = None
-            spawns.append({"sub": args_[0], "gitdir": gd, "marker": now is not None,
-                           "own": now is not None and now == created.get(os.path.realpath(gd)),
-                           "planted": now is not None and now == planted.get(os.path.realpath(gd))})
+            spawns.append(
+                {
+                    "sub": args_[0],
+                    "gitdir": gd,
+                    "marker": now is not None,
+                    "own": now is not None and now == created.get(os.path.realpath(gd)),
+                    "planted": now is not None
+                    and now == planted.get(os.path.realpath(gd)),
+                }
+            )
             if args_[0] == "checkout" and fault == "stop-at-pin-checkout":
                 eng.STOP_REQUESTED.set()
-            if args_[0] == "checkout" and fault == "lock-parent-at-pin-checkout" and pend:
-                open(os.path.join(pend.pop(), "index.lock"), "w").close()  # after step 3a, while the child moves
+            if (
+                args_[0] == "checkout"
+                and fault == "lock-parent-at-pin-checkout"
+                and pend
+            ):
+                open(
+                    os.path.join(pend.pop(), "index.lock"), "w"
+                ).close()  # after step 3a, while the child moves
             if lockspawn and not lock_done and args_[0] == SUB_OF[lockspawn[2]]:
                 rel = lockspawn[1]
                 base = common_of(repo) if rel.startswith("common/") else gd
                 lk = os.path.join(base, rel.removeprefix("common/"))
                 lock_done.append(lk)
                 os.makedirs(os.path.dirname(lk), exist_ok=True)
-                open(lk, "w").close()  # another git process holds this lock while the engine's write runs
-                if lockspawn[3:] == ["wt"]:  # the write changed the work tree only, then failed (RV9-6 model)
+                open(
+                    lk, "w"
+                ).close()  # another git process holds this lock while the engine's write runs
+                if lockspawn[3:] == [
+                    "wt"
+                ]:  # the write changed the work tree only, then failed (RV9-6 model)
                     with open(os.path.join(repo, "stray_by_write.txt"), "w") as f_:
                         f_.write("left by a failed write\n")
                 try:
@@ -290,9 +397,17 @@ def main(argv):
             if args_[0] == "add" and fault.startswith("kill-first-add"):
                 adds.append(repo)
                 if len(adds) == 1:
-                    open(os.path.join(gd, "index.lock"), "w").close()  # what a SIGKILLed git add leaves
-                    return "timeout", None, "", f"timeout after {int(limit)}s; ended by SIGKILL"
+                    open(
+                        os.path.join(gd, "index.lock"), "w"
+                    ).close()  # what a SIGKILLed git add leaves
+                    return (
+                        "timeout",
+                        None,
+                        "",
+                        f"timeout after {int(limit)}s; ended by SIGKILL",
+                    )
         return real_run_git(git_bin, repo, args_, env, limit, level)
+
     eng.proc_run_git = run_git
 
     rc = eng.main(args)
@@ -305,8 +420,18 @@ def main(argv):
             left[gd] = False
     sys.stdout.flush()
     sys.stderr.flush()
-    print("DRIVER " + json.dumps({"rc": rc, "markers": markers, "spawns": spawns, "planted_intact": left,
-                                    "fired": fired}))
+    print(
+        "DRIVER "
+        + json.dumps(
+            {
+                "rc": rc,
+                "markers": markers,
+                "spawns": spawns,
+                "planted_intact": left,
+                "fired": fired,
+            }
+        )
+    )
     return 0
 
 

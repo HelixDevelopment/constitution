@@ -15,7 +15,9 @@ Classification: universal (§11.4.17).
 import json, sys, http.server, socketserver
 calls = {"n": 0}
 class H(http.server.BaseHTTPRequestHandler):
-    def log_message(self, *a):
+    def log_message(self, format, *args):  # name must match the base
+        # signature http.server.BaseHTTPRequestHandler.log_message(self, format, *args);
+        # renaming it breaks the override contract. The fake server stays silent on purpose.
         pass
     def do_GET(self):
         self.send_response(200)

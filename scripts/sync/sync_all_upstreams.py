@@ -506,6 +506,9 @@ def proc_run_git(git_bin, repo, args, env, limit, level=1):
         return "not-runnable", None, "", f"cannot run git: {e}"
     t_end = time.monotonic() + limit
     out, err, dropped, why = bytearray(), bytearray(), False, None
+    # Popen(stdout=PIPE, stderr=PIPE) always populates these; assert so a future
+    # change to the spawn cannot turn a missing pipe into an AttributeError.
+    assert p.stdout is not None and p.stderr is not None
     streams = {p.stdout.fileno(): out, p.stderr.fileno(): err}
     while why is None:
         if (level == 1 and STOP_REQUESTED.is_set()) or (level == 2 and HARD_STOP.is_set()):
@@ -543,7 +546,7 @@ def proc_run_git(git_bin, repo, args, env, limit, level=1):
     ended_by = None
     if why is not None:
         ended_by = proc_kill_group(p, WRITE_KILL_GRACE if level == 0 else KILL_GRACE)
-    for s_ in (p.stdout, p.stderr):  # a grandchild that escaped the group may hold a pipe: never wait for it (F8)
+    for s_ in (x for x in (p.stdout, p.stderr) if x is not None):  # a grandchild that escaped the group may hold a pipe: never wait for it (F8)
         try:
             s_.close()
         except OSError:
