@@ -1622,3 +1622,6 @@ Every guide under `docs/scripts/`. Generated one row per file so no guide is an 
 | [agent_ext_hooks_config.md](agent_ext_hooks_config.md) | script guide |
 | [cm_covenant_114_303_propagation.md](cm_covenant_114_303_propagation.md) | script guide |
 | [cm_covenant_114_303_propagation_mutation_test.md](cm_covenant_114_303_propagation_mutation_test.md) | script guide |
+| [apply_custody_schema.md](apply_custody_schema.md) | doc |
+| [cm_status_custody_sweep.md](cm_status_custody_sweep.md) | doc |
+| [custody_sweep_mutation_test.md](custody_sweep_mutation_test.md) | doc |
