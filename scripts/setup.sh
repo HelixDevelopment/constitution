@@ -2177,6 +2177,9 @@ fi
 # Idempotent: STEP 4g of the post-update hook above normally ran it already, so this
 # call typically reports already-present; it exists so the wiring also happens when
 # that hook is skipped (no submodule, propagation lock busy, hook disabled).
+# The same call also re-asserts the DECLARED Pi package set (§11.4.304) by
+# delegation: a missing package degrades SILENTLY (the working spinner costs ~40%
+# of a core and the session looks STUCK), so drift is repaired and reported here.
 # Modes (env AGENT_EXTENSIONS): apply (default) | dry-run | off. --dry-run implies
 # dry-run. A failure is a WARNING (recorded, printed in the summary); set
 # AGENT_EXTENSIONS_STRICT=1 to make it fatal.
@@ -2199,6 +2202,17 @@ else
     4) warn "no agent platform detected — nothing wired (BLIND, not a pass)" ;;
     *) warn "install_agent_extensions.sh exited $AGENT_EXT_RC — see the lines above" ;;
   esac
+  # §11.4.304: the DECLARED Pi package set is asserted in the same run (the
+  # installer delegates to install_pi_required_packages.sh). A package that was
+  # missing is repaired there and the repair is reported here, so drift after an
+  # install or an update is never silent; an unsatisfied set is surfaced with the
+  # one command that fixes it. Neither is fatal (§11.4.3).
+  if printf '%s\n' "$_ae_out" | grep -q 'PI-PKG.*RESULT.*[[:space:]]installed[[:space:]]'; then
+    info "  -> Pi extension DRIFT repaired during setup (§11.4.304) — see the PI-PKG lines above."
+  fi
+  if printf '%s\n' "$_ae_out" | grep -q 'PI-PKG.*VERDICT:SKIP'; then
+    warn "Pi extension set is NOT satisfied (pi present, a declared package missing) — run: bash $SCRIPT_DIR/agent_extensions/install_pi_required_packages.sh  (§11.4.304)"
+  fi
 fi
 if [ "$AGENT_EXT_RC" -ne 0 ] && [ "${AGENT_EXTENSIONS_STRICT:-0}" = 1 ]; then
   error "cross-agent extension wiring FAILED (exit $AGENT_EXT_RC) and AGENT_EXTENSIONS_STRICT=1"

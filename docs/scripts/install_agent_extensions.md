@@ -1,8 +1,7 @@
 # install_agent_extensions.sh — wire this repository's extensions into every agent on the host
 
-**Revision:** 2
-**Last modified:** 2026-12-05T01:08:36Z
-**Last modified:** 2026-12-05T01:32:59Z
+**Revision:** 3
+**Last modified:** 2026-12-05T19:09:55Z
 
 ## Overview
 
@@ -80,6 +79,29 @@ SINGLE canonical source in this repository — symlink by reference, never a div
 Every write goes through `hc_ln_relative` (`scripts/portable_symlink_lib.sh`) and is verified after the write by
 `verify_link`, which compares the STORED text with `hc_want_relative` — so "correct" is one definition, shared
 with the gate and with the delegating installer.
+
+## The DECLARED Pi package set (§11.4.304)
+
+Beyond the symlink axes, this installer delegates ONE further step: the Pi
+`packages` array in `<home>/.pi/agent/settings.json` is a config seam owned by the
+pi CLI, so the installer does not edit it (the "no config files" invariant below
+stays true) — it calls
+`scripts/agent_extensions/install_pi_required_packages.sh`, which detects what the
+declared set is missing, installs it through `pi install`, and re-verifies BOTH
+surfaces (`settings.json` **and** `pi list`).
+
+Why it runs on every pass: a missing package degrades **silently**. The named
+instance is the working spinner — pi redraws the whole transcript 12×/s while the
+agent works (~40% of a CPU core fullscreen, ~18% regular, versus 4–6% without it),
+so a long session looks STUCK instead of busy.
+
+`PI-PKG` lines carry the sub-installer's report; a `RESULT … installed` line means
+drift was found and repaired, and a `VERDICT:SKIP` line means a declared group is
+still unsatisfied and prints the one command that fixes it. Neither is fatal: a
+failed fetch is a recorded SKIP (§11.4.3), never a failure of this installer. With
+`--dry-run` the sub-installer runs in `--check` mode and writes nothing, and with no
+`pi` CLI on the host it reports `unsupported` per row (the requirement is latent
+there, §11.4.96).
 
 ## Related scripts
 
