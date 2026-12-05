@@ -49,3 +49,7 @@ areas the root `README.md` does not link reachable.
 - [Translation Pipeline FAQ — engine missing, exit 3 in article mode, `ERROR` from the reviewer, and why a green exit is not a translation](translation_pipeline_faq.md)
 - [Validation FAQ — questions real users ask about the verification harness](validation_faq.md)
 - [Workable-Item Tracker — FAQ](workable_items_faq.md)
+
+## Agent extension wiring
+
+- [Agent extensions wiring FAQ](../faq/agent_extensions_wiring_faq.md)

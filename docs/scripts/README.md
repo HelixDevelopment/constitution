@@ -670,3 +670,13 @@ is not listed here is an orphan (§11.4.212) — this index is what makes it rea
 - [sync_wizard_ui_block](sync_wizard_ui_block.md)
 - [wizard_ui](wizard_ui.md)
 - [cm_wizard_ui_block_consistent_mutation_test](cm_wizard_ui_block_consistent_mutation_test.md)
+
+## CodeGraph MCP registration (CON-652/CON-654)
+
+- [agent_ext_mcp_config](agent_ext_mcp_config.md)
+- [codegraph_mcp_serve](codegraph_mcp_serve.md)
+- [cm_codegraph_single_writer](cm_codegraph_single_writer.md)
+- [repoint_mcp_registrations](repoint_mcp_registrations.md)
+- [cm_codegraph_single_writer_mutation_test](cm_codegraph_single_writer_mutation_test.md)
+- [scope_enumerate](scope_enumerate.md)
+- [test_mcp_serve_readonly_argv](test_mcp_serve_readonly_argv.md)

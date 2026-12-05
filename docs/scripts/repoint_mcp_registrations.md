@@ -1,83 +1,72 @@
 # repoint_mcp_registrations.py
-**Revision:** 3
-**Last modified:** 2026-12-05T00:53:35Z
+
+**Revision:** 1
+**Last modified:** 2026-12-05T04:35:00Z
 
 ## Overview
-Moves every **live** agent-platform CodeGraph MCP registration off the stock `codegraph serve --mcp`
-and onto the read-only wrapper `scripts/codegraph/codegraph_mcp.sh`, which always execs
-`<receipt-verified mcpro1 runner> serve --mcp --no-watch`.
 
-Why the stock form must go: `serve --mcp` writes the index from a **file watcher** and daemonizes past
-its parent. Registered that way it collided with an in-flight bulk `sync` — `database is locked` — and
-destroyed roughly 85 minutes of indexing (2026-09-25). The wrapper refuses to start while a live writer
-exists, verifies its runner against a receipt, and pins the environment.
+The **APPLY** step for the CodeGraph single-writer invariant. It repoints each host agent-platform
+config so a CodeGraph MCP server always starts through the read-only wrapper
+`scripts/codegraph/codegraph_mcp.sh` (argv `serve --mcp --no-watch`), instead of stock
+`codegraph serve --mcp`.
 
-This script is the **apply** step. The thing that keeps it applied is the gate
-`scripts/gates/cm_codegraph_single_writer.sh` — run that any time to audit the host:
+Why this exists, measured: stock `serve --mcp` enables a **file watcher that writes the index**, and
+the server **daemonizes past its parent**. One manual run against a live checkout spawned a stray
+daemon that collided with an in-flight bulk `sync` — `database is locked` — losing ~85 minutes of
+indexing. With `--no-watch` a tracked-file edit leaves the DB mtime unchanged (verified, not assumed).
 
-```bash
-bash scripts/gates/cm_codegraph_single_writer.sh --host-configs
-```
+The gate that keeps this applied is
+[`cm_codegraph_single_writer`](cm_codegraph_single_writer.md); this script is the thing that makes it
+pass the first time.
 
 ## Prerequisites
-`python3` (stdlib only). The constitution checkout named by `--repo` must contain
-`scripts/codegraph/codegraph_mcp.sh`; otherwise the script refuses (exit 1) rather than wiring a path that
-does not exist.
 
-## Usage
+- `python3` >= 3.8
+- a constitution checkout (the wrapper path is resolved from it at run time and is never hardcoded)
+- read access to the host agent-platform configs; write access only when `--apply` is given
+
+## Usage examples
+
 ```bash
-# Dry run — the DEFAULT, writes nothing:
+# DRY RUN (the default) — shows every registration it would repoint
 python3 scripts/codegraph/repoint_mcp_registrations.py --repo /path/to/constitution
 
-# Apply (writes; one-time backup per file at <file>.pre-con654):
+# apply
 python3 scripts/codegraph/repoint_mcp_registrations.py --repo /path/to/constitution --apply
 ```
 
-Sites handled, each with the shape that platform actually uses:
-
-| Platform | File | Edited shape |
-| --- | --- | --- |
-| Claude Code | `~/.claude.json` | `mcpServers.codegraph.command` + `.args` |
-| Gemini CLI | `~/.gemini/settings.json` | `mcpServers.codegraph.command` + `.args` |
-| opencode | `~/.config/opencode/opencode.jsonc` | `mcp.servers.codegraph.command` (an ARRAY) |
-| Codex CLI | `~/.codex/config.toml` | `[mcp_servers.codegraph]` `command` + `args` |
-
-Resulting entry (Claude Code / Gemini form):
-
-```json
-{"command": "bash", "args": ["<repo>/scripts/codegraph/codegraph_mcp.sh", "serve", "--mcp", "--no-watch"]}
-```
+`--repo DIR` is **required**: the wrapper is resolved from that checkout, so the script never guesses a
+path. Without `--apply` nothing is written.
 
 ## Edge cases
-* **`--apply` is required to write.** A run without it is a dry run; there is no other switch that
-  changes that.
-* **An absent file is `SKIP`.** A platform that is not installed is not a finding.
-* **A file with no matching stock entry is `NO-OP`.** It may already be correct, or shaped differently.
-  The script does not guess: the **gate** is the authority on whether every registration is compliant.
-* **The edit is textual and minimal.** Only the codegraph entry's `command`/`args` change; the surrounding
-  file is byte-identical. A JSON re-serialisation was measured to rewrite unicode escapes and key order
-  across a 2 000-line `~/.claude.json`, so it is deliberately avoided. opencode's `.jsonc` is never parsed
-  and re-dumped for the same reason.
-* **Backups are one-time.** `<file>.pre-con654` is written on the first `--apply` and never overwritten
-  on a re-run, so the original stays recoverable.
-* **Not touched:** `~/.claude/settings.json` (hooks/permissions), `~/.claude/.mcp.json`, and the index.
-  Repointing a registration is a config change, not a reason to restart or reindex anything.
-* **A server already running keeps running the old command** until the platform restarts it. The script
-  does not kill processes (§11.4.180: never reap what you did not start).
+
+- **Dry run is the default, deliberately.** Writing another tool's config is not something a mistyped
+  command should do.
+- **A config that references a path which no longer exists is reported, not silently skipped** — a
+  dangling registration is a defect you want to see.
+- **It does not create host configs.** If an agent has no MCP config file, there is nothing to repoint;
+  the installer (`install_agent_extensions`) is what creates registrations.
+- **Running it twice is a no-op** — an already-repointed registration is detected by argv inspection,
+  not by string matching, so a differently-quoted equivalent is still recognised as compliant.
+- **It never removes a server.** Repointing changes the command, not the set of servers.
 
 ## Internal behaviour
-Per site the script matches the exact stock text — `"command": "codegraph"` followed by an args array of
-`"serve"`, `"--mcp"` (plus any further literal flags), or opencode's array form — and replaces only that
-span. If a site's pattern is not present exactly once, the site is reported `NO-OP` and nothing is written
-for it. Exit status is 0 for ok/nothing-to-do and 1 for a refusal (missing wrapper), so a caller can gate on
-it without parsing output.
+
+For each known host platform config it parses the declared MCP servers, resolves the command each
+would execute, and compares the resolved argv against the read-only shape (`<wrapper>` … `serve --mcp
+--no-watch`). A registration that already resolves to that shape is left untouched. A registration that
+resolves to stock `serve --mcp` is rewritten to the wrapper form, preserving every other field of the
+entry. The script prints a per-config line for every change and a summary; under `--apply` it writes
+each modified config atomically (write-temp-then-rename) so an interrupted run cannot leave a truncated
+config. Credentials are never read or printed.
 
 ## Related scripts
-* `scripts/codegraph/codegraph_mcp.sh` — the read-only wrapper every registration must point at.
-* `scripts/gates/cm_codegraph_single_writer.sh` — `--host-configs` audits exactly these sites.
-* `mcp/codegraph-mcp.json`, `.mcp.json` — the inheritable declarations that already use the wrapper.
-* `scripts/codegraph/codegraph_launch_class.py` — resolves what an entry actually launches.
+
+- [`cm_codegraph_single_writer`](cm_codegraph_single_writer.md) — the gate that keeps this applied
+- [`codegraph_mcp`](codegraph_mcp.md) — the wrapper this installs as the MCP command
+- [`codegraph_mcp_serve`](codegraph_mcp_serve.md) — thin forwarder to the canonical wrapper
+- [`install_agent_extensions`](install_agent_extensions.md) — creates MCP registrations in the first place
 
 ## Last verified date
-2026-12-05 — dry run against four live configs reported `WOULD FIX` for all four; the same edit applied to
-copies left each file valid JSON/JSONC/TOML with a 28-line total diff confined to the codegraph entries.
+
+2026-12-05
