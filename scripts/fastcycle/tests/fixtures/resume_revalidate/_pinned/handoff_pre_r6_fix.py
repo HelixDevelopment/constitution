@@ -1478,3 +1478,10 @@ def main(argv):
 
 if __name__ == "__main__":
     sys.exit(main(sys.argv[1:]))
+
+
+# ruff: noqa -- HISTORICAL PRE-FIX SNAPSHOT (deliberate, file-level).
+# This file is a frozen copy of the named tool AS IT STOOD BEFORE the named fix.
+# The regression tests run it AS the pre-fix tool to prove the old defect still
+# reproduces; rewriting its lint sites would rewrite the artifact those tests
+# exist to preserve, and nothing here ships. Frozen by CON-706.
