@@ -54,6 +54,7 @@ import urllib.error
 import urllib.request
 from typing import Protocol
 
+
 # CON-646: content-coding negotiation for this transport. urllib sends no
 # Accept-Encoding and decodes nothing, so before this import every issue list
 # arrived as raw identity bytes (measured 2026-12-04: a 123,932 B GitLab project
@@ -161,9 +162,9 @@ class HttpTransport:
                 h.update(self.auth_header(self._token))
             if not url.startswith("https://"):     # re-asserted per attempt, immediately before the Request: nothing non-https is ever opened
                 raise AdapterError("non_https_refused")
-            # noqa: S310 -- the scheme is asserted https:// two lines above; this method refuses anything else
+
             # before a Request exists, so the only URL that can reach the opener is an https one.
-            req = urllib.request.Request(url, data=data, method=method, headers=h)  # noqa: S310
+            req = urllib.request.Request(url, data=data, method=method, headers=h)
             self._last = time.monotonic()
             try:
                 with self._opener.open(req, timeout=self.timeout) as r:
