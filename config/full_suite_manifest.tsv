@@ -672,6 +672,7 @@ scripts/gates/cm_unreferenced_gate_bound_or_retired_mutation_test.sh	sh	entry	he
 scripts/gates/cm_upstream_parity_mutation_test.sh	sh	entry	heavy	bash	-	auto
 scripts/gates/cm_user_manual_per_component_mutation_test.sh	sh	entry	heavy	bash	-	auto
 scripts/gates/cm_version_increment_on_deploy_mutation_test.sh	sh	entry	heavy	bash	-	auto
+scripts/gates/cm_wizard_ui_block_consistent_mutation_test.sh	sh	entry	heavy	bash	-	auto
 scripts/gates/cm_zero_findings_audit_sweep_mutation_test.sh	sh	entry	heavy	bash	-	auto
 scripts/gates/cm_zero_findings_monotone_ratchet_mutation_test.sh	sh	entry	heavy	bash	-	auto
 scripts/gates/covenant_propagation_default_root_test.sh	sh	entry	default	bash	-	auto
@@ -1045,6 +1046,10 @@ tests/lib/test_helix_work_dir.sh	sh	entry	default	bash	-	auto
 tests/lib/test_storage_budget.sh	sh	entry	default	bash	-	auto
 tests/lib/test_tmp_no_leak.sh	sh	entry	default	bash	-	auto
 tests/lib/test_tmp_sweep_guard.sh	sh	entry	default	bash	-	auto
+tests/net/stub_servers.py	py	excluded	-	-	-	UNREVIEWED: helper-like file; write `reason: <why>` or reclassify
+tests/net/test_capability_matrix.sh	sh	entry	default	bash	-	auto
+tests/net/test_lib_encoding.sh	sh	entry	default	sh	-	auto
+tests/net/test_py_encoding.py	py	entry	default	python3	-	auto
 tests/pi-constitution/lib.sh	sh	excluded	-	-	-	reason: helper: sourced by tests/pi-constitution/test_cli.sh
 tests/pi-constitution/run_all.sh	runall	entry	default	runall-members	-	auto: invokes 3 heavy member(s)
 tests/pi-constitution/test_attacks.sh	sh	member	default	-	tests/pi-constitution/run_all.sh	auto: invoked by tests/pi-constitution/run_all.sh
@@ -1212,6 +1217,12 @@ tests/update/run_all.sh	runall	entry	default	runall-members	-	auto: invokes 1 he
 tests/update/test_mutations.sh	sh	member	heavy	-	tests/update/run_all.sh	auto: invoked by tests/update/run_all.sh
 tests/update/test_unit.sh	sh	member	default	-	tests/update/run_all.sh	auto: invoked by tests/update/run_all.sh
 tests/update/test_update.sh	sh	member	default	-	tests/update/run_all.sh	auto: invoked by tests/update/run_all.sh
+tests/wizard_ui/lib.sh	sh	excluded	-	-	-	reason: helper: sourced by the tests/wizard_ui suites
+tests/wizard_ui/run_all.sh	runall	entry	default	runall	-	auto
+tests/wizard_ui/test_banner.sh	sh	member	default	-	tests/wizard_ui/run_all.sh	auto: run by tests/wizard_ui/run_all.sh
+tests/wizard_ui/test_mutations.sh	sh	member	default	-	tests/wizard_ui/run_all.sh	auto: run by tests/wizard_ui/run_all.sh
+tests/wizard_ui/test_setup_integration.sh	sh	member	default	-	tests/wizard_ui/run_all.sh	auto: run by tests/wizard_ui/run_all.sh
+tests/wizard_ui/test_ui.sh	sh	member	default	-	tests/wizard_ui/run_all.sh	auto: run by tests/wizard_ui/run_all.sh
 tests/workable_items/remint_branch_sweep.py	py	entry	heavy	python3	-	auto
 tests/workable_items/remint_branch_sweep_mutations.py	py	entry	heavy	python3	-	auto
 tests/workable_items/secret_shape_fixtures.py	py	entry	default	python3	-	override: class entry: the shared secret-shape fixture rows; run alone it checks its own invariants (labels once, hit rows with their EXPECT_RULES tuple, miss rows with a reason, the reviewer lists at their verbatim sizes)
@@ -1225,24 +1236,3 @@ tests/workable_items/test_secret_canon.py	py	entry	default	python3	-	auto
 tests/workable_items/test_secret_frontend.py	py	entry	default	python3	-	auto
 tests/workable_items/test_secret_shapes.py	py	entry	default	python3	-	auto
 tests/workable_items/test_secret_shapes_r11.py	py	entry	default	python3	-	auto
-scripts/gates/cm_doc_reachability_mutation_test.sh	sh	entry	default	bash	-	override: tier: HEAVY_NAME matches "mutation_test" but this unit is not heavy — measured 1699ms/1558ms/1738ms over three runs (fixtures are mktemp-only, the gate runs 7 times against them); kept default so it runs in the quick tier where a broken reachability gate is caught early
-scripts/pr/selftest.sh	sh	entry	heavy	bash	-	auto
-scripts/pr/selftest_mutations.sh	sh	entry	heavy	bash	-	auto
-tests/pr/fixtures/bin/curl	sh	fixture	-	-	-	fixture path (not a test entry point)
-tests/pr/fixtures/bin/gh	sh	fixture	-	-	-	fixture path (not a test entry point)
-tests/pr/fixtures/bin/glab	sh	fixture	-	-	-	fixture path (not a test entry point)
-tests/pr/lib.sh	sh	excluded	-	-	-	reason: helper: sourced by tests/pr/test_pr_lifecycle.sh
-tests/pr/fixtures/prfixture.py	py	fixture	-	-	-	fixture path (not a test entry point)
-tests/pr/test_pr_config.sh	sh	entry	default	bash	-	auto
-tests/pr/test_pr_preflight.sh	sh	entry	default	bash	-	auto
-tests/pr/test_pr_lifecycle.sh	sh	entry	default	bash	-	auto
-tests/pr/test_pr_edge_cases.sh	sh	entry	default	bash	-	auto
-tests/pr/test_pr_recovery.sh	sh	entry	default	bash	-	auto
-tests/pr/test_pr_mutations.sh	sh	entry	heavy	bash	-	auto
-tests/wizard_ui/lib.sh	sh	excluded	-	-	-	reason: helper: sourced by the tests/wizard_ui suites
-tests/wizard_ui/run_all.sh	runall	entry	default	runall	-	auto
-tests/wizard_ui/test_banner.sh	sh	member	default	-	tests/wizard_ui/run_all.sh	auto: run by tests/wizard_ui/run_all.sh
-tests/wizard_ui/test_mutations.sh	sh	member	default	-	tests/wizard_ui/run_all.sh	auto: run by tests/wizard_ui/run_all.sh
-tests/wizard_ui/test_setup_integration.sh	sh	member	default	-	tests/wizard_ui/run_all.sh	auto: run by tests/wizard_ui/run_all.sh
-tests/wizard_ui/test_ui.sh	sh	member	default	-	tests/wizard_ui/run_all.sh	auto: run by tests/wizard_ui/run_all.sh
-scripts/gates/cm_wizard_ui_block_consistent_mutation_test.sh	sh	entry	heavy	bash	-	auto

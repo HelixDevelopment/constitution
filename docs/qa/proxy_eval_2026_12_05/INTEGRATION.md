@@ -1,5 +1,8 @@
 # INTEGRATION — llmslim, OPTIONAL and OFF by default (CON-650)
 
+**Revision:** 1
+**Last modified:** 2026-12-05T03:14:24Z
+
 Status: **not enabled anywhere.** Nothing in this repository routes agent traffic
 through llmslim, Tokan, or any other third-party proxy. This document exists so
 that an operator who decides to try llmslim can do so deliberately, per

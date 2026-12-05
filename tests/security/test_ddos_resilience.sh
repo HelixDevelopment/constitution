@@ -80,7 +80,13 @@ case "$DEADLINE_S" in ''|*[!0-9.]*) printf 'CONFIG-ERROR cannot derive a fractio
 PASS=0; FAIL=0
 ok()  { PASS=$((PASS + 1)); printf 'ok   %s\n' "$1"; }
 nok() { FAIL=$((FAIL + 1)); printf 'FAIL %s\n' "$1"; }
-skip() { printf 'SKIP %s\nRESULT: SKIP\n' "$1"; exit 77; }
+skip() { # skip <detail> [<closed-reason-code>] -- CON-661: the runner reads exactly one line,
+  # `SKIP reason=<code>` as the LAST non-empty line, plus exit 77 (scripts/run_full_suite.sh). The old
+  # helper printed `RESULT: SKIP` last, so every skip was read as a FAIL (section 11.4.201(1)).
+  printf 'SKIP %s\n' "$1"
+  printf 'SKIP reason=%s\n' "${2:-hardware_not_present}"
+  exit 77
+}
 die()  { printf 'CONFIG-ERROR %s\nRESULT: CONFIG-ERROR\n' "$1" >&2; exit 2; }
 
 SB="$(mktemp -d "${TMPDIR:-/tmp}/ddos.XXXXXX")" || die "mktemp -d failed"
@@ -95,10 +101,10 @@ echo "== $T_NAME (sandbox $SB)"
 echo "   flood: connections=$FLOOD_N parallel=$FLOOD_P  probe: deadline=${DEADLINE_MS}ms (${DEADLINE_S}s) gap=${PROBE_GAP_MS}ms"
 
 # --- pre-flight: the tooling this test needs. Absent => honest SKIP, never a fake PASS (§11.4.3) ------
-command -v python3 >/dev/null 2>&1 || skip "reason=missing_tool:python3 (no real listener available; cannot generate or answer traffic)"
-command -v xargs   >/dev/null 2>&1 || skip "reason=missing_tool:xargs (no bounded parallel flood client)"
+command -v python3 >/dev/null 2>&1 || skip "reason=missing_tool:python3 (no real listener available; cannot generate or answer traffic)" topology_unsupported
+command -v xargs   >/dev/null 2>&1 || skip "reason=missing_tool:xargs (no bounded parallel flood client)" topology_unsupported
 # /dev/tcp is a bash builtin; prove the nanosecond clock works before claiming any measurement.
-case "$(date +%s%N)" in *[!0-9]*|"") skip "reason=missing_capability:nanosecond-clock (date +%s%N unusable)";; esac
+case "$(date +%s%N)" in *[!0-9]*|"") skip "reason=missing_capability:nanosecond-clock (date +%s%N unusable)" hardware_not_present;; esac
 
 # --- the real listener: a threading HTTP server, ephemeral port, loopback only ----------------------
 # It writes the chosen port to $SB/port the moment it is bound, so the test never guesses a port.

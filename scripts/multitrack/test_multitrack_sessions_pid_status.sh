@@ -132,7 +132,10 @@ else
     MOCK=""
 fi
 if [ -z "$MOCK" ] || [ ! -f "$MOCK" ]; then
-    echo "SKIP: the RB-05 mock claude is not reachable (no outer project root above $CONST_ROOT, no MT_TEST_MOCK_CLAUDE; looked for '${MOCK:-<none>}'); this test needs the consumer fixture scripts/multitrack/rb05_fixtures/mock_claude.sh reason=rb05_mock_absent"
+    # CON-661: the runner reads exactly `SKIP reason=<closed code>` as the LAST non-empty line (a trailing
+    # `reason=...` on the explanation line is not matched and reads as a FAIL), so the detail goes first.
+    echo "the RB-05 mock claude is not reachable (no outer project root above $CONST_ROOT, no MT_TEST_MOCK_CLAUDE; looked for '${MOCK:-<none>}'); this test needs the consumer fixture scripts/multitrack/rb05_fixtures/mock_claude.sh"
+    echo "SKIP reason=topology_unsupported"
     exit 77
 fi
 sh -n "$SESSIONS" 2>/dev/null || { echo "FATAL: primitive fails sh -n: $SESSIONS" >&2; exit 92; }

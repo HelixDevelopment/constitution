@@ -1,5 +1,8 @@
 # Input provenance — CON-650
 
+**Revision:** 1
+**Last modified:** 2026-12-05T03:14:24Z
+
 Every payload is a **real artefact from this repository**, not synthetic filler.
 Each was chosen to represent one class of content an agent actually pays for.
 

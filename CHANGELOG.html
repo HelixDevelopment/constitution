@@ -180,6 +180,128 @@
 <h1 id="changelog-helixdevelopmenthelixconstitution">Changelog —
 HelixDevelopment/HelixConstitution</h1>
 <h4
+id="fallback-and-error-handling-proof-2026-12-05-not-a-release-two-transport-error-identities-were-documented-but-unreachable-and-the-ranking-guard-had-no-test-con-643">Fallback
+and error-handling proof — 2026-12-05 (not a release): two transport
+error identities were documented but unreachable, and the ranking guard
+had no test (CON-643)</h4>
+<ul>
+<li><strong>The defect (issue-sync transport):</strong>
+<code>docs/scripts/base.md</code> promised that “after the retries are
+spent the error is <code>rate_limited</code>”, and <code>base.py</code>
+carried that <code>raise</code> — but it sat after a loop whose every
+iteration returns, raises, or continues under an exhausted-attempt
+guard, so it was UNREACHABLE: a spent 429 budget handed the caller a
+bare <code>(429, headers, ...)</code>, which the adapter re-classified
+as <code>unexpected_status_429</code>. Separately, an
+<code>http.client.HTTPException</code> (a reply that is not HTTP at all,
+or an <code>IncompleteRead</code> on a truncated body) is not an
+<code>OSError</code>, so it escaped the transport’s documented
+vocabulary as a raw exception — a <code>POST</code> whose create may
+have landed was indistinguishable from a failed one.</li>
+<li><strong>The fix:</strong> a 429 that exhausts the budget now raises
+<code>rate_limited</code> (a 403 without <code>Retry-After</code> still
+returns its own status, because it is a decision and not a transient);
+an <code>HTTPException</code> is classified on the same split as the
+network branch — <code>network_ambiguous_write</code> on a
+<code>POST</code> (never re-sent) and a retryable
+<code>network_&lt;Class&gt;</code> on a read.</li>
+<li><strong>The proof:</strong>
+<code>scripts/issue_sync/tests/test_transport_chaos.py</code> runs 19
+cases against a REAL loopback TLS stub and the real <code>urllib</code>
+(no fake opener): non-https refused with no request, redirect refused
+and never followed, 429 always retried / 403 only with
+<code>Retry-After</code>, ambiguous writes never re-sent, malformed and
+truncated bodies never successes, 5xx returned rather than retried, plus
+a 3-run deterministic chaos matrix. Paired §1.1 mutations
+(<code>test_transport_chaos_mutation.py</code>) prove the suite can
+fail: 6/6 mutations killed, unmutated control passes.</li>
+<li><strong>The ranking guard:</strong> nothing asserted that the
+CON-643 measured refresh (<code>CMA_JEV_LIVE=1</code>) is still passed,
+so the 18 859-of-18 866 <code>endpoint_error</code> regression could
+return silently. <code>tests/jev/test_fallback_chain_ranking.sh</code>
+pins it (with a <code>JEV_HOSTED_PROBE=0</code> control proving the
+assertion discriminates), pins that an unprobed endpoint is recorded
+<code>reachable=null, usable=false, resolution-only</code>, that a
+failed refresh keeps the working cache and logs the degradation, that
+“no endpoint” is an explicit <code>reason</code>, and that three runs
+produce a byte-identical record. Its paired mutation test kills both the
+flag-removal and the abort-instead-of-degrade mutations.</li>
+<li><strong>Found while proving it:</strong> the first version of the
+ranking test asserted the bootstrap’s exit status through a function
+whose trailing <code>cat</code> owned <code>$?</code>, so
+<code>assert_rc 0</code> was a false green — the mutation test exposed
+it and the status is now captured inside the helper.</li>
+<li><strong>Honest boundary:</strong> GATE-LOGIC class throughout
+(§11.4.289(C)(2)). The in-gate multi-endpoint failover lives in
+<code>claude_toolkit</code>’s <code>jev-gate.sh</code>, which is not
+checked out in this worktree; its LIVE chain evidence
+(<code>chaos.402_failover</code>, <code>chaos.402_classified</code>,
+<code>chaos.unreachable</code>, <code>chaos.kill_midrequest</code>)
+stays <code>tests/jev_live/run_matrix.sh</code> and was not re-run
+here.</li>
+</ul>
+<h4
+id="release-publishing-read-back-2026-12-04-not-a-release-a-2xx-is-a-claim-and-unconfirmed-now-exists-for-it-con-381">Release
+publishing read-back — 2026-12-04 (not a release): a 2xx is a claim, and
+<code>UNCONFIRMED</code> now exists for it (CON-381)</h4>
+<ul>
+<li><strong>The defect:</strong>
+<code>scripts/release/release_all.sh</code> reported <code>PASS</code>
+for a platform release on the create’s own status —
+<code>gh release create</code> exiting <code>0</code>, or a
+<code>200</code>/<code>201</code> from the
+REST/GitLab/Gitea/GitFlic/GitVerse/Gitee paths — with <strong>no
+post-create read-back</strong>. A <em>draft</em> (invisible to every
+reader), a release created at a <em>different tag</em>, and a release
+whose <em>body the provider dropped</em> all therefore reported
+<code>PASS</code>. That is the success-without-confirmation bluff
+(§11.4, §11.4.1, §11.4.201(2)).</li>
+<li><strong>The fix:</strong> every create is now read back and compared
+with the claim — present at the tag, tag exact, not a draft, body
+non-empty and within a tolerant band of what was sent, pre-release flag
+matching the class where the provider carries it. The read endpoints are
+the ones already measured in <code>scripts/forge/providers/*.sh</code>
+(including the GitHub fact that a draft is invisible to the by-tag read,
+so a <code>404</code> there is followed by the release list). GitFlic
+has no get-by-tag: its list is paged and matched on
+<code>tagName</code>, and the body is only verified through the by-id
+read.</li>
+<li><strong>A fourth verdict, because a third would be a lie:</strong>
+<code>UNCONFIRMED</code> — the create was accepted and the provider
+could not be read back. Counted separately
+(<code>published/skipped/unconfirmed/failures</code>), named in the
+summary as <code>NOT PROVEN PUBLISHED on N platform(s): …</code>,
+recorded in the evidence report, and never a <code>PASS</code>. It does
+not fail the run (the tag is published and nothing was refused); a
+<code>FAIL</code> still exits <code>1</code>.</li>
+<li><strong>Unchanged on purpose:</strong> <code>SKIP</code> for a
+missing token (§11.4.35 partial-provider safety), <code>FAIL</code> for
+a real failure, every write and every read gated on <code>DO_IT</code>
+(a dry run contacts nothing), and Bitbucket / Azure Repos / AWS
+CodeCommit, which have no release object — they verify the
+<strong>tag</strong> and their detail lines say so.</li>
+<li><strong>Honest gaps, stated:</strong> GitFlic’s by-id read and
+Gitee’s release read endpoints are <strong>unmeasured</strong> in this
+repository, so those paths report <code>UNCONFIRMED</code> rather than a
+verdict they have not earned; GitVerse answers <code>404</code> for both
+reads on a real repository, so it will usually be
+<code>UNCONFIRMED</code> too. A read-back proves the object, not that
+the release body is true or that the tag’s commit is the intended
+one.</li>
+<li><strong>Tests:</strong>
+<code>tests/release/test_release_all.sh</code> →
+<code>total: PASS=126 FAIL=0</code> (was <code>97</code>), driving the
+real engine against a stub forge on <code>PATH</code> (a
+<code>curl</code> and a <code>gh</code>, no network) that echoes the
+sent body and can return a draft, a wrong tag, an empty body, a
+truncated body, an unreadable response or an absent release; plus a
+paired §1.1 mutation that removes the read-back and makes the draft case
+report <code>PASS</code> again. Docs:
+<code>docs/scripts/release_all.md</code> § “Publish read-back” and
+<code>docs/guides/supported_git_providers.md</code> per-provider “What
+PASS means”, both in the same commit (§11.4.18).</li>
+</ul>
+<h4
 id="jev-activation-documentation-2026-12-02-not-a-release-ranking-failover-status-reporting-calibration-timers">Jev
 activation documentation — 2026-12-02 (not a release): ranking,
 failover, status reporting, calibration timers</h4>

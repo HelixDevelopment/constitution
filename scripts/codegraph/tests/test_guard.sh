@@ -89,4 +89,22 @@ if t_want G9; then
     t_check G9 "real constitution/scripts tree (after the legacy fix) is clean" "$RC" "rc=$RC out=$(printf '%s' "$OUT" | head -8 | tr '\n' ' ')"
 fi
 
+if t_want G10; then
+    # G10 (CON-661): the inline exemption in the real tree's OWN red-test is load-bearing, and the
+    # rule still catches the pattern without it. Copy the real test_mcpro1_shape.sh (whose S5 case
+    # runs the built runner and asserts it refuses `index`), guard it, then strip the sanctioned
+    # marker and guard it again: PASS -> FAIL on the SAME line proves (a) the exemption is what makes
+    # G9 clean (no weakening of the rule) and (b) a missing marker is caught, never silently allowed.
+    tree g10
+    mkdir -p "$W/scripts/tests"
+    cp "$REAL_SCRIPTS/codegraph/tests/test_mcpro1_shape.sh" "$W/scripts/tests/mcpro1.sh"
+    want=$(grep -n 'codegraph-guard: allow red-test of the built runner' "$W/scripts/tests/mcpro1.sh" | cut -d: -f1)
+    guard; r1=$RC
+    sed -i 's/[[:space:]]*# codegraph-guard: allow.*$//' "$W/scripts/tests/mcpro1.sh"
+    guard; r2=$RC
+    [ -n "$want" ] && [ "$r1" -eq 0 ] && [ "$r2" -eq 1 ] && printf '%s' "$OUT" | grep -q "tests/mcpro1.sh:$want"
+    t_check G10 "marked red-test is exempt (0); the same line without its marker is flagged (1)" $? \
+        "marker_line='${want}' r1=$r1 r2=$r2 out=$(printf '%s' "$OUT" | head -3 | tr '\n' ' ')"
+fi
+
 t_finish

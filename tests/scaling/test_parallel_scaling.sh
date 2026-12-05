@@ -86,7 +86,13 @@ LEVELS=(1 2 4 8)
 PASS=0; FAIL=0
 ok()   { PASS=$((PASS + 1)); printf 'ok   %s\n' "$1"; }
 nok()  { FAIL=$((FAIL + 1)); printf 'FAIL %s\n' "$1"; }
-skip() { printf 'SKIP %s\nRESULT: SKIP\n' "$1"; exit 77; }
+skip() { # skip <detail> [<closed-reason-code>] -- CON-661: the runner reads exactly one line,
+  # `SKIP reason=<code>` as the LAST non-empty line, plus exit 77 (scripts/run_full_suite.sh). The old
+  # helper printed `RESULT: SKIP` last, so every skip was read as a FAIL (section 11.4.201(1)).
+  printf 'SKIP %s\n' "$1"
+  printf 'SKIP reason=%s\n' "${2:-hardware_not_present}"
+  exit 77
+}
 die()  { printf 'CONFIG-ERROR %s\nRESULT: CONFIG-ERROR\n' "$1" >&2; exit 2; }
 
 case "$UNITS" in ''|*[!0-9]*) die "SCALING_UNITS must be a positive integer";; esac
@@ -100,16 +106,16 @@ echo "== $T_NAME (sandbox $SB)"
 echo "   units=$UNITS reps=$REPS loop_n=$LOOP_N levels=${LEVELS[*]} tolerance=${TOL_PCT}% speedup_floor=${SPEEDUP_PCT}%"
 
 # --- pre-flight ------------------------------------------------------------------------------------
-command -v python3 >/dev/null 2>&1 || skip "reason=missing_tool:python3 (no real CPU work unit available)"
-command -v xargs   >/dev/null 2>&1 || skip "reason=missing_tool:xargs (no bounded parallel runner)"
-case "$(date +%s%N)" in *[!0-9]*|"") skip "reason=missing_capability:nanosecond-clock (date +%s%N unusable)";; esac
+command -v python3 >/dev/null 2>&1 || skip "reason=missing_tool:python3 (no real CPU work unit available)" topology_unsupported
+command -v xargs   >/dev/null 2>&1 || skip "reason=missing_tool:xargs (no bounded parallel runner)" topology_unsupported
+case "$(date +%s%N)" in *[!0-9]*|"") skip "reason=missing_capability:nanosecond-clock (date +%s%N unusable)" hardware_not_present;; esac
 NPROC=$(getconf _NPROCESSORS_ONLN 2>/dev/null || nproc 2>/dev/null || echo 1)
 case "$NPROC" in ''|*[!0-9]*) NPROC=1;; esac
-[ "$NPROC" -ge 2 ] || skip "reason=uniprocessor:nproc=$NPROC -- no parallelism is possible, a speedup assertion would be measuring the hardware, not this test"
+[ "$NPROC" -ge 2 ] || skip "reason=uniprocessor:nproc=$NPROC -- no parallelism is possible, a speedup assertion would be measuring the hardware, not this test" hardware_not_present
 LOAD1=$(cut -d' ' -f1 /proc/loadavg 2>/dev/null || echo 0)
 LOAD1_SANE=$(awk -v a="$LOAD1" -v n="$NPROC" 'BEGIN{ if (a ~ /^[0-9]+\.?[0-9]*$/ && a > 2*n) print "no"; else print "yes" }')
 if [ "$LOAD1_SANE" = "no" ]; then
-  skip "reason=host_saturated:loadavg1=$LOAD1 > 2*nproc=$((2 * NPROC)) -- wall-clock would measure the scheduler, not this test's parallelism"
+  skip "reason=host_saturated:loadavg1=$LOAD1 > 2*nproc=$((2 * NPROC)) -- wall-clock would measure the scheduler, not this test's parallelism" hardware_not_present
 fi
 
 # --- the real work unit: genuine CPU work, one marker file per invocation -----------------------------

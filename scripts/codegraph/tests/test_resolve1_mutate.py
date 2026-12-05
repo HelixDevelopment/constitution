@@ -33,6 +33,13 @@ MUTANTS = {
            "        this.cachesWarmed = false;", "R2,R3"),
     # M5 the vue subset cache always misses (subset re-derived on every call)
     "M5": ("sub = helixVueSubsetCache.get(all);", "sub = undefined;", "R5"),
+    # M6 the 1.6.4 regression itself: the redundant in-loop `.vue` guard is put back, so every
+    # call re-probes endsWith('.vue') once per .vue file even when the subset came from the cache
+    # (R5 counts the probes: derived-once means zero on the second call). §1.1 pairing for the
+    # CON-661 fix — reverting VUE_LOOP_NEW to its pre-fix shape must turn R5 RED.
+    "M6": ("    for (const file of helixVueFiles(context.getAllFiles())) { // helix-resolve1",
+           "    for (const file of helixVueFiles(context.getAllFiles())) { // helix-resolve1 mutant-M6\n"
+           "        if (!file.endsWith('.vue'))\n            continue;", "R5"),
 }
 
 

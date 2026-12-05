@@ -1,5 +1,8 @@
 # TOON vs JSON token measurement (cl100k_base)
 
+**Revision:** 1
+**Last modified:** 2026-12-05T03:14:24Z
+
 Captured by `scripts/toon/measure_toon_savings.py`; one row per payload, best-of-three TOON delimiter, every encoding round-trip-verified before it is scored.
 
 | payload | shape | rows | JSON compact | JSON pretty | TOON (best) | best delim | vs JSON compact | vs JSON pretty |

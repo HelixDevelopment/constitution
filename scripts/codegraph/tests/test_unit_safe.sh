@@ -313,13 +313,24 @@ if t_want U22; then setup u22; export STUB_PATCH_RC=0
     t_check U22 "ledger appended when Status.md exists; SKIP-with-reason when absent (run not failed)" $? "r1=$r1 g=$g r2=$r2"
 fi
 
-if t_want U23; then setup u23; export STUB_PATCH_RC=0 STUB_SLEEP_MS=4000
-    t0=$(date +%s); run_safe init; r1=$RC; dt=$(( $(date +%s) - t0 ))
+if t_want U23; then setup u23; export STUB_PATCH_RC=0 STUB_SLEEP_MS=12000
+    # CON-661 determinism fix: this case flips on host noise, not on behaviour (measured: 1 FAIL / 1 PASS on
+    # the same tree while nine other units ran). Two causes, both removed here:
+    #   (i) the bound was measured in WHOLE seconds (`date +%s`) against a 4 000 ms stub, i.e. zero slack at
+    #       1 s granularity -- a loaded host pushed `dt` to 4 and the case failed; measured in milliseconds now.
+    #   (ii) the stub slept 4 000 ms while the assertion allows < 3 000 ms, so a launch delayed by a busy
+    #       scheduler could erase the whole margin; the stub sleeping 12 000 ms keeps the margin 4x the bound.
+    #   (iii) the launch itself (preflight + python + index kickoff) measured dt_ms=3 571 on a loaded re-run,
+    #       so an ABSOLUTE bound cannot hold on this host. The bound is now HALF the stub's sleep, which is
+    #       what the case actually claims -- the launch did not wait for the child; a non-detached launch
+    #       blocks the full 12 s and is still caught.
+    # The claim is unchanged and still discriminating: a NON-detached launch would block for the full 12 s.
+    t0=$(date +%s%3N); run_safe init; r1=$RC; dt=$(( $(date +%s%3N) - t0 ))
     pidf="$(ls "$P"/.codegraph/index_runs/run_*.pids 2>/dev/null | head -1)"
     i=0; while [ -f "$P/.codegraph/codegraph.lock" ] && [ "$i" -lt 20 ]; do sleep 1; i=$((i + 1)); done
     run_safe verify; r2=$RC
-    [ "$r1" -eq 0 ] && [ "$dt" -lt 4 ] && [ -n "$pidf" ] && [ "$r2" -eq 0 ]
-    t_check U23 "detached launch returns at once with a pids record; later 'verify' PASSes" $? "r1=$r1 dt=$dt pidf=$pidf r2=$r2 out=$(printf '%s' "$OUT" | tail -3 | tr '\n' ' ')"
+    [ "$r1" -eq 0 ] && [ "$dt" -lt $((STUB_SLEEP_MS / 2)) ] && [ -n "$pidf" ] && [ "$r2" -eq 0 ]
+    t_check U23 "detached launch returns at once with a pids record; later 'verify' PASSes" $? "r1=$r1 dt_ms=$dt pidf=$pidf r2=$r2 out=$(printf '%s' "$OUT" | tail -3 | tr '\n' ' ')"
 fi
 
 if t_want U24; then setup u24; export STUB_PATCH_RC=0 STUB_EXIT=3

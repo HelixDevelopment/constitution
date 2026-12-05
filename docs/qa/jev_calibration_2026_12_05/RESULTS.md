@@ -1,5 +1,8 @@
 # Jev calibration loop — does the auto-tuning work, and can it damage our work?
 
+**Revision:** 1
+**Last modified:** 2026-12-05T03:14:24Z
+
 Item: CON-643. Date: 2026-12-05. All numbers below are measured, captured in this directory.
 
 ## Answer
