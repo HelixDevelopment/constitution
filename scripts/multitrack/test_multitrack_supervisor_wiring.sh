@@ -572,9 +572,15 @@ FIXEOF
     #      which failed the >=2 control and diverged the determinism re-run.
     #      The expectation is derived from that code order instead of assumed:
     #      wait, bounded, until the sleep child is observable, then scan once.
-    _fkids=""
-    [ -n "$_fwatchpid" ] && _fkids=$(_children "$_fwatchpid" | tr '\n' ' ')
-    _fbefore=$(_count_tok "$_fintv")
+    _fkids=""; _fbefore=0; _fspin=0
+    while [ "$_fspin" -lt 100 ]; do
+        _fkids=""
+        [ -n "$_fwatchpid" ] && _fkids=$(_children "$_fwatchpid" | tr '\n' ' ')
+        _fbefore=$(_count_tok "$_fintv")
+        if [ -n "$_fkids" ] && [ "${_fbefore:-0}" -ge 2 ]; then break; fi
+        sleep 0.1 2>/dev/null || sleep 1
+        _fspin=$((_fspin+1))
+    done
     if [ -n "$_fwatchpid" ]; then
         kill -TERM "$_fwatchpid" 2>/dev/null || true
         sleep 1 2>/dev/null || true

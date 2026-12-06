@@ -42,8 +42,11 @@ extend-ignore-words = [
   "constiotution",
   "Submopdule",
   "Maximall",
-  # Single-syllable fragments inside the same quotes that the checker reads as typos.
-  # They are not words on their own; they are parts of the operator's sentences.
+  # NOT quote-related - hyphenation artefacts. The checker splits a hyphenated compound and
+  # reads the prefix as a word:
+  #   "mis-placed" / "mis-placement"  -> flagged as "mis"   (§11.4.191, §11.4.288)
+  #   "I/O" style fragments           -> flagged as "iof"
+  # These are legitimate compounds in the governance text, not misspellings.
   "mis",
   "iof",
   # Regex fragments, not words: scripts/gates/lib/gate_env_census.py line ~184 contains
