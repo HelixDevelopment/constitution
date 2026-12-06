@@ -287,11 +287,20 @@ sweep_root() {
                 "$idx" "$1" "$2" "${3:-0}" "${4:-open}" "${5:-}" "${6:-}" "$7" >> "$w/rows.tsv"
         }
 
-        # grep_hits <list> <grep -E pattern>
+        # grep_hits <list> <grep -E pattern> [--case-sensitive]
         #   prints "<file>\t<line>\t<text>" for every match (binary files skipped)
+        #
+        # Case sensitivity is PER-CALLER, never global (§11.4.201(7)(a) carrier vs
+        # thing). A blanket -i made the class-5 word-boundary pattern match the
+        # lowercase identifier `todo` and the domain noun `placeholder` — measured
+        # 2026-12-06: 126 of 151 class-5 findings were that carrier, and the 137
+        # ceiling had been calibrated against it. Case-insensitivity is now the
+        # default ONLY for prose markers; open-item markers are case-sensitive.
         grep_hits() {
-            local list="$1" pattern="$2"
-            ( cd "$sroot" && tr '\n' '\0' < "$list" | xargs -0 -r grep -I -H -n -i -E -- "$pattern" 2>/dev/null ) \
+            local list="$1" pattern="$2" mode="${3:-}"
+            local icase='-i'
+            [ "$mode" = "--case-sensitive" ] && icase=''
+            ( cd "$sroot" && tr '\n' '\0' < "$list" | xargs -0 -r grep -I -H -n $icase -E -- "$pattern" 2>/dev/null ) \
               | awk '{
                     i = index($0, ":");
                     if (i == 0) next;
@@ -377,7 +386,13 @@ sweep_root() {
         # identifiers is rare); the LOOSER prose markers match only on a
         # comment line, so `PLACEHOLDER_RE` or a variable named `todo` is not
         # misreported as a finding (carrier vs thing, §11.4.201(7)(a)).
-        grep_hits "$w/code.txt" '(^|[^A-Za-z])(TODO|FIXME)([^A-Za-z]|$)' > "$w/c5a.txt"
+        # Open-item markers are UPPERCASE by convention and are matched
+        # CASE-SENSITIVELY: a lowercase `todo` is a variable, not a marker.
+        grep_hits "$w/code.txt" '(^|[^A-Za-z])(TODO|FIXME|HACK|XXX)([^A-Za-z]|$)' --case-sensitive > "$w/c5a.txt"
+        # Prose markers stay case-insensitive but are confined to COMMENT lines, so
+        # this repository's own domain vocabulary (it DETECTS placeholders) and any
+        # identifier or filename carrying the word are carriers, not findings.
+        grep_hits "$w/code.txt" '^[[:space:]]*(#|//|/\*|\*|--|;|<!--).*(placeholder|for now)' >> "$w/c5a.txt"
         grep_hits "$w/code.txt" '(^|[^A-Za-z])(XXX|HACK)([^A-Za-z]|$)|for now|placeholder' \
           | awk -F'\t' '$3 ~ /^[[:space:]]*(#|\/\/|\/\*|\*|--)/' > "$w/c5b.txt"
         cat "$w/c5a.txt" "$w/c5b.txt" | LC_ALL=C sort -t "$(printf '\t')" -k1,1 -k2,2n | first_line_per_file > "$w/c5.txt"
