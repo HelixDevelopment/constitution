@@ -2,8 +2,8 @@
 
 **Script:** `tests/test_type_coverage.sh`
 **Companion record:** [`docs/notes/test-type-coverage.md`](../notes/test-type-coverage.md)
-**Revision:** 2
-**Last modified:** 2026-12-06T00:05:17Z
+**Revision:** 3
+**Last modified:** 2026-12-06T16:55:16Z
 
 ## Overview
 
@@ -65,8 +65,10 @@ OK: measured reality matches the recorded §11.4.27 test-type matrix
 | Situation | Behaviour | Exit |
 | --- | --- | --- |
 | Manifest or doc missing/unreadable | `CONFIG ERROR:` on stderr, no partial verdict | 2 |
+| **A manifest row names a path that does not exist** | `CONFIG ERROR:` naming **every** offending path — a row count never proves an entry point exists (2026-12-06: a manifest of ghost paths used to read as full coverage) | 2 |
 | A manifest row has fewer than 7 TAB fields | `CONFIG ERROR:` naming the offending rows | 2 |
 | Manifest has no data rows | `CONFIG ERROR:` | 2 |
+| **Recorded COVERED but no proving mutation test and no observed-RED record** | `UNPROVEN` for that type plus `DRIFT` — a row count proves rows exist, never that the test can FAIL. The reader is offered three honest exits: register a `<type>_mutations` test, name an observed-RED record, or record the type PARTIAL | 1 |
 | A type is missing from the doc table | `DOC-MISSING` for that type, listed under `DRIFT:` | 1 |
 | Recorded disposition is not COVERED/PARTIAL/SKIPPED | `BAD-DISPOSITION` + drift entry | 1 |
 | Recorded row count ≠ measured row count | `DRIFT` naming both numbers | 1 |
@@ -78,6 +80,21 @@ OK: measured reality matches the recorded §11.4.27 test-type matrix
 
 A **PARTIAL** disposition asserts nothing beyond being recorded; it is the honest middle for a type
 with real but non-hermetic or unregistered coverage, and the document itself carries the reason.
+
+### The `PROOF` column and `UNPROVEN` (added 2026-12-06)
+
+The table carries a `PROOF` column reading `mutation:<path>`, `red-record:<path>` or `-`, and the
+`TOTALS` line appends `(unproven=N)`. A type may read **COVERED** only when that proof is found **and
+opened** — a registered type-attributed `<type>_mutations` test, or a matrix-named observed-RED
+record. Otherwise the verdict is **UNPROVEN** and the type contributes to the drift count.
+
+This closed the gate's own bluff: before it, the assertions were `doc_count == manifest_count` and
+`COVERED ⇒ count > 0`, so a manifest naming `tests/ddos/test_ghost.sh` (a file that has never
+existed) printed `ddos 1 COVERED ok`. A path substring is a carrier, not a test (§11.4.201(7)(a)).
+
+One control case worth keeping when you edit the existence guard: it is `[ -e ] || [ -L ]`, not
+`[ -e ]` alone. `scripts/fastcycle/tests/fixtures/resume_revalidate/rr_r6_dangling_symlink_dep/tree_current/dep_a/broken_link`
+is a deliberate dangling symlink **and a real manifest row** — `[ -e ]` alone refuses a healthy row.
 
 ### Known false-positive guard (§11.4.201(7)(a))
 
@@ -123,7 +140,7 @@ ordering; two consecutive runs produce byte-identical stdout (verified).
 
 ## Last verified date
 
-2026-12-06 — golden-good run exit 0 (`rows=1255 runall=14 COVERED=13 PARTIAL=1 SKIPPED=1`, `HelixQA 1
+2026-12-06 (PROOF column + UNPROVEN + exit-2-on-absent-path documented after the gate gained its existence and proof guards)
 PARTIAL ok`, `submodule - present NOTE`); paired mutations live in
 `tests/gates/test_type_coverage_probe_mutation_test.sh` (present submodule + still-SKIPPED matrix exit 1;
 present submodule + registered PARTIAL exit 0; the same fixture against a copy of the gate with the
