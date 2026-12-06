@@ -140,7 +140,13 @@ one_class() { # $1 label, $2 expected class, $3 root
 }
 
 r="$D/c1"; mkdir -p "$r/scripts"
-printf '#!/usr/bin/env bash\nset -u\n# SHORTCOMING: planted\n' > "$r/scripts/a.sh"
+# The fixture must NOT say "planted" / "mutation" / "fixture": the class-1 carrier rule
+# (§11.4.201(7)(a)) suppresses a token that DESCRIBES WHAT A MUTATION PLANTS, so a
+# fixture worded that way is inert and T3 asserted nothing (measured 2026-12-08: this
+# case FAILED at HEAD for exactly that reason — fixture text was '# SHORTCOMING:
+# planted'). Worded as a plain unowned declaration it is the class's real control
+# needle: an unowned declaration MUST fire.
+printf '#!/usr/bin/env bash\nset -u\n# SHORTCOMING: does not handle an empty argument\n' > "$r/scripts/a.sh"
 one_class "T3 shortcoming" "shortcoming" "$r"
 
 r="$D/c2"; mkdir -p "$r/scripts/gates"
@@ -731,6 +737,67 @@ else
         ok "T38 paired mutation caught: with the role filter disabled all 3 test/evidence fixture shapes fire (${mut10_hits}) — T34 is load-bearing"
     else
         bad "T38 paired mutation SURVIVED: with the role filter disabled only ${mut10_hits:-0} of 3 fixture shapes fired — T34 proves nothing"
+    fi
+fi
+
+# ── T39–T40 class 1: OWNERSHIP, not the word (§11.4.201(3)) ─────────────────
+# Measured 2026-12-08: the last live class-1 finding was the shape in
+# scripts/anchors/tests/test_regeneration_matches_committed.py — a module docstring
+# whose OPENING line says the behaviour is "pinned as a KNOWN LIMITATION" and whose
+# BODY names its owner (ATM-1130). The owner search was a fixed 3-line window, so it
+# read the declaration unit's header and not its body and charged an OWNED limitation
+# as debt. The detector now resolves the enclosing declaration UNIT (module docstring
+# or contiguous `#` run). T39 fixes that shape; T40 proves it is load-bearing.
+# The marker is split into a variable so THIS file's own source never matches class 1
+# (a self-finding would be a false positive of exactly the kind T39 removes).
+kl="KNOWN ""LIMITATION"
+c1tree="$D/c1_unit"; rm -rf "$c1tree"; mkdir -p "$c1tree/scripts"
+# (a) UNOWNED — the control needle: the SAME docstring shape, no owner anywhere.
+printf '"""Parses the widget rows; the empty-row case is a %s.\n\nNothing in this module owns that gap: no tracker item, no doc pointer.\n"""\nprint(1)\n' "$kl" \
+    > "$c1tree/scripts/unowned_docstring.py"
+# (b) OWNED docstring — owner 9 lines below the opening line.
+printf '"""Parses the widget rows; the empty-row case pinned as a %s.\n\nR3-01 (review): an empty row is not handled today.\n\nChanging that rule is a parser-wide decision that re-cuts existing\nderived rows and changes their metadata, so it is deliberately NOT\nchanged in this module. The current behaviour is pinned so the fix is\na deliberate edit.\n\nOwner: the parser-wide decision tracked as ATM-9001.\n"""\nprint(2)\n' "$kl" \
+    > "$c1tree/scripts/owned_docstring.py"
+# (c) OWNED `#` block — owner 5 lines below the hit, inside the same run.
+printf '#!/usr/bin/env bash\nset -u\n# %s: the fast path skips the retry.\n#\n# The retry lives in the scheduler, so a local guard would duplicate\n# policy the scheduler already owns.\n#\n# Tracked as ATM-9002.\necho ok\n' "$kl" \
+    > "$c1tree/scripts/owned_comment_block.sh"
+c1_files="$(bash "$sweep" --root "$c1tree" 2>/dev/null | sed -n 's/.*"class":"shortcoming".*"file":"\([^"]*\)".*/\1/p')"
+c1_n="$(printf '%s\n' "$c1_files" | grep -c . || true)"
+if [ "${c1_n:-0}" -eq 1 ] && [ "$c1_files" = "scripts/unowned_docstring.py" ]; then
+    ok "T39 class 1 fires ONLY on the unowned declaration unit (the owned docstring and the owned '#' block are silent)"
+else
+    bad "T39 expected exactly 'scripts/unowned_docstring.py', got ${c1_n:-0}: $(printf '%s' "$c1_files" | tr '\n' ' ')"
+fi
+
+# T40 — PAIRED §1.1 MUTATION: disable the declaration-unit scope (BS=BE=hit line,
+# i.e. the pre-fix 3-line window) in a scratch copy and BOTH owned shapes MUST
+# fire while the unowned plant still does. Without it T39 could pass because its
+# owned fixtures are inert rather than because the unit scope works.
+mut1="$D/mut_c1_unit"; rm -rf "$mut1"; mkdir -p "$mut1"
+cp "$sweep" "$mut1/sweep.sh"
+pre1="$(sha256sum "$mut1/sweep.sh" | cut -d' ' -f1)"
+python3 - "$mut1/sweep.sh" <<'PY'
+import sys
+p = sys.argv[1]
+s = open(p, encoding='utf-8').read()
+old = '            read -r bs be <<<"$(c1_block_range "$sroot/$f" "$ln")"'
+assert old in s, 'the declaration-unit scope was not found'
+s = s.replace(old, '            bs="$ln"; be="$ln"')
+open(p, 'w', encoding='utf-8').write(s)
+PY
+post1="$(sha256sum "$mut1/sweep.sh" | cut -d' ' -f1)"
+if [ "$pre1" = "$post1" ]; then
+    bad "T40 FAIL-CLOSED: the mutation could not be applied — the mutation proves nothing"
+else
+    mut1_files="$(bash "$mut1/sweep.sh" --root "$c1tree" 2>/dev/null | sed -n 's/.*"class":"shortcoming".*"file":"\([^"]*\)".*/\1/p')"
+    mut1_n="$(printf '%s\n' "$mut1_files" | grep -c . || true)"
+    if [ "${mut1_n:-0}" -eq 3 ] \
+       && printf '%s\n' "$mut1_files" | grep -qx 'scripts/owned_docstring.py' \
+       && printf '%s\n' "$mut1_files" | grep -qx 'scripts/owned_comment_block.sh' \
+       && printf '%s\n' "$mut1_files" | grep -qx 'scripts/unowned_docstring.py'; then
+        ok "T40 paired mutation caught: with the unit scope disabled BOTH owned shapes fire again (${mut1_n} findings) and the unowned plant still fires — T39 is load-bearing"
+    else
+        bad "T40 paired mutation SURVIVED or fired differently: expected 3 findings (both owned shapes restored + the unowned plant), got ${mut1_n:-0}: $(printf '%s' "$mut1_files" | tr '\n' ' ')"
     fi
 fi
 

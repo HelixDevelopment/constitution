@@ -526,21 +526,84 @@ sweep_root() {
         # Deliberate narrowing with a stated correctness argument, NOT
         # vocabulary-shrinking to declare zero: the selftest plants an UNOWNED
         # 'SHORTCOMING:' and requires it to be caught.
+        # c1_block_range <file> <line> : print "<start> <end>" — the declaration
+        # UNIT (module docstring, or contiguous `#` comment run) enclosing <line>.
+        #
+        # ROOT CAUSE (measured 2026-12-08): ownership was searched in a fixed
+        # `ln..ln+3` LINE WINDOW. A limitation declaration is ONE declarative
+        # unit — a docstring whose OPENING line names the limitation and whose
+        # BODY names the owning tracker item. The window read the unit's header
+        # and not its body, so it called an OWNED limitation unowned: the last
+        # live finding (test_regeneration_matches_committed.py:1) says "pinned as
+        # a KNOWN LIMITATION" and names ATM-1130 twice, 4-6 lines below the hit.
+        # That is a §11.4.201(3)/(7) PROXY error — the real condition is "is this
+        # limitation owned?", and the instrument tested "is an owner token within
+        # 3 physical lines?". Fixed at the cause: resolve the unit, search it.
+        # Known boundary: `"""` inside a `'''` region mis-pairs that region.
+        c1_block_range() {
+            awk -v want="$2" '
+                { line[NR] = $0 }
+                function is_comment(s) { return (s ~ /^[ \t]*#/) }
+                END {
+                    n = NR
+                    start = want + 0; end = want + 0
+                    # (a) triple-quoted region enclosing the hit, per quote char:
+                    #     occurrences are paired in order, a region is [open, close]
+                    for (k = 1; k <= 2; k++) {
+                        q = (k == 1 ? "\"\"\"" : sprintf("%c%c%c", 39, 39, 39))
+                        c = 0
+                        for (i = 1; i <= n; i++) {
+                            t = line[i]; p = 1
+                            while ((m = index(substr(t, p), q)) > 0) {
+                                c++; dl[c] = i; p = p + m - 1 + 3
+                            }
+                        }
+                        for (i = 1; i + 1 <= c; i += 2) {
+                            if (dl[i] <= want && want <= dl[i + 1]) {
+                                if (dl[i] < start) start = dl[i]
+                                if (dl[i + 1] > end) end = dl[i + 1]
+                            }
+                        }
+                    }
+                    # (b) the contiguous `#` comment run around the hit
+                    if (is_comment(line[want])) {
+                        s = want
+                        while (s > 1 && is_comment(line[s - 1])) s--
+                        e = want
+                        while (e < n && is_comment(line[e + 1])) e++
+                        if (s < start) start = s
+                        if (e > end) end = e
+                    }
+                    print start " " end
+                }' "$1" 2>/dev/null
+        }
+
         grep_hits "$w/code.txt" 'SHORTCOMING:|KNOWN[- ]LIMITATION' | first_line_per_file > "$w/c1_raw.txt"
         : > "$w/c1.txt"
         while IFS=$'\t' read -r f ln; do
             [ -n "${f:-}" ] || continue
-            if sed -n "${ln},$((ln + 3))p" "$sroot/$f" 2>/dev/null \
-                | grep -qE 'ATM-[0-9]+|CON-[0-9]+|OWED-GATE-[0-9]+|tracked[: ]|(§ ?)?11\.4'; then
-                continue   # owned declaration — §11.4.6 compliance, not a finding
-            fi
-            # A limitation that NAMES ITS DOCUMENTATION is documented, not unowned.
+            # The declaration unit this hit belongs to; fall back to the historic
+            # 3-line window if the unit cannot be resolved (never a silent pass).
+            local bs be scan_end
+            read -r bs be <<<"$(c1_block_range "$sroot/$f" "$ln")"
+            case "${bs:-}${be:-}" in ''|*[!0-9]*) bs="$ln"; be="$ln" ;; esac
+            scan_end=$((ln + 3))
+            [ "$be" -gt "$scan_end" ] && scan_end="$be"
+            # STRONG owners, searched across the whole declaration unit: a tracker
+            # id, or a pointer at where the limitation is written down.
             # ('known limitation, see docs/scripts/codegraph_safe.md' was being
             # charged as debt by a file that literally points at where the
             # limitation is written down.)
+            if sed -n "${bs},${scan_end}p" "$sroot/$f" 2>/dev/null \
+                | grep -qE 'ATM-[0-9]+|CON-[0-9]+|OWED-GATE-[0-9]+|tracked[: ]|see +docs/|docs/[a-z_]+/[a-z_]+\.md|documented in'; then
+                continue   # owned / documented declaration — not a finding
+            fi
+            # WEAK owner, adjacent only: a bare `11.4` anywhere in a large
+            # docstring would suppress debt it has nothing to do with, so the
+            # §11.4.x compliance citation keeps its original narrow window.
             if sed -n "${ln},$((ln + 3))p" "$sroot/$f" 2>/dev/null \
-                | grep -qE 'see +docs/|docs/[a-z_]+/[a-z_]+\.md|documented in'; then
-                continue   # documented limitation — the doc IS the owner
+                | grep -qE '(§ ?)?11\.4'; then
+                continue   # cites its governing anchor — §11.4.6 compliance
             fi
             # A `SHORTCOMING:` token inside a comment that DESCRIBES WHAT A
             # MUTATION PLANTS is the test's subject, not a declaration of a real
@@ -1232,6 +1295,20 @@ set -u
 # SHORTCOMING: does not handle an empty argument
 echo "planted shortcoming"
 EOF
+    # 1b shortcoming — CONTROL NEEDLE for the 2026-12-08 ownership-scope fix.
+    # The declaration unit is the SAME shape as the false positive it fixed (a
+    # limitation named on a docstring's OPENING line, owner named far below), but
+    # this unit names NO owner anywhere. The block-scoped ownership search MUST
+    # still fire here: it suppresses OWNED declarations, never docstrings, never
+    # a word's position. Without this needle the fix would be indistinguishable
+    # from blanket-suppressing docstrings (§11.4.201(1)).
+    cat > "$bad/scripts/short_docstring.py" <<'EOF'
+"""Parses the widget rows; the empty-row case is a KNOWN LIMITATION.
+
+Nothing in this module owns that gap: no tracker item, no doc pointer.
+"""
+print("planted UNOWNED limitation in a docstring")
+EOF
     # 2 gap — a registered, unimplemented gate
     cat > "$bad/scripts/gates/gate_ledger_deferrals.tsv" <<'EOF'
 # gate	item	note
@@ -1402,6 +1479,44 @@ import re
 
 PLACEHOLDER_RE = re.compile(r"^\s*(UNKNOWN|TODO|TBD|FIXME)\b", re.IGNORECASE)
 ROWS = ["1..2\nok 1 a\nnot ok 2 b # TODO later", "PASS"]
+EOF
+    # class-1 OWNED declarations that must NOT fire — the exact shapes measured
+    # on this repository on 2026-12-08 (§11.4.201(7)(a) carrier vs thing).
+    # Both place the owner DEEPER than 3 lines below the hit: that distance is
+    # the whole point — it is where the old window stopped reading, and a
+    # fixture whose owner sits on line ln+3 passes under the OLD code too, so it
+    # would pin nothing (measured: the first draft of these fixtures survived the
+    # block-scope mutant and was therefore discarded).
+    # (a) a module docstring naming the limitation on its OPENING line and its
+    #     owner 11 lines below is ONE declarative unit, fully owned.
+    cat > "$nc/scripts/owned_docstring.py" <<'EOF'
+"""Parses the widget rows; the empty-row case pinned as a KNOWN LIMITATION.
+
+R3-01 (review): an empty row is not handled today. The row splitter treats an
+empty chunk as a malformed record, so handling it means re-cutting the derived
+rows rather than adding a local guard. Changing that rule is a parser-wide
+decision that re-cuts existing derived rows and changes their metadata, so it is
+deliberately NOT changed in this module. The current behaviour is pinned below
+so that the fix shows up as a visible, deliberate edit of these assertions
+rather than a silent change.
+
+Owner: the parser-wide decision tracked as ATM-9001.
+"""
+print("owned limitation named in the module docstring")
+EOF
+    # (b) a `#` comment BLOCK whose owner sits 7 lines below the hit — beyond the
+    #     historic 3-line window, well inside the same contiguous run.
+    cat > "$nc/scripts/owned_comment_block.sh" <<'EOF'
+#!/usr/bin/env bash
+set -u
+# KNOWN LIMITATION: the fast path skips the retry.
+#
+# The retry lives in the scheduler, not here, so a local guard would duplicate
+# policy the scheduler already owns. Making the fast path retry means changing
+# the scheduler contract, which is out of scope for this file.
+#
+# Tracked as ATM-9002.
+echo "owned limitation named in a comment block"
 EOF
     cat > "$nc/docs/Issues.md" <<'EOF'
 ## CON-002 (closed) — finished

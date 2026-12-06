@@ -335,3 +335,45 @@ loudly will always report a clean result. The control needle that would have
 caught it is trivial — grep for a string I KNOW is in the Constitution, through
 the same path, and require a hit. I did that for the gate names and not for the
 file. §11.4.201(7)(b), again, and this time the missing control was one line.
+
+---
+
+## Addendum 2026-12-06 (4) — I made the exact error the triage had just described
+
+The gate triage reported that **18 deferral rows are PARSE ARTEFACTS** — names
+like `CM-AF-UI-DRIVEN` that are PREFIXES of real gates (`…-VIDEO-COVERAGE`).
+Its point was that these artifacts shadow their legitimate siblings.
+
+I then retired the artifact rows with:
+
+```
+grep -vFf /tmp/retire_names.txt gate_ledger_deferrals.tsv
+```
+
+`grep -F` is a fixed-string match but it is still a **SUBSTRING** match, and
+`-v` removes any line CONTAINING the pattern. So retiring the prefix artifact
+`CM-AF-UI-DRIVEN` also removed `CM-AF-UI-DRIVEN-VIDEO-COVERAGE`, and the same
+for every other prefix pair. **32 rows disappeared where I intended 24**, and
+the legitimate gates `CM-CODE-INDEX-BENCH`, `CM-CODE-REVIEW-GATE-BEFORE-BUILD`
+and several others were silently deleted from the backlog.
+
+I caught it because I checked the arithmetic (526 − 24 ≠ 494) instead of
+accepting the number that came out. Restored from backup and redid it with
+**exact field-1 equality**:
+
+```
+awk -F'\t' 'NR==FNR{skip[$1]=1; next} {if ($1 in skip) next; print}'
+```
+
+526 − 24 = 502, and every legitimate sibling verified present.
+
+**What makes this the most instructive error of the session:** it is the SAME
+class the triage had described ten minutes earlier, and I read the triage before
+making it. Knowing a failure mode does not immunise you against it — only a
+mechanical check does. The check that caught it was trivial: subtract and
+compare. Retiring debt silently *reduces* a number, and a falling number is the
+one nobody questions.
+
+Rule: **never bulk-delete by pattern from a list of identifiers.** Identifiers
+have prefixes of each other by construction. Match the whole field, and verify
+the arithmetic of what you removed against what you intended to remove.

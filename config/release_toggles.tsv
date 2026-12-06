@@ -1,0 +1,20 @@
+# config/release_toggles.tsv — §11.4.230(D.2) release-toggle registry (consumer DATA, §11.4.35).
+#
+# Read by scripts/gates/cm_release_toggle_tracked_expiry.sh (CM-RELEASE-TOGGLE-TRACKED-EXPIRY).
+# A RELEASE TOGGLE is a switch that ships UNFINISHED or incompletely verified work to a delivered
+# build, hidden from users until it is turned on. Such a switch is inventory with a carrying cost
+# (Hodgson, "Feature Toggles", martinfowler.com, 2017), so every one of them MUST be tracked and
+# MUST expire. A configuration OPTION that selects between two shipped, complete, individually
+# tested behaviours (for example the document-twin switch in config/formats_export.conf) is NOT a
+# release toggle and is not declared here; §11.4.261's audit answers for it instead.
+#
+# Columns (TAB): name  location  removal_item  expiry  owner
+#   name          stable lowercase-kebab id of the switch
+#   location      repository-relative file holding the switch
+#   removal_item  the tracked workable-item id (§11.4.54) whose completion removes the switch
+#   expiry        ISO-8601 date (YYYY-MM-DD) after which the switch MUST be gone; elapsed = defect
+#   owner         who owns the removal (a track id or an account label; never a secret)
+#
+# This repository declares ZERO release toggles as of revision 1: no shipped switch hides unfinished
+# user-visible work. The header is kept so that the first one cannot be added without a row.
+name	location	removal_item	expiry	owner

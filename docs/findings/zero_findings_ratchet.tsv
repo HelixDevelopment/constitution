@@ -120,7 +120,31 @@
 # execution of a denylisted shape is debt to fix, never a tolerated ceiling — and a REAL
 # occurrence inside a test / evidence file, and a real occurrence sharing a line with a
 # `=~` test, are now invisible here (stated as limits, §11.4.6).
-shortcoming	5
+#
+# 2026-12-08 (class 1, shortcoming): 5 -> 0, LOWERED only, at the ROOT CAUSE. All
+# 5 recorded findings had already gone (four were the carriers the previous narrowing
+# removed); the last live one was a FALSE POSITIVE of a new shape — a module docstring
+# whose OPENING line says "pinned as a KNOWN LIMITATION" and whose BODY names its owner
+# (ATM-1130, twice, 11-16 lines below the hit). The owner search was scoped to a fixed
+# `ln..ln+3` LINE WINDOW, so it read the declaration unit's header and not its body and
+# charged an OWNED limitation as debt: a §11.4.201(3)/(7) PROXY error (the real
+# condition is "is this limitation owned?"; the instrument tested "is an owner token
+# within 3 physical lines?"). The detector now resolves the enclosing DECLARATION UNIT
+# (module docstring / contiguous `#` run) and searches THAT; the weak `§11.4.x` citation
+# keeps its narrow window because a bare `11.4` anywhere in a long docstring would
+# suppress debt it has nothing to do with. Measured on the SAME tree, back to back:
+# shortcoming 1 -> 0 and all 1100 other findings byte-identical (no class changed, zero
+# new). Pinned by `--selftest`: a golden-bad UNOWNED docstring declaration MUST still
+# fire (control needle — the narrowing is on OWNERSHIP, not on docstrings or on a word's
+# position), and two negative-control OWNED declarations (docstring owner 11 lines down,
+# `#`-block owner 6 lines down) MUST NOT. Both negative controls DISCRIMINATE: the paired
+# §1.1 mutant that disables the unit scope (BS=BE=hit line, i.e. the old window) restores
+# the false positive on BOTH and still fires on the unowned plant.
+# The class ceiling is 0 like `divergent_stale_orphan` and `uncatalogued_antipattern`: a
+# genuinely unowned limitation is debt to fix, never a tolerated ceiling — and a
+# limitation whose owner sits inside a comment/docstring unit is now invisible here
+# (stated as a limit, §11.4.6).
+shortcoming	0
 gap	581
 weak_spot	189
 danger_zone	30
