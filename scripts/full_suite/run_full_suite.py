@@ -2436,8 +2436,12 @@ def tree_ident(root):
     st = subprocess.run(["git", "-C", root, "status", "--porcelain=v1", "--untracked-files=all",
                          "--ignore-submodules=none"], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, check=False)
     fe = subprocess.run(["git", "-C", root, "submodule", "foreach", "--recursive", "--quiet",
-                         ('o=$(git status --porcelain=v1 --untracked-files=all --ignore-submodules=none) || exit 1; '),
-                         ('[ -z "$o" ] || printf "%s\\n" "$o" | sed "s|^|$displaypath: |"')],
+                         # ONE argv entry (CON-652): `git submodule foreach` takes a SINGLE command
+                         # string. Two entries become that shell's positional parameters, git fails with
+                         # rc 128 and every checkout holding an initialised submodule reads dirty=unknown.
+                         # Explicit `+`, never two list elements.
+                         ('o=$(git status --porcelain=v1 --untracked-files=all --ignore-submodules=none) || exit 1; '
+                          + '[ -z "$o" ] || printf "%s\\n" "$o" | sed "s|^|$displaypath: |"')],
                         stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, check=False)
     dirty = [entry for entry in st.stdout.decode(errors="replace").splitlines() if entry.strip()]  # io: not-gov (git status output)
     dirty += ["(in submodule) " + entry for entry in fe.stdout.decode(errors="replace").splitlines() if entry.strip()]  # io: not-gov (git status output)

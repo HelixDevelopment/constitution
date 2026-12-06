@@ -1222,6 +1222,7 @@ tests/sync/test_unit.py	py	member	default	-	tests/sync/run_all.sh	auto: run by t
 tests/test_cli_agent_plugins.sh	sh	entry	default	bash	-	auto
 tests/test_export_docs_formats.sh	sh	entry	default	bash	-	auto
 tests/test_full_suite_manifest_gate_git_env.sh	sh	entry	default	bash	-	auto
+tests/test_full_suite_tree_ident_submodules.sh	sh	entry	default	bash	-	auto
 tests/test_git_env_census_differential.sh	sh	entry	default	bash	-	auto
 tests/test_git_env_class.sh	sh	entry	default	bash	-	auto
 tests/test_no_head_red_builder.sh	sh	entry	default	bash	-	auto
