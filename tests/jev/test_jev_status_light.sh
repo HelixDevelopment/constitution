@@ -54,7 +54,7 @@ bash "$BN" --periodic >"$T/p.out" 2>"$T/p.err"; assert_rc 0 "$?" "L1 periodic ho
 assert_eq 1 "$(grep -c . "$T/p.out")" "L1 periodic hook path still emits its one line"
 assert_eq 0 "$(jqlog_decisions)" "L1 the periodic hook path opens decisions.jsonl ZERO times (jq argv log)"
 : > "$STUB_LOG/jq.log"; bash "$ST" --json --no-validate >"$T/full.json" 2>/dev/null
-n_full="$(jqlog_decisions)"; [ "${n_full:-0}" -ge 2 ] && ok "L1 control needle: the FULL path opens decisions.jsonl ($n_full times), so the shim can see log reads" || fail "L1 control needle: the full path should open the log (saw $n_full)"
+n_full="$(jqlog_decisions)"; if [ "${n_full:-0}" -ge 2 ]; then ok "L1 control needle: the FULL path opens decisions.jsonl ($n_full times), so the shim can see log reads" || fail "L1 control needle: the full path should open the log (saw $n_full)"; fi
 
 # ---------------- L2 bounded: independent of the log size, and does not need to read the log at all
 : > "$STUB_LOG/jq.log"; rm -f "$JEV_STATE_DIR/status-line-state.json" "$JEV_STATE_DIR/local-models-cache.json"
@@ -64,7 +64,7 @@ for i in $(seq 1 60000); do printf '{"ts":%s000,"class":"gate","endpoint":"jev-t
 bash "$BN" --periodic >/dev/null 2>&1; calls_big="$(jqlog_total)"
 assert_eq "$calls_small" "$calls_big" "L2 jq call count of the periodic path is the same for a 10-row and a 60010-row log (does not scale with the log)"
 # measured 2026-12-03: 54 jq calls per periodic run (state/health/placement reads); the bound is a regression guard with headroom, not a target
-[ "${calls_big:-999}" -le 80 ] && ok "L2 periodic path uses a bounded number of jq calls ($calls_big <= 80; measured 54 at authoring)" || fail "L2 periodic path jq calls unbounded ($calls_big)"
+if [ "${calls_big:-999}" -le 80 ]; then ok "L2 periodic path uses a bounded number of jq calls ($calls_big <= 80; measured 54 at authoring)" || fail "L2 periodic path jq calls unbounded ($calls_big)"; fi
 assert_eq 0 "$(jqlog_decisions)" "L2 big log: still ZERO log opens"
 if [ "$(id -u)" -ne 0 ]; then
   chmod 000 "$D"; rm -f "$JEV_STATE_DIR/status-line-state.json"
@@ -80,7 +80,7 @@ light0="$(jqcalls --light)"; full0="$(jqcalls)"
 for i in $(seq 1 40); do d="$HOME/.claude-prov-x$i"; mkdir -p "$d"; printf '{"mcpServers":{"jev":{"env":{"JEV_MODE":"shadow"}}}}\n' > "$d/.claude.json"; printf '{"hooks":{}}\n' > "$d/settings.json"; done
 light40="$(jqcalls --light)"; full40="$(jqcalls)"
 assert_eq "$light0" "$light40" "L2b light view: jq call count does not grow with 40 extra per-alias config dirs ($light0 -> $light40)"
-[ "${full40:-0}" -gt "${full0:-0}" ] && ok "L2b control needle: the FULL view does scan them (jq calls $full0 -> $full40)" || fail "L2b control needle: full view should grow with config dirs ($full0 -> $full40)"
+if [ "${full40:-0}" -gt "${full0:-0}" ]; then ok "L2b control needle: the FULL view does scan them (jq calls $full0 -> $full40)" || fail "L2b control needle: full view should grow with config dirs ($full0 -> $full40)"; fi
 rm -rf "${HOME:?}"/.claude-prov-x*
 
 # ---------------- L3 the light view is honest and equals the full view where it reports
@@ -114,7 +114,7 @@ mkdir -p "$T/binhang"; printf '#!/usr/bin/env bash\nsleep 25\n' > "$T/binhang/ll
 rm -f "$JEV_STATE_DIR/local-models-cache.json"; t0=$SECONDS
 PATH="$T/binhang:$PATH" JEV_STATUS_LLMCTL_STATUS_T=1 JEV_STATUS_LLMCTL_CAP_T=1 bash "$ST" --json --no-validate --light >"$T/hang.json" 2>/dev/null; rc=$?; el=$((SECONDS - t0))
 assert_rc 0 "$rc" "L4 hung llmctl: light status rc 0"
-[ "$el" -le 15 ] && ok "L4 hung llmctl: light status returned in ${el}s (probe timeouts bound it; the sleeping stub would have held 25 s x2)" || fail "L4 hung llmctl: took ${el}s (> 15)"
+if [ "$el" -le 15 ]; then ok "L4 hung llmctl: light status returned in ${el}s (probe timeouts bound it; the sleeping stub would have held 25 s x2)" || fail "L4 hung llmctl: took ${el}s (> 15)"; fi
 assert_eq UNKNOWN "$(jq -r '.local_models.status' "$T/hang.json")" "L4 hung llmctl: local models reported UNKNOWN, not guessed"
 assert_eq "" "$(jq -r '.local_models.fitting | join(",")' "$T/hang.json")" "L4 hung llmctl: fitting list empty (never guessed)"
 
