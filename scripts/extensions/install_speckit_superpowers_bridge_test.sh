@@ -56,11 +56,21 @@
 #                 honoured only with a parent nonce (run_reduced_child); a leaked
 #                 value FAILs loudly (SEAM-GUARD); a reduced child prints
 #                 "REDUCED MODE" on stderr and in its verdict line.
-#   NET-CLASS     (stub class, N5) a live-fixture build failure is a network-absent
-#                 SKIP only with a network-error signature AND a down network probe.
-#   NET-LIVE      (LIVE, N5) the real fixture build in a child run inside
-#                 `bwrap --unshare-net` (no network, control-checked) must build or
-#                 SKIP as network-absent, never report LIVE-FIXTURE-BUILD.
+#   NET-CLASS     (stub class, N5/CON-004) a live-fixture build failure is a network-absent SKIP ONLY when the network
+#                 signature is in the output of the step that ACTUALLY FAILED and an independent probe measured the
+#                 network down. A signature left behind by a step that SUCCEEDED is a FAIL, not a SKIP.
+#   FIXTURE-CAPTURE (stub class, CON-004) pins the capture behaviour the classifier rests on: a failure at the
+#                 submodule step is RECORDED (`.failstep`) with that step's captured output, and a build in which every
+#                 step ran leaves init/ext/submodule/commit outputs all captured.
+#   NET-PROBE     (stub class, N5/CON-002) the network probe itself reports up|down|undetermined: a host whose network
+#                 resolves through an INDEPENDENT resolver MUST read up (golden-TRUE), and a missing getent, a missing
+#                 timeout or a leaked unresolvable BRIDGE_NET_PROBE_HOST MUST read undetermined — never down.
+#   NET-LIVE-PROBE (LIVE, N5/CON-001+CON-003) the real fixture build in a child run inside
+#                 `bwrap --unshare-net` (no network, control-checked) must build or SKIP as network-absent, never
+#                 report LIVE-FIXTURE-BUILD.
+#   NET-LIVE      (LIVE, N5) as NET-LIVE-PROBE, and the child must RECORD net_probe_state=down (a child run WITH network
+#                 passes every other check identically) and label its PASS verdict line REDUCED (a shrunken suite must
+#                 never be reported as the full one).
 #
 # ── Usage ────────────────────────────────────────────────────────────────────
 #   bash constitution/scripts/extensions/install_speckit_superpowers_bridge_test.sh [--quiet]
@@ -92,7 +102,10 @@
 #   · §11.4.98 · §11.4.169 · §11.4.224 · §11.4.84 (sandbox-only mutation)
 #
 # Classification: project-specific (HXC-159 Bridge investigation).
-# Last verified: 2026-11-04 (N1-N5 review follow-ups; earlier: 2026-11-03 stub-class relabelling per §11.4.289)
+# Last verified: 2026-12-06 (CON-001..CON-005 review follow-ups: failing-step-only network classification with every
+# step's output captured, an undetermined network-probe state with an up golden-TRUE, the reduced child's recorded
+# net_probe_state and REDUCED verdict label, and the scp-shaped warning's absolute-path advice; earlier: 2026-11-04
+# N1-N5 review follow-ups; 2026-11-03 stub-class relabelling per §11.4.289)
 for _ge_v in GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_NAMESPACE GIT_SHALLOW_FILE GIT_GRAFT_FILE GIT_REPLACE_REF_BASE GIT_NO_REPLACE_OBJECTS GIT_QUARANTINE_PATH GIT_INTERNAL_SUPER_PREFIX; do unset "$_ge_v"; done; unset _ge_v  # git-env-hermetic: clear the caller's repository-locating git variables first (list = CL_GIT_SCRUB_VARS of scripts/lib/constitution_layout.sh; checked by scripts/validation/git_env_class_census.py)
 set -u
 
@@ -595,23 +608,25 @@ if [ "$REDUCED" -eq 0 ]; then
 	# the stub dir comes FIRST (so `specify` resolves to the double) but the real PATH stays behind it, or `timeout`
 	# and `git` would be missing and the recipe would stop at the init step instead of reaching the step under test.
 	LIVE_PATH="$FC/stub:$PATH"
-	make_live_fixture "$FC/fx_sub" "$FC/badsrc" >/dev/null 2>&1; _fcrc_sub=$?
-	mkdir -p "$FC/fx_cmt/.git" && : >"$FC/fx_cmt/.git/index.lock"
-	make_live_fixture "$FC/fx_cmt" "$FC/goodsrc" >/dev/null 2>&1; _fcrc_cmt=$?
+	make_live_fixture "$FC/fx_sub" "$FC/badsrc" >/dev/null 2>&1; _fcrc_sub=$?      # FAILS at the submodule step
+	make_live_fixture "$FC/fx_ok"  "$FC/goodsrc" >/dev/null 2>&1; _fcrc_ok=$?       # every step RUNS (stub never makes .specify)
 	LIVE_PATH="$_fc_saved_live_path"
 	_fcfail=""
 	[ "$_fcrc_sub" -ne 0 ] || _fcfail="$_fcfail submodule-fail-reported-success"
 	[ "$(cat -- "$FC/fx_sub.failstep" 2>/dev/null)" = submodule ] || _fcfail="$_fcfail submodule-step-not-recorded"
 	[ -s "$FC/fx_sub.submodule.out" ] || _fcfail="$_fcfail submodule-output-not-captured"
-	[ "$_fcrc_cmt" -ne 0 ] || _fcfail="$_fcfail commit-fail-reported-success"
-	[ "$(cat -- "$FC/fx_cmt.failstep" 2>/dev/null)" = commit ] || _fcfail="$_fcfail commit-step-not-recorded"
-	[ -s "$FC/fx_cmt.commit.out" ] || _fcfail="$_fcfail commit-output-not-captured"
+	# every step ran in the good build, so EVERY step's output must exist and no failing step may be recorded — this is
+	# what pins the submodule and commit redirections (a mutant that sends them to /dev/null loses the files).
+	[ ! -f "$FC/fx_ok.failstep" ] || _fcfail="$_fcfail good-build-recorded-a-failing-step($(cat -- "$FC/fx_ok.failstep" 2>/dev/null))"
+	for _fc_s in init ext submodule commit; do
+		[ -f "$FC/fx_ok.$_fc_s.out" ] || _fcfail="$_fcfail $_fc_s-step-output-not-captured"
+	done
 	if [ -z "$_fcfail" ]; then
-		ok "FIXTURE-CAPTURE: make_live_fixture captured the submodule step's output and named 'submodule' as the failing step, and captured the commit step's output and named 'commit' (stub specify; not live evidence)"
+		ok "FIXTURE-CAPTURE: a failure at the submodule step is RECORDED in .failstep with that step's captured output, and a build in which every step RAN leaves all four step outputs (init/ext/submodule/commit) captured and no failing-step record (stub specify; not live evidence)"
 	else
-		bad "FIXTURE-CAPTURE:$_fcfail (submodule rc=$_fcrc_sub commit rc=$_fcrc_cmt)"
+		bad "FIXTURE-CAPTURE:$_fcfail (submodule rc=$_fcrc_sub good rc=$_fcrc_ok)"
 	fi
-	unset _fcfail _fcrc_sub _fcrc_cmt _fc_saved_live_path
+	unset _fcfail _fcrc_sub _fcrc_ok _fc_saved_live_path
 fi
 
 # ── NET-CLASS (N5 / CON-004, gate-logic / stub-class): the LIVE-FIXTURE-BUILD failure classifier. A build failure is a

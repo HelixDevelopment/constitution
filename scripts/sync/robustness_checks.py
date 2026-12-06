@@ -23,6 +23,7 @@ is signalled only when the test started it (its own pid), or, for a leaked desce
 Usage: python3 -I scripts/sync/robustness_checks.py [--only NAME,NAME] [--list]
 Exit 0 every check passed, 1 a check failed, 2 the sandbox could not be built.
 """
+
 import fcntl
 import http.server
 import json
@@ -37,12 +38,14 @@ import tempfile
 import threading
 import time
 
-for _ge_v in "GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_NAMESPACE GIT_SHALLOW_FILE GIT_GRAFT_FILE GIT_REPLACE_REF_BASE GIT_NO_REPLACE_OBJECTS GIT_QUARANTINE_PATH GIT_INTERNAL_SUPER_PREFIX".split():    # noqa: SIM905 - the census gate accepts this scrub only in the "...".split() shape (git_env_class_census.py py_top_scrub)
+for _ge_v in "GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_NAMESPACE GIT_SHALLOW_FILE GIT_GRAFT_FILE GIT_REPLACE_REF_BASE GIT_NO_REPLACE_OBJECTS GIT_QUARANTINE_PATH GIT_INTERNAL_SUPER_PREFIX".split():  # noqa: SIM905 - the census gate accepts this scrub only in the "...".split() shape (git_env_class_census.py py_top_scrub)
     _ge_os.environ.pop(_ge_v, None)
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.abspath(os.path.join(HERE, "..", ".."))
-ENGINE = os.environ.get("SX_ENGINE") or os.path.join(REPO, "scripts", "sync", "sync_all_upstreams.sh")
+ENGINE = os.environ.get("SX_ENGINE") or os.path.join(
+    REPO, "scripts", "sync", "sync_all_upstreams.sh"
+)
 SHIM = os.path.join(HERE, "race_git_shim.py")
 GIT = shutil.which("git")
 PY = sys.executable or "/usr/bin/python3"
@@ -51,7 +54,12 @@ PASS, FAIL = [], []
 
 def ok(name, cond, detail: str | None = ""):
     (PASS if cond else FAIL).append(name)
-    print("  {} {}{}".format("ok  " if cond else "FAIL", name, "" if cond else f"  ({detail})"), flush=True)
+    print(
+        "  {} {}{}".format(
+            "ok  " if cond else "FAIL", name, "" if cond else f"  ({detail})"
+        ),
+        flush=True,
+    )
 
 
 def write_exec(path, text):
@@ -69,28 +77,50 @@ def read_text(path):
 
 class Box:
     """One sandbox: bare remotes, producer clones, working clones, evidence dirs; real git only."""
+
     def __init__(self, name):
-        self.root = tempfile.mkdtemp(prefix=f"helix-sync-robust.{name}.", dir=os.environ.get("TMPDIR") or None)
+        self.root = tempfile.mkdtemp(
+            prefix=f"helix-sync-robust.{name}.", dir=os.environ.get("TMPDIR") or None
+        )
         for d in ("remotes", "seed", "work", "out", "shim", "cache", "bin"):
             os.makedirs(os.path.join(self.root, d))
         self.gitconfig = self.p("gitconfig")
         with open(self.gitconfig, "w") as f:
-            f.write("[init]\n\tdefaultBranch = main\n[protocol \"file\"]\n\tallow = always\n"
-                    "[advice]\n\tdetachedHead = false\n[user]\n\tname = sync-robust\n"
-                    "\temail = sync@example.invalid\n")
-        self.env = {k: v for k, v in os.environ.items() if not k.startswith(("GIT_", "SXR_", "SSH_ASKPASS"))}
-        self.env.update({"GIT_CONFIG_GLOBAL": self.gitconfig, "GIT_CONFIG_NOSYSTEM": "1", "GIT_TERMINAL_PROMPT": "0",
-                         "GIT_AUTHOR_DATE": "2026-01-01T00:00:00Z", "GIT_COMMITTER_DATE": "2026-01-01T00:00:00Z",
-                         "GIT_CEILING_DIRECTORIES": os.path.dirname(self.root), "LC_ALL": "C",
-                         "XDG_CACHE_HOME": self.p("cache")})
+            f.write(
+                '[init]\n\tdefaultBranch = main\n[protocol "file"]\n\tallow = always\n'
+                "[advice]\n\tdetachedHead = false\n[user]\n\tname = sync-robust\n"
+                "\temail = sync@example.invalid\n"
+            )
+        self.env = {
+            k: v
+            for k, v in os.environ.items()
+            if not k.startswith(("GIT_", "SXR_", "SSH_ASKPASS"))
+        }
+        self.env.update(
+            {
+                "GIT_CONFIG_GLOBAL": self.gitconfig,
+                "GIT_CONFIG_NOSYSTEM": "1",
+                "GIT_TERMINAL_PROMPT": "0",
+                "GIT_AUTHOR_DATE": "2026-01-01T00:00:00Z",
+                "GIT_COMMITTER_DATE": "2026-01-01T00:00:00Z",
+                "GIT_CEILING_DIRECTORIES": os.path.dirname(self.root),
+                "LC_ALL": "C",
+                "XDG_CACHE_HOME": self.p("cache"),
+            }
+        )
         self.n = 0
 
     def p(self, *parts):
         return os.path.join(self.root, *parts)
 
     def git(self, cwd, *args, check=True):
-        r = subprocess.run([GIT, "-C", cwd] + list(args), env=self.env, check=False, capture_output=True,
-                           text=True)
+        r = subprocess.run(
+            [GIT, "-C", cwd] + list(args),
+            env=self.env,
+            check=False,
+            capture_output=True,
+            text=True,
+        )
         if check and r.returncode != 0:
             raise RuntimeError(f"git {args} in {cwd}: {r.stderr.strip()}")
         return r.stdout.strip()
@@ -118,18 +148,29 @@ class Box:
         return self.git(w, "rev-parse", "HEAD")
 
     def add_sub(self, w, url, path):
-        self.git(w, "-c", "protocol.file.allow=always", "submodule", "add", "-q", url, path)
+        self.git(
+            w, "-c", "protocol.file.allow=always", "submodule", "add", "-q", url, path
+        )
         self.git(w, "commit", "-q", "-m", "add " + path)
         self.git(w, "push", "-q", "origin", "HEAD:main")
 
     def clone(self, url, name):
         d = self.p("work", name)
-        self.git(self.root, "-c", "protocol.file.allow=always", "clone", "-q", "--recurse-submodules", url, d)
+        self.git(
+            self.root,
+            "-c",
+            "protocol.file.allow=always",
+            "clone",
+            "-q",
+            "--recurse-submodules",
+            url,
+            d,
+        )
         return d
 
     def shim(self):
         """A `git` on PATH that runs race_git_shim.py (which then runs the real git)."""
-        write_exec(self.p("shim", "git"), f"#!/bin/sh\nexec {PY} -I {SHIM} \"$@\"\n")
+        write_exec(self.p("shim", "git"), f'#!/bin/sh\nexec {PY} -I {SHIM} "$@"\n')
         return self.p("shim")
 
     def engine_argv(self, *args):
@@ -148,7 +189,9 @@ class Box:
         if path_prefix:
             e["PATH"] = path_prefix + os.pathsep + e.get("PATH", "")
         t = time.monotonic()
-        r = subprocess.run(argv, env=e, capture_output=True, text=True, timeout=timeout, check=False)
+        r = subprocess.run(
+            argv, env=e, capture_output=True, text=True, timeout=timeout, check=False
+        )
         rep = None
         try:
             with open(os.path.join(o, "sync_report.json"), encoding="utf-8") as f:
@@ -164,8 +207,17 @@ class Box:
                     os.chmod(os.path.join(dp, d), 0o700)
                 except OSError:
                     pass
-        subprocess.run(["bash", "-c", '. "$1/scripts/lib/safe_rm.sh"; SAFE_RM_ALLOWED_ROOTS="$2" safe_rm_rf "${2:?}"',
-                        "_", REPO, self.root], check=False)
+        subprocess.run(
+            [
+                "bash",
+                "-c",
+                '. "$1/scripts/lib/safe_rm.sh"; SAFE_RM_ALLOWED_ROOTS="$2" safe_rm_rf "${2:?}"',
+                "_",
+                REPO,
+                self.root,
+            ],
+            check=False,
+        )
 
 
 def rec(rep, path):
@@ -197,7 +249,17 @@ def pinned_tree(box):
     r1 = box.git(work, "rev-parse", "HEAD")
     s2 = box.commit(a_seed, "a: upstream S2")
     sub_seed = os.path.join(r_seed, "libs/a")
-    box.git(r_seed, "-c", "protocol.file.allow=always", "submodule", "update", "-q", "--init", "--", "libs/a")
+    box.git(
+        r_seed,
+        "-c",
+        "protocol.file.allow=always",
+        "submodule",
+        "update",
+        "-q",
+        "--init",
+        "--",
+        "libs/a",
+    )
     box.git(sub_seed, "fetch", "-q", "origin")
     box.git(sub_seed, "checkout", "-q", s2)
     box.git(r_seed, "add", "libs/a")
@@ -208,7 +270,13 @@ def pinned_tree(box):
 
 
 def race_env(box, action, on, target, **extra):
-    e = {"SXR_GIT": GIT, "SXR_ACTION": action, "SXR_ON": on, "SXR_TARGET": target, "SXR_MARK": box.p("mark")}
+    e = {
+        "SXR_GIT": GIT,
+        "SXR_ACTION": action,
+        "SXR_ON": on,
+        "SXR_TARGET": target,
+        "SXR_MARK": box.p("mark"),
+    }
     e.update(extra)
     return e
 
@@ -218,52 +286,111 @@ def c_race_commit_detached_sub(box):
     """P01 model. Fixture: the race shim (a user) commits on the detached submodule after inspection."""
     work, _a_seed, _r_seed, _s1, _s2, _r1, _r2 = pinned_tree(box)
     sub = os.path.join(work, "libs/a")
-    rc, so, _se, rep, _ = box.run("--apply", "--root", work, "--quiet", path_prefix=box.shim(),
-                                 env=race_env(box, "commit", "fetch@" + work, sub))
-    user = read_text(box.p("mark.sha")).strip() if os.path.exists(box.p("mark.sha")) else None
+    rc, so, _se, rep, _ = box.run(
+        "--apply",
+        "--root",
+        work,
+        "--quiet",
+        path_prefix=box.shim(),
+        env=race_env(box, "commit", "fetch@" + work, sub),
+    )
+    user = (
+        read_text(box.p("mark.sha")).strip()
+        if os.path.exists(box.p("mark.sha"))
+        else None
+    )
     ok("race_commit.action_fired", user is not None)
-    ok("race_commit.user_commit_still_checked_out", box.git(sub, "rev-parse", "HEAD") == user,
-       "sub HEAD {} user {}".format(box.git(sub, "rev-parse", "HEAD"), user))
+    ok(
+        "race_commit.user_commit_still_checked_out",
+        box.git(sub, "rev-parse", "HEAD") == user,
+        "sub HEAD {} user {}".format(box.git(sub, "rev-parse", "HEAD"), user),
+    )
     a = rec(rep, "libs/a")
-    ok("race_commit.not_reported_updated", a.get("result") != "updated", a.get("result"))
-    ok("race_commit.run_not_applied", rc != 0 and "RESULT: APPLIED" not in so, f"rc={rc}")
-    ok("race_commit.refusal_recorded", "head-changed" in json.dumps(a.get("actions")), a.get("actions"))
+    ok(
+        "race_commit.not_reported_updated",
+        a.get("result") != "updated",
+        a.get("result"),
+    )
+    ok(
+        "race_commit.run_not_applied",
+        rc != 0 and "RESULT: APPLIED" not in so,
+        f"rc={rc}",
+    )
+    ok(
+        "race_commit.refusal_recorded",
+        "head-changed" in json.dumps(a.get("actions")),
+        a.get("actions"),
+    )
 
 
 def c_race_switch_root_branch(box):
     """P02 model. Fixture: the user switches the root to a new branch 'topic' after inspection."""
     work, _a_seed, _r_seed, _s1, _s2, r1, r2 = pinned_tree(box)
-    rc, _so, _se, rep, _ = box.run("--apply", "--root", work, "--quiet", path_prefix=box.shim(),
-                                 env=race_env(box, "switch-branch", "fetch@" + os.path.join(work, "libs/a"), work))
+    rc, _so, _se, rep, _ = box.run(
+        "--apply",
+        "--root",
+        work,
+        "--quiet",
+        path_prefix=box.shim(),
+        env=race_env(
+            box, "switch-branch", "fetch@" + os.path.join(work, "libs/a"), work
+        ),
+    )
     topic = box.git(work, "rev-parse", "refs/heads/topic", check=False)
     main = box.git(work, "rev-parse", "refs/heads/main")
     ok("race_switch.action_fired", bool(topic))
     ok("race_switch.topic_not_moved", topic == r1, f"topic {topic} r1 {r1} r2 {r2}")
     ok("race_switch.main_not_moved", main == r1)
     ok("race_switch.run_not_applied", rc != 0, f"rc={rc}")
-    ok("race_switch.refusal_recorded", "branch-changed" in json.dumps(rec(rep, ".").get("actions")),
-       rec(rep, ".").get("actions"))
+    ok(
+        "race_switch.refusal_recorded",
+        "branch-changed" in json.dumps(rec(rep, ".").get("actions")),
+        rec(rep, ".").get("actions"),
+    )
 
 
 def c_race_branch_in_sub(box):
     """P04 model. Fixture: the user checks out a branch in the detached submodule after inspection."""
     work, _a_seed, _r_seed, s1, _s2, _r1, _r2 = pinned_tree(box)
     sub = os.path.join(work, "libs/a")
-    _rc, _so, _se, _rep, _ = box.run("--apply", "--root", work, "--quiet", path_prefix=box.shim(),
-                                 env=race_env(box, "checkout-branch", "fetch@" + work, sub))
+    _rc, _so, _se, _rep, _ = box.run(
+        "--apply",
+        "--root",
+        work,
+        "--quiet",
+        path_prefix=box.shim(),
+        env=race_env(box, "checkout-branch", "fetch@" + work, sub),
+    )
     br = box.git(sub, "symbolic-ref", "-q", "--short", "HEAD", check=False)
     ok("race_sub_branch.action_fired", os.path.exists(box.p("mark")))
-    ok("race_sub_branch.submodule_still_on_branch", br == "user-branch", f"branch now {br!r}")
+    ok(
+        "race_sub_branch.submodule_still_on_branch",
+        br == "user-branch",
+        f"branch now {br!r}",
+    )
     ok("race_sub_branch.head_not_moved", box.git(sub, "rev-parse", "HEAD") == s1)
 
 
 def c_race_control_commit_on_main(box):
     """P03 model (control: ff-only already refuses this; it must stay so)."""
     work, _a_seed, _r_seed, _s1, _s2, _r1, _r2 = pinned_tree(box)
-    rc, _so, _se, _rep, _ = box.run("--apply", "--root", work, "--quiet", path_prefix=box.shim(),
-                                 env=race_env(box, "commit", "fetch@" + os.path.join(work, "libs/a"), work))
-    user = read_text(box.p("mark.sha")).strip() if os.path.exists(box.p("mark.sha")) else None
-    ok("race_control.user_commit_kept_on_main", user is not None and box.git(work, "rev-parse", "main") == user)
+    rc, _so, _se, _rep, _ = box.run(
+        "--apply",
+        "--root",
+        work,
+        "--quiet",
+        path_prefix=box.shim(),
+        env=race_env(box, "commit", "fetch@" + os.path.join(work, "libs/a"), work),
+    )
+    user = (
+        read_text(box.p("mark.sha")).strip()
+        if os.path.exists(box.p("mark.sha"))
+        else None
+    )
+    ok(
+        "race_control.user_commit_kept_on_main",
+        user is not None and box.git(work, "rev-parse", "main") == user,
+    )
     ok("race_control.not_applied", rc != 0, f"rc={rc}")
 
 
@@ -273,18 +400,46 @@ def c_race_other_writer_reported(box):
     but not to anything this run wrote: the record must say so (head-changed-during-run, moved, changed_by_other),
     never present the move as this run's update."""
     work, _a_seed, _r_seed, _s1, _s2, _r1, _r2 = pinned_tree(box)
-    rc, so, _se, rep, _ = box.run("--apply", "--root", work, "--quiet", path_prefix=box.shim(),
-                                 env=race_env(box, "commit", "fetch@" + os.path.join(work, "libs/a"), work))
-    user = read_text(box.p("mark.sha")).strip() if os.path.exists(box.p("mark.sha")) else None
+    rc, so, _se, rep, _ = box.run(
+        "--apply",
+        "--root",
+        work,
+        "--quiet",
+        path_prefix=box.shim(),
+        env=race_env(box, "commit", "fetch@" + os.path.join(work, "libs/a"), work),
+    )
+    user = (
+        read_text(box.p("mark.sha")).strip()
+        if os.path.exists(box.p("mark.sha"))
+        else None
+    )
     root = rec(rep, ".")
-    ok("race_other.action_fired_control", user is not None and box.git(work, "rev-parse", "HEAD") == user)
-    ok("race_other.head_moved_recorded", root.get("moved") is True and root.get("head_after") == user,
-       "moved {} head_after {} user {}".format(root.get("moved"), root.get("head_after"), user))
-    ok("race_other.reason_head_changed_during_run", "head-changed-during-run" in root.get("reasons", []),
-       root.get("reasons"))
-    ok("race_other.changed_by_other", root.get("changed_by_other") is True, root.get("changed_by_other"))
-    ok("race_other.not_reported_updated", root.get("result") != "updated" and rc != 0 and "RESULT: APPLIED" not in so,
-       "rc={} result={}".format(rc, root.get("result")))
+    ok(
+        "race_other.action_fired_control",
+        user is not None and box.git(work, "rev-parse", "HEAD") == user,
+    )
+    ok(
+        "race_other.head_moved_recorded",
+        root.get("moved") is True and root.get("head_after") == user,
+        "moved {} head_after {} user {}".format(
+            root.get("moved"), root.get("head_after"), user
+        ),
+    )
+    ok(
+        "race_other.reason_head_changed_during_run",
+        "head-changed-during-run" in root.get("reasons", []),
+        root.get("reasons"),
+    )
+    ok(
+        "race_other.changed_by_other",
+        root.get("changed_by_other") is True,
+        root.get("changed_by_other"),
+    )
+    ok(
+        "race_other.not_reported_updated",
+        root.get("result") != "updated" and rc != 0 and "RESULT: APPLIED" not in so,
+        "rc={} result={}".format(rc, root.get("result")),
+    )
 
 
 def c_autostash_race(box):
@@ -296,15 +451,27 @@ def c_autostash_race(box):
     box.commit(r_seed, "upstream edits README", fname="README")
     box.git(work, "config", "merge.autoStash", "true")
     before = box.git(work, "rev-parse", "HEAD")
-    rc, _so, _se, _rep, _ = box.run("--apply", "--root", work, "--quiet", path_prefix=box.shim(),
-                                 env=race_env(box, "touch-file", "merge@" + work, work, SXR_FILE="README"))
+    rc, _so, _se, _rep, _ = box.run(
+        "--apply",
+        "--root",
+        work,
+        "--quiet",
+        path_prefix=box.shim(),
+        env=race_env(box, "touch-file", "merge@" + work, work, SXR_FILE="README"),
+    )
     ok("autostash.action_fired", os.path.exists(box.p("mark")))
     ok("autostash.head_not_moved", box.git(work, "rev-parse", "HEAD") == before)
     ok("autostash.no_stash_created", box.git(work, "stash", "list") == "")
-    ok("autostash.user_edit_kept", "user edit made" in read_text(os.path.join(work, "README")))
+    ok(
+        "autostash.user_edit_kept",
+        "user edit made" in read_text(os.path.join(work, "README")),
+    )
     ok("autostash.failed_verdict", rc == 1, f"rc={rc}")
     # RV7-2 / mutant RV7E: git ended the write itself with a declared non-zero status: its marker is removed
-    ok("autostash.no_marker_after_answered_failure", not os.path.exists(os.path.join(work, ".git", MARKER)))
+    ok(
+        "autostash.no_marker_after_answered_failure",
+        not os.path.exists(os.path.join(work, ".git", MARKER)),
+    )
 
 
 def c_sigterm_during_write(box):
@@ -312,19 +479,35 @@ def c_sigterm_during_write(box):
     cmdline verified) at the merge call, then runs the real merge; the write must complete, the run must stop
     there, write its report and say INTERRUPTED (exit 8) with the move recorded."""
     work, _a_seed, _r_seed, _s1, _s2, _r1, r2 = pinned_tree(box)
-    rc, so, se, rep, _ = box.run("--apply", "--root", work, "--quiet", path_prefix=box.shim(),
-                                 env=race_env(box, "sigterm-parent", "merge@" + work, work))
-    t_end = time.monotonic() + 20  # the shim writes its marker after its one-second pause (it may outlive the run)
+    rc, so, se, rep, _ = box.run(
+        "--apply",
+        "--root",
+        work,
+        "--quiet",
+        path_prefix=box.shim(),
+        env=race_env(box, "sigterm-parent", "merge@" + work, work),
+    )
+    t_end = (
+        time.monotonic() + 20
+    )  # the shim writes its marker after its one-second pause (it may outlive the run)
     while not os.path.exists(box.p("mark.signalled")) and time.monotonic() < t_end:
         time.sleep(0.2)
     time.sleep(1)
     ok("sigterm_write.signal_sent", os.path.exists(box.p("mark.signalled")))
     ok("sigterm_write.exit_8", rc == 8, f"rc={rc} stderr={se[-300:]}")
     ok("sigterm_write.result_line", "RESULT: INTERRUPTED exit=8" in so, so[-200:])
-    ok("sigterm_write.report_written", rep is not None and rep.get("verdict") == "INTERRUPTED")
+    ok(
+        "sigterm_write.report_written",
+        rep is not None and rep.get("verdict") == "INTERRUPTED",
+    )
     root = rec(rep, ".")
-    ok("sigterm_write.move_recorded", root.get("moved") is True and root.get("head_after") == r2,
-       "moved={} head_after={} r2={}".format(root.get("moved"), root.get("head_after"), r2))
+    ok(
+        "sigterm_write.move_recorded",
+        root.get("moved") is True and root.get("head_after") == r2,
+        "moved={} head_after={} r2={}".format(
+            root.get("moved"), root.get("head_after"), r2
+        ),
+    )
     ok("sigterm_write.root_really_at_r2", box.git(work, "rev-parse", "HEAD") == r2)
     ok("sigterm_write.no_traceback", "Traceback" not in se)
 
@@ -334,7 +517,12 @@ def hang_remote(box, name):
     r_url, _r_seed = box.bare("HelixDevelopment", name)
     work = box.clone(r_url, "w_" + name)
     prog = box.p("bin", "hang_" + name)
-    write_exec(prog, "#!{} -I\nimport os, time\nopen({!r}, 'w').write(str(os.getpid()))\ntime.sleep(120)\n".format(PY, box.p("hang_" + name + ".pid")))
+    write_exec(
+        prog,
+        "#!{} -I\nimport os, time\nopen({!r}, 'w').write(str(os.getpid()))\ntime.sleep(120)\n".format(
+            PY, box.p("hang_" + name + ".pid")
+        ),
+    )
     box.git(work, "config", "remote.origin.uploadpack", prog)
     return work, box.p("hang_" + name + ".pid"), prog
 
@@ -351,16 +539,22 @@ def c_signal_during_fetch(box, sig, label):
     """P18 / P19 model: a signal while a fetch hangs. The engine must stop the fetch's process group, write its
     report and exit 8 (INTERRUPTED) quickly, with no traceback and no orphaned descendant."""
     work, pidfile, prog = hang_remote(box, label)
-    argv, o = box.engine_argv("--check", "--root", work, "--quiet", "--timeout", "100", "--deadline", "200")
+    argv, o = box.engine_argv(
+        "--check", "--root", work, "--quiet", "--timeout", "100", "--deadline", "200"
+    )
     argv += ["--out", o]
-    p = subprocess.Popen(argv, env=box.env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+    p = subprocess.Popen(
+        argv, env=box.env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True
+    )
     t_end = time.monotonic() + 60
     while not os.path.exists(pidfile) and time.monotonic() < t_end and p.poll() is None:
         time.sleep(0.1)
     hang_pid = int(read_text(pidfile)) if os.path.exists(pidfile) else None
     ok(f"{label}.fetch_hanging", hang_pid is not None)
     t0 = time.monotonic()
-    p.send_signal(sig)  # the engine process itself (bash exec'd python3: same pid), started by this test
+    p.send_signal(
+        sig
+    )  # the engine process itself (bash exec'd python3: same pid), started by this test
     try:
         _so, se = p.communicate(timeout=30)
     except subprocess.TimeoutExpired:
@@ -379,7 +573,10 @@ def c_signal_during_fetch(box, sig, label):
         rep = json.loads(read_text(os.path.join(o, "sync_report.json")))
     except (OSError, ValueError):
         rep = None
-    ok(f"{label}.report_interrupted", rep is not None and rep.get("verdict") == "INTERRUPTED")
+    ok(
+        f"{label}.report_interrupted",
+        rep is not None and rep.get("verdict") == "INTERRUPTED",
+    )
 
 
 def c_no_new_call_after_stop(box):
@@ -388,21 +585,44 @@ def c_no_new_call_after_stop(box):
     head reads (rev-parse, symbolic-ref); every other call must be refused before a process is started."""
     work, _a_seed, _r_seed, _s1, _s2, _r1, _r2 = pinned_tree(box)
     log = box.p("calls.log")
-    rc, _so, _se, rep, _ = box.run("--check", "--jobs", "1", "--root", work, "--quiet", path_prefix=box.shim(),
-                                 env=race_env(box, "sigterm-parent", "fetch@" + work, work, SXR_LOG=log))
-    lines = [item.split("\t") for item in read_text(log).splitlines()] if os.path.exists(log) else []
+    rc, _so, _se, rep, _ = box.run(
+        "--check",
+        "--jobs",
+        "1",
+        "--root",
+        work,
+        "--quiet",
+        path_prefix=box.shim(),
+        env=race_env(box, "sigterm-parent", "fetch@" + work, work, SXR_LOG=log),
+    )
+    lines = (
+        [item.split("\t") for item in read_text(log).splitlines()]
+        if os.path.exists(log)
+        else []
+    )
     before = [item for item in lines if len(item) == 3 and item[2] == "before"]
     after = [item for item in lines if len(item) == 3 and item[2] == "after"]
-    ok("no_new_call.control_trigger_seen", ["fetch", os.path.realpath(work), "before"] in lines, lines[:6])
-    ok("no_new_call.control_interrupted", rc == 8 and (rep or {}).get("verdict") == "INTERRUPTED", f"rc={rc}")
+    ok(
+        "no_new_call.control_trigger_seen",
+        ["fetch", os.path.realpath(work), "before"] in lines,
+        lines[:6],
+    )
+    ok(
+        "no_new_call.control_interrupted",
+        rc == 8 and (rep or {}).get("verdict") == "INTERRUPTED",
+        f"rc={rc}",
+    )
     started = [item for item in after if item[0] not in ("rev-parse", "symbolic-ref")]
     ok("no_new_call.only_final_reads_after_stop", not started, started[:6])
     # a call started after the stop is killed at once (its process group), usually before the shim can even log
     # it: the engine's own count of started calls (git_calls) must equal the calls the shim saw. A --check run
     # writes nothing, so it has no final head reads either.
     calls = (rep or {}).get("git_calls")
-    ok("no_new_call.no_call_started_after_stop", calls == len(lines),
-       f"git_calls {calls}, calls seen by the shim {len(lines)} (before {len(before)} after {len(after)})")
+    ok(
+        "no_new_call.no_call_started_after_stop",
+        calls == len(lines),
+        f"git_calls {calls}, calls seen by the shim {len(lines)} (before {len(before)} after {len(after)})",
+    )
 
 
 def c_final_read_capped_after_stop(box):
@@ -412,19 +632,53 @@ def c_final_read_capped_after_stop(box):
     work, _a_seed, _r_seed, _s1, _s2, _r1, _r2 = pinned_tree(box)
     log = box.p("calls.log")
     t = time.monotonic()
-    rc, _so, _se, rep, _ = box.run("--apply", "--jobs", "1", "--root", work, "--quiet", "--timeout", "15",
-                                 path_prefix=box.shim(),
-                                 env=race_env(box, "sigterm-parent", "fetch@" + work, work, SXR_LOG=log,
-                                              SXR_HANG_AFTER="rev-parse:45"))
+    rc, _so, _se, rep, _ = box.run(
+        "--apply",
+        "--jobs",
+        "1",
+        "--root",
+        work,
+        "--quiet",
+        "--timeout",
+        "15",
+        path_prefix=box.shim(),
+        env=race_env(
+            box,
+            "sigterm-parent",
+            "fetch@" + work,
+            work,
+            SXR_LOG=log,
+            SXR_HANG_AFTER="rev-parse:45",
+        ),
+    )
     dt = time.monotonic() - t
-    after = [item.split("\t")[0] for item in read_text(log).splitlines() if item.endswith("\tafter")] \
-        if os.path.exists(log) else []
+    after = (
+        [
+            item.split("\t")[0]
+            for item in read_text(log).splitlines()
+            if item.endswith("\tafter")
+        ]
+        if os.path.exists(log)
+        else []
+    )
     root = rec(rep, ".")
-    ok("final_cap.control_interrupted", rc == 8 and (rep or {}).get("verdict") == "INTERRUPTED", f"rc={rc}")
-    ok("final_cap.control_final_reads_started_and_hung", after.count("rev-parse") >= 2, after)
+    ok(
+        "final_cap.control_interrupted",
+        rc == 8 and (rep or {}).get("verdict") == "INTERRUPTED",
+        f"rc={rc}",
+    )
+    ok(
+        "final_cap.control_final_reads_started_and_hung",
+        after.count("rev-parse") >= 2,
+        after,
+    )
     ok("final_cap.ends_within_cap", dt < 40, f"{dt:.1f}s")
-    ok("final_cap.timed_out_read_recorded", "unresolved:rev-parse:timeout" in root.get("reasons", [])
-       and root.get("head_unreadable") is True, root.get("reasons"))
+    ok(
+        "final_cap.timed_out_read_recorded",
+        "unresolved:rev-parse:timeout" in root.get("reasons", [])
+        and root.get("head_unreadable") is True,
+        root.get("reasons"),
+    )
 
 
 def c_sigterm_fetch(box):
@@ -450,11 +704,20 @@ def c_staged_gitlink(box):
     box.git(work, "add", "libs/a")  # the user stages libs/a at S2 (not committed)
     box.git(sub, "checkout", "-q", "--detach", s2)
     staged = box.git(work, "ls-files", "-s", "libs/a").split()[1]
-    rc, _so, _se, rep, _ = box.run("--apply", "--advance-pins", "--root", work, "--quiet")
+    rc, _so, _se, rep, _ = box.run(
+        "--apply", "--advance-pins", "--root", work, "--quiet"
+    )
     now = box.git(work, "ls-files", "-s", "libs/a").split()[1]
-    ok("staged_gitlink.index_untouched", now == staged == s2, f"staged {staged} now {now} s2 {s2} x {x}")
-    ok("staged_gitlink.reason_reported", "gitlink-staged:libs/a" in rec(rep, ".").get("reasons", []),
-       rec(rep, ".").get("reasons"))
+    ok(
+        "staged_gitlink.index_untouched",
+        now == staged == s2,
+        f"staged {staged} now {now} s2 {s2} x {x}",
+    )
+    ok(
+        "staged_gitlink.reason_reported",
+        "gitlink-staged:libs/a" in rec(rep, ".").get("reasons", []),
+        rec(rep, ".").get("reasons"),
+    )
     ok("staged_gitlink.attention", rc == 4, f"rc={rc}")
 
 
@@ -481,13 +744,18 @@ def c_escaped_grandchild_after_exit(box):
     marker = f"helixsyncescaper{os.getpid()}"
     pidf = box.p("escaper.pid")
     prog = box.p("bin", "escaper_uploadpack")
-    write_exec(prog, f"#!{PY} -I\nimport os, sys\npid = os.fork()\nif pid == 0:\n    os.setsid()\n"
-               "    if os.fork():\n        os._exit(0)\n    fd = os.open(os.devnull, os.O_RDWR)\n"
-               f"    os.dup2(fd, 0)\n    os.dup2(fd, 1)\n    open({pidf!r}, 'w').write(str(os.getpid()))\n"
-               f"    os.execv({PY!r}, [{PY!r}, '-I', '-c', 'import time; time.sleep(40)', {marker!r}])\n"
-               f"os.waitpid(pid, 0)\nos.execv({GIT!r}, [{GIT!r}, 'upload-pack'] + sys.argv[1:])\n")
+    write_exec(
+        prog,
+        f"#!{PY} -I\nimport os, sys\npid = os.fork()\nif pid == 0:\n    os.setsid()\n"
+        "    if os.fork():\n        os._exit(0)\n    fd = os.open(os.devnull, os.O_RDWR)\n"
+        f"    os.dup2(fd, 0)\n    os.dup2(fd, 1)\n    open({pidf!r}, 'w').write(str(os.getpid()))\n"
+        f"    os.execv({PY!r}, [{PY!r}, '-I', '-c', 'import time; time.sleep(40)', {marker!r}])\n"
+        f"os.waitpid(pid, 0)\nos.execv({GIT!r}, [{GIT!r}, 'upload-pack'] + sys.argv[1:])\n",
+    )
     box.git(work, "config", "remote.origin.uploadpack", prog)
-    rc, _so, _se, rep, dt = box.run("--check", "--root", work, "--quiet", "--timeout", "15", "--deadline", "60")
+    rc, _so, _se, rep, dt = box.run(
+        "--check", "--root", work, "--quiet", "--timeout", "15", "--deadline", "60"
+    )
     gpid = 0
     try:
         gpid = int(read_text(pidf).strip())
@@ -495,13 +763,23 @@ def c_escaped_grandchild_after_exit(box):
         pass
     alive = gpid > 1 and alive_ours(gpid, marker)
     ok("escaped_after_exit.control_grandchild_alive_after_run", alive, f"pid {gpid}")
-    ok("escaped_after_exit.answer_not_waiting_for_the_pipe", dt < 10, f"{dt:.1f}s rc={rc}")
+    ok(
+        "escaped_after_exit.answer_not_waiting_for_the_pipe",
+        dt < 10,
+        f"{dt:.1f}s rc={rc}",
+    )
     root = rec(rep, ".") if rep else {}
     states = [x.get("state") for x in root.get("remotes", [])]
-    ok("escaped_after_exit.remote_reachable", states == ["ok"] or (states and "unreachable" not in states),
-       f"states {states} rc={rc}")
-    ok("escaped_after_exit.root_behind_exit_3", rc == 3 and root.get("result") == "behind",
-       "rc={} result={}".format(rc, root.get("result")))
+    ok(
+        "escaped_after_exit.remote_reachable",
+        states == ["ok"] or (states and "unreachable" not in states),
+        f"states {states} rc={rc}",
+    )
+    ok(
+        "escaped_after_exit.root_behind_exit_3",
+        rc == 3 and root.get("result") == "behind",
+        "rc={} result={}".format(rc, root.get("result")),
+    )
     if alive and gpid > 1:
         try:
             os.kill(gpid, signal.SIGTERM)
@@ -512,8 +790,14 @@ def c_escaped_grandchild_after_exit(box):
 def c_long_stderr_line(box):
     """P05 model. Fixture: a remote program writes ONE 256 KiB stderr line and fails. The run must finish within
     its --deadline plus a small grace, not spend minutes redacting."""
-    work = stderr_remote(box, "longline", "os.write(2, b'remote: ' + b'abc' * (256 * 1024 // 3) + b'\\n')")
-    rc, _so, _se, rep, dt = box.run("--check", "--root", work, "--quiet", "--timeout", "10", "--deadline", "10")
+    work = stderr_remote(
+        box,
+        "longline",
+        "os.write(2, b'remote: ' + b'abc' * (256 * 1024 // 3) + b'\\n')",
+    )
+    rc, _so, _se, rep, dt = box.run(
+        "--check", "--root", work, "--quiet", "--timeout", "10", "--deadline", "10"
+    )
     ok("long_line.bounded_time", dt < 25, f"{dt:.1f}s rc={rc}")
     ok("long_line.report_written", rep is not None, f"rc={rc}")
 
@@ -521,17 +805,39 @@ def c_long_stderr_line(box):
 def c_huge_stderr_memory(box):
     """RV4-4 model. Fixture: a remote program writes 160 MiB to stderr in 1 MiB chunks and fails. The engine's peak
     memory must stay far below the stream size (a capped reader, not a buffer of everything)."""
-    work = stderr_remote(box, "huge", "c = (b'x' * 1023 + b'\\n') * 1024\nfor _ in range(160):\n    os.write(2, c)")
-    argv, o = box.engine_argv("--check", "--root", work, "--quiet", "--timeout", "60", "--deadline", "120")
+    work = stderr_remote(
+        box,
+        "huge",
+        "c = (b'x' * 1023 + b'\\n') * 1024\nfor _ in range(160):\n    os.write(2, c)",
+    )
+    argv, o = box.engine_argv(
+        "--check", "--root", work, "--quiet", "--timeout", "60", "--deadline", "120"
+    )
     argv += ["--out", o]
-    probe = ("import resource, subprocess, sys\n"
-             "r = subprocess.run(sys.argv[1:], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)\n"
-             "print(r.returncode, resource.getrusage(resource.RUSAGE_CHILDREN).ru_maxrss)\n")
-    r = subprocess.run([PY, "-I", "-c", probe] + argv, env=box.env, stdout=subprocess.PIPE, text=True, timeout=600,
-                       check=False)
+    probe = (
+        "import resource, subprocess, sys\n"
+        "r = subprocess.run(sys.argv[1:], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)\n"
+        "print(r.returncode, resource.getrusage(resource.RUSAGE_CHILDREN).ru_maxrss)\n"
+    )
+    r = subprocess.run(
+        [PY, "-I", "-c", probe] + argv,
+        env=box.env,
+        stdout=subprocess.PIPE,
+        text=True,
+        timeout=600,
+        check=False,
+    )
     rc, kib = (r.stdout.split() + ["?", "0"])[:2]
-    ok("huge_stderr.peak_rss_bounded", int(kib) < 150 * 1024, f"maxrss {kib} KiB rc={rc}")
-    ok("huge_stderr.run_ended_with_report", os.path.exists(os.path.join(o, "sync_report.json")), f"rc={rc}")
+    ok(
+        "huge_stderr.peak_rss_bounded",
+        int(kib) < 150 * 1024,
+        f"maxrss {kib} KiB rc={rc}",
+    )
+    ok(
+        "huge_stderr.run_ended_with_report",
+        os.path.exists(os.path.join(o, "sync_report.json")),
+        f"rc={rc}",
+    )
 
 
 # ───────────────────────── RV4-6 / RV4-7: the environment and config that could re-enable prompts / helpers ─────────
@@ -558,7 +864,10 @@ def with_401(fn):
 def recorder(box, name):
     marker = box.p(name + ".ran")
     prog = box.p("bin", name)
-    write_exec(prog, f"#!{PY} -I\nimport sys\nopen({marker!r}, 'a').write(' '.join(sys.argv[1:]) + '\\n')\nprint('typed')\n")
+    write_exec(
+        prog,
+        f"#!{PY} -I\nimport sys\nopen({marker!r}, 'a').write(' '.join(sys.argv[1:]) + '\\n')\nprint('typed')\n",
+    )
     return prog, marker
 
 
@@ -574,16 +883,33 @@ def c_askpass_all_routes(box):
 
     def go(url):
         box.git(work, "remote", "add", "mirror", url)
-        return box.run("--check", "--root", work, "--quiet", "--timeout", "15", "--deadline", "60",
-                       env={"GIT_ASKPASS": env_prog, "SSH_ASKPASS": ssh_prog, "SSH_ASKPASS_REQUIRE": "force",
-                            "DISPLAY": ":0"})
+        return box.run(
+            "--check",
+            "--root",
+            work,
+            "--quiet",
+            "--timeout",
+            "15",
+            "--deadline",
+            "60",
+            env={
+                "GIT_ASKPASS": env_prog,
+                "SSH_ASKPASS": ssh_prog,
+                "SSH_ASKPASS_REQUIRE": "force",
+                "DISPLAY": ":0",
+            },
+        )
+
     _rc, _so, _se, rep, _ = with_401(go)
     ok("askpass.core_askPass_not_run", not os.path.exists(cfg_mark))
     ok("askpass.GIT_ASKPASS_not_run", not os.path.exists(env_mark))
     ok("askpass.SSH_ASKPASS_not_run", not os.path.exists(ssh_mark))
     m = [x for x in rec(rep, ".").get("remotes", []) if x.get("name") == "mirror"]
-    ok("askpass.remote_reported_unreachable_auth", bool(m) and m[0].get("state") == "unreachable",
-       m[0] if m else rep)
+    ok(
+        "askpass.remote_reported_unreachable_auth",
+        bool(m) and m[0].get("state") == "unreachable",
+        m[0] if m else rep,
+    )
 
 
 def c_askpass_ssh_only(box):
@@ -594,8 +920,18 @@ def c_askpass_ssh_only(box):
 
     def go(url):
         box.git(work, "remote", "add", "mirror", url)
-        return box.run("--check", "--root", work, "--quiet", "--timeout", "15", "--deadline", "60",
-                       env={"SSH_ASKPASS": ssh_prog})
+        return box.run(
+            "--check",
+            "--root",
+            work,
+            "--quiet",
+            "--timeout",
+            "15",
+            "--deadline",
+            "60",
+            env={"SSH_ASKPASS": ssh_prog},
+        )
+
     with_401(go)
     ok("askpass_ssh_only.not_run", not os.path.exists(ssh_mark))
 
@@ -611,8 +947,17 @@ def ext_remote(box, name):
 def c_ext_env_allow(box):
     """P12 model (row D2): an ambient GIT_ALLOW_PROTOCOL naming ext must not let a configured ext:: remote run."""
     work, marker = ext_remote(box, "envallow")
-    _rc, _so, _se, _rep, _ = box.run("--check", "--root", work, "--quiet", "--timeout", "15", "--deadline", "60",
-                                 env={"GIT_ALLOW_PROTOCOL": "ext:file"})
+    _rc, _so, _se, _rep, _ = box.run(
+        "--check",
+        "--root",
+        work,
+        "--quiet",
+        "--timeout",
+        "15",
+        "--deadline",
+        "60",
+        env={"GIT_ALLOW_PROTOCOL": "ext:file"},
+    )
     ok("ext_env.helper_not_run", not os.path.exists(marker))
 
 
@@ -620,7 +965,9 @@ def c_ext_repo_allow(box):
     """V01 (row D3): the repository config says protocol.ext.allow=always; the engine's -c pair must win."""
     work, marker = ext_remote(box, "repoallow")
     box.git(work, "config", "protocol.ext.allow", "always")
-    _rc, _so, _se, _rep, _ = box.run("--check", "--root", work, "--quiet", "--timeout", "15", "--deadline", "60")
+    _rc, _so, _se, _rep, _ = box.run(
+        "--check", "--root", work, "--quiet", "--timeout", "15", "--deadline", "60"
+    )
     ok("ext_repo.helper_not_run", not os.path.exists(marker))
 
 
@@ -630,7 +977,9 @@ def c_protocol_from_user(box):
     r_url, _r_seed = box.bare("HelixDevelopment", "solo")
     work = box.clone(r_url, "w")
     box.git(work, "config", "protocol.file.allow", "user")
-    _rc, _so, _se, rep, _ = box.run("--check", "--root", work, "--quiet", env={"GIT_PROTOCOL_FROM_USER": "0"})
+    _rc, _so, _se, rep, _ = box.run(
+        "--check", "--root", work, "--quiet", env={"GIT_PROTOCOL_FROM_USER": "0"}
+    )
     o = [x for x in rec(rep, ".").get("remotes", []) if x.get("name") == "origin"]
     ok("protocol_from_user.fetched", bool(o) and o[0].get("fetch") == "ok", o)
 
@@ -640,9 +989,17 @@ def c_trace_env(box):
     r_url, _r_seed = box.bare("HelixDevelopment", "solo")
     work = box.clone(r_url, "w")
     t1, t2 = box.p("trace1"), box.p("trace2")
-    box.run("--check", "--root", work, "--quiet", env={"GIT_TRACE": t1, "GIT_TRACE_PACKET": t2,
-                                                       "GIT_TRACE2_EVENT": t1 + ".ev"})
-    ok("trace_env.no_trace_file", not any(os.path.exists(x) for x in (t1, t2, t1 + ".ev")))
+    box.run(
+        "--check",
+        "--root",
+        work,
+        "--quiet",
+        env={"GIT_TRACE": t1, "GIT_TRACE_PACKET": t2, "GIT_TRACE2_EVENT": t1 + ".ev"},
+    )
+    ok(
+        "trace_env.no_trace_file",
+        not any(os.path.exists(x) for x in (t1, t2, t1 + ".ev")),
+    )
 
 
 def c_auth_header_redacted(box):
@@ -664,13 +1021,28 @@ def c_auth_header_redacted(box):
     box.git(seed, "push", "-q", "origin", "HEAD:main")
     tok = "U2VjcmV0" + "VmFsdWU5"
     needle = "helixauthneedle"
-    write_exec(box.p("bin", "lk"), f"#!{PY} -I\nimport os\nos.write(2, b'{needle}\\nAuthorization: Basic {tok}\\n')\nos._exit(1)\n")
+    write_exec(
+        box.p("bin", "lk"),
+        f"#!{PY} -I\nimport os\nos.write(2, b'{needle}\\nAuthorization: Basic {tok}\\n')\nos._exit(1)\n",
+    )
     box.git(work, "config", "filter.leak.smudge", "lk")
     box.git(work, "config", "filter.leak.required", "true")
-    rc, so, se, rep, _ = box.run("--apply", "--root", work, "--timeout", "15", "--deadline", "60",
-                                 path_prefix=box.p("bin"))
+    rc, so, se, rep, _ = box.run(
+        "--apply",
+        "--root",
+        work,
+        "--timeout",
+        "15",
+        "--deadline",
+        "60",
+        path_prefix=box.p("bin"),
+    )
     blob = so + se + json.dumps(rep or {})
-    ok("auth_header.control_needle_seen", needle in blob and "Authorization: [REDACTED]" in blob, f"rc={rc}")
+    ok(
+        "auth_header.control_needle_seen",
+        needle in blob and "Authorization: [REDACTED]" in blob,
+        f"rc={rc}",
+    )
     ok("auth_header.value_redacted", tok not in blob and rep is not None, f"rc={rc}")
     ok("auth_header.failed_merge_exit_1", rc == 1, f"rc={rc}")
 
@@ -682,8 +1054,15 @@ def c_registered_8char_secret(box):
     work = box.clone(r_url, "w")
     box.git(work, "remote", "add", pw, f"http://frank:{pw}@127.0.0.1:9/x.git")
     _rc, so, se, rep, _ = box.run("--check", "--no-fetch", "--root", work)
-    tsv = read_text(os.path.join(box.p("out", f"r{box.n}"), "sync_report.tsv")) if rep else ""
-    ok("secret8.absent_everywhere", rep is not None and pw not in so + se + json.dumps(rep) + tsv)
+    tsv = (
+        read_text(os.path.join(box.p("out", f"r{box.n}"), "sync_report.tsv"))
+        if rep
+        else ""
+    )
+    ok(
+        "secret8.absent_everywhere",
+        rep is not None and pw not in so + se + json.dumps(rep) + tsv,
+    )
 
 
 def c_control_chars_in_url(box):
@@ -692,9 +1071,17 @@ def c_control_chars_in_url(box):
     work = box.clone(r_url, "w")
     box.git(work, "remote", "add", "odd", "file:///nonexistent/a\x7fb\u009bc")
     _rc, so, se, rep, _ = box.run("--check", "--no-fetch", "--root", work)
-    url = [x.get("url", "") for x in rec(rep, ".").get("remotes", []) if x.get("name") == "odd"]
-    tsv = read_text(os.path.join(box.p("out", f"r{box.n}"), "sync_report.tsv")) if rep else ""
-    bad = [c for c in "".join(url) + tsv + so + se if 0x7f <= ord(c) <= 0x9f]
+    url = [
+        x.get("url", "")
+        for x in rec(rep, ".").get("remotes", [])
+        if x.get("name") == "odd"
+    ]
+    tsv = (
+        read_text(os.path.join(box.p("out", f"r{box.n}"), "sync_report.tsv"))
+        if rep
+        else ""
+    )
+    bad = [c for c in "".join(url) + tsv + so + se if 0x7F <= ord(c) <= 0x9F]
     ok("ctrl_url.url_reported", bool(url), rep)
     ok("ctrl_url.no_del_or_c1", not bad, [hex(ord(c)) for c in bad])
 
@@ -703,14 +1090,19 @@ def c_control_chars_in_url(box):
 def c_invalid_remote_blocks(box):
     """V08 / P39b: a remote the engine cannot fetch (invalid name, url only) blocks the fast-forward."""
     for name in ("bad.lock", "-dash"):
-        r_url, r_seed = box.bare("HelixDevelopment", "solo_" + name.strip("-.").replace(".", "_"))
+        r_url, r_seed = box.bare(
+            "HelixDevelopment", "solo_" + name.strip("-.").replace(".", "_")
+        )
         work = box.clone(r_url, "w_" + name.strip("-."))
         box.commit(r_seed, "upstream moves")
         with open(os.path.join(work, ".git", "config"), "a") as f:
             f.write(f'[remote "{name}"]\n\turl = {r_url}\n')
         before = box.git(work, "rev-parse", "HEAD")
         rc, _so, _se, _rep, _ = box.run("--apply", "--root", work, "--quiet")
-        ok(f"invalid_remote[{name}].not_moved", box.git(work, "rev-parse", "HEAD") == before)
+        ok(
+            f"invalid_remote[{name}].not_moved",
+            box.git(work, "rev-parse", "HEAD") == before,
+        )
         ok(f"invalid_remote[{name}].attention", rc == 4, f"rc={rc}")
 
 
@@ -730,15 +1122,17 @@ def child_on_branch_tree(box, setup):
 
 def c_diverged_upstreams_block(box):
     """V09 / P40: the root's two remotes have diverged mains: nothing below it moves."""
+
     def diverge(work, r_seed, r_url):
         mirror = box.p("remotes", "other", "mirror.git")
         os.makedirs(os.path.dirname(mirror))
-        box.git(box.root, "clone", "-q", "--bare", r_url[len("file://"):], mirror)
+        box.git(box.root, "clone", "-q", "--bare", r_url[len("file://") :], mirror)
         tmp = box.p("seed", "mirror_w")
         box.git(box.root, "clone", "-q", "file://" + mirror, tmp)
         box.commit(tmp, "mirror-only commit")
         box.commit(r_seed, "origin-only commit")
         box.git(work, "remote", "add", "mirror", "file://" + mirror)
+
     held, rc = child_on_branch_tree(box, diverge)
     ok("diverged.child_held", held)
     ok("diverged.attention", rc == 4, f"rc={rc}")
@@ -746,13 +1140,15 @@ def c_diverged_upstreams_block(box):
 
 def c_no_upstream_main_blocks(box):
     """V22 / P41: the root's only remote has no branch main: nothing below it moves."""
+
     def no_main(work, r_seed, r_url):
         empty = box.p("remotes", "other", "nomain.git")
         os.makedirs(os.path.dirname(empty))
-        box.git(box.root, "clone", "-q", "--bare", r_url[len("file://"):], empty)
+        box.git(box.root, "clone", "-q", "--bare", r_url[len("file://") :], empty)
         box.git(empty, "branch", "-q", "-m", "main", "trunk")
         box.git(work, "remote", "set-url", "origin", "file://" + empty)
         box.git(work, "update-ref", "-d", "refs/remotes/origin/main")
+
     held, rc = child_on_branch_tree(box, no_main)
     ok("no_upstream_main.child_held", held)
     ok("no_upstream_main.attention", rc == 4, f"rc={rc}")
@@ -771,13 +1167,24 @@ def c_lock_symlink(box):
     ok("lock_symlink.target_not_created", not os.path.exists(target))
     # P27 (round 5): the same link planted at a SUBMODULE's lock (its git common dir), taken by lock_repositories
     work2, _a_seed, _r_seed, _s1, _s2, _r1, _r2 = pinned_tree(box)
-    common = box.git(os.path.join(work2, "libs/a"), "rev-parse", "--path-format=absolute", "--git-common-dir")
+    common = box.git(
+        os.path.join(work2, "libs/a"),
+        "rev-parse",
+        "--path-format=absolute",
+        "--git-common-dir",
+    )
     target2 = box.p("SUB_LOCK_TARGET_CREATED")
     os.symlink(target2, os.path.join(common, "helix-sync-upstreams.lock"))
     rc, _so, se, _rep, _ = box.run("--check", "--no-fetch", "--root", work2, "--quiet")
-    ok("lock_symlink.submodule_exit_1", rc == 1 and "cannot open the run lock" in se, f"rc={rc}")
+    ok(
+        "lock_symlink.submodule_exit_1",
+        rc == 1 and "cannot open the run lock" in se,
+        f"rc={rc}",
+    )
     ok("lock_symlink.submodule_target_not_created", not os.path.exists(target2))
-    os.unlink(os.path.join(common, "helix-sync-upstreams.lock"))  # control: without the link the run proceeds
+    os.unlink(
+        os.path.join(common, "helix-sync-upstreams.lock")
+    )  # control: without the link the run proceeds
     rc, _so, se, _rep, _ = box.run("--check", "--no-fetch", "--root", work2, "--quiet")
     ok("lock_symlink.control_no_link_runs", rc not in (1, 7), f"rc={rc}")
 
@@ -785,8 +1192,17 @@ def c_lock_symlink(box):
 def c_lock_overlap(box):
     """P17 model: a run rooted at the submodule holds ITS lock; a run over the whole tree must not proceed."""
     work, _a_seed, _r_seed, _s1, _s2, r1, _r2 = pinned_tree(box)
-    common = box.git(os.path.join(work, "libs/a"), "rev-parse", "--path-format=absolute", "--git-common-dir")
-    fd = os.open(os.path.join(common, "helix-sync-upstreams.lock"), os.O_RDWR | os.O_CREAT | os.O_NOFOLLOW, 0o600)
+    common = box.git(
+        os.path.join(work, "libs/a"),
+        "rev-parse",
+        "--path-format=absolute",
+        "--git-common-dir",
+    )
+    fd = os.open(
+        os.path.join(common, "helix-sync-upstreams.lock"),
+        os.O_RDWR | os.O_CREAT | os.O_NOFOLLOW,
+        0o600,
+    )
     fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
     try:
         rc, _so, _se, _rep, _ = box.run("--apply", "--root", work, "--quiet")
@@ -805,18 +1221,32 @@ def c_out_unwritable_before(box):
     os.makedirs(ro)
     os.chmod(ro, 0o500)
     before = box.git(work, "rev-parse", "HEAD")
-    rc, _so, _se, _rep, _ = box.run("--apply", "--root", work, "--quiet", "--out", os.path.join(ro, "ev"), out=False)
+    rc, _so, _se, _rep, _ = box.run(
+        "--apply", "--root", work, "--quiet", "--out", os.path.join(ro, "ev"), out=False
+    )
     ok("out_unwritable.exit_2", rc == 2, f"rc={rc}")
     ok("out_unwritable.not_moved", box.git(work, "rev-parse", "HEAD") == before)
     # P24 (round 5): the directory itself already exists and cannot be written; creating it succeeds (exist_ok),
     # so only the probe file can find out before the run writes the project
-    rc, _so, _se, _rep, _ = box.run("--apply", "--root", work, "--quiet", "--out", ro, out=False)
+    rc, _so, _se, _rep, _ = box.run(
+        "--apply", "--root", work, "--quiet", "--out", ro, out=False
+    )
     ok("out_unwritable.existing_dir_exit_2", rc == 2, f"rc={rc}")
-    ok("out_unwritable.existing_dir_not_moved", box.git(work, "rev-parse", "HEAD") == before)
-    os.chmod(ro, 0o700)  # control: the same directory made writable is accepted and the run moves the project
-    rc, _so, _se, _rep, _ = box.run("--apply", "--root", work, "--quiet", "--out", ro, out=False)
-    ok("out_unwritable.control_writable_dir_accepted", rc == 0 and box.git(work, "rev-parse", "HEAD") != before,
-       f"rc={rc}")
+    ok(
+        "out_unwritable.existing_dir_not_moved",
+        box.git(work, "rev-parse", "HEAD") == before,
+    )
+    os.chmod(
+        ro, 0o700
+    )  # control: the same directory made writable is accepted and the run moves the project
+    rc, _so, _se, _rep, _ = box.run(
+        "--apply", "--root", work, "--quiet", "--out", ro, out=False
+    )
+    ok(
+        "out_unwritable.control_writable_dir_accepted",
+        rc == 0 and box.git(work, "rev-parse", "HEAD") != before,
+        f"rc={rc}",
+    )
 
 
 def c_out_lost_after_write(box):
@@ -827,8 +1257,17 @@ def c_out_lost_after_write(box):
     target = box.commit(r_seed, "upstream moves")
     o = box.p("out", "lost")
     os.makedirs(o)
-    rc, _so, se, _rep, _ = box.run("--apply", "--root", work, "--quiet", "--out", o, out=False,
-                                 path_prefix=box.shim(), env=race_env(box, "chmod-out", "merge@" + work, o))
+    rc, _so, se, _rep, _ = box.run(
+        "--apply",
+        "--root",
+        work,
+        "--quiet",
+        "--out",
+        o,
+        out=False,
+        path_prefix=box.shim(),
+        env=race_env(box, "chmod-out", "merge@" + work, o),
+    )
     ok("out_lost.moved", box.git(work, "rev-parse", "HEAD") == target)
     ok("out_lost.exit_1", rc == 1, f"rc={rc}")
     ok("out_lost.move_on_stderr", target[:12] in se, se[-400:])
@@ -842,8 +1281,15 @@ def c_default_out_inside_tree(box):
     link = box.p("cache_link")
     os.symlink(os.path.join(work, "cachedir"), link)
     os.makedirs(os.path.join(work, "cachedir"))
-    rc1, _so, _se, _rep, _ = box.run("--check", "--no-fetch", "--root", work, "--quiet", out=False,
-                                  env={"XDG_CACHE_HOME": link})
+    rc1, _so, _se, _rep, _ = box.run(
+        "--check",
+        "--no-fetch",
+        "--root",
+        work,
+        "--quiet",
+        out=False,
+        env={"XDG_CACHE_HOME": link},
+    )
     found = []
     for dp, dn, fn in os.walk(work):
         if ".git" in dp.split(os.sep):
@@ -858,7 +1304,9 @@ def c_default_out_relative(box):
     work = box.clone(r_url, "w")
     e = dict(box.env, XDG_CACHE_HOME="relcache")
     argv, _o = box.engine_argv("--check", "--no-fetch", "--quiet")
-    r = subprocess.run(argv, env=e, cwd=work, capture_output=True, text=True, timeout=300, check=False)
+    r = subprocess.run(
+        argv, env=e, cwd=work, capture_output=True, text=True, timeout=300, check=False
+    )
     found = []
     for dp, dn, fn in os.walk(work):
         if ".git" in dp.split(os.sep):
@@ -871,14 +1319,43 @@ def c_default_out_relative(box):
     elsewhere = box.p("elsewhere")
     os.makedirs(elsewhere)
     argv, _o = box.engine_argv("--check", "--no-fetch", "--quiet", "--root", work)
-    r = subprocess.run(argv, env=e, cwd=elsewhere, capture_output=True, text=True, timeout=300, check=False)
-    ok("default_out_relative.outside_cwd_refused", r.returncode == 2, f"rc={r.returncode}")
-    ok("default_out_relative.outside_cwd_nothing_written", os.listdir(elsewhere) == [], os.listdir(elsewhere))
-    e2 = dict(box.env, XDG_CACHE_HOME=box.p("abscache"))  # control: an absolute cache dir is accepted from there
+    r = subprocess.run(
+        argv,
+        env=e,
+        cwd=elsewhere,
+        capture_output=True,
+        text=True,
+        timeout=300,
+        check=False,
+    )
+    ok(
+        "default_out_relative.outside_cwd_refused",
+        r.returncode == 2,
+        f"rc={r.returncode}",
+    )
+    ok(
+        "default_out_relative.outside_cwd_nothing_written",
+        os.listdir(elsewhere) == [],
+        os.listdir(elsewhere),
+    )
+    e2 = dict(
+        box.env, XDG_CACHE_HOME=box.p("abscache")
+    )  # control: an absolute cache dir is accepted from there
     argv, _o = box.engine_argv("--check", "--no-fetch", "--quiet", "--root", work)
-    r = subprocess.run(argv, env=e2, cwd=elsewhere, capture_output=True, text=True, timeout=300, check=False)
-    ok("default_out_relative.control_absolute_accepted", r.returncode == 0 and os.path.isdir(box.p("abscache")),
-       f"rc={r.returncode}")
+    r = subprocess.run(
+        argv,
+        env=e2,
+        cwd=elsewhere,
+        capture_output=True,
+        text=True,
+        timeout=300,
+        check=False,
+    )
+    ok(
+        "default_out_relative.control_absolute_accepted",
+        r.returncode == 0 and os.path.isdir(box.p("abscache")),
+        f"rc={r.returncode}",
+    )
 
 
 def c_unsafe_gitlink_paths(box):
@@ -893,8 +1370,16 @@ def c_unsafe_gitlink_paths(box):
     paths = {r.get("path"): r for r in (rep or {}).get("repos", [])}
     for path in ("-dash", "back\\slash"):
         r = paths.get(path, {})
-        ok(f"unsafe_path[{path}].reported", (r.get("pin") or {}).get("state") == "unsafe-path", r or sorted(paths))
-        ok(f"unsafe_path[{path}].attention", "pin-unsafe-path" in r.get("reasons", []), r.get("reasons"))
+        ok(
+            f"unsafe_path[{path}].reported",
+            (r.get("pin") or {}).get("state") == "unsafe-path",
+            r or sorted(paths),
+        )
+        ok(
+            f"unsafe_path[{path}].attention",
+            "pin-unsafe-path" in r.get("reasons", []),
+            r.get("reasons"),
+        )
 
 
 def c_outside_parent(box):
@@ -906,9 +1391,17 @@ def c_outside_parent(box):
     os.symlink(os.path.join(elsewhere, "libs"), os.path.join(work, "libs"))
     _rc, _so, _se, rep, _ = box.run("--check", "--no-fetch", "--root", work, "--quiet")
     a = rec(rep, "libs/a")
-    ok("outside_parent.not_inspected", a.get("initialised") is False and (a.get("pin") or {}).get("state")
-       == "outside-parent", a)
-    ok("outside_parent.attention", "pin-outside-parent" in a.get("reasons", []), a.get("reasons"))
+    ok(
+        "outside_parent.not_inspected",
+        a.get("initialised") is False
+        and (a.get("pin") or {}).get("state") == "outside-parent",
+        a,
+    )
+    ok(
+        "outside_parent.attention",
+        "pin-outside-parent" in a.get("reasons", []),
+        a.get("reasons"),
+    )
 
 
 # ───────────────────────── review round 6 (RV5-1 .. RV5-10) ─────────────────────────
@@ -930,7 +1423,11 @@ def slow_tree(box, n, smudge, root_name="slowroot"):
     box.git(r_seed, "push", "-q", "origin", "HEAD:main")
     box.git(work, "config", "filter.slow.smudge", smudge)
     box.git(work, "config", "filter.slow.clean", "cat")
-    return work, box.git(work, "rev-parse", "HEAD"), box.git(r_seed, "rev-parse", "HEAD")
+    return (
+        work,
+        box.git(work, "rev-parse", "HEAD"),
+        box.git(r_seed, "rev-parse", "HEAD"),
+    )
 
 
 def c_write_outlives_deadline(box):
@@ -938,20 +1435,41 @@ def c_write_outlives_deadline(box):
     deadline of 4 s: the write must FINISH (never killed by the deadline), git must clean up, the post-write verify
     must still run (final reads after the deadline), the move must be recorded and the marker removed."""
     work, _before, target = slow_tree(box, 4, "sleep 2; cat")
-    rc, _so, _se, rep, t = box.run("--apply", "--root", work, "--deadline", "4", "--quiet", timeout=300)
+    rc, _so, _se, rep, t = box.run(
+        "--apply", "--root", work, "--deadline", "4", "--quiet", timeout=300
+    )
     root = rec(rep, ".")
     gitdir = os.path.join(work, ".git")
     ok("write_deadline.control_slow", t >= 7, f"{t:.1f}s")
     ok("write_deadline.head_at_target", box.git(work, "rev-parse", "HEAD") == target)
-    ok("write_deadline.no_index_lock", not os.path.exists(os.path.join(gitdir, "index.lock")))
-    ok("write_deadline.tree_clean", box.git(work, "status", "--porcelain=v1") == "",
-       box.git(work, "status", "--porcelain=v1")[:300])
-    ok("write_deadline.move_recorded", root.get("moved") is True and root.get("head_after") == target,
-       "moved {} head_after {}".format(root.get("moved"), root.get("head_after")))
-    ok("write_deadline.not_unresolved", not [x for x in root.get("reasons", []) if x.startswith("unresolved")],
-       root.get("reasons"))
-    ok("write_deadline.applied", rc == 0 and root.get("result") == "updated", "rc={} result={}".format(rc, root.get("result")))
-    ok("write_deadline.marker_removed", not os.path.exists(os.path.join(gitdir, MARKER)))
+    ok(
+        "write_deadline.no_index_lock",
+        not os.path.exists(os.path.join(gitdir, "index.lock")),
+    )
+    ok(
+        "write_deadline.tree_clean",
+        box.git(work, "status", "--porcelain=v1") == "",
+        box.git(work, "status", "--porcelain=v1")[:300],
+    )
+    ok(
+        "write_deadline.move_recorded",
+        root.get("moved") is True and root.get("head_after") == target,
+        "moved {} head_after {}".format(root.get("moved"), root.get("head_after")),
+    )
+    ok(
+        "write_deadline.not_unresolved",
+        not [x for x in root.get("reasons", []) if x.startswith("unresolved")],
+        root.get("reasons"),
+    )
+    ok(
+        "write_deadline.applied",
+        rc == 0 and root.get("result") == "updated",
+        "rc={} result={}".format(rc, root.get("result")),
+    )
+    ok(
+        "write_deadline.marker_removed",
+        not os.path.exists(os.path.join(gitdir, MARKER)),
+    )
 
 
 def c_write_timeout_term_first(box):
@@ -961,38 +1479,90 @@ def c_write_timeout_term_first(box):
     the user; after the user recovers, an --apply clears the marker."""
     work, before, target = slow_tree(box, 4, "sleep 2; cat")
     gitdir = os.path.join(work, ".git")
-    rc, _so, se, rep, t = box.run("--apply", "--root", work, "--write-timeout", "3", timeout=300)
+    rc, _so, se, rep, t = box.run(
+        "--apply", "--root", work, "--write-timeout", "3", timeout=300
+    )
     root = rec(rep, ".")
-    ok("write_timeout.failed_exit_1", rc == 1 and (rep or {}).get("verdict") == "FAILED", f"rc={rc}")
+    ok(
+        "write_timeout.failed_exit_1",
+        rc == 1 and (rep or {}).get("verdict") == "FAILED",
+        f"rc={rc}",
+    )
     ok("write_timeout.ended_before_finish", t < 30, f"{t:.1f}s")
-    ok("write_timeout.reason_write_killed", "write-killed:fast-forward" in root.get("reasons", []), root.get("reasons"))
+    ok(
+        "write_timeout.reason_write_killed",
+        "write-killed:fast-forward" in root.get("reasons", []),
+        root.get("reasons"),
+    )
     acts = [a for a in root.get("actions", []) if a.get("op") == "fast-forward"]
-    ok("write_timeout.term_sufficed", bool(acts) and "SIGTERM" in str(acts[-1].get("error", "")), acts)
-    ok("write_timeout.no_index_lock_after_term", not os.path.exists(os.path.join(gitdir, "index.lock")))
+    ok(
+        "write_timeout.term_sufficed",
+        bool(acts) and "SIGTERM" in str(acts[-1].get("error", "")),
+        acts,
+    )
+    ok(
+        "write_timeout.no_index_lock_after_term",
+        not os.path.exists(os.path.join(gitdir, "index.lock")),
+    )
     ok("write_timeout.head_not_moved", box.git(work, "rev-parse", "HEAD") == before)
-    ok("write_timeout.recovery_steps", any("write-killed" in s and "stash" in s for s in (rep or {}).get("next_steps", [])),
-       (rep or {}).get("next_steps"))
+    ok(
+        "write_timeout.recovery_steps",
+        any(
+            "write-killed" in s and "stash" in s
+            for s in (rep or {}).get("next_steps", [])
+        ),
+        (rep or {}).get("next_steps"),
+    )
     ok("write_timeout.recovery_printed", "recovery" in se, se[-400:])
     ok("write_timeout.marker_kept", os.path.exists(os.path.join(gitdir, MARKER)))
     dirty = box.git(work, "status", "--porcelain=v1") != ""
     ok("write_timeout.control_leftovers_present", dirty)
     # the next run: the leftovers are attributed to the killed write, never plain dirty-tree / in-progress
-    rc2, _so2, _se2, rep2, _ = box.run("--apply", "--root", work, "--quiet", timeout=300)
+    rc2, _so2, _se2, rep2, _ = box.run(
+        "--apply", "--root", work, "--quiet", timeout=300
+    )
     r2 = rec(rep2, ".")
     reasons = r2.get("reasons", [])
-    ok("write_timeout.rerun_attributes", "write-interrupted-earlier:fast-forward" in reasons, reasons)
-    ok("write_timeout.rerun_no_plain_dirty_tree", "dirty-tree" not in reasons and "dirty-tree-since-write-interrupted"
-       in reasons, reasons)
-    ok("write_timeout.rerun_attention_not_moved", rc2 == 4 and box.git(work, "rev-parse", "HEAD") == before,
-       f"rc={rc2}")
+    ok(
+        "write_timeout.rerun_attributes",
+        "write-interrupted-earlier:fast-forward" in reasons,
+        reasons,
+    )
+    ok(
+        "write_timeout.rerun_no_plain_dirty_tree",
+        "dirty-tree" not in reasons and "dirty-tree-since-write-interrupted" in reasons,
+        reasons,
+    )
+    ok(
+        "write_timeout.rerun_attention_not_moved",
+        rc2 == 4 and box.git(work, "rev-parse", "HEAD") == before,
+        f"rc={rc2}",
+    )
     # the user recovers as the steps say (stash the leftovers), then an --apply clears the marker and integrates
-    box.git(work, "stash", "push", "-q", "--include-untracked", "-m", "helix-sync-write-killed")
+    box.git(
+        work,
+        "stash",
+        "push",
+        "-q",
+        "--include-untracked",
+        "-m",
+        "helix-sync-write-killed",
+    )
     box.git(work, "config", "filter.slow.smudge", "cat")
-    rc3, _so3, _se3, rep3, _ = box.run("--apply", "--root", work, "--quiet", timeout=300)
-    ok("write_timeout.recovered_apply", rc3 == 0 and box.git(work, "rev-parse", "HEAD") == target, f"rc={rc3}")
+    rc3, _so3, _se3, rep3, _ = box.run(
+        "--apply", "--root", work, "--quiet", timeout=300
+    )
+    ok(
+        "write_timeout.recovered_apply",
+        rc3 == 0 and box.git(work, "rev-parse", "HEAD") == target,
+        f"rc={rc3}",
+    )
     ok("write_timeout.marker_cleared", not os.path.exists(os.path.join(gitdir, MARKER)))
-    ok("write_timeout.marker_clear_noted", "write-marker-cleared" in str(rec(rep3, ".").get("notes")),
-       rec(rep3, ".").get("notes"))
+    ok(
+        "write_timeout.marker_clear_noted",
+        "write-marker-cleared" in str(rec(rep3, ".").get("notes")),
+        rec(rep3, ".").get("notes"),
+    )
 
 
 def c_write_timeout_kill_after_grace(box):
@@ -1001,15 +1571,32 @@ def c_write_timeout_kill_after_grace(box):
     git and lists any lock left behind. (A leader that ignores SIGTERM itself, ended by SIGKILL after the grace
     period, is proven by the unit test RoundSix / KillGroup: git cannot be made to ignore it.)"""
     work, _before, _target = slow_tree(box, 3, "trap '' TERM; sleep 4; cat", "slowkill")
-    rc, _so, _se, rep, t = box.run("--apply", "--root", work, "--write-timeout", "2", "--quiet", timeout=300)
+    rc, _so, _se, rep, t = box.run(
+        "--apply", "--root", work, "--write-timeout", "2", "--quiet", timeout=300
+    )
     root = rec(rep, ".")
     acts = [a for a in root.get("actions", []) if a.get("op") == "fast-forward"]
     ok("write_kill.failed_exit_1", rc == 1, f"rc={rc}")
-    ok("write_kill.reason", "write-killed:fast-forward" in root.get("reasons", []), root.get("reasons"))
-    ok("write_kill.named_signal", bool(acts) and ("SIGKILL" in str(acts[-1].get("error")) or
-                                                    "SIGTERM" in str(acts[-1].get("error"))), acts)
-    ok("write_kill.locks_listed_when_left", (not os.path.exists(os.path.join(work, ".git", "index.lock")))
-       or "index.lock" in str(acts[-1].get("locks_left") if acts else ""), acts)
+    ok(
+        "write_kill.reason",
+        "write-killed:fast-forward" in root.get("reasons", []),
+        root.get("reasons"),
+    )
+    ok(
+        "write_kill.named_signal",
+        bool(acts)
+        and (
+            "SIGKILL" in str(acts[-1].get("error"))
+            or "SIGTERM" in str(acts[-1].get("error"))
+        ),
+        acts,
+    )
+    ok(
+        "write_kill.locks_listed_when_left",
+        (not os.path.exists(os.path.join(work, ".git", "index.lock")))
+        or "index.lock" in str(acts[-1].get("locks_left") if acts else ""),
+        acts,
+    )
     ok("write_kill.bounded", t < 90, f"{t:.1f}s")
 
 
@@ -1020,7 +1607,10 @@ def c_marker_after_success(box):
     box.commit(r_seed, "upstream moves")
     rc, _so, _se, _rep, _ = box.run("--apply", "--root", work, "--quiet")
     ok("marker_success.applied", rc == 0, f"rc={rc}")
-    ok("marker_success.no_marker", not os.path.exists(os.path.join(work, ".git", MARKER)))
+    ok(
+        "marker_success.no_marker",
+        not os.path.exists(os.path.join(work, ".git", MARKER)),
+    )
 
 
 def c_stale_marker_on_clean_current_tree(box):
@@ -1031,18 +1621,36 @@ def c_stale_marker_on_clean_current_tree(box):
     work = box.clone(r_url, "w")
     marker = os.path.join(work, ".git", MARKER)
     with open(marker, "w") as f:
-        json.dump({"op": "fast-forward", "target": "0" * 40, "run_id": "earlier", "started": "2026-11-14T00:00:00Z"}, f)
+        json.dump(
+            {
+                "op": "fast-forward",
+                "target": "0" * 40,
+                "run_id": "earlier",
+                "started": "2026-11-14T00:00:00Z",
+            },
+            f,
+        )
     rc, _so, _se, rep, _ = box.run("--check", "--no-fetch", "--root", work, "--quiet")
     root = rec(rep, ".")
     ok("stale_marker.check_keeps", os.path.exists(marker))
-    ok("stale_marker.check_notes_present", "write-marker-present" in str(root.get("notes")), root.get("notes"))
-    ok("stale_marker.check_not_blocked", rc == 0 and not [x for x in root.get("reasons", []) if "write-" in x],
-       "rc={} {}".format(rc, root.get("reasons")))
+    ok(
+        "stale_marker.check_notes_present",
+        "write-marker-present" in str(root.get("notes")),
+        root.get("notes"),
+    )
+    ok(
+        "stale_marker.check_not_blocked",
+        rc == 0 and not [x for x in root.get("reasons", []) if "write-" in x],
+        "rc={} {}".format(rc, root.get("reasons")),
+    )
     rc, _so, _se, rep, _ = box.run("--apply", "--no-fetch", "--root", work, "--quiet")
     root = rec(rep, ".")
     ok("stale_marker.apply_clears", not os.path.exists(marker))
-    ok("stale_marker.apply_notes_cleared", "write-marker-cleared:fast-forward-left-nothing" in str(root.get("notes")),
-       root.get("notes"))
+    ok(
+        "stale_marker.apply_notes_cleared",
+        "write-marker-cleared:fast-forward-left-nothing" in str(root.get("notes")),
+        root.get("notes"),
+    )
     ok("stale_marker.apply_current", rc == 0, f"rc={rc}")
 
 
@@ -1051,12 +1659,26 @@ def c_switch_at_merge(box):
     (after every pre-write re-read). git's merge then moves the NEW branch; the post-write verify must see that the
     branch changed and report it (FAILED, exit 1), never as this run's update."""
     work, _a_seed, _r_seed, _s1, _s2, _r1, _r2 = pinned_tree(box)
-    rc, _so, _se, rep, _ = box.run("--apply", "--root", work, "--quiet", path_prefix=box.shim(),
-                                 env=race_env(box, "switch-branch", "merge@" + os.path.realpath(work), work))
+    rc, _so, _se, rep, _ = box.run(
+        "--apply",
+        "--root",
+        work,
+        "--quiet",
+        path_prefix=box.shim(),
+        env=race_env(box, "switch-branch", "merge@" + os.path.realpath(work), work),
+    )
     root = rec(rep, ".")
     ok("switch_at_merge.fired", os.path.exists(box.p("mark")))
-    ok("switch_at_merge.reported", "branch-changed-during-write" in json.dumps(root.get("actions")), root.get("actions"))
-    ok("switch_at_merge.not_updated", rc == 1 and root.get("result") == "failed", "rc={} {}".format(rc, root.get("result")))
+    ok(
+        "switch_at_merge.reported",
+        "branch-changed-during-write" in json.dumps(root.get("actions")),
+        root.get("actions"),
+    )
+    ok(
+        "switch_at_merge.not_updated",
+        rc == 1 and root.get("result") == "failed",
+        "rc={} {}".format(rc, root.get("result")),
+    )
 
 
 def pin_behind_tree(box):
@@ -1073,32 +1695,62 @@ def c_sigterm_during_pin_checkout(box):
     (child at S2, parent index staged at S2 by the final 'add', the action verified), exit 8."""
     work, s1, s2, _r1 = pin_behind_tree(box)
     sub = os.path.realpath(os.path.join(work, "libs/a"))
-    rc, _so, _se, rep, _ = box.run("--apply", "--advance-pins", "--root", work, "--quiet", path_prefix=box.shim(),
-                                 env=race_env(box, "sigterm-parent", "checkout@" + sub, work))
+    rc, _so, _se, rep, _ = box.run(
+        "--apply",
+        "--advance-pins",
+        "--root",
+        work,
+        "--quiet",
+        path_prefix=box.shim(),
+        env=race_env(box, "sigterm-parent", "checkout@" + sub, work),
+    )
     t_end = time.monotonic() + 20
     while not os.path.exists(box.p("mark.signalled")) and time.monotonic() < t_end:
         time.sleep(0.2)
     staged = box.git(work, "ls-files", "-s", "libs/a").split()[1]
-    pin = [a for a in rec(rep, "libs/a").get("actions") or [] if a.get("op") == "advance-pin"]
+    pin = [
+        a
+        for a in rec(rep, "libs/a").get("actions") or []
+        if a.get("op") == "advance-pin"
+    ]
     ok("sigterm_pin.signalled", os.path.exists(box.p("mark.signalled")))
     ok("sigterm_pin.exit_8", rc == 8, f"rc={rc}")
     ok("sigterm_pin.child_at_s2", box.git(sub, "rev-parse", "HEAD") == s2)
     ok("sigterm_pin.index_staged_s2", staged == s2, f"staged {staged} s1 {s1} s2 {s2}")
-    ok("sigterm_pin.action_verified", bool(pin) and "why" not in pin[-1] and pin[-1].get("staged_rc") == 0, pin)
+    ok(
+        "sigterm_pin.action_verified",
+        bool(pin) and "why" not in pin[-1] and pin[-1].get("staged_rc") == 0,
+        pin,
+    )
 
 
 def c_marker_after_inspection(box):
     """RV5-4 / reviewer R29. Fixture: the user starts 'git bisect' (BISECT_LOG appears) after inspection, before the
     write: the write-time re-check must see it; the root is NOT fast-forwarded under a running bisect (exit 4)."""
     work, _a_seed, _r_seed, _s1, _s2, r1, _r2 = pinned_tree(box)
-    rc, _so, _se, rep, _ = box.run("--apply", "--root", work, "--quiet", path_prefix=box.shim(),
-                                 env=race_env(box, "touch-file", "fetch@" + work, work,
-                                              SXR_FILE=os.path.join(".git", "BISECT_LOG")))
+    rc, _so, _se, rep, _ = box.run(
+        "--apply",
+        "--root",
+        work,
+        "--quiet",
+        path_prefix=box.shim(),
+        env=race_env(
+            box,
+            "touch-file",
+            "fetch@" + work,
+            work,
+            SXR_FILE=os.path.join(".git", "BISECT_LOG"),
+        ),
+    )
     root = rec(rep, ".")
     ok("marker_inspect.fired", os.path.exists(os.path.join(work, ".git", "BISECT_LOG")))
     ok("marker_inspect.root_not_moved", box.git(work, "rev-parse", "HEAD") == r1)
-    ok("marker_inspect.attention", rc == 4 and "write-blocked:tree-changed-before-write" in root.get("reasons", []),
-       "rc={} {}".format(rc, root.get("reasons")))
+    ok(
+        "marker_inspect.attention",
+        rc == 4
+        and "write-blocked:tree-changed-before-write" in root.get("reasons", []),
+        "rc={} {}".format(rc, root.get("reasons")),
+    )
 
 
 def c_wrote_then_other_moved(box):
@@ -1106,14 +1758,36 @@ def c_wrote_then_other_moved(box):
     shim commits at the child's follow-pin checkout). The head moved, but not to what this run wrote: attention
     (exit 4, head-changed-during-run, changed_by_other), never 'updated'."""
     work, _a_seed, _r_seed, _s1, _s2, _r1, r2 = pinned_tree(box)
-    env = race_env(box, "commit", "checkout@" + os.path.realpath(os.path.join(work, "libs/a")), work)
-    rc, _so, _se, rep, _ = box.run("--apply", "--root", work, "--quiet", path_prefix=box.shim(), env=env)
-    user = read_text(box.p("mark.sha")).strip() if os.path.exists(box.p("mark.sha")) else None
+    env = race_env(
+        box,
+        "commit",
+        "checkout@" + os.path.realpath(os.path.join(work, "libs/a")),
+        work,
+    )
+    rc, _so, _se, rep, _ = box.run(
+        "--apply", "--root", work, "--quiet", path_prefix=box.shim(), env=env
+    )
+    user = (
+        read_text(box.p("mark.sha")).strip()
+        if os.path.exists(box.p("mark.sha"))
+        else None
+    )
     root = rec(rep, ".")
-    ok("wrote_then_other.fired", user is not None and box.git(work, "rev-parse", "HEAD^") == r2)
-    ok("wrote_then_other.reason", "head-changed-during-run" in root.get("reasons", []), root.get("reasons"))
+    ok(
+        "wrote_then_other.fired",
+        user is not None and box.git(work, "rev-parse", "HEAD^") == r2,
+    )
+    ok(
+        "wrote_then_other.reason",
+        "head-changed-during-run" in root.get("reasons", []),
+        root.get("reasons"),
+    )
     ok("wrote_then_other.changed_by_other", root.get("changed_by_other") is True)
-    ok("wrote_then_other.attention", rc == 4 and root.get("result") == "attention", "rc={} {}".format(rc, root.get("result")))
+    ok(
+        "wrote_then_other.attention",
+        rc == 4 and root.get("result") == "attention",
+        "rc={} {}".format(rc, root.get("result")),
+    )
 
 
 def c_staged_gitlink_root_behind(box):
@@ -1130,9 +1804,16 @@ def c_staged_gitlink_root_behind(box):
     box.git(work, "add", "libs/a")
     rc, _so, _se, rep, _ = box.run("--apply", "--root", work, "--quiet")
     root = rec(rep, ".")
-    ok("staged_root.attention_exit_4", rc == 4, "rc={} {}".format(rc, root.get("actions")))
-    ok("staged_root.blocked_before_write", "write-blocked:gitlink-staged-would-change" in root.get("reasons", []),
-       root.get("reasons"))
+    ok(
+        "staged_root.attention_exit_4",
+        rc == 4,
+        "rc={} {}".format(rc, root.get("actions")),
+    )
+    ok(
+        "staged_root.blocked_before_write",
+        "write-blocked:gitlink-staged-would-change" in root.get("reasons", []),
+        root.get("reasons"),
+    )
     ok("staged_root.root_not_moved", box.git(work, "rev-parse", "HEAD") == r1)
     ok("staged_root.stage_kept", u in box.git(work, "ls-files", "-s", "libs/a"))
     # control: the fast-forward does not touch libs/a
@@ -1149,35 +1830,59 @@ def c_staged_gitlink_root_behind(box):
     u2 = box.git(sub2, "rev-parse", "HEAD")
     box.git(work2, "add", "libs/a")
     rc2, _so2, _se2, _rep2, _ = box.run("--apply", "--root", work2, "--quiet")
-    ok("staged_root.control_moved", box.git(work2, "rev-parse", "HEAD") == r22, f"rc={rc2}")
-    ok("staged_root.control_stage_kept", u2 in box.git(work2, "ls-files", "-s", "libs/a"))
+    ok(
+        "staged_root.control_moved",
+        box.git(work2, "rev-parse", "HEAD") == r22,
+        f"rc={rc2}",
+    )
+    ok(
+        "staged_root.control_stage_kept",
+        u2 in box.git(work2, "ls-files", "-s", "libs/a"),
+    )
 
 
 def c_lock_open_error(box):
     """RV5-2. A lock that cannot be OPENED (read-only submodule git dir, no lock file yet; read-only root git dir) is
     not 'another sync run': its own message, FAILED exit 1. Control: writable, the run proceeds."""
     work, _a_seed, _r_seed, _s1, _s2, _r1, _r2 = pinned_tree(box)
-    gd = box.git(os.path.join(work, "libs/a"), "rev-parse", "--path-format=absolute", "--git-common-dir")
+    gd = box.git(
+        os.path.join(work, "libs/a"),
+        "rev-parse",
+        "--path-format=absolute",
+        "--git-common-dir",
+    )
     lock = os.path.join(gd, "helix-sync-upstreams.lock")
     if os.path.exists(lock):
         os.unlink(lock)
     os.chmod(gd, 0o555)
     try:
-        rc, _so, se, _rep, _ = box.run("--check", "--no-fetch", "--root", work, "--quiet")
+        rc, _so, se, _rep, _ = box.run(
+            "--check", "--no-fetch", "--root", work, "--quiet"
+        )
     finally:
         os.chmod(gd, 0o755)
     ok("lock_open.sub_exit_1", rc == 1, f"rc={rc}")
-    ok("lock_open.sub_own_message", "cannot open the run lock" in se and "another sync run" not in se, se[-300:])
+    ok(
+        "lock_open.sub_own_message",
+        "cannot open the run lock" in se and "another sync run" not in se,
+        se[-300:],
+    )
     rlock = os.path.join(work, ".git", "helix-sync-upstreams.lock")
     if os.path.exists(rlock):
         os.unlink(rlock)
     os.chmod(os.path.join(work, ".git"), 0o555)
     try:
-        rc, _so, se, _rep, _ = box.run("--check", "--no-fetch", "--root", work, "--quiet")
+        rc, _so, se, _rep, _ = box.run(
+            "--check", "--no-fetch", "--root", work, "--quiet"
+        )
     finally:
         os.chmod(os.path.join(work, ".git"), 0o755)
     ok("lock_open.root_exit_1", rc == 1, f"rc={rc}")
-    ok("lock_open.root_own_message", "cannot open the run lock" in se and "another sync run" not in se, se[-300:])
+    ok(
+        "lock_open.root_own_message",
+        "cannot open the run lock" in se and "another sync run" not in se,
+        se[-300:],
+    )
     rc, _so, se, _rep, _ = box.run("--check", "--no-fetch", "--root", work, "--quiet")
     ok("lock_open.control_runs", rc not in (1, 7), f"rc={rc}")
 
@@ -1187,6 +1892,7 @@ def c_ctrl_c_at_prompt(box):
     exit 8, nothing moved; it never waits for Enter."""
     import pty
     import select as _select
+
     work, _a_seed, _r_seed, s1, _s2, r1, _r2 = pinned_tree(box)
     argv, o = box.engine_argv("--apply", "--interactive", "--root", work)
     argv += ["--out", o]
@@ -1210,6 +1916,7 @@ def c_ctrl_c_at_prompt(box):
                 if not c:
                     return
                 buf += c
+
     drain(30, b"[y/N]")
     ok("ctrl_c.prompted", b"[y/N]" in buf, buf[-200:])
     os.write(fd, b"\x03")
@@ -1227,8 +1934,11 @@ def c_ctrl_c_at_prompt(box):
         os.waitpid(pid, 0)
     ok("ctrl_c.ends_without_enter", done and dt < 10, f"done={done} {dt:.1f}s")
     ok("ctrl_c.exit_8", code == 8, f"code={code}")
-    ok("ctrl_c.nothing_moved", box.git(work, "rev-parse", "HEAD") == r1 and
-       box.git(os.path.join(work, "libs/a"), "rev-parse", "HEAD") == s1)
+    ok(
+        "ctrl_c.nothing_moved",
+        box.git(work, "rev-parse", "HEAD") == r1
+        and box.git(os.path.join(work, "libs/a"), "rev-parse", "HEAD") == s1,
+    )
 
 
 def c_update_none_not_followed(box):
@@ -1239,33 +1949,57 @@ def c_update_none_not_followed(box):
     rc, _so, _se, rep, _ = box.run("--apply", "--root", work, "--quiet")
     a = rec(rep, "libs/a")
     ok("update_none.root_moved", box.git(work, "rev-parse", "HEAD") == r2, f"rc={rc}")
-    ok("update_none.child_not_followed", box.git(os.path.join(work, "libs/a"), "rev-parse", "HEAD") == s1)
-    ok("update_none.reason", "not-followed:update-none" in a.get("reasons", []), a.get("reasons"))
+    ok(
+        "update_none.child_not_followed",
+        box.git(os.path.join(work, "libs/a"), "rev-parse", "HEAD") == s1,
+    )
+    ok(
+        "update_none.reason",
+        "not-followed:update-none" in a.get("reasons", []),
+        a.get("reasons"),
+    )
     ok("update_none.attention", rc == 4, f"rc={rc}")
     # .gitmodules form (update = none committed upstream; name != path)
     # the upstream itself commits update = rebase in .gitmodules (R3): the root fast-forwards to R3, the child
     # (pinned S2 there) is not checked out by the engine
     work2, _a_seed2, r_seed2, s12, _s22, _r12, _r22 = pinned_tree(Box2(box))
-    box.git(r_seed2, "config", "--file", ".gitmodules", "submodule.libs/a.update", "rebase")
+    box.git(
+        r_seed2, "config", "--file", ".gitmodules", "submodule.libs/a.update", "rebase"
+    )
     box.git(r_seed2, "add", ".gitmodules")
     box.git(r_seed2, "commit", "-q", "-m", "root: R3 update = rebase")
     box.git(r_seed2, "push", "-q", "origin", "HEAD:main")
     r32 = box.git(r_seed2, "rev-parse", "HEAD")
     rc2, _so2, _se2, rep2, _ = box.run("--apply", "--root", work2, "--quiet")
     a2 = rec(rep2, "libs/a")
-    ok("update_none.gitmodules_root_moved", box.git(work2, "rev-parse", "HEAD") == r32, f"rc={rc2}")
-    ok("update_none.gitmodules_rebase_not_followed", box.git(os.path.join(work2, "libs/a"), "rev-parse", "HEAD") == s12,
-       "rc={} {}".format(rc2, a2.get("actions")))
-    ok("update_none.gitmodules_reason", "not-followed:update-rebase" in a2.get("reasons", []), a2.get("reasons"))
+    ok(
+        "update_none.gitmodules_root_moved",
+        box.git(work2, "rev-parse", "HEAD") == r32,
+        f"rc={rc2}",
+    )
+    ok(
+        "update_none.gitmodules_rebase_not_followed",
+        box.git(os.path.join(work2, "libs/a"), "rev-parse", "HEAD") == s12,
+        "rc={} {}".format(rc2, a2.get("actions")),
+    )
+    ok(
+        "update_none.gitmodules_reason",
+        "not-followed:update-rebase" in a2.get("reasons", []),
+        a2.get("reasons"),
+    )
     # control: no update setting, the child follows
     work3, _a_seed3, _r_seed3, _s13, s23, _r13, _r23 = pinned_tree(Box2(box, "3"))
     rc3, _so3, _se3, _rep3, _ = box.run("--apply", "--root", work3, "--quiet")
-    ok("update_none.control_follows", rc3 == 0 and box.git(os.path.join(work3, "libs/a"), "rev-parse", "HEAD") == s23,
-       f"rc={rc3}")
+    ok(
+        "update_none.control_follows",
+        rc3 == 0 and box.git(os.path.join(work3, "libs/a"), "rev-parse", "HEAD") == s23,
+        f"rc={rc3}",
+    )
 
 
 class Box2:
     """A second fixture namespace inside the same sandbox (other remote / clone names)."""
+
     def __init__(self, box, tag="2"):
         self._b, self._t = box, tag
 
@@ -1283,13 +2017,33 @@ def c_interrupted_fetch_labels(box):
     """RV5-6. SIGTERM at the root's fetch (--jobs 1): the remotes whose fetch was refused are 'not-fetched-
     interrupted', never 'unreachable' (no remote was contacted) and never 'no-upstream-main'."""
     work, _a_seed, _r_seed, _s1, _s2, _r1, _r2 = pinned_tree(box)
-    rc, _so, _se, rep, _ = box.run("--check", "--jobs", "1", "--root", work, "--quiet", path_prefix=box.shim(),
-                                 env=race_env(box, "sigterm-parent", "fetch@" + work, work))
+    rc, _so, _se, rep, _ = box.run(
+        "--check",
+        "--jobs",
+        "1",
+        "--root",
+        work,
+        "--quiet",
+        path_prefix=box.shim(),
+        env=race_env(box, "sigterm-parent", "fetch@" + work, work),
+    )
     reasons = [y for x in (rep or {}).get("repos", []) for y in x.get("reasons", [])]
-    fetch = [m.get("fetch") for x in (rep or {}).get("repos", []) for m in x.get("remotes", [])]
+    fetch = [
+        m.get("fetch")
+        for x in (rep or {}).get("repos", [])
+        for m in x.get("remotes", [])
+    ]
     ok("interrupted_labels.exit_8", rc == 8, f"rc={rc}")
-    ok("interrupted_labels.no_unreachable", not [x for x in reasons if x.startswith("unreachable:")], reasons)
-    ok("interrupted_labels.no_no_upstream", not [x for x in reasons if x.startswith("no-upstream-")], reasons)
+    ok(
+        "interrupted_labels.no_unreachable",
+        not [x for x in reasons if x.startswith("unreachable:")],
+        reasons,
+    )
+    ok(
+        "interrupted_labels.no_no_upstream",
+        not [x for x in reasons if x.startswith("no-upstream-")],
+        reasons,
+    )
     ok("interrupted_labels.labelled", "not-fetched-interrupted" in fetch, fetch)
 
 
@@ -1300,19 +2054,40 @@ def c_blind_beats_failed(box):
     r_url, r_seed = box.bare("HelixDevelopment", "solo")
     work = box.clone(r_url, "w")
     box.commit(r_seed, "upstream edits README", fname="README")
-    rc, _so, _se, rep, _ = box.run("--apply", "--root", work, "--quiet", path_prefix=box.shim(),
-                                 env=race_env(box, "touch-file", "merge@" + work, work, SXR_FILE="README",
-                                              SXR_GARBAGE_AFTER="rev-parse"))
+    rc, _so, _se, rep, _ = box.run(
+        "--apply",
+        "--root",
+        work,
+        "--quiet",
+        path_prefix=box.shim(),
+        env=race_env(
+            box,
+            "touch-file",
+            "merge@" + work,
+            work,
+            SXR_FILE="README",
+            SXR_GARBAGE_AFTER="rev-parse",
+        ),
+    )
     root = rec(rep, ".")
     ok("blind_failed.fired", os.path.exists(box.p("mark")))
-    ok("blind_failed.malformed_recorded", "unresolved:rev-parse:malformed-output" in root.get("reasons", []),
-       root.get("reasons"))
-    ok("blind_failed.blind_exit_6", rc == 6 and root.get("result") == "blind", "rc={} {}".format(rc, root.get("result")))
+    ok(
+        "blind_failed.malformed_recorded",
+        "unresolved:rev-parse:malformed-output" in root.get("reasons", []),
+        root.get("reasons"),
+    )
+    ok(
+        "blind_failed.blind_exit_6",
+        rc == 6 and root.get("result") == "blind",
+        "rc={} {}".format(rc, root.get("result")),
+    )
 
 
 # ───────────────────────── review round 7 (RV6-1 .. RV6-3) ─────────────────────────
 DRIVER = os.path.join(HERE, "inproc_driver.py")
-ENGINE_PY = os.path.join(os.path.dirname(os.path.abspath(ENGINE)), "sync_all_upstreams.py")
+ENGINE_PY = os.path.join(
+    os.path.dirname(os.path.abspath(ENGINE)), "sync_all_upstreams.py"
+)
 
 
 def inproc(box, fault, *args):
@@ -1321,7 +2096,9 @@ def inproc(box, fault, *args):
     (rc, stdout, stderr, driver record, report)."""
     argv, o = box.engine_argv(*args)
     argv = [PY, "-I", DRIVER, ENGINE_PY, fault] + argv[2:] + ["--out", o]
-    r = subprocess.run(argv, env=box.env, capture_output=True, text=True, timeout=600, check=False)
+    r = subprocess.run(
+        argv, env=box.env, capture_output=True, text=True, timeout=600, check=False
+    )
     drv = {}
     for line in r.stdout.splitlines():
         if line.startswith("DRIVER "):
@@ -1341,9 +2118,16 @@ def c_refused_write_leaves_no_marker(box):
     never started, so a later run must never attribute the user's own edits to 'an interrupted write'. For the
     'before' faults the marker is not even written. Covers both write call sites of write_git (fast-forward merge
     and the pin checkout)."""
-    cases = [("stop-after-marker", "ff"), ("deadline-after-marker", "ff"), ("stop-before-marker", "ff"),
-             ("deadline-before-marker", "ff"), ("spawn-fails-write", "ff"), ("stop-after-marker", "pin"),
-             ("deadline-after-marker", "pin"), ("spawn-fails-write", "pin")]
+    cases = [
+        ("stop-after-marker", "ff"),
+        ("deadline-after-marker", "ff"),
+        ("stop-before-marker", "ff"),
+        ("deadline-before-marker", "ff"),
+        ("spawn-fails-write", "ff"),
+        ("stop-after-marker", "pin"),
+        ("deadline-after-marker", "pin"),
+        ("spawn-fails-write", "pin"),
+    ]
     for i, (fault, kind) in enumerate(cases):
         tag = f"{kind}.{fault}"
         if kind == "ff":
@@ -1351,40 +2135,83 @@ def c_refused_write_leaves_no_marker(box):
             work = box.clone(r_url, f"rw{i}")
             before = box.git(work, "rev-parse", "HEAD")
             box.commit(r_seed, "upstream moves")
-            rc, _so, se, drv, _rep = inproc(box, fault, "--apply", "--root", work, "--quiet")
+            rc, _so, se, drv, _rep = inproc(
+                box, fault, "--apply", "--root", work, "--quiet"
+            )
             repo_dir = work
             want_op = "fast-forward"
         else:
-            sub_box = Box(f"refused_pin{i}")  # pin_behind_tree uses fixed names: one sandbox per pin case
+            sub_box = Box(
+                f"refused_pin{i}"
+            )  # pin_behind_tree uses fixed names: one sandbox per pin case
             try:
                 work, _s1, _s2, _r1 = pin_behind_tree(sub_box)
                 repo_dir = os.path.join(work, "libs/a")
                 before = sub_box.git(repo_dir, "rev-parse", "HEAD")
-                rc, _so, se, drv, _rep = inproc(sub_box, fault, "--apply", "--advance-pins", "--root", work, "--quiet")
+                rc, _so, se, drv, _rep = inproc(
+                    sub_box,
+                    fault,
+                    "--apply",
+                    "--advance-pins",
+                    "--root",
+                    work,
+                    "--quiet",
+                )
                 want_op = "advance-pin"
-                check_refused(sub_box, tag, fault, repo_dir, work, before, rc, se, drv, want_op, "libs/a")
+                check_refused(
+                    sub_box,
+                    tag,
+                    fault,
+                    repo_dir,
+                    work,
+                    before,
+                    rc,
+                    se,
+                    drv,
+                    want_op,
+                    "libs/a",
+                )
             finally:
                 sub_box.cleanup()
             continue
-        check_refused(box, tag, fault, repo_dir, work, before, rc, se, drv, want_op, ".")
+        check_refused(
+            box, tag, fault, repo_dir, work, before, rc, se, drv, want_op, "."
+        )
 
 
 def check_refused(box, tag, fault, repo_dir, work, before, rc, se, drv, want_op, rel):
     gitdir = box.git(repo_dir, "rev-parse", "--absolute-git-dir")
     ok(f"refused_marker.{tag}.ran", rc is not None, f"rc={rc} stderr={se[-300:]}")
-    ok(f"refused_marker.{tag}.not_moved", box.git(repo_dir, "rev-parse", "HEAD") == before)
-    ok(f"refused_marker.{tag}.no_marker", not os.path.exists(os.path.join(gitdir, MARKER)))
+    ok(
+        f"refused_marker.{tag}.not_moved",
+        box.git(repo_dir, "rev-parse", "HEAD") == before,
+    )
+    ok(
+        f"refused_marker.{tag}.no_marker",
+        not os.path.exists(os.path.join(gitdir, MARKER)),
+    )
     if fault.endswith("before-marker"):
         ok(f"refused_marker.{tag}.marker_never_written", drv.get("markers") == [], drv)
     else:
-        ok(f"refused_marker.{tag}.marker_was_written", drv.get("markers") == [want_op], drv)
-    with open(os.path.join(repo_dir, "README"), "a") as f:  # the user's own work, made after the refused run
+        ok(
+            f"refused_marker.{tag}.marker_was_written",
+            drv.get("markers") == [want_op],
+            drv,
+        )
+    with open(
+        os.path.join(repo_dir, "README"), "a"
+    ) as f:  # the user's own work, made after the refused run
         f.write("user work after the refused run\n")
-    _rc2, _so2, _se2, rep2, _ = box.run("--check", "--no-fetch", "--root", work, "--quiet")
+    _rc2, _so2, _se2, rep2, _ = box.run(
+        "--check", "--no-fetch", "--root", work, "--quiet"
+    )
     reasons = rec(rep2, rel).get("reasons", [])
     ok(f"refused_marker.{tag}.user_edit_is_users", "dirty-tree" in reasons, reasons)
-    ok(f"refused_marker.{tag}.not_blamed_on_engine", not [x for x in reasons if "write-interrupted" in x],
-       reasons)
+    ok(
+        f"refused_marker.{tag}.not_blamed_on_engine",
+        not [x for x in reasons if "write-interrupted" in x],
+        reasons,
+    )
 
 
 def c_refused_stage_pin_leaves_no_marker(box):
@@ -1393,33 +2220,80 @@ def c_refused_stage_pin_leaves_no_marker(box):
     unstaged pin are reported by this run, and a later run does not blame the user's root edit on the engine."""
     work, s1, s2, _r1 = pin_behind_tree(box)
     sub = os.path.join(work, "libs/a")
-    _rc, _so, _se, drv, rep = inproc(box, "hardstop-after-stage-marker", "--apply", "--advance-pins", "--root", work,
-                                  "--quiet")
+    _rc, _so, _se, drv, rep = inproc(
+        box,
+        "hardstop-after-stage-marker",
+        "--apply",
+        "--advance-pins",
+        "--root",
+        work,
+        "--quiet",
+    )
     a = rec(rep, "libs/a")
     pin = [x for x in a.get("actions") or [] if x.get("op") == "advance-pin"]
     ok("refused_stage.markers", drv.get("markers") == ["advance-pin", "stage-pin"], drv)
     ok("refused_stage.child_moved", box.git(sub, "rev-parse", "HEAD") == s2)
-    ok("refused_stage.not_staged", box.git(work, "ls-files", "-s", "libs/a").split()[1] == s1)
-    ok("refused_stage.reported_unresolved", bool(pin) and str(pin[-1].get("why", "")).startswith("unresolved:"), pin)
-    ok("refused_stage.no_parent_marker", not os.path.exists(os.path.join(work, ".git", MARKER)))
-    ok("refused_stage.no_child_marker", not os.path.exists(
-        os.path.join(box.git(sub, "rev-parse", "--absolute-git-dir"), MARKER)))
+    ok(
+        "refused_stage.not_staged",
+        box.git(work, "ls-files", "-s", "libs/a").split()[1] == s1,
+    )
+    ok(
+        "refused_stage.reported_unresolved",
+        bool(pin) and str(pin[-1].get("why", "")).startswith("unresolved:"),
+        pin,
+    )
+    ok(
+        "refused_stage.no_parent_marker",
+        not os.path.exists(os.path.join(work, ".git", MARKER)),
+    )
+    ok(
+        "refused_stage.no_child_marker",
+        not os.path.exists(
+            os.path.join(box.git(sub, "rev-parse", "--absolute-git-dir"), MARKER)
+        ),
+    )
     with open(os.path.join(work, "README"), "a") as f:
         f.write("user work\n")
-    _rc2, _so2, _se2, rep2, _ = box.run("--check", "--no-fetch", "--root", work, "--quiet")
+    _rc2, _so2, _se2, rep2, _ = box.run(
+        "--check", "--no-fetch", "--root", work, "--quiet"
+    )
     reasons = rec(rep2, ".").get("reasons", [])
     ok("refused_stage.user_edit_is_users", "dirty-tree" in reasons, reasons)
-    ok("refused_stage.not_blamed_on_engine", not [x for x in reasons if "write-interrupted" in x], reasons)
+    ok(
+        "refused_stage.not_blamed_on_engine",
+        not [x for x in reasons if "write-interrupted" in x],
+        reasons,
+    )
     # the second signal lands BEFORE the stage-pin marker would be written: the marker is never written at all
     box2 = Box("refused_stage_before")
     try:
         work2, s1b, s2b, _r1b = pin_behind_tree(box2)
-        _rc3, _so3, _se3, drv3, _rep3 = inproc(box2, "hardstop-before-stage-marker", "--apply", "--advance-pins",
-                                           "--root", work2, "--quiet")
-        ok("refused_stage.before.child_moved", box2.git(os.path.join(work2, "libs/a"), "rev-parse", "HEAD") == s2b)
-        ok("refused_stage.before.stage_marker_never_written", drv3.get("markers") == ["advance-pin"], drv3)
-        ok("refused_stage.before.no_parent_marker", not os.path.exists(os.path.join(work2, ".git", MARKER)))
-        ok("refused_stage.before.not_staged", box2.git(work2, "ls-files", "-s", "libs/a").split()[1] == s1b)
+        _rc3, _so3, _se3, drv3, _rep3 = inproc(
+            box2,
+            "hardstop-before-stage-marker",
+            "--apply",
+            "--advance-pins",
+            "--root",
+            work2,
+            "--quiet",
+        )
+        ok(
+            "refused_stage.before.child_moved",
+            box2.git(os.path.join(work2, "libs/a"), "rev-parse", "HEAD") == s2b,
+        )
+        ok(
+            "refused_stage.before.stage_marker_never_written",
+            drv3.get("markers") == ["advance-pin"],
+            drv3,
+        )
+        ok(
+            "refused_stage.before.no_parent_marker",
+            not os.path.exists(os.path.join(work2, ".git", MARKER)),
+        )
+        ok(
+            "refused_stage.before.not_staged",
+            box2.git(work2, "ls-files", "-s", "libs/a").split()[1] == s1b,
+        )
     finally:
         box2.cleanup()
     # review round 13 (mutant S04): since RV12-2 the stop above is refused at the parent's pre-add index read, so
@@ -1428,16 +2302,43 @@ def c_refused_stage_pin_leaves_no_marker(box):
     box3 = Box("refused_stage_after_pre_index")
     try:
         work3, s1c, _s2c, _r1c = pin_behind_tree(box3)
-        _rc4, _so4, _se4, drv4, rep4 = inproc(box3, "hardstop-after-pre-index", "--apply", "--advance-pins",
-                                           "--root", work3, "--quiet")
-        pin3 = [x for x in (rec(rep4, "libs/a") or {}).get("actions") or [] if x.get("op") == "advance-pin"]
-        ok("refused_stage.after_pre_index.fired", drv4.get("fired") == [os.path.realpath(work3)], drv4)
-        ok("refused_stage.after_pre_index.stage_marker_never_written", drv4.get("markers") == ["advance-pin"], drv4)
-        ok("refused_stage.after_pre_index.no_parent_marker", not os.path.exists(os.path.join(work3, ".git", MARKER)))
-        ok("refused_stage.after_pre_index.not_staged",
-           box3.git(work3, "ls-files", "-s", "libs/a").split()[1] == s1c)
-        ok("refused_stage.after_pre_index.reported_unresolved",
-           bool(pin3) and str(pin3[-1].get("why", "")).startswith("unresolved:"), pin3)
+        _rc4, _so4, _se4, drv4, rep4 = inproc(
+            box3,
+            "hardstop-after-pre-index",
+            "--apply",
+            "--advance-pins",
+            "--root",
+            work3,
+            "--quiet",
+        )
+        pin3 = [
+            x
+            for x in (rec(rep4, "libs/a") or {}).get("actions") or []
+            if x.get("op") == "advance-pin"
+        ]
+        ok(
+            "refused_stage.after_pre_index.fired",
+            drv4.get("fired") == [os.path.realpath(work3)],
+            drv4,
+        )
+        ok(
+            "refused_stage.after_pre_index.stage_marker_never_written",
+            drv4.get("markers") == ["advance-pin"],
+            drv4,
+        )
+        ok(
+            "refused_stage.after_pre_index.no_parent_marker",
+            not os.path.exists(os.path.join(work3, ".git", MARKER)),
+        )
+        ok(
+            "refused_stage.after_pre_index.not_staged",
+            box3.git(work3, "ls-files", "-s", "libs/a").split()[1] == s1c,
+        )
+        ok(
+            "refused_stage.after_pre_index.reported_unresolved",
+            bool(pin3) and str(pin3[-1].get("why", "")).startswith("unresolved:"),
+            pin3,
+        )
     finally:
         box3.cleanup()
 
@@ -1451,21 +2352,34 @@ def c_marker_and_lock_on_clean_tree(box):
     work = box.clone(r_url, "ml")
     gd = os.path.join(work, ".git")
     with open(os.path.join(gd, MARKER), "w") as f:
-        json.dump({"op": "fast-forward", "target": "0" * 40, "run_id": "x", "started": "x"}, f)
+        json.dump(
+            {"op": "fast-forward", "target": "0" * 40, "run_id": "x", "started": "x"}, f
+        )
     open(os.path.join(gd, "index.lock"), "w").close()
-    ok("marker_lock.control_tree_clean", box.git(work, "status", "--porcelain=v1", "--untracked-files=normal") == "")
+    ok(
+        "marker_lock.control_tree_clean",
+        box.git(work, "status", "--porcelain=v1", "--untracked-files=normal") == "",
+    )
     rc, _so, _se, rep, _ = box.run("--check", "--no-fetch", "--root", work, "--quiet")
     reasons = rec(rep, ".").get("reasons", [])
     ok("marker_lock.exit_4", rc == 4, f"rc={rc}")
-    ok("marker_lock.attributed", "write-interrupted-earlier:fast-forward" in reasons and
-       "in-progress-since-write-interrupted:index.lock" in reasons, reasons)
+    ok(
+        "marker_lock.attributed",
+        "write-interrupted-earlier:fast-forward" in reasons
+        and "in-progress-since-write-interrupted:index.lock" in reasons,
+        reasons,
+    )
     ok("marker_lock.not_users", "in-progress:index.lock" not in reasons, reasons)
     ok("marker_lock.marker_kept", os.path.exists(os.path.join(gd, MARKER)))
     os.unlink(os.path.join(gd, MARKER))
     rc, _so, _se, rep, _ = box.run("--check", "--no-fetch", "--root", work, "--quiet")
     reasons = rec(rep, ".").get("reasons", [])
-    ok("marker_lock.control_users", "in-progress:index.lock" in reasons and
-       not [x for x in reasons if "write-interrupted" in x], reasons)
+    ok(
+        "marker_lock.control_users",
+        "in-progress:index.lock" in reasons
+        and not [x for x in reasons if "write-interrupted" in x],
+        reasons,
+    )
 
 
 def c_flock_error_not_another_run(box):
@@ -1473,15 +2387,27 @@ def c_flock_error_not_another_run(box):
     'another sync run': FAILED exit 1 with its own message, for the root lock and for a per-repository lock.
     Control: EWOULDBLOCK on the per-repository lock is another run (exit 7)."""
     work, _a_seed, _r_seed, _s1, _s2, _r1, _r2 = pinned_tree(box)
-    for fault, want_rc, want_msg in (("flock-error-root", 1, "cannot take the run lock"),
-                                     ("flock-error-repo", 1, "cannot take the run lock"),
-                                     ("flock-held-repo", 7, "another sync run holds")):
-        rc, so, se, _drv, _rep = inproc(box, fault, "--check", "--no-fetch", "--root", work, "--quiet")
+    for fault, want_rc, want_msg in (
+        ("flock-error-root", 1, "cannot take the run lock"),
+        ("flock-error-repo", 1, "cannot take the run lock"),
+        ("flock-held-repo", 7, "another sync run holds"),
+    ):
+        rc, so, se, _drv, _rep = inproc(
+            box, fault, "--check", "--no-fetch", "--root", work, "--quiet"
+        )
         ok(f"flock_error.{fault}.exit_{want_rc}", rc == want_rc, f"rc={rc} {se[-300:]}")
         ok(f"flock_error.{fault}.message", want_msg in se, se[-300:])
         if want_rc != 7:
-            ok(f"flock_error.{fault}.not_another_run", "another sync run" not in se, se[-300:])
-            ok(f"flock_error.{fault}.result_failed", "RESULT: FAILED exit=1" in so, so[-300:])
+            ok(
+                f"flock_error.{fault}.not_another_run",
+                "another sync run" not in se,
+                se[-300:],
+            )
+            ok(
+                f"flock_error.{fault}.result_failed",
+                "RESULT: FAILED exit=1" in so,
+                so[-300:],
+            )
 
 
 # ───────────────────────── review round 8 (RV7-1 .. RV7-3: the marker state machine) ─────────────────────────
@@ -1492,8 +2418,26 @@ def two_pin_tree(box):
     a_url, a_seed = box.bare("HelixDevelopment", "a")
     b_url, b_seed = box.bare("HelixDevelopment", "b")
     r_url, r_seed = box.bare("HelixDevelopment", "root")
-    box.git(r_seed, "-c", "protocol.file.allow=always", "submodule", "add", "-q", a_url, "libs/a")
-    box.git(r_seed, "-c", "protocol.file.allow=always", "submodule", "add", "-q", b_url, "libs/b")
+    box.git(
+        r_seed,
+        "-c",
+        "protocol.file.allow=always",
+        "submodule",
+        "add",
+        "-q",
+        a_url,
+        "libs/a",
+    )
+    box.git(
+        r_seed,
+        "-c",
+        "protocol.file.allow=always",
+        "submodule",
+        "add",
+        "-q",
+        b_url,
+        "libs/b",
+    )
     box.git(r_seed, "commit", "-q", "-m", "add subs")
     box.git(r_seed, "push", "-q", "origin", "HEAD:main")
     work = box.clone(r_url, "p")
@@ -1508,7 +2452,9 @@ def spawns_ok(name, drv):
     """Every write git the driver saw start held, at that moment, the marker its own write created (never a
     foreign one, never none): the path-wise invariant of round 8."""
     sp = drv.get("spawns") or []
-    bad = [x for x in sp if not (x.get("marker") and x.get("own") and not x.get("planted"))]
+    bad = [
+        x for x in sp if not (x.get("marker") and x.get("own") and not x.get("planted"))
+    ]
     ok(name + ".every_write_held_its_own_marker", not bad, bad or sp)
     return sp
 
@@ -1520,16 +2466,31 @@ def c_sibling_kill(box):
     moved; the killed write's marker is kept unchanged; a later run attributes the root's index.lock to it."""
     work, _a0, b0, a2, _b2 = two_pin_tree(box)
     gd = os.path.join(work, ".git")
-    rc, _so, se, drv, rep = inproc(box, "kill-first-add", "--apply", "--advance-pins", "--root", work, "--quiet")
+    rc, _so, se, drv, rep = inproc(
+        box, "kill-first-add", "--apply", "--advance-pins", "--root", work, "--quiet"
+    )
     sp = spawns_ok("sibling_kill", drv)
     b = rec(rep, "libs/b")
     ok("sibling_kill.exit_1", rc == 1, f"rc={rc} {se[-300:]}")
     ok("sibling_kill.one_add_only", [x["sub"] for x in sp].count("add") == 1, sp)
-    ok("sibling_kill.a_moved", box.git(os.path.join(work, "libs/a"), "rev-parse", "HEAD") == a2)
-    ok("sibling_kill.b_not_moved", box.git(os.path.join(work, "libs/b"), "rev-parse", "HEAD") == b0)
-    ok("sibling_kill.b_blocked_before_move", {"op": "none", "why": "blocked:parent-earlier-write-unresolved:"
-                                              "write-killed", "for": "advance-pin"} in (b.get("actions") or []),
-       b.get("actions"))
+    ok(
+        "sibling_kill.a_moved",
+        box.git(os.path.join(work, "libs/a"), "rev-parse", "HEAD") == a2,
+    )
+    ok(
+        "sibling_kill.b_not_moved",
+        box.git(os.path.join(work, "libs/b"), "rev-parse", "HEAD") == b0,
+    )
+    ok(
+        "sibling_kill.b_blocked_before_move",
+        {
+            "op": "none",
+            "why": "blocked:parent-earlier-write-unresolved:write-killed",
+            "for": "advance-pin",
+        }
+        in (b.get("actions") or []),
+        b.get("actions"),
+    )
     ok("sibling_kill.marker_kept", os.path.exists(os.path.join(gd, MARKER)))
     try:
         with open(os.path.join(gd, MARKER), encoding="utf-8") as f:
@@ -1538,21 +2499,41 @@ def c_sibling_kill(box):
         op = None
     ok("sibling_kill.marker_is_the_killed_writes", op == "stage-pin", op)
     ok("sibling_kill.lock_left", os.path.exists(os.path.join(gd, "index.lock")))
-    _rc2, _so2, _se2, rep2, _ = box.run("--check", "--no-fetch", "--root", work, "--quiet")
+    _rc2, _so2, _se2, rep2, _ = box.run(
+        "--check", "--no-fetch", "--root", work, "--quiet"
+    )
     reasons = rec(rep2, ".").get("reasons", [])
-    ok("sibling_kill.later_run_attributes", "write-interrupted-earlier:stage-pin" in reasons and
-       "in-progress-since-write-interrupted:index.lock" in reasons, reasons)
-    ok("sibling_kill.not_blamed_on_user", "in-progress:index.lock" not in reasons, reasons)
-    box2 = Box("sibling_control")  # control: the same tree, no fault: both pins staged, nothing left
+    ok(
+        "sibling_kill.later_run_attributes",
+        "write-interrupted-earlier:stage-pin" in reasons
+        and "in-progress-since-write-interrupted:index.lock" in reasons,
+        reasons,
+    )
+    ok(
+        "sibling_kill.not_blamed_on_user",
+        "in-progress:index.lock" not in reasons,
+        reasons,
+    )
+    box2 = Box(
+        "sibling_control"
+    )  # control: the same tree, no fault: both pins staged, nothing left
     try:
         w2, _a0c, _b0c, a2c, b2c = two_pin_tree(box2)
-        rc3, _so3, se3, drv3, _rep3 = inproc(box2, "none", "--apply", "--advance-pins", "--root", w2, "--quiet")
+        rc3, _so3, se3, drv3, _rep3 = inproc(
+            box2, "none", "--apply", "--advance-pins", "--root", w2, "--quiet"
+        )
         spawns_ok("sibling_kill.control", drv3)
         ok("sibling_kill.control_exit_0", rc3 == 0, f"rc={rc3} {se3[-300:]}")
-        ok("sibling_kill.control_both_staged", box2.git(w2, "ls-files", "-s", "libs/a").split()[1] == a2c and
-           box2.git(w2, "ls-files", "-s", "libs/b").split()[1] == b2c)
-        ok("sibling_kill.control_nothing_left", not os.path.exists(os.path.join(w2, ".git", MARKER)) and
-           not os.path.exists(os.path.join(w2, ".git", "index.lock")))
+        ok(
+            "sibling_kill.control_both_staged",
+            box2.git(w2, "ls-files", "-s", "libs/a").split()[1] == a2c
+            and box2.git(w2, "ls-files", "-s", "libs/b").split()[1] == b2c,
+        )
+        ok(
+            "sibling_kill.control_nothing_left",
+            not os.path.exists(os.path.join(w2, ".git", MARKER))
+            and not os.path.exists(os.path.join(w2, ".git", "index.lock")),
+        )
     finally:
         box2.cleanup()
 
@@ -1562,15 +2543,32 @@ def c_sibling_wipe(box):
     second sibling starts (fixture: someone cleans up mid-run). Nothing on disk says a write was killed; the run's
     marker state (write-killed) still blocks the second sibling before its child moves."""
     work, _a0, b0, _a2, _b2 = two_pin_tree(box)
-    _rc, _so, _se, drv, rep = inproc(box, "kill-first-add-then-wipe", "--apply", "--advance-pins", "--root", work,
-                                  "--quiet")
+    _rc, _so, _se, drv, rep = inproc(
+        box,
+        "kill-first-add-then-wipe",
+        "--apply",
+        "--advance-pins",
+        "--root",
+        work,
+        "--quiet",
+    )
     sp = spawns_ok("sibling_wipe", drv)
     b = rec(rep, "libs/b")
     ok("sibling_wipe.one_add_only", [x["sub"] for x in sp].count("add") == 1, sp)
-    ok("sibling_wipe.b_not_moved", box.git(os.path.join(work, "libs/b"), "rev-parse", "HEAD") == b0)
-    ok("sibling_wipe.b_blocked_by_state", {"op": "none", "why": "blocked:parent-earlier-write-unresolved:"
-                                           "write-killed", "for": "advance-pin"} in (b.get("actions") or []),
-       b.get("actions"))
+    ok(
+        "sibling_wipe.b_not_moved",
+        box.git(os.path.join(work, "libs/b"), "rev-parse", "HEAD") == b0,
+    )
+    ok(
+        "sibling_wipe.b_blocked_by_state",
+        {
+            "op": "none",
+            "why": "blocked:parent-earlier-write-unresolved:write-killed",
+            "for": "advance-pin",
+        }
+        in (b.get("actions") or []),
+        b.get("actions"),
+    )
 
 
 def c_parent_lock(box):
@@ -1580,31 +2578,66 @@ def c_parent_lock(box):
     work, _s1, _s2, _r1 = pin_behind_tree(box)
     sub = os.path.join(work, "libs/a")
     before = box.git(sub, "rev-parse", "HEAD")
-    rc, _so, se, drv, rep = inproc(box, "lock-pinparent", "--apply", "--advance-pins", "--root", work, "--quiet")
+    rc, _so, se, drv, rep = inproc(
+        box, "lock-pinparent", "--apply", "--advance-pins", "--root", work, "--quiet"
+    )
     sp = drv.get("spawns") or []
     a = rec(rep, "libs/a")
     ok("parent_lock.not_exit_0", rc not in (0, None), f"rc={rc} {se[-200:]}")
     ok("parent_lock.child_not_moved", box.git(sub, "rev-parse", "HEAD") == before)
     ok("parent_lock.no_write_started", not sp, sp)
-    ok("parent_lock.blocked_before_move", {"op": "none", "why": "blocked:parent-in-progress:index.lock",
-                                           "for": "advance-pin"} in (a.get("actions") or []), a.get("actions"))
-    ok("parent_lock.lock_kept", os.path.exists(os.path.join(work, ".git", "index.lock")))
-    b = Box("parent_lock_late")  # the lock appears AFTER step 3a, while the child's checkout runs
+    ok(
+        "parent_lock.blocked_before_move",
+        {
+            "op": "none",
+            "why": "blocked:parent-in-progress:index.lock",
+            "for": "advance-pin",
+        }
+        in (a.get("actions") or []),
+        a.get("actions"),
+    )
+    ok(
+        "parent_lock.lock_kept",
+        os.path.exists(os.path.join(work, ".git", "index.lock")),
+    )
+    b = Box(
+        "parent_lock_late"
+    )  # the lock appears AFTER step 3a, while the child's checkout runs
     try:
         w2, _s1b, _s2b, _r1b = pin_behind_tree(b)
-        rc2, _so2, se2, drv2, rep2 = inproc(b, "lock-parent-at-pin-checkout", "--apply", "--advance-pins", "--root",
-                                           w2, "--quiet")
+        rc2, _so2, se2, drv2, rep2 = inproc(
+            b,
+            "lock-parent-at-pin-checkout",
+            "--apply",
+            "--advance-pins",
+            "--root",
+            w2,
+            "--quiet",
+        )
         sp2 = drv2.get("spawns") or []
         a2 = rec(rep2, "libs/a")
         acts = a2.get("actions") or []
         ok("parent_lock.late.exit_1", rc2 == 1, f"rc={rc2} {se2[-200:]}")
-        ok("parent_lock.late.no_add_started", [x["sub"] for x in sp2] == ["checkout"], sp2)
-        ok("parent_lock.late.stage_blocked_reported", any(x.get("op") == "advance-pin" and
-                                                          x.get("why") == "blocked:in-progress:index.lock"
-                                                          for x in acts), acts)
+        ok(
+            "parent_lock.late.no_add_started",
+            [x["sub"] for x in sp2] == ["checkout"],
+            sp2,
+        )
+        ok(
+            "parent_lock.late.stage_blocked_reported",
+            any(
+                x.get("op") == "advance-pin"
+                and x.get("why") == "blocked:in-progress:index.lock"
+                for x in acts
+            ),
+            acts,
+        )
         ok("parent_lock.late.child_failed", a2.get("failed") is True, a2)
-        ok("parent_lock.late.lock_kept_no_marker", os.path.exists(os.path.join(w2, ".git", "index.lock")) and
-           not os.path.exists(os.path.join(w2, ".git", MARKER)))
+        ok(
+            "parent_lock.late.lock_kept_no_marker",
+            os.path.exists(os.path.join(w2, ".git", "index.lock"))
+            and not os.path.exists(os.path.join(w2, ".git", MARKER)),
+        )
     finally:
         b.cleanup()
 
@@ -1624,8 +2657,18 @@ def site_tree(box, site):
     work, _s1, _s2, _r1 = pin_behind_tree(box)
     sub = os.path.join(work, "libs/a")
     if site == "pin":
-        return work, sub, box.git(sub, "rev-parse", "--absolute-git-dir"), ["--apply", "--advance-pins"]
-    return work, sub, os.path.join(work, ".git"), ["--apply", "--advance-pins"]  # stage, pinparent
+        return (
+            work,
+            sub,
+            box.git(sub, "rev-parse", "--absolute-git-dir"),
+            ["--apply", "--advance-pins"],
+        )
+    return (
+        work,
+        sub,
+        os.path.join(work, ".git"),
+        ["--apply", "--advance-pins"],
+    )  # stage, pinparent
 
 
 def c_marker_preexisting(box):
@@ -1636,7 +2679,11 @@ def c_marker_preexisting(box):
     every case: the foreign marker's bytes are unchanged, no write git starts into that git dir, the write is
     reported (never silent). pinparent: the marker is in the ROOT's git dir before an advance-pin starts: the
     child is not moved at all."""
-    cases = [(k, s_) for k in ("plant", "race", "swap") for s_ in ("ff", "pin", "follow", "stage")]
+    cases = [
+        (k, s_)
+        for k in ("plant", "race", "swap")
+        for s_ in ("ff", "pin", "follow", "stage")
+    ]
     cases.append(("plant", "pinparent"))
     for i, (kind, site) in enumerate(cases):
         tag = f"{kind}-{site}"
@@ -1644,21 +2691,45 @@ def c_marker_preexisting(box):
         try:
             work, repo_dir, gd, args = site_tree(b, site)
             before = b.git(repo_dir, "rev-parse", "HEAD")
-            rc, _so, se, drv, rep = inproc(b, tag, *(args + ["--root", work, "--quiet"]))
+            rc, _so, se, drv, rep = inproc(
+                b, tag, *(args + ["--root", work, "--quiet"])
+            )
             sp = drv.get("spawns") or []
             intact = drv.get("planted_intact") or {}
             ok(f"marker_pre.{tag}.planted", len(intact) == 1, drv)
-            ok(f"marker_pre.{tag}.foreign_marker_intact", bool(intact) and all(intact.values()), intact)
-            into = [x for x in sp if os.path.realpath(x["gitdir"]) == os.path.realpath(gd) and
-                    (x["sub"] == "add") == (site in ("stage", "pinparent"))]
+            ok(
+                f"marker_pre.{tag}.foreign_marker_intact",
+                bool(intact) and all(intact.values()),
+                intact,
+            )
+            into = [
+                x
+                for x in sp
+                if os.path.realpath(x["gitdir"]) == os.path.realpath(gd)
+                and (x["sub"] == "add") == (site in ("stage", "pinparent"))
+            ]
             ok(f"marker_pre.{tag}.no_write_into_that_git_dir", not into, into)
             spawns_ok(f"marker_pre.{tag}", drv)
-            ok(f"marker_pre.{tag}.not_exit_0", rc not in (0, None), f"rc={rc} {se[-200:]}")
+            ok(
+                f"marker_pre.{tag}.not_exit_0",
+                rc not in (0, None),
+                f"rc={rc} {se[-200:]}",
+            )
             if site in ("ff", "pin", "follow", "pinparent"):
-                ok(f"marker_pre.{tag}.not_moved", b.git(repo_dir, "rev-parse", "HEAD") == before)
-            whys = [str(a.get("why")) for x in (rep or {}).get("repos", []) for a in (x.get("actions") or [])]
-            ok(f"marker_pre.{tag}.reported", any("write-marker" in w or "write-marker-not-ours" in w for w in whys),
-               whys)
+                ok(
+                    f"marker_pre.{tag}.not_moved",
+                    b.git(repo_dir, "rev-parse", "HEAD") == before,
+                )
+            whys = [
+                str(a.get("why"))
+                for x in (rep or {}).get("repos", [])
+                for a in (x.get("actions") or [])
+            ]
+            ok(
+                f"marker_pre.{tag}.reported",
+                any("write-marker" in w or "write-marker-not-ours" in w for w in whys),
+                whys,
+            )
         except Exception as e:  # noqa: BLE001 - a fixture that could not be built is a failure, never a pass
             ok(f"marker_pre.{tag}.fixture", False, f"{type(e).__name__}: {e}")
         finally:
@@ -1670,22 +2741,45 @@ def c_stop_pin_marker(box):
     the second half of the write (the stage-pin add) still runs, HOLDING its marker in the root's git dir while it
     runs (spawn audit), the pin is staged, nothing is left afterwards, exit 8."""
     work, _s1, s2, _r1 = pin_behind_tree(box)
-    rc, _so, se, drv, _rep = inproc(box, "stop-at-pin-checkout", "--apply", "--advance-pins", "--root", work, "--quiet")
+    rc, _so, se, drv, _rep = inproc(
+        box,
+        "stop-at-pin-checkout",
+        "--apply",
+        "--advance-pins",
+        "--root",
+        work,
+        "--quiet",
+    )
     sp = spawns_ok("stop_pin", drv)
     ok("stop_pin.exit_8", rc == 8, f"rc={rc} {se[-300:]}")
     ok("stop_pin.add_ran", [x["sub"] for x in sp] == ["checkout", "add"], sp)
     ok("stop_pin.staged_s2", box.git(work, "ls-files", "-s", "libs/a").split()[1] == s2)
-    ok("stop_pin.nothing_left", not os.path.exists(os.path.join(work, ".git", MARKER)) and
-       not os.path.exists(os.path.join(box.git(os.path.join(work, "libs/a"), "rev-parse", "--absolute-git-dir"),
-                                       MARKER)))
+    ok(
+        "stop_pin.nothing_left",
+        not os.path.exists(os.path.join(work, ".git", MARKER))
+        and not os.path.exists(
+            os.path.join(
+                box.git(
+                    os.path.join(work, "libs/a"), "rev-parse", "--absolute-git-dir"
+                ),
+                MARKER,
+            )
+        ),
+    )
 
 
 # ───────────────────────────── review round 9 (RV8-1 .. RV8-4) ─────────────────────────────
 # The lock files git itself creates for each engine write (ground truth, git 2.53, strace + stale-lock matrix:
 # docs/qa/sync_upstreams_2026_11_15_r9/ground_truth/). "common/" = the git common dir; else the write's git dir.
 SITE_LOCKS = {
-    "ff": ["index.lock", "HEAD.lock", "ORIG_HEAD.lock", "AUTO_MERGE.lock", "common/packed-refs.lock",
-           "common/refs/heads/main.lock"],
+    "ff": [
+        "index.lock",
+        "HEAD.lock",
+        "ORIG_HEAD.lock",
+        "AUTO_MERGE.lock",
+        "common/packed-refs.lock",
+        "common/refs/heads/main.lock",
+    ],
     "pin": ["index.lock", "HEAD.lock", "AUTO_MERGE.lock", "common/packed-refs.lock"],
     "follow": ["index.lock", "HEAD.lock", "AUTO_MERGE.lock", "common/packed-refs.lock"],
 }
@@ -1693,8 +2787,10 @@ SITE_LOCKS = {
 
 def lock_path(box, repo_dir, gd, rel):
     if rel.startswith("common/"):
-        common = box.git(repo_dir, "rev-parse", "--path-format=absolute", "--git-common-dir")
-        return os.path.join(common, rel[len("common/"):])
+        common = box.git(
+            repo_dir, "rev-parse", "--path-format=absolute", "--git-common-dir"
+        )
+        return os.path.join(common, rel[len("common/") :])
     return os.path.join(gd, rel)
 
 
@@ -1704,8 +2800,15 @@ def plant_file(path, data=b""):
         f.write(data)
 
 
-EARLIER = json.dumps({"op": "fast-forward", "target": "0" * 40, "run_id": "earlier", "write_id": "earlier:1:1",
-                      "started": "2026-11-15T00:00:00Z"}).encode()
+EARLIER = json.dumps(
+    {
+        "op": "fast-forward",
+        "target": "0" * 40,
+        "run_id": "earlier",
+        "write_id": "earlier:1:1",
+        "started": "2026-11-15T00:00:00Z",
+    }
+).encode()
 
 
 def all_notes(rep):
@@ -1720,8 +2823,12 @@ def c_stale_lock_matrix(box):
     before (git status empty), the lock untouched, the lock named in the reasons; an earlier marker is KEPT (never
     'left-nothing'). Golden-FALSE (section 11.4.201(1)): a lock git does NOT take for this write (another branch's
     ref lock, config.lock) does not block the fast-forward."""
-    cases = [(site, rel, mk) for site in ("ff", "pin", "follow") for rel in SITE_LOCKS[site]
-             for mk in ((False, True) if site == "ff" else (False,))]
+    cases = [
+        (site, rel, mk)
+        for site in ("ff", "pin", "follow")
+        for rel in SITE_LOCKS[site]
+        for mk in ((False, True) if site == "ff" else (False,))
+    ]
     for i, (site, rel, mk) in enumerate(cases):
         tag = "{}.{}{}".format(site, rel.replace("/", "_"), ".marker" if mk else "")
         b = Box(f"lockm_{i}")
@@ -1732,19 +2839,42 @@ def c_stale_lock_matrix(box):
             plant_file(lk)
             if mk:
                 plant_file(os.path.join(gd, MARKER), EARLIER)
-            rc, _so, se, rep, _ = b.run(*(args + ["--root", work, "--quiet"]), timeout=300)
-            ok(f"lock_matrix.{tag}.not_moved", b.git(repo_dir, "rev-parse", "HEAD") == before)
+            rc, _so, se, rep, _ = b.run(
+                *(args + ["--root", work, "--quiet"]), timeout=300
+            )
+            ok(
+                f"lock_matrix.{tag}.not_moved",
+                b.git(repo_dir, "rev-parse", "HEAD") == before,
+            )
             st = b.git(repo_dir, "status", "--porcelain=v1", "--untracked-files=normal")
             ok(f"lock_matrix.{tag}.no_half_write", st == "", repr(st))
-            ok(f"lock_matrix.{tag}.lock_untouched", os.path.isfile(lk) and os.path.getsize(lk) == 0)
+            ok(
+                f"lock_matrix.{tag}.lock_untouched",
+                os.path.isfile(lk) and os.path.getsize(lk) == 0,
+            )
             ok(f"lock_matrix.{tag}.not_exit_0", rc not in (0, None), f"rc={rc}")
             name = rel.removeprefix("common/")
-            reasons = [y for x in (rep or {}).get("repos", []) for y in (x.get("reasons") or [])]
-            ok(f"lock_matrix.{tag}.lock_named", any(name in y for y in reasons), reasons)
+            reasons = [
+                y
+                for x in (rep or {}).get("repos", [])
+                for y in (x.get("reasons") or [])
+            ]
+            ok(
+                f"lock_matrix.{tag}.lock_named",
+                any(name in y for y in reasons),
+                reasons,
+            )
             if mk:
-                ok(f"lock_matrix.{tag}.marker_kept", os.path.isfile(os.path.join(gd, MARKER)))
+                ok(
+                    f"lock_matrix.{tag}.marker_kept",
+                    os.path.isfile(os.path.join(gd, MARKER)),
+                )
                 notes = all_notes(rep)
-                ok(f"lock_matrix.{tag}.never_left_nothing", not [n for n in notes if "left-nothing" in n], notes)
+                ok(
+                    f"lock_matrix.{tag}.never_left_nothing",
+                    not [n for n in notes if "left-nothing" in n],
+                    notes,
+                )
         except Exception as e:  # noqa: BLE001 - a fixture that could not be built is a failure, never a pass
             ok(f"lock_matrix.{tag}.fixture", False, f"{type(e).__name__}: {e}")
         finally:
@@ -1754,13 +2884,26 @@ def c_stale_lock_matrix(box):
         try:
             work, repo_dir, gd, args = site_tree(b, "ff")
             plant_file(lock_path(b, repo_dir, gd, rel))
-            rc, _so, se, rep, _ = b.run(*(args + ["--root", work, "--quiet"]), timeout=300)
+            rc, _so, se, rep, _ = b.run(
+                *(args + ["--root", work, "--quiet"]), timeout=300
+            )
             tag = rel.replace("/", "_")
-            ok(f"lock_matrix.golden_false.{tag}.exit_0", rc == 0, f"rc={rc} {se[-300:]}")
-            ok(f"lock_matrix.golden_false.{tag}.moved",
-               b.git(repo_dir, "rev-parse", "HEAD") == b.git(repo_dir, "rev-parse", "origin/main"))
+            ok(
+                f"lock_matrix.golden_false.{tag}.exit_0",
+                rc == 0,
+                f"rc={rc} {se[-300:]}",
+            )
+            ok(
+                f"lock_matrix.golden_false.{tag}.moved",
+                b.git(repo_dir, "rev-parse", "HEAD")
+                == b.git(repo_dir, "rev-parse", "origin/main"),
+            )
         except Exception as e:  # noqa: BLE001 - a fixture that raises must be a recorded FAIL, never a pass or a crash
-            ok(f"lock_matrix.golden_false.{i}.fixture", False, f"{type(e).__name__}: {e}")
+            ok(
+                f"lock_matrix.golden_false.{i}.fixture",
+                False,
+                f"{type(e).__name__}: {e}",
+            )
         finally:
             b.cleanup()
 
@@ -1771,10 +2914,15 @@ def c_worktree_locks(box):
     packed-refs.lock are in the common dir. A stale lock in EITHER place git takes for the write blocks it before
     git starts (no half-write). Golden-FALSE: the MAIN worktree's own HEAD.lock (<common>/HEAD.lock) is not taken by
     the linked worktree's fast-forward (measured) and does not block it."""
-    for i, (where, name, blocks) in enumerate((("common", "refs/heads/main.lock", True),
-                                               ("common", "packed-refs.lock", True),
-                                               ("wt", "HEAD.lock", True), ("wt", "index.lock", True),
-                                               ("common", "HEAD.lock", False))):
+    for i, (where, name, blocks) in enumerate(
+        (
+            ("common", "refs/heads/main.lock", True),
+            ("common", "packed-refs.lock", True),
+            ("wt", "HEAD.lock", True),
+            ("wt", "index.lock", True),
+            ("common", "HEAD.lock", False),
+        )
+    ):
         tag = "{}_{}".format(where, name.replace("/", "_"))
         b = Box(f"wt_{i}")
         try:
@@ -1786,20 +2934,36 @@ def c_worktree_locks(box):
             b.commit(r_seed, "upstream moves")
             common = os.path.join(main_wt, ".git")
             wgd = b.git(wt, "rev-parse", "--absolute-git-dir")
-            ok(f"worktree.{tag}.fixture_split", os.path.realpath(wgd) != os.path.realpath(common), wgd)
+            ok(
+                f"worktree.{tag}.fixture_split",
+                os.path.realpath(wgd) != os.path.realpath(common),
+                wgd,
+            )
             lk = os.path.join(common if where == "common" else wgd, name)
             before = b.git(wt, "rev-parse", "HEAD")
             plant_file(lk)
-            rc, _so, se, _rep, _ = b.run("--apply", "--root", wt, "--quiet", timeout=300)
+            rc, _so, se, _rep, _ = b.run(
+                "--apply", "--root", wt, "--quiet", timeout=300
+            )
             st = b.git(wt, "status", "--porcelain=v1", "--untracked-files=normal")
             if blocks:
-                ok(f"worktree.{tag}.not_moved", b.git(wt, "rev-parse", "HEAD") == before)
+                ok(
+                    f"worktree.{tag}.not_moved",
+                    b.git(wt, "rev-parse", "HEAD") == before,
+                )
                 ok(f"worktree.{tag}.no_half_write", st == "", repr(st))
                 ok(f"worktree.{tag}.not_exit_0", rc not in (0, None), f"rc={rc}")
             else:
-                ok(f"worktree.{tag}.golden_false_exit_0", rc == 0, f"rc={rc} {se[-300:]}")
-                ok(f"worktree.{tag}.golden_false_moved",
-                   b.git(wt, "rev-parse", "HEAD") == b.git(wt, "rev-parse", "origin/main"))
+                ok(
+                    f"worktree.{tag}.golden_false_exit_0",
+                    rc == 0,
+                    f"rc={rc} {se[-300:]}",
+                )
+                ok(
+                    f"worktree.{tag}.golden_false_moved",
+                    b.git(wt, "rev-parse", "HEAD")
+                    == b.git(wt, "rev-parse", "origin/main"),
+                )
             ok(f"worktree.{tag}.lock_untouched", os.path.isfile(lk))
         except Exception as e:  # noqa: BLE001 - a fixture that raises must be a recorded FAIL, never a pass or a crash
             ok(f"worktree.{tag}.fixture", False, f"{type(e).__name__}: {e}")
@@ -1819,8 +2983,11 @@ def make_kind(path, kind):
         os.symlink(path + ".nowhere", path)
     elif kind == "socket":
         import socket
+
         old = os.getcwd()
-        os.chdir(os.path.dirname(path))  # AF_UNIX paths are limited to ~107 bytes: bind by the relative name
+        os.chdir(
+            os.path.dirname(path)
+        )  # AF_UNIX paths are limited to ~107 bytes: bind by the relative name
         try:
             so_ = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
             so_.bind(os.path.basename(path))
@@ -1831,12 +2998,24 @@ def make_kind(path, kind):
 
 def kind_now(path):
     import stat as st_
+
     try:
         m = os.lstat(path).st_mode
     except OSError:
         return "absent"
-    return ("fifo" if st_.S_ISFIFO(m) else "dir" if st_.S_ISDIR(m) else "symlink" if st_.S_ISLNK(m) else
-            "socket" if st_.S_ISSOCK(m) else "regular" if st_.S_ISREG(m) else "other")
+    return (
+        "fifo"
+        if st_.S_ISFIFO(m)
+        else "dir"
+        if st_.S_ISDIR(m)
+        else "symlink"
+        if st_.S_ISLNK(m)
+        else "socket"
+        if st_.S_ISSOCK(m)
+        else "regular"
+        if st_.S_ISREG(m)
+        else "other"
+    )
 
 
 def c_marker_path_kinds(box):
@@ -1845,8 +3024,13 @@ def c_marker_path_kinds(box):
     IsADirectoryError in --apply), a symbolic link to /dev/zero, a dangling symbolic link, a socket. Every mode
     ends within a bound (60 s), the object is never opened, removed or replaced, nothing moves, the run is ATTENTION
     (exit 4) with the marker path named, and a report is written."""
-    for i, (kind, mode) in enumerate([(k, m) for k in ("fifo", "dir", "symlink", "dangling", "socket")
-                                      for m in ("check", "apply", "dry-run")]):
+    for i, (kind, mode) in enumerate(
+        [
+            (k, m)
+            for k in ("fifo", "dir", "symlink", "dangling", "socket")
+            for m in ("check", "apply", "dry-run")
+        ]
+    ):
         tag = f"{kind}.{mode}"
         b = Box(f"mk_{i}")
         try:
@@ -1855,18 +3039,36 @@ def c_marker_path_kinds(box):
             mp = os.path.join(gd, MARKER)
             make_kind(mp, "dangling" if kind == "dangling" else kind)
             want_kind = "symlink" if kind == "dangling" else kind
-            margs = {"check": ["--check", "--no-fetch"], "apply": ["--apply"], "dry-run": ["--dry-run"]}[mode]
+            margs = {
+                "check": ["--check", "--no-fetch"],
+                "apply": ["--apply"],
+                "dry-run": ["--dry-run"],
+            }[mode]
             try:
-                rc, _so, se, rep, _secs = b.run(*(margs + ["--root", work, "--quiet", "--deadline", "40"]), timeout=60)
+                rc, _so, se, rep, _secs = b.run(
+                    *(margs + ["--root", work, "--quiet", "--deadline", "40"]),
+                    timeout=60,
+                )
                 hung = False
             except subprocess.TimeoutExpired:
                 rc, _so, se, rep, hung = None, "", "", None, True
-            ok(f"marker_kind.{tag}.bounded", not hung, "the run did not end within 60 s")
+            ok(
+                f"marker_kind.{tag}.bounded",
+                not hung,
+                "the run did not end within 60 s",
+            )
             ok(f"marker_kind.{tag}.untouched", kind_now(mp) == want_kind, kind_now(mp))
-            ok(f"marker_kind.{tag}.not_moved", b.git(work, "rev-parse", "HEAD") == before)
+            ok(
+                f"marker_kind.{tag}.not_moved",
+                b.git(work, "rev-parse", "HEAD") == before,
+            )
             ok(f"marker_kind.{tag}.exit_4", rc == 4, f"rc={rc} {se[-300:]}")
             reasons = rec(rep, ".").get("reasons", []) if rep else []
-            ok(f"marker_kind.{tag}.named", any("write-marker" in y for y in reasons), reasons)
+            ok(
+                f"marker_kind.{tag}.named",
+                any("write-marker" in y for y in reasons),
+                reasons,
+            )
         except Exception as e:  # noqa: BLE001 - a fixture that raises must be a recorded FAIL, never a pass or a crash
             ok(f"marker_kind.{tag}.fixture", False, f"{type(e).__name__}: {e}")
         finally:
@@ -1885,15 +3087,24 @@ def c_lock_path_kinds(box):
             lp = os.path.join(gd, "helix-sync-upstreams.lock")
             make_kind(lp, kind)
             try:
-                rc, _so, se, _rep, _secs = b.run("--apply", "--root", work, "--quiet", "--deadline", "40", timeout=60)
+                rc, _so, se, _rep, _secs = b.run(
+                    "--apply", "--root", work, "--quiet", "--deadline", "40", timeout=60
+                )
                 hung = False
             except subprocess.TimeoutExpired:
                 rc, _so, se, hung = None, "", "", True
             ok(f"lock_kind.{kind}.bounded", not hung)
             ok(f"lock_kind.{kind}.exit_1", rc == 1, f"rc={rc} {se[-300:]}")
-            ok(f"lock_kind.{kind}.cannot_open", "cannot open the run lock" in se, se[-300:])
+            ok(
+                f"lock_kind.{kind}.cannot_open",
+                "cannot open the run lock" in se,
+                se[-300:],
+            )
             ok(f"lock_kind.{kind}.untouched", kind_now(lp) == kind, kind_now(lp))
-            ok(f"lock_kind.{kind}.not_moved", b.git(work, "rev-parse", "HEAD") == before)
+            ok(
+                f"lock_kind.{kind}.not_moved",
+                b.git(work, "rev-parse", "HEAD") == before,
+            )
         except Exception as e:  # noqa: BLE001 - a fixture that raises must be a recorded FAIL, never a pass or a crash
             ok(f"lock_kind.{kind}.fixture", False, f"{type(e).__name__}: {e}")
         finally:
@@ -1907,38 +3118,80 @@ def c_half_write(box):
     FAILED, and the NEXT run attributes the leftovers to that write (write-interrupted-earlier, ...-since-write-
     interrupted), never to the user. Golden-FALSE: the same at ORIG_HEAD.lock / index.lock, where git refuses before
     changing anything (measured): the marker is removed and the next run blames nothing on a write."""
-    for i, (rel, site, changes) in enumerate((("HEAD.lock", "ff", True), ("common/refs/heads/main.lock", "ff", True),
-                                              ("HEAD.lock", "pin", True), ("ORIG_HEAD.lock", "ff", False),
-                                              ("index.lock", "ff", False))):
+    for i, (rel, site, changes) in enumerate(
+        (
+            ("HEAD.lock", "ff", True),
+            ("common/refs/heads/main.lock", "ff", True),
+            ("HEAD.lock", "pin", True),
+            ("ORIG_HEAD.lock", "ff", False),
+            ("index.lock", "ff", False),
+        )
+    ):
         tag = "{}.{}".format(site, rel.replace("/", "_"))
         b = Box(f"hw_{i}")
         try:
             work, repo_dir, gd, args = site_tree(b, site)
-            rc, _so, se, _drv, rep = inproc(b, f"lockspawn:{rel}:{site}", *(args + ["--root", work, "--quiet"]))
+            rc, _so, se, _drv, rep = inproc(
+                b, f"lockspawn:{rel}:{site}", *(args + ["--root", work, "--quiet"])
+            )
             st = b.git(repo_dir, "status", "--porcelain=v1", "--untracked-files=normal")
             ok(f"half_write.{tag}.fixture_effect", bool(st) == changes, repr(st))
-            ok(f"half_write.{tag}.not_exit_0", rc not in (0, None), f"rc={rc} {se[-300:]}")
+            ok(
+                f"half_write.{tag}.not_exit_0",
+                rc not in (0, None),
+                f"rc={rc} {se[-300:]}",
+            )
             mp = os.path.join(gd, MARKER)
-            whys = [str(a.get("why")) for x in (rep or {}).get("repos", []) for a in (x.get("actions") or [])]
+            whys = [
+                str(a.get("why"))
+                for x in (rep or {}).get("repos", [])
+                for a in (x.get("actions") or [])
+            ]
             if changes:
                 ok(f"half_write.{tag}.marker_kept", os.path.isfile(mp))
-                ok(f"half_write.{tag}.reported", any("write-left-changes" in w for w in whys), whys)
+                ok(
+                    f"half_write.{tag}.reported",
+                    any("write-left-changes" in w for w in whys),
+                    whys,
+                )
                 # U17: the run is FAILED (exit 1) and the repository's result is "failed", never only attention
-                hit = [x for x in (rep or {}).get("repos", []) if x.get("write_left_changes")]
+                hit = [
+                    x
+                    for x in (rep or {}).get("repos", [])
+                    if x.get("write_left_changes")
+                ]
                 ok(f"half_write.{tag}.exit_failed", rc == 1, f"rc={rc}")
-                ok(f"half_write.{tag}.repo_result_failed", bool(hit) and all(x.get("result") == "failed" for x in hit),
-                   [(x.get("path"), x.get("result")) for x in hit])
+                ok(
+                    f"half_write.{tag}.repo_result_failed",
+                    bool(hit) and all(x.get("result") == "failed" for x in hit),
+                    [(x.get("path"), x.get("result")) for x in hit],
+                )
             else:
-                ok(f"half_write.{tag}.golden_false_marker_removed", not os.path.lexists(mp))
-            _rc2, _so2, _se2, rep2, _ = b.run("--check", "--no-fetch", "--root", work, "--quiet", timeout=300)
-            reasons = [y for x in (rep2 or {}).get("repos", []) for y in (x.get("reasons") or [])]
+                ok(
+                    f"half_write.{tag}.golden_false_marker_removed",
+                    not os.path.lexists(mp),
+                )
+            _rc2, _so2, _se2, rep2, _ = b.run(
+                "--check", "--no-fetch", "--root", work, "--quiet", timeout=300
+            )
+            reasons = [
+                y
+                for x in (rep2 or {}).get("repos", [])
+                for y in (x.get("reasons") or [])
+            ]
             if changes:
-                ok(f"half_write.{tag}.next_run_attributes",
-                   any(y.startswith("write-interrupted-earlier:") for y in reasons) and
-                   any("since-write-interrupted" in y for y in reasons), reasons)
+                ok(
+                    f"half_write.{tag}.next_run_attributes",
+                    any(y.startswith("write-interrupted-earlier:") for y in reasons)
+                    and any("since-write-interrupted" in y for y in reasons),
+                    reasons,
+                )
             else:
-                ok(f"half_write.{tag}.golden_false_nothing_attributed",
-                   not [y for y in reasons if "write-interrupted" in y], reasons)
+                ok(
+                    f"half_write.{tag}.golden_false_nothing_attributed",
+                    not [y for y in reasons if "write-interrupted" in y],
+                    reasons,
+                )
         except Exception as e:  # noqa: BLE001 - a fixture that raises must be a recorded FAIL, never a pass or a crash
             ok(f"half_write.{tag}.fixture", False, f"{type(e).__name__}: {e}")
         finally:
@@ -1954,17 +3207,38 @@ def c_marker_vanish(box):
         try:
             work, repo_dir, gd, args = site_tree(b, site)
             before = b.git(repo_dir, "rev-parse", "HEAD")
-            rc, _so, se, drv, rep = inproc(b, "vanish-" + site, *(args + ["--root", work, "--quiet"]))
+            rc, _so, se, drv, rep = inproc(
+                b, "vanish-" + site, *(args + ["--root", work, "--quiet"])
+            )
             sp = drv.get("spawns") or []
-            into = [x for x in sp if os.path.realpath(x["gitdir"]) == os.path.realpath(gd) and
-                    (x["sub"] == "add") == (site == "stage")]
+            into = [
+                x
+                for x in sp
+                if os.path.realpath(x["gitdir"]) == os.path.realpath(gd)
+                and (x["sub"] == "add") == (site == "stage")
+            ]
             ok(f"vanish.{site}.no_write_without_marker", not into, into)
-            ok(f"vanish.{site}.every_spawn_marked", not [x for x in sp if not x.get("marker")], sp)
+            ok(
+                f"vanish.{site}.every_spawn_marked",
+                not [x for x in sp if not x.get("marker")],
+                sp,
+            )
             ok(f"vanish.{site}.not_exit_0", rc not in (0, None), f"rc={rc} {se[-200:]}")
             if site != "stage":
-                ok(f"vanish.{site}.not_moved", b.git(repo_dir, "rev-parse", "HEAD") == before)
-            whys = [str(a.get("why")) for x in (rep or {}).get("repos", []) for a in (x.get("actions") or [])]
-            ok(f"vanish.{site}.reported", any("write-marker-not-ours" in w for w in whys), whys)
+                ok(
+                    f"vanish.{site}.not_moved",
+                    b.git(repo_dir, "rev-parse", "HEAD") == before,
+                )
+            whys = [
+                str(a.get("why"))
+                for x in (rep or {}).get("repos", [])
+                for a in (x.get("actions") or [])
+            ]
+            ok(
+                f"vanish.{site}.reported",
+                any("write-marker-not-ours" in w for w in whys),
+                whys,
+            )
         except Exception as e:  # noqa: BLE001 - a fixture that raises must be a recorded FAIL, never a pass or a crash
             ok(f"vanish.{site}.fixture", False, f"{type(e).__name__}: {e}")
         finally:
@@ -1976,8 +3250,17 @@ def c_earlier_marker_lock_apply(box):
     CURRENT tree, in --apply (the mode that may clear an earlier marker): the marker is KEPT (the lock is that
     write's leftover), noted 'write-marker-kept', never 'left-nothing'; the lock is attributed to the earlier write.
     Control: the same marker with no lock and nothing else is cleared (it left nothing)."""
-    for i, rel in enumerate(("index.lock", "HEAD.lock", "ORIG_HEAD.lock", "AUTO_MERGE.lock", "packed-refs.lock",
-                             "refs/heads/main.lock", None)):
+    for i, rel in enumerate(
+        (
+            "index.lock",
+            "HEAD.lock",
+            "ORIG_HEAD.lock",
+            "AUTO_MERGE.lock",
+            "packed-refs.lock",
+            "refs/heads/main.lock",
+            None,
+        )
+    ):
         tag = (rel or "control").replace("/", "_")
         b = Box(f"eml_{i}")
         try:
@@ -1987,18 +3270,46 @@ def c_earlier_marker_lock_apply(box):
             plant_file(os.path.join(gd, MARKER), EARLIER)
             if rel:
                 plant_file(os.path.join(gd, rel))
-            _rc, _so, _se, rep, _ = b.run("--apply", "--root", work, "--quiet", timeout=300)
+            _rc, _so, _se, rep, _ = b.run(
+                "--apply", "--root", work, "--quiet", timeout=300
+            )
             notes = all_notes(rep)
             if rel:
-                ok(f"earlier_lock.{tag}.marker_kept", os.path.isfile(os.path.join(gd, MARKER)))
-                ok(f"earlier_lock.{tag}.noted_kept", any(n.startswith("write-marker-kept") for n in notes), notes)
-                ok(f"earlier_lock.{tag}.never_left_nothing", not [n for n in notes if "left-nothing" in n], notes)
+                ok(
+                    f"earlier_lock.{tag}.marker_kept",
+                    os.path.isfile(os.path.join(gd, MARKER)),
+                )
+                ok(
+                    f"earlier_lock.{tag}.noted_kept",
+                    any(n.startswith("write-marker-kept") for n in notes),
+                    notes,
+                )
+                ok(
+                    f"earlier_lock.{tag}.never_left_nothing",
+                    not [n for n in notes if "left-nothing" in n],
+                    notes,
+                )
                 reasons = rec(rep, ".").get("reasons", [])
-                ok(f"earlier_lock.{tag}.attributed", "write-interrupted-earlier:fast-forward" in reasons and
-                   any(y.startswith("in-progress-since-write-interrupted:") and rel in y for y in reasons), reasons)
+                ok(
+                    f"earlier_lock.{tag}.attributed",
+                    "write-interrupted-earlier:fast-forward" in reasons
+                    and any(
+                        y.startswith("in-progress-since-write-interrupted:")
+                        and rel in y
+                        for y in reasons
+                    ),
+                    reasons,
+                )
             else:
-                ok("earlier_lock.control.cleared", not os.path.lexists(os.path.join(gd, MARKER)))
-                ok("earlier_lock.control.noted", any("left-nothing" in n for n in notes), notes)
+                ok(
+                    "earlier_lock.control.cleared",
+                    not os.path.lexists(os.path.join(gd, MARKER)),
+                )
+                ok(
+                    "earlier_lock.control.noted",
+                    any("left-nothing" in n for n in notes),
+                    notes,
+                )
         except Exception as e:  # noqa: BLE001 - a fixture that raises must be a recorded FAIL, never a pass or a crash
             ok(f"earlier_lock.{tag}.fixture", False, f"{type(e).__name__}: {e}")
         finally:
@@ -2016,15 +3327,33 @@ def c_marker_unremovable(box):
         work = b.clone(r_url, "unrm")
         gd = os.path.join(work, ".git")
         plant_file(os.path.join(gd, MARKER), EARLIER)
-        plant_file(os.path.join(gd, "helix-sync-upstreams.lock"))  # the run lock exists: only the clear is refused
+        plant_file(
+            os.path.join(gd, "helix-sync-upstreams.lock")
+        )  # the run lock exists: only the clear is refused
         os.chmod(gd, 0o555)
-        _rc, _so, se, rep, _ = b.run("--apply", "--no-fetch", "--root", work, "--quiet", timeout=300)
+        _rc, _so, se, rep, _ = b.run(
+            "--apply", "--no-fetch", "--root", work, "--quiet", timeout=300
+        )
         notes = all_notes(rep)
-        ok("marker_unremovable.no_internal_error", "internal error" not in se, se[-300:])
+        ok(
+            "marker_unremovable.no_internal_error",
+            "internal error" not in se,
+            se[-300:],
+        )
         ok("marker_unremovable.kept", os.path.isfile(os.path.join(gd, MARKER)))
-        ok("marker_unremovable.noted", any(n.startswith("write-marker-kept:cannot-remove:failed:EACCES")
-                                           for n in notes), notes)
-        ok("marker_unremovable.never_left_nothing", not [n for n in notes if "left-nothing" in n], notes)
+        ok(
+            "marker_unremovable.noted",
+            any(
+                n.startswith("write-marker-kept:cannot-remove:failed:EACCES")
+                for n in notes
+            ),
+            notes,
+        )
+        ok(
+            "marker_unremovable.never_left_nothing",
+            not [n for n in notes if "left-nothing" in n],
+            notes,
+        )
     except Exception as e:  # noqa: BLE001 - a fixture that raises must be a recorded FAIL, never a pass or a crash
         ok("marker_unremovable.fixture", False, f"{type(e).__name__}: {e}")
     finally:
@@ -2039,7 +3368,13 @@ def c_marker_unremovable(box):
 # worktree: <common>/worktrees/<id>, so the worktree id too), the COMMON DIR, and the fixed NAMES joined to each
 # (the git-dir locks, MERGE_HEAD and the other operation names, the write marker, the run lock). Each has a check
 # here that a wrong substitution fails: a lock at the right path blocks, the same name at a wrong path does not.
-BRANCHES = ("main", "dev", "feature/x", "Dev", "Feature/X")  # round 11 (RV10-2 / AA01): mixed case too
+BRANCHES = (
+    "main",
+    "dev",
+    "feature/x",
+    "Dev",
+    "Feature/X",
+)  # round 11 (RV10-2 / AA01): mixed case too
 
 
 def branch_tree(box, layout, br, name="brt"):
@@ -2060,7 +3395,17 @@ def branch_tree(box, layout, br, name="brt"):
         if br == "main":
             box.git(clone, "worktree", "add", "-q", work, "main")
         else:
-            box.git(clone, "worktree", "add", "-q", "--track", "-b", br, work, "origin/" + br)
+            box.git(
+                clone,
+                "worktree",
+                "add",
+                "-q",
+                "--track",
+                "-b",
+                br,
+                work,
+                "origin/" + br,
+            )
     box.commit(r_seed, "upstream moves")
     if br != "main":
         box.git(r_seed, "push", "-q", "origin", "HEAD:refs/heads/" + br)
@@ -2084,7 +3429,9 @@ def assert_blocked(tag, b, work, before, rc, rep, lk=None, want_reason=None):
     ok(tag + ".exit_4", rc == 4, f"rc={rc}")
     if lk:
         ok(tag + ".lock_untouched", os.path.isfile(lk) and os.path.getsize(lk) == 0)
-    reasons = [y for x in (rep or {}).get("repos", []) for y in (x.get("reasons") or [])]
+    reasons = [
+        y for x in (rep or {}).get("repos", []) for y in (x.get("reasons") or [])
+    ]
     if want_reason:
         ok(tag + ".reason", want_reason in reasons, reasons)
     return reasons
@@ -2092,7 +3439,10 @@ def assert_blocked(tag, b, work, before, rc, rep, lk=None, want_reason=None):
 
 def assert_moved(tag, b, work, rc, se, br):
     ok(tag + ".golden_false_exit_0", rc == 0, f"rc={rc} {se[-300:]}")
-    ok(tag + ".golden_false_moved", b.git(work, "rev-parse", "HEAD") == b.git(work, "rev-parse", "origin/" + br))
+    ok(
+        tag + ".golden_false_moved",
+        b.git(work, "rev-parse", "HEAD") == b.git(work, "rev-parse", "origin/" + br),
+    )
 
 
 def c_branch_lock_class(box):
@@ -2113,18 +3463,42 @@ def c_branch_lock_class(box):
                 lk = os.path.join(common, name)
                 plant_file(lk)
                 rc, _so, se, rep, _ = b.run(*args, timeout=300)
-                assert_blocked(tag, b, work, before, rc, rep, lk, "in-progress:" + label_of(layout, name))
+                assert_blocked(
+                    tag,
+                    b,
+                    work,
+                    before,
+                    rc,
+                    rep,
+                    lk,
+                    "in-progress:" + label_of(layout, name),
+                )
             except Exception as e:  # noqa: BLE001 - a fixture that raises must be a recorded FAIL, never a pass or a crash
                 ok(tag + ".fixture", False, f"{type(e).__name__}: {e}")
             finally:
                 b.cleanup()
-            others = {"main": ("refs/heads/dev.lock",), "dev": ("refs/heads/main.lock",),
-                      "feature/x": ("refs/heads/main.lock", "refs/heads/x.lock", "refs/heads/feature.lock",
-                                    "refs/heads/feature_x.lock"),
-                      # round 11 (RV10-2): the same name in another CASE is another branch's lock
-                      "Dev": ("refs/heads/dev.lock", "refs/heads/DEV.lock", "refs/heads/main.lock"),
-                      "Feature/X": ("refs/heads/feature/x.lock", "refs/heads/Feature/x.lock",
-                                    "refs/heads/feature/X.lock", "refs/heads/X.lock")}[br]
+            others = {
+                "main": ("refs/heads/dev.lock",),
+                "dev": ("refs/heads/main.lock",),
+                "feature/x": (
+                    "refs/heads/main.lock",
+                    "refs/heads/x.lock",
+                    "refs/heads/feature.lock",
+                    "refs/heads/feature_x.lock",
+                ),
+                # round 11 (RV10-2): the same name in another CASE is another branch's lock
+                "Dev": (
+                    "refs/heads/dev.lock",
+                    "refs/heads/DEV.lock",
+                    "refs/heads/main.lock",
+                ),
+                "Feature/X": (
+                    "refs/heads/feature/x.lock",
+                    "refs/heads/Feature/x.lock",
+                    "refs/heads/feature/X.lock",
+                    "refs/heads/X.lock",
+                ),
+            }[br]
             for j, other in enumerate(others):
                 tagf = "{}.golden_false.{}".format(tag, other.replace("/", "_"))
                 b = Box(f"blf_{layout}_{i}_{j}")
@@ -2150,7 +3524,11 @@ def c_branch_lock_class(box):
                 assert_blocked(tagm, b, work, before, rc, rep)
                 ok(tagm + ".marker_kept", os.path.isfile(os.path.join(gd, MARKER)))
                 notes = all_notes(rep)
-                ok(tagm + ".never_left_nothing", not [n for n in notes if "left-nothing" in n], notes)
+                ok(
+                    tagm + ".never_left_nothing",
+                    not [n for n in notes if "left-nothing" in n],
+                    notes,
+                )
             except Exception as e:  # noqa: BLE001 - a fixture that raises must be a recorded FAIL, never a pass or a crash
                 ok(tagm + ".fixture", False, f"{type(e).__name__}: {e}")
             finally:
@@ -2165,15 +3543,25 @@ def c_worktree_param_class(box):
     the same names in ANOTHER worktree's git dir (a second linked worktree: a different worktree id) and in the
     main worktree's git dir (== the common dir: its HEAD.lock, MERGE_HEAD, marker) do not block, and the main
     worktree's marker is left untouched."""
-    cases = (("own", "HEAD.lock", "plain", True), ("own", "MERGE_HEAD", "plain", True),
-             ("own", MARKER, "fifo", True), ("own", MARKER + "+index.lock", "earlier", True),
-             ("common", "packed-refs.lock", "plain", True),
-             ("other", "HEAD.lock", "plain", False), ("other", "index.lock", "plain", False),
-             ("other", "MERGE_HEAD", "plain", False), ("other", MARKER, "fifo", False),
-             ("common", "HEAD.lock", "plain", False), ("common", "MERGE_HEAD", "plain", False),
-             ("common", MARKER, "earlier", False), ("common", MARKER, "fifo", False))
+    cases = (
+        ("own", "HEAD.lock", "plain", True),
+        ("own", "MERGE_HEAD", "plain", True),
+        ("own", MARKER, "fifo", True),
+        ("own", MARKER + "+index.lock", "earlier", True),
+        ("common", "packed-refs.lock", "plain", True),
+        ("other", "HEAD.lock", "plain", False),
+        ("other", "index.lock", "plain", False),
+        ("other", "MERGE_HEAD", "plain", False),
+        ("other", MARKER, "fifo", False),
+        ("common", "HEAD.lock", "plain", False),
+        ("common", "MERGE_HEAD", "plain", False),
+        ("common", MARKER, "earlier", False),
+        ("common", MARKER, "fifo", False),
+    )
     for i, (where, name, kind, blocks) in enumerate(cases):
-        tag = "wt_param.{}.{}.{}".format(where, name.replace("/", "_").replace("+", "_"), kind)
+        tag = "wt_param.{}.{}.{}".format(
+            where, name.replace("/", "_").replace("+", "_"), kind
+        )
         b = Box(f"wtp_{i}")
         try:
             work, gd, common, args = branch_tree(b, "wt", "feature/x", "wtp")
@@ -2181,7 +3569,11 @@ def c_worktree_param_class(box):
             other = b.p("work", "lw_other")
             b.git(clone, "worktree", "add", "-q", "-b", "other", other, "side")
             ogd = b.git(other, "rev-parse", "--absolute-git-dir")
-            ok(tag + ".fixture_ids_differ", os.path.realpath(ogd) != os.path.realpath(gd), (ogd, gd))
+            ok(
+                tag + ".fixture_ids_differ",
+                os.path.realpath(ogd) != os.path.realpath(gd),
+                (ogd, gd),
+            )
             base = {"own": gd, "other": ogd, "common": common}[where]
             before = b.git(work, "rev-parse", "HEAD")
             main_name = name.split("+")[0]
@@ -2199,25 +3591,42 @@ def c_worktree_param_class(box):
                 reasons = assert_blocked(tag, b, work, before, rc, rep)
                 if kind == "earlier":
                     ok(tag + ".marker_kept", os.path.isfile(path))
-                    ok(tag + ".attributed", "write-interrupted-earlier:fast-forward" in reasons, reasons)
+                    ok(
+                        tag + ".attributed",
+                        "write-interrupted-earlier:fast-forward" in reasons,
+                        reasons,
+                    )
                 elif kind == "fifo":
-                    ok(tag + ".named", "in-progress:write-marker-path-not-a-file:fifo" in reasons, reasons)
+                    ok(
+                        tag + ".named",
+                        "in-progress:write-marker-path-not-a-file:fifo" in reasons,
+                        reasons,
+                    )
                     ok(tag + ".untouched", kind_now(path) == "fifo", kind_now(path))
                 else:
-                    want = "in-progress:" + ("common:" if where == "common" else "") + main_name
+                    want = (
+                        "in-progress:"
+                        + ("common:" if where == "common" else "")
+                        + main_name
+                    )
                     ok(tag + ".named", want in reasons, reasons)
             else:
                 assert_moved(tag, b, work, rc, se, "feature/x")
-                ok(tag + ".golden_false_untouched", kind_now(path) == ("fifo" if kind == "fifo" else "regular"),
-                   kind_now(path))
+                ok(
+                    tag + ".golden_false_untouched",
+                    kind_now(path) == ("fifo" if kind == "fifo" else "regular"),
+                    kind_now(path),
+                )
         except Exception as e:  # noqa: BLE001 - a fixture that raises must be a recorded FAIL, never a pass or a crash
             ok(tag + ".fixture", False, f"{type(e).__name__}: {e}")
         finally:
             b.cleanup()
 
 
-HOLDER = ("import fcntl, os, sys\nfd = os.open(sys.argv[1], os.O_RDWR | os.O_CREAT, 0o600)\n"
-          "fcntl.flock(fd, fcntl.LOCK_EX)\nsys.stdout.write('held\\n')\nsys.stdout.flush()\nsys.stdin.read()\n")
+HOLDER = (
+    "import fcntl, os, sys\nfd = os.open(sys.argv[1], os.O_RDWR | os.O_CREAT, 0o600)\n"
+    "fcntl.flock(fd, fcntl.LOCK_EX)\nsys.stdout.write('held\\n')\nsys.stdout.flush()\nsys.stdin.read()\n"
+)
 
 
 def c_run_lock_common(box):
@@ -2232,10 +3641,16 @@ def c_run_lock_common(box):
         p = None
         try:
             work, gd, common, args = branch_tree(b, "wt", "dev", "rl")
-            path = os.path.join(common if where == "common" else gd, "helix-sync-upstreams.lock")
+            path = os.path.join(
+                common if where == "common" else gd, "helix-sync-upstreams.lock"
+            )
             before = b.git(work, "rev-parse", "HEAD")
-            p = subprocess.Popen([PY, "-I", "-c", HOLDER, path], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
-                                 text=True)
+            p = subprocess.Popen(
+                [PY, "-I", "-c", HOLDER, path],
+                stdin=subprocess.PIPE,
+                stdout=subprocess.PIPE,
+                text=True,
+            )
             ok(tag + ".holder_ready", p.stdout.readline().strip() == "held")
             rc, _so, se, _rep, _ = b.run(*args, timeout=120)
             if locked:
@@ -2270,9 +3685,13 @@ def c_write_time_lock_race(box):
     action reason is exactly 'blocked:in-progress:<label>'. Plain clone on 'dev' and linked worktree on 'feature/x'
     (the branch ref lock, a common-dir lock and, in the worktree, its own HEAD.lock). Either way: exit 4, nothing
     moved, tree clean. Without the lock (control) the same run fast-forwards."""
-    cases = [("plain", "dev", "common", "refs/heads/dev.lock"), ("wt", "feature/x", "common", "refs/heads/feature/x.lock"),
-             ("wt", "feature/x", "common", "packed-refs.lock"), ("wt", "feature/x", "own", "HEAD.lock"),
-             ("plain", "dev", "own", "index.lock")]
+    cases = [
+        ("plain", "dev", "common", "refs/heads/dev.lock"),
+        ("wt", "feature/x", "common", "refs/heads/feature/x.lock"),
+        ("wt", "feature/x", "common", "packed-refs.lock"),
+        ("wt", "feature/x", "own", "HEAD.lock"),
+        ("plain", "dev", "own", "index.lock"),
+    ]
     for i, (layout, br, where, name) in enumerate(cases):
         # the number of symbolic-ref calls before the write, measured on a control run of the same tree
         b = Box(f"wtr_ctl_{i}")
@@ -2280,9 +3699,16 @@ def c_write_time_lock_race(box):
         try:
             work, gd, common, args = branch_tree(b, layout, br, "wtr")
             log = b.p("calls.log")
-            rc, _so, se, rep, _ = b.run(*args, path_prefix=b.shim(), env={"SXR_GIT": GIT, "SXR_LOG": log}, timeout=300)
+            rc, _so, se, rep, _ = b.run(
+                *args,
+                path_prefix=b.shim(),
+                env={"SXR_GIT": GIT, "SXR_LOG": log},
+                timeout=300,
+            )
             assert_moved(f"write_race.{i}.control", b, work, rc, se, br)
-            nsym = nth_call(log, "symbolic-ref", work) - 1  # the last one is step 6's verify, after the write
+            nsym = (
+                nth_call(log, "symbolic-ref", work) - 1
+            )  # the last one is step 6's verify, after the write
             ok(f"write_race.{i}.control_calls", nsym >= 2, nsym)
         except Exception as e:  # noqa: BLE001 - a fixture that raises must be a recorded FAIL, never a pass or a crash
             ok(f"write_race.{i}.control.fixture", False, f"{type(e).__name__}: {e}")
@@ -2291,20 +3717,34 @@ def c_write_time_lock_race(box):
         if not nsym:
             continue
         for at in ("fetch", "last-read"):
-            tag = "write_race.{}.{}.{}.{}.{}".format(layout, br.replace("/", "_"), where, name.replace("/", "_"), at)
+            tag = "write_race.{}.{}.{}.{}.{}".format(
+                layout, br.replace("/", "_"), where, name.replace("/", "_"), at
+            )
             b = Box(f"wtr_{i}_{at}")
             try:
                 work, gd, common, args = branch_tree(b, layout, br, "wtr")
                 lk = os.path.join(common if where == "common" else gd, name)
                 before = b.git(work, "rev-parse", "HEAD")
                 sub, nth = ("fetch", 1) if at == "fetch" else ("symbolic-ref", nsym)
-                env = race_env(b, "plant", f"{sub}@{work}", work, SXR_PLANT=lk, SXR_NTH=str(nth))
-                rc, _so, se, rep, _ = b.run(*args, path_prefix=b.shim(), env=env, timeout=300)
+                env = race_env(
+                    b, "plant", f"{sub}@{work}", work, SXR_PLANT=lk, SXR_NTH=str(nth)
+                )
+                rc, _so, se, rep, _ = b.run(
+                    *args, path_prefix=b.shim(), env=env, timeout=300
+                )
                 ok(tag + ".fired", os.path.exists(b.p("mark")) and os.path.isfile(lk))
                 assert_blocked(tag, b, work, before, rc, rep, lk)
                 label = label_of(layout, name) if where == "common" else name
-                want = "blocked:tree-changed-before-write" if at == "fetch" else "blocked:in-progress:" + label
-                whys = [str(a.get("why")) for x in (rep or {}).get("repos", []) for a in (x.get("actions") or [])]
+                want = (
+                    "blocked:tree-changed-before-write"
+                    if at == "fetch"
+                    else "blocked:in-progress:" + label
+                )
+                whys = [
+                    str(a.get("why"))
+                    for x in (rep or {}).get("repos", [])
+                    for a in (x.get("actions") or [])
+                ]
                 ok(tag + ".reason", want in whys, whys)
             except Exception as e:  # noqa: BLE001 - a fixture that raises must be a recorded FAIL, never a pass or a crash
                 ok(tag + ".fixture", False, f"{type(e).__name__}: {e}")
@@ -2329,22 +3769,45 @@ def c_marker_read_status_class(box):
                 work = b.clone(r_url, "mr")
                 b.commit(r_seed, "upstream moves")
                 mp = os.path.join(work, ".git", MARKER)
-                plant_file(mp, json.dumps(big).encode() if kind == "too_large" else
-                           b"{not json" if kind == "invalid_json" else EARLIER)
+                plant_file(
+                    mp,
+                    json.dumps(big).encode()
+                    if kind == "too_large"
+                    else b"{not json"
+                    if kind == "invalid_json"
+                    else EARLIER,
+                )
                 if kind == "unreadable":
                     os.chmod(mp, 0)
-                ok(tag + ".fixture_size", kind != "too_large" or os.path.getsize(mp) > 4096)
-                rc, _so, se, rep, _ = b.run(mode, "--root", work, "--quiet", timeout=300)
+                ok(
+                    tag + ".fixture_size",
+                    kind != "too_large" or os.path.getsize(mp) > 4096,
+                )
+                rc, _so, se, rep, _ = b.run(
+                    mode, "--root", work, "--quiet", timeout=300
+                )
                 notes = all_notes(rep)
                 if mode == "--check":
                     ok(tag + ".exit_3", rc == 3, f"rc={rc} {se[-300:]}")
-                    ok(tag + ".noted_unknown", "write-marker-present:unknown-left-nothing" in notes, notes)
+                    ok(
+                        tag + ".noted_unknown",
+                        "write-marker-present:unknown-left-nothing" in notes,
+                        notes,
+                    )
                     ok(tag + ".marker_untouched", os.path.lexists(mp))
                 else:
                     ok(tag + ".exit_0", rc == 0, f"rc={rc} {se[-300:]}")
-                    ok(tag + ".cleared_noted", "write-marker-cleared:unknown-left-nothing" in notes, notes)
+                    ok(
+                        tag + ".cleared_noted",
+                        "write-marker-cleared:unknown-left-nothing" in notes,
+                        notes,
+                    )
                     ok(tag + ".marker_removed", not os.path.lexists(mp))
-                    ok(tag + ".moved", b.git(work, "rev-parse", "HEAD") == b.git(work, "rev-parse", "origin/main"))
+                    ok(
+                        tag + ".moved",
+                        b.git(work, "rev-parse", "HEAD")
+                        == b.git(work, "rev-parse", "origin/main"),
+                    )
             except Exception as e:  # noqa: BLE001 - a fixture that raises must be a recorded FAIL, never a pass or a crash
                 ok(tag + ".fixture", False, f"{type(e).__name__}: {e}")
             finally:
@@ -2360,26 +3823,62 @@ def c_work_tree_only_half_write(box):
     tree dirty. Golden-FALSE: the same refusal with no work-tree change, identical outcome. This row class stays
     settled for an UNTRACKED file (a user may create one too); the class whose content IS the target's is pinned by
     wt_target below (CON-537)."""
-    for i, (rel, wt) in enumerate((("index.lock", True), ("ORIG_HEAD.lock", True), ("index.lock", False))):
-        tag = "wt_only.{}.{}".format(rel.replace(".", "_"), "worktree_changed_known_limit" if wt else "golden_false")
+    for i, (rel, wt) in enumerate(
+        (("index.lock", True), ("ORIG_HEAD.lock", True), ("index.lock", False))
+    ):
+        tag = "wt_only.{}.{}".format(
+            rel.replace(".", "_"),
+            "worktree_changed_known_limit" if wt else "golden_false",
+        )
         b = Box(f"wto_{i}")
         try:
             work, repo_dir, gd, args = site_tree(b, "ff")
-            rc, _so, se, _drv, rep = inproc(b, "lockspawn:{}:ff{}".format(rel, ":wt" if wt else ""),
-                                          *(args + ["--root", work, "--quiet"]))
+            rc, _so, se, _drv, rep = inproc(
+                b,
+                "lockspawn:{}:ff{}".format(rel, ":wt" if wt else ""),
+                *(args + ["--root", work, "--quiet"]),
+            )
             st = b.git(repo_dir, "status", "--porcelain=v1", "--untracked-files=normal")
-            ok(tag + ".fixture_effect", st == ("?? stray_by_write.txt" if wt else ""), repr(st))
-            ok(tag + ".head_not_moved", b.git(repo_dir, "rev-parse", "HEAD") != b.git(repo_dir, "rev-parse",
-                                                                                         "origin/main"))
-            whys = [str(a.get("why")) for x in (rep or {}).get("repos", []) for a in (x.get("actions") or [])]
+            ok(
+                tag + ".fixture_effect",
+                st == ("?? stray_by_write.txt" if wt else ""),
+                repr(st),
+            )
+            ok(
+                tag + ".head_not_moved",
+                b.git(repo_dir, "rev-parse", "HEAD")
+                != b.git(repo_dir, "rev-parse", "origin/main"),
+            )
+            whys = [
+                str(a.get("why"))
+                for x in (rep or {}).get("repos", [])
+                for a in (x.get("actions") or [])
+            ]
             ok(tag + ".marker_removed", not os.path.lexists(os.path.join(gd, MARKER)))
-            ok(tag + ".not_reported_left_changes", not [w for w in whys if "write-left-changes" in w], whys)
+            ok(
+                tag + ".not_reported_left_changes",
+                not [w for w in whys if "write-left-changes" in w],
+                whys,
+            )
             ok(tag + ".exit_failed", rc == 1, f"rc={rc} {se[-300:]}")
             if wt:
-                _rc2, _so2, _se2, rep2, _ = b.run("--check", "--no-fetch", "--root", work, "--quiet", timeout=300)
-                reasons = [y for x in (rep2 or {}).get("repos", []) for y in (x.get("reasons") or [])]
-                ok(tag + ".next_run_sees_dirty", any("dirty" in y for y in reasons), reasons)
-                ok(tag + ".file_kept", os.path.isfile(os.path.join(repo_dir, "stray_by_write.txt")))
+                _rc2, _so2, _se2, rep2, _ = b.run(
+                    "--check", "--no-fetch", "--root", work, "--quiet", timeout=300
+                )
+                reasons = [
+                    y
+                    for x in (rep2 or {}).get("repos", [])
+                    for y in (x.get("reasons") or [])
+                ]
+                ok(
+                    tag + ".next_run_sees_dirty",
+                    any("dirty" in y for y in reasons),
+                    reasons,
+                )
+                ok(
+                    tag + ".file_kept",
+                    os.path.isfile(os.path.join(repo_dir, "stray_by_write.txt")),
+                )
         except Exception as e:  # noqa: BLE001 - a fixture that raises must be a recorded FAIL, never a pass or a crash
             ok(tag + ".fixture", False, f"{type(e).__name__}: {e}")
         finally:
@@ -2387,6 +3886,7 @@ def c_work_tree_only_half_write(box):
 
 
 # ───────────────────────── CON-537: work-tree changes that ARE the target's content ─────────────────────────
+
 
 def c_worktree_target_content_half_write(box):
     """CON-537. write_settled() read a FAILED write as settled whenever HEAD and the index were unchanged, so a
@@ -2405,34 +3905,67 @@ def c_worktree_target_content_half_write(box):
             r_url, r_seed = b.bare("HelixDevelopment", f"wtc{i}")
             work = b.clone(r_url, f"wtc{i}")
             with open(os.path.join(r_seed, "README"), "w", encoding="utf-8") as f_:
-                f_.write("changed by the upstream")  # no trailing newline: git show's text is compared verbatim
+                f_.write(
+                    "changed by the upstream"
+                )  # no trailing newline: git show's text is compared verbatim
             b.git(r_seed, "commit", "-aqm", "upstream changes README")
             b.git(r_seed, "push", "-q", "origin", "main")
             repo_dir, gd, args = work, os.path.join(work, ".git"), ["--apply"]
-            b.git(repo_dir, "fetch", "-q", "origin")  # the target's content is readable from the clone
+            b.git(
+                repo_dir, "fetch", "-q", "origin"
+            )  # the target's content is readable from the clone
             want_target = b.git(repo_dir, "show", "origin/main:README")
-            rc, _so, se, _drv, rep = inproc(b, f"lockspawn:index.lock:ff:{model}",
-                                            *(args + ["--root", work, "--quiet"]))
+            rc, _so, se, _drv, rep = inproc(
+                b,
+                f"lockspawn:index.lock:ff:{model}",
+                *(args + ["--root", work, "--quiet"]),
+            )
             st = b.git(repo_dir, "status", "--porcelain=v1", "--untracked-files=no")
             ok(tag + ".fixture_effect", st.strip() == "M README", repr(st))
             with open(os.path.join(repo_dir, "README"), encoding="utf-8") as f_:
                 got = f_.read()
-            ok(tag + ".fixture_content", (got == want_target) is blame,
-               f"work tree {'holds' if got == want_target else 'does not hold'} the target's content")
-            ok(tag + ".head_not_moved", b.git(repo_dir, "rev-parse", "HEAD") != b.git(repo_dir, "rev-parse",
-                                                                                         "origin/main"))
-            whys = [str(a.get("why")) for x in (rep or {}).get("repos", []) for a in (x.get("actions") or [])]
+            ok(
+                tag + ".fixture_content",
+                (got == want_target) is blame,
+                f"work tree {'holds' if got == want_target else 'does not hold'} the target's content",
+            )
+            ok(
+                tag + ".head_not_moved",
+                b.git(repo_dir, "rev-parse", "HEAD")
+                != b.git(repo_dir, "rev-parse", "origin/main"),
+            )
+            whys = [
+                str(a.get("why"))
+                for x in (rep or {}).get("repos", [])
+                for a in (x.get("actions") or [])
+            ]
             left = [w for w in whys if "write-left-changes" in w]
-            ok(tag + ".reported" if blame else tag + ".not_reported", bool(left) is blame, whys)
-            ok(tag + ".marker_kept" if blame else tag + ".marker_removed",
-               os.path.lexists(os.path.join(gd, MARKER)) is blame)
+            ok(
+                tag + ".reported" if blame else tag + ".not_reported",
+                bool(left) is blame,
+                whys,
+            )
+            ok(
+                tag + ".marker_kept" if blame else tag + ".marker_removed",
+                os.path.lexists(os.path.join(gd, MARKER)) is blame,
+            )
             ok(tag + ".exit_failed", rc == 1, f"rc={rc} {se[-300:]}")
             if blame:  # nothing is lost: the target content stays and the next run sees the tree dirty
                 with open(os.path.join(repo_dir, "README"), encoding="utf-8") as f_:
                     ok(tag + ".content_kept", f_.read() == want_target)
-                _rc2, _so2, _se2, rep2, _ = b.run("--check", "--no-fetch", "--root", work, "--quiet", timeout=300)
-                reasons = [y for x in (rep2 or {}).get("repos", []) for y in (x.get("reasons") or [])]
-                ok(tag + ".next_run_sees_dirty", any("dirty" in y for y in reasons), reasons)
+                _rc2, _so2, _se2, rep2, _ = b.run(
+                    "--check", "--no-fetch", "--root", work, "--quiet", timeout=300
+                )
+                reasons = [
+                    y
+                    for x in (rep2 or {}).get("repos", [])
+                    for y in (x.get("reasons") or [])
+                ]
+                ok(
+                    tag + ".next_run_sees_dirty",
+                    any("dirty" in y for y in reasons),
+                    reasons,
+                )
         except Exception as e:  # noqa: BLE001 - a fixture that raises must be a recorded FAIL, never a pass or a crash
             ok(tag + ".fixture", False, f"{type(e).__name__}: {e}")
         finally:
@@ -2445,6 +3978,7 @@ def c_worktree_target_content_half_write(box):
 # path (refs/heads/heads/dev.lock). The engine now reads the FULL ref and strips refs/heads/. Each fixture below
 # first PROVES its precondition (that --short really answers the disambiguated name), so a check that passes here
 # is a check that ran on the shape that broke round 10, never on an approximation (section 11.4.199).
+
 
 def branch_shape_tree(box, layout, shape, name):
     """A root on branch 'dev' (or the shape's own branch) one commit behind its upstream, plus the shape:
@@ -2469,7 +4003,9 @@ def branch_shape_tree(box, layout, shape, name):
     else:
         box.git(clone, "checkout", "-q", "-b", "side")
         work = box.p("work", "lw_" + name)
-        box.git(clone, "worktree", "add", "-q", "--track", "-b", br, work, "origin/" + br)
+        box.git(
+            clone, "worktree", "add", "-q", "--track", "-b", br, work, "origin/" + br
+        )
     if shape == "case":
         box.git(work, "branch", "-q", "dev", "origin/dev")
     if shape in ("tag", "heads_dev_upstream"):
@@ -2493,9 +4029,15 @@ def branch_shape_tree(box, layout, shape, name):
     if full != "refs/heads/" + br:
         raise RuntimeError(f"fixture not on {br}: {full}")
     # the precondition of round 10's defect, proved on the fixture itself: --short is ambiguous here
-    expect_short = {"tag": "heads/dev", "toplevel_ref": "heads/dev", "heads_dev_upstream": "heads/dev"}.get(shape, br)
+    expect_short = {
+        "tag": "heads/dev",
+        "toplevel_ref": "heads/dev",
+        "heads_dev_upstream": "heads/dev",
+    }.get(shape, br)
     if short != expect_short:
-        raise RuntimeError(f"fixture precondition: --short answered {short!r}, expected {expect_short!r}")
+        raise RuntimeError(
+            f"fixture precondition: --short answered {short!r}, expected {expect_short!r}"
+        )
     lock = f"refs/heads/{br}.lock"
     return work, gd, common, br, want, label_of(layout, lock)
 
@@ -2509,33 +4051,64 @@ def c_branch_name_shapes(box):
     asks for --branch heads/dev while the root is on dev: never that branch, so exit 4 root-not-on-heads/dev, no
     write, with and without the stale refs/heads/dev.lock (round 10 left 'M  f' there)."""
     for layout in ("plain", "wt"):
-        for shape in ("tag", "toplevel_ref", "remote", "heads_dev_upstream", "literal", "case"):
+        for shape in (
+            "tag",
+            "toplevel_ref",
+            "remote",
+            "heads_dev_upstream",
+            "literal",
+            "case",
+        ):
             for variant in ("own_lock", "no_lock", "other_lock"):
                 if variant == "other_lock" and shape not in ("literal", "case"):
                     continue
                 tag = f"branch_shape.{layout}.{shape}.{variant}"
                 b = Box(f"bs_{layout}_{shape}_{variant}")
                 try:
-                    work, _gd, common, br, want, label = branch_shape_tree(b, layout, shape, "bs")
+                    work, _gd, common, br, want, label = branch_shape_tree(
+                        b, layout, shape, "bs"
+                    )
                     before = b.git(work, "rev-parse", "HEAD")
                     lk = None
                     if variant == "own_lock":
-                        lk = os.path.join(common, "refs", "heads", *(br + ".lock").split("/"))
+                        lk = os.path.join(
+                            common, "refs", "heads", *(br + ".lock").split("/")
+                        )
                     elif variant == "other_lock":
                         lk = os.path.join(common, "refs", "heads", "dev.lock")
                     if lk:
                         plant_file(lk)
-                    rc, _so, se, rep, _ = b.run("--apply", "--branch", want, "--root", work, "--quiet", timeout=300)
+                    rc, _so, se, rep, _ = b.run(
+                        "--apply",
+                        "--branch",
+                        want,
+                        "--root",
+                        work,
+                        "--quiet",
+                        timeout=300,
+                    )
                     if shape == "heads_dev_upstream":
-                        assert_blocked(tag, b, work, before, rc, rep, lk, "root-not-on-heads/dev")
+                        assert_blocked(
+                            tag, b, work, before, rc, rep, lk, "root-not-on-heads/dev"
+                        )
                     elif variant == "own_lock":
-                        assert_blocked(tag, b, work, before, rc, rep, lk, "in-progress:" + label)
+                        assert_blocked(
+                            tag, b, work, before, rc, rep, lk, "in-progress:" + label
+                        )
                     else:
                         assert_moved(tag, b, work, rc, se, br)
-                        ok(tag + ".still_on_branch", b.git(work, "symbolic-ref", "-q", "HEAD") == "refs/heads/" + br)
+                        ok(
+                            tag + ".still_on_branch",
+                            b.git(work, "symbolic-ref", "-q", "HEAD")
+                            == "refs/heads/" + br,
+                        )
                         if lk:
                             ok(tag + ".golden_false_lock_untouched", os.path.isfile(lk))
-                    names = [x.get("branch") for x in (rep or {}).get("repos", []) if x.get("kind") == "root"]
+                    names = [
+                        x.get("branch")
+                        for x in (rep or {}).get("repos", [])
+                        if x.get("kind") == "root"
+                    ]
                     ok(tag + ".branch_recorded_exactly", names == [br], names)
                 except Exception as e:  # noqa: BLE001 - a fixture that raises must be a recorded FAIL, never a pass or a crash
                     ok(tag + ".fixture", False, f"{type(e).__name__}: {e}")
@@ -2554,19 +4127,52 @@ def c_branch_param_shapes(box):
         r_url, r_seed = b.bare("HelixDevelopment", "bp")
         work = b.clone(r_url, "bp")
         b.commit(r_seed, "upstream moves")
-        for i, val in enumerate(("dev/", "dev.lock", "dev..x", "dev/.x", "HEAD", "dev//x", "-dev", "dev@{1}",
-                                 "café", "dev\nx")):
+        for i, val in enumerate(
+            (
+                "dev/",
+                "dev.lock",
+                "dev..x",
+                "dev/.x",
+                "HEAD",
+                "dev//x",
+                "-dev",
+                "dev@{1}",
+                "café",
+                "dev\nx",
+            )
+        ):
             tag = f"branch_param.bad_{i}"
             refs0 = b.git(work, "for-each-ref", "--format=%(objectname) %(refname)")
-            rc, _so, se, rep, _ = b.run("--apply", "--branch=" + val, "--root", work, "--quiet", timeout=120)
+            rc, _so, se, rep, _ = b.run(
+                "--apply", "--branch=" + val, "--root", work, "--quiet", timeout=120
+            )
             ok(tag + ".exit_2", rc == 2, f"{val!r} rc={rc} {se[-200:]}")
-            ok(tag + ".nothing_fetched", b.git(work, "for-each-ref", "--format=%(objectname) %(refname)") == refs0, val)
+            ok(
+                tag + ".nothing_fetched",
+                b.git(work, "for-each-ref", "--format=%(objectname) %(refname)")
+                == refs0,
+                val,
+            )
             ok(tag + ".no_report", rep is None, val)
-        rc, _so, se, rep, _ = b.run("--check", "--no-fetch", "--branch", "origin/dev", "--root", work, "--quiet",
-                                   timeout=120)
-        reasons = [y for x in (rep or {}).get("repos", []) for y in (x.get("reasons") or [])]
+        rc, _so, se, rep, _ = b.run(
+            "--check",
+            "--no-fetch",
+            "--branch",
+            "origin/dev",
+            "--root",
+            work,
+            "--quiet",
+            timeout=120,
+        )
+        reasons = [
+            y for x in (rep or {}).get("repos", []) for y in (x.get("reasons") or [])
+        ]
         ok("branch_param.golden_false.exit_4", rc == 4, f"rc={rc}")
-        ok("branch_param.golden_false.reason", "root-not-on-origin/dev" in reasons, reasons)
+        ok(
+            "branch_param.golden_false.reason",
+            "root-not-on-origin/dev" in reasons,
+            reasons,
+        )
     except Exception as e:  # noqa: BLE001 - a fixture that raises must be a recorded FAIL, never a pass or a crash
         ok("branch_param.fixture", False, f"{type(e).__name__}: {e}")
     finally:
@@ -2579,12 +4185,20 @@ def c_branch_param_shapes(box):
         b.commit(r_seed, "upstream moves")
         before = b.git(work, "rev-parse", "HEAD")
         rc, _so, se, rep, _ = b.run("--apply", "--root", work, "--quiet", timeout=300)
-        reasons = [y for x in (rep or {}).get("repos", []) for y in (x.get("reasons") or [])]
+        reasons = [
+            y for x in (rep or {}).get("repos", []) for y in (x.get("reasons") or [])
+        ]
         ok("branch_param.unicode_root.exit_4", rc == 4, f"rc={rc} {se[-200:]}")
         ok("branch_param.unicode_root.reason", "root-not-on-main" in reasons, reasons)
-        ok("branch_param.unicode_root.not_moved", b.git(work, "rev-parse", "HEAD") == before)
-        ok("branch_param.unicode_root.branch_recorded",
-           [x.get("branch") for x in rep["repos"] if x.get("kind") == "root"] == ["café"])
+        ok(
+            "branch_param.unicode_root.not_moved",
+            b.git(work, "rev-parse", "HEAD") == before,
+        )
+        ok(
+            "branch_param.unicode_root.branch_recorded",
+            [x.get("branch") for x in rep["repos"] if x.get("kind") == "root"]
+            == ["café"],
+        )
     except Exception as e:  # noqa: BLE001 - a fixture that raises must be a recorded FAIL, never a pass or a crash
         ok("branch_param.unicode_root.fixture", False, f"{type(e).__name__}: {e}")
     finally:
@@ -2611,11 +4225,23 @@ def c_marker_foreign_op(box):
             notes = all_notes(rep)
             want = "unknown" if kind == "foreign" else "fast-forward"
             ok(tag + ".exit_3", rc == 3, f"rc={rc} {se[-200:]}")
-            ok(tag + ".noted", f"write-marker-present:{want}-left-nothing" in notes, notes)
+            ok(
+                tag + ".noted",
+                f"write-marker-present:{want}-left-nothing" in notes,
+                notes,
+            )
             text = json.dumps(rep) + so + se
-            ok(tag + ".planted_text_absent", "CURRENT\\n[sync" not in text and "[sync-upstreams] . current -" not in so,
-               so[-300:])
-            ok(tag + ".notes_one_line", all("\t" not in n and "\n" not in n for n in notes), notes)
+            ok(
+                tag + ".planted_text_absent",
+                "CURRENT\\n[sync" not in text
+                and "[sync-upstreams] . current -" not in so,
+                so[-300:],
+            )
+            ok(
+                tag + ".notes_one_line",
+                all("\t" not in n and "\n" not in n for n in notes),
+                notes,
+            )
         except Exception as e:  # noqa: BLE001 - a fixture that raises must be a recorded FAIL, never a pass or a crash
             ok(tag + ".fixture", False, f"{type(e).__name__}: {e}")
         finally:
@@ -2664,18 +4290,32 @@ def c_ref_resolution_exact(box):
     exact remote-tracking ref present AND a planted tag of the same name at a local commit, the engine moves to the
     remote's commit, never to the planted one."""
     for shape in ("tag", "branch"):
-        for mode in (["--apply", "--no-fetch"], ["--check", "--no-fetch"], ["--dry-run"]):
+        for mode in (
+            ["--apply", "--no-fetch"],
+            ["--check", "--no-fetch"],
+            ["--dry-run"],
+        ):
             tag = "ref_exact.{}.{}".format(shape, mode[0].lstrip("-"))
             b = Box("rx_{}_{}".format(shape, mode[0].lstrip("-")))
             try:
                 work, before, planted = dwim_tree(b, shape, "rx")
-                rc, _so, se, rep, _ = b.run(*(mode + ["--branch", "dev", "--root", work, "--quiet"]), timeout=300)
+                rc, _so, se, rep, _ = b.run(
+                    *(mode + ["--branch", "dev", "--root", work, "--quiet"]),
+                    timeout=300,
+                )
                 head = b.git(work, "rev-parse", "HEAD")
                 ok(tag + ".not_moved", head == before, f"head {head} planted {planted}")
                 ok(tag + ".never_the_planted_ref", head != planted)
                 ok(tag + ".exit_4", rc == 4, f"rc={rc} {se[-200:]}")
-                ok(tag + ".reason", "no-upstream-dev" in reasons_of(rep), reasons_of(rep))
-                ok(tag + ".still_on_dev", b.git(work, "symbolic-ref", "-q", "HEAD") == "refs/heads/dev")
+                ok(
+                    tag + ".reason",
+                    "no-upstream-dev" in reasons_of(rep),
+                    reasons_of(rep),
+                )
+                ok(
+                    tag + ".still_on_dev",
+                    b.git(work, "symbolic-ref", "-q", "HEAD") == "refs/heads/dev",
+                )
             except Exception as e:  # noqa: BLE001 - a fixture that raises must be a recorded FAIL, never a pass or a crash
                 ok(tag + ".fixture", False, f"{type(e).__name__}: {e}")
             finally:
@@ -2695,7 +4335,16 @@ def c_ref_resolution_exact(box):
         b.git(work, "checkout", "-q", "dev")
         b.git(work, "branch", "-q", "-D", "tmpx")
         b.git(work, "tag", "refs/remotes/origin/dev", planted)
-        rc, _so, se, rep, _ = b.run("--apply", "--no-fetch", "--branch", "dev", "--root", work, "--quiet", timeout=300)
+        rc, _so, se, rep, _ = b.run(
+            "--apply",
+            "--no-fetch",
+            "--branch",
+            "dev",
+            "--root",
+            work,
+            "--quiet",
+            timeout=300,
+        )
         ok(tag + ".exit_0", rc == 0, f"rc={rc} {se[-300:]}")
         ok(tag + ".moved_to_remote", b.git(work, "rev-parse", "HEAD") == want)
     except Exception as e:  # noqa: BLE001 - a fixture that raises must be a recorded FAIL, never a pass or a crash
@@ -2715,8 +4364,12 @@ def c_checkout_target_exact(box):
         work, s1, s2, _r1 = pin_behind_tree(box)
         sub = os.path.realpath(os.path.join(work, "libs/a"))
         box.git(sub, "fetch", "-q", "origin")
-        box.git(sub, "branch", "-q", s2, s1)  # a branch NAMED the target's object id, pointing at the old pin
-        rc, _so, se, _rep, _ = box.run("--apply", "--advance-pins", "--root", work, "--quiet", timeout=300)
+        box.git(
+            sub, "branch", "-q", s2, s1
+        )  # a branch NAMED the target's object id, pointing at the old pin
+        rc, _so, se, _rep, _ = box.run(
+            "--apply", "--advance-pins", "--root", work, "--quiet", timeout=300
+        )
         head = box.git(sub, "rev-parse", "HEAD")
         sym = box.git(sub, "symbolic-ref", "-q", "HEAD", check=False)
         staged = box.git(work, "ls-files", "-s", "libs/a").split()[1]
@@ -2724,13 +4377,18 @@ def c_checkout_target_exact(box):
         ok(tag + ".at_target", head == s2, f"head {head} s1 {s1} s2 {s2}")
         ok(tag + ".detached", sym == "", repr(sym))
         ok(tag + ".staged_target", staged == s2, f"staged {staged}")
-        ok(tag + ".hex_branch_untouched", box.git(sub, "rev-parse", "refs/heads/" + s2) == s1)
+        ok(
+            tag + ".hex_branch_untouched",
+            box.git(sub, "rev-parse", "refs/heads/" + s2) == s1,
+        )
     except Exception as e:  # noqa: BLE001 - a fixture that raises must be a recorded FAIL, never a pass or a crash
         ok(tag + ".fixture", False, f"{type(e).__name__}: {e}")
 
 
 def engine_py():
-    return os.path.join(os.path.dirname(os.path.abspath(ENGINE)), "sync_all_upstreams.py")
+    return os.path.join(
+        os.path.dirname(os.path.abspath(ENGINE)), "sync_all_upstreams.py"
+    )
 
 
 def c_object_visibility(box):
@@ -2744,7 +4402,13 @@ def c_object_visibility(box):
     grafts; r11 also dropped the user's GIT_NO_REPLACE_OBJECTS=1 and fast-forwarded off L in every shape.
     Golden-FALSE: an unrelated replace ref (one blob for another) on an ordinary behind tree does not stop the
     fast-forward."""
-    for shape in ("replace", "replace_env_noreplace", "replace_config_on", "info_grafts", "graft_file_env"):
+    for shape in (
+        "replace",
+        "replace_env_noreplace",
+        "replace_config_on",
+        "info_grafts",
+        "graft_file_env",
+    ):
         tag = "objvis." + shape
         b = Box("ov_" + shape)
         try:
@@ -2777,20 +4441,41 @@ def c_object_visibility(box):
                 argv = [PY, "-I", engine_py()] + argv[2:] + ["--out", o]
                 e = dict(b.env)
                 e.update(env)
-                r = subprocess.run(argv, env=e, capture_output=True, text=True, timeout=300, check=False)
+                r = subprocess.run(
+                    argv,
+                    env=e,
+                    capture_output=True,
+                    text=True,
+                    timeout=300,
+                    check=False,
+                )
                 rc, se = r.returncode, r.stderr
                 try:
-                    with open(os.path.join(o, "sync_report.json"), encoding="utf-8") as f:
+                    with open(
+                        os.path.join(o, "sync_report.json"), encoding="utf-8"
+                    ) as f:
                         rep = json.load(f)
                 except (OSError, ValueError):
                     rep = None
             else:
                 rc, _so, se, rep, _ = b.run(*args, timeout=300)
             head = b.git(work, "rev-parse", "HEAD")
-            real = subprocess.run([GIT, "--no-replace-objects", "-C", work, "merge-base", "--is-ancestor", L, "HEAD"],
-                                  check=False,
-                                  env=dict(b.env, GIT_GRAFT_FILE="/dev/null"), stdout=subprocess.DEVNULL,
-                                  stderr=subprocess.DEVNULL).returncode
+            real = subprocess.run(
+                [
+                    GIT,
+                    "--no-replace-objects",
+                    "-C",
+                    work,
+                    "merge-base",
+                    "--is-ancestor",
+                    L,
+                    "HEAD",
+                ],
+                check=False,
+                env=dict(b.env, GIT_GRAFT_FILE="/dev/null"),
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+            ).returncode
             ok(tag + ".not_moved", head == L, f"head {head} L {L} U {U}")
             ok(tag + ".local_commit_kept", real == 0, f"merge-base rc {real}")
             ok(tag + ".exit_4", rc == 4, f"rc={rc} {se[-300:]}")
@@ -2856,13 +4541,21 @@ def c_symbolic_tracking_ref(box):
     (rc 3). Golden-FALSE (section 11.4.201(1)): every clone carries the symbolic ref refs/remotes/origin/HEAD; an
     ordinary behind tree with it still fast-forwards (exit 0)."""
     for kind in ("branch", "tag", "other"):
-        for mode in (["--apply", "--no-fetch"], ["--check", "--no-fetch"], ["--dry-run"], ["--apply"]):
+        for mode in (
+            ["--apply", "--no-fetch"],
+            ["--check", "--no-fetch"],
+            ["--dry-run"],
+            ["--apply"],
+        ):
             m = "_".join(x.lstrip("-") for x in mode)
             tag = f"symref.{kind}.{m}"
             b = Box(f"sy_{kind}_{m}")
             try:
                 work, before, x = symref_tree(b, kind, "sy")
-                rc, _so, se, rep, _ = b.run(*(mode + ["--branch", "dev", "--root", work, "--quiet"]), timeout=300)
+                rc, _so, se, rep, _ = b.run(
+                    *(mode + ["--branch", "dev", "--root", work, "--quiet"]),
+                    timeout=300,
+                )
                 head = b.git(work, "rev-parse", "HEAD")
                 rs = reasons_of(rep)
                 ok(tag + ".not_moved", head == before, f"head {head} x {x}")
@@ -2873,7 +4566,11 @@ def c_symbolic_tracking_ref(box):
                     ok(tag + ".exit_0_or_4", rc in (0, 4), f"rc={rc} {rs} {se[-200:]}")
                 else:
                     ok(tag + ".exit_4", rc == 4, f"rc={rc} {se[-200:]}")
-                    ok(tag + ".reason_symbolic", "symbolic-tracking-ref:origin" in rs, rs)
+                    ok(
+                        tag + ".reason_symbolic",
+                        "symbolic-tracking-ref:origin" in rs,
+                        rs,
+                    )
                     ok(tag + ".reason_no_upstream", "no-upstream-dev" in rs, rs)
             except Exception as e:  # noqa: BLE001 - a fixture that raises must be a recorded FAIL, never a pass or a crash
                 ok(tag + ".fixture", False, f"{type(e).__name__}: {e}")
@@ -2883,9 +4580,18 @@ def c_symbolic_tracking_ref(box):
     b = Box("sy_gf")
     try:
         work, _gd, _common, args = branch_tree(b, "plain", "dev", name="sygf")
-        b.git(work, "symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/dev", check=False)
-        ok(tag + ".origin_head_is_symbolic",
-           b.git(work, "symbolic-ref", "-q", "refs/remotes/origin/HEAD", check=False) != "")
+        b.git(
+            work,
+            "symbolic-ref",
+            "refs/remotes/origin/HEAD",
+            "refs/remotes/origin/dev",
+            check=False,
+        )
+        ok(
+            tag + ".origin_head_is_symbolic",
+            b.git(work, "symbolic-ref", "-q", "refs/remotes/origin/HEAD", check=False)
+            != "",
+        )
         rc, _so, se, rep, _ = b.run(*args, timeout=300)
         assert_moved(tag, b, work, rc, se, "dev")
     except Exception as e:  # noqa: BLE001 - a fixture that raises must be a recorded FAIL, never a pass or a crash
@@ -2914,13 +4620,19 @@ def pushed_local_pin_tree(b, symref):
     b.git(work, "push", "-q", "origin", "HEAD:main")
     if symref is True:
         b.git(sp, "symbolic-ref", "refs/remotes/origin/main", "refs/heads/local")
-    elif symref == "tag":  # RV13-3 (reviewer mutant RV13A): the symbolic ref points at a local TAG holding L
+    elif (
+        symref == "tag"
+    ):  # RV13-3 (reviewer mutant RV13A): the symbolic ref points at a local TAG holding L
         b.git(sp, "tag", "t_local", L)
         b.git(sp, "symbolic-ref", "refs/remotes/origin/main", "refs/tags/t_local")
-    elif symref == "remote":  # RV13-3 (RV13C): ... at another remote-tracking ref holding L
+    elif (
+        symref == "remote"
+    ):  # RV13-3 (RV13C): ... at another remote-tracking ref holding L
         b.git(sp, "update-ref", "refs/remotes/other/x", L)
         b.git(sp, "symbolic-ref", "refs/remotes/origin/main", "refs/remotes/other/x")
-    elif symref == "ghost":  # RV13-5: no symbolic ref; L only under refs/remotes/ghost/x, remote 'ghost' not configured
+    elif (
+        symref == "ghost"
+    ):  # RV13-5: no symbolic ref; L only under refs/remotes/ghost/x, remote 'ghost' not configured
         b.git(sp, "update-ref", "refs/remotes/ghost/x", L)
     return work, L
 
@@ -2933,15 +4645,27 @@ def c_pin_symbolic_ref(box):
     versions). Round 14: the symbolic ref may point at a local tag or at another remote-tracking ref (RV13-3), and a
     ref under a remote that is not configured ('ghost') is not 'on a remote' (RV13-5): not-on-any-remote each."""
     for symref in (True, "tag", "remote", "ghost", False):
-        tag = "pin_symref.{}".format({True: "symbolic", False: "control"}.get(symref, symref))
+        tag = "pin_symref.{}".format(
+            {True: "symbolic", False: "control"}.get(symref, symref)
+        )
         b = Box(f"ps_{symref}")
         try:
             work, _L = pushed_local_pin_tree(b, symref)
-            rc, _so, se, rep, _ = b.run("--check", "--no-fetch", "--root", work, "--quiet", timeout=300)
+            rc, _so, se, rep, _ = b.run(
+                "--check", "--no-fetch", "--root", work, "--quiet", timeout=300
+            )
             pin = (rec(rep, "sub") or {}).get("pin") or {}
             ok(tag + ".exit_4", rc == 4, f"rc={rc} {se[-200:]}")
-            ok(tag + ".pin_not_on_any_remote", pin.get("state") == "not-on-any-remote", pin)
-            ok(tag + ".reason", "pin-not-on-any-remote" in reasons_of(rep), reasons_of(rep))
+            ok(
+                tag + ".pin_not_on_any_remote",
+                pin.get("state") == "not-on-any-remote",
+                pin,
+            )
+            ok(
+                tag + ".reason",
+                "pin-not-on-any-remote" in reasons_of(rep),
+                reasons_of(rep),
+            )
         except Exception as e:  # noqa: BLE001 - a fixture that raises must be a recorded FAIL, never a pass or a crash
             ok(tag + ".fixture", False, f"{type(e).__name__}: {e}")
         finally:
@@ -2984,10 +4708,13 @@ def c_pathspec_literal(box):
     B's local commit is never staged. r12: B staged in each shape. Shapes: lib[1]/lib1, lib*/libB, lib/LIB with
     GIT_ICASE_PATHSPECS=1 through the wrapper (the wrapper does not drop it) and given to the engine directly.
     Golden-FALSE: liba/libb (no pattern character), the same result as before the change."""
-    for shape, a_path, b_path, env in (("bracket", "lib[1]", "lib1", None), ("star", "lib*", "libB", None),
-                                       ("icase_wrapper", "lib", "LIB", {"GIT_ICASE_PATHSPECS": "1"}),
-                                       ("icase_direct", "lib", "LIB", {"GIT_ICASE_PATHSPECS": "1"}),
-                                       ("golden_false", "liba", "libb", None)):
+    for shape, a_path, b_path, env in (
+        ("bracket", "lib[1]", "lib1", None),
+        ("star", "lib*", "libB", None),
+        ("icase_wrapper", "lib", "LIB", {"GIT_ICASE_PATHSPECS": "1"}),
+        ("icase_direct", "lib", "LIB", {"GIT_ICASE_PATHSPECS": "1"}),
+        ("golden_false", "liba", "libb", None),
+    ):
         tag = "pathspec." + shape
         b = Box("pl_" + shape)
         try:
@@ -2996,14 +4723,30 @@ def c_pathspec_literal(box):
             if shape == "icase_direct":
                 argv, o = b.engine_argv(*args)
                 argv = [PY, "-I", engine_py()] + argv[2:] + ["--out", o]
-                r = subprocess.run(argv, env=dict(b.env, **env), capture_output=True, text=True, timeout=300, check=False)
+                r = subprocess.run(
+                    argv,
+                    env=dict(b.env, **env),
+                    capture_output=True,
+                    text=True,
+                    timeout=300,
+                    check=False,
+                )
                 rc, se = r.returncode, r.stderr
             else:
                 rc, _so, se, _rep, _ = b.run(*args, env=env, timeout=300)
-            ok(tag + ".a_staged_new", staged(b, work, a_path) == a_new, f"a {staged(b, work, a_path)} want {a_new}")
-            ok(tag + ".b_not_staged", staged(b, work, b_path) == b_pin,
-               f"b {staged(b, work, b_path)} pin {b_pin} local {b_local}")
-            ok(tag + ".exit_4", rc == 4, f"rc={rc} {se[-200:]}")  # B's local-ahead is ATTENTION
+            ok(
+                tag + ".a_staged_new",
+                staged(b, work, a_path) == a_new,
+                f"a {staged(b, work, a_path)} want {a_new}",
+            )
+            ok(
+                tag + ".b_not_staged",
+                staged(b, work, b_path) == b_pin,
+                f"b {staged(b, work, b_path)} pin {b_pin} local {b_local}",
+            )
+            ok(
+                tag + ".exit_4", rc == 4, f"rc={rc} {se[-200:]}"
+            )  # B's local-ahead is ATTENTION
         except Exception as e:  # noqa: BLE001 - a fixture that raises must be a recorded FAIL, never a pass or a crash
             ok(tag + ".fixture", False, f"{type(e).__name__}: {e}")
         finally:
@@ -3024,11 +4767,20 @@ def c_head_file(box):
         box.git(r_seed, "push", "-q", "origin", "HEAD:main")
         work = box.clone(r_url, "c_hf")
         for mode in (["--check", "--no-fetch"], ["--check"], ["--apply"]):
-            rc, _so, se, rep, _ = box.run(*(mode + ["--root", work, "--quiet"]), timeout=300)
+            rc, _so, se, rep, _ = box.run(
+                *(mode + ["--root", work, "--quiet"]), timeout=300
+            )
             m = "_".join(x.lstrip("-") for x in mode)
-            ok(tag + "." + m + ".exit_0", rc == 0, f"rc={rc} {reasons_of(rep)} {se[-200:]}")
-            ok(tag + "." + m + ".no_unresolved", not [x for x in reasons_of(rep) if x.startswith("unresolved")],
-               reasons_of(rep))
+            ok(
+                tag + "." + m + ".exit_0",
+                rc == 0,
+                f"rc={rc} {reasons_of(rep)} {se[-200:]}",
+            )
+            ok(
+                tag + "." + m + ".no_unresolved",
+                not [x for x in reasons_of(rep) if x.startswith("unresolved")],
+                reasons_of(rep),
+            )
     except Exception as e:  # noqa: BLE001 - a fixture that raises must be a recorded FAIL, never a pass or a crash
         ok(tag + ".fixture", False, f"{type(e).__name__}: {e}")
 
@@ -3046,27 +4798,73 @@ def c_stage_pin_verified(box):
             work, _s1, s2, _r1 = pin_behind_tree(b)
             env, pre = None, None
             if racing:
-                env = race_env(b, "stage-path", "add@" + os.path.realpath(work), work, SXR_FILE="user_staged.txt")
+                env = race_env(
+                    b,
+                    "stage-path",
+                    "add@" + os.path.realpath(work),
+                    work,
+                    SXR_FILE="user_staged.txt",
+                )
                 pre = b.shim()
-            rc, _so, se, rep, _ = b.run("--apply", "--advance-pins", "--root", work, "--quiet", env=env,
-                                       path_prefix=pre, timeout=300)
+            rc, _so, se, rep, _ = b.run(
+                "--apply",
+                "--advance-pins",
+                "--root",
+                work,
+                "--quiet",
+                env=env,
+                path_prefix=pre,
+                timeout=300,
+            )
             rs = reasons_of(rep)
-            acts = [a for a in (rec(rep, "libs/a") or {}).get("actions") or [] if a.get("op") == "advance-pin"]
+            acts = [
+                a
+                for a in (rec(rep, "libs/a") or {}).get("actions") or []
+                if a.get("op") == "advance-pin"
+            ]
             if racing:
                 ok(tag + ".fired", os.path.exists(b.p("mark")))
                 ok(tag + ".reason", "stage-pin-not-exact:other-entries" in rs, rs)
-                ok(tag + ".why", bool(acts) and acts[-1].get("why") == "stage-pin-not-exact:other-entries", acts)
-                ok(tag + ".names_other", bool(acts) and "user_staged.txt" in (acts[-1].get("staged_other") or []),
-                   acts)
+                ok(
+                    tag + ".why",
+                    bool(acts)
+                    and acts[-1].get("why") == "stage-pin-not-exact:other-entries",
+                    acts,
+                )
+                ok(
+                    tag + ".names_other",
+                    bool(acts)
+                    and "user_staged.txt" in (acts[-1].get("staged_other") or []),
+                    acts,
+                )
                 # RV13-2: FAILED, exit 1, the action and both records marked failed (never ATTENTION / rc 4)
                 ok(tag + ".exit_1", rc == 1, f"rc={rc}")
-                ok(tag + ".verdict_failed", (rep or {}).get("verdict") == "FAILED", (rep or {}).get("verdict"))
-                ok(tag + ".action_failed", bool(acts) and acts[-1].get("failed") is True, acts)
-                ok(tag + ".child_failed", (rec(rep, "libs/a") or {}).get("failed") is True, rec(rep, "libs/a"))
-                ok(tag + ".user_file_still_staged", staged(b, work, "user_staged.txt") is not None)
+                ok(
+                    tag + ".verdict_failed",
+                    (rep or {}).get("verdict") == "FAILED",
+                    (rep or {}).get("verdict"),
+                )
+                ok(
+                    tag + ".action_failed",
+                    bool(acts) and acts[-1].get("failed") is True,
+                    acts,
+                )
+                ok(
+                    tag + ".child_failed",
+                    (rec(rep, "libs/a") or {}).get("failed") is True,
+                    rec(rep, "libs/a"),
+                )
+                ok(
+                    tag + ".user_file_still_staged",
+                    staged(b, work, "user_staged.txt") is not None,
+                )
             else:
                 ok(tag + ".exit_0", rc == 0, f"rc={rc} {rs} {se[-200:]}")
-                ok(tag + ".no_reason", not [x for x in rs if x.startswith("stage-pin-not-exact")], rs)
+                ok(
+                    tag + ".no_reason",
+                    not [x for x in rs if x.startswith("stage-pin-not-exact")],
+                    rs,
+                )
                 ok(tag + ".staged_target", staged(b, work, "libs/a") == s2)
         except Exception as e:  # noqa: BLE001 - a fixture that raises must be a recorded FAIL, never a pass or a crash
             ok(tag + ".fixture", False, f"{type(e).__name__}: {e}")
@@ -3090,31 +4888,70 @@ def c_stage_pin_icase(box):
             if icase:
                 b.git(work, "config", "core.ignoreCase", "true")
             before = b.git(work, "ls-files", "-s", "-z")
-            rc, _so, _se, rep, _ = b.run("--apply", "--advance-pins", "--root", work, "--quiet", timeout=300)
+            rc, _so, _se, rep, _ = b.run(
+                "--apply", "--advance-pins", "--root", work, "--quiet", timeout=300
+            )
             rs = reasons_of(rep)
-            acts = [a for a in (rec(rep, "LIB") or {}).get("actions") or [] if a.get("op") == "advance-pin"]
+            acts = [
+                a
+                for a in (rec(rep, "LIB") or {}).get("actions") or []
+                if a.get("op") == "advance-pin"
+            ]
             if icase:
                 ok(tag + ".exit_1", rc == 1, f"rc={rc}")
-                ok(tag + ".verdict_failed", (rep or {}).get("verdict") == "FAILED", (rep or {}).get("verdict"))
+                ok(
+                    tag + ".verdict_failed",
+                    (rep or {}).get("verdict") == "FAILED",
+                    (rep or {}).get("verdict"),
+                )
                 ok(tag + ".reason", "stage-pin-not-exact:other-entries" in rs, rs)
                 det = (acts[-1].get("staged_other_detail") if acts else None) or []
-                ok(tag + ".one_detail", len(det) == 1 and det[0].get("path") == "lib", det)
+                ok(
+                    tag + ".one_detail",
+                    len(det) == 1 and det[0].get("path") == "lib",
+                    det,
+                )
                 d = det[0] if det else {}
                 ok(tag + ".before_recorded", d.get("before") == f"160000 {b_pin} 0", d)
-                ok(tag + ".after_is_foreign", d.get("after") not in (None, d.get("before")), d)
+                ok(
+                    tag + ".after_is_foreign",
+                    d.get("after") not in (None, d.get("before")),
+                    d,
+                )
                 cmd = d.get("restore") or ""
-                ok(tag + ".restore_command", f"update-index --cacheinfo 160000,{b_pin},lib" in cmd
-                   and "core.ignoreCase=false" in cmd, cmd)
-                ok(tag + ".index_changed", b.git(work, "ls-files", "-s", "-z") != before)
+                ok(
+                    tag + ".restore_command",
+                    f"update-index --cacheinfo 160000,{b_pin},lib" in cmd
+                    and "core.ignoreCase=false" in cmd,
+                    cmd,
+                )
+                ok(
+                    tag + ".index_changed",
+                    b.git(work, "ls-files", "-s", "-z") != before,
+                )
                 if cmd:
-                    p = subprocess.run(shlex.split(cmd), env=b.env, capture_output=True, text=True, timeout=60,
-                                       check=False)
+                    p = subprocess.run(
+                        shlex.split(cmd),
+                        env=b.env,
+                        capture_output=True,
+                        text=True,
+                        timeout=60,
+                        check=False,
+                    )
                     after = b.git(work, "ls-files", "-s", "-z")
-                    ok(tag + ".restore_exact", p.returncode == 0 and entry_of(after, "lib") == entry_of(before, "lib"),
-                       f"rc={p.returncode} {p.stderr[-200:]}")
+                    ok(
+                        tag + ".restore_exact",
+                        p.returncode == 0
+                        and entry_of(after, "lib") == entry_of(before, "lib"),
+                        f"rc={p.returncode} {p.stderr[-200:]}",
+                    )
             else:
                 ok(tag + ".exit_4", rc == 4, f"rc={rc} {rs}")
-                ok(tag + ".no_reason", not [x for x in rs if x.startswith("stage-pin-not-exact")], rs)
+                ok(
+                    tag + ".no_reason",
+                    not [x for x in rs if x.startswith("stage-pin-not-exact")],
+                    rs,
+                )
                 ok(tag + ".staged_target", staged(b, work, "LIB") == a_new)
                 ok(tag + ".other_untouched", staged(b, work, "lib") == b_pin)
         except Exception as e:  # noqa: BLE001 - a fixture that raises must be a recorded FAIL, never a pass or a crash
@@ -3145,20 +4982,56 @@ def c_stage_pin_pre_index_unread(box):
             sub = os.path.realpath(os.path.join(work, "libs/a"))
             env, pre = None, None
             if hang:
-                env = race_env(b, "plant", "checkout@" + sub, work, SXR_PLANT=b.p("planted_nothing"),
-                               SXR_HANG_AFTER="ls-files:75")
+                env = race_env(
+                    b,
+                    "plant",
+                    "checkout@" + sub,
+                    work,
+                    SXR_PLANT=b.p("planted_nothing"),
+                    SXR_HANG_AFTER="ls-files:75",
+                )
                 pre = b.shim()
-            rc, _so, se, rep, _ = b.run("--apply", "--advance-pins", "--root", work, "--quiet", "--timeout", "15",
-                                       env=env, path_prefix=pre, timeout=400)
-            acts = [a for a in (rec(rep, "libs/a") or {}).get("actions") or [] if a.get("op") == "advance-pin"]
+            rc, _so, se, rep, _ = b.run(
+                "--apply",
+                "--advance-pins",
+                "--root",
+                work,
+                "--quiet",
+                "--timeout",
+                "15",
+                env=env,
+                path_prefix=pre,
+                timeout=400,
+            )
+            acts = [
+                a
+                for a in (rec(rep, "libs/a") or {}).get("actions") or []
+                if a.get("op") == "advance-pin"
+            ]
             if hang:
                 ok(tag + ".fired", os.path.exists(b.p("mark")))
-                ok(tag + ".why", bool(acts) and acts[-1].get("why") == "unresolved:stage-pin-pre-index", acts)
-                ok(tag + ".no_add_ran", bool(acts) and "staged_rc" not in acts[-1], acts)
-                ok(tag + ".index_kept_old_pin", staged(b, work, "libs/a") == s1, staged(b, work, "libs/a"))
+                ok(
+                    tag + ".why",
+                    bool(acts)
+                    and acts[-1].get("why") == "unresolved:stage-pin-pre-index",
+                    acts,
+                )
+                ok(
+                    tag + ".no_add_ran",
+                    bool(acts) and "staged_rc" not in acts[-1],
+                    acts,
+                )
+                ok(
+                    tag + ".index_kept_old_pin",
+                    staged(b, work, "libs/a") == s1,
+                    staged(b, work, "libs/a"),
+                )
                 ok(tag + ".nonzero", rc != 0, f"rc={rc}")
-                ok(tag + ".not_applied", (rep or {}).get("verdict") not in (None, "APPLIED"),
-                   (rep or {}).get("verdict"))
+                ok(
+                    tag + ".not_applied",
+                    (rep or {}).get("verdict") not in (None, "APPLIED"),
+                    (rep or {}).get("verdict"),
+                )
             else:
                 ok(tag + ".exit_0", rc == 0, f"rc={rc} {se[-200:]}")
                 ok(tag + ".staged_target", staged(b, work, "libs/a") == s2)
@@ -3169,55 +5042,100 @@ def c_stage_pin_pre_index_unread(box):
 
 
 CHECKS = [
-    ("race_commit", c_race_commit_detached_sub), ("race_switch", c_race_switch_root_branch),
-    ("race_sub_branch", c_race_branch_in_sub), ("race_control", c_race_control_commit_on_main),
+    ("race_commit", c_race_commit_detached_sub),
+    ("race_switch", c_race_switch_root_branch),
+    ("race_sub_branch", c_race_branch_in_sub),
+    ("race_control", c_race_control_commit_on_main),
     ("race_other", c_race_other_writer_reported),
-    ("autostash", c_autostash_race), ("sigterm_write", c_sigterm_during_write),
+    ("autostash", c_autostash_race),
+    ("sigterm_write", c_sigterm_during_write),
     ("no_new_call", c_no_new_call_after_stop),
     ("final_cap", c_final_read_capped_after_stop),
-    ("sigterm_fetch", c_sigterm_fetch), ("sigint_fetch", c_sigint_fetch),
-    ("staged_gitlink", c_staged_gitlink), ("escaped_after_exit", c_escaped_grandchild_after_exit),
-    ("long_line", c_long_stderr_line), ("huge_stderr", c_huge_stderr_memory),
-    ("askpass", c_askpass_all_routes), ("askpass_ssh_only", c_askpass_ssh_only), ("ext_env", c_ext_env_allow),
-    ("ext_repo", c_ext_repo_allow), ("protocol_from_user", c_protocol_from_user), ("trace_env", c_trace_env),
-    ("auth_header", c_auth_header_redacted), ("secret8", c_registered_8char_secret),
-    ("ctrl_url", c_control_chars_in_url), ("invalid_remote", c_invalid_remote_blocks),
-    ("diverged", c_diverged_upstreams_block), ("no_upstream_main", c_no_upstream_main_blocks),
-    ("lock_symlink", c_lock_symlink), ("lock_overlap", c_lock_overlap), ("out_unwritable", c_out_unwritable_before),
-    ("out_lost", c_out_lost_after_write), ("default_out_symlink", c_default_out_inside_tree),
-    ("default_out_relative", c_default_out_relative), ("unsafe_path", c_unsafe_gitlink_paths),
+    ("sigterm_fetch", c_sigterm_fetch),
+    ("sigint_fetch", c_sigint_fetch),
+    ("staged_gitlink", c_staged_gitlink),
+    ("escaped_after_exit", c_escaped_grandchild_after_exit),
+    ("long_line", c_long_stderr_line),
+    ("huge_stderr", c_huge_stderr_memory),
+    ("askpass", c_askpass_all_routes),
+    ("askpass_ssh_only", c_askpass_ssh_only),
+    ("ext_env", c_ext_env_allow),
+    ("ext_repo", c_ext_repo_allow),
+    ("protocol_from_user", c_protocol_from_user),
+    ("trace_env", c_trace_env),
+    ("auth_header", c_auth_header_redacted),
+    ("secret8", c_registered_8char_secret),
+    ("ctrl_url", c_control_chars_in_url),
+    ("invalid_remote", c_invalid_remote_blocks),
+    ("diverged", c_diverged_upstreams_block),
+    ("no_upstream_main", c_no_upstream_main_blocks),
+    ("lock_symlink", c_lock_symlink),
+    ("lock_overlap", c_lock_overlap),
+    ("out_unwritable", c_out_unwritable_before),
+    ("out_lost", c_out_lost_after_write),
+    ("default_out_symlink", c_default_out_inside_tree),
+    ("default_out_relative", c_default_out_relative),
+    ("unsafe_path", c_unsafe_gitlink_paths),
     ("outside_parent", c_outside_parent),
     # review round 6
-    ("write_deadline", c_write_outlives_deadline), ("write_timeout", c_write_timeout_term_first),
-    ("write_kill", c_write_timeout_kill_after_grace), ("marker_success", c_marker_after_success),
-    ("switch_at_merge", c_switch_at_merge), ("sigterm_pin", c_sigterm_during_pin_checkout),
-    ("marker_inspect", c_marker_after_inspection), ("wrote_then_other", c_wrote_then_other_moved),
-    ("staged_root", c_staged_gitlink_root_behind), ("lock_open", c_lock_open_error), ("ctrl_c", c_ctrl_c_at_prompt),
-    ("update_none", c_update_none_not_followed), ("interrupted_labels", c_interrupted_fetch_labels),
-    ("blind_failed", c_blind_beats_failed), ("stale_marker", c_stale_marker_on_clean_current_tree),
+    ("write_deadline", c_write_outlives_deadline),
+    ("write_timeout", c_write_timeout_term_first),
+    ("write_kill", c_write_timeout_kill_after_grace),
+    ("marker_success", c_marker_after_success),
+    ("switch_at_merge", c_switch_at_merge),
+    ("sigterm_pin", c_sigterm_during_pin_checkout),
+    ("marker_inspect", c_marker_after_inspection),
+    ("wrote_then_other", c_wrote_then_other_moved),
+    ("staged_root", c_staged_gitlink_root_behind),
+    ("lock_open", c_lock_open_error),
+    ("ctrl_c", c_ctrl_c_at_prompt),
+    ("update_none", c_update_none_not_followed),
+    ("interrupted_labels", c_interrupted_fetch_labels),
+    ("blind_failed", c_blind_beats_failed),
+    ("stale_marker", c_stale_marker_on_clean_current_tree),
     # review round 7
-    ("refused_marker", c_refused_write_leaves_no_marker), ("refused_stage", c_refused_stage_pin_leaves_no_marker),
-    ("marker_lock", c_marker_and_lock_on_clean_tree), ("flock_error", c_flock_error_not_another_run),
+    ("refused_marker", c_refused_write_leaves_no_marker),
+    ("refused_stage", c_refused_stage_pin_leaves_no_marker),
+    ("marker_lock", c_marker_and_lock_on_clean_tree),
+    ("flock_error", c_flock_error_not_another_run),
     # review round 8
-    ("sibling_kill", c_sibling_kill), ("sibling_wipe", c_sibling_wipe), ("marker_pre", c_marker_preexisting),
-    ("stop_pin", c_stop_pin_marker), ("parent_lock", c_parent_lock),
+    ("sibling_kill", c_sibling_kill),
+    ("sibling_wipe", c_sibling_wipe),
+    ("marker_pre", c_marker_preexisting),
+    ("stop_pin", c_stop_pin_marker),
+    ("parent_lock", c_parent_lock),
     # review round 9
-    ("lock_matrix", c_stale_lock_matrix), ("worktree_locks", c_worktree_locks), ("marker_kind", c_marker_path_kinds),
-    ("lock_kind", c_lock_path_kinds), ("half_write", c_half_write), ("marker_vanish", c_marker_vanish),
-    ("earlier_lock", c_earlier_marker_lock_apply), ("marker_unremovable", c_marker_unremovable),
+    ("lock_matrix", c_stale_lock_matrix),
+    ("worktree_locks", c_worktree_locks),
+    ("marker_kind", c_marker_path_kinds),
+    ("lock_kind", c_lock_path_kinds),
+    ("half_write", c_half_write),
+    ("marker_vanish", c_marker_vanish),
+    ("earlier_lock", c_earlier_marker_lock_apply),
+    ("marker_unremovable", c_marker_unremovable),
     # review round 10
-    ("branch_lock", c_branch_lock_class), ("wt_param", c_worktree_param_class), ("run_lock", c_run_lock_common),
-    ("write_race", c_write_time_lock_race), ("marker_read", c_marker_read_status_class),
-    ("wt_only", c_work_tree_only_half_write), ("wt_target", c_worktree_target_content_half_write),
+    ("branch_lock", c_branch_lock_class),
+    ("wt_param", c_worktree_param_class),
+    ("run_lock", c_run_lock_common),
+    ("write_race", c_write_time_lock_race),
+    ("marker_read", c_marker_read_status_class),
+    ("wt_only", c_work_tree_only_half_write),
+    ("wt_target", c_worktree_target_content_half_write),
     # review round 11
-    ("branch_shape", c_branch_name_shapes), ("branch_param", c_branch_param_shapes),
+    ("branch_shape", c_branch_name_shapes),
+    ("branch_param", c_branch_param_shapes),
     ("marker_foreign", c_marker_foreign_op),
     # review round 12
-    ("ref_exact", c_ref_resolution_exact), ("checkout_exact", c_checkout_target_exact),
+    ("ref_exact", c_ref_resolution_exact),
+    ("checkout_exact", c_checkout_target_exact),
     ("objvis", c_object_visibility),
     # review round 13
-    ("symref", c_symbolic_tracking_ref), ("pin_symref", c_pin_symbolic_ref), ("pathspec", c_pathspec_literal),
-    ("head_file", c_head_file), ("stage_verify", c_stage_pin_verified), ("pre_index", c_stage_pin_pre_index_unread),
+    ("symref", c_symbolic_tracking_ref),
+    ("pin_symref", c_pin_symbolic_ref),
+    ("pathspec", c_pathspec_literal),
+    ("head_file", c_head_file),
+    ("stage_verify", c_stage_pin_verified),
+    ("pre_index", c_stage_pin_pre_index_unread),
     # review round 14
     ("stage_icase", c_stage_pin_icase),
 ]
@@ -3231,7 +5149,9 @@ def main(argv):
     if argv[:1] == ["--only"] and len(argv) == 2:
         only = set(argv[1].split(","))
     elif argv:
-        print("usage: robustness_checks.py [--only NAME,NAME] [--list]", file=sys.stderr)
+        print(
+            "usage: robustness_checks.py [--only NAME,NAME] [--list]", file=sys.stderr
+        )
         return 2
     if not GIT:
         print("sync-robustness: BLIND - git not found")

@@ -396,8 +396,15 @@ def main(argv):
                 ]:  # the write changed the work tree only, then failed (RV9-6 model)
                     with open(os.path.join(repo, "stray_by_write.txt"), "w") as f_:
                         f_.write("left by a failed write\n")
-                if lockspawn[3:] in (["wt-target"], ["wt-user"]):  # CON-537: a TRACKED work-tree change, then a
-                    tgt = args_[2].removesuffix("^{commit}") if args_[0] == "merge" else ""  # the write's target
+                if lockspawn[3:] in (
+                    ["wt-target"],
+                    ["wt-user"],
+                ):  # CON-537: a TRACKED work-tree change, then a
+                    tgt = (
+                        args_[2].removesuffix("^{commit}")
+                        if args_[0] == "merge"
+                        else ""
+                    )  # the write's target
                     want = (
                         subprocess.run(
                             [git_bin, "-C", repo, "show", tgt + ":README"],

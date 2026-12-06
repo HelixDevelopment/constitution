@@ -1,0 +1,26 @@
+# CON-507 RED — scripts/jev/bootstrap.sh with the fix REVERTED (pre-fix artifact, the field stamped on every row)
+# run 2026-12-06T16:43:17+01:00  host anton
+# command: bash tests/jev/test_cache_endpoint_probe_honesty.sh
+ok 1 - P1 detection record written
+ok 2 - P1 the run reached its documented verdict (rc 0)
+ok 3 - P1 the endpoint came from the toolkit cache
+ok 4 - P1 an unprobed cache endpoint is reachable=null (never true)
+ok 5 - P1 an unprobed cache endpoint is usable=false
+ok 6 - P1 the basis says cached-only
+FAIL - P1 CON-507: NO probe timestamp on an endpoint no probe answered (a fabricated probed_at is a §11.4.289(D) bluff) (expected [null] got [1700000000])
+ok 7 - P1 the real gate accepts an honest null probed_at (producer/gate contract intact)
+ok 8 - P2 detection record written
+ok 9 - P2 the run reached its documented verdict (rc 0)
+ok 10 - P2 a 2xx probe makes the endpoint reachable=true
+ok 11 - P2 the basis records a real probe
+ok 12 - P2 CONTROL: a probed endpoint keeps its probe time (P1 discriminates)
+ok 13 - P2 the real gate accepts the probed record
+ok 14 - P3 detection record written
+ok 15 - P3 the run reached its documented verdict (rc 0)
+ok 16 - P3 the class records that no probe was attempted
+ok 17 - P3 reachable is UNKNOWN, never a claim
+FAIL - P3 CON-507: 'not attempted' must not read as 'probed at generation time' (expected [null] got [1700000000])
+ok 18 - P4 a reachable=true claim carrying NO probe timestamp is still refused by the gate
+ok 19 - P4 the unmodified honest record is accepted (the control needle for the assertion above)
+# test_cache_endpoint_probe_honesty.sh: pass=19 fail=2 skip=0
+rc=1

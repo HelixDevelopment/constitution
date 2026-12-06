@@ -1,0 +1,8 @@
+# CON-507 paired 1.1 mutation — each mutation MUST make the honesty test FAIL
+# command: bash tests/jev/test_cache_endpoint_probe_honesty_mutation.sh
+ok   control              unmutated bootstrap passes the honesty test (PASS)
+ok   M1                   an unprobed cache row carries no probe time (FAIL)
+ok   M2                   a not-probed hosted row carries no probe time (FAIL)
+ok   M3                   a probed row KEEPS its determination time (FAIL)
+
+# all mutations were caught (M1 M2 M3)

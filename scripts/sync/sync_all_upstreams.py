@@ -34,6 +34,7 @@ Safety (Constitution §11.4.113, §9.2, §11.4.84, §11.4.10, §11.4.201, §11.4
     or compares files (status runs the clean filter of a modified file; a checkout or fast-forward runs
     the smudge filter). The engine does not disable filters: that would break LFS-style repositories.
 """
+
 # The block below carries a noqa because isort would move the os alias import up beside `import os`, while
 # CM-SYNC-UPSTREAMS-FF-ONLY requires that alias to be the module statement DIRECTLY before the scrub loop.
 import argparse  # noqa: I001
@@ -56,7 +57,8 @@ import threading
 import time
 
 import os as _ge_os  # git-env-hermetic: clear the caller's repository-locating git variables first (list = CL_GIT_SCRUB_VARS of scripts/lib/constitution_layout.sh; checked by scripts/validation/git_env_class_census.py)
-for _ge_v in "GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_NAMESPACE GIT_SHALLOW_FILE GIT_GRAFT_FILE GIT_REPLACE_REF_BASE GIT_NO_REPLACE_OBJECTS GIT_QUARANTINE_PATH GIT_INTERNAL_SUPER_PREFIX".split():    # noqa: SIM905 - the census gate accepts this scrub only in the "...".split() shape (git_env_class_census.py py_top_scrub)
+
+for _ge_v in "GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_NAMESPACE GIT_SHALLOW_FILE GIT_GRAFT_FILE GIT_REPLACE_REF_BASE GIT_NO_REPLACE_OBJECTS GIT_QUARANTINE_PATH GIT_INTERNAL_SUPER_PREFIX".split():  # noqa: SIM905 - the census gate accepts this scrub only in the "...".split() shape (git_env_class_census.py py_top_scrub)
     _ge_os.environ.pop(_ge_v, None)
 
 SCHEMA = "helix.sync_upstreams/1"
@@ -122,16 +124,22 @@ WRITE_MARKER = "helix-sync-upstreams.write-in-progress"
 # real path, moved only by gd_move() along GD_MOVES. A git dir in an UNRESOLVED state never receives another write
 # in this run, and a marker that is already there is never overwritten (O_EXCL) nor removed by a write that did not
 # create it. A write git can only start holding a WriteToken whose marker is on disk NOW (Runner.run checks it).
-GD_NONE = "none"                    # nothing known: no marker found, none written yet
-GD_EARLIER = "earlier-run-marker"   # inspection found a marker of an earlier run and kept it (its leftovers)
-GD_WRITING = "write-in-progress"    # this run created the marker; its write has not ended
-GD_KILLED = "write-killed"          # the write's own limit ended it: the marker stays
+GD_NONE = "none"  # nothing known: no marker found, none written yet
+GD_EARLIER = "earlier-run-marker"  # inspection found a marker of an earlier run and kept it (its leftovers)
+GD_WRITING = "write-in-progress"  # this run created the marker; its write has not ended
+GD_KILLED = "write-killed"  # the write's own limit ended it: the marker stays
 GD_INTERRUPTED = "write-interrupted"  # a started git did not end with a declared status: the marker stays
-GD_CLEARED = "cleared"              # the write ended (git answered, or no git started), or an earlier marker that
+GD_CLEARED = "cleared"  # the write ended (git answered, or no git started), or an earlier marker that
 #                                     left nothing was removed in --apply: no marker
 GD_UNRESOLVED = (GD_EARLIER, GD_WRITING, GD_KILLED, GD_INTERRUPTED)
-GD_MOVES = {GD_NONE: (GD_WRITING, GD_EARLIER, GD_CLEARED), GD_CLEARED: (GD_WRITING,),
-            GD_WRITING: (GD_CLEARED, GD_KILLED, GD_INTERRUPTED), GD_EARLIER: (), GD_KILLED: (), GD_INTERRUPTED: ()}
+GD_MOVES = {
+    GD_NONE: (GD_WRITING, GD_EARLIER, GD_CLEARED),
+    GD_CLEARED: (GD_WRITING,),
+    GD_WRITING: (GD_CLEARED, GD_KILLED, GD_INTERRUPTED),
+    GD_EARLIER: (),
+    GD_KILLED: (),
+    GD_INTERRUPTED: (),
+}
 MARKER_WRITTEN, MARKER_EXISTS, MARKER_UNWRITABLE = "written", "exists", "unwritable"
 TOKEN_REFUSALS = ("no-write-token", "write-token-stale", "write-marker-not-ours")
 # Lock files a killed write may leave (checked and listed in the report, never removed by the engine)
@@ -140,30 +148,70 @@ TOKEN_REFUSALS = ("no-write-token", "write-token-stale", "write-marker-not-ours"
 # write's own git dir (per worktree), COMMON_LOCKS in the git common dir ("{branch}" = the checked-out branch). A
 # STALE one of these makes git refuse, or (HEAD.lock, the branch ref lock) rewrite the index and work tree first and
 # THEN fail: a half-applied write. Every one is checked before every write, and before an earlier marker is cleared.
-OP_GIT = {"fast-forward": "merge", "advance-pin": "checkout", "follow-pin": "checkout", "stage-pin": "add"}
-GITDIR_LOCKS = {"merge": ("index.lock", "HEAD.lock", "ORIG_HEAD.lock", "AUTO_MERGE.lock"),
-                "checkout": ("index.lock", "HEAD.lock", "AUTO_MERGE.lock"),
-                "add": ("index.lock",)}
-COMMON_LOCKS = {"merge": ("packed-refs.lock", "refs/heads/{branch}.lock", "reftable/tables.list.lock"),
-                "checkout": ("packed-refs.lock", "reftable/tables.list.lock"),
-                "add": ()}
-WRITE_LOCKS = tuple(sorted({n for v in GITDIR_LOCKS.values() for n in v}))  # every git-dir lock of any write
+OP_GIT = {
+    "fast-forward": "merge",
+    "advance-pin": "checkout",
+    "follow-pin": "checkout",
+    "stage-pin": "add",
+}
+GITDIR_LOCKS = {
+    "merge": ("index.lock", "HEAD.lock", "ORIG_HEAD.lock", "AUTO_MERGE.lock"),
+    "checkout": ("index.lock", "HEAD.lock", "AUTO_MERGE.lock"),
+    "add": ("index.lock",),
+}
+COMMON_LOCKS = {
+    "merge": (
+        "packed-refs.lock",
+        "refs/heads/{branch}.lock",
+        "reftable/tables.list.lock",
+    ),
+    "checkout": ("packed-refs.lock", "reftable/tables.list.lock"),
+    "add": (),
+}
+WRITE_LOCKS = tuple(
+    sorted({n for v in GITDIR_LOCKS.values() for n in v})
+)  # every git-dir lock of any write
 
 # -c pairs on EVERY git call: whatever the repository's own (or the user's) config says, no hook,
 # fsmonitor, auto-gc/maintenance, submodule recursion, autostash, ext:: transport, prune or askpass program runs
 # (a -c pair beats every config file; it does NOT beat GIT_ALLOW_PROTOCOL or GIT_ASKPASS in the environment, which
 # is why git_env() drops the first and sets the second empty: ground truth, docs/qa/sync_upstreams_2026_11_13_r5/).
-SAFE_CONFIG = ("core.hooksPath=/dev/null", "core.fsmonitor=false", "submodule.recurse=false",
-               "gc.auto=0", "maintenance.auto=false", "merge.autoStash=false", "protocol.ext.allow=never",
-               "fetch.prune=false", "fetch.pruneTags=false", "fetch.recurseSubmodules=false", "core.askPass=",
-               "credential.interactive=false")
-STATUS_ARGS = ["status", "--porcelain=v1", "--ignore-submodules=all", "--untracked-files=normal"]
+SAFE_CONFIG = (
+    "core.hooksPath=/dev/null",
+    "core.fsmonitor=false",
+    "submodule.recurse=false",
+    "gc.auto=0",
+    "maintenance.auto=false",
+    "merge.autoStash=false",
+    "protocol.ext.allow=never",
+    "fetch.prune=false",
+    "fetch.pruneTags=false",
+    "fetch.recurseSubmodules=false",
+    "core.askPass=",
+    "credential.interactive=false",
+)
+STATUS_ARGS = [
+    "status",
+    "--porcelain=v1",
+    "--ignore-submodules=all",
+    "--untracked-files=normal",
+]
 
 
 def fetch_args(remote, tags):
     """The ONE fetch shape: an explicit refspec into refs/remotes/<remote>/* (configured refspecs ignored)."""
-    a = ["fetch", "--no-prune", "--no-prune-tags", "--no-recurse-submodules", "--no-auto-gc", "--no-tags",
-         "--refmap=", "--", remote, f"+refs/heads/*:refs/remotes/{remote}/*"]
+    a = [
+        "fetch",
+        "--no-prune",
+        "--no-prune-tags",
+        "--no-recurse-submodules",
+        "--no-auto-gc",
+        "--no-tags",
+        "--refmap=",
+        "--",
+        remote,
+        f"+refs/heads/*:refs/remotes/{remote}/*",
+    ]
     if tags:
         a.append("refs/tags/*:refs/tags/*")
     return a
@@ -172,7 +220,11 @@ def fetch_args(remote, tags):
 def obj(sha):
     """The exact object name of the object id ``sha``: '<sha>^{commit}'. Anything that is not an id gives
     INVALID_OBJ, which check_git_args() refuses, so the call is refused (no answer, recorded), never a lookup."""
-    return sha + "^{commit}" if isinstance(sha, str) and SHA_RE.fullmatch(sha) else INVALID_OBJ
+    return (
+        sha + "^{commit}"
+        if isinstance(sha, str) and SHA_RE.fullmatch(sha)
+        else INVALID_OBJ
+    )
 
 
 def _exact_obj(x):
@@ -183,7 +235,11 @@ def exact_remote_ref(ref):
     """True for 'refs/remotes/<rest>' whose <rest> is a valid ref path (no glob, no '..', no '.lock' part): the
     only pattern the exact lookup may give for-each-ref, which then matches it literally (and its children,
     which resolve_ref_exact() drops)."""
-    return isinstance(ref, str) and ref.startswith("refs/remotes/") and valid_branch_name(ref[len("refs/"):])
+    return (
+        isinstance(ref, str)
+        and ref.startswith("refs/remotes/")
+        and valid_branch_name(ref[len("refs/") :])
+    )
 
 
 def check_object_names(sub, rest):
@@ -192,41 +248,96 @@ def check_object_names(sub, rest):
     GitRefused otherwise. ls-files and status (review round 13, RV12-5) have their closed shapes here too; the others
     (config, remote, symbolic-ref -q HEAD, add, fetch) are checked by check_git_args itself."""
     if sub == "rev-parse":
-        if (len(rest) == 3 and rest[:2] == ["--verify", "-q"] and (rest[2] == "HEAD^{commit}" or _exact_obj(rest[2]))) \
-                or rest in (["--show-toplevel"], ["--path-format=absolute", "--git-common-dir"],
-                            ["--absolute-git-dir", "--path-format=absolute", "--git-path", "FETCH_HEAD",
-                             "--git-common-dir"]):
+        if (
+            len(rest) == 3
+            and rest[:2] == ["--verify", "-q"]
+            and (rest[2] == "HEAD^{commit}" or _exact_obj(rest[2]))
+        ) or rest in (
+            ["--show-toplevel"],
+            ["--path-format=absolute", "--git-common-dir"],
+            [
+                "--absolute-git-dir",
+                "--path-format=absolute",
+                "--git-path",
+                "FETCH_HEAD",
+                "--git-common-dir",
+            ],
+        ):
             return
-        raise GitRefused("rev-parse: only --verify -q HEAD^{commit}|<id>^{commit} and the path queries")
+        raise GitRefused(
+            "rev-parse: only --verify -q HEAD^{commit}|<id>^{commit} and the path queries"
+        )
     if sub == "rev-list":
         # every shape ends with '--' (review round 13, RV12-3): without it git dies 128 "ambiguous argument 'HEAD':
         # both revision and filename" when the work tree has a file named HEAD (raw git 2.53, ground_truth/)
         rng = rest[2].split("...") if len(rest) == 4 else []
-        if rest == ["--count", "HEAD", "--"] or rest == ["--left-right", "--count", "HEAD...HEAD", "--"] or \
-                (len(rest) == 4 and rest[:2] == ["--left-right", "--count"] and rest[3] == "--" and len(rng) == 2
-                 and all(_exact_obj(x) for x in rng)):
+        if (
+            rest == ["--count", "HEAD", "--"]
+            or rest == ["--left-right", "--count", "HEAD...HEAD", "--"]
+            or (
+                len(rest) == 4
+                and rest[:2] == ["--left-right", "--count"]
+                and rest[3] == "--"
+                and len(rng) == 2
+                and all(_exact_obj(x) for x in rng)
+            )
+        ):
             return
-        raise GitRefused("rev-list: only --left-right --count <id>^{commit}...<id>^{commit} -- and the HEAD needles")
+        raise GitRefused(
+            "rev-list: only --left-right --count <id>^{commit}...<id>^{commit} -- and the HEAD needles"
+        )
     if sub == "merge-base":
-        if len(rest) == 3 and rest[0] == "--is-ancestor" and _exact_obj(rest[1]) and _exact_obj(rest[2]):
+        if (
+            len(rest) == 3
+            and rest[0] == "--is-ancestor"
+            and _exact_obj(rest[1])
+            and _exact_obj(rest[2])
+        ):
             return
         raise GitRefused("merge-base: only --is-ancestor <id>^{commit} <id>^{commit}")
     if sub == "ls-tree":
-        if (len(rest) == 3 and rest[:2] == ["-r", "-z"] and (rest[2] == "HEAD" or _exact_obj(rest[2]))) or \
-                (len(rest) == 5 and rest[:4] == ["-r", "-z", "--name-only", "--full-tree"] and _exact_obj(rest[4])):
+        if (
+            len(rest) == 3
+            and rest[:2] == ["-r", "-z"]
+            and (rest[2] == "HEAD" or _exact_obj(rest[2]))
+        ) or (
+            len(rest) == 5
+            and rest[:4] == ["-r", "-z", "--name-only", "--full-tree"]
+            and _exact_obj(rest[4])
+        ):
             return
-        raise GitRefused("ls-tree: only -r -z [--name-only --full-tree] HEAD|<id>^{commit}")
+        raise GitRefused(
+            "ls-tree: only -r -z [--name-only --full-tree] HEAD|<id>^{commit}"
+        )
     if sub == "for-each-ref":
-        if (len(rest) == 4 and rest[0] == "--contains" and _exact_obj(rest[1])
-                and rest[2:] == ["--format=" + FER_CONTAINS_FORMAT, "refs/remotes"]) or \
-                (len(rest) == 2 and rest[0] == "--format=" + FER_EXACT_FORMAT and exact_remote_ref(rest[1])):
+        if (
+            len(rest) == 4
+            and rest[0] == "--contains"
+            and _exact_obj(rest[1])
+            and rest[2:] == ["--format=" + FER_CONTAINS_FORMAT, "refs/remotes"]
+        ) or (
+            len(rest) == 2
+            and rest[0] == "--format=" + FER_EXACT_FORMAT
+            and exact_remote_ref(rest[1])
+        ):
             return
-        raise GitRefused("for-each-ref: only --contains <id>^{commit} under refs/remotes, or the exact lookup")
-    if sub == "ls-files":  # review round 13 (RV12-5): the two shapes the engine uses, nothing else
-        if rest in (["-s", "-z"], ["-z", "--others", "--ignored", "--exclude-standard"]):
+        raise GitRefused(
+            "for-each-ref: only --contains <id>^{commit} under refs/remotes, or the exact lookup"
+        )
+    if (
+        sub == "ls-files"
+    ):  # review round 13 (RV12-5): the two shapes the engine uses, nothing else
+        if rest in (
+            ["-s", "-z"],
+            ["-z", "--others", "--ignored", "--exclude-standard"],
+        ):
             return
-        raise GitRefused("ls-files: only -s -z, or -z --others --ignored --exclude-standard")
-    if sub == "status":  # the engine's one shape; bare 'status' (no option, no path) stays for the runner tests
+        raise GitRefused(
+            "ls-files: only -s -z, or -z --others --ignored --exclude-standard"
+        )
+    if (
+        sub == "status"
+    ):  # the engine's one shape; bare 'status' (no option, no path) stays for the runner tests
         if rest in (STATUS_ARGS[1:], []):
             return
         raise GitRefused("status: only " + " ".join(STATUS_ARGS))
@@ -239,21 +350,80 @@ def git_argv(git_bin, repo, args):
         cmd += ["-c", kv]
     return cmd + ["--no-optional-locks"] + list(args)
 
+
 # ───────────────────────────── git allow-list ─────────────────────────────
-READ_SUBCOMMANDS = {"rev-parse", "rev-list", "status", "ls-files", "ls-tree", "for-each-ref", "merge-base",
-                    "remote", "config", "symbolic-ref"}
+READ_SUBCOMMANDS = {
+    "rev-parse",
+    "rev-list",
+    "status",
+    "ls-files",
+    "ls-tree",
+    "for-each-ref",
+    "merge-base",
+    "remote",
+    "config",
+    "symbolic-ref",
+}
 WRITE_SUBCOMMANDS = {"fetch", "merge", "checkout", "add"}
-FORBIDDEN_TOKENS = {"--force", "--force-with-lease", "--hard", "--soft", "--mixed", "--amend", "--delete",
-                    "--strategy", "--strategy-option", "--mirror", "--recurse-submodules", "--git-dir",
-                    "--work-tree", "--exec", "--upload-pack", "--receive-pack", "--set-upstream", "--unshallow",
-                    "--refmap", "--orphan", "--ours", "--theirs", "--no-verify", "--allow-unrelated-histories",
-                    "--interactive", "--patch", "--all", "--rebase", "--no-ff", "--squash", "--edit",
-                    "push", "reset", "rebase", "commit", "clean", "gc", "prune", "update-ref", "filter-branch"}
+FORBIDDEN_TOKENS = {
+    "--force",
+    "--force-with-lease",
+    "--hard",
+    "--soft",
+    "--mixed",
+    "--amend",
+    "--delete",
+    "--strategy",
+    "--strategy-option",
+    "--mirror",
+    "--recurse-submodules",
+    "--git-dir",
+    "--work-tree",
+    "--exec",
+    "--upload-pack",
+    "--receive-pack",
+    "--set-upstream",
+    "--unshallow",
+    "--refmap",
+    "--orphan",
+    "--ours",
+    "--theirs",
+    "--no-verify",
+    "--allow-unrelated-histories",
+    "--interactive",
+    "--patch",
+    "--all",
+    "--rebase",
+    "--no-ff",
+    "--squash",
+    "--edit",
+    "push",
+    "reset",
+    "rebase",
+    "commit",
+    "clean",
+    "gc",
+    "prune",
+    "update-ref",
+    "filter-branch",
+}
 # Short options are not listed: every WRITE subcommand below has one exact shape, so a short option can
 # never reach a write; the read subcommands' short options (ls-files -s, rev-parse -q, ...) are harmless.
-FORBIDDEN_PREFIXES = ("--force", "--upload-pack=", "--exec=", "--receive-pack=", "--git-dir=",
-                      "--work-tree=", "--strategy=", "--strategy-option=", "--refmap=", "--output",
-                      "--config-env", "--super-prefix", "--namespace")
+FORBIDDEN_PREFIXES = (
+    "--force",
+    "--upload-pack=",
+    "--exec=",
+    "--receive-pack=",
+    "--git-dir=",
+    "--work-tree=",
+    "--strategy=",
+    "--strategy-option=",
+    "--refmap=",
+    "--output",
+    "--config-env",
+    "--super-prefix",
+    "--namespace",
+)
 
 
 class GitRefused(Exception):
@@ -269,11 +439,19 @@ def check_git_args(args):
             raise GitRefused("non-string or control character in argument")
     if args[0] == "fetch":  # exactly one of the two engine-owned shapes, nothing else
         rest = list(args[1:])
-        remote = rest[rest.index("--") + 1] if "--" in rest and rest.index("--") + 1 < len(rest) else ""
+        remote = (
+            rest[rest.index("--") + 1]
+            if "--" in rest and rest.index("--") + 1 < len(rest)
+            else ""
+        )
         if not safe_remote(remote):
             raise GitRefused("fetch must name exactly one valid remote after --")
         if list(args) not in (fetch_args(remote, False), fetch_args(remote, True)):
-            raise GitRefused("fetch must be exactly: " + " ".join(fetch_args("REMOTE", False)) + " [refs/tags/*:refs/tags/*]")
+            raise GitRefused(
+                "fetch must be exactly: "
+                + " ".join(fetch_args("REMOTE", False))
+                + " [refs/tags/*:refs/tags/*]"
+            )
         return tuple(args)
     for a in args:
         if a.startswith("+"):
@@ -292,19 +470,34 @@ def check_git_args(args):
         if len(rest) != 2 or rest[0] != "--ff-only" or not _exact_obj(rest[1]):
             raise GitRefused("merge must be: merge --ff-only <sha>^{commit}")
     elif sub == "checkout":
-        if len(rest) != 3 or rest[0] != "--quiet" or rest[1] != "--detach" or not _exact_obj(rest[2]):
-            raise GitRefused("checkout must be: checkout --quiet --detach <sha>^{commit}")
+        if (
+            len(rest) != 3
+            or rest[0] != "--quiet"
+            or rest[1] != "--detach"
+            or not _exact_obj(rest[2])
+        ):
+            raise GitRefused(
+                "checkout must be: checkout --quiet --detach <sha>^{commit}"
+            )
     elif sub == "add":
         if len(rest) != 2 or rest[0] != "--" or not safe_relpath(rest[1]):
             raise GitRefused("add must be: add -- <relative gitlink path>")
     elif sub == "symbolic-ref":
-        if rest != ["-q", "HEAD"]:  # the full ref only: --short disambiguates (heads/dev), review round 11 (RV10-1)
+        if (
+            rest != ["-q", "HEAD"]
+        ):  # the full ref only: --short disambiguates (heads/dev), review round 11 (RV10-1)
             raise GitRefused("symbolic-ref is read-only here: symbolic-ref -q HEAD")
     elif sub == "config":
         # read-only shapes only: --get / --get-regexp, and the submodule update strategy reads (review round 6,
         # RV5-7): -z --get-regexp PATTERN, and --file .gitmodules -z --get-regexp PATTERN (that one file only)
-        if not (rest and rest[0] in ("--get", "--get-regexp")) and not (len(rest) == 3 and rest[:2] == ["-z", "--get-regexp"]) \
-                and not (len(rest) == 5 and rest[:4] == ["--file", ".gitmodules", "-z", "--get-regexp"]):
+        if (
+            not (rest and rest[0] in ("--get", "--get-regexp"))
+            and not (len(rest) == 3 and rest[:2] == ["-z", "--get-regexp"])
+            and not (
+                len(rest) == 5
+                and rest[:4] == ["--file", ".gitmodules", "-z", "--get-regexp"]
+            )
+        ):
             raise GitRefused("config is read-only here: config --get|--get-regexp ...")
     elif sub == "remote" and rest:
         raise GitRefused("remote is read-only here: bare 'git remote'")
@@ -326,11 +519,23 @@ def valid_branch_name(name):
     or '..' component; a component starting with '.' or ending with '.lock'; '..' or '@{' anywhere; the name '@'
     or 'HEAD'; a control character, space, ~ ^ : ? * [ or backslash. Non-ASCII letters are allowed (git allows them);
     --branch itself must also match BRANCH_RE (ASCII). Case is kept exactly: Dev and dev are different branches."""
-    if not isinstance(name, str) or not name or name in ("@", "HEAD") or name.startswith(("-", "/")):
+    if (
+        not isinstance(name, str)
+        or not name
+        or name in ("@", "HEAD")
+        or name.startswith(("-", "/"))
+    ):
         return False
-    if name.endswith(("/", ".")) or ".." in name or "@{" in name or _REF_BAD_CHARS.search(name):
+    if (
+        name.endswith(("/", "."))
+        or ".." in name
+        or "@{" in name
+        or _REF_BAD_CHARS.search(name)
+    ):
         return False
-    return all(x and not x.startswith(".") and not x.endswith(".lock") for x in name.split("/"))
+    return all(
+        x and not x.startswith(".") and not x.endswith(".lock") for x in name.split("/")
+    )
 
 
 def branch_of_ref(full):
@@ -341,7 +546,7 @@ def branch_of_ref(full):
     branch-lock path (refs/heads/heads/dev.lock instead of refs/heads/dev.lock)."""
     if not isinstance(full, str) or not full.startswith(HEADS):
         return None
-    name = full[len(HEADS):]
+    name = full[len(HEADS) :]
     return name if valid_branch_name(name) else None
 
 
@@ -354,7 +559,9 @@ def safe_relpath(p):
 
 # ───────────────────────────── redaction ─────────────────────────────
 _SCHEME = re.compile(r"[A-Za-z][A-Za-z0-9+.-]*://")
-_TOKENS = re.compile(r"(gh[pousr]_|github_pat_|glpat-|xox[abprs]-|AKIA)[A-Za-z0-9_\-]{4,}")
+_TOKENS = re.compile(
+    r"(gh[pousr]_|github_pat_|glpat-|xox[abprs]-|AKIA)[A-Za-z0-9_\-]{4,}"
+)
 _AUTH = re.compile(r"(?i)\b((?:proxy-)?authorization:[ \t]*)[^\n]+")
 _CTRL = re.compile(r"[\x00-\x08\x0b-\x1f\x7f\x80-\x9f]")
 # Userinfo pieces of every configured remote URL (8 characters or more), registered before any fetch thread starts
@@ -364,7 +571,9 @@ _KNOWN = set()
 _KNOWN_LOCK = threading.Lock()
 
 
-_SCHEME_CHARS = frozenset("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+.-")
+_SCHEME_CHARS = frozenset(
+    "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+.-"
+)
 _LETTERS = frozenset("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz")
 
 
@@ -383,7 +592,7 @@ def _strip_line(line):
             j -= 1
             letter = letter or line[j] in _LETTERS
         if letter:
-            return line[:i + 3] + line[at + 1:]
+            return line[: i + 3] + line[at + 1 :]
         i = line.find("://", i + 3)
     return line
 
@@ -403,7 +612,7 @@ def register_secret(url):
     at = url.rfind("@") if m else -1
     if not m or at < m.end():
         return
-    info = url[m.end():at]
+    info = url[m.end() : at]
     pieces = {info, info.partition(":")[2]}
     for p in list(pieces):  # noqa: PERF101 - the body adds to `pieces`, so the snapshot is required
         pieces.update(p.split("\n"))
@@ -425,7 +634,7 @@ def redact_url(url):
     m = _SCHEME.match(u)
     at = u.rfind("@") if m else -1
     if m and at >= m.end():
-        u = u[:m.end()] + u[at + 1:]
+        u = u[: m.end()] + u[at + 1 :]
     return redact(u)
 
 
@@ -465,7 +674,9 @@ def url_org_segments(url):
     m = re.match(r"^[A-Za-z][A-Za-z0-9+.-]*://[^/]*(/.*)$", u)
     if m:
         path = m.group(1)
-    elif re.match(r"^[^/:]+:", u) and not u.startswith("/"):  # scp-like host:path (linear; review round 5)
+    elif re.match(r"^[^/:]+:", u) and not u.startswith(
+        "/"
+    ):  # scp-like host:path (linear; review round 5)
         path = u.split(":", 1)[1]
     else:
         path = u
@@ -500,8 +711,14 @@ def proc_run_git(git_bin, repo, args, env, limit, level=1):
     call's own process group (one place): SIGTERM, then SIGKILL after the grace period (review round 6, RV5-1)."""
     checked = check_git_args(args)
     try:
-        p = subprocess.Popen(git_argv(git_bin, repo, checked), stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
-                             stderr=subprocess.PIPE, env=env, start_new_session=True)
+        p = subprocess.Popen(
+            git_argv(git_bin, repo, checked),
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            env=env,
+            start_new_session=True,
+        )
     except OSError as e:
         return "not-runnable", None, "", f"cannot run git: {e}"
     t_end = time.monotonic() + limit
@@ -511,7 +728,9 @@ def proc_run_git(git_bin, repo, args, env, limit, level=1):
     assert p.stdout is not None and p.stderr is not None
     streams = {p.stdout.fileno(): out, p.stderr.fileno(): err}
     while why is None:
-        if (level == 1 and STOP_REQUESTED.is_set()) or (level == 2 and HARD_STOP.is_set()):
+        if (level == 1 and STOP_REQUESTED.is_set()) or (
+            level == 2 and HARD_STOP.is_set()
+        ):
             why = "interrupted"
             break
         left = t_end - time.monotonic()
@@ -524,8 +743,12 @@ def proc_run_git(git_bin, repo, args, env, limit, level=1):
                 break
             except subprocess.TimeoutExpired:
                 continue
-        exited = p.poll() is not None  # git has exited: read what is buffered now, never wait for an escaped
-        ready = select.select(list(streams), [], [], 0 if exited else min(left, 0.2))[0]  # grandchild's pipe (F8)
+        exited = (
+            p.poll() is not None
+        )  # git has exited: read what is buffered now, never wait for an escaped
+        ready = select.select(list(streams), [], [], 0 if exited else min(left, 0.2))[
+            0
+        ]  # grandchild's pipe (F8)
         if exited and not ready:
             break
         for fd in ready:
@@ -541,12 +764,14 @@ def proc_run_git(git_bin, repo, args, env, limit, level=1):
             else:
                 err += chunk
                 if len(err) > 2 * ERR_TAIL:
-                    del err[:len(err) - ERR_TAIL]
+                    del err[: len(err) - ERR_TAIL]
                     dropped = True
     ended_by = None
     if why is not None:
         ended_by = proc_kill_group(p, WRITE_KILL_GRACE if level == 0 else KILL_GRACE)
-    for s_ in (x for x in (p.stdout, p.stderr) if x is not None):  # a grandchild that escaped the group may hold a pipe: never wait for it (F8)
+    for s_ in (
+        x for x in (p.stdout, p.stderr) if x is not None
+    ):  # a grandchild that escaped the group may hold a pipe: never wait for it (F8)
         try:
             s_.close()
         except OSError:
@@ -556,13 +781,24 @@ def proc_run_git(git_bin, repo, args, env, limit, level=1):
             p.wait(timeout=5)
         except subprocess.TimeoutExpired:
             pass
-        return why, None, "", "{}; ended by {}".format({"timeout": f"timeout after {int(limit)}s",
-                                                    "interrupted": "stopped by a signal",
-                                                    "output-too-large": f"more than {OUT_CAP} bytes of output"}[why],
-                                                   ended_by or "nothing (the process had already ended)")
+        return (
+            why,
+            None,
+            "",
+            "{}; ended by {}".format(
+                {
+                    "timeout": f"timeout after {int(limit)}s",
+                    "interrupted": "stopped by a signal",
+                    "output-too-large": f"more than {OUT_CAP} bytes of output",
+                }[why],
+                ended_by or "nothing (the process had already ended)",
+            ),
+        )
     if dropped:  # drop the partial first line of the tail: a URL is never kept without its scheme (RV4-3)
         nl = err.find(b"\n")
-        err = bytearray(b"[earlier stderr dropped]\n") + (err[nl + 1:] if nl != -1 else bytearray())
+        err = bytearray(b"[earlier stderr dropped]\n") + (
+            err[nl + 1 :] if nl != -1 else bytearray()
+        )
     rc = p.returncode
     o, e = out.decode("utf-8", "replace"), err.decode("utf-8", "replace")
     if rc < 0:
@@ -596,12 +832,17 @@ def proc_kill_group(p, grace):
         return None
     ended_by = None
     for sig in (signal.SIGTERM, signal.SIGKILL):
-        if sig == signal.SIGKILL and ended_by is not None:  # wait, never reap, for the child to end on SIGTERM
+        if (
+            sig == signal.SIGKILL and ended_by is not None
+        ):  # wait, never reap, for the child to end on SIGTERM
             t_end = time.monotonic() + grace
             gone = False
             while not gone and time.monotonic() < t_end:
                 try:
-                    gone = os.waitid(os.P_PID, p.pid, os.WEXITED | os.WNOHANG | os.WNOWAIT) is not None
+                    gone = (
+                        os.waitid(os.P_PID, p.pid, os.WEXITED | os.WNOHANG | os.WNOWAIT)
+                        is not None
+                    )
                 except ChildProcessError:
                     gone = True
                 if not gone:
@@ -624,7 +865,10 @@ def proc_kill_group(p, grace):
 # environment or the repository's config (core.useReplaceRefs) says; the caller's value is scrubbed first (_SCRUB),
 # then the pin is set. Shallow boundaries are not neutralised: they only REMOVE edges, which makes the engine see
 # less ancestry (diverged / attention), never more. Ground truth: docs/qa/sync_upstreams_2026_11_16_r12/.
-OBJECT_VISIBILITY_PIN = (("GIT_NO_REPLACE_OBJECTS", "1"), ("GIT_GRAFT_FILE", "/dev/null"))
+OBJECT_VISIBILITY_PIN = (
+    ("GIT_NO_REPLACE_OBJECTS", "1"),
+    ("GIT_GRAFT_FILE", "/dev/null"),
+)
 # Paths are literal (review round 13, RV12-2): every path the engine gives git ('add -- <gitlink path>') is a PATH,
 # never a pathspec pattern. Without the pin, glob characters ('lib[1]', 'lib*'), magic (':!x' = every path but x)
 # and the caller's GIT_ICASE_PATHSPECS / GIT_GLOB_PATHSPECS made 'add' stage OTHER gitlinks or miss the intended one
@@ -632,20 +876,45 @@ OBJECT_VISIBILITY_PIN = (("GIT_NO_REPLACE_OBJECTS", "1"), ("GIT_GRAFT_FILE", "/d
 # GIT_LITERAL_PATHSPECS together with any other global pathspec setting. write_git also VERIFIES after the add that
 # exactly one index entry changed (stage_pin_verified), whatever grammar or config (core.ignoreCase) git applied.
 PATH_LITERAL_PIN = (("GIT_LITERAL_PATHSPECS", "1"),)
-_SCRUB = ("GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_OBJECT_DIRECTORY", "GIT_COMMON_DIR",
-          "GIT_ALTERNATE_OBJECT_DIRECTORIES", "GIT_NAMESPACE", "GIT_EXEC_PATH", "GIT_SSH", "GIT_ASKPASS",
-          "SSH_ASKPASS", "GIT_CONFIG_PARAMETERS", "GIT_CONFIG_COUNT", "GIT_PROXY_COMMAND",
-          "GIT_CURL_VERBOSE", "GIT_REDACT_COOKIES", "GIT_PREFIX",
-          "GIT_QUARANTINE_PATH", "GIT_REPLACE_REF_BASE", "GIT_SHALLOW_FILE", "GIT_INTERNAL_SUPER_PREFIX",
-          # review round 11 (RV10-3): the rest of the repository-locating list CL_GIT_SCRUB_VARS of
-          # scripts/lib/constitution_layout.sh (a unit test asserts this tuple holds every name of that list)
-          "GIT_GRAFT_FILE", "GIT_NO_REPLACE_OBJECTS",
-          # review round 13 (RV12-2): pathspec grammar of the caller; PATH_LITERAL_PIN is set after the scrub
-          "GIT_LITERAL_PATHSPECS", "GIT_GLOB_PATHSPECS", "GIT_NOGLOB_PATHSPECS", "GIT_ICASE_PATHSPECS",
-          # review round 4: GIT_ALLOW_PROTOCOL beats -c protocol.ext.allow=never (ground truth row D2);
-          # GIT_PROTOCOL_FROM_USER changes what protocol.*.allow=user means (D5); SSH_ASKPASS_REQUIRE can force
-          # the ssh askpass (set below); GIT_SSL_NO_VERIFY turns TLS verification off
-          "GIT_ALLOW_PROTOCOL", "GIT_PROTOCOL_FROM_USER", "SSH_ASKPASS_REQUIRE", "GIT_SSL_NO_VERIFY")
+_SCRUB = (
+    "GIT_DIR",
+    "GIT_WORK_TREE",
+    "GIT_INDEX_FILE",
+    "GIT_OBJECT_DIRECTORY",
+    "GIT_COMMON_DIR",
+    "GIT_ALTERNATE_OBJECT_DIRECTORIES",
+    "GIT_NAMESPACE",
+    "GIT_EXEC_PATH",
+    "GIT_SSH",
+    "GIT_ASKPASS",
+    "SSH_ASKPASS",
+    "GIT_CONFIG_PARAMETERS",
+    "GIT_CONFIG_COUNT",
+    "GIT_PROXY_COMMAND",
+    "GIT_CURL_VERBOSE",
+    "GIT_REDACT_COOKIES",
+    "GIT_PREFIX",
+    "GIT_QUARANTINE_PATH",
+    "GIT_REPLACE_REF_BASE",
+    "GIT_SHALLOW_FILE",
+    "GIT_INTERNAL_SUPER_PREFIX",
+    # review round 11 (RV10-3): the rest of the repository-locating list CL_GIT_SCRUB_VARS of
+    # scripts/lib/constitution_layout.sh (a unit test asserts this tuple holds every name of that list)
+    "GIT_GRAFT_FILE",
+    "GIT_NO_REPLACE_OBJECTS",
+    # review round 13 (RV12-2): pathspec grammar of the caller; PATH_LITERAL_PIN is set after the scrub
+    "GIT_LITERAL_PATHSPECS",
+    "GIT_GLOB_PATHSPECS",
+    "GIT_NOGLOB_PATHSPECS",
+    "GIT_ICASE_PATHSPECS",
+    # review round 4: GIT_ALLOW_PROTOCOL beats -c protocol.ext.allow=never (ground truth row D2);
+    # GIT_PROTOCOL_FROM_USER changes what protocol.*.allow=user means (D5); SSH_ASKPASS_REQUIRE can force
+    # the ssh askpass (set below); GIT_SSL_NO_VERIFY turns TLS verification off
+    "GIT_ALLOW_PROTOCOL",
+    "GIT_PROTOCOL_FROM_USER",
+    "SSH_ASKPASS_REQUIRE",
+    "GIT_SSL_NO_VERIFY",
+)
 
 
 def git_env(base=None):
@@ -653,10 +922,14 @@ def git_env(base=None):
     for k in list(env):
         # every GIT_TRACE* variable (GIT_TRACE, _PACKET, _CURL, _PERFORMANCE, _SETUP, GIT_TRACE2, _EVENT, _PERF, ...)
         # is dropped by prefix: a trace writes protocol traffic, headers or URLs to a file or to stderr
-        if (k in _SCRUB or k.startswith(("GIT_TRACE", "GIT_CONFIG_KEY_", "GIT_CONFIG_VALUE_"))):
+        if k in _SCRUB or k.startswith(
+            ("GIT_TRACE", "GIT_CONFIG_KEY_", "GIT_CONFIG_VALUE_")
+        ):
             del env[k]
     env["GIT_TERMINAL_PROMPT"] = "0"
-    env["GIT_ASKPASS"] = ""  # empty: git runs no askpass program (D9), and it beats core.askPass (D10)
+    env["GIT_ASKPASS"] = (
+        ""  # empty: git runs no askpass program (D9), and it beats core.askPass (D10)
+    )
     env["SSH_ASKPASS_REQUIRE"] = "never"  # ssh never runs SSH_ASKPASS (D12, D13)
     env["GCM_INTERACTIVE"] = "never"
     env["GIT_SSH_COMMAND"] = "ssh -o BatchMode=yes -o ConnectTimeout=10"
@@ -670,6 +943,7 @@ def git_env(base=None):
 class GitResult:
     """One git call. ``answered`` is True only when git exited with a status the call site declared as an answer
     (and, when the call site declared a shape, the output has it). Otherwise ``why`` says why there is no answer."""
+
     def __init__(self, answered, rc, out, err, why, started=True):
         self.answered = answered
         self.rc = rc
@@ -693,7 +967,9 @@ class Runner:
         self.write_timeout = write_timeout
         self.run_id = ""
         self.env = git_env()
-        self.env_repo_ssh = dict(self.env)  # for a repository with its own core.sshCommand (F9)
+        self.env_repo_ssh = dict(
+            self.env
+        )  # for a repository with its own core.sshCommand (F9)
         self.env_repo_ssh.pop("GIT_SSH_COMMAND", None)
         self.calls = 0
         self.lock = threading.Lock()
@@ -740,9 +1016,22 @@ class Runner:
 
     def no_answer(self, repo, sub, why):
         with self.lock:
-            self.unresolved.setdefault(os.path.realpath(repo), set()).add(f"{sub}:{why}")
+            self.unresolved.setdefault(os.path.realpath(repo), set()).add(
+                f"{sub}:{why}"
+            )
 
-    def run(self, repo, args, ok, network=False, repo_ssh=False, want=None, write=False, final=False, token=None):
+    def run(
+        self,
+        repo,
+        args,
+        ok,
+        network=False,
+        repo_ssh=False,
+        want=None,
+        write=False,
+        final=False,
+        token=None,
+    ):
         """Run one git call and return a GitResult. ``ok`` = the exit statuses that are an ANSWER for this call
         (declared at every call site); ``want`` = a compiled pattern the stripped output of an exit-0 answer must
         match. Every call that gives no answer is recorded for ``repo`` (it makes the repository unresolved or
@@ -761,16 +1050,22 @@ class Runner:
         sub = args[0] if args else "?"
         if STOP_REQUESTED.is_set() and (not final or HARD_STOP.is_set()):
             self.no_answer(repo, sub, "interrupted")
-            return GitResult(False, None, "", "stopped by a signal", "interrupted", started=False)
+            return GitResult(
+                False, None, "", "stopped by a signal", "interrupted", started=False
+            )
         left = self.remaining()
         if left <= 0 and not final:
             self.no_answer(repo, sub, "deadline")
-            return GitResult(False, None, "", "run deadline passed", "deadline", started=False)
+            return GitResult(
+                False, None, "", "run deadline passed", "deadline", started=False
+            )
         if write:
             refusal = self.token_refusal(token)
             if refusal:
                 self.no_answer(repo, sub, refusal)
-                return GitResult(False, None, "", f"write refused: {refusal}", refusal, started=False)
+                return GitResult(
+                    False, None, "", f"write refused: {refusal}", refusal, started=False
+                )
         if write:
             limit = self.write_timeout
         elif final:
@@ -783,8 +1078,14 @@ class Runner:
         with self.lock:
             self.calls += 1
         try:
-            kind, code, out, err = proc_run_git(self.git, repo, args, self.env_repo_ssh if repo_ssh else self.env,
-                                                limit, level)
+            kind, code, out, err = proc_run_git(
+                self.git,
+                repo,
+                args,
+                self.env_repo_ssh if repo_ssh else self.env,
+                limit,
+                level,
+            )
         except GitRefused as e:
             self.no_answer(repo, sub, "refused")
             return GitResult(False, None, "", f"refused: {e}", "refused", started=False)
@@ -794,7 +1095,9 @@ class Runner:
                 return GitResult(False, code, out, err, "malformed-output")
             return GitResult(True, code, out, err, None)
         why = {"exit": f"rc:{code}", "signal": f"signal:{code}"}.get(kind, kind)
-        if write and why == "timeout":  # its own limit ended the write: a known failure, never an unknown state
+        if (
+            write and why == "timeout"
+        ):  # its own limit ended the write: a known failure, never an unknown state
             return GitResult(False, code, out, err, "write-killed")
         if not (network and why == "timeout"):
             self.no_answer(repo, sub, why)
@@ -829,7 +1132,14 @@ def g_out(r, repo, args, ok, want=None, final=False):
 def read_head(r, repo, final=False):
     """HEAD as a full object id, or None (unborn: rev-parse --verify exits 1; or no answer, recorded): an unread
     head is never compared, so it can never read as "unchanged" or "moved" (F3)."""
-    return g_out(r, repo, ["rev-parse", "--verify", "-q", "HEAD^{commit}"], ok=(0, 1), want=SHA_RE, final=final)
+    return g_out(
+        r,
+        repo,
+        ["rev-parse", "--verify", "-q", "HEAD^{commit}"],
+        ok=(0, 1),
+        want=SHA_RE,
+        final=final,
+    )
 
 
 def read_branch(r, repo, final=False):
@@ -854,7 +1164,9 @@ def read_branch(r, repo, final=False):
     if not name.startswith(HEADS):
         return "other", None
     short = branch_of_ref(name)
-    if short is None:  # a refs/heads/ name git itself would refuse (hand-edited HEAD): never put into a path
+    if (
+        short is None
+    ):  # a refs/heads/ name git itself would refuse (hand-edited HEAD): never put into a path
         r.no_answer(repo, "symbolic-ref", "malformed-output")
         return "unknown", None
     return "branch", short
@@ -870,8 +1182,13 @@ def count_range(r, repo, a, b):
     """(ahead_of_b, behind_b) for a vs b, or None (no answer, recorded)."""
     # the CM-SYNC-UPSTREAMS-FF-ONLY oracle matches this exact call-site text (its count_range row), so the
     # percent form stays: rewriting it to an f-string makes the gate report "oracle row with no call site".
-    out = g_out(r, repo, ["rev-list", "--left-right", "--count", "%s...%s" % (obj(a), obj(b)), "--"], ok=(0,),  # noqa: UP031
-               want=TWO_COUNTS_RE)
+    out = g_out(
+        r,
+        repo,
+        ["rev-list", "--left-right", "--count", "%s...%s" % (obj(a), obj(b)), "--"],
+        ok=(0,),  # noqa: UP031
+        want=TWO_COUNTS_RE,
+    )
     if out is None:
         return None
     parts = out.split()
@@ -913,8 +1230,15 @@ def pick_newest(shas, ancestor):
 # a read opens O_NONBLOCK|O_NOFOLLOW and requires S_ISREG on the OPEN file (fstat), so an object swapped in after the
 # lstat is still refused; a removal removes a regular file only and reports, never raises. Exemptions (stated, never
 # hidden): os.path.realpath / abspath / join (resolve names, open nothing), the controlling terminal (fs_open_tty).
-KIND_OF_MODE = ((stat.S_ISDIR, "dir"), (stat.S_ISREG, "regular"), (stat.S_ISLNK, "symlink"), (stat.S_ISFIFO, "fifo"),
-                (stat.S_ISSOCK, "socket"), (stat.S_ISCHR, "char-device"), (stat.S_ISBLK, "block-device"))
+KIND_OF_MODE = (
+    (stat.S_ISDIR, "dir"),
+    (stat.S_ISREG, "regular"),
+    (stat.S_ISLNK, "symlink"),
+    (stat.S_ISFIFO, "fifo"),
+    (stat.S_ISSOCK, "socket"),
+    (stat.S_ISCHR, "char-device"),
+    (stat.S_ISBLK, "block-device"),
+)
 READ_FLAGS = os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK | os.O_NOCTTY | os.O_CLOEXEC
 
 
@@ -956,7 +1280,9 @@ def fs_read(path, cap):
     except (FileNotFoundError, NotADirectoryError):
         return "absent", b""
     except OSError as e:
-        return ("not-regular:symlink" if e.errno == 40 else "unreadable"), b""  # ELOOP: a link swapped in
+        return (
+            "not-regular:symlink" if e.errno == 40 else "unreadable"
+        ), b""  # ELOOP: a link swapped in
     try:
         st = os.fstat(fd)
         if not stat.S_ISREG(st.st_mode):
@@ -981,7 +1307,11 @@ def fs_create_excl(path, data):
     is already there (never opened, overwritten or removed); 'unwritable'. A file this call created and could not
     write whole is removed again (it was this call's own)."""
     try:
-        fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW | os.O_CLOEXEC, 0o600)
+        fd = os.open(
+            path,
+            os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW | os.O_CLOEXEC,
+            0o600,
+        )
     except FileExistsError:
         return "exists"
     except OSError:
@@ -1024,7 +1354,16 @@ def fs_open_lock(path):
     file is a lock: the open never blocks (O_NONBLOCK; a FIFO with no writer would wait forever) and fstat must show
     a regular file, else the descriptor is closed and the object left untouched (review round 9, RV8-2 class)."""
     try:
-        fd = os.open(path, os.O_RDWR | os.O_CREAT | os.O_NOFOLLOW | os.O_NONBLOCK | os.O_NOCTTY | os.O_CLOEXEC, 0o600)
+        fd = os.open(
+            path,
+            os.O_RDWR
+            | os.O_CREAT
+            | os.O_NOFOLLOW
+            | os.O_NONBLOCK
+            | os.O_NOCTTY
+            | os.O_CLOEXEC,
+            0o600,
+        )
     except OSError as e:
         return None, e.strerror or str(e)
     try:
@@ -1109,8 +1448,17 @@ def in_progress(gitdir, common=None, branch=None):
     anything at the write-marker path that is not a regular file ('write-marker-path-not-a-file:<kind>', never
     opened or removed; RV8-2 / RV8-4). An entry that cannot be read counts as in progress ('<name>?unreadable')."""
     found = []
-    names = [(n, os.path.join(gitdir, n)) for n in ("MERGE_HEAD", "CHERRY_PICK_HEAD", "REVERT_HEAD", "BISECT_LOG",
-                                                     "rebase-merge", "rebase-apply")]
+    names = [
+        (n, os.path.join(gitdir, n))
+        for n in (
+            "MERGE_HEAD",
+            "CHERRY_PICK_HEAD",
+            "REVERT_HEAD",
+            "BISECT_LOG",
+            "rebase-merge",
+            "rebase-apply",
+        )
+    ]
     for n, path in names + lock_paths(gitdir, common, branch):
         k = path_kind(path)
         if k == "unreadable":
@@ -1200,7 +1548,7 @@ def parse_config_z(out, suffix):
     for x in out.split("\0"):
         key, _, value = x.partition("\n")
         if key.startswith("submodule.") and key.endswith("." + suffix):
-            res[key[len("submodule."):-len(suffix) - 1]] = value
+            res[key[len("submodule.") : -len(suffix) - 1]] = value
     return res
 
 
@@ -1208,9 +1556,21 @@ def update_strategies(r, repo):
     """{gitlink path: update strategy} that git would use for the submodules of ``repo`` (review round 6, RV5-7):
     submodule.<name>.update from the repository's config, else from .gitmodules; missing = 'checkout'. A command
     strategy (!...) is reported as 'command' (never its text). None when git gave no answer (recorded)."""
-    gm = r.run(repo, ["config", "--file", ".gitmodules", "-z", "--get-regexp", r"^submodule\..*\.(path|update)$"],
-               ok=(0, 1))
-    cf = r.run(repo, ["config", "-z", "--get-regexp", r"^submodule\..*\.update$"], ok=(0, 1))
+    gm = r.run(
+        repo,
+        [
+            "config",
+            "--file",
+            ".gitmodules",
+            "-z",
+            "--get-regexp",
+            r"^submodule\..*\.(path|update)$",
+        ],
+        ok=(0, 1),
+    )
+    cf = r.run(
+        repo, ["config", "-z", "--get-regexp", r"^submodule\..*\.update$"], ok=(0, 1)
+    )
     if not gm.answered or not cf.answered:
         return None
     paths = parse_config_z(gm.out, "path")
@@ -1224,7 +1584,9 @@ def update_strategies(r, repo):
 
 
 def marker_path(gitdir):
-    return os.path.join(gitdir, WRITE_MARKER) if gitdir and os.path.isabs(gitdir) else None
+    return (
+        os.path.join(gitdir, WRITE_MARKER) if gitdir and os.path.isabs(gitdir) else None
+    )
 
 
 def read_marker(gitdir):
@@ -1235,7 +1597,9 @@ def read_marker(gitdir):
     if not path:
         return None
     status, data = fs_read(path, 4096)
-    if status == "absent" or status.startswith("not-regular:"):  # not a marker: in_progress reports it (RV8-2/4)
+    if status == "absent" or status.startswith(
+        "not-regular:"
+    ):  # not a marker: in_progress reports it (RV8-2/4)
         return None
     if status != "ok":
         return "unknown"
@@ -1243,7 +1607,11 @@ def read_marker(gitdir):
         op = json.loads(data.decode("utf-8", "replace")).get("op")
     except (ValueError, AttributeError):
         return "unknown"
-    return op if op in ("fast-forward", "advance-pin", "follow-pin", "stage-pin") else "unknown"
+    return (
+        op
+        if op in ("fast-forward", "advance-pin", "follow-pin", "stage-pin")
+        else "unknown"
+    )
 
 
 def marker_write_id(gitdir):
@@ -1251,7 +1619,9 @@ def marker_write_id(gitdir):
     path = marker_path(gitdir)
     if not path:
         return None
-    status, data = fs_read(path, 4096)  # never blocks (RV8-2): a FIFO here is "not ours", never waited on
+    status, data = fs_read(
+        path, 4096
+    )  # never blocks (RV8-2): a FIFO here is "not ours", never waited on
     if status != "ok":
         return None
     try:
@@ -1269,9 +1639,21 @@ def write_marker(gitdir, op, target, run_id, write_id=""):
     path = marker_path(gitdir)
     if not path:
         return MARKER_UNWRITABLE
-    got = fs_create_excl(path, json.dumps({"op": op, "target": target, "run_id": run_id, "write_id": write_id,
-                                           "started": now_utc()}).encode())
-    return {"written": MARKER_WRITTEN, "exists": MARKER_EXISTS}.get(got, MARKER_UNWRITABLE)
+    got = fs_create_excl(
+        path,
+        json.dumps(
+            {
+                "op": op,
+                "target": target,
+                "run_id": run_id,
+                "write_id": write_id,
+                "started": now_utc(),
+            }
+        ).encode(),
+    )
+    return {"written": MARKER_WRITTEN, "exists": MARKER_EXISTS}.get(
+        got, MARKER_UNWRITABLE
+    )
 
 
 def clear_marker(gitdir):
@@ -1283,6 +1665,7 @@ def clear_marker(gitdir):
 
 class WriteToken:
     """The live write of one git dir (begin_write): its marker on disk carries ``write_id``."""
+
     def __init__(self, gitdir, op, write_id):
         self.gitdir = gitdir
         self.op = op
@@ -1326,7 +1709,9 @@ def begin_write(r, gitdir, op, target, final=False):
         return None, "blocked:write-marker-present"
     if got != MARKER_WRITTEN:
         return None, "blocked:write-marker-unwritable"
-    if not r.gd_move(gitdir, GD_WRITING):  # unreachable while gitdir_write_block holds; never a silent write
+    if not r.gd_move(
+        gitdir, GD_WRITING
+    ):  # unreachable while gitdir_write_block holds; never a silent write
         clear_marker(gitdir)
         return None, "blocked:earlier-write-unresolved:" + r.gd_state(gitdir)
     return WriteToken(gitdir, op, write_id), None
@@ -1341,7 +1726,9 @@ def end_write(r, token, res, settled=True):
     the first keeps the marker, so a later run attributes what the git dir shows to that write."""
     if token is None:
         return
-    if res.why in TOKEN_REFUSALS:  # the marker on disk is not (or no longer) this write's: never touched
+    if (
+        res.why in TOKEN_REFUSALS
+    ):  # the marker on disk is not (or no longer) this write's: never touched
         r.gd_move(token.gitdir, GD_INTERRUPTED)
     elif (res.answered and settled) or not res.started:
         if marker_write_id(token.gitdir) == token.write_id:
@@ -1360,7 +1747,11 @@ def locks_left(gitdir, branch, common=None, git_sub=None):
     its common dir, as labels (lock_paths)."""
     if not gitdir:
         return []
-    return [n for n, path in lock_paths(gitdir, common, branch, git_sub) if path_kind(path) != "absent"]
+    return [
+        n
+        for n, path in lock_paths(gitdir, common, branch, git_sub)
+        if path_kind(path) != "absent"
+    ]
 
 
 def work_tree_blob_sha(root, rel, hexlen):
@@ -1399,12 +1790,19 @@ def work_tree_left_target_content(r, repo, target):
         return True
     changed = set()
     for line in st.out.splitlines():
-        if len(line) < 4 or line[:2] in ("??", "!!"):  # an untracked or ignored path is never the write's
+        if len(line) < 4 or line[:2] in (
+            "??",
+            "!!",
+        ):  # an untracked or ignored path is never the write's
             continue
-        changed.add(line[3:].split(" -> ")[-1])  # a rename/copy entry names its destination last
+        changed.add(
+            line[3:].split(" -> ")[-1]
+        )  # a rename/copy entry names its destination last
     if not changed:
         return False
-    tree = r.run(repo.abspath, ["ls-tree", "-r", "-z", obj(target)], ok=(0,), final=True)
+    tree = r.run(
+        repo.abspath, ["ls-tree", "-r", "-z", obj(target)], ok=(0,), final=True
+    )
     if not tree.answered:
         return True
     blobs = {}
@@ -1413,7 +1811,10 @@ def work_tree_left_target_content(r, repo, target):
         bits = meta.split()
         if len(bits) == 3 and bits[1] == "blob":
             blobs[path] = bits[2]
-    return any(work_tree_blob_sha(repo.abspath, p, len(blobs[p])) == blobs[p] for p in changed & blobs.keys())
+    return any(
+        work_tree_blob_sha(repo.abspath, p, len(blobs[p])) == blobs[p]
+        for p in changed & blobs.keys()
+    )
 
 
 def write_settled(r, repo, op, target, res, pre_index):
@@ -1435,7 +1836,9 @@ def write_settled(r, repo, op, target, res, pre_index):
         return True
     if op == "stage-pin":
         links = index_gitlinks(r, repo.parent.abspath, final=True)
-        return links is not None and links.get(rec["path_in_parent"]) == rec.get("recorded_gitlink")
+        return links is not None and links.get(rec["path_in_parent"]) == rec.get(
+            "recorded_gitlink"
+        )
     head = read_head(r, repo.abspath, final=True)
     if head is None or head != rec.get("head_before"):
         return False
@@ -1452,8 +1855,12 @@ class Repo:
         self.rel = rel
         self.depth = depth
         self.parent = parent
-        self.rec = {"path": rel, "depth": depth, "parent": parent.rel if parent else None,
-                    "kind": "root" if parent is None else "submodule"}
+        self.rec = {
+            "path": rel,
+            "depth": depth,
+            "parent": parent.rel if parent else None,
+            "kind": "root" if parent is None else "submodule",
+        }
 
 
 def inspect_local(r, repo, branch):
@@ -1466,14 +1873,35 @@ def inspect_local(r, repo, branch):
     rec["branch"] = read_branch(r, p)[1]
     # one call for the three paths (the per-repository call count is a guarded budget, tests/sync/test_perf.sh);
     # the common dir is where this repository's run lock lives (RV4-11)
-    paths = (g_out(r, p, ["rev-parse", "--absolute-git-dir", "--path-format=absolute", "--git-path", "FETCH_HEAD",
-                          "--git-common-dir"], ok=(0,), want=THREE_ABS_PATHS_RE) or "").split("\n")
-    gitdir, fetch_head, common = (paths[0], paths[1], paths[2]) if len(paths) == 3 and all(paths) else ("", "", "")
+    paths = (
+        g_out(
+            r,
+            p,
+            [
+                "rev-parse",
+                "--absolute-git-dir",
+                "--path-format=absolute",
+                "--git-path",
+                "FETCH_HEAD",
+                "--git-common-dir",
+            ],
+            ok=(0,),
+            want=THREE_ABS_PATHS_RE,
+        )
+        or ""
+    ).split("\n")
+    gitdir, fetch_head, common = (
+        (paths[0], paths[1], paths[2])
+        if len(paths) == 3 and all(paths)
+        else ("", "", "")
+    )
     rec["_gitdir"] = gitdir
     rec["_common_dir"] = common
     if gitdir:
         r.register_site(gitdir, common, rec["branch"])
-    rec["in_progress"] = in_progress(gitdir, common, rec["branch"]) if gitdir else ["unknown-git-dir"]
+    rec["in_progress"] = (
+        in_progress(gitdir, common, rec["branch"]) if gitdir else ["unknown-git-dir"]
+    )
     earlier = read_marker(gitdir)
     if earlier:
         rec["write_interrupted_earlier"] = earlier
@@ -1483,13 +1911,30 @@ def inspect_local(r, repo, branch):
     remotes = []
     for n in sorted((names or "").split()):
         if not safe_remote(n):
-            remotes.append({"name": redact(n), "url": "", "fetch": "skipped", "state": "invalid-name"})
+            remotes.append(
+                {
+                    "name": redact(n),
+                    "url": "",
+                    "fetch": "skipped",
+                    "state": "invalid-name",
+                }
+            )
             continue
         # same contract as count_range above: the gate's inspect_local row matches this exact text.
         url = g_out(r, p, ["config", "--get", "remote.%s.url" % n], ok=(0, 1)) or ""  # noqa: UP031
-        register_secret(url)  # before any fetch thread starts: a secret git repeats without its URL is removed too
+        register_secret(
+            url
+        )  # before any fetch thread starts: a secret git repeats without its URL is removed too
         # "name" is what the report shows (redacted, n-2); "_name" is the real name every git call uses
-        remotes.append({"name": redact(n), "_name": n, "url": redact_url(url), "_url": url, "fetch": "not-run"})
+        remotes.append(
+            {
+                "name": redact(n),
+                "_name": n,
+                "url": redact_url(url),
+                "_url": url,
+                "fetch": "not-run",
+            }
+        )
     rec["remotes"] = remotes
     rec["_branch_wanted"] = branch
     rec["_fetch_head"] = fetch_head
@@ -1503,13 +1948,45 @@ def inspect_local(r, repo, branch):
 
 
 FETCH_FAILURE_CLASSES = (
-    ("auth", ("authentication failed", "permission denied", "could not read username", "could not read password",
-              "access denied", "invalid credentials", "http 401", "http 403", "error: 403")),
-    ("not-found", ("repository not found", "does not appear to be a git repository", "not found", "http 404",
-                   "no such file or directory")),
-    ("network", ("could not resolve host", "connection refused", "connection timed out", "network is unreachable",
-                 "no route to host", "could not read from remote", "unable to access", "failed to connect",
-                 "connection reset", "connection closed")),
+    (
+        "auth",
+        (
+            "authentication failed",
+            "permission denied",
+            "could not read username",
+            "could not read password",
+            "access denied",
+            "invalid credentials",
+            "http 401",
+            "http 403",
+            "error: 403",
+        ),
+    ),
+    (
+        "not-found",
+        (
+            "repository not found",
+            "does not appear to be a git repository",
+            "not found",
+            "http 404",
+            "no such file or directory",
+        ),
+    ),
+    (
+        "network",
+        (
+            "could not resolve host",
+            "connection refused",
+            "connection timed out",
+            "network is unreachable",
+            "no route to host",
+            "could not read from remote",
+            "unable to access",
+            "failed to connect",
+            "connection reset",
+            "connection closed",
+        ),
+    ),
 )
 TAG_REJECTED = ("would clobber existing tag",)
 
@@ -1530,7 +2007,9 @@ def fetched_branches(path):
     """Branch names the last fetch reported in FETCH_HEAD (``path``), or None when it cannot be read."""
     if not path or not os.path.isabs(path):
         return None
-    status, raw = fs_read(path, FETCH_HEAD_CAP)  # bounded memory (RV4-4), never blocks on a FIFO (round 9)
+    status, raw = fs_read(
+        path, FETCH_HEAD_CAP
+    )  # bounded memory (RV4-4), never blocks on a FIFO (round 9)
     if status != "ok":  # an oversized FETCH_HEAD is unread, never half-read
         return None
     data = raw.decode("utf-8", "replace")
@@ -1546,13 +2025,23 @@ def fetch_repo(r, repo, tags):
     for rem in repo.rec["remotes"]:
         if rem.get("state") == "invalid-name":
             continue
-        res = r.run(repo.abspath, fetch_args(rem["_name"], tags), ok=(0, 1, 128), network=True,
-                    repo_ssh=repo.rec.get("ssh") == "core.sshCommand")
+        res = r.run(
+            repo.abspath,
+            fetch_args(rem["_name"], tags),
+            ok=(0, 1, 128),
+            network=True,
+            repo_ssh=repo.rec.get("ssh") == "core.sshCommand",
+        )
         if not res.answered:
             # timeout / deadline: the remote did not answer in time (its state, unreachable / not fetched);
             # any other no-answer (a signal, an unexpected status, ...) is recorded by r.run and makes the run BLIND
-            rem["fetch"] = res.why if res.why in TIME_WHYS else \
-                "not-fetched-interrupted" if res.why in STOP_WHYS else "no-answer"
+            rem["fetch"] = (
+                res.why
+                if res.why in TIME_WHYS
+                else "not-fetched-interrupted"
+                if res.why in STOP_WHYS
+                else "no-answer"
+            )
             rem["fetch_failure"] = res.why
             rem["fetch_error"] = redact(res.err).strip()[-300:] or res.why
             continue
@@ -1594,7 +2083,9 @@ def resolve_ref_exact(r, repo, ref, notes=None):
         r.no_answer(repo, "for-each-ref", "malformed-output")
         return GitResult(False, res.rc, res.out, res.err, "malformed-output"), None
     hits = [x for x in rows if x[0] == ref]
-    if len(hits) > 1 or any(not SHA_RE.match(x[3]) or (x[5] and not SHA_RE.match(x[5])) for x in hits):
+    if len(hits) > 1 or any(
+        not SHA_RE.match(x[3]) or (x[5] and not SHA_RE.match(x[5])) for x in hits
+    ):
         r.no_answer(repo, "for-each-ref", "malformed-output")
         return GitResult(False, res.rc, res.out, res.err, "malformed-output"), None
     if not hits:
@@ -1620,10 +2111,16 @@ def evaluate_upstream(r, repo, branch):
         if rem.get("state") == "invalid-name":
             continue
         notes = {}
-        res, sha = resolve_ref_exact(r, p, "refs/remotes/{}/{}".format(rem["_name"], branch), notes)
+        res, sha = resolve_ref_exact(
+            r, p, "refs/remotes/{}/{}".format(rem["_name"], branch), notes
+        )
         if not res.answered:  # no answer is not "no main" (review round 6, RV5-6): the remote's state is unknown
             rem["main_sha"] = None
-            rem["state"] = rem["fetch"] if rem.get("fetch") in ("not-fetched-interrupted", "deadline") else "unknown"
+            rem["state"] = (
+                rem["fetch"]
+                if rem.get("fetch") in ("not-fetched-interrupted", "deadline")
+                else "unknown"
+            )
             if rem["state"] == "deadline":
                 rem["state"] = "not-fetched-deadline"
             unknown = True
@@ -1634,7 +2131,9 @@ def evaluate_upstream(r, repo, branch):
             rem["stale_tracking_ref"] = bool(sha)
             sha = None
         rem["main_sha"] = sha
-        if notes.get("symbolic"):  # review round 13 (RV12-1): never an upstream; reported by name, never silent
+        if notes.get(
+            "symbolic"
+        ):  # review round 13 (RV12-1): never an upstream; reported by name, never silent
             rem["symbolic_tracking_ref"] = True
         if rem.get("fetch") in ("failed", "timeout", "no-answer"):
             rem["state"] = "unreachable"
@@ -1646,9 +2145,14 @@ def evaluate_upstream(r, repo, branch):
             rem["state"] = "no-main"
         if sha:
             mains[rem["name"]] = sha
-    newest = pick_newest(list(mains.values()), lambda a, b: bool(is_ancestor(r, p, a, b)))
-    rec["upstream_state"] = ("unknown" if unknown else "none") if not mains else \
-        ("linear" if newest else "upstreams-diverged")
+    newest = pick_newest(
+        list(mains.values()), lambda a, b: bool(is_ancestor(r, p, a, b))
+    )
+    rec["upstream_state"] = (
+        ("unknown" if unknown else "none")
+        if not mains
+        else ("linear" if newest else "upstreams-diverged")
+    )
     rec["target"] = newest
     head = rec.get("head_before")
     for rem in rec["remotes"]:
@@ -1660,7 +2164,11 @@ def evaluate_upstream(r, repo, branch):
             rem.setdefault("state", "unknown")
             continue
         rem["ahead"], rem["behind"] = c
-        if rem.get("state") not in ("unreachable", "not-fetched-deadline", "not-fetched-interrupted"):
+        if rem.get("state") not in (
+            "unreachable",
+            "not-fetched-deadline",
+            "not-fetched-interrupted",
+        ):
             rem["state"] = classify(*c)
     if head and newest:
         c = count_range(r, p, head, newest)
@@ -1702,19 +2210,37 @@ def evaluate_pin(r, repo, gitlink, own_orgs):
     elif not present:
         pin["state"] = "unfetchable"
     else:
-        res = r.run(p, ["for-each-ref", "--contains", obj(gitlink), "--format=" + FER_CONTAINS_FORMAT, "refs/remotes"],
-                    ok=(0,))
+        res = r.run(
+            p,
+            [
+                "for-each-ref",
+                "--contains",
+                obj(gitlink),
+                "--format=" + FER_CONTAINS_FORMAT,
+                "refs/remotes",
+            ],
+            ok=(0,),
+        )
         refs = contained_refs(r, p, res)
         branch = rec.get("_branch_wanted", "main")
         # exact match (F13): refs/remotes/<remote>/feature/main is NOT <remote>'s main
-        mains = {"refs/remotes/{}/{}".format(m.get("_name"), branch) for m in rec.get("remotes", [])
-                 if m.get("state") != "invalid-name" and not m.get("branch_gone_upstream")}
+        mains = {
+            "refs/remotes/{}/{}".format(m.get("_name"), branch)
+            for m in rec.get("remotes", [])
+            if m.get("state") != "invalid-name" and not m.get("branch_gone_upstream")
+        }
         target = rec.get("target")
         # RV13-5: only a ref under a CONFIGURED remote is "on a remote" (a stale refs/remotes/ghost/x of a remote
         # that is not configured is not fetchable by anyone who clones this repository's configuration)
-        configured = {str(m.get("_name")) for m in rec.get("remotes", []) if m.get("_name")}
+        configured = {
+            str(m.get("_name")) for m in rec.get("remotes", []) if m.get("_name")
+        }
         if refs is not None:
-            refs = [x for x in refs if any(x.startswith(f"refs/remotes/{n}/") for n in configured)]
+            refs = [
+                x
+                for x in refs
+                if any(x.startswith(f"refs/remotes/{n}/") for n in configured)
+            ]
         if refs is None:
             pin["state"] = "unknown"
         elif not refs:
@@ -1740,8 +2266,13 @@ def reasons_for(rec, strict_pins, branch):
         st = rec.get("pin", {}).get("state")
         # absent / uninitialised are ordinary states (attention only with --strict-pins); a path that is not a
         # directory, a cycle and an unreadable submodule always need attention (review round 3, F1)
-        if (st in ("not-a-directory", "cycle", "unreadable", "unsafe-path", "outside-parent")
-                or (strict_pins and st in ("absent", "uninitialised"))):
+        if st in (
+            "not-a-directory",
+            "cycle",
+            "unreadable",
+            "unsafe-path",
+            "outside-parent",
+        ) or (strict_pins and st in ("absent", "uninitialised")):
             reasons.append("pin-" + st)
         return reasons
     if rec.get("depth_limited_gitlinks"):
@@ -1750,7 +2281,9 @@ def reasons_for(rec, strict_pins, branch):
         reasons.append("kept-on-branch:" + rec["kept_on_branch"])
     earlier = rec.get("write_interrupted_earlier")
     leftovers = bool(rec.get("dirty") or rec.get("in_progress"))
-    if earlier and leftovers:  # what the tree shows is attributed to that write, never blamed on the user (RV5-1)
+    if (
+        earlier and leftovers
+    ):  # what the tree shows is attributed to that write, never blamed on the user (RV5-1)
         reasons.append("write-interrupted-earlier:" + earlier)
     tail = "-since-write-interrupted" if earlier and leftovers else ""
     if rec.get("dirty"):
@@ -1782,8 +2315,13 @@ def reasons_for(rec, strict_pins, branch):
     if rec["kind"] == "root" and rec.get("branch") != branch:
         reasons.append("root-not-on-" + branch)
     if rec.get("branch") == branch and rec.get("upstream_state") == "none":
-        reasons.append("no-upstream-" + branch)  # no remote, or no remote has <branch> (m-2): never "current"
-    if rec.get("branch") == branch and rec.get("local_vs_target") in ("diverged", "ahead"):
+        reasons.append(
+            "no-upstream-" + branch
+        )  # no remote, or no remote has <branch> (m-2): never "current"
+    if rec.get("branch") == branch and rec.get("local_vs_target") in (
+        "diverged",
+        "ahead",
+    ):
         reasons.append("local-" + rec["local_vs_target"])
     pin = rec.get("pin")
     if pin:
@@ -1797,7 +2335,11 @@ def reasons_for(rec, strict_pins, branch):
     # a gitlink the user STAGED (index differs from HEAD's tree) before this run: never replaced (RV4-2)
     reasons += ["gitlink-staged:" + x for x in rec.get("gitlink_staged", [])]
     # a write the guarded writer refused because something changed after inspection (RV4-1): never silent
-    reasons += ["write-" + x["why"] for x in rec.get("actions", []) if str(x.get("why", "")).startswith("blocked:")]
+    reasons += [
+        "write-" + x["why"]
+        for x in rec.get("actions", [])
+        if str(x.get("why", "")).startswith("blocked:")
+    ]
     return reasons
 
 
@@ -1819,21 +2361,34 @@ def discover(r, root, max_depth):
     def walk(repo):
         out.append(repo)
         real = os.path.realpath(repo.abspath)
-        if real in seen:  # the same repository reached twice: never inspected twice, always reported
+        if (
+            real in seen
+        ):  # the same repository reached twice: never inspected twice, always reported
             repo.rec["initialised"] = False
-            repo.rec["pin"] = {"gitlink": repo.rec.get("recorded_gitlink"), "state": "cycle"}
+            repo.rec["pin"] = {
+                "gitlink": repo.rec.get("recorded_gitlink"),
+                "state": "cycle",
+            }
             return
         seen.add(real)
-        links = index_gitlinks(r, repo.abspath)  # no answer (None): recorded, this repository is blind
+        links = index_gitlinks(
+            r, repo.abspath
+        )  # no answer (None): recorded, this repository is blind
         if repo.depth >= max_depth:
-            if links:  # submodules below the depth limit are never silently out of the report
+            if (
+                links
+            ):  # submodules below the depth limit are never silently out of the report
                 repo.rec["depth_limited_gitlinks"] = len(links)
             return
-        links = links or {}  # no answer: no children (the no-answer is recorded, the repository is blind)
+        links = (
+            links or {}
+        )  # no answer: no children (the no-answer is recorded, the repository is blind)
         if links:  # a gitlink staged in the index that HEAD's tree does not record: the user's (RV4-2)
             heads = head_gitlinks(r, repo.abspath)
             if heads is not None:
-                repo.rec["gitlink_staged"] = sorted(redact(x) for x in links if heads.get(x) != links[x])
+                repo.rec["gitlink_staged"] = sorted(
+                    redact(x) for x in links if heads.get(x) != links[x]
+                )
         real_parent = os.path.realpath(repo.abspath)
         for path in sorted(links):
             child_abs = os.path.join(repo.abspath, path)
@@ -1843,7 +2398,9 @@ def discover(r, root, max_depth):
             child.rec["path_in_parent"] = path
             if not safe_relpath(path):  # never used, never omitted (RV4-13)
                 state = "unsafe-path"
-            elif not (os.path.realpath(os.path.dirname(child_abs)) + os.sep).startswith(real_parent + os.sep):
+            elif not (os.path.realpath(os.path.dirname(child_abs)) + os.sep).startswith(
+                real_parent + os.sep
+            ):
                 # a DIRECTORY on the way is a symbolic link that leaves the parent (RV4-15); the last component
                 # itself is probed with lstat below (a link there is not-a-directory, never followed)
                 state = "outside-parent"
@@ -1864,15 +2421,30 @@ def discover(r, root, max_depth):
 
 
 # ───────────────────────────── integration ─────────────────────────────
-BLOCKING_PREFIXES = ("dirty-tree", "in-progress", "upstreams-diverged", "local-", "unreachable", "invalid-remote",
-                     "root-not-on-", "head-unreadable", "tag-rejected", "no-upstream-",
-                     "write-blocked", "head-changed-during-run", "write-interrupted-earlier", "write-killed")
+BLOCKING_PREFIXES = (
+    "dirty-tree",
+    "in-progress",
+    "upstreams-diverged",
+    "local-",
+    "unreachable",
+    "invalid-remote",
+    "root-not-on-",
+    "head-unreadable",
+    "tag-rejected",
+    "no-upstream-",
+    "write-blocked",
+    "head-changed-during-run",
+    "write-interrupted-earlier",
+    "write-killed",
+)
 # gitlink-staged:<path> is attention, never blocking for the whole repository: the staged path itself is protected
 # where it matters, at write time (write_git step 3: an advance or follow over a staged value is refused), and a
 # pin this engine staged in an earlier --advance-pins run must not stop the rest of the tree (RV4-2)
 
 
-def integrate(r, repos, branch, advance_pins, advance_third_party, strict_pins, consent):
+def integrate(
+    r, repos, branch, advance_pins, advance_third_party, strict_pins, consent
+):
     """Pre-order: parents move first, their clean children follow the new recorded gitlink."""
     blocked_paths = set()
     for repo in repos:
@@ -1897,7 +2469,9 @@ def integrate(r, repos, branch, advance_pins, advance_third_party, strict_pins, 
             rec["actions"].append({"op": "none", "why": ",".join(local_block)})
             blocked_paths.add(repo.rel)
             continue
-        moved = bool(rec.get("followed"))  # it followed its own parent's new gitlink earlier in this run
+        moved = bool(
+            rec.get("followed")
+        )  # it followed its own parent's new gitlink earlier in this run
         if rec.get("branch") == branch:
             if rec.get("local_vs_target") == "behind" and consent.get("integrate"):
                 res = write_git(r, repo, "fast-forward", rec["target"])
@@ -1905,16 +2479,28 @@ def integrate(r, repos, branch, advance_pins, advance_third_party, strict_pins, 
                     blocked_paths.add(repo.rel)
                     continue
                 moved = True
-                if repo.parent is not None:  # F11: the parent's work tree now shows a modified gitlink
-                    repo.parent.rec.setdefault("gitlink_modified", []).append(rec["path_in_parent"])
+                if (
+                    repo.parent is not None
+                ):  # F11: the parent's work tree now shows a modified gitlink
+                    repo.parent.rec.setdefault("gitlink_modified", []).append(
+                        rec["path_in_parent"]
+                    )
         elif repo.parent is not None:
             pin = rec.get("pin") or {}
-            want = (advance_pins and consent.get("pins") and not rec.get("followed") and pin.get("state") == "behind-main"
-                    and pin.get("checkout") == "at-pin" and rec.get("head_before") == pin.get("gitlink")
-                    and (rec.get("own_org") or advance_third_party))
+            want = (
+                advance_pins
+                and consent.get("pins")
+                and not rec.get("followed")
+                and pin.get("state") == "behind-main"
+                and pin.get("checkout") == "at-pin"
+                and rec.get("head_before") == pin.get("gitlink")
+                and (rec.get("own_org") or advance_third_party)
+            )
             if want and rec.get("branch") is not None:
                 # a submodule checked out on a local branch is never detached (as for follow-pin; review round 3, F3)
-                rec["actions"].append({"op": "none", "why": "advance-skipped:submodule-on-branch"})
+                rec["actions"].append(
+                    {"op": "none", "why": "advance-skipped:submodule-on-branch"}
+                )
                 rec["kept_on_branch"] = "advance-pin"
             elif want and not_followed(r, repo, "advance-skipped"):
                 pass  # the submodule's update strategy is not checkout: never checked out by the engine (RV5-7)
@@ -1926,7 +2512,11 @@ def integrate(r, repos, branch, advance_pins, advance_third_party, strict_pins, 
                 moved = True
         # only a parent that moved in THIS run follows, never after a stop; a parent without initialised children
         # reads nothing more (review round 6: no read after the deadline that has nothing to decide)
-        if moved and not STOP_REQUESTED.is_set() and any(c.parent is repo and c.rec.get("initialised") for c in repos):
+        if (
+            moved
+            and not STOP_REQUESTED.is_set()
+            and any(c.parent is repo and c.rec.get("initialised") for c in repos)
+        ):
             follow_children(r, repo, repos, consent)
     # head_after is read for EVERY initialised repository, after the whole pass (review round 3, F2): a repository
     # that followed its parent, or whose write answered nothing or failed half-way, and was then skipped above, is
@@ -1962,10 +2552,14 @@ def restore_command(parent_path, path, stage, before):
     is reported, not restorable by one command."""
     if stage != "0":
         return None
-    def q(text):  # POSIX single-quote quoting (no shlex: the gate allow-lists the imports)
+
+    def q(
+        text,
+    ):  # POSIX single-quote quoting (no shlex: the gate allow-lists the imports)
         if text and re.match(r"[A-Za-z0-9@%+=:,./_-]+\Z", text):
             return text
         return "'" + text.replace("'", "'\"'\"'") + "'"
+
     base = f"git -C {q(parent_path)} -c core.ignoreCase=false"
     if before is None:
         return f"GIT_LITERAL_PATHSPECS=1 {base} rm --cached -- {q(path)}"
@@ -1983,18 +2577,30 @@ def stage_pin_verified(r, repo, target, pre_raw, detail=None):
         return "no-answer", []
     before, after = index_entries(pre_raw), index_entries(raw[0])
     path = repo.rec["path_in_parent"]
-    changed = sorted({k for k in set(before) | set(after) if before.get(k) != after.get(k)})
+    changed = sorted(
+        {k for k in set(before) | set(after) if before.get(k) != after.get(k)}
+    )
     others = sorted({k[0] for k in changed if k[0] != path})
     if others and detail is not None:
         # RV13-1: the value of EVERY other changed entry before and after the add, with the command that restores it
         for k in changed:
             if k[0] != path:
-                detail.append({"path": redact(k[0]), "stage": k[1], "before": entry_text(before.get(k)),
-                               "after": entry_text(after.get(k)),
-                               "restore": restore_command(repo.parent.abspath, k[0], k[1], before.get(k))})
+                detail.append(
+                    {
+                        "path": redact(k[0]),
+                        "stage": k[1],
+                        "before": entry_text(before.get(k)),
+                        "after": entry_text(after.get(k)),
+                        "restore": restore_command(
+                            repo.parent.abspath, k[0], k[1], before.get(k)
+                        ),
+                    }
+                )
     if others:
         return "other-entries", others
-    if after.get((path, "0")) != ("160000", target, "0") or [k for k in after if k[0] == path and k[1] != "0"]:
+    if after.get((path, "0")) != ("160000", target, "0") or [
+        k for k in after if k[0] == path and k[1] != "0"
+    ]:
         return "not-staged", []
     return "exact", []
 
@@ -2011,18 +2617,27 @@ def write_git(r, repo, op, target):
     #    that was never read (dirty, branch, in-progress, ...) and an unread field is not "clean" (review round 3:
     #    a follow-pin wrote a child whose own status had been killed). Checked here, so every write path has it.
     if r.unresolved_for(p):
-        rec["actions"].append({"op": "none", "why": "unresolved:earlier-no-answer", "for": op})
+        rec["actions"].append(
+            {"op": "none", "why": "unresolved:earlier-no-answer", "for": op}
+        )
         return "no-answer"
     # 1. the tree is still clean and no operation is in progress, read NOW (§11.4.84); a status that does not
     #    answer is never "clean" (review round 2, K11)
     st = r.run(p, STATUS_ARGS, ok=(0,))
     if not st.answered:
-        rec["actions"].append({"op": "none", "why": "unresolved:status-recheck", "for": op})
+        rec["actions"].append(
+            {"op": "none", "why": "unresolved:status-recheck", "for": op}
+        )
         return "no-answer"
-    busy = (in_progress(rec["_gitdir"], rec.get("_common_dir"), rec.get("branch")) if rec.get("_gitdir")
-            else ["unknown-git-dir"])
+    busy = (
+        in_progress(rec["_gitdir"], rec.get("_common_dir"), rec.get("branch"))
+        if rec.get("_gitdir")
+        else ["unknown-git-dir"]
+    )
     if st.out.strip() or busy:
-        rec["actions"].append({"op": "none", "why": "blocked:tree-changed-before-write", "for": op})
+        rec["actions"].append(
+            {"op": "none", "why": "blocked:tree-changed-before-write", "for": op}
+        )
         return "blocked"
     # 2. no ignored (expendable to git) file would be overwritten or removed (F4, review round 2 I-3)
     guard = clobber_guard(r, repo, target)
@@ -2034,17 +2649,25 @@ def write_git(r, repo, op, target):
         links = index_gitlinks(r, repo.parent.abspath)
         tree = head_gitlinks(r, repo.parent.abspath)
         if links is None or tree is None:
-            rec["actions"].append({"op": "none", "why": "unresolved:parent-index", "for": op})
+            rec["actions"].append(
+                {"op": "none", "why": "unresolved:parent-index", "for": op}
+            )
             return "no-answer"
         path = rec["path_in_parent"]
-        if links.get(path) != rec.get("recorded_gitlink") or tree.get(path) != rec.get("recorded_gitlink"):
-            rec["actions"].append({"op": "none", "why": "blocked:parent-index-changed", "for": op})
+        if links.get(path) != rec.get("recorded_gitlink") or tree.get(path) != rec.get(
+            "recorded_gitlink"
+        ):
+            rec["actions"].append(
+                {"op": "none", "why": "blocked:parent-index-changed", "for": op}
+            )
             return "blocked"
         # 3a. the parent's git dir must be able to take the stage-pin NOW, before the child is moved (review round 8,
         #    RV7-1): a sibling's killed or interrupted write, a marker, or a lock there blocks this advance whole
         pblock = gitdir_write_block(r, repo.parent.rec.get("_gitdir") or "")
         if pblock:
-            rec["actions"].append({"op": "none", "why": "blocked:parent-" + pblock, "for": op})
+            rec["actions"].append(
+                {"op": "none", "why": "blocked:parent-" + pblock, "for": op}
+            )
             return "blocked"
     # 3b. a gitlink the user has STAGED in this repository (index differs from HEAD's tree), read NOW, that the
     #    move would change is never overwritten: blocked before git (review round 6, RV5-3; git itself would refuse
@@ -2052,17 +2675,23 @@ def write_git(r, repo, op, target):
     pre_index = []
     links = index_gitlinks(r, p, raw=pre_index)
     if links is None:
-        rec["actions"].append({"op": "none", "why": "unresolved:staged-gitlinks", "for": op})
+        rec["actions"].append(
+            {"op": "none", "why": "unresolved:staged-gitlinks", "for": op}
+        )
         return "no-answer"
     if links:
         heads = head_gitlinks(r, p)
         theirs = tree_gitlinks(r, p, target) if heads is not None else None
         if heads is None or theirs is None:
-            rec["actions"].append({"op": "none", "why": "unresolved:staged-gitlinks", "for": op})
+            rec["actions"].append(
+                {"op": "none", "why": "unresolved:staged-gitlinks", "for": op}
+            )
             return "no-answer"
         staged = [x for x in set(links) | set(heads) if links.get(x) != heads.get(x)]
         if [x for x in staged if theirs.get(x) != heads.get(x)]:
-            rec["actions"].append({"op": "none", "why": "blocked:gitlink-staged-would-change", "for": op})
+            rec["actions"].append(
+                {"op": "none", "why": "blocked:gitlink-staged-would-change", "for": op}
+            )
             return "blocked"
     # 4. the LAST checks, immediately before the write (RV4-1): HEAD and the symbolic ref, read NOW, must be what
     #    inspection saw. A user who committed, switched branch or checked out a branch after inspection is never
@@ -2072,17 +2701,26 @@ def write_git(r, repo, op, target):
     head_now = read_head(r, p)
     if head_now is None or head_now != rec.get("head_before"):
         if r.unresolved_for(p):
-            rec["actions"].append({"op": "none", "why": "unresolved:head-recheck", "for": op})
+            rec["actions"].append(
+                {"op": "none", "why": "unresolved:head-recheck", "for": op}
+            )
             return "no-answer"
-        rec["actions"].append({"op": "none", "why": "blocked:head-changed-before-write", "for": op})
+        rec["actions"].append(
+            {"op": "none", "why": "blocked:head-changed-before-write", "for": op}
+        )
         return "blocked"
     kind, name = read_branch(r, p)
     if kind == "unknown":
-        rec["actions"].append({"op": "none", "why": "unresolved:branch-recheck", "for": op})
+        rec["actions"].append(
+            {"op": "none", "why": "unresolved:branch-recheck", "for": op}
+        )
         return "no-answer"
-    if (op == "fast-forward" and (kind, name) != ("branch", rec.get("branch"))) or \
-            (op != "fast-forward" and kind != "detached"):
-        rec["actions"].append({"op": "none", "why": "blocked:branch-changed-before-write", "for": op})
+    if (op == "fast-forward" and (kind, name) != ("branch", rec.get("branch"))) or (
+        op != "fast-forward" and kind != "detached"
+    ):
+        rec["actions"].append(
+            {"op": "none", "why": "blocked:branch-changed-before-write", "for": op}
+        )
         return "blocked"
     # 5. the write: the marker first (a write that does not end normally is attributed later), then git under the
     #    write's own limit (a stop signal, the per-call timeout and the run deadline never end it; RV5-1)
@@ -2096,23 +2734,47 @@ def write_git(r, repo, op, target):
         rec["actions"].append({"op": "none", "why": why, "for": op})
         return "blocked"
     if op == "fast-forward":
-        res = r.run(p, ["merge", "--ff-only", obj(target)], ok=(0, 1, 128), write=True, token=tok)
+        res = r.run(
+            p,
+            ["merge", "--ff-only", obj(target)],
+            ok=(0, 1, 128),
+            write=True,
+            token=tok,
+        )
     else:
-        res = r.run(p, ["checkout", "--quiet", "--detach", obj(target)], ok=(0, 1, 128), write=True, token=tok)
+        res = r.run(
+            p,
+            ["checkout", "--quiet", "--detach", obj(target)],
+            ok=(0, 1, 128),
+            write=True,
+            token=tok,
+        )
     act["rc"] = res.rc
-    act["error"] = redact(res.err).strip()[-300:] if (res.rc or not res.answered) else ""
-    settled = write_settled(r, repo, op, target, res, pre_index[0] if pre_index else None) if res.answered else True
+    act["error"] = (
+        redact(res.err).strip()[-300:] if (res.rc or not res.answered) else ""
+    )
+    settled = (
+        write_settled(r, repo, op, target, res, pre_index[0] if pre_index else None)
+        if res.answered
+        else True
+    )
     end_write(r, tok, res, settled)
-    if res.answered and not settled:  # git answered, the repository shows a half-done write (RV8-1): marker kept
+    if (
+        res.answered and not settled
+    ):  # git answered, the repository shows a half-done write (RV8-1): marker kept
         act["why"] = "write-left-changes:" + op
-        act["locks_left"] = locks_left(gitdir, rec.get("branch"), rec.get("_common_dir"), OP_GIT[op])
+        act["locks_left"] = locks_left(
+            gitdir, rec.get("branch"), rec.get("_common_dir"), OP_GIT[op]
+        )
         rec["actions"].append(act)
         rec["write_left_changes"] = op
         rec["failed"] = True
         return "failed"
     if res.why == "write-killed":
         act["why"] = "write-killed:" + op
-        act["locks_left"] = locks_left(gitdir, rec.get("branch"), rec.get("_common_dir"))
+        act["locks_left"] = locks_left(
+            gitdir, rec.get("branch"), rec.get("_common_dir")
+        )
         rec["actions"].append(act)
         rec["write_killed"] = op
         rec["failed"] = True
@@ -2134,9 +2796,16 @@ def write_git(r, repo, op, target):
         act["why"] = "unresolved:post-write-verify"
         rec["actions"].append(act)
         return "no-answer"
-    if after != target or (op == "fast-forward" and (kind2, name2) != ("branch", rec.get("branch"))) or \
-            (op != "fast-forward" and kind2 != "detached"):
-        act["why"] = "head-not-at-target-after-write" if after != target else "branch-changed-during-write"
+    if (
+        after != target
+        or (op == "fast-forward" and (kind2, name2) != ("branch", rec.get("branch")))
+        or (op != "fast-forward" and kind2 != "detached")
+    ):
+        act["why"] = (
+            "head-not-at-target-after-write"
+            if after != target
+            else "branch-changed-during-write"
+        )
         rec["actions"].append(act)
         rec["failed"] = True
         return "failed"
@@ -2154,16 +2823,30 @@ def write_git(r, repo, op, target):
         if why2:
             act["why"] = why2
             rec["actions"].append(act)
-            rec["failed"] = True  # the child moved and its pin was not staged: never silent
+            rec["failed"] = (
+                True  # the child moved and its pin was not staged: never silent
+            )
             return "failed"
-        res2 = r.run(repo.parent.abspath, ["add", "--", rec["path_in_parent"]], ok=(0, 128), write=True, final=True,
-                     token=tok2)
-        settled2 = write_settled(r, repo, "stage-pin", target, res2, None) if res2.answered else True
+        res2 = r.run(
+            repo.parent.abspath,
+            ["add", "--", rec["path_in_parent"]],
+            ok=(0, 128),
+            write=True,
+            final=True,
+            token=tok2,
+        )
+        settled2 = (
+            write_settled(r, repo, "stage-pin", target, res2, None)
+            if res2.answered
+            else True
+        )
         end_write(r, tok2, res2, settled2)
         act["staged_rc"] = res2.rc
         if res2.answered and not settled2:
             act["why"] = "write-left-changes:stage-pin"
-            act["locks_left"] = locks_left(pgitdir, None, repo.parent.rec.get("_common_dir"), "add")
+            act["locks_left"] = locks_left(
+                pgitdir, None, repo.parent.rec.get("_common_dir"), "add"
+            )
             rec["actions"].append(act)
             repo.parent.rec["write_left_changes"] = "stage-pin"
             repo.parent.rec["failed"] = True
@@ -2171,7 +2854,9 @@ def write_git(r, repo, op, target):
             return "failed"
         if res2.why == "write-killed":
             act["why"] = "write-killed:stage-pin"
-            act["locks_left"] = locks_left(pgitdir, None, repo.parent.rec.get("_common_dir"))
+            act["locks_left"] = locks_left(
+                pgitdir, None, repo.parent.rec.get("_common_dir")
+            )
             rec["actions"].append(act)
             repo.parent.rec["write_killed"] = "stage-pin"
             repo.parent.rec["failed"] = True
@@ -2179,7 +2864,9 @@ def write_git(r, repo, op, target):
             return "failed"
         if not res2.answered or res2.rc != 0:
             act["error"] = redact(res2.err).strip()[-300:]
-            if not res2.answered:  # the child moved, the pin was not staged: say why (review round 7)
+            if (
+                not res2.answered
+            ):  # the child moved, the pin was not staged: say why (review round 7)
                 act["why"] = "unresolved:stage-pin:" + str(res2.why)
             rec["actions"].append(act)
             if res2.answered:
@@ -2190,10 +2877,16 @@ def write_git(r, repo, op, target):
         detail = []
         verdict, others = stage_pin_verified(r, repo, target, pre_parent[0], detail)
         if verdict != "exact":
-            act["why"] = ("unresolved:stage-pin-verify" if verdict == "no-answer" else "stage-pin-not-exact:" + verdict)
+            act["why"] = (
+                "unresolved:stage-pin-verify"
+                if verdict == "no-answer"
+                else "stage-pin-not-exact:" + verdict
+            )
             if others:
                 act["staged_other"] = [redact(x) for x in others[:20]]
-                act["staged_other_detail"] = detail[:20]  # before / after / restore command, not restored by the engine
+                act["staged_other_detail"] = detail[
+                    :20
+                ]  # before / after / restore command, not restored by the engine
             rec["actions"].append(act)
             if verdict == "no-answer":
                 return "no-answer"
@@ -2211,13 +2904,19 @@ def ignored_clobbers(r, path, target):
     ignored files as expendable). [] = none, None = no answer (recorded; the caller blocks). Files are listed one
     by one (no --directory): a collapsed ``build/`` entry would falsely block a target that only adds
     ``build/x``, while each ignored file is checked against the target's files and directories."""
-    res = r.run(path, ["ls-files", "-z", "--others", "--ignored", "--exclude-standard"], ok=(0,))
+    res = r.run(
+        path, ["ls-files", "-z", "--others", "--ignored", "--exclude-standard"], ok=(0,)
+    )
     if not res.answered:
         return None
     ignored = sorted({x.rstrip("/") for x in res.out.split("\0") if x.strip("/")})
     if not ignored:
         return []
-    res = r.run(path, ["ls-tree", "-r", "-z", "--name-only", "--full-tree", obj(target)], ok=(0,))
+    res = r.run(
+        path,
+        ["ls-tree", "-r", "-z", "--name-only", "--full-tree", obj(target)],
+        ok=(0,),
+    )
     if not res.answered:
         return None
     files = {x for x in res.out.split("\0") if x}
@@ -2241,11 +2940,18 @@ def clobber_guard(r, repo, target):
         return "clear"
     rec = repo.rec
     if hits is None:
-        rec.setdefault("actions", []).append({"op": "none", "why": "unresolved:ignored-file-check"})
+        rec.setdefault("actions", []).append(
+            {"op": "none", "why": "unresolved:ignored-file-check"}
+        )
         return "no-answer"
     rec["ignored_clobber"] = [redact(x) for x in hits[:20]]
-    rec.setdefault("actions", []).append({"op": "none", "why": "ignored-file-would-be-overwritten",
-                                          "paths": rec["ignored_clobber"]})
+    rec.setdefault("actions", []).append(
+        {
+            "op": "none",
+            "why": "ignored-file-would-be-overwritten",
+            "paths": rec["ignored_clobber"],
+        }
+    )
     return "blocked"
 
 
@@ -2258,13 +2964,19 @@ def not_followed(r, child, label):
         parent.rec["_update_strategies"] = update_strategies(r, parent.abspath)
     strategies = parent.rec["_update_strategies"]
     if strategies is None:
-        child.rec.setdefault("actions", []).append({"op": "none", "why": "unresolved:update-strategy"})
+        child.rec.setdefault("actions", []).append(
+            {"op": "none", "why": "unresolved:update-strategy"}
+        )
         return True
     strategy = strategies.get(child.rec.get("path_in_parent"), "checkout")
     if strategy == "checkout":
         return False
-    child.rec["not_followed"] = strategy if re.match(r"^[a-z]{1,20}$", strategy) else "other"
-    child.rec.setdefault("actions", []).append({"op": "none", "why": "{}:update-{}".format(label, child.rec["not_followed"])})
+    child.rec["not_followed"] = (
+        strategy if re.match(r"^[a-z]{1,20}$", strategy) else "other"
+    )
+    child.rec.setdefault("actions", []).append(
+        {"op": "none", "why": "{}:update-{}".format(label, child.rec["not_followed"])}
+    )
     return True
 
 
@@ -2280,21 +2992,33 @@ def follow_children(r, repo, repos, consent):
         path = c.rec["path_in_parent"]
         old = c.rec.get("recorded_gitlink")
         if tree is None or index is None:
-            c.rec.setdefault("actions", []).append({"op": "none", "why": "unresolved:parent-gitlinks"})
+            c.rec.setdefault("actions", []).append(
+                {"op": "none", "why": "unresolved:parent-gitlinks"}
+            )
             continue
         new = tree.get(path)
         if not new or new == old:
             continue
         c.rec["recorded_gitlink_after"] = new
         if index.get(path) != new:
-            c.rec.setdefault("actions", []).append({"op": "none", "why": "follow-skipped:index-differs"})
+            c.rec.setdefault("actions", []).append(
+                {"op": "none", "why": "follow-skipped:index-differs"}
+            )
             continue
         if c.rec.get("branch"):
-            c.rec.setdefault("actions", []).append({"op": "none", "why": "follow-skipped:submodule-on-branch"})
+            c.rec.setdefault("actions", []).append(
+                {"op": "none", "why": "follow-skipped:submodule-on-branch"}
+            )
             c.rec["kept_on_branch"] = "follow-pin"
             continue
-        if c.rec.get("head_before") != old or c.rec.get("dirty") or c.rec.get("in_progress"):
-            c.rec.setdefault("actions", []).append({"op": "none", "why": "follow-skipped:drifted-or-dirty"})
+        if (
+            c.rec.get("head_before") != old
+            or c.rec.get("dirty")
+            or c.rec.get("in_progress")
+        ):
+            c.rec.setdefault("actions", []).append(
+                {"op": "none", "why": "follow-skipped:drifted-or-dirty"}
+            )
             continue
         # A parent moves only by a fast-forward (consent "integrate") or a pin advance (consent "pins"), and this
         # function is reached only after such a move; following is part of that same consented move.
@@ -2304,10 +3028,14 @@ def follow_children(r, repo, repos, consent):
             continue
         present = commit_present(r, c.abspath, new)
         if present is None:
-            c.rec.setdefault("actions", []).append({"op": "none", "why": "unresolved:new-pin-check"})
+            c.rec.setdefault("actions", []).append(
+                {"op": "none", "why": "unresolved:new-pin-check"}
+            )
             continue
         if not present:
-            c.rec.setdefault("actions", []).append({"op": "none", "why": "follow-blocked:new-pin-unfetchable"})
+            c.rec.setdefault("actions", []).append(
+                {"op": "none", "why": "follow-blocked:new-pin-unfetchable"}
+            )
             c.rec["failed"] = True
             continue
         if write_git(r, c, "follow-pin", new) == "done":
@@ -2316,8 +3044,18 @@ def follow_children(r, repo, repos, consent):
 
 
 # ───────────────────────────── evidence ─────────────────────────────
-VOLATILE = {"started", "ended", "duration_s", "run_id", "fetch_error", "out_dir", "root_abs", "git_calls",
-            "jobs", "consent_source"}
+VOLATILE = {
+    "started",
+    "ended",
+    "duration_s",
+    "run_id",
+    "fetch_error",
+    "out_dir",
+    "root_abs",
+    "git_calls",
+    "jobs",
+    "consent_source",
+}
 
 
 def canonical(obj):
@@ -2329,26 +3067,63 @@ def canonical(obj):
 
 
 def canonical_sha256(report):
-    data = json.dumps(canonical(report), sort_keys=True, separators=(",", ":"), ensure_ascii=True)
+    data = json.dumps(
+        canonical(report), sort_keys=True, separators=(",", ":"), ensure_ascii=True
+    )
     return hashlib.sha256(data.encode("ascii")).hexdigest()
 
 
-TSV_COLS = ["path", "kind", "depth", "initialised", "branch", "head_before", "head_after", "target",
-            "upstream_state", "local_vs_target", "pin_state", "pin_behind_main", "own_org", "result", "reasons",
-            "remotes"]
+TSV_COLS = [
+    "path",
+    "kind",
+    "depth",
+    "initialised",
+    "branch",
+    "head_before",
+    "head_after",
+    "target",
+    "upstream_state",
+    "local_vs_target",
+    "pin_state",
+    "pin_behind_main",
+    "own_org",
+    "result",
+    "reasons",
+    "remotes",
+]
 
 
 def tsv_rows(report):
     rows = ["\t".join(TSV_COLS)]
     for rec in report["repos"]:
         pin = rec.get("pin") or {}
-        rem = ",".join("{}={}:{}/{}".format(x.get("name"), x.get("state", x.get("fetch")), x.get("ahead", "-"),
-                                         x.get("behind", "-")) for x in rec.get("remotes", []))
-        vals = [rec["path"], rec["kind"], str(rec["depth"]), str(bool(rec.get("initialised"))).lower(),
-                rec.get("branch") or "-", rec.get("head_before") or "-", rec.get("head_after") or "-",
-                rec.get("target") or "-", rec.get("upstream_state") or "-", rec.get("local_vs_target") or "-",
-                pin.get("state") or "-", str(pin.get("behind_main", "-")), str(rec.get("own_org", "-")).lower(),
-                rec.get("result", "-"), ",".join(rec.get("reasons", [])) or "-", rem or "-"]
+        rem = ",".join(
+            "{}={}:{}/{}".format(
+                x.get("name"),
+                x.get("state", x.get("fetch")),
+                x.get("ahead", "-"),
+                x.get("behind", "-"),
+            )
+            for x in rec.get("remotes", [])
+        )
+        vals = [
+            rec["path"],
+            rec["kind"],
+            str(rec["depth"]),
+            str(bool(rec.get("initialised"))).lower(),
+            rec.get("branch") or "-",
+            rec.get("head_before") or "-",
+            rec.get("head_after") or "-",
+            rec.get("target") or "-",
+            rec.get("upstream_state") or "-",
+            rec.get("local_vs_target") or "-",
+            pin.get("state") or "-",
+            str(pin.get("behind_main", "-")),
+            str(rec.get("own_org", "-")).lower(),
+            rec.get("result", "-"),
+            ",".join(rec.get("reasons", [])) or "-",
+            rem or "-",
+        ]
         rows.append("\t".join(v.replace("\t", " ").replace("\n", " ") for v in vals))
     return "\n".join(rows) + "\n"
 
@@ -2356,7 +3131,9 @@ def tsv_rows(report):
 def evidence_file_ours(path, kind):
     """True when ``path`` does not exist, or is a regular file (not a symlink) that an earlier run of this engine
     wrote (n-3): a user's own file of that name is never overwritten."""
-    status, raw = fs_read(path, 64 * 1024 * 1024)  # a symlink, a directory, a FIFO, ...: never ours, never opened
+    status, raw = fs_read(
+        path, 64 * 1024 * 1024
+    )  # a symlink, a directory, a FIFO, ...: never ours, never opened
     if status == "absent":
         return True
     if status != "ok":
@@ -2374,14 +3151,32 @@ def evidence_file_ours(path, kind):
 def control_needle(r, root):
     """§11.4.273: the instrument must see a known count before any zero is believed."""
     n = g_out(r, root, ["rev-list", "--count", "HEAD", "--"], ok=(0,), want=DIGITS_RE)
-    lr = g_out(r, root, ["rev-list", "--left-right", "--count", "HEAD...HEAD", "--"], ok=(0,), want=TWO_COUNTS_RE)
-    ok = bool(n and n.isdigit() and int(n) >= 1 and lr is not None and lr.split() == ["0", "0"])
-    return {"probe": "rev-list --count HEAD >= 1 and HEAD...HEAD == 0 0", "count": n, "self_range": lr, "ok": ok}
+    lr = g_out(
+        r,
+        root,
+        ["rev-list", "--left-right", "--count", "HEAD...HEAD", "--"],
+        ok=(0,),
+        want=TWO_COUNTS_RE,
+    )
+    ok = bool(
+        n
+        and n.isdigit()
+        and int(n) >= 1
+        and lr is not None
+        and lr.split() == ["0", "0"]
+    )
+    return {
+        "probe": "rev-list --count HEAD >= 1 and HEAD...HEAD == 0 0",
+        "count": n,
+        "self_range": lr,
+        "ok": ok,
+    }
 
 
 # ───────────────────────────── interactive ─────────────────────────────
 class Tty:
     """The controlling terminal, unbuffered (a tty is not seekable, so no "r+" text stream)."""
+
     def __init__(self):
         self.fd = fs_open_tty()
 
@@ -2413,6 +3208,7 @@ class Tty:
 # ───────────────────────────── main ─────────────────────────────
 class ArgParser(argparse.ArgumentParser):
     """argparse with a redacted error line: an unknown or invalid argument can be a URL with userinfo."""
+
     def error(self, message):
         self.print_usage(sys.stderr)
         print(f"{self.prog}: error: {redact(message)}", file=sys.stderr)
@@ -2420,58 +3216,128 @@ class ArgParser(argparse.ArgumentParser):
 
 
 def parse_args(argv):
-    ap = ArgParser(prog="sync_all_upstreams.sh", add_help=True,
-                   description="Fetch every remote of a project tree and integrate by fast-forward only.")
+    ap = ArgParser(
+        prog="sync_all_upstreams.sh",
+        add_help=True,
+        description="Fetch every remote of a project tree and integrate by fast-forward only.",
+    )
     m = ap.add_mutually_exclusive_group()
-    m.add_argument("--check", action="store_true", help="fetch, report, change nothing else (exit 3 when behind)")
-    m.add_argument("--dry-run", action="store_true", help="no fetch, no change: plan from refs already present")
+    m.add_argument(
+        "--check",
+        action="store_true",
+        help="fetch, report, change nothing else (exit 3 when behind)",
+    )
+    m.add_argument(
+        "--dry-run",
+        action="store_true",
+        help="no fetch, no change: plan from refs already present",
+    )
     m.add_argument("--apply", action="store_true", help="fetch, then fast-forward")
-    ap.add_argument("--root", help="project root (default: the git top level of the current directory)")
+    ap.add_argument(
+        "--root",
+        help="project root (default: the git top level of the current directory)",
+    )
     ap.add_argument("--branch", default="main")
-    ap.add_argument("--no-fetch", action="store_true", help="--check without network (offline)")
+    ap.add_argument(
+        "--no-fetch", action="store_true", help="--check without network (offline)"
+    )
     ap.add_argument("--tags", action="store_true", help="also fetch tags")
-    ap.add_argument("--advance-pins", action="store_true", help="stage own-org submodule pins at upstream main (no commit)")
-    ap.add_argument("--advance-third-party", action="store_true", help="with --advance-pins: third-party pins too")
-    ap.add_argument("--strict-pins", action="store_true", help="absent / uninitialised submodules need attention")
-    ap.add_argument("--own-org", action="append", default=None, help="own organisation (repeatable)")
+    ap.add_argument(
+        "--advance-pins",
+        action="store_true",
+        help="stage own-org submodule pins at upstream main (no commit)",
+    )
+    ap.add_argument(
+        "--advance-third-party",
+        action="store_true",
+        help="with --advance-pins: third-party pins too",
+    )
+    ap.add_argument(
+        "--strict-pins",
+        action="store_true",
+        help="absent / uninitialised submodules need attention",
+    )
+    ap.add_argument(
+        "--own-org", action="append", default=None, help="own organisation (repeatable)"
+    )
     ap.add_argument("--jobs", type=int, default=None)
-    ap.add_argument("--timeout", type=int, default=120, help="seconds per network git call")
-    ap.add_argument("--deadline", type=int, default=1800, help="seconds for the whole run (a write in flight is not ended by it)")
-    ap.add_argument("--write-timeout", type=int, default=3600,
-                    help="seconds one write (merge / checkout / add) may take before it is ended, SIGTERM first")
+    ap.add_argument(
+        "--timeout", type=int, default=120, help="seconds per network git call"
+    )
+    ap.add_argument(
+        "--deadline",
+        type=int,
+        default=1800,
+        help="seconds for the whole run (a write in flight is not ended by it)",
+    )
+    ap.add_argument(
+        "--write-timeout",
+        type=int,
+        default=3600,
+        help="seconds one write (merge / checkout / add) may take before it is ended, SIGTERM first",
+    )
     ap.add_argument("--max-depth", type=int, default=32)
-    ap.add_argument("--out", help="evidence directory (must be outside the project work tree)")
+    ap.add_argument(
+        "--out", help="evidence directory (must be outside the project work tree)"
+    )
     ap.add_argument("--run-id")
     ap.add_argument("--quiet", action="store_true")
     i = ap.add_mutually_exclusive_group()
-    i.add_argument("--interactive", action="store_true", help="ask before fetching and before every change (/dev/tty)")
-    i.add_argument("--non-interactive", action="store_true", help="flags are the consent (default)")
+    i.add_argument(
+        "--interactive",
+        action="store_true",
+        help="ask before fetching and before every change (/dev/tty)",
+    )
+    i.add_argument(
+        "--non-interactive", action="store_true", help="flags are the consent (default)"
+    )
     return ap.parse_args(argv)
 
 
 def main(argv):
-    proc_on_stop_signals(on_stop_signal)  # first: a signal at any later point ends in a report, never a traceback
+    proc_on_stop_signals(
+        on_stop_signal
+    )  # first: a signal at any later point ends in a report, never a traceback
     try:
         a = parse_args(argv)
     except SystemExit as e:
         return EXIT_OK if e.code == 0 else EXIT_USAGE
-    mode = "check" if a.check else "dry-run" if a.dry_run else "apply" if a.apply else None
+    mode = (
+        "check" if a.check else "dry-run" if a.dry_run else "apply" if a.apply else None
+    )
     if mode is None:
-        print("sync-upstreams: ERROR: choose one mode: --check, --dry-run or --apply", file=sys.stderr)
+        print(
+            "sync-upstreams: ERROR: choose one mode: --check, --dry-run or --apply",
+            file=sys.stderr,
+        )
         return EXIT_USAGE
-    if not BRANCH_RE.match(a.branch) or not valid_branch_name(a.branch):  # RV10-1 class: never a lock-path name git refuses
+    if not BRANCH_RE.match(a.branch) or not valid_branch_name(
+        a.branch
+    ):  # RV10-1 class: never a lock-path name git refuses
         print("sync-upstreams: ERROR: invalid --branch", file=sys.stderr)
         return EXIT_USAGE
-    for v, n in ((a.timeout, "--timeout"), (a.deadline, "--deadline"), (a.max_depth, "--max-depth"),
-                 (a.write_timeout, "--write-timeout")):
+    for v, n in (
+        (a.timeout, "--timeout"),
+        (a.deadline, "--deadline"),
+        (a.max_depth, "--max-depth"),
+        (a.write_timeout, "--write-timeout"),
+    ):
         if v is None or v < 1:
-            print(f"sync-upstreams: ERROR: {n} must be a positive integer", file=sys.stderr)
+            print(
+                f"sync-upstreams: ERROR: {n} must be a positive integer",
+                file=sys.stderr,
+            )
             return EXIT_USAGE
     if a.jobs is not None and a.jobs < 1:
-        print("sync-upstreams: ERROR: --jobs must be a positive integer", file=sys.stderr)
+        print(
+            "sync-upstreams: ERROR: --jobs must be a positive integer", file=sys.stderr
+        )
         return EXIT_USAGE
     if a.advance_third_party and not a.advance_pins:
-        print("sync-upstreams: ERROR: --advance-third-party needs --advance-pins", file=sys.stderr)
+        print(
+            "sync-upstreams: ERROR: --advance-third-party needs --advance-pins",
+            file=sys.stderr,
+        )
         return EXIT_USAGE
     git_bin = shutil.which("git")
     if not git_bin:
@@ -2480,9 +3346,14 @@ def main(argv):
     started_mono = time.monotonic()
     r = Runner(git_bin, a.timeout, started_mono + a.deadline, a.write_timeout)
     start_dir = a.root or os.getcwd()
-    res = r.run(start_dir, ["rev-parse", "--show-toplevel"], ok=(0, 128), want=ABS_PATH_RE)
+    res = r.run(
+        start_dir, ["rev-parse", "--show-toplevel"], ok=(0, 128), want=ABS_PATH_RE
+    )
     if not res.answered:
-        print(f"sync-upstreams: BLIND: git gave no answer for the work-tree top level of {redact(start_dir)} ({res.why}); nothing was done", file=sys.stderr)
+        print(
+            f"sync-upstreams: BLIND: git gave no answer for the work-tree top level of {redact(start_dir)} ({res.why}); nothing was done",
+            file=sys.stderr,
+        )
         print(f"RESULT: BLIND exit={EXIT_BLIND}")
         return EXIT_BLIND
     top = res.text()
@@ -2490,61 +3361,112 @@ def main(argv):
         # exit 128 means "not a work tree" only where there is no .git; a .git git cannot read (a broken gitdir
         # pointer, an unknown extension, dubious ownership) is no answer (review round 3, F1 class)
         if path_kind(os.path.join(start_dir, ".git")) != "absent":
-            print("sync-upstreams: BLIND: git cannot read the repository at {} ({}); nothing was done".format(redact(start_dir), redact(res.err).strip()[-200:] or f"rc:{res.rc}"), file=sys.stderr)
+            print(
+                "sync-upstreams: BLIND: git cannot read the repository at {} ({}); nothing was done".format(
+                    redact(start_dir), redact(res.err).strip()[-200:] or f"rc:{res.rc}"
+                ),
+                file=sys.stderr,
+            )
             print(f"RESULT: BLIND exit={EXIT_BLIND}")
             return EXIT_BLIND
-        print(f"sync-upstreams: ERROR: {redact(start_dir)} is not inside a git work tree", file=sys.stderr)
+        print(
+            f"sync-upstreams: ERROR: {redact(start_dir)} is not inside a git work tree",
+            file=sys.stderr,
+        )
         return EXIT_USAGE
     root = os.path.realpath(top)
     if a.root and os.path.realpath(a.root) != root:
-        print(f"sync-upstreams: ERROR: --root must be the top level of a work tree ({redact(root)})", file=sys.stderr)
+        print(
+            f"sync-upstreams: ERROR: --root must be the top level of a work tree ({redact(root)})",
+            file=sys.stderr,
+        )
         return EXIT_USAGE
     # same allow-list as now_utc() above: `datetime.timezone.utc` by name (noqa: UP017).
     now = datetime.datetime.now(datetime.timezone.utc)  # noqa: UP017
     run_id = a.run_id or f"{now.strftime('%Y%m%dT%H%M%SZ')}-{os.getpid()}"
     if not re.match(r"^[A-Za-z0-9._-]{1,80}$", run_id) or run_id in (".", ".."):
-        print("sync-upstreams: ERROR: --run-id must match [A-Za-z0-9._-]{1,80}", file=sys.stderr)
+        print(
+            "sync-upstreams: ERROR: --run-id must match [A-Za-z0-9._-]{1,80}",
+            file=sys.stderr,
+        )
         return EXIT_USAGE
-    base = os.environ.get("XDG_CACHE_HOME") or os.path.join(os.path.expanduser("~"), ".cache")
-    if not a.out and not os.path.isabs(base):  # a relative cache dir would land wherever the run starts (RV4-12)
-        print("sync-upstreams: ERROR: XDG_CACHE_HOME (or HOME) is not an absolute path; pass --out", file=sys.stderr)
+    base = os.environ.get("XDG_CACHE_HOME") or os.path.join(
+        os.path.expanduser("~"), ".cache"
+    )
+    if not a.out and not os.path.isabs(
+        base
+    ):  # a relative cache dir would land wherever the run starts (RV4-12)
+        print(
+            "sync-upstreams: ERROR: XDG_CACHE_HOME (or HOME) is not an absolute path; pass --out",
+            file=sys.stderr,
+        )
         return EXIT_USAGE
     # the evidence directory, explicit or default, is resolved (symbolic links followed) and must lie outside the
     # project work tree: a default under a cache dir that is a link into the tree is refused too (RV4-12)
-    out_dir = os.path.realpath(a.out if a.out else os.path.join(base, "helix_sync_upstreams",
-                                                                f"{os.path.basename(root)}-{run_id}"))
+    out_dir = os.path.realpath(
+        a.out
+        if a.out
+        else os.path.join(
+            base, "helix_sync_upstreams", f"{os.path.basename(root)}-{run_id}"
+        )
+    )
     if out_dir == root or out_dir.startswith(root + os.sep):
-        print(f"sync-upstreams: ERROR: the evidence directory {redact(out_dir)} is inside the project work tree; pass --out "
-              "outside it", file=sys.stderr)
+        print(
+            f"sync-upstreams: ERROR: the evidence directory {redact(out_dir)} is inside the project work tree; pass --out "
+            "outside it",
+            file=sys.stderr,
+        )
         return EXIT_USAGE
     for name, kind in (("sync_report.json", "json"), ("sync_report.tsv", "tsv")):
         if not evidence_file_ours(os.path.join(out_dir, name), kind):
-            print(f"sync-upstreams: ERROR: {redact(os.path.join(out_dir, name))} exists and was not written by this engine (or is a symlink); choose "
-                  "another --out", file=sys.stderr)
+            print(
+                f"sync-upstreams: ERROR: {redact(os.path.join(out_dir, name))} exists and was not written by this engine (or is a symlink); choose "
+                "another --out",
+                file=sys.stderr,
+            )
             return EXIT_USAGE
     # the evidence directory must be writable BEFORE anything is changed (RV4-8): created, then probed with a real
     # file (mkstemp + unlink); a run that would end unable to write its report never starts writing the project
     err_ = fs_probe_dir(out_dir)
     if err_:
-        print(f"sync-upstreams: ERROR: cannot write the evidence directory {redact(out_dir)} ({redact(err_)}); nothing was done", file=sys.stderr)
+        print(
+            f"sync-upstreams: ERROR: cannot write the evidence directory {redact(out_dir)} ({redact(err_)}); nothing was done",
+            file=sys.stderr,
+        )
         return EXIT_USAGE
     tty = None
     if a.interactive:
         try:
             tty = Tty()
         except OSError:
-            print("sync-upstreams: ERROR: --interactive needs a terminal (/dev/tty); use --non-interactive", file=sys.stderr)
+            print(
+                "sync-upstreams: ERROR: --interactive needs a terminal (/dev/tty); use --non-interactive",
+                file=sys.stderr,
+            )
             return EXIT_USAGE
-    common = g_out(r, root, ["rev-parse", "--path-format=absolute", "--git-common-dir"], ok=(0,), want=ABS_PATH_RE)
+    common = g_out(
+        r,
+        root,
+        ["rev-parse", "--path-format=absolute", "--git-common-dir"],
+        ok=(0,),
+        want=ABS_PATH_RE,
+    )
     if not common:
-        print(f"sync-upstreams: BLIND: git gave no answer for the git common dir of {redact(root)}; nothing was done",
-              file=sys.stderr)
+        print(
+            f"sync-upstreams: BLIND: git gave no answer for the git common dir of {redact(root)}; nothing was done",
+            file=sys.stderr,
+        )
         print(f"RESULT: BLIND exit={EXIT_BLIND}")
         return EXIT_BLIND
     lock_path = os.path.join(common, "helix-sync-upstreams.lock")
     lock_fd, lerr = fs_open_lock(lock_path)
-    if lock_fd is None:  # not "another run": the lock cannot be opened at all (RV5-2), or is no file (round 9)
-        print(f"sync-upstreams: ERROR: cannot open the run lock {redact(lock_path)} ({redact(lerr)}); nothing was done", file=sys.stderr)
+    if (
+        lock_fd is None
+    ):  # not "another run": the lock cannot be opened at all (RV5-2), or is no file (round 9)
+        print(
+            f"sync-upstreams: ERROR: cannot open the run lock {redact(lock_path)} ({redact(lerr)}); nothing was done",
+            file=sys.stderr,
+        )
         print(f"RESULT: FAILED exit={EXIT_FAIL}")
         return EXIT_FAIL
     try:
@@ -2552,12 +3474,20 @@ def main(argv):
     except OSError as e:
         os.close(lock_fd)
         if isinstance(e, BlockingIOError):
-            print(f"sync-upstreams: ERROR: another sync run holds {redact(lock_path)} (exit 7, nothing done)", file=sys.stderr)
+            print(
+                f"sync-upstreams: ERROR: another sync run holds {redact(lock_path)} (exit 7, nothing done)",
+                file=sys.stderr,
+            )
             return EXIT_LOCKED
-        print(f"sync-upstreams: ERROR: cannot take the run lock {redact(lock_path)} ({redact(e.strerror or str(e))}); nothing was done", file=sys.stderr)
+        print(
+            f"sync-upstreams: ERROR: cannot take the run lock {redact(lock_path)} ({redact(e.strerror or str(e))}); nothing was done",
+            file=sys.stderr,
+        )
         print(f"RESULT: FAILED exit={EXIT_FAIL}")
         return EXIT_FAIL
-    held = [lock_fd]  # every lock this run holds (the root's, then one per repository; RV4-11), closed below
+    held = [
+        lock_fd
+    ]  # every lock this run holds (the root's, then one per repository; RV4-11), closed below
     try:
         return run(a, r, mode, root, run_id, out_dir, tty, held, common)
     finally:
@@ -2589,7 +3519,11 @@ def lock_repositories(live, root_common, held):
         path = os.path.join(real, "helix-sync-upstreams.lock")
         fd_, lerr = fs_open_lock(path)
         if fd_ is None:
-            return path, None, lerr  # None: the lock file could not be OPENED (review round 8), or is no file (r9)
+            return (
+                path,
+                None,
+                lerr,
+            )  # None: the lock file could not be OPENED (review round 8), or is no file (r9)
         held.append(fd_)
         try:
             fcntl.flock(fd_, fcntl.LOCK_EX | fcntl.LOCK_NB)
@@ -2612,10 +3546,18 @@ def run(a, r, mode, root, run_id, out_dir, tty, held, root_common):
     busy = lock_repositories(live, root_common, held)
     if busy:
         if busy[1]:
-            print(f"sync-upstreams: ERROR: another sync run holds {redact(busy[0])} (exit 7, nothing fetched or changed)", file=sys.stderr)
+            print(
+                f"sync-upstreams: ERROR: another sync run holds {redact(busy[0])} (exit 7, nothing fetched or changed)",
+                file=sys.stderr,
+            )
             return EXIT_LOCKED
         # RV7-6: an flock that is refused (ENOLCK, ...) is "cannot take", an open that fails is "cannot open"
-        print("sync-upstreams: ERROR: cannot {} the run lock {} ({}); nothing fetched or changed".format("open" if busy[1] is None else "take", redact(busy[0]), redact(busy[2])), file=sys.stderr)
+        print(
+            "sync-upstreams: ERROR: cannot {} the run lock {} ({}); nothing fetched or changed".format(
+                "open" if busy[1] is None else "take", redact(busy[0]), redact(busy[2])
+            ),
+            file=sys.stderr,
+        )
         print(f"RESULT: FAILED exit={EXIT_FAIL}")
         return EXIT_FAIL
     # the write-in-progress marker of an earlier run (RV5-1): a clean repository shows nothing of that write, so in
@@ -2626,34 +3568,52 @@ def run(a, r, mode, root, run_id, out_dir, tty, held, root_common):
             continue
         gd = x.rec.get("_gitdir") or ""
         if x.rec.get("dirty") or x.rec.get("in_progress"):
-            x.rec.setdefault("notes", []).append(f"write-marker-kept:leftovers-of-{earlier}")
+            x.rec.setdefault("notes", []).append(
+                f"write-marker-kept:leftovers-of-{earlier}"
+            )
             if gd:
                 r.gd_move(gd, GD_EARLIER)
         elif mode == "apply":
             gone = clear_marker(gd)
             if gone in ("removed", "absent"):
-                x.rec.setdefault("notes", []).append(f"write-marker-cleared:{earlier}-left-nothing")
+                x.rec.setdefault("notes", []).append(
+                    f"write-marker-cleared:{earlier}-left-nothing"
+                )
                 x.rec.pop("write_interrupted_earlier", None)
                 if gd:
                     r.gd_move(gd, GD_CLEARED)
             else:  # it could not be removed (RV8-4): kept, never reported cleared
-                x.rec.setdefault("notes", []).append(f"write-marker-kept:cannot-remove:{gone}")
+                x.rec.setdefault("notes", []).append(
+                    f"write-marker-kept:cannot-remove:{gone}"
+                )
                 if gd:
                     r.gd_move(gd, GD_EARLIER)
         else:
-            x.rec.setdefault("notes", []).append(f"write-marker-present:{earlier}-left-nothing")
+            x.rec.setdefault("notes", []).append(
+                f"write-marker-present:{earlier}-left-nothing"
+            )
             if gd:
                 r.gd_move(gd, GD_EARLIER)
     n_remotes = sum(len(x.rec.get("remotes", [])) for x in live)
-    consent = {"fetch": mode in ("check", "apply") and not a.no_fetch,
-               "integrate": mode == "apply", "pins": mode == "apply" and a.advance_pins}
+    consent = {
+        "fetch": mode in ("check", "apply") and not a.no_fetch,
+        "integrate": mode == "apply",
+        "pins": mode == "apply" and a.advance_pins,
+    }
     consent_source = "flags"
     if tty:
         consent_source = "interactive"
-        tty.say(f"sync-upstreams: {len(repos)} repositories ({len(live)} initialised), {n_remotes} remotes under {root}; mode {mode}")
+        tty.say(
+            f"sync-upstreams: {len(repos)} repositories ({len(live)} initialised), {n_remotes} remotes under {root}; mode {mode}"
+        )
         if consent["fetch"]:
-            consent["fetch"] = tty.ask(f"Fetch every remote of the {len(live)} initialised repositories now?")
-    say(a, f"root {root}: {len(repos)} repositories, {len(live)} initialised, {n_remotes} remotes, mode {mode}, jobs {jobs}")
+            consent["fetch"] = tty.ask(
+                f"Fetch every remote of the {len(live)} initialised repositories now?"
+            )
+    say(
+        a,
+        f"root {root}: {len(repos)} repositories, {len(live)} initialised, {n_remotes} remotes, mode {mode}, jobs {jobs}",
+    )
     if consent["fetch"]:
         with concurrent.futures.ThreadPoolExecutor(max_workers=jobs) as ex:
             list(ex.map(lambda x: fetch_repo(r, x, a.tags), live))
@@ -2669,17 +3629,48 @@ def run(a, r, mode, root, run_id, out_dir, tty, held, root_common):
             evaluate_pin(r, x, x.rec["recorded_gitlink"], own_orgs)
     if mode == "apply":
         if tty:
-            k = sum(1 for x in live if x.rec.get("branch") == a.branch and x.rec.get("local_vs_target") == "behind")
-            consent["integrate"] = tty.ask(f"Fast-forward {k} repositories on {a.branch} "
-                                           "(clean children follow their new pin)?") if k else False
+            k = sum(
+                1
+                for x in live
+                if x.rec.get("branch") == a.branch
+                and x.rec.get("local_vs_target") == "behind"
+            )
+            consent["integrate"] = (
+                tty.ask(
+                    f"Fast-forward {k} repositories on {a.branch} "
+                    "(clean children follow their new pin)?"
+                )
+                if k
+                else False
+            )
             if a.advance_pins:
-                p = sum(1 for x in live if (x.rec.get("pin") or {}).get("state") == "behind-main")
-                consent["pins"] = tty.ask(f"Stage {p} submodule pin advances (git add, never committed)?") if p else False
-        integrate(r, repos, a.branch, a.advance_pins, a.advance_third_party, a.strict_pins, consent)
+                p = sum(
+                    1
+                    for x in live
+                    if (x.rec.get("pin") or {}).get("state") == "behind-main"
+                )
+                consent["pins"] = (
+                    tty.ask(
+                        f"Stage {p} submodule pin advances (git add, never committed)?"
+                    )
+                    if p
+                    else False
+                )
+        integrate(
+            r,
+            repos,
+            a.branch,
+            a.advance_pins,
+            a.advance_third_party,
+            a.strict_pins,
+            consent,
+        )
     for x in repos:
         rec = x.rec
         if rec.get("initialised") and "head_after" not in rec:
-            if mode == "apply":  # integrate() reads every head after the pass: a missing one was never read (F2)
+            if (
+                mode == "apply"
+            ):  # integrate() reads every head after the pass: a missing one was never read (F2)
                 r.no_answer(x.abspath, "rev-parse", "head-after-not-read")
                 rec["head_after"] = None
             else:  # check / dry-run write nothing: the head is the one read before
@@ -2689,29 +3680,50 @@ def run(a, r, mode, root, run_id, out_dir, tty, held, root_common):
     hints = []
     for x in repos:
         rec = x.rec
-        if rec.get("write_killed"):  # recovery steps for a write its own limit ended (RV5-1), never run automatically
+        if rec.get(
+            "write_killed"
+        ):  # recovery steps for a write its own limit ended (RV5-1), never run automatically
             gd = rec.get("_gitdir") or "<git dir>"
-            hints.append("write-killed recovery for {}: make sure no git process runs in it; inspect 'git -C {} "
-                         "status'; remove {}/index.lock only if it is still there; keep any leftovers with 'git -C {} "
-                         "stash push --include-untracked -m helix-sync-write-killed'; then re-run with a larger "
-                         "--write-timeout".format(rec["path"], x.abspath, gd, x.abspath))
-        if rec.get("write_left_changes"):  # git answered a write that it had half-applied (round 9, RV8-1)
-            hints.append("write-left-changes recovery for {}: git ended a {} with an error after it changed the "
-                         "repository; inspect 'git -C {} status'; keep any leftovers with 'git -C {} stash push "
-                         "--include-untracked -m helix-sync-write-left-changes'; remove a lock file only after making "
-                         "sure no git process runs; the marker {} stays until a later --apply finds the tree clean".format(rec["path"], rec["write_left_changes"], x.abspath, x.abspath,
-                            WRITE_MARKER))
+            hints.append(
+                "write-killed recovery for {}: make sure no git process runs in it; inspect 'git -C {} "
+                "status'; remove {}/index.lock only if it is still there; keep any leftovers with 'git -C {} "
+                "stash push --include-untracked -m helix-sync-write-killed'; then re-run with a larger "
+                "--write-timeout".format(rec["path"], x.abspath, gd, x.abspath)
+            )
+        if rec.get(
+            "write_left_changes"
+        ):  # git answered a write that it had half-applied (round 9, RV8-1)
+            hints.append(
+                "write-left-changes recovery for {}: git ended a {} with an error after it changed the "
+                "repository; inspect 'git -C {} status'; keep any leftovers with 'git -C {} stash push "
+                "--include-untracked -m helix-sync-write-left-changes'; remove a lock file only after making "
+                "sure no git process runs; the marker {} stays until a later --apply finds the tree clean".format(
+                    rec["path"],
+                    rec["write_left_changes"],
+                    x.abspath,
+                    x.abspath,
+                    WRITE_MARKER,
+                )
+            )
         rec["reasons"] = reasons_for(rec, a.strict_pins, a.branch)
         unresolved = r.unresolved_for(x.abspath)
         if unresolved:  # a call that did not answer is never read as "absent" / "clean" / "unchanged" / "moved"
             rec["unresolved"] = unresolved
             rec["reasons"] += ["unresolved:" + u for u in unresolved]
-        blind = [u for u in unresolved if u.split(":", 1)[1] not in TIME_WHYS + STOP_WHYS]
+        blind = [
+            u for u in unresolved if u.split(":", 1)[1] not in TIME_WHYS + STOP_WHYS
+        ]
         rec.setdefault("actions", [])
-        moved = bool(rec.get("initialised") and rec.get("head_after") is not None
-                     and rec.get("head_before") is not None and rec.get("head_after") != rec.get("head_before"))
+        moved = bool(
+            rec.get("initialised")
+            and rec.get("head_after") is not None
+            and rec.get("head_before") is not None
+            and rec.get("head_after") != rec.get("head_before")
+        )
         rec["moved"] = moved
-        if moved and rec.get("_wrote_to") != rec.get("head_after"):  # moved, but not to what this run wrote (RV4-1)
+        if moved and rec.get("_wrote_to") != rec.get(
+            "head_after"
+        ):  # moved, but not to what this run wrote (RV4-1)
             rec["changed_by_other"] = True
             rec["reasons"].append("head-changed-during-run")
         blocking = [y for y in rec["reasons"] if y.startswith(BLOCKING_PREFIXES)]
@@ -2723,26 +3735,45 @@ def run(a, r, mode, root, run_id, out_dir, tty, held, root_common):
         elif rec.get("failed"):
             rec["result"] = "failed"
         elif unresolved and all(u.split(":", 1)[1] in STOP_WHYS for u in unresolved):
-            rec["result"] = "interrupted"  # only calls refused or stopped by the stop signal (RV4-5)
+            rec["result"] = (
+                "interrupted"  # only calls refused or stopped by the stop signal (RV4-5)
+            )
         elif unresolved:
             rec["result"] = "unresolved"
             any_unresolved = True
-        elif moved and mode == "apply" and not blocking:  # moved, but blocked afterwards: attention (F2)
+        elif (
+            moved and mode == "apply" and not blocking
+        ):  # moved, but blocked afterwards: attention (F2)
             rec["result"] = "updated"
-            if fs_is_regular(os.path.join(x.abspath, "scripts", "post_update_hook.sh")) and \
-                    fs_is_regular(os.path.join(x.abspath, "Constitution.md")) and x.parent is not None:
-                hints.append("bash {}/scripts/post_update_hook.sh --project-root {}".format(rec["path"], x.parent.rel))
+            if (
+                fs_is_regular(os.path.join(x.abspath, "scripts", "post_update_hook.sh"))
+                and fs_is_regular(os.path.join(x.abspath, "Constitution.md"))
+                and x.parent is not None
+            ):
+                hints.append(
+                    "bash {}/scripts/post_update_hook.sh --project-root {}".format(
+                        rec["path"], x.parent.rel
+                    )
+                )
         elif rec["reasons"]:
             rec["result"] = "attention"
             any_attention = True
-        elif mode != "apply" and has_update(rec) or mode == "apply" and has_update(rec) and not moved:
+        elif (
+            mode != "apply"
+            and has_update(rec)
+            or mode == "apply"
+            and has_update(rec)
+            and not moved
+        ):
             rec["result"] = "behind"
             any_behind = True
         elif not rec.get("initialised"):
             rec["result"] = "not-initialised"
         else:
             rec["result"] = "current"
-    if STOP_REQUESTED.is_set():  # a stop signal (RV4-5): whatever else was found, the run did not finish
+    if (
+        STOP_REQUESTED.is_set()
+    ):  # a stop signal (RV4-5): whatever else was found, the run did not finish
         code, verdict = EXIT_INTERRUPTED, "INTERRUPTED"
     elif not needle["ok"] or any_blind:
         code, verdict = EXIT_BLIND, "BLIND"
@@ -2757,41 +3788,73 @@ def run(a, r, mode, root, run_id, out_dir, tty, held, root_common):
     else:
         code, verdict = EXIT_OK, "APPLIED" if mode == "apply" else "CURRENT"
     report = {
-        "schema": SCHEMA, "run_id": run_id, "mode": mode, "branch": a.branch,
-        "flags": {"no_fetch": a.no_fetch, "tags": a.tags, "advance_pins": a.advance_pins,
-                  "advance_third_party": a.advance_third_party, "strict_pins": a.strict_pins,
-                  "own_orgs": sorted(own_orgs), "max_depth": a.max_depth},
-        "consent": consent, "consent_source": consent_source,
-        "root_abs": root, "out_dir": out_dir, "started": started, "ended": now_utc(),
-        "duration_s": round(time.monotonic() - t0, 3), "jobs": jobs, "git_calls": r.calls,
-        "control_needle": needle, "verdict": verdict, "exit_code": code,
+        "schema": SCHEMA,
+        "run_id": run_id,
+        "mode": mode,
+        "branch": a.branch,
+        "flags": {
+            "no_fetch": a.no_fetch,
+            "tags": a.tags,
+            "advance_pins": a.advance_pins,
+            "advance_third_party": a.advance_third_party,
+            "strict_pins": a.strict_pins,
+            "own_orgs": sorted(own_orgs),
+            "max_depth": a.max_depth,
+        },
+        "consent": consent,
+        "consent_source": consent_source,
+        "root_abs": root,
+        "out_dir": out_dir,
+        "started": started,
+        "ended": now_utc(),
+        "duration_s": round(time.monotonic() - t0, 3),
+        "jobs": jobs,
+        "git_calls": r.calls,
+        "control_needle": needle,
+        "verdict": verdict,
+        "exit_code": code,
         "counts": {"repos": len(repos), "initialised": len(live), "remotes": n_remotes},
         "repos": sorted((x.rec for x in repos), key=lambda d: d["path"]),
         "next_steps": sorted(set(hints)),
     }
     hits = []
     report = redact_report(report, "report", hits)
-    report["redaction_backstop"] = hits  # field paths the backstop had to clean: always [] (tests/sync/*)
+    report["redaction_backstop"] = (
+        hits  # field paths the backstop had to clean: always [] (tests/sync/*)
+    )
     report["canonical_sha256"] = canonical_sha256(report)
     try:
         fs_ensure_dir(out_dir)
-        fs_write_atomic(os.path.join(out_dir, "sync_report.json"), json.dumps(report, indent=2, sort_keys=True) + "\n")
+        fs_write_atomic(
+            os.path.join(out_dir, "sync_report.json"),
+            json.dumps(report, indent=2, sort_keys=True) + "\n",
+        )
         fs_write_atomic(os.path.join(out_dir, "sync_report.tsv"), tsv_rows(report))
     except OSError as e:
         # the evidence directory was writable at the start (main); losing it now is a FAILED run, never a usage
         # error: the project may already have moved, so every move is printed here (RV4-8)
-        print(f"sync-upstreams: ERROR: cannot write evidence to {redact(out_dir)}: {redact(str(e))}", file=sys.stderr)
+        print(
+            f"sync-upstreams: ERROR: cannot write evidence to {redact(out_dir)}: {redact(str(e))}",
+            file=sys.stderr,
+        )
         for rec in report["repos"]:
             if rec.get("moved"):
-                print("sync-upstreams: moved {} {} -> {}".format(rec["path"], rec.get("head_before"), rec.get("head_after")),
-                      file=sys.stderr)
+                print(
+                    "sync-upstreams: moved {} {} -> {}".format(
+                        rec["path"], rec.get("head_before"), rec.get("head_after")
+                    ),
+                    file=sys.stderr,
+                )
         print(f"RESULT: FAILED exit={EXIT_FAIL}")
         return EXIT_FAIL
     # --quiet prints every repository that is not current (a not-initialised or blind one included; review round 3, F1)
     for rec in report["repos"]:
-        say(a, f"{rec['path']:<40} {rec.get('result')!s:<15} "
-               f"{','.join(rec.get('reasons', [])) or '-'}",
-            always=rec.get("result") != "current")
+        say(
+            a,
+            f"{rec['path']:<40} {rec.get('result')!s:<15} "
+            f"{','.join(rec.get('reasons', [])) or '-'}",
+            always=rec.get("result") != "current",
+        )
     for h in report["next_steps"]:
         say(a, "next step (never run automatically): " + h, always=True)
     if tty:
@@ -2808,7 +3871,10 @@ def entry(argv):
     try:
         return main(argv)
     except Exception as e:  # noqa: BLE001 - top-level guard: a crash must still exit FAILED, never print raw values
-        print(f"sync-upstreams: internal error: {redact(repr(type(e)))}: {redact(str(e))}", file=sys.stderr)
+        print(
+            f"sync-upstreams: internal error: {redact(repr(type(e)))}: {redact(str(e))}",
+            file=sys.stderr,
+        )
         print(f"RESULT: FAILED exit={EXIT_FAIL}")
         return EXIT_FAIL
 

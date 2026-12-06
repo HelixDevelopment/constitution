@@ -996,6 +996,8 @@ tests/jev/test_bootstrap_manifest_reader.sh	sh	member	default	-	tests/jev/run_al
 tests/jev/test_bootstrap_noninteractive.sh	sh	member	default	-	tests/jev/run_all.sh	auto: run by tests/jev/run_all.sh
 tests/jev/test_bootstrap_provision_fallback.sh	sh	member	default	-	tests/jev/run_all.sh	auto: run by tests/jev/run_all.sh
 tests/jev/test_bootstrap_summary_mode_default.sh	sh	member	default	-	tests/jev/run_all.sh	auto: run by tests/jev/run_all.sh
+tests/jev/test_cache_endpoint_probe_honesty.sh	sh	member	default	-	tests/jev/run_all.sh	auto: invoked by tests/jev/run_all.sh
+tests/jev/test_cache_endpoint_probe_honesty_mutation.sh	sh	member	heavy	-	tests/jev/run_all.sh	auto: invoked by tests/jev/run_all.sh
 tests/jev/test_calibrate_per_endpoint.sh	sh	member	default	-	tests/jev/run_all.sh	auto: invoked by tests/jev/run_all.sh
 tests/jev/test_calibration_math.sh	sh	member	default	-	tests/jev/run_all.sh	auto: run by tests/jev/run_all.sh
 tests/jev/test_decision_layer_gaps.sh	sh	member	default	-	tests/jev/run_all.sh	auto: run by tests/jev/run_all.sh
@@ -1202,10 +1204,13 @@ tests/security/test_gitleaks_run_scan_replace_mutations.sh	sh	entry	heavy	bash	-
 tests/security/test_history_read_time_hiding.sh	sh	entry	default	bash	-	auto
 tests/security/test_history_read_time_hiding_mutations.sh	sh	entry	heavy	bash	-	auto
 tests/security/test_history_secret_scan.sh	sh	entry	default	bash	-	auto
+tests/security/test_history_secret_scan_caller_config.sh	sh	entry	default	bash	-	auto
 tests/security/test_history_secret_scan_deadlock.sh	sh	entry	default	bash	-	auto
 tests/security/test_history_secret_scan_deadlock_mutations.sh	sh	entry	heavy	bash	-	auto
+tests/security/test_history_secret_scan_ref_collision.sh	sh	entry	default	bash	-	auto
 tests/security/test_history_secret_scan_replace.sh	sh	entry	default	bash	-	auto
 tests/security/test_history_secret_scan_replace_mutations.sh	sh	entry	heavy	bash	-	auto
+tests/security/test_history_secret_scan_shallow.sh	sh	entry	default	bash	-	auto
 tests/security/test_security_scripts_mutations.sh	sh	entry	heavy	bash	-	auto
 tests/sync/run_all.sh	runall	entry	default	runall-members	-	auto: covers 5 heavy member(s)
 tests/sync/test_chaos.sh	sh	member	heavy	-	tests/sync/run_all.sh	auto: run by tests/sync/run_all.sh

@@ -59,7 +59,9 @@ record and the pinned source are a pair, and supplying one never authorises the 
 `abs_local_source` rewrites an existing relative path to an absolute one and leaves URLs alone. It
 emits a warning in the two cases it cannot resolve safely: a relative value that does not exist in
 the caller's cwd (it is passed unchanged and will therefore resolve against `--root`), and an
-existing local path shaped like scp-style `user@host:path` (treated as remote).
+existing local path shaped like scp-style `user@host:path` (treated as remote). That second warning
+advises an **absolute** path only: a `./`-relative form still matches `user@host:path` and is still
+treated as remote, so advising `./<value>` would send the operator in a circle (CON-005).
 
 **The probe report path is parsed from the probe's own stdout** (`report written: <path>`), never
 taken as "the newest directory under `bridge_layers/` by sort". This checkout is shared by
@@ -94,4 +96,5 @@ this installer).
 
 ## Last verified
 
-2026-11-04 (N4 `abs_local_source` warnings; earlier 2026-09-22).
+2026-12-06 (CON-005: the scp-shaped warning now advises an absolute path, the only form the
+classifier accepts; earlier 2026-11-04 N4 `abs_local_source` warnings; 2026-09-22).
