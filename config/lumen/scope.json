@@ -16,7 +16,11 @@
     "**/*.log",
     "**/*.diff",
     "**/*.out",
-    "**/qa-results/"
+    "**/qa-results/",
+    "scripts/workable-items/bin/",
+    "scripts/workable-items/workable-items",
+    "scripts/fastcycle/tests/fixtures/**/baseline_lines_sorted.txt",
+    "progressive/evidence/"
   ],
   "root_files": true
 }

@@ -1,0 +1,38 @@
+{
+  "item": "CON-216",
+  "guard": "scripts/fastcycle/tests/test_host_report_probe_thread_headroom_r2_regression.sh",
+  "head_commit": "c49039c5d62dcedf0e7558db1844f898d0558c34",
+  "host": "anton",
+  "evidence_class": "source",
+  "red_mode": "checkout",
+  "red_ref": "bf15deeb",
+  "source_paths": [
+    "scripts/fastcycle/host/host_report.py"
+  ],
+  "deleted_paths": [],
+  "at": "2026-12-06T00:21:08+00:00",
+  "green": {
+    "run1": {
+      "exit": 0,
+      "fingerprint": "ac5ebcfb2d5030aa6ce47ffa909ba5f2c3764aa2699544baf953f2b96228b4fa"
+    },
+    "run2": {
+      "exit": 0,
+      "fingerprint": "ac5ebcfb2d5030aa6ce47ffa909ba5f2c3764aa2699544baf953f2b96228b4fa"
+    },
+    "run3": {
+      "exit": 0,
+      "fingerprint": "ac5ebcfb2d5030aa6ce47ffa909ba5f2c3764aa2699544baf953f2b96228b4fa"
+    }
+  },
+  "red": {
+    "run1": {
+      "exit": 1,
+      "fingerprint": "d329b3b2b6af3712b302a49470c09b1a0b194d2db87ecf2080bea4e58dd4a951",
+      "applied": "git checkout bf15deeb^ -- scripts/fastcycle/host/host_report.py"
+    }
+  },
+  "verdict": "PAIR",
+  "green_fingerprint": "ac5ebcfb2d5030aa6ce47ffa909ba5f2c3764aa2699544baf953f2b96228b4fa",
+  "red_fingerprint": "d329b3b2b6af3712b302a49470c09b1a0b194d2db87ecf2080bea4e58dd4a951"
+}
