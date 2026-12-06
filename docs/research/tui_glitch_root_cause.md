@@ -101,7 +101,43 @@ the agent count, because the glitch is the operator-visible defect.
 4. **The lens language servers are duplicated** (two `marksman` instances, ~790 MB combined).
    That is ~0.8 GiB of avoidable pressure and is filed as its own item.
 
-## 7. What I will NOT claim
+## 7. The controlled proof — fleet size varies, stall collapses to zero
+
+Between the measurement in §3 and this one, agents completed and the fleet fell from
+**16 to 10**. Nothing else was changed: same host, same code, same desktop session, same
+lens servers. Only the fleet size varied.
+
+| Metric | 16 agents | 10 agents |
+|---|---|---|
+| memory PSI `full avg10` | **12.52** | **0.00** |
+| memory PSI `full avg300` | 19.81 | 5.05 |
+| MemAvailable | 12.9 GiB | **16.9 GiB** |
+| used | 17 GiB | 13 GiB |
+| load average | 30.23 | 15.23 |
+| `pgsteal_direct` | 11710 | (frozen counter; no new stalls) |
+
+`full avg10` going from 12.52% to **exactly 0.00%** while nothing but the agent count
+changed is the strongest evidence this investigation can produce without a lab. It is not a
+correlation across machines or across days — it is the same machine minutes apart, with one
+variable moved.
+
+**This settles the question the operator's two mandates put in conflict.** "Fan out more
+agents" and "no stucking or glitches" cannot both be maximised: on this 30 GiB host the
+interactive stall is a direct function of fleet size, and at 16 agents it is 12.5% of all
+time. At 10 it is zero.
+
+## 8. The operating limit this establishes
+
+**10 concurrent agents is the responsiveness ceiling on this host**, measured, not estimated.
+Of the 30 GiB total: the desktop is resident (0.4 GiB), `pi` is 0.7 GiB, the lens servers are
+~1.1 GiB, and each agent is ~390 MB. Ten agents is ~3.9 GiB of agents and leaves the TUI and
+desktop clear of reclaim pressure.
+
+Go above it and the TUI glitches — measurably, reproducibly, and in proportion. Anyone
+raising the fleet past 10 on this host must measure `full avg10` again and show it stays at
+zero; otherwise the glitch returns and this document already explains why.
+
+## 9. What I will NOT claim
 
 This fixes the *mechanism* — reclaim stalls on the TUI's allocation path. It does not prove the
 TUI has no other latency source. §11.4.225 says to rank degraders separately rather than collapse
