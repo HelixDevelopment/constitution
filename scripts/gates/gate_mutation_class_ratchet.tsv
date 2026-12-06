@@ -65,8 +65,41 @@
 # limit of a static reader, recorded in its coverage-table evidence rather than
 # hidden by tuning the vocabulary until the number looked clean.
 #
+# ── Re-measured 2026-12-07 (audit of the artefact/none classes) ──────────────
+# Before:  condition=19  artefact=2  none=1  unknown=248  (total 270)
+# After :  condition=27  artefact=0  none=0  unknown=258  (total 285)
+#
+# `artefact` reached ZERO, and this ceiling was lowered 2 -> 0 so it stays there.
+# Both former artefact rows were REPAIRED, not re-labelled:
+#   * cm_zero_findings_monotone_ratchet — its mutation test already carried a
+#     CONDITION section (C1-C6) that the coverage row had never been updated for.
+#     Re-read and re-declared to `condition`; measured pass=27 fail=0.
+#   * cm_every_finding_closed_or_tracked — a condition section was ADDED (the
+#     judged ledger is the real sweep's own output, not a hand-written record);
+#     measured pass=17 fail=0.
+# A third row, cm_skill_name_grammar, moved `none` -> `condition`: its pair
+# existed at tests/gates/ and this instrument only looked in scripts/gates/, so
+# `none` was a FALSE NULL on a ratcheted metric (§11.4.201(6)/§11.4.201(1)).
+# The instrument now resolves pairs across both directories.
+#
+# `unknown` ROSE from 248 to 258 and this ceiling was NOT raised. The rise is
+# measured, not inferred: fifteen gates landed from concurrent sessions during
+# the audit (270 -> 285 total) and only five were also declared. `unknown` is
+# unmeasured surface, so a new gate nobody classified must widen it; raising the
+# ceiling here is a REVOCATION that needs a recorded operator decision naming the
+# gates (§11.4.66), so the exceedance is left visible instead.
+#
+# TWO lessons from this audit, recorded because both were live defects:
+#   1. A paired mutation can rot WITHOUT the gate changing. The sweep's class-1
+#      detector began filtering the mutation fixture's own text ("planted by the
+#      mutation test") as a CARRIER, so cm_zero_findings_monotone_ratchet's C2
+#      stopped proving anything while this table still said `condition`. It was
+#      caught only because C2a asserts the DETECTOR reported the planted finding.
+#      A class declaration must be re-verified when the DETECTOR changes.
+#   2. `none` was overstated by an instrument that could not see a directory.
+#
 # metric	ceiling
-artefact	2
+artefact	0
 unknown	234
 none	1
 condition	11

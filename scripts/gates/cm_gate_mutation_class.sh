@@ -80,7 +80,8 @@
 # ── Usage ────────────────────────────────────────────────────────────────────
 #   cm_gate_mutation_class.sh [--root <project-root>]
 #                             [--coverage <path>] [--ratchet <path>]
-#                             [--gates-dir <dir>] [--vocab <path>]
+#                             [--gates-dir <dir>] [--tests-dir <dir>]
+#                             [--vocab <path>]
 #                             [--list] [--hints]
 #     --root <dir>      project root (default: $CONSUMER_ROOT or ".").
 #     --coverage <p>    the declared coverage table (default:
@@ -89,6 +90,12 @@
 #                       scripts/gates/gate_mutation_class_ratchet.tsv).
 #     --gates-dir <d>   the gate directory to census (default:
 #                       <root>/scripts/gates).
+#     --tests-dir <d>   the SECOND directory searched for a gate's paired
+#                       mutation test (default: tests/gates). A pair is resolved
+#                       in --gates-dir first, then here: measured 2026-12-07, a
+#                       pair that lives only at tests/gates/ (cm_skill_name_grammar)
+#                       was reported `none`, i.e. a false null on a ratcheted
+#                       metric — the instrument could not see a file that exists.
 #     --vocab <p>       artefact vocabulary passed to the hint engine.
 #     --list            also print one line per gate with its class and hint.
 #     --hints           also run the hint engine for UNDECLARED gates (slow:
@@ -150,6 +157,7 @@ root="${CONSUMER_ROOT:-.}"
 coverage_rel="scripts/gates/gate_mutation_class_coverage.tsv"
 ratchet_rel="scripts/gates/gate_mutation_class_ratchet.tsv"
 gates_dir_rel="scripts/gates"
+tests_dir_rel="tests/gates"
 vocab_rel=""
 do_list=0
 do_hints=0
@@ -160,6 +168,7 @@ while [ $# -gt 0 ]; do
         --coverage) coverage_rel="$2"; shift 2 ;;
         --ratchet) ratchet_rel="$2"; shift 2 ;;
         --gates-dir) gates_dir_rel="$2"; shift 2 ;;
+        --tests-dir) tests_dir_rel="$2"; shift 2 ;;
         --vocab) vocab_rel="$2"; shift 2 ;;
         --list) do_list=1; shift ;;
         --hints) do_hints=1; shift ;;
@@ -181,6 +190,27 @@ abs_of() {
 coverage="$(abs_of "$coverage_rel")"
 ratchet="$(abs_of "$ratchet_rel")"
 gates_dir="$(abs_of "$gates_dir_rel")"
+tests_dir="$(abs_of "$tests_dir_rel")"
+
+# mutation_pair <base> — resolve a gate's paired mutation test across EVERY
+# declared location, not just the gate directory. Measured 2026-12-06: this
+# instrument resolved the pair ONLY at ${gates_dir}/<base>_mutation_test.sh, so
+# cm_skill_name_grammar (whose pair lives at tests/gates/, the path its own
+# header names) was reported `none` — a MISSING PAIR that exists. That is
+# §11.4.201(6) false-null applied to this instrument itself: a null is not
+# evidence until the needle can be found (§11.4.273(7)(b)), and here the needle
+# was sitting one directory over. The `none` metric is ratcheted, so the
+# blindness also inflated a DEBT count — a false-positive refusal (§11.4.201(1)).
+mutation_pair() {
+    local b="$1" d
+    for d in "$gates_dir" "$tests_dir"; do
+        if [ -f "${d}/${b}_mutation_test.sh" ]; then
+            printf '%s' "${d}/${b}_mutation_test.sh"
+            return 0
+        fi
+    done
+    return 1
+}
 
 if [ ! -d "$gates_dir" ]; then
     echo "${GATE}: BLIND — gate directory not found: ${gates_dir}" >&2
@@ -269,14 +299,15 @@ while IFS= read -r gate_path; do
         *_mutation_test|*_selftest) continue ;;
     esac
     total=$((total + 1))
-    mut="${gates_dir}/${base}_mutation_test.sh"
+    mut=""
+    if mut="$(mutation_pair "$base")"; then :; else mut=""; fi
     declared="${declared_class[$base]:-}"
 
-    if [ ! -f "$mut" ]; then
+    if [ -z "$mut" ]; then
         # `none` is a filesystem fact, derived every run, never taken on trust.
         count_none=$((count_none + 1))
         if [ -n "$declared" ] && [ "$declared" != "none" ]; then
-            finding "STALE-DECLARATION gate='${base}' declared='${declared}' actual='none' — the paired mutation test ${base}_mutation_test.sh does not exist; the class cannot outlive its evidence"
+            finding "STALE-DECLARATION gate='${base}' declared='${declared}' actual='none' — the paired mutation test ${base}_mutation_test.sh exists in neither ${gates_dir_rel} nor ${tests_dir_rel}; the class cannot outlive its evidence"
             note "$base	none	STALE(declared=$declared)"
         else
             note "$base	none	no-paired-mutation"

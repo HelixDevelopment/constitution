@@ -407,7 +407,16 @@ else
     fi
 
     # ---- C2 THE CONDITION MUTATION: one real finding in the TREE ----
-    printf '#!/usr/bin/env bash\n# SHORTCOMING: planted by the mutation test (C2)\nexit 0\n' > "$PLANTED_SHORTCOMING"
+    # FIXTURE-TEXT CONSTRAINT (measured 2026-12-07): the sweep's class-1 detector
+    # now classifies a `SHORTCOMING:` line carrying a carrier word
+    # (mutation|plant(ed)?|fixture|golden-bad) or an owner reference (ATM-/
+    # CON-/OWED-GATE/tracked:/§11.4) as a CARRIER, not a finding — correctly, since
+    # such a line describes a planted subject or names its owner. The previous
+    # fixture text said "planted by the mutation test (C2)" and was filtered out,
+    # so C2a/C2b/C4 silently stopped proving anything while this table still
+    # declared the pair load-bearing. C2a is the guard that surfaced it. The body
+    # below therefore declares an UNOWNED limitation with no carrier word.
+    printf '#!/usr/bin/env bash\n# SHORTCOMING: the retry loop has no backoff\nexit 0\n' > "$PLANTED_SHORTCOMING"
     # first: prove the DETECTOR sees the planted condition (not the gate's arithmetic)
     c2_sweep="$(mktemp)"
     bash "$C/scripts/audit/zero_findings_sweep.sh" --root "$C" --out "$c2_sweep" >/dev/null 2>&1
@@ -448,7 +457,8 @@ else
     # Per-class headroom (5) leaves the per-class loop green; only the CODE_TOTAL
     # sum -- derived from the same live ledger -- can catch this planted finding.
     printf 'shortcoming\t5\nCODE_TOTAL\t0\nUNIMPLEMENTED_GATE_DEBT\t0\n' > "$C_RATCHET"
-    printf '#!/usr/bin/env bash\n# SHORTCOMING: planted by the mutation test (C4)\nexit 0\n' > "$PLANTED_SHORTCOMING"
+    # same fixture-text constraint as C2 (no carrier word, no owner reference)
+    printf '#!/usr/bin/env bash\n# SHORTCOMING: the retry loop has no backoff\nexit 0\n' > "$PLANTED_SHORTCOMING"
     c_out="$(run_tree_live)"; c_rc=$?
     if [ "$c_rc" -eq 1 ] \
        && printf '%s' "$c_out" | grep -q "metric='CODE_TOTAL' reason=RATCHET_EXCEEDED (live=1 > ceiling=0)" \

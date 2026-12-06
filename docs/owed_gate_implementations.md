@@ -1,7 +1,7 @@
 # Owed gate implementations — §11.4.227(A) deferral registry
 
-**Revision:** 28
-**Last modified:** 2026-12-06T19:28:06Z
+**Revision:** 29
+**Last modified:** 2026-12-06T21:02:29Z
 **Description:** The tracked work items every row of `scripts/gates/gate_ledger_deferrals.tsv` points at.
 **Authority:** §11.4.227(A) (named-gate ledger + monotone-decrease ratchet), §11.4.197 (started work reaches a terminal state), §11.4.6 (no-guessing).
 
@@ -1706,3 +1706,22 @@ makes it FAIL, and removal of its deferral row.
 
 </details>
 
+
+## R20 (2026-12-06) — five custody-store gates IMPLEMENTED, deferral rows removed
+
+Landed with executable seams, paired §1.1 mutation tests (each **run**, `MUTATION-TEST: PASS`), a
+`docs/scripts/<gate>.md` guide and a 7-column `config/constitution_rules_sweep.tsv` row; each produces
+`VERDICT: PASS` on the live store `docs/custody.db` measured 2026-12-06:
+
+- **OWED-GATE-091** — `CM-EVIDENCE-RECORDER-RECONCILED` — `scripts/gates/cm_evidence_recorder_reconciled.sh` (68 verdicts, 34 guards: PASS).
+- **OWED-GATE-092** — `CM-EVIDENCE-RECORD-FIELD-SET-COMPLETE` — `scripts/gates/cm_evidence_record_field_set_complete.sh` (PASS).
+- **OWED-GATE-162** — `CM-LIVE-EVIDENCE-HAS-REAL-TARGET-FIELDS` — `scripts/gates/cm_live_evidence_has_real_target_fields.sh` (60 runtime-class verdicts: PASS).
+- **OWED-GATE-192** — `CM-GUARD-VERDICT-MACHINE-WRITTEN` — `scripts/gates/cm_guard_verdict_machine_written.sh` (structural refusal proven on a store copy: PASS).
+- **OWED-GATE-192** — `CM-REGRESSION-GUARD-REGISTERED` — `scripts/gates/cm_regression_guard_registered.sh` (34 guards, all executable and observed: PASS).
+
+Each carries a control needle (a planted violation per check through the same code path) so a null is
+never read as cleanliness (§11.4.201(6)/(7)(b), §11.4.273). Honest boundaries are stated per gate in
+its guide rather than implied: these gates prove record COMPLETENESS, REGISTRATION and STREAM
+CONSISTENCY; they do not prove a verdict is TRUE, that the target was the intended one, or that the
+artifact was read at run time — those stay with §11.4.200, §11.4.226 and the still-deferred
+`CM-NO-STUB-IN-LIVE-EVIDENCE`.
