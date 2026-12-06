@@ -19,6 +19,10 @@
 #             * the BLIND matrix for all six required sources, each a hard rc 2 with no row printed
 #             * --check's row-LOCATION rule (the row must be the first non-blank line under the H1) and that
 #               --check writes nothing
+#             * THE LIVE TREE (section 8, CON-707 wiring): the shipped gate
+#               scripts/gates/cm_readme_badges_match_computed.sh runs against THIS checkout, so a badge row that
+#               drifts inside a wave is caught by ORDINARY WORK and not only by the release PREPARE step, the
+#               docs-sync stage 0 or the pull-time section 11.4.32 sweep
 #           Every case drives the REAL script on a throw-away git fixture; the script resolves its own root, so it is
 #           copied into a tool tree beside the shared formats-export reader (no mocks).
 #
@@ -28,7 +32,9 @@
 # Outputs:  one PASS/FAIL line per check + a total line; exit 0 iff every check passed
 # Side-effects: writes only inside a mktemp -d fixture removed by the trap
 # Dependencies: bash, awk, sed, git, sha256sum, mktemp (python3 only for the paired mutation)
-# Cross-references: docs/scripts/compute_badges.md, §11.4.259, §11.4.107(10), §11.4.201, §1.1
+# Cross-references: docs/scripts/compute_badges.md, scripts/gates/cm_readme_badges_match_computed.sh,
+#           scripts/gates/cm_readme_badges_match_computed_mutation_test.sh, §11.4.259, §11.4.107(10), §11.4.201,
+#           §11.4.227(A) (a gate no ordinary-work seam reaches is a file, not enforcement), §1.1
 set -u
 
 TOP="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
@@ -224,6 +230,36 @@ if [ "$MUT_RC" -eq 0 ]; then
     cp "$SRC" "$MUT/scripts/badges/compute_badges.sh"
     check "restored computer counts 4 gates again" \
         "$(bash "$MUT/scripts/badges/compute_badges.sh" --root "$R" --facts 2>/dev/null | sed -n 's/^GATES=//p')" "4"
+fi
+
+# ====================================================================================================================
+# 8. LIVE TREE (CON-707 wiring): the gate that owns this comparison now also runs on the ORDINARY-WORK path.
+#    WHY HERE. The shipped row drifted inside a wave — measured 2026-12-07 at e0b9398f, README advertised
+#    gates-342/346 amber and mutation-351 while the computer derived 347/347 green and 356. The only things that
+#    touched the row were the release PREPARE step, sync_issues_docs.sh stage 0 and the pull-time section 11.4.32
+#    sweep, so nothing on an ordinary change either regenerated it or noticed it. A gate no ordinary-work seam
+#    reaches is a file, not enforcement (section 11.4.227(A)); this suite IS such a seam (config/full_suite_manifest.tsv,
+#    default tier, run by every ordinary full-suite run), and the gate itself is the one comparator (section 11.4.251)
+#    — this file adds no second implementation and repairs nothing, exactly as the gate's own contract requires.
+#    IT CAN FAIL: scripts/gates/cm_readme_badges_match_computed_mutation_test.sh M1/M2 (stale row -> FAIL C2) and
+#    M5/M6 (blind -> rc 2) are the paired section 1.1 proof; and the LIVE case below was itself measured RED on the
+#    real tree before the row was regenerated, which is the strongest available evidence that it discriminates.
+# ====================================================================================================================
+LIVE_GATE="$TOP/scripts/gates/cm_readme_badges_match_computed.sh"
+if [ ! -f "$LIVE_GATE" ]; then
+    bad "L1 LIVE: the shipped gate is missing ($LIVE_GATE) — the live badge assertion is unwired"
+else
+    LIVE_OUT="$(bash "$LIVE_GATE" --root "$TOP" 2>&1)"; LIVE_RC=$?
+    case "$LIVE_RC" in
+        0) ok "L1 LIVE: the shipped README badge row IS the row the shipped computer derives" ;;
+        1) bad "L1 LIVE: THE SHIPPED README BADGE ROW IS STALE — repair: bash scripts/testing/update_readme_badges.sh, then bash scripts/testing/sync_readme_export.sh in the SAME commit. Gate said: $(printf '%s' "$LIVE_OUT" | grep -E '^CM-README-BADGES-MATCH-COMPUTED: FAIL' | head -1)" ;;
+        2) bad "L1 LIVE: BLIND — the gate could not read its inputs, which is never a pass. Gate said: $(printf '%s' "$LIVE_OUT" | head -1)" ;;
+        *) bad "L1 LIVE: the gate exited $LIVE_RC (not 0/1/2). Gate said: $(printf '%s' "$LIVE_OUT" | head -1)" ;;
+    esac
+    # Determinism (section 11.4.50): the live verdict must not flap. Three runs, identical status.
+    bash "$LIVE_GATE" --root "$TOP" >/dev/null 2>&1; LIVE_D2=$?
+    bash "$LIVE_GATE" --root "$TOP" >/dev/null 2>&1; LIVE_D3=$?
+    check "L2 LIVE: 3 consecutive runs agree (no flap)" "$LIVE_D2$LIVE_D3" "$LIVE_RC$LIVE_RC"
 fi
 
 printf '\ntotal: PASS=%d FAIL=%d\n' "$pass" "$fail"

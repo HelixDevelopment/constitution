@@ -333,15 +333,6 @@ def load_top_rules():
             ),
         ),
         (
-            "§11.4.292",
-            "Reproduce-first (RED live before any fix; closed-lexicon reproduction record)",
-            (
-                "`CM-REPRO-FIRST-ANCHOR-WIRED` is implemented but is **text integrity** — its own\n"
-                "header says it does not prove any item carries a record. The behaviour gate\n"
-                "`CM-REPRODUCTION-RECORD-BEFORE-FIX` is DEFERRED (`OWED-GATE-174`).\n"
-            ),
-        ),
-        (
             "§11.4.293",
             "Scope discipline + image no-worse proof",
             (
@@ -349,16 +340,6 @@ def load_top_rules():
                 "gates (`CM-COMMIT-NAMES-ROADMAP-ITEM` `OWED-GATE-175`,\n"
                 "`CM-IMAGE-NO-WORSE-PROVEN` `OWED-GATE-176`) are deferred. Nothing in the corpus\n"
                 "compares two flashed images today.\n"
-            ),
-        ),
-        (
-            "§11.4.294",
-            "Reproduction + investigation states as workable-item fields",
-            (
-                "worst ratio in the audit: `CM-STATE-FIELDS-ANCHOR-WIRED` is implemented (text)\n"
-                "while **all three** behaviour gates are deferred (`OWED-GATE-177/178/179`). The\n"
-                "engine carries no such columns, so the anchor's own requirement that derived\n"
-                "documents quote the states has nothing to quote.\n"
             ),
         ),
         (
@@ -523,8 +504,17 @@ def main():
             next((r["state"] for r in rows if r["num"] == "287"), "") == "ENFORCED",
         ),
         (
-            "positive: §11.4.294 classifies TEXT-INTEGRITY-ONLY (a known text-only anchor)",
-            next((r["state"] for r in rows if r["num"] == "294"), "")
+            # MEASURED 2026-12-07: §11.4.294 moved to ENFORCED (its behaviour gates
+            # landed: CM-REPRODUCTION-RECORD-BEFORE-FIX, CM-STATE-TRACKER-MIRROR, so
+            # OWED-GATE-174 was retired and OWED-GATE-179 is in the retired block).
+            # The needle is re-pinned to §11.4.293, still TEXT-INTEGRITY-ONLY with
+            # both behaviour gates deferred (OWED-GATE-175/176), and to the SAME
+            # check shape: the classifier must still be able to emit the class.
+            # RE-PIN RULE (§11.4.273): when §11.4.293 also gains a mechanism gate,
+            # re-pin this needle to any anchor measured TEXT-INTEGRITY-ONLY — do NOT
+            # delete the needle; it is the only proof the classifier discriminates.
+            "positive: §11.4.293 classifies TEXT-INTEGRITY-ONLY (a known text-only anchor)",
+            next((r["state"] for r in rows if r["num"] == "293"), "")
             == "TEXT-INTEGRITY-ONLY",
         ),
         ("deferral registry parsed to more than zero rows", bool(defr_line)),

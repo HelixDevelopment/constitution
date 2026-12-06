@@ -2529,7 +2529,7 @@ s3_captured="$(git -C "$s3" rev-parse HEAD | cut -c1-12)"
 SHIM="$T/gitshim"; mkdir -p "$SHIM"; REALGIT="$(command -v git)"
 cat > "$SHIM/git" <<SHIMEOF
 #!/usr/bin/env bash
-# fires ONCE, on the first `git -C <source> archive`: a writer commits while the freeze is built.
+# fires ONCE, on the first 'git -C SRC archive' call: a writer commits while the freeze is built.
 if [ ! -e "$T/gitshim.fired" ] && [ "\${1:-}" = "-C" ] && [ "\${2:-}" = "$s3" ] && [ "\${3:-}" = "archive" ]; then
     : > "$T/gitshim.fired"
     printf 'committed mid-freeze\n' > "$s3/MIDRUN_COMMIT.txt"
