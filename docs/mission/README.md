@@ -1,7 +1,7 @@
 # Mission Records
 
-**Revision:** 5
-**Last modified:** 2026-12-06T01:20:11Z
+**Revision:** 6
+**Last modified:** 2026-12-06T09:25:25Z
 
 Mission tracking. Every phase artefact is indexed here so none is an orphan (§11.4.212).
 
@@ -22,6 +22,7 @@ Mission tracking. Every phase artefact is indexed here so none is an orphan (§1
 | [P4_silent_debt_anchors.md](v74/P4_silent_debt_anchors.md) | v74 mission artefact |
 | [P5_doc_materials_audit.md](v74/P5_doc_materials_audit.md) | v74 mission artefact |
 | [P7_llm_catalog_integration_plan.md](v74/P7_llm_catalog_integration_plan.md) | v74 mission artefact |
+| [P7_llm_catalog_live_test.md](v74/P7_llm_catalog_live_test.md) | P7 live integration test against LLM Catalog (§11.4.212 reachability) |
 | [P4_codegraph_lumen_efficiency.md](v74/P4_codegraph_lumen_efficiency.md) | doc |
 | [P4_e2e_false_failure.md](v74/P4_e2e_false_failure.md) | doc |
 | [P4_helixqa_gap.md](v74/P4_helixqa_gap.md) | doc |
