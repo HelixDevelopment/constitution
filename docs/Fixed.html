@@ -3131,5 +3131,189 @@ CON-047, not a new regex rule (stop rule of CON-047).</p>
 <p><strong>Affected scope / file-scope manifest:</strong>
 scripts/gates/lib/gate_env_census.py;
 tests/gates/test_gate_env_census_jq_regions.sh</p>
+<h2
+id="con-071-multitrack_sessions.sh-shift-2devnull-true-is-fatal-under-dash-on-an-empty-argument-list-so-the-no-argument-call-prints-nothing">CON-071
+— multitrack_sessions.sh: ‘shift 2&gt;/dev/null || true’ is fatal under
+dash on an empty argument list, so the no-argument call prints
+nothing</h2>
+<p><strong>Status:</strong> Fixed (→ Fixed.md) <strong>Type:</strong>
+Bug <strong>Evidence:</strong>
+docs/qa/mission_v74_2026_12_06/con071-dash-empty-args.log
+<strong>Severity:</strong> Medium <strong>Created-By:</strong> Conductor
+<strong>Reproduction:</strong> reproduced-live — REPRODUCED — surface
+host-only — evidence
+<code>docs/qa/con071_reproduction_2026_11_05.txt</code> — red-command
+<code>sh scripts/multitrack/multitrack_sessions.sh; echo rc=$?</code> —
+green-command
+<code>sh scripts/multitrack/multitrack_sessions.sh; echo rc=$? (stderr carries the usage text)</code>
+— env
+<code>host anton, dash 0.5.12-12ubuntu3, file blob 2650500c4ffb1eb6440876f2ef36a913dc2f2485 (sha256 8a84d647c26ab9506f640dc75c7a095dbe1494cdcace2c2870fe3c6bc9bf1b63)</code>
+— signature
+<code>under sh (dash) the no-argument call exits 2 with zero stderr bytes (usage never printed)</code>
+— updated 2026-11-05T17:53:34Z — by <code>Conductor</code>
+<strong>Investigation:</strong> root-cause-found-with-evidence —
+root-cause
+<code>dash treats shift on an empty positional list as a special-builtin error that exits the non-interactive shell; '2&gt;/dev/null || true' cannot catch a shell exit. Toggle: guarded '[ $# -gt 0 ] &amp;&amp; shift' survives, unguarded aborts (decisive experiment in the record).</code>
+— evidence <code>docs/qa/con071_reproduction_2026_11_05.txt</code> —
+updated 2026-11-05T17:53:34Z — by <code>Conductor</code></p>
+<p>What: under sh (dash) scripts/multitrack/multitrack_sessions.sh run
+with no arguments exits 2 with no output; bash prints the usage text on
+stderr and exits 2. main() does _cmd=“${1:-}”; shift 2&gt;/dev/null ||
+true. In dash a shift with no positional parameters is a special-builtin
+error that exits the non-interactive shell, so the redirect and the ||
+true cannot catch it. The same shape sits at three sites: lines 327
+(cmd_spawn), 472 (cmd_drive/resume) and 588 (main).
+test_multitrack_sessions_pid_status.sh works around it by sourcing with
+a ‘help’ argument (C3). Found by the round-1 independent review of
+vehicle/redpin (docs/qa/redpin_review/review_redpin_r1.md, V12) and the
+redpin author report (docs/qa/redpin_review/redpin_author_report_r1.md,
+follow-up 3). Out of scope for the test-only redpin change (section
+11.4.293(A)). Supersedes the id CON-064/CON-065 that commit ce775c9 on
+vehicle/redpin gave this item (those ids belong to other items on main;
+review R2-1, section 11.4.54). Attribution note: created by an agent
+(redpin landing subagent) through the engine; if item_history records a
+different opener, that is the engine default of this intake path and
+this note is the correction (history is append-only).</p>
+<p><strong>Reproduction / context:</strong> reproduced-live on the host
+(the code runs only on the host), record
+docs/qa/con071_reproduction_2026_11_05.txt: RED ‘sh
+scripts/multitrack/multitrack_sessions.sh’ rc=2 with 0 stderr bytes, 3
+of 3 runs; control under bash rc=2 with 490 stderr bytes starting
+‘usage: multitrack_sessions.sh &lt;command&gt; [args]’. Decisive experiment in
+the same record: sh -c ‘shift 2&gt;/dev/null || true; echo survived’
+prints nothing (rc 2); sh -c ‘[ $# -gt 0 ] &amp;&amp; shift; echo
+survived’ prints survived (rc 0); bash prints survived for both.</p>
+<p><strong>Acceptance criteria:</strong> (1) All three sites use a
+guarded shift ([ $# -gt 0 ] &amp;&amp; shift, or an equivalent that
+never runs shift on an empty list), class-wide per section 11.4.276(C):
+every ‘shift … || true’ site in scripts/multitrack/ is enumerated with a
+control-needled scan and fixed or scoped out. (2) A dash regression test
+that is RED on the current file (no-argument call under sh prints no
+usage) and GREEN after the fix with the same command, the same host and
+the same signature (section 11.4.292(E)), plus a paired mutation that
+restores the unguarded shift and makes the test FAIL. (3) The C3 ‘help’
+workaround in test_multitrack_sessions_pid_status.sh is removed or kept
+with a reason.</p>
+<p><strong>Affected scope / file-scope manifest:</strong>
+scripts/multitrack/multitrack_sessions.sh lines 327, 472, 588;
+scripts/multitrack/test_multitrack_sessions_pid_status.sh (C3
+workaround)</p>
+<h2
+id="con-054-five-default-tier-multitrack-guard-tests-build-their-red-artifact-from-git-show-head-and-fail-on-main">CON-054
+— five default-tier multitrack guard tests build their RED artifact from
+‘git show HEAD:’ and fail on main</h2>
+<p><strong>Status:</strong> Fixed (→ Fixed.md) <strong>Type:</strong>
+Bug <strong>Evidence:</strong>
+docs/qa/mission_v74_2026_12_06/con054-redpin-census.log
+<strong>Severity:</strong> Medium <strong>Created-By:</strong> Conductor
+<strong>Reproduction:</strong> reproduced-host-fixture — REPRODUCED —
+surface host-only — evidence
+<code>docs/qa/mission_v74_2026_12_06/con054-redpin-census.log</code> —
+red-command
+<code>bash tests/test_no_head_red_builder.sh (positive control: all 5 instances at 8e496db flagged)</code>
+— green-command <code>bash tests/test_no_head_red_builder.sh</code> —
+env <code>host checkout at HEAD d023688a; bash 5.x; git 2.53</code> —
+signature
+<code>census: 1052 test files scanned, no HEAD-built RED artifact outside PENDING; PASS=6 FAIL=0</code>
+— updated 2026-12-06T14:59:22Z — by <code>AI</code>
+<strong>Investigation:</strong> root-cause-found-with-evidence —
+root-cause
+<code>Five guards built their RED artifact from git show HEAD:, so on a committed tree the 'pre-fix' copy already held the fix and the RED leg could never go RED (exits 94,94,1,90,91 on main 8e496db). Fixed by pinning RED_PIN=e60cbde (parent of 55998fb) with fail-closed reachability + pre-fix-shape assertions, plus a carrier-immune census guard that flags the class.</code>
+— evidence
+<code>docs/qa/mission_v74_2026_12_06/con054-redpin-census.log</code> —
+updated 2026-12-06T14:59:12Z — by <code>AI</code></p>
+<p>Five default-tier tests exit non-zero on main 8e496db, on
+vehicle/con043 and in a shallow clone, so the full suite is red; this
+predates CON-043. Two classes. HEAD-RED proper:
+scripts/multitrack/test_multitrack_orchestrator_reconcile.sh (rc 94),
+test_multitrack_orchestrator_reconcile_rc.sh (rc 94),
+test_multitrack_sessions_argparse.sh (rc 1, PASS=1 FAIL=6): the HEAD
+copy already holds the fix, so the RED construct is absent; each passes
+with RED_MODE=0. Consumer-layout precondition:
+test_multitrack_sessions_pid_status.sh (rc 90, no outer project root)
+and test_multitrack_supervisor_wiring.sh (rc 91, missing consumer
+fixture rb05_fixtures/mock_claude.sh); the HEAD-RED construct is latent
+behind the precondition. Census with control needles: 16 files match the
+HEAD: read query, 5 are runtime RED builders. A candidate fix exists,
+unreviewed and unlanded: vehicle/redpin commit 2ca4d1b (bundle
+redpin.bundle in the session directory, report
+scratchpad/redpin_report.md) pins the RED artifacts to e60cbde.
+Reproduce first (section 11.4.292), get the independent review, then
+land. Origin: observation in the CON-043 round-2 review, review report
+scratchpad/review_con043_r2.md (vehicle/con043 head f8a45db), evidence
+in scratchpad/review_con043_r2_evidence/.</p>
+<h2
+id="con-096-two-multitrack-red-tests-pinned-to-history-fail-when-their-dependency-is-present-review-f12">CON-096
+— Two multitrack RED tests pinned to history fail when their dependency
+is present (review F12)</h2>
+<p><strong>Status:</strong> Fixed (→ Fixed.md) <strong>Type:</strong>
+Bug <strong>Evidence:</strong>
+docs/qa/mission_v74_2026_12_06/con096-supervisor-wiring-polarity.log
+<strong>Severity:</strong> Medium <strong>Created-By:</strong> Claude
+Opus 5.5 (author subagent, landed by Claude Sonnet 5.5)
+<strong>Reproduction:</strong> reproduced-host-fixture — REPRODUCED —
+surface host-only — evidence
+<code>docs/qa/mission_v74_2026_12_06/con096-supervisor-wiring-polarity.log</code>
+— red-command
+<code>MT_TEST_MOCK_CLAUDE=&lt;stand-in&gt; bash scripts/multitrack/test_multitrack_supervisor_wiring.sh  # pre-fix shape: 1 of 4 runs FAIL at GREEN(f3)+determinism</code>
+— green-command
+<code>MT_TEST_MOCK_CLAUDE=&lt;stand-in&gt; bash scripts/multitrack/test_multitrack_supervisor_wiring.sh  # fixed shape: 5 of 5 runs PASS=34 FAIL=0</code>
+— env
+<code>host checkout at HEAD d023688a; dash /bin/sh; RB-05 mock contract stand-in (MT_TEST_MOCK_CLAUDE), the consumer fixture itself is CON-072</code>
+— signature
+<code>pre-fix: FAIL GREEN(f3) 'token processes before=1' + 'iterations diverged'; post-fix: 34 PASS 0 FAIL, 3/3 iterations byte-identical</code>
+— updated 2026-12-06T14:59:23Z — by <code>AI</code>
+<strong>Investigation:</strong> root-cause-found-with-evidence —
+root-cause
+<code>cmd_watch prints its WATCH:/REHYDRATE: line BEFORE background-spawning 'sleep $_interval'. The (f3) leg scanned the instant the first log line appeared, so it raced the sleep's birth and could read ONE token process (the daemon alone), failing the &gt;=2 control and diverging the determinism re-run. Fixed by deriving the expectation from the code order: a bounded wait until the sleep child is observable, then one scan.</code>
+— evidence
+<code>docs/qa/mission_v74_2026_12_06/con096-supervisor-wiring-polarity.log</code>
+— updated 2026-12-06T14:59:23Z — by <code>AI</code></p>
+<p>Parent: CON-031 (manifest-triage vehicle). Id history (§11.4.214):
+minted in vehicle/manifest-triage as CON-100..CON-109 (CON-092 was
+CON-100, and so on in order), re-minted at landing because main already
+owns CON-064..CON-091. What: finding F12 of review round 1 of
+vehicle/manifest-triage
+(docs/qa/manifest_triage_review/review_manifest_triage_r1.md). With the
+RB-05 mock and project root present,
+scripts/multitrack/test_multitrack_sessions_pid_status.sh gives rc 94
+and scripts/multitrack/test_multitrack_supervisor_wiring.sh fails
+‘RED(A) headhit=3’. They are RED tests pinned to history (same class as
+orchestrator_reconcile); on canon alone the SKIP hides them. Reporter:
+the reviewer’s own runs with the dependency present but a broken mock;
+not reproduced by the author. Reproduction: run each with
+MT_TEST_MOCK_CLAUDE pointing at the real consumer mock. Acceptance:
+reproduce live (section 11.4.292), find the root cause, and either fix
+the pin or re-anchor the RED leg to a recorded commit, with a
+deterministic live test.</p>
+<h2
+id="con-044-the-basis-line-is-not-enforced-by-cm_oracle_strategy_named_and_independent.sh">CON-044
+— the ‘# basis:’ line is not enforced by
+cm_oracle_strategy_named_and_independent.sh</h2>
+<p><strong>Status:</strong> Fixed (→ Fixed.md) <strong>Type:</strong>
+Bug <strong>Evidence:</strong>
+docs/qa/mission_v74_2026_12_06/con044-basis-census.log
+<strong>Severity:</strong> Medium <strong>Reproduction:</strong>
+reproduced-host-fixture — REPRODUCED — surface host-only — evidence
+<code>docs/qa/mission_v74_2026_12_06/con044-basis-census.log</code> —
+red-command
+<code>bash scripts/gates/cm_oracle_strategy_named_and_independent.sh --help | grep 'basis line (CON-044)'  # the gate documents non-enforcement; the pre-fix header claimed '# basis: is defined in no anchor, guide or doc', which its own guide falsified</code>
+— green-command
+<code>bash scripts/gates/cm_oracle_strategy_named_and_independent_mutation_test.sh</code>
+— env
+<code>host checkout at HEAD d023688a; python3 census over git ls-files *.py; gate + mutation test</code>
+— signature
+<code>mutation test META PASS: require-basis mutant killed, lone '# basis:' not an annotation, basis-above-oracle order enforced; census 414 own-repo annotations / 0 basis lines (control 752 def test_)</code>
+— updated 2026-12-06T14:59:23Z — by <code>AI</code>
+<strong>Investigation:</strong> root-cause-found-with-evidence —
+root-cause
+<code>The gate never claimed to enforce '# basis:' — the header and the guide both say 'deliberately NOT enforced' — but one sentence in each ('defined in no anchor, guide or doc') was self-falsifying and the counts were stale superproject figures. Corrected the claim, re-measured control-needled at HEAD, and re-proved the pinned decision.</code>
+— evidence
+<code>docs/qa/mission_v74_2026_12_06/con044-basis-census.log</code> —
+updated 2026-12-06T14:59:23Z — by <code>AI</code></p>
+<p>The gate cm_oracle_strategy_named_and_independent.sh does not enforce
+the ‘# basis:’ line. Enforce it or document why not.</p>
+<p><strong>Affected scope / file-scope manifest:</strong>
+scripts/gates/cm_oracle_strategy_named_and_independent.sh</p>
 </body>
 </html>

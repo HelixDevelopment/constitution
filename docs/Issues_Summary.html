@@ -178,8 +178,8 @@
 <h1 class="title">Issues_Summary</h1>
 </header>
 <h1 id="issues_summary">Issues_Summary</h1>
-<p><strong>Revision:</strong> 33 <strong>Last modified:</strong>
-2026-12-06T14:45:12Z</p>
+<p><strong>Revision:</strong> 34 <strong>Last modified:</strong>
+2026-12-06T14:59:37Z</p>
 <p>Open workable items (current_location = Issues), regenerated from the
 SQLite single-source-of-truth (§11.4.12).</p>
 <h2 id="counts-by-type-status">Counts by Type × Status</h2>
@@ -200,7 +200,7 @@ SQLite single-source-of-truth (§11.4.12).</p>
 <tr>
 <td>Bug</td>
 <td>Queued</td>
-<td>125</td>
+<td>122</td>
 </tr>
 <tr>
 <td>Bug</td>
@@ -245,7 +245,7 @@ SQLite single-source-of-truth (§11.4.12).</p>
 <tr>
 <td><strong>TOTAL</strong></td>
 <td></td>
-<td><strong>557</strong></td>
+<td><strong>554</strong></td>
 </tr>
 </tbody>
 </table>
@@ -631,16 +631,6 @@ gc/doctor handling of X.refs (wave 4)</td>
 <td>UNSET</td>
 </tr>
 <tr>
-<td>CON-044</td>
-<td>Bug</td>
-<td>Queued</td>
-<td>Medium</td>
-<td>the ‘# basis:’ line is not enforced by
-cm_oracle_strategy_named_and_independent.sh</td>
-<td>UNSET</td>
-<td>UNSET</td>
-</tr>
-<tr>
 <td>CON-045</td>
 <td>Task</td>
 <td>Queued</td>
@@ -718,16 +708,6 @@ path is not a regular file</td>
 <td>Low</td>
 <td>CON-043 FU-5 (NF5): report a voided exclusion entry before rule 3
 resolves the base</td>
-<td>UNSET</td>
-<td>UNSET</td>
-</tr>
-<tr>
-<td>CON-054</td>
-<td>Bug</td>
-<td>Queued</td>
-<td>Medium</td>
-<td>five default-tier multitrack guard tests build their RED artifact
-from ‘git show HEAD:’ and fail on main</td>
 <td>UNSET</td>
 <td>UNSET</td>
 </tr>
@@ -884,17 +864,6 @@ submodule names/paths in validate_submodule.py, three gates,
 baseline_replay.sh and helix_deps_manifest.py</td>
 <td>UNSET</td>
 <td>UNSET</td>
-</tr>
-<tr>
-<td>CON-071</td>
-<td>Bug</td>
-<td>Queued</td>
-<td>Medium</td>
-<td>multitrack_sessions.sh: ‘shift 2&gt;/dev/null || true’ is fatal
-under dash on an empty argument list, so the no-argument call prints
-nothing</td>
-<td>reproduced-live — REPRODUCED</td>
-<td>root-cause-found-with-evidence</td>
 </tr>
 <tr>
 <td>CON-072</td>
@@ -1104,16 +1073,6 @@ row order (review F10)</td>
 per-run victim file (review F11)</td>
 <td>UNSET</td>
 <td>UNSET</td>
-</tr>
-<tr>
-<td>CON-096</td>
-<td>Bug</td>
-<td>Queued</td>
-<td>Medium</td>
-<td>Two multitrack RED tests pinned to history fail when their
-dependency is present (review F12)</td>
-<td>none — UNREPRODUCED</td>
-<td>not-started</td>
 </tr>
 <tr>
 <td>CON-098</td>
@@ -5396,6 +5355,28 @@ transcript docs/qa/gitenv_class_r4_2026_11_15/ is the instrument’s own
 evidence.</td>
 <td>reproduced-host-fixture — REPRODUCED</td>
 <td>root-cause-found-with-evidence</td>
+</tr>
+<tr>
+<td>CON-654</td>
+<td>Bug</td>
+<td>Queued</td>
+<td>medium</td>
+<td>Spotted while closing CON-044 (mission v74, 2026-12-06). Running
+‘bash scripts/gates/cm_oracle_strategy_named_and_independent.sh –quiet’
+at HEAD d023688a prints ‘ratchet total=3166 files_over_baseline=221
+new_or_modified_unannotated=0 lowerable=0 stale_entries=0 excluded=3’
+and ORACLE-VERDICT FAIL mode=ratchet over=221. The ratchet is therefore
+permanently above baseline, so the gate cannot act as a guard (§11.4.135
+coverage semantics: a gate that is always red is not a check). Because
+the base is the oldest merge-base, rule 3 reports 0 new/modified
+unannotated functions, so nothing here is a fresh regression; the
+baseline entries are stale relative to the merged tree. Resolution is
+either annotation work on the 221 files or a recorded operator decision
+(§11.4.66) to re-baseline; never a silent ‘it was already red’. Not
+fixed in the CON-044 change, which touches only the gate’s documented ‘#
+basis:’ decision.</td>
+<td>UNSET</td>
+<td>UNSET</td>
 </tr>
 </tbody>
 </table>
