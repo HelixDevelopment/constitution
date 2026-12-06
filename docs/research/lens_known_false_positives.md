@@ -98,3 +98,17 @@ Verdict: FALSE POSITIVES.
 Note for a PROBE specifically: a probe that swallows an install/read failure and continues
 produces FABRICATED evidence. Fail-closed is the required behaviour here (§11.4.252), so
 "add try/except" is not merely noise on a probe — it is actively the wrong change.
+
+## 8. `unchecked-throwing-call` on `os.access` / `os.path.*`
+
+Cited: `scripts/custody/custody_sweep.py:1304` `elif not os.access(guard_file, os.X_OK):`
+
+`os.access` RETURNS False on failure — it does not raise. Wrapping it in try/except is
+meaningless. The same applies to `os.path.exists` / `isfile` / `isdir`. `ruff check`
+reports "All checks passed!" on the file.
+
+Verdict: FALSE POSITIVE.
+
+Pattern worth naming: this rule seems to fire on any `os.*` call outside a visible
+`try`, without modelling which os functions can raise. `os.access`, `os.path.*` and
+`shutil.which` (returns None) are the recurring instances of that gap.
