@@ -1,0 +1,9 @@
+# CM-DESIGN-DOC-PROVENANCE-MARKERS (§11.4.223) ratchet baseline.
+#
+# One value line: the accepted maximum VIOLATION count across M1 (unmarked
+# document), M2 (no registry), M3 (registry ghost), M4 (tree id not registered),
+# M5 (registry row without owner/state). Monotone-decreasing.
+#
+# Measured 2026-12-07: 7 design documents under docs/design/, NONE carrying a
+# provenance marker, and no OPEN_ITEMS_REGISTRY.tsv at all.
+8

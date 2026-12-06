@@ -248,9 +248,9 @@ alt="Version" /> <img
 src="https://img.shields.io/badge/anchors-316-green" alt="Anchors" />
 <img src="https://img.shields.io/badge/groups-12-green" alt="Groups" />
 <img
-src="https://img.shields.io/badge/gates-341%2F342_paired-amber?color=ffbf00"
+src="https://img.shields.io/badge/gates-342%2F346_paired-amber?color=ffbf00"
 alt="Gates" /> <img
-src="https://img.shields.io/badge/mutation__tests-350-green"
+src="https://img.shields.io/badge/mutation__tests-351-green"
 alt="Mutation" /> <img
 src="https://img.shields.io/badge/progressive-316_rules-green"
 alt="Progressive" /> <img
@@ -801,12 +801,15 @@ lockstep per §11.4.157)</td>
 </tr>
 <tr>
 <td>Mechanism gates</td>
-<td><strong>342</strong> <code>cm_*</code> gates in
-<code>scripts/gates/</code>, <strong>341</strong> with a paired mutation
-test or outside self-test (<strong>1</strong> unpaired:
-<code>cm_readme_doc_entrypoint_complete</code>); <strong>350</strong>
-mutation tests in total (a dated measurement taken with the badge row —
-the fleet grows every wave, so re-derive rather than quote)</td>
+<td><strong>345</strong> <code>cm_*</code> gates in
+<code>scripts/gates/</code>, <strong>342</strong> with a paired mutation
+test or outside self-test (<strong>3</strong> unpaired:
+<code>cm_commit_docs_exists</code>,
+<code>cm_doc_color_grouping_discipline</code>,
+<code>cm_extracted_tool_documented_and_tested</code>);
+<strong>351</strong> mutation tests in total (a dated measurement taken
+with the badge row — the fleet grows every wave, so re-derive rather
+than quote)</td>
 <td><code>GATES</code> / <code>GATES_PAIRED</code> /
 <code>GATES_UNPAIRED_NAMES</code> / <code>MUTATION_TESTS</code> from
 <code>compute_badges.sh --facts</code></td>
@@ -822,7 +825,7 @@ line per gate; not counted by
 </tr>
 <tr>
 <td>Shell scripts</td>
-<td>1,478 <code>*.sh</code> under <code>scripts/</code></td>
+<td>1,482 <code>*.sh</code> under <code>scripts/</code></td>
 <td><code>find scripts -name '*.sh'</code> (one line per file)</td>
 </tr>
 <tr>

@@ -1,0 +1,15 @@
+# CM-STATE-TRACKER-MIRROR (§11.4.294(I)) ratchet baseline.
+#
+# First non-comment line: the accepted count of unmet invariants. Following lines:
+# the invariant IDs already accepted as unmet (an unmet ID outside this set is a
+# REGRESSION even when the count did not grow).
+#
+# Measured 2026-12-07: the mirror engine scripts/issue_sync/ exists and reports
+# offline honestly, but it emits NEITHER state description header, NEITHER state
+# tag, and its content fingerprint does not cover the two states at all — clause
+# (I) is unimplemented. Therefore the state fields never reach a mirrored issue.
+4
+X2
+X3
+X4
+X5

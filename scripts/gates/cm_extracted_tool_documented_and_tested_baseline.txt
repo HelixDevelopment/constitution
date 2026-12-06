@@ -1,0 +1,10 @@
+# CM-EXTRACTED-TOOL-DOCUMENTED-AND-TESTED (§11.4.274) ratchet baseline.
+#
+# One value line: the accepted maximum count of tools (under scripts/) that are
+# UNDOCUMENTED (no docs/scripts/<name>.md) OR UNREFERENCED by any test artefact.
+# Monotone-decreasing: a HIGHER count FAILs. Tightened by --ratchet.
+#
+# Measured 2026-12-07 on this tree: 1481 tools, 162 without a guide, 736 that no
+# test names, union 797. Every one of those is real §11.4.274(b) debt, not a
+# tolerated state.
+797

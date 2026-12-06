@@ -1,0 +1,12 @@
+# config/doc_sync_commit.tsv — §11.4.22 lightweight doc-sync commit path.
+# Schema: <key><TAB><value>. Consumer DATA (§11.4.35).
+#
+# The wrapper this project declares. Measured 2026-12-07: this repository has NO
+# lightweight doc-sync commit wrapper yet, so CM-COMMIT-DOCS-EXISTS reports the
+# invariant set as unmet debt (scripts/gates/cm_commit_docs_exists_baseline.txt)
+# rather than a hard failure — see docs/scripts/cm_commit_docs_exists.md.
+wrapper	scripts/commit_docs.sh
+full_tree_wrapper	scripts/commit_all.sh
+delegation_flag	--docs-only
+min_docset_entries	6
+export_cmd	scripts/testing/sync_issues_docs.sh

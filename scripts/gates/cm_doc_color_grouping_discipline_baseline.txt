@@ -1,0 +1,9 @@
+# CM-DOC-COLOR-GROUPING-DISCIPLINE (§11.4.23) ratchet baseline.
+# Invariant IDs ACCEPTED AS UNMET; an unmet invariant not listed is a regression.
+# Measured 2026-12-07: the class set is declared and the renderer emits the
+# documents, but nothing invokes the colour pass and no print-fidelity or
+# rendered-class proof exists yet.
+C3
+C4
+C5
+C6

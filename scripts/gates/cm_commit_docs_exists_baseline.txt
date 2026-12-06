@@ -1,0 +1,22 @@
+# CM-COMMIT-DOCS-EXISTS (§11.4.22) ratchet baseline.
+#
+# The FIRST non-comment line is the accepted count of unmet invariants. The lines
+# after it are the invariant IDs already accepted as unmet: an unmet invariant
+# OUTSIDE that set is a REGRESSION and FAILs even when the count did not grow —
+# a count-only ratchet lets one invariant rot while another improves.
+#
+# The set only tightens: when an invariant becomes satisfied, remove its ID in
+# the same change (and lower the count).
+#
+# Measured 2026-12-07: this repository ships no lightweight doc-sync commit
+# wrapper at all, so every invariant is unmet. That is pre-existing debt
+# (§11.4.135 / §11.4.224(E) adoption fence) and a tracked gap, not a licence.
+8
+I1
+I2
+I3
+I4
+I5
+I6
+I7
+I8

@@ -1,0 +1,14 @@
+# config/doc_color_groups.tsv — §11.4.23 colour/grouping declaration.
+# Schema: <key><TAB><value>. Consumer DATA (§11.4.35).
+#
+# This repository applies the colour pass inside the docs_chain engine
+# (postprocessor_kind=engine-module), not as a standalone script, so the
+# runnable artefact is the engine binary.
+class_source	submodules/docs_chain/internal/adapter/colorize.go
+postprocessor	submodules/docs_chain/internal/adapter/colorize.go
+postprocessor_kind	engine-module
+engine_binary	submodules/docs_chain/docs_chain
+sync_wrapper	scripts/testing/sync_issues_docs.sh
+rendered_html	docs/Issues.html
+classes	bug,task,feature,queued,fixed,in-progress,reopened,blocker
+grouping_heading	
