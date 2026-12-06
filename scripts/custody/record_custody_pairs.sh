@@ -40,21 +40,79 @@
 #
 # ── Usage ───────────────────────────────────────────────────────────────────
 #   bash scripts/custody/record_custody_pairs.sh [--check] [--item <ID>]…
+#        [--evidence-class <source|artifact|runtime>]
+#        [--artifact <path>]…  [--runtime-probe <command>]
 #
 #   --check          run everything, print the verdicts, write NOTHING
 #                    (neither evidence files nor store rows)
 #   --item <ID>      restrict to the declared items named (repeatable);
 #                    default: every declared item
+#   --evidence-class DECLARE the evidence class the run intends to produce.
+#                    This is a DECLARATION OF INTENT ONLY — the class actually
+#                    STORED is re-derived from what the run OBSERVED (see
+#                    "Evidence classes" below), and a declaration the evidence
+#                    does not support is REFUSED, never silently downgraded.
+#   --artifact <path>  a built/packaged artifact this run observed (repeatable;
+#                    relative paths resolve against the repository root). Each
+#                    is hashed AT RUN TIME and folded into the recorded
+#                    fingerprint, so the stored class can be derived as
+#                    `artifact` instead of `source`.
+#   --runtime-probe <command>
+#                    a command the harness EXECUTES three times, once per
+#                    observation phase, as `<command> red|ctl|green`. It must
+#                    exit 0 and print, on stdout, three `key=value` lines:
+#                      target=<live target identity, read at run time>
+#                      fingerprint=<artifact fingerprint, READ FROM the target>
+#                      guard_cmd=<command that runs the guard against it>
+#                    The harness then executes `guard_cmd` itself. This is what
+#                    makes `runtime` a DERIVED class rather than a label.
+#
+# ── Evidence classes (§11.4.226(1)/(2), §11.4.289(D)) ───────────────────────
+#   The store's `evidence_class` column is a closed set, ranked
+#   `source < artifact < runtime`, and the sweep refuses a pair whose class is
+#   below its item type's declared floor (`evidence_floor.<Type>` in the
+#   consumer config). §11.4.226(2) requires the class to be proven by MACHINE
+#   FIELDS, never by a label, so this harness DERIVES it from what it observed:
+#
+#     source    the guard ran against the working tree only; the fingerprint is
+#               the sha256 of the subject files as they sit in the repository,
+#               and the target identity is the repo HEAD.
+#     artifact  the same, plus one or more real built artifacts that the harness
+#               OPENED and content-hashed at run time (`--artifact`); their
+#               hashes are folded into the fingerprint.
+#     runtime   a LIVE target was observed at run time by `--runtime-probe`, the
+#               fingerprint was READ FROM THAT TARGET, and the guard was run
+#               through the target-directing command the observation returned.
+#
+#   Evidence can RAISE the stored class above the declaration (an undeclared
+#   run that does supply a live target IS runtime-class). Evidence can never
+#   LOWER it: `--evidence-class runtime` without a usable probe is REFUSED with
+#   `CUSTODY-PAIR-REFUSED:` and exit 2 — a silent downgrade to `source` would
+#   hide exactly the gap the caller needs to see (§11.4.1 FAIL-bluff).
+#
+#   Honest boundary (§11.4.6): the runtime derivation proves that a live target
+#   identity and an on-target artifact fingerprint were READ AT RUN TIME by the
+#   harness, that the target reported DIFFERENT fingerprints for the RED and the
+#   GREEN, and that the guard failed then passed through commands the live
+#   observation supplied. The probe is consumer DATA: like the guard itself, a
+#   probe that fabricates its observations is a forged instrument, which no
+#   harness can distinguish from a lying guard (§11.4.273, §11.4.201).
 #
 # ── Inputs ──────────────────────────────────────────────────────────────────
-#   config/custody.conf            the consumer DATA — only `custody_db` is read
-#                                  (the store path), so no path is hard-coded
+#   config/custody.conf            the consumer DATA — `custody_db` (the store
+#                                  path) and the optional `evidence_dir` (the
+#                                  evidence root, default docs/qa/custody)
 #   the declared items below       item id, guard path, subject, pre-fix origin
 #   git history / the repository   the pre-fix blobs and catalogued mutants
+#   $CUSTODY_ROOT                  optional override of the resolved repository
+#                                  root (a test seam; the sweep has --root)
 #
 # ── Outputs ─────────────────────────────────────────────────────────────────
 #   docs/qa/custody/<ID>/red.txt   both the RED and its CTL run, with the
-#                                  machine fields of §11.4.115(F)(1)
+#                                  machine fields of §11.4.115(F)(1), the
+#                                  derived `evidence_class` and the
+#                                  `evidence_class_derivation:` line that shows
+#                                  HOW it was derived
 #   docs/qa/custody/<ID>/green.txt the iteration-by-iteration GREEN record
 #   <custody_db>                   one `guard_registry` row + one RED verdict +
 #                                  one GREEN verdict per item (re-running
@@ -79,7 +137,10 @@
 #      identical fingerprints, a non-deterministic GREEN, or a store write that
 #      did not land. Nothing is written for the failing item.
 #   2  the instrument could not run (no python3, no safe_rm helper, unreadable
-#      config) — never 0 (§11.4.201(6))
+#      config) OR an `--evidence-class` declaration is not supported by the
+#      evidence the invocation can collect (no `--runtime-probe`, no
+#      `--artifact`, an out-of-set class) — REFUSED with `CUSTODY-PAIR-REFUSED:`,
+#      never 0 and never silently downgraded (§11.4.201(6), §11.4.226(2))
 #
 # ── Cross-references ────────────────────────────────────────────────────────
 #   `docs/scripts/record_custody_pairs.md` (§11.4.18 guide),
@@ -97,7 +158,10 @@
 set -uo pipefail
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")" && pwd)"
-ROOT="$(cd "${HERE}/../.." && pwd)"
+# §11.4.35: the root is resolved, not hard-coded. $CUSTODY_ROOT exists so a test
+# can exercise this harness against a fixture without writing into the real
+# tree; production callers never set it.
+ROOT="${CUSTODY_ROOT:-$(cd "${HERE}/../.." && pwd)}"
 
 if ! command -v python3 >/dev/null 2>&1; then
     echo "VERDICT: FAIL"
@@ -116,6 +180,9 @@ CONF="${CUSTODY_CONFIG:-${ROOT}/config/custody.conf}"
 EVID_REL="docs/qa/custody"
 ITERATIONS=3
 CHECK_ONLY=0
+DECLARED_CLASS="source"
+RUNTIME_PROBE=""
+ARTIFACT_PATHS=()
 
 # The declared items. Every field is DATA for this repository; the mechanism
 # below reads only these.
@@ -152,7 +219,16 @@ while [ $# -gt 0 ]; do
         --check) CHECK_ONLY=1 ;;
         --item) shift; [ $# -gt 0 ] || { echo "VERDICT: FAIL"; echo "usage: --item needs a value"; exit 2; }; selected+=("$1") ;;
         --item=*) selected+=("${1#--item=}") ;;
-        -h|--help) sed -n '2,90p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//' ; exit 0 ;;
+        --evidence-class) shift; [ $# -gt 0 ] || { echo "VERDICT: FAIL"; echo "usage: --evidence-class needs a value"; exit 2; }; DECLARED_CLASS="$1" ;;
+        --evidence-class=*) DECLARED_CLASS="${1#--evidence-class=}" ;;
+        --artifact) shift; [ $# -gt 0 ] || { echo "VERDICT: FAIL"; echo "usage: --artifact needs a value"; exit 2; }; ARTIFACT_PATHS+=("$1") ;;
+        --artifact=*) ARTIFACT_PATHS+=("${1#--artifact=}") ;;
+        --runtime-probe) shift; [ $# -gt 0 ] || { echo "VERDICT: FAIL"; echo "usage: --runtime-probe needs a value"; exit 2; }; RUNTIME_PROBE="$1" ;;
+        --runtime-probe=*) RUNTIME_PROBE="${1#--runtime-probe=}" ;;
+        -h|--help)
+            # Print the whole leading documentation block, however long it grows.
+            awk 'NR > 1 { if (/^#/) { sub(/^# ?/, ""); print; next } exit }' "${BASH_SOURCE[0]}"
+            exit 0 ;;
         *) echo "VERDICT: FAIL"; echo "unknown argument: $1"; exit 2 ;;
     esac
     shift
@@ -167,11 +243,13 @@ for it in "${selected[@]}"; do
     fi
 done
 
-# The custody store path comes from the consumer config — never hard-coded.
-CUSTODY_DB="$(python3 -I - "$CONF" <<'PY'
+# The consumer config keys this mechanism consumes — never hard-coded.
+# `custody_db` is required; `evidence_dir` is optional (default docs/qa/custody).
+TAB=$'\t'
+CONF_OUT="$(python3 -I - "$CONF" <<'PY'
 import sys
 path = sys.argv[1]
-key = "custody_db"
+want = ("custody_db", "evidence_dir")
 try:
     with open(path, encoding="utf-8") as fh:
         for raw in fh:
@@ -179,13 +257,21 @@ try:
             if not line or line.startswith("#") or "=" not in line:
                 continue
             k, _, v = line.partition("=")
-            if k.strip() == key:
-                print(v.strip())
-                break
+            k = k.strip()
+            if k in want:
+                print("%s\t%s" % (k, v.strip()))
 except OSError as exc:
     sys.exit("CUSTODY-PAIR-BLIND: cannot read %s: %s" % (path, exc))
 PY
 )" || exit 2
+CUSTODY_DB=""
+while IFS="$TAB" read -r conf_key conf_val; do
+    [ -n "${conf_key:-}" ] || continue
+    case "$conf_key" in
+        custody_db) CUSTODY_DB="$conf_val" ;;
+        evidence_dir) [ -z "$conf_val" ] || EVID_REL="$conf_val" ;;
+    esac
+done <<<"$CONF_OUT"
 if [ -z "${CUSTODY_DB}" ]; then
     echo "VERDICT: FAIL"
     echo "CUSTODY-PAIR-BLIND: ${CONF} declares no custody_db"
@@ -198,20 +284,124 @@ if [ ! -f "${CUSTODY_DB}" ]; then
     exit 2
 fi
 
+# ── evidence-class derivation (§11.4.226(1)/(2), §11.4.289(D)) ─────────────
+# A closed, RANKED set: `source < artifact < runtime`. §11.4.226(2) requires the
+# class to be proven by MACHINE FIELDS, never a label, so the class this run may
+# write is DERIVED from what the run OBSERVED. The `--evidence-class` flag only
+# declares intent; evidence can RAISE the stored class and can never LOWER it.
+class_rank() { case "$1" in source) printf 0 ;; artifact) printf 1 ;; runtime) printf 2 ;; *) printf -- -1 ;; esac; }
+
+# A declaration the evidence does not support is REFUSED, never silently
+# downgraded: `--evidence-class runtime` that quietly recorded `source` would
+# hide the exact gap the caller needs to see (§11.4.1 FAIL-bluff).
+refuse() {
+    echo "VERDICT: FAIL"
+    echo "CUSTODY-PAIR-REFUSED: $*"
+    exit 2
+}
+
+ARTIFACT_SALT=""
+ARTIFACT_IDENTITY=""
+# observe_artifacts: OPEN each declared artifact and content-hash it AT RUN TIME.
+# The manifest hash becomes a salt folded into every fingerprint below, so an
+# `artifact`-class record names the real bytes the run was handed.
+ARTIFACT_ERR=""
+observe_artifacts() {
+    [ "${#ARTIFACT_PATHS[@]}" -gt 0 ] || return 0
+    ARTIFACT_ERR=""
+    local manifest
+    manifest="$(python3 -I - "$ROOT" "${ARTIFACT_PATHS[@]}" <<'PY'
+import hashlib, os, sys
+root = sys.argv[1]
+lines = []
+for raw in sys.argv[2:]:
+    ap = raw if os.path.isabs(raw) else os.path.join(root, raw)
+    if not os.path.isfile(ap):
+        print("error\t--artifact is not a readable regular file: %s" % raw)
+        sys.exit(0)
+    h = hashlib.sha256()
+    with open(ap, "rb") as fh:
+        for chunk in iter(lambda: fh.read(1 << 20), b""):
+            h.update(chunk)
+    lines.append("%s\tsha256:%s" % (raw, h.hexdigest()))
+lines.sort()
+blob = ("\n".join(lines) + "\n").encode()
+print("salt\t%s" % hashlib.sha256(blob).hexdigest())
+for line in lines:
+    print("artifact\t%s" % line)
+PY
+)" || { ARTIFACT_ERR="the artifact hashing instrument could not run"; return 1; }
+    ARTIFACT_SALT=""
+    ARTIFACT_IDENTITY=""
+    local kind val
+    while IFS="$TAB" read -r kind val; do
+        [ -n "$kind" ] || continue
+        case "$kind" in
+            salt) ARTIFACT_SALT="$val" ;;
+            artifact) ARTIFACT_IDENTITY="${ARTIFACT_IDENTITY}${ARTIFACT_IDENTITY:+; }${val}" ;;
+            error) ARTIFACT_ERR="$val" ;;
+        esac
+    done <<<"$manifest"
+    [ -z "$ARTIFACT_ERR" ] || return 1
+    [ -n "$ARTIFACT_SALT" ] || { ARTIFACT_ERR="--artifact produced no manifest hash"; return 1; }
+    return 0
+}
+
+# runtime_observe <phase>: EXECUTE the probe and read the live target's own
+# report. Sets RT_TARGET / RT_FP / RT_GUARD / RT_RAW; RT_ERR explains a refusal.
+# The three fields are what make `runtime` a derived class rather than a label:
+# the target identity and the artifact fingerprint are read FROM the target at
+# run time (§11.4.226(2), §11.4.289(D)).
+runtime_observe() {
+    local phase="$1" raw rc=0 line
+    RT_TARGET=""; RT_FP=""; RT_GUARD=""; RT_RAW=""; RT_ERR=""
+    raw="$(bash -c "${RUNTIME_PROBE} ${phase}" 2>&1)" || rc=$?
+    RT_RAW="$raw"
+    if [ "$rc" -ne 0 ]; then
+        RT_ERR="the runtime probe exited ${rc} for phase ${phase} (want 0): ${RUNTIME_PROBE} ${phase}"
+        return 1
+    fi
+    while IFS= read -r line; do
+        case "$line" in
+            target=*)      [ -n "$RT_TARGET" ] || RT_TARGET="${line#target=}" ;;
+            fingerprint=*) [ -n "$RT_FP" ] || RT_FP="${line#fingerprint=}" ;;
+            guard_cmd=*)   [ -n "$RT_GUARD" ] || RT_GUARD="${line#guard_cmd=}" ;;
+        esac
+    done <<<"$raw"
+    local missing=""
+    [ -n "$RT_TARGET" ] || missing="${missing} target="
+    [ -n "$RT_FP" ]     || missing="${missing} fingerprint="
+    [ -n "$RT_GUARD" ]  || missing="${missing} guard_cmd="
+    if [ -n "$missing" ]; then
+        RT_ERR="the runtime probe printed no${missing} for phase ${phase} — the evidence class is DERIVED from a live target identity plus the artifact fingerprint READ FROM that target, so a probe that reports neither cannot support runtime-class evidence (§11.4.226(2), §11.4.289(D))"
+        return 1
+    fi
+    case "$(printf '%s' "$RT_TARGET" | tr '[:upper:]' '[:lower:]')" in
+        none|unknown|null|n/a|tbd|undefined|'-'|'?')
+            RT_ERR="the runtime probe reported target='${RT_TARGET}', which is a placeholder, not a live target identity (§11.4.6)"
+            return 1
+            ;;
+    esac
+    return 0
+}
+
 # ── fingerprint: sha256 over `<logical subject path>\t<sha256 of its bytes>` ─
 # `$1` is the file to hash (wherever the artifact physically lives — the tree or
 # a sandbox) and `$2` its repo-relative identity, so the SAME function
 # fingerprints the pre-fix artifact and the current one and the two are
-# comparable: they differ only if the CONTENT differs.
-fingerprint() { # $1 = actual file, $2 = repo-relative subject path
-    python3 -I - "$1" "$2" <<'PY'
+# comparable: they differ only if the CONTENT differs. `$3` is an optional
+# artifact salt: empty for `source` class (byte-identical to the pre-existing
+# derivation), the artifact manifest hash for `artifact` class.
+fingerprint() { # $1 = actual file, $2 = repo-relative subject path, [$3 = salt]
+    python3 -I - "$1" "$2" "${3:-}" <<'PY'
 import hashlib, sys
-path, rel = sys.argv[1], sys.argv[2]
+path, rel, salt = sys.argv[1], sys.argv[2], sys.argv[3]
 h = hashlib.sha256()
 with open(path, "rb") as fh:
     for chunk in iter(lambda: fh.read(1 << 20), b""):
         h.update(chunk)
-blob = ("%s\tsha256:%s\n" % (rel, h.hexdigest())).encode()
+prefix = ("artifact:%s\n" % salt) if salt else ""
+blob = (prefix + "%s\tsha256:%s\n" % (rel, h.hexdigest())).encode()
 print(hashlib.sha256(blob).hexdigest())
 PY
 }
@@ -353,10 +543,121 @@ sandbox_subject() { # $1 item, $2 sandbox -> prints the path of the subject file
     esac
 }
 
+# ── the three observation phases: ONE contract, two evidence sources ──────
+# source/artifact: the guard runs against a mktemp sandbox holding the PRE-fix
+# artifact (RED), the CURRENT artifact (CTL) and in its real location (GREEN).
+# runtime: the LIVE target is observed by --runtime-probe, which reports the
+# target identity, the artifact fingerprint READ FROM THE TARGET and the command
+# that runs the guard against it; the harness then executes that command.
+# Each phase function sets its outputs on success and PHASE_ERR on failure.
+phase_red() { # $1 item -> red_out red_rc red_fp
+    local item="$1" sb
+    if [ "$DERIVED_CLASS" = runtime ]; then
+        if ! runtime_observe red; then PHASE_ERR="$RT_ERR"; return 1; fi
+        RT_TARGET_RED="$RT_TARGET"; RT_FP_RED="$RT_FP"; RT_GUARD_RED="$RT_GUARD"; RT_RAW_RED="$RT_RAW"
+        red_out="$(bash -c "$RT_GUARD" 2>&1)"; red_rc=$?
+        red_fp="runtime:${RT_FP}"
+        return 0
+    fi
+    sb="$(mktemp -d "${TMPDIR:-/tmp}/rcp_red.XXXXXX")" || { PHASE_ERR="could not create the RED sandbox"; return 1; }
+    if ! prepare "$item" red "$sb"; then
+        safe_rm_rf "${sb:?}" >/dev/null 2>&1
+        PHASE_ERR="could not materialise the pre-fix artifact (${ITEM_ORIGIN[$item]})"
+        return 1
+    fi
+    red_out="$(sandbox_run "$item" "$sb")"; red_rc=$?
+    red_fp="$(fingerprint "$(sandbox_subject "$item" "$sb")" "${ITEM_SUBJECT[$item]}" "$ARTIFACT_SALT")" || red_fp=""
+    safe_rm_rf "${sb:?}" >/dev/null 2>&1
+    if [ -z "$red_fp" ]; then PHASE_ERR="could not fingerprint the pre-fix artifact"; return 1; fi
+    return 0
+}
+
+phase_ctl() { # $1 item -> ctl_out ctl_rc ctl_fp
+    local item="$1" sb
+    if [ "$DERIVED_CLASS" = runtime ]; then
+        if ! runtime_observe ctl; then PHASE_ERR="$RT_ERR"; return 1; fi
+        RT_TARGET_CTL="$RT_TARGET"; RT_GUARD_CTL="$RT_GUARD"
+        ctl_out="$(bash -c "$RT_GUARD" 2>&1)"; ctl_rc=$?
+        ctl_fp="runtime:${RT_FP}"
+        return 0
+    fi
+    sb="$(mktemp -d "${TMPDIR:-/tmp}/rcp_ctl.XXXXXX")" || { PHASE_ERR="could not create the CTL sandbox"; return 1; }
+    if ! prepare "$item" ctl "$sb"; then
+        safe_rm_rf "${sb:?}" >/dev/null 2>&1
+        PHASE_ERR="could not materialise the control sandbox"
+        return 1
+    fi
+    ctl_out="$(sandbox_run "$item" "$sb")"; ctl_rc=$?
+    ctl_fp="$(fingerprint "$(sandbox_subject "$item" "$sb")" "${ITEM_SUBJECT[$item]}" "$ARTIFACT_SALT")" || ctl_fp=""
+    safe_rm_rf "${sb:?}" >/dev/null 2>&1
+    if [ -z "$ctl_fp" ]; then PHASE_ERR="could not fingerprint the control artifact"; return 1; fi
+    return 0
+}
+
+phase_green() { # $1 item, $2 guard -> green_rcs green_hashes green_sigs green_outs green_fp
+    local item="$1" guard="$2" i out rc
+    green_rcs=(); green_hashes=(); green_sigs=(); green_outs=()
+    if [ "$DERIVED_CLASS" = runtime ]; then
+        if ! runtime_observe green; then PHASE_ERR="$RT_ERR"; return 1; fi
+        RT_TARGET_GREEN="$RT_TARGET"; RT_FP_GREEN="$RT_FP"; RT_GUARD_GREEN="$RT_GUARD"
+        green_fp="runtime:${RT_FP}"
+        for i in $(seq 1 "$ITERATIONS"); do
+            out="$(bash -c "$RT_GUARD" 2>&1)"; rc=$?
+            green_rcs+=("$rc")
+            green_hashes+=("$(printf '%s' "$out" | sha256sum | cut -d' ' -f1)")
+            green_sigs+=("$(printf '%s' "$out" | verdict_signature "$rc")")
+            green_outs+=("$out")
+        done
+        return 0
+    fi
+    green_fp="$(fingerprint "${ROOT}/${ITEM_SUBJECT[$item]}" "${ITEM_SUBJECT[$item]}" "$ARTIFACT_SALT")" || green_fp=""
+    if [ -z "$green_fp" ]; then PHASE_ERR="could not fingerprint the current artifact"; return 1; fi
+    for i in $(seq 1 "$ITERATIONS"); do
+        out="$(bash "${ROOT}/${guard}" 2>&1)"; rc=$?
+        green_rcs+=("$rc")
+        green_hashes+=("$(printf '%s' "$out" | sha256sum | cut -d' ' -f1)")
+        green_sigs+=("$(printf '%s' "$out" | verdict_signature "$rc")")
+        green_outs+=("$out")
+    done
+    return 0
+}
+
 now_utc() { date -u +%Y-%m-%dT%H:%M:%SZ; }
 head_sha() { git -C "$ROOT" rev-parse HEAD 2>/dev/null || echo unknown; }
 
 recorder_sha() { sha256sum "${BASH_SOURCE[0]}" | cut -d' ' -f1; }
+
+# ── derive the evidence class BEFORE any run (§11.4.226(2)) ────────────────
+# Observed evidence decides; the flag only declares intent. An unsupported
+# declaration is REFUSED — never downgraded to a cheaper class in silence.
+case "$DECLARED_CLASS" in
+    source|artifact|runtime) ;;
+    *) refuse "--evidence-class '${DECLARED_CLASS}' is not in the closed set {source|artifact|runtime} (§11.4.226(1))" ;;
+esac
+if [ "${#ARTIFACT_PATHS[@]}" -gt 0 ]; then
+    observe_artifacts || refuse "${ARTIFACT_ERR:-the --artifact observation failed}; the artifact-class fingerprint requires the real bytes, content-hashed at run time (§11.4.226(2))"
+fi
+OBSERVED_CLASS="source"
+if [ "${#ARTIFACT_PATHS[@]}" -gt 0 ]; then OBSERVED_CLASS="artifact"; fi
+if [ -n "$RUNTIME_PROBE" ]; then OBSERVED_CLASS="runtime"; fi
+if [ "$(class_rank "$OBSERVED_CLASS")" -lt "$(class_rank "$DECLARED_CLASS")" ]; then
+    case "$DECLARED_CLASS" in
+        runtime)
+            refuse "--evidence-class runtime requires --runtime-probe: the class is DERIVED from a live target identity plus the artifact fingerprint READ FROM that target at run time, never from a label (§11.4.226(2), §11.4.289(D)). Refusing rather than silently recording the cheaper '${OBSERVED_CLASS}' class, because a silent downgrade hides the gap."
+            ;;
+        artifact)
+            refuse "--evidence-class artifact requires --artifact <path>: the class is DERIVED from the content hash of a real built artifact OPENED at run time, never from a label (§11.4.226(2)). Refusing rather than silently recording the cheaper '${OBSERVED_CLASS}' class."
+            ;;
+    esac
+fi
+DERIVED_CLASS="$OBSERVED_CLASS"
+DERIVE_WHY="declared=${DECLARED_CLASS} observed="
+case "$DERIVED_CLASS" in
+    runtime) DERIVE_WHY="${DERIVE_WHY}live-target-identity+on-target-artifact-fingerprint (--runtime-probe executed by the harness)" ;;
+    artifact) DERIVE_WHY="${DERIVE_WHY}built-artifact-content-hash+sandbox-subject (--artifact opened and hashed at run time)" ;;
+    *) DERIVE_WHY="${DERIVE_WHY}working-tree-only (no live target and no built artifact observed)" ;;
+esac
+DERIVE_WHY="${DERIVE_WHY} stored=${DERIVED_CLASS}"
 
 fail=0
 written=0
@@ -375,61 +676,49 @@ for item in "${selected[@]}"; do
         continue
     fi
 
-    sb_red="$(mktemp -d "${TMPDIR:-/tmp}/rcp_red.XXXXXX")" || { echo "VERDICT: FAIL"; exit 2; }
-    sb_ctl="$(mktemp -d "${TMPDIR:-/tmp}/rcp_ctl.XXXXXX")" || { echo "VERDICT: FAIL"; exit 2; }
-
     # ── RED: the pre-fix artifact ──────────────────────────────────────────
-    if ! prepare "$item" red "$sb_red"; then
-        echo "PAIR: ${item} FAIL could not materialise the pre-fix artifact (${origin})"
-        safe_rm_rf "${sb_red:?}" "${sb_ctl:?}" >/dev/null 2>&1
-        fail=$((fail + 1)); results+=("${item}:FAIL-PREPARE-RED")
-        continue
-    fi
-    red_out="$(sandbox_run "$item" "$sb_red")"; red_rc=$?
-    red_fp="$(fingerprint "$(sandbox_subject "$item" "$sb_red")" "$subject")" || red_fp=""
-    if [ -z "$red_fp" ]; then
-        echo "PAIR: ${item} FAIL could not fingerprint the pre-fix artifact"
-        safe_rm_rf "${sb_red:?}" "${sb_ctl:?}" >/dev/null 2>&1
-        fail=$((fail + 1)); results+=("${item}:FAIL-FINGERPRINT-RED")
+    PHASE_ERR=""
+    if ! phase_red "$item"; then
+        echo "PAIR: ${item} FAIL ${PHASE_ERR}"
+        fail=$((fail + 1)); results+=("${item}:FAIL-RED")
         continue
     fi
 
-    # ── CTL: the same sandbox, the CURRENT artifact (control needle) ───────
-    if ! prepare "$item" ctl "$sb_ctl"; then
-        echo "PAIR: ${item} FAIL could not materialise the control sandbox"
-        safe_rm_rf "${sb_red:?}" "${sb_ctl:?}" >/dev/null 2>&1
-        fail=$((fail + 1)); results+=("${item}:FAIL-PREPARE-CTL")
-        continue
-    fi
-    ctl_out="$(sandbox_run "$item" "$sb_ctl")"; ctl_rc=$?
-    ctl_fp="$(fingerprint "$(sandbox_subject "$item" "$sb_ctl")" "$subject")" || ctl_fp=""
-    safe_rm_rf "${sb_red:?}" "${sb_ctl:?}" >/dev/null 2>&1
-    if [ -z "$ctl_fp" ]; then
-        echo "PAIR: ${item} FAIL could not fingerprint the control artifact"
-        fail=$((fail + 1)); results+=("${item}:FAIL-FINGERPRINT-CTL")
+    # ── CTL: the same observation, the CURRENT artifact (control needle) ──
+    if ! phase_ctl "$item"; then
+        echo "PAIR: ${item} FAIL ${PHASE_ERR}"
+        fail=$((fail + 1)); results+=("${item}:FAIL-CTL")
         continue
     fi
 
-    # ── GREEN: the guard in its real location, N times ─────────────────────
-    green_fp="$(fingerprint "${ROOT}/${subject}" "$subject")" || green_fp=""
-    green_rcs=(); green_hashes=(); green_sigs=(); green_outs=()
-    for i in $(seq 1 "$ITERATIONS"); do
-        out="$(bash "${ROOT}/${guard}" 2>&1)"; rc=$?
-        green_rcs+=("$rc")
-        green_hashes+=("$(printf '%s' "$out" | sha256sum | cut -d' ' -f1)")
-        green_sigs+=("$(printf '%s' "$out" | verdict_signature "$rc")")
-        green_outs+=("$out")
-    done
+    # ── GREEN: the fixed artifact, N times ────────────────────────────────
+    if ! phase_green "$item" "$guard"; then
+        echo "PAIR: ${item} FAIL ${PHASE_ERR}"
+        fail=$((fail + 1)); results+=("${item}:FAIL-GREEN")
+        continue
+    fi
 
-    # ── the four write-time refusals ───────────────────────────────────────
+    # ── the write-time refusals ────────────────────────────────────────────
     problem=""
     [ "$red_rc" -ne 0 ]            || problem="RED exited 0 (the guard does not fail on the pre-fix artifact)"
-    [ -z "$problem" ] && { [ "$ctl_rc" -eq 0 ] || problem="CTL exited ${ctl_rc} (the sandbox fails on the CURRENT artifact: the RED is a sandbox artefact, not the artifact's)"
+    [ -z "$problem" ] && { [ "$ctl_rc" -eq 0 ] || problem="CTL exited ${ctl_rc} (the control fails on the CURRENT artifact: the RED is an artefact of the observation, not the artifact's)"
+    }
+    # §11.4.226(2): in runtime class the control must observe the SAME live target
+    # the GREEN observed, or it is not a needle for that GREEN.
+    [ -z "$problem" ] && [ "$DERIVED_CLASS" = runtime ] && { [ "$RT_TARGET_CTL" = "$RT_TARGET_GREEN" ] || problem="the control needle observed live target '${RT_TARGET_CTL}' but the GREEN observed '${RT_TARGET_GREEN}': the needle does not cover the target the GREEN stands on"
     }
     [ -z "$problem" ] && { [ "$ctl_fp" = "$green_fp" ] || problem="CTL fingerprint ${ctl_fp} != GREEN fingerprint ${green_fp} (the control does not run the artifact the GREEN runs)"
     }
-    [ -z "$problem" ] && { [ "$red_fp" != "$green_fp" ] || problem="RED and GREEN fingerprints are identical (${red_fp}): the fix was never in the artifact (§11.4.115(F)(2))"
-    }
+    # The distinct-fingerprint rule (§11.4.115(F)(2)), with the class-aware
+    # reading: in runtime class both fingerprints were READ FROM the target, so
+    # equality means the fixed build was never DEPLOYED on it.
+    if [ -z "$problem" ]; then
+        if [ "$DERIVED_CLASS" = runtime ]; then
+            [ "$RT_FP_RED" != "$RT_FP_GREEN" ] || problem="the live target reported the SAME artifact fingerprint for RED and GREEN (${RT_FP_RED}): the fixed build was never deployed on it (§11.4.115(F)(2))"
+        else
+            [ "$red_fp" != "$green_fp" ] || problem="RED and GREEN fingerprints are identical (${red_fp}): the fix was never in the artifact (§11.4.115(F)(2))"
+        fi
+    fi
     if [ -z "$problem" ]; then
         for i in "${green_rcs[@]}"; do
             [ "$i" -eq 0 ] || { problem="GREEN iteration exited ${i} (want 0)"; break; }
@@ -451,17 +740,43 @@ for item in "${selected[@]}"; do
     at="$(now_utc)"
     head="$(head_sha)"
     rec="$(recorder_sha)"
-    evid_dir="${ROOT}/${EVID_REL}/${item}"
+    # `evidence_dir` may be absolute (a consumer pointing outside the tree, or a
+    # test fixture) or relative to the repository root; either way the value
+    # stored in the DB is the one the sweep will resolve.
+    case "$EVID_REL" in
+        /*) evid_dir="${EVID_REL}/${item}" ;;
+        *)  evid_dir="${ROOT}/${EVID_REL}/${item}" ;;
+    esac
     red_rel="${EVID_REL}/${item}/red.txt"
     green_rel="${EVID_REL}/${item}/green.txt"
 
     if [ "$CHECK_ONLY" -eq 1 ]; then
-        echo "PAIR: ${item} OK red_rc=${red_rc} ctl_rc=${ctl_rc} green_rc=${green_rcs[0]}x${ITERATIONS} red_fp=${red_fp:0:16} green_fp=${green_fp:0:16} (check only, nothing written)"
+        echo "PAIR: ${item} OK class=${DERIVED_CLASS} red_rc=${red_rc} ctl_rc=${ctl_rc} green_rc=${green_rcs[0]}x${ITERATIONS} red_fp=${red_fp:0:16} green_fp=${green_fp:0:16} (check only, nothing written)"
         results+=("${item}:CHECK-OK")
         continue
     fi
 
     mkdir -p "$evid_dir" || { echo "VERDICT: FAIL"; exit 2; }
+
+    # The class the record NAMES and the class the store HOLDS are the same
+    # derived value; the derivation itself is written into both files so the
+    # claim is auditable rather than asserted (§11.4.226(2), §11.4.273).
+    if [ "$DERIVED_CLASS" = runtime ]; then
+        red_target_identity="live:${RT_TARGET_RED} (identity read at run time by: ${RUNTIME_PROBE} red)"
+        green_target_identity="live:${RT_TARGET_GREEN} (identity read at run time by: ${RUNTIME_PROBE} green)"
+        red_command="${RT_GUARD_RED} (the command the live RED observation returned)"
+        green_command="${RT_GUARD_GREEN} (the command the live GREEN observation returned)"
+    elif [ "$DERIVED_CLASS" = artifact ]; then
+        red_target_identity="${origin}; artifact ${ARTIFACT_IDENTITY}"
+        green_target_identity="git:${head} + clean working tree; artifact ${ARTIFACT_IDENTITY}"
+        red_command="guard executed against the PRE-fix subject (prepare mode \"red\") in a mktemp sandbox, salted with the artifact manifest"
+        green_command="bash ${guard} (salted with the artifact manifest)"
+    else
+        red_target_identity="${origin} (read from git/the catalogued mutant at run time; source-class artefact, §11.4.226(2))"
+        green_target_identity="git:${head} + clean working tree of the subject (source-class artefact, §11.4.226(2))"
+        red_command="guard executed against the PRE-fix artifact (prepare mode \"red\") in a mktemp sandbox"
+        green_command="bash ${guard}"
+    fi
 
     cat > "${evid_dir}/red.txt" <<EOF
 # §11.4.115(F) RED verdict — harness-written, never hand-authored.
@@ -474,28 +789,47 @@ exit_code:             ${red_rc}
 artifact_fingerprint:  ${red_fp}
 subject:               ${subject}
 pre-fix origin:        ${origin}
-target_identity:       ${origin} (read from git/the catalogued mutant at run time; source-class artefact, §11.4.226(2))
+target_identity:       ${red_target_identity}
 iterations:            1
-evidence_class:        source
+evidence_class:        ${DERIVED_CLASS}
+evidence_class_derivation: ${DERIVE_WHY}
 precondition_provenance: observed
 written_by:            harness
 at:                    ${at}
 repo_head:             ${head}
-command:               guard executed against the PRE-fix artifact (prepare mode "red") in a mktemp sandbox
+command:               ${red_command}
+EOF
+    if [ "$DERIVED_CLASS" = runtime ]; then
+        cat >> "${evid_dir}/red.txt" <<EOF
+target_fingerprint:    runtime:${RT_FP_RED}
+runtime_probe:         ${RUNTIME_PROBE}
+runtime_probe_phase:   red
+guard_invocation:      ${RT_GUARD_RED}
+## audit only: the working-tree hash of the subject. It is NOT the recorded
+## fingerprint in runtime class — that one was read from the target above.
+subject_working_tree_fingerprint: $(fingerprint "${ROOT}/${subject}" "$subject" "")
+## probe output (verbatim, phase red)
+${RT_RAW_RED}
+EOF
+    elif [ "$DERIVED_CLASS" = artifact ]; then
+        cat >> "${evid_dir}/red.txt" <<EOF
+artifact_identity:     ${ARTIFACT_IDENTITY}
+artifact_manifest_salt: ${ARTIFACT_SALT}
+EOF
+    fi
+    cat >> "${evid_dir}/red.txt" <<EOF
 
-## control needle (§11.4.201(7)(b)): the SAME guard, the SAME sandbox shape,
+## control needle (§11.4.201(7)(b)): the SAME guard, the SAME observation shape,
 ## against the CURRENT artifact — it must pass, proving the RED failure comes
-## from the artifact and not from the sandbox.
+## from the artifact and not from the environment.
 ctl_exit_code:         ${ctl_rc}
 ctl_fingerprint:       ${ctl_fp}
 ctl_equals_green_fp:   yes
-
-## RED output
-${red_out}
-
-## control output
-${ctl_out}
 EOF
+    if [ "$DERIVED_CLASS" = runtime ]; then
+        printf 'ctl_target_identity:   live:%s (the same target the GREEN stood on)\nctl_guard_invocation:  %s\n' "$RT_TARGET_CTL" "$RT_GUARD_CTL" >> "${evid_dir}/red.txt"
+    fi
+    printf '\n## RED output\n%s\n\n## control output\n%s\n' "$red_out" "$ctl_out" >> "${evid_dir}/red.txt"
     if [ ! -s "${evid_dir}/red.txt" ]; then
         echo "PAIR: ${item} FAIL could not write ${red_rel}"
         fail=$((fail + 1)); results+=("${item}:FAIL-EVIDENCE"); continue
@@ -512,14 +846,31 @@ polarity:              GREEN
 exit_code:             ${green_rcs[0]}
 artifact_fingerprint:  ${green_fp}
 subject:               ${subject}
-target_identity:       git:${head} + clean working tree of the subject (source-class artefact, §11.4.226(2))
+target_identity:       ${green_target_identity}
 iterations:            ${ITERATIONS}
-evidence_class:        source
+evidence_class:        ${DERIVED_CLASS}
+evidence_class_derivation: ${DERIVE_WHY}
 precondition_provenance: observed
 written_by:            harness
 at:                    ${at}
 repo_head:             ${head}
-command:               bash ${guard}
+command:               ${green_command}
+EOF
+        if [ "$DERIVED_CLASS" = runtime ]; then
+            cat <<EOF
+target_fingerprint:    runtime:${RT_FP_GREEN}
+runtime_probe:         ${RUNTIME_PROBE}
+runtime_probe_phase:   green
+guard_invocation:      ${RT_GUARD_GREEN}
+redeployed_from:       runtime:${RT_FP_RED} (the fingerprint the live target reported for the RED)
+EOF
+        elif [ "$DERIVED_CLASS" = artifact ]; then
+            cat <<EOF
+artifact_identity:     ${ARTIFACT_IDENTITY}
+artifact_manifest_salt: ${ARTIFACT_SALT}
+EOF
+        fi
+        cat <<EOF
 
 ## iteration records (§11.4.50: N runs with an IDENTICAL verdict, never one
 ## sample). \`verdict_signature\` hashes the exit code plus every verdict-bearing
@@ -539,12 +890,15 @@ EOF
     fi
 
     # ── the store rows (idempotent: replace this item's own chain) ─────────
-    if ! python3 -I - "$CUSTODY_DB" "$guard_id" "$item" "$guard" "source" \
+    # The stored `evidence_class` is the DERIVED value, never the declared one,
+    # and `target_identity` records what the class was derived FROM.
+    if ! python3 -I - "$CUSTODY_DB" "$guard_id" "$item" "$guard" "$DERIVED_CLASS" \
             "$red_rc" "$red_fp" "$red_rel" "$green_fp" "$green_rel" "$ITERATIONS" \
-            "$origin" "$head" <<'PY'
+            "$red_target_identity" "$green_target_identity" <<'PY'
 import sqlite3, sys
-(db, guard_id, item_id, guard_path, feature_class,
- red_rc, red_fp, red_rel, green_fp, green_rel, iters, origin, head) = sys.argv[1:14]
+(db, guard_id, item_id, guard_path, evidence_class,
+ red_rc, red_fp, red_rel, green_fp, green_rel, iters,
+ red_target, green_target) = sys.argv[1:14]
 conn = sqlite3.connect(db)
 try:
     conn.execute("DELETE FROM verdicts WHERE guard_id = ?", (guard_id,))
@@ -552,22 +906,22 @@ try:
     conn.execute(
         "INSERT INTO guard_registry (guard_id, item_id, guard_path, feature_class, registered_by)"
         " VALUES (?,?,?,?,?)",
-        (guard_id, item_id, guard_path, feature_class,
+        (guard_id, item_id, guard_path, evidence_class,
          "scripts/custody/record_custody_pairs.sh"),
     )
     conn.execute(
         "INSERT INTO verdicts (guard_id, item_id, polarity, exit_code, artifact_fingerprint,"
         " evidence_class, evidence_path, iterations, precondition_provenance, target_identity)"
         " VALUES (?,?,?,?,?,?,?,?,?,?)",
-        (guard_id, item_id, "RED", int(red_rc), red_fp, feature_class, red_rel, 1,
-         "observed", origin),
+        (guard_id, item_id, "RED", int(red_rc), red_fp, evidence_class, red_rel, 1,
+         "observed", red_target),
     )
     conn.execute(
         "INSERT INTO verdicts (guard_id, item_id, polarity, exit_code, artifact_fingerprint,"
         " evidence_class, evidence_path, iterations, precondition_provenance, target_identity)"
         " VALUES (?,?,?,?,?,?,?,?,?,?)",
-        (guard_id, item_id, "GREEN", 0, green_fp, feature_class, green_rel, int(iters),
-         "observed", "git:" + head),
+        (guard_id, item_id, "GREEN", 0, green_fp, evidence_class, green_rel, int(iters),
+         "observed", green_target),
     )
     conn.commit()
     pair = conn.execute(
@@ -585,7 +939,7 @@ PY
     fi
 
     written=$((written + 1))
-    echo "PAIR: ${item} OK red_rc=${red_rc} (exit!=0) ctl_rc=${ctl_rc} green_rc=${green_rcs[0]}x${ITERATIONS} red_fp=${red_fp:0:16} green_fp=${green_fp:0:16}"
+    echo "PAIR: ${item} OK class=${DERIVED_CLASS} red_rc=${red_rc} (exit!=0) ctl_rc=${ctl_rc} green_rc=${green_rcs[0]}x${ITERATIONS} red_fp=${red_fp:0:16} green_fp=${green_fp:0:16}"
     results+=("${item}:OK")
 done
 
