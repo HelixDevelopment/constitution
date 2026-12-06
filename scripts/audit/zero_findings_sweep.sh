@@ -614,100 +614,21 @@ sweep_root() {
         # sourced. A target that cannot be resolved to a file on disk excludes
         # nothing — the finding stands.
         if [ -s "$w/scripts_sh.txt" ]; then
-            tr '\n' '\0' < "$w/sh.txt" | xargs -0 -r awk '
-                # pass 1 — every NAME=*.sh assignment, so `. "$VAR"` can be resolved
-                FILENAME != last { last = FILENAME }
-                {
-                    line = $0
-                    if (match(line, /^[ \t]*(export[ \t]+)?[A-Za-z_][A-Za-z0-9_]*=/) > 0) {
-                        eq = index(line, "="); var = substr(line, 1, eq - 1)
-                        sub(/^[ \t]*(export[ \t]+)?/, "", var)
-                        rhs = substr(line, eq + 1)
-                        while (match(rhs, /[A-Za-z0-9_${}.\/-]+\.sh/)) {
-                            lit = substr(rhs, RSTART, RLENGTH); rhs = substr(rhs, RSTART + RLENGTH)
-                            asg[var] = asg[var] "\n" lit
-                        }
-                    }
-                }
-                END {
-                    for (v in asg) printf "A\t%s\t%s\n", v, asg[v]
-                }
-            ' > "$w/c3_asg.txt" 2>/dev/null || : > "$w/c3_asg.txt"
-            # pass 2 — the sourcing statements themselves
-            tr '\n' '\0' < "$w/sh.txt" | xargs -0 -r awk '
-                FNR == 1 { next }
-                /^[ \t]*(\.|source)[ \t]/ {
-                    rest = $0
-                    sub(/^[ \t]*(\.|source)[ \t]+/, "", rest)
-                    # the FIRST word only; an unquoted `;`, `&&` or `||` ends the
-                    # statement, so a LATER .sh argument is never a target
-                    cut = length(rest) + 1
-                    depth = 0; q = ""
-                    for (i = 1; i <= length(rest); i++) {
-                        c = substr(rest, i, 1)
-                        if (q != "") { if (c == q) q = ""; continue }
-                        if (c == "\"" || c == "\x27") { q = c; continue }
-                        if (c == "(") { depth++; continue }
-                        if (c == ")") { if (depth > 0) depth--; continue }
-                        if (depth == 0 && (c == ";" || c == "\\n")) { cut = i; break }
-                        if (depth == 0 && c == "&" && substr(rest, i + 1, 1) == "&") { cut = i; break }
-                        if (depth == 0 && c == "|" && substr(rest, i + 1, 1) == "|") { cut = i; break }
-                    }
-                    rest = substr(rest, 1, cut - 1)
-                    # peel a leading $(dirname ...)/ or $(cd ... pwd)/ or $VAR/ wrapper
-                    for (k = 0; k < 8; k++) {
-                        if (rest ~ /^\$\(/) {
-                            d = 0; close = 0
-                            for (i = 1; i <= length(rest); i++) {
-                                c = substr(rest, i, 1)
-                                if (c == "(") d++
-                                else if (c == ")") { d--; if (d == 0) { close = i; break } }
-                            }
-                            if (close > 0) { rest = substr(rest, close + 1); sub(/^\//, "", rest); continue }
-                        }
-                        if (rest ~ /^\$\{/) { match(rest, /^\$\{[^}]*\}/); rest = substr(rest, RLENGTH + 1); sub(/^\//, "", rest); continue }
-                        if (rest ~ /^\$[A-Za-z_][A-Za-z0-9_]*\//) { sub(/^\$[A-Za-z_][A-Za-z0-9_]*\//, "", rest); continue }
-                        break
-                    }
-                    gsub(/^"/, "", rest); gsub(/"$/, "", rest)
-                    # a bare variable target: `. "$LIB"` -> resolve via the assignment pass
-                    if (rest ~ /^\$\{?[A-Za-z_][A-Za-z0-9_]*\}?$/) { print "V\t" FILENAME "\t" rest; next }
-                    if (match(rest, /[A-Za-z0-9_${}.\/-]+\.sh/) && RSTART == 1)
-                        print "L\t" FILENAME "\t" substr(rest, 1, RLENGTH)
-                }
-            ' > "$w/c3_src_raw.txt" 2>/dev/null || : > "$w/c3_src_raw.txt"
-            # resolve each target to a real file: relative to the sourcing file's own
-            # directory first, then to the sweep root. Unresolvable => excludes nothing.
+            # The sourced-library set is derived FROM THE CORPUS TEXT by a
+            # dedicated resolver (scripts/audit/sourced_shell_libs.py) rather
+            # than guessed from a filename: only text can answer "is this file
+            # sourced?". It exits 2 (BLIND) if it cannot read the corpus, and a
+            # BLIND resolver excludes NOTHING — the findings stand, which is the
+            # conservative-safe default (§11.4.201(4)), never a silent zero.
             : > "$w/c3_libs.txt"
-            while IFS=$'\t' read -r kind src tgt; do
-                [ -n "${kind:-}" ] || continue
-                case "$kind" in
-                    L) cand="$tgt" ;;
-                    # `. "$LIB"` — the variable's assigned *.sh literals are candidate
-                    # targets; the first one that RESOLVES is the library, the rest
-                    # are simply never reached by this read (one target per statement)
-                    V) cand=$(awk -F'\t' '$1=="A" { n=split($3, arr, "\n");
-                            for (i=1;i<=n;i++) if (arr[i] != "") print arr[i] }' "$w/c3_asg.txt" 2>/dev/null \
-                            | while IFS= read -r _c; do
-                                  case "$_c" in /*) continue ;; esac
-                                  _sd=$(dirname "$src")
-                                  for _b in "$sroot/$_sd" "$sroot" "$sroot/scripts" "$sroot/tests"; do
-                                      if [ -f "$_b/$_c" ]; then printf '%s\n' "$_c"; break 2; fi
-                                  done
-                              done | head -n 1) || true ;;
-                    *) continue ;;
-                esac
-                [ -n "${cand:-}" ] || continue
-                case "$cand" in /*) continue ;; esac
-                _sd=$(dirname "$src")
-                for _base in "$sroot/$_sd" "$sroot" "$sroot/scripts" "$sroot/tests"; do
-                    if [ -f "$_base/$cand" ]; then
-                        ( cd "$_base" && realpath -m -- "$cand" ) 2>/dev/null | sed "s|^$sroot/||" >> "$w/c3_libs.txt"
-                        break
-                    fi
-                done
-            done < "$w/c3_src_raw.txt"
-            sort -u -o "$w/c3_libs.txt" "$w/c3_libs.txt" 2>/dev/null || true
+            if python3 "$sroot/scripts/audit/sourced_shell_libs.py" --root "$sroot" > "$w/c3_libs.txt" 2>"$w/c3_libs.err"; then
+                :
+            else
+                _rc=$?
+                printf '%s\n' "warning: sourced-shell-library resolver exited $_rc; no library exclusion applied (weak_spot counts every candidate)" >&2
+                cat "$w/c3_libs.err" >&2 2>/dev/null || true
+                : > "$w/c3_libs.txt"
+            fi
             ( cd "$sroot" && tr '\n' '\0' < "$w/scripts_sh.txt" \
                 | xargs -0 -r grep -I -L -E 'set[[:space:]]+-[A-Za-z]*u|set[[:space:]]+-o[[:space:]]+nounset' 2>/dev/null ) \
                 | grep -vE '(^|/)(lib|fixtures?)/|_libs?\.sh$|/golden_(good|bad)[^/]*\.sh$|(^|/)lib_[^/]*\.sh$|(^|/)providers/[^/]*\.sh$|(^|/)label-sync/toolkit/[^/]*\.sh$' \
@@ -752,7 +673,14 @@ sweep_root() {
             while IFS=$'\t' read -r f ln; do
                 [ -n "${f:-}" ] || continue
                 _site=$(sed -n "${ln}p" "$sroot/$f" 2>/dev/null)
-                printf '%s' "$_site" | grep -qE 'safe_rm_rf|\$\{[A-Za-z_][A-Za-z0-9_]*:\?' && continue
+                # ROOT CAUSE (measured 2026-12-07): the guard pattern below required
+                # the variable name to START with [A-Za-z_], so a POSITIONAL parameter
+                # guard — `${1:?}` — was never recognised. That made every
+                # `rm -rf -- "${1:?}"` look unguarded even though it is correctly
+                # guarded, i.e. a false-positive refusal on correct code (§11.4.201(1)).
+                # Positional parameters are a first-class guard form: a function that
+                # refuses to delete when $1 is empty is exactly the §11.4.287 shape.
+                printf '%s' "$_site" | grep -qE 'safe_rm_rf|\$\{[0-9A-Za-z_][A-Za-z0-9_]*:\?' && continue
                 row "danger_zone" "$f" "$ln" "open" "" "" "recursive delete of a bare variable with no safe_rm_rf / \${VAR:?} / mktemp guard (§11.4.287)"
             done < "$w/c4.raw"
         fi

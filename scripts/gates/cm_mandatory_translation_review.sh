@@ -100,7 +100,7 @@ else
             echo "${GATE}: FAIL -- $TDIR/$ENGINE_NAME does not compile: the reviewer cannot run"
             findings=$((findings+1))
         fi
-        rm -rf "$pycache"
+        rm -rf "${pycache:?}"
     else
         blind "python3 not available to syntax-check $TDIR/$ENGINE_NAME"
     fi
