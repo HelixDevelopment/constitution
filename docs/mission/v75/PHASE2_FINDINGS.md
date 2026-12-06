@@ -212,3 +212,43 @@ operator text. Recorded as `UNCONFIRMED`, not guessed.
 | 8 | Fix the 6 documentation lies + 12 stale headers | cheap, and they mislead reviewers |
 | 9 | Wire TOON, install Jev calibration timers | operator asked repeatedly; still not automatic |
 | 10 | Re-cut prompt archaeology by top-level session | the current lanes under-collect ~95% |
+
+---
+
+## 9. Wave 18 complete (8/9 lanes) — and the census dispute resolved
+
+`audit-gates` timed out at 30 min with no usable output (its only changed files were the
+ratchet fix I landed myself, so nothing is lost). The other eight lanes returned.
+
+All five arch lanes independently reached the same structural conclusion the same way, which is
+what makes it credible: **slicing sorted file paths does not collect operator prompts.** They
+disagreed on the number, so I measured it directly with a full census of the session directory:
+
+| Measure | Value |
+|---|---|
+| `*.jsonl` under the session dir | **275** |
+| MAIN sessions (no `parentSession` key) | **102** |
+| subagent `run-0` transcripts | **173** |
+| **MAIN files carrying >=1 `role=="user"` turn** | **2** |
+| operator-authored messages, total | **212** (203 in `2026-12-03T11-00-41-750Z`, 9 in `2026-11-24T23-40-17-926Z`) |
+
+So both lane answers were right about different things and neither was the whole truth: arch-d's
+"174 operator sessions" counted FILES, arch-a/c/e's "2 operator sessions" counted files that
+actually CONTAIN an operator turn. The load-bearing fact is that **100 of 102 main sessions hold
+zero operator prompts** — the backlog of "every prompt ever given" is 212 messages in 2 files,
+not 275 files.
+
+That matters for the mission: prompt archaeology is a much smaller job than the file count
+suggested, and it is ~complete. `docs/mission/v74/P1_prompt_archaeology.md` (82 rows) plus
+`_r2.md` (47 rows) already cover most of it, and the lanes' deltas are additive, not a re-do.
+
+### Two more real defects the arch lanes found that I had not seen
+
+- **`role=="user"` is not "operator".** Of 212 user-role messages, three harness-synthesised
+  classes must be excluded or they inflate the backlog: the pi-constitution permission prompt
+  pasted verbatim (~12 instances), `<skill name="…">` Superpowers injections (9.7 KB each,
+  5× systematic-debugging + 2× using-superpowers), and the operator's own re-pasted templates.
+  A naive extractor reports 212 requirements; the distinct figure is ~84.
+- **The "all badges green" mandate is violated on main** — README carried 2 red badges. I
+  verified this myself and fixed it in `bac1489b`; `CM-README-BADGES-MATCH-COMPUTED` went
+  FAIL C2 → PASS.
