@@ -1,4 +1,4 @@
-#!/bin/sh
+#!/usr/bin/env bash
 # =============================================================================
 # cm_dependency_register_verdicts.sh — CM-DEPENDENCY-REGISTER-VERDICTS (T232).
 #

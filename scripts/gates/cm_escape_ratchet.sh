@@ -1,4 +1,4 @@
-#!/bin/sh
+#!/usr/bin/env bash
 # cm_escape_ratchet.sh — CM-ESCAPE-RATCHET gate (FR-043, FR-044, SC-008;
 # quickstart S22; feature 002-anti-slop-enforcement, task T405c).
 #

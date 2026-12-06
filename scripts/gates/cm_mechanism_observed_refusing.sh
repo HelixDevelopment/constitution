@@ -1,4 +1,4 @@
-#!/bin/sh
+#!/usr/bin/env bash
 # =============================================================================
 # cm_mechanism_observed_refusing.sh — CM-MECHANISM-OBSERVED-REFUSING gate (T229).
 #

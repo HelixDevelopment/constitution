@@ -1,4 +1,4 @@
-#!/bin/sh
+#!/usr/bin/env bash
 # =============================================================================
 # cm_control_needle_required.sh — CM-CONTROL-NEEDLE-REQUIRED gate (T227).
 #

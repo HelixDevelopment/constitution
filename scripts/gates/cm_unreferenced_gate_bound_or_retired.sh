@@ -1,4 +1,4 @@
-#!/bin/sh
+#!/usr/bin/env bash
 # cm_unreferenced_gate_bound_or_retired.sh — CM-UNREFERENCED-GATE-BOUND-OR-RETIRED
 # (FR-019 — a gate that exists on disk but is referenced by no seam must be
 # either BOUND to a seam or RETIRED with evidence. Neither is not an option.)
