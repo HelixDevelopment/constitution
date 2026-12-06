@@ -217,14 +217,14 @@ unset rws_prev
 # The refusal itself is CORRECT and STAYS -- a live-tree retest must prove the tree it tests. What was
 # missing is a TARGET THAT CANNOT MOVE UNDER THE RUN, which --snapshot supplies; the marker then keys
 # to the snapshot's fingerprint because the validator runs with --root <snapshot>.
-for _snapflag in snap_refresh snap_keep; do
-    eval "_snapv=\$$_snapflag"
-    if [ "$_snapv" -eq 1 ] && [ "$snap_mode" -eq 0 ]; then
-        printf 'run_full_suite: --%s needs --snapshot.\n' "$(printf '%s' "$_snapflag" | tr '_' '-')" >&2
-        exit 2
-    fi
-done
-unset _snapflag _snapv
+if [ "$snap_refresh" -eq 1 ] && [ "$snap_mode" -eq 0 ]; then
+    printf 'run_full_suite: --snapshot-refresh needs --snapshot.\n' >&2
+    exit 2
+fi
+if [ "$snap_keep" -eq 1 ] && [ "$snap_mode" -eq 0 ]; then
+    printf 'run_full_suite: --snapshot-keep needs --snapshot.\n' >&2
+    exit 2
+fi
 
 snap_root="" rws_root="" rws_validator="$HERE/testing/recent_work_validate.sh"
 snap_drop() {
@@ -260,8 +260,7 @@ if [ "$snap_mode" -eq 1 ] && [ "$help_opt" -eq 0 ]; then
     # reuse the artefact the earlier one wrote.
     snap_date="$(git -C "$snap_src" log -1 --format=%cI "$snap_src_head" 2>/dev/null | tr -d '[:space:]')"
     [ -n "$snap_date" ] || snap_date="@{0} +0000"
-    snap_name="$(basename "$snap_src" | tr -c 'A-Za-z0-9._-' '-')$"
-    snap_name="${snap_name%\$}"
+    snap_name="$(basename "$snap_src" | sed 's/[^A-Za-z0-9._-]/-/g')"
     snap_parent="${FULL_SUITE_SNAPSHOT_DIR:-${TMPDIR:-/tmp}}"
     snap_need_mb="${FULL_SUITE_SNAPSHOT_MIN_FREE_MB:-4096}"
     case "$snap_need_mb" in ''|*[!0-9]*)
@@ -320,9 +319,13 @@ if [ "$snap_mode" -eq 1 ] && [ "$help_opt" -eq 0 ]; then
         GIT_AUTHOR_DATE="$snap_date" GIT_COMMITTER_DATE="$snap_date" \
         git -C "$snap_root" -c commit.gpgsign=false -c core.autocrlf=false "$@"
     }
-    snap_git init -q -b main >/dev/null 2>&1 || {
-        snap_git init -q >/dev/null 2>&1 && snap_git symbolic-ref HEAD refs/heads/main >/dev/null 2>&1
-    }
+    if ! snap_git init -q -b main >/dev/null 2>&1; then
+        if ! snap_git init -q >/dev/null 2>&1; then
+            printf 'run_full_suite: --snapshot: cannot initialise a git work tree in %s\n' "$snap_root" >&2
+            exit 2
+        fi
+        snap_git symbolic-ref HEAD refs/heads/main >/dev/null 2>&1 || true
+    fi
     if ! snap_git add -A -f >/dev/null 2>&1; then
         printf 'run_full_suite: --snapshot: staging the freeze failed in %s\n' "$snap_root" >&2
         exit 2
@@ -428,7 +431,12 @@ if [ -n "$snap_root" ]; then
         printf 'run_full_suite: --snapshot: the freeze carries no engine at scripts/full_suite/run_full_suite.py\n' >&2
         exit 2
     fi
-    exec python3 -I -B "$snap_engine" "${rws_argv[@]+"${rws_argv[@]}"}"
+    # NOT `exec` here: exec REPLACES the shell and the EXIT trap would never run, leaving the freeze on
+    # disk silently. Run the engine as a child and re-raise its status, so cleanup happens and the
+    # engine's exit code still reaches the caller byte for byte. --snapshot-keep disarms the trap.
+    if [ "$snap_keep" -eq 1 ]; then trap - EXIT; fi
+    python3 -I -B "$snap_engine" "${rws_argv[@]+"${rws_argv[@]}"}"
+    exit $?
 fi
 
 exec python3 -I -B "$HERE/full_suite/run_full_suite.py" "${rws_argv[@]+"${rws_argv[@]}"}"

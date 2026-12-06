@@ -35,7 +35,8 @@
 #       file is a full-suite entry, and scripts/full_suite/run_full_suite.py:judge() maps exit 3 to
 #       FAIL (`return "FAIL", f"rc_{rc}"`) while it maps 77 to SKIP — so exiting 3 here would turn
 #       honestly-absent topology into a hard FAIL, the exact outcome the SKIP exists to prevent. 77 is
-#       reserved for the whole-submodule-absent case below.
+#       reserved for the whole-submodule-absent case below, whose SKIP line is emitted LAST so that
+#       judge() can read `reason=topology_unsupported` out of it.
 #
 # Usage
 #   bash tests/helixqa/test_helixqa.sh          # 0 all assertions PASS/SKIP, 1 FAIL, 77 SKIP (submodule absent)
@@ -88,9 +89,14 @@ REPLACE_LIB="$ROOT/tests/replace_targets/lib/replace_targets.sh"
 DEPS_FILE="$SUB/helix-deps.yaml"
 
 # A declared dependency that is genuinely absent is a SKIP (§11.4.3/§11.4.69), never a FAIL, never a PASS.
+# The full-suite contract for a topology-absent unit (scripts/full_suite/run_full_suite.py:judge) is:
+# exit 77 and print `SKIP reason=<closed-code>` as the LAST non-empty line — judge() reads the reason
+# from lines[-1] only. So the summary goes FIRST and the SKIP line LAST: with the order reversed the
+# closed code is silently dropped and the run is recorded as the vague `suite_reported_skip`, a
+# §11.4.6 loss of the machine-readable reason.
 if [ ! -d "$SUB" ]; then
-  echo "SKIP helixqa.submodule submodules/helixqa is not checked out — git submodule update --init submodules/helixqa (reason topology_unsupported: the required component is absent, §11.4.3/§11.4.69)"
   echo "helixqa: PASS=0 FAIL=0 SKIP=1 determinism=n/a"
+  echo "SKIP reason=topology_unsupported helixqa.submodule submodules/helixqa is not checked out — git submodule update --init submodules/helixqa (the required component is absent, §11.4.3/§11.4.69)"
   exit 77
 fi
 

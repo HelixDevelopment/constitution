@@ -1,0 +1,35 @@
+# §11.4.115(F) GREEN verdict — harness-written, never hand-authored.
+# Written by: scripts/custody/record_custody_pairs.sh (sha256 4f6e56ac9c03f0c5f7a541bac8fe989147d4df54ac53fd2e2bbb1e1d3a24c84a)
+item_id:               CON-111
+guard_id:              CG-CON-111-1
+guard_path:            scripts/custody/guards/con111_faq_item10_states_shipped_live.sh
+polarity:              GREEN
+exit_code:             0
+artifact_fingerprint:  303b1283d79265e08b73cdccd0c01fef2d36fc3cff1e8b803efb2245be4811df
+subject:               docs/faq/extensions_faq.md
+target_identity:       git:900fea2d01e4744c8fad4c15abf2a60b3d1369d9 + clean working tree of the subject (source-class artefact, §11.4.226(2))
+iterations:            3
+evidence_class:        source
+evidence_class_derivation: declared=source observed=working-tree-only (no live target and no built artifact observed) stored=source
+precondition_provenance: observed
+written_by:            harness
+at:                    2026-12-06T22:51:01Z
+repo_head:             900fea2d01e4744c8fad4c15abf2a60b3d1369d9
+command:               bash scripts/custody/guards/con111_faq_item10_states_shipped_live.sh
+
+## iteration records (§11.4.50: N runs with an IDENTICAL verdict, never one
+## sample). `verdict_signature` hashes the exit code plus every verdict-bearing
+## line; `output_sha256` is the raw output and may differ between iterations
+## when the guard prints the mktemp directory it created.
+verdict_signature:     bde294368bfed77c2cddf8cec271d398aee9cdbab3b26e1059281bd33adb0120
+iteration_1: exit_code=0 verdict_signature=bde294368bfed77c2cddf8cec271d398aee9cdbab3b26e1059281bd33adb0120 output_sha256=7974d61de7dc05fb9d24aaccd712aea91edfda754df9af6c21c663528ef925a5
+iteration_2: exit_code=0 verdict_signature=bde294368bfed77c2cddf8cec271d398aee9cdbab3b26e1059281bd33adb0120 output_sha256=7974d61de7dc05fb9d24aaccd712aea91edfda754df9af6c21c663528ef925a5
+iteration_3: exit_code=0 verdict_signature=bde294368bfed77c2cddf8cec271d398aee9cdbab3b26e1059281bd33adb0120 output_sha256=7974d61de7dc05fb9d24aaccd712aea91edfda754df9af6c21c663528ef925a5
+
+## GREEN output (iteration 1)
+PASS N1-splitter-sees-item-12b
+PASS L1-item-10-present
+PASS L2-no-unlanded-claim
+PASS L3-names-the-dispatcher
+PASS L4-names-the-tests
+VERDICT: PASS

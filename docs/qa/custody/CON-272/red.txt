@@ -1,0 +1,44 @@
+# §11.4.115(F) RED verdict — harness-written, never hand-authored.
+# Written by: scripts/custody/record_custody_pairs.sh (sha256 4f6e56ac9c03f0c5f7a541bac8fe989147d4df54ac53fd2e2bbb1e1d3a24c84a)
+item_id:               CON-272
+guard_id:              CG-CON-272-1
+guard_path:            scripts/custody/guards/con272_readme_fixed_cell_revisions_live.sh
+polarity:              RED
+exit_code:             1
+artifact_fingerprint:  1fa8a5be89235ea6c74b39686d4b4f92d33c65a4ba1cc8e40c58375767da879d
+subject:               README.md
+pre-fix origin:        prefix_ref:ff5f6e16
+target_identity:       prefix_ref:ff5f6e16 (read from git/the catalogued mutant at run time; source-class artefact, §11.4.226(2))
+iterations:            1
+evidence_class:        source
+evidence_class_derivation: declared=source observed=working-tree-only (no live target and no built artifact observed) stored=source
+precondition_provenance: observed
+written_by:            harness
+at:                    2026-12-06T22:50:59Z
+repo_head:             900fea2d01e4744c8fad4c15abf2a60b3d1369d9
+command:               guard executed against the PRE-fix artifact (prepare mode "red") in a mktemp sandbox
+
+## control needle (§11.4.201(7)(b)): the SAME guard, the SAME observation shape,
+## against the CURRENT artifact — it must pass, proving the RED failure comes
+## from the artifact and not from the environment.
+ctl_exit_code:         0
+ctl_fingerprint:       b1b2ba2ed904a6646152876e2195d3973a50d140c64aaf8bc8b7af094f7fee75
+ctl_equals_green_fp:   yes
+
+## RED output
+PASS N1-metadata-table-visible
+PASS L0-fixed-history-cell
+PASS L1-cell-names-revisions
+PASS L2-r14-recorded
+FAIL L3-r15-to-r23-recorded | the Fixed cell does not record R15,R16,R17,R18,R19,R20,R21,R22,R23 (highest recorded: R14)
+FAIL L4-coverage-reaches-r23 | the highest revision recorded is R14 (want >= R23)
+VERDICT: FAIL
+
+## control output
+PASS N1-metadata-table-visible
+PASS L0-fixed-history-cell
+PASS L1-cell-names-revisions
+PASS L2-r14-recorded
+PASS L3-r15-to-r23-recorded
+PASS L4-coverage-reaches-r23
+VERDICT: PASS

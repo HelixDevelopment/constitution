@@ -1,0 +1,42 @@
+# §11.4.115(F) RED verdict — harness-written, never hand-authored.
+# Written by: scripts/custody/record_custody_pairs.sh (sha256 4f6e56ac9c03f0c5f7a541bac8fe989147d4df54ac53fd2e2bbb1e1d3a24c84a)
+item_id:               CON-111
+guard_id:              CG-CON-111-1
+guard_path:            scripts/custody/guards/con111_faq_item10_states_shipped_live.sh
+polarity:              RED
+exit_code:             1
+artifact_fingerprint:  921d78c0570a6aaed4a87348e320c587cf1464eb866518c9cf945a10af483be8
+subject:               docs/faq/extensions_faq.md
+pre-fix origin:        prefix_ref:ff5f6e16
+target_identity:       prefix_ref:ff5f6e16 (read from git/the catalogued mutant at run time; source-class artefact, §11.4.226(2))
+iterations:            1
+evidence_class:        source
+evidence_class_derivation: declared=source observed=working-tree-only (no live target and no built artifact observed) stored=source
+precondition_provenance: observed
+written_by:            harness
+at:                    2026-12-06T22:51:01Z
+repo_head:             900fea2d01e4744c8fad4c15abf2a60b3d1369d9
+command:               guard executed against the PRE-fix artifact (prepare mode "red") in a mktemp sandbox
+
+## control needle (§11.4.201(7)(b)): the SAME guard, the SAME observation shape,
+## against the CURRENT artifact — it must pass, proving the RED failure comes
+## from the artifact and not from the environment.
+ctl_exit_code:         0
+ctl_fingerprint:       303b1283d79265e08b73cdccd0c01fef2d36fc3cff1e8b803efb2245be4811df
+ctl_equals_green_fp:   yes
+
+## RED output
+PASS N1-splitter-sees-item-12b
+PASS L1-item-10-present
+FAIL L2-no-unlanded-claim | the item 10 answer still states 'not landed' and 'planned (design plan)'
+FAIL L3-names-the-dispatcher | the item 10 answer does not name the dispatcher scripts/constitution_cmd/constitution_cmd.sh
+FAIL L4-names-the-tests | the item 10 answer does not name the tests tests/constitution_cmd
+VERDICT: FAIL
+
+## control output
+PASS N1-splitter-sees-item-12b
+PASS L1-item-10-present
+PASS L2-no-unlanded-claim
+PASS L3-names-the-dispatcher
+PASS L4-names-the-tests
+VERDICT: PASS

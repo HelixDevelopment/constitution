@@ -1,0 +1,36 @@
+# §11.4.115(F) GREEN verdict — harness-written, never hand-authored.
+# Written by: scripts/custody/record_custody_pairs.sh (sha256 4f6e56ac9c03f0c5f7a541bac8fe989147d4df54ac53fd2e2bbb1e1d3a24c84a)
+item_id:               CON-272
+guard_id:              CG-CON-272-1
+guard_path:            scripts/custody/guards/con272_readme_fixed_cell_revisions_live.sh
+polarity:              GREEN
+exit_code:             0
+artifact_fingerprint:  b1b2ba2ed904a6646152876e2195d3973a50d140c64aaf8bc8b7af094f7fee75
+subject:               README.md
+target_identity:       git:900fea2d01e4744c8fad4c15abf2a60b3d1369d9 + clean working tree of the subject (source-class artefact, §11.4.226(2))
+iterations:            3
+evidence_class:        source
+evidence_class_derivation: declared=source observed=working-tree-only (no live target and no built artifact observed) stored=source
+precondition_provenance: observed
+written_by:            harness
+at:                    2026-12-06T22:50:59Z
+repo_head:             900fea2d01e4744c8fad4c15abf2a60b3d1369d9
+command:               bash scripts/custody/guards/con272_readme_fixed_cell_revisions_live.sh
+
+## iteration records (§11.4.50: N runs with an IDENTICAL verdict, never one
+## sample). `verdict_signature` hashes the exit code plus every verdict-bearing
+## line; `output_sha256` is the raw output and may differ between iterations
+## when the guard prints the mktemp directory it created.
+verdict_signature:     bde294368bfed77c2cddf8cec271d398aee9cdbab3b26e1059281bd33adb0120
+iteration_1: exit_code=0 verdict_signature=bde294368bfed77c2cddf8cec271d398aee9cdbab3b26e1059281bd33adb0120 output_sha256=29f7bb39a3379b3daf4fa45d44fa7c1f6c926fabb4b0f49c122ff7c8e65d57ed
+iteration_2: exit_code=0 verdict_signature=bde294368bfed77c2cddf8cec271d398aee9cdbab3b26e1059281bd33adb0120 output_sha256=29f7bb39a3379b3daf4fa45d44fa7c1f6c926fabb4b0f49c122ff7c8e65d57ed
+iteration_3: exit_code=0 verdict_signature=bde294368bfed77c2cddf8cec271d398aee9cdbab3b26e1059281bd33adb0120 output_sha256=29f7bb39a3379b3daf4fa45d44fa7c1f6c926fabb4b0f49c122ff7c8e65d57ed
+
+## GREEN output (iteration 1)
+PASS N1-metadata-table-visible
+PASS L0-fixed-history-cell
+PASS L1-cell-names-revisions
+PASS L2-r14-recorded
+PASS L3-r15-to-r23-recorded
+PASS L4-coverage-reaches-r23
+VERDICT: PASS

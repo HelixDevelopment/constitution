@@ -2419,5 +2419,87 @@ if [ -f "$M27" ]; then
   has "CON-027 RED: the mutant resumes the forged record" 'resumed tests/a/test_bad.sh \(PASS\)' "$T/o_c27b.log"
 else ko "CON-027 RED: the mutant could not be built (the assertion would be vacuous)"; fi
 
+# =========================================================================== SNAPSHOT: a frozen tree
+# THE DEFECT: the section 11.4.46 marker binds to `HEAD + working-tree status`, so a writer that
+touches the live checkout after the artefact was written turns a correct artefact into STALE and the
+retest into REFUSED-RECENT-WORK (exit 12) mid-flight. --snapshot freezes the tracked tree and runs
+everything there, so the marker keys to the SNAPSHOT's fingerprint. Oracle: SPECIFIED (the wrapper's
+own documented contract). The fixture is a MINI-CONSTITUTION -- it carries the runner, the engine, the
+safe_rm library, its protected list and the recent-work validator, because --snapshot deliberately
+runs the freeze's OWN copies of all of them.
+snapfix() { # $1 root -> a mini-constitution with one passing unit and one tracker item
+  local r=$1
+  mkdir -p "$r/scripts/lib" "$r/scripts/testing" "$r/scripts/full_suite" "$r/tests/a" "$r/config" "$r/docs"
+  cp "$R" "$r/scripts/run_full_suite.sh"
+  cp "$ENGINE" "$r/scripts/full_suite/run_full_suite.py"
+  cp "$HERE/scripts/lib/safe_rm.sh" "$r/scripts/lib/safe_rm.sh"
+  cp "$HERE/scripts/lib/protected_paths.list" "$r/scripts/lib/protected_paths.list"
+  cp "$HERE/scripts/testing/recent_work_validate.sh" "$r/scripts/testing/recent_work_validate.sh"
+  cp "$HERE/scripts/testing/recent_work_validate.py" "$r/scripts/testing/recent_work_validate.py"
+  sut "$r" tests/a/test_ok.sh 'echo "passed=1 failed=0"'
+  printf '# Issues\n\n## ATM-900 a snapshot fixture item\n\n**Status:** In progress\n**Type:** Task\n' > "$r/docs/Issues.md"
+  printf '# Fixed\n\nnothing yet\n' > "$r/docs/Fixed.md"
+}
+snaprun() { # $1 out, rest: flags -> RC; log in $1.log
+  local o=$1; shift
+  bash "$R" --root "$s1" --out "$o" "$@" >"$o.log" 2>&1; echo $?
+}
+# The freeze is kept inside this test's own temp dir and the section 12.9 floor is lowered to 1 MiB:
+# the real defaults would put a 200 MB copy under /tmp and refuse on a small host, which is a property
+# of the host, not of this case. The refusal itself is exercised below with an impossible floor.
+export FULL_SUITE_SNAPSHOT_DIR="$T/snapshots"
+export FULL_SUITE_SNAPSHOT_MIN_FREE_MB=1
+s1="$T/snap1"; mkroot "$s1"; snapfix "$s1"; gen "$s1"
+gitc "$s1" add -A; gitc "$s1" commit -q -m fx
+s1_head="$(git -C "$s1" rev-parse HEAD)"; s1_head12="$(printf '%s' "$s1_head" | cut -c1-12)"
+chk "SNAPSHOT control: a CLEAN tree with no artefact also refuses (the refusal is about the missing artefact, not about dirtiness)" \
+  "$(snaprun "$T/o_s0")" "12"
+printf 'a concurrent writer\n' > "$s1/DIRTY_PROBE.txt"
+chk "SNAPSHOT control: the LIVE path still REFUSES a tree no fresh artefact covers (exit 12 preserved)" \
+  "$(snaprun "$T/o_s1a")" "12"
+has "SNAPSHOT control: the refusal is REFUSED-RECENT-WORK, unchanged" \
+  'RESULT: REFUSED-RECENT-WORK \(exit 12\)' "$T/o_s1a.log"
+chk "SNAPSHOT: --snapshot completes on the SAME dirty tree" "$(snaprun "$T/o_s1b" --snapshot)" "0"
+has "SNAPSHOT: it announces the freeze and the source head it froze" \
+  "run_full_suite: SNAPSHOT source_head=$s1_head12 snapshot_head=[0-9a-f]{12} snapshot_tree=clean files=[0-9]+ root=/" "$T/o_s1b.log"
+snap_head="$(sed -n 's/.*snapshot_head=\([0-9a-f]\{12\}\).*/\1/p' "$T/o_s1b.log" | head -1)
+snap_path="$(sed -n 's/.* root=\(\/.*\)$/\1/p' "$T/o_s1b.log" | head -1)
+chk "SNAPSHOT: the freeze is its own commit, not the source head" \
+  "$([ -n "$snap_head" ] && [ "$snap_head" != "$s1_head12" ] && echo yes)" "yes"
+has "SNAPSHOT: the recent-work artefact is keyed to the SNAPSHOT fingerprint" \
+  "artifact=.*recent_work/.*-$snap_head/recent_work_validated\.json" "$T/o_s1b.log"
+hasnt "SNAPSHOT: it is NOT keyed to the moving live head" \
+  "artifact=.*recent_work/[^/]*-$s1_head12/recent_work_validated\.json" "$T/o_s1b.log"
+has "SNAPSHOT: the frozen validator ran and its artefact came back FRESH (unchanged section 11.4.46 rule)" \
+  'RECENT-WORK: FRESH' "$T/o_s1b.log"
+has "SNAPSHOT: the engine ran and produced a RESULT line of its own" 'RESULT: ' "$T/o_s1b.log"
+chk "SNAPSHOT: the freeze is removed when the run ends" \
+  "$([ -n "$snap_path" ] && [ ! -e "$snap_path" ] && echo gone || echo present)" "gone"
+# DETERMINISM: the same source head must freeze to the same commit, otherwise the artefact could never
+# be reused and the "keys to the snapshot" claim would be satisfied only by accident.
+chk "SNAPSHOT: a second run of the same source head completes" "$(snaprun "$T/o_s1c" --snapshot)" "0"
+has "SNAPSHOT: the second freeze is byte-identical (deterministic snapshot commit)" \
+  "snapshot_head=$snap_head " "$T/o_s1c.log"
+hasnt "SNAPSHOT: the second run REUSES the artefact instead of re-writing it" \
+  'writing it inside the freeze' "$T/o_s1c.log"
+# --snapshot-keep leaves the freeze for a re-run or a post-mortem; --snapshot-refresh rebuilds it.
+chk "SNAPSHOT: --snapshot-keep completes" "$(snaprun "$T/o_s1d" --snapshot --snapshot-keep)" "0"
+chk "SNAPSHOT: --snapshot-keep leaves the freeze on disk" \
+  "$([ -e "$snap_path" ] && echo kept || echo missing)" "kept"
+chk "SNAPSHOT: an existing freeze is REFUSED rather than silently reused or overwritten" \
+  "$(snaprun "$T/o_s1e" --snapshot)" "2"
+has "SNAPSHOT: the refusal names the remedy" 'already exists' "$T/o_s1e.log"
+chk "SNAPSHOT: --snapshot-refresh rebuilds it and the run completes" \
+  "$(snaprun "$T/o_s1f" --snapshot --snapshot-refresh)" "0"
+TMPDIR="$(dirname "$snap_path")" safe_rm_rf "${snap_path:?}" >/dev/null 2>&1
+chk "SNAPSHOT: --snapshot-refresh without --snapshot is a usage error" \
+  "$(bash "$R" --root "$s1" --out "$T/o_s1g" --snapshot-refresh >"$T/o_s1g.log" 2>&1; echo $?)" "2"
+has "SNAPSHOT: the usage error says what it needs" 'needs --snapshot' "$T/o_s1g.log"
+export FULL_SUITE_SNAPSHOT_MIN_FREE_MB=999999999
+chk "SNAPSHOT: the section 12.9 floor is measured and REFUSES" "$(snaprun "$T/o_s1h" --snapshot)" "2"
+has "SNAPSHOT: the floor refusal names the measured free space and the floor" \
+  'REFUSED \(section 12\.9\): [0-9]+ MiB free on .*, the declared floor is 999999999 MiB' "$T/o_s1h.log"
+unset FULL_SUITE_SNAPSHOT_DIR FULL_SUITE_SNAPSHOT_MIN_FREE_MB
+
 echo "passed=$pass failed=$fail"
 [ "$fail" -eq 0 ]

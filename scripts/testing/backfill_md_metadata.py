@@ -168,8 +168,9 @@ def in_scope(root):
     """Tracked *.md under root, minus the §11.4.61 excluded set."""
     res = run_git(root, "ls-files", "*.md")
     if res.returncode != 0:
-        sys.stderr.write("ERROR: not a git repository (or git failed): %s\n"
-                         % res.stderr.strip())
+        sys.stderr.write(
+            f"ERROR: not a git repository (or git failed): {res.stderr.strip()}\n"
+        )
         sys.exit(2)
     out = []
     for line in res.stdout.splitlines():
@@ -196,13 +197,30 @@ def to_iso_z(value):
     return dt.astimezone(datetime.UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
-def git_dates(root, rel):
-    """(created, last_modified) from the file's own commit history."""
-    first = run_git(root, "log", "--reverse", "--format=%cs", "--", rel)
-    last = run_git(root, "log", "-1", "--format=%cI", "--", rel)
-    created = first.stdout.splitlines()[0].strip() if first.stdout.strip() else ""
-    modified = to_iso_z(last.stdout) if last.stdout.strip() else ""
-    return created, modified
+def git_date_map(root):
+    """rel -> (created, last_modified) for every tracked *.md, from ONE git invocation.
+
+    Per-file `git log` calls would be 2 subprocesses per document (measured: over
+    5000 spawns on this tree, past the 600 s cap). One reverse walk of the history
+    yields the same facts in a single pass: the first commit date seen per path is
+    its creation, the last is its most recent modification.
+    """
+    res = run_git(root, "log", "--reverse", "--format=C %cI", "--name-only",
+                  "--", "*.md")
+    if res.returncode != 0:
+        return {}
+    created, modified = {}, {}
+    cur = ""
+    for line in res.stdout.splitlines():
+        if line.startswith("C "):
+            cur = line[2:].strip()
+            continue
+        rel = line.strip()
+        if not rel or not cur:
+            continue
+        created.setdefault(rel, cur[:10])
+        modified[rel] = cur
+    return {rel: (created[rel], to_iso_z(modified[rel])) for rel in modified}
 
 
 def slug(text):
@@ -251,7 +269,7 @@ def find_table(lines):
             m = TABLE_REV.match(lines[j])
             cell = lines[j].strip()
             for row in MANDATORY_ROWS:
-                if re.match(r"^\|\s*%s\s*\|" % re.escape(row), cell):
+                if re.match(rf"^\|\s*{re.escape(row)}\s*\|", cell):
                     found[row] = j
             if m:
                 found.setdefault("Revision", j)
@@ -312,7 +330,7 @@ def toc_block(heads):
     for level, text in heads:
         label = text.replace("[", r"\[").replace("]", r"\]")
         indent = "" if level == 2 else "  "
-        lines.append("%s- [%s](#%s)" % (indent, label, slug(text)))
+        lines.append(f"{indent}- [{label}](#{slug(text)})")
     lines.append("")
     return "\n".join(lines)
 
@@ -342,7 +360,7 @@ def find_toc(lines):
     return start, end
 
 
-def process(root, rel):
+def process(root, rel, dates):
     """Return (action, new_text, detail). new_text is None when nothing is written."""
     path = os.path.join(root, rel)
     try:
@@ -363,7 +381,7 @@ def process(root, rel):
     heads = headings(lines)
     structured = sum(1 for lvl, _ in heads if lvl == 2) >= 2
 
-    created, modified = git_dates(root, rel)
+    created, modified = dates.get(rel, ("", ""))
     actions = []
 
     if table is None:
@@ -376,10 +394,10 @@ def process(root, rel):
         rows = [
             "| Field | Value |",
             "|---|---|",
-            "| Revision | %s |" % revision,
-            "| Created | %s |" % (created or "—"),
-            "| Last modified | %s |" % last_mod,
-            "| Status | %s |" % status,
+            f"| Revision | {revision} |",
+            f"| Created | {created or chr(0x2014)} |",
+            f"| Last modified | {last_mod} |",
+            f"| Status | {status} |",
         ]
         body = "\n".join(rows) + "\n"
 
@@ -421,7 +439,7 @@ def process(root, rel):
 
     # --- table present --------------------------------------------------
     if structured and toc is None:
-        tstart, tend, _ = table
+        _tstart, tend, _ = table
         # insert the ToC immediately after the table, skipping following blanks
         pos = tend
         while pos < len(lines) and lines[pos].strip() == "":
@@ -485,36 +503,37 @@ def main(argv):
 
     root = os.path.abspath(args.root)
     if not os.path.isdir(root):
-        sys.stderr.write("ERROR: root is not a directory: %s\n" % root)
+        sys.stderr.write(f"ERROR: root is not a directory: {root}\n")
         return 2
 
     files = in_scope(root)
+    dates = git_date_map(root)
     counts = {}
     changed = 0
     for rel in files:
-        action, new_text, detail = process(root, rel)
+        action, new_text, _detail = process(root, rel, dates)
         counts[action] = counts.get(action, 0) + 1
         if new_text is not None:
             changed += 1
             if not args.quiet:
-                print("WOULD %-12s %s" % (action, rel) if not apply_mode
-                      else "DONE  %-12s %s" % (action, rel))
+                verb = "DONE " if apply_mode else "WOULD"
+                print(f"{verb} {action:<12} {rel}")
             if apply_mode:
                 with open(os.path.join(root, rel), "w", encoding="utf-8") as fh:
                     fh.write(new_text)
             if args.limit and changed >= args.limit:
                 if not args.quiet:
-                    print("-- limit %d reached, stopping" % args.limit)
+                    print(f"-- limit {args.limit} reached, stopping")
                 break
 
     print()
-    print("mode:   %s%s" % ("apply" if apply_mode else "dry-run",
-                            " +refresh-toc" if REFRESH_TOC else ""))
-    print("root:   %s" % root)
-    print("in-scope tracked *.md: %d" % len(files))
+    print("mode:   " + ("apply" if apply_mode else "dry-run")
+          + (" +refresh-toc" if REFRESH_TOC else ""))
+    print(f"root:   {root}")
+    print(f"in-scope tracked *.md: {len(files)}")
     for key in sorted(counts):
-        print("  %-18s %d" % (key, counts[key]))
-    print("files changed:         %d" % changed)
+        print(f"  {key:<18} {counts[key]}")
+    print(f"files changed:         {changed}")
     return 0
 
 

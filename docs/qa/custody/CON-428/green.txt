@@ -1,0 +1,36 @@
+# §11.4.115(F) GREEN verdict — harness-written, never hand-authored.
+# Written by: scripts/custody/record_custody_pairs.sh (sha256 4f6e56ac9c03f0c5f7a541bac8fe989147d4df54ac53fd2e2bbb1e1d3a24c84a)
+item_id:               CON-428
+guard_id:              CG-CON-428-1
+guard_path:            scripts/custody/guards/con428_secscan_readme_red_note_live.sh
+polarity:              GREEN
+exit_code:             0
+artifact_fingerprint:  1a24b86d43354108faf56a8fb317eb3308155073aeb716aa165443b98e369f1b
+subject:               docs/qa/secscan_deadlock_2026_11_16/README.md
+target_identity:       git:900fea2d01e4744c8fad4c15abf2a60b3d1369d9 + clean working tree of the subject (source-class artefact, §11.4.226(2))
+iterations:            3
+evidence_class:        source
+evidence_class_derivation: declared=source observed=working-tree-only (no live target and no built artifact observed) stored=source
+precondition_provenance: observed
+written_by:            harness
+at:                    2026-12-06T22:51:02Z
+repo_head:             900fea2d01e4744c8fad4c15abf2a60b3d1369d9
+command:               bash scripts/custody/guards/con428_secscan_readme_red_note_live.sh
+
+## iteration records (§11.4.50: N runs with an IDENTICAL verdict, never one
+## sample). `verdict_signature` hashes the exit code plus every verdict-bearing
+## line; `output_sha256` is the raw output and may differ between iterations
+## when the guard prints the mktemp directory it created.
+verdict_signature:     bde294368bfed77c2cddf8cec271d398aee9cdbab3b26e1059281bd33adb0120
+iteration_1: exit_code=0 verdict_signature=bde294368bfed77c2cddf8cec271d398aee9cdbab3b26e1059281bd33adb0120 output_sha256=71ba0781f5b5d7372148162bc60d29bd48e4bbeac38642d8cf2697536c05703b
+iteration_2: exit_code=0 verdict_signature=bde294368bfed77c2cddf8cec271d398aee9cdbab3b26e1059281bd33adb0120 output_sha256=71ba0781f5b5d7372148162bc60d29bd48e4bbeac38642d8cf2697536c05703b
+iteration_3: exit_code=0 verdict_signature=bde294368bfed77c2cddf8cec271d398aee9cdbab3b26e1059281bd33adb0120 output_sha256=71ba0781f5b5d7372148162bc60d29bd48e4bbeac38642d8cf2697536c05703b
+
+## GREEN output (iteration 1)
+PASS N1-note-body-visible
+PASS L1a-count-vocabulary-recognised
+PASS L1b-red-case-count-named
+PASS L2-green-case-count-named
+PASS L3-case-17-added-after-red
+PASS L4-case-1-carries-the-verdict
+VERDICT: PASS

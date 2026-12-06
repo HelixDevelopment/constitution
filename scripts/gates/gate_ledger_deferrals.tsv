@@ -162,7 +162,6 @@ CM-CANARY-ANALYSIS-INCLUDES-BUSINESS-METRIC	OWED-GATE-064	asserts the declared c
 CM-CHARACTERIZATION-BEFORE-LEGACY-MODIFICATION	OWED-GATE-011	asserts behaviour-changing edits to legacy code are preceded by a landed green characterization baseline; blocked: needs a legacy-classification rule and a baseline-precedence record
 CM-CONTRACT-TESTS-BOTH-SIDES	OWED-GATE-014	asserts each changed cross-boundary carries consumer-published and provider-verified contract tests on both sides; blocked: requires a contract broker and a boundary inventory
 CM-CORRELATION-ID-THREADED-ACROSS-BOUNDARIES	OWED-GATE-066	asserts a declared request or trace id is emitted by every signal and survives every async hop including queue, worker and scheduled sweep, so a hop that drops it FAILs; blocked: this repo ships no running services emitting signals across async hops, so it needs a consumer service and signal inventory as DATA
-CM-CRASH-FREE-RELEASE-GATE	OWED-GATE-067	asserts a crash-free users or sessions gate exists with a declared locally-calibrated threshold and that a crash signature new at the release boundary blocks regardless of volume; blocked: requires a crash-reporting backend and a calibrated per-project threshold, neither available in this project-agnostic repo
 CM-CRITICAL-INVARIANT-FAILURE-PATH-DOD	OWED-GATE-015	asserts every change touching money, safety, availability or integrity carries explicit failure-path scenarios as passing tests mapped to verdict pairs; blocked: needs a consumer criticality classification and wiring into the 11.4.146(D3) status-custody chain
 CM-CUTTING-EDGE-POSTURE-ALWAYS-ON	OWED-GATE-016	asserts the ten production-readiness invariants are evaluated for every change; blocked: depends on the production-readiness tracker landing first
 CM-DELTA-DEBUG-MINIMAL-CASE	OWED-GATE-068	asserts an investigation of a non-monotone or non-commit-discriminated failure records the narrowed axis and its minimal failing case and uses that case as the RED test input, so a fix designed against an un-narrowed failing input FAILs; blocked: needs the same per-investigation evidence record format still owed by OWED-GATE-005, none adopted yet
@@ -767,3 +766,9 @@ CM-AUDIO-FIX-PRIORITY-DISPATCH	OWED-GATE-208	asserts (per §11.4.72, registered 
 # directly; exit 0 each). Debt 464 -> 460 rows. Three of the four delegate
 # item-block parsing to ONE extractor (scripts/gates/lib/issues_item_blocks.py,
 # §11.4.227 — no second parser).
+# REMOVED 2026-12-03 — CM-CRASH-FREE-RELEASE-GATE (§11.4.260(B)(2)) is IMPLEMENTED:
+#   scripts/gates/cm_crash_free_release_gate.sh + paired cm_crash_free_release_gate_mutation_test.sh
+#   guide docs/scripts/cm_crash_free_release_gate.md; sweep row S11-4-260-B-2-crash-free.
+#   The blocker text ("requires a crash-reporting backend and a calibrated threshold") is now
+#   handled as designed: the threshold is consumer DATA and an absent declaration SKIPs (exit 3,
+#   never PASS). This is one row retired because the gate EXISTS, not because the requirement moved.

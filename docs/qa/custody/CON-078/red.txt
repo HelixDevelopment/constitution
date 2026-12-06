@@ -1,0 +1,42 @@
+# §11.4.115(F) RED verdict — harness-written, never hand-authored.
+# Written by: scripts/custody/record_custody_pairs.sh (sha256 4f6e56ac9c03f0c5f7a541bac8fe989147d4df54ac53fd2e2bbb1e1d3a24c84a)
+item_id:               CON-078
+guard_id:              CG-CON-078-1
+guard_path:            scripts/custody/guards/con078_carrier_immune_block_honest_live.sh
+polarity:              RED
+exit_code:             1
+artifact_fingerprint:  20100ec35d36038e4b57b800279c85ca200038a1fce657e9fe75db07b036f817
+subject:               scripts/multitrack/test_multitrack_sessions_pid_status.sh
+pre-fix origin:        prefix_ref:ff5f6e16
+target_identity:       prefix_ref:ff5f6e16 (read from git/the catalogued mutant at run time; source-class artefact, §11.4.226(2))
+iterations:            1
+evidence_class:        source
+evidence_class_derivation: declared=source observed=working-tree-only (no live target and no built artifact observed) stored=source
+precondition_provenance: observed
+written_by:            harness
+at:                    2026-12-06T22:51:03Z
+repo_head:             900fea2d01e4744c8fad4c15abf2a60b3d1369d9
+command:               guard executed against the PRE-fix artifact (prepare mode "red") in a mktemp sandbox
+
+## control needle (§11.4.201(7)(b)): the SAME guard, the SAME observation shape,
+## against the CURRENT artifact — it must pass, proving the RED failure comes
+## from the artifact and not from the environment.
+ctl_exit_code:         0
+ctl_fingerprint:       6d5aa44c1abbb731f8b8e53f5fc86d4e2ec41f9f1c165ddb870773de4c6e6fbb
+ctl_equals_green_fp:   yes
+
+## RED output
+PASS N1-block-substance-visible
+FAIL L2-overclaim-removed | the block still presents `claude ... --output-format stream-json` as a build-word carrier (review R2-8)
+FAIL L3-worker-half-equivalent-mutant | the block does not state that the WORKER half is an equivalent mutant on this path
+FAIL L4-build-half-load-bearing-stated | the block does not state that the BUILD half is load-bearing
+FAIL L5-justifying-mutation-leg-named | the block does not name the `carrier-mut` leg that proves the block earns its place
+VERDICT: FAIL
+
+## control output
+PASS N1-block-substance-visible
+PASS L2-overclaim-removed
+PASS L3-worker-half-equivalent-mutant
+PASS L4-build-half-load-bearing-stated
+PASS L5-justifying-mutation-leg-named
+VERDICT: PASS

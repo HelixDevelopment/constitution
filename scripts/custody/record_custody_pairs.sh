@@ -240,6 +240,10 @@ declare -A ITEM_SUBJECT=(
     [CON-011]="scripts/fastcycle/tests/check_safepath_census.py"
     [CON-054]="scripts/multitrack/test_multitrack_sessions_argparse.sh"
     [CON-411]="config/full_suite_manifest.tsv"
+    [CON-272]="README.md"
+    [CON-111]="docs/faq/extensions_faq.md"
+    [CON-428]="docs/qa/secscan_deadlock_2026_11_16/README.md"
+    [CON-078]="scripts/multitrack/test_multitrack_sessions_pid_status.sh"
 )
 declare -A ITEM_GUARD=(
     [CON-020]="scripts/label-sync/adapters/tests/test_pretrap_window_live.sh"
@@ -281,6 +285,10 @@ declare -A ITEM_GUARD=(
     [CON-011]="scripts/custody/guards/con011_safepath_census_bash_identity_live.sh"
     [CON-054]="scripts/custody/guards/con054_head_red_builder_live.sh"
     [CON-411]="scripts/custody/guards/con411_manifest_rows_live.sh"
+    [CON-272]="scripts/custody/guards/con272_readme_fixed_cell_revisions_live.sh"
+    [CON-111]="scripts/custody/guards/con111_faq_item10_states_shipped_live.sh"
+    [CON-428]="scripts/custody/guards/con428_secscan_readme_red_note_live.sh"
+    [CON-078]="scripts/custody/guards/con078_carrier_immune_block_honest_live.sh"
 )
 declare -A ITEM_ORIGIN=(
     [CON-020]="prefix_ref:c2f6b3cb"
@@ -322,6 +330,10 @@ declare -A ITEM_ORIGIN=(
     [CON-011]="prefix_ref:d717fc6c"
     [CON-054]="prefix_ref:2ca4d1b4"
     [CON-411]="prefix_ref:0aaf3f95"
+    [CON-272]="prefix_ref:ff5f6e16"
+    [CON-111]="prefix_ref:ff5f6e16"
+    [CON-428]="prefix_ref:ff5f6e16"
+    [CON-078]="prefix_ref:ff5f6e16"
 )
 # CON-020 is the runtime-class member: its defect is a real signal reaching a
 # real process, so it can only close on `runtime` evidence (§11.4.226(1): a Bug
@@ -680,7 +692,31 @@ PY
                 cp "${ROOT}/${ITEM_SUBJECT[$item]}" "${sb}/${ITEM_SUBJECT[$item]}" || return 1
             fi
             ;;
-        *) return 1 ;;
+        *)
+            # GENERIC source/artifact-class sandbox. A declared item needs no
+            # bespoke case here when its guard observes nothing but the subject
+            # it is handed: the pre-fix blob (RED) or the working-tree bytes
+            # (CTL) is materialised at the item's repo-relative path, the guard is
+            # dropped beside it, and `sandbox_run` invokes it as
+            # `bash guard.sh --artifact <subject>`. The per-item variation is
+            # DATA in the three maps above (§11.4.251: one mechanism, never a
+            # near-identical case per item). An item declared in none of them
+            # still falls through to a refusal.
+            local subj="${ITEM_SUBJECT[$item]:-}" guard_rel="${ITEM_GUARD[$item]:-}" rev=""
+            [ -n "$subj" ] && [ -n "$guard_rel" ] || return 1
+            case "${ITEM_ORIGIN[$item]:-}" in
+                prefix_ref:*) rev="${ITEM_ORIGIN[$item]#prefix_ref:}" ;;
+                *) return 1 ;;
+            esac
+            [ -n "$rev" ] || return 1
+            mkdir -p "${sb}/$(dirname "$subj")" || return 1
+            if [ "$mode" = red ]; then
+                git -C "$ROOT" show "${rev}^:${subj}" > "${sb}/${subj}" 2>/dev/null || return 1
+            else
+                cp "${ROOT}/${subj}" "${sb}/${subj}" || return 1
+            fi
+            cp "${ROOT}/${guard_rel}" "${sb}/guard.sh" || return 1
+            ;;
     esac
 }
 
@@ -692,7 +728,11 @@ sandbox_run() { # $1 item, $2 sandbox
         CON-236) bash "${sb}/tests/test_run_full_suite_mutations_table.sh" 2>&1 ;;
         CON-256) bash "${sb}/scripts/fastcycle/tests/test_review_record_store_tier_all_entries_regression.sh" 2>&1 ;;
         CON-260) bash "${sb}/scripts/fastcycle/tokens/test_dispatch_stamp_class.sh" 2>&1 ;;
-        *) return 1 ;;
+        *)
+            # The generic sandbox: the guard grades the file it is handed.
+            [ -f "${sb}/guard.sh" ] && [ -f "${sb}/${ITEM_SUBJECT[$item]}" ] || return 1
+            bash "${sb}/guard.sh" --artifact "${sb}/${ITEM_SUBJECT[$item]}" 2>&1
+            ;;
     esac
 }
 
@@ -704,7 +744,10 @@ sandbox_subject() { # $1 item, $2 sandbox -> prints the path of the subject file
         CON-236) printf '%s\n' "${sb}/tests/test_run_full_suite_mutations.sh" ;;
         CON-256) printf '%s\n' "${sb}/scripts/fastcycle/review/review_record.py" ;;
         CON-260) printf '%s\n' "${sb}/scripts/fastcycle/tokens/dispatch_stamp.sh" ;;
-        *) return 1 ;;
+        *)
+            [ -f "${sb}/${ITEM_SUBJECT[$item]}" ] || return 1
+            printf '%s\n' "${sb}/${ITEM_SUBJECT[$item]}"
+            ;;
     esac
 }
 

@@ -227,7 +227,69 @@ bash scripts/run_full_suite.sh --include-heavy      # full set: the §11.4.40 re
 bash scripts/run_full_suite.sh --allow-topology-gaps   # run on a checkout with submodule gaps (PARTIAL-TOPOLOGY)
 bash scripts/run_full_suite.sh --only REGEX --timeout 300 --log-cap-mb 64
 bash scripts/run_full_suite.sh --rerun-nonpass
+bash scripts/run_full_suite.sh --snapshot            # retest a FROZEN copy of the tracked tree
+bash scripts/run_full_suite.sh --snapshot --snapshot-refresh   # rebuild a freeze left by a killed run
+bash scripts/run_full_suite.sh --snapshot --snapshot-keep      # leave the freeze for a post-mortem
 ```
+
+## Frozen snapshots (`--snapshot`): a retest target that cannot move under the run
+
+The section 11.4.46 precondition binds its artefact to `HEAD + working-tree status`
+(`scripts/testing/recent_work_validate.py`, `fingerprint()`). That is correct for a live-tree retest —
+the tree that is certified must be the tree that runs — but it makes the retest a race: any writer that
+touches the checkout after the artefact was written turns a correct artefact into
+`RECENT-WORK: STALE` and the run into `REFUSED-RECENT-WORK (exit 12)` mid-flight. Measured on this
+repository (2026-12-06): `recent_work_validate.sh --check` answered `RECENT-WORK: MISSING` for head
+`f489be50f2d6` and the wrapper exited 12 with nothing run.
+
+`--snapshot` adds a second, frozen target alongside that path (the live refusal is unchanged):
+
+1. `git archive HEAD` of the source tree is extracted into
+   `${FULL_SUITE_SNAPSHOT_DIR:-${TMPDIR:-/tmp}}/full_suite_snapshot.<repo>-<source head12>`.
+2. The extraction is committed into its own throwaway git work tree with a fixed identity and the
+   source commit's own date, so the same source HEAD always freezes to the same commit (measured:
+   two independent freezes of `f489be50f2d6` both produced
+   `38e536b7f1d772ad9cf2640a48a7d13c45310fb2`). The engine needs that git work tree: its census,
+   topology and identity all read git and it refuses a bare extracted directory
+   (`census impossible ... not a git work tree`). Host config is pinned away (`GIT_CONFIG_GLOBAL` /
+   `GIT_CONFIG_SYSTEM` = /dev/null) so a global template, hook or gpg setting cannot change the
+   freeze, and `add -A -f` is deliberate: every extracted file is a tracked file, so an ignore rule
+   must not drop it.
+3. The freeze is verified before it is trusted: the file sets must be equal (`git ls-files` non-gitlink
+   count vs the freeze's `git ls-files` count) and the snapshot must commit clean; otherwise exit 2.
+4. Everything then runs THERE. The recent-work validator invoked is the freeze's own copy, with
+   `--root <snapshot>`, so the artefact keys to the SNAPSHOT's fingerprint —
+   `~/.cache/helix/recent_work/full_suite_snapshot.<repo>-<head12>-<snapshot head12>/` — and no writer
+   in the live checkout can stale it. The engine is the freeze's own copy too, run with
+   `--root <snapshot>`; the caller's `--root` is consumed as the SOURCE to freeze.
+5. The section 11.4.46 rule is not relaxed, it is applied to the new target: a snapshot is ephemeral,
+   so nobody can write its artefact out of band, and `--snapshot` therefore runs the validator in place
+   first (the recent-work tests really execute against the freeze) and still refuses with exit 12 when
+   the verdict is not `PASS`, unless `--allow-unvalidated-recent-work` is given (announced, PARTIAL).
+   Because the snapshot head is deterministic, a later run of the same source HEAD finds that artefact
+   `FRESH` within `--ttl-hours` and does not redo the recent-work tests.
+
+What the freeze contains: the tracked files only (measured at `f489be50f2d6`: 13,627 of 13,656
+`git ls-files` entries — the 29 absent are submodule gitlinks, whose working trees are not copied). The
+engine therefore sees no submodules, and a unit that needs one answers through the §11.4.69 vocabulary
+instead of a fabricated pass.
+
+Limits, stated rather than discovered:
+
+- The freeze has ONE commit, so `git blame` on `docs/Fixed.md` collapses to that commit's date and the
+  recent-work window becomes a SUPERSET of the true recent set, capped by `--max-items` and reported by
+  the validator.
+- The freeze is removed when the run ends; `--snapshot-keep` leaves it (its path is printed), and a
+  later `--snapshot` of the same source HEAD then refuses rather than reusing it silently —
+  `--snapshot-refresh` rebuilds it. A killed run also leaves one behind; the refusal names it.
+- Writes inside the freeze are discarded with it. `--generate-manifest --write` under `--snapshot`
+  therefore edits the freeze, not the repository.
+- Free space on the receiving volume is measured before anything is written and the mode refuses below
+  `${FULL_SUITE_SNAPSHOT_MIN_FREE_MB:-4096}` (§12.9). The measured cost is ~350 MB for a ~190 MB
+  tracked tree (a 209 MB extraction plus its git objects).
+- The freeze is not a weaker run: it holds the same bytes, runs the same validator and the same engine.
+  It is also not a substitute for a live retest — a live-tree run still certifies the live tree, and its
+  refusal stays exactly as it was.
 
 After adding, renaming or deleting a test file, run `bash scripts/run_full_suite.sh --generate-manifest --write` and `bash scripts/run_full_suite.sh --sync-guide`, review the new rows (class, tier, note) and commit them with the test files; never edit the generated rows or the census line by hand. The gate `scripts/gates/cm_full_suite_manifest_complete.sh` (CM-FULL-SUITE-MANIFEST-COMPLETE) judges the repository's committed tree (HEAD): it exports HEAD into a private temporary repository and runs the runner that HEAD carries, with `--verify-manifest`, against that export. `scripts/post_update_hook.sh` step 5b runs it on every constitution pull. Exit codes: 0 PASS (`RESULT: MANIFEST-OK` and a census total above zero); 1 FAIL, with the fix printed (a census file without a row, a stale row, a stale census line, an excluded-set difference, a refusal of the committed manifest itself such as a duplicated row, a row with the wrong column count or an unreadable line, with the runner's own words, or HEAD carries the runner but no manifest); 2 BLIND (HEAD has a manifest but no runner, the root is not the top of a git work tree or has no commit, git is missing, the runner ended with an unexpected code or with a refusal the gate does not know, such as `census instrument blind`, or the control needle was not seen); 3 SKIP (HEAD has neither file). Uncommitted, staged and untracked changes are not judged; when there are any, the gate prints a NOTE saying so, so commit a change to have it judged. Before it judges HEAD, it points the same runner at two throwaway repositories (§11.4.273(f)) and requires the four problem lines for a census file without a row, a stale row, an excluded row without an accepted lock and a stale guide census block, and the refusal of a duplicated row; a runner that misses any of them, or answers OK to everything, ends BLIND, never PASS. It first clears the caller's repository-locating git variables (an ambient `GIT_DIR` or `GIT_INDEX_FILE`, as a commit hook passes them, would otherwise send its throwaway commits into another repository) and writes nothing outside its temp dir; `tests/test_full_suite_manifest_gate_git_env.sh` checks that with a sentinel repository. Its paired mutation test is `scripts/gates/cm_full_suite_manifest_complete_mutation_test.sh`. It reports at the pull seam; it does not stop a commit (this repository has no commit hook), so run `--verify-manifest` before you commit. Why it exists: three test files added by commit ff539dc8 had no rows and main bd0036bd ended `MANIFEST-MISMATCH (3 problem(s))` (2026-11-13); the same class was CON-086 (25 and 26 rows, 2026-11-05).
 
@@ -251,6 +313,7 @@ Two units shown with the same text (for example that module next to `x/run_all.s
 | 9 | `REFUSED-TOPOLOGY` | submodule gaps and no `--allow-topology-gaps`; nothing was run |
 | 10 | `PARTIAL-DIRTY-TREE` | the tree differs from HEAD or the recorded submodule commits; the code that ran is not the commit |
 | 11 | `PARTIAL-EXCLUSIONS-UNACCEPTED` | the excluded set was last accepted by an id that is not on the committed operator roster |
+| 12 | `REFUSED-RECENT-WORK` | wrapper-level (§11.4.46): the tree carries a tracker and no fresh recent-work artefact covers it; nothing was run. Under `--snapshot` the same refusal applies to the freeze's fingerprint, after the validator has been run there |
 
 Exits 4 to 8, 10 and 11 end with `-- not a section 11.4.40 full retest`. Precedence: identity changed, FAIL, tree changed, topology gaps, not run, default set, skips, dirty tree, unaccepted exclusions, KNOWN, PASS-FULL; every RESULT line carries the identity. Only exit 0 from a run with `--include-heavy` is a §11.4.40 full-suite retest.
 

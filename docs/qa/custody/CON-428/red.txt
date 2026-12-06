@@ -1,0 +1,44 @@
+# §11.4.115(F) RED verdict — harness-written, never hand-authored.
+# Written by: scripts/custody/record_custody_pairs.sh (sha256 4f6e56ac9c03f0c5f7a541bac8fe989147d4df54ac53fd2e2bbb1e1d3a24c84a)
+item_id:               CON-428
+guard_id:              CG-CON-428-1
+guard_path:            scripts/custody/guards/con428_secscan_readme_red_note_live.sh
+polarity:              RED
+exit_code:             1
+artifact_fingerprint:  c1048cbf4fbf4299c4f966fbfa3bf33bd865958140e57e73c7fc0df1158d0216
+subject:               docs/qa/secscan_deadlock_2026_11_16/README.md
+pre-fix origin:        prefix_ref:ff5f6e16
+target_identity:       prefix_ref:ff5f6e16 (read from git/the catalogued mutant at run time; source-class artefact, §11.4.226(2))
+iterations:            1
+evidence_class:        source
+evidence_class_derivation: declared=source observed=working-tree-only (no live target and no built artifact observed) stored=source
+precondition_provenance: observed
+written_by:            harness
+at:                    2026-12-06T22:51:02Z
+repo_head:             900fea2d01e4744c8fad4c15abf2a60b3d1369d9
+command:               guard executed against the PRE-fix artifact (prepare mode "red") in a mktemp sandbox
+
+## control needle (§11.4.201(7)(b)): the SAME guard, the SAME observation shape,
+## against the CURRENT artifact — it must pass, proving the RED failure comes
+## from the artifact and not from the environment.
+ctl_exit_code:         0
+ctl_fingerprint:       1a24b86d43354108faf56a8fb317eb3308155073aeb716aa165443b98e369f1b
+ctl_equals_green_fp:   yes
+
+## RED output
+PASS N1-note-body-visible
+PASS L1a-count-vocabulary-recognised
+FAIL L1b-red-case-count-named | the note never ties a case count to the RED run itself (want 'when the RED ran, 16 cases' or a RED row naming **16**)
+FAIL L2-green-case-count-named | the note never names the GREEN run's case count (want '17 of 17 cases')
+FAIL L3-case-17-added-after-red | the note does not say that case 17 was added after the RED run
+FAIL L4-case-1-carries-the-verdict | the note does not state that case 1 is the case that proves the deadlock
+VERDICT: FAIL
+
+## control output
+PASS N1-note-body-visible
+PASS L1a-count-vocabulary-recognised
+PASS L1b-red-case-count-named
+PASS L2-green-case-count-named
+PASS L3-case-17-added-after-red
+PASS L4-case-1-carries-the-verdict
+VERDICT: PASS
