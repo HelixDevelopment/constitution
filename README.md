@@ -1,6 +1,6 @@
 # Helix Constitution
 
-![Version](https://img.shields.io/badge/version-v73.8-green) ![Anchors](https://img.shields.io/badge/anchors-316-green) ![Groups](https://img.shields.io/badge/groups-12-green) ![Gates](https://img.shields.io/badge/gates-228%2F228_paired-green) ![Mutation](https://img.shields.io/badge/mutation__tests-236-green) ![Progressive](https://img.shields.io/badge/progressive-316_rules-green) ![Submodules](https://img.shields.io/badge/submodules-27%2F27_linked-green) ![Twins](https://img.shields.io/badge/twins-6%2F7_current-red) ![Readiness](https://img.shields.io/badge/readiness-blocked-red) [![Ask DeepWiki](https://img.shields.io/badge/Ask-DeepWiki-6E4AFF)](https://deepwiki.com/HelixDevelopment/constitution)
+![Version](https://img.shields.io/badge/version-v73.8-green) ![Anchors](https://img.shields.io/badge/anchors-316-green) ![Groups](https://img.shields.io/badge/groups-12-green) ![Gates](https://img.shields.io/badge/gates-231%2F231_paired-green) ![Mutation](https://img.shields.io/badge/mutation__tests-240-green) ![Progressive](https://img.shields.io/badge/progressive-316_rules-green) ![Submodules](https://img.shields.io/badge/submodules-29%2F29_linked-green) ![Twins](https://img.shields.io/badge/twins-7%2F7_current-green) ![Readiness](https://img.shields.io/badge/readiness-ready-green) [![Ask DeepWiki](https://img.shields.io/badge/Ask-DeepWiki-6E4AFF)](https://deepwiki.com/HelixDevelopment/constitution)
 
 <p align="center">
   <img src="assets/helix-seal-512.png" alt="Helix Constitution seal" width="200">
