@@ -85,7 +85,10 @@ def clean(s):
 
 
 # ── low-level file helpers ──────────────────────────────────────────────────
-def read_nofollow(path, limit, what):
+def _open_regular(path, limit, what):
+    """Open PATH read-only without following a symlink and prove it is a regular file within LIMIT bytes; the caller
+    closes the descriptor. Split out of read_nofollow so a PREFLIGHT can prove readability without reading a byte
+    (CON-041: the backup must refuse an unreadable or oversize path before it creates any state)."""
     try:
         fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
     except OSError as ex:
@@ -96,6 +99,15 @@ def read_nofollow(path, limit, what):
             raise Refused(f"{what} is not a regular file")
         if st.st_size > limit:
             raise Refused(f"{what} is larger than {limit} bytes")
+    except BaseException:
+        os.close(fd)
+        raise
+    return fd
+
+
+def read_nofollow(path, limit, what):
+    fd = _open_regular(path, limit, what)
+    try:
         data = b""
         while True:
             b = os.read(fd, 65536)
@@ -613,8 +625,11 @@ class Ledger:
         return hmac.new(key, b"wiring-backup\0" + canon(body), hashlib.sha256).hexdigest()
 
     def backup(self, rels):
-        key = self.key(True)
-        self.ensure_gitignore()
+        # CON-041: every argument is validated BEFORE the first side effect. key(True) creates .constitution and the
+        # per-checkout state key and ensure_gitignore() writes .constitution/.gitignore, so validating afterwards left
+        # that state in the consumer's project on every refusal (measured: a rejected --path still left
+        # .constitution/extensions.state/key and .constitution/.gitignore behind, and the module docstring promises
+        # "rc 3 refused (nothing was changed)").
         base = os.path.join(self.project, BACKUP_DIR)
         if os.path.lexists(base) and not stat.S_ISDIR(os.lstat(base).st_mode):
             raise Refused(f"{BACKUP_DIR} is not a real directory")
@@ -633,8 +648,11 @@ class Ledger:
                 entries.append({"path": rel, "type": "symlink", "link": os.readlink(full)})
             elif stat.S_ISREG(st.st_mode):
                 entries.append({"path": rel, "type": "file", "mode": stat.S_IMODE(st.st_mode)})
+                os.close(_open_regular(full, MAX_FILE, rel))     # readable and within MAX_FILE, proven without writing
             else:
                 raise Refused(f"{clean(rel)} is neither a file nor a symlink; refusing to back it up")
+        key = self.key(True)
+        self.ensure_gitignore()
         stamp = time.strftime("%Y%m%dT%H%M%SZ", time.gmtime(source_epoch()))
         os.makedirs(base, exist_ok=True)
         bgi = os.path.join(base, ".gitignore")          # F3: the backups hold copies of consumer files (settings may hold secrets)

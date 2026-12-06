@@ -1374,6 +1374,26 @@ def replica():
     return replica_for(None)
 
 
+def _refuse_symlinked_target(root, target):
+    """CON-037: a mutation target that is a SYMLINK in the replica is refused before anything is written.
+
+    The tests tree is replicated with symlinks=True, so a link in the source tree is a link in the replica, and the
+    caller's mutation write (open(os.path.join(root, target), "w")) follows it OUT of the replica into the real tree
+    (measured: an absolute and a relative link both let the write change a file outside). Lexical (os.path.islink,
+    which also sees a dangling link) and resolved (a link ANCESTOR whose real path leaves the replica root) are both
+    checked. ANY link at the target path is refused, including one that resolves inside the replica: the write would
+    land on a different replica file than the one the mutant names, which would make the mutation verdict meaningless.
+    """
+    path = os.path.join(root, target)
+    real_root = os.path.realpath(root)
+    real = os.path.realpath(path)
+    lexical, escape = os.path.islink(path), not real.startswith(real_root + os.sep)
+    if lexical or escape:
+        raise SystemExit("REFUSED (CON-037): the mutation target %s is a symlink in the replica (lexical=%s, "
+                         "resolved=%s) -- the write would leave the replica and edit the real tree, and this runner "
+                         "writes only inside %s" % (target, lexical, real, real_root))
+
+
 def replica_for(target):
     root = tempfile.mkdtemp(prefix="r6mut.")
     shutil.copytree(os.path.join(FC, "cycle"), os.path.join(root, "cycle"))
@@ -1382,9 +1402,11 @@ def replica_for(target):
         # ATM-1220 follow-ups (CON-013): the mutated file is a TEST file (a reviewer mutant of the test harness itself, RW6/RW7):
         # the whole tests directory is replicated and run_test then runs the replica's copy of the test
         shutil.copytree(TESTS, os.path.join(root, "tests"), symlinks=True)
-        return root
-    os.mkdir(os.path.join(root, "tests"))                      # round 13: the census is mutated in the replica too
-    shutil.copy(os.path.join(TESTS, "check_safepath_census.py"), os.path.join(root, CEN))
+    else:
+        os.mkdir(os.path.join(root, "tests"))                  # round 13: the census is mutated in the replica too
+        shutil.copy(os.path.join(TESTS, "check_safepath_census.py"), os.path.join(root, CEN))
+    if target:
+        _refuse_symlinked_target(root, target)
     return root
 
 

@@ -106,7 +106,9 @@ mutant "C16 ready-delay seam without test mode" run  generic/label-agent-run.sh 
 mutant "C17 sig-delay seam without test mode" run    generic/label-agent-run.sh '    test_delay "${LABEL_AGENT_RUN_TEST_SIG_DELAY:-}"' '    sleep "${LABEL_AGENT_RUN_TEST_SIG_DELAY:-0}"'
 mutant "C18 lost status decided by the value 127"  run generic/label-agent-run.sh '[ "$rc" = 127 ] && [ -n "$last" ] && [ -n "$werr" ] && [ -s "$werr" ] && grep -qF -- "$child" "$werr"; then' '[ "$rc" = 127 ] && [ -n "$last" ] && ! kill -0 "$child" 2>/dev/null; then'
 mutant "C19 delay seam value not bounded"  run  generic/label-agent-run.sh '  case "$1" in [0-9]|[0-9].[0-9]|[0-9].[0-9][0-9]) sleep "$1" 2>/dev/null || : ;; esac' '  [ -n "$1" ] && { sleep "$1" 2>/dev/null || :; }'
-mutant "C20 delay helper ignores test mode"   run  generic/label-agent-run.sh '  [ "${LABEL_SYNC_TEST_MODE:-}" = 1 ] || return 0' '  :' 
+mutant "C20 delay helper ignores test mode"   run  generic/label-agent-run.sh '  [ "${LABEL_SYNC_TEST_MODE:-}" = 1 ] || return 0' '  :'
+mutant "C21 pre-trap USR1 not taken"        run     generic/label-agent-run.sh "trap ':' USR1   # MUT:early" ":   # MUT:early"
+mutant "C22 pre-trap signal not replayed"   run     generic/label-agent-run.sh '[ -n "$early" ] && on_sig "$early"' '  :'
 restore
 echo "---"; echo "prove_adapter_mutations: $killed/$total mutants killed"
 [ "$undet" = 0 ] || { echo "prove_adapter_mutations: UNDETERMINED mutant(s) — not a pass"; exit 2; }

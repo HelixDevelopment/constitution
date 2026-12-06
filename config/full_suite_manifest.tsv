@@ -416,6 +416,7 @@ scripts/fastcycle/tests/test_render_keys_red.sh	sh	member	default	-	scripts/fast
 scripts/fastcycle/tests/test_render_keys_wiring_red.sh	sh	member	default	-	scripts/fastcycle/tests/run_all.sh	auto: run by scripts/fastcycle/tests/run_all.sh
 scripts/fastcycle/tests/test_reopen_rate_red.sh	sh	member	default	-	scripts/fastcycle/tests/run_all.sh	auto: run by scripts/fastcycle/tests/run_all.sh
 scripts/fastcycle/tests/test_reopen_rate_state_red.sh	sh	member	default	-	scripts/fastcycle/tests/run_all.sh	auto: run by scripts/fastcycle/tests/run_all.sh
+scripts/fastcycle/tests/test_replica_for_symlink_guard.sh	sh	member	default	-	scripts/fastcycle/tests/run_all.sh	auto: run by scripts/fastcycle/tests/run_all.sh
 scripts/fastcycle/tests/test_repo_verify_red.sh	sh	member	default	-	scripts/fastcycle/tests/run_all.sh	auto: run by scripts/fastcycle/tests/run_all.sh
 scripts/fastcycle/tests/test_resume_revalidate_red.sh	sh	member	default	-	scripts/fastcycle/tests/run_all.sh	auto: run by scripts/fastcycle/tests/run_all.sh
 scripts/fastcycle/tests/test_review_record_backfill_evidence_r2_regression.sh	sh	member	default	-	scripts/fastcycle/tests/run_all.sh	auto: run by scripts/fastcycle/tests/run_all.sh
@@ -794,6 +795,7 @@ scripts/multitrack/test_multitrack_sessions_argparse.sh	sh	entry	default	sh	-	au
 scripts/multitrack/test_multitrack_sessions_balance_autoselect.sh	sh	entry	default	sh	-	auto
 scripts/multitrack/test_multitrack_sessions_pid_status.sh	sh	entry	default	sh	-	auto
 scripts/multitrack/test_multitrack_supervisor.sh	sh	entry	default	sh	-	auto
+scripts/multitrack/test_multitrack_supervisor_watch_orphan.sh	sh	entry	default	sh	-	auto
 scripts/multitrack/test_multitrack_supervisor_wiring.sh	sh	entry	default	sh	-	auto
 scripts/multitrack/test_multitrack_work_binding_submodule_db.sh	sh	entry	default	bash	-	auto
 scripts/multitrack/test_ruler_suite_discovery.sh	sh	entry	default	bash	-	auto

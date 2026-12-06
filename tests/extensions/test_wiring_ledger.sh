@@ -448,6 +448,24 @@ rm "$G5/d/f.txt"; rmdir "$G5/d"; printf 'blocker\n' >"$G5/d"        # a FILE whe
 wlp "$G5" rollback --backup "$G5B"
 eq "N3a restore target whose ancestor is a file: refused rc 3" 3 "$RC"
 eq "N3a the blocking file is untouched" blocker "$(cat "$G5/d")"
+# CON-041: a REFUSING command leaves NO state behind. backup() used to create .constitution + the state key and the
+# .gitignore BEFORE it validated a single --path, so every rejected path left that state in the consumer's project.
+C41="$SB/c41"; make_project "$C41"; printf 'a\n' >"$C41/a.txt"
+wlp "$C41" backup --path ../escape; eq "CON-041 backup of a hostile path is refused rc 3" 3 "$RC"
+check "CON-041 the refusal left no .constitution behind" test ! -e "$C41/.constitution"
+check "CON-041 the refusal left no backup directory behind" test ! -e "$C41/.constitution-install-backup"
+wlp "$C41" backup --path /etc/passwd; eq "CON-041 backup of an absolute path is refused rc 3" 3 "$RC"
+check "CON-041 the absolute-path refusal left no .constitution behind" test ! -e "$C41/.constitution"
+wlp "$C41" backup --path .git/config; eq "CON-041 backup of a reserved path is refused rc 3" 3 "$RC"
+check "CON-041 the reserved-path refusal left no .constitution behind" test ! -e "$C41/.constitution"
+# … and a refusal that only shows up LATER in the entry list (a directory is not backupable) leaves nothing either.
+C41B="$SB/c41b"; make_project "$C41B"; printf 'a\n' >"$C41B/a.txt"; mkdir -p "$C41B/adir"
+wlp "$C41B" backup --path a.txt --path adir; eq "CON-041 backup of a directory is refused rc 3" 3 "$RC"
+check "CON-041 the mid-list refusal left no .constitution behind" test ! -e "$C41B/.constitution"
+check "CON-041 the mid-list refusal left no backup directory behind" test ! -e "$C41B/.constitution-install-backup"
+# control: the SAME command with a valid path does create the state (the guard must not disable backup)
+wlp "$C41" backup --path a.txt; eq "CON-041 control: a valid backup rc 0" 0 "$RC"
+check "CON-041 control: a valid backup creates the ledger dir it needs" test -d "$C41/.constitution/extensions.state"
 # N9: a created-later json-entry row is never removed by rollback (the consumer's whole settings file survives)
 G6="$SB/g6"; make_project "$G6"; mkdir -p "$G6/.claude"; printf '{"hooks":{"UserPromptSubmit":[{"command":"x"}]}}\n' >"$G6/.claude/settings.json"
 wlp "$G6" backup --path base.txt; G6B="$(jget "$OUT" backup_dir)"

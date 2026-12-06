@@ -339,6 +339,27 @@ eq "run: ...and a child killed by a signal while the handler runs still gives 12
 newstate; t0=$(date +%s%N); LABEL_AGENT_RUN_TEST_READY_DELAY=5 bash "$R" --agent codex -- true </dev/null >/dev/null 2>&1; rc=$?
 ms=$(( ($(date +%s%N) - t0) / 1000000 ))
 ok "run: the ready-delay seam is inert without LABEL_SYNC_TEST_MODE=1 (rc $rc, ${ms} ms; the seam would add 5000)" test "$rc" = 0 -a "$ms" -lt 4000
+# review 2026-11-04 F-LS5 / CON-020: a USR1 that arrived BEFORE `trap on_ready USR1`
+# killed the wrapper with the default action (rc 138 = 128+USR1). Measured 2026-12-06 on
+# the unmodified script: 10/10 deaths at a 0-10 ms delay after fork, 0/10 at 20 ms — a
+# ~15 ms window any external sender hits. The dispositions are now taken on the FIRST
+# lines. The fixture is the WRAPPER ITSELF (byte-identical copy) beside a stub lib that
+# holds the pre-trap window open for 0.6 s, so the signal provably lands before the real
+# handlers exist (no timing luck in either direction).
+EARLY="$ROOT/early"; mkdir -p "$EARLY/adapters/generic" "$EARLY/adapters/lib"
+cp "$R" "$EARLY/adapters/generic/label-agent-run.sh"
+printf '#!/usr/bin/env bash\nsleep 0.6\nal_init() { return 1; }\n' >"$EARLY/adapters/lib/adapter_lib.sh"
+newstate
+bash "$EARLY/adapters/generic/label-agent-run.sh" --agent codex -- true >/dev/null 2>&1 &
+wp=$!; sleep 0.2; kill -s USR1 "$wp"; wait "$wp"; rc=$?
+eq "run: a USR1 in the pre-trap window no longer kills the wrapper (CON-020)" "0" "$rc"
+# ...and a TERM there is REMEMBERED and replayed through on_sig: the documented path
+# (exit 143, the agent never started), not a silent death by the default action.
+newstate; rm -f "$ROOT/early.marker"
+bash "$EARLY/adapters/generic/label-agent-run.sh" --agent codex -- bash -c "touch '$ROOT/early.marker'; sleep 5" >/dev/null 2>&1 &
+wp=$!; sleep 0.2; kill -s TERM "$wp"; wait "$wp"; rc=$?
+eq "run: a TERM in the pre-trap window exits 143 (CON-020)" "143" "$rc"
+ok "run: ...and that TERM never starts the agent" test ! -e "$ROOT/early.marker"
 # 2026-11-04: the agent sleeps 1 s (was `true`). With the ready poll a remembered TERM is delivered after the poll's
 # sleep, so `true` has already exited 0 and the C12 mutant (seam honoured without test mode) gave 0 too (20/20 measured).
 # A 1 s agent is still alive when the TERM arrives: inert seam -> 0, honoured seam -> 143 (10/10 each, measured).

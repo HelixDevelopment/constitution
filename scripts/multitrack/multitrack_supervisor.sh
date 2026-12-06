@@ -312,6 +312,15 @@ cmd_watch() {
     # foreground `sleep` the shell died on the signal and its sleep was
     # orphaned to init for a whole interval (CON-128, review F-PRE-1). The
     # child pid is a single positive pid (section 11.4.263), never a group.
+    # Measured limit (section 11.4.6): when this daemon is launched as a
+    # BACKGROUND job of a non-interactive shell -- which is exactly how
+    # multitrack_bootstrap.sh starts it -- POSIX sets SIGINT and SIGQUIT to
+    # SIG_IGN on entry and such a signal cannot be trapped, so the INT trap is
+    # inert in that mode (the daemon survives a SIGINT, which is the correct
+    # behaviour for a background daemon and is NOT an orphan). The trap does
+    # fire for a foreground/interactive run and for TERM and HUP in every
+    # mode; scripts/multitrack/test_multitrack_supervisor_watch_orphan.sh
+    # exercises all three and records the launch-mode fact.
     _sup_sleep_pid=""
     trap '_sup_watch_stop 143' TERM
     trap '_sup_watch_stop 130' INT

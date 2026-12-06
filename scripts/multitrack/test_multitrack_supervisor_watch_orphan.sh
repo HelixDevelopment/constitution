@@ -368,24 +368,20 @@ case " $PHASES " in
     _kill_ours KILL "$_note_pid"
     printf 'launch_mode: SigIgn=%s alive_before_int=%s alive_after_int=%s\n' \
         "${_note_sigign:-?}" "$_note_alive_before" "$_note_alive_after_int" > "$EV/launch_mode_int.txt"
-    # Bit 2 (value 0x2) of SigIgn is SIGINT; a background job of a
-    # non-interactive shell must show it set and must survive SIGINT. If it
-    # does NOT, the platform is different from the documented model and the
-    # SIGINT trap would be reachable in the background mode too -- still not a
-    # failure, only a different (better) model, so this check reports the
-    # measured fact either way.
-    case "${_note_sigign:-}" in
-        *[13579bBdDfF]*)
-            if [ "$_note_alive_after_int" = "yes" ]; then
-                pass "launch-mode note (measured): a background-job daemon has SIGINT in SigIgn (${_note_sigign:-?}) and survives SIGINT -- its INT trap is inert in the bootstrap launch mode, which is shell semantics, not a cmd_watch defect" "$EV/launch_mode_int.txt"
-            else
-                pass "launch-mode note (measured): SigIgn shows SIGINT ignored yet the daemon exited on SIGINT -- the trap fired anyway on this platform" "$EV/launch_mode_int.txt"
-            fi
-            ;;
-        *)
-            pass "launch-mode note (measured): the daemon's SigIgn mask (${_note_sigign:-?}) does not ignore SIGINT in this launch mode, so the INT trap is reachable without --default-signal" "$EV/launch_mode_int.txt"
-            ;;
-    esac
+    # Reported as a MEASURED fact either way, never as a pass/fail on a decoded
+    # mask (decoding a 64-bit SigIgn hex in POSIX sh is itself a false-null
+    # trap): the observation is behavioural -- did a plain background-job
+    # daemon survive SIGINT? If it did, the INT trap is inert in the bootstrap
+    # launch mode (POSIX: signals ignored on entry to a non-interactive shell
+    # cannot be trapped) and the SIGINT case above exercised the trap under
+    # --default-signal instead. If it did not, the trap is reachable there too.
+    if [ "$_note_alive_before" != "yes" ]; then
+        skip "launch-mode note: the plain background daemon did not stay up long enough to be signalled, so the launch mode could not be measured" "daemon_not_up" "$EV/launch_mode_int.txt"
+    elif [ "$_note_alive_after_int" = "yes" ]; then
+        pass "launch-mode note (measured): a plain background-job daemon (SigIgn=${_note_sigign:-?}) survives SIGINT -- its INT trap is inert in the bootstrap launch mode, which is shell semantics, not a cmd_watch defect (the trap itself is proven above under --default-signal)" "$EV/launch_mode_int.txt"
+    else
+        pass "launch-mode note (measured): a plain background-job daemon (SigIgn=${_note_sigign:-?}) exits on SIGINT, so the INT trap is reachable in the bootstrap launch mode too" "$EV/launch_mode_int.txt"
+    fi
 
     # --once must not leave a sleep child behind either (the loop returns
     # before it sleeps, so a regression that started the sleep first would
@@ -397,17 +393,19 @@ case " $PHASES " in
     _once_left=$(_count_tok "$_once_tok")
     if [ "$_once_rc" = "0" ] && [ "${_once_left:-1}" -eq 0 ]; then
         pass "GREEN(--once): a one-shot watch exits 0 and leaves no process carrying its interval token (left=$_once_left)" "$WORK/once.log"
-        echo "once=clean" >> "$NORMALIZED"
+        echo "once=clean" >> "$EV/once.txt"
     else
         fail "GREEN(--once): rc=$_once_rc, token processes left=${_once_left:-?}" "$WORK/once.log"
-        echo "once=LEAKED_OR_FAILED" >> "$NORMALIZED"
+        echo "once=LEAKED_OR_FAILED" >> "$EV/once.txt"
     fi
 
-    # determinism (section 11.4.50): the 3 iterations must agree byte for byte.
+    # determinism (section 11.4.50): the 3 iterations x 3 signals must agree
+    # byte for byte (the --once case is compared separately so its single line
+    # can never skew this count).
     _uniq=$(sort -u "$NORMALIZED" | wc -l)
     _total=$(wc -l < "$NORMALIZED")
     if [ "$_uniq" -eq 3 ] && [ "$_total" -eq 9 ]; then
-        pass "determinism: 3 iterations x 3 signals produced identical results ($_total token lines, $_uniq distinct: SIGTERM/SIGINT/SIGHUP all clean, --once clean)" "$NORMALIZED"
+        pass "determinism: 3 iterations x 3 signals produced identical results ($_total token lines, $_uniq distinct: SIGTERM/SIGINT/SIGHUP all clean)" "$NORMALIZED"
     else
         fail "determinism: expected 9 matching result lines over 3 distinct signals, got $_total lines / $_uniq distinct" "$NORMALIZED"
     fi
