@@ -163,3 +163,13 @@ state), which is why the fix landed there too.
 3. Never `2>/dev/null` on a command whose success you are about to report.
 4. When a report says "zero", ask what produced the zero. "Nothing to do" and
    "nothing was measured" must never share a representation.
+
+### 2026-12-06 — `run_full_suite_guarded.sh:47` SC2034 "d appears unused"
+
+**Claimed:** `d` is assigned but never used.
+**Reality:** `d` is the root-search cursor and is used SIX times — assigned at 47,
+tested and reassigned in the `while` loop at 48-53, and read at 49/50.
+**Proof:** `shellcheck -S warning scripts/full_suite/run_full_suite_guarded.sh`
+exits 0 with no output.
+**Verdict:** lens false positive on a loop-mutated variable. Not suppressed; the
+code is correct and `d` is genuinely used. Verified 2026-12-06.

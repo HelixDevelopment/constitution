@@ -22,8 +22,19 @@
 #           the instrument measuring the project was editable by the process it
 #           measures, with no integrity gate on the edit.
 #
-# Usage:    bash scripts/gates/cm_zero_findings_sweep_selftest.sh [--root DIR]
-# Inputs:   --root DIR   sweep root (default: repo root of this script)
+# Usage:    scripts/gates/cm_zero_findings_sweep_selftest.sh [--root DIR] [--sweep PATH]
+# Inputs:   --root DIR    project root (default: repo root of this script)
+#           --sweep PATH  the findings sweep to test (default: <root>/scripts/audit/
+#                         zero_findings_sweep.sh)
+#           SWEEP_PATH    environment form of --sweep
+#
+#           UNIVERSALITY (§11.4.17): this gate ships in the constitution submodule
+#           and is inherited BY REFERENCE, so it must work out of the box for EVERY
+#           consuming project. The sweep path is therefore CONSUMER DATA, never a
+#           hardcoded literal: a consumer whose sweep lives elsewhere sets
+#           SWEEP_PATH (or passes --sweep) and the gate works unchanged. The
+#           default is the conventional path, which the constitution's own layout
+#           uses; it is a default, not an assumption.
 # Outputs:  VERDICT: PASS | FAIL | BLIND on stdout; reasons on stderr.
 # Exit:     0 PASS — the sweep distinguishes clean from dirty.
 #           1 FAIL — the sweep is broken; do NOT trust any number it prints.
@@ -43,12 +54,13 @@ SWEEP=""
 while [ $# -gt 0 ]; do
   case "$1" in
     --root) ROOT="${2:?--root needs a value}"; shift 2 ;;
+    --sweep) SWEEP_ARG="${2:?--sweep needs a value}"; shift 2 ;;
     -h|--help) sed -n '2,40p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; exit 0 ;;
     *) printf '%s: unknown argument %q\n' "$GATE" "$1" >&2; exit 2 ;;
   esac
 done
 
-SWEEP="$ROOT/scripts/audit/zero_findings_sweep.sh"
+SWEEP="${SWEEP_ARG:-${SWEEP_PATH:-$ROOT/scripts/audit/zero_findings_sweep.sh}}"
 
 # BLIND is not PASS: an absent sweep means the measurement surface is gone,
 # which is strictly worse than a failing one.

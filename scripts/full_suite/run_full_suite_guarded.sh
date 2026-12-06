@@ -11,9 +11,21 @@
 #           so the TUI thread did kernel page-reclaim mid-frame. Concurrent
 #           multi-GB suites were the driver.
 #
-# Usage:    scripts/full_suite/run_full_suite_guarded.sh [run_full_suite.py args...]
-# Inputs:   HEAVY_SUITE_SLOTS (default 2), HEAVY_SUITE_WAIT_S (default 900);
-#           all other arguments are passed through verbatim to run_full_suite.py.
+# Usage:    run_full_suite_guarded.sh [heavy-suite args...]
+#
+#           UNIVERSALITY (§11.4.17): this wrapper ships in the constitution
+#           submodule and is inherited BY REFERENCE, so it must work out of the
+#           box for EVERY consuming project. The heavy suite's entry point is
+#           therefore CONSUMER DATA, never a hardcoded literal:
+#             HEAVY_SUITE_ENTRY  command to run under the slot (default: the
+#                                repo's own scripts/full_suite/run_full_suite.py)
+#             HEAVY_SUITE_LABEL  name recorded as the slot owner (default "heavy-suite")
+#           A consumer whose suite lives elsewhere sets HEAVY_SUITE_ENTRY and the
+#           wrapper works unchanged. The default is a default, not an assumption.
+#
+# Inputs:   HEAVY_SUITE_SLOTS (default 2), HEAVY_SUITE_WAIT_S (default 900),
+#           HEAVY_SUITE_ENTRY, HEAVY_SUITE_LABEL; all positional arguments are
+#           passed through verbatim to the entry point.
 # Outputs:  the suite's own output, unchanged.
 # Exit:     0-124 from the suite; 75 if no heavy-suite slot freed up in time
 #           (EX_TEMPFAIL — "host busy, retry later", NOT a suite failure);
@@ -26,12 +38,57 @@
 set -uo pipefail
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-ROOT="$(cd "$HERE/../.." && pwd)"
+# ROOT discovery by MARKER, not by counting '../..'. Counting parent components
+# bakes in an assumption about where this file sits, so a consumer that places it
+# at a different depth silently resolves the WRONG root (measured: copied to
+# <proj>/scripts/ it resolved one level ABOVE the project and could not find the
+# limiter). Walk up until a directory that actually contains the marker is found.
+ROOT=""
+d="$HERE"
+while [ -n "$d" ] && [ "$d" != "/" ]; do
+  if [ -f "$d/scripts/lib/heavy_suite_slot.sh" ] || [ -e "$d/.git" ]; then
+    ROOT="$d"
+    break
+  fi
+  d="$(dirname "$d")"
+ done
+[ -n "$ROOT" ] || ROOT="$HERE"
 
+# Consumer DATA (§11.4.17 / §11.4.35): the entry point is configurable so this
+# wrapper is reusable by any project that incorporates the constitution.
+ENTRY="${HEAVY_SUITE_ENTRY:-}"
+if [ -z "$ENTRY" ]; then
+  for cand in \
+    "$ROOT/scripts/full_suite/run_full_suite.py" \
+    "$ROOT/scripts/run_full_suite.py" \
+    "$ROOT/run_full_suite.py"; do
+    [ -f "$cand" ] && { ENTRY="$cand"; break; }
+  done
+fi
+if [ -z "$ENTRY" ]; then
+  printf 'run_full_suite_guarded: no heavy-suite entry point found.\n' >&2
+  printf '  Set HEAVY_SUITE_ENTRY to your project suite command.\n' >&2
+  printf '  Looked for: scripts/full_suite/run_full_suite.py, scripts/run_full_suite.py, run_full_suite.py\n' >&2
+  exit 2
+fi
+LABEL="${HEAVY_SUITE_LABEL:-heavy-suite}"
+
+# Locate the limiter relative to the discovered root; if the consumer vendored
+# it elsewhere, allow HEAVY_SUITE_SLOT to point at it directly.
+SLOT_LIB="${HEAVY_SUITE_SLOT:-$ROOT/scripts/lib/heavy_suite_slot.sh}"
+if [ ! -f "$SLOT_LIB" ]; then
+  # last resort: the limiter may sit beside this script
+  [ -f "$HERE/heavy_suite_slot.sh" ] && SLOT_LIB="$HERE/heavy_suite_slot.sh"
+fi
+if [ ! -f "$SLOT_LIB" ]; then
+  printf 'run_full_suite_guarded: limiter not found at %s\n' "$SLOT_LIB" >&2
+  printf '  Set HEAVY_SUITE_SLOT to scripts/lib/heavy_suite_slot.sh in your project.\n' >&2
+  exit 2
+fi
 # shellcheck source=../lib/heavy_suite_slot.sh
-. "$ROOT/scripts/lib/heavy_suite_slot.sh"
+. "$SLOT_LIB"
 
-heavy_suite_acquire "run_full_suite" || {
+heavy_suite_acquire "$LABEL" || {
   rc=$?
   # 75 = refused under host pressure; 2 = limiter misconfiguration. Both are
   # "did not run", and neither must ever be mistaken for a suite verdict.
@@ -41,4 +98,7 @@ heavy_suite_acquire "run_full_suite" || {
 }
 
 # Release the slot when the suite finishes, preserving its exit status.
-exec python3 "$ROOT/scripts/full_suite/run_full_suite.py" "$@"
+# $ENTRY is deliberately unquoted: it is a COMMAND (possibly "python3 path"),
+# not a single path, so word splitting is the intent here.
+# shellcheck disable=SC2086
+exec $ENTRY "$@"
