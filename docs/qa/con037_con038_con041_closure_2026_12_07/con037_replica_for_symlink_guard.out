@@ -1,0 +1,11 @@
+ok [RF-plain] replicated without refusal
+ok [RF-plain] the write stayed in the replica (real tree unchanged)
+ok [RF-inside-link] refused: REFUSED (CON-037): the mutation target tests/link_inside is a symlink in the replica (lexical=True, resolved=/mnt/DATA7TB/claude-tmp/r6mut.qqxslsaf/te
+ok [RF-inside-link] the real tree is unchanged after the refusal
+ok [RF-followed] the replica copy is a real file; the write did not reach the outside file
+ok [RF-escape-abs] refused: REFUSED (CON-037): the mutation target tests/zz_probe is a symlink in the replica (lexical=True, resolved=/mnt/DATA7TB/claude-tmp/tmp.bpsBBZqIyA/rfout
+ok [RF-escape-rel] refused: REFUSED (CON-037): the mutation target tests/zz_probe is a symlink in the replica (lexical=True, resolved=/mnt/DATA7TB/claude-tmp/rfout.dcl5_xjd/victi
+ok [RF-dangling] refused: REFUSED (CON-037): the mutation target tests/zz_probe is a symlink in the replica (lexical=True, resolved=/nonexistent/target/does/not/exist) -- the w
+ok [RF-dir-ancestor] refused: REFUSED (CON-037): the mutation target tests/subd/victim.py is a symlink in the replica (lexical=False, resolved=/mnt/DATA7TB/claude-tmp/tmp.bpsBBZqIy
+ok [RF-mutation] the guard-less replica_for writes out of the replica: the mutation is killed by the escape cases above
+SUMMARY pass=10 fail=0

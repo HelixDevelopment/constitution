@@ -178,8 +178,8 @@
 <h1 class="title">Issues_Summary</h1>
 </header>
 <h1 id="issues_summary">Issues_Summary</h1>
-<p><strong>Revision:</strong> 27 <strong>Last modified:</strong>
-2026-12-06T10:17:01Z</p>
+<p><strong>Revision:</strong> 30 <strong>Last modified:</strong>
+2026-12-06T10:54:12Z</p>
 <p>Open workable items (current_location = Issues), regenerated from the
 SQLite single-source-of-truth (§11.4.12).</p>
 <h2 id="counts-by-type-status">Counts by Type × Status</h2>
@@ -200,7 +200,7 @@ SQLite single-source-of-truth (§11.4.12).</p>
 <tr>
 <td>Bug</td>
 <td>Queued</td>
-<td>131</td>
+<td>127</td>
 </tr>
 <tr>
 <td>Bug</td>
@@ -245,7 +245,7 @@ SQLite single-source-of-truth (§11.4.12).</p>
 <tr>
 <td><strong>TOTAL</strong></td>
 <td></td>
-<td><strong>563</strong></td>
+<td><strong>559</strong></td>
 </tr>
 </tbody>
 </table>
@@ -452,16 +452,6 @@ latency or hang assertions)</td>
 <td>UNSET</td>
 </tr>
 <tr>
-<td>CON-020</td>
-<td>Bug</td>
-<td>Queued</td>
-<td>Medium</td>
-<td>label-sync wrapper F-LS5: a USR1 before traps are installed kills
-the wrapper (pre-existing)</td>
-<td>UNSET</td>
-<td>UNSET</td>
-</tr>
-<tr>
 <td>CON-021</td>
 <td>Task</td>
 <td>Queued</td>
@@ -591,16 +581,6 @@ credited by the baseline-delta check</td>
 <td>UNSET</td>
 </tr>
 <tr>
-<td>CON-035</td>
-<td>Bug</td>
-<td>Queued</td>
-<td>Medium</td>
-<td>env-census BASH misses: line continuation after a builtin,
-quote-spliced name, string-literal false positives</td>
-<td>UNSET</td>
-<td>UNSET</td>
-</tr>
-<tr>
 <td>CON-036</td>
 <td>Bug</td>
 <td>Queued</td>
@@ -608,26 +588,6 @@ quote-spliced name, string-literal false positives</td>
 <td>census blind spots: sed-produced jq program run later; bash -c with
 inner single quote inside double quotes; per-line interpreter detection;
 literal-path alias false-disown</td>
-<td>UNSET</td>
-<td>UNSET</td>
-</tr>
-<tr>
-<td>CON-037</td>
-<td>Bug</td>
-<td>Queued</td>
-<td>Medium</td>
-<td>replica_for lacks a symlink-write guard — replica_for can write
-through a symlink at the replica path.</td>
-<td>UNSET</td>
-<td>UNSET</td>
-</tr>
-<tr>
-<td>CON-038</td>
-<td>Bug</td>
-<td>Queued</td>
-<td>Medium</td>
-<td>ownership wave 1 M1: rollback preflight does not check the ledger
-dir is writable</td>
 <td>UNSET</td>
 <td>UNSET</td>
 </tr>
@@ -647,16 +607,6 @@ from unlinking json-entry rows)</td>
 <td>Queued</td>
 <td>Low</td>
 <td>ownership wave 1 M3: mutants N2, N3, N4, N8, N10, N11 survive</td>
-<td>UNSET</td>
-<td>UNSET</td>
-</tr>
-<tr>
-<td>CON-041</td>
-<td>Bug</td>
-<td>Queued</td>
-<td>Medium</td>
-<td>ownership wave 1 M4: preflight may create an empty .constitution dir
-before refusal</td>
 <td>UNSET</td>
 <td>UNSET</td>
 </tr>
@@ -5422,6 +5372,50 @@ one arg -&gt; rc 0. Found while closing CON-030, whose own end-to-end
 assertion reaches rc 10 for this reason.</td>
 <td>UNSET</td>
 <td>UNSET</td>
+</tr>
+<tr>
+<td>CON-653</td>
+<td>Bug</td>
+<td>Queued</td>
+<td>High</td>
+<td>REPRODUCED LIVE 2026-12-06 on head 549451ce (and again on 481f95f0):
+python3 scripts/validation/git_env_class_census.py exits 1 with
+members=979 hermetic=615 exempt=193 unscrubbed=171 (universe=2572,
+tracked=accounted, unclassified=0), and tests/test_git_env_class.sh
+–only-census case C1 FAILs (‘census of this tree exit 1’); every other
+case (C1b/C1c/C1d independent-instrument needles) is green, so the
+instrument sees. WHAT: the class CON-402 closed is open again in the
+whole-tree sense. SCOPE: 117 shell, 50 python, 2 js and 2 ts files; by
+kind 113 ‘mentions git, no file-level scrub and no exemption row’, 46
+real git writers with no scrub, 4 python scrubs in the ineffective form,
+3 scrub lines whose list differs from CL_GIT_SCRUB_VARS, 2 files refused
+on a U+001B control character, 1 writer reached through a wrapper
+(pr_git) that does not scrub, 2 TypeScript files for which the census
+defines no canonical scrub form. ROOT CAUSE (measured): of the 171, 160
+were added after the CON-402 landing e90d4aea and the remaining 11
+existed at it but were each edited since (1 to 17 commits each), and
+nothing re-checked them, because the census is invoked only by
+tests/test_git_env_class.sh (a full-suite manifest entry) – no
+pre-build, pull-seam or commit-seam gate runs it. The census was PASS at
+its landing (docs/qa/gitenv_class_r4_2026_11_15/README.md: members=551
+hermetic=470 exempt=81 unscrubbed=0); the universe has since grown 1694
+-&gt; 2572. This is the section 11.4.205 failure one level up from the
+bug it guards: a check that runs only when someone runs the full suite.
+ACCEPTANCE: the census exits 0 on main with a control needle, each of
+the 171 either scrubbed or carrying a justified exemption row from the
+closed reason set, and a seam (post_update_hook step and the pre-build
+gate list) runs the census so the count cannot grow again; the paired
+mutation proves the seam FAILs on a newly unscrubbed file. NOT the same
+item as CON-402 (whose source fix, scrub mechanism and census instrument
+are landed and live-verified: a scrubbed gate leaves a sentinel
+repository UNCHANGED under an ambient GIT_DIR) nor CON-403 to
+CON-410/CON-450/CON-493/CON-592 (per-finding follow-ups of the census
+instrument’s precision), and not a duplicate of CON-086 or CON-411
+(full-suite manifest rows). Source: this session’s live census run;
+transcript docs/qa/gitenv_class_r4_2026_11_15/ is the instrument’s own
+evidence.</td>
+<td>reproduced-host-fixture — REPRODUCED</td>
+<td>root-cause-found-with-evidence</td>
 </tr>
 </tbody>
 </table>

@@ -2903,5 +2903,155 @@ CON-370 to CON-372.</p>
 <p>Foreign ids (provisional ids of an unlanded vehicle, named before
 this landing; not the items that hold these numbers after it): CON-308,
 CON-339</p>
+<h2 id="con-037-replica_for-lacks-a-symlink-write-guard">CON-037 —
+replica_for lacks a symlink-write guard</h2>
+<p><strong>Status:</strong> Fixed (→ Fixed.md) <strong>Type:</strong>
+Bug <strong>Evidence:</strong>
+docs/qa/con037_con038_con041_closure_2026_12_07/con037_replica_for_symlink_guard.out
+<strong>Severity:</strong> Medium <strong>Reproduction:</strong>
+reproduced-host-fixture — REPRODUCED — surface host-only — evidence
+<code>docs/qa/con037_con038_con041_closure_2026_12_07/con037_replica_for_symlink_guard.out</code>
+— red-command
+<code>WIRING_LEDGER_IMPL=mutant bash scripts/fastcycle/tests/test_replica_for_symlink_guard.sh (case RF-mutation)</code>
+— green-command
+<code>bash scripts/fastcycle/tests/test_replica_for_symlink_guard.sh</code>
+— env
+<code>host-only: linux 7.0.0-44-generic, uid 1000, bash 5.3.9(1)-release, python3 3.14.4, no target device</code>
+— signature
+<code>replica_for writes through the symlink: the escape cases pass on a guard-less replica_for</code>
+— updated 2026-12-06T10:47:31Z — by <code>worker-agent</code>
+<strong>Investigation:</strong> root-cause-found-with-evidence —
+root-cause
+<code>replica_for called no symlink check before open(target,'w'); the write followed the link out of the replica</code>
+— evidence
+<code>docs/qa/con037_con038_con041_closure_2026_12_07/con037_replica_for_symlink_guard.out</code>
+— updated 2026-12-06T10:47:06Z — by <code>worker-agent</code></p>
+<p>replica_for can write through a symlink at the replica path. Add a
+guard that refuses a symlinked target (lexical and resolved), with a
+test.</p>
+<p><strong>Affected scope / file-scope manifest:</strong> replica_for
+(UNKNOWN: defining file; locate with grep)</p>
+<h2
+id="con-038-ownership-wave-1-m1-rollback-preflight-does-not-check-the-ledger-dir-is-writable">CON-038
+— ownership wave 1 M1: rollback preflight does not check the ledger dir
+is writable</h2>
+<p><strong>Status:</strong> Fixed (→ Fixed.md) <strong>Type:</strong>
+Bug <strong>Evidence:</strong>
+docs/qa/con037_con038_con041_closure_2026_12_07/con038_con041_wiring_ledger_suite.out
+<strong>Severity:</strong> Medium <strong>Reproduction:</strong>
+reproduced-host-fixture — REPRODUCED — surface host-only — evidence
+<code>docs/qa/con037_con038_con041_closure_2026_12_07/con038_mutant_M1_ledger_dir_not_checked_suite_fails.out</code>
+— red-command
+<code>WIRING_LEDGER_IMPL=&lt;mutant with both W-ledger-dir-writable calls replaced by pass&gt; bash tests/extensions/test_wiring_ledger.sh</code>
+— green-command <code>bash tests/extensions/test_wiring_ledger.sh</code>
+— env
+<code>host-only: linux 7.0.0-44-generic, uid 1000, bash 5.3.9(1)-release, python3 3.14.4, no target device</code>
+— signature
+<code>rollback on an unwritable ledger dir: M1a/M1b report partial apply, base.txt not restored, and a bare 'Permission denied' instead of a preflight refusal</code>
+— updated 2026-12-06T10:47:35Z — by <code>worker-agent</code>
+<strong>Investigation:</strong> root-cause-found-with-evidence —
+root-cause
+<code>the rollback preflight planned the ledger restore without checking that the ledger files' parent dir was a writable directory, so the first write failed after some items were already applied</code>
+— evidence
+<code>docs/qa/con037_con038_con041_closure_2026_12_07/con038_mutant_M1_ledger_dir_not_checked_suite_fails.out</code>
+— updated 2026-12-06T10:47:35Z — by <code>worker-agent</code></p>
+<p>Repro: take a backup with no ledger, record a file, chmod 555
+.constitution, run rollback: it exits 3 AFTER unlinking files. Either
+make the preflight check the ledger dir writability before any unlink,
+or soften the design doc claim.</p>
+<p><strong>Affected scope / file-scope manifest:</strong> ownership wave
+1 rollback (UNKNOWN: file paths; see ownership wave1 vehicle merge
+f4bcb26)</p>
+<h2
+id="con-041-ownership-wave-1-m4-preflight-may-create-an-empty-.constitution-dir-before-refusal">CON-041
+— ownership wave 1 M4: preflight may create an empty .constitution dir
+before refusal</h2>
+<p><strong>Status:</strong> Fixed (→ Fixed.md) <strong>Type:</strong>
+Bug <strong>Evidence:</strong>
+docs/qa/con037_con038_con041_closure_2026_12_07/con038_con041_wiring_ledger_suite.out
+<strong>Severity:</strong> Medium <strong>Reproduction:</strong>
+reproduced-host-fixture — REPRODUCED — surface host-only — evidence
+<code>docs/qa/con037_con038_con041_closure_2026_12_07/con041_mutant_state_created_before_validation_suite_fails.out</code>
+— red-command
+<code>WIRING_LEDGER_IMPL=&lt;mutant with self.key(True) re-inserted before the argument validation loop&gt; bash tests/extensions/test_wiring_ledger.sh</code>
+— green-command <code>bash tests/extensions/test_wiring_ledger.sh</code>
+— env
+<code>host-only: linux 7.0.0-44-generic, uid 1000, bash 5.3.9(1)-release, python3 3.14.4, no target device</code>
+— signature
+<code>a REFUSED backup leaves .constitution (state dir, key, .gitignore) and a backup directory behind</code>
+— updated 2026-12-06T10:47:39Z — by <code>worker-agent</code>
+<strong>Investigation:</strong> root-cause-found-with-evidence —
+root-cause
+<code>backup() called key(create=True) and ensure_gitignore() -- the first side effects -- before validating the --path arguments, so a refusal rc 3 had already created state in the consumer's project</code>
+— evidence
+<code>docs/qa/con037_con038_con041_closure_2026_12_07/con041_mutant_state_created_before_validation_suite_fails.out</code>
+— updated 2026-12-06T10:47:39Z — by <code>worker-agent</code></p>
+<p>The preflight may create an empty .constitution directory before it
+refuses. A refusal must leave no side effects.</p>
+<p><strong>Affected scope / file-scope manifest:</strong> ownership wave
+1 preflight</p>
+<h2
+id="con-020-label-sync-wrapper-f-ls5-a-usr1-before-traps-are-installed-kills-the-wrapper-pre-existing">CON-020
+— label-sync wrapper F-LS5: a USR1 before traps are installed kills the
+wrapper (pre-existing)</h2>
+<p><strong>Status:</strong> Fixed (→ Fixed.md) <strong>Type:</strong>
+Bug <strong>Evidence:</strong> docs/qa/con020_us01/transcript.txt
+<strong>Severity:</strong> Medium <strong>Reproduction:</strong>
+reproduced-host-fixture — REPRODUCED — surface host-only — evidence
+<code>docs/qa/con020_us01/transcript.txt</code> — red-command
+<code>sed -e '/early=""/,+5d' scripts/label-sync/adapters/generic/label-agent-run.sh &gt; mut.sh  # then USR1 at 0.2s -&gt; rc 138</code>
+— green-command
+<code>bash scripts/label-sync/adapters/tests/test_adapters.sh  # 'run: a USR1 in the pre-trap window no longer kills the wrapper (CON-020)' ok</code>
+— env
+<code>host-only: bash 5.2 on this host (no device target); fixture = byte copy of the wrapper + stub lib in a mktemp dir, USR1 at 0.2 s inside a 0.6 s window</code>
+— signature
+<code>wrapper killed by USR1 before its traps exist: rc 138 (128+USR1) instead of 0</code>
+— updated 2026-12-06T10:53:37Z — by <code>worker</code>
+<strong>Investigation:</strong> root-cause-found-with-evidence —
+root-cause
+<code>the USR1/TERM/INT/QUIT/HUP dispositions were taken only after the library was sourced and options parsed; a signal inside that ~15 ms window hit the default action</code>
+— evidence <code>docs/qa/con020_us01/transcript.txt</code> — updated
+2026-12-06T10:53:33Z — by <code>worker</code></p>
+<p>Review r1 F-LS5 (minor, source-defect, pre-existing, not introduced
+by the canon-fixes batch): a USR1 sent to the wrapper before its traps
+are installed kills it with the default action (‘User defined signal 1’,
+rc 138). Only external senders hit it. Noted for completeness; fix or
+document.</p>
+<p>Source report(s) in
+/home/milosvasic/.cache/claude-tmp/claude-1000/-home-milosvasic-Projects-constitution/013b6b97-2330-9750-4ee5-95de77324e46/scratchpad/:
+review_runner_canon_fixes.md; runner_canon_fixes_r2_fix_report.md</p>
+<p>Origin: independent-review follow-up, section 11.4.276(G.2).</p>
+<p><strong>Affected scope / file-scope manifest:</strong> label-sync
+agent wrapper signal setup</p>
+<h2
+id="con-035-env-census-bash-misses-line-continuation-after-a-builtin-quote-spliced-name-string-literal-false-positives">CON-035
+— env-census BASH misses: line continuation after a builtin,
+quote-spliced name, string-literal false positives</h2>
+<p><strong>Status:</strong> Fixed (→ Fixed.md) <strong>Type:</strong>
+Bug <strong>Evidence:</strong>
+docs/qa/con035_census_shell_child/REPORT.md <strong>Severity:</strong>
+Medium <strong>Reproduction:</strong> reproduced-host-fixture —
+REPRODUCED — surface host-only — evidence
+<code>docs/qa/con035_census_shell_child/REPORT.md</code> — red-command
+<code>python3 &lt;HEAD gate_env_census.py&gt; /tmp/x/c.sh  # child-program fixture: ZERO rows (rc=0) where three ambient reads exist</code>
+— green-command
+<code>bash tests/gates/test_gate_env_census_shell_child.sh  # 11 passed, 0 failed</code>
+— env
+<code>host-only: python3 on this host, no device target; census run over a mktemp fixture script</code>
+— signature
+<code>a sh -c child program's $NAME read produces no census row (docstring claims the form is covered)</code>
+— updated 2026-12-06T10:53:41Z — by <code>worker</code>
+<strong>Investigation:</strong> root-cause-found-with-evidence —
+root-cause
+<code>split_code classified the quoted program of a ...sh -c command word as literal text and only scanned literal text for embedded env-API calls, never for shell $NAME reads; no sh -c detection existed at all</code>
+— evidence <code>docs/qa/con035_census_shell_child/REPORT.md</code> —
+updated 2026-12-06T10:53:41Z — by <code>worker</code></p>
+<p>The env-census BASH detection misses (a) a line continuation after a
+builtin, (b) a quote-spliced command name (e.g. ba”“sh), and reports
+false positives on string literals that merely mention the name. Fix the
+three shapes with golden-TRUE and golden-FALSE-with-carrier fixtures
+(§11.4.201).</p>
+<p><strong>Affected scope / file-scope manifest:</strong> env-census
+tooling (UNKNOWN: exact path; locate via grep for the census name)</p>
 </body>
 </html>

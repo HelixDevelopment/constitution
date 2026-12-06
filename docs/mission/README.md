@@ -1,7 +1,7 @@
 # Mission Records
 
-**Revision:** 11
-**Last modified:** 2026-12-06T10:39:20Z
+**Revision:** 12
+**Last modified:** 2026-12-06T10:52:19Z
 
 Mission tracking. Every phase artefact is indexed here so none is an orphan (§11.4.212).
 
@@ -22,6 +22,7 @@ Mission tracking. Every phase artefact is indexed here so none is an orphan (§1
 | [P4_silent_debt_anchors.md](v74/P4_silent_debt_anchors.md) | v74 mission artefact |
 | [P5_doc_materials_audit.md](v74/P5_doc_materials_audit.md) | v74 mission artefact |
 | [P5_docs_sync_final.md](v74/P5_docs_sync_final.md) | P5 closing sync record: twins/export/badges in sync; 6 material items still out of sync |
+| [P5_docs_sync_r2.md](v74/P5_docs_sync_r2.md) | P5 round 2: doc-links/export/trackers re-synced; 4 §11.4.18 guides written (ratchet gate FAIL→PASS); the tracker table-form revision regression located in `export_revision.go`; 5 items still out of sync |
 | [P7_llm_catalog_integration_plan.md](v74/P7_llm_catalog_integration_plan.md) | v74 mission artefact |
 | [P7_llm_catalog_live_test.md](v74/P7_llm_catalog_live_test.md) | P7 live integration test against LLM Catalog (§11.4.212 reachability) |
 | [P4_codegraph_lumen_efficiency.md](v74/P4_codegraph_lumen_efficiency.md) | doc |

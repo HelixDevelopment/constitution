@@ -519,21 +519,6 @@ Mutants L1, L2, L4, L6.
 **Acceptance criteria:**
 Latency and never-ready (hang) assertions added; L1, L2, L4, L6 killed.
 
-## CON-020 — label-sync wrapper F-LS5: a USR1 before traps are installed kills the wrapper (pre-existing)
-
-**Status:** Queued
-**Type:** Bug
-**Severity:** Medium
-
-Review r1 F-LS5 (minor, source-defect, pre-existing, not introduced by the canon-fixes batch): a USR1 sent to the wrapper before its traps are installed kills it with the default action ('User defined signal 1', rc 138). Only external senders hit it. Noted for completeness; fix or document.
-
-Source report(s) in /home/milosvasic/.cache/claude-tmp/claude-1000/-home-milosvasic-Projects-constitution/013b6b97-2330-9750-4ee5-95de77324e46/scratchpad/: review_runner_canon_fixes.md; runner_canon_fixes_r2_fix_report.md
-
-Origin: independent-review follow-up, section 11.4.276(G.2).
-
-**Affected scope / file-scope manifest:**
-label-sync agent wrapper signal setup
-
 ## CON-021 — label-sync lost-status branch untested (R2-1)
 
 **Status:** Queued
@@ -869,17 +854,6 @@ The atm1217 census credits 'echo "touch M" >> /dev/stdin' and '>> "$0"' (redirec
 **Affected scope / file-scope manifest:**
 atm1217 census/check (UNKNOWN: exact script path; locate via git log atm1217 and grep on the check name)
 
-## CON-035 — env-census BASH misses: line continuation after a builtin, quote-spliced name, string-literal false positives
-
-**Status:** Queued
-**Type:** Bug
-**Severity:** Medium
-
-The env-census BASH detection misses (a) a line continuation after a builtin, (b) a quote-spliced command name (e.g. ba""sh), and reports false positives on string literals that merely mention the name. Fix the three shapes with golden-TRUE and golden-FALSE-with-carrier fixtures (§11.4.201).
-
-**Affected scope / file-scope manifest:**
-env-census tooling (UNKNOWN: exact path; locate via grep for the census name)
-
 ## CON-036 — census blind spots: sed-produced jq program run later; bash -c with inner single quote inside double quotes; per-line interpreter detection; literal-path alias false-disown
 
 **Status:** Queued
@@ -890,28 +864,6 @@ Census blind spots: (1) a jq program produced by sed and run later is not seen; 
 
 **Affected scope / file-scope manifest:**
 census tooling (UNKNOWN: exact path)
-
-## CON-037 — replica_for lacks a symlink-write guard
-
-**Status:** Queued
-**Type:** Bug
-**Severity:** Medium
-
-replica_for can write through a symlink at the replica path. Add a guard that refuses a symlinked target (lexical and resolved), with a test.
-
-**Affected scope / file-scope manifest:**
-replica_for (UNKNOWN: defining file; locate with grep)
-
-## CON-038 — ownership wave 1 M1: rollback preflight does not check the ledger dir is writable
-
-**Status:** Queued
-**Type:** Bug
-**Severity:** Medium
-
-Repro: take a backup with no ledger, record a file, chmod 555 .constitution, run rollback: it exits 3 AFTER unlinking files. Either make the preflight check the ledger dir writability before any unlink, or soften the design doc claim.
-
-**Affected scope / file-scope manifest:**
-ownership wave 1 rollback (UNKNOWN: file paths; see ownership wave1 vehicle merge f4bcb26)
 
 ## CON-039 — ownership wave 1 M2: mutant N9 survives (guard stopping rollback from unlinking json-entry rows)
 
@@ -956,17 +908,6 @@ Apply each mutant; suite stays green.
 
 **Acceptance criteria:**
 Each mutant killed or recorded equivalent with evidence.
-
-## CON-041 — ownership wave 1 M4: preflight may create an empty .constitution dir before refusal
-
-**Status:** Queued
-**Type:** Bug
-**Severity:** Medium
-
-The preflight may create an empty .constitution directory before it refuses. A refusal must leave no side effects.
-
-**Affected scope / file-scope manifest:**
-ownership wave 1 preflight
 
 ## CON-042 — ownership wave 1 F6: TOCTOU only narrowed; refs never pruned; gc/doctor handling of X.refs (wave 4)
 
@@ -7759,4 +7700,14 @@ scripts/workable-items (export/summary generator); docs/Issues_Summary.md; docs/
 **Assigned-To:** AI
 
 Commit fce6556f (a ruff lint cleanup claiming behaviour proven unchanged) wrapped the two implicitly concatenated literals of tree_ident's git submodule foreach command in parentheses INSIDE the argv list, so git received two arguments instead of one; git concatenates them into a broken sh -c command, foreach returns 128, tree_ident fail-closes to dirty=unknown and main() returns PARTIAL-DIRTY-TREE (10) for EVERY checkout with at least one initialised submodule, so no such run can ever be a section 11.4.40 full retest. Reproduced in isolation on a clean two-commit fixture with one submodule (sub dir): two args -> rc 128 'run_command returned non-zero status'; one arg -> rc 0. Found while closing CON-030, whose own end-to-end assertion reaches rc 10 for this reason.
+
+## CON-653 — git-env census does not PASS on main: 171 tracked code files are UNSCRUBBED (160 added, 11 edited after the CON-402 landing) because no seam runs the census
+
+**Status:** Queued
+**Type:** Bug
+**Severity:** High
+**Reproduction:** reproduced-host-fixture — REPRODUCED — surface host-only — evidence `docs/qa/gitenv_census_drift_2026_12_06/census_run.txt` — red-command `python3 scripts/validation/git_env_class_census.py; bash tests/test_git_env_class.sh --only-census` — green-command `not yet: the census must exit 0 on main` — env `host, HEAD 549451ce, ambient git variables cleared by the census itself` — signature `UNSCRUBBED members=979 hermetic=615 exempt=193 unscrubbed=171 / C1: census of this tree exit 1` — updated 2026-12-06T10:19:26Z — by `AI`
+**Investigation:** root-cause-found-with-evidence — root-cause `no seam runs the census: only tests/test_git_env_class.sh (a full-suite manifest entry) invokes it, so 160 files added and 11 files edited after the CON-402 landing joined the class unchecked` — evidence `docs/qa/gitenv_census_drift_2026_12_06/README.md` — updated 2026-12-06T10:19:26Z — by `AI`
+
+REPRODUCED LIVE 2026-12-06 on head 549451ce (and again on 481f95f0): python3 scripts/validation/git_env_class_census.py exits 1 with members=979 hermetic=615 exempt=193 unscrubbed=171 (universe=2572, tracked=accounted, unclassified=0), and tests/test_git_env_class.sh --only-census case C1 FAILs ('census of this tree exit 1'); every other case (C1b/C1c/C1d independent-instrument needles) is green, so the instrument sees. WHAT: the class CON-402 closed is open again in the whole-tree sense. SCOPE: 117 shell, 50 python, 2 js and 2 ts files; by kind 113 'mentions git, no file-level scrub and no exemption row', 46 real git writers with no scrub, 4 python scrubs in the ineffective form, 3 scrub lines whose list differs from CL_GIT_SCRUB_VARS, 2 files refused on a U+001B control character, 1 writer reached through a wrapper (pr_git) that does not scrub, 2 TypeScript files for which the census defines no canonical scrub form. ROOT CAUSE (measured): of the 171, 160 were added after the CON-402 landing e90d4aea and the remaining 11 existed at it but were each edited since (1 to 17 commits each), and nothing re-checked them, because the census is invoked only by tests/test_git_env_class.sh (a full-suite manifest entry) -- no pre-build, pull-seam or commit-seam gate runs it. The census was PASS at its landing (docs/qa/gitenv_class_r4_2026_11_15/README.md: members=551 hermetic=470 exempt=81 unscrubbed=0); the universe has since grown 1694 -> 2572. This is the section 11.4.205 failure one level up from the bug it guards: a check that runs only when someone runs the full suite. ACCEPTANCE: the census exits 0 on main with a control needle, each of the 171 either scrubbed or carrying a justified exemption row from the closed reason set, and a seam (post_update_hook step and the pre-build gate list) runs the census so the count cannot grow again; the paired mutation proves the seam FAILs on a newly unscrubbed file. NOT the same item as CON-402 (whose source fix, scrub mechanism and census instrument are landed and live-verified: a scrubbed gate leaves a sentinel repository UNCHANGED under an ambient GIT_DIR) nor CON-403 to CON-410/CON-450/CON-493/CON-592 (per-finding follow-ups of the census instrument's precision), and not a duplicate of CON-086 or CON-411 (full-suite manifest rows). Source: this session's live census run; transcript docs/qa/gitenv_class_r4_2026_11_15/ is the instrument's own evidence.
 

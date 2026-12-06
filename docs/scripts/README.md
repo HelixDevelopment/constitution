@@ -1,7 +1,7 @@
 # Script guides — index (§11.4.18 companion docs)
 
-**Revision:** 12
-**Last modified:** 2026-12-05T22:51:57Z
+**Revision:** 13
+**Last modified:** 2026-12-06T10:50:08Z
 
 Index of every `docs/scripts/*.md` companion guide. Each `scripts/**` tool a governed project runs
 carries one in-source documentation block **and** one guide here (§11.4.18). This file is the entry
@@ -1613,6 +1613,10 @@ Every guide under `docs/scripts/`. Generated one row per file so no guide is an 
 - [test_wizard_ui_preinit_guard](../tests/wizard_ui/test_wizard_ui_preinit_guard.sh)
 - [cm_unchecked_throwing_call_ratchet](cm_unchecked_throwing_call_ratchet.md)
 - [cm_unchecked_throwing_call_ratchet_mutation_test](cm_unchecked_throwing_call_ratchet_mutation_test.md)
+- [record_custody_pairs](record_custody_pairs.md)
+- [cm_status_custody_sweep_mutation_test](cm_status_custody_sweep_mutation_test.md)
+- [test_replica_for_symlink_guard](test_replica_for_symlink_guard.md)
+- [test_multitrack_supervisor_watch_orphan](test_multitrack_supervisor_watch_orphan.md)
 
 | Document | Purpose |
 |---|---|

@@ -918,3 +918,77 @@ The engine's close (and sync md-to-db) rewrote items.created_at to the time of t
 
 Foreign ids (provisional ids of an unlanded vehicle, named before this landing; not the items that hold these numbers after it): CON-308, CON-339
 
+## CON-037 — replica_for lacks a symlink-write guard
+
+**Status:** Fixed (→ Fixed.md)
+**Type:** Bug
+**Evidence:** docs/qa/con037_con038_con041_closure_2026_12_07/con037_replica_for_symlink_guard.out
+**Severity:** Medium
+**Reproduction:** reproduced-host-fixture — REPRODUCED — surface host-only — evidence `docs/qa/con037_con038_con041_closure_2026_12_07/con037_replica_for_symlink_guard.out` — red-command `WIRING_LEDGER_IMPL=mutant bash scripts/fastcycle/tests/test_replica_for_symlink_guard.sh (case RF-mutation)` — green-command `bash scripts/fastcycle/tests/test_replica_for_symlink_guard.sh` — env `host-only: linux 7.0.0-44-generic, uid 1000, bash 5.3.9(1)-release, python3 3.14.4, no target device` — signature `replica_for writes through the symlink: the escape cases pass on a guard-less replica_for` — updated 2026-12-06T10:47:31Z — by `worker-agent`
+**Investigation:** root-cause-found-with-evidence — root-cause `replica_for called no symlink check before open(target,'w'); the write followed the link out of the replica` — evidence `docs/qa/con037_con038_con041_closure_2026_12_07/con037_replica_for_symlink_guard.out` — updated 2026-12-06T10:47:06Z — by `worker-agent`
+
+replica_for can write through a symlink at the replica path. Add a guard that refuses a symlinked target (lexical and resolved), with a test.
+
+**Affected scope / file-scope manifest:**
+replica_for (UNKNOWN: defining file; locate with grep)
+
+## CON-038 — ownership wave 1 M1: rollback preflight does not check the ledger dir is writable
+
+**Status:** Fixed (→ Fixed.md)
+**Type:** Bug
+**Evidence:** docs/qa/con037_con038_con041_closure_2026_12_07/con038_con041_wiring_ledger_suite.out
+**Severity:** Medium
+**Reproduction:** reproduced-host-fixture — REPRODUCED — surface host-only — evidence `docs/qa/con037_con038_con041_closure_2026_12_07/con038_mutant_M1_ledger_dir_not_checked_suite_fails.out` — red-command `WIRING_LEDGER_IMPL=<mutant with both W-ledger-dir-writable calls replaced by pass> bash tests/extensions/test_wiring_ledger.sh` — green-command `bash tests/extensions/test_wiring_ledger.sh` — env `host-only: linux 7.0.0-44-generic, uid 1000, bash 5.3.9(1)-release, python3 3.14.4, no target device` — signature `rollback on an unwritable ledger dir: M1a/M1b report partial apply, base.txt not restored, and a bare 'Permission denied' instead of a preflight refusal` — updated 2026-12-06T10:47:35Z — by `worker-agent`
+**Investigation:** root-cause-found-with-evidence — root-cause `the rollback preflight planned the ledger restore without checking that the ledger files' parent dir was a writable directory, so the first write failed after some items were already applied` — evidence `docs/qa/con037_con038_con041_closure_2026_12_07/con038_mutant_M1_ledger_dir_not_checked_suite_fails.out` — updated 2026-12-06T10:47:35Z — by `worker-agent`
+
+Repro: take a backup with no ledger, record a file, chmod 555 .constitution, run rollback: it exits 3 AFTER unlinking files. Either make the preflight check the ledger dir writability before any unlink, or soften the design doc claim.
+
+**Affected scope / file-scope manifest:**
+ownership wave 1 rollback (UNKNOWN: file paths; see ownership wave1 vehicle merge f4bcb26)
+
+## CON-041 — ownership wave 1 M4: preflight may create an empty .constitution dir before refusal
+
+**Status:** Fixed (→ Fixed.md)
+**Type:** Bug
+**Evidence:** docs/qa/con037_con038_con041_closure_2026_12_07/con038_con041_wiring_ledger_suite.out
+**Severity:** Medium
+**Reproduction:** reproduced-host-fixture — REPRODUCED — surface host-only — evidence `docs/qa/con037_con038_con041_closure_2026_12_07/con041_mutant_state_created_before_validation_suite_fails.out` — red-command `WIRING_LEDGER_IMPL=<mutant with self.key(True) re-inserted before the argument validation loop> bash tests/extensions/test_wiring_ledger.sh` — green-command `bash tests/extensions/test_wiring_ledger.sh` — env `host-only: linux 7.0.0-44-generic, uid 1000, bash 5.3.9(1)-release, python3 3.14.4, no target device` — signature `a REFUSED backup leaves .constitution (state dir, key, .gitignore) and a backup directory behind` — updated 2026-12-06T10:47:39Z — by `worker-agent`
+**Investigation:** root-cause-found-with-evidence — root-cause `backup() called key(create=True) and ensure_gitignore() -- the first side effects -- before validating the --path arguments, so a refusal rc 3 had already created state in the consumer's project` — evidence `docs/qa/con037_con038_con041_closure_2026_12_07/con041_mutant_state_created_before_validation_suite_fails.out` — updated 2026-12-06T10:47:39Z — by `worker-agent`
+
+The preflight may create an empty .constitution directory before it refuses. A refusal must leave no side effects.
+
+**Affected scope / file-scope manifest:**
+ownership wave 1 preflight
+
+## CON-020 — label-sync wrapper F-LS5: a USR1 before traps are installed kills the wrapper (pre-existing)
+
+**Status:** Fixed (→ Fixed.md)
+**Type:** Bug
+**Evidence:** docs/qa/con020_us01/transcript.txt
+**Severity:** Medium
+**Reproduction:** reproduced-host-fixture — REPRODUCED — surface host-only — evidence `docs/qa/con020_us01/transcript.txt` — red-command `sed -e '/early=""/,+5d' scripts/label-sync/adapters/generic/label-agent-run.sh > mut.sh  # then USR1 at 0.2s -> rc 138` — green-command `bash scripts/label-sync/adapters/tests/test_adapters.sh  # 'run: a USR1 in the pre-trap window no longer kills the wrapper (CON-020)' ok` — env `host-only: bash 5.2 on this host (no device target); fixture = byte copy of the wrapper + stub lib in a mktemp dir, USR1 at 0.2 s inside a 0.6 s window` — signature `wrapper killed by USR1 before its traps exist: rc 138 (128+USR1) instead of 0` — updated 2026-12-06T10:53:37Z — by `worker`
+**Investigation:** root-cause-found-with-evidence — root-cause `the USR1/TERM/INT/QUIT/HUP dispositions were taken only after the library was sourced and options parsed; a signal inside that ~15 ms window hit the default action` — evidence `docs/qa/con020_us01/transcript.txt` — updated 2026-12-06T10:53:33Z — by `worker`
+
+Review r1 F-LS5 (minor, source-defect, pre-existing, not introduced by the canon-fixes batch): a USR1 sent to the wrapper before its traps are installed kills it with the default action ('User defined signal 1', rc 138). Only external senders hit it. Noted for completeness; fix or document.
+
+Source report(s) in /home/milosvasic/.cache/claude-tmp/claude-1000/-home-milosvasic-Projects-constitution/013b6b97-2330-9750-4ee5-95de77324e46/scratchpad/: review_runner_canon_fixes.md; runner_canon_fixes_r2_fix_report.md
+
+Origin: independent-review follow-up, section 11.4.276(G.2).
+
+**Affected scope / file-scope manifest:**
+label-sync agent wrapper signal setup
+
+## CON-035 — env-census BASH misses: line continuation after a builtin, quote-spliced name, string-literal false positives
+
+**Status:** Fixed (→ Fixed.md)
+**Type:** Bug
+**Evidence:** docs/qa/con035_census_shell_child/REPORT.md
+**Severity:** Medium
+**Reproduction:** reproduced-host-fixture — REPRODUCED — surface host-only — evidence `docs/qa/con035_census_shell_child/REPORT.md` — red-command `python3 <HEAD gate_env_census.py> /tmp/x/c.sh  # child-program fixture: ZERO rows (rc=0) where three ambient reads exist` — green-command `bash tests/gates/test_gate_env_census_shell_child.sh  # 11 passed, 0 failed` — env `host-only: python3 on this host, no device target; census run over a mktemp fixture script` — signature `a sh -c child program's $NAME read produces no census row (docstring claims the form is covered)` — updated 2026-12-06T10:53:41Z — by `worker`
+**Investigation:** root-cause-found-with-evidence — root-cause `split_code classified the quoted program of a ...sh -c command word as literal text and only scanned literal text for embedded env-API calls, never for shell $NAME reads; no sh -c detection existed at all` — evidence `docs/qa/con035_census_shell_child/REPORT.md` — updated 2026-12-06T10:53:41Z — by `worker`
+
+The env-census BASH detection misses (a) a line continuation after a builtin, (b) a quote-spliced command name (e.g. ba""sh), and reports false positives on string literals that merely mention the name. Fix the three shapes with golden-TRUE and golden-FALSE-with-carrier fixtures (§11.4.201).
+
+**Affected scope / file-scope manifest:**
+env-census tooling (UNKNOWN: exact path; locate via grep for the census name)
+

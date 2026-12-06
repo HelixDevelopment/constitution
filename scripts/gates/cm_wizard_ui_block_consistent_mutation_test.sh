@@ -38,7 +38,7 @@ seed; rc=$(run_gate); [ "$rc" = 0 ] && ok "G1 control: an untouched copy PASSES 
 seed; python3 - "$work/r/scripts/setup.sh" <<'PY'
 import sys
 p=sys.argv[1]; s=open(p,encoding="utf-8").read()
-old="ui_info()   { [ \"$WU_QUIET\" = 1 ] && return 0; ui__emit info \"$*\"; }"
+old="ui_info()   { [ \"${WU_QUIET:-0}\" = 1 ] && return 0; ui__emit info \"$*\"; }"
 assert old in s, "anchor missing"
 open(p,"w",encoding="utf-8").write(s.replace(old, old.replace("ui__emit info","ui__emit skip"),1))
 PY

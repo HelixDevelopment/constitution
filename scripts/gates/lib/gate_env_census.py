@@ -61,18 +61,21 @@ environment-controlled by definition (every command lookup and every `~` depends
 steer by PATH/HOME is out of scope of this instrument and is covered by the host-safety and PATH-trust rules (not by this
 allowlist). A gate that exports or reads them to change behaviour deliberately is a finding for review, not for the census.
 """
+
 import glob as _glob
 import hashlib
 import os
 import re
 import sys
 
-SPECIAL = set("""
+SPECIAL = set(
+    """
 BASH_SOURCE BASH_LINENO BASH_REMATCH BASHPID BASH_VERSION BASH_VERSINFO BASH BASH_ARGV BASH_ARGC BASH_COMMAND BASH_SUBSHELL
 FUNCNAME LINENO RANDOM SECONDS PIPESTATUS IFS OPTIND OPTARG OPTERR PPID UID EUID GROUPS HOSTNAME HOSTTYPE OSTYPE MACHTYPE
 PWD OLDPWD HOME PATH SHELL USER LOGNAME TERM LANG LC_ALL LC_CTYPE LC_COLLATE TZ SHLVL REPLY COLUMNS LINES EPOCHSECONDS
 EPOCHREALTIME SRANDOM TMPDIR ZSH_EVAL_CONTEXT ZSH_VERSION BASHOPTS SHELLOPTS PS4 HISTFILE COMP_WORDS MAPFILE XDG_RUNTIME_DIR XDG_CACHE_HOME
-""".split())  # noqa: SIM905 — a whitespace-separated constant table read as a set; a 60-entry literal reads worse than the one name per line above
+""".split()
+)  # noqa: SIM905 — a whitespace-separated constant table read as a set; a 60-entry literal reads worse than the one name per line above
 
 NAME = r"[A-Za-z_][A-Za-z0-9_]*"
 # assignment forms other than NAME=value / local / declare / export / readonly / for (those go through assign_table)
@@ -88,10 +91,16 @@ RE_GUARDED = re.compile(r"\bcm_gate_env_set\s+" + NAME + r"\s+(" + NAME + r")\b"
 RE_HDEPS = re.compile(r"\bcm_hdeps_override\s+" + NAME + r"\s+(" + NAME + r")\b")
 # a source statement: `.` / `source` in COMMAND position (start of line, after ; & | ( { ` ! or a keyword), never an argument
 # such as `jq -e . "$f"`.
-RE_SRC_CMD = re.compile(r"(?:^|[;&|({`!]|\$\(|\b(?:then|do|else|elif|if|while|until)\b)\s*(?:(?:builtin|command)\s+)?(?:\.|source)\s+(?=\S)")
+RE_SRC_CMD = re.compile(
+    r"(?:^|[;&|({`!]|\$\(|\b(?:then|do|else|elif|if|while|until)\b)\s*(?:(?:builtin|command)\s+)?(?:\.|source)\s+(?=\S)"
+)
 # `eval ". lib"` / `eval 'source lib'`: the sourced word lives inside a string eval re-parses, so it cannot be resolved here
-RE_SRC_EVAL = re.compile(r"\beval\s+(?:\S+\s+)*?[\"']\s*(?:(?:builtin|command)\s+)?(?:\.|source)\s+\S")
-RE_SRC_SPLICE = re.compile(r"(?:^|[\s;&|({])(?:\.|source)\s+\"?'\"\$\{?(" + NAME + r")\}?\"'\"")
+RE_SRC_EVAL = re.compile(
+    r"\beval\s+(?:\S+\s+)*?[\"']\s*(?:(?:builtin|command)\s+)?(?:\.|source)\s+\S"
+)
+RE_SRC_SPLICE = re.compile(
+    r"(?:^|[\s;&|({])(?:\.|source)\s+\"?'\"\$\{?(" + NAME + r")\}?\"'\""
+)
 RE_ENVAPI = [
     re.compile(r"\bprintenv\s+(" + NAME + r")"),
     re.compile(r"\benviron(?:\.get)?\s*[\[(]\s*['\"](" + NAME + r")['\"]"),
@@ -99,12 +108,14 @@ RE_ENVAPI = [
     re.compile(r"\bENVIRON\s*\[\s*\\?\"(" + NAME + r")\\?\"\s*\]"),
     re.compile(r"\bos\.environ\.setdefault\s*\(\s*['\"](" + NAME + r")['\"]"),
     re.compile(r"\[\[\s+-v\s+(" + NAME + r")"),
-    re.compile(r"(?:^|[\s;&|({!])\[\s+-v\s+(" + NAME + r")\s"),                                # [ -v NAME ]
-    re.compile(r"(?:^|[\s;&|({!])test\s+-v\s+(" + NAME + r")\b"),                             # test -v NAME
-    re.compile(r"\$ENV\s*\{\s*['\"]?(" + NAME + r")['\"]?\s*\}"),                      # perl
-    re.compile(r"\bprocess\.env\.(" + NAME + r")\b"),                                     # node
+    re.compile(r"(?:^|[\s;&|({!])\[\s+-v\s+(" + NAME + r")\s"),  # [ -v NAME ]
+    re.compile(r"(?:^|[\s;&|({!])test\s+-v\s+(" + NAME + r")\b"),  # test -v NAME
+    re.compile(r"\$ENV\s*\{\s*['\"]?(" + NAME + r")['\"]?\s*\}"),  # perl
+    re.compile(r"\bprocess\.env\.(" + NAME + r")\b"),  # node
     re.compile(r"\bprocess\.env\s*\[\s*['\"](" + NAME + r")['\"]\s*\]"),
-    re.compile(r"\bdeclare\s+-[a-zA-Z]*p[a-zA-Z]*\s+(" + NAME + r")\b"),                 # declare -p NAME
+    re.compile(
+        r"\bdeclare\s+-[a-zA-Z]*p[a-zA-Z]*\s+(" + NAME + r")\b"
+    ),  # declare -p NAME
     re.compile(r"\btypeset\s+-[a-zA-Z]*p[a-zA-Z]*\s+(" + NAME + r")\b"),
 ]
 # jq: only meaningful in a file that mentions jq/yq (avoids `config/env.sh` style false hits)
@@ -125,15 +136,24 @@ RE_ENVAPI_INDIRECT = [
 ]
 RE_HEREDOC = re.compile(r"<<-?\s*(['\"]?)([A-Za-z_][A-Za-z0-9_]*)\1")
 CMDPOS = r"(?:^|[;&|({`!]|\$\(|\b(?:then|do|else|elif|if|while|until)\b)\s*"
-RE_PRINTENV_VAR = re.compile(r"(?:^|[\s;&|({!])printenv\s+[\"']?\$")   # printenv "$n": a name chosen at run time
-RE_ENV_DUMP_ENV = re.compile(CMDPOS + r"(?:env(?:\s+(?:-0|--null))*|printenv)\s*(?=$|[|;&)<>])")
-RE_ENV_DUMP_DECL = re.compile(CMDPOS + r"(?:export\s+-p|(?:declare|typeset)\s+-[a-zA-Z]*p[a-zA-Z]*(?:\s+-[a-zA-Z]+)*|compgen\s+-[ev]|set)\s*(?=$|[|;&)<>])")
+RE_PRINTENV_VAR = re.compile(
+    r"(?:^|[\s;&|({!])printenv\s+[\"']?\$"
+)  # printenv "$n": a name chosen at run time
+RE_ENV_DUMP_ENV = re.compile(
+    CMDPOS + r"(?:env(?:\s+(?:-0|--null))*|printenv)\s*(?=$|[|;&)<>])"
+)
+RE_ENV_DUMP_DECL = re.compile(
+    CMDPOS
+    + r"(?:export\s+-p|(?:declare|typeset)\s+-[a-zA-Z]*p[a-zA-Z]*(?:\s+-[a-zA-Z]+)*|compgen\s+-[ev]|set)\s*(?=$|[|;&)<>])"
+)
 RE_EVAL = re.compile(CMDPOS + r"eval\b(.*)$")
 RE_PROC_ENVIRON = re.compile(r"/proc/(?:self|\$\$|\$\{?\w+\}?|\d+)/environ")
 RE_PERL_DUMP = [re.compile(r"(?<![\w%$@])%ENV\b"), re.compile(r"\$ENV\s*\{\s*\$")]
 RE_PY_FROM = re.compile(r"\bfrom\s+os\s+import\s+([^\n;]+)")
 RE_PY_MODALIAS = re.compile(r"\bimport\s+os\s+as\s+(" + NAME + r")")
-RE_PY_ASSIGNALIAS = re.compile(r"\b(" + NAME + r")\s*=\s*(?:os\.)?environ\b(?!\s*[\[.(])")
+RE_PY_ASSIGNALIAS = re.compile(
+    r"\b(" + NAME + r")\s*=\s*(?:os\.)?environ\b(?!\s*[\[.(])"
+)
 RE_ENV_GREP = re.compile(r"\^(" + NAME + r")=")
 
 
@@ -157,17 +177,41 @@ RE_OWNER_READ = re.compile(r"\bread\b[^;&|]*?\s([A-Za-z_]\w*)\s*$")
 # inside a line that ALSO runs an interpreter in another pipeline stage (`"${JQ:-jq}" -n '$ENV' | sed ...`), and a
 # jq-through-variable call on a line that also runs an interpreter in a command substitution
 # (`x=$(grep -c f g); jq_run -n 'env | keys'`) -- both quiet on main too (CON-015).
-_INTERP = (r"(?:awk|gawk|mawk|nawk|perl|python[\d.]*|ruby|node|nodejs|php|lua|sed|gsed|grep|egrep|fgrep|rg|expect|tclsh|"
-           r"(?:ba|z|da|k)?sh\s+-c)")
+_INTERP = (
+    r"(?:awk|gawk|mawk|nawk|perl|python[\d.]*|ruby|node|nodejs|php|lua|sed|gsed|grep|egrep|fgrep|rg|expect|tclsh|"
+    r"(?:ba|z|da|k)?sh\s+-c)"
+)
 RE_NONJQ_CMD = re.compile(
     r"(?:^|[;&|(`!{]|\$\(|\b(?:then|do|else|elif|if|while|until)\b)\s*"
     r"(?:(?:\w+=\S*|env|command|exec|sudo|nice(?:\s+-n\s*\d+)?|time|builtin|stdbuf\s+\S+|timeout\s+\S+)\s+)*"
-    r"(?:\S*/)?" + _INTERP + r"(?![\w.-])")
+    r"(?:\S*/)?" + _INTERP + r"(?![\w.-])"
+)
+
+
+# A `(ba|z|da|k)sh -c` command word whose PROGRAM is the quoted region opening right after it: the child shell expands
+# `$NAME` inside that region, so those reads are ambient reads of THIS file even though the region is literal text to the
+# outer shell (CON-035). Command-position anchored like RE_NONJQ_CMD, so a string literal that merely MENTIONS `bash -c`
+# is not credited (golden-FALSE carrier); empty quote pairs are flattened first, so a spliced word (`ba""sh`) matches.
+# Known false negatives, documented not closed: a combined flag (`sh -ec '...'`) and a program held in a variable.
+RE_SH_CHILD = re.compile(
+    r"(?:^|[;&|(`!{]|\$\(|\b(?:then|do|else|elif|if|while|until)\b)\s*"
+    r"(?:(?:\w+=\S*|env|command|exec|sudo|nice(?:\s+-n\s+\d+)?|time|builtin|stdbuf\s+\S+|timeout\s+\S+)\s+)*"
+    r"(?:\S*/)?(?:ba|z|da|k)?sh\s+-c\s*$"
+)
+
+
+def is_sh_child_program(logical, prefix):
+    """True when the quoted region opening at `prefix` is the program string of a `...sh -c` command word in `logical`.
+    `prefix` is the text before the quote on the backslash-continuation-joined command line, so `builtin \\` on the
+    previous physical line still resolves to `builtin bash -c` here."""
+    return RE_SH_CHILD.search((prefix or "").replace('"', "")) is not None
 
 
 # text written to a file by cat/tee/printf/echo (`cat >FILE <<'EOF'`, `echo '..' >>FILE`, `tee FILE`): a generated file is
 # someone else's program unless FILE is a jq-looking name or is named on a jq command line (checked in census())
-RE_OUT_FILE = re.compile(r"\b(?:cat|printf|echo)\b[^|;&]*?>>?\s*(\"[^\"]*\"|'[^']*'|[^\s;&|)]+)|\btee\s+(?:-[a-z]+\s+)*(\"[^\"]*\"|'[^']*'|[^\s;&|)]+)")
+RE_OUT_FILE = re.compile(
+    r"\b(?:cat|printf|echo)\b[^|;&]*?>>?\s*(\"[^\"]*\"|'[^']*'|[^\s;&|)]+)|\btee\s+(?:-[a-z]+\s+)*(\"[^\"]*\"|'[^']*'|[^\s;&|)]+)"
+)
 
 
 def _norm_target(t):
@@ -202,28 +246,37 @@ def _region_owner(logical, prefix):
     return ("other",)
 
 
-def split_code(text, regions=None):
+def split_code(text, regions=None, shc=None):
     """Return (expanding, literal) lists of lines (line structure preserved).
     expanding: shell text where $ expands (outside single quotes / $'..' / quoted heredoc bodies; comments blanked).
     literal:   single-quoted text and quoted heredoc bodies: scanned only for env-API calls (embedded python/awk/jq).
     Single-quoted text is rendered as \\x02 (opening quote) + \\x03 per character (including the closing quote): one
     non-blank run, so a word such as `NAME='a b'"$x"` stays ONE word for the structural scanners.
     Quote state is a stack: `$(`, a backquote and `(`-subshells open a fresh quoting context even inside "..."
+    When `shc` is a list it receives, per line, the text of every quoted region that is the PROGRAM of a `...sh -c`
+    command word (see RE_SH_CHILD): the outer shell treats that text as literal, but the child shell expands `$NAME` in
+    it, so its reads are ambient reads of this file (CON-035; before this, `bash -c 'echo $X'` was documented as covered
+    and reported NOTHING, measured 2026-12-06 on four shapes). Additive and fail-closed: region OWNERS are unchanged, so
+    the jq whole-environment rule still treats a `sh -c` region as non-jq text.
     When `regions` is a list it receives, per line, a list of (owner, text) for the literal text of that line (owner from
     _region_owner): the jq whole-environment rule reads only regions that are jq code. Each single-quoted region ends
     with an (owner, "\n") separator, so two regions of one line are never glued into one word (`'v' 'env | keys'` must
     not read as `venv | keys`; review round 2 N3 / F7)."""
     exp, lit, code = [], [], []
     owner = ("other",)
-    cont = ""         # text of the preceding backslash-continued physical lines of the current command line
+    cont = ""  # text of the preceding backslash-continued physical lines of the current command line
     lines = text.split("\n")
     i = 0
-    stack = ["top"]   # contexts: top | dq | cmd (inside $( ) / backquote) ; sq handled by flag
-    sq = None         # None | "'" (plain) | "$'" (ANSI-C, honours backslash escapes)
+    stack = [
+        "top"
+    ]  # contexts: top | dq | cmd (inside $( ) / backquote) ; sq handled by flag
+    sq = None  # None | "'" (plain) | "$'" (ANSI-C, honours backslash escapes)
     while i < len(lines):
         line = lines[i]
         e, item, k = [], [], []
         rl = []
+        rl_sh = []  # shell-child program regions of THIS line (see RE_SH_CHILD)
+        shc_buf = None  # text buffer of the region currently open, when it is a `...sh -c` program
         pending = []
         j, n = 0, len(line)
         logical = cont + line
@@ -231,51 +284,75 @@ def split_code(text, regions=None):
         def emit(txt, _e=e, _k=k, _stack=stack):  # bind per-iteration state (B023)
             _e.append(txt)
             _k.append(" " * len(txt) if (_stack[-1] == "dq" and txt != '"') else txt)
+
         while j < n:
             c = line[j]
             if sq:
                 if sq == "$'" and c == "\\" and j + 1 < n:
-                    item.append(line[j:j + 2])
-                    rl.append((owner, line[j:j + 2]))
+                    item.append(line[j : j + 2])
+                    if shc_buf is not None:
+                        shc_buf.append(line[j : j + 2])
+                    rl.append((owner, line[j : j + 2]))
                     emit("\x03\x03")
                     j += 2
                     continue
                 if c == "'":
                     rl.append((owner, "\n"))
+                    if shc_buf is not None:
+                        rl_sh.append("".join(shc_buf))
+                        shc_buf = None
                     sq = None
                     emit("\x03")
                 else:
                     item.append(c)
+                    if shc_buf is not None:
+                        shc_buf.append(c)
                     rl.append((owner, c))
                     emit("\x03")
                 j += 1
                 continue
             top = stack[-1]
             if c == "\\" and j + 1 < n:
-                emit(line[j:j + 2])
+                emit(line[j : j + 2])
                 j += 2
                 continue
             if top != "dq":
                 if c == "$" and line.startswith("$'", j):
                     owner = _region_owner(logical, cont + line[:j])
                     sq = "$'"
+                    shc_buf = (
+                        [] if is_sh_child_program(logical, cont + line[:j]) else None
+                    )
                     emit("\x02\x03")
                     j += 2
                     continue
                 if c == "'":
                     owner = _region_owner(logical, cont + line[:j])
                     sq = "'"
+                    shc_buf = (
+                        [] if is_sh_child_program(logical, cont + line[:j]) else None
+                    )
                     emit("\x02")
                     j += 1
                     continue
                 if c == "#" and (j == 0 or line[j - 1] in " \t;&|()"):
                     break
-                if c == "<" and line.startswith("<<", j) and not line.startswith("<<<", j):
+                if (
+                    c == "<"
+                    and line.startswith("<<", j)
+                    and not line.startswith("<<<", j)
+                ):
                     m = RE_HEREDOC.match(line, j)
                     if m:
-                        pending.append((m.group(2), bool(m.group(1)), line.startswith("<<-", j),
-                                        _region_owner(logical, cont + line[:j])))
-                        emit(line[j:m.end()])
+                        pending.append(
+                            (
+                                m.group(2),
+                                bool(m.group(1)),
+                                line.startswith("<<-", j),
+                                _region_owner(logical, cont + line[:j]),
+                            )
+                        )
+                        emit(line[j : m.end()])
                         j = m.end()
                         continue
                 if c == ")" and top in ("cmd", "par"):
@@ -322,7 +399,13 @@ def split_code(text, regions=None):
         code.append("".join(k))
         if regions is not None:
             regions.append(rl)
-        cont = (logical[:-1] + " ") if (not sq and line.endswith("\\") and not line.endswith("\\\\")) else ""
+        if shc is not None:
+            shc.append(rl_sh)
+        cont = (
+            (logical[:-1] + " ")
+            if (not sq and line.endswith("\\") and not line.endswith("\\\\"))
+            else ""
+        )
         i += 1
         for word, quoted, dash, howner in pending:
             while i < len(lines):
@@ -334,6 +417,8 @@ def split_code(text, regions=None):
                     i += 1
                     if regions is not None:
                         regions.append([])
+                    if shc is not None:
+                        shc.append([])
                     break
                 if quoted:
                     exp.append("")
@@ -343,17 +428,23 @@ def split_code(text, regions=None):
                     lit.append(body)
                 if regions is not None:
                     regions.append([(howner, body)])
-                code.append("")  # heredoc bodies hold no assignments of the gate's own shell
+                if shc is not None:
+                    shc.append([])  # a heredoc is not a `sh -c` program string
+                code.append(
+                    ""
+                )  # heredoc bodies hold no assignments of the gate's own shell
                 i += 1
     return exp, lit, code
 
 
 def var_reads(line):
     out = []  # (name, defaultform, indirect)
-    for m in re.finditer(r"\$\{(#|!)?(" + NAME + r")(\[[^\]]*\])?(:?[-=+?#%/^,]|\})?", line):
+    for m in re.finditer(
+        r"\$\{(#|!)?(" + NAME + r")(\[[^\]]*\])?(:?[-=+?#%/^,]|\})?", line
+    ):
         if m.group(1) == "!":
             # ${!NAME} indirect, ${!NAME[@]} key list, ${!prefix*} name list
-            rest = line[m.end(2):m.end(2) + 2]
+            rest = line[m.end(2) : m.end(2) + 2]
             if m.group(3) or rest.startswith(("*", "@")):
                 continue
             out.append((m.group(2), False, True))
@@ -452,7 +543,9 @@ def scan_word(s, i):
     return j
 
 
-RE_KW_BEFORE = re.compile(r"(?:^|[\s;&|({])(?:then|do|else|elif|if|while|until|time|!)$")
+RE_KW_BEFORE = re.compile(
+    r"(?:^|[\s;&|({])(?:then|do|else|elif|if|while|until|time|!)$"
+)
 
 
 def _is_cmd_start(code, p):
@@ -465,7 +558,7 @@ def _is_cmd_start(code, p):
         return True
     if code[k] in ";&|({`!)":
         return True
-    return bool(RE_KW_BEFORE.search(code[:k + 1]))
+    return bool(RE_KW_BEFORE.search(code[: k + 1]))
 
 
 RE_ASSIGN_AT = re.compile(r"(" + NAME + r")(?:\[[^\]]*\])?(\+?=)")
@@ -486,13 +579,16 @@ def assign_table(code_lines, exp_lines):
         names.setdefault(nm, ln)
         if word is not None:
             values.setdefault(nm, []).append(word)
+
     for ln, (code, exp) in enumerate(zip(code_lines, exp_lines, strict=True), 1):
         if len(code) != len(exp):
             exp = code  # heredoc body lines carry no code
         consumed = set()
         for m in RE_ASSIGN_AT.finditer(code):
             s = m.start()
-            if s in consumed or (s > 0 and (code[s - 1].isalnum() or code[s - 1] in "_$")):
+            if s in consumed or (
+                s > 0 and (code[s - 1].isalnum() or code[s - 1] in "_$")
+            ):
                 continue
             if not _is_cmd_start(code, s):
                 continue
@@ -502,12 +598,12 @@ def assign_table(code_lines, exp_lines):
                 if not mm:
                     break
                 e = scan_word(exp, mm.end())
-                chain.append((mm.group(1), exp[mm.end():e]))
+                chain.append((mm.group(1), exp[mm.end() : e]))
                 consumed.add(p)
                 q = e
                 while q < len(code) and code[q] in " \t":
                     q += 1
-                if q == e:      # no blank after the word: end of the chain
+                if q == e:  # no blank after the word: end of the chain
                     p = e
                     break
                 p = q
@@ -515,7 +611,12 @@ def assign_table(code_lines, exp_lines):
             while q < len(code) and code[q] in " \t":
                 q += 1
             # a trailing line-continuation backslash is not a command word
-            has_cmd = q < len(code) and code[q] not in _TERM and code[q] != "#" and code[q:].strip() != "\\"
+            has_cmd = (
+                q < len(code)
+                and code[q] not in _TERM
+                and code[q] != "#"
+                and code[q:].strip() != "\\"
+            )
             if not has_cmd:
                 for nm, w in chain:
                     rec(nm, ln, w)
@@ -536,13 +637,24 @@ def assign_table(code_lines, exp_lines):
                 if w.startswith("-") and len(w) > 1:
                     flags += w[1:]
                 else:
-                    wm = re.match(r"(" + NAME + r")(?:\[[^\]]*\])?(=(.*))?$", w, re.DOTALL)
+                    wm = re.match(
+                        r"(" + NAME + r")(?:\[[^\]]*\])?(=(.*))?$", w, re.DOTALL
+                    )
                     if wm:
                         has_val = wm.group(2) is not None
-                        if has_val or kw == "local" or (kw in ("declare", "typeset") and ("a" in flags or "A" in flags)):
+                        if (
+                            has_val
+                            or kw == "local"
+                            or (
+                                kw in ("declare", "typeset")
+                                and ("a" in flags or "A" in flags)
+                            )
+                        ):
                             rec(wm.group(1), ln, wm.group(3) if has_val else None)
                 p = e
-        for m in re.finditer(r"(?<![\w.-])cm_gate_env_set\s+(" + NAME + r")\s+" + NAME + r"\s+", code):
+        for m in re.finditer(
+            r"(?<![\w.-])cm_gate_env_set\s+(" + NAME + r")\s+" + NAME + r"\s+", code
+        ):
             if not _is_cmd_start(code, m.start()):
                 continue
             p = m.end()
@@ -550,7 +662,7 @@ def assign_table(code_lines, exp_lines):
             if e > p:
                 rec(m.group(1), ln, exp[p:e])
         for m in RE_FOR_IN.finditer(code):
-            vals = exp[m.start(2):m.end(2)]
+            vals = exp[m.start(2) : m.end(2)]
             i = 0
             while i < len(vals):
                 while i < len(vals) and vals[i] in " \t":
@@ -580,7 +692,9 @@ def assigned_names(code_lines, exp_lines=None):
             for m in rx.finditer(line):
                 _first(names, m.group(1), ln)
         for m in RE_READCMD.finditer(line):
-            toks = re.split(r"[\s]+", re.split(r"[;&|)<>]", line[m.end(1):])[0].strip())
+            toks = re.split(
+                r"[\s]+", re.split(r"[;&|)<>]", line[m.end(1) :])[0].strip()
+            )
             argopt = set("dnNptuCcO") if m.group(1) == "read" else set("dnOsuC")
             skip = False
             for t in toks:
@@ -611,6 +725,7 @@ def _pieces(word):
         if buf:
             out.append(("lit", "".join(buf)))
             buf.clear()
+
     while i < n:
         c = word[i]
         if c == "\\" and i + 1 < n:
@@ -636,7 +751,7 @@ def _pieces(word):
             m = re.compile(NAME).match(word, i + 1)
             if m:
                 flush()
-                out.append(("exp", word[i:m.end()]))
+                out.append(("exp", word[i : m.end()]))
                 i = m.end()
                 continue
         if c == "`":
@@ -677,7 +792,11 @@ def _try_tail(tail, here, root, self_path):
         cand = os.path.normpath(os.path.join(b, rel))
         hits = _glob.glob(cand) if any(ch in cand for ch in "*?[") else [cand]
         for h in hits:
-            if os.path.isfile(h) and _inside(h, root) and os.path.abspath(h) != os.path.abspath(self_path):
+            if (
+                os.path.isfile(h)
+                and _inside(h, root)
+                and os.path.abspath(h) != os.path.abspath(self_path)
+            ):
                 found.add(os.path.abspath(h))
     return found
 
@@ -699,18 +818,25 @@ def dirs_of_word(word, values, here, root, depth=0):
         arg = m.group(1)
         if re.search(r"BASH_SOURCE|\$0\b|\$\{0[:}]", arg):
             return {here}
-        for f in (resolve_word(arg, values, here, root, "", depth + 1) or ()):
+        for f in resolve_word(arg, values, here, root, "", depth + 1) or ():
             out.add(os.path.dirname(f))
         return out
     pcs = _pieces(w)
     if not pcs:
         return out
-    if len(pcs) == 1 and pcs[0][0] == "exp" and pcs[0][1].startswith("$") and not pcs[0][1].startswith("$("):
+    if (
+        len(pcs) == 1
+        and pcs[0][0] == "exp"
+        and pcs[0][1].startswith("$")
+        and not pcs[0][1].startswith("$(")
+    ):
         t = pcs[0][1]
         inner = t[2:-1] if t.startswith("${") else t[1:]
         mm = re.match(r"(" + NAME + r")(?::?[-=](.*))?$", inner, re.DOTALL)
         if mm:
-            for v in values.get(mm.group(1), []) + ([mm.group(2)] if mm.group(2) else []):
+            for v in values.get(mm.group(1), []) + (
+                [mm.group(2)] if mm.group(2) else []
+            ):
                 out |= dirs_of_word(v, values, here, root, depth + 1)
         return out
     if pcs[-1][0] == "lit":
@@ -736,7 +862,9 @@ def resolve_word(word, values, here, root, self_path, depth=0, seen=None):
             if _inside(lit, root):
                 f = _try_tail(os.path.relpath(lit, root), root, root, self_path)
                 return f or None
-            return set() if os.path.exists(lit) else None   # an existing literal path outside the repo: external, not censused
+            return (
+                set() if os.path.exists(lit) else None
+            )  # an existing literal path outside the repo: external, not censused
         f = _try_tail(lit, here, root, self_path)
         return f or None
     last_k, last_t = pieces[-1]
@@ -747,7 +875,11 @@ def resolve_word(word, values, here, root, self_path, depth=0, seen=None):
             pre = "".join(t for _, t in pieces[:-1])
             for d in dirs_of_word(pre, values, here, root):
                 cand = os.path.normpath(os.path.join(d, last_t.lstrip("/")))
-                if os.path.isfile(cand) and _inside(cand, root) and os.path.abspath(cand) != os.path.abspath(self_path):
+                if (
+                    os.path.isfile(cand)
+                    and _inside(cand, root)
+                    and os.path.abspath(cand) != os.path.abspath(self_path)
+                ):
                     f.add(os.path.abspath(cand))
         return f or None
     if len(pieces) == 1 and last_t.startswith("$") and not last_t.startswith("$("):
@@ -789,6 +921,7 @@ def resolve_sources(path, code_lines, exp_lines, root, raw_lines=None):
             unresolved.append((ln, word))
         else:
             found.update(r)
+
     for ln, (code, exp) in enumerate(zip(code_lines, exp_lines, strict=True), 1):
         if len(code) != len(exp):
             continue
@@ -797,11 +930,15 @@ def resolve_sources(path, code_lines, exp_lines, root, raw_lines=None):
             while st < len(exp) and exp[st] in " \t":
                 st += 1
             e = scan_word(exp, st)
-            if exp.startswith("<", st):   # `source <(cat lib)` / `. <file`: never a plain file word
+            if exp.startswith(
+                "<", st
+            ):  # `source <(cat lib)` / `. <file`: never a plain file word
                 unresolved.append((ln, "<(process-substitution)"))
             elif e > st:
                 w = exp[st:e]
-                if w.startswith(("<(", "<")):   # `source <(cat lib)`: process substitution, never a file
+                if w.startswith(
+                    ("<(", "<")
+                ):  # `source <(cat lib)`: process substitution, never a file
                     unresolved.append((ln, "<(process-substitution)"))
                 else:
                     one(ln, w)
@@ -847,12 +984,22 @@ def same_line_assigned_first(line, name):
     segs = re.split(r";|&&|\|\|", line)
     first_assign = first_read = None
     for i, sg in enumerate(segs):
-        if first_assign is None and (re.search(r"(?:^|[\s(`{!])" + re.escape(name) + r"(?:\[[^\]]*\])?\+?=(?!=)", sg)
-                                     or re.search(r"\b(?:read|mapfile|readarray)\b[^$]*\b" + re.escape(name) + r"\b", sg)):
+        if first_assign is None and (
+            re.search(
+                r"(?:^|[\s(`{!])" + re.escape(name) + r"(?:\[[^\]]*\])?\+?=(?!=)", sg
+            )
+            or re.search(
+                r"\b(?:read|mapfile|readarray)\b[^$]*\b" + re.escape(name) + r"\b", sg
+            )
+        ):
             first_assign = i
         if first_read is None and re.search(r"\$\{?[#]?" + re.escape(name) + r"\b", sg):
             first_read = i
-    return first_assign is not None and first_read is not None and first_assign < first_read
+    return (
+        first_assign is not None
+        and first_read is not None
+        and first_assign < first_read
+    )
 
 
 def _py_aliases(blob):
@@ -860,7 +1007,9 @@ def _py_aliases(blob):
     env_names, mod_names = set(), {"os"}
     for m in RE_PY_FROM.finditer(blob):
         for part in m.group(1).split(","):
-            mm = re.match(r"\s*\(?\s*environ(?:\s+as\s+(" + NAME + r"))?\s*\)?\s*$", part)
+            mm = re.match(
+                r"\s*\(?\s*environ(?:\s+as\s+(" + NAME + r"))?\s*\)?\s*$", part
+            )
             if mm:
                 env_names.add(mm.group(1) or "environ")
     for m in RE_PY_MODALIAS.finditer(blob):
@@ -880,18 +1029,25 @@ def census(path, root, _seen=None):
         # census nor vanishes silently - the run still exits 2 and names it on stderr.
         raise OSError(f"cannot read {path}: {exc}") from exc
     regions = []
-    exp, lit, code = split_code(text, regions)
+    shregions = []
+    exp, lit, code = split_code(text, regions, shregions)
     # a region assigned to a variable is disowned only when that variable is expanded, and every expansion is on a command
     # line that provably runs a non-jq interpreter; never expanded, or expanded anywhere else, stays armed
     logical, cont = [], ""
     for e_ in exp:
         logical.append(cont + e_)
-        cont = (cont + e_[:-1] + " ") if e_.endswith("\\") and not e_.endswith("\\\\") else ""
+        cont = (
+            (cont + e_[:-1] + " ")
+            if e_.endswith("\\") and not e_.endswith("\\\\")
+            else ""
+        )
     var_lines = {}
     for lg in logical:
         for nm in set(re.findall(r"\$\{?[#!]?([A-Za-z_]\w*)", lg)):
             var_lines.setdefault(nm, []).append(lg)
-    nonjq_vars = {nm for nm, lgs in var_lines.items() if all(_runs_nonjq(lg) for lg in lgs)}
+    nonjq_vars = {
+        nm for nm, lgs in var_lines.items() if all(_runs_nonjq(lg) for lg in lgs)
+    }
     jq_text = "\n".join(lg for lg in logical if RE_JQ_WORD.search(lg))
 
     def _armed(o):
@@ -899,9 +1055,14 @@ def census(path, root, _seen=None):
             return True
         if o[0] == "var":
             return o[1] not in nonjq_vars
-        if o[0] == "file":   # generated file: armed when it looks like a jq program or a jq command line names it
-            return bool(re.search(r"jq|yq", o[1], re.IGNORECASE)) or (o[1] != "" and o[1] in jq_text)
+        if (
+            o[0] == "file"
+        ):  # generated file: armed when it looks like a jq program or a jq command line names it
+            return bool(re.search(r"jq|yq", o[1], re.IGNORECASE)) or (
+                o[1] != "" and o[1] in jq_text
+            )
         return False
+
     jqlit = ["".join(t for o, t in rl if _armed(o)) for rl in regions]
     assigned = assigned_names(code, exp)
     # assignments made by sourced libraries count (their reads are censused as their own units)
@@ -920,36 +1081,61 @@ def census(path, root, _seen=None):
 
     def add(var, kind, ln):
         rows.setdefault((var, kind), ln)
+
+    def note_read(name, dflt, ind, ln, line):
+        """Classify one shell-style `$NAME` read of line `ln` (shared by the outer shell line and a `sh -c` program)."""
+        if ind:
+            add(name, "indirect", ln)
+            return
+        if name in SPECIAL or re.fullmatch(r"\d+", name):
+            return
+        a = assigned.get(name)
+        if a is None:
+            add(name, "ambient", ln)
+        elif a and a == ln and same_line_assigned_first(line, name):
+            return
+        elif a and a >= ln and dflt:
+            add(name, "ambient-default", ln)
+        elif a and a > ln:
+            add(name, "read-before-assign", ln)
+
     for ln, line in enumerate(exp, 1):
         for m in RE_GUARDED.finditer(line):
             add(m.group(1), "guarded", ln)
         for m in RE_HDEPS.finditer(line):
             add(m.group(1), "guarded", ln)
         for name, dflt, ind in var_reads(line):
-            if ind:
-                add(name, "indirect", ln)
-                continue
-            if name in SPECIAL or re.fullmatch(r"\d+", name):
-                continue
-            a = assigned.get(name)
-            if a is None:
-                add(name, "ambient", ln)
-            elif a and a == ln and same_line_assigned_first(line, name):
-                continue
-            elif a and a >= ln and dflt:
-                add(name, "ambient-default", ln)
-            elif a and a > ln:
-                add(name, "read-before-assign", ln)
+            note_read(name, dflt, ind, ln, line)
+    # CON-035: a `...sh -c '...'` child program is literal to the outer shell but the CHILD shell expands `$NAME` in it,
+    # so those reads are ambient reads of this file. A name the program assigns for itself before reading it is not an
+    # ambient read (the assignment is checked inside the program, the only scope the child has).
+    for ln, progs in enumerate(shregions, 1):
+        for blob in progs:
+            local = set(re.findall(r"(?:^|[;&|(]\s*)([A-Za-z_]\w*)=", blob))
+            for name, dflt, ind in var_reads(blob):
+                if not ind and name in local:
+                    continue
+                note_read(name, dflt, ind, ln, blob)
     alltext = "\n".join(exp) + "\n" + "\n".join(lit)
     has_jq = re.search(r"\b(?:jq|yq|gojq)\b", alltext) is not None
     env_alias, mod_alias = _py_aliases(alltext)
     if env_alias:
         al = "|".join(re.escape(a) for a in sorted(env_alias))
-        rx_alias_lit = re.compile(r"(?<![\w.])(?:" + al + r")(?:\.get)?\s*[\[(]\s*['\"](" + NAME + r")['\"]")
-        rx_alias_bare = re.compile(r"(?<![\w.])(?:" + al + r")\b(?!\s*(?:[\[(]|\.get\s*\())")
-        rx_alias_dyn = re.compile(r"(?<![\w.])(?:" + al + r")(?:\.get)?\s*[\[(]\s*(?!['\"])")
+        rx_alias_lit = re.compile(
+            r"(?<![\w.])(?:" + al + r")(?:\.get)?\s*[\[(]\s*['\"](" + NAME + r")['\"]"
+        )
+        rx_alias_bare = re.compile(
+            r"(?<![\w.])(?:" + al + r")\b(?!\s*(?:[\[(]|\.get\s*\())"
+        )
+        rx_alias_dyn = re.compile(
+            r"(?<![\w.])(?:" + al + r")(?:\.get)?\s*[\[(]\s*(?!['\"])"
+        )
     ma = "|".join(re.escape(a) for a in sorted(mod_alias))
-    rx_os_bare = re.compile(r"(?<![\w.])(?:" + ma + r")\.environ\b(?!\s*(?:\[|\.get\s*\(|\.setdefault\s*\())")
+    rx_os_bare = re.compile(
+        r"(?<![\w.])(?:"
+        + ma
+        + r")\.environ\b(?!\s*(?:\[|\.get\s*\(|\.setdefault\s*\())"
+    )
     for ln, (e, item) in enumerate(zip(exp, lit, strict=True), 1):
         for blob in (e, item):
             for rx in RE_ENVAPI:
@@ -993,15 +1179,25 @@ def census(path, root, _seen=None):
         if RE_PRINTENV_VAR.search(item) or RE_PRINTENV_VAR.search(e):
             add("<printenv-var>", "indirect", ln)
         mv = RE_EVAL.search(e)
-        if mv and ("$" in mv.group(1) or "`" in mv.group(1) or "$" in item or "`" in item):
+        if mv and (
+            "$" in mv.group(1) or "`" in mv.group(1) or "$" in item or "`" in item
+        ):
             # content-pinned: one pseudo-variable per distinct eval statement (sha256 of the stripped source line),
             # so an allowlist row covers that eval only, never a later one in the same file (CON-121 F113-1)
-            src = raw_lines[ln - 1].strip() if ln <= len(raw_lines) else (e + item).strip()
-            add("<eval>#" + hashlib.sha256(src.encode("utf-8")).hexdigest()[:12], "indirect", ln)
+            src = (
+                raw_lines[ln - 1].strip()
+                if ln <= len(raw_lines)
+                else (e + item).strip()
+            )
+            add(
+                "<eval>#" + hashlib.sha256(src.encode("utf-8")).hexdigest()[:12],
+                "indirect",
+                ln,
+            )
     # an env-API read (embedded python/awk) of a variable this file guards through cm_gate_env_set AND re-assigns
     # (export NAME="$guarded") reads the guarded value: covered by the guard, reported as guarded.
     guarded = {v for (v, k) in rows if k == "guarded"}
-    for (v, k) in list(rows):
+    for v, k in list(rows):
         if k == "env-api" and v in guarded and v in assigned:
             rows.pop((v, k))
     return sorted((v, k, ln) for (v, k), ln in rows.items())
@@ -1020,7 +1216,9 @@ def main(argv):
         else:
             files.append(a)
     if root is None:
-        root = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", ".."))
+        root = os.path.abspath(
+            os.path.join(os.path.dirname(__file__), "..", "..", "..")
+        )
     unresolved = []
     if closure_mode:
         files = closure(files, root, unresolved)
