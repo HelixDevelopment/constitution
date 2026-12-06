@@ -201,13 +201,21 @@ for rel in $TRACKERS; do
     if [ "$n" -eq 0 ]; then
         pass "C3 $rel: ${items:-0} obsolete item(s), every one carries '$FIELD'"
     else
+        # ROOT CAUSE (found by the independent gate auditor, 2026-12-07): the loop
+        # below parsed EVERY line of $out, including the checker's trailing
+        # `ITEMS<TAB>n` count line. For that line `state` is the COUNT, matching
+        # neither missing-details nor empty-details, so it fell to the `*)` arm and
+        # emitted a phantom "unclassified violation". Two real violations were
+        # therefore reported as three. A count that OVERSTATES the debt is exactly as
+        # wrong as one that understates it, and it makes the number untrustworthy.
+        # The trailer is metadata, never a finding.
         while IFS=$'\t' read -r line state heading; do
             case "$state" in
                 missing-details) fail "C3 $rel:$line ${heading#\#\# } — obsolete item with no '$FIELD' within ${WINDOW} non-blank lines (§11.4.90)" ;;
                 empty-details)   fail "C4 $rel:$line ${heading#\#\# } — '$FIELD' present but EMPTY (a placeholder is not evidence)" ;;
                 *)               fail "$rel:$line — unclassified violation '$state'" ;;
             esac
-        done <<< "$out"
+        done <<< "$(printf '%s\n' "$out" | grep -v '^ITEMS')"
     fi
 done
 
