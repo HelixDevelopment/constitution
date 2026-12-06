@@ -1,7 +1,7 @@
 # Multitrack Ruler — User Manual
 
-**Revision:** 1
-**Last modified:** 2026-12-04T17:56:49Z
+**Revision:** 2
+**Last modified:** 2026-12-06T16:50:33Z
 **Status:** active
 **Status summary:** Reference manual for `scripts/multitrack/`: the alias→track→worktree→device mental model, the per-host config schema, the native-alias-first priority rule with per-class cooldowns, the registry files, and the exit codes.
 **Authority:** Constitution §11.4.167, §11.4.176, §11.4.177, §11.4.181, §11.4.182, §11.4.187, §11.4.192, §11.4.196, §11.4.198, §11.4.290. The scripts govern where this manual and they disagree.
@@ -352,6 +352,13 @@ Env : MT_HOST  MT_CONFIG  MT_STREAMS_TSV  MT_REGISTRY_LOCK
 Exit: 0 ok · 2 usage · 20 operator-blocked (up) · 1 internal
 See docs/scripts/multitrack.md + docs/guides/MULTITRACK_WORKTREE_RUNBOOK.md
 ```
+
+**Correction (2026-12-06).** That last line points at `docs/guides/MULTITRACK_WORKTREE_RUNBOOK.md`,
+which does not exist anywhere in this repository — `find docs -iname '*MULTITRACK_WORKTREE*'` returns
+nothing, so the path is stale in the script's own help text. The transcript above is left verbatim
+because it is quoted output of `multitrack.sh --help`, and correcting it means editing the script,
+not this manual. Read that line as [`docs/scripts/multitrack.md`](../scripts/multitrack.md) plus the
+[multitrack task guide](../guides/multitrack_guide.md), which both exist.
 
 ```bash
 MT_REPO_ROOT=$PWD bash scripts/multitrack/multitrack_alias_orchestrator.sh aliases

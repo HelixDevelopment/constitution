@@ -1,9 +1,7 @@
 # Guides — index
 
-**Revision:** 5
-**Last modified:** 2026-12-05T01:07:33Z
-**Revision:** 3
-**Last modified:** 2026-12-05T02:00:34Z
+**Revision:** 6
+**Last modified:** 2026-12-06T16:50:33Z
 
 Index of every Markdown document under `docs/guides/`. This file exists so that no document below is
 an orphan: `README.md` links a directory, and a directory link resolves to its `README.md`
@@ -12,8 +10,8 @@ H1, read from the file itself; nothing here is invented.
 
 Operator and developer guides: task-oriented walkthroughs for a specific workflow.
 
-**50 documents.**
-**43 documents.**
+**54 documents.** (Counted 2026-12-06: `find docs/guides -name '*.md'` returns 55 files, minus this
+index = 54, and every one of them is linked below.)
 
 - [Agent-stack safe defaults — fix fail-open defaults, duplicate authority and unbounded hooks, then verify](agent_stack_safe_defaults_guide.md)
 - [The /constitution command family](constitution_command_guide.md)
@@ -29,6 +27,7 @@ Operator and developer guides: task-oriented walkthroughs for a specific workflo
 - [Full-suite retest runner (§11.4.40)](full_suite_runner_guide.md)
 - [Governance Anchor Tooling Guide — task by task](governance_anchor_tooling_guide.md)
 - [Gate System Guide — task by task](gate_system_guide.md)
+- [Guard-hook registration — how the PreToolUse guards actually get wired into a project](guard_hook_registration.md)
 - [Hooks Guide — getting a guard to allow your work, and knowing which one blocked you](hooks_guide.md)
 - [Installer User Guide - one-command install and update](installer_user_guide.md)
 - [Intake lint guide — `intake_lint.py` for a batch of workable items](intake_lint_guide.md)

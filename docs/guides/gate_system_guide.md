@@ -1,7 +1,7 @@
 # Gate System Guide — task by task
 
-**Revision:** 1
-**Last modified:** 2026-12-04T17:42:04Z
+**Revision:** 4
+**Last modified:** 2026-12-06T16:51:35Z
 
 | Field | Value |
 |---|---|
@@ -178,8 +178,14 @@ unvalidated instrumentation; §1.1 forbids shipping it.
 
 ### Step 4 — write the §11.4.18 companion doc
 
-`docs/scripts/cm_my_check.md`. Measured 2026-12-04: only 4 of 224 gates have one, so you will not
-be blocked for lacking it — but the requirement stands, and the gap is real.
+`docs/scripts/cm_my_check.md` — and it is the fleet's norm, not an exception. Measured 2026-12-06: 234
+scripts match `scripts/gates/cm_*.sh` once their 234 `*_mutation_test.sh` companions are excluded, and
+232 of those 234 already carry a `docs/scripts/<same-name>.md`; the 2 without are the just-landed
+`cm_doc_revision_header_present` gate and its mutation test, whose docs are the owed work. `ls
+docs/scripts/cm_*.md` returns 470 — that is one doc per gate, one per mutation test, and four for the
+`cm_submodule_pin_not_downgraded` sub-checks. (The 2026-12-04 note in this spot claimed 4 documented
+gates out of 224; both numbers were wrong.) Re-measure the two counts before quoting them: the fleet
+grows, and a count in prose rots the moment it is written.
 
 ### Step 5 — check the ledger
 

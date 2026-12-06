@@ -1,7 +1,7 @@
 # Release Engine Manual — `scripts/release/` (eight phases, publishing reality, evidence)
 
-**Revision:** 1
-**Last modified:** 2026-12-04T17:55:41Z
+**Revision:** 2
+**Last modified:** 2026-12-06T16:50:34Z
 
 | Field | Value |
 |---|---|
@@ -11,7 +11,7 @@
 | Authority | The scripts govern. §11.4.151 (version naming), §11.4.230(F) (release train), §11.4.290 (provisional labelling), §11.4.299 (upstream parity), §11.4.10 (credentials), §11.4.30 (never publish an artefact), §11.4.41 (`docs/changelogs/<tag>.md`), §11.4.201 (a SKIP is never a PASS), §11.4.18 / §11.4.44 / §11.4.257. Where this document and a script disagree, the script is right and this document is wrong. |
 | Scope | Universal (§11.4.17). Any project that incorporates the Constitution, and the Constitution itself. Nothing here names project hardware; the project supplies `config/release.conf` and `~/api_keys.sh` as DATA. |
 | Measured | 2026-12-04, at the revision of this document: `bash scripts/release.sh --help`; `bash scripts/release.sh --dry-run` (exit 0, 141 lines, quoted in §2.3); the source of `release_all.sh`, `release_changelog.py`, `changelog_edit.py`, `ensure_release_shim.sh`, `tag_and_release.sh`. No command in this document publishes, pushes, installs or mutates anything. |
-| Twins | `.html` / `.pdf` not regenerated for this revision (honestly stale, §11.4.106(E)). |
+| Twins | none exist. Measured 2026-12-06: `docs/manuals/` holds zero `.html` / `.pdf` / `.docx` files, so this document has no siblings at all — nothing is stale, because there is nothing to be stale. `formats_export=false` in `config/formats_export.conf` (operator order 2026-10-26) and manuals are not one of the eight §11.4.60 class instances, so no exporter produces them; the absence is announced here rather than left silent (§11.4.106(E)). |
 
 Related: [release runbook](../qa/release-runbook.md) · [release publishing guide](../guides/release_publishing_guide.md) · [multi-forge release guide](../guides/multiforge_release_guide.md) · [release engine FAQ](../faq/release_engine_faq.md) · script companions [`release_all.md`](../scripts/release_all.md) · [`release_changelog.md`](../scripts/release_changelog.md) · [`ensure_release_shim.md`](../scripts/ensure_release_shim.md)
 

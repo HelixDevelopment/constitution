@@ -2,10 +2,9 @@
 
 | Field | Value |
 |---|---|
-| Revision | 5 |
+| Revision | 6 |
 | Created | 2026-12-01 |
-| Last modified | 2026-12-05T01:15:47Z |
-| Last modified | 2026-12-05T01:33:00Z |
+| Last modified | 2026-12-06T16:50:33Z |
 | Status | draft |
 | Status summary | How to bind a project to the Helix Constitution with `curl ... \| bash` (`scripts/setup.sh`, bootstrap mode) or `scripts/install.sh`. Written from the script's `--help` output and source and checked by `tests/install/test_setup_script.sh` (gate-logic fixtures, §11.4.289); the real network mirrors, the real codegraph and the real lumen were NOT exercised by those tests. Revision 4 (review of `scripts/setup.sh`, residual 1 + residual 2): a provably empty `submodules/constitution` is no longer refused (it is removed with `rmdir` and used for the submodule), the codegraph writer's `--wait` support is probed from its own usage instead of assumed, and the enumerated writer exit codes now match the writer's own documented set (2 and 4 were missing). |
 | Authority | Tool documentation for `scripts/setup.sh` (bootstrap mode) and `scripts/install.sh`; no new anchor. §11.4.18, §11.4.257, §11.4.212 govern. |
@@ -201,7 +200,7 @@ Offline with a constitution already installed: the update step is skipped, every
 - bash 3.2 (the macOS system shell) was not tried; the script was written for bash 4.4 or newer.
 - The one-liner downloads from GitHub only. The other mirrors (GitLab, GitFlic, GitVerse) are listed in the README with `install_constitution.sh` snippets; `setup.sh` itself reaches them only as clone fallbacks for the submodule, and a machine that cannot reach GitHub raw needs `--repo-url` or one of those snippets.
 - Hook-installer and gate results depend on the constitution commit installed: on a tree whose own gates fail, setup exits 5 by design (t22 asserts the exact exit with `HELIX_T22_EXPECT_RC`).
-- Revision 4 is a MANUAL bump: `scripts/doc_revision_bump.sh` (the §11.4.44 authoritative bump tool) does not exist in this tree, so the header was edited by hand. No pre-commit revision hook was exercised (nothing was committed).
+- Revision 4's header was edited by hand, and the reason recorded here for doing that was false: `scripts/doc_revision_bump.sh` (the §11.4.44 authoritative bump tool) DOES exist in this tree — measured 2026-12-06, it is an executable 1889-byte forwarder that `exec`s the 25137-byte implementation at `scripts/testing/doc_revision_bump.sh`, and both paths landed on 2026-12-03 (`97d19d5a`), two days before revision 4. No pre-commit revision hook was exercised on this document (nothing was committed for it).
 - The `--wait` probe runs the writer's `--help` inside a command substitution, so that one short-lived probe child is not covered by setup's TERM/INT forwarding (it is bounded by `timeout -k 5 60`). Not observed to matter; not proven harmless either.
 - An empty `submodules/constitution` is removed with `rmdir` before the add, so that a `rmdir`-created empty directory does not survive a run that then fails: the path the user had stays gone (it held nothing). Only `rmdir` is used, never `rm -rf` of that path, and a directory that gained an entry since the check refuses instead.
 - The writer's exit-code list is copied into `HS_CG_EXIT_DOC` by hand from the writer's own `# Exit codes` block; test t62c derives the set from that block and fails when the two drift, but nothing re-derives the descriptions.
