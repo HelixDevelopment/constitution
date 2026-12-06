@@ -1,0 +1,56 @@
+# pi-lens — verified false positives (do not "fix" these in code)
+
+| Field | Value |
+|---|---|
+| Revision | 1 |
+| Last modified | 2026-12-06T18:05:00Z |
+| Status | active |
+| Status summary | Rules that fire on correct code; the defect is in the instrument, not the file |
+
+The lens re-reports these on every pass. Each entry below was verified against
+source, not argued from the label. Editing the cited code to silence the rule
+would be the §11.4.201(1) anti-pattern — changing correct code to satisfy a
+broken guard. Fix the rule, or ignore it with this file as the citation.
+
+## 1. `ast-grep:no-identity-operator-on-literals` on `scripts/sync/sync_all_upstreams.py:292`
+
+Cited line: `and rest[0] == "--is-ancestor"`
+
+The rule's own YAML says it only flags `is` / `is not`, that "`x == "literal"` is
+the correct form", and that `is None`, `is True`, `is False` are excluded
+(`kind: none` deliberately absent; bool singletons excluded). The cited line uses
+`==`, which the rule states it does not flag. The file also carries 44 `is None` /
+`is not None` comparisons, which PEP 8 explicitly requires.
+
+Verdict: FALSE POSITIVE. Code correct, unchanged.
+
+## 2. `ast-grep:unchecked-throwing-call` on `scripts/sync/sync_all_upstreams.py:1394`
+
+Cited line: `os.makedirs(path, mode=0o700, exist_ok=True)` inside `def fs_ensure_dir`.
+
+The single caller (line 3824) wraps the call in `try: ... except OSError as e:`
+and prints the redacted path plus every move already made — richer failure context
+than a local catch would give. Measured: 8 of 9 `fs_*` helpers in that file use
+`try`; the two that do not are `fs_is_regular` (cannot throw) and `fs_ensure_dir`
+(caller-handled). The file's convention is intact.
+
+Verdict: FALSE POSITIVE. Code correct, unchanged.
+
+## 3. The 42 "blockers" in `scripts/fastcycle/tests/lib/robustness_checks.py`
+
+All are non-throwing constructs: `with open(...)`, `str.format`, dict literals,
+function definitions. `shutil.which` returns `None` rather than raising. Wrapping
+them in `try/except` would hide real errors while removing zero risk. Root-cause
+analysis: `docs/research/P2_astgrep_rule_scope.md`.
+
+Verdict: FALSE POSITIVES. Code correct, unchanged.
+
+## 4. Contradictory pairs (the tool cannot satisfy itself)
+
+- `E402` — reported as "non-enabled" by RUF100 even when E402 is in `select`.
+- `UP031` on a line plus `RUF100` on the next line for the same suppression: the
+  tool asked for a format change AND reported the `noqa` as unused. The real
+  defect was a misplaced `noqa`, fixed in `1c80313c`.
+
+When two findings on adjacent lines cannot both be satisfied, one of them is
+wrong. Investigate before editing.
