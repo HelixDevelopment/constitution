@@ -1,0 +1,47 @@
+# §11.4.115(F) RED verdict — harness-written, never hand-authored.
+# Written by: scripts/custody/record_custody_pairs.sh (sha256 b7602aa70b6f4f8c6a2c983db502342a5fbd17dd0bfd4e2d58ade56267fb8807)
+item_id:               CON-104
+guard_id:              CG-CON-104-1
+guard_path:            scripts/custody/guards/con104_balance_autoselect_mock_override_live.sh
+polarity:              RED
+exit_code:             1
+artifact_fingerprint:  19a7f3383dc5f7d93bd52c1d9e3f57de799343d2bfa2560a6d3fcbfc7a5da46d
+subject:               scripts/multitrack/test_multitrack_sessions_balance_autoselect.sh
+pre-fix origin:        prefix_ref:ff5f6e16
+target_identity:       prefix_ref:ff5f6e16 (read from git/the catalogued mutant at run time; source-class artefact, §11.4.226(2))
+iterations:            1
+evidence_class:        source
+evidence_class_derivation: declared=source observed=working-tree-only (no live target and no built artifact observed) stored=source
+precondition_provenance: observed
+written_by:            harness
+at:                    2026-12-06T23:53:53Z
+repo_head:             272d119c295630902aa02be0cb8748602b7b6945
+command:               guard executed against the PRE-fix artifact (prepare mode "red") in a mktemp sandbox
+
+## control needle (§11.4.201(7)(b)): the SAME guard, the SAME observation shape,
+## against the CURRENT artifact — it must pass, proving the RED failure comes
+## from the artifact and not from the environment.
+ctl_exit_code:         0
+ctl_fingerprint:       c2c69fe7babb1b91bcd8b9767ccecaf824e557f3f134d223f6e9559181417e87
+ctl_equals_green_fp:   yes
+
+## RED output
+ARTIFACT_SHA256: 3352bfad5d898ef63fcc28ab158b888c845f024e8b8def7d250cc1ed4e835069
+cp: '/mnt/DATA7TB/claude-tmp/con104-live.5NrFGt/last.out' and '/mnt/DATA7TB/claude-tmp/con104-live.5NrFGt/last.out' are the same file
+PASS L0 negative-control-absent-balance-lib-fatal-91 (rc=91)
+cp: '/mnt/DATA7TB/claude-tmp/con104-live.5NrFGt/last.out' and '/mnt/DATA7TB/claude-tmp/con104-live.5NrFGt/last.out' are the same file
+cp: '/mnt/DATA7TB/claude-tmp/con104-live.5NrFGt/last.out' and '/mnt/DATA7TB/claude-tmp/con104-live.5NrFGt/last.out' are the same file
+FAIL L1 override-honoured-absent-mock-skips-77 | FATAL 91: MT_TEST_MOCK_CLAUDE is ignored, so an absent fixture is reported as a broken primitive instead of absent topology
+FATAL: RB-05 mock not found: /mnt/DATA7TB/claude-tmp/con104-live.5NrFGt/main/proj/scripts/multitrack/rb05_fixtures/mock_claude.sh
+CASES: pass=1 fail=1
+VERDICT: FAIL
+
+## control output
+ARTIFACT_SHA256: 5334e20cc30db297a5a267ac7e49804a6636cca7d491ec8939f474a2e4fb5e52
+cp: '/mnt/DATA7TB/claude-tmp/con104-live.BpqlxS/last.out' and '/mnt/DATA7TB/claude-tmp/con104-live.BpqlxS/last.out' are the same file
+PASS L0 negative-control-absent-balance-lib-fatal-91 (rc=91)
+cp: '/mnt/DATA7TB/claude-tmp/con104-live.BpqlxS/last.out' and '/mnt/DATA7TB/claude-tmp/con104-live.BpqlxS/last.out' are the same file
+cp: '/mnt/DATA7TB/claude-tmp/con104-live.BpqlxS/last.out' and '/mnt/DATA7TB/claude-tmp/con104-live.BpqlxS/last.out' are the same file
+PASS L1 override-honoured-absent-mock-skips-77 (rc=77x2, last line 'SKIP reason=topology_unsupported')
+CASES: pass=2 fail=0
+VERDICT: PASS

@@ -1,0 +1,37 @@
+# §11.4.115(F) GREEN verdict — harness-written, never hand-authored.
+# Written by: scripts/custody/record_custody_pairs.sh (sha256 b7602aa70b6f4f8c6a2c983db502342a5fbd17dd0bfd4e2d58ade56267fb8807)
+item_id:               CON-104
+guard_id:              CG-CON-104-1
+guard_path:            scripts/custody/guards/con104_balance_autoselect_mock_override_live.sh
+polarity:              GREEN
+exit_code:             0
+artifact_fingerprint:  c2c69fe7babb1b91bcd8b9767ccecaf824e557f3f134d223f6e9559181417e87
+subject:               scripts/multitrack/test_multitrack_sessions_balance_autoselect.sh
+target_identity:       git:272d119c295630902aa02be0cb8748602b7b6945 + clean working tree of the subject (source-class artefact, §11.4.226(2))
+iterations:            3
+evidence_class:        source
+evidence_class_derivation: declared=source observed=working-tree-only (no live target and no built artifact observed) stored=source
+precondition_provenance: observed
+written_by:            harness
+at:                    2026-12-06T23:53:53Z
+repo_head:             272d119c295630902aa02be0cb8748602b7b6945
+command:               bash scripts/custody/guards/con104_balance_autoselect_mock_override_live.sh
+
+## iteration records (§11.4.50: N runs with an IDENTICAL verdict, never one
+## sample). `verdict_signature` hashes the exit code plus every verdict-bearing
+## line; `output_sha256` is the raw output and may differ between iterations
+## when the guard prints the mktemp directory it created.
+verdict_signature:     bde294368bfed77c2cddf8cec271d398aee9cdbab3b26e1059281bd33adb0120
+iteration_1: exit_code=0 verdict_signature=bde294368bfed77c2cddf8cec271d398aee9cdbab3b26e1059281bd33adb0120 output_sha256=773630700fcbe3ab5376b8820fd8817e01803d4685dd09ae012b4ec5979f7189
+iteration_2: exit_code=0 verdict_signature=bde294368bfed77c2cddf8cec271d398aee9cdbab3b26e1059281bd33adb0120 output_sha256=81928b0e5420d955bd9641a6c61febe2f7825e9b24bbb05c966d3d0d0930ddee
+iteration_3: exit_code=0 verdict_signature=bde294368bfed77c2cddf8cec271d398aee9cdbab3b26e1059281bd33adb0120 output_sha256=5ffd702ddd1d662f781b66dee98c92c98171930e838829fa599686e0368c152a
+
+## GREEN output (iteration 1)
+ARTIFACT_SHA256: 5334e20cc30db297a5a267ac7e49804a6636cca7d491ec8939f474a2e4fb5e52
+cp: '/mnt/DATA7TB/claude-tmp/con104-live.3g77wW/last.out' and '/mnt/DATA7TB/claude-tmp/con104-live.3g77wW/last.out' are the same file
+PASS L0 negative-control-absent-balance-lib-fatal-91 (rc=91)
+cp: '/mnt/DATA7TB/claude-tmp/con104-live.3g77wW/last.out' and '/mnt/DATA7TB/claude-tmp/con104-live.3g77wW/last.out' are the same file
+cp: '/mnt/DATA7TB/claude-tmp/con104-live.3g77wW/last.out' and '/mnt/DATA7TB/claude-tmp/con104-live.3g77wW/last.out' are the same file
+PASS L1 override-honoured-absent-mock-skips-77 (rc=77x2, last line 'SKIP reason=topology_unsupported')
+CASES: pass=2 fail=0
+VERDICT: PASS

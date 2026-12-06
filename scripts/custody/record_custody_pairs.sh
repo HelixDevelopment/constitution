@@ -245,6 +245,8 @@ declare -A ITEM_SUBJECT=(
     [CON-428]="docs/qa/secscan_deadlock_2026_11_16/README.md"
     [CON-078]="scripts/multitrack/test_multitrack_sessions_pid_status.sh"
     [CON-487]="scripts/fastcycle/tests/test_consumer_section_con092_red.sh"
+    [CON-212]="scripts/codegraph/tests/test_unit_safe.sh"
+    [CON-104]="scripts/multitrack/test_multitrack_sessions_balance_autoselect.sh"
 )
 declare -A ITEM_GUARD=(
     [CON-020]="scripts/label-sync/adapters/tests/test_pretrap_window_live.sh"
@@ -291,6 +293,8 @@ declare -A ITEM_GUARD=(
     [CON-428]="scripts/custody/guards/con428_secscan_readme_red_note_live.sh"
     [CON-078]="scripts/custody/guards/con078_carrier_immune_block_honest_live.sh"
     [CON-487]="scripts/custody/guards/con487_consumer_section_skip_pair_live.sh"
+    [CON-212]="scripts/custody/guards/con212_unit_safe_u59_long_tmpdir_live.sh"
+    [CON-104]="scripts/custody/guards/con104_balance_autoselect_mock_override_live.sh"
 )
 declare -A ITEM_ORIGIN=(
     [CON-020]="prefix_ref:c2f6b3cb"
@@ -337,6 +341,8 @@ declare -A ITEM_ORIGIN=(
     [CON-428]="prefix_ref:ff5f6e16"
     [CON-078]="prefix_ref:ff5f6e16"
     [CON-487]="prefix_ref:ff5f6e16"
+    [CON-212]="prefix_ref:ff5f6e16"
+    [CON-104]="prefix_ref:ff5f6e16"
 )
 # CON-020 is the runtime-class member: its defect is a real signal reaching a
 # real process, so it can only close on `runtime` evidence (§11.4.226(1): a Bug
@@ -754,6 +760,18 @@ sandbox_run() { # $1 item, $2 sandbox
             # $CUSTODY_GUARD_REPO: the sandbox holds only the artifact and its
             # fixture inputs, so the resolver is pointed at the real tree and the
             # guard never has to guess one (§11.4.6).
+            CUSTODY_GUARD_REPO="$ROOT" bash "${sb}/guard.sh" --artifact "${sb}/${ITEM_SUBJECT[$item]}" 2>&1 ;;
+        CON-212)
+            # The guard builds its own station from the repository's codegraph
+            # support tree (`lib_test.sh`, `fixtures/`, `codegraph_safe.sh`), so
+            # it resolves that tree through $CUSTODY_GUARD_REPO rather than
+            # guessing one from the sandbox (§11.4.6).
+            CUSTODY_GUARD_REPO="$ROOT" bash "${sb}/guard.sh" --artifact "${sb}/${ITEM_SUBJECT[$item]}" 2>&1 ;;
+        CON-104)
+            # The guard builds its own station from the repository's multitrack
+            # tree (the primitives the suite drives), so it resolves that tree
+            # through $CUSTODY_GUARD_REPO rather than guessing one from the
+            # sandbox (§11.4.6).
             CUSTODY_GUARD_REPO="$ROOT" bash "${sb}/guard.sh" --artifact "${sb}/${ITEM_SUBJECT[$item]}" 2>&1 ;;
         *)
             # The generic sandbox: the guard grades the file it is handed.

@@ -1,0 +1,45 @@
+# §11.4.115(F) RED verdict — harness-written, never hand-authored.
+# Written by: scripts/custody/record_custody_pairs.sh (sha256 d3fcf23a34da01ed5591181c33311d3fa794582ea0e43de753d28983975dd5ce)
+item_id:               CON-212
+guard_id:              CG-CON-212-1
+guard_path:            scripts/custody/guards/con212_unit_safe_u59_long_tmpdir_live.sh
+polarity:              RED
+exit_code:             1
+artifact_fingerprint:  2f98443d08bc951f3cda331ca10878da85cc75b67b3baf2bac0e208218275396
+subject:               scripts/codegraph/tests/test_unit_safe.sh
+pre-fix origin:        prefix_ref:ff5f6e16
+target_identity:       prefix_ref:ff5f6e16 (read from git/the catalogued mutant at run time; source-class artefact, §11.4.226(2))
+iterations:            1
+evidence_class:        source
+evidence_class_derivation: declared=source observed=working-tree-only (no live target and no built artifact observed) stored=source
+precondition_provenance: observed
+written_by:            harness
+at:                    2026-12-06T23:52:31Z
+repo_head:             272d119c295630902aa02be0cb8748602b7b6945
+command:               guard executed against the PRE-fix artifact (prepare mode "red") in a mktemp sandbox
+
+## control needle (§11.4.201(7)(b)): the SAME guard, the SAME observation shape,
+## against the CURRENT artifact — it must pass, proving the RED failure comes
+## from the artifact and not from the environment.
+ctl_exit_code:         0
+ctl_fingerprint:       0332c705e007cf18d18b6ead0e3e396b6ad53c9294e6460b6883b67a7c95d905
+ctl_equals_green_fp:   yes
+
+## RED output
+ARTIFACT_SHA256: fc55fbbfd58c29fb97238a4d3fd9444364a072588b1809fb3fe3ae3a03090be9
+PASS L0 control-needle-shallow-tmpdir-u59-passes (rc=0)
+DEEP_ROOT_LEN: 163
+FAIL L1 deep-tmpdir-u59-passes | U59 FAILED on a deep scratch root (rc=1x2): the case still matches the truncated path text
+RESULT U59 FAIL convention file <project>/config/index/writer_limits.yaml is discovered without any env; an explicit CG_SAFE_LIMITS_FILE overrides it; a non-regular convention path (directory, DANGLING SYMLINK) is refused
+  detail[U59]: r=1000
+SUMMARY cases=1 failed=1
+CASES: pass=1 fail=1
+VERDICT: FAIL
+
+## control output
+ARTIFACT_SHA256: c82ddb581e336a7d7737ef5012895937501ebb60f9893c41443b8ad04ee12521
+PASS L0 control-needle-shallow-tmpdir-u59-passes (rc=0)
+DEEP_ROOT_LEN: 163
+PASS L1 deep-tmpdir-u59-passes (rc=0x2)
+CASES: pass=2 fail=0
+VERDICT: PASS
