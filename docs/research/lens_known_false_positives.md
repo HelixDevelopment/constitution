@@ -112,3 +112,26 @@ Verdict: FALSE POSITIVE.
 Pattern worth naming: this rule seems to fire on any `os.*` call outside a visible
 `try`, without modelling which os functions can raise. `os.access`, `os.path.*` and
 `shutil.which` (returns None) are the recurring instances of that gap.
+
+## Instrument error (mine, 2026-12-06) — measuring the parent, not the worker
+
+I sampled CPU ticks on the SHELL processes (`test_run_full_suite_mutations.sh`,
+`test_forge_mutations.sh`) and read 0 ticks over 3s, concluding "stalled". That
+was wrong, and the reasoning is worth keeping.
+
+A parent shell waiting on a child is in `do_wait` and consumes **no CPU while
+its work proceeds normally**. `do_wait` at 0 CPU is the *expected* state of a
+correctly-waiting parent, not evidence of a stall. The processes actually doing
+the work were their `python3` grandchildren — one of which was advancing
+(13→15 ticks, `poll_schedule_timeout`), and one of which had already exited.
+
+This is §11.4.201(7)(a) — carrier vs thing — inside my own measurement. The
+instrument was sound; I pointed it at the wrong subject. Same shape as:
+  * weak_spot matching the TEXT "set -u" instead of the ROLE of the file;
+  * todo_fixme_placeholder matching the WORD "placeholder" instead of a real
+    marker, in a repo whose subject matter is detecting placeholders.
+
+**Rule for next time:** to decide whether a process tree is advancing, measure
+the LEAF that owns the work (the deepest child), never the intermediate shell.
+Where the leaf is unknown, walk `ps --ppid` down until the process has no
+children, and sample that.
